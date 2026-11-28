@@ -24,6 +24,14 @@ export const TRUST_PROBE_LEFT_DETECTED = -30; // виявлений зонд в�
 export const TRUST_PROBE_LEFT_UNDETECTED = -15; // невиявлений зонд відлетів без бою
 export const TRUST_MISSION_WON = 10; // виграна місія в регіоні
 
+// п23.2 (ADR-0192 п. 10, ADR-0193): бонус високої довіри району — поки довіра ≥ TRUST_BONUS_MIN і район
+// не вийшов. Числа — кандидати (перемір probe — п23.8); відсотки цілі — без похибки дробів у double.
+export const TRUST_BONUS_MIN = 75;
+export const PORT_FORGE_PRICE_PCT = 80; // Порт: вироби «Кузні» (предмети, зброя, перехоплювач) ×0,8 ціни
+export const SPIRES_RADAR_BONUS = 1; // Шпилі: радар вузла +1 (4 → 5, з «Пеленгом брами» 6 → 7)
+export const INDUSTRY_FORGE_TICKS_PCT = 75; // Промзона: тіки черги «Кузні» ×0,75 (вгору, не менше 1)
+export const SLUMS_HIRE_PCT = 80; // Нетрі: найм оперативника ×0,8 ціни
+
 function regionAtCell(x: number, y: number): RegionId {
   if (x <= 4) return 'west';
   if (x >= 12) return 'east';
@@ -59,6 +67,13 @@ export function createRegions(): Regions {
     east: { trust: TRUST_MAX, out: false },
     south: { trust: TRUST_MAX, out: false },
   };
+}
+
+// п23.2: чи діє бонус району; без стану районів (старі виклики, тести) — не діє, тож поведінка байт-у-байт.
+export function bonusActive(regions: Regions | undefined, id: RegionId): boolean {
+  if (!regions) return false;
+  const r = regions[id];
+  return !r.out && r.trust >= TRUST_BONUS_MIN;
 }
 
 // Σ довір — вхід дотації (ADR-0159 п. 12); регіон, що вийшов, має довіру 0.

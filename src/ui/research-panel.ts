@@ -55,7 +55,7 @@ import {
   modulePrice,
   type ModuleId,
 } from '../core/base';
-import { sciencePrice } from '../core/campaign';
+import { forgePrice, sciencePrice } from '../core/campaign';
 import type { Party } from '../core/save';
 import { plainProjectEffect } from './effects';
 import { orderButtonState, trophyListText } from './workshop-panel';
@@ -459,7 +459,7 @@ export function createResearchPanel(deps: ResearchPanelDeps): ResearchPanel {
         if (Object.prototype.hasOwnProperty.call(WORKSHOP_CATALOG, def.id)) {
           // п18.5: «Розширення лабораторії» і ключові протоколи предмета не дають — лише плашка
           const itemId = def.id as ItemId;
-          const price = sciencePrice(WORKSHOP_CATALOG[itemId].cost, preset);
+          const price = forgePrice(WORKSHOP_CATALOG[itemId].cost, preset, party.campaign.regions); // п23.2
           const forge = document.createElement('button');
           forge.id = 'btn-forge-' + itemId;
           forge.className = 'research wide';
@@ -469,7 +469,7 @@ export function createResearchPanel(deps: ResearchPanelDeps): ResearchPanel {
           forge.title = st.title;
           forge.onclick = () => {
             try {
-              orderItem(party.econ, party.workshop, party.research, itemId, preset, party.modules);
+              orderItem(party.econ, party.workshop, party.research, itemId, preset, party.modules, party.campaign.regions);
             } catch (e) {
               deps.journal('✗ ' + (e as Error).message, 'lose', 'base');
             }

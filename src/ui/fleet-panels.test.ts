@@ -11,7 +11,7 @@ import { createParty, type Party } from '../core/save';
 import { INTERCEPTOR_COST } from '../core/workshop';
 import { initPixelSprites } from '../render';
 import { activeFighter, createPanels, fighterBtnId, gunModuleReady, nearestReady, type PanelsDeps } from './panels';
-import { drawRegionsLayer, fightersIn, OUT_WORD, regionRect, regionShare, renderRegions, trustColor } from './regions-panel';
+import { BONUS_TEXT, drawRegionsLayer, fightersIn, OUT_WORD, regionRect, regionShare, renderRegions, trustColor } from './regions-panel';
 import { createWorkshopPanel } from './workshop-panel';
 import { NEXT_STEP, nextStep } from './next-step';
 
@@ -350,6 +350,36 @@ describe('п19.4: «Регіони» і шар мапи', () => {
     expect(document.getElementById('regions-total')!.textContent).toBe('Дотація разом: 48/добу'); // 75 × 255 / 400 = 47,8
   });
 
+  // п23.2 (ADR-0193, рішення власника «Значок ★ і підказка»): ★ біля назви, поки бонус діє; підказка рядка — слова бонусу
+  // або поріг; район, що вийшов, — без ★ і без бонусу в підказці.
+  it('п23.2: бонус довіри — ★ і підказка; нижче порога 75 — «бонус з довіри 75»; вийшов — без ★', () => {
+    const party = createParty(42);
+    party.campaign.regions.east.trust = 75;
+    party.campaign.regions.north.trust = 74;
+    party.campaign.regions.south.trust = 0;
+    party.campaign.regions.south.out = true;
+    setupDom();
+    renderRegions(party);
+    const star = (id: string): Element | null => document.querySelector('#region-' + id + ' .rg-bonus');
+    expect(star('west')!.textContent).toBe('★');
+    expect(star('west')!.getAttribute('title')).toBe('Бонус: вироби «Кузні» −20 %');
+    expect(star('east')!.getAttribute('title')).toBe('Бонус: черга «Кузні» −25 % часу');
+    expect(star('north')).toBeNull();
+    expect(star('south')).toBeNull();
+    const title = (id: string): string => document.getElementById('region-' + id)!.title;
+    expect(title('west')).toBe(
+      'Порт: довіра 100 з 100 · частка дотації ' + regionShare(party, 'west') + '/добу · бонус: вироби «Кузні» −20 %'
+    );
+    expect(title('north')).toBe('Шпилі: довіра 74 з 100 · частка дотації ' + regionShare(party, 'north') + '/добу · бонус з довіри 75');
+    expect(title('south')).toBe('Нетрі: район вийшов — дотації немає');
+    expect(BONUS_TEXT).toEqual({
+      west: 'вироби «Кузні» −20 %',
+      north: 'радар вузла +1',
+      east: 'черга «Кузні» −25 % часу',
+      south: 'вербування −20 %',
+    });
+  });
+
   it('п21.7: статус району, що вийшов, — у роді й числі назви', () => {
     expect(REGION_IDS.map((id) => REGION_NAMES[id] + ' ' + OUT_WORD[id])).toEqual([
       'Порт вийшов',
@@ -436,7 +466,7 @@ describe('п19.4: «Кузня» — купівля перехоплювача �
     expect(document.getElementById('interceptor-order')!.textContent).toContain('є 1 з 3');
     btn('btn-order-interceptor-west').click();
     expect(party.workshop.queue.at(-1)).toMatchObject({ id: 'interceptor', region: 'west' });
-    expect(party.econ.money).toBe(300 - INTERCEPTOR_COST);
+    expect(party.econ.money).toBe(300 - INTERCEPTOR_COST * 0.8); // п23.2: бонус «Порт» ×0,8 (довіра 100)
   });
 
   it('трьох (разом із замовленими) — кнопки вимкнені з причиною; бракує кредитів — теж; вийшов — «✗»', () => {

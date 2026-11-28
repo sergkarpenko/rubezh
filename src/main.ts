@@ -20,7 +20,7 @@ import { totalTrust } from './core/regions';
 import { radarRange, researchTick } from './core/research';
 // П11.3 (ADR-0058): тік цеху — разом із тіком геосцени; без замовлень — no-op.
 import { workshopTick } from './core/workshop';
-import { fighterInBattle, interceptTick, repairTick, type InterceptEvent } from './core/intercept';
+import { fighterInBattle, hangarSensors, interceptTick, repairTick, type InterceptEvent } from './core/intercept';
 // П13.3 (ADR-0067): драйвер авто-бою — модуль src/ui/auto-battle.ts
 // (переробка демо-драйвера пR.2: «Авто»/«Стоп», політика ядра party-bot).
 import { AutoBattleDriver } from './ui/auto-battle';
@@ -534,7 +534,7 @@ const geoAnim = new AnimEngine({
 function adoptParty(p: Party): Party {
   journalUI.adopt(p);
   // п18.3: поразка за загрозою (сейв) — гру закінчено, як банкрутство
-  gameOver = isBankrupt(p.econ, p.roster, p.campaign.preset) || p.campaign.status === 'поразка';
+  gameOver = isBankrupt(p.econ, p.roster, p.campaign.preset, p.campaign.regions) || p.campaign.status === 'поразка';
   victoryDismissed = false; // П8.3a: нова/завантажена партія — екран перемоги показується знову
   checkpoint = serializeParty(p);
   partyOnScreen = true; // Т.58: до ambient.start — гейт active
@@ -599,7 +599,8 @@ function partyTick(): void {
   if (party === null || inAirCombat(party)) return;
   const p = party;
   if (startPendingAssault(p)) return; // п18.4: штурм, що чекає бою (сейв), — бій замість тіку
-  advanceTime(p.geo, 1, radarRange(p.research)); // п18.2: радар 6 після «Пеленгу брами»
+  // п18.2: радар 6 після «Пеленгу брами»; п23.2 (ADR-0193): бонус «Шпилі» і сенсори ангарів
+  advanceTime(p.geo, 1, radarRange(p.research, p.campaign.regions), hangarSensors(p.intercept, p.geo));
   economyTick(p.econ, p.geo, p.campaign.preset, totalTrust(p.campaign.regions)); // п19.2: дотація з довір регіонів
   // П11.2 (ADR-0058): зарплата і наукові точки — тим самим контуром доби,
   // одразу після дотації; без вчених — no-op (партії без науки не змінюються).
@@ -617,9 +618,13 @@ function partyTick(): void {
   if (hasRaf && !geoAnim.busy) {
     const b = p.geo.base;
     // п18.5 (ADR-0157): радіус скан-радара — radarRange (6 після «Пеленгу брами»)
-    geoAnim.push(...motion([makeGeoScanAnim(b.x * GCELL + GCELL / 2, b.y * GCELL + GCELL / 2, (radarRange(p.research) + 0.5) * GCELL)]));
+    geoAnim.push(
+      ...motion([
+        makeGeoScanAnim(b.x * GCELL + GCELL / 2, b.y * GCELL + GCELL / 2, (radarRange(p.research, p.campaign.regions) + 0.5) * GCELL),
+      ])
+    );
   }
-  if (!gameOver && isBankrupt(p.econ, p.roster, p.campaign.preset)) {
+  if (!gameOver && isBankrupt(p.econ, p.roster, p.campaign.preset, p.campaign.regions)) {
     gameOver = true;
     journal('✗ Банкрутство: немає боєготових оперативників і кредитів на вербування — партію програно.', 'lose', 'econ');
   }
@@ -881,7 +886,7 @@ if (typeof document !== 'undefined') {
   el('btn-hire').onclick = () => {
     try {
       const p = activeParty();
-      const s = hireSoldier(p.econ, p.roster, p.campaign.preset);
+      const s = hireSoldier(p.econ, p.roster, p.campaign.preset, p.campaign.regions);
       journal('+ Вербування: ' + s.name + ' у ростері', '', 'econ');
       renderAll();
     } catch (e) {

@@ -10,6 +10,7 @@
 import { spend, type EconomyState } from './economy';
 import { type DifficultyPreset, DEFAULT_PRESET, sciencePrice } from './campaign';
 import { LAB_EXTENSION_PROJECT, bestLevel, type ResearchState } from './research';
+import { INDUSTRY_FORGE_TICKS_PCT, bonusActive, type Regions } from './regions';
 
 export type ModuleId = 'stand' | 'boiler' | 'cauldron';
 export const MODULE_IDS: readonly ModuleId[] = ['stand', 'boiler', 'cauldron'];
@@ -69,9 +70,12 @@ export function buyModule(
 
 // Тики замовлення «Кузні» з котлом і механіком: не менше 1, округлення вгору.
 // Без модулів і механіків — ті самі тики каталогу (до п22.5 — байт-у-байт).
-export function forgeTicks(ticks: number, research?: Pick<ResearchState, 'scientists'>, modules?: BaseModules): number {
+// п23.2 (ADR-0193): бонус «Промзона» — ще ×0,75 (INDUSTRY_FORGE_TICKS_PCT) після котла й механіка, вгору,
+// не менше 1; без regions — як до п23.2.
+export function forgeTicks(ticks: number, research?: Pick<ResearchState, 'scientists'>, modules?: BaseModules, regions?: Regions): number {
   const cut = BOILER_TICKS_CUT * (modules?.boiler ?? 0) + MECHANIC_TICKS_CUT * (research ? bestLevel(research, 'mechanic') : 0);
-  if (cut === 0) return ticks;
   // цілі відсотки — без похибки дробів (0,1 + 0,2 у double)
-  return Math.max(1, Math.ceil((ticks * Math.round(100 - cut * 100)) / 100));
+  const t = cut === 0 ? ticks : Math.max(1, Math.ceil((ticks * Math.round(100 - cut * 100)) / 100));
+  if (!bonusActive(regions, 'east')) return t;
+  return Math.max(1, Math.ceil((t * INDUSTRY_FORGE_TICKS_PCT) / 100));
 }

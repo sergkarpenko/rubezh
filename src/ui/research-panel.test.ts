@@ -12,7 +12,8 @@ import { BASE_LAB_SLOTS, HIRE_SCIENTIST_PRICE, PROJECTS, SCIENTIST_SALARY } from
 import { GRENADE_DAMAGE, GRENADE_RANGE, HEAL_AMOUNT, HEAL_AP_COST, HIT_CHANCE_CAP } from '../core/combat';
 import { GUN_MODULE_DAMAGE } from '../core/intercept';
 import { ARMOR_MAX_HP_BONUS, OPTICS_ACCURACY_BONUS, WORKSHOP_CATALOG } from '../core/workshop';
-import { sciencePrice } from '../core/campaign';
+import { forgePrice, sciencePrice } from '../core/campaign';
+import { forgeTicks } from '../core/base';
 import { STAFF_AVATAR, createResearchPanel, type ResearchPanelDeps } from './research-panel';
 import { TECHNOMANCER_RING } from './portrait';
 import { el } from './dom';
@@ -349,11 +350,16 @@ describe('T.39: кнопка «Замовити в «Кузні»» на кар�
     const panel = createResearchPanel(deps);
     panel.render();
     const forge = el<HTMLButtonElement>('btn-forge-medkit');
-    expect(forge.textContent).toBe('Замовити в «Кузні» — ' + WORKSHOP_CATALOG.medkit.cost + ' кр.');
-    expect(forge.title).toContain('готовність через ' + ticksText(WORKSHOP_CATALOG.medkit.ticks));
+    // п23.2 (ADR-0193): з довірою 100 — бонуси «Порт» (ціна ×0,8) і «Промзона» (тіки ×0,75)
+    const cost = forgePrice(WORKSHOP_CATALOG.medkit.cost, 'норма', party.campaign.regions);
+    expect(cost).toBe(32);
+    expect(forge.textContent).toBe('Замовити в «Кузні» — ' + cost + ' кр.');
+    expect(forge.title).toContain(
+      'готовність через ' + ticksText(forgeTicks(WORKSHOP_CATALOG.medkit.ticks, undefined, undefined, party.campaign.regions))
+    );
     const before = party.econ.money;
     forge.click();
-    expect(party.econ.money).toBe(before - WORKSHOP_CATALOG.medkit.cost);
+    expect(party.econ.money).toBe(before - cost);
     expect(party.workshop.queue).toHaveLength(1);
     expect(deps.renderAll).toHaveBeenCalledTimes(1);
   });
@@ -364,7 +370,9 @@ describe('T.39: кнопка «Замовити в «Кузні»» на кар�
     createResearchPanel(makeDeps()).render();
     const forge = el<HTMLButtonElement>('btn-forge-medkit');
     expect(forge.disabled).toBe(true);
-    expect(forge.title).toBe('Недостатньо кредитів (ціна ' + WORKSHOP_CATALOG.medkit.cost + ')');
+    expect(forge.title).toBe(
+      'Недостатньо кредитів (ціна ' + forgePrice(WORKSHOP_CATALOG.medkit.cost, 'норма', party.campaign.regions) + ')'
+    );
   });
 
   it('під кнопкою — «У «Кузні»: виготовляється, ще T» і/або «На складі: N — видайте на вкладці «Загін»»', () => {
@@ -513,8 +521,9 @@ describe('ResearchPanel: ціни за пресетом (T.29) — картки 
     // завершений протокол-предмет: ціна виробництва теж за пресетом
     party.research.completed.push('armor');
     panel.render();
-    const forgePrice = sciencePrice(WORKSHOP_CATALOG.armor.cost, 'легкий');
-    expect((el('btn-forge-armor') as HTMLButtonElement).textContent).toBe('Замовити в «Кузні» — ' + forgePrice + ' кр.');
+    const armorPrice = forgePrice(WORKSHOP_CATALOG.armor.cost, 'легкий', party.campaign.regions); // п23.2: бонус «Порт»
+    expect(armorPrice).toBe(24);
+    expect((el('btn-forge-armor') as HTMLButtonElement).textContent).toBe('Замовити в «Кузні» — ' + armorPrice + ' кр.');
   });
 });
 
@@ -557,7 +566,9 @@ describe('Т.43: причини під неактивними кнопками �
     party.research.completed.push('armor');
     party.econ.money = 0;
     createResearchPanel(makeDeps()).render();
-    expect(why(btn('btn-forge-armor'))).toBe('Недостатньо кредитів (ціна ' + sciencePrice(WORKSHOP_CATALOG.armor.cost, 'легкий') + ')');
+    expect(why(btn('btn-forge-armor'))).toBe(
+      'Недостатньо кредитів (ціна ' + forgePrice(WORKSHOP_CATALOG.armor.cost, 'легкий', party.campaign.regions) + ')'
+    );
     expect(why(btn('btn-forge-armor'))).toBe(btn('btn-forge-armor').title);
     party.econ.money = 1000;
     createResearchPanel(makeDeps({ inBattle: () => true })).render();

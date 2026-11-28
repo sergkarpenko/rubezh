@@ -21,7 +21,7 @@ import { creditShotDownBonus, hirePrice, spend, type EconomyState } from './econ
 import { WORLD_W, chebyshevWrap, type GeoEvent, type GeoState } from './geo';
 import { DEFAULT_PRESET, type DifficultyPreset } from './campaign';
 import { readySoldiers, type Roster } from './squad';
-import { REGION_NAMES, type RegionId } from './regions';
+import { REGION_NAMES, type RegionId, type Regions } from './regions';
 
 export const FIGHTER_MAX_HP = 4; // MVP: один винищувач, без озброєння/досліджень
 export const FIGHTER_STEPS_PER_TICK = 2; // до 2 клітин за тік — швидший за будь-який НЛО (1 кл./тік)
@@ -73,6 +73,17 @@ export function baseWhere(f: Pick<Fighter, 'region'>): string {
 // Клітинка ангара регіону: north («Шпилі») — вузол «Рубіж» (geo.base), решта — HANGARS.
 export function hangarPos(region: RegionId, geo: GeoState): Vec2 {
   return region === 'north' ? { ...geo.base } : { ...HANGARS[region] };
+}
+
+// п23.2 (ADR-0192 п. 9, ADR-0193): сенсори геосцени — клітинки ангарів, до яких приписано перехоплювач
+// (будь-який статус), без повторів, за id перехоплювача; «Шпилі» — вузол (нового покриття не дає).
+export function hangarSensors(state: Pick<InterceptState, 'fighters'>, geo: GeoState): Vec2[] {
+  const out: Vec2[] = [];
+  for (const f of state.fighters) {
+    const p = hangarPos(f.region, geo);
+    if (!out.some((c) => c.x === p.x && c.y === p.y)) out.push(p);
+  }
+  return out;
 }
 
 export type FighterStatus = 'на базі' | 'погоня' | 'бій' | 'ремонт';
@@ -316,7 +327,8 @@ export function interceptRound(
   choice: InterceptChoice,
   econ?: EconomyState,
   preset: DifficultyPreset = DEFAULT_PRESET,
-  roster?: Roster
+  roster?: Roster,
+  regions?: Regions // п23.2: ціна найму з бонусом «Нетрі» — в умові авторемонту
 ): void {
   const f = fighterInBattle(state); // п19.3: бій одночасно — один
   if (!f) {
@@ -398,7 +410,7 @@ export function interceptRound(
     // Т.26 (ADR-0090): ремонт не стартує сам, якщо боєготових немає і після оплати
     // не лишиться на найм — інакше ядро саме доводить партію до банкрутства
     // (третій шлях Т.22). Пізніше сам не стартує: оплата кнопкою або ботом.
-    if (econ && econ.money >= FIGHTER_REPAIR_COST && !(roster && repairRisksBankruptcy(econ, roster, preset))) {
+    if (econ && econ.money >= FIGHTER_REPAIR_COST && !(roster && repairRisksBankruptcy(econ, roster, preset, regions))) {
       startRepair(state, geo, econ, f.id);
     }
   }
@@ -408,8 +420,13 @@ export function interceptRound(
 // немає, а після ремонту грошей менше за ціну найму (тобто одразу настане
 // isBankrupt, squad.ts). Одна умова для авторемонту в interceptRound і для
 // рядка-попередження біля кнопки «Ремонт» в UI.
-export function repairRisksBankruptcy(econ: EconomyState, roster: Roster, preset: DifficultyPreset = DEFAULT_PRESET): boolean {
-  return readySoldiers(roster).length === 0 && econ.money - FIGHTER_REPAIR_COST < hirePrice(preset);
+export function repairRisksBankruptcy(
+  econ: EconomyState,
+  roster: Roster,
+  preset: DifficultyPreset = DEFAULT_PRESET,
+  regions?: Regions
+): boolean {
+  return readySoldiers(roster).length === 0 && econ.money - FIGHTER_REPAIR_COST < hirePrice(preset, regions);
 }
 
 // Повернення на базу: миттєве (MVP-спрощення ADR-0032: без окремої фази дороги додому).

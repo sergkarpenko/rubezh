@@ -13,7 +13,7 @@
 // зонда з найменшим вікном (id btn-mission-<зонд>), а не перша активна; на вікнах
 // до 940 px префікс «Наступний крок:» заміняє стрілка «→» (варіант В власника 21.11.2026).
 
-import { sciencePrice } from '../core/campaign';
+import { forgePrice } from '../core/campaign';
 import { TICK_MINUTES, detectedProbes, missionTargets } from '../core/geo';
 import { FIGHTER_MAX_HP, FIGHTER_REPAIR_COST } from '../core/intercept';
 import type { Party } from '../core/save';
@@ -66,7 +66,7 @@ function canOrderNew(party: Party, id: (typeof ITEM_IDS)[number]): boolean {
     // п19.4: модуль «є», коли він уже на кожному перехоплювачі (новому перехоплювачу — новий модуль)
     if (party.intercept.fighters.every((f) => f.gunModule === true)) return false;
   } else if (party.roster.soldiers.some((s) => w.equipped[s.id]?.[SoldierItemIdOf(id)] === true)) return false;
-  return party.econ.money >= sciencePrice(WORKSHOP_CATALOG[id].cost, party.campaign.preset);
+  return party.econ.money >= forgePrice(WORKSHOP_CATALOG[id].cost, party.campaign.preset, party.campaign.regions);
 }
 
 export interface NextStepContext {
@@ -125,7 +125,7 @@ function issueTarget(party: Party): StepTarget {
 
 export function nextStep(party: Party, ctx: NextStepContext): NextStep | null {
   if (ctx.inBattle || ctx.gameOver || inAirCombat(party) || party.campaign.status !== 'триває') return null;
-  if (isBankrupt(party.econ, party.roster, party.campaign.preset)) return null;
+  if (isBankrupt(party.econ, party.roster, party.campaign.preset, party.campaign.regions)) return null;
   const ready = readySoldiers(party.roster).length;
   const fighters = party.intercept.fighters;
   const targets = missionTargets(party.geo);

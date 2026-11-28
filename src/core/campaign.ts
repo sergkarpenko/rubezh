@@ -14,7 +14,7 @@
 // П8.4, 'складний' — П10.3); тут лише ім'я пресета в стані (дефолт «норма», ADR-0033).
 
 import { geoDay, probeLeftKind, type GeoEvent, type GeoState } from './geo';
-import { createRegions, regionsTick, type Regions } from './regions';
+import { PORT_FORGE_PRICE_PCT, bonusActive, createRegions, regionsTick, type Regions } from './regions';
 import type { Roster } from './squad';
 import type { EconomyState } from './economy';
 
@@ -75,6 +75,13 @@ export const DIFFICULTY_MULTIPLIERS = {
 // (probe на 480 сідах — docs/reports/t29-easy-science.md).
 export function sciencePrice(base: number, preset: DifficultyPreset = DEFAULT_PRESET): number {
   return Math.round(base * DIFFICULTY_MULTIPLIERS[preset].scienceMultiplier);
+}
+
+// п23.2 (ADR-0193): ціна виробу «Кузні» (предмет, зброя, перехоплювач) — sciencePrice з бонусом «Порт»
+// (×0,8, PORT_FORGE_PRICE_PCT), одне округлення; без regions — sciencePrice байт-у-байт.
+export function forgePrice(base: number, preset: DifficultyPreset = DEFAULT_PRESET, regions?: Regions): number {
+  if (!bonusActive(regions, 'west')) return sciencePrice(base, preset);
+  return Math.round((base * DIFFICULTY_MULTIPLIERS[preset].scienceMultiplier * PORT_FORGE_PRICE_PCT) / 100);
 }
 
 export type CampaignStatus = 'триває' | 'перемога' | 'поразка';

@@ -34,7 +34,9 @@ function twoFighters(): Party {
 }
 
 describe('п19.6: купівля перехоплювача політикою кампанії', () => {
-  // «норма»: ціна 200, резерв найму — 3 × 100 + 50 = 350 → купівля від 550 кредитів
+  // «норма»: ціна 200, резерв найму — 3 × 100 + 50 = 350 → купівля від 550 кредитів.
+  // п23.2 (ADR-0193): довіра 100 — бонуси «Порт» (ціна ×0,8 → 160), «Нетрі» (найм ×0,8 → 80, резерв 290)
+  // і «Промзона» (тіки ×0,75 → 36): купівля від 450 кредитів.
   it('політика кампанії тримає два перехоплювачі; без поля — не купує', () => {
     expect(CAMPAIGN_INTERCEPTORS).toBe(2);
     expect(CAMPAIGN_POLICY.interceptorsUpTo).toBe(2);
@@ -45,25 +47,34 @@ describe('п19.6: купівля перехоплювача політикою �
     expect(p.workshop.queue).toEqual([]);
   });
 
-  it('межа грошей: 550 — замовлення з оплатою 200, 549 — ні', () => {
+  it('межа грошей: 450 — замовлення з оплатою 160, 449 — ні (п23.2: бонуси довіри 100)', () => {
     const p = createParty(42, 'норма');
-    p.econ.money = 549;
+    p.econ.money = 449;
     partyBotFleetStep(p, CAMPAIGN_POLICY);
     expect(p.workshop.queue).toEqual([]);
-    p.econ.money = 550;
+    p.econ.money = 450;
     partyBotFleetStep(p, CAMPAIGN_POLICY);
-    expect(p.econ.money).toBe(350);
-    expect(p.workshop.queue).toEqual([{ id: 'interceptor', ticksLeft: 48, region: 'west' }]);
+    expect(p.econ.money).toBe(290);
+    expect(p.workshop.queue).toEqual([{ id: 'interceptor', ticksLeft: 36, region: 'west' }]);
   });
 
-  it('резерв за пресетом: «легкий» — найм 120 × 3 + 50 і ціна 100 (наука ×0,5)', () => {
+  it('резерв за пресетом: «легкий» — найм 120 × 3 + 50 і ціна 100 (наука ×0,5); з бонусами — 96 × 3 + 50 і 80', () => {
     const p = createParty(42, 'легкий');
+    p.campaign.regions.west.trust = 74; // без бонусів «Порт» і «Нетрі» — як до п23.2
+    p.campaign.regions.south.trust = 74;
     p.econ.money = 509;
     partyBotFleetStep(p, CAMPAIGN_POLICY);
     expect(p.workshop.queue).toEqual([]);
     p.econ.money = 510;
     partyBotFleetStep(p, CAMPAIGN_POLICY);
     expect(p.econ.money).toBe(410);
+    const q = createParty(42, 'легкий'); // довіра 100: резерв 338, ціна 80 → від 418
+    q.econ.money = 417;
+    partyBotFleetStep(q, CAMPAIGN_POLICY);
+    expect(q.workshop.queue).toEqual([]);
+    q.econ.money = 418;
+    partyBotFleetStep(q, CAMPAIGN_POLICY);
+    expect(q.econ.money).toBe(338);
   });
 
   it('черга «Кузні» не порожня чи ліміт разом із замовленими — не купує', () => {
@@ -303,24 +314,26 @@ describe('п19.6: повні партії політики кампанії з �
   // п22.2 (гілки «Сержанта» й «Ветерана» в бота, ADR-0183): 12 погонь з 49, перемога — та сама 42-га
   // п22.6 (виводки й чемпіони, ADR-0188): 9 погонь з 33, перемога на 27-й з першої спроби
   // п22.8 (бот з «Тактичною мережею» і казаном, ADR-0190): 9 погонь з 41, перемога на 36-й з першої спроби
-  it('сід 10 «норма»: другий перехоплювач в ангарі «Порт», 9 погонь з 41; перемога на 36-й', () => {
+  // п23.2 (сенсор ангара і бонуси довіри, ADR-0193): 32 погоні з 91, перемога на 53-й з першої спроби
+  it('сід 10 «норма»: другий перехоплювач в ангарі «Порт», 32 погоні з 91; перемога на 53-й', () => {
     let last: Readonly<Party> | null = null;
     const r = simulateParty(10, 'норма', { policy: CAMPAIGN_POLICY, onTick: (p) => (last = p) });
-    expect([r.outcome, r.endDay, r.gateAttempts, r.launches, r.shotDown]).toEqual(['перемога', 36, 1, 41, 33]); // п22.6 — 27-ма, 33 і 28; п22.5 (ADR-0187): 29-та, 4 спроби, 37 і 32; до п22.5 — 42-га, 1 спроба, 49 і 36
+    expect([r.outcome, r.endDay, r.gateAttempts, r.launches, r.shotDown]).toEqual(['перемога', 53, 1, 91, 62]); // п22.8 — 36-та, 41 і 33; п22.6 — 27-ма, 33 і 28; п22.5 (ADR-0187): 29-та, 4 спроби, 37 і 32; до п22.5 — 42-га, 1 спроба, 49 і 36
     const fin = last as unknown as Party;
     expect(fin.intercept.fighters.map((f) => f.id + ':' + f.region)).toEqual(['1:north', '2:west']);
     const starts = fin.intercept.log.filter((e) => e.type === 'intercept_start').map((e) => e.fighter ?? 1);
-    expect([starts.length, starts.filter((id) => id === 2).length]).toEqual([41, 9]);
+    expect([starts.length, starts.filter((id) => id === 2).length]).toEqual([91, 32]);
     expect(fin.intercept.fighters.every((f) => f.status !== 'бій')).toBe(true); // бій не переживає тік
   }, 30_000);
 
-  it('без купівлі (interceptorsUpTo 1) — сід 7 байт-у-байт як політика без поля; бій до кінця — 27 погонь, 21 збито', () => {
+  it('без купівлі (interceptorsUpTo 1) — сід 7 байт-у-байт як політика без поля; бій до кінця — 27 погонь, 22 збито', () => {
     const a = simulateParty(7, 'норма', { policy: { ...CAMPAIGN_POLICY, interceptorsUpTo: 1 } });
     const b = simulateParty(7, 'норма', { policy: { ...CAMPAIGN_POLICY, interceptorsUpTo: undefined } });
     expect(JSON.stringify(a)).toBe(JSON.stringify(b));
     // до п19.6 — 3 і 1: перехоплювач застрягав у «бою»; п20.2 — 41 і 31 → 38 і 29; п20.3 (ШІ ворогів з укриттям) — 43 і 33;
     // п20.6 (бот зі зброєю, ADR-0170) — 39 і 31; п22.5 (дослідники за рівнем, партія коротша, ADR-0187) — 25 і 20;
-    // п22.6 (виводки й чемпіони, ADR-0188) — 32 і 24; п22.8 (бот з «Тактичною мережею» і казаном, ADR-0190) — 27 і 21
-    expect([a.launches, a.shotDown]).toEqual([27, 21]);
+    // п22.6 (виводки й чемпіони, ADR-0188) — 32 і 24; п22.8 (бот з «Тактичною мережею» і казаном, ADR-0190) — 27 і 21;
+    // п23.2 (сенсор і бонуси довіри, ADR-0193) — 27 і 22
+    expect([a.launches, a.shotDown]).toEqual([27, 22]);
   }, 30_000);
 });

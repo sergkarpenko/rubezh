@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { createParty } from './save';
 import { fireSoldier, readySoldiers } from './squad';
 import { hirePrice } from './economy';
+import { createRegions } from './regions';
 import type { ProjectId } from './research';
 import { spend } from './economy';
 import { advanceTime, missionTargets } from './geo';
@@ -104,10 +105,10 @@ describe('П8.5: оркестратор — повна партія (фіксо�
   it('п18.3 (ADR-0153 п. 13, 15): партія без перемоги закінчується поразкою за загрозою — сід 42 «норма»', () => {
     const r = simulateParty(42, 'норма');
     expect(r.outcome).toBe('поразка');
-    expect(r.endDay).toBe(36); // доба настання (загроза 100); п18.3 — 56-та, п18.4 — 44-та, п19.6 — 36-та
-    expect(r.ticks).toBe(35 * TICKS_PER_DAY);
-    expect(r.moneyByDay).toHaveLength(35);
-    expect(r.readyByDay).toHaveLength(35);
+    expect(r.endDay).toBe(49); // доба настання (загроза 100); п18.3 — 56-та, п18.4 — 44-та, п19.6 — 36-та, п23.2 — 49-та
+    expect(r.ticks).toBe(48 * TICKS_PER_DAY);
+    expect(r.moneyByDay).toHaveLength(48);
+    expect(r.readyByDay).toHaveLength(48);
     // П8.6/П14.8: числа лінії тунінгу (probe-перед-тестами, урок П8.5); WORLD_H 9
     // (фідбек П14.8) і симетрична лінія вогню (Т.18, ADR-0087) зсунули
     // траєкторії: залишок 2610, ваги рахунку (ветерани 50, гроші 0.25) → тотал 4203.
@@ -139,17 +140,20 @@ describe('П8.5: оркестратор — повна партія (фіксо�
     // найм 36 → 35, ветеранів 4 → 5, залишок 1944, тотал 5636; поразка — та сама 36-та доба.
     // п22.6 (ADR-0188): виводки й чемпіони — втрати 36 → 37, поранених 24 → 20, ветеранів 5 → 4, залишок 2046, тотал 5612;
     // місії, штурми й доба поразки ті самі.
-    expect(r.score).toEqual({ probesShotDown: 16, missionsWon: 22, veteransAlive: 4, moneyLeft: 2046, total: 5612 });
-    expect([r.launches, r.shotDown]).toEqual([19, 16]);
-    expect(r.missionsLaunched).toBe(26);
-    expect(r.missionsWon).toBe(22);
-    expect(r.missionsLost).toBe(4);
-    expect(r.soldiersLost).toBe(37);
-    expect(r.soldiersWounded).toBe(20);
-    expect(r.hiredTotal).toBe(35);
-    expect(r.hireSpent).toBe(35 * hirePrice('норма')); // П11.8: hirePrice «норми» = 100
+    // п23.2 (ADR-0193): сенсор ангара і бонуси довіри (радар 5, найм 80, «Кузня» дешевша й швидша) — більше виявлених
+    // зондів: погонь 19 → 38, збито 16 → 26, місій 26 → 62, перемог 22 → 47, поразок 4 → 15, втрати 37 → 81, поранених
+    // 20 → 51, найм 35 → 78, програно штурмів 2 → 3, залишок 2592, тотал 10448; поразка — на 49-й добі замість 36-ї.
+    expect(r.score).toEqual({ probesShotDown: 26, missionsWon: 47, veteransAlive: 3, moneyLeft: 2592, total: 10448 });
+    expect([r.launches, r.shotDown]).toEqual([38, 26]);
+    expect(r.missionsLaunched).toBe(62);
+    expect(r.missionsWon).toBe(47);
+    expect(r.missionsLost).toBe(15);
+    expect(r.soldiersLost).toBe(81);
+    expect(r.soldiersWounded).toBe(51);
+    expect(r.hiredTotal).toBe(78);
+    expect(r.hireSpent).toBe(78 * hirePrice('норма', createRegions())); // п23.2: ціна з бонусом «Нетрі» — 80
     expect(r.assaults).toBe(3);
-    expect(r.assaultsLost).toBe(2);
+    expect(r.assaultsLost).toBe(3);
     expect(r.gateAttempts).toBe(0); // DEFAULT «Ключа брами» не досліджує (CAMPAIGN_POLICY — п18.6)
   });
 
@@ -160,7 +164,7 @@ describe('П8.5: оркестратор — повна партія (фіксо�
   it('чинний бот на колись банкрутному сіді 16 «норма» не банкрутує (п18.3: до поразки за загрозою)', () => {
     const r = simulateParty(16, 'норма');
     expect(r.outcome).toBe('поразка');
-    expect(r.endDay).toBe(55);
+    expect(r.endDay).toBe(81);
     // п16.2 (ADR-0147): прирости звань — 42 → 41 місія, 50 → 45 загиблих;
     // п16.3: дії ролей — 41 → 39 місій, 35 → 32 виграних, 45 → 39 загиблих;
     // п17.2 (ADR-0149): нові типи ворогів — 39 → 40 місій, 39 → 52 загиблих.
@@ -175,19 +179,22 @@ describe('П8.5: оркестратор — повна партія (фіксо�
     // програно штурмів 1 → 2.
     // п22.2 (гілки «Сержанта» й «Ветерана» в бота, ADR-0183): 79 → 70 місій, перемог 69, загиблих 69 → 35.
     // п22.6 (виводки й чемпіони, ADR-0188): 70 → 97 місій, перемог 69, загиблих 35 → 125.
-    expect(r.missionsLaunched).toBe(97);
-    expect(r.missionsWon).toBe(69);
-    expect(r.soldiersLost).toBe(125);
+    // п23.2 (сенсор ангара і бонуси довіри, ADR-0193): поразка на 81-й, 97 → 149 місій, перемог 69 → 105, загиблих 125 → 192,
+    // програно штурмів 2 → 1.
+    expect(r.missionsLaunched).toBe(149);
+    expect(r.missionsWon).toBe(105);
+    expect(r.soldiersLost).toBe(192);
     expect(r.assaults).toBe(3);
-    expect(r.assaultsLost).toBe(2);
+    expect(r.assaultsLost).toBe(1);
   }, 30_000); // issue #377: явний тайм-аут замість дефолтних 5000 мс (під покриттям повільніше)
 
   // п17.4 (туман із блокуванням): сід 26 тепер виграє; банкрутний сід — 44 (скан сідів 1–120).
   // п20.2 (укриття і низькі перешкоди, ADR-0166): SCIENCE_POLICY без найму не банкрутує на жодному сіді 1–400
   // («норма» і «складний», 40 діб) — загін виживає довше, дотація накопичується; політика з повним штатом
   // вчених без найму — банкрутує (скан 1–120: сіди 2, 8, 9, 11, …), сід 2.
-  it('банкрутство (ADR-0021): наука без найму, сід 2 «норма» — боєготових немає і грошей немає', () => {
-    const r = simulateParty(2, 'норма', {
+  // п23.2 (ADR-0193): сенсор і бонуси — банкрутні сіди скану 1–60: 1, 2, 3, 8, 15, 17; першим — сід 1
+  it('банкрутство (ADR-0021): наука без найму, сід 1 «норма» — боєготових немає і грошей немає', () => {
+    const r = simulateParty(1, 'норма', {
       policy: {
         ...SCIENCE_POLICY,
         name: 'sci-heavy-no-hire',
@@ -198,10 +205,10 @@ describe('П8.5: оркестратор — повна партія (фіксо�
       },
     });
     expect(r.outcome).toBe('банкрутство');
-    expect(r.endDay).toBe(9); // п20.3 (ШІ з укриттям, ADR-0167): 12 → 9
-    expect(r.ticks).toBe(384);
+    expect(r.endDay).toBe(13); // п20.3 (ШІ з укриттям, ADR-0167): 12 → 9 (сід 2); п23.2 — сід 1, 13-та
+    expect(r.ticks).toBe(576);
     expect(r.soldiersLost).toBe(6);
-    expect(r.moneyByDay.length).toBeLessThan(30); // обірвана крива — доба 9 незавершена
+    expect(r.moneyByDay.length).toBeLessThan(30); // обірвана крива — доба 13 незавершена
   });
 
   it('смоук: 4 доби × 2 сіди × 2 пресети — без винятків, криви заповнені', () => {
@@ -213,8 +220,9 @@ describe('П8.5: оркестратор — повна партія (фіксо�
         expect(r.moneyByDay).toHaveLength(4);
         expect(r.readyByDay).toHaveLength(4);
         expect(r.missionsWon + r.missionsLost + r.missionsEvacuated).toBe(r.missionsLaunched);
-        // П11.8: ціна найму за пресетом (hirePrice): «легкий» 120, «норма» 100
-        expect(r.hireSpent).toBe(r.hiredTotal * hirePrice(preset));
+        // П11.8: ціна найму за пресетом (hirePrice): «легкий» 120, «норма» 100; п23.2: за 4 доби довіра «Нетрі» ≥ 75 —
+        // ціна з бонусом (96 / 80)
+        expect(r.hireSpent).toBe(r.hiredTotal * hirePrice(preset, createRegions()));
       }
     }
   });
@@ -257,7 +265,7 @@ describe('Т.22: запобіжник останнього загону і ре�
 
   it('останній боєготовий загін без грошей на найм у бій не йде', () => {
     const p = partyWithTarget();
-    spend(p.econ, p.econ.money - 99); // 99 < ціни найму 100
+    spend(p.econ, p.econ.money - 79); // 79 < ціни найму 80 (100 × 0,8 — бонус «Нетрі», п23.2)
     const before = JSON.stringify(p);
     expect(partyBotMissionStep(p, DEFAULT_PARTY_POLICY).launched).toBe(false);
     expect(JSON.stringify(p)).toBe(before); // крок нічого не змінив
@@ -353,25 +361,25 @@ describe('П11.8: політика науки — повний флоу (фік�
     const b = simulateParty(49, 'норма', { policy: SCIENCE_POLICY });
     expect(JSON.stringify(b)).toBe(JSON.stringify(a));
     expect(a.outcome).toBe('поразка'); // п18.3: до поразки за загрозою — 72-га доба; п20.3 (ШІ з укриттям) — 58-ма; п22.2 (гілки) — 63-тя; п22.6 (виводки) — 58-ма
-    expect(a.endDay).toBe(58);
+    expect(a.endDay).toBe(76); // п23.2 (сенсор і бонуси довіри) — 76-та
     expect(a.scientistsHired).toBe(2);
     expect(a.completedProjects).toEqual(['armor']);
-    expect(a.workshopProduced).toBe(10); // п17.4: 7 → 8; п18.3: 7; п20.3: 10; п22.2: 9; п22.6: 10
+    expect(a.workshopProduced).toBe(9); // п17.4: 7 → 8; п18.3: 7; п20.3: 10; п22.2: 9; п22.6: 10; п23.2: 9
     // броня загиблих повертається на склад і йде наступним; п16.2 (ADR-0147): менше загиблих — 41 → 32; п16.3 (ролі) — 28;
     // п17.2 (ADR-0149): нові типи ворогів — більше загиблих, броня йде наступним частіше — 50; п17.3 (ШІ за типом) — 57;
     // п17.4 (туман із блокуванням, ADR-0151) — менше загиблих — 26; п18.3 (72 доби, склад за загрозою) — 70;
     // п18.4 (штурми бази, усі три відбито) — 68; п19.6 (бій перехоплювача до кінця) — 63; п20.2 (укриття) — 44;
     // п20.3 (ШІ ворогів і бот загону з укриттям, ADR-0167) — 64; п22.2 (гілки «Сержанта» й «Ветерана», ADR-0183) — 35;
-    // п22.6 (виводки й чемпіони, ADR-0188) — 78
-    expect(a.equippedItems).toBe(78);
+    // п22.6 (виводки й чемпіони, ADR-0188) — 78; п23.2 (сенсор і бонуси довіри, ADR-0193) — 93
+    expect(a.equippedItems).toBe(93);
     expect(a.salarySpent).toBe(140); // 2 × 10 × 7 діб (14 очок, 2 очки на добу)
     expect(a.projectSpent).toBe(96);
-    expect(a.workshopSpent).toBe(600); // п18.3: 7 предметів; п20.3: 10; п22.2: 9; п22.6: 10
+    expect(a.workshopSpent).toBe(432); // п18.3: 7 предметів; п20.3: 10; п22.2: 9; п22.6: 10; п23.2: 9 за ціною «Порту» ×0,8
     expect(a.scientistsFired).toBe(0); // лічильник — лише авто-звільнення за невиплату
     expect(Math.max(...a.scientistsByDay)).toBe(2);
     expect(a.scientistsByDay[a.scientistsByDay.length - 1]).toBe(0); // штат звільнено після протоколу
-    expect(a.missionsLaunched).toBe(82); // п16.2: 45 → 44; п16.3: 43; п17.2: 49; п17.3: 50; п17.4: 41; п18.3: 98; п18.4: 95; п19.6: 94; п20.2: 91; п20.3: 79; п22.2: 79; п22.6: 82
-    expect(a.missionsWon).toBe(68); // п20.3: 68; п22.2: 75; п22.6: 68
+    expect(a.missionsLaunched).toBe(111); // п16.2: 45 → 44; п16.3: 43; п17.2: 49; п17.3: 50; п17.4: 41; п18.3: 98; п18.4: 95; п19.6: 94; п20.2: 91; п20.3: 79; п22.2: 79; п22.6: 82; п23.2: 111
+    expect(a.missionsWon).toBe(100); // п20.3: 68; п22.2: 75; п22.6: 68; п23.2: 100
     expect([a.assaults, a.assaultsLost]).toEqual([3, 2]); // п20.3: програно 2; п22.2: 1; п22.6: 2
   }, 30_000); // дві повні партії з наукою: під інструментуванням покриття в CI не вкладається в 5 с
 
@@ -399,14 +407,15 @@ describe('П11.8: політика науки — повний флоу (фік�
       projects: ['medkit', 'optics', 'armor', 'gun-module', 'grenade', 'lab-extension'],
       fireScientistsWhenDone: false,
     };
-    const r = simulateParty(72, 'норма', { policy: heavy });
+    // п23.2 (ADR-0193): сід 72 тепер закінчується поразкою за загрозою; скан 60–140 — сід 75 з тим самим візерунком
+    const r = simulateParty(75, 'норма', { policy: heavy });
     expect(r.outcome).toBe('банкрутство');
     expect(r.assaultsLost).toBe(1);
     expect(r.salaryShortfallDays).toBe(2);
     expect(r.scientistsFired).toBe(4);
     // штат 8, звільнених наймають знову — метрики бачать спіраль (і звільнення, і повний штат)
     expect(Math.max(...r.scientistsByDay)).toBe(8);
-    expect(r.scientistsByDay[r.scientistsByDay.length - 1]).toBe(5);
+    expect(r.scientistsByDay[r.scientistsByDay.length - 1]).toBe(4);
   });
 });
 
@@ -485,7 +494,7 @@ describe('П11.8: partyBotScienceStep — детерміновані рішен�
     p.research.completed.push('medkit');
     partyBotScienceStep(p, { ...NO_SCIENCE_BASE, scientistsUpTo: 0, workshopOrders: ['medkit'] });
     expect(p.workshop.queue.map((o) => o.id)).toEqual(['medkit']); // дефіцит 6 готових солдатів
-    expect(p.econ.money).toBe(260); // 40 кошти за замовлення (норма ×1.0)
+    expect(p.econ.money).toBe(268); // 40 × 0,8 = 32 за замовлення (норма ×1.0, бонус «Порт» — п23.2)
     partyBotScienceStep(p, { ...NO_SCIENCE_BASE, scientistsUpTo: 0, workshopOrders: ['medkit'] });
     expect(p.workshop.queue).toHaveLength(1); // одне активне замовлення — дублі не копляться
   });
@@ -572,7 +581,7 @@ describe('п18.6: політика кампанії (CAMPAIGN_POLICY)', () => {
         for (const id of p.research.completed) days[id] ??= Math.floor(p.geo.minute / 1440) + 1;
       },
     });
-    expect([r.outcome, r.endDay, r.gateAttempts, r.assaults, r.soldiersLost]).toEqual(['перемога', 30, 1, 0, 9]); // п22.5 (ADR-0187): 41-ша → 31-ша; п22.8 — 30-та
+    expect([r.outcome, r.endDay, r.gateAttempts, r.assaults, r.soldiersLost]).toEqual(['перемога', 30, 1, 0, 3]); // п22.5 (ADR-0187): 41-ша → 31-ша; п22.8 — 30-та; п23.2 — загиблих 9 → 3
     expect(r.completedProjects).toEqual([
       'optics',
       'shotgun',
@@ -593,9 +602,10 @@ describe('п18.6: політика кампанії (CAMPAIGN_POLICY)', () => {
 
   // п22.6 (ADR-0188): сід 17 тепер виграє — поразка: сід 9 (скан 1–40: поразок 12 — сіди 1, 3, 4, 9, 12, 18, 25, 29, 30, 32, 34, 37)
   // п22.8 (ADR-0190): на «нормі» сіди 1–60 усі виграють — поразка: «складний», сід 20 (скан 1–60: поразок 4 — сіди 18, 20, 32, 43)
-  it('повна партія, сід 20 «складний»: фінали програно, поразка за загрозою на 32-й добі', () => {
-    const r = simulateParty(20, 'складний', { policy: CAMPAIGN_POLICY });
-    expect([r.outcome, r.endDay, r.gateAttempts, r.assaults]).toEqual(['поразка', 32, 2, 3]); // п22.6: сід 9 «норма» — 38-ма, 4 спроби
+  // п23.2 (ADR-0193): сенсор і бонуси довіри — сід 20 виграє на 31-й; поразка на «складному» — одна з 120 (сід 86, probe)
+  it('повна партія, сід 86 «складний»: фінали програно, поразка за загрозою на 36-й добі', () => {
+    const r = simulateParty(86, 'складний', { policy: CAMPAIGN_POLICY });
+    expect([r.outcome, r.endDay, r.gateAttempts, r.assaults]).toEqual(['поразка', 36, 4, 3]); // п22.6: сід 9 «норма» — 38-ма, 4 спроби; п22.8 — сід 20, 32-га, 2
   }, 30_000);
 
   it('onTick: виклик на кожен тік, результат той самий, що без спостерігача', () => {
