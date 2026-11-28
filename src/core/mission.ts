@@ -46,7 +46,8 @@ import { makeTestMap } from './map';
 import { missionTargets, type GeoState, type Probe, type ProbeKind } from './geo';
 import { enemyMix, kindsForThreat, makeEnemies } from './enemies';
 import { applyBroods, missionBrood } from './broods';
-import { regionOf } from './regions';
+import { regionOf, type RegionId } from './regions';
+import { districtRelief, zoneCells } from './district-map';
 
 export const MISSION_MAP_W = 20;
 export const MISSION_MAP_H = 20;
@@ -210,6 +211,42 @@ export function connectedMap(
   throw new Error('Не вдалося згенерувати зв’язне бойовище для місії');
 }
 
+// п23.3 (ADR-0192 п. 11, п. 14; ADR-0194): чиста зона цивільних «Порятунку» — 3 × 3 навколо
+// протилежного від висадки кута; дві клітинки цивільних (кандидат п23.5) досяжні з висадки.
+export const CIVILIAN_CENTER: Vec2 = { x: 17, y: 17 };
+export const CIVILIAN_SPAWN: readonly Vec2[] = [
+  { x: 17, y: 17 },
+  { x: 16, y: 17 },
+];
+
+// п23.3: бойовище місії зонда (і з п23.4 — інциденту) за районом — рельєф виду району
+// (district-map.ts), чисті 3 × 3 навколо висадки, ворогів і цивільних, досяжність висадки,
+// ворогів і цивільних з першої клітинки висадки (до MAP_SEED_ATTEMPTS сідів, як connectedMap);
+// далі — низькі перешкоди Фази 20 тим самим другим проходом, що не рве зв'язність.
+// Сід мапи — сід місії. Штурм бази і Брама — connectedMap без змін.
+export function districtMap(region: RegionId, seed: number): GameMap {
+  const centers: Vec2[] = [{ x: 2, y: 2 }, { x: 17, y: 2 }, CIVILIAN_CENTER];
+  const clear = zoneCells(centers);
+  const targets = [...SQUAD_SPAWN.slice(1), ...ALIEN_SPAWN, ...CIVILIAN_SPAWN];
+  const keep = keepClear(centers, ALIEN_SPAWN);
+  for (let i = 0; i < MAP_SEED_ATTEMPTS; i++) {
+    const relief = districtRelief(region, mulberry32(seed + i), MISSION_MAP_W, MISSION_MAP_H, clear);
+    const drop = (s: Set<string>): Set<string> => new Set([...s].filter((c) => !clear.has(c)));
+    const blocked = drop(relief.blocked);
+    const water = drop(relief.water);
+    const own = new Set([...drop(relief.low)].filter((c) => !blocked.has(c) && !water.has(c)));
+    const base: GameMap = { width: MISSION_MAP_W, height: MISSION_MAP_H, blocked, ...(water.size > 0 ? { water } : {}) };
+    if (!reachable({ ...base, low: own }, SQUAD_SPAWN[0], targets)) continue;
+    for (let j = 0; j < LOW_ATTEMPTS; j++) {
+      const extra = [...lowObstacles(base, seed + i + j * 0x9e37, keep)].filter((c) => !water.has(c));
+      const withLow: GameMap = { ...base, low: new Set([...own, ...extra]) };
+      if (reachable(withLow, SQUAD_SPAWN[0], targets)) return withLow;
+    }
+    return { ...base, low: own };
+  }
+  throw new Error('Не вдалося згенерувати зв’язне бойовище району ' + region);
+}
+
 // Стандартний солдат «Рубіжа» (10 HP, 10 AP, точність 0.6, «АР-14 Гарт»).
 export function makeSoldier(id: string, name: string): Unit {
   return makeUnit({ id, side: 'player', name, pos: { x: 0, y: 0 }, firingAccuracy: 0.6, weapon: RIFLE });
@@ -252,7 +289,8 @@ function findTarget(geo: GeoState, probeId: string): Probe {
 export function createMission(geo: GeoState, probeId: string, opts: CreateMissionOptions = {}): Mission {
   const probe = findTarget(geo, probeId);
   const seed = missionSeed(geo, probeId);
-  const map = connectedMap(seed);
+  const region = regionOf(probe.pos);
+  const map = districtMap(region, seed); // п23.3 (ADR-0194): вид мапи — за районом посадки
   const rng = mulberry32(seed);
 
   const squad = opts.squad ?? [makeSoldier('s1', 'Іван'), makeSoldier('s2', 'Олена'), makeSoldier('s3', 'Тарас')];
@@ -265,7 +303,7 @@ export function createMission(geo: GeoState, probeId: string, opts: CreateMissio
   const n = ALIENS_PER_KIND[probe.kind] + extraEnemies(squad.length);
   const aliens: Unit[] = makeEnemies(enemyMix(kindsForThreat(opts.threat ?? 0), n, seed), [...ALIEN_SPAWN, ...ALIEN_EXTRA_CELLS], seed);
   // п22.6 (ADR-0188): виводок — за районом посадки, чемпіон — з порогу загрози; окремий генератор.
-  applyBroods(aliens, seed, { brood: missionBrood(regionOf(probe.pos), seed), threat: opts.threat ?? 0, champion: true });
+  applyBroods(aliens, seed, { brood: missionBrood(region, seed), threat: opts.threat ?? 0, champion: true });
 
   const state = createGame({
     map,

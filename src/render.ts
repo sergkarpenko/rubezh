@@ -950,6 +950,35 @@ function drawLowCrates(ctx: CanvasRenderingContext2D, cells: readonly TerrainCel
   ctx.restore();
 }
 
+// п23.3 (ADR-0194): вода Порту — кодом до аркуша п23.7: темна синя заливка клітинки і дві
+// хвилі бірюзовою лінією; у фолбеку в тумані — з прозорістю LOW_CRATE_FOG_ALPHA, як ящик.
+// Без води — потік операцій канви як до п23.3.
+export const WATER_FILL = '#10293a';
+export const WATER_WAVE = '#3a9fc0';
+function drawWater(ctx: CanvasRenderingContext2D, cells: readonly TerrainCell[], cell: number, dimFog = false): void {
+  if (!cells.some((c) => c.water === true)) return;
+  ctx.save();
+  ctx.lineWidth = Math.max(1, Math.round(cell / 24));
+  ctx.strokeStyle = WATER_WAVE;
+  for (const c of cells) {
+    if (c.water !== true) continue;
+    ctx.globalAlpha = dimFog && !c.visible ? LOW_CRATE_FOG_ALPHA : 1;
+    const x0 = c.x * cell;
+    const y0 = c.y * cell;
+    ctx.fillStyle = WATER_FILL;
+    ctx.fillRect(x0, y0, cell, cell);
+    ctx.beginPath();
+    for (const fy of [0.38, 0.7]) {
+      const y = y0 + Math.round(cell * fy);
+      ctx.moveTo(x0 + cell * 0.15, y);
+      ctx.quadraticCurveTo(x0 + cell * 0.32, y - cell * 0.1, x0 + cell * 0.5, y);
+      ctx.quadraticCurveTo(x0 + cell * 0.68, y + cell * 0.1, x0 + cell * 0.85, y);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export function drawNightTerrain(
   ctx: CanvasRenderingContext2D,
   w: number,
@@ -992,11 +1021,12 @@ export function drawNightTerrain(
     }
     // декори — рідкий детермінований розклад на відкритих (без RNG); п20.2: не під ящиком
     for (const c of cells) {
-      if (c.blocked || c.low === true) continue;
+      if (c.blocked || c.low === true || c.water === true) continue;
       const dcol = decorCol(c.x, c.y);
       if (dcol === null) continue;
       ctx.drawImage(metroTilesImg, dcol * METRO_TILE, 0, METRO_TILE, METRO_TILE, c.x * cell, c.y * cell, cell, cell);
     }
+    drawWater(ctx, cells, cell);
     drawLowCrates(ctx, cells, cell);
     // Т.44: знебарвлення клітинок туману — до приглушення; режим накладання
     // повертає restore
@@ -1037,6 +1067,7 @@ export function drawNightTerrain(
       ctx.fillStyle = terrainShade(c.x, c.y, c.blocked, c.visible);
       ctx.fillRect(c.x * cell, c.y * cell, cell - 1, cell - 1);
     }
+    drawWater(ctx, cells, cell, true);
     drawLowCrates(ctx, cells, cell, true);
     // тонка сітка: 1px у проміжках між клітинками (стовпці і рядки)
     ctx.fillStyle = GRID_COLOR;

@@ -134,6 +134,9 @@ export interface GameMap {
   // п20.2 (ADR-0165 п. 3, 11): низькі перешкоди (ящики, уламки) — не проходяться, але огляд,
   // вогонь і гранату не закривають; дають пів-укриття. Без поля — мапа як до п20.2.
   low?: ReadonlySet<string>;
+  // п23.3 (ADR-0194): вода Порту — не проходиться, огляд, вогонь і гранату не закриває, укриття
+  // не дає. Без поля — мапа як до п23.3.
+  water?: ReadonlySet<string>;
 } // "x,y"
 export interface GameState {
   map: GameMap;
@@ -288,10 +291,14 @@ export function isBlocked(map: GameMap, pos: Vec2): boolean {
 export function isLow(map: GameMap, pos: Vec2): boolean {
   return map.low?.has(key(pos)) ?? false;
 }
+// п23.3: вода (ADR-0194).
+export function isWater(map: GameMap, pos: Vec2): boolean {
+  return map.water?.has(key(pos)) ?? false;
+}
 // п20.2: клітинка не проходиться — стіна чи низька перешкода (рух, шлях, зона руху);
-// огляд, вогонь і граната — лише стіни (`isBlocked`).
+// п23.3 — і вода; огляд, вогонь і граната — лише стіни (`isBlocked`).
 export function isImpassable(map: GameMap, pos: Vec2): boolean {
-  return isBlocked(map, pos) || isLow(map, pos);
+  return isBlocked(map, pos) || isLow(map, pos) || isWater(map, pos);
 }
 export function unitAt(state: GameState, pos: Vec2): Unit | undefined {
   return state.units.find((u) => u.alive && u.pos.x === pos.x && u.pos.y === pos.y);

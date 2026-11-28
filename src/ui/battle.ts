@@ -518,6 +518,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         const k2 = x + ',' + y;
         const cell: TerrainCell = { x, y, blocked: st.map.blocked.has(k2), visible: vis.has(k2) };
         if (st.map.low?.has(k2) === true) cell.low = true; // п20.2: без поля — клітинка як досі
+        if (st.map.water?.has(k2) === true) cell.water = true; // п23.3: вода Порту
         return cell;
       })
     ).flat();
