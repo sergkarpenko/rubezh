@@ -112,6 +112,7 @@ export interface TerrainCell {
   blocked: boolean;
   visible: boolean;
   low?: boolean; // п20.2 (ADR-0166): низька перешкода — тимчасовий ящик кодом до тайла п20.5
+  water?: boolean; // п23.3 (ADR-0194): вода Порту — кодом до аркуша п23.7
 }
 
 // Детермінований хеш від координат (П6.13, без RNG — ADR-0003): той самий

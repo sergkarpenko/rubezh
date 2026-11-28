@@ -42,6 +42,8 @@ import {
   LOW_CRATE_EDGE,
   LOW_CRATE_FILL,
   LOW_CRATE_FOG_ALPHA,
+  WATER_FILL,
+  WATER_WAVE,
   LOW_COVER_KINDS,
   COVER_SHIELD_COLOR,
   COVER_SHIELD_H,
@@ -1695,6 +1697,59 @@ describe('п20.2: низька перешкода — тимчасовий ящ�
     const s = seqCtx();
     drawNightTerrain(s.ctx, 48 * 30, 48 * 30, [{ ...dec!, low: true }], 48);
     expect(crate(s.ops)).toEqual([[dec!.x * 48 + 9, dec!.y * 48 + 9, 30, 30]]);
+  });
+});
+
+// п23.3 (ADR-0194, рішення власника «Шар води, кодом»): вода Порту — заливка і дві хвилі кодом до аркуша п23.7.
+describe('п23.3: вода Порту — кодом', () => {
+  const waterFills = (ops: Op[]): Array<{ args: unknown[]; alpha: unknown }> => {
+    const out: Array<{ args: unknown[]; alpha: unknown }> = [];
+    let fill = '';
+    let alpha: unknown = 1;
+    for (const o of ops) {
+      if ('set' in o && o.set === 'fillStyle') fill = o.v as string;
+      if ('set' in o && o.set === 'globalAlpha') alpha = o.v;
+      if ('m' in o && o.m === 'fillRect' && fill === WATER_FILL) out.push({ args: o.args, alpha });
+    }
+    return out;
+  };
+  const cells = (water: boolean, visible = true): TerrainCell[] => [
+    { x: 0, y: 0, blocked: false, visible: true },
+    { x: 1, y: 0, blocked: false, visible, ...(water ? { water: true } : {}) },
+  ];
+
+  it('фолбек: заливка всієї клітинки і хвилі; у тумані — з прозорістю LOW_CRATE_FOG_ALPHA; без води — потік операцій як до п23.3', () => {
+    const a = seqCtx();
+    drawNightTerrain(a.ctx, 96, 48, cells(true), 48);
+    expect(waterFills(a.ops)).toEqual([{ args: [48, 0, 48, 48], alpha: 1 }]);
+    expect(a.ops.some((o) => 'set' in o && o.set === 'strokeStyle' && o.v === WATER_WAVE)).toBe(true);
+    expect(a.ops.filter((o) => 'm' in o && o.m === 'quadraticCurveTo')).toHaveLength(4); // дві хвилі по дві дуги
+    const fog = seqCtx();
+    drawNightTerrain(fog.ctx, 96, 48, cells(true, false), 48);
+    expect(waterFills(fog.ops)[0].alpha).toBe(LOW_CRATE_FOG_ALPHA);
+    const b = seqCtx();
+    drawNightTerrain(b.ctx, 96, 48, cells(false), 48);
+    const c = seqCtx();
+    drawNightTerrain(c.ctx, 96, 48, [{ ...cells(false)[0] }, { x: 1, y: 0, blocked: false, visible: true, water: false }], 48);
+    expect(waterFills(b.ops)).toEqual([]);
+    expect(c.ops).toEqual(b.ops);
+  });
+
+  it('з ассетами: вода поверх підлоги, декору на клітинці води немає; у тумані — повна (туман накладає гілка терену)', () => {
+    initMetroMap((_url, onLoad) => onLoad({ width: 1024, height: 1024 } as unknown as CanvasImageSource));
+    const tiles = { width: 192, height: 48 } as unknown as CanvasImageSource;
+    initMetroTiles((_url, onLoad) => onLoad(tiles));
+    let dec: TerrainCell | null = null;
+    for (let y = 0; y < 30 && dec === null; y++)
+      for (let x = 0; x < 30; x++)
+        if (decorCol(x, y) !== null) {
+          dec = { x, y, blocked: false, visible: false };
+          break;
+        }
+    const s = seqCtx();
+    drawNightTerrain(s.ctx, 48 * 30, 48 * 30, [{ ...dec!, water: true }], 48);
+    expect(s.ops.filter((o) => 'm' in o && o.m === 'drawImage' && o.args[0] === tiles)).toHaveLength(0);
+    expect(waterFills(s.ops)).toEqual([{ args: [dec!.x * 48, dec!.y * 48, 48, 48], alpha: 1 }]);
   });
 });
 

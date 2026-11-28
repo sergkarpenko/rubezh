@@ -694,7 +694,7 @@ describeScenario('критичний флоу економіки: найм → �
     await runAutoBattle();
     expect($('bresult').textContent).toContain('ЗАЧИЩЕНО');
     expect($('bresult').textContent).toContain('поранених: 1');
-    expect($('log').textContent).toContain('Іван поранений — лікарня: 16 тіків');
+    expect($('log').textContent).toContain('Іван поранений — лікарня: 14 тіків');
     expect($('log').textContent).toContain('Премія за місію (розвідник): +110');
     expect($('money').textContent).toBe('330'); // 300 − 80 найм (п23.2) + 110 премія (П8.6)
   });
@@ -702,26 +702,26 @@ describeScenario('критичний флоу економіки: найм → �
   step('поранений не боєготовий: статус у ростері, місія недоступна поки вікно триває', () => {
     closeBattle();
     expect($('battle-panel').classList.contains('hidden')).toBe(true);
-    expect($('roster').textContent).toContain('6 оперативників (5 боєготових)');
-    expect($('roster').textContent).toContain('лікарня: 16 тіків');
-    expect($('roster').textContent).toContain('HP 3/11'); // п20.3 (сід 7): Іван підвищений до «Боєць» (+1 HP)
+    expect($('roster').textContent).toContain('7 оперативників (6 боєготових)');
+    expect($('roster').textContent).toContain('лікарня: 14 тіків');
+    expect($('roster').textContent).toContain('HP 3/10'); // п23.3 (сід 7): Іван — «Рекрут» (до п23.3 — «Боєць», 3/11)
     expect(btn('btn-tick').disabled).toBe(false);
   });
 
-  step('одужання: 16 тіків — поранений знову боєготовий, баланс і годинник цілі', () => {
-    for (let i = 0; i < 16; i++) btn('btn-tick').click();
+  step('одужання: 14 тіків — поранений знову боєготовий, баланс і годинник цілі', () => {
+    for (let i = 0; i < 14; i++) btn('btn-tick').click();
     expect($('roster').textContent).not.toContain('лікарня');
-    expect($('roster').textContent).toContain('HP 11/11');
-    expect($('roster').textContent).toContain('6 оперативників (6 боєготових)');
+    expect($('roster').textContent).toContain('HP 10/10');
+    expect($('roster').textContent).toContain('7 оперативників (7 боєготових)');
     expect($('money').textContent).toBe('330'); // доти не було — доба не завершена
-    expect($('clock').textContent).toBe('Д1 13:00'); // 10 + 16 тіків по 30 хв (п20.2: 22 + 4)
+    expect($('clock').textContent).toBe('Д1 12:00'); // 10 + 14 тіків по 30 хв (п20.3: 10 + 16; п20.2: 22 + 4)
   });
 
   // п19.2 (ADR-0159 п. 11–12): невиявлений зонд відлетів у добу 1 — довіра регіону −15, дотація 75 × 385 / 400 ≈ 72.
   // п20.2 (сід 42): виявлений зонд відлетів без бою — «Промзона» −30, дотація 75 × 370 / 400 ≈ 69
   // п20.3 (сід 7): у добу 1 жоден зонд не відлітає без бою — довіра 400 з 400, дотація повна 75
   step('дотація: завершення доби 1 — +75 у журналі і балансі (довіра 400 з 400)', () => {
-    for (let i = 0; i < 22; i++) btn('btn-tick').click(); // 48 тіків усього
+    for (let i = 0; i < 24; i++) btn('btn-tick').click(); // 48 тіків усього (п23.3: 10 + 14 + 24)
     expect($('clock').textContent).toBe('Д2 00:00');
     expect($('money').textContent).toBe('405'); // 330 + 75
     expect($('log').textContent).toContain('Дотація за добу 1: +75');
@@ -863,14 +863,15 @@ describePage('панель збереження: 3 слоти, лише на г�
     deploy();
     await runAutoBattle();
     closeBattle();
-    expect($('roster').textContent).toContain('лікарня: 16 тіків');
+    // п23.3 (ADR-0194): мапа — вид району посадки; Іван поранений 3/10 («Рекрут»), лікарня 14 тіків
+    expect($('roster').textContent).toContain('лікарня: 14 тіків');
     expect($('money').textContent).toBe('410'); // 300 + премія 110 (П8.6)
     btn('btn-save-3').click();
-    for (let i = 0; i < 16; i++) btn('btn-tick').click(); // одужання
+    for (let i = 0; i < 14; i++) btn('btn-tick').click(); // одужання
     expect($('roster').textContent).not.toContain('лікарня');
     btn('btn-load-3').click();
-    expect($('roster').textContent).toContain('лікарня: 16 тіків');
-    expect($('roster').textContent).toContain('HP 3/11');
+    expect($('roster').textContent).toContain('лікарня: 14 тіків');
+    expect($('roster').textContent).toContain('HP 3/10');
     expect($('money').textContent).toBe('410');
   });
 
@@ -896,15 +897,17 @@ describePage('панель збереження: 3 слоти, лише на г�
 
   // Т.47: сейв на геосцені зі знайденим зондом, ще один тік (щоб завантажений стан
   // відрізнявся від покинутого) і запуск місії
-  const saveTickAndLaunch = (): string => {
+  // п23.3 (ADR-0194): у сіді 27 перша місія — «Порт», і авто-бій там упирається в ліміт півходів (загін і демон
+  // стоять у зонах одне одного за рядом контейнерів) — тест банера результату бере сід 33 («Нетрі», перемога)
+  const saveTickAndLaunch = (seed = '27', saved = 'Д1 03:30', launched = 'Д1 04:00'): string => {
     btn('btn-del-3').click(); // останнім активним слотом має бути слот 1
-    startParty('27');
+    startParty(seed);
     for (let i = 0; i < 1500 && document.querySelector('button.mission') === null; i++) btn('btn-tick').click();
     btn('btn-save-1').click();
     const money = $('money').textContent ?? '';
-    expect($('clock').textContent).toBe('Д1 03:30');
+    expect($('clock').textContent).toBe(saved);
     btn('btn-tick').click();
-    expect($('clock').textContent).toBe('Д1 04:00');
+    expect($('clock').textContent).toBe(launched);
     (document.querySelector('button.mission') as HTMLButtonElement).click();
     deploy();
     expect($('battle-panel').classList.contains('hidden')).toBe(false);
@@ -917,9 +920,9 @@ describePage('панель збереження: 3 слоти, лише на г�
     if (unsaved) btn('btn-exit-yes').click();
     expect($('start-screen').classList.contains('hidden')).toBe(false);
   };
-  const expectLoadedGeo = (money: string): void => {
+  const expectLoadedGeo = (money: string, saved = 'Д1 03:30'): void => {
     expect($('start-screen').classList.contains('hidden')).toBe(true);
-    expect($('clock').textContent).toBe('Д1 03:30'); // стан сейву, а не покинутої партії
+    expect($('clock').textContent).toBe(saved); // стан сейву, а не покинутої партії
     expect($('money').textContent).toBe(money);
     expect($('battle-panel').classList.contains('hidden')).toBe(true);
     expect($('geo-panel').classList.contains('hidden')).toBe(false);
@@ -942,7 +945,7 @@ describePage('панель збереження: 3 слоти, лише на г�
   });
 
   it('Т.47: «Продовжити» після виходу з екрана результату бою — банера результату немає', async () => {
-    const money = saveTickAndLaunch();
+    const money = saveTickAndLaunch('33', 'Д1 06:00', 'Д1 06:30');
     await runAutoBattle();
     expect($('bresult').textContent).toMatch(/ЗАЧИЩЕНО|ЗАГІН ВТРАЧЕНО/);
     exitToStart(true);
@@ -950,7 +953,7 @@ describePage('панель збереження: 3 слоти, лише на г�
     expect($('role-dialog').classList.contains('hidden')).toBe(true);
     expect($('bresult').innerHTML).toBe(''); // Т.48: завершений бій закриває вже вихід
     btn('btn-start-continue').click();
-    expectLoadedGeo(money);
+    expectLoadedGeo(money, 'Д1 06:00');
     exitToStart(false);
   });
 
@@ -1186,8 +1189,10 @@ describeScenario('П6.14: UX прицілювання — обведення ц�
   // Рамка валідної цілі: strokeRect(gx*48+2, gy*48+2, 44, 44) — BCELL 48 (П14.3)
   const frame = (x: number, y: number): string => 'strokeRect(' + (x * 48 + 2) + ',' + (y * 48 + 2) + ',44,44)';
 
-  step('підготовка: нова партія (сід 42) → місія → солдат (3,2) крокує на (4,2) — 1 AP', () => {
-    startParty();
+  // п23.3 (ADR-0194): мапа місії — вид району посадки; у сіді 42 перша місія — «Шпилі» з колоною (6, 2) на лінії
+  // (4, 2) → (16, 2), тож сід 33 («Нетрі»: лінія чиста, демон (16, 2) без укриття)
+  step('підготовка: нова партія (сід 33) → місія → солдат (3,2) крокує на (4,2) — 1 AP', () => {
+    startParty('33');
     let found = false;
     for (let i = 0; i < 1500 && !found; i++) {
       btn('btn-tick').click();
@@ -1349,8 +1354,9 @@ describe('Т.159: меню на ворогові з клавіатури — «�
     b.click();
   };
 
-  step('підготовка: сід 42 → місія; фікстура — граната в Олени (3,2), демон a2 на (8,2) у межах кидка', () => {
-    startParty();
+  // п23.3 (ADR-0194): сід 33, як у П6.14, — лінія (3, 2) → (8, 2) чиста (у сіді 42 — колона «Шпилів» (6, 2))
+  step('підготовка: сід 33 → місія; фікстура — граната в Олени (3,2), демон a2 на (8,2) у межах кидка', () => {
+    startParty('33');
     let found = false;
     for (let i = 0; i < 1500 && !found; i++) {
       btn('btn-tick').click();
@@ -3855,14 +3861,14 @@ describePage('п18.2 (ADR-0153 п. 12): радар 6 після «Пеленгу
 });
 
 describePage('Т.218: сценарій для перевірки зі стартового екрана — партія з віхи, рядок журналу, вихід без підтвердження', () => {
-  it('«Сценарії» → «Перед Брамою»: гра на 29-й добі, Брама доступна, журнал пояснює; вихід — одразу на старт', () => {
+  it('«Сценарії» → «Перед Брамою»: гра на 30-й добі, Брама доступна, журнал пояснює; вихід — одразу на старт', () => {
     if (!$('help-screen').classList.contains('hidden')) btn('btn-help-close').click();
     btn('btn-start-scenarios').click();
     expect($('scenario-dialog').classList.contains('hidden')).toBe(false);
     (document.querySelector('[data-scenario="gate"]') as HTMLButtonElement).click();
     expect($('scenario-dialog').classList.contains('hidden')).toBe(true);
     expect($('start-screen').classList.contains('hidden')).toBe(true);
-    expect($('journal').textContent).toContain('Сценарій «Перед Брамою» (сід 5, складність «норма», доба 29)');
+    expect($('journal').textContent).toContain('Сценарій «Перед Брамою» (сід 5, складність «норма», доба 30)');
     expect(document.body.textContent).toContain('Атакувати Браму Розриву');
     btn('btn-menu').click();
     btn('btn-menu-exit').click();

@@ -997,6 +997,7 @@ test('сценарій приймання ADR-0030: партія → місія 
     const plain = (x: number, y: number): boolean =>
       !st.map.blocked.has(x + ',' + y) &&
       !st.map.low?.has(x + ',' + y) &&
+      !st.map.water?.has(x + ',' + y) && // п23.3 (ADR-0194): вода Порту — своя заливка
       cellHash(x, y) % 37 > 2 &&
       !st.units.some((u) => u.pos.x === x && u.pos.y === y);
     const inSeen = (x: number, y: number): boolean => seen.has(x + ',' + y);
@@ -1175,6 +1176,7 @@ test('сценарій приймання ADR-0030: партія → місія 
           !seenStart.has(x + ',' + y) &&
           !mirror.state.map.blocked.has(x + ',' + y) &&
           !mirror.state.map.low?.has(x + ',' + y) &&
+          !mirror.state.map.water?.has(x + ',' + y) &&
           !occupiedAt(x, y)
         )
           fogCells.push({ x, y });
@@ -2168,20 +2170,21 @@ test('Т.121: тап по порожній клітинці під час ані
       }
       return out;
     }, cells);
+  // п23.3 (ADR-0194): мапа першої місії сіду 42 — вид «Шпилі», колона (6, 2) і лава (6, 5) — хід на (5, 1), тап — (5, 4)
   await taps([[2, 2]]); // вибір
-  await taps([[6, 2]]); // прев'ю ходу на 4 клітинки (≈ 0,36 с анімації)
+  await taps([[5, 1]]); // прев'ю ходу на 4 клітинки (≈ 0,36 с анімації)
   const t = await taps([
-    [6, 2], // хід
-    [6, 5], // тап під час анімації
-    [6, 5], // другий тап — був би хід наосліп
+    [5, 1], // хід
+    [5, 4], // тап під час анімації
+    [5, 4], // другий тап — був би хід наосліп
   ]);
   expect(t[0], 'хід').toMatch(/: рух\. AP \d+\/\d+\.$/);
   expect(t[1], 'тап під час анімації підказки не пише').toBe(t[0]);
   expect(t[2], 'другий тап під час анімації не ходить').toBe(t[0]);
   // після анімації — тап-тап як завжди: перший тап — прев'ю, другий — хід
-  await expect.poll(async () => (await taps([[6, 5]]))[0], { timeout: 5000 }).toMatch(/^Шлях: \d+ AP — повторний тап/);
+  await expect.poll(async () => (await taps([[5, 4]]))[0], { timeout: 5000 }).toMatch(/^Шлях: \d+ AP — повторний тап/);
   const ap = Number(/AP (\d+)\//.exec(t[0])![1]);
-  const moved = (await taps([[6, 5]]))[0];
+  const moved = (await taps([[5, 4]]))[0];
   expect(moved).toMatch(/: рух\. AP \d+\/\d+\.$/);
   expect(Number(/AP (\d+)\//.exec(moved)![1]), 'хід після анімації витрачає AP').toBeLessThan(ap);
   await expect(info).toHaveText(moved);

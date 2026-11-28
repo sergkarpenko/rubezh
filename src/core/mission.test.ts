@@ -10,7 +10,9 @@ import {
   ALIEN_SPAWN,
   SQUAD_SPAWN,
   completeMission,
+  connectedMap,
   createMission,
+  districtMap,
   makeSoldier,
   missionOutcome,
   missionSeed,
@@ -20,7 +22,18 @@ import {
 // Т.14: генератор мап справжній, доки тест не підставить свій (gen.fake), — так
 // перевіряється перебір сідів бойовища: на 8 % перешкод справжній генератор
 // незв'язної мапи не дає, і без підстановки цей код не виконується.
-const gen = vi.hoisted(() => ({ fake: null as ((seed: number) => GameMap) | null }));
+const gen = vi.hoisted(() => ({
+  fake: null as ((seed: number) => GameMap) | null,
+  relief: null as (() => { blocked: Set<string>; low: Set<string>; water: Set<string> }) | null,
+}));
+// п23.3: рельєф району — справжній, доки тест не підставить свій (gen.relief).
+vi.mock('./district-map', async (importOriginal) => {
+  const real = await importOriginal<typeof import('./district-map')>();
+  return {
+    ...real,
+    districtRelief: (...args: Parameters<typeof real.districtRelief>) => (gen.relief ? gen.relief() : real.districtRelief(...args)),
+  };
+});
 vi.mock('./map', async (importOriginal) => {
   const real = await importOriginal<typeof import('./map')>();
   return { ...real, makeTestMap: (seed: number, w?: number, h?: number) => (gen.fake ? gen.fake(seed) : real.makeTestMap(seed, w, h)) };
@@ -354,15 +367,16 @@ describe('mission: Т.14 — перебір сідів бойовища', () => 
     gen.fake = null;
   });
 
+  // п23.3 (ADR-0194): місія зонда бере districtMap; перебір сідів makeTestMap лишився у
+  // connectedMap — мапи штурму бази і Брами (assault.ts).
   it("незв'язна мапа відкидається: сіди перебираються як seed, seed+1, … до першої зв'язної", () => {
-    const g = mkGeo('uS');
-    const seed = missionSeed(g, 'uS');
+    const seed = missionSeed(mkGeo('uS'), 'uS');
     const asked: number[] = [];
     gen.fake = (s) => {
       asked.push(s);
       return s === seed + 2 ? open() : walled();
     };
-    expect(createMission(g, 'uS').state.map.blocked.size).toBe(0);
+    expect(connectedMap(seed).blocked.size).toBe(0);
     expect(asked).toEqual([seed, seed + 1, seed + 2]);
   });
 
@@ -372,8 +386,47 @@ describe('mission: Т.14 — перебір сідів бойовища', () => 
       calls++;
       return walled();
     };
-    expect(() => createMission(mkGeo('uS'), 'uS')).toThrow('Не вдалося згенерувати');
+    expect(() => connectedMap(1)).toThrow('Не вдалося згенерувати');
     expect(calls).toBe(50);
+  });
+});
+
+describe('mission: п23.3 — districtMap, перебір сідів рельєфу', () => {
+  afterEach(() => {
+    gen.relief = null;
+  });
+  // Стіна x = 10 на всю висоту — висадка відрізана від ворогів; вода по x = 10 — так само (не проходиться).
+  const wall = (): Set<string> => new Set(Array.from({ length: 20 }, (_, y) => '10,' + y));
+
+  it("50 незв'язних рельєфів → помилка з районом; вода теж рве зв'язність", () => {
+    let calls = 0;
+    gen.relief = () => {
+      calls++;
+      return { blocked: wall(), low: new Set(), water: new Set() };
+    };
+    expect(() => districtMap('east', 1)).toThrow('Не вдалося згенерувати зв’язне бойовище району east');
+    expect(calls).toBe(50);
+    gen.relief = () => ({ blocked: new Set(), low: new Set(), water: wall() });
+    expect(() => districtMap('west', 1)).toThrow('району west');
+  });
+
+  it('рельєф без перешкод: стіни, вода й лави в чистих зонах прибрано; лави — не на стінах і воді', () => {
+    gen.relief = () => ({
+      blocked: new Set(['2,2', '5,5']),
+      low: new Set(['17,17', '5,5', '6,6', '7,7']),
+      water: new Set(['17,18', '7,7']),
+    });
+    const m = districtMap('north', 3);
+    expect(m.blocked.has('2,2')).toBe(false);
+    expect(m.blocked.has('5,5')).toBe(true);
+    expect(m.water?.has('17,18')).toBe(false); // зона цивільних
+    expect(m.water?.has('7,7')).toBe(true);
+    expect(m.low?.has('17,17')).toBe(false);
+    expect(m.low?.has('5,5')).toBe(false);
+    expect(m.low?.has('7,7')).toBe(false);
+    expect(m.low?.has('6,6')).toBe(true);
+    gen.relief = () => ({ blocked: new Set(), low: new Set(), water: new Set() });
+    expect(districtMap('north', 3).water).toBeUndefined(); // без води — поля немає
   });
 });
 

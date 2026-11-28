@@ -23,7 +23,7 @@ import {
 } from './broods';
 import { ENEMY_KINDS, enemyKind, makeEnemies } from './enemies';
 import { createGeoGame, type GeoState } from './geo';
-import { connectedMap, createMission, missionSeed } from './mission';
+import { createMission, districtMap, missionSeed } from './mission';
 import { REGION_IDS, regionOf } from './regions';
 import { awardTrophies, createResearch } from './research';
 import { createAssault, createGateMission } from './assault';
@@ -80,7 +80,8 @@ describe('п22.6: виводок місії зонда — за районом �
     const m = createMission(g, 'probe1', { threat: 45 });
     const ref = mulberry32(seed);
     for (let i = 0; i < 5; i++) expect(m.state.rng()).toBe(ref());
-    expect([...m.state.map.blocked].sort()).toEqual([...connectedMap(seed).blocked].sort());
+    // п23.3 (ADR-0194): мапа місії — вид району посадки (Промзона), а не connectedMap
+    expect([...m.state.map.blocked].sort()).toEqual([...districtMap('east', seed).blocked].sort());
     const kinds = aliensOf(m.state.units).map((u) => enemyKind(u));
     expect(kinds[0]).toBe('demon');
   });
