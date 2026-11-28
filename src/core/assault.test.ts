@@ -443,8 +443,8 @@ describe('п18.4: сейв v3 — штурми і брама необов’яз
   });
 });
 
-describe('п18.4: бойовище — connectedMap і звичайна місія без змін', () => {
-  it('типовий розмір — 20 × 20 (мапи місій байт-у-байт — mission.test.ts); чиста зона clear — 3 × 3', () => {
+describe('п18.4: бойовище — connectedMap (п23.3: місія зонда — districtMap, ADR-0194)', () => {
+  it('типовий розмір — 20 × 20; чиста зона clear — 3 × 3', () => {
     const m = connectedMap(12345);
     expect(m.width).toBe(20);
     const big = connectedMap(12345, 24, 24, GATE_SPAWN, { x: 21, y: 21 });

@@ -114,12 +114,16 @@ describe('п23.3: вид кожного району', () => {
       for (let x = 0; x < 20; x++) if (!civ.has(x + ',19')) expect(m.water?.has(x + ',19')).toBe(true);
     }
     // рельєф до чистих зон: відрізки рівно по 3 клітинки
-    const r = districtRelief('west', mulberry32(5), 20, 20, new Set());
-    for (const y of PORT_ROWS) {
-      const xs = [...r.blocked].filter((c) => Number(c.split(',')[1]) === y).map((c) => Number(c.split(',')[0]));
-      const runs: number[] = [];
-      xs.sort((a, b) => a - b).forEach((x, i) => (i > 0 && xs[i - 1] === x - 1 ? runs[runs.length - 1]++ : runs.push(1)));
-      for (const len of runs) expect(len === 3 || xs.includes(19)).toBe(true);
+    // аудит PR #558: відрізки рівно по 3 на 20 сідах; коротший — лише обрізаний правим краєм
+    for (const seed of SEEDS.slice(0, 20)) {
+      const r = districtRelief('west', mulberry32(seed), 20, 20, new Set());
+      for (const y of PORT_ROWS) {
+        const xs = [...r.blocked].filter((c) => Number(c.split(',')[1]) === y).map((c) => Number(c.split(',')[0]));
+        xs.sort((a, b) => a - b);
+        const runs: { start: number; len: number }[] = [];
+        xs.forEach((x, i) => (i > 0 && xs[i - 1] === x - 1 ? runs[runs.length - 1].len++ : runs.push({ start: x, len: 1 })));
+        for (const run of runs) expect(run.len === 3 || (run.len < 3 && run.start + run.len === 20)).toBe(true);
+      }
     }
   });
 
@@ -139,7 +143,11 @@ describe('п23.3: вид кожного району', () => {
   });
 
   it('Промзона: стіни лише в рядках цехів (WORKSHOP_ROWS зі зсувом 0–1), відрізки 4–6 до краю; труби над стінами', () => {
-    const r = districtRelief('east', mulberry32(9), 20, 20, new Set());
+    for (const seed of SEEDS.slice(0, 20)) checkWorkshops(seed);
+  });
+
+  function checkWorkshops(seed: number): void {
+    const r = districtRelief('east', mulberry32(seed), 20, 20, new Set());
     const rows = new Set([...r.blocked].map((c) => Number(c.split(',')[1])));
     expect(rows.size).toBe(WORKSHOP_ROWS.length);
     for (const y of rows) expect(WORKSHOP_ROWS.some((w) => y === w || y === w + 1)).toBe(true);
@@ -160,6 +168,18 @@ describe('п23.3: вид кожного району', () => {
     for (const c of r.low) {
       const [x, y] = c.split(',').map(Number);
       expect(r.blocked.has(x + ',' + (y + 1))).toBe(true);
+    }
+  }
+
+  it('низькі перешкоди Фази 20 — у кожному районі другий прохід додає низькі поза власними (аудит PR #558)', () => {
+    for (const region of REGION_IDS) {
+      let extra = 0;
+      for (const seed of SEEDS.slice(0, 30)) {
+        const own = districtRelief(region, mulberry32(seed), 20, 20, zoneCells(centers)).low;
+        const m = districtMap(region, seed);
+        extra += [...(m.low ?? [])].filter((c) => !own.has(c)).length;
+      }
+      expect(extra).toBeGreaterThan(30);
     }
   });
 

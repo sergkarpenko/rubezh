@@ -119,7 +119,8 @@ describe('п22.4: зона висадки й евакуації (ADR-0186 п. 4)
     expect([1, 2, 3, 4, 5].map(extraEnemies)).toEqual([0, 0, 0, 0, 1]); // п22.8 (ADR-0190): «+1 лише за п'ятого»
   });
 
-  it('зона клітинок 4–5 завжди вільна: мапи місій 200 сідів — без перешкод і низьких перешкод на SPAWN_CELLS', () => {
+  // п23.3 (ADR-0194): місії зонда беруть districtMap (district-map.test.ts — ті самі клітинки); тут — connectedMap штурму й Брами
+  it('зона клітинок 4–5 завжди вільна: connectedMap 200 сідів — без перешкод і низьких перешкод на SPAWN_CELLS', () => {
     for (let seed = 1; seed <= 200; seed++) {
       const map = connectedMap(seed);
       for (const c of [...SPAWN_CELLS, ...ALIEN_SPAWN, ...ALIEN_EXTRA_CELLS]) {
