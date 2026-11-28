@@ -4,7 +4,17 @@
 // party.campaign.regions, частка дотації — dailyAllowance з довірою одного регіону.
 // Тексти — рішення власника п19.4 (Т.207, кнопками).
 
-import { REGION_GRID_H, REGION_GRID_W, REGION_IDS, REGION_NAMES, REGION_OF, totalTrust, type RegionId } from '../core/regions';
+import {
+  REGION_GRID_H,
+  REGION_GRID_W,
+  REGION_IDS,
+  REGION_NAMES,
+  REGION_OF,
+  TRUST_BONUS_MIN,
+  bonusActive,
+  totalTrust,
+  type RegionId,
+} from '../core/regions';
 import { dailyAllowance } from '../core/economy';
 import type { Party } from '../core/save';
 import { el } from './dom';
@@ -30,6 +40,14 @@ export function fightersIn(party: Party, id: RegionId): number {
   return party.intercept.fighters.filter((f) => f.region === id).length;
 }
 
+// п23.2 (ADR-0193, рішення власника «Значок ★ і підказка»): слова бонусу району для підказки рядка.
+export const BONUS_TEXT: Record<RegionId, string> = {
+  west: 'вироби «Кузні» −20 %',
+  north: 'радар вузла +1',
+  east: 'черга «Кузні» −25 % часу',
+  south: 'вербування −20 %',
+};
+
 export function renderRegions(party: Party): void {
   const box = el('regions');
   box.innerHTML = '';
@@ -40,10 +58,12 @@ export function renderRegions(party: Party): void {
     row.id = 'region-' + id;
     const trust = r.out ? 0 : r.trust;
     const hangar = fightersIn(party, id);
+    const bonus = bonusActive(party.campaign.regions, id);
     // один рядок на регіон: назва (з ангаром — «✈» і число), смуга довіри, довіра, частка дотації
     row.innerHTML =
       '<span class="rg-name">' +
       REGION_NAMES[id] +
+      (bonus ? ' <span class="rg-bonus" title="Бонус: ' + BONUS_TEXT[id] + '">★</span>' : '') +
       (hangar > 0
         ? ' <span class="rg-hangar" title="Перехоплювачів в ангарі: ' + hangar + '">✈' + (hangar > 1 ? hangar : '') + '</span>'
         : '') +
@@ -58,7 +78,13 @@ export function renderRegions(party: Party): void {
       '</span>';
     row.title = r.out
       ? REGION_NAMES[id] + ': район вийшов — дотації немає'
-      : REGION_NAMES[id] + ': довіра ' + trust + ' з 100 · частка дотації ' + regionShare(party, id) + '/добу';
+      : REGION_NAMES[id] +
+        ': довіра ' +
+        trust +
+        ' з 100 · частка дотації ' +
+        regionShare(party, id) +
+        '/добу · ' +
+        (bonus ? 'бонус: ' + BONUS_TEXT[id] : 'бонус з довіри ' + TRUST_BONUS_MIN);
     box.appendChild(row);
   }
   const sum = document.createElement('div');

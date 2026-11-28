@@ -42,7 +42,7 @@ describe('partyBotScienceStep: виріб і видача зброї', () => {
     const p = party(['sniper', 'assault', null]);
     partyBotScienceStep(p, W);
     expect(p.workshop.queue.map((o) => o.id)).toEqual(['shotgun']);
-    expect(p.econ.money).toBe(5000 - 60);
+    expect(p.econ.money).toBe(5000 - 48); // п23.2: «Шквал» 60 × 0,8 — бонус «Порт»
     partyBotScienceStep(p, W); // черга зайнята — нового замовлення немає
     expect(p.workshop.queue).toHaveLength(1);
   });
@@ -83,7 +83,7 @@ describe('partyBotScienceStep: виріб і видача зброї', () => {
 
   it('гроші нижче резерву — без замовлення; протокол не завершено — без замовлення і видачі', () => {
     const p = party(['sniper', 'assault', null]);
-    p.econ.money = W.hireReserve + 59; // «Шквал» 60 — після оплати лишилось би менше резерву
+    p.econ.money = W.hireReserve + 47; // «Шквал» 60 × 0,8 = 48 (п23.2) — після оплати лишилось би менше резерву
     partyBotScienceStep(p, W);
     expect(p.workshop.queue.map((o) => o.id)).not.toContain('shotgun');
     const q = party(['sniper', 'assault', null], []);

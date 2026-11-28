@@ -211,19 +211,19 @@ describe('renderProbes: сканери НЛО', () => {
     expect(tickUntil(f.party, () => missionTargets(f.party.geo).length > 0)).toBe(true);
     f.panels.renderProbes();
     expect(document.querySelector('.mission-warn')).toBeNull(); // старт: 300 кредитів — запас є
-    f.party.econ.money = 99; // «норма»: вербування 100
+    f.party.econ.money = 79; // «норма»: вербування 100, з бонусом «Нетрі» (п23.2) — 80
     f.panels.renderProbes();
     expect(f.party.roster.soldiers.length).toBeGreaterThan(3);
     expect(document.querySelector('.mission-warn')).toBeNull(); // боєготових більше за загін (3) — резерв є
     for (const s of f.party.roster.soldiers.slice(3)) f.party.roster.hospital[s.id] = 3; // боєготових троє — увесь загін іде в бій
     f.panels.renderProbes();
     const warn = document.querySelector('.probe .mission-warn');
-    expect(warn!.textContent).toBe('⚠ Останній загін, а на вербування бракує (99 з 100): загине — банкрутство.');
+    expect(warn!.textContent).toBe('⚠ Останній загін, а на вербування бракує (79 з 80): загине — банкрутство.');
     const btn = document.querySelector('button.mission') as HTMLButtonElement;
     expect(btn.disabled).toBe(false); // запуск лишається в один клік
     btn.click();
     expect(f.deps.launchMission).toHaveBeenCalledTimes(1);
-    f.party.econ.money = 100; // на вербування вистачає — без попередження
+    f.party.econ.money = 80; // на вербування вистачає — без попередження
     f.panels.renderProbes();
     expect(document.querySelector('.mission-warn')).toBeNull();
     f.party.econ.money = 0;
@@ -366,10 +366,13 @@ describe('renderFinances: чип балансу і кнопка найму', () 
     const f = makeFixture();
     f.panels.renderFinances();
     expect(document.getElementById('econ-rates')!.textContent).toBe('· дотація 75/добу · премії за місію 110/170');
-    expect(document.getElementById('btn-hire')!.textContent).toBe('Вербувати оперативника (100)');
+    expect(document.getElementById('btn-hire')!.textContent).toBe('Вербувати оперативника (80)'); // п23.2: бонус «Нетрі» ×0,8
     f.party.campaign.preset = 'легкий';
     f.panels.renderFinances();
     expect(document.getElementById('econ-rates')!.textContent).toBe('· дотація 90/добу · премії за місію 132/204');
+    expect(document.getElementById('btn-hire')!.textContent).toBe('Вербувати оперативника (96)');
+    f.party.campaign.regions.south.trust = 74; // нижче порога бонусу — ціна пресета
+    f.panels.renderFinances();
     expect(document.getElementById('btn-hire')!.textContent).toBe('Вербувати оперативника (120)');
   });
 
@@ -527,16 +530,16 @@ describe('renderFighter: панель винищувача (П7.4)', () => {
   it('Т.26: боєготових немає, після ремонту бракує на вербування — рядок-попередження, кнопка активна', () => {
     const f = makeFixture();
     f.party.intercept.fighters[0].hp = 0;
-    f.party.econ.money = 149; // «норма»: ремонт 50 + вербування 100
+    f.party.econ.money = 129; // «норма»: ремонт 50 + вербування 100, з бонусом «Нетрі» (п23.2) — 80
     f.panels.renderFighter();
     expect(document.getElementById('repair-warn')).toBeNull(); // боєготові є — авторемонт не відкладається
     for (const s of f.party.roster.soldiers) f.party.roster.hospital[s.id] = 3;
     f.panels.renderFighter();
     const warn = document.querySelector('#fighter .mission-warn');
-    expect(warn!.textContent).toBe('⚠ Ремонт не почався сам: боєготових немає, а після ремонту не лишиться на вербування (149 з 150).');
+    expect(warn!.textContent).toBe('⚠ Ремонт не почався сам: боєготових немає, а після ремонту не лишиться на вербування (129 з 130).');
     const b = document.getElementById('btn-repair') as HTMLButtonElement;
     expect(b.disabled).toBe(false); // ручна оплата лишається в один клік
-    f.party.econ.money = 150; // на ремонт і вербування вистачає — без попередження
+    f.party.econ.money = 130; // на ремонт і вербування вистачає — без попередження
     f.panels.renderFighter();
     expect(document.getElementById('repair-warn')).toBeNull();
     f.party.econ.money = 49; // кнопка вимкнена (на ремонт бракує) — рядка нема
@@ -813,6 +816,7 @@ describe('Т.43: причини під неактивними кнопками �
   // пресет «легкий»: вербування 120 (множник не 1 — урок Т.29)
   function easy(over: Partial<PanelsDeps> = {}): Fixture {
     const party = createParty(42, 'легкий');
+    party.campaign.regions.south.trust = 74; // п23.2: причини — про ціну пресета, без бонусу «Нетрі»
     const f = makeFixture({ getParty: () => party, ...over });
     return { ...f, party };
   }
@@ -1000,6 +1004,7 @@ describe('Т.51: #fighter-last при відсутньому зонді поді
 describe('issue #385: hirePrice(preset) у попередженнях — пресети «легкий»/«складний»', () => {
   const withPreset = (preset: DifficultyPreset): Fixture => {
     const party = createParty(42, preset);
+    party.campaign.regions.south.trust = 74; // п23.2: таблиця — про пресет, без бонусу «Нетрі»
     const f = makeFixture({ getParty: () => party });
     return { ...f, party };
   };
@@ -1103,12 +1108,21 @@ describe('п18.5: радар 6, Брама на геосцені, заряд у 
     const f = makeFixture();
     let ops = recordGeo();
     f.panels.renderGeo();
+    expect(ops).toContain('strokeRect(144,0,528,432)'); // п23.2: старт — довіра 100, бонус «Шпилі»: 4 → 5
+    f.party.campaign.regions.north.trust = 74; // без бонусу «Шпилі» — радар як до п23.2
+    ops = recordGeo();
+    f.panels.renderGeo();
     expect(ops).toContain('strokeRect(192,0,432,432)');
     f.party.research.completed.push('gate-bearing');
     ops = recordGeo();
     f.panels.renderGeo();
     expect(ops).toContain('strokeRect(96,0,624,432)');
     expect(vi.mocked(f.deps.ambient.paintGeo).mock.calls.at(-1)![1]).toMatchObject({ range: 6 });
+    f.party.campaign.regions.north.trust = 75; // бонус «Шпилі»: 6 → 7
+    ops = recordGeo();
+    f.panels.renderGeo();
+    expect(ops).toContain('strokeRect(48,0,720,432)');
+    expect(vi.mocked(f.deps.ambient.paintGeo).mock.calls.at(-1)![1]).toMatchObject({ range: 7 });
   });
 
   it('Брама: після «Ключа брами» — портал у клітинці праворуч від вузла і пульс ambient; до нього — нічого', () => {

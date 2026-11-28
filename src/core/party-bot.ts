@@ -47,6 +47,7 @@ import {
   MAX_FIGHTERS,
   fighterInBattle,
   hangarPos,
+  hangarSensors,
   interceptRound,
   interceptTick,
   repairTick,
@@ -58,7 +59,15 @@ import { BALANCED_POLICY, type InterceptPolicy } from './intercept-bot';
 import { autoBattle, type EvacPolicy, type HoldMode } from './ai-bot';
 import { completeMission, createMission, type Mission } from './mission';
 import { completeAssault, completeGate, createAssault, createGateMission, gateOpen } from './assault';
-import { DEFAULT_PRESET, sciencePrice, campaignScore, campaignTick, type CampaignScore, type DifficultyPreset } from './campaign';
+import {
+  DEFAULT_PRESET,
+  forgePrice,
+  sciencePrice,
+  campaignScore,
+  campaignTick,
+  type CampaignScore,
+  type DifficultyPreset,
+} from './campaign';
 import { createParty, type Party } from './save';
 // П11.8: наука (research.ts) і цех (workshop.ts) — публічне API ядра, ядро не змінюється.
 import {
@@ -320,7 +329,7 @@ function botRound(party: Party, policy: InterceptPolicy, f: Fighter): void {
   const ic = party.intercept;
   const probe = party.geo.probes.find((u) => u.id === ic.activeProbeId);
   const choice = probe ? policy.chooseRange(probe.kind, f.hp) : 'відступ';
-  interceptRound(ic, party.geo, choice, party.econ, party.campaign.preset, party.roster);
+  interceptRound(ic, party.geo, choice, party.econ, party.campaign.preset, party.roster, party.campaign.regions);
 }
 
 // Запобіжник повітряного бою одного тіку (бій з кидками RNG закінчується за кілька раундів).
@@ -393,13 +402,13 @@ export function partyBotHireStep(party: Party, policy: PartyBotPolicy): number {
   const upTo = botHireUpTo(party, policy); // п22.4
   let hired = 0;
   // П11.8: ціна найму за пресетом (hirePrice, ADR-0058) — «норма» 100 байт-у-байт.
-  const cost = hirePrice(party.campaign.preset);
+  const cost = hirePrice(party.campaign.preset, party.campaign.regions); // п23.2: бонус «Нетрі»
   while (
     readySoldiers(party.roster).length < upTo &&
     party.econ.money >= cost &&
     (party.econ.money - cost >= policy.hireReserve || readySoldiers(party.roster).length === 0)
   ) {
-    hireSoldier(party.econ, party.roster, party.campaign.preset);
+    hireSoldier(party.econ, party.roster, party.campaign.preset, party.campaign.regions);
     hired += 1;
   }
   return hired;
@@ -410,6 +419,11 @@ export function partyBotHireStep(party: Party, policy: PartyBotPolicy): number {
 // але бот не має «примх» — рішення лише за станом, ADR-0003).
 function presetPrice(base: number, preset: DifficultyPreset): number {
   return sciencePrice(base, preset);
+}
+
+// п23.2 (ADR-0193): ціна виробу «Кузні» з бонусом «Порт» — дзеркало orderItem / orderInterceptor.
+function forgeCost(party: Party, base: number): number {
+  return forgePrice(base, party.campaign.preset, party.campaign.regions);
 }
 
 // П11.8: дефіцит предмета цеху — скільки ще потрібно виготовити: готових на
@@ -533,8 +547,8 @@ export function partyBotScienceStep(party: Party, policy: PartyBotPolicy): void 
       if (!itemUnlocked(party.research, id)) continue; // гейт завершеного проєкту
       if (workshopDeficit(party, id) <= 0) continue;
       if (!trophiesAfford(party, policy, WORKSHOP_CATALOG[id].trophies)) continue; // п18.6: трофеї предмета (заряд)
-      if (party.econ.money - presetPrice(WORKSHOP_CATALOG[id].cost, preset) < reserve) continue;
-      orderItem(party.econ, party.workshop, party.research, id, preset, party.modules);
+      if (party.econ.money - forgeCost(party, WORKSHOP_CATALOG[id].cost) < reserve) continue;
+      orderItem(party.econ, party.workshop, party.research, id, preset, party.modules, party.campaign.regions);
       break;
     }
   }
@@ -542,8 +556,8 @@ export function partyBotScienceStep(party: Party, policy: PartyBotPolicy): void 
   if (policy.weapons && party.workshop.queue.length === 0) {
     for (const id of FORGE_WEAPONS) {
       if (!itemUnlocked(party.research, id) || weaponDeficit(party, id) <= 0) continue;
-      if (party.econ.money - presetPrice(WORKSHOP_CATALOG[id].cost, preset) < reserve) continue;
-      orderItem(party.econ, party.workshop, party.research, id, preset, party.modules);
+      if (party.econ.money - forgeCost(party, WORKSHOP_CATALOG[id].cost) < reserve) continue;
+      orderItem(party.econ, party.workshop, party.research, id, preset, party.modules, party.campaign.regions);
       break;
     }
   }
@@ -607,8 +621,17 @@ export function partyBotFleetStep(party: Party, policy: PartyBotPolicy): void {
   if (interceptorCount(party.workshop, party.intercept) >= upTo) return;
   // резерв найму — повний загін за ціною пресета і залишок на ремонт (купівля не з'їдає найм після розгрому)
   const reserve = buildReserve(party, policy);
-  if (party.econ.money - presetPrice(INTERCEPTOR_COST, party.campaign.preset) < reserve) return;
-  orderInterceptor(party.econ, party.workshop, party.intercept, weakestRegion(party), party.campaign.preset, party.research, party.modules);
+  if (party.econ.money - forgeCost(party, INTERCEPTOR_COST) < reserve) return;
+  orderInterceptor(
+    party.econ,
+    party.workshop,
+    party.intercept,
+    weakestRegion(party),
+    party.campaign.preset,
+    party.research,
+    party.modules,
+    party.campaign.regions
+  );
 }
 
 // п22.8 (ADR-0190): спеціалізація наступного найму — перша з `scientistSpecs`, якої в штаті менше, ніж
@@ -624,7 +647,7 @@ function nextSpec(party: Party, policy: PartyBotPolicy): ScientistSpec {
 
 // п22.8: резерв купівель бази (перехоплювач, модулі) — повний загін за ціною найму пресета і ремонт.
 function buildReserve(party: Party, policy: PartyBotPolicy): number {
-  return hirePrice(party.campaign.preset) * botHireUpTo(party, policy) + policy.hireReserve;
+  return hirePrice(party.campaign.preset, party.campaign.regions) * botHireUpTo(party, policy) + policy.hireReserve;
 }
 
 // п22.8 (ADR-0190): модулі бази до рівнів політики, по одному за крок, у порядку MODULE_IDS; «Стенд» —
@@ -714,7 +737,7 @@ export function partyBotMissionStep(party: Party, policy: PartyBotPolicy): Missi
   if (readySoldiers(party.roster).length < size) return info;
   // Т.22 (ADR-0089): запобіжник останнього загону — без грошей на найм
   // останні боєготові в бій не йдуть (розгром був би банкрутством).
-  if (missionRisksBankruptcy(party.econ, party.roster, size, party.campaign.preset)) return info;
+  if (missionRisksBankruptcy(party.econ, party.roster, size, party.campaign.preset, party.campaign.regions)) return info;
   const target = missionTargets(party.geo)[0];
   if (!target) return info;
   const squad = missionSquad(party.roster, size);
@@ -897,7 +920,8 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
     // Фаза 2: тік партії — той самий порядок, що partyTick (main.ts, П8.4a);
     // П11.8: researchTick/workshopTick додано дзеркально partyTick — без
     // вчених і замовлень no-op (критерій П11.8.2).
-    advanceTime(party.geo, 1, radarRange(party.research)); // п18.2 (ADR-0153 п. 12)
+    // п18.2 (ADR-0153 п. 12); п23.2 (ADR-0193): бонус «Шпилі» і сенсори ангарів
+    advanceTime(party.geo, 1, radarRange(party.research, party.campaign.regions), hangarSensors(party.intercept, party.geo));
     economyTick(party.econ, party.geo, party.campaign.preset, totalTrust(party.campaign.regions)); // п19.2
     researchTick(party.research, party.econ, party.geo, party.campaign.preset);
     workshopTick(party.workshop, party.intercept, party.geo);
@@ -920,7 +944,10 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
     }
 
     // Фаза 3: найм (перед місіями — загін має бути повним).
-    res.hiredTotal += partyBotHireStep(party, policy);
+    const hireCost = hirePrice(preset, party.campaign.regions); // п23.2: ціна в мить найму (бонус «Нетрі»)
+    const hiredNow = partyBotHireStep(party, policy);
+    res.hiredTotal += hiredNow;
+    res.hireSpent += hiredNow * hireCost;
 
     // Фаза 3.5 (П11.8): рішення науки — вчені/проєкти/цех/екіпірування
     // (перед місією: витратники цього тика йдуть у бій).
@@ -949,7 +976,7 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
     // Фаза 5: витрати з журналу економіки (spend не несе призначення —
     // розрізняємо за сумою: ремонт 50; патерн intercept-bot.ts). Найм
     // П11.8 сумою не розрізнити (hirePrice збігається з наймом вченого) —
-    // hireSpent рахуємо за фактом: hiredTotal × ціна найму за пресетом.
+    // hireSpent рахуємо за фактом: найняті × ціна найму в мить найму (фаза 3, п23.2).
     for (const e of party.econ.log.slice(econCursor)) {
       if (e.type === 'spend' && e.amount === FIGHTER_REPAIR_COST) res.repairSpent += e.amount;
     }
@@ -973,8 +1000,9 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
     }
     researchCursor = party.research.log.length;
     for (const e of party.workshop.log.slice(workshopCursor)) {
-      if (e.type === 'order') res.workshopSpent += presetPrice(WORKSHOP_CATALOG[e.id].cost, preset);
-      if (e.type === 'interceptor_order') res.workshopSpent += presetPrice(INTERCEPTOR_COST, preset); // п19.6
+      // п23.2: ціна з бонусом «Порт» — довіра між замовленням і цим підрахунком (той самий прохід) не змінюється
+      if (e.type === 'order') res.workshopSpent += forgeCost(party, WORKSHOP_CATALOG[e.id].cost);
+      if (e.type === 'interceptor_order') res.workshopSpent += forgeCost(party, INTERCEPTOR_COST); // п19.6
       if (e.type === 'produced') res.workshopProduced += 1;
       if (e.type === 'equip') res.equippedItems += 1;
     }
@@ -994,7 +1022,7 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
 
     // Банкрутство (ADR-0021): боєготових немає і грошей на найм немає
     // (П11.8: поріг найму за пресетом — 120/100/90).
-    if (isBankrupt(party.econ, party.roster, party.campaign.preset)) {
+    if (isBankrupt(party.econ, party.roster, party.campaign.preset, party.campaign.regions)) {
       res.outcome = 'банкрутство';
       break;
     }
@@ -1013,7 +1041,7 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
   else res.endDay = res.moneyByDay.length; // «триває» = завершені доби горизонту
   // П11.8: витрати на найм — за фактом найнятих × ціна за пресетом (детерміновано;
   // spend-події суму не розрізняють після синхронізації hirePrice з наукою).
-  res.hireSpent = res.hiredTotal * hirePrice(preset);
+  // п23.2: hireSpent — сумою за ціною в мить кожного найму (фаза 3 циклу)
   res.score = campaignScore(party.geo, party.roster, party.econ);
   return res;
 }

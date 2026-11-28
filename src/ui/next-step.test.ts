@@ -52,12 +52,17 @@ describe('Т.43: вісім рядків «Наступний крок» — д�
   });
 
   it('5. протокол завершено, предмета ще немає, кредитів вистачає (ціна пресета)', () => {
-    const p = createParty(42, 'легкий'); // броня 60 × 0,5 = 30
+    const p = createParty(42, 'легкий'); // броня 60 × 0,5 = 30, з бонусом «Порт» (п23.2) ×0,8 — 24
     p.research.completed.push('armor');
-    p.econ.money = 30;
+    p.econ.money = 24;
     expect(text(p)).toBe('Наступний крок: протокол завершено — замовте предмет у «Кузні»');
+    p.econ.money = 23;
+    expect(text(p)).toBe('Наступний крок: рухайте час — сенсорна сітка шукає зонди');
+    p.campaign.regions.west.trust = 74; // без бонусу — ціна пресета
     p.econ.money = 29;
     expect(text(p)).toBe('Наступний крок: рухайте час — сенсорна сітка шукає зонди');
+    p.econ.money = 30;
+    expect(text(p)).toBe('Наступний крок: протокол завершено — замовте предмет у «Кузні»');
   });
 
   it('6. на складі є спорядження', () => {
@@ -165,9 +170,9 @@ describe('Т.43: пріоритети і межі умов', () => {
   it('банкрутство ще до тіку (боєготових немає, на вербування бракує) — рядок прихований, а не «вербуйте»', () => {
     const p = createParty(42);
     woundAll(p);
-    p.econ.money = 100; // вербування на «нормі» — 100
+    p.econ.money = 80; // вербування на «нормі» — 100, з бонусом «Нетрі» (п23.2) — 80
     expect(text(p)).toContain('немає боєготових');
-    p.econ.money = 99;
+    p.econ.money = 79;
     expect(text(p)).toBeNull();
   });
 
@@ -202,9 +207,9 @@ describe('Т.79: витратник закінчився — окремий те
     const p = createParty(42);
     p.research.completed.push('grenade');
     produced(p, 'grenade');
-    p.econ.money = 59;
+    p.econ.money = 47; // граната 60, з бонусом «Порт» (п23.2) — 48
     expect(text(p)).toBe(NEXT_STEP.time);
-    p.econ.money = 60;
+    p.econ.money = 48;
     expect(text(p)).toBe(NEXT_STEP.refill);
   });
   it('новий предмет — раніше за «видайте»; «поповніть» — нижче за «видайте» і «ремонт»', () => {

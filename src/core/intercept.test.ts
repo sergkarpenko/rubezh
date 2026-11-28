@@ -2,6 +2,7 @@
 // П7.2 (ADR-0032): юніт-тести ядра перехоплення НЛО. Запуск: npx vitest
 // Логіка всіх сценаріїв попередньо перевірена вручну; покриття intercept.ts ≥ 80% (ADR-0017).
 
+import { createRegions, type Regions } from './regions';
 import { describe, expect, it } from 'vitest';
 import type { RNG } from './combat';
 import { SHOT_DOWN_BONUS, createEconomy, hirePrice } from './economy';
@@ -526,7 +527,8 @@ describe('intercept: авторемонт без боєготових (Т.26)', 
   function damageWith(
     econ: ReturnType<typeof createEconomy>,
     roster?: ReturnType<typeof createRoster>,
-    preset?: 'легкий' | 'норма' | 'складний'
+    preset?: 'легкий' | 'норма' | 'складний',
+    regions?: Regions
   ): InterceptState {
     const ic = createIntercept(3);
     const geo = geoWith(mkProbe({ id: 'u1', pos: { x: 8, y: 4 }, target: { x: 15, y: 7 }, detected: true }));
@@ -535,7 +537,7 @@ describe('intercept: авторемонт без боєготових (Т.26)', 
     interceptTick(ic, geo);
     ic.probeHp['u1'] = 999;
     let guard = 0;
-    while (ic.fighters[0].status === 'бій' && guard++ < 2000) interceptRound(ic, geo, 'впритул', econ, preset, roster);
+    while (ic.fighters[0].status === 'бій' && guard++ < 2000) interceptRound(ic, geo, 'впритул', econ, preset, roster, regions);
     expect(ic.fighters[0].hp).toBe(0);
     return ic;
   }
@@ -554,6 +556,17 @@ describe('intercept: авторемонт без боєготових (Т.26)', 
     expect(repairRisksBankruptcy(econ, createRoster(1))).toBe(false); // є боєготовий
     econ.money += 1;
     expect(repairRisksBankruptcy(econ, allWounded())).toBe(false);
+  });
+
+  // п23.2 (ADR-0193, аудит PR #557): авторемонт в interceptRound бере ціну найму з бонусом «Нетрі» (80 замість 100)
+  it('п23.2: авторемонт — поріг з ціною найму з бонусом «Нетрі»: з regions стартує, без них — ні', () => {
+    const money = FIGHTER_REPAIR_COST + hirePrice('норма', createRegions()); // 130: після ремонту рівно 80
+    const a = createEconomy();
+    a.money = money;
+    expect(damageWith(a, allWounded(), 'норма', createRegions()).fighters[0].status).toBe('ремонт');
+    const b = createEconomy();
+    b.money = money;
+    expect(damageWith(b, allWounded(), 'норма').fighters[0].status).toBe('на базі'); // без бонусу поріг 150
   });
 
   it('repairRisksBankruptcy: ціна найму — за пресетом', () => {

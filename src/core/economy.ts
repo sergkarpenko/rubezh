@@ -16,7 +16,7 @@
 
 import { geoDay, type GeoState, type ProbeKind } from './geo';
 import { type DifficultyPreset, DEFAULT_PRESET, DIFFICULTY_MULTIPLIERS } from './campaign';
-import { TRUST_TOTAL_MAX } from './regions';
+import { SLUMS_HIRE_PCT, TRUST_TOTAL_MAX, bonusActive, type Regions } from './regions';
 
 export const START_MONEY = 300; // стартовий баланс партії (ADR-0021)
 export const DAILY_ALLOWANCE = 75; // дотація за завершену добу геосцени (П8.6: 100 → 75)
@@ -27,8 +27,11 @@ export const HIRE_PRICE = 100; // базова ціна найму одного 
 // діють лише на коштовність»; досі flat 100 — виняток із часів П4.3).
 // Вердикт власника 2026-10-18: комбо-B probe-гріду — «легкий» 120, «норма»
 // 100, «складний» 90. Дефолт «норма» — старі виклики без змін траєкторій.
-export function hirePrice(preset: DifficultyPreset = DEFAULT_PRESET): number {
-  return Math.round(HIRE_PRICE * DIFFICULTY_MULTIPLIERS[preset].economyMultiplier);
+// п23.2 (ADR-0193): бонус «Нетрі» — ×0,8 (SLUMS_HIRE_PCT), одне округлення; без regions — як до п23.2.
+export function hirePrice(preset: DifficultyPreset = DEFAULT_PRESET, regions?: Regions): number {
+  const mult = DIFFICULTY_MULTIPLIERS[preset].economyMultiplier;
+  if (!bonusActive(regions, 'south')) return Math.round(HIRE_PRICE * mult);
+  return Math.round((HIRE_PRICE * mult * SLUMS_HIRE_PCT) / 100);
 }
 
 // Премія за перемогу в місії за тип НЛО (ADR-0021): важча ціль — більша премія.

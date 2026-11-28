@@ -205,7 +205,10 @@ function stepToward(pos: Vec2, target: Vec2): Vec2 {
 // час → спавн → рух/посадка/відліт → виявлення радаром.
 // п18.2 (ADR-0153 п. 12): радіус радара — параметром (шар застосунку бере radarRange(research));
 // типовий — RADAR_RANGE, тож траєкторія до «Пеленгу брами» байт-у-байт; geo.rng від радіуса не залежить.
-export function geoTick(state: GeoState, radar: number = RADAR_RANGE): void {
+// п23.2 (ADR-0192 п. 9, ADR-0193): sensors — клітинки ангарів з перехоплювачем; зонд у радіусі
+// SENSOR_RANGE від будь-якої виявляється тією самою фазою 3. geo.rng від сенсорів не залежить.
+export const SENSOR_RANGE = 2; // Чебишев, із замиканням по X (як радар)
+export function geoTick(state: GeoState, radar: number = RADAR_RANGE, sensors: readonly Vec2[] = []): void {
   state.minute += TICK_MINUTES;
   if (state.minute % 1440 === 0) {
     state.log.push({ type: 'day', day: geoDay(state), minute: state.minute });
@@ -262,18 +265,21 @@ export function geoTick(state: GeoState, radar: number = RADAR_RANGE): void {
 
   // Фаза 3: виявлення радаром бази (виявлений НЛО лишається на звіті — трекінг).
   for (const probe of state.probes) {
-    if (!probe.detected && chebyshevWrap(state.base, probe.pos) <= radar) {
+    if (
+      !probe.detected &&
+      (chebyshevWrap(state.base, probe.pos) <= radar || sensors.some((c) => chebyshevWrap(c, probe.pos) <= SENSOR_RANGE))
+    ) {
       probe.detected = true;
       state.log.push({ type: 'probe_detected', probeId: probe.id, pos: { ...probe.pos }, minute: state.minute });
     }
   }
 }
 
-export function advanceTime(state: GeoState, ticks: number, radar: number = RADAR_RANGE): void {
+export function advanceTime(state: GeoState, ticks: number, radar: number = RADAR_RANGE, sensors: readonly Vec2[] = []): void {
   if (!Number.isInteger(ticks) || ticks < 0) {
     throw new Error("Кількість тіків має бути невід'ємним цілим");
   }
-  for (let i = 0; i < ticks; i++) geoTick(state, radar);
+  for (let i = 0; i < ticks; i++) geoTick(state, radar, sensors);
 }
 
 // НЛО, видимі гравцеві (туман стратегічного шару: лише виявлені радаром).

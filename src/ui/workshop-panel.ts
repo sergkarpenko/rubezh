@@ -25,7 +25,7 @@ import {
 } from '../core/workshop';
 import { MAX_FIGHTERS } from '../core/intercept';
 import { REGION_IDS, REGION_NAMES } from '../core/regions';
-import { sciencePrice } from '../core/campaign';
+import { forgePrice, sciencePrice } from '../core/campaign';
 import { CHAMPION_TROPHY_NAME, bestLevel, missingTrophies, type TrophyCost } from '../core/research';
 import { BREW_IDS, BREW_LEVEL, FAST_BREW_LEVEL, CAULDRON_DOUBLE_LEVEL, brewItem, type BrewItemId } from '../core/workshop';
 import { ENEMY_KINDS, ENEMY_ORDER } from '../core/enemies';
@@ -95,7 +95,7 @@ export interface OrderButtonState {
 
 export function orderButtonState(party: Party, id: ItemId, busy: boolean): OrderButtonState {
   const def = WORKSHOP_CATALOG[id];
-  const price = sciencePrice(def.cost, party.campaign.preset);
+  const price = forgePrice(def.cost, party.campaign.preset, party.campaign.regions); // п23.2: бонус «Порт»
   const notResearched = !itemUnlocked(party.research, id);
   const lack = missingTrophies(party.research.trophies, def.trophies); // п18.5: заряд — трофей гончака
   const title = notResearched
@@ -104,7 +104,11 @@ export function orderButtonState(party: Party, id: ItemId, busy: boolean): Order
       ? lack
       : party.econ.money < price
         ? 'Недостатньо кредитів (ціна ' + price + ')'
-        : 'Замовити в «Кузні» (−' + price + ', готовність через ' + ticksText(forgeTicks(def.ticks, party.research, party.modules)) + ')';
+        : 'Замовити в «Кузні» (−' +
+          price +
+          ', готовність через ' +
+          ticksText(forgeTicks(def.ticks, party.research, party.modules, party.campaign.regions)) +
+          ')';
   const blocked = notResearched || lack !== undefined || party.econ.money < price;
   return { disabled: busy || blocked, title, why: blocked ? title : null };
 }
@@ -151,8 +155,9 @@ export function createWorkshopPanel(deps: WorkshopPanelDeps): WorkshopPanel {
       row.className = 'probe';
       row.style.marginBottom = '4px';
       const info = document.createElement('span');
-      const price = sciencePrice(def.cost, party.campaign.preset);
-      info.textContent = def.name + ' · ' + price + ' · ' + ticksText(forgeTicks(def.ticks, party.research, party.modules));
+      const price = forgePrice(def.cost, party.campaign.preset, party.campaign.regions);
+      info.textContent =
+        def.name + ' · ' + price + ' · ' + ticksText(forgeTicks(def.ticks, party.research, party.modules, party.campaign.regions));
       row.appendChild(info);
       const effect = document.createElement('span');
       effect.className = 'meta';
@@ -168,7 +173,7 @@ export function createWorkshopPanel(deps: WorkshopPanelDeps): WorkshopPanel {
       order.title = ob.title;
       order.onclick = () => {
         try {
-          orderItem(party.econ, party.workshop, party.research, id, party.campaign.preset, party.modules);
+          orderItem(party.econ, party.workshop, party.research, id, party.campaign.preset, party.modules, party.campaign.regions);
         } catch (e) {
           deps.journal('✗ ' + (e as Error).message, 'lose', 'base');
         }
@@ -276,14 +281,14 @@ export function createWorkshopPanel(deps: WorkshopPanelDeps): WorkshopPanel {
     row.className = 'probe';
     row.id = 'interceptor-order';
     row.style.marginBottom = '4px';
-    const price = sciencePrice(INTERCEPTOR_COST, party.campaign.preset);
+    const price = forgePrice(INTERCEPTOR_COST, party.campaign.preset, party.campaign.regions);
     const count = interceptorCount(party.workshop, party.intercept);
     const info = document.createElement('div');
     info.innerHTML =
       'Перехоплювач · ' +
       price +
       ' · ' +
-      ticksText(forgeTicks(INTERCEPTOR_TICKS, party.research, party.modules)) +
+      ticksText(forgeTicks(INTERCEPTOR_TICKS, party.research, party.modules, party.campaign.regions)) +
       '<span class="meta"> · є ' +
       count +
       ' з ' +
@@ -313,11 +318,20 @@ export function createWorkshopPanel(deps: WorkshopPanelDeps): WorkshopPanel {
           '» (−' +
           price +
           ', готовність через ' +
-          ticksText(forgeTicks(INTERCEPTOR_TICKS, party.research, party.modules)) +
+          ticksText(forgeTicks(INTERCEPTOR_TICKS, party.research, party.modules, party.campaign.regions)) +
           ')';
       b.onclick = () => {
         try {
-          orderInterceptor(party.econ, party.workshop, party.intercept, r, party.campaign.preset, party.research, party.modules);
+          orderInterceptor(
+            party.econ,
+            party.workshop,
+            party.intercept,
+            r,
+            party.campaign.preset,
+            party.research,
+            party.modules,
+            party.campaign.regions
+          );
         } catch (e) {
           deps.journal('✗ ' + (e as Error).message, 'lose', 'base');
         }

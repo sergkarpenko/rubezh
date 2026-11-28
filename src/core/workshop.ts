@@ -19,7 +19,7 @@
 // probe-симуляціями П11.8 (патерн П10.4), затверджує власник.
 
 import { spend, type EconomyState } from './economy';
-import { type DifficultyPreset, DEFAULT_PRESET, sciencePrice } from './campaign';
+import { type DifficultyPreset, DEFAULT_PRESET, forgePrice, sciencePrice } from './campaign';
 import {
   missingTrophies,
   spendTrophies,
@@ -32,7 +32,7 @@ import {
 import { HIT_CHANCE_CAP, type Unit, type UnitItems } from './combat';
 import { addFighter, baseWhere, fighterById, MAX_FIGHTERS, type InterceptState } from './intercept';
 import type { GeoState } from './geo';
-import type { RegionId } from './regions';
+import type { RegionId, Regions } from './regions';
 import { isForgeWeapon, WEAPONS, type ForgeWeaponId, type WeaponId } from './weapons';
 import { bestLevel, scientistLevel } from './research';
 import { forgeTicks, type BaseModules } from './base';
@@ -217,7 +217,8 @@ export function orderItem(
   research: ResearchState,
   id: ItemId,
   preset: DifficultyPreset = DEFAULT_PRESET,
-  modules?: BaseModules
+  modules?: BaseModules,
+  regions?: Regions // п23.2 (ADR-0193): бонуси «Порт» (ціна) і «Промзона» (тіки)
 ): WorkshopOrder {
   const def = WORKSHOP_CATALOG[id];
   if (!def) throw new Error('Невідомий предмет: ' + id);
@@ -228,9 +229,9 @@ export function orderItem(
   // п18.2 (EARS 3): трофеї — перевірка до оплати, списання разом із кредитами
   const lack = missingTrophies(research.trophies, def.trophies);
   if (lack !== undefined) throw new Error(lack);
-  spend(econ, sciencePrice(def.cost, preset));
+  spend(econ, forgePrice(def.cost, preset, regions));
   spendTrophies(research.trophies, def.trophies);
-  const ticks = forgeTicks(def.ticks, research, modules);
+  const ticks = forgeTicks(def.ticks, research, modules, regions);
   const order: WorkshopOrder = { id, ticksLeft: ticks };
   workshop.queue.push(order);
   workshop.log.push({ type: 'order', id, ticks });
@@ -287,13 +288,14 @@ export function orderInterceptor(
   region: RegionId,
   preset: DifficultyPreset = DEFAULT_PRESET,
   research?: Pick<ResearchState, 'scientists'>, // п22.5: механік і котел — і для перехоплювача
-  modules?: BaseModules
+  modules?: BaseModules,
+  regions?: Regions // п23.2 (ADR-0193): бонуси «Порт» і «Промзона» — і для перехоплювача
 ): WorkshopOrder {
   if (interceptorCount(workshop, intercept) >= MAX_FIGHTERS) {
     throw new Error('Перехоплювачів уже ' + MAX_FIGHTERS + ' разом із замовленими: більше не буває');
   }
-  spend(econ, sciencePrice(INTERCEPTOR_COST, preset));
-  const ticks = forgeTicks(INTERCEPTOR_TICKS, research, modules);
+  spend(econ, forgePrice(INTERCEPTOR_COST, preset, regions));
+  const ticks = forgeTicks(INTERCEPTOR_TICKS, research, modules, regions);
   const order: WorkshopOrder = { id: 'interceptor', ticksLeft: ticks, region };
   workshop.queue.push(order);
   workshop.log.push({ type: 'interceptor_order', region, ticks });

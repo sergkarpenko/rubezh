@@ -27,9 +27,17 @@ function makeDeps(over: Partial<WorkshopPanelDeps> = {}): WorkshopPanelDeps {
   };
 }
 
+// п23.2 (ADR-0193): тести каталогу — про ціни й тіки пресета; бонуси «Порт» і «Промзона» вимкнено
+// довірою нижче порога (окремий блок нижче — з бонусами).
+function plain(p: Party): Party {
+  p.campaign.regions.west.trust = 74;
+  p.campaign.regions.east.trust = 74;
+  return p;
+}
+
 beforeEach(() => {
   document.body.innerHTML = '<div id="workshop"></div>';
-  party = createParty(42);
+  party = plain(createParty(42));
 });
 
 describe('WorkshopPanel: каталог і гейт дослідження', () => {
@@ -164,7 +172,7 @@ describe('WorkshopPanel: критерій 1 — лише на геосцені',
 
 describe('WorkshopPanel: ціни за пресетом (Т.29)', () => {
   it('«легкий»: броня 30 — у списку, підказці і списанні', () => {
-    party = createParty(42, 'легкий');
+    party = plain(createParty(42, 'легкий'));
     party.research.completed.push('armor');
     const panel = createWorkshopPanel(makeDeps());
     panel.render();
@@ -185,7 +193,7 @@ describe('Т.43: причина під «Замовити» в «Кузні»', 
   };
 
   it('не досліджено / бракує кредитів — рядок = title; можна замовити або лише бій — рядка немає', () => {
-    party = createParty(42, 'легкий');
+    party = plain(createParty(42, 'легкий'));
     const order = (): HTMLButtonElement => el<HTMLButtonElement>('btn-order-armor');
     createWorkshopPanel(makeDeps()).render();
     expect(why(order())).toBe('Ще не досліджено');
@@ -242,5 +250,24 @@ describe('п18.5: «Пробивний заряд» у «Кузні»', () => {
     ok.click();
     expect(party.workshop.queue.map((o) => o.id)).toEqual(['breach-charge']);
     expect(party.research.trophies.hound).toBe(0);
+  });
+});
+
+// п23.2 (ADR-0193, EARS 2 Фази 23): з довірою 100 (старт) «Кузня» показує і списує ціну з бонусом «Порт»
+// (×0,8) і тіки з бонусом «Промзона» (×0,75) — ті самі числа, що orderItem ядра.
+describe('п23.2: бонуси «Порт» і «Промзона» у «Кузні»', () => {
+  it('ціна ×0,8 і тіки ×0,75 — у рядку, підказці, списанні й черзі; перехоплювач — так само', () => {
+    party = createParty(42);
+    party.research.completed.push('armor');
+    const panel = createWorkshopPanel(makeDeps());
+    panel.render();
+    expect(el('workshop').textContent).toContain('Композитна броня · 48 · 18 тіків');
+    const b = el<HTMLButtonElement>('btn-order-armor');
+    expect(b.title).toBe('Замовити в «Кузні» (−48, готовність через 18 тіків)');
+    const before = party.econ.money;
+    b.click();
+    expect(party.econ.money).toBe(before - 48);
+    expect(party.workshop.queue[0]).toMatchObject({ id: 'armor', ticksLeft: 18 });
+    expect(el('interceptor-order').textContent).toContain('Перехоплювач · 160 · 36 тіків');
   });
 });

@@ -32,6 +32,7 @@ import { DemoSteps, aliensTurn } from '../src/core/ai-bot';
 import { awaitingBranch, awaitingRole, newCareer, RANK_NAMES, rankOf, type CareerBranch, type SoldierRole } from '../src/core/career';
 import { campaignTick, type DifficultyPreset } from '../src/core/campaign';
 import { advanceTime, detectedProbes, geoClock, missionTargets, type Probe } from '../src/core/geo';
+import { hangarSensors } from '../src/core/intercept';
 import { findPath, pathApCost, sideVisibleCells } from '../src/core/map';
 import { completeMission, createMission, missionOutcome, type Mission, type MissionOutcome } from '../src/core/mission';
 import { awardTrophies, radarRange, squadSize } from '../src/core/research';
@@ -89,7 +90,13 @@ export class CoreMirror {
       if (this.party.campaign.status === 'поразка') return; // п18.3: на поразці сторінка зупиняє час (gameOver)
       // п18.4 (ADR-0156): штурм бази сторінка відкриває боєм — дзеркало його не веде, сценарій до загрози 60 не доходить
       if (this.party.campaign.assaultPending) throw new Error('Дзеркало: штурм бази поза сценарієм');
-      advanceTime(this.party.geo, 1, radarRange(this.party.research));
+      // п23.2 (ADR-0193): бонус «Шпилі» (радар +1) і сенсори ангарів — як partyTick у main.ts
+      advanceTime(
+        this.party.geo,
+        1,
+        radarRange(this.party.research, this.party.campaign.regions),
+        hangarSensors(this.party.intercept, this.party.geo)
+      );
       hospitalTick(this.party.roster);
       // п18.3: загроза кампанії — склад ворогів місії (як кінець partyTick у main.ts)
       campaignTick({ geo: this.party.geo, roster: this.party.roster, econ: this.party.econ }, this.party.campaign);

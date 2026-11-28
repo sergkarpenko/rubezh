@@ -114,7 +114,7 @@ describe('п22.8: модулі бази (partyBotModuleStep)', () => {
     expect(p.modules.boiler).toBe(2); // рівень 3 політики — понад найвищий, без помилки
     const poor = createParty(42, 'норма');
     const price = modulePrice(poor.modules, 'boiler', 'норма') ?? 0;
-    poor.econ.money = price + 300 + DEFAULT_PARTY_POLICY.hireReserve - 1; // резерв: 3 × 100 + ремонт
+    poor.econ.money = price + 240 + DEFAULT_PARTY_POLICY.hireReserve - 1; // резерв: 3 × 80 (п23.2: бонус «Нетрі») + ремонт
     partyBotModuleStep(poor, { ...DEFAULT_PARTY_POLICY, modules: { boiler: 1 } });
     expect(poor.modules.boiler).toBe(0);
     poor.econ.money += 1;
