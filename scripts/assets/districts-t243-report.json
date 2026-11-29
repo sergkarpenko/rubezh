@@ -5,7 +5,7 @@
    {"name": "low1", "srcWH": [140, 119], "bbox": [3, 10, 45, 46], "opaque": 0.509, "greenMax": 0},
    {"name": "low2", "srcWH": [217, 224], "bbox": [3, 4, 44, 46], "opaque": 0.561, "greenMax": 0, "plinthCut": 40},
    {"name": "low3", "srcWH": [217, 214], "bbox": [7, 4, 41, 46], "opaque": 0.472, "greenMax": 0, "plinthCut": 27},
-   {"name": "water", "srcWH": [218, 232], "bbox": [0, 0, 48, 48], "opaque": 1.0, "greenMax": -3}
+   {"name": "water", "srcWH": [218, 232], "bbox": [0, 0, 48, 48], "opaque": 1.0, "greenMax": -12}
   ],
   "north": [
    {"name": "wall", "srcWH": [281, 325], "bbox": [0, 0, 48, 48], "opaque": 1.0, "greenMax": 0},

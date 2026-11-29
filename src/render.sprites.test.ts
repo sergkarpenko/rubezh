@@ -1901,7 +1901,34 @@ describe('п23.7: тайли й підлога району (assets/district-til
     }
   });
 
-  it('без району (штурм, Брама) або без атласа — кадр як до п23.7', () => {
+  it('сусідні стіни району — чверті з ряду району (стик ADR-0127 зі зсувом ряду)', () => {
+    ready();
+    const s = seqCtx();
+    const walls: TerrainCell[] = [
+      { x: 1, y: 1, blocked: true, visible: true },
+      { x: 2, y: 1, blocked: true, visible: true },
+    ];
+    drawNightTerrain(s.ctx, 48 * 4, 48 * 3, walls, 48, 1, 'south');
+    const quads = draws(s.ops, atlas);
+    expect(quads).toHaveLength(8);
+    for (const q of quads) {
+      const sy = q[2] as number;
+      const sh = q[4] as number;
+      expect(sy >= 144 && sy + sh <= 192).toBe(true);
+    }
+  });
+
+  it('підлога району без атласа — підлога району, тайли — чинні', () => {
+    ready();
+    initDistrictTiles(() => {});
+    const s = seqCtx();
+    drawNightTerrain(s.ctx, 48 * 5, 48 * 5, cells, 48, 1, 'north');
+    expect(draws(s.ops, atlas)).toEqual([]);
+    const first = s.ops.find((o) => 'm' in o && o.m === 'drawImage') as { args: unknown[] };
+    expect((first.args[0] as { url: string }).url).toContain('north');
+  });
+
+  it('без району (штурм, Брама) або без ассетів району — кадр як до п23.7', () => {
     ready();
     const a = seqCtx();
     drawNightTerrain(a.ctx, 48 * 5, 48 * 5, cells, 48);

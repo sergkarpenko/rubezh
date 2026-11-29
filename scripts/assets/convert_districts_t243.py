@@ -44,7 +44,7 @@ WALL_BASE = (20, 26, 34)
 # Т.243: світлий мармур Шпилів і латки дахів Нетрів на темній підлозі сперечались з бійцями — приглушуємо
 WALL_GAIN = {'west': 1.0, 'north': 0.75, 'east': 1.0, 'south': 0.7}
 FLOOR_SIDE = 1024
-FLOOR_MEDIAN = 42.0  # медіана яскравості metro-bg.webp — 40; мальовані підлоги ≈ 49–51 → приглушуємо
+FLOOR_MEDIAN = 42.0  # медіана яскравості metro-bg.webp — 40; мальовані підлоги ≈ 50–52 → приглушуємо
 # нічний синій відтінок metro-bg (середнє r : g : b ≈ 0,75 : 1 : 1,18): сірі підлоги Gemini без нього
 # читались як туман (гейт e2e Т.44 «видимі клітинки кольорові» — розкид каналів > 12)
 FLOOR_TINT = (0.75, 1.0, 1.18)
@@ -103,14 +103,16 @@ def full_cell(fig, gain=1.0):
 
 
 def seamless(tile):
-    """Вода тайлиться: середина — тайл, краї — згортка із зсунутою на півтайла копією."""
+    """Вода тайлиться: два проходи (по x, потім по y) — край змішується з копією, зсунутою на півтайла
+    лише вздовж своєї осі; шов копії лягає на середину, де її вага 0 (аудит PR #562: зсув по обох осях
+    одразу лишав риску посеред тайла)."""
     t = tile.astype(np.float32)
-    rolled = np.roll(np.roll(t, T // 2, axis=0), T // 2, axis=1)
     c = np.abs(np.arange(T) + 0.5 - T / 2) / (T / 2)  # 0 у центрі, 1 на краю
-    w = np.clip(np.maximum(c[:, None], c[None, :]) * 1.6 - 0.6, 0, 1)[..., None]
-    out = t * (1 - w) + rolled * w
-    out[..., 3] = 255
-    return out.clip(0, 255).astype(np.uint8)
+    w = np.clip(c * 1.6 - 0.6, 0, 1)
+    t = t * (1 - w[None, :, None]) + np.roll(t, T // 2, axis=1) * w[None, :, None]
+    t = t * (1 - w[:, None, None]) + np.roll(t, T // 2, axis=0) * w[:, None, None]
+    t[..., 3] = 255
+    return t.clip(0, 255).astype(np.uint8)
 
 
 def info(cell, name, src, green, plinth=0):
@@ -149,7 +151,10 @@ def main():
             cells.append(info(cell, f'low{i}', fig, g, cut))
             atlas[row * T : (row + 1) * T, i * T : (i + 1) * T] = cell
         if d == 'west':
-            water, g = full_cell(figs[4])
+            # край квадрата води в сирці світліший (антиаліас на хромакеї) — 3 % з кожного боку відрізаємо
+            wf = figs[4]
+            m = max(2, round(min(wf.shape[:2]) * 0.03))
+            water, g = full_cell(wf[m:-m, m:-m])
             water = seamless(water)
             cells.append(info(water, 'water', figs[4], g))
             atlas[row * T : (row + 1) * T, 4 * T : 5 * T] = water
