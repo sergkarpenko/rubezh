@@ -4124,3 +4124,99 @@ describe('п24.4: смуга вкладок геосцени на дотику �
     expect($('next-step').parentElement!.id).toBe('geo-head');
   });
 });
+
+// п24.5 (ADR-0204; рішення власника «А. Коротко», «Зрозуміло», «Дев'ять, як на аркуші»): картки навчання на сторінці —
+// подія → картка, «Зрозуміло», вихід без «Незбережених змін» (224 (б)), тумблер «Навчання», «Сценарії» без карток
+describeScenario('п24.5: картки навчання — геосцена, бій, тумблер, контрольна точка', (step) => {
+  const tut = (): string | null => ($('tut-card').classList.contains('hidden') ? null : ($('tut-card').dataset.tut ?? null));
+  const saved = (): Record<string, unknown> =>
+    (JSON.parse(localStorage.getItem('rubezh.save.1')!) as { state: { hints: Record<string, unknown> } }).state.hints;
+
+  step('виявлений зонд — картка «Зонд» з підсвіткою «Сенсорної сітки»; «Зрозуміло» закриває; вихід — без підтвердження', () => {
+    startParty('42');
+    expect(tut()).toBeNull(); // старт партії — карток немає (зонда ще не видно, «Кузня» поза вікном у jsdom)
+    for (let i = 0; i < 200 && tut() === null; i++) btn('btn-tick').click();
+    expect(tut()).toBe('tut-geo');
+    expect($('tut-title').textContent).toBe('Зонд');
+    expect($('tut-text').textContent).toBe(
+      'Сенсорна сітка знайшла зонд: перехопіть його в повітрі або дочекайтесь посадки — тоді відкриється місія.'
+    );
+    expect($('tut-count').textContent).toBe('Навчання · 7 з 8'); // з мишею «Масштабу» немає
+    expect($('probes').closest('section')!.classList.contains('tut-hl')).toBe(true);
+    btn('btn-tut-ok').click();
+    expect(tut()).toBeNull();
+    expect(document.querySelector('.tut-hl')).toBeNull();
+    btn('btn-save-1').click();
+    expect(saved()['tut-geo']).toBe(true); // показано — у сейві
+    expect(saved()['tut-select']).toBeUndefined(); // ще не показано — ключа немає
+    btn('btn-menu').click();
+    btn('btn-menu-exit').click();
+    expect($('exit-confirm').classList.contains('hidden')).toBe(true);
+  });
+
+  step('224 (б): сейв без ключа навчання — «Продовжити» показує «Зонд», вихід без «Незбережених змін»', () => {
+    const raw = JSON.parse(localStorage.getItem('rubezh.save.1')!) as { state: { hints: Record<string, unknown> } };
+    delete raw.state.hints['tut-geo']; // сейв v6 до п24.5 — ключів навчання немає
+    localStorage.setItem('rubezh.save.1', JSON.stringify(raw));
+    btn('btn-start-continue').click();
+    expect(tut()).toBe('tut-geo'); // перший показ — на рендері після завантаження
+    btn('btn-menu').click();
+    btn('btn-menu-exit').click();
+    expect($('exit-confirm').classList.contains('hidden')).toBe(true); // показ картки партію не «бруднить»
+  });
+
+  step('старт першого бою — «Вибір бійця» з підсвіткою смуги загону', () => {
+    btn('btn-del-1').click();
+    startParty('42');
+    for (let i = 0; i < 200 && document.querySelector('button.mission') === null; i++) btn('btn-tick').click();
+    btn('btn-save-1').click(); // контрольна точка — до бою
+    (document.querySelector('button.mission') as HTMLButtonElement).click();
+    deploy();
+    expect(tut()).toBe('tut-select'); // старт першого бою
+    expect($('bsquad').classList.contains('tut-hl')).toBe(true);
+    expect($('tut-text').textContent).toBe('Бій почався. Виберіть бійця — клік по ньому на полі або по картці загону.');
+  });
+
+  step('вибір бійця закриває «Вибір бійця» і показує «Хід»; «Пропустити навчання» — усі ключі показано', () => {
+    (document.querySelector('#bsquad .sq-card') as HTMLButtonElement).click();
+    expect(tut()).toBe('tut-move');
+    expect($('tut-text').textContent).toBe('Клік по клітинці — шлях і ціна в AP; повторний клік — хід.');
+    btn('btn-tut-skip').click();
+    expect(tut()).toBeNull();
+    btn('btn-end').click(); // хід демонів і далі — карток більше немає
+    expect(tut()).toBeNull();
+  });
+
+  step('тумблер «Навчання»: вимкнено — у новій партії карток немає; стан — у localStorage поза сейвом', () => {
+    btn('btn-menu').click();
+    btn('btn-menu-settings').click();
+    expect(btn('settings-tutorial').textContent).toBe('Навчання: увімк');
+    btn('settings-tutorial').click();
+    expect(btn('settings-tutorial').textContent).toBe('Навчання: вимк');
+    expect(localStorage.getItem('rubezh.settings.tutorial')).toBe('off');
+    btn('settings-close').click();
+    btn('btn-menu').click();
+    btn('btn-menu-exit').click();
+    if (!$('exit-confirm').classList.contains('hidden')) btn('btn-exit-yes').click();
+    startParty('42');
+    for (let i = 0; i < 40; i++) btn('btn-tick').click();
+    expect(tut()).toBeNull();
+    btn('btn-menu').click();
+    btn('btn-menu-settings').click();
+    btn('settings-tutorial').click(); // назад — увімкнено для решти блоків
+    btn('settings-close').click();
+    expect(localStorage.getItem('rubezh.settings.tutorial')).toBe('on');
+  });
+
+  step('«Сценарії»: усі ключі навчання показано, карток немає, вихід — без підтвердження', () => {
+    btn('btn-menu').click();
+    btn('btn-menu-exit').click();
+    if (!$('exit-confirm').classList.contains('hidden')) btn('btn-exit-yes').click();
+    btn('btn-start-scenarios').click();
+    (document.querySelector('[data-scenario="gate"]') as HTMLButtonElement).click();
+    expect(tut()).toBeNull();
+    btn('btn-menu').click();
+    btn('btn-menu-exit').click();
+    expect($('exit-confirm').classList.contains('hidden')).toBe(true);
+  });
+});

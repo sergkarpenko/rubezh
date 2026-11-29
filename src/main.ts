@@ -71,7 +71,9 @@ import { AnimEngine, calmAnim, geoTrailPoints, makeGeoScanAnim, makeGeoTrailAnim
 // П5.3 (ADR-0026): партія і слоти збереження — із чистого ядра save.ts.
 // П12.2 (ADR-0065): serializeParty — ще й контрольна точка «незбережених
 // змін» для підтвердження виходу (той самий детермінований стан, без дублів).
-import { createParty, serializeParty, type Party } from './core/save';
+import { createParty, progressSnapshot, type Party } from './core/save';
+import { seenEnemies } from './core/combat';
+import { createTutorial, type TutorialFacts } from './ui/tutorial';
 import { campaignTick, type DifficultyPreset } from './core/campaign';
 // П12.2 (ADR-0065): каркас екранів і навігації — модуль src/ui/screens.ts;
 // тут — лише зв'язування з партією, панеллю збереження і «Як грати».
@@ -313,7 +315,8 @@ function activeParty(): Party {
 let checkpoint: string | null = null;
 function hasUnsavedChanges(): boolean {
   if (party === null || checkpoint === null) return false;
-  return serializeParty(party) !== checkpoint;
+  // п24.5 (ADR-0204; кандидат 224 (б)): без ключів навчання — показ картки партію не «бруднить»
+  return progressSnapshot(party) !== checkpoint;
 }
 // П12.2 (ADR-0065): каркас екранів — створюється лише у браузері (контент
 // будує DOM); твердження про null страхують шари-зв'язки до ініціалізації.
@@ -370,6 +373,7 @@ const battle = createBattleUI(ui, {
   autoBusy: () => autoBattle.busy, // П13.3: підпис плитки «Авто»/«Стоп»
   cancelGeoAnim: () => geoAnim.cancel(),
   ambient, // П14.8: ефекти поверх кадру (гейти — в ambient-модулі)
+  afterRender: () => tutorialObserve(), // п24.5 (ADR-0204): картки навчання бою — після кадру
 });
 
 // пR.2 (ADR-0037): ввід тактичного бою (клік/hover/клавіші, зведення режимів,
@@ -381,6 +385,52 @@ const input = createInput(ui, battle, {
   confirmLastEvac,
   overlayOpen, // Т.73: замість evacConfirmOpen (Т.71) — клавіші бою не діють під будь-яким вікном
 });
+
+// п24.5 (ADR-0204; ADR-0200 п. 15): навчання — картки за першими подіями партії (src/ui/tutorial.ts).
+// Прапорці показу — у Party.hints (сейв v6), тумблер — localStorage; факти правил збирає tutorialObserve.
+const tutorial = createTutorial({ hints: () => party?.hints ?? null, overlayOpen });
+const coarseQuery: MediaQueryList | null =
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(pointer: coarse)') : null;
+let tutBattle: { state: object; seen: number } | null = null; // курсор подій бою для карток
+let tutGeoSeen = 0; // курсор подій геосцени (погоня перехоплювача)
+function tutorialSeen(p: Party): void {
+  tutBattle = null;
+  tutGeoSeen = p.geo.log.length;
+}
+function tutorialObserve(): void {
+  const p = party;
+  if (p === null || !partyOnScreen) return;
+  const m = ui.mission;
+  const st = m?.state;
+  let events: TutorialFacts['battleEvents'] = [];
+  if (st !== undefined) {
+    if (tutBattle?.state !== st) tutBattle = { state: st, seen: 0 }; // новий бій — події з початку
+    events = st.log.slice(tutBattle.seen);
+    tutBattle.seen = st.log.length;
+  }
+  const geoNew = p.geo.log.slice(tutGeoSeen);
+  tutGeoSeen = p.geo.log.length;
+  const sel = st === undefined ? undefined : battle.selectedUnit();
+  const forge = typeof document === 'undefined' ? null : document.getElementById('workshop');
+  const fr = forge?.getBoundingClientRect();
+  tutorial.observe({
+    touch: coarseQuery?.matches === true,
+    inBattle: m !== null && ui.battleResult === null,
+    playerTurn: battle.playerTurnActive(),
+    autoBusy: autoBattle.busy,
+    selected: sel === undefined || sel.side !== 'player' ? null : { ap: sel.ap, overwatch: sel.overwatch },
+    enemySeen: st !== undefined && seenEnemies(st, 'player').length > 0,
+    coverPreview: battle.previewShield(),
+    zoomed: ui.view.s > 1,
+    playerIds: new Set(st?.units.filter((u) => u.side === 'player' && u.turret !== true).map((u) => u.id) ?? []),
+    evacZone: (st?.evacZone?.length ?? 0) > 0,
+    battleEvents: events,
+    probeDetected: p.geo.probes.some((x) => x.detected),
+    interceptStarted: geoNew.some((e) => e.type === 'intercept_start'),
+    forgeShown: m === null && fr !== undefined && fr.height > 0 && fr.top < window.innerHeight && fr.bottom > 0,
+    forgeOrdered: p.workshop.queue.length > 0,
+  });
+}
 
 // Т.71 (ADR-0075, рішення власника 18.11.2026): вікно підтвердження евакуації останнього оперативника на
 // полі — після неї бій закінчиться без премії. Розмітка — як у «Незбережені зміни» (screens.ts).
@@ -438,7 +488,7 @@ const savePanel = createSavePanel({
   },
   // П12.2 (ADR-0026): вдалий сейв — нова контрольна точка незбережених змін
   onSaved: () => {
-    checkpoint = party === null ? null : serializeParty(party);
+    checkpoint = party === null ? null : progressSnapshot(party);
   },
   inBattle: () => ui.mission !== null,
   // п19.4: будь-який перехоплювач у погоні чи бою (аудит PR #522)
@@ -558,7 +608,9 @@ function adoptParty(p: Party): Party {
   // п18.3: поразка за загрозою (сейв) — гру закінчено, як банкрутство
   gameOver = isBankrupt(p.econ, p.roster, p.campaign.preset, p.campaign.regions) || p.campaign.status === 'поразка';
   victoryDismissed = false; // П8.3a: нова/завантажена партія — екран перемоги показується знову
-  checkpoint = serializeParty(p);
+  checkpoint = progressSnapshot(p);
+  tutorial.reset(); // п24.5: нова чи завантажена партія — черга карток порожня
+  tutorialSeen(p);
   partyOnScreen = true; // Т.58: до ambient.start — гейт active
   ambient.start(); // П14.8: партія активна — ambient-цикл (гейти всередині; стартовий екран репейнт пропускає)
   return p;
@@ -724,7 +776,10 @@ function renderAll(): void {
   geoTabs?.setAttention('map', panels.nodeActions());
   geoTabs?.setAttention('squad', ui.mission !== null || gameOver ? 0 : readyToIssue(party));
   if (ui.mission) battle.renderBattle();
-  else promptRole();
+  else {
+    promptRole();
+    tutorialObserve(); // п24.5: картки геосцени (у бою — після кадру, afterRender)
+  }
   // п24.2 (ADR-0201; 185 (в)): після перемикання геосцена ↔ бій — поле бою чи «Наступний крок» у полі зору;
   // наприкінці renderAll — шапка бою і смуга загону вже на місці, поле там, де його побачить гравець
   if (shownBattle !== (ui.mission !== null)) {
@@ -795,10 +850,11 @@ function startScenario(id: ScenarioId): boolean {
   battle.close();
   geoAnim.cancel();
   party = adoptParty(p);
+  tutorial.skip(); // п24.5 (ADR-0204): у партіях «Сценаріїв» навчання не показується
   renderAll();
   // п22.8 (ADR-0190): перший показ підказки (hints) на рендері міняє партію — контрольна точка сценарію
   // після рендера, інакше вихід без змін питав би «Незбережені зміни» (віха «Перед Брамою» з погонею)
-  checkpoint = serializeParty(party);
+  checkpoint = progressSnapshot(party);
   const sc = SCENARIOS.find((s) => s.id === id);
   journal(
     `Сценарій «${sc?.title ?? id}» (сід ${sc?.seed ?? '?'}, складність «${p.campaign.preset}», доба ${geoDay(p.geo)}): партію до віхи довів бот.`
@@ -835,6 +891,7 @@ function exitToStart(): void {
   if (ui.mission !== null) battle.close();
   geoAnim.cancel();
   ambient.pause();
+  tutorial.reset(); // п24.5: картку над стартовим екраном не лишаємо
   el('campaign-victory').classList.add('hidden'); // Т.58: вихід з екрана перемоги — екран не лишається поверх стартового
   el('campaign-defeat').classList.add('hidden'); // п18.5: так само екран поразки
   screens?.showStart();
@@ -1030,7 +1087,9 @@ if (typeof document !== 'undefined') {
   // слухача старий масштаб лишався до першої дії гравця (з увімкненою — до кадру ambient, ≤ 100 мс)
   window.addEventListener('resize', () => {
     if (ui.mission !== null) battle.renderBattle();
+    tutorial.place(); // п24.5: картка — повз підсвічений елемент
   });
+  window.addEventListener('scroll', () => tutorial.place(), { passive: true });
   // Т.117 (аудит): підпис «Клік / пробіл / Esc — пропустити» стоїть на самій плашці — клік по ній теж пропускає
   el('bturn').addEventListener('click', () => {
     if (!autoBattle.busy) battle.skipAlienTurn();
@@ -1138,6 +1197,7 @@ if (typeof document !== 'undefined') {
       },
     },
     reducedMotion: () => reducedMotionQuery?.matches === true, // Т.145: рядок-пояснення під тумблером
+    tutorial, // п24.5 (ADR-0204): тумблер «Навчання»
   });
   // Т.143 (ADR-0124): «менше руху» змінилось без перезавантаження — цикл зупинено (увімкнулось) чи поновлено
   // (знято, тумблер увімкнено) і сцену перемальовано: без ефектів ambient або з ними; слухач — після createSettings (Т.145)
