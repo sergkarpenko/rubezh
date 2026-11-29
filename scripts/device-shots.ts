@@ -1,0 +1,153 @@
+// scripts/device-shots.ts — знімки станів гри на шести вікнах дотику (Т.253, кандидат процесу 124, 239 (д)):
+// вікна — ті самі, що TOUCH_WINDOWS у e2e/acceptance.scenario.ts (iPad Pro 11″, iPhone 17 Pro Max, 390 × 844 — портрет
+// і альбом), контекст із дотиком. Для реліз-кроку і кроку вигляду: знімок кожного стану на кожному вікні до PR
+// знайшов у Т.252 ваду, якої не ловив жоден гейт (фокус «Грати» прокручував «Як грати» донизу; ADR-0206).
+// Поза npm test і test:e2e. Збірку піднімати окремо (docs/agents/ui.md, «Крок вигляду»), наприклад:
+//   npm run build && npx vite preview --port 4176 --strictPort
+// Запуск із кореня клону:
+//   E2E_CHROME=/шлях/до/chrome node scripts/run-ts.mjs scripts/device-shots.ts <адреса> <тека> [--windows 440x956,956x440]
+// У теці — PNG «<ширина>x<висота>-<номер>-<стан>.png» і report.json; у stdout — рядки з вадами вікна:
+// прокрутка вбік (scrollWidth більший за ширину вікна), верх вікна-оверлея, якого не досягти прокруткою, і оверлей,
+// відкритий прокрученим (низ нижче виду — прокрутка, не вада; числа — у report.json).
+// Сід партії — 42, як у scripts/measure-layout.ts; шрифт — як у e2e (DejaVu Sans, scripts/launch-chrome.ts).
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Page } from '@playwright/test';
+import { launchChrome } from './launch-chrome';
+
+const args = process.argv.slice(process.argv.findIndex((a) => a.endsWith('.ts')) + 1).filter((a) => a !== '--');
+const winAt = args.indexOf('--windows');
+const winArg = winAt >= 0 ? args[winAt + 1] : undefined;
+const [url, dir] = args.filter((a, i) => !a.startsWith('--') && (winAt < 0 || i !== winAt + 1));
+if (!url || !dir) {
+  console.error('Використання: node scripts/run-ts.mjs scripts/device-shots.ts <адреса> <тека> [--windows WxH,…]');
+  process.exit(2);
+}
+
+// як TOUCH_WINDOWS у e2e: телефонам — isMobile, iPad — ні (Safari iPad подає себе десктопом)
+const WINDOWS: readonly { width: number; height: number; isMobile: boolean }[] = [
+  { width: 834, height: 1194, isMobile: false },
+  { width: 1194, height: 834, isMobile: false },
+  { width: 440, height: 956, isMobile: true },
+  { width: 956, height: 440, isMobile: true },
+  { width: 390, height: 844, isMobile: true },
+  { width: 844, height: 390, isMobile: true },
+];
+const windows = winArg
+  ? winArg.split(',').map((s) => {
+      const [width, height] = s.split('x').map(Number);
+      return { width, height, isMobile: width < 900 || height < 500 };
+    })
+  : WINDOWS;
+
+interface Shot {
+  state: string;
+  overflowX: number; // scrollWidth − ширина вікна, CSS px
+  dialog?: { id: string; top: number; bottom: number; scrollTop: number }; // відкритий оверлей, CSS px від верху виду
+}
+
+// відкритий оверлей — перший видимий із переліку; верх — прямокутник першого дочірнього вікна
+const DIALOGS = ['help-screen', 'settings-dialog', 'new-game-dialog', 'game-menu', 'loadout-dialog', 'save-dialog', 'tut-card'];
+const measure = (p: Page, state: string): Promise<Shot> =>
+  p.evaluate(
+    ({ state, ids }) => {
+      const shot: Shot = { state, overflowX: document.documentElement.scrollWidth - innerWidth };
+      for (const id of ids) {
+        const d = document.getElementById(id);
+        if (!d || d.classList.contains('hidden') || d.getBoundingClientRect().height === 0) continue;
+        const box = (d.firstElementChild as HTMLElement | null) ?? d;
+        const r = box.getBoundingClientRect();
+        shot.dialog = { id, top: Math.round(r.top), bottom: Math.round(r.bottom), scrollTop: Math.round(d.scrollTop) };
+        break;
+      }
+      return shot;
+    },
+    { state, ids: DIALOGS }
+  );
+
+const clickIfVisible = async (p: Page, sel: string): Promise<boolean> => {
+  const l = p.locator(sel).first();
+  if (!(await l.isVisible())) return false;
+  await l.click();
+  return true;
+};
+
+mkdirSync(dir, { recursive: true });
+const browser = await launchChrome();
+const report: Record<string, Shot[]> = {};
+const problems: string[] = [];
+for (const win of windows) {
+  const key = win.width + 'x' + win.height;
+  const ctx = await browser.newContext({
+    viewport: { width: win.width, height: win.height },
+    hasTouch: true,
+    isMobile: win.isMobile,
+    deviceScaleFactor: 1,
+  });
+  const p = await ctx.newPage();
+  const errors: string[] = [];
+  p.on('pageerror', (e) => errors.push(String(e)));
+  const shots: Shot[] = [];
+  let n = 0;
+  const snap = async (state: string): Promise<void> => {
+    await p.waitForTimeout(300);
+    const s = await measure(p, state);
+    shots.push(s);
+    await p.screenshot({ path: join(dir, `${key}-${String(++n).padStart(2, '0')}-${state}.png`) });
+    if (s.overflowX > 0) problems.push(`${key} ${state}: прокрутка вбік на ${s.overflowX} px`);
+    // верх, недосяжний прокруткою (центрування зрізає вікно, вище за вид), — вада; прокрученим на відкритті — теж
+    // (Т.252: фокус кнопки внизу прокручував вікно); стан «…-end» прокручено навмисно
+    const d = s.dialog;
+    if (d && d.top + d.scrollTop < 0)
+      problems.push(`${key} ${state}: верх #${d.id} зрізано на ${d.top + d.scrollTop} px — прокруткою не досягти`);
+    if (d && d.scrollTop > 0 && !state.endsWith('-end'))
+      problems.push(`${key} ${state}: #${d.id} відкрито прокрученим на ${d.scrollTop} px`);
+  };
+
+  await p.goto(url);
+  await clickIfVisible(p, '#btn-help-close');
+  await snap('start');
+  // «Як грати» зі старту: кожна вкладка з верху, остання — ще й прокручена донизу
+  await p.locator('#btn-start-help').click();
+  for (const tab of ['basics', 'battle', 'growth', 'city']) {
+    await p.locator('#btn-help-tab-' + tab).click();
+    await snap('help-' + tab);
+  }
+  await p.locator('#help-screen').evaluate((d) => (d.scrollTop = d.scrollHeight));
+  await snap('help-city-end');
+  await p.locator('#btn-help-close').click();
+  await p.locator('#btn-start-settings').click();
+  await snap('settings');
+  await p.locator('#settings-close').click();
+  // нова партія сідом 42 (сід — у «Додатково», Т.218)
+  await p.locator('#btn-start-new').click();
+  await p.locator('#new-game-more').evaluate((d) => ((d as HTMLDetailsElement).open = true));
+  await p.locator('#new-game-seed').fill('42');
+  await snap('new-game');
+  await p.locator('#btn-new-game-start').click();
+  await clickIfVisible(p, '#btn-tut-skip'); // навчання (ADR-0204) — знімок першої картки, потім пропустити
+  await snap('geo');
+  // геосцена на дотику до 1100 px — вкладки смуги (ADR-0203); ширше — одна сторінка
+  for (const tab of ['squad', 'base', 'log', 'map']) if (await clickIfVisible(p, '#geo-tab-' + tab)) await snap('geo-' + tab);
+  await p.locator('#btn-menu').click();
+  await snap('menu');
+  await p.locator('#btn-menu-close').click();
+  // перша місія сіду: тіки до кнопки місії, вікно спорядження, бій
+  await ((await p.locator('#geo-tab-map').isVisible()) ? p.locator('#geo-tab-map') : p.locator('#status-tab-base')).click();
+  const m = p.locator('#probes button.mission').first();
+  for (let i = 0; i < 200 && !(await m.isVisible()); i++) await p.locator('#btn-tick').click();
+  if (await m.isVisible()) {
+    await m.click();
+    await snap('loadout');
+    await clickIfVisible(p, '#btn-deploy');
+    await p.waitForTimeout(700);
+    await snap('battle');
+  } else problems.push(`${key}: за 200 тіків (сід 42) кнопки місії немає — знімків бою немає`);
+  for (const e of errors) problems.push(`${key}: помилка сторінки — ${e}`);
+  report[key] = shots;
+  await ctx.close();
+}
+await browser.close();
+writeFileSync(join(dir, 'report.json'), JSON.stringify(report, null, 1) + '\n');
+console.log(problems.length ? problems.join('\n') : 'вад вікон не знайдено');
+console.log(`знімки і report.json — у ${dir}`);
