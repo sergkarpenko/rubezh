@@ -225,35 +225,6 @@ describe('п24.6: вкладка «Бій» і «Час і старт»', () => 
     help.close();
   });
 
-  // п24.7 (ADR-0206, 238 (а, б); рішення власника «А. Верх і липкі вкладки»)
-  it('п24.7: відкриття і перемикання вкладки — з верху довідки; фокус на «Грати» без прокрутки', () => {
-    const help = freshHelp();
-    const screen = $('help-screen');
-    const close = $('btn-help-close') as HTMLButtonElement;
-    const focus = vi.spyOn(close, 'focus');
-    screen.scrollTop = 500;
-    help.open();
-    expect(screen.scrollTop).toBe(0);
-    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
-    expect(document.activeElement).toBe(close);
-    screen.scrollTop = 400;
-    $('btn-help-tab-city').click();
-    expect(screen.scrollTop).toBe(0);
-    focus.mockRestore();
-    help.close();
-  });
-
-  it('п24.7: CSS — бокс догори, рядок заголовка з вкладками липкий з тлом екрана', () => {
-    const css = htmlRaw;
-    const rule = (sel: string): string => css.slice(css.indexOf(sel + ' {'), css.indexOf('}', css.indexOf(sel + ' {')));
-    expect(rule('      #help-screen')).toContain('align-items: flex-start');
-    expect(rule('      #help-screen .help-box')).toContain('margin: 0 auto');
-    const head = rule('      #help-screen .help-head');
-    expect(head).toContain('position: sticky');
-    expect(head).toContain('top: -16px');
-    expect(head).toContain('background: rgb(13, 16, 23)');
-  });
-
   it('«Бій» — числа з констант ядра: AP бійця, ціни дій, дозор, зброя, огляд, укриття', () => {
     freshHelp();
     const t = pane('help-battle');
@@ -312,5 +283,37 @@ describe('п24.6: вкладка «Бій» і «Час і старт»', () => 
     expect(t).not.toContain('Гарячі клавіші');
     expect(t).not.toContain('Укриття');
     expect(pane('help-city')).toContain('Довіра: −30 / −15');
+  });
+});
+
+// п24.7 (ADR-0206, 238 (а, б); рішення власника «А. Верх і липкі вкладки»): відкриття з верху, бокс догори,
+// липкий рядок заголовка з вкладками.
+describe('п24.7: «Як грати» з верху і з липкими вкладками', () => {
+  it('п24.7: відкриття і перемикання вкладки — з верху довідки; фокус на «Грати» без прокрутки', () => {
+    const help = freshHelp();
+    const screen = $('help-screen');
+    const close = $('btn-help-close') as HTMLButtonElement;
+    const focus = vi.spyOn(close, 'focus');
+    screen.scrollTop = 500;
+    help.open();
+    expect(screen.scrollTop).toBe(0);
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(document.activeElement).toBe(close);
+    screen.scrollTop = 400;
+    $('btn-help-tab-city').click();
+    expect(screen.scrollTop).toBe(0);
+    focus.mockRestore();
+    help.close();
+  });
+
+  it('п24.7: CSS — бокс догори, рядок заголовка з вкладками липкий з тлом екрана', () => {
+    const css = htmlRaw;
+    const rule = (sel: string): string => css.slice(css.indexOf(sel + ' {'), css.indexOf('}', css.indexOf(sel + ' {')));
+    expect(rule('      #help-screen')).toContain('align-items: flex-start');
+    expect(rule('      #help-screen .help-box')).toContain('margin: 0 auto');
+    const head = rule('      #help-screen .help-head');
+    expect(head).toContain('position: sticky');
+    expect(head).toContain('top: -16px');
+    expect(head).toContain('background: rgb(13, 16, 23)');
   });
 });
