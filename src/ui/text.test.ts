@@ -3,7 +3,7 @@
 // і змушує звірити правило «-а/-я — жіночий рід»).
 import { describe, expect, it } from 'vitest';
 import { SOLDIER_NAMES } from '../core/squad';
-import { byGender, daysText, isFeminineName, isNeuterName, plural, probeNo, ticksText } from './text';
+import { byGender, daysText, hoursText, isFeminineName, isNeuterName, plural, probeNo, ticksText } from './text';
 
 describe('ticksText: узгодження числівника з «тік»', () => {
   it('1 → тік; 2–4 → тіки; 0 і 5–20 → тіків', () => {
@@ -80,5 +80,15 @@ describe('Т.218: probeNo — номер зонда для тексту', () => 
     expect(probeNo('probe3')).toBe('№3');
     expect(probeNo('probe12')).toBe('№12');
     expect(probeNo('база')).toBe('база');
+  });
+});
+
+describe('п24.4 (231 (в)): hoursText — години вікна з десятковою комою', () => {
+  it('ціле — як було; половина — з комою, не з крапкою', () => {
+    expect(hoursText(4)).toBe('4 год');
+    expect(hoursText(12)).toBe('12 год');
+    expect(hoursText(11.5)).toBe('11,5 год');
+    expect(hoursText(0.5)).toBe('0,5 год');
+    expect(hoursText(0)).toBe('0 год');
   });
 });

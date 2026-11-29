@@ -61,3 +61,9 @@ export function probeNo(id: string): string {
   const m = /\d+$/.exec(id);
   return m ? '№' + m[0] : id;
 }
+
+// п24.4 (ADR-0203; кандидат 231 (в)): години вікна з кроком 0,5 — з десятковою комою, як пише українська
+// («11,5 год», а не «11.5 год»); цілі — без змін («4 год»).
+export function hoursText(h: number): string {
+  return String(h).replace('.', ',') + ' год';
+}

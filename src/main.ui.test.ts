@@ -1942,12 +1942,12 @@ describePage('П12.4: вкладки статус-колонки «Загін»/
     expect(col).toContain('<div id="status-tabs"></div>'); // скелет — контент генерує модуль
     expect((col.match(/data-tab="/g) ?? []).length).toBe(5); // усі панелі колонки розподілені (п19.4: «Мета кампанії» і перехоплювачі — у #mid)
     const byTab = (tab: string): number =>
-      (col.match(new RegExp('<section class="panel" data-tab="' + tab + '">[\\s\\S]*?</section>', 'g')) ?? []).length;
+      (col.match(new RegExp('<section class="panel" data-tab="' + tab + '"[^>]*>[\\s\\S]*?</section>', 'g')) ?? []).length; // п24.4: далі — data-gt
     expect(byTab('squad')).toBe(2); // фінанси + ростер (ADR-0065)
     expect(byTab('base')).toBe(3); // дослідження + цех (ADR-0065) + сканери (рішення власника); п19.4: мета й перехоплювачі — у #mid
     // п19.4 (ADR-0159 п. 15): середня колонка — три панелі без вкладок
     const mid = htmlRaw.match(/<aside id="mid">[\s\S]*?<\/aside>/)![0];
-    expect((mid.match(/<section class="panel">/g) ?? []).length).toBe(3);
+    expect((mid.match(/<section class="panel" data-gt="map">/g) ?? []).length).toBe(3); // п24.4: вкладка «Мапа» смуги
     for (const id of ['campaign-goal', 'regions', 'fighter']) expect(mid).toContain('<div id="' + id + '"></div>');
     expect(mid).not.toContain('data-tab');
     expect(byTab('system')).toBe(0); // Т.128: «Збереження» — вікно з «Меню»
@@ -2200,7 +2200,7 @@ describePage('Т.43: «До події», зупинки «+1 доба» і пр
     btn('btn-event').click(); // Д1 09:30 — зонд виявлено в повітрі
     expect(step.textContent).toBe('Наступний крок: зонд у повітрі — перехопіть або чекайте приземлення');
     btn('btn-event').click(); // Д1 11:00 — приземлився
-    const win = /вікно ([\d.]+) год/.exec(document.querySelector('#probes .probe')!.textContent)![1];
+    const win = /вікно ([\d,]+) год/.exec(document.querySelector('#probes .probe')!.textContent)![1];
     expect(step.textContent).toBe('Наступний крок: зонд приземлився — запустіть місію (вікно ' + win + ' год)');
     document.querySelector<HTMLButtonElement>('button.mission')!.click();
     deploy();
@@ -3605,7 +3605,8 @@ describe('Т.143: «менше руху» змінилось — перемал�
       addEventListener: (_type: string, fn: () => void) => changes.push(fn),
       removeEventListener: () => undefined,
     };
-    vi.stubGlobal('matchMedia', () => mql);
+    // п24.4: медіазапит смуги вкладок (src/ui/geo-tabs.ts) — окремий об'єкт без збігу; тут лише «менше руху»
+    vi.stubGlobal('matchMedia', (q: string) => (q === mql.media ? mql : { matches: false, media: q, addEventListener: () => undefined }));
     try {
       await mountPage();
     } finally {
@@ -3661,7 +3662,8 @@ describe('Т.149: «менше руху» змінилось — цикл ambien
       addEventListener: (_type: string, fn: () => void) => changes.push(fn),
       removeEventListener: () => undefined,
     };
-    vi.stubGlobal('matchMedia', () => mql);
+    // п24.4: медіазапит смуги вкладок (src/ui/geo-tabs.ts) — окремий об'єкт без збігу; тут лише «менше руху»
+    vi.stubGlobal('matchMedia', (q: string) => (q === mql.media ? mql : { matches: false, media: q, addEventListener: () => undefined }));
     vi.stubGlobal('requestAnimationFrame', () => {
       scheduled.push(scheduled.length + 1);
       return scheduled.length;
@@ -3915,7 +3917,7 @@ describePage('п23.6: інцидент району — від появи до �
     btn('btn-save-1').click();
     btn('btn-save-close').click();
     btn('btn-tick').click();
-    expect($('incidents').textContent).toContain('вікно 11.5 год');
+    expect($('incidents').textContent).toContain('вікно 11,5 год'); // п24.4 (231 (в)): десяткова кома
     btn('btn-menu').click();
     btn('btn-menu-save').click();
     btn('btn-load-1').click();
@@ -4068,5 +4070,57 @@ describeScenario('п24.3: масштаб поля пальцем', (step) => {
     expect($('benemy').classList.contains('hidden')).toBe(true);
     delete (cv as unknown as Record<string, unknown>).clientWidth;
     delete (cv as unknown as Record<string, unknown>).clientHeight;
+  });
+});
+
+// п24.4 (ADR-0203, ADR-0200 п. 13; EARS 5 Фази 24): смуга вкладок геосцени на дотику в складі сторінки. Медіазапит
+// смуги (`(pointer: coarse) and (max-width: 1100px)`) підмінено «збігся»: після старту партії — компоновка вкладок,
+// «Наступний крок» у шапці; клік по ньому відкриває вкладку смуги, де кнопка дії (рішення власника «А. Сенсорна сітка
+// на «Мапі»»); лічильник дій — на «Мапі», той самий, що на «Вузлі» колонки; у бою смуги немає.
+describe('п24.4: смуга вкладок геосцени на дотику — у складі сторінки', { shuffle: false }, () => {
+  beforeAll(async () => {
+    const geo = { matches: true, media: '(pointer: coarse) and (max-width: 1100px)', addEventListener: () => undefined };
+    vi.stubGlobal('matchMedia', (q: string) => (q === geo.media ? geo : { matches: false, media: q, addEventListener: () => undefined }));
+    try {
+      await mountPage();
+    } finally {
+      vi.stubGlobal('matchMedia', undefined); // Т.149: не unstubAllGlobals — він знімає й стаб rAF П6.16
+    }
+  });
+  it('стартовий екран — без компоновки; партія — клас geo-tabbed, «Наступний крок» у шапці, вкладка «Мапа»', () => {
+    expect(document.body.classList.contains('geo-tabbed')).toBe(false);
+    expect($('next-step').parentElement!.id).toBe('geo-head');
+    startParty();
+    expect(document.body.classList.contains('geo-tabbed')).toBe(true);
+    expect($('next-step').parentElement!.id).toBe('next-step-slot');
+    expect(document.body.dataset.geoTab).toBe('map');
+    expect([...$('geo-tabs').querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Мапа', 'Загін', 'Вузол', 'Журнал']);
+  });
+  it('«Наступний крок» — вкладка смуги з кнопкою дії; лічильник дій — на «Мапі», як на «Вузлі» колонки; бій — без смуги', () => {
+    const step = btn('next-step');
+    $('geo-tab-squad').click();
+    step.click(); // «рухайте час» — «До події» у шапці: вкладку не чіпає
+    expect(document.activeElement?.id).toBe('btn-event');
+    expect(document.body.dataset.geoTab).toBe('squad');
+    btn('btn-event').click(); // зонд у повітрі
+    step.click();
+    expect(document.body.dataset.geoTab).toBe('map'); // «Перехопити» — у «Сенсорній сітці» на «Мапі»
+    expect((document.activeElement as HTMLElement).classList.contains('intercept')).toBe(true);
+    expect($('geo-tab-map').querySelector('.tab-badge')!.textContent).toBe($('status-tab-base').querySelector('.tab-badge')!.textContent);
+    btn('btn-event').click(); // приземлився
+    $('geo-tab-log').click();
+    step.click();
+    expect(document.body.dataset.geoTab).toBe('map');
+    expect((document.activeElement as HTMLElement).classList.contains('mission')).toBe(true);
+    expect($('next-step').textContent).toMatch(/вікно \d+(,\d)? год\)$/); // 231 (в): кома, не крапка
+    btn('btn-sci-step-3').click(); // смуга кроків «Дослідження»: «3. Видати — вкладка «Загін»» відкриває «Загін» смуги
+    expect(document.body.dataset.geoTab).toBe('squad');
+    expect($('status-tab-squad').classList.contains('active')).toBe(true);
+    $('geo-tab-map').click();
+    document.querySelector<HTMLButtonElement>('#probes button.mission')!.click();
+    deploy();
+    expect($('battle-panel').classList.contains('hidden')).toBe(false);
+    expect(document.body.classList.contains('geo-tabbed')).toBe(false); // у бою смуги немає (ADR-0200 п. 13)
+    expect($('next-step').parentElement!.id).toBe('geo-head');
   });
 });
