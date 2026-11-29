@@ -61,7 +61,7 @@ export function aiStep(state: GameState, patrol?: Vec2[]): boolean {
   if (state.activeSide !== 'alien') return false;
   const enemies = visibleEnemies(state, 'alien');
   for (const u of state.units) {
-    if (!u.alive || u.side !== 'alien' || u.ap <= 0) continue;
+    if (!u.alive || u.side !== 'alien' || u.ap <= 0 || u.anchor) continue; // п23.5: якір не діє
     const acted =
       u.kind === 'hound'
         ? houndStep(state, u, enemies, patrol)

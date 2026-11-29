@@ -31,6 +31,7 @@
 import {
   RIFLE,
   createGame,
+  getUnit,
   isImpassable,
   isInside,
   makeUnit,
@@ -41,10 +42,11 @@ import {
   type UnitItems,
   type UnitRole,
   type Vec2,
+  type Weapon,
 } from './combat';
 import { makeTestMap } from './map';
 import { missionTargets, type GeoState, type Probe, type ProbeKind } from './geo';
-import { enemyMix, kindsForThreat, makeEnemies } from './enemies';
+import { enemyMix, kindsForThreat, makeEnemies, makeEnemy } from './enemies';
 import { applyBroods, missionBrood } from './broods';
 import { regionOf, type RegionId } from './regions';
 import type { IncidentsState, IncidentType } from './incidents';
@@ -300,8 +302,70 @@ export function createMission(geo: GeoState, probeId: string, opts: CreateMissio
 // загрозою, виводок — за районом інциденту; до п23.5 місія — зачистка, як місія зонда.
 export const INCIDENT_ALIENS = ALIENS_PER_KIND['збирач'];
 
+// п23.5 (ADR-0192 п. 14–15, ADR-0196): числа «Порятунку» і «Якоря» — кандидати (перемір — п23.8).
+export const CIVILIANS = CIVILIAN_SPAWN.length; // 2 цивільних
+export const CIVILIAN_HP = 6;
+export const RESCUE_NEED = Math.ceil(CIVILIANS / 2); // перемога — евакуйовано не менше половини
+export const ANCHOR_HP = 16;
+export const ANCHOR_ARMOR = 1;
+export const ANCHOR_EVERY = 3; // демон кожні 3 ходи ворогів
+export const ANCHOR_MAX = 2; // не більше двох за бій
+// Якір — у протилежному від висадки куті, у чистій зоні цивільних (досяжна з висадки, ADR-0194):
+// сусідні клітинки для підкріплення в межах зони вільні від рельєфу.
+export const ANCHOR_POS: Vec2 = { ...CIVILIAN_CENTER };
+const ANCHOR_SALT = 0xa2c4_07f1;
+
+// Без зброї: жодного режиму (`only: []`) — бот і ШІ пострілу не бачать, ядро відхиляє (`civilian`).
+export const NO_WEAPON: Weapon = {
+  name: 'Без зброї',
+  damage: [0, 0],
+  range: 0,
+  modes: {
+    snap: { apCost: 99, accuracyMod: 0, shots: 0 },
+    aimed: { apCost: 99, accuracyMod: 0, shots: 0 },
+    auto: { apCost: 99, accuracyMod: 0, shots: 0 },
+  },
+  only: [],
+};
+
+// Цивільний «Порятунку»: сторона загону, HP 6, огляд і AP як у бійця, без зброї і витратників.
+export function makeCivilian(i: number): Unit {
+  const u = makeUnit({
+    id: 'c' + (i + 1),
+    side: 'player',
+    name: 'Цивільний ' + (i + 1),
+    pos: { ...CIVILIAN_SPAWN[i] },
+    hp: CIVILIAN_HP,
+    maxHp: CIVILIAN_HP,
+    firingAccuracy: 0,
+    weapon: NO_WEAPON,
+  });
+  u.civilian = true;
+  return u;
+}
+
+// Якір Розриву: сторона ворогів, HP 16, броня 1, нерухомий, не стріляє, огляду не має.
+export function makeAnchor(): Unit {
+  const u = makeUnit({
+    id: 'anchor',
+    side: 'alien',
+    name: 'Якір Розриву',
+    pos: { ...ANCHOR_POS },
+    hp: ANCHOR_HP,
+    maxHp: ANCHOR_HP,
+    firingAccuracy: 0,
+    weapon: NO_WEAPON,
+  });
+  u.armor = ANCHOR_ARMOR;
+  u.anchor = true;
+  return u;
+}
+
 // п23.4: місія інциденту — кнопкою з геосцени, без перехоплювача; мапа — вид району інциденту,
 // сід — FNV-1a(id інциденту + ':' + хвилина запуску). Не змінює ні geo, ні стан інцидентів.
+// п23.5 (ADR-0196): «Порятунок» — два цивільних у куті (17, 17), перемога — евакуйовано RESCUE_NEED;
+// «Якір» — якір у тому самому куті, підкріплення — демон того ж виводку кожні ANCHOR_EVERY ходів
+// ворогів (окремий генератор від сіду місії), перемога — якір знищено. Склад і бойовий RNG — як до п23.5.
 export function createIncidentMission(
   geo: GeoState,
   incidents: IncidentsState,
@@ -312,6 +376,28 @@ export function createIncidentMission(
   if (!inc) throw new Error('Місію можна запустити лише з активного інциденту: ' + incidentId);
   const seed = textSeed(incidentId + ':' + geo.minute);
   const { state, aliens } = districtBattle(inc.region, seed, INCIDENT_ALIENS, opts);
+  if (inc.type === 'порятунок') {
+    state.units.push(...CIVILIAN_SPAWN.map((_, i) => makeCivilian(i)));
+    state.rescue = { need: RESCUE_NEED };
+  } else {
+    state.units.push(makeAnchor());
+    const brood = missionBrood(inc.region, seed);
+    const demons = state.units.filter((u) => u.side === 'alien' && !u.anchor && u.kind === undefined).length;
+    state.anchor = {
+      id: 'anchor',
+      every: ANCHOR_EVERY,
+      max: ANCHOR_MAX,
+      turns: 0,
+      called: 0,
+      rng: mulberry32((seed ^ ANCHOR_SALT) >>> 0),
+      make: (k, pos) => {
+        const u = makeEnemy('demon', 'a' + (aliens + k + 1), demons + k, pos, seed);
+        applyBroods([u], seed + k + 1, { brood, threat: 0, champion: false });
+        return u;
+      },
+    };
+    state.enemyZone = [{ ...ANCHOR_POS }]; // бот загону, поки ворога не видно, іде до якоря
+  }
   return { briefing: { probeId: inc.id, kind: 'збирач', incident: inc.type, aliens, minute: geo.minute }, state };
 }
 
@@ -357,12 +443,27 @@ export type MissionOutcome = 'триває' | 'перемога' | 'поразк
 // 2) живих на полі немає → розрізняємо за списком evacuated (евакуйований
 //    вилучений з units, тож «порожнє» поле — ще не поразка): ≥1 евакуйований
 //    = «евакуйовано», інакше — чинна «поразка» 5.0 без змін (EARS 3/4).
+// п23.5 (ADR-0196): «Якір» — перемога, коли якір знищено (вороги, що лишились, — не важливі);
+// «Порятунок» — місія триває, поки на полі є живі цивільні і живі бійці; далі перемога — евакуйовано
+// не менше state.rescue.need цивільних (бійці на полі евакуюються самі), інакше «евакуйовано», якщо
+// бійців на полі немає і хтось із них евакуйований, або «поразка» (зокрема з живими бійцями на полі).
 export function missionOutcome(state: GameState): MissionOutcome {
-  const aliveAliens = state.units.filter((u) => u.side === 'alien' && u.alive).length;
-  if (aliveAliens === 0) return 'перемога';
+  if (state.rescue) return rescueOutcome(state, state.rescue.need);
+  if (state.anchor) {
+    if (!getUnit(state, state.anchor.id).alive) return 'перемога';
+  } else if (!state.units.some((u) => u.side === 'alien' && u.alive)) return 'перемога';
   const aliveSquad = state.units.filter((u) => u.side === 'player' && u.alive).length;
   if (aliveSquad === 0) return (state.evacuated?.length ?? 0) > 0 ? 'евакуйовано' : 'поразка';
   return 'триває';
+}
+
+function rescueOutcome(state: GameState, need: number): MissionOutcome {
+  const onField = (civ: boolean) => state.units.some((u) => u.side === 'player' && u.alive && (u.civilian === true) === civ);
+  if (onField(true) && onField(false)) return 'триває';
+  const evac = state.evacuated ?? [];
+  if (evac.filter((u) => u.civilian).length >= need) return 'перемога';
+  if (!onField(false) && evac.some((u) => !u.civilian)) return 'евакуйовано';
+  return 'поразка';
 }
 
 // Застосувати завершену місію до геосцени (викликати один раз після бою).

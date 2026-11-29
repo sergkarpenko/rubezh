@@ -161,8 +161,40 @@ export function bestModeAp(w: Weapon): number {
   return w.modes[mode].apCost;
 }
 
+// п23.5 (ADR-0196, ADR-0192 п. 16): цивільний «Порятунку» — до зони евакуації найкоротшим шляхом
+// (до найближчої вільної клітинки зони; рівна довжина — порядок зони) і евакуація в зоні; шляху
+// немає — чекає. Укриття на шляху — кандидат п23.8.
+function civilianStep(state: GameState, u: Unit): boolean {
+  const r = retreatStep(state, u);
+  return r === true;
+}
+
+// п23.5: ціль бійця — у «Якорі» якір першим, якщо його видно і є постріл; інакше найближчий видимий.
+function pickTarget(state: GameState, u: Unit, enemies: Unit[]): Unit {
+  const a = state.anchor ? enemies.find((e) => e.id === state.anchor?.id) : undefined;
+  if (a && bestShootMode(state, u, a)) return a;
+  return nearestEnemy(u, enemies);
+}
+
+// п23.5: куди йде боєць, поки ворога не видно: «Порятунок» — до живих цивільних на полі, далі ніж
+// ESCORT_RANGE, а поруч з ними — попереду, до зони висадки (прикриття шляху; стояти біля цивільного —
+// закрити йому прохід у тісному провулку); «Якір» — до якоря (state.enemyZone), брама — свій кут,
+// інакше — зона ворогів.
+export const ESCORT_RANGE = 4;
+function seekZone(state: GameState, u: Unit): Vec2[] {
+  if (state.rescue) {
+    const civ = state.units.filter((x) => x.civilian && x.alive);
+    if (civ.length > 0) {
+      if (distance(u.pos, nearestEnemy(u, civ).pos) > ESCORT_RANGE) return civ.map((x) => x.pos);
+      return state.evacZone ?? SQUAD_SPAWN;
+    }
+  }
+  return state.enemyZone ?? ALIEN_SPAWN;
+}
+
 function soldierStep(state: GameState, u: Unit, evac?: EvacPolicy, hold: HoldMode = false): boolean {
   if (!u.alive || u.ap <= 0) return false;
+  if (u.civilian) return civilianStep(state, u);
   const aid = aidTarget(state, u);
   if (aid) {
     fieldAid(state, u.id, aid.id);
@@ -190,14 +222,14 @@ function soldierStep(state: GameState, u: Unit, evac?: EvacPolicy, hold: HoldMod
     if (hold) return holdStep(state, u);
     // Рух до зони НЛО (дзеркало patrolStep, але без резерву на дозор:
     // демо має досягти швидкого контакту). п18.4: у брамі зона ворогів — своя (state.enemyZone).
-    const step = bestPathToNeighbors(state, u, state.enemyZone ?? ALIEN_SPAWN, u.ap);
+    const step = bestPathToNeighbors(state, u, seekZone(state, u), u.ap);
     if (step) {
       moveUnit(state, u.id, step);
       return true;
     }
     return false;
   }
-  const target = nearestEnemy(u, enemies);
+  const target = pickTarget(state, u, enemies);
   const mode = bestShootMode(state, u, target);
   if (mode && roleActionBlock(state, u.id, 'sniper') === null) {
     preciseShot(state, u.id, target.id); // дальність і лінія — ті самі, що в bestShootMode
