@@ -34,7 +34,7 @@ describe('Т.43: вісім рядків «Наступний крок» — д�
   it('1. зонд приземлився: вікно в годинах — з ядра, найменше з кількох', () => {
     const p = createParty(42);
     addProbe(p, 'приземлився', true, 5);
-    expect(text(p)).toBe('Наступний крок: зонд приземлився — запустіть місію (вікно 2.5 год)');
+    expect(text(p)).toBe('Наступний крок: зонд приземлився — запустіть місію (вікно 2,5 год)'); // п24.4 (231 (в)): десяткова кома
     addProbe(p, 'приземлився', true, 2);
     expect(text(p)).toBe('Наступний крок: зонд приземлився — запустіть місію (вікно 1 год)');
   });
@@ -500,6 +500,25 @@ describe('Т.79: showStepTarget — вкладка, підсвітка, фоку
     expect(x.classList.contains('step-target')).toBe(true);
     document.getElementById('y')!.focus(); // фокус пішов — рамки немає
     expect(x.classList.contains('step-target')).toBe(false);
+  });
+  it('п24.4: reveal (вкладка смуги геосцени) — з кнопкою дії до прокрутки; кнопки немає — не викликається', () => {
+    setup('<button id="x">x</button>');
+    const x = document.getElementById('x')!;
+    const calls: string[] = [];
+    x.scrollIntoView = () => calls.push('scroll');
+    showStepTarget(
+      { tab: null, id: 'x' },
+      () => {},
+      (t) => calls.push('reveal:' + t.id)
+    );
+    expect(calls).toEqual(['reveal:x', 'scroll']);
+    calls.length = 0;
+    showStepTarget(
+      { tab: null, id: 'nope' },
+      () => {},
+      (t) => calls.push('reveal:' + t.id)
+    );
+    expect(calls).toEqual([]);
   });
   it('кнопки немає — null, без винятку', () => {
     setup('');

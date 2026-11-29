@@ -13,6 +13,7 @@ import { missionRisksBankruptcy, readySoldiers } from '../core/squad';
 import type { Party } from '../core/save';
 import { drawIncidentSprite } from '../render';
 import { el, setWhy } from './dom';
+import { hoursText } from './text';
 
 // Назва типу в картці й підписі бою; слово типу в рядку журналу.
 export const INCIDENT_TITLE: Record<IncidentType, string> = { порятунок: 'Порятунок цивільних', якір: 'Якір Розриву' };
@@ -62,8 +63,8 @@ export function renderIncidents(party: Party, deps: IncidentsPanelDeps): void {
       '</b> · «' +
       REGION_NAMES[inc.region] +
       '»<br><span class="meta">вікно ' +
-      incidentHoursLeft(inc, party.geo.minute) +
-      ' год · премія ' +
+      hoursText(incidentHoursLeft(inc, party.geo.minute)) +
+      ' · премія ' +
       incidentBonus(party.campaign.preset) +
       '</span>';
     const btn = document.createElement('button');

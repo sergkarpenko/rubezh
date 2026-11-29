@@ -73,7 +73,7 @@ import { careerPathHtml, chevronHtml, roleLabel } from './roles';
 import { GCELL } from './grid';
 import { geoEventText, type LogCat } from './journal';
 import { renderEndScreens, renderGoalPanel, renderThreatChip } from './campaign-panel';
-import { probeNo, ticksText } from './text';
+import { hoursText, probeNo, ticksText } from './text';
 import type { AmbientGeoScene } from './ambient';
 
 // п20.5: ширина іконки зброї в ростері, CSS px (42 × 14)
@@ -364,7 +364,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     for (const u of detected) {
       const div = document.createElement('div');
       div.className = 'probe';
-      const info = u.status === 'приземлився' ? 'вікно ' + (u.landedTicksLeft * TICK_MINUTES) / 60 + ' год' : 'у повітрі';
+      const info = u.status === 'приземлився' ? 'вікно ' + hoursText((u.landedTicksLeft * TICK_MINUTES) / 60) : 'у повітрі';
       div.innerHTML =
         '<b>' + u.kind + '</b> · ' + u.status + '<br><span class="meta">(' + u.pos.x + ',' + u.pos.y + ') · ' + info + '</span>';
       // П7.4 (ADR-0032): «Перехопити» — лише для виявленого НЛО в повітрі; під час ремонту

@@ -1,0 +1,165 @@
+// п24.4 (ADR-0203, ADR-0200 п. 13; EARS 5 Фази 24; рішення власника «А. Сенсорна сітка на «Мапі»», «А. Компактна
+// липка», «А. До 1100 px»): геосцена на дотику — смуга вкладок унизу «Мапа · Загін · Вузол · Журнал».
+// Шар відображення (ADR-0037), ядро не зачіпається. Компоновка діє, коли вказівник грубий і вікно не ширше
+// за 1100 px (`GEO_TABS_QUERY`: телефон в обох орієнтаціях, iPad 11″ у портреті) і партія не в бою: тоді на
+// `body` — клас `geo-tabbed` і `data-geo-tab` з активною вкладкою, а CSS (index.html) лишає видимими лише
+// панелі з `data-gt` цієї вкладки. Панелі лишаються в DOM (рендери renderAll — без змін, як у status-tabs.ts);
+// з мишею і на ширших вікнах — нічого з цього (клас не стоїть, смуги не видно), компоновка — як на `main`.
+// «Наступний крок» у компоновці вкладок — рядком у шапці (`#next-step-slot`), бо заголовок «Геосцени» є лише
+// на «Мапі»; поза нею — назад у `#geo-head`. Активна вкладка — localStorage поза сейвом (ADR-0026), помилки
+// сховища — тихо (патерн status-tabs.ts).
+
+import { el } from './dom';
+import { createIcon, type IconName } from './icons';
+
+export type GeoTabId = 'map' | 'squad' | 'base' | 'log';
+
+// Медіазапит компоновки вкладок (рішення власника «А. До 1100 px»; ADR-0200 п. 9 — «на дотику»).
+export const GEO_TABS_QUERY = '(pointer: coarse) and (max-width: 1100px)';
+
+// Ключ активної вкладки поза сейвом (формат rubezh.settings.*, прецедент П12.3, status-tabs.ts).
+export const GEO_TAB_KEY = 'rubezh.settings.geo-tab';
+
+// Вкладки в порядку смуги (рішення власника п. 5 ADR-0200); іконки — з набору вкладок (tab-icons.ts).
+export const GEO_TABS: ReadonlyArray<{ id: GeoTabId; label: string; icon: IconName }> = [
+  { id: 'map', label: 'Мапа', icon: 'geo' },
+  { id: 'squad', label: 'Загін', icon: 'squad' },
+  { id: 'base', label: 'Вузол', icon: 'base' },
+  { id: 'log', label: 'Журнал', icon: 'all' },
+];
+
+export const DEFAULT_GEO_TAB: GeoTabId = 'map';
+
+export interface GeoTabStore {
+  read(): string | null;
+  write(v: string): void;
+}
+
+// Мінімум від MediaQueryList: тести підставляють свій об'єкт; без matchMedia (jsdom) — компоновки немає.
+export interface GeoTabsMedia {
+  readonly matches: boolean;
+  addEventListener?(type: 'change', cb: () => void): void;
+}
+
+export interface GeoTabsDeps {
+  store?: GeoTabStore;
+  media?: GeoTabsMedia | null;
+}
+
+export interface GeoTabs {
+  active(): GeoTabId;
+  on(): boolean; // компоновка вкладок діє зараз (дотик, вузьке вікно, не бій)
+  set(id: GeoTabId): void; // перемкнути й запам'ятати (вигляд міняється, лише коли on())
+  // відкрити вкладку, де лежить вузол (атрибут data-gt найближчої панелі); поза компоновкою — нічого
+  reveal(node: Element | null): void;
+  setAttention(id: GeoTabId, count: number): void; // лічильник дій на кнопці (0 — немає), як у status-tabs.ts
+  sync(inBattle: boolean): void; // стан компоновки після renderAll (бій ↔ геосцена) і зміни медіазапиту
+}
+
+const browserStore: GeoTabStore = {
+  read: () => localStorage.getItem(GEO_TAB_KEY),
+  write: (v) => localStorage.setItem(GEO_TAB_KEY, v),
+};
+
+function browserMedia(): GeoTabsMedia | null {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(GEO_TABS_QUERY) : null;
+}
+
+function readStored(store: GeoTabStore): GeoTabId | null {
+  let v: string | null = null;
+  try {
+    v = store.read();
+  } catch {
+    return null;
+  }
+  return GEO_TABS.some((t) => t.id === v) ? (v as GeoTabId) : null;
+}
+
+export function createGeoTabs(deps: GeoTabsDeps = {}): GeoTabs {
+  const store = deps.store ?? browserStore;
+  const media = deps.media === undefined ? browserMedia() : deps.media;
+  const nav = el('geo-tabs');
+  nav.replaceChildren();
+  const buttons = new Map<GeoTabId, HTMLButtonElement>();
+  for (const t of GEO_TABS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.id = 'geo-tab-' + t.id;
+    b.dataset.gt = t.id;
+    b.appendChild(createIcon(t.icon, 'tab-icon'));
+    const label = document.createElement('span');
+    label.textContent = t.label;
+    b.appendChild(label);
+    // перемикання пальцем — новий екран з початку (вкладка коротка, шапка липка)
+    b.onclick = () => {
+      set(t.id);
+      if (tabbed) window.scrollTo({ top: 0, behavior: 'instant' });
+    };
+    nav.appendChild(b);
+    buttons.set(t.id, b);
+  }
+
+  let current = readStored(store) ?? DEFAULT_GEO_TAB;
+  let tabbed = false;
+  let inBattle = false;
+
+  function set(id: GeoTabId): void {
+    current = id;
+    document.body.dataset.geoTab = id;
+    for (const [tid, b] of buttons) {
+      b.classList.toggle('active', tid === id);
+      b.setAttribute('aria-pressed', String(tid === id));
+    }
+    try {
+      store.write(id);
+    } catch {
+      /* тихо: вибір живе лише в сесії */
+    }
+  }
+
+  // «Наступний крок» — у шапці, поки діє компоновка вкладок; інакше — у заголовку «Геосцени» (Т.80), як на `main`
+  function placeNextStep(): void {
+    const step = el('next-step');
+    const home = tabbed ? el('next-step-slot') : el('geo-head');
+    if (step.parentElement !== home) home.appendChild(step);
+  }
+
+  function sync(battle: boolean): void {
+    inBattle = battle;
+    tabbed = (media?.matches ?? false) && !inBattle;
+    document.body.classList.toggle('geo-tabbed', tabbed);
+    placeNextStep();
+  }
+
+  function reveal(node: Element | null): void {
+    if (!tabbed || node === null) return;
+    const id = node.closest<HTMLElement>('[data-gt]')?.dataset.gt;
+    if (id !== undefined && GEO_TABS.some((t) => t.id === id) && id !== current) set(id as GeoTabId);
+  }
+
+  const attention = new Map<GeoTabId, number>();
+  function setAttention(id: GeoTabId, count: number): void {
+    if ((attention.get(id) ?? 0) === count) return;
+    attention.set(id, count);
+    const b = buttons.get(id)!;
+    let badge = b.querySelector<HTMLElement>('.tab-badge');
+    if (count <= 0) {
+      badge?.remove();
+      b.classList.remove('attention');
+      b.removeAttribute('title');
+      return;
+    }
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.className = 'tab-badge';
+      b.appendChild(badge);
+    }
+    badge.textContent = String(count);
+    b.classList.add('attention');
+    b.title = 'Доступні дії: ' + count;
+  }
+
+  media?.addEventListener?.('change', () => sync(inBattle));
+  set(current);
+  return { active: () => current, on: () => tabbed, set, reveal, setAttention, sync };
+}

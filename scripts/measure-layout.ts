@@ -60,14 +60,16 @@ for (const [w, h] of sizes) {
   await p.locator('#new-game-more').evaluate((d) => ((d as HTMLDetailsElement).open = true)); // Т.218: сід — у «Додатково»
   await p.locator('#new-game-seed').fill('42');
   await p.locator('#btn-new-game-start').click();
-  await p.locator('#status-tab-base').click();
+  // п24.4 (ADR-0203): на дотику до 1100 px «Сенсорна сітка» — на вкладці «Мапа» смуги геосцени, інакше — «Вузол» колонки
+  const geoMap = p.locator('#geo-tab-map');
+  await ((await geoMap.isVisible()) ? geoMap : p.locator('#status-tab-base')).click();
   const m = p.locator('#probes button.mission').first();
   for (let i = 0; i < 200 && !(await m.isVisible()); i++) await p.locator('#btn-tick').click();
   if (!(await m.isVisible()))
     throw new Error(`${w}x${h}: за 200 тіків (сід 42) кнопки місії немає — стан геосцени інший, ніж чекає скрипт`);
   out[k + ' geo'] = {
     topbar: await rects(p, '#topbar button'),
-    tabs: await rects(p, '#status-tabs button'),
+    tabs: await rects(p, '#status-tabs button, #geo-tabs button'),
     panels: await rects(p, 'section.panel'),
     mission: await rects(p, '#probes button.mission'),
     page: await pageSize(p),
@@ -77,6 +79,9 @@ for (const [w, h] of sizes) {
   out[k + ' log'] = { tabs: await rects(p, '#log-tabs button'), page: await pageSize(p) };
   if (await ex.isVisible()) await ex.click();
   await m.click();
+  // п20.4 (ADR-0168): місія відкриває вікно спорядження — без «Висадити загін» стан «бій» міряв геосцену під вікном
+  const deploy = p.locator('#btn-deploy');
+  if (await deploy.isVisible()) await deploy.click();
   await p.waitForTimeout(700);
   out[k + ' battle'] = {
     tiles: await rects(p, '#btoolbar button'),

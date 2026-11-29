@@ -1,0 +1,228 @@
+// @vitest-environment jsdom
+// п24.4 (ADR-0203, ADR-0200 п. 13; EARS 5 Фази 24): смуга вкладок геосцени на дотику — розподіл панелей у
+// розмітці index.html (рішення власника «А. Сенсорна сітка на «Мапі»»), правила CSS вкладок і порядку «Мапи»,
+// компоновка лише на дотику до 1100 px і не в бою, «Наступний крок» у шапці, відкриття вкладки за кнопкою дії,
+// лічильник дій, персист вкладки поза сейвом і контракт «тихо» на зламаному сховищі. Розмітка — з реального
+// index.html (дрейф ловиться тут); CSS jsdom не розкладає, тож правила звіряються текстом.
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import htmlRaw from '../../index.html?raw';
+import { createGeoTabs, DEFAULT_GEO_TAB, GEO_TAB_KEY, GEO_TABS, GEO_TABS_QUERY, type GeoTabStore, type GeoTabsMedia } from './geo-tabs';
+
+const BODY = htmlRaw.match(/<body[^>]*>([\s\S]*)<\/body>/)![1];
+const CSS = htmlRaw.match(/<style>([\s\S]*?)<\/style>/)![1];
+const $ = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
+
+// керований медіазапит: matches і слухачі change
+function fakeMedia(matches: boolean): GeoTabsMedia & { set(v: boolean): void } {
+  const fns: (() => void)[] = [];
+  const m = {
+    matches,
+    addEventListener: (_t: 'change', cb: () => void) => fns.push(cb),
+    set(v: boolean) {
+      m.matches = v;
+      for (const f of fns) f();
+    },
+  };
+  return m;
+}
+
+const memStore = (init: string | null = null): GeoTabStore & { value: string | null } => {
+  const s = {
+    value: init,
+    read: () => s.value,
+    write: (v: string) => {
+      s.value = v;
+    },
+  };
+  return s;
+};
+
+// заголовки панелей вкладки (текст h2 без іконок) у порядку розмітки
+const panelsOf = (tab: string): string[] =>
+  Array.from(document.querySelectorAll<HTMLElement>(`#layout section.panel[data-gt="${tab}"]`)).map((p) =>
+    (p.querySelector('h2')?.textContent ?? '').trim()
+  );
+
+beforeEach(() => {
+  document.body.innerHTML = BODY;
+  document.body.className = '';
+  delete document.body.dataset.geoTab;
+});
+
+describe('п24.4: розмітка — панелі геосцени розподілені по вкладках смуги', () => {
+  it('кожна панель #layout (крім бою) — рівно в одній вкладці; «Мапа» — мапа, середня колонка і «Сенсорна сітка»', () => {
+    const all = Array.from(document.querySelectorAll<HTMLElement>('#layout section.panel'));
+    const untagged = all.filter((p) => p.dataset.gt === undefined).map((p) => p.id);
+    expect(untagged).toEqual(['battle-panel']); // у бою смуги немає
+    expect(panelsOf('map')).toEqual(['Геосцена', 'Мета кампанії', 'Інциденти', 'Райони', 'Перехоплювачі', 'Сенсорна сітка']);
+    expect(panelsOf('squad')).toEqual(['Фінанси', 'Ростер загону']);
+    expect(panelsOf('base')).toEqual(['Дослідження', 'Кузня']);
+    expect(panelsOf('log')).toEqual(['Журнал']);
+    // кнопки дії «Наступного кроку» — у своїх вкладках
+    expect($('probes').closest<HTMLElement>('[data-gt]')!.dataset.gt).toBe('map');
+    expect($('btn-hire').closest<HTMLElement>('[data-gt]')!.dataset.gt).toBe('squad');
+    expect($('workshop').closest<HTMLElement>('[data-gt]')!.dataset.gt).toBe('base');
+    // вкладки колонки (status-tabs.ts) лишаються: «Сенсорна сітка» — «Вузол» колонки, «Мапа» смуги
+    expect($('probes').closest<HTMLElement>('[data-tab]')!.dataset.tab).toBe('base');
+  });
+
+  it('смуга і місце «Наступного кроку» в шапці; viewport-fit=cover для безпечної зони', () => {
+    expect($('geo-tabs').tagName).toBe('NAV');
+    expect($('geo-tabs').parentElement).toBe(document.body); // поза #layout: fixed унизу вікна
+    expect($('next-step-slot').parentElement!.id).toBe('topbar');
+    expect($('next-step').parentElement!.id).toBe('geo-head'); // до createGeoTabs — як на `main`
+    expect(htmlRaw).toContain('<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />');
+  });
+});
+
+describe('п24.4: правила CSS смуги вкладок (index.html)', () => {
+  it('для кожної вкладки — правило «сховати панелі інших вкладок» і «показати сховану вкладкою колонки»', () => {
+    for (const t of GEO_TABS) {
+      expect(CSS).toContain(`body.geo-tabbed[data-geo-tab='${t.id}'] #layout [data-gt]:not([data-gt='${t.id}'])`);
+      if (t.id !== 'log') expect(CSS).toContain(`body.geo-tabbed[data-geo-tab='${t.id}'] #status .panel[data-gt='${t.id}'].hidden`);
+    }
+  });
+  it('порядок «Мапи»: мапа → «Інциденти» → «Сенсорна сітка» → «Перехоплювачі» → «Мета кампанії» → «Райони»', () => {
+    const order = (sel: string): number => {
+      const esc = sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const m = new RegExp('body\\.geo-tabbed ' + esc + ' \\{\\s*order: (\\d+);').exec(CSS);
+      return m === null ? NaN : Number(m[1]);
+    };
+    const seq = [
+      '#geo-panel',
+      '#incidents-panel',
+      'section.panel:has(> #probes)',
+      'section.panel:has(> #fighter)',
+      'section.panel:has(> #campaign-goal)',
+      'section.panel:has(> #regions)',
+    ].map(order);
+    expect(seq).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+  it('усе під класом body.geo-tabbed: без класу смуги й слоту не видно (з мишею — як на `main`)', () => {
+    expect(CSS).toMatch(/#next-step-slot,\s*#geo-tabs \{\s*display: none;/);
+    expect(GEO_TABS_QUERY).toBe('(pointer: coarse) and (max-width: 1100px)');
+  });
+});
+
+describe('п24.4: createGeoTabs — компоновка, вкладки, «Наступний крок»', () => {
+  it('чотири кнопки «Мапа · Загін · Вузол · Журнал» з іконками; типово «Мапа»', () => {
+    const tabs = createGeoTabs({ store: memStore(), media: fakeMedia(false) });
+    const btns = Array.from($('geo-tabs').querySelectorAll('button'));
+    expect(btns.map((b) => b.id)).toEqual(['geo-tab-map', 'geo-tab-squad', 'geo-tab-base', 'geo-tab-log']);
+    expect(btns.map((b) => b.textContent)).toEqual(['Мапа', 'Загін', 'Вузол', 'Журнал']);
+    for (const b of btns) expect(b.querySelector('svg.tab-icon')).not.toBeNull();
+    expect(tabs.active()).toBe(DEFAULT_GEO_TAB);
+    expect(document.body.dataset.geoTab).toBe('map');
+    expect(btns.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false']);
+    createGeoTabs({ store: memStore(), media: fakeMedia(false) }); // повторне створення не дублює кнопки
+    expect($('geo-tabs').querySelectorAll('button')).toHaveLength(4);
+  });
+
+  it('дотик і вузьке вікно, не бій — клас geo-tabbed і «Наступний крок» у шапці; бій — назад, як на `main`', () => {
+    const tabs = createGeoTabs({ store: memStore(), media: fakeMedia(true) });
+    expect(tabs.on()).toBe(false); // до першого renderAll — без компоновки (стартовий екран)
+    tabs.sync(false);
+    expect(tabs.on()).toBe(true);
+    expect(document.body.classList.contains('geo-tabbed')).toBe(true);
+    expect($('next-step').parentElement!.id).toBe('next-step-slot');
+    tabs.sync(true); // бій
+    expect(tabs.on()).toBe(false);
+    expect(document.body.classList.contains('geo-tabbed')).toBe(false);
+    expect($('next-step').parentElement!.id).toBe('geo-head');
+    // кнопка лишається тим самим вузлом (обробник кліку, id) — переноситься, а не копіюється
+    expect(document.querySelectorAll('#next-step')).toHaveLength(1);
+  });
+
+  it('миша чи широке вікно (медіазапит не збігся) і jsdom без matchMedia — компоновки немає', () => {
+    const a = createGeoTabs({ store: memStore(), media: fakeMedia(false) });
+    a.sync(false);
+    expect(document.body.classList.contains('geo-tabbed')).toBe(false);
+    expect($('next-step').parentElement!.id).toBe('geo-head');
+    const b = createGeoTabs({ store: memStore(), media: null });
+    b.sync(false);
+    expect(b.on()).toBe(false);
+  });
+
+  it('зміна медіазапиту (поворот, інший вказівник) — компоновка перемикається з тим самим станом бою', () => {
+    const media = fakeMedia(false);
+    const tabs = createGeoTabs({ store: memStore(), media });
+    tabs.sync(false);
+    media.set(true);
+    expect(tabs.on()).toBe(true);
+    expect($('next-step').parentElement!.id).toBe('next-step-slot');
+    tabs.sync(true);
+    media.set(false);
+    media.set(true); // у бою поворот компоновку не вмикає
+    expect(tabs.on()).toBe(false);
+    media.set(false);
+    tabs.sync(false);
+    expect($('next-step').parentElement!.id).toBe('geo-head');
+  });
+
+  it('клік по вкладці — активна кнопка, data-geo-tab, запис у сховище; у компоновці — прокрутка на початок', () => {
+    const store = memStore();
+    const scroll = vi.fn();
+    vi.stubGlobal('scrollTo', scroll);
+    try {
+      const tabs = createGeoTabs({ store, media: fakeMedia(true) });
+      $('geo-tab-base').click();
+      expect(scroll).not.toHaveBeenCalled(); // компоновка ще не діє
+      tabs.sync(false);
+      $('geo-tab-squad').click();
+      expect(tabs.active()).toBe('squad');
+      expect(document.body.dataset.geoTab).toBe('squad');
+      expect($('geo-tab-squad').classList.contains('active')).toBe(true);
+      expect($('geo-tab-map').classList.contains('active')).toBe(false);
+      expect(store.value).toBe('squad');
+      expect(scroll).toHaveBeenCalledWith({ top: 0, behavior: 'instant' });
+    } finally {
+      vi.stubGlobal('scrollTo', undefined);
+    }
+  });
+
+  it('збережена вкладка відновлюється; чуже значення — «Мапа»; зламане сховище — тихо', () => {
+    expect(createGeoTabs({ store: memStore('log'), media: null }).active()).toBe('log');
+    expect(createGeoTabs({ store: memStore('system'), media: null }).active()).toBe('map');
+    const boom = (): never => {
+      throw new Error('storage blocked');
+    };
+    const tabs = createGeoTabs({ store: { read: boom, write: boom }, media: null });
+    expect(tabs.active()).toBe('map');
+    expect(() => tabs.set('base')).not.toThrow();
+    expect(tabs.active()).toBe('base');
+    expect(GEO_TAB_KEY).toBe('rubezh.settings.geo-tab'); // поза сейвом (ADR-0026)
+  });
+
+  it('reveal: у компоновці відкриває вкладку панелі з вузлом; поза нею чи без вкладки — нічого', () => {
+    const tabs = createGeoTabs({ store: memStore(), media: fakeMedia(true) });
+    tabs.reveal($('btn-hire')); // компоновка ще не діє
+    expect(tabs.active()).toBe('map');
+    tabs.sync(false);
+    tabs.reveal($('btn-hire'));
+    expect(tabs.active()).toBe('squad');
+    tabs.reveal($('workshop'));
+    expect(tabs.active()).toBe('base');
+    tabs.reveal($('probes'));
+    expect(tabs.active()).toBe('map');
+    tabs.set('log');
+    tabs.reveal($('btn-event')); // кнопка шапки — на кожній вкладці
+    tabs.reveal(null);
+    expect(tabs.active()).toBe('log');
+  });
+
+  it('лічильник дій на кнопці — бейдж і підказка; 0 прибирає', () => {
+    const tabs = createGeoTabs({ store: memStore(), media: null });
+    tabs.setAttention('map', 2);
+    const b = $('geo-tab-map');
+    expect(b.querySelector('.tab-badge')!.textContent).toBe('2');
+    expect(b.classList.contains('attention')).toBe(true);
+    expect(b.title).toBe('Доступні дії: 2');
+    tabs.setAttention('map', 2); // те саме число — DOM не чіпається
+    expect(b.querySelectorAll('.tab-badge')).toHaveLength(1);
+    tabs.setAttention('map', 0);
+    expect(b.querySelector('.tab-badge')).toBeNull();
+    expect(b.classList.contains('attention')).toBe(false);
+    expect(b.hasAttribute('title')).toBe(false);
+    expect(b.textContent).toBe('Мапа');
+  });
+});

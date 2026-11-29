@@ -2261,7 +2261,7 @@ test.describe('Т.179: телефон пальцем (hasTouch, isMobile)', () =
     }
     expect(mirror.targets().length, 'на сіді ' + SEED + ' зонд не приземлився за дві доби').toBeGreaterThan(0);
     mirror.launch(mirror.targets()[0]!.id);
-    await page.locator('#status-tab-base').tap();
+    await openProbes(page); // п24.4: на дотику до 1100 px — вкладка «Мапа» смуги
     await page.locator('#probes button.mission').first().tap();
     // п20.4 (ADR-0168): вікно спорядження на телефоні — «Висадити загін» пальцем
     await expect(page.locator('#loadout-title')).toHaveText('Спорядження перед вильотом');
@@ -2391,6 +2391,95 @@ test('п22.7: «Стимулятор» — вікно спорядження, с
 // ціль дотику ≥ 44 × 44 CSS px, прокрутки вбік немає. Відкрите вікно — міряємо лише його (тло під ним не тапається).
 // Після «Висадити загін» поле бою все у вікні без ручної прокрутки (і не під липкою шапкою); у вікні спорядження
 // «Висадити загін» і «Скасувати» у вікні. Ціль — прямокутник елемента; перемикач — картка-підпис.
+// п24.4 (ADR-0203): кнопки місії й перехоплення («Сенсорна сітка») на дотику до 1100 px — вкладка «Мапа» смуги
+// геосцени (рішення власника «А. Сенсорна сітка на «Мапі»»), інакше — вкладка «Вузол» колонки, як до п24.4.
+async function openProbes(page: Page): Promise<void> {
+  const map = page.locator('#geo-tab-map');
+  if (await map.isVisible()) await map.tap();
+  else await page.locator('#status-tab-base').tap();
+}
+
+// п24.4 (ADR-0203, ADR-0200 п. 13; EARS 5 Фази 24): геосцена на дотику. До 1100 px завширшки — смуга вкладок унизу
+// «Мапа · Загін · Вузол · Журнал»: на екрані вкладки — лише її панелі, цілі ≥ 44 px, без прокрутки вбік, низ останньої
+// панелі можна прокрутити вище за смугу; на «Мапі» мапа вся між липкою шапкою і смугою; «Наступний крок» — у шапці,
+// його тап відкриває «Мапу» і кнопку місії між шапкою і смугою. Ширше (iPad в альбомі) — як до п24.4: смуги немає,
+// вкладки колонки на місці, «Наступний крок» у заголовку «Геосцени». Стан — геосцена з приземленим зондом.
+const GEO_TAB_PANELS: Readonly<Record<string, readonly string[]>> = {
+  map: ['Геосцена', 'Сенсорна сітка', 'Перехоплювачі', 'Мета кампанії', 'Райони'], // без інцидентів панель схована
+  squad: ['Фінанси', 'Ростер загону'],
+  base: ['Дослідження', 'Кузня'],
+  log: ['Журнал'],
+};
+async function expectGeoTabs(page: Page, label: string, tabbed: boolean): Promise<void> {
+  const nav = page.locator('#geo-tabs');
+  if (!tabbed) {
+    await expect(nav, `${label}: смуги вкладок немає`).toBeHidden();
+    await expect(page.locator('#status-tabs'), `${label}: вкладки колонки`).toBeVisible();
+    expect(await page.locator('#next-step').evaluate((e) => e.parentElement!.id)).toBe('geo-head');
+    return;
+  }
+  await expect(nav, `${label}: смуга вкладок`).toBeVisible();
+  await expect(page.locator('#status-tabs'), `${label}: вкладки колонки сховано`).toBeHidden();
+  expect(await page.locator('#next-step').evaluate((e) => e.parentElement!.id), `${label}: «Наступний крок» у шапці`).toBe(
+    'next-step-slot'
+  );
+  for (const [tab, want] of Object.entries(GEO_TAB_PANELS)) {
+    await page.locator('#geo-tab-' + tab).tap();
+    const st = await page.evaluate(() => {
+      const vis = (e: Element): boolean => (e as HTMLElement).checkVisibility({ checkVisibilityCSS: true });
+      const panels = [...document.querySelectorAll('#layout section.panel')].filter(vis);
+      const bar = document.getElementById('geo-tabs')!.getBoundingClientRect();
+      const head = document.getElementById('topbar')!.getBoundingClientRect();
+      const btns = [...document.querySelectorAll('#geo-tabs button')].map((b) => b.getBoundingClientRect());
+      // низ останньої панелі після прокрутки до кінця сторінки — над смугою
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+      const last = panels.at(-1)?.getBoundingClientRect().bottom ?? 0;
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      const geo = document.getElementById('geo')!.getBoundingClientRect();
+      return {
+        titles: panels
+          .map((p) => [p, (p.querySelector('h2')?.textContent ?? '').trim()] as const)
+          .sort((a, b) => a[0].getBoundingClientRect().top - b[0].getBoundingClientRect().top)
+          .map((x) => x[1]),
+        barTop: bar.top,
+        barBottom: bar.bottom,
+        headBottom: head.bottom,
+        small: btns.filter((r) => r.width < 44 || r.height < 44).length,
+        last,
+        geo: { top: geo.top, bottom: geo.bottom, w: geo.width },
+        vh: window.innerHeight,
+        hscroll: document.documentElement.scrollWidth > window.innerWidth,
+      };
+    });
+    expect(st.titles, `${label}: панелі вкладки «${tab}» (згори вниз)`).toEqual(want);
+    expect(st.small, `${label}: кнопки смуги менші за 44 × 44`).toBe(0);
+    expect(st.barBottom, `${label}: смуга внизу вікна`).toBeCloseTo(st.vh, 0);
+    expect(st.hscroll, `${label}, «${tab}»: прокрутка вбік`).toBe(false);
+    expect(st.last, `${label}, «${tab}»: низ останньої панелі під смугою`).toBeLessThanOrEqual(st.barTop + 1);
+    if (tab === 'map') {
+      expect(st.geo.w, `${label}: мапа видима`).toBeGreaterThan(0);
+      expect(st.geo.top, `${label}: мапа під липкою шапкою`).toBeGreaterThanOrEqual(st.headBottom);
+      expect(st.geo.bottom, `${label}: мапа під смугою вкладок`).toBeLessThanOrEqual(st.barTop);
+    }
+  }
+  // «Наступний крок» (зонд приземлився) з вкладки «Журнал» — «Мапа» і кнопка місії між шапкою і смугою
+  await page.locator('#next-step').tap();
+  await expect(page.locator('#geo-tab-map'), `${label}: «Наступний крок» відкриває «Мапу»`).toHaveClass(/active/);
+  const m = await page.evaluate(() => {
+    const r = document.activeElement!.getBoundingClientRect();
+    return {
+      mission: document.activeElement!.classList.contains('mission'),
+      top: r.top,
+      bottom: r.bottom,
+      head: document.getElementById('topbar')!.getBoundingClientRect().bottom,
+      bar: document.getElementById('geo-tabs')!.getBoundingClientRect().top,
+    };
+  });
+  expect(m.mission, `${label}: фокус — на кнопці місії`).toBe(true);
+  expect(m.top, `${label}: кнопка місії під шапкою`).toBeGreaterThanOrEqual(m.head);
+  expect(m.bottom, `${label}: кнопка місії під смугою`).toBeLessThanOrEqual(m.bar);
+}
+
 const TOUCH_WINDOWS: readonly { name: string; width: number; height: number; isMobile: boolean }[] = [
   { name: 'iPad Pro 11″ портрет', width: 834, height: 1194, isMobile: false },
   { name: 'iPad Pro 11″ альбом', width: 1194, height: 834, isMobile: false },
@@ -2464,8 +2553,9 @@ for (const win of TOUCH_WINDOWS) {
         mirror.tick();
       }
       expect(mirror.targets().length, 'на сіді ' + SEED + ' зонд не приземлився за дві доби').toBeGreaterThan(0);
-      await page.locator('#status-tab-base').tap();
-      await check('геосцена, вкладка «Вузол»');
+      await expectGeoTabs(page, `${win.width} × ${win.height}`, win.width <= 1100); // п24.4
+      await openProbes(page);
+      await check('геосцена, «Сенсорна сітка»');
       await page.locator('#probes button.mission').first().tap();
       await expect(page.locator('#loadout-title')).toHaveText('Спорядження перед вильотом');
       await check('вікно спорядження', '#loadout-dialog');
@@ -2528,7 +2618,7 @@ test.describe('п24.3: масштаб поля пальцем — 390 × 844', (
       mirror.tick();
     }
     mirror.launch(mirror.targets()[0]!.id);
-    await page.locator('#status-tab-base').tap();
+    await openProbes(page); // п24.4: на дотику до 1100 px — вкладка «Мапа» смуги
     await page.locator('#probes button.mission').first().tap();
     await page.locator('#btn-deploy').tap();
     await expect(page.locator('#bctx-turn')).toHaveText('хід 1 · загін');

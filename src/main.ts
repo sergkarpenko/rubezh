@@ -80,6 +80,7 @@ import { createSettings } from './ui/settings';
 // П12.4 (ADR-0065): вкладки статус-колонки «Загін»/«База» (Т.128: «Система» — у «Меню») —
 // модуль src/ui/status-tabs.ts (панелі в DOM, персист поза сейвом).
 import { createStatusTabs, type StatusTabs } from './ui/status-tabs';
+import { createGeoTabs, type GeoTabs } from './ui/geo-tabs';
 import { initPanelFrame } from './ui/panel-frame';
 import { decorateIcons, decorateTabButtons } from './ui/tab-icons';
 import { keepBattleInView } from './ui/battle-view';
@@ -326,6 +327,7 @@ function focusTopbarOpener(): void {
 // Т.7: вкладки статус-колонки — посилання для сигналу дій «Вузла» (renderAll);
 // null до ініціалізації DOM (node-середовище тестів модулів).
 let statusTabs: StatusTabs | null = null;
+let geoTabs: GeoTabs | null = null; // п24.4 (ADR-0203): смуга вкладок геосцени на дотику
 let stepTarget: StepTarget | null = null; // Т.79: ціль рядка «Наступний крок» з останнього renderAll
 // пR.2 (ADR-0037): стан бою — явний об'єкт замість модульних let (мітигація
 // плану рефакторингу); ним спільно користуються модуль бою (src/ui/battle.ts)
@@ -513,7 +515,10 @@ const researchPanel = createResearchPanel({
     const tall = col !== null && w.getBoundingClientRect().height > col.clientHeight;
     w.scrollIntoView({ block: tall ? 'start' : 'nearest' });
   },
-  showSquadTab: () => statusTabs?.set('squad'),
+  showSquadTab: () => {
+    statusTabs?.set('squad');
+    geoTabs?.reveal(el('roster')); // п24.4: у смузі вкладок — «Загін»
+  },
 });
 
 // П11.6 (ADR-0058/0037): панель «Цех» — тут лише зв'язування зі станом
@@ -692,6 +697,8 @@ function renderAll(): void {
   el('status').classList.toggle('dimmed', ui.mission !== null);
   // Т.32: розкладка бою (index.html) — колонку вузла сховано, поле вписане у вікно
   el('layout').classList.toggle('in-battle', ui.mission !== null);
+  // п24.4 (ADR-0203): смуга вкладок геосцени — на дотику до 1100 px і не в бою (переносить і «Наступний крок»)
+  geoTabs?.sync(ui.mission !== null);
   // Т.43: одна порада за станом партії; у бою і після кінця гри рядок прихований
   const step = nextStep(party, { inBattle: ui.mission !== null, gameOver });
   stepTarget = step?.target ?? null; // Т.79: куди веде клік по рядку
@@ -713,6 +720,9 @@ function renderAll(): void {
   // 0 за тієї самої умови busy, що вимикає кнопки видачі в renderRoster (panels.ts):
   // deps.inBattle() || deps.isGameOver() тут тотожне (ui.mission !== null || gameOver)
   statusTabs?.setAttention('squad', ui.mission !== null || gameOver ? 0 : readyToIssue(party));
+  // п24.4 (рішення власника «А. Сенсорна сітка на «Мапі»»): у смузі вкладок кнопки місії й перехоплення — на «Мапі»
+  geoTabs?.setAttention('map', panels.nodeActions());
+  geoTabs?.setAttention('squad', ui.mission !== null || gameOver ? 0 : readyToIssue(party));
   if (ui.mission) battle.renderBattle();
   else promptRole();
   // п24.2 (ADR-0201; 185 (в)): після перемикання геосцена ↔ бій — поле бою чи «Наступний крок» у полі зору;
@@ -925,9 +935,17 @@ if (typeof document !== 'undefined') {
   // rubezh.settings.*), помилки сховища — тихо. Приглушення в бою — чинний
   // механізм #status.dimmed (П6.3): вкладки живуть у колонці.
   statusTabs = createStatusTabs();
-  // Т.79: клік по рядку «Наступний крок» показує кнопку дії (вкладка, прокрутка, підсвітка, фокус)
+  // п24.4 (ADR-0203): смуга вкладок геосцени на дотику — кнопки й медіазапит (src/ui/geo-tabs.ts)
+  geoTabs = createGeoTabs();
+  // Т.79: клік по рядку «Наступний крок» показує кнопку дії (вкладка, прокрутка, підсвітка, фокус);
+  // п24.4: у смузі вкладок — ще й вкладка смуги, де лежить кнопка
   el('next-step').onclick = () => {
-    if (stepTarget !== null) showStepTarget(stepTarget, (id) => statusTabs?.set(id));
+    if (stepTarget !== null)
+      showStepTarget(
+        stepTarget,
+        (id) => statusTabs?.set(id),
+        (t) => geoTabs?.reveal(t)
+      );
   };
   // П14.6 (ADR-0072): іконки вкладок («Загін»/«Вузол» статус-колонки
   // і фільтри журналу) — векторні, з src/ui/icons.ts (Т.123, ADR-0114), узгоджені

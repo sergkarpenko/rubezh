@@ -82,7 +82,7 @@ describe('п23.6: панель «Інциденти»', () => {
     const rows = [...document.querySelectorAll('#incidents .incident')];
     expect(rows.map((r) => r.textContent)).toEqual([
       'Порятунок цивільних · «Порт»вікно 12 год · премія 140▶ Запустити місію',
-      'Якір Розриву · «Нетрі»вікно 4.5 год · премія 140▶ Запустити місію',
+      'Якір Розриву · «Нетрі»вікно 4,5 год · премія 140▶ Запустити місію', // п24.4 (231 (в)): десяткова кома
     ]);
     expect(rows[0].classList.contains('rescue')).toBe(true);
     expect(rows[1].classList.contains('anchor')).toBe(true);

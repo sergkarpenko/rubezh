@@ -23,9 +23,10 @@ import { ITEM_IDS, SoldierItemIdOf, WORKSHOP_CATALOG, itemUnlocked, type ItemId 
 import { EQUIP_ITEMS, fighterBtnId, fighterReady, gunModuleFighter, inAirCombat, readyToIssue } from './panels';
 import type { StatusTabId } from './status-tabs';
 import { incidentBtnId, incidentHoursLeft } from './incidents-panel';
+import { hoursText } from './text';
 
 export const NEXT_STEP = {
-  landed: (hours: number): string => 'Наступний крок: зонд приземлився — запустіть місію (вікно ' + hours + ' год)',
+  landed: (hours: number): string => 'Наступний крок: зонд приземлився — запустіть місію (вікно ' + hoursText(hours) + ')',
   shotDown: 'Наступний крок: збитий зонд чекає — запустіть місію',
   inAir: 'Наступний крок: зонд у повітрі — перехопіть або чекайте приземлення',
   noReady: 'Наступний крок: немає боєготових — вербуйте або чекайте одужання',
@@ -37,7 +38,7 @@ export const NEXT_STEP = {
   install: 'Наступний крок: гарматний модуль на складі — встановіть на перехоплювач', // Т.80
   // п23.8 (ADR-0199; рішення власника, Т.244): інцидент району — одразу після місій зондів
   incident: (region: string, hours: number): string =>
-    'Наступний крок: інцидент у районі «' + region + '» — запустіть місію (вікно ' + hours + ' год)',
+    'Наступний крок: інцидент у районі «' + region + '» — запустіть місію (вікно ' + hoursText(hours) + ')',
 } as const;
 
 // Т.79: куди веде клік по рядку — вкладка колонки (null — не перемикати) і кнопка:
@@ -178,7 +179,12 @@ export function nextStep(party: Party, ctx: NextStepContext): NextStep | null {
 
 // Т.79: клік по рядку — вкладка, прокрутка до кнопки, підсвітка (CSS-анімація
 // .step-target, без таймерів; знімається на animationend чи blur) і фокус. Повертає кнопку або null, якщо її немає.
-export function showStepTarget(target: StepTarget, setTab: (id: StatusTabId) => void): HTMLElement | null {
+// п24.4 (ADR-0203): `reveal` — відкрити вкладку смуги геосцени на дотику, де лежить кнопка (до прокрутки).
+export function showStepTarget(
+  target: StepTarget,
+  setTab: (id: StatusTabId) => void,
+  reveal: (t: HTMLElement) => void = () => {}
+): HTMLElement | null {
   if (target.tab !== null) setTab(target.tab);
   const found =
     target.id !== undefined
@@ -186,6 +192,7 @@ export function showStepTarget(target: StepTarget, setTab: (id: StatusTabId) => 
       : Array.from(document.querySelectorAll<HTMLElement>(target.selector ?? ''));
   const t = found.find((e) => !(e as HTMLButtonElement).disabled) ?? found[0];
   if (t === undefined) return null;
+  reveal(t);
   t.scrollIntoView?.({ block: 'center' }); // центр — рамка спалаху не обрізається краєм вікна (аудит PR #393)
   t.classList.remove('step-target');
   void t.offsetWidth; // перезапуск анімації на повторний клік
