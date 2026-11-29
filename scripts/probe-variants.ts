@@ -5,7 +5,7 @@
 //   node scripts/run-ts.mjs scripts/probe-variants.ts -- --seeds 120 --presets норма,складний
 //   … -- --variant 'nobrew={"brew":[],"modules":{}}' --variant 'nonet={"projects":["armor","rift-anatomy","gate-bearing","gate-key"]}'
 //   … -- --self-test — перевірка розбору аргументів і зведення без партій
-//   … -- --incidents — з появою інцидентів районів (п23.4, ADR-0195; бот на них не ходить до п23.8)
+//   … -- --incidents — з появою інцидентів районів (п23.4, ADR-0195; бот кампанії на них ходить з п23.8)
 // Варіант — `<ім'я>=<JSON>`: поля JSON замінюють поля CAMPAIGN_POLICY цілком (масив — увесь масив); `base` — сама
 // політика, іде завжди першим (контроль: на тому самому коді його рядок дорівнює `sim-p8.5.ts --policy campaign`).
 // Дерево `main` — той самий скрипт у `git worktree` з посиланням на `node_modules` (sim.md, «Порядок кроку»);
@@ -141,8 +141,10 @@ function main(): void {
     if (a === '--variant') variants.push(parseVariant(args[i + 1] ?? ''));
   });
   const out = value('out', '');
-  const incidents = args.includes('--incidents'); // п23.4 (ADR-0195): поява інцидентів районів (бот на них не ходить до п23.8)
-  const csv: string[] = ['variant,preset,seed,outcome,endDay,soldiersLost,missionsWon'];
+  const incidents = args.includes('--incidents'); // п23.4 (ADR-0195): поява інцидентів районів; п23.8 — бот кампанії на них ходить (поле incidents)
+  const csv: string[] = [
+    'variant,preset,seed,outcome,endDay,soldiersLost,missionsWon,incidentsSpawned,incidentsLaunched,incidentsWon,incidentsMissed',
+  ];
   const sums: Summary[] = [];
   for (const v of variants)
     for (const preset of presets) {
@@ -150,7 +152,21 @@ function main(): void {
       for (let seed = 1; seed <= seeds; seed++) {
         const r = simulateParty(seed, preset, { policy: v.policy, incidents });
         rows.push(r);
-        csv.push([v.name, preset, seed, r.outcome, r.endDay, r.soldiersLost, r.missionsWon].join(','));
+        csv.push(
+          [
+            v.name,
+            preset,
+            seed,
+            r.outcome,
+            r.endDay,
+            r.soldiersLost,
+            r.missionsWon,
+            r.incidentsSpawned,
+            r.incidentsLaunched,
+            r.incidentsWon,
+            r.incidentsMissed,
+          ].join(',')
+        );
       }
       sums.push(summarize(v.name, preset, rows));
       console.error(`probe-variants: ${v.name} / ${preset} — ${seeds} партій`);

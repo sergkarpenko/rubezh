@@ -27,7 +27,8 @@
 import { FORGE_WEAPONS, type ForgeWeaponId } from './weapons';
 import type { Unit } from './combat';
 import { TICK_MINUTES, advanceTime, chebyshevWrap, geoDay, missionTargets, type GeoState, type Probe } from './geo';
-import { creditMissionBonus, economyTick, hirePrice } from './economy';
+import { creditIncidentBonus, creditMissionBonus, economyTick, hirePrice } from './economy';
+import { completeIncident } from './incidents';
 import { REGION_IDS, totalTrust, type RegionId } from './regions';
 import {
   applyMissionResult,
@@ -57,7 +58,7 @@ import {
 } from './intercept';
 import { BALANCED_POLICY, type InterceptPolicy } from './intercept-bot';
 import { autoBattle, type EvacPolicy, type HoldMode } from './ai-bot';
-import { completeMission, createMission, type Mission } from './mission';
+import { completeMission, createIncidentMission, createMission, type Mission } from './mission';
 import { completeAssault, completeGate, createAssault, createGateMission, gateOpen } from './assault';
 import {
   DEFAULT_PRESET,
@@ -167,6 +168,10 @@ export interface PartyBotPolicy {
   // п22.8: витратники казана за пріоритетом — варіння за дефіцитом у загоні (одне активне варіння),
   // видача першим бійцям загону; алхімік лишається в штаті й після протоколів. Немає — без казана.
   brew?: readonly BrewItemId[];
+  // п23.8 (ADR-0199; ADR-0192 п. 20): місії інцидентів районів — коли в тіку не було місії зонда, загін
+  // повний і запобіжник останнього загону дозволяє; інцидент — з найменшим часом до кінця вікна.
+  // Немає — бот на інциденти не ходить (без появи інцидентів поле нічого не міняє).
+  incidents?: boolean;
 }
 
 // Стандартна політика (X-COM-стиль): перехоплення — balanced (intercept-bot),
@@ -233,6 +238,7 @@ export const CAMPAIGN_POLICY: PartyBotPolicy = {
   scientistSpecs: ['researcher', 'researcher', 'researcher', 'researcher', 'alchemist'],
   modules: { cauldron: 2 },
   brew: ['elixir', 'stim', 'shield'],
+  incidents: true, // п23.8 (ADR-0199)
 };
 
 export type PartyOutcome = 'триває' | 'перемога' | 'банкрутство' | 'поразка'; // п18.3: «поразка» — загроза 100
@@ -285,6 +291,11 @@ export interface PartySimResult {
   // п18.4 (ADR-0156): штурми бази і спроби фіналу
   assaults: number; // штурмів (зокрема програних без бою)
   assaultsLost: number;
+  // п23.8 (ADR-0199): інциденти районів (поява — опція incidents; бот — поле політики incidents)
+  incidentsSpawned: number;
+  incidentsLaunched: number;
+  incidentsWon: number;
+  incidentsMissed: number; // вікно минуло без місії (і евакуація загону — як пропущений)
   gateAttempts: number; // боїв «Брама Розриву»
 }
 
@@ -615,6 +626,17 @@ export function weakestRegion(party: Pick<Party, 'campaign' | 'intercept'>): Reg
   return [...open].sort((a, b) => regions[a].trust - regions[b].trust || Number(manned.has(a)) - Number(manned.has(b)))[0];
 }
 
+// п23.8 (ADR-0199; ADR-0192 п. 20, кандидат 225 (г)): ангар нового перехоплювача з урахуванням сенсора —
+// спершу райони, де ангар дасть нове покриття (не «Шпилі»: ангар — вузол, і без перехоплювача), з них —
+// найнижча довіра (рівні — порядок REGION_IDS); таких немає — weakestRegion, як до п23.8.
+export function sensorRegion(party: Pick<Party, 'campaign' | 'intercept'>): RegionId {
+  const regions = party.campaign.regions;
+  const manned = new Set(party.intercept.fighters.map((f) => f.region));
+  const fresh = REGION_IDS.filter((id) => !regions[id].out && id !== 'north' && !manned.has(id));
+  if (fresh.length === 0) return weakestRegion(party);
+  return [...fresh].sort((a, b) => regions[a].trust - regions[b].trust)[0];
+}
+
 // п19.6: купівля перехоплювача політикою — до interceptorsUpTo разом із замовленими, черга «Кузні»
 // порожня (одне активне замовлення, як предмети), гроші після оплати — не нижче резерву найму
 // (hireUpTo × ціна найму пресета + hireReserve).
@@ -629,7 +651,7 @@ export function partyBotFleetStep(party: Party, policy: PartyBotPolicy): void {
     party.econ,
     party.workshop,
     party.intercept,
-    weakestRegion(party),
+    sensorRegion(party), // п23.8: з урахуванням сенсора ангара
     party.campaign.preset,
     party.research,
     party.modules,
@@ -775,6 +797,50 @@ export function partyBotMissionStep(party: Party, policy: PartyBotPolicy): Missi
   return info;
 }
 
+// п23.8 (ADR-0199; ADR-0192 п. 20): місія інциденту бот-гравцем — ті самі умови, що й місія зонда (повний
+// загін, запобіжник останнього загону, ADR-0089); інцидент — з найближчим кінцем вікна (рівні — порядок
+// переліку). Мапа, склад, цивільні й якір — createIncidentMission; наслідки — completeIncident і премія
+// за перемогу (дзеркало finish у ui/battle.ts). Без поля політики incidents — нічого.
+export function partyBotIncidentStep(party: Party, policy: PartyBotPolicy): MissionStepInfo {
+  const info: MissionStepInfo = { launched: false, outcome: null, lost: 0, wounded: 0, evacuated: 0 };
+  if (!policy.missions || policy.incidents !== true) return info;
+  if (party.campaign.status !== 'триває') return info;
+  const list = party.campaign.incidents.list;
+  if (list.length === 0) return info;
+  const size = botSquadSize(party, policy);
+  if (readySoldiers(party.roster).length < size) return info;
+  if (missionRisksBankruptcy(party.econ, party.roster, size, party.campaign.preset, party.campaign.regions)) return info;
+  const target = [...list].sort((a, b) => a.expiresAt - b.expiresAt)[0];
+  const squad = missionSquad(party.roster, size);
+  const consumables = deployConsumables(party.workshop, squad);
+  const roles = deployRoles(party.roster, squad);
+  const mission = createIncidentMission(party.geo, party.campaign.incidents, target.id, {
+    squad,
+    ...(Object.keys(consumables).length > 0 ? { items: consumables } : {}),
+    ...(roles ? { roles } : {}),
+    threat: party.campaign.threat,
+  });
+  // без дозору: тримаючи позицію, загін не йде ні до якоря, ні назустріч цивільним — бій без кінця (поразка);
+  // виміри ADR-0199 — з дозором ≈ 20 % перемог, без нього ≈ 93 %
+  const battle = autoBattle(mission.state, undefined, policy.evac, false);
+  const outcome: 'перемога' | 'поразка' | 'евакуйовано' =
+    battle.outcome === 'перемога' ? 'перемога' : battle.outcome === 'евакуйовано' ? 'евакуйовано' : 'поразка';
+  completeIncident(party.campaign.incidents, party.geo.log, target.id, outcome, party.geo.minute);
+  awardTrophies(party.research, mission.state, outcome);
+  const aftermath = applyMissionResult(party.roster, mission.state);
+  assignBotRoles(party.roster);
+  assignBotBranches(party.roster);
+  removeLostEquipment(party.workshop, aftermath.lost);
+  settleConsumables(party.workshop, aftermath.survivors, mission.state.items);
+  if (outcome === 'перемога') creditIncidentBonus(party.econ, party.campaign.preset);
+  info.launched = true;
+  info.outcome = outcome;
+  info.lost = aftermath.lost.length;
+  info.wounded = aftermath.wounded.length;
+  info.evacuated = (mission.state.evacuated ?? []).filter((u) => u.civilian !== true).length; // 228 (б): цивільні — не бійці
+  return info;
+}
+
 // п18.4 (ADR-0156): бій кампанії авто-боєм — розрахунок ростеру, складу і трофеїв, як у місії
 // (без премії); евакуацію політика бота може вмикати лише там, де є зона (брама).
 function botCampaignBattle(
@@ -896,12 +962,17 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
     assaults: 0,
     assaultsLost: 0,
     gateAttempts: 0,
+    incidentsSpawned: 0,
+    incidentsLaunched: 0,
+    incidentsWon: 0,
+    incidentsMissed: 0,
   };
   let icCursor = 0; // курсор журналу перехоплень (метрики — з нових подій)
   let econCursor = 0; // курсор журналу економіки
   let researchCursor = 0; // П11.8: курсор журналу науки
   let workshopCursor = 0; // П11.8: курсор журналу цеху
   let lastDay = geoDay(party.geo);
+  let geoCursor = 0; // п23.8: курсор журналу геосцени (метрики інцидентів)
 
   for (let t = 0; t < maxDays * TICKS_PER_DAY; t++) {
     // Фаза 1: рішення перехоплень + погоня/ремонт (порядок intercept-bot.ts).
@@ -976,6 +1047,21 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
       res.soldiersLost += m.lost;
       res.soldiersWounded += m.wounded;
     }
+
+    // Фаза 4.5 (п23.8, ADR-0199): місія інциденту — лише якщо в тіку не було місії зонда (одна місія за тік).
+    const inc = m.launched ? null : partyBotIncidentStep(party, policy);
+    if (inc?.launched) {
+      res.incidentsLaunched += 1;
+      if (inc.outcome === 'перемога') res.incidentsWon += 1;
+      res.soldiersEvacuated += inc.evacuated;
+      res.soldiersLost += inc.lost;
+      res.soldiersWounded += inc.wounded;
+    }
+    for (const e of party.geo.log.slice(geoCursor)) {
+      if (e.type === 'incident_spawned') res.incidentsSpawned += 1;
+      if (e.type === 'incident_missed') res.incidentsMissed += 1;
+    }
+    geoCursor = party.geo.log.length;
 
     // Фаза 5: витрати з журналу економіки (spend не несе призначення —
     // розрізняємо за сумою: ремонт 50; патерн intercept-bot.ts). Найм

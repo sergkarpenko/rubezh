@@ -196,10 +196,10 @@ describe('п23.5: «Порятунок» — межові результати (
 });
 
 describe('п23.5: «Якір Розриву» (ADR-0192 п. 15, EARS 7)', () => {
-  it('якір у куті (17, 17): сторона ворогів, HP 16, броня 1; правило — кожні 3 ходи, до двох; бот іде до якоря', () => {
+  it('якір у куті (17, 17): сторона ворогів, HP 12, броня 1; правило — кожні 3 ходи, до двох; бот іде до якоря', () => {
     const { m } = incidentMission('якір');
     const a = m.state.units.find((u) => u.anchor) as Unit;
-    expect([a.id, a.side, a.pos, a.hp, a.maxHp, a.armor]).toEqual(['anchor', 'alien', ANCHOR_POS, ANCHOR_HP, 16, ANCHOR_ARMOR]);
+    expect([a.id, a.side, a.pos, a.hp, a.maxHp, a.armor]).toEqual(['anchor', 'alien', ANCHOR_POS, ANCHOR_HP, 12, ANCHOR_ARMOR]);
     expect([ANCHOR_ARMOR, ANCHOR_EVERY, ANCHOR_MAX]).toEqual([1, 3, 2]);
     expect(m.state.anchor).toMatchObject({ id: 'anchor', every: 3, max: 2, turns: 0, called: 0 });
     expect(m.state.enemyZone).toEqual([ANCHOR_POS]);
