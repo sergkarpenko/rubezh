@@ -90,8 +90,10 @@ export function loadoutHtml(party: Party, squad: readonly Unit[]): string {
   });
   return (
     '<div class="panel screen-dialog"><h2 id="loadout-title" tabindex="-1">Спорядження перед вильотом</h2>' +
+    // п24.2 (ADR-0201; 220 (г)): картки прокручуються, «Висадити загін» і «Скасувати» закріплені внизу вікна
+    '<div class="lo-cards">' +
     cards.join('') +
-    '<div class="lo-actions">' +
+    '</div><div class="lo-actions">' +
     button('btn-deploy', 'Висадити загін', 'Почати бій цим загоном') +
     button('btn-deploy-cancel', 'Скасувати', 'Закрити вікно без бою · Esc') +
     '</div></div>'

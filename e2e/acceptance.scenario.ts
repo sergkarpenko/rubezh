@@ -273,7 +273,8 @@ async function expectPhoneBattle(page: Page, label: string, minField: number, po
     expect(m.fieldH, label + ': поле вище за вікно').toBeLessThanOrEqual(m.win);
     expect(m.tbH, label + ': плитки вищі за вікно').toBeLessThanOrEqual(m.win);
   }
-  await expectSquadStrip(page, label, false); // Т.130: ряд над полем
+  // Т.130: ряд над полем; п24.2 (ADR-0201, «Б. Поле на всю висоту»): альбом від 700 px завширшки — стовпчик праворуч
+  await expectSquadStrip(page, label, !portrait && m.winW >= 700);
 }
 
 // Т.32: бій у межах вікна — поле, плитки дій, підказка і журнал видно без
@@ -2361,3 +2362,116 @@ test('п22.7: «Стимулятор» — вікно спорядження, с
   await expect(page.locator('#bsquad .sq-it.stim:not(.on)')).toHaveCount(1); // витрачено — приглушений
   expect(errors, 'помилки сторінки: ' + errors.join(' | ')).toEqual([]);
 });
+
+// п24.2 (ADR-0201, ADR-0200 п. 9–11, п. 14; кандидат 52; EARS 1–3 Фази 24): гейти дотику на шести вікнах —
+// iPad Pro 11″ (834 × 1194, 1194 × 834; isMobile: false — Safari на iPad подає себе як комп'ютер), iPhone 17 Pro Max
+// (440 × 956, 956 × 440), 390 × 844 і 844 × 390 (isMobile: true). Кожен стан — старт («Як грати» першого запуску
+// і меню старту), «Нова партія», геосцена, «Меню», «Налаштування», «Як грати», спорядження, бій: кожна видима
+// ціль дотику ≥ 44 × 44 CSS px, прокрутки вбік немає. Відкрите вікно — міряємо лише його (тло під ним не тапається).
+// Після «Висадити загін» поле бою все у вікні без ручної прокрутки (і не під липкою шапкою); у вікні спорядження
+// «Висадити загін» і «Скасувати» у вікні. Ціль — прямокутник елемента; перемикач — картка-підпис.
+const TOUCH_WINDOWS: readonly { name: string; width: number; height: number; isMobile: boolean }[] = [
+  { name: 'iPad Pro 11″ портрет', width: 834, height: 1194, isMobile: false },
+  { name: 'iPad Pro 11″ альбом', width: 1194, height: 834, isMobile: false },
+  { name: 'iPhone 17 Pro Max портрет', width: 440, height: 956, isMobile: true },
+  { name: 'iPhone 17 Pro Max альбом', width: 956, height: 440, isMobile: true },
+  { name: 'телефон 390 × 844', width: 390, height: 844, isMobile: true },
+  { name: 'телефон 844 × 390', width: 844, height: 390, isMobile: true },
+];
+
+// дрібні цілі (менші за 44 у будь-якому вимірі) у корені `root` і прокрутка вбік сторінки
+async function touchAudit(page: Page, root: string): Promise<{ small: string[]; total: number; hscroll: boolean }> {
+  return page.evaluate((root) => {
+    const box = document.querySelector(root)!;
+    const sel = 'button, a[href], summary, select, [role="tab"], input:not([type="radio"]):not([type="checkbox"]):not([type="hidden"])';
+    const els = new Set<Element>(box.querySelectorAll(sel));
+    for (const i of box.querySelectorAll('input[type="radio"], input[type="checkbox"]')) els.add(i.closest('label') ?? i);
+    const small: string[] = [];
+    let total = 0;
+    for (const e of els) {
+      const h = e as HTMLElement;
+      if (!h.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+      const r = h.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      total++;
+      if (r.width < 44 || r.height < 44)
+        small.push((h.id || h.tagName.toLowerCase() + ':' + (h.textContent ?? '').trim().slice(0, 16)) + ` ${r.width}×${r.height}`);
+    }
+    return { small, total, hscroll: document.documentElement.scrollWidth > window.innerWidth };
+  }, root);
+}
+
+for (const win of TOUCH_WINDOWS) {
+  test.describe(`п24.2: дотик — ${win.name}`, () => {
+    test.use({ hasTouch: true, isMobile: win.isMobile, viewport: { width: win.width, height: win.height } });
+
+    test(`п24.2: цілі 44 px, без прокрутки вбік, бій у полі зору — ${win.width} × ${win.height}`, async ({ page }) => {
+      const errors = watchErrors(page);
+      const mirror = new CoreMirror(SEED, PRESET);
+      await page.goto('./');
+      expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), 'сторінка бачить грубий вказівник').toBe(true);
+      const check = async (state: string, root = 'body'): Promise<void> => {
+        const a = await touchAudit(page, root);
+        expect(a.total, `${state}: цілей дотику немає`).toBeGreaterThan(0);
+        expect(a.small, `${state}: цілі дотику менші за 44 × 44`).toEqual([]);
+        expect(a.hscroll, `${state}: прокрутка вбік`).toBe(false);
+      };
+      const helpClose = page.locator('#btn-help-close');
+      if (await helpClose.isVisible()) {
+        await check('«Як грати» першого запуску', '#help-screen');
+        await helpClose.tap();
+      }
+      await check('стартовий екран', '#start-screen');
+      await page.locator('#btn-start-new').tap();
+      await page.locator('#new-game-more').evaluate((d) => ((d as HTMLDetailsElement).open = true));
+      await check('«Нова партія»', '#new-game-dialog');
+      await page.locator('#new-game-seed').fill(String(SEED));
+      await page.locator(`input[name="new-game-preset"][value="${PRESET}"]`).check();
+      await page.locator('#btn-new-game-start').tap();
+      await check('геосцена');
+      await page.locator('#btn-menu').tap();
+      await check('«Меню»', '#game-menu');
+      await page.locator('#btn-menu-settings').tap();
+      await check('«Налаштування»', '#settings-dialog');
+      await page.locator('#settings-close').tap();
+      await page.locator('#btn-menu').tap();
+      await page.locator('#btn-menu-help').tap();
+      await check('«Як грати»', '#help-screen');
+      await page.locator('#btn-help-close').tap();
+      for (let i = 0; i < MAX_TICKS_TO_MISSION && mirror.targets().length === 0; i++) {
+        await page.locator('#btn-tick').tap();
+        mirror.tick();
+      }
+      expect(mirror.targets().length, 'на сіді ' + SEED + ' зонд не приземлився за дві доби').toBeGreaterThan(0);
+      await page.locator('#status-tab-base').tap();
+      await check('геосцена, вкладка «Вузол»');
+      await page.locator('#probes button.mission').first().tap();
+      await expect(page.locator('#loadout-title')).toHaveText('Спорядження перед вильотом');
+      await check('вікно спорядження', '#loadout-dialog');
+      const lo = await page.evaluate(() =>
+        ['btn-deploy', 'btn-deploy-cancel'].map((id) => {
+          const r = document.getElementById(id)!.getBoundingClientRect();
+          return { id, top: r.top, bottom: r.bottom, vh: window.innerHeight };
+        })
+      );
+      for (const b of lo) {
+        expect(b.top, `${b.id}: вище за верх вікна`).toBeGreaterThanOrEqual(0);
+        expect(b.bottom, `${b.id}: нижче за край вікна (220 (г))`).toBeLessThanOrEqual(b.vh);
+      }
+      await page.locator('#btn-deploy').tap();
+      await expect(page.locator('#bctx-turn')).toHaveText('хід 1 · загін');
+      const view = await page.evaluate(() => {
+        const bar = document.getElementById('topbar')!;
+        const top = getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect().bottom : 0;
+        const r = document.getElementById('battle')!.getBoundingClientRect();
+        return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, barTop: top, vw: window.innerWidth, vh: window.innerHeight };
+      });
+      expect(view.top, 'поле бою вище за верх вікна чи під липкою шапкою (185 (в))').toBeGreaterThanOrEqual(view.barTop);
+      expect(view.bottom, 'поле бою нижче за край вікна').toBeLessThanOrEqual(view.vh);
+      expect(view.left, 'поле бою за лівим краєм').toBeGreaterThanOrEqual(0);
+      expect(view.right, 'поле бою за правим краєм').toBeLessThanOrEqual(view.vw);
+      await check('бій');
+      expect(errors, 'помилки сторінки: ' + errors.join(' | ')).toEqual([]);
+    });
+  });
+}
