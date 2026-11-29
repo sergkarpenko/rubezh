@@ -305,11 +305,11 @@ export function createMission(geo: GeoState, probeId: string, opts: CreateMissio
 // загрозою, виводок — за районом інциденту; до п23.5 місія — зачистка, як місія зонда.
 export const INCIDENT_ALIENS = ALIENS_PER_KIND['збирач'];
 
-// п23.5 (ADR-0192 п. 14–15, ADR-0196): числа «Порятунку» і «Якоря» — кандидати (перемір — п23.8).
+// п23.5 (ADR-0192 п. 14–15, ADR-0196): числа «Порятунку» і «Якоря»; п23.8 (ADR-0199) — якір HP 12, решта без змін.
 export const CIVILIANS = CIVILIAN_SPAWN.length; // 2 цивільних
 export const CIVILIAN_HP = 6;
 export const RESCUE_NEED = Math.ceil(CIVILIANS / 2); // перемога — евакуйовано не менше половини
-export const ANCHOR_HP = 16;
+export const ANCHOR_HP = 12; // п23.8 (ADR-0199, рішення власника «Якір HP 12»): було 16
 export const ANCHOR_ARMOR = 1;
 export const ANCHOR_EVERY = 3; // демон кожні 3 ходи ворогів
 export const ANCHOR_MAX = 2; // не більше двох за бій
@@ -347,7 +347,7 @@ export function makeCivilian(i: number): Unit {
   return u;
 }
 
-// Якір Розриву: сторона ворогів, HP 16, броня 1, нерухомий, не стріляє, огляду не має.
+// Якір Розриву: сторона ворогів, HP 12 (п23.8; було 16), броня 1, нерухомий, не стріляє, огляду не має.
 export function makeAnchor(): Unit {
   const u = makeUnit({
     id: 'anchor',

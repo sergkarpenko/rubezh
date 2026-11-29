@@ -16,11 +16,13 @@
 import { forgePrice } from '../core/campaign';
 import { TICK_MINUTES, detectedProbes, missionTargets } from '../core/geo';
 import { FIGHTER_MAX_HP, FIGHTER_REPAIR_COST } from '../core/intercept';
+import { REGION_NAMES } from '../core/regions';
 import type { Party } from '../core/save';
 import { isBankrupt, readySoldiers } from '../core/squad';
 import { ITEM_IDS, SoldierItemIdOf, WORKSHOP_CATALOG, itemUnlocked, type ItemId } from '../core/workshop';
 import { EQUIP_ITEMS, fighterBtnId, fighterReady, gunModuleFighter, inAirCombat, readyToIssue } from './panels';
 import type { StatusTabId } from './status-tabs';
+import { incidentBtnId, incidentHoursLeft } from './incidents-panel';
 
 export const NEXT_STEP = {
   landed: (hours: number): string => 'Наступний крок: зонд приземлився — запустіть місію (вікно ' + hours + ' год)',
@@ -33,6 +35,9 @@ export const NEXT_STEP = {
   time: 'Наступний крок: рухайте час — сенсорна сітка шукає зонди',
   refill: 'Наступний крок: витратник закінчився — поповніть запас у «Кузні»', // Т.79
   install: 'Наступний крок: гарматний модуль на складі — встановіть на перехоплювач', // Т.80
+  // п23.8 (ADR-0199; рішення власника, Т.244): інцидент району — одразу після місій зондів
+  incident: (region: string, hours: number): string =>
+    'Наступний крок: інцидент у районі «' + region + '» — запустіть місію (вікно ' + hours + ' год)',
 } as const;
 
 // Т.79: куди веде клік по рядку — вкладка колонки (null — не перемикати) і кнопка:
@@ -138,6 +143,15 @@ export function nextStep(party: Party, ctx: NextStepContext): NextStep | null {
     }
     const shot = targets.find((u) => u.status === 'збитий');
     if (shot !== undefined) return { text: NEXT_STEP.shotDown, target: mission(shot.id) };
+    // п23.8 (ADR-0199): інцидент з найменшим вікном (перший з рівних); кнопка — у середній колонці
+    const incidents = party.campaign.incidents.list;
+    if (incidents.length > 0) {
+      const inc = incidents.reduce((a, i) => (i.expiresAt < a.expiresAt ? i : a));
+      return {
+        text: NEXT_STEP.incident(REGION_NAMES[inc.region], incidentHoursLeft(inc, party.geo.minute)),
+        target: { tab: null, id: incidentBtnId(inc) },
+      };
+    }
   }
   // п19.4: зонд у повітрі, якого ще ніхто не переслідує, і хоч один боєготовий перехоплювач
   const chased = new Set(fighters.filter((f) => f.status === 'погоня' || f.status === 'бій').map((f) => f.targetId));

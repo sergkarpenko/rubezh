@@ -81,9 +81,10 @@ export interface EvacPolicy {
 function retreating(state: GameState, u: Unit, evac: EvacPolicy): boolean {
   const w = evac.woundedAtOrBelow;
   if (w !== undefined && u.hp <= u.maxHp * w) return true;
-  const alive = state.units.filter((x) => x.side === 'player' && x.alive).length;
+  // п23.8 (ADR-0199; 228 (б)): цивільні «Порятунку» — не бійці, якір — не загроза (не стріляє)
+  const alive = state.units.filter((x) => x.side === 'player' && x.alive && !x.civilian).length;
   if (evac.lastStanding !== undefined && alive <= evac.lastStanding) return true;
-  if (evac.outnumbered && visibleEnemies(state, 'player').length > alive) return true;
+  if (evac.outnumbered && visibleEnemies(state, 'player').filter((e) => !e.anchor).length > alive) return true;
   return false;
 }
 

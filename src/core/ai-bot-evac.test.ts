@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { createGame, makeUnit, mulberry32, type GameState, type Unit } from './combat';
 import { advanceTime, createGeoGame, type GeoState } from './geo';
 import { aliensTurn, autoBattle, botTurn, type EvacPolicy } from './ai-bot';
-import { createMission, missionOutcome, type Mission } from './mission';
+import { createMission, makeAnchor, makeCivilian, missionOutcome, type Mission } from './mission';
 import { missionTargets } from './geo';
 import { createRoster, fireSoldier, missionSquad, readySoldiers } from './squad';
 import { DEFAULT_PARTY_POLICY, TICKS_PER_DAY, partyBotMissionStep, simulateParty } from './party-bot';
@@ -341,5 +341,39 @@ describe('Т.140: запобіжник циклу botTurn', () => {
     expect(botTurn(g)).toBe(60);
     expect(g.log.filter((e) => e.type === 'shot').length).toBeGreaterThanOrEqual(60);
     expect(g.activeSide).toBe('alien');
+  });
+});
+
+// п23.8 (ADR-0199; кандидат 228 (б)): цивільні «Порятунку» — не бійці, якір — не загроза.
+describe('п23.8: політика евакуації в місіях інциденту', () => {
+  it('lastStanding рахує лише бійців — цивільний на полі не тримає бійця в бою', () => {
+    const c = makeCivilian(0);
+    c.pos = { x: 17, y: 17 };
+    const g = field([
+      makeUnit({ id: 's1', side: 'player', pos: { x: 2, y: 2 } }),
+      c,
+      makeUnit({ id: 'a1', side: 'alien', pos: { x: 15, y: 2 } }),
+    ]);
+    botTurn(g, { lastStanding: 1 });
+    expect(evacs(g)).toContain('s1');
+  });
+  it('outnumbered не рахує якір: двоє бійців проти якоря й двох демонів — бій, проти якоря й трьох — відступ', () => {
+    const mk = (demons: number): GameState => {
+      const a = makeAnchor();
+      a.pos = { x: 6, y: 6 };
+      const units = [
+        makeUnit({ id: 's1', side: 'player', pos: { x: 2, y: 2 } }),
+        makeUnit({ id: 's2', side: 'player', pos: { x: 3, y: 2 } }),
+        a,
+      ];
+      for (let i = 0; i < demons; i++) units.push(makeUnit({ id: 'a' + (i + 1), side: 'alien', pos: { x: 7 + i, y: 6 } }));
+      return field(units);
+    };
+    const one = mk(2);
+    botTurn(one, { outnumbered: true });
+    expect(evacs(one)).toEqual([]);
+    const two = mk(3);
+    botTurn(two, { outnumbered: true });
+    expect(evacs(two)).toEqual(['s1', 's2']);
   });
 });

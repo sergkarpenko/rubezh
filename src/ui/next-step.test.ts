@@ -16,6 +16,12 @@ function addProbe(p: Party, status: ProbeStatus, detected = true, landedTicksLef
   const id = 'u' + p.geo.probes.length;
   p.geo.probes.push({ id, kind: 'розвідник', pos: { x: 1, y: 1 }, target: { x: 1, y: 1 }, status, detected, landedTicksLeft } as Probe);
 }
+// п23.8: інцидент у «Порту» з вікном ticksLeft тіків від поточної хвилини
+function addIncident(p: Party, ticksLeft = 8, region: 'west' | 'east' = 'west'): void {
+  const id = 'incident' + p.campaign.incidents.nextId++;
+  const m = p.geo.minute;
+  p.campaign.incidents.list.push({ id, type: 'якір', region, pos: { x: 1, y: 4 }, spawnedAt: m, expiresAt: m + ticksLeft * TICK_MINUTES });
+}
 function woundAll(p: Party): void {
   for (const s of p.roster.soldiers) p.roster.hospital[s.id] = 10;
 }
@@ -294,6 +300,14 @@ describe('Т.79: куди веде клік по рядку', () => {
       },
       target: (p) => ({ tab: 'base', id: 'btn-mission-' + p.geo.probes[0].id }),
     },
+    incident: {
+      party: () => {
+        const p = ready();
+        addIncident(p);
+        return p;
+      },
+      target: () => ({ tab: null, id: 'btn-incident-incident1' }),
+    },
     shotDown: {
       party: () => {
         const p = ready();
@@ -371,7 +385,10 @@ describe('Т.79: куди веде клік по рядку', () => {
       const p = CASES[key].party();
       const step = nextStep(p, GEO)!;
       const want = NEXT_STEP[key];
-      expect(step.text).toBe(typeof want === 'string' ? want : want((8 * TICK_MINUTES) / 60)); // addProbe: вікно 8 тіків
+      const hours = (8 * TICK_MINUTES) / 60; // addProbe і addIncident: вікно 8 тіків
+      expect(step.text).toBe(
+        key === 'incident' ? NEXT_STEP.incident('Порт', hours) : typeof want === 'string' ? want : (want as (h: number) => string)(hours)
+      );
       expect(step.target).toEqual(CASES[key].target(p));
     });
   }
@@ -392,6 +409,23 @@ describe('Т.79: куди веде клік по рядку', () => {
     addProbe(p, 'збитий');
     expect(nextStep(p, GEO)?.target).toEqual({ tab: 'base', id: 'btn-mission-u2' });
   });
+  it('п23.8: інцидент — після місій зондів і до зонда в повітрі; найменше вікно; без боєготових — ні', () => {
+    const p = createParty(42);
+    addIncident(p, 12, 'east');
+    addIncident(p, 4);
+    addIncident(p, 4, 'east'); // рівне вікно — перший з рівних
+    expect(nextStep(p, GEO)).toEqual({
+      text: 'Наступний крок: інцидент у районі «Порт» — запустіть місію (вікно 2 год)',
+      target: { tab: null, id: 'btn-incident-incident2' },
+    });
+    addProbe(p, 'летить');
+    expect(text(p)).toBe(NEXT_STEP.incident('Порт', 2)); // раніше за «перехопіть»
+    addProbe(p, 'збитий');
+    expect(text(p)).toBe(NEXT_STEP.shotDown); // місія зонда — раніше
+    p.geo.probes = [];
+    woundAll(p);
+    expect(text(p)).toBe(NEXT_STEP.noReady);
+  });
   it('без рядка — без цілі', () => {
     expect(nextStep(createParty(42), { inBattle: true, gameOver: false })).toBeNull();
   });
@@ -409,7 +443,8 @@ describe('Т.97: renderNextStep — префікс окремим span (варі
     expect(b.querySelector('.ns-rest')?.textContent).toBe('гарматний модуль на складі — встановіть на перехоплювач');
   });
   it('кожна порада починається з префікса', () => {
-    for (const v of Object.values(NEXT_STEP)) expect((typeof v === 'string' ? v : v(1)).startsWith(NEXT_STEP_PREFIX)).toBe(true);
+    for (const v of Object.values(NEXT_STEP))
+      expect((typeof v === 'string' ? v : (v as (a: never, b: number) => string)(1 as never, 1)).startsWith(NEXT_STEP_PREFIX)).toBe(true);
   });
   it('null — рядок прихований і порожній; повторний виклик не дублює span', () => {
     const b = document.createElement('button');

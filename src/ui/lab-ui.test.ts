@@ -190,7 +190,7 @@ describe('п22.7: «Як грати» — вкладки «Основи» / «Р
     for (const s of ['Шлях бійця', 'Розмір загону', 'Техноманти', 'Модулі бази', 'Казан', 'Виводки', 'Чемпіони']) expect(text).toContain(s);
     expect(text).toContain('+' + STIM_AP_BONUS + ' AP за 0 AP, клавіша S');
     expect(text).toContain('«Тінь» — шанс по ній ×0,8');
-    expect(text).toContain('із загрози 40 — у 50 % місій зонда (не на штурмі й не в Брамі)');
+    expect(text).toContain('із загрози 40 — у 50 % місій зонда й інциденту (не на штурмі й не в Брамі)');
     expect(text).toContain('(у «Тіні» шанс по ньому ×0,6)');
     expect(text).toContain('(демон — лише аурою)');
     help.close();
@@ -216,7 +216,7 @@ describe('п23.6 (ADR-0197): «Як грати» — вкладка «Місто
     );
     expect(text).toContain('2 цивільних без зброї');
     expect(text).toContain('врятуйте хоча б 1.');
-    expect(text).toContain('HP 16, броня 1; кожні 3 ходи демонів кличе демона (до 2 за бій)');
+    expect(text).toContain('HP 12, броня 1; кожні 3 ходи демонів кличе демона (до 2 за бій)');
     expect(text).toContain('від 75: Порт — вироби «Кузні» −20 %, Шпилі — радар вузла +1');
     expect(text).toContain('бачить зонди на 2 клітинки довкола');
     expect(text).toContain('Воду не пройти, але стріляти над нею можна.');

@@ -28,7 +28,7 @@ export const TRUST_INCIDENT_WON = 10;
 export const TRUST_INCIDENT_LOST = -15;
 
 // п23.2 (ADR-0192 п. 10, ADR-0193): бонус високої довіри району — поки довіра ≥ TRUST_BONUS_MIN і район
-// не вийшов. Числа — кандидати (перемір probe — п23.8); відсотки цілі — без похибки дробів у double.
+// не вийшов. Числа — кандидати; probe п23.8 (ADR-0199) лишив їх без змін; відсотки цілі — без похибки дробів у double.
 export const TRUST_BONUS_MIN = 75;
 export const PORT_FORGE_PRICE_PCT = 80; // Порт: вироби «Кузні» (предмети, зброя, перехоплювач) ×0,8 ціни
 export const SPIRES_RADAR_BONUS = 1; // Шпилі: радар вузла +1 (4 → 5, з «Пеленгом брами» 6 → 7)
