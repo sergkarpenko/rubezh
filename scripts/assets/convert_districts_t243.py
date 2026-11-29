@@ -10,7 +10,8 @@
       south), кол. 0 — стіна (непрозора, край на темній основі, як metro-tiles ADR-0123; яскравість × WALL_GAIN), 1–3 — низькі
       (більша сторона LOW_PX, по центру, низ на LOW_BOTTOM px від низу, як low-cover ADR-0169), 4 — вода
       (лише Порт; непрозора, безшовна згортанням країв);
-  assets/district-floor-<район>.webp — підлога 1024 × 1024, медіана яскравості — FLOOR_MEDIAN (як metro-bg);
+  assets/district-floor-<район>.webp — підлога 1024 × 1024, медіана яскравості — FLOOR_MEDIAN, нічний синій
+      відтінок FLOOR_TINT (як metro-bg);
   scripts/assets/districts-t243-report.json — рамки, частка непрозорого, зелений відблиск, зрізані підставки.
 Gemini малює під деякими низькими перешкодами темну «підставку» (смугу на всю ширину, часто відділену
 щілиною) — конвертер зрізає її: суцільний ряд знизу (заповнення ≥ 0,97) довжиною 5–40 % висоти, над яким
@@ -44,6 +45,9 @@ WALL_BASE = (20, 26, 34)
 WALL_GAIN = {'west': 1.0, 'north': 0.75, 'east': 1.0, 'south': 0.7}
 FLOOR_SIDE = 1024
 FLOOR_MEDIAN = 42.0  # медіана яскравості metro-bg.webp — 40; мальовані підлоги ≈ 49–51 → приглушуємо
+# нічний синій відтінок metro-bg (середнє r : g : b ≈ 0,75 : 1 : 1,18): сірі підлоги Gemini без нього
+# читались як туман (гейт e2e Т.44 «видимі клітинки кольорові» — розкид каналів > 12)
+FLOOR_TINT = (0.75, 1.0, 1.18)
 PLINTH_FILL, PLINTH_ABOVE = 0.97, 0.5
 PLINTH_MIN, PLINTH_MAX = 0.05, 0.40
 
@@ -160,13 +164,25 @@ def main():
         arr = np.asarray(fl).astype(np.float32)
         med = float(np.median(arr.mean(axis=2)))
         k = min(1.0, FLOOR_MEDIAN / med)
-        out = (arr * k).clip(0, 255).astype(np.uint8)
+        mean = arr.reshape(-1, 3).mean(axis=0)
+        gains = np.array(FLOOR_TINT) * mean[1] / mean
+        out = (arr * k * gains).clip(0, 255).astype(np.uint8)
         path = ROOT / f'assets/district-floor-{d}.webp'
         Image.fromarray(out, 'RGB').save(path, quality=80, method=6)
-        report['floors'][d] = {'srcMedian': round(med, 1), 'scale': round(k, 3), 'bytes': path.stat().st_size}
+        report['floors'][d] = {'srcMedian': round(med, 1), 'scale': round(k, 3), 'tint': [round(float(g), 3) for g in gains], 'bytes': path.stat().st_size}
     atlas[atlas[..., 3] == 0] = 0
     Image.fromarray(atlas, 'RGBA').save(TILES_OUT, optimize=True)
-    REPORT.write_text(json.dumps(report, ensure_ascii=False, indent=1) + '\n')
+    # звіт — рядок на тайл / підлогу (компактно: диф PR рахує рядки скриптів, ADR-0077)
+    lines = ['{', ' "tiles": {']
+    for i, d in enumerate(DISTRICTS):
+        items = ',\n'.join('   ' + json.dumps(c, ensure_ascii=False) for c in report['tiles'][d])
+        lines.append(f'  "{d}": [\n{items}\n  ]' + (',' if i < len(DISTRICTS) - 1 else ''))
+    lines.append(' },')
+    fl = ',\n'.join(f'  "{d}": ' + json.dumps(report['floors'][d], ensure_ascii=False) for d in DISTRICTS)
+    lines.append(' "floors": {\n' + fl + '\n }')
+    lines.append('}')
+    REPORT.write_text('\n'.join(lines) + '\n')
+    json.loads(REPORT.read_text())
     print(json.dumps(report, ensure_ascii=False))
 
 
