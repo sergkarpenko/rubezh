@@ -2200,7 +2200,7 @@ describePage('Т.43: «До події», зупинки «+1 доба» і пр
     btn('btn-event').click(); // Д1 09:30 — зонд виявлено в повітрі
     expect(step.textContent).toBe('Наступний крок: зонд у повітрі — перехопіть або чекайте приземлення');
     btn('btn-event').click(); // Д1 11:00 — приземлився
-    const win = /вікно ([\d.]+) год/.exec(document.querySelector('#probes .probe')!.textContent)![1];
+    const win = /вікно ([\d,]+) год/.exec(document.querySelector('#probes .probe')!.textContent)![1];
     expect(step.textContent).toBe('Наступний крок: зонд приземлився — запустіть місію (вікно ' + win + ' год)');
     document.querySelector<HTMLButtonElement>('button.mission')!.click();
     deploy();
@@ -4113,7 +4113,11 @@ describe('п24.4: смуга вкладок геосцени на дотику �
     expect(document.body.dataset.geoTab).toBe('map');
     expect((document.activeElement as HTMLElement).classList.contains('mission')).toBe(true);
     expect($('next-step').textContent).toMatch(/вікно \d+(,\d)? год\)$/); // 231 (в): кома, не крапка
-    (document.activeElement as HTMLButtonElement).click();
+    btn('btn-sci-step-3').click(); // смуга кроків «Дослідження»: «3. Видати — вкладка «Загін»» відкриває «Загін» смуги
+    expect(document.body.dataset.geoTab).toBe('squad');
+    expect($('status-tab-squad').classList.contains('active')).toBe(true);
+    $('geo-tab-map').click();
+    document.querySelector<HTMLButtonElement>('#probes button.mission')!.click();
     deploy();
     expect($('battle-panel').classList.contains('hidden')).toBe(false);
     expect(document.body.classList.contains('geo-tabbed')).toBe(false); // у бою смуги немає (ADR-0200 п. 13)

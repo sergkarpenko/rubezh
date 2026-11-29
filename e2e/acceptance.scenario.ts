@@ -1567,7 +1567,7 @@ test('сценарій приймання ADR-0030: партія → місія 
       const landed = mirror.targets().filter((u) => u.status === 'приземлився');
       if (landed.length > 0) {
         const hours = (Math.min(...landed.map((u) => u.landedTicksLeft)) * TICK_MINUTES) / 60;
-        return 'Наступний крок: зонд приземлився — запустіть місію (вікно ' + hours + ' год)';
+        return 'Наступний крок: зонд приземлився — запустіть місію (вікно ' + String(hours).replace('.', ',') + ' год)'; // п24.4: кома
       }
       if (mirror.detected().some((u) => u.status === 'летить'))
         return 'Наступний крок: зонд у повітрі — перехопіть або чекайте приземлення';
@@ -2444,7 +2444,7 @@ async function expectGeoTabs(page: Page, label: string, tabbed: boolean): Promis
         barTop: bar.top,
         barBottom: bar.bottom,
         headBottom: head.bottom,
-        small: btns.filter((r) => r.width < 44 || r.height < 44).length,
+        small: btns.filter((r) => r.width < 44 || r.height < 44).map((r) => `${r.width}×${r.height}`),
         last,
         geo: { top: geo.top, bottom: geo.bottom, w: geo.width },
         vh: window.innerHeight,
@@ -2452,7 +2452,7 @@ async function expectGeoTabs(page: Page, label: string, tabbed: boolean): Promis
       };
     });
     expect(st.titles, `${label}: панелі вкладки «${tab}» (згори вниз)`).toEqual(want);
-    expect(st.small, `${label}: кнопки смуги менші за 44 × 44`).toBe(0);
+    expect(st.small, `${label}: кнопки смуги менші за 44 × 44`).toEqual([]);
     expect(st.barBottom, `${label}: смуга внизу вікна`).toBeCloseTo(st.vh, 0);
     expect(st.hscroll, `${label}, «${tab}»: прокрутка вбік`).toBe(false);
     expect(st.last, `${label}, «${tab}»: низ останньої панелі під смугою`).toBeLessThanOrEqual(st.barTop + 1);

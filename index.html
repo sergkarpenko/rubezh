@@ -3047,6 +3047,15 @@
         border-width: 14px 18px;
         border-image-width: 14px 18px;
       }
+      /* мапа вся між липкою шапкою і смугою (аудит PR #568): ширина — не більша за ту, що дає висоту --gt-map-h
+         (src/ui/geo-tabs.ts міряє, скільки лишається від верху канви до смуги), висота — за пропорціями канви 768 × 432;
+         без смуг object-fit — тап по Брамі рахує клітинку з рамки канви */
+      body.geo-tabbed #geo {
+        width: min(100%, calc(var(--gt-map-h, 9999px) * 768 / 432));
+        height: auto;
+        object-fit: fill;
+        margin: 0 auto;
+      }
       /* порядок «Мапи»: мапа → «Інциденти» → «Сенсорна сітка» (дії по зонду) → «Перехоплювачі» → «Мета» → «Райони» */
       body.geo-tabbed #geo-panel {
         order: 1;
@@ -3193,28 +3202,19 @@
         line-height: 16px;
         box-shadow: 0 0 8px rgba(255, 180, 84, 0.8);
       }
-      /* альбом телефона (до 500 px заввишки): кнопки смуги — іконка поруч із підписом, 44 px; заголовка «Геосцена» немає
-         (вкладка «Мапа» і так підписана); мапа — у висоту між шапкою (до двох рядків — 142 px на 844 × 390) і смугою
-         (object-fit), щоб уся мапа була видна без прокрутки */
+      /* альбом телефона (до 500 px заввишки): кнопки смуги — іконка поруч із підписом, 46 px; заголовка «Геосцена» над
+         мапою немає — 26 px висоти мапі (вкладку «Мапа» підписано смугою; аудит PR #568: на 844 × 390 мапа 226 × 127 → 270 × 152 px) */
       @media (max-height: 500px) {
+        body.geo-tabbed #geo-head {
+          display: none;
+        }
         #geo-tabs button {
-          min-height: 44px;
+          min-height: 46px; /* запас над 44: локальний прогін e2e раз дав кнопку, меншу за 44 (не відтворилось) */
           flex-direction: row;
           gap: 6px;
         }
         body.geo-tabbed main#layout {
           padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
-        }
-        body.geo-tabbed #geo-head {
-          display: none;
-        }
-        /* ширина — за висотою (пропорції канви), без смуг object-fit: тап по Брамі рахує клітинку з рамки канви */
-        body.geo-tabbed #geo {
-          width: auto;
-          max-width: 100%;
-          height: auto;
-          max-height: calc(100svh - 240px);
-          margin: 0 auto;
         }
       }
       .hidden {

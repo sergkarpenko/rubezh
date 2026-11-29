@@ -26,6 +26,11 @@ export function keepBattleInView(win: Window, inBattle: boolean): void {
   }
   const head = doc.getElementById('geo-head');
   if (head === null) return;
+  // п24.4 (ADR-0203; аудит PR #568): заголовок сховано (смуга вкладок в альбомі телефона) — геосцена з початку сторінки
+  if (win.getComputedStyle(head).display === 'none') {
+    win.scrollTo({ top: 0, behavior: 'instant' });
+    return;
+  }
   const top = stickyTop(win);
   const r = head.getBoundingClientRect();
   if (r.top >= top && r.bottom <= win.innerHeight) return;

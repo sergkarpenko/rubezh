@@ -210,6 +210,24 @@ describe('п24.4: createGeoTabs — компоновка, вкладки, «На
     expect(tabs.active()).toBe('log');
   });
 
+  it('мапа між шапкою і смугою: --gt-map-h — висота від верху канви до смуги (мінус 8 px), лише коли «Мапа» видна', () => {
+    const tabs = createGeoTabs({ store: memStore(), media: fakeMedia(true) });
+    const geo = $('geo');
+    const rect = (top: number, height: number): DOMRect =>
+      ({ top, height, bottom: top + height, left: 0, right: 0, width: 0, x: 0, y: top }) as DOMRect;
+    geo.getBoundingClientRect = () => rect(300, 0); // вкладка без мапи — не міряти
+    $('geo-tabs').getBoundingClientRect = () => rect(0, 65);
+    tabs.sync(false);
+    expect(document.body.style.getPropertyValue('--gt-map-h')).toBe('');
+    geo.getBoundingClientRect = () => rect(300, 180);
+    tabs.sync(false);
+    expect(document.body.style.getPropertyValue('--gt-map-h')).toBe(window.innerHeight - 300 - 65 - 8 + 'px');
+    geo.getBoundingClientRect = () => rect(window.innerHeight - 40, 180); // місця немає — не менше 80 px
+    window.dispatchEvent(new Event('resize'));
+    expect(document.body.style.getPropertyValue('--gt-map-h')).toBe('80px');
+    document.body.style.removeProperty('--gt-map-h');
+  });
+
   it('лічильник дій на кнопці — бейдж і підказка; 0 прибирає', () => {
     const tabs = createGeoTabs({ store: memStore(), media: null });
     tabs.setAttention('map', 2);

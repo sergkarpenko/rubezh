@@ -93,7 +93,7 @@ export function createGeoTabs(deps: GeoTabsDeps = {}): GeoTabs {
     // перемикання пальцем — новий екран з початку (вкладка коротка, шапка липка)
     b.onclick = () => {
       set(t.id);
-      if (tabbed) window.scrollTo({ top: 0, behavior: 'instant' });
+      if (tabbed) toTop();
     };
     nav.appendChild(b);
     buttons.set(t.id, b);
@@ -102,6 +102,22 @@ export function createGeoTabs(deps: GeoTabsDeps = {}): GeoTabs {
   let current = readStored(store) ?? DEFAULT_GEO_TAB;
   let tabbed = false;
   let inBattle = false;
+
+  function toTop(): void {
+    window.scrollTo?.({ top: 0, behavior: 'instant' });
+  }
+
+  // мапа вся між липкою шапкою і смугою (аудит PR #568): висота, що лишається під верхом канви над смугою, —
+  // змінна --gt-map-h (CSS бере ширину мапи за нею); міряється лише тоді, коли «Мапа» на екрані
+  function fitMap(): void {
+    if (!tabbed) return;
+    const geo = document.getElementById('geo');
+    if (geo === null) return;
+    const r = geo.getBoundingClientRect();
+    if (r.height === 0) return;
+    const room = window.innerHeight - (r.top + window.scrollY) - nav.getBoundingClientRect().height - 8;
+    document.body.style.setProperty('--gt-map-h', Math.max(80, Math.floor(room)) + 'px');
+  }
 
   function set(id: GeoTabId): void {
     current = id;
@@ -115,6 +131,7 @@ export function createGeoTabs(deps: GeoTabsDeps = {}): GeoTabs {
     } catch {
       /* тихо: вибір живе лише в сесії */
     }
+    fitMap();
   }
 
   // «Наступний крок» — у шапці, поки діє компоновка вкладок; інакше — у заголовку «Геосцени» (Т.80), як на `main`
@@ -129,12 +146,15 @@ export function createGeoTabs(deps: GeoTabsDeps = {}): GeoTabs {
     tabbed = (media?.matches ?? false) && !inBattle;
     document.body.classList.toggle('geo-tabbed', tabbed);
     placeNextStep();
+    fitMap();
   }
 
   function reveal(node: Element | null): void {
     if (!tabbed || node === null) return;
     const id = node.closest<HTMLElement>('[data-gt]')?.dataset.gt;
-    if (id !== undefined && GEO_TABS.some((t) => t.id === id) && id !== current) set(id as GeoTabId);
+    if (id === undefined || !GEO_TABS.some((t) => t.id === id) || id === current) return;
+    set(id as GeoTabId);
+    toTop(); // як тап по кнопці смуги: нова вкладка з початку (далі виклик сам прокручує до кнопки)
   }
 
   const attention = new Map<GeoTabId, number>();
@@ -160,6 +180,7 @@ export function createGeoTabs(deps: GeoTabsDeps = {}): GeoTabs {
   }
 
   media?.addEventListener?.('change', () => sync(inBattle));
+  if (typeof window !== 'undefined') window.addEventListener('resize', fitMap);
   set(current);
   return { active: () => current, on: () => tabbed, set, reveal, setAttention, sync };
 }

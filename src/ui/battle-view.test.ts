@@ -91,6 +91,13 @@ describe('keepBattleInView', () => {
     expect(scrollTo).not.toHaveBeenCalled();
   });
 
+  it('п24.4: кінець бою, заголовок «Геосцени» сховано (смуга вкладок в альбомі) — на початок сторінки', () => {
+    place('geo-head', 0, 0);
+    document.getElementById('geo-head')!.style.display = 'none';
+    keepBattleInView(window, false);
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'instant' });
+  });
+
   it('без панелей і шапки (інша сторінка) — нічого не робить', () => {
     document.body.innerHTML = '';
     keepBattleInView(window, true);
