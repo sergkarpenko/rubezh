@@ -1118,6 +1118,25 @@
         overflow-y: auto;
         box-sizing: border-box;
       }
+      /* п24.2 (ADR-0201, ADR-0200 п. 11; 220 (г)): на 844 × 390 «Висадити загін» виходила за нижній край —
+         вікно вище за видиму висоту на відступ тла (16 px). Тепер вікно — у висоту мінус обидва відступи, а
+         прокручуються лише картки: заголовок і кнопки «Висадити загін» / «Скасувати» завжди видно */
+      #loadout-dialog .screen-dialog {
+        display: flex;
+        flex-direction: column;
+        max-height: calc(100vh - 32px);
+        max-height: calc(100dvh - 32px);
+        overflow: hidden;
+      }
+      #loadout-dialog .lo-cards {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+      }
+      #loadout-dialog .screen-dialog > h2,
+      #loadout-dialog .lo-actions {
+        flex: none;
+      }
       .lo-card {
         margin: 8px 0;
         padding: 6px 8px;
@@ -2842,6 +2861,125 @@
         #topbar .actions button {
           padding-left: 8px;
           padding-right: 8px;
+        }
+      }
+      /* п24.2 (ADR-0201, ADR-0200 п. 9; рішення власника «А. 44 px лише на дотику»): грубий вказівник (iPad,
+         телефон) — кожна ціль дотику не менша за 44 × 44 CSS px; з мишею (pointer: fine) правило не діє.
+         Перемикач — уся картка-підпис; посилання — блок 44 px. Текст і відступи кнопок без змін — росте лише
+         рамка (вміст по центру висоти) */
+      @media (pointer: coarse) {
+        button,
+        summary,
+        select,
+        [role='tab'],
+        a[href],
+        label:has(> input[type='radio']),
+        label:has(> input[type='checkbox']) {
+          min-height: 44px;
+          min-width: 44px;
+          box-sizing: border-box;
+        }
+        /* вміст — по центру висоти; summary лишається list-item — трикутник ▶ «Додатково» видно (аудит PR #566) */
+        summary {
+          align-content: center;
+        }
+        a[href] {
+          display: flex;
+          align-items: center;
+        }
+        input[type='text'],
+        input[type='number'] {
+          min-height: 44px;
+          box-sizing: border-box;
+        }
+      }
+      /* п24.2 (ADR-0201; 207 (а)): іконка зброї в смузі загону над полем — коли поруч вміщається найдовший
+         позивний зі значком ролі («◎Кремінь», DejaVu Sans): вміст картки не вужчий за 152 px — картка з відступами
+         й рамкою ≥ 166 px (стовпчик бою в альбомі телефона, iPad у портреті, 568 × 320; запит міряє вміст) */
+      #bsquad .sq-card {
+        container: sqcard / inline-size;
+      }
+      @container sqcard (min-width: 152px) {
+        #bsquad .sq-wpn {
+          display: inline-block;
+        }
+      }
+      /* п24.2 (ADR-0201; рішення власника «Б. Поле на всю висоту»): бій в альбомі телефона (до 480 px заввишки,
+         від 700 px завширшки, ширина не менша за дві висоти — 844 × 390, 956 × 440) — поле ліворуч на всю висоту вікна, плитки дій двома
+         стовпчиками поруч, праворуч — шапка бою, картки загону стовпчиком і підказка; заголовка «Тактичний бій»
+         немає. Вужчий альбом (568 × 320) і ближчий до квадрата (800 × 480: права колонка вужча за чипи шапки) — як до
+         п24.2 (поле і плитки, шапка й смуга над ними) */
+      @media (max-height: 480px) and (min-width: 700px) and (min-aspect-ratio: 2/1) {
+        /* одна колонка: на вікнах до 900 px #side — display: contents, колонка стану (у бою приглушена) —
+           своя область під журналом, інакше неявний трек стискав фокусну зону до 0 (аудит PR #566) */
+        main#layout.in-battle {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-areas:
+            'focus'
+            'journal'
+            'status';
+          padding: 4px 8px;
+        }
+        #layout.in-battle #battle-panel {
+          display: grid;
+          grid-template-columns: auto minmax(0, 1fr);
+          grid-template-rows: auto auto auto auto minmax(0, 1fr);
+          column-gap: 10px;
+          padding: 4px;
+        }
+        #layout.in-battle #battle-panel h2 {
+          display: none;
+        }
+        #layout.in-battle #battle-stage {
+          grid-column: 1;
+          grid-row: 1 / -1;
+        }
+        #layout.in-battle #battle {
+          width: calc(100svh - 44px);
+        }
+        #layout.in-battle #bctx {
+          grid-column: 2;
+          grid-row: 1;
+          gap: 4px;
+          margin: 0 0 6px;
+        }
+        #layout.in-battle #bctx .chip {
+          padding: 2px 8px;
+          font-size: 12px;
+          line-height: 18px;
+        }
+        #layout.in-battle #bsquad {
+          grid-column: 2;
+          grid-row: 2;
+          flex-direction: column;
+          flex-wrap: nowrap;
+          gap: 4px;
+          margin: 0 0 6px;
+        }
+        #layout.in-battle #bsquad .sq-card {
+          flex: none;
+        }
+        /* результат бою — над картками: «Повернутись на геосцену» видно і з загоном 5 (аудит PR #566) */
+        #layout.in-battle #bresult {
+          grid-column: 2;
+          grid-row: 2;
+        }
+        #layout.in-battle #bsquad {
+          grid-row: 3;
+        }
+        #layout.in-battle #bturn {
+          grid-column: 2;
+          grid-row: 4;
+        }
+        /* підказка панель не розтягує — прокручується сама (як у сітці бою, аудит PR #443) */
+        #layout.in-battle #binfo {
+          grid-column: 2;
+          grid-row: 5;
+          margin: 0;
+          font-size: 12px;
+          min-height: 0;
+          contain: size;
+          overflow-y: auto;
         }
       }
       .hidden {

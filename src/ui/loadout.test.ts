@@ -39,6 +39,11 @@ describe('вміст вікна (рішення власника п20.4 «А. Я
     expect(document.querySelector('.lo-card')!.textContent).toContain('на складі нічого');
     expect(btn('btn-deploy').textContent).toBe('Висадити загін');
     expect(btn('btn-deploy-cancel').textContent).toBe('Скасувати');
+    // п24.2 (ADR-0201; 220 (г)): картки — у смузі, що прокручується; кнопки — поза нею, закріплені внизу вікна
+    const scroll = document.querySelector('.screen-dialog > .lo-cards')!;
+    expect(scroll.querySelectorAll('.lo-card')).toHaveLength(squad.length);
+    expect(scroll.querySelector('#btn-deploy')).toBeNull();
+    expect(btn('btn-deploy').closest('.lo-actions')!.parentElement!.classList.contains('screen-dialog')).toBe(true);
   });
 
   it('зброя на вибір — «Гарт» і наявна на складі або при бійцеві; предмети — «+ видати» / «− зняти»', () => {

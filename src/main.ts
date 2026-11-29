@@ -81,6 +81,7 @@ import { createSettings } from './ui/settings';
 import { createStatusTabs, type StatusTabs } from './ui/status-tabs';
 import { initPanelFrame } from './ui/panel-frame';
 import { decorateIcons, decorateTabButtons } from './ui/tab-icons';
+import { keepBattleInView } from './ui/battle-view';
 
 // пR.2 (ADR-0037): масштаб сітки (GCELL/BCELL) — спільний модуль src/ui/grid.ts.
 
@@ -679,6 +680,7 @@ function startPendingAssault(p: Party): boolean {
 // і панелі — модуль panels, рендер бойовища — модуль battle (пR.2).
 // П12.2 (ADR-0065): без активної партії не рендеримо — стартовий екран
 // показує каркас екранів (screens.ts), панелі лишаються у початковому стані.
+let shownBattle = false; // п24.2: фокусна зона попереднього renderAll — бій чи геосцена
 function renderAll(): void {
   if (party === null) return;
   el('geo-panel').classList.toggle('hidden', ui.mission !== null);
@@ -711,6 +713,12 @@ function renderAll(): void {
   statusTabs?.setAttention('squad', ui.mission !== null || gameOver ? 0 : readyToIssue(party));
   if (ui.mission) battle.renderBattle();
   else promptRole();
+  // п24.2 (ADR-0201; 185 (в)): після перемикання геосцена ↔ бій — поле бою чи «Наступний крок» у полі зору;
+  // наприкінці renderAll — шапка бою і смуга загону вже на місці, поле там, де його побачить гравець
+  if (shownBattle !== (ui.mission !== null)) {
+    shownBattle = ui.mission !== null;
+    keepBattleInView(window, shownBattle);
+  }
 }
 
 // п16.4 (ADR-0147 п. 5, 13; EARS 4, 10): вікно «Підвищення: «<позивний>» — Боєць. Оберіть роль» для
