@@ -783,6 +783,14 @@ test('сценарій приймання ADR-0030: партія → місія 
     });
     expect(help.h, 'екран «Як грати» вищий за вікно на 1366×768').toBeLessThanOrEqual(help.win - 32);
     expect(help.page, 'сторінка з довідкою довша за вікно на 1366×768').toBeLessThanOrEqual(help.win);
+    // п24.7 (ADR-0206, 238 (а)): бокс притиснутий догори — смуга вкладок на тій самій висоті на кожній вкладці
+    const tabsAt: number[] = [];
+    for (const id of ['basics', 'battle', 'growth', 'city']) {
+      await page.locator(`#btn-help-tab-${id}`).click();
+      tabsAt.push((await helpTabsTop(page)).top);
+    }
+    expect(new Set(tabsAt).size, `смуга вкладок «Як грати» стрибає: ${tabsAt.join(' / ')} px`).toBe(1);
+    await page.locator('#btn-help-tab-basics').click();
     // п24.6 (ADR-0205, ADR-0200 п. 16): вкладка «Бій» — у гейті висоти на 1366 × 768
     await page.locator('#btn-help-tab-battle').click();
     await expect(page.locator('#help-battle')).toContainText('Загін вибув');
@@ -2505,6 +2513,17 @@ const TOUCH_WINDOWS: readonly { name: string; width: number; height: number; isM
   { name: 'телефон 844 × 390', width: 844, height: 390, isMobile: true },
 ];
 
+// п24.7 (ADR-0206, 238 (а, б); рішення власника «А. Верх і липкі вкладки»): верх смуги вкладок «Як грати» у вікні —
+// на відкритті (фокус «Грати» не прокручує донизу) і після прокрутки довідки донизу (рядок заголовка липкий)
+async function helpTabsTop(page: Page, scrollToEnd = false): Promise<{ top: number; bottom: number; vh: number }> {
+  return page.evaluate((end) => {
+    const screen = document.getElementById('help-screen')!;
+    if (end) screen.scrollTop = screen.scrollHeight;
+    const r = document.querySelector('#help-screen .help-tabs')!.getBoundingClientRect();
+    return { top: Math.round(r.top), bottom: Math.round(r.bottom), vh: window.innerHeight };
+  }, scrollToEnd);
+}
+
 // дрібні цілі (менші за 44 у будь-якому вимірі) у корені `root` і прокрутка вбік сторінки
 async function touchAudit(page: Page, root: string): Promise<{ small: string[]; total: number; hscroll: boolean }> {
   return page.evaluate((root) => {
@@ -2545,6 +2564,12 @@ for (const win of TOUCH_WINDOWS) {
       const helpClose = page.locator('#btn-help-close');
       await expect(helpClose, '«Як грати» першого запуску (свіжий контекст)').toBeVisible();
       await check('«Як грати» першого запуску', '#help-screen');
+      for (const end of [false, true]) {
+        const t = await helpTabsTop(page, end);
+        const where = end ? 'після прокрутки донизу' : 'на відкритті';
+        expect(t.top, `«Як грати» ${where}: вкладки вище за вікно (238 (б))`).toBeGreaterThanOrEqual(0);
+        expect(t.bottom, `«Як грати» ${where}: вкладки нижче за край вікна`).toBeLessThanOrEqual(t.vh);
+      }
       await helpClose.tap();
       await check('стартовий екран', '#start-screen');
       await page.locator('#btn-start-new').tap();
