@@ -118,14 +118,34 @@ describe('п23.4: incidentsTick — поява на межі доби, лімі�
     expect(s.day).toBe(4);
   });
 
-  it("партія: інциденти з'являються ≈ на половині діб і лише з сідом; траєкторія зондів та сама (geo.rng не витягається)", () => {
+  it('партія без зондів: інцидент — на кожній межі доби, де розіграш вдався (≈ половина), і лише з сідом', () => {
+    // spawnChance 0 — без зондів довіра й загроза не падають від відльотів (без бота райони за кілька діб виходять)
+    let spawned = 0;
+    let rolled = 0;
+    for (let seed = 1; seed <= 4; seed++) {
+      const on = createParty(seed);
+      const off = createParty(seed);
+      on.geo.spawnChance = 0;
+      off.geo.spawnChance = 0;
+      ticks(on, 48 * 30);
+      ticks(off, 48 * 30, false);
+      expect(on.campaign.status).toBe('триває');
+      expect(on.campaign.incidents.day).toBe(31);
+      spawned += ofType(on.geo.log, 'incident_spawned').length;
+      for (let d = 2; d <= 31; d++) if (rollIncident(seed, d, createRegions()) !== null) rolled += 1;
+      expect(ofType(off.geo.log, 'incident_spawned')).toEqual([]);
+    }
+    expect(spawned).toBe(rolled); // 4 × 30 меж доби
+    expect(spawned).toBeGreaterThanOrEqual(45);
+    expect(spawned).toBeLessThanOrEqual(75);
+  });
+
+  it('траєкторія зондів з появою інцидентів та сама (geo.rng не витягається)', () => {
     const on = createParty(5);
     const off = createParty(5);
-    ticks(on, 48 * 30);
-    ticks(off, 48 * 30, false);
-    const spawned = ofType(on.geo.log, 'incident_spawned').length;
-    expect(spawned).toBeGreaterThan(5);
-    expect(ofType(off.geo.log, 'incident_spawned')).toEqual([]);
+    ticks(on, 48 * 10);
+    ticks(off, 48 * 10, false);
+    expect(ofType(on.geo.log, 'incident_spawned').length).toBeGreaterThan(0);
     const probes = (log: GeoEvent[]): GeoEvent[] => log.filter((e) => e.type.startsWith('probe_') || e.type === 'day');
     expect(probes(on.geo.log)).toEqual(probes(off.geo.log));
     expect(on.geo.rng()).toBe(off.geo.rng());
@@ -159,23 +179,21 @@ describe('п23.4: довіра, загроза, премія (ADR-0192 п. 7, 12
     expect(threatDelta([sp], 0)).toBe(0);
   });
 
-  it('пропущений інцидент знімає 15 довіри свого району тим самим тіком; загроза — як без інцидентів', () => {
+  it('пропущений інцидент знімає 15 довіри свого району тим самим тіком; загроза — як у партії без інцидентів', () => {
     const p = withIncident();
     const inc = p.campaign.incidents.list[0];
-    const threat = p.campaign.threat;
     const trust = p.campaign.regions[inc.region].trust;
     while (p.campaign.incidents.list.some((i) => i.id === inc.id)) tick(p);
+    const missed = p.geo.log.find((e) => e.type === 'incident_missed' && e.incidentId === inc.id);
     const last = p.geo.log.filter((e) => e.type === 'region_trust').at(-1);
-    expect(last).toMatchObject({ region: inc.region, reason: 'incident_missed', delta: Math.max(-15, -trust) });
-    // загроза за ці тіки змінилась лише від діб і зондів
-    const off = withIncident();
-    const inc2 = off.campaign.incidents.list[0];
-    while (off.campaign.incidents.list.some((i) => i.id === inc2.id)) {
-      advanceTime(off.geo, 1);
-      campaignTick({ geo: off.geo, roster: off.roster, econ: off.econ, seed: off.seed }, off.campaign);
-    }
+    expect(last).toMatchObject({ region: inc.region, reason: 'incident_missed', delta: Math.max(-15, -trust), minute: missed?.minute });
+    // контроль — та сама партія без появи (аудит PR #559: порівняння з такою самою партією з сідом — хибно-зелене)
+    const off = createParty(p.seed);
+    ticks(off, p.geo.minute / TICK_MINUTES, false);
+    expect(ofType(off.geo.log, 'incident_spawned')).toEqual([]);
+    expect(off.geo.minute).toBe(p.geo.minute);
     expect(p.campaign.threat).toBe(off.campaign.threat);
-    expect(p.campaign.threat).toBeGreaterThanOrEqual(threat);
+    expect(p.campaign.threatCursor).toBe(p.geo.log.length);
   });
 
   it.each([

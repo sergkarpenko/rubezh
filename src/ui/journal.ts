@@ -369,7 +369,7 @@ export function geoEventText(e: GeoEvent, knownDetected: ReadonlySet<string>): {
     case 'region_out':
       return { text: '✗ Район «' + REGION_NAMES[e.region] + '» вийшов — його частки дотації більше немає', cls: 'lose' };
     default:
-      return null; // probe_spawned / probe_move — приховано туманом
+      return null; // probe_spawned / probe_move — приховано туманом; incident_* — рядки на п23.6 (ADR-0195)
   }
 }
 

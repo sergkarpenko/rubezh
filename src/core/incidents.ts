@@ -16,7 +16,9 @@ export type IncidentType = 'порятунок' | 'якір';
 export const INCIDENT_TYPES: readonly IncidentType[] = ['порятунок', 'якір'];
 
 export const INCIDENT_CHANCE = 0.5; // імовірність появи на межі доби (кандидат)
-export const INCIDENT_MAX_ACTIVE = 2; // не більше двох активних (кандидат)
+// Не більше двох активних (кандидат). З вікном 24 тіки (< доби) і появою лише на межі доби попередній
+// інцидент минає до наступної появи — ліміт стає чинним, лише якщо вікно перевищить добу (перемір — п23.8).
+export const INCIDENT_MAX_ACTIVE = 2;
 export const INCIDENT_WINDOW_TICKS = 24; // вікно — 24 тіки, 12 годин (кандидат)
 // 30 — TICK_MINUTES (geo.ts): числом, бо цикл імпортів geo.ts → campaign.ts → incidents.ts → geo.ts
 // обчислює цей файл раніше за константи geo.ts (як REGION_GRID_W у regions.ts; тест звіряє).
@@ -49,7 +51,19 @@ export function migratedIncidents(geo: GeoState): IncidentsState {
 }
 
 export function copyIncidents(s: IncidentsState): IncidentsState {
-  return { list: s.list.map((i) => ({ ...i, pos: { ...i.pos } })), nextId: s.nextId, day: s.day };
+  // поля — явно (аудит PR #559): зайві ключі сейва не переживають save → load → save, як у copyRegions
+  return {
+    list: s.list.map((i) => ({
+      id: i.id,
+      type: i.type,
+      region: i.region,
+      pos: { x: i.pos.x, y: i.pos.y },
+      spawnedAt: i.spawnedAt,
+      expiresAt: i.expiresAt,
+    })),
+    nextId: s.nextId,
+    day: s.day,
+  };
 }
 
 // FNV-1a рядка — як textSeed у mission.ts (тут своя копія: mission.ts тягне бойові модулі, а цей файл
