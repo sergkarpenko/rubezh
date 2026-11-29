@@ -15,6 +15,7 @@ import { COVER_SHIELD_COLOR, initPixelSprites, initUnitAtlas } from '../render';
 import { ALIEN_RING, RING_DY, RING_RX, fighterLook, makeDeathAnim, makeMoveAnim, makeTracerAnim } from '../core/render-core';
 import {
   battleDemons,
+  evacConfirmText,
   createBattleUI,
   incidentBanner,
   validFireTargets,
@@ -1453,5 +1454,43 @@ describe('п23.6: місія інциденту — запуск і заверш
     const f = withIncident('якір');
     f.battle.launchIncident('incident9');
     expect(f.ui.mission).toBeNull();
+  });
+});
+
+describe('п23.6 (аудит PR #561): вікно «Евакуювати останнього?» і плитка «Дозор» цивільного', () => {
+  it('текст вікна — за місією: зонд як з Т.71; «Якір» і «Порятунок» без врятованих — пропущено; з врятованим — розв’язано', () => {
+    const f = makeFixture();
+    f.party.campaign.incidents.list = [
+      { id: 'incident1', type: 'порятунок', region: 'south', pos: { x: 8, y: 7 }, spawnedAt: 0, expiresAt: 720 },
+    ];
+    f.battle.launchIncident('incident1');
+    const st = f.ui.mission!.state;
+    expect(evacConfirmText(st, undefined, 'Гарт')).toBe(
+      'Гарт — останній оперативник на полі. Місію буде завершено без премії, зонд Розриву лишиться активним.'
+    );
+    expect(evacConfirmText(st, 'порятунок', 'Гарт')).toBe(
+      'Гарт — останній оперативник на полі. Місію буде завершено: інцидент пропущено, довіра району −15.'
+    );
+    expect(evacConfirmText(st, 'якір', 'Олена')).toBe(
+      'Олена — останній оперативник на полі. Місію буде завершено: інцидент пропущено, довіра району −15.'
+    );
+    st.evacuated = [st.units.find((u) => u.civilian === true)!];
+    expect(evacConfirmText(st, 'порятунок', 'Гарт')).toContain('цивільних врятовано — інцидент розв’язано.');
+  });
+
+  it('«Дозор» для цивільного вимкнена з причиною «цивільний»; для бійця — як раніше', () => {
+    const f = makeFixture();
+    f.party.campaign.incidents.list = [
+      { id: 'incident1', type: 'порятунок', region: 'south', pos: { x: 8, y: 7 }, spawnedAt: 0, expiresAt: 720 },
+    ];
+    f.battle.launchIncident('incident1');
+    f.ui.selectedId = 'c1';
+    f.battle.renderBattle();
+    const ow = document.getElementById('btn-ow') as HTMLButtonElement;
+    expect(ow.disabled).toBe(true);
+    expect(ow.title).toContain('— цивільний без зброї');
+    f.ui.selectedId = f.ui.mission!.state.units.find((u) => u.side === 'player' && u.civilian !== true)!.id;
+    f.battle.renderBattle();
+    expect(ow.disabled).toBe(false);
   });
 });

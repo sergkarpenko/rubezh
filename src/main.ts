@@ -45,7 +45,7 @@ import { geoHotkey, isSpaceForEvent, runTime, type RunMode } from './ui/time-con
 // Т.43: рядок «Наступний крок» (Т.80 — у заголовку «Геосцени») — модуль src/ui/next-step.ts.
 import { nextStep, renderNextStep, showStepTarget, type StepTarget } from './ui/next-step';
 // пR.2 (ADR-0037): бойовище і флоу бою — модуль src/ui/battle.ts.
-import { createBattleUI, type BattleUIState } from './ui/battle';
+import { createBattleUI, evacConfirmText, type BattleUIState } from './ui/battle';
 import { createLoadout } from './ui/loadout';
 // П13.2 (ADR-0066): вертикальний тулбар бойових дій збоку — модуль src/ui/toolbar.ts.
 import { createToolbar } from './ui/toolbar';
@@ -368,12 +368,13 @@ const input = createInput(ui, battle, {
 // Т.71 (ADR-0075, рішення власника 18.11.2026): вікно підтвердження евакуації останнього оперативника на
 // полі — після неї бій закінчиться без премії. Розмітка — як у «Незбережені зміни» (screens.ts).
 function confirmLastEvac(name: string, yes: () => void): void {
+  const mission = ui.mission;
   const box = el('evac-confirm');
   box.innerHTML =
     '<div class="panel screen-dialog"><h2>Евакуювати останнього?</h2><p id="evac-confirm-text"></p>' +
     '<div class="dialog-actions"><button id="btn-evac-yes">Евакуювати</button><button id="btn-evac-no">Скасувати</button></div></div>';
-  el('evac-confirm-text').textContent =
-    name + ' — останній оперативник на полі. Місію буде завершено без премії, зонд Розриву лишиться активним.';
+  // п23.6 (ADR-0197, аудит PR #561): у місії інциденту — наслідок для інциденту, а не для зонда
+  el('evac-confirm-text').textContent = mission === null ? name : evacConfirmText(mission.state, mission.briefing.incident, name);
   box.classList.remove('hidden');
   el('btn-evac-no').focus(); // Т.71 (аудит): фокус у вікні, а не на плитці під ним
   const close = (go: boolean): void => {

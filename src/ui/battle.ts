@@ -180,6 +180,18 @@ export function incidentBanner(type: IncidentType, outcome: BattleOutcome): stri
   return 'ІНЦИДЕНТ ПРОВАЛЕНО ✗ — довіра району −' + -TRUST_INCIDENT_LOST;
 }
 
+// п23.6 (аудит PR #561): текст вікна «Евакуювати останнього?» — за місією. Зонд і штурм — як з Т.71;
+// інцидент — наслідок для інциденту: «Порятунок» з евакуйованими цивільними (не менше порога) — розв'язано,
+// інакше — пропущено (−15 довіри, ADR-0195 рішення 2).
+export function evacConfirmText(state: GameState, incident: IncidentType | undefined, name: string): string {
+  const head = name + ' — останній оперативник на полі. ';
+  if (incident === undefined) return head + 'Місію буде завершено без премії, зонд Розриву лишиться активним.';
+  const saved = (state.evacuated ?? []).filter((u) => u.civilian === true).length;
+  if (state.rescue !== undefined && saved >= state.rescue.need)
+    return head + 'Місію буде завершено: цивільних врятовано — інцидент розв’язано.';
+  return head + 'Місію буде завершено: інцидент пропущено, довіра району −' + -TRUST_INCIDENT_LOST + '.';
+}
+
 // п23.6 (аудит PR #560): «демонів» у картці результату — без якоря Розриву (покликані — демони, рахуються)
 export function battleDemons(state: GameState): Unit[] {
   return state.units.filter((u) => u.side === 'alien' && u.anchor !== true);
@@ -764,12 +776,17 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       b.classList.toggle('armed', ui.fireMode === m && ui.itemMode !== 'precise'); // п16.4: «Точний» світить плитку ролі
     }
     const ow = el<HTMLButtonElement>('btn-ow');
+    const owCiv = sel?.civilian === true; // п23.6 (аудит PR #561): цивільний не стає в дозор (ядро відхиляє)
     const owNoAp = sel !== undefined && sel.ap < OVERWATCH_AP_COST;
-    ow.disabled = busy || owNoAp;
+    ow.disabled = busy || owNoAp || owCiv;
     const owHint = ow.dataset.hint || ow.title;
     ow.dataset.hint = owHint;
-    ow.title = owNoAp ? owHint + ' — не вистачає AP (потрібно ' + OVERWATCH_AP_COST + ')' : owHint;
-    tileReason(ow, owNoAp ? 'мало AP' : null);
+    ow.title = owCiv
+      ? owHint + ' — цивільний без зброї'
+      : owNoAp
+        ? owHint + ' — не вистачає AP (потрібно ' + OVERWATCH_AP_COST + ')'
+        : owHint;
+    tileReason(ow, owCiv ? 'цивільний' : owNoAp ? 'мало AP' : null);
 
     // П11.6 (ADR-0058): кнопки витратників — аптечка і граната. Приглушені без
     // предмета у вибраного солдата або без AP (підказка причини, патерн П6.14).
@@ -878,7 +895,10 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   // п23.6 (ADR-0197): місія інциденту — з активного інциденту; склад ворогів — за загрозою, як у зонда
   function launchIncident(incidentId: string): void {
     const inc = deps.getParty().campaign.incidents.list.find((i) => i.id === incidentId);
-    if (inc === undefined) return;
+    if (inc === undefined) {
+      deps.journal('✗ Місію можна запустити лише з активного інциденту: ' + incidentId, 'lose'); // аудит PR #561
+      return;
+    }
     start(
       (party, opts) => createIncidentMission(party.geo, party.campaign.incidents, incidentId, { ...opts, threat: party.campaign.threat }),
       '▶ Місія: загін висаджено на інцидент у районі «' + REGION_NAMES[inc.region] + '» — ' + INCIDENT_WORD[inc.type]

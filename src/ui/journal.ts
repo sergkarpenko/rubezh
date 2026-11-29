@@ -243,6 +243,8 @@ export function battleEventText(
   }
   if (e.type === 'death') {
     const dead = name(e.unitId);
+    // п23.6 (аудит PR #561): якір не «загинув», а знищений — як у банері «ЯКІР ЗНИЩЕНО ✓»
+    if (e.unitId === 'anchor') return { text: '✝ ' + dead + ' знищено', cls: 'lose' };
     return { text: '✝ ' + dead + ' ' + byGender(dead, 'загинув', 'загинула', 'загинуло'), cls: 'lose' };
   }
   // П11.4 (ADR-0058): події нових бойових дій з витратниками

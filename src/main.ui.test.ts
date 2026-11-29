@@ -3907,6 +3907,18 @@ describePage('п23.6: інцидент району — від появи до �
     expect(log()).toContain('⚠ Інцидент у районі «Порт»: якір Розриву — 12 год');
     expect($('incidents-panel').classList.contains('hidden')).toBe(false);
     expect($('incidents').textContent).toBe('Якір Розриву · «Порт»вікно 12 год · премія 140▶ Запустити місію');
+    // аудит PR #561: збереження і завантаження з активним інцидентом — панель і кнопка ті самі
+    btn('btn-menu').click();
+    btn('btn-menu-save').click();
+    btn('btn-save-1').click();
+    btn('btn-save-close').click();
+    btn('btn-tick').click();
+    expect($('incidents').textContent).toContain('вікно 11.5 год');
+    btn('btn-menu').click();
+    btn('btn-menu-save').click();
+    btn('btn-load-1').click();
+    expect($('clock').textContent).toBe('Д2 00:00');
+    expect($('incidents').textContent).toBe('Якір Розриву · «Порт»вікно 12 год · премія 140▶ Запустити місію');
     btn('btn-incident-incident1').click();
     expect($('battle-panel').classList.contains('hidden')).toBe(true); // спершу вікно спорядження
     deploy();

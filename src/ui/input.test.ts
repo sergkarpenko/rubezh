@@ -13,7 +13,7 @@ import { SHOTGUN } from '../core/weapons';
 import { makeMoveAnim, type Anim } from '../core/render-core';
 import { createParty, type Party } from '../core/save';
 import { initPixelSprites } from '../render';
-import { createBattleUI, type BattleDeps, type BattleUIState } from './battle';
+import { createBattleUI, evacConfirmText, type BattleDeps, type BattleUIState } from './battle';
 import { cellFromPoint, createInput, sameCell, samePath, type InputDeps } from './input';
 
 // Піксельний рушій (ADR-0031): тестовий мок фабрики offscreen-канвасів —
@@ -998,6 +998,50 @@ describe('Т.71: евакуація (плитка і клавіша V)', () => {
     expect(document.getElementById('bresult')!.textContent).toContain(
       'ЗАГІН ЕВАКУЙОВАНО — врятовані на базі, зонд Розриву лишається активним'
     );
+  });
+
+  // п23.6 (ADR-0197, аудит PR #561): «Порятунок» — останній серед бійців (цивільні на полі не рахуються) —
+  // вікно підтвердження з наслідком для інциденту; цивільний евакуюється без вікна; підказка вибору цивільного
+  it('п23.6: «Порятунок» — вікно на останньому бійці при цивільних на полі; цивільний — без вікна', () => {
+    const f = makeFixture();
+    f.party.campaign.incidents.list = [
+      { id: 'incident1', type: 'порятунок', region: 'north', pos: { x: 7, y: 3 }, spawnedAt: 0, expiresAt: 720 },
+    ];
+    f.battle.launchIncident('incident1');
+    const st = f.ui.mission!.state;
+    const fighters = st.units.filter((u) => u.side === 'player' && u.civilian !== true);
+    const civ = st.units.find((u) => u.civilian === true)!;
+    civ.pos = { x: 3, y: 1 }; // поруч, у зоні висадки
+    st.evacZone = [...(st.evacZone ?? []), { x: 3, y: 1 }];
+    f.input.onKeyDown(new KeyboardEvent('keydown', { key: 'q', code: 'KeyQ' }));
+    f.ui.selectedId = civ.id;
+    keyV(f);
+    expect(f.deps.confirmLastEvac).not.toHaveBeenCalled();
+    expect(st.evacuated!.map((u) => u.id)).toEqual([civ.id]);
+    for (const u of fighters.slice(0, -1)) {
+      f.ui.selectedId = u.id;
+      keyV(f);
+    }
+    expect(f.deps.confirmLastEvac).not.toHaveBeenCalled();
+    f.ui.selectedId = fighters[fighters.length - 1]!.id;
+    keyV(f);
+    expect(f.deps.confirmLastEvac).toHaveBeenCalledTimes(1);
+    expect(evacConfirmText(st, 'порятунок', 'Гарт')).toBe(
+      'Гарт — останній оперативник на полі. Місію буде завершено: цивільних врятовано — інцидент розв’язано.'
+    );
+  });
+
+  it('п23.6: вибір цивільного — підказка без пострілу', () => {
+    const f = makeFixture();
+    f.party.campaign.incidents.list = [
+      { id: 'incident1', type: 'порятунок', region: 'north', pos: { x: 7, y: 3 }, spawnedAt: 0, expiresAt: 720 },
+    ];
+    f.battle.launchIncident('incident1');
+    const ids = f.ui.mission!.state.units.filter((u) => u.side === 'player').map((u) => u.id);
+    for (let i = 0; i < ids.length && f.ui.selectedId !== 'c1'; i++)
+      f.input.onKeyDown(new KeyboardEvent('keydown', { key: 'q', code: 'KeyQ' }));
+    expect(f.ui.selectedId).toBe('c1');
+    expect(f.binfo()).toBe('Цивільний 1: HP 6/6 · AP 10/10. Без зброї: ведіть до синьої клітинки висадки й евакуюйте (V).');
   });
 
   it('Т.71: «Евакуювати» у вікні ще раз перевіряє клітинку, AP і авто-бій — інакше нікого не знімає', () => {

@@ -160,6 +160,13 @@ describe('п23.6: geoEventText — інциденти районів', () => {
     });
   });
 
+  it('аудит PR #561: знищений якір — «знищено», а не «загинув»', () => {
+    expect(battleEventText(evBattle({ type: 'death', unitId: 'anchor', killerId: 's1' }), () => 'Якір Розриву')).toEqual({
+      text: '✝ Якір Розриву знищено',
+      cls: 'lose',
+    });
+  });
+
   it('підкріплення якоря — рядок журналу бою', () => {
     const nm = (id: string): string => ({ anchor: 'Якір Розриву', a4: 'Демон Сажа' })[id] ?? id;
     expect(battleEventText(evBattle({ type: 'anchor_call', anchorId: 'anchor', unitId: 'a4', pos: { x: 16, y: 16 } }), nm)).toEqual({
