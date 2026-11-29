@@ -472,7 +472,10 @@ export function createHelp(deps: HelpDeps): Help {
   function open(): void {
     showTab('btn-help-tab-basics'); // кожне відкриття — з «Основ»
     screen.classList.remove('hidden');
-    el<HTMLButtonElement>('btn-help-close').focus(); // Т.73: фокус на кнопку «Грати»
+    // Т.73: фокус на кнопку «Грати»; п24.7 (ADR-0206, 238 (б)): без прокрутки до неї — на телефоні довідка
+    // вища за вікно, і фокус відкривав її прокрученою донизу, без заголовка й вкладок
+    el<HTMLButtonElement>('btn-help-close').focus({ preventScroll: true });
+    screen.scrollTop = 0;
   }
   function close(): void {
     screen.classList.add('hidden');
@@ -493,7 +496,12 @@ export function createHelp(deps: HelpDeps): Help {
       el(pane).classList.toggle('hidden', btn !== id);
     }
   }
-  for (const [btn] of tabs) el(btn).onclick = () => showTab(btn);
+  // п24.7 (ADR-0206, рішення власника «А. Верх і липкі вкладки»): інша вкладка — знову з верху
+  for (const [btn] of tabs)
+    el(btn).onclick = () => {
+      showTab(btn);
+      screen.scrollTop = 0;
+    };
 
   return {
     open,
