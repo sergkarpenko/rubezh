@@ -2,7 +2,7 @@
 // вікна — ті самі, що TOUCH_WINDOWS у e2e/acceptance.scenario.ts (iPad Pro 11″, iPhone 17 Pro Max, 390 × 844 — портрет
 // і альбом), контекст із дотиком. Для реліз-кроку і кроку вигляду: знімок кожного стану на кожному вікні до PR
 // знайшов у Т.252 ваду, якої не ловив жоден гейт (фокус «Грати» прокручував «Як грати» донизу; ADR-0206).
-// Поза npm test і test:e2e. Збірку піднімати окремо (docs/agents/ui.md, «Крок вигляду»), наприклад:
+// Поза npm test і test:e2e. Збірку піднімати окремо (docs/agents/common.md, «Крок вигляду»), наприклад:
 //   npm run build && npx vite preview --port 4176 --strictPort
 // Запуск із кореня клону:
 //   E2E_CHROME=/шлях/до/chrome node scripts/run-ts.mjs scripts/device-shots.ts <адреса> <тека> [--windows 440x956,956x440]
@@ -36,7 +36,9 @@ const WINDOWS: readonly { width: number; height: number; isMobile: boolean }[] =
 const windows = winArg
   ? winArg.split(',').map((s) => {
       const [width, height] = s.split('x').map(Number);
-      return { width, height, isMobile: width < 900 || height < 500 };
+      // розмір із WINDOWS — його isMobile; інший — телефон, коли бік менший за 900 × 500 (iPad 834 × 1194 — з WINDOWS)
+      const known = WINDOWS.find((w) => w.width === width && w.height === height);
+      return { width, height, isMobile: known ? known.isMobile : width < 900 || height < 500 };
     })
   : WINDOWS;
 
@@ -99,7 +101,7 @@ for (const win of windows) {
     // (Т.252: фокус кнопки внизу прокручував вікно); стан «…-end» прокручено навмисно
     const d = s.dialog;
     if (d && d.top + d.scrollTop < 0)
-      problems.push(`${key} ${state}: верх #${d.id} зрізано на ${d.top + d.scrollTop} px — прокруткою не досягти`);
+      problems.push(`${key} ${state}: верх #${d.id} зрізано на ${-(d.top + d.scrollTop)} px — прокруткою не досягти`);
     if (d && d.scrollTop > 0 && !state.endsWith('-end'))
       problems.push(`${key} ${state}: #${d.id} відкрито прокрученим на ${d.scrollTop} px`);
   };
@@ -125,7 +127,6 @@ for (const win of windows) {
   await p.locator('#new-game-seed').fill('42');
   await snap('new-game');
   await p.locator('#btn-new-game-start').click();
-  await clickIfVisible(p, '#btn-tut-skip'); // навчання (ADR-0204) — знімок першої картки, потім пропустити
   await snap('geo');
   // геосцена на дотику до 1100 px — вкладки смуги (ADR-0203); ширше — одна сторінка
   for (const tab of ['squad', 'base', 'log', 'map']) if (await clickIfVisible(p, '#geo-tab-' + tab)) await snap('geo-' + tab);
@@ -141,7 +142,8 @@ for (const win of windows) {
     await snap('loadout');
     await clickIfVisible(p, '#btn-deploy');
     await p.waitForTimeout(700);
-    await snap('battle');
+    await snap('battle'); // з першою карткою навчання «Вибір бійця» (ADR-0204), якщо навчання увімкнено
+    if (await clickIfVisible(p, '#btn-tut-skip')) await snap('battle-clean'); // «Пропустити навчання» — поле без картки
   } else problems.push(`${key}: за 200 тіків (сід 42) кнопки місії немає — знімків бою немає`);
   for (const e of errors) problems.push(`${key}: помилка сторінки — ${e}`);
   report[key] = shots;
