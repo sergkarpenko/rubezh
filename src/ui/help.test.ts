@@ -15,7 +15,9 @@ import { BASE_LAB_SLOTS, SCIENTIST_SALARY } from '../core/research';
 import { forgePrice } from '../core/campaign';
 import { hirePrice } from '../core/economy';
 import { createRegions } from '../core/regions';
-import { INTERCEPTOR_COST } from '../core/workshop';
+import { INTERCEPTOR_COST, WORKSHOP_CATALOG } from '../core/workshop';
+import { SCENARIOS } from '../core/scenarios';
+import { GEO_TABS_QUERY } from './geo-tabs';
 import { createHelp, isFirstVisit, type Help } from './help';
 
 const $ = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
@@ -105,7 +107,8 @@ describe('П9.1: екран «Як грати» — контент з конст
     );
     expect(text).toContain(
       '«Кузня»: протокол відкриває предмет чи зброю — замовте виготовлення («Пробивний заряд» — ще й трофей гончака); там же — до 3 перехоплювачів.'
-    ); // п20.5
+    );
+    expect(WORKSHOP_CATALOG['breach-charge'].trophies).toEqual({ hound: 1 }); // «трофей гончака» — з каталогу // п20.5
     expect(text).toContain('110 (розвідник) / 170 (збирач)');
     // Керування: тулбар дій (П13.2) + тап-тап + гарячі клавіші 1/2/3/O/M/G/V/E/Esc (урок П11.9)
     expect(text).toContain('плитки тулбара збоку');
@@ -238,7 +241,13 @@ describe('п24.6: вкладка «Бій» і «Час і старт»', () => 
         '.'
     );
     expect(ap).toBe(10);
-    expect(t).toContain('Дозор (O), ' + OVERWATCH_AP_COST + ' AP: у хід демонів боєць один раз стріляє (точність ×0,7)');
+    expect(t).toContain(
+      'Дозор (O), ' +
+        OVERWATCH_AP_COST +
+        ' AP: у хід демонів боєць один раз стріляє (точність ×0,7) у демона, що рушив у межах дальності на лінії вогню.'
+    );
+    // літерали тексту, що спираються на ядро: режими зброї з одним режимом (Weapon.only)
+    expect([WEAPONS.shotgun.only, WEAPONS.sniper.only, WEAPONS.mg.only]).toEqual([['snap'], ['aimed'], ['auto']]);
     expect(t).toContain('Зброя (шкода / дальність): «Гарт» 3–6 / 12, «Шквал» 4–8 / 6, «Голка» 4–7 / 18, «Град» 3–5 / 12;');
     expect(t).toContain('«Град» — черга з ' + WEAPONS.mg.modes.auto.shots + ' куль.');
     expect(t).toContain('Огляд — ' + VISION_RANGE + ' клітинок');
@@ -251,10 +260,12 @@ describe('п24.6: вкладка «Бій» і «Час і старт»', () => 
   it('«Бій» — керування дотиком (235 (в)), клавіші з R і S (173), вороги й «загін вибув — поразка»', () => {
     freshHelp();
     const t = pane('help-battle');
-    expect(t).toContain('розведіть два пальці або двічі тапніть — поле до ×2,5, тягніть пальцем — зсув, «Усе поле» — назад');
+    expect(t).toContain(
+      'розведіть два пальці або двічі тапніть поза зоною ходу — поле до ×2,5, тягніть пальцем — зсув, «Усе поле» — назад'
+    );
     expect(t).toContain('без збільшення палець на полі гортає сторінку');
     expect(t).toContain('S стимулятор · R дія ролі · V евакуація · E кінець ходу');
-    expect(t).toContain('Загін вибув (живих бійців на полі немає і ніхто не евакуйований) — поразка');
+    expect(t).toContain('Загін вибув (живих бійців на полі немає і жодного бійця не евакуйовано) — поразка');
     expect(t).toContain('у «Порятунку» — евакуйовано половину цивільних');
     expect(RESCUE_NEED).toBe(Math.ceil(CIVILIANS / 2));
   });
@@ -262,9 +273,12 @@ describe('п24.6: вкладка «Бій» і «Час і старт»', () => 
   it('«Основи» — «Час і старт»: вкладки геосцени на дотику, навчання, «Сценарії»; без керування боєм', () => {
     freshHelp();
     const t = pane('help-basics');
-    expect(t).toContain('На iPad і телефоні геосцена — вкладками внизу: «Мапа · Загін · Вузол · Журнал».');
+    expect(t).toContain('На дотику до 1100 px (телефон, iPad у портреті) геосцена — вкладками внизу.');
+    expect(GEO_TABS_QUERY).toBe('(pointer: coarse) and (max-width: 1100px)');
     expect(t).toContain('Навчання — підказки за першими подіями партії; вимкнути — у «Налаштуваннях».');
-    expect(t).toContain('«Сценарії» (рядок версії на старті) — сім віх пізньої гри від бота; ваші збереження не змінюються.');
+    expect(t).toContain(
+      '«Сценарії» (рядок версії на старті) — ' + SCENARIOS.length + ' віх пізньої гри від бота; ваші збереження не змінюються.'
+    );
     expect(t).toContain('Сенсорна сітка (бірюзова пунктирна рамка навколо вузла й ангарів)');
     expect(t).not.toContain('Гарячі клавіші');
     expect(t).not.toContain('Укриття');
