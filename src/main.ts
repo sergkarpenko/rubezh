@@ -59,6 +59,8 @@ import {
   initGeoIcons,
   initGeoMap,
   initGeoTower,
+  initDistrictFloors,
+  initDistrictTiles,
   initLowCover,
   initMetroMap,
   initMetroTiles,
@@ -133,6 +135,16 @@ initLowCover((url, onLoad) => {
   };
   probe.src = url;
 });
+// п23.7 (ADR-0198): тайли й підлоги районів — той самий патерн; без них — як до п23.7.
+const loadImage = (url: string, onLoad: (img: CanvasImageSource) => void): void => {
+  const probe = new Image();
+  probe.onload = () => {
+    onLoad(probe);
+  };
+  probe.src = url;
+};
+initDistrictTiles(loadImage);
+initDistrictFloors(loadImage);
 
 // Позафазна лінія «візуальні порівняння» (з п19.5 — картина «Живі береги», ADR-0163; з п21.2 —
 // картина мегаполіса, ADR-0176): фон геосцени — цілісна картина geo-map.webp та спрайт бази-радара (фолбек значка вузла) —

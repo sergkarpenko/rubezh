@@ -55,6 +55,12 @@ function incidentMission(type: IncidentType, seed = 5, region: RegionId = 'west'
 }
 
 const OPEN: GameMap = { width: 20, height: 20, blocked: new Set() };
+
+describe('п23.7 (ADR-0198): район бойовища інциденту в брифінгу', () => {
+  it('briefing.region — район інциденту (тайли й підлога району в UI)', () => {
+    for (const r of ['west', 'north', 'east', 'south'] as RegionId[]) expect(incidentMission('якір', 5, r).m.briefing.region).toBe(r);
+  });
+});
 const at = (x: number, y: number) => ({ x, y });
 const units = (s: GameState, f: (u: Unit) => boolean) => s.units.filter(f).map((u) => u.id);
 

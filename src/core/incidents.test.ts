@@ -239,7 +239,14 @@ describe('п23.4: місія інциденту (ADR-0192 п. 13)', () => {
     const seed = textSeed(inc.id + ':' + p.geo.minute);
     expect(m.state.map).toEqual(districtMap(inc.region, seed));
     expect(INCIDENT_ALIENS).toBe(3);
-    expect(m.briefing).toEqual({ probeId: inc.id, kind: 'збирач', incident: inc.type, aliens: 3 + extraEnemies(5), minute: p.geo.minute });
+    expect(m.briefing).toEqual({
+      probeId: inc.id,
+      kind: 'збирач',
+      incident: inc.type,
+      region: inc.region,
+      aliens: 3 + extraEnemies(5),
+      minute: p.geo.minute,
+    });
     expect(m.state.units.filter((u) => u.side === 'alien')).toHaveLength(m.briefing.aliens);
     const again = createIncidentMission(p.geo, p.campaign.incidents, inc.id, {
       squad: squad.map((u) => ({ ...u })),
