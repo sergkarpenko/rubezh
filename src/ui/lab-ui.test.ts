@@ -198,3 +198,30 @@ describe('п22.7: «Як грати» — вкладки «Основи» / «Р
     expect(growth.classList.contains('hidden')).toBe(true);
   });
 });
+
+describe('п23.6 (ADR-0197): «Як грати» — вкладка «Місто»', () => {
+  it('«Місто» сховано до кліку; рядки Фази 23 з числами ядра', () => {
+    document.body.innerHTML = htmlRaw.match(/<body[^>]*>([\s\S]*)<\/body>/)![1];
+    const help = createHelp({ storageOk: () => true, slotsEmpty: () => true });
+    help.open();
+    const city = document.getElementById('help-city')!;
+    expect(city.classList.contains('hidden')).toBe(true);
+    btn('btn-help-tab-city').click();
+    expect(city.classList.contains('hidden')).toBe(false);
+    expect(document.getElementById('help-growth')!.classList.contains('hidden')).toBe(true);
+    expect(btn('btn-help-tab-city').getAttribute('aria-selected')).toBe('true');
+    const text = city.textContent ?? '';
+    expect(text).toContain(
+      'вікно 12 год. Розв’язаний — довіра району +10 і премія 140 кр.; провалений, пропущений чи покинутий евакуацією — −15.'
+    );
+    expect(text).toContain('2 цивільних без зброї');
+    expect(text).toContain('врятуйте хоча б 1.');
+    expect(text).toContain('HP 16, броня 1; кожні 3 ходи демонів кличе демона (до 2 за бій)');
+    expect(text).toContain('від 75: Порт — вироби «Кузні» −20 %, Шпилі — радар вузла +1');
+    expect(text).toContain('бачить зонди на 2 клітинки довкола');
+    expect(text).toContain('Воду не пройти, але стріляти над нею можна.');
+    help.close();
+    help.open();
+    expect(city.classList.contains('hidden')).toBe(true);
+  });
+});

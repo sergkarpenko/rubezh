@@ -311,6 +311,13 @@ export interface HpFxFlag {
 }
 export const CALM_DUR_K = 0.5;
 
+// п23.6 (ADR-0197; рішення власника «Кандидати ADR-0192»): фігури місій інциденту, які шар відображення
+// малює кодом замість кадру атласа — цивільний «Порятунку» (силует без зброї) і якір Розриву (вир).
+export type UnitFigure = 'civilian' | 'anchor';
+export function unitFigure(u: Pick<Unit, 'civilian' | 'anchor'>): UnitFigure | undefined {
+  return u.civilian === true ? 'civilian' : u.anchor === true ? 'anchor' : undefined;
+}
+
 // Один елемент черги анімацій. start — мітка часу початку відтворення
 // (призначає рушій на першому кадрі; null — ще не починалось).
 export interface MoveAnim extends CalmFlag {
@@ -318,6 +325,7 @@ export interface MoveAnim extends CalmFlag {
   unitId: string;
   side: Side;
   enemyKind?: EnemyKind; // п17.2: тип ворога — кільце й літера їдуть разом із ним (без поля — демон)
+  figure?: UnitFigure; // п23.6 (ADR-0197): цивільний «Порятунку» — силует кодом і в русі
   path: Vec2[]; // [from, to1, ...] — клітинкові координати
   hp: number; // знімок стану на момент постановки в чергу
   hpMax: number; // П14.4: показник життя — частка hp/maxHp у смузі HP
@@ -346,6 +354,7 @@ export interface DeathAnim extends CalmFlag {
   hpMax: number; // П14.4: показник життя загиблого — порожня смуга (hp 0)
   enemyKind?: EnemyKind; // п17.5: тип загиблого ворога — ряд атласа (без поля — демон)
   turret?: boolean; // п18.5 (ADR-0157, аудит PR #516): загибла турель — силует кодом, не кадр оперативника
+  figure?: UnitFigure; // п23.6 (ADR-0197): загиблий цивільний чи знищений якір — свій силует
   dur: number;
   start: number | null;
 }
@@ -430,6 +439,8 @@ export function makeMoveAnim(u: Unit, path: Vec2[], selected: boolean): MoveAnim
     start: null,
   };
   if (u.kind !== undefined) anim.enemyKind = u.kind; // п17.2: демон — без поля, як раніше
+  const fig = unitFigure(u);
+  if (fig !== undefined) anim.figure = fig; // п23.6: поле лише для цивільного й якоря
   return anim;
 }
 export function makeTracerAnim(side: Side, from: Vec2, to: Vec2, hit: boolean): TracerAnim {
@@ -439,6 +450,8 @@ export function makeDeathAnim(u: Unit): DeathAnim {
   const a: DeathAnim = { kind: 'death', unitId: u.id, side: u.side, at: { ...u.pos }, hpMax: u.maxHp, dur: DEATH_MS, start: null };
   if (u.kind !== undefined) a.enemyKind = u.kind; // п17.5: демон — без поля, як раніше
   if (u.turret === true) a.turret = true; // п18.5: поле лише для турелі
+  const fig = unitFigure(u);
+  if (fig !== undefined) a.figure = fig; // п23.6: поле лише для цивільного й якоря
   return a;
 }
 export function makeOwFlashAnim(u: Unit): OwFlashAnim {

@@ -4,7 +4,17 @@ import { describe, expect, it } from 'vitest';
 import { makeUnit, type GameState, type Unit } from '../core/combat';
 import { fighterLook } from '../core/render-core';
 import { helmetSvg } from './avatar';
-import { rgba, squadCardLabel, squadCards, squadOrder, squadStripHtml, SQUAD_CLIP_PREFIX } from './squad-strip';
+import {
+  CIVILIAN_CARD,
+  civilianAvatarHtml,
+  rgba,
+  squadCardLabel,
+  squadCards,
+  squadOrder,
+  squadStripHtml,
+  SQUAD_CLIP_PREFIX,
+} from './squad-strip';
+import { makeCivilian } from '../core/mission';
 
 const unit = (id: string, side: 'player' | 'alien', name = id): Unit => makeUnit({ id, side, name, pos: { x: 0, y: 0 } });
 
@@ -104,5 +114,31 @@ describe('squadStripHtml', () => {
       'Іван: загинув'
     );
     expect(rgba('#8ee35b', 0.55)).toBe('rgba(142, 227, 91, 0.55)');
+  });
+});
+
+// п23.6 (ADR-0197; аудит PR #560): цивільні «Порятунку» в смузі загону — картки як у бійців (хід, евакуація),
+// аватар — силует кодом, колір картки — CIVILIAN_CARD, без зброї й кар'єри.
+describe('п23.6: цивільні в смузі загону', () => {
+  it('картка цивільного: силует замість шолома, без іконки зброї; евакуйований — «Евакуйовано»', () => {
+    const c1 = makeCivilian(0);
+    const c2 = makeCivilian(1);
+    const s1 = unit('s1', 'player', 'Іван');
+    const st = state([s1, c1], [c2]);
+    const cards = squadCards(st, squadOrder(st), 'c1');
+    expect(cards.map((c) => [c.id, c.status, c.civilian ?? false, c.weapon ?? null])).toEqual([
+      ['s1', 'ready', false, 'rifle'],
+      ['c1', 'ready', true, null],
+      ['c2', 'evac', true, null],
+    ]);
+    const box = dom(squadStripHtml(cards));
+    const civ = box.querySelector('[data-unit="c1"]')!;
+    expect(civ.querySelector('svg.sq-civ')).not.toBeNull();
+    expect(civ.getAttribute('style')).toContain('--c:' + CIVILIAN_CARD);
+    expect(civ.getAttribute('aria-label')).toBe('Цивільний 1: HP 6/6 · AP 10/10');
+    expect(civ.querySelector('.wpn-icon')).toBeNull();
+    expect(box.querySelector('[data-unit="c2"]')!.getAttribute('aria-label')).toBe('Цивільний 2: евакуйовано');
+    expect(box.querySelector('[data-unit="s1"] svg.sq-civ')).toBeNull();
+    expect(civilianAvatarHtml(32)).toContain('width="32"');
   });
 });

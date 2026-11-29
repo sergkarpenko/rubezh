@@ -179,7 +179,19 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     ui.aimCell = null; // П6.14
     ui.menuId = null; // Т.131: вибір іншого бійця (тап, картка, Q) закриває меню на ворогові
     battle.binfo(
-      u.name + ': HP ' + u.hp + '/' + u.maxHp + ' · AP ' + u.ap + '/' + u.maxAp + '. Клікніть клітинку — рух, або кнопку пострілу.'
+      u.name +
+        ': HP ' +
+        u.hp +
+        '/' +
+        u.maxHp +
+        ' · AP ' +
+        u.ap +
+        '/' +
+        u.maxAp +
+        // п23.6 (аудит PR #561): цивільний без зброї — до синьої клітинки висадки і евакуація
+        (u.civilian === true
+          ? '. Без зброї: ведіть до синьої клітинки висадки й евакуюйте (V).'
+          : '. Клікніть клітинку — рух, або кнопку пострілу.')
     );
     deps.renderAll();
   }
@@ -833,8 +845,9 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       evacRefused(why, sel.ap);
       return;
     }
-    const onField = ui.mission.state.units.filter((u) => u.side === 'player' && u.alive).length;
-    if (onField === 1) deps.confirmLastEvac(sel.name, () => evacuateNow(sel.id));
+    // п23.6 (аудит PR #561): останній — серед бійців; цивільні «Порятунку» бій без бійців не тримають
+    const onField = ui.mission.state.units.filter((u) => u.side === 'player' && u.alive && u.civilian !== true).length;
+    if (sel.civilian !== true && onField === 1) deps.confirmLastEvac(sel.name, () => evacuateNow(sel.id));
     else evacuateNow(sel.id);
   }
 

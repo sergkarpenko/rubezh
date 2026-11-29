@@ -45,7 +45,7 @@ import { geoHotkey, isSpaceForEvent, runTime, type RunMode } from './ui/time-con
 // Т.43: рядок «Наступний крок» (Т.80 — у заголовку «Геосцени») — модуль src/ui/next-step.ts.
 import { nextStep, renderNextStep, showStepTarget, type StepTarget } from './ui/next-step';
 // пR.2 (ADR-0037): бойовище і флоу бою — модуль src/ui/battle.ts.
-import { createBattleUI, type BattleUIState } from './ui/battle';
+import { createBattleUI, evacConfirmText, type BattleUIState } from './ui/battle';
 import { createLoadout } from './ui/loadout';
 // П13.2 (ADR-0066): вертикальний тулбар бойових дій збоку — модуль src/ui/toolbar.ts.
 import { createToolbar } from './ui/toolbar';
@@ -368,12 +368,13 @@ const input = createInput(ui, battle, {
 // Т.71 (ADR-0075, рішення власника 18.11.2026): вікно підтвердження евакуації останнього оперативника на
 // полі — після неї бій закінчиться без премії. Розмітка — як у «Незбережені зміни» (screens.ts).
 function confirmLastEvac(name: string, yes: () => void): void {
+  const mission = ui.mission;
   const box = el('evac-confirm');
   box.innerHTML =
     '<div class="panel screen-dialog"><h2>Евакуювати останнього?</h2><p id="evac-confirm-text"></p>' +
     '<div class="dialog-actions"><button id="btn-evac-yes">Евакуювати</button><button id="btn-evac-no">Скасувати</button></div></div>';
-  el('evac-confirm-text').textContent =
-    name + ' — останній оперативник на полі. Місію буде завершено без премії, зонд Розриву лишиться активним.';
+  // п23.6 (ADR-0197, аудит PR #561): у місії інциденту — наслідок для інциденту, а не для зонда
+  el('evac-confirm-text').textContent = mission === null ? name : evacConfirmText(mission.state, mission.briefing.incident, name);
   box.classList.remove('hidden');
   el('btn-evac-no').focus(); // Т.71 (аудит): фокус у вікні, а не на плитці під ним
   const close = (go: boolean): void => {
@@ -465,6 +466,7 @@ const panels = createPanels({
   renderAll,
   launchMission: (probeId) => openLoadout(() => battle.launch(probeId)), // п20.4: спершу вікно спорядження
   launchGate: () => openLoadout(battle.launchGate), // п18.4: фінал «Брама Розриву»; п20.4 — через вікно спорядження
+  launchIncident: (id) => openLoadout(() => battle.launchIncident(id)), // п23.6 (ADR-0197): місія інциденту — теж через вікно
   drainGeo: () => journalUI.drainGeo(),
   drainEcon: () => journalUI.drainEcon(),
   activeGeoAnim: () => geoAnim.active(),
@@ -631,7 +633,8 @@ function partyTick(): void {
 
   // п18.3 (ADR-0153 п. 13): загроза кампанії; 100 — поразка, гру зупинено, як банкрутство
   // (рішення власника «А. Мінімум»: шкала й екран поразки — п18.5).
-  campaignTick({ geo: p.geo, roster: p.roster, econ: p.econ }, p.campaign);
+  // п23.6 (ADR-0195 п. 7, ADR-0197): сід партії вмикає появу інцидентів районів
+  campaignTick({ geo: p.geo, roster: p.roster, econ: p.econ, seed: p.seed }, p.campaign);
   if (!gameOver && p.campaign.status === 'поразка') {
     gameOver = true;
     journal('✗ Загроза Розриву досягла 100 — партію програно.', 'lose');
@@ -682,6 +685,7 @@ function renderAll(): void {
   panels.renderProbes();
   panels.renderFighter();
   panels.renderRegions(); // п19.4: панель «Регіони» середньої колонки
+  panels.renderIncidents(); // п23.6: панель «Інциденти» над «Районами»
   panels.renderFinances();
   panels.renderRoster();
   researchPanel.render(); // П11.6: панель «Дослідження» (лише геосцена — кнопки вимкнені в бою)

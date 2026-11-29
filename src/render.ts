@@ -65,6 +65,7 @@ import {
   type Anim,
   type GeoIcon,
   type TerrainCell,
+  type UnitFigure,
 } from './core/render-core';
 // П14.5: розмір світу для замикання скан-зони по X (куля; як RADAR_RANGE у geo.ts).
 import { WORLD_W } from './core/geo';
@@ -299,6 +300,7 @@ export interface UnitSpriteView extends UnitSprite {
   breath?: number; // Т.132: «дихання» у спокої, 0..1 (ambient-шар; стискання по висоті від ніг)
   kind?: EnemyKind; // п17.5 (ADR-0152): тип ворога — ряд атласа; без поля — демон
   turret?: boolean; // п18.5 (ADR-0157): турель бази — власний силует кодом замість кадру атласа
+  figure?: UnitFigure; // п23.6 (ADR-0197): цивільний «Порятунку» і якір Розриву — силуети кодом
   aura?: string; // п22.6 (ADR-0188): колір виводку — аура під ногами ворога
   crown?: boolean; // п22.6: чемпіон — вінець кольору виводку над головою
 }
@@ -710,10 +712,80 @@ export function drawTurretSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteVie
   ctx.lineWidth = 1;
 }
 
+// п23.6 (ADR-0197; рішення власника «Кандидати ADR-0192»): цивільний «Порятунку» — силует без зброї
+// кодом до аркуша п23.7: голова, тулуб і ноги в теплому світлі вікон, руки вздовж тіла; без атласа і RNG.
+// Загиблий (hp 0) — сірий, лежить (тулуб поперек клітинки).
+export const CIVILIAN_BODY = '#d8b98a';
+export const CIVILIAN_COAT = '#6f5a7a';
+export function drawCivilianSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
+  const dead = u.hp <= 0;
+  const sq = 1 - BREATH_SCALE * (u.breath ?? 0); // дихання — стискання від ніг, як у бійців
+  const foot = u.cy + 14;
+  ctx.fillStyle = dead ? '#4a4d55' : CIVILIAN_COAT;
+  ctx.strokeStyle = '#0A0A12';
+  ctx.lineWidth = 1;
+  if (dead) {
+    ctx.fillRect(u.cx - 14, u.cy + 6, 22, 7);
+    ctx.beginPath();
+    ctx.arc(u.cx + 12, u.cy + 9, 4, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+  const h = (y: number): number => foot - (foot - y) * sq;
+  ctx.fillRect(u.cx - 4, h(u.cy + 4), 3, foot - h(u.cy + 4)); // ноги
+  ctx.fillRect(u.cx + 1, h(u.cy + 4), 3, foot - h(u.cy + 4));
+  ctx.beginPath(); // тулуб — пальто
+  ctx.moveTo(u.cx - 7, h(u.cy + 5));
+  ctx.lineTo(u.cx - 5, h(u.cy - 9));
+  ctx.lineTo(u.cx + 5, h(u.cy - 9));
+  ctx.lineTo(u.cx + 7, h(u.cy + 5));
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = CIVILIAN_BODY; // голова і кисті
+  ctx.beginPath();
+  ctx.arc(u.cx, h(u.cy - 14), 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillRect(u.cx - 8, h(u.cy + 3), 2, 3);
+  ctx.fillRect(u.cx + 6, h(u.cy + 3), 2, 3);
+}
+
+// п23.6 (ADR-0197): якір Розриву — вир кодом, як портал Брами (ADR-0157), у пурпурі Розриву: еліпс із
+// внутрішнім кільцем і шістьма іскрами; HP-смуга — як у ворогів. Знищений (hp 0) — темний згаслий еліпс.
+export const ANCHOR_COLOR = '#FF2E88';
+export function drawAnchorSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
+  const r = 15;
+  const cy = u.cy - 2;
+  const dead = u.hp <= 0;
+  ctx.fillStyle = dead ? 'rgba(60,40,60,0.5)' : 'rgba(255,46,136,0.22)';
+  ctx.beginPath();
+  ctx.ellipse(u.cx, cy, r, r * 1.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = dead ? '#5a4560' : ANCHOR_COLOR;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  if (dead) {
+    ctx.lineWidth = 1;
+    return;
+  }
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = GATE_COLOR;
+  ctx.beginPath();
+  ctx.ellipse(u.cx, cy, r * 0.55, r * 0.7, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#ffd1e6';
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI) / 3;
+    ctx.fillRect(Math.round(u.cx + Math.cos(a) * r * 1.25) - 1, Math.round(cy + Math.sin(a) * r * 1.4) - 1, 2, 2);
+  }
+}
+
 export function drawSoldierSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
   drawFootRing(ctx, u);
   // П14.2 (ADR-0072): атлас готовий — кадр з нього; інакше матриці ADR-0031.
   if (u.turret === true) drawTurretSprite(ctx, u);
+  else if (u.figure === 'civilian') drawCivilianSprite(ctx, u);
   else if (unitAtlasImg !== null) drawAtlasUnit(ctx, u, 0, unitAtlasImg);
   else drawPixelSprite(ctx, (u.frame ?? 0) === 1 ? SOLDIER_STEP : SOLDIER_STAND, u.cx, u.cy, SPRITE_SCALE);
   if (u.overwatch) drawOverwatchMarker(ctx, u);
@@ -756,7 +828,8 @@ function drawCrown(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
 export function drawAlienSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
   drawAura(ctx, u);
   drawFootRing(ctx, u);
-  if (unitAtlasImg !== null)
+  if (u.figure === 'anchor') drawAnchorSprite(ctx, u);
+  else if (unitAtlasImg !== null)
     drawAtlasUnit(ctx, u, ATLAS_ROW[u.kind ?? 'demon'], unitAtlasImg); // п17.5: ряд за типом
   else drawPixelSprite(ctx, (u.frame ?? 0) === 1 ? ALIEN_STEP : ALIEN_STAND, u.cx, u.cy, SPRITE_SCALE);
   drawCrown(ctx, u);
@@ -827,6 +900,76 @@ export function drawGatePortal(ctx: CanvasRenderingContext2D, g: { cx: number; c
     ctx.fillRect(Math.round(g.cx + Math.cos(a) * r * 1.3) - 1, Math.round(g.cy + Math.sin(a) * r * 1.45) - 1, 2, 2);
   }
   ctx.globalAlpha = 1;
+}
+
+// п23.6 (ADR-0197; рішення власника «Кандидати ADR-0192»): інцидент району на геосцені — ромб-сигнал кодом
+// до аркушів п23.7: «Порятунок» — бурштин з фігуркою, «Якір» — пурпур Розриву з виром; навколо — дуга залишку
+// вікна (share 1 — щойно з'явився, 0 — вікно минає), від верху за годинниковою стрілкою. Без атласа і RNG.
+export const INCIDENT_COLORS = { порятунок: '#FFB454', якір: '#FF2E88' } as const;
+export interface IncidentSprite {
+  cx: number;
+  cy: number;
+  size: number; // сторона клітинки геосцени (GCELL)
+  type: 'порятунок' | 'якір';
+  share: number; // 0..1 — частка вікна, що лишилась
+}
+export function drawIncidentSprite(ctx: CanvasRenderingContext2D, g: IncidentSprite): void {
+  const col = INCIDENT_COLORS[g.type];
+  const d = g.size * 0.3;
+  ctx.fillStyle = 'rgba(10,10,18,0.8)';
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(g.cx, g.cy - d);
+  ctx.lineTo(g.cx + d, g.cy);
+  ctx.lineTo(g.cx, g.cy + d);
+  ctx.lineTo(g.cx - d, g.cy);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = col;
+  ctx.lineWidth = 1;
+  if (g.type === 'порятунок') {
+    ctx.beginPath(); // фігурка: голова і тулуб
+    ctx.arc(g.cx, g.cy - d * 0.32, d * 0.17, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(g.cx - d * 0.17, g.cy - d * 0.1, d * 0.34, d * 0.45);
+  } else {
+    ctx.strokeStyle = col; // вир: два кільця
+    ctx.beginPath();
+    ctx.ellipse(g.cx, g.cy, d * 0.42, d * 0.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(g.cx, g.cy, d * 0.18, d * 0.24, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const share = Math.max(0, Math.min(1, g.share));
+  if (share > 0) {
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(g.cx, g.cy, d + 4, -Math.PI / 2, -Math.PI / 2 + share * Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.lineWidth = 1;
+}
+
+// п23.6 (ADR-0197): сенсор ангара — пунктирна рамка Чебишева SENSOR_RANGE навколо ангара з перехоплювачем,
+// як рамка радара вузла, тьмяніша; по вертикалі — у межах канви.
+export const SENSOR_FRAME = 'rgba(0,229,255,0.16)';
+export function drawSensorFrame(
+  ctx: CanvasRenderingContext2D,
+  at: { x: number; y: number },
+  range: number,
+  cell: number,
+  ch: number
+): void {
+  ctx.setLineDash([3, 4]);
+  ctx.strokeStyle = SENSOR_FRAME;
+  const y0 = Math.max(0, (at.y - range) * cell);
+  const y1 = Math.min(ch, (at.y + range + 1) * cell);
+  ctx.strokeRect((at.x - range) * cell, y0, (2 * range + 1) * cell, y1 - y0);
+  ctx.setLineDash([]);
 }
 
 export function drawFighterSprite(ctx: CanvasRenderingContext2D, f: FighterSprite): void {
@@ -1587,6 +1730,7 @@ export function drawAnimFrame(
         overwatch: a.overwatch,
         ring: unitRing(a.side, a.unitId, a.enemyKind),
         kind: a.enemyKind, // п17.5: ряд атласа за типом
+        figure: a.figure, // п23.6: цивільний — свій силует і в русі
         flip: dir !== 0 && dir !== (a.side === 'player' ? 1 : -1),
       });
       ctx.globalAlpha = 1;
@@ -1613,6 +1757,7 @@ export function drawAnimFrame(
       overwatch: a.overwatch,
       ring: unitRing(a.side, a.unitId, a.enemyKind), // Т.129: кільце їде разом із бійцем
       kind: a.enemyKind, // п17.5: ряд атласа за типом
+      figure: a.figure, // п23.6: цивільний — свій силует і в русі
       frame,
       step: frame === 1 ? 2 : 1, // П14.3: двокадрова ходьба — walk1/walk2 (фолбек — frame)
       flip: dir !== 0 && dir !== native,
@@ -1731,6 +1876,7 @@ export function drawAnimFrame(
       pose: 'death',
       kind: a.enemyKind, // п17.5: кадр смерті свого типу
       turret: a.turret, // п18.5 (аудит PR #516): турель розчиняється своїм силуетом
+      figure: a.figure, // п23.6: цивільний і якір — своїм силуетом
     });
     ctx.globalAlpha = 1;
     return;
@@ -1760,6 +1906,7 @@ export function drawAnimFrame(
       pose: 'death', // П14.2 (ADR-0072): кадр смерті з атласа; фолбек — матриця
       kind: a.enemyKind, // п17.5: кадр смерті свого типу
       turret: a.turret, // п18.5 (аудит PR #516): турель розчиняється своїм силуетом
+      figure: a.figure, // п23.6: цивільний і якір — своїм силуетом
     });
     ctx.restore();
     if (t > 0) {

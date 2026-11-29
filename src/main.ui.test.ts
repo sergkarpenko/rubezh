@@ -3311,8 +3311,11 @@ describePage('Т.99: зупинки «До події» на сторінці і
     btn('btn-save-1').click();
     return localStorage.getItem('rubezh.save.1')!;
   };
+  // п23.6 (ADR-0197): сід 42 дає інцидент на межі 2-ї доби — він сам зупиняє обидві кнопки; ці тести міряють
+  // інші зупинки, тож партія сейва — з сідом 43 (без інцидентів на 2–4-ту доби; зонди — з rngState сейва)
   const load = (base: string, edit?: (s: S) => void): void => {
-    const save = JSON.parse(base) as { state: S };
+    const save = JSON.parse(base) as { seed: number; state: S };
+    save.seed = 43;
     edit?.(save.state);
     localStorage.setItem('rubezh.save.1', JSON.stringify(save));
     btn('btn-load-1').click();
@@ -3547,6 +3550,7 @@ describePage('Т.128: «Збереження» — вікно з «Меню» (A
     const heads = [...document.querySelectorAll('#mid section.panel h2, #status section.panel h2, #save-dialog h2')];
     expect(heads.map((h) => h.textContent)).toEqual([
       'Мета кампанії',
+      'Інциденти', // п23.6 (ADR-0197): над «Районами», без інцидентів схована
       'Райони', // п19.4: середня колонка; п21.2 — «Райони»
       'Перехоплювачі',
       'Сенсорна сітка',
@@ -3887,5 +3891,48 @@ describePage('Т.218: сценарій для перевірки зі старт
     btn('btn-tick').click();
     expect($('battle-panel').classList.contains('hidden')).toBe(false);
     expect(JSON.stringify(Object.fromEntries(Object.entries(localStorage)))).toBe(before);
+  });
+});
+
+// п23.6 (ADR-0197; рішення власника «Панель у середній колонці», «Так, ці тексти»): інцидент району на сторінці —
+// поява з сідом партії (partyTick), панель «Інциденти», запуск через вікно спорядження, бій, завершення
+// за briefing.incident (completeIncident, премія за інцидент), рядки журналу; «До події» зупиняється на появі.
+describePage('п23.6: інцидент району — від появи до результату', () => {
+  it('сід 42: інцидент на межі 2-ї доби зупиняє «До події» — панель, «▶ Запустити місію», авто-бій, результат і журнал', async () => {
+    startParty('42');
+    expect($('incidents-panel').classList.contains('hidden')).toBe(true);
+    for (let i = 0; i < 6 && !$('clock').textContent!.startsWith('Д2'); i++) btn('btn-event').click();
+    expect($('clock').textContent).toBe('Д2 00:00'); // зупинка — поява інциденту на межі доби
+    const log = (): string => $('log').textContent ?? '';
+    expect(log()).toContain('⚠ Інцидент у районі «Порт»: якір Розриву — 12 год');
+    expect($('incidents-panel').classList.contains('hidden')).toBe(false);
+    expect($('incidents').textContent).toBe('Якір Розриву · «Порт»вікно 12 год · премія 140▶ Запустити місію');
+    // аудит PR #561: збереження і завантаження з активним інцидентом — панель і кнопка ті самі
+    btn('btn-menu').click();
+    btn('btn-menu-save').click();
+    btn('btn-save-1').click();
+    btn('btn-save-close').click();
+    btn('btn-tick').click();
+    expect($('incidents').textContent).toContain('вікно 11.5 год');
+    btn('btn-menu').click();
+    btn('btn-menu-save').click();
+    btn('btn-load-1').click();
+    expect($('clock').textContent).toBe('Д2 00:00');
+    expect($('incidents').textContent).toBe('Якір Розриву · «Порт»вікно 12 год · премія 140▶ Запустити місію');
+    btn('btn-incident-incident1').click();
+    expect($('battle-panel').classList.contains('hidden')).toBe(true); // спершу вікно спорядження
+    deploy();
+    expect($('bctx-kind').textContent).toBe('якір Розриву');
+    expect(log()).toContain('▶ Місія: загін висаджено на інцидент у районі «Порт» — якір Розриву');
+    const money = $('money').textContent;
+    await runAutoBattle();
+    expect($('bresult').textContent).toContain('ІНЦИДЕНТ ПРОВАЛЕНО ✗ — довіра району −15');
+    expect($('bresult').textContent).toMatch(/Демонів знищено1 з 3/);
+    closeBattle();
+    expect($('incidents-panel').classList.contains('hidden')).toBe(true);
+    expect(log()).toContain('Інцидент у «Порт» провалено ✗');
+    expect($('money').textContent).toBe(money); // програно — премії немає
+    btn('btn-tick').click(); // довіра — з campaignTick наступного тіку
+    expect(log()).toMatch(/▼ Довіра «Порт» −15 → \d+: інцидент провалено/);
   });
 });

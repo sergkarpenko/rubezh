@@ -7,10 +7,20 @@
 // автоматично; кнопка «?» у топбарі — будь-коли. Ядро src/core не
 // змінюється (ADR-0002) — модуль лише імпортує його константи.
 
-import { DAILY_ALLOWANCE, HIRE_PRICE, MISSION_BONUS } from '../core/economy';
+import { DAILY_ALLOWANCE, HIRE_PRICE, MISSION_BONUS, incidentBonus } from '../core/economy';
 import { COVER_MULT, EVAC_AP_COST, STIM_AP_BONUS } from '../core/combat';
 import { FIGHTER_REPAIR_COST, MAX_FIGHTERS } from '../core/intercept';
-import { TRUST_MISSION_WON, TRUST_PROBE_LEFT_DETECTED, TRUST_PROBE_LEFT_UNDETECTED } from '../core/regions';
+import {
+  TRUST_BONUS_MIN,
+  TRUST_INCIDENT_LOST,
+  TRUST_INCIDENT_WON,
+  TRUST_MISSION_WON,
+  TRUST_PROBE_LEFT_DETECTED,
+  TRUST_PROBE_LEFT_UNDETECTED,
+} from '../core/regions';
+import { INCIDENT_WINDOW_MINUTES } from '../core/incidents';
+import { SENSOR_RANGE } from '../core/geo';
+import { BONUS_TEXT } from './regions-panel';
 import { INTERCEPTOR_COST, WORKSHOP_CATALOG } from '../core/workshop';
 import {
   ASSAULT_THRESHOLDS,
@@ -38,7 +48,7 @@ import { ENEMY_KINDS } from '../core/enemies';
 import { RANK_NAMES } from '../core/career';
 import { BOILER_TICKS_CUT, MECHANIC_TICKS_CUT, MODULES } from '../core/base';
 import { CHAMPION_BROOD_MULT, CHAMPION_CHANCE, CHAMPION_HP_MULT, CHAMPION_THREAT, ENEMY_BROODS } from '../core/broods';
-import { EXTRA_ENEMY_FROM } from '../core/mission';
+import { ANCHOR_ARMOR, ANCHOR_EVERY, ANCHOR_HP, ANCHOR_MAX, CIVILIANS, EXTRA_ENEMY_FROM, RESCUE_NEED } from '../core/mission';
 import { el } from './dom';
 
 // Залежності від шару застосунку (main.ts): стан слотів і сховища від панелі
@@ -76,6 +86,7 @@ function helpHtml(): string {
     '<div class="help-head"><h2>Як грати</h2><div class="help-tabs" role="tablist">' +
     '<button type="button" id="btn-help-tab-basics" role="tab" aria-selected="true" aria-controls="help-basics">Основи</button>' +
     '<button type="button" id="btn-help-tab-growth" role="tab" aria-selected="false" aria-controls="help-growth">Розвиток</button>' +
+    '<button type="button" id="btn-help-tab-city" role="tab" aria-selected="false" aria-controls="help-city">Місто</button>' +
     '</div></div>' +
     '<div class="help-cols" id="help-basics" role="tabpanel">' +
     '<div><h3>Легенда</h3><ul>' +
@@ -191,6 +202,7 @@ function helpHtml(): string {
     '</ul></div>' +
     '</div>' +
     growthHtml() +
+    cityHtml() +
     // П10.2: версія гри — константа __APP_VERSION__ зі зборки (vite define з
     // package.json, vite.config.ts); число не дублюється у тексті (урок П9.1).
     '<p class="help-version">Версія ' +
@@ -283,6 +295,58 @@ function growthHtml(): string {
   );
 }
 
+// п23.6 (ADR-0197): вкладка «Місто» — рядки Фази 23 (інциденти, «Порятунок», «Якір», бонуси районів, сенсор
+// ангара, мапи районів і вода); окремою вкладкою — «Основи» і «Розвиток» уже на межі гейта висоти 1024 × 768.
+// Числа — з констант ядра (урок П9.1).
+function cityHtml(): string {
+  return (
+    '<div class="help-cols hidden" id="help-city" role="tabpanel">' +
+    '<div><h3>Інциденти</h3><ul>' +
+    '<li><b>Інцидент</b> — подія району, видна без радара (ромб на мапі, панель «Інциденти»): з’являється на межі доби, вікно ' +
+    INCIDENT_WINDOW_MINUTES / 60 +
+    ' год. Розв’язаний — довіра району +' +
+    TRUST_INCIDENT_WON +
+    ' і премія ' +
+    incidentBonus() +
+    ' кр.; провалений, пропущений чи покинутий евакуацією — −' +
+    -TRUST_INCIDENT_LOST +
+    '.</li>' +
+    '<li><b>Порятунок цивільних</b>: ' +
+    CIVILIANS +
+    ' цивільних без зброї в дальньому куті — ведіть їх, як бійців, до синьої клітинки висадки і евакуюйте (V); врятуйте хоча б ' +
+    RESCUE_NEED +
+    '.</li>' +
+    '<li><b>Якір Розриву</b>: нерухомий, не стріляє, HP ' +
+    ANCHOR_HP +
+    ', броня ' +
+    ANCHOR_ARMOR +
+    '; кожні ' +
+    ANCHOR_EVERY +
+    ' ходи демонів кличе демона (до ' +
+    ANCHOR_MAX +
+    ' за бій). Знищено якір — перемога, навіть якщо демони лишились.</li>' +
+    '</ul></div>' +
+    '<div><h3>Райони</h3><ul>' +
+    '<li><b>Бонус довіри</b> (★ у «Районах») — від ' +
+    TRUST_BONUS_MIN +
+    ': Порт — ' +
+    BONUS_TEXT.west +
+    ', Шпилі — ' +
+    BONUS_TEXT.north +
+    ', Промзона — ' +
+    BONUS_TEXT.east +
+    ', Нетрі — ' +
+    BONUS_TEXT.south +
+    '.</li>' +
+    '<li><b>Сенсор ангара</b>: ангар з перехоплювачем бачить зонди на ' +
+    SENSOR_RANGE +
+    ' клітинки довкола (пунктирна рамка); ангар «Шпилів» — сам вузол.</li>' +
+    '<li><b>Мапи місій</b> — за районом: Порт — контейнери й вода, Шпилі — колони й лави, Промзона — цехи й труби, Нетрі — провулки. Воду не пройти, але стріляти над нею можна.</li>' +
+    '</ul></div>' +
+    '</div>'
+  );
+}
+
 export function createHelp(deps: HelpDeps): Help {
   const screen = el('help-screen');
   screen.innerHTML = helpHtml();
@@ -302,6 +366,7 @@ export function createHelp(deps: HelpDeps): Help {
   const tabs: [string, string][] = [
     ['btn-help-tab-basics', 'help-basics'],
     ['btn-help-tab-growth', 'help-growth'],
+    ['btn-help-tab-city', 'help-city'], // п23.6
   ];
   function showTab(id: string): void {
     for (const [btn, pane] of tabs) {

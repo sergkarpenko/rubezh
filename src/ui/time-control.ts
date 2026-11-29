@@ -10,14 +10,16 @@ import type { Party } from '../core/save';
 // Найдовший прогін однієї кнопки: 1 доба = 48 тіків по 30 хв.
 export const MAX_RUN_TICKS = 48;
 
-// «event» — кнопка «До події» (усі сім подій); «day» — «+1 доба» (зонди і штурм вузла, п18.5).
+// «event» — кнопка «До події» (усі вісім подій); «day» — «+1 доба» (зонди, штурм вузла — п18.5, новий інцидент — п23.6).
 export type RunMode = 'event' | 'day';
 
-export type StopEvent = 'probe_detected' | 'probe_landed' | 'project_completed' | 'produced' | 'recovered' | 'repair_done' | 'assault';
+export type StopEvent =
+  'probe_detected' | 'probe_landed' | 'project_completed' | 'produced' | 'recovered' | 'repair_done' | 'assault' | 'incident';
 
 // п18.5 (ADR-0157; рішення власника «А. Два вікна + зупинка»): штурм вузла і програний штурм
 // (без боєготових бою немає — лише рядок журналу) зупиняють обидві кнопки.
-const DAY_STOPS: ReadonlySet<StopEvent> = new Set<StopEvent>(['probe_detected', 'probe_landed', 'assault']);
+// п23.6 (ADR-0197): новий інцидент району (вікно 12 год) зупиняє обидві кнопки, як виявлений зонд.
+const DAY_STOPS: ReadonlySet<StopEvent> = new Set<StopEvent>(['probe_detected', 'probe_landed', 'assault', 'incident']);
 
 // Відбиток стану перед тіком: довжини журналів і перелік поранених.
 export interface TickSnapshot {
@@ -48,6 +50,7 @@ export function stopEvents(party: Party, before: TickSnapshot): StopEvent[] {
       if (party.geo.probes.some((u) => u.id === e.probeId && u.detected)) out.push('probe_landed');
     } else if (e.type === 'fighter_repair_done') out.push('repair_done');
     else if (e.type === 'base_assault' || e.type === 'assault_lost') out.push('assault');
+    else if (e.type === 'incident_spawned') out.push('incident');
   }
   if (party.research.log.slice(before.researchLog).some((e) => e.type === 'project_completed')) out.push('project_completed');
   // п19.6 (рішення власника «А. Додати тут»): готовий перехоплювач — та сама зупинка «Кузні», що й предмет

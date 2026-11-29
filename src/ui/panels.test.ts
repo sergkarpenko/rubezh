@@ -87,6 +87,7 @@ function makeFixture(over: Partial<PanelsDeps> = {}): Fixture {
     renderAll: vi.fn(),
     launchMission: vi.fn(),
     launchGate: vi.fn(),
+    launchIncident: vi.fn(),
     drainGeo: vi.fn(),
     drainEcon: vi.fn(),
     activeGeoAnim: () => null,

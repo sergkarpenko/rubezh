@@ -13,7 +13,16 @@ import { awaitingBranch, rankOf, SERGEANT_RANK } from '../core/career';
 import { campaignTick } from '../core/campaign';
 import { COVER_SHIELD_COLOR, initPixelSprites, initUnitAtlas } from '../render';
 import { ALIEN_RING, RING_DY, RING_RX, fighterLook, makeDeathAnim, makeMoveAnim, makeTracerAnim } from '../core/render-core';
-import { createBattleUI, validFireTargets, validHealTargets, type BattleDeps, type BattleUIState } from './battle';
+import {
+  battleDemons,
+  evacConfirmText,
+  createBattleUI,
+  incidentBanner,
+  validFireTargets,
+  validHealTargets,
+  type BattleDeps,
+  type BattleUIState,
+} from './battle';
 import { createToolbar } from './toolbar';
 import { MACHINE_GUN, SHOTGUN, SNIPER_RIFLE } from '../core/weapons';
 
@@ -1370,5 +1379,118 @@ describe('Т.44: зона ходу вибраного оперативника �
     expect(zone(render(f))).toContain('7,5');
     (g.map.blocked as Set<string>).delete('6,5'); // стіни немає — демона видно, клітинка зайнята
     expect(zone(render(f))).not.toContain('7,5');
+  });
+});
+
+// п23.6 (ADR-0197; кандидати 227 в, 228 а): місія інциденту в шарі застосунку — запуск з активного інциденту,
+// підпис бою за типом, завершення за briefing.incident (completeIncident; премія за інцидент лише за перемогу;
+// зонд не чіпається), банер (рішення власника «Так, ці тексти»), «демонів» у картці — без якоря.
+describe('п23.6: місія інциденту — запуск і завершення', () => {
+  const withIncident = (type: 'порятунок' | 'якір'): Fixture => {
+    const f = makeFixture();
+    f.party.campaign.incidents.list = [{ id: 'incident1', type, region: 'south', pos: { x: 8, y: 7 }, spawnedAt: 0, expiresAt: 720 }];
+    f.party.campaign.incidents.nextId = 2;
+    return f;
+  };
+  const text = (): string => document.getElementById('bresult')!.textContent ?? '';
+
+  it('банери і «демони» без якоря', () => {
+    expect(incidentBanner('порятунок', 'перемога')).toBe('ЦИВІЛЬНИХ ВРЯТОВАНО ✓');
+    expect(incidentBanner('якір', 'перемога')).toBe('ЯКІР ЗНИЩЕНО ✓');
+    expect(incidentBanner('якір', 'поразка')).toBe('ІНЦИДЕНТ ПРОВАЛЕНО ✗ — довіра району −15');
+    expect(incidentBanner('порятунок', 'евакуйовано')).toBe('ЗАГІН ЕВАКУЙОВАНО — інцидент пропущено');
+    const f = withIncident('якір');
+    f.battle.launchIncident('incident1');
+    const st = f.ui.mission!.state;
+    expect(st.units.some((u) => u.anchor === true)).toBe(true);
+    expect(battleDemons(st).some((u) => u.anchor === true)).toBe(false);
+    expect(battleDemons(st).length).toBe(f.ui.mission!.briefing.aliens);
+  });
+
+  it('«Якір»: перемога — інцидент зник, incident_won, премія 140, банер; підпис бою і рядок запуску', () => {
+    const f = withIncident('якір');
+    f.battle.launchIncident('incident1');
+    expect(f.ui.mission!.briefing.incident).toBe('якір');
+    expect(vi.mocked(f.deps.journal).mock.calls.map((c) => c[0])).toContain(
+      '▶ Місія: загін висаджено на інцидент у районі «Нетрі» — якір Розриву'
+    );
+    f.battle.renderBattle();
+    expect(document.getElementById('bctx-kind')!.textContent).toBe('якір Розриву');
+    const probes = JSON.stringify(f.party.geo.probes);
+    const money = f.party.econ.money;
+    f.ui.mission!.state.units.find((u) => u.anchor === true)!.alive = false;
+    f.battle.finish('перемога');
+    expect(f.party.campaign.incidents.list).toEqual([]);
+    expect(f.party.geo.log.at(-1)).toMatchObject({ type: 'incident_won', incidentId: 'incident1', region: 'south' });
+    expect(f.party.econ.money).toBe(money + 140);
+    expect(f.party.econ.log.at(-1)).toEqual({ type: 'incident_bonus', amount: 140 });
+    expect(JSON.stringify(f.party.geo.probes)).toBe(probes);
+    expect(text()).toContain('ЯКІР ЗНИЩЕНО ✓');
+    expect(text()).toMatch(/Демонів знищено\s*0 з 3/);
+    expect(text()).toMatch(/Премія\s*\+140 кр\./);
+  });
+
+  it('«Порятунок»: поразка — incident_lost, без премії, живі бійці — уцілілі; евакуація — incident_missed', () => {
+    const f = withIncident('порятунок');
+    f.battle.launchIncident('incident1');
+    expect(f.ui.mission!.state.units.filter((u) => u.civilian === true).length).toBe(2);
+    const money = f.party.econ.money;
+    const squad = f.party.roster.soldiers.length;
+    for (const u of f.ui.mission!.state.units) if (u.civilian === true) u.alive = false;
+    f.battle.finish('поразка');
+    expect(f.party.geo.log.at(-1)).toMatchObject({ type: 'incident_lost', incidentId: 'incident1' });
+    expect(f.party.econ.money).toBe(money);
+    expect(f.party.roster.soldiers.length).toBe(squad);
+    expect(text()).toContain('ІНЦИДЕНТ ПРОВАЛЕНО ✗ — довіра району −15');
+    expect(text()).toMatch(/Премія\s*немає/);
+    const g = withIncident('порятунок');
+    g.battle.launchIncident('incident1');
+    g.battle.finish('евакуйовано');
+    expect(g.party.geo.log.at(-1)).toMatchObject({ type: 'incident_missed', evacuated: true });
+    expect(text()).toContain('ЗАГІН ЕВАКУЙОВАНО — інцидент пропущено');
+  });
+
+  it('невідомий інцидент — бою немає', () => {
+    const f = withIncident('якір');
+    f.battle.launchIncident('incident9');
+    expect(f.ui.mission).toBeNull();
+  });
+});
+
+describe('п23.6 (аудит PR #561): вікно «Евакуювати останнього?» і плитка «Дозор» цивільного', () => {
+  it('текст вікна — за місією: зонд як з Т.71; «Якір» і «Порятунок» без врятованих — пропущено; з врятованим — розв’язано', () => {
+    const f = makeFixture();
+    f.party.campaign.incidents.list = [
+      { id: 'incident1', type: 'порятунок', region: 'south', pos: { x: 8, y: 7 }, spawnedAt: 0, expiresAt: 720 },
+    ];
+    f.battle.launchIncident('incident1');
+    const st = f.ui.mission!.state;
+    expect(evacConfirmText(st, undefined, 'Гарт')).toBe(
+      'Гарт — останній оперативник на полі. Місію буде завершено без премії, зонд Розриву лишиться активним.'
+    );
+    expect(evacConfirmText(st, 'порятунок', 'Гарт')).toBe(
+      'Гарт — останній оперативник на полі. Місію буде завершено: інцидент пропущено, довіра району −15.'
+    );
+    expect(evacConfirmText(st, 'якір', 'Олена')).toBe(
+      'Олена — останній оперативник на полі. Місію буде завершено: інцидент пропущено, довіра району −15.'
+    );
+    st.evacuated = [st.units.find((u) => u.civilian === true)!];
+    expect(evacConfirmText(st, 'порятунок', 'Гарт')).toContain('цивільних врятовано — інцидент розв’язано.');
+  });
+
+  it('«Дозор» для цивільного вимкнена з причиною «цивільний»; для бійця — як раніше', () => {
+    const f = makeFixture();
+    f.party.campaign.incidents.list = [
+      { id: 'incident1', type: 'порятунок', region: 'south', pos: { x: 8, y: 7 }, spawnedAt: 0, expiresAt: 720 },
+    ];
+    f.battle.launchIncident('incident1');
+    f.ui.selectedId = 'c1';
+    f.battle.renderBattle();
+    const ow = document.getElementById('btn-ow') as HTMLButtonElement;
+    expect(ow.disabled).toBe(true);
+    expect(ow.title).toContain('— цивільний без зброї');
+    f.ui.selectedId = f.ui.mission!.state.units.find((u) => u.side === 'player' && u.civilian !== true)!.id;
+    f.battle.renderBattle();
+    expect(ow.disabled).toBe(false);
   });
 });

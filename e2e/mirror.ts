@@ -34,6 +34,7 @@ import { campaignTick, type DifficultyPreset } from '../src/core/campaign';
 import { advanceTime, detectedProbes, geoClock, missionTargets, type Probe } from '../src/core/geo';
 import { hangarSensors } from '../src/core/intercept';
 import { findPath, pathApCost, sideVisibleCells } from '../src/core/map';
+import { completeIncident } from '../src/core/incidents';
 import { completeMission, createMission, missionOutcome, type Mission, type MissionOutcome } from '../src/core/mission';
 import { awardTrophies, radarRange, squadSize } from '../src/core/research';
 import { createParty, type Party } from '../src/core/save';
@@ -98,16 +99,17 @@ export class CoreMirror {
         hangarSensors(this.party.intercept, this.party.geo)
       );
       hospitalTick(this.party.roster);
-      // п18.3: загроза кампанії — склад ворогів місії (як кінець partyTick у main.ts)
-      campaignTick({ geo: this.party.geo, roster: this.party.roster, econ: this.party.econ }, this.party.campaign);
+      // п18.3: загроза кампанії — склад ворогів місії (як кінець partyTick у main.ts);
+      // п23.6 (ADR-0197): сід партії — поява інцидентів районів, як у partyTick
+      campaignTick({ geo: this.party.geo, roster: this.party.roster, econ: this.party.econ, seed: this.party.seed }, this.party.campaign);
     }
   }
 
   // Т.43: кнопки «+1 доба» і «До події» зупиняються на подіях. Правило записане
   // тут окремо від src/ui/time-control.ts — дзеркало лишається незалежним
-  // оракулом. Дзеркало веде лише геосцену і лікарню, тож із шести подій тут
-  // можливі три: зонд виявлено, виявлений зонд приземлився, оперативник одужав
-  // (наука, «Кузня» і ремонт у сценарії не запускаються). Технічних зупинок UI
+  // оракулом. Дзеркало веде лише геосцену і лікарню, тож із восьми подій тут
+  // можливі чотири: зонд виявлено, виявлений зонд приземлився, новий інцидент району
+  // (п23.6), оперативник одужав (наука, «Кузня» і ремонт у сценарії не запускаються). Технічних зупинок UI
   // (повітряний бій, банкрутство, завершення кампанії) дзеркало не моделює, а
   // одужання рахує без перевірки, що оперативник лишився в ростері: сценарій до
   // цих станів не доходить. Повертає число тіків.
@@ -117,10 +119,14 @@ export class CoreMirror {
       const seen = geo.log.length;
       const wounded = Object.keys(this.party.roster.hospital);
       this.tick();
+      // п23.6 (ADR-0197): новий інцидент району зупиняє обидві кнопки, як виявлений зонд
       const probe = geo.log
         .slice(seen)
         .some(
-          (e) => e.type === 'probe_detected' || (e.type === 'probe_landed' && geo.probes.some((u) => u.id === e.probeId && u.detected))
+          (e) =>
+            e.type === 'probe_detected' ||
+            e.type === 'incident_spawned' ||
+            (e.type === 'probe_landed' && geo.probes.some((u) => u.id === e.probeId && u.detected))
         );
       const recovered = wounded.some((id) => this.party.roster.hospital[id] === undefined);
       if (probe || (stopOnRecovery && recovered)) return done;
@@ -410,7 +416,10 @@ export class CoreMirror {
     const outcome = this.outcome();
     if (mission === null || outcome === 'триває') throw new Error('Дзеркало: бій ще триває');
     const aftermath = applyMissionResult(this.party.roster, mission.state);
-    completeMission(this.party.geo, mission.briefing.probeId, outcome);
+    // п23.6 (ADR-0197): місія інциденту — completeIncident, як finish у battle.ts (сценарій її не запускає)
+    if (mission.briefing.incident !== undefined)
+      completeIncident(this.party.campaign.incidents, this.party.geo.log, mission.briefing.probeId, outcome, this.party.geo.minute);
+    else completeMission(this.party.geo, mission.briefing.probeId, outcome);
     awardTrophies(this.party.research, mission.state, outcome); // п18.2: дзеркало finish у battle.ts
     this.mission = null;
     if (outcome === 'перемога') {

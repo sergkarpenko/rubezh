@@ -9,7 +9,7 @@ import { FIGHTER_MAX_HP, addFighter, fighterInBattle, startIntercept } from '../
 import { REGION_IDS, REGION_NAMES, REGION_OF, type RegionId } from '../core/regions';
 import { createParty, type Party } from '../core/save';
 import { INTERCEPTOR_COST } from '../core/workshop';
-import { initPixelSprites } from '../render';
+import { INCIDENT_COLORS, SENSOR_FRAME, initPixelSprites } from '../render';
 import { activeFighter, createPanels, fighterBtnId, gunModuleReady, nearestReady, type PanelsDeps } from './panels';
 import { BONUS_TEXT, drawRegionsLayer, fightersIn, OUT_WORD, regionRect, regionShare, renderRegions, trustColor } from './regions-panel';
 import { createWorkshopPanel } from './workshop-panel';
@@ -57,6 +57,7 @@ function makeFixture(party: Party, over: Partial<PanelsDeps> = {}) {
     renderAll: vi.fn(),
     launchMission: vi.fn(),
     launchGate: vi.fn(),
+    launchIncident: vi.fn(),
     drainGeo: vi.fn(),
     drainEcon: vi.fn(),
     activeGeoAnim: () => null,
@@ -444,6 +445,32 @@ describe('п19.4: «Регіони» і шар мапи', () => {
     party.intercept.fighters[1]!.region = 'north';
     party.intercept.fighters[2]!.region = 'north';
     expect(draws()).toEqual(one); // в ангарі вузла — у спрайті вузла
+  });
+
+  it('renderGeo (п23.6, ADR-0197): рамка сенсора — навколо ангара з перехоплювачем, крім «Шпилів» (вузол)', () => {
+    const party = createParty(42);
+    const f = makeFixture(party);
+    const frames = (): string[] => {
+      ops.length = 0;
+      f.panels.renderGeo();
+      const i = ops.indexOf('strokeStyle=' + SENSOR_FRAME);
+      return ops.filter((o, k) => o.startsWith('strokeRect(') && k > i && i >= 0);
+    };
+    expect(frames()).toEqual([]); // перехоплювач у вузлі — сенсора немає
+    addFighter(party.intercept, party.geo, 'south'); // Нетрі (8, 7): рамка 5 × 5, по вертикалі — до краю канви
+    expect(frames()[0]).toBe('strokeRect(288,240,240,192)');
+    addFighter(party.intercept, party.geo, 'west'); // Порт (2, 4)
+    expect(frames().slice(0, 2)).toEqual(['strokeRect(0,96,240,240)', 'strokeRect(288,240,240,192)']);
+  });
+
+  it('renderGeo (п23.6): значок інциденту — у клітинці інциденту, під зондами', () => {
+    const party = createParty(42);
+    const f = makeFixture(party);
+    party.campaign.incidents.list = [{ id: 'incident1', type: 'якір', region: 'east', pos: { x: 12, y: 2 }, spawnedAt: 0, expiresAt: 720 }];
+    ops.length = 0;
+    f.panels.renderGeo();
+    expect(ops).toContain('strokeStyle=' + INCIDENT_COLORS.якір);
+    expect(ops).toContain('moveTo(600,' + (120 - 48 * 0.3) + ')');
   });
 });
 
