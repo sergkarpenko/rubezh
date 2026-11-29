@@ -2358,9 +2358,11 @@ describePage('Т.98: гарячі клавіші геосцени D / T / N', ()
     );
     expect(btn('next-step').title).toBe('Показати кнопку дії (N)');
     btn('btn-help').click();
-    expect($('help-screen').textContent).toContain('«+1 тік (30 хв)» (T)');
-    expect($('help-screen').textContent).toContain('«+1 доба» (D)');
-    expect($('help-screen').textContent).toContain('Esc — скасувати · N — «Наступний крок».');
+    // п24.6 (ADR-0205): клавіші часу і N — у «Час і старт» «Основ», Esc — у вкладці «Бій»
+    expect($('help-screen').textContent).toContain('T — «+1 тік (30 хв)»');
+    expect($('help-screen').textContent).toContain('D — «+1 доба»');
+    expect($('help-screen').textContent).toContain('«Наступний крок» (N)');
+    expect($('help-screen').textContent).toContain('Esc скасувати');
     btn('btn-help-close').click();
   });
 
