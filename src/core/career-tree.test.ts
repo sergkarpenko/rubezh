@@ -236,7 +236,7 @@ describe('п22.2: сейв v5 (ADR-0182 п. 8, EARS 7)', () => {
     chooseBranch(r, s.id, 'tactician');
     const json = serializeParty(p, 'T');
     expect(JSON.parse(json).version).toBe(SAVE_VERSION);
-    expect(SAVE_VERSION).toBe(5);
+    expect(SAVE_VERSION).toBe(6); // п23.4: v6 — інциденти, гілки — ті самі
     const q = deserializeParty(json);
     expect(q.roster.careers[s.id].branches).toEqual({ sergeant: 'plating', veteran: 'tactician' });
     expect([q.roster.soldiers[0].armor, q.roster.soldiers[0].maxAp]).toEqual([1, 11]);
@@ -254,7 +254,7 @@ describe('п22.2: сейв v5 (ADR-0182 п. 8, EARS 7)', () => {
     const q = deserializeParty(JSON.stringify(v4));
     expect(q.roster.careers.s1.branches).toBeUndefined();
     expect(awaitingBranch(q.roster.careers.s1)).toBe('sergeant');
-    expect(JSON.parse(serializeParty(q, 'T')).version).toBe(5);
+    expect(JSON.parse(serializeParty(q, 'T')).version).toBe(SAVE_VERSION);
     v4.state.roster.careers.s1.branches = { sergeant: 'surgeon' };
     expect(() => deserializeParty(JSON.stringify(v4))).toThrow("Пошкоджені дані збереження: кар'єри оперативників");
   });

@@ -23,6 +23,9 @@ export const TRUST_TOTAL_MAX = TRUST_MAX * REGION_IDS.length; // Σ довір �
 export const TRUST_PROBE_LEFT_DETECTED = -30; // виявлений зонд відлетів без бою
 export const TRUST_PROBE_LEFT_UNDETECTED = -15; // невиявлений зонд відлетів без бою
 export const TRUST_MISSION_WON = 10; // виграна місія в регіоні
+// п23.4 (ADR-0192 п. 12, кандидати): інцидент виграно / програно чи пропущено (і евакуація загону).
+export const TRUST_INCIDENT_WON = 10;
+export const TRUST_INCIDENT_LOST = -15;
 
 // п23.2 (ADR-0192 п. 10, ADR-0193): бонус високої довіри району — поки довіра ≥ TRUST_BONUS_MIN і район
 // не вийшов. Числа — кандидати (перемір probe — п23.8); відсотки цілі — без похибки дробів у double.
@@ -100,12 +103,15 @@ export function probeLastPos(log: GeoEvent[], i: number, probeId: string): Vec2 
 export interface TrustChange {
   region: RegionId;
   delta: number; // кандидат до меж 0..100
-  reason: 'probe_left' | 'mission_won';
+  reason: 'probe_left' | 'mission_won' | 'incident_won' | 'incident_lost' | 'incident_missed';
 }
 
 // Зміна довіри від однієї події журналу (ADR-0159 п. 11); решта подій — null.
 export function trustDelta(log: GeoEvent[], i: number): TrustChange | null {
   const e = log[i];
+  // п23.4: інцидент несе район у самій події
+  if (e.type === 'incident_won') return { region: e.region, delta: TRUST_INCIDENT_WON, reason: e.type };
+  if (e.type === 'incident_lost' || e.type === 'incident_missed') return { region: e.region, delta: TRUST_INCIDENT_LOST, reason: e.type };
   if (e.type !== 'probe_left' && e.type !== 'mission_won') return null;
   const pos = probeLastPos(log, i, e.probeId);
   if (pos === null) return null;

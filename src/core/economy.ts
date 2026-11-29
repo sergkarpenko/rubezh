@@ -63,6 +63,17 @@ export function dailyAllowance(preset: DifficultyPreset = DEFAULT_PRESET, trust:
   return Math.round((base * Math.max(0, trust)) / TRUST_TOTAL_MAX);
 }
 
+// п23.4 (ADR-0192 п. 12, кандидат): премія за виграний інцидент — між розвідником і збирачем, × множник пресету.
+export const INCIDENT_BONUS = 140;
+export function incidentBonus(preset: DifficultyPreset = DEFAULT_PRESET): number {
+  return Math.round(INCIDENT_BONUS * DIFFICULTY_MULTIPLIERS[preset].economyMultiplier);
+}
+export function creditIncidentBonus(state: EconomyState, preset: DifficultyPreset = DEFAULT_PRESET): void {
+  const amount = incidentBonus(preset);
+  state.money += amount;
+  state.log.push({ type: 'incident_bonus', amount });
+}
+
 export function missionBonus(kind: ProbeKind, preset: DifficultyPreset = DEFAULT_PRESET): number {
   return Math.round(MISSION_BONUS[kind] * DIFFICULTY_MULTIPLIERS[preset].economyMultiplier);
 }
@@ -70,6 +81,7 @@ export function missionBonus(kind: ProbeKind, preset: DifficultyPreset = DEFAULT
 export type EconomyEvent =
   | { type: 'allowance'; day: number; amount: number }
   | { type: 'mission_bonus'; kind: ProbeKind; amount: number }
+  | { type: 'incident_bonus'; amount: number } // п23.4
   | { type: 'shot_down_bonus'; kind: ProbeKind; amount: number }
   | { type: 'spend'; amount: number };
 

@@ -21,6 +21,7 @@
 import { mulberry32, type RNG, type Vec2 } from './combat';
 import { type DifficultyPreset, DEFAULT_PRESET, DIFFICULTY_MULTIPLIERS } from './campaign';
 import type { RegionId } from './regions';
+import type { IncidentType } from './incidents';
 
 export const TICK_MINUTES = 30; // 1 тік = 30 хвилин; доба = 48 тіків
 export const WORLD_W = 16;
@@ -109,8 +110,21 @@ export type GeoEvent =
   | { type: 'assault_lost'; money: number; minute: number }
   | { type: 'gate_lost'; minute: number }
   // п19.2 (ADR-0159 п. 11): зміна довіри регіону і вихід регіону (записує regions.ts з campaignTick).
-  | { type: 'region_trust'; region: RegionId; delta: number; trust: number; reason: 'probe_left' | 'mission_won'; minute: number }
-  | { type: 'region_out'; region: RegionId; minute: number };
+  | {
+      type: 'region_trust';
+      region: RegionId;
+      delta: number;
+      trust: number;
+      reason: 'probe_left' | 'mission_won' | 'incident_won' | 'incident_lost' | 'incident_missed';
+      minute: number;
+    }
+  | { type: 'region_out'; region: RegionId; minute: number }
+  // п23.4 (ADR-0192 п. 12, ADR-0195): інциденти районів (записують incidents.ts з campaignTick і completeIncident);
+  // довіру змінюють (trustDelta), загрозу — ні (threatDelta). evacuated — загін евакуювався з місії інциденту.
+  | { type: 'incident_spawned'; incidentId: string; incident: IncidentType; region: RegionId; pos: Vec2; minute: number }
+  | { type: 'incident_won'; incidentId: string; region: RegionId; minute: number }
+  | { type: 'incident_lost'; incidentId: string; region: RegionId; minute: number }
+  | { type: 'incident_missed'; incidentId: string; region: RegionId; evacuated?: true; minute: number };
 
 // п19.2: як відлетів зонд probeId (подія з індексом i): виявлений чи ні без бою, або після бою
 // (програна місія чи евакуація) — спільне правило загрози (ADR-0155) і довіри (ADR-0159 п. 11).

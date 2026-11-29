@@ -47,6 +47,7 @@ import { missionTargets, type GeoState, type Probe, type ProbeKind } from './geo
 import { enemyMix, kindsForThreat, makeEnemies } from './enemies';
 import { applyBroods, missionBrood } from './broods';
 import { regionOf, type RegionId } from './regions';
+import type { IncidentsState, IncidentType } from './incidents';
 import { districtRelief, zoneCells } from './district-map';
 
 export const MISSION_MAP_W = 20;
@@ -260,6 +261,8 @@ export interface MissionBriefing {
   probeId: string; // п18.4: у штурмі й брамі — 'база' / 'брама' (зонда немає)
   kind: ProbeKind; // п18.4: у штурмі й брамі — не має значення (премії немає)
   op?: MissionOp;
+  // п23.4 (ADR-0195): місія інциденту — probeId несе id інциденту, kind — 'збирач' (склад, премії зонда немає).
+  incident?: IncidentType;
   aliens: number; // прибульців на бойовищі
   minute: number; // хвилина геосцени на момент запуску
 }
@@ -289,8 +292,37 @@ function findTarget(geo: GeoState, probeId: string): Probe {
 export function createMission(geo: GeoState, probeId: string, opts: CreateMissionOptions = {}): Mission {
   const probe = findTarget(geo, probeId);
   const seed = missionSeed(geo, probeId);
-  const region = regionOf(probe.pos);
-  const map = districtMap(region, seed); // п23.3 (ADR-0194): вид мапи — за районом посадки
+  const { state, aliens } = districtBattle(regionOf(probe.pos), seed, ALIENS_PER_KIND[probe.kind], opts);
+  return { briefing: { probeId: probe.id, kind: probe.kind, aliens, minute: geo.minute }, state };
+}
+
+// п23.4 (ADR-0192 п. 13, ADR-0195): ворогів у місії інциденту — як у збирача (кандидат), склад — за
+// загрозою, виводок — за районом інциденту; до п23.5 місія — зачистка, як місія зонда.
+export const INCIDENT_ALIENS = ALIENS_PER_KIND['збирач'];
+
+// п23.4: місія інциденту — кнопкою з геосцени, без перехоплювача; мапа — вид району інциденту,
+// сід — FNV-1a(id інциденту + ':' + хвилина запуску). Не змінює ні geo, ні стан інцидентів.
+export function createIncidentMission(
+  geo: GeoState,
+  incidents: IncidentsState,
+  incidentId: string,
+  opts: CreateMissionOptions = {}
+): Mission {
+  const inc = incidents.list.find((i) => i.id === incidentId);
+  if (!inc) throw new Error('Місію можна запустити лише з активного інциденту: ' + incidentId);
+  const seed = textSeed(incidentId + ':' + geo.minute);
+  const { state, aliens } = districtBattle(inc.region, seed, INCIDENT_ALIENS, opts);
+  return { briefing: { probeId: inc.id, kind: 'збирач', incident: inc.type, aliens, minute: geo.minute }, state };
+}
+
+// Спільне тіло місії зонда й інциденту: мапа району, загін у зоні висадки, склад і виводок.
+function districtBattle(
+  region: RegionId,
+  seed: number,
+  baseAliens: number,
+  opts: CreateMissionOptions
+): { state: GameState; aliens: number } {
+  const map = districtMap(region, seed); // п23.3 (ADR-0194): вид мапи — за районом
   const rng = mulberry32(seed);
 
   const squad = opts.squad ?? [makeSoldier('s1', 'Іван'), makeSoldier('s2', 'Олена'), makeSoldier('s3', 'Тарас')];
@@ -300,7 +332,7 @@ export function createMission(geo: GeoState, probeId: string, opts: CreateMissio
   // не зсувається; п18.3 (ADR-0153 п. 14): доступні типи — за загрозою, а не за добою.
   // П12.6 (ADR-0064): «демон Розриву», не «прибулець».
   // п22.4 (ADR-0186): надбавка за великий загін (п22.8 — +1 лише за п'ятого); загін до чотирьох — склад байт-у-байт.
-  const n = ALIENS_PER_KIND[probe.kind] + extraEnemies(squad.length);
+  const n = baseAliens + extraEnemies(squad.length);
   const aliens: Unit[] = makeEnemies(enemyMix(kindsForThreat(opts.threat ?? 0), n, seed), [...ALIEN_SPAWN, ...ALIEN_EXTRA_CELLS], seed);
   // п22.6 (ADR-0188): виводок — за районом посадки, чемпіон — з порогу загрози; окремий генератор.
   applyBroods(aliens, seed, { brood: missionBrood(region, seed), threat: opts.threat ?? 0, champion: true });
@@ -314,7 +346,7 @@ export function createMission(geo: GeoState, probeId: string, opts: CreateMissio
     roles: opts.roles,
     cover: true, // п20.2 (ADR-0165 п. 10): укриття в шансі — бої місій
   });
-  return { briefing: { probeId: probe.id, kind: probe.kind, aliens: n, minute: geo.minute }, state };
+  return { state, aliens: n };
 }
 
 export type MissionOutcome = 'триває' | 'перемога' | 'поразка' | 'евакуйовано';

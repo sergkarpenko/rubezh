@@ -7,11 +7,12 @@
 // партія продовжує траєкторію оригіналу байт-у-байт.
 // ADR-0026: активна місія не зберігається (кнопки активні лише на геосцені);
 // метадані слоту — похідні від збереженого стану.
-// Формат: { version: 5, seed, savedAt, state } (п16.2, ADR-0147 п. 15: v2 —
+// Формат: { version: 6, seed, savedAt, state } (п16.2, ADR-0147 п. 15: v2 —
 // кар'єри оперативників roster.careers; сейв v1 мігрує на вході, migrateCareers;
 // п18.3, ADR-0153 п. 18: v3 — загроза кампанії, сейви v1 і v2 мігрують, migrateThreat;
 // п19.2, ADR-0159 п. 14: v4 — довіра регіонів, сейви v1–v3 мігрують з довірою 100;
-// п22.2, ADR-0182 п. 8: v5 — гілки кар'єри `branches`, сейв v4 відкривається без гілок). Невідома версія або пошкоджений
+// п22.2, ADR-0182 п. 8: v5 — гілки кар'єри `branches`, сейв v4 відкривається без гілок;
+// п23.4, ADR-0192 п. 19, ADR-0195: v6 — інциденти районів, сейви v1–v5 — без інцидентів). Невідома версія або пошкоджений
 // JSON — throw з українським текстом, без часткового стану. Зміни схеми —
 // новою версією + міграцією на вході.
 
@@ -42,7 +43,17 @@ import {
 } from './intercept';
 import { createCampaign, DEFAULT_PRESET, THREAT_MAX, ASSAULT_THRESHOLDS, type CampaignState, type DifficultyPreset } from './campaign';
 import { ENEMY_ORDER } from './enemies';
-import { createRegions, REGION_IDS, TRUST_MAX, type RegionId, type Regions } from './regions';
+import { createRegions, regionOf, REGION_IDS, TRUST_MAX, type RegionId, type Regions } from './regions';
+import {
+  copyIncidents,
+  INCIDENT_MAX_ACTIVE,
+  INCIDENT_TYPES,
+  INCIDENT_WINDOW_MINUTES,
+  migratedIncidents,
+  type Incident,
+  type IncidentsState,
+  type IncidentType,
+} from './incidents';
 import {
   createResearch,
   emptyTrophies,
@@ -66,7 +77,9 @@ import {
   type WorkshopState,
 } from './workshop';
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
+// п23.4 (ADR-0192 п. 19, ADR-0195): сейв v5 (Фаза 22, п23.2–п23.3) вантажиться без інцидентів.
+export const SAVE_VERSION_V5 = 5;
 // п22.2 (ADR-0182 п. 8, ADR-0183): сейв v4 (Фази 19–21) вантажиться без гілок кар'єри.
 export const SAVE_VERSION_V4 = 4;
 // п19.2 (ADR-0159 п. 14): сейв v3 (Фаза 18) вантажиться з довірою 100 в усіх регіонах.
@@ -304,16 +317,59 @@ interface CampaignSave {
   // п19.2 (ADR-0159 п. 14): у v4 — обов'язкові; у v1–v3 їх немає (migratedRegions)
   regions?: Regions;
   trustCursor?: number;
+  // п23.4 (ADR-0192 п. 19): у v6 — обов'язкове; у v1–v5 його немає (migratedIncidents)
+  incidents?: IncidentsState;
 }
 
 // Загроза кампанії — у сейвах з v3 (п18.3).
 function hasThreat(version: number): boolean {
-  return version === SAVE_VERSION || version === SAVE_VERSION_V4 || version === SAVE_VERSION_V3;
+  return version === SAVE_VERSION || version === SAVE_VERSION_V5 || version === SAVE_VERSION_V4 || version === SAVE_VERSION_V3;
 }
 
 // Довіра регіонів і перелік перехоплювачів — у сейвах з v4 (п19.2–п19.3).
 function hasRegions(version: number): boolean {
-  return version === SAVE_VERSION || version === SAVE_VERSION_V4;
+  return version === SAVE_VERSION || version === SAVE_VERSION_V5 || version === SAVE_VERSION_V4;
+}
+
+// Гілки кар'єри — у сейвах з v5 (п22.2); інциденти — лише у v6 (п23.4).
+function hasBranches(version: number): boolean {
+  return version === SAVE_VERSION || version === SAVE_VERSION_V5;
+}
+
+// п23.4: інциденти сейва v6 — до двох, id `incidentN` з N < nextId без повторів, тип і район з каталогу,
+// клітинка в межах свого району, вікно — рівно INCIDENT_WINDOW_MINUTES, доба розіграшу — 1..поточна.
+function validIncidents(v: unknown, geo: GeoSave): boolean {
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) return false;
+  const s = v as Partial<IncidentsState>;
+  if (!Number.isInteger(s.nextId) || (s.nextId as number) < 1) return false;
+  const day = Math.floor(geo.minute / 1440) + 1;
+  if (!Number.isInteger(s.day) || (s.day as number) < 1 || (s.day as number) > day) return false;
+  if (!Array.isArray(s.list) || s.list.length > INCIDENT_MAX_ACTIVE) return false;
+  const ids = new Set<string>();
+  return s.list.every((i: Partial<Incident> | null) => {
+    if (i === null || typeof i !== 'object') return false;
+    const m = typeof i.id === 'string' ? /^incident([1-9]\d*)$/.exec(i.id) : null;
+    if (m === null || Number(m[1]) >= (s.nextId as number) || ids.has(i.id as string)) return false;
+    ids.add(i.id as string);
+    const p = i.pos;
+    return (
+      INCIDENT_TYPES.includes(i.type as IncidentType) &&
+      REGION_IDS.includes(i.region as RegionId) &&
+      p !== null &&
+      typeof p === 'object' &&
+      Number.isInteger(p.x) &&
+      Number.isInteger(p.y) &&
+      p.x >= 0 &&
+      p.y >= 0 &&
+      p.x < WORLD_W &&
+      p.y < WORLD_H &&
+      regionOf(p) === i.region &&
+      Number.isInteger(i.spawnedAt) &&
+      (i.spawnedAt as number) >= 0 &&
+      (i.spawnedAt as number) <= geo.minute &&
+      i.expiresAt === (i.spawnedAt as number) + INCIDENT_WINDOW_MINUTES
+    );
+  });
 }
 
 // п19.2 (ADR-0159 п. 14): довіра сейва v1–v3 — 100 скрізь; курсор — кінець журналу, щоб
@@ -475,6 +531,7 @@ export function serializeParty(party: Party, savedAt: string = ''): string {
         ...campaignBattleFields(party.campaign), // п18.4: лише задані поля
         regions: copyRegions(party.campaign.regions), // п19.2 (ADR-0159 п. 14)
         trustCursor: party.campaign.trustCursor,
+        incidents: copyIncidents(party.campaign.incidents), // п23.4 (ADR-0195)
       },
       hints: { ...party.hints },
       research: {
@@ -548,6 +605,7 @@ function parseSave(json: string): SaveData {
   }
   if (
     data.version !== SAVE_VERSION &&
+    data.version !== SAVE_VERSION_V5 &&
     data.version !== SAVE_VERSION_V4 &&
     data.version !== SAVE_VERSION_V3 &&
     data.version !== SAVE_VERSION_V2 &&
@@ -592,7 +650,7 @@ function parseSave(json: string): SaveData {
     if (
       cs === null ||
       typeof cs !== 'object' ||
-      !st.roster.soldiers.every((s) => s !== null && typeof s === 'object' && validCareer(cs[s.id], s.kills, data.version === SAVE_VERSION))
+      !st.roster.soldiers.every((s) => s !== null && typeof s === 'object' && validCareer(cs[s.id], s.kills, hasBranches(data.version)))
     ) {
       fail("Пошкоджені дані збереження: кар'єри оперативників");
     }
@@ -666,6 +724,10 @@ function parseSave(json: string): SaveData {
       (ccsv.trustCursor as number) > st.geo.log.length)
   ) {
     fail('Пошкоджені дані збереження: райони');
+  }
+  // п23.4 (ADR-0192 п. 19): у v6 — інциденти обов'язкові; у v1–v5 поле не читається (міграція — без інцидентів).
+  if (data.version === SAVE_VERSION && ccsv !== undefined && !validIncidents(ccsv.incidents, st.geo)) {
+    fail('Пошкоджені дані збереження: інциденти');
   }
   // П9.2: поле hints опційне (старі сейви) — але якщо є, має бути об'єктом.
   if (data.state.hints !== undefined && (typeof data.state.hints !== 'object' || data.state.hints === null)) {
@@ -878,6 +940,8 @@ export function deserializeParty(json: string): Party {
       ...(hasRegions(data.version)
         ? { regions: copyRegions(cc.regions as Regions), trustCursor: cc.trustCursor as number }
         : migratedRegions(geo)),
+      // п23.4 (ADR-0192 п. 19): v6 — копія; v1–v5 — без інцидентів, розіграш — з поточної доби
+      incidents: data.version === SAVE_VERSION && cc.incidents !== undefined ? copyIncidents(cc.incidents) : migratedIncidents(geo),
     },
     // П9.2: відсутнє поле hints (старі сейви) = усі підказки ще не показано.
     hints: { ...defaultHints(), ...(data.state.hints ?? {}) },

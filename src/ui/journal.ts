@@ -383,6 +383,9 @@ export function economyEventText(e: EconomyEvent): { text: string; cls: string }
     // П7.6: премія за збиття НЛО у повітрі перехопленням (SHOT_DOWN_BONUS, ADR-0032).
     case 'shot_down_bonus':
       return { text: 'Збиття у повітрі (' + e.kind + '): +' + e.amount, cls: 'win' };
+    // п23.4 (ADR-0195): премія за виграний інцидент району (текст UI — п23.6)
+    case 'incident_bonus':
+      return { text: 'Премія за інцидент: +' + e.amount, cls: 'win' };
     case 'spend':
       return { text: 'Витрати: −' + e.amount, cls: 'lose' };
   }

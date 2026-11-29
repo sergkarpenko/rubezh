@@ -236,6 +236,7 @@ describe('campaign — сумісність сейвів (ADR-0026/0033)', () =>
       threatCursor: party.geo.log.length,
       regions: createRegions(), // п19.2: довіра 100 скрізь, курсор — кінець журналу
       trustCursor: party.geo.log.length,
+      incidents: { list: [], nextId: 1, day: 5 }, // п23.4: без інцидентів, розіграш — з поточної доби
     });
   });
 

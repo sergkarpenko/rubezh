@@ -151,8 +151,8 @@ describe('save: зіпсовані дані (критерій П5.2)', () => {
   it('невідома/майбутня версія — throw українською', () => {
     const p = createParty(42);
     const json = serializeParty(p, 'T');
-    const v6 = JSON.stringify({ ...JSON.parse(json), version: 6 }); // п22.2: v5 — чинна
-    expect(() => deserializeParty(v6)).toThrow('Невідома версія збереження: 6');
+    const v7 = JSON.stringify({ ...JSON.parse(json), version: 7 }); // п23.4: v6 — чинна
+    expect(() => deserializeParty(v7)).toThrow('Невідома версія збереження: 7');
     const vStr = JSON.stringify({ ...JSON.parse(json), version: '1' });
     expect(() => deserializeParty(vStr)).toThrow('Невідома версія збереження');
   });
@@ -541,7 +541,7 @@ describe('save: П15.2 — «евакуйовано» (EARS 7)', () => {
     }
     completeMission(p.geo, 'uV1', 'евакуйовано');
     const json = serializeParty(p, 'T');
-    expect(SAVE_VERSION).toBe(5); // п16.2: v2 — кар'єри; п18.3: v3 — загроза; п19.2: v4 — довіра; п22.2: v5 — гілки; П15.2 формат не міняв
+    expect(SAVE_VERSION).toBe(6); // п16.2: v2 — кар'єри; п18.3: v3 — загроза; п19.2: v4 — довіра; п22.2: v5 — гілки; п23.4: v6 — інциденти; П15.2 формат не міняв
     expect(json.includes('mission_evacuated')).toBe(true);
     expect(json.includes('evacuated') === json.includes('mission_evacuated')).toBe(true); // стан бою поза сейвом
     const restored = deserializeParty(json);
@@ -668,7 +668,7 @@ describe('save: Т.12 — кожне поле сейву перевіряєть�
 
   it('тексти відмов називають причину: некоректний JSON, очікувана версія', () => {
     expect(() => deserializeParty('{не json')).toThrow('Пошкоджені дані збереження: некоректний JSON');
-    expect(() => deserializeParty(corrupt('version', 6))).toThrow(`Невідома версія збереження: 6 (очікується ${SAVE_VERSION})`);
+    expect(() => deserializeParty(corrupt('version', 7))).toThrow(`Невідома версія збереження: 7 (очікується ${SAVE_VERSION})`);
   });
 
   it('round-trip стану не за замовчуванням: лікарня, погоня винищувача, НЛО в бою, рахунок кампанії', () => {
@@ -786,8 +786,10 @@ describe('Т.218: сутність у коді — `probe`, на диску — 
 // місій і подій журналу; полів сейва не додано): 107 309 → 117 182, FNV-1a 3525092436 → 3126916568.
 // п23.3 (ADR-0194): новий еталон — мапи місій за районом змінили бої і траєкторію партії (полів сейва не додано;
 // мапа бою в сейв не йде): 117 182 → 118 400, FNV-1a 3126916568 → 1862105148.
-describe('Т.218 (аудит PR #536): золотий сейв — еталон сейва партії бота (п23.2: v5)', () => {
-  it('сід 7, політика кампанії, 20 діб: FNV-1a і довжина сейва — еталон п23.3', () => {
+// п23.4 (ADR-0195): новий еталон — сейв v6 (версія 5 → 6) з полем інцидентів `"incidents":{"list":[],"nextId":1,"day":21}`
+// (+44 символи; бот без появи інцидентів — траєкторія партії та сама): 118 400 → 118 444, FNV-1a 1862105148 → 602501796.
+describe('Т.218 (аудит PR #536): золотий сейв — еталон сейва партії бота (п23.4: v6)', () => {
+  it('сід 7, політика кампанії, 20 діб: FNV-1a і довжина сейва — еталон п23.4', () => {
     let s = '';
     simulateParty(7, 'норма', {
       policy: CAMPAIGN_POLICY,
@@ -796,7 +798,7 @@ describe('Т.218 (аудит PR #536): золотий сейв — еталон 
         s = serializeParty(p as Party);
       },
     });
-    expect(s.length).toBe(118400);
-    expect(textSeed(s)).toBe(1862105148);
+    expect(s.length).toBe(118444);
+    expect(textSeed(s)).toBe(602501796);
   });
 });
