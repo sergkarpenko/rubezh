@@ -79,6 +79,33 @@ describe('п23.8: місія інциденту бот-гравцем', () => {
     const n = simulateParty(7, 'норма', { policy: { ...CAMPAIGN_POLICY, incidents: undefined }, incidents: true });
     expect([n.outcome, n.endDay, n.incidentsLaunched, n.incidentsMissed]).toEqual(['перемога', 30, 0, n.incidentsSpawned]);
   });
+  it('тік з місією зонда — без місії інциденту, навіть коли інцидент активний (231 (б), ADR-0199)', () => {
+    const PROBE = new Set(['mission_won', 'mission_lost', 'mission_evacuated']);
+    const INC = new Set(['incident_won', 'incident_lost']);
+    let cursor = 0;
+    let probeTicks = 0;
+    let skipped = 0; // тіки з місією зонда, у кінці яких інцидент лишився активним
+    let both = 0;
+    // сід 5 «норма»: на 2-й добі (тік 47) місія зонда і активний інцидент — в одному тіку
+    const r = simulateParty(5, 'норма', {
+      policy: CAMPAIGN_POLICY,
+      incidents: true,
+      maxDays: 3,
+      onTick: (party) => {
+        const fresh = party.geo.log.slice(cursor);
+        cursor = party.geo.log.length;
+        const probe = fresh.some((e) => PROBE.has(e.type));
+        if (!probe) return;
+        probeTicks += 1;
+        if (fresh.some((e) => INC.has(e.type))) both += 1;
+        if (party.campaign.incidents.list.length > 0) skipped += 1;
+      },
+    });
+    expect(r.incidentsLaunched).toBeGreaterThan(0);
+    expect(probeTicks).toBeGreaterThan(0);
+    expect(skipped).toBeGreaterThan(0); // правило справді спрацювало: інцидент чекав наступного тіку
+    expect(both).toBe(0);
+  });
   it('без появи інцидентів поле політики нічого не міняє — партія байт-у-байт', () => {
     const a = simulateParty(7, 'норма', { policy: CAMPAIGN_POLICY, maxDays: 15 });
     const b = simulateParty(7, 'норма', { policy: { ...CAMPAIGN_POLICY, incidents: undefined }, maxDays: 15 });
