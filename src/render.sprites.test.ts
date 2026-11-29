@@ -1876,13 +1876,9 @@ describe('п23.7: тайли й підлога району (assets/district-til
     { x: 3, y: 1, blocked: false, visible: false, water: true },
   ];
 
-  it('ряди атласа — райони в порядку конвертера; вода — кол. 4', () => {
-    expect(DISTRICT_ROW).toEqual({ west: 0, north: 1, east: 2, south: 3 });
-    expect(DISTRICT_WATER_COL).toBe(4);
-  });
-
   it('бій району: підлога — картина району, стіна — кол. 0 його ряду, низька — кол. 1 + вид, вода — тайл Порту', () => {
     ready();
+    expect([DISTRICT_ROW, DISTRICT_WATER_COL]).toEqual([{ west: 0, north: 1, east: 2, south: 3 }, 4]); // порядок конвертера
     expect(isDistrictTilesReady()).toBe(true);
     for (const r of ['west', 'north', 'east', 'south'] as const) {
       const s = seqCtx();
@@ -1911,11 +1907,7 @@ describe('п23.7: тайли й підлога району (assets/district-til
     drawNightTerrain(s.ctx, 48 * 4, 48 * 3, walls, 48, 1, 'south');
     const quads = draws(s.ops, atlas);
     expect(quads).toHaveLength(8);
-    for (const q of quads) {
-      const sy = q[2] as number;
-      const sh = q[4] as number;
-      expect(sy >= 144 && sy + sh <= 192).toBe(true);
-    }
+    for (const q of quads) expect((q[2] as number) >= 144 && (q[2] as number) + (q[4] as number) <= 192).toBe(true);
   });
 
   it('підлога району без атласа — підлога району, тайли — чинні', () => {
