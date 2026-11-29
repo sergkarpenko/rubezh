@@ -76,6 +76,10 @@ export interface Unit {
   champion?: boolean;
   dmgBonus?: number;
   evade?: number;
+  // п23.5 (ADR-0196): цивільний «Порятунку» — юніт сторони загону без зброї (не стріляє, не стає в
+  // дозор; поза ростером і досвідом); якір Розриву — нерухомий юніт ворогів без пострілу й огляду.
+  civilian?: boolean;
+  anchor?: boolean;
 }
 
 // П11.4 (ADR-0058): витратники юніта в цьому бою. «По одній на місцію»:
@@ -125,7 +129,22 @@ export type GameEvent =
   | { type: 'charge'; shooterId: string; targetId: string } // п18.5 (ADR-0157): «Пробивний заряд» витрачено
   // п22.5 (ADR-0187): витратники алхіміка; «Щит» — мітка перед подією шкоди (shot / grenade з 0)
   | { type: 'stim'; unitId: string; bonus: number }
-  | { type: 'shield'; unitId: string };
+  | { type: 'shield'; unitId: string }
+  // п23.5 (ADR-0196): якір Розриву покликав підкріплення — новий юніт поруч (у кінці ходу ворогів)
+  | { type: 'anchor_call'; anchorId: string; unitId: string; pos: Vec2 };
+
+// п23.5 (ADR-0196): правило якоря в бою — кожні `every` ходів ворогів, поки якір живий, поруч
+// з'являється юніт від `make` (не більше `max` за бій); клітинка — `rng` серед вільних сусідніх.
+// Генератор і фабрику готує mission.ts (окремий потік від сіду місії — бойовий RNG не зсувається).
+export interface AnchorRule {
+  id: string; // id юніта-якоря
+  every: number;
+  max: number;
+  turns: number; // завершених ходів ворогів
+  called: number; // покликано юнітів
+  rng: RNG;
+  make: (k: number, pos: Vec2) => Unit; // k — номер покликаного від 0
+}
 
 export interface GameMap {
   width: number;
@@ -159,6 +178,9 @@ export interface GameState {
   // п20.2 (ADR-0165 п. 10): укриття цілі множить шанс пострілу й дозору (бої місій);
   // без поля — шанс і журнал як до п20.2.
   cover?: boolean;
+  // п23.5 (ADR-0196): «Порятунок» — скільки цивільних треба евакуювати для перемоги (missionOutcome).
+  rescue?: { need: number };
+  anchor?: AnchorRule; // п23.5: «Якір Розриву» — перемога, коли якір знищено
 }
 
 export const MOVE_AP_PER_CELL = 1;
@@ -356,8 +378,10 @@ function sightOf(state: GameState, side: Side): { blockers: Set<string>; seen: U
   for (const u of state.units) if (u.alive) at.set(key(u.pos), u);
   const own = state.units.filter((u) => u.alive && u.side === side);
   const foes = state.units.filter((u) => u.alive && u.side !== side);
-  const memo = new Map<Unit, Map<string, boolean>>(own.map((v) => [v, new Map()]));
-  const seen = foes.filter((e) => own.some((v) => firstPassSees(state, v, e.pos, at, memo.get(v) as Map<string, boolean>)));
+  // п23.5 (ADR-0196): якір огляду не має — він закриває лінії, але сам не бачить
+  const viewers = own.filter((u) => !u.anchor);
+  const memo = new Map<Unit, Map<string, boolean>>(viewers.map((v) => [v, new Map()]));
+  const seen = foes.filter((e) => viewers.some((v) => firstPassSees(state, v, e.pos, at, memo.get(v) as Map<string, boolean>)));
   const blockers = new Set<string>([...own, ...seen].map((u) => key(u.pos)));
   const res = { blockers, seen };
   c.side[side] = res;
@@ -519,6 +543,7 @@ export function createGame(opts: CreateGameOptions): GameState {
 export function endTurn(state: GameState): void {
   const next: Side = state.activeSide === 'player' ? 'alien' : 'player';
   if (next === 'player') state.turn += 1;
+  if (next === 'player' && state.anchor) anchorCall(state, state.anchor); // п23.5: кінець ходу ворогів
   state.activeSide = next;
   // на початку свого ходу дозор скидається (AP зарезервовані минулого разу)
   for (const u of state.units)
@@ -529,10 +554,39 @@ export function endTurn(state: GameState): void {
   state.log.push({ type: 'turn', turn: state.turn, side: next });
 }
 
+// п23.5 (ADR-0196): якір кличе підкріплення — на кожному `every`-му завершеному ході ворогів, поки
+// живий і покликано менше `max`; клітинка — випадкова (генератор правила) серед восьми сусідніх у межах
+// мапи, прохідних і вільних; вільних немає — цього разу без підкріплення (лічильник не росте).
+const NEIGHBORS8: readonly (readonly [number, number])[] = [
+  [-1, -1],
+  [0, -1],
+  [1, -1],
+  [-1, 0],
+  [1, 0],
+  [-1, 1],
+  [0, 1],
+  [1, 1],
+];
+function anchorCall(state: GameState, rule: AnchorRule): void {
+  rule.turns += 1;
+  const a = state.units.find((u) => u.id === rule.id);
+  if (!a?.alive || rule.called >= rule.max || rule.turns % rule.every !== 0) return;
+  const free = NEIGHBORS8.map(([dx, dy]) => ({ x: a.pos.x + dx, y: a.pos.y + dy })).filter(
+    (c) => isInside(state.map, c) && !isImpassable(state.map, c) && !unitAt(state, c)
+  );
+  if (free.length === 0) return;
+  const pos = free[Math.floor(rule.rng() * free.length)];
+  const u = rule.make(rule.called, pos);
+  rule.called += 1;
+  state.units.push(u);
+  state.log.push({ type: 'anchor_call', anchorId: a.id, unitId: u.id, pos: { ...pos } });
+}
+
 // Заступа: резервація AP за один хід до початку ходу ворога.
 export function setOverwatch(state: GameState, unitId: string): void {
   const u = getUnit(state, unitId);
   requireActive(state, u);
+  if (u.civilian || u.anchor) throw new Error(u.civilian ? 'Цивільний не стає в дозор' : 'Якір не стає в дозор'); // п23.5
   if (u.overwatch) return;
   if (u.ap < OVERWATCH_AP_COST) throw new Error('Недостатньо очок дій для дозору');
   u.ap -= OVERWATCH_AP_COST;
@@ -560,6 +614,7 @@ export function moveUnit(state: GameState, unitId: string, path: Vec2[], stopAtU
   const u = getUnit(state, unitId);
   requireActive(state, u);
   if (u.turret) throw new Error('Турель нерухома');
+  if (u.anchor) throw new Error('Якір нерухомий'); // п23.5 (ADR-0196)
   for (const step of path) {
     const blocker = stopAtUnit ? unitAt(state, step) : undefined;
     if (blocker !== undefined) return blocker;
@@ -659,6 +714,8 @@ export interface AttackResult {
 // дальність, лінія вогню, вартість AP (ADR-0004: відстань не впливає на влучність).
 function assertCanFire(state: GameState, s: Unit, t: Unit, mode: ShotMode): void {
   requireActive(state, s);
+  if (s.civilian) throw new Error('Цивільний не стріляє'); // п23.5 (ADR-0196): без зброї
+  if (s.anchor) throw new Error('Якір не стріляє');
   if (!t.alive) throw new Error('Ціль уже мертва');
   if (s.side === t.side) throw new Error('Вогонь по своїх заборонений');
   // п17.2 (ADR-0149 п. 10, EARS 5): режим, якого немає у зброї; ціль ближнього бою — лише впритул

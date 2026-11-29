@@ -218,7 +218,11 @@ export function missionRisksBankruptcy(
 // звання її не міняють.
 export function applyMissionResult(roster: Roster, state: GameState): MissionAftermath {
   // п18.4 (ADR-0156): турелі бази — поза ростером і досвідом
-  const deployed = [...state.units.filter((u) => u.side === 'player' && !u.turret), ...(state.evacuated ?? [])];
+  // п23.5 (ADR-0196): цивільні «Порятунку» — так само поза ростером (і на полі, і серед евакуйованих)
+  const deployed = [
+    ...state.units.filter((u) => u.side === 'player' && !u.turret && !u.civilian),
+    ...(state.evacuated ?? []).filter((u) => !u.civilian),
+  ];
   if (deployed.length === 0) throw new Error('У стані місії немає оперативників гравця');
   const lost: Unit[] = [];
   const survivors: Unit[] = [];
