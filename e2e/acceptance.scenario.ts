@@ -2497,3 +2497,151 @@ for (const win of TOUCH_WINDOWS) {
     });
   });
 }
+
+// п24.3 (ADR-0202, ADR-0200 п. 12; кандидат 52, 234 (б); EARS 4 Фази 24): масштаб поля бою пальцем на 390 × 844.
+// Жести — подіями дотику через CDP (`Input.dispatchTouchEvent`): щипок двома пальцями, перетягування одним,
+// подвійний тап (два тапи підряд, між ними ≪ 300 мс). Вид поля — атрибут `data-view` канви («s,ox,oy» у px буфера
+// 960): клітинка (x, y) у вікні — box + ((x + ½) · 48 · s − ox) · box.width / 960. Тап-тап у збільшеному полі
+// ходить, як у дзеркалі ядра; подвійний тап у клітинку з прев'ю — хід, а не масштаб; браузер сторінку не масштабує
+// (visualViewport.scale = 1). Далі авто-бій до кінця: результат — як у дзеркалі, після «Закрити» заголовок
+// «Геосцени» у вікні (234 (б): прокрутку після бою до п24.3 перевіряли лише jsdom-тести).
+test.describe('п24.3: масштаб поля пальцем — 390 × 844', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test('п24.3: щипок, перетягування, подвійний тап, «Усе поле», тап-тап у збільшеному полі, бій до кінця', async ({ page }) => {
+    test.setTimeout(AUTO_BATTLE_TIMEOUT_MS + 60_000);
+    const errors = watchErrors(page);
+    const mirror = new CoreMirror(SEED, PRESET);
+    await page.goto('./');
+    const helpClose = page.locator('#btn-help-close');
+    if (await helpClose.isVisible()) await helpClose.tap();
+    await page.locator('#btn-start-new').tap();
+    await page.locator('#new-game-more').evaluate((d) => ((d as HTMLDetailsElement).open = true));
+    await page.locator('#new-game-seed').fill(String(SEED));
+    await page.locator(`input[name="new-game-preset"][value="${PRESET}"]`).check();
+    await page.locator('#btn-new-game-start').tap();
+    for (let i = 0; i < MAX_TICKS_TO_MISSION && mirror.targets().length === 0; i++) {
+      await page.locator('#btn-tick').tap();
+      mirror.tick();
+    }
+    mirror.launch(mirror.targets()[0]!.id);
+    await page.locator('#status-tab-base').tap();
+    await page.locator('#probes button.mission').first().tap();
+    await page.locator('#btn-deploy').tap();
+    await expect(page.locator('#bctx-turn')).toHaveText('хід 1 · загін');
+
+    const cdp = await page.context().newCDPSession(page);
+    const canvas = page.locator('#battle');
+    const fit = page.locator('#bfit');
+    const info = page.locator('#binfo');
+    const unit = page.locator('#bsquad .sq-card.sel');
+    let box = (await canvas.boundingBox())!;
+    const view = async (): Promise<{ s: number; ox: number; oy: number }> => {
+      const [s, ox, oy] = ((await canvas.getAttribute('data-view')) ?? '1,0,0').split(',').map(Number);
+      return { s, ox, oy };
+    };
+    const point = async (c: Vec2): Promise<{ x: number; y: number }> => {
+      box = (await canvas.boundingBox())!;
+      const v = await view();
+      const k = box.width / (MISSION_MAP_W * 48);
+      return { x: box.x + ((c.x + 0.5) * 48 * v.s - v.ox) * k, y: box.y + ((c.y + 0.5) * 48 * v.s - v.oy) * k };
+    };
+    const touches = (pts: { x: number; y: number }[]): { x: number; y: number; id: number }[] => pts.map((p, id) => ({ ...p, id }));
+    const fingerTap = async (p: { x: number; y: number }): Promise<void> => {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: touches([p]) });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    const inField = (p: { x: number; y: number }): boolean =>
+      p.x > box.x && p.x < box.x + box.width && p.y > box.y && p.y < box.y + box.height;
+    const pageZoom = (): Promise<number> => page.evaluate(() => window.visualViewport?.scale ?? 1);
+
+    await expect(fit, 'без масштабу «Усе поле» сховано').toBeHidden();
+    const [soldier, other] = mirror.squad();
+    // щипок у куті зони висадки (клітинка (0, 0)): пальці ±10 px → ±40 px (×4 → межа ×2,5); точка світу під пальцями
+    // лишається на місці, тож загін і клітинки ходу — у видимій частині (вид ≈ клітинки 0–7)
+    const c0 = await point({ x: 0, y: 0 });
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: touches([
+        { x: c0.x - 10, y: c0.y },
+        { x: c0.x + 10, y: c0.y },
+      ]),
+    });
+    for (let d = 15; d <= 40; d += 5)
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: touches([
+          { x: c0.x - d, y: c0.y },
+          { x: c0.x + d, y: c0.y },
+        ]),
+      });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(fit, 'зі збільшенням «Усе поле» видно').toBeVisible();
+    const z = await view();
+    expect(z.s, 'щипок — масштаб ×2,5').toBe(2.5);
+    expect((box.width / MISSION_MAP_W) * z.s, 'клітинка ≈ 43 CSS px на 390 px завширшки').toBeGreaterThanOrEqual(42);
+    expect(await pageZoom(), 'браузер сторінку не масштабує').toBe(1);
+    const fb = (await fit.boundingBox())!;
+    expect(Math.min(fb.width, fb.height), '«Усе поле» — ціль ≥ 44 px').toBeGreaterThanOrEqual(44);
+
+    // тап у збільшеному полі — клітинка з урахуванням виду
+    await fingerTap(await point(soldier!.pos));
+    await expect(unit, 'тап у збільшеному полі вибирає бійця').toHaveAttribute('aria-label', unitLine(soldier!));
+    const option = mirror.moveOption(soldier!);
+    const op = await point(option.cell);
+    expect(inField(op), 'клітинка ходу в полі зору').toBe(true);
+    // швидкий подвійний тап у клітинку зони ходу: перший тап — прев'ю шляху, другий — хід (не масштаб)
+    await fingerTap(op);
+    await fingerTap(op);
+    mirror.move(soldier!, option);
+    await expect(info, "подвійний тап у клітинку прев'ю — хід").toHaveText(/: рух\. AP \d+\/\d+\.$/);
+    await expect(unit, 'AP після ходу — як у дзеркалі').toHaveAttribute('aria-label', unitLine(soldier!));
+    expect(await view(), 'хід не міняє вид').toEqual(z);
+
+    // перетягування одним пальцем: поле йде за пальцем
+    const s0 = await point(soldier!.pos);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: touches([{ x: 300, y: box.y + 150 }]) });
+    for (let x = 280; x >= 100; x -= 20)
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: touches([{ x, y: box.y + 150 }]) });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    const s1 = await point(soldier!.pos);
+    expect(s1.x, 'перетягування ліворуч зсуває поле ліворуч').toBeLessThan(s0.x - 100);
+    await expect(unit, 'перетягування — не тап').toHaveAttribute('aria-label', unitLine(soldier!));
+
+    // картка бійця — він у полі зору збільшеного поля
+    await page.locator(`#bsquad .sq-card[data-unit="${other!.id}"]`).tap();
+    await expect(unit).toHaveAttribute('aria-label', unitLine(other!));
+    expect(inField(await point(other!.pos)), 'вибраний карткою боєць — у полі зору').toBe(true);
+
+    // подвійний тап без прев'ю (по своєму бійцю): ×2,5 → усе поле → ×2,5
+    await fingerTap(await point(other!.pos));
+    await fingerTap(await point(other!.pos));
+    await expect(fit, 'подвійний тап — усе поле').toBeHidden();
+    expect((await view()).s).toBe(1);
+    await fingerTap(await point(other!.pos));
+    await fingerTap(await point(other!.pos));
+    await expect(fit, 'подвійний тап — ×2,5').toBeVisible();
+    expect((await view()).s).toBe(2.5);
+    await fit.tap();
+    await expect(fit, '«Усе поле» — масштаб 1').toBeHidden();
+    expect(await view()).toEqual({ s: 1, ox: 0, oy: 0 });
+    expect(await pageZoom(), 'браузер сторінку не масштабує').toBe(1);
+
+    // 234 (б): бій до кінця — результат як у дзеркалі, після «Закрити» заголовок «Геосцени» у вікні
+    await page.locator('#btn-auto-battle').tap();
+    mirror.autoBattle();
+    const banner = mirror.finish();
+    await expect(page.locator('#bresult .banner')).toHaveText(banner, { timeout: AUTO_BATTLE_TIMEOUT_MS });
+    await page.locator('#btn-close').tap();
+    await expect(page.locator('#geo-panel')).toBeVisible();
+    const head = await page.evaluate(() => {
+      const bar = document.getElementById('topbar')!;
+      const top = getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect().bottom : 0;
+      const r = document.getElementById('geo-head')!.getBoundingClientRect();
+      return { top: r.top, bottom: r.bottom, barTop: top, vh: window.innerHeight };
+    });
+    expect(head.top, '«Геосцена» після бою — не під шапкою і не вище за вікно').toBeGreaterThanOrEqual(head.barTop);
+    expect(head.bottom, '«Геосцена» після бою — не нижче за край вікна').toBeLessThanOrEqual(head.vh);
+    expect(errors, 'помилки сторінки: ' + errors.join(' | ')).toEqual([]);
+  });
+});

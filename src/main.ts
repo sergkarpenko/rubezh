@@ -39,7 +39,7 @@ import { createSound } from './ui/audio';
 import { createAmbient } from './ui/ambient';
 // пR.2 (ADR-0037): панелі стану і топбара — модуль src/ui/panels.ts; масштаб сітки — src/ui/grid.ts.
 import { createPanels, gateCell, inAirCombat, readyToIssue } from './ui/panels';
-import { GCELL } from './ui/grid';
+import { BCELL, GCELL } from './ui/grid';
 // Т.43: зупинки кнопок часу («До події», «+1 доба») — модуль src/ui/time-control.ts.
 import { geoHotkey, isSpaceForEvent, runTime, type RunMode } from './ui/time-control';
 // Т.43: рядок «Наступний крок» (Т.80 — у заголовку «Геосцени») — модуль src/ui/next-step.ts.
@@ -49,7 +49,8 @@ import { createBattleUI, evacConfirmText, type BattleUIState } from './ui/battle
 import { createLoadout } from './ui/loadout';
 // П13.2 (ADR-0066): вертикальний тулбар бойових дій збоку — модуль src/ui/toolbar.ts.
 import { createToolbar } from './ui/toolbar';
-import { cellFromPoint, createInput } from './ui/input';
+import { cellFromPoint, createInput, sameCell } from './ui/input';
+import { FULL_VIEW, attachFieldZoom, cellAt } from './ui/field-zoom';
 // П6.7 (ADR-0029): векторні спрайти — чисті функції малювання шару відображення.
 // П6.8 (ADR-0029): анімаційний рушій — черга + rAF лише під час активних анімацій.
 // пR.3 (ADR-0038): рушій і фабрики анімацій — чиста логіка src/core/render-core.ts;
@@ -340,6 +341,7 @@ const ui: BattleUIState = {
   tapCell: null, // ADR-0027 (П6.4): клітинка першого тапу — повторний тап у неї робить хід
   aimCell: null, // П6.14: клітинка цілі під наведенням/першим тапом у зведеному режимі
   menuId: null, // Т.131
+  view: FULL_VIEW, // п24.3 (ADR-0202): «усе поле»
 };
 
 // пR.2 (ADR-0037): бойовище і флоу бою (П6.3–П6.16) — модуль src/ui/battle.ts;
@@ -1014,6 +1016,22 @@ if (typeof document !== 'undefined') {
   // Т.117 (аудит): підпис «Клік / пробіл / Esc — пропустити» стоїть на самій плашці — клік по ній теж пропускає
   el('bturn').addEventListener('click', () => {
     if (!autoBattle.busy) battle.skipAlienTurn();
+  });
+  // п24.3 (ADR-0202): масштаб поля пальцем — щипок, подвійний тап, перетягування (лише вид поля)
+  attachFieldZoom(bc, {
+    active: () => ui.mission !== null,
+    view: () => ui.view,
+    setView: (v) => {
+      ui.view = v;
+      battle.renderBattle();
+    },
+    // подвійний тап у клітинку з прев'ю ходу, ціллю чи зоною гранати першого тапу — дія тап-тапу, а не масштаб
+    tapTapAt: (cx, cy) => ui.tapCell !== null && sameCell(ui.tapCell, cellAt(cx, cy, bc.getBoundingClientRect(), bc, ui.view, BCELL)),
+    now: () => performance.now(),
+  });
+  el('bfit').addEventListener('click', () => {
+    ui.view = FULL_VIEW;
+    battle.renderBattle();
   });
   bc.addEventListener('mousemove', input.battleCanvasHover);
   bc.addEventListener('mouseleave', input.battleCanvasLeave);

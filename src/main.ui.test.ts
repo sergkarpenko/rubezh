@@ -3938,3 +3938,116 @@ describePage('п23.6: інцидент району — від появи до �
     expect(log()).toMatch(/▼ Довіра «Порт» −15 → \d+: інцидент провалено/);
   });
 });
+
+// п24.3 (ADR-0202): масштаб поля пальцем — щипок, вибір карткою (боєць у полі зору), тап-тап у збільшеному
+// полі (клітинка — з урахуванням виду), подвійний тап у клітинку з прев'ю ходу — хід, «Усе поле».
+// Події дотику в jsdom — Event з полями touches / changedTouches; кліків за дотиком jsdom не дає — клік шлемо окремо.
+describeScenario('п24.3: масштаб поля пальцем', (step) => {
+  const touch = (type: string, pts: [number, number][], changed: [number, number][] = pts): Event => {
+    const ev = new Event(type, { cancelable: true });
+    const list = (a: [number, number][]): unknown => a.map(([x, y], i) => ({ identifier: i, clientX: x, clientY: y }));
+    Object.defineProperty(ev, 'touches', { value: list(pts) });
+    Object.defineProperty(ev, 'changedTouches', { value: list(changed) });
+    $('battle').dispatchEvent(ev);
+    return ev;
+  };
+  // вид останнього кадру — з журналу операцій канви: translate(-ox,-oy), потім scale(s,s)
+  const lastView = (): { s: number; ox: number; oy: number } => {
+    const at = canvasOps.map((o) => o.startsWith('scale(')).lastIndexOf(true);
+    const [s] = canvasOps[at].slice(6, -1).split(',').map(Number);
+    const [tx, ty] = canvasOps[at - 1].slice(10, -1).split(',').map(Number);
+    return { s, ox: 0 - tx, oy: 0 - ty };
+  };
+  // точка вікна центру клітинки (x, y) за видом (канва в тестах — 1:1 від (0, 0))
+  const at = (x: number, y: number): [number, number] => {
+    const v = lastView();
+    return [(x * 48 + 24) * v.s - v.ox, (y * 48 + 24) * v.s - v.oy];
+  };
+  const click = ([cx, cy]: [number, number]): void => {
+    $('battle').dispatchEvent(new MouseEvent('click', { clientX: cx, clientY: cy }));
+  };
+
+  step('підготовка: сід 33, бій; без масштабу «Усе поле» сховано, канва без класу zoomed', () => {
+    startParty('33');
+    for (let i = 0; i < 1500 && document.querySelector('button.mission') === null; i++) btn('btn-tick').click();
+    (document.querySelector('button.mission') as HTMLButtonElement).click();
+    deploy();
+    expect(btn('bfit').hidden).toBe(true);
+    expect($('battle').classList.contains('zoomed')).toBe(false);
+    expect(lastView()).toEqual({ s: 1, ox: 0, oy: 0 });
+  });
+
+  step('щипок двома пальцями — ×2 навколо середини пальців, «Усе поле» видно, жест без кліку', () => {
+    touch('touchstart', [
+      [700, 700],
+      [740, 700],
+    ]);
+    touch('touchmove', [
+      [680, 700],
+      [760, 700],
+    ]);
+    const end = touch('touchend', [], [[680, 700]]);
+    expect(end.defaultPrevented).toBe(true);
+    expect(lastView()).toEqual({ s: 2, ox: 720, oy: 700 });
+    expect(btn('bfit').hidden).toBe(false);
+    expect($('battle').classList.contains('zoomed')).toBe(true);
+  });
+
+  step('картка бійця у збільшеному полі — боєць (3, 2) у полі зору', () => {
+    const card = document.querySelector<HTMLElement>('#bsquad .sq-card')!;
+    card.click();
+    const v = lastView();
+    const [cx, cy] = at(3, 2);
+    expect(v.s).toBe(2);
+    expect(cx).toBeGreaterThan(0);
+    expect(cy).toBeGreaterThan(0);
+    expect(unitLabel()).not.toBe('не вибраний');
+  });
+
+  step('тап-тап у збільшеному полі: вибір (3, 2), прев’ю (4, 2), подвійний тап у клітинку прев’ю — хід, вид той самий', () => {
+    click(at(3, 2));
+    const p = at(4, 2);
+    click(p); // перший тап — прев'ю шляху
+    expect(unitLabel()).toContain('AP 10/10');
+    const before = lastView();
+    touch('touchstart', [p]);
+    touch('touchend', [], [p]);
+    touch('touchstart', [p]);
+    const second = touch('touchend', [], [p]);
+    expect(second.defaultPrevented).toBe(false); // клітинка з прев'ю — клік (хід), а не масштаб
+    click(p);
+    expect(unitLabel()).toContain('AP 9/10');
+    expect(lastView()).toEqual(before);
+  });
+
+  step('«Усе поле» — масштаб 1, кнопку сховано', () => {
+    btn('bfit').click();
+    expect(lastView()).toEqual({ s: 1, ox: 0, oy: 0 });
+    expect(btn('bfit').hidden).toBe(true);
+    expect($('battle').classList.contains('zoomed')).toBe(false);
+  });
+
+  step('меню на ворогові: демон поза видимою частиною — картку сховано, «Усе поле» повертає її біля демона', () => {
+    // jsdom не має розкладки: показ канви 1:1 (960 CSS px) — на час кроку
+    const cv = $('battle');
+    Object.defineProperty(cv, 'clientWidth', { value: 960, configurable: true });
+    Object.defineProperty(cv, 'clientHeight', { value: 960, configurable: true });
+    click(at(16, 2)); // демон (16, 2) без зведеного режиму — меню на ворогові
+    expect($('benemy').classList.contains('hidden')).toBe(false);
+    touch('touchstart', [
+      [80, 100],
+      [120, 100],
+    ]);
+    touch('touchmove', [
+      [60, 100],
+      [140, 100],
+    ]);
+    touch('touchend', [], [[60, 100]]);
+    expect(lastView()).toEqual({ s: 2, ox: 100, oy: 100 });
+    expect($('benemy').classList.contains('hidden')).toBe(true);
+    btn('bfit').click();
+    expect($('benemy').classList.contains('hidden')).toBe(false);
+    delete (cv as unknown as Record<string, unknown>).clientWidth;
+    delete (cv as unknown as Record<string, unknown>).clientHeight;
+  });
+});

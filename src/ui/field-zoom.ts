@@ -1,0 +1,232 @@
+// п24.3 (ADR-0202, ADR-0200 п. 12): масштаб поля бою пальцем — лише шар відображення.
+// Вид поля — масштаб s і зсув (ox, oy) у px буфера канви: точка світу w (px буфера при масштабі 1)
+// показується в точці буфера b = w · s − o. Ядро бою, сід і результат дій від виду не залежать.
+// Тут — чисті функції (перерахунок «дотик → клітинка», межі, щипок, подвійний тап) і слухач жестів.
+import type { Vec2 } from '../core/combat';
+
+export interface FieldView {
+  s: number; // 1 — «усе поле»
+  ox: number; // зсув у px буфера, 0 ≤ ox ≤ w · (s − 1)
+  oy: number;
+}
+
+export const FULL_VIEW: FieldView = { s: 1, ox: 0, oy: 0 };
+export const ZOOM_MAX = 2.5; // кандидат ADR-0200 п. 12: клітинка 17 → ≈ 43 CSS px на 390 px завширшки
+export const TAP_SLOP = 8; // CSS px: зсув пальця, після якого дотик — уже не тап
+export const DOUBLE_TAP_MS = 300; // два тапи до 300 мс і до TAP_SLOP один від одного — подвійний тап
+
+interface Size {
+  width: number;
+  height: number;
+}
+interface Rect extends Size {
+  left: number;
+  top: number;
+}
+
+export function isZoomed(v: FieldView): boolean {
+  return v.s > 1;
+}
+
+// межі: масштаб 1…ZOOM_MAX, зсув — щоб поле не відставало від краю канви
+export function clampView(v: FieldView, w: number, h: number): FieldView {
+  const s = Math.min(ZOOM_MAX, Math.max(1, Number.isFinite(v.s) ? v.s : 1));
+  const clamp = (o: number, max: number): number => Math.min(max, Math.max(0, Number.isFinite(o) ? o : 0));
+  return { s, ox: clamp(v.ox, w * (s - 1)), oy: clamp(v.oy, h * (s - 1)) };
+}
+
+// точка вікна (CSS px) → точка буфера канви (без виду)
+export function bufferPoint(cx: number, cy: number, rect: Rect, canvas: Size): { x: number; y: number } {
+  return {
+    x: ((cx - rect.left) / rect.width) * canvas.width,
+    y: ((cy - rect.top) / rect.height) * canvas.height,
+  };
+}
+
+// точка вікна (CSS px) → клітинка поля з урахуванням виду (cell — px буфера на клітинку при масштабі 1)
+export function cellAt(cx: number, cy: number, rect: Rect, canvas: Size, v: FieldView, cell: number): Vec2 {
+  const b = bufferPoint(cx, cy, rect, canvas);
+  return { x: Math.floor((b.x + v.ox) / v.s / cell), y: Math.floor((b.y + v.oy) / v.s / cell) };
+}
+
+// новий масштаб s навколо точки буфера (bx, by): точка світу під нею лишається на місці
+export function zoomAt(v: FieldView, s: number, bx: number, by: number, w: number, h: number): FieldView {
+  const wx = (bx + v.ox) / v.s;
+  const wy = (by + v.oy) / v.s;
+  return clampView({ s, ox: wx * s - bx, oy: wy * s - by }, w, h);
+}
+
+// перетягування одним пальцем: зсув у px буфера (палець праворуч — поле праворуч)
+export function panView(v: FieldView, dx: number, dy: number, w: number, h: number): FieldView {
+  return clampView({ s: v.s, ox: v.ox - dx, oy: v.oy - dy }, w, h);
+}
+
+// щипок: вид на початку жесту v0, середина пальців тоді mid0 і зараз mid (px буфера), ratio — відстань зараз / тоді;
+// точка світу під початковою серединою йде за пальцями — щипок і зсув двома пальцями разом
+export function pinchView(
+  v0: FieldView,
+  mid0: { x: number; y: number },
+  mid: { x: number; y: number },
+  ratio: number,
+  w: number,
+  h: number
+): FieldView {
+  const s = Math.min(ZOOM_MAX, Math.max(1, v0.s * ratio));
+  const wx = (mid0.x + v0.ox) / v0.s;
+  const wy = (mid0.y + v0.oy) / v0.s;
+  return clampView({ s, ox: wx * s - mid.x, oy: wy * s - mid.y }, w, h);
+}
+
+// подвійний тап: «усе поле ↔ ×ZOOM_MAX навколо точки тапу»
+export function toggleZoom(v: FieldView, bx: number, by: number, w: number, h: number): FieldView {
+  return isZoomed(v) ? FULL_VIEW : zoomAt(v, ZOOM_MAX, bx, by, w, h);
+}
+
+// клітинка (у px буфера при масштабі 1: cell на клітинку) — у полі зору з запасом у пів клітинки;
+// зсув мінімальний: клітинка вже видна — вид без змін
+export function revealCell(v: FieldView, at: Vec2, cell: number, w: number, h: number): FieldView {
+  if (!isZoomed(v)) return v;
+  const pad = (cell * v.s) / 2;
+  const fit = (o: number, a: number, size: number): number => {
+    const lo = a * cell * v.s - pad; // лівий / верхній край клітинки з запасом у буфері світу
+    const hi = (a + 1) * cell * v.s + pad;
+    if (lo < o) return lo;
+    if (hi > o + size) return hi - size;
+    return o;
+  };
+  return clampView({ s: v.s, ox: fit(v.ox, at.x, w), oy: fit(v.oy, at.y, h) }, w, h);
+}
+
+// прямокутник клітинки в CSS px відносно лівого верхнього кута канви (k — CSS px на px буфера)
+export function cellRectCss(v: FieldView, at: Vec2, cell: number, k: number): Rect {
+  return {
+    left: (at.x * cell * v.s - v.ox) * k,
+    top: (at.y * cell * v.s - v.oy) * k,
+    width: cell * v.s * k,
+    height: cell * v.s * k,
+  };
+}
+
+export interface TapMark {
+  t: number; // мс
+  x: number; // CSS px
+  y: number;
+}
+
+export function isDoubleTap(prev: TapMark | null, cur: TapMark): boolean {
+  if (prev === null) return false;
+  return cur.t - prev.t <= DOUBLE_TAP_MS && Math.hypot(cur.x - prev.x, cur.y - prev.y) <= TAP_SLOP;
+}
+
+// Слухач жестів на канві поля. Тап без руху — браузер сам дає click (вибір, тап-тап — як на `main`);
+// перетягування, щипок і подвійний тап, що масштабує, клік скасовують (`preventDefault` на `touchend`).
+export interface FieldZoomDeps {
+  active(): boolean; // бій на екрані, хід можна давати (не авто-бій, не вікно поверх)
+  view(): FieldView;
+  setView(v: FieldView): void; // і перемальовка
+  // подвійний тап у цю точку вікна — дія тап-тапу (другий тап у клітинку з прев'ю ходу, цілі, гранати)?
+  tapTapAt(cx: number, cy: number): boolean;
+  now(): number;
+}
+
+interface Pt {
+  id: number;
+  x: number;
+  y: number;
+}
+
+export function attachFieldZoom(cv: HTMLCanvasElement, deps: FieldZoomDeps): void {
+  let mode: 'idle' | 'tap' | 'pan' | 'pinch' | 'gone' | 'void' = 'idle'; // gone — залишок щипка одним пальцем
+  let start: Pt | null = null; // перший палець жесту
+  let last: { x: number; y: number } | null = null;
+  let lastTap: TapMark | null = null;
+  let pinch0: { v: FieldView; d: number; mid: { x: number; y: number } } | null = null;
+
+  const pts = (list: TouchList): Pt[] => Array.from(list, (t) => ({ id: t.identifier, x: t.clientX, y: t.clientY }));
+  const buf = (x: number, y: number): { x: number; y: number } => bufferPoint(x, y, cv.getBoundingClientRect(), cv);
+  const pinchStart = (a: Pt, b: Pt): void => {
+    const m = buf((a.x + b.x) / 2, (a.y + b.y) / 2);
+    pinch0 = { v: deps.view(), d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), mid: m };
+    mode = 'pinch';
+    lastTap = null;
+  };
+
+  cv.addEventListener(
+    'touchstart',
+    (ev) => {
+      if (!deps.active()) {
+        mode = 'void';
+        return;
+      }
+      const p = pts(ev.touches);
+      if (p.length >= 2) {
+        pinchStart(p[0], p[1]);
+        ev.preventDefault();
+      } else if (mode === 'idle' || mode === 'void') {
+        start = p[0];
+        last = { x: p[0].x, y: p[0].y };
+        mode = 'tap';
+      }
+    },
+    { passive: false }
+  );
+
+  cv.addEventListener(
+    'touchmove',
+    (ev) => {
+      if (mode === 'void' || mode === 'idle' || mode === 'gone') return;
+      const p = pts(ev.touches);
+      if (mode === 'pinch' && pinch0 !== null && p.length >= 2) {
+        ev.preventDefault();
+        const d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+        const mid = buf((p[0].x + p[1].x) / 2, (p[0].y + p[1].y) / 2);
+        deps.setView(pinchView(pinch0.v, pinch0.mid, mid, d / pinch0.d, cv.width, cv.height));
+        return;
+      }
+      if (start === null || last === null || p.length === 0) return;
+      const f = p.find((q) => q.id === start!.id) ?? p[0];
+      if (mode === 'tap' && Math.hypot(f.x - start.x, f.y - start.y) > TAP_SLOP) {
+        // без збільшення палець на полі гортає сторінку, як на `main` (touch-action: pan-x pan-y)
+        mode = isZoomed(deps.view()) ? 'pan' : 'void';
+        lastTap = null;
+      }
+      if (mode === 'pan') {
+        ev.preventDefault();
+        const r = cv.getBoundingClientRect();
+        const k = r.width > 0 ? cv.width / r.width : 1;
+        deps.setView(panView(deps.view(), (f.x - last.x) * k, (f.y - last.y) * k, cv.width, cv.height));
+      }
+      last = { x: f.x, y: f.y };
+    },
+    { passive: false }
+  );
+
+  const end = (ev: TouchEvent): void => {
+    if (ev.touches.length > 0) {
+      // щипок став одним пальцем — далі не тап (палець, що лишився, не ходить і не гортає)
+      if (mode === 'pinch') mode = 'gone';
+      return;
+    }
+    const was = mode;
+    mode = 'idle';
+    pinch0 = null;
+    if (was === 'pan' || was === 'pinch' || was === 'gone') {
+      ev.preventDefault(); // жест — не тап: без кліку
+      return;
+    }
+    if (was !== 'tap' || start === null || ev.type === 'touchcancel') return;
+    const t = ev.changedTouches[0] ?? { clientX: start.x, clientY: start.y };
+    const cur: TapMark = { t: deps.now(), x: t.clientX, y: t.clientY };
+    if (isDoubleTap(lastTap, cur)) {
+      lastTap = null; // пару тапів витрачено: третій швидкий тап — знову перший
+      if (deps.tapTapAt(cur.x, cur.y)) return; // другий тап у клітинку тап-тапу — дія (клік), а не масштаб
+      ev.preventDefault(); // другий тап масштабує — без кліку
+      const b = buf(cur.x, cur.y);
+      deps.setView(toggleZoom(deps.view(), b.x, b.y, cv.width, cv.height));
+      return;
+    }
+    lastTap = cur;
+  };
+  cv.addEventListener('touchend', end, { passive: false });
+  cv.addEventListener('touchcancel', end, { passive: false });
+}

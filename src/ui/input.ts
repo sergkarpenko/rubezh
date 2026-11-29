@@ -42,6 +42,7 @@ import { findPath, pathApCost } from '../core/map';
 import { aliensTurn } from '../core/ai-bot';
 import { el } from './dom';
 import { BCELL } from './grid';
+import { cellAt, revealCell } from './field-zoom';
 import { MODE_LABEL } from './journal';
 import { sniperDesc } from './roles';
 import { byGender } from './text';
@@ -103,7 +104,7 @@ export interface InputUI {
 export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps): InputUI {
   function cellFromEvent(ev: MouseEvent): Vec2 {
     const cv = el<HTMLCanvasElement>('battle');
-    return cellFromPoint(ev.clientX, ev.clientY, cv.getBoundingClientRect(), cv);
+    return cellAt(ev.clientX, ev.clientY, cv.getBoundingClientRect(), cv, ui.view, BCELL); // п24.3: з видом поля
   }
 
   // П14.4: характеристики демона одним рядком (#binfo) — і під меню на ворогові (Т.131).
@@ -178,6 +179,9 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     ui.tapCell = null;
     ui.aimCell = null; // П6.14
     ui.menuId = null; // Т.131: вибір іншого бійця (тап, картка, Q) закриває меню на ворогові
+    // п24.3 (ADR-0202): у збільшеному полі вибраний боєць — у полі зору (картка, Q; тап по ньому — вид без змін)
+    const cv = document.getElementById('battle') as HTMLCanvasElement | null;
+    if (cv !== null) ui.view = revealCell(ui.view, u.pos, BCELL, cv.width, cv.height);
     battle.binfo(
       u.name +
         ': HP ' +

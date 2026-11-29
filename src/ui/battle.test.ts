@@ -80,7 +80,8 @@ function makeFixture(over: Partial<BattleDeps> = {}): Fixture {
     hoverAp: 0,
     tapCell: null,
     aimCell: null,
-    menuId: null, // Т.131
+    menuId: null,
+    view: { s: 1, ox: 0, oy: 0 }, // п24.3 // Т.131
   };
   const deps: BattleDeps = {
     getParty: () => party,

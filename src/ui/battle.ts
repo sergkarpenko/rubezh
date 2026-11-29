@@ -77,6 +77,7 @@ import { ROLE_INFO, roleTileView } from './roles';
 import { byGender, probeNo, ticksText } from './text';
 import { squadCards, squadOrder, squadStripHtml } from './squad-strip';
 import { enemyMenuHtml, enemyMenuPlace, enemyMenuView } from './enemy-menu';
+import { FULL_VIEW, cellRectCss, isZoomed, type FieldView } from './field-zoom';
 import { previewCover } from './cover-ui';
 import {
   resultCardHtml,
@@ -107,6 +108,7 @@ export interface BattleUIState {
   tapCell: Vec2 | null; // ADR-0027 (П6.4): клітинка першого тапу — повторний тап у неї робить хід
   aimCell: Vec2 | null; // П6.14: клітинка цілі під наведенням/першим тапом у зведеному режимі
   menuId: string | null; // Т.131: демон, на якому відкрите меню (src/ui/enemy-menu.ts)
+  view: FieldView; // п24.3 (ADR-0202): масштаб і зсув поля бою (лише відображення; новий бій — «усе поле»)
 }
 
 // Анімаційний рушій бою (AnimEngine у main.ts) — тонкий адаптер: черга,
@@ -448,7 +450,16 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const cv = el<HTMLCanvasElement>('battle');
     const k = cv.width > 0 ? cv.clientWidth / cv.width : 0;
     const field = { left: cv.offsetLeft, top: cv.offsetTop, width: cv.clientWidth, height: cv.clientHeight };
-    const cell = { left: field.left + t.pos.x * BCELL * k, top: field.top + t.pos.y * BCELL * k, width: BCELL * k, height: BCELL * k };
+    // п24.3 (ADR-0202): клітинка демона — у координатах виду поля; демон поза видимою частиною збільшеного поля —
+    // картку сховано (меню не закрито: «Усе поле» чи зсув повертають її біля демона)
+    const r = cellRectCss(ui.view, t.pos, BCELL, k);
+    const cell = { left: field.left + r.left, top: field.top + r.top, width: r.width, height: r.height };
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    if (cx < 0 || cy < 0 || cx > field.width || cy > field.height) {
+      box.classList.add('hidden');
+      return;
+    }
     box.classList.remove('compact');
     let at = enemyMenuPlace(cell, field, box.offsetWidth, box.offsetHeight);
     // мале поле, демон у центрі: повна картка ніде не вміщується — компактна (без рядків
@@ -460,6 +471,19 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     box.style.left = at.left + 'px';
     box.style.top = at.top + 'px';
     box.dataset.side = at.side;
+  }
+
+  // п24.3 (ADR-0202): кнопка «Усе поле» — у правому верхньому куті поля, лише коли поле збільшено
+  function renderFitButton(): void {
+    const cv = el<HTMLCanvasElement>('battle');
+    cv.classList.toggle('zoomed', isZoomed(ui.view)); // touch-action: none лише зі збільшенням
+    cv.dataset.view = [ui.view.s, ui.view.ox, ui.view.oy].map((n) => Math.round(n * 100) / 100).join(','); // вид для e2e
+    const b = document.getElementById('bfit');
+    if (b === null) return;
+    b.hidden = !isZoomed(ui.view);
+    if (b.hidden) return;
+    b.style.left = cv.offsetLeft + cv.clientWidth - b.offsetWidth - 6 + 'px';
+    b.style.top = cv.offsetTop + 6 + 'px';
   }
 
   function renderBattle(): void {
@@ -486,6 +510,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         : 'хід ' + mission.state.turn + ' · ' + (mission.state.activeSide === 'player' ? 'загін' : 'демони Розриву');
     renderSquadStrip(mission);
     renderEnemyMenu(mission);
+    renderFitButton();
     const cv = el<HTMLCanvasElement>('battle');
     const ctx = cv.getContext('2d');
     if (!ctx) return;
@@ -547,6 +572,10 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const shake = shakeOffset(activeAnim, deps.anim.now);
     ctx.save();
     ctx.translate(shake.dx, shake.dy);
+    // п24.3 (ADR-0202): вид поля — масштаб і зсув усього кадру (терен, туман, юніти, прев'ю, анімації, ambient)
+    const view = ui.view;
+    ctx.translate(-view.ox, -view.oy);
+    ctx.scale(view.s, view.s);
     // П14.8: клітинки кадру — спільні для терену і ambient-сцени (стіни wall-pulse)
     const cells: TerrainCell[] = Array.from({ length: st.map.height }, (_, y) =>
       Array.from({ length: st.map.width }, (_, x): TerrainCell => {
@@ -557,7 +586,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         return cell;
       })
     ).flat();
-    const px = cv.clientWidth > 0 ? cv.width / cv.clientWidth : 1;
+    // Т.119: px буфера на CSS px — у координатах світу за масштабом виду (товщина штриха тримає CSS px)
+    const px = cv.clientWidth > 0 ? cv.width / cv.clientWidth / view.s : 1;
     drawNightTerrain(ctx, cv.width, cv.height, cells, BCELL, px, mission.briefing.region); // п23.7: тайли району
 
     ctx.setLineDash([3, 3]);
@@ -871,6 +901,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     ui.tapCell = null;
     ui.aimCell = null; // П6.14
     ui.menuId = null; // Т.131
+    ui.view = FULL_VIEW; // п24.3
     el('benemy').classList.add('hidden');
     deps.resetBattleLog();
     el('bresult').innerHTML = '';
@@ -931,6 +962,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     ui.hoverPath = null;
     ui.tapCell = null;
     ui.aimCell = null; // П6.14
+    ui.view = FULL_VIEW; // п24.3 (ADR-0202): новий бій — «усе поле»
     deps.resetBattleLog();
     deps.journal(line, '', 'battle');
     for (const b of broodLines(ui.mission.state.units)) deps.journal(b, '', 'battle'); // п22.6 (ADR-0188)
