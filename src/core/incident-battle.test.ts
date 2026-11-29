@@ -40,6 +40,7 @@ import { visibleEnemies } from './map';
 import { applyMissionResult, createRoster, missionSquad } from './squad';
 import { makeEnemy } from './enemies';
 import type { RegionId } from './regions';
+import { awardTrophies, createResearch } from './research';
 
 function incidentMission(type: IncidentType, seed = 5, region: RegionId = 'west', squad?: Unit[]): { m: Mission; geo: GeoState } {
   const geo = createGeoGame({ seed });
@@ -150,6 +151,41 @@ describe('п23.5: «Порятунок» — цивільні (ADR-0192 п. 14, 
     s3.evacuated = [c1];
     (s3.units.find((u) => u.id === 'c2') as Unit).alive = false;
     expect(applyMissionResult(roster, s3).survivors.map((u) => u.id)).toEqual(squad.map((u) => u.id));
+  });
+});
+
+describe('п23.5: «Порятунок» — межові результати (аудит PR #560, критерій 6)', () => {
+  const evac = (s: GameState, ids: string[]) => {
+    const out = s.units.filter((u) => ids.includes(u.id));
+    s.units = s.units.filter((u) => !ids.includes(u.id));
+    s.evacuated = [...(s.evacuated ?? []), ...out];
+  };
+  it('c1 евакуйований, c2 і бійці на полі — бій триває', () => {
+    const s = incidentMission('порятунок').m.state;
+    evac(s, ['c1']);
+    expect(missionOutcome(s)).toBe('триває');
+  });
+  it('c1 евакуйований, c2 на полі, загін загинув — поразка (поріг не рятує загиблий загін)', () => {
+    const s = incidentMission('порятунок').m.state;
+    evac(s, ['c1']);
+    for (const u of s.units) if (u.side === 'player' && !u.civilian) u.alive = false;
+    expect(missionOutcome(s)).toBe('поразка');
+  });
+  it('c1 і бійці евакуйовані, c2 на полі — перемога; без c1 — «евакуйовано»', () => {
+    const s = incidentMission('порятунок').m.state;
+    const fighters = s.units.filter((u) => u.side === 'player' && !u.civilian).map((u) => u.id);
+    evac(s, ['c1', ...fighters]);
+    expect(missionOutcome(s)).toBe('перемога');
+    const t = incidentMission('порятунок').m.state;
+    evac(t, fighters);
+    expect(missionOutcome(t)).toBe('евакуйовано');
+  });
+  it('частину бійців евакуйовано, решта на полі, цивільні загинули — поразка', () => {
+    const s = incidentMission('порятунок').m.state;
+    const [f1] = s.units.filter((u) => u.side === 'player' && !u.civilian);
+    evac(s, [f1.id]);
+    for (const u of s.units) if (u.civilian) u.alive = false;
+    expect(missionOutcome(s)).toBe('поразка');
   });
 });
 
@@ -270,6 +306,26 @@ describe('п23.5: авто-бій і бот загону (ADR-0192 п. 16)', () 
     botTurn(s);
     expect(f.pos.y).toBeGreaterThan(fy);
     expect(f.pos.x).toBe(2);
+  });
+
+  it('«Порятунок»: боєць поруч із цивільним (≤ 4) без видимого ворога іде попереду, до зони висадки', () => {
+    const c = makeCivilian(0);
+    c.pos = at(12, 12);
+    const f = makeUnit({ id: 'f', side: 'player', pos: at(12, 10) });
+    const s = createGame({ map: OPEN, units: [f, c], evacZone: squadZone(3) });
+    s.rescue = { need: 1 };
+    botTurn(s);
+    expect(f.pos.x + f.pos.y).toBeLessThan(22); // ближче до (2, 2), а не до цивільного
+    expect(Math.max(Math.abs(f.pos.x - 2), Math.abs(f.pos.y - 2))).toBeLessThan(10);
+  });
+
+  it('трофеї: знищений якір — не трофей, покликаний демон — трофей демона', () => {
+    const s = incidentMission('якір').m.state;
+    for (let t = 0; t < 6; t++) endTurn(s);
+    for (const u of s.units) if (u.side === 'alien') u.alive = false;
+    const r = createResearch();
+    const got = awardTrophies(r, s, 'перемога');
+    expect(Object.values(got).reduce((a, b) => (a ?? 0) + (b ?? 0), 0)).toBe(s.units.filter((u) => u.side === 'alien' && !u.anchor).length);
   });
 
   it('«Якір»: ціль першою — якір у межах пострілу, а не найближчий ворог', () => {

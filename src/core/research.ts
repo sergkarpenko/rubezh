@@ -145,7 +145,7 @@ export function awardTrophies(research: ResearchState, battle: Pick<GameState, '
   const gained: TrophyCost = {};
   if (outcome !== 'перемога') return gained;
   for (const u of battle.units) {
-    if (u.side !== 'alien' || u.alive) continue;
+    if (u.side !== 'alien' || u.alive || u.anchor) continue; // п23.5 (ADR-0196, аудит PR #560): якір — не трофей
     const k = enemyKind(u);
     gained[k] = (gained[k] ?? 0) + 1;
     research.trophies[k] += 1;

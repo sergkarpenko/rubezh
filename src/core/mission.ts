@@ -444,9 +444,10 @@ export type MissionOutcome = 'триває' | 'перемога' | 'поразк
 //    вилучений з units, тож «порожнє» поле — ще не поразка): ≥1 евакуйований
 //    = «евакуйовано», інакше — чинна «поразка» 5.0 без змін (EARS 3/4).
 // п23.5 (ADR-0196): «Якір» — перемога, коли якір знищено (вороги, що лишились, — не важливі);
-// «Порятунок» — місія триває, поки на полі є живі цивільні і живі бійці; далі перемога — евакуйовано
-// не менше state.rescue.need цивільних (бійці на полі евакуюються самі), інакше «евакуйовано», якщо
-// бійців на полі немає і хтось із них евакуйований, або «поразка» (зокрема з живими бійцями на полі).
+// «Порятунок» — місія триває, поки на полі є живі цивільні і живі бійці; далі: бійців на полі немає і
+// жодного не евакуйовано (загін загинув) — поразка; евакуйовано не менше state.rescue.need цивільних —
+// перемога (бійці на полі евакуюються самі); інакше «евакуйовано», якщо бійців на полі немає, або
+// «поразка» (зокрема з живими бійцями на полі).
 export function missionOutcome(state: GameState): MissionOutcome {
   if (state.rescue) return rescueOutcome(state, state.rescue.need);
   if (state.anchor) {
@@ -461,9 +462,12 @@ function rescueOutcome(state: GameState, need: number): MissionOutcome {
   const onField = (civ: boolean) => state.units.some((u) => u.side === 'player' && u.alive && (u.civilian === true) === civ);
   if (onField(true) && onField(false)) return 'триває';
   const evac = state.evacuated ?? [];
+  const squadOut = !onField(false);
+  const squadSaved = evac.some((u) => !u.civilian);
+  // аудит PR #560 (критерій 6): загін загинув — поразка, навіть якщо поріг цивільних уже виконано
+  if (squadOut && !squadSaved) return 'поразка';
   if (evac.filter((u) => u.civilian).length >= need) return 'перемога';
-  if (!onField(false) && evac.some((u) => !u.civilian)) return 'евакуйовано';
-  return 'поразка';
+  return squadOut ? 'евакуйовано' : 'поразка';
 }
 
 // Застосувати завершену місію до геосцени (викликати один раз після бою).

@@ -2,7 +2,8 @@
 // Авто-бій гравця (`autoBattle`, без дозору й евакуації бійців) проти ШІ ворогів на місіях
 // інциденту «Порятунок» і «Якір Розриву» за районами; контроль — та сама місія як зачистка
 // (без цивільних і якоря, перемога — усі вороги знищені). Загін — стандартні солдати (`makeSoldier`).
-// Запуск: node scripts/run-ts.mjs scripts/probe-incident-battles.ts -- [--seeds 200] [--squad 3] [--threat 0]
+// Запуск: node scripts/run-ts.mjs scripts/probe-incident-battles.ts -- [--seeds 200] [--squad 3] [--threat 0] [--need N]
+// (--need — поріг «Порятунку» замість RESCUE_NEED; числа ADR-0196 п. 11 — прогони з --seeds 100).
 
 import { autoBattle } from '../src/core/ai-bot';
 import { createGeoGame } from '../src/core/geo';
