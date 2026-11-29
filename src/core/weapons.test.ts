@@ -205,7 +205,7 @@ describe('сейв (ADR-0165 п. 13; EARS 8): v4 з необов’язкови�
     equipWeapon(p.workshop, s, 'shotgun');
     const json = serializeParty(p);
     expect(JSON.parse(json).version).toBe(SAVE_VERSION);
-    expect(SAVE_VERSION).toBe(5); // п22.2: v5 — гілки кар'єри, поля зброї — ті самі
+    expect(SAVE_VERSION).toBe(6); // п22.2: v5 — гілки кар'єри; п23.4: v6 — інциденти; поля зброї — ті самі
     const q = deserializeParty(json);
     expect(q.research.completed).toContain('shotgun');
     expect(q.workshop.store.shotgun).toBe(1);

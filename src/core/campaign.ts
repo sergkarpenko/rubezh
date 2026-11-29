@@ -17,6 +17,7 @@ import { geoDay, probeLeftKind, type GeoEvent, type GeoState } from './geo';
 import { PORT_FORGE_PRICE_PCT, bonusActive, createRegions, regionsTick, type Regions } from './regions';
 import type { Roster } from './squad';
 import type { EconomyState } from './economy';
+import { createIncidents, incidentsTick, type IncidentsState } from './incidents';
 
 // п18.3 (ADR-0153 п. 13): числа шкали загрози — перемір probe п18.6 без змін (ADR-0158).
 export const THREAT_MAX = 100; // загроза 100 — поразка партії
@@ -105,6 +106,8 @@ export interface CampaignState {
   // п19.2 (ADR-0159 п. 11, 14): довіра регіонів і окремий курсор журналу геоцени (сейв v4).
   regions: Regions;
   trustCursor: number;
+  // п23.4 (ADR-0192 п. 12, 19; ADR-0195): інциденти районів (сейв v6).
+  incidents: IncidentsState;
   // п18.4 (ADR-0155 п. 9, ADR-0156): необов'язкові поля сейва v3 — без поля 0 / false.
   assaults?: number; // скільки порогів штурму вже спрацювало (0..3)
   assaultPending?: boolean; // штурм почався і чекає бою (застосунок — бій одразу, бот — авто-бій)
@@ -122,6 +125,7 @@ export function createCampaign(preset: DifficultyPreset = DEFAULT_PRESET): Campa
     threatCursor: 0,
     regions: createRegions(),
     trustCursor: 0,
+    incidents: createIncidents(),
   };
 }
 
@@ -165,6 +169,9 @@ export interface CampaignContext {
   geo: GeoState;
   roster: Roster;
   econ: EconomyState;
+  // п23.4 (ADR-0195): сід партії — поява інцидентів; без нього інциденти не з'являються (вікна активних
+  // минають, як завжди). Поява вмикається там, де виклик передає сід (рішення п23.4).
+  seed?: number;
 }
 
 // Тік кампанії (п18.3, ADR-0153 п. 13, 15): нові події журналу геоцени від курсора
@@ -176,6 +183,8 @@ export interface CampaignContext {
 export function campaignTick(ctx: CampaignContext, campaign: CampaignState): void {
   if (campaign.status !== 'триває') return;
   const log = ctx.geo.log;
+  // п23.4: інциденти — до довіри, тож пропущений інцидент знімає довіру тим самим тіком.
+  incidentsTick(campaign.incidents, log, campaign.regions, ctx.seed, ctx.geo.minute, geoDay(ctx.geo));
   // п19.2 (ADR-0159 п. 11): довіра — до загрози; її події ('region_trust', 'region_out') загрози не змінюють.
   campaign.trustCursor = regionsTick(campaign.regions, log, campaign.trustCursor, ctx.geo.minute);
   while (campaign.threatCursor < log.length) {

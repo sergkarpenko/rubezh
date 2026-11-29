@@ -298,6 +298,9 @@ export interface SimulatePartyOptions {
   // до рішень бота (штурм, найм, наука, Брама, місія), тобто в стані, який гравець бачить перед своїм
   // ходом. Лише читає; результат — «триває», endDay — завершені доби.
   until?: (party: Readonly<Party>) => boolean;
+  // п23.4 (ADR-0195): інциденти районів з'являються (сід партії в campaignTick); бот на них не ходить
+  // до п23.8 — пропущені знімають довіру. Без поля — як до п23.4 (поява вимкнена).
+  incidents?: boolean;
 }
 
 // Виявлені НЛО у повітрі, яких ще не переслідує жоден перехоплювач, — цілі запуску в порядку
@@ -853,6 +856,7 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
   const policy = opts.policy ?? DEFAULT_PARTY_POLICY;
   const maxDays = opts.maxDays ?? PARTY_HORIZON_DAYS;
   const party = createParty(seed, preset);
+  const incSeed = opts.incidents === true ? seed : undefined; // п23.4: поява інцидентів — з опцією
   const res: PartySimResult = {
     seed,
     preset,
@@ -928,7 +932,7 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
     hospitalTick(party.roster);
     // п18.3 (аудит PR #514): загроза — наприкінці тіку, до рішень гравця, як partyTick у main.ts:
     // склад місії цього тіку бачить події доби й відльотів цього тіку; поразка — місій немає.
-    campaignTick({ geo: party.geo, roster: party.roster, econ: party.econ }, party.campaign);
+    campaignTick({ geo: party.geo, roster: party.roster, econ: party.econ, seed: incSeed }, party.campaign);
     if (opts.until?.(party) === true) {
       res.ticks = t + 1;
       break;
@@ -1029,7 +1033,7 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
 
     // п18.3: загроза кампанії — поразка на 100 (перемога — фінальна місія, п18.4); події місії
     // цього тіку враховує вже цей виклик (у main.ts — наступний partyTick; послідовність загрози та сама).
-    campaignTick({ geo: party.geo, roster: party.roster, econ: party.econ }, party.campaign);
+    campaignTick({ geo: party.geo, roster: party.roster, econ: party.econ, seed: incSeed }, party.campaign);
     if (party.campaign.status !== 'триває') {
       res.outcome = party.campaign.status;
       break;
