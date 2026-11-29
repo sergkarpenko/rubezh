@@ -56,6 +56,8 @@ export interface EnemyMenuView {
   brood: { id: BroodId; name: string; effect: string } | null;
   champion: boolean;
   dmgBonus: number; // «Попіл»: + до шкоди — рядок «Шкода» показує з ним
+  // п23.6 (ADR-0197): якір Розриву — замість рядка шкоди правило підкріплення; null — звичайний ворог
+  anchor: { every: number; max: number; called: number } | null;
   // null — бійця не вибрано: картка лише з інформацією
   // п20.5: cover — укриття цілі від стрільця (undefined — укриття не діє: бій без `cover`, удар впритул)
   shooter: { dist: number; cover: CoverLevel | undefined; shots: EnemyMenuShot[]; grenade: MenuBlock } | null;
@@ -88,6 +90,10 @@ export function enemyMenuView(state: GameState, target: Unit, shooter: Unit | un
     brood: target.brood === undefined ? null : { id: target.brood, name: broodName(target) ?? '', effect: broodEffect(target) ?? '' },
     champion: target.champion === true,
     dmgBonus: target.dmgBonus ?? 0,
+    anchor:
+      target.anchor === true && state.anchor !== undefined
+        ? { every: state.anchor.every, max: state.anchor.max, called: state.anchor.called }
+        : null,
     shooter: null,
   };
   if (shooter === undefined) return view;
@@ -212,6 +218,32 @@ function broodLine(v: EnemyMenuView): string {
   );
 }
 
+// п23.6 (ADR-0197): обличчя якоря — вир кодом (CSS), без бюста з атласа
+export const ANCHOR_FACE_STYLE =
+  'background:radial-gradient(circle,#ffd1e6 0 18%,#ff2e88 19% 34%,#2a1030 35% 52%,#c45cff 53% 60%,#14141e 61%)';
+function weaponLine(v: EnemyMenuView): string {
+  if (v.anchor !== null)
+    return (
+      '<div class="em-line em-anchor">Нерухомий, не стріляє · кличе демона кожні ' +
+      v.anchor.every +
+      ' ходи (' +
+      v.anchor.called +
+      ' з ' +
+      v.anchor.max +
+      ')</div>'
+    );
+  return (
+    '<div class="em-line" title="«' +
+    esc(v.weapon) +
+    '»">Шкода ' +
+    (v.damage[0] + v.dmgBonus) +
+    '–' +
+    (v.damage[1] + v.dmgBonus) +
+    (v.weaponRange === 1 ? ' · впритул' : ' · дальність ' + v.weaponRange) +
+    '</div>'
+  );
+}
+
 export function enemyMenuHtml(v: EnemyMenuView): string {
   const pct = v.maxHp > 0 ? Math.round((v.hp / v.maxHp) * 100) : 0;
   let html =
@@ -223,7 +255,7 @@ export function enemyMenuHtml(v: EnemyMenuView): string {
     (v.brood !== null ? ' data-brood="' + v.brood.id + '"' : '') +
     (v.champion ? ' data-champion="1"' : '') +
     ' style="' +
-    enemyFaceStyle(v.kind, v.name) +
+    (v.anchor !== null ? ANCHOR_FACE_STYLE : enemyFaceStyle(v.kind, v.name)) +
     '"></span><span class="em-name">' +
     esc(v.name) +
     '</span><span class="em-hpn">HP ' +
@@ -237,14 +269,7 @@ export function enemyMenuHtml(v: EnemyMenuView): string {
     hpColor(v.hp, v.maxHp) +
     '"></i></div>' +
     broodLine(v) +
-    '<div class="em-line" title="«' +
-    esc(v.weapon) +
-    '»">Шкода ' +
-    (v.damage[0] + v.dmgBonus) +
-    '–' +
-    (v.damage[1] + v.dmgBonus) +
-    (v.weaponRange === 1 ? ' · впритул' : ' · дальність ' + v.weaponRange) +
-    '</div>';
+    weaponLine(v);
   // п17.2: рядок єдиного режиму — для зброї на відстані (удар гончака вже «впритул»)
   if (v.only !== null && v.weaponRange > 1) html += '<div class="em-line">Лише ' + SHOT_LABEL[v.only].toLowerCase() + '</div>';
   if (v.armor > 0) html += '<div class="em-line">Броня ' + v.armor + ': −' + v.armor + ' від влучання</div>';

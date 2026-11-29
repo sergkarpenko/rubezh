@@ -32,6 +32,8 @@ export interface SquadCardView {
   // п22.7 (ADR-0189; рішення власника «А. Плитка «Стимул»»): витратники казана — true є, false витрачено, без поля — не було
   stim?: boolean;
   shield?: boolean;
+  // п23.6 (ADR-0197): цивільний «Порятунку» — аватар-силует замість шолома, без зброї
+  civilian?: true;
 }
 
 // Префікс id кліпа аватара в смузі: той самий боєць є й у ростері (`av-cp-<id>`).
@@ -40,6 +42,8 @@ export const SQUAD_CLIP_PREFIX = 'sq-cp-';
 export const SQUAD_WEAPON_W = 42;
 // п21.4 (ADR-0178): сторона аватара (бюст у кільці) на картці смуги загону, CSS px — рішення власника «Б. Більші»
 export const SQUAD_AVATAR = 32;
+// п23.6 (ADR-0197): колір картки цивільного — колір обличчя силуету
+export const CIVILIAN_CARD = '#d8b98a';
 
 // Порядок карток — порядок висадки (перші id оперативників у стані бою);
 // загиблий лишається в units, евакуйований переходить у evacuated — картка
@@ -72,6 +76,7 @@ export function squadCards(
       ...(c ? { callsign: c.callsign, rank: rankOf(c.xp) } : {}),
       ...(role ? { roleGlyph: ROLE_INFO[role].glyph } : {}),
       ...(weapon !== null ? { weapon } : {}),
+      ...(u.civilian === true ? { civilian: true as const } : {}),
       id,
       name: u.name,
       hp: status === 'down' ? 0 : u.hp,
@@ -119,8 +124,28 @@ function itemsHtml(c: SquadCardView): string {
   return html === '' ? '' : '<span class="sq-items">' + html + '</span>';
 }
 
+// п23.6 (ADR-0197): аватар цивільного — той самий силует, що на полі (render.ts drawCivilianSprite), у колі
+export function civilianAvatarHtml(size: number): string {
+  return (
+    '<svg class="sq-civ" width="' +
+    size +
+    '" height="' +
+    size +
+    '" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11.5" fill="#14141e" stroke="#d8b98a"/>' +
+    '<path d="M6.5 21l1.2-7.5h8.6l1.2 7.5z" fill="#6f5a7a"/><circle cx="12" cy="9" r="3.4" fill="#d8b98a"/></svg>'
+  );
+}
+
+function avatarHtml(c: SquadCardView): string {
+  if (c.civilian === true) return civilianAvatarHtml(SQUAD_AVATAR);
+  // п16.4: шеврон звання — у куті аватара (на вузькій картці не забирає місця в позивного)
+  return c.rank !== undefined
+    ? '<span class="sq-av">' + portraitHtml(c.id, SQUAD_AVATAR, SQUAD_CLIP_PREFIX) + chevronHtml(c.rank) + '</span>'
+    : portraitHtml(c.id, SQUAD_AVATAR, SQUAD_CLIP_PREFIX);
+}
+
 function cardHtml(c: SquadCardView): string {
-  const col = fighterLook(c.id).color;
+  const col = c.civilian === true ? CIVILIAN_CARD : fighterLook(c.id).color; // п23.6: цивільний — теплий колір силуету
   const pct = c.maxHp > 0 ? Math.round((100 * Math.max(0, c.hp)) / c.maxHp) : 0;
   let foot: string;
   // Т.130 (рішення власника): картка вибулого лишається приглушеною з підписом; на телефоні — лише значок
@@ -153,10 +178,7 @@ function cardHtml(c: SquadCardView): string {
     '"' +
     (c.status !== 'ready' ? ' disabled' : '') +
     '>' +
-    // п16.4: шеврон звання — у куті аватара (на вузькій картці не забирає місця в позивного)
-    (c.rank !== undefined
-      ? '<span class="sq-av">' + portraitHtml(c.id, SQUAD_AVATAR, SQUAD_CLIP_PREFIX) + chevronHtml(c.rank) + '</span>'
-      : portraitHtml(c.id, SQUAD_AVATAR, SQUAD_CLIP_PREFIX)) +
+    avatarHtml(c) +
     '<span class="sq-body"><span class="sq-head"><span class="sq-name">' +
     (c.roleGlyph !== undefined ? '<span class="sq-role">' + c.roleGlyph + '</span>' : '') +
     (c.callsign ?? c.name) +

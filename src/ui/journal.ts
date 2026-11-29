@@ -5,7 +5,9 @@
 // кеп 80, фільтри) і seen-трекінг прочитаних подів (drain*). Стан
 // застосунку (party/mission) модуль знає лише через Deps-інтерфейс.
 
-import { REGION_NAMES, type RegionId } from '../core/regions';
+import { REGION_NAMES, type RegionId, type TrustChange } from '../core/regions';
+import { INCIDENT_WINDOW_MINUTES } from '../core/incidents';
+import { INCIDENT_WORD } from './incidents-panel';
 import type { GeoEvent } from '../core/geo';
 import { missionTargets } from '../core/geo';
 import { FIGHTER_MAX_HP, FIGHTER_REPAIR_COST } from '../core/intercept';
@@ -268,6 +270,8 @@ export function battleEventText(
   if (e.type === 'evac_unit') {
     return { text: '⇧ Евакуйовано: ' + name(e.unitId), cls: '' };
   }
+  // п23.6 (ADR-0197; рішення власника «Так, ці тексти»): підкріплення якоря Розриву
+  if (e.type === 'anchor_call') return { text: '✦ ' + name(e.anchorId) + ' покликав демона', cls: 'lose' };
   return null; // move / turn / overwatch — не для журналу бою
 }
 
@@ -280,6 +284,15 @@ function num(e: { fighter?: number }): string {
 function hangarName(e: { region?: RegionId }): string {
   return REGION_NAMES[e.region ?? 'north'];
 }
+
+// п23.6: причина зміни довіри району — слова рядка журналу (зонди — як з п19.2)
+export const TRUST_REASON: Record<TrustChange['reason'], string> = {
+  probe_left: 'зонд відлетів без бою',
+  mission_won: 'місію зачищено',
+  incident_won: 'інцидент розв’язано',
+  incident_lost: 'інцидент провалено',
+  incident_missed: 'інцидент пропущено',
+};
 
 // П7: чистий фільтр туману; knownDetected веде викликаючий (probe_detected
 // додається до набору ДО перевірки probe_landed/probe_left у тому ж batch).
@@ -362,14 +375,34 @@ export function geoEventText(e: GeoEvent, knownDetected: ReadonlySet<string>): {
     case 'campaign_victory':
       return { text: '★ Браму Розриву закрито — перемога (рахунок ' + e.score + ')', cls: 'win' };
     // п19.2 (ADR-0159 п. 11; рішення власника «А. Обидва напрями, і невиявлені», «А. …вийшов…»)
+    // п23.6 (ADR-0197; рішення власника «Так, ці тексти»): причина з подій інциденту — свої слова
     case 'region_trust':
       return e.delta < 0
-        ? { text: '▼ Довіра «' + REGION_NAMES[e.region] + '» −' + -e.delta + ' → ' + e.trust + ': зонд відлетів без бою', cls: 'lose' }
-        : { text: '▲ Довіра «' + REGION_NAMES[e.region] + '» +' + e.delta + ' → ' + e.trust + ': місію зачищено', cls: 'win' };
+        ? { text: '▼ Довіра «' + REGION_NAMES[e.region] + '» −' + -e.delta + ' → ' + e.trust + ': ' + TRUST_REASON[e.reason], cls: 'lose' }
+        : { text: '▲ Довіра «' + REGION_NAMES[e.region] + '» +' + e.delta + ' → ' + e.trust + ': ' + TRUST_REASON[e.reason], cls: 'win' };
+    // п23.6 (ADR-0197; рішення власника «Так, ці тексти»): інциденти районів — без радара, як і на мапі
+    case 'incident_spawned':
+      return {
+        text:
+          '⚠ Інцидент у районі «' +
+          REGION_NAMES[e.region] +
+          '»: ' +
+          INCIDENT_WORD[e.incident] +
+          ' — ' +
+          INCIDENT_WINDOW_MINUTES / 60 +
+          ' год',
+        cls: '',
+      };
+    case 'incident_won':
+      return { text: 'Інцидент у «' + REGION_NAMES[e.region] + '» розв’язано ✓', cls: 'win' };
+    case 'incident_lost':
+      return { text: 'Інцидент у «' + REGION_NAMES[e.region] + '» провалено ✗', cls: 'lose' };
+    case 'incident_missed':
+      return { text: 'Інцидент у «' + REGION_NAMES[e.region] + '» пропущено ✗', cls: 'lose' };
     case 'region_out':
       return { text: '✗ Район «' + REGION_NAMES[e.region] + '» вийшов — його частки дотації більше немає', cls: 'lose' };
     default:
-      return null; // probe_spawned / probe_move — приховано туманом; incident_* — рядки на п23.6 (ADR-0195)
+      return null; // probe_spawned / probe_move — приховано туманом
   }
 }
 
@@ -383,7 +416,7 @@ export function economyEventText(e: EconomyEvent): { text: string; cls: string }
     // П7.6: премія за збиття НЛО у повітрі перехопленням (SHOT_DOWN_BONUS, ADR-0032).
     case 'shot_down_bonus':
       return { text: 'Збиття у повітрі (' + e.kind + '): +' + e.amount, cls: 'win' };
-    // п23.4 (ADR-0195): премія за виграний інцидент району (текст UI — п23.6)
+    // п23.4 (ADR-0195): премія за виграний інцидент району
     case 'incident_bonus':
       return { text: 'Премія за інцидент: +' + e.amount, cls: 'win' };
     case 'spend':

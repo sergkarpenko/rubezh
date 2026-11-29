@@ -43,6 +43,16 @@ const TICKS: Record<StopEvent | 'landed_hidden' | 'nothing' | 'died_in_hospital'
   repair_done: (p) => void p.geo.log.push({ type: 'fighter_repair_done', minute: 0 }),
   // п18.5 (ADR-0157): штурм вузла (бій почнеться) і програний штурм без боєготових — одна подія «assault»
   assault: (p) => void p.geo.log.push({ type: 'base_assault', threshold: 60, minute: 0 }),
+  // п23.6 (ADR-0197): новий інцидент району — зупинка обох кнопок
+  incident: (p) =>
+    void p.geo.log.push({
+      type: 'incident_spawned',
+      incidentId: 'incident1',
+      incident: 'якір',
+      region: 'west',
+      pos: { x: 1, y: 1 },
+      minute: 0,
+    }),
   nothing: (p) => void p.geo.log.push({ type: 'day', day: 2, minute: 0 }),
   // поранений зник із лікарні, бо його прибрали з ростеру, — це не одужання
   died_in_hospital: (p) => {
@@ -88,6 +98,17 @@ describe('Т.43: події зупинки (stopEvents)', () => {
     const before = takeSnapshot(p);
     p.geo.log.push({ type: 'assault_lost', money: 90, minute: 0 });
     expect(stopEvents(p, before)).toEqual(['assault']);
+  });
+
+  it('п23.6: новий інцидент (incident_spawned) — подія «incident» обох кнопок; пропущений — ні', () => {
+    expect(eventsAfter('incident')).toEqual(['incident']);
+    expect(shouldStop('event', ['incident'])).toBe(true);
+    expect(shouldStop('day', ['incident'])).toBe(true);
+    expect(run('day', 'incident', 9)).toBe(9);
+    const p = createParty(42);
+    const before = takeSnapshot(p);
+    p.geo.log.push({ type: 'incident_missed', incidentId: 'incident1', region: 'west', minute: 0 });
+    expect(stopEvents(p, before)).toEqual([]);
   });
 
   it('приземлення невиявленого зонда — не подія (туман)', () => {

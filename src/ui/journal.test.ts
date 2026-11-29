@@ -112,6 +112,63 @@ describe('п19.2: geoEventText — довіра і вихід регіону', (
   });
 });
 
+// п23.6 (ADR-0197; рішення власника «Так, ці тексти»; кандидат 227 а, г): інциденти районів і причина довіри
+describe('п23.6: geoEventText — інциденти районів', () => {
+  const none = new Set<string>();
+  it.each([
+    [
+      { type: 'incident_spawned', incidentId: 'incident1', incident: 'порятунок', region: 'west', pos: { x: 1, y: 2 }, minute: 0 },
+      '⚠ Інцидент у районі «Порт»: порятунок цивільних — 12 год',
+      '',
+    ],
+    [
+      { type: 'incident_spawned', incidentId: 'incident2', incident: 'якір', region: 'south', pos: { x: 8, y: 7 }, minute: 0 },
+      '⚠ Інцидент у районі «Нетрі»: якір Розриву — 12 год',
+      '',
+    ],
+    [{ type: 'incident_won', incidentId: 'incident1', region: 'west', minute: 0 }, 'Інцидент у «Порт» розв’язано ✓', 'win'],
+    [{ type: 'incident_lost', incidentId: 'incident1', region: 'east', minute: 0 }, 'Інцидент у «Промзона» провалено ✗', 'lose'],
+    [{ type: 'incident_missed', incidentId: 'incident1', region: 'north', minute: 0 }, 'Інцидент у «Шпилі» пропущено ✗', 'lose'],
+    [
+      { type: 'incident_missed', incidentId: 'incident1', region: 'north', evacuated: true, minute: 0 },
+      'Інцидент у «Шпилі» пропущено ✗',
+      'lose',
+    ],
+    [
+      { type: 'region_trust', region: 'west', delta: 10, trust: 90, reason: 'incident_won', minute: 0 },
+      '▲ Довіра «Порт» +10 → 90: інцидент розв’язано',
+      'win',
+    ],
+    [
+      { type: 'region_trust', region: 'east', delta: -15, trust: 55, reason: 'incident_lost', minute: 0 },
+      '▼ Довіра «Промзона» −15 → 55: інцидент провалено',
+      'lose',
+    ],
+    [
+      { type: 'region_trust', region: 'south', delta: -15, trust: 40, reason: 'incident_missed', minute: 0 },
+      '▼ Довіра «Нетрі» −15 → 40: інцидент пропущено',
+      'lose',
+    ],
+  ] as const)('%o', (e, text, cls) => {
+    expect(geoEventText(evGeo(e), none)).toEqual({ text, cls });
+  });
+
+  it('премія за інцидент — рядок економіки (кандидат 227 а)', () => {
+    expect(economyEventText({ type: 'incident_bonus', amount: 140 } as EconomyEvent)).toEqual({
+      text: 'Премія за інцидент: +140',
+      cls: 'win',
+    });
+  });
+
+  it('підкріплення якоря — рядок журналу бою', () => {
+    const nm = (id: string): string => ({ anchor: 'Якір Розриву', a4: 'Демон Сажа' })[id] ?? id;
+    expect(battleEventText(evBattle({ type: 'anchor_call', anchorId: 'anchor', unitId: 'a4', pos: { x: 16, y: 16 } }), nm)).toEqual({
+      text: '✦ Якір Розриву покликав демона',
+      cls: 'lose',
+    });
+  });
+});
+
 // п19.3 (ADR-0161; рішення власника «А. Номер», «А. З ангаром», «А. Кілька в одному»): з полем
 // fighter — номер і ангар; без нього (один перехоплювач) — рядки v0.10.0.
 describe('п19.3: geoEventText і workshopEventText — кілька перехоплювачів', () => {

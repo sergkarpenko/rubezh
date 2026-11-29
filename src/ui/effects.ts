@@ -28,6 +28,7 @@ import {
 } from '../core/research';
 import { ARMOR_MAX_HP_BONUS, OPTICS_ACCURACY_BONUS, type ItemId } from '../core/workshop';
 import { GUN_MODULE_DAMAGE } from '../core/intercept';
+import { SPIRES_RADAR_BONUS } from '../core/regions';
 import { isForgeWeapon, WEAPONS, type ForgeWeaponId, type WeaponId } from '../core/weapons';
 
 // Частка у відсотках: 0.05 → «5%», 0.95 → «95%».
@@ -118,7 +119,17 @@ export function projectEffect(id: ProjectId, soldier?: Unit): string {
 // Показ у панелях — UI п18.5 (до нього ключові протоколи й заряд у панелях сховано).
 export const KEY_PROJECT_EFFECTS: Record<KeyProjectId, string> = {
   'rift-anatomy': 'Відкриває «Пробивний заряд» у «Кузні»',
-  'gate-bearing': 'Радар вузла — ' + RADAR_RANGE_WIDE + ' клітинок замість ' + RADAR_RANGE_BASE,
+  // п23.6 (кандидат 225 б): з бонусом «Шпилів» (ADR-0193) обидва числа на SPIRES_RADAR_BONUS більші
+  'gate-bearing':
+    'Радар вузла — ' +
+    RADAR_RANGE_WIDE +
+    ' клітинок замість ' +
+    RADAR_RANGE_BASE +
+    ' (з бонусом «Шпилів» — ' +
+    (RADAR_RANGE_WIDE + SPIRES_RADAR_BONUS) +
+    ' замість ' +
+    (RADAR_RANGE_BASE + SPIRES_RADAR_BONUS) +
+    ')',
   'gate-key': 'Відкриває «Браму Розриву» і дві турелі бази',
 };
 export const BREACH_CHARGE_EFFECT = 'Атака по броньованій цілі — без броні (один раз)';

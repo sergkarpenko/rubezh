@@ -500,7 +500,8 @@ test('сценарій приймання ADR-0030: партія → місія 
     await expectIcons(page, '#btn-hire svg.btn-icon', 16, 1, 'y');
     await page.locator('#status-tab-base').click();
     await expectIcons(page, '#status section.panel:not(.hidden) h2 svg.h-icon', 16, 3, 'y'); // п19.4: «Мета кампанії» і перехоплювачі — у #mid
-    await expectIcons(page, '#mid section.panel h2 svg.h-icon', 16, 3, 'y'); // п19.4: середня колонка — три панелі
+    // п19.4: середня колонка — три панелі; п23.6: «Інциденти» без інцидентів схована (сід 42 — перший на межі 2-ї доби)
+    await expectIcons(page, '#mid section.panel:not(.hidden) h2 svg.h-icon', 16, 3, 'y');
     await expectIcons(page, '#btn-hire-scientist svg.btn-icon', 16, 1, 'y');
     // заголовок «Сенсорна сітка» з іконкою — в один рядок (рішення власника Т.128; від шрифту — запас ≈ 100 px)
     expect(
@@ -781,6 +782,14 @@ test('сценарій приймання ADR-0030: партія → місія 
       win: window.innerHeight,
     }));
     expect(helpGrowth.h, 'вкладка «Розвиток» вища за вікно на 1024×768').toBeLessThanOrEqual(helpGrowth.win - 32);
+    // п23.6 (ADR-0197): вкладка «Місто» — теж без прокрутки
+    await page.locator('#btn-help-tab-city').click();
+    await expect(page.locator('#help-city')).toContainText('Якір Розриву');
+    const helpCity = await page.evaluate(() => ({
+      h: Math.round(document.querySelector<HTMLElement>('#help-screen .help-box')!.getBoundingClientRect().height),
+      win: window.innerHeight,
+    }));
+    expect(helpCity.h, 'вкладка «Місто» вища за вікно на 1024×768').toBeLessThanOrEqual(helpCity.win - 32);
     await page.locator('#btn-help-close').click();
     // Т.43: з третьою кнопкою часу шапка на 1024 × 768 лишається в один рядок
     // (кнопки часу на одній висоті з чипами), сторінка — у вікні

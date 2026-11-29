@@ -13,10 +13,24 @@ import {
   initPixelSprites,
   turretMuzzle,
   initUnitAtlas,
+  ANCHOR_COLOR,
+  CIVILIAN_COAT,
+  drawAnchorSprite,
+  drawCivilianSprite,
   muzzlePoint,
   type MakeOffscreen,
 } from './render';
-import { DEATH_MS, TRACER_MS, makeDeathAnim, makeMoveAnim, makeTracerAnim, type Anim } from './core/render-core';
+import {
+  DEATH_MS,
+  MOVE_MS_PER_CELL,
+  TRACER_MS,
+  makeDeathAnim,
+  makeMoveAnim,
+  makeTracerAnim,
+  unitFigure,
+  type Anim,
+} from './core/render-core';
+import { makeAnchor, makeCivilian } from './core/mission';
 import { makeEnemy } from './core/enemies';
 
 type Call = { m: string; args: unknown[] };
@@ -202,5 +216,73 @@ describe('п18.5: турель і портал Брами', () => {
     const c = ctxRec();
     drawGatePortal(c.ctx, { cx: 456, cy: 216, size: 48, open: false });
     expect(c.sets.find((x) => x.p === 'globalAlpha')!.v).toBe(0.45);
+  });
+});
+
+// п23.6 (ADR-0197; рішення власника «Кандидати ADR-0192»): цивільний «Порятунку» і якір Розриву — силуети кодом
+// замість кадру атласа: на полі, у кадрах ходу (з «менше руху» і без) і загибелі.
+describe('п23.6: цивільний і якір кодом', () => {
+  const civ = makeCivilian(0);
+  const anchor = makeAnchor();
+  const view = (side: 'player' | 'alien', over: Partial<Parameters<typeof drawUnitSprite>[1]> = {}) => ({
+    side,
+    cx: 100,
+    cy: 100,
+    r: 8,
+    hp: 6,
+    maxHp: 6,
+    selected: false,
+    overwatch: false,
+    ...over,
+  });
+
+  it('unitFigure: цивільний, якір; боєць і демон — без фігури', () => {
+    expect(unitFigure(civ)).toBe('civilian');
+    expect(unitFigure(anchor)).toBe('anchor');
+    expect(unitFigure(makeEnemy('demon', 'a1', 0, { x: 1, y: 1 }))).toBeUndefined();
+  });
+
+  it('цивільний — без кадру атласа: пальто кольору CIVILIAN_COAT і голова; загиблий — лежить, сірий', () => {
+    const r = ctxRec();
+    drawUnitSprite(r.ctx, view('player', { figure: 'civilian' }));
+    expect(atlasRows(r.calls)).toEqual([]);
+    expect(r.sets.some((s) => s.p === 'fillStyle' && s.v === CIVILIAN_COAT)).toBe(true);
+    expect(r.calls.filter((c) => c.m === 'arc').length).toBe(1);
+    const d = ctxRec();
+    drawCivilianSprite(d.ctx, view('player', { hp: 0 }));
+    expect(d.sets.some((s) => s.p === 'fillStyle' && s.v === '#4a4d55')).toBe(true);
+    expect(d.calls.some((c) => c.m === 'fillRect' && c.args[2] === 22)).toBe(true);
+  });
+
+  it('якір — вир кодом (два еліпси, шість іскор) у пурпурі Розриву; знищений — один згаслий еліпс', () => {
+    const r = ctxRec();
+    drawUnitSprite(r.ctx, view('alien', { figure: 'anchor', hp: 16, maxHp: 16 }));
+    expect(atlasRows(r.calls)).toEqual([]);
+    expect(r.calls.filter((c) => c.m === 'ellipse').length).toBeGreaterThanOrEqual(2);
+    expect(r.sets.some((s) => s.p === 'strokeStyle' && s.v === ANCHOR_COLOR)).toBe(true);
+    const d = ctxRec();
+    drawAnchorSprite(d.ctx, view('alien', { hp: 0 }));
+    expect(d.calls.filter((c) => c.m === 'ellipse').length).toBe(1);
+    expect(d.calls.filter((c) => c.m === 'fillRect')).toEqual([]);
+  });
+
+  it('хід цивільного (і «менше руху») — силуетом; загибель цивільного і якоря — теж без кадру атласа', () => {
+    const mv = makeMoveAnim(
+      civ,
+      [
+        { x: 17, y: 17 },
+        { x: 16, y: 17 },
+      ],
+      false
+    );
+    expect(mv.figure).toBe('civilian');
+    for (const calm of [false, true]) expect(atlasRows(frame({ ...mv, calm }, MOVE_MS_PER_CELL / 2).calls)).toEqual([]);
+    for (const u of [civ, anchor]) {
+      const d = makeDeathAnim(u);
+      expect(d.figure).toBe(unitFigure(u));
+      for (const calm of [false, true]) expect(atlasRows(frame({ ...d, calm }, DEATH_MS / 2).calls)).toEqual([]);
+    }
+    const s = makeDeathAnim(makeEnemy('demon', 'a1', 0, { x: 1, y: 1 }));
+    expect('figure' in s).toBe(false);
   });
 });

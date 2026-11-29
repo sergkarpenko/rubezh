@@ -6,7 +6,17 @@
 // логіка ядра — виклики src/core, DOM — через хелпер el (src/ui/dom.ts).
 
 import { gateKeyDone, gateOpen } from '../core/assault';
-import { TICK_MINUTES, WORLD_W, chebyshevWrap, detectedProbes, geoClock, geoDay, missionTargets, type Probe } from '../core/geo';
+import {
+  SENSOR_RANGE,
+  TICK_MINUTES,
+  WORLD_W,
+  chebyshevWrap,
+  detectedProbes,
+  geoClock,
+  geoDay,
+  missionTargets,
+  type Probe,
+} from '../core/geo';
 import {
   FIGHTER_MAX_HP,
   FIGHTER_REPAIR_COST,
@@ -25,6 +35,7 @@ import {
 } from '../core/intercept';
 import { REGION_IDS, REGION_NAMES, totalTrust } from '../core/regions';
 import { drawRegionsLayer, renderRegions } from './regions-panel';
+import { drawIncidentsLayer, renderIncidents } from './incidents-panel';
 import { dailyAllowance, hirePrice, missionBonus } from '../core/economy';
 import { radarRange, squadSize } from '../core/research';
 import type { Vec2 } from '../core/combat';
@@ -50,6 +61,7 @@ import {
   drawGeoTerrain,
   drawHangarSprite,
   drawProbeSprite,
+  drawSensorFrame,
 } from '../render';
 import type { Anim } from '../core/render-core';
 import { el, setWhy } from './dom';
@@ -171,6 +183,7 @@ export interface PanelsDeps {
   renderAll(): void;
   launchMission(probeId: string): void;
   launchGate(): void; // п18.4 (ADR-0156): фінал «Брама Розриву»
+  launchIncident(incidentId: string): void; // п23.6 (ADR-0197): місія інциденту району
   drainGeo(): void; // нові geo-події → журнал (seen-трекінг у src/ui/journal.ts)
   drainEcon(): void; // нові події економіки → журнал
   activeGeoAnim(): Anim | null; // активна анімація геосцени (пульс радара, П6.9)
@@ -195,6 +208,7 @@ export interface Panels {
   renderRoster(): void;
   renderInterceptCtx(): void;
   renderRegions(): void; // п19.4: панель «Регіони» середньої колонки
+  renderIncidents(): void; // п23.6: панель «Інциденти» середньої колонки
   renderCampaign(): void; // П8.3: чипи кампанії + екран перемоги; п18.5 — загроза, мета, поразка
   nodeActions(): number; // Т.7: дії, що чекають гравця на вкладці «Вузол» (сигнал вкладки)
 }
@@ -231,6 +245,12 @@ export function createPanels(deps: PanelsDeps): Panels {
     const fy1 = Math.min(cv.height, (b.y + rr + 1) * GCELL);
     ctx.strokeRect((b.x - rr) * GCELL, fy0, (2 * rr + 1) * GCELL, fy1 - fy0);
     ctx.setLineDash([]);
+    // п23.6 (ADR-0197; рішення власника «Кандидати ADR-0192»): сенсор ангара з перехоплювачем — рамка
+    // SENSOR_RANGE, як радар; «Шпилі» — вузол (нового покриття не дає, рамки немає)
+    for (const r of REGION_IDS) {
+      if (r === 'north' || !party.intercept.fighters.some((f) => f.region === r)) continue;
+      drawSensorFrame(ctx, hangarPos(r, party.geo), SENSOR_RANGE, GCELL, cv.height);
+    }
 
     // П6.7 (ADR-0029): статичні спрайти геосцени — база і позначки НЛО (туман:
     // detectedProbes повертає лише виявлені — невиявлені в малювання не потрапляють).
@@ -254,6 +274,7 @@ export function createPanels(deps: PanelsDeps): Panels {
       const h = hangarPos(r, party.geo);
       drawHangarSprite(ctx, { cx: h.x * GCELL + GCELL / 2, cy: h.y * GCELL + GCELL / 2 });
     }
+    drawIncidentsLayer(ctx, party, GCELL); // п23.6: інциденти видно без радара (ADR-0195) — під зондами
     for (const u of detectedProbes(party.geo)) {
       drawProbeSprite(ctx, {
         cx: u.pos.x * GCELL + GCELL / 2,
@@ -862,6 +883,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     renderRoster,
     renderInterceptCtx,
     renderRegions: () => renderRegions(deps.getParty()),
+    renderIncidents: () => renderIncidents(deps.getParty(), deps),
     renderCampaign,
     nodeActions,
   };

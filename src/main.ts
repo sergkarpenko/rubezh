@@ -465,6 +465,7 @@ const panels = createPanels({
   renderAll,
   launchMission: (probeId) => openLoadout(() => battle.launch(probeId)), // п20.4: спершу вікно спорядження
   launchGate: () => openLoadout(battle.launchGate), // п18.4: фінал «Брама Розриву»; п20.4 — через вікно спорядження
+  launchIncident: (id) => openLoadout(() => battle.launchIncident(id)), // п23.6 (ADR-0197): місія інциденту — теж через вікно
   drainGeo: () => journalUI.drainGeo(),
   drainEcon: () => journalUI.drainEcon(),
   activeGeoAnim: () => geoAnim.active(),
@@ -631,7 +632,8 @@ function partyTick(): void {
 
   // п18.3 (ADR-0153 п. 13): загроза кампанії; 100 — поразка, гру зупинено, як банкрутство
   // (рішення власника «А. Мінімум»: шкала й екран поразки — п18.5).
-  campaignTick({ geo: p.geo, roster: p.roster, econ: p.econ }, p.campaign);
+  // п23.6 (ADR-0195 п. 7, ADR-0197): сід партії вмикає появу інцидентів районів
+  campaignTick({ geo: p.geo, roster: p.roster, econ: p.econ, seed: p.seed }, p.campaign);
   if (!gameOver && p.campaign.status === 'поразка') {
     gameOver = true;
     journal('✗ Загроза Розриву досягла 100 — партію програно.', 'lose');
@@ -682,6 +684,7 @@ function renderAll(): void {
   panels.renderProbes();
   panels.renderFighter();
   panels.renderRegions(); // п19.4: панель «Регіони» середньої колонки
+  panels.renderIncidents(); // п23.6: панель «Інциденти» над «Районами»
   panels.renderFinances();
   panels.renderRoster();
   researchPanel.render(); // П11.6: панель «Дослідження» (лише геосцена — кнопки вимкнені в бою)

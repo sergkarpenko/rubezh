@@ -7,7 +7,11 @@
 // застосунок (замість глобальних let — мітигація плану рефакторингу);
 // обробники вводу (модуль input) працюють із тим самим об'єктом.
 
-import { completeMission, createMission, missionOutcome, squadZone, type Mission } from '../core/mission';
+import { completeMission, createIncidentMission, createMission, missionOutcome, squadZone, type Mission } from '../core/mission';
+import { completeIncident, type IncidentType } from '../core/incidents';
+import { REGION_NAMES, TRUST_INCIDENT_LOST } from '../core/regions';
+import { INCIDENT_WORD } from './incidents-panel';
+import { unitFigure } from '../core/render-core';
 import { squadSize } from '../core/research';
 import { awardTrophies } from '../core/research';
 import { completeAssault, completeGate, createAssault, createGateMission, type CampaignBattleOptions } from '../core/assault';
@@ -16,7 +20,7 @@ import { RANK_NAMES, rankOf, type SoldierCareer } from '../core/career';
 // Т.28 (ADR-0091): броня й око загиблих — на склад, витратники зникають.
 // П11.4 (ADR-0058): витратники загону — копія в бій і розрахунок після бою.
 import { deployConsumables, removeLostEquipment, settleConsumables } from '../core/workshop';
-import { creditMissionBonus, missionBonus } from '../core/economy';
+import { creditIncidentBonus, creditMissionBonus, incidentBonus, missionBonus } from '../core/economy';
 import {
   EVAC_AP_COST,
   GRENADE_AP_COST,
@@ -150,6 +154,7 @@ export interface BattleUI {
   launch(probeId: string): void;
   launchAssault(): void; // п18.4 (ADR-0156): штурм бази — бій одразу (рішення власника «А. Мінімум»)
   launchGate(): void; // п18.4: фінал «Брама Розриву» — кнопкою панелі зондів
+  launchIncident(incidentId: string): void; // п23.6 (ADR-0197): місія інциденту — кнопкою панелі «Інциденти»
   close(): void;
   finish(outcome: BattleOutcome): void;
   checkOutcome(): boolean;
@@ -166,6 +171,18 @@ export function campaignBanner(op: 'штурм' | 'брама', outcome: BattleO
   if (op === 'штурм') return outcome === 'перемога' ? 'ШТУРМ ВІДБИТО ✓' : 'ШТУРМ НЕ ВІДБИТО ✗ — втрачено 30 % кредитів і половину складу';
   if (outcome === 'перемога') return 'БРАМУ РОЗРИВУ ЗАКРИТО ✓ — ПЕРЕМОГА';
   return 'БРАМА РОЗРИВУ ВСТОЯЛА ✗ — повтор через добу';
+}
+
+// п23.6 (ADR-0197; рішення власника «Так, ці тексти»): банер результату місії інциденту.
+export function incidentBanner(type: IncidentType, outcome: BattleOutcome): string {
+  if (outcome === 'перемога') return type === 'порятунок' ? 'ЦИВІЛЬНИХ ВРЯТОВАНО ✓' : 'ЯКІР ЗНИЩЕНО ✓';
+  if (outcome === 'евакуйовано') return 'ЗАГІН ЕВАКУЙОВАНО — інцидент пропущено';
+  return 'ІНЦИДЕНТ ПРОВАЛЕНО ✗ — довіра району −' + -TRUST_INCIDENT_LOST;
+}
+
+// п23.6 (аудит PR #560): «демонів» у картці результату — без якоря Розриву (покликані — демони, рахуються)
+export function battleDemons(state: GameState): Unit[] {
+  return state.units.filter((u) => u.side === 'alien' && u.anchor !== true);
 }
 
 // П6.14: валідні цілі стрільця — живі видимі прибульці (туман, ADR-0006) у
@@ -442,7 +459,13 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // чий хід (активний юніт HP/AP — з Т.130 у картках смуги загону). Час геосцени стоїть (ADR-0026: місія
     // не переривається) — показуємо його як «заморожено».
     el('bctx-kind').textContent =
-      mission.briefing.op === 'штурм' ? 'штурм бази' : mission.briefing.op === 'брама' ? 'Брама Розриву' : mission.briefing.kind;
+      mission.briefing.op === 'штурм'
+        ? 'штурм бази'
+        : mission.briefing.op === 'брама'
+          ? 'Брама Розриву'
+          : mission.briefing.incident !== undefined
+            ? INCIDENT_WORD[mission.briefing.incident] // п23.6: місія інциденту
+            : mission.briefing.kind;
     el('bctx-time').textContent = geoClock(deps.getParty().geo) + ' · заморожено';
     // Т.33: поки плашка ходу демонів на екрані — хід ще їхній (стан ядра вже передав хід загону)
     el('bctx-turn').textContent =
@@ -606,6 +629,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
           overwatch: false,
           kind: u.kind, // п17.5: ряд атласа за типом
           turret: u.turret === true, // п18.5: турель — силует кодом
+          figure: unitFigure(u), // п23.6: цивільний і якір — силуети кодом
         });
         continue;
       }
@@ -653,6 +677,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         ...(u.champion ? { crown: true } : {}), // п22.6: вінець чемпіона
         kind: u.kind, // п17.5 (ADR-0152): ряд атласа за типом ворога
         turret: u.turret === true, // п18.5 (ADR-0157): турель бази — силует кодом
+        figure: unitFigure(u), // п23.6 (ADR-0197): цивільний «Порятунку» і якір Розриву — силуети кодом
         flip: (facing.get(u.id) ?? native) !== native, // П14.3: дзеркало за напрямком
       });
     }
@@ -850,6 +875,15 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   function launchGate(): void {
     start(createGateMission, '▶ Брама Розриву: загін висаджено біля брами');
   }
+  // п23.6 (ADR-0197): місія інциденту — з активного інциденту; склад ворогів — за загрозою, як у зонда
+  function launchIncident(incidentId: string): void {
+    const inc = deps.getParty().campaign.incidents.list.find((i) => i.id === incidentId);
+    if (inc === undefined) return;
+    start(
+      (party, opts) => createIncidentMission(party.geo, party.campaign.incidents, incidentId, { ...opts, threat: party.campaign.threat }),
+      '▶ Місія: загін висаджено на інцидент у районі «' + REGION_NAMES[inc.region] + '» — ' + INCIDENT_WORD[inc.type]
+    );
+  }
 
   function start(make: (party: Party, opts: CampaignBattleOptions) => Mission, line: string): void {
     if (ui.mission) return;
@@ -910,8 +944,11 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     settleConsumables(party.workshop, aftermath.survivors, mission.state.items);
     // п18.4 (ADR-0156): штурм і брама — свої наслідки (зонда немає; штурм без евакуації)
     const op = mission.briefing.op;
+    const incident = mission.briefing.incident; // п23.6 (ADR-0197): місія інциденту — свої наслідки
     if (op === 'штурм') completeAssault(party, outcome === 'перемога' ? 'перемога' : 'поразка');
     else if (op === 'брама') completeGate(party, outcome);
+    else if (incident !== undefined)
+      completeIncident(party.campaign.incidents, party.geo.log, mission.briefing.probeId, outcome, party.geo.minute);
     else completeMission(party.geo, mission.briefing.probeId, outcome);
     awardTrophies(party.research, mission.state, outcome); // п18.2 (ADR-0153 п. 9): трофеї лише за перемогу; показ — п18.5
     // п16.4 (ADR-0147 п. 7, 14; EARS 7): рядок втрати зі статистикою — у журнал і в картку результату.
@@ -929,12 +966,17 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         'battle'
       );
     // Т.33: картка результату під банером — хід, демони, премія, поранені й загиблі поіменно
-    const aliens = mission.state.units.filter((u) => u.side === 'alien');
+    const aliens = battleDemons(mission.state);
+    const won = outcome === 'перемога' && op === undefined;
     const card = resultCardHtml({
       turns: mission.state.turn,
       killed: aliens.filter((u) => !u.alive).length,
       aliens: aliens.length,
-      bonus: outcome === 'перемога' && op === undefined ? missionBonus(mission.briefing.kind, party.campaign.preset) : null,
+      bonus: !won
+        ? null
+        : incident !== undefined
+          ? incidentBonus(party.campaign.preset)
+          : missionBonus(mission.briefing.kind, party.campaign.preset),
       wounded: aftermath.wounded.map((s) => s.name + ' — лікарня: ' + ticksText(party.roster.hospital[s.id])),
       lost: aftermath.lossLines.map((line) => line.replace(/^✝ /, '')), // п16.4: «✝ » додає сама картка
     });
@@ -946,6 +988,17 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         (outcome === 'перемога' ? 'win' : 'lose') +
         '">' +
         campaignBanner(op, outcome) +
+        '</div>' +
+        card +
+        '<button id="btn-close">← Повернутись на геосцену</button>';
+    } else if (incident !== undefined) {
+      // п23.6 (ADR-0197): перемога — премія за інцидент (ADR-0195 п. 9); довіру району змінює campaignTick
+      if (outcome === 'перемога') creditIncidentBonus(party.econ, party.campaign.preset);
+      el('bresult').innerHTML =
+        '<div class="banner ' +
+        (outcome === 'перемога' ? 'win' : 'lose') +
+        '">' +
+        incidentBanner(incident, outcome) +
         '</div>' +
         card +
         '<button id="btn-close">← Повернутись на геосцену</button>';
@@ -989,6 +1042,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     launch,
     launchAssault,
     launchGate,
+    launchIncident,
     close,
     finish,
     checkOutcome,

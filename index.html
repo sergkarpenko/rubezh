@@ -830,6 +830,13 @@
         display: block;
         margin-top: 8px;
       }
+      /* п23.6 (ADR-0197): картка інциденту — риска кольору типу (порятунок — бурштин, якір — пурпур Розриву) */
+      .probe.incident.rescue {
+        border-left: 3px solid #ffb454;
+      }
+      .probe.incident.anchor {
+        border-left: 3px solid #ff2e88;
+      }
       .meta {
         color: #7d8794;
         font-size: 12px;
@@ -2929,6 +2936,12 @@
           <section class="panel">
             <h2 data-icon="precise">Мета кампанії</h2>
             <div id="campaign-goal"></div>
+          </section>
+          <!-- п23.6 (ADR-0197; рішення власника «Панель у середній колонці»): інциденти районів над «Районами»;
+               без інцидентів панель схована (src/ui/incidents-panel.ts) -->
+          <section class="panel hidden" id="incidents-panel">
+            <h2 data-icon="battle">Інциденти</h2>
+            <div id="incidents"></div>
           </section>
           <section class="panel">
             <h2 data-icon="geo">Райони</h2>

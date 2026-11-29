@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { GRENADE_AP_COST, GRENADE_RANGE, calculateHitChance, createGame, makeUnit, type GameState, type Unit } from '../core/combat';
 import {
+  ANCHOR_FACE_STYLE,
   ENEMY_FACES,
   ENEMY_PORTRAIT_SIZE,
   FACE_SCALE,
@@ -14,6 +15,8 @@ import {
 } from './enemy-menu';
 import { ENEMY_KINDS, ENEMY_NAMES, ENEMY_ORDER, makeEnemy } from '../core/enemies';
 import { MACHINE_GUN, SHOTGUN } from '../core/weapons';
+import { createIncidentMission } from '../core/mission';
+import { createParty } from '../core/save';
 
 function game(shooterAt: { x: number; y: number }, alienAt: { x: number; y: number }, blocked: string[] = []): GameState {
   const map = { width: 20, height: 20, blocked: new Set(blocked) };
@@ -227,5 +230,35 @@ describe('enemyMenuPlace', () => {
         }
     }
     expect(covers).toBe(0);
+  });
+});
+
+// п23.6 (ADR-0197; аудит PR #560): якір Розриву в меню на ворогові — правило підкріплення замість рядка
+// шкоди, броня, обличчя-вир кодом; звичайний ворог — як раніше (anchor: null).
+describe('п23.6: меню на якорі Розриву', () => {
+  const anchorMission = () => {
+    const party = createParty(42);
+    party.campaign.incidents.list = [{ id: 'incident1', type: 'якір', region: 'north', pos: { x: 7, y: 3 }, spawnedAt: 0, expiresAt: 720 }];
+    return createIncidentMission(party.geo, party.campaign.incidents, 'incident1');
+  };
+  it('рядок «Нерухомий, не стріляє · кличе демона кожні 3 ходи (покликано з 2)», броня 1, без «Шкода»', () => {
+    const m = anchorMission();
+    const a = m.state.units.find((u) => u.anchor === true)!;
+    const v = enemyMenuView(m.state, a, undefined);
+    expect(v.anchor).toEqual({ every: 3, max: 2, called: 0 });
+    const html = enemyMenuHtml(v);
+    expect(html).toContain('<div class="em-line em-anchor">Нерухомий, не стріляє · кличе демона кожні 3 ходи (0 з 2)</div>');
+    expect(html).toContain('Броня 1: −1 від влучання');
+    expect(html).not.toContain('Шкода');
+    expect(html).toContain(ANCHOR_FACE_STYLE);
+    m.state.anchor!.called = 1;
+    expect(enemyMenuHtml(enemyMenuView(m.state, a, undefined))).toContain('(1 з 2)');
+  });
+  it('демон місії інциденту — звичайна картка (anchor: null)', () => {
+    const m = anchorMission();
+    const d = m.state.units.find((u) => u.side === 'alien' && u.anchor !== true)!;
+    const v = enemyMenuView(m.state, d, undefined);
+    expect(v.anchor).toBeNull();
+    expect(enemyMenuHtml(v)).toContain('Шкода');
   });
 });
