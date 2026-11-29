@@ -25,7 +25,7 @@ import { workshopTick } from './workshop';
 import { hospitalTick } from './squad';
 import { interceptTick, repairTick } from './intercept';
 import { campaignTick } from './campaign';
-import { createParty, deserializeParty, migrateThreat, SAVE_VERSION, serializeParty, type Party } from './save';
+import { createParty, deserializeParty, migrateThreat, SAVE_VERSION, serializeParty, TUT_KEYS, type Party } from './save';
 import { awaitingRole, BIOGRAPHIES, CALLSIGNS, rankOf } from './career';
 
 // Сейс-фікстура ≤0.3.0 (див. шапку; відображувані назви — ДО мапи ADR-0064).
@@ -357,5 +357,14 @@ describe('п18.3: сейв v2 мігрує у v3 (ADR-0153 п. 18, EARS 9)', () 
     const before = JSON.stringify(won.campaign);
     for (let i = 0; i < 48; i++) tickAll(won);
     expect(JSON.stringify(won.campaign)).toBe(before);
+  });
+});
+
+// п24.5 (ADR-0204; EARS 7 Фази 24; аудит PR #569): сейв v1 через міграції — ключі навчання «не показано»
+describe('п24.5: сейв v1 після міграцій — ключів навчання немає', () => {
+  it('фікстура v1: усі TUT_KEYS — undefined, решта прапорців — false', () => {
+    const p = deserializeParty(FIXTURE);
+    for (const k of TUT_KEYS) expect(p.hints[k]).toBeUndefined();
+    expect(p.hints).toEqual({ intercept: false, mission: false, repair: false, evac: false });
   });
 });

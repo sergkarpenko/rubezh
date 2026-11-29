@@ -143,6 +143,7 @@ export interface BattleDeps {
   autoBusy(): boolean; // П13.3: стан драйвера авто-бою — підпис плитки «Авто»/«Стоп»
   cancelGeoAnim(): void; // П6.9: геосцену сховано — пульс радара скидаємо
   ambient: BattleAmbient; // П14.8: ефекти поверх кадру (без впливу на клік-математику)
+  afterRender?(): void; // п24.5 (ADR-0204): після кадру бою — правила карток навчання (src/ui/tutorial.ts)
 }
 
 export interface BattleUI {
@@ -152,6 +153,7 @@ export interface BattleUI {
   visibleCells(): Set<string>;
   displayedAlienAt(cell: Vec2): Unit | undefined; // П14.4: демон у клітинці за відображуваною позицією
   renderBattle(): void;
+  previewShield(): boolean; // п24.5: на останньому кадрі в прев'ю ходу був щиток укриття
   binfo(text: string): void;
   launch(probeId: string): void;
   launchAssault(): void; // п18.4 (ADR-0156): штурм бази — бій одразу (рішення власника «А. Мінімум»)
@@ -488,7 +490,15 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     b.style.top = cv.offsetTop + 6 + 'px';
   }
 
+  // п24.5 (ADR-0204): щиток укриття в прев'ю ходу на останньому кадрі — подія картки «Укриття»
+  let shield = false;
   function renderBattle(): void {
+    shield = false;
+    drawBattle();
+    deps.afterRender?.();
+  }
+
+  function drawBattle(): void {
     const mission = ui.mission;
     if (!mission) return;
     deps.drainBattle();
@@ -614,6 +624,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // зелені — вистачає AP, червоні — ні. Т.45: у зведеному режимі пострілу, гранати чи гелю
     // прев'ю не малюється (шлях міг лишитись від наведення до зведення) — як і зона ходу
     if (calm && ui.hoverPath && sel && playerTurnActive() && ui.fireMode === null && ui.itemMode === null) {
+      const cover = previewCover(st, sel, ui.hoverPath[ui.hoverPath.length - 1] ?? sel.pos, vis);
+      shield = cover !== null;
       drawPathPreview(ctx, {
         from: sel.pos,
         path: ui.hoverPath,
@@ -623,7 +635,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         cw: cv.width,
         px,
         // п20.5 (EARS 4; рішення власника «А. Найслабше»): щиток укриття на клітинці цілі ходу
-        cover: previewCover(st, sel, ui.hoverPath[ui.hoverPath.length - 1] ?? sel.pos, vis),
+        cover,
       });
     }
 
@@ -1092,6 +1104,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     visibleCells,
     displayedAlienAt, // П14.4: клік по демону за відображуваною позицією
     renderBattle,
+    previewShield: () => shield,
     binfo,
     launch,
     launchAssault,

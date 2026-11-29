@@ -28,8 +28,13 @@ export interface SettingsAmbient {
   toggle(): boolean; // перемкнути і персистити; новий стан
 }
 
+// п24.5 (ADR-0204): тумблер «Навчання» — той самий контракт; стан і персист (rubezh.settings.tutorial) — у модулі
+// навчання (src/ui/tutorial.ts). Без залежності секції немає (тести вікна без навчання)
+export type SettingsTutorial = SettingsSound;
+
 export interface SettingsDeps {
   sound: SettingsSound;
+  tutorial?: SettingsTutorial;
   ambient: SettingsAmbient; // П14.8: секція «Анімація»
   // Т.145 (рішення власника «А»): системне «менше руху» (ADR-0124/0125) — рядок-пояснення під тумблером;
   // без залежності рядка немає. Тумблер і підпис кнопки — вибір гравця, без змін
@@ -49,7 +54,7 @@ export interface Settings {
 // Контент вікна (конкатенація рядків — стиль шару відображення, патерн
 // screens.ts). Формат розширювальний (ADR-0065): нові опції — нові секції
 // з id префіксу settings-, без змін каркасу вікна.
-function settingsHtml(): string {
+function settingsHtml(tutorial: boolean): string {
   return (
     '<div class="panel screen-dialog">' +
     '<h2>Налаштування</h2>' +
@@ -62,6 +67,11 @@ function settingsHtml(): string {
     '<p id="settings-motion-note" class="hidden">' +
     MOTION_NOTE +
     '</p>' +
+    (tutorial
+      ? '<h3>Навчання</h3>' +
+        '<p>Картки-підказки за першими подіями партії. Зміни зберігаються у браузері одразу, поза сейвом.</p>' +
+        '<button id="settings-tutorial">Навчання: увімк</button>'
+      : '') +
     '<div class="dialog-actions">' +
     '<button id="settings-close">Закрити</button>' +
     '</div>' +
@@ -71,15 +81,17 @@ function settingsHtml(): string {
 
 export function createSettings(deps: SettingsDeps): Settings {
   const dialog = el('settings-dialog');
-  dialog.innerHTML = settingsHtml();
+  dialog.innerHTML = settingsHtml(deps.tutorial !== undefined);
   const soundBtn = el<HTMLButtonElement>('settings-sound');
   const ambientBtn = el<HTMLButtonElement>('settings-ambient');
   const motionNote = el('settings-motion-note');
+  const tutorialBtn = document.getElementById('settings-tutorial'); // п24.5
 
   function render(): void {
     soundBtn.textContent = deps.sound.enabled() ? 'Звук: увімк' : 'Звук: вимк';
     ambientBtn.textContent = deps.ambient.enabled() ? 'Анімація: увімк' : 'Анімація: вимк';
     motionNote.classList.toggle('hidden', deps.reducedMotion?.() !== true); // Т.145
+    if (tutorialBtn !== null && deps.tutorial) tutorialBtn.textContent = deps.tutorial.enabled() ? 'Навчання: увімк' : 'Навчання: вимк';
   }
 
   function open(): void {
@@ -102,6 +114,14 @@ export function createSettings(deps: SettingsDeps): Settings {
     deps.ambient.toggle();
     render();
   };
+  // п24.5 (ADR-0204): тумблер «Навчання» — вимкнено: карток немає ні в нових, ні в чинних партіях
+  if (tutorialBtn !== null && deps.tutorial) {
+    const t = deps.tutorial;
+    tutorialBtn.onclick = () => {
+      t.toggle();
+      render();
+    };
+  }
   el('settings-close').onclick = close;
 
   return {

@@ -134,9 +134,33 @@ export interface HintFlags {
   mission: boolean; // «Доступна місія»
   repair: boolean; // «Ремонт завершено»
   evac: boolean; // Т.72: «Можна евакуюватись»
+  // п24.5 (ADR-0204, ADR-0200 п. 15): картки навчання — показано (true); ключа немає = «не показано».
+  // Необов'язкові: нова партія їх не пише (золотий сейв без змін), сейви v6 без них і v1–v5 через міграції — «не показано»
+  'tut-select'?: boolean;
+  'tut-zoom'?: boolean;
+  'tut-move'?: boolean;
+  'tut-cover'?: boolean;
+  'tut-shot'?: boolean;
+  'tut-overwatch'?: boolean;
+  'tut-evac'?: boolean;
+  'tut-geo'?: boolean;
+  'tut-forge'?: boolean;
 }
 
 export type HintKey = keyof HintFlags;
+/** п24.5: ключі навчання — порядок карток (ADR-0204). */
+export const TUT_KEYS = [
+  'tut-select',
+  'tut-zoom',
+  'tut-move',
+  'tut-cover',
+  'tut-shot',
+  'tut-overwatch',
+  'tut-evac',
+  'tut-geo',
+  'tut-forge',
+] as const;
+export type TutKey = (typeof TUT_KEYS)[number];
 
 export function defaultHints(): HintFlags {
   return { intercept: false, mission: false, repair: false, evac: false };
@@ -148,6 +172,14 @@ export function claimHint(hints: HintFlags, key: HintKey): boolean {
   if (hints[key]) return false;
   hints[key] = true;
   return true;
+}
+
+// п24.5 (ADR-0204; кандидат 224 (б)): прапорці без ключів навчання — показ картки не робить партію «брудною»
+// (контрольна точка незбережених змін рахується без них, src/main.ts)
+export function hintsWithoutTutorial(hints: HintFlags): HintFlags {
+  const rest: HintFlags = { ...hints };
+  for (const k of TUT_KEYS) delete rest[k];
+  return rest;
 }
 
 // Партія — єдиний стан збереження: GeoState + Roster + EconomyState + сід.
@@ -426,6 +458,8 @@ interface HintsSave {
   mission: boolean;
   repair: boolean;
   evac?: boolean; // Т.72: нове поле; у сейвах до Т.72 його немає — злиття з defaultHints() у deserializeParty дає false
+  // п24.5 (ADR-0204): ключі навчання — необов'язкові; v0.15.0 читає сейв з ними (розбір перевіряє лише, що hints — об'єкт)
+  [tut: `tut-${string}`]: boolean | undefined;
 }
 
 // П11.2 (ADR-0058): стан науки в сейві; відсутнє поле (сейви до Фази 11) =
@@ -475,8 +509,14 @@ export interface SaveData {
   };
 }
 
+// п24.5 (ADR-0204; кандидат 224 (б)): контрольна точка «незбережених змін» — серіалізація без ключів навчання
+export function progressSnapshot(party: Party): string {
+  return serializeParty({ ...party, hints: hintsWithoutTutorial(party.hints) });
+}
+
 // Зберігає партію у JSON-рядок. savedAt — мітка часу для панелі слотів;
 // передається параметром, щоб ядро лишалося чистим і тестованим.
+
 export function serializeParty(party: Party, savedAt: string = ''): string {
   const rng = party.geo.rng as StatefulRng;
   if (typeof rng.state !== 'number') {

@@ -1,0 +1,343 @@
+// src/ui/tutorial.ts (п24.5, ADR-0204; ADR-0200 п. 3, 6, 15): навчання — картки-підказки за першими подіями партії.
+// Рішення власника 29.11.2026 (кнопками): тексти «А. Коротко», кнопка «Зрозуміло», дев'ять карток за аркушем
+// (Вибір бійця, Масштаб — лише дотик, Хід, Укриття, Постріл, Дозор, Евакуація, Зонд, Кузня).
+// Картка — поверх гри, гра не стоїть: одна за раз, дія, що її стосується, або «Зрозуміло» закриває,
+// «Пропустити навчання» позначає показаними всі ключі навчання партії. Показано — ключ `tut-*` у `Party.hints`
+// (сейв v6, необов'язкові ключі); тумблер «Навчання» — localStorage поза сейвом (як звук, ADR-0059).
+// Чиста частина — `tutorialSignals` (факти → показати / закрито); DOM — `createTutorial`.
+
+import { OVERWATCH_AP_COST, type GameEvent } from '../core/combat';
+import { TUT_KEYS, type HintFlags, type TutKey } from '../core/save';
+
+export { TUT_KEYS, type TutKey };
+
+/** Ключ тумблера «Навчання» у localStorage (поза сейвом, ADR-0026). */
+export const TUTORIAL_STORE_KEY = 'rubezh.settings.tutorial';
+
+export interface TutCard {
+  title: string;
+  touch: string; // текст на дотику (рішення власника «А. Коротко»)
+  mouse: string; // з мишею: «тап» → «клік»
+  target: string; // селектор підсвітки
+  battle: boolean; // картка бою (інакше — геосцени)
+  touchOnly?: boolean;
+}
+
+/** Тексти карток — рішення власника «А. Коротко» (аркуш Т.250); з мишею «тап» стає «клік». */
+export const TUT_CARDS: Record<TutKey, TutCard> = {
+  'tut-select': {
+    title: 'Вибір бійця',
+    touch: 'Бій почався. Виберіть бійця — тап по ньому на полі або по картці загону.',
+    mouse: 'Бій почався. Виберіть бійця — клік по ньому на полі або по картці загону.',
+    target: '#bsquad',
+    battle: true,
+  },
+  'tut-zoom': {
+    title: 'Масштаб',
+    touch: 'Поле можна збільшити: розведіть два пальці або двічі тапніть; «Усе поле» — назад.',
+    mouse: 'Поле можна збільшити: розведіть два пальці або двічі тапніть; «Усе поле» — назад.',
+    target: '#battle',
+    battle: true,
+    touchOnly: true,
+  },
+  'tut-move': {
+    title: 'Хід',
+    touch: 'Тап по клітинці — шлях і ціна в AP; повторний тап — хід.',
+    mouse: 'Клік по клітинці — шлях і ціна в AP; повторний клік — хід.',
+    target: '#battle',
+    battle: true,
+  },
+  'tut-cover': {
+    title: 'Укриття',
+    touch: 'Щиток у прев’ю — укриття: біля стіни чи ящика демон влучає рідше.',
+    mouse: 'Щиток у прев’ю — укриття: біля стіни чи ящика демон влучає рідше.',
+    target: '#battle',
+    battle: true,
+  },
+  'tut-shot': {
+    title: 'Постріл',
+    touch: 'Демон у полі зору. Тап по ньому — меню пострілів із шансом влучити.',
+    mouse: 'Демон у полі зору. Клік по ньому — меню пострілів із шансом влучити.',
+    target: '#battle',
+    battle: true,
+  },
+  'tut-overwatch': {
+    title: 'Дозор',
+    touch: 'Дозор (O): боєць вистрілить у демона, що рушить у полі зору.',
+    mouse: 'Дозор (O): боєць вистрілить у демона, що рушить у полі зору.',
+    target: '#btn-ow',
+    battle: true,
+  },
+  'tut-evac': {
+    title: 'Евакуація',
+    touch: 'Пораненого можна вивести: на синій клітинці — «Евакуація» (V).',
+    mouse: 'Пораненого можна вивести: на синій клітинці — «Евакуація» (V).',
+    target: '#btn-evac',
+    battle: true,
+  },
+  'tut-geo': {
+    title: 'Зонд',
+    touch: 'Сенсорна сітка знайшла зонд: перехопіть його в повітрі або дочекайтесь посадки — тоді відкриється місія.',
+    mouse: 'Сенсорна сітка знайшла зонд: перехопіть його в повітрі або дочекайтесь посадки — тоді відкриється місія.',
+    target: '#probes',
+    battle: false,
+  },
+  'tut-forge': {
+    title: 'Кузня',
+    touch: '«Кузня» виготовляє предмети й зброю, відкриті протоколами; видача — перед вильотом.',
+    mouse: '«Кузня» виготовляє предмети й зброю, відкриті протоколами; видача — перед вильотом.',
+    target: '#workshop',
+    battle: false,
+  },
+};
+
+/** Факти для правил карток — знімок стану бою й геосцени на момент перемальовки (збирає src/main.ts). */
+export interface TutorialFacts {
+  touch: boolean; // грубий вказівник (iPad, телефон)
+  inBattle: boolean; // бій триває (результату ще немає)
+  playerTurn: boolean;
+  autoBusy: boolean; // авто-бій грає за гравця — карток бою немає
+  selected: { ap: number; overwatch: boolean } | null; // вибраний боєць гравця
+  enemySeen: boolean; // демон у полі зору гравця
+  coverPreview: boolean; // щиток укриття в прев'ю ходу
+  zoomed: boolean; // поле збільшене (п24.3)
+  playerIds: ReadonlySet<string>; // юніти гравця в бою
+  evacZone: boolean; // у бою є клітинки висадки
+  battleEvents: readonly GameEvent[]; // нові події бою з минулого знімка
+  probeDetected: boolean; // на геосцені є виявлений зонд
+  interceptStarted: boolean; // нова погоня перехоплювача з минулого знімка
+  forgeShown: boolean; // панель «Кузня» у вікні
+  forgeOrdered: boolean; // у черзі «Кузні» є замовлення
+}
+
+export interface TutorialSignals {
+  show: TutKey[]; // подія сталась — картка в чергу (якщо не показано)
+  done: TutKey[]; // дія, що стосується картки, — закрити або позначити показаною
+  close: TutKey[]; // аудит PR #569: закрити, якщо на екрані чи в черзі, але не позначати (хід ще не вчить укриття)
+}
+
+/** Правила карток (таблиця аркуша Т.250): коли з'являється і що закриває, крім кнопки. */
+export function tutorialSignals(f: TutorialFacts): TutorialSignals {
+  const show: TutKey[] = [];
+  const done: TutKey[] = [];
+  const close: TutKey[] = [];
+  if (f.inBattle) {
+    done.push('tut-geo'); // зонд → місія: бій почався
+    if (!f.autoBusy) {
+      if (f.selected !== null) done.push('tut-select');
+      if (f.zoomed) done.push('tut-zoom');
+      for (const e of f.battleEvents) {
+        if (e.type === 'move' && f.playerIds.has(e.unitId)) {
+          done.push('tut-move');
+          close.push('tut-cover');
+          const s = f.selected;
+          if (s !== null && !f.enemySeen && s.ap >= OVERWATCH_AP_COST && !s.overwatch) show.push('tut-overwatch');
+        } else if ((e.type === 'shot' && f.playerIds.has(e.shooterId)) || (e.type === 'grenade' && f.playerIds.has(e.unitId)))
+          done.push('tut-shot');
+        else if (e.type === 'overwatch' && e.armed && f.playerIds.has(e.unitId)) done.push('tut-overwatch');
+        else if (e.type === 'evac_unit') done.push('tut-evac');
+        // Т.72: перше поранення чи загибель оперативника в бою з клітинками висадки (як рядок журналу «evac»)
+        const hurt =
+          (e.type === 'shot' && e.hit && e.damage > 0 && f.playerIds.has(e.targetId)) ||
+          (e.type === 'death' && f.playerIds.has(e.unitId)) ||
+          (e.type === 'grenade' && e.hits.some((h) => h.damage > 0 && f.playerIds.has(h.unitId)));
+        if (hurt && f.evacZone) show.push('tut-evac');
+      }
+      if (f.playerTurn) {
+        show.push('tut-select');
+        if (f.touch) show.push('tut-zoom');
+        if (f.selected !== null) show.push('tut-move');
+        if (f.coverPreview) show.push('tut-cover');
+        if (f.enemySeen) show.push('tut-shot');
+      }
+    }
+  } else {
+    if (f.interceptStarted) done.push('tut-geo');
+    if (f.forgeOrdered) done.push('tut-forge');
+    if (f.probeDetected) show.push('tut-geo');
+    if (f.forgeShown) show.push('tut-forge');
+  }
+  return { show, done, close };
+}
+
+/** Сховище тумблера (тести підставляють своє; помилки сховища — тихо, як у звуку). */
+export interface TutorialStore {
+  read(): string | null;
+  write(v: string): void;
+}
+
+export interface TutorialDeps {
+  hints(): HintFlags | null; // прапорці активної партії (null — партії немає)
+  overlayOpen(): boolean; // вікно поверх гри — картку сховано
+  store?: TutorialStore;
+}
+
+export interface Tutorial {
+  observe(f: TutorialFacts | null): void; // правила → черга → картка; null — лише схов під вікнами
+  current(): TutKey | null;
+  queued(): readonly TutKey[];
+  enabled(): boolean;
+  toggle(): boolean; // тумблер «Навчання»; вимкнено — картку сховано, черга порожня
+  skip(): void; // «Пропустити навчання»: усі ключі навчання партії — показано
+  reset(): void; // нова чи завантажена партія, вихід: черга і картка — порожні
+  place(): void; // розмістити картку повз підсвічений елемент (resize)
+}
+
+const defaultStore = (): TutorialStore => ({
+  read: () => localStorage.getItem(TUTORIAL_STORE_KEY),
+  write: (v) => localStorage.setItem(TUTORIAL_STORE_KEY, v),
+});
+
+/** Чи перетинаються два прямокутники (по обох осях). */
+function overlap(a: DOMRect, b: DOMRect): number {
+  const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+  const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+  return w > 0 && h > 0 ? w * h : 0;
+}
+
+export function createTutorial(deps: TutorialDeps): Tutorial {
+  const store = deps.store ?? defaultStore();
+  let on = true;
+  try {
+    on = store.read() !== 'off';
+  } catch {
+    on = true; // сховище недоступне — типово увімкнено
+  }
+  const queue: TutKey[] = [];
+  let cur: TutKey | null = null;
+  let touch = false;
+  let inBattle = false;
+  const box = typeof document === 'undefined' ? null : document.getElementById('tut-card'); // node-тести main.ts — без DOM
+
+  const shown = (h: HintFlags, k: TutKey): boolean => h[k] === true;
+  const fits = (k: TutKey): boolean => TUT_CARDS[k].battle === inBattle && (TUT_CARDS[k].touchOnly !== true || touch);
+
+  function unhighlight(): void {
+    for (const e of document.querySelectorAll('.tut-hl')) e.classList.remove('tut-hl');
+  }
+
+  function target(k: TutKey): HTMLElement | null {
+    const t = document.querySelector<HTMLElement>(TUT_CARDS[k].target);
+    // панель геосцени підсвічується цілком (заголовок і вміст)
+    return t !== null && !TUT_CARDS[k].battle ? (t.closest<HTMLElement>('section.panel') ?? t) : t;
+  }
+
+  function place(): void {
+    if (box === null || cur === null || box.classList.contains('hidden')) return;
+    // п24.4 (ADR-0203): на смузі вкладок геосцени картка — над смугою (z-index картки вищий)
+    const bar = document.body.classList.contains('geo-tabbed') ? document.getElementById('geo-tabs') : null;
+    box.style.setProperty('--tut-bar', (bar?.getBoundingClientRect().height ?? 0) + 'px');
+    const t = target(cur);
+    box.classList.remove('top');
+    const full = t?.getBoundingClientRect();
+    if (full === undefined || (full.width === 0 && full.height === 0)) return;
+    // аудит PR #569: підсвітка, вища за вікно, — лише її видима частина; угору — лише коли там перекриття строго менше
+    // (інакше картка на 1366 × 768 ставала на кнопки часу в шапці)
+    const top = Math.max(full.top, 0);
+    const bottom = Math.min(full.bottom, window.innerHeight);
+    const r = { left: full.left, right: full.right, top, bottom } as DOMRect;
+    const down = overlap(box.getBoundingClientRect(), r);
+    if (down === 0) return;
+    box.classList.add('top');
+    if (overlap(box.getBoundingClientRect(), r) >= down) box.classList.remove('top');
+  }
+
+  function render(): void {
+    if (box === null) return;
+    unhighlight();
+    box.style.removeProperty('--tut-bar');
+    if (cur === null || deps.overlayOpen()) {
+      box.classList.add('hidden');
+      return;
+    }
+    const c = TUT_CARDS[cur];
+    const keys = TUT_KEYS.filter((k) => TUT_CARDS[k].touchOnly !== true || touch);
+    box.innerHTML =
+      '<h4><span id="tut-title"></span><small id="tut-count"></small></h4><p id="tut-text"></p>' +
+      '<div class="tut-actions"><button type="button" id="btn-tut-skip">Пропустити навчання</button>' +
+      '<button type="button" id="btn-tut-ok">Зрозуміло</button></div>';
+    box.querySelector('#tut-title')!.textContent = c.title;
+    box.querySelector('#tut-count')!.textContent = `Навчання · ${keys.indexOf(cur) + 1} з ${keys.length}`;
+    box.querySelector('#tut-text')!.textContent = touch ? c.touch : c.mouse;
+    box.dataset.tut = cur;
+    box.querySelector<HTMLButtonElement>('#btn-tut-ok')!.onclick = () => {
+      cur = null;
+      next();
+    };
+    box.querySelector<HTMLButtonElement>('#btn-tut-skip')!.onclick = skip;
+    box.classList.remove('hidden');
+    target(cur)?.classList.add('tut-hl');
+    place();
+  }
+
+  // наступна картка з черги, що пасує до поточної фокусної зони (бій / геосцена) і пристрою
+  function next(): void {
+    const h = deps.hints();
+    if (cur === null && h !== null) {
+      const i = queue.findIndex(fits);
+      if (i >= 0) {
+        cur = queue.splice(i, 1)[0];
+        h[cur] = true; // показано — ключ у сейві (п24.5; контрольна точка — без нього, 224 (б))
+      }
+    }
+    if (cur === null && box?.classList.contains('hidden') !== false) return; // нічого не показано й не було — DOM не чіпаємо
+    render();
+  }
+
+  function observe(f: TutorialFacts | null): void {
+    const h = deps.hints();
+    const wasHidden = box?.classList.contains('hidden') !== false;
+    if (f === null) {
+      // без фактів (вимкнено чи все показано): лише показ / схов поточної картки під вікнами
+      if (cur !== null && wasHidden !== deps.overlayOpen()) render();
+      return;
+    }
+    touch = f.touch;
+    if (!on || h === null) return;
+    const prev = cur;
+    inBattle = f.inBattle;
+    const sig = tutorialSignals(f);
+    for (const k of sig.done) {
+      if (cur === k) cur = null;
+      const i = queue.indexOf(k);
+      if (i >= 0) queue.splice(i, 1);
+      h[k] = true; // дію вже зроблено — картка не потрібна
+    }
+    for (const k of sig.close) {
+      if (cur === k) cur = null; // показано — ключ уже записано
+      const i = queue.indexOf(k);
+      if (i >= 0) queue.splice(i, 1); // ще не показано — ключ не пишемо: наступний щиток покаже картку
+    }
+    for (const k of sig.show) if (!shown(h, k) && cur !== k && !queue.includes(k)) queue.push(k);
+    if (cur !== null && !fits(cur)) cur = null; // фокусна зона змінилась (кінець бою, висадка) — картку показано, закрито
+    if (cur === null) next();
+    else if (cur !== prev || wasHidden !== deps.overlayOpen()) render();
+  }
+
+  function skip(): void {
+    const h = deps.hints();
+    if (h !== null) for (const k of TUT_KEYS) h[k] = true;
+    queue.length = 0;
+    cur = null;
+    render();
+  }
+
+  function reset(): void {
+    queue.length = 0;
+    cur = null;
+    render();
+  }
+
+  function toggle(): boolean {
+    on = !on;
+    try {
+      store.write(on ? 'on' : 'off');
+    } catch {
+      // сховище недоступне — стан лише в сесії (як у звуку)
+    }
+    if (!on) reset();
+    return on;
+  }
+
+  return { observe, current: () => cur, queued: () => queue, enabled: () => on, toggle, skip, reset, place };
+}

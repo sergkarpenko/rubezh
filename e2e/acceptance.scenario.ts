@@ -2750,3 +2750,131 @@ test.describe('п24.3: масштаб поля пальцем — 390 × 844', (
     expect(errors, 'помилки сторінки: ' + errors.join(' | ')).toEqual([]);
   });
 });
+
+// п24.5 (ADR-0204; рішення власника «А. Коротко», «Зрозуміло», «Дев'ять, як на аркуші»): картки навчання на дотику —
+// у межах вікна і безпечної зони, над смугою вкладок геосцени, не перекривають підсвічений елемент (смуга загону,
+// «Сенсорна сітка»), кнопки ≥ 44 px; «Зрозуміло» і дія закривають; «Масштаб» — лише на дотику
+for (const win of [
+  { name: 'телефон 390 × 844', width: 390, height: 844, isMobile: true },
+  { name: 'iPhone 17 Pro Max альбом', width: 956, height: 440, isMobile: true },
+  { name: 'iPad Pro 11″ портрет', width: 834, height: 1194, isMobile: false },
+]) {
+  test.describe(`п24.5: картки навчання — ${win.name}`, () => {
+    test.use({ hasTouch: true, isMobile: win.isMobile, viewport: { width: win.width, height: win.height } });
+
+    test(`п24.5: «Зонд», «Вибір бійця», «Масштаб» — ${win.width} × ${win.height}`, async ({ page }) => {
+      const errors = watchErrors(page);
+      await page.goto('./');
+      const helpClose = page.locator('#btn-help-close');
+      if (await helpClose.isVisible()) await helpClose.tap();
+      await page.locator('#btn-start-new').tap();
+      await page.locator('#new-game-more').evaluate((d) => ((d as HTMLDetailsElement).open = true));
+      await page.locator('#new-game-seed').fill(String(SEED));
+      await page.locator('#btn-new-game-start').tap();
+      await openProbes(page);
+      const card = page.locator('#tut-card');
+      const shown = async (): Promise<string | null> => ((await card.isVisible()) ? ((await card.getAttribute('data-tut')) ?? null) : null);
+      for (let i = 0; i < MAX_TICKS_TO_MISSION && (await shown()) === null; i++) await page.locator('#btn-tick').tap();
+      // геометрія: картка у вікні, над смугою вкладок (якщо є), без перекриття підсвіченого; кнопки ≥ 44
+      const geometry = (): Promise<{ card: number[]; bar: number | null; hl: number[] | null; buttons: number[][] }> =>
+        page.evaluate(() => {
+          const r = (e: Element): number[] => {
+            const b = e.getBoundingClientRect();
+            return [b.left, b.top, b.right, b.bottom];
+          };
+          const bar = document.getElementById('geo-tabs');
+          const hl = document.querySelector('.tut-hl');
+          return {
+            card: r(document.getElementById('tut-card')!),
+            bar: bar !== null && bar.getBoundingClientRect().height > 0 ? bar.getBoundingClientRect().top : null,
+            hl: hl === null ? null : r(hl),
+            buttons: [...document.querySelectorAll('#tut-card button')].map((b) => [
+              b.getBoundingClientRect().width,
+              b.getBoundingClientRect().height,
+            ]),
+          };
+        });
+      const expectPlaced = async (noOverlap: boolean): Promise<void> => {
+        const g = await geometry();
+        expect(g.card[0]).toBeGreaterThanOrEqual(0);
+        expect(g.card[1]).toBeGreaterThanOrEqual(0);
+        expect(g.card[2]).toBeLessThanOrEqual(win.width);
+        expect(g.card[3]).toBeLessThanOrEqual(win.height);
+        if (g.bar !== null) expect(g.card[3]).toBeLessThanOrEqual(g.bar); // над смугою вкладок геосцени
+        for (const [w, h] of g.buttons) expect(Math.min(w, h)).toBeGreaterThanOrEqual(44);
+        expect(g.hl).not.toBeNull();
+        if (noOverlap && g.hl !== null) {
+          const [l, t, rr, b] = g.card;
+          const [hl, ht, hr, hb] = g.hl;
+          expect(Math.min(rr, hr) - Math.max(l, hl) <= 0 || Math.min(b, hb) - Math.max(t, ht) <= 0).toBe(true);
+        }
+      };
+      expect(await shown()).toBe('tut-geo');
+      await expect(page.locator('#tut-title')).toHaveText('Зонд');
+      await expect(page.locator('#tut-count')).toHaveText('Навчання · 8 з 9');
+      await expectPlaced(true);
+      await page.locator('#btn-tut-ok').tap();
+      expect(await shown()).toBeNull();
+      for (let i = 0; i < MAX_TICKS_TO_MISSION && !(await page.locator('#probes button.mission').first().isVisible()); i++)
+        await page.locator('#btn-tick').tap();
+      await page.locator('#probes button.mission').first().tap();
+      await page.locator('#btn-deploy').tap();
+      await expect(page.locator('#bctx-turn')).toHaveText('хід 1 · загін');
+      expect(await shown()).toBe('tut-select');
+      await expect(page.locator('#tut-text')).toHaveText('Бій почався. Виберіть бійця — тап по ньому на полі або по картці загону.');
+      await expectPlaced(true); // смуга загону не під карткою
+      await page.locator('#bsquad .sq-card').first().tap();
+      expect(await shown()).toBe('tut-zoom'); // на дотику — «Масштаб», далі «Хід»
+      await expectPlaced(false);
+      await page.locator('#btn-tut-ok').tap();
+      expect(await shown()).toBe('tut-move');
+      await expect(page.locator('#tut-text')).toHaveText('Тап по клітинці — шлях і ціна в AP; повторний тап — хід.');
+      await page.locator('#btn-tut-skip').tap();
+      expect(await shown()).toBeNull();
+      expect(errors).toEqual([]);
+    });
+  });
+}
+
+// п24.5 (аудит PR #569): з мишею на 1366 × 768 — «Кузня» з'являється від вкладки чи прокрутки колонки (без руху часу)
+// і не стає на кнопки часу в шапці; «Зонд» — без перекриття «Сенсорної сітки»; лічильник без «Масштабу»
+test('п24.5: картки навчання з мишею — «Кузня» і «Зонд» на 1366 × 768', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./');
+  const helpClose = page.locator('#btn-help-close');
+  if (await helpClose.isVisible()) await helpClose.click();
+  await page.locator('#btn-start-new').click();
+  await page.locator('#new-game-more').evaluate((d) => ((d as HTMLDetailsElement).open = true));
+  await page.locator('#new-game-seed').fill(String(SEED));
+  await page.locator('#btn-new-game-start').click();
+  const card = page.locator('#tut-card');
+  const overlaps = (a: string, b: string): Promise<boolean> =>
+    page.evaluate(
+      ([a, b]) => {
+        const r = document.querySelector(a)!.getBoundingClientRect();
+        const q = document.querySelector(b)!.getBoundingClientRect();
+        return Math.min(r.right, q.right) > Math.max(r.left, q.left) && Math.min(r.bottom, q.bottom) > Math.max(r.top, q.top);
+      },
+      [a, b]
+    );
+  await page.locator('#status-tab-base').click();
+  await page.locator('#workshop').scrollIntoViewIfNeeded();
+  await expect(card).toHaveAttribute('data-tut', 'tut-forge');
+  await expect(card).toBeVisible();
+  await expect(page.locator('#clock')).toHaveText('Д1 00:00'); // час не рухали
+  await expect(page.locator('#tut-text')).toHaveText('«Кузня» виготовляє предмети й зброю, відкриті протоколами; видача — перед вильотом.');
+  for (const b of ['#btn-tick', '#btn-event', '#btn-day', '#btn-menu']) expect(await overlaps('#tut-card', b)).toBe(false);
+  await page.locator('#btn-tut-ok').click();
+  await expect(card).toBeHidden();
+  for (let i = 0; i < MAX_TICKS_TO_MISSION && !(await card.isVisible()); i++) await page.locator('#btn-tick').click();
+  await expect(card).toHaveAttribute('data-tut', 'tut-geo');
+  await expect(page.locator('#tut-count')).toHaveText('Навчання · 7 з 8');
+  expect(await overlaps('#tut-card', '.tut-hl')).toBe(false);
+  // вікно поверх — картку сховано, закрили — знову
+  await page.locator('#btn-menu').click();
+  await expect(card).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(card).toBeVisible();
+  expect(errors).toEqual([]);
+});

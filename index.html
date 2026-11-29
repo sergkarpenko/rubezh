@@ -2058,6 +2058,63 @@
           padding: 8px 16px;
         }
       }
+      /* п24.5 (ADR-0204; рішення власника «А. Картка з підсвіткою»): картка навчання поверх гри, гра не стоїть —
+         внизу, над смугою вкладок геосцени і рискою «додому»; клас top — угорі, коли знизу закрила б підсвічений
+         елемент (src/ui/tutorial.ts); вище шапки (10) і смуги (9), нижче вікон (110) — під вікном картку сховано */
+      #tut-card {
+        position: fixed;
+        left: 50%;
+        transform: translateX(-50%);
+        bottom: max(calc(8px + env(safe-area-inset-bottom, 0px)), calc(8px + var(--tut-bar, 0px)));
+        width: min(440px, calc(100vw - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+        box-sizing: border-box;
+        z-index: 50;
+        padding: 10px 14px 12px;
+        background: rgba(12, 18, 30, 0.95);
+        border: 1px solid #ffb454;
+        border-radius: 10px;
+        box-shadow:
+          0 6px 24px rgba(0, 0, 0, 0.6),
+          0 0 12px rgba(255, 180, 84, 0.25);
+      }
+      #tut-card.top {
+        bottom: auto;
+        top: calc(8px + env(safe-area-inset-top, 0px));
+      }
+      /* на широкому вікні — у правому куті (на комп'ютері поле бою й мапа — ліворуч) */
+      @media (min-width: 1100px) {
+        #tut-card {
+          left: auto;
+          right: calc(16px + env(safe-area-inset-right, 0px));
+          transform: none;
+        }
+      }
+      #tut-card h4 {
+        margin: 0 0 4px;
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        color: #ffb454;
+      }
+      #tut-card h4 small {
+        font-weight: 400;
+        color: #8fa3bd;
+        white-space: nowrap;
+      }
+      #tut-card p {
+        margin: 0 0 10px;
+      }
+      .tut-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 8px;
+      }
+      /* підсвітка елемента картки — рамка без зміни розмірів і без пульсу (і за «менше руху», ADR-0125) */
+      .tut-hl {
+        outline: 3px solid #ffb454 !important;
+        outline-offset: 2px;
+      }
       /* П12.2 (ADR-0065): модальні вікна навігації — діалог нової партії,
          меню гри, підтвердження виходу (без анімацій — перемикання класів);
          П12.3: вікно «Налаштування» — той самий патерн */
@@ -3413,6 +3470,8 @@
     <!-- П12.3 (ADR-0065/0059): скелет вікна «Налаштування» — контент генерує
          src/ui/settings.ts; тумблер звуку мігрував сюди з топбара (П11.7) -->
     <section class="hidden" id="settings-dialog"></section>
+    <!-- п24.5 (ADR-0204): картка навчання — контент генерує src/ui/tutorial.ts; не вікно: гра не стоїть -->
+    <div class="hidden" id="tut-card" role="status" aria-live="polite"></div>
     <!-- Т.128 (ADR-0117, рішення власника Т.125): «Збереження» — вікно з пункту «Меню» замість вкладки «Система»;
          вміст слотів — src/ui/save-panel.ts (#save-panel), правила вікон Т.73 (src/main.ts) -->
     <section class="hidden" id="save-dialog">

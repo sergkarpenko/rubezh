@@ -284,3 +284,29 @@ describe('Т.145: рядок-пояснення під тумблером «Ан
     expect(note().classList.contains('hidden')).toBe(true);
   });
 });
+
+// п24.5 (ADR-0204): секція «Навчання» — лише з залежністю; тумблер перемикає стан модуля навчання і підпис
+describe('п24.5: тумблер «Навчання» у «Налаштуваннях»', () => {
+  const stub = (): SettingsSound & { on: boolean } => {
+    const s = {
+      on: true,
+      enabled: () => s.on,
+      toggle: () => (s.on = !s.on),
+    };
+    return s;
+  };
+  it('без залежності секції немає; із нею — «Навчання: увімк» → «вимк»', () => {
+    document.body.innerHTML = SKELETON;
+    createSettings({ sound: stub(), ambient: stub() });
+    expect(document.getElementById('settings-tutorial')).toBeNull();
+    document.body.innerHTML = SKELETON;
+    const tut = stub();
+    const st = createSettings({ sound: stub(), ambient: stub(), tutorial: tut });
+    st.open();
+    expect($('settings-dialog').textContent).toContain('Картки-підказки за першими подіями партії.');
+    expect(btn('settings-tutorial').textContent).toBe('Навчання: увімк');
+    btn('settings-tutorial').click();
+    expect(tut.on).toBe(false);
+    expect(btn('settings-tutorial').textContent).toBe('Навчання: вимк');
+  });
+});
