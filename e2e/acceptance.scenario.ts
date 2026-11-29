@@ -2835,3 +2835,46 @@ for (const win of [
     });
   });
 }
+
+// п24.5 (аудит PR #569): з мишею на 1366 × 768 — «Кузня» з'являється від вкладки чи прокрутки колонки (без руху часу)
+// і не стає на кнопки часу в шапці; «Зонд» — без перекриття «Сенсорної сітки»; лічильник без «Масштабу»
+test('п24.5: картки навчання з мишею — «Кузня» і «Зонд» на 1366 × 768', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./');
+  const helpClose = page.locator('#btn-help-close');
+  if (await helpClose.isVisible()) await helpClose.click();
+  await page.locator('#btn-start-new').click();
+  await page.locator('#new-game-more').evaluate((d) => ((d as HTMLDetailsElement).open = true));
+  await page.locator('#new-game-seed').fill(String(SEED));
+  await page.locator('#btn-new-game-start').click();
+  const card = page.locator('#tut-card');
+  const overlaps = (a: string, b: string): Promise<boolean> =>
+    page.evaluate(
+      ([a, b]) => {
+        const r = document.querySelector(a)!.getBoundingClientRect();
+        const q = document.querySelector(b)!.getBoundingClientRect();
+        return Math.min(r.right, q.right) > Math.max(r.left, q.left) && Math.min(r.bottom, q.bottom) > Math.max(r.top, q.top);
+      },
+      [a, b]
+    );
+  await page.locator('#status-tab-base').click();
+  await page.locator('#workshop').scrollIntoViewIfNeeded();
+  await expect(card).toHaveAttribute('data-tut', 'tut-forge');
+  await expect(card).toBeVisible();
+  await expect(page.locator('#clock')).toHaveText('Д1 00:00'); // час не рухали
+  await expect(page.locator('#tut-text')).toHaveText('«Кузня» виготовляє предмети й зброю, відкриті протоколами; видача — перед вильотом.');
+  for (const b of ['#btn-tick', '#btn-event', '#btn-day', '#btn-menu']) expect(await overlaps('#tut-card', b)).toBe(false);
+  await page.locator('#btn-tut-ok').click();
+  await expect(card).toBeHidden();
+  for (let i = 0; i < MAX_TICKS_TO_MISSION && !(await card.isVisible()); i++) await page.locator('#btn-tick').click();
+  await expect(card).toHaveAttribute('data-tut', 'tut-geo');
+  await expect(page.locator('#tut-count')).toHaveText('Навчання · 7 з 8');
+  expect(await overlaps('#tut-card', '.tut-hl')).toBe(false);
+  // вікно поверх — картку сховано, закрили — знову
+  await page.locator('#btn-menu').click();
+  await expect(card).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(card).toBeVisible();
+  expect(errors).toEqual([]);
+});

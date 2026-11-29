@@ -509,12 +509,13 @@ export interface SaveData {
   };
 }
 
-// Зберігає партію у JSON-рядок. savedAt — мітка часу для панелі слотів;
-// передається параметром, щоб ядро лишалося чистим і тестованим.
 // п24.5 (ADR-0204; кандидат 224 (б)): контрольна точка «незбережених змін» — серіалізація без ключів навчання
 export function progressSnapshot(party: Party): string {
   return serializeParty({ ...party, hints: hintsWithoutTutorial(party.hints) });
 }
+
+// Зберігає партію у JSON-рядок. savedAt — мітка часу для панелі слотів;
+// передається параметром, щоб ядро лишалося чистим і тестованим.
 
 export function serializeParty(party: Party, savedAt: string = ''): string {
   const rng = party.geo.rng as StatefulRng;

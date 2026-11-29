@@ -113,12 +113,14 @@ export interface TutorialFacts {
 export interface TutorialSignals {
   show: TutKey[]; // подія сталась — картка в чергу (якщо не показано)
   done: TutKey[]; // дія, що стосується картки, — закрити або позначити показаною
+  close: TutKey[]; // аудит PR #569: закрити, якщо на екрані чи в черзі, але не позначати (хід ще не вчить укриття)
 }
 
 /** Правила карток (таблиця аркуша Т.250): коли з'являється і що закриває, крім кнопки. */
 export function tutorialSignals(f: TutorialFacts): TutorialSignals {
   const show: TutKey[] = [];
   const done: TutKey[] = [];
+  const close: TutKey[] = [];
   if (f.inBattle) {
     done.push('tut-geo'); // зонд → місія: бій почався
     if (!f.autoBusy) {
@@ -126,7 +128,8 @@ export function tutorialSignals(f: TutorialFacts): TutorialSignals {
       if (f.zoomed) done.push('tut-zoom');
       for (const e of f.battleEvents) {
         if (e.type === 'move' && f.playerIds.has(e.unitId)) {
-          done.push('tut-move', 'tut-cover');
+          done.push('tut-move');
+          close.push('tut-cover');
           const s = f.selected;
           if (s !== null && !f.enemySeen && s.ap >= OVERWATCH_AP_COST && !s.overwatch) show.push('tut-overwatch');
         } else if ((e.type === 'shot' && f.playerIds.has(e.shooterId)) || (e.type === 'grenade' && f.playerIds.has(e.unitId)))
@@ -154,7 +157,7 @@ export function tutorialSignals(f: TutorialFacts): TutorialSignals {
     if (f.probeDetected) show.push('tut-geo');
     if (f.forgeShown) show.push('tut-forge');
   }
-  return { show, done };
+  return { show, done, close };
 }
 
 /** Сховище тумблера (тести підставляють своє; помилки сховища — тихо, як у звуку). */
@@ -170,7 +173,7 @@ export interface TutorialDeps {
 }
 
 export interface Tutorial {
-  observe(f: TutorialFacts): void; // правила → черга → картка
+  observe(f: TutorialFacts | null): void; // правила → черга → картка; null — лише схов під вікнами
   current(): TutKey | null;
   queued(): readonly TutKey[];
   enabled(): boolean;
@@ -226,13 +229,17 @@ export function createTutorial(deps: TutorialDeps): Tutorial {
     box.style.setProperty('--tut-bar', (bar?.getBoundingClientRect().height ?? 0) + 'px');
     const t = target(cur);
     box.classList.remove('top');
-    const r = t?.getBoundingClientRect();
-    if (r === undefined || (r.width === 0 && r.height === 0)) return;
+    const full = t?.getBoundingClientRect();
+    if (full === undefined || (full.width === 0 && full.height === 0)) return;
+    // аудит PR #569: підсвітка, вища за вікно, — лише її видима частина; угору — лише коли там перекриття строго менше
+    // (інакше картка на 1366 × 768 ставала на кнопки часу в шапці)
+    const top = Math.max(full.top, 0);
+    const bottom = Math.min(full.bottom, window.innerHeight);
+    const r = { left: full.left, right: full.right, top, bottom } as DOMRect;
     const down = overlap(box.getBoundingClientRect(), r);
     if (down === 0) return;
     box.classList.add('top');
-    // угорі перекриває більше — лишаємо внизу
-    if (overlap(box.getBoundingClientRect(), r) > down) box.classList.remove('top');
+    if (overlap(box.getBoundingClientRect(), r) >= down) box.classList.remove('top');
   }
 
   function render(): void {
@@ -277,11 +284,16 @@ export function createTutorial(deps: TutorialDeps): Tutorial {
     render();
   }
 
-  function observe(f: TutorialFacts): void {
+  function observe(f: TutorialFacts | null): void {
     const h = deps.hints();
+    const wasHidden = box?.classList.contains('hidden') !== false;
+    if (f === null) {
+      // без фактів (вимкнено чи все показано): лише показ / схов поточної картки під вікнами
+      if (cur !== null && wasHidden !== deps.overlayOpen()) render();
+      return;
+    }
     touch = f.touch;
     if (!on || h === null) return;
-    const wasHidden = box?.classList.contains('hidden') !== false;
     const prev = cur;
     inBattle = f.inBattle;
     const sig = tutorialSignals(f);
@@ -290,6 +302,11 @@ export function createTutorial(deps: TutorialDeps): Tutorial {
       const i = queue.indexOf(k);
       if (i >= 0) queue.splice(i, 1);
       h[k] = true; // дію вже зроблено — картка не потрібна
+    }
+    for (const k of sig.close) {
+      if (cur === k) cur = null; // показано — ключ уже записано
+      const i = queue.indexOf(k);
+      if (i >= 0) queue.splice(i, 1); // ще не показано — ключ не пишемо: наступний щиток покаже картку
     }
     for (const k of sig.show) if (!shown(h, k) && cur !== k && !queue.includes(k)) queue.push(k);
     if (cur !== null && !fits(cur)) cur = null; // фокусна зона змінилась (кінець бою, висадка) — картку показано, закрито

@@ -47,7 +47,10 @@ describe('п24.5: tutorialSignals — правила дев’яти карто�
   it('щиток у прев’ю — «Укриття»; демон у полі зору — «Постріл»; хід гравця закриває «Хід» і «Укриття»', () => {
     expect(tutorialSignals(battle({ coverPreview: true })).show).toContain('tut-cover');
     expect(tutorialSignals(battle({ enemySeen: true })).show).toContain('tut-shot');
-    expect(tutorialSignals(battle({ battleEvents: [move] })).done).toEqual(expect.arrayContaining(['tut-move', 'tut-cover']));
+    const s = tutorialSignals(battle({ battleEvents: [move] }));
+    expect(s.done).toContain('tut-move');
+    expect(s.close).toEqual(['tut-cover']); // аудит PR #569: хід закриває «Укриття», але не позначає показаним
+    expect(s.done).not.toContain('tut-cover');
   });
 
   it('«Дозор»: після ходу, коли демонів не видно і AP вистачає на дозор; інакше — ні', () => {
@@ -174,9 +177,10 @@ describe('п24.5: createTutorial — черга, кнопки, тумблер, �
 
   it('з мишею — текст «клік», лічильник без «Масштабу»; картка геосцени в бою не показується', () => {
     const t = make();
-    t.observe(battle({ selected: { ap: 10, overwatch: false } }));
-    click('btn-tut-ok'); // вибір до показу — «Вибір бійця» пропущено, одразу «Хід»
-    expect(card()).toBeNull();
+    t.observe(battle({ probeDetected: true, playerTurn: false }));
+    expect(card()).toBeNull(); // зонд виявлено, але бій — «Зонд» не з'являється і не стоїть у черзі
+    expect(t.queued()).toEqual([]);
+    expect(hints['tut-geo']).toBe(true); // бій закриває «Зонд» (місія вже йде)
     hints = defaultHints();
     const u = make();
     u.observe(facts({ probeDetected: true }));
@@ -187,6 +191,30 @@ describe('п24.5: createTutorial — черга, кнопки, тумблер, �
     u.observe(battle({ selected: { ap: 10, overwatch: false } }));
     expect(card()).toBe('tut-move');
     expect(document.getElementById('tut-text')!.textContent).toBe(TUT_CARDS['tut-move'].mouse);
+  });
+
+  it('аудит PR #569: хід без щитка в прев’ю «Укриття» не позначає; щиток після ходу — картка є', () => {
+    const t = make();
+    t.observe(battle({ selected: { ap: 10, overwatch: true } }));
+    t.observe(battle({ selected: { ap: 10, overwatch: true }, battleEvents: [move] }));
+    expect(hints['tut-cover']).toBeUndefined();
+    click('btn-tut-ok');
+    t.observe(battle({ selected: { ap: 10, overwatch: true }, coverPreview: true }));
+    expect(card()).toBe('tut-cover');
+    t.observe(battle({ selected: { ap: 10, overwatch: true }, battleEvents: [move] }));
+    expect(card()).toBeNull(); // хід закриває показану картку
+    expect(hints['tut-cover']).toBe(true);
+  });
+
+  it('без фактів (null): картка ховається під вікном і повертається без правил', () => {
+    const t = make();
+    t.observe(facts({ probeDetected: true }));
+    overlay = true;
+    t.observe(null);
+    expect(card()).toBeNull();
+    overlay = false;
+    t.observe(null);
+    expect(card()).toBe('tut-geo');
   });
 
   it('кінець бою — картку бою закрито (показано), у геосцені її немає', () => {
@@ -271,6 +299,7 @@ describe('п24.5: createTutorial — черга, кнопки, тумблер, �
     document.getElementById('tut-card')!.getBoundingClientRect = function (this: HTMLElement) {
       return (this.classList.contains('top') ? rect(8, 150) : rect(690, 150))();
     };
+    Object.defineProperty(window, 'innerHeight', { value: 844, configurable: true });
     t.observe(battle());
     expect(document.getElementById('tut-card')!.classList.contains('top')).toBe(false); // підсвітка — смуга загону, не поле
     t.observe(battle({ selected: { ap: 10, overwatch: false } })); // вибір → «Хід» (підсвітка — поле)
@@ -283,6 +312,10 @@ describe('п24.5: createTutorial — черга, кнопки, тумблер, �
     document.body.append(bar);
     t.place();
     expect(document.getElementById('tut-card')!.style.getPropertyValue('--tut-bar')).toBe('64px');
+    // аудит PR #569: підсвітка вища за вікно — однакове перекриття знизу й згори: картка лишається внизу
+    document.getElementById('battle')!.getBoundingClientRect = rect(-200, 1400);
+    t.place();
+    expect(document.getElementById('tut-card')!.classList.contains('top')).toBe(false);
   });
 
   it('CSS: картка вище шапки (10) і смуги вкладок (9), нижче вікон (110); підсвітка без анімації', () => {

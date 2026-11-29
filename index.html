@@ -2085,7 +2085,7 @@
       @media (min-width: 1100px) {
         #tut-card {
           left: auto;
-          right: 16px;
+          right: calc(16px + env(safe-area-inset-right, 0px));
           transform: none;
         }
       }

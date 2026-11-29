@@ -73,7 +73,7 @@ import { AnimEngine, calmAnim, geoTrailPoints, makeGeoScanAnim, makeGeoTrailAnim
 // змін» для підтвердження виходу (той самий детермінований стан, без дублів).
 import { createParty, progressSnapshot, type Party } from './core/save';
 import { seenEnemies } from './core/combat';
-import { createTutorial, type TutorialFacts } from './ui/tutorial';
+import { createTutorial, TUT_KEYS, type TutorialFacts } from './ui/tutorial';
 import { campaignTick, type DifficultyPreset } from './core/campaign';
 // П12.2 (ADR-0065): каркас екранів і навігації — модуль src/ui/screens.ts;
 // тут — лише зв'язування з партією, панеллю збереження і «Як грати».
@@ -410,8 +410,14 @@ function tutorialObserve(): void {
   }
   const geoNew = p.geo.log.slice(tutGeoSeen);
   tutGeoSeen = p.geo.log.length;
+  // аудит PR #569: навчання вимкнено чи все показано — курсори зсунуто, решту фактів кадр за кадром не рахуємо
+  if (!tutorial.enabled() || (tutorial.current() === null && TUT_KEYS.every((k) => p.hints[k] === true))) {
+    tutorial.observe(null);
+    return;
+  }
   const sel = st === undefined ? undefined : battle.selectedUnit();
-  const forge = typeof document === 'undefined' ? null : document.getElementById('workshop');
+  // «Кузня» у вікні — лише на геосцені: у бою кадр за кадром розкладку не читаємо
+  const forge = m !== null || typeof document === 'undefined' ? null : document.getElementById('workshop');
   const fr = forge?.getBoundingClientRect();
   tutorial.observe({
     touch: coarseQuery?.matches === true,
@@ -1090,6 +1096,22 @@ if (typeof document !== 'undefined') {
     tutorial.place(); // п24.5: картка — повз підсвічений елемент
   });
   window.addEventListener('scroll', () => tutorial.place(), { passive: true });
+  // аудит PR #569: «Кузня» у вікні — і після перемикання вкладок колонки чи смуги та прокрутки колонки (renderAll їх
+  // не викликає); прокрутку будь-якого елемента ловить фаза перехоплення на document
+  document.addEventListener(
+    'scroll',
+    () => {
+      if (ui.mission === null) tutorialObserve();
+      tutorial.place();
+    },
+    { capture: true, passive: true }
+  );
+  document.addEventListener('click', (e) => {
+    if (ui.mission === null && (e.target as Element | null)?.closest?.('#status-tabs, #geo-tabs') != null) tutorialObserve();
+  });
+  // аудит PR #569: вікно відкрилось чи закрилось без renderAll («Меню», «Налаштування») — картку сховати чи повернути
+  const overlayWatch = new MutationObserver(() => tutorialObserve());
+  for (const id of OVERLAY_IDS) overlayWatch.observe(el(id), { attributes: true, attributeFilter: ['class'] });
   // Т.117 (аудит): підпис «Клік / пробіл / Esc — пропустити» стоїть на самій плашці — клік по ній теж пропускає
   el('bturn').addEventListener('click', () => {
     if (!autoBattle.busy) battle.skipAlienTurn();
