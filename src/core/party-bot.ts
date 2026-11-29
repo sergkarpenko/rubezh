@@ -26,10 +26,10 @@
 
 import { FORGE_WEAPONS, type ForgeWeaponId } from './weapons';
 import type { Unit } from './combat';
-import { TICK_MINUTES, advanceTime, chebyshevWrap, geoDay, missionTargets, type GeoState, type Probe } from './geo';
+import { SENSOR_RANGE, TICK_MINUTES, advanceTime, chebyshevWrap, geoDay, missionTargets, type GeoState, type Probe } from './geo';
 import { creditIncidentBonus, creditMissionBonus, economyTick, hirePrice } from './economy';
 import { completeIncident } from './incidents';
-import { REGION_IDS, totalTrust, type RegionId } from './regions';
+import { REGION_GRID_H, REGION_GRID_W, REGION_IDS, totalTrust, type RegionId } from './regions';
 import {
   applyMissionResult,
   assignBotBranches,
@@ -626,13 +626,27 @@ export function weakestRegion(party: Pick<Party, 'campaign' | 'intercept'>): Reg
   return [...open].sort((a, b) => regions[a].trust - regions[b].trust || Number(manned.has(a)) - Number(manned.has(b)))[0];
 }
 
-// п23.8 (ADR-0199; ADR-0192 п. 20, кандидат 225 (г)): ангар нового перехоплювача з урахуванням сенсора —
-// спершу райони, де ангар дасть нове покриття (не «Шпилі»: ангар — вузол, і без перехоплювача), з них —
-// найнижча довіра (рівні — порядок REGION_IDS); таких немає — weakestRegion, як до п23.8.
-export function sensorRegion(party: Pick<Party, 'campaign' | 'intercept'>): RegionId {
+// п23.8 (ADR-0199; ADR-0192 п. 9, 20, кандидат 225 (г)): ангар нового перехоплювача з урахуванням сенсора —
+// спершу райони (що не вийшли), де сенсор ангара дасть нові клітинки мапи — поза радаром вузла (з бонусом
+// «Шпилів» і «Пеленгом») і поза сенсорами вже приписаних ангарів; з них — найнижча довіра (рівні — порядок
+// REGION_IDS). Таких немає (ангар «Шпилів» — вузол, «Нетрі» радар 4 покриває цілком) — weakestRegion, як до п23.8.
+export function sensorGain(party: Pick<Party, 'campaign' | 'intercept' | 'geo' | 'research'>, region: RegionId): number {
+  const radar = radarRange(party.research, party.campaign.regions);
+  const sensors = hangarSensors(party.intercept, party.geo);
+  const h = hangarPos(region, party.geo);
+  let gain = 0;
+  for (let y = 0; y < REGION_GRID_H; y++)
+    for (let x = 0; x < REGION_GRID_W; x++) {
+      const c = { x, y };
+      if (chebyshevWrap(h, c) > SENSOR_RANGE || chebyshevWrap(party.geo.base, c) <= radar) continue;
+      if (sensors.some((s) => chebyshevWrap(s, c) <= SENSOR_RANGE)) continue;
+      gain += 1;
+    }
+  return gain;
+}
+export function sensorRegion(party: Pick<Party, 'campaign' | 'intercept' | 'geo' | 'research'>): RegionId {
   const regions = party.campaign.regions;
-  const manned = new Set(party.intercept.fighters.map((f) => f.region));
-  const fresh = REGION_IDS.filter((id) => !regions[id].out && id !== 'north' && !manned.has(id));
+  const fresh = REGION_IDS.filter((id) => !regions[id].out && sensorGain(party, id) > 0);
   if (fresh.length === 0) return weakestRegion(party);
   return [...fresh].sort((a, b) => regions[a].trust - regions[b].trust)[0];
 }
@@ -1048,7 +1062,7 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
       res.soldiersWounded += m.wounded;
     }
 
-    // Фаза 4.5 (п23.8, ADR-0199): місія інциденту — лише якщо в тіку не було місії зонда (одна місія за тік).
+    // Фаза 4.5 (п23.8, ADR-0199): місія інциденту — лише якщо в тіку не було місії зонда (штурм і Брама — окремо, як і для зонда).
     const inc = m.launched ? null : partyBotIncidentStep(party, policy);
     if (inc?.launched) {
       res.incidentsLaunched += 1;

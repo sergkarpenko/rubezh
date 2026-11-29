@@ -3,11 +3,20 @@
 // нового перехоплювача з урахуванням сенсора.
 
 import { describe, expect, it } from 'vitest';
-import { CAMPAIGN_POLICY, DEFAULT_PARTY_POLICY, partyBotIncidentStep, sensorRegion, simulateParty, weakestRegion } from './party-bot';
+import {
+  CAMPAIGN_POLICY,
+  DEFAULT_PARTY_POLICY,
+  partyBotIncidentStep,
+  sensorGain,
+  sensorRegion,
+  simulateParty,
+  weakestRegion,
+} from './party-bot';
+import { addFighter } from './intercept';
 import { createParty, type Party } from './save';
 import { incidentBonus } from './economy';
 import type { IncidentType } from './incidents';
-import type { RegionId } from './regions';
+import { REGION_IDS, type RegionId } from './regions';
 
 function withIncident(p: Party, type: IncidentType, region: RegionId, ticksLeft = 24): string {
   const id = 'incident' + p.campaign.incidents.nextId++;
@@ -30,6 +39,12 @@ describe('п23.8: місія інциденту бот-гравцем', () => {
     expect(['incident_won', 'incident_lost', 'incident_missed']).toContain(last.type);
     if (info.outcome === 'перемога') expect(p.econ.money).toBe(money + incidentBonus('норма'));
     else expect(p.econ.money).toBe(money);
+  });
+  it('«Порятунок» виграно: врятовані цивільні — не евакуйовані бійці (228 (б))', () => {
+    const p = createParty(42, 'норма');
+    withIncident(p, 'порятунок', 'east');
+    const info = partyBotIncidentStep(p, CAMPAIGN_POLICY);
+    expect([info.outcome, info.evacuated]).toEqual(['перемога', 0]);
   });
   it('ціль — інцидент з найближчим кінцем вікна', () => {
     const p = createParty(42, 'норма');
@@ -73,18 +88,28 @@ describe('п23.8: місія інциденту бот-гравцем', () => {
 });
 
 describe('п23.8: ангар нового перехоплювача з урахуванням сенсора', () => {
-  it('«Шпилі» з найнижчою довірою — ангар там нового покриття не дає: обрано район без перехоплювача', () => {
+  it('нові клітинки сенсора — поза радаром вузла (4, з бонусом «Шпилів» 5): Порт 15, Промзона 10, Шпилі й Нетрі 0', () => {
+    const p = createParty(42, 'норма');
+    expect(REGION_IDS.map((r) => sensorGain(p, r))).toEqual([15, 0, 10, 0]);
+    p.research.completed.push('gate-bearing'); // радар 7 — Промзона теж нічого нового
+    expect(REGION_IDS.map((r) => sensorGain(p, r))).toEqual([5, 0, 0, 0]);
+  });
+  it('«Шпилі» чи «Нетрі» з найнижчою довірою — ангар там нового покриття не дає: обрано район з новими клітинками', () => {
     const p = createParty(42, 'норма');
     p.campaign.regions.north.trust = 40;
     expect(weakestRegion(p)).toBe('north');
     expect(sensorRegion(p)).toBe('west');
-    p.campaign.regions.south.trust = 60;
-    expect(sensorRegion(p)).toBe('south'); // серед нових — найнижча довіра
+    p.campaign.regions.south.trust = 10;
+    expect(weakestRegion(p)).toBe('south');
+    expect(sensorRegion(p)).toBe('west');
+    p.campaign.regions.east.trust = 60;
+    expect(sensorRegion(p)).toBe('east'); // серед районів з новими клітинками — найнижча довіра
   });
   it('районів з новим покриттям немає — як weakestRegion', () => {
     const p = createParty(42, 'норма');
-    for (const id of ['west', 'east', 'south'] as const) p.campaign.regions[id] = { trust: 0, out: true };
+    p.research.completed.push('gate-bearing');
+    addFighter(p.intercept, p.geo, 'west');
+    expect(REGION_IDS.map((r) => sensorGain(p, r))).toEqual([0, 0, 0, 0]); // Порт уже з перехоплювачем
     expect(sensorRegion(p)).toBe(weakestRegion(p));
-    expect(sensorRegion(p)).toBe('north');
   });
 });

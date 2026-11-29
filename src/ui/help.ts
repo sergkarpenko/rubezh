@@ -281,7 +281,7 @@ function growthHtml(): string {
     CHAMPION_THREAT +
     ' — у ' +
     pctText(CHAMPION_CHANCE) +
-    ' місій зонда (не на штурмі й не в Брамі) іменний ворог із вінцем ♛: HP ' +
+    ' місій зонда й інциденту (не на штурмі й не в Брамі) іменний ворог із вінцем ♛: HP ' +
     mult(CHAMPION_HP_MULT) +
     ', особливість виводку ' +
     mult(CHAMPION_BROOD_MULT) +

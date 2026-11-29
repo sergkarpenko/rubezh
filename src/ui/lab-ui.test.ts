@@ -190,7 +190,7 @@ describe('п22.7: «Як грати» — вкладки «Основи» / «Р
     for (const s of ['Шлях бійця', 'Розмір загону', 'Техноманти', 'Модулі бази', 'Казан', 'Виводки', 'Чемпіони']) expect(text).toContain(s);
     expect(text).toContain('+' + STIM_AP_BONUS + ' AP за 0 AP, клавіша S');
     expect(text).toContain('«Тінь» — шанс по ній ×0,8');
-    expect(text).toContain('із загрози 40 — у 50 % місій зонда (не на штурмі й не в Брамі)');
+    expect(text).toContain('із загрози 40 — у 50 % місій зонда й інциденту (не на штурмі й не в Брамі)');
     expect(text).toContain('(у «Тіні» шанс по ньому ×0,6)');
     expect(text).toContain('(демон — лише аурою)');
     help.close();
