@@ -451,12 +451,14 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const k = cv.width > 0 ? cv.clientWidth / cv.width : 0;
     const field = { left: cv.offsetLeft, top: cv.offsetTop, width: cv.clientWidth, height: cv.clientHeight };
     // п24.3 (ADR-0202): клітинка демона — у координатах виду поля; демон поза видимою частиною збільшеного поля —
-    // картку сховано (меню не закрито: «Усе поле» чи зсув повертають її біля демона)
+    // меню закрито, а не лише сховано (аудит PR #567, як аудит PR #444: інакше наступний тап мовчки закривав
+    // невидиму картку)
     const r = cellRectCss(ui.view, t.pos, BCELL, k);
     const cell = { left: field.left + r.left, top: field.top + r.top, width: r.width, height: r.height };
     const cx = r.left + r.width / 2;
     const cy = r.top + r.height / 2;
     if (cx < 0 || cy < 0 || cx > field.width || cy > field.height) {
+      ui.menuId = null;
       box.classList.add('hidden');
       return;
     }

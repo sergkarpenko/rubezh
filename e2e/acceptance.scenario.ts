@@ -2600,6 +2600,7 @@ test.describe('п24.3: масштаб поля пальцем — 390 × 844', (
 
     // перетягування одним пальцем: поле йде за пальцем
     const s0 = await point(soldier!.pos);
+    const infoBefore = await info.textContent();
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: touches([{ x: 300, y: box.y + 150 }]) });
     for (let x = 280; x >= 100; x -= 20)
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: touches([{ x, y: box.y + 150 }]) });
@@ -2607,6 +2608,7 @@ test.describe('п24.3: масштаб поля пальцем — 390 × 844', (
     const s1 = await point(soldier!.pos);
     expect(s1.x, 'перетягування ліворуч зсуває поле ліворуч').toBeLessThan(s0.x - 100);
     await expect(unit, 'перетягування — не тап').toHaveAttribute('aria-label', unitLine(soldier!));
+    await expect(info, 'перетягування — не тап (без прев\u2019ю й підказки)').toHaveText(infoBefore ?? '');
 
     // картка бійця — він у полі зору збільшеного поля
     await page.locator(`#bsquad .sq-card[data-unit="${other!.id}"]`).tap();
@@ -2626,6 +2628,14 @@ test.describe('п24.3: масштаб поля пальцем — 390 × 844', (
     await expect(fit, '«Усе поле» — масштаб 1').toBeHidden();
     expect(await view()).toEqual({ s: 1, ox: 0, oy: 0 });
     expect(await pageZoom(), 'браузер сторінку не масштабує').toBe(1);
+    // подвійний тап поза зоною ходу (шлях дорожчий за AP): перший тап — червоне прев'ю, другий — масштаб (аудит PR #567)
+    const far = await point(mirror.farOption(other!).cell);
+    await fingerTap(far);
+    await fingerTap(far);
+    await expect(fit, 'подвійний тап поза зоною ходу — ×2,5').toBeVisible();
+    await expect(info).toContainText('Не вистачає AP');
+    await fit.tap();
+    await expect(fit).toBeHidden();
 
     // 234 (б): бій до кінця — результат як у дзеркалі, після «Закрити» заголовок «Геосцени» у вікні
     await page.locator('#btn-auto-battle').tap();

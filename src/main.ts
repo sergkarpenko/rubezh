@@ -49,7 +49,7 @@ import { createBattleUI, evacConfirmText, type BattleUIState } from './ui/battle
 import { createLoadout } from './ui/loadout';
 // П13.2 (ADR-0066): вертикальний тулбар бойових дій збоку — модуль src/ui/toolbar.ts.
 import { createToolbar } from './ui/toolbar';
-import { cellFromPoint, createInput, sameCell } from './ui/input';
+import { cellFromPoint, createInput } from './ui/input';
 import { FULL_VIEW, attachFieldZoom, cellAt } from './ui/field-zoom';
 // П6.7 (ADR-0029): векторні спрайти — чисті функції малювання шару відображення.
 // П6.8 (ADR-0029): анімаційний рушій — черга + rAF лише під час активних анімацій.
@@ -1025,8 +1025,8 @@ if (typeof document !== 'undefined') {
       ui.view = v;
       battle.renderBattle();
     },
-    // подвійний тап у клітинку з прев'ю ходу, ціллю чи зоною гранати першого тапу — дія тап-тапу, а не масштаб
-    tapTapAt: (cx, cy) => ui.tapCell !== null && sameCell(ui.tapCell, cellAt(cx, cy, bc.getBoundingClientRect(), bc, ui.view, BCELL)),
+    // подвійний тап у клітинку з прев'ю ходу (у межах AP), ціллю чи зоною гранати першого тапу — дія тап-тапу, а не масштаб
+    tapTapAt: (cx, cy) => input.tapTapPending(cellAt(cx, cy, bc.getBoundingClientRect(), bc, ui.view, BCELL)),
     now: () => performance.now(),
   });
   el('bfit').addEventListener('click', () => {

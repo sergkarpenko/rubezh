@@ -1495,3 +1495,22 @@ describe('п23.6 (аудит PR #561): вікно «Евакуювати ост�
     expect(ow.disabled).toBe(false);
   });
 });
+
+// п24.3 (ADR-0202; аудит PR #567): новий бій і закриття бою — «усе поле»
+describe('п24.3: вид поля скидається на новому бою і при закритті', () => {
+  it('збільшене поле — close() і новий бій дають масштаб 1 без зсуву', () => {
+    const f = makeFixture();
+    f.party.campaign.threat = 60;
+    f.party.campaign.threatCursor = f.party.geo.log.length;
+    campaignTick({ geo: f.party.geo, roster: f.party.roster, econ: f.party.econ }, f.party.campaign);
+    f.battle.launchAssault();
+    f.ui.view = { s: 2, ox: 300, oy: 200 };
+    f.battle.close();
+    expect(f.ui.view).toEqual({ s: 1, ox: 0, oy: 0 });
+    f.ui.view = { s: 2.5, ox: 100, oy: 100 };
+    f.battle.launchAssault();
+    expect(f.ui.view).toEqual({ s: 1, ox: 0, oy: 0 });
+    f.battle.renderBattle();
+    expect(document.getElementById('battle')!.classList.contains('zoomed')).toBe(false);
+  });
+});

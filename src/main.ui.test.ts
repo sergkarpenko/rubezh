@@ -4001,6 +4001,8 @@ describeScenario('п24.3: масштаб поля пальцем', (step) => {
     expect(v.s).toBe(2);
     expect(cx).toBeGreaterThan(0);
     expect(cy).toBeGreaterThan(0);
+    expect(cx).toBeLessThan(960);
+    expect(cy).toBeLessThan(960);
     expect(unitLabel()).not.toBe('не вибраний');
   });
 
@@ -4027,7 +4029,21 @@ describeScenario('п24.3: масштаб поля пальцем', (step) => {
     expect($('battle').classList.contains('zoomed')).toBe(false);
   });
 
-  step('меню на ворогові: демон поза видимою частиною — картку сховано, «Усе поле» повертає її біля демона', () => {
+  step('подвійний тап поза зоною ходу (10, 8): перший тап — червоне прев’ю, другий — масштаб ×2,5 без кліку', () => {
+    const p = at(10, 8);
+    click(p); // браузер дає клік першого тапу
+    expect($('binfo').textContent).toMatch(/^Не вистачає AP/);
+    touch('touchstart', [p]);
+    touch('touchend', [], [p]);
+    touch('touchstart', [p]);
+    const second = touch('touchend', [], [p]);
+    expect(second.defaultPrevented).toBe(true); // ходу не буде — подвійний тап масштабує (аудит PR #567)
+    expect(lastView().s).toBe(2.5);
+    btn('bfit').click();
+    expect(lastView()).toEqual({ s: 1, ox: 0, oy: 0 });
+  });
+
+  step('меню на ворогові: демон поза видимою частиною — меню закрито, наступний тап — не на закриття', () => {
     // jsdom не має розкладки: показ канви 1:1 (960 CSS px) — на час кроку
     const cv = $('battle');
     Object.defineProperty(cv, 'clientWidth', { value: 960, configurable: true });
@@ -4045,8 +4061,11 @@ describeScenario('п24.3: масштаб поля пальцем', (step) => {
     touch('touchend', [], [[60, 100]]);
     expect(lastView()).toEqual({ s: 2, ox: 100, oy: 100 });
     expect($('benemy').classList.contains('hidden')).toBe(true);
+    // меню закрито, а не лише сховано (аудит PR #567): тап у порожню клітинку (9, 2) одразу дає прев'ю шляху
+    click(at(9, 2));
+    expect($('binfo').textContent).toMatch(/^Шлях: \d+ AP/);
     btn('bfit').click();
-    expect($('benemy').classList.contains('hidden')).toBe(false);
+    expect($('benemy').classList.contains('hidden')).toBe(true);
     delete (cv as unknown as Record<string, unknown>).clientWidth;
     delete (cv as unknown as Record<string, unknown>).clientHeight;
   });

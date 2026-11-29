@@ -121,7 +121,7 @@ export function isDoubleTap(prev: TapMark | null, cur: TapMark): boolean {
 // Слухач жестів на канві поля. Тап без руху — браузер сам дає click (вибір, тап-тап — як на `main`);
 // перетягування, щипок і подвійний тап, що масштабує, клік скасовують (`preventDefault` на `touchend`).
 export interface FieldZoomDeps {
-  active(): boolean; // бій на екрані, хід можна давати (не авто-бій, не вікно поверх)
+  active(): boolean; // бій на екрані (і в авто-бій, і після результату: жест міняє лише вид)
   view(): FieldView;
   setView(v: FieldView): void; // і перемальовка
   // подвійний тап у цю точку вікна — дія тап-тапу (другий тап у клітинку з прев'ю ходу, цілі, гранати)?
