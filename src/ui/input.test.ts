@@ -98,7 +98,8 @@ function makeFixture(autoBusy = false, queue: Anim[] = []): Fixture {
     hoverAp: 0,
     tapCell: null,
     aimCell: null,
-    menuId: null, // Т.131
+    menuId: null,
+    view: { s: 1, ox: 0, oy: 0 }, // п24.3 // Т.131
     itemMode: null, // П11.6
   };
   const battleDeps: BattleDeps = {

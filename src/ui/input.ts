@@ -42,6 +42,7 @@ import { findPath, pathApCost } from '../core/map';
 import { aliensTurn } from '../core/ai-bot';
 import { el } from './dom';
 import { BCELL } from './grid';
+import { cellAt, revealCell } from './field-zoom';
 import { MODE_LABEL } from './journal';
 import { sniperDesc } from './roles';
 import { byGender } from './text';
@@ -98,12 +99,14 @@ export interface InputUI {
   disarm(): void; // Т.46: старт авто-бою знімає зведений постріл і витратник
   endPlayerTurn(): void;
   onKeyDown(ev: KeyboardEvent): void;
+  // п24.3 (ADR-0202): другий тап у цю клітинку дасть дію тап-тапу (хід, постріл, кидок, лікування)?
+  tapTapPending(cell: Vec2): boolean;
 }
 
 export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps): InputUI {
   function cellFromEvent(ev: MouseEvent): Vec2 {
     const cv = el<HTMLCanvasElement>('battle');
-    return cellFromPoint(ev.clientX, ev.clientY, cv.getBoundingClientRect(), cv);
+    return cellAt(ev.clientX, ev.clientY, cv.getBoundingClientRect(), cv, ui.view, BCELL); // п24.3: з видом поля
   }
 
   // П14.4: характеристики демона одним рядком (#binfo) — і під меню на ворогові (Т.131).
@@ -178,6 +181,9 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     ui.tapCell = null;
     ui.aimCell = null; // П6.14
     ui.menuId = null; // Т.131: вибір іншого бійця (тап, картка, Q) закриває меню на ворогові
+    // п24.3 (ADR-0202): у збільшеному полі вибраний боєць — у полі зору з запасом у пів клітинки (картка, Q, тап)
+    const cv = document.getElementById('battle') as HTMLCanvasElement | null;
+    if (cv !== null) ui.view = revealCell(ui.view, u.pos, BCELL, cv.width, cv.height);
     battle.binfo(
       u.name +
         ': HP ' +
@@ -204,6 +210,16 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     if (own.length === 0) return;
     const at = own.findIndex((x) => x.id === ui.selectedId);
     selectOwn(own[(at + 1) % own.length]);
+  }
+
+  // п24.3 (ADR-0202, рішення власника «А. Як у плані ADR-0200»): подвійний тап у клітинку першого тапу —
+  // дія лише тоді, коли другий тап справді щось зробить; прев'ю ходу, дорожчого за AP (поза зоною ходу), —
+  // ні: там подвійний тап масштабує (аудит PR #567)
+  function tapTapPending(cell: Vec2): boolean {
+    if (!sameCell(ui.tapCell, cell)) return false;
+    const sel = battle.selectedUnit();
+    if (ui.fireMode === null && ui.itemMode === null && sel !== undefined && ui.hoverPath !== null && ui.hoverAp > sel.ap) return false;
+    return true;
   }
 
   function clickCell(cell: Vec2): void {
@@ -951,5 +967,6 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     disarm,
     endPlayerTurn,
     onKeyDown,
+    tapTapPending,
   };
 }
