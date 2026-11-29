@@ -8,8 +8,14 @@ import htmlRaw from '../../index.html?raw';
 // П10.2: version з package.json — єдине джерело числа (урок П9.1); тест
 // звіряє показ екрана з ним, дублювати версію в твердженні не можна.
 import pkg from '../../package.json';
-import { EVAC_AP_COST } from '../core/combat';
+import { COVER_MULT, EVAC_AP_COST, GRENADE_AP_COST, MOVE_AP_PER_CELL, OVERWATCH_AP_COST, VISION_RANGE } from '../core/combat';
+import { CIVILIANS, RESCUE_NEED, makeSoldier } from '../core/mission';
+import { WEAPONS } from '../core/weapons';
 import { BASE_LAB_SLOTS, SCIENTIST_SALARY } from '../core/research';
+import { forgePrice } from '../core/campaign';
+import { hirePrice } from '../core/economy';
+import { createRegions } from '../core/regions';
+import { INTERCEPTOR_COST } from '../core/workshop';
 import { createHelp, isFirstVisit, type Help } from './help';
 
 const $ = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
@@ -71,30 +77,46 @@ describe('П9.1: екран «Як грати» — контент з конст
       'Перемога — виграти фінальну місію «Брама Розриву». Її відкривають протоколи «Анатомія Розриву» → «Пеленг брами» → «Ключ брами»; їм потрібні трофеї — по одному за ворога, вбитого у виграній місії.'
     );
     expect(text).toContain(
-      'Загроза 0–100: +2 за добу, +6 за виявлений зонд, що відлетів без бою (+2 — невиявлений), −1 за виграну місію. На 60, 75 і 90 демони штурмують вузол; на 100 — поразка.'
+      'Загроза 0–100: +2 за добу, +6 за виявлений зонд, що відлетів без бою (+2 — невиявлений), −1 за виграну місію. На 60, 75 і 90 демони штурмують вузол (без боєготових — програно без бою); на 100 — поразка.'
     );
     expect(text).toContain('Поразка — загроза 100 або банкрутство (немає боєготових і кредитів на вербування).');
-    expect(text).toContain('Вороги: із загрози 8 гончак (кігті впритул), з 17 голем (броня 2), з 27 око (промінь до 16).');
+    // п24.6 (ADR-0205): рядок «Вороги» — у вкладці «Бій», з іменем і бюстом
+    expect(text).toContain(
+      'з іменем («Демон Вирг») і мальованим бюстом у меню на ворогові: демон; із загрози 8 гончак (кігті впритул), з 17 голем (броня 2), з 27 око (промінь до 16).'
+    );
     expect(text).toContain('Рахунок: 100 за зонд · 150 за місію · 50 за живого · 0,25 за кредит.');
-    expect(text).toContain('ремонт, штурм, інцидент), «+1 доба» — на зонді, штурмі чи інциденті.');
+    // п24.6 (рішення власника «А. Як на аркуші»): перелік подій «До події» — лише в README
+    expect(text).toContain('«До події» стає на першій події, «+1 доба» — на зонді, штурмі чи інциденті.');
     // Числа економіки (П8.6): дотація 75, премії 110/170
     expect(text).toContain('дотація до 75/добу'); // п19.4 (рішення власника Т.207): дотація — за довірою регіонів
-    expect(text).toContain('ремонт перехоплювача 50 · перехоплювач 200.');
-    // п19.4: рядок «Регіони» — числа з констант ядра
+    // п24.6 (231 (г)): ціни з бонусом району — з hirePrice / forgePrice ядра (на старті ★ діють усі чотири)
     expect(text).toContain(
-      'Райони: довіра −30 / −15 за зонд, що відлетів без бою (виявлений / ні), +10 за виграну місію; дотація — за довірою, на 0 район виходить.'
+      'вербування оперативника 100 (★ Нетрі — ' +
+        hirePrice(undefined, createRegions()) +
+        ') · ремонт перехоплювача 50 · перехоплювач 200 (★ Порт — ' +
+        forgePrice(INTERCEPTOR_COST, undefined, createRegions()) +
+        ').'
     );
-    expect(text).toContain('«Кузня»: протокол відкриває предмет чи зброю — замовте виготовлення; там же — до 3 перехоплювачів.'); // п20.5
+    expect(hirePrice(undefined, createRegions())).toBe(80);
+    expect(forgePrice(INTERCEPTOR_COST, undefined, createRegions())).toBe(160);
+    // п19.4: рядок «Регіони» — числа з констант ядра; п24.6 — рядок «Довіра» вкладки «Місто»
+    expect(text).toContain(
+      'Довіра: −30 / −15 за зонд, що відлетів без бою (виявлений / ні), +10 за виграну місію; дотація — за довірою, на 0 район виходить.'
+    );
+    expect(text).toContain(
+      '«Кузня»: протокол відкриває предмет чи зброю — замовте виготовлення («Пробивний заряд» — ще й трофей гончака); там же — до 3 перехоплювачів.'
+    ); // п20.5
     expect(text).toContain('110 (розвідник) / 170 (збирач)');
     // Керування: тулбар дій (П13.2) + тап-тап + гарячі клавіші 1/2/3/O/M/G/V/E/Esc (урок П11.9)
     expect(text).toContain('плитки тулбара збоку');
-    expect(text).toContain('повторний тап — хід');
-    expect(text).toContain('тап по демону — меню пострілів'); // Т.131
+    // п24.6: керування боєм — вкладка «Бій» (мишею / клавіші / дотиком)
+    expect(text).toContain('повторний клік — хід');
+    expect(text).toContain('клік по демону — меню пострілів'); // Т.131
     expect(text).toContain('1');
     expect(text).toContain('O');
     expect(text).toContain('гель');
     expect(text).toContain('граната');
-    expect(text).toContain('V — евакуація'); // П15.6: клавіша евакуації (Т.71) у довідці
+    expect(text).toContain('V евакуація'); // П15.6: клавіша евакуації (Т.71) у довідці
     expect(text).toContain('E');
     expect(text).toContain('Esc');
   });
@@ -110,8 +132,11 @@ describe('П9.1: екран «Як грати» — контент з конст
     expect(text).toContain('«Кузня»');
     expect(text).toContain('Видача');
     // п20.5 (рішення власника «А. Як на аркуші»): видача — у вікні перед вильотом; укриття — числа з COVER_MULT
-    expect(text).toContain('Видача: зброя й предмети — у вікні перед вильотом; гель, граната й заряд витрачаються в бою.');
-    expect(text).toContain('Укриття: стіна — шанс ×0,5, ящик — ×0,75, фланг — ×1,2.');
+    // п24.6 (173): гарматний модуль — у картці перехоплювача; укриття — у вкладці «Бій»
+    expect(text).toContain(
+      'Видача: зброя й предмети — у вікні перед вильотом, гарматний модуль — у картці перехоплювача; гель, граната й заряд витрачаються в бою.'
+    );
+    expect(text).not.toContain('Укриття: стіна — шанс');
   });
   it('П10.2: показує версію гри зі зборки (vite define ← package.json)', () => {
     freshHelp();
@@ -169,5 +194,80 @@ describe('Т.90: правило евакуації в «Як грати» (ка�
         EVAC_AP_COST +
         ' AP, лише з синьої клітинки висадки. Якщо евакуювати всіх, хто лишився на полі, премії за місію немає; останнього бійця гра перепитає.'
     );
+  });
+});
+
+// п24.6 (ADR-0205; ADR-0200 п. 7, 16; рішення власника «А. Як на аркуші»): вкладка «Бій» — керування мишею,
+// клавішами й дотиком, AP і дозор (числа карток навчання, 237 (д)), зброя (208 (е)), укриття (207 (г)),
+// вороги (215 (в)), «загін вибув — поразка» (231 (г)); «Основи» — «Час і старт» зі «Сценаріями».
+describe('п24.6: вкладка «Бій» і «Час і старт»', () => {
+  const pane = (id: string): string => $(id).textContent ?? '';
+
+  it('чотири вкладки в порядку «Основи · Бій · Розвиток · Місто»; «Бій» показує свою панель, інші ховає', () => {
+    const help = freshHelp();
+    help.open();
+    const tabs = [...document.querySelectorAll('.help-tabs [role=tab]')].map((b) => b.textContent);
+    expect(tabs).toEqual(['Основи', 'Бій', 'Розвиток', 'Місто']);
+    expect($('help-battle').classList.contains('hidden')).toBe(true);
+    $('btn-help-tab-battle').click();
+    expect($('help-battle').classList.contains('hidden')).toBe(false);
+    expect($('help-basics').classList.contains('hidden')).toBe(true);
+    expect($('btn-help-tab-battle').getAttribute('aria-selected')).toBe('true');
+    expect($('btn-help-tab-basics').getAttribute('aria-selected')).toBe('false');
+    expect($('btn-help-tab-battle').getAttribute('aria-controls')).toBe('help-battle');
+    help.close();
+    help.open(); // кожне відкриття — з «Основ»
+    expect($('help-battle').classList.contains('hidden')).toBe(true);
+    expect($('help-basics').classList.contains('hidden')).toBe(false);
+    help.close();
+  });
+
+  it('«Бій» — числа з констант ядра: AP бійця, ціни дій, дозор, зброя, огляд, укриття', () => {
+    freshHelp();
+    const t = pane('help-battle');
+    const ap = makeSoldier('t', '').maxAp;
+    expect(t).toContain(
+      'AP: у бійця ' +
+        ap +
+        ' на хід, клітинка — ' +
+        MOVE_AP_PER_CELL +
+        '; «Гарт»: швидкий 3, прицільний 5, черга 4 (3 кулі); граната ' +
+        GRENADE_AP_COST +
+        ' (до 6 клітинок), гель 4, евакуація ' +
+        EVAC_AP_COST +
+        '.'
+    );
+    expect(ap).toBe(10);
+    expect(t).toContain('Дозор (O), ' + OVERWATCH_AP_COST + ' AP: у хід демонів боєць один раз стріляє (точність ×0,7)');
+    expect(t).toContain('Зброя (шкода / дальність): «Гарт» 3–6 / 12, «Шквал» 4–8 / 6, «Голка» 4–7 / 18, «Град» 3–5 / 12;');
+    expect(t).toContain('«Град» — черга з ' + WEAPONS.mg.modes.auto.shots + ' куль.');
+    expect(t).toContain('Огляд — ' + VISION_RANGE + ' клітинок');
+    // 207 (г): три види низьких перешкод; множники — COVER_MULT
+    expect(t).toContain('Стіна з боку стрільця — шанс по цілі ×0,5; низька перешкода (ящики, відбійник, уламки');
+    expect(t).toContain('— ×0,75; відкрита з флангу чи впритул — ×1,2. Граната й кігті укриття не знають.');
+    expect(COVER_MULT).toEqual({ none: 1.2, half: 0.75, full: 0.5 });
+  });
+
+  it('«Бій» — керування дотиком (235 (в)), клавіші з R і S (173), вороги й «загін вибув — поразка»', () => {
+    freshHelp();
+    const t = pane('help-battle');
+    expect(t).toContain('розведіть два пальці або двічі тапніть — поле до ×2,5, тягніть пальцем — зсув, «Усе поле» — назад');
+    expect(t).toContain('без збільшення палець на полі гортає сторінку');
+    expect(t).toContain('S стимулятор · R дія ролі · V евакуація · E кінець ходу');
+    expect(t).toContain('Загін вибув (живих бійців на полі немає і ніхто не евакуйований) — поразка');
+    expect(t).toContain('у «Порятунку» — евакуйовано половину цивільних');
+    expect(RESCUE_NEED).toBe(Math.ceil(CIVILIANS / 2));
+  });
+
+  it('«Основи» — «Час і старт»: вкладки геосцени на дотику, навчання, «Сценарії»; без керування боєм', () => {
+    freshHelp();
+    const t = pane('help-basics');
+    expect(t).toContain('На iPad і телефоні геосцена — вкладками внизу: «Мапа · Загін · Вузол · Журнал».');
+    expect(t).toContain('Навчання — підказки за першими подіями партії; вимкнути — у «Налаштуваннях».');
+    expect(t).toContain('«Сценарії» (рядок версії на старті) — сім віх пізньої гри від бота; ваші збереження не змінюються.');
+    expect(t).toContain('Сенсорна сітка (бірюзова пунктирна рамка навколо вузла й ангарів)');
+    expect(t).not.toContain('Гарячі клавіші');
+    expect(t).not.toContain('Укриття');
+    expect(pane('help-city')).toContain('Довіра: −30 / −15');
   });
 });

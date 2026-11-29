@@ -1,22 +1,38 @@
 // П9.1 (Фаза 9, EARS): екран «Як грати» — онбординг нового гравця без README:
-// легенда геосцени, мета кампанії (ADR-0033), керування (тап-тап, гарячі
-// клавіші). Числа економіки і ваги рахунку читаються з констант ядра
+// легенда геосцени, мета кампанії (ADR-0033), час і старт; п24.6 (ADR-0205) — вкладка «Бій» (керування мишею,
+// клавішами й дотиком, AP, зброя, укриття, вороги). Числа економіки і ваги рахунку читаються з констант ядра
 // (economy.ts/campaign.ts) — єдине джерело правди, без дублювання у тексті
 // (урок П8.6: числа балансу мінялись тунінгом, статичні тексти дрейфують).
 // Показ: перший візит (усі слоти сейвів порожні або сховище недоступне) —
 // автоматично; кнопка «?» у топбарі — будь-коли. Ядро src/core не
 // змінюється (ADR-0002) — модуль лише імпортує його константи.
 
-import { DAILY_ALLOWANCE, HIRE_PRICE, MISSION_BONUS, incidentBonus } from '../core/economy';
-import { COVER_MULT, EVAC_AP_COST, STIM_AP_BONUS } from '../core/combat';
+import { DAILY_ALLOWANCE, HIRE_PRICE, MISSION_BONUS, hirePrice, incidentBonus } from '../core/economy';
+import {
+  COVER_MULT,
+  EVAC_AP_COST,
+  GRENADE_AP_COST,
+  GRENADE_RANGE,
+  HEAL_AP_COST,
+  MOVE_AP_PER_CELL,
+  OVERWATCH_ACC_PENALTY,
+  OVERWATCH_AP_COST,
+  RIFLE,
+  STIM_AP_BONUS,
+  VISION_RANGE,
+} from '../core/combat';
+import { WEAPONS, WEAPON_IDS } from '../core/weapons';
+import { ZOOM_MAX } from './field-zoom';
 import { FIGHTER_REPAIR_COST, MAX_FIGHTERS } from '../core/intercept';
 import {
+  REGION_NAMES,
   TRUST_BONUS_MIN,
   TRUST_INCIDENT_LOST,
   TRUST_INCIDENT_WON,
   TRUST_MISSION_WON,
   TRUST_PROBE_LEFT_DETECTED,
   TRUST_PROBE_LEFT_UNDETECTED,
+  createRegions,
 } from '../core/regions';
 import { INCIDENT_WINDOW_MINUTES } from '../core/incidents';
 import { SENSOR_RANGE } from '../core/geo';
@@ -24,6 +40,7 @@ import { BONUS_TEXT } from './regions-panel';
 import { INTERCEPTOR_COST, WORKSHOP_CATALOG } from '../core/workshop';
 import {
   ASSAULT_THRESHOLDS,
+  forgePrice,
   SCORE_PER_MISSION_WON,
   SCORE_PER_MONEY,
   SCORE_PER_PROBE_SHOT_DOWN,
@@ -44,11 +61,11 @@ import {
   SCIENTIST_SALARY,
   SQUAD_PROJECTS,
 } from '../core/research';
-import { ENEMY_KINDS } from '../core/enemies';
+import { ENEMY_KINDS, ENEMY_NAMES } from '../core/enemies';
 import { RANK_NAMES } from '../core/career';
 import { BOILER_TICKS_CUT, MECHANIC_TICKS_CUT, MODULES } from '../core/base';
 import { CHAMPION_BROOD_MULT, CHAMPION_CHANCE, CHAMPION_HP_MULT, CHAMPION_THREAT, ENEMY_BROODS } from '../core/broods';
-import { ANCHOR_ARMOR, ANCHOR_EVERY, ANCHOR_HP, ANCHOR_MAX, CIVILIANS, EXTRA_ENEMY_FROM, RESCUE_NEED } from '../core/mission';
+import { ANCHOR_ARMOR, ANCHOR_EVERY, ANCHOR_HP, ANCHOR_MAX, CIVILIANS, EXTRA_ENEMY_FROM, RESCUE_NEED, makeSoldier } from '../core/mission';
 import { el } from './dom';
 
 // Залежності від шару застосунку (main.ts): стан слотів і сховища від панелі
@@ -85,6 +102,8 @@ function helpHtml(): string {
     // (висота «Основ» — як до п22.7, гейт 736 px на 1366 × 768)
     '<div class="help-head"><h2>Як грати</h2><div class="help-tabs" role="tablist">' +
     '<button type="button" id="btn-help-tab-basics" role="tab" aria-selected="true" aria-controls="help-basics">Основи</button>' +
+    // п24.6 (ADR-0200 п. 7, 16): четверта вкладка «Бій» — друга, як у плані «Основи · Бій · Розвиток · Місто»
+    '<button type="button" id="btn-help-tab-battle" role="tab" aria-selected="false" aria-controls="help-battle">Бій</button>' +
     '<button type="button" id="btn-help-tab-growth" role="tab" aria-selected="false" aria-controls="help-growth">Розвиток</button>' +
     '<button type="button" id="btn-help-tab-city" role="tab" aria-selected="false" aria-controls="help-city">Місто</button>' +
     '</div></div>' +
@@ -92,7 +111,8 @@ function helpHtml(): string {
     '<div><h3>Легенда</h3><ul>' +
     '<li><b>Вузол «Рубіж»</b> — ваш штаб: загін і перший перехоплювач живуть у ньому.</li>' +
     // п19.4: «зона виявлення» прибрано — місце для рядка «Регіони» (гейт висоти 736 px)
-    '<li><b>Сенсорна сітка</b> (пунктирна рамка навколо вузла) — зонди Розриву видно лише всередині неї.</li>' +
+    // п24.6 (173): рамка сітки — бірюзова, межі районів — бурштиновий пунктир (src/ui/panels.ts, regions-panel.ts)
+    '<li><b>Сенсорна сітка</b> (бірюзова пунктирна рамка навколо вузла й ангарів) — зонди Розриву видно лише всередині неї.</li>' +
     '<li><b>Зонди Розриву</b> — «розвідник» і «збирач»: у повітрі їх можна перехопити, приземлений відкриває вікно місії.</li>' +
     '<li><b>Перехоплення</b> — перехоплювач атакує зонд у повітрі; дистанцію бою вибираєте кожен раунд, можна відступити.</li>' +
     '<li><b>Місії</b> — загін оперативників висаджується до приземленого зонду; перемога дає премію, поразка — рани; досвід підвищує звання, з «Бійця» — роль із дією раз за бій (клавіша R).</li>' +
@@ -121,36 +141,34 @@ function helpHtml(): string {
     ASSAULT_THRESHOLDS.slice(0, -1).join(', ') +
     ' і ' +
     ASSAULT_THRESHOLDS[ASSAULT_THRESHOLDS.length - 1] +
-    ' демони штурмують вузол; на ' +
+    ' демони штурмують вузол (без боєготових — програно без бою); на ' +
     THREAT_MAX +
     ' — поразка.</li>' +
     '<li><b>Поразка</b> — загроза ' +
     THREAT_MAX +
     ' або банкрутство (немає боєготових і кредитів на вербування).</li>' +
-    '<li><b>Вороги</b>: із загрози ' +
-    ENEMY_KINDS.hound.fromThreat +
-    ' гончак (кігті впритул), з ' +
-    ENEMY_KINDS.golem.fromThreat +
-    ' голем (броня ' +
-    ENEMY_KINDS.golem.armor +
-    '), з ' +
-    ENEMY_KINDS.eye.fromThreat +
-    ' око (промінь до ' +
-    ENEMY_KINDS.eye.weapon.range +
-    ').</li>' +
     '<li>Кредити: дотація до ' +
     DAILY_ALLOWANCE +
     '/добу · премії за місію ' +
     bonusScout +
     ' (розвідник) / ' +
     bonusHarvester +
+    // п24.6 (231 (г)): у дужках — з бонусом району (★, на старті діють усі чотири): ціна, яку гравець бачить у грі
     ' (збирач) · вербування оперативника ' +
     HIRE_PRICE +
-    ' · ремонт перехоплювача ' +
+    ' (★ ' +
+    REGION_NAMES.south +
+    ' — ' +
+    hirePrice(undefined, createRegions()) +
+    ') · ремонт перехоплювача ' +
     FIGHTER_REPAIR_COST +
     ' · перехоплювач ' +
     INTERCEPTOR_COST +
-    '.</li>' +
+    ' (★ ' +
+    REGION_NAMES.west +
+    ' — ' +
+    forgePrice(INTERCEPTOR_COST, undefined, createRegions()) +
+    ').</li>' +
     '<li>Рахунок: ' +
     SCORE_PER_PROBE_SHOT_DOWN +
     ' за зонд · ' +
@@ -161,48 +179,39 @@ function helpHtml(): string {
     String(SCORE_PER_MONEY).replace('.', ',') +
     ' за кредит.</li>' +
     '</ul></div>' +
-    '<div><h3>Керування</h3><ul>' +
-    // Т.43: «До події» і зупинки «+1 доба» одним пунктом — довідка має вміщатись у 1366 × 768 (гейт e2e)
-    // п23.8 (ADR-0199, звірка ADR-0135): зупинка на інциденті (п23.6, time-control.ts) — і в тексті; рядок «+1 доба»
-    // коротший за попередній (гейт висоти 736 px)
-    '<li>Час: «+1 тік (30 хв)» (T), «До події» (пробіл) і «+1 доба» (D) — сенсорна сітка шукає зонди лише під час руху часу. «До події» стає на першій події (зонд, протокол, «Кузня», одужання, ремонт, штурм, інцидент), «+1 доба» — на зонді, штурмі чи інциденті.</li>' +
-    // Т.130: рядок «Q — наступний боєць» додав рядок довідки зі шрифтом CI (757 > 736 px) — прибрано «мишка і дотик працюють однаково»
-    // Т.131: «тап по демону — меню пострілів» — коротшим текстом рядка, без нового рядка довідки (висота з DejaVu — на межі гейта)
-    '<li>Бій: дії — плитки тулбара збоку; тап по клітинці — прев’ю ходу, повторний тап — хід; тап по демону — меню пострілів.</li>' +
-    '<li>Гарячі клавіші: <b>1</b> — швидкий постріл · <b>2</b> — прицільний · <b>3</b> — черга · <b>Q</b> — наступний боєць · <b>O</b> — дозор · <b>M</b> — гель · <b>G</b> — граната · <b>V</b> — евакуація · <b>E</b> — кінець ходу · <b>Esc</b> — скасувати · <b>N</b> — «Наступний крок».</li>' +
+    // п24.6 (ADR-0200 п. 16): керування боєм — у вкладці «Бій»; тут — геосцена, старт, навчання, «Сценарії» (215 (в))
+    '<div><h3>Час і старт</h3><ul>' +
+    // Т.43: «До події» і зупинки «+1 доба» одним пунктом; п23.8 (ADR-0199): зупинка на інциденті (time-control.ts);
+    // п24.6: перелік подій «До події» — у README (гейт висоти 736 px)
+    '<li>Час: <b>T</b> — «+1 тік (30 хв)», <b>пробіл</b> — «До події», <b>D</b> — «+1 доба»; зонди шукаються, лише поки йде час. «До події» стає на першій події, «+1 доба» — на зонді, штурмі чи інциденті.</li>' +
+    '<li><b>«Наступний крок»</b> (N) підказує, що зробити далі.</li>' +
+    // п24.4 (ADR-0203): смуга вкладок геосцени на дотику до 1100 px
+    '<li>На iPad і телефоні геосцена — вкладками внизу: «Мапа · Загін · Вузол · Журнал».</li>' +
+    // п24.5 (ADR-0204): картки навчання, «Пропустити навчання», тумблер у «Налаштуваннях»
+    '<li><b>Навчання</b> — підказки за першими подіями партії; вимкнути — у «Налаштуваннях».</li>' +
+    // Т.218 (ADR-0172): «Сценарії» — посилання в рядку версії стартового екрана
+    '<li><b>«Сценарії»</b> (рядок версії на старті) — сім віх пізньої гри від бота; ваші збереження не змінюються.</li>' +
     '</ul></div>' +
     // T.39: блок «Наука і спорядження» — числа з констант ядра, базова ціна
     // (SCIENTIST_SALARY, BASE_LAB_SLOTS); розкладка сітки — в index.html (.help-cols)
     '<div><h3>Наука і спорядження</h3><ul>' +
-    // п19.4 (ADR-0159 п. 1–5, 15): регіони й перехоплювачі — у четвертому блоці (перші два — на межі гейта
-    // висоти 736 px); рядки «Техноманти», «Протокол», «Кузня» — коротші, той самий зміст (рішення власника Т.207)
-    '<li><b>Райони</b>: довіра −' +
-    -TRUST_PROBE_LEFT_DETECTED +
-    ' / −' +
-    -TRUST_PROBE_LEFT_UNDETECTED +
-    ' за зонд, що відлетів без бою (виявлений / ні), +' +
-    TRUST_MISSION_WON +
-    ' за виграну місію; дотація — за довірою, на 0 район виходить.</li>' +
+    // п19.4 (ADR-0159 п. 1–5, 15): рядки «Техноманти», «Протокол», «Кузня» — коротші, той самий зміст (рішення
+    // власника Т.207); п24.6 (ADR-0205): рядок довіри районів — у «Місті», «Укриття» — у «Бою»
     '<li><b>Техноманти</b> досліджують протоколи: від 1 очка потоку і ' +
     SCIENTIST_SALARY +
     ' кр. за добу кожен; до ' +
     BASE_LAB_SLOTS +
     ' протоколів одночасно.</li>' +
-    '<li><b>«Кузня»</b>: протокол відкриває предмет чи зброю — замовте виготовлення; там же — до ' +
+    // п24.6 (173): «Пробивний заряд» — кредити й трофей гончака
+    '<li><b>«Кузня»</b>: протокол відкриває предмет чи зброю — замовте виготовлення («Пробивний заряд» — ще й трофей гончака); там же — до ' +
     MAX_FIGHTERS +
     ' перехоплювачів.</li>' +
     // п20.5 (рішення власника «А. Як на аркуші»): «Кузня» і «Видача» коротші — місце для «Укриття» (гейт 736 px)
-    '<li><b>Видача</b>: зброя й предмети — у вікні перед вильотом; гель, граната й заряд витрачаються в бою.</li>' +
-    // п20.5 (ADR-0169; рішення власника «А. Як на аркуші»): укриття одним рядком — множники з COVER_MULT
-    '<li><b>Укриття</b>: стіна — шанс ' +
-    mult(COVER_MULT.full) +
-    ', ящик — ' +
-    mult(COVER_MULT.half) +
-    ', фланг — ' +
-    mult(COVER_MULT.none) +
-    '.</li>' +
+    // п24.6 (173): гарматний модуль ставиться в картці перехоплювача (панель «Перехоплювачі»)
+    '<li><b>Видача</b>: зброя й предмети — у вікні перед вильотом, гарматний модуль — у картці перехоплювача; гель, граната й заряд витрачаються в бою.</li>' +
     '</ul></div>' +
     '</div>' +
+    battleHtml() +
     growthHtml() +
     cityHtml() +
     // П10.2: версія гри — константа __APP_VERSION__ зі зборки (vite define з
@@ -211,6 +220,99 @@ function helpHtml(): string {
     __APP_VERSION__ +
     '</p>' +
     '<button id="btn-help-close">Грати</button>' +
+    '</div>'
+  );
+}
+
+// п24.6 (ADR-0200 п. 7, 16): вкладка «Бій» — керування мишею, клавішами й дотиком (235 (в)), хід і AP з числами карток
+// навчання (237 (д)), зброя з силою й дальністю (208 (е)), укриття з трьома видами низьких перешкод (207 (г)), вороги
+// з іменами й бюстами (215 (в)), «загін вибув — поразка» (231 (г)). Числа — з констант ядра (урок П9.1).
+const range = (d: [number, number]): string => d[0] + '–' + d[1];
+function weaponText(id: (typeof WEAPON_IDS)[number]): string {
+  const w = WEAPONS[id];
+  const name = w.name.slice(w.name.indexOf('«')); // «Гарт», «Шквал» … — назва без типу
+  return '<b>' + name + '</b> ' + range(w.damage) + ' / ' + w.range;
+}
+function battleHtml(): string {
+  const soldierAp = makeSoldier('help', '').maxAp;
+  const k = ENEMY_KINDS;
+  return (
+    '<div class="help-cols hidden" id="help-battle" role="tabpanel">' +
+    '<div><h3>Керування</h3><ul>' +
+    '<li><b>Мишею</b>: клік по бійцю чи його картці в смузі загону — вибір (Q — наступний); клік по клітинці — шлях і ціна в AP, повторний клік — хід; клік по демону — меню пострілів із шансом; дії — плитки тулбара збоку, «Авто» — авто-бій, «Стоп» — далі вручну.</li>' +
+    '<li><b>Клавіші</b>: <b>1</b> швидкий · <b>2</b> прицільний · <b>3</b> черга · <b>O</b> дозор · <b>M</b> гель · <b>G</b> граната · <b>S</b> стимулятор · <b>R</b> дія ролі · <b>V</b> евакуація · <b>E</b> кінець ходу · <b>Esc</b> скасувати.</li>' +
+    '<li><b>Дотиком</b>: те саме тапом (тап — прев’ю, повторний тап — дія); розведіть два пальці або двічі тапніть — поле до ×' +
+    String(ZOOM_MAX).replace('.', ',') +
+    ', тягніть пальцем — зсув, «Усе поле» — назад; без збільшення палець на полі гортає сторінку.</li>' +
+    '</ul></div>' +
+    '<div><h3>Хід і вогонь</h3><ul>' +
+    '<li><b>AP</b>: у бійця ' +
+    soldierAp +
+    ' на хід, клітинка — ' +
+    MOVE_AP_PER_CELL +
+    '; «Гарт»: швидкий ' +
+    RIFLE.modes.snap.apCost +
+    ', прицільний ' +
+    RIFLE.modes.aimed.apCost +
+    ', черга ' +
+    RIFLE.modes.auto.apCost +
+    ' (' +
+    RIFLE.modes.auto.shots +
+    ' кулі); граната ' +
+    GRENADE_AP_COST +
+    ' (до ' +
+    GRENADE_RANGE +
+    ' клітинок), гель ' +
+    HEAL_AP_COST +
+    ', евакуація ' +
+    EVAC_AP_COST +
+    '. Відстань у межах дальності на шанс не впливає.</li>' +
+    '<li><b>Дозор</b> (O), ' +
+    OVERWATCH_AP_COST +
+    ' AP: у хід демонів боєць один раз стріляє (точність ' +
+    mult(OVERWATCH_ACC_PENALTY) +
+    ') у демона, що рушив у полі зору.</li>' +
+    '<li><b>Зброя</b> (шкода / дальність): ' +
+    WEAPON_IDS.map(weaponText).join(', ') +
+    '; «Шквал» — лише швидкий, «Голка» — прицільний, «Град» — черга з ' +
+    WEAPONS.mg.modes.auto.shots +
+    ' куль.</li>' +
+    '<li><b>Огляд</b> — ' +
+    VISION_RANGE +
+    ' клітинок; живий юніт, якого видно, закриває огляд і вогонь за собою.</li>' +
+    '</ul></div>' +
+    '<div><h3>Укриття</h3><ul>' +
+    '<li><b>Стіна</b> з боку стрільця — шанс по цілі ' +
+    mult(COVER_MULT.full) +
+    '; <b>низька перешкода</b> (ящики, відбійник, уламки: не пройти, огляду й вогню не закриває) — ' +
+    mult(COVER_MULT.half) +
+    '; відкрита з флангу чи впритул — ' +
+    mult(COVER_MULT.none) +
+    '. Граната й кігті укриття не знають.</li>' +
+    '<li><b>Щиток</b> на місці кола цілі ходу — найслабше укриття клітинки від видимих демонів; меню на ворогові — укриття цілі.</li>' +
+    '</ul></div>' +
+    '<div><h3>Вороги й результат</h3><ul>' +
+    // п21.5 (ADR-0179): «<Тип> <ім'я>» і бюст у меню на ворогові
+    '<li><b>Вороги</b> — з іменем («' +
+    k.demon.name +
+    ' ' +
+    ENEMY_NAMES.demon[0] +
+    '») і мальованим бюстом у меню на ворогові: демон; із загрози ' +
+    k.hound.fromThreat +
+    ' гончак (кігті впритул), з ' +
+    k.golem.fromThreat +
+    ' голем (броня ' +
+    k.golem.armor +
+    '), з ' +
+    k.eye.fromThreat +
+    ' око (промінь до ' +
+    k.eye.weapon.range +
+    ').</li>' +
+    // mission.ts: «Порятунок» — евакуйовано RESCUE_NEED = половину цивільних (без числа — «1 цивільних»)
+    '<li><b>Перемога</b> — знищено всіх ворогів (у «Якорі» — якір), у «Порятунку» — евакуйовано половину цивільних; премія і трофеї.</li>' +
+    // mission.ts missionOutcome: живих бійців на полі немає і ніхто з загону не евакуйований — поразка
+    '<li><b>Загін вибув</b> (живих бійців на полі немає і ніхто не евакуйований) — поразка, навіть якщо цивільних уже врятовано.</li>' +
+    '</ul></div>' +
     '</div>'
   );
 }
@@ -329,6 +431,14 @@ function cityHtml(): string {
     ' за бій). Знищено якір — перемога, навіть якщо демони лишились.</li>' +
     '</ul></div>' +
     '<div><h3>Райони</h3><ul>' +
+    // п24.6: рядок довіри районів — з «Основ» (гейт висоти 736 px), поруч із бонусом довіри
+    '<li><b>Довіра</b>: −' +
+    -TRUST_PROBE_LEFT_DETECTED +
+    ' / −' +
+    -TRUST_PROBE_LEFT_UNDETECTED +
+    ' за зонд, що відлетів без бою (виявлений / ні), +' +
+    TRUST_MISSION_WON +
+    ' за виграну місію; дотація — за довірою, на 0 район виходить.</li>' +
     '<li><b>Бонус довіри</b> (★ у «Районах») — від ' +
     TRUST_BONUS_MIN +
     ': Порт — ' +
@@ -367,6 +477,7 @@ export function createHelp(deps: HelpDeps): Help {
   // п22.7: перемикання вкладок — лише вигляд (стан гри не змінюється)
   const tabs: [string, string][] = [
     ['btn-help-tab-basics', 'help-basics'],
+    ['btn-help-tab-battle', 'help-battle'], // п24.6
     ['btn-help-tab-growth', 'help-growth'],
     ['btn-help-tab-city', 'help-city'], // п23.6
   ];

@@ -783,6 +783,14 @@ test('сценарій приймання ADR-0030: партія → місія 
     });
     expect(help.h, 'екран «Як грати» вищий за вікно на 1366×768').toBeLessThanOrEqual(help.win - 32);
     expect(help.page, 'сторінка з довідкою довша за вікно на 1366×768').toBeLessThanOrEqual(help.win);
+    // п24.6 (ADR-0205, ADR-0200 п. 16): вкладка «Бій» — у гейті висоти на 1366 × 768
+    await page.locator('#btn-help-tab-battle').click();
+    await expect(page.locator('#help-battle')).toContainText('Загін вибув');
+    const helpBattle = await page.evaluate(() => ({
+      h: Math.round(document.querySelector<HTMLElement>('#help-screen .help-box')!.getBoundingClientRect().height),
+      win: window.innerHeight,
+    }));
+    expect(helpBattle.h, 'вкладка «Бій» вища за вікно на 1366×768').toBeLessThanOrEqual(helpBattle.win - 32);
     await page.locator('#btn-help-close').click();
     // та сама перевірка довідки на 1024 × 768
     await page.setViewportSize({ width: 1024, height: 768 });
@@ -796,6 +804,14 @@ test('сценарій приймання ADR-0030: партія → місія 
     });
     expect(helpSmall.h, 'екран «Як грати» вищий за вікно на 1024×768').toBeLessThanOrEqual(helpSmall.win - 32);
     expect(helpSmall.page, 'сторінка з довідкою довша за вікно на 1024×768').toBeLessThanOrEqual(helpSmall.win);
+    // п24.6 (ADR-0205): вкладка «Бій» на 1024 × 768
+    await page.locator('#btn-help-tab-battle').click();
+    await expect(page.locator('#help-battle')).toContainText('Загін вибув');
+    const helpBattleSmall = await page.evaluate(() => ({
+      h: Math.round(document.querySelector<HTMLElement>('#help-screen .help-box')!.getBoundingClientRect().height),
+      win: window.innerHeight,
+    }));
+    expect(helpBattleSmall.h, 'вкладка «Бій» вища за вікно на 1024×768').toBeLessThanOrEqual(helpBattleSmall.win - 32);
     // п22.7 (ADR-0189, рішення власника «А. Вкладки»): вкладка «Розвиток» теж вміщується без прокрутки
     await page.locator('#btn-help-tab-growth').click();
     await expect(page.locator('#help-growth')).toContainText('Чемпіони');
