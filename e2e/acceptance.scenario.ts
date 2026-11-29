@@ -2512,6 +2512,9 @@ test.describe('п24.3: масштаб поля пальцем — 390 × 844', (
     test.setTimeout(AUTO_BATTLE_TIMEOUT_MS + 60_000);
     const errors = watchErrors(page);
     const mirror = new CoreMirror(SEED, PRESET);
+    // годинник Playwright (час іде як звичайно): подвійний тап — на паузі годинника, щоб пара тапів не розійшлась
+    // понад 300 мс на повільному раннері (CI: клік першого тапу перемальовує сторінку)
+    await page.clock.install();
     await page.goto('./');
     const helpClose = page.locator('#btn-help-close');
     if (await helpClose.isVisible()) await helpClose.tap();
@@ -2550,6 +2553,12 @@ test.describe('п24.3: масштаб поля пальцем — 390 × 844', (
     const fingerTap = async (p: { x: number; y: number }): Promise<void> => {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: touches([p]) });
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    const doubleTap = async (p: { x: number; y: number }): Promise<void> => {
+      await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 2000); // запас на затримку повільного раннера
+      await fingerTap(p);
+      await fingerTap(p);
+      await page.clock.resume();
     };
     const inField = (p: { x: number; y: number }): boolean =>
       p.x > box.x && p.x < box.x + box.width && p.y > box.y && p.y < box.y + box.height;
@@ -2591,8 +2600,7 @@ test.describe('п24.3: масштаб поля пальцем — 390 × 844', (
     const op = await point(option.cell);
     expect(inField(op), 'клітинка ходу в полі зору').toBe(true);
     // швидкий подвійний тап у клітинку зони ходу: перший тап — прев'ю шляху, другий — хід (не масштаб)
-    await fingerTap(op);
-    await fingerTap(op);
+    await doubleTap(op);
     mirror.move(soldier!, option);
     await expect(info, "подвійний тап у клітинку прев'ю — хід").toHaveText(/: рух\. AP \d+\/\d+\.$/);
     await expect(unit, 'AP після ходу — як у дзеркалі').toHaveAttribute('aria-label', unitLine(soldier!));
@@ -2616,12 +2624,10 @@ test.describe('п24.3: масштаб поля пальцем — 390 × 844', (
     expect(inField(await point(other!.pos)), 'вибраний карткою боєць — у полі зору').toBe(true);
 
     // подвійний тап без прев'ю (по своєму бійцю): ×2,5 → усе поле → ×2,5
-    await fingerTap(await point(other!.pos));
-    await fingerTap(await point(other!.pos));
+    await doubleTap(await point(other!.pos));
     await expect(fit, 'подвійний тап — усе поле').toBeHidden();
     expect((await view()).s).toBe(1);
-    await fingerTap(await point(other!.pos));
-    await fingerTap(await point(other!.pos));
+    await doubleTap(await point(other!.pos));
     await expect(fit, 'подвійний тап — ×2,5').toBeVisible();
     expect((await view()).s).toBe(2.5);
     await fit.tap();
@@ -2630,8 +2636,7 @@ test.describe('п24.3: масштаб поля пальцем — 390 × 844', (
     expect(await pageZoom(), 'браузер сторінку не масштабує').toBe(1);
     // подвійний тап поза зоною ходу (шлях дорожчий за AP): перший тап — червоне прев'ю, другий — масштаб (аудит PR #567)
     const far = await point(mirror.farOption(other!).cell);
-    await fingerTap(far);
-    await fingerTap(far);
+    await doubleTap(far);
     await expect(fit, 'подвійний тап поза зоною ходу — ×2,5').toBeVisible();
     await expect(info).toContainText('Не вистачає AP');
     await fit.tap();
