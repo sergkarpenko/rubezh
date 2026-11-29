@@ -65,6 +65,22 @@ describe('keepBattleInView', () => {
     expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'instant' });
   });
 
+  it('поле частково під липкою шапкою — прокрутка, панель під шапкою (аудит PR #566)', () => {
+    document.getElementById('topbar')!.style.position = 'sticky';
+    place('battle-panel', 100, 700);
+    place('battle', 200, 342); // верх поля 200 < шапка 255
+    keepBattleInView(window, true);
+    expect(scrollTo).toHaveBeenCalledWith({ top: 1225, behavior: 'instant' }); // 1380 + 100 − 255
+  });
+
+  it('прокручена сторінка, поле нижче за край вікна — прокрутка вниз до панелі (аудит PR #566)', () => {
+    Object.defineProperty(window, 'scrollY', { value: 500, configurable: true });
+    place('battle-panel', 600, 700);
+    place('battle', 700, 342);
+    keepBattleInView(window, true);
+    expect(scrollTo).toHaveBeenCalledWith({ top: 1100, behavior: 'instant' });
+  });
+
   it('кінець бою: заголовок «Геосцени» поза вікном — прокрутка до нього; видно — без прокрутки', () => {
     place('geo-head', -400, 40);
     keepBattleInView(window, false);

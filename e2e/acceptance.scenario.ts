@@ -273,8 +273,29 @@ async function expectPhoneBattle(page: Page, label: string, minField: number, po
     expect(m.fieldH, label + ': поле вище за вікно').toBeLessThanOrEqual(m.win);
     expect(m.tbH, label + ': плитки вищі за вікно').toBeLessThanOrEqual(m.win);
   }
-  // Т.130: ряд над полем; п24.2 (ADR-0201, «Б. Поле на всю висоту»): альбом від 700 px завширшки — стовпчик праворуч
-  await expectSquadStrip(page, label, !portrait && m.winW >= 700);
+  // Т.130: ряд над полем; п24.2 (ADR-0201, «Б. Поле на всю висоту»): альбом від 700 px і 2 : 1 — стовпчик праворуч
+  await expectSquadStrip(page, label, !portrait && m.winW >= 700 && m.winW >= 2 * m.win);
+  await expectBattleColumn(page, label);
+}
+
+// п24.2 (аудит PR #566): на вікні до 900 px у бою сітка #layout — одна колонка, фокусна зона на всю ширину,
+// картки загону всередині панелі бою, підказка #binfo не нульової ширини (сітка з неявним треком стискала їх до 0)
+async function expectBattleColumn(page: Page, label: string): Promise<void> {
+  const m = await page.evaluate(() => {
+    const panel = document.getElementById('battle-panel')!.getBoundingClientRect();
+    return {
+      cols: getComputedStyle(document.getElementById('layout')!).gridTemplateColumns.trim().split(/\s+/).length,
+      wide: window.innerWidth < 900,
+      info: document.getElementById('binfo')!.getBoundingClientRect().width,
+      out: [...document.querySelectorAll('#bsquad .sq-card')].filter((c) => {
+        const r = c.getBoundingClientRect();
+        return r.left < panel.left - 0.5 || r.right > panel.right + 0.5;
+      }).length,
+    };
+  });
+  if (m.wide) expect(m.cols, label + ': сітка бою не в одну колонку').toBe(1);
+  expect(m.info, label + ': підказка бою вужча за 100 px').toBeGreaterThanOrEqual(100);
+  expect(m.out, label + ': картки загону поза панеллю бою').toBe(0);
 }
 
 // Т.32: бій у межах вікна — поле, плитки дій, підказка і журнал видно без
@@ -2417,13 +2438,13 @@ for (const win of TOUCH_WINDOWS) {
         expect(a.hscroll, `${state}: прокрутка вбік`).toBe(false);
       };
       const helpClose = page.locator('#btn-help-close');
-      if (await helpClose.isVisible()) {
-        await check('«Як грати» першого запуску', '#help-screen');
-        await helpClose.tap();
-      }
+      await expect(helpClose, '«Як грати» першого запуску (свіжий контекст)').toBeVisible();
+      await check('«Як грати» першого запуску', '#help-screen');
+      await helpClose.tap();
       await check('стартовий екран', '#start-screen');
       await page.locator('#btn-start-new').tap();
-      await page.locator('#new-game-more').evaluate((d) => ((d as HTMLDetailsElement).open = true));
+      await page.locator('#new-game-more summary').tap(); // «Додатково» пальцем
+      await expect(page.locator('#new-game-more')).toHaveJSProperty('open', true);
       await check('«Нова партія»', '#new-game-dialog');
       await page.locator('#new-game-seed').fill(String(SEED));
       await page.locator(`input[name="new-game-preset"][value="${PRESET}"]`).check();
@@ -2471,6 +2492,7 @@ for (const win of TOUCH_WINDOWS) {
       expect(view.left, 'поле бою за лівим краєм').toBeGreaterThanOrEqual(0);
       expect(view.right, 'поле бою за правим краєм').toBeLessThanOrEqual(view.vw);
       await check('бій');
+      await expectBattleColumn(page, `${win.width} × ${win.height}`);
       expect(errors, 'помилки сторінки: ' + errors.join(' | ')).toEqual([]);
     });
   });
