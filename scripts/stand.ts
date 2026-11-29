@@ -5,9 +5,12 @@
 // Поза збіркою гри: `npx vite --port 4180` з кореня клону, сторінка
 //   http://localhost:4180/rubezh/scripts/stand.html?seed=1&density=0.08&fog=0
 // seed і density — аргументи `makeTestMap` (поле 20 × 20); fog — стовпчик, з якого клітинки в тумані (0 — без
-// туману). Готовність — `data-ready="1"` на `body`, невдале завантаження ассета — `data-error`; знімок — scripts/stand-shot.ts.
-import { drawNightTerrain, initMetroMap, initMetroTiles, isMetroTerrainReady } from '../src/render';
+// туману); district=west|north|east|south (п23.7, ADR-0198) — мапа району `districtMap` (seed — сід мапи) з тайлами
+// й підлогою району, низькими перешкодами й водою. Готовність — `data-ready="1"` на `body`, невдале завантаження ассета — `data-error`; знімок — scripts/stand-shot.ts.
+import { drawNightTerrain, initDistrictFloors, initDistrictTiles, initMetroMap, initMetroTiles, isMetroTerrainReady } from '../src/render';
 import { makeTestMap } from '../src/core/map';
+import { districtMap } from '../src/core/mission';
+import { REGION_IDS, type RegionId } from '../src/core/regions';
 import type { TerrainCell } from '../src/core/render-core';
 import { BCELL } from '../src/ui/grid';
 
@@ -16,16 +19,29 @@ const num = (k: string, d: number): number => {
   const v = Number(q.get(k));
   return q.has(k) && Number.isFinite(v) ? v : d;
 };
-const map = makeTestMap(num('seed', 1), 20, 20, num('density', 0.08));
+const dq = q.get('district');
+const district = REGION_IDS.find((r) => r === dq) as RegionId | undefined;
+const map = district !== undefined ? districtMap(district, num('seed', 1)) : makeTestMap(num('seed', 1), 20, 20, num('density', 0.08));
 const fog = num('fog', 0);
 const cells: TerrainCell[] = [];
 for (let y = 0; y < map.height; y++)
-  for (let x = 0; x < map.width; x++) cells.push({ x, y, blocked: map.blocked.has(x + ',' + y), visible: fog <= 0 || x < fog });
+  for (let x = 0; x < map.width; x++) {
+    const k = x + ',' + y;
+    const c: TerrainCell = { x, y, blocked: map.blocked.has(k), visible: fog <= 0 || x < fog };
+    if (map.low?.has(k) === true) c.low = true;
+    if (map.water?.has(k) === true) c.water = true;
+    cells.push(c);
+  }
 
 // ассет не завантажився — `data-error` з адресою на `body` замість безкінечного очікування
+let pending = 0;
 const load = (url: string, onLoad: (img: CanvasImageSource) => void): void => {
   const img = new Image();
-  img.onload = () => onLoad(img);
+  pending++;
+  img.onload = () => {
+    pending--;
+    onLoad(img);
+  };
   img.onerror = () => {
     document.body.dataset.error = url;
   };
@@ -33,15 +49,19 @@ const load = (url: string, onLoad: (img: CanvasImageSource) => void): void => {
 };
 initMetroMap(load);
 initMetroTiles(load);
+if (district !== undefined) {
+  initDistrictTiles(load);
+  initDistrictFloors(load);
+}
 
 const canvas = document.getElementById('stand') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
 const draw = (): void => {
-  if (!isMetroTerrainReady()) {
+  if (!isMetroTerrainReady() || pending > 0) {
     if (document.body.dataset.error === undefined) requestAnimationFrame(draw);
     return;
   }
-  drawNightTerrain(ctx, canvas.width, canvas.height, cells, BCELL);
+  drawNightTerrain(ctx, canvas.width, canvas.height, cells, BCELL, 1, district);
   document.body.dataset.ready = '1';
 };
 draw();

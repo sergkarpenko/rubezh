@@ -1,0 +1,35 @@
+{
+ "tiles": {
+  "west": [
+   {"name": "wall", "srcWH": [220, 231], "bbox": [0, 0, 48, 48], "opaque": 1.0, "greenMax": 0},
+   {"name": "low1", "srcWH": [140, 119], "bbox": [3, 10, 45, 46], "opaque": 0.509, "greenMax": 0},
+   {"name": "low2", "srcWH": [217, 224], "bbox": [3, 4, 44, 46], "opaque": 0.561, "greenMax": 0, "plinthCut": 40},
+   {"name": "low3", "srcWH": [217, 214], "bbox": [7, 4, 41, 46], "opaque": 0.472, "greenMax": 0, "plinthCut": 27},
+   {"name": "water", "srcWH": [218, 232], "bbox": [0, 0, 48, 48], "opaque": 1.0, "greenMax": -12}
+  ],
+  "north": [
+   {"name": "wall", "srcWH": [281, 325], "bbox": [0, 0, 48, 48], "opaque": 1.0, "greenMax": 0},
+   {"name": "low1", "srcWH": [222, 230], "bbox": [3, 4, 44, 46], "opaque": 0.342, "greenMax": 0},
+   {"name": "low2", "srcWH": [193, 217], "bbox": [5, 4, 42, 46], "opaque": 0.602, "greenMax": 0},
+   {"name": "low3", "srcWH": [217, 187], "bbox": [3, 10, 45, 46], "opaque": 0.656, "greenMax": 0}
+  ],
+  "east": [
+   {"name": "wall", "srcWH": [278, 280], "bbox": [0, 0, 48, 48], "opaque": 1.0, "greenMax": 0},
+   {"name": "low1", "srcWH": [264, 118], "bbox": [3, 27, 45, 46], "opaque": 0.299, "greenMax": 0},
+   {"name": "low2", "srcWH": [257, 143], "bbox": [3, 23, 45, 46], "opaque": 0.388, "greenMax": 0},
+   {"name": "low3", "srcWH": [244, 144], "bbox": [3, 21, 45, 46], "opaque": 0.337, "greenMax": 0}
+  ],
+  "south": [
+   {"name": "wall", "srcWH": [266, 273], "bbox": [0, 0, 48, 48], "opaque": 1.0, "greenMax": 0},
+   {"name": "low1", "srcWH": [219, 227], "bbox": [3, 12, 45, 46], "opaque": 0.477, "greenMax": 0, "plinthCut": 50},
+   {"name": "low2", "srcWH": [221, 234], "bbox": [3, 10, 45, 44], "opaque": 0.376, "greenMax": 0, "plinthCut": 50},
+   {"name": "low3", "srcWH": [217, 214], "bbox": [4, 14, 44, 44], "opaque": 0.388, "greenMax": 0, "plinthCut": 50}
+  ]
+ },
+ "floors": {
+  "west": {"srcMedian": 50.3, "scale": 0.834, "tint": [0.859, 1.0, 1.071], "bytes": 66468},
+  "north": {"srcMedian": 52.3, "scale": 0.803, "tint": [0.826, 1.0, 1.077], "bytes": 29056},
+  "east": {"srcMedian": 51.7, "scale": 0.813, "tint": [0.849, 1.0, 1.125], "bytes": 49374},
+  "south": {"srcMedian": 50.7, "scale": 0.829, "tint": [0.817, 1.0, 1.056], "bytes": 54352}
+ }
+}

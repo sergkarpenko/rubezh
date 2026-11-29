@@ -50,6 +50,11 @@ import {
   drawCoverShield,
   initLowCover,
   isLowCoverReady,
+  initDistrictTiles,
+  initDistrictFloors,
+  isDistrictTilesReady,
+  DISTRICT_ROW,
+  DISTRICT_WATER_COL,
   lowCoverCol,
   drawPathPreview,
   drawReachZone,
@@ -205,6 +210,8 @@ beforeEach(() => {
   initMetroMap(() => {}); // позафазна лінія «Мегаполіс»: фон і тайли — фолбек за замовчуванням
   initMetroTiles(() => {});
   initLowCover(() => {}); // п20.5: тайли низьких перешкод — фолбек (ящик кодом) за замовчуванням
+  initDistrictTiles(() => {}); // п23.7: тайли й підлоги районів — як до п23.7 за замовчуванням
+  initDistrictFloors(() => {});
   initGeoMap(() => {}); // позафазна лінія: карта світу і спрайт радара — фолбек за замовчуванням
   initGeoTower(() => {});
 });
@@ -1845,5 +1852,95 @@ describe("п20.5: щиток укриття в прев'ю ходу", () => {
     const s = seqCtx();
     drawCoverShield(s.ctx, 100, 100, 'full', 2);
     expect(calls(s.ops, 'moveTo')[0]).toEqual([100 - COVER_SHIELD_H * 0.8, 100 - COVER_SHIELD_H]);
+  });
+});
+
+// п23.7 (ADR-0198; рішення власника «Стіна + 3 низьких», «Картина підлоги на район»): тайли й підлоги районів.
+describe('п23.7: тайли й підлога району (assets/district-tiles.png, district-floor-*.webp)', () => {
+  const atlas = { width: 240, height: 192 } as unknown as CanvasImageSource;
+  const floors: Record<string, CanvasImageSource> = {};
+  const draws = (ops: Op[], img: unknown): unknown[][] =>
+    ops.flatMap((o) => ('m' in o && o.m === 'drawImage' && o.args[0] === img ? [o.args] : []));
+  const ready = (): void => {
+    initMetroMap((_url, onLoad) => onLoad({ width: 1024, height: 1024 } as unknown as CanvasImageSource));
+    initMetroTiles((_url, onLoad) => onLoad({ width: 192, height: 48 } as unknown as CanvasImageSource));
+    initDistrictTiles((_url, onLoad) => onLoad(atlas));
+    initDistrictFloors((url, onLoad) => {
+      floors[url] = { width: 1024, height: 1024, url } as unknown as CanvasImageSource;
+      onLoad(floors[url]);
+    });
+  };
+  const cells: TerrainCell[] = [
+    { x: 0, y: 0, blocked: true, visible: true },
+    { x: 2, y: 0, blocked: false, visible: true, low: true },
+    { x: 3, y: 1, blocked: false, visible: false, water: true },
+  ];
+
+  it('бій району: підлога — картина району, стіна — кол. 0 його ряду, низька — кол. 1 + вид, вода — тайл Порту', () => {
+    ready();
+    expect([DISTRICT_ROW, DISTRICT_WATER_COL]).toEqual([{ west: 0, north: 1, east: 2, south: 3 }, 4]); // порядок конвертера
+    expect(isDistrictTilesReady()).toBe(true);
+    for (const r of ['west', 'north', 'east', 'south'] as const) {
+      const s = seqCtx();
+      drawNightTerrain(s.ctx, 48 * 5, 48 * 5, cells, 48, 1, r);
+      const row = DISTRICT_ROW[r] * 48;
+      const own = draws(s.ops, atlas);
+      expect(own).toContainEqual([atlas, 0, row, 48, 48, 0, 0, 48, 48]);
+      expect(own).toContainEqual([atlas, (1 + lowCoverCol(2, 0)) * 48, row, 48, 48, 96, 0, 48, 48]);
+      expect(own).toContainEqual([atlas, 4 * 48, 0, 48, 48, 144, 48, 48, 48]);
+      expect(own).toHaveLength(3);
+      // підлога — перший drawImage, своя картина району (не metro-bg)
+      const first = s.ops.find((o) => 'm' in o && o.m === 'drawImage') as { args: unknown[] };
+      expect(Object.values(floors)).toContain(first.args[0]);
+      expect((first.args[0] as { url: string }).url).toContain(r);
+      expect(s.ops.some((o) => 'set' in o && o.set === 'fillStyle' && o.v === WATER_FILL)).toBe(false);
+    }
+  });
+
+  it('сусідні стіни району — чверті з ряду району (стик ADR-0127 зі зсувом ряду)', () => {
+    ready();
+    const s = seqCtx();
+    const walls: TerrainCell[] = [
+      { x: 1, y: 1, blocked: true, visible: true },
+      { x: 2, y: 1, blocked: true, visible: true },
+    ];
+    drawNightTerrain(s.ctx, 48 * 4, 48 * 3, walls, 48, 1, 'south');
+    const quads = draws(s.ops, atlas);
+    expect(quads).toHaveLength(8);
+    for (const q of quads) expect((q[2] as number) >= 144 && (q[2] as number) + (q[4] as number) <= 192).toBe(true);
+  });
+
+  it('підлога району без атласа — підлога району, тайли — чинні', () => {
+    ready();
+    initDistrictTiles(() => {});
+    const s = seqCtx();
+    drawNightTerrain(s.ctx, 48 * 5, 48 * 5, cells, 48, 1, 'north');
+    expect(draws(s.ops, atlas)).toEqual([]);
+    const first = s.ops.find((o) => 'm' in o && o.m === 'drawImage') as { args: unknown[] };
+    expect((first.args[0] as { url: string }).url).toContain('north');
+  });
+
+  it('без району (штурм, Брама) або без ассетів району — кадр як до п23.7', () => {
+    ready();
+    const a = seqCtx();
+    drawNightTerrain(a.ctx, 48 * 5, 48 * 5, cells, 48);
+    expect(draws(a.ops, atlas)).toEqual([]);
+    initDistrictTiles(() => {});
+    initDistrictFloors(() => {});
+    const b = seqCtx();
+    drawNightTerrain(b.ctx, 48 * 5, 48 * 5, cells, 48, 1, 'west');
+    expect(b.ops).toEqual(a.ops);
+  });
+
+  it('фолбек терену (без metro-bg): тайли району для низьких і води, у тумані — з прозорістю LOW_CRATE_FOG_ALPHA', () => {
+    ready();
+    initMetroMap(() => {});
+    const s = seqCtx();
+    drawNightTerrain(s.ctx, 48 * 5, 48 * 5, cells, 48, 1, 'east');
+    const own = draws(s.ops, atlas);
+    expect(own).toHaveLength(2); // стіна у фолбеку — два тони, як і раніше
+    const i = s.ops.findIndex((o) => 'm' in o && o.m === 'drawImage' && o.args[1] === 4 * 48);
+    const alpha = s.ops.slice(0, i).filter((o) => 'set' in o && o.set === 'globalAlpha');
+    expect(alpha[alpha.length - 1]).toEqual({ set: 'globalAlpha', v: LOW_CRATE_FOG_ALPHA });
   });
 });

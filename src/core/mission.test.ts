@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RIFLE, isBlocked, evacuate, makeUnit, type GameMap } from './combat';
 import { enemyName } from './enemies';
+import { regionOf } from './regions';
 import { advanceTime, createGeoGame, missionTargets, type GeoState, type Probe } from './geo';
 import {
   ALIEN_SPAWN,
@@ -95,6 +96,8 @@ describe('mission: структура', () => {
   it('розвідник: брифінг і 2 прибульці; солдати у зоні висадки з повними AP', () => {
     const m = createMission(mkGeo('uA'), 'uA');
     expect(m.briefing).toMatchObject({ probeId: 'uA', kind: 'розвідник', aliens: 2 });
+    // п23.7 (ADR-0198): район бойовища — район посадки зонда (вид тайлів і підлоги)
+    expect(m.briefing.region).toBe(regionOf(mkGeo('uA').probes[0].pos));
     const squad = m.state.units.filter((u) => u.side === 'player');
     expect(squad.length).toBe(3);
     expect(squad.every((u) => u.ap === 10)).toBe(true);

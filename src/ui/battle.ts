@@ -558,7 +558,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       })
     ).flat();
     const px = cv.clientWidth > 0 ? cv.width / cv.clientWidth : 1;
-    drawNightTerrain(ctx, cv.width, cv.height, cells, BCELL, px);
+    drawNightTerrain(ctx, cv.width, cv.height, cells, BCELL, px, mission.briefing.region); // п23.7: тайли району
 
     ctx.setLineDash([3, 3]);
     ctx.strokeStyle = 'rgba(110,168,255,0.5)';

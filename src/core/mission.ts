@@ -265,6 +265,8 @@ export interface MissionBriefing {
   op?: MissionOp;
   // п23.4 (ADR-0195): місія інциденту — probeId несе id інциденту, kind — 'збирач' (склад, премії зонда немає).
   incident?: IncidentType;
+  // п23.7 (ADR-0198): район бойовища (вид тайлів і підлоги); у штурмі й брамі — немає (мапа бази й Брами).
+  region?: RegionId;
   aliens: number; // прибульців на бойовищі
   minute: number; // хвилина геосцени на момент запуску
 }
@@ -294,8 +296,9 @@ function findTarget(geo: GeoState, probeId: string): Probe {
 export function createMission(geo: GeoState, probeId: string, opts: CreateMissionOptions = {}): Mission {
   const probe = findTarget(geo, probeId);
   const seed = missionSeed(geo, probeId);
-  const { state, aliens } = districtBattle(regionOf(probe.pos), seed, ALIENS_PER_KIND[probe.kind], opts);
-  return { briefing: { probeId: probe.id, kind: probe.kind, aliens, minute: geo.minute }, state };
+  const region = regionOf(probe.pos);
+  const { state, aliens } = districtBattle(region, seed, ALIENS_PER_KIND[probe.kind], opts);
+  return { briefing: { probeId: probe.id, kind: probe.kind, region, aliens, minute: geo.minute }, state };
 }
 
 // п23.4 (ADR-0192 п. 13, ADR-0195): ворогів у місії інциденту — як у збирача (кандидат), склад — за
@@ -398,7 +401,7 @@ export function createIncidentMission(
     };
     state.enemyZone = [{ ...ANCHOR_POS }]; // бот загону, поки ворога не видно, іде до якоря
   }
-  return { briefing: { probeId: inc.id, kind: 'збирач', incident: inc.type, aliens, minute: geo.minute }, state };
+  return { briefing: { probeId: inc.id, kind: 'збирач', incident: inc.type, region: inc.region, aliens, minute: geo.minute }, state };
 }
 
 // Спільне тіло місії зонда й інциденту: мапа району, загін у зоні висадки, склад і виводок.

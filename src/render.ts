@@ -96,6 +96,12 @@ import geoMapUrl from '../assets/geo-map.webp';
 import radarTowerUrl from '../assets/radar-tower.png';
 import geoIconsUrl from '../assets/geo-icons.png';
 import lowCoverUrl from '../assets/low-cover.png';
+import districtTilesUrl from '../assets/district-tiles.png';
+import floorWestUrl from '../assets/district-floor-west.webp';
+import floorNorthUrl from '../assets/district-floor-north.webp';
+import floorEastUrl from '../assets/district-floor-east.webp';
+import floorSouthUrl from '../assets/district-floor-south.webp';
+import type { RegionId } from './core/regions';
 
 const SELECT_RING = '#9adfff'; // П12.7: рамка вибору — гама ціану «Рубіжу» (ADR-0064)
 const PROBE_SOFT_ALPHA = 0.85;
@@ -417,6 +423,45 @@ export function isLowCoverReady(): boolean {
 }
 export function lowCoverCol(x: number, y: number): number {
   return cellHash(x, y) % LOW_COVER_KINDS;
+}
+
+// п23.7 (ADR-0198): тайли й підлоги районів з аркушів Gemini (конвертер scripts/assets/convert_districts_t243.py).
+// assets/district-tiles.png 240 × 192: ряд — район (DISTRICT_ROW), кол. 0 — стіна, 1–3 — низькі перешкоди
+// (вид — lowCoverCol, як low-cover.png), 4 — вода (лише ряд Порту). Підлога — district-floor-<район>.webp,
+// одна картина на район cover, як metro-bg. Бій без району (штурм, Брама) і незавантажені ассети — як до п23.7
+// (metro-bg, metro-tiles, low-cover, вода кодом). Ліниве завантаження — той самий патерн, що initMetroTiles.
+export const DISTRICT_ROW: Readonly<Record<RegionId, number>> = { west: 0, north: 1, east: 2, south: 3 };
+export const DISTRICT_LOW_COL0 = 1;
+export const DISTRICT_WATER_COL = 4;
+const DISTRICT_FLOOR_URL: Readonly<Record<RegionId, string>> = {
+  west: floorWestUrl,
+  north: floorNorthUrl,
+  east: floorEastUrl,
+  south: floorSouthUrl,
+};
+let districtTilesImg: CanvasImageSource | null = null;
+const districtFloorImg: Partial<Record<RegionId, CanvasImageSource>> = {};
+export function initDistrictTiles(load: LoadMetroAsset): void {
+  districtTilesImg = null;
+  load(districtTilesUrl, (img) => {
+    districtTilesImg = img;
+  });
+}
+export function initDistrictFloors(load: LoadMetroAsset): void {
+  for (const r of Object.keys(DISTRICT_FLOOR_URL) as RegionId[]) {
+    delete districtFloorImg[r];
+    load(DISTRICT_FLOOR_URL[r], (img) => {
+      districtFloorImg[r] = img;
+    });
+  }
+}
+export function isDistrictTilesReady(): boolean {
+  return districtTilesImg !== null;
+}
+// Атлас району для бою: null — тайли як до п23.7.
+function districtAtlas(district: RegionId | undefined): { img: CanvasImageSource; sy: number } | null {
+  if (district === undefined || districtTilesImg === null) return null;
+  return { img: districtTilesImg, sy: DISTRICT_ROW[district] * METRO_TILE };
 }
 
 // Прапорець готовності терену «Мегаполіс» (фолбек — !isMetroTerrainReady).
@@ -1063,7 +1108,13 @@ export function drawHangarSprite(ctx: CanvasRenderingContext2D, h: { cx: number;
 export const LOW_CRATE_FILL = '#2b3036';
 export const LOW_CRATE_EDGE = '#8a96a3';
 export const LOW_CRATE_FOG_ALPHA = 0.4;
-function drawLowCrates(ctx: CanvasRenderingContext2D, cells: readonly TerrainCell[], cell: number, dimFog = false): void {
+function drawLowCrates(
+  ctx: CanvasRenderingContext2D,
+  cells: readonly TerrainCell[],
+  cell: number,
+  dimFog = false,
+  district?: RegionId
+): void {
   if (!cells.some((c) => c.low === true)) return; // без низьких — потік операцій як до п20.2 (аудит PR #529)
   const inset = Math.round(cell * 0.18);
   const size = cell - 2 * inset;
@@ -1073,6 +1124,13 @@ function drawLowCrates(ctx: CanvasRenderingContext2D, cells: readonly TerrainCel
     if (c.low !== true) continue;
     ctx.globalAlpha = dimFog && !c.visible ? LOW_CRATE_FOG_ALPHA : 1;
     // п20.5: мальований тайл (клітинка 1:1, як стіна); туман накладе гілка терену поверх
+    // п23.7 (ADR-0198): у бою району — тайл району того самого виду
+    const da = districtAtlas(district);
+    if (da !== null) {
+      const sx = (DISTRICT_LOW_COL0 + lowCoverCol(c.x, c.y)) * METRO_TILE;
+      ctx.drawImage(da.img, sx, da.sy, METRO_TILE, METRO_TILE, c.x * cell, c.y * cell, cell, cell);
+      continue;
+    }
     if (lowCoverImg !== null) {
       ctx.drawImage(lowCoverImg, lowCoverCol(c.x, c.y) * METRO_TILE, 0, METRO_TILE, METRO_TILE, c.x * cell, c.y * cell, cell, cell);
       continue;
@@ -1098,8 +1156,21 @@ function drawLowCrates(ctx: CanvasRenderingContext2D, cells: readonly TerrainCel
 // Без води — потік операцій канви як до п23.3.
 export const WATER_FILL = '#10293a';
 export const WATER_WAVE = '#3a9fc0';
-function drawWater(ctx: CanvasRenderingContext2D, cells: readonly TerrainCell[], cell: number, dimFog = false): void {
+function drawWater(ctx: CanvasRenderingContext2D, cells: readonly TerrainCell[], cell: number, dimFog = false, district?: RegionId): void {
   if (!cells.some((c) => c.water === true)) return;
+  // п23.7 (ADR-0198): у бою району — мальований тайл води (ряд Порту атласа районів)
+  if (district !== undefined && districtTilesImg !== null) {
+    const img = districtTilesImg;
+    ctx.save();
+    for (const c of cells) {
+      if (c.water !== true) continue;
+      ctx.globalAlpha = dimFog && !c.visible ? LOW_CRATE_FOG_ALPHA : 1;
+      const sx = DISTRICT_WATER_COL * METRO_TILE;
+      ctx.drawImage(img, sx, DISTRICT_ROW.west * METRO_TILE, METRO_TILE, METRO_TILE, c.x * cell, c.y * cell, cell, cell);
+    }
+    ctx.restore();
+    return;
+  }
   ctx.save();
   ctx.lineWidth = Math.max(1, Math.round(cell / 24));
   ctx.strokeStyle = WATER_WAVE;
@@ -1128,7 +1199,8 @@ export function drawNightTerrain(
   h: number,
   cells: readonly TerrainCell[],
   cell: number,
-  px = 1 // Т.119: px buffer'а на CSS px — штрих і межа туману тримають товщину в CSS px
+  px = 1, // Т.119: px buffer'а на CSS px — штрих і межа туману тримають товщину в CSS px
+  district?: RegionId // п23.7 (ADR-0198): район бойовища — тайли й підлога району; без нього — як до п23.7
 ): void {
   // фон на весь buffer (при трясці translate оголює край — колір збігається з CSS-тлом)
   ctx.fillStyle = NIGHT_BG;
@@ -1138,28 +1210,33 @@ export function drawNightTerrain(
   if (metroBgImg !== null && metroTilesImg !== null) {
     // цілісна картина підлоги: cover на весь buffer, центр — у центрі канви
     // (квадратний ассет у квадратну канву 960×960 — рівномірний масштаб)
-    const { w: iw, h: ih } = imgSize(metroBgImg);
+    const floor = (district !== undefined ? districtFloorImg[district] : undefined) ?? metroBgImg;
+    const { w: iw, h: ih } = imgSize(floor);
     const scale = Math.max(w / iw, h / ih);
     const dw = iw * scale;
     const dh = ih * scale;
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(metroBgImg, Math.round((w - dw) / 2), Math.round((h - dh) / 2), Math.round(dw), Math.round(dh));
+    ctx.drawImage(floor, Math.round((w - dw) / 2), Math.round((h - dh) / 2), Math.round(dw), Math.round(dh));
     // об'єкти поверх підлоги: піксель-арт атлас — nearest-neighbor, 1:1
     ctx.imageSmoothingEnabled = false;
     // стіни — на blocked-клітинках (за мапою рельєфу); Т.146 (ADR-0127): сусідні стіни — одна
     // маса з чвертей того самого тайла (wallQuads), одиночна — тайл цілком, як раніше
     const walls = new Set(cells.filter((c) => c.blocked).map((c) => c.x + ',' + c.y));
     const isWall = (x: number, y: number): boolean => walls.has(x + ',' + y);
+    // п23.7 (ADR-0198): у бою району — стіна району (кол. 0 його ряду), стик чвертями — той самий
+    const da = districtAtlas(district);
+    const wallImg = da?.img ?? metroTilesImg;
     const wx = METRO_WALL_COL * METRO_TILE;
+    const wy = da?.sy ?? 0;
     for (const c of cells) {
       if (!c.blocked) continue;
       const quads = wallQuads(isWall, c.x, c.y, METRO_TILE);
       if (quads === null) {
-        ctx.drawImage(metroTilesImg, wx, 0, METRO_TILE, METRO_TILE, c.x * cell, c.y * cell, cell, cell);
+        ctx.drawImage(wallImg, wx, wy, METRO_TILE, METRO_TILE, c.x * cell, c.y * cell, cell, cell);
         continue;
       }
       for (const q of quads) {
-        ctx.drawImage(metroTilesImg, wx + q.sx, q.sy, q.sw, q.sh, (c.x + q.dx) * cell, (c.y + q.dy) * cell, cell / 2, cell / 2);
+        ctx.drawImage(wallImg, wx + q.sx, wy + q.sy, q.sw, q.sh, (c.x + q.dx) * cell, (c.y + q.dy) * cell, cell / 2, cell / 2);
       }
     }
     // декори — рідкий детермінований розклад на відкритих (без RNG); п20.2: не під ящиком
@@ -1169,8 +1246,8 @@ export function drawNightTerrain(
       if (dcol === null) continue;
       ctx.drawImage(metroTilesImg, dcol * METRO_TILE, 0, METRO_TILE, METRO_TILE, c.x * cell, c.y * cell, cell, cell);
     }
-    drawWater(ctx, cells, cell);
-    drawLowCrates(ctx, cells, cell);
+    drawWater(ctx, cells, cell, false, district);
+    drawLowCrates(ctx, cells, cell, false, district);
     // Т.44: знебарвлення клітинок туману — до приглушення; режим накладання
     // повертає restore
     ctx.save();
@@ -1210,8 +1287,8 @@ export function drawNightTerrain(
       ctx.fillStyle = terrainShade(c.x, c.y, c.blocked, c.visible);
       ctx.fillRect(c.x * cell, c.y * cell, cell - 1, cell - 1);
     }
-    drawWater(ctx, cells, cell, true);
-    drawLowCrates(ctx, cells, cell, true);
+    drawWater(ctx, cells, cell, true, district);
+    drawLowCrates(ctx, cells, cell, true, district);
     // тонка сітка: 1px у проміжках між клітинками (стовпці і рядки)
     ctx.fillStyle = GRID_COLOR;
     const cols = Math.floor(w / cell);
