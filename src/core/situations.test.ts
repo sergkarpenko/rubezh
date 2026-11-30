@@ -6,6 +6,7 @@ import {
   BALCONY_VISION,
   RIFLE,
   VISION_RANGE,
+  barrelChainZone,
   calculateHitChance,
   coverOf,
   createGame,
@@ -13,6 +14,7 @@ import {
   getUnit,
   hasTerrainLine,
   inView,
+  inViewRange,
   isImpassable,
   makeUnit,
   moveUnit,
@@ -41,12 +43,14 @@ import {
   BALCONIES,
   BARRELS,
   DARK_VISION,
+  FLANK_COVER_PRESETS,
   LANTERNS,
   REINFORCE_WARN_AFTER,
   SQUAD_SPAWN,
   createIncidentMission,
   createMission,
   districtMap,
+  flankCoverFor,
   makeSoldier,
   missionSeed,
   reachable,
@@ -195,6 +199,24 @@ describe('п26.4: висадка за сідом (missionLanding, EARS 6)', () =
     }
     expect(seen).toBeGreaterThan(10);
   });
+
+  it('п26.6 (252 (д)): засідка в «Нетрях» — засідник не на освітленій клітинці, яку видно з зони загону (ліхтарі — огляд до 12)', () => {
+    let seen = 0;
+    for (let s = 1; s <= 160 && seen < 12; s++) {
+      const { m, seed } = probeMission('south', s, 30);
+      if (!missionLanding(seed).ambush) continue;
+      const amb = m.state.units.filter((u) => u.ambush);
+      if (amb.length === 0) continue;
+      seen++;
+      expect(m.state.map.vision).toBe(DARK_VISION);
+      for (const a of amb)
+        for (const z of m.state.evacZone ?? [])
+          expect(inViewRange(m.state, z, DARK_VISION, a.pos) && hasTerrainLine(m.state, z, a.pos)).toBe(false);
+      // освітлені клітинки на мапі є — правило ліхтарів (огляд до 12) справді в грі
+      expect([...(m.state.map.lit ?? [])].length).toBeGreaterThan(0);
+    }
+    expect(seen).toBeGreaterThanOrEqual(5);
+  }, 30_000);
 
   it('засідник до контакту тримає дозор на місці, контакт знімає позначку', () => {
     const a = makeEnemy('demon', 'a1', 0, { x: 10, y: 10 });
@@ -427,6 +449,33 @@ describe('п26.4: особливості мап районів (EARS 7)', () => 
   });
 });
 
+describe('п26.6 (ADR-0218): фланг ворога за пресетом — місія зонда й інцидент', () => {
+  it('flankCoverFor: «легкий» і «норма» — так, «складний» і без пресету — ні; поле стану бою — за пресетом', () => {
+    expect(FLANK_COVER_PRESETS).toEqual(['легкий', 'норма']);
+    expect([flankCoverFor('легкий'), flankCoverFor('норма'), flankCoverFor('складний'), flankCoverFor()]).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+    for (const [preset, want] of [
+      ['норма', true],
+      ['складний', undefined],
+      [undefined, undefined],
+    ] as const) {
+      const g = geoWith('west', 3);
+      const squad = [makeSoldier('s1', 'Іван'), makeSoldier('s2', 'Олена'), makeSoldier('s3', 'Тарас')];
+      expect(createMission(g, 'probe3', { squad, ...(preset ? { preset } : {}) }).state.flankCover).toBe(want);
+      const incidents: IncidentsState = {
+        list: [{ id: 'incident3', type: 'якір', region: 'west', pos: { x: 0, y: 0 }, spawnedAt: 0, expiresAt: 720 }],
+        nextId: 4,
+        day: 1,
+      };
+      expect(createIncidentMission(g, incidents, 'incident3', { ...(preset ? { preset } : {}) }).state.flankCover).toBe(want);
+    }
+  });
+});
+
 describe('п26.4: бочки «Промзони» — постріл, граната, ланцюг (EARS 7)', () => {
   const barrels = (cells: string[]): GameMap => field({ barrels: new Set(cells), low: new Set(cells) });
 
@@ -495,6 +544,30 @@ describe('п26.4: бочки «Промзони» — постріл, грана
     const st3 = open(barrels(['10,5']), u3, 'alien', always(0));
     aiStep(st3);
     expect(st3.log.some((e) => e.type === 'barrel_shot')).toBe(false);
+  });
+
+  it('п26.6 (252 (д)): ШІ не стріляє по бочці, коли ланцюг дістане свого (свій — у хресті другої бочки)', () => {
+    const units = (): Unit[] => [
+      soldier('s1', { x: 10, y: 4 }),
+      soldier('s2', { x: 10, y: 6 }),
+      makeEnemy('demon', 'a1', 0, { x: 4, y: 5 }),
+      makeEnemy('demon', 'a2', 1, { x: 12, y: 5 }),
+    ];
+    const st = open(barrels(['10,5', '11,5']), units(), 'alien', always(0));
+    expect(barrelChainZone(st.map, { x: 10, y: 5 }).map(k)).toContain('12,5');
+    aiStep(st);
+    expect(st.log.some((e) => e.type === 'barrel_shot')).toBe(false);
+    // без другої бочки свій поза хрестом — ШІ стріляє, як до п26.6
+    const st2 = open(barrels(['10,5']), units(), 'alien', always(0));
+    aiStep(st2);
+    expect(st2.log.some((e) => e.type === 'barrel_shot')).toBe(true);
+  });
+
+  it("п26.6: barrelChainZone — об'єднання хрестів бочок ланцюга без повторів; не бочка — порожньо", () => {
+    const map = barrels(['10,5', '11,5', '15,15']);
+    const zone = barrelChainZone(map, { x: 10, y: 5 }).map(k).sort();
+    expect(zone).toEqual(['10,4', '10,5', '10,6', '11,4', '11,5', '11,6', '12,5', '9,5'].sort());
+    expect(barrelChainZone(map, { x: 3, y: 3 })).toEqual([]);
   });
 });
 

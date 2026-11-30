@@ -36,10 +36,10 @@
 
 import {
   OVERWATCH_AP_COST,
+  barrelChainZone,
   calculateHitChance,
   coverOf,
   distance,
-  grenadeZone,
   hasLineOfSight,
   inView,
   moveUnit,
@@ -55,6 +55,7 @@ import {
 } from './combat';
 import { findPath, visibleEnemies } from './map';
 import {
+  COVER_SCORE,
   bestPathToNeighbors,
   bestShootMode,
   better,
@@ -119,7 +120,7 @@ function barrelStep(state: GameState, u: Unit, enemies: Unit[]): boolean {
     const [x, y] = b.split(',').map(Number);
     const pos = { x, y };
     if (distance(u.pos, pos) > u.weapon.range || !inView(state, u, pos) || !hasLineOfSight(state, u.pos, pos, u.side)) continue;
-    const zone = grenadeZone(pos);
+    const zone = barrelChainZone(state.map, pos); // п26.6 (252 (д)): з ланцюгом — свої в хресті другої бочки теж
     const inZone = (p: Vec2): boolean => zone.some((c) => c.x === p.x && c.y === p.y);
     if (state.units.some((a) => a.alive && a.side === u.side && inZone(a.pos))) continue;
     const foes = enemies.filter((e) => inZone(e.pos)).length;
@@ -242,7 +243,8 @@ function safeApproach(
 
 // Фланг (ADR-0213 п. 10): досяжна з запасом AP на найдешевший постріл клітинка (в обхід зони дозору),
 // з якої ціль у дальності, на лінії вогню і без укриття; найкраща — з кращим власним укриттям, далі —
-// коротший шлях. Лише раз за півхід; ціль і так без укриття від клітинки юніта — null.
+// коротший шлях. Лише раз за півхід; ціль і так без укриття від клітинки юніта — null. п26.6 (ADR-0218):
+// з `state.flankCover` («легкий» і «норма») клітинка без власного укриття від видимих бійців — не фланг.
 function flankStep(
   state: GameState,
   u: Unit,
@@ -262,6 +264,7 @@ function flankStep(
   for (const r of reachable(state, u.pos, u.ap - cheapestShotAp(u.weapon), zone ?? undefined)) {
     if ((keep && !keep(r.pos)) || !exposed(r.pos)) continue;
     const k = [coverRank(state, u, r.pos, enemies), -r.path.length];
+    if (state.flankCover && k[0] === COVER_SCORE.none) continue; // п26.6 (ADR-0218): лише з власного укриття
     if (best === null || better(k, bestKey)) {
       best = r;
       bestKey = k;

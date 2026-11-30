@@ -2007,6 +2007,33 @@ describe('п26.5: особливості мапи, темрява, значки 
     expect(fills(s.ops, '#ffb347').length).toBeGreaterThan(0);
   });
 
+  it('п26.6 (аудит Vibe PR #585): фолбек терену — балкон, ліхтар і його світло в тумані з прозорістю LOW_CRATE_FOG_ALPHA', () => {
+    ready();
+    initMetroMap(() => {});
+    const fog: TerrainCell[] = [
+      { x: 2, y: 0, blocked: false, visible: false, feature: 'balcony' },
+      { x: 3, y: 0, blocked: false, visible: false, feature: 'lamp' },
+      { x: 1, y: 0, blocked: false, visible: true, feature: 'lamp' },
+    ];
+    const s = seqCtx();
+    drawNightTerrain(s.ctx, 48 * 5, 48, fog, 48, 1, 'east');
+    // перед кожним тайлом особливості — прозорість за видимістю клітинки
+    const alphaBefore = (x: number): unknown => {
+      const i = s.ops.findIndex((o) => 'm' in o && o.m === 'drawImage' && o.args[0] === atlas && o.args[5] === x * 48);
+      const set = s.ops.slice(0, i).filter((o) => 'set' in o && o.set === 'globalAlpha');
+      return set[set.length - 1];
+    };
+    expect(alphaBefore(2)).toEqual({ set: 'globalAlpha', v: LOW_CRATE_FOG_ALPHA });
+    expect(alphaBefore(3)).toEqual({ set: 'globalAlpha', v: LOW_CRATE_FOG_ALPHA });
+    expect(alphaBefore(1)).toEqual({ set: 'globalAlpha', v: 1 });
+    // з картиною — без зміни прозорості (туман накладається зверху, як до п26.6)
+    ready();
+    const p = seqCtx();
+    drawNightTerrain(p.ctx, 48 * 5, 48, fog, 48, 1, 'east');
+    const i = p.ops.findIndex((o) => 'm' in o && o.m === 'drawImage' && o.args[0] === atlas);
+    expect(p.ops.slice(0, i).some((o) => 'set' in o && o.set === 'globalAlpha' && o.v === LOW_CRATE_FOG_ALPHA)).toBe(false);
+  });
+
   it('темрява: «Нетрі» (dark) — клітинки туману ще й DARK_FOG; без dark — кадр як до п26.5', () => {
     ready();
     const plain: TerrainCell[] = [

@@ -60,6 +60,7 @@ import { regionOf, type RegionId } from './regions';
 import type { IncidentsState, IncidentType } from './incidents';
 import { districtRelief, zoneCells } from './district-map';
 import { AMBUSH_CHANCE, AMBUSH_MAX, MISSION_CORNERS, missionLanding, mirrorZone, type Landing } from './landing';
+import type { DifficultyPreset } from './campaign';
 
 // п26.4: висадка за сідом — модуль landing.ts (його підміняють UI-тести сторінки, main.ui.test.ts)
 export { AMBUSH_CHANCE, AMBUSH_MAX, MISSION_CORNERS, missionLanding, mirrorZone, type Landing };
@@ -432,6 +433,15 @@ export interface CreateMissionOptions {
   // п18.3 (ADR-0153 п. 14): загроза кампанії — склад ворогів; без поля — 0 (лише демони).
   // Виклики застосунку, бота, дзеркала e2e і probe передають campaign.threat.
   threat?: number;
+  // п26.6 (ADR-0218): пресет партії — фланг ворога (flankCoverFor); без поля — як до п26.6 («складний»).
+  preset?: DifficultyPreset;
+}
+
+// п26.6 (ADR-0218; ADR-0213 п. 21, рішення власника — п. 1 ADR-0218): на «легкому» й «нормі» ворог обходить
+// з флангу лише на клітинку з власним укриттям від бійців (GameState.flankCover); «складний» — фланг п26.2.
+export const FLANK_COVER_PRESETS: readonly DifficultyPreset[] = ['легкий', 'норма'];
+export function flankCoverFor(preset?: DifficultyPreset): boolean {
+  return preset !== undefined && FLANK_COVER_PRESETS.includes(preset);
 }
 
 // Пошук цілі місії з валідацією: лише приземлений виявлений НЛО.
@@ -598,6 +608,7 @@ function districtBattle(
     evacZone: toSquad(squadZone(squad.length)), // п22.4: зона — за розміром загону
     roles: opts.roles,
     cover: true, // п20.2 (ADR-0165 п. 10): укриття в шансі — бої місій
+    ...(flankCoverFor(opts.preset) ? { flankCover: true } : {}), // п26.6 (ADR-0218)
     ...(landing ? { enemyZone: toEnemy(ALIEN_SPAWN) } : {}),
   });
   if (landing) {

@@ -3912,7 +3912,9 @@ describePage('Т.218: сценарій для перевірки зі старт
     (document.querySelector('[data-scenario="gate"]') as HTMLButtonElement).click();
     expect($('scenario-dialog').classList.contains('hidden')).toBe(true);
     expect($('start-screen').classList.contains('hidden')).toBe(true);
-    expect($('journal').textContent).toContain('Сценарій «Перед Брамою» (сід 7, складність «норма», доба 30)');
+    // п26.6 (ADR-0218): тести сторінки підміняють missionLanding класичними кутами (vi.mock('./core/landing')) — партія
+    // сценарію тут інша, ніж у грі: доба 31 (у грі й у src/core/scenarios.test.ts — 30-та, як в описі)
+    expect($('journal').textContent).toContain('Сценарій «Перед Брамою» (сід 7, складність «норма», доба 31)');
     expect(document.body.textContent).toContain('Атакувати Браму Розриву');
     btn('btn-menu').click();
     btn('btn-menu-exit').click();

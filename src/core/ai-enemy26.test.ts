@@ -213,6 +213,32 @@ describe('EARS 2: фланг — демон і око; голем — як до 
     });
   }
 
+  // п26.6 (ADR-0218): «легкий» і «норма» — фланг лише на клітинку з власним укриттям від бійців
+  it('flankCover: на відкритій мапі клітинки флангу без власного укриття — постріл з місця; з укриттям — фланг', () => {
+    const open = game(mapOf([], [{ x: 6, y: 7 }]), [soldier('s1', T), makeEnemy('demon', 'a1', 0, { x: 11, y: 1 })]);
+    open.flankCover = true;
+    aiStep(open);
+    expect(moves(open, 'a1')).toBe(0);
+    expect(shots(open, 'a1')).toBeGreaterThan(0);
+    // низька перешкода (9, 3) дає клітинці (9, 2) пів-укриття від бійця — фланг туди
+    const sheltered = game(
+      mapOf(
+        [],
+        [
+          { x: 6, y: 7 },
+          { x: 9, y: 3 },
+        ]
+      ),
+      [soldier('s1', T), makeEnemy('demon', 'a1', 0, { x: 11, y: 1 })]
+    );
+    sheltered.flankCover = true;
+    aiStep(sheltered);
+    const me = unit(sheltered, 'a1');
+    expect(me.pos).toEqual({ x: 9, y: 2 });
+    expect(coverOf(sheltered.map, me.pos, T)).toBe('half');
+    expect(coverOf(sheltered.map, T, me.pos)).toBe('none');
+  });
+
   it('голем і бій без `cover` — постріл з місця по цілі в укритті', () => {
     for (const st of [setup('golem'), setup('demon', false)]) {
       aiStep(st);

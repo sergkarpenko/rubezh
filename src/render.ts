@@ -1274,12 +1274,22 @@ function drawFeatureTile(
     ctx.fill();
   }
 }
-function drawFeatures(ctx: CanvasRenderingContext2D, cells: readonly TerrainCell[], cell: number, district?: RegionId): void {
+// п26.6 (аудит Vibe PR #585): у фолбеку (dimFog) туман «запечено» в заливку — балкон, ліхтар і світло ліхтаря
+// в тумані — з прозорістю LOW_CRATE_FOG_ALPHA, як ящик і бочка; з картиною — до накладання туману, як було.
+function drawFeatures(
+  ctx: CanvasRenderingContext2D,
+  cells: readonly TerrainCell[],
+  cell: number,
+  district?: RegionId,
+  dimFog = false
+): void {
   if (!cells.some((c) => c.feature === 'balcony' || c.feature === 'lamp')) return; // без особливостей — канва як до п26.5
   const da = districtAtlas(district);
+  const alpha = (c: TerrainCell): number => (dimFog && !c.visible ? LOW_CRATE_FOG_ALPHA : 1);
   ctx.save();
   for (const c of cells) {
     if (c.feature !== 'lamp') continue;
+    if (dimFog) ctx.globalAlpha = alpha(c);
     ctx.fillStyle = LAMP_GLOW;
     for (const r of [1.6, 1.1, 0.6]) {
       ctx.beginPath();
@@ -1287,7 +1297,11 @@ function drawFeatures(ctx: CanvasRenderingContext2D, cells: readonly TerrainCell
       ctx.fill();
     }
   }
-  for (const c of cells) if (c.feature === 'balcony' || c.feature === 'lamp') drawFeatureTile(ctx, c, cell, da);
+  for (const c of cells)
+    if (c.feature === 'balcony' || c.feature === 'lamp') {
+      if (dimFog) ctx.globalAlpha = alpha(c);
+      drawFeatureTile(ctx, c, cell, da);
+    }
   ctx.restore();
 }
 
@@ -1429,7 +1443,7 @@ export function drawNightTerrain(
       ctx.fillStyle = terrainShade(c.x, c.y, c.blocked, c.visible);
       ctx.fillRect(c.x * cell, c.y * cell, cell - 1, cell - 1);
     }
-    drawFeatures(ctx, cells, cell, district);
+    drawFeatures(ctx, cells, cell, district, true);
     drawWater(ctx, cells, cell, true, district);
     drawLowCrates(ctx, cells, cell, true, district);
     // тонка сітка: 1px у проміжках між клітинками (стовпці і рядки)

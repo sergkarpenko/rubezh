@@ -19,7 +19,7 @@
 // через добу (1440 хв).
 
 import { RIFLE, createGame, makeUnit, mulberry32, type Unit, type UnitItems, type UnitRole, type Vec2 } from './combat';
-import { connectedMap, extraEnemies, placeSquad, squadZone, textSeed, type Mission } from './mission';
+import { connectedMap, extraEnemies, flankCoverFor, placeSquad, squadZone, textSeed, type Mission } from './mission';
 import { ASSAULT_BROOD, applyBroods, broodOfRule } from './broods';
 import { ENEMY_MIX_SALT, ENEMY_ORDER, enemyMix, kindsForThreat, makeEnemies, type EnemyKind } from './enemies';
 import { campaignScore } from './campaign';
@@ -106,6 +106,7 @@ export function createAssault(party: Party, opts: CampaignBattleOptions): Missio
     enemyZone: layout.entry, // зона ворогів — шахта; п25.6 (ADR-0212): бот загону в штурмі до неї не йде — дозор на місці (homeZone)
     homeZone: layout.squad.slice(0, opts.squad.length), // зона загону: рамки поля; патруль ворогів — до живих захисників (alienPatrol)
     cover: true, // п20.2 (ADR-0165 п. 10)
+    flankCover: flankCoverFor(party.campaign.preset), // п26.6 (ADR-0218)
   });
   return { briefing: { probeId: 'база', kind: 'збирач', aliens: aliens.length, minute: party.geo.minute, op: 'штурм' }, state };
 }
@@ -172,6 +173,7 @@ export function createGateMission(party: Party, opts: CampaignBattleOptions): Mi
     evacZone: squadZone(opts.squad.length), // п22.4: зона — за розміром загону
     enemyZone: GATE_SPAWN,
     cover: true, // п20.2 (ADR-0165 п. 10)
+    flankCover: flankCoverFor(party.campaign.preset), // п26.6 (ADR-0218)
   });
   return { briefing: { probeId: 'брама', kind: 'збирач', aliens: aliens.length, minute: party.geo.minute, op: 'брама' }, state };
 }

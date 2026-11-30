@@ -119,6 +119,19 @@ function expectNamesBySeed(aliens: readonly Unit[], seed: number): void {
 }
 
 describe('п18.4: бій штурму (createAssault)', () => {
+  it('п26.6 (ADR-0218): фланг ворога за пресетом партії — «легкий» і «норма» лише з укриття, «складний» — як п26.2', () => {
+    for (const [preset, want] of [
+      ['легкий', true],
+      ['норма', true],
+      ['складний', undefined],
+    ] as const) {
+      const p = createParty(42, preset);
+      atThreat(p, 60);
+      tick(p);
+      expect(createAssault(p, { squad: squadOf(p) }).state.flankCover).toBe(want);
+    }
+  });
+
   it('без штурму — відмова; 4 вороги за загрозою на вході з шахти (п25.5), загін — у зоні бази, без евакуації, без турелей до «Ключа брами»', () => {
     const p = createParty(42);
     expect(() => createAssault(p, { squad: squadOf(p) })).toThrow('Штурму бази зараз немає');

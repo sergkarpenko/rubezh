@@ -1003,7 +1003,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
 
   function launch(probeId: string): void {
     start(
-      (party, opts) => createMission(party.geo, probeId, { ...opts, threat: party.campaign.threat }), // п18.3: склад за загрозою
+      (party, opts) => createMission(party.geo, probeId, { ...opts, threat: party.campaign.threat, preset: party.campaign.preset }), // п18.3: склад за загрозою; п26.6: фланг за пресетом
       '▶ Місія: загін висаджено біля зонду Розриву ' + probeNo(probeId) // Т.218: «№N» (аудит PR #536)
     );
   }
@@ -1023,7 +1023,12 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       return;
     }
     start(
-      (party, opts) => createIncidentMission(party.geo, party.campaign.incidents, incidentId, { ...opts, threat: party.campaign.threat }),
+      (party, opts) =>
+        createIncidentMission(party.geo, party.campaign.incidents, incidentId, {
+          ...opts,
+          threat: party.campaign.threat,
+          preset: party.campaign.preset,
+        }),
       '▶ Місія: загін висаджено на інцидент у районі «' + REGION_NAMES[inc.region] + '» — ' + INCIDENT_WORD[inc.type]
     );
   }

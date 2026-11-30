@@ -18,6 +18,7 @@ import {
   STIM_AP_BONUS,
   type Weapon,
 } from '../core/combat';
+import { PATROL_QUIET_TURNS } from '../core/ai-bot';
 import { createIcon, type IconName } from './icons';
 
 // Ідентифікатори дій тулбара — чинні дії бою (src/ui/battle.ts + input/
@@ -127,7 +128,10 @@ export const TOOLBAR_ACTIONS: readonly ToolbarAction[] = [
     id: 'position',
     btnId: 'btn-position',
     label: 'Позиція',
-    hint: '«Авто» тримає позицію: без ворога — дозор на місці, з ворогом — укриття з AP на дозор; у штурмі увімкнено зі старту · клавіша P',
+    hint:
+      '«Авто» тримає позицію: без ворога — дозор на місці (у місії після ' +
+      PATROL_QUIET_TURNS +
+      ' тихих ходів — патруль), з ворогом — укриття з AP на дозор; у штурмі увімкнено зі старту · клавіша P',
     icon: 'position',
   },
 ];

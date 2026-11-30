@@ -229,6 +229,7 @@ export class CoreMirror {
       items: deployConsumables(this.party.workshop, squad),
       ...(roles !== null ? { roles } : {}),
       threat: this.party.campaign.threat, // п18.3: як launch у src/ui/battle.ts
+      preset: this.party.campaign.preset, // п26.6 (ADR-0218): як launch у src/ui/battle.ts
     });
     return this.mission;
   }
