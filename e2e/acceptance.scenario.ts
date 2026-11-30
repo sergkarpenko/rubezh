@@ -3077,5 +3077,30 @@ test('Т.261: штурм бази — рамки зони загону з пла
   expect(Math.max(0, ...spareRows), 'рамки зони бази понад число бійців ' + JSON.stringify(spare)).toBeLessThanOrEqual(3);
   const spawnRows = await frameRows(spawn);
   expect(Math.max(...spawnRows), 'рамки типової зони висадки в штурмі ' + JSON.stringify(spawn)).toBeLessThanOrEqual(3);
+  // «Авто» у штурмі (ADR-0212, рішення власника «Тримати позицію в дозорі»): без видимого ворога бійці першого ходу
+  // стають у дозор на місці, а не йдуть до шахти ліфта — коли починається хід демонів, під кожною клітинкою зони
+  // загону — кільце кольору одного з бійців (Т.129: відстань у RGB < 90 на лівому чи правому краї еліпса)
+  const colors = ids.filter((id) => !/^t\d+$/.test(id)).map((id) => fighterLook(id).color);
+  const ringDist = (): Promise<number[]> =>
+    page.evaluate(
+      ({ cells, hexes, dy, rx }) => {
+        const cx = (document.getElementById('battle') as HTMLCanvasElement).getContext('2d')!;
+        const rgb = hexes.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+        return cells.map((c) =>
+          Math.min(
+            ...[-rx, rx].flatMap((dx) => {
+              const d = cx.getImageData(c.x * 48 + 24 + dx, c.y * 48 + 24 + dy, 1, 1).data;
+              return rgb.map((k) => Math.round(Math.hypot(d[0]! - k[0]!, d[1]! - k[1]!, d[2]! - k[2]!)));
+            })
+          )
+        );
+      },
+      { cells: home, hexes: colors, dy: RING_DY, rx: RING_RX }
+    );
+  await expect.poll(async () => Math.max(...(await ringDist())), { message: 'кільця бійців у зоні загону до «Авто»' }).toBeLessThan(90);
+  await page.locator('#btn-auto-battle').click();
+  await expect(page.locator('#bturn')).toHaveText('ХІД ДЕМОНІВ РОЗРИВУ…Демони діють. Зачекайте.', { timeout: AUTO_BATTLE_TIMEOUT_MS });
+  expect(Math.max(...(await ringDist())), '«Авто»: бійці першого ходу лишились у зоні загону ' + JSON.stringify(home)).toBeLessThan(90);
+  await page.locator('#btn-auto-battle').click(); // «Стоп»
   expect(errors).toEqual([]);
 });
