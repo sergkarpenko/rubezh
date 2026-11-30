@@ -21,7 +21,11 @@ const num = (k: string, d: number): number => {
 };
 const dq = q.get('district');
 const district = REGION_IDS.find((r) => r === dq) as RegionId | undefined;
-const map = district !== undefined ? districtMap(district, num('seed', 1)) : makeTestMap(num('seed', 1), 20, 20, num('density', 0.08));
+// п26.4 (ADR-0216): corners=1 — мапа місії зонда (чотири чисті кути); без нього — мапа інциденту
+const map =
+  district !== undefined
+    ? districtMap(district, num('seed', 1), num('corners', 0) === 1)
+    : makeTestMap(num('seed', 1), 20, 20, num('density', 0.08));
 const fog = num('fog', 0);
 const cells: TerrainCell[] = [];
 for (let y = 0; y < map.height; y++)

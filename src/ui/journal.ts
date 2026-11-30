@@ -264,7 +264,17 @@ export function battleEventText(
   if (e.type === 'grenade') {
     const hits =
       e.hits.length > 0 ? e.hits.map((h) => (h.damage > 0 ? '−' + h.damage : 'щит') + ' ' + name(h.unitId)).join(', ') : 'у зоні нікого';
+    // п26.4 (ADR-0216): вибух бочки «Промзони» — свій рядок
+    if (e.barrel) return { text: '✹ Вибух бочки в (' + e.center.x + ', ' + e.center.y + '): ' + hits, cls: '' };
     return { text: '✦ ' + name(e.unitId) + ' кидає гранату в (' + e.center.x + ', ' + e.center.y + '): ' + hits, cls: '' };
+  }
+  // п26.4 (ADR-0216): постріл по бочці, ⚑ підкріплення і поява з розриву
+  if (e.type === 'barrel_shot')
+    return { text: name(e.shooterId) + ' → бочка (' + MODE_LABEL[e.mode] + '): ' + (e.hit ? 'влучання' : 'промах'), cls: '' };
+  if (e.type === 'reinforce_warn') return { text: '⚑ Розрив на краю мапи: підкріплення наступного ходу', cls: 'lose' };
+  if (e.type === 'reinforce') {
+    const who = name(e.unitId);
+    return { text: '✦ З розриву ' + byGender(who, 'вийшов', 'вийшла', 'вийшло') + ' ' + who, cls: 'lose' };
   }
   // п16.4 (ADR-0147, рішення власника «А»): дії ролей; «Точний постріл» — мітка перед звичайним рядком пострілу
   if (e.type === 'dash') return { text: '» ' + name(e.unitId) + ': «Ривок» +' + e.bonus + ' AP', cls: '' };

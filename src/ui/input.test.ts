@@ -972,7 +972,7 @@ describe('Т.71: евакуація (плитка і клавіша V)', () => {
     f.battle.renderBattle();
     expect(cap()).toBe('поза зоною');
     expect((document.getElementById('btn-evac') as HTMLButtonElement).disabled).toBe(true);
-    s!.pos = { x: 2, y: 2 };
+    s!.pos = { ...f.ui.mission!.state.evacZone![0] }; // п26.4 (ADR-0216): кут висадки — за сідом місії
     s!.ap = 1;
     keyV(f);
     expect(f.binfo()).toBe('Не вистачає AP: евакуація коштує 2, є 1.');

@@ -30,13 +30,21 @@
 
 import {
   RIFLE,
+  VISION_RANGE,
+  coverOf,
   createGame,
+  distance,
   getUnit,
+  hasTerrainLine,
+  inViewRange,
   isImpassable,
   isInside,
   makeUnit,
   mulberry32,
+  sideSees,
+  unitAt,
   type GameMap,
+  type RNG,
   type GameState,
   type Unit,
   type UnitItems,
@@ -44,13 +52,17 @@ import {
   type Vec2,
   type Weapon,
 } from './combat';
-import { makeTestMap } from './map';
+import { findPath, makeTestMap } from './map';
 import { missionTargets, type GeoState, type Probe, type ProbeKind } from './geo';
-import { enemyMix, kindsForThreat, makeEnemies, makeEnemy } from './enemies';
+import { GOLEM_LIMIT, enemyMix, kindsForThreat, makeEnemies, makeEnemy } from './enemies';
 import { applyBroods, missionBrood } from './broods';
 import { regionOf, type RegionId } from './regions';
 import type { IncidentsState, IncidentType } from './incidents';
 import { districtRelief, zoneCells } from './district-map';
+import { AMBUSH_CHANCE, AMBUSH_MAX, MISSION_CORNERS, missionLanding, mirrorZone, type Landing } from './landing';
+
+// п26.4: висадка за сідом — модуль landing.ts (його підміняють UI-тести сторінки, main.ui.test.ts)
+export { AMBUSH_CHANCE, AMBUSH_MAX, MISSION_CORNERS, missionLanding, mirrorZone, type Landing };
 
 export const MISSION_MAP_W = 20;
 export const MISSION_MAP_H = 20;
@@ -96,14 +108,15 @@ export function extraEnemies(n: number): number {
 }
 
 // Висадити загін: перевірки і позиції — спільні для місії, штурму й фіналу (assault.ts).
-export function placeSquad(squad: Unit[]): void {
+// п26.4 (ADR-0216): cells — клітинки висадки місії зонда (кут за сідом); без них — SPAWN_CELLS, як досі.
+export function placeSquad(squad: Unit[], cells: readonly Vec2[] = SPAWN_CELLS): void {
   if (squad.length === 0) throw new Error('Загін не може бути порожнім');
   if (squad.length > SPAWN_CELLS.length) throw new Error('Максимум ' + SPAWN_CELLS.length + ' оперативників у зоні висадки');
   for (const u of squad) {
     if (u.side !== 'player') throw new Error('У загоні можуть бути лише оперативники гравця: ' + u.id);
   }
   squad.forEach((u, i) => {
-    u.pos = { ...SPAWN_CELLS[i] };
+    u.pos = { ...cells[i] };
   });
 }
 
@@ -227,10 +240,14 @@ export const CIVILIAN_SPAWN: readonly Vec2[] = [
 // ворогів і цивільних з першої клітинки висадки (до MAP_SEED_ATTEMPTS сідів, як connectedMap);
 // далі — низькі перешкоди Фази 20 тим самим другим проходом, що не рве зв'язність.
 // Сід мапи — сід місії. Штурм бази і Брама — connectedMap без змін.
-export function districtMap(region: RegionId, seed: number): GameMap {
-  const centers: Vec2[] = [{ x: 2, y: 2 }, { x: 17, y: 2 }, CIVILIAN_CENTER];
+// п26.4 (ADR-0216; ADR-0213 п. 15): corners — мапа місії зонда: чисті всі чотири кути 3 × 3 (MISSION_CORNERS)
+// і досяжні всі їхні клітинки з (2, 2); без нього — мапа інциденту, як до п26.4. Особливості району
+// (бочки, темрява, балкони — `withFeatures`) — на обох, окремим генератором після рельєфу.
+export function districtMap(region: RegionId, seed: number, corners = false): GameMap {
+  const centers: Vec2[] = corners ? [...MISSION_CORNERS] : [{ x: 2, y: 2 }, { x: 17, y: 2 }, CIVILIAN_CENTER];
   const clear = zoneCells(centers);
-  const targets = [...SQUAD_SPAWN.slice(1), ...ALIEN_SPAWN, ...CIVILIAN_SPAWN];
+  const targets = corners ? [...clear].map(cellOf) : [...SQUAD_SPAWN.slice(1), ...ALIEN_SPAWN, ...CIVILIAN_SPAWN];
+  const done = (m: GameMap): GameMap => withFeatures(region, m, seed, clear, targets);
   const keep = keepClear(centers, ALIEN_SPAWN);
   for (let i = 0; i < MAP_SEED_ATTEMPTS; i++) {
     const relief = districtRelief(region, mulberry32(seed + i), MISSION_MAP_W, MISSION_MAP_H, clear);
@@ -243,11 +260,142 @@ export function districtMap(region: RegionId, seed: number): GameMap {
     for (let j = 0; j < LOW_ATTEMPTS; j++) {
       const extra = [...lowObstacles(base, seed + i + j * 0x9e37, keep)].filter((c) => !water.has(c));
       const withLow: GameMap = { ...base, low: new Set([...own, ...extra]) };
-      if (reachable(withLow, SQUAD_SPAWN[0], targets)) return withLow;
+      if (reachable(withLow, SQUAD_SPAWN[0], targets)) return done(withLow);
     }
-    return { ...base, low: own };
+    return done({ ...base, low: own });
   }
   throw new Error('Не вдалося згенерувати зв’язне бойовище району ' + region);
+}
+
+const cellOf = (c: string): Vec2 => {
+  const [x, y] = c.split(',').map(Number);
+  return { x, y };
+};
+const int = (rng: RNG, n: number): number => Math.floor(rng() * n);
+
+// п26.4 (ADR-0216; ADR-0213 п. 16–18, кандидати): особливості мапи району.
+export const BARRELS: readonly [number, number] = [2, 3]; // «Промзона»: бочок на мапі (від–до)
+export const DARK_VISION = 8; // «Нетрі»: огляд обох сторін
+export const LANTERNS: readonly [number, number] = [3, 4]; // «Нетрі»: ліхтарів (кожен світить на 3 × 3)
+export const BALCONIES: readonly [number, number] = [2, 4]; // «Шпилі»: балконів
+const FEATURE_SALT = 0x0f3a_7c21;
+const FEATURE_ATTEMPTS = 40;
+
+// Особливості району на готовій мапі: клітинки — відкриті (не стіна, не низька, не вода) поза чистими
+// зонами; бочка ще й не рве досяжність цілей (вона — низька перешкода). «Порт» — без змін.
+function withFeatures(region: RegionId, map: GameMap, seed: number, clear: ReadonlySet<string>, targets: Vec2[]): GameMap {
+  if (region === 'west') return map;
+  const rng = mulberry32((seed ^ FEATURE_SALT) >>> 0);
+  const open: string[] = [];
+  for (let y = 0; y < map.height; y++)
+    for (let x = 0; x < map.width; x++) {
+      const c = x + ',' + y;
+      if (!clear.has(c) && !map.blocked.has(c) && !map.low?.has(c) && !map.water?.has(c)) open.push(c);
+    }
+  const span = ([lo, hi]: readonly [number, number]): number => lo + int(rng, hi - lo + 1);
+  const picks = (n: number, ok: (c: string, chosen: Set<string>) => boolean): Set<string> => {
+    const chosen = new Set<string>();
+    for (let a = 0; a < FEATURE_ATTEMPTS && chosen.size < n && open.length > 0; a++) {
+      const c = open[int(rng, open.length)];
+      if (!chosen.has(c) && ok(c, chosen)) chosen.add(c);
+    }
+    return chosen;
+  };
+  if (region === 'east') {
+    const barrels = picks(span(BARRELS), (c, chosen) => {
+      const low = new Set([...(map.low ?? []), ...chosen, c]);
+      return reachable({ ...map, low }, SQUAD_SPAWN[0], targets);
+    });
+    return { ...map, low: new Set([...(map.low ?? []), ...barrels]), barrels };
+  }
+  if (region === 'south') {
+    const lamps = picks(span(LANTERNS), () => true);
+    const lit = new Set<string>();
+    for (const c of lamps) {
+      const p = cellOf(c);
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) if (isInside(map, { x: p.x + dx, y: p.y + dy })) lit.add(p.x + dx + ',' + (p.y + dy));
+    }
+    return { ...map, vision: DARK_VISION, lit };
+  }
+  const balconies = picks(span(BALCONIES), () => true);
+  return { ...map, balconies };
+}
+
+// Засідка (ADR-0213 п. 15): половина складу (не менше 1, не більше AMBUSH_MAX), не гончаки, з кінця переліку,
+// стає в дозор на клітинках з укриттям від кута загону, без лінії огляду з жодної клітинки зони загону,
+// найближчих до середини шляху між кутами (рівність — менший y, далі x). Клітинок немає — засідки немає.
+function placeAmbush(state: GameState, aliens: Unit[], landing: Landing, squadCells: readonly Vec2[]): void {
+  const path = findPath(state, landing.squad, landing.enemy, 4000, new Set());
+  if (path === null || path.length === 0) return;
+  const mid = path[Math.floor(path.length / 2)];
+  const range = state.map.vision ?? VISION_RANGE;
+  const zones = zoneCells([landing.squad, landing.enemy]);
+  const cells: Vec2[] = [];
+  for (let y = 0; y < state.map.height; y++)
+    for (let x = 0; x < state.map.width; x++) {
+      const c = { x, y };
+      if (isImpassable(state.map, c) || unitAt(state, c) || zones.has(x + ',' + y)) continue;
+      if (coverOf(state.map, c, landing.squad) === 'none') continue;
+      if (squadCells.some((z) => inViewRange(state, z, range, c) && hasTerrainLine(state, z, c))) continue;
+      cells.push(c);
+    }
+  cells.sort((a, b) => distance(a, mid) - distance(b, mid) || a.y - b.y || a.x - b.x);
+  const n = Math.min(AMBUSH_MAX, Math.max(1, Math.floor(aliens.length / 2)));
+  const who = aliens.filter((u) => u.kind !== 'hound').slice(-n);
+  who.forEach((u, i) => {
+    if (i >= cells.length) return;
+    u.pos = { ...cells[i] };
+    u.ambush = true;
+    u.overwatch = true;
+  });
+}
+
+// п26.4 (ADR-0216; ADR-0213 п. 14, кандидати): підкріплення місії зонда — з загрози REINFORCE_THREAT
+// один ворог, з REINFORCE_THREAT_2 — два; ⚑ після REINFORCE_WARN_AFTER-го ходу ворогів.
+export const REINFORCE_THREAT = 20;
+export const REINFORCE_THREAT_2 = 40;
+export const REINFORCE_WARN_AFTER = 3;
+const REINFORCE_SALT = 0x6b2e_93d1;
+export function reinforceCount(threat: number): number {
+  return threat >= REINFORCE_THREAT_2 ? 2 : threat >= REINFORCE_THREAT ? 1 : 0;
+}
+
+// Хвиля: клітинка розриву — вільна прохідна клітинка краю мапи, досяжна з зони ворогів і поза оглядом
+// загону в мить вибору (усі вороги хвилі — на одну клітинку; зайнята — найближча вільна клітинка краю, combat.ts); тип —
+// з `kindsForThreat` тим самим генератором, голем — не більше GOLEM_LIMIT на всю місію; виводок місії, без чемпіона.
+function reinforceRule(state: GameState, seed: number, region: RegionId, threat: number, count: number, aliens: number): void {
+  const rng = mulberry32((seed ^ REINFORCE_SALT) >>> 0);
+  const brood = missionBrood(region, seed);
+  const from = state.enemyZone?.[0] ?? ALIEN_SPAWN[0];
+  state.reinforce = {
+    count,
+    warnAfter: REINFORCE_WARN_AFTER,
+    turns: 0,
+    done: false,
+    pick: (st, n) => {
+      const edge: Vec2[] = [];
+      for (let y = 0; y < st.map.height; y++)
+        for (let x = 0; x < st.map.width; x++) {
+          const c = { x, y };
+          if (x !== 0 && y !== 0 && x !== st.map.width - 1 && y !== st.map.height - 1) continue;
+          if (isImpassable(st.map, c) || unitAt(st, c) || sideSees(st, 'player', c) || !reachable(st.map, from, [c])) continue;
+          edge.push(c);
+        }
+      if (edge.length === 0) return [];
+      const rift = edge[int(rng, edge.length)];
+      return Array.from({ length: n }, () => ({ ...rift }));
+    },
+    make: (k, pos) => {
+      const golems = state.units.filter((u) => u.kind === 'golem').length;
+      const pool = kindsForThreat(threat).filter((kd) => kd !== 'golem' || golems < GOLEM_LIMIT);
+      const kind = pool[int(rng, pool.length)];
+      const index = state.units.filter((u) => u.side === 'alien' && (u.kind ?? 'demon') === kind).length;
+      const u = makeEnemy(kind, 'a' + (aliens + k + 1), index, pos, seed);
+      applyBroods([u], seed + k + 1, { brood, threat: 0, champion: false });
+      return u;
+    },
+  };
 }
 
 // Стандартний солдат «Рубіжа» (10 HP, 10 AP, точність 0.6, «АР-14 Гарт»).
@@ -269,6 +417,7 @@ export interface MissionBriefing {
   region?: RegionId;
   aliens: number; // прибульців на бойовищі
   minute: number; // хвилина геосцени на момент запуску
+  reinforce?: number; // п26.4 (ADR-0216): ворогів у хвилі підкріплення (без поля — без підкріплення)
 }
 
 export interface Mission {
@@ -297,8 +446,13 @@ export function createMission(geo: GeoState, probeId: string, opts: CreateMissio
   const probe = findTarget(geo, probeId);
   const seed = missionSeed(geo, probeId);
   const region = regionOf(probe.pos);
-  const { state, aliens } = districtBattle(region, seed, ALIENS_PER_KIND[probe.kind], opts);
-  return { briefing: { probeId: probe.id, kind: probe.kind, region, aliens, minute: geo.minute }, state };
+  const { state, aliens } = districtBattle(region, seed, ALIENS_PER_KIND[probe.kind], opts, true);
+  // п26.4 (ADR-0216; ADR-0213 п. 14): підкріплення — лише місія зонда (не інцидент, штурм, Брама)
+  const reinforce = reinforceCount(opts.threat ?? 0);
+  if (reinforce > 0) reinforceRule(state, seed, region, opts.threat ?? 0, reinforce, aliens);
+  const briefing: MissionBriefing = { probeId: probe.id, kind: probe.kind, region, aliens, minute: geo.minute };
+  if (reinforce > 0) briefing.reinforce = reinforce;
+  return { briefing, state };
 }
 
 // п23.4 (ADR-0192 п. 13, ADR-0195): ворогів у місії інциденту — як у збирача (кандидат), склад — за
@@ -405,24 +559,34 @@ export function createIncidentMission(
 }
 
 // Спільне тіло місії зонда й інциденту: мапа району, загін у зоні висадки, склад і виводок.
+// п26.4 (ADR-0216; ADR-0213 п. 15): probe — місія зонда: мапа з чотирма чистими кутами, кути загону й
+// ворогів і засідка за сідом (`missionLanding`); інцидент — кути (2, 2) і (17, 2), як до п26.4.
 function districtBattle(
   region: RegionId,
   seed: number,
   baseAliens: number,
-  opts: CreateMissionOptions
+  opts: CreateMissionOptions,
+  probe = false
 ): { state: GameState; aliens: number } {
-  const map = districtMap(region, seed); // п23.3 (ADR-0194): вид мапи — за районом
+  const map = districtMap(region, seed, probe); // п23.3 (ADR-0194): вид мапи — за районом
   const rng = mulberry32(seed);
+  const landing = probe ? missionLanding(seed) : null;
+  const toSquad = (cells: readonly Vec2[]): Vec2[] => (landing ? mirrorZone(cells, SQUAD_SPAWN[0], landing.squad) : [...cells]);
+  const toEnemy = (cells: readonly Vec2[]): Vec2[] => (landing ? mirrorZone(cells, ALIEN_SPAWN[0], landing.enemy) : [...cells]);
 
   const squad = opts.squad ?? [makeSoldier('s1', 'Іван'), makeSoldier('s2', 'Олена'), makeSoldier('s3', 'Тарас')];
-  placeSquad(squad);
+  placeSquad(squad, toSquad(SPAWN_CELLS));
 
   // п17.2 (ADR-0149 п. 8, 12): склад окремим генератором від сіду місії — бойовий RNG
   // не зсувається; п18.3 (ADR-0153 п. 14): доступні типи — за загрозою, а не за добою.
   // П12.6 (ADR-0064): «демон Розриву», не «прибулець».
   // п22.4 (ADR-0186): надбавка за великий загін (п22.8 — +1 лише за п'ятого); загін до чотирьох — склад байт-у-байт.
   const n = baseAliens + extraEnemies(squad.length);
-  const aliens: Unit[] = makeEnemies(enemyMix(kindsForThreat(opts.threat ?? 0), n, seed), [...ALIEN_SPAWN, ...ALIEN_EXTRA_CELLS], seed);
+  const aliens: Unit[] = makeEnemies(
+    enemyMix(kindsForThreat(opts.threat ?? 0), n, seed),
+    toEnemy([...ALIEN_SPAWN, ...ALIEN_EXTRA_CELLS]),
+    seed
+  );
   // п22.6 (ADR-0188): виводок — за районом посадки, чемпіон — з порогу загрози; окремий генератор.
   applyBroods(aliens, seed, { brood: missionBrood(region, seed), threat: opts.threat ?? 0, champion: true });
 
@@ -431,10 +595,15 @@ function districtBattle(
     units: [...squad, ...aliens],
     rng,
     items: opts.items,
-    evacZone: squadZone(squad.length), // п22.4: зона — за розміром загону
+    evacZone: toSquad(squadZone(squad.length)), // п22.4: зона — за розміром загону
     roles: opts.roles,
     cover: true, // п20.2 (ADR-0165 п. 10): укриття в шансі — бої місій
+    ...(landing ? { enemyZone: toEnemy(ALIEN_SPAWN) } : {}),
   });
+  if (landing) {
+    state.landing = toSquad(SQUAD_SPAWN); // патруль ворогів — до кута загону
+    if (landing.ambush) placeAmbush(state, aliens, landing, toSquad(squadZone(squad.length)));
+  }
   return { state, aliens: n };
 }
 

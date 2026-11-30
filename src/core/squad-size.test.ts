@@ -22,7 +22,9 @@ import {
   connectedMap,
   createMission,
   extraEnemies,
+  missionLanding,
   missionSeed,
+  mirrorZone,
   squadZone,
 } from './mission';
 import { ASSAULT_ENEMIES, GATE_ENEMIES, GATE_SPAWN, createAssault, createGateMission, gateMix } from './assault';
@@ -126,7 +128,9 @@ describe('п22.4: місія зонда із загоном 4–5 (createMission
   it('загін 3 — як до п22.4: зона SQUAD_SPAWN, ворогів за типом зонда', () => {
     const { party, probeId } = withTarget();
     const m = createMission(party.geo, probeId, { squad: missionSquad(party.roster) });
-    expect(m.state.evacZone).toEqual(SQUAD_SPAWN);
+    // п26.4 (ADR-0216): кут висадки — за сідом місії
+    const corner = missionLanding(missionSeed(party.geo, probeId)).squad;
+    expect(m.state.evacZone).toEqual(mirrorZone(SQUAD_SPAWN, SQUAD_SPAWN[0], corner));
     const kind = missionTargets(party.geo)[0].kind;
     expect(m.state.units.filter((u) => u.side === 'alien')).toHaveLength(ALIENS_PER_KIND[kind]);
     expect(m.briefing.aliens).toBe(ALIENS_PER_KIND[kind]);
@@ -140,8 +144,9 @@ describe('п22.4: місія зонда із загоном 4–5 (createMission
       const { party: p2 } = withTarget();
       const m = createMission(p2.geo, probeId, { squad: missionSquad(p2.roster, n), threat: 50 });
       const players = m.state.units.filter((u) => u.side === 'player');
-      expect(players.map((u) => u.pos)).toEqual(SPAWN_CELLS.slice(0, n));
-      expect(m.state.evacZone).toEqual(squadZone(n));
+      const corner = missionLanding(missionSeed(p2.geo, probeId)).squad; // п26.4: кут висадки за сідом
+      expect(players.map((u) => u.pos)).toEqual(mirrorZone(SPAWN_CELLS.slice(0, n), SQUAD_SPAWN[0], corner));
+      expect(m.state.evacZone).toEqual(mirrorZone(squadZone(n), SQUAD_SPAWN[0], corner));
       const aliens = m.state.units.filter((u) => u.side === 'alien');
       expect(aliens).toHaveLength(ALIENS_PER_KIND[kind] + (n === 5 ? 1 : 0)); // п22.8: «+1 лише за п'ятого»
       expect(m.briefing.aliens).toBe(aliens.length);

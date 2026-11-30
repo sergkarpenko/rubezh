@@ -81,7 +81,8 @@ describe('інтеграція: повний цикл (геосцена → мі
   });
 
   it('перемога: НЛО зачищено, поранені йдуть у лікарню і одужують тіками; час заморожено під час бою', () => {
-    const { geo, probe } = geoWithTarget(11);
+    // п26.4 (ADR-0216): висадка за сідом міняє бій сіду 11 (боєць гине) — сід 12: перемога без втрат, є поранений
+    const { geo, probe } = geoWithTarget(12);
     const roster = createRoster();
     const mission = createMission(geo, probe.id, { squad: strongSquad(roster) });
     expect(mission.briefing.probeId).toBe(probe.id);

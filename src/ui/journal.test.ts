@@ -175,6 +175,33 @@ describe('п23.6: geoEventText — інциденти районів', () => {
       cls: 'lose',
     });
   });
+
+  // п26.4 (ADR-0216; рішення власника «Так, ці тексти»): підкріплення місії зонда й бочки «Промзони»
+  it('п26.4: ⚑ підкріплення, поява з розриву, постріл по бочці і вибух бочки — рядки журналу бою', () => {
+    const nm = (id: string): string => ({ s1: 'Олена', a5: 'Демон Сажа', a6: 'Око Вирг' })[id] ?? id;
+    expect(battleEventText(evBattle({ type: 'reinforce_warn', cells: [{ x: 0, y: 7 }] }), nm)).toEqual({
+      text: '⚑ Розрив на краю мапи: підкріплення наступного ходу',
+      cls: 'lose',
+    });
+    expect(battleEventText(evBattle({ type: 'reinforce', unitId: 'a5', pos: { x: 0, y: 7 } }), nm)?.text).toBe(
+      '✦ З розриву вийшов Демон Сажа'
+    );
+    expect(battleEventText(evBattle({ type: 'reinforce', unitId: 'a6', pos: { x: 0, y: 8 } }), nm)?.text).toBe(
+      '✦ З розриву вийшло Око Вирг'
+    );
+    expect(battleEventText(evBattle({ type: 'barrel_shot', shooterId: 's1', pos: { x: 9, y: 4 }, mode: 'snap', hit: true }), nm)).toEqual({
+      text: 'Олена → бочка (швидкий): влучання',
+      cls: '',
+    });
+    expect(
+      battleEventText(evBattle({ type: 'barrel_shot', shooterId: 's1', pos: { x: 9, y: 4 }, mode: 'snap', hit: false }), nm)?.text
+    ).toBe('Олена → бочка (швидкий): промах');
+    const boom = battleEventText(
+      evBattle({ type: 'grenade', unitId: 's1', center: { x: 9, y: 4 }, hits: [{ unitId: 'a5', damage: 4 }], barrel: true }),
+      nm
+    );
+    expect(boom).toEqual({ text: '✹ Вибух бочки в (9, 4): −4 Демон Сажа', cls: '' });
+  });
 });
 
 // п19.3 (ADR-0161; рішення власника «А. Номер», «А. З ангаром», «А. Кілька в одному»): з полем

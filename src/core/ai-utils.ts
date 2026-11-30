@@ -7,7 +7,7 @@
 // ADR-0006: Туман війни — список цілей формує викликаючий (visibleEnemies)
 
 import {
-  VISION_RANGE,
+  inView,
   coverOf,
   distance,
   hasLineOfSight,
@@ -179,7 +179,8 @@ export function coverStep(
     const d = distance(r.pos, target.pos);
     if (d >= here || d > limit || (keep && !keep(r.pos))) continue;
     const fire = d <= u.weapon.range && u.ap - r.path.length >= shot && hasLineOfSight(state, r.pos, target.pos, u.side, u.pos) ? 1 : 0;
-    const k = [coverRank(state, u, r.pos, enemies), fire, -d, -r.path.length];
+    // п26.4 (ADR-0213 п. 18): серед рівних — балкон «Шпилів» (без балконів ключ сталий, вибір як до п26.4)
+    const k = [coverRank(state, u, r.pos, enemies), fire, -d, state.map.balconies?.has(r.pos.x + ',' + r.pos.y) ? 1 : 0, -r.path.length];
     if (best === null || better(k, bestKey)) {
       best = r;
       bestKey = k;
@@ -199,7 +200,7 @@ export function overwatchZone(state: GameState, u: Unit, enemies: Unit[]): ((p: 
     watchers.some((w) => {
       const d = distance(w.pos, p);
       if (d > w.weapon.range || !hasLineOfSight(state, w.pos, p, w.side, u.pos)) return false;
-      return d <= VISION_RANGE || sideSees(state, w.side, p);
+      return inView(state, w, p) || sideSees(state, w.side, p); // п26.4: огляд мапи й балкона
     });
 }
 
