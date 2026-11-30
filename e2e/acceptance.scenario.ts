@@ -15,7 +15,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { ENEMY_KINDS, ENEMY_NAMES, ENEMY_ORDER } from '../src/core/enemies';
 import { TICK_MINUTES } from '../src/core/geo';
-import { MISSION_MAP_H, MISSION_MAP_W } from '../src/core/mission';
+import { MISSION_MAP_H, MISSION_MAP_W, squadZone } from '../src/core/mission';
+import { BASE_SQUAD_ZONE } from '../src/core/base-map';
 import { type Vec2 } from '../src/core/combat';
 import {
   FIGHTER_COLORS,
@@ -3034,3 +3035,47 @@ for (const win of [
     });
   });
 }
+
+// Т.261 (кандидат 246 (г); ADR-0211, ADR-0212): рамки зони загону в штурмі бази — клітинки загону з плану бази
+// (`homeZone` = перші n клітинок BASE_SQUAD_ZONE за числом бійців, турелі не рахуються), а не типова зона висадки
+// `squadZone`. Рамка — пунктир rgba(110,168,255,0.5) по краю клітинки (src/ui/battle.ts): на лівому краї (x·48 + 2,
+// рядки 2–45) синій канал вищий за червоний на ≥ 35 приблизно в половині рядків; у плитках мапи бази — ≈ 20, бійці
+// стоять на рамках, тож поріг — 12 рядків із 44. Пікселі канви від шрифту не залежать.
+test('Т.261: штурм бази — рамки зони загону з плану бази (сценарій «Штурм бази»)', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('./');
+  const helpClose = page.locator('#btn-help-close');
+  if (await helpClose.isVisible()) await helpClose.click();
+  await page.locator('#btn-start-scenarios').click();
+  await page.locator('.scenario-item[data-scenario="assault"]').click();
+  await expect(page.locator('#geo-panel')).toBeVisible();
+  await page.locator('#btn-tick').click(); // віха сценарію: штурм починається з першим рухом часу
+  await expect(page.locator('#battle-panel')).toBeVisible();
+  const ids = await page.locator('#bsquad .sq-card').evaluateAll((cs) => cs.map((c) => (c as HTMLElement).dataset.unit ?? ''));
+  const n = ids.filter((id) => !/^t\d+$/.test(id)).length; // турелі — t1, t2… (makeTurret)
+  expect(n, 'бійці в смузі загону штурму').toBeGreaterThan(0);
+  expect(n, 'бійців не більше за зону загону бази').toBeLessThanOrEqual(BASE_SQUAD_ZONE.length);
+  const key = (c: Vec2): string => c.x + ',' + c.y;
+  const home = BASE_SQUAD_ZONE.slice(0, n);
+  const spare = BASE_SQUAD_ZONE.slice(n);
+  const spawn = squadZone(n).filter((c) => !BASE_SQUAD_ZONE.some((h) => key(h) === key(c)));
+  expect(spawn.length, 'типова зона висадки поза зоною загону бази').toBeGreaterThan(0);
+  const frameRows = (cells: Vec2[]): Promise<number[]> =>
+    page.evaluate((cs) => {
+      const cx = (document.getElementById('battle') as HTMLCanvasElement).getContext('2d')!;
+      return cs.map((c) => {
+        const d = cx.getImageData(c.x * 48 + 2, c.y * 48 + 2, 1, 44).data;
+        let rows = 0;
+        for (let i = 0; i < 44; i++) if (d[i * 4 + 2]! - d[i * 4]! >= 35) rows++;
+        return rows;
+      });
+    }, cells);
+  await expect
+    .poll(async () => Math.min(...(await frameRows(home))), { message: 'рамки під бійцями штурму ' + JSON.stringify(home) })
+    .toBeGreaterThanOrEqual(12);
+  const spareRows = spare.length > 0 ? await frameRows(spare) : [];
+  expect(Math.max(0, ...spareRows), 'рамки зони бази понад число бійців ' + JSON.stringify(spare)).toBeLessThanOrEqual(3);
+  const spawnRows = await frameRows(spawn);
+  expect(Math.max(...spawnRows), 'рамки типової зони висадки в штурмі ' + JSON.stringify(spawn)).toBeLessThanOrEqual(3);
+  expect(errors).toEqual([]);
+});
