@@ -4,8 +4,9 @@
 // (textSeed), geo.rng не викликається, склад ворогів — окремим генератором від сіду бою.
 //
 // Штурм: поріг загрози 60 / 75 / 90 спрацьовує в campaignTick (assaultPending); бій — на
-// окремій мапі бази, загін до 3 боєготових, 4 вороги за загрозою, після «Ключа брами» — дві
-// турелі (нерухомі юніти загону, поза ростером). Евакуації немає (рішення власника «А»);
+// мапі бази за планом (п25.5, base-map.ts: вороги — із шахти ліфта згори, загін — у кінці коридору
+// найглибшого поверху), 4 вороги за загрозою, турелі (нерухомі юніти загону, поза ростером):
+// дві після «Ключа брами» — біля загону, турелі «Оборонних постів» — у дверях постів (postTurrets). Евакуації немає (рішення власника «А»);
 // бій триває, поки живий хоч один боєць чи турель. Програний штурм — подія assault_lost
 // (+10 загрози через threatDelta), −30 % кредитів і половина кожного предмета складу
 // (округлення вниз); виграний — трофеї (викликач, awardTrophies), загроза без змін.
@@ -18,28 +19,20 @@
 // через добу (1440 хв).
 
 import { RIFLE, createGame, makeUnit, mulberry32, type Unit, type UnitItems, type UnitRole, type Vec2 } from './combat';
-import { ALIEN_SPAWN, connectedMap, extraEnemies, placeSquad, squadZone, textSeed, type Mission } from './mission';
+import { connectedMap, extraEnemies, placeSquad, squadZone, textSeed, type Mission } from './mission';
 import { ASSAULT_BROOD, applyBroods, broodOfRule } from './broods';
 import { ENEMY_MIX_SALT, ENEMY_ORDER, enemyMix, kindsForThreat, makeEnemies, type EnemyKind } from './enemies';
 import { campaignScore } from './campaign';
 import { geoDay } from './geo';
 import type { ItemId } from './workshop';
+import { postTurrets } from './base';
+import { baseAssaultMap } from './base-map';
 import type { Party } from './save';
 
 export const ASSAULT_ENEMIES = 4; // ворогів у штурмі (ADR-0153 п. 16)
-export const ASSAULT_SPAWN: Vec2[] = [...ALIEN_SPAWN, { x: 16, y: 3 }]; // четверта — у чистій зоні (17,2)
-// п22.4 (ADR-0186): клітинки надбавки (п22.8 — +1 ворог лише за п'ятого) — у тій самій чистій зоні;
-// мапа перевіряє досяжність лише ASSAULT_SPAWN, тож мапи тих самих сідів не міняються.
-export const ASSAULT_EXTRA_CELLS: Vec2[] = [
-  { x: 18, y: 2 },
-  { x: 18, y: 3 },
-];
 export const ASSAULT_MONEY_LOSS = 0.3; // частка кредитів, втрачена в програному штурмі
-// Турелі (кандидати ADR-0156 п. 3): гвинтівка, 12 HP, 10 AP, точність 0,6; біля зони загону.
-export const TURRET_SPAWN: Vec2[] = [
-  { x: 3, y: 3 },
-  { x: 3, y: 1 },
-];
+// Турелі (кандидати ADR-0156 п. 3): гвинтівка, 12 HP, 10 AP, точність 0,6. п25.5: місце — з мапи бази
+// (BASE_GATE_TURRETS, двері постів), HP турелі поста — з postTurrets (I — 12, II — 16).
 export const TURRET_HP = 12;
 export const GATE_PROJECT = 'gate-key'; // «Ключ брами» відкриває браму і турелі
 export const GATE_MAP = 24; // мапа фіналу 24 × 24 (рішення власника «А»)
@@ -73,37 +66,45 @@ export function gateKeyDone(party: Pick<Party, 'research'>): boolean {
 }
 
 // Турель бази: юніт сторони загону з прапорцем turret (рух ядро відхиляє).
-export function makeTurret(i: number): Unit {
+export function makeTurret(i: number, pos: Vec2, hp = TURRET_HP): Unit {
   return makeUnit({
     id: 't' + (i + 1),
     side: 'player',
     name: 'Турель ' + (i + 1),
-    pos: { ...TURRET_SPAWN[i] },
-    hp: TURRET_HP,
-    maxHp: TURRET_HP,
+    pos: { ...pos },
+    hp,
+    maxHp: hp,
     firingAccuracy: 0.6,
     weapon: RIFLE,
     turret: true,
   });
 }
 
-// Бій штурму: окрема мапа бази (сід — номер штурму і хвилина), 4 вороги за загрозою,
-// турелі — після «Ключа брами»; без зони евакуації.
+// Бій штурму (п25.5, ADR-0211): мапа бази за планом (сід — номер штурму і хвилина — лише для низьких
+// перешкод), 4 вороги за загрозою на вході з шахти, загін — у зоні найглибшого поверху; турелі —
+// спершу «Ключа брами» (t1, t2), далі постів у межах MAX_BASE_TURRETS; без зони евакуації.
 export function createAssault(party: Party, opts: CampaignBattleOptions): Mission {
   if (!party.campaign.assaultPending) throw new Error('Штурму бази зараз немає');
   const seed = textSeed('штурм:' + (party.campaign.assaults ?? 0) + ':' + party.geo.minute);
-  const map = connectedMap(seed, undefined, undefined, ASSAULT_SPAWN);
-  placeSquad(opts.squad);
-  const turrets = gateKeyDone(party) ? TURRET_SPAWN.map((_, i) => makeTurret(i)) : [];
+  const layout = baseAssaultMap(party.base, seed);
+  placeSquad(opts.squad); // перевірки складу загону — спільні
+  opts.squad.forEach((u, i) => {
+    u.pos = { ...layout.squad[i] };
+  });
+  const gateTurrets = gateKeyDone(party) ? layout.gateTurrets.map((p, i) => makeTurret(i, p)) : [];
+  const postHp = postTurrets(party.base, gateTurrets.length);
+  const turrets = [...gateTurrets, ...postHp.map((hp, j) => makeTurret(gateTurrets.length + j, layout.posts[j].pos, hp))];
   const n = ASSAULT_ENEMIES + extraEnemies(opts.squad.length); // п22.4, п22.8: +1 лише за п'ятого
-  const aliens = makeEnemies(enemyMix(kindsForThreat(party.campaign.threat), n, seed), [...ASSAULT_SPAWN, ...ASSAULT_EXTRA_CELLS], seed);
+  const aliens = makeEnemies(enemyMix(kindsForThreat(party.campaign.threat), n, seed), layout.entry, seed);
   applyBroods(aliens, seed, { brood: broodOfRule(ASSAULT_BROOD, seed), threat: party.campaign.threat, champion: false }); // п22.6 (ADR-0188)
   const state = createGame({
-    map,
+    map: layout.map,
     units: [...opts.squad, ...turrets, ...aliens],
     rng: mulberry32(seed),
     items: opts.items,
     roles: opts.roles,
+    enemyZone: layout.entry, // бот загону, поки ворога не видно, іде до шахти
+    homeZone: layout.squad.slice(0, opts.squad.length), // зона загону: рамки поля; патруль ворогів — до живих захисників (alienPatrol)
     cover: true, // п20.2 (ADR-0165 п. 10)
   });
   return { briefing: { probeId: 'база', kind: 'збирач', aliens: aliens.length, minute: party.geo.minute, op: 'штурм' }, state };

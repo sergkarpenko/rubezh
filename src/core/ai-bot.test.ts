@@ -19,8 +19,8 @@ import {
   type UnitItems,
 } from './combat';
 import { advanceTime, createGeoGame, type GeoState } from './geo';
-import { aliensTurn, autoBattle, botTurn, DemoSteps } from './ai-bot';
-import { createMission, missionOutcome, type Mission } from './mission';
+import { alienPatrol, aliensTurn, autoBattle, botTurn, DemoSteps } from './ai-bot';
+import { SQUAD_SPAWN, createMission, missionOutcome, type Mission } from './mission';
 import { createRoster, missionSquad } from './squad';
 
 // Геопартія з вручну «посадженим» НЛО (спавн вимкнено) — для точкових сценаріїв.
@@ -602,5 +602,31 @@ describe('п18.6: дозор бота (hold)', () => {
     const r = autoBattle(c.state, 240, undefined, true);
     expect(r.outcome).not.toBe('триває');
     expect(c.state.log.some((e) => e.type === 'overwatch')).toBe(true);
+  });
+});
+
+describe('п25.5 (ADR-0211): патруль демонів — alienPatrol', () => {
+  const open = { width: 20, height: 20, blocked: new Set<string>() };
+  const units = (): Unit[] => [
+    makeUnit({ id: 's1', side: 'player', pos: { x: 18, y: 15 } }),
+    makeUnit({ id: 't1', side: 'player', pos: { x: 17, y: 2 }, turret: true }),
+    makeUnit({ id: 'a1', side: 'alien', pos: { x: 1, y: 0 } }),
+  ];
+  it('місія (без homeZone) — зона висадки, як досі', () => {
+    expect(alienPatrol(createGame({ map: open, units: units() }))).toBe(SQUAD_SPAWN);
+  });
+  it('штурм на мапі бази — живі захисники (бійці й турелі); нікого — зона загону', () => {
+    const home = [{ x: 19, y: 15 }];
+    const st = createGame({ map: open, units: units(), homeZone: home });
+    expect(st.homeZone).toEqual(home);
+    expect(st.homeZone).not.toBe(home); // копія — бій зону не мутує
+    expect(alienPatrol(st)).toEqual([
+      { x: 18, y: 15 },
+      { x: 17, y: 2 },
+    ]);
+    st.units[0].alive = false;
+    expect(alienPatrol(st)).toEqual([{ x: 17, y: 2 }]);
+    st.units[1].alive = false;
+    expect(alienPatrol(st)).toEqual(home);
   });
 });

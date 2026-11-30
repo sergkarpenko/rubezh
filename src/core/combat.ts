@@ -175,6 +175,9 @@ export interface GameState {
   // п18.4 (ADR-0156): зона ворогів, до якої йде бот загону, поки ворога не видно
   // (фінал «Брама Розриву» — свій кут мапи); без поля — ALIEN_SPAWN, як досі.
   enemyZone?: Vec2[];
+  // п25.5 (ADR-0211): зона загону без евакуації — штурм на мапі бази: її рамки малює поле; з нею патруль
+  // демонів іде до найближчого живого захисника (alienPatrol в ai-bot.ts), нікого — до неї; без поля — SQUAD_SPAWN, як досі.
+  homeZone?: Vec2[];
   // п20.2 (ADR-0165 п. 10): укриття цілі множить шанс пострілу й дозору (бої місій);
   // без поля — шанс і журнал як до п20.2.
   cover?: boolean;
@@ -515,6 +518,7 @@ export interface CreateGameOptions {
   evacZone?: Vec2[]; // П15.2 (ADR-0075): зона висадки для евакуації (mission.ts)
   roles?: Record<string, UnitRole>; // п16.3: ролі оперативників (deployRoles у squad.ts)
   enemyZone?: Vec2[]; // п18.4: зона ворогів для бота загону (брама)
+  homeZone?: Vec2[]; // п25.5: зона загону штурму на мапі бази (патруль ворогів, рамки поля)
   cover?: boolean; // п20.2 (ADR-0165 п. 10): укриття в шансі — бої місій
 }
 
@@ -533,6 +537,7 @@ export function createGame(opts: CreateGameOptions): GameState {
   // п16.3: копія — бій змінює used, переданий об'єкт лишається як був; без ролей — стан як до п16.3
   if (opts.roles) state.roles = Object.fromEntries(Object.entries(opts.roles).map(([id, r]) => [id, { ...r }]));
   if (opts.enemyZone) state.enemyZone = opts.enemyZone.map((c) => ({ ...c })); // п18.4: без поля — стан як досі
+  if (opts.homeZone) state.homeZone = opts.homeZone.map((c) => ({ ...c })); // п25.5: без поля — стан як досі
   if (opts.cover) state.cover = true; // п20.2: без опції — стан як досі
   for (const u of state.units) if (u.side === state.activeSide) u.ap = u.maxAp;
   return state;
