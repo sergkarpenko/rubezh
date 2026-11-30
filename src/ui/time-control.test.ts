@@ -53,6 +53,8 @@ const TICKS: Record<StopEvent | 'landed_hidden' | 'nothing' | 'died_in_hospital'
       pos: { x: 1, y: 1 },
       minute: 0,
     }),
+  // п25.3 (рішення власника Т.257): готове приміщення бази — зупинка «До події»
+  built: (p) => void p.research.log.push({ type: 'built', kind: 'boiler', level: 1, place: 6 }),
   nothing: (p) => void p.geo.log.push({ type: 'day', day: 2, minute: 0 }),
   // поранений зник із лікарні, бо його прибрали з ростеру, — це не одужання
   died_in_hospital: (p) => {
@@ -129,6 +131,18 @@ describe('Т.43: події зупинки (stopEvents)', () => {
     expect(stopEvents(p, before)).toEqual(['produced']);
     expect(shouldStop('event', ['produced'])).toBe(true);
     expect(shouldStop('day', ['produced'])).toBe(false);
+  });
+
+  it('п25.3: готове приміщення (built) — зупинка «До події», «+1 доба» — ні; початок будівництва і знос — ні', () => {
+    expect(eventsAfter('built')).toEqual(['built']);
+    expect(shouldStop('event', ['built'])).toBe(true);
+    expect(shouldStop('day', ['built'])).toBe(false);
+    expect(run('event', 'built', 7)).toBe(7);
+    expect(run('day', 'built', 7)).toBe(48);
+    const p = createParty(42);
+    const before = takeSnapshot(p);
+    p.research.log.push({ type: 'build', kind: 'post', level: 1, place: 5 }, { type: 'demolish', kind: 'post', place: 5 });
+    expect(stopEvents(p, before)).toEqual([]);
   });
 
   it('події до відбитка не рахуються', () => {

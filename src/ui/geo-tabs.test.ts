@@ -6,7 +6,16 @@
 // index.html (дрейф ловиться тут); CSS jsdom не розкладає, тож правила звіряються текстом.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import htmlRaw from '../../index.html?raw';
-import { createGeoTabs, DEFAULT_GEO_TAB, GEO_TAB_KEY, GEO_TABS, GEO_TABS_QUERY, type GeoTabStore, type GeoTabsMedia } from './geo-tabs';
+import {
+  createGeoTabs,
+  DEFAULT_GEO_TAB,
+  GEO_TAB_KEY,
+  GEO_TABS,
+  GEO_TABS_QUERY,
+  type GeoTabStore,
+  type GeoTabs,
+  type GeoTabsMedia,
+} from './geo-tabs';
 
 const BODY = htmlRaw.match(/<body[^>]*>([\s\S]*)<\/body>/)![1];
 const CSS = htmlRaw.match(/<style>([\s\S]*?)<\/style>/)![1];
@@ -56,7 +65,7 @@ describe('п24.4: розмітка — панелі геосцени розпо�
     expect(untagged).toEqual(['battle-panel']); // у бою смуги немає
     expect(panelsOf('map')).toEqual(['Геосцена', 'Мета кампанії', 'Інциденти', 'Райони', 'Перехоплювачі', 'Сенсорна сітка']);
     expect(panelsOf('squad')).toEqual(['Фінанси', 'Ростер загону']);
-    expect(panelsOf('base')).toEqual(['Дослідження', 'Кузня']);
+    expect(panelsOf('base')).toEqual(['База', 'Дослідження', 'Кузня']); // п25.3: картина бази першою
     expect(panelsOf('log')).toEqual(['Журнал']);
     // кнопки дії «Наступного кроку» — у своїх вкладках
     expect($('probes').closest<HTMLElement>('[data-gt]')!.dataset.gt).toBe('map');
@@ -157,6 +166,19 @@ describe('п24.4: createGeoTabs — компоновка, вкладки, «На
     media.set(false);
     tabs.sync(false);
     expect($('next-step').parentElement!.id).toBe('geo-head');
+  });
+
+  it('п25.3 (аудит PR #576): onChange — після зміни медіазапиту і вкладки, із уже новою компоновкою', () => {
+    const media = fakeMedia(false);
+    const seen: boolean[] = [];
+    let tabs: GeoTabs | null = null;
+    tabs = createGeoTabs({ store: memStore(), media, onChange: () => seen.push(tabs?.on() ?? false) });
+    seen.length = 0;
+    tabs.sync(false);
+    media.set(true); // поворот iPad: компоновка вкладок — уже на виклику
+    $('geo-tab-base').click();
+    media.set(false);
+    expect(seen).toEqual([false, true, true, false]);
   });
 
   it('клік по вкладці — активна кнопка, data-geo-tab, запис у сховище; у компоновці — прокрутка на початок', () => {
