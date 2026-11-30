@@ -15,10 +15,12 @@ import {
   inView,
   isImpassable,
   makeUnit,
+  moveUnit,
   mulberry32,
   resolveAttack,
   shootBarrel,
   shotBonus,
+  setOverwatch,
   sideSees,
   throwGrenade,
   viewRange,
@@ -29,6 +31,7 @@ import {
 } from './combat';
 import { sideVisibleCells } from './map';
 import { aiStep } from './ai';
+import { coverStep } from './ai-utils';
 import { autoBattle } from './ai-bot';
 import { advanceTime, createGeoGame, type GeoState } from './geo';
 import { GOLEM_LIMIT, enemyMix, kindsForThreat, makeEnemy } from './enemies';
@@ -277,7 +280,17 @@ describe('п26.4: підкріплення місії зонда (EARS 5)', () =
     endTurn(st);
     const u = st.units[st.units.length - 1];
     expect(k(u.pos)).not.toBe(k(rift));
-    expect(Math.abs(u.pos.x - rift.x) + Math.abs(u.pos.y - rift.y)).toBe(1);
+    // аудит PR #584 (ADR-0213 п. 14): найближча вільна клітинка краю мапи, не глибше в мапу
+    const onEdge = (c: Vec2): boolean => c.x === 0 || c.y === 0 || c.x === 19 || c.y === 19;
+    expect(onEdge(u.pos)).toBe(true);
+    let best = Infinity;
+    for (let y = 0; y < 20; y++)
+      for (let x = 0; x < 20; x++) {
+        const c = { x, y };
+        if (!onEdge(c) || isImpassable(st.map, c) || st.units.some((o) => o !== u && o.alive && k(o.pos) === k(c))) continue;
+        best = Math.min(best, Math.abs(x - rift.x) + Math.abs(y - rift.y));
+      }
+    expect(Math.abs(u.pos.x - rift.x) + Math.abs(u.pos.y - rift.y)).toBe(best);
   });
 });
 
@@ -310,7 +323,7 @@ describe('п26.4: особливості мап районів (EARS 7)', () => 
     expect((map.barrels?.size ?? 0) > 0).toBe(true);
   });
 
-  it('темрява: огляд 8 — клітинку за 10 не видно, підсвічену ліхтарем — видно; дозор далі огляду — лише по видимій стороні', () => {
+  it('темрява: огляд 8 — клітинку за 10 не видно, підсвічену ліхтарем — видно', () => {
     const lit = new Set(['12,2']);
     const map = field({ vision: DARK_VISION, lit });
     const s = soldier('s1', { x: 2, y: 2 });
@@ -325,6 +338,28 @@ describe('п26.4: особливості мап районів (EARS 7)', () => 
     expect(inView(st, s, { x: 12, y: 2 })).toBe(true);
     // без особливостей — як до п26.4
     expect(viewRange(open(field(), [s]), s)).toBe(VISION_RANGE);
+  });
+
+  it('ліхтар світить не далі VISION_RANGE: підсвічену клітинку за 12 видно, за 13 — ні', () => {
+    const s = soldier('s1', { x: 0, y: 2 });
+    const st = open(field({ vision: DARK_VISION, lit: new Set(['12,2', '13,5']) }), [s]);
+    const cells = sideVisibleCells(st, 'player');
+    expect(cells.has('12,2')).toBe(true);
+    expect(cells.has('13,5')).toBe(false);
+  });
+
+  it('дозор у темряві: ворог за 9 клітинок (у дальності зброї, поза оглядом 8) — без реакційного пострілу; за 8 — постріл', () => {
+    const run = (x: number): number => {
+      const s = soldier('s1', { x: 2, y: 2 });
+      const a = makeEnemy('demon', 'a1', 0, { x, y: 3 });
+      const st = open(field({ vision: DARK_VISION }), [s, a]);
+      setOverwatch(st, 's1');
+      endTurn(st);
+      moveUnit(st, 'a1', [{ x, y: 2 }]);
+      return st.log.filter((e) => e.type === 'shot').length;
+    };
+    expect(run(11)).toBe(0); // d = 9: сторона загону ворога не бачить
+    expect(run(10)).toBe(1); // d = 8
   });
 
   it('балкон: огляд +2 і точність +0,1 тому, хто на ньому', () => {
@@ -354,6 +389,41 @@ describe('п26.4: особливості мап районів (EARS 7)', () => 
       cover: true,
     });
     expect(resolveAttack(st3, 's1', 'a1', 'snap').shots[0].hit).toBe(false);
+  });
+
+  it('балкон: бонус точності і в реакційному пострілі дозору', () => {
+    const shot = (balcony: boolean): boolean => {
+      const s = soldier('s1', { x: 2, y: 2 });
+      const a = makeEnemy('demon', 'a1', 0, { x: 10, y: 3 });
+      const map = field(balcony ? { balconies: new Set(['2,2']) } : {});
+      // кидок між шансом реакції без балкона і з ним (0,7 — штраф дозору, ×1,2 — ціль без укриття)
+      const base = 0.6 * RIFLE.modes.snap.accuracyMod * 0.7 * 1.2;
+      const up = (0.6 + BALCONY_ACCURACY) * RIFLE.modes.snap.accuracyMod * 0.7 * 1.2;
+      const st = open(map, [s, a], 'player', always((base + up) / 2));
+      setOverwatch(st, 's1');
+      endTurn(st);
+      moveUnit(st, 'a1', [{ x: 10, y: 2 }]);
+      const e = st.log.find((x) => x.type === 'shot');
+      return e?.type === 'shot' && e.hit;
+    };
+    expect(shot(true)).toBe(true);
+    expect(shot(false)).toBe(false);
+  });
+
+  it('ШІ серед рівних клітинок ходу обирає балкон (coverStep)', () => {
+    // стіна (3, 10) — до цілі (15, 10) рівні клітинки (4, 9) і (4, 11): відстань 11, шлях 3
+    for (const b of ['4,9', '4,11']) {
+      const d = makeEnemy('demon', 'a1', 0, { x: 2, y: 10 });
+      const t = soldier('s1', { x: 15, y: 10 });
+      const st = open(field({ blocked: new Set(['3,10']), balconies: new Set([b]) }), [t, d], 'alien');
+      const greedy = [
+        { x: 2, y: 9 },
+        { x: 3, y: 9 },
+        { x: 4, y: 9 },
+      ];
+      const path = coverStep(st, d, t, [t], greedy, 3);
+      expect(path && k(path[path.length - 1])).toBe(b);
+    }
   });
 });
 
@@ -420,6 +490,11 @@ describe('п26.4: бочки «Промзони» — постріл, грана
     const st2 = open(barrels(['10,5']), u2, 'alien', always(0));
     aiStep(st2);
     expect(st2.log.some((e) => e.type === 'barrel_shot')).toBe(false);
+    // один боєць у хресті — поріг BARREL_MIN_FOES 2 не досягнуто (другий боєць поза хрестом)
+    const u3 = [soldier('s1', { x: 10, y: 4 }), soldier('s2', { x: 14, y: 9 }), makeEnemy('demon', 'a1', 0, { x: 4, y: 5 })];
+    const st3 = open(barrels(['10,5']), u3, 'alien', always(0));
+    aiStep(st3);
+    expect(st3.log.some((e) => e.type === 'barrel_shot')).toBe(false);
   });
 });
 

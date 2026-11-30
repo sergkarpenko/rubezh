@@ -29,8 +29,8 @@ import { GUN_MODULE_DAMAGE } from './core/intercept';
 import type { AnimEngine } from './core/render-core';
 
 // п26.4 (ADR-0216): флоу сторінки — на класичних кутах висадки (2, 2) → (17, 2) без засідки: тести перевіряють
-// елементи сторінки на клітинках зони висадки; висадку за сідом перевіряють тести ядра (landing.test.ts,
-// mission-situations.test.ts) і сценарії e2e (справжня сторінка).
+// елементи сторінки на клітинках зони висадки; висадку за сідом перевіряють тести ядра (src/core/situations.test.ts)
+// і сценарії e2e (справжня сторінка).
 vi.mock('./core/landing', async (orig) => {
   const m = await orig<typeof import('./core/landing')>();
   return { ...m, missionLanding: () => ({ squad: { x: 2, y: 2 }, enemy: { x: 17, y: 2 }, ambush: false }) };

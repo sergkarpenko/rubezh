@@ -362,7 +362,7 @@ export function reinforceCount(threat: number): number {
 }
 
 // Хвиля: клітинка розриву — вільна прохідна клітинка краю мапи, досяжна з зони ворогів і поза оглядом
-// загону в мить вибору (усі хвилі — на одну клітинку; зайнята — найближча вільна, combat.ts); тип —
+// загону в мить вибору (усі вороги хвилі — на одну клітинку; зайнята — найближча вільна клітинка краю, combat.ts); тип —
 // з `kindsForThreat` тим самим генератором, голем — не більше GOLEM_LIMIT на всю місію; виводок місії, без чемпіона.
 function reinforceRule(state: GameState, seed: number, region: RegionId, threat: number, count: number, aliens: number): void {
   const rng = mulberry32((seed ^ REINFORCE_SALT) >>> 0);

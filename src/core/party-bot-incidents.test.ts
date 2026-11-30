@@ -82,9 +82,9 @@ describe('п23.8: місія інциденту бот-гравцем', () => {
     const n = simulateParty(7, 'норма', { policy: { ...CAMPAIGN_POLICY, incidents: undefined }, incidents: true });
     // п25.6: 30-та → 33-тя; 13-й інцидент ще у вікні на мить перемоги — пропущено 12
     // п26.2: 36-та; пропущено всі 15
-    // п26.4 (ситуації бою, ADR-0216): пропущені інциденти знімають довіру — поразка за загрозою на 53-й; пропущено всі 23
-    expect([n.outcome, n.endDay, n.incidentsLaunched, n.incidentsMissed, n.incidentsSpawned]).toEqual(['поразка', 53, 0, 23, 23]);
-  });
+    // п26.4 (ситуації бою, ADR-0216): перемога на 43-й; пропущено всі 19
+    expect([n.outcome, n.endDay, n.incidentsLaunched, n.incidentsMissed, n.incidentsSpawned]).toEqual(['перемога', 43, 0, 19, 19]);
+  }, 30_000); // п26.4: дві партії (без поля — до 43-ї доби) — під покриттям у CI ≈ 10 с
   it('тік з місією зонда — без місії інциденту, навіть коли інцидент активний (231 (б), ADR-0199)', () => {
     const PROBE = new Set(['mission_won', 'mission_lost', 'mission_evacuated']);
     const INC = new Set(['incident_won', 'incident_lost']);

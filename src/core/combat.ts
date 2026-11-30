@@ -161,7 +161,7 @@ export interface AnchorRule {
 
 // п26.4 (ADR-0216; ADR-0213 п. 14): підкріплення місії зонда — одна хвиля. Після `warnAfter`-го
 // завершеного ходу ворогів `pick` обирає клітинки розриву (⚑ і подія reinforce_warn), на початку
-// наступного ходу ворогів там з'являються `count` юнітів від `make` (клітинка зайнята — найближча вільна).
+// наступного ходу ворогів там з'являються `count` юнітів від `make` (клітинка зайнята — найближча вільна клітинка краю).
 // Генератор і фабрику готує mission.ts (окремий потік від сіду місії — бойовий RNG не зсувається).
 export interface ReinforceRule {
   count: number;
@@ -664,7 +664,7 @@ function reinforceStep(state: GameState, rule: ReinforceRule, next: Side): void 
   if (rule.done || rule.cells === undefined) return;
   rule.done = true;
   rule.cells.forEach((c, k) => {
-    const pos = nearestFree(state, c);
+    const pos = nearestFreeEdge(state, c);
     if (pos === null) return;
     const u = rule.make(k, pos);
     state.units.push(u);
@@ -672,21 +672,24 @@ function reinforceStep(state: GameState, rule: ReinforceRule, next: Side): void 
   });
 }
 
-// Найближча до c (обхід у ширину, 4 напрямки) прохідна вільна клітинка; немає — null.
-function nearestFree(state: GameState, c: Vec2): Vec2 | null {
-  const seen = new Set<string>([key(c)]);
-  const queue: Vec2[] = [c];
-  while (queue.length > 0) {
-    const p = queue.shift() as Vec2;
-    if (isInside(state.map, p) && !isImpassable(state.map, p) && !unitAt(state, p)) return { ...p };
-    for (const [dx, dy] of NEIGHBORS8.filter(([a, b]) => a === 0 || b === 0)) {
-      const n = { x: p.x + dx, y: p.y + dy };
-      if (!isInside(state.map, n) || seen.has(key(n))) continue;
-      seen.add(key(n));
-      queue.push(n);
+// ADR-0213 п. 14 (аудит PR #584): найближча до c прохідна вільна клітинка краю мапи (Манхеттен; рівність —
+// менший y, далі x); c вільна — вона сама; немає — null.
+function nearestFreeEdge(state: GameState, c: Vec2): Vec2 | null {
+  const { width: w, height: h } = state.map;
+  let best: Vec2 | null = null;
+  let bestD = Infinity;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      if (x !== 0 && y !== 0 && x !== w - 1 && y !== h - 1) continue;
+      const p = { x, y };
+      if (isImpassable(state.map, p) || unitAt(state, p)) continue;
+      const d = Math.abs(x - c.x) + Math.abs(y - c.y);
+      if (d < bestD) {
+        best = p;
+        bestD = d;
+      }
     }
-  }
-  return null;
+  return best;
 }
 
 // Заступа: резервація AP за один хід до початку ходу ворога.
