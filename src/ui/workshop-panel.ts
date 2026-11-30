@@ -299,7 +299,7 @@ export function alchemyCardHtml(party: Party, busy: boolean, actions: string, ef
     const def = WORKSHOP_CATALOG[id];
     const why = brewBlockReason(party, id);
     main +=
-      '<div class="rc-recipe"><div><b>' +
+      '<div class="rc-recipe"><div class="rc-recipe-t"><div><b>' +
       esc(def.name) +
       '</b> <span class="meta">' +
       ticksText(brewTicksFor(party, id)) +
@@ -309,7 +309,7 @@ export function alchemyCardHtml(party: Party, busy: boolean, actions: string, ef
       BREW_LEVEL[id] +
       '</span></div><div class="sci-eff">' +
       esc(itemEffect(id)) +
-      '</div><button type="button" class="research" id="btn-brew-' +
+      '</div></div><button type="button" class="research" id="btn-brew-' +
       id +
       '"' +
       (busy || why !== null ? ' disabled' : '') +
@@ -355,6 +355,7 @@ export function forgeCardClick(party: Party, id: string, st: ForgeCardState, fai
   if (id.startsWith('btn-order-')) {
     const item = WORKSHOP_UI_ITEMS.find((x) => btnId(x) === id);
     if (item === undefined) return false;
+    st.pick = item; // аудит PR #577: без кредитів обраний не перескакує на інший виріб
     return run(() => orderItem(party.econ, party.workshop, party.research, item, preset, party.base, party.campaign.regions));
   }
   return false;

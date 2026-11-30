@@ -263,3 +263,50 @@ describe('п25.3 (аудит PR #576): нова партія і стартови
     expect(document.querySelectorAll('#base-view .bv-place')).toHaveLength(0);
   });
 });
+
+describe('п25.4 (аудит PR #577): широкі картки — покращення, фокус, «Наступний крок», нова партія', () => {
+  it('покращення «Лабораторії» — рядок будівництва над вмістом картки, найм і протоколи доступні', () => {
+    party.research.completed.push('lab-extension');
+    party.base.build = { place: 0, kind: 'lab', level: 2, ticksLeft: 40 };
+    view().select(0);
+    expect(q('#bv-card').classList.contains('wide')).toBe(true);
+    expect(q('#bv-upgrading').textContent).toBe('Будується: Лабораторія II · готове через ' + buildLeftText(40));
+    expect(q('#btn-hire-scientist').disabled).toBe(false);
+    expect(q('#btn-start-0')).not.toBeNull();
+    expect(q('#bv-upgrade')).toBeNull();
+  });
+
+  it('перемальовка щотіку повертає фокус на кнопку з тим самим id', () => {
+    party.research.completed.push('medkit');
+    const v = view();
+    v.select(1);
+    party.workshop.queue.push({ id: 'medkit', ticksLeft: 5 });
+    q('#rc-fgrp-1').focus();
+    v.render(); // рядок черги змінився — картку перебудовано
+    expect(document.activeElement?.id).toBe('rc-fgrp-1');
+    party.workshop.queue[0].ticksLeft = 4;
+    v.render();
+    expect(document.activeElement?.id).toBe('rc-fgrp-1');
+  });
+
+  it('openRoom: картка «Кузні» з вкладкою й обраним виробом; немає приміщення — false; reset скидає вкладку', () => {
+    const v = view();
+    expect(v.openRoom('forge', 'sniper')).toBe(true);
+    expect(q('#bv-card').dataset.room).toBe('forge');
+    expect(q('#rc-fgrp-1').getAttribute('aria-selected')).toBe('true');
+    expect(q('#rc-itm-sniper').getAttribute('aria-pressed')).toBe('true');
+    expect(v.openRoom('alchemy')).toBe(false);
+    v.reset();
+    expect(q('#bv-card').classList.contains('hidden')).toBe(true);
+    v.select(1);
+    expect(q('#rc-fgrp-0').getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('«Дослідити» лишає обраним запущений протокол — другий клік не запускає наступний', () => {
+    view().select(0);
+    q('#btn-start-0').click();
+    expect(q('#rc-prj-armor').getAttribute('aria-pressed')).toBe('true');
+    expect(q('#btn-start-0')).toBeNull(); // у роботі — кнопки немає
+    expect(party.research.active.map((a) => a.id)).toEqual(['armor']);
+  });
+});

@@ -273,6 +273,21 @@ export function cardHtml(party: Party, place: number, busy: boolean, confirm: bo
     extra +
     '<button type="button" class="bv-close" id="bv-close" aria-label="Закрити картку">✕</button></div>';
   const b = plan.build;
+  // аудит PR #577: покращення «Лабораторії» чи «Алхімічної» — доба, а рівень I працює (ADR-0208); широка картка
+  // лишається з рядком будівництва над вмістом
+  const upRoom = b !== null && b.place === place ? plan.places[place] : null;
+  if (b !== null && upRoom !== null && WIDE_ROOMS.includes(upRoom.kind)) {
+    const h =
+      head(roomTitle(upRoom.kind, upRoom.level)) +
+      '<div class="meta" id="bv-upgrading">Будується: ' +
+      esc(roomTitle(b.kind, b.level)) +
+      ' · готове через ' +
+      buildLeftText(b.ticksLeft) +
+      '</div>';
+    if (upRoom.kind === 'lab') return h + labCardHtml(party, rc.lab, busy, '');
+    if (upRoom.kind === 'forge') return h + forgeCardHtml(party, rc.forge, busy, '');
+    return h + alchemyCardHtml(party, busy, '', roomEffectText(upRoom.kind, upRoom.level));
+  }
   if (b !== null && b.place === place) {
     return (
       head('Будується: ' + roomTitle(b.kind, b.level)) +
@@ -338,7 +353,9 @@ export function cardHtml(party: Party, place: number, busy: boolean, confirm: bo
     };
     // широка картка — кнопка в рядку заголовка, ефект рівня — у підказці, причина — рядком під заголовком
     if (wide) {
-      up = buttonHtml(b, busy, false).replace('<button ', '<button title="' + esc(roomEffectText(room.kind, room.level + 1)) + '" ');
+      // ефект рівня — у підказці, коли причини немає (title причини — у buttonHtml; два title — невалідний HTML)
+      up = buttonHtml(b, busy, false);
+      if (why === null) up = up.replace('<button ', '<button title="' + esc(roomEffectText(room.kind, room.level + 1)) + '" ');
       if (why !== null && !busy) upWhy = '<div class="btn-why">' + esc(why) + '</div>';
     } else up = buttonHtml({ ...b, sub: roomEffectText(room.kind, room.level + 1) }, busy);
   }

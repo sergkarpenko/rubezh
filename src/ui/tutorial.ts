@@ -86,7 +86,7 @@ export const TUT_CARDS: Record<TutKey, TutCard> = {
     title: 'Кузня',
     touch: '«Кузня» виготовляє предмети й зброю, відкриті протоколами; видача — перед вильотом.',
     mouse: '«Кузня» виготовляє предмети й зброю, відкриті протоколами; видача — перед вильотом.',
-    target: '#bv-card', // п25.4: картка «Кузні» на картині бази
+    target: '#bv-card[data-room="forge"]', // п25.4: картка «Кузні» на картині бази (підсвітка — сама картка)
     battle: false,
   },
 };
@@ -219,7 +219,8 @@ export function createTutorial(deps: TutorialDeps): Tutorial {
   function target(k: TutKey): HTMLElement | null {
     const t = document.querySelector<HTMLElement>(TUT_CARDS[k].target);
     // панель геосцени підсвічується цілком (заголовок і вміст)
-    return t !== null && !TUT_CARDS[k].battle ? (t.closest<HTMLElement>('section.panel') ?? t) : t;
+    // п25.4 (аудит PR #577): картка приміщення на картині — сама, а не вся панель «Геосцена»
+    return t !== null && !TUT_CARDS[k].battle && t.id !== 'bv-card' ? (t.closest<HTMLElement>('section.panel') ?? t) : t;
   }
 
   function place(): void {

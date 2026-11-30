@@ -996,7 +996,9 @@ if (typeof document !== 'undefined') {
   // п24.4: у смузі вкладок — ще й вкладка смуги, де лежить кнопка
   el('next-step').onclick = () => {
     // п25.4 (ADR-0210): замовлення «Кузні» — у картці на картині бази: «База» на десктопі, картка з виробом
-    if (stepTarget?.room !== undefined) {
+    // аудит PR #577: під час повітряного бою (#ictx) картина бази схована — вигляд не чіпаємо
+    const air = !el('ictx').classList.contains('hidden');
+    if (stepTarget?.room !== undefined && !air) {
       if (!(geoTabs?.on() ?? false)) baseView?.setMode('base');
       baseView?.openRoom(stepTarget.room.kind, stepTarget.room.item);
     }

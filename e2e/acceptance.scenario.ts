@@ -2536,6 +2536,9 @@ for (const win of TOUCH_WINDOWS) {
       await expect(page.locator('#bv-card')).toBeHidden();
       // п25.4 (ADR-0210): картки «Лабораторії» і «Кузні» — без прокрутки всередині, цілі 44
       await expectRoomCards(page, `${win.width} × ${win.height}`, true);
+      await page.locator('#bv-place-0').tap();
+      await check('картка «Лабораторії»', '#base-view');
+      await page.locator('#bv-close').tap();
       await page.locator('#bv-place-1').tap();
       await check('картка «Кузні»', '#base-view');
       await page.locator('#bv-close').tap();
@@ -2936,3 +2939,98 @@ test('п25.3: картина бази мишею — «Місто · База»,
   await expect(page.locator('#geo')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+// п25.4 (ADR-0210; аудит PR #577): картки в наповненому стані — чотири техноманти (один розгорнутий), чотири протоколи
+// в роботі, дві «Алхімічні» (дві черги варіння), черга «Кузні» і склад; сейв правиться між «Зберегти» і «Завантажити».
+// Без прокрутки в картці, у межах сцени (десктоп) чи на місці картини (iPad в альбомі — грубий вказівник), смуга
+// протоколу в роботі має висоту.
+for (const win of [
+  { width: 1366, height: 768, touch: false },
+  { width: 1024, height: 768, touch: false },
+  { width: 1194, height: 834, touch: true },
+]) {
+  test.describe(`п25.4: картки в наповненому стані — ${win.width} × ${win.height}`, () => {
+    test.use({ hasTouch: win.touch, viewport: { width: win.width, height: win.height } });
+    test(`п25.4: «Лабораторія», «Кузня», «Алхімічна» без прокрутки — ${win.width} × ${win.height}`, async ({ page }) => {
+      const errors = watchErrors(page);
+      await page.addInitScript(() => localStorage.setItem('rubezh.settings.tutorial', 'off')); // навчання — не тут
+      await page.goto('./');
+      const helpClose = page.locator('#btn-help-close');
+      if (await helpClose.isVisible()) await helpClose.click();
+      await page.locator('#btn-start-new').click();
+      await page.locator('#btn-new-game-start').click();
+      await page.evaluate(() => {
+        (document.getElementById('btn-menu') as HTMLButtonElement).click();
+        (document.getElementById('btn-menu-save') as HTMLButtonElement).click();
+        (document.getElementById('btn-save-1') as HTMLButtonElement).click();
+        const raw = JSON.parse(localStorage.getItem('rubezh.save.1')!);
+        const s = raw.state;
+        s.econ.money = 5000;
+        const r = s.research;
+        r.scientists = [
+          { id: 'в1', name: 'Зінаїда', spec: 'researcher', done: 5 },
+          { id: 'в2', name: 'Остап', spec: 'alchemist', done: 5 },
+          { id: 'в3', name: 'Мирослава', spec: 'mechanic', done: 2 },
+          { id: 'в4', name: 'Богдан', spec: 'researcher', done: 0 },
+        ];
+        r.hired = 4;
+        r.completed = ['lab-extension', 'medkit', 'armor'];
+        r.slots = 4;
+        r.active = [
+          { id: 'optics', invested: 7 },
+          { id: 'grenade', invested: 10 },
+          { id: 'shotgun', invested: 3 },
+          { id: 'tac-net-1', invested: 1 },
+        ];
+        r.trophies = { demon: 9, hound: 4, golem: 2, eye: 2, champion: 1 };
+        s.base.places[0] = { kind: 'lab', level: 2 };
+        s.base.places[2] = { kind: 'alchemy', level: 2 };
+        s.base.places[3] = { kind: 'alchemy', level: 1 };
+        s.workshop.brew = [
+          { id: 'stim', ticksLeft: 5, count: 2 },
+          { id: 'shield', ticksLeft: 9, count: 2 },
+          { id: 'stim', ticksLeft: 12, count: 2 },
+        ];
+        s.workshop.queue = [
+          { id: 'medkit', ticksLeft: 4 },
+          { id: 'armor', ticksLeft: 18 },
+        ];
+        s.workshop.store.medkit = 2;
+        s.workshop.store.stim = 3;
+        localStorage.setItem('rubezh.save.1', JSON.stringify(raw));
+        (document.getElementById('btn-load-1') as HTMLButtonElement).click();
+        document.getElementById('btn-save-close')?.click();
+      });
+      await expect(page.locator('#save-dialog')).toBeHidden();
+      await page.locator('#geo-view-base').click();
+      for (const [place, room] of [
+        [0, 'lab'],
+        [1, 'forge'],
+        [2, 'alchemy'],
+      ] as const) {
+        await page.locator('#bv-place-' + place).click();
+        await expect(page.locator('#bv-card')).toHaveAttribute('data-room', room);
+        if (room === 'lab') {
+          await page.locator('#rc-sci-в2').click();
+          await expect(page.locator('#sci-spec-в2')).toBeVisible();
+          await expect(page.locator('#bv-card .rc-run')).toHaveCount(4);
+          const bar = (await page.locator('#bv-card .rc-run .sci-bar i').first().boundingBox())!; // заливка, а не рамка
+          expect(bar.height, 'смуга протоколу в роботі не малюється').toBeGreaterThanOrEqual(3);
+        }
+        if (room === 'alchemy') await expect(page.locator('#brew-line-1')).toContainText('Щит ×2');
+        const m = await page.evaluate(() => {
+          const c = document.getElementById('bv-card')!;
+          return {
+            over: c.scrollHeight - c.clientHeight,
+            static: getComputedStyle(c).position === 'static',
+            bottom: c.getBoundingClientRect().bottom - document.getElementById('geo-stage')!.getBoundingClientRect().bottom,
+          };
+        });
+        expect(m.over, `${win.width} × ${win.height}, ${room}: прокрутка в наповненій картці`).toBeLessThanOrEqual(1);
+        if (!m.static) expect(m.bottom, `${win.width} × ${win.height}, ${room}: картка нижче за сцену`).toBeLessThanOrEqual(0.5);
+        await page.locator('#bv-close').click();
+      }
+      expect(errors).toEqual([]);
+    });
+  });
+}

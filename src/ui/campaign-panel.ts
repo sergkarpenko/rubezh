@@ -68,7 +68,7 @@ export function goalNextText(party: Party): string {
   const active = party.research.active.find((p) => p.id === next.id);
   if (active) return head + ' — у роботі, ' + active.invested + ' з ' + next.points + ' очок потоку.';
   if (goalLackText(party) !== null) return head; // аудит PR #516: «Бракує трофеїв» — окремим рядком, як у превʼю
-  return head + ' — трофеїв досить, дослідіть у панелі «Дослідження».';
+  return head + ' — трофеїв досить, дослідіть у «Лабораторії» на картині бази.';
 }
 
 // Рядок «Бракує трофеїв: …» для наступного ключового протоколу (не в роботі); null — не бракує.

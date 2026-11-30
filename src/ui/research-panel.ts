@@ -28,6 +28,7 @@ import {
   missingTrophies,
   projectName,
   startProject,
+  LAB_EXTENSION_PROJECT,
   type ProjectDef,
   type ProjectId,
 } from '../core/research';
@@ -213,18 +214,19 @@ function activeHtml(party: Party): string {
     // D = ⌈(P − X) · A / K⌉ діб, A — протоколів у роботі (поділ потоку)
     const left =
       flow === 0 ? 'зупинено: немає техномантів' : 'ще ≈ ' + daysText(Math.ceil(((points - a.invested) * r.active.length) / flow));
+    // назва і «X з P · ще ≈ D» — одним рядком, смуга — під ним (аудит PR #577: чотири протоколи в роботі на 1024 × 768)
     html +=
-      '<div class="rc-run"><span>' +
+      '<div class="rc-run"><div class="rc-run-t"><span>' +
       esc(projectName(a.id)) +
-      '</span><span class="sci-bar"><i style="width:' +
-      Math.min(100, (a.invested / points) * 100) +
-      '%"></i></span><span class="meta">' +
+      '</span><span class="meta">' +
       a.invested +
       ' з ' +
       points +
       ' · ' +
       left +
-      '</span></div>';
+      '</span></div><div class="sci-bar"><i style="width:' +
+      Math.min(100, (a.invested / points) * 100) +
+      '%"></i></div></div>';
   }
   return html;
 }
@@ -243,6 +245,8 @@ function detailHtml(party: Party, def: ProjectDef, busy: boolean): string {
     esc(st.text) +
     '</span></div><div class="sci-eff">' +
     esc(plainProjectEffect(def.id, party.roster.soldiers[0])) +
+    // аудит PR #577: про четвертий слот («Лабораторія» II) інакше гравець не дізнається
+    (def.id === LAB_EXTENSION_PROJECT ? '; далі — «Лабораторія» II з четвертим' : '') +
     '</div>';
   if (r.completed.includes(def.id) || r.active.some((p) => p.id === def.id)) return html + '</div>';
   const price = sciencePrice(def.cost, party.campaign.preset);
@@ -347,6 +351,7 @@ export function labCardClick(party: Party, id: string, st: LabCardState, fail: (
   }
   if (id.startsWith('btn-start-')) {
     const def = ALL[Number(id.slice(10))];
+    st.pick = def.id; // аудит PR #577: обраний лишається — другий клік не запускає наступний протокол
     return run(() => startProject(party.econ, party.research, def.id, party.campaign.preset));
   }
   return false;

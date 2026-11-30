@@ -3356,13 +3356,14 @@
       }
       /* п25.4 (ADR-0210): широка картка «Лабораторії», «Кузні» й «Алхімічної» — на десктопі поверх усієї картини
          (під перемикачем «Місто · База»), дві колонки: ліворуч штат / черга, праворуч вкладки, плитки й обране; вужча за
-         520 px (картка під картиною на дотику й вузькому вікні) — одна колонка. Прокрутки немає (гейт e2e) */
+         470 px (картка на місці картини на дотику й вузькому вікні) — одна колонка. Прокрутки немає (гейт e2e) */
       #base-view .bv-card.wide {
         left: 8px;
         right: 8px;
         width: auto;
         overflow: auto;
         container-type: inline-size;
+        flex: none; /* картка на місці картини — росте, а не стискається у flex-колонці #base-view (аудит PR #577) */
       }
       /* десктоп з мишею: картка від верху сцени, заголовок — лівіше перемикача «Місто · База» (≈ 120 px) — ще 32 px під
          плитки на 1024 × 768 (сцена 353 px) */
@@ -3417,6 +3418,15 @@
         background: none;
         box-shadow: none;
         transform: none;
+      }
+      @media (pointer: coarse) {
+        #base-view .rc-bust {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          min-width: 44px;
+          min-height: 44px;
+        }
       }
       #base-view .rc-bust.sel {
         border-color: #00e5ff;
@@ -3489,8 +3499,36 @@
         font-size: 12px;
         line-height: 15px;
       }
+      #base-view .rc-run-t {
+        display: flex;
+        gap: 6px;
+        justify-content: space-between;
+      }
+      #base-view .rc-run-t > span:first-child {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #base-view .rc-run-t .meta {
+        flex: none;
+      }
       #base-view .rc-run .sci-bar {
-        margin: 2px 0;
+        height: 4px;
+        margin: 1px 0 3px;
+      }
+      #base-view .rc-recipe-t {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      #base-view .rc-recipe-t > div {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      #base-view .rc-recipe-t > button {
+        flex: none;
+        margin-top: 0;
       }
       #base-view .rc-tiles {
         display: grid;
