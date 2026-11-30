@@ -631,7 +631,7 @@ export function weakestRegion(party: Pick<Party, 'campaign' | 'intercept'>): Reg
 // «Шпилів» і «Пеленгом») і поза сенсорами вже приписаних ангарів; з них — найнижча довіра (рівні — порядок
 // REGION_IDS). Таких немає (ангар «Шпилів» — вузол, «Нетрі» радар 4 покриває цілком) — weakestRegion, як до п23.8.
 export function sensorGain(party: Pick<Party, 'campaign' | 'intercept' | 'geo' | 'research' | 'base'>, region: RegionId): number {
-  const radar = sensorRadar(radarRange(party.research, party.campaign.regions), party.base); // п25.2: «Сенсорна»
+  const radar = sensorRadar(radarRange(party.research, party.campaign.regions), party.base); // п25.2: «Радарна»
   const sensors = hangarSensors(party.intercept, party.geo);
   const h = hangarPos(region, party.geo);
   let gain = 0;
@@ -1014,7 +1014,7 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
     // П11.8: researchTick/workshopTick додано дзеркально partyTick — без
     // вчених і замовлень no-op (критерій П11.8.2).
     // п18.2 (ADR-0153 п. 12); п23.2 (ADR-0193): бонус «Шпилі» і сенсори ангарів
-    // п25.2 (ADR-0208): «Сенсорна» — радар вузла (sensorRadar), як partyTick у main.ts
+    // п25.2 (ADR-0208): «Радарна» — радар вузла (sensorRadar), як partyTick у main.ts
     advanceTime(
       party.geo,
       1,

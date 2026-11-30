@@ -109,7 +109,7 @@ function run(seed: number): Rec {
     interceptTick(party.intercept, party.geo);
     partyBotAirBattle(party, policy.intercept); // п19.6: як simulateParty
     repairTick(party.intercept, party.geo);
-    advanceTime(party.geo, 1, sensorRadar(radarRange(party.research), party.base)); // п25.2: «Сенсорна» — як simulateParty
+    advanceTime(party.geo, 1, sensorRadar(radarRange(party.research), party.base)); // п25.2: «Радарна» — як simulateParty
     economyTick(party.econ, party.geo, preset, totalTrust(party.campaign.regions)); // п19.2: дотація з довір
     const m2 = party.econ.money;
     researchTick(party.research, party.econ, party.geo, preset);

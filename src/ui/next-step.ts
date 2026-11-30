@@ -48,6 +48,8 @@ export interface StepTarget {
   tab: StatusTabId | null;
   id?: string;
   selector?: string;
+  // п25.4 (ADR-0210): кнопка — у картці приміщення на картині бази; спершу відкрити картку (main.ts, base-view.ts)
+  room?: { kind: 'forge'; item: ItemId };
 }
 
 export interface NextStep {
@@ -89,7 +91,7 @@ export function nextStepText(party: Party, ctx: NextStepContext): string | null 
   return nextStep(party, ctx)?.text ?? null;
 }
 
-const order = (id: ItemId): StepTarget => ({ tab: 'base', id: 'btn-order-' + id });
+const order = (id: ItemId): StepTarget => ({ tab: null, id: 'btn-order-' + id, room: { kind: 'forge', item: id } });
 // Т.97: кнопка «Запустити місію» конкретного зонда (id ставить renderProbes у panels.ts)
 const mission = (probeId: string): StepTarget => ({ tab: 'base', id: 'btn-mission-' + probeId });
 

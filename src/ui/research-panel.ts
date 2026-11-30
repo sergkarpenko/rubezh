@@ -1,24 +1,11 @@
-// П11.6 (Фаза 11, ADR-0058/0037): панель «Дослідження» у колонці стану
-// геострени. Тут — штат вчених (найм/звільнення, зарплата), слоти лабораторії,
-// каталог проєктів (старт/прогрес/завершення) і пул наукових точок. Логіка —
-// виклики src/core/research (ADR-0002), DOM — через хелпер el (src/ui/dom.ts).
-// Панель активна лише на геострені (прецедент панелі збереження, П5.3):
-// у тактичному бою кнопки вимкнені — бій не переривається (ADR-0026).
-// Вімір детермінізму: жодного RNG, все відображення стану ядра.
-//
-// T.39 «Зрозуміла наука» (docs/plans/t39-clear-science.md, тексти затверджені
-// власником): смуга кроків «дослідити → виготовити → видати» (чиста навігація,
-// кнопки смуги завжди активні, коли панель видима), шапка у три рядки, картка
-// протоколу з плашкою стану, ціною «Ціна … кр.» (Т.100: рядок прибрано) і часом «Час ≈ …» простими
-// словами, кнопка «Замовити в «Кузні»» на картці завершеного протоколу-предмета.
-// Ядро src/core не змінюється.
-//
-// Т.100 (кандидат 22, варіант В власника): коротша панель — у картці «не розпочато»
-// немає рядка «Ціна» (ціна є на кнопці), «Час» коротший; картка з невиконаною
-// передумовою згорнута до назви з плашкою «після «…»»; у завершеній немає рядка
-// ефекту. В обох назва — кнопка «▸»: тап / клік / Enter показує рядок ефекту, ще раз —
-// ховає (рішення власника після аудиту: на iPad і телефоні підказку title не побачити).
-// Розгорнуті картки пам'ятає панель (поза сейвом), стан гри не змінюється.
+// src/ui/research-panel.ts — картка «Лабораторії» на картині бази (п25.4, ADR-0210; ADR-0207 п. 16).
+// Історія: П11.6 (ADR-0058) — панель «Дослідження» у колонці «Вузол»; T.39 / Т.100 — смуга кроків, плашки стану,
+// згорнуті картки; п18.5 (ADR-0157) — ключові протоколи з трофеями; п22.7 (ADR-0189) — найм за спеціалізацією.
+// п25.4: довгий перелік прибрано (рішення власника Т.254 «менше тексту, без довгих переліків і скролів у «Вузлі»»):
+// ліворуч — штат бюстами (тап — спеціалізація, рівень і «Звільнити»), найм трьома кнопками, протоколи в роботі;
+// праворуч — вкладки груп протоколів, плитки з назвою і станом, під ними — обраний протокол (ефект, час, «Дослідити»).
+// Жодна частина картки не прокручується (гейт e2e на вікнах дотику й 1366 × 768). Логіка — виклики src/core/research
+// (ADR-0002); HTML — рядком (перемальовка лише за зміни рядка, base-view.ts), дії — делегуванням за id кнопки.
 
 import {
   HIRE_SCIENTIST_PRICE,
@@ -41,26 +28,25 @@ import {
   missingTrophies,
   projectName,
   startProject,
+  LAB_EXTENSION_PROJECT,
   type ProjectDef,
+  type ProjectId,
 } from '../core/research';
-import { BREW_IDS, BREW_LEVEL, FAST_BREW_LEVEL, WORKSHOP_CATALOG, orderItem, type ItemId } from '../core/workshop';
+import { BREW_IDS, BREW_LEVEL, FAST_BREW_LEVEL, WORKSHOP_CATALOG } from '../core/workshop';
 import { MECHANIC_TICKS_CUT, alchemyLevel } from '../core/base';
-import { forgePrice, sciencePrice } from '../core/campaign';
+import { sciencePrice } from '../core/campaign';
 import type { Party } from '../core/save';
 import { plainProjectEffect } from './effects';
-import { orderButtonState, trophyListText } from './workshop-panel';
-import { el, setWhy } from './dom';
-import { setIconText } from './icons';
-import type { LogCat } from './journal';
-import { daysText, plural, ticksText } from './text';
+import { trophyListText } from './workshop-panel';
+import { daysText, plural } from './text';
 import { portraitHtml } from './portrait';
 
-// п21.4 (ADR-0178): сторона аватара техноманта в рядку штату, CSS px — рішення власника «Б. Більші»
+// п21.4 (ADR-0178): сторона бюста техноманта, CSS px — рішення власника «Б. Більші»
 export const STAFF_AVATAR = 32;
 
 // п18.5 (ADR-0157): ціна ключового протоколу в трофеях — «демон 6, гончак 3» (порядок типів ядра).
 export function trophyCostText(def: ProjectDef): string {
-  return trophyListText(def.trophies); // п22.7: спільний текст з казаном (і трофей «чемпіон»)
+  return trophyListText(def.trophies); // п22.7: спільний текст з «Алхімічною» (і трофей «чемпіон»)
 }
 
 // п22.7 (ADR-0189): тексти спеціалізацій — числа з констант ядра (урок П9.1).
@@ -73,7 +59,7 @@ export const SPEC_HINT: Record<ScientistSpec, string> = {
 };
 
 // Ефект техноманта його рівня: «+2 очки за добу», «варить «Стимулятор», «Щит»», «Кузня» −20 % часу».
-// п22.7 (аудит PR #553): алхімік без модуля казана — з приміткою (brewItem тоді відмовляє).
+// п22.7 (аудит PR #553): алхімік без «Алхімічної» — з приміткою (brewItem тоді відмовляє).
 export function specEffectText(s: Scientist, cauldron = 1): string {
   const level = scientistLevel(s);
   if (s.spec === 'researcher') return '+' + plural(level, 'очко', 'очки', 'очок') + ' за добу';
@@ -92,386 +78,281 @@ export function nextLevelText(s: Scientist): string {
   return 'до рівня ' + (level + 1) + ' — ще ' + plural(k, 'протокол', 'протоколи', 'протоколів');
 }
 
-// Залежності від шару застосунку (main.ts): читання стану і дії панелі.
-// Панель не знає, як саме стан зберігається у застосунку.
-export interface ResearchPanelDeps {
-  getParty(): Party;
-  inBattle(): boolean; // тактичний бій триває — панель вимкнена (прецедент збереження)
-  isGameOver(): boolean; // банкрутство (ADR-0021)
-  journal(text: string, cls?: string, cat?: LogCat): void;
-  drainResearch(): void; // нові події науки -> журнал (seen-трекінг у src/ui/journal.ts)
-  renderAll(): void;
-  // T.39: кроки смуги — чиста навігація, стан гри не змінюється
-  scrollToResearch(): void; // крок 1 — прокрутити до панелі «Дослідження»
-  scrollToWorkshop(): void; // крок 2 — прокрутити до панелі «Кузня» (#workshop)
-  showSquadTab(): void; // крок 3 — перемкнути вкладку на «Загін»
+// Групи протоколів — вкладки картки (рішення власника п25.4: перелік без прокрутки — групами).
+export const PROJECT_GROUPS: readonly { name: string; defs: readonly ProjectDef[] }[] = [
+  { name: 'Протоколи', defs: PROJECTS },
+  { name: 'Ключові', defs: KEY_PROJECTS },
+  { name: 'Зброя', defs: WEAPON_PROJECTS },
+  { name: 'Загін', defs: SQUAD_PROJECTS },
+];
+// Наскрізний номер протоколу — id кнопки «Дослідити» (btn-start-<i>), як у колишній панелі.
+const ALL: readonly ProjectDef[] = PROJECT_GROUPS.flatMap((g) => g.defs);
+
+// Стан картки поза сейвом: вкладка, обраний протокол, розгорнутий техномант.
+export interface LabCardState {
+  group: number;
+  pick: ProjectId | null;
+  staff: string | null;
+}
+export const newLabCardState = (): LabCardState => ({ group: 0, pick: null, staff: null });
+
+const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
+// Причина, чому протокол не стартувати зараз (рядок під кнопкою); null — можна. Джерело правди — startProject.
+export function startBlockReason(party: Party, def: ProjectDef): string | null {
+  const r = party.research;
+  if (r.completed.includes(def.id)) return 'завершено';
+  if (r.active.some((p) => p.id === def.id)) return 'у роботі';
+  if (def.prerequisite !== undefined && !r.completed.includes(def.prerequisite)) return 'спершу «' + projectName(def.prerequisite) + '»';
+  if (r.active.length >= r.slots) return 'немає вільного слота (' + r.active.length + '/' + r.slots + ')';
+  const lack = missingTrophies(r.trophies, def.trophies); // п18.5: ключові протоколи — трофеї на вході
+  if (lack !== undefined) return lack;
+  const price = sciencePrice(def.cost, party.campaign.preset);
+  if (party.econ.money < price) return 'недостатньо кредитів (ціна ' + price + ')';
+  return null;
 }
 
-export interface ResearchPanel {
-  render(): void;
+// Стан протоколу для плитки: перша підходяща умова згори вниз (T.39).
+export function projectState(party: Party, def: ProjectDef): { text: string; cls: string } {
+  const r = party.research;
+  if (r.completed.includes(def.id)) return { text: '✓ завершено', cls: 'ok' };
+  const a = r.active.find((p) => p.id === def.id);
+  if (a !== undefined) return { text: 'у роботі ' + Math.floor((a.invested / def.points) * 100) + ' %', cls: 'run' };
+  if (def.prerequisite !== undefined && !r.completed.includes(def.prerequisite))
+    return { text: 'після «' + projectName(def.prerequisite) + '»', cls: 'lock' };
+  if (missingTrophies(r.trophies, def.trophies) !== undefined) return { text: 'бракує трофеїв', cls: 'lock' };
+  return { text: sciencePrice(def.cost, party.campaign.preset) + ' кр.', cls: '' };
 }
 
-export function createResearchPanel(deps: ResearchPanelDeps): ResearchPanel {
-  // Т.100: згорнуті й завершені картки, у яких гравець розгорнув рядок ефекту
-  const shown = new Set<string>();
+// Чи можна почати протокол зараз — лічильник у вкладці групи.
+const startable = (party: Party, def: ProjectDef): boolean => startBlockReason(party, def) === null;
 
-  // Причина, чому проєкт не можна стартувати зараз (підказка на кнопці);
-  // null — можна. Перевірки дублюють правила ядра лише для підказки —
-  // джерело правди лишається throw'и startProject (ядро не дублюється).
-  function startBlockReason(party: Party, def: ProjectDef): string | null {
-    const r = party.research;
-    if (r.completed.includes(def.id)) return 'завершено';
-    if (r.active.some((p) => p.id === def.id)) return 'у роботі';
-    // Т.100: невиконана передумова — картка згорнута без кнопки старту, причину показує плашка «після «…»»
-    if (r.active.length >= r.slots) return 'немає вільного слота (' + r.active.length + '/' + r.slots + ')';
-    const lack = missingTrophies(r.trophies, def.trophies); // п18.5: ключові протоколи — трофеї на вході
-    if (lack !== undefined) return lack;
-    const price = sciencePrice(def.cost, party.campaign.preset);
-    if (party.econ.money < price) return 'недостатньо кредитів (ціна ' + price + ')';
-    return null;
+// Обраний протокол групи: збережений, інакше перший, який можна почати, інакше перший незавершений.
+function pickOf(party: Party, st: LabCardState): ProjectDef {
+  const defs = PROJECT_GROUPS[st.group].defs;
+  return (
+    defs.find((d) => d.id === st.pick) ??
+    defs.find((d) => startable(party, d)) ??
+    defs.find((d) => !party.research.completed.includes(d.id)) ??
+    defs[0]
+  );
+}
+
+function staffHtml(party: Party, st: LabCardState, busy: boolean): string {
+  const r = party.research;
+  const preset = party.campaign.preset;
+  const hirePrice = sciencePrice(HIRE_SCIENTIST_PRICE, preset);
+  const salary = sciencePrice(SCIENTIST_SALARY, preset);
+  let html = '<div class="rc-lbl">Штат · ' + r.scientists.length + ' · утримання ' + salary + ' кр./добу</div><div class="rc-staff">';
+  for (const s of r.scientists) {
+    html +=
+      '<button type="button" class="rc-bust' +
+      (st.staff === s.id ? ' sel' : '') +
+      '" id="rc-sci-' +
+      esc(s.id) +
+      '" aria-label="' +
+      esc(s.name + ', ' + SPEC_NAMES[s.spec] + ' ' + scientistLevel(s)) +
+      '" aria-expanded="' +
+      (st.staff === s.id) +
+      '">' +
+      portraitHtml(s.id, STAFF_AVATAR) +
+      '<span class="rc-lvl">' +
+      SPEC_NAMES[s.spec][0] +
+      scientistLevel(s) +
+      '</span></button>';
   }
-
-  // T.39: плашка стану картки протоколу — перша підходяща умова згори вниз.
-  function badgeFor(party: Party, def: ProjectDef): { text: string; cls: string } {
-    const r = party.research;
-    if (r.completed.includes(def.id)) return { text: 'завершено', cls: 'ok' };
-    if (r.active.some((p) => p.id === def.id)) return { text: 'у роботі', cls: 'run' };
-    if (def.prerequisite !== undefined && !r.completed.includes(def.prerequisite))
-      return { text: 'після «' + projectName(def.prerequisite) + '»', cls: 'lock' };
-    if (r.active.length >= r.slots) return { text: 'немає вільного слота', cls: 'lock' };
-    if (missingTrophies(r.trophies, def.trophies) !== undefined) return { text: 'бракує трофеїв', cls: 'lock' }; // п18.5
-    if (party.econ.money < sciencePrice(def.cost, party.campaign.preset)) return { text: 'бракує кредитів', cls: 'lock' };
-    if (r.scientists.length === 0) return { text: 'потрібен техномант', cls: 'lock' };
-    return { text: 'доступний', cls: '' };
+  if (r.scientists.length === 0) html += '<span class="meta">немає — протоколи стоять</span>';
+  html += '</div>';
+  const sel = r.scientists.find((s) => s.id === st.staff);
+  if (sel !== undefined) {
+    // п22.7: «Зінаїда · Дослідник 1 · +1 очко за добу», нижче — шлях до рівня і «Звільнити»
+    html +=
+      '<div class="rc-row" id="sci-spec-' +
+      esc(sel.id) +
+      '"><b>' +
+      esc(sel.name) +
+      '</b> · ' +
+      SPEC_NAMES[sel.spec] +
+      ' ' +
+      scientistLevel(sel) +
+      ' · ' +
+      esc(specEffectText(sel, alchemyLevel(party.base))) +
+      '<br><span class="meta">' +
+      nextLevelText(sel) +
+      '</span> <button type="button" class="rc-mini" id="btn-fire-' +
+      esc(sel.id) +
+      '"' +
+      (busy ? ' disabled' : '') +
+      ' title="Без повернення кредитів; рівень втрачається">Звільнити</button></div>';
   }
-
-  // T.39: «Час ≈ …» простими словами. K — техномантів, P — очок протоколу.
-  // Т.100 (варіант В): K ≥ 1 — «Час ≈ D діб» з наявним штатом; K = 0 — «Час ≈ P діб, з двома — ⌈P/2⌉»
-  // (друге число без слова «діб», як у тексті Т.39).
-  function timeTextNotStarted(points: number, scientists: number): string {
-    if (scientists >= 1) return 'Час ≈ ' + daysText(Math.ceil(points / scientists));
-    return 'Час ≈ ' + daysText(points) + ', з двома — ' + Math.ceil(points / 2);
+  // п22.7: найм — кнопка на спеціалізацію; «Дослідник» лишає id btn-hire-scientist
+  const poor = party.econ.money < hirePrice;
+  html += '<div class="rc-lbl">Вербувати · ' + hirePrice + ' кр.</div><div class="rc-hire">';
+  for (const spec of SCIENTIST_SPECS) {
+    html +=
+      '<button type="button" id="' +
+      (spec === 'researcher' ? 'btn-hire-scientist' : 'btn-hire-' + spec) +
+      '"' +
+      (busy || poor ? ' disabled' : '') +
+      ' title="' +
+      esc(SPEC_NAMES[spec] + ': ' + SPEC_HINT[spec]) +
+      '">' +
+      SPEC_NAMES[spec] +
+      '</button>';
   }
+  html += '</div>';
+  if (poor && !busy) html += '<div class="btn-why">Бракує кредитів</div>';
+  return html;
+}
 
-  function renderResearchPanel(): void {
-    const party = deps.getParty();
-    deps.drainResearch();
-    const r = party.research;
-    const box = el('research');
-    box.innerHTML = '';
-    const busy = deps.inBattle() || deps.isGameOver();
-    const preset = party.campaign.preset;
-    const hirePrice = sciencePrice(HIRE_SCIENTIST_PRICE, preset);
-    const salary = sciencePrice(SCIENTIST_SALARY, preset);
-    const scientists = r.scientists.length;
-    // п22.5 (ADR-0187, аудит PR #551): потік за добу — сума очок штату (дослідник — за рівнем), оцінки часу — від нього
-    const flow = r.scientists.reduce((sum, s) => sum + scientistPoints(s), 0);
-
-    // T.39: смуга кроків «1. Дослідити → 2. Виготовити → 3. Видати» — навігація;
-    // кнопки смуги завжди активні, коли панель видима (стан гри не змінюється)
-    const steps = document.createElement('div');
-    steps.className = 'sci-steps';
-    const stepDefs: [string, string, string, () => void][] = [
-      ['btn-sci-step-1', '1. Дослідити', 'протокол тут', () => deps.scrollToResearch()],
-      ['btn-sci-step-2', '2. Виготовити', 'у «Кузні»', () => deps.scrollToWorkshop()],
-      ['btn-sci-step-3', '3. Видати', 'вкладка «Загін»', () => deps.showSquadTab()],
-    ];
-    for (let i = 0; i < stepDefs.length; i++) {
-      if (i > 0) {
-        const arr = document.createElement('span');
-        arr.className = 'arr';
-        arr.textContent = '→';
-        steps.appendChild(arr);
-      }
-      const [id, title, sub, action] = stepDefs[i];
-      const b = document.createElement('button');
-      b.id = id;
-      b.innerHTML = '<b>' + title + '</b>' + sub;
-      b.onclick = action;
-      steps.appendChild(b);
-    }
-    box.appendChild(steps);
-
-    // T.39: шапка — три рядки: штат і утримання, потік, протоколи в роботі
-    const head = document.createElement('div');
-    head.className = 'sci-head';
-    const l1 = document.createElement('div');
-    l1.innerHTML = 'Техномантів: <b>' + scientists + '</b> · утримання ' + salary + ' кр. за добу';
-    const l2 = document.createElement('div');
-    l2.textContent = 'Потік: ' + flow + ' за добу (кожен техномант — 1, дослідник рівня 2 / 3 — 2 / 3)';
-    const l3 = document.createElement('div');
-    l3.innerHTML = 'Протоколів у роботі: <b>' + r.active.length + ' з ' + r.slots + '</b>';
-    head.append(l1, l2, l3);
-    box.appendChild(head);
-
-    // п22.7 (ADR-0189, рішення власника «А. У чинних панелях»): вербування — кнопка на кожну спеціалізацію;
-    // «Дослідник» лишає id btn-hire-scientist (прецедент btn-hire у панелі «Фінанси»), решта — btn-hire-<spec>
-    const hireRow = document.createElement('div');
-    hireRow.className = 'sci-hire';
-    const hireLabel = document.createElement('span');
-    hireLabel.className = 'meta';
-    hireLabel.textContent = 'Вербувати техноманта:';
-    hireRow.appendChild(hireLabel);
-    const poor = party.econ.money < hirePrice;
-    for (const spec of SCIENTIST_SPECS) {
-      const hire = document.createElement('button');
-      hire.id = spec === 'researcher' ? 'btn-hire-scientist' : 'btn-hire-' + spec;
-      // Т.128 (рішення власника): іконка перед підписом, ціна в дужках — як у «Вербувати оперативника (100)»
-      setIconText(hire, 'tech', SPEC_NAMES[spec] + ' (' + hirePrice + ')');
-      hire.disabled = busy || poor;
-      hire.title = poor
-        ? 'Недостатньо кредитів (ціна вербування ' + hirePrice + ')'
-        : SPEC_NAMES[spec] + ': ' + SPEC_HINT[spec] + ' (−' + hirePrice + ', утримання ' + salary + '/добу)';
-      hire.onclick = () => {
-        try {
-          hireScientist(party.econ, party.research, party.campaign.preset, spec);
-        } catch (e) {
-          deps.journal('✗ ' + (e as Error).message, 'lose', 'base');
-        }
-        deps.renderAll();
-      };
-      hireRow.appendChild(hire);
-    }
-    box.appendChild(hireRow);
-    if (poor) {
-      const w = document.createElement('div');
-      w.className = 'btn-why'; // Т.43: одна причина на рядок кнопок (прецедент рядка перехоплювача)
-      w.textContent = 'Недостатньо кредитів (ціна вербування ' + hirePrice + ')';
-      box.appendChild(w);
-    }
-
-    // штат вчених — по рядку на вченого: бюст, ім'я, спеціалізація з рівнем, ефект, до наступного рівня; звільнення
-    if (r.scientists.length > 0) {
-      const staff = document.createElement('div');
-      staff.className = 'staff';
-      staff.style.margin = '6px 0';
-      for (const s of r.scientists) {
-        const row = document.createElement('div');
-        row.className = 'soldier';
-        row.style.marginBottom = '2px';
-        const name = document.createElement('span');
-        name.style.minWidth = '64px';
-        name.className = 'sci-staff-name'; // п22.7: ім'я тягнеться — «Звільнити» праворуч
-        name.textContent = s.name;
-        // п21.4 (ADR-0178): мальований бюст техноманта перед іменем; шолом кодом — запасний
-        row.insertAdjacentHTML('beforeend', portraitHtml(s.id, STAFF_AVATAR));
-        // п22.7: «Алхімік 2 · варить «Стимулятор», «Щит» · до рівня 3 — ще 2 протоколи»
-        const info = document.createElement('span');
-        info.className = 'sci-spec';
-        info.id = 'sci-spec-' + s.id;
-        info.innerHTML =
-          '<b>' +
-          SPEC_NAMES[s.spec] +
-          ' ' +
-          scientistLevel(s) +
-          '</b> · ' +
-          specEffectText(s, alchemyLevel(party.base)) +
-          ' · ' +
-          nextLevelText(s);
-        const fire = document.createElement('button');
-        fire.id = 'btn-fire-' + s.id;
-        fire.textContent = 'Звільнити';
-        fire.disabled = busy;
-        fire.title = 'Звільнити без повернення кредитів (утримання більше не нараховується; рівень техноманта втрачається)';
-        fire.onclick = () => {
-          try {
-            fireScientist(party.research, s.id);
-          } catch (e) {
-            deps.journal('✗ ' + (e as Error).message, 'lose', 'base');
-          }
-          deps.renderAll();
-        };
-        row.append(name, fire, info); // п22.7: «Звільнити» — поруч з іменем, спеціалізація й ефект — рядком нижче
-        staff.appendChild(row);
-      }
-      box.appendChild(staff);
-    }
-
-    // T.39: картка протоколу: рядок 1 — назва + плашка стану; рядок 2 — ефект
-    // простими словами; далі — за станом (ціна/час/кнопка, смуга прогресу,
-    // «Замовити в «Кузні»»). Назви — з каталогу (П12.6, ADR-0064).
-    const catalog = document.createElement('div');
-    const ref = party.roster.soldiers[0];
-    // п18.5 (ADR-0157): після звичайних — три ключові протоколи ланцюжка до Брами Розриву (до п18.5 сховано)
-    // п20.4 (ADR-0168): за ними — протоколи зброї (свій на кожну, виріб у «Кузні»)
-    // п22.4 (ADR-0186): останнім блоком — протоколи розміру загону «Тактична мережа I / II»
-    const all = [...PROJECTS, ...KEY_PROJECTS, ...WEAPON_PROJECTS, ...SQUAD_PROJECTS];
-    for (let i = 0; i < all.length; i++) {
-      const def = all[i];
-      if (i === PROJECTS.length) {
-        const sep = document.createElement('div');
-        sep.className = 'sci-row sci-key-head';
-        sep.innerHTML = '<b>Ключові протоколи</b> — шлях до Брами Розриву, потрібні трофеї';
-        catalog.appendChild(sep);
-      }
-      if (i === PROJECTS.length + KEY_PROJECTS.length) {
-        const sep = document.createElement('div');
-        sep.className = 'sci-row sci-key-head';
-        sep.innerHTML = '<b>Зброя</b> — виріб у «Кузні», видача — у вікні спорядження перед вильотом';
-        catalog.appendChild(sep);
-      }
-      if (i === PROJECTS.length + KEY_PROJECTS.length + WEAPON_PROJECTS.length) {
-        const sep = document.createElement('div');
-        sep.className = 'sci-row sci-key-head';
-        sep.innerHTML = '<b>Загін</b> — більше бійців у місії, на штурмі бази й біля Брами';
-        catalog.appendChild(sep);
-      }
-      const active = r.active.find((p) => p.id === def.id);
-      const done = r.completed.includes(def.id);
-      const card = document.createElement('div');
-      card.className = 'sci-card';
-      const top = document.createElement('div');
-      top.className = 'sci-top';
-      const name = document.createElement('span');
-      name.className = 'sci-name';
-      name.textContent = def.name;
-      const badge = badgeFor(party, def);
-      const bs = document.createElement('span');
-      bs.className = 'sci-badge' + (badge.cls === '' ? '' : ' ' + badge.cls);
-      bs.textContent = badge.text;
-      top.append(name, bs);
-      card.appendChild(top);
-      const effText = plainProjectEffect(def.id, ref);
-      // Т.100: невиконана передумова — картка згорнута до назви з плашкою «після «…»»
-      // (ціна і кнопка з'являться, коли передумову завершено)
-      // п18.5 (ADR-0157): ключовий протокол без трофеїв — так само згорнутий (плашка «бракує трофеїв»);
-      // у рядку ефекту за кнопкою-назвою — і ціна в трофеях
-      const lacksTrophies = def.trophies !== undefined && missingTrophies(r.trophies, def.trophies) !== undefined;
-      const folded = !done && !active && ((def.prerequisite !== undefined && !r.completed.includes(def.prerequisite)) || lacksTrophies);
-      const eff = document.createElement('div');
-      eff.className = 'sci-eff';
-      eff.textContent = folded && def.trophies !== undefined ? effText + ' · трофеї: ' + trophyCostText(def) : effText;
-      if (folded || done) {
-        // Т.100: рядок ефекту — за кнопкою-назвою; працює й у бою (лише вигляд панелі)
-        const open = shown.has(def.id);
-        const toggle = document.createElement('button');
-        toggle.id = 'btn-sci-eff-' + def.id;
-        toggle.className = 'sci-name sci-toggle';
-        toggle.textContent = (open ? '▾\u00a0' : '▸\u00a0') + def.name; // нерозривний пробіл: стрілка не лишається сама в рядку
-        toggle.setAttribute('aria-expanded', String(open));
-        toggle.onclick = () => {
-          if (shown.has(def.id)) shown.delete(def.id);
-          else shown.add(def.id);
-          renderResearchPanel();
-          document.getElementById(toggle.id)?.focus();
-        };
-        name.replaceWith(toggle);
-        card.title = effText; // для миші — і підказкою
-        if (open) card.appendChild(eff);
-        if (folded) {
-          card.classList.add('folded');
-          catalog.appendChild(card);
-          continue;
-        }
-      } else {
-        card.appendChild(eff);
-      }
-
-      if (done) {
-        // T.39: завершений протокол-предмет (усі, крім «Розширення лабораторії»):
-        // кнопка «Замовити в «Кузні»» — та сама умова активності і той самий title,
-        // що й btn-order-<id> у «Кузні» (orderItem, спільний хелпер workshop-panel)
-        if (Object.prototype.hasOwnProperty.call(WORKSHOP_CATALOG, def.id)) {
-          // п18.5: «Розширення лабораторії» і ключові протоколи предмета не дають — лише плашка
-          const itemId = def.id as ItemId;
-          const price = forgePrice(WORKSHOP_CATALOG[itemId].cost, preset, party.campaign.regions); // п23.2
-          const forge = document.createElement('button');
-          forge.id = 'btn-forge-' + itemId;
-          forge.className = 'research wide';
-          forge.textContent = 'Замовити в «Кузні» — ' + price + ' кр.';
-          const st = orderButtonState(party, itemId, busy);
-          forge.disabled = st.disabled;
-          forge.title = st.title;
-          forge.onclick = () => {
-            try {
-              orderItem(party.econ, party.workshop, party.research, itemId, preset, party.base, party.campaign.regions);
-            } catch (e) {
-              deps.journal('✗ ' + (e as Error).message, 'lose', 'base');
-            }
-            deps.renderAll();
-          };
-          card.appendChild(forge);
-          setWhy(forge, st.why); // Т.43
-          // під кнопкою — що з предметом зараз: в «Кузні» і/або на складі
-          // (гарматний модуль — Т.78: встановлюється в панелі «Перехоплювач»)
-          const notes: string[] = [];
-          const q = party.workshop.queue.find((o) => o.id === itemId);
-          if (q) notes.push('У «Кузні»: виготовляється, ще ' + ticksText(q.ticksLeft));
-          const onStore = party.workshop.store[itemId];
-          if (onStore > 0) {
-            // Т.78 (аудит): модуль уже на перехоплювачі — другий не встановити, підказки на дію немає
-            const hint =
-              itemId !== 'gun-module'
-                ? ' — видайте на вкладці «Загін»'
-                : party.intercept.fighters.every((f) => f.gunModule === true)
-                  ? ''
-                  : ' — встановіть у панелі «Перехоплювачі»'; // п19.4: панель середньої колонки
-            notes.push('На складі: ' + onStore + hint);
-          }
-          for (const n of notes) {
-            const note = document.createElement('div');
-            note.className = 'sci-row';
-            note.textContent = n;
-            card.appendChild(note);
-          }
-        }
-        // «Розширення лабораторії»: лише плашка
-      } else if (active) {
-        // у роботі: смуга прогресу (invested/points) і рядок «X з P очок потоку · ще ≈ D»
-        const points = PROJECT_CATALOG[def.id].points;
-        const bar = document.createElement('div');
-        bar.className = 'sci-bar';
-        const fill = document.createElement('i');
-        fill.style.width = Math.min(100, (active.invested / points) * 100) + '%';
-        bar.appendChild(fill);
-        card.appendChild(bar);
-        const row = document.createElement('div');
-        row.className = 'sci-row';
-        if (scientists === 0) {
-          row.innerHTML = '<b>' + active.invested + ' з ' + points + '</b> очок потоку · зупинено: немає техномантів';
-        } else {
-          // D = ⌈(P − X) · A / K⌉ діб, A — протоколів у роботі
-          const d = Math.ceil(((points - active.invested) * r.active.length) / flow);
-          row.innerHTML = '<b>' + active.invested + ' з ' + points + '</b> очок потоку · ще ≈ ' + daysText(d);
-        }
-        card.appendChild(row);
-      } else {
-        // не розпочато: «Час ≈ …», кнопка на всю ширину з ціною (Т.100: окремого рядка «Ціна» немає);
-        // активна тільки коли reason null (ті самі правила, що в ядрі startProject)
-        const price = sciencePrice(def.cost, preset);
-        const tRow = document.createElement('div');
-        tRow.className = 'sci-row';
-        tRow.textContent = timeTextNotStarted(def.points, flow);
-        card.append(tRow);
-        if (def.trophies !== undefined) {
-          // п18.5: трофеї на вході — «Трофеї: демон 6, гончак 3» (списуються разом із кредитами)
-          const trRow = document.createElement('div');
-          trRow.className = 'sci-row';
-          trRow.textContent = 'Трофеї: ' + trophyCostText(def);
-          card.append(trRow);
-        }
-        const start = document.createElement('button');
-        start.id = 'btn-start-' + i;
-        start.className = 'research wide'; // не 'mission': той клас — семантика запуску місії
-        start.textContent = 'Дослідити — ' + price + ' кр.';
-        const reason = startBlockReason(party, def);
-        start.disabled = busy || reason !== null;
-        start.title = reason ?? 'Почати протокол (−' + price + ')';
-        start.onclick = () => {
-          try {
-            startProject(party.econ, party.research, def.id, party.campaign.preset);
-          } catch (e) {
-            deps.journal('✗ ' + (e as Error).message, 'lose', 'base');
-          }
-          deps.renderAll();
-        };
-        card.appendChild(start);
-        setWhy(start, reason); // Т.43: reason — той самий рядок, що в title
-      }
-      catalog.appendChild(card);
-    }
-    box.appendChild(catalog);
+function activeHtml(party: Party): string {
+  const r = party.research;
+  const flow = r.scientists.reduce((sum, s) => sum + scientistPoints(s), 0);
+  let html = '<div class="rc-lbl">У роботі ' + r.active.length + ' з ' + r.slots + ' · потік ' + flow + ' за добу</div>';
+  for (const a of r.active) {
+    const points = PROJECT_CATALOG[a.id].points;
+    // D = ⌈(P − X) · A / K⌉ діб, A — протоколів у роботі (поділ потоку)
+    const left =
+      flow === 0 ? 'зупинено: немає техномантів' : 'ще ≈ ' + daysText(Math.ceil(((points - a.invested) * r.active.length) / flow));
+    // назва і «X з P · ще ≈ D» — одним рядком, смуга — під ним (аудит PR #577: чотири протоколи в роботі на 1024 × 768)
+    html +=
+      '<div class="rc-run"><div class="rc-run-t"><span>' +
+      esc(projectName(a.id)) +
+      '</span><span class="meta">' +
+      a.invested +
+      ' з ' +
+      points +
+      ' · ' +
+      left +
+      '</span></div><div class="sci-bar"><i style="width:' +
+      Math.min(100, (a.invested / points) * 100) +
+      '%"></i></div></div>';
   }
+  return html;
+}
 
-  return { render: renderResearchPanel };
+function detailHtml(party: Party, def: ProjectDef, busy: boolean): string {
+  const r = party.research;
+  const i = ALL.indexOf(def);
+  const st = projectState(party, def);
+  const flow = r.scientists.reduce((sum, s) => sum + scientistPoints(s), 0);
+  let html =
+    '<div class="rc-detail"><div><b>' +
+    esc(def.name) +
+    '</b> <span class="sci-badge ' +
+    st.cls +
+    '">' +
+    esc(st.text) +
+    '</span></div><div class="sci-eff">' +
+    esc(plainProjectEffect(def.id, party.roster.soldiers[0])) +
+    // аудит PR #577: про четвертий слот («Лабораторія» II) інакше гравець не дізнається
+    (def.id === LAB_EXTENSION_PROJECT ? '; далі — «Лабораторія» II з четвертим' : '') +
+    '</div>';
+  if (r.completed.includes(def.id) || r.active.some((p) => p.id === def.id)) return html + '</div>';
+  const price = sciencePrice(def.cost, party.campaign.preset);
+  // T.39 / Т.100: «Час ≈ D діб» з наявним потоком; без штату — «Час ≈ P діб, з двома — ⌈P/2⌉»
+  const time =
+    flow >= 1
+      ? 'Час ≈ ' + daysText(Math.ceil(def.points / flow))
+      : 'Час ≈ ' + daysText(def.points) + ', з двома — ' + Math.ceil(def.points / 2);
+  html += '<div class="meta">' + time + (def.trophies !== undefined ? ' · трофеї: ' + trophyCostText(def) : '') + '</div>';
+  const why = startBlockReason(party, def);
+  html +=
+    '<button type="button" class="research" id="btn-start-' +
+    i +
+    '"' +
+    (busy || why !== null ? ' disabled' : '') +
+    '>Дослідити — ' +
+    price +
+    ' кр.</button>';
+  if (why !== null && !busy) html += '<div class="btn-why">' + esc(why) + '</div>';
+  return html + '</div>';
+}
+
+// Тіло картки «Лабораторії»: actions — «Покращити» з base-view (рівень II, ADR-0208).
+export function labCardHtml(party: Party, st: LabCardState, busy: boolean, actions: string): string {
+  const group = PROJECT_GROUPS[st.group];
+  const pick = pickOf(party, st);
+  let tabs = '<div class="rc-tabs" role="tablist">';
+  PROJECT_GROUPS.forEach((g, gi) => {
+    const n = g.defs.filter((d) => startable(party, d)).length;
+    tabs +=
+      '<button type="button" role="tab" id="rc-grp-' +
+      gi +
+      '" aria-selected="' +
+      (gi === st.group) +
+      '" class="' +
+      (gi === st.group ? 'active' : '') +
+      '">' +
+      g.name +
+      (n > 0 ? ' <span class="rc-n">' + n + '</span>' : '') +
+      '</button>';
+  });
+  tabs += '</div><div class="rc-tiles">';
+  for (const def of group.defs) {
+    const s = projectState(party, def);
+    tabs +=
+      '<button type="button" class="rc-tile' +
+      (def === pick ? ' sel' : '') +
+      (s.cls === '' ? '' : ' ' + s.cls) +
+      '" id="rc-prj-' +
+      def.id +
+      '" aria-pressed="' +
+      (def === pick) +
+      '"><span class="rc-t">' +
+      esc(def.name) +
+      '</span><span class="rc-s">' +
+      esc(s.text) +
+      '</span></button>';
+  }
+  tabs += '</div>';
+  return (
+    '<div class="rc rc-lab"><div class="rc-side">' +
+    staffHtml(party, st, busy) +
+    activeHtml(party) +
+    actions +
+    '</div><div class="rc-main">' +
+    tabs +
+    detailHtml(party, pick, busy) +
+    '</div></div>'
+  );
+}
+
+// Дія кнопки картки: true — стан картки чи гри змінено (перемалювати). Помилка ядра — у журнал.
+export function labCardClick(party: Party, id: string, st: LabCardState, fail: (e: Error) => void): boolean {
+  const run = (f: () => void): true => {
+    try {
+      f();
+    } catch (e) {
+      fail(e as Error);
+    }
+    return true;
+  };
+  if (id.startsWith('rc-grp-')) {
+    st.group = Number(id.slice(7));
+    st.pick = null;
+    return true;
+  }
+  if (id.startsWith('rc-prj-')) {
+    st.pick = id.slice(7) as ProjectId;
+    return true;
+  }
+  if (id.startsWith('rc-sci-')) {
+    st.staff = st.staff === id.slice(7) ? null : id.slice(7);
+    return true;
+  }
+  if (id.startsWith('btn-fire-')) {
+    st.staff = null;
+    return run(() => fireScientist(party.research, id.slice(9)));
+  }
+  if (id === 'btn-hire-scientist' || SCIENTIST_SPECS.some((s) => id === 'btn-hire-' + s)) {
+    const spec: ScientistSpec = id === 'btn-hire-scientist' ? 'researcher' : (id.slice(9) as ScientistSpec);
+    return run(() => hireScientist(party.econ, party.research, party.campaign.preset, spec));
+  }
+  if (id.startsWith('btn-start-')) {
+    const def = ALL[Number(id.slice(10))];
+    st.pick = def.id; // аудит PR #577: обраний лишається — другий клік не запускає наступний протокол
+    return run(() => startProject(party.econ, party.research, def.id, party.campaign.preset));
+  }
+  return false;
 }

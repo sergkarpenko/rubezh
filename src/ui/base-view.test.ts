@@ -35,7 +35,6 @@ function deps(over: Partial<BaseViewDeps> = {}): BaseViewDeps {
     journal: vi.fn(),
     renderAll: vi.fn(),
     showFighters: vi.fn(),
-    showPanel: vi.fn(),
     store: { read: () => stored, write: (v) => void (stored = v) },
     ...over,
   };
@@ -144,14 +143,23 @@ describe('п25.3: картина — місця й картки', () => {
     expect(party.research.log.at(-1)).toEqual({ type: 'demolish', kind: 'post', place: 5 });
   });
 
-  it('«Лабораторія»: без «Знести», «Покращити» — з причиною ядра, кнопка веде до «Дослідження»', () => {
-    const showPanel = vi.fn();
-    view({ showPanel }).select(0);
+  it('п25.4: «Лабораторія» і «Кузня» — широкі картки без «Знести»; «Покращити» «Лабораторії» — лише після протоколу', () => {
+    view().select(0);
+    expect(q('#bv-card').classList.contains('wide')).toBe(true);
     expect(q('#bv-demolish')).toBeNull();
+    expect(q('#bv-upgrade')).toBeNull();
+    expect(q('#bv-open')).toBeNull();
+    party.research.completed.push('lab-extension');
+    party.base.build = { place: 7, kind: 'post', level: 1, ticksLeft: 5 };
+    view().select(0);
     expect(q('#bv-upgrade').disabled).toBe(true);
-    expect(q('#bv-card .btn-why').textContent).toBe('«Лабораторія» II — четвертий слот: спершу протокол «Розширення лабораторії»');
-    q('#bv-open').click();
-    expect(showPanel).toHaveBeenCalledWith('lab');
+    expect(q('#bv-card .btn-why').textContent).toBe('Уже йде будівництво «Оборонний пост» — одне за раз');
+    view().select(1);
+    expect(q('#bv-card').dataset.room).toBe('forge');
+    expect(q('#bv-demolish')).toBeNull();
+    view().select(4);
+    expect(q('#bv-card').classList.contains('wide')).toBe(false);
+    expect(q('#base-view').classList.contains('wide-open')).toBe(false);
   });
 
   it('док веде до «Перехоплювачів»; бій чи кінець гри — кнопки картки вимкнені', () => {
@@ -253,5 +261,52 @@ describe('п25.3 (аудит PR #576): нова партія і стартови
     const v = createBaseView(deps({ getParty: () => null }));
     expect(() => v.place(true)).not.toThrow();
     expect(document.querySelectorAll('#base-view .bv-place')).toHaveLength(0);
+  });
+});
+
+describe('п25.4 (аудит PR #577): широкі картки — покращення, фокус, «Наступний крок», нова партія', () => {
+  it('покращення «Лабораторії» — рядок будівництва над вмістом картки, найм і протоколи доступні', () => {
+    party.research.completed.push('lab-extension');
+    party.base.build = { place: 0, kind: 'lab', level: 2, ticksLeft: 40 };
+    view().select(0);
+    expect(q('#bv-card').classList.contains('wide')).toBe(true);
+    expect(q('#bv-upgrading').textContent).toBe('Будується: Лабораторія II · готове через ' + buildLeftText(40));
+    expect(q('#btn-hire-scientist').disabled).toBe(false);
+    expect(q('#btn-start-0')).not.toBeNull();
+    expect(q('#bv-upgrade')).toBeNull();
+  });
+
+  it('перемальовка щотіку повертає фокус на кнопку з тим самим id', () => {
+    party.research.completed.push('medkit');
+    const v = view();
+    v.select(1);
+    party.workshop.queue.push({ id: 'medkit', ticksLeft: 5 });
+    q('#rc-fgrp-1').focus();
+    v.render(); // рядок черги змінився — картку перебудовано
+    expect(document.activeElement?.id).toBe('rc-fgrp-1');
+    party.workshop.queue[0].ticksLeft = 4;
+    v.render();
+    expect(document.activeElement?.id).toBe('rc-fgrp-1');
+  });
+
+  it('openRoom: картка «Кузні» з вкладкою й обраним виробом; немає приміщення — false; reset скидає вкладку', () => {
+    const v = view();
+    expect(v.openRoom('forge', 'sniper')).toBe(true);
+    expect(q('#bv-card').dataset.room).toBe('forge');
+    expect(q('#rc-fgrp-1').getAttribute('aria-selected')).toBe('true');
+    expect(q('#rc-itm-sniper').getAttribute('aria-pressed')).toBe('true');
+    expect(v.openRoom('alchemy')).toBe(false);
+    v.reset();
+    expect(q('#bv-card').classList.contains('hidden')).toBe(true);
+    v.select(1);
+    expect(q('#rc-fgrp-0').getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('«Дослідити» лишає обраним запущений протокол — другий клік не запускає наступний', () => {
+    view().select(0);
+    q('#btn-start-0').click();
+    expect(q('#rc-prj-armor').getAttribute('aria-pressed')).toBe('true');
+    expect(q('#btn-start-0')).toBeNull(); // у роботі — кнопки немає
+    expect(party.research.active.map((a) => a.id)).toEqual(['armor']);
   });
 });

@@ -241,7 +241,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     ctx.strokeStyle = 'rgba(0,229,255,0.25)'; // П12.7: межа сенсорної сітки — приглушений неоновий ціан
     // п18.5 (ADR-0157): рамка — радіус radarRange (6 після «Пеленгу брами»); по вертикалі — у межах канви
     // (світ 9 рядків: радар 4 уже займає всю висоту, ширшає лише горизонталь)
-    const rr = sensorRadar(radarRange(party.research, party.campaign.regions), party.base); // п23.2: «Шпилі»; п25.2: «Сенсорна»
+    const rr = sensorRadar(radarRange(party.research, party.campaign.regions), party.base); // п23.2: «Шпилі»; п25.2: «Радарна»
     const fy0 = Math.max(0, (b.y - rr) * GCELL);
     const fy1 = Math.min(cv.height, (b.y + rr + 1) * GCELL);
     ctx.strokeRect((b.x - rr) * GCELL, fy0, (2 * rr + 1) * GCELL, fy1 - fy0);

@@ -65,12 +65,12 @@ describe('п24.4: розмітка — панелі геосцени розпо�
     expect(untagged).toEqual(['battle-panel']); // у бою смуги немає
     expect(panelsOf('map')).toEqual(['Геосцена', 'Мета кампанії', 'Інциденти', 'Райони', 'Перехоплювачі', 'Сенсорна сітка']);
     expect(panelsOf('squad')).toEqual(['Фінанси', 'Ростер загону']);
-    expect(panelsOf('base')).toEqual(['База', 'Дослідження', 'Кузня']); // п25.3: картина бази першою
+    expect(panelsOf('base')).toEqual(['База']); // п25.3: картина бази; п25.4 — «Дослідження» і «Кузня» стали картками на ній
     expect(panelsOf('log')).toEqual(['Журнал']);
     // кнопки дії «Наступного кроку» — у своїх вкладках
     expect($('probes').closest<HTMLElement>('[data-gt]')!.dataset.gt).toBe('map');
     expect($('btn-hire').closest<HTMLElement>('[data-gt]')!.dataset.gt).toBe('squad');
-    expect($('workshop').closest<HTMLElement>('[data-gt]')!.dataset.gt).toBe('base');
+    expect($('base-slot').closest<HTMLElement>('[data-gt]')!.dataset.gt).toBe('base'); // п25.4: картки «Кузні» й «Лабораторії»
     // вкладки колонки (status-tabs.ts) лишаються: «Сенсорна сітка» — «Вузол» колонки, «Мапа» смуги
     expect($('probes').closest<HTMLElement>('[data-tab]')!.dataset.tab).toBe('base');
   });
@@ -222,7 +222,7 @@ describe('п24.4: createGeoTabs — компоновка, вкладки, «На
     tabs.sync(false);
     tabs.reveal($('btn-hire'));
     expect(tabs.active()).toBe('squad');
-    tabs.reveal($('workshop'));
+    tabs.reveal($('base-slot')); // п25.4: картки приміщень — на картині у «Вузлі»
     expect(tabs.active()).toBe('base');
     tabs.reveal($('probes'));
     expect(tabs.active()).toBe('map');

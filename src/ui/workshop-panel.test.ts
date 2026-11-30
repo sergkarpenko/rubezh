@@ -1,34 +1,50 @@
 // @vitest-environment jsdom
-// П11.6 (Фаза 11, ADR-0058/0013): DOM-тести панелі «Цех»
-// (src/ui/workshop-panel.ts). Патерн research-panel.test.ts: мінімальна
-// розмітка index.html (#workshop) + справжнє ядро (orderItem/workshopTick) —
-// панель покриває DOM-механіку: гейт дослідження, оплата, черга з одним
-// активним замовленням, склад-лічильники, вимкненість у бою (критерій 1).
+// src/ui/workshop-panel.test.ts — п25.4 (ADR-0210): картки «Кузні» й «Алхімічної» на картині бази. Історія правил —
+// П11.6 (замовлення, черга з одним активним, склад), П12.5 (числовий ефект до замовлення), Т.29 (ціни за пресетом),
+// п18.5 («Пробивний заряд»), п19.4 (перехоплювач з вибором ангара), п22.7 (казан → «Алхімічна»), п23.2 (бонуси
+// «Порт» і «Промзона»): ті самі правила, тепер — у картках. Справжнє ядро і справжня картина (createBaseView).
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createParty, type Party } from '../core/save';
-import { ITEM_IDS, WORKSHOP_CATALOG, ARMOR_MAX_HP_BONUS, OPTICS_ACCURACY_BONUS, itemName, workshopTick } from '../core/workshop';
-import { GRENADE_DAMAGE, GRENADE_RANGE, HEAL_AMOUNT, HIT_CHANCE_CAP } from '../core/combat';
-import { GUN_MODULE_DAMAGE } from '../core/intercept';
-import { createWorkshopPanel, type WorkshopPanelDeps } from './workshop-panel';
-import { el } from './dom';
+import { ARMOR_MAX_HP_BONUS, INTERCEPTOR_COST, WORKSHOP_CATALOG, workshopTick } from '../core/workshop';
+import { HEAL_AMOUNT } from '../core/combat';
+import { REGION_IDS } from '../core/regions';
+import { addFighter } from '../core/intercept';
+import { FORGE_WEAPONS } from '../core/weapons';
+import { createBaseView, type BaseViewDeps } from './base-view';
+import { FORGE_GROUPS, brewBlockReason, brewTicksFor, forgeGroupOf, itemState, trophyListText } from './workshop-panel';
 import { ticksText } from './text';
 
+const BODY =
+  '<section id="geo-panel"><div id="geo-stage"><div id="geo-view"><button id="geo-view-city"></button>' +
+  '<button id="geo-view-base"></button></div><canvas id="geo"></canvas><div id="base-view" class="hidden"></div></div>' +
+  '<div id="ictx" class="hidden"></div></section>';
+
 let party: Party;
+let busy: boolean;
+let journal: ReturnType<typeof vi.fn>;
+const q = (sel: string): HTMLElement => document.querySelector<HTMLElement>(sel)!;
+const b = (id: string): HTMLButtonElement => document.getElementById(id) as HTMLButtonElement;
+const sci = (spec: 'researcher' | 'alchemist' | 'mechanic', done: number, id = 'в1') => ({ id, name: 'Зінаїда', spec, done });
 
-function makeDeps(over: Partial<WorkshopPanelDeps> = {}): WorkshopPanelDeps {
-  return {
+function view(): ReturnType<typeof createBaseView> {
+  const v = createBaseView({
     getParty: () => party,
-    inBattle: () => false,
-    isGameOver: () => false,
-    journal: vi.fn(),
-    drainWorkshop: vi.fn(),
-    renderAll: vi.fn(),
-    ...over,
-  };
+    busy: () => busy,
+    journal: journal as BaseViewDeps['journal'],
+    renderAll: () => v.render(),
+    showFighters: vi.fn(),
+    store: { read: () => 'base', write: () => {} },
+  });
+  v.place(false);
+  return v;
 }
+const openForge = (): ReturnType<typeof createBaseView> => {
+  const v = view();
+  v.select(1);
+  return v;
+};
 
-// п23.2 (ADR-0193): тести каталогу — про ціни й тіки пресета; бонуси «Порт» і «Промзона» вимкнено
-// довірою нижче порога (окремий блок нижче — з бонусами).
+// п23.2 (ADR-0193): ціни й тіки пресета без бонусів «Порт» і «Промзона» (довіра нижче порога) — бонуси окремим тестом
 function plain(p: Party): Party {
   p.campaign.regions.west.trust = 74;
   p.campaign.regions.east.trust = 74;
@@ -36,238 +52,195 @@ function plain(p: Party): Party {
 }
 
 beforeEach(() => {
-  document.body.innerHTML = '<div id="workshop"></div>';
+  document.body.innerHTML = BODY;
   party = plain(createParty(42));
+  busy = false;
+  journal = vi.fn();
 });
 
-describe('WorkshopPanel: каталог і гейт дослідження', () => {
-  it('усі 5 предметів каталогу — кнопки замовлення з ціною й тиками', () => {
-    const panel = createWorkshopPanel(makeDeps());
-    panel.render();
-    for (const id of ITEM_IDS) {
-      const b = el<HTMLButtonElement>('btn-order-' + id.replace(/ /g, '-'));
-      expect(b).toBeTruthy();
-      expect(b.textContent).toBe('Замовити');
-    }
-    expect(el('workshop').textContent).toContain(ticksText(WORKSHOP_CATALOG['medkit'].ticks));
+describe('п25.4: картка «Кузні» — вкладки, плитки, обраний виріб', () => {
+  it('широка картка; «Спорядження» — шість виробів (з зарядом), «Зброя» — три з іконками; панелі «Кузня» немає', () => {
+    openForge();
+    expect(q('#bv-card').dataset.room).toBe('forge');
+    expect([...document.querySelectorAll('.rc-tabs button')].map((x) => x.textContent)).toEqual(['Спорядження', 'Зброя']);
+    expect([...document.querySelectorAll('.rc-tile')].map((x) => x.id)).toEqual(FORGE_GROUPS[0].ids.map((id) => 'rc-itm-' + id));
+    expect(q('#rc-itm-medkit').textContent).toContain('не досліджено');
+    b('rc-fgrp-1').click();
+    expect(document.querySelectorAll('.rc-tile')).toHaveLength(FORGE_WEAPONS.length);
+    expect(document.querySelectorAll('.rc-tile .wpn-icon')).toHaveLength(FORGE_WEAPONS.length);
+    expect(document.getElementById('workshop')).toBeNull();
   });
 
-  it('не досліджений предмет — кнопка вимкнена з підказкою; досліджений — активна', () => {
-    const panel = createWorkshopPanel(makeDeps());
-    panel.render();
-    const locked = el<HTMLButtonElement>('btn-order-medkit');
-    expect(locked.disabled).toBe(true);
-    expect(locked.title).toContain('Ще не досліджено');
-    party.research.completed.push('medkit');
-    panel.render();
-    expect(el<HTMLButtonElement>('btn-order-medkit').disabled).toBe(false);
-  });
-
-  it('недостатньо коштів — кнопка вимкнена з ціною в підказці', () => {
-    party.research.completed.push('medkit');
-    party.econ.money = 5;
-    const panel = createWorkshopPanel(makeDeps());
-    panel.render();
-    const b = el<HTMLButtonElement>('btn-order-medkit');
-    expect(b.disabled).toBe(true);
-    expect(b.title).toContain('Недостатньо кредитів');
-  });
-});
-
-describe('WorkshopPanel: замовлення, черга і склад', () => {
-  it('замовлення — оплата одразу, активне замовлення з тиками; друге — у черзі', () => {
-    party.research.completed.push('medkit', 'armor');
-    const deps = makeDeps();
-    const panel = createWorkshopPanel(deps);
-    panel.render();
-    const before = party.econ.money;
-    (el('btn-order-medkit') as HTMLButtonElement).click();
-    expect(party.econ.money).toBe(before - WORKSHOP_CATALOG['medkit'].cost);
-    expect(party.workshop.queue).toHaveLength(1);
-    panel.render();
-    expect(el('workshop').textContent).toContain('Активне замовлення: Регенеративний гель — 12 тіків');
-    (el('btn-order-armor') as HTMLButtonElement).click();
-    expect(party.workshop.queue).toHaveLength(2);
-    panel.render();
-    expect(el('workshop').textContent).toContain('у черзі ще 1');
-  });
-
-  it('тики геосцени доводять замовлення до складу — лічильник росте (ядро workshopTick)', () => {
-    party.research.completed.push('medkit');
-    const panel = createWorkshopPanel(makeDeps());
-    panel.render();
-    (el('btn-order-medkit') as HTMLButtonElement).click();
-    for (let i = 0; i < WORKSHOP_CATALOG['medkit'].ticks; i++) workshopTick(party.workshop);
-    expect(party.workshop.store['medkit']).toBe(1);
-    panel.render();
-    expect(el('workshop').textContent).toContain('Регенеративний гель 1');
-    expect(el('workshop').textContent).toContain('Активне замовлення: —'); // черга порожня
-  });
-
-  it('склад показує нульові лічильники на старті', () => {
-    const panel = createWorkshopPanel(makeDeps());
-    panel.render();
-    const text = el('workshop').textContent!;
-    for (const id of ITEM_IDS) expect(text).toContain(itemName(id) + ' 0');
-  });
-});
-
-describe('WorkshopPanel: критерій 1 — числові ефекти ДО замовлення (П12.5, ADR-0065)', () => {
-  // Рядок картки предмета за назвою.
-  const row = (name: string): HTMLElement =>
-    [...document.querySelectorAll<HTMLElement>('#workshop .probe')].find((r) => r.textContent!.includes(name))!;
-
-  it('кожен предмет показує числовий ефект до замовлення — числа з констант каталогів', () => {
-    const panel = createWorkshopPanel(makeDeps());
-    panel.render();
-    const s = party.roster.soldiers[0]!;
-    // «легка броня»: +2 макс. HP (10 → 12)
-    const armor = row('Композитна броня').textContent!;
-    expect(armor).toContain('+' + ARMOR_MAX_HP_BONUS + ' макс. HP');
-    expect(armor).toContain('(' + s.maxHp + ' → ' + (s.maxHp + ARMOR_MAX_HP_BONUS) + ')');
-    // «оптичний приціл»: +5% точності (кап 95%)
-    expect(row('Кібернетичне око').textContent).toContain('+' + OPTICS_ACCURACY_BONUS * 100 + '% точності');
-    expect(row('Кібернетичне око').textContent).toContain('кап ' + HIT_CHANCE_CAP * 100 + '%');
-    // «аптечка»: механіка витратника — +3 HP, по одній на місію
-    const medkit = row('Регенеративний гель').textContent!;
-    expect(medkit).toContain('+' + HEAL_AMOUNT + ' HP');
-    expect(medkit).toContain('по одній на місію');
-    // «осколкова граната»: пошкодження 3–5, дальність, уражає і своїх, по одній на місію
-    const grenade = row('Імпульсна граната').textContent!;
-    expect(grenade).toContain('пошкодження ' + GRENADE_DAMAGE[0] + '–' + GRENADE_DAMAGE[1]);
-    expect(grenade).toContain('дальність ' + GRENADE_RANGE);
-    expect(grenade).toContain('уражає і своїх');
-    expect(grenade).toContain('по одній на місію');
-    // «гарматний модуль»: +2 пошкодження за раунд повітряного бою
-    expect(row('Гарматний модуль перехоплювача').textContent).toContain('+' + GUN_MODULE_DAMAGE + ' пошкодження за раунд повітряного бою');
-  });
-
-  it('ефект видимий до ПЕРШОГО замовлення (гейт дослідження вимкнений — ефект усе одно показано)', () => {
-    const panel = createWorkshopPanel(makeDeps());
-    panel.render();
-    expect(el<HTMLButtonElement>('btn-order-medkit').disabled).toBe(true); // ще не досліджено
-    expect(row('Регенеративний гель').textContent).toContain('+' + HEAL_AMOUNT + ' HP'); // критерій: до дії
-  });
-});
-
-describe('WorkshopPanel: критерій 1 — лише на геосцені', () => {
-  it('у бою кнопки замовлення вимкнені', () => {
-    party.research.completed.push('medkit');
-    const panel = createWorkshopPanel(makeDeps({ inBattle: () => true }));
-    panel.render();
-    expect((el('btn-order-medkit') as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it('помилка ядра (гроші зникли поза панеллю) — у журнал, без кидка', () => {
-    party.research.completed.push('medkit');
-    const deps = makeDeps();
-    const panel = createWorkshopPanel(deps);
-    panel.render();
-    party.econ.money = 0;
-    (el('btn-order-medkit') as HTMLButtonElement).click();
-    expect(deps.journal).toHaveBeenCalledWith(expect.stringContaining('Недостатньо кредитів'), 'lose', 'base');
-    expect(party.workshop.queue).toHaveLength(0);
-  });
-});
-
-describe('WorkshopPanel: ціни за пресетом (Т.29)', () => {
-  it('«легкий»: броня 30 — у списку, підказці і списанні', () => {
-    party = plain(createParty(42, 'легкий'));
+  it('обраний — ефект числом до замовлення, час готовності, «Замовити — C кр.»; не досліджено — вимкнено без повтору причини', () => {
+    openForge();
+    expect(q('.rc-detail').textContent).toContain('+' + HEAL_AMOUNT + ' HP');
+    expect(q('.rc-detail').textContent).toContain('Готовність через ' + ticksText(WORKSHOP_CATALOG.medkit.ticks));
+    expect(b('btn-order-medkit').disabled).toBe(true);
+    expect(document.querySelector('.rc-detail .btn-why')).toBeNull(); // «не досліджено» — у плашці
     party.research.completed.push('armor');
-    const panel = createWorkshopPanel(makeDeps());
-    panel.render();
-    expect(el('workshop').textContent).toContain('Композитна броня · 30 · ');
-    const b = el<HTMLButtonElement>('btn-order-armor');
-    expect(b.title).toContain('(−30, ');
+    b('rc-itm-armor').click();
+    const s = party.roster.soldiers[0];
+    expect(q('.rc-detail').textContent).toContain(
+      '+' + ARMOR_MAX_HP_BONUS + ' макс. HP (' + s.maxHp + ' → ' + (s.maxHp + ARMOR_MAX_HP_BONUS) + ')'
+    );
+    expect(b('btn-order-armor').textContent).toBe('Замовити — ' + WORKSHOP_CATALOG.armor.cost + ' кр.');
+    expect(b('btn-order-armor').disabled).toBe(false);
+  });
+
+  it('замовлення — оплата одразу; черга: активне з тиками і «далі»; тики доводять до складу — «є 1»', () => {
+    party.research.completed.push('medkit', 'armor');
+    openForge();
     const before = party.econ.money;
-    b.click();
+    b('btn-order-medkit').click();
+    expect(party.econ.money).toBe(before - WORKSHOP_CATALOG.medkit.cost);
+    expect(q('#forge-queue').textContent).toBe('Регенеративний гель — ' + ticksText(WORKSHOP_CATALOG.medkit.ticks));
+    b('rc-itm-armor').click();
+    b('btn-order-armor').click();
+    expect(q('#forge-queue').textContent).toContain('далі: Композитна броня');
+    party.workshop.queue.pop();
+    for (let i = 0; i < WORKSHOP_CATALOG.medkit.ticks; i++) workshopTick(party.workshop);
+    b('rc-itm-medkit').click();
+    expect(q('#forge-queue').textContent).toBe('порожня — «Кузня» стоїть');
+    expect(q('#forge-store').textContent).toContain('Регенеративний гель 1');
+    expect(q('#rc-itm-medkit').textContent).toContain('є 1');
+  });
+
+  it('склад на старті — «порожній»; у бою «Замовити» вимкнено; помилка ядра — у журнал без кидка', () => {
+    party.research.completed.push('medkit');
+    openForge();
+    expect(q('#forge-store').textContent).toBe('порожній');
+    const order = b('btn-order-medkit');
+    party.econ.money = 0;
+    order.click();
+    expect(journal).toHaveBeenCalledWith(expect.stringContaining('Недостатньо кредитів'), 'lose', 'base');
+    expect(party.workshop.queue).toHaveLength(0);
+    busy = true;
+    b('rc-fgrp-0').click();
+    expect(b('btn-order-medkit').disabled).toBe(true);
+  });
+
+  it('«легкий»: броня 30 — у кнопці й списанні', () => {
+    party.campaign.preset = 'легкий';
+    party.research.completed.push('armor');
+    openForge();
+    b('rc-itm-armor').click();
+    expect(b('btn-order-armor').textContent).toBe('Замовити — 30 кр.');
+    const before = party.econ.money;
+    b('btn-order-armor').click();
     expect(party.econ.money).toBe(before - 30);
   });
-});
 
-// Т.43 (знахідка 14): причина неактивної кнопки — рядком під нею, текст = title.
-describe('Т.43: причина під «Замовити» в «Кузні»', () => {
-  const why = (b: Element): string | null => {
-    const n = b.nextElementSibling;
-    return n?.classList.contains('btn-why') ? n.textContent : null;
-  };
-
-  it('не досліджено / бракує кредитів — рядок = title; можна замовити або лише бій — рядка немає', () => {
-    party = plain(createParty(42, 'легкий'));
-    const order = (): HTMLButtonElement => el<HTMLButtonElement>('btn-order-armor');
-    createWorkshopPanel(makeDeps()).render();
-    expect(why(order())).toBe('Ще не досліджено');
-    expect(why(order())).toBe(order().title);
-    party.research.completed.push('armor');
-    party.econ.money = 29; // броня на «легкому» — 30
-    createWorkshopPanel(makeDeps()).render();
-    expect(why(order())).toBe('Недостатньо кредитів (ціна 30)');
-    party.econ.money = 30;
-    createWorkshopPanel(makeDeps()).render();
-    expect(order().disabled).toBe(false);
-    expect(why(order())).toBeNull();
-    createWorkshopPanel(makeDeps({ inBattle: () => true })).render();
-    expect(order().disabled).toBe(true);
-    expect(why(order())).toBeNull();
-  });
-
-  // Т.80: кнопка і причина — одна група .order-line у рядку каталогу: причина не
-  // відривається від кнопки за іншого шрифту (у CI переносилась під кнопку)
-  it('Т.80: кнопка і причина — разом у групі .order-line, остання в рядку каталогу', () => {
-    party = createParty(42);
-    createWorkshopPanel(makeDeps()).render();
-    const rows = document.querySelectorAll('#workshop .probe:not(#interceptor-order)'); // п19.4: рядок перехоплювача — окремий тест
-    expect(rows.length).toBeGreaterThan(0);
-    for (const row of rows) {
-      const line = row.lastElementChild!;
-      expect(line.classList.contains('order-line')).toBe(true);
-      expect(line.firstElementChild!.id).toMatch(/^btn-(order|brew)-/); // п22.7: рецепти казана — той самий рядок
-      expect(line.children[1]?.classList.contains('btn-why')).toBe(true);
-    }
-  });
-});
-
-// п18.5 (ADR-0157): «Пробивний заряд» — у «Кузні» після «Анатомії Розриву», трофей гончака на вході.
-describe('п18.5: «Пробивний заряд» у «Кузні»', () => {
-  it('рядок заряду з ефектом; до протоколу — «Ще не досліджено»; без трофея — причина; з трофеєм — замовлення', () => {
-    const panel = createWorkshopPanel(makeDeps());
-    panel.render();
-    const b = el<HTMLButtonElement>('btn-order-breach-charge');
-    expect(b.disabled).toBe(true);
-    expect(b.title).toBe('Ще не досліджено');
-    expect(el('workshop').textContent).toContain('Пробивний заряд · 50 · ');
-    expect(el('workshop').textContent).toContain('Атака по броньованій цілі — без броні (один раз)');
-    expect(el('workshop').textContent).not.toContain('Пробивний заряд 0'); // склад — лише після протоколу (аудит PR #516)
+  it('п18.5: «Пробивний заряд» — до протоколу «не досліджено»; без трофея — причина; з трофеєм — замовлення', () => {
+    openForge();
+    b('rc-itm-breach-charge').click();
+    expect(q('.rc-detail').textContent).toContain('Атака по броньованій цілі — без броні (один раз)');
+    expect(b('btn-order-breach-charge').disabled).toBe(true);
     party.research.completed.push('rift-anatomy');
-    panel.render();
-    expect(el('workshop').textContent).toContain('Пробивний заряд 0');
-    expect(el<HTMLButtonElement>('btn-order-breach-charge').title).toBe('Бракує трофеїв: гончак 0 з 1');
-    expect(el<HTMLButtonElement>('btn-order-breach-charge').disabled).toBe(true);
+    b('rc-itm-breach-charge').click();
+    expect(q('.rc-detail .btn-why').textContent).toBe('Бракує трофеїв: гончак 0 з 1');
     party.research.trophies.hound = 1;
-    panel.render();
-    const ok = el<HTMLButtonElement>('btn-order-breach-charge');
-    expect(ok.disabled).toBe(false);
-    ok.click();
+    b('rc-itm-breach-charge').click();
+    b('btn-order-breach-charge').click();
     expect(party.workshop.queue.map((o) => o.id)).toEqual(['breach-charge']);
     expect(party.research.trophies.hound).toBe(0);
   });
-});
 
-// п23.2 (ADR-0193, EARS 2 Фази 23): з довірою 100 (старт) «Кузня» показує і списує ціну з бонусом «Порт»
-// (×0,8) і тіки з бонусом «Промзона» (×0,75) — ті самі числа, що orderItem ядра.
-describe('п23.2: бонуси «Порт» і «Промзона» у «Кузні»', () => {
-  it('ціна ×0,8 і тіки ×0,75 — у рядку, підказці, списанні й черзі; перехоплювач — так само', () => {
+  it('п23.2: з довірою 100 — ціна ×0,8 («Порт») і тіки ×0,75 («Промзона»); перехоплювач — так само', () => {
     party = createParty(42);
     party.research.completed.push('armor');
-    const panel = createWorkshopPanel(makeDeps());
-    panel.render();
-    expect(el('workshop').textContent).toContain('Композитна броня · 48 · 18 тіків');
-    const b = el<HTMLButtonElement>('btn-order-armor');
-    expect(b.title).toBe('Замовити в «Кузні» (−48, готовність через 18 тіків)');
-    const before = party.econ.money;
-    b.click();
-    expect(party.econ.money).toBe(before - 48);
+    openForge();
+    b('rc-itm-armor').click();
+    expect(b('btn-order-armor').textContent).toBe('Замовити — 48 кр.');
+    expect(q('.rc-detail').textContent).toContain('Готовність через 18 тіків');
+    b('btn-order-armor').click();
     expect(party.workshop.queue[0]).toMatchObject({ id: 'armor', ticksLeft: 18 });
-    expect(el('interceptor-order').textContent).toContain('Перехоплювач · 160 · 36 тіків');
+    expect(q('#interceptor-order').textContent).toContain('Перехоплювач · 160 кр. · 36 тіків');
+  });
+
+  it('itemState і forgeGroupOf — плашка й вкладка виробу', () => {
+    expect(itemState(party, 'medkit')).toEqual({ text: 'не досліджено', cls: 'lock' });
+    party.research.completed.push('medkit');
+    party.workshop.store.medkit = 2;
+    expect(itemState(party, 'medkit')).toEqual({ text: WORKSHOP_CATALOG.medkit.cost + ' кр. · є 2', cls: 'ok' });
+    expect(forgeGroupOf('medkit')).toBe(0);
+    expect(forgeGroupOf('sniper')).toBe(1);
+  });
+});
+
+describe('п19.4: перехоплювач у картці «Кузні» — вибір ангара', () => {
+  it('кнопка на кожен район; клік — замовлення з районом, оплата одразу', () => {
+    party = createParty(42);
+    openForge();
+    const ids = [...document.querySelectorAll('#interceptor-order button')].map((x) => x.id);
+    expect(ids).toEqual(REGION_IDS.map((r) => 'btn-order-interceptor-' + r));
+    expect(q('#interceptor-order').textContent).toContain('є 1 з 3');
+    b('btn-order-interceptor-west').click();
+    expect(party.workshop.queue.at(-1)).toMatchObject({ id: 'interceptor', region: 'west' });
+    expect(party.econ.money).toBe(300 - INTERCEPTOR_COST * 0.8); // п23.2: бонус «Порт» ×0,8 (довіра 100)
+  });
+
+  it('трьох разом із замовленими — вимкнено з причиною; бракує кредитів — теж; вийшов — «✗»', () => {
+    party = createParty(42);
+    party.campaign.regions.west.out = true;
+    party.econ.money = 100;
+    openForge();
+    expect(b('btn-order-interceptor-north').disabled).toBe(true);
+    expect(q('#interceptor-order .btn-why').textContent).toBe('Недостатньо кредитів (ціна 200)');
+    expect(b('btn-order-interceptor-west').textContent).toBe('Порт ✗');
+    party.econ.money = 1000;
+    addFighter(party.intercept, party.geo, 'east');
+    party.workshop.queue.push({ id: 'interceptor', ticksLeft: 48, region: 'south' });
+    b('rc-fgrp-0').click();
+    expect(b('btn-order-interceptor-north').disabled).toBe(true);
+    expect(q('#interceptor-order .btn-why').textContent).toBe('Перехоплювачів уже 3 разом із замовленими');
+  });
+});
+
+describe('п25.4: картка «Алхімічної» — черги, склад, рецепти', () => {
+  // «Алхімічна» I на місці 3 (поверх 1)
+  function openAlchemy(level = 1, place = 2): void {
+    party.base.places[place] = { kind: 'alchemy', level };
+    view().select(place);
+  }
+
+  it('причини з ядра; з алхіміком і трофеєм — «Зварити» ставить варіння; рядок черги', () => {
+    expect(brewBlockReason(party, 'stim')).toBe('Немає «Алхімічної» — збудуйте на вільному місці бази');
+    openAlchemy();
+    expect(q('#bv-card').dataset.room).toBe('alchemy');
+    expect(q('#bv-card').textContent).toContain('Варіння · черг 1');
+    expect(b('btn-brew-stim').disabled).toBe(true);
+    expect(q('.rc-recipe .btn-why').textContent).toBe('Немає алхіміка в штаті');
+    party.research.scientists.push(sci('alchemist', 0));
+    expect(brewBlockReason(party, 'shield')).toBe('«Щит» варить алхімік рівня 2');
+    expect(brewBlockReason(party, 'stim')).toBe('Бракує трофеїв: демон 0 з 1');
+    party.research.trophies.demon = 1;
+    view().select(2);
+    b('btn-brew-stim').click();
+    expect(party.workshop.brew).toEqual([{ id: 'stim', ticksLeft: 12 }]);
+    expect(q('#brew-line-0').textContent).toBe('Стимулятор — ' + ticksText(12));
+    expect(q('#brew-store').textContent).toBe('Стимулятор 0 · Щит 0 · Еліксир чемпіона 0');
+    expect(document.getElementById('bv-demolish')).not.toBeNull(); // «Алхімічну» зносять
+    expect(trophyListText({ champion: 1, demon: 2 })).toBe('демон 2, чемпіон 1');
+  });
+
+  it('243 (б): дві «Алхімічні» — дві черги варіння окремими рядками; рівень II — «дві порції за раз»', () => {
+    party.base.places[3] = { kind: 'alchemy', level: 2 };
+    openAlchemy(1);
+    expect(q('#bv-card').textContent).toContain('Варіння · черг 2');
+    expect(q('#bv-card').textContent).toContain('дві порції за раз');
+    party.workshop.brew.push({ id: 'stim', ticksLeft: 5 }, { id: 'shield', ticksLeft: 9, count: 2 }, { id: 'stim', ticksLeft: 12 });
+    view().select(2);
+    expect(q('#brew-line-0').textContent).toBe('1. Стимулятор — ' + ticksText(5));
+    expect(q('#brew-line-1').textContent).toBe('2. Щит ×2 — ' + ticksText(9));
+    expect(q('#bv-card').textContent).toContain('чекають ще 1');
+  });
+
+  it('час варіння в картці — як у brewItem: сусід «Лабораторії» −25 %, алхімік рівня 3 — удвічі', () => {
+    party.research.scientists.push(sci('alchemist', 0));
+    party.base.places[2] = { kind: 'alchemy', level: 1 };
+    expect(brewTicksFor(party, 'stim')).toBe(WORKSHOP_CATALOG.stim.ticks);
+    party.base.places[2] = null;
+    party.base.places[4] = { kind: 'alchemy', level: 1 }; // поверх 2, під «Лабораторією»
+    expect(brewTicksFor(party, 'stim')).toBe(Math.ceil(WORKSHOP_CATALOG.stim.ticks * 0.75));
   });
 });

@@ -363,25 +363,6 @@
         color: #e0a63a;
         font-size: 12px;
       }
-      /* Т.43: у рядку каталогу «Кузні» причина стоїть у рядку з кнопкою — панель не росте;
-         Т.80: кнопка й причина — одна рядкова flex-група: переносяться лише разом, довга
-         причина («Недостатньо кредитів…») ламається на два рядки поруч із кнопкою */
-      #workshop .order-line {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        max-width: 100%;
-        margin-top: 6px;
-        vertical-align: middle;
-      }
-      #workshop .order-line button {
-        margin-top: 0;
-        flex: none;
-      }
-      #workshop .btn-why {
-        margin: 0;
-        min-width: 0;
-      }
       /* П11.6 (ADR-0058): кнопки панелі «Дослідження» — той самий акцент, окремий
          клас (клас .mission — семантика запуску місії, не плутати у селекторах) */
       button.armed {
@@ -840,7 +821,7 @@
       }
       /* Т.126 (ідея власника в Т.125: «кнопка прилягає до тексту»): кнопки картки зонда
          («Запустити місію», «Перехопити») — окремим рядком під координатами, а не в рядку тексту;
-         «Замовити» в «Кузні» (теж .probe) — flex-рядок, відступ знімає #workshop .order-line button */
+         */
       .probe button {
         display: block;
         margin-top: 8px;
@@ -895,7 +876,8 @@
         color: #7d8794;
         text-decoration: line-through;
       }
-      /* п19.4: прокрутка до вмісту панелі колонки «до верху» (scrollToWorkshop) — під липкими вкладками */
+      /* п19.4: прокрутка до вмісту панелі колонки «до верху» (колись scrollToWorkshop; п25.4 — «Наступний крок» до кнопок
+         «Сенсорної сітки») — під липкими вкладками */
       #status section.panel > div {
         scroll-margin-top: 72px;
       }
@@ -921,9 +903,6 @@
       }
       .fighter-card .assign-row {
         display: flex;
-        flex-wrap: wrap;
-      }
-      #interceptor-order .order-line {
         flex-wrap: wrap;
       }
       .soldier {
@@ -967,40 +946,6 @@
         position: absolute;
         border-radius: 50%;
         background-repeat: no-repeat;
-      }
-      .staff .soldier {
-        align-items: center;
-      }
-      /* п22.7 (ADR-0189): рядок штату — спеціалізація з рівнем, ефект і шлях до рівня дрібним шрифтом,
-         «Звільнити» праворуч; кнопки найму — рядком із переносом; модулі й казан — рядки з кнопкою */
-      .staff .soldier {
-        flex-wrap: wrap;
-        column-gap: 8px;
-      }
-      .staff .sci-spec {
-        flex: 1 1 100%;
-        padding-left: 40px; /* під іменем, правіше бюста */
-        font-size: 12px;
-        color: #aab3bf;
-        line-height: 1.35;
-      }
-      .staff .sci-spec b {
-        color: #e6e9ee;
-      }
-      .staff .sci-staff-name {
-        flex: 1 1 auto;
-      }
-      .sci-hire {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 6px;
-        margin: 4px 0;
-      }
-      #cauldron {
-        margin-top: 8px;
-        padding-top: 6px;
-        border-top: 1px solid #232a36;
       }
       /* п16.4 (ADR-0147, рішення власника «А. Три рядки»): ім'я «позивний», шеврон, звання, роль;
          біографія і досвід — окремими рядками під ними (з відступом під аватар) */
@@ -1175,92 +1120,6 @@
         gap: 8px;
         margin-top: 10px;
       }
-      /* T.39: панель «Дослідження» — смуга кроків і картки протоколів
-         (ескіз: docs/reports/t39/sketch.webp) */
-      .sci-steps {
-        display: flex;
-        gap: 4px;
-        margin: 0 0 8px;
-        align-items: stretch;
-      }
-      .sci-steps button {
-        flex: 1;
-        padding: 5px 4px;
-        font-size: 11px;
-        line-height: 1.25;
-        text-align: left;
-      }
-      .sci-steps button b {
-        display: block;
-        font-size: 12px;
-      }
-      .sci-steps .arr {
-        align-self: center;
-        color: #7d8794;
-        font-size: 12px;
-      }
-      /* Т.122 (рішення власника 22.11.2026, варіант Б): вузька панель — кроки стовпчиком зі стрілками ↓.
-         Межа — найменша ширина смуги в рядок зі шрифтом CI (DejaVu Sans): 268 px; панель на ноутбуці — 272 */
-      #research {
-        container: sci / inline-size;
-      }
-      @container sci (max-width: 269px) {
-        .sci-steps {
-          flex-direction: column;
-        }
-        .sci-steps .arr {
-          align-self: flex-start;
-          padding-left: 10px;
-          line-height: 1;
-          transform: rotate(90deg);
-        }
-        .sci-steps button b {
-          display: inline;
-          margin-right: 4px;
-        }
-      }
-      .sci-head {
-        font-size: 12px;
-        color: #aab3bf;
-        margin-bottom: 6px;
-        line-height: 1.5;
-      }
-      .sci-card {
-        margin: 6px 0;
-        padding: 8px;
-        border: 1px solid #232a36;
-        border-radius: 6px;
-      }
-      .sci-top {
-        display: flex;
-        flex-wrap: wrap; /* Т.122: бейдж, що не вміщується поруч із назвою, — під назвою */
-        justify-content: space-between;
-        gap: 6px;
-        align-items: baseline;
-      }
-      .sci-name {
-        font-size: 14px;
-        color: #e6e9ee;
-        font-weight: 600;
-      }
-      /* Т.122: назва ділить рядок з бейджем (переноситься в кілька рядків), але не вужча за найдовше
-         слово — не налазить на бейдж; не вміщується й так — бейдж під назвою (аудит PR #437: з flex-basis
-         auto бейдж переїжджав під назву і на ноутбуці, де поруч вміщувався) */
-      .sci-top > .sci-name {
-        flex: 1 1 0;
-        min-width: auto;
-      }
-      .sci-top button.sci-toggle {
-        flex: 1 1 0;
-        min-width: auto;
-        background: none;
-        border: none;
-        box-shadow: none; /* Т.124: кнопка-назва без тіні, переходу і зсуву кнопки */
-        transition: none;
-        transform: none;
-        padding: 0;
-        text-align: left;
-      }
       .sci-badge {
         font-size: 11px;
         padding: 1px 6px;
@@ -1308,10 +1167,6 @@
         display: block;
         height: 100%;
         background: #e0a63a;
-      }
-      .sci-card button.wide {
-        width: 100%;
-        margin-top: 6px;
       }
       .save-row {
         display: flex;
@@ -3500,6 +3355,254 @@
         align-items: flex-start;
         text-align: left;
       }
+      /* п25.4 (ADR-0210): широка картка «Лабораторії», «Кузні» й «Алхімічної» — на десктопі поверх усієї картини
+         (під перемикачем «Місто · База»), дві колонки: ліворуч штат / черга, праворуч вкладки, плитки й обране; вужча за
+         470 px (картка на місці картини на дотику й вузькому вікні) — одна колонка. Прокрутки немає (гейт e2e) */
+      #base-view .bv-card.wide {
+        left: 8px;
+        right: 8px;
+        width: auto;
+        overflow: auto;
+        container-type: inline-size;
+        flex: none; /* картка на місці картини — росте, а не стискається у flex-колонці #base-view (аудит PR #577) */
+      }
+      /* десктоп з мишею: картка від верху сцени, заголовок — лівіше перемикача «Місто · База» (≈ 120 px) — ще 32 px під
+         плитки на 1024 × 768 (сцена 353 px) */
+      @media (pointer: fine) and (min-width: 700px) {
+        body:not(.geo-tabbed) #base-view .bv-card.wide {
+          top: 6px;
+          max-height: calc(100% - 14px);
+        }
+        body:not(.geo-tabbed) #base-view .bv-card.wide .bv-card-head {
+          margin-right: 124px;
+        }
+      }
+      #base-view .rc {
+        display: grid;
+        grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+        gap: 4px 12px;
+      }
+      @container (max-width: 470px) {
+        #base-view .rc {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      #base-view .rc-lbl {
+        margin: 4px 0 2px;
+        color: #8b96a5;
+        font-size: 11px;
+        line-height: 14px;
+      }
+      #base-view .rc-side > .rc-lbl:first-child,
+      #base-view .rc-side > .meta:first-child {
+        margin-top: 0;
+      }
+      #base-view .rc-row {
+        color: #c8ced6;
+        font-size: 12px;
+        line-height: 16px;
+      }
+      #base-view .rc-staff,
+      #base-view .rc-hire,
+      #base-view .rc-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      #base-view .rc-bust {
+        position: relative;
+        min-width: 0;
+        min-height: 0;
+        padding: 0;
+        border: 2px solid transparent;
+        border-radius: 50%;
+        background: none;
+        box-shadow: none;
+        transform: none;
+      }
+      @media (pointer: coarse) {
+        #base-view .rc-bust {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          min-width: 44px;
+          min-height: 44px;
+        }
+      }
+      #base-view .rc-bust.sel {
+        border-color: #00e5ff;
+      }
+      #base-view .rc-lvl {
+        position: absolute;
+        right: -6px;
+        bottom: -4px;
+        padding: 0 2px;
+        border: 1px solid #3a4352;
+        border-radius: 6px;
+        background: #0a101c;
+        color: #e6eaf2;
+        font-size: 9px;
+        line-height: 12px;
+      }
+      #base-view .rc-hire button,
+      #base-view .rc-tabs button,
+      #base-view .rc-mini {
+        padding: 2px 8px;
+        font-size: 12px;
+      }
+      #base-view .rc-mini {
+        margin-left: 4px;
+      }
+      #base-view .bv-card.wide .bv-actions {
+        margin-top: 4px;
+      }
+      #base-view .bv-card.wide .btn-why {
+        margin-top: 2px;
+      }
+      /* картка на місці картини там, де вона під картиною (дотик, вузьке вікно): картину ховає, ✕ — повертає */
+      body.geo-tabbed #base-view.wide-open .bv-scroll {
+        display: none;
+      }
+      body.geo-tabbed #base-view.wide-open .bv-card {
+        margin-top: 0;
+      }
+      @media (pointer: coarse), (max-width: 699px) {
+        body #base-view.wide-open .bv-scroll {
+          display: none;
+        }
+        body #base-view.wide-open .bv-card {
+          margin-top: 0;
+        }
+        /* iPad в альбомі: перемикач «Місто · База» (44 px) — у лівому куті сцени, картка — під ним */
+        body:not(.geo-tabbed) #base-view.wide-open .bv-card {
+          margin-top: 52px;
+        }
+      }
+      #base-view .rc-tabs {
+        margin-bottom: 6px;
+      }
+      #base-view .rc-tabs button.active {
+        background: #ffb454;
+        color: #14161c;
+      }
+      #base-view .rc-n {
+        display: inline-block;
+        min-width: 14px;
+        padding: 0 3px;
+        border-radius: 7px;
+        background: #00e5ff;
+        color: #0a101c;
+        font-size: 10px;
+        line-height: 14px;
+        text-align: center;
+      }
+      #base-view .rc-run {
+        font-size: 12px;
+        line-height: 15px;
+      }
+      #base-view .rc-run-t {
+        display: flex;
+        gap: 6px;
+        justify-content: space-between;
+      }
+      #base-view .rc-run-t > span:first-child {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #base-view .rc-run-t .meta {
+        flex: none;
+      }
+      #base-view .rc-run .sci-bar {
+        height: 4px;
+        margin: 1px 0 3px;
+      }
+      #base-view .rc-recipe-t {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      #base-view .rc-recipe-t > div {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      #base-view .rc-recipe-t > button {
+        flex: none;
+        margin-top: 0;
+      }
+      #base-view .rc-tiles {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+        gap: 4px;
+      }
+      #base-view .rc-tile {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        min-width: 0;
+        padding: 3px 6px;
+        text-align: left;
+        font-size: 12px;
+        line-height: 15px;
+      }
+      #base-view .rc-tile .rc-t {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #base-view .rc-tile .rc-s {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: #9aa7b5;
+        font-size: 11px;
+      }
+      #base-view .bv-card.wide .bv-card-head {
+        align-items: center;
+      }
+      #base-view .bv-card-head #bv-upgrade {
+        padding: 2px 8px;
+        font-size: 12px;
+      }
+      #base-view .rc-tile.ok .rc-s {
+        color: #7fd69b;
+      }
+      #base-view .rc-tile.run .rc-s {
+        color: #e0a63a;
+      }
+      #base-view .rc-tile.lock {
+        opacity: 0.6;
+      }
+      #base-view .rc-tile.sel {
+        box-shadow: inset 0 0 0 2px #00e5ff;
+        opacity: 1;
+      }
+      #base-view .rc-tile .wpn-icon {
+        display: block;
+      }
+      #base-view .rc-detail {
+        margin-top: 6px;
+        padding-top: 4px;
+        border-top: 1px solid #232a36;
+      }
+      #base-view .rc-detail .sci-eff,
+      #base-view .rc-recipe .sci-eff {
+        margin: 2px 0;
+        font-size: 12px;
+        line-height: 16px;
+      }
+      #base-view .rc-detail button,
+      #base-view .rc-recipe button {
+        margin-top: 4px;
+      }
+      #base-view .rc-recipe + .rc-recipe {
+        margin-top: 6px;
+        padding-top: 4px;
+        border-top: 1px solid #232a36;
+      }
       /* вузьке вікно з мишею (до 699 px): картка під картиною — поверх картини 380 × 211 вона виходила за неї */
       @media (max-width: 699px) {
         body #base-view .bv-card {
@@ -3690,16 +3793,8 @@
             </div>
             <button id="btn-hire">Вербувати оперативника</button>
           </section>
-          <!-- П11.6 (ADR-0058): панель «Дослідження» — штат вчених, слоти, каталог проєктів -->
-          <section class="panel" data-tab="base" data-gt="base">
-            <h2 data-icon="research">Дослідження</h2>
-            <div id="research"></div>
-          </section>
-          <!-- П11.6 (ADR-0058): панель «Цех» — замовлення, черга, склад -->
-          <section class="panel" data-tab="base" data-gt="base">
-            <h2 data-icon="forge">Кузня</h2>
-            <div id="workshop"></div>
-          </section>
+          <!-- п25.4 (ADR-0210): панелі «Дослідження» і «Кузня» стали картками «Лабораторії», «Кузні» й «Алхімічної»
+               на картині бази (src/ui/research-panel.ts, src/ui/workshop-panel.ts) -->
           <section class="panel" data-tab="squad" data-gt="squad">
             <h2 data-icon="roster">Ростер загону</h2>
             <div id="roster"></div>

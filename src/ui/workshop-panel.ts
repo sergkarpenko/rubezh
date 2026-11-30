@@ -1,15 +1,13 @@
-// П11.6 (Фаза 11, ADR-0058/0037): панель «Кузня» у колонці стану геосцени.
-// Тут — замовлення предметів з оплатою одразу (каталог = завершені протоколи
-// науки), черга з одним активним замовленням (тики геосцени) і склад
-// (лічильники готових предметів). Екіпірування — у картці оперативника
-// ростеру (модуль panels); гарматний модуль ставиться на перехоплювач
-// (intercept) — поза цією панеллю. Логіка — виклики src/core/workshop
-// (ADR-0002), DOM — через хелпер el (src/ui/dom.ts). Панель активна лише на
-// геосцені (прецедент панелі збереження, П5.3): у бою кнопки вимкнені.
-// Детермінізм: панель лише читає стан ядра, жодного RNG.
+// src/ui/workshop-panel.ts — картки «Кузні» і «Алхімічної» на картині бази (п25.4, ADR-0210; ADR-0207 п. 16).
+// Історія: П11.6 (ADR-0058) — панель «Кузня» у колонці «Вузол»: замовлення з оплатою одразу, черга з одним активним
+// замовленням, склад; п19.4 (ADR-0162) — купівля перехоплювача; п22.7 (ADR-0189) — «Казан алхіміка» під замовленнями.
+// п25.4: довгий перелік прибрано — картка «Кузні»: ліворуч черга, склад і перехоплювач, праворуч вкладки
+// «Спорядження · Зброя» з плитками і обраний виріб (ефект, час, «Замовити»); картка «Алхімічної»: черги варіння
+// (кожна друга «Алхімічна» — ще одна, brewLines), склад витратників і три рецепти з «Зварити».
+// Логіка — виклики src/core/workshop (ADR-0002); HTML — рядком, дії — делегуванням за id кнопки (base-view.ts).
 
-import { alchemyLevel, forgeTicks } from '../core/base';
-import { FORGE_WEAPONS } from '../core/weapons';
+import { alchemyLevel, brewLines, brewTicks as planBrewTicks, forgeTicks } from '../core/base';
+import { FORGE_WEAPONS, isForgeWeapon } from '../core/weapons';
 import {
   INTERCEPTOR_COST,
   INTERCEPTOR_TICKS,
@@ -24,22 +22,23 @@ import {
   type ItemId,
 } from '../core/workshop';
 import { MAX_FIGHTERS } from '../core/intercept';
-import { REGION_IDS, REGION_NAMES } from '../core/regions';
+import { REGION_IDS, REGION_NAMES, type RegionId } from '../core/regions';
 import { forgePrice, sciencePrice } from '../core/campaign';
 import { CHAMPION_TROPHY_NAME, bestLevel, missingTrophies, type TrophyCost } from '../core/research';
 import { BREW_IDS, BREW_LEVEL, FAST_BREW_LEVEL, CAULDRON_DOUBLE_LEVEL, brewItem, type BrewItemId } from '../core/workshop';
 import { ENEMY_KINDS, ENEMY_ORDER } from '../core/enemies';
 import type { WorkshopOrder } from '../core/workshop';
+import type { Party } from '../core/save';
+import { itemEffect } from './effects';
+import { ticksText } from './text';
+import { weaponIconHtml } from './weapon-icon';
 
-// п18.5 (ADR-0157): «Пробивний заряд» (після «Анатомії Розриву») — у панелі поруч із чинними предметами
+// п18.5 (ADR-0157): «Пробивний заряд» (після «Анатомії Розриву») — поруч із чинними предметами
 // (ITEM_IDS ядра лишається п'ятьма предметами: на нього спираються бот і скрипти вимірів).
 // п20.4 (ADR-0168): і зброя «Кузні» — замовлення і склад тут, видача — у вікні спорядження
 export const WORKSHOP_UI_ITEMS: readonly ItemId[] = [...ITEM_IDS, 'breach-charge', ...FORGE_WEAPONS];
-import type { Party } from '../core/save';
-import { itemEffect } from './effects';
-import { el, setWhy } from './dom';
-import type { LogCat } from './journal';
-import { ticksText } from './text';
+
+const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
 // п18.5, п22.7 (ADR-0189): ціна в трофеях — «демон 6, гончак 3», трофей «чемпіон» — останнім.
 export function trophyListText(cost: TrophyCost | undefined): string {
@@ -51,7 +50,7 @@ export function trophyListText(cost: TrophyCost | undefined): string {
 // п22.7 (ADR-0189): причина, з якої рецепт зараз не зварити (порядок перевірок — як у brewItem ядра), або null.
 export function brewBlockReason(party: Party, id: BrewItemId): string | null {
   const def = WORKSHOP_CATALOG[id];
-  if (alchemyLevel(party.base) < 1) return 'Немає «Алхімічної» — збудуйте в «Приміщеннях бази»';
+  if (alchemyLevel(party.base) < 1) return 'Немає «Алхімічної» — збудуйте на вільному місці бази';
   const level = bestLevel(party.research, 'alchemist');
   if (level === 0) return 'Немає алхіміка в штаті';
   if (level < BREW_LEVEL[id]) return '«' + def.name + '» варить алхімік рівня ' + BREW_LEVEL[id];
@@ -62,31 +61,16 @@ export function brewBlockReason(party: Party, id: BrewItemId): string | null {
   return null;
 }
 
-// Тики варіння з найкращим алхіміком штату (рівень 3 — удвічі менше, вгору; як brewItem).
-function brewTicks(party: Party, id: BrewItemId): number {
+// Тики варіння з найкращим алхіміком штату (рівень 3 — удвічі менше, вгору) і сусідством «Алхімічної» з
+// «Лабораторією» (п25.2) — та сама формула, що в brewItem ядра.
+export function brewTicksFor(party: Party, id: BrewItemId): number {
   const t = WORKSHOP_CATALOG[id].ticks;
-  return bestLevel(party.research, 'alchemist') >= FAST_BREW_LEVEL ? Math.ceil(t / 2) : t;
+  return planBrewTicks(bestLevel(party.research, 'alchemist') >= FAST_BREW_LEVEL ? Math.ceil(t / 2) : t, party.base);
 }
 
 const portion = (o: WorkshopOrder): string => ((o.count ?? 1) > 1 ? ' ×' + o.count : '');
 
-// Залежності від шару застосунку (main.ts): читання стану і дії панелі.
-export interface WorkshopPanelDeps {
-  getParty(): Party;
-  inBattle(): boolean; // тактичний бій триває — панель вимкнена
-  isGameOver(): boolean; // банкрутство (ADR-0021)
-  journal(text: string, cls?: string, cat?: LogCat): void;
-  drainWorkshop(): void; // нові події цеху → журнал (seen-трекінг у src/ui/journal.ts)
-  renderAll(): void;
-}
-
-export interface WorkshopPanel {
-  render(): void;
-}
-
-// T.39: спільний стан кнопки замовлення — одна умова активності і один title
-// для «Кузні» (btn-order-<id>) і картки завершеного протоколу в панелі
-// «Дослідження» (btn-forge-<id>); джерело правди — orderItem (ядро).
+// T.39: стан кнопки замовлення «Кузні» (btn-order-<id>): умова активності і причина; джерело правди — orderItem.
 export interface OrderButtonState {
   disabled: boolean;
   title: string;
@@ -113,241 +97,271 @@ export function orderButtonState(party: Party, id: ItemId, busy: boolean): Order
   return { disabled: busy || blocked, title, why: blocked ? title : null };
 }
 
-export function createWorkshopPanel(deps: WorkshopPanelDeps): WorkshopPanel {
-  function renderWorkshopPanel(): void {
-    const party = deps.getParty();
-    deps.drainWorkshop();
-    const w = party.workshop;
-    const box = el('workshop');
-    box.innerHTML = '';
-    const busy = deps.inBattle() || deps.isGameOver();
+// Вкладки картки «Кузні»: спорядження (предмети протоколів і заряд) і зброя.
+export const FORGE_GROUPS: readonly { name: string; ids: readonly ItemId[] }[] = [
+  { name: 'Спорядження', ids: WORKSHOP_UI_ITEMS.filter((id) => !isForgeWeapon(id)) },
+  { name: 'Зброя', ids: FORGE_WEAPONS },
+];
 
-    // черга: одне активне замовлення (перше в черзі), решта чекає
-    const active = w.queue[0];
-    const queue = document.createElement('div');
-    queue.className = 'meta';
-    queue.style.marginBottom = '4px';
-    queue.innerHTML =
-      'Активне замовлення: <b>' +
-      (active ? orderName(active) + ' — ' + ticksText(active.ticksLeft) : '—') +
-      '</b>' +
-      (w.queue.length > 1 ? ' · у черзі ще ' + (w.queue.length - 1) : '');
-    box.appendChild(queue);
+// Стан картки «Кузні» поза сейвом: вкладка і обраний виріб.
+export interface ForgeCardState {
+  group: number;
+  pick: ItemId | null;
+}
+export const newForgeCardState = (): ForgeCardState => ({ group: 0, pick: null });
 
-    // склад: лічильники готових предметів (назви — з каталогу, П12.6)
-    const store = document.createElement('div');
-    store.className = 'meta';
-    store.style.marginBottom = '6px';
-    // аудит PR #516: заряд у рядку складу — після «Анатомії Розриву» або коли він є на складі
-    const shownItems = WORKSHOP_UI_ITEMS.filter((id) => id !== 'breach-charge' || itemUnlocked(party.research, id) || w.store[id] > 0);
-    store.textContent = 'Склад: ' + shownItems.map((id) => itemName(id) + ' ' + w.store[id]).join(' · ');
-    box.appendChild(store);
+const btnId = (id: ItemId): string => 'btn-order-' + id.replace(/ /g, '-'); // id без пробілів (HTML)
 
-    // каталог: замовлення — лише досліджені предмети (гейт завершеного
-    // протоколу в orderItem; тут — підказка на кнопці, джерело правди — ядро);
-    // числовий ефект ДО замовлення (П12.5, ADR-0065 — числа з констант
-    // каталогів, хелпер effects.ts; «зараз → стане» — від першого оперативника)
-    const catalog = document.createElement('div');
-    const ref = party.roster.soldiers[0];
-    for (const id of WORKSHOP_UI_ITEMS) {
-      const def = WORKSHOP_CATALOG[id];
-      const row = document.createElement('div');
-      row.className = 'probe';
-      row.style.marginBottom = '4px';
-      const info = document.createElement('span');
-      const price = forgePrice(def.cost, party.campaign.preset, party.campaign.regions);
-      info.textContent =
-        def.name + ' · ' + price + ' · ' + ticksText(forgeTicks(def.ticks, party.research, party.base, party.campaign.regions));
-      row.appendChild(info);
-      const effect = document.createElement('span');
-      effect.className = 'meta';
-      effect.textContent = ' · ' + itemEffect(id, ref);
-      row.appendChild(effect);
-      const order = document.createElement('button');
-      order.id = 'btn-order-' + id.replace(/ /g, '-'); // id без пробілів (HTML)
-      order.className = 'research'; // той самий акцент, що й у панелі «Дослідження»
-      order.textContent = 'Замовити';
-      // T.39: та сама умова/title, що у картки протоколу (btn-forge-<id>)
-      const ob = orderButtonState(party, id, busy);
-      order.disabled = ob.disabled;
-      order.title = ob.title;
-      order.onclick = () => {
-        try {
-          orderItem(party.econ, party.workshop, party.research, id, party.campaign.preset, party.base, party.campaign.regions);
-        } catch (e) {
-          deps.journal('✗ ' + (e as Error).message, 'lose', 'base');
-        }
-        deps.renderAll();
-      };
-      // Т.80: кнопка і причина — одна рядкова група: причина не відривається від кнопки
-      // залежно від шрифту машини (у CI переносилась під кнопку, локально — ні)
-      const line = document.createElement('span');
-      line.className = 'order-line';
-      line.appendChild(order);
-      row.appendChild(line);
-      setWhy(order, ob.why); // Т.43
-      catalog.appendChild(row);
-    }
-    box.appendChild(catalog);
-    box.appendChild(interceptorRow(party, busy));
-    box.appendChild(cauldronBlock(party, busy));
-  }
+// Стан виробу для плитки: «не досліджено», «на складі 2», ціна.
+export function itemState(party: Party, id: ItemId): { text: string; cls: string } {
+  if (!itemUnlocked(party.research, id)) return { text: 'не досліджено', cls: 'lock' };
+  const n = party.workshop.store[id];
+  const price = forgePrice(WORKSHOP_CATALOG[id].cost, party.campaign.preset, party.campaign.regions);
+  return { text: price + ' кр.' + (n > 0 ? ' · є ' + n : ''), cls: n > 0 ? 'ok' : '' };
+}
 
-  // п22.7 (ADR-0189, рішення власника «А. У чинних панелях»): «Казан алхіміка» — під замовленнями «Кузні»:
-  // стан варіння і черга, склад витратників, рецепт на рядок з кнопкою «Зварити» (джерело правди — brewItem).
-  function cauldronBlock(party: Party, busy: boolean): HTMLElement {
-    const w = party.workshop;
-    const wrap = document.createElement('div');
-    wrap.id = 'cauldron';
-    wrap.className = 'cauldron';
-    const level = alchemyLevel(party.base);
-    const head = document.createElement('div');
-    head.className = 'meta';
-    const active = w.brew[0];
-    head.innerHTML =
-      '<b>Алхімічна' + // п25.2 (аудит PR #575): «Казан алхіміка» став приміщенням
-      (level >= CAULDRON_DOUBLE_LEVEL ? ' II' : level >= 1 ? ' I' : '') +
-      '</b> · ' +
-      (level < 1
-        ? '«Алхімічної» немає — збудуйте в «Приміщеннях бази» («Дослідження»)'
-        : 'варіння: <b>' +
-          (active ? orderName(active) + portion(active) + ' — ' + ticksText(active.ticksLeft) : '—') +
-          '</b>' +
-          (w.brew.length > 1 ? ' · у черзі ще ' + (w.brew.length - 1) : ''));
-    wrap.appendChild(head);
-    const store = document.createElement('div');
-    store.className = 'meta';
-    store.textContent = 'На складі: ' + BREW_IDS.map((id) => itemName(id) + ' ' + w.store[id]).join(' · ');
-    wrap.appendChild(store);
-    for (const id of BREW_IDS) {
-      const def = WORKSHOP_CATALOG[id];
-      const row = document.createElement('div');
-      row.className = 'probe';
-      row.style.marginBottom = '4px';
-      const info = document.createElement('span');
-      info.textContent =
-        def.name +
-        ' · ' +
-        sciencePrice(def.cost, party.campaign.preset) +
-        ' кр. · трофеї: ' +
-        trophyListText(def.trophies) +
-        ' · ' +
-        ticksText(brewTicks(party, id)) +
-        ' · алхімік ' +
-        BREW_LEVEL[id];
-      row.appendChild(info);
-      const effect = document.createElement('span');
-      effect.className = 'meta';
-      effect.textContent = ' · ' + itemEffect(id);
-      row.appendChild(effect);
-      const b = document.createElement('button');
-      b.id = 'btn-brew-' + id;
-      b.className = 'research';
-      b.textContent = 'Зварити';
-      const why = brewBlockReason(party, id);
-      b.disabled = busy || why !== null;
-      b.title =
-        why ??
-        'Зварити (−' +
-          sciencePrice(def.cost, party.campaign.preset) +
-          ', трофеї: ' +
-          trophyListText(def.trophies) +
-          ', готовність через ' +
-          ticksText(brewTicks(party, id)) +
-          (level >= CAULDRON_DOUBLE_LEVEL ? ', дві порції' : '') +
-          ')';
-      b.onclick = () => {
-        try {
-          brewItem(party.econ, party.workshop, party.research, party.base, id, party.campaign.preset);
-        } catch (e) {
-          deps.journal('✗ ' + (e as Error).message, 'lose', 'base');
-        }
-        deps.renderAll();
-      };
-      const line = document.createElement('span');
-      line.className = 'order-line';
-      line.appendChild(b);
-      row.appendChild(line);
-      setWhy(b, why);
-      wrap.appendChild(row);
-    }
-    return wrap;
-  }
+function pickItem(party: Party, st: ForgeCardState): ItemId {
+  const ids = FORGE_GROUPS[st.group].ids;
+  return (
+    ids.find((id) => id === st.pick) ??
+    ids.find((id) => !orderButtonState(party, id, false).disabled) ??
+    ids.find((id) => itemUnlocked(party.research, id)) ??
+    ids[0]
+  );
+}
 
-  // п19.4 (ADR-0159 п. 4, 13; ADR-0161): купівля перехоплювача — рядок «Кузні» з вибором ангара:
-  // кнопка на кожен регіон (і той, що вийшов — рішення власника п19.3); разом із замовленими — до трьох.
-  function interceptorRow(party: Party, busy: boolean): HTMLElement {
-    const row = document.createElement('div');
-    row.className = 'probe';
-    row.id = 'interceptor-order';
-    row.style.marginBottom = '4px';
-    const price = forgePrice(INTERCEPTOR_COST, party.campaign.preset, party.campaign.regions);
-    const count = interceptorCount(party.workshop, party.intercept);
-    const info = document.createElement('div');
-    info.innerHTML =
-      'Перехоплювач · ' +
-      price +
-      ' · ' +
-      ticksText(forgeTicks(INTERCEPTOR_TICKS, party.research, party.base, party.campaign.regions)) +
-      '<span class="meta"> · є ' +
-      count +
-      ' з ' +
-      MAX_FIGHTERS +
-      ' · ангар:</span>';
-    info.title = 'Перехоплювачів разом із замовленими в «Кузні» — не більше ' + MAX_FIGHTERS; // аудит PR #523
-    row.appendChild(info);
-    const full = count >= MAX_FIGHTERS;
-    const poor = party.econ.money < price;
-    const why = full
+function queueHtml(party: Party): string {
+  const w = party.workshop;
+  const a = w.queue[0];
+  let html =
+    '<div class="rc-lbl">Черга</div><div class="rc-row" id="forge-queue">' +
+    (a ? '<b>' + esc(orderName(a)) + '</b> — ' + ticksText(a.ticksLeft) : 'порожня — «Кузня» стоїть') +
+    (w.queue.length > 1
+      ? ' · далі: ' +
+        w.queue
+          .slice(1)
+          .map((o) => esc(orderName(o)))
+          .join(', ')
+      : '') +
+    '</div>';
+  // склад: лише те, що є (аудит PR #516: заряд — коли досліджено чи є на складі)
+  const have = WORKSHOP_UI_ITEMS.filter((id) => w.store[id] > 0);
+  html +=
+    '<div class="rc-lbl">Склад</div><div class="rc-row" id="forge-store">' +
+    (have.length === 0 ? 'порожній' : have.map((id) => esc(itemName(id)) + ' ' + w.store[id]).join(' · ')) +
+    (have.length > 0 ? '<div class="meta">видача — перед вильотом і в ростері «Загону»</div>' : '') +
+    '</div>';
+  return html;
+}
+
+// п19.4 (ADR-0159 п. 4, 13; ADR-0161): перехоплювач — кнопка на кожен ангар району (і того, що вийшов); разом
+// із замовленими — до MAX_FIGHTERS.
+function interceptorHtml(party: Party, busy: boolean): string {
+  const price = forgePrice(INTERCEPTOR_COST, party.campaign.preset, party.campaign.regions);
+  const count = interceptorCount(party.workshop, party.intercept);
+  const ticks = forgeTicks(INTERCEPTOR_TICKS, party.research, party.base, party.campaign.regions);
+  const why =
+    count >= MAX_FIGHTERS
       ? 'Перехоплювачів уже ' + MAX_FIGHTERS + ' разом із замовленими'
-      : poor
+      : party.econ.money < price
         ? 'Недостатньо кредитів (ціна ' + price + ')'
         : null;
-    const line = document.createElement('span');
-    line.className = 'order-line';
-    for (const r of REGION_IDS) {
-      const b = document.createElement('button');
-      b.id = 'btn-order-interceptor-' + r;
-      b.className = 'research';
-      b.textContent = REGION_NAMES[r] + (party.campaign.regions[r].out ? ' ✗' : '');
-      b.disabled = busy || why !== null;
-      b.title =
-        why ??
-        'Замовити перехоплювач в ангар «' +
-          REGION_NAMES[r] +
-          '» (−' +
-          price +
-          ', готовність через ' +
-          ticksText(forgeTicks(INTERCEPTOR_TICKS, party.research, party.base, party.campaign.regions)) +
-          ')';
-      b.onclick = () => {
-        try {
-          orderInterceptor(
-            party.econ,
-            party.workshop,
-            party.intercept,
-            r,
-            party.campaign.preset,
-            party.research,
-            party.base,
-            party.campaign.regions
-          );
-        } catch (e) {
-          deps.journal('✗ ' + (e as Error).message, 'lose', 'base');
-        }
-        deps.renderAll();
-      };
-      line.appendChild(b);
-    }
-    row.appendChild(line);
-    if (why !== null) {
-      const w = document.createElement('div');
-      w.className = 'btn-why'; // Т.43: причина — тим самим стилем, що під кнопками (одна на рядок)
-      w.textContent = why;
-      row.appendChild(w);
-    }
-    return row;
+  let html =
+    '<div id="interceptor-order"><div class="rc-lbl">Перехоплювач · ' +
+    price +
+    ' кр. · ' +
+    ticksText(ticks) +
+    ' · є ' +
+    count +
+    ' з ' +
+    MAX_FIGHTERS +
+    '</div><div class="rc-hire">';
+  for (const r of REGION_IDS) {
+    html +=
+      '<button type="button" id="btn-order-interceptor-' +
+      r +
+      '"' +
+      (busy || why !== null ? ' disabled' : '') +
+      ' title="Ангар «' +
+      REGION_NAMES[r] +
+      '»">' +
+      REGION_NAMES[r] +
+      (party.campaign.regions[r].out ? ' ✗' : '') +
+      '</button>';
   }
+  html += '</div>';
+  if (why !== null && !busy) html += '<div class="btn-why">' + esc(why) + '</div>';
+  return html + '</div>';
+}
 
-  return { render: renderWorkshopPanel };
+function itemDetailHtml(party: Party, id: ItemId, busy: boolean): string {
+  const def = WORKSHOP_CATALOG[id];
+  const s = itemState(party, id);
+  const st = orderButtonState(party, id, busy);
+  const price = forgePrice(def.cost, party.campaign.preset, party.campaign.regions);
+  const ticks = forgeTicks(def.ticks, party.research, party.base, party.campaign.regions);
+  return (
+    '<div class="rc-detail"><div><b>' +
+    esc(def.name) +
+    '</b> <span class="sci-badge ' +
+    s.cls +
+    '">' +
+    esc(s.text) +
+    '</span></div><div class="sci-eff">' +
+    esc(itemEffect(id, party.roster.soldiers[0])) +
+    '</div><div class="meta">Готовність через ' +
+    ticksText(ticks) +
+    (def.trophies !== undefined ? ' · трофеї: ' + trophyListText(def.trophies) : '') +
+    '</div><button type="button" class="research" id="' +
+    btnId(id) +
+    '"' +
+    (st.disabled ? ' disabled' : '') +
+    '>Замовити — ' +
+    price +
+    ' кр.</button>' +
+    // «не досліджено» вже в плашці — причину рядком не повторюємо
+    (st.why !== null && !busy && itemUnlocked(party.research, id) ? '<div class="btn-why">' + esc(st.why) + '</div>' : '') +
+    '</div>'
+  );
+}
+
+// Тіло картки «Кузні».
+export function forgeCardHtml(party: Party, st: ForgeCardState, busy: boolean, actions: string): string {
+  const pick = pickItem(party, st);
+  let main = '<div class="rc-tabs" role="tablist">';
+  FORGE_GROUPS.forEach((g, gi) => {
+    main +=
+      '<button type="button" role="tab" id="rc-fgrp-' +
+      gi +
+      '" aria-selected="' +
+      (gi === st.group) +
+      '" class="' +
+      (gi === st.group ? 'active' : '') +
+      '">' +
+      g.name +
+      '</button>';
+  });
+  main += '</div><div class="rc-tiles">';
+  for (const id of FORGE_GROUPS[st.group].ids) {
+    const s = itemState(party, id);
+    main +=
+      '<button type="button" class="rc-tile' +
+      (id === pick ? ' sel' : '') +
+      (s.cls === '' ? '' : ' ' + s.cls) +
+      '" id="rc-itm-' +
+      id +
+      '" aria-pressed="' +
+      (id === pick) +
+      '">' +
+      (isForgeWeapon(id) ? weaponIconHtml(id, 48, 'wpn-icon', true) : '') +
+      '<span class="rc-t">' +
+      esc(itemName(id)) +
+      '</span><span class="rc-s">' +
+      esc(s.text) +
+      '</span></button>';
+  }
+  main += '</div>' + itemDetailHtml(party, pick, busy);
+  return (
+    '<div class="rc rc-forge"><div class="rc-side">' +
+    queueHtml(party) +
+    interceptorHtml(party, busy) +
+    actions +
+    '</div><div class="rc-main">' +
+    main +
+    '</div></div>'
+  );
+}
+
+// Тіло картки «Алхімічної»: черги варіння (243 (б): кожна черга — окремим рядком), склад витратників, рецепти.
+export function alchemyCardHtml(party: Party, busy: boolean, actions: string, effect: string): string {
+  const w = party.workshop;
+  const lines = brewLines(party.base);
+  const double = alchemyLevel(party.base) >= CAULDRON_DOUBLE_LEVEL;
+  let side = '<div class="meta">' + esc(effect) + '</div><div class="rc-lbl">Варіння · черг ' + lines + '</div>';
+  for (let i = 0; i < lines; i++) {
+    const o = w.brew[i];
+    side +=
+      '<div class="rc-row" id="brew-line-' +
+      i +
+      '">' +
+      (lines > 1 ? i + 1 + '. ' : '') +
+      (o ? '<b>' + esc(orderName(o)) + portion(o) + '</b> — ' + ticksText(o.ticksLeft) : '—') +
+      '</div>';
+  }
+  if (w.brew.length > lines) side += '<div class="meta">чекають ще ' + (w.brew.length - lines) + '</div>';
+  side +=
+    '<div class="rc-lbl">На складі</div><div class="rc-row" id="brew-store">' +
+    BREW_IDS.map((id) => esc(itemName(id)) + ' ' + w.store[id]).join(' · ') +
+    '</div>' +
+    actions;
+  let main = '<div class="rc-lbl">Рецепти' + (double ? ' · дві порції за раз' : '') + '</div>';
+  for (const id of BREW_IDS) {
+    const def = WORKSHOP_CATALOG[id];
+    const why = brewBlockReason(party, id);
+    main +=
+      '<div class="rc-recipe"><div class="rc-recipe-t"><div><b>' +
+      esc(def.name) +
+      '</b> <span class="meta">' +
+      ticksText(brewTicksFor(party, id)) +
+      ' · трофеї: ' +
+      trophyListText(def.trophies) +
+      ' · алхімік ' +
+      BREW_LEVEL[id] +
+      '</span></div><div class="sci-eff">' +
+      esc(itemEffect(id)) +
+      '</div></div><button type="button" class="research" id="btn-brew-' +
+      id +
+      '"' +
+      (busy || why !== null ? ' disabled' : '') +
+      '>Зварити — ' +
+      sciencePrice(def.cost, party.campaign.preset) +
+      ' кр.</button>' +
+      (why !== null && !busy ? '<div class="btn-why">' + esc(why) + '</div>' : '') +
+      '</div>';
+  }
+  return '<div class="rc rc-alchemy"><div class="rc-side">' + side + '</div><div class="rc-main">' + main + '</div></div>';
+}
+
+// Дія кнопки картки «Кузні» чи «Алхімічної»: true — перемалювати. Помилка ядра — у журнал (fail).
+export function forgeCardClick(party: Party, id: string, st: ForgeCardState, fail: (e: Error) => void): boolean {
+  const run = (f: () => void): true => {
+    try {
+      f();
+    } catch (e) {
+      fail(e as Error);
+    }
+    return true;
+  };
+  const preset = party.campaign.preset;
+  if (id.startsWith('rc-fgrp-')) {
+    st.group = Number(id.slice(8));
+    st.pick = null;
+    return true;
+  }
+  if (id.startsWith('rc-itm-')) {
+    st.pick = id.slice(7) as ItemId;
+    return true;
+  }
+  if (id.startsWith('btn-order-interceptor-')) {
+    const r = id.slice(22) as RegionId;
+    return run(() =>
+      orderInterceptor(party.econ, party.workshop, party.intercept, r, preset, party.research, party.base, party.campaign.regions)
+    );
+  }
+  if (id.startsWith('btn-brew-')) {
+    const b = id.slice(9) as BrewItemId;
+    return run(() => brewItem(party.econ, party.workshop, party.research, party.base, b, preset));
+  }
+  if (id.startsWith('btn-order-')) {
+    const item = WORKSHOP_UI_ITEMS.find((x) => btnId(x) === id);
+    if (item === undefined) return false;
+    st.pick = item; // аудит PR #577: без кредитів обраний не перескакує на інший виріб
+    return run(() => orderItem(party.econ, party.workshop, party.research, item, preset, party.base, party.campaign.regions));
+  }
+  return false;
+}
+
+// Де лежить кнопка замовлення виробу: вкладка картки «Кузні» («Наступний крок», next-step.ts).
+export function forgeGroupOf(id: ItemId): number {
+  return FORGE_GROUPS.findIndex((g) => g.ids.includes(id));
 }

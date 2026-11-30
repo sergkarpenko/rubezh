@@ -36,7 +36,7 @@ export const ROOMS: Record<RoomKind, RoomDef> = {
   alchemy: { name: 'Алхімічна', prices: [100, 180] },
   infirmary: { name: 'Лазарет', prices: [120, 180] },
   barracks: { name: 'Казарма', prices: [140, 200] },
-  sensor: { name: 'Сенсорна', prices: [160, 240] },
+  sensor: { name: 'Радарна', prices: [160, 240] },
   post: { name: 'Оборонний пост', prices: [180, 260] },
 };
 
@@ -275,7 +275,7 @@ export function hireCutPct(plan?: BasePlan): number {
   return plan ? Math.min(HIRE_CUT_CAP_PCT, BARRACKS_HIRE_CUT_PCT * levelSum(plan, 'barracks')) : 0;
 }
 
-// «Сенсорна»: радар бази +1 за рівень, на першому поверсі (під вулицею) — ще +1; разом не більше +2,
+// «Радарна»: радар бази +1 за рівень, на першому поверсі (під вулицею) — ще +1; разом не більше +2,
 // радар разом не більше 7 (рішення власника п25.2 «+1 / +2, стеля 7»: радар 8 покриває все місто).
 export const SENSOR_BONUS_CAP = 2;
 export const SENSOR_RADAR_CAP = 7;
