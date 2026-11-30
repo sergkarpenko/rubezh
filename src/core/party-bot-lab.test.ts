@@ -291,6 +291,10 @@ describe('п25.6 (ADR-0212): план бази бота — partyBotBaseStep, bo
     plan.places[11] = { kind: 'barracks', level: 1 };
     expect(botPlace(plan, 'infirmary')).toBe(10); // сусіди «Казарми» — 7 і 10
     expect(botPlaceBonus(plan, 7, 'infirmary')).toBe(true);
+    const inf = createBasePlan();
+    inf.places[11] = { kind: 'infirmary', level: 1 };
+    expect(botPlace(inf, 'barracks')).toBe(10); // аудит PR #579: «Казарма» — біля «Лазарету»
+    expect(botPlaceBonus(inf, 7, 'barracks')).toBe(true);
     plan.build = { place: 8, kind: 'post', level: 1, ticksLeft: 48 };
     expect(botPlace(plan, 'post')).toBe(4);
     plan.places.fill({ kind: 'boiler', level: 1 });
@@ -326,7 +330,7 @@ describe('п25.6 (ADR-0212): план бази бота — partyBotBaseStep, bo
     expect(roomsOf(p.base, 'post')).toEqual([{ place: 8, level: 1 }]);
   });
 
-  it('n-те замовлення виду — n-те приміщення; гроші — з резервом найму повного загону, на нестачу — чекати', () => {
+  it('замовлення виду — приміщення за рівнем, без зайвого рівня; гроші — з резервом найму повного загону, на нестачу — чекати', () => {
     const p = rich();
     const two: PartyBotPolicy = {
       ...DEFAULT_PARTY_POLICY,
@@ -342,6 +346,25 @@ describe('п25.6 (ADR-0212): план бази бота — partyBotBaseStep, bo
     finish(p);
     partyBotBaseStep(p, two);
     expect(p.base.build).toMatchObject({ kind: 'post', level: 1, place: 4 });
+    finish(p);
+    partyBotBaseStep(p, two); // аудит PR #579: пост II на 8 і пост I на 4 — усе виконано, зайвого рівня II немає
+    expect(p.base.build).toBeNull();
+    expect(roomsOf(p.base, 'post')).toEqual([
+      { place: 4, level: 1 },
+      { place: 8, level: 2 },
+    ]);
+    // зворотний порядок замовлень — той самий підсумок: два пости, один II
+    const q = rich();
+    const rev: PartyBotPolicy = { ...DEFAULT_PARTY_POLICY, base: [...(two.base ?? [])].reverse() };
+    for (let k = 0; k < 6; k++) {
+      partyBotBaseStep(q, rev);
+      finish(q);
+    }
+    expect(
+      roomsOf(q.base, 'post')
+        .map((r) => r.level)
+        .sort()
+    ).toEqual([1, 2]);
     const poor = createParty(42, 'норма');
     const price = sciencePrice(ROOMS.post.prices[0], 'норма');
     poor.econ.money = price + 240 + DEFAULT_PARTY_POLICY.hireReserve - 1; // резерв: 3 × 80 («Нетрі») + ремонт
@@ -352,6 +375,7 @@ describe('п25.6 (ADR-0212): план бази бота — partyBotBaseStep, bo
         { kind: 'alchemy', level: 1 },
       ],
     };
+    withAlchemist(poor, 1); // аудит PR #579: «Алхімічну» можна — бот чекає грошей на пост, а не пропускає його
     partyBotBaseStep(poor, pol);
     expect(poor.base.build).toBeNull(); // на «Алхімічну» (дешевшу) не перескакує
     poor.econ.money += 1;

@@ -183,8 +183,8 @@ export interface PartyBotPolicy {
   // п22.8: модулі бази — до рівня (порядок MODULE_IDS), купівля з резервом найму повного загону, як
   // перехоплювач; «Казан алхіміка» — лише з алхіміком у штаті. Немає — без модулів.
   modules?: Partial<Record<ModuleId, number>>;
-  // п25.6 (ADR-0212; ADR-0207 п. 19): план бази — замовлення по черзі (`partyBotBaseStep`): n-те замовлення виду —
-  // n-те приміщення цього виду (за місцем) до рівня `level`; нове — на вільному місці з бонусом сусідства
+  // п25.6 (ADR-0212; ADR-0207 п. 19): план бази — замовлення по черзі (`partyBotBaseStep`): замовлення виду й
+  // приміщення цього виду зіставляються за рівнем (вищий — першим), приміщення — до рівня `level`; нове — на вільному місці з бонусом сусідства
   // (`botPlace`); одне будівництво за раз, гроші — з резервом найму повного загону, як модулі; «Алхімічна» —
   // лише з алхіміком у штаті. Немає — бот базу не будує (як до п25.6).
   base?: readonly BaseOrder[];
@@ -267,7 +267,7 @@ export const CAMPAIGN_POLICY: PartyBotPolicy = {
   scientistSpecs: ['researcher', 'researcher', 'researcher', 'researcher', 'alchemist'],
   // п25.6 (ADR-0212): план бази замість модулів — «Оборонний пост» (до першого штурму), «Алхімічна» II біля
   // «Лабораторії» (варіння −25 %; як «Казан алхіміка» II — лише з алхіміком), «Лазарет», «Казарма» поруч з ним.
-  // «Радарна» й «Котельня» дали пізнішу перемогу, другий пост чи пост II — не краще (docs/reports/p25.6-balance.md).
+  // «Радарна» відсуває перемогу, «Котельня» першою, другий пост чи пост II — не краще (docs/reports/p25.6-balance.md).
   base: [
     { kind: 'post', level: 1 },
     { kind: 'alchemy', level: 2 },
@@ -784,16 +784,19 @@ export function botPlace(plan: BasePlan, kind: RoomKind): number | undefined {
   return best;
 }
 
-// п25.6 (ADR-0212): план бази бота — перше невиконане замовлення політики `base`: покращення n-го приміщення
-// виду чи нове на botPlace; одне будівництво за раз; замовлення, якого зараз не можна (немає алхіміка, рівень II
+// п25.6 (ADR-0212): план бази бота — перше невиконане замовлення політики `base`: покращення приміщення того самого
+// рангу (замовлення й приміщення виду — за рівнем, вищий першим) чи нове на botPlace; одне будівництво за раз; замовлення, якого зараз не можна (немає алхіміка, рівень II
 // «Лабораторії» без протоколу, немає місця), пропускається; на наступне бракує грошей з резервом — чекати.
 export function partyBotBaseStep(party: Party, policy: PartyBotPolicy): void {
   if (!policy.base || party.base.build !== null) return;
-  const seen: Partial<Record<RoomKind, number>> = {};
-  for (const o of policy.base) {
-    const n = seen[o.kind] ?? 0;
-    seen[o.kind] = n + 1;
-    const room = roomsOf(party.base, o.kind)[n];
+  const orders = policy.base;
+  for (let i = 0; i < orders.length; i++) {
+    const o = orders[i];
+    // аудит PR #579: замовлення виду й приміщення зіставляються за рівнем (вищий — першим; рівний — за порядком у
+    // політиці й за місцем), а не за місцем: інакше друге приміщення на місці з меншим номером «забирало» замовлення
+    // вищого рівня і бот будував зайвий рівень II
+    const rank = orders.filter((x, j) => x.kind === o.kind && (x.level > o.level || (x.level === o.level && j < i))).length;
+    const room = roomsOf(party.base, o.kind).sort((a, b) => b.level - a.level || a.place - b.place)[rank];
     if (room !== undefined && room.level >= o.level) continue;
     if (o.kind === 'alchemy' && !party.research.scientists.some((s) => s.spec === 'alchemist')) continue;
     const place = room !== undefined ? room.place : botPlace(party.base, o.kind);
