@@ -4,6 +4,7 @@
 // «Кандидати ADR-0192»). Тексти — рішення власника п23.6 (Т.242, кнопками). Ядро не змінюється (ADR-0002):
 // перелік — party.campaign.incidents, премія — incidentBonus за пресетом.
 
+import { hireCutPct } from '../core/base';
 import type { Incident, IncidentType } from '../core/incidents';
 import { INCIDENT_WINDOW_MINUTES } from '../core/incidents';
 import { REGION_NAMES } from '../core/regions';
@@ -79,14 +80,17 @@ export function renderIncidents(party: Party, deps: IncidentsPanelDeps): void {
     setWhy(btn, why);
     // Т.24: останній загін без кредитів на вербування — попередження, як у місії зонда
     const preset = party.campaign.preset;
-    if (!btn.disabled && missionRisksBankruptcy(party.econ, party.roster, squadSize(party.research), preset, party.campaign.regions)) {
+    if (
+      !btn.disabled &&
+      missionRisksBankruptcy(party.econ, party.roster, squadSize(party.research), preset, party.campaign.regions, hireCutPct(party.base))
+    ) {
       const warn = document.createElement('div');
       warn.className = 'mission-warn';
       warn.textContent =
         '⚠ Останній загін, а на вербування бракує (' +
         party.econ.money +
         ' з ' +
-        hirePrice(preset, party.campaign.regions) +
+        hirePrice(preset, party.campaign.regions, hireCutPct(party.base)) +
         '): загине — банкрутство.';
       div.appendChild(warn);
     }

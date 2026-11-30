@@ -7,12 +7,13 @@
 // партія продовжує траєкторію оригіналу байт-у-байт.
 // ADR-0026: активна місія не зберігається (кнопки активні лише на геосцені);
 // метадані слоту — похідні від збереженого стану.
-// Формат: { version: 6, seed, savedAt, state } (п16.2, ADR-0147 п. 15: v2 —
+// Формат: { version: 7, seed, savedAt, state } (п16.2, ADR-0147 п. 15: v2 —
 // кар'єри оперативників roster.careers; сейв v1 мігрує на вході, migrateCareers;
 // п18.3, ADR-0153 п. 18: v3 — загроза кампанії, сейви v1 і v2 мігрують, migrateThreat;
 // п19.2, ADR-0159 п. 14: v4 — довіра регіонів, сейви v1–v3 мігрують з довірою 100;
 // п22.2, ADR-0182 п. 8: v5 — гілки кар'єри `branches`, сейв v4 відкривається без гілок;
-// п23.4, ADR-0192 п. 19, ADR-0195: v6 — інциденти районів, сейви v1–v5 — без інцидентів). Невідома версія або пошкоджений
+// п23.4, ADR-0192 п. 19, ADR-0195: v6 — інциденти районів, сейви v1–v5 — без інцидентів;
+// п25.2, ADR-0207 п. 14, ADR-0208: v7 — план бази `base` замість `modules`, сейви v1–v6 — модулі на типових місцях). Невідома версія або пошкоджений
 // JSON — throw з українським текстом, без часткового стану. Зміни схеми —
 // новою версією + міграцією на вході.
 
@@ -65,7 +66,22 @@ import {
   SCIENTIST_SPECS,
   BASE_LAB_SLOTS,
 } from './research';
-import { createModules, moduleMaxLevel, MODULE_IDS, type BaseModules } from './base';
+import {
+  BASE_PLACES,
+  BUILD_KINDS,
+  BUILD_TICKS,
+  FORGE_PLACE,
+  LAB_PLACE,
+  MODULE_IDS,
+  ROOMS,
+  copyBasePlan,
+  createBasePlan,
+  moduleMaxLevel,
+  planFromModules,
+  roomMaxLevel,
+  type BasePlan,
+  type ModuleId,
+} from './base';
 import {
   createWorkshop,
   emptyStore,
@@ -77,7 +93,9 @@ import {
   type WorkshopState,
 } from './workshop';
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
+// п25.2 (ADR-0207 п. 14, ADR-0208): сейв v6 (Фази 23–24) вантажиться з модулями на типових місцях плану.
+export const SAVE_VERSION_V6 = 6;
 // п23.4 (ADR-0192 п. 19, ADR-0195): сейв v5 (Фаза 22, п23.2–п23.3) вантажиться без інцидентів.
 export const SAVE_VERSION_V5 = 5;
 // п22.2 (ADR-0182 п. 8, ADR-0183): сейв v4 (Фази 19–21) вантажиться без гілок кар'єри.
@@ -195,7 +213,7 @@ export interface Party {
   hints: HintFlags; // П9.2: прапорці підказок — у Party (один раз за партію)
   research: ResearchState; // П11.2 (ADR-0058): штат вчених і проєкти — у Party
   workshop: WorkshopState; // П11.3 (ADR-0058): черга цеху і склад — у Party
-  modules: BaseModules; // п22.5 (ADR-0187): рівні модулів бази — у Party
+  base: BasePlan; // п25.2 (ADR-0208): план бази — місця, приміщення, будівництво (модулі Фази 22 — у ньому)
 }
 
 // П8.4a (борг П8.4): пресет партії передається в усі фабрики ядра — geo
@@ -213,7 +231,7 @@ export function createParty(seed: number, preset: DifficultyPreset = DEFAULT_PRE
     hints: defaultHints(),
     research: createResearch(),
     workshop: createWorkshop(),
-    modules: createModules(),
+    base: createBasePlan(),
   };
 }
 
@@ -355,17 +373,28 @@ interface CampaignSave {
 
 // Загроза кампанії — у сейвах з v3 (п18.3).
 function hasThreat(version: number): boolean {
-  return version === SAVE_VERSION || version === SAVE_VERSION_V5 || version === SAVE_VERSION_V4 || version === SAVE_VERSION_V3;
+  return (
+    version === SAVE_VERSION ||
+    version === SAVE_VERSION_V6 ||
+    version === SAVE_VERSION_V5 ||
+    version === SAVE_VERSION_V4 ||
+    version === SAVE_VERSION_V3
+  );
 }
 
 // Довіра регіонів і перелік перехоплювачів — у сейвах з v4 (п19.2–п19.3).
 function hasRegions(version: number): boolean {
-  return version === SAVE_VERSION || version === SAVE_VERSION_V5 || version === SAVE_VERSION_V4;
+  return version === SAVE_VERSION || version === SAVE_VERSION_V6 || version === SAVE_VERSION_V5 || version === SAVE_VERSION_V4;
 }
 
 // Гілки кар'єри — у сейвах з v5 (п22.2); інциденти — лише у v6 (п23.4).
 function hasBranches(version: number): boolean {
-  return version === SAVE_VERSION || version === SAVE_VERSION_V5;
+  return version === SAVE_VERSION || version === SAVE_VERSION_V6 || version === SAVE_VERSION_V5;
+}
+
+// п25.2: інциденти — у сейвах v6 і v7 (п23.4).
+function hasIncidents(version: number): boolean {
+  return version === SAVE_VERSION || version === SAVE_VERSION_V6;
 }
 
 // п23.4: інциденти сейва v6 — до двох, id `incidentN` з N < nextId без повторів, тип і район з каталогу,
@@ -505,7 +534,8 @@ export interface SaveData {
     hints?: HintsSave;
     research?: ResearchSave;
     workshop?: WorkshopSave;
-    modules?: Partial<BaseModules>; // п22.5: без поля — модулів немає (EARS 7)
+    modules?: Partial<Record<ModuleId, number>>; // п22.5: лише сейви v1–v6; без поля — модулів немає (EARS 7)
+    base?: BasePlan; // п25.2: у v7 — обов'язкове, у v1–v6 його немає
   };
 }
 
@@ -592,7 +622,7 @@ export function serializeParty(party: Party, savedAt: string = ''): string {
         log: party.workshop.log.slice(),
         brew: party.workshop.brew.map((o) => ({ ...o })),
       },
-      modules: { ...party.modules },
+      base: copyBasePlan(party.base),
     },
   };
   return JSON.stringify(toDisk(data)); // Т.218: ключі `ufo` на диску
@@ -645,6 +675,7 @@ function parseSave(json: string): SaveData {
   }
   if (
     data.version !== SAVE_VERSION &&
+    data.version !== SAVE_VERSION_V6 &&
     data.version !== SAVE_VERSION_V5 &&
     data.version !== SAVE_VERSION_V4 &&
     data.version !== SAVE_VERSION_V3 &&
@@ -766,7 +797,7 @@ function parseSave(json: string): SaveData {
     fail('Пошкоджені дані збереження: райони');
   }
   // п23.4 (ADR-0192 п. 19): у v6 — інциденти обов'язкові; у v1–v5 поле не читається (міграція — без інцидентів).
-  if (data.version === SAVE_VERSION && ccsv !== undefined && !validIncidents(ccsv.incidents, st.geo)) {
+  if (hasIncidents(data.version) && ccsv !== undefined && !validIncidents(ccsv.incidents, st.geo)) {
     fail('Пошкоджені дані збереження: інциденти');
   }
   // П9.2: поле hints опційне (старі сейви) — але якщо є, має бути об'єктом.
@@ -790,11 +821,15 @@ function parseSave(json: string): SaveData {
   ) {
     fail('Пошкоджені дані збереження: наука');
   }
-  // п22.5: модулі бази — необов'язкові; якщо є — рівні 0..найвищий
-  if (st.modules !== undefined && !validModules(st.modules)) fail('Пошкоджені дані збереження: модулі бази');
-  // аудит PR #551: «Стенд» — слот понад «Розширення лабораторії»: слотів не менше 3 + стенд
-  if (st.modules?.stand && (rsv === undefined || rsv.slots < BASE_LAB_SLOTS + 1 + st.modules.stand))
-    fail('Пошкоджені дані збереження: модулі бази');
+  // п25.2 (ADR-0208): v7 — план бази обов'язковий, поля `modules` немає; v1–v6 — модулі необов'язкові, рівні 0..найвищий,
+  // поле `base` не читається (як поля регіонів у v3 і інцидентів у v5)
+  if (data.version === SAVE_VERSION) {
+    if (st.modules !== undefined || !validBasePlan(st.base)) fail('Пошкоджені дані збереження: план бази');
+  } else if (st.modules !== undefined && !validModules(st.modules)) fail('Пошкоджені дані збереження: модулі бази'); // поле `base` у v1–v6 не читається
+  // аудит PR #551: «Стенд» («Лабораторія» II) — слот понад «Розширення лабораторії»: слотів не менше 3 + стенд
+  const lab2 = data.version === SAVE_VERSION ? st.base!.places[LAB_PLACE]!.level - 1 : (st.modules?.stand ?? 0);
+  if (lab2 > 0 && (rsv === undefined || rsv.slots < BASE_LAB_SLOTS + 1 + lab2))
+    fail('Пошкоджені дані збереження: ' + (data.version === SAVE_VERSION ? 'план бази' : 'модулі бази'));
   // П11.3: поле workshop опційне (сейви до П11.3) — але якщо є, має бути коректним.
   const wsv = st.workshop;
   if (
@@ -857,6 +892,42 @@ function validScientist(s: unknown): boolean {
     (r.spec === undefined || SCIENTIST_SPECS.includes(r.spec as never)) &&
     (r.done === undefined || (Number.isInteger(r.done) && (r.done as number) >= 0))
   );
+}
+
+// п25.2: план v7 — 12 місць; «Лабораторія» (I–II) і «Кузня» (I) на своїх місцях, решта — вільні чи шість видів
+// з рівнем 1..найвищий; будівництво — null або новий вид на вільному місці (рівень I) чи наступний рівень того ж виду.
+function validRoom(r: unknown): r is { kind: string; level: number } {
+  if (r === null || typeof r !== 'object' || Array.isArray(r)) return false;
+  const o = r as Record<string, unknown>;
+  return (
+    Object.keys(o).length === 2 &&
+    typeof o.kind === 'string' &&
+    Object.prototype.hasOwnProperty.call(ROOMS, o.kind) &&
+    Number.isInteger(o.level) &&
+    (o.level as number) >= 1 &&
+    (o.level as number) <= roomMaxLevel(o.kind as never)
+  );
+}
+
+function validBasePlan(b: unknown): b is BasePlan {
+  if (b === null || typeof b !== 'object' || Array.isArray(b)) return false;
+  const o = b as Record<string, unknown>;
+  if (Object.keys(o).length !== 2 || !Array.isArray(o.places) || o.places.length !== BASE_PLACES) return false;
+  const places = o.places as unknown[];
+  for (let p = 0; p < BASE_PLACES; p++) {
+    const r = places[p];
+    if (p === LAB_PLACE || p === FORGE_PLACE) {
+      if (!validRoom(r) || r.kind !== (p === LAB_PLACE ? 'lab' : 'forge')) return false;
+    } else if (r !== null && (!validRoom(r) || !BUILD_KINDS.includes(r.kind as never))) return false;
+  }
+  if (o.build === null) return true;
+  const c = o.build as Record<string, unknown> | undefined;
+  if (c === undefined || typeof c !== 'object' || Array.isArray(c) || Object.keys(c).length !== 4) return false;
+  if (!Number.isInteger(c.place) || (c.place as number) < 0 || (c.place as number) >= BASE_PLACES) return false;
+  if (!Number.isInteger(c.ticksLeft) || (c.ticksLeft as number) < 1 || (c.ticksLeft as number) > BUILD_TICKS) return false;
+  const here = places[c.place as number] as { kind: string; level: number } | null;
+  if (here === null) return BUILD_KINDS.includes(c.kind as never) && c.level === 1;
+  return c.kind === here.kind && c.level === here.level + 1 && here.level < roomMaxLevel(here.kind as never);
 }
 
 function validModules(m: unknown): boolean {
@@ -981,7 +1052,7 @@ export function deserializeParty(json: string): Party {
         ? { regions: copyRegions(cc.regions as Regions), trustCursor: cc.trustCursor as number }
         : migratedRegions(geo)),
       // п23.4 (ADR-0192 п. 19): v6 — копія; v1–v5 — без інцидентів, розіграш — з поточної доби
-      incidents: data.version === SAVE_VERSION && cc.incidents !== undefined ? copyIncidents(cc.incidents) : migratedIncidents(geo),
+      incidents: hasIncidents(data.version) && cc.incidents !== undefined ? copyIncidents(cc.incidents) : migratedIncidents(geo),
     },
     // П9.2: відсутнє поле hints (старі сейви) = усі підказки ще не показано.
     hints: { ...defaultHints(), ...(data.state.hints ?? {}) },
@@ -1032,7 +1103,8 @@ export function deserializeParty(json: string): Party {
             brew: (wsv.brew ?? []).map((o) => ({ ...o, id: o.id as ItemId })),
           }
         : createWorkshop(),
-    modules: { ...createModules(), ...(data.state.modules ?? {}) }, // п22.5: без поля — модулів немає
+    // п25.2 (ADR-0207 п. 14): v7 — копія плану; v1–v6 — модулі на типових місцях (без модулів — план нової партії)
+    base: data.version === SAVE_VERSION ? copyBasePlan(data.state.base!) : planFromModules(data.state.modules),
   };
 }
 

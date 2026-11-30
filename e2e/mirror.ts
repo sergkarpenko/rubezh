@@ -14,6 +14,7 @@
 // перехоплення) на них не впливає, поки сценарій цих дій не робить, і
 // сценарієм не звіряється.
 
+import { baseTick, healPct, sensorRadar } from '../src/core/base';
 import {
   calculateHitChance,
   shotCover,
@@ -95,9 +96,10 @@ export class CoreMirror {
       advanceTime(
         this.party.geo,
         1,
-        radarRange(this.party.research, this.party.campaign.regions),
+        sensorRadar(radarRange(this.party.research, this.party.campaign.regions), this.party.base), // п25.2: «Сенсорна»
         hangarSensors(this.party.intercept, this.party.geo)
       );
+      baseTick(this.party.base, this.party.research, this.party.roster, this.party.campaign.preset); // п25.2 (ADR-0208): як partyTick
       hospitalTick(this.party.roster);
       // п18.3: загроза кампанії — склад ворогів місії (як кінець partyTick у main.ts);
       // п23.6 (ADR-0197): сід партії — поява інцидентів районів, як у partyTick
@@ -415,7 +417,7 @@ export class CoreMirror {
     const mission = this.mission;
     const outcome = this.outcome();
     if (mission === null || outcome === 'триває') throw new Error('Дзеркало: бій ще триває');
-    const aftermath = applyMissionResult(this.party.roster, mission.state);
+    const aftermath = applyMissionResult(this.party.roster, mission.state, healPct(this.party.base));
     // п23.6 (ADR-0197): місія інциденту — completeIncident, як finish у battle.ts (сценарій її не запускає)
     if (mission.briefing.incident !== undefined)
       completeIncident(this.party.campaign.incidents, this.party.geo.log, mission.briefing.probeId, outcome, this.party.geo.minute);

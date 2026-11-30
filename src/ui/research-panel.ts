@@ -32,7 +32,6 @@ import {
   scientistPoints,
   scientistLevel,
   fireScientist,
-  LAB_EXTENSION_PROJECT,
   LEVEL_THRESHOLDS,
   MAX_SCIENTIST_LEVEL,
   SCIENTIST_SPECS,
@@ -48,11 +47,18 @@ import { BREW_IDS, BREW_LEVEL, FAST_BREW_LEVEL, WORKSHOP_CATALOG, orderItem, typ
 import {
   BOILER_TICKS_CUT,
   MECHANIC_TICKS_CUT,
+  BUILD_TICKS,
   MODULES,
   MODULE_IDS,
-  buyModule,
+  alchemyLevel,
+  buildBlocker,
+  buildModule,
+  moduleBuilding,
+  moduleLevel,
   moduleMaxLevel,
+  modulePlace,
   modulePrice,
+  MODULE_KIND,
   type ModuleId,
 } from '../core/base';
 import { forgePrice, sciencePrice } from '../core/campaign';
@@ -91,10 +97,7 @@ export function specEffectText(s: Scientist, cauldron = 1): string {
   if (s.spec === 'mechanic') return '«Кузня» −' + pct(MECHANIC_TICKS_CUT * level) + ' часу';
   const recipes = BREW_IDS.filter((id) => BREW_LEVEL[id] <= level).map((id) => '«' + WORKSHOP_CATALOG[id].name + '»');
   return (
-    'варить ' +
-    recipes.join(', ') +
-    (level >= FAST_BREW_LEVEL ? ', удвічі швидше' : '') +
-    (cauldron < 1 ? ' (потрібен «Казан алхіміка»)' : '')
+    'варить ' + recipes.join(', ') + (level >= FAST_BREW_LEVEL ? ', удвічі швидше' : '') + (cauldron < 1 ? ' (потрібна «Алхімічна»)' : '')
   );
 }
 
@@ -175,18 +178,20 @@ export function createResearchPanel(deps: ResearchPanelDeps): ResearchPanel {
     return 'Час ≈ ' + daysText(points) + ', з двома — ' + Math.ceil(points / 2);
   }
 
-  // п22.7 (ADR-0189): блок «Модулі бази» — рядок на модуль: назва з рівнем, ефект, кнопка купівлі
-  // (джерело правди — buyModule ядра; причина — тим самим стилем, що під кнопками).
+  // п22.7 (ADR-0189): блок «Модулі бази» — рядок на модуль: назва з рівнем, ефект, кнопка.
+  // п25.2 (ADR-0208): до карток приміщень п25.3–п25.4 — «Приміщення бази»: кнопка будує приміщення модуля
+  // на його місці плану (buildModule ядра, доба, одне за раз); причина — з buildBlocker ядра.
   function modulesBlock(party: Party, busy: boolean): HTMLElement {
     const wrap = document.createElement('div');
     wrap.className = 'sci-modules';
     wrap.id = 'base-modules';
     const head = document.createElement('div');
     head.className = 'sci-row sci-mod-head'; // не sci-key-head: гейти e2e міряють блоки каталогу за ним
-    head.innerHTML = '<b>Модулі бази</b> — купівля одразу, без дослідження';
+    head.innerHTML = '<b>Приміщення бази</b> — будівництво за добу, одне за раз';
     wrap.appendChild(head);
+    const plan = party.base;
     for (const id of MODULE_IDS) {
-      const level = party.modules[id];
+      const level = moduleLevel(plan, id);
       const row = document.createElement('div');
       row.className = 'sci-module';
       const info = document.createElement('div');
@@ -199,38 +204,43 @@ export function createResearchPanel(deps: ResearchPanelDeps): ResearchPanel {
         moduleEffectText(id, level) +
         '</span>';
       row.appendChild(info);
-      const price = modulePrice(party.modules, id, party.campaign.preset);
       const b = document.createElement('button');
       b.id = 'btn-module-' + id;
       b.className = 'research wide';
-      if (price === undefined) {
-        b.textContent = max > 1 ? 'Найвищий рівень' : 'Встановлено';
+      if (level >= max) {
+        b.textContent = max > 1 ? 'Найвищий рівень' : 'Збудовано';
         b.disabled = true;
-        b.title = 'Модуль уже на найвищому рівні';
-      } else {
-        b.textContent = (level === 0 ? 'Купити' : 'Рівень ' + ROMAN[level + 1]) + ' — ' + price + ' кр.';
-        const why =
-          id === 'stand' && !party.research.completed.includes(LAB_EXTENSION_PROJECT)
-            ? 'Спершу протокол «' + projectName(LAB_EXTENSION_PROJECT) + '»'
-            : party.econ.money < price
-              ? 'Недостатньо кредитів (ціна ' + price + ')'
-              : null;
-        b.disabled = busy || why !== null;
-        b.title = why ?? 'Купити: ' + moduleEffectText(id, level + 1) + ' (−' + price + ')';
-        b.onclick = () => {
-          try {
-            buyModule(party.econ, party.research, party.modules, id, party.campaign.preset);
-          } catch (e) {
-            deps.journal('✗ ' + (e as Error).message, 'lose', 'base');
-          }
-          deps.renderAll();
-        };
+        b.title = 'Приміщення вже на найвищому рівні';
         row.appendChild(b);
-        setWhy(b, why);
         wrap.appendChild(row);
         continue;
       }
+      if (moduleBuilding(plan, id)) {
+        b.textContent = 'Будується — ' + ticksText(plan.build!.ticksLeft);
+        b.disabled = true;
+        b.title = 'Готове через ' + ticksText(plan.build!.ticksLeft) + ' (будівництво — ' + ticksText(BUILD_TICKS) + ')';
+        row.appendChild(b);
+        wrap.appendChild(row);
+        continue;
+      }
+      const place = modulePlace(plan, id);
+      const price = modulePrice(plan, party.research, id, party.campaign.preset);
+      const blocker =
+        place === undefined ? 'Немає вільного місця на плані бази' : buildBlocker(plan, party.research, place, MODULE_KIND[id]);
+      b.textContent = (level === 0 ? 'Збудувати' : 'Рівень ' + ROMAN[level + 1]) + (price !== undefined ? ' — ' + price + ' кр.' : '');
+      const why = blocker ?? (party.econ.money < price! ? 'Недостатньо кредитів (ціна ' + price + ')' : null);
+      b.disabled = busy || why !== null;
+      b.title = why ?? 'Збудувати за ' + ticksText(BUILD_TICKS) + ': ' + moduleEffectText(id, level + 1) + ' (−' + price + ')';
+      b.onclick = () => {
+        try {
+          buildModule(party.econ, party.research, plan, id, party.campaign.preset);
+        } catch (e) {
+          deps.journal('✗ ' + (e as Error).message, 'lose', 'base');
+        }
+        deps.renderAll();
+      };
       row.appendChild(b);
+      setWhy(b, why);
       wrap.appendChild(row);
     }
     return wrap;
@@ -348,7 +358,7 @@ export function createResearchPanel(deps: ResearchPanelDeps): ResearchPanel {
           ' ' +
           scientistLevel(s) +
           '</b> · ' +
-          specEffectText(s, party.modules.cauldron) +
+          specEffectText(s, alchemyLevel(party.base)) +
           ' · ' +
           nextLevelText(s);
         const fire = document.createElement('button');
@@ -469,7 +479,7 @@ export function createResearchPanel(deps: ResearchPanelDeps): ResearchPanel {
           forge.title = st.title;
           forge.onclick = () => {
             try {
-              orderItem(party.econ, party.workshop, party.research, itemId, preset, party.modules, party.campaign.regions);
+              orderItem(party.econ, party.workshop, party.research, itemId, preset, party.base, party.campaign.regions);
             } catch (e) {
               deps.journal('✗ ' + (e as Error).message, 'lose', 'base');
             }

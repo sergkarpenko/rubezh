@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import htmlRaw from '../../index.html?raw';
 import { createParty, type Party } from '../core/save';
 import { HIRE_SCIENTIST_PRICE, LAB_EXTENSION_PROJECT, LEVEL_THRESHOLDS } from '../core/research';
-import { MODULES } from '../core/base';
+import { BUILD_TICKS, ROOMS, baseTick, moduleLevel, planFromModules } from '../core/base';
 import { STIM_AP_BONUS, makeUnit, type GameState } from '../core/combat';
 import { missionSquad } from '../core/squad';
 import { createResearchPanel, moduleEffectText, nextLevelText, specEffectText, type ResearchPanelDeps } from './research-panel';
@@ -67,14 +67,14 @@ describe('п22.7: «Дослідження» — найм і штат', () => {
 
   it('рядок штату: «Алхімік 2 · варить «Стимулятор», «Щит» · до рівня 3 — ще 3 протоколи»', () => {
     party.research.scientists.push(sci('alchemist', LEVEL_THRESHOLDS[1]));
-    party.modules.cauldron = 1;
+    party.base = planFromModules({ cauldron: 1 }); // п25.2: «Алхімічна» I
     createResearchPanel(researchDeps()).render();
     expect(document.getElementById('sci-spec-в1')!.textContent).toBe(
       'Алхімік 2 · варить «Стимулятор», «Щит» · до рівня 3 — ще 3 протоколи'
     );
-    party.modules.cauldron = 0; // аудит PR #553: без казана — примітка
+    party.base = planFromModules({}); // аудит PR #553: без казана — примітка
     createResearchPanel(researchDeps()).render();
-    expect(document.getElementById('sci-spec-в1')!.textContent).toContain('«Щит» (потрібен «Казан алхіміка») ·');
+    expect(document.getElementById('sci-spec-в1')!.textContent).toContain('«Щит» (потрібна «Алхімічна») ·');
   });
 
   it('ефекти й шлях до рівня — з констант ядра', () => {
@@ -88,30 +88,39 @@ describe('п22.7: «Дослідження» — найм і штат', () => {
   });
 });
 
-describe('п22.7: «Модулі бази»', () => {
+describe('п22.7 → п25.2: «Приміщення бази» (модулі — будівництво за добу)', () => {
   beforeEach(() => {
     document.body.innerHTML = '<div id="research"></div>';
   });
+  const finish = (): void => {
+    while (party.base.build !== null) baseTick(party.base, party.research, party.roster, party.campaign.preset);
+  };
 
-  it('рядок на модуль; «Стенд» — причина без «Розширення лабораторії»; купівля — рівень і наступна ціна', () => {
+  it('рядок на модуль; «Лабораторія» II — причина без «Розширення лабораторії»; будівництво — доба, потім рівень і наступна ціна', () => {
     party.econ.money = 1000;
     createResearchPanel(researchDeps()).render();
     expect(btn('btn-module-stand').disabled).toBe(true);
-    expect(btn('btn-module-stand').title).toBe('Спершу протокол «Розширення лабораторії»');
-    expect(btn('btn-module-boiler').textContent).toBe('Купити — ' + MODULES.boiler.prices[0] + ' кр.');
+    expect(btn('btn-module-stand').title).toBe('«Лабораторія» II — четвертий слот: спершу протокол «Розширення лабораторії»');
+    expect(btn('btn-module-boiler').textContent).toBe('Збудувати — ' + ROOMS.boiler.prices[0] + ' кр.');
     btn('btn-module-boiler').click();
-    expect(party.modules.boiler).toBe(1);
+    expect(party.base.build).toMatchObject({ kind: 'boiler', level: 1, ticksLeft: BUILD_TICKS });
     createResearchPanel(researchDeps()).render();
-    expect(btn('btn-module-boiler').textContent).toBe('Рівень II — ' + MODULES.boiler.prices[1] + ' кр.');
+    expect([btn('btn-module-boiler').textContent, btn('btn-module-boiler').disabled]).toEqual(['Будується — 48 тіків', true]);
+    expect(btn('btn-module-cauldron').title).toBe('Уже йде будівництво «Котельня» — одне за раз');
+    finish();
+    createResearchPanel(researchDeps()).render();
+    expect(moduleLevel(party.base, 'boiler')).toBe(1);
+    expect(btn('btn-module-boiler').textContent).toBe('Рівень II — ' + ROOMS.boiler.prices[1] + ' кр.');
     expect(btn('btn-module-boiler').title).toContain('«Кузня» −40 % часу замовлення');
-    party.modules.boiler = 2;
+    party.base = planFromModules({ boiler: 2 });
     party.research.completed.push(LAB_EXTENSION_PROJECT);
     createResearchPanel(researchDeps()).render();
     expect([btn('btn-module-boiler').textContent, btn('btn-module-boiler').disabled]).toEqual(['Найвищий рівень', true]);
     btn('btn-module-stand').click();
+    finish();
     expect(party.research.slots).toBe(3); // +1 слот (протокол тут лише позначено завершеним, без свого +1)
     createResearchPanel(researchDeps()).render();
-    expect(btn('btn-module-stand').textContent).toBe('Встановлено');
+    expect(btn('btn-module-stand').textContent).toBe('Збудовано');
     expect(moduleEffectText('cauldron', 2)).toBe('дві порції за раз');
   });
 });
@@ -123,9 +132,9 @@ describe('п22.7: «Казан алхіміка» у «Кузні»', () => {
 
   it('без модуля — причина; з алхіміком і трофеями — «Зварити» ставить варіння', () => {
     createWorkshopPanel(workshopDeps()).render();
-    expect(document.getElementById('cauldron')!.textContent).toContain('модуля немає');
-    expect(btn('btn-brew-stim').title).toBe('Немає модуля «Казан алхіміка» — купіть у «Модулях бази»');
-    party.modules.cauldron = 1;
+    expect(document.getElementById('cauldron')!.textContent).toContain('«Алхімічної» немає');
+    expect(btn('btn-brew-stim').title).toBe('Немає «Алхімічної» — збудуйте в «Приміщеннях бази»');
+    party.base = planFromModules({ cauldron: 1 }); // п25.2: «Алхімічна» I
     expect(brewBlockReason(party, 'stim')).toBe('Немає алхіміка в штаті');
     party.research.scientists.push(sci('alchemist', 0));
     expect(brewBlockReason(party, 'shield')).toBe('«Щит» варить алхімік рівня 2');
@@ -187,7 +196,8 @@ describe('п22.7: «Як грати» — вкладки «Основи» / «Р
     expect(document.getElementById('help-basics')!.classList.contains('hidden')).toBe(true);
     expect(btn('btn-help-tab-growth').getAttribute('aria-selected')).toBe('true');
     const text = growth.textContent ?? '';
-    for (const s of ['Шлях бійця', 'Розмір загону', 'Техноманти', 'Модулі бази', 'Казан', 'Виводки', 'Чемпіони']) expect(text).toContain(s);
+    for (const s of ['Шлях бійця', 'Розмір загону', 'Техноманти', 'Приміщення бази', 'Казан', 'Виводки', 'Чемпіони'])
+      expect(text).toContain(s);
     expect(text).toContain('+' + STIM_AP_BONUS + ' AP за 0 AP, клавіша S');
     expect(text).toContain('«Тінь» — шанс по ній ×0,8');
     expect(text).toContain('із загрози 40 — у 50 % місій зонда й інциденту (не на штурмі й не в Брамі)');

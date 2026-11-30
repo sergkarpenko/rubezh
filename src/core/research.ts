@@ -19,7 +19,7 @@ import { type DifficultyPreset, DEFAULT_PRESET, sciencePrice } from './campaign'
 import type { GameState } from './combat';
 import { ENEMY_KINDS, ENEMY_ORDER, enemyKind, type EnemyKind } from './enemies';
 import { WEAPONS, type ForgeWeaponId } from './weapons';
-import type { ModuleId } from './base';
+import type { ModuleId, RoomKind } from './base';
 import { SPIRES_RADAR_BONUS, bonusActive, type Regions } from './regions';
 
 export const HIRE_SCIENTIST_PRICE = 100; // кандидат (П11.8); прецедент найму солдата, ADR-0021
@@ -251,7 +251,10 @@ export type ResearchEvent =
   | { type: 'project_started'; id: ProjectId }
   | { type: 'project_completed'; id: ProjectId }
   | { type: 'trophies'; gained: TrophyCost } // п18.2: трофеї за виграну місію
-  | { type: 'module'; id: ModuleId; level: number }; // п22.5: модуль бази куплено чи покращено (base.ts)
+  | { type: 'module'; id: ModuleId; level: number } // п22.5: модуль бази куплено чи покращено (журнали сейвів v6)
+  | { type: 'build'; kind: RoomKind; level: number; place: number } // п25.2: будівництво почато (base.ts)
+  | { type: 'built'; kind: RoomKind; level: number; place: number } // п25.2: приміщення готове
+  | { type: 'demolish'; kind: RoomKind; place: number }; // п25.2: приміщення знесено
 
 export interface ResearchState {
   scientists: Scientist[]; // штат вчених (окремий від ростеру солдатів)

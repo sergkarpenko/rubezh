@@ -3878,7 +3878,7 @@ describePage('Т.218: сценарій для перевірки зі старт
     (document.querySelector('[data-scenario="gate"]') as HTMLButtonElement).click();
     expect($('scenario-dialog').classList.contains('hidden')).toBe(true);
     expect($('start-screen').classList.contains('hidden')).toBe(true);
-    expect($('journal').textContent).toContain('Сценарій «Перед Брамою» (сід 5, складність «норма», доба 30)');
+    expect($('journal').textContent).toContain('Сценарій «Перед Брамою» (сід 7, складність «норма», доба 30)');
     expect(document.body.textContent).toContain('Атакувати Браму Розриву');
     btn('btn-menu').click();
     btn('btn-menu-exit').click();

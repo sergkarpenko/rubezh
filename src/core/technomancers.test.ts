@@ -20,7 +20,6 @@ import { makeEnemy } from './enemies';
 import { createEconomy, type EconomyState } from './economy';
 import { advanceTime, createGeoGame } from './geo';
 import {
-  BASE_LAB_SLOTS,
   LEVEL_THRESHOLDS,
   bestLevel,
   createResearch,
@@ -32,7 +31,7 @@ import {
   type ResearchState,
   type Scientist,
 } from './research';
-import { MODULES, buyModule, createModules, forgeTicks, modulePrice, type BaseModules } from './base';
+import { createBasePlan, forgeTicks, planFromModules, type BasePlan } from './base';
 import {
   BREW_IDS,
   WORKSHOP_CATALOG,
@@ -116,54 +115,13 @@ describe('п22.5: техноманти — спеціалізація при н�
   });
 });
 
-describe('п22.5: модулі бази (EARS 5; рішення власника «А. Протокол + три модулі»)', () => {
-  it('ціни рівнів і множник пресета; найвищий рівень — throw без оплати', () => {
-    const m = createModules();
-    expect(MODULES.stand.prices).toEqual([160]);
-    expect(MODULES.boiler.prices).toEqual([120, 200]);
-    expect(MODULES.cauldron.prices).toEqual([100, 180]);
-    expect(modulePrice(m, 'boiler', 'легкий')).toBe(60); // науковий множник «легкого» ×0,5
-    const econ = rich(1000);
-    const r = createResearch();
-    expect(buyModule(econ, r, m, 'boiler')).toBe(1);
-    expect(buyModule(econ, r, m, 'boiler')).toBe(2);
-    expect(econ.money).toBe(1000 - 120 - 200);
-    expect(modulePrice(m, 'boiler')).toBeUndefined();
-    expect(() => buyModule(econ, r, m, 'boiler')).toThrow('Модуль уже на найвищому рівні: Паровий котел');
-    expect(econ.money).toBe(680);
-    expect(r.log).toEqual([
-      { type: 'module', id: 'boiler', level: 1 },
-      { type: 'module', id: 'boiler', level: 2 },
-    ]);
-  });
-
-  it('бракує кредитів чи невідомий модуль — throw, стан не змінюється', () => {
-    const m = createModules();
-    const econ = rich(50);
-    const r = createResearch();
-    expect(() => buyModule(econ, r, m, 'cauldron')).toThrow();
-    expect(() => buyModule(econ, r, m, 'lab' as never)).toThrow('Невідомий модуль бази: lab');
-    expect(m).toEqual(createModules());
-    expect(econ.money).toBe(50);
-  });
-
-  it('«Стенд» — четвертий слот: лише після «Розширення лабораторії» (2 → 3 → 4)', () => {
-    const econ = rich();
-    const r = createResearch();
-    const m = createModules();
-    expect(() => buyModule(econ, r, m, 'stand')).toThrow('спершу протокол «Розширення лабораторії»');
-    expect([m.stand, econ.money]).toEqual([0, 10_000]);
-    r.pool = 33;
-    startProject(econ, r, 'lab-extension');
-    expect(r.slots).toBe(BASE_LAB_SLOTS + 1);
-    buyModule(econ, r, m, 'stand');
-    expect(r.slots).toBe(BASE_LAB_SLOTS + 2);
-  });
-
+// п25.2 (ADR-0208): купівлю модулів замінило будівництво приміщень — тести будівництва в base.test.ts;
+// тут — ефекти «Котельні» (колишнього «Парового котла») на тики «Кузні».
+describe('п22.5 → п25.2: «Котельня» і механік у тиках «Кузні» (EARS 5)', () => {
   it('forgeTicks: котел −20 % за рівень, механік −10 % за рівень, вгору, не менше 1', () => {
-    const m: BaseModules = { ...createModules(), boiler: 2 };
+    const m: BasePlan = planFromModules({ boiler: 2 });
     expect(forgeTicks(24)).toBe(24);
-    expect(forgeTicks(24, createResearch(), createModules())).toBe(24);
+    expect(forgeTicks(24, createResearch(), createBasePlan())).toBe(24);
     expect(forgeTicks(24, undefined, m)).toBe(15); // 24 × 0,6 = 14,4 → 15
     expect(forgeTicks(24, staff(sci('mechanic', 5)))).toBe(17); // × 0,7 = 16,8 → 17
     expect(forgeTicks(48, staff(sci('mechanic', 5)), m)).toBe(15); // × 0,3 = 14,4 → 15
@@ -176,7 +134,7 @@ describe('п22.5: модулі бази (EARS 5; рішення власника
     const w = createWorkshop();
     const r = staff(sci('mechanic', 2));
     r.completed.push('armor');
-    const m: BaseModules = { ...createModules(), boiler: 1 };
+    const m: BasePlan = planFromModules({ boiler: 1 });
     expect(orderItem(econ, w, r, 'armor', 'норма', m).ticksLeft).toBe(15); // котел I + механік рівня 2: 24 × 0,6 = 14,4
     expect(w.log.at(-1)).toEqual({ type: 'order', id: 'armor', ticks: 15 });
     const ic = createIntercept(1);
@@ -186,11 +144,11 @@ describe('п22.5: модулі бази (EARS 5; рішення власника
 });
 
 describe('п22.5: казан алхіміка — «Стимулятор» і «Щит» (EARS 5)', () => {
-  const ready = (level: number, cauldron = 1): { econ: EconomyState; r: ResearchState; m: BaseModules } => {
+  const ready = (level: number, cauldron = 1): { econ: EconomyState; r: ResearchState; m: BasePlan } => {
     const r = staff(sci('alchemist', LEVEL_THRESHOLDS[level - 1]));
     r.trophies.demon = 5;
     r.trophies.hound = 5;
-    return { econ: rich(), r, m: { ...createModules(), cauldron } };
+    return { econ: rich(), r, m: planFromModules({ cauldron: cauldron }) };
   };
 
   it('каталог: ціна, тики, трофеї; «Кузня» їх не замовляє', () => {
@@ -205,7 +163,7 @@ describe('п22.5: казан алхіміка — «Стимулятор» і «
   it('без казана, без алхіміка, рівень для «Щита» — throw без оплати', () => {
     const w = createWorkshop();
     const a = ready(1, 0);
-    expect(() => brewItem(a.econ, w, a.r, a.m, 'stim')).toThrow('Немає модуля «Казан алхіміка»');
+    expect(() => brewItem(a.econ, w, a.r, a.m, 'stim')).toThrow('Немає приміщення «Алхімічна»');
     const b = ready(1);
     b.r.scientists[0].spec = 'mechanic';
     expect(() => brewItem(b.econ, w, b.r, b.m, 'stim')).toThrow('Немає алхіміка в штаті');
@@ -345,13 +303,13 @@ describe('п22.5: сейв v5 — техноманти, модулі, казан
     const p = createParty(7);
     hireScientist(p.econ, p.research, 'норма', 'alchemist');
     p.research.scientists[0].done = 3;
-    buyModule(p.econ, p.research, p.modules, 'cauldron');
+    p.base = planFromModules({ cauldron: 1 }); // п25.2: «Алхімічна» I — будівництво тестує base.test.ts
     p.research.trophies.demon = 1;
-    brewItem(p.econ, p.workshop, p.research, p.modules, 'stim');
+    brewItem(p.econ, p.workshop, p.research, p.base, 'stim');
     const json = serializeParty(p);
     const q = deserializeParty(json);
     expect(q.research.scientists).toEqual([{ id: 'в1', name: 'Зінаїда', spec: 'alchemist', done: 3 }]);
-    expect(q.modules).toEqual({ stand: 0, boiler: 0, cauldron: 1 });
+    expect(q.base).toEqual(planFromModules({ cauldron: 1 }));
     expect(q.workshop.brew).toEqual([{ id: 'stim', ticksLeft: 12 }]);
     expect(serializeParty(q)).toBe(json);
   });
@@ -368,7 +326,7 @@ describe('п22.5: сейв v5 — техноманти, модулі, казан
     const q = deserializeParty(JSON.stringify(data));
     expect(q.research.scientists).toEqual([{ id: 'в1', name: 'Зінаїда', spec: 'researcher', done: 0 }]);
     expect(scientistLevel(q.research.scientists[0])).toBe(1);
-    expect(q.modules).toEqual(createModules());
+    expect(q.base).toEqual(createBasePlan());
     expect(q.workshop.brew).toEqual([]);
     expect(q.workshop.store.stim).toBe(0);
   });
@@ -383,10 +341,13 @@ describe('п22.5: сейв v5 — техноманти, модулі, казан
     };
     bad((d) => (d.state.research.scientists = [{ id: 'в1', name: 'А', spec: 'bard' }]), 'наука');
     bad((d) => (d.state.research.scientists = [{ id: 'в1', name: 'А', done: -1 }]), 'наука');
-    bad((d) => (d.state.modules = { boiler: 3 }), 'модулі бази');
-    bad((d) => (d.state.modules = { lab: 1 }), 'модулі бази');
-    bad((d) => (d.state.modules = []), 'модулі бази');
-    bad((d) => (d.state.modules = { stand: 1 }), 'модулі бази'); // «Стенд» без третього слота — слотів 2
+    // п25.2: поле `modules` — лише в сейвах v1–v6; у v7 воно — пошкоджений план бази
+    const v6 = (m: unknown) => (d: Raw) => Object.assign(d, { version: 6, state: { ...d.state, modules: m } });
+    bad(v6({ boiler: 3 }), 'модулі бази');
+    bad(v6({ lab: 1 }), 'модулі бази');
+    bad(v6([]), 'модулі бази');
+    bad(v6({ stand: 1 }), 'модулі бази'); // «Стенд» без третього слота — слотів 2
+    bad((d) => (d.state.modules = { boiler: 1 }), 'план бази');
     bad((d) => (d.state.workshop.brew = [{ id: 'medkit', ticksLeft: 3 }]), 'Кузня');
   });
 });

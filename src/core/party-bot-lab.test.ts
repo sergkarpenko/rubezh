@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { createParty, type Party } from './save';
 import { readySoldiers } from './squad';
-import { MODULES, modulePrice } from './base';
+import { MODULE_PLACE, ROOMS, baseTick, moduleLevel, modulePrice, planFromModules } from './base';
 import { WORKSHOP_CATALOG } from './workshop';
 import { sciencePrice } from './campaign';
 import { createGame, makeUnit, type GameState, type RNG } from './combat';
@@ -75,51 +75,69 @@ describe('п22.8: штат за спеціалізацією (scientistSpecs)', 
     const p = rich();
     withAlchemist(p, 1);
     partyBotScienceStep(p, { ...DEFAULT_PARTY_POLICY, modules: { cauldron: 1 } });
-    expect(p.modules.cauldron).toBe(1);
+    expect(p.base.build).toMatchObject({ kind: 'alchemy', level: 1 }); // п25.2: будівництво почато
     const q = rich();
     withAlchemist(q, 1);
-    q.modules.cauldron = 1;
+    q.base = planFromModules({ cauldron: 1 });
     partyBotScienceStep(q, { ...DEFAULT_PARTY_POLICY, brew: ['stim'] });
     expect(q.workshop.brew.map((o) => o.id)).toEqual(['stim']);
   });
 });
 
-describe('п22.8: модулі бази (partyBotModuleStep)', () => {
-  it('без поля — нічого; «Казан» — лише з алхіміком; по одному рівню за крок до рівня політики', () => {
+describe('п22.8 → п25.2: модулі бази — будівництво приміщень (partyBotModuleStep)', () => {
+  // п25.2 (ADR-0208): крок бота починає будівництво (доба); готовність — тіком бази, як у циклі бота
+  const finish = (p: Party): void => {
+    while (p.base.build !== null) baseTick(p.base, p.research, p.roster, p.campaign.preset);
+  };
+  it('без поля — нічого; «Алхімічна» — лише з алхіміком; по одному рівню, поки йде будівництво — чекає', () => {
     const p = rich();
     partyBotModuleStep(p, DEFAULT_PARTY_POLICY);
     partyBotModuleStep(p, LAB);
-    expect(p.modules.cauldron).toBe(0); // алхіміка немає
+    expect(moduleLevel(p.base, 'cauldron')).toBe(0); // алхіміка немає
+    expect(p.base.build).toBeNull();
     withAlchemist(p, 1);
     const money = p.econ.money;
     partyBotModuleStep(p, LAB);
-    expect(p.modules.cauldron).toBe(1);
-    expect(money - p.econ.money).toBe(sciencePrice(MODULES.cauldron.prices[0], 'норма'));
+    expect(p.base.build).toMatchObject({ kind: 'alchemy', level: 1, place: MODULE_PLACE.cauldron });
+    expect(money - p.econ.money).toBe(sciencePrice(ROOMS.alchemy.prices[0], 'норма'));
+    partyBotModuleStep(p, LAB); // одне будівництво за раз — без нової оплати
+    expect(money - p.econ.money).toBe(sciencePrice(ROOMS.alchemy.prices[0], 'норма'));
+    finish(p);
+    expect(moduleLevel(p.base, 'cauldron')).toBe(1);
     partyBotModuleStep(p, LAB);
+    finish(p);
     partyBotModuleStep(p, LAB);
-    expect(p.modules.cauldron).toBe(2); // рівень політики — далі не купує
-    expect(p.research.log.filter((e) => e.type === 'module')).toHaveLength(2);
+    expect(moduleLevel(p.base, 'cauldron')).toBe(2); // рівень політики — далі не будує
+    expect(p.base.build).toBeNull();
+    expect(p.research.log.filter((e) => e.type === 'build')).toHaveLength(2);
+    expect(p.research.log.filter((e) => e.type === 'built')).toHaveLength(2);
   });
 
-  it('«Стенд» — лише після «Розширення лабораторії»; найвищий рівень — не купує; гроші — з резервом найму повного загону', () => {
+  it('«Лабораторія» II — лише після «Розширення лабораторії»; найвищий рівень — не будує; гроші — з резервом найму повного загону', () => {
     const p = rich();
     const pol: PartyBotPolicy = { ...DEFAULT_PARTY_POLICY, modules: { stand: 1, boiler: 3 } };
     partyBotModuleStep(p, pol);
-    expect([p.modules.stand, p.modules.boiler]).toEqual([0, 1]); // стенд пропущено, котел — першим доступним
+    finish(p);
+    expect([moduleLevel(p.base, 'stand'), moduleLevel(p.base, 'boiler')]).toEqual([0, 1]); // «Лабораторія» II пропущено
     p.research.completed.push('lab-extension');
+    const slots = p.research.slots;
     partyBotModuleStep(p, pol);
-    expect(p.modules.stand).toBe(1);
+    finish(p);
+    expect(moduleLevel(p.base, 'stand')).toBe(1);
+    expect(p.research.slots).toBe(slots + 1);
     partyBotModuleStep(p, pol);
+    finish(p);
     partyBotModuleStep(p, pol);
-    expect(p.modules.boiler).toBe(2); // рівень 3 політики — понад найвищий, без помилки
+    expect(moduleLevel(p.base, 'boiler')).toBe(2); // рівень 3 політики — понад найвищий, без помилки
+    expect(p.base.build).toBeNull();
     const poor = createParty(42, 'норма');
-    const price = modulePrice(poor.modules, 'boiler', 'норма') ?? 0;
+    const price = modulePrice(poor.base, poor.research, 'boiler', 'норма') ?? 0;
     poor.econ.money = price + 240 + DEFAULT_PARTY_POLICY.hireReserve - 1; // резерв: 3 × 80 (п23.2: бонус «Нетрі») + ремонт
     partyBotModuleStep(poor, { ...DEFAULT_PARTY_POLICY, modules: { boiler: 1 } });
-    expect(poor.modules.boiler).toBe(0);
+    expect(poor.base.build).toBeNull();
     poor.econ.money += 1;
     partyBotModuleStep(poor, { ...DEFAULT_PARTY_POLICY, modules: { boiler: 1 } });
-    expect(poor.modules.boiler).toBe(1);
+    expect(poor.base.build).toMatchObject({ kind: 'boiler', level: 1 });
   });
 });
 
@@ -127,7 +145,7 @@ describe('п22.8: варіння казана (partyBotBrewStep) і видача
   it('без поля чи з варінням у казані — нічого; алхімік 1 — «Стимулятор» (еліксир і щит недоступні)', () => {
     const p = rich();
     withAlchemist(p, 1);
-    p.modules.cauldron = 1;
+    p.base = planFromModules({ cauldron: 1 });
     partyBotBrewStep(p, DEFAULT_PARTY_POLICY);
     expect(p.workshop.brew).toEqual([]);
     partyBotBrewStep(p, LAB);
@@ -139,7 +157,7 @@ describe('п22.8: варіння казана (partyBotBrewStep) і видача
   it('«Еліксир» — з трофеєм «чемпіон» (без нього — стимулятор); дефіцит рахує склад', () => {
     const p = rich();
     withAlchemist(p, 3);
-    p.modules.cauldron = 2;
+    p.base = planFromModules({ cauldron: 2 });
     partyBotBrewStep(p, LAB);
     expect(p.workshop.brew.map((o) => [o.id, o.count])).toEqual([['stim', 2]]); // чемпіона немає
     p.workshop.brew = [];
@@ -149,7 +167,7 @@ describe('п22.8: варіння казана (partyBotBrewStep) і видача
     expect(p.research.trophies.champion).toBe(0);
     const q = rich();
     withAlchemist(q, 3);
-    q.modules.cauldron = 1;
+    q.base = planFromModules({ cauldron: 1 });
     q.workshop.store.stim = 3; // стимуляторів на загін досить — далі щит
     partyBotBrewStep(q, LAB);
     expect(q.workshop.brew.map((o) => o.id)).toEqual(['shield']);
@@ -158,7 +176,7 @@ describe('п22.8: варіння казана (partyBotBrewStep) і видача
   it('гроші — з резервом hireReserve; трофеї незапущених ключових протоколів не витрачаються (reserveTrophies)', () => {
     const p = rich();
     withAlchemist(p, 1);
-    p.modules.cauldron = 1;
+    p.base = planFromModules({ cauldron: 1 });
     p.econ.money = sciencePrice(WORKSHOP_CATALOG.stim.cost, 'норма') + LAB.hireReserve - 1;
     partyBotBrewStep(p, LAB);
     expect(p.workshop.brew).toEqual([]);
@@ -167,7 +185,7 @@ describe('п22.8: варіння казана (partyBotBrewStep) і видача
     expect(p.workshop.brew.map((o) => o.id)).toEqual(['stim']);
     const q = rich();
     withAlchemist(q, 1);
-    q.modules.cauldron = 1;
+    q.base = planFromModules({ cauldron: 1 });
     q.research.trophies.demon = 2; // «Анатомія Розриву» просить демонів — резерв
     partyBotBrewStep(q, { ...LAB, reserveTrophies: true, projects: ['rift-anatomy'] });
     expect(q.workshop.brew).toEqual([]);
@@ -240,7 +258,7 @@ describe('п22.8: повна партія політики кампанії', ()
     const fin = last as unknown as Party;
     expect(r.outcome).toBe('перемога');
     expect(r.completedProjects).toEqual(expect.arrayContaining(['tac-net-1', 'tac-net-2']));
-    expect(fin.modules.cauldron).toBe(2);
+    expect(moduleLevel(fin.base, 'cauldron')).toBe(2);
     expect(fin.research.scientists.map((s) => s.spec)).toEqual(['alchemist']); // протоколи завершено — алхімік лишився
     expect(fin.workshop.log.filter((e) => e.type === 'brew').length).toBeGreaterThan(0);
   }, 30_000);

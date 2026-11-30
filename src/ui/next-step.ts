@@ -13,6 +13,7 @@
 // зонда з найменшим вікном (id btn-mission-<зонд>), а не перша активна; на вікнах
 // до 940 px префікс «Наступний крок:» заміняє стрілка «→» (варіант В власника 21.11.2026).
 
+import { hireCutPct } from '../core/base';
 import { forgePrice } from '../core/campaign';
 import { TICK_MINUTES, detectedProbes, missionTargets } from '../core/geo';
 import { FIGHTER_MAX_HP, FIGHTER_REPAIR_COST } from '../core/intercept';
@@ -131,7 +132,7 @@ function issueTarget(party: Party): StepTarget {
 
 export function nextStep(party: Party, ctx: NextStepContext): NextStep | null {
   if (ctx.inBattle || ctx.gameOver || inAirCombat(party) || party.campaign.status !== 'триває') return null;
-  if (isBankrupt(party.econ, party.roster, party.campaign.preset, party.campaign.regions)) return null;
+  if (isBankrupt(party.econ, party.roster, party.campaign.preset, party.campaign.regions, hireCutPct(party.base))) return null;
   const ready = readySoldiers(party.roster).length;
   const fighters = party.intercept.fighters;
   const targets = missionTargets(party.geo);
