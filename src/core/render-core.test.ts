@@ -1719,3 +1719,55 @@ describe('Т.218: HP за чергою анімацій (відгук власн
     ]);
   });
 });
+
+// п26.5 (ADR-0217): постріл по бочці, вибух бочки в тумані, огляд мапи для трасера з туману («Нетрі»)
+describe('п26.5: бочка в анімаціях і огляд мапи для трасера', () => {
+  it('barrel_shot — трасер стрільця до бочки; влучання — далі вибух (grenade з barrel)', () => {
+    const s1 = unit('s1', 'player', 2, 2);
+    const ev: GameEvent[] = [
+      { type: 'barrel_shot', shooterId: 's1', pos: { x: 6, y: 2 }, mode: 'snap', hit: true },
+      { type: 'grenade', unitId: 's1', center: { x: 6, y: 2 }, hits: [], barrel: true },
+    ];
+    const anims = animsFromEvents(ev, [s1]);
+    expect(anims[0]).toMatchObject({ kind: 'tracer', from: { x: 2, y: 2 }, to: { x: 6, y: 2 }, hit: true });
+    expect(anims[1]).toMatchObject({ kind: 'boom' });
+    expect(animsFromEvents([{ ...ev[0], shooterId: 'нема' } as GameEvent], [s1])).toEqual([]);
+  });
+
+  it('вибух бочки в тумані не малюється (і чисел шкоди немає); граната в тумані — як досі', () => {
+    const a1 = unit('a1', 'alien', 9, 9);
+    const boom: GameEvent = { type: 'grenade', unitId: 'a1', center: { x: 9, y: 9 }, hits: [{ unitId: 'a1', damage: 3 }], barrel: true };
+    expect(animsFromEvents([boom], [a1], new Set())).toEqual([]);
+    expect(animsFromEvents([boom], [a1], new Set(['9,9']))[0]).toMatchObject({ kind: 'boom' });
+    const nade: GameEvent = { type: 'grenade', unitId: 'a1', center: { x: 9, y: 9 }, hits: [] };
+    expect(animsFromEvents([nade], [a1], new Set())[0]).toMatchObject({ kind: 'boom' });
+  });
+
+  it('аудит PR #585: ворог стріляє по бочці з туману — трасер з краю туману (fog), хоч відстань ≤ огляду', () => {
+    const a1 = unit('a1', 'alien', 0, 0);
+    const ev: GameEvent = { type: 'barrel_shot', shooterId: 'a1', pos: { x: 12, y: 0 }, mode: 'snap', hit: false };
+    const vis = new Set(Array.from({ length: 12 }, (_, i) => i + 2 + ',0'));
+    expect(animsFromEvents([ev], [a1], vis)[0]).toMatchObject({ kind: 'tracer', from: { x: 2, y: 0 }, fog: true });
+  });
+
+  it('аудит PR #585: вибух бочки в тумані з загиблим — без кадру вибуху, згасання загиблого лишається', () => {
+    const a1 = unit('a1', 'alien', 9, 9);
+    const a2 = unit('a2', 'alien', 9, 10);
+    const ev: GameEvent[] = [
+      { type: 'death', unitId: 'a2', killerId: 's1' },
+      { type: 'grenade', unitId: 's1', center: { x: 9, y: 9 }, hits: [{ unitId: 'a2', damage: 5 }], barrel: true },
+    ];
+    const s1 = unit('s1', 'player', 0, 0);
+    expect(animsFromEvents(ev, [s1, a1, a2], new Set()).map((x) => x.kind)).toEqual(['death']);
+    expect(animsFromEvents(ev, [s1, a1, a2], new Set(['9,9'])).map((x) => x.kind)).toEqual(['boom', 'death']);
+  });
+
+  it('огляд мапи (view): стрілець далі нього й поза видимим — з туману; без параметра — VISION_RANGE', () => {
+    const eye = unit('a1', 'alien', 0, 0);
+    const s1 = unit('s1', 'player', 10, 0);
+    const shot: GameEvent = { type: 'shot', shooterId: 'a1', targetId: 's1', mode: 'aimed', hit: false, damage: 0 };
+    const vis = new Set(['10,0', '9,0', '8,0']);
+    expect('fog' in animsFromEvents([shot], [eye, s1], vis)[0]).toBe(false); // 10 ≤ 12
+    expect(animsFromEvents([shot], [eye, s1], vis, undefined, 8)[0]).toMatchObject({ from: { x: 8, y: 0 }, fog: true });
+  });
+});

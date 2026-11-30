@@ -8,7 +8,16 @@
 // обробники вводу (модуль input) працюють із тим самим об'єктом.
 
 import { healPct } from '../core/base';
-import { completeMission, createIncidentMission, createMission, missionOutcome, squadZone, type Mission } from '../core/mission';
+import {
+  DARK_VISION,
+  REINFORCE_WARN_AFTER,
+  completeMission,
+  createIncidentMission,
+  createMission,
+  missionOutcome,
+  squadZone,
+  type Mission,
+} from '../core/mission';
 import { completeIncident, type IncidentType } from '../core/incidents';
 import { REGION_NAMES, TRUST_INCIDENT_LOST } from '../core/regions';
 import { INCIDENT_WORD } from './incidents-panel';
@@ -23,11 +32,14 @@ import { RANK_NAMES, rankOf, type SoldierCareer } from '../core/career';
 import { deployConsumables, removeLostEquipment, settleConsumables } from '../core/workshop';
 import { creditIncidentBonus, creditMissionBonus, incidentBonus, missionBonus } from '../core/economy';
 import {
+  BALCONY_ACCURACY,
+  BALCONY_VISION,
   EVAC_AP_COST,
   GRENADE_AP_COST,
   HEAL_AP_COST,
   OVERWATCH_AP_COST,
   calculateHitChance,
+  shotBonus,
   shotCover,
   distance,
   grenadeZone,
@@ -50,6 +62,7 @@ import {
   drawNightTerrain,
   drawPathPreview,
   drawReachZone,
+  drawRiftMarker,
   drawTargetFrame,
   drawUnitSprite,
   shotAim,
@@ -207,6 +220,31 @@ export function battleDemons(state: GameState): Unit[] {
 // дальності зброї з лінією вогню — ті самі перевірки, що й assertCanFire у
 // ядрі (ADR-0004: влучність від відстані не залежить, дальність — ліміт
 // зброї). Чиста функція: стан лише читається (ADR-0002), без RNG (ADR-0003).
+// п26.5 (ADR-0217; ADR-0216 п. 8): брифінг на старті бою — рядки журналу про підкріплення й особливості мапи
+// (без підкріплення й особливостей — рядків немає, журнал як до п26.5; засідку брифінг не видає).
+export function briefingLines(mission: Mission): string[] {
+  const out: string[] = [];
+  const n = mission.briefing.reinforce;
+  if (n !== undefined && n > 0)
+    out.push('⚑ Підкріплення: ' + n + ' — розрив на краю мапи відкриється після ' + REINFORCE_WARN_AFTER + '-го ходу демонів');
+  const map = mission.state.map;
+  if ((map.barrels?.size ?? 0) > 0) out.push('✹ Бочки: постріл чи граната — вибух, як граната, сусідні бочки — ланцюгом');
+  if (map.vision !== undefined) out.push('☾ Темрява: огляд ' + DARK_VISION + ' клітинок, ліхтарі світять довкола себе');
+  if ((map.balconies?.size ?? 0) > 0)
+    out.push('▲ Балкони: на балконі +' + BALCONY_VISION + ' огляду і +' + Math.round(BALCONY_ACCURACY * 100) + ' % влучності');
+  return out;
+}
+
+// п26.5 (ADR-0217; ADR-0213 п. 19): наміри ворога для значків на полі — відступ (стрілка) і дозор (око); той, що
+// відступає, зазвичай ховається в дозор — тоді обидва (аудит PR #585). У бійця загону значок дозору — як досі (OW_BOLT).
+export function intentOf(u: Unit): { intent?: ('watch' | 'retreat')[] } {
+  if (u.side !== 'alien' || u.anchor === true) return {};
+  const out: ('watch' | 'retreat')[] = [];
+  if (u.retreat === 'on') out.push('retreat');
+  if (u.overwatch) out.push('watch');
+  return out.length > 0 ? { intent: out } : {};
+}
+
 export function validFireTargets(state: GameState, shooter: Unit, vis: ReadonlySet<string>): Unit[] {
   const out: Unit[] = [];
   for (const t of state.units) {
@@ -222,6 +260,18 @@ export function validFireTargets(state: GameState, shooter: Unit, vis: ReadonlyS
 // П11.6 (ADR-0058): валідні цілі аптечки — живі поранені союзники на
 // відстані ≤1 (Чебишев), включно із самим лікарем. Ті самі перевірки, що й
 // useMedkit у ядрі. Чиста функція: стан лише читається, без RNG.
+// п26.5 (ADR-0217): видимі бочки в дальності й на лінії вогню стрільця — обведення в зведеному режимі пострілу
+export function validBarrelTargets(state: GameState, shooter: Unit, vis: ReadonlySet<string>): Vec2[] {
+  const out: Vec2[] = [];
+  for (const k of state.map.barrels ?? []) {
+    if (!vis.has(k)) continue;
+    const [x, y] = k.split(',').map(Number);
+    const c = { x, y };
+    if (distance(shooter.pos, c) <= shooter.weapon.range && hasLineOfSight(state, shooter.pos, c, shooter.side)) out.push(c);
+  }
+  return out;
+}
+
 export function validHealTargets(state: GameState, healer: Unit): Unit[] {
   const out: Unit[] = [];
   for (const t of state.units) {
@@ -400,7 +450,9 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     if (!mission) return;
     const hpBefore = takeHpBefore(mission.state); // Т.218: і без rAF — знімок не застаріває
     if (!deps.hasRaf()) return;
-    deps.anim.push(animsFromEvents(mission.state.log.slice(prevLen), mission.state.units, visibleCells(), hpBefore));
+    deps.anim.push(
+      animsFromEvents(mission.state.log.slice(prevLen), mission.state.units, visibleCells(), hpBefore, mission.state.map.vision)
+    );
   }
 
   // Т.130 (кандидат 127): смуга загону — картки замість плашки «Юніт». Порядок — висадки
@@ -597,12 +649,20 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         const cell: TerrainCell = { x, y, blocked: st.map.blocked.has(k2), visible: vis.has(k2) };
         if (st.map.low?.has(k2) === true) cell.low = true; // п20.2: без поля — клітинка як досі
         if (st.map.water?.has(k2) === true) cell.water = true; // п23.3: вода Порту
+        // п26.5 (ADR-0217): особливості мапи району — бочка, балкон, ліхтар
+        if (st.map.barrels?.has(k2) === true) cell.feature = 'barrel';
+        else if (st.map.balconies?.has(k2) === true) cell.feature = 'balcony';
+        else if (st.map.lamps?.has(k2) === true) cell.feature = 'lamp';
         return cell;
       })
     ).flat();
     // Т.119: px буфера на CSS px — у координатах світу за масштабом виду (товщина штриха тримає CSS px)
     const px = cv.clientWidth > 0 ? cv.width / cv.clientWidth / view.s : 1;
-    drawNightTerrain(ctx, cv.width, cv.height, cells, BCELL, px, mission.briefing.region); // п23.7: тайли району
+    // п23.7: тайли району; п26.5 (ADR-0217): «Нетрі» (огляд мапи менший) — темніший туман
+    drawNightTerrain(ctx, cv.width, cv.height, cells, BCELL, px, mission.briefing.region, st.map.vision !== undefined);
+    // п26.5: ⚑ розриву — клітинки підкріплення наступного ходу (видно й у тумані: про розрив сказано)
+    const rift = st.reinforce;
+    if (rift?.cells !== undefined && !rift.done) for (const c of rift.cells) drawRiftMarker(ctx, c.x, c.y, BCELL);
 
     ctx.setLineDash([3, 3]);
     ctx.strokeStyle = 'rgba(110,168,255,0.5)';
@@ -647,6 +707,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     let targets: Unit[] = [];
     if (ui.fireMode !== null && sel && playerTurnActive()) targets = validFireTargets(st, sel, vis);
     for (const t of targets) drawTargetFrame(ctx, { gx: t.pos.x, gy: t.pos.y, cell: BCELL });
+    if (ui.fireMode !== null && ui.itemMode !== 'precise' && sel && playerTurnActive())
+      for (const c of validBarrelTargets(st, sel, vis)) drawTargetFrame(ctx, { gx: c.x, gy: c.y, cell: BCELL }); // п26.5: бочки
 
     // П11.6 (ADR-0058): обведення валідних цілей аптечки (поранені союзники
     // поруч) і прев'ю зони вибуху гранати (епіцентр + хрест) після першого тапу.
@@ -726,6 +788,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         maxHp: u.maxHp, // П14.4: смуга HP + число
         selected: u.id === ui.selectedId,
         overwatch: u.overwatch,
+        ...intentOf(u), // п26.5 (ADR-0217): око / стрілка над видимим ворогом
         pose: u.id === firingId ? 'fire' : undefined, // П14.2 (ADR-0072)
         aim: u.id === firingId && activeAnim?.kind === 'tracer' ? shotAim(activeAnim.from, activeAnim.to) : undefined, // п21.6: кадр угору / вниз
         recoil: u.id === firingId ? recoil : 0, // Т.132: віддача пострілу
@@ -772,7 +835,12 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // П6.14: шанс попадання біля клітинки цілі — при наведенні (aimCell) або
     // першому тапі (tapCell у зведеному режимі — тап-тап, дзеркало руху П6.4).
     if (ui.fireMode !== null && sel && playerTurnActive()) {
-      const focus = [ui.aimCell, ui.tapCell].find((c) => c !== null && targets.some((t) => t.pos.x === c!.x && t.pos.y === c!.y));
+      // п26.5 (аудит PR #585): бочка в дальності на лінії — теж ціль для мітки шансу (без укриття)
+      const barrels = ui.itemMode === 'precise' ? [] : validBarrelTargets(st, sel, vis);
+      const focus = [ui.aimCell, ui.tapCell].find(
+        (c) =>
+          c !== null && (targets.some((t) => t.pos.x === c!.x && t.pos.y === c!.y) || barrels.some((b) => b.x === c!.x && b.y === c!.y))
+      );
       if (focus) {
         // п20.2 (ADR-0166): шанс з укриттям цілі — той самий, що кидає ядро (`shotCover`)
         const tgt = targets.find((t) => t.pos.x === focus.x && t.pos.y === focus.y);
@@ -782,7 +850,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
           gy: focus.y,
           cell: BCELL,
           cw: cv.width,
-          text: '~' + Math.round(calculateHitChance(sel, ui.fireMode, cover, tgt?.evade) * 100) + '%', // п22.6: «Тінь»
+          text: '~' + Math.round(calculateHitChance(sel, ui.fireMode, cover, tgt?.evade, shotBonus(st, sel)) * 100) + '%', // п22.6: «Тінь»
         });
       }
     }
@@ -990,6 +1058,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     deps.resetBattleLog();
     deps.journal(line, '', 'battle');
     for (const b of broodLines(ui.mission.state.units)) deps.journal(b, '', 'battle'); // п22.6 (ADR-0188)
+    for (const b of briefingLines(ui.mission)) deps.journal(b, '', 'battle'); // п26.5 (ADR-0217)
     binfo('Ваш хід: виберіть бійця — на полі або карткою загону, потім клітинку — прев’ю шляху; повторний клік у ту саму клітинку — хід.');
     deps.renderAll();
   }

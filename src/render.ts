@@ -309,6 +309,9 @@ export interface UnitSpriteView extends UnitSprite {
   figure?: UnitFigure; // п23.6 (ADR-0197): цивільний «Порятунку» і якір Розриву — силуети кодом
   aura?: string; // п22.6 (ADR-0188): колір виводку — аура під ногами ворога
   crown?: boolean; // п22.6: чемпіон — вінець кольору виводку над головою
+  // п26.5 (ADR-0217; ADR-0213 п. 19): наміри видимого ворога — око (дозор), стрілка (відступає); обидва — двома
+  // значками згори вниз; без поля чи порожньо — значків немає
+  intent?: readonly ('watch' | 'retreat')[];
 }
 
 // Поза за станом юніта — чиста функція, детермінована (без RNG, ADR-0003):
@@ -427,12 +430,14 @@ export function lowCoverCol(x: number, y: number): number {
 
 // п23.7 (ADR-0198): тайли й підлоги районів з аркушів Gemini (конвертер scripts/assets/convert_districts_t243.py).
 // assets/district-tiles.png 240 × 192: ряд — район (DISTRICT_ROW), кол. 0 — стіна, 1–3 — низькі перешкоди
-// (вид — lowCoverCol, як low-cover.png), 4 — вода (лише ряд Порту). Підлога — district-floor-<район>.webp,
+// (вид — lowCoverCol, як low-cover.png), 4 — вода (лише ряд Порту); п26.5 (ADR-0217; 288 × 192,
+// convert_features_t266.py): 5 — особливість району (балкон «Шпилів», бочка «Промзони», ліхтар «Нетрів»). Підлога — district-floor-<район>.webp,
 // одна картина на район cover, як metro-bg. Бій без району (штурм, Брама) і незавантажені ассети — як до п23.7
 // (metro-bg, metro-tiles, low-cover, вода кодом). Ліниве завантаження — той самий патерн, що initMetroTiles.
 export const DISTRICT_ROW: Readonly<Record<RegionId, number>> = { west: 0, north: 1, east: 2, south: 3 };
 export const DISTRICT_LOW_COL0 = 1;
 export const DISTRICT_WATER_COL = 4;
+export const DISTRICT_FEATURE_COL = 5;
 const DISTRICT_FLOOR_URL: Readonly<Record<RegionId, string>> = {
   west: floorWestUrl,
   north: floorNorthUrl,
@@ -577,6 +582,76 @@ function drawAtlasUnit(ctx: CanvasRenderingContext2D, u: UnitSpriteView, row: nu
     ctx.translate(0, -feet);
   }
   ctx.drawImage(img, col * ATLAS_FRAME, row * ATLAS_FRAME, ATLAS_FRAME, ATLAS_FRAME, x, y, UNIT_DRAW, UNIT_DRAW);
+  ctx.restore();
+}
+
+// п26.5 (ADR-0217; ADR-0213 п. 19): значок наміру ворога кодом (лінії ADR-0114, без тексту) — темний кружок
+// у верхньому лівому куті клітинки (місце знака дозору): око — у дозорі, стрілка — відступає.
+export const INTENT_R = 8;
+export const INTENT_STEP = 18; // другий значок (відступ + дозор) — під першим, у лівому краї клітинки
+export const INTENT_BG = 'rgba(8,12,20,0.85)';
+export const INTENT_WATCH = '#ff2e88';
+export const INTENT_RETREAT = '#ffb347';
+export function drawIntentBadge(ctx: CanvasRenderingContext2D, x: number, y: number, intent: 'watch' | 'retreat'): void {
+  const color = intent === 'watch' ? INTENT_WATCH : INTENT_RETREAT;
+  ctx.save();
+  ctx.fillStyle = INTENT_BG;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(x, y, INTENT_R, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  if (intent === 'watch') {
+    ctx.moveTo(x - 5.5, y);
+    ctx.quadraticCurveTo(x, y - 5.5, x + 5.5, y);
+    ctx.quadraticCurveTo(x, y + 5.5, x - 5.5, y);
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.moveTo(x + 4.5, y);
+    ctx.lineTo(x - 4.5, y);
+    ctx.moveTo(x - 1, y - 3.5);
+    ctx.lineTo(x - 4.5, y);
+    ctx.lineTo(x - 1, y + 3.5);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// п26.5 (ADR-0217; ADR-0213 п. 14, 19–20): ⚑ розриву — клітинка, де наступного ходу з'явиться підкріплення:
+// пурпурова пунктирна рамка й прапорець кодом; видно і в тумані (гравцеві про розрив сказано).
+export const RIFT_COLOR = '#ff2e88';
+export function drawRiftMarker(ctx: CanvasRenderingContext2D, gx: number, gy: number, cell: number): void {
+  const x0 = gx * cell;
+  const y0 = gy * cell;
+  ctx.save();
+  ctx.strokeStyle = RIFT_COLOR;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([4, 3]);
+  ctx.strokeRect(x0 + 3, y0 + 3, cell - 6, cell - 6);
+  ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(255,46,136,0.18)';
+  ctx.fillRect(x0 + 3, y0 + 3, cell - 6, cell - 6);
+  ctx.strokeStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(x0 + cell * 0.38, y0 + cell * 0.78);
+  ctx.lineTo(x0 + cell * 0.38, y0 + cell * 0.22);
+  ctx.stroke();
+  ctx.fillStyle = RIFT_COLOR;
+  ctx.beginPath();
+  ctx.moveTo(x0 + cell * 0.4, y0 + cell * 0.24);
+  ctx.lineTo(x0 + cell * 0.7, y0 + cell * 0.34);
+  ctx.lineTo(x0 + cell * 0.4, y0 + cell * 0.46);
+  ctx.closePath();
+  ctx.fill();
   ctx.restore();
 }
 
@@ -878,7 +953,9 @@ export function drawAlienSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteView
     drawAtlasUnit(ctx, u, ATLAS_ROW[u.kind ?? 'demon'], unitAtlasImg); // п17.5: ряд за типом
   else drawPixelSprite(ctx, (u.frame ?? 0) === 1 ? ALIEN_STEP : ALIEN_STAND, u.cx, u.cy, SPRITE_SCALE);
   drawCrown(ctx, u);
-  if (u.overwatch) drawOverwatchMarker(ctx, u);
+  if (u.intent !== undefined && u.intent.length > 0)
+    u.intent.forEach((k, i) => drawIntentBadge(ctx, u.cx - OW_OFF, u.cy - OW_OFF + i * INTENT_STEP, k)); // п26.5: замість OW_BOLT
+  else if (u.overwatch) drawOverwatchMarker(ctx, u);
   drawHpBadge(ctx, u); // П14.4: смуга HP + число у кутковій зоні (читабельність)
   if (u.selected) drawSelectionBrackets(ctx, u.cx, u.cy);
 }
@@ -1126,6 +1203,10 @@ function drawLowCrates(
     // п20.5: мальований тайл (клітинка 1:1, як стіна); туман накладе гілка терену поверх
     // п23.7 (ADR-0198): у бою району — тайл району того самого виду
     const da = districtAtlas(district);
+    if (c.feature === 'barrel') {
+      drawFeatureTile(ctx, c, cell, da);
+      continue;
+    }
     if (da !== null) {
       const sx = (DISTRICT_LOW_COL0 + lowCoverCol(c.x, c.y)) * METRO_TILE;
       ctx.drawImage(da.img, sx, da.sy, METRO_TILE, METRO_TILE, c.x * cell, c.y * cell, cell, cell);
@@ -1148,6 +1229,65 @@ function drawLowCrates(
     ctx.lineTo(x0, y0 + size);
     ctx.stroke();
   }
+  ctx.restore();
+}
+
+// п26.5 (ADR-0217): особливості мапи району — тайл стовпця DISTRICT_FEATURE_COL ряду району; без атласа —
+// кодом: бочка — червоний барабан з бурштиновою смугою, балкон — латунна рамка з поруччям, ліхтар — стовп
+// з бурштиновою головою. Світло ліхтаря — теплі кола довкола ліхтаря під туманом (туман його приглушить).
+export const BARREL_FILL = '#a8402a';
+export const FEATURE_BRASS = '#b5893a';
+export const LAMP_GLOW = 'rgba(255,179,71,0.11)';
+export const DARK_FOG = 'rgba(2,3,8,0.45)'; // «Нетрі»: туман темніший — ніч без вогнів
+function drawFeatureTile(
+  ctx: CanvasRenderingContext2D,
+  c: TerrainCell,
+  cell: number,
+  da: { img: CanvasImageSource; sy: number } | null
+): void {
+  const x0 = c.x * cell;
+  const y0 = c.y * cell;
+  if (da !== null) {
+    ctx.drawImage(da.img, DISTRICT_FEATURE_COL * METRO_TILE, da.sy, METRO_TILE, METRO_TILE, x0, y0, cell, cell);
+    return;
+  }
+  const m = cell / 2;
+  if (c.feature === 'barrel') {
+    ctx.fillStyle = BARREL_FILL;
+    ctx.fillRect(x0 + cell * 0.3, y0 + cell * 0.2, cell * 0.4, cell * 0.66);
+    ctx.fillStyle = FEATURE_BRASS;
+    ctx.fillRect(x0 + cell * 0.3, y0 + cell * 0.45, cell * 0.4, cell * 0.08);
+  } else if (c.feature === 'balcony') {
+    ctx.strokeStyle = FEATURE_BRASS;
+    ctx.lineWidth = Math.max(1, Math.round(cell / 16));
+    ctx.strokeRect(x0 + 3, y0 + 3, cell - 6, cell - 6);
+    ctx.beginPath();
+    ctx.moveTo(x0 + 3, y0 + 8);
+    ctx.lineTo(x0 + cell - 3, y0 + 8);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = '#3a3f48';
+    ctx.fillRect(x0 + m - 1.5, y0 + cell * 0.25, 3, cell * 0.7);
+    ctx.fillStyle = '#ffb347';
+    ctx.beginPath();
+    ctx.arc(x0 + m, y0 + cell * 0.22, cell * 0.1, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+function drawFeatures(ctx: CanvasRenderingContext2D, cells: readonly TerrainCell[], cell: number, district?: RegionId): void {
+  if (!cells.some((c) => c.feature === 'balcony' || c.feature === 'lamp')) return; // без особливостей — канва як до п26.5
+  const da = districtAtlas(district);
+  ctx.save();
+  for (const c of cells) {
+    if (c.feature !== 'lamp') continue;
+    ctx.fillStyle = LAMP_GLOW;
+    for (const r of [1.6, 1.1, 0.6]) {
+      ctx.beginPath();
+      ctx.arc((c.x + 0.5) * cell, (c.y + 0.5) * cell, r * cell, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  for (const c of cells) if (c.feature === 'balcony' || c.feature === 'lamp') drawFeatureTile(ctx, c, cell, da);
   ctx.restore();
 }
 
@@ -1200,7 +1340,8 @@ export function drawNightTerrain(
   cells: readonly TerrainCell[],
   cell: number,
   px = 1, // Т.119: px buffer'а на CSS px — штрих і межа туману тримають товщину в CSS px
-  district?: RegionId // п23.7 (ADR-0198): район бойовища — тайли й підлога району; без нього — як до п23.7
+  district?: RegionId, // п23.7 (ADR-0198): район бойовища — тайли й підлога району; без нього — як до п23.7
+  dark = false // п26.5 (ADR-0217): «Нетрі» — туман темніший (DARK_FOG)
 ): void {
   // фон на весь buffer (при трясці translate оголює край — колір збігається з CSS-тлом)
   ctx.fillStyle = NIGHT_BG;
@@ -1241,11 +1382,12 @@ export function drawNightTerrain(
     }
     // декори — рідкий детермінований розклад на відкритих (без RNG); п20.2: не під ящиком
     for (const c of cells) {
-      if (c.blocked || c.low === true || c.water === true) continue;
+      if (c.blocked || c.low === true || c.water === true || c.feature !== undefined) continue; // п26.5: не під особливістю
       const dcol = decorCol(c.x, c.y);
       if (dcol === null) continue;
       ctx.drawImage(metroTilesImg, dcol * METRO_TILE, 0, METRO_TILE, METRO_TILE, c.x * cell, c.y * cell, cell, cell);
     }
+    drawFeatures(ctx, cells, cell, district); // п26.5: балкони й ліхтарі — під бійцями й туманом
     drawWater(ctx, cells, cell, false, district);
     drawLowCrates(ctx, cells, cell, false, district);
     // Т.44: знебарвлення клітинок туману — до приглушення; режим накладання
@@ -1287,6 +1429,7 @@ export function drawNightTerrain(
       ctx.fillStyle = terrainShade(c.x, c.y, c.blocked, c.visible);
       ctx.fillRect(c.x * cell, c.y * cell, cell - 1, cell - 1);
     }
+    drawFeatures(ctx, cells, cell, district);
     drawWater(ctx, cells, cell, true, district);
     drawLowCrates(ctx, cells, cell, true, district);
     // тонка сітка: 1px у проміжках між клітинками (стовпці і рядки)
@@ -1295,6 +1438,10 @@ export function drawNightTerrain(
     const rows = Math.floor(h / cell);
     for (let i = 1; i < cols; i++) ctx.fillRect(i * cell - 1, 0, 1, h);
     for (let j = 1; j < rows; j++) ctx.fillRect(0, j * cell - 1, w, 1);
+  }
+  if (dark) {
+    ctx.fillStyle = DARK_FOG;
+    for (const c of cells) if (!c.visible) ctx.fillRect(c.x * cell, c.y * cell, cell, cell);
   }
   // м'який край туману: напівпрозоре перекриття на клітинках туману біля видимих
   ctx.fillStyle = FOG_EDGE;

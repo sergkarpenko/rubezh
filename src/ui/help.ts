@@ -9,6 +9,8 @@
 
 import { DAILY_ALLOWANCE, HIRE_PRICE, MISSION_BONUS, hirePrice, incidentBonus } from '../core/economy';
 import {
+  BALCONY_ACCURACY,
+  BALCONY_VISION,
   COVER_MULT,
   EVAC_AP_COST,
   GRENADE_AP_COST,
@@ -85,7 +87,21 @@ import {
 } from '../core/base';
 import { hoursText } from './text';
 import { CHAMPION_BROOD_MULT, CHAMPION_CHANCE, CHAMPION_HP_MULT, CHAMPION_THREAT, ENEMY_BROODS } from '../core/broods';
-import { ANCHOR_ARMOR, ANCHOR_EVERY, ANCHOR_HP, ANCHOR_MAX, CIVILIANS, EXTRA_ENEMY_FROM, RESCUE_NEED, makeSoldier } from '../core/mission';
+import {
+  ANCHOR_ARMOR,
+  ANCHOR_EVERY,
+  ANCHOR_HP,
+  ANCHOR_MAX,
+  CIVILIANS,
+  DARK_VISION,
+  EXTRA_ENEMY_FROM,
+  REINFORCE_THREAT,
+  REINFORCE_THREAT_2,
+  REINFORCE_WARN_AFTER,
+  RESCUE_NEED,
+  makeSoldier,
+} from '../core/mission';
+import { AI_WAIT_LIMIT, RETREAT_HP } from '../core/ai';
 import { el } from './dom';
 
 // Залежності від шару застосунку (main.ts): стан слотів і сховища від панелі
@@ -315,7 +331,9 @@ function battleHtml(): string {
     mult(COVER_MULT.none) +
     '. Граната й кігті укриття не знають.</li>' +
     '<li><b>Щиток</b> на місці кола цілі ходу — найслабше укриття клітинки від видимих демонів; меню на ворогові — укриття цілі.</li>' +
-    '</ul></div>' +
+    '</ul>' +
+    battleWorldHtml() + // п26.5 (ADR-0217)
+    '</div>' +
     '<div><h3>Вороги й результат</h3><ul>' +
     // п21.5 (ADR-0179): «<Тип> <ім'я>» і бюст у меню на ворогові
     '<li><b>Вороги</b> — з іменем («' +
@@ -337,8 +355,48 @@ function battleHtml(): string {
     '<li><b>Перемога</b> — знищено всіх ворогів (у «Якорі» — якір), у «Порятунку» — евакуйовано половину цивільних; трофеї, а за місію зонда чи інциденту — ще й премія.</li>' +
     // mission.ts missionOutcome: живих бійців на полі немає і ніхто з загону не евакуйований — поразка
     '<li><b>Загін вибув</b> (живих бійців на полі немає і жодного бійця не евакуйовано) — поразка, навіть якщо цивільних уже врятовано.</li>' +
-    '</ul></div>' +
+    '</ul>' +
+    battleMapsHtml() + // п26.5 (ADR-0217)
+    '</div>' +
     '</div>'
+  );
+}
+
+// п26.5 (ADR-0217; ADR-0213 п. 19): розділ «Ворог і мапа» вкладки «Бій» — ШІ, значки наміру, підкріплення,
+// засідка, бочки, темрява, балкони; числа — з констант ядра (урок П9.1)
+function battleWorldHtml(): string {
+  // у клітинці «Укриття», мапи районів — у клітинці «Вороги й результат» (battleMapsHtml): окремий ряд сітки
+  // (+343 px) не вміщається в гейт висоти 736 px на 1366 × 768 і 1024 × 768
+  return (
+    '<h3>Ворог і мапа</h3><ul>' +
+    '<li><b>ШІ</b> оминає ваш дозор (чекає ≤ ' +
+    AI_WAIT_LIMIT +
+    ' ходи), іде з флангу, поранений (≤ ' +
+    Math.round(RETREAT_HP * 100) +
+    ' % HP) раз відступає; над ворогом — <b>око</b> (дозор) чи <b>стрілка</b> (відступ).</li>' +
+    '<li><b>⚑ Підкріплення</b> місії зонда з загрози ' +
+    REINFORCE_THREAT +
+    ' (з ' +
+    REINFORCE_THREAT_2 +
+    ' — двоє): розрив на краю після ' +
+    REINFORCE_WARN_AFTER +
+    '-го ходу демонів. ≈ Кожна третя висадка зонда — <b>засідка</b>.</li>' +
+    '</ul>'
+  );
+}
+
+// п26.5: особливості мап районів — під «Вороги й результат» (у правій клітинці другого ряду є місце)
+function battleMapsHtml(): string {
+  return (
+    '<h3>Мапи районів</h3><ul>' +
+    '<li><b>Промзона</b>: бочка (постріл 1–3 чи граната) вибухає, як граната. <b>Нетрі</b>: огляд ' +
+    DARK_VISION +
+    ', ліхтар — 3 × 3. <b>Шпилі</b>: балкон +' +
+    BALCONY_VISION +
+    ' огляду, +' +
+    Math.round(BALCONY_ACCURACY * 100) +
+    ' % влучності.</li>' +
+    '</ul>'
   );
 }
 

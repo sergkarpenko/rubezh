@@ -154,7 +154,15 @@ export class AutoBattleDriver {
       this.stop();
       const hpBefore = takeHpBefore(mission.state); // Т.218: HP до пачки
       if (this.deps.hasRaf)
-        this.deps.pushAnims(animsFromEvents(mission.state.log.slice(prevLen), mission.state.units, this.deps.visibleCells?.(), hpBefore));
+        this.deps.pushAnims(
+          animsFromEvents(
+            mission.state.log.slice(prevLen),
+            mission.state.units,
+            this.deps.visibleCells?.(),
+            hpBefore,
+            mission.state.map.vision
+          )
+        );
       this.deps.finishBattle(mid);
       return;
     }
@@ -174,7 +182,13 @@ export class AutoBattleDriver {
     // анімації не ставляться — авто-бій крокує лише паузами таймера.
     const hpBefore = takeHpBefore(mission.state); // Т.218: HP до пачки (і без rAF — знімок не застаріває)
     const anims = this.deps.hasRaf
-      ? animsFromEvents(mission.state.log.slice(prevLen), mission.state.units, this.deps.visibleCells?.(), hpBefore)
+      ? animsFromEvents(
+          mission.state.log.slice(prevLen),
+          mission.state.units,
+          this.deps.visibleCells?.(),
+          hpBefore,
+          mission.state.map.vision
+        )
       : [];
     if (anims.length > 0) {
       this.waitIdle = true; // пауза — після відтворення черги (onIdle)

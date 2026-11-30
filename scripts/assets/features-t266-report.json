@@ -1,0 +1,6 @@
+{
+ "variant": "a",
+ "balcony": {"name": "balcony", "srcWH": [275, 272], "bbox": [0, 0, 48, 48], "opaque": 1.0, "greenMax": 0},
+ "barrel": {"name": "barrel", "srcWH": [153, 267], "bbox": [12, 4, 36, 46], "opaque": 0.391, "greenMax": 0},
+ "lamp": {"name": "lamp", "srcWH": [60, 267], "bbox": [19, 2, 29, 46], "opaque": 0.082, "greenMax": 0}
+}

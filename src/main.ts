@@ -242,6 +242,7 @@ const journalUI = createJournal({
   workshopLog: () => activeParty().workshop.log, // П11.6: події цеху → журнал («База»)
   unitName,
   isMelee: (id) => ui.mission?.state.units.find((x) => x.id === id)?.kind === 'hound', // п17.5: «(кігті)»
+  cellSeen: (p) => battle.visibleCells().has(p.x + ',' + p.y), // п26.5: поява з розриву в тумані — без імені
   onGeoEvent: (e) => {
     if (hasRaf) geoAnim.push(...motion(interceptAnims(e as InterceptEvent)));
   },

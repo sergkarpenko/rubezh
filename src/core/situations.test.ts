@@ -510,3 +510,24 @@ describe('п26.4: голі бої з новими ситуаціями — бе�
           }
   });
 });
+
+// п26.5 (ADR-0217): клітинки ліхтарів — центри світла (для малювання); правила їх не читають
+describe('п26.5: ліхтарі «Нетрів» на мапі', () => {
+  it('lamps — LANTERNS штук, світло lit — рівно їхні 3 × 3 у межах мапи; інші райони — без lamps', () => {
+    for (const seed of [7]) {
+      const m = districtMap('south', seed, true);
+      const lamps = [...(m.lamps ?? [])];
+      expect(lamps.length).toBeGreaterThanOrEqual(LANTERNS[0]);
+      expect(lamps.length).toBeLessThanOrEqual(LANTERNS[1]);
+      const lit = new Set<string>();
+      for (const c of lamps) {
+        const [x, y] = c.split(',').map(Number);
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++)
+            if (x + dx >= 0 && y + dy >= 0 && x + dx < m.width && y + dy < m.height) lit.add(x + dx + ',' + (y + dy));
+      }
+      expect(lit).toEqual(m.lit);
+      for (const r of ['west', 'north', 'east'] as const) expect(districtMap(r, seed, true).lamps).toBeUndefined();
+    }
+  }, 30_000); // мапи з досяжністю під покриттям у CI повільніші ≈ ×3 (5 с не вистачило, PR #585)
+});

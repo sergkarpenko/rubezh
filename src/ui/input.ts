@@ -16,6 +16,7 @@ import {
   HEAL_AP_COST,
   OVERWATCH_AP_COST,
   calculateHitChance,
+  shotBonus,
   shotCover,
   distance,
   endTurn,
@@ -26,6 +27,7 @@ import {
   moveUnit,
   preciseShot,
   resolveAttack,
+  shootBarrel,
   roleActionBlock,
   setOverwatch,
   throwGrenade,
@@ -386,6 +388,41 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       return;
     }
 
+    // п26.5 (ADR-0217; ADR-0216 п. 10): видима бочка «Промзони» — ціль пострілу: у зведеному режимі тап-тап,
+    // як по ворогу (перші перевірки — ті самі, що в shootBarrel ядра); без режиму — підказка, як стріляти.
+    const ck = cell.x + ',' + cell.y;
+    if (st.map.barrels?.has(ck) === true && battle.visibleCells().has(ck)) {
+      if (battle.animating()) return; // Т.121: дальність і лінія — від клітинки, де боєць ще не зупинився
+      if (!ui.fireMode || ui.itemMode === 'precise') {
+        battle.binfo('Бочка: оберіть режим пострілу (1–3) і тапніть по ній — вибух, як від гранати.');
+        return;
+      }
+      if (distance(sel.pos, cell) > sel.weapon.range) {
+        battle.binfo('Бочка поза дальністю зброї (' + sel.weapon.range + ' клітинок).');
+        return;
+      }
+      if (!hasLineOfSight(st, sel.pos, cell, sel.side)) {
+        battle.binfo('Немає лінії вогню до бочки.');
+        return;
+      }
+      if (ui.tapCell === null || ui.tapCell.x !== cell.x || ui.tapCell.y !== cell.y) {
+        ui.tapCell = cell;
+        ui.aimCell = cell;
+        ui.hoverPath = null;
+        battle.binfo(
+          '~' +
+            Math.round(calculateHitChance(sel, ui.fireMode, undefined, undefined, shotBonus(st, sel)) * 100) +
+            '% · повторний тап у бочку — постріл (' +
+            MODE_LABEL[ui.fireMode] +
+            ').'
+        );
+        battle.renderBattle();
+        return;
+      }
+      fireAtBarrel(sel, cell, ui.fireMode);
+      return;
+    }
+
     // ADR-0081: демон у тумані для вводу не існує — невидима клітинка поводиться
     // як порожня (гілка руху нижче), інакше підказка видає його позицію.
     if (u && u.side === 'alien' && battle.visibleCells().has(cell.x + ',' + cell.y)) {
@@ -408,7 +445,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
         ui.hoverPath = null;
         battle.binfo(
           '~' +
-            Math.round(calculateHitChance(sel, ui.fireMode, shotCover(st, sel, u), u.evade) * 100) + // п20.2: з укриттям цілі; п22.6: «Тінь»
+            Math.round(calculateHitChance(sel, ui.fireMode, shotCover(st, sel, u), u.evade, shotBonus(st, sel)) * 100) + // п20.2: з укриттям цілі; п22.6: «Тінь»
             '% · повторний тап у цю саму ціль — постріл (' +
             (ui.itemMode === 'precise' ? '«Точний постріл»' : MODE_LABEL[ui.fireMode]) + // аудит PR #501
             ').'
@@ -516,6 +553,28 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     }
   }
 
+  // п26.5 (ADR-0217): постріл по бочці — як fireAt: зведений режим знято, анімації з подій логу
+  function fireAtBarrel(sel: Unit, cell: Vec2, mode: ShotMode): void {
+    const st = ui.mission!.state;
+    ui.fireMode = null;
+    ui.tapCell = null;
+    ui.aimCell = null;
+    try {
+      const prevLen = st.log.length;
+      const res = shootBarrel(st, sel.id, cell, mode);
+      battle.enqueueAnims(prevLen);
+      if (!battle.checkOutcome()) {
+        battle.binfo(
+          sel.name + ' → бочка (' + MODE_LABEL[mode] + '): ' + (res.hit ? 'вибух!' : 'промах') + '. AP ' + sel.ap + '/' + sel.maxAp + '.'
+        );
+        deps.renderAll();
+      }
+    } catch (e) {
+      battle.binfo('✗ ' + (e as Error).message);
+      deps.renderAll();
+    }
+  }
+
   function battleCanvasHover(ev: MouseEvent): void {
     if (!battle.playerTurnActive() || !ui.mission) return;
     // аудит PR #444: відкрите меню на ворогові — наведення нічого не міняє (клік повз лише закриває картку)
@@ -527,11 +586,13 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     // клітинки (плашка на канві); прев'ю шляху над ціллю не показуємо.
     if (ui.fireMode !== null) {
       const t = ui.mission.state.units.find((x) => x.alive && x.side === 'alien' && x.pos.x === cell.x && x.pos.y === cell.y);
+      // п26.5 (аудит PR #585): бочка «Промзони» — теж ціль наведення (мітка шансу)
+      const barrel = t === undefined && ui.itemMode !== 'precise' && ui.mission.state.map.barrels?.has(cell.x + ',' + cell.y) === true;
       const valid =
-        t !== undefined &&
+        (t !== undefined || barrel) &&
         battle.visibleCells().has(cell.x + ',' + cell.y) &&
-        distance(sel.pos, t.pos) <= sel.weapon.range &&
-        hasLineOfSight(ui.mission.state, sel.pos, t.pos, sel.side);
+        distance(sel.pos, cell) <= sel.weapon.range &&
+        hasLineOfSight(ui.mission.state, sel.pos, cell, sel.side);
       const next: Vec2 | null = valid ? cell : null;
       if (!sameCell(next, ui.aimCell)) {
         ui.aimCell = next;

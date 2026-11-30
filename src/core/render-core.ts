@@ -113,6 +113,8 @@ export interface TerrainCell {
   visible: boolean;
   low?: boolean; // п20.2 (ADR-0166): низька перешкода — тимчасовий ящик кодом до тайла п20.5
   water?: boolean; // п23.3 (ADR-0194): вода Порту — кодом до аркуша п23.7
+  // п26.5 (ADR-0217): особливість мапи району — бочка (вона ж low), балкон, ліхтар (світло — довкола ліхтаря)
+  feature?: 'barrel' | 'balcony' | 'lamp';
 }
 
 // Детермінований хеш від координат (П6.13, без RNG — ADR-0003): той самий
@@ -733,7 +735,8 @@ export function animsFromEvents(
   events: readonly GameEvent[],
   units: readonly Unit[],
   vis?: ReadonlySet<string>,
-  hpBefore?: ReadonlyMap<string, number>
+  hpBefore?: ReadonlyMap<string, number>,
+  view = VISION_RANGE // п26.5 (ADR-0217): огляд мапи («Нетрі» — 8): стрілець далі нього — з туману
 ): Anim[] {
   const byId = new Map(units.map((u) => [u.id, u]));
   const seen = (p: Vec2): boolean => vis === undefined || vis.has(p.x + ',' + p.y);
@@ -770,9 +773,11 @@ export function animsFromEvents(
     if (shooter.kind === 'hound') a.melee = true;
     return a;
   };
-  const tracer = (shooter: Unit, to: Vec2, hit: boolean, at: number): void => {
+  // п26.5 (аудит PR #585): targetSees — ціль бачить стрільця сама (боєць у межах огляду); бочка не бачить —
+  // трасер ворога по бочці з туману обрізається за видимістю клітинки стрільця, без перевірки відстані
+  const tracer = (shooter: Unit, to: Vec2, hit: boolean, at: number, targetSees = true): void => {
     const p = posAt(shooter, at);
-    if (shooter.side === 'player' || distance(p, to) <= VISION_RANGE || seen(p)) {
+    if (shooter.side === 'player' || (targetSees && distance(p, to) <= view) || seen(p)) {
       anims.push(typed(makeTracerAnim(shooter.side, { ...shooter.pos }, { ...to }, hit), shooter));
       return;
     }
@@ -830,7 +835,8 @@ export function animsFromEvents(
       const gr = events[g];
       if (gr !== undefined && gr.type === 'grenade' && gr.unitId === e.killerId) {
         const bi = anims.length;
-        anims.push(makeBoomAnim(gr.center));
+        // п26.5 (аудит PR #585): вибух бочки в тумані не малюється і з загиблими — лише їхнє згасання й рахунок HP
+        if (gr.barrel !== true || seen(gr.center)) anims.push(makeBoomAnim(gr.center));
         for (const h of gr.hits) fx(bi, h.unitId, -h.damage);
         for (const v of series) anims.push(makeDeathAnim(v));
         for (const h of gr.hits) {
@@ -859,9 +865,22 @@ export function animsFromEvents(
       i++;
       continue;
     }
+    if (e.type === 'barrel_shot') {
+      // п26.5 (ADR-0217): постріл по бочці — трасер до бочки (влучання — вибух наступною подією grenade)
+      const shooter = byId.get(e.shooterId);
+      if (shooter !== undefined) tracer(shooter, e.pos, e.hit, i, false);
+      i++;
+      continue;
+    }
     if (e.type === 'grenade') {
       // П14.4: вибух без попередніх смертей (уражені вижили або зона порожня)
       const bi = anims.length;
+      // п26.5 (ADR-0217): вибух бочки в тумані не малюється (туман не розкривається) — лише рахунок HP
+      if (e.barrel === true && !seen(e.center)) {
+        for (const h of e.hits) fx(bi, h.unitId, -h.damage);
+        i++;
+        continue;
+      }
       anims.push(makeBoomAnim(e.center));
       for (const h of e.hits) fx(bi, h.unitId, -h.damage);
       for (const h of e.hits) {

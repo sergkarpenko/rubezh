@@ -40,6 +40,7 @@ export interface JournalDeps {
   workshopLog(): readonly WorkshopEvent[]; // П11.6: події цеху (ADR-0058)
   unitName(id: string): string; // назва юніта бою для тексту пострілів
   isMelee?(id: string): boolean; // п17.5: стрілець б'є впритул (гончак) — у дужках «кігті», а не режим
+  cellSeen?(p: { x: number; y: number }): boolean; // п26.5: клітинку видно загону (поява з розриву в тумані — «ворог»)
   onGeoEvent(e: GeoEvent): void; // П7.5 (ADR-0032): анімації перехоплення з geo-подій
   // П11.7 (ADR-0059): звуки — там, де журнал уже бачить подію (без дублювання
   // умов); опціональні, щоб ізоляція звуку лишалась тривіальною (критерій 1).
@@ -151,7 +152,7 @@ export function createJournal(deps: JournalDeps): Journal {
     if (!log) return;
     for (; seenBattleLog < log.length; seenBattleLog++) {
       const e = log[seenBattleLog];
-      const msg = battleEventText(e, deps.unitName, deps.isMelee);
+      const msg = battleEventText(e, deps.unitName, deps.isMelee, deps.cellSeen);
       if (msg) journal(msg.text, msg.cls, 'battle');
       // П11.7 (ADR-0059): постріл/влучання/смерть → звук (drain-контур журналу).
       deps.onBattleSound?.(e);
@@ -241,7 +242,8 @@ export function createJournal(deps: JournalDeps): Journal {
 export function battleEventText(
   e: GameEvent,
   name: (id: string) => string,
-  melee: (id: string) => boolean = () => false
+  melee: (id: string) => boolean = () => false,
+  seen: (p: { x: number; y: number }) => boolean = () => true // п26.5 (ADR-0217): поза оглядом — без імені
 ): { text: string; cls: string } | null {
   if (e.type === 'shot') {
     const how = melee(e.shooterId) ? 'кігті' : MODE_LABEL[e.mode];
@@ -273,6 +275,7 @@ export function battleEventText(
     return { text: name(e.shooterId) + ' → бочка (' + MODE_LABEL[e.mode] + '): ' + (e.hit ? 'влучання' : 'промах'), cls: '' };
   if (e.type === 'reinforce_warn') return { text: '⚑ Розрив на краю мапи: підкріплення наступного ходу', cls: 'lose' };
   if (e.type === 'reinforce') {
+    if (!seen(e.pos)) return { text: '✦ З розриву вийшов ворог (у тумані)', cls: 'lose' };
     const who = name(e.unitId);
     return { text: '✦ З розриву ' + byGender(who, 'вийшов', 'вийшла', 'вийшло') + ' ' + who, cls: 'lose' };
   }

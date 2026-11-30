@@ -6,6 +6,7 @@ import {
   ENEMY_FACES,
   ENEMY_PORTRAIT_SIZE,
   FACE_SCALE,
+  INTENT_TEXT,
   MENU_SHOTS,
   enemyFaceStyle,
   enemyPortraitCell,
@@ -260,5 +261,35 @@ describe('п23.6: меню на якорі Розриву', () => {
     const v = enemyMenuView(m.state, d, undefined);
     expect(v.anchor).toBeNull();
     expect(enemyMenuHtml(v)).toContain('Шкода');
+  });
+});
+
+// п26.5 (ADR-0217; рішення власника «Так, ці тексти»): рядок наміру — як значок над ворогом; бонус балкона в шансі
+describe('п26.5: рядок наміру і балкон у меню на ворогові', () => {
+  it('дозор — «У дозорі», відступ — «Відступає», обидва — два рядки, без наміру — рядків немає', () => {
+    const st = game({ x: 2, y: 2 }, { x: 8, y: 2 });
+    const a = unit(st, 'a1');
+    expect(enemyMenuView(st, a, undefined).intent).toEqual([]);
+    expect(enemyMenuHtml(enemyMenuView(st, a, undefined))).not.toContain('em-intent');
+    a.overwatch = true;
+    const w = enemyMenuHtml(enemyMenuView(st, a, undefined));
+    expect(w).toContain('data-intent="watch"');
+    expect(w).toContain(INTENT_TEXT.watch);
+    expect(INTENT_TEXT.watch).toBe('◉ У дозорі: стріляє по тих, хто рухається в його огляді');
+    a.retreat = 'on';
+    const both = enemyMenuHtml(enemyMenuView(st, a, undefined));
+    expect(both).toContain(INTENT_TEXT.retreat);
+    expect(both.indexOf(INTENT_TEXT.retreat)).toBeLessThan(both.indexOf(INTENT_TEXT.watch)); // аудит PR #585: обидва рядки
+    expect(INTENT_TEXT.retreat).toBe('↩ Відступає: поранений, ховається за укриття');
+  });
+
+  it('стрілець на балконі — шанс кнопок з BALCONY_ACCURACY (як у ядрі)', () => {
+    const st = game({ x: 2, y: 2 }, { x: 8, y: 2 });
+    const s = unit(st, 's1');
+    const before = enemyMenuView(st, unit(st, 'a1'), s).shooter!.shots[0].chancePct;
+    st.map = { ...st.map, balconies: new Set(['2,2']) };
+    const after = enemyMenuView(st, unit(st, 'a1'), s).shooter!.shots[0].chancePct;
+    expect(after).toBe(Math.round(calculateHitChance(s, 'snap', undefined, undefined, 0.1) * 100));
+    expect(after).toBeGreaterThan(before);
   });
 });

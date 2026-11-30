@@ -6,8 +6,21 @@
 //   http://localhost:4180/rubezh/scripts/stand.html?seed=1&density=0.08&fog=0
 // seed і density — аргументи `makeTestMap` (поле 20 × 20); fog — стовпчик, з якого клітинки в тумані (0 — без
 // туману); district=west|north|east|south (п23.7, ADR-0198) — мапа району `districtMap` (seed — сід мапи) з тайлами
-// й підлогою району, низькими перешкодами й водою. Готовність — `data-ready="1"` на `body`, невдале завантаження ассета — `data-error`; знімок — scripts/stand-shot.ts.
-import { drawNightTerrain, initDistrictFloors, initDistrictTiles, initMetroMap, initMetroTiles, isMetroTerrainReady } from '../src/render';
+// й підлогою району, низькими перешкодами й водою; п26.5 (ADR-0217) — і з особливостями району (бочки, балкони, ліхтарі,
+// темрява «Нетрів»); units=1 — зразки бійців і ворогів зі значками наміру (око, стрілка) і ⚑ розриву на краю. Готовність — `data-ready="1"` на `body`, невдале завантаження ассета — `data-error`; знімок — scripts/stand-shot.ts.
+import {
+  drawNightTerrain,
+  drawRiftMarker,
+  drawUnitSprite,
+  initDistrictFloors,
+  initDistrictTiles,
+  initMetroMap,
+  initMetroTiles,
+  initPixelSprites,
+  initUnitAtlas,
+  isMetroTerrainReady,
+  unitRing,
+} from '../src/render';
 import { makeTestMap } from '../src/core/map';
 import { districtMap } from '../src/core/mission';
 import { REGION_IDS, type RegionId } from '../src/core/regions';
@@ -34,6 +47,9 @@ for (let y = 0; y < map.height; y++)
     const c: TerrainCell = { x, y, blocked: map.blocked.has(k), visible: fog <= 0 || x < fog };
     if (map.low?.has(k) === true) c.low = true;
     if (map.water?.has(k) === true) c.water = true;
+    if (map.barrels?.has(k) === true) c.feature = 'barrel';
+    else if (map.balconies?.has(k) === true) c.feature = 'balcony';
+    else if (map.lamps?.has(k) === true) c.feature = 'lamp';
     cells.push(c);
   }
 
@@ -53,6 +69,11 @@ const load = (url: string, onLoad: (img: CanvasImageSource) => void): void => {
 };
 initMetroMap(load);
 initMetroTiles(load);
+const units = num('units', 0) === 1;
+if (units) {
+  initUnitAtlas(load);
+  initPixelSprites((w: number, h: number) => Object.assign(document.createElement('canvas'), { width: w, height: h }));
+}
 if (district !== undefined) {
   initDistrictTiles(load);
   initDistrictFloors(load);
@@ -65,7 +86,36 @@ const draw = (): void => {
     if (document.body.dataset.error === undefined) requestAnimationFrame(draw);
     return;
   }
-  drawNightTerrain(ctx, canvas.width, canvas.height, cells, BCELL, 1, district);
+  drawNightTerrain(ctx, canvas.width, canvas.height, cells, BCELL, 1, district, map.vision !== undefined);
+  if (units) {
+    // зразки (п26.5): перші вільні клітинки ряду — бійці ліворуч, вороги праворуч; ⚑ — на правому краю
+    const free = (y: number, xs: number[]): number => xs.find((x) => !map.blocked.has(x + ',' + y) && !map.low?.has(x + ',' + y)) ?? xs[0];
+    const at = (x: number, y: number) => ({ cx: x * BCELL + BCELL / 2, cy: y * BCELL + BCELL / 2, r: 8, hp: 6, maxHp: 8 });
+    for (const [i, y] of [8, 11].entries())
+      drawUnitSprite(ctx, {
+        side: 'player',
+        ...at(free(y, [3, 4, 5, 2]), y),
+        selected: i === 0,
+        ring: unitRing('player', 'p' + i),
+        overwatch: i === 1,
+      });
+    const demons: { y: number; intent?: 'watch' | 'retreat'; kind: 'demon' | 'golem' | 'eye' }[] = [
+      { y: 6, intent: 'watch', kind: 'demon' },
+      { y: 10, intent: 'retreat', kind: 'golem' },
+      { y: 13, kind: 'eye' },
+    ];
+    for (const d of demons)
+      drawUnitSprite(ctx, {
+        side: 'alien',
+        ...at(free(d.y, [14, 15, 13, 16]), d.y),
+        selected: false,
+        overwatch: false,
+        kind: d.kind,
+        ring: unitRing('alien', 'a', d.kind),
+        ...(d.intent ? { intent: [d.intent] } : {}),
+      });
+    drawRiftMarker(ctx, map.width - 1, 9, BCELL);
+  }
   document.body.dataset.ready = '1';
 };
 draw();
