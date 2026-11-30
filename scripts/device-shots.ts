@@ -10,6 +10,11 @@
 // прокрутка вбік (scrollWidth більший за ширину вікна), верх вікна-оверлея, якого не досягти прокруткою, і оверлей,
 // відкритий прокрученим (низ нижче виду — прокрутка, не вада; числа — у report.json).
 // Сід партії — 42, як у scripts/measure-layout.ts; шрифт — як у e2e (DejaVu Sans, scripts/launch-chrome.ts).
+// Т.261 (кандидати 244 (е), 245 (д)): картина бази («Вузол» на дотику до 1100 px, ширше — «Місто · База»), картки
+// «Лабораторії» (місце 1), «Кузні» (місце 2), вільного місця і будівництва «Оборонного поста»; рядок вади — прокрутка
+// всередині картки приміщення (ADR-0207, EARS 6) і картка не вся у виді (нижче за смугу вкладок чи вікно) — тоді
+// знімок робиться після прокрутки картки до середини виду. Будівництво «Оборонного поста» лишається в партії: далі
+// на знімках «Баланс» менший (300 → 120), а меню на вікнах зі смугою вкладок знімається на «Вузлі»; місія і бій — ті самі.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
@@ -46,6 +51,9 @@ interface Shot {
   state: string;
   overflowX: number; // scrollWidth − ширина вікна, CSS px
   dialog?: { id: string; top: number; bottom: number; scrollTop: number }; // відкритий оверлей, CSS px від верху виду
+  // відкрита картка приміщення: data-room, scrollHeight − clientHeight, верх і низ у виді, межа виду знизу (смуга вкладок
+  // чи низ вікна), CSS px
+  card?: { room: string; over: number; top: number; bottom: number; limit: number };
 }
 
 // відкритий оверлей — перший видимий із переліку; верх — прямокутник першого дочірнього вікна
@@ -61,6 +69,19 @@ const measure = (p: Page, state: string): Promise<Shot> =>
         const r = box.getBoundingClientRect();
         shot.dialog = { id, top: Math.round(r.top), bottom: Math.round(r.bottom), scrollTop: Math.round(d.scrollTop) };
         break;
+      }
+      const c = document.getElementById('bv-card');
+      const cr = c?.getBoundingClientRect();
+      if (c && cr && !c.classList.contains('hidden') && cr.height > 0) {
+        const bar = document.getElementById('geo-tabs')?.getBoundingClientRect();
+        const limit = bar && bar.height > 0 ? Math.min(innerHeight, bar.top) : innerHeight;
+        shot.card = {
+          room: c.dataset.room ?? 'place',
+          over: Math.round(c.scrollHeight - c.clientHeight),
+          top: Math.round(cr.top),
+          bottom: Math.round(cr.bottom),
+          limit: Math.round(limit),
+        };
       }
       return shot;
     },
@@ -95,6 +116,13 @@ for (const win of windows) {
     await p.waitForTimeout(300);
     const s = await measure(p, state);
     shots.push(s);
+    if (s.card && (s.card.top < 0 || s.card.bottom > s.card.limit + 1)) {
+      problems.push(
+        `${key} ${state}: картка «${s.card.room}» не вся у виді — ${s.card.top}…${s.card.bottom} px при межі ${s.card.limit} px`
+      );
+      await p.locator('#bv-card').evaluate((c) => c.scrollIntoView({ block: 'center' }));
+      await p.waitForTimeout(200);
+    }
     await p.screenshot({ path: join(dir, `${key}-${String(++n).padStart(2, '0')}-${state}.png`) });
     if (s.overflowX > 0) problems.push(`${key} ${state}: прокрутка вбік на ${s.overflowX} px`);
     // верх, недосяжний прокруткою (центрування зрізає вікно, вище за вид), — вада; прокрученим на відкритті — теж
@@ -104,6 +132,7 @@ for (const win of windows) {
       problems.push(`${key} ${state}: верх #${d.id} зрізано на ${-(d.top + d.scrollTop)} px — прокруткою не досягти`);
     if (d && d.scrollTop > 0 && !state.endsWith('-end'))
       problems.push(`${key} ${state}: #${d.id} відкрито прокрученим на ${d.scrollTop} px`);
+    if (s.card && s.card.over > 1) problems.push(`${key} ${state}: прокрутка в картці «${s.card.room}» на ${s.card.over} px`);
   };
 
   await p.goto(url);
@@ -130,6 +159,29 @@ for (const win of windows) {
   await snap('geo');
   // геосцена на дотику до 1100 px — вкладки смуги (ADR-0203); ширше — одна сторінка
   for (const tab of ['squad', 'base', 'log', 'map']) if (await clickIfVisible(p, '#geo-tab-' + tab)) await snap('geo-' + tab);
+  // картина бази: вкладка «Вузол» (уже знято як geo-base) чи перемикач «Місто · База» на панелі мапи
+  const tabbed = await clickIfVisible(p, '#geo-tab-base');
+  if (tabbed || (await clickIfVisible(p, '#geo-view-base'))) {
+    if (!tabbed) await snap('base');
+    for (const [place, state] of [
+      [0, 'base-lab'],
+      [1, 'base-forge'],
+    ] as const) {
+      await clickIfVisible(p, '#btn-tut-ok'); // картка навчання «Кузні» (tut-forge) на вузьких вікнах накриває місця
+      await p.locator('#bv-place-' + place).click();
+      await snap(state);
+      await clickIfVisible(p, '#bv-close');
+    }
+    const free = p.locator('#base-view .bv-place.empty').first();
+    if ((await free.count()) > 0) {
+      await clickIfVisible(p, '#btn-tut-ok');
+      await free.click();
+      await snap('base-free');
+      if (await clickIfVisible(p, '#bv-build-post:not([disabled])')) await snap('base-building');
+      await clickIfVisible(p, '#bv-close');
+    }
+    await clickIfVisible(p, '#geo-view-city');
+  } else problems.push(`${key}: ні вкладки «Вузол», ні перемикача «Місто · База» — знімків бази немає`);
   await p.locator('#btn-menu').click();
   await snap('menu');
   await p.locator('#btn-menu-close').click();
