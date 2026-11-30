@@ -1,0 +1,232 @@
+// @vitest-environment jsdom
+// src/ui/base-view.test.ts — п25.3 (ADR-0209): картина бази, місця, картки, «Місто · База», вкладка «Вузол».
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import reportRaw from '../../scripts/assets/base-t257-report.json?raw';
+import { createParty, type Party } from '../core/save';
+import { BASE_PLACES, BUILD_KINDS, BUILD_TICKS, ROOMS, baseTick, buildPrice } from '../core/base';
+import {
+  BASE_BG_H,
+  BASE_BG_W,
+  BASE_DOCK_RECT,
+  BASE_PLACE_RECTS,
+  ROOM_CELLS,
+  buildLeftText,
+  createBaseView,
+  placeLabel,
+  roomEffectText,
+  roomTitle,
+  type BaseViewDeps,
+} from './base-view';
+
+const BODY =
+  '<section id="geo-panel"><div id="geo-head"></div><div id="geo-stage"><div id="geo-view"><button id="geo-view-city"></button>' +
+  '<button id="geo-view-base"></button></div><canvas id="geo"></canvas><div id="base-view" class="hidden"></div></div>' +
+  '<div id="ictx" class="hidden"></div></section>' +
+  '<section id="base-panel" class="hidden"><div id="base-slot"></div></section>';
+
+let party: Party;
+let stored: string | null;
+const q = <T extends HTMLElement = HTMLButtonElement>(sel: string): T => document.querySelector<T>(sel)!;
+
+function deps(over: Partial<BaseViewDeps> = {}): BaseViewDeps {
+  return {
+    getParty: () => party,
+    busy: () => false,
+    journal: vi.fn(),
+    renderAll: vi.fn(),
+    showFighters: vi.fn(),
+    showPanel: vi.fn(),
+    store: { read: () => stored, write: (v) => void (stored = v) },
+    ...over,
+  };
+}
+
+function view(over: Partial<BaseViewDeps> = {}): ReturnType<typeof createBaseView> {
+  const d = deps(over);
+  const v = createBaseView({ ...d, renderAll: vi.fn(() => v.render()) as () => void, ...over });
+  v.place(false);
+  return v;
+}
+
+beforeEach(() => {
+  document.body.innerHTML = BODY;
+  party = createParty(42);
+  party.econ.money = 1000;
+  stored = null;
+});
+
+describe('п25.3: геометрія — зі звіту конвертера', () => {
+  it('тло, 12 місць і док збігаються з scripts/assets/base-t257-report.json; клітинки атласа — 3 × 3 без повторів', () => {
+    const r = JSON.parse(reportRaw) as { bg: number[]; places: number[][]; dock: number[] };
+    expect([BASE_BG_W, BASE_BG_H]).toEqual(r.bg);
+    expect(BASE_PLACE_RECTS.map((p) => [...p])).toEqual(r.places);
+    expect([...BASE_DOCK_RECT]).toEqual(r.dock);
+    expect(BASE_PLACE_RECTS).toHaveLength(BASE_PLACES);
+    expect(new Set(Object.values(ROOM_CELLS)).size).toBe(9);
+    // місця — в межах тла, рядами поверхів зліва направо
+    for (const [x, y, w, h] of BASE_PLACE_RECTS) expect(x + w <= BASE_BG_W && y + h <= BASE_BG_H).toBe(true);
+    expect(BASE_PLACE_RECTS[1][0]).toBeGreaterThan(BASE_PLACE_RECTS[0][0]);
+    expect(BASE_PLACE_RECTS[4][1]).toBeGreaterThan(BASE_PLACE_RECTS[0][1]);
+  });
+});
+
+describe('п25.3: тексти карток (числа — з констант ядра)', () => {
+  it('назва з рівнем, ефект за рівнем, час будівництва годинами', () => {
+    expect(roomTitle('boiler', 2)).toBe('Котельня II');
+    expect(roomTitle('forge', 1)).toBe('Кузня');
+    expect(roomEffectText('boiler', 2)).toBe('«Кузня» −40 % часу замовлення; біля «Кузні» — ще −10 %');
+    expect(roomEffectText('alchemy', 2)).toContain('дві порції за раз');
+    expect(roomEffectText('infirmary', 1)).toBe('одужання −25 %; біля «Казарми» — ще −10 %');
+    expect(roomEffectText('barracks', 2)).toBe('найм −20 % (разом до −30 %), новобранець за рівень');
+    expect(roomEffectText('post', 2)).toBe('турель у штурмі вузла, 16 HP');
+    expect(roomEffectText('lab', 2)).toBe('+1 слот лабораторії (четвертий)');
+    expect(buildLeftText(BUILD_TICKS)).toBe('24 год');
+    expect(buildLeftText(37)).toBe('18,5 год');
+  });
+});
+
+describe('п25.3: картина — місця й картки', () => {
+  it('12 місць і док; «Лабораторія» і «Кузня» з першої доби, решта — «+»', () => {
+    view();
+    expect(document.querySelectorAll('#base-view .bv-place')).toHaveLength(12);
+    expect(q('#bv-place-0').getAttribute('aria-label')).toBe('Місце 1: Лабораторія I');
+    expect(q('#bv-place-1').getAttribute('aria-label')).toBe('Місце 2: Кузня');
+    expect(document.querySelectorAll('#base-view .bv-place.empty')).toHaveLength(10);
+    expect(q('#bv-dock')).not.toBeNull();
+  });
+
+  it('вільне місце: шість видів з ціною; «Збудувати» — оплата одразу, риштування з часом, ефект після доби', () => {
+    const v = view();
+    q('#bv-place-6').click();
+    const tiles = [...document.querySelectorAll<HTMLButtonElement>('#bv-card .bv-tile')];
+    expect(tiles.map((t) => t.id)).toEqual(BUILD_KINDS.map((k) => 'bv-build-' + k));
+    const price = buildPrice(party.base, party.research, 6, 'boiler', party.campaign.preset)!;
+    expect(q('#bv-build-boiler .bv-btn-t').textContent).toBe('Котельня — ' + price + ' кр.');
+    expect(q('#bv-build-boiler .bv-btn-s').textContent).toBe('«Кузня» −20 % часу');
+    q('#bv-build-boiler').click();
+    expect(party.econ.money).toBe(1000 - price);
+    expect(party.base.build).toMatchObject({ place: 6, kind: 'boiler', level: 1, ticksLeft: BUILD_TICKS });
+    expect(q('#bv-place-6').getAttribute('aria-label')).toBe('Місце 7: Будується: Котельня I · 24 год');
+    expect(q('#bv-card').textContent).toContain('Готове через 24 год');
+    // інше вільне місце — причина «одне за раз» одним рядком, плитки вимкнені
+    v.select(7);
+    expect(q('#bv-card .btn-why').textContent).toBe('Уже йде будівництво «Котельня» — одне за раз');
+    expect(q('#bv-build-post').disabled).toBe(true);
+    while (party.base.build !== null) baseTick(party.base, party.research, party.roster, party.campaign.preset);
+    v.select(6);
+    expect(q('#bv-place-6').getAttribute('aria-label')).toBe('Місце 7: Котельня I');
+    expect(q('#bv-upgrade .bv-btn-t').textContent).toBe('Покращити до II — ' + ROOMS.boiler.prices[1] + ' кр.');
+  });
+
+  it('кредитів бракує — плитка вимкнена, причина рядком над плитками; стан не змінюється', () => {
+    party.econ.money = 110;
+    view().select(3);
+    expect(q('#bv-build-alchemy').disabled).toBe(false); // 100 кр.
+    expect(q('#bv-build-boiler').disabled).toBe(true);
+    expect(q('#bv-build-boiler').title).toBe('Недостатньо кредитів (ціна ' + ROOMS.boiler.prices[0] + ')');
+    expect(q('#bv-card .btn-why').textContent).toBe('Недостатньо кредитів на частину приміщень (баланс 110)');
+    expect(party.base.build).toBeNull();
+  });
+
+  it('«Знести» — з підтвердженням, кредити не повертаються; «Скасувати» лишає приміщення', () => {
+    party.base.places[5] = { kind: 'post', level: 1 };
+    const v = view();
+    v.select(5);
+    q('#bv-demolish').click();
+    q('#bv-demolish-no').click();
+    expect(party.base.places[5]).not.toBeNull();
+    q('#bv-demolish').click();
+    q('#bv-demolish-yes').click();
+    expect(party.base.places[5]).toBeNull();
+    expect(party.econ.money).toBe(1000);
+    expect(party.research.log.at(-1)).toEqual({ type: 'demolish', kind: 'post', place: 5 });
+  });
+
+  it('«Лабораторія»: без «Знести», «Покращити» — з причиною ядра, кнопка веде до «Дослідження»', () => {
+    const showPanel = vi.fn();
+    view({ showPanel }).select(0);
+    expect(q('#bv-demolish')).toBeNull();
+    expect(q('#bv-upgrade').disabled).toBe(true);
+    expect(q('#bv-card .btn-why').textContent).toBe('«Лабораторія» II — четвертий слот: спершу протокол «Розширення лабораторії»');
+    q('#bv-open').click();
+    expect(showPanel).toHaveBeenCalledWith('lab');
+  });
+
+  it('док веде до «Перехоплювачів»; бій чи кінець гри — кнопки картки вимкнені', () => {
+    const showFighters = vi.fn();
+    view({ showFighters, busy: () => true }).select(4);
+    expect(q('#bv-build-boiler').disabled).toBe(true);
+    q('#bv-dock').click();
+    expect(showFighters).toHaveBeenCalledTimes(1);
+    expect(q('#bv-card').classList.contains('hidden')).toBe(true);
+  });
+
+  it('повторний тап по місцю і ✕ закривають картку; ширший стовпець — картка ліворуч', () => {
+    view();
+    q('#bv-place-3').click();
+    expect(q('#bv-card').classList.contains('left')).toBe(true);
+    q('#bv-place-3').click();
+    expect(q('#bv-card').classList.contains('hidden')).toBe(true);
+    q('#bv-place-1').click();
+    expect(q('#bv-card').classList.contains('left')).toBe(false);
+    q('#bv-close').click();
+    expect(q('#bv-card').classList.contains('hidden')).toBe(true);
+  });
+
+  it('підпис місця в будівництві покращення — новий рівень і години', () => {
+    party.base.places[6] = { kind: 'boiler', level: 1 };
+    party.base.build = { place: 6, kind: 'boiler', level: 2, ticksLeft: 3 };
+    expect(placeLabel(party.base, 6)).toBe('Будується: Котельня II · 1,5 год');
+  });
+});
+
+describe('п25.3: «Місто · База» і вкладка «Вузол»', () => {
+  it('десктоп: типово «Місто»; «База» ховає мапу і показує картину, вибір — у сховищі; повітряний бій — мапа', () => {
+    const v = view();
+    expect(v.mode()).toBe('city');
+    expect(q('#base-view').classList.contains('hidden')).toBe(true);
+    q('#geo-view-base').click();
+    expect(stored).toBe('base');
+    expect(q('#base-view').classList.contains('hidden')).toBe(false);
+    expect(q('#geo').classList.contains('bv-off')).toBe(true);
+    expect(q('#geo-view-base').getAttribute('aria-pressed')).toBe('true');
+    q('#ictx').classList.remove('hidden');
+    v.render();
+    expect(q('#geo').classList.contains('bv-off')).toBe(false);
+    expect(q('#base-view').classList.contains('hidden')).toBe(true);
+    q('#ictx').classList.add('hidden');
+    q('#geo-view-city').click();
+    expect(stored).toBe('city');
+    expect(q('#base-view').classList.contains('hidden')).toBe(true);
+  });
+
+  it('збережене «База» — з першого показу; смуга вкладок переносить картину в #base-slot і назад', () => {
+    stored = 'base';
+    const v = view();
+    expect(v.mode()).toBe('base');
+    v.place(true);
+    expect(q('#base-view').parentElement!.id).toBe('base-slot');
+    expect(q('#base-view').classList.contains('hidden')).toBe(false);
+    expect(q('#geo').classList.contains('bv-off')).toBe(false); // мапа — у своїй вкладці
+    v.place(false);
+    expect(q('#base-view').parentElement!.id).toBe('geo-stage');
+  });
+
+  it('недоступне сховище — «Місто» без помилки', () => {
+    const v = createBaseView(
+      deps({
+        store: {
+          read: () => {
+            throw new Error('x');
+          },
+          write: () => {
+            throw new Error('x');
+          },
+        },
+      })
+    );
+    v.place(false);
+    expect(v.mode()).toBe('city');
+    expect(() => v.setMode('base')).not.toThrow();
+  });
+});

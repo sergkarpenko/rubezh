@@ -692,18 +692,16 @@ test('сценарій приймання ADR-0030: партія → місія 
       const bottom = document.getElementById('research')!.closest('section')!.getBoundingClientRect().bottom;
       return [Math.round(heads[1] - heads[0]), Math.round(heads[2] - heads[1]), Math.round(bottom - heads[2])];
     });
-    // п22.7 (ADR-0189): блок «Модулі бази» під штатом і три кнопки найму — міряються окремо (гейт Т.100 — на решті)
-    const [modulesH, hireH] = await page.evaluate(() => [
-      Math.round(document.getElementById('base-modules')!.getBoundingClientRect().height),
-      Math.round(document.querySelector('#research .sci-hire')!.getBoundingClientRect().height),
-    ]);
+    // п22.7 (ADR-0189): три кнопки найму — міряються окремо (гейт Т.100 — на решті); блок «Модулі бази» (п22.7) /
+    // «Приміщення бази» (п25.2) прибрано на п25.3 (ADR-0209): будівництво — у картках картини бази
+    await expect(page.locator('#base-modules')).toHaveCount(0);
+    const hireH = await page.evaluate(() => Math.round(document.querySelector('#research .sci-hire')!.getBoundingClientRect().height));
     // аудит PR #553: до п22.7 одна кнопка найму входила в гейт Т.100 — віднімається лише приріст рядка найму
     const oneHire = await page.evaluate(() => Math.round(document.getElementById('btn-hire-scientist')!.getBoundingClientRect().height));
-    expect(modulesH, 'висота блоку «Модулі бази»').toBeLessThanOrEqual(380); // локально 339 px на новій партії
     expect(hireH, 'висота рядка найму техномантів').toBeLessThanOrEqual(160); // локально 138 px (три кнопки — у три рядки)
     expect(
-      researchH - keyH - weaponH - squadH - modulesH - (hireH - oneHire),
-      'висота панелі «Дослідження» без ключових протоколів, зброї, загону, модулів і найму'
+      researchH - keyH - weaponH - squadH - (hireH - oneHire),
+      'висота панелі «Дослідження» без ключових протоколів, зброї, загону і найму'
     ).toBeLessThanOrEqual(1150); // варіант Б без А — 1193
     expect(keyH, 'висота блоку ключових протоколів').toBeLessThanOrEqual(340);
     expect(weaponH, 'висота блоку зброї').toBeLessThanOrEqual(420); // локально 371 px на новій партії (з п22.4 — до блоку загону, 351)
@@ -2431,7 +2429,7 @@ async function openProbes(page: Page): Promise<void> {
 const GEO_TAB_PANELS: Readonly<Record<string, readonly string[]>> = {
   map: ['Геосцена', 'Сенсорна сітка', 'Перехоплювачі', 'Мета кампанії', 'Райони'], // без інцидентів панель схована
   squad: ['Фінанси', 'Ростер загону'],
-  base: ['Дослідження', 'Кузня'],
+  base: ['База', 'Дослідження', 'Кузня'], // п25.3 (ADR-0209): картина бази першою
   log: ['Журнал'],
 };
 async function expectGeoTabs(page: Page, label: string, tabbed: boolean): Promise<void> {
@@ -2580,6 +2578,17 @@ for (const win of TOUCH_WINDOWS) {
       await page.locator(`input[name="new-game-preset"][value="${PRESET}"]`).check();
       await page.locator('#btn-new-game-start').tap();
       await check('геосцена');
+      // п25.3 (ADR-0209): картина бази — вкладка «Вузол» (до 1100 px) чи перемикач «Місто · База»; місця, док і
+      // картка вільного місця — цілі 44 (iPad в альбомі — кадр поверхів, телефон — гортання вбік), без прокрутки вбік
+      const tabbedWin = win.width <= 1100;
+      await page.locator(tabbedWin ? '#geo-tab-base' : '#geo-view-base').tap();
+      await expect(page.locator('#base-view')).toBeVisible();
+      await page.locator('#bv-place-6').tap();
+      await expect(page.locator('#bv-card')).toContainText('Вільне місце');
+      await check('картина бази і картка вільного місця', '#base-view');
+      await page.locator('#bv-close').tap();
+      await expect(page.locator('#bv-card')).toBeHidden();
+      await page.locator(tabbedWin ? '#geo-tab-map' : '#geo-view-city').tap();
       await page.locator('#btn-menu').tap();
       await check('«Меню»', '#game-menu');
       await page.locator('#btn-menu-settings').tap();
@@ -2917,5 +2926,51 @@ test('п24.5: картки навчання з мишею — «Кузня» і 
   await expect(card).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(card).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+// п25.3 (ADR-0209; рішення власника Т.257): картина бази мишею на 1366 × 768 — «Місто · База» на панелі мапи, картка
+// вільного місця, будівництво за кредити (ціна — та сама, що списує ядро), риштування з часом, «До події» стає на
+// готовому приміщенні (і не раніше доби будівництва, якщо інших подій немає), «Котельня» на місці; вибір «База» —
+// у localStorage поза сейвом.
+test('п25.3: картина бази мишею — «Місто · База», будівництво, «До події» на готовому приміщенні', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./');
+  const helpClose = page.locator('#btn-help-close');
+  if (await helpClose.isVisible()) await helpClose.click();
+  await page.locator('#btn-start-new').click();
+  await page.locator('#new-game-more').evaluate((d) => ((d as HTMLDetailsElement).open = true));
+  await page.locator('#new-game-seed').fill(String(SEED));
+  await page.locator('#btn-new-game-start').click();
+  await page.evaluate(() => document.getElementById('tut-card')?.classList.add('hidden'));
+  const geoBox = await page.locator('#geo').boundingBox();
+  await expect(page.locator('#base-view')).toBeHidden();
+  await page.locator('#geo-view-base').click();
+  await expect(page.locator('#geo')).toBeHidden();
+  await expect(page.locator('#base-view')).toBeVisible();
+  // картина — на місці мапи: та сама ширина, висота ±8 px (тло 1376 × 768 проти мапи 768 × 432)
+  const picBox = (await page.locator('#base-view .bv-scroll').boundingBox())!;
+  expect(Math.abs(picBox.width - geoBox!.width), 'ширина картини бази проти мапи').toBeLessThanOrEqual(1);
+  expect(Math.abs(picBox.height - geoBox!.height), 'висота картини бази проти мапи').toBeLessThanOrEqual(8);
+  await expect(page.locator('#base-view .bv-place')).toHaveCount(12);
+  await expect(page.locator('#bv-place-0')).toHaveAttribute('aria-label', 'Місце 1: Лабораторія I');
+  const money = Number(await page.locator('#money').textContent());
+  await page.locator('#bv-place-6').click();
+  const tile = page.locator('#bv-build-boiler');
+  const price = Number(/— (\d+) кр\./.exec((await tile.locator('.bv-btn-t').textContent()) ?? '')![1]);
+  await tile.click();
+  await expect(page.locator('#money')).toHaveText(String(money - price));
+  await expect(page.locator('#bv-place-6')).toHaveAttribute('aria-label', 'Місце 7: Будується: Котельня I · 24 год');
+  await expect(page.locator('#bv-card')).toContainText('Готове через 24 год');
+  // «До події» до готовності: стає на подіях (зонд тощо) — тиснути, поки приміщення не готове
+  for (let i = 0; i < 12 && (await page.locator('#bv-place-6').getAttribute('aria-label'))!.includes('Будується'); i++)
+    await page.locator('#btn-event').click();
+  await expect(page.locator('#bv-place-6')).toHaveAttribute('aria-label', 'Місце 7: Котельня I');
+  await expect(page.locator('#log li').first()).toHaveText('⚑ Приміщення готове: «Котельня» I ✓');
+  await expect(page.locator('#clock')).toHaveText('Д2 00:00'); // рівно доба: будівництво почато о Д1 00:00
+  expect(await page.evaluate(() => localStorage.getItem('rubezh.settings.geo-view'))).toBe('base'); // поза сейвом
+  await page.locator('#geo-view-city').click();
+  await expect(page.locator('#geo')).toBeVisible();
   expect(errors).toEqual([]);
 });

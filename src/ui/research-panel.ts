@@ -44,23 +44,7 @@ import {
   type ProjectDef,
 } from '../core/research';
 import { BREW_IDS, BREW_LEVEL, FAST_BREW_LEVEL, WORKSHOP_CATALOG, orderItem, type ItemId } from '../core/workshop';
-import {
-  BOILER_TICKS_CUT,
-  MECHANIC_TICKS_CUT,
-  BUILD_TICKS,
-  MODULES,
-  MODULE_IDS,
-  alchemyLevel,
-  buildBlocker,
-  buildModule,
-  moduleBuilding,
-  moduleLevel,
-  moduleMaxLevel,
-  modulePlace,
-  modulePrice,
-  MODULE_KIND,
-  type ModuleId,
-} from '../core/base';
+import { MECHANIC_TICKS_CUT, alchemyLevel } from '../core/base';
 import { forgePrice, sciencePrice } from '../core/campaign';
 import type { Party } from '../core/save';
 import { plainProjectEffect } from './effects';
@@ -79,8 +63,7 @@ export function trophyCostText(def: ProjectDef): string {
   return trophyListText(def.trophies); // п22.7: спільний текст з казаном (і трофей «чемпіон»)
 }
 
-// п22.7 (ADR-0189): тексти спеціалізацій і модулів — числа з констант ядра (урок П9.1).
-const ROMAN = ['', 'I', 'II', 'III'];
+// п22.7 (ADR-0189): тексти спеціалізацій — числа з констант ядра (урок П9.1).
 const pct = (k: number): string => Math.round(k * 100) + ' %';
 
 export const SPEC_HINT: Record<ScientistSpec, string> = {
@@ -107,14 +90,6 @@ export function nextLevelText(s: Scientist): string {
   if (level >= MAX_SCIENTIST_LEVEL) return 'найвищий рівень';
   const k = LEVEL_THRESHOLDS[level] - s.done;
   return 'до рівня ' + (level + 1) + ' — ще ' + plural(k, 'протокол', 'протоколи', 'протоколів');
-}
-
-// Ефект модуля на рівні level (0 — ефект першого рівня, ще не куплений).
-export function moduleEffectText(id: ModuleId, level: number): string {
-  const l = Math.max(1, level);
-  if (id === 'stand') return '+1 слот лабораторії (четвертий)';
-  if (id === 'boiler') return '«Кузня» −' + pct(BOILER_TICKS_CUT * l) + ' часу замовлення';
-  return l >= 2 ? 'дві порції за раз' : 'алхімік варить витратники';
 }
 
 // Залежності від шару застосунку (main.ts): читання стану і дії панелі.
@@ -181,71 +156,6 @@ export function createResearchPanel(deps: ResearchPanelDeps): ResearchPanel {
   // п22.7 (ADR-0189): блок «Модулі бази» — рядок на модуль: назва з рівнем, ефект, кнопка.
   // п25.2 (ADR-0208): до карток приміщень п25.3–п25.4 — «Приміщення бази»: кнопка будує приміщення модуля
   // на його місці плану (buildModule ядра, доба, одне за раз); причина — з buildBlocker ядра.
-  function modulesBlock(party: Party, busy: boolean): HTMLElement {
-    const wrap = document.createElement('div');
-    wrap.className = 'sci-modules';
-    wrap.id = 'base-modules';
-    const head = document.createElement('div');
-    head.className = 'sci-row sci-mod-head'; // не sci-key-head: гейти e2e міряють блоки каталогу за ним
-    head.innerHTML = '<b>Приміщення бази</b> — будівництво за добу, одне за раз';
-    wrap.appendChild(head);
-    const plan = party.base;
-    for (const id of MODULE_IDS) {
-      const level = moduleLevel(plan, id);
-      const row = document.createElement('div');
-      row.className = 'sci-module';
-      const info = document.createElement('div');
-      const max = moduleMaxLevel(id);
-      info.innerHTML =
-        '<b>' +
-        MODULES[id].name +
-        (max > 1 && level > 0 ? ' ' + ROMAN[level] : '') +
-        '</b> · <span class="meta">' +
-        moduleEffectText(id, level) +
-        '</span>';
-      row.appendChild(info);
-      const b = document.createElement('button');
-      b.id = 'btn-module-' + id;
-      b.className = 'research wide';
-      if (level >= max) {
-        b.textContent = max > 1 ? 'Найвищий рівень' : 'Збудовано';
-        b.disabled = true;
-        b.title = 'Приміщення вже на найвищому рівні';
-        row.appendChild(b);
-        wrap.appendChild(row);
-        continue;
-      }
-      if (moduleBuilding(plan, id)) {
-        b.textContent = 'Будується — ' + ticksText(plan.build!.ticksLeft);
-        b.disabled = true;
-        b.title = 'Готове через ' + ticksText(plan.build!.ticksLeft) + ' (будівництво — ' + ticksText(BUILD_TICKS) + ')';
-        row.appendChild(b);
-        wrap.appendChild(row);
-        continue;
-      }
-      const place = modulePlace(plan, id);
-      const price = modulePrice(plan, party.research, id, party.campaign.preset);
-      const blocker =
-        place === undefined ? 'Немає вільного місця на плані бази' : buildBlocker(plan, party.research, place, MODULE_KIND[id]);
-      b.textContent = (level === 0 ? 'Збудувати' : 'Рівень ' + ROMAN[level + 1]) + (price !== undefined ? ' — ' + price + ' кр.' : '');
-      const why = blocker ?? (party.econ.money < price! ? 'Недостатньо кредитів (ціна ' + price + ')' : null);
-      b.disabled = busy || why !== null;
-      b.title = why ?? 'Збудувати за ' + ticksText(BUILD_TICKS) + ': ' + moduleEffectText(id, level + 1) + ' (−' + price + ')';
-      b.onclick = () => {
-        try {
-          buildModule(party.econ, party.research, plan, id, party.campaign.preset);
-        } catch (e) {
-          deps.journal('✗ ' + (e as Error).message, 'lose', 'base');
-        }
-        deps.renderAll();
-      };
-      row.appendChild(b);
-      setWhy(b, why);
-      wrap.appendChild(row);
-    }
-    return wrap;
-  }
-
   function renderResearchPanel(): void {
     const party = deps.getParty();
     deps.drainResearch();
@@ -379,8 +289,6 @@ export function createResearchPanel(deps: ResearchPanelDeps): ResearchPanel {
       }
       box.appendChild(staff);
     }
-
-    box.appendChild(modulesBlock(party, busy));
 
     // T.39: картка протоколу: рядок 1 — назва + плашка стану; рядок 2 — ефект
     // простими словами; далі — за станом (ціна/час/кнопка, смуга прогресу,

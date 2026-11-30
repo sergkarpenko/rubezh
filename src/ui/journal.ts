@@ -68,6 +68,7 @@ export function createJournal(deps: JournalDeps): Journal {
   let seenBattleLog = 0;
   let seenEconLog = 0;
   let seenResearchLog = 0; // П11.6: seen-трекінг подій науки
+  let seenRecruited = 0; // п25.3: новобранці «Казарм», про яких журнал уже написав (лічильник base.recruited)
   let seenWorkshopLog = 0; // П11.6: seen-трекінг подій цеху
 
   function journal(text: string, cls = '', cat: LogCat = 'geo'): void {
@@ -184,7 +185,15 @@ export function createJournal(deps: JournalDeps): Journal {
   function drainResearchLog(): void {
     const log = deps.researchLog();
     for (; seenResearchLog < log.length; seenResearchLog++) {
-      const msg = researchEventText(log[seenResearchLog]);
+      const e = log[seenResearchLog];
+      // п25.3 (рішення власника Т.257): готова «Казарма» з новобранцем — лічильник recruited плану бази виріс
+      // (ядро видає новобранця лише за рівень, якого ще не було; після «Знести» і будівництва знову — ні)
+      let recruit = false;
+      if (e.type === 'built' && e.kind === 'barracks' && deps.party().base.recruited > seenRecruited) {
+        seenRecruited += 1;
+        recruit = true;
+      }
+      const msg = researchEventText(e, recruit);
       if (msg) journal(msg.text, msg.cls, 'base');
     }
   }
@@ -208,6 +217,7 @@ export function createJournal(deps: JournalDeps): Journal {
     for (const e of p.geo.log) if (e.type === 'probe_detected') knownDetected.add(e.probeId);
     seenEconLog = p.econ.log.length;
     seenResearchLog = p.research.log.length; // П11.6
+    seenRecruited = p.base.recruited; // п25.3
     seenWorkshopLog = p.workshop.log.length; // П11.6
   }
 
@@ -431,7 +441,8 @@ export function economyEventText(e: EconomyEvent): { text: string; cls: string }
 // 'lose' (кредити й втрати), вербування/потік/завершення — 'win'.
 // П12.6 (ADR-0064): термінологія Розриву — техноманти, потік, протоколи;
 // назви протоколів — з каталогу ядра (ключі — не відображення).
-export function researchEventText(e: ResearchEvent): { text: string; cls: string } | null {
+// recruit — готова «Казарма» дала новобранця (рахує drainResearchLog за лічильником плану бази).
+export function researchEventText(e: ResearchEvent, recruit = false): { text: string; cls: string } | null {
   switch (e.type) {
     case 'hire':
       return { text: '⚑ Техноманта вербовано: ' + e.name, cls: 'win' };
@@ -461,7 +472,16 @@ export function researchEventText(e: ResearchEvent): { text: string; cls: string
     case 'build': // п25.2 (ADR-0208): будівництво приміщення почато; рівень — римською, як модулі
       return { text: '⚒ Будівництво: «' + ROOMS[e.kind].name + '»' + roomLevelText(e.kind, e.level) + ' — готове за добу', cls: '' };
     case 'built': // аудит PR #575: «Казарма» — і новобранець (якщо рівень новий, base.ts — лічильник recruited)
-      return { text: '⚑ Приміщення готове: «' + ROOMS[e.kind].name + '»' + roomLevelText(e.kind, e.level) + ' ✓', cls: 'win' };
+      return {
+        text:
+          '⚑ Приміщення готове: «' +
+          ROOMS[e.kind].name +
+          '»' +
+          roomLevelText(e.kind, e.level) +
+          ' ✓' +
+          (recruit ? ' — новобранець у ростері' : ''),
+        cls: 'win',
+      };
     case 'demolish':
       return { text: '⚒ Знесено: «' + ROOMS[e.kind].name + '»', cls: '' };
   }

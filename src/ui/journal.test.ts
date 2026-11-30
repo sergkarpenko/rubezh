@@ -11,6 +11,7 @@ import type { ResearchEvent } from '../core/research';
 import type { WorkshopEvent } from '../core/workshop';
 import { addFighter } from '../core/intercept';
 import { createParty } from '../core/save';
+import { baseTick, demolishRoom, startBuild } from '../core/base';
 import {
   battleEventText,
   createJournal,
@@ -630,6 +631,34 @@ describe('Journal: adopt/resetBattle', () => {
     const items = document.querySelectorAll('#log li');
     expect(items).toHaveLength(2);
     expect(items[1].textContent).toContain('приземлився');
+  });
+
+  it('п25.3 (рішення власника Т.257): готова «Казарма» з новобранцем — рядок про нього; знову збудована після «Знести» — ні', () => {
+    const p = createParty(42);
+    p.econ.money = 2000;
+    const j = createJournal(makeDeps({ party: () => p, researchLog: () => p.research.log }));
+    j.adopt(p);
+    const build = (): void => {
+      startBuild(p.econ, p.research, p.base, 4, 'barracks');
+      while (p.base.build !== null) baseTick(p.base, p.research, p.roster);
+      j.drainResearch();
+    };
+    build();
+    expect(document.querySelector('#log li')!.textContent).toBe('⚑ Приміщення готове: «Казарма» I ✓ — новобранець у ростері');
+    demolishRoom(p.base, p.research, 4);
+    build();
+    expect(document.querySelector('#log li')!.textContent).toBe('⚑ Приміщення готове: «Казарма» I ✓');
+    // нова партія через adopt — лічильник з її плану: новобранців, виданих до adopt, журнал не рахує
+    const q = createParty(7);
+    q.base.recruited = 1;
+    q.base.places[4] = { kind: 'barracks', level: 1 };
+    q.econ.money = 2000;
+    const j2 = createJournal(makeDeps({ party: () => q, researchLog: () => q.research.log }));
+    j2.adopt(q);
+    startBuild(q.econ, q.research, q.base, 4, 'barracks');
+    while (q.base.build !== null) baseTick(q.base, q.research, q.roster);
+    j2.drainResearch();
+    expect(document.querySelector('#log li')!.textContent).toBe('⚑ Приміщення готове: «Казарма» II ✓ — новобранець у ростері');
   });
 
   it('resetBattle: наступний бій (новий лог) дренується з початку', () => {

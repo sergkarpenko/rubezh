@@ -56,7 +56,7 @@ describe('п24.4: розмітка — панелі геосцени розпо�
     expect(untagged).toEqual(['battle-panel']); // у бою смуги немає
     expect(panelsOf('map')).toEqual(['Геосцена', 'Мета кампанії', 'Інциденти', 'Райони', 'Перехоплювачі', 'Сенсорна сітка']);
     expect(panelsOf('squad')).toEqual(['Фінанси', 'Ростер загону']);
-    expect(panelsOf('base')).toEqual(['Дослідження', 'Кузня']);
+    expect(panelsOf('base')).toEqual(['База', 'Дослідження', 'Кузня']); // п25.3: картина бази першою
     expect(panelsOf('log')).toEqual(['Журнал']);
     // кнопки дії «Наступного кроку» — у своїх вкладках
     expect($('probes').closest<HTMLElement>('[data-gt]')!.dataset.gt).toBe('map');

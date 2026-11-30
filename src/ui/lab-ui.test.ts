@@ -5,11 +5,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import htmlRaw from '../../index.html?raw';
 import { createParty, type Party } from '../core/save';
-import { HIRE_SCIENTIST_PRICE, LAB_EXTENSION_PROJECT, LEVEL_THRESHOLDS } from '../core/research';
-import { BUILD_TICKS, ROOMS, baseTick, moduleLevel, planFromModules } from '../core/base';
+import { HIRE_SCIENTIST_PRICE, LEVEL_THRESHOLDS } from '../core/research';
+import { planFromModules } from '../core/base';
 import { STIM_AP_BONUS, makeUnit, type GameState } from '../core/combat';
 import { missionSquad } from '../core/squad';
-import { createResearchPanel, moduleEffectText, nextLevelText, specEffectText, type ResearchPanelDeps } from './research-panel';
+import { createResearchPanel, nextLevelText, specEffectText, type ResearchPanelDeps } from './research-panel';
 import { brewBlockReason, createWorkshopPanel, trophyListText, type WorkshopPanelDeps } from './workshop-panel';
 import { loadoutHtml } from './loadout';
 import { squadCardLabel, squadCards, squadStripHtml } from './squad-strip';
@@ -85,43 +85,6 @@ describe('п22.7: «Дослідження» — найм і штат', () => {
     expect(specEffectText(sci('alchemist', 5))).toBe('варить «Стимулятор», «Щит», «Еліксир чемпіона», удвічі швидше');
     expect(nextLevelText(sci('researcher', 1))).toBe('до рівня 2 — ще 1 протокол');
     expect(nextLevelText(sci('researcher', 5))).toBe('найвищий рівень');
-  });
-});
-
-describe('п22.7 → п25.2: «Приміщення бази» (модулі — будівництво за добу)', () => {
-  beforeEach(() => {
-    document.body.innerHTML = '<div id="research"></div>';
-  });
-  const finish = (): void => {
-    while (party.base.build !== null) baseTick(party.base, party.research, party.roster, party.campaign.preset);
-  };
-
-  it('рядок на модуль; «Лабораторія» II — причина без «Розширення лабораторії»; будівництво — доба, потім рівень і наступна ціна', () => {
-    party.econ.money = 1000;
-    createResearchPanel(researchDeps()).render();
-    expect(btn('btn-module-stand').disabled).toBe(true);
-    expect(btn('btn-module-stand').title).toBe('«Лабораторія» II — четвертий слот: спершу протокол «Розширення лабораторії»');
-    expect(btn('btn-module-boiler').textContent).toBe('Збудувати — ' + ROOMS.boiler.prices[0] + ' кр.');
-    btn('btn-module-boiler').click();
-    expect(party.base.build).toMatchObject({ kind: 'boiler', level: 1, ticksLeft: BUILD_TICKS });
-    createResearchPanel(researchDeps()).render();
-    expect([btn('btn-module-boiler').textContent, btn('btn-module-boiler').disabled]).toEqual(['Будується — 48 тіків', true]);
-    expect(btn('btn-module-cauldron').title).toBe('Уже йде будівництво «Котельня» — одне за раз');
-    finish();
-    createResearchPanel(researchDeps()).render();
-    expect(moduleLevel(party.base, 'boiler')).toBe(1);
-    expect(btn('btn-module-boiler').textContent).toBe('Рівень II — ' + ROOMS.boiler.prices[1] + ' кр.');
-    expect(btn('btn-module-boiler').title).toContain('«Кузня» −40 % часу замовлення');
-    party.base = planFromModules({ boiler: 2 });
-    party.research.completed.push(LAB_EXTENSION_PROJECT);
-    createResearchPanel(researchDeps()).render();
-    expect([btn('btn-module-boiler').textContent, btn('btn-module-boiler').disabled]).toEqual(['Найвищий рівень', true]);
-    btn('btn-module-stand').click();
-    finish();
-    expect(party.research.slots).toBe(3); // +1 слот (протокол тут лише позначено завершеним, без свого +1)
-    createResearchPanel(researchDeps()).render();
-    expect(btn('btn-module-stand').textContent).toBe('Збудовано');
-    expect(moduleEffectText('cauldron', 2)).toBe('дві порції за раз');
   });
 });
 

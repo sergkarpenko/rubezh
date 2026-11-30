@@ -10,11 +10,11 @@ import type { Party } from '../core/save';
 // Найдовший прогін однієї кнопки: 1 доба = 48 тіків по 30 хв.
 export const MAX_RUN_TICKS = 48;
 
-// «event» — кнопка «До події» (усі вісім подій); «day» — «+1 доба» (зонди, штурм вузла — п18.5, новий інцидент — п23.6).
+// «event» — кнопка «До події» (усі дев'ять подій; п25.3 — і готове приміщення бази); «day» — «+1 доба» (зонди, штурм вузла — п18.5, новий інцидент — п23.6).
 export type RunMode = 'event' | 'day';
 
 export type StopEvent =
-  'probe_detected' | 'probe_landed' | 'project_completed' | 'produced' | 'recovered' | 'repair_done' | 'assault' | 'incident';
+  'probe_detected' | 'probe_landed' | 'project_completed' | 'produced' | 'recovered' | 'repair_done' | 'assault' | 'incident' | 'built';
 
 // п18.5 (ADR-0157; рішення власника «А. Два вікна + зупинка»): штурм вузла і програний штурм
 // (без боєготових бою немає — лише рядок журналу) зупиняють обидві кнопки.
@@ -52,7 +52,10 @@ export function stopEvents(party: Party, before: TickSnapshot): StopEvent[] {
     else if (e.type === 'base_assault' || e.type === 'assault_lost') out.push('assault');
     else if (e.type === 'incident_spawned') out.push('incident');
   }
-  if (party.research.log.slice(before.researchLog).some((e) => e.type === 'project_completed')) out.push('project_completed');
+  const sci = party.research.log.slice(before.researchLog);
+  if (sci.some((e) => e.type === 'project_completed')) out.push('project_completed');
+  // п25.3 (рішення власника Т.257 «Зупиняти + рядок «Казарми»»): готове приміщення бази — лише «До події», як виріб «Кузні»
+  if (sci.some((e) => e.type === 'built')) out.push('built');
   // п19.6 (рішення власника «А. Додати тут»): готовий перехоплювач — та сама зупинка «Кузні», що й предмет
   const forge = party.workshop.log.slice(before.workshopLog);
   if (forge.some((e) => e.type === 'produced' || e.type === 'interceptor_produced')) out.push('produced');

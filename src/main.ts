@@ -84,6 +84,7 @@ import { createSettings } from './ui/settings';
 // модуль src/ui/status-tabs.ts (панелі в DOM, персист поза сейвом).
 import { createStatusTabs, type StatusTabs } from './ui/status-tabs';
 import { createGeoTabs, type GeoTabs } from './ui/geo-tabs';
+import { createBaseView, type BaseView } from './ui/base-view';
 import { initPanelFrame } from './ui/panel-frame';
 import { decorateIcons, decorateTabButtons } from './ui/tab-icons';
 import { keepBattleInView } from './ui/battle-view';
@@ -332,6 +333,7 @@ function focusTopbarOpener(): void {
 // null до ініціалізації DOM (node-середовище тестів модулів).
 let statusTabs: StatusTabs | null = null;
 let geoTabs: GeoTabs | null = null; // п24.4 (ADR-0203): смуга вкладок геосцени на дотику
+let baseView: BaseView | null = null; // п25.3 (ADR-0209): картина бази «Місто · База» і вкладка «Вузол»
 let stepTarget: StepTarget | null = null; // Т.79: ціль рядка «Наступний крок» з останнього renderAll
 // пR.2 (ADR-0037): стан бою — явний об'єкт замість модульних let (мітигація
 // плану рефакторингу); ним спільно користуються модуль бою (src/ui/battle.ts)
@@ -765,6 +767,7 @@ function renderAll(): void {
   el('layout').classList.toggle('in-battle', ui.mission !== null);
   // п24.4 (ADR-0203): смуга вкладок геосцени — на дотику до 1100 px і не в бою (переносить і «Наступний крок»)
   geoTabs?.sync(ui.mission !== null);
+  baseView?.place(geoTabs?.on() ?? false); // п25.3: картина бази — на панелі мапи чи у вкладці «Вузол»
   // Т.43: одна порада за станом партії; у бою і після кінця гри рядок прихований
   const step = nextStep(party, { inBattle: ui.mission !== null, gameOver });
   stepTarget = step?.target ?? null; // Т.79: куди веде клік по рядку
@@ -1008,6 +1011,28 @@ if (typeof document !== 'undefined') {
   statusTabs = createStatusTabs();
   // п24.4 (ADR-0203): смуга вкладок геосцени на дотику — кнопки й медіазапит (src/ui/geo-tabs.ts)
   geoTabs = createGeoTabs();
+  // п25.3 (ADR-0209): картина бази; док — до «Перехоплювачів» (рішення власника Т.257), «Лабораторія» / «Кузня» —
+  // до своїх панелей колонки «Вузол» (до п25.4); тут лише зв'язування зі станом і журналом
+  baseView = createBaseView({
+    getParty: () => activeParty(),
+    busy: () => ui.mission !== null || gameOver,
+    journal,
+    renderAll,
+    showFighters: () => {
+      baseView?.setMode('city');
+      showStepTarget(
+        { tab: null, selector: '#fighter button' },
+        (id) => statusTabs?.set(id),
+        (t) => geoTabs?.reveal(t)
+      );
+    },
+    showPanel: (kind) =>
+      showStepTarget(
+        { tab: 'base', id: kind === 'lab' ? 'research' : 'workshop' },
+        (id) => statusTabs?.set(id),
+        (t) => geoTabs?.reveal(t)
+      ),
+  });
   // Т.79: клік по рядку «Наступний крок» показує кнопку дії (вкладка, прокрутка, підсвітка, фокус);
   // п24.4: у смузі вкладок — ще й вкладка смуги, де лежить кнопка
   el('next-step').onclick = () => {

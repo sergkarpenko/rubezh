@@ -1,0 +1,478 @@
+// src/ui/base-view.ts
+// п25.3 (ADR-0207 п. 15–17, ADR-0209): картина бази «Підземний вузол» — мальоване тло розрізу (assets/base-bg.webp)
+// і приміщення окремими картинками на місцях сітки 3 × 4 (атлас assets/base-rooms.webp; обидва — конвертер
+// scripts/assets/convert_base_t257.py). Тап по місцю відкриває коротку картку: вільне «+» — шість видів з ціною й
+// ефектом, приміщення — рівень, ефект, «Покращити» / «Знести», будівництво — скільки лишилось; док гравідирижабля
+// веде до панелі «Перехоплювачі» (рішення власника Т.257 «Як є, док веде до панелі»).
+// Де картина: десктоп і iPad в альбомі — перемикач «Місто · База» у куті сцени панелі мапи (#geo-stage); дотик до 1100 px —
+// вкладка смуги «Вузол» (панель #base-panel), на вікні до 599 px завширшки — поверхи на висоту з гортанням вбік
+// (рішення власника Т.257 «В. Гортання вбік»; CSS у index.html). Вибір «Місто / База» — localStorage поза сейвом.
+// Ядро не змінюється: будівництво і знос — startBuild / demolishRoom з src/core/base.ts (причини — buildBlocker).
+
+import {
+  BASE_PLACES,
+  BUILD_KINDS,
+  BOILER_NEAR_FORGE_CUT,
+  BOILER_TICKS_CUT,
+  ALCHEMY_NEAR_LAB_PCT,
+  BARRACKS_HIRE_CUT_PCT,
+  HIRE_CUT_CAP_PCT,
+  INFIRMARY_CUT_PCT,
+  INFIRMARY_NEAR_BARRACKS_PCT,
+  POST_TURRET_HP,
+  ROOMS,
+  buildBlocker,
+  buildPrice,
+  demolishRoom,
+  placeFloor,
+  roomMaxLevel,
+  startBuild,
+  type BasePlan,
+  type RoomKind,
+} from '../core/base';
+import type { Party } from '../core/save';
+import type { LogCat } from './journal';
+import { hoursText } from './text';
+import bgUrl from '../../assets/base-bg.webp';
+import roomsUrl from '../../assets/base-rooms.webp';
+
+// Геометрія тла — зі звіту конвертера (scripts/assets/base-t257-report.json; тест звіряє): px тла 1376 × 768.
+export const BASE_BG_W = 1376;
+export const BASE_BG_H = 768;
+// Місця: x, y, w, h — рахунок поверхами зліва (від шахти), як BasePlan.places.
+export const BASE_PLACE_RECTS: readonly (readonly [number, number, number, number])[] = [
+  [239, 369, 215, 99],
+  [474, 369, 214, 99],
+  [708, 369, 214, 99],
+  [942, 369, 214, 99],
+  [239, 486, 215, 100],
+  [474, 486, 214, 100],
+  [708, 486, 214, 100],
+  [942, 486, 214, 100],
+  [239, 604, 215, 98],
+  [474, 604, 214, 98],
+  [708, 604, 214, 98],
+  [942, 604, 214, 98],
+];
+export const BASE_DOCK_RECT = [940, 70, 340, 280] as const; // гравідирижабль біля шпиля
+// Клітинка атласа 3 × 3 за видом; 8 — риштування (місце в будівництві).
+export const ROOM_CELLS: Record<RoomKind | 'scaffold', number> = {
+  lab: 0,
+  forge: 1,
+  boiler: 2,
+  alchemy: 3,
+  infirmary: 4,
+  barracks: 5,
+  sensor: 6,
+  post: 7,
+  scaffold: 8,
+};
+
+export const GEO_VIEW_KEY = 'rubezh.settings.geo-view';
+export type GeoView = 'city' | 'base';
+
+const ROMAN = ['', 'I', 'II', 'III'];
+const pct = (k: number): string => Math.round(k * 100) + ' %';
+
+// Назва з рівнем: «Котельня II»; приміщення з одним рівнем («Кузня») — без числа.
+export function roomTitle(kind: RoomKind, level: number): string {
+  return ROOMS[kind].name + (roomMaxLevel(kind) > 1 ? ' ' + ROMAN[level] : '');
+}
+
+// Ефект одного приміщення виду kind на рівні level (числа — з констант ядра; тексти карток — питання п25.4).
+export function roomEffectText(kind: RoomKind, level: number): string {
+  const l = Math.max(1, level);
+  switch (kind) {
+    case 'lab':
+      return l >= 2 ? '+1 слот лабораторії (четвертий)' : 'протоколи техномантів';
+    case 'forge':
+      return 'вироби, зброя, перехоплювачі';
+    case 'boiler':
+      return '«Кузня» −' + pct(BOILER_TICKS_CUT * l) + ' часу замовлення; біля «Кузні» — ще −' + pct(BOILER_NEAR_FORGE_CUT);
+    case 'alchemy':
+      return (
+        (l >= 2 ? 'дві порції за раз' : 'алхімік варить витратники') +
+        '; біля «Лабораторії» — варіння −' +
+        (100 - ALCHEMY_NEAR_LAB_PCT) +
+        ' %'
+      );
+    case 'infirmary':
+      return 'одужання −' + INFIRMARY_CUT_PCT * l + ' %; біля «Казарми» — ще −' + (100 - INFIRMARY_NEAR_BARRACKS_PCT) + ' %';
+    case 'barracks':
+      return 'найм −' + BARRACKS_HIRE_CUT_PCT * l + ' % (разом до −' + HIRE_CUT_CAP_PCT + ' %), новобранець за рівень';
+    case 'sensor':
+      return 'радар бази +1 за рівень; на першому поверсі — ще +1';
+    case 'post':
+      return 'турель у штурмі вузла, ' + POST_TURRET_HP[l - 1] + ' HP';
+  }
+}
+
+// Ефект у плитці вибору на вільному місці — коротко, щоб картка поверх картини (iPad в альбомі: картина 514 × 287 px)
+// вміщалась без прокрутки (ADR-0207 п. 16); повний текст — у картці збудованого приміщення.
+export const TILE_EFFECT: Record<RoomKind, string> = {
+  lab: 'протоколи',
+  forge: 'вироби',
+  boiler: '«Кузня» −' + pct(BOILER_TICKS_CUT) + ' часу',
+  alchemy: 'варить витратники',
+  infirmary: 'одужання −' + INFIRMARY_CUT_PCT + ' %',
+  barracks: 'найм −' + BARRACKS_HIRE_CUT_PCT + ' %, новобранець',
+  sensor: 'радар бази +1',
+  post: 'турель у штурмі',
+};
+
+// Скільки лишилось будувати: «18 год» (тік — 30 хв).
+export function buildLeftText(ticksLeft: number): string {
+  return hoursText(ticksLeft / 2);
+}
+
+export interface BaseViewDeps {
+  getParty(): Party;
+  busy(): boolean; // бій чи кінець гри — кнопки картки вимкнені
+  journal(text: string, cls?: string, cat?: LogCat): void;
+  renderAll(): void;
+  showFighters(): void; // док: до панелі «Перехоплювачі» (рішення власника Т.257)
+  showPanel(kind: 'lab' | 'forge'): void; // «Лабораторія» / «Кузня» — до панелей «Дослідження» / «Кузня» (до п25.4)
+  store?: { read(): string | null; write(v: string): void };
+}
+
+export interface BaseView {
+  render(): void;
+  mode(): GeoView;
+  setMode(m: GeoView): void;
+  place(tabbed: boolean): void; // картина — на панелі мапи (десктоп) чи у вкладці «Вузол» (дотик до 1100 px)
+  select(place: number | 'dock' | null): void;
+}
+
+const browserStore = {
+  read: () => localStorage.getItem(GEO_VIEW_KEY),
+  write: (v: string) => localStorage.setItem(GEO_VIEW_KEY, v),
+};
+
+const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
+function rectStyle([x, y, w, h]: readonly number[]): string {
+  const p = (v: number, of: number): string => +((v / of) * 100).toFixed(3) + '%';
+  return 'left:' + p(x, BASE_BG_W) + ';top:' + p(y, BASE_BG_H) + ';width:' + p(w, BASE_BG_W) + ';height:' + p(h, BASE_BG_H);
+}
+
+function spriteStyle(cell: number): string {
+  return 'background-position:' + (cell % 3) * 50 + '% ' + Math.floor(cell / 3) * 50 + '%';
+}
+
+// Підпис місця (і aria-label): «Котельня I», «Будується: Лазарет I · 18 год», «Вільне місце».
+export function placeLabel(plan: BasePlan, place: number): string {
+  const b = plan.build;
+  if (b !== null && b.place === place) return 'Будується: ' + roomTitle(b.kind, b.level) + ' · ' + buildLeftText(b.ticksLeft);
+  const r = plan.places[place];
+  return r === null ? 'Вільне місце' : roomTitle(r.kind, r.level);
+}
+
+function placesHtml(plan: BasePlan, selected: number | 'dock' | null): string {
+  let html = '';
+  for (let p = 0; p < BASE_PLACES; p++) {
+    const b = plan.build !== null && plan.build.place === p ? plan.build : null;
+    const r = plan.places[p];
+    const label = placeLabel(plan, p);
+    const sel = selected === p ? ' sel' : '';
+    const sprite = b !== null ? ROOM_CELLS.scaffold : r !== null ? ROOM_CELLS[r.kind] : -1;
+    html +=
+      '<button type="button" class="bv-place' +
+      (sprite < 0 ? ' empty' : '') +
+      sel +
+      '" id="bv-place-' +
+      p +
+      '" data-place="' +
+      p +
+      '" aria-label="Місце ' +
+      (p + 1) +
+      ': ' +
+      esc(label) +
+      '" style="' +
+      rectStyle(BASE_PLACE_RECTS[p]) +
+      '">' +
+      (sprite >= 0
+        ? '<span class="bv-room" style="' + spriteStyle(sprite) + '"></span>'
+        : '<span class="bv-plus" aria-hidden="true">+</span>') +
+      (sprite >= 0
+        ? '<span class="bv-name">' + esc(b !== null ? roomTitle(b.kind, b.level) + ' · ' + buildLeftText(b.ticksLeft) : label) + '</span>'
+        : '') +
+      '</button>';
+  }
+  html +=
+    '<button type="button" class="bv-dock' +
+    (selected === 'dock' ? ' sel' : '') +
+    '" id="bv-dock" aria-label="Док: перехоплювачі" style="' +
+    rectStyle(BASE_DOCK_RECT) +
+    '"><span class="bv-name">Док · перехоплювачі</span></button>';
+  return html;
+}
+
+interface CardButton {
+  id: string;
+  text: string;
+  why: string | null;
+  cls?: string;
+  sub?: string;
+}
+
+// whyRow — рядок причини під кнопкою (у плитках вільного місця — один спільний рядок над ними)
+function buttonHtml(b: CardButton, busy: boolean, whyRow = true): string {
+  const off = busy || b.why !== null;
+  return (
+    '<button type="button" id="' +
+    b.id +
+    '" class="' +
+    (b.cls ?? '') +
+    '"' +
+    (off ? ' disabled' : '') +
+    (b.why !== null ? ' title="' + esc(b.why) + '"' : '') +
+    '><span class="bv-btn-t">' +
+    esc(b.text) +
+    '</span>' +
+    (b.sub !== undefined ? '<span class="bv-btn-s">' + esc(b.sub) + '</span>' : '') +
+    '</button>' +
+    (whyRow && b.why !== null && !busy ? '<div class="btn-why">' + esc(b.why) + '</div>' : '')
+  );
+}
+
+// Картка місця (HTML): заголовок, рядок ефекту чи стану, кнопки. confirm — «Знести» чекає підтвердження.
+export function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean): string {
+  const plan = party.base;
+  const money = party.econ.money;
+  const preset = party.campaign.preset;
+  const floor = placeFloor(place) + 1;
+  const head = (t: string): string =>
+    '<div class="bv-card-head"><b>' +
+    esc(t) +
+    '</b><span class="meta">місце ' +
+    (place + 1) +
+    ' · поверх ' +
+    floor +
+    '</span><button type="button" class="bv-close" id="bv-close" aria-label="Закрити картку">✕</button></div>';
+  const b = plan.build;
+  if (b !== null && b.place === place) {
+    return (
+      head('Будується: ' + roomTitle(b.kind, b.level)) +
+      '<div class="meta">Готове через ' +
+      buildLeftText(b.ticksLeft) +
+      ' (будівництво — доба). ' +
+      esc(roomEffectText(b.kind, b.level)) +
+      '</div>'
+    );
+  }
+  const room = plan.places[place];
+  if (room === null) {
+    let poor = false;
+    const tiles = BUILD_KINDS.map((kind) => {
+      const price = buildPrice(plan, party.research, place, kind, preset);
+      const why =
+        buildBlocker(plan, party.research, place, kind) ??
+        (price !== undefined && money < price ? 'Недостатньо кредитів (ціна ' + price + ')' : null);
+      if (price !== undefined && money < price) poor = true;
+      return buttonHtml(
+        {
+          id: 'bv-build-' + kind,
+          text: ROOMS[kind].name + ' — ' + (price ?? '—') + ' кр.',
+          sub: TILE_EFFECT[kind],
+          why,
+          cls: 'bv-tile',
+        },
+        busy,
+        false
+      );
+    }).join('');
+    // причина — один рядок над плитками (на дотику title не видно, ui.md «Т.100»)
+    const why =
+      plan.build !== null
+        ? buildBlocker(plan, party.research, place, BUILD_KINDS[0])!
+        : poor
+          ? 'Недостатньо кредитів на частину приміщень (баланс ' + money + ')'
+          : null;
+    return (
+      head('Вільне місце') +
+      '<div class="meta">Будівництво — доба, одне за раз; кредити — одразу.</div>' +
+      (why !== null && !busy ? '<div class="btn-why">' + esc(why) + '</div>' : '') +
+      '<div class="bv-tiles">' +
+      tiles +
+      '</div>'
+    );
+  }
+  const max = roomMaxLevel(room.kind);
+  let html =
+    head(roomTitle(room.kind, room.level)) +
+    '<div class="meta">' +
+    esc(roomEffectText(room.kind, room.level)) +
+    '</div><div class="bv-actions">';
+  if (room.level < max) {
+    const price = buildPrice(plan, party.research, place, room.kind, preset);
+    const why =
+      buildBlocker(plan, party.research, place, room.kind) ??
+      (price !== undefined && money < price ? 'Недостатньо кредитів (ціна ' + price + ')' : null);
+    html += buttonHtml(
+      {
+        id: 'bv-upgrade',
+        text: 'Покращити до ' + ROMAN[room.level + 1] + (price !== undefined ? ' — ' + price + ' кр.' : ''),
+        sub: roomEffectText(room.kind, room.level + 1),
+        why,
+        cls: 'research',
+      },
+      busy
+    );
+  }
+  if (room.kind === 'lab' || room.kind === 'forge') {
+    html += buttonHtml({ id: 'bv-open', text: room.kind === 'lab' ? 'До «Дослідження»' : 'До «Кузні»', why: null }, false);
+  } else {
+    html += confirm
+      ? buttonHtml({ id: 'bv-demolish-yes', text: 'Знести без повернення кредитів', why: null, cls: 'danger' }, busy) +
+        buttonHtml({ id: 'bv-demolish-no', text: 'Скасувати', why: null }, false)
+      : buttonHtml({ id: 'bv-demolish', text: 'Знести', why: null }, busy);
+  }
+  return html + '</div>';
+}
+
+export function createBaseView(deps: BaseViewDeps): BaseView {
+  const store = deps.store ?? browserStore;
+  const view = document.getElementById('base-view')!;
+  view.style.setProperty('--bv-bg', 'url("' + bgUrl + '")');
+  view.style.setProperty('--bv-rooms', 'url("' + roomsUrl + '")');
+  view.innerHTML = '<div class="bv-scroll"><div class="bv-pic"></div></div><div class="bv-card hidden" id="bv-card" role="group"></div>';
+  const scroll = view.querySelector<HTMLElement>('.bv-scroll')!;
+  const pic = view.querySelector<HTMLElement>('.bv-pic')!;
+  const card = view.querySelector<HTMLElement>('#bv-card')!;
+  let current: GeoView = 'city';
+  try {
+    current = store.read() === 'base' ? 'base' : 'city';
+  } catch {
+    /* тихо: недоступне сховище — «Місто» */
+  }
+  let selected: number | 'dock' | null = null;
+  let confirm = false;
+  let tabbed = false;
+  let lastPic = '';
+  let lastCard = '';
+  let scrolled = false;
+
+  // Делегування на незмінних контейнерах: картка й місця перебудовуються лише за зміни рядка (урок Т.130).
+  pic.addEventListener('click', (ev) => {
+    const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('button');
+    if (btn === null) return;
+    if (btn.id === 'bv-dock') {
+      select(null);
+      deps.showFighters();
+      return;
+    }
+    const p = Number(btn.dataset.place);
+    select(selected === p ? null : p);
+  });
+  card.addEventListener('click', (ev) => {
+    const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('button');
+    if (btn === null || btn.disabled || typeof selected !== 'number') return;
+    const party = deps.getParty();
+    const place = selected;
+    const act = (f: () => void): void => {
+      try {
+        f();
+      } catch (e) {
+        deps.journal('✗ ' + (e as Error).message, 'lose', 'base');
+      }
+      deps.renderAll();
+    };
+    if (btn.id === 'bv-close') select(null);
+    else if (btn.id.startsWith('bv-build-'))
+      act(() => startBuild(party.econ, party.research, party.base, place, btn.id.slice(9) as RoomKind, party.campaign.preset));
+    else if (btn.id === 'bv-upgrade')
+      act(() => startBuild(party.econ, party.research, party.base, place, party.base.places[place]!.kind, party.campaign.preset));
+    else if (btn.id === 'bv-demolish') {
+      confirm = true;
+      render();
+    } else if (btn.id === 'bv-demolish-no') {
+      confirm = false;
+      render();
+    } else if (btn.id === 'bv-demolish-yes') {
+      confirm = false;
+      act(() => demolishRoom(party.base, party.research, place));
+    } else if (btn.id === 'bv-open') deps.showPanel(party.base.places[place]!.kind === 'lab' ? 'lab' : 'forge');
+  });
+
+  // гортання вбік є лише у вузькому кадрі (overflow-x: auto, index.html); кадр iPad в альбомі ширший за вид, але
+  // без гортання (overflow: hidden) — його не зсуваємо
+  const pans = (): boolean => scroll.scrollWidth > scroll.clientWidth && getComputedStyle(scroll).overflowX === 'auto';
+
+  function select(p: number | 'dock' | null): void {
+    selected = p;
+    confirm = false;
+    render();
+    if (typeof p !== 'number') return;
+    // гортання вбік: обране місце — у видимій частині картини; картка під картиною — у полі зору
+    const r = BASE_PLACE_RECTS[p];
+    const k = pic.offsetWidth / BASE_BG_W;
+    if (pans() && k > 0) {
+      const x0 = r[0] * k;
+      const x1 = (r[0] + r[2]) * k;
+      if (x0 < scroll.scrollLeft) scroll.scrollLeft = Math.floor(x0 - 8);
+      else if (x1 > scroll.scrollLeft + scroll.clientWidth) scroll.scrollLeft = Math.ceil(x1 + 8 - scroll.clientWidth);
+    }
+    if (tabbed) card.scrollIntoView?.({ block: 'nearest' });
+  }
+
+  function render(): void {
+    const party = deps.getParty();
+    // повітряний бій іде на мапі (#ictx) — картину бази на панелі мапи тоді не показуємо
+    const air = document.getElementById('ictx')?.classList.contains('hidden') === false;
+    const onMap = !tabbed && current === 'base' && !air;
+    view.classList.toggle('hidden', !tabbed && !onMap);
+    document.getElementById('geo')?.classList.toggle('bv-off', onMap);
+    document.getElementById('geo-stage')?.classList.toggle('bv-on', onMap);
+    for (const m of ['city', 'base'] as const) {
+      const b = document.getElementById('geo-view-' + m);
+      b?.classList.toggle('active', current === m);
+      b?.setAttribute('aria-pressed', String(current === m));
+    }
+    const ph = placesHtml(party.base, selected);
+    if (ph !== lastPic) {
+      pic.innerHTML = ph;
+      lastPic = ph;
+    }
+    const ch = typeof selected === 'number' ? cardHtml(party, selected, deps.busy(), confirm) : '';
+    if (ch !== lastCard) {
+      card.innerHTML = ch;
+      lastCard = ch;
+    }
+    card.classList.toggle('hidden', ch === '');
+    // картка поверх картини (десктоп) — з боку, протилежного місцю
+    card.classList.toggle('left', typeof selected === 'number' && selected % 4 >= 2);
+    // гортання вбік (вузьке вікно): на відкритті — від шахти, без скелі ліворуч
+    if (!scrolled && selected === null && pans()) {
+      scroll.scrollLeft = Math.round((scroll.scrollWidth * 140) / BASE_BG_W);
+      scrolled = true;
+    }
+  }
+
+  function setMode(m: GeoView): void {
+    current = m;
+    try {
+      store.write(m);
+    } catch {
+      /* тихо */
+    }
+    if (m === 'city') selected = null;
+    render();
+  }
+
+  function place(t: boolean): void {
+    tabbed = t;
+    const home = t ? document.getElementById('base-slot') : document.getElementById('geo-stage');
+    if (home !== null && view.parentElement !== home) {
+      home.appendChild(view);
+      scrolled = false;
+    }
+    render();
+  }
+
+  for (const m of ['city', 'base'] as const) {
+    const b = document.getElementById('geo-view-' + m);
+    if (b) b.onclick = () => setMode(m);
+  }
+
+  return { render, mode: () => current, setMode, place, select };
+}
