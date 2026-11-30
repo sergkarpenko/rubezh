@@ -660,9 +660,11 @@ describeScenario('критичний флоу економіки: найм → �
   // (скан 1–60): місія на 22-му тіку, рекрут «Шрам» гине, Іван поранений 8/10 → лікарня 4 тіки.
   // п20.3 (ADR-0167): ШІ ворогів і бот з укриттям — на сіді 42 авто-бій інший; сід 7 (скан 1–40): місія на 10-му
   // тіку, рекрут «Шрам» гине, Іван поранений → лікарня 16 тіків; одужання — знову о 13:00 першої доби.
+  // п26.2 (ADR-0214): новий ШІ ворога — на сіді 7 Тарас поранений, рекрут «Крук» гине; сід 5 (скан 1–12): перемога без
+  // втрат, Іван поранений → лікарня 6 тіків.
 
   step('скидання партії: баланс 300, ростер 6', () => {
-    startParty('7');
+    startParty('5');
     expect($('money').textContent).toBe('300');
     expect($('roster').textContent).toContain('6 оперативників (6 боєготових)');
   });
@@ -694,7 +696,7 @@ describeScenario('критичний флоу економіки: найм → �
     await runAutoBattle();
     expect($('bresult').textContent).toContain('ЗАЧИЩЕНО');
     expect($('bresult').textContent).toContain('поранених: 1');
-    expect($('log').textContent).toContain('Іван поранений — лікарня: 14 тіків');
+    expect($('log').textContent).toContain('Іван поранений — лікарня: 6 тіків');
     expect($('log').textContent).toContain('Премія за місію (розвідник): +110');
     expect($('money').textContent).toBe('330'); // 300 − 80 найм (п23.2) + 110 премія (П8.6)
   });
@@ -703,30 +705,31 @@ describeScenario('критичний флоу економіки: найм → �
     closeBattle();
     expect($('battle-panel').classList.contains('hidden')).toBe(true);
     expect($('roster').textContent).toContain('7 оперативників (6 боєготових)');
-    expect($('roster').textContent).toContain('лікарня: 14 тіків');
-    expect($('roster').textContent).toContain('HP 3/10'); // п23.3 (сід 7): Іван — «Рекрут» (до п23.3 — «Боєць», 3/11)
+    expect($('roster').textContent).toContain('лікарня: 6 тіків');
+    expect($('roster').textContent).toContain('HP 8/11'); // п26.2 (сід 5): Іван — «Боєць»; п23.3 (сід 7) — «Рекрут», 3/10
     expect(btn('btn-tick').disabled).toBe(false);
   });
 
-  step('одужання: 14 тіків — поранений знову боєготовий, баланс і годинник цілі', () => {
-    for (let i = 0; i < 14; i++) btn('btn-tick').click();
+  step('одужання: 6 тіків — поранений знову боєготовий, баланс і годинник цілі', () => {
+    for (let i = 0; i < 6; i++) btn('btn-tick').click();
     expect($('roster').textContent).not.toContain('лікарня');
-    expect($('roster').textContent).toContain('HP 10/10');
+    expect($('roster').textContent).toContain('HP 11/11');
     expect($('roster').textContent).toContain('7 оперативників (7 боєготових)');
     expect($('money').textContent).toBe('330'); // доти не було — доба не завершена
-    expect($('clock').textContent).toBe('Д1 12:00'); // 10 + 14 тіків по 30 хв (п20.3: 10 + 16; п20.2: 22 + 4)
+    expect($('clock').textContent).toBe('Д1 10:30'); // п26.2 (сід 5): 15 + 6 тіків по 30 хв (п20.3: 10 + 16; п20.2: 22 + 4)
   });
 
   // п19.2 (ADR-0159 п. 11–12): невиявлений зонд відлетів у добу 1 — довіра регіону −15, дотація 75 × 385 / 400 ≈ 72.
   // п20.2 (сід 42): виявлений зонд відлетів без бою — «Промзона» −30, дотація 75 × 370 / 400 ≈ 69
   // п20.3 (сід 7): у добу 1 жоден зонд не відлітає без бою — довіра 400 з 400, дотація повна 75
-  step('дотація: завершення доби 1 — +75 у журналі і балансі (довіра 400 з 400)', () => {
-    for (let i = 0; i < 24; i++) btn('btn-tick').click(); // 48 тіків усього (п23.3: 10 + 14 + 24)
+  // п26.2 (сід 5): виявлений зонд відлетів без бою — «Порт» −30, дотація 75 × 370 / 400 ≈ 69
+  step('дотація: завершення доби 1 — +69 у журналі і балансі (зонд відлетів без бою, довіра 370 з 400)', () => {
+    for (let i = 0; i < 27; i++) btn('btn-tick').click(); // 48 тіків усього (п26.2: 15 + 6 + 27; п23.3: 10 + 14 + 24)
     expect($('clock').textContent).toBe('Д2 00:00');
-    expect($('money').textContent).toBe('405'); // 330 + 75
-    expect($('log').textContent).toContain('Дотація за добу 1: +75');
-    expect($('log').textContent).not.toContain(': зонд відлетів без бою');
-    expect($('econ-rates').textContent).toContain('· дотація 75/добу'); // рядок ставок — з поточної Σ довір (аудит PR #521)
+    expect($('money').textContent).toBe('399'); // 330 + 69
+    expect($('log').textContent).toContain('Дотація за добу 1: +69');
+    expect($('log').textContent).toContain('Довіра «Порт» −30 → 70: зонд відлетів без бою');
+    expect($('econ-rates').textContent).toContain('· дотація 69/добу'); // рядок ставок — з поточної Σ довір (аудит PR #521)
   });
 });
 
@@ -857,21 +860,22 @@ describePage('панель збереження: 3 слоти, лише на г�
     // авто-бій цієї партії: перемога, один загиблий, Іван поранений 4/11 (сід 27; п16.2 — «Боєць»).
     // п20.2 (ADR-0166): на сіді 27 бій тепер без поранених — сід 42: Іван поранений 8/10, лікарня 4 тіки
     // п20.3 (ADR-0167): ШІ і бот з укриттям — сід 7, як у флоу економіки: Іван поранений 3/11, лікарня 16 тіків
-    startParty('7');
+    // п26.2 (ADR-0214): новий ШІ ворога — сід 5, як у флоу економіки: Іван поранений 8/11 («Боєць»), лікарня 6 тіків
+    startParty('5');
     for (let i = 0; i < 1500 && document.querySelector('button.mission') === null; i++) btn('btn-tick').click();
     (document.querySelector('button.mission') as HTMLButtonElement).click();
     deploy();
     await runAutoBattle();
     closeBattle();
     // п23.3 (ADR-0194): мапа — вид району посадки; Іван поранений 3/10 («Рекрут»), лікарня 14 тіків
-    expect($('roster').textContent).toContain('лікарня: 14 тіків');
+    expect($('roster').textContent).toContain('лікарня: 6 тіків');
     expect($('money').textContent).toBe('410'); // 300 + премія 110 (П8.6)
     btn('btn-save-3').click();
-    for (let i = 0; i < 14; i++) btn('btn-tick').click(); // одужання
+    for (let i = 0; i < 6; i++) btn('btn-tick').click(); // одужання
     expect($('roster').textContent).not.toContain('лікарня');
     btn('btn-load-3').click();
-    expect($('roster').textContent).toContain('лікарня: 14 тіків');
-    expect($('roster').textContent).toContain('HP 3/10');
+    expect($('roster').textContent).toContain('лікарня: 6 тіків');
+    expect($('roster').textContent).toContain('HP 8/11');
     expect($('money').textContent).toBe('410');
   });
 
@@ -3936,7 +3940,7 @@ describePage('п23.6: інцидент району — від появи до �
     const money = $('money').textContent;
     await runAutoBattle();
     expect($('bresult').textContent).toContain('ІНЦИДЕНТ ПРОВАЛЕНО ✗ — довіра району −15');
-    expect($('bresult').textContent).toMatch(/Демонів знищено1 з 3/);
+    expect($('bresult').textContent).toMatch(/Демонів знищено0 з 3/); // п26.2 (ШІ ворога, ADR-0214): 1 → 0
     closeBattle();
     expect($('incidents-panel').classList.contains('hidden')).toBe(true);
     expect(log()).toContain('Інцидент у «Порт» провалено ✗');

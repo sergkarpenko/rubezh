@@ -26,9 +26,18 @@
 // п20.3 (ADR-0167; EARS 5 Фази 20): у бою з `state.cover` демон, голем і око обирають клітинку
 // ходу з укриттям від видимих оперативників (`coverStep`, `coverRank` в ai-utils.ts), далі —
 // правила типу; гончак і патруль — без змін; без `cover` — байт-у-байт як до п20.3.
+//
+// п26.2 (ADR-0213 п. 9–12, ADR-0214; EARS 1–3 Фази 26) — лише в бою з `state.cover` (усі бої місій,
+// штурму й Брами): ворог не лізе під дозор видимих бійців (шлях поза зоною реакційного пострілу, немає —
+// чекає в укритті й сам стає в дозор, гончак — стоїть, не довше AI_WAIT_LIMIT своїх ходів поспіль, далі —
+// як до п26.2); демон і око обходять з флангу (клітинка, з якої ціль без укриття); поранений ворог без
+// вбивчого пострілу й без своїх поруч відступає в укриття поза оглядом бійців — раз за бій. Без дозорців,
+// без флангу й без поранених рішення ті самі, що до п26.2.
 
 import {
   OVERWATCH_AP_COST,
+  VISION_RANGE,
+  coverOf,
   distance,
   hasLineOfSight,
   moveUnit,
@@ -46,7 +55,10 @@ import {
   cheapestShotAp,
   coverRank,
   coverStep,
+  movedThisTurn,
   nearestEnemy,
+  overwatchZone,
+  pathAvoiding,
   pathToward,
   reachable,
   type Reach,
@@ -54,6 +66,12 @@ import {
 
 // Око тримається щонайменше на цій відстані (Чебишев) від найближчого видимого оперативника (ADR-0149 п. 6).
 export const EYE_KEEP_DISTANCE = 6;
+
+// п26.2 (ADR-0214): числа нового ШІ (кандидати ADR-0213 п. 9, п. 11; рішення власника — у ADR-0214).
+export const AI_WAIT_LIMIT = 2; // свої ходи поспіль без шляху поза дозором, далі — як до п26.2
+export const HOUND_DIVE_HP = 0.5; // гончак іде під дозор лише до цілі з HP ≤ частки maxHp
+export const RETREAT_HP = 0.5; // поранений — HP ≤ частки maxHp
+export const RETREAT_ALLY_RANGE = 3; // свій ворог ближче (Чебишев) — відступу немає, а відступ закінчено
 
 // Один крок ШІ прибульців. Викликати в циклі, поки не поверне false.
 // 5.1.5: patrol? — зона висадки гравця (загін у місії); без patrol — 3.5 без змін.
@@ -101,28 +119,200 @@ function watchStep(state: GameState, u: Unit): boolean {
   return false;
 }
 
-// Демон (і юніт без `kind`) — чинна поведінка 3.5 / 5.1.5 байт-у-байт.
+// --- п26.2 (ADR-0214): дозор, очікування, фланг, відступ ---
+
+// Зона дозору, яку ворог обходить цього кроку: лише в бою з укриттям і лише коли видно бійця в дозорі.
+function avoidZone(state: GameState, u: Unit, enemies: Unit[]): ((p: Vec2) => boolean) | null {
+  if (!state.cover) return null;
+  return overwatchZone(state, u, enemies);
+}
+
+// Чи ворог ще може чекати: рахує свої ходи поспіль, у які він чекав (перший виклик за хід — +1,
+// хід без очікування між ними — лічильник з 1). false — ліміт вичерпано: діє, як до п26.2.
+function mayWait(state: GameState, u: Unit): boolean {
+  const w = u.aiWait;
+  if (!w || w.turn !== state.turn) u.aiWait = { turn: state.turn, count: w && w.turn === state.turn - 1 ? w.count + 1 : 1 };
+  return (u.aiWait?.count ?? 0) <= AI_WAIT_LIMIT;
+}
+
+// Очікування демона, голема й ока (рішення власника «Укриття, потім дозор»): раз за півхід — у найближчу
+// досяжну клітинку поза зоною з кращим, ніж у клітинки юніта, укриттям (далі — кращий ранг), лишивши AP
+// на дозор; далі — дозор на місці.
+function waitStep(state: GameState, u: Unit, enemies: Unit[], zone: (p: Vec2) => boolean): boolean {
+  if (!movedThisTurn(state, u)) {
+    const here = coverRank(state, u, u.pos, enemies);
+    let best: Reach | null = null;
+    let bestKey: number[] = [];
+    for (const r of reachable(state, u.pos, u.ap - OVERWATCH_AP_COST, zone)) {
+      const rank = coverRank(state, u, r.pos, enemies);
+      if (rank <= here) continue;
+      const k = [-r.path.length, rank];
+      if (best === null || better(k, bestKey)) {
+        best = r;
+        bestKey = k;
+      }
+    }
+    if (best !== null) {
+      moveUnit(state, u.id, best.path);
+      return true;
+    }
+  }
+  return watchStep(state, u);
+}
+
+// Підхід до цілі в обхід зони дозору: мета — клітинка поза зоною (досяжна в обхід неї), з якої
+// можна вистрілити в ціль, далі — ближча до цілі, далі — коротший шлях; лише ближча до цілі, ніж
+// клітинка юніта. Шлях до мети, обрізаний до budget, — жадібний шлях `coverStep` з тією ж зоною.
+// keep — умова типу (око — не ближче за EYE_KEEP_DISTANCE). Підходу немає — null.
+function safeApproach(
+  state: GameState,
+  u: Unit,
+  target: Unit,
+  enemies: Unit[],
+  zone: (p: Vec2) => boolean,
+  budget: number,
+  keep?: (p: Vec2) => boolean
+): Vec2[] | null {
+  if (budget <= 0) return null;
+  const here = distance(u.pos, target.pos);
+  let best: Reach | null = null;
+  let bestKey: number[] = [];
+  for (const r of reachable(state, u.pos, state.map.width * state.map.height, zone)) {
+    const d = distance(r.pos, target.pos);
+    if (d >= here || (keep && !keep(r.pos))) continue;
+    const fire = d <= u.weapon.range && hasLineOfSight(state, r.pos, target.pos, u.side, u.pos) ? 1 : 0;
+    const k = [fire, -d, -r.path.length];
+    if (best === null || better(k, bestKey)) {
+      best = r;
+      bestKey = k;
+    }
+  }
+  if (best === null) return null;
+  return coverStep(state, u, target, enemies, best.path.slice(0, budget), budget, keep, zone);
+}
+
+// Фланг (ADR-0213 п. 10): досяжна з запасом AP на найдешевший постріл клітинка (в обхід зони дозору),
+// з якої ціль у дальності, на лінії вогню і без укриття; найкраща — з кращим власним укриттям, далі —
+// коротший шлях. Лише раз за півхід; ціль і так без укриття від клітинки юніта — null.
+function flankStep(
+  state: GameState,
+  u: Unit,
+  target: Unit,
+  enemies: Unit[],
+  zone: ((p: Vec2) => boolean) | null,
+  keep?: (p: Vec2) => boolean
+): Vec2[] | null {
+  if (!state.cover || movedThisTurn(state, u)) return null;
+  const exposed = (p: Vec2): boolean =>
+    distance(p, target.pos) <= u.weapon.range &&
+    hasLineOfSight(state, p, target.pos, u.side, u.pos) &&
+    coverOf(state.map, target.pos, p) === 'none';
+  if (exposed(u.pos)) return null;
+  let best: Reach | null = null;
+  let bestKey: number[] = [];
+  for (const r of reachable(state, u.pos, u.ap - cheapestShotAp(u.weapon), zone ?? undefined)) {
+    if ((keep && !keep(r.pos)) || !exposed(r.pos)) continue;
+    const k = [coverRank(state, u, r.pos, enemies), -r.path.length];
+    if (best === null || better(k, bestKey)) {
+      best = r;
+      bestKey = k;
+    }
+  }
+  return best === null ? null : best.path;
+}
+
+// Відступ пораненим (ADR-0213 п. 11): ворог, крім чемпіона й якоря, з HP ≤ RETREAT_HP·maxHp і без
+// своїх ближче за RETREAT_ALLY_RANGE — постріл, що може вбити видиму ціль, якщо є; інакше відхід на
+// досяжну клітинку поза оглядом видимих бійців (в обхід зони дозору; ключ — ранг укриття від видимих
+// бійців, далі — найдальша від найближчого бійця, далі — коротший шлях). Сховався — чекає (дозор, гончак —
+// стоїть) не довше AI_WAIT_LIMIT своїх ходів поспіль (хід відступу не рахується). Відступ — раз за бій
+// (рішення власника «Один відступ»): свій поруч, ліміт очікування, ворога знову видно бійцям у наступний
+// хід чи немає куди відійти — відступ закінчено. null — діє за правилами типу.
+function retreatStep(state: GameState, u: Unit, enemies: Unit[]): boolean | null {
+  if (!state.cover || u.champion || u.retreat === 'done') return null;
+  const end = (): null => {
+    if (u.retreat === 'on') u.retreat = 'done';
+    return null;
+  };
+  const allyNear = state.units.some(
+    (a) => a !== u && a.alive && a.side === u.side && !a.anchor && distance(a.pos, u.pos) <= RETREAT_ALLY_RANGE
+  );
+  if (allyNear) return end();
+  if (u.retreat !== 'on' && (enemies.length === 0 || u.hp > u.maxHp * RETREAT_HP)) return null;
+  for (const t of enemies) {
+    const mode = bestShootMode(state, u, t);
+    if (mode && t.hp <= u.weapon.damage[1] + (u.dmgBonus ?? 0) - (t.armor ?? 0)) {
+      resolveAttack(state, u.id, t.id, mode);
+      return true;
+    }
+  }
+  const seen = (p: Vec2): boolean =>
+    enemies.some((e) => distance(e.pos, p) <= VISION_RANGE && hasLineOfSight(state, e.pos, p, e.side, u.pos));
+  const hide = (): boolean => (u.kind === 'hound' ? false : watchStep(state, u));
+  if (u.retreat === 'on') {
+    if (movedThisTurn(state, u)) return hide(); // хід відступу в ліміт очікування не рахується
+    if (seen(u.pos)) return end(); // знайшли — друга схованка за бій не йде, б'ється, як звичайно
+    return mayWait(state, u) ? hide() : end();
+  }
+  if (movedThisTurn(state, u)) return null;
+  const zone = overwatchZone(state, u, enemies);
+  let best: Reach | null = null;
+  let bestKey: number[] = [];
+  for (const r of reachable(state, u.pos, u.ap, zone ?? undefined)) {
+    if (seen(r.pos)) continue;
+    const k = [coverRank(state, u, r.pos, enemies), minDistance(r.pos, enemies), -r.path.length];
+    if (best === null || better(k, bestKey)) {
+      best = r;
+      bestKey = k;
+    }
+  }
+  if (best === null) return end();
+  moveUnit(state, u.id, best.path);
+  u.retreat = 'on';
+  return true;
+}
+
+// Демон (і юніт без `kind`) — чинна поведінка 3.5 / 5.1.5; п26.2 — відступ, фланг, обхід дозору.
 function demonStep(state: GameState, u: Unit, enemies: Unit[], patrol?: Vec2[]): boolean {
+  const back = retreatStep(state, u, enemies);
+  if (back !== null) return back;
   if (enemies.length === 0) return patrolStep(state, u, patrol, true);
 
   // Найближчий видимий ворог (Чебишев).
   const target = nearestEnemy(u, enemies);
+  const zone = avoidZone(state, u, enemies);
 
-  // 1) постріл, якщо можливо.
+  // 1) п26.2 — фланг: досяжна клітинка, з якої ціль без укриття (і перед пострілом, і замість руху).
+  const fl = flankStep(state, u, target, enemies, zone);
+  if (fl) {
+    moveUnit(state, u.id, fl);
+    return true; // наступний aiStep стріляє з флангу
+  }
+
+  // 2) постріл, якщо можливо.
   const mode = bestShootMode(state, u, target);
   if (mode) {
     resolveAttack(state, u.id, target.id, mode);
     return true;
   }
 
-  // 2) рух у бік цілі; п20.3 — з укриттям (coverStep; без `cover` — жадібний шлях).
+  // 3) рух у бік цілі; п20.3 — з укриттям (coverStep; без `cover` — жадібний шлях);
+  // п26.2 — з дозорцями в обхід зони, немає — очікування (не довше AI_WAIT_LIMIT ходів).
+  if (zone && !movedThisTurn(state, u)) {
+    const safe = safeApproach(state, u, target, enemies, zone, u.ap);
+    if (safe) {
+      moveUnit(state, u.id, safe);
+      return true;
+    }
+    if (mayWait(state, u)) return waitStep(state, u, enemies, zone);
+  }
   const step = coverStep(state, u, target, enemies, pathToward(state, u, target), u.ap);
   if (step) {
     moveUnit(state, u.id, step);
     return true; // наступний aiStep спробує вистрілити з нової позиції
   }
 
-  // 3) ні руху, ні пострілу — дозор як останній варіант.
+  // 4) ні руху, ні пострілу — дозор як останній варіант.
   return watchStep(state, u);
 }
 
@@ -130,9 +320,29 @@ function demonStep(state: GameState, u: Unit, enemies: Unit[], patrol?: Vec2[]):
 // (далі — порядок юнітів); удар, якщо впритул; інакше рух до клітинки впритул
 // (8 сусідів — Чебишев 1) на всі AP; дійшов і лишилось ≥ 3 AP — наступний крок б'є.
 // Недосяжна ціль — наступна за тим самим порядком. Дозору не тримає.
+// п26.2: з дозорцями — до цілі в обхід зони дозору, під дозор — лише до цілі з HP ≤ HOUND_DIVE_HP·maxHp;
+// жодної такої цілі — стоїть (не довше AI_WAIT_LIMIT своїх ходів поспіль), далі — як до п26.2.
 function houndStep(state: GameState, u: Unit, enemies: Unit[], patrol?: Vec2[]): boolean {
+  const back = retreatStep(state, u, enemies);
+  if (back !== null) return back;
   if (enemies.length === 0) return patrolStep(state, u, patrol, false);
   const order = [...enemies].sort((a, b) => a.hp - b.hp || distance(u.pos, a.pos) - distance(u.pos, b.pos));
+  const zone = avoidZone(state, u, enemies);
+  if (zone) {
+    for (const t of order) {
+      const mode = bestShootMode(state, u, t);
+      if (mode) {
+        resolveAttack(state, u.id, t.id, mode);
+        return true;
+      }
+      if (distance(u.pos, t.pos) <= 1) return false;
+      const path = t.hp <= t.maxHp * HOUND_DIVE_HP ? pathAdjacent(state, u.pos, t.pos) : pathAvoiding(state, u, neighbors8(t.pos), zone);
+      if (path === null || path.length === 0) continue;
+      moveUnit(state, u.id, path.slice(0, u.ap));
+      return true;
+    }
+    if (!movedThisTurn(state, u) && mayWait(state, u)) return false;
+  }
   for (const t of order) {
     const mode = bestShootMode(state, u, t);
     if (mode) {
@@ -148,6 +358,13 @@ function houndStep(state: GameState, u: Unit, enemies: Unit[], patrol?: Vec2[]):
   return false;
 }
 
+// Вісім сусідніх клітинок (Чебишев 1) у порядку pathAdjacent.
+function neighbors8(pos: Vec2): Vec2[] {
+  const out: Vec2[] = [];
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx !== 0 || dy !== 0) out.push({ x: pos.x + dx, y: pos.y + dy });
+  return out;
+}
+
 // Найкоротший шлях до клітинки впритул (Чебишев 1) до pos; порядок сусідів фіксований.
 function pathAdjacent(state: GameState, from: Vec2, pos: Vec2): Vec2[] | null {
   let best: Vec2[] | null = null;
@@ -161,8 +378,11 @@ function pathAdjacent(state: GameState, from: Vec2, pos: Vec2): Vec2[] | null {
   return best;
 }
 
-// Голем (ADR-0149 п. 13): як демон, але рух лишає AP на найдешевший постріл.
+// Голем (ADR-0149 п. 13): як демон, але рух лишає AP на найдешевший постріл; п26.2 — відступ і обхід
+// дозору (флангу голем не шукає — рішення власника ADR-0213 п. 1).
 function golemStep(state: GameState, u: Unit, enemies: Unit[], patrol?: Vec2[]): boolean {
+  const back = retreatStep(state, u, enemies);
+  if (back !== null) return back;
   if (enemies.length === 0) return patrolStep(state, u, patrol, true);
   const target = nearestEnemy(u, enemies);
   const mode = bestShootMode(state, u, target);
@@ -171,6 +391,15 @@ function golemStep(state: GameState, u: Unit, enemies: Unit[], patrol?: Vec2[]):
     return true;
   }
   const budget = u.ap - cheapestShotAp(u.weapon);
+  const zone = avoidZone(state, u, enemies);
+  if (zone && !movedThisTurn(state, u)) {
+    const safe = safeApproach(state, u, target, enemies, zone, budget);
+    if (safe) {
+      moveUnit(state, u.id, safe);
+      return true;
+    }
+    if (mayWait(state, u)) return waitStep(state, u, enemies, zone);
+  }
   const step = coverStep(state, u, target, enemies, bestPathToNeighbors(state, u, [target.pos], budget), budget);
   if (step) {
     moveUnit(state, u.id, step);
@@ -194,19 +423,37 @@ function canShootFrom(state: GameState, u: Unit, pos: Vec2, enemies: Unit[]): bo
 // із запасом AP на прицільний постріл — відхід; інакше прицільний постріл (найближча
 // ціль, яку можна вразити); інакше рух на позицію пострілу (не ближче за EYE_KEEP_DISTANCE),
 // а якщо такої цього ходу немає — до цілі, зупиняючись перед EYE_KEEP_DISTANCE.
+// п26.2: відступ пораненим — перед відходом; з дозорцями — відхід, позиція пострілу й підхід в обхід
+// зони дозору, немає — очікування (`waitStep`), після ліміту — як до п26.2; фланг — перед пострілом.
 function eyeStep(state: GameState, u: Unit, enemies: Unit[], patrol?: Vec2[]): boolean {
+  const back = retreatStep(state, u, enemies);
+  if (back !== null) return back;
   if (enemies.length === 0) return patrolStep(state, u, patrol, true);
+  const zone = avoidZone(state, u, enemies);
+  if (zone) {
+    const r = eyeMoves(state, u, enemies, zone);
+    if (r !== null) return r;
+    if (movedThisTurn(state, u)) return watchStep(state, u);
+    if (mayWait(state, u)) return waitStep(state, u, enemies, zone);
+  }
+  return eyeMoves(state, u, enemies, null) ?? watchStep(state, u);
+}
+
+// Дії ока; zone — клітинки, через які око не йде. null — ні пострілу, ні руху (викликач — дозор чи очікування).
+function eyeMoves(state: GameState, u: Unit, enemies: Unit[], zone: ((p: Vec2) => boolean) | null): boolean | null {
+  const avoid = zone ?? undefined;
   const shot = cheapestShotAp(u.weapon);
   const here = minDistance(u.pos, enemies);
   const keep = (d: number): number => Math.min(d, EYE_KEEP_DISTANCE);
   const cov = (p: Vec2): number[] => (state.cover ? [coverRank(state, u, p, enemies)] : []);
+  const far = (p: Vec2): boolean => minDistance(p, enemies) >= EYE_KEEP_DISTANCE;
 
   // 1) відхід: більша відстань до найближчого (до EYE_KEEP_DISTANCE), далі — позиція
   // з пострілом, далі — ще більша відстань, далі — коротший шлях.
   if (here < EYE_KEEP_DISTANCE && u.ap - shot > 0) {
     let best: Reach | null = null;
     let bestKey: number[] = [];
-    for (const r of reachable(state, u.pos, u.ap - shot)) {
+    for (const r of reachable(state, u.pos, u.ap - shot, avoid)) {
       const d = minDistance(r.pos, enemies);
       if (d <= here) continue;
       // п20.3 (ADR-0167 п. 4): з укриттям — ранг укриття першим ключем.
@@ -222,20 +469,32 @@ function eyeStep(state: GameState, u: Unit, enemies: Unit[], patrol?: Vec2[]): b
     }
   }
 
-  // 2) прицільний постріл — найближча ціль, яку можна вразити.
+  // 2) прицільний постріл — найближча ціль, яку можна вразити; п26.2 — спершу фланг до неї.
   const byDistance = [...enemies].sort((a, b) => distance(u.pos, a.pos) - distance(u.pos, b.pos));
   for (const t of byDistance) {
     const mode = bestShootMode(state, u, t);
     if (mode) {
+      const fl = flankStep(state, u, t, enemies, zone, far);
+      if (fl) {
+        moveUnit(state, u.id, fl);
+        return true;
+      }
       resolveAttack(state, u.id, t.id, mode);
       return true;
     }
   }
 
-  // 3) позиція пострілу цього ходу: (п20.3 — краще укриття,) найкоротший шлях, далі — більша відстань.
+  // 3) позиція пострілу цього ходу: п26.2 — спершу фланг до найближчої цілі; (п20.3 — краще укриття,)
+  // найкоротший шлях, далі — більша відстань.
+  const nearest = nearestEnemy(u, enemies);
+  const fl = flankStep(state, u, nearest, enemies, zone, far);
+  if (fl) {
+    moveUnit(state, u.id, fl);
+    return true;
+  }
   let pos: Reach | null = null;
   let posKey: number[] = [];
-  for (const r of reachable(state, u.pos, u.ap - shot)) {
+  for (const r of reachable(state, u.pos, u.ap - shot, avoid)) {
     const d = minDistance(r.pos, enemies);
     if (d < EYE_KEEP_DISTANCE || !canShootFrom(state, u, r.pos, enemies)) continue;
     const k = [...cov(r.pos), -r.path.length, d];
@@ -253,15 +512,20 @@ function eyeStep(state: GameState, u: Unit, enemies: Unit[], patrol?: Vec2[]): b
   if (here >= EYE_KEEP_DISTANCE && canShootFrom(state, u, u.pos, enemies)) return watchStep(state, u);
 
   // 4) рух до найближчої цілі на всі AP, але не ближче за EYE_KEEP_DISTANCE.
-  const nearest = nearestEnemy(u, enemies);
+  if (zone) {
+    const safe = safeApproach(state, u, nearest, enemies, zone, u.ap, far);
+    if (!safe || safe.length === 0) return null;
+    moveUnit(state, u.id, safe);
+    return true;
+  }
   const toward = pathToward(state, u, nearest) ?? [];
   const cut = toward.findIndex((p) => minDistance(p, enemies) < EYE_KEEP_DISTANCE);
   const greedy = cut < 0 ? toward : toward.slice(0, cut);
   // п20.3: з укриттям — та сама межа EYE_KEEP_DISTANCE як умова типу.
-  const step = coverStep(state, u, nearest, enemies, greedy, u.ap, (p) => minDistance(p, enemies) >= EYE_KEEP_DISTANCE) ?? [];
+  const step = coverStep(state, u, nearest, enemies, greedy, u.ap, far) ?? [];
   if (step.length > 0) {
     moveUnit(state, u.id, step);
     return true;
   }
-  return watchStep(state, u);
+  return null;
 }

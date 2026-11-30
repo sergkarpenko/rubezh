@@ -7,11 +7,13 @@
 // ADR-0006: Туман війни — список цілей формує викликаючий (visibleEnemies)
 
 import {
+  VISION_RANGE,
   coverOf,
   distance,
   hasLineOfSight,
   isImpassable,
   isInside,
+  sideSees,
   unitAt,
   weaponHasMode,
   type GameState,
@@ -75,7 +77,8 @@ export interface Reach {
 // Обхід у ширину по 4 напрямках (+x, -x, +y, -y), прохідність — як у findPath
 // (перешкоди і живі юніти непрохідні); старт не входить. Порядок — детермінований.
 // п20.3: перенесено з ai.ts — ним користуються і ШІ ворогів, і бот загону.
-export function reachable(state: GameState, start: Vec2, steps: number): Reach[] {
+// п26.2 (ADR-0214): avoid — клітинки, через які обхід не йде (зона дозору); без нього — як до п26.2.
+export function reachable(state: GameState, start: Vec2, steps: number, avoid?: (p: Vec2) => boolean): Reach[] {
   const out: Reach[] = [];
   const seen = new Set<string>([start.x + ',' + start.y]);
   let frontier: Reach[] = [{ pos: start, path: [] }];
@@ -92,6 +95,7 @@ export function reachable(state: GameState, start: Vec2, steps: number): Reach[]
         if (seen.has(k)) continue;
         seen.add(k);
         if (!isInside(state.map, n) || isImpassable(state.map, n) || unitAt(state, n) !== undefined) continue;
+        if (avoid && avoid(n)) continue;
         const r = { pos: n, path: [...cur.path, n] };
         out.push(r);
         next.push(r);
@@ -160,7 +164,8 @@ export function coverStep(
   enemies: Unit[],
   greedy: Vec2[] | null,
   budget: number,
-  keep?: (pos: Vec2) => boolean
+  keep?: (pos: Vec2) => boolean,
+  avoid?: (pos: Vec2) => boolean // п26.2: кандидати — лише шляхом поза зоною дозору
 ): Vec2[] | null {
   if (!state.cover || greedy === null || greedy.length === 0) return greedy;
   if (movedThisTurn(state, u)) return null; // уже зайняв клітинку цього ходу — постріл або дозор, не далі
@@ -170,7 +175,7 @@ export function coverStep(
   const shot = cheapestShotAp(u.weapon);
   let best: Reach | null = null;
   let bestKey: number[] = [];
-  for (const r of reachable(state, u.pos, budget)) {
+  for (const r of reachable(state, u.pos, budget, avoid)) {
     const d = distance(r.pos, target.pos);
     if (d >= here || d > limit || (keep && !keep(r.pos))) continue;
     const fire = d <= u.weapon.range && u.ap - r.path.length >= shot && hasLineOfSight(state, r.pos, target.pos, u.side, u.pos) ? 1 : 0;
@@ -181,4 +186,28 @@ export function coverStep(
     }
   }
   return best === null ? greedy : best.path;
+}
+
+// п26.2 (ADR-0213 п. 9, ADR-0214; EARS 1 Фази 26): зона дозору видимих юніту супротивників — клітинки,
+// куди рух юніта u спровокував би реакційний постріл (`triggerOverwatch`): у межах дальності зброї
+// дозорця, з лінією вогню його сторони (без клітинки, з якої u піде), далі за огляд — лише видима
+// стороні дозорця. Про дозор ШІ знає лише видимих бійців (туман чесний, ADR-0006); дозорців немає — null.
+export function overwatchZone(state: GameState, u: Unit, enemies: Unit[]): ((p: Vec2) => boolean) | null {
+  const watchers = enemies.filter((w) => w.alive && w.overwatch);
+  if (watchers.length === 0) return null;
+  return (p) =>
+    watchers.some((w) => {
+      const d = distance(w.pos, p);
+      if (d > w.weapon.range || !hasLineOfSight(state, w.pos, p, w.side, u.pos)) return false;
+      return d <= VISION_RANGE || sideSees(state, w.side, p);
+    });
+}
+
+// п26.2: найкоротший шлях від клітинки юніта до однієї з клітинок goals в обхід клітинок avoid
+// (обхід у ширину на всю мапу, порядок — як у reachable); недосяжно — null, юніт уже в цілі — [].
+export function pathAvoiding(state: GameState, u: Unit, goals: Vec2[], avoid: (p: Vec2) => boolean): Vec2[] | null {
+  const isGoal = (p: Vec2): boolean => goals.some((g) => g.x === p.x && g.y === p.y);
+  if (isGoal(u.pos)) return [];
+  const all = reachable(state, u.pos, state.map.width * state.map.height, avoid);
+  return all.find((r) => isGoal(r.pos))?.path ?? null;
 }
