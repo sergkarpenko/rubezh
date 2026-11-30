@@ -189,6 +189,15 @@ describe('п23.6: geoEventText — інциденти районів', () => {
     expect(battleEventText(evBattle({ type: 'reinforce', unitId: 'a6', pos: { x: 0, y: 8 } }), nm)?.text).toBe(
       '✦ З розриву вийшло Око Вирг'
     );
+    // п26.5 (ADR-0217): поява з розриву поза оглядом загону — без імені (туман не розкривається)
+    const seen = (p: { x: number; y: number }): boolean => p.y === 7;
+    expect(battleEventText(evBattle({ type: 'reinforce', unitId: 'a6', pos: { x: 0, y: 8 } }), nm, undefined, seen)).toEqual({
+      text: '✦ З розриву вийшов ворог (у тумані)',
+      cls: 'lose',
+    });
+    expect(battleEventText(evBattle({ type: 'reinforce', unitId: 'a5', pos: { x: 0, y: 7 } }), nm, undefined, seen)?.text).toBe(
+      '✦ З розриву вийшов Демон Сажа'
+    );
     expect(battleEventText(evBattle({ type: 'barrel_shot', shooterId: 's1', pos: { x: 9, y: 4 }, mode: 'snap', hit: true }), nm)).toEqual({
       text: 'Олена → бочка (швидкий): влучання',
       cls: '',

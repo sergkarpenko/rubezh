@@ -55,6 +55,17 @@ import {
   isDistrictTilesReady,
   DISTRICT_ROW,
   DISTRICT_WATER_COL,
+  DISTRICT_FEATURE_COL,
+  BARREL_FILL,
+  DARK_FOG,
+  FEATURE_BRASS,
+  LAMP_GLOW,
+  INTENT_BG,
+  INTENT_RETREAT,
+  INTENT_WATCH,
+  RIFT_COLOR,
+  drawIntentBadge,
+  drawRiftMarker,
   lowCoverCol,
   drawPathPreview,
   drawReachZone,
@@ -1942,5 +1953,109 @@ describe('п23.7: тайли й підлога району (assets/district-til
     const i = s.ops.findIndex((o) => 'm' in o && o.m === 'drawImage' && o.args[1] === 4 * 48);
     const alpha = s.ops.slice(0, i).filter((o) => 'set' in o && o.set === 'globalAlpha');
     expect(alpha[alpha.length - 1]).toEqual({ set: 'globalAlpha', v: LOW_CRATE_FOG_ALPHA });
+  });
+});
+
+// п26.5 (ADR-0217; рішення власника «А. Барабан, ґрати, чавун», «А. У темному кружку»): особливості районів,
+// темрява «Нетрів», значки наміру й ⚑ розриву.
+describe('п26.5: особливості мапи, темрява, значки наміру, ⚑', () => {
+  const atlas = { width: 288, height: 192 } as unknown as CanvasImageSource;
+  const draws = (ops: Op[], img: unknown): unknown[][] =>
+    ops.flatMap((o) => ('m' in o && o.m === 'drawImage' && o.args[0] === img ? [o.args] : []));
+  const ready = (): void => {
+    initMetroMap((_url, onLoad) => onLoad({ width: 1024, height: 1024 } as unknown as CanvasImageSource));
+    initMetroTiles((_url, onLoad) => onLoad({ width: 192, height: 48 } as unknown as CanvasImageSource));
+    initDistrictTiles((_url, onLoad) => onLoad(atlas));
+    initDistrictFloors((_url, onLoad) => onLoad({ width: 1024, height: 1024 } as unknown as CanvasImageSource));
+  };
+  const cells: TerrainCell[] = [
+    { x: 1, y: 0, blocked: false, visible: true, low: true, feature: 'barrel' },
+    { x: 2, y: 0, blocked: false, visible: true, feature: 'balcony' },
+    { x: 3, y: 0, blocked: false, visible: true, feature: 'lamp' },
+    { x: 4, y: 0, blocked: false, visible: false },
+  ];
+  const fills = (ops: Op[], color: string): unknown[][] => {
+    let cur: unknown = null;
+    const out: unknown[][] = [];
+    for (const o of ops) {
+      if ('set' in o && o.set === 'fillStyle') cur = o.v;
+      if ('m' in o && (o.m === 'fillRect' || o.m === 'fill') && cur === color) out.push(o.args);
+    }
+    return out;
+  };
+
+  it('атлас району: бочка, балкон, ліхтар — стовпець 5 ряду району; низька-бочка — не ящик', () => {
+    ready();
+    expect(DISTRICT_FEATURE_COL).toBe(5);
+    const s = seqCtx();
+    drawNightTerrain(s.ctx, 48 * 5, 48, cells, 48, 1, 'east');
+    const own = draws(s.ops, atlas);
+    const row = DISTRICT_ROW.east * 48;
+    for (const x of [1, 2, 3]) expect(own).toContainEqual([atlas, 5 * 48, row, 48, 48, x * 48, 0, 48, 48]);
+    expect(own).toHaveLength(3); // бочка не малюється ще й ящиком
+    expect(fills(s.ops, LAMP_GLOW)).toHaveLength(3); // три кола світла ліхтаря
+  });
+
+  it('без атласа — кодом: червоний барабан, латунна рамка балкона, стовп ліхтаря', () => {
+    ready();
+    initDistrictTiles(() => {});
+    const s = seqCtx();
+    drawNightTerrain(s.ctx, 48 * 5, 48, cells, 48, 1, 'east');
+    expect(fills(s.ops, BARREL_FILL).length).toBeGreaterThan(0);
+    expect(s.ops.some((o) => 'set' in o && o.set === 'strokeStyle' && o.v === FEATURE_BRASS)).toBe(true);
+    expect(fills(s.ops, '#ffb347').length).toBeGreaterThan(0);
+  });
+
+  it('темрява: «Нетрі» (dark) — клітинки туману ще й DARK_FOG; без dark — кадр як до п26.5', () => {
+    ready();
+    const plain: TerrainCell[] = [
+      { x: 0, y: 0, blocked: false, visible: true },
+      { x: 1, y: 0, blocked: false, visible: false },
+    ];
+    const a = seqCtx();
+    drawNightTerrain(a.ctx, 96, 48, plain, 48, 1, 'south', true);
+    expect(fills(a.ops, DARK_FOG)).toEqual([[48, 0, 48, 48]]);
+    const b = seqCtx();
+    drawNightTerrain(b.ctx, 96, 48, plain, 48, 1, 'south');
+    const c = seqCtx();
+    drawNightTerrain(c.ctx, 96, 48, plain, 48, 1, 'south', false);
+    expect(fills(b.ops, DARK_FOG)).toEqual([]);
+    expect(b.ops).toEqual(c.ops);
+    // фолбек терену (без metro-bg) — темрява теж
+    initMetroMap(() => {});
+    const d = seqCtx();
+    drawNightTerrain(d.ctx, 96, 48, plain, 48, 1, 'south', true);
+    expect(fills(d.ops, DARK_FOG)).toEqual([[48, 0, 48, 48]]);
+  });
+
+  it('значок наміру: темний кружок, око — пурпурова рамка, стрілка — бурштинова', () => {
+    const w = seqCtx();
+    drawIntentBadge(w.ctx, 30, 30, 'watch');
+    expect(w.ops).toContainEqual({ set: 'fillStyle', v: INTENT_BG });
+    expect(w.ops).toContainEqual({ set: 'strokeStyle', v: INTENT_WATCH });
+    expect(w.ops.filter((o) => 'm' in o && o.m === 'quadraticCurveTo')).toHaveLength(2);
+    const r = seqCtx();
+    drawIntentBadge(r.ctx, 30, 30, 'retreat');
+    expect(r.ops).toContainEqual({ set: 'strokeStyle', v: INTENT_RETREAT });
+    expect(r.ops.filter((o) => 'm' in o && o.m === 'quadraticCurveTo')).toHaveLength(0);
+  });
+
+  it('ворог з intent — значок замість OW_BOLT; без intent — як досі', () => {
+    const base = { side: 'alien' as const, cx: 24, cy: 24, r: 8, hp: 5, maxHp: 8, selected: false, overwatch: true };
+    const a = seqCtx();
+    drawUnitSprite(a.ctx, { ...base, intent: 'watch' });
+    expect(a.ops).toContainEqual({ set: 'strokeStyle', v: INTENT_WATCH });
+    const b = seqCtx();
+    drawUnitSprite(b.ctx, base);
+    expect(b.ops.some((o) => 'set' in o && o.set === 'strokeStyle' && o.v === INTENT_WATCH)).toBe(false);
+  });
+
+  it('⚑ розриву — пунктирна рамка й прапорець у межах клітинки', () => {
+    const s = seqCtx();
+    drawRiftMarker(s.ctx, 2, 1, 48);
+    expect(s.ops).toContainEqual({ set: 'strokeStyle', v: RIFT_COLOR });
+    expect(s.ops).toContainEqual({ m: 'strokeRect', args: [99, 51, 42, 42] });
+    const xs = s.ops.flatMap((o) => ('m' in o && (o.m === 'moveTo' || o.m === 'lineTo') ? [o.args[0] as number] : []));
+    for (const x of xs) expect(x >= 96 && x <= 144).toBe(true);
   });
 });

@@ -11,6 +11,7 @@ import {
   GRENADE_AP_COST,
   GRENADE_RANGE,
   calculateHitChance,
+  shotBonus,
   shotCover,
   distance,
   hasLineOfSight,
@@ -58,6 +59,8 @@ export interface EnemyMenuView {
   dmgBonus: number; // «Попіл»: + до шкоди — рядок «Шкода» показує з ним
   // п23.6 (ADR-0197): якір Розриву — замість рядка шкоди правило підкріплення; null — звичайний ворог
   anchor: { every: number; max: number; called: number } | null;
+  // п26.5 (ADR-0217; ADR-0213 п. 19): намір — рядок стану, як значок на полі; null — рядка немає
+  intent: 'watch' | 'retreat' | null;
   // null — бійця не вибрано: картка лише з інформацією
   // п20.5: cover — укриття цілі від стрільця (undefined — укриття не діє: бій без `cover`, удар впритул)
   shooter: { dist: number; cover: CoverLevel | undefined; shots: EnemyMenuShot[]; grenade: MenuBlock } | null;
@@ -94,6 +97,7 @@ export function enemyMenuView(state: GameState, target: Unit, shooter: Unit | un
       target.anchor === true && state.anchor !== undefined
         ? { every: state.anchor.every, max: state.anchor.max, called: state.anchor.called }
         : null,
+    intent: target.anchor === true ? null : target.retreat === 'on' ? 'retreat' : target.overwatch ? 'watch' : null,
     shooter: null,
   };
   if (shooter === undefined) return view;
@@ -116,7 +120,7 @@ export function enemyMenuView(state: GameState, target: Unit, shooter: Unit | un
       mode,
       label: SHOT_LABEL[mode],
       ap: p.apCost,
-      chancePct: Math.round(calculateHitChance(shooter, mode, cover, target.evade) * 100), // п20.2: з укриттям цілі; п22.6: «Тінь»
+      chancePct: Math.round(calculateHitChance(shooter, mode, cover, target.evade, shotBonus(state, shooter)) * 100), // п20.2: з укриттям цілі; п22.6: «Тінь»
       shots: p.shots,
       block,
     };
@@ -244,6 +248,15 @@ function weaponLine(v: EnemyMenuView): string {
   );
 }
 
+// п26.5 (ADR-0217): рядок стану під шкодою — той самий намір, що значок над ворогом
+export const INTENT_TEXT: Record<'watch' | 'retreat', string> = {
+  watch: '◉ У дозорі: стріляє по тих, хто рухається в його огляді',
+  retreat: '↩ Відступає: поранений, ховається за укриття',
+};
+function intentLine(v: EnemyMenuView): string {
+  return v.intent === null ? '' : '<div class="em-line em-intent" data-intent="' + v.intent + '">' + INTENT_TEXT[v.intent] + '</div>';
+}
+
 export function enemyMenuHtml(v: EnemyMenuView): string {
   const pct = v.maxHp > 0 ? Math.round((v.hp / v.maxHp) * 100) : 0;
   let html =
@@ -269,7 +282,8 @@ export function enemyMenuHtml(v: EnemyMenuView): string {
     hpColor(v.hp, v.maxHp) +
     '"></i></div>' +
     broodLine(v) +
-    weaponLine(v);
+    weaponLine(v) +
+    intentLine(v);
   // п17.2: рядок єдиного режиму — для зброї на відстані (удар гончака вже «впритул»)
   if (v.only !== null && v.weaponRange > 1) html += '<div class="em-line">Лише ' + SHOT_LABEL[v.only].toLowerCase() + '</div>';
   if (v.armor > 0) html += '<div class="em-line">Броня ' + v.armor + ': −' + v.armor + ' від влучання</div>';

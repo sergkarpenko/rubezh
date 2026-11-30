@@ -1554,3 +1554,62 @@ describe('п22.7: «Стимулятор» (плитка «Стимул», кл�
     expect(tile.title).toContain('стимулятора немає у юніта');
   });
 });
+
+// п26.5 (ADR-0217; рішення власника «Режим 1–3, тап-тап»): постріл гравця по бочці «Промзони»
+describe('input: постріл по бочці (п26.5)', () => {
+  // бочка на 2 клітинки праворуч від першого бійця (вільна, видима, на лінії) — у мапу бою, як ставить ядро
+  function withBarrel(f: Fixture): { sel: Unit; cell: { x: number; y: number } } {
+    launchMission(f);
+    const st = f.ui.mission!.state;
+    const sel = st.units.find((u) => u.side === 'player')!;
+    const vis = f.battle.visibleCells();
+    const cell = [1, 2, 3, -1, -2]
+      .flatMap((dx) => [0, 1, -1].map((dy) => ({ x: sel.pos.x + dx, y: sel.pos.y + dy })))
+      .find((c) => {
+        const k = c.x + ',' + c.y;
+        return (
+          vis.has(k) &&
+          !st.map.blocked.has(k) &&
+          !st.map.low?.has(k) &&
+          !st.units.some((u) => u.pos.x === c.x && u.pos.y === c.y) &&
+          hasLineOfSight(st, sel.pos, c, 'player')
+        );
+      })!;
+    const k = cell.x + ',' + cell.y;
+    st.map = { ...st.map, barrels: new Set([k]), low: new Set([...(st.map.low ?? []), k]) };
+    f.ui.selectedId = sel.id;
+    return { sel, cell };
+  }
+
+  it('без режиму — підказка; зі «Швидким» — тап-тап: шанс, потім постріл (подія barrel_shot, режим знято)', () => {
+    const f = makeFixture();
+    const { sel, cell } = withBarrel(f);
+    clickAt(f, cell.x, cell.y);
+    expect(f.binfo()).toContain('Бочка: оберіть режим пострілу (1–3)');
+    f.input.armFire('snap');
+    clickAt(f, cell.x, cell.y);
+    expect(f.binfo()).toMatch(/^~\d+% · повторний тап у бочку — постріл \(швидкий\)\.$/);
+    const st = f.ui.mission!.state;
+    const before = st.log.length;
+    clickAt(f, cell.x, cell.y);
+    expect(st.log.slice(before).some((e) => e.type === 'barrel_shot')).toBe(true);
+    expect(f.ui.fireMode).toBeNull();
+    expect(f.binfo()).toContain(sel.name + ' → бочка (швидкий): ');
+  });
+
+  it('поза дальністю, без AP — причина, пострілу немає', () => {
+    const f = makeFixture();
+    const { sel, cell } = withBarrel(f);
+    f.input.armFire('snap');
+    const range = sel.weapon.range;
+    sel.weapon = { ...sel.weapon, range: 0 };
+    clickAt(f, cell.x, cell.y);
+    expect(f.binfo()).toBe('Бочка поза дальністю зброї (0 клітинок).');
+    sel.weapon = { ...sel.weapon, range };
+    clickAt(f, cell.x, cell.y); // прев'ю
+    sel.ap = 0;
+    clickAt(f, cell.x, cell.y); // постріл — ядро відмовляє
+    expect(f.binfo()).toContain('✗ Недостатньо очок дій');
+    expect(f.ui.mission!.state.log.some((e) => e.type === 'barrel_shot')).toBe(false);
+  });
+});

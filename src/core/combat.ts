@@ -187,10 +187,12 @@ export interface GameMap {
   // й у `low`: пів-укриття, не проходяться; вибух прибирає бочку з обох наборів); balconies — балкони
   // «Шпилів» (+точність і +огляд тому, хто на них); vision — огляд на цій мапі («Нетрі», замість
   // VISION_RANGE); lit — клітинки, які підсвічують ліхтарі (видно з відстані до VISION_RANGE). Без полів — як до п26.4.
+  // п26.5 (ADR-0217): lamps — клітинки самих ліхтарів (центри `lit`; лише для малювання, правила їх не читають).
   barrels?: ReadonlySet<string>;
   balconies?: ReadonlySet<string>;
   vision?: number;
   lit?: ReadonlySet<string>;
+  lamps?: ReadonlySet<string>;
 } // "x,y"
 export interface GameState {
   map: GameMap;

@@ -4,12 +4,23 @@
 // index.html (без дублювання). Інтеграцію у складі застосунку (перший візит
 // при порожніх слотах, кнопка «?» відкриває/закриває) покриває main.ui.test.ts.
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { AI_WAIT_LIMIT, RETREAT_HP } from '../core/ai';
+import { AMBUSH_CHANCE } from '../core/landing';
 import htmlRaw from '../../index.html?raw';
 // П10.2: version з package.json — єдине джерело числа (урок П9.1); тест
 // звіряє показ екрана з ним, дублювати версію в твердженні не можна.
 import pkg from '../../package.json';
-import { COVER_MULT, EVAC_AP_COST, GRENADE_AP_COST, MOVE_AP_PER_CELL, OVERWATCH_AP_COST, VISION_RANGE } from '../core/combat';
-import { CIVILIANS, RESCUE_NEED, makeSoldier } from '../core/mission';
+import {
+  BALCONY_ACCURACY,
+  BALCONY_VISION,
+  COVER_MULT,
+  EVAC_AP_COST,
+  GRENADE_AP_COST,
+  MOVE_AP_PER_CELL,
+  OVERWATCH_AP_COST,
+  VISION_RANGE,
+} from '../core/combat';
+import { CIVILIANS, DARK_VISION, REINFORCE_THREAT, REINFORCE_THREAT_2, RESCUE_NEED, makeSoldier } from '../core/mission';
 import { WEAPONS } from '../core/weapons';
 import { BASE_LAB_SLOTS, SCIENTIST_SALARY } from '../core/research';
 import { forgePrice } from '../core/campaign';
@@ -255,6 +266,27 @@ describe('п24.6: вкладка «Бій» і «Час і старт»', () => 
     expect(t).toContain('Стіна з боку стрільця — шанс по цілі ×0,5; низька перешкода (ящики, відбійник, уламки');
     expect(t).toContain('— ×0,75; відкрита з флангу чи впритул — ×1,2. Граната й кігті укриття не знають.');
     expect(COVER_MULT).toEqual({ none: 1.2, half: 0.75, full: 0.5 });
+  });
+
+  it('п26.5 (ADR-0217): «Бій» — розділи «Ворог і мапа» (під «Укриттям») і «Мапи районів» з числами ядра', () => {
+    freshHelp();
+    const t = pane('help-battle');
+    expect(t).toContain('Ворог і мапа');
+    expect(t).toContain(
+      'ШІ оминає ваш дозор (чекає ≤ 2 ходи), іде з флангу, поранений (≤ 50 % HP) раз відступає; над ворогом — око (дозор) чи стрілка (відступ).'
+    );
+    expect(t).toContain('⚑ Підкріплення місії зонда з загрози 20 (з 40 — двоє): розрив на краю після 3-го ходу демонів.');
+    expect(t).toContain('Кожна третя висадка — засідка.');
+    expect(AMBUSH_CHANCE).toBeCloseTo(1 / 3);
+    expect(t).toContain('Мапи районів');
+    expect(t).toContain(
+      'Промзона: бочка (постріл 1–3 чи граната) вибухає, як граната. Нетрі: огляд 8, ліхтар — 3 × 3. Шпилі: балкон +2 огляду, +10 % влучності.'
+    );
+    expect([AI_WAIT_LIMIT, RETREAT_HP, REINFORCE_THREAT, REINFORCE_THREAT_2, DARK_VISION, BALCONY_VISION, BALCONY_ACCURACY]).toEqual([
+      2, 0.5, 20, 40, 8, 2, 0.1,
+    ]);
+    // чотири клітинки сітки, як до п26.5: розділи — у клітинках «Укриття» і «Вороги й результат»
+    expect($('help-battle').children).toHaveLength(4);
   });
 
   it('«Бій» — керування дотиком (235 (в)), клавіші з R і S (173), вороги й «загін вибув — поразка»', () => {

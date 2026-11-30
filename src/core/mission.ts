@@ -316,7 +316,7 @@ function withFeatures(region: RegionId, map: GameMap, seed: number, clear: Reado
       for (let dy = -1; dy <= 1; dy++)
         for (let dx = -1; dx <= 1; dx++) if (isInside(map, { x: p.x + dx, y: p.y + dy })) lit.add(p.x + dx + ',' + (p.y + dy));
     }
-    return { ...map, vision: DARK_VISION, lit };
+    return { ...map, vision: DARK_VISION, lit, lamps }; // п26.5: lamps — для малювання ліхтарів
   }
   const balconies = picks(span(BALCONIES), () => true);
   return { ...map, balconies };

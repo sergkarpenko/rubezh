@@ -22,6 +22,9 @@ import {
   validHealTargets,
   type BattleDeps,
   type BattleUIState,
+  briefingLines,
+  intentOf,
+  validBarrelTargets,
 } from './battle';
 import { createToolbar } from './toolbar';
 import { MACHINE_GUN, SHOTGUN, SNIPER_RIFLE } from '../core/weapons';
@@ -1512,5 +1515,51 @@ describe('п24.3: вид поля скидається на новому бою 
     expect(f.ui.view).toEqual({ s: 1, ox: 0, oy: 0 });
     f.battle.renderBattle();
     expect(document.getElementById('battle')!.classList.contains('zoomed')).toBe(false);
+  });
+});
+
+// п26.5 (ADR-0217): намір ворога для значка, бочки-цілі в зведеному режимі, брифінг на старті бою
+describe('п26.5: intentOf, validBarrelTargets, briefingLines', () => {
+  it('intentOf: відступ важливіший за дозор; боєць загону і якір — без значка', () => {
+    const a = makeUnit({ id: 'a', side: 'alien', pos: { x: 0, y: 0 } });
+    expect(intentOf(a)).toEqual({});
+    a.overwatch = true;
+    expect(intentOf(a)).toEqual({ intent: 'watch' });
+    a.retreat = 'on';
+    expect(intentOf(a)).toEqual({ intent: 'retreat' });
+    a.retreat = 'done';
+    expect(intentOf(a)).toEqual({ intent: 'watch' });
+    expect(intentOf({ ...a, anchor: true })).toEqual({});
+    expect(intentOf(makeUnit({ id: 's', side: 'player', pos: { x: 0, y: 0 }, overwatch: true }))).toEqual({});
+  });
+
+  it('validBarrelTargets: видимі, у дальності, на лінії вогню', () => {
+    const s = makeUnit({ id: 's', side: 'player', pos: { x: 0, y: 0 } });
+    const st = createGame({ units: [s], map: { width: 30, height: 3, blocked: new Set(['5,1']) } });
+    st.map = { ...st.map, barrels: new Set(['3,0', '6,1', '29,0', '2,2']) };
+    const vis = new Set(['3,0', '6,1', '29,0']);
+    // 2,2 — у тумані; 29,0 — поза дальністю; 6,1 — за стіною (5,1)
+    expect(validBarrelTargets(st, s, vis)).toEqual([{ x: 3, y: 0 }]);
+    st.map = { ...st.map, barrels: undefined };
+    expect(validBarrelTargets(st, s, vis)).toEqual([]);
+  });
+
+  it('briefingLines: підкріплення й особливості мапи; без них — порожньо', () => {
+    const st = createGame({
+      units: [makeUnit({ id: 's', side: 'player', pos: { x: 0, y: 0 } })],
+      map: { width: 5, height: 5, blocked: new Set() },
+    });
+    const m = { briefing: { probeId: 'p', kind: 'розвідник', aliens: 1, minute: 0 }, state: st } as unknown as Parameters<
+      typeof briefingLines
+    >[0];
+    expect(briefingLines(m)).toEqual([]);
+    m.briefing.reinforce = 2;
+    st.map = { ...st.map, barrels: new Set(['1,1']), vision: 8, balconies: new Set(['2,2']) };
+    expect(briefingLines(m)).toEqual([
+      '⚑ Підкріплення: 2 — розрив на краю мапи відкриється після 3-го ходу демонів',
+      '✹ Бочки: постріл чи граната — вибух, як граната, сусідні бочки — ланцюгом',
+      '☾ Темрява: огляд 8 клітинок, ліхтарі світять довкола себе',
+      '▲ Балкони: на балконі +2 огляду і +10 % влучності',
+    ]);
   });
 });
