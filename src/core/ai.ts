@@ -135,15 +135,19 @@ function mayWait(state: GameState, u: Unit): boolean {
   return (u.aiWait?.count ?? 0) <= AI_WAIT_LIMIT;
 }
 
-// Очікування демона, голема й ока: раз за півхід — у досяжну клітинку поза зоною з кращим укриттям,
-// лишивши AP на дозор (як `holdCoverStep` бота загону); далі — дозор на місці.
+// Очікування демона, голема й ока (рішення власника «Укриття, потім дозор»): раз за півхід — у найближчу
+// досяжну клітинку поза зоною з кращим, ніж у клітинки юніта, укриттям (далі — кращий ранг), лишивши AP
+// на дозор; далі — дозор на місці.
 function waitStep(state: GameState, u: Unit, enemies: Unit[], zone: (p: Vec2) => boolean): boolean {
   if (!movedThisTurn(state, u)) {
+    const here = coverRank(state, u, u.pos, enemies);
     let best: Reach | null = null;
-    let bestKey = [coverRank(state, u, u.pos, enemies), 0];
+    let bestKey: number[] = [];
     for (const r of reachable(state, u.pos, u.ap - OVERWATCH_AP_COST, zone)) {
-      const k = [coverRank(state, u, r.pos, enemies), -r.path.length];
-      if (better(k, bestKey)) {
+      const rank = coverRank(state, u, r.pos, enemies);
+      if (rank <= here) continue;
+      const k = [-r.path.length, rank];
+      if (best === null || better(k, bestKey)) {
         best = r;
         bestKey = k;
       }
@@ -219,10 +223,11 @@ function flankStep(
 
 // Відступ пораненим (ADR-0213 п. 11): ворог, крім чемпіона й якоря, з HP ≤ RETREAT_HP·maxHp і без
 // своїх ближче за RETREAT_ALLY_RANGE — постріл, що може вбити видиму ціль, якщо є; інакше відхід на
-// досяжну клітинку поза оглядом видимих бійців (в обхід зони дозору; найдальша від найближчого бійця,
-// далі — коротший шлях). Сховався — чекає (дозор, гончак — стоїть) не довше AI_WAIT_LIMIT своїх
-// ходів поспіль. Відступ — раз за бій: свій поруч, ліміт очікування чи немає куди відійти — відступ
-// закінчено. null — діє за правилами типу.
+// досяжну клітинку поза оглядом видимих бійців (в обхід зони дозору; ключ — ранг укриття від видимих
+// бійців, далі — найдальша від найближчого бійця, далі — коротший шлях). Сховався — чекає (дозор, гончак —
+// стоїть) не довше AI_WAIT_LIMIT своїх ходів поспіль (хід відступу не рахується). Відступ — раз за бій
+// (рішення власника «Один відступ»): свій поруч, ліміт очікування, ворога знову видно бійцям у наступний
+// хід чи немає куди відійти — відступ закінчено. null — діє за правилами типу.
 function retreatStep(state: GameState, u: Unit, enemies: Unit[]): boolean | null {
   if (!state.cover || u.champion || u.retreat === 'done') return null;
   const end = (): null => {
@@ -246,14 +251,16 @@ function retreatStep(state: GameState, u: Unit, enemies: Unit[]): boolean | null
   const hide = (): boolean => (u.kind === 'hound' ? false : watchStep(state, u));
   if (u.retreat === 'on') {
     if (movedThisTurn(state, u)) return hide(); // хід відступу в ліміт очікування не рахується
-    if (!seen(u.pos)) return mayWait(state, u) ? hide() : end();
-  } else if (movedThisTurn(state, u)) return null;
+    if (seen(u.pos)) return end(); // знайшли — друга схованка за бій не йде, б'ється, як звичайно
+    return mayWait(state, u) ? hide() : end();
+  }
+  if (movedThisTurn(state, u)) return null;
   const zone = overwatchZone(state, u, enemies);
   let best: Reach | null = null;
   let bestKey: number[] = [];
   for (const r of reachable(state, u.pos, u.ap, zone ?? undefined)) {
     if (seen(r.pos)) continue;
-    const k = [enemies.length > 0 ? minDistance(r.pos, enemies) : 0, -r.path.length];
+    const k = [coverRank(state, u, r.pos, enemies), minDistance(r.pos, enemies), -r.path.length];
     if (best === null || better(k, bestKey)) {
       best = r;
       bestKey = k;
@@ -334,7 +341,7 @@ function houndStep(state: GameState, u: Unit, enemies: Unit[], patrol?: Vec2[]):
       moveUnit(state, u.id, path.slice(0, u.ap));
       return true;
     }
-    if (mayWait(state, u)) return false;
+    if (!movedThisTurn(state, u) && mayWait(state, u)) return false;
   }
   for (const t of order) {
     const mode = bestShootMode(state, u, t);

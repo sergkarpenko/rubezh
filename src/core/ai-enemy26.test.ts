@@ -15,8 +15,8 @@ import {
   type Vec2,
 } from './combat';
 import { makeEnemy } from './enemies';
-import { cheapestShotAp, overwatchZone, pathAvoiding } from './ai-utils';
-import { AI_WAIT_LIMIT, HOUND_DIVE_HP, RETREAT_ALLY_RANGE, RETREAT_HP, aiStep } from './ai';
+import { cheapestShotAp, overwatchZone, pathAvoiding, pathToward } from './ai-utils';
+import { AI_WAIT_LIMIT, EYE_KEEP_DISTANCE, HOUND_DIVE_HP, RETREAT_ALLY_RANGE, RETREAT_HP, aiStep } from './ai';
 import { autoBattle } from './ai-bot';
 import { createGeoGame } from './geo';
 import { REGION_IDS } from './regions';
@@ -111,12 +111,15 @@ describe('EARS 1: не лізе під дозор — обхід, очікува
     expect(shots(st, 's1')).toBeGreaterThan(0);
   });
 
-  it('є шлях поза зоною (за стіною) — демон іде ним, а не жадібним', () => {
-    // Стіна x = 6, y = 0..8: за нею клітинки без лінії вогню бійця (2, 5); прохід — знизу (y ≥ 9).
-    const walls = Array.from({ length: 9 }, (_, y) => ({ x: 6, y }));
-    const st = game(mapOf(walls), [soldier('s1', { x: 2, y: 5 }), makeEnemy('demon', 'a1', 0, { x: 12, y: 5 }), spotter({ x: 0, y: 5 })]);
+  it('є шлях поза зоною (за стіною) — демон іде ним, а не жадібним через отвір під дозором', () => {
+    // Стіна x = 6, y = 0..8 з отвором (6, 5) на лінії бійця (2, 5): демон з (12, 2) бійця сам не бачить (стіна),
+    // жадібний шлях — через отвір, у зоні дозору; за стіною клітинки без лінії вогню бійця — підхід ними.
+    const walls = Array.from({ length: 9 }, (_, y) => ({ x: 6, y })).filter((p) => p.y !== 5);
+    const st = game(mapOf(walls), [soldier('s1', { x: 2, y: 5 }), makeEnemy('demon', 'a1', 0, { x: 12, y: 2 }), spotter({ x: 0, y: 5 })]);
     unit(st, 's1').overwatch = true;
-    const zone = overwatchZone(st, unit(st, 'a1'), [unit(st, 's1')])!;
+    const me = unit(st, 'a1');
+    const zone = overwatchZone(st, me, [unit(st, 's1')])!;
+    expect(pathToward(st, me, unit(st, 's1'))!.some(zone)).toBe(true); // жадібний — під дозор
     aiStep(st);
     const path = st.log.filter((e) => e.type === 'move' && e.unitId === 'a1').map((e) => (e.type === 'move' ? e.to : e));
     expect(path.length).toBeGreaterThan(0);
@@ -124,6 +127,35 @@ describe('EARS 1: не лізе під дозор — обхід, очікува
     expect(shots(st, 's1')).toBe(0);
   });
 
+  it('очікування: спершу найближча клітинка з кращим укриттям поза зоною, потім дозор; ворог сам у дозорі', () => {
+    // Боєць зі снайперкою (дальність 18) у дозорі: зона — клітинки до огляду 12 (далі стороні загону не видно),
+    // а влучити він може й далі — тож від нього є укриття. Демон на межі зони (15, 5) без укриття; найближча
+    // клітинка з кращим — (15, 7) за низькою перешкодою (14, 7).
+    const sniper = soldier('s1', { x: 2, y: 5 });
+    sniper.weapon = { ...sniper.weapon, range: 18 };
+    const st = game(mapOf([], [{ x: 14, y: 7 }]), [sniper, makeEnemy('demon', 'a1', 0, { x: 15, y: 5 }), spotter({ x: 0, y: 5 })]);
+    sniper.overwatch = true;
+    aiStep(st);
+    const me = unit(st, 'a1');
+    expect(me.pos).toEqual({ x: 15, y: 7 });
+    expect(me.aiWait?.count).toBe(1);
+    expect(shots(st, 's1')).toBe(0);
+    aiStep(st);
+    expect(me.overwatch).toBe(true);
+  });
+
+  it('дозорець далі огляду: клітинка в дальності зброї, але не видна стороні дозорця — поза зоною', () => {
+    const sniper = soldier('s1', { x: 0, y: 5 });
+    sniper.weapon = { ...sniper.weapon, range: 18 };
+    sniper.overwatch = true;
+    const d = makeEnemy('demon', 'a1', 0, { x: 19, y: 5 });
+    const st = game(mapOf([]), [sniper, d]);
+    const zone = overwatchZone(st, d, [sniper])!;
+    expect(zone({ x: 12, y: 5 })).toBe(true); // 12 — у межах огляду
+    expect(zone({ x: 15, y: 5 })).toBe(false); // 15 ≤ 18, але далі огляду 12 і стороні загону не видно
+    st.units.push(soldier('s2', { x: 10, y: 7 })); // тепер клітинку видно стороні — у зоні (не на лінії вогню)
+    expect(zone({ x: 15, y: 5 })).toBe(true);
+  });
   it('без `cover` і без дозору — як до п26.2: демон іде просто до цілі', () => {
     const plain = setup(false);
     unit(plain, 's1').overwatch = true;
@@ -145,6 +177,15 @@ describe('EARS 1: не лізе під дозор — обхід, очікува
     };
     expect(moves(run(10), 'a1')).toBe(0);
     expect(run(10).units[1].aiWait?.count).toBe(1);
+    // ліміт: два свої ходи стоїть, на третій — до цілі під дозор, як до п26.2
+    const st = run(10);
+    for (let t = 2; t <= AI_WAIT_LIMIT + 1; t++) {
+      endTurn(st);
+      players(st, ['s1']);
+      aiStep(st);
+      if (t <= AI_WAIT_LIMIT) expect(moves(st, 'a1')).toBe(0);
+    }
+    expect(moves(st, 'a1')).toBeGreaterThan(0);
     const dive = run(Math.floor(10 * HOUND_DIVE_HP));
     expect(moves(dive, 'a1')).toBeGreaterThan(0);
     expect(shots(dive, 's1')).toBeGreaterThan(0); // реакційний постріл
@@ -166,6 +207,7 @@ describe('EARS 2: фланг — демон і око; голем — як до 
       expect(moves(st, 'a1')).toBeGreaterThan(0);
       expect(coverOf(st.map, T, me.pos)).toBe('none');
       expect(me.ap).toBeGreaterThanOrEqual(cheapestShotAp(me.weapon));
+      if (kind === 'eye') expect(Math.max(Math.abs(me.pos.x - T.x), Math.abs(me.pos.y - T.y))).toBeGreaterThanOrEqual(EYE_KEEP_DISTANCE);
       aiStep(st);
       expect(shots(st, 'a1')).toBeGreaterThan(0);
     });
@@ -208,6 +250,20 @@ describe('EARS 3: відступ пораненим — раз за бій', () 
     players(st, []);
     aliens(st);
     expect(me.retreat).toBe('done'); // ліміт — далі як до п26.2 (патруля немає — дозор)
+  });
+
+  it('раз за бій: сховався, а в наступний хід його знову видно — відступ закінчено, другої схованки немає', () => {
+    const st = setup();
+    const me = unit(st, 'a1');
+    aliens(st);
+    expect(me.retreat).toBe('on');
+    players(st, []);
+    unit(st, 's1').pos = { x: me.pos.x - 3, y: me.pos.y }; // боєць підійшов — ворога видно
+    const at = { ...me.pos };
+    aiStep(st);
+    expect(me.retreat).toBe('done');
+    expect(me.pos).toEqual(at); // не ховається вдруге — стріляє
+    expect(shots(st, 'a1')).toBeGreaterThan(0);
   });
 
   it('свій ворог у межах RETREAT_ALLY_RANGE, чемпіон, вбивчий постріл, HP понад половину, бій без `cover` — постріл, без відступу', () => {
