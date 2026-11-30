@@ -79,8 +79,33 @@ describe('п22.7: «Як грати» — вкладки «Основи» / «Р
     expect(document.getElementById('help-basics')!.classList.contains('hidden')).toBe(true);
     expect(btn('btn-help-tab-growth').getAttribute('aria-selected')).toBe('true');
     const text = growth.textContent ?? '';
-    for (const s of ['Шлях бійця', 'Розмір загону', 'Техноманти', 'Приміщення бази', 'Казан', 'Виводки', 'Чемпіони'])
+    // п25.6 (ADR-0212; рішення власника «Як у чернетці»): «Приміщення бази» (модулі) і «Казан» → стовпчик «База», «Варіння»
+    for (const s of [
+      'Шлях бійця',
+      'Розмір загону',
+      'Техноманти',
+      'Варіння («Алхімічна»)',
+      'База',
+      'План',
+      'Сусідство',
+      'Штурм вузла',
+      'Виводки',
+      'Чемпіони',
+    ])
       expect(text).toContain(s);
+    expect(text).not.toContain('Приміщення бази');
+    expect(text).not.toContain('Казан');
+    // числа стовпчика «База» — з констант ядра (base.ts)
+    expect(text).toContain('12 місць на 3 поверхах');
+    expect(text).toContain('готове за добу, одне за раз; «Знести» — без повернення');
+    expect(text).toContain('«Котельня» — «Кузня» −20 % часу за рівень');
+    expect(text).toContain('«Казарма» — найм −10 % за рівень (до −30 %) і новобранець за рівень');
+    expect(text).toContain('«Радарна» — радар +1 за рівень (до 7)');
+    expect(text).toContain('«Оборонний пост» — турель у штурмі (12 / 16 HP)');
+    expect(text).toContain(
+      '«Котельня» біля «Кузні» — ще −10 %, «Алхімічна» біля «Лабораторії» — варіння −25 %, «Лазарет» біля «Казарми» — одужання ще −10 %, «Радарна» на першому поверсі — ще +1 (разом до +2)'
+    );
+    expect(text).toContain('ще дві біля загону (разом до 4)');
     expect(text).toContain('+' + STIM_AP_BONUS + ' AP за 0 AP, клавіша S');
     expect(text).toContain('«Тінь» — шанс по ній ×0,8');
     expect(text).toContain('із загрози 40 — у 50 % місій зонда й інциденту (не на штурмі й не в Брамі)');

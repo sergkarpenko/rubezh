@@ -316,14 +316,15 @@ describe('п19.6: повні партії політики кампанії з �
   // п22.8 (бот з «Тактичною мережею» і казаном, ADR-0190): 9 погонь з 41, перемога на 36-й з першої спроби
   // п23.2 (сенсор ангара і бонуси довіри, ADR-0193): 32 погоні з 91, перемога на 53-й з першої спроби
   // п23.3 (ADR-0194): мапи місій за районом — 91 і 62 → 89 і 61, другим — 32 → 31
-  it('сід 10 «норма»: другий перехоплювач в ангарі «Порт», 31 погоня з 89; перемога на 53-й', () => {
+  // п25.6 (бот будує базу, ADR-0212): 125 погонь, другим — 50, перемога на 71-й у третьому фіналі
+  it('сід 10 «норма»: другий перехоплювач в ангарі «Порт», 50 погонь з 125; перемога на 71-й', () => {
     let last: Readonly<Party> | null = null;
     const r = simulateParty(10, 'норма', { policy: CAMPAIGN_POLICY, onTick: (p) => (last = p) });
-    expect([r.outcome, r.endDay, r.gateAttempts, r.launches, r.shotDown]).toEqual(['перемога', 53, 1, 89, 61]); // п22.8 — 36-та, 41 і 33; п22.6 — 27-ма, 33 і 28; п22.5 (ADR-0187): 29-та, 4 спроби, 37 і 32; до п22.5 — 42-га, 1 спроба, 49 і 36
+    expect([r.outcome, r.endDay, r.gateAttempts, r.launches, r.shotDown]).toEqual(['перемога', 71, 3, 125, 82]); // п25.6; п23.3 — 53-тя, 1 спроба, 89 і 61; п22.8 — 36-та, 41 і 33; п22.6 — 27-ма, 33 і 28; п22.5 (ADR-0187): 29-та, 4 спроби, 37 і 32; до п22.5 — 42-га, 1 спроба, 49 і 36
     const fin = last as unknown as Party;
     expect(fin.intercept.fighters.map((f) => f.id + ':' + f.region)).toEqual(['1:north', '2:west']);
     const starts = fin.intercept.log.filter((e) => e.type === 'intercept_start').map((e) => e.fighter ?? 1);
-    expect([starts.length, starts.filter((id) => id === 2).length]).toEqual([89, 31]);
+    expect([starts.length, starts.filter((id) => id === 2).length]).toEqual([125, 50]);
     expect(fin.intercept.fighters.every((f) => f.status !== 'бій')).toBe(true); // бій не переживає тік
   }, 30_000);
 

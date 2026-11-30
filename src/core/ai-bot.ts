@@ -220,7 +220,9 @@ function soldierStep(state: GameState, u: Unit, evac?: EvacPolicy, hold: HoldMod
   }
   if (enemies.length === 0) {
     if (u.turret) return false; // п18.4 (ADR-0156): турель нерухома — чекає ворога
-    if (hold) return holdStep(state, u);
+    // п25.6 (ADR-0212; рішення власника «Тримати позицію в дозорі»): у штурмі бази (зона загону `homeZone`)
+    // боєць без видимого ворога не йде до шахти ліфта, а стає в дозор на місці — як із `hold`.
+    if (hold || state.homeZone) return holdStep(state, u);
     // Рух до зони НЛО (дзеркало patrolStep, але без резерву на дозор:
     // демо має досягти швидкого контакту). п18.4: у брамі зона ворогів — своя (state.enemyZone).
     const step = bestPathToNeighbors(state, u, seekZone(state, u), u.ap);

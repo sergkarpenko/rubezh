@@ -630,3 +630,38 @@ describe('п25.5 (ADR-0211): патруль демонів — alienPatrol', () 
     expect(alienPatrol(st)).toEqual(home);
   });
 });
+
+describe('п25.6 (ADR-0212): «Авто» у штурмі бази — тримати позицію в дозорі', () => {
+  const open = { width: 20, height: 20, blocked: new Set<string>() };
+  // ворог далеко за оглядом (12): бійця не видно — без homeZone боєць іде до зони ворогів, у штурмі — дозор на місці
+  const units = (): Unit[] => [
+    makeUnit({ id: 's1', side: 'player', pos: { x: 19, y: 19 } }),
+    makeUnit({ id: 'a1', side: 'alien', pos: { x: 0, y: 0 } }),
+  ];
+  it('без видимого ворога: місія — хід до зони ворогів; штурм (homeZone) — дозор, без ходу', () => {
+    const m = createGame({ map: open, units: units(), enemyZone: [{ x: 0, y: 0 }] });
+    botTurn(m);
+    expect(m.log.some((e) => e.type === 'move' && e.unitId === 's1')).toBe(true);
+    const a = createGame({ map: open, units: units(), enemyZone: [{ x: 0, y: 0 }], homeZone: [{ x: 19, y: 19 }] });
+    botTurn(a);
+    expect(a.log.some((e) => e.type === 'move')).toBe(false);
+    expect(a.units[0].overwatch).toBe(true);
+    expect(a.units[0].pos).toEqual({ x: 19, y: 19 });
+  });
+  it('ворога видно — стріляє, як без homeZone (дозор лише без видимого ворога)', () => {
+    const near = (): Unit[] => [
+      makeUnit({ id: 's1', side: 'player', pos: { x: 10, y: 10 } }),
+      makeUnit({ id: 'a1', side: 'alien', pos: { x: 13, y: 10 } }),
+    ];
+    const m = createGame({ map: open, units: near(), rng: () => 0 });
+    const a = createGame({ map: open, units: near(), rng: () => 0, homeZone: [{ x: 10, y: 10 }] });
+    botTurn(m);
+    botTurn(a);
+    // до загибелі ворога — ті самі постріли; далі ворога не видно: у місії — хід до зони ворогів, у штурмі — ні
+    const upToDeath = (log: GameState['log']): GameState['log'] => log.slice(0, log.findIndex((e) => e.type === 'death') + 1);
+    expect(upToDeath(a.log)).toEqual(upToDeath(m.log));
+    expect(a.log.some((e) => e.type === 'shot')).toBe(true);
+    expect(m.log.some((e) => e.type === 'move')).toBe(true);
+    expect(a.log.some((e) => e.type === 'move')).toBe(false);
+  });
+});

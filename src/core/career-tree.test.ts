@@ -291,7 +291,10 @@ describe('п22.2: сейв v5 (ADR-0182 п. 8, EARS 7)', () => {
 
   it('v4 зіграної партії (загроза, довіра, перехоплювачі) відкривається байт-у-байт, крім версії', () => {
     let last: Readonly<Party> | null = null;
-    simulateParty(7, 'норма', { policy: CAMPAIGN_POLICY, maxDays: 30, onTick: (p) => (last = p) });
+    // п25.6 (ADR-0212): бот кампанії будує план бази (пост, «Лазарет», «Казарма»), якого модулі v4 не виражають, — тут
+    // політика з модулем «Казан алхіміка» II, як до п25.6
+    const policy = { ...CAMPAIGN_POLICY, base: undefined, modules: { cauldron: 2 } };
+    simulateParty(7, 'норма', { policy, maxDays: 30, onTick: (p) => (last = p) });
     const v5 = serializeParty(last as unknown as Party, 'T');
     const data = JSON.parse(v5);
     for (const c of Object.values<Record<string, unknown>>(data.state.roster.careers)) delete c.branches;

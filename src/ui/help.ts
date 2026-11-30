@@ -35,7 +35,7 @@ import {
   createRegions,
 } from '../core/regions';
 import { INCIDENT_WINDOW_MINUTES } from '../core/incidents';
-import { SENSOR_RANGE } from '../core/geo';
+import { SENSOR_RANGE, TICK_MINUTES } from '../core/geo';
 import { BONUS_TEXT } from './regions-panel';
 import { INTERCEPTOR_COST, WORKSHOP_CATALOG } from '../core/workshop';
 import {
@@ -64,7 +64,26 @@ import {
 import { ENEMY_KINDS, ENEMY_NAMES } from '../core/enemies';
 import { SCENARIOS } from '../core/scenarios';
 import { RANK_NAMES } from '../core/career';
-import { BOILER_TICKS_CUT, MECHANIC_TICKS_CUT, MODULES } from '../core/base';
+import {
+  ALCHEMY_NEAR_LAB_PCT,
+  BARRACKS_HIRE_CUT_PCT,
+  BASE_FLOORS,
+  BASE_PLACES,
+  BOILER_NEAR_FORGE_CUT,
+  BOILER_TICKS_CUT,
+  BUILD_TICKS,
+  HIRE_CUT_CAP_PCT,
+  INFIRMARY_CUT_PCT,
+  INFIRMARY_NEAR_BARRACKS_PCT,
+  MAX_BASE_TURRETS,
+  MECHANIC_TICKS_CUT,
+  POST_TURRET_HP,
+  ROOMS,
+  SENSOR_BONUS_CAP,
+  SENSOR_RADAR_CAP,
+  type RoomKind,
+} from '../core/base';
+import { hoursText } from './text';
 import { CHAMPION_BROOD_MULT, CHAMPION_CHANCE, CHAMPION_HP_MULT, CHAMPION_THREAT, ENEMY_BROODS } from '../core/broods';
 import { ANCHOR_ARMOR, ANCHOR_EVERY, ANCHOR_HP, ANCHOR_MAX, CIVILIANS, EXTRA_ENEMY_FROM, RESCUE_NEED, makeSoldier } from '../core/mission';
 import { el } from './dom';
@@ -346,31 +365,9 @@ function growthHtml(): string {
     EXTRA_ENEMY_FROM +
     '-м бійцем — ще один ворог у бою.</li>' +
     '</ul></div>' +
-    '<div><h3>Лабораторія</h3><ul>' +
-    '<li><b>Техноманти</b>: дослідник — очки потоку за рівнем, алхімік — варить у казані, механік — «Кузня» −' +
-    pctText(MECHANIC_TICKS_CUT) +
-    ' часу за рівень (діє найкращий механік). Рівні ' +
-    LEVEL_THRESHOLDS.slice(1)
-      .map((_, i) => i + 2)
-      .join(' і ') +
-    ' — після ' +
-    LEVEL_THRESHOLDS.slice(1).join(' і ') +
-    ' протоколів у штаті.</li>' +
-    '<li><b>Приміщення бази</b> (будівництво — доба): «' +
-    MODULES.stand.name +
-    '» — четвертий слот після «Розширення лабораторії», «' +
-    MODULES.boiler.name +
-    '» — «Кузня» −' +
-    pctText(BOILER_TICKS_CUT) +
-    ' часу за рівень, «' +
-    MODULES.cauldron.name +
-    '» II — дві порції за раз.</li>' +
-    '<li><b>Казан</b>: «Стимулятор» (+' +
-    STIM_AP_BONUS +
-    ' AP за 0 AP, клавіша S; «Авто» вживає сам), «Щит» (поглинає перше влучання), «' +
-    WORKSHOP_CATALOG.elixir.name +
-    '» (обидва); кредити й трофеї, видача — у вікні перед вильотом.</li>' +
-    '</ul></div>' +
+    // п25.6 (ADR-0212): «Розрив» — у першому ряду поруч із «Загоном», «Лабораторія» — поруч із «Базою»: сітка у два
+    // стовпці бере висоту ряду за вищим, тож найвищий стовпчик («База») ставимо в ряд з другим за висотою
+    // (гейт e2e висоти «Розвитку» на 1024 × 768 — 736 px)
     '<div><h3>Розрив</h3><ul>' +
     '<li><b>Виводки</b>: ' +
     brood('ash') +
@@ -401,7 +398,78 @@ function growthHtml(): string {
     WORKSHOP_CATALOG.elixir.name +
     '».</li>' +
     '</ul></div>' +
+    '<div><h3>Лабораторія</h3><ul>' +
+    '<li><b>Техноманти</b>: дослідник — очки потоку за рівнем, алхімік — варить в «Алхімічній», механік — «Кузня» −' +
+    pctText(MECHANIC_TICKS_CUT) +
+    ' часу за рівень (діє найкращий механік). Рівні ' +
+    LEVEL_THRESHOLDS.slice(1)
+      .map((_, i) => i + 2)
+      .join(' і ') +
+    ' — після ' +
+    LEVEL_THRESHOLDS.slice(1).join(' і ') +
+    ' протоколів у штаті.</li>' +
+    '<li><b>Варіння</b> («Алхімічна»): «Стимулятор» (+' +
+    STIM_AP_BONUS +
+    ' AP за 0 AP, клавіша S; «Авто» вживає сам), «Щит» (поглинає перше влучання), «' +
+    WORKSHOP_CATALOG.elixir.name +
+    '» (обидва); кредити й трофеї, видача — у вікні перед вильотом.</li>' +
+    '</ul></div>' +
+    baseColHtml() +
     '</div>'
+  );
+}
+
+// п25.6 (ADR-0212; ADR-0207 п. 19, 244 (б), 245 (б)): стовпчик «База» вкладки «Розвиток» — план, будівництво,
+// приміщення з ефектами, сусідство, штурм на мапі бази; числа — з констант ядра (урок П9.1).
+const roomName = (k: RoomKind): string => '«' + ROOMS[k].name + '»';
+function baseColHtml(): string {
+  return (
+    '<div><h3>База</h3><ul>' +
+    '<li><b>План</b>: ' +
+    BASE_PLACES +
+    ' місць на ' +
+    BASE_FLOORS +
+    ' поверхах — «Місто · База» на панелі мапи (на дотику — вкладка «Вузол»). Тап по вільному місцю — будівництво: кредити одразу, готове за ' +
+    (BUILD_TICKS * TICK_MINUTES === 1440 ? 'добу' : hoursText((BUILD_TICKS * TICK_MINUTES) / 60)) +
+    ', одне за раз; «Знести» — без повернення.</li>' +
+    '<li><b>Приміщення</b> (I і II, дублі складаються): ' +
+    roomName('boiler') +
+    ' — «Кузня» −' +
+    pctText(BOILER_TICKS_CUT) +
+    ' часу за рівень; ' +
+    roomName('alchemy') +
+    ' — алхімік варить, II — дві порції; ' +
+    roomName('infirmary') +
+    ' — одужання −' +
+    INFIRMARY_CUT_PCT +
+    ' % за рівень; ' +
+    roomName('barracks') +
+    ' — найм −' +
+    BARRACKS_HIRE_CUT_PCT +
+    ' % за рівень (до −' +
+    HIRE_CUT_CAP_PCT +
+    ' %) і новобранець за рівень; ' +
+    roomName('sensor') +
+    ' — радар +1 за рівень (до ' +
+    SENSOR_RADAR_CAP +
+    '); ' +
+    roomName('post') +
+    ' — турель у штурмі (' +
+    POST_TURRET_HP.join(' / ') +
+    ' HP); «Лабораторія» II — четвертий слот після «Розширення лабораторії».</li>' +
+    '<li><b>Сусідство</b> (бурштинова лінія): «Котельня» біля «Кузні» — ще −' +
+    pctText(BOILER_NEAR_FORGE_CUT) +
+    ', «Алхімічна» біля «Лабораторії» — варіння −' +
+    (100 - ALCHEMY_NEAR_LAB_PCT) +
+    ' %, «Лазарет» біля «Казарми» — одужання ще −' +
+    (100 - INFIRMARY_NEAR_BARRACKS_PCT) +
+    ' %, «Радарна» на першому поверсі — ще +1 (разом до +' +
+    SENSOR_BONUS_CAP +
+    ').</li>' +
+    '<li><b>Штурм вузла</b> — на мапі бази: демони спускаються шахтою ліфта, загін — у глибині нижнього поверху, незбудоване — скеля; турелі постів — у дверях, після «Ключа брами» — ще дві біля загону (разом до ' +
+    MAX_BASE_TURRETS +
+    ').</li>' +
+    '</ul></div>'
   );
 }
 

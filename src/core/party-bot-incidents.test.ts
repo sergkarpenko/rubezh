@@ -66,18 +66,20 @@ describe('п23.8: місія інциденту бот-гравцем', () => {
     expect(partyBotIncidentStep(q, CAMPAIGN_POLICY).launched).toBe(false);
     expect(q.campaign.incidents.list).toHaveLength(1);
   });
-  it('партія з появою: бот кампанії йде на кожен інцидент (сід 7 «норма» — 14 з 14, перемога на 34-й); без поля — усі пропущені', () => {
+  // п25.6 (бот будує базу, ADR-0212): 11 з 11, перемога на 30-й (до п25.6 — 14 з 14, 34-та)
+  it('партія з появою: бот кампанії йде на кожен інцидент (сід 7 «норма» — 11 з 11, перемога на 30-й); без поля — усі пропущені', () => {
     const r = simulateParty(7, 'норма', { policy: CAMPAIGN_POLICY, incidents: true });
     expect([r.outcome, r.endDay, r.incidentsSpawned, r.incidentsLaunched, r.incidentsWon, r.incidentsMissed]).toEqual([
       'перемога',
-      34,
-      14,
-      14,
-      14,
+      30,
+      11,
+      11,
+      11,
       0,
     ]);
     const n = simulateParty(7, 'норма', { policy: { ...CAMPAIGN_POLICY, incidents: undefined }, incidents: true });
-    expect([n.outcome, n.endDay, n.incidentsLaunched, n.incidentsMissed]).toEqual(['перемога', 30, 0, n.incidentsSpawned]);
+    // п25.6: 30-та → 33-тя; 13-й інцидент ще у вікні на мить перемоги — пропущено 12
+    expect([n.outcome, n.endDay, n.incidentsLaunched, n.incidentsMissed, n.incidentsSpawned]).toEqual(['перемога', 33, 0, 12, 13]);
   });
   it('тік з місією зонда — без місії інциденту, навіть коли інцидент активний (231 (б), ADR-0199)', () => {
     const PROBE = new Set(['mission_won', 'mission_lost', 'mission_evacuated']);
