@@ -205,7 +205,7 @@ export function createWorkshopPanel(deps: WorkshopPanelDeps): WorkshopPanel {
     head.className = 'meta';
     const active = w.brew[0];
     head.innerHTML =
-      '<b>Казан алхіміка' +
+      '<b>Алхімічна' + // п25.2 (аудит PR #575): «Казан алхіміка» став приміщенням
       (level >= CAULDRON_DOUBLE_LEVEL ? ' II' : level >= 1 ? ' I' : '') +
       '</b> · ' +
       (level < 1

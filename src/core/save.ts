@@ -65,6 +65,7 @@ import {
   type TrophyStore,
   SCIENTIST_SPECS,
   BASE_LAB_SLOTS,
+  LAB_EXTENSION_PROJECT,
 } from './research';
 import {
   BASE_PLACES,
@@ -824,7 +825,7 @@ function parseSave(json: string): SaveData {
   // п25.2 (ADR-0208): v7 — план бази обов'язковий, поля `modules` немає; v1–v6 — модулі необов'язкові, рівні 0..найвищий,
   // поле `base` не читається (як поля регіонів у v3 і інцидентів у v5)
   if (data.version === SAVE_VERSION) {
-    if (st.modules !== undefined || !validBasePlan(st.base)) fail('Пошкоджені дані збереження: план бази');
+    if (st.modules !== undefined || !validBasePlan(st.base, rsv?.completed ?? [])) fail('Пошкоджені дані збереження: план бази');
   } else if (st.modules !== undefined && !validModules(st.modules)) fail('Пошкоджені дані збереження: модулі бази'); // поле `base` у v1–v6 не читається
   // аудит PR #551: «Стенд» («Лабораторія» II) — слот понад «Розширення лабораторії»: слотів не менше 3 + стенд
   const lab2 = data.version === SAVE_VERSION ? st.base!.places[LAB_PLACE]!.level - 1 : (st.modules?.stand ?? 0);
@@ -909,10 +910,12 @@ function validRoom(r: unknown): r is { kind: string; level: number } {
   );
 }
 
-function validBasePlan(b: unknown): b is BasePlan {
+function validBasePlan(b: unknown, completed: readonly string[]): b is BasePlan {
   if (b === null || typeof b !== 'object' || Array.isArray(b)) return false;
   const o = b as Record<string, unknown>;
-  if (Object.keys(o).length !== 2 || !Array.isArray(o.places) || o.places.length !== BASE_PLACES) return false;
+  if (Object.keys(o).length !== 3 || !Array.isArray(o.places) || o.places.length !== BASE_PLACES) return false;
+  // аудит PR #575: новобранців «Казарм» — не більше, ніж рівнів «Казарм», що вже були (лічильник не меншає при зносі)
+  if (!Number.isInteger(o.recruited) || (o.recruited as number) < 0 || (o.recruited as number) > BASE_PLACES * 2) return false;
   const places = o.places as unknown[];
   for (let p = 0; p < BASE_PLACES; p++) {
     const r = places[p];
@@ -927,6 +930,8 @@ function validBasePlan(b: unknown): b is BasePlan {
   if (!Number.isInteger(c.ticksLeft) || (c.ticksLeft as number) < 1 || (c.ticksLeft as number) > BUILD_TICKS) return false;
   const here = places[c.place as number] as { kind: string; level: number } | null;
   if (here === null) return BUILD_KINDS.includes(c.kind as never) && c.level === 1;
+  // аудит PR #575: «Лабораторія» II будується лише після «Розширення лабораторії» (buildBlocker)
+  if (c.kind === 'lab' && !completed.includes(LAB_EXTENSION_PROJECT)) return false;
   return c.kind === here.kind && c.level === here.level + 1 && here.level < roomMaxLevel(here.kind as never);
 }
 

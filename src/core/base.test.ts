@@ -73,6 +73,19 @@ describe('п25.2: сітка і будівництво (EARS 1–2)', () => {
     expect(p.base.build).toBeNull();
   });
 
+  it('ціни рівнів (кандидати ADR-0207 п. 9, рішення власника «Кандидати як є»)', () => {
+    expect(Object.fromEntries(Object.entries(ROOMS).map(([k, d]) => [k, d.prices]))).toEqual({
+      lab: [0, 160],
+      forge: [0],
+      boiler: [120, 200],
+      alchemy: [100, 180],
+      infirmary: [120, 180],
+      barracks: [140, 200],
+      sensor: [160, 240],
+      post: [180, 260],
+    });
+  });
+
   it('сусіди — по поверху і по вертикалі, до чотирьох', () => {
     expect(placeNeighbors(0)).toEqual([1, 4]);
     expect(placeNeighbors(5)).toEqual([4, 6, 1, 9]);
@@ -219,6 +232,7 @@ describe('п25.2: ефекти приміщень і дублі (EARS 3)', () =>
     expect(healPct(planWith({ 4: ['infirmary', 1] }))).toBe(75);
     expect(healPct(planWith({ 4: ['infirmary', 2] }))).toBe(50);
     expect(healPct(planWith({ 4: ['infirmary', 2], 5: ['barracks', 1] }))).toBe(45);
+    expect(healPct(planWith({ 4: ['infirmary', 1], 5: ['barracks', 1] }))).toBe(67.5); // аудит PR #575: без округлення відсотка
     expect(healPct(planWith({ 4: ['infirmary', 2], 9: ['infirmary', 2] }))).toBe(25); // −100 % → стеля 25 %
   });
 
@@ -232,6 +246,13 @@ describe('п25.2: ефекти приміщень і дублі (EARS 3)', () =>
     startBuild(econ, r, plan, 4, 'infirmary');
     finish(plan, r, roster);
     expect(roster.hospital).toEqual({ s1: 8, s2: 1 }); // ceil(7,5) = 8; ceil(0,75) = 1
+    startBuild(econ, r, plan, 5, 'barracks'); // «Казарма» поруч — × 0,9 і для тих, хто в лікарні
+    finish(plan, r, roster);
+    expect(roster.hospital).toEqual({ s1: 8, s2: 1 }); // ceil(8 × 67,5 / 75) = ceil(7,2) = 8
+  });
+
+  it('аудит PR #575: одне округлення тиків лікарні — 20 HP з «Лазаретом» I біля «Казарми» — 27 тіків, а не 28', () => {
+    expect(Math.ceil((20 * 2 * healPct(planWith({ 4: ['infirmary', 1], 5: ['barracks', 1] }))) / 100)).toBe(27);
   });
 
   it('«Казарма»: новобранець безкоштовно з готовності кожного рівня; знижка найму −10 % / −20 %, разом не більше 30 %', () => {
@@ -247,6 +268,17 @@ describe('п25.2: ефекти приміщень і дублі (EARS 3)', () =>
     startBuild(econ, r, plan, 4, 'barracks');
     finish(plan, r, roster);
     expect(roster.soldiers).toHaveLength(8);
+    // аудит PR #575: «Знести» і збудувати знову — нового новобранця немає (лічильник recruited)
+    demolishRoom(plan, r, 4);
+    startBuild(econ, r, plan, 4, 'barracks');
+    finish(plan, r, roster);
+    startBuild(econ, r, plan, 4, 'barracks');
+    finish(plan, r, roster);
+    expect([roster.soldiers.length, plan.recruited]).toEqual([8, 2]);
+    startBuild(econ, r, plan, 5, 'barracks'); // друга «Казарма» — рівень понад видані
+    finish(plan, r, roster);
+    expect([roster.soldiers.length, plan.recruited]).toEqual([9, 3]);
+    demolishRoom(plan, r, 5);
     expect(hireCutPct(plan)).toBe(20);
     expect(hireCutPct(planWith({ 4: ['barracks', 2], 5: ['barracks', 2] }))).toBe(30);
     expect(hireCutPct(createBasePlan())).toBe(0);
@@ -334,10 +366,13 @@ describe('п25.2: модулі Фази 22 — приміщення; сейв v7
     expect(alchemyLevel(m.base)).toBe(2);
     expect(m.research.slots).toBe(BASE_LAB_SLOTS + 2);
     expect(JSON.parse(serializeParty(m, 'T')).version).toBe(7);
+    // поле `base` у v1–v6 не читається (як поля регіонів у v3)
+    const junk = JSON.stringify({ ...JSON.parse(v6), state: { ...JSON.parse(v6).state, base: 'garbage' } });
+    expect(deserializeParty(junk).base).toEqual(m.base);
   });
 
   it('пошкоджений план v7 — відмова', () => {
-    type D = { state: { base?: { places: unknown[]; build: unknown }; modules?: unknown } };
+    type D = { state: { base?: { places: unknown[]; build: unknown; recruited?: number }; modules?: unknown } };
     const json = (): D => JSON.parse(serializeParty(createParty(7), 'T')) as D;
     const bad = (mut: (d: D) => void): void => {
       const d = json();
@@ -356,6 +391,9 @@ describe('п25.2: модулі Фази 22 — приміщення; сейв v7
     bad((d) => (d.state.base!.build = { place: FORGE_PLACE, kind: 'forge', level: 2, ticksLeft: 4 }));
     bad((d) => (d.state.base!.places[LAB_PLACE] = { kind: 'lab', level: 2 })); // «Лабораторія» II без четвертого слота
     bad((d) => (d.state.modules = { boiler: 1 }));
+    bad((d) => (d.state.base!.recruited = -1));
+    bad((d) => delete (d.state.base as Record<string, unknown>).recruited);
+    bad((d) => (d.state.base!.build = { place: LAB_PLACE, kind: 'lab', level: 2, ticksLeft: 4 })); // без «Розширення лабораторії»
     expect(ROOMS.lab.prices).toHaveLength(2);
   });
 });

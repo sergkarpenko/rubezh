@@ -688,7 +688,8 @@ export function createPanels(deps: PanelsDeps): Panels {
         '⚠ Ремонт не почався сам: боєготових немає, а після ремонту не лишиться на вербування (' +
         party.econ.money +
         ' з ' +
-        (FIGHTER_REPAIR_COST + hirePrice(preset, party.campaign.regions, hireCutPct(party.base))) +
+        // аудит PR #575: поріг — той самий, що в repairRisksBankruptcy (ціна найму без знижки «Казарми», ADR-0208 «Наслідки»)
+        (FIGHTER_REPAIR_COST + hirePrice(preset, party.campaign.regions)) +
         ').';
       box.appendChild(warn);
     }

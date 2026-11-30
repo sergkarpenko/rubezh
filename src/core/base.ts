@@ -57,13 +57,16 @@ export interface Construction {
 export interface BasePlan {
   places: (Room | null)[]; // BASE_PLACES місць, рахунок поверхами зліва (від шахти)
   build: Construction | null; // одне будівництво за раз (рішення власника п25.2)
+  // Новобранців «Казарм» уже видано (аудит PR #575): новобранець — лише за рівень понад цей лічильник,
+  // тож «Знести» і збудувати знову нового не дає.
+  recruited: number;
 }
 
 export function createBasePlan(): BasePlan {
   const places: (Room | null)[] = Array.from({ length: BASE_PLACES }, () => null);
   places[LAB_PLACE] = { kind: 'lab', level: 1 };
   places[FORGE_PLACE] = { kind: 'forge', level: 1 };
-  return { places, build: null };
+  return { places, build: null, recruited: 0 };
 }
 
 export function roomMaxLevel(kind: RoomKind): number {
@@ -193,7 +196,11 @@ export function baseTick(
   plan.places[b.place] = room;
   plan.build = null;
   if (room.kind === 'lab') research.slots += 1;
-  if (room.kind === 'barracks') recruitSoldier(roster, preset);
+  // «Казарма»: новобранець за кожен рівень, якого разом у «Казармах» ще не було (I — одного, II — ще одного)
+  if (room.kind === 'barracks' && levelSum(plan, 'barracks') > plan.recruited) {
+    plan.recruited += 1;
+    recruitSoldier(roster, preset);
+  }
   const heal1 = healPct(plan);
   if (heal1 !== heal0)
     for (const id of Object.keys(roster.hospital)) roster.hospital[id] = Math.max(1, Math.ceil((roster.hospital[id] * heal1) / heal0));
@@ -245,7 +252,8 @@ export function brewTicks(ticks: number, plan: BasePlan): number {
 }
 
 // «Лазарет»: відсоток тиків одужання (100 — як `HEAL_TICKS_PER_HP`); I — −25 %, II — −50 % (1,5 / 1 тік на HP),
-// дублі складаються, сусідство з «Казармою» — ще × 0,9; не швидше 0,5 тіка на HP (25 %).
+// дублі складаються, сусідство з «Казармою» — ще × 0,9 (без округлення: 67,5 — двійково точне, аудит PR #575 —
+// одне округлення тиків); не швидше 0,5 тіка на HP (25 %).
 export const INFIRMARY_CUT_PCT = 25;
 export const INFIRMARY_NEAR_BARRACKS_PCT = 90;
 export const HEAL_PCT_MIN = 25;
@@ -255,7 +263,7 @@ export function healPct(plan?: BasePlan): number {
   const rooms = roomsOf(plan, 'infirmary');
   if (rooms.length === 0) return 100;
   let pct = 100 - INFIRMARY_CUT_PCT * levelSum(plan, 'infirmary');
-  if (rooms.some((r) => nextTo(plan, r.place, 'barracks'))) pct = Math.round((pct * INFIRMARY_NEAR_BARRACKS_PCT) / 100);
+  if (rooms.some((r) => nextTo(plan, r.place, 'barracks'))) pct = (pct * INFIRMARY_NEAR_BARRACKS_PCT) / 100;
   return Math.max(HEAL_PCT_MIN, pct);
 }
 
@@ -360,7 +368,7 @@ export function buildModule(
   return startBuild(econ, research, plan, p, MODULE_KIND[id], preset);
 }
 
-// Міграція модулів сейва v6 і старіших (ADR-0207 п. 14): рівні → приміщення на типових місцях.
+// Міграція модулів сейва v6 і старіших (ADR-0207 п. 14): рівні → приміщення на типових місцях («Казарм» у них немає).
 export function planFromModules(m: Partial<Record<ModuleId, number>> | undefined): BasePlan {
   const plan = createBasePlan();
   if ((m?.stand ?? 0) > 0) plan.places[LAB_PLACE] = { kind: 'lab', level: 2 };
@@ -370,5 +378,9 @@ export function planFromModules(m: Partial<Record<ModuleId, number>> | undefined
 }
 
 export function copyBasePlan(plan: BasePlan): BasePlan {
-  return { places: plan.places.map((r) => (r === null ? null : { ...r })), build: plan.build === null ? null : { ...plan.build } };
+  return {
+    places: plan.places.map((r) => (r === null ? null : { ...r })),
+    build: plan.build === null ? null : { ...plan.build },
+    recruited: plan.recruited,
+  };
 }

@@ -155,9 +155,7 @@ describe('п22.5: казан алхіміка — «Стимулятор» і «
     expect(BREW_IDS).toEqual(['stim', 'shield', 'elixir']); // п22.7: + «Еліксир чемпіона»
     expect(WORKSHOP_CATALOG.stim).toMatchObject({ name: 'Стимулятор', cost: 30, ticks: 12, trophies: { demon: 1 } });
     expect(WORKSHOP_CATALOG.shield).toMatchObject({ name: 'Щит', cost: 40, ticks: 16, trophies: { hound: 1 } });
-    expect(() => orderItem(rich(), createWorkshop(), createResearch(), 'stim')).toThrow(
-      '«Стимулятор» варить «Казан алхіміка», а не «Кузня»'
-    );
+    expect(() => orderItem(rich(), createWorkshop(), createResearch(), 'stim')).toThrow('«Стимулятор» варить «Алхімічна», а не «Кузня»');
   });
 
   it('без казана, без алхіміка, рівень для «Щита» — throw без оплати', () => {

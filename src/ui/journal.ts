@@ -460,7 +460,7 @@ export function researchEventText(e: ResearchEvent): { text: string; cls: string
       };
     case 'build': // п25.2 (ADR-0208): будівництво приміщення почато; рівень — римською, як модулі
       return { text: '⚒ Будівництво: «' + ROOMS[e.kind].name + '»' + roomLevelText(e.kind, e.level) + ' — готове за добу', cls: '' };
-    case 'built':
+    case 'built': // аудит PR #575: «Казарма» — і новобранець (якщо рівень новий, base.ts — лічильник recruited)
       return { text: '⚑ Приміщення готове: «' + ROOMS[e.kind].name + '»' + roomLevelText(e.kind, e.level) + ' ✓', cls: 'win' };
     case 'demolish':
       return { text: '⚒ Знесено: «' + ROOMS[e.kind].name + '»', cls: '' };

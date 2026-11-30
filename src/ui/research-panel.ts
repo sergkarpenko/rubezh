@@ -85,7 +85,7 @@ const pct = (k: number): string => Math.round(k * 100) + ' %';
 
 export const SPEC_HINT: Record<ScientistSpec, string> = {
   researcher: 'очки потоку за рівнем (1 / 2 / 3)',
-  alchemist: 'варить витратники в «Казані алхіміка»',
+  alchemist: 'варить витратники в «Алхімічній»',
   mechanic: '«Кузня» швидша на ' + pct(MECHANIC_TICKS_CUT) + ' за рівень найкращого механіка',
 };
 

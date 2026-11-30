@@ -222,7 +222,7 @@ export function orderItem(
 ): WorkshopOrder {
   const def = WORKSHOP_CATALOG[id];
   if (!def) throw new Error('Невідомий предмет: ' + id);
-  if (def.brewed) throw new Error('«' + def.name + '» варить «Казан алхіміка», а не «Кузня»');
+  if (def.brewed) throw new Error('«' + def.name + '» варить «Алхімічна», а не «Кузня»');
   if (!itemUnlocked(research, id)) {
     throw new Error('Предмет ще не досліджено: ' + itemName(id));
   }
