@@ -399,10 +399,27 @@ describe('п22.5 (ADR-0187): рядки модулів бази, казана, �
   const nm = (id: string): string => ({ s1: 'Вовк', a1: 'Демон Сажа' })[id] ?? id;
   it('модуль бази: рівень римською лише в модулів з кількома рівнями', () => {
     expect(researchEventText(evResearch({ type: 'module', id: 'boiler', level: 2 }))).toEqual({
-      text: '⚑ Модуль бази: «Паровий котел» II ✓',
+      text: '⚑ Модуль бази: «Котельня» II ✓', // п25.2: старі події сейвів v6 — назвами приміщень
       cls: 'win',
     });
-    expect(researchEventText(evResearch({ type: 'module', id: 'stand', level: 1 }))?.text).toBe('⚑ Модуль бази: «Стенд техномантів» ✓');
+    expect(researchEventText(evResearch({ type: 'module', id: 'stand', level: 1 }))?.text).toBe('⚑ Модуль бази: «Лабораторія II» ✓');
+  });
+  it('п25.2 (ADR-0208): будівництво, готовність і знесення приміщення; рівень — римською лише з кількома рівнями', () => {
+    expect(researchEventText(evResearch({ type: 'build', kind: 'infirmary', level: 2, place: 5 }))).toEqual({
+      text: '⚒ Будівництво: «Лазарет» II — готове за добу',
+      cls: '',
+    });
+    expect(researchEventText(evResearch({ type: 'built', kind: 'sensor', level: 1, place: 2 }))).toEqual({
+      text: '⚑ Приміщення готове: «Сенсорна» I ✓',
+      cls: 'win',
+    });
+    expect(researchEventText(evResearch({ type: 'built', kind: 'lab', level: 2, place: 0 }))?.text).toBe(
+      '⚑ Приміщення готове: «Лабораторія» II ✓'
+    );
+    expect(researchEventText(evResearch({ type: 'demolish', kind: 'post', place: 9 }))).toEqual({
+      text: '⚒ Знесено: «Оборонний пост»',
+      cls: '',
+    });
   });
   it('казан: варіння і готове, ×2 — лише з двома порціями', () => {
     expect(workshopEventText(evWorkshop({ type: 'brew', id: 'shield', ticks: 16, count: 2 }))?.text).toMatch(

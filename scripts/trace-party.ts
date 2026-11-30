@@ -16,6 +16,7 @@
 // Probe констант гри — у копії репозиторію (патерн П10.4). Детермінізм
 // (ADR-0003): сіди 1..N. Зведення для звіту — docs/reports/t20-bankruptcies.md.
 
+import { baseTick, sensorRadar } from '../src/core/base';
 import { writeFileSync } from 'node:fs';
 import { advanceTime, geoDay } from '../src/core/geo';
 import { economyTick, hirePrice } from '../src/core/economy';
@@ -108,12 +109,13 @@ function run(seed: number): Rec {
     interceptTick(party.intercept, party.geo);
     partyBotAirBattle(party, policy.intercept); // п19.6: як simulateParty
     repairTick(party.intercept, party.geo);
-    advanceTime(party.geo, 1, radarRange(party.research));
+    advanceTime(party.geo, 1, sensorRadar(radarRange(party.research), party.base)); // п25.2: «Сенсорна» — як simulateParty
     economyTick(party.econ, party.geo, preset, totalTrust(party.campaign.regions)); // п19.2: дотація з довір
     const m2 = party.econ.money;
     researchTick(party.research, party.econ, party.geo, preset);
     const m3 = party.econ.money;
-    workshopTick(party.workshop, party.intercept, party.geo);
+    workshopTick(party.workshop, party.intercept, party.geo, party.base);
+    baseTick(party.base, party.research, party.roster, preset); // п25.2 (ADR-0208): будівництво — як simulateParty
     hospitalTick(party.roster);
     campaignTick({ geo: party.geo, roster: party.roster, econ: party.econ }, party.campaign); // п18.3: загроза до місії — як кінець partyTick (main.ts)
     const assault = partyBotAssaultStep(party, policy); // п18.4 (ADR-0156): штурм бази — як simulateParty

@@ -79,7 +79,22 @@ import { completeMission, createMission } from './core/mission';
 import { FORGE_WEAPONS, isForgeWeapon, WEAPONS } from './core/weapons';
 import { autoBattle } from './core/ai-bot';
 import { createParty, deserializeParty, serializeParty, type Party } from './core/save';
-import { MODULE_IDS, MODULES, buyModule } from './core/base';
+import {
+  BASE_PLACES,
+  BUILD_KINDS,
+  BUILD_TICKS,
+  FORGE_PLACE,
+  LAB_PLACE,
+  ROOMS,
+  baseTick,
+  demolishRoom,
+  healPct,
+  hireCutPct,
+  roomMaxLevel,
+  sensorRadar,
+  startBuild,
+  type RoomKind,
+} from './core/base';
 import {
   awaitingBranch,
   awaitingRole,
@@ -152,10 +167,11 @@ function tick(p: Party): void {
   if (fighterInBattle(p.intercept)) return; // п19.3: бій будь-якого перехоплювача
   if (assault(p)) return;
   const preset = p.campaign.preset;
-  advanceTime(p.geo, 1, radarRange(p.research)); // п18.2
+  advanceTime(p.geo, 1, sensorRadar(radarRange(p.research), p.base)); // п18.2; п25.2: «Сенсорна»
   economyTick(p.econ, p.geo, preset);
   researchTick(p.research, p.econ, p.geo, preset);
-  workshopTick(p.workshop, p.intercept, p.geo);
+  workshopTick(p.workshop, p.intercept, p.geo, p.base);
+  baseTick(p.base, p.research, p.roster, preset); // п25.2 (ADR-0208): будівництво — тим самим тіком, що й partyTick
   hospitalTick(p.roster);
   interceptTick(p.intercept, p.geo);
   repairTick(p.intercept, p.geo);
@@ -173,7 +189,7 @@ function campaignBattle(p: Party, op: 'штурм' | 'брама', hold = false)
   if (op === 'штурм') expect(m.state.units.filter((u) => u.turret).length, 'турелі штурму').toBe(gateKeyDone(p) ? 2 : 0);
   const fought = autoBattle(m.state, undefined, undefined, hold).outcome;
   const outcome = fought === 'триває' ? 'поразка' : fought;
-  const aftermath = applyMissionResult(p.roster, m.state);
+  const aftermath = applyMissionResult(p.roster, m.state, healPct(p.base));
   assignBotRoles(p.roster);
   assignBotBranches(p.roster); // п22.2: як бот партії (party-bot.ts)
   removeLostEquipment(p.workshop, aftermath.lost);
@@ -211,7 +227,7 @@ function mission(p: Party, i: number): void {
     if (u.side === 'alien') expect(avail.includes(enemyKind(u)), 'склад за загрозою ' + p.campaign.threat).toBe(true);
   const fought = autoBattle(m.state, undefined, undefined, i % 2 === 1).outcome; // п18.6: непарний i — дозор бота
   const outcome = fought === 'триває' ? 'поразка' : fought;
-  const aftermath = applyMissionResult(p.roster, m.state);
+  const aftermath = applyMissionResult(p.roster, m.state, healPct(p.base));
   assignBotRoles(p.roster);
   assignBotBranches(p.roster); // п22.2: як бот партії (party-bot.ts)
   removeLostEquipment(p.workshop, aftermath.lost);
@@ -273,20 +289,24 @@ function apply(p: Party, c: Cmd): Party {
     days: () => ticks(48 * (1 + (c.n % 3))),
     // «+1 доба», доки не завершиться протокол або замовлення цеху (не довше 10 діб)
     wait: () => ticks(480, () => research.completed.length + workshop.queue.length !== finished),
-    hire: () => hireSoldier(econ, p.roster, preset),
+    hire: () => hireSoldier(econ, p.roster, preset, undefined, hireCutPct(p.base)),
     scientist: () => hireScientist(econ, research, preset, SCIENTIST_SPECS[c.i % SCIENTIST_SPECS.length]), // п22.5
     dismiss: () => fireScientist(research, pick([], research.scientists)?.id ?? ''),
     project: () => startProject(econ, research, pick(open, ALL_PROJECTS)!.id, preset),
-    order: () => orderItem(econ, workshop, research, item(researched), preset, p.modules),
-    module: () => buyModule(econ, research, p.modules, MODULE_IDS[c.n % MODULE_IDS.length], preset),
-    brew: () => brewItem(econ, workshop, research, p.modules, BREW_IDS[c.i % BREW_IDS.length], preset),
+    order: () => orderItem(econ, workshop, research, item(researched), preset, p.base),
+    // п25.2 (ADR-0208): будівництво будь-якого виду на будь-якому місці (зокрема відмови: «Кузня», зайняте, II без протоколу) і «Знести»
+    module: () =>
+      c.i % 5 === 4
+        ? demolishRoom(p.base, research, c.n % BASE_PLACES)
+        : startBuild(econ, research, p.base, c.n % BASE_PLACES, ALL_ROOM_KINDS[c.i % ALL_ROOM_KINDS.length], preset),
+    brew: () => brewItem(econ, workshop, research, p.base, BREW_IDS[c.i % BREW_IDS.length], preset),
     equip: () => fighter && equipItem(workshop, fighter, item(inStore)),
     unequip: () => equipped && unequipItem(workshop, equipped, item(wears)),
     gun: () => {
       const f = pick(intercept.fighters, intercept.fighters, c.n)!; // п19.3: модуль — на обраний перехоплювач
       (f.gunModule ? removeGunModule : installGunModule)(workshop, intercept, f.id);
     },
-    buy: () => orderInterceptor(econ, workshop, intercept, REGION_IDS[c.n % REGION_IDS.length], preset, research, p.modules),
+    buy: () => orderInterceptor(econ, workshop, intercept, REGION_IDS[c.n % REGION_IDS.length], preset, research, p.base),
     assign: () => assignFighter(intercept, geo, pick(intercept.fighters, intercept.fighters, c.n)!.id, REGION_IDS[c.i % REGION_IDS.length]),
     // три рази з чотирьох — «полювання»: «+1 тік», доки радар не покаже зонд у повітрі
     // (не довше двох діб), запуск, погоня до зустрічі і до п'яти раундів бою
@@ -415,7 +435,7 @@ function broken(p: Party): string[] {
   must(research.active.length <= research.slots && new Set(started).size === started.length, 'протоколи: слоти або повтор');
   // п22.5 (ADR-0187): +1 протоколом «Розширення», +1 модулем «Стенд техномантів»
   must(
-    research.slots === 2 + (research.completed.includes('lab-extension') ? 1 : 0) + p.modules.stand,
+    research.slots === 2 + (research.completed.includes('lab-extension') ? 1 : 0) + (p.base.places[LAB_PLACE]!.level - 1),
     'слоти лабораторії: ' + research.slots
   );
   // п22.5: рівень техноманта — з протоколів, завершених у штаті (не більше завершених загалом)
@@ -423,9 +443,25 @@ function broken(p: Party): string[] {
     research.scientists.every((sc) => sc.done >= 0 && sc.done <= research.completed.length && scientistLevel(sc) <= 3),
     'техномант: протоколів у штаті більше, ніж завершено'
   );
+  // п25.2 (ADR-0208): план бази — «Лабораторія» і «Кузня» на своїх місцях, рівні в межах, будівництво одне й узгоджене
   must(
-    MODULE_IDS.every((k) => p.modules[k] >= 0 && p.modules[k] <= MODULES[k].prices.length),
-    'рівень модуля поза межами'
+    p.base.places.length === BASE_PLACES &&
+      p.base.places[LAB_PLACE]?.kind === 'lab' &&
+      p.base.places[FORGE_PLACE]?.kind === 'forge' &&
+      p.base.places.every(
+        (r, i) => r === null || ((i <= FORGE_PLACE || BUILD_KINDS.includes(r.kind)) && r.level >= 1 && r.level <= roomMaxLevel(r.kind))
+      ),
+    'план бази: місця'
+  );
+  const b = p.base.build;
+  must(
+    b === null ||
+      (b.ticksLeft >= 1 &&
+        b.ticksLeft <= BUILD_TICKS &&
+        (p.base.places[b.place] === null
+          ? b.level === 1
+          : p.base.places[b.place]!.kind === b.kind && b.level === p.base.places[b.place]!.level + 1)),
+    'план бази: будівництво'
   );
   for (const id of started) {
     const before = PROJECT_CATALOG[id].prerequisite;
@@ -667,3 +703,6 @@ describe('property: партія під випадковими командам�
     PARTY_TIMEOUT
   );
 });
+
+// п25.2: усі види приміщень — для команди будівництва (зокрема «Лабораторія» і «Кузня», яких на вільному місці не будують)
+const ALL_ROOM_KINDS = Object.keys(ROOMS) as RoomKind[];

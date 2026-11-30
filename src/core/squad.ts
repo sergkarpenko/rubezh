@@ -116,8 +116,20 @@ export function createRoster(size: number = STARTING_ROSTER_SIZE, preset: Diffic
 // і додає солдата в КІНЕЦЬ ростеру — ветерани залишаються першими у
 // missionSquad. Без RNG: id та ім'я — наступні за лічильником hired.
 // п23.2 (ADR-0193): regions — бонус «Нетрі» в ціні; без них — як до п23.2.
-export function hireSoldier(econ: EconomyState, roster: Roster, preset: DifficultyPreset = DEFAULT_PRESET, regions?: Regions): Unit {
-  spend(econ, hirePrice(preset, regions));
+export function hireSoldier(
+  econ: EconomyState,
+  roster: Roster,
+  preset: DifficultyPreset = DEFAULT_PRESET,
+  regions?: Regions,
+  hireCut = 0 // п25.2 (ADR-0208): знижка «Казарми» у відсотках (hireCutPct плану бази)
+): Unit {
+  spend(econ, hirePrice(preset, regions, hireCut));
+  return recruitSoldier(roster, preset);
+}
+
+// п25.2 (ADR-0208): новобранець без оплати — «Казарма» з готовності (рішення власника «(б) Новобранці,
+// без ліміту»); той самий генератор ростеру, що й найм.
+export function recruitSoldier(roster: Roster, preset: DifficultyPreset = DEFAULT_PRESET): Unit {
   const soldier = rosterSoldier(roster.hired, preset);
   roster.careers[soldier.id] = newCareer(roster.hired);
   roster.hired += 1;
@@ -182,8 +194,15 @@ export function hospitalTick(roster: Roster): void {
 // рахуються готовими (сувора умова власника: банкрутство настає одразу).
 // П11.8: поріг найму — за пресетом (hirePrice; дефолт «норма» — старі
 // виклики без пресету зберігають порівняння з HIRE_PRICE байт-у-байт).
-export function isBankrupt(econ: EconomyState, roster: Roster, preset: DifficultyPreset = DEFAULT_PRESET, regions?: Regions): boolean {
-  return readySoldiers(roster).length === 0 && econ.money < hirePrice(preset, regions);
+// п25.2 (ADR-0208): hireCut — знижка «Казарми» (hireCutPct), той самий поріг, що й ціна найму.
+export function isBankrupt(
+  econ: EconomyState,
+  roster: Roster,
+  preset: DifficultyPreset = DEFAULT_PRESET,
+  regions?: Regions,
+  hireCut = 0
+): boolean {
+  return readySoldiers(roster).length === 0 && econ.money < hirePrice(preset, regions, hireCut);
 }
 
 // Т.22 (ADR-0089): чи загрожує місія банкрутством — якщо загін із squadSize
@@ -195,9 +214,10 @@ export function missionRisksBankruptcy(
   roster: Roster,
   squadSize: number,
   preset: DifficultyPreset = DEFAULT_PRESET,
-  regions?: Regions
+  regions?: Regions,
+  hireCut = 0 // п25.2: знижка «Казарми»
 ): boolean {
-  return readySoldiers(roster).length <= squadSize && econ.money < hirePrice(preset, regions);
+  return readySoldiers(roster).length <= squadSize && econ.money < hirePrice(preset, regions, hireCut);
 }
 
 // Застосувати результат завершеної місії до ростеру (один раз після бою;
@@ -216,7 +236,8 @@ export function missionRisksBankruptcy(
 // з кар'єри до вилучення; виклик — один раз на місію (повторний на тому самому
 // стані дав би ще +1 місію і досвід). Тики лікарні — з різниці maxHp − hp, прирости
 // звання її не міняють.
-export function applyMissionResult(roster: Roster, state: GameState): MissionAftermath {
+// п25.2 (ADR-0208): healPct — відсоток тиків одужання «Лазарету» (healPct плану бази; 100 — як ADR-0021), вгору.
+export function applyMissionResult(roster: Roster, state: GameState, healPct = 100): MissionAftermath {
   // п18.4 (ADR-0156): турелі бази — поза ростером і досвідом
   // п23.5 (ADR-0196): цивільні «Порятунку» — так само поза ростером (і на полі, і серед евакуйованих)
   const deployed = [
@@ -245,7 +266,8 @@ export function applyMissionResult(roster: Roster, state: GameState): MissionAft
       rec.overwatch = false;
       if (settleCareer(rec, career) > 0) promoted.push(rec);
       if (rec.hp < rec.maxHp) {
-        roster.hospital[rec.id] = (rec.maxHp - rec.hp) * HEAL_TICKS_PER_HP;
+        const ticks = (rec.maxHp - rec.hp) * HEAL_TICKS_PER_HP;
+        roster.hospital[rec.id] = healPct === 100 ? ticks : Math.max(1, Math.ceil((ticks * healPct) / 100));
         wounded.push(rec);
       }
       survivors.push(rec);

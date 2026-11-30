@@ -89,7 +89,7 @@ import {
   type ScientistSpec,
   type TrophyCost,
 } from './research';
-import { MODULE_IDS, buyModule, modulePrice, type ModuleId } from './base';
+import { MODULE_IDS, baseTick, buildModule, healPct, hireCutPct, moduleLevel, modulePrice, sensorRadar, type ModuleId } from './base';
 import { ENEMY_ORDER } from './enemies';
 import { rankOf } from './career';
 import {
@@ -416,13 +416,13 @@ export function partyBotHireStep(party: Party, policy: PartyBotPolicy): number {
   const upTo = botHireUpTo(party, policy); // п22.4
   let hired = 0;
   // П11.8: ціна найму за пресетом (hirePrice, ADR-0058) — «норма» 100 байт-у-байт.
-  const cost = hirePrice(party.campaign.preset, party.campaign.regions); // п23.2: бонус «Нетрі»
+  const cost = hirePrice(party.campaign.preset, party.campaign.regions, hireCutPct(party.base)); // п23.2: «Нетрі»; п25.2: «Казарма»
   while (
     readySoldiers(party.roster).length < upTo &&
     party.econ.money >= cost &&
     (party.econ.money - cost >= policy.hireReserve || readySoldiers(party.roster).length === 0)
   ) {
-    hireSoldier(party.econ, party.roster, party.campaign.preset, party.campaign.regions);
+    hireSoldier(party.econ, party.roster, party.campaign.preset, party.campaign.regions, hireCutPct(party.base));
     hired += 1;
   }
   return hired;
@@ -562,7 +562,7 @@ export function partyBotScienceStep(party: Party, policy: PartyBotPolicy): void 
       if (workshopDeficit(party, id) <= 0) continue;
       if (!trophiesAfford(party, policy, WORKSHOP_CATALOG[id].trophies)) continue; // п18.6: трофеї предмета (заряд)
       if (party.econ.money - forgeCost(party, WORKSHOP_CATALOG[id].cost) < reserve) continue;
-      orderItem(party.econ, party.workshop, party.research, id, preset, party.modules, party.campaign.regions);
+      orderItem(party.econ, party.workshop, party.research, id, preset, party.base, party.campaign.regions);
       break;
     }
   }
@@ -571,7 +571,7 @@ export function partyBotScienceStep(party: Party, policy: PartyBotPolicy): void 
     for (const id of FORGE_WEAPONS) {
       if (!itemUnlocked(party.research, id) || weaponDeficit(party, id) <= 0) continue;
       if (party.econ.money - forgeCost(party, WORKSHOP_CATALOG[id].cost) < reserve) continue;
-      orderItem(party.econ, party.workshop, party.research, id, preset, party.modules, party.campaign.regions);
+      orderItem(party.econ, party.workshop, party.research, id, preset, party.base, party.campaign.regions);
       break;
     }
   }
@@ -630,8 +630,8 @@ export function weakestRegion(party: Pick<Party, 'campaign' | 'intercept'>): Reg
 // спершу райони (що не вийшли), де сенсор ангара дасть нові клітинки мапи — поза радаром вузла (з бонусом
 // «Шпилів» і «Пеленгом») і поза сенсорами вже приписаних ангарів; з них — найнижча довіра (рівні — порядок
 // REGION_IDS). Таких немає (ангар «Шпилів» — вузол, «Нетрі» радар 4 покриває цілком) — weakestRegion, як до п23.8.
-export function sensorGain(party: Pick<Party, 'campaign' | 'intercept' | 'geo' | 'research'>, region: RegionId): number {
-  const radar = radarRange(party.research, party.campaign.regions);
+export function sensorGain(party: Pick<Party, 'campaign' | 'intercept' | 'geo' | 'research' | 'base'>, region: RegionId): number {
+  const radar = sensorRadar(radarRange(party.research, party.campaign.regions), party.base); // п25.2: «Сенсорна»
   const sensors = hangarSensors(party.intercept, party.geo);
   const h = hangarPos(region, party.geo);
   let gain = 0;
@@ -644,7 +644,7 @@ export function sensorGain(party: Pick<Party, 'campaign' | 'intercept' | 'geo' |
     }
   return gain;
 }
-export function sensorRegion(party: Pick<Party, 'campaign' | 'intercept' | 'geo' | 'research'>): RegionId {
+export function sensorRegion(party: Pick<Party, 'campaign' | 'intercept' | 'geo' | 'research' | 'base'>): RegionId {
   const regions = party.campaign.regions;
   const fresh = REGION_IDS.filter((id) => !regions[id].out && sensorGain(party, id) > 0);
   if (fresh.length === 0) return weakestRegion(party);
@@ -668,7 +668,7 @@ export function partyBotFleetStep(party: Party, policy: PartyBotPolicy): void {
     sensorRegion(party), // п23.8: з урахуванням сенсора ангара
     party.campaign.preset,
     party.research,
-    party.modules,
+    party.base,
     party.campaign.regions
   );
 }
@@ -686,20 +686,22 @@ function nextSpec(party: Party, policy: PartyBotPolicy): ScientistSpec {
 
 // п22.8: резерв купівель бази (перехоплювач, модулі) — повний загін за ціною найму пресета і ремонт.
 function buildReserve(party: Party, policy: PartyBotPolicy): number {
-  return hirePrice(party.campaign.preset, party.campaign.regions) * botHireUpTo(party, policy) + policy.hireReserve;
+  return hirePrice(party.campaign.preset, party.campaign.regions, hireCutPct(party.base)) * botHireUpTo(party, policy) + policy.hireReserve;
 }
 
-// п22.8 (ADR-0190): модулі бази до рівнів політики, по одному за крок, у порядку MODULE_IDS; «Стенд» —
+// п22.8 (ADR-0190): модулі бази до рівнів політики, по одному за крок, у порядку MODULE_IDS (п25.2: будівництво
+// приміщення на місці модуля, одне за раз — buildModule); «Стенд» —
 // лише після «Розширення лабораторії», «Казан» — лише з алхіміком у штаті; гроші — з резервом найму.
 export function partyBotModuleStep(party: Party, policy: PartyBotPolicy): void {
   if (!policy.modules) return;
   for (const id of MODULE_IDS) {
-    if (party.modules[id] >= (policy.modules[id] ?? 0)) continue;
+    if (moduleLevel(party.base, id) >= (policy.modules[id] ?? 0)) continue;
     if (id === 'stand' && !party.research.completed.includes(LAB_EXTENSION_PROJECT)) continue;
     if (id === 'cauldron' && !party.research.scientists.some((s) => s.spec === 'alchemist')) continue;
-    const price = modulePrice(party.modules, id, party.campaign.preset);
+    if (party.base.build !== null) return; // п25.2: одне будівництво за раз — чекати готовності
+    const price = modulePrice(party.base, party.research, id, party.campaign.preset);
     if (price === undefined || party.econ.money - price < buildReserve(party, policy)) continue;
-    buyModule(party.econ, party.research, party.modules, id, party.campaign.preset);
+    buildModule(party.econ, party.research, party.base, id, party.campaign.preset);
     return;
   }
 }
@@ -724,12 +726,12 @@ function brewDeficit(party: Party, policy: PartyBotPolicy, id: BrewItemId): numb
 export function partyBotBrewStep(party: Party, policy: PartyBotPolicy): void {
   if (!policy.brew || party.workshop.brew.length > 0) return;
   for (const id of policy.brew) {
-    if (!canBrew(party.research, party.modules, id) || brewDeficit(party, policy, id) <= 0) continue;
+    if (!canBrew(party.research, party.base, id) || brewDeficit(party, policy, id) <= 0) continue;
     const cost = WORKSHOP_CATALOG[id].trophies;
     // трофей «чемпіон» — поза ENEMY_ORDER, тож спершу наявність усіх трофеїв (як missingTrophies у brewItem)
     if (missingTrophies(party.research.trophies, cost) !== undefined || !trophiesAfford(party, policy, cost)) continue;
     if (party.econ.money - presetPrice(WORKSHOP_CATALOG[id].cost, party.campaign.preset) < policy.hireReserve) continue;
-    brewItem(party.econ, party.workshop, party.research, party.modules, id, party.campaign.preset);
+    brewItem(party.econ, party.workshop, party.research, party.base, id, party.campaign.preset);
     return;
   }
 }
@@ -776,7 +778,8 @@ export function partyBotMissionStep(party: Party, policy: PartyBotPolicy): Missi
   if (readySoldiers(party.roster).length < size) return info;
   // Т.22 (ADR-0089): запобіжник останнього загону — без грошей на найм
   // останні боєготові в бій не йдуть (розгром був би банкрутством).
-  if (missionRisksBankruptcy(party.econ, party.roster, size, party.campaign.preset, party.campaign.regions)) return info;
+  if (missionRisksBankruptcy(party.econ, party.roster, size, party.campaign.preset, party.campaign.regions, hireCutPct(party.base)))
+    return info;
   const target = missionTargets(party.geo)[0];
   if (!target) return info;
   const squad = missionSquad(party.roster, size);
@@ -795,7 +798,7 @@ export function partyBotMissionStep(party: Party, policy: PartyBotPolicy): Missi
     battle.outcome === 'перемога' ? 'перемога' : battle.outcome === 'евакуйовано' ? 'евакуйовано' : 'поразка';
   completeMission(party.geo, mission.briefing.probeId, outcome);
   awardTrophies(party.research, mission.state, outcome); // п18.2 (ADR-0153 п. 9): трофеї лише за перемогу
-  const aftermath = applyMissionResult(party.roster, mission.state);
+  const aftermath = applyMissionResult(party.roster, mission.state, healPct(party.base));
   assignBotRoles(party.roster); // п16.3 (ADR-0147 п. 12): роль кожному, хто дослужився до «Боєць»
   assignBotBranches(party.roster); // п22.2 (ADR-0182 п. 7): гілки «Сержанта» і «Ветерана»
   removeLostEquipment(party.workshop, aftermath.lost); // броня й око — на склад (ADR-0091)
@@ -823,7 +826,8 @@ export function partyBotIncidentStep(party: Party, policy: PartyBotPolicy): Miss
   if (list.length === 0) return info;
   const size = botSquadSize(party, policy);
   if (readySoldiers(party.roster).length < size) return info;
-  if (missionRisksBankruptcy(party.econ, party.roster, size, party.campaign.preset, party.campaign.regions)) return info;
+  if (missionRisksBankruptcy(party.econ, party.roster, size, party.campaign.preset, party.campaign.regions, hireCutPct(party.base)))
+    return info;
   const target = [...list].sort((a, b) => a.expiresAt - b.expiresAt)[0];
   const squad = missionSquad(party.roster, size);
   const consumables = deployConsumables(party.workshop, squad);
@@ -841,7 +845,7 @@ export function partyBotIncidentStep(party: Party, policy: PartyBotPolicy): Miss
     battle.outcome === 'перемога' ? 'перемога' : battle.outcome === 'евакуйовано' ? 'евакуйовано' : 'поразка';
   completeIncident(party.campaign.incidents, party.geo.log, target.id, outcome, party.geo.minute);
   awardTrophies(party.research, mission.state, outcome);
-  const aftermath = applyMissionResult(party.roster, mission.state);
+  const aftermath = applyMissionResult(party.roster, mission.state, healPct(party.base));
   assignBotRoles(party.roster);
   assignBotBranches(party.roster);
   removeLostEquipment(party.workshop, aftermath.lost);
@@ -875,7 +879,7 @@ function botCampaignBattle(
   const outcome: 'перемога' | 'поразка' | 'евакуйовано' =
     battle.outcome === 'перемога' ? 'перемога' : battle.outcome === 'евакуйовано' ? 'евакуйовано' : 'поразка';
   awardTrophies(party.research, mission.state, outcome);
-  const aftermath = applyMissionResult(party.roster, mission.state);
+  const aftermath = applyMissionResult(party.roster, mission.state, healPct(party.base));
   assignBotRoles(party.roster);
   assignBotBranches(party.roster);
   removeLostEquipment(party.workshop, aftermath.lost);
@@ -1010,10 +1014,17 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
     // П11.8: researchTick/workshopTick додано дзеркально partyTick — без
     // вчених і замовлень no-op (критерій П11.8.2).
     // п18.2 (ADR-0153 п. 12); п23.2 (ADR-0193): бонус «Шпилі» і сенсори ангарів
-    advanceTime(party.geo, 1, radarRange(party.research, party.campaign.regions), hangarSensors(party.intercept, party.geo));
+    // п25.2 (ADR-0208): «Сенсорна» — радар вузла (sensorRadar), як partyTick у main.ts
+    advanceTime(
+      party.geo,
+      1,
+      sensorRadar(radarRange(party.research, party.campaign.regions), party.base),
+      hangarSensors(party.intercept, party.geo)
+    );
     economyTick(party.econ, party.geo, party.campaign.preset, totalTrust(party.campaign.regions)); // п19.2
     researchTick(party.research, party.econ, party.geo, party.campaign.preset);
-    workshopTick(party.workshop, party.intercept, party.geo);
+    workshopTick(party.workshop, party.intercept, party.geo, party.base); // п25.2: черги варіння «Алхімічних»
+    baseTick(party.base, party.research, party.roster, party.campaign.preset); // п25.2: будівництво — як partyTick
     hospitalTick(party.roster);
     // п18.3 (аудит PR #514): загроза — наприкінці тіку, до рішень гравця, як partyTick у main.ts:
     // склад місії цього тіку бачить події доби й відльотів цього тіку; поразка — місій немає.
@@ -1033,7 +1044,7 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
     }
 
     // Фаза 3: найм (перед місіями — загін має бути повним).
-    const hireCost = hirePrice(preset, party.campaign.regions); // п23.2: ціна в мить найму (бонус «Нетрі»)
+    const hireCost = hirePrice(preset, party.campaign.regions, hireCutPct(party.base)); // п23.2: ціна в мить найму («Нетрі», п25.2 — «Казарма»)
     const hiredNow = partyBotHireStep(party, policy);
     res.hiredTotal += hiredNow;
     res.hireSpent += hiredNow * hireCost;
@@ -1126,7 +1137,7 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
 
     // Банкрутство (ADR-0021): боєготових немає і грошей на найм немає
     // (П11.8: поріг найму за пресетом — 120/100/90).
-    if (isBankrupt(party.econ, party.roster, party.campaign.preset, party.campaign.regions)) {
+    if (isBankrupt(party.econ, party.roster, party.campaign.preset, party.campaign.regions, hireCutPct(party.base))) {
       res.outcome = 'банкрутство';
       break;
     }

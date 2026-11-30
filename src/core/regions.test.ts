@@ -228,7 +228,7 @@ describe('п19.2: сейв v4 (ADR-0159 п. 14, EARS 7)', () => {
     const json = serializeParty(p, 'T');
     const data = JSON.parse(json);
     expect(data.version).toBe(SAVE_VERSION);
-    expect(SAVE_VERSION).toBe(6); // п22.2: v5 — гілки кар'єри; п23.4: v6 — інциденти; довіра — та сама
+    expect(SAVE_VERSION).toBe(7); // п25.2: v7 — план бази; п22.2: v5 — гілки кар'єри; п23.4: v6 — інциденти; довіра — та сама
     expect(data.state.campaign.regions.east).toEqual({ trust: 0, out: true });
     const again = deserializeParty(json);
     expect(again.campaign.regions).toEqual(p.campaign.regions);

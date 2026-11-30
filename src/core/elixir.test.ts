@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { createEconomy, type EconomyState } from './economy';
 import { CHAMPION_TROPHY_NAME, LEVEL_THRESHOLDS, createResearch, missingTrophies, spendTrophies, type ResearchState } from './research';
-import { createModules, type BaseModules } from './base';
+import { planFromModules, type BasePlan } from './base';
 import {
   BREW_LEVEL,
   WORKSHOP_CATALOG,
@@ -22,11 +22,11 @@ import { makeSoldier } from './mission';
 import { createParty, deserializeParty, serializeParty } from './save';
 
 const rich = (money = 10_000): EconomyState => ({ ...createEconomy('норма'), money });
-function alchemist(level: number, champion?: number): { econ: EconomyState; r: ResearchState; m: BaseModules } {
+function alchemist(level: number, champion?: number): { econ: EconomyState; r: ResearchState; m: BasePlan } {
   const r = createResearch();
   r.scientists.push({ id: 'в1', name: 'Зінаїда', spec: 'alchemist', done: LEVEL_THRESHOLDS[level - 1] });
   if (champion !== undefined) r.trophies.champion = champion;
-  return { econ: rich(), r, m: { ...createModules(), cauldron: 1 } };
+  return { econ: rich(), r, m: planFromModules({ cauldron: 1 }) };
 }
 
 describe('п22.7: трофей «чемпіон» у ціні', () => {
@@ -124,11 +124,11 @@ describe('п22.7 (аудит PR #553): сейв з еліксиром', () => {
   it('еліксир у черзі казана, на складі й при бійці — round-trip сейва без втрат', () => {
     const p = createParty(7);
     p.econ.money = 10_000;
-    p.modules.cauldron = 1;
+    p.base = planFromModules({ cauldron: 1 }); // п25.2: «Алхімічна» I
     p.research.scientists.push({ id: 'в9', name: 'Зінаїда', spec: 'alchemist', done: LEVEL_THRESHOLDS[2] });
     p.research.hired = 9;
     p.research.trophies.champion = 1;
-    brewItem(p.econ, p.workshop, p.research, p.modules, 'elixir');
+    brewItem(p.econ, p.workshop, p.research, p.base, 'elixir');
     p.workshop.store.elixir = 1;
     equipItem(p.workshop, p.roster.soldiers[0], 'elixir');
     const back = deserializeParty(serializeParty(p));

@@ -356,7 +356,7 @@ function growthHtml(): string {
     ' — після ' +
     LEVEL_THRESHOLDS.slice(1).join(' і ') +
     ' протоколів у штаті.</li>' +
-    '<li><b>Модулі бази</b>: «' +
+    '<li><b>Приміщення бази</b> (будівництво — доба): «' +
     MODULES.stand.name +
     '» — четвертий слот після «Розширення лабораторії», «' +
     MODULES.boiler.name +

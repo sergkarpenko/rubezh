@@ -28,10 +28,14 @@ export const HIRE_PRICE = 100; // базова ціна найму одного 
 // Вердикт власника 2026-10-18: комбо-B probe-гріду — «легкий» 120, «норма»
 // 100, «складний» 90. Дефолт «норма» — старі виклики без змін траєкторій.
 // п23.2 (ADR-0193): бонус «Нетрі» — ×0,8 (SLUMS_HIRE_PCT), одне округлення; без regions — як до п23.2.
-export function hirePrice(preset: DifficultyPreset = DEFAULT_PRESET, regions?: Regions): number {
+// п25.2 (ADR-0208): hireCut — знижка «Казарми» у відсотках (hireCutPct плану бази), те саме одне округлення;
+// 0 — як до п25.2.
+export function hirePrice(preset: DifficultyPreset = DEFAULT_PRESET, regions?: Regions, hireCut = 0): number {
   const mult = DIFFICULTY_MULTIPLIERS[preset].economyMultiplier;
-  if (!bonusActive(regions, 'south')) return Math.round(HIRE_PRICE * mult);
-  return Math.round((HIRE_PRICE * mult * SLUMS_HIRE_PCT) / 100);
+  const slums = bonusActive(regions, 'south');
+  if (!slums && hireCut === 0) return Math.round(HIRE_PRICE * mult);
+  if (hireCut === 0) return Math.round((HIRE_PRICE * mult * SLUMS_HIRE_PCT) / 100);
+  return Math.round((HIRE_PRICE * mult * (slums ? SLUMS_HIRE_PCT : 100) * (100 - hireCut)) / 10000);
 }
 
 // Премія за перемогу в місії за тип НЛО (ADR-0021): важча ціль — більша премія.

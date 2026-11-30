@@ -39,6 +39,7 @@
 // missionsFirstHalf — місії за перші 15 діб.
 // Детермінізм (ADR-0003): сіди 1..N. Зведення — docs/reports/t23-science-policies.md.
 
+import { baseTick, sensorRadar } from '../src/core/base';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { advanceTime, geoDay, missionTargets } from '../src/core/geo';
@@ -262,12 +263,13 @@ function run(name: string, v: Variant, preset: DifficultyPreset, seed: number): 
     interceptTick(party.intercept, party.geo);
     partyBotAirBattle(party, policy.intercept); // п19.6: як simulateParty
     repairTick(party.intercept, party.geo);
-    advanceTime(party.geo, 1, radarRange(party.research));
+    advanceTime(party.geo, 1, sensorRadar(radarRange(party.research), party.base)); // п25.2: «Сенсорна» — як simulateParty
     economyTick(party.econ, party.geo, preset, totalTrust(party.campaign.regions)); // п19.2: дотація з довір
     const m0 = party.econ.money;
     researchTick(party.research, party.econ, party.geo, preset);
     rec.spentSalary += m0 - party.econ.money;
-    workshopTick(party.workshop, party.intercept, party.geo);
+    workshopTick(party.workshop, party.intercept, party.geo, party.base);
+    baseTick(party.base, party.research, party.roster, preset); // п25.2 (ADR-0208): будівництво — як simulateParty
     hospitalTick(party.roster);
     campaignTick({ geo: party.geo, roster: party.roster, econ: party.econ }, party.campaign); // п18.3: загроза до місії — як кінець partyTick (main.ts)
     partyBotAssaultStep(party, policy); // п18.4 (ADR-0156): штурм бази — як simulateParty

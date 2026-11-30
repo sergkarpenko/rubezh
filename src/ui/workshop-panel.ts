@@ -8,7 +8,7 @@
 // геосцені (прецедент панелі збереження, П5.3): у бою кнопки вимкнені.
 // Детермінізм: панель лише читає стан ядра, жодного RNG.
 
-import { forgeTicks } from '../core/base';
+import { alchemyLevel, forgeTicks } from '../core/base';
 import { FORGE_WEAPONS } from '../core/weapons';
 import {
   INTERCEPTOR_COST,
@@ -51,7 +51,7 @@ export function trophyListText(cost: TrophyCost | undefined): string {
 // п22.7 (ADR-0189): причина, з якої рецепт зараз не зварити (порядок перевірок — як у brewItem ядра), або null.
 export function brewBlockReason(party: Party, id: BrewItemId): string | null {
   const def = WORKSHOP_CATALOG[id];
-  if (party.modules.cauldron < 1) return 'Немає модуля «Казан алхіміка» — купіть у «Модулях бази»';
+  if (alchemyLevel(party.base) < 1) return 'Немає «Алхімічної» — збудуйте в «Приміщеннях бази»';
   const level = bestLevel(party.research, 'alchemist');
   if (level === 0) return 'Немає алхіміка в штаті';
   if (level < BREW_LEVEL[id]) return '«' + def.name + '» варить алхімік рівня ' + BREW_LEVEL[id];
@@ -107,7 +107,7 @@ export function orderButtonState(party: Party, id: ItemId, busy: boolean): Order
         : 'Замовити в «Кузні» (−' +
           price +
           ', готовність через ' +
-          ticksText(forgeTicks(def.ticks, party.research, party.modules, party.campaign.regions)) +
+          ticksText(forgeTicks(def.ticks, party.research, party.base, party.campaign.regions)) +
           ')';
   const blocked = notResearched || lack !== undefined || party.econ.money < price;
   return { disabled: busy || blocked, title, why: blocked ? title : null };
@@ -157,7 +157,7 @@ export function createWorkshopPanel(deps: WorkshopPanelDeps): WorkshopPanel {
       const info = document.createElement('span');
       const price = forgePrice(def.cost, party.campaign.preset, party.campaign.regions);
       info.textContent =
-        def.name + ' · ' + price + ' · ' + ticksText(forgeTicks(def.ticks, party.research, party.modules, party.campaign.regions));
+        def.name + ' · ' + price + ' · ' + ticksText(forgeTicks(def.ticks, party.research, party.base, party.campaign.regions));
       row.appendChild(info);
       const effect = document.createElement('span');
       effect.className = 'meta';
@@ -173,7 +173,7 @@ export function createWorkshopPanel(deps: WorkshopPanelDeps): WorkshopPanel {
       order.title = ob.title;
       order.onclick = () => {
         try {
-          orderItem(party.econ, party.workshop, party.research, id, party.campaign.preset, party.modules, party.campaign.regions);
+          orderItem(party.econ, party.workshop, party.research, id, party.campaign.preset, party.base, party.campaign.regions);
         } catch (e) {
           deps.journal('✗ ' + (e as Error).message, 'lose', 'base');
         }
@@ -200,16 +200,16 @@ export function createWorkshopPanel(deps: WorkshopPanelDeps): WorkshopPanel {
     const wrap = document.createElement('div');
     wrap.id = 'cauldron';
     wrap.className = 'cauldron';
-    const level = party.modules.cauldron;
+    const level = alchemyLevel(party.base);
     const head = document.createElement('div');
     head.className = 'meta';
     const active = w.brew[0];
     head.innerHTML =
-      '<b>Казан алхіміка' +
+      '<b>Алхімічна' + // п25.2 (аудит PR #575): «Казан алхіміка» став приміщенням
       (level >= CAULDRON_DOUBLE_LEVEL ? ' II' : level >= 1 ? ' I' : '') +
       '</b> · ' +
       (level < 1
-        ? 'модуля немає — купіть у «Модулях бази» («Дослідження»)'
+        ? '«Алхімічної» немає — збудуйте в «Приміщеннях бази» («Дослідження»)'
         : 'варіння: <b>' +
           (active ? orderName(active) + portion(active) + ' — ' + ticksText(active.ticksLeft) : '—') +
           '</b>' +
@@ -258,7 +258,7 @@ export function createWorkshopPanel(deps: WorkshopPanelDeps): WorkshopPanel {
           ')';
       b.onclick = () => {
         try {
-          brewItem(party.econ, party.workshop, party.research, party.modules, id, party.campaign.preset);
+          brewItem(party.econ, party.workshop, party.research, party.base, id, party.campaign.preset);
         } catch (e) {
           deps.journal('✗ ' + (e as Error).message, 'lose', 'base');
         }
@@ -288,7 +288,7 @@ export function createWorkshopPanel(deps: WorkshopPanelDeps): WorkshopPanel {
       'Перехоплювач · ' +
       price +
       ' · ' +
-      ticksText(forgeTicks(INTERCEPTOR_TICKS, party.research, party.modules, party.campaign.regions)) +
+      ticksText(forgeTicks(INTERCEPTOR_TICKS, party.research, party.base, party.campaign.regions)) +
       '<span class="meta"> · є ' +
       count +
       ' з ' +
@@ -318,7 +318,7 @@ export function createWorkshopPanel(deps: WorkshopPanelDeps): WorkshopPanel {
           '» (−' +
           price +
           ', готовність через ' +
-          ticksText(forgeTicks(INTERCEPTOR_TICKS, party.research, party.modules, party.campaign.regions)) +
+          ticksText(forgeTicks(INTERCEPTOR_TICKS, party.research, party.base, party.campaign.regions)) +
           ')';
       b.onclick = () => {
         try {
@@ -329,7 +329,7 @@ export function createWorkshopPanel(deps: WorkshopPanelDeps): WorkshopPanel {
             r,
             party.campaign.preset,
             party.research,
-            party.modules,
+            party.base,
             party.campaign.regions
           );
         } catch (e) {

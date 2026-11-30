@@ -5,6 +5,7 @@
 // застосунку (party/mission/gameOver) модуль знає лише через Deps-інтерфейс;
 // логіка ядра — виклики src/core, DOM — через хелпер el (src/ui/dom.ts).
 
+import { hireCutPct, sensorRadar } from '../core/base';
 import { gateKeyDone, gateOpen } from '../core/assault';
 import {
   SENSOR_RANGE,
@@ -240,7 +241,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     ctx.strokeStyle = 'rgba(0,229,255,0.25)'; // П12.7: межа сенсорної сітки — приглушений неоновий ціан
     // п18.5 (ADR-0157): рамка — радіус radarRange (6 після «Пеленгу брами»); по вертикалі — у межах канви
     // (світ 9 рядків: радар 4 уже займає всю висоту, ширшає лише горизонталь)
-    const rr = radarRange(party.research, party.campaign.regions); // п23.2: бонус «Шпилі»
+    const rr = sensorRadar(radarRange(party.research, party.campaign.regions), party.base); // п23.2: «Шпилі»; п25.2: «Сенсорна»
     const fy0 = Math.max(0, (b.y - rr) * GCELL);
     const fy1 = Math.min(cv.height, (b.y + rr + 1) * GCELL);
     ctx.strokeRect((b.x - rr) * GCELL, fy0, (2 * rr + 1) * GCELL, fy1 - fy0);
@@ -417,14 +418,24 @@ export function createPanels(deps: PanelsDeps): Panels {
         // Умова — та сама, що в боті партії (missionRisksBankruptcy, ADR-0089);
         // розмір загону — як у запуску бою (squadSize, п22.4: 3–5 за протоколами).
         const preset = party.campaign.preset;
-        if (!btn.disabled && missionRisksBankruptcy(party.econ, party.roster, squadSize(party.research), preset, party.campaign.regions)) {
+        if (
+          !btn.disabled &&
+          missionRisksBankruptcy(
+            party.econ,
+            party.roster,
+            squadSize(party.research),
+            preset,
+            party.campaign.regions,
+            hireCutPct(party.base)
+          )
+        ) {
           const warn = document.createElement('div');
           warn.className = 'mission-warn';
           warn.textContent =
             '⚠ Останній загін, а на вербування бракує (' +
             party.econ.money +
             ' з ' +
-            hirePrice(preset, party.campaign.regions) +
+            hirePrice(preset, party.campaign.regions, hireCutPct(party.base)) +
             '): загине — банкрутство.';
           div.appendChild(warn);
         }
@@ -444,7 +455,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     const hire = el<HTMLButtonElement>('btn-hire');
     // П11.8: ціна найму за пресетом (ADR-0058 — «легкий» 120, «норма» 100, «складний» 90).
     const preset = party.campaign.preset;
-    const hireCost = hirePrice(preset, party.campaign.regions); // п23.2: бонус «Нетрі»
+    const hireCost = hirePrice(preset, party.campaign.regions, hireCutPct(party.base)); // п23.2: бонус «Нетрі»
     // Т.7: ставки і ціна — з ядра за пресетом (урок П9.1: числа в розмітці дрейфують)
     el('econ-rates').textContent =
       '· дотація ' +
@@ -677,6 +688,7 @@ export function createPanels(deps: PanelsDeps): Panels {
         '⚠ Ремонт не почався сам: боєготових немає, а після ремонту не лишиться на вербування (' +
         party.econ.money +
         ' з ' +
+        // аудит PR #575: поріг — той самий, що в repairRisksBankruptcy (ціна найму без знижки «Казарми», ADR-0208 «Наслідки»)
         (FIGHTER_REPAIR_COST + hirePrice(preset, party.campaign.regions)) +
         ').';
       box.appendChild(warn);
@@ -776,7 +788,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     if (soldiers.length === 0) {
       box.innerHTML =
         '<div style="color:#ff9c9c">Загін втрачено.</div>' +
-        (party.econ.money >= hirePrice(party.campaign.preset, party.campaign.regions)
+        (party.econ.money >= hirePrice(party.campaign.preset, party.campaign.regions, hireCutPct(party.base))
           ? '<div class="meta">Вербування доступне — кнопка «Вербувати оперативника».</div>'
           : '<div class="meta">Кредитів на вербування немає.</div>');
       return;

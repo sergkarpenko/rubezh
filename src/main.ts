@@ -7,6 +7,7 @@
 // ітерацій — docs/workflow.md. DOM-ініціалізація — лише у браузері
 // (typeof document): node-середовище (vitest) імпортує модуль без побічних ефектів.
 
+import { baseTick, hireCutPct, sensorRadar } from './core/base';
 import { tabStop } from './ui/tab-stop';
 import { advanceTime, geoDay } from './core/geo';
 import { SCENARIOS, scenarioParty, type ScenarioId } from './core/scenarios';
@@ -612,7 +613,7 @@ const geoAnim = new AnimEngine({
 function adoptParty(p: Party): Party {
   journalUI.adopt(p);
   // п18.3: поразка за загрозою (сейв) — гру закінчено, як банкрутство
-  gameOver = isBankrupt(p.econ, p.roster, p.campaign.preset, p.campaign.regions) || p.campaign.status === 'поразка';
+  gameOver = isBankrupt(p.econ, p.roster, p.campaign.preset, p.campaign.regions, hireCutPct(p.base)) || p.campaign.status === 'поразка';
   victoryDismissed = false; // П8.3a: нова/завантажена партія — екран перемоги показується знову
   checkpoint = progressSnapshot(p);
   tutorial.reset(); // п24.5: нова чи завантажена партія — черга карток порожня
@@ -680,14 +681,17 @@ function partyTick(): void {
   const p = party;
   if (startPendingAssault(p)) return; // п18.4: штурм, що чекає бою (сейв), — бій замість тіку
   // п18.2: радар 6 після «Пеленгу брами»; п23.2 (ADR-0193): бонус «Шпилі» і сенсори ангарів
-  advanceTime(p.geo, 1, radarRange(p.research, p.campaign.regions), hangarSensors(p.intercept, p.geo));
+  // п25.2 (ADR-0208): «Сенсорна» — радар вузла (sensorRadar)
+  advanceTime(p.geo, 1, sensorRadar(radarRange(p.research, p.campaign.regions), p.base), hangarSensors(p.intercept, p.geo));
   economyTick(p.econ, p.geo, p.campaign.preset, totalTrust(p.campaign.regions)); // п19.2: дотація з довір регіонів
   // П11.2 (ADR-0058): зарплата і наукові точки — тим самим контуром доби,
   // одразу після дотації; без вчених — no-op (партії без науки не змінюються).
   researchTick(p.research, p.econ, p.geo, p.campaign.preset);
   // П11.3 (ADR-0058): виробництво — тіками геосцени (1 виклик = 1 тік);
   // без замовлень — no-op (партії без цеху не змінюються).
-  workshopTick(p.workshop, p.intercept, p.geo);
+  workshopTick(p.workshop, p.intercept, p.geo, p.base); // п25.2: черги варіння «Алхімічних»
+  // п25.2 (ADR-0208): будівництво приміщень — тим самим тіком (дзеркало e2e і цикл бота — так само)
+  baseTick(p.base, p.research, p.roster, p.campaign.preset);
   hospitalTick(p.roster);
   // П7.4 (ADR-0032): погоня й ремонт живуть тіками геосцени разом з партією
   interceptTick(p.intercept, p.geo);
@@ -700,11 +704,15 @@ function partyTick(): void {
     // п18.5 (ADR-0157): радіус скан-радара — radarRange (6 після «Пеленгу брами»)
     geoAnim.push(
       ...motion([
-        makeGeoScanAnim(b.x * GCELL + GCELL / 2, b.y * GCELL + GCELL / 2, (radarRange(p.research, p.campaign.regions) + 0.5) * GCELL),
+        makeGeoScanAnim(
+          b.x * GCELL + GCELL / 2,
+          b.y * GCELL + GCELL / 2,
+          (sensorRadar(radarRange(p.research, p.campaign.regions), p.base) + 0.5) * GCELL
+        ),
       ])
     );
   }
-  if (!gameOver && isBankrupt(p.econ, p.roster, p.campaign.preset, p.campaign.regions)) {
+  if (!gameOver && isBankrupt(p.econ, p.roster, p.campaign.preset, p.campaign.regions, hireCutPct(p.base))) {
     gameOver = true;
     journal('✗ Банкрутство: немає боєготових оперативників і кредитів на вербування — партію програно.', 'lose', 'econ');
   }
@@ -985,7 +993,7 @@ if (typeof document !== 'undefined') {
   el('btn-hire').onclick = () => {
     try {
       const p = activeParty();
-      const s = hireSoldier(p.econ, p.roster, p.campaign.preset, p.campaign.regions);
+      const s = hireSoldier(p.econ, p.roster, p.campaign.preset, p.campaign.regions, hireCutPct(p.base));
       journal('+ Вербування: ' + s.name + ' у ростері', '', 'econ');
       renderAll();
     } catch (e) {

@@ -16,7 +16,7 @@ import {
 import { addFighter, createIntercept, hangarSensors } from './intercept';
 import { createEconomy, hirePrice } from './economy';
 import { forgePrice, sciencePrice, type DifficultyPreset } from './campaign';
-import { createModules, forgeTicks } from './base';
+import { createBasePlan, forgeTicks, planFromModules } from './base';
 import { createResearch, radarRange, RADAR_RANGE_BASE, RADAR_RANGE_WIDE } from './research';
 import { createRoster, hireSoldier, isBankrupt, missionRisksBankruptcy } from './squad';
 import { createWorkshop, INTERCEPTOR_COST, INTERCEPTOR_TICKS, orderInterceptor, orderItem, WORKSHOP_CATALOG } from './workshop';
@@ -111,10 +111,10 @@ describe('п23.2: Порт — вироби «Кузні» ×0,8', () => {
     const research = createResearch();
     research.completed.push('medkit');
     const workshop = createWorkshop();
-    orderItem(econ, workshop, research, 'medkit', 'норма', createModules(), createRegions());
+    orderItem(econ, workshop, research, 'medkit', 'норма', createBasePlan(), createRegions());
     expect(econ.money).toBe(1000 - 32); // 40 × 0,8
     const ic = createIntercept();
-    orderInterceptor(econ, workshop, ic, 'east', 'норма', research, createModules(), createRegions());
+    orderInterceptor(econ, workshop, ic, 'east', 'норма', research, createBasePlan(), createRegions());
     expect(econ.money).toBe(1000 - 32 - 160);
   });
 });
@@ -126,7 +126,7 @@ describe('п23.2: Промзона — тіки черги «Кузні» ×0,75
     expect(forgeTicks(12, undefined, undefined, r)).toBe(9);
     expect(forgeTicks(INTERCEPTOR_TICKS, undefined, undefined, r)).toBe(36);
     expect(forgeTicks(1, undefined, undefined, r)).toBe(1);
-    const boiler = { ...createModules(), boiler: 1 };
+    const boiler = planFromModules({ boiler: 1 });
     expect(forgeTicks(20, undefined, boiler)).toBe(16);
     expect(forgeTicks(20, undefined, boiler, r)).toBe(12); // 16 × 0,75
     expect(forgeTicks(21, undefined, boiler, r)).toBe(13); // ceil(21 × 0,8) = 17 → ceil(17 × 0,75) = 13
@@ -137,7 +137,7 @@ describe('п23.2: Промзона — тіки черги «Кузні» ×0,75
     const research = createResearch();
     research.completed.push('optics');
     const workshop = createWorkshop();
-    const o = orderItem(econ, workshop, research, 'optics', 'норма', createModules(), createRegions());
+    const o = orderItem(econ, workshop, research, 'optics', 'норма', createBasePlan(), createRegions());
     expect(o.ticksLeft).toBe(15); // 20 × 0,75
     expect(workshop.log.at(-1)).toEqual({ type: 'order', id: 'optics', ticks: 15 });
     expect(WORKSHOP_CATALOG.optics.ticks).toBe(20);

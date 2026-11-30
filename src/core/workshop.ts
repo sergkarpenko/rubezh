@@ -35,7 +35,7 @@ import type { GeoState } from './geo';
 import type { RegionId, Regions } from './regions';
 import { isForgeWeapon, WEAPONS, type ForgeWeaponId, type WeaponId } from './weapons';
 import { bestLevel, scientistLevel } from './research';
-import { forgeTicks, type BaseModules } from './base';
+import { alchemyLevel, brewLines, brewTicks, forgeTicks, type BasePlan } from './base';
 
 // Предмети «Кузні» — завершені протоколи науки, крім «Розширення лабораторії».
 // П12.6 (ADR-0064): ключі англійські (стабільні, збігаються з ProjectId),
@@ -217,12 +217,12 @@ export function orderItem(
   research: ResearchState,
   id: ItemId,
   preset: DifficultyPreset = DEFAULT_PRESET,
-  modules?: BaseModules,
+  plan?: BasePlan, // п25.2 (ADR-0208): «Котельні» і сусідство з «Кузнею»
   regions?: Regions // п23.2 (ADR-0193): бонуси «Порт» (ціна) і «Промзона» (тіки)
 ): WorkshopOrder {
   const def = WORKSHOP_CATALOG[id];
   if (!def) throw new Error('Невідомий предмет: ' + id);
-  if (def.brewed) throw new Error('«' + def.name + '» варить «Казан алхіміка», а не «Кузня»');
+  if (def.brewed) throw new Error('«' + def.name + '» варить «Алхімічна», а не «Кузня»');
   if (!itemUnlocked(research, id)) {
     throw new Error('Предмет ще не досліджено: ' + itemName(id));
   }
@@ -231,7 +231,7 @@ export function orderItem(
   if (lack !== undefined) throw new Error(lack);
   spend(econ, forgePrice(def.cost, preset, regions));
   spendTrophies(research.trophies, def.trophies);
-  const ticks = forgeTicks(def.ticks, research, modules, regions);
+  const ticks = forgeTicks(def.ticks, research, plan, regions);
   const order: WorkshopOrder = { id, ticksLeft: ticks };
   workshop.queue.push(order);
   workshop.log.push({ type: 'order', id, ticks });
@@ -246,13 +246,13 @@ export function brewItem(
   econ: EconomyState,
   workshop: WorkshopState,
   research: ResearchState,
-  modules: BaseModules,
+  plan: BasePlan, // п25.2 (ADR-0208): «Алхімічна» замість модуля «Казан алхіміка»
   id: BrewItemId,
   preset: DifficultyPreset = DEFAULT_PRESET
 ): WorkshopOrder {
   if (!isBrewItem(id)) throw new Error('Невідомий рецепт казана: ' + String(id));
   const def = WORKSHOP_CATALOG[id];
-  if (modules.cauldron < 1) throw new Error('Немає модуля «Казан алхіміка»');
+  if (alchemyLevel(plan) < 1) throw new Error('Немає приміщення «Алхімічна»');
   const level = bestLevel(research, 'alchemist');
   if (level === 0) throw new Error('Немає алхіміка в штаті');
   if (level < BREW_LEVEL[id]) throw new Error('«' + def.name + '» варить алхімік рівня ' + BREW_LEVEL[id]);
@@ -260,8 +260,9 @@ export function brewItem(
   if (lack !== undefined) throw new Error(lack);
   spend(econ, sciencePrice(def.cost, preset));
   spendTrophies(research.trophies, def.trophies);
-  const ticks = level >= FAST_BREW_LEVEL ? Math.ceil(def.ticks / 2) : def.ticks;
-  const count = modules.cauldron >= CAULDRON_DOUBLE_LEVEL ? 2 : 1;
+  // п25.2: сусідство «Алхімічної» з «Лабораторією» — ще × 0,75 після алхіміка рівня 3, вгору
+  const ticks = brewTicks(level >= FAST_BREW_LEVEL ? Math.ceil(def.ticks / 2) : def.ticks, plan);
+  const count = alchemyLevel(plan) >= CAULDRON_DOUBLE_LEVEL ? 2 : 1;
   const order: WorkshopOrder = { id, ticksLeft: ticks, ...(count > 1 ? { count } : {}) };
   workshop.brew.push(order);
   workshop.log.push({ type: 'brew', id, ticks, count });
@@ -269,8 +270,8 @@ export function brewItem(
 }
 
 // п22.5: чи може штат зварити рецепт (для панелей і бота; джерело правди — brewItem).
-export function canBrew(research: Pick<ResearchState, 'scientists'>, modules: BaseModules, id: BrewItemId): boolean {
-  return modules.cauldron >= 1 && research.scientists.some((s) => s.spec === 'alchemist' && scientistLevel(s) >= BREW_LEVEL[id]);
+export function canBrew(research: Pick<ResearchState, 'scientists'>, plan: BasePlan, id: BrewItemId): boolean {
+  return alchemyLevel(plan) >= 1 && research.scientists.some((s) => s.spec === 'alchemist' && scientistLevel(s) >= BREW_LEVEL[id]);
 }
 
 // п19.3 (ADR-0161): перехоплювачів разом із замовленими в «Кузні» — не більше MAX_FIGHTERS.
@@ -288,14 +289,14 @@ export function orderInterceptor(
   region: RegionId,
   preset: DifficultyPreset = DEFAULT_PRESET,
   research?: Pick<ResearchState, 'scientists'>, // п22.5: механік і котел — і для перехоплювача
-  modules?: BaseModules,
+  plan?: BasePlan, // п25.2: «Котельні» — і для перехоплювача
   regions?: Regions // п23.2 (ADR-0193): бонуси «Порт» і «Промзона» — і для перехоплювача
 ): WorkshopOrder {
   if (interceptorCount(workshop, intercept) >= MAX_FIGHTERS) {
     throw new Error('Перехоплювачів уже ' + MAX_FIGHTERS + ' разом із замовленими: більше не буває');
   }
   spend(econ, forgePrice(INTERCEPTOR_COST, preset, regions));
-  const ticks = forgeTicks(INTERCEPTOR_TICKS, research, modules, regions);
+  const ticks = forgeTicks(INTERCEPTOR_TICKS, research, plan, regions);
   const order: WorkshopOrder = { id: 'interceptor', ticksLeft: ticks, region };
   workshop.queue.push(order);
   workshop.log.push({ type: 'interceptor_order', region, ticks });
@@ -308,8 +309,9 @@ export function orderInterceptor(
 // тіку. Без замовлень — no-op. Детермінізм: порядок фіксований, жодного RNG.
 // п19.3: готовий перехоплювач — в ангар регіону замовлення (потрібні intercept і geo; без
 // замовлень перехоплювача виклик без них — як до п19.3).
-export function workshopTick(workshop: WorkshopState, intercept?: InterceptState, geo?: GeoState): void {
-  brewTick(workshop);
+// п25.2 (ADR-0208): plan — черги варіння «Алхімічних» (brewLines); без плану — одна, як до п25.2.
+export function workshopTick(workshop: WorkshopState, intercept?: InterceptState, geo?: GeoState, plan?: BasePlan): void {
+  brewTick(workshop, brewLines(plan));
   const active = workshop.queue[0];
   if (!active) return;
   // аудит PR #522: перевірка до зміни стану — помилка не губить замовлення
@@ -332,16 +334,18 @@ export function workshopTick(workshop: WorkshopState, intercept?: InterceptState
 }
 
 // п22.5: тік казана — той самий виклик, що й «Кузня»; окрема черга не чекає на «Кузню».
-function brewTick(workshop: WorkshopState): void {
-  const active = workshop.brew[0];
-  if (!active) return;
-  active.ticksLeft -= 1;
-  if (active.ticksLeft > 0) return;
-  workshop.brew.shift();
-  const id = active.id as BrewItemId;
-  const count = active.count ?? 1;
-  workshop.store[id] += count;
-  workshop.log.push({ type: 'brewed', id, count });
+// п25.2: перші lines замовлень черги варяться разом (кожна друга «Алхімічна» — ще одна черга).
+function brewTick(workshop: WorkshopState, lines: number): void {
+  const active = workshop.brew.slice(0, lines);
+  for (const o of active) o.ticksLeft -= 1;
+  for (const o of active) {
+    if (o.ticksLeft > 0) continue;
+    workshop.brew.splice(workshop.brew.indexOf(o), 1);
+    const id = o.id as BrewItemId;
+    const count = o.count ?? 1;
+    workshop.store[id] += count;
+    workshop.log.push({ type: 'brewed', id, count });
+  }
 }
 
 // Екіпірування оперативника предметом зі складу (ADR-0058): списує лічильник

@@ -15,7 +15,7 @@ import type { EconomyEvent } from '../core/economy';
 // П11.6 (ADR-0058): події науки і «Кузні» → журнал (категорія «База»).
 import { projectName, type ResearchEvent } from '../core/research';
 import { equipKeyItem, itemName, type WorkshopEvent } from '../core/workshop';
-import { MODULES, moduleMaxLevel } from '../core/base';
+import { MODULES, ROOMS, moduleMaxLevel, roomMaxLevel } from '../core/base';
 import { EVAC_AP_COST, type GameEvent, type ShotMode, type Unit } from '../core/combat';
 import { BROOD_IDS, ENEMY_BROODS, broodCarrier, broodEffect, broodEffectOf, broodName, type BroodId } from '../core/broods';
 import { ENEMY_KINDS, ENEMY_ORDER } from '../core/enemies';
@@ -458,6 +458,12 @@ export function researchEventText(e: ResearchEvent): { text: string; cls: string
         text: '⚑ Модуль бази: «' + MODULES[e.id].name + '»' + (moduleMaxLevel(e.id) > 1 ? ' ' + ROMAN[e.level] : '') + ' ✓',
         cls: 'win',
       };
+    case 'build': // п25.2 (ADR-0208): будівництво приміщення почато; рівень — римською, як модулі
+      return { text: '⚒ Будівництво: «' + ROOMS[e.kind].name + '»' + roomLevelText(e.kind, e.level) + ' — готове за добу', cls: '' };
+    case 'built': // аудит PR #575: «Казарма» — і новобранець (якщо рівень новий, base.ts — лічильник recruited)
+      return { text: '⚑ Приміщення готове: «' + ROOMS[e.kind].name + '»' + roomLevelText(e.kind, e.level) + ' ✓', cls: 'win' };
+    case 'demolish':
+      return { text: '⚒ Знесено: «' + ROOMS[e.kind].name + '»', cls: '' };
   }
 }
 
@@ -529,4 +535,9 @@ export function broodLines(units: readonly Unit[]): string[] {
   const c = aliens.find((u) => u.champion);
   if (c) lines.push('♛ Чемпіон: ' + c.name + ' — HP ' + c.maxHp + ', «' + broodName(c) + '» ' + broodEffect(c));
   return lines;
+}
+
+// п25.2: рівень приміщення римською (« II»); вид з одним рівнем — без рівня.
+function roomLevelText(kind: Parameters<typeof roomMaxLevel>[0], level: number): string {
+  return roomMaxLevel(kind) > 1 ? ' ' + ROMAN[level] : '';
 }

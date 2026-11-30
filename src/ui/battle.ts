@@ -7,6 +7,7 @@
 // застосунок (замість глобальних let — мітигація плану рефакторингу);
 // обробники вводу (модуль input) працюють із тим самим об'єктом.
 
+import { healPct } from '../core/base';
 import { completeMission, createIncidentMission, createMission, missionOutcome, squadZone, type Mission } from '../core/mission';
 import { completeIncident, type IncidentType } from '../core/incidents';
 import { REGION_NAMES, TRUST_INCIDENT_LOST } from '../core/regions';
@@ -1002,7 +1003,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     ui.battleResult = outcome;
     dropPlate(); // Т.33: бій скінчився — замість плашки ходу картка результату
     const party = deps.getParty();
-    const aftermath = applyMissionResult(party.roster, mission.state);
+    const aftermath = applyMissionResult(party.roster, mission.state, healPct(party.base));
     // п22.3 (ADR-0185): гілки «Сержанта» і «Ветерана» обирає гравець у вікні після бою (promptRole у main.ts)
     // Т.28 (ADR-0091): броня й око загиблих повертаються на склад, витратники зникають.
     removeLostEquipment(party.workshop, aftermath.lost);

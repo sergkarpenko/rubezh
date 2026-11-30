@@ -3,6 +3,7 @@
 // «Сержанта» і «Ветерана», вибір і прирости, ефекти спеціалізацій у бою, правило бота,
 // сейв v5 з гілками і сейв v4 без них.
 
+import { moduleLevel, type BasePlan, type ModuleId } from './base';
 import { describe, expect, it } from 'vitest';
 import {
   calculateHitChance,
@@ -236,7 +237,7 @@ describe('п22.2: сейв v5 (ADR-0182 п. 8, EARS 7)', () => {
     chooseBranch(r, s.id, 'tactician');
     const json = serializeParty(p, 'T');
     expect(JSON.parse(json).version).toBe(SAVE_VERSION);
-    expect(SAVE_VERSION).toBe(6); // п23.4: v6 — інциденти, гілки — ті самі
+    expect(SAVE_VERSION).toBe(7); // п25.2: v7 — план бази; п23.4: v6 — інциденти, гілки — ті самі
     const q = deserializeParty(json);
     expect(q.roster.careers[s.id].branches).toEqual({ sergeant: 'plating', veteran: 'tactician' });
     expect([q.roster.soldiers[0].armor, q.roster.soldiers[0].maxAp]).toEqual([1, 11]);
@@ -294,10 +295,18 @@ describe('п22.2: сейв v5 (ADR-0182 п. 8, EARS 7)', () => {
     const v5 = serializeParty(last as unknown as Party, 'T');
     const data = JSON.parse(v5);
     for (const c of Object.values<Record<string, unknown>>(data.state.roster.careers)) delete c.branches;
-    const v4 = JSON.stringify({ ...data, version: SAVE_VERSION_V4 });
+    const expected = JSON.stringify({ ...data, version: SAVE_VERSION });
+    // п25.2: у v4 — модулі замість плану бази (бот будує «Алхімічну» на типовому місці модуля)
+    const { base, ...rest } = data.state;
+    const v4 = JSON.stringify({ ...data, version: SAVE_VERSION_V4, state: { ...rest, modules: modulesOf(base) } });
     const q = deserializeParty(v4);
     expect(q.campaign.threat).toBeGreaterThan(0);
     expect(Object.values(q.campaign.regions).some((r) => r.trust < 100)).toBe(true);
-    expect(serializeParty(q, 'T')).toBe(JSON.stringify({ ...JSON.parse(v4), version: SAVE_VERSION }));
+    expect(serializeParty(q, 'T')).toBe(expected);
   }, 30_000); // повна партія бота на 30 діб: у CI під shuffle — понад 5 с
 });
+
+// п25.2: рівні модулів сейва v1–v6 з плану бази (адаптер base.ts) — для сейвів старих версій у тестах.
+function modulesOf(plan: BasePlan): Record<ModuleId, number> {
+  return { stand: moduleLevel(plan, 'stand'), boiler: moduleLevel(plan, 'boiler'), cauldron: moduleLevel(plan, 'cauldron') };
+}
