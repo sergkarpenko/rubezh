@@ -16,6 +16,8 @@ import { DemoSteps } from '../core/ai-bot';
 import { type Anim, animsFromEvents } from '../core/render-core';
 import { takeHpBefore } from './hp-track';
 import { missionOutcome, type Mission } from '../core/mission';
+import type { HoldMode } from '../core/ai-bot';
+import type { GameState } from '../core/combat';
 
 // Залежності драйвера від шару застосунку (main.ts): читання стану і зворотні
 // виклики відображення. Драйвер не знає про DOM — лише про місію й анімації.
@@ -43,10 +45,34 @@ export class AutoBattleDriver {
   private waitIdle = false; // черга анімацій дії відтворюється — пауза після onIdle
   private alienFrom: number | null = null; // Т.116: індекс логу на початку ходу демонів (до endTurn загону)
 
+  // п26.3 (ADR-0215; рішення власника «Лише на бій (Рекомендовано)»): стан плитки «Позиція» — на бій, не в сейві
+  // й не в налаштуваннях; новий бій — типовий стан (штурм бази — увімкнено, решта — вимкнено).
+  private position: { state: GameState; on: boolean } | null = null;
+
   constructor(private readonly deps: AutoBattleDeps) {}
 
   get busy(): boolean {
     return this.steps !== null;
+  }
+
+  // Чи увімкнена «Позиція» в поточному бою: свій вибір цього бою, інакше — увімкнено лише в штурмі (`homeZone`).
+  positionOn(st: GameState | undefined = this.deps.getMission()?.state): boolean {
+    if (!st) return false;
+    if (this.position?.state === st) return this.position.on;
+    return st.homeZone !== undefined;
+  }
+
+  // Режим «Авто» за плиткою: увімкнено — дозор з укриттям ('cover', як бот партії), вимкнено — без дозору.
+  private holdMode(st?: GameState): HoldMode {
+    return this.positionOn(st) ? 'cover' : false;
+  }
+
+  // п26.3: перемикач «Позиції» (плитка, клавіша P) — і посеред авто-бою: діє з наступної дії драйвера.
+  togglePosition(): void {
+    const st = this.deps.getMission()?.state;
+    if (!st || this.deps.battleFinished()) return;
+    this.position = { state: st, on: !this.positionOn(st) };
+    if (this.steps !== null) this.steps.hold = this.holdMode(st);
   }
 
   // П13.3 (ADR-0067): анімації дії відтворені (onIdle AnimEngine) — коротка
@@ -86,7 +112,7 @@ export class AutoBattleDriver {
   start(): void {
     const mission = this.deps.getMission();
     if (!mission || this.deps.battleFinished() || this.steps !== null) return;
-    this.steps = new DemoSteps(this.deps.maxHalfTurns ?? 240);
+    this.steps = new DemoSteps(this.deps.maxHalfTurns ?? 240, this.holdMode(mission.state));
     this.deps.onStart?.(); // Т.46: до першого кроку — його renderBattle малює плитки вже без режиму
     this.deps.binfo('Авто-бій: загін веде політика ядра. «Стоп» — керування вручну.');
     // Т.116: старт посеред ходу демонів (після «Стоп») — плашка одразу; підсумок — від початку ходу,

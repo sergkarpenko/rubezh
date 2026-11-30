@@ -78,6 +78,7 @@ export function sameCell(a: Vec2 | null, b: Vec2 | null): boolean {
 export interface InputDeps {
   renderAll(): void;
   autoBusy(): boolean; // П13.3 (ADR-0067): триває авто-бій — керування заблоковано
+  togglePosition?(): void; // п26.3 (ADR-0215): клавіша P — плитка «Позиція» (і під час авто-бою)
   // Т.71: вікно підтвердження евакуації останнього оперативника; yes — після «Евакуювати»
   confirmLastEvac(name: string, yes: () => void): void;
   overlayOpen(): boolean; // Т.73: будь-яке вікно поверх гри — клавіші бою не діють (було evacConfirmOpen у Т.71)
@@ -947,6 +948,9 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     else if (ev.code === 'KeyQ') {
       // Т.130 (аудит PR #443): утримана Q і Ctrl/Alt/Meta+Q бійця не перемикають (урок Т.117)
       if (!ev.repeat && !ev.ctrlKey && !ev.altKey && !ev.metaKey) nextFighter();
+    } else if (ev.code === 'KeyP') {
+      // п26.3 (ADR-0215; рішення власника «P»): утримана P і Ctrl/Alt/Meta+P (друк) плитку не перемикають (урок Т.117)
+      if (!ev.repeat && !ev.ctrlKey && !ev.altKey && !ev.metaKey && ui.mission) deps.togglePosition?.();
     } else if (ev.code === 'KeyE') endPlayerTurn();
     else if (ev.key === 'Escape') cancelSelection();
   }

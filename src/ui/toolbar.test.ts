@@ -63,6 +63,7 @@ describe('Т.33: ціна в AP і клавіша в кутках плитки',
       ['btn-evac', EVAC_AP_COST + ' AP', 'V'],
       ['btn-end', null, 'E'],
       ['btn-auto-battle', null, null],
+      ['btn-position', null, 'P'], // п26.3 (ADR-0215): рішення власника «P»
     ]);
   });
 });
@@ -85,6 +86,7 @@ describe('тулбар: перелік дій (П13.2, ADR-0066)', () => {
       'evac',
       'end',
       'auto-battle',
+      'position',
     ]);
     expect(TOOLBAR_ACTIONS.map((a) => a.label)).toEqual([
       'Швидкий',
@@ -98,6 +100,7 @@ describe('тулбар: перелік дій (П13.2, ADR-0066)', () => {
       'Евакуація',
       'Кінець',
       'Авто',
+      'Позиція',
     ]);
     for (const b of buttons) {
       const icon = b.querySelector('svg.tb-icon'); // Т.123 (ADR-0114): векторна іконка замість канви

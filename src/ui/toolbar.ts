@@ -27,7 +27,10 @@ import { createIcon, type IconName } from './icons';
 // підпис, іконку і ціну за роллю вибраного бійця ставить renderBattle (src/ui/roles.ts).
 // п22.7 (ADR-0189, рішення власника «А. Плитка «Стимул»»): «Стимул» — між гранатою і роллю; видно лише в бою,
 // де в когось із загону є стимулятор (як «Евакуація» без зони) — бій без них має чинні плитки.
-export type ToolbarActionId = 'snap' | 'aimed' | 'auto' | 'ow' | 'medkit' | 'grenade' | 'stim' | 'role' | 'evac' | 'end' | 'auto-battle';
+// п26.3 (ADR-0215; ADR-0213 п. 13, рішення власника «Плитка поруч з «Авто»»): «Позиція» — перемикач дозору з укриттям
+// для «Авто» одразу під ним; стан і підсвітку ставить renderBattle.
+export type ToolbarActionId =
+  'snap' | 'aimed' | 'auto' | 'ow' | 'medkit' | 'grenade' | 'stim' | 'role' | 'evac' | 'end' | 'auto-battle' | 'position';
 
 export interface ToolbarAction {
   id: ToolbarActionId;
@@ -120,6 +123,13 @@ export const TOOLBAR_ACTIONS: readonly ToolbarAction[] = [
     hint: 'Авто-бій: політика ядра веде загін; «Стоп» — продовжити вручну',
     icon: 'auto-battle',
   },
+  {
+    id: 'position',
+    btnId: 'btn-position',
+    label: 'Позиція',
+    hint: '«Авто» тримає позицію: без ворога — дозор на місці, з ворогом — укриття з AP на дозор; у штурмі увімкнено зі старту · клавіша P',
+    icon: 'position',
+  },
 ];
 
 // Т.33: клавіша і ціна в AP — у кутках плитки (висота плитки без змін); ціни — з констант ядра.
@@ -134,6 +144,7 @@ export const TILE_KEY: Partial<Record<ToolbarActionId, string>> = {
   role: 'R',
   evac: 'V',
   end: 'E',
+  position: 'P', // п26.3: рішення власника «P (Рекомендовано)»
 };
 const ITEM_AP: Partial<Record<ToolbarActionId, number>> = {
   ow: OVERWATCH_AP_COST,

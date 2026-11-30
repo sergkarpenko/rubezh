@@ -943,7 +943,9 @@ test('сценарій приймання ADR-0030: партія → місія 
     // Т.33: ціна в AP і клавіша — у кутках плиток дій
     // Т.71: плитка «Евакуація» — 2 AP, клавіша V
     // п16.4 (ADR-0147): плитка «Роль» — клавіша R, ціна за роллю вибраного (у новобранців ролі немає — порожньо)
-    await expect(page.locator('#btoolbar button:not([hidden]) .tb-key')).toHaveText(['1', '2', '3', 'O', 'M', 'G', 'R', 'V', 'E']);
+    // п26.3 (ADR-0215): плитка «Позиція» — клавіша P, без ціни; у місії — вимкнена зі старту
+    await expect(page.locator('#btoolbar button:not([hidden]) .tb-key')).toHaveText(['1', '2', '3', 'O', 'M', 'G', 'R', 'V', 'E', 'P']);
+    await expect(page.locator('#btn-position')).toHaveAttribute('aria-pressed', 'false');
     await expect(page.locator('#btoolbar button:not([hidden]) .tb-ap')).toHaveText([
       '3 AP',
       '5 AP',
@@ -954,7 +956,7 @@ test('сценарій приймання ADR-0030: партія → місія 
       '',
       '2 AP',
     ]); // snap, aimed, auto, дозор, гель, граната, роль, евакуація
-    await expectIcons(page, '#btoolbar button:not([hidden]) svg.tb-icon', 36, 10); // Т.123: іконки плиток дій; п22.7 — «Стимул» без стимуляторів сховано
+    await expectIcons(page, '#btoolbar button:not([hidden]) svg.tb-icon', 36, 11); // Т.123: іконки плиток дій; п22.7 — «Стимул» без стимуляторів сховано; п26.3 — + «Позиція»
     // Т.44: туман знебарвлено — у клітинках туману (без стіни, декору, юніта і м'якого краю) середній розкид
     // каналів max(R,G,B) − min(R,G,B) у центральній ділянці 24 × 24 px не більший за 9 (до Т.44 — 13,6–18,3);
     // видимі клітинки кольорові. Пікселі канви від шрифту машини не залежать.
@@ -2295,7 +2297,7 @@ test('п22.7: «Стимулятор» — вікно спорядження, с
   await expect(page.locator('#loadout-dialog button[id$="-stim"]').first()).toHaveText('− зняти: стимулятор');
   await page.locator('#btn-deploy').click();
   await expect(page.locator('#btn-stim')).toBeVisible();
-  await expect(page.locator('#btoolbar button:not([hidden]) .tb-key')).toHaveText(['1', '2', '3', 'O', 'M', 'G', 'S', 'R', 'V', 'E']);
+  await expect(page.locator('#btoolbar button:not([hidden]) .tb-key')).toHaveText(['1', '2', '3', 'O', 'M', 'G', 'S', 'R', 'V', 'E', 'P']);
   await expect(page.locator('#btn-stim .tb-ap')).toHaveText('0 AP');
   await expect(page.locator('#bsquad .sq-it.stim.on')).toHaveCount(1);
   for (const [w, h] of [

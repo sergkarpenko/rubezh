@@ -105,7 +105,7 @@ describe('П6.16: покроковий драйвер демо (DemoSteps)', () 
     ] as const) {
       const instant = mkMission(id, kind, ticks);
       const stepped = mkMission(id, kind, ticks);
-      const res = autoBattle(instant.state, 240);
+      const res = autoBattle(instant.state, 240, undefined, false, true); // п26.3: драйвер «Авто» — з розвідкою
       const drv = new DemoSteps(240);
       let acted = 0;
       let guard = 0;
