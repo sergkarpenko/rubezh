@@ -30,7 +30,7 @@ import {
 import { makeEnemy } from './enemies';
 import { computeVisibleCells, findPath, makeTestMap, reachableCells } from './map';
 import { ALIEN_SPAWN, LOW_FAR, LOW_NEAR_WALL, SQUAD_SPAWN, connectedMap, createMission } from './mission';
-import { TURRET_SPAWN, createAssault, createGateMission } from './assault';
+import { createAssault, createGateMission } from './assault';
 import { campaignTick } from './campaign';
 import { createGeoGame, type GeoState } from './geo';
 import { readySoldiers } from './squad';
@@ -340,7 +340,7 @@ describe('мапа місії: низькі перешкоди ≈ 5 %, біля
     }
   });
 
-  it('зони висадки, НЛО і турелей чисті; висадка і зона ворогів досяжні', () => {
+  it('зони висадки і НЛО чисті; висадка і зона ворогів досяжні', () => {
     for (let s = 1; s <= 200; s++) {
       const m = connectedMap(s * 977);
       for (const c of [
@@ -348,7 +348,6 @@ describe('мапа місії: низькі перешкоди ≈ 5 %, біля
         { x: 17, y: 2 },
       ])
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) expect(m.low?.has(c.x + dx + ',' + (c.y + dy))).toBe(false);
-      for (const t of TURRET_SPAWN) expect(m.low?.has(k(t))).toBe(false);
       const r = reach(m, SQUAD_SPAWN[0]);
       for (const c of [...SQUAD_SPAWN, ...ALIEN_SPAWN]) expect(r.has(k(c))).toBe(true);
     }

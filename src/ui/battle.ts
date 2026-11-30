@@ -606,8 +606,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     ctx.setLineDash([3, 3]);
     ctx.strokeStyle = 'rgba(110,168,255,0.5)';
     // п22.4 (ADR-0186): рамки — зона висадки цього бою (загін 4–5 — більше клітинок); штурм без евакуації —
-    // за числом бійців (турелі не рахуються)
-    const zone = st.evacZone ?? squadZone(st.units.filter((u) => u.side === 'player' && u.turret !== true).length);
+    // за числом бійців (турелі не рахуються); п25.5 — штурм на мапі бази: зона загону з плану (homeZone)
+    const zone = st.evacZone ?? st.homeZone ?? squadZone(st.units.filter((u) => u.side === 'player' && u.turret !== true).length);
     for (const p of zone) ctx.strokeRect(p.x * BCELL + 2, p.y * BCELL + 2, BCELL - 5, BCELL - 5);
     ctx.setLineDash([]);
 

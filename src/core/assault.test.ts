@@ -4,17 +4,15 @@
 
 import { describe, expect, it } from 'vitest';
 import { RIFLE, createGame, isInside, makeUnit, moveUnit, mulberry32, type Unit } from './combat';
-import { botTurn } from './ai-bot';
+import { autoBattle, botTurn } from './ai-bot';
 import { campaignTick, threatDelta, ASSAULT_THRESHOLDS, THREAT_BATTLE_LOST } from './campaign';
 import {
   ASSAULT_ENEMIES,
-  ASSAULT_SPAWN,
   GATE_ENEMIES,
   GATE_MAP,
   GATE_RETRY_MINUTES,
   GATE_SPAWN,
   TURRET_HP,
-  TURRET_SPAWN,
   completeAssault,
   completeGate,
   createAssault,
@@ -29,6 +27,12 @@ import { DEFAULT_PARTY_POLICY, partyBotAssaultStep, partyBotGateStep } from './p
 import { applyMissionResult, readySoldiers } from './squad';
 import { createParty, deserializeParty, serializeParty, type Party } from './save';
 import { fighterLook, TURRET_RING } from './render-core';
+import { BASE_ENTRY, BASE_GATE_TURRETS, BASE_SQUAD_ZONE, baseAssaultMap, roomDoor, roomOrigin } from './base-map';
+import { MAX_BASE_TURRETS, POST_TURRET_HP } from './base';
+
+const k = (c: { x: number; y: number }): string => c.x + ',' + c.y;
+
+const AT = { x: 3, y: 3 }; // місце турелі в тестах на відкритому полі
 
 const tick = (p: Party): void => campaignTick({ geo: p.geo, roster: p.roster, econ: p.econ }, p.campaign);
 const squadOf = (p: Party, n = 3): Unit[] => readySoldiers(p.roster).slice(0, n);
@@ -115,7 +119,7 @@ function expectNamesBySeed(aliens: readonly Unit[], seed: number): void {
 }
 
 describe('п18.4: бій штурму (createAssault)', () => {
-  it('без штурму — відмова; 4 вороги за загрозою на ASSAULT_SPAWN, без евакуації, без турелей до «Ключа брами»', () => {
+  it('без штурму — відмова; 4 вороги за загрозою на вході з шахти (п25.5), загін — у зоні бази, без евакуації, без турелей до «Ключа брами»', () => {
     const p = createParty(42);
     expect(() => createAssault(p, { squad: squadOf(p) })).toThrow('Штурму бази зараз немає');
     atThreat(p, 60);
@@ -128,7 +132,10 @@ describe('п18.4: бій штурму (createAssault)', () => {
     expect(m.briefing.op).toBe('штурм');
     const aliens = m.state.units.filter((u) => u.side === 'alien');
     expect(aliens).toHaveLength(ASSAULT_ENEMIES);
-    expect(aliens.map((u) => u.pos)).toEqual(ASSAULT_SPAWN);
+    expect(aliens.map((u) => u.pos)).toEqual(BASE_ENTRY.slice(0, ASSAULT_ENEMIES));
+    expect(m.state.units.filter((u) => u.side === 'player').map((u) => u.pos)).toEqual(BASE_SQUAD_ZONE.slice(0, 3));
+    expect(m.state.homeZone).toEqual(BASE_SQUAD_ZONE.slice(0, 3)); // п25.5: патруль ворогів і рамки поля
+    expect(m.state.enemyZone).toEqual(BASE_ENTRY); // бот загону, поки ворога не видно, іде до шахти
     expect(aliens[0].kind).toBeUndefined(); // перший — демон
     for (const a of aliens) expect(kindsForThreat(60)).toContain(enemyKind(a));
     expect(m.state.evacZone).toBeUndefined(); // рішення власника «А»: евакуації немає
@@ -158,7 +165,7 @@ describe('п18.4: бій штурму (createAssault)', () => {
     expect(() => createGateMission(p, { squad: [] })).toThrow('Загін не може бути порожнім');
   });
 
-  it('після «Ключа брами» — дві турелі сторони загону на TURRET_SPAWN, поза ростером', () => {
+  it('після «Ключа брами» — дві турелі сторони загону біля загону (п25.5, BASE_GATE_TURRETS), поза ростером', () => {
     const p = createParty(42);
     p.research.completed.push('gate-key');
     atThreat(p, 60);
@@ -169,30 +176,30 @@ describe('п18.4: бій штурму (createAssault)', () => {
       ['t1', 'Турель 1', 'player', TURRET_HP, RIFLE],
       ['t2', 'Турель 2', 'player', TURRET_HP, RIFLE],
     ]);
-    expect(turrets.map((u) => u.pos)).toEqual(TURRET_SPAWN);
-    for (const t of TURRET_SPAWN) expect(m.state.map.blocked.has(t.x + ',' + t.y)).toBe(false);
+    expect(turrets.map((u) => u.pos)).toEqual(BASE_GATE_TURRETS);
+    for (const t of BASE_GATE_TURRETS) expect(m.state.map.blocked.has(t.x + ',' + t.y)).toBe(false);
   });
 });
 
 describe('п18.4: турель — нерухомий юніт загону (ADR-0156 п. 3)', () => {
   const open = { width: 20, height: 20, blocked: new Set<string>() };
   it('рух відхилено з українською причиною; стан не змінюється', () => {
-    const t = makeTurret(0);
+    const t = makeTurret(0, AT);
     const s = createGame({ map: open, units: [t, makeUnit({ id: 'a1', side: 'alien', pos: { x: 18, y: 18 } })] });
     expect(() => moveUnit(s, 't1', [{ x: 3, y: 4 }])).toThrow('Турель нерухома');
-    expect(t.pos).toEqual(TURRET_SPAWN[0]);
+    expect(t.pos).toEqual(AT);
     expect(t.ap).toBe(10);
   });
 
   it('бот загону: турель без цілі не рухається, ціль у дальності — стріляє; поза дальністю — стоїть', () => {
-    const t = makeTurret(0);
+    const t = makeTurret(0, AT);
     const far = makeUnit({ id: 'a1', side: 'alien', pos: { x: 18, y: 18 } });
     const s = createGame({ map: open, units: [t, far], rng: mulberry32(1) });
     botTurn(s);
-    expect(t.pos).toEqual(TURRET_SPAWN[0]);
+    expect(t.pos).toEqual(AT);
     expect(s.log.filter((e) => e.type === 'move')).toHaveLength(0);
     const near = makeUnit({ id: 'a2', side: 'alien', pos: { x: 8, y: 3 } });
-    const s2 = createGame({ map: open, units: [makeTurret(0), near], rng: mulberry32(1) });
+    const s2 = createGame({ map: open, units: [makeTurret(0, AT), near], rng: mulberry32(1) });
     botTurn(s2);
     expect(s2.log.some((e) => e.type === 'shot' && e.shooterId === 't1')).toBe(true);
     expect(s2.log.some((e) => e.type === 'move')).toBe(false);
@@ -201,7 +208,7 @@ describe('п18.4: турель — нерухомий юніт загону (ADR
   it('бій триває, поки жива турель (рішення власника «А»); applyMissionResult турелі не бере', () => {
     const p = createParty(42);
     const [s1] = squadOf(p, 1);
-    const t = makeTurret(0);
+    const t = makeTurret(0, AT);
     const a = makeUnit({ id: 'a1', side: 'alien', pos: { x: 18, y: 18 } });
     const st = createGame({ map: open, units: [s1, t, a] });
     s1.alive = false;
@@ -449,5 +456,61 @@ describe('п18.4: бойовище — connectedMap (п23.3: місія зонд
     expect(m.width).toBe(20);
     const big = connectedMap(12345, 24, 24, GATE_SPAWN, { x: 21, y: 21 });
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) expect(big.blocked.has(21 + dx + ',' + (21 + dy))).toBe(false);
+  });
+});
+
+describe('п25.5: мапа штурму за планом бази і турелі «Оборонних постів» (ADR-0211)', () => {
+  const pending = (seed: number): Party => {
+    const p = createParty(seed);
+    p.campaign.assaultPending = true;
+    return p;
+  };
+
+  it('мапа — з плану бази: незбудоване місце — скеля, збудоване — кімната; сід бою — лише низькі перешкоди', () => {
+    const p = pending(42);
+    const m = createAssault(p, { squad: squadOf(p) });
+    expect([...m.state.map.blocked].sort()).toEqual([...baseAssaultMap(p.base, 0).map.blocked].sort());
+    expect(m.state.map.blocked.has(k(roomOrigin(5)))).toBe(true);
+    p.base.places[5] = { kind: 'infirmary', level: 1 };
+    const m2 = createAssault(p, { squad: squadOf(p) });
+    expect(m2.state.map.blocked.has(k(roomOrigin(5)))).toBe(false);
+  });
+
+  it('без «Ключа брами»: турель кожного поста — у дверях, HP за рівнем (II — 16), сильніша першою', () => {
+    const p = pending(42);
+    p.base.places[9] = { kind: 'post', level: 1 };
+    p.base.places[5] = { kind: 'post', level: 2 };
+    const m = createAssault(p, { squad: squadOf(p) });
+    const turrets = m.state.units.filter((u) => u.turret);
+    expect(turrets.map((u) => [u.id, u.hp, u.maxHp, u.pos])).toEqual([
+      ['t1', POST_TURRET_HP[1], POST_TURRET_HP[1], roomDoor(5)],
+      ['t2', POST_TURRET_HP[0], POST_TURRET_HP[0], roomDoor(9)],
+    ]);
+    for (const t of turrets) expect([t.side, t.weapon]).toEqual(['player', RIFLE]);
+  });
+
+  it('з «Ключем брами»: t1, t2 — біля загону, далі пости в межах чотирьох турелей (MAX_BASE_TURRETS)', () => {
+    const p = pending(42);
+    p.research.completed.push('gate-key');
+    for (const place of [4, 5, 9]) p.base.places[place] = { kind: 'post', level: 1 };
+    const m = createAssault(p, { squad: squadOf(p) });
+    const turrets = m.state.units.filter((u) => u.turret);
+    expect(turrets).toHaveLength(MAX_BASE_TURRETS);
+    expect(turrets.map((u) => u.id)).toEqual(['t1', 't2', 't3', 't4']);
+    expect(turrets.map((u) => u.pos)).toEqual([...BASE_GATE_TURRETS, roomDoor(4), roomDoor(5)]);
+    expect(turrets.map((u) => u.hp)).toEqual([TURRET_HP, TURRET_HP, POST_TURRET_HP[0], POST_TURRET_HP[0]]);
+  });
+
+  it('вороги, поки нікого не видно, ідуть до найближчого захисника: бій з далеким постом закінчується (рішення власника)', () => {
+    let over = 0;
+    for (let i = 0; i < 6; i++) {
+      const p = pending(42);
+      p.geo.minute += i * 30;
+      p.base.places[3] = { kind: 'post', level: 1 }; // перший поверх, далеко від загону
+      const m = createAssault(p, { squad: squadOf(p, 1) });
+      const r = autoBattle(m.state);
+      if (r.outcome !== 'триває') over++;
+    }
+    expect(over).toBe(6);
   });
 });

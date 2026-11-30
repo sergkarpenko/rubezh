@@ -25,19 +25,11 @@ import {
   missionSeed,
   squadZone,
 } from './mission';
-import {
-  ASSAULT_ENEMIES,
-  ASSAULT_SPAWN,
-  GATE_ENEMIES,
-  GATE_SPAWN,
-  TURRET_SPAWN,
-  createAssault,
-  createGateMission,
-  gateMix,
-} from './assault';
+import { ASSAULT_ENEMIES, GATE_ENEMIES, GATE_SPAWN, createAssault, createGateMission, gateMix } from './assault';
 import { enemyKind, kindsForThreat } from './enemies';
 import { missionSquad, readySoldiers } from './squad';
 import { createParty, type Party } from './save';
+import { BASE_ENTRY, BASE_GATE_TURRETS, BASE_SQUAD_ZONE } from './base-map';
 import { DEFAULT_PARTY_POLICY, MISSION_SQUAD_SIZE, botHireUpTo, botSquadSize, partyBotHireStep, partyBotMissionStep } from './party-bot';
 import type { GameState } from './combat';
 
@@ -103,12 +95,11 @@ describe('п22.4: squadSize і протоколи «Тактична мереж�
 });
 
 describe('п22.4: зона висадки й евакуації (ADR-0186 п. 4)', () => {
-  it('до трьох — SQUAD_SPAWN; четверта і п’ята — (1, 2) і (2, 1), не на турелях штурму', () => {
+  it('до трьох — SQUAD_SPAWN; четверта і п’ята — (1, 2) і (2, 1)', () => {
     for (const n of [1, 2, 3]) expect(squadZone(n)).toEqual(SQUAD_SPAWN);
     expect(squadZone(4)).toEqual([...SQUAD_SPAWN, { x: 1, y: 2 }]);
     expect(squadZone(5)).toEqual([...SQUAD_SPAWN, { x: 1, y: 2 }, { x: 2, y: 1 }]);
     expect(SPAWN_CELLS).toHaveLength(5);
-    for (const t of TURRET_SPAWN) expect(SPAWN_CELLS.map(key)).not.toContain(key(t));
     // уся зона — у чистій зоні 3 × 3 навколо (2, 2), надбавка ворогів — навколо (17, 2)
     for (const c of SPAWN_CELLS) expect(Math.max(Math.abs(c.x - 2), Math.abs(c.y - 2))).toBe(c.x === 2 && c.y === 2 ? 0 : 1);
     for (const c of ALIEN_EXTRA_CELLS) expect(Math.max(Math.abs(c.x - 17), Math.abs(c.y - 2))).toBe(1);
@@ -166,7 +157,7 @@ describe('п22.4: місія зонда із загоном 4–5 (createMission
 });
 
 describe('п22.4: штурм бази і Брама із загоном 5', () => {
-  it('штурм: 4 + 1 ворог (п22.8), турелі на своїх місцях, ніхто не ділить клітинку; мапа — за ASSAULT_SPAWN', () => {
+  it('штурм: 4 + 1 ворог (п22.8), турелі на своїх місцях, ніхто не ділить клітинку; мапа — та сама для 3 і 5 (п25.5: за планом)', () => {
     const p = createParty(42);
     p.campaign.assaultPending = true;
     p.research.completed.push('gate-key'); // турелі
@@ -174,10 +165,11 @@ describe('п22.4: штурм бази і Брама із загоном 5', () =
     expect(m3.state.units.filter((u) => u.side === 'alien')).toHaveLength(ASSAULT_ENEMIES);
     const m5 = createAssault(p, { squad: readySoldiers(p.roster).slice(0, 5) });
     expect(m5.state.units.filter((u) => u.side === 'alien')).toHaveLength(ASSAULT_ENEMIES + 1);
-    expect(m5.state.units.filter((u) => u.turret === true).map((u) => u.pos)).toEqual(TURRET_SPAWN);
+    expect(m5.state.units.filter((u) => u.turret === true).map((u) => u.pos)).toEqual(BASE_GATE_TURRETS);
+    expect(m5.state.units.filter((u) => u.side === 'player' && u.turret !== true).map((u) => u.pos)).toEqual(BASE_SQUAD_ZONE);
     expect(m5.state.evacZone).toBeUndefined(); // штурм — без евакуації, як і досі
     expect([...m5.state.map.blocked].sort()).toEqual([...m3.state.map.blocked].sort());
-    expect(ASSAULT_SPAWN).toHaveLength(4);
+    expect(BASE_ENTRY.length).toBeGreaterThanOrEqual(ASSAULT_ENEMIES + 1); // вхід вміщує надбавку п'ятого
     placementOk(m5.state);
   });
 

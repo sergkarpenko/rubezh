@@ -319,13 +319,22 @@ export function botTurn(state: GameState, evac?: EvacPolicy, hold: HoldMode = fa
   return actions;
 }
 
+// п25.5 (ADR-0211): куди йдуть демони, поки нікого не видно. Місія — зона висадки (5.1.5); штурм на мапі
+// бази (state.homeZone) — до найближчого живого захисника, бійця чи турелі: база їм відома, а турель
+// «Оборонного поста» далеко від загону інакше лишала б бій без кінця.
+export function alienPatrol(state: GameState): Vec2[] {
+  if (!state.homeZone) return SQUAD_SPAWN;
+  const defenders = state.units.filter((u) => u.alive && u.side === 'player').map((u) => u.pos);
+  return defenders.length > 0 ? defenders : state.homeZone;
+}
+
 // Хід прибульців: цикл aiStep (patrol = зона висадки, як у MissionBattle 5.1.5)
 // до завершення, потім кінець ходу. Повертає кількість дій.
 export function aliensTurn(state: GameState): number {
   if (state.activeSide !== 'alien') throw new Error('aliensTurn: зараз не хід демонів Розриву');
   let actions = 0;
   let guard = 0;
-  while (guard++ < 60 && aiStep(state, SQUAD_SPAWN)) actions++;
+  while (guard++ < 60 && aiStep(state, alienPatrol(state))) actions++;
   endTurn(state);
   return actions;
 }
@@ -398,7 +407,7 @@ export class DemoSteps {
         this.guard = 0;
       }
     } else {
-      if (this.guard++ < 60 && aiStep(state, SQUAD_SPAWN)) {
+      if (this.guard++ < 60 && aiStep(state, alienPatrol(state))) {
         return { acted: true, over: false };
       }
     }

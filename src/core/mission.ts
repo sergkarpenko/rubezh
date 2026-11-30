@@ -72,7 +72,7 @@ export const ALIENS_PER_KIND: Record<ProbeKind, number> = { розвідник: 
 // трьох SQUAD_SPAWN). Четверта й п'ята — у тій самій чистій зоні 3 × 3 навколо (2, 2), яку
 // makeTestMap звільняє, а keepClear береже від низьких перешкод: вони завжди досяжні з (2, 2),
 // тож connectedMap перевіряє ті самі цілі і мапи тих самих сідів не міняються; (3, 3) і (3, 1)
-// не беремо — там турелі штурму (assault.ts).
+// не беремо — там стояли турелі штурму до п25.5 (тепер штурм — на мапі бази, base-map.ts).
 export const SPAWN_CELLS: readonly Vec2[] = [...SQUAD_SPAWN, { x: 1, y: 2 }, { x: 2, y: 1 }];
 // Надбавка ворогів (рішення власника «А. За бійців у загоні», «Усюди»; п22.8 — «Б. +1 лише за
 // п'ятого»); клітинки — у чистій зоні 3 × 3 навколо (17, 2) після ALIEN_SPAWN.
@@ -125,8 +125,8 @@ export function textSeed(s: string): number {
   return h >>> 0;
 }
 
-// BFS (4 напрямки): чи досяжні всі клітинки targets з from по вільних клітинках.
-function reachable(map: GameMap, from: Vec2, targets: Vec2[]): boolean {
+// BFS (4 напрямки): чи досяжні всі клітинки targets з from по вільних клітинках (п25.5 — і мапа бази, base-map.ts).
+export function reachable(map: GameMap, from: Vec2, targets: Vec2[]): boolean {
   const seen = new Set<string>([from.x + ',' + from.y]);
   const queue: Vec2[] = [from];
   while (queue.length > 0) {
