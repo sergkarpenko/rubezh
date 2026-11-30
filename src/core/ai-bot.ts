@@ -328,7 +328,7 @@ export function alienPatrol(state: GameState): Vec2[] {
   return defenders.length > 0 ? defenders : state.homeZone;
 }
 
-// Хід прибульців: цикл aiStep (patrol = зона висадки, як у MissionBattle 5.1.5)
+// Хід прибульців: цикл aiStep (patrol — alienPatrol: зона висадки, як у MissionBattle 5.1.5; у штурмі — живі захисники)
 // до завершення, потім кінець ходу. Повертає кількість дій.
 export function aliensTurn(state: GameState): number {
   if (state.activeSide !== 'alien') throw new Error('aliensTurn: зараз не хід демонів Розриву');

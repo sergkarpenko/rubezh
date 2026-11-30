@@ -34,7 +34,6 @@ export const ASSAULT_MONEY_LOSS = 0.3; // частка кредитів, втр�
 // Турелі (кандидати ADR-0156 п. 3): гвинтівка, 12 HP, 10 AP, точність 0,6. п25.5: місце — з мапи бази
 // (BASE_GATE_TURRETS, двері постів), HP турелі поста — з postTurrets (I — 12, II — 16).
 export const TURRET_HP = 12;
-export const GATE_KEY_TURRETS = 2; // турелі «Ключа брами» (ADR-0156)
 export const GATE_PROJECT = 'gate-key'; // «Ключ брами» відкриває браму і турелі
 export const GATE_MAP = 24; // мапа фіналу 24 × 24 (рішення власника «А»)
 export const GATE_ENEMIES = 6;
@@ -105,7 +104,7 @@ export function createAssault(party: Party, opts: CampaignBattleOptions): Missio
     items: opts.items,
     roles: opts.roles,
     enemyZone: layout.entry, // бот загону, поки ворога не видно, іде до шахти
-    homeZone: layout.squad.slice(0, opts.squad.length), // вороги, поки загону не видно, ідуть до нього
+    homeZone: layout.squad.slice(0, opts.squad.length), // зона загону: рамки поля; патруль ворогів — до живих захисників (alienPatrol)
     cover: true, // п20.2 (ADR-0165 п. 10)
   });
   return { briefing: { probeId: 'база', kind: 'збирач', aliens: aliens.length, minute: party.geo.minute, op: 'штурм' }, state };
