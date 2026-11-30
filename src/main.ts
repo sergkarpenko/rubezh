@@ -619,6 +619,7 @@ function adoptParty(p: Party): Party {
   victoryDismissed = false; // П8.3a: нова/завантажена партія — екран перемоги показується знову
   checkpoint = progressSnapshot(p);
   tutorial.reset(); // п24.5: нова чи завантажена партія — черга карток порожня
+  baseView?.reset(); // п25.3 (аудит PR #576): картка й підтвердження «Знести» попередньої партії — геть
   tutorialSeen(p);
   partyOnScreen = true; // Т.58: до ambient.start — гейт active
   ambient.start(); // П14.8: партія активна — ambient-цикл (гейти всередині; стартовий екран репейнт пропускає)
@@ -767,7 +768,6 @@ function renderAll(): void {
   el('layout').classList.toggle('in-battle', ui.mission !== null);
   // п24.4 (ADR-0203): смуга вкладок геосцени — на дотику до 1100 px і не в бою (переносить і «Наступний крок»)
   geoTabs?.sync(ui.mission !== null);
-  baseView?.place(geoTabs?.on() ?? false); // п25.3: картина бази — на панелі мапи чи у вкладці «Вузол»
   // Т.43: одна порада за станом партії; у бою і після кінця гри рядок прихований
   const step = nextStep(party, { inBattle: ui.mission !== null, gameOver });
   stepTarget = step?.target ?? null; // Т.79: куди веде клік по рядку
@@ -776,6 +776,9 @@ function renderAll(): void {
   panels.renderGeo();
   panels.renderProbes();
   panels.renderFighter();
+  // п25.3 (аудит PR #576): картина бази — після «Перехоплювачів» (#ictx повітряного бою вже показано чи сховано);
+  // місце картини (панель мапи чи «Вузол») — у sync смуги вкладок вище (onChange)
+  baseView?.render();
   panels.renderRegions(); // п19.4: панель «Регіони» середньої колонки
   panels.renderIncidents(); // п23.6: панель «Інциденти» над «Районами»
   panels.renderFinances();
@@ -1010,18 +1013,20 @@ if (typeof document !== 'undefined') {
   // механізм #status.dimmed (П6.3): вкладки живуть у колонці.
   statusTabs = createStatusTabs();
   // п24.4 (ADR-0203): смуга вкладок геосцени на дотику — кнопки й медіазапит (src/ui/geo-tabs.ts)
-  geoTabs = createGeoTabs();
+  geoTabs = createGeoTabs({ onChange: () => baseView?.place(geoTabs?.on() ?? false) });
   // п25.3 (ADR-0209): картина бази; док — до «Перехоплювачів» (рішення власника Т.257), «Лабораторія» / «Кузня» —
   // до своїх панелей колонки «Вузол» (до п25.4); тут лише зв'язування зі станом і журналом
   baseView = createBaseView({
-    getParty: () => activeParty(),
+    getParty: () => party, // поза партією (стартовий екран, поворот iPad) картина не малюється
     busy: () => ui.mission !== null || gameOver,
     journal,
     renderAll,
     showFighters: () => {
-      baseView?.setMode('city');
+      // аудит PR #576: на дотику вибір «Місто · База» десктопа не чіпаємо (вкладку «Мапа» відкриває reveal);
+      // підсвічується панель «Перехоплювачі», а не її перша кнопка
+      if (!(geoTabs?.on() ?? false)) baseView?.setMode('city');
       showStepTarget(
-        { tab: null, selector: '#fighter button' },
+        { tab: null, selector: 'section.panel:has(> #fighter)' },
         (id) => statusTabs?.set(id),
         (t) => geoTabs?.reveal(t)
       );

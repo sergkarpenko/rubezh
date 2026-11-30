@@ -44,6 +44,9 @@ export interface GeoTabsMedia {
 export interface GeoTabsDeps {
   store?: GeoTabStore;
   media?: GeoTabsMedia | null;
+  // п25.3 (ADR-0209, аудит PR #576): після зміни вкладки чи компоновки (поворот iPad — зміна медіазапиту) —
+  // картина бази переходить між панеллю мапи і вкладкою «Вузол» без renderAll
+  onChange?(): void;
 }
 
 export interface GeoTabs {
@@ -132,6 +135,7 @@ export function createGeoTabs(deps: GeoTabsDeps = {}): GeoTabs {
       /* тихо: вибір живе лише в сесії */
     }
     fitMap();
+    deps.onChange?.();
   }
 
   // «Наступний крок» — у шапці, поки діє компоновка вкладок; інакше — у заголовку «Геосцени» (Т.80), як на `main`
@@ -147,6 +151,7 @@ export function createGeoTabs(deps: GeoTabsDeps = {}): GeoTabs {
     document.body.classList.toggle('geo-tabbed', tabbed);
     placeNextStep();
     fitMap();
+    deps.onChange?.();
   }
 
   function reveal(node: Element | null): void {

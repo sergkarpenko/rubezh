@@ -636,7 +636,8 @@ describe('Journal: adopt/resetBattle', () => {
   it('п25.3 (рішення власника Т.257): готова «Казарма» з новобранцем — рядок про нього; знову збудована після «Знести» — ні', () => {
     const p = createParty(42);
     p.econ.money = 2000;
-    const j = createJournal(makeDeps({ party: () => p, researchLog: () => p.research.log }));
+    const deps = makeDeps({ party: () => p, researchLog: () => p.research.log });
+    const j = createJournal(deps);
     j.adopt(p);
     const build = (): void => {
       startBuild(p.econ, p.research, p.base, 4, 'barracks');
@@ -648,17 +649,22 @@ describe('Journal: adopt/resetBattle', () => {
     demolishRoom(p.base, p.research, 4);
     build();
     expect(document.querySelector('#log li')!.textContent).toBe('⚑ Приміщення готове: «Казарма» I ✓');
-    // нова партія через adopt — лічильник з її плану: новобранців, виданих до adopt, журнал не рахує
+    // нова партія через adopt того самого журналу — лічильник з її плану (аудит PR #576): у неї вже видано двох
+    // новобранців («Казарму» II знесли), тож нові I і II — без них; без adopt журнал (лічильник 1) написав би про новобранця
     const q = createParty(7);
-    q.base.recruited = 1;
-    q.base.places[4] = { kind: 'barracks', level: 1 };
+    q.base.recruited = 2;
     q.econ.money = 2000;
-    const j2 = createJournal(makeDeps({ party: () => q, researchLog: () => q.research.log }));
-    j2.adopt(q);
+    j.adopt(q);
+    deps.party = () => q;
+    deps.researchLog = () => q.research.log;
     startBuild(q.econ, q.research, q.base, 4, 'barracks');
     while (q.base.build !== null) baseTick(q.base, q.research, q.roster);
-    j2.drainResearch();
-    expect(document.querySelector('#log li')!.textContent).toBe('⚑ Приміщення готове: «Казарма» II ✓ — новобранець у ростері');
+    j.drainResearch();
+    expect(document.querySelector('#log li')!.textContent).toBe('⚑ Приміщення готове: «Казарма» I ✓');
+    startBuild(q.econ, q.research, q.base, 4, 'barracks');
+    while (q.base.build !== null) baseTick(q.base, q.research, q.roster);
+    j.drainResearch();
+    expect(document.querySelector('#log li')!.textContent).toBe('⚑ Приміщення готове: «Казарма» II ✓');
   });
 
   it('resetBattle: наступний бій (новий лог) дренується з початку', () => {

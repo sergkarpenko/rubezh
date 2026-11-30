@@ -997,20 +997,6 @@
         gap: 6px;
         margin: 4px 0;
       }
-      .sci-modules {
-        margin: 8px 0 4px;
-      }
-      .sci-module {
-        margin: 4px 0;
-        padding: 6px 8px;
-        border: 1px solid #232a36;
-        border-radius: 6px;
-        font-size: 12px;
-        color: #c8ced6;
-      }
-      .sci-module button {
-        margin-top: 4px;
-      }
       #cauldron {
         margin-top: 8px;
         padding-top: 6px;
@@ -3334,6 +3320,7 @@
       }
       #base-view .bv-scroll {
         position: relative;
+        container-type: size; /* cqw / cqh для .bv-pic: тло з пропорцією, коли колонка стискає висоту */
         width: 100%;
         aspect-ratio: 1376 / 768;
         flex: 0 1 auto;
@@ -3342,9 +3329,15 @@
         overflow: hidden;
         background: #060a14;
       }
+      /* тло з пропорцією 1376 × 768 у середині сцени: на широкому низькому вікні (1920 × 620) колонка стискає висоту
+         сцени, і без цього картина сплющувалась (аудит PR #576); місця — у відсотках .bv-pic */
       #base-view .bv-pic {
         position: absolute;
-        inset: 0;
+        left: 50%;
+        top: 50%;
+        width: min(100cqw, 100cqh * 1376 / 768);
+        height: min(100cqh, 100cqw * 768 / 1376);
+        transform: translate(-50%, -50%);
         background: var(--bv-bg) 0 0 / 100% 100% no-repeat;
       }
       #base-view .bv-place,
@@ -3406,7 +3399,7 @@
           aspect-ratio: 1050 / 500;
         }
         body:not(.geo-tabbed) #base-view .bv-pic {
-          inset: auto;
+          transform: none;
           left: -14.2857%;
           top: -50%;
           width: 131.0476%;
@@ -3507,6 +3500,15 @@
         align-items: flex-start;
         text-align: left;
       }
+      /* вузьке вікно з мишею (до 699 px): картка під картиною — поверх картини 380 × 211 вона виходила за неї */
+      @media (max-width: 699px) {
+        body #base-view .bv-card {
+          position: static;
+          width: auto;
+          max-height: none;
+          margin-top: 8px;
+        }
+      }
       /* дотик до 1100 px — вкладка «Вузол»: картина на ширину, картка під нею */
       body.geo-tabbed #base-view .bv-card {
         position: static;
@@ -3514,9 +3516,10 @@
         max-height: none;
         margin-top: 8px;
       }
-      /* вузьке чи низьке вікно (рішення власника Т.257 «В. Гортання вбік»): поверхи з краєм вулиці на висоту 280 px — тло
+      /* вузьке чи низьке вікно (рішення власника Т.257 «В. Гортання вбік»; до 699 px — аудит PR #576: на 600–690 px
+         уся картина давала місце нижче за 44 px): поверхи з краєм вулиці на висоту 280 px — тло
          з 250-го px, масштаб 280 / 500 = 0,56 (тло 771 × 430, місце ≈ 120 × 55 px), гортання пальцем вбік */
-      @media (max-width: 599px), (max-height: 500px) {
+      @media (max-width: 699px), (max-height: 500px) {
         body.geo-tabbed #base-view .bv-scroll {
           aspect-ratio: auto;
           height: 280px;
@@ -3525,8 +3528,8 @@
           overscroll-behavior-x: contain;
         }
         body.geo-tabbed #base-view .bv-pic {
-          right: auto;
-          bottom: auto;
+          transform: none;
+          left: 0;
           top: -140px;
           width: 771px;
           height: 430px;

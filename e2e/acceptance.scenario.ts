@@ -2955,6 +2955,11 @@ test('п25.3: картина бази мишею — «Місто · База»,
   expect(Math.abs(picBox.height - geoBox!.height), 'висота картини бази проти мапи').toBeLessThanOrEqual(8);
   await expect(page.locator('#base-view .bv-place')).toHaveCount(12);
   await expect(page.locator('#bv-place-0')).toHaveAttribute('aria-label', 'Місце 1: Лабораторія I');
+  // будівництво — не на межі доби (аудит PR #576: о Д2 00:00 є своя зупинка — інцидент району; гейт проходив і без
+  // зупинки «built»): спершу «До події» до першої події, далі будувати і чекати рівно доби від того часу
+  await page.locator('#btn-event').click();
+  const startClock = (await page.locator('#clock').textContent())!;
+  expect(startClock, 'перша подія — ще першої доби, не на межі').toMatch(/^Д1 (0[1-9]|1\d|2[0-3]):\d\d$/);
   const money = Number(await page.locator('#money').textContent());
   await page.locator('#bv-place-6').click();
   const tile = page.locator('#bv-build-boiler');
@@ -2966,9 +2971,10 @@ test('п25.3: картина бази мишею — «Місто · База»,
   // «До події» до готовності: стає на подіях (зонд тощо) — тиснути, поки приміщення не готове
   for (let i = 0; i < 12 && (await page.locator('#bv-place-6').getAttribute('aria-label'))!.includes('Будується'); i++)
     await page.locator('#btn-event').click();
+  // «До події» зупинилась саме на готовому приміщенні: годинник — рівно доба від початку, а не наступна подія
   await expect(page.locator('#bv-place-6')).toHaveAttribute('aria-label', 'Місце 7: Котельня I');
   await expect(page.locator('#log li').first()).toHaveText('⚑ Приміщення готове: «Котельня» I ✓');
-  await expect(page.locator('#clock')).toHaveText('Д2 00:00'); // рівно доба: будівництво почато о Д1 00:00
+  await expect(page.locator('#clock')).toHaveText(startClock.replace('Д1', 'Д2')); // рівно доба від початку будівництва
   expect(await page.evaluate(() => localStorage.getItem('rubezh.settings.geo-view'))).toBe('base'); // поза сейвом
   await page.locator('#geo-view-city').click();
   await expect(page.locator('#geo')).toBeVisible();

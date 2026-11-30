@@ -153,9 +153,6 @@ export function createResearchPanel(deps: ResearchPanelDeps): ResearchPanel {
     return 'Час ≈ ' + daysText(points) + ', з двома — ' + Math.ceil(points / 2);
   }
 
-  // п22.7 (ADR-0189): блок «Модулі бази» — рядок на модуль: назва з рівнем, ефект, кнопка.
-  // п25.2 (ADR-0208): до карток приміщень п25.3–п25.4 — «Приміщення бази»: кнопка будує приміщення модуля
-  // на його місці плану (buildModule ядра, доба, одне за раз); причина — з buildBlocker ядра.
   function renderResearchPanel(): void {
     const party = deps.getParty();
     deps.drainResearch();

@@ -5,7 +5,7 @@
 // ефектом, приміщення — рівень, ефект, «Покращити» / «Знести», будівництво — скільки лишилось; док гравідирижабля
 // веде до панелі «Перехоплювачі» (рішення власника Т.257 «Як є, док веде до панелі»).
 // Де картина: десктоп і iPad в альбомі — перемикач «Місто · База» у куті сцени панелі мапи (#geo-stage); дотик до 1100 px —
-// вкладка смуги «Вузол» (панель #base-panel), на вікні до 599 px завширшки — поверхи на висоту з гортанням вбік
+// вкладка смуги «Вузол» (панель #base-panel), на вікні до 699 px завширшки чи до 500 px заввишки — поверхи на висоту з гортанням вбік
 // (рішення власника Т.257 «В. Гортання вбік»; CSS у index.html). Вибір «Місто / База» — localStorage поза сейвом.
 // Ядро не змінюється: будівництво і знос — startBuild / demolishRoom з src/core/base.ts (причини — buildBlocker).
 
@@ -20,6 +20,7 @@ import {
   INFIRMARY_CUT_PCT,
   INFIRMARY_NEAR_BARRACKS_PCT,
   POST_TURRET_HP,
+  SENSOR_BONUS_CAP,
   ROOMS,
   buildBlocker,
   buildPrice,
@@ -101,7 +102,7 @@ export function roomEffectText(kind: RoomKind, level: number): string {
     case 'barracks':
       return 'найм −' + BARRACKS_HIRE_CUT_PCT * l + ' % (разом до −' + HIRE_CUT_CAP_PCT + ' %), новобранець за рівень';
     case 'sensor':
-      return 'радар бази +1 за рівень; на першому поверсі — ще +1';
+      return 'радар бази +1 за рівень; на першому поверсі — ще +1 (разом до +' + SENSOR_BONUS_CAP + ')';
     case 'post':
       return 'турель у штурмі вузла, ' + POST_TURRET_HP[l - 1] + ' HP';
   }
@@ -126,7 +127,7 @@ export function buildLeftText(ticksLeft: number): string {
 }
 
 export interface BaseViewDeps {
-  getParty(): Party;
+  getParty(): Party | null; // null — партії немає (стартовий екран): картина не малюється
   busy(): boolean; // бій чи кінець гри — кнопки картки вимкнені
   journal(text: string, cls?: string, cat?: LogCat): void;
   renderAll(): void;
@@ -141,6 +142,7 @@ export interface BaseView {
   setMode(m: GeoView): void;
   place(tabbed: boolean): void; // картина — на панелі мапи (десктоп) чи у вкладці «Вузол» (дотик до 1100 px)
   select(place: number | 'dock' | null): void;
+  reset(): void; // нова чи завантажена партія: картку закрито, гортання — знову від шахти
 }
 
 const browserStore = {
@@ -272,7 +274,7 @@ export function cardHtml(party: Party, place: number, busy: boolean, confirm: bo
       return buttonHtml(
         {
           id: 'bv-build-' + kind,
-          text: ROOMS[kind].name + ' — ' + (price ?? '—') + ' кр.',
+          text: ROOMS[kind].name + (price !== undefined ? ' — ' + price + ' кр.' : ''),
           sub: TILE_EFFECT[kind],
           why,
           cls: 'bv-tile',
@@ -366,8 +368,8 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
   });
   card.addEventListener('click', (ev) => {
     const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('button');
-    if (btn === null || btn.disabled || typeof selected !== 'number') return;
     const party = deps.getParty();
+    if (btn === null || btn.disabled || typeof selected !== 'number' || party === null) return;
     const place = selected;
     const act = (f: () => void): void => {
       try {
@@ -398,6 +400,20 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
   // без гортання (overflow: hidden) — його не зсуваємо
   const pans = (): boolean => scroll.scrollWidth > scroll.clientWidth && getComputedStyle(scroll).overflowX === 'auto';
 
+  // Картка під картиною (дотик, вузьке вікно): низ картки — над смугою вкладок, але верх картини не заходить під липку
+  // шапку (аудит PR #576: scrollIntoView 'nearest' ховав плитки під смугу, а на 844 × 390 — місце під шапку)
+  function revealCard(): void {
+    if (typeof window === 'undefined' || typeof window.scrollBy !== 'function') return;
+    const bar = document.getElementById('topbar');
+    const top = bar !== null && getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect().bottom : 0;
+    const nav = document.getElementById('geo-tabs');
+    const navTop = nav !== null && nav.getBoundingClientRect().height > 0 ? nav.getBoundingClientRect().top : window.innerHeight;
+    const over = card.getBoundingClientRect().bottom + 8 - navTop;
+    const room = scroll.getBoundingClientRect().top - top - 8;
+    const dy = Math.min(over, room);
+    if (dy > 0) window.scrollBy({ top: dy, behavior: 'instant' });
+  }
+
   function select(p: number | 'dock' | null): void {
     selected = p;
     confirm = false;
@@ -412,11 +428,12 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
       if (x0 < scroll.scrollLeft) scroll.scrollLeft = Math.floor(x0 - 8);
       else if (x1 > scroll.scrollLeft + scroll.clientWidth) scroll.scrollLeft = Math.ceil(x1 + 8 - scroll.clientWidth);
     }
-    if (tabbed) card.scrollIntoView?.({ block: 'nearest' });
+    if (getComputedStyle(card).position === 'static') revealCard();
   }
 
   function render(): void {
     const party = deps.getParty();
+    if (party === null) return;
     // повітряний бій іде на мапі (#ictx) — картину бази на панелі мапи тоді не показуємо
     const air = document.getElementById('ictx')?.classList.contains('hidden') === false;
     const onMap = !tabbed && current === 'base' && !air;
@@ -474,5 +491,12 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
     if (b) b.onclick = () => setMode(m);
   }
 
-  return { render, mode: () => current, setMode, place, select };
+  function reset(): void {
+    selected = null;
+    confirm = false;
+    scrolled = false;
+    render();
+  }
+
+  return { render, mode: () => current, setMode, place, select, reset };
 }

@@ -79,6 +79,7 @@ describe('п25.3: тексти карток (числа — з констант 
     expect(roomEffectText('infirmary', 1)).toBe('одужання −25 %; біля «Казарми» — ще −10 %');
     expect(roomEffectText('barracks', 2)).toBe('найм −20 % (разом до −30 %), новобранець за рівень');
     expect(roomEffectText('post', 2)).toBe('турель у штурмі вузла, 16 HP');
+    expect(roomEffectText('sensor', 2)).toBe('радар бази +1 за рівень; на першому поверсі — ще +1 (разом до +2)');
     expect(roomEffectText('lab', 2)).toBe('+1 слот лабораторії (четвертий)');
     expect(buildLeftText(BUILD_TICKS)).toBe('24 год');
     expect(buildLeftText(37)).toBe('18,5 год');
@@ -112,6 +113,7 @@ describe('п25.3: картина — місця й картки', () => {
     v.select(7);
     expect(q('#bv-card .btn-why').textContent).toBe('Уже йде будівництво «Котельня» — одне за раз');
     expect(q('#bv-build-post').disabled).toBe(true);
+    expect(q('#bv-build-post .bv-btn-t').textContent).toBe('Оборонний пост'); // без ціни, поки будувати не можна
     while (party.base.build !== null) baseTick(party.base, party.research, party.roster, party.campaign.preset);
     v.select(6);
     expect(q('#bv-place-6').getAttribute('aria-label')).toBe('Місце 7: Котельня I');
@@ -228,5 +230,28 @@ describe('п25.3: «Місто · База» і вкладка «Вузол»', 
     v.place(false);
     expect(v.mode()).toBe('city');
     expect(() => v.setMode('base')).not.toThrow();
+  });
+});
+
+describe('п25.3 (аудит PR #576): нова партія і стартовий екран', () => {
+  it('reset закриває картку й підтвердження «Знести» попередньої партії', () => {
+    party.base.places[5] = { kind: 'post', level: 1 };
+    const v = view();
+    v.select(5);
+    q('#bv-demolish').click();
+    expect(q('#bv-demolish-yes')).not.toBeNull();
+    party = createParty(7);
+    party.base.places[5] = { kind: 'post', level: 1 };
+    v.reset();
+    expect(q('#bv-card').classList.contains('hidden')).toBe(true);
+    v.select(5);
+    expect(q('#bv-demolish-yes')).toBeNull();
+    expect(q('#bv-demolish')).not.toBeNull();
+  });
+
+  it('без партії (стартовий екран, поворот iPad) — place і render нічого не роблять і не падають', () => {
+    const v = createBaseView(deps({ getParty: () => null }));
+    expect(() => v.place(true)).not.toThrow();
+    expect(document.querySelectorAll('#base-view .bv-place')).toHaveLength(0);
   });
 });
