@@ -103,7 +103,7 @@ export function createAssault(party: Party, opts: CampaignBattleOptions): Missio
     rng: mulberry32(seed),
     items: opts.items,
     roles: opts.roles,
-    enemyZone: layout.entry, // бот загону, поки ворога не видно, іде до шахти
+    enemyZone: layout.entry, // зона ворогів — шахта; п25.6 (ADR-0212): бот загону в штурмі до неї не йде — дозор на місці (homeZone)
     homeZone: layout.squad.slice(0, opts.squad.length), // зона загону: рамки поля; патруль ворогів — до живих захисників (alienPatrol)
     cover: true, // п20.2 (ADR-0165 п. 10)
   });

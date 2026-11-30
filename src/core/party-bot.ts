@@ -89,7 +89,25 @@ import {
   type ScientistSpec,
   type TrophyCost,
 } from './research';
-import { MODULE_IDS, baseTick, buildModule, healPct, hireCutPct, moduleLevel, modulePrice, sensorRadar, type ModuleId } from './base';
+import {
+  BASE_COLS,
+  MODULE_IDS,
+  baseTick,
+  buildModule,
+  buildPrice,
+  healPct,
+  hireCutPct,
+  moduleLevel,
+  modulePrice,
+  placeFloor,
+  placeNeighbors,
+  roomsOf,
+  sensorRadar,
+  startBuild,
+  type BasePlan,
+  type ModuleId,
+  type RoomKind,
+} from './base';
 import { ENEMY_ORDER } from './enemies';
 import { rankOf } from './career';
 import {
@@ -165,6 +183,11 @@ export interface PartyBotPolicy {
   // п22.8: модулі бази — до рівня (порядок MODULE_IDS), купівля з резервом найму повного загону, як
   // перехоплювач; «Казан алхіміка» — лише з алхіміком у штаті. Немає — без модулів.
   modules?: Partial<Record<ModuleId, number>>;
+  // п25.6 (ADR-0212; ADR-0207 п. 19): план бази — замовлення по черзі (`partyBotBaseStep`): n-те замовлення виду —
+  // n-те приміщення цього виду (за місцем) до рівня `level`; нове — на вільному місці з бонусом сусідства
+  // (`botPlace`); одне будівництво за раз, гроші — з резервом найму повного загону, як модулі; «Алхімічна» —
+  // лише з алхіміком у штаті. Немає — бот базу не будує (як до п25.6).
+  base?: readonly BaseOrder[];
   // п22.8: витратники казана за пріоритетом — варіння за дефіцитом у загоні (одне активне варіння),
   // видача першим бійцям загону; алхімік лишається в штаті й після протоколів. Немає — без казана.
   brew?: readonly BrewItemId[];
@@ -172,6 +195,12 @@ export interface PartyBotPolicy {
   // повний і запобіжник останнього загону дозволяє; інцидент — з найменшим часом до кінця вікна.
   // Немає — бот на інциденти не ходить (без появи інцидентів поле нічого не міняє).
   incidents?: boolean;
+}
+
+// п25.6: замовлення плану бази — вид і рівень, до якого будувати (I — нове приміщення, II — і покращення).
+export interface BaseOrder {
+  kind: RoomKind;
+  level: number;
 }
 
 // Стандартна політика (X-COM-стиль): перехоплення — balanced (intercept-bot),
@@ -232,11 +261,19 @@ export const CAMPAIGN_POLICY: PartyBotPolicy = {
   gateMinRanked: MISSION_SQUAD_SIZE,
   interceptorsUpTo: CAMPAIGN_INTERCEPTORS,
   weapons: true,
-  // п22.8 (ADR-0190): штат — чотири дослідники й алхімік, «Казан алхіміка» II (дві порції), витратники
+  // п22.8 (ADR-0190): штат — чотири дослідники й алхімік, «Казан алхіміка» II (дві порції; п25.6 — «Алхімічна» II плану бази), витратники
   // казана за пріоритетом (еліксир з трофеєм «чемпіон» першим); варіанти з механіком і «Паровим котлом»
   // дали пізнішу перемогу (менше очок науки) — docs/reports/p22.8-balance.md.
   scientistSpecs: ['researcher', 'researcher', 'researcher', 'researcher', 'alchemist'],
-  modules: { cauldron: 2 },
+  // п25.6 (ADR-0212): план бази замість модулів — «Оборонний пост» (до першого штурму), «Алхімічна» II біля
+  // «Лабораторії» (варіння −25 %; як «Казан алхіміка» II — лише з алхіміком), «Лазарет», «Казарма» поруч з ним.
+  // «Радарна» й «Котельня» дали пізнішу перемогу, другий пост чи пост II — не краще (docs/reports/p25.6-balance.md).
+  base: [
+    { kind: 'post', level: 1 },
+    { kind: 'alchemy', level: 2 },
+    { kind: 'infirmary', level: 1 },
+    { kind: 'barracks', level: 1 },
+  ],
   brew: ['elixir', 'stim', 'shield'],
   incidents: true, // п23.8 (ADR-0199)
 };
@@ -522,6 +559,7 @@ export function partyBotScienceStep(party: Party, policy: PartyBotPolicy): void 
     !policy.interceptorsUpTo &&
     !policy.weapons &&
     !policy.modules &&
+    !policy.base &&
     !policy.brew
   )
     return;
@@ -579,6 +617,7 @@ export function partyBotScienceStep(party: Party, policy: PartyBotPolicy): void 
   partyBotFleetStep(party, policy);
   // 3.6) п22.8 (ADR-0190): модулі бази і варіння казана.
   partyBotModuleStep(party, policy);
+  partyBotBaseStep(party, policy); // п25.6 (ADR-0212): план бази
   partyBotBrewStep(party, policy);
   // 3.7) п20.6 (ADR-0170): видача зброї за роллю — зі складу (без `equip` теж); попередня зброя «Кузні» повертається на склад.
   if (policy.weapons) {
@@ -702,6 +741,67 @@ export function partyBotModuleStep(party: Party, policy: PartyBotPolicy): void {
     const price = modulePrice(party.base, party.research, id, party.campaign.preset);
     if (price === undefined || party.econ.money - price < buildReserve(party, policy)) continue;
     buildModule(party.econ, party.research, party.base, id, party.campaign.preset);
+    return;
+  }
+}
+
+// п25.6 (ADR-0212; ADR-0207 п. 21): чи дає вільне місце place бонус сусідства виду kind — «Котельня» біля
+// «Кузні», «Алхімічна» біля «Лабораторії», «Лазарет» і «Казарма» поруч, «Радарна» на першому поверсі,
+// «Оборонний пост» біля шахти ліфта (колонка 0 другого чи третього поверху — його турель бачить шахту, ADR-0211).
+export function botPlaceBonus(plan: BasePlan, place: number, kind: RoomKind): boolean {
+  const near = (k: RoomKind): boolean => placeNeighbors(place).some((n) => plan.places[n]?.kind === k);
+  switch (kind) {
+    case 'boiler':
+      return near('forge');
+    case 'alchemy':
+      return near('lab');
+    case 'infirmary':
+      return near('barracks');
+    case 'barracks':
+      return near('infirmary');
+    case 'sensor':
+      return placeFloor(place) === 0;
+    case 'post':
+      return place % BASE_COLS === 0 && placeFloor(place) > 0;
+    default:
+      return false;
+  }
+}
+
+// п25.6: місце нового приміщення бота — вільне (і не під будівництвом), з бонусом сусідства першим, далі —
+// глибше (більший номер місця: перший поверх лишається «Радарній» і «Котельні»); вільних немає — undefined.
+export function botPlace(plan: BasePlan, kind: RoomKind): number | undefined {
+  let best: number | undefined;
+  let bestBonus = false;
+  plan.places.forEach((r, place) => {
+    if (r !== null || plan.build?.place === place) return;
+    const bonus = botPlaceBonus(plan, place, kind);
+    if (best === undefined || (bonus && !bestBonus) || (bonus === bestBonus && place > best)) {
+      best = place;
+      bestBonus = bonus;
+    }
+  });
+  return best;
+}
+
+// п25.6 (ADR-0212): план бази бота — перше невиконане замовлення політики `base`: покращення n-го приміщення
+// виду чи нове на botPlace; одне будівництво за раз; замовлення, якого зараз не можна (немає алхіміка, рівень II
+// «Лабораторії» без протоколу, немає місця), пропускається; на наступне бракує грошей з резервом — чекати.
+export function partyBotBaseStep(party: Party, policy: PartyBotPolicy): void {
+  if (!policy.base || party.base.build !== null) return;
+  const seen: Partial<Record<RoomKind, number>> = {};
+  for (const o of policy.base) {
+    const n = seen[o.kind] ?? 0;
+    seen[o.kind] = n + 1;
+    const room = roomsOf(party.base, o.kind)[n];
+    if (room !== undefined && room.level >= o.level) continue;
+    if (o.kind === 'alchemy' && !party.research.scientists.some((s) => s.spec === 'alchemist')) continue;
+    const place = room !== undefined ? room.place : botPlace(party.base, o.kind);
+    if (place === undefined) continue;
+    const price = buildPrice(party.base, party.research, place, o.kind, party.campaign.preset);
+    if (price === undefined) continue;
+    if (party.econ.money - price < buildReserve(party, policy)) return;
+    startBuild(party.econ, party.research, party.base, place, o.kind, party.campaign.preset);
     return;
   }
 }

@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { createParty, type Party } from './save';
 import { readySoldiers } from './squad';
-import { MODULE_PLACE, ROOMS, baseTick, moduleLevel, modulePrice, planFromModules } from './base';
+import { MODULE_PLACE, ROOMS, baseTick, createBasePlan, moduleLevel, modulePrice, planFromModules, roomsOf } from './base';
 import { WORKSHOP_CATALOG } from './workshop';
 import { sciencePrice } from './campaign';
 import { createGame, makeUnit, type GameState, type RNG } from './combat';
@@ -16,6 +16,9 @@ import {
   DEFAULT_PARTY_POLICY,
   partyBotBrewStep,
   partyBotGateStep,
+  botPlace,
+  botPlaceBonus,
+  partyBotBaseStep,
   partyBotModuleStep,
   partyBotScienceStep,
   simulateParty,
@@ -262,4 +265,97 @@ describe('п22.8: повна партія політики кампанії', ()
     expect(fin.research.scientists.map((s) => s.spec)).toEqual(['alchemist']); // протоколи завершено — алхімік лишився
     expect(fin.workshop.log.filter((e) => e.type === 'brew').length).toBeGreaterThan(0);
   }, 30_000);
+});
+
+describe('п25.6 (ADR-0212): план бази бота — partyBotBaseStep, botPlace', () => {
+  const finish = (p: Party): void => {
+    while (p.base.build !== null) baseTick(p.base, p.research, p.roster, p.campaign.preset);
+  };
+  const BASE: PartyBotPolicy = {
+    ...DEFAULT_PARTY_POLICY,
+    base: [
+      { kind: 'post', level: 1 },
+      { kind: 'alchemy', level: 2 },
+      { kind: 'barracks', level: 1 },
+      { kind: 'infirmary', level: 1 },
+    ],
+  };
+
+  it('місце з бонусом сусідства першим, далі — глибше; зайняте й під будівництвом — ні', () => {
+    const plan = createBasePlan(); // «Лабораторія» — 0, «Кузня» — 1
+    expect(botPlace(plan, 'post')).toBe(8); // колонка 0 другого й третього поверху — 4 і 8, глибше першим
+    expect(botPlace(plan, 'alchemy')).toBe(4); // єдиний вільний сусід «Лабораторії»
+    expect(botPlace(plan, 'boiler')).toBe(5); // сусіди «Кузні» — 2 і 5
+    expect(botPlace(plan, 'sensor')).toBe(3); // перший поверх — 2 і 3
+    expect(botPlace(plan, 'barracks')).toBe(11); // без «Лазарету» бонусу немає — найглибше
+    plan.places[11] = { kind: 'barracks', level: 1 };
+    expect(botPlace(plan, 'infirmary')).toBe(10); // сусіди «Казарми» — 7 і 10
+    expect(botPlaceBonus(plan, 7, 'infirmary')).toBe(true);
+    plan.build = { place: 8, kind: 'post', level: 1, ticksLeft: 48 };
+    expect(botPlace(plan, 'post')).toBe(4);
+    plan.places.fill({ kind: 'boiler', level: 1 });
+    expect(botPlace(plan, 'post')).toBeUndefined();
+    expect(botPlaceBonus(createBasePlan(), 0, 'lab')).toBe(false);
+  });
+
+  it('без поля — нічого; замовлення по черзі, одне будівництво за раз; «Алхімічна» — лише з алхіміком', () => {
+    const p = rich();
+    partyBotBaseStep(p, DEFAULT_PARTY_POLICY);
+    expect(p.base.build).toBeNull();
+    partyBotBaseStep(p, BASE);
+    expect(p.base.build).toMatchObject({ kind: 'post', level: 1, place: 8 });
+    const money = p.econ.money;
+    partyBotBaseStep(p, BASE); // будівництво йде — без нової оплати
+    expect(p.econ.money).toBe(money);
+    finish(p);
+    partyBotBaseStep(p, BASE); // алхіміка немає — «Алхімічну» пропущено, далі «Казарма»
+    expect(p.base.build).toMatchObject({ kind: 'barracks', place: 11 });
+    finish(p);
+    withAlchemist(p, 1);
+    partyBotBaseStep(p, BASE);
+    expect(p.base.build).toMatchObject({ kind: 'alchemy', level: 1, place: 4 });
+    finish(p);
+    partyBotBaseStep(p, BASE); // покращення того самого приміщення
+    expect(p.base.build).toMatchObject({ kind: 'alchemy', level: 2, place: 4 });
+    finish(p);
+    partyBotBaseStep(p, BASE);
+    expect(p.base.build).toMatchObject({ kind: 'infirmary', level: 1, place: 10 }); // біля «Казарми»
+    finish(p);
+    partyBotBaseStep(p, BASE);
+    expect(p.base.build).toBeNull(); // усе виконано
+    expect(roomsOf(p.base, 'post')).toEqual([{ place: 8, level: 1 }]);
+  });
+
+  it('n-те замовлення виду — n-те приміщення; гроші — з резервом найму повного загону, на нестачу — чекати', () => {
+    const p = rich();
+    const two: PartyBotPolicy = {
+      ...DEFAULT_PARTY_POLICY,
+      base: [
+        { kind: 'post', level: 2 },
+        { kind: 'post', level: 1 },
+      ],
+    };
+    partyBotBaseStep(p, two);
+    finish(p);
+    partyBotBaseStep(p, two);
+    expect(p.base.build).toMatchObject({ kind: 'post', level: 2, place: 8 });
+    finish(p);
+    partyBotBaseStep(p, two);
+    expect(p.base.build).toMatchObject({ kind: 'post', level: 1, place: 4 });
+    const poor = createParty(42, 'норма');
+    const price = sciencePrice(ROOMS.post.prices[0], 'норма');
+    poor.econ.money = price + 240 + DEFAULT_PARTY_POLICY.hireReserve - 1; // резерв: 3 × 80 («Нетрі») + ремонт
+    const pol: PartyBotPolicy = {
+      ...DEFAULT_PARTY_POLICY,
+      base: [
+        { kind: 'post', level: 1 },
+        { kind: 'alchemy', level: 1 },
+      ],
+    };
+    partyBotBaseStep(poor, pol);
+    expect(poor.base.build).toBeNull(); // на «Алхімічну» (дешевшу) не перескакує
+    poor.econ.money += 1;
+    partyBotScienceStep(poor, pol); // крок науки викликає план бази і без інших полів
+    expect(poor.base.build).toMatchObject({ kind: 'post', level: 1 });
+  });
 });
