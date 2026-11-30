@@ -183,7 +183,9 @@ describe('ШІ ворогів за типом (aiStep) з укриттям', () 
     return st;
   };
 
-  for (const kind of ['demon', 'golem'] as const) {
+  // п26.2 (ADR-0214): демон з `cover` спершу шукає фланг (клітинку пострілу з запасом AP, з якої ціль без
+  // укриття) — його хід перевіряє ai-enemy26.test.ts; тут — голем, що флангу не шукає.
+  for (const kind of ['golem'] as const) {
     it(kind + ': з `cover` — клітинка з кращим укриттям біля кінця жадібного шляху; без — жадібний шлях', () => {
       const open = endOf(run(kind, false, []), 'a1');
       const wall = { x: open.x, y: 4 }; // стіна біля кінця шляху, по діагоналі до цілі — не на лінії
