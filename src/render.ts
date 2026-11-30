@@ -309,8 +309,9 @@ export interface UnitSpriteView extends UnitSprite {
   figure?: UnitFigure; // п23.6 (ADR-0197): цивільний «Порятунку» і якір Розриву — силуети кодом
   aura?: string; // п22.6 (ADR-0188): колір виводку — аура під ногами ворога
   crown?: boolean; // п22.6: чемпіон — вінець кольору виводку над головою
-  // п26.5 (ADR-0217; ADR-0213 п. 19): намір видимого ворога — око (дозор) чи стрілка (відступає); без поля — немає
-  intent?: 'watch' | 'retreat';
+  // п26.5 (ADR-0217; ADR-0213 п. 19): наміри видимого ворога — око (дозор), стрілка (відступає); обидва — двома
+  // значками згори вниз; без поля чи порожньо — значків немає
+  intent?: readonly ('watch' | 'retreat')[];
 }
 
 // Поза за станом юніта — чиста функція, детермінована (без RNG, ADR-0003):
@@ -587,6 +588,7 @@ function drawAtlasUnit(ctx: CanvasRenderingContext2D, u: UnitSpriteView, row: nu
 // п26.5 (ADR-0217; ADR-0213 п. 19): значок наміру ворога кодом (лінії ADR-0114, без тексту) — темний кружок
 // у верхньому лівому куті клітинки (місце знака дозору): око — у дозорі, стрілка — відступає.
 export const INTENT_R = 8;
+export const INTENT_STEP = 18; // другий значок (відступ + дозор) — під першим, у лівому краї клітинки
 export const INTENT_BG = 'rgba(8,12,20,0.85)';
 export const INTENT_WATCH = '#ff2e88';
 export const INTENT_RETREAT = '#ffb347';
@@ -951,8 +953,8 @@ export function drawAlienSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteView
     drawAtlasUnit(ctx, u, ATLAS_ROW[u.kind ?? 'demon'], unitAtlasImg); // п17.5: ряд за типом
   else drawPixelSprite(ctx, (u.frame ?? 0) === 1 ? ALIEN_STEP : ALIEN_STAND, u.cx, u.cy, SPRITE_SCALE);
   drawCrown(ctx, u);
-  if (u.intent !== undefined)
-    drawIntentBadge(ctx, u.cx - OW_OFF, u.cy - OW_OFF, u.intent); // п26.5: замість OW_BOLT
+  if (u.intent !== undefined && u.intent.length > 0)
+    u.intent.forEach((k, i) => drawIntentBadge(ctx, u.cx - OW_OFF, u.cy - OW_OFF + i * INTENT_STEP, k)); // п26.5: замість OW_BOLT
   else if (u.overwatch) drawOverwatchMarker(ctx, u);
   drawHpBadge(ctx, u); // П14.4: смуга HP + число у кутковій зоні (читабельність)
   if (u.selected) drawSelectionBrackets(ctx, u.cx, u.cy);
@@ -1232,7 +1234,7 @@ function drawLowCrates(
 
 // п26.5 (ADR-0217): особливості мапи району — тайл стовпця DISTRICT_FEATURE_COL ряду району; без атласа —
 // кодом: бочка — червоний барабан з бурштиновою смугою, балкон — латунна рамка з поруччям, ліхтар — стовп
-// з бурштиновою головою. Світло ліхтаря (lit) — теплі кола довкола ліхтаря під туманом (туман його приглушить).
+// з бурштиновою головою. Світло ліхтаря — теплі кола довкола ліхтаря під туманом (туман його приглушить).
 export const BARREL_FILL = '#a8402a';
 export const FEATURE_BRASS = '#b5893a';
 export const LAMP_GLOW = 'rgba(255,179,71,0.11)';

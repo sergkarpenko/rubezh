@@ -1597,6 +1597,24 @@ describe('input: постріл по бочці (п26.5)', () => {
     expect(f.binfo()).toContain(sel.name + ' → бочка (швидкий): ');
   });
 
+  it('аудит PR #585: «Точний постріл» — лише підказка; під час анімації — тиша; наведення ставить aimCell на бочку', () => {
+    const queue: Anim[] = [];
+    const f = makeFixture(false, queue);
+    const { sel, cell } = withBarrel(f);
+    f.input.armFire('aimed');
+    f.ui.itemMode = 'precise';
+    clickAt(f, cell.x, cell.y);
+    expect(f.binfo()).toContain('Бочка: оберіть режим пострілу (1–3)');
+    f.ui.itemMode = null;
+    f.input.battleCanvasHover({ clientX: cell.x * 48 + 24, clientY: cell.y * 48 + 24 } as MouseEvent);
+    expect(f.ui.aimCell).toEqual(cell);
+    queue.push(makeMoveAnim(sel, [sel.pos, sel.pos], false));
+    f.battle.binfo('—');
+    clickAt(f, cell.x, cell.y);
+    expect(f.binfo()).toBe('—');
+    expect(f.ui.tapCell).toBeNull();
+  });
+
   it('поза дальністю, без AP — причина, пострілу немає', () => {
     const f = makeFixture();
     const { sel, cell } = withBarrel(f);

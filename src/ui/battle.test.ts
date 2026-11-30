@@ -1520,15 +1520,18 @@ describe('п24.3: вид поля скидається на новому бою 
 
 // п26.5 (ADR-0217): намір ворога для значка, бочки-цілі в зведеному режимі, брифінг на старті бою
 describe('п26.5: intentOf, validBarrelTargets, briefingLines', () => {
-  it('intentOf: відступ важливіший за дозор; боєць загону і якір — без значка', () => {
+  it('intentOf: відступ і дозор — обидва значки; боєць загону і якір — без значка', () => {
     const a = makeUnit({ id: 'a', side: 'alien', pos: { x: 0, y: 0 } });
     expect(intentOf(a)).toEqual({});
     a.overwatch = true;
-    expect(intentOf(a)).toEqual({ intent: 'watch' });
+    expect(intentOf(a)).toEqual({ intent: ['watch'] });
     a.retreat = 'on';
-    expect(intentOf(a)).toEqual({ intent: 'retreat' });
+    expect(intentOf(a)).toEqual({ intent: ['retreat', 'watch'] }); // аудит PR #585: дозор не ховається
+    a.overwatch = false;
+    expect(intentOf(a)).toEqual({ intent: ['retreat'] });
     a.retreat = 'done';
-    expect(intentOf(a)).toEqual({ intent: 'watch' });
+    a.overwatch = true;
+    expect(intentOf(a)).toEqual({ intent: ['watch'] });
     expect(intentOf({ ...a, anchor: true })).toEqual({});
     expect(intentOf(makeUnit({ id: 's', side: 'player', pos: { x: 0, y: 0 }, overwatch: true }))).toEqual({});
   });
@@ -1561,5 +1564,84 @@ describe('п26.5: intentOf, validBarrelTargets, briefingLines', () => {
       '☾ Темрява: огляд 8 клітинок, ліхтарі світять довкола себе',
       '▲ Балкони: на балконі +2 огляду і +10 % влучності',
     ]);
+  });
+});
+
+// п26.5 (аудит PR #585, знахідка 4): підключення EARS 8 до поля бою — значок наміру, ⚑ розриву, темрява, брифінг
+describe('п26.5: значки, ⚑, темрява й брифінг на сторінці бою', () => {
+  const render = (f: Fixture): string[] => {
+    const ops: string[] = [];
+    const ctx = new Proxy(
+      {},
+      {
+        get:
+          (_t, p) =>
+          (...args: unknown[]) => {
+            ops.push(String(p) + '(' + args.map(String).join(',') + ')');
+            return undefined;
+          },
+        set: (_t, p, v) => {
+          ops.push('set:' + String(p) + '=' + String(v));
+          return true;
+        },
+      }
+    ) as unknown as CanvasRenderingContext2D;
+    const proto = HTMLCanvasElement.prototype as unknown as { getContext: () => CanvasRenderingContext2D };
+    const prev = proto.getContext;
+    proto.getContext = () => ctx;
+    try {
+      f.battle.renderBattle();
+    } finally {
+      proto.getContext = prev;
+    }
+    return ops;
+  };
+  function setup(): { f: Fixture; g: GameState } {
+    const f = makeFixture();
+    f.battle.launch(firstTarget(f));
+    const g = createGame({
+      map: { width: 20, height: 20, blocked: new Set() },
+      units: [
+        makeUnit({ id: 's1', side: 'player', name: 'Гарт', pos: { x: 5, y: 5 } }),
+        makeUnit({ id: 'a1', side: 'alien', name: 'Морок', pos: { x: 9, y: 5 } }),
+      ],
+    });
+    f.ui.mission!.state = g;
+    return { f, g };
+  }
+
+  it('ворог у дозорі — значок у кружку (INTENT_BG); без дозору — немає', () => {
+    const { f, g } = setup();
+    expect(render(f)).not.toContain('set:fillStyle=rgba(8,12,20,0.85)');
+    g.units[1]!.overwatch = true;
+    expect(render(f)).toContain('set:fillStyle=rgba(8,12,20,0.85)');
+  });
+
+  it('⚑ — від попередження до появи (reinforce.cells, поки не done)', () => {
+    const { f, g } = setup();
+    const rift = (ops: string[]): boolean => ops.includes('strokeRect(915,435,42,42)');
+    const rule = { count: 1, warnAfter: 3, turns: 0, done: false, pick: () => [], make: () => g.units[1]! };
+    g.reinforce = rule;
+    expect(rift(render(f))).toBe(false); // ще не попереджено
+    g.reinforce = { ...rule, turns: 3, cells: [{ x: 19, y: 9 }] };
+    expect(rift(render(f))).toBe(true);
+    g.reinforce = { ...rule, turns: 4, cells: [{ x: 19, y: 9 }], done: true };
+    expect(rift(render(f))).toBe(false);
+  });
+
+  it('мапа з оглядом vision («Нетрі») — темніший туман; без нього — немає', () => {
+    const { f, g } = setup();
+    expect(render(f)).not.toContain('set:fillStyle=rgba(2,3,8,0.45)');
+    g.map = { ...g.map, vision: 8 };
+    expect(render(f)).toContain('set:fillStyle=rgba(2,3,8,0.45)');
+  });
+
+  it('старт бою з загрози 30 — рядок брифінгу ⚑ у журналі', () => {
+    const f = makeFixture();
+    f.party.campaign.threat = 30;
+    f.battle.launch(firstTarget(f));
+    const lines = briefingLines(f.ui.mission!);
+    expect(lines[0]).toMatch(/^⚑ Підкріплення: 1 — /);
+    for (const l of lines) expect(f.deps.journal).toHaveBeenCalledWith(l, '', 'battle');
   });
 });

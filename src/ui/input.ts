@@ -392,6 +392,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     // як по ворогу (перші перевірки — ті самі, що в shootBarrel ядра); без режиму — підказка, як стріляти.
     const ck = cell.x + ',' + cell.y;
     if (st.map.barrels?.has(ck) === true && battle.visibleCells().has(ck)) {
+      if (battle.animating()) return; // Т.121: дальність і лінія — від клітинки, де боєць ще не зупинився
       if (!ui.fireMode || ui.itemMode === 'precise') {
         battle.binfo('Бочка: оберіть режим пострілу (1–3) і тапніть по ній — вибух, як від гранати.');
         return;
@@ -585,11 +586,13 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     // клітинки (плашка на канві); прев'ю шляху над ціллю не показуємо.
     if (ui.fireMode !== null) {
       const t = ui.mission.state.units.find((x) => x.alive && x.side === 'alien' && x.pos.x === cell.x && x.pos.y === cell.y);
+      // п26.5 (аудит PR #585): бочка «Промзони» — теж ціль наведення (мітка шансу)
+      const barrel = t === undefined && ui.itemMode !== 'precise' && ui.mission.state.map.barrels?.has(cell.x + ',' + cell.y) === true;
       const valid =
-        t !== undefined &&
+        (t !== undefined || barrel) &&
         battle.visibleCells().has(cell.x + ',' + cell.y) &&
-        distance(sel.pos, t.pos) <= sel.weapon.range &&
-        hasLineOfSight(ui.mission.state, sel.pos, t.pos, sel.side);
+        distance(sel.pos, cell) <= sel.weapon.range &&
+        hasLineOfSight(ui.mission.state, sel.pos, cell, sel.side);
       const next: Vec2 | null = valid ? cell : null;
       if (!sameCell(next, ui.aimCell)) {
         ui.aimCell = next;

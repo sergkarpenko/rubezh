@@ -235,13 +235,14 @@ export function briefingLines(mission: Mission): string[] {
   return out;
 }
 
-// п26.5 (ADR-0217; ADR-0213 п. 19): намір ворога для значка на полі — дозор (око) чи відступ (стрілка);
-// у бійця загону значок дозору — як досі (OW_BOLT). Відступ важливіший за дозор: пораненого видно здалеку.
-export function intentOf(u: Unit): { intent?: 'watch' | 'retreat' } {
+// п26.5 (ADR-0217; ADR-0213 п. 19): наміри ворога для значків на полі — відступ (стрілка) і дозор (око); той, що
+// відступає, зазвичай ховається в дозор — тоді обидва (аудит PR #585). У бійця загону значок дозору — як досі (OW_BOLT).
+export function intentOf(u: Unit): { intent?: ('watch' | 'retreat')[] } {
   if (u.side !== 'alien' || u.anchor === true) return {};
-  if (u.retreat === 'on') return { intent: 'retreat' };
-  if (u.overwatch) return { intent: 'watch' };
-  return {};
+  const out: ('watch' | 'retreat')[] = [];
+  if (u.retreat === 'on') out.push('retreat');
+  if (u.overwatch) out.push('watch');
+  return out.length > 0 ? { intent: out } : {};
 }
 
 export function validFireTargets(state: GameState, shooter: Unit, vis: ReadonlySet<string>): Unit[] {
@@ -834,7 +835,12 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // П6.14: шанс попадання біля клітинки цілі — при наведенні (aimCell) або
     // першому тапі (tapCell у зведеному режимі — тап-тап, дзеркало руху П6.4).
     if (ui.fireMode !== null && sel && playerTurnActive()) {
-      const focus = [ui.aimCell, ui.tapCell].find((c) => c !== null && targets.some((t) => t.pos.x === c!.x && t.pos.y === c!.y));
+      // п26.5 (аудит PR #585): бочка в дальності на лінії — теж ціль для мітки шансу (без укриття)
+      const barrels = ui.itemMode === 'precise' ? [] : validBarrelTargets(st, sel, vis);
+      const focus = [ui.aimCell, ui.tapCell].find(
+        (c) =>
+          c !== null && (targets.some((t) => t.pos.x === c!.x && t.pos.y === c!.y) || barrels.some((b) => b.x === c!.x && b.y === c!.y))
+      );
       if (focus) {
         // п20.2 (ADR-0166): шанс з укриттям цілі — той самий, що кидає ядро (`shotCover`)
         const tgt = targets.find((t) => t.pos.x === focus.x && t.pos.y === focus.y);

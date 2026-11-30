@@ -266,10 +266,10 @@ describe('п23.6: меню на якорі Розриву', () => {
 
 // п26.5 (ADR-0217; рішення власника «Так, ці тексти»): рядок наміру — як значок над ворогом; бонус балкона в шансі
 describe('п26.5: рядок наміру і балкон у меню на ворогові', () => {
-  it('дозор — «У дозорі», відступ — «Відступає» (важливіший), без наміру — рядка немає', () => {
+  it('дозор — «У дозорі», відступ — «Відступає», обидва — два рядки, без наміру — рядків немає', () => {
     const st = game({ x: 2, y: 2 }, { x: 8, y: 2 });
     const a = unit(st, 'a1');
-    expect(enemyMenuView(st, a, undefined).intent).toBeNull();
+    expect(enemyMenuView(st, a, undefined).intent).toEqual([]);
     expect(enemyMenuHtml(enemyMenuView(st, a, undefined))).not.toContain('em-intent');
     a.overwatch = true;
     const w = enemyMenuHtml(enemyMenuView(st, a, undefined));
@@ -277,7 +277,9 @@ describe('п26.5: рядок наміру і балкон у меню на во�
     expect(w).toContain(INTENT_TEXT.watch);
     expect(INTENT_TEXT.watch).toBe('◉ У дозорі: стріляє по тих, хто рухається в його огляді');
     a.retreat = 'on';
-    expect(enemyMenuHtml(enemyMenuView(st, a, undefined))).toContain(INTENT_TEXT.retreat);
+    const both = enemyMenuHtml(enemyMenuView(st, a, undefined));
+    expect(both).toContain(INTENT_TEXT.retreat);
+    expect(both.indexOf(INTENT_TEXT.retreat)).toBeLessThan(both.indexOf(INTENT_TEXT.watch)); // аудит PR #585: обидва рядки
     expect(INTENT_TEXT.retreat).toBe('↩ Відступає: поранений, ховається за укриття');
   });
 

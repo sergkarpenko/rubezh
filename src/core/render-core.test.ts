@@ -1743,6 +1743,25 @@ describe('п26.5: бочка в анімаціях і огляд мапи для
     expect(animsFromEvents([nade], [a1], new Set())[0]).toMatchObject({ kind: 'boom' });
   });
 
+  it('аудит PR #585: ворог стріляє по бочці з туману — трасер з краю туману (fog), хоч відстань ≤ огляду', () => {
+    const a1 = unit('a1', 'alien', 0, 0);
+    const ev: GameEvent = { type: 'barrel_shot', shooterId: 'a1', pos: { x: 12, y: 0 }, mode: 'snap', hit: false };
+    const vis = new Set(Array.from({ length: 12 }, (_, i) => i + 2 + ',0'));
+    expect(animsFromEvents([ev], [a1], vis)[0]).toMatchObject({ kind: 'tracer', from: { x: 2, y: 0 }, fog: true });
+  });
+
+  it('аудит PR #585: вибух бочки в тумані з загиблим — без кадру вибуху, згасання загиблого лишається', () => {
+    const a1 = unit('a1', 'alien', 9, 9);
+    const a2 = unit('a2', 'alien', 9, 10);
+    const ev: GameEvent[] = [
+      { type: 'death', unitId: 'a2', killerId: 's1' },
+      { type: 'grenade', unitId: 's1', center: { x: 9, y: 9 }, hits: [{ unitId: 'a2', damage: 5 }], barrel: true },
+    ];
+    const s1 = unit('s1', 'player', 0, 0);
+    expect(animsFromEvents(ev, [s1, a1, a2], new Set()).map((x) => x.kind)).toEqual(['death']);
+    expect(animsFromEvents(ev, [s1, a1, a2], new Set(['9,9'])).map((x) => x.kind)).toEqual(['boom', 'death']);
+  });
+
   it('огляд мапи (view): стрілець далі нього й поза видимим — з туману; без параметра — VISION_RANGE', () => {
     const eye = unit('a1', 'alien', 0, 0);
     const s1 = unit('s1', 'player', 10, 0);

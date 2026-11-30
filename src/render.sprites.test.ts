@@ -62,6 +62,7 @@ import {
   LAMP_GLOW,
   INTENT_BG,
   INTENT_RETREAT,
+  INTENT_STEP,
   INTENT_WATCH,
   RIFT_COLOR,
   drawIntentBadge,
@@ -2043,11 +2044,18 @@ describe('п26.5: особливості мапи, темрява, значки 
   it('ворог з intent — значок замість OW_BOLT; без intent — як досі', () => {
     const base = { side: 'alien' as const, cx: 24, cy: 24, r: 8, hp: 5, maxHp: 8, selected: false, overwatch: true };
     const a = seqCtx();
-    drawUnitSprite(a.ctx, { ...base, intent: 'watch' });
+    drawUnitSprite(a.ctx, { ...base, intent: ['watch'] });
     expect(a.ops).toContainEqual({ set: 'strokeStyle', v: INTENT_WATCH });
     const b = seqCtx();
     drawUnitSprite(b.ctx, base);
     expect(b.ops.some((o) => 'set' in o && o.set === 'strokeStyle' && o.v === INTENT_WATCH)).toBe(false);
+    // відступ + дозор (аудит PR #585): два значки — стрілка згори, око під нею (крок INTENT_STEP)
+    const c = seqCtx();
+    drawUnitSprite(c.ctx, { ...base, intent: ['retreat', 'watch'] });
+    const arcs = c.ops.flatMap((o) => ('m' in o && o.m === 'arc' && o.args[2] === 8 ? [o.args[1]] : []));
+    expect(arcs).toEqual([24 - 16, 24 - 16 + INTENT_STEP]);
+    expect(c.ops).toContainEqual({ set: 'strokeStyle', v: INTENT_RETREAT });
+    expect(c.ops).toContainEqual({ set: 'strokeStyle', v: INTENT_WATCH });
   });
 
   it('⚑ розриву — пунктирна рамка й прапорець у межах клітинки', () => {

@@ -59,8 +59,8 @@ export interface EnemyMenuView {
   dmgBonus: number; // «Попіл»: + до шкоди — рядок «Шкода» показує з ним
   // п23.6 (ADR-0197): якір Розриву — замість рядка шкоди правило підкріплення; null — звичайний ворог
   anchor: { every: number; max: number; called: number } | null;
-  // п26.5 (ADR-0217; ADR-0213 п. 19): намір — рядок стану, як значок на полі; null — рядка немає
-  intent: 'watch' | 'retreat' | null;
+  // п26.5 (ADR-0217; ADR-0213 п. 19): наміри — рядки стану, як значки на полі (відступ, дозор); порожньо — рядків немає
+  intent: ('watch' | 'retreat')[];
   // null — бійця не вибрано: картка лише з інформацією
   // п20.5: cover — укриття цілі від стрільця (undefined — укриття не діє: бій без `cover`, удар впритул)
   shooter: { dist: number; cover: CoverLevel | undefined; shots: EnemyMenuShot[]; grenade: MenuBlock } | null;
@@ -97,7 +97,10 @@ export function enemyMenuView(state: GameState, target: Unit, shooter: Unit | un
       target.anchor === true && state.anchor !== undefined
         ? { every: state.anchor.every, max: state.anchor.max, called: state.anchor.called }
         : null,
-    intent: target.anchor === true ? null : target.retreat === 'on' ? 'retreat' : target.overwatch ? 'watch' : null,
+    intent:
+      target.anchor === true
+        ? []
+        : [...(target.retreat === 'on' ? ['retreat' as const] : []), ...(target.overwatch ? ['watch' as const] : [])],
     shooter: null,
   };
   if (shooter === undefined) return view;
@@ -254,7 +257,7 @@ export const INTENT_TEXT: Record<'watch' | 'retreat', string> = {
   retreat: '↩ Відступає: поранений, ховається за укриття',
 };
 function intentLine(v: EnemyMenuView): string {
-  return v.intent === null ? '' : '<div class="em-line em-intent" data-intent="' + v.intent + '">' + INTENT_TEXT[v.intent] + '</div>';
+  return v.intent.map((k) => '<div class="em-line em-intent" data-intent="' + k + '">' + INTENT_TEXT[k] + '</div>').join('');
 }
 
 export function enemyMenuHtml(v: EnemyMenuView): string {

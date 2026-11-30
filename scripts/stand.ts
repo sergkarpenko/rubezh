@@ -112,7 +112,7 @@ const draw = (): void => {
         overwatch: false,
         kind: d.kind,
         ring: unitRing('alien', 'a', d.kind),
-        ...(d.intent ? { intent: d.intent } : {}),
+        ...(d.intent ? { intent: [d.intent] } : {}),
       });
     drawRiftMarker(ctx, map.width - 1, 9, BCELL);
   }
