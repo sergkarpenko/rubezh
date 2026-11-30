@@ -227,12 +227,6 @@ async function expectPhoneBattle(page: Page, label: string, minField: number, po
       winW: window.innerWidth,
       panelRight: box('battle-panel').right,
       page: document.documentElement.scrollWidth,
-      researchW: box('research').width,
-      // Т.122: панель «Дослідження» (у бою — під полем) — нічого за її правим краєм
-      research: Math.max(
-        0,
-        ...[...document.querySelectorAll('#research *')].map((e) => e.getBoundingClientRect().right - box('research').right)
-      ),
       topbar: getComputedStyle(document.getElementById('topbar')!).position,
       field: field.width,
       fieldH: field.height,
@@ -256,8 +250,6 @@ async function expectPhoneBattle(page: Page, label: string, minField: number, po
   // Т.122: прокрутку 10 px на 320 px у CI давала панель «Дослідження» (шрифт CI ширший) — гейт знову на всю сторінку
   // панель має бути видимою (вкладка «Вузол»), інакше гейт порожній (аудит PR #437); межу @container (269 px)
   // з усіх чотирьох розмірів перетинає лише 320 × 568 (панель 198 px), решта — рядок кроків
-  expect(m.researchW, label + ': панель «Дослідження» не видно').toBeGreaterThan(0);
-  expect(m.research, label + ': вміст «Дослідження» за правим краєм панелі').toBeLessThanOrEqual(0.5);
   expect(m.page, label + ': сторінка ширша за вікно').toBeLessThanOrEqual(m.winW);
   expect(m.field, label + ': поле менше за межу').toBeGreaterThanOrEqual(minField);
   expect(Math.abs(m.field - m.fieldH), label + ': поле не квадратне').toBeLessThanOrEqual(1);
@@ -521,10 +513,9 @@ test('сценарій приймання ADR-0030: партія → місія 
     await expectIcons(page, '#status section.panel:not(.hidden) h2 svg.h-icon', 16, 2, 'y');
     await expectIcons(page, '#btn-hire svg.btn-icon', 16, 1, 'y');
     await page.locator('#status-tab-base').click();
-    await expectIcons(page, '#status section.panel:not(.hidden) h2 svg.h-icon', 16, 3, 'y'); // п19.4: «Мета кампанії» і перехоплювачі — у #mid
+    await expectIcons(page, '#status section.panel:not(.hidden) h2 svg.h-icon', 16, 1, 'y'); // п19.4: «Мета кампанії» і перехоплювачі — у #mid; п25.4: лише «Сенсорна сітка»
     // п19.4: середня колонка — три панелі; п23.6: «Інциденти» без інцидентів схована (сід 42 — перший на межі 2-ї доби)
     await expectIcons(page, '#mid section.panel:not(.hidden) h2 svg.h-icon', 16, 3, 'y');
-    await expectIcons(page, '#btn-hire-scientist svg.btn-icon', 16, 1, 'y');
     // заголовок «Сенсорна сітка» з іконкою — в один рядок (рішення власника Т.128; від шрифту — запас ≈ 100 px)
     expect(
       await page
@@ -660,112 +651,33 @@ test('сценарій приймання ADR-0030: партія → місія 
     await page.locator('#status-tab-squad').click();
   });
 
-  // T.39 «Зрозуміла наука»: картка протоколу (назва, плашка, «Час ≈»; Т.100 — без «Ціна», згорнуті картки), смуга кроків
-  // («3. Видати» перемикає на «Загін»), лічильник на вкладці «Загін», розмір «Як грати» на 1366 × 768 і 1024 × 768.
-  await test.step('T.39: панель «Дослідження», крок «3. Видати», довідка на 1366 × 768', async () => {
+  // п25.4 (ADR-0210; рішення власника «А. Вкладки груп і плитки»): «Дослідження» і «Кузня» — картки «Лабораторії» й «Кузні»
+  // на картині бази: на десктопі — поверх усієї картини, без прокрутки (ADR-0207 п. 16, EARS 6); колонка «Вузол» —
+  // лише «Сенсорна сітка». Гейт вікон дотику — expectRoomCards у кінці сценарію.
+  await test.step('п25.4: картки «Лабораторії» і «Кузні» на картині бази (1440 × 900, 1366 × 768, 1024 × 768)', async () => {
     await page.locator('#status-tab-base').click();
-    const cards = page.locator('#research .sci-card');
-    await expect(cards).toHaveCount(14); // п18.5 (ADR-0157): + три ключові протоколи; п20.4 — + три протоколи зброї; п22.4 — + два загону
-    const armor = cards.first();
-    await expect(armor.locator('.sci-name')).toHaveText('Композитна броня');
-    await expect(armor.locator('.sci-badge')).toHaveText('потрібен техномант'); // техномантів 0, кредитів вистачає
-    await expect(armor).not.toContainText('Ціна'); // Т.100: ціна — лише на кнопці
-    await expect(armor).toContainText('Час ≈ 14 діб, з двома — 7'); // K = 0 (Т.100, варіант В)
-    // Т.100: картки з невиконаною передумовою згорнуті до кнопки-назви з плашкою; панель на новій партії
-    // вікно сценарію тут 1440 × 900 (колонка тієї ж ширини): локально 1048 px, як на 1366 × 768 (до кроку 1516;
-    // docs/reports/t100/measure.mjs); межа з запасом на шрифти CI
-    await expect(page.locator('#research .sci-card.folded')).toHaveCount(8); // п18.5: + три ключові (без трофеїв — згорнуті); п20.4: «Голка», «Град»; п22.4: «Тактична мережа II»
-    // у згорнутій картці — лише кнопка-назва; тап показує рядок ефекту
-    await expect(page.locator('#research .sci-card.folded button:not(.sci-toggle)')).toHaveCount(0);
-    await page.locator('#btn-sci-eff-grenade').click();
-    await expect(page.locator('#research .sci-card.folded .sci-eff')).toContainText('зачіпає і своїх');
-    await page.locator('#btn-sci-eff-grenade').click();
-    await expect(page.locator('#research .sci-card.folded .sci-eff')).toHaveCount(0);
-    const researchH = await page.evaluate(() =>
-      Math.round(document.getElementById('research')!.closest('section')!.getBoundingClientRect().height)
-    );
-    // п18.5 (ADR-0157): блок ключових протоколів (заголовок і три згорнуті картки) міряється окремо —
-    // гейт Т.100 стоїть на частині до нього; блок на новій партії — локально ≈ 290 px
-    // п20.4 (ADR-0168): за ним — блок зброї (свій заголовок), міряється окремо; п22.4 (ADR-0186): останній — блок загону
-    const [keyH, weaponH, squadH] = await page.evaluate(() => {
-      const heads = [...document.querySelectorAll('#research .sci-key-head')].map((h) => h.getBoundingClientRect().top);
-      const bottom = document.getElementById('research')!.closest('section')!.getBoundingClientRect().bottom;
-      return [Math.round(heads[1] - heads[0]), Math.round(heads[2] - heads[1]), Math.round(bottom - heads[2])];
-    });
-    // п22.7 (ADR-0189): три кнопки найму — міряються окремо (гейт Т.100 — на решті); блок «Модулі бази» (п22.7) /
-    // «Приміщення бази» (п25.2) прибрано на п25.3 (ADR-0209): будівництво — у картках картини бази
-    await expect(page.locator('#base-modules')).toHaveCount(0);
-    const hireH = await page.evaluate(() => Math.round(document.querySelector('#research .sci-hire')!.getBoundingClientRect().height));
-    // аудит PR #553: до п22.7 одна кнопка найму входила в гейт Т.100 — віднімається лише приріст рядка найму
-    const oneHire = await page.evaluate(() => Math.round(document.getElementById('btn-hire-scientist')!.getBoundingClientRect().height));
-    expect(hireH, 'висота рядка найму техномантів').toBeLessThanOrEqual(160); // локально 138 px (три кнопки — у три рядки)
-    expect(
-      researchH - keyH - weaponH - squadH - (hireH - oneHire),
-      'висота панелі «Дослідження» без ключових протоколів, зброї, загону і найму'
-    ).toBeLessThanOrEqual(1150); // варіант Б без А — 1193
-    expect(keyH, 'висота блоку ключових протоколів').toBeLessThanOrEqual(340);
-    expect(weaponH, 'висота блоку зброї').toBeLessThanOrEqual(420); // локально 371 px на новій партії (з п22.4 — до блоку загону, 351)
-    expect(squadH, 'висота блоку загону').toBeLessThanOrEqual(330); // локально 282 px на новій партії (з низом панелі)
-    await expect(armor.locator('#btn-start-0')).toHaveText('Дослідити — 96 кр.');
-    await expect(page.locator('#btn-hire-scientist')).toHaveText('Дослідник (100)'); // Т.128; п22.7 — кнопка на спеціалізацію
-    // смуга кроків: три кнопки; «3. Видати» перемикає вкладку на «Загін»
-    await expect(page.locator('#btn-sci-step-1')).toBeEnabled();
-    await expect(page.locator('#btn-sci-step-2')).toBeEnabled();
-    await page.locator('#btn-sci-step-2').click();
-    // крок 2: панель «Кузня» (#workshop) відображається всередині колонки #status
-    await expect(page.locator('#workshop')).toBeVisible();
-    const workshopInView = await page.evaluate(() => {
-      const col = document.querySelector<HTMLElement>('#status')!.getBoundingClientRect();
-      const w = document.querySelector<HTMLElement>('#workshop')!.getBoundingClientRect();
-      // п19.4: з рядком купівлі перехоплювача «Кузня» (≈ 950 px) вища за колонку (≈ 825 px на 1440 × 900) —
-      // у видимій частині мають бути верх панелі і перший рядок каталогу, а не вся панель
-      const first = document.querySelector<HTMLElement>('#workshop .probe')!.getBoundingClientRect();
-      return w.height > col.height
-        ? w.top >= col.top - 1 && first.bottom <= col.bottom + 1
-        : w.top >= col.top - 1 && w.bottom <= col.bottom + 1;
-    });
-    expect(workshopInView, '#workshop має бути у видимій частині колонки після кроку 2').toBe(true);
-    // Т.43: причина неактивної кнопки — рядком під нею (на iPad підказки title не видно)
-    await expect(page.locator('#btn-order-armor + .btn-why')).toHaveText('Ще не досліджено');
-    // у «Кузні» причина — поруч із кнопкою (панель не росте на рядок за кожну кнопку),
-    // кольором попередження Т.24. Т.80: кнопка й причина — одна рядкова flex-група
-    // .order-line, тому причина на лінії кнопки за будь-якого шрифту (у CI раніше
-    // переносилась під кнопку): центри по вертикалі збігаються, причина праворуч.
-    const whyBox = await page.evaluate(() => {
-      const w = document.querySelector<HTMLElement>('#btn-order-armor + .btn-why')!;
-      const b = document.getElementById('btn-order-armor')!.getBoundingClientRect();
-      const r = w.getBoundingClientRect();
-      const line = w.parentElement!;
-      return {
-        line: line.className,
-        display: getComputedStyle(line).display,
-        dy: Math.abs((r.top + r.bottom) / 2 - (b.top + b.bottom) / 2),
-        right: r.left >= b.right,
-        color: getComputedStyle(w).color,
-      };
-    });
-    expect(whyBox.line, 'причина в «Кузні» має бути в групі з кнопкою «Замовити»').toBe('order-line');
-    expect(whyBox.display, 'група кнопки й причини в «Кузні» — рядкова flex-група').toBe('inline-flex');
-    expect(whyBox.dy, 'причина в «Кузні» з’їхала з лінії кнопки «Замовити»').toBeLessThanOrEqual(1);
-    expect(whyBox.right, 'причина в «Кузні» має стояти праворуч від кнопки').toBe(true);
-    // довга причина («Недостатньо кредитів (ціна N)») ламається поруч із кнопкою, а не під неї
-    // (аудит PR #394: коротка причина вміщується за будь-якого правила)
-    const longWhy = await page.evaluate(() => {
-      const w = document.querySelector<HTMLElement>('#btn-order-armor + .btn-why')!;
-      const keep = w.textContent;
-      w.textContent = 'Недостатньо кредитів (ціна 128)';
-      const b = document.getElementById('btn-order-armor')!.getBoundingClientRect();
-      const r = w.getBoundingClientRect();
-      const row = w.closest('.probe')!.getBoundingClientRect();
-      w.textContent = keep;
-      return { dy: Math.abs((r.top + r.bottom) / 2 - (b.top + b.bottom) / 2), right: r.left >= b.right, inRow: r.right <= row.right };
-    });
-    expect(longWhy.dy, 'довга причина в «Кузні» з’їхала з лінії кнопки').toBeLessThanOrEqual(1);
-    expect(longWhy.right, 'довга причина в «Кузні» має стояти праворуч від кнопки').toBe(true);
-    expect(longWhy.inRow, 'довга причина в «Кузні» виходить за рядок каталогу').toBe(true);
-    expect(whyBox.color, 'колір рядка-причини — як у попередження .mission-warn').toBe('rgb(224, 166, 58)');
-    await page.locator('#btn-sci-step-3').click();
-    await expect(page.locator('#status-tab-squad')).toHaveClass(/active/);
+    await expect(page.locator('#research, #workshop')).toHaveCount(0);
+    await page.locator('#geo-view-base').click();
+    for (const [w, h] of [
+      [1440, 900],
+      [1366, 768],
+      [1024, 768],
+    ] as const) {
+      await page.setViewportSize({ width: w, height: h });
+      await expectRoomCards(page, w + ' × ' + h);
+    }
+    // плитка → обраний протокол: ефект, «Час ≈», «Дослідити»; причина — рядком (на дотику title не видно)
+    await page.locator('#bv-place-0').click();
+    await page.locator('#rc-prj-grenade').click();
+    await expect(page.locator('#bv-card .rc-detail')).toContainText('зачіпає і своїх');
+    await expect(page.locator('#bv-card .rc-detail .btn-why')).toHaveText('спершу «Регенеративний гель»');
+    await page.locator('#rc-prj-armor').click();
+    await expect(page.locator('#btn-start-0')).toHaveText('Дослідити — 96 кр.');
+    await expect(page.locator('#bv-card .rc-detail')).toContainText('Час ≈ 14 діб, з двома — 7');
+    await page.locator('#bv-close').click();
+    await page.locator('#geo-view-city').click();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.locator('#status-tab-squad').click();
     // лічильник «Загін»: склад порожній — бейджа нема
     await expect(page.locator('#status-tab-squad .tab-badge')).toHaveCount(0);
     await page.locator('#status-tab-base').click();
@@ -2429,7 +2341,7 @@ async function openProbes(page: Page): Promise<void> {
 const GEO_TAB_PANELS: Readonly<Record<string, readonly string[]>> = {
   map: ['Геосцена', 'Сенсорна сітка', 'Перехоплювачі', 'Мета кампанії', 'Райони'], // без інцидентів панель схована
   squad: ['Фінанси', 'Ростер загону'],
-  base: ['База', 'Дослідження', 'Кузня'], // п25.3 (ADR-0209): картина бази першою
+  base: ['База'], // п25.3 (ADR-0209): картина бази; п25.4 (ADR-0210) — «Дослідження» і «Кузня» стали картками на ній
   log: ['Журнал'],
 };
 async function expectGeoTabs(page: Page, label: string, tabbed: boolean): Promise<void> {
@@ -2500,6 +2412,40 @@ async function expectGeoTabs(page: Page, label: string, tabbed: boolean): Promis
   expect(m.mission, `${label}: фокус — на кнопці місії`).toBe(true);
   expect(m.top, `${label}: кнопка місії під шапкою`).toBeGreaterThanOrEqual(m.head);
   expect(m.bottom, `${label}: кнопка місії під смугою`).toBeLessThanOrEqual(m.bar);
+}
+
+// п25.4 (ADR-0210, ADR-0207 п. 16, EARS 6): картки «Лабораторії» (місце 1) і «Кузні» (місце 2) — широкі, без прокрутки
+// всередині; поверх картини (десктоп) — у межах сцени панелі мапи; на місці картини (дотик, вузьке вікно) — картина
+// схована, верх картки — не під шапкою. Вкладки й плитки — усі в картці (нічого за правим краєм).
+async function expectRoomCards(page: Page, label: string, touch = false): Promise<void> {
+  for (const [place, room] of [
+    [0, 'lab'],
+    [1, 'forge'],
+  ] as const) {
+    const btn = page.locator('#bv-place-' + place);
+    await (touch ? btn.tap() : btn.click());
+    await expect(page.locator('#bv-card')).toHaveAttribute('data-room', room);
+    const m = await page.evaluate(() => {
+      const c = document.getElementById('bv-card')!;
+      const r = c.getBoundingClientRect();
+      const st = document.getElementById('geo-stage')!.getBoundingClientRect();
+      const inner = [...c.querySelectorAll<HTMLElement>('button, .rc-row, .rc-lbl')].map((e) => e.getBoundingClientRect().right);
+      return {
+        over: c.scrollHeight - c.clientHeight,
+        static: getComputedStyle(c).position === 'static',
+        bottom: r.bottom - st.bottom,
+        right: Math.max(...inner) - r.right,
+        pic: document.querySelector<HTMLElement>('#base-view .bv-scroll')!.getBoundingClientRect().height,
+      };
+    });
+    expect(m.over, `${label}, картка ${room}: прокрутка всередині картки`).toBeLessThanOrEqual(1);
+    expect(m.right, `${label}, картка ${room}: вміст за правим краєм картки`).toBeLessThanOrEqual(0.5);
+    if (m.static) expect(m.pic, `${label}, картка ${room}: картина не схована під карткою на її місці`).toBe(0);
+    else expect(m.bottom, `${label}, картка ${room}: картка нижче за сцену панелі мапи`).toBeLessThanOrEqual(0.5);
+    const close = page.locator('#bv-close');
+    await (touch ? close.tap() : close.click());
+    await expect(page.locator('#bv-card')).toBeHidden();
+  }
 }
 
 const TOUCH_WINDOWS: readonly { name: string; width: number; height: number; isMobile: boolean }[] = [
@@ -2588,6 +2534,13 @@ for (const win of TOUCH_WINDOWS) {
       await check('картина бази і картка вільного місця', '#base-view');
       await page.locator('#bv-close').tap();
       await expect(page.locator('#bv-card')).toBeHidden();
+      // п25.4 (ADR-0210): картки «Лабораторії» і «Кузні» — без прокрутки всередині, цілі 44
+      await expectRoomCards(page, `${win.width} × ${win.height}`, true);
+      await page.locator('#bv-place-1').tap();
+      await check('картка «Кузні»', '#base-view');
+      await page.locator('#bv-close').tap();
+      // картка «Кузні» відкриває навчання «Кузня» (ADR-0204): на 956 × 440 воно накриває «Наступний крок»
+      if (await page.locator('#btn-tut-ok').isVisible()) await page.locator('#btn-tut-ok').tap();
       await page.locator(tabbedWin ? '#geo-tab-map' : '#geo-view-city').tap();
       await page.locator('#btn-menu').tap();
       await check('«Меню»', '#game-menu');
@@ -2908,8 +2861,9 @@ test('п24.5: картки навчання з мишею — «Кузня» і 
       },
       [a, b]
     );
-  await page.locator('#status-tab-base').click();
-  await page.locator('#workshop').scrollIntoViewIfNeeded();
+  // п25.4 (ADR-0210): «Кузня» — картка на картині бази
+  await page.locator('#geo-view-base').click();
+  await page.locator('#bv-place-1').click();
   await expect(card).toHaveAttribute('data-tut', 'tut-forge');
   await expect(card).toBeVisible();
   await expect(page.locator('#clock')).toHaveText('Д1 00:00'); // час не рухали
@@ -2917,6 +2871,8 @@ test('п24.5: картки навчання з мишею — «Кузня» і 
   for (const b of ['#btn-tick', '#btn-event', '#btn-day', '#btn-menu']) expect(await overlaps('#tut-card', b)).toBe(false);
   await page.locator('#btn-tut-ok').click();
   await expect(card).toBeHidden();
+  await page.locator('#bv-close').click();
+  await page.locator('#geo-view-city').click();
   for (let i = 0; i < MAX_TICKS_TO_MISSION && !(await card.isVisible()); i++) await page.locator('#btn-tick').click();
   await expect(card).toHaveAttribute('data-tut', 'tut-geo');
   await expect(page.locator('#tut-count')).toHaveText('Навчання · 7 з 8');

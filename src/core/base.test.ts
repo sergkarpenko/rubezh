@@ -290,7 +290,7 @@ describe('п25.2: ефекти приміщень і дублі (EARS 3)', () =>
     expect(money - econ.money).toBe(80);
   });
 
-  it('«Сенсорна»: +1 / +2, на першому поверсі — ще +1; разом не більше +2, радар не більше 7', () => {
+  it('«Радарна»: +1 / +2, на першому поверсі — ще +1; разом не більше +2, радар не більше 7', () => {
     expect(sensorRadar(RADAR_RANGE_BASE)).toBe(4);
     expect(sensorRadar(RADAR_RANGE_BASE, createBasePlan())).toBe(4);
     expect(sensorRadar(RADAR_RANGE_BASE, planWith({ 6: ['sensor', 1] }))).toBe(5);

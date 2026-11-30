@@ -27,10 +27,6 @@ import { fighterInBattle, hangarSensors, interceptTick, repairTick, type Interce
 import { AutoBattleDriver } from './ui/auto-battle';
 import { el } from './ui/dom';
 import { createSavePanel } from './ui/save-panel';
-// П11.6 (ADR-0058/0037): панель «Дослідження» — модуль src/ui/research-panel.ts.
-import { createResearchPanel } from './ui/research-panel';
-// П11.6 (ADR-0058/0037): панель «Цех» — модуль src/ui/workshop-panel.ts.
-import { createWorkshopPanel } from './ui/workshop-panel';
 // П9.1 (Фаза 9): екран «Як грати» — модуль src/ui/help.ts (перший візит + кнопка «?»).
 import { createHelp } from './ui/help';
 import { createJournal, type LogFilter } from './ui/journal';
@@ -419,8 +415,8 @@ function tutorialObserve(): void {
     return;
   }
   const sel = st === undefined ? undefined : battle.selectedUnit();
-  // «Кузня» у вікні — лише на геосцені: у бою кадр за кадром розкладку не читаємо
-  const forge = m !== null || typeof document === 'undefined' ? null : document.getElementById('workshop');
+  // «Кузня» у вікні — лише на геосцені: у бою кадр за кадром розкладку не читаємо; п25.4 — картка «Кузні» на картині
+  const forge = m !== null || typeof document === 'undefined' ? null : document.querySelector<HTMLElement>('#bv-card[data-room="forge"]');
   const fr = forge?.getBoundingClientRect();
   tutorial.observe({
     touch: coarseQuery?.matches === true,
@@ -553,44 +549,6 @@ const panels = createPanels({
   ambient, // П14.8: ефекти поверх кадру геосцени (ADR-0073)
 });
 
-// П11.6 (ADR-0058/0037): панель «Дослідження» — тут лише зв'язування зі
-// станом застосунку (party/mission/gameOver) і журналом (drain).
-const researchPanel = createResearchPanel({
-  getParty: () => activeParty(),
-  inBattle: () => ui.mission !== null,
-  isGameOver: () => gameOver,
-  journal,
-  drainResearch: () => journalUI.drainResearch(),
-  renderAll,
-  // T.39: смуга кроків панелі «Дослідження» — чиста навігація (стан гри не змінюється)
-  scrollToResearch: () => el('research').scrollIntoView({ block: 'nearest' }),
-  // п19.4: «Кузня» з рядком перехоплювача буває вища за колонку — тоді її верх під вкладками
-  // (block 'start' і scroll-margin-top панелей колонки, index.html), а не низ
-  scrollToWorkshop: () => {
-    const w = el('workshop');
-    // аудит PR #523: колонка, що прокручується, — #status (≥ 1181 px) або #side (900–1180 px)
-    let col = w.parentElement;
-    while (col !== null && !['auto', 'scroll'].includes(getComputedStyle(col).overflowY)) col = col.parentElement;
-    const tall = col !== null && w.getBoundingClientRect().height > col.clientHeight;
-    w.scrollIntoView({ block: tall ? 'start' : 'nearest' });
-  },
-  showSquadTab: () => {
-    statusTabs?.set('squad');
-    geoTabs?.reveal(el('roster')); // п24.4: у смузі вкладок — «Загін»
-  },
-});
-
-// П11.6 (ADR-0058/0037): панель «Цех» — тут лише зв'язування зі станом
-// застосунку і журналом (drain). Екіпірування — у модулі panels (картка солдата).
-const workshopPanel = createWorkshopPanel({
-  getParty: () => activeParty(),
-  inBattle: () => ui.mission !== null,
-  isGameOver: () => gameOver,
-  journal,
-  drainWorkshop: () => journalUI.drainWorkshop(),
-  renderAll,
-});
-
 const anim = new AnimEngine({
   schedule: (cb) => requestAnimationFrame(cb),
   cancel: (h) => cancelAnimationFrame(h as number),
@@ -684,7 +642,7 @@ function partyTick(): void {
   const p = party;
   if (startPendingAssault(p)) return; // п18.4: штурм, що чекає бою (сейв), — бій замість тіку
   // п18.2: радар 6 після «Пеленгу брами»; п23.2 (ADR-0193): бонус «Шпилі» і сенсори ангарів
-  // п25.2 (ADR-0208): «Сенсорна» — радар вузла (sensorRadar)
+  // п25.2 (ADR-0208): «Радарна» — радар вузла (sensorRadar)
   advanceTime(p.geo, 1, sensorRadar(radarRange(p.research, p.campaign.regions), p.base), hangarSensors(p.intercept, p.geo));
   economyTick(p.econ, p.geo, p.campaign.preset, totalTrust(p.campaign.regions)); // п19.2: дотація з довір регіонів
   // П11.2 (ADR-0058): зарплата і наукові точки — тим самим контуром доби,
@@ -776,15 +734,17 @@ function renderAll(): void {
   panels.renderGeo();
   panels.renderProbes();
   panels.renderFighter();
+  // п25.4 (ADR-0210): події науки й «Кузні» → журнал (колись — у рендері панелей «Дослідження» і «Кузня»)
+  journalUI.drainResearch();
+  journalUI.drainWorkshop();
   // п25.3 (аудит PR #576): картина бази — після «Перехоплювачів» (#ictx повітряного бою вже показано чи сховано);
-  // місце картини (панель мапи чи «Вузол») — у sync смуги вкладок вище (onChange)
+  // місце картини (панель мапи чи «Вузол») — у sync смуги вкладок вище (onChange); п25.4 — і картки лабораторії,
+  // «Кузні» й «Алхімічної»
   baseView?.render();
   panels.renderRegions(); // п19.4: панель «Регіони» середньої колонки
   panels.renderIncidents(); // п23.6: панель «Інциденти» над «Районами»
   panels.renderFinances();
   panels.renderRoster();
-  researchPanel.render(); // П11.6: панель «Дослідження» (лише геосцена — кнопки вимкнені в бою)
-  workshopPanel.render(); // П11.6: панель «Цех» (лише геосцена — кнопки вимкнені в бою)
   savePanel.render();
   // Т.7: сигнал на вкладці «Вузол» — скільки дій чекає там гравця
   statusTabs?.setAttention('base', panels.nodeActions());
@@ -1031,16 +991,15 @@ if (typeof document !== 'undefined') {
         (t) => geoTabs?.reveal(t)
       );
     },
-    showPanel: (kind) =>
-      showStepTarget(
-        { tab: 'base', id: kind === 'lab' ? 'research' : 'workshop' },
-        (id) => statusTabs?.set(id),
-        (t) => geoTabs?.reveal(t)
-      ),
   });
   // Т.79: клік по рядку «Наступний крок» показує кнопку дії (вкладка, прокрутка, підсвітка, фокус);
   // п24.4: у смузі вкладок — ще й вкладка смуги, де лежить кнопка
   el('next-step').onclick = () => {
+    // п25.4 (ADR-0210): замовлення «Кузні» — у картці на картині бази: «База» на десктопі, картка з виробом
+    if (stepTarget?.room !== undefined) {
+      if (!(geoTabs?.on() ?? false)) baseView?.setMode('base');
+      baseView?.openRoom(stepTarget.room.kind, stepTarget.room.item);
+    }
     if (stepTarget !== null)
       showStepTarget(
         stepTarget,

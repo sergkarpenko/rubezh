@@ -205,7 +205,7 @@ describe('Т.79: витратник закінчився — окремий те
     expect(text(p)).toBe('Наступний крок: протокол завершено — замовте предмет у «Кузні»');
     produced(p, 'medkit');
     expect(text(p)).toBe('Наступний крок: витратник закінчився — поповніть запас у «Кузні»');
-    expect(nextStep(p, GEO)?.target).toEqual({ tab: 'base', id: 'btn-order-medkit' });
+    expect(nextStep(p, GEO)?.target).toEqual({ tab: null, id: 'btn-order-medkit', room: { kind: 'forge', item: 'medkit' } });
     p.workshop.store.medkit = 1; // гель на складі — уже не «поповніть», а «видайте»
     expect(text(p)).toBe(NEXT_STEP.issue);
   });
@@ -338,7 +338,7 @@ describe('Т.79: куди веде клік по рядку', () => {
         p.research.completed.push('optics');
         return p;
       },
-      target: () => ({ tab: 'base', id: 'btn-order-optics' }),
+      target: () => ({ tab: null, id: 'btn-order-optics', room: { kind: 'forge', item: 'optics' } }),
     },
     issue: {
       party: () => {
@@ -374,7 +374,7 @@ describe('Т.79: куди веде клік по рядку', () => {
         p.workshop.log.push({ type: 'produced', id: 'medkit' });
         return p;
       },
-      target: () => ({ tab: 'base', id: 'btn-order-medkit' }),
+      target: () => ({ tab: null, id: 'btn-order-medkit', room: { kind: 'forge', item: 'medkit' } }),
     },
   };
   it('таблиця покриває всі ключі NEXT_STEP', () => {

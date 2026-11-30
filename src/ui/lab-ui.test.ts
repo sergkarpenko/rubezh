@@ -2,15 +2,12 @@
 // п22.7 (ADR-0189; рішення власника «А. У чинних панелях», «А. «Еліксир чемпіона»», «А. Плитка «Стимул»», «А. Вкладки»):
 // UI лабораторії — найм за спеціалізацією, рядок штату, «Модулі бази», «Казан алхіміка», витратники казана у вікні
 // спорядження і смузі загону, вкладки «Як грати».
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import htmlRaw from '../../index.html?raw';
 import { createParty, type Party } from '../core/save';
-import { HIRE_SCIENTIST_PRICE, LEVEL_THRESHOLDS } from '../core/research';
-import { planFromModules } from '../core/base';
 import { STIM_AP_BONUS, makeUnit, type GameState } from '../core/combat';
 import { missionSquad } from '../core/squad';
-import { createResearchPanel, nextLevelText, specEffectText, type ResearchPanelDeps } from './research-panel';
-import { brewBlockReason, createWorkshopPanel, trophyListText, type WorkshopPanelDeps } from './workshop-panel';
+import { nextLevelText, specEffectText } from './research-panel';
 import { loadoutHtml } from './loadout';
 import { squadCardLabel, squadCards, squadStripHtml } from './squad-strip';
 import { createHelp } from './help';
@@ -19,97 +16,20 @@ let party: Party;
 const btn = (id: string): HTMLButtonElement => document.getElementById(id) as HTMLButtonElement;
 const sci = (spec: 'researcher' | 'alchemist' | 'mechanic', done: number, id = 'в1') => ({ id, name: 'Зінаїда', spec, done });
 
-function researchDeps(): ResearchPanelDeps {
-  return {
-    getParty: () => party,
-    inBattle: () => false,
-    isGameOver: () => false,
-    journal: vi.fn(),
-    drainResearch: vi.fn(),
-    renderAll: vi.fn(),
-    scrollToResearch: vi.fn(),
-    scrollToWorkshop: vi.fn(),
-    showSquadTab: vi.fn(),
-  };
-}
-function workshopDeps(): WorkshopPanelDeps {
-  return {
-    getParty: () => party,
-    inBattle: () => false,
-    isGameOver: () => false,
-    journal: vi.fn(),
-    drainWorkshop: vi.fn(),
-    renderAll: vi.fn(),
-  };
-}
-
 beforeEach(() => {
   party = createParty(42);
 });
 
-describe('п22.7: «Дослідження» — найм і штат', () => {
-  beforeEach(() => {
-    document.body.innerHTML = '<div id="research"></div>';
-  });
-
-  it('три кнопки найму — «Дослідник / Алхімік / Механік (100)»; клік наймає свою спеціалізацію', () => {
-    createResearchPanel(researchDeps()).render();
-    expect(['btn-hire-scientist', 'btn-hire-alchemist', 'btn-hire-mechanic'].map((id) => btn(id).textContent)).toEqual([
-      'Дослідник (' + HIRE_SCIENTIST_PRICE + ')',
-      'Алхімік (' + HIRE_SCIENTIST_PRICE + ')',
-      'Механік (' + HIRE_SCIENTIST_PRICE + ')',
-    ]);
-    party.econ.money = 1000;
-    btn('btn-hire-alchemist').click();
-    btn('btn-hire-mechanic').click();
-    expect(party.research.scientists.map((s) => s.spec)).toEqual(['alchemist', 'mechanic']);
-  });
-
-  it('рядок штату: «Алхімік 2 · варить «Стимулятор», «Щит» · до рівня 3 — ще 3 протоколи»', () => {
-    party.research.scientists.push(sci('alchemist', LEVEL_THRESHOLDS[1]));
-    party.base = planFromModules({ cauldron: 1 }); // п25.2: «Алхімічна» I
-    createResearchPanel(researchDeps()).render();
-    expect(document.getElementById('sci-spec-в1')!.textContent).toBe(
-      'Алхімік 2 · варить «Стимулятор», «Щит» · до рівня 3 — ще 3 протоколи'
-    );
-    party.base = planFromModules({}); // аудит PR #553: без казана — примітка
-    createResearchPanel(researchDeps()).render();
-    expect(document.getElementById('sci-spec-в1')!.textContent).toContain('«Щит» (потрібна «Алхімічна») ·');
-  });
-
-  it('ефекти й шлях до рівня — з констант ядра', () => {
+describe('п22.7: тексти штату — з констант ядра', () => {
+  it('ефекти й шлях до рівня', () => {
     expect(specEffectText(sci('researcher', 0))).toBe('+1 очко за добу');
     expect(specEffectText(sci('researcher', 5))).toBe('+3 очки за добу');
     expect(specEffectText(sci('mechanic', 2))).toBe('«Кузня» −20 % часу');
     expect(specEffectText(sci('alchemist', 0))).toBe('варить «Стимулятор»');
     expect(specEffectText(sci('alchemist', 5))).toBe('варить «Стимулятор», «Щит», «Еліксир чемпіона», удвічі швидше');
+    expect(specEffectText(sci('alchemist', 0), 0)).toBe('варить «Стимулятор» (потрібна «Алхімічна»)');
     expect(nextLevelText(sci('researcher', 1))).toBe('до рівня 2 — ще 1 протокол');
     expect(nextLevelText(sci('researcher', 5))).toBe('найвищий рівень');
-  });
-});
-
-describe('п22.7: «Казан алхіміка» у «Кузні»', () => {
-  beforeEach(() => {
-    document.body.innerHTML = '<div id="workshop"></div>';
-  });
-
-  it('без модуля — причина; з алхіміком і трофеями — «Зварити» ставить варіння', () => {
-    createWorkshopPanel(workshopDeps()).render();
-    expect(document.getElementById('cauldron')!.textContent).toContain('«Алхімічної» немає');
-    expect(btn('btn-brew-stim').title).toBe('Немає «Алхімічної» — збудуйте в «Приміщеннях бази»');
-    party.base = planFromModules({ cauldron: 1 }); // п25.2: «Алхімічна» I
-    expect(brewBlockReason(party, 'stim')).toBe('Немає алхіміка в штаті');
-    party.research.scientists.push(sci('alchemist', 0));
-    expect(brewBlockReason(party, 'shield')).toBe('«Щит» варить алхімік рівня 2');
-    expect(brewBlockReason(party, 'stim')).toBe('Бракує трофеїв: демон 0 з 1');
-    party.research.trophies.demon = 1;
-    expect(brewBlockReason(party, 'stim')).toBeNull();
-    createWorkshopPanel(workshopDeps()).render();
-    btn('btn-brew-stim').click();
-    expect(party.workshop.brew).toEqual([{ id: 'stim', ticksLeft: 12 }]);
-    createWorkshopPanel(workshopDeps()).render();
-    expect(document.getElementById('cauldron')!.textContent).toContain('варіння: Стимулятор — ');
-    expect(trophyListText({ champion: 1, demon: 2 })).toBe('демон 2, чемпіон 1');
   });
 });
 

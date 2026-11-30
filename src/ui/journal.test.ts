@@ -411,7 +411,7 @@ describe('п22.5 (ADR-0187): рядки модулів бази, казана, �
       cls: '',
     });
     expect(researchEventText(evResearch({ type: 'built', kind: 'sensor', level: 1, place: 2 }))).toEqual({
-      text: '⚑ Приміщення готове: «Сенсорна» I ✓',
+      text: '⚑ Приміщення готове: «Радарна» I ✓',
       cls: 'win',
     });
     expect(researchEventText(evResearch({ type: 'built', kind: 'lab', level: 2, place: 0 }))?.text).toBe(

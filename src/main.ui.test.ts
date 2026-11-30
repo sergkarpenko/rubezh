@@ -1815,8 +1815,12 @@ describePage('П11.6: критичний флоу «дослідити → ви�
   const tap = (x: number, y: number): void => {
     $('battle').dispatchEvent(new MouseEvent('click', { clientX: x * 48 + 24, clientY: y * 48 + 24 }));
   };
-  const researchDone = (id: string): boolean =>
-    [...document.querySelectorAll('#research .sci-card')].some((r) => r.textContent!.includes(id) && r.textContent!.includes('завершено'));
+  // п25.4 (ADR-0210): протоколи — у картці «Лабораторії» на картині бази, плитка показує стан
+  const researchDone = (id: string): boolean => $('rc-prj-' + id).textContent!.includes('завершено');
+  const openRoom = (place: number): void => {
+    document.getElementById('bv-close')?.click();
+    btn('bv-place-' + place).click();
+  };
 
   it('дослідити → виробити → екіпірувати → граната і лікування в бою', () => {
     // чиста партія: сід 42, «норма» (баланс 300, ростер 6)
@@ -1829,33 +1833,41 @@ describePage('П11.6: критичний флоу «дослідити → ви�
     });
     btn('btn-continue').click();
 
-    // 1. ДОСЛІДИТИ: 2 вчених, старт «аптечки» (каталог: індекс 2), доби до завершення
+    // 1. ДОСЛІДИТИ: «База» на панелі мапи, картка «Лабораторії» (п25.4); 2 вчених, старт «аптечки» (індекс 2)
+    btn('geo-view-base').click();
+    openRoom(0);
     btn('btn-hire-scientist').click();
     btn('btn-hire-scientist').click();
+    btn('rc-prj-medkit').click();
     btn('btn-start-2').click(); // «аптечка» — 80 (Т.19, ADR-0088): баланс 300−200−80
     expect($('money').textContent).toBe('20');
-    let done = researchDone('Регенеративний гель');
+    let done = researchDone('medkit');
     for (let i = 0; i < 60 && !done; i++) {
       btn('btn-day').click();
-      done = researchDone('Регенеративний гель');
+      done = researchDone('medkit');
     }
     expect(done).toBe(true); // 2 вчені = 2 точки/добу → 16 діб
 
     // Т2 «осколкова граната» (передумова «аптечка» виконана) — ще 20 діб
+    btn('rc-prj-grenade').click();
     btn('btn-start-4').click();
-    done = researchDone('Імпульсна граната');
+    done = researchDone('grenade');
     for (let i = 0; i < 60 && !done; i++) {
       btn('btn-day').click();
-      done = researchDone('Імпульсна граната');
+      done = researchDone('grenade');
     }
     expect(done).toBe(true);
 
-    // 2. ВИРОБИТИ: замовлення обох предметів; одна доба (48 тіків) покриває 12+16
+    // 2. ВИРОБИТИ: картка «Кузні»; замовлення обох предметів; одна доба (48 тіків) покриває 12+16
+    openRoom(1);
+    btn('rc-itm-medkit').click();
     btn('btn-order-medkit').click();
+    btn('rc-itm-grenade').click();
     btn('btn-order-grenade').click();
     passDay();
-    expect($('workshop').textContent).toContain('Регенеративний гель 1');
-    expect($('workshop').textContent).toContain('Імпульсна граната 1');
+    expect($('forge-store').textContent).toContain('Регенеративний гель 1');
+    expect($('forge-store').textContent).toContain('Імпульсна граната 1');
+    btn('bv-close').click();
 
     // 3. ЕКІПІРУВАТИ: s1 — граната, s2 — аптечка (перші дві картки ростеру)
     btn('btn-equip-s1-grenade').click();
@@ -1940,11 +1952,11 @@ describePage('П12.4: вкладки статус-колонки «Загін»/
   it('розмітка: скелет #status-tabs у колонці, 5 панелей з data-tab (п19.4); «Загін» — фінанси/ростер, «База» — сканери/винищувач/дослідження/цех (рішення власника П12.4); «Збереження» — вікно поза колонкою (Т.128)', () => {
     const col = htmlRaw.match(/<aside id="status">[\s\S]*?<\/aside>/)![0];
     expect(col).toContain('<div id="status-tabs"></div>'); // скелет — контент генерує модуль
-    expect((col.match(/data-tab="/g) ?? []).length).toBe(5); // усі панелі колонки розподілені (п19.4: «Мета кампанії» і перехоплювачі — у #mid)
+    expect((col.match(/data-tab="/g) ?? []).length).toBe(3); // усі панелі колонки розподілені (п19.4: «Мета кампанії» і перехоплювачі — у #mid; п25.4 — «Дослідження» і «Кузня» стали картками на картині бази)
     const byTab = (tab: string): number =>
       (col.match(new RegExp('<section class="panel" data-tab="' + tab + '"[^>]*>[\\s\\S]*?</section>', 'g')) ?? []).length; // п24.4: далі — data-gt
     expect(byTab('squad')).toBe(2); // фінанси + ростер (ADR-0065)
-    expect(byTab('base')).toBe(3); // дослідження + цех (ADR-0065) + сканери (рішення власника); п19.4: мета й перехоплювачі — у #mid
+    expect(byTab('base')).toBe(1); // сканери (рішення власника); п19.4: мета й перехоплювачі — у #mid; п25.4: дослідження й цех — картки
     // п19.4 (ADR-0159 п. 15): середня колонка — три панелі без вкладок
     const mid = htmlRaw.match(/<aside id="mid">[\s\S]*?<\/aside>/)![0];
     expect((mid.match(/<section class="panel" data-gt="map">/g) ?? []).length).toBe(3); // п24.4: вкладка «Мапа» смуги
@@ -1963,11 +1975,11 @@ describePage('П12.4: вкладки статус-колонки «Загін»/
 
   it('флоу: перемикання вкладок показує всі 5 панелей (п19.4), панелі лишаються в DOM, вибір персиститься поза сейвом', () => {
     startParty();
-    expect(colPanels().length).toBe(5); // жодна панель не втрачена (критерій 1; п19.4 — дві панелі в #mid)
+    expect(colPanels().length).toBe(3); // жодна панель не втрачена (критерій 1; п19.4 — дві панелі в #mid; п25.4 — дві стали картками)
     btn('status-tab-squad').click();
     expect(visibleTitles()).toEqual(['Фінанси', 'Ростер загону']);
     btn('status-tab-base').click();
-    expect(visibleTitles()).toEqual(['Сенсорна сітка', 'Дослідження', 'Кузня']); // п19.4
+    expect(visibleTitles()).toEqual(['Сенсорна сітка']); // п19.4; п25.4 — «Дослідження» і «Кузня» на картині бази
     // приховані панелі зберігають контент у DOM (контракти не послаблюються)
     expect($('roster').textContent).toContain('оперативник');
     expect($('money-card').textContent).not.toBe('');
@@ -2039,54 +2051,45 @@ describePage('Т.78: гарматний модуль вручну — панел
   });
 });
 
-describePage('П12.5: зрозумілість розвитку — числові ефекти до дії (ADR-0065)', () => {
-  const rowText = (root: string, name: string): string =>
-    Array.from(document.querySelectorAll('#' + root + ' .probe, #' + root + ' .sci-card'))
-      .map((r) => r.textContent ?? '')
-      .find((t) => t.includes(name)) ?? '';
+describePage('П12.5: зрозумілість розвитку — числові ефекти до дії (ADR-0065; п25.4 — у картках приміщень)', () => {
+  // ефект обраного протоколу чи виробу — під плитками картки (п25.4, ADR-0210)
+  const detail = (tile: string): string => {
+    btn(tile).click();
+    return $('bv-card').querySelector('.rc-detail')!.textContent ?? '';
+  };
 
-  it('флоу: вкладка «База» — ефекти протоколів до старту: рядком або (Т.100, згорнуті) у підказці й за кнопкою-назвою', () => {
+  it('флоу: картка «Лабораторії» — ефекти протоколів до старту, числа від першого оперативника', () => {
     startParty();
-    btn('status-tab-base').click();
     btn('btn-save-1').click(); // сейв — беремо реальні характеристики першого солдата
     const s0 = (
       JSON.parse(localStorage.getItem('rubezh.save.1')!).state as { roster: { soldiers: { maxHp: number; firingAccuracy: number }[] } }
     ).roster.soldiers[0];
-    // дослідження: кожен протокол картки — числовий ефект до старту
-    expect(rowText('research', 'Композитна броня')).toContain(
-      'Оперативник у броні має ' + (s0.maxHp + ARMOR_MAX_HP_BONUS) + ' HP замість ' + s0.maxHp
-    ); // T.39: простий текст, «замість» від першого солдата
-    expect(rowText('research', 'Кібернетичне око')).toContain(
+    btn('geo-view-base').click();
+    btn('bv-place-0').click();
+    expect(detail('rc-prj-armor')).toContain('Оперативник у броні має ' + (s0.maxHp + ARMOR_MAX_HP_BONUS) + ' HP замість ' + s0.maxHp);
+    expect(detail('rc-prj-optics')).toContain(
       'Точність оперативника з оком — ' +
         Math.round(Math.min(HIT_CHANCE_CAP, s0.firingAccuracy + OPTICS_ACCURACY_BONUS) * 100) +
         ' % замість ' +
         Math.round(s0.firingAccuracy * 100) +
         ' %'
     );
-    expect(rowText('research', 'Регенеративний гель')).toContain('Лікує ' + HEAL_AMOUNT + ' HP');
-    // Т.100: картки з невиконаною передумовою згорнуті — ефект у підказці картки (title)
-    const folded = (name: string): string =>
-      Array.from(document.querySelectorAll<HTMLElement>('#research .sci-card.folded')).find((c) => c.textContent!.includes(name))?.title ??
-      '';
-    expect(folded('Імпульсна граната')).toContain('Пошкодження ' + GRENADE_DAMAGE[0] + '–' + GRENADE_DAMAGE[1]);
-    expect(folded('Імпульсна граната')).toContain('зачіпає і своїх');
-    expect(rowText('research', 'Розширення лабораторії')).toContain('протоколи в роботі одночасно замість');
-    expect(folded('Гарматний модуль перехоплювача')).toContain('на ' + GUN_MODULE_DAMAGE + ' пошкодження більше за раунд');
-    // T.39: жоден проєкт не запущено — плашка «у роботі» немає (ефекти самі «до дії»)
-    expect(document.querySelectorAll('#research .sci-badge.run')).toHaveLength(0);
+    expect(detail('rc-prj-medkit')).toContain('Лікує ' + HEAL_AMOUNT + ' HP');
+    expect(detail('rc-prj-grenade')).toContain('Пошкодження ' + GRENADE_DAMAGE[0] + '–' + GRENADE_DAMAGE[1]);
+    expect(detail('rc-prj-lab-extension')).toContain('протоколи в роботі одночасно замість');
+    expect(detail('rc-prj-gun-module')).toContain('на ' + GUN_MODULE_DAMAGE + ' пошкодження більше за раунд');
+    expect(document.querySelectorAll('#bv-card .rc-tile.run')).toHaveLength(0); // жоден протокол не запущено
   });
 
-  it('флоу: вкладка «База» — ефекти предметів цеху видимі ДО замовлення (критерії 1–2)', () => {
+  it('флоу: картка «Кузні» — ефекти виробів видимі ДО замовлення (критерії 1–2)', () => {
     startParty();
-    btn('status-tab-base').click();
-    // цех: кожен предмет — числовий ефект до замовлення; гейт дослідження вимкнений
-    expect(rowText('workshop', 'Композитна броня')).toContain('+' + ARMOR_MAX_HP_BONUS + ' макс. HP');
-    expect(rowText('workshop', 'Регенеративний гель')).toContain('+' + HEAL_AMOUNT + ' HP');
-    expect(rowText('workshop', 'Імпульсна граната')).toContain('уражає і своїх');
-    expect(rowText('workshop', 'Імпульсна граната')).toContain('по одній на місію');
-    expect(rowText('workshop', 'Гарматний модуль перехоплювача')).toContain(
-      '+' + GUN_MODULE_DAMAGE + ' пошкодження за раунд повітряного бою'
-    );
+    btn('geo-view-base').click();
+    btn('bv-place-1').click();
+    expect(detail('rc-itm-armor')).toContain('+' + ARMOR_MAX_HP_BONUS + ' макс. HP');
+    expect(detail('rc-itm-medkit')).toContain('+' + HEAL_AMOUNT + ' HP');
+    expect(detail('rc-itm-grenade')).toContain('уражає і своїх');
+    expect(detail('rc-itm-gun-module')).toContain('+' + GUN_MODULE_DAMAGE + ' пошкодження за раунд повітряного бою');
+    btn('rc-itm-medkit').click();
     expect(btn('btn-order-medkit').disabled).toBe(true); // ще не досліджено — ефект усе одно показано
   });
 });
@@ -2288,7 +2291,7 @@ describePage('Т.43: «До події», зупинки «+1 доба» і пр
     expect(tab('btn-hire')).toBe('squad');
     expect(tab('roster')).toBe('squad');
     expect(tab('probes')).toBe('base');
-    expect(tab('workshop')).toBe('base');
+    expect($('base-view').closest('#geo-stage')).not.toBeNull(); // п25.4: «Кузня» — картка на картині бази (ціль з room)
     expect(tab('fighter')).toBeUndefined(); // п19.4: «Перехоплювачі» — середня колонка без вкладки (ціль tab: null)
     expect($('fighter').closest('#mid')).not.toBeNull();
     expect(document.getElementById('btn-event')?.closest('#topbar')).not.toBeNull();
@@ -3551,7 +3554,7 @@ describePage('Т.128: «Збереження» — вікно з «Меню» (A
     expect(btn('btn-save-1').disabled).toBe(false);
   });
 
-  it('іконки: заголовки шести панелей колонки, вікна «Збереження», пункт меню і дві кнопки вербування; підписи кнопок без змін', () => {
+  it('іконки: заголовки шести панелей колонки, вікна «Збереження», пункт меню і кнопка вербування оперативника (п25.4: найм техномантів — у картці «Лабораторії»); підписи кнопок без змін', () => {
     startParty('42');
     const heads = [...document.querySelectorAll('#mid section.panel h2, #status section.panel h2, #save-dialog h2')];
     expect(heads.map((h) => h.textContent)).toEqual([
@@ -3561,21 +3564,18 @@ describePage('Т.128: «Збереження» — вікно з «Меню» (A
       'Перехоплювачі',
       'База', // п25.3 (ADR-0209): картина бази у вкладці «Вузол» смуги на дотику (поза смугою схована)
       'Сенсорна сітка',
-      'Фінанси',
-      'Дослідження',
-      'Кузня',
+      'Фінанси', // п25.4: «Дослідження» і «Кузня» — картки на картині бази
       'Ростер загону',
       'Збереження',
     ]);
     for (const h of heads) expect(h.firstElementChild?.getAttribute('class'), h.textContent ?? '').toBe('h-icon');
-    for (const id of ['btn-menu-save', 'btn-hire', 'btn-hire-scientist']) {
+    for (const id of ['btn-menu-save', 'btn-hire']) {
       expect(btn(id).firstElementChild?.getAttribute('class'), id).toBe('btn-icon');
       expect(btn(id).querySelectorAll('svg').length, id).toBe(1);
     }
     expect(btn('btn-hire').textContent).toBe('Вербувати оперативника (80)'); // п23.2: бонус «Нетрі» ×0,8
     btn('btn-tick').click(); // перемальовка панелей не дублює іконок
     expect(btn('btn-hire').querySelectorAll('svg').length).toBe(1);
-    expect(btn('btn-hire-scientist').querySelectorAll('svg').length).toBe(1);
   });
 });
 
@@ -4118,9 +4118,6 @@ describe('п24.4: смуга вкладок геосцени на дотику �
     expect(document.body.dataset.geoTab).toBe('map');
     expect((document.activeElement as HTMLElement).classList.contains('mission')).toBe(true);
     expect($('next-step').textContent).toMatch(/вікно \d+(,\d)? год\)$/); // 231 (в): кома, не крапка
-    btn('btn-sci-step-3').click(); // смуга кроків «Дослідження»: «3. Видати — вкладка «Загін»» відкриває «Загін» смуги
-    expect(document.body.dataset.geoTab).toBe('squad');
-    expect($('status-tab-squad').classList.contains('active')).toBe(true);
     $('geo-tab-map').click();
     document.querySelector<HTMLButtonElement>('#probes button.mission')!.click();
     deploy();

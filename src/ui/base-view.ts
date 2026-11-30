@@ -8,6 +8,8 @@
 // вкладка смуги «Вузол» (панель #base-panel), на вікні до 699 px завширшки чи до 500 px заввишки — поверхи на висоту з гортанням вбік
 // (рішення власника Т.257 «В. Гортання вбік»; CSS у index.html). Вибір «Місто / База» — localStorage поза сейвом.
 // Ядро не змінюється: будівництво і знос — startBuild / demolishRoom з src/core/base.ts (причини — buildBlocker).
+// п25.4 (ADR-0210): «Лабораторія», «Кузня» і «Алхімічна» — широкі картки зі своїм вмістом (research-panel.ts,
+// workshop-panel.ts) замість панелей «Дослідження» і «Кузня» у «Вузлі»; на десктопі — поверх усієї картини.
 
 import {
   BASE_PLACES,
@@ -32,7 +34,11 @@ import {
   type RoomKind,
 } from '../core/base';
 import type { Party } from '../core/save';
+import { LAB_EXTENSION_PROJECT } from '../core/research';
+import type { ItemId } from '../core/workshop';
 import type { LogCat } from './journal';
+import { labCardClick, labCardHtml, newLabCardState, type LabCardState } from './research-panel';
+import { alchemyCardHtml, forgeCardClick, forgeCardHtml, forgeGroupOf, newForgeCardState, type ForgeCardState } from './workshop-panel';
 import { hoursText } from './text';
 import bgUrl from '../../assets/base-bg.webp';
 import roomsUrl from '../../assets/base-rooms.webp';
@@ -132,7 +138,6 @@ export interface BaseViewDeps {
   journal(text: string, cls?: string, cat?: LogCat): void;
   renderAll(): void;
   showFighters(): void; // док: до панелі «Перехоплювачі» (рішення власника Т.257)
-  showPanel(kind: 'lab' | 'forge'): void; // «Лабораторія» / «Кузня» — до панелей «Дослідження» / «Кузня» (до п25.4)
   store?: { read(): string | null; write(v: string): void };
 }
 
@@ -142,6 +147,9 @@ export interface BaseView {
   setMode(m: GeoView): void;
   place(tabbed: boolean): void; // картина — на панелі мапи (десктоп) чи у вкладці «Вузол» (дотик до 1100 px)
   select(place: number | 'dock' | null): void;
+  // п25.4: відкрити картку приміщення kind (перше таке місце), для «Кузні» — вкладку й обраний виріб item;
+  // false — такого приміщення немає. Вигляд «База» на десктопі вмикає викликач (main.ts).
+  openRoom(kind: 'lab' | 'forge' | 'alchemy', item?: ItemId): boolean;
   reset(): void; // нова чи завантажена партія: картку закрито, гортання — знову від шахти
 }
 
@@ -237,20 +245,33 @@ function buttonHtml(b: CardButton, busy: boolean, whyRow = true): string {
   );
 }
 
+// Приміщення з широкою карткою (п25.4): свій вміст замість рядка ефекту.
+export const WIDE_ROOMS: readonly RoomKind[] = ['lab', 'forge', 'alchemy'];
+
+// Стан широких карток поза сейвом (вкладка, обраний протокол чи виріб, розгорнутий техномант).
+export interface RoomCardsState {
+  lab: LabCardState;
+  forge: ForgeCardState;
+}
+export const newRoomCardsState = (): RoomCardsState => ({ lab: newLabCardState(), forge: newForgeCardState() });
+
 // Картка місця (HTML): заголовок, рядок ефекту чи стану, кнопки. confirm — «Знести» чекає підтвердження.
-export function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean): string {
+export function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean, rc: RoomCardsState = newRoomCardsState()): string {
   const plan = party.base;
   const money = party.econ.money;
   const preset = party.campaign.preset;
   const floor = placeFloor(place) + 1;
-  const head = (t: string): string =>
+  // extra — кнопка в рядку заголовка (широка картка п25.4: «Покращити»)
+  const head = (t: string, extra = ''): string =>
     '<div class="bv-card-head"><b>' +
     esc(t) +
     '</b><span class="meta">місце ' +
     (place + 1) +
     ' · поверх ' +
     floor +
-    '</span><button type="button" class="bv-close" id="bv-close" aria-label="Закрити картку">✕</button></div>';
+    '</span>' +
+    extra +
+    '<button type="button" class="bv-close" id="bv-close" aria-label="Закрити картку">✕</button></div>';
   const b = plan.build;
   if (b !== null && b.place === place) {
     return (
@@ -300,36 +321,50 @@ export function cardHtml(party: Party, place: number, busy: boolean, confirm: bo
     );
   }
   const max = roomMaxLevel(room.kind);
-  let html =
-    head(roomTitle(room.kind, room.level)) +
-    '<div class="meta">' +
-    esc(roomEffectText(room.kind, room.level)) +
-    '</div><div class="bv-actions">';
-  if (room.level < max) {
+  const wide = WIDE_ROOMS.includes(room.kind);
+  let up = '';
+  let upWhy = '';
+  // «Лабораторія» II без протоколу «Розширення лабораторії» — кнопки немає (ефект протоколу — у його плитці, п25.4)
+  if (room.level < max && !(room.kind === 'lab' && !party.research.completed.includes(LAB_EXTENSION_PROJECT))) {
     const price = buildPrice(plan, party.research, place, room.kind, preset);
     const why =
       buildBlocker(plan, party.research, place, room.kind) ??
       (price !== undefined && money < price ? 'Недостатньо кредитів (ціна ' + price + ')' : null);
-    html += buttonHtml(
-      {
-        id: 'bv-upgrade',
-        text: 'Покращити до ' + ROMAN[room.level + 1] + (price !== undefined ? ' — ' + price + ' кр.' : ''),
-        sub: roomEffectText(room.kind, room.level + 1),
-        why,
-        cls: 'research',
-      },
-      busy
-    );
+    const b: CardButton = {
+      id: 'bv-upgrade',
+      text: 'Покращити до ' + ROMAN[room.level + 1] + (price !== undefined ? ' — ' + price + ' кр.' : ''),
+      why,
+      cls: 'research',
+    };
+    // широка картка — кнопка в рядку заголовка, ефект рівня — у підказці, причина — рядком під заголовком
+    if (wide) {
+      up = buttonHtml(b, busy, false).replace('<button ', '<button title="' + esc(roomEffectText(room.kind, room.level + 1)) + '" ');
+      if (why !== null && !busy) upWhy = '<div class="btn-why">' + esc(why) + '</div>';
+    } else up = buttonHtml({ ...b, sub: roomEffectText(room.kind, room.level + 1) }, busy);
   }
-  if (room.kind === 'lab' || room.kind === 'forge') {
-    html += buttonHtml({ id: 'bv-open', text: room.kind === 'lab' ? 'До «Дослідження»' : 'До «Кузні»', why: null }, false);
-  } else {
-    html += confirm
+  let actions = '';
+  // «Лабораторію» і «Кузню» не зносять (ADR-0208)
+  if (room.kind !== 'lab' && room.kind !== 'forge') {
+    actions = confirm
       ? buttonHtml({ id: 'bv-demolish-yes', text: 'Знести без повернення кредитів', why: null, cls: 'danger' }, busy) +
         buttonHtml({ id: 'bv-demolish-no', text: 'Скасувати', why: null }, false)
       : buttonHtml({ id: 'bv-demolish', text: 'Знести', why: null }, busy);
   }
-  return html + '</div>';
+  if (!wide) {
+    const a = up + actions;
+    return (
+      head(roomTitle(room.kind, room.level)) +
+      '<div class="meta">' +
+      esc(roomEffectText(room.kind, room.level)) +
+      '</div>' +
+      (a === '' ? '' : '<div class="bv-actions">' + a + '</div>')
+    );
+  }
+  const h = head(roomTitle(room.kind, room.level), up) + upWhy;
+  const act = actions === '' ? '' : '<div class="bv-actions">' + actions + '</div>';
+  if (room.kind === 'lab') return h + labCardHtml(party, rc.lab, busy, act);
+  if (room.kind === 'forge') return h + forgeCardHtml(party, rc.forge, busy, act);
+  return h + alchemyCardHtml(party, busy, act, roomEffectText(room.kind, room.level));
 }
 
 export function createBaseView(deps: BaseViewDeps): BaseView {
@@ -349,6 +384,7 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
   }
   let selected: number | 'dock' | null = null;
   let confirm = false;
+  const rc = newRoomCardsState();
   let tabbed = false;
   let lastPic = '';
   let lastCard = '';
@@ -393,7 +429,18 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
     } else if (btn.id === 'bv-demolish-yes') {
       confirm = false;
       act(() => demolishRoom(party.base, party.research, place));
-    } else if (btn.id === 'bv-open') deps.showPanel(party.base.places[place]!.kind === 'lab' ? 'lab' : 'forge');
+    } else {
+      // п25.4: кнопки широких карток — research-panel.ts / workshop-panel.ts
+      const kind = party.base.places[place]?.kind;
+      const fail = (e: Error): void => deps.journal('✗ ' + e.message, 'lose', 'base');
+      const done =
+        kind === 'lab'
+          ? labCardClick(party, btn.id, rc.lab, fail)
+          : kind === 'forge' || kind === 'alchemy'
+            ? forgeCardClick(party, btn.id, rc.forge, fail)
+            : false;
+      if (done) deps.renderAll();
+    }
   });
 
   // гортання вбік є лише у вузькому кадрі (overflow-x: auto, index.html); кадр iPad в альбомі ширший за вид, але
@@ -402,10 +449,16 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
 
   // Картка під картиною (дотик, вузьке вікно): низ картки — над смугою вкладок, але верх картини не заходить під липку
   // шапку (аудит PR #576: scrollIntoView 'nearest' ховав плитки під смугу, а на 844 × 390 — місце під шапку)
-  function revealCard(): void {
+  // п25.4: широка картка на місці картини — її верх під шапкою
+  function revealCard(wide = false): void {
     if (typeof window === 'undefined' || typeof window.scrollBy !== 'function') return;
     const bar = document.getElementById('topbar');
     const top = bar !== null && getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect().bottom : 0;
+    if (wide) {
+      const dy = card.getBoundingClientRect().top - top - 8;
+      if (dy !== 0) window.scrollBy({ top: dy, behavior: 'instant' });
+      return;
+    }
     const nav = document.getElementById('geo-tabs');
     const navTop = nav !== null && nav.getBoundingClientRect().height > 0 ? nav.getBoundingClientRect().top : window.innerHeight;
     const over = card.getBoundingClientRect().bottom + 8 - navTop;
@@ -414,10 +467,20 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
     if (dy > 0) window.scrollBy({ top: dy, behavior: 'instant' });
   }
 
+  // Перемальовка рядком губила фокус клавіатури щотіку (кандидат 244 (а): підпис місця в будівництві, черга
+  // «Кузні»): кнопку з тим самим id після заміни фокусуємо знову, без прокрутки.
+  function keepFocus(box: HTMLElement, replace: () => void): void {
+    const a = document.activeElement;
+    const id = a instanceof HTMLElement && box.contains(a) ? a.id : '';
+    replace();
+    if (id !== '') document.getElementById(id)?.focus({ preventScroll: true });
+  }
+
   function select(p: number | 'dock' | null): void {
     selected = p;
     confirm = false;
-    render();
+    // п25.4: повна перемальовка — навчання бачить відкриту картку «Кузні» (tutorial, факт forgeShown у main.ts)
+    deps.renderAll();
     if (typeof p !== 'number') return;
     // гортання вбік: обране місце — у видимій частині картини; картка під картиною — у полі зору
     const r = BASE_PLACE_RECTS[p];
@@ -428,7 +491,7 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
       if (x0 < scroll.scrollLeft) scroll.scrollLeft = Math.floor(x0 - 8);
       else if (x1 > scroll.scrollLeft + scroll.clientWidth) scroll.scrollLeft = Math.ceil(x1 + 8 - scroll.clientWidth);
     }
-    if (getComputedStyle(card).position === 'static') revealCard();
+    if (getComputedStyle(card).position === 'static') revealCard(view.classList.contains('wide-open'));
   }
 
   function render(): void {
@@ -447,15 +510,21 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
     }
     const ph = placesHtml(party.base, selected);
     if (ph !== lastPic) {
-      pic.innerHTML = ph;
+      keepFocus(pic, () => (pic.innerHTML = ph));
       lastPic = ph;
     }
-    const ch = typeof selected === 'number' ? cardHtml(party, selected, deps.busy(), confirm) : '';
+    const ch = typeof selected === 'number' ? cardHtml(party, selected, deps.busy(), confirm, rc) : '';
     if (ch !== lastCard) {
-      card.innerHTML = ch;
+      keepFocus(card, () => (card.innerHTML = ch));
       lastCard = ch;
     }
     card.classList.toggle('hidden', ch === '');
+    const kind = typeof selected === 'number' ? party.base.places[selected]?.kind : undefined;
+    const wide = kind !== undefined && WIDE_ROOMS.includes(kind);
+    card.classList.toggle('wide', wide);
+    view.classList.toggle('wide-open', wide); // картка на місці картини там, де вона під картиною (index.html)
+    if (wide) card.dataset.room = kind;
+    else delete card.dataset.room;
     // картка поверх картини (десктоп) — з боку, протилежного місцю
     card.classList.toggle('left', typeof selected === 'number' && selected % 4 >= 2);
     // гортання вбік (вузьке вікно): на відкритті — від шахти, без скелі ліворуч
@@ -491,12 +560,26 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
     if (b) b.onclick = () => setMode(m);
   }
 
+  function openRoom(kind: 'lab' | 'forge' | 'alchemy', item?: ItemId): boolean {
+    const party = deps.getParty();
+    const p = party === null ? -1 : party.base.places.findIndex((r) => r?.kind === kind);
+    if (p < 0) return false;
+    if (kind === 'forge' && item !== undefined && forgeGroupOf(item) >= 0) {
+      rc.forge.group = forgeGroupOf(item);
+      rc.forge.pick = item;
+    }
+    if (selected !== p) select(p);
+    else render();
+    return true;
+  }
+
   function reset(): void {
     selected = null;
     confirm = false;
     scrolled = false;
+    Object.assign(rc, newRoomCardsState());
     render();
   }
 
-  return { render, mode: () => current, setMode, place, select, reset };
+  return { render, mode: () => current, setMode, place, select, openRoom, reset };
 }

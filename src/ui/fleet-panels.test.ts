@@ -8,11 +8,9 @@ import { advanceTime, detectedProbes, type Probe } from '../core/geo';
 import { FIGHTER_MAX_HP, addFighter, fighterInBattle, startIntercept } from '../core/intercept';
 import { REGION_IDS, REGION_NAMES, REGION_OF, type RegionId } from '../core/regions';
 import { createParty, type Party } from '../core/save';
-import { INTERCEPTOR_COST } from '../core/workshop';
 import { INCIDENT_COLORS, SENSOR_FRAME, initPixelSprites } from '../render';
 import { activeFighter, createPanels, fighterBtnId, gunModuleReady, nearestReady, type PanelsDeps } from './panels';
 import { BONUS_TEXT, drawRegionsLayer, fightersIn, OUT_WORD, regionRect, regionShare, renderRegions, trustColor } from './regions-panel';
-import { createWorkshopPanel } from './workshop-panel';
 import { NEXT_STEP, nextStep } from './next-step';
 
 const ops: string[] = [];
@@ -471,46 +469,6 @@ describe('п19.4: «Регіони» і шар мапи', () => {
     f.panels.renderGeo();
     expect(ops).toContain('strokeStyle=' + INCIDENT_COLORS.якір);
     expect(ops).toContain('moveTo(600,' + (120 - 48 * 0.3) + ')');
-  });
-});
-
-describe('п19.4: «Кузня» — купівля перехоплювача з вибором ангара', () => {
-  function render(party: Party, over: { inBattle?: boolean } = {}) {
-    createWorkshopPanel({
-      getParty: () => party,
-      inBattle: () => over.inBattle === true,
-      isGameOver: () => false,
-      journal: vi.fn(),
-      drainWorkshop: vi.fn(),
-      renderAll: vi.fn(),
-    }).render();
-  }
-  it('кнопка на кожен регіон; клік — замовлення в черзі з регіоном, оплата одразу', () => {
-    const party = createParty(42);
-    render(party);
-    const ids = [...document.querySelectorAll('#interceptor-order button')].map((b) => b.id);
-    expect(ids).toEqual(REGION_IDS.map((r) => 'btn-order-interceptor-' + r));
-    expect(document.getElementById('interceptor-order')!.textContent).toContain('є 1 з 3');
-    btn('btn-order-interceptor-west').click();
-    expect(party.workshop.queue.at(-1)).toMatchObject({ id: 'interceptor', region: 'west' });
-    expect(party.econ.money).toBe(300 - INTERCEPTOR_COST * 0.8); // п23.2: бонус «Порт» ×0,8 (довіра 100)
-  });
-
-  it('трьох (разом із замовленими) — кнопки вимкнені з причиною; бракує кредитів — теж; вийшов — «✗»', () => {
-    const party = createParty(42);
-    party.campaign.regions.west.out = true;
-    party.econ.money = 100;
-    render(party);
-    expect(btn('btn-order-interceptor-north').disabled).toBe(true);
-    expect(document.querySelector('#interceptor-order .btn-why')!.textContent).toBe('Недостатньо кредитів (ціна 200)');
-    expect(btn('btn-order-interceptor-west').textContent).toBe('Порт ✗');
-    party.econ.money = 1000;
-    addFighter(party.intercept, party.geo, 'east');
-    party.workshop.queue.push({ id: 'interceptor', ticksLeft: 48, region: 'south' });
-    setupDom();
-    render(party);
-    expect(btn('btn-order-interceptor-north').disabled).toBe(true);
-    expect(document.querySelector('#interceptor-order .btn-why')!.textContent).toBe('Перехоплювачів уже 3 разом із замовленими');
   });
 });
 

@@ -35,7 +35,6 @@ function deps(over: Partial<BaseViewDeps> = {}): BaseViewDeps {
     journal: vi.fn(),
     renderAll: vi.fn(),
     showFighters: vi.fn(),
-    showPanel: vi.fn(),
     store: { read: () => stored, write: (v) => void (stored = v) },
     ...over,
   };
@@ -144,14 +143,23 @@ describe('п25.3: картина — місця й картки', () => {
     expect(party.research.log.at(-1)).toEqual({ type: 'demolish', kind: 'post', place: 5 });
   });
 
-  it('«Лабораторія»: без «Знести», «Покращити» — з причиною ядра, кнопка веде до «Дослідження»', () => {
-    const showPanel = vi.fn();
-    view({ showPanel }).select(0);
+  it('п25.4: «Лабораторія» і «Кузня» — широкі картки без «Знести»; «Покращити» «Лабораторії» — лише після протоколу', () => {
+    view().select(0);
+    expect(q('#bv-card').classList.contains('wide')).toBe(true);
     expect(q('#bv-demolish')).toBeNull();
+    expect(q('#bv-upgrade')).toBeNull();
+    expect(q('#bv-open')).toBeNull();
+    party.research.completed.push('lab-extension');
+    party.base.build = { place: 7, kind: 'post', level: 1, ticksLeft: 5 };
+    view().select(0);
     expect(q('#bv-upgrade').disabled).toBe(true);
-    expect(q('#bv-card .btn-why').textContent).toBe('«Лабораторія» II — четвертий слот: спершу протокол «Розширення лабораторії»');
-    q('#bv-open').click();
-    expect(showPanel).toHaveBeenCalledWith('lab');
+    expect(q('#bv-card .btn-why').textContent).toBe('Уже йде будівництво «Оборонний пост» — одне за раз');
+    view().select(1);
+    expect(q('#bv-card').dataset.room).toBe('forge');
+    expect(q('#bv-demolish')).toBeNull();
+    view().select(4);
+    expect(q('#bv-card').classList.contains('wide')).toBe(false);
+    expect(q('#base-view').classList.contains('wide-open')).toBe(false);
   });
 
   it('док веде до «Перехоплювачів»; бій чи кінець гри — кнопки картки вимкнені', () => {

@@ -167,7 +167,7 @@ function tick(p: Party): void {
   if (fighterInBattle(p.intercept)) return; // п19.3: бій будь-якого перехоплювача
   if (assault(p)) return;
   const preset = p.campaign.preset;
-  advanceTime(p.geo, 1, sensorRadar(radarRange(p.research), p.base)); // п18.2; п25.2: «Сенсорна»
+  advanceTime(p.geo, 1, sensorRadar(radarRange(p.research), p.base)); // п18.2; п25.2: «Радарна»
   economyTick(p.econ, p.geo, preset);
   researchTick(p.research, p.econ, p.geo, preset);
   workshopTick(p.workshop, p.intercept, p.geo, p.base);

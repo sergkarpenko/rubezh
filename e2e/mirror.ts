@@ -96,7 +96,7 @@ export class CoreMirror {
       advanceTime(
         this.party.geo,
         1,
-        sensorRadar(radarRange(this.party.research, this.party.campaign.regions), this.party.base), // п25.2: «Сенсорна»
+        sensorRadar(radarRange(this.party.research, this.party.campaign.regions), this.party.base), // п25.2: «Радарна»
         hangarSensors(this.party.intercept, this.party.geo)
       );
       baseTick(this.party.base, this.party.research, this.party.roster, this.party.campaign.preset); // п25.2 (ADR-0208): як partyTick
