@@ -85,6 +85,9 @@ export interface Unit {
   // поспіль; retreat — відступ пораненим: 'on' — відступив і ховається, 'done' — більше не відступає.
   aiWait?: { turn: number; count: number };
   retreat?: 'on' | 'done';
+  // п26.4 (ADR-0216; ADR-0213 п. 15): засідник — до контакту (поки сторона ворогів не бачить бійця)
+  // тримає дозор на місці, а не йде патрулем; контакт знімає позначку назавжди.
+  ambush?: boolean;
 }
 
 // П11.4 (ADR-0058): витратники юніта в цьому бою. «По одній на місцію»:
@@ -122,7 +125,8 @@ export type GameEvent =
   | { type: 'overwatch'; unitId: string; armed: boolean }
   // П11.4 (ADR-0058): події нових бойових дій з витратниками
   | { type: 'heal'; unitId: string; targetId: string; healed: number }
-  | { type: 'grenade'; unitId: string; center: Vec2; hits: { unitId: string; damage: number }[] }
+  // п26.4 (ADR-0216): barrel — вибух бочки «Промзони» (unitId — хто його спричинив: стрілець чи кидач гранати)
+  | { type: 'grenade'; unitId: string; center: Vec2; hits: { unitId: string; damage: number }[]; barrel?: true }
   // П15.2 (ADR-0075): солдат евакуйований з зони висадки (одна подія на солдата)
   | { type: 'evac_unit'; unitId: string }
   // п16.3 (ADR-0147 п. 11): дії ролей. «Точний постріл» — мітка перед звичайною
@@ -136,7 +140,11 @@ export type GameEvent =
   | { type: 'stim'; unitId: string; bonus: number }
   | { type: 'shield'; unitId: string }
   // п23.5 (ADR-0196): якір Розриву покликав підкріплення — новий юніт поруч (у кінці ходу ворогів)
-  | { type: 'anchor_call'; anchorId: string; unitId: string; pos: Vec2 };
+  | { type: 'anchor_call'; anchorId: string; unitId: string; pos: Vec2 }
+  // п26.4 (ADR-0216): постріл по бочці (вибух — подія grenade з barrel); ⚑ підкріплення і поява з розриву
+  | { type: 'barrel_shot'; shooterId: string; pos: Vec2; mode: ShotMode; hit: boolean }
+  | { type: 'reinforce_warn'; cells: Vec2[] }
+  | { type: 'reinforce'; unitId: string; pos: Vec2 };
 
 // п23.5 (ADR-0196): правило якоря в бою — кожні `every` ходів ворогів, поки якір живий, поруч
 // з'являється юніт від `make` (не більше `max` за бій); клітинка — `rng` серед вільних сусідніх.
@@ -151,6 +159,20 @@ export interface AnchorRule {
   make: (k: number, pos: Vec2) => Unit; // k — номер покликаного від 0
 }
 
+// п26.4 (ADR-0216; ADR-0213 п. 14): підкріплення місії зонда — одна хвиля. Після `warnAfter`-го
+// завершеного ходу ворогів `pick` обирає клітинки розриву (⚑ і подія reinforce_warn), на початку
+// наступного ходу ворогів там з'являються `count` юнітів від `make` (клітинка зайнята — найближча вільна).
+// Генератор і фабрику готує mission.ts (окремий потік від сіду місії — бойовий RNG не зсувається).
+export interface ReinforceRule {
+  count: number;
+  warnAfter: number;
+  turns: number; // завершених ходів ворогів
+  cells?: Vec2[]; // клітинки розриву (обрано разом з ⚑)
+  done: boolean;
+  pick: (state: GameState, count: number) => Vec2[]; // порожньо — хвилі в цій місії немає
+  make: (k: number, pos: Vec2) => Unit;
+}
+
 export interface GameMap {
   width: number;
   height: number;
@@ -161,6 +183,14 @@ export interface GameMap {
   // п23.3 (ADR-0194): вода Порту — не проходиться, огляд, вогонь і гранату не закриває, укриття
   // не дає. Без поля — мапа як до п23.3.
   water?: ReadonlySet<string>;
+  // п26.4 (ADR-0216; ADR-0213 п. 16–18): особливості мапи району. barrels — бочки «Промзони» (ці клітинки є
+  // й у `low`: пів-укриття, не проходяться; вибух прибирає бочку з обох наборів); balconies — балкони
+  // «Шпилів» (+точність і +огляд тому, хто на них); vision — огляд на цій мапі («Нетрі», замість
+  // VISION_RANGE); lit — клітинки, які підсвічують ліхтарі (видно з відстані до VISION_RANGE). Без полів — як до п26.4.
+  barrels?: ReadonlySet<string>;
+  balconies?: ReadonlySet<string>;
+  vision?: number;
+  lit?: ReadonlySet<string>;
 } // "x,y"
 export interface GameState {
   map: GameMap;
@@ -189,6 +219,10 @@ export interface GameState {
   // п23.5 (ADR-0196): «Порятунок» — скільки цивільних треба евакуювати для перемоги (missionOutcome).
   rescue?: { need: number };
   anchor?: AnchorRule; // п23.5: «Якір Розриву» — перемога, коли якір знищено
+  reinforce?: ReinforceRule; // п26.4 (ADR-0216): підкріплення місії зонда
+  // п26.4 (ADR-0216; ADR-0213 п. 15): зона висадки місії зонда (кут за сідом) — патруль ворогів іде до неї;
+  // без поля — SQUAD_SPAWN, як досі (інциденти, штурм, Брама).
+  landing?: Vec2[];
 }
 
 export const MOVE_AP_PER_CELL = 1;
@@ -199,6 +233,9 @@ export const OVERWATCH_ACC_PENALTY = 0.7; // штраф точності реа�
 // Радіус огляду юніта (Чебишев). п17.3: тут, а не в map.ts, — його бере дозор
 // (`triggerOverwatch`); map.ts реекспортує ту саму константу.
 export const VISION_RANGE = 12;
+// п26.4 (ADR-0216; ADR-0213 п. 18, кандидати): балкон «Шпилів» — +огляд і +точність (додається до точності стрільця).
+export const BALCONY_VISION = 2;
+export const BALCONY_ACCURACY = 0.1;
 
 // П11.4 (ADR-0058): параметри нових бойових дій. Усі числа — КАНДИДАТИ,
 // тунінг probe-симуляціями П11.8 (патерн П10.4).
@@ -358,6 +395,25 @@ export function hasTerrainLine(state: GameState, from: Vec2, to: Vec2): boolean 
   return lineClear(state.map, from, to) || lineClear(state.map, to, from);
 }
 
+// п26.4 (ADR-0216; ADR-0213 п. 17–18): огляд юніта — `map.vision` («Нетрі») або VISION_RANGE, на балконі
+// «Шпилів» — +BALCONY_VISION. Клітинка в межах огляду: не далі за нього або підсвічена ліхтарем
+// (`map.lit`) не далі VISION_RANGE. Лінію огляду перевіряє викликач. Без особливостей мапи — d ≤ VISION_RANGE.
+export function viewRange(state: GameState, u: Unit): number {
+  const base = state.map.vision ?? VISION_RANGE;
+  return state.map.balconies?.has(key(u.pos)) ? base + BALCONY_VISION : base;
+}
+export function inViewRange(state: GameState, from: Vec2, range: number, c: Vec2): boolean {
+  const d = distance(from, c);
+  return d <= range || (d <= VISION_RANGE && state.map.lit?.has(key(c)) === true);
+}
+export function inView(state: GameState, u: Unit, c: Vec2): boolean {
+  return inViewRange(state, u.pos, viewRange(state, u), c);
+}
+// п26.4: бонус точності стрільця на балконі (0 — поза балконом; вираз шансу тоді як до п26.4).
+export function shotBonus(state: GameState, u: Unit): number {
+  return state.map.balconies?.has(key(u.pos)) ? BALCONY_ACCURACY : 0;
+}
+
 // п17.4 (ADR-0151, рішення власника «Б. За стороною»): хто з живих юнітів закриває огляд
 // і вогонь для сторони side. Свої — завжди (сторона їх знає). Чужі — лише ті, кого бачить
 // хоч один свій юніт за першим проходом: глядач v бачить клітинку c, якщо лінія v→c чи c→v
@@ -397,7 +453,7 @@ function sightOf(state: GameState, side: Side): { blockers: Set<string>; seen: U
 }
 
 function firstPassSees(state: GameState, v: Unit, c: Vec2, at: Map<string, Unit>, memo: Map<string, boolean>): boolean {
-  if (distance(v.pos, c) > VISION_RANGE) return false;
+  if (!inView(state, v, c)) return false; // п26.4: огляд мапи й балкона, ліхтарі
   const ck = key(c);
   const m = memo.get(ck);
   if (m !== undefined) return m;
@@ -490,9 +546,11 @@ function clampChance(p: number): number {
 // Точність солдата × режим пострілу (ADR-0004); п20.2: × множник укриття цілі, якщо його
 // передано (`shotCover`); без укриття — як до п20.2.
 // п22.6 (ADR-0188): evade — множник цілі «Тіні» (`Unit.evade`); без нього — вираз як до п22.6.
-export function calculateHitChance(attacker: Unit, mode: ShotMode, cover?: CoverLevel, evade?: number): number {
+// п26.4 (ADR-0216): bonus — бонус балкона (`shotBonus`) до точності стрільця; 0 — вираз як до п26.4.
+export function calculateHitChance(attacker: Unit, mode: ShotMode, cover?: CoverLevel, evade?: number, bonus = 0): number {
   const mod = attacker.weapon.modes[mode].accuracyMod;
-  const base = cover === undefined ? attacker.firingAccuracy * mod : attacker.firingAccuracy * mod * COVER_MULT[cover];
+  const acc = attacker.firingAccuracy + bonus;
+  const base = cover === undefined ? acc * mod : acc * mod * COVER_MULT[cover];
   return clampChance(evade === undefined ? base : base * evade);
 }
 
@@ -554,6 +612,7 @@ export function endTurn(state: GameState): void {
   const next: Side = state.activeSide === 'player' ? 'alien' : 'player';
   if (next === 'player') state.turn += 1;
   if (next === 'player' && state.anchor) anchorCall(state, state.anchor); // п23.5: кінець ходу ворогів
+  if (state.reinforce) reinforceStep(state, state.reinforce, next); // п26.4: ⚑ у кінці ходу ворогів, поява — на початку
   state.activeSide = next;
   // на початку свого ходу дозор скидається (AP зарезервовані минулого разу)
   for (const u of state.units)
@@ -590,6 +649,44 @@ function anchorCall(state: GameState, rule: AnchorRule): void {
   rule.called += 1;
   state.units.push(u);
   state.log.push({ type: 'anchor_call', anchorId: a.id, unitId: u.id, pos: { ...pos } });
+}
+
+// п26.4 (ADR-0216): хвиля підкріплення. Кінець `warnAfter`-го ходу ворогів — клітинки розриву (⚑);
+// початок наступного ходу ворогів — поява (AP нові юніти отримують разом зі своєю стороною в endTurn).
+function reinforceStep(state: GameState, rule: ReinforceRule, next: Side): void {
+  if (next === 'player') {
+    rule.turns += 1;
+    if (rule.turns !== rule.warnAfter || rule.cells !== undefined) return;
+    rule.cells = rule.pick(state, rule.count).map((c) => ({ ...c }));
+    if (rule.cells.length > 0) state.log.push({ type: 'reinforce_warn', cells: rule.cells.map((c) => ({ ...c })) });
+    return;
+  }
+  if (rule.done || rule.cells === undefined) return;
+  rule.done = true;
+  rule.cells.forEach((c, k) => {
+    const pos = nearestFree(state, c);
+    if (pos === null) return;
+    const u = rule.make(k, pos);
+    state.units.push(u);
+    state.log.push({ type: 'reinforce', unitId: u.id, pos: { ...pos } });
+  });
+}
+
+// Найближча до c (обхід у ширину, 4 напрямки) прохідна вільна клітинка; немає — null.
+function nearestFree(state: GameState, c: Vec2): Vec2 | null {
+  const seen = new Set<string>([key(c)]);
+  const queue: Vec2[] = [c];
+  while (queue.length > 0) {
+    const p = queue.shift() as Vec2;
+    if (isInside(state.map, p) && !isImpassable(state.map, p) && !unitAt(state, p)) return { ...p };
+    for (const [dx, dy] of NEIGHBORS8.filter(([a, b]) => a === 0 || b === 0)) {
+      const n = { x: p.x + dx, y: p.y + dy };
+      if (!isInside(state.map, n) || seen.has(key(n))) continue;
+      seen.add(key(n));
+      queue.push(n);
+    }
+  }
+  return null;
 }
 
 // Заступа: резервація AP за один хід до початку ходу ворога.
@@ -683,7 +780,7 @@ function fireReaction(state: GameState, shooter: Unit, target: Unit): void {
   const cover = shotCover(state, shooter, target);
   // п22.2: «Вартовий» стріляє з дозору без штрафу точності; решта — як досі
   const penalty = state.roles?.[shooter.id]?.spec === 'sentinel' ? 1 : OVERWATCH_ACC_PENALTY;
-  const base = shooter.firingAccuracy * profile.accuracyMod * penalty;
+  const base = (shooter.firingAccuracy + shotBonus(state, shooter)) * profile.accuracyMod * penalty; // п26.4: балкон
   const covered = cover === undefined ? base : base * COVER_MULT[cover];
   const chance = clampChance(target.evade === undefined ? covered : covered * target.evade); // п22.6: «Тінь»
   fireOnce(state, shooter, target, shooter.weapon.only?.[0] ?? 'snap', chance);
@@ -695,7 +792,7 @@ function fireReaction(state: GameState, shooter: Unit, target: Unit): void {
 export function sideSees(state: GameState, side: Side, pos: Vec2): boolean {
   if (seenEnemies(state, side).some((e) => e.pos.x === pos.x && e.pos.y === pos.y)) return true;
   return state.units.some(
-    (u) => u.alive && u.side === side && distance(u.pos, pos) <= VISION_RANGE && hasLineOfSight(state, u.pos, pos, side)
+    (u) => u.alive && u.side === side && inView(state, u, pos) && hasLineOfSight(state, u.pos, pos, side) // п26.4: огляд мапи
   );
 }
 
@@ -708,7 +805,7 @@ function triggerOverwatch(state: GameState, mover: Unit): void {
     const d = distance(w.pos, mover.pos);
     if (d > w.weapon.range) continue;
     if (!hasLineOfSight(state, w.pos, mover.pos, w.side)) continue;
-    if (d > VISION_RANGE && !sideSees(state, w.side, mover.pos)) continue;
+    if (!inView(state, w, mover.pos) && !sideSees(state, w.side, mover.pos)) continue; // п26.4: огляд мапи й балкона
     w.overwatch = false; // дозор «розряджається» одним пострілом
     fireReaction(state, w, mover);
     if (!mover.alive) return;
@@ -745,7 +842,7 @@ export function resolveAttack(state: GameState, shooterId: string, targetId: str
   assertCanFire(state, s, t, mode);
   const profile = s.weapon.modes[mode];
   s.ap -= profile.apCost;
-  const chance = calculateHitChance(s, mode, shotCover(state, s, t), t.evade);
+  const chance = calculateHitChance(s, mode, shotCover(state, s, t), t.evade, shotBonus(state, s));
   const pierce = useCharge(state, s, t);
   const result: AttackResult = { shots: [], targetDown: false };
   for (let i = 0; i < profile.shots; i++) {
@@ -875,9 +972,18 @@ export function throwGrenade(state: GameState, throwerId: string, center: Vec2):
   if (!isInside(state.map, center)) throw new Error('Епіцентр за межами мапи');
   if (distance(u.pos, center) > GRENADE_RANGE) throw new Error('Епіцентр поза дальністю кидка');
   if (!hasTerrainLine(state, u.pos, center)) throw new Error('Немає лінії кидка');
+  const { damage, affected } = blast(state, u, center, false);
+  u.ap -= GRENADE_AP_COST;
+  items.grenade = false; // витратник списується (по одній на місію, ADR-0058)
+  explodeChain(state, u, grenadeZone(center)); // п26.4: бочки в зоні вибухають після гранати
+  return { damage, affected: affected.map((t) => t.id) };
+}
+
+// Вибух у хресті навколо center (граната чи бочка): один кидок RNG на вибух — споживання rng не
+// залежить від зони (детермінізм); подія grenade (barrel — вибух бочки) — після смертей, як досі.
+function blast(state: GameState, u: Unit, center: Vec2, barrel: boolean): { damage: number; affected: Unit[] } {
   const zone = grenadeZone(center);
   const affected = state.units.filter((t) => t.alive && inCells(t.pos, zone));
-  // один кидок RNG на вибух — споживання rng не залежить від зони (детермінізм)
   const dmin = GRENADE_DAMAGE[0];
   const dmax = GRENADE_DAMAGE[1];
   const damage = dmin + Math.floor(state.rng() * (dmax - dmin + 1));
@@ -895,10 +1001,55 @@ export function throwGrenade(state: GameState, throwerId: string, center: Vec2):
     }
     hits.push({ unitId: t.id, damage: taken });
   }
-  u.ap -= GRENADE_AP_COST;
-  items.grenade = false; // витратник списується (по одній на місію, ADR-0058)
-  state.log.push({ type: 'grenade', unitId: u.id, center: { ...center }, hits });
-  return { damage, affected: affected.map((t) => t.id) };
+  state.log.push(
+    barrel
+      ? { type: 'grenade', unitId: u.id, center: { ...center }, hits, barrel: true }
+      : { type: 'grenade', unitId: u.id, center: { ...center }, hits }
+  );
+  return { damage, affected };
+}
+
+// --- п26.4 (ADR-0216; ADR-0213 п. 16): бочки «Промзони» ---
+
+export function isBarrel(map: GameMap, c: Vec2): boolean {
+  return map.barrels?.has(key(c)) === true;
+}
+
+// Вибух бочок у клітинках cells і ланцюг: бочка в хресті вибуху вибухає слідом (черга — порядок клітинок
+// хреста); кожен вибух — свій кидок шкоди. Бочка зникає з мапи (клітинка стає вільною). by — хто спричинив.
+function explodeChain(state: GameState, by: Unit, cells: Vec2[]): void {
+  const queue = cells.filter((c) => isBarrel(state.map, c));
+  while (queue.length > 0) {
+    const c = queue.shift() as Vec2;
+    if (!isBarrel(state.map, c)) continue;
+    const drop = (set: ReadonlySet<string> | undefined): Set<string> => new Set([...(set ?? [])].filter((x) => x !== key(c)));
+    state.map = { ...state.map, barrels: drop(state.map.barrels), low: drop(state.map.low) };
+    blast(state, by, c, true);
+    for (const n of grenadeZone(c)) if (isBarrel(state.map, n)) queue.push(n);
+  }
+}
+
+// Постріл по бочці (ADR-0213 п. 16): як постріл по юніту — режим, дальність, лінія вогню сторони, AP;
+// шанс — без укриття й ухилу (з бонусом балкона); серія — до першого влучання. Влучання — вибух.
+export function shootBarrel(state: GameState, shooterId: string, pos: Vec2, mode: ShotMode): { hit: boolean } {
+  const s = getUnit(state, shooterId);
+  requireActive(state, s);
+  if (s.civilian || s.anchor) throw new Error(s.civilian ? 'Цивільний не стріляє' : 'Якір не стріляє');
+  if (!isBarrel(state.map, pos)) throw new Error('Тут немає бочки');
+  if (!weaponHasMode(s.weapon, mode)) throw new Error('Зброя «' + s.weapon.name + '» не має режиму ' + MODE_NAMES[mode]);
+  if (distance(s.pos, pos) > s.weapon.range) throw new Error('Бочка поза дальністю зброї');
+  if (!hasLineOfSight(state, s.pos, pos, s.side)) throw new Error('Немає лінії вогню');
+  const profile = s.weapon.modes[mode];
+  if (s.ap < profile.apCost) throw new Error('Недостатньо очок дій для пострілу ' + MODE_NAMES[mode]);
+  s.ap -= profile.apCost;
+  const chance = calculateHitChance(s, mode, undefined, undefined, shotBonus(state, s));
+  let hit = false;
+  for (let i = 0; i < profile.shots && !hit; i++) {
+    hit = state.rng() < chance;
+    state.log.push({ type: 'barrel_shot', shooterId: s.id, pos: { ...pos }, mode, hit });
+  }
+  if (hit) explodeChain(state, s, [pos]);
+  return { hit };
 }
 
 // --- П15.2 (ADR-0075): евакуація з місії ---
@@ -1017,7 +1168,15 @@ export function preciseShot(state: GameState, shooterId: string, targetId: strin
   const mult = preciseMult(slot.spec);
   state.log.push({ type: 'precise_shot', shooterId: s.id, targetId: t.id });
   const pierce = useCharge(state, s, t);
-  const shot = fireOnce(state, s, t, 'aimed', calculateHitChance(s, 'aimed', shotCover(state, s, t), t.evade), mult, pierce);
+  const shot = fireOnce(
+    state,
+    s,
+    t,
+    'aimed',
+    calculateHitChance(s, 'aimed', shotCover(state, s, t), t.evade, shotBonus(state, s)),
+    mult,
+    pierce
+  );
   return { shots: [shot], targetDown: !t.alive };
 }
 

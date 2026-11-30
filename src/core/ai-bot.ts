@@ -398,7 +398,7 @@ export function botTurn(state: GameState, evac?: EvacPolicy, hold: HoldMode = fa
 // бази (state.homeZone) — до найближчого живого захисника, бійця чи турелі: база їм відома, а турель
 // «Оборонного поста» далеко від загону інакше лишала б бій без кінця.
 export function alienPatrol(state: GameState): Vec2[] {
-  if (!state.homeZone) return SQUAD_SPAWN;
+  if (!state.homeZone) return state.landing ?? SQUAD_SPAWN; // п26.4: місія зонда — кут висадки за сідом
   const defenders = state.units.filter((u) => u.alive && u.side === 'player').map((u) => u.pos);
   return defenders.length > 0 ? defenders : state.homeZone;
 }

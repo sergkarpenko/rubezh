@@ -8,6 +8,8 @@
 import {
   MOVE_AP_PER_CELL,
   hasLineOfSight,
+  inViewRange,
+  viewRange,
   seenEnemies,
   isImpassable,
   isInside,
@@ -139,13 +141,16 @@ export function reachableCells(state: GameState, start: Vec2, ap: number, seen?:
  * самі видимі, але ховають клітинки за собою. range — радіус Чебишова; квадрат дальності
  * обрізується межами мапи. ignore — як у `hasLineOfSight`.
  */
+// п26.4 (ADR-0216): клітинки, підсвічені ліхтарем (`map.lit`), видно й далі за range — до VISION_RANGE.
 export function computeVisibleCells(state: GameState, pos: Vec2, side: Side, range = VISION_RANGE, ignore?: Vec2): Set<string> {
   const visible = new Set<string>();
   visible.add(key(pos));
-  for (let dx = -range; dx <= range; dx++) {
-    for (let dy = -range; dy <= range; dy++) {
+  const r = state.map.lit ? Math.max(range, VISION_RANGE) : range;
+  for (let dx = -r; dx <= r; dx++) {
+    for (let dy = -r; dy <= r; dy++) {
       const cell = { x: pos.x + dx, y: pos.y + dy };
       if (!isInside(state.map, cell)) continue;
+      if (r !== range && !inViewRange(state, pos, range, cell)) continue;
       if (hasLineOfSight(state, pos, cell, side, ignore)) visible.add(key(cell));
     }
   }
@@ -161,7 +166,7 @@ export function sideVisibleCells(state: GameState, side: Side): Set<string> {
   const seen = new Set<string>();
   for (const u of state.units) {
     if (u.side !== side || !u.alive) continue;
-    for (const kk of computeVisibleCells(state, u.pos, side)) seen.add(kk);
+    for (const kk of computeVisibleCells(state, u.pos, side, viewRange(state, u))) seen.add(kk); // п26.4: огляд мапи й балкона
   }
   for (const e of seenEnemies(state, side)) seen.add(key(e.pos));
   return seen;

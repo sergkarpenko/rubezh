@@ -81,7 +81,7 @@ describe('п22.6: виводок місії зонда — за районом �
     const ref = mulberry32(seed);
     for (let i = 0; i < 5; i++) expect(m.state.rng()).toBe(ref());
     // п23.3 (ADR-0194): мапа місії — вид району посадки (Промзона), а не connectedMap
-    expect([...m.state.map.blocked].sort()).toEqual([...districtMap('east', seed).blocked].sort());
+    expect([...m.state.map.blocked].sort()).toEqual([...districtMap('east', seed, true).blocked].sort()); // п26.4: чотири чисті кути
     const kinds = aliensOf(m.state.units).map((u) => enemyKind(u));
     expect(kinds[0]).toBe('demon');
   });

@@ -15,10 +15,17 @@ import {
   createMission,
   districtMap,
   makeSoldier,
+  missionLanding,
   missionOutcome,
   missionSeed,
+  mirrorZone,
+  SPAWN_CELLS,
   type Mission,
 } from './mission';
+
+// п26.4 (ADR-0216): зона висадки місії зонда — кут за сідом місії (missionLanding), віддзеркалені клітинки.
+const landed = (geo: GeoState, id: string, cells: readonly { x: number; y: number }[]) =>
+  mirrorZone(cells, SQUAD_SPAWN[0], missionLanding(missionSeed(geo, id)).squad);
 
 // Т.14: генератор мап справжній, доки тест не підставить свій (gen.fake), — так
 // перевіряється перебір сідів бойовища: на 8 % перешкод справжній генератор
@@ -101,7 +108,11 @@ describe('mission: структура', () => {
     const squad = m.state.units.filter((u) => u.side === 'player');
     expect(squad.length).toBe(3);
     expect(squad.every((u) => u.ap === 10)).toBe(true);
-    expect(squad.map((u) => u.pos.x + ',' + u.pos.y).sort()).toEqual(SQUAD_SPAWN.map((p) => p.x + ',' + p.y).sort());
+    expect(squad.map((u) => u.pos.x + ',' + u.pos.y).sort()).toEqual(
+      landed(mkGeo('uA'), 'uA', SQUAD_SPAWN)
+        .map((p) => p.x + ',' + p.y)
+        .sort()
+    );
   });
 
   it('збирач: 3 прибульці з «Імпульсним різаком», точність .50/.45/.40', () => {
@@ -227,10 +238,7 @@ describe('mission: власний загін', () => {
     const sq = [makeSoldier('vet1', 'Марко'), makeSoldier('vet2', 'Дана')];
     const m = createMission(g, 'uC', { squad: sq });
     expect(m.state.units.filter((u) => u.side === 'player').length).toBe(2);
-    expect(sq.map((u) => u.pos)).toEqual([
-      { x: 2, y: 2 },
-      { x: 3, y: 2 },
-    ]);
+    expect(sq.map((u) => u.pos)).toEqual(landed(g, 'uC', SPAWN_CELLS.slice(0, 2)));
   });
 
   it('порожній, перевеликий або ворожий загін → помилка', () => {

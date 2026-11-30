@@ -36,14 +36,20 @@
 
 import {
   OVERWATCH_AP_COST,
-  VISION_RANGE,
+  calculateHitChance,
   coverOf,
   distance,
+  grenadeZone,
   hasLineOfSight,
+  inView,
   moveUnit,
   resolveAttack,
   setOverwatch,
+  shootBarrel,
+  shotBonus,
+  weaponHasMode,
   type GameState,
+  type ShotMode,
   type Unit,
   type Vec2,
 } from './combat';
@@ -80,6 +86,14 @@ export function aiStep(state: GameState, patrol?: Vec2[]): boolean {
   const enemies = visibleEnemies(state, 'alien');
   for (const u of state.units) {
     if (!u.alive || u.side !== 'alien' || u.ap <= 0 || u.anchor) continue; // п23.5: якір не діє
+    // п26.4 (ADR-0216; ADR-0213 п. 15): засідник до контакту тримає дозор на місці (гончак — стоїть)
+    if (u.ambush) {
+      if (enemies.length > 0) u.ambush = false;
+      else if (u.kind !== 'hound' && watchStep(state, u)) return true;
+      else continue;
+    }
+    // п26.4 (ADR-0213 п. 16): постріл по бочці, у хресті якої ≥ 2 видимих бійців і жодного свого
+    if (u.kind !== 'hound' && barrelStep(state, u, enemies)) return true;
     const acted =
       u.kind === 'hound'
         ? houndStep(state, u, enemies, patrol)
@@ -91,6 +105,41 @@ export function aiStep(state: GameState, patrol?: Vec2[]): boolean {
     if (acted) return true;
   }
   return false;
+}
+
+// п26.4 (ADR-0216; ADR-0213 п. 16): бочка «Промзони» в межах дальності, огляду й лінії вогню, у хресті вибуху якої
+// не менше BARREL_MIN_FOES видимих бійців і жодного свого живого юніта; режим — з найбільшим шансом серії
+// (1 − (1 − p)^постріли) серед доступних за AP; рівність — порядок snap, aimed, auto. Найкраща бочка — більше бійців.
+export const BARREL_MIN_FOES = 2;
+function barrelStep(state: GameState, u: Unit, enemies: Unit[]): boolean {
+  const barrels = state.map.barrels;
+  if (!barrels || barrels.size === 0 || enemies.length < BARREL_MIN_FOES) return false;
+  let best: { pos: Vec2; foes: number; mode: ShotMode } | null = null;
+  for (const b of barrels) {
+    const [x, y] = b.split(',').map(Number);
+    const pos = { x, y };
+    if (distance(u.pos, pos) > u.weapon.range || !inView(state, u, pos) || !hasLineOfSight(state, u.pos, pos, u.side)) continue;
+    const zone = grenadeZone(pos);
+    const inZone = (p: Vec2): boolean => zone.some((c) => c.x === p.x && c.y === p.y);
+    if (state.units.some((a) => a.alive && a.side === u.side && inZone(a.pos))) continue;
+    const foes = enemies.filter((e) => inZone(e.pos)).length;
+    if (foes < BARREL_MIN_FOES || (best !== null && foes <= best.foes)) continue;
+    let mode: ShotMode | null = null;
+    let p = -1;
+    for (const m of ['snap', 'aimed', 'auto'] as const) {
+      const prof = u.weapon.modes[m];
+      if (!weaponHasMode(u.weapon, m) || u.ap < prof.apCost) continue;
+      const pm = 1 - Math.pow(1 - calculateHitChance(u, m, undefined, undefined, shotBonus(state, u)), prof.shots);
+      if (pm > p) {
+        p = pm;
+        mode = m;
+      }
+    }
+    if (mode !== null) best = { pos, foes, mode };
+  }
+  if (best === null) return false;
+  shootBarrel(state, u.id, best.pos, best.mode);
+  return true;
 }
 
 // Нікого не видно: патруль до зони висадки (якщо задано), потім дозор (watch).
@@ -246,8 +295,7 @@ function retreatStep(state: GameState, u: Unit, enemies: Unit[]): boolean | null
       return true;
     }
   }
-  const seen = (p: Vec2): boolean =>
-    enemies.some((e) => distance(e.pos, p) <= VISION_RANGE && hasLineOfSight(state, e.pos, p, e.side, u.pos));
+  const seen = (p: Vec2): boolean => enemies.some((e) => inView(state, e, p) && hasLineOfSight(state, e.pos, p, e.side, u.pos)); // п26.4: огляд мапи
   const hide = (): boolean => (u.kind === 'hound' ? false : watchStep(state, u));
   if (u.retreat === 'on') {
     if (movedThisTurn(state, u)) return hide(); // хід відступу в ліміт очікування не рахується

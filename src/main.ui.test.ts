@@ -28,6 +28,14 @@ import { GRENADE_DAMAGE, HEAL_AMOUNT, HIT_CHANCE_CAP } from './core/combat';
 import { GUN_MODULE_DAMAGE } from './core/intercept';
 import type { AnimEngine } from './core/render-core';
 
+// п26.4 (ADR-0216): флоу сторінки — на класичних кутах висадки (2, 2) → (17, 2) без засідки: тести перевіряють
+// елементи сторінки на клітинках зони висадки; висадку за сідом перевіряють тести ядра (landing.test.ts,
+// mission-situations.test.ts) і сценарії e2e (справжня сторінка).
+vi.mock('./core/landing', async (orig) => {
+  const m = await orig<typeof import('./core/landing')>();
+  return { ...m, missionLanding: () => ({ squad: { x: 2, y: 2 }, enemy: { x: 17, y: 2 }, ambush: false }) };
+});
+
 // Т.218: складність у «Новій партії» — радіогрупа карток (обрана / вибрати)
 function presetOf(): string | undefined {
   return document.querySelector<HTMLInputElement>('input[name="new-game-preset"]:checked')?.value;
@@ -1212,9 +1220,10 @@ describeScenario('П6.14: UX прицілювання — обведення ц�
   const frame = (x: number, y: number): string => 'strokeRect(' + (x * 48 + 2) + ',' + (y * 48 + 2) + ',44,44)';
 
   // п23.3 (ADR-0194): мапа місії — вид району посадки; у сіді 42 перша місія — «Шпилі» з колоною (6, 2) на лінії
-  // (4, 2) → (16, 2), тож сід 33 («Нетрі»: лінія чиста, демон (16, 2) без укриття)
-  step('підготовка: нова партія (сід 33) → місія → солдат (3,2) крокує на (4,2) — 1 AP', () => {
-    startParty('33');
+  // (4, 2) → (16, 2), тож сід 33 («Нетрі»: лінія чиста, демон (16, 2) без укриття); п26.4 (ADR-0216): у «Нетрях»
+  // огляд 8 — демон (16, 2) за 12 клітинок у темряві, тож сід 8 («Шпилі»: скан ядром — лінія чиста, без укриття й балконів)
+  step('підготовка: нова партія (сід 8) → місія → солдат (3,2) крокує на (4,2) — 1 AP', () => {
+    startParty('8');
     let found = false;
     for (let i = 0; i < 1500 && !found; i++) {
       btn('btn-tick').click();
@@ -3996,8 +4005,9 @@ describeScenario('п24.3: масштаб поля пальцем', (step) => {
     $('battle').dispatchEvent(new MouseEvent('click', { clientX: cx, clientY: cy }));
   };
 
-  step('підготовка: сід 33, бій; без масштабу «Усе поле» сховано, канва без класу zoomed', () => {
-    startParty('33');
+  // п26.4 (ADR-0216): сід 8, як у П6.14 (у «Нетрях» сіду 33 демон (16, 2) у темряві)
+  step('підготовка: сід 8, бій; без масштабу «Усе поле» сховано, канва без класу zoomed', () => {
+    startParty('8');
     for (let i = 0; i < 1500 && document.querySelector('button.mission') === null; i++) btn('btn-tick').click();
     (document.querySelector('button.mission') as HTMLButtonElement).click();
     deploy();

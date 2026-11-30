@@ -1989,17 +1989,17 @@ test('Т.71: евакуація — плитка, клавіша V і вікно
   await mission.click();
   await page.locator('#btn-deploy').click(); // п20.4 (ADR-0168): вікно спорядження — «Висадити загін»
   await expect(page.locator('#battle-panel')).toBeVisible();
-  const box = (await page.locator('#battle').boundingBox())!;
-  const k = box.width / (MISSION_MAP_W * 48);
-  const tap = (x: number, y: number): Promise<void> => page.mouse.click(box.x + (x * 48 + 24) * k, box.y + (y * 48 + 24) * k);
+  // п26.4 (ADR-0216): кут висадки — за сідом місії, тож бійця обирає картка смуги загону (клік = тап по бійцю, ADR-0119),
+  // а не клітинка (2, 2); на старті всі троє — на синіх клітинках висадки
+  const card = (i: number): Promise<void> => page.locator('#bsquad .sq-card').nth(i).click();
   const info = page.locator('#binfo');
-  await tap(2, 2);
+  await card(0);
   await page.locator('#btn-evac').click();
   await expect(info).toHaveText(/^Евакуйовано: .+\. На полі лишилось оперативників: 2\.$/);
-  await tap(3, 2);
+  await card(1);
   await page.keyboard.press('v');
   await expect(info).toHaveText(/^Евакуйовано: .+\. На полі лишилось оперативників: 1\.$/);
-  await tap(2, 3);
+  await card(2);
   await page.keyboard.press('v');
   await expect(page.locator('#evac-confirm')).toBeVisible();
   await expect(page.locator('#btn-evac-no')).toBeFocused();
@@ -2109,6 +2109,7 @@ test('п16.4: вікно ролі після сейву v1, ростер, кар
 // подіями в одному page.evaluate з тапом ходу: rAF між ними не встигає, анімація гарантовано триває.
 test('Т.121: тап по порожній клітинці під час анімації ходу — ні підказки, ні ходу', async ({ page }) => {
   const errors = watchErrors(page);
+  const mirror = new CoreMirror(SEED, PRESET); // п26.4 (ADR-0216): кут висадки — за сідом місії, клітинки — з дзеркала
   await page.goto('./');
   const helpClose = page.locator('#btn-help-close');
   if (await helpClose.isVisible()) await helpClose.click();
@@ -2118,9 +2119,12 @@ test('Т.121: тап по порожній клітинці під час ані
   await page.locator(`input[name="new-game-preset"][value="${PRESET}"]`).check(); // Т.218: картки складності
   await page.locator('#btn-new-game-start').click();
   await page.locator('#status-tab-base').click();
-  const mission = page.locator('#probes button.mission').first();
-  for (let i = 0; i < MAX_TICKS_TO_MISSION && !(await mission.isVisible()); i++) await page.locator('#btn-tick').click();
-  await mission.click();
+  for (let i = 0; i < MAX_TICKS_TO_MISSION && mirror.targets().length === 0; i++) {
+    await page.locator('#btn-tick').click();
+    mirror.tick();
+  }
+  mirror.launch(mirror.targets()[0]!.id);
+  await page.locator('#probes button.mission').first().click();
   await page.locator('#btn-deploy').click(); // п20.4 (ADR-0168): вікно спорядження — «Висадити загін»
   await expect(page.locator('#battle-panel')).toBeVisible();
   const info = page.locator('#binfo');
@@ -2138,21 +2142,27 @@ test('Т.121: тап по порожній клітинці під час ані
       }
       return out;
     }, cells);
-  // п23.3 (ADR-0194): мапа першої місії сіду 42 — вид «Шпилі», колона (6, 2) і лава (6, 5) — хід на (5, 1), тап — (5, 4)
-  await taps([[2, 2]]); // вибір
-  await taps([[5, 1]]); // прев'ю ходу на 4 клітинки (≈ 0,36 с анімації)
+  // п23.3 (ADR-0194): мапа першої місії сіду 42 — вид «Шпилі»; п26.4 (ADR-0216): кут висадки за сідом — клітинки з дзеркала:
+  // хід — найближча вільна клітинка (до 4 AP), тап під час анімації — вільна клітинка ходу від нової позиції
+  const [soldier] = mirror.squad();
+  const go = mirror.moveOption(soldier!, 4);
+  const cell = (c: { x: number; y: number }): [number, number] => [c.x, c.y];
+  await taps([cell(soldier!.pos)]); // вибір
+  await taps([cell(go.cell)]); // прев'ю ходу
+  mirror.move(soldier!, go);
+  const next = cell(mirror.moveOption(soldier!).cell);
   const t = await taps([
-    [5, 1], // хід
-    [5, 4], // тап під час анімації
-    [5, 4], // другий тап — був би хід наосліп
+    cell(go.cell), // хід
+    next, // тап під час анімації
+    next, // другий тап — був би хід наосліп
   ]);
   expect(t[0], 'хід').toMatch(/: рух\. AP \d+\/\d+\.$/);
   expect(t[1], 'тап під час анімації підказки не пише').toBe(t[0]);
   expect(t[2], 'другий тап під час анімації не ходить').toBe(t[0]);
   // після анімації — тап-тап як завжди: перший тап — прев'ю, другий — хід
-  await expect.poll(async () => (await taps([[5, 4]]))[0], { timeout: 5000 }).toMatch(/^Шлях: \d+ AP — повторний тап/);
+  await expect.poll(async () => (await taps([next]))[0], { timeout: 5000 }).toMatch(/^Шлях: \d+ AP — повторний тап/);
   const ap = Number(/AP (\d+)\//.exec(t[0])![1]);
-  const moved = (await taps([[5, 4]]))[0];
+  const moved = (await taps([next]))[0];
   expect(moved).toMatch(/: рух\. AP \d+\/\d+\.$/);
   expect(Number(/AP (\d+)\//.exec(moved)![1]), 'хід після анімації витрачає AP').toBeLessThan(ap);
   await expect(info).toHaveText(moved);
@@ -2665,9 +2675,13 @@ test.describe('п24.3: масштаб поля пальцем — 390 × 844', (
 
     await expect(fit, 'без масштабу «Усе поле» сховано').toBeHidden();
     const [soldier, other] = mirror.squad();
-    // щипок у куті зони висадки (клітинка (0, 0)): пальці ±10 px → ±40 px (×4 → межа ×2,5); точка світу під пальцями
-    // лишається на місці, тож загін і клітинки ходу — у видимій частині (вид ≈ клітинки 0–7)
-    const c0 = await point({ x: 0, y: 0 });
+    // щипок у куті зони висадки (п26.4, ADR-0216: кут — за сідом місії; клітинка біля кута мапи, найближчого до бійця, —
+    // (0, 0) чи на клітинку всередину від правого / нижнього краю, щоб пальці стартували на канві): пальці ±10 px → ±40 px
+    // (×4 → межа ×2,5); точка світу під пальцями лишається на місці, тож загін і клітинки ходу — у видимій частині (≈ 8 клітинок)
+    const c0 = await point({
+      x: soldier!.pos.x < MISSION_MAP_W / 2 ? 0 : MISSION_MAP_W - 2,
+      y: soldier!.pos.y < MISSION_MAP_H / 2 ? 0 : MISSION_MAP_H - 2,
+    });
     await cdp.send('Input.dispatchTouchEvent', {
       type: 'touchStart',
       touchPoints: touches([
@@ -2708,12 +2722,15 @@ test.describe('п24.3: масштаб поля пальцем — 390 × 844', (
     // перетягування одним пальцем: поле йде за пальцем
     const s0 = await point(soldier!.pos);
     const infoBefore = await info.textContent();
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: touches([{ x: 300, y: box.y + 150 }]) });
-    for (let x = 280; x >= 100; x -= 20)
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: touches([{ x, y: box.y + 150 }]) });
+    // п26.4: вид біля правого краю мапи (кут висадки праворуч) — тягнемо праворуч, інакше — ліворуч (за край вид не йде)
+    const dir = soldier!.pos.x < MISSION_MAP_W / 2 ? -1 : 1;
+    const x0 = dir < 0 ? 300 : 100;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: touches([{ x: x0, y: box.y + 150 }]) });
+    for (let i = 1; i <= 10; i++)
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: touches([{ x: x0 + dir * 20 * i, y: box.y + 150 }]) });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     const s1 = await point(soldier!.pos);
-    expect(s1.x, 'перетягування ліворуч зсуває поле ліворуч').toBeLessThan(s0.x - 100);
+    expect(dir * (s1.x - s0.x), 'перетягування зсуває поле за пальцем').toBeGreaterThan(100);
     await expect(unit, 'перетягування — не тап').toHaveAttribute('aria-label', unitLine(soldier!));
     await expect(info, 'перетягування — не тап (без прев\u2019ю й підказки)').toHaveText(infoBefore ?? '');
 

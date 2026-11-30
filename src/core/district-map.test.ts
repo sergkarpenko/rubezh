@@ -233,7 +233,7 @@ describe('п23.3: createMission бере вид району посадки', ()
     ]) {
       const g = geoWith(pos);
       const m = createMission(g, 'u1');
-      const ref = districtMap(regionOf(pos), missionSeed(g, 'u1'));
+      const ref = districtMap(regionOf(pos), missionSeed(g, 'u1'), true); // п26.4: мапа місії зонда — чотири чисті кути
       seen.add(regionOf(pos));
       expect([...m.state.map.blocked]).toEqual([...ref.blocked]);
       expect([...(m.state.map.low ?? [])]).toEqual([...(ref.low ?? [])]);

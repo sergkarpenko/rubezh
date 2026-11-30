@@ -80,7 +80,9 @@ describe('bot: авто-бій', () => {
       ['uD', 'збирач', 21],
       ['uE', 'розвідник', 28],
     ] as const) {
-      const r = autoBattle(mkMission(id, kind as 'розвідник' | 'збирач', ticks).state);
+      // п26.4 (ADR-0216): з висадкою за сідом бот без розвідки може розминутись із ворогом (uC — тупик 204 (а),
+      // розвідка бота партії — п26.6), тож авто-бій — з розвідкою, як «Авто» (ADR-0215)
+      const r = autoBattle(mkMission(id, kind as 'розвідник' | 'збирач', ticks).state, 240, undefined, false, true);
       expect(['перемога', 'поразка']).toContain(r.outcome);
       expect(r.halfTurns).toBeGreaterThan(0);
       expect(r.halfTurns).toBeLessThan(240);
@@ -488,7 +490,8 @@ describe('Т.142: ходи, ліміти і запобіжники циклів'
     let actions = 0;
     let halfTurns = 0;
     while (missionOutcome(instant.state) === 'триває' && halfTurns < 240) {
-      actions += instant.state.activeSide === 'player' ? botTurn(instant.state) : aliensTurn(instant.state);
+      // п26.4: DemoSteps — з розвідкою (scout, ADR-0215), тож і botTurn — з нею (з висадкою за сідом бої розходяться)
+      actions += instant.state.activeSide === 'player' ? botTurn(instant.state, undefined, false, true) : aliensTurn(instant.state);
       halfTurns++;
     }
     const drv = new DemoSteps(240);
