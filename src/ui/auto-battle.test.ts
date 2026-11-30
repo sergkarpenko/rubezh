@@ -462,3 +462,56 @@ describe('Т.116: onAlienTurn — плашка і підсумок ходу де
     d.stop();
   });
 });
+
+// п26.3 (ADR-0215; рішення власника «Лише на бій (Рекомендовано)»): плитка «Позиція» — режим «Авто» на бій.
+describe('п26.3: «Позиція» — режим «Авто» на бій', () => {
+  const homeMission = (): Mission =>
+    fakeMission(
+      createGame({
+        map: emptyMap,
+        units: [makeUnit({ id: 'p1', side: 'player', pos: { x: 2, y: 17 } }), makeUnit({ id: 'a1', side: 'alien', pos: { x: 2, y: 2 } })],
+        homeZone: [{ x: 2, y: 17 }],
+      })
+    );
+
+  it('типовий стан: місія — вимкнено, штурм бази (homeZone) — увімкнено; без місії — вимкнено', () => {
+    expect(new AutoBattleDriver(makeDeps(ongoingMission())).positionOn()).toBe(false);
+    expect(new AutoBattleDriver(makeDeps(homeMission())).positionOn()).toBe(true);
+    expect(new AutoBattleDriver(makeDeps(null)).positionOn()).toBe(false);
+  });
+
+  it('увімкнено в місії — «Авто» стає в дозор на місці замість ходу до зони ворогів', () => {
+    const on = ongoingMission();
+    const d = new AutoBattleDriver(makeDeps(on));
+    d.togglePosition();
+    expect(d.positionOn()).toBe(true);
+    d.start();
+    expect(on.state.log.some((e) => e.type === 'move')).toBe(false);
+    expect(on.state.log.some((e) => e.type === 'overwatch')).toBe(true);
+    const off = ongoingMission();
+    new AutoBattleDriver(makeDeps(off)).start();
+    expect(off.state.log.some((e) => e.type === 'move')).toBe(true);
+  });
+
+  it('перемикач посеред авто-бою діє з наступної дії; новий бій — знову типовий стан', () => {
+    let m: Mission = homeMission();
+    const d = new AutoBattleDriver(makeDeps(null, { getMission: () => m }));
+    d.start(); // штурм: «Позиція» зі старту — дозор
+    expect(m.state.log.some((e) => e.type === 'overwatch')).toBe(true);
+    d.togglePosition(); // вимкнено посеред бою — режим драйвера, що вже крокує, теж
+    expect(d.positionOn()).toBe(false);
+    expect((d as unknown as { steps: { hold: unknown } }).steps.hold).toBe(false);
+    d.togglePosition();
+    expect((d as unknown as { steps: { hold: unknown } }).steps.hold).toBe('cover');
+    d.stop();
+    m = homeMission(); // наступний бій — вибір попереднього не переноситься
+    expect(d.positionOn()).toBe(true);
+  });
+
+  it('бій із результатом — перемикач no-op', () => {
+    const m = ongoingMission();
+    const d = new AutoBattleDriver(makeDeps(m, { battleFinished: () => true }));
+    d.togglePosition();
+    expect(d.positionOn()).toBe(false);
+  });
+});

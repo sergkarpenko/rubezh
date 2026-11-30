@@ -142,6 +142,7 @@ export interface BattleDeps {
   hasRaf(): boolean; // rAF нема у тестовому середовищі — анімації не ставляться в чергу
   stopAuto(): void; // П13.3 (ADR-0067): закриття бою зупиняє авто-бій
   autoBusy(): boolean; // П13.3: стан драйвера авто-бою — підпис плитки «Авто»/«Стоп»
+  positionOn?(): boolean; // п26.3 (ADR-0215): плитка «Позиція» увімкнена в цьому бою — підсвітка
   cancelGeoAnim(): void; // П6.9: геосцену сховано — пульс радара скидаємо
   ambient: BattleAmbient; // П14.8: ефекти поверх кадру (без впливу на клік-математику)
   afterRender?(): void; // п24.5 (ADR-0204): після кадру бою — правила карток навчання (src/ui/tutorial.ts)
@@ -799,6 +800,14 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const abCap = ab.querySelector<HTMLElement>('.tb-cap');
     if (abCap !== null) abCap.textContent = abBusy ? 'Стоп' : 'Авто';
     ab.classList.toggle('armed', abBusy);
+    // п26.3 (ADR-0215): «Позиція» — перемикач режиму «Авто» на бій; доступна весь бій без результату, як «Авто»
+    const pos = document.getElementById('btn-position') as HTMLButtonElement | null;
+    if (pos !== null) {
+      const on = deps.positionOn?.() === true;
+      pos.disabled = ui.battleResult !== null;
+      pos.classList.toggle('armed', on);
+      pos.setAttribute('aria-pressed', String(on));
+    }
     // П6.14: кнопки режимів без достатку AP — приглушені (disabled) з причиною
     // «не вистачає AP» у підказці; підказка з index.html зберігається (dataset).
     for (const m of ['snap', 'aimed', 'auto'] as ShotMode[]) {

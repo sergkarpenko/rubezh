@@ -370,6 +370,7 @@ const battle = createBattleUI(ui, {
   hasRaf: () => hasRaf,
   stopAuto: () => autoBattle.stop(),
   autoBusy: () => autoBattle.busy, // П13.3: підпис плитки «Авто»/«Стоп»
+  positionOn: () => autoBattle.positionOn(), // п26.3 (ADR-0215): підсвітка плитки «Позиція»
   cancelGeoAnim: () => geoAnim.cancel(),
   ambient, // П14.8: ефекти поверх кадру (гейти — в ambient-модулі)
   afterRender: () => tutorialObserve(), // п24.5 (ADR-0204): картки навчання бою — після кадру
@@ -378,9 +379,16 @@ const battle = createBattleUI(ui, {
 // пR.2 (ADR-0037): ввід тактичного бою (клік/hover/клавіші, зведення режимів,
 // дозор, кінець ходу) — модуль src/ui/input.ts; тут — лише зв'язування зі
 // станом бою (ui), діями бою (battle) і драйвером авто-бою (П13.3).
+// п26.3 (ADR-0215): плитка «Позиція» і клавіша P — режим «Авто» на цей бій; кадр оновлює підсвітку.
+function togglePosition(): void {
+  autoBattle.togglePosition();
+  battle.renderBattle();
+}
+
 const input = createInput(ui, battle, {
   renderAll,
   autoBusy: () => autoBattle.busy,
+  togglePosition, // п26.3 (ADR-0215): клавіша P — як плитка «Позиція»
   confirmLastEvac,
   overlayOpen, // Т.73: замість evacConfirmOpen (Т.71) — клавіші бою не діють під будь-яким вікном
 });
@@ -1020,6 +1028,8 @@ if (typeof document !== 'undefined') {
     onAction: (id) => {
       if (overlayOpen()) return; // Т.73: під відкритим вікном плитки тулбара не діють (було evac-confirm у Т.71)
       // Т.33: дія гравця прибирає підсумок ходу демонів; «Авто» — і плашку; Т.116: «Стоп» підсумок лишає (до першої дії)
+      // п26.3 (ADR-0215): «Позиція» — лише перемикач режиму: плашку й підсумок ходу демонів не чіпає (аудит PR #583)
+      if (id === 'position') return togglePosition();
       if (id !== 'auto-battle') battle.dismissTurnPlate();
       else if (!autoBattle.busy) battle.dismissTurnPlate(true);
       if (id === 'snap' || id === 'aimed' || id === 'auto') input.armFire(id);

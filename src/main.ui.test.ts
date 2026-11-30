@@ -568,6 +568,24 @@ describeScenario('UI-флоу прев’ю: геосцена → місія →
     expect($('bturn').className).toBe('hidden');
   });
 
+  step('п26.3 (ADR-0215): «Позиція» — плитка і клавіша P перемикають режим «Авто» цього бою; Ctrl+P і утримана P — ні', () => {
+    const pos = btn('btn-position');
+    const key = (init: KeyboardEventInit): void =>
+      void document.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', code: 'KeyP', bubbles: true, ...init }));
+    expect(pos.disabled).toBe(false);
+    expect(pos.classList.contains('armed')).toBe(false); // місія — вимкнено зі старту
+    expect(pos.getAttribute('aria-pressed')).toBe('false');
+    expect(pos.querySelector('.tb-key')?.textContent).toBe('P');
+    pos.click();
+    expect(pos.classList.contains('armed')).toBe(true);
+    expect(pos.getAttribute('aria-pressed')).toBe('true');
+    key({ ctrlKey: true }); // друк сторінки — не перемикач
+    key({ repeat: true });
+    expect(pos.classList.contains('armed')).toBe(true);
+    key({});
+    expect(pos.classList.contains('armed')).toBe(false); // далі бій — як досі, без «Позиції»
+  });
+
   step('П13.3 (ADR-0067): флоу «Авто → Стоп → ручна дія → Авто» — бій доведено до результату (критерій 1)', async () => {
     const cap = (): string => (document.querySelector('#btn-auto-battle .tb-cap') as HTMLElement | null)?.textContent ?? '';
     const cv = $('battle') as HTMLCanvasElement;

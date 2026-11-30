@@ -359,6 +359,27 @@ describe('input: обробники вводу бою (тап-тап, зведе
     b.remove();
   });
 
+  it('п26.3 (ADR-0215, аудит PR #583): P перемикає «Позицію» і підсумок ходу демонів не прибирає; Ctrl+P і автоповтор — ні', () => {
+    const f = makeFixture();
+    launchMission(f);
+    const dismiss = vi.fn();
+    f.battle.dismissTurnPlate = dismiss;
+    const toggle = vi.fn();
+    const input = createInput(f.ui, f.battle, {
+      renderAll: vi.fn(),
+      autoBusy: () => false,
+      togglePosition: toggle,
+      confirmLastEvac: vi.fn(),
+      overlayOpen: () => false,
+    });
+    const key = (mod: Partial<KeyboardEvent> = {}): void => input.onKeyDown({ key: 'p', code: 'KeyP', ...mod } as unknown as KeyboardEvent);
+    key();
+    key({ ctrlKey: true });
+    key({ repeat: true });
+    expect(toggle).toHaveBeenCalledTimes(1);
+    expect(dismiss).not.toHaveBeenCalled();
+  });
+
   it('гарячі клавіші ігноруються у полях вводу (сід)', () => {
     const f = makeFixture();
     launchMission(f);

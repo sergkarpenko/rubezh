@@ -78,6 +78,7 @@ export function sameCell(a: Vec2 | null, b: Vec2 | null): boolean {
 export interface InputDeps {
   renderAll(): void;
   autoBusy(): boolean; // П13.3 (ADR-0067): триває авто-бій — керування заблоковано
+  togglePosition?(): void; // п26.3 (ADR-0215): клавіша P — плитка «Позиція» (і під час авто-бою)
   // Т.71: вікно підтвердження евакуації останнього оперативника; yes — після «Евакуювати»
   confirmLastEvac(name: string, yes: () => void): void;
   overlayOpen(): boolean; // Т.73: будь-яке вікно поверх гри — клавіші бою не діють (було evacConfirmOpen у Т.71)
@@ -927,6 +928,12 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
         return;
       }
+    }
+    // п26.3 (ADR-0215; рішення власника «P»): P — перемикач «Позиції», як плитка: підсумок ходу демонів не прибирає
+    // (аудит PR #583); утримана P і Ctrl/Alt/Meta+P (друк) плитку не перемикають (урок Т.117)
+    if (ev.code === 'KeyP') {
+      if (!ev.repeat && !ev.ctrlKey && !ev.altKey && !ev.metaKey && ui.mission) deps.togglePosition?.();
+      return;
     }
     // Т.33: клавіша дії прибирає підсумок ходу демонів; Т.116: під час авто-бою — ні (підсумок до наступного ходу демонів)
     if (!deps.autoBusy()) battle.dismissTurnPlate();

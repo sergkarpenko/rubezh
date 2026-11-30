@@ -2501,7 +2501,8 @@
         #layout.in-battle #battle-stage {
           grid-column: 1;
           grid-row: 1 / -1;
-          /* Т.118: мінімум — висота плиток дій у два стовпчики (5 × 58 + 4 × 6); нижче вікно прокручує фокусну зону */
+          /* Т.118: мінімум — два стовпчики плиток дій (до п26.3 — 5 × 58 + 4 × 6 = 314 px; з п26.3 — 6 рядів щільних,
+             6 × 48 + 5 × 3 = 303 px, ADR-0215 п. 9); нижче вікно прокручує фокусну зону */
           min-height: 314px;
           container: bstage / size;
           justify-content: center;
@@ -2510,13 +2511,14 @@
           flex: none;
           width: min(100cqw - 74px, 100cqh, 960px);
         }
-        /* Т.118 (кандидат 19, варіант А власника): поле нижче за висоту стовпчика плиток
-           (Т.118: 9 × 58 + 8 × 6 = 570 px, межа була 554 px; з п16.4 — 556 px, див. вище) —
-           плитки у два стовпчики (64 + 6 + 64 = 134 px), поле вписується у висоту без прокрутки */
-        /* п16.4 (ADR-0147): + плитка «Роль» — стовпчик 10 × 58 + 9 × 6 = 634 px. На висотах 556–633 px
-           (iPad 1024 × 768 — 558 px) — компактніші плитки одним стовпчиком: іконка 30 px, проміжок 4 px
-           (10 × 52 + 9 × 4 = 556 px), поле без змін; нижче 556 px — два стовпчики, як з Т.118 */
-        @container bstage (min-height: 556px) and (max-height: 633px) {
+        /* Історія: Т.118 — два стовпчики, коли поле нижче за стовпчик; п16.4 (ADR-0147) — компактні плитки
+           (іконка 30 px, проміжок 4) на 10 плиток; п26.3 — щаблі нижче на 11 / 12 плиток */
+        /* п26.3 (ADR-0215): + плитка «Позиція» — 11 плиток (зі «Стимулом» 12). Щаблі за висотою контейнера:
+           звичайні (58 px, проміжок 6) — 11 × 58 + 10 × 6 = 698 px; компактні (іконка 30, 52 px, проміжок 4) —
+           612 px; щільні (іконка 24, плитка 48 px — min-height, проміжок 3) — 558 px; нижче — два стовпчики
+           (6 рядів: 6 × 58 + 5 × 6 = 378 px), а нижче 378 px — два стовпчики щільних (6 × 48 + 5 × 3 = 303 px).
+           Зі «Стимулом» (проміжок 3): 729 / 657 / 609 px; два стовпчики — ті самі 6 рядів. */
+        @container bstage (max-height: 697px) {
           #btoolbar {
             gap: 4px;
           }
@@ -2525,15 +2527,69 @@
             padding: 4px 5px 0;
           }
         }
-        @container bstage (max-height: 555px) {
+        @container bstage (max-height: 728px) {
+          #btoolbar:has(#btn-stim:not([hidden])) button svg.tb-icon {
+            height: 30px;
+            padding: 4px 5px 0;
+          }
+        }
+        @container bstage (max-height: 611px) {
+          #btoolbar {
+            gap: 3px;
+          }
+          #btoolbar button svg.tb-icon {
+            height: 24px;
+            padding: 2px 4px 0;
+          }
+        }
+        @container bstage (max-height: 656px) {
+          #btoolbar:has(#btn-stim:not([hidden])) button svg.tb-icon {
+            height: 24px;
+            padding: 2px 4px 0;
+          }
+        }
+        /* Т.118 (кандидат 19, варіант А власника): поле нижче за стовпчик плиток — плитки у два стовпчики
+           (64 + 6 + 64 = 134 px), поле вписується у висоту без прокрутки */
+        @container bstage (max-height: 557px) {
           #btoolbar {
             display: grid;
             grid-template-columns: repeat(2, 64px);
             align-content: start;
+            gap: 6px;
+          }
+          #btoolbar button svg.tb-icon {
+            height: 36px;
+            padding: 7px 4px 0;
           }
           #layout.in-battle #battle {
             /* специфічність як у правилі −74px вище, інакше воно виграє (аудит PR #433) */
             width: min(100cqw - 144px, 100cqh, 960px);
+          }
+        }
+        @container bstage (max-height: 608px) {
+          #btoolbar:has(#btn-stim:not([hidden])) {
+            display: grid;
+            grid-template-columns: repeat(2, 64px);
+            align-content: start;
+            gap: 6px;
+          }
+          #btoolbar:has(#btn-stim:not([hidden])) button svg.tb-icon {
+            height: 36px;
+            padding: 7px 4px 0;
+          }
+          #layout.in-battle #battle-stage:has(#btn-stim:not([hidden])) #battle {
+            width: min(100cqw - 144px, 100cqh, 960px);
+          }
+        }
+        @container bstage (max-height: 377px) {
+          #btoolbar,
+          #btoolbar:has(#btn-stim:not([hidden])) {
+            gap: 3px 6px; /* ряди щільніші, ширина двох стовпчиків — 134 px, як з Т.118 */
+          }
+          #btoolbar button svg.tb-icon,
+          #btoolbar:has(#btn-stim:not([hidden])) button svg.tb-icon {
+            height: 24px;
+            padding: 2px 4px 0;
           }
         }
         #layout.in-battle #bctx {
@@ -2667,6 +2723,11 @@
           display: grid;
           grid-template-columns: repeat(2, 64px);
           align-content: start;
+          gap: 3px 6px; /* п26.3 (ADR-0215): 11 плиток — 6 рядів щільних (6 × 48 + 5 × 3 = 303 px ≤ 304 px смуги на 568 × 320) */
+        }
+        #layout.in-battle #btoolbar button svg.tb-icon {
+          height: 24px;
+          padding: 2px 4px 0;
         }
         /* Т.130 (аудит PR #443): альбомний телефон — теж лише значок вибулого, як до 599 px */
         #bsquad .sq-st-txt {
