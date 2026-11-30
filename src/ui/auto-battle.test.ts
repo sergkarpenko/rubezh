@@ -498,8 +498,11 @@ describe('п26.3: «Позиція» — режим «Авто» на бій', (
     const d = new AutoBattleDriver(makeDeps(null, { getMission: () => m }));
     d.start(); // штурм: «Позиція» зі старту — дозор
     expect(m.state.log.some((e) => e.type === 'overwatch')).toBe(true);
-    d.togglePosition(); // вимкнено посеред бою
+    d.togglePosition(); // вимкнено посеред бою — режим драйвера, що вже крокує, теж
     expect(d.positionOn()).toBe(false);
+    expect((d as unknown as { steps: { hold: unknown } }).steps.hold).toBe(false);
+    d.togglePosition();
+    expect((d as unknown as { steps: { hold: unknown } }).steps.hold).toBe('cover');
     d.stop();
     m = homeMission(); // наступний бій — вибір попереднього не переноситься
     expect(d.positionOn()).toBe(true);

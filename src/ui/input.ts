@@ -929,6 +929,12 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
         return;
       }
     }
+    // п26.3 (ADR-0215; рішення власника «P»): P — перемикач «Позиції», як плитка: підсумок ходу демонів не прибирає
+    // (аудит PR #583); утримана P і Ctrl/Alt/Meta+P (друк) плитку не перемикають (урок Т.117)
+    if (ev.code === 'KeyP') {
+      if (!ev.repeat && !ev.ctrlKey && !ev.altKey && !ev.metaKey && ui.mission) deps.togglePosition?.();
+      return;
+    }
     // Т.33: клавіша дії прибирає підсумок ходу демонів; Т.116: під час авто-бою — ні (підсумок до наступного ходу демонів)
     if (!deps.autoBusy()) battle.dismissTurnPlate();
     if (ev.code === 'Digit1' || ev.key === '1') armFire('snap');
@@ -948,9 +954,6 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     else if (ev.code === 'KeyQ') {
       // Т.130 (аудит PR #443): утримана Q і Ctrl/Alt/Meta+Q бійця не перемикають (урок Т.117)
       if (!ev.repeat && !ev.ctrlKey && !ev.altKey && !ev.metaKey) nextFighter();
-    } else if (ev.code === 'KeyP') {
-      // п26.3 (ADR-0215; рішення власника «P»): утримана P і Ctrl/Alt/Meta+P (друк) плитку не перемикають (урок Т.117)
-      if (!ev.repeat && !ev.ctrlKey && !ev.altKey && !ev.metaKey && ui.mission) deps.togglePosition?.();
     } else if (ev.code === 'KeyE') endPlayerTurn();
     else if (ev.key === 'Escape') cancelSelection();
   }

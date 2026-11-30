@@ -1028,8 +1028,9 @@ if (typeof document !== 'undefined') {
     onAction: (id) => {
       if (overlayOpen()) return; // Т.73: під відкритим вікном плитки тулбара не діють (було evac-confirm у Т.71)
       // Т.33: дія гравця прибирає підсумок ходу демонів; «Авто» — і плашку; Т.116: «Стоп» підсумок лишає (до першої дії)
-      if (id !== 'auto-battle' && id !== 'position')
-        battle.dismissTurnPlate(); // п26.3: «Позиція» — як «Стоп»
+      // п26.3 (ADR-0215): «Позиція» — лише перемикач режиму: плашку й підсумок ходу демонів не чіпає (аудит PR #583)
+      if (id === 'position') return togglePosition();
+      if (id !== 'auto-battle') battle.dismissTurnPlate();
       else if (!autoBattle.busy) battle.dismissTurnPlate(true);
       if (id === 'snap' || id === 'aimed' || id === 'auto') input.armFire(id);
       else if (id === 'ow') input.armOverwatch();
@@ -1047,7 +1048,7 @@ if (typeof document !== 'undefined') {
       else if (id === 'auto-battle') {
         autoBattle.toggle();
         battle.renderBattle();
-      } else if (id === 'position') togglePosition();
+      }
     },
   });
   // ADR-0027: фільтри-вкладки єдиного журналу

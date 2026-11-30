@@ -82,19 +82,30 @@ describe('п26.3: вихід з тупика «розминулись» без �
 
 // Голі бої, що на `main` стояли до межі 240 півходів (таблиця ADR-0214 «Контекст»): сід 11 без дозору,
 // сід 122 у дозорі з укриттям; загроза 0, зачистка (якір прибрано), загін із трьох.
-function naked(seed: number) {
+function naked(seed: number, kind: 'зачистка' | 'порятунок' = 'зачистка') {
   const geo = createGeoGame({ seed });
   geo.minute = seed * 30;
   const incidents: IncidentsState = {
-    list: [{ id: 'i' + seed, type: 'якір', region: REGION_IDS[seed % 4], pos: { x: 0, y: 0 }, spawnedAt: 0, expiresAt: 720 }],
+    list: [
+      {
+        id: 'i' + seed,
+        type: kind === 'порятунок' ? 'порятунок' : 'якір',
+        region: REGION_IDS[seed % 4],
+        pos: { x: 0, y: 0 },
+        spawnedAt: 0,
+        expiresAt: 720,
+      },
+    ],
     nextId: seed + 1,
     day: 1,
   };
   const squad = Array.from({ length: 3 }, (_, i) => makeSoldier('s' + (i + 1), 'Боєць ' + (i + 1)));
   const m = createIncidentMission(geo, incidents, 'i' + seed, { squad, threat: 0 });
-  m.state.units = m.state.units.filter((u) => !u.anchor);
-  delete m.state.anchor;
-  delete m.state.enemyZone;
+  if (kind === 'зачистка') {
+    m.state.units = m.state.units.filter((u) => !u.anchor);
+    delete m.state.anchor;
+    delete m.state.enemyZone;
+  }
   return m.state;
 }
 
@@ -110,6 +121,30 @@ describe('п26.3: голі бої тупиків main — «Авто» (DemoStep
       for (let r = drv.step(st); !r.over; r = drv.step(st));
       expect(drv.halfTurnsDone).toBeLessThan(240);
       expect(['перемога', 'поразка']).toContain(autoBattle(naked(seed), 240, undefined, hold, true).outcome);
+    });
+  }
+});
+
+describe('п26.3 (аудит PR #583): «Порятунок» з «Позицією» — супровід цивільних, а не дозор у зоні евакуації', () => {
+  it('сід 1, загроза 0: бот партії з дозором — тупик; «Авто» з «Позицією» — результат до межі', () => {
+    expect(autoBattle(naked(1, 'порятунок'), 240, undefined, 'cover').outcome).toBe('триває');
+    const st = naked(1, 'порятунок');
+    const drv = new DemoSteps(240, 'cover');
+    for (let r = drv.step(st); !r.over; r = drv.step(st));
+    expect(drv.halfTurnsDone).toBeLessThan(240);
+  });
+});
+
+describe("п26.3: DemoSteps з «Позицією» = autoBattle(…, 'cover', true) байт-у-байт", () => {
+  for (const seed of [3, 122]) {
+    it(`сід ${seed}`, () => {
+      const a = naked(seed);
+      const b = naked(seed);
+      const res = autoBattle(a, 240, undefined, 'cover', true);
+      const drv = new DemoSteps(240, 'cover');
+      for (let r = drv.step(b); !r.over; r = drv.step(b));
+      expect(JSON.stringify(b.log)).toBe(JSON.stringify(a.log));
+      expect(drv.halfTurnsDone).toBe(res.halfTurns);
     });
   }
 });
