@@ -12,7 +12,9 @@
 // Сід партії — 42, як у scripts/measure-layout.ts; шрифт — як у e2e (DejaVu Sans, scripts/launch-chrome.ts).
 // Т.261 (кандидати 244 (е), 245 (д)): картина бази («Вузол» на дотику до 1100 px, ширше — «Місто · База»), картки
 // «Лабораторії» (місце 1), «Кузні» (місце 2), вільного місця і будівництва «Оборонного поста»; рядок вади — прокрутка
-// всередині картки приміщення (ADR-0207, EARS 6).
+// всередині картки приміщення (ADR-0207, EARS 6) і картка не вся у виді (нижче за смугу вкладок чи вікно) — тоді
+// знімок робиться після прокрутки картки до середини виду. Будівництво «Оборонного поста» лишається в партії: далі
+// на знімках «Баланс» менший (300 → 120), а меню на вікнах зі смугою вкладок знімається на «Вузлі»; місія і бій — ті самі.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
@@ -49,7 +51,9 @@ interface Shot {
   state: string;
   overflowX: number; // scrollWidth − ширина вікна, CSS px
   dialog?: { id: string; top: number; bottom: number; scrollTop: number }; // відкритий оверлей, CSS px від верху виду
-  card?: { room: string; over: number }; // відкрита картка приміщення: data-room і scrollHeight − clientHeight, CSS px
+  // відкрита картка приміщення: data-room, scrollHeight − clientHeight, верх і низ у виді, межа виду знизу (смуга вкладок
+  // чи низ вікна), CSS px
+  card?: { room: string; over: number; top: number; bottom: number; limit: number };
 }
 
 // відкритий оверлей — перший видимий із переліку; верх — прямокутник першого дочірнього вікна
@@ -67,8 +71,18 @@ const measure = (p: Page, state: string): Promise<Shot> =>
         break;
       }
       const c = document.getElementById('bv-card');
-      if (c && !c.classList.contains('hidden') && c.getBoundingClientRect().height > 0)
-        shot.card = { room: c.dataset.room ?? 'place', over: Math.round(c.scrollHeight - c.clientHeight) };
+      const cr = c?.getBoundingClientRect();
+      if (c && cr && !c.classList.contains('hidden') && cr.height > 0) {
+        const bar = document.getElementById('geo-tabs')?.getBoundingClientRect();
+        const limit = bar && bar.height > 0 ? Math.min(innerHeight, bar.top) : innerHeight;
+        shot.card = {
+          room: c.dataset.room ?? 'place',
+          over: Math.round(c.scrollHeight - c.clientHeight),
+          top: Math.round(cr.top),
+          bottom: Math.round(cr.bottom),
+          limit: Math.round(limit),
+        };
+      }
       return shot;
     },
     { state, ids: DIALOGS }
@@ -102,6 +116,13 @@ for (const win of windows) {
     await p.waitForTimeout(300);
     const s = await measure(p, state);
     shots.push(s);
+    if (s.card && (s.card.top < 0 || s.card.bottom > s.card.limit + 1)) {
+      problems.push(
+        `${key} ${state}: картка «${s.card.room}» не вся у виді — ${s.card.top}…${s.card.bottom} px при межі ${s.card.limit} px`
+      );
+      await p.locator('#bv-card').evaluate((c) => c.scrollIntoView({ block: 'center' }));
+      await p.waitForTimeout(200);
+    }
     await p.screenshot({ path: join(dir, `${key}-${String(++n).padStart(2, '0')}-${state}.png`) });
     if (s.overflowX > 0) problems.push(`${key} ${state}: прокрутка вбік на ${s.overflowX} px`);
     // верх, недосяжний прокруткою (центрування зрізає вікно, вище за вид), — вада; прокрученим на відкритті — теж
