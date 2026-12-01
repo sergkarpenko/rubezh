@@ -34,6 +34,8 @@ export interface SquadCardView {
   shield?: boolean;
   // п23.6 (ADR-0197): цивільний «Порятунку» — аватар-силует замість шолома, без зброї
   civilian?: true;
+  // п27.7 (ADR-0226, 246 (в)): турель штурму — на телефоні компактна картка (аватар і смуга HP), 9 карток вміщаються
+  turret?: true;
 }
 
 // Префікс id кліпа аватара в смузі: той самий боєць є й у ростері (`av-cp-<id>`).
@@ -77,6 +79,7 @@ export function squadCards(
       ...(role ? { roleGlyph: ROLE_INFO[role].glyph } : {}),
       ...(weapon !== null ? { weapon } : {}),
       ...(u.civilian === true ? { civilian: true as const } : {}),
+      ...(u.turret === true ? { turret: true as const } : {}),
       id,
       name: u.name,
       hp: status === 'down' ? 0 : u.hp,
@@ -160,6 +163,7 @@ function cardHtml(c: SquadCardView): string {
   const label = squadCardLabel(c);
   return (
     '<button type="button" class="sq-card' +
+    (c.turret === true ? ' sq-turret' : '') +
     (c.selected ? ' sel' : '') +
     (c.status !== 'ready' ? ' ' + c.status : '') +
     '" data-unit="' +

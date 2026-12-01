@@ -3130,6 +3130,7 @@ for (const win of [
   { width: 1366, height: 768, touch: false },
   { width: 1024, height: 768, touch: false },
   { width: 1194, height: 834, touch: true },
+  { width: 1280, height: 600, touch: false }, // п27.7 (ADR-0226, 245 (а)): на `main` — до 19 px прокрутки
 ]) {
   test.describe(`п25.4: картки в наповненому стані — ${win.width} × ${win.height}`, () => {
     test.use({ hasTouch: win.touch, viewport: { width: win.width, height: win.height } });
@@ -3198,6 +3199,12 @@ for (const win of [
           await expect(page.locator('#bv-card .rc-run')).toHaveCount(4);
           const bar = (await page.locator('#bv-card .rc-run .sci-bar i').first().boundingBox())!; // заливка, а не рамка
           expect(bar.height, 'смуга протоколу в роботі не малюється').toBeGreaterThanOrEqual(3);
+          // п27.7 (ADR-0226, 245 (г)): кнопки найму з іконкою ADR-0117 — в один ряд
+          const tops = await page
+            .locator('#bv-card .rc-hire button')
+            .evaluateAll((bs) => bs.map((x) => Math.round(x.getBoundingClientRect().top)));
+          expect(tops, 'кнопки найму з іконкою — в один ряд').toHaveLength(3);
+          expect(new Set(tops).size, 'кнопки найму з іконкою — в один ряд').toBe(1);
         }
         if (room === 'alchemy') await expect(page.locator('#brew-line-1')).toContainText('Щит ×2');
         const m = await page.evaluate(() => {
@@ -3217,10 +3224,80 @@ for (const win of [
   });
 }
 
+// п27.7 (ADR-0226, 246 (в)): смуга загону штурму з дев'ятьма картками — 5 бійців (протоколи «Тактична мережа I / II») і 4 турелі
+// («Ключ брами» і два пости) — у сейві сценарію «Штурм бази», правленому між «Зберегти» і «Завантажити». Телефон у портреті:
+// два ряди (на `main` — три з обрізаними позивними), позивні не обрізано; в альбомі — стовпчик карток у межах вікна; ціль
+// дотику картки — не менша за 44 px (ADR-0201).
+for (const win of [
+  { width: 440, height: 956, rows: 2 },
+  { width: 956, height: 440, rows: 6 },
+]) {
+  test.describe(`п27.7: смуга штурму з 9 картками — ${win.width} × ${win.height}`, () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: win.width, height: win.height } });
+    test(`п27.7: 5 бійців і 4 турелі в смузі штурму — ${win.width} × ${win.height}`, async ({ page }) => {
+      const errors = watchErrors(page);
+      await page.addInitScript(() => localStorage.setItem('rubezh.settings.tutorial', 'off'));
+      await page.goto('./');
+      const helpClose = page.locator('#btn-help-close');
+      if (await helpClose.isVisible()) await helpClose.tap();
+      await page.locator('#btn-start-scenarios').tap();
+      await page.locator('.scenario-item[data-scenario="assault"]').tap();
+      await expect(page.locator('#geo-panel')).toBeVisible();
+      await page.evaluate(() => {
+        (document.getElementById('btn-menu') as HTMLButtonElement).click();
+        (document.getElementById('btn-menu-save') as HTMLButtonElement).click();
+        (document.getElementById('btn-save-1') as HTMLButtonElement).click();
+        const raw = JSON.parse(localStorage.getItem('rubezh.save.1')!);
+        const s = raw.state;
+        const s0 = s.roster.soldiers[0];
+        ['Кремінь', 'Сокира', 'Тиша', 'Буревій'].forEach((n, i) => {
+          const id = 's' + (90 + i);
+          s.roster.soldiers.push({ ...s0, id, name: n });
+          s.roster.careers[id] = { ...s.roster.careers[s0.id], callsign: n };
+        });
+        s.research.completed.push('tac-net-1', 'tac-net-2', 'gate-key');
+        s.base.places[4] = { kind: 'post', level: 2 };
+        s.base.places[8] = { kind: 'post', level: 1 };
+        localStorage.setItem('rubezh.save.1', JSON.stringify(raw));
+        (document.getElementById('btn-load-1') as HTMLButtonElement).click();
+        document.getElementById('btn-save-close')?.click();
+      });
+      await expect(page.locator('#save-dialog')).toBeHidden();
+      await page.locator('#btn-tick').tap(); // віха сценарію: штурм починається з першим рухом часу
+      await expect(page.locator('#battle-panel')).toBeVisible();
+      const cards = page.locator('#bsquad .sq-card');
+      await expect(cards).toHaveCount(9);
+      await expect(page.locator('#bsquad .sq-card.sq-turret')).toHaveCount(4);
+      const m = await page.evaluate(() => {
+        const sq = document.getElementById('bsquad')!;
+        const boxes = [...sq.querySelectorAll<HTMLElement>('.sq-card')].map((c) => c.getBoundingClientRect());
+        const names = [...sq.querySelectorAll<HTMLElement>('.sq-card:not(.sq-turret) .sq-name')];
+        return {
+          rows: new Set(boxes.map((b) => Math.round(b.top))).size,
+          minW: Math.min(...boxes.map((b) => b.width)),
+          minH: Math.min(...boxes.map((b) => b.height)),
+          clipped: names.filter((n) => n.scrollWidth > n.clientWidth + 1).length,
+          over: sq.scrollWidth - sq.clientWidth,
+          bottom: Math.max(...boxes.map((b) => b.bottom)),
+        };
+      });
+      expect(m.rows, 'рядів карток у смузі штурму').toBe(win.rows);
+      expect(m.minW, 'ціль дотику картки — ширина').toBeGreaterThanOrEqual(44);
+      expect(m.minH, 'ціль дотику картки — висота').toBeGreaterThanOrEqual(44);
+      expect(m.clipped, 'обрізані позивні').toBe(0);
+      expect(m.over, 'прокрутка смуги вбік').toBeLessThanOrEqual(0);
+      if (win.width > win.height) expect(m.bottom, 'стовпчик карток у межах вікна').toBeLessThanOrEqual(win.height);
+      expect(errors).toEqual([]);
+    });
+  });
+}
+
 // Т.261 (кандидат 246 (г); ADR-0211, ADR-0212): рамки зони загону в штурмі бази — клітинки загону з плану бази
 // (`homeZone` = перші n клітинок BASE_SQUAD_ZONE за числом бійців, турелі не рахуються), а не типова зона висадки
 // `squadZone`. Рамка — пунктир rgba(110,168,255,0.5) по краю клітинки (src/ui/battle.ts): на лівому краї (x·48 + 2,
-// рядки 2–45) синій канал вищий за червоний на ≥ 35 приблизно в половині рядків; у плитках мапи бази — ≈ 20, бійці
+// рядки 2–45) синій канал вищий за червоний на ≥ 35 і на ≥ 20 більше, ніж у підлозі за 3 px праворуч (п27.7, ADR-0226: підлога
+// коридорів штурму `base-floor` з нічним синім відтінком сама дає до ≈ 45, пунктир на півпікселі — +30…35 до неї; до п27.7 — лише
+// ≥ 35) приблизно в половині рядків; у плитках мапи бази — ≈ 20, бійці
 // стоять на рамках, тож поріг — 12 рядків із 44. Ознака розрізняє рамку лише на підлозі коридору (без рамки — 0 рядків):
 // стіни мапи бази дають 13–20 «синіх» рядків — тому порівнюються лише клітинки підлоги (зона загону бази і клітинки
 // типової зони висадки, які на мапі бази — підлога чи скеля без синяви, аудит PR #580). Пікселі канви від шрифту не залежать.
@@ -3248,8 +3325,12 @@ test('Т.261: штурм бази — рамки зони загону з пла
       const cx = (document.getElementById('battle') as HTMLCanvasElement).getContext('2d')!;
       return cs.map((c) => {
         const d = cx.getImageData(c.x * 48 + 2, c.y * 48 + 2, 1, 44).data;
+        const n = cx.getImageData(c.x * 48 + 5, c.y * 48 + 2, 1, 44).data; // підлога поруч, без рамки
         let rows = 0;
-        for (let i = 0; i < 44; i++) if (d[i * 4 + 2]! - d[i * 4]! >= 35) rows++;
+        for (let i = 0; i < 44; i++) {
+          const blue = d[i * 4 + 2]! - d[i * 4]!;
+          if (blue >= 35 && blue - (n[i * 4 + 2]! - n[i * 4]!) >= 20) rows++;
+        }
         return rows;
       });
     }, cells);

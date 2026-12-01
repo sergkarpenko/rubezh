@@ -85,6 +85,25 @@ function roomAt(plan: BasePlan, place: number): RoomKind | null {
   return plan.places[place]?.kind ?? null;
 }
 
+// п27.7 (ADR-0226, 246 (е)): вид клітинки мапи штурму для тайлів рендера. Відкрита: шахта (x < SHAFT_W) — ґрати,
+// кімната (ряди 3–5 смуги поверху, праворуч від шахти) — підлога кімнати, решта (коридор і двері) — підлога коридорів.
+// Закрита: стіна приміщення — торкається (8 сусідів) відкритої клітинки кімнати чи дверей; інакше — скеля.
+export type BaseCellKind = 'shaft' | 'corridor' | 'room' | 'wall' | 'rock';
+
+const roomBand = (x: number, y: number): boolean => x >= SHAFT_W && y % FLOOR_ROWS >= 2;
+
+export function baseCellKind(open: (x: number, y: number) => boolean, x: number, y: number): BaseCellKind {
+  if (open(x, y)) {
+    if (x < SHAFT_W) return 'shaft';
+    return y % FLOOR_ROWS > 2 ? 'room' : 'corridor';
+  }
+  for (let dy = -1; dy <= 1; dy++)
+    for (let dx = -1; dx <= 1; dx++) {
+      if ((dx !== 0 || dy !== 0) && roomBand(x + dx, y + dy) && open(x + dx, y + dy)) return 'wall';
+    }
+  return 'rock';
+}
+
 export function baseAssaultMap(plan: BasePlan, seed: number): BaseAssaultLayout {
   const open = new Set<string>();
   // коридори всіх поверхів і шахта між ними

@@ -12,6 +12,7 @@ import { sciencePrice } from '../core/campaign';
 import { createBaseView, type BaseViewDeps } from './base-view';
 import { PROJECT_GROUPS, STAFF_AVATAR, projectState, startBlockReason } from './research-panel';
 import { TECHNOMANCER_RING } from './portrait';
+import { createIcon } from './icons';
 
 const BODY =
   '<section id="geo-panel"><div id="geo-stage"><div id="geo-view"><button id="geo-view-city"></button>' +
@@ -185,6 +186,12 @@ describe('п25.4: штат бюстами і найм', () => {
       'Алхімік',
       'Механік',
     ]);
+    // п27.7 (ADR-0226, 245 (г)): іконка ADR-0117 «Техноманти» перед підписом — прикраса (aria-hidden), підпис — текст
+    for (const id of ['btn-hire-scientist', 'btn-hire-alchemist', 'btn-hire-mechanic']) {
+      const svg = b(id).querySelector('svg.btn-icon')!;
+      expect(svg.getAttribute('aria-hidden')).toBe('true');
+      expect(svg.innerHTML).toBe(createIcon('tech', 'btn-icon').innerHTML);
+    }
     b('btn-hire-alchemist').click();
     expect(party.research.scientists.map((s) => s.spec)).toEqual(['alchemist']);
     const bust = q('.rc-bust');

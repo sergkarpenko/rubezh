@@ -15,6 +15,7 @@ import {
   SQUAD_CLIP_PREFIX,
 } from './squad-strip';
 import { makeCivilian } from '../core/mission';
+import { makeTurret } from '../core/assault';
 
 const unit = (id: string, side: 'player' | 'alien', name = id): Unit => makeUnit({ id, side, name, pos: { x: 0, y: 0 } });
 
@@ -140,5 +141,24 @@ describe('п23.6: цивільні в смузі загону', () => {
     expect(box.querySelector('[data-unit="c2"]')!.getAttribute('aria-label')).toBe('Цивільний 2: евакуйовано');
     expect(box.querySelector('[data-unit="s1"] svg.sq-civ')).toBeNull();
     expect(civilianAvatarHtml(32)).toContain('width="32"');
+  });
+});
+
+describe('п27.7 (ADR-0226, 246 (в)): турелі штурму в смузі загону', () => {
+  it('картка турелі — з ознакою turret і класом sq-turret (компактна на телефоні), назва — у підказці й aria-label', () => {
+    const s1 = unit('s1', 'player', 'Іван');
+    const t1 = makeTurret(0, { x: 1, y: 1 });
+    const st = state([s1, t1]);
+    const cards = squadCards(st, squadOrder(st), null);
+    expect(cards.map((c) => [c.id, c.turret ?? false])).toEqual([
+      ['s1', false],
+      ['t1', true],
+    ]);
+    const box = dom(squadStripHtml(cards));
+    const tc = box.querySelector('[data-unit="t1"]')!;
+    expect(tc.classList.contains('sq-turret')).toBe(true);
+    expect(tc.getAttribute('aria-label')).toBe('Турель 1: HP 12/12 · AP 10/10');
+    expect(tc.getAttribute('title')).toContain('Турель 1');
+    expect(box.querySelector('[data-unit="s1"]')!.classList.contains('sq-turret')).toBe(false);
   });
 });

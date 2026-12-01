@@ -53,6 +53,10 @@ import {
   initDistrictTiles,
   initDistrictFloors,
   isDistrictTilesReady,
+  initBaseTiles,
+  isBaseTilesReady,
+  BASE_TILE_COL,
+  BASE_LOW_COL0,
   DISTRICT_ROW,
   DISTRICT_WATER_COL,
   DISTRICT_FEATURE_COL,
@@ -224,6 +228,7 @@ beforeEach(() => {
   initLowCover(() => {}); // п20.5: тайли низьких перешкод — фолбек (ящик кодом) за замовчуванням
   initDistrictTiles(() => {}); // п23.7: тайли й підлоги районів — як до п23.7 за замовчуванням
   initDistrictFloors(() => {});
+  initBaseTiles(() => {}); // п27.7: тайли штурму бази — як до п27.7 за замовчуванням
   initGeoMap(() => {}); // позафазна лінія: карта світу і спрайт радара — фолбек за замовчуванням
   initGeoTower(() => {});
 });
@@ -1868,6 +1873,59 @@ describe("п20.5: щиток укриття в прев'ю ходу", () => {
 });
 
 // п23.7 (ADR-0198; рішення власника «Стіна + 3 низьких», «Картина підлоги на район»): тайли й підлоги районів.
+describe('п27.7 (ADR-0226): тайли й підлога штурму бази (assets/base-tiles.png, base-floor.webp)', () => {
+  const tiles = { width: 288, height: 48, url: 'base-tiles' } as unknown as CanvasImageSource;
+  const floor = { width: 1024, height: 1024, url: 'base-floor' } as unknown as CanvasImageSource;
+  const metro = { width: 192, height: 48 } as unknown as CanvasImageSource;
+  const draws = (ops: Op[], img: unknown): unknown[][] =>
+    ops.flatMap((o) => ('m' in o && o.m === 'drawImage' && o.args[0] === img ? [o.args] : []));
+  const ready = (): void => {
+    initMetroMap((_url, onLoad) => onLoad({ width: 1024, height: 1024 } as unknown as CanvasImageSource));
+    initMetroTiles((_url, onLoad) => onLoad(metro));
+    initBaseTiles((url, onLoad) => onLoad(url.includes('floor') ? floor : tiles));
+  };
+  // шахта (0,0), коридор (4,0) і низька в коридорі (5,0), кімната (4,3), стіна біля кімнати (3,3), скеля (8,0)
+  const cells: TerrainCell[] = [
+    { x: 0, y: 0, blocked: false, visible: true },
+    { x: 4, y: 0, blocked: false, visible: true },
+    { x: 5, y: 0, blocked: false, visible: true, low: true },
+    { x: 4, y: 3, blocked: false, visible: true },
+    { x: 3, y: 3, blocked: true, visible: true },
+    { x: 8, y: 0, blocked: true, visible: false },
+  ];
+
+  it('штурм: підлога — base-floor, шахта й кімната — свої тайли, стіна біля кімнати й скеля — свої, низька — ящики чи пульт', () => {
+    ready();
+    expect(isBaseTilesReady()).toBe(true);
+    expect([BASE_TILE_COL, BASE_LOW_COL0]).toEqual([{ rock: 0, wall: 1, shaft: 2, room: 3 }, 4]); // порядок конвертера
+    const s = seqCtx();
+    drawNightTerrain(s.ctx, 48 * 10, 48 * 5, cells, 48, 1, undefined, false, true);
+    const first = s.ops.find((o) => 'm' in o && o.m === 'drawImage') as { args: unknown[] };
+    expect(first.args[0]).toBe(floor);
+    const own = draws(s.ops, tiles);
+    expect(own).toContainEqual([tiles, 2 * 48, 0, 48, 48, 0, 0, 48, 48]);
+    expect(own).toContainEqual([tiles, 3 * 48, 0, 48, 48, 192, 144, 48, 48]);
+    expect(own).toContainEqual([tiles, 1 * 48, 0, 48, 48, 144, 144, 48, 48]);
+    expect(own).toContainEqual([tiles, 0, 0, 48, 48, 384, 0, 48, 48]);
+    expect(own).toContainEqual([tiles, (4 + (cellHash(5, 0) % 2)) * 48, 0, 48, 48, 240, 0, 48, 48]);
+    expect(own).toHaveLength(5); // коридор — лише підлога коридорів
+    expect(draws(s.ops, metro)).toEqual([]); // декору метро (уламки, голограми) у штурмі немає
+  });
+
+  it('не штурм або ассети бази не завантажені — кадр як до п27.7', () => {
+    ready();
+    const a = seqCtx();
+    drawNightTerrain(a.ctx, 48 * 10, 48 * 5, cells, 48, 1, undefined, false, false);
+    expect(draws(a.ops, tiles)).toEqual([]);
+    expect(draws(a.ops, floor)).toEqual([]);
+    initBaseTiles(() => {});
+    expect(isBaseTilesReady()).toBe(false);
+    const b = seqCtx();
+    drawNightTerrain(b.ctx, 48 * 10, 48 * 5, cells, 48, 1, undefined, false, true);
+    expect(b.ops).toEqual(a.ops);
+  });
+});
+
 describe('п23.7: тайли й підлога району (assets/district-tiles.png, district-floor-*.webp)', () => {
   const atlas = { width: 240, height: 192 } as unknown as CanvasImageSource;
   const floors: Record<string, CanvasImageSource> = {};

@@ -7,8 +7,10 @@
 // seed і density — аргументи `makeTestMap` (поле 20 × 20); fog — стовпчик, з якого клітинки в тумані (0 — без
 // туману); district=west|north|east|south (п23.7, ADR-0198) — мапа району `districtMap` (seed — сід мапи) з тайлами
 // й підлогою району, низькими перешкодами й водою; п26.5 (ADR-0217) — і з особливостями району (бочки, балкони, ліхтарі,
-// темрява «Нетрів»); units=1 — зразки бійців і ворогів зі значками наміру (око, стрілка) і ⚑ розриву на краю. Готовність — `data-ready="1"` на `body`, невдале завантаження ассета — `data-error`; знімок — scripts/stand-shot.ts.
+// темрява «Нетрів»); base=1 (п27.7, ADR-0226) — мапа штурму бази (`baseAssaultMap`, план з п'ятьма приміщеннями, пост
+// біля шахти) з тайлами й підлогою бази; units=1 — зразки бійців і ворогів зі значками наміру (око, стрілка) і ⚑ розриву на краю. Готовність — `data-ready="1"` на `body`, невдале завантаження ассета — `data-error`; знімок — scripts/stand-shot.ts.
 import {
+  initBaseTiles,
   drawNightTerrain,
   drawRiftMarker,
   drawUnitSprite,
@@ -23,6 +25,8 @@ import {
 } from '../src/render';
 import { makeTestMap } from '../src/core/map';
 import { districtMap } from '../src/core/mission';
+import { baseAssaultMap } from '../src/core/base-map';
+import { createBasePlan } from '../src/core/base';
 import { REGION_IDS, type RegionId } from '../src/core/regions';
 import type { TerrainCell } from '../src/core/render-core';
 import { BCELL } from '../src/ui/grid';
@@ -35,8 +39,15 @@ const num = (k: string, d: number): number => {
 const dq = q.get('district');
 const district = REGION_IDS.find((r) => r === dq) as RegionId | undefined;
 // п26.4 (ADR-0216): corners=1 — мапа місії зонда (чотири чисті кути); без нього — мапа інциденту
-const map =
-  district !== undefined
+const base = num('base', 0) === 1;
+const plan = createBasePlan();
+plan.places[5] = { kind: 'alchemy', level: 1 };
+plan.places[6] = { kind: 'infirmary', level: 1 };
+plan.places[8] = { kind: 'post', level: 1 };
+plan.places[10] = { kind: 'barracks', level: 1 };
+const map = base
+  ? baseAssaultMap(plan, num('seed', 1)).map
+  : district !== undefined
     ? districtMap(district, num('seed', 1), num('corners', 0) === 1)
     : makeTestMap(num('seed', 1), 20, 20, num('density', 0.08));
 const fog = num('fog', 0);
@@ -74,6 +85,7 @@ if (units) {
   initUnitAtlas(load);
   initPixelSprites((w: number, h: number) => Object.assign(document.createElement('canvas'), { width: w, height: h }));
 }
+if (base) initBaseTiles(load);
 if (district !== undefined) {
   initDistrictTiles(load);
   initDistrictFloors(load);
@@ -86,7 +98,7 @@ const draw = (): void => {
     if (document.body.dataset.error === undefined) requestAnimationFrame(draw);
     return;
   }
-  drawNightTerrain(ctx, canvas.width, canvas.height, cells, BCELL, 1, district, map.vision !== undefined);
+  drawNightTerrain(ctx, canvas.width, canvas.height, cells, BCELL, 1, district, map.vision !== undefined, base);
   if (units) {
     // зразки (п26.5): перші вільні клітинки ряду — бійці ліворуч, вороги праворуч; ⚑ — на правому краю
     const free = (y: number, xs: number[]): number => xs.find((x) => !map.blocked.has(x + ',' + y) && !map.low?.has(x + ',' + y)) ?? xs[0];

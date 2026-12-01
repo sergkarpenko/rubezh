@@ -684,7 +684,17 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // Т.119: px буфера на CSS px — у координатах світу за масштабом виду (товщина штриха тримає CSS px)
     const px = cv.clientWidth > 0 ? cv.width / cv.clientWidth / view.s : 1;
     // п23.7: тайли району; п26.5 (ADR-0217): «Нетрі» (огляд мапи менший) — темніший туман
-    drawNightTerrain(ctx, cv.width, cv.height, cells, BCELL, px, mission.briefing.region, st.map.vision !== undefined);
+    drawNightTerrain(
+      ctx,
+      cv.width,
+      cv.height,
+      cells,
+      BCELL,
+      px,
+      mission.briefing.region,
+      st.map.vision !== undefined,
+      mission.briefing.op === 'штурм'
+    );
     // п26.5: ⚑ розриву — клітинки підкріплення наступного ходу (видно й у тумані: про розрив сказано)
     const rift = st.reinforce;
     if (rift?.cells !== undefined && !rift.done) for (const c of rift.cells) drawRiftMarker(ctx, c.x, c.y, BCELL);

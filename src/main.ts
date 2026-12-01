@@ -64,6 +64,7 @@ import {
   initGeoTower,
   initDistrictFloors,
   initDistrictTiles,
+  initBaseTiles,
   initLowCover,
   initMetroMap,
   initMetroTiles,
@@ -155,6 +156,7 @@ const loadImage = (url: string, onLoad: (img: CanvasImageSource) => void): void 
 };
 initDistrictTiles(loadImage);
 initDistrictFloors(loadImage);
+initBaseTiles(loadImage); // п27.7 (ADR-0226): тайли й підлога штурму бази
 
 // Позафазна лінія «візуальні порівняння» (з п19.5 — картина «Живі береги», ADR-0163; з п21.2 —
 // картина мегаполіса, ADR-0176): фон геосцени — цілісна картина geo-map.webp та спрайт бази-радара (фолбек значка вузла) —

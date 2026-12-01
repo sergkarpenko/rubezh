@@ -472,16 +472,16 @@ describe('п22.5 (ADR-0187): рядки модулів бази, казана, �
   });
   it('казан: варіння і готове, ×2 — лише з двома порціями', () => {
     expect(workshopEventText(evWorkshop({ type: 'brew', id: 'shield', ticks: 16, count: 2 }))?.text).toMatch(
-      /^⚑ Казан: вариться «Щит» ×2 — /
+      /^⚑ Алхімічна: вариться «Щит» ×2 — /
     );
     expect(workshopEventText(evWorkshop({ type: 'brew', id: 'stim', ticks: 12, count: 1 }))?.text).toMatch(
-      /^⚑ Казан: вариться «Стимулятор» — /
+      /^⚑ Алхімічна: вариться «Стимулятор» — /
     );
     expect(workshopEventText(evWorkshop({ type: 'brewed', id: 'stim', count: 1 }))).toEqual({
-      text: '⚑ Казан: зварено «Стимулятор» → склад ✓',
+      text: '⚑ Алхімічна: зварено «Стимулятор» → склад ✓',
       cls: 'win',
     });
-    expect(workshopEventText(evWorkshop({ type: 'brewed', id: 'shield', count: 2 }))?.text).toBe('⚑ Казан: зварено «Щит» ×2 → склад ✓');
+    expect(workshopEventText(evWorkshop({ type: 'brewed', id: 'shield', count: 2 }))?.text).toBe('⚑ Алхімічна: зварено «Щит» ×2 → склад ✓');
   });
   it('бій: «Стимулятор», «Щит», поглинуте влучання і граната — «щит» замість «−0»', () => {
     expect(battleEventText(evBattle({ type: 'stim', unitId: 's1', bonus: 3 }), nm)?.text).toBe('» Вовк: «Стимулятор» +3 AP');

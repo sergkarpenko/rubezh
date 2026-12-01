@@ -98,6 +98,19 @@ export function createIcon(name: IconName, cls: string): SVGSVGElement {
   return svg;
 }
 
+// п27.7 (ADR-0226, 245 (г)): та сама іконка рядком HTML — для кнопок, які рендер складає рядком (картка «Лабораторії»).
+export function iconSvgHtml(name: IconName, cls: string): string {
+  return (
+    '<svg class="' +
+    cls +
+    '" viewBox="0 0 24 24" fill="none" stroke-width="' +
+    LINE +
+    '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    ICONS[name] +
+    '</svg>'
+  );
+}
+
 // Т.128: кнопка з іконкою перед підписом — svg і текстовий вузол створюються один раз, далі міняється
 // лише текст (рендер панелі не перемальовує іконку); textContent кнопки — сам підпис (svg тексту не має).
 export function setIconText(btn: HTMLElement, name: IconName, text: string): void {

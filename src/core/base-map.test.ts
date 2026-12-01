@@ -17,6 +17,7 @@ import {
   ROOM_W,
   SHAFT_W,
   baseAssaultMap,
+  baseCellKind,
   corridorY,
   roomDoor,
   roomOrigin,
@@ -190,5 +191,25 @@ describe('п25.5: низькі перешкоди і зв’язність', () 
     const before = JSON.stringify(plan);
     baseAssaultMap(plan, 1);
     expect(JSON.stringify(plan)).toBe(before);
+  });
+});
+
+describe('п27.7 (ADR-0226): baseCellKind — вид клітинки мапи штурму для тайлів', () => {
+  it('шахта, коридор, двері, кімната; стіна — біля кімнати чи дверей, решта закритого — скеля', () => {
+    const plan = createBasePlan(); // «Лабораторія» (місце 0) і «Кузня» (1) — перший поверх
+    const { map } = baseAssaultMap(plan, 7);
+    const open = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < map.width && y < map.height && !map.blocked.has(x + ',' + y);
+    const kind = (x: number, y: number): string => baseCellKind(open, x, y);
+    expect([kind(1, 0), kind(1, 10), kind(1, 15)]).toEqual(['shaft', 'shaft', 'shaft']); // шахта на всю глибину
+    expect([kind(10, 0), kind(19, 1), kind(10, 15)]).toEqual(['corridor', 'corridor', 'corridor']);
+    const door = roomDoor(0);
+    expect(kind(door.x, door.y)).toBe('corridor'); // двері — підлога коридорів
+    const o = roomOrigin(1);
+    expect([kind(o.x, o.y), kind(o.x + 2, o.y + 2)]).toEqual(['room', 'room']);
+    expect([kind(o.x - 1, o.y), kind(o.x, o.y - 1), kind(o.x + 1, o.y + 3)]).toEqual(['wall', 'wall', 'wall']); // стіни кімнати
+    const empty = roomOrigin(3); // місце 4 першого поверху не збудоване — скеля, і її межа з коридором — теж
+    expect([kind(empty.x + 1, empty.y + 1), kind(empty.x + 1, empty.y - 1)]).toEqual(['rock', 'rock']);
+    expect(kind(SHAFT_W, 17)).toBe('rock'); // під коридором найглибшого поверху без кімнат
+    expect(kind(1, 17)).toBe('rock'); // шахта закінчується на найглибшому поверсі
   });
 });
