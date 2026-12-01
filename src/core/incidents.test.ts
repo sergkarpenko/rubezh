@@ -264,7 +264,7 @@ describe('п23.4: сейв v6 (ADR-0192 п. 19, EARS 8)', () => {
     const json = serializeParty(p, 'T');
     const data = JSON.parse(json);
     expect(data.version).toBe(SAVE_VERSION);
-    expect(SAVE_VERSION).toBe(7); // п25.2: v7 — план бази
+    expect(SAVE_VERSION).toBe(8); // п27.2: v8 — сюжетні картки; п25.2: v7 — план бази
     expect(data.state.campaign.incidents).toEqual(p.campaign.incidents);
     const q = deserializeParty(json);
     expect(serializeParty(q, 'T')).toBe(json);

@@ -142,6 +142,7 @@ export function threatDelta(log: GeoEvent[], i: number): number {
   if (e.type === 'mission_won') return THREAT_MISSION_WON;
   if (e.type === 'probe_left') return probeLeftDelta(log, i, e.probeId);
   if (e.type === 'assault_lost' || e.type === 'gate_lost') return THREAT_BATTLE_LOST; // п18.4
+  if (e.type === 'story_choice') return e.threat ?? 0; // п27.2 (ADR-0221): вибір на сюжетній картці
   return 0;
 }
 

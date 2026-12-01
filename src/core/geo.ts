@@ -115,7 +115,7 @@ export type GeoEvent =
       region: RegionId;
       delta: number;
       trust: number;
-      reason: 'probe_left' | 'mission_won' | 'incident_won' | 'incident_lost' | 'incident_missed';
+      reason: 'probe_left' | 'mission_won' | 'incident_won' | 'incident_lost' | 'incident_missed' | 'story_choice';
       minute: number;
     }
   | { type: 'region_out'; region: RegionId; minute: number }
@@ -124,7 +124,19 @@ export type GeoEvent =
   | { type: 'incident_spawned'; incidentId: string; incident: IncidentType; region: RegionId; pos: Vec2; minute: number }
   | { type: 'incident_won'; incidentId: string; region: RegionId; minute: number }
   | { type: 'incident_lost'; incidentId: string; region: RegionId; minute: number }
-  | { type: 'incident_missed'; incidentId: string; region: RegionId; evacuated?: true; minute: number };
+  | { type: 'incident_missed'; incidentId: string; region: RegionId; evacuated?: true; minute: number }
+  // п27.2 (ADR-0221): вибір на сюжетній картці (записує story.ts); загрозу змінює threatDelta, довіру району — trustDelta,
+  // кредити (money) — уже нараховано журналом економіки, тут — для журналу.
+  | {
+      type: 'story_choice';
+      card: string;
+      option: 0 | 1;
+      money?: number;
+      threat?: number;
+      trust?: number;
+      region?: RegionId;
+      minute: number;
+    };
 
 // п19.2: як відлетів зонд probeId (подія з індексом i): виявлений чи ні без бою, або після бою
 // (програна місія чи евакуація) — спільне правило загрози (ADR-0155) і довіри (ADR-0159 п. 11).

@@ -103,7 +103,7 @@ export function probeLastPos(log: GeoEvent[], i: number, probeId: string): Vec2 
 export interface TrustChange {
   region: RegionId;
   delta: number; // кандидат до меж 0..100
-  reason: 'probe_left' | 'mission_won' | 'incident_won' | 'incident_lost' | 'incident_missed';
+  reason: 'probe_left' | 'mission_won' | 'incident_won' | 'incident_lost' | 'incident_missed' | 'story_choice';
 }
 
 // Зміна довіри від однієї події журналу (ADR-0159 п. 11); решта подій — null.
@@ -112,6 +112,8 @@ export function trustDelta(log: GeoEvent[], i: number): TrustChange | null {
   // п23.4: інцидент несе район у самій події
   if (e.type === 'incident_won') return { region: e.region, delta: TRUST_INCIDENT_WON, reason: e.type };
   if (e.type === 'incident_lost' || e.type === 'incident_missed') return { region: e.region, delta: TRUST_INCIDENT_LOST, reason: e.type };
+  // п27.2 (ADR-0221): вибір на сюжетній картці району — довіра цього району
+  if (e.type === 'story_choice') return e.trust && e.region ? { region: e.region, delta: e.trust, reason: 'story_choice' } : null;
   if (e.type !== 'probe_left' && e.type !== 'mission_won') return null;
   const pos = probeLastPos(log, i, e.probeId);
   if (pos === null) return null;

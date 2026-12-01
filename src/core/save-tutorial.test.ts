@@ -9,7 +9,7 @@ import { createParty, deserializeParty, hintsWithoutTutorial, progressSnapshot, 
 describe('п24.5: ключі навчання в сейві v6', () => {
   it('нова партія ключів навчання не пише; версія сейва — 6', () => {
     const p = createParty(7);
-    expect(SAVE_VERSION).toBe(7); // п25.2: v7 — план бази
+    expect(SAVE_VERSION).toBe(8); // п27.2: v8 — сюжетні картки; п25.2: v7 — план бази
     for (const k of TUT_KEYS) expect(p.hints[k]).toBeUndefined();
     expect(serializeParty(p)).not.toContain('tut-');
   });

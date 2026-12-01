@@ -7,13 +7,14 @@
 // партія продовжує траєкторію оригіналу байт-у-байт.
 // ADR-0026: активна місія не зберігається (кнопки активні лише на геосцені);
 // метадані слоту — похідні від збереженого стану.
-// Формат: { version: 7, seed, savedAt, state } (п16.2, ADR-0147 п. 15: v2 —
+// Формат: { version: 8, seed, savedAt, state } (п16.2, ADR-0147 п. 15: v2 —
 // кар'єри оперативників roster.careers; сейв v1 мігрує на вході, migrateCareers;
 // п18.3, ADR-0153 п. 18: v3 — загроза кампанії, сейви v1 і v2 мігрують, migrateThreat;
 // п19.2, ADR-0159 п. 14: v4 — довіра регіонів, сейви v1–v3 мігрують з довірою 100;
 // п22.2, ADR-0182 п. 8: v5 — гілки кар'єри `branches`, сейв v4 відкривається без гілок;
 // п23.4, ADR-0192 п. 19, ADR-0195: v6 — інциденти районів, сейви v1–v5 — без інцидентів;
-// п25.2, ADR-0207 п. 14, ADR-0208: v7 — план бази `base` замість `modules`, сейви v1–v6 — модулі на типових місцях). Невідома версія або пошкоджений
+// п25.2, ADR-0207 п. 14, ADR-0208: v7 — план бази `base` замість `modules`, сейви v1–v6 — модулі на типових місцях;
+// п27.2, ADR-0220 п. 9, ADR-0221: v8 — сюжетні картки `story`, сейви v1–v7 — пройдені віхи показано без черги). Невідома версія або пошкоджений
 // JSON — throw з українським текстом, без часткового стану. Зміни схеми —
 // новою версією + міграцією на вході.
 
@@ -93,8 +94,11 @@ import {
   type WorkshopEvent,
   type WorkshopState,
 } from './workshop';
+import { createStory, migratedStory, storyCard, type StoryEntry, type StoryState } from './story';
 
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
+// п27.2 (ADR-0220 п. 9, ADR-0221): сейв v7 (Фази 25–26) вантажиться без черги карток — пройдені віхи показані.
+export const SAVE_VERSION_V7 = 7;
 // п25.2 (ADR-0207 п. 14, ADR-0208): сейв v6 (Фази 23–24) вантажиться з модулями на типових місцях плану.
 export const SAVE_VERSION_V6 = 6;
 // п23.4 (ADR-0192 п. 19, ADR-0195): сейв v5 (Фаза 22, п23.2–п23.3) вантажиться без інцидентів.
@@ -215,6 +219,7 @@ export interface Party {
   research: ResearchState; // П11.2 (ADR-0058): штат вчених і проєкти — у Party
   workshop: WorkshopState; // П11.3 (ADR-0058): черга цеху і склад — у Party
   base: BasePlan; // п25.2 (ADR-0208): план бази — місця, приміщення, будівництво (модулі Фази 22 — у ньому)
+  story: StoryState; // п27.2 (ADR-0221): сюжетні картки — показані, черга, курсор журналу
 }
 
 // П8.4a (борг П8.4): пресет партії передається в усі фабрики ядра — geo
@@ -233,6 +238,7 @@ export function createParty(seed: number, preset: DifficultyPreset = DEFAULT_PRE
     research: createResearch(),
     workshop: createWorkshop(),
     base: createBasePlan(),
+    story: createStory(),
   };
 }
 
@@ -376,6 +382,7 @@ interface CampaignSave {
 function hasThreat(version: number): boolean {
   return (
     version === SAVE_VERSION ||
+    version === SAVE_VERSION_V7 ||
     version === SAVE_VERSION_V6 ||
     version === SAVE_VERSION_V5 ||
     version === SAVE_VERSION_V4 ||
@@ -385,17 +392,22 @@ function hasThreat(version: number): boolean {
 
 // Довіра регіонів і перелік перехоплювачів — у сейвах з v4 (п19.2–п19.3).
 function hasRegions(version: number): boolean {
-  return version === SAVE_VERSION || version === SAVE_VERSION_V6 || version === SAVE_VERSION_V5 || version === SAVE_VERSION_V4;
+  return hasBranches(version) || version === SAVE_VERSION_V4;
 }
 
 // Гілки кар'єри — у сейвах з v5 (п22.2); інциденти — лише у v6 (п23.4).
 function hasBranches(version: number): boolean {
-  return version === SAVE_VERSION || version === SAVE_VERSION_V6 || version === SAVE_VERSION_V5;
+  return hasIncidents(version) || version === SAVE_VERSION_V5;
 }
 
-// п25.2: інциденти — у сейвах v6 і v7 (п23.4).
+// п25.2: інциденти — у сейвах v6–v8 (п23.4).
 function hasIncidents(version: number): boolean {
-  return version === SAVE_VERSION || version === SAVE_VERSION_V6;
+  return hasBasePlan(version) || version === SAVE_VERSION_V6;
+}
+
+// п27.2: план бази — у сейвах v7 і v8 (п25.2); сюжетні картки — лише у v8.
+function hasBasePlan(version: number): boolean {
+  return version === SAVE_VERSION || version === SAVE_VERSION_V7;
 }
 
 // п23.4: інциденти сейва v6 — до двох, id `incidentN` з N < nextId без повторів, тип і район з каталогу,
@@ -536,7 +548,8 @@ export interface SaveData {
     research?: ResearchSave;
     workshop?: WorkshopSave;
     modules?: Partial<Record<ModuleId, number>>; // п22.5: лише сейви v1–v6; без поля — модулів немає (EARS 7)
-    base?: BasePlan; // п25.2: у v7 — обов'язкове, у v1–v6 його немає
+    base?: BasePlan; // п25.2: у v7–v8 — обов'язкове, у v1–v6 його немає
+    story?: StoryState; // п27.2: у v8 — обов'язкове, у v1–v7 не читається (migratedStory)
   };
 }
 
@@ -624,6 +637,7 @@ export function serializeParty(party: Party, savedAt: string = ''): string {
         brew: party.workshop.brew.map((o) => ({ ...o })),
       },
       base: copyBasePlan(party.base),
+      story: copyStory(party.story),
     },
   };
   return JSON.stringify(toDisk(data)); // Т.218: ключі `ufo` на диску
@@ -676,6 +690,7 @@ function parseSave(json: string): SaveData {
   }
   if (
     data.version !== SAVE_VERSION &&
+    data.version !== SAVE_VERSION_V7 &&
     data.version !== SAVE_VERSION_V6 &&
     data.version !== SAVE_VERSION_V5 &&
     data.version !== SAVE_VERSION_V4 &&
@@ -822,15 +837,15 @@ function parseSave(json: string): SaveData {
   ) {
     fail('Пошкоджені дані збереження: наука');
   }
-  // п25.2 (ADR-0208): v7 — план бази обов'язковий, поля `modules` немає; v1–v6 — модулі необов'язкові, рівні 0..найвищий,
+  // п25.2 (ADR-0208): v7–v8 — план бази обов'язковий, поля `modules` немає; v1–v6 — модулі необов'язкові, рівні 0..найвищий,
   // поле `base` не читається (як поля регіонів у v3 і інцидентів у v5)
-  if (data.version === SAVE_VERSION) {
+  if (hasBasePlan(data.version)) {
     if (st.modules !== undefined || !validBasePlan(st.base, rsv?.completed ?? [])) fail('Пошкоджені дані збереження: план бази');
   } else if (st.modules !== undefined && !validModules(st.modules)) fail('Пошкоджені дані збереження: модулі бази'); // поле `base` у v1–v6 не читається
   // аудит PR #551: «Стенд» («Лабораторія» II) — слот понад «Розширення лабораторії»: слотів не менше 3 + стенд
-  const lab2 = data.version === SAVE_VERSION ? st.base!.places[LAB_PLACE]!.level - 1 : (st.modules?.stand ?? 0);
+  const lab2 = hasBasePlan(data.version) ? st.base!.places[LAB_PLACE]!.level - 1 : (st.modules?.stand ?? 0);
   if (lab2 > 0 && (rsv === undefined || rsv.slots < BASE_LAB_SLOTS + 1 + lab2))
-    fail('Пошкоджені дані збереження: ' + (data.version === SAVE_VERSION ? 'план бази' : 'модулі бази'));
+    fail('Пошкоджені дані збереження: ' + (hasBasePlan(data.version) ? 'план бази' : 'модулі бази'));
   // П11.3: поле workshop опційне (сейви до П11.3) — але якщо є, має бути коректним.
   const wsv = st.workshop;
   if (
@@ -845,6 +860,8 @@ function parseSave(json: string): SaveData {
   ) {
     fail('Пошкоджені дані збереження: Кузня');
   }
+  // п27.2 (ADR-0221): v8 — сюжетні картки обов'язкові; у v1–v7 поле не читається (як план бази у v1–v6)
+  if (data.version === SAVE_VERSION && !validStory(st.story, st.geo.log.length)) fail('Пошкоджені дані збереження: сюжетні картки');
   return data;
 }
 
@@ -971,6 +988,43 @@ function validTrophies(t: unknown): boolean {
   );
 }
 
+// п27.2 (ADR-0221): сюжетні картки v8 — показані: відомі id без повторів (старт — завжди); черга — показані без
+// повторів, боєць — рядок, вибір — лише true і лише на картці з вибором; курсор — ціле 0..довжина журналу.
+function validStoryEntry(e: unknown, seen: readonly string[]): e is StoryEntry {
+  if (e === null || typeof e !== 'object' || Array.isArray(e)) return false;
+  const o = e as Record<string, unknown>;
+  if (!Object.keys(o).every((k) => k === 'card' || k === 'soldier' || k === 'choice')) return false;
+  if (typeof o.card !== 'string' || !seen.includes(o.card)) return false;
+  if (o.soldier !== undefined && typeof o.soldier !== 'string') return false;
+  return o.choice === undefined || (o.choice === true && storyCard(o.card).choice !== undefined);
+}
+
+function validStory(v: unknown, logLength: number): v is StoryState {
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) return false;
+  const o = v as Record<string, unknown>;
+  if (Object.keys(o).length !== 3 || !Array.isArray(o.seen) || !Array.isArray(o.queue)) return false;
+  if (!Number.isInteger(o.cursor) || (o.cursor as number) < 0 || (o.cursor as number) > logLength) return false;
+  const seen = o.seen as unknown[];
+  if (!seen.includes('start') || new Set(seen).size !== seen.length) return false;
+  for (const id of seen) {
+    if (typeof id !== 'string') return false;
+    try {
+      storyCard(id);
+    } catch {
+      return false;
+    }
+  }
+  const queue = o.queue as unknown[];
+  if (!queue.every((e) => validStoryEntry(e, seen as string[]))) return false;
+  // аудит PR #590: вибір групи (інциденти районів) — не більше ніж на одній картці черги
+  const groups = (queue as StoryEntry[]).flatMap((e) => (e.choice ? [storyCard(e.card).choiceGroup ?? e.card] : []));
+  return new Set(queue.map((e) => (e as StoryEntry).card)).size === queue.length && new Set(groups).size === groups.length;
+}
+
+function copyStory(s: StoryState): StoryState {
+  return { seen: s.seen.slice(), queue: s.queue.map((e) => ({ ...e })), cursor: s.cursor };
+}
+
 // Відновлює партію з JSON-рядка. rng відновлюється з позиції потоку
 // (mulberry32(rngState) продовжує з того самого місця), тож подальші
 // тики/дії дають лог байт-у-байт оригіналу (ADR-0026, критерій П5.2).
@@ -1022,7 +1076,7 @@ export function deserializeParty(json: string): Party {
   }
   // п16.2 (ADR-0147 п. 15): v1 — міграція кар'єр, v2 — копія (parseSave перевірив).
   const careersSv = data.version !== SAVE_VERSION_V1 ? data.state.roster.careers : undefined;
-  return {
+  const party: Party = {
     seed: data.seed,
     geo,
     roster: {
@@ -1109,8 +1163,12 @@ export function deserializeParty(json: string): Party {
           }
         : createWorkshop(),
     // п25.2 (ADR-0207 п. 14): v7 — копія плану; v1–v6 — модулі на типових місцях (без модулів — план нової партії)
-    base: data.version === SAVE_VERSION ? copyBasePlan(data.state.base!) : planFromModules(data.state.modules),
+    base: hasBasePlan(data.version) ? copyBasePlan(data.state.base!) : planFromModules(data.state.modules),
+    story: { seen: [], queue: [], cursor: 0 }, // нижче: копія v8 чи міграція (потрібна вся партія)
   };
+  // п27.2 (ADR-0220 п. 9, EARS 3): v8 — копія; v1–v7 — пройдені віхи показані без черги (migratedStory)
+  party.story = data.version === SAVE_VERSION ? copyStory(data.state.story!) : migratedStory(party);
+  return party;
 }
 
 // Абстракція слоту (ADR-0026): ядро бачить лише рядок-значення за номером;

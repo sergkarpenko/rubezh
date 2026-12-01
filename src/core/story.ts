@@ -1,0 +1,292 @@
+// src/core/story.ts
+// п27.2 (ADR-0220 п. 2–3, п. 9–10; ADR-0221): ядро сюжетних карток — каталог, тригери, черга, вибір з наслідком.
+// Тригери читають стан партії (протоколи, загроза, ростер, статус кампанії) і журнал геосцени власним курсором
+// (як threatCursor і trustCursor); кожна картка — один раз за партію (перелік seen); кілька тригерів одним
+// тіком — у чергу за порядком каталогу; показ — по одній з голови черги (UI — п27.3).
+// Вибір (3–4 картки за партію, рішення власника «Іноді вибір»): кредити — одразу (журнал економіки), загроза
+// й довіра району — подією 'story_choice' журналу геосцени, яку рахують threatDelta і trustDelta наступним
+// campaignTick (поразка на 100 — тим самим шляхом, що й від інших подій). Тексти карток — п27.3.
+// ADR-0002: чисте ядро; ADR-0003: RNG не викликається — траєкторія геосцени незмінна, той самий сід і ті самі
+// дії дають ті самі картки й наслідки. Звільнення оперативника гравцем у грі немає (fireSoldier без виклику),
+// тож «hired більше за живих» — загибель.
+
+import { rankOf, VETERAN_RANK } from './career';
+import { spend } from './economy';
+import { REGION_IDS, TRUST_BONUS_MIN, type RegionId } from './regions';
+import { gateKeyDone, gateOpen } from './assault';
+import { ASSAULT_THRESHOLDS, THREAT_MAX, threatDelta } from './campaign';
+import type { Party } from './save';
+
+export type StorySpeaker = 'curator' | 'technomancer' | 'district' | 'rift' | 'soldier';
+
+/** Наслідок варіанта вибору: кредити, довіра району картки, загроза (кандидати ADR-0220 п. 9). */
+export interface StoryEffect {
+  money?: number;
+  trust?: number;
+  threat?: number;
+}
+
+// Числа наслідків (ADR-0220 п. 9, кандидати; рішення власника на п27.2 — ADR-0221).
+export const STORY_MONEY = 100;
+export const STORY_TRUST = 10;
+export const STORY_THREAT = 3;
+
+/** «Дар»: одне з двох — кредити або менше загрози. */
+const GIFT: readonly [StoryEffect, StoryEffect] = [{ money: STORY_MONEY }, { threat: -STORY_THREAT }];
+/** «Торг загрозою»: заплатити — загроза нижче, взяти — загроза вище. */
+const THREAT_TRADE: readonly [StoryEffect, StoryEffect] = [
+  { money: -STORY_MONEY, threat: -STORY_THREAT },
+  { money: STORY_MONEY, threat: STORY_THREAT },
+];
+/** «Торг довірою»: заплатити — довіра району вище, взяти внесок — нижче. */
+const TRUST_TRADE: readonly [StoryEffect, StoryEffect] = [
+  { money: -STORY_MONEY, trust: STORY_TRUST },
+  { money: STORY_MONEY, trust: -STORY_TRUST },
+];
+
+export const STORY_THREATS = [20, 40, 60, 75, 90] as const; // пороги загрози (ADR-0220 п. 10)
+export const STORY_KEYS = ['rift-anatomy', 'gate-bearing', 'gate-key'] as const; // ключові протоколи (research.ts)
+
+export interface StoryCard {
+  id: string;
+  speaker: StorySpeaker;
+  region?: RegionId; // картка району — мовець голова району, довіра вибору — цього району
+  choice?: readonly [StoryEffect, StoryEffect];
+  // група вибору: вибір має лише перша картка групи за партію (інциденти чотирьох районів — одна картка з вибором)
+  choiceGroup?: string;
+}
+
+function districtCards(kind: string, choice?: readonly [StoryEffect, StoryEffect], choiceGroup?: string): StoryCard[] {
+  return REGION_IDS.map((region) => ({
+    id: kind + '-' + region,
+    speaker: 'district' as const,
+    region,
+    ...(choice ? { choice, choiceGroup } : {}),
+  }));
+}
+
+// Каталог у порядку черги (ADR-0220 п. 10): віхи, пороги загрози, райони, загін.
+export const STORY_CARDS: readonly StoryCard[] = [
+  { id: 'start', speaker: 'curator' },
+  { id: 'first-probe', speaker: 'curator' },
+  { id: 'first-win', speaker: 'curator', choice: GIFT },
+  { id: 'rift-anatomy', speaker: 'technomancer' },
+  { id: 'gate-bearing', speaker: 'technomancer', choice: THREAT_TRADE },
+  { id: 'gate-key', speaker: 'technomancer' },
+  { id: 'gate-open', speaker: 'rift' },
+  { id: 'victory', speaker: 'curator' },
+  ...STORY_THREATS.map((t) => ({ id: 'threat-' + t, speaker: 'rift' as const, ...(t === 40 ? { choice: THREAT_TRADE } : {}) })),
+  ...districtCards('incident', TRUST_TRADE, 'incident'),
+  ...districtCards('bonus-lost'),
+  ...districtCards('bonus-back'),
+  ...districtCards('out'),
+  { id: 'first-rank', speaker: 'soldier' },
+  { id: 'first-death', speaker: 'soldier' },
+  { id: 'first-veteran', speaker: 'soldier' },
+];
+
+const CARD_BY_ID: ReadonlyMap<string, StoryCard> = new Map(STORY_CARDS.map((c) => [c.id, c]));
+
+export function storyCard(id: string): StoryCard {
+  const c = CARD_BY_ID.get(id);
+  if (!c) throw new Error('Невідома сюжетна картка: ' + id);
+  return c;
+}
+
+/** Картка в черзі: id, боєць картки загону, прапорець вибору (лише перша картка групи має вибір). */
+export interface StoryEntry {
+  card: string;
+  soldier?: string;
+  choice?: true;
+}
+
+export interface StoryState {
+  seen: string[]; // картки, що вже спрацювали (у черзі чи показані) — кожна раз за партію
+  queue: StoryEntry[]; // чекають показу; голова — поточна картка
+  cursor: number; // скільки подій geo.log уже переглянуто
+}
+
+/** Нова партія: картка старту — одразу в черзі. */
+export function createStory(): StoryState {
+  return { seen: ['start'], queue: [{ card: 'start' }], cursor: 0 };
+}
+
+export type StoryParty = Pick<Party, 'geo' | 'roster' | 'research' | 'campaign' | 'econ'>;
+
+// Нові події журналу від курсора — тригери карток журналу (перша подія свого роду).
+function logTriggers(party: StoryParty, from: number): Set<string> {
+  const hit = new Set<string>();
+  const log = party.geo.log;
+  for (let i = from; i < log.length; i++) {
+    const e = log[i];
+    if (e.type === 'probe_detected') hit.add('first-probe');
+    else if (e.type === 'mission_won' || e.type === 'incident_won') hit.add('first-win');
+    else if (e.type === 'incident_spawned') hit.add('incident-' + e.region);
+    else if (e.type === 'region_out') hit.add('out-' + e.region);
+    else if (e.type === 'region_trust') {
+      const before = e.trust - e.delta;
+      if (e.trust < TRUST_BONUS_MIN && before >= TRUST_BONUS_MIN) hit.add('bonus-lost-' + e.region);
+      if (e.trust >= TRUST_BONUS_MIN && before < TRUST_BONUS_MIN) hit.add('bonus-back-' + e.region);
+    }
+  }
+  return hit;
+}
+
+// Перший оперативник ростеру (за порядком) зі званням не нижче rank — або null.
+function soldierWithRank(party: StoryParty, rank: number): string | null {
+  for (const s of party.roster.soldiers) {
+    const c = party.roster.careers[s.id];
+    if (c && rankOf(c.xp) >= rank) return s.id;
+  }
+  return null;
+}
+
+// Загиблий з найменшим номером: id s1..s{hired}, яких немає серед живих (звільнення в грі немає).
+function fallenSoldier(party: StoryParty): string | null {
+  if (party.roster.hired <= party.roster.soldiers.length) return null;
+  const alive = new Set(party.roster.soldiers.map((s) => s.id));
+  for (let i = 1; i < party.roster.hired; i++) if (!alive.has('s' + i)) return 's' + i;
+  return 's' + party.roster.hired; // живих менше, ніж найнятих, а s1..s{hired−1} живі — загинув останній
+}
+
+// Найвища загроза партії (міграція, аудит PR #590): повтор threatDelta по журналу з межами 0..THREAT_MAX, поріг
+// штурму, що вже спрацював, і поточна — загроза, що впала нижче порога, порога не «відміняє».
+function peakThreat(party: StoryParty): number {
+  const log = party.geo.log;
+  let t = 0;
+  let peak = party.campaign.threat;
+  for (let i = 0; i < log.length; i++) {
+    t = Math.max(0, Math.min(THREAT_MAX, t + threatDelta(log, i)));
+    peak = Math.max(peak, t);
+  }
+  const done = party.campaign.assaults ?? 0;
+  return done > 0 ? Math.max(peak, ASSAULT_THRESHOLDS[done - 1]) : peak;
+}
+
+// Тригер стану: true — спрацював; рядок — спрацював з бійцем картки загону.
+// migrate — міграція сейва: «Брама доступна» — з «Ключем брами» і на паузі після поразки, пороги — за найвищою загрозою.
+function stateTrigger(party: StoryParty, id: string, migrate: boolean): boolean | string {
+  if (id === 'start') return true;
+  if ((STORY_KEYS as readonly string[]).includes(id)) return party.research.completed.includes(id as never);
+  if (id === 'gate-open') return migrate ? gateKeyDone(party) : gateOpen(party);
+  if (id === 'victory') return party.campaign.status === 'перемога';
+  if (id.startsWith('threat-')) return (migrate ? peakThreat(party) : party.campaign.threat) >= Number(id.slice('threat-'.length));
+  if (id === 'first-rank') return soldierWithRank(party, 1) ?? false;
+  if (id === 'first-veteran') return soldierWithRank(party, VETERAN_RANK) ?? false;
+  if (id === 'first-death') return fallenSoldier(party) ?? false;
+  return false;
+}
+
+/**
+ * Тік сюжету: картки, чиї тригери вперше спрацювали, — у чергу за порядком каталогу.
+ * silent — лише позначити спрацьовані показаними (міграція сейва v7: пройдені віхи без черги).
+ * Викликається після campaignTick (застосунок — partyTick, бот — фаза 2.2); geo.rng не викликається.
+ */
+export function storyTick(party: StoryParty, story: StoryState, silent = false): void {
+  const fromLog = logTriggers(party, story.cursor);
+  story.cursor = party.geo.log.length;
+  for (const card of STORY_CARDS) {
+    if (story.seen.includes(card.id)) continue;
+    const hit = fromLog.has(card.id) || stateTrigger(party, card.id, silent);
+    if (hit === false) continue;
+    const groupUsed = card.choiceGroup !== undefined && story.seen.some((id) => CARD_BY_ID.get(id)?.choiceGroup === card.choiceGroup);
+    story.seen.push(card.id);
+    if (silent) continue;
+    const entry: StoryEntry = { card: card.id };
+    if (typeof hit === 'string') entry.soldier = hit;
+    if (card.choice && !groupUsed) entry.choice = true;
+    story.queue.push(entry);
+  }
+}
+
+/**
+ * Міграція сейва v7 (ADR-0220 п. 9, EARS 3): віхи, які партія вже пройшла, — показані без черги. Звання бійця, що вже
+ * загинув, зі стану не відновити — така картка загону може прийти пізніше (ризик ADR-0221).
+ */
+export function migratedStory(party: StoryParty): StoryState {
+  const story: StoryState = { seen: [], queue: [], cursor: 0 };
+  storyTick(party, story, true);
+  return story;
+}
+
+/** Поточна картка — голова черги, або null. */
+export function currentStory(story: StoryState): StoryEntry | null {
+  return story.queue[0] ?? null;
+}
+
+/** Варіанти вибору поточної картки (null — картка без вибору чи черга порожня). */
+export function storyChoices(story: StoryState): readonly [StoryEffect, StoryEffect] | null {
+  const e = currentStory(story);
+  return e?.choice ? (storyCard(e.card).choice ?? null) : null;
+}
+
+/** Чи доступний варіант: кредитів вистачає на витрату. */
+export function canChoose(party: Pick<Party, 'econ'>, effect: StoryEffect): boolean {
+  return (effect.money ?? 0) >= 0 || party.econ.money >= -(effect.money ?? 0);
+}
+
+/** «Далі» на картці без вибору — знімає її з черги. */
+export function dismissStory(story: StoryState): void {
+  const e = currentStory(story);
+  if (e === null) throw new Error('Сюжетних карток у черзі немає');
+  if (e.choice) throw new Error('Картка з вибором — потрібен вибір');
+  story.queue.shift();
+}
+
+/**
+ * Вибір на поточній картці: кредити — одразу (spend чи подія 'story_bonus'), загроза й довіра — подією
+ * 'story_choice' (threatDelta, trustDelta). Недоступний варіант (кредитів бракує) — throw, стан без змін.
+ */
+export function chooseStory(party: Pick<Party, 'econ' | 'geo'>, story: StoryState, option: 0 | 1): StoryEffect {
+  const e = currentStory(story);
+  const options = storyChoices(story);
+  if (e === null || options === null) throw new Error('Поточна картка без вибору');
+  const fx = options[option];
+  if (fx === undefined) throw new Error('Невідомий варіант вибору: ' + String(option));
+  if (!canChoose(party, fx)) throw new Error('Недостатньо кредитів для цього вибору');
+  const money = fx.money ?? 0;
+  if (money < 0) spend(party.econ, -money);
+  else if (money > 0) {
+    party.econ.money += money;
+    party.econ.log.push({ type: 'story_bonus', amount: money });
+  }
+  const region = storyCard(e.card).region;
+  party.geo.log.push({
+    type: 'story_choice',
+    card: e.card,
+    option,
+    ...(money !== 0 ? { money } : {}),
+    ...(fx.threat ? { threat: fx.threat } : {}),
+    ...(fx.trust && region ? { trust: fx.trust, region } : {}),
+    minute: party.geo.minute,
+  });
+  story.queue.shift();
+  return fx;
+}
+
+// Правило бота (рішення власника, ADR-0221 п. 2): варіант, що не знижує довіру й не додає загрози; обидва чи жоден —
+// перший доступний. 'first' / 'second' — завжди перший / другий (якщо доступний), для probe варіантів.
+export type StoryBotRule = 'rule' | 'first' | 'second';
+
+export function botStoryOption(
+  party: Pick<Party, 'econ'>,
+  options: readonly [StoryEffect, StoryEffect],
+  rule: StoryBotRule = 'rule'
+): 0 | 1 {
+  const ok = (i: 0 | 1): boolean => canChoose(party, options[i]);
+  const safe = (i: 0 | 1): boolean => (options[i].trust ?? 0) >= 0 && (options[i].threat ?? 0) <= 0;
+  let pick: 0 | 1 = 0;
+  if (rule === 'second') pick = 1;
+  else if (rule === 'rule' && !safe(0) && safe(1)) pick = 1;
+  if (ok(pick)) return pick;
+  return pick === 0 ? 1 : 0; // обидва варіанти одночасно недоступні не бувають: хоч один без витрати
+}
+
+/** Бот: показує всю чергу — картки без вибору знімає, на картках з вибором обирає за правилом. */
+export function botStoryStep(party: Pick<Party, 'econ' | 'geo'>, story: StoryState, rule: StoryBotRule = 'rule'): void {
+  while (story.queue.length > 0) {
+    const options = storyChoices(story);
+    if (options === null) dismissStory(story);
+    else chooseStory(party, story, botStoryOption(party, options, rule));
+  }
+}

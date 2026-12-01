@@ -44,7 +44,7 @@ import {
 import { createRegions } from './regions';
 import { createRoster, hireSoldier } from './squad';
 import { brewItem, createWorkshop, workshopTick } from './workshop';
-import { createParty, deserializeParty, serializeParty } from './save';
+import { createParty, deserializeParty, SAVE_VERSION, serializeParty } from './save';
 
 const rich = (money = 10_000): EconomyState => ({ ...createEconomy('норма'), money });
 const finish = (plan: BasePlan, research = createResearch(), roster = createRoster()): void => {
@@ -365,7 +365,7 @@ describe('п25.2: модулі Фази 22 — приміщення; сейв v7
     expect(forgeTicks(24, m.research, m.base)).toBe(15); // −40 %, як котел II на `main`
     expect(alchemyLevel(m.base)).toBe(2);
     expect(m.research.slots).toBe(BASE_LAB_SLOTS + 2);
-    expect(JSON.parse(serializeParty(m, 'T')).version).toBe(7);
+    expect(JSON.parse(serializeParty(m, 'T')).version).toBe(SAVE_VERSION); // п27.2: v8
     // поле `base` у v1–v6 не читається (як поля регіонів у v3)
     const junk = JSON.stringify({ ...JSON.parse(v6), state: { ...JSON.parse(v6).state, base: 'garbage' } });
     expect(deserializeParty(junk).base).toEqual(m.base);

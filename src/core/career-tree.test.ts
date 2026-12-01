@@ -237,7 +237,7 @@ describe('п22.2: сейв v5 (ADR-0182 п. 8, EARS 7)', () => {
     chooseBranch(r, s.id, 'tactician');
     const json = serializeParty(p, 'T');
     expect(JSON.parse(json).version).toBe(SAVE_VERSION);
-    expect(SAVE_VERSION).toBe(7); // п25.2: v7 — план бази; п23.4: v6 — інциденти, гілки — ті самі
+    expect(SAVE_VERSION).toBe(8); // п27.2: v8 — сюжетні картки; п25.2: v7 — план бази; п23.4: v6 — інциденти, гілки — ті самі
     const q = deserializeParty(json);
     expect(q.roster.careers[s.id].branches).toEqual({ sergeant: 'plating', veteran: 'tactician' });
     expect([q.roster.soldiers[0].armor, q.roster.soldiers[0].maxAp]).toEqual([1, 11]);
@@ -293,19 +293,27 @@ describe('п22.2: сейв v5 (ADR-0182 п. 8, EARS 7)', () => {
     let last: Readonly<Party> | null = null;
     // п25.6 (ADR-0212): бот кампанії будує план бази (пост, «Лазарет», «Казарма»), якого модулі v4 не виражають, — тут
     // політика з модулем «Казан алхіміка» II, як до п25.6
-    const policy = { ...CAMPAIGN_POLICY, base: undefined, modules: { cauldron: 2 } };
+    // п27.2 (ADR-0221): без вибору в сюжетних картках — з вибором бота довіра на 30-й добі скрізь 100 (+10 довіри району)
+    const policy = { ...CAMPAIGN_POLICY, base: undefined, modules: { cauldron: 2 }, story: undefined };
     simulateParty(7, 'норма', { policy, maxDays: 30, onTick: (p) => (last = p) });
     const v5 = serializeParty(last as unknown as Party, 'T');
     const data = JSON.parse(v5);
     for (const c of Object.values<Record<string, unknown>>(data.state.roster.careers)) delete c.branches;
-    const expected = JSON.stringify({ ...data, version: SAVE_VERSION });
+    // п27.2: у v4 сюжетних карток немає — міграція (пройдені віхи показані без черги), звіряємо окремо
+    const { story, ...noStory } = data.state;
+    const expected = JSON.stringify({ ...data, version: SAVE_VERSION, state: noStory });
     // п25.2: у v4 — модулі замість плану бази (бот будує «Алхімічну» на типовому місці модуля)
-    const { base, ...rest } = data.state;
+    const { base, ...rest } = noStory;
     const v4 = JSON.stringify({ ...data, version: SAVE_VERSION_V4, state: { ...rest, modules: modulesOf(base) } });
     const q = deserializeParty(v4);
     expect(q.campaign.threat).toBeGreaterThan(0);
     expect(Object.values(q.campaign.regions).some((r) => r.trust < 100)).toBe(true);
-    expect(serializeParty(q, 'T')).toBe(expected);
+    const out = JSON.parse(serializeParty(q, 'T'));
+    expect(out.state.story.queue).toEqual([]);
+    expect(out.state.story.seen.length).toBeGreaterThan(1);
+    expect(story.queue.length).toBeGreaterThan(0); // без вибору бота картки лишаються в черзі v8
+    delete out.state.story;
+    expect(JSON.stringify(out)).toBe(expected);
   }, 30_000); // повна партія бота на 30 діб: у CI під shuffle — понад 5 с
 });
 

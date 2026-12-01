@@ -73,6 +73,7 @@ import { createParty, progressSnapshot, type Party } from './core/save';
 import { seenEnemies } from './core/combat';
 import { createTutorial, TUT_KEYS, type TutorialFacts } from './ui/tutorial';
 import { campaignTick, type DifficultyPreset } from './core/campaign';
+import { storyTick } from './core/story';
 // П12.2 (ADR-0065): каркас екранів і навігації — модуль src/ui/screens.ts;
 // тут — лише зв'язування з партією, панеллю збереження і «Як грати».
 import { createScreens, type Screens } from './ui/screens';
@@ -694,6 +695,7 @@ function partyTick(): void {
   // (рішення власника «А. Мінімум»: шкала й екран поразки — п18.5).
   // п23.6 (ADR-0195 п. 7, ADR-0197): сід партії вмикає появу інцидентів районів
   campaignTick({ geo: p.geo, roster: p.roster, econ: p.econ, seed: p.seed }, p.campaign);
+  storyTick(p, p.story); // п27.2 (ADR-0221): сюжетні картки — у черзі; показ і вибір — п27.3
   if (!gameOver && p.campaign.status === 'поразка') {
     gameOver = true;
     journal('✗ Загроза Розриву досягла 100 — партію програно.', 'lose');
