@@ -406,7 +406,8 @@ export function makeSoldier(id: string, name: string): Unit {
 
 // п18.4 (ADR-0156): бій кампанії без зонда — штурм бази або фінал «Брама Розриву»;
 // без поля — звичайна місія з зонда.
-export type MissionOp = 'штурм' | 'брама';
+// п27.4 (ADR-0223): 'печать' — місія закриття Розриву в районі, 'серце' — фінал другої мети.
+export type MissionOp = 'штурм' | 'брама' | 'печать' | 'серце';
 
 export interface MissionBriefing {
   probeId: string; // п18.4: у штурмі й брамі — 'база' / 'брама' (зонда немає)
@@ -546,26 +547,38 @@ export function createIncidentMission(
   if (inc.type === 'порятунок') {
     state.units.push(...CIVILIAN_SPAWN.map((_, i) => makeCivilian(i)));
     state.rescue = { need: RESCUE_NEED };
-  } else {
-    state.units.push(makeAnchor());
-    const brood = missionBrood(inc.region, seed);
-    const demons = state.units.filter((u) => u.side === 'alien' && !u.anchor && u.kind === undefined).length;
-    state.anchor = {
-      id: 'anchor',
-      every: ANCHOR_EVERY,
-      max: ANCHOR_MAX,
-      turns: 0,
-      called: 0,
-      rng: mulberry32((seed ^ ANCHOR_SALT) >>> 0),
-      make: (k, pos) => {
-        const u = makeEnemy('demon', 'a' + (aliens + k + 1), demons + k, pos, seed);
-        applyBroods([u], seed + k + 1, { brood, threat: 0, champion: false });
-        return u;
-      },
-    };
-    state.enemyZone = [{ ...ANCHOR_POS }]; // бот загону, поки ворога не видно, іде до якоря
-  }
+  } else addAnchor(state, inc.region, seed, aliens);
   return { briefing: { probeId: inc.id, kind: 'збирач', incident: inc.type, region: inc.region, aliens, minute: geo.minute }, state };
+}
+
+// п27.4 (ADR-0223): якір у бою — спільний для інциденту «Якір» і печаті другої мети (той самий бій «Якоря»).
+function addAnchor(state: GameState, region: RegionId, seed: number, aliens: number): void {
+  state.units.push(makeAnchor());
+  const brood = missionBrood(region, seed);
+  const demons = state.units.filter((u) => u.side === 'alien' && !u.anchor && u.kind === undefined).length;
+  state.anchor = {
+    id: 'anchor',
+    every: ANCHOR_EVERY,
+    max: ANCHOR_MAX,
+    turns: 0,
+    called: 0,
+    rng: mulberry32((seed ^ ANCHOR_SALT) >>> 0),
+    make: (k, pos) => {
+      const u = makeEnemy('demon', 'a' + (aliens + k + 1), demons + k, pos, seed);
+      applyBroods([u], seed + k + 1, { brood, threat: 0, champion: false });
+      return u;
+    },
+  };
+  state.enemyZone = [{ ...ANCHOR_POS }]; // бот загону, поки ворога не видно, іде до якоря
+}
+
+// п27.4 (ADR-0223; ADR-0220 п. 13): печать другої мети — бій «Якоря» на мапі району без вікна часу;
+// сід — FNV-1a('печать:' + район + ':' + хвилина запуску). Не змінює ні geo, ні стан кампанії.
+export function createSealMission(geo: GeoState, region: RegionId, opts: CreateMissionOptions = {}): Mission {
+  const seed = textSeed('печать:' + region + ':' + geo.minute);
+  const { state, aliens } = districtBattle(region, seed, INCIDENT_ALIENS, opts);
+  addAnchor(state, region, seed, aliens);
+  return { briefing: { probeId: 'печать', kind: 'збирач', op: 'печать', incident: 'якір', region, aliens, minute: geo.minute }, state };
 }
 
 // Спільне тіло місії зонда й інциденту: мапа району, загін у зоні висадки, склад і виводок.

@@ -36,6 +36,8 @@ import { createSound } from './ui/audio';
 // П14.8 (ADR-0073): ambient-шар — модуль src/ui/ambient.ts.
 import { createAmbient } from './ui/ambient';
 // пR.2 (ADR-0037): панелі стану і топбара — модуль src/ui/panels.ts; масштаб сітки — src/ui/grid.ts.
+import { canEnterSecondGoal, enterSecondGoal } from './core/second-goal';
+import { victoryScore } from './ui/campaign-panel';
 import { createPanels, gateCell, inAirCombat, readyToIssue } from './ui/panels';
 import { BCELL, GCELL } from './ui/grid';
 // Т.43: зупинки кнопок часу («До події», «+1 доба») — модуль src/ui/time-control.ts.
@@ -498,7 +500,8 @@ function confirmLastEvac(name: string, yes: () => void): void {
     '<div class="panel screen-dialog"><h2>Евакуювати останнього?</h2><p id="evac-confirm-text"></p>' +
     '<div class="dialog-actions"><button id="btn-evac-yes">Евакуювати</button><button id="btn-evac-no">Скасувати</button></div></div>';
   // п23.6 (ADR-0197, аудит PR #561): у місії інциденту — наслідок для інциденту, а не для зонда
-  el('evac-confirm-text').textContent = mission === null ? name : evacConfirmText(mission.state, mission.briefing.incident, name);
+  el('evac-confirm-text').textContent =
+    mission === null ? name : evacConfirmText(mission.state, mission.briefing.incident, name, mission.briefing.op);
   box.classList.remove('hidden');
   el('btn-evac-no').focus(); // Т.71 (аудит): фокус у вікні, а не на плитці під ним
   const close = (go: boolean): void => {
@@ -591,6 +594,8 @@ const panels = createPanels({
   launchMission: (probeId) => openLoadout(() => battle.launch(probeId)), // п20.4: спершу вікно спорядження
   launchGate: () => openLoadout(battle.launchGate), // п18.4: фінал «Брама Розриву»; п20.4 — через вікно спорядження
   launchIncident: (id) => openLoadout(() => battle.launchIncident(id)), // п23.6 (ADR-0197): місія інциденту — теж через вікно
+  launchSeal: (region) => openLoadout(() => battle.launchSeal(region)), // п27.4 (ADR-0223): друга мета — теж через вікно
+  launchHeart: () => openLoadout(battle.launchHeart),
   drainGeo: () => journalUI.drainGeo(),
   drainEcon: () => journalUI.drainEcon(),
   activeGeoAnim: () => geoAnim.active(),
@@ -994,11 +999,16 @@ if (typeof document !== 'undefined') {
   // П8.3a (рішення власника 2026-10-15): endless — «Грати далі» ховає екран
   // перемоги і продовжує партію; зафіксований рахунок не змінюється (campaignTick
   // після «перемога» — no-op), ядро без змін понад П8.2
+  // п27.4 (ADR-0223; ADR-0220 п. 13): після Брами «Грати далі» веде в другу мету — загроза, довіра й дотація
+  // знову живуть; екран перемоги покажеться знову після «Серця Розриву», далі — як П8.3a.
   el('btn-continue').onclick = () => {
     if (party === null) return; // екран перемоги живе лише в активній грі
-    victoryDismissed = true;
+    const second = canEnterSecondGoal(party.campaign);
+    const score = victoryScore(party).total; // до входу в другу мету — зафіксований рахунок (аудит PR #592)
+    if (second) enterSecondGoal(party);
+    victoryDismissed = !second;
+    journal('Перемогу зафіксовано (рахунок ' + score + '). Партію продовжено.', 'win');
     renderAll();
-    journal('Перемогу зафіксовано (рахунок ' + party.campaign.score?.total + '). Партію продовжено.', 'win');
   };
   // Т.58 (рішення власника 17.11.2026 «Третя кнопка»): вихід з екрана перемоги — той самий шлях, що «На стартовий екран» у меню
   el('btn-victory-exit').onclick = () => screens?.requestExit();
@@ -1008,7 +1018,8 @@ if (typeof document !== 'undefined') {
   // п18.5 (рішення власника «А. Кодом»): тап по порталу Брами на геосцені = «▶ Атакувати Браму Розриву»
   el('geo').addEventListener('click', (ev) => {
     if (party === null || ui.mission !== null) return;
-    const btn = document.getElementById('btn-gate') as HTMLButtonElement | null;
+    // п27.4 (ADR-0223): той самий портал у другій меті — «▶ Атакувати Серце Розриву»
+    const btn = (document.getElementById('btn-gate') ?? document.getElementById('btn-heart')) as HTMLButtonElement | null;
     if (btn === null || btn.disabled) return;
     const cv = el<HTMLCanvasElement>('geo');
     const r = cv.getBoundingClientRect();

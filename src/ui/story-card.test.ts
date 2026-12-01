@@ -24,8 +24,8 @@ function withHead(p: Party, card: string, extra: { soldier?: string; choice?: tr
 }
 
 describe('п27.3: тексти карток (рішення власника «Так, ці тексти»)', () => {
-  it('кожна з 32 карток каталогу має текст, і зайвих текстів немає', () => {
-    expect(STORY_CARDS).toHaveLength(32);
+  it('кожна з 39 карток (п27.4 — ще 7) каталогу має текст, і зайвих текстів немає', () => {
+    expect(STORY_CARDS).toHaveLength(39);
     expect(Object.keys(STORY_TEXTS).sort()).toEqual(STORY_CARDS.map((c) => c.id).sort());
   });
   it('текст разом з пропозицією вибору — до 200 символів', () => {
@@ -120,7 +120,7 @@ describe('п27.3: вигляд голови черги', () => {
     );
     expect(soldierLabel(p, 's14')).toEqual({ name: 'Олена 2', callsign: 'Шрам 2' });
   });
-  it('усі 32 картки будують вигляд (і жодна не лишає {плейсхолдер})', () => {
+  it('усі 39 карток будують вигляд (і жодна не лишає {плейсхолдер})', () => {
     for (const c of STORY_CARDS) {
       const v = storyView(
         withHead(createParty(7), c.id, {

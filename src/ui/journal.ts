@@ -329,6 +329,7 @@ export const TRUST_REASON: Record<TrustChange['reason'], string> = {
   incident_lost: 'інцидент провалено',
   incident_missed: 'інцидент пропущено',
   story_choice: 'рішення на сюжетній картці', // п27.3 (ADR-0222; рішення власника «Так, ці тексти»)
+  rift_sealed: 'Розрив у районі закрито — район повернувся', // п27.4 (ADR-0223)
 };
 
 // П7: чистий фільтр туману; knownDetected веде викликаючий (probe_detected
@@ -411,6 +412,19 @@ export function geoEventText(e: GeoEvent, knownDetected: ReadonlySet<string>): {
       return { text: 'Брама Розриву встояла ✗ — загроза +10, повтор через добу', cls: 'lose' };
     case 'campaign_victory':
       return { text: '★ Браму Розриву закрито — перемога (рахунок ' + e.score + ')', cls: 'win' };
+    // п27.4 (ADR-0223): друга мета — печаті районів і «Серце Розриву»
+    case 'second_goal':
+      return { text: '▶ Друга мета: закрийте Розрив у районах — загроза знову росте (' + e.threat + ')', cls: '' };
+    case 'rift_sealed':
+      return { text: '✓ Розрив у районі «' + REGION_NAMES[e.region] + '» закрито печаттю', cls: 'win' };
+    case 'seal_lost':
+      return { text: 'Печать у районі «' + REGION_NAMES[e.region] + '» не закрито ✗ — загроза +10, повтор через добу', cls: 'lose' };
+    case 'heart_open':
+      return { text: '⚠ Усі печаті закрито — Серце Розриву відкрите', cls: '' };
+    case 'heart_lost':
+      return { text: 'Серце Розриву встояло ✗ — загроза +10, повтор через добу', cls: 'lose' };
+    case 'campaign_victory2':
+      return { text: '★ Серце Розриву знищено — друга перемога (рахунок ' + e.score + ')', cls: 'win' };
     // п19.2 (ADR-0159 п. 11; рішення власника «А. Обидва напрями, і невиявлені», «А. …вийшов…»)
     // п23.6 (ADR-0197; рішення власника «Так, ці тексти»): причина з подій інциденту — свої слова
     case 'region_trust':

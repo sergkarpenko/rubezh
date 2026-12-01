@@ -18,6 +18,7 @@
 // JSON — throw з українським текстом, без часткового стану. Зміни схеми —
 // новою версією + міграцією на вході.
 
+import { copySecond, validSecond } from './second-goal';
 import { mulberry32, type StatefulRng, type Unit, type Vec2 } from './combat';
 import { WEAPONS, isForgeWeapon } from './weapons';
 import { WORLD_H, WORLD_W, createGeoGame, geoDay, type GeoEvent, type GeoState, type Probe } from './geo';
@@ -43,7 +44,15 @@ import {
   type InterceptEvent,
   type InterceptState,
 } from './intercept';
-import { createCampaign, DEFAULT_PRESET, THREAT_MAX, ASSAULT_THRESHOLDS, type CampaignState, type DifficultyPreset } from './campaign';
+import {
+  createCampaign,
+  DEFAULT_PRESET,
+  THREAT_MAX,
+  ASSAULT_THRESHOLDS,
+  type CampaignState,
+  type DifficultyPreset,
+  type SecondGoalState,
+} from './campaign';
 import { ENEMY_ORDER } from './enemies';
 import { createRegions, regionOf, REGION_IDS, TRUST_MAX, type RegionId, type Regions } from './regions';
 import {
@@ -376,6 +385,8 @@ interface CampaignSave {
   trustCursor?: number;
   // п23.4 (ADR-0192 п. 19): у v6 — обов'язкове; у v1–v5 його немає (migratedIncidents)
   incidents?: IncidentsState;
+  // п27.4 (ADR-0223): друга мета — лише у v8, необов'язкове (без поля — першої мети)
+  second?: SecondGoalState;
 }
 
 // Загроза кампанії — у сейвах з v3 (п18.3).
@@ -616,6 +627,7 @@ export function serializeParty(party: Party, savedAt: string = ''): string {
         regions: copyRegions(party.campaign.regions), // п19.2 (ADR-0159 п. 14)
         trustCursor: party.campaign.trustCursor,
         incidents: copyIncidents(party.campaign.incidents), // п23.4 (ADR-0195)
+        ...(party.campaign.second ? { second: copySecond(party.campaign.second) } : {}), // п27.4 (ADR-0223)
       },
       hints: { ...party.hints },
       research: {
@@ -815,6 +827,10 @@ function parseSave(json: string): SaveData {
   // п23.4 (ADR-0192 п. 19): у v6 — інциденти обов'язкові; у v1–v5 поле не читається (міграція — без інцидентів).
   if (hasIncidents(data.version) && ccsv !== undefined && !validIncidents(ccsv.incidents, st.geo)) {
     fail('Пошкоджені дані збереження: інциденти');
+  }
+  // п27.4 (ADR-0223): друга мета — лише у v8 і лише коректна (validSecond).
+  if (ccsv?.second !== undefined && (data.version !== SAVE_VERSION || !validSecond(ccsv.second, ccsv.status))) {
+    fail('Пошкоджені дані збереження: друга мета');
   }
   // П9.2: поле hints опційне (старі сейви) — але якщо є, має бути об'єктом.
   if (data.state.hints !== undefined && (typeof data.state.hints !== 'object' || data.state.hints === null)) {
@@ -1112,6 +1128,7 @@ export function deserializeParty(json: string): Party {
         : migratedRegions(geo)),
       // п23.4 (ADR-0192 п. 19): v6 — копія; v1–v5 — без інцидентів, розіграш — з поточної доби
       incidents: hasIncidents(data.version) && cc.incidents !== undefined ? copyIncidents(cc.incidents) : migratedIncidents(geo),
+      ...('second' in cc && cc.second !== undefined ? { second: copySecond(cc.second) } : {}), // п27.4 (ADR-0223)
     },
     // П9.2: відсутнє поле hints (старі сейви) = усі підказки ще не показано.
     hints: { ...defaultHints(), ...(data.state.hints ?? {}) },

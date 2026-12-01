@@ -75,11 +75,16 @@ export const STORY_CARDS: readonly StoryCard[] = [
   { id: 'gate-key', speaker: 'technomancer' },
   { id: 'gate-open', speaker: 'rift' },
   { id: 'victory', speaker: 'curator' },
+  // п27.4 (ADR-0223): друга мета — вхід, «Серце» відкрите, друга перемога; печаті — картки районів нижче
+  { id: 'second-goal', speaker: 'curator' },
+  { id: 'heart-open', speaker: 'rift' },
+  { id: 'victory-2', speaker: 'curator' },
   ...STORY_THREATS.map((t) => ({ id: 'threat-' + t, speaker: 'rift' as const, ...(t === 40 ? { choice: THREAT_TRADE } : {}) })),
   ...districtCards('incident', TRUST_TRADE, 'incident'),
   ...districtCards('bonus-lost'),
   ...districtCards('bonus-back'),
   ...districtCards('out'),
+  ...districtCards('seal'), // п27.4: печать району закрито
   { id: 'first-rank', speaker: 'soldier' },
   { id: 'first-death', speaker: 'soldier' },
   { id: 'first-veteran', speaker: 'soldier' },
@@ -123,6 +128,11 @@ function logTriggers(party: StoryParty, from: number): Set<string> {
     else if (e.type === 'mission_won' || e.type === 'incident_won') hit.add('first-win');
     else if (e.type === 'incident_spawned') hit.add('incident-' + e.region);
     else if (e.type === 'region_out') hit.add('out-' + e.region);
+    // п27.4 (ADR-0223): друга мета
+    else if (e.type === 'second_goal') hit.add('second-goal');
+    else if (e.type === 'rift_sealed') hit.add('seal-' + e.region);
+    else if (e.type === 'heart_open') hit.add('heart-open');
+    else if (e.type === 'campaign_victory2') hit.add('victory-2');
     else if (e.type === 'region_trust') {
       const before = e.trust - e.delta;
       if (e.trust < TRUST_BONUS_MIN && before >= TRUST_BONUS_MIN) hit.add('bonus-lost-' + e.region);

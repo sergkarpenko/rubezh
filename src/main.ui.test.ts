@@ -1698,16 +1698,48 @@ describeScenario('п18.3: загроза 100 — поразка; перемог�
     });
     expect($('campaign-goal').textContent).toContain('Браму Розриву зачинено'); // п18.5
     expect($('campaign-victory').classList.contains('hidden')).toBe(false);
-    expect($('campaign-victory-text').textContent).toBe('Брама Розриву зачинена на 1-й добі.');
+    expect($('campaign-victory-text').textContent).toBe(
+      'Брама Розриву зачинена на 1-й добі. «Грати далі» — друга мета: закрити Розрив у районах і знищити його Серце.'
+    );
     expect($('campaign-score').textContent).toBe('375');
     expect($('campaign-score-lines').textContent).toBe('зонди 0 × 100 · місії 0 × 150 · живі 6 × 50 · кредити 0,25 × 300');
     btn('btn-continue').click();
     expect($('campaign-victory').classList.contains('hidden')).toBe(true);
     expect($('log').textContent).toContain('Партію продовжено');
+    // п27.4 (ADR-0223): «Грати далі» після Брами — друга мета: печаті в «Сенсорній сітці», загроза знову росте
+    expect($('campaign-goal').textContent).toContain('Друга мета: закрийте Розрив у районах — печатей 0 з 4.');
+    expect(document.getElementById('btn-seal-west')).not.toBeNull();
+    expect(document.getElementById('btn-gate')).toBeNull();
+    const threat = Number($('threat-num').textContent);
     passDay();
     expect($('clock').textContent).toBe('Д2 00:00');
-    expect($('campaign-goal').textContent).toContain('Браму Розриву зачинено');
+    expect(Number($('threat-num').textContent)).toBeGreaterThan(threat);
     expect($('campaign-score').textContent).toBe('375');
+  });
+
+  step('п27.4: перемога над «Серцем» — другий рядок рахунку; «Грати далі» — без нової мети, загроза стоїть', () => {
+    btn('btn-play-again').click();
+    saveWithCampaign((c) => {
+      c.status = 'перемога';
+      c.victoryDay = 1;
+      c.score = { probesShotDown: 0, missionsWon: 0, veteransAlive: 6, moneyLeft: 300, total: 375 };
+      c.second = {
+        sealed: ['west', 'north', 'east', 'south'],
+        heartReadyAt: 0,
+        victoryDay: 1,
+        score: { probesShotDown: 0, missionsWon: 5, veteransAlive: 6, moneyLeft: 300, total: 1125 },
+      };
+    });
+    expect($('campaign-victory').classList.contains('hidden')).toBe(false);
+    expect($('campaign-victory-text').textContent).toBe('Серце Розриву знищено на 1-й добі — місто вільне.');
+    expect($('campaign-score').textContent).toBe('1\u00a0125');
+    expect($('campaign-first-score').textContent).toBe('Брама Розриву — 1-а доба, рахунок 375');
+    expect($('campaign-goal').textContent).toContain('Серце Розриву знищено');
+    btn('btn-continue').click();
+    expect($('campaign-victory').classList.contains('hidden')).toBe(true);
+    const threat = $('threat-num').textContent;
+    passDay();
+    expect($('threat-num').textContent).toBe(threat);
   });
 
   step('«Грати знов»: рестарт — нова кампанія «триває», екран приховано', () => {
@@ -1866,10 +1898,16 @@ describePage('П11.6: критичний флоу «дослідити → ви�
     // чиста партія: сід 42, «норма» (баланс 300, ростер 6)
     startParty();
     // п18.3: 36 діб без місій — загроза 100 і поразка; флоу науки — у партії після перемоги
-    // (endless, ADR-0033: загроза не росте), як після «Грати далі»
+    // (endless, ADR-0033: загроза не росте), як після «Грати далі»; п27.4 — після «Серця» (друга мета пройдена)
     saveWithCampaign((c) => {
       c.status = 'перемога';
       c.score = { probesShotDown: 0, missionsWon: 0, veteransAlive: 6, moneyLeft: 300, total: 375 };
+      c.second = {
+        sealed: ['west', 'north', 'east', 'south'],
+        heartReadyAt: 0,
+        victoryDay: 1,
+        score: { probesShotDown: 0, missionsWon: 0, veteransAlive: 6, moneyLeft: 300, total: 375 },
+      };
     });
     btn('btn-continue').click();
 

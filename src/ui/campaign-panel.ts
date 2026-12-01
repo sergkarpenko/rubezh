@@ -6,6 +6,8 @@
 import { ASSAULT_THRESHOLDS, THREAT_MAX, campaignScore, type CampaignScore } from '../core/campaign';
 import { SCORE_PER_MISSION_WON, SCORE_PER_MONEY, SCORE_PER_PROBE_SHOT_DOWN, SCORE_PER_VETERAN_ALIVE } from '../core/campaign';
 import { gateKeyDone, gateOpen } from '../core/assault';
+import { heartOpen, sealOpen, sealsDone } from '../core/second-goal';
+import { REGION_IDS, REGION_NAMES } from '../core/regions';
 import { ENEMY_KINDS, ENEMY_ORDER } from '../core/enemies';
 import { TICK_MINUTES, geoDay } from '../core/geo';
 import { CHAMPION_TROPHY_NAME, KEY_PROJECTS, missingTrophies, type ProjectDef } from '../core/research';
@@ -54,7 +56,8 @@ export function nextKeyProject(party: Party): ProjectDef | null {
 // Рядок «що далі» панелі: протокол і чого бракує, або стан Брами.
 export function goalNextText(party: Party): string {
   const c = party.campaign;
-  if (c.status === 'перемога') return 'Браму Розриву зачинено — кампанію виграно.';
+  if (c.status === 'перемога') return c.second ? 'Серце Розриву знищено — місто вільне.' : 'Браму Розриву зачинено — кампанію виграно.';
+  if (c.second) return secondNextText(party); // п27.4 (ADR-0223)
   const next = nextKeyProject(party);
   if (next === null) {
     if (gateOpen(party)) return 'Брама Розриву відкрита — атакуйте її в «Сенсорній сітці» або тапом по порталу на геосцені.';
@@ -69,6 +72,24 @@ export function goalNextText(party: Party): string {
   if (active) return head + ' — у роботі, ' + active.invested + ' з ' + next.points + ' очок потоку.';
   if (goalLackText(party) !== null) return head; // аудит PR #516: «Бракує трофеїв» — окремим рядком, як у превʼю
   return head + ' — трофеїв досить, дослідіть у «Лабораторії» на картині бази.';
+}
+
+// п27.4 (ADR-0223): «що далі» другої мети — печаті, повтор після поразки, «Серце».
+export function secondNextText(party: Party): string {
+  const c = party.campaign;
+  const s = c.second;
+  if (!s) return '';
+  if (heartOpen(party)) return 'Серце Розриву відкрите — атакуйте його в «Сенсорній сітці».';
+  if (s.heartReadyAt !== undefined) {
+    const left = Math.max(1, Math.ceil((s.heartReadyAt - party.geo.minute) / TICK_MINUTES));
+    return 'Серце Розриву — нова спроба через ' + ticksText(left) + '.';
+  }
+  // аудит PR #592: усі печаті закрито, а «Серце» відкриває наступний тік кампанії
+  if (sealsDone(c)) return 'Усі печаті закрито — Серце Розриву відкриється з плином часу.';
+  const open = REGION_IDS.filter((id) => sealOpen(party, id));
+  const head = 'Друга мета: закрийте Розрив у районах — печатей ' + s.sealed.length + ' з ' + REGION_IDS.length + '.';
+  if (open.length > 0) return head + ' Печать чекає в «Сенсорній сітці»: ' + open.map((id) => REGION_NAMES[id]).join(', ') + '.';
+  return head + ' Нова спроба печаті — через добу після поразки.';
 }
 
 // Рядок «Бракує трофеїв: …» для наступного ключового протоколу (не в роботі); null — не бракує.
@@ -93,8 +114,18 @@ export function goalChain(party: Party): { text: string; cls: 'done' | 'now' | '
       out.push({ text: '◉ ' + name, cls: 'now' });
     } else out.push({ text: '○ ' + name, cls: 'later' });
   }
-  const won = party.campaign.status === 'перемога';
+  const c = party.campaign;
+  const won = c.status === 'перемога' || c.second !== undefined;
   out.push(won ? { text: '✓ Брама', cls: 'done' } : current ? { text: '○ Брама', cls: 'later' } : { text: '◉ Брама', cls: 'now' });
+  // п27.4 (ADR-0223): друга мета — печаті районів і «Серце»
+  const s = c.second;
+  if (!s) return out;
+  for (const id of REGION_IDS)
+    out.push(s.sealed.includes(id) ? { text: '✓ ' + REGION_NAMES[id], cls: 'done' } : { text: '○ ' + REGION_NAMES[id], cls: 'later' });
+  const heartWon = s.victoryDay !== null;
+  out.push(
+    heartWon ? { text: '✓ Серце', cls: 'done' } : sealsDone(c) ? { text: '◉ Серце', cls: 'now' } : { text: '○ Серце', cls: 'later' }
+  );
   return out;
 }
 
@@ -107,8 +138,24 @@ export function assaultsText(party: Party): string {
 }
 
 // Рахунок партії: зафіксований у мить кінця або (банкрутство — рахунку ядро не фіксує) поточний.
+// п27.4 (ADR-0223): у другій меті рахунок першої перемоги лишається в score — кінець партії рахує свій:
+// перемога над «Серцем» — second.score, поразка й банкрутство — поточний.
 export function endScore(party: Party): CampaignScore {
-  return party.campaign.score ?? campaignScore(party.geo, party.roster, party.econ);
+  const c = party.campaign;
+  if (c.second) return c.second.score ?? campaignScore(party.geo, party.roster, party.econ);
+  return c.score ?? campaignScore(party.geo, party.roster, party.econ);
+}
+
+// Рахунок екрана перемоги і рядка журналу «Перемогу зафіксовано»: друга перемога — second.score, перша — score.
+export function victoryScore(party: Party): CampaignScore {
+  return party.campaign.second?.score ?? endScore(party);
+}
+
+// п27.4: рядок першої перемоги під рахунком другої (null — другої мети ще немає).
+export function firstVictoryText(party: Party): string | null {
+  const c = party.campaign;
+  if (!c.second || c.score === null) return null;
+  return 'Брама Розриву — ' + (c.victoryDay ?? geoDay(party.geo)) + '-а доба, рахунок ' + scoreNumber(c.score.total);
 }
 
 // Розклад рахунку: «зонди 3 × 100 · місії 5 × 150 · живі 4 × 50 · кредити 0,25 × 400».
@@ -141,12 +188,23 @@ export function scoreNumber(n: number): string {
 // Причина поразки: загроза 100 (доба поразки ядра) або банкрутство (доба геоцени).
 export function defeatText(party: Party): string {
   const c = party.campaign;
-  if (c.status === 'поразка') return 'Загроза Розриву досягла ' + THREAT_MAX + ' на ' + (c.defeatDay ?? geoDay(party.geo)) + '-й добі.';
+  if (c.status === 'поразка') {
+    const head = 'Загроза Розриву досягла ' + THREAT_MAX + ' на ' + (c.defeatDay ?? geoDay(party.geo)) + '-й добі.';
+    // п27.4 (ADR-0223): поразка в другій меті — перша перемога лишається в рахунку
+    return c.second ? head + ' Друга мета: печатей ' + c.second.sealed.length + ' з ' + REGION_IDS.length + '.' : head;
+  }
   return 'Банкрутство — немає боєготових і кредитів на вербування.'; // превʼю власника дослівно
 }
 
 export function victoryText(party: Party): string {
-  return 'Брама Розриву зачинена на ' + (party.campaign.victoryDay ?? geoDay(party.geo)) + '-й добі.';
+  const s = party.campaign.second;
+  if (s?.victoryDay != null) return 'Серце Розриву знищено на ' + s.victoryDay + '-й добі — місто вільне.';
+  // п27.4 (ADR-0223): після Брами «Грати далі» — друга мета
+  return (
+    'Брама Розриву зачинена на ' +
+    (party.campaign.victoryDay ?? geoDay(party.geo)) +
+    '-й добі. «Грати далі» — друга мета: закрити Розрив у районах і знищити його Серце.'
+  );
 }
 
 // Чип загрози в шапці: число, смужка 0–100 з рисками порогів штурму, колір за рівнем.
@@ -200,8 +258,11 @@ export function renderEndScreens(party: Party, victoryShown: boolean, defeatShow
   el('campaign-defeat').classList.toggle('hidden', !defeatShown);
   if (party.campaign.status === 'перемога') {
     // П8.3a: рахунок перемоги лишається і після «Грати далі» (екран схований)
-    const s = endScore(party);
+    const s = victoryScore(party);
     el('campaign-victory-text').textContent = victoryText(party);
+    const first = firstVictoryText(party); // п27.4: другий рядок — перша перемога
+    el('campaign-first-score').textContent = first ?? '';
+    el('campaign-first-score').classList.toggle('hidden', first === null);
     el('campaign-score').textContent = scoreNumber(s.total);
     el('campaign-score-lines').textContent = scoreLinesText(s);
   }

@@ -14,17 +14,27 @@ import {
   completeMission,
   createIncidentMission,
   createMission,
+  createSealMission,
   missionOutcome,
   squadZone,
   type Mission,
+  type MissionOp,
 } from '../core/mission';
 import { completeIncident, type IncidentType } from '../core/incidents';
-import { REGION_NAMES, TRUST_INCIDENT_LOST } from '../core/regions';
+import { REGION_NAMES, TRUST_INCIDENT_LOST, type RegionId } from '../core/regions';
 import { INCIDENT_WORD } from './incidents-panel';
 import { unitFigure } from '../core/render-core';
 import { squadSize } from '../core/research';
 import { awardTrophies } from '../core/research';
-import { completeAssault, completeGate, createAssault, createGateMission, type CampaignBattleOptions } from '../core/assault';
+import {
+  completeAssault,
+  completeGate,
+  createAssault,
+  createGateMission,
+  createHeartMission,
+  type CampaignBattleOptions,
+} from '../core/assault';
+import { completeHeart, completeSeal } from '../core/second-goal';
 import { applyMissionResult, deployRoles, missionSquad } from '../core/squad';
 import { RANK_NAMES, rankOf, type SoldierCareer } from '../core/career';
 // Т.28 (ADR-0091): броня й око загиблих — на склад, витратники зникають.
@@ -175,6 +185,8 @@ export interface BattleUI {
   launchAssault(): void; // п18.4 (ADR-0156): штурм бази — бій одразу (рішення власника «А. Мінімум»)
   launchGate(): void; // п18.4: фінал «Брама Розриву» — кнопкою панелі зондів
   launchIncident(incidentId: string): void; // п23.6 (ADR-0197): місія інциденту — кнопкою панелі «Інциденти»
+  launchSeal(region: RegionId): void; // п27.4 (ADR-0223): печать району другої мети
+  launchHeart(): void; // п27.4: фінал другої мети «Серце Розриву»
   close(): void;
   finish(outcome: BattleOutcome): void;
   checkOutcome(): boolean;
@@ -187,8 +199,12 @@ export interface BattleUI {
 }
 
 // п18.4 (ADR-0156): банер результату штурму чи брами.
-export function campaignBanner(op: 'штурм' | 'брама', outcome: BattleOutcome): string {
+export function campaignBanner(op: MissionOp, outcome: BattleOutcome): string {
   if (op === 'штурм') return outcome === 'перемога' ? 'ШТУРМ ВІДБИТО ✓' : 'ШТУРМ НЕ ВІДБИТО ✗ — втрачено 30 % кредитів і половину складу';
+  // п27.4 (ADR-0223): печать району і фінал другої мети
+  if (op === 'печать') return outcome === 'перемога' ? 'РОЗРИВ У РАЙОНІ ЗАКРИТО ✓' : 'ПЕЧАТЬ НЕ ЗАКРИТО ✗ — повтор через добу';
+  if (op === 'серце')
+    return outcome === 'перемога' ? 'СЕРЦЕ РОЗРИВУ ЗНИЩЕНО ✓ — ДРУГА ПЕРЕМОГА' : 'СЕРЦЕ РОЗРИВУ ВСТОЯЛО ✗ — повтор через добу';
   if (outcome === 'перемога') return 'БРАМУ РОЗРИВУ ЗАКРИТО ✓ — ПЕРЕМОГА';
   return 'БРАМА РОЗРИВУ ВСТОЯЛА ✗ — повтор через добу';
 }
@@ -203,8 +219,12 @@ export function incidentBanner(type: IncidentType, outcome: BattleOutcome): stri
 // п23.6 (аудит PR #561): текст вікна «Евакуювати останнього?» — за місією. Зонд і штурм — як з Т.71;
 // інцидент — наслідок для інциденту: «Порятунок» з евакуйованими цивільними (не менше порога) — розв'язано,
 // інакше — пропущено (−15 довіри, ADR-0195 рішення 2).
-export function evacConfirmText(state: GameState, incident: IncidentType | undefined, name: string): string {
+// п27.4 (ADR-0223, аудит PR #592): фінали й печать — наслідок бою кампанії (op — раніше за incident: печать — бій «Якоря»).
+export function evacConfirmText(state: GameState, incident: IncidentType | undefined, name: string, op?: MissionOp): string {
   const head = name + ' — останній оперативник на полі. ';
+  if (op === 'печать') return head + 'Місію буде завершено: печать не закрито — загроза +10, повтор через добу.';
+  if (op === 'серце') return head + 'Місію буде завершено: Серце Розриву встоїть — загроза +10, повтор через добу.';
+  if (op === 'брама') return head + 'Місію буде завершено: Брама Розриву встоїть — загроза +10, повтор через добу.';
   if (incident === undefined) return head + 'Місію буде завершено без премії, зонд Розриву лишиться активним.';
   const saved = (state.evacuated ?? []).filter((u) => u.civilian === true).length;
   if (state.rescue !== undefined && saved >= state.rescue.need)
@@ -566,9 +586,13 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         ? 'штурм бази'
         : mission.briefing.op === 'брама'
           ? 'Брама Розриву'
-          : mission.briefing.incident !== undefined
-            ? INCIDENT_WORD[mission.briefing.incident] // п23.6: місія інциденту
-            : mission.briefing.kind;
+          : mission.briefing.op === 'серце'
+            ? 'Серце Розриву'
+            : mission.briefing.op === 'печать'
+              ? 'печать Розриву' // п27.4 (ADR-0223)
+              : mission.briefing.incident !== undefined
+                ? INCIDENT_WORD[mission.briefing.incident] // п23.6: місія інциденту
+                : mission.briefing.kind;
     el('bctx-time').textContent = geoClock(deps.getParty().geo) + ' · заморожено';
     // Т.33: поки плашка ходу демонів на екрані — хід ще їхній (стан ядра вже передав хід загону)
     el('bctx-turn').textContent =
@@ -1016,6 +1040,16 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   function launchGate(): void {
     start(createGateMission, '▶ Брама Розриву: загін висаджено біля брами');
   }
+  // п27.4 (ADR-0223): друга мета — печать району (бій «Якоря») і фінал «Серце Розриву»
+  function launchSeal(region: RegionId): void {
+    start(
+      (party, opts) => createSealMission(party.geo, region, { ...opts, threat: party.campaign.threat, preset: party.campaign.preset }),
+      '▶ Печать: загін висаджено в районі «' + REGION_NAMES[region] + '»'
+    );
+  }
+  function launchHeart(): void {
+    start(createHeartMission, '▶ Серце Розриву: загін висаджено біля серця');
+  }
   // п23.6 (ADR-0197): місія інциденту — з активного інциденту; склад ворогів — за загрозою, як у зонда
   function launchIncident(incidentId: string): void {
     const inc = deps.getParty().campaign.incidents.list.find((i) => i.id === incidentId);
@@ -1098,6 +1132,9 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const incident = mission.briefing.incident; // п23.6 (ADR-0197): місія інциденту — свої наслідки
     if (op === 'штурм') completeAssault(party, outcome === 'перемога' ? 'перемога' : 'поразка');
     else if (op === 'брама') completeGate(party, outcome);
+    else if (op === 'печать')
+      completeSeal(party, mission.briefing.region as RegionId, outcome); // п27.4 (ADR-0223)
+    else if (op === 'серце') completeHeart(party, outcome);
     else if (incident !== undefined)
       completeIncident(party.campaign.incidents, party.geo.log, mission.briefing.probeId, outcome, party.geo.minute);
     else completeMission(party.geo, mission.briefing.probeId, outcome);
@@ -1196,6 +1233,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     launchAssault,
     launchGate,
     launchIncident,
+    launchSeal,
+    launchHeart,
     close,
     finish,
     checkOutcome,

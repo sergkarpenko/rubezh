@@ -34,10 +34,10 @@ function fresh(seed = 7): Party {
 }
 
 describe('п27.2: каталог (ADR-0220 п. 10)', () => {
-  it('id без повторів; 8 віх, 5 порогів, 16 карток районів, 3 загону; мовець району — з районом', () => {
+  it('id без повторів; 8 віх, 3 другої мети (п27.4), 5 порогів, 20 карток районів, 3 загону; мовець району — з районом', () => {
     const all = STORY_CARDS.map((c) => c.id);
     expect(new Set(all).size).toBe(all.length);
-    expect(all.length).toBe(8 + 5 + 16 + 3);
+    expect(all.length).toBe(8 + 3 + 5 + 20 + 3);
     for (const c of STORY_CARDS) expect(c.speaker === 'district').toBe(c.region !== undefined);
     expect(() => storyCard('nope')).toThrow('Невідома сюжетна картка: nope');
   });

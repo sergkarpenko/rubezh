@@ -6,7 +6,8 @@
 // логіка ядра — виклики src/core, DOM — через хелпер el (src/ui/dom.ts).
 
 import { hireCutPct, sensorRadar } from '../core/base';
-import { gateKeyDone, gateOpen } from '../core/assault';
+import { HEART_ENEMIES, gateKeyDone, gateOpen } from '../core/assault';
+import { heartOpen, sealOpen } from '../core/second-goal';
 import {
   SENSOR_RANGE,
   TICK_MINUTES,
@@ -34,7 +35,7 @@ import {
   type Fighter,
   type InterceptChoice,
 } from '../core/intercept';
-import { REGION_IDS, REGION_NAMES, totalTrust } from '../core/regions';
+import { REGION_IDS, REGION_NAMES, totalTrust, type RegionId } from '../core/regions';
 import { drawRegionsLayer, renderRegions } from './regions-panel';
 import { drawIncidentsLayer, renderIncidents } from './incidents-panel';
 import { dailyAllowance, hirePrice, missionBonus } from '../core/economy';
@@ -97,6 +98,12 @@ export const EQUIP_ITEMS: [SoldierItemId, keyof SoldierEquipment, string][] = [
   ['grenade', 'grenade', 'граната'],
   ['breach-charge', 'charge', 'заряд'], // п18.5 (ADR-0157): «Пробивний заряд» (до п18.5 панель його не видавала)
 ];
+
+// п27.4 (ADR-0223): цілі другої мети на зараз — «Серце», коли відкрите, інакше печаті доступних районів.
+export function secondTargets(party: Party): (RegionId | 'серце')[] {
+  if (heartOpen(party)) return ['серце'];
+  return REGION_IDS.filter((id) => sealOpen(party, id));
+}
 
 // п18.5 (ADR-0157): клітинка Брами Розриву на геосцені — праворуч від вузла (горизонталь замкнена).
 export function gateCell(party: Pick<Party, 'geo'>): Vec2 {
@@ -184,6 +191,8 @@ export interface PanelsDeps {
   renderAll(): void;
   launchMission(probeId: string): void;
   launchGate(): void; // п18.4 (ADR-0156): фінал «Брама Розриву»
+  launchSeal(region: RegionId): void; // п27.4 (ADR-0223): печать району другої мети
+  launchHeart(): void; // п27.4: фінал другої мети «Серце Розриву»
   launchIncident(incidentId: string): void; // п23.6 (ADR-0197): місія інциденту району
   drainGeo(): void; // нові geo-події → журнал (seen-трекінг у src/ui/journal.ts)
   drainEcon(): void; // нові події економіки → журнал
@@ -258,9 +267,11 @@ export function createPanels(deps: PanelsDeps): Panels {
     // п19.5: значок вузла з аркуша (фолбек — вежа-радар, далі піксельний спрайт ВУЗОЛ)
     drawGeoBaseSprite(ctx, { cx: b.x * GCELL + GCELL / 2, cy: b.y * GCELL + GCELL / 2, size: GCELL });
     // п18.5 (ADR-0157; рішення власника «А. Кодом»): Брама Розриву — портал у клітинці праворуч від вузла
-    if (gateKeyDone(party) && party.campaign.status === 'триває') {
+    // п27.4 (ADR-0223): у другій меті портал — лише коли відкрите «Серце Розриву» (тап — атака «Серця»)
+    const portal = gateOpen(party) || heartOpen(party);
+    if (gateKeyDone(party) && party.campaign.status === 'триває' && (party.campaign.second === undefined || portal)) {
       const g = gateCell(party);
-      drawGatePortal(ctx, { cx: g.x * GCELL + GCELL / 2, cy: g.y * GCELL + GCELL / 2, size: GCELL, open: gateOpen(party) });
+      drawGatePortal(ctx, { cx: g.x * GCELL + GCELL / 2, cy: g.y * GCELL + GCELL / 2, size: GCELL, open: portal });
     }
 
     // П7.5 (ADR-0032): маркер винищувача на геосцені — лише поза базою (на базі він у
@@ -304,7 +315,7 @@ export function createPanels(deps: PanelsDeps): Panels {
       base: { x: b.x, y: b.y },
       scanActive: ga !== null && ga.kind === 'gscan',
       range: rr, // п18.5: розгортка радара 6
-      ...(gateOpen(party) ? { gate: gateCell(party) } : {}), // п18.5: пульс відкритої брами
+      ...(portal ? { gate: gateCell(party) } : {}), // п18.5: пульс відкритої брами; п27.4 — і «Серця»
     });
     if (ga !== null) drawAnimFrame(ctx, ga, deps.geoAnimNow(), GCELL, 0, cv.width, cv.height);
 
@@ -325,6 +336,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     // п19.4: дистанції бою і модуль — у середній колонці «Перехоплювачі» (видна без вкладки) — не рахуються
     let n = 0;
     if (gateOpen(party) && readySoldiers(party.roster).length > 0) n++; // п18.4: брама чекає атаки
+    if (readySoldiers(party.roster).length > 0) n += secondTargets(party).length; // п27.4: печаті й «Серце»
     for (const u of detectedProbes(party.geo)) {
       if (canIntercept(party, u)) n++;
       if (targets.has(u.id)) n++;
@@ -351,6 +363,28 @@ export function createPanels(deps: PanelsDeps): Panels {
     return div;
   }
 
+  // п27.4 (ADR-0223): рядки другої мети в панелі зондів — печаті відкритих районів і «Серце Розриву»,
+  // кнопки — як «▶ Атакувати Браму Розриву» (боєготових немає — вимкнені з причиною).
+  function secondRow(party: Party, target: RegionId | 'серце'): HTMLElement {
+    const div = document.createElement('div');
+    div.className = 'probe';
+    const heart = target === 'серце';
+    div.innerHTML = heart
+      ? '<b>Серце Розриву</b> · відкрите<br><span class="meta">фінал другої мети · ' + HEART_ENEMIES + ' ворогів</span>'
+      : '<b>Печать Розриву</b> · ' + REGION_NAMES[target] + '<br><span class="meta">друга мета · знищіть якір</span>';
+    const btn = document.createElement('button');
+    btn.className = 'mission';
+    btn.id = heart ? 'btn-heart' : 'btn-seal-' + target;
+    btn.textContent = heart ? '▶ Атакувати Серце Розриву' : '▶ Закрити печать: ' + REGION_NAMES[target];
+    const ready = readySoldiers(party.roster).length;
+    btn.disabled = deps.inBattle() || deps.isGameOver() || ready === 0;
+    if (ready === 0) btn.title = 'Немає боєготових оперативників — чекайте одужання або вербуйте';
+    btn.onclick = () => (heart ? deps.launchHeart() : deps.launchSeal(target));
+    div.appendChild(btn);
+    setWhy(btn, btn.disabled && btn.title !== '' ? btn.title : null);
+    return div;
+  }
+
   function renderProbes(): void {
     const party = deps.getParty();
     const box = el('probes');
@@ -358,6 +392,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     const detected = detectedProbes(party.geo);
     const targets = new Set(missionTargets(party.geo).map((u) => u.id));
     if (gateOpen(party)) box.appendChild(gateRow(party)); // п18.4: фінал — над зондами
+    for (const t of secondTargets(party)) box.appendChild(secondRow(party, t)); // п27.4: друга мета — над зондами
     if (detected.length === 0) {
       if (box.childElementCount === 0) box.innerHTML = '<div class="meta">Нічого не виявлено — рухайте час.</div>';
       return;
