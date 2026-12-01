@@ -46,6 +46,7 @@ export interface JournalDeps {
   // умов); опціональні, щоб ізоляція звуку лишалась тривіальною (критерій 1).
   onBattleSound?(e: GameEvent): void; // постріл/влучання/смерть з подій бою
   onGeoSound?(e: GeoEvent): void; // виявлення НЛО, результат місії
+  onResearchSound?(e: ResearchEvent): void; // п27.6: приміщення готове, протокол завершено
   party(): Party; // П9.2: прапорці підказок живуть у Party (сейв-сумісні, ADR-0026)
   isEvacOperative?(id: string): boolean; // Т.72: юніт із цим id — оперативник гравця в бою з клітинками висадки; без цієї залежності підказки немає
   onAdd?(): void; // Т.268 (ADR-0219): новий запис — значок журналу оновлює лічильник
@@ -203,6 +204,7 @@ export function createJournal(deps: JournalDeps): Journal {
       }
       const msg = researchEventText(e, recruit);
       if (msg) journal(msg.text, msg.cls, 'base');
+      deps.onResearchSound?.(e); // п27.6 (ADR-0225)
     }
   }
 

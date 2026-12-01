@@ -733,6 +733,20 @@ describe('Journal: adopt/resetBattle', () => {
     expect(document.querySelector('#log li')!.textContent).toBe('⚑ Приміщення готове: «Казарма» II ✓');
   });
 
+  it('п27.6 (ADR-0225): кожна нова подія науки йде і в звук (приміщення готове, протокол)', () => {
+    const p = createParty(42);
+    p.econ.money = 2000;
+    const onResearchSound = vi.fn();
+    const j = createJournal(makeDeps({ party: () => p, researchLog: () => p.research.log, onResearchSound }));
+    j.adopt(p);
+    startBuild(p.econ, p.research, p.base, 4, 'barracks');
+    while (p.base.build !== null) baseTick(p.base, p.research, p.roster);
+    j.drainResearch();
+    expect(onResearchSound.mock.calls.map((c) => (c[0] as { type: string }).type)).toEqual(['build', 'built']);
+    j.drainResearch(); // повторний дрен — без нових подій
+    expect(onResearchSound).toHaveBeenCalledTimes(2);
+  });
+
   it('resetBattle: наступний бій (новий лог) дренується з початку', () => {
     const log1: GameEvent[] = [evBattle({ type: 'shot', shooterId: 's1', targetId: 'a1', mode: 'snap', hit: true, damage: 3 })];
     const j = createJournal(makeDeps({ battleLog: () => log1 }));
