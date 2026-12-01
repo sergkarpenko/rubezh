@@ -33,6 +33,7 @@ import { createJournal, type LogFilter } from './ui/journal';
 import { createLogBadge, type LogBadge } from './ui/log-badge';
 // П11.7 (ADR-0059): звуковий шар — WebAudio синтезом кодом, модуль src/ui/audio.ts.
 import { createSound } from './ui/audio';
+import { createMusic, musicScene } from './ui/music';
 // П14.8 (ADR-0073): ambient-шар — модуль src/ui/ambient.ts.
 import { createAmbient } from './ui/ambient';
 // пR.2 (ADR-0037): панелі стану і топбара — модуль src/ui/panels.ts; масштаб сітки — src/ui/grid.ts.
@@ -197,6 +198,16 @@ initPanelFrame((url, onLoad) => {
 // траєкторії; події бою/геосцени подає drain-контур журналу, точкові
 // виклики — кліки UI. Створюється ДО журналу: хуки звуку йдуть у його deps.
 const sound = createSound();
+// п27.5 (ADR-0220 п. 14, ADR-0224): музика «темний синтвейв» на тому самому контексті — тема за сценою (стартовий
+// екран, геосцена, бій), старт — після першого жесту, пауза — прихована вкладка, вимкнений «Звук» чи «Музика».
+// Сцену читає лише замиканням (на межі такту), стан гри не чіпає (ADR-0003)
+const music = createMusic({
+  context: () => sound.context(),
+  scene: () => musicScene(!el('start-screen').classList.contains('hidden'), party !== null, ui.mission !== null),
+  audible: () => sound.enabled() && typeof document !== 'undefined' && document.visibilityState === 'visible',
+  every: (cb, ms) => setInterval(cb, ms),
+  cancel: (h) => clearInterval(h as ReturnType<typeof setInterval>),
+});
 
 // П14.8 (ADR-0073): ambient-шар — обмежені «живі» ефекти відображення
 // (пульс стін бою, розгортка радара, мерехтіння вогнів міст, підсвічування
@@ -1251,13 +1262,16 @@ if (typeof document !== 'undefined') {
   // перший звук іде з жесту користувача — AudioContext розблоковується (autoplay).
   document.addEventListener('click', (ev) => {
     if ((ev.target as HTMLElement | null)?.closest('button')) sound.play('click');
+    music.gesture(); // п27.5: перший жест гравця — музика може грати (політика автозапуску)
   });
+  document.addEventListener('keydown', () => music.gesture());
   // П14.8 (ADR-0073): гейт видимості — у фоні 0 перерисовок: планування
   // знімаємо самі (не сподіваємось на тротлинг rAF браузера); повернення
   // видимості поновлює цикл, якщо тумблер увімкнено.
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) ambient.pause();
     else ambient.resume();
+    music.sync(); // п27.5: прихована вкладка — музика згасає, повернення — тема з першого такту
   });
   // П12.3 (ADR-0065/0059): тумблер звуку мігрував з топбара у вікно
   // «Налаштування» (settings.ts) — єдине джерело стану залишається
@@ -1292,7 +1306,16 @@ if (typeof document !== 'undefined') {
   };
   syncStartAnim();
   const settings = createSettings({
-    sound,
+    // п27.5: «Звук» вимкнено — тиша і музики; увімкнено — музика поновлюється, якщо ввімкнено «Музика»
+    sound: {
+      enabled: () => sound.enabled(),
+      toggle: () => {
+        const on = sound.toggle();
+        music.sync();
+        return on;
+      },
+    },
+    music, // п27.5 (ADR-0224): тумблер «Музика»
     ambient: {
       enabled: () => ambient.enabled(),
       toggle: () => {

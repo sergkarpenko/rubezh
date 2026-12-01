@@ -1,0 +1,376 @@
+// п27.5 (ADR-0224): музика «темний синтвейв» — теми як дані, крок секвенсора на мок-контексті, планувальник
+// (перший жест, тумблер «Музика», пауза, зміна сцени на межі такту, відставання без лавини нот), детермінізм.
+import { describe, expect, it, vi, type Mock } from 'vitest';
+import { createSound } from './audio';
+import {
+  createMusic,
+  makeBus,
+  midiFreq,
+  MUSIC_GAIN,
+  musicScene,
+  playStep,
+  THEMES,
+  type MusicContext,
+  type MusicScene,
+  type MusicStore,
+} from './music';
+
+interface Rec {
+  osc: { type: string; f: number; start: number }[];
+  src: { start: number }[];
+  master: { v: number; t: number }[];
+  filters: { type: string; f: number[] }[];
+  resume: Mock<() => void>;
+}
+
+function mockCtx(opts: { filter?: boolean; state?: string } = {}): { ctx: MusicContext & { currentTime: number }; rec: Rec } {
+  const rec: Rec = { osc: [], src: [], master: [], filters: [], resume: vi.fn<() => void>() };
+  let gains = 0;
+  // value — кінцеве значення останньої зміни (наближення годинника контексту); cancel — запис {v: -1}
+  const param = (r?: { v: number; t: number }[], on?: (v: number) => void) => ({
+    value: 0,
+    setValueAtTime(v: number, t: number) {
+      r?.push({ v, t });
+      this.value = v;
+      on?.(v);
+    },
+    exponentialRampToValueAtTime(v: number, t: number) {
+      r?.push({ v, t });
+      this.value = v;
+    },
+    cancelScheduledValues(t: number) {
+      r?.push({ v: -1, t });
+    },
+  });
+  const ctx = {
+    currentTime: 0,
+    sampleRate: 8000,
+    state: opts.state ?? 'running',
+    destination: 'dest',
+    resume: rec.resume,
+    createOscillator: () => {
+      const o = { type: '', f: 0, start: -1 };
+      rec.osc.push(o);
+      return {
+        get type() {
+          return o.type;
+        },
+        set type(v: string) {
+          o.type = v;
+        },
+        frequency: param(undefined, (v) => (o.f = v)),
+        connect: () => ({}),
+        start: (t: number) => (o.start = t),
+        stop: () => {},
+      };
+    },
+    // перший вузол гучності контексту — master музики (makeBus створює його першим)
+    createGain: () => ({ gain: param(gains++ === 0 ? rec.master : undefined), connect: () => ({}) }),
+    createBuffer: (_ch: number, len: number) => {
+      const data = new Float32Array(len);
+      return { getChannelData: () => data };
+    },
+    createBufferSource: () => {
+      const s = { start: -1 };
+      rec.src.push(s);
+      return { buffer: null, connect: () => ({}), start: (t: number) => (s.start = t), stop: () => {} };
+    },
+    ...(opts.filter
+      ? {
+          createBiquadFilter: () => {
+            const f = { type: '', f: [] as number[] };
+            rec.filters.push(f);
+            return {
+              get type() {
+                return f.type;
+              },
+              set type(v: string) {
+                f.type = v;
+              },
+              frequency: param(undefined, (v) => f.f.push(v)),
+              Q: param(),
+              connect: () => ({}),
+            };
+          },
+        }
+      : {}),
+  };
+  return { ctx, rec };
+}
+
+const memStore = (v: string | null = null): MusicStore & { written: string[] } => {
+  const s = { v, written: [] as string[] };
+  return {
+    read: () => s.v,
+    write: (x) => {
+      s.written.push(x);
+      s.v = x;
+    },
+    written: s.written,
+  };
+};
+
+function rig(opts: { scene?: MusicScene; audible?: boolean; ctx?: MusicContext | null; store?: MusicStore } = {}) {
+  const st = { scene: opts.scene ?? ('start' as MusicScene), audible: opts.audible ?? true };
+  const timers: { cb: () => void; ms: number }[] = [];
+  const cancel = vi.fn();
+  const m = mockCtx();
+  const ctx = opts.ctx === undefined ? m.ctx : opts.ctx;
+  const music = createMusic({
+    context: () => ctx,
+    scene: () => st.scene,
+    audible: () => st.audible,
+    every: (cb, ms) => {
+      timers.push({ cb, ms });
+      return timers.length;
+    },
+    cancel,
+    store: opts.store ?? memStore(),
+  });
+  return { music, st, timers, cancel, ...m };
+}
+
+describe('теми (рішення власника п27.1 «А. Темний синтвейв», п27.5 «Так, ці теми»)', () => {
+  it('три теми — петлі по 16 тактів і 16 кроків; ноти арпеджіо — у межах шести', () => {
+    for (const th of Object.values(THEMES)) {
+      expect(th.chords).toHaveLength(16);
+      for (const c of th.chords) expect(c).toHaveLength(4); // корінь баса + три ноти пада
+      for (const s of [th.bass, th.kick, th.snare, th.hat]) expect(s).toMatch(/^[xo.]{16}$/);
+      expect(th.arp).toHaveLength(16);
+      for (const a of th.arp) expect(a >= -1 && a <= 5).toBe(true);
+    }
+  });
+  it('бій — найшвидший і з ударними з першого такту; старт — без ударних', () => {
+    expect(THEMES.start.bpm).toBeLessThan(THEMES.geo.bpm);
+    expect(THEMES.geo.bpm).toBeLessThan(THEMES.battle.bpm);
+    expect(THEMES.battle.drumsFrom).toBe(0);
+    expect(THEMES.start.drumsFrom).toBe(16);
+    expect(THEMES.geo.drumsFrom).toBe(8);
+  });
+  it('сцена за екраном (main.ts): стартовий екран чи без партії — старт, бій — бій, решта — геосцена', () => {
+    expect(musicScene(true, true, false)).toBe('start');
+    expect(musicScene(false, false, false)).toBe('start');
+    expect(musicScene(true, true, true)).toBe('start');
+    expect(musicScene(false, true, true)).toBe('battle');
+    expect(musicScene(false, true, false)).toBe('geo');
+  });
+  it('MIDI → Гц; гучність музики — нижча за одиницю звуків', () => {
+    expect(midiFreq(69)).toBe(440);
+    expect(midiFreq(57)).toBeCloseTo(220, 6);
+    expect(MUSIC_GAIN).toBeLessThan(1);
+  });
+});
+
+describe('крок секвенсора (playStep)', () => {
+  it('перший крок такту — пад (три ноти × 2 розстроєні), бас з кореня в C2..B2', () => {
+    const { ctx, rec } = mockCtx();
+    const bus = makeBus(ctx);
+    playStep(ctx, bus, THEMES.start, 0, 0, 1, 0.1);
+    const saws = rec.osc.filter((o) => o.type === 'sawtooth');
+    expect(saws).toHaveLength(7); // 6 пада + бас
+    expect(saws[0].f).toBeCloseTo(midiFreq(57), 6);
+    expect(saws[1].f).toBeCloseTo(midiFreq(57) * 1.007, 6);
+    expect(saws[6].f).toBeCloseTo(midiFreq(45), 6); // корінь A — A2, а не нижня нота обернення
+    expect(rec.osc.every((o) => o.start === 1)).toBe(true);
+  });
+  it('арпеджіо — з такту arpFrom, з відлунням на три кроки; ударні — з такту drumsFrom', () => {
+    const { ctx, rec } = mockCtx();
+    const bus = makeBus(ctx);
+    playStep(ctx, bus, THEMES.geo, 3, 0, 0, 0.1); // до арпеджіо й ударних
+    expect(rec.osc.filter((o) => o.type === 'triangle')).toHaveLength(0);
+    expect(rec.src).toHaveLength(0);
+    rec.osc.length = 0;
+    playStep(ctx, bus, THEMES.geo, 4, 0, 0, 0.1); // арпеджіо є, ударних ще немає
+    const arp = rec.osc.filter((o) => o.type === 'triangle');
+    expect(arp.map((o) => o.start)).toEqual([0, 0.30000000000000004]);
+    expect(rec.osc.filter((o) => o.type === 'sine')).toHaveLength(0);
+    rec.osc.length = 0;
+    playStep(ctx, bus, THEMES.geo, 8, 0, 0, 0.1); // бочка на першому кроці
+    expect(rec.osc.filter((o) => o.type === 'sine')).toHaveLength(1);
+    playStep(ctx, bus, THEMES.geo, 8, 2, 0, 0.1); // хет на третьому
+    expect(rec.src).toHaveLength(1);
+    playStep(ctx, bus, THEMES.battle, 0, 4, 0, 0.1); // бій: бочка, малий (шум + тон) з першого такту
+    expect(rec.src).toHaveLength(2);
+  });
+  it('фільтр (якщо є) — lowpass із зрізом теми; без фільтра — пад і бас прямо в гучність', () => {
+    const a = mockCtx({ filter: true });
+    const bus = makeBus(a.ctx);
+    expect(bus.filter).not.toBeNull();
+    expect(a.rec.filters[0].type).toBe('lowpass');
+    playStep(a.ctx, bus, THEMES.battle, 0, 0, 0, 0.1);
+    expect(a.rec.filters[0].f).toEqual([THEMES.battle.cutoff]);
+    const b = mockCtx();
+    const bus2 = makeBus(b.ctx);
+    expect(bus2.filter).toBeNull();
+    expect(bus2.warm).toBe(bus2.master);
+  });
+  it('детерміновано: той самий такт — ті самі ноти й часи', () => {
+    const run = () => {
+      const { ctx, rec } = mockCtx();
+      const bus = makeBus(ctx);
+      for (let s = 0; s < 16; s++) playStep(ctx, bus, THEMES.battle, 13, s, s * 0.12, 0.12);
+      return JSON.stringify([rec.osc, rec.src]);
+    };
+    expect(run()).toBe(run());
+  });
+});
+
+describe('планувальник (createMusic)', () => {
+  it('без жесту — тиша; перший жест — тема сцени з наростанням до MUSIC_GAIN', () => {
+    const r = rig({ scene: 'geo' });
+    r.music.sync();
+    expect(r.music.playing()).toBeNull();
+    expect(r.timers).toHaveLength(0);
+    r.music.gesture();
+    expect(r.music.playing()).toBe('geo');
+    expect(r.timers).toEqual([{ cb: expect.any(Function), ms: 60 }]);
+    expect(r.rec.master).toEqual([
+      { v: 0.0001, t: 0 },
+      { v: -1, t: 0 },
+      { v: 0.0001, t: 0 },
+      { v: MUSIC_GAIN, t: 0.4 },
+    ]);
+    expect(r.rec.osc.length).toBeGreaterThan(0);
+    expect(r.rec.osc.every((o) => o.start >= 0.05 && o.start < 0.3 + 0.1 * 3 + 0.01)).toBe(true); // наперед ≤ 0,3 с (+ відлуння)
+  });
+  it('повторний жест чи sync, поки грає, — без другого таймера', () => {
+    const r = rig();
+    r.music.gesture();
+    r.music.gesture();
+    r.music.sync();
+    expect(r.timers).toHaveLength(1);
+  });
+  it('зміна сцени — на межі такту: тема бою починається з першого такту', () => {
+    const r = rig({ scene: 'start' });
+    r.music.gesture();
+    r.st.scene = 'battle';
+    const sd = 60 / THEMES.start.bpm / 4;
+    const run = (until: number) => {
+      while (r.ctx.currentTime < until) {
+        r.ctx.currentTime += 0.06; // тік планувальника — 60 мс
+        r.timers[0].cb();
+      }
+    };
+    run(sd * 8);
+    expect(r.music.playing()).toBe('start'); // посеред такту — та сама тема
+    const tri = r.rec.osc.length;
+    run(sd * 16);
+    expect(r.music.playing()).toBe('battle'); // перший крок наступного такту вже заплановано темою бою
+    // Тема бою — з першого такту: арпеджіо бою (з 3-го такту) — не раніше двох тактів бою від межі
+    const edge = 0.05 + 16 * sd;
+    const sdB = 60 / THEMES.battle.bpm / 4;
+    run(edge + 40 * sdB);
+    const arp = r.rec.osc.slice(tri).filter((o) => o.type === 'triangle' && o.f > 250 && o.start >= edge - 1e-9); // тон малого — 190 Гц
+    expect(arp.length).toBeGreaterThan(0);
+    expect(Math.min(...arp.map((o) => o.start))).toBeCloseTo(edge + 32 * sdB, 6);
+    const kick = r.rec.osc.slice(tri).filter((o) => o.type === 'sine');
+    expect(Math.min(...kick.map((o) => o.start))).toBeCloseTo(edge, 6); // бочка бою — на самій межі такту
+  });
+  it('звук вимкнено чи вкладку сховано — таймер знято, згасання; повернення — знову грає', () => {
+    const r = rig();
+    r.music.gesture();
+    r.ctx.currentTime = 2;
+    r.st.audible = false;
+    r.music.sync();
+    expect(r.music.playing()).toBeNull();
+    expect(r.cancel).toHaveBeenCalledWith(1);
+    expect(r.rec.master.slice(-3)).toEqual([
+      { v: -1, t: 2 },
+      { v: MUSIC_GAIN, t: 2 },
+      { v: 0.0001, t: 2.2 },
+    ]);
+    r.st.audible = true;
+    r.music.sync();
+    expect(r.music.playing()).toBe('start');
+    expect(r.timers).toHaveLength(2);
+  });
+  it('пауза під час наростання старту: заплановане наростання скасовано — остання подія гучності — згасання', () => {
+    const r = rig();
+    r.music.gesture();
+    r.ctx.currentTime = 0.1;
+    r.music.toggle(); // «Музика: вимк» через 0,1 с після старту
+    const ev = r.rec.master;
+    const cut = ev.map((e) => e.v).lastIndexOf(-1);
+    // наростання до 0,4 с скасовано з 0,1 с; після скасування — лише згасання з поточної гучності
+    expect(ev.slice(cut)).toEqual([
+      { v: -1, t: 0.1 },
+      { v: MUSIC_GAIN, t: 0.1 },
+      { v: 0.0001, t: 0.1 + 0.2 },
+    ]);
+    expect(
+      ev
+        .slice(0, cut)
+        .filter((e) => e.t > 0.1)
+        .map((e) => e.v)
+    ).toEqual([MUSIC_GAIN]); // саме те, що скасовано
+  });
+  it('тумблер «Музика»: типово увімкнено; вимкнення — тиша і запис «0», увімкнення — грає і «1»', () => {
+    const store = memStore();
+    const r = rig({ store });
+    expect(r.music.enabled()).toBe(true);
+    r.music.gesture();
+    expect(r.music.toggle()).toBe(false);
+    expect(r.music.playing()).toBeNull();
+    expect(r.music.toggle()).toBe(true);
+    expect(r.music.playing()).toBe('start');
+    expect(store.written).toEqual(['0', '1']);
+  });
+  it('збережене «0» — жест не вмикає; помилки сховища — тихо, типово увімкнено', () => {
+    const r = rig({ store: memStore('0') });
+    r.music.gesture();
+    expect(r.music.enabled()).toBe(false);
+    expect(r.music.playing()).toBeNull();
+    const boom = () => {
+      throw new Error('сховище');
+    };
+    const r2 = rig({ store: { read: boom, write: boom } });
+    expect(r2.music.enabled()).toBe(true);
+    expect(() => r2.music.toggle()).not.toThrow();
+    expect(r2.music.enabled()).toBe(false);
+  });
+  it('без контексту (без WebAudio чи «Звук» вимкнено) — no-op без винятків', () => {
+    const r = rig({ ctx: null });
+    expect(() => r.music.gesture()).not.toThrow();
+    expect(r.music.playing()).toBeNull();
+  });
+  it('підвислий контекст — тихо будимо', () => {
+    const m = mockCtx({ state: 'suspended' });
+    const r = rig({ ctx: m.ctx });
+    r.music.gesture();
+    expect(m.rec.resume).toHaveBeenCalledTimes(1);
+    r.music.gesture(); // наступний жест, поки грає, — знову будимо
+    expect(m.rec.resume).toHaveBeenCalledTimes(2);
+    (m.ctx as { state: string }).state = 'interrupted'; // iOS після фону чи дзвінка
+    r.music.gesture();
+    expect(m.rec.resume).toHaveBeenCalledTimes(3);
+    (m.ctx as { state: string }).state = 'running';
+    r.music.gesture();
+    expect(m.rec.resume).toHaveBeenCalledTimes(3);
+  });
+  it('відставання годинника (пригальмована вкладка) — без лавини нот: планується лише вікно наперед', () => {
+    const r = rig({ scene: 'battle' });
+    r.music.gesture();
+    const before = r.rec.osc.length;
+    r.ctx.currentTime = 100; // 100 с без тіку
+    r.timers[0].cb();
+    const added = r.rec.osc.slice(before);
+    expect(added.length).toBeLessThan(40); // ≈ 3 кроки бою, а не ≈ 800
+    expect(added.every((o) => o.start >= 100)).toBe(true);
+  });
+});
+
+describe('аудіо-модуль: спільний контекст для музики', () => {
+  it('context(): лінивий контекст, поки «Звук» увімкнено; вимкнено — null', () => {
+    const { ctx } = mockCtx();
+    const makeContext = vi.fn(() => ctx);
+    let v: string | null = null;
+    const s = createSound({ makeContext, store: { read: () => v, write: (x) => (v = x) } });
+    expect(s.context()).toBe(ctx);
+    expect(s.context()).toBe(ctx);
+    expect(makeContext).toHaveBeenCalledTimes(1);
+    s.toggle();
+    expect(s.context()).toBeNull();
+    const none = createSound({ makeContext: () => null, store: { read: () => null, write: () => {} } });
+    expect(none.context()).toBeNull();
+  });
+});

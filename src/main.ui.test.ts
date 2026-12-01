@@ -359,6 +359,13 @@ describeScenario('П12.2: флоу стартового екрана і наві
     btn('settings-sound').click();
     expect(btn('settings-sound').textContent).toBe('Звук: увімк');
     expect(localStorage.getItem('rubezh.settings.sound')).toBe('1');
+    // п27.5 (ADR-0224): тумблер «Музика» під «Звуком» — ключ rubezh.settings.music поза сейвом, типово увімкнено
+    expect(btn('settings-music').textContent).toBe('Музика: увімк');
+    btn('settings-music').click();
+    expect(btn('settings-music').textContent).toBe('Музика: вимк');
+    expect(localStorage.getItem('rubezh.settings.music')).toBe('0');
+    btn('settings-music').click();
+    expect(localStorage.getItem('rubezh.settings.music')).toBe('1');
     btn('settings-close').click();
   });
 
