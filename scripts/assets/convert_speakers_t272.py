@@ -62,7 +62,7 @@ def main():
             atlas[:, col * CELL : (col + 1) * CELL] = flatten(sp, bg)
             report.append({'sheet': name, 'col': col, 'split': cuts[i : i + 2], **info, 'greenMax': green})
     Image.fromarray(atlas, 'RGB').save(OUT, optimize=True)
-    REPORT.write_text(json.dumps(report, ensure_ascii=False, indent=1) + '\n')
+    REPORT.write_text('[\n' + ',\n'.join(json.dumps(r, ensure_ascii=False) for r in report) + '\n]\n')  # рядок на бюст
     print(json.dumps(report, ensure_ascii=False))
 
 
