@@ -645,6 +645,19 @@ describe('Journal: drain* — seen-трекінг подій', () => {
     expect(document.querySelectorAll('#log li')).toHaveLength(1);
   });
 
+  it('п27.6 (аудит PR #595): звук пачки — постріл раніше за смерть, яку він спричинив (порядок soundOrder)', () => {
+    const battleLog: GameEvent[] = [
+      evBattle({ type: 'death', unitId: 'a1', killerId: 's1' }),
+      evBattle({ type: 'shot', shooterId: 's1', targetId: 'a1', mode: 'snap', hit: true, damage: 9 }),
+    ];
+    const onBattleSound = vi.fn();
+    const j = createJournal(makeDeps({ battleLog: () => battleLog, onBattleSound }));
+    j.drainBattle();
+    expect(onBattleSound.mock.calls.map((c) => (c[0] as GameEvent).type)).toEqual(['shot', 'death']);
+    j.drainBattle();
+    expect(onBattleSound).toHaveBeenCalledTimes(2);
+  });
+
   it('п17.5: drainBattle з isMelee — удар гончака «(кігті)», постріл бійця — режимом', () => {
     const battleLog: GameEvent[] = [
       evBattle({ type: 'shot', shooterId: 'a1', targetId: 's1', mode: 'snap', hit: true, damage: 5 }),

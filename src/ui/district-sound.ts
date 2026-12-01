@@ -106,6 +106,12 @@ export function playBed(c: MusicContext, out: unknown, r: BedRecipe, t: number):
   };
 }
 
+/** Район фону: бій на мапі району, а стартовий екран не показано; штурм, Брама й «Серце» — без району (null). */
+export function battleDistrict(startShown: boolean, mission: { briefing: { region?: RegionId } } | null): RegionId | null {
+  if (startShown || mission === null) return null;
+  return mission.briefing.region ?? null;
+}
+
 export interface DistrictSoundDeps {
   context(): MusicContext | null; // спільний контекст звуку; null — без WebAudio або «Звук» вимкнено
   district(): RegionId | null; // район бою на мапі району; null — не бій, штурм бази чи Брама

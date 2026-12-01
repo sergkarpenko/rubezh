@@ -18,8 +18,9 @@
 //                  по висоті від ніг (BREATH_SCALE); не окремий малюнок, а параметр
 //                  кадру юніта (battle.ts) — лічильник ефектів не займає.
 //   weather      — п27.6 (ADR-0225): атмосфера поля бою за районом мапи — дощ (Порт, Нетрі), іскри й пара
-//                  (Промзона), мерехтіння неону (Шпилі); один ефект на кадр; частинки — чисті функції від t
-//                  і номера частинки; іскри й неон — лише на видимих клітинках (туман не розкривається).
+//                  (Промзона), мерехтіння неону (Шпилі); декор поза лічильником AMBIENT_MAX_EFFECTS (власний бюджет —
+//                  краплі й джерела); частинки — чисті функції від t і номера частинки; іскри й неон — сталий набір
+//                  стін мапи, малюються лише видимі (туман не розкривається).
 // city-flicker (мерехтіння вогнів міст) вимкнено у позафазній лінії
 // «візуальні порівняння» (кандидат А «нічний супутник», 2026-10-22):
 // вогні міст намальовані на картині геосцени (з п21.2 — мегаполіс) — рендер-хеш дублював би їх.
@@ -138,7 +139,10 @@ export interface AmbientBattleScene {
 export const RAIN_DROPS = 110; // крапель на кадр: дощ Порту
 export const DOWNPOUR_DROPS = 170; // злива Нетрів
 const RAIN_LEN = 14; // px — довжина краплі
-export const WEATHER_EMITTERS = 6; // джерел іскор чи вогнів неону
+export const WEATHER_EMITTERS = 12; // джерел іскор чи вогнів неону на кадрі (бюджет)
+// Стіна-джерело — за хешем клітинки (набір мапи сталий): неон — дві третини стін (у «Шпилях» колон 11–14),
+// іскри — кожна п'ята (у «Промзоні» стін 46–60) і всі бочки
+const isEmitterWall = (c: TerrainCell, w: Weather): boolean => (w === 'neon' ? cellHash(c.x, c.y) % 3 !== 0 : cellHash(c.x, c.y) % 5 === 0);
 
 /** Крапля №i на кадрі t: відрізок у межах канви (падає з нахилом, циклічно по висоті). */
 export function rainDrop(i: number, t: number, cw: number, ch: number): { x1: number; y1: number; x2: number; y2: number } {
@@ -152,12 +156,12 @@ export function rainDrop(i: number, t: number, cw: number, ch: number): { x1: nu
   return { x1: x, y1, x2: x - RAIN_LEN * 0.25, y2: y1 + RAIN_LEN };
 }
 
-/** Джерела іскор чи неону: видимі стіни (неон) або бочки й стіни (іскри), до WEATHER_EMITTERS, за хешем клітинки. */
+/** Джерела іскор чи неону — сталий набір мапи (аудит PR #595: не перескакують, коли відкривається туман): стіни за
+ *  хешем клітинки, для іскор — і всі бочки; малюються лише видимі, бочки першими, до WEATHER_EMITTERS. */
 export function weatherEmitters(cells: readonly TerrainCell[], w: Weather): TerrainCell[] {
-  const pick = cells.filter((c) => c.visible && (c.blocked || (w === 'sparks' && c.feature === 'barrel')));
-  return [...pick]
-    .sort((a, b) => (a.feature === 'barrel' ? 0 : 1) - (b.feature === 'barrel' ? 0 : 1) || cellHash(a.x, a.y) - cellHash(b.x, b.y))
-    .slice(0, WEATHER_EMITTERS);
+  const barrel = (c: TerrainCell): boolean => w === 'sparks' && c.feature === 'barrel';
+  const pick = cells.filter((c) => c.visible && (barrel(c) || (c.blocked && isEmitterWall(c, w))));
+  return [...pick].sort((a, b) => (barrel(a) ? 0 : 1) - (barrel(b) ? 0 : 1)).slice(0, WEATHER_EMITTERS);
 }
 
 const SPARK_MS = 1600; // період іскор джерела
@@ -268,11 +272,9 @@ export function paintBattleAmbient(ctx: CanvasRenderingContext2D, s: AmbientBatt
     }
     ctx.stroke();
   }
-  // п27.6 (ADR-0225): погода району — один ефект
-  if (s.weather !== undefined && fx < AMBIENT_MAX_EFFECTS) {
-    fx++;
-    paintWeather(ctx, s, s.weather, t);
-  }
+  // п27.6 (ADR-0225): погода району — декор поза бюджетом інформаційних ефектів (аудит PR #595: інакше гасла б
+  // підсвітка пораненого); власний бюджет — число крапель і WEATHER_EMITTERS
+  if (s.weather !== undefined) paintWeather(ctx, s, s.weather, t);
   if (fx >= AMBIENT_MAX_EFFECTS) return;
   const glow = 'rgba(255,92,122,' + hpGlowAlpha(t).toFixed(3) + ')';
   for (const u of s.units) {

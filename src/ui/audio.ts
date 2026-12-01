@@ -49,41 +49,43 @@ export type SoundName =
   | 'story'
   | 'launch';
 
+// п27.6: перелік усіх звуків прив'язано до типу — нова назва без рецепта в переліку не компілюється (аудит PR #595)
+const SOUND_SET = {
+  click: true,
+  move: true,
+  'shot-snap': true,
+  'shot-aimed': true,
+  'shot-auto': true,
+  hit: true,
+  death: true,
+  detect: true,
+  win: true,
+  lose: true,
+  evac: true,
+  'shot-shotgun': true,
+  'shot-sniper': true,
+  'shot-mg': true,
+  turret: true,
+  grenade: true,
+  barrel: true,
+  claws: true,
+  golem: true,
+  eye: true,
+  demon: true,
+  rift: true,
+  'field-aid': true,
+  dash: true,
+  precise: true,
+  stim: true,
+  shield: true,
+  built: true,
+  protocol: true,
+  incident: true,
+  story: true,
+  launch: true,
+} satisfies Record<SoundName, true>;
 /** п27.6: усі звуки — для сторінки прослуховування і тестів (порядок — як у типі). */
-export const SOUND_NAMES: readonly SoundName[] = [
-  'click',
-  'move',
-  'shot-snap',
-  'shot-aimed',
-  'shot-auto',
-  'hit',
-  'death',
-  'detect',
-  'win',
-  'lose',
-  'evac',
-  'shot-shotgun',
-  'shot-sniper',
-  'shot-mg',
-  'turret',
-  'grenade',
-  'barrel',
-  'claws',
-  'golem',
-  'eye',
-  'demon',
-  'rift',
-  'field-aid',
-  'dash',
-  'precise',
-  'stim',
-  'shield',
-  'built',
-  'protocol',
-  'incident',
-  'story',
-  'launch',
-];
+export const SOUND_NAMES: readonly SoundName[] = Object.keys(SOUND_SET) as SoundName[];
 
 // --- Мінімальні структурні інтерфейси WebAudio (для моків у тестах) ---
 
@@ -181,6 +183,38 @@ const SHOT_SOUND: Record<ShotMode, SoundName> = { snap: 'shot-snap', aimed: 'sho
 /** п27.6: юніт бою за id — що звучить (сторона, тип ворога, турель, зброя); без нього — звук режиму, як до п27.6. */
 export type SoundUnit = Pick<Unit, 'side' | 'kind' | 'turret' | 'weapon'>;
 export type UnitLookup = (id: string) => SoundUnit | undefined;
+
+/** Довідник юнітів бою для звуку (`main.ts` — юніти місії; без місії — порожній). */
+export function unitLookup(units: readonly (SoundUnit & { id: string })[] | undefined): UnitLookup {
+  return (id) => units?.find((u) => u.id === id);
+}
+
+// п27.6 (аудит PR #595): ядро пише смерті й «Щит» раніше за постріл чи вибух, що їх спричинив (fireOnce, blast) —
+// черга анімацій це переставляє (`animsFromEvents`), звук пачки дрену — так само: серія `death` / `shield`
+// перед наступною подією `shot` / `grenade` / `barrel_shot` звучить після неї. Лог не змінюється — нова послідовність.
+export function soundOrder(events: readonly GameEvent[]): GameEvent[] {
+  const out: GameEvent[] = [];
+  let i = 0;
+  while (i < events.length) {
+    const e = events[i];
+    if (e.type !== 'death' && e.type !== 'shield') {
+      out.push(e);
+      i++;
+      continue;
+    }
+    let j = i;
+    while (j < events.length && (events[j].type === 'death' || events[j].type === 'shield')) j++;
+    const cause = events[j];
+    if (cause !== undefined && (cause.type === 'shot' || cause.type === 'grenade' || cause.type === 'barrel_shot')) {
+      out.push(cause, ...events.slice(i, j));
+      i = j + 1;
+    } else {
+      out.push(...events.slice(i, j));
+      i = j;
+    }
+  }
+  return out;
+}
 
 // п27.6 (ADR-0225): постріл звучить за стрільцем — ворог за типом (удар гончака — кігті), турель — своїм,
 // оперативник — за зброєю «Кузні»; «Гарт» і стрілець без даних — звук режиму, як до п27.6.

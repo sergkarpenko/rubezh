@@ -72,19 +72,50 @@ describe('п27.6: погода за районом', () => {
   });
   it('джерела іскор і неону — лише видимі клітинки (туман не розкривається), не більше WEATHER_EMITTERS', () => {
     const cells = grid(
-      10,
-      (x, y) => (x + y) % 3 === 0,
-      (x) => x < 5
+      20,
+      (x, y) => (x + y) % 2 === 0,
+      (x) => x < 10
     );
     for (const w of ['neon', 'sparks'] as const) {
       const em = weatherEmitters(cells, w);
-      expect(em.length).toBe(WEATHER_EMITTERS);
-      expect(em.every((c) => c.visible && c.x < 5)).toBe(true);
+      expect(em.length).toBeLessThanOrEqual(WEATHER_EMITTERS);
+      expect(em.length).toBeGreaterThan(5);
+      expect(em.every((c) => c.visible && c.blocked && c.x < 10)).toBe(true);
     }
-    const withBarrel = grid(6, () => false);
-    withBarrel[7] = { ...withBarrel[7], feature: 'barrel' };
-    expect(weatherEmitters(withBarrel, 'sparks').map((c) => c.feature)).toEqual(['barrel']); // бочка — джерело іскор
-    expect(weatherEmitters(withBarrel, 'neon')).toEqual([]); // неон — лише на стінах
+    // неон — дві третини стін, іскри — п'ята частина (за хешем клітинки)
+    const walls = grid(20, () => true);
+    const share = (w: Weather): number => walls.filter((c) => weatherEmitters([c], w).length === 1).length / walls.length;
+    expect(share('neon')).toBeGreaterThan(0.55);
+    expect(share('sparks')).toBeLessThan(0.3);
+    expect(weatherEmitters(walls, 'neon')).toHaveLength(WEATHER_EMITTERS); // бюджет кадру
+  });
+  it('набір джерел сталий: відкрита стіна з туману не забирає вивіску в стіни, яку видно й далі (аудит PR #595)', () => {
+    const wall = (x: number, y: number): boolean => (7 * x + 3 * y) % 5 === 0;
+    const key = (c: TerrainCell): string => c.x + ',' + c.y;
+    for (const w of ['neon', 'sparks'] as const) {
+      // поле 10 × 10 — у межах бюджету WEATHER_EMITTERS (понад нього кадр обрізає перелік — у мапах районів джерел менше)
+      const near = new Set(
+        weatherEmitters(
+          grid(10, wall, (x) => x < 4),
+          w
+        ).map(key)
+      );
+      const far = new Set(
+        weatherEmitters(
+          grid(10, wall, (x) => x < 7),
+          w
+        ).map(key)
+      );
+      expect(far.size).toBeLessThan(WEATHER_EMITTERS);
+      expect(near.size).toBeGreaterThan(0);
+      for (const k of near) expect(far.has(k), w + ' ' + k).toBe(true);
+    }
+  });
+  it('бочки — джерела іскор першими, раніше за стіни; неон — лише на стінах', () => {
+    const cells = grid(20, () => true);
+    cells[399] = { ...cells[399], blocked: false, feature: 'barrel' };
+    expect(weatherEmitters(cells, 'sparks')[0].feature).toBe('barrel');
+    expect(weatherEmitters(cells, 'neon').some((c) => c.feature === 'barrel')).toBe(false);
   });
   it('неон: яскравість 0..1, детермінована; є провали мерехтіння за період', () => {
     const c = { x: 4, y: 2 };
@@ -117,18 +148,22 @@ describe('п27.6: малювальник погоди в ambient-шарі', () =
       expect(m.ops.filter((o) => o === 'stroke()').length).toBe(1);
     }
   });
-  it('неон і іскри малюються на джерелах; погода займає один ефект із бюджету', () => {
-    const cells = grid(6, (x, y) => x === 2 && y < 4);
+  it('неон і іскри малюються на джерелах; погода — поза бюджетом: поранених світиться стільки ж, як без неї', () => {
+    const cells = grid(6, (x, y) => x === 2 && y < 6);
+    const neonN = weatherEmitters(cells, 'neon').length;
+    const sparksN = weatherEmitters(cells, 'sparks').length;
+    expect(neonN).toBeGreaterThan(0);
+    expect(sparksN).toBeGreaterThan(0);
     const neon = mockCtx();
     paintBattleAmbient(neon.ctx, scene(cells, 'neon'), 100);
-    expect(neon.ops.filter((o) => o.startsWith('strokeRect')).length).toBe(4);
+    expect(neon.ops.filter((o) => o.startsWith('strokeRect')).length).toBe(neonN);
     const sparks = mockCtx();
     paintBattleAmbient(sparks.ctx, scene(cells, 'sparks'), 100);
-    expect(sparks.ops.filter((o) => o.startsWith('arc')).length).toBe(8); // по дві хмарки пари на джерело
-    // бюджет: стіни + погода + поранені — не більше AMBIENT_MAX_EFFECTS
-    const hurt = [0, 1, 2, 3, 4].map((x) => ({ at: { x, y: 5 }, hp: 1, maxHp: 10 }));
+    expect(sparks.ops.filter((o) => o.startsWith('arc')).length).toBe(2 * sparksN); // по дві хмарки пари на джерело
+    // бюджет: стіни + поранені — AMBIENT_MAX_EFFECTS, погода не забирає місця підсвітці HP
+    const hurt = [0, 1, 3, 4, 5].map((x) => ({ at: { x, y: 5 }, hp: 1, maxHp: 10 }));
     const m = mockCtx();
     paintBattleAmbient(m.ctx, { ...scene(cells, 'rain'), units: hurt }, 100);
-    expect(m.ops.filter((o) => o.startsWith('fillRect')).length).toBe(AMBIENT_MAX_EFFECTS - 2);
+    expect(m.ops.filter((o) => o.startsWith('fillRect')).length).toBe(AMBIENT_MAX_EFFECTS - 1);
   });
 });

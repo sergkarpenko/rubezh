@@ -13,6 +13,8 @@ import {
   researchSounds,
   shotSound,
   SOUND_NAMES,
+  soundOrder,
+  unitLookup,
   type SoundContext,
   type SoundName,
   type SoundUnit,
@@ -150,15 +152,26 @@ describe('п27.6: рецепти й серія', () => {
     for (const n of SOUND_NAMES) s.play(n);
     expect(m.rec.gainInit.every((v) => v === 0)).toBe(true);
   });
-  it('звуки міста й бази — точкові (одразу, без зсуву серії бою)', () => {
+  it("звуки міста й бази — точкові (одразу, без зсуву серії бою), усі п'ять", () => {
+    const first: Record<string, number> = { built: 330, protocol: 440, incident: 880, story: 392, launch: 70 };
+    for (const [n, f] of Object.entries(first)) {
+      const m = mock();
+      const s = createSound({ makeContext: () => m.ctx, store: on });
+      s.play('shot-shotgun'); // займає слот серії
+      s.play(n as SoundName);
+      expect(m.rec.osc.find((o) => o.f0 === f)!.start, n).toBe(0);
+    }
+  });
+  it('влучання — у парі з будь-яким пострілом, і з ударом кігтів гончака (не на слоті попереднього пострілу)', () => {
     const m = mock();
     const s = createSound({ makeContext: () => m.ctx, store: on });
-    s.play('shot-shotgun'); // займає слот серії
-    for (const n of ['built', 'protocol', 'incident', 'story', 'launch'] as SoundName[]) s.play(n);
-    const firstOf = (f: number): number => m.rec.osc.find((o) => o.f0 === f)!.start;
-    expect(firstOf(330)).toBe(0); // built
-    expect(firstOf(392)).toBe(0); // story
-    expect(firstOf(70)).toBe(0); // launch
+    const look = lookup({ a: op(RIFLE), g: foe('hound') });
+    s.battleEvent(ev({ type: 'shot', shooterId: 'a', mode: 'snap', hit: false }), look);
+    s.battleEvent(ev({ type: 'shot', shooterId: 'g', mode: 'snap', hit: true }), look);
+    const hit = m.rec.osc.find((o) => o.type === 'triangle' && o.f0 === 150)!; // «удар»
+    const claw = m.rec.osc.find((o) => o.type === 'sawtooth' && o.f0 === 1200)!;
+    expect(claw.start).toBeCloseTo(0.12, 9);
+    expect(hit.start).toBeCloseTo(0.12, 9);
   });
   it('серія: кулі «Града» — щільно (0,09 с), вибух — довгий слот (0,3 с), влучання — в парі з пострілом', () => {
     const m = mock();
@@ -194,5 +207,29 @@ describe('п27.6: рецепти й серія', () => {
     s.toggle();
     s.researchEvent({ type: 'project_completed' } as ResearchEvent);
     expect(m.rec.osc.map((o) => o.f0)).toEqual([440, 523.25, 659.25, 880]);
+  });
+});
+
+describe('п27.6: порядок звуків пачки і довідник юнітів (аудит PR #595)', () => {
+  it('смерті й «Щит» перед пострілом чи вибухом, що їх спричинив, звучать після нього', () => {
+    const d = (id: string): GameEvent => ev({ type: 'death', unitId: id, killerId: 's' });
+    const g = ev({ type: 'grenade', unitId: 's', hits: [] });
+    expect(soundOrder([d('a1'), d('a2'), g]).map((e) => e.type)).toEqual(['grenade', 'death', 'death']);
+    const sh = ev({ type: 'shot', shooterId: 'a', mode: 'snap', hit: true });
+    expect(soundOrder([ev({ type: 'shield' }), sh]).map((e) => e.type)).toEqual(['shot', 'shield']);
+    expect(soundOrder([d('a1'), ev({ type: 'barrel_shot' }), ev({ type: 'move' })]).map((e) => e.type)).toEqual([
+      'barrel_shot',
+      'death',
+      'move',
+    ]);
+    // без причини після серії — порядок як у лозі
+    expect(soundOrder([ev({ type: 'move' }), d('a1'), ev({ type: 'turn' })]).map((e) => e.type)).toEqual(['move', 'death', 'turn']);
+    expect(soundOrder([d('a1')]).map((e) => e.type)).toEqual(['death']);
+  });
+  it('unitLookup: юніт за id з переліку бою; без місії — нікого', () => {
+    const u = { id: 'g', ...foe('golem') };
+    expect(unitLookup([u])('g')).toBe(u);
+    expect(unitLookup([u])('x')).toBeUndefined();
+    expect(unitLookup(undefined)('g')).toBeUndefined();
   });
 });

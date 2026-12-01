@@ -933,7 +933,7 @@ describe('п27.6: кадр дії ролі', () => {
     const b = at('aid', 0.8);
     expect(a.calls.filter((c) => c.m === 'fillRect')).toHaveLength(2);
     expect(arcR(b.calls)[0]).toBeGreaterThan(arcR(a.calls)[0]);
-    expect(a.sets.some((s) => s.p === 'fillStyle' && s.v === '#5bff9a')).toBe(true);
+    expect(a.sets.some((s) => s.p === 'fillStyle' && s.v === '#7fe2a0')).toBe(true);
   });
   it('«Ривок»: шість рисок обабіч бійця і кільце; риски відлітають з часом', () => {
     const a = at('dash', 0.1);

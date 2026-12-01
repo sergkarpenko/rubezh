@@ -1,7 +1,7 @@
 // п27.6 (ADR-0220 п. 16, ADR-0225): тихий фон району в бою — мок контексту (середовище без WebAudio).
 import { describe, expect, it, vi } from 'vitest';
 import type { RegionId } from '../core/regions';
-import { BED_GAIN, BEDS, createDistrictSound, playBed } from './district-sound';
+import { BED_GAIN, BEDS, battleDistrict, createDistrictSound, playBed } from './district-sound';
 import type { MusicContext } from './music';
 
 interface Rec {
@@ -9,10 +9,11 @@ interface Rec {
   src: { loop: boolean; start: number; stop: number; len: number }[];
   filters: { type: string; f: number }[];
   ramps: { v: number; t: number }[];
+  gainSets: number[];
   resume: ReturnType<typeof vi.fn>;
 }
 function mock(filter = true, state = 'running'): { ctx: MusicContext; rec: Rec; tick(t: number): void } {
-  const rec: Rec = { osc: [], src: [], filters: [], ramps: [], resume: vi.fn() };
+  const rec: Rec = { osc: [], src: [], filters: [], ramps: [], gainSets: [], resume: vi.fn() };
   let now = 0;
   const param = (onSet?: (v: number) => void) => ({
     value: 1,
@@ -48,7 +49,7 @@ function mock(filter = true, state = 'running'): { ctx: MusicContext; rec: Rec; 
         stop: (t: number) => (o.stop = t),
       };
     },
-    createGain: () => ({ gain: param(), connect: () => ({}) }),
+    createGain: () => ({ gain: param((v) => rec.gainSets.push(v)), connect: () => ({}) }),
     createBuffer: (_c: number, len: number) => {
       const d = new Float32Array(len);
       return { getChannelData: () => d };
@@ -122,6 +123,10 @@ describe('п27.6: рецепти фону району', () => {
     const m = mock(false);
     expect(() => playBed(m.ctx, 'out', BEDS.west, 0)).not.toThrow();
     expect(m.rec.filters).toHaveLength(0);
+    expect(m.rec.gainSets).toEqual([BEDS.west.noise!.vol, BEDS.west.noise!.vol * 0.3]);
+    const f = mock();
+    playBed(f.ctx, 'out', BEDS.west, 0);
+    expect(f.rec.gainSets).toEqual([BEDS.west.noise!.vol]);
   });
 });
 
@@ -151,6 +156,11 @@ describe('п27.6: фон району — старт після жесту, ра
     d.sync();
     expect(d.playing()).toBe('east');
     expect(m.rec.src[0].stop).toBeGreaterThan(5);
+    // старий фон згасає до тиші раніше за зупинку джерела (без обриву)
+    const fade = m.rec.ramps.filter((r) => r.v === 0.0001);
+    expect(fade).toHaveLength(1);
+    expect(fade[0].t).toBeLessThan(m.rec.src[0].stop);
+    expect(fade[0].t).toBeGreaterThan(5);
     expect(m.rec.osc.map((o) => o.f)).toEqual([48, 96]);
     st.district = null;
     d.sync();
@@ -176,5 +186,14 @@ describe('п27.6: фон району — старт після жесту, ра
     st.district = 'north';
     d.gesture();
     expect(m.rec.resume).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('п27.6: район фону за екраном', () => {
+  it('бій на мапі району — район; стартовий екран, без місії чи брифінг без району (штурм, Брама, «Серце») — null', () => {
+    expect(battleDistrict(false, { briefing: { region: 'east' } })).toBe('east');
+    expect(battleDistrict(true, { briefing: { region: 'east' } })).toBeNull();
+    expect(battleDistrict(false, null)).toBeNull();
+    expect(battleDistrict(false, { briefing: {} })).toBeNull();
   });
 });
