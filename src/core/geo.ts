@@ -20,7 +20,7 @@
 
 import { mulberry32, type RNG, type Vec2 } from './combat';
 import { type DifficultyPreset, DEFAULT_PRESET, DIFFICULTY_MULTIPLIERS } from './campaign';
-import type { RegionId } from './regions';
+import type { RegionId, TrustChange } from './regions';
 import type { IncidentType } from './incidents';
 
 export const TICK_MINUTES = 30; // 1 тік = 30 хвилин; доба = 48 тіків
@@ -109,13 +109,20 @@ export type GeoEvent =
   | { type: 'assault_won'; minute: number }
   | { type: 'assault_lost'; money: number; minute: number }
   | { type: 'gate_lost'; minute: number }
+  // п27.4 (ADR-0223): друга мета — вхід, печаті районів, фінал «Серце Розриву»
+  | { type: 'second_goal'; threat: number; minute: number }
+  | { type: 'rift_sealed'; region: RegionId; minute: number }
+  | { type: 'seal_lost'; region: RegionId; minute: number }
+  | { type: 'heart_open'; minute: number }
+  | { type: 'heart_lost'; minute: number }
+  | { type: 'campaign_victory2'; day: number; score: number; minute: number }
   // п19.2 (ADR-0159 п. 11): зміна довіри регіону і вихід регіону (записує regions.ts з campaignTick).
   | {
       type: 'region_trust';
       region: RegionId;
       delta: number;
       trust: number;
-      reason: 'probe_left' | 'mission_won' | 'incident_won' | 'incident_lost' | 'incident_missed' | 'story_choice';
+      reason: TrustChange['reason'];
       minute: number;
     }
   | { type: 'region_out'; region: RegionId; minute: number }

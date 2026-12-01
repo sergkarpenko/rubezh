@@ -11,10 +11,13 @@ import { missionSeed } from '../core/mission';
 import { createParty, type Party } from '../core/save';
 import { awaitingBranch, rankOf, SERGEANT_RANK } from '../core/career';
 import { campaignTick } from '../core/campaign';
+import { completeGate } from '../core/assault';
+import { enterSecondGoal } from '../core/second-goal';
 import { COVER_SHIELD_COLOR, initPixelSprites, initUnitAtlas } from '../render';
 import { ALIEN_RING, RING_DY, RING_RX, fighterLook, makeDeathAnim, makeMoveAnim, makeTracerAnim } from '../core/render-core';
 import {
   battleDemons,
+  campaignBanner,
   evacConfirmText,
   createBattleUI,
   incidentBanner,
@@ -381,6 +384,41 @@ describe('battle: флоу місії (запуск/закриття/завер�
     f.battle.finish('перемога');
     expect(f.party.campaign.status).toBe('перемога');
     expect(document.getElementById('bresult')!.textContent).toContain('БРАМУ РОЗРИВУ ЗАКРИТО ✓ — ПЕРЕМОГА');
+  });
+
+  it('п27.4: друга мета — печать району і «Серце Розриву»: банери, наслідки ядра', () => {
+    const f = makeFixture();
+    f.party.research.completed.push('gate-key');
+    completeGate(f.party, 'перемога');
+    enterSecondGoal(f.party);
+    f.battle.launchSeal('north');
+    expect(f.ui.mission!.briefing).toMatchObject({ op: 'печать', region: 'north' });
+    f.battle.renderBattle();
+    expect(document.getElementById('bctx-kind')!.textContent).toBe('печать Розриву');
+    f.battle.finish('поразка');
+    expect(f.party.geo.log.at(-1)).toMatchObject({ type: 'seal_lost', region: 'north' });
+    expect(document.getElementById('bresult')!.textContent).toContain('ПЕЧАТЬ НЕ ЗАКРИТО ✗ — повтор через добу');
+    f.battle.close();
+    for (const id of ['west', 'east', 'south'] as const) {
+      f.battle.launchSeal(id);
+      f.battle.finish('перемога');
+      expect(document.getElementById('bresult')!.textContent).toContain('РОЗРИВ У РАЙОНІ ЗАКРИТО ✓');
+      f.battle.close();
+    }
+    f.party.campaign.second!.sealReadyAt = {};
+    f.battle.launchSeal('north');
+    f.battle.finish('перемога');
+    f.battle.close();
+    campaignTick({ geo: f.party.geo, roster: f.party.roster, econ: f.party.econ }, f.party.campaign);
+    f.battle.launchHeart();
+    expect(f.ui.mission!.briefing.op).toBe('серце');
+    f.battle.renderBattle();
+    expect(document.getElementById('bctx-kind')!.textContent).toBe('Серце Розриву');
+    f.battle.finish('перемога');
+    expect(f.party.campaign.status).toBe('перемога');
+    expect(f.party.campaign.second!.score).not.toBeNull();
+    expect(document.getElementById('bresult')!.textContent).toContain('СЕРЦЕ РОЗРИВУ ЗНИЩЕНО ✓ — ДРУГА ПЕРЕМОГА');
+    expect(campaignBanner('серце', 'поразка')).toBe('СЕРЦЕ РОЗРИВУ ВСТОЯЛО ✗ — повтор через добу');
   });
 
   it('п18.4: брама закрита — відмова рядком журналу, бій не почато', () => {

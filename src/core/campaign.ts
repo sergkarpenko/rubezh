@@ -14,7 +14,7 @@
 // П8.4, 'складний' — П10.3); тут лише ім'я пресета в стані (дефолт «норма», ADR-0033).
 
 import { geoDay, probeLeftKind, type GeoEvent, type GeoState } from './geo';
-import { PORT_FORGE_PRICE_PCT, bonusActive, createRegions, regionsTick, type Regions } from './regions';
+import { PORT_FORGE_PRICE_PCT, REGION_IDS, bonusActive, createRegions, regionsTick, type RegionId, type Regions } from './regions';
 import type { Roster } from './squad';
 import type { EconomyState } from './economy';
 import { createIncidents, incidentsTick, type IncidentsState } from './incidents';
@@ -112,6 +112,17 @@ export interface CampaignState {
   assaults?: number; // скільки порогів штурму вже спрацювало (0..3)
   assaultPending?: boolean; // штурм почався і чекає бою (застосунок — бій одразу, бот — авто-бій)
   gateReadyAt?: number; // хвилина геоцени, з якої брама знову доступна (після поразки — +1440)
+  // п27.4 (ADR-0223; ADR-0220 п. 13): друга мета — з «Грати далі» після Брами; без поля — першої мети.
+  second?: SecondGoalState;
+}
+
+// п27.4 (ADR-0223): стан другої мети — печаті районів і фінал «Серце Розриву».
+export interface SecondGoalState {
+  sealed: RegionId[]; // закриті печаті в порядку закриття
+  sealReadyAt?: Partial<Record<RegionId, number>>; // хвилина повтору печаті району після поразки
+  heartReadyAt?: number; // хвилина повтору «Серця» після поразки
+  victoryDay: number | null; // доба перемоги над «Серцем»
+  score: CampaignScore | null; // другий рядок рахунку — у мить перемоги над «Серцем»
 }
 
 export function createCampaign(preset: DifficultyPreset = DEFAULT_PRESET): CampaignState {
@@ -142,6 +153,8 @@ export function threatDelta(log: GeoEvent[], i: number): number {
   if (e.type === 'mission_won') return THREAT_MISSION_WON;
   if (e.type === 'probe_left') return probeLeftDelta(log, i, e.probeId);
   if (e.type === 'assault_lost' || e.type === 'gate_lost') return THREAT_BATTLE_LOST; // п18.4
+  // п27.4 (ADR-0223, рішення власника «Як до Брами»): програна печать чи «Серце» — як програна Брама
+  if (e.type === 'seal_lost' || e.type === 'heart_lost') return THREAT_BATTLE_LOST;
   if (e.type === 'story_choice') return e.threat ?? 0; // п27.2 (ADR-0221): вибір на сюжетній картці
   return 0;
 }
@@ -175,6 +188,13 @@ export interface CampaignContext {
   seed?: number;
 }
 
+// п27.4 (ADR-0223; рішення власника «Печать повертає район»): друга мета — печать у кожному з чотирьох районів,
+// і в тому, що вийшов; закрито всі чотири — «Серце Розриву» відкривається.
+export function sealsDone(c: CampaignState): boolean {
+  const s = c.second;
+  return s !== undefined && REGION_IDS.every((id) => s.sealed.includes(id));
+}
+
 // Тік кампанії (п18.3, ADR-0153 п. 13, 15): нові події журналу геоцени від курсора
 // змінюють загрозу (межі 0 і THREAT_MAX після кожної події); щойно загроза досягла
 // THREAT_MAX — статус «поразка», рахунок фіксується один раз, подія 'campaign_defeat'.
@@ -195,12 +215,19 @@ export function campaignTick(ctx: CampaignContext, campaign: CampaignState): voi
     if (campaign.threat >= THREAT_MAX) {
       const score = campaignScore(ctx.geo, ctx.roster, ctx.econ);
       campaign.status = 'поразка';
-      campaign.score = score;
+      if (!campaign.second) campaign.score = score; // п27.4: у другій меті рахунок першої перемоги лишається
       campaign.defeatDay = geoDay(ctx.geo);
       log.push({ type: 'campaign_defeat', day: campaign.defeatDay, score: score.total, minute: ctx.geo.minute });
       campaign.threatCursor = log.length;
       return;
     }
+  }
+  // п27.4 (ADR-0223): «Серце Розриву» відкривається, щойно закрито всі потрібні печаті (раз за партію).
+  const s = campaign.second;
+  if (s && s.heartReadyAt === undefined && sealsDone(campaign)) {
+    s.heartReadyAt = ctx.geo.minute;
+    log.push({ type: 'heart_open', minute: ctx.geo.minute });
+    campaign.threatCursor = log.length;
   }
   // п18.4 (ADR-0153 п. 16): поріг штурму — по одному; наступний чекає, поки бій не відбувся.
   const done = campaign.assaults ?? 0;

@@ -103,7 +103,7 @@ export function probeLastPos(log: GeoEvent[], i: number, probeId: string): Vec2 
 export interface TrustChange {
   region: RegionId;
   delta: number; // кандидат до меж 0..100
-  reason: 'probe_left' | 'mission_won' | 'incident_won' | 'incident_lost' | 'incident_missed' | 'story_choice';
+  reason: 'probe_left' | 'mission_won' | 'incident_won' | 'incident_lost' | 'incident_missed' | 'story_choice' | 'rift_sealed';
 }
 
 // Зміна довіри від однієї події журналу (ADR-0159 п. 11); решта подій — null.

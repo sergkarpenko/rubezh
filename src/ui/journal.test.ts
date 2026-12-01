@@ -78,6 +78,18 @@ describe('п18.4: geoEventText — штурм бази і «Брама Розр�
     [{ type: 'assault_lost', money: 0, minute: 0 }, 'Штурм бази не відбито ✗ — втрачено половину складу, загроза +10', 'lose'],
     [{ type: 'gate_lost', minute: 0 }, 'Брама Розриву встояла ✗ — загроза +10, повтор через добу', 'lose'],
     [{ type: 'campaign_victory', day: 40, score: 777, minute: 0 }, '★ Браму Розриву закрито — перемога (рахунок 777)', 'win'],
+    // п27.4 (ADR-0223): друга мета
+    [{ type: 'second_goal', threat: 31, minute: 0 }, '▶ Друга мета: закрийте Розрив у районах — загроза знову росте (31)', ''],
+    [{ type: 'rift_sealed', region: 'east', minute: 0 }, '✓ Розрив у районі «Промзона» закрито печаттю', 'win'],
+    [{ type: 'seal_lost', region: 'west', minute: 0 }, 'Печать у районі «Порт» не закрито ✗ — загроза +10, повтор через добу', 'lose'],
+    [{ type: 'heart_open', minute: 0 }, '⚠ Усі печаті закрито — Серце Розриву відкрите', ''],
+    [{ type: 'heart_lost', minute: 0 }, 'Серце Розриву встояло ✗ — загроза +10, повтор через добу', 'lose'],
+    [{ type: 'campaign_victory2', day: 50, score: 900, minute: 0 }, '★ Серце Розриву знищено — друга перемога (рахунок 900)', 'win'],
+    [
+      { type: 'region_trust', region: 'south', delta: 25, trust: 25, reason: 'rift_sealed', minute: 0 },
+      '▲ Довіра «Нетрі» +25 → 25: Розрив у районі закрито — район повернувся',
+      'win',
+    ],
   ] as const)('%o', (e, text, cls) => {
     expect(geoEventText(evGeo(e), none)).toEqual({ text, cls });
   });

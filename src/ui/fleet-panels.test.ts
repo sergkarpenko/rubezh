@@ -41,7 +41,7 @@ function setupDom(): void {
     <div id="ictx" class="hidden"><b id="ictx-target"></b><b id="ictx-status"></b><b id="ictx-round"></b><b id="ictx-fighter"></b><b id="ictx-probe"></b></div>
     <div id="probes"></div><div id="fighter"></div><div id="regions"></div><div id="workshop"></div>
     <span id="money-card">—</span><div id="roster"></div>
-    <section id="campaign-victory" class="hidden"><p id="campaign-victory-text"></p><span id="campaign-score"></span><div id="campaign-score-lines"></div></section>
+    <section id="campaign-victory" class="hidden"><p id="campaign-victory-text"></p><span id="campaign-score"></span><div id="campaign-score-lines"></div><p id="campaign-first-score" class="hidden"></p></section>
     <section id="campaign-defeat" class="hidden"><p id="campaign-defeat-text"></p><span id="campaign-defeat-score"></span><div id="campaign-defeat-lines"></div></section>`;
   (HTMLCanvasElement.prototype as unknown as { getContext: () => CanvasRenderingContext2D }).getContext = () => recCtx;
 }
@@ -55,6 +55,8 @@ function makeFixture(party: Party, over: Partial<PanelsDeps> = {}) {
     renderAll: vi.fn(),
     launchMission: vi.fn(),
     launchGate: vi.fn(),
+    launchSeal: vi.fn(),
+    launchHeart: vi.fn(),
     launchIncident: vi.fn(),
     drainGeo: vi.fn(),
     drainEcon: vi.fn(),

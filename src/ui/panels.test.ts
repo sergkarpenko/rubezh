@@ -6,7 +6,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { advanceTime, detectedProbes, geoClock, missionTargets } from '../core/geo';
 import { FIGHTER_MAX_HP, startIntercept } from '../core/intercept';
-import type { DifficultyPreset } from '../core/campaign';
+import { campaignTick, type DifficultyPreset } from '../core/campaign';
+import { completeGate } from '../core/assault';
+import { completeSeal, enterSecondGoal } from '../core/second-goal';
 import { createParty, type Party } from '../core/save';
 import { ARMOR_MAX_HP_BONUS, OPTICS_ACCURACY_BONUS } from '../core/workshop';
 import { GRENADE_DAMAGE, GRENADE_RANGE, HEAL_AMOUNT, HIT_CHANCE_CAP } from '../core/combat';
@@ -65,7 +67,7 @@ function setupDom(): void {
     <div id="fighter"></div>
     <span id="money-card">—</span>
     <div id="roster"></div>
-    <section id="campaign-victory" class="hidden"><p id="campaign-victory-text"></p><span id="campaign-score">—</span><div id="campaign-score-lines"></div></section>
+    <section id="campaign-victory" class="hidden"><p id="campaign-victory-text"></p><span id="campaign-score">—</span><div id="campaign-score-lines"></div><p id="campaign-first-score" class="hidden"></p></section>
     <section id="campaign-defeat" class="hidden"><p id="campaign-defeat-text"></p><span id="campaign-defeat-score">—</span><div id="campaign-defeat-lines"></div></section>`;
   const proto = HTMLCanvasElement.prototype as unknown as { getContext: () => CanvasRenderingContext2D };
   proto.getContext = () => noopCtx;
@@ -87,6 +89,8 @@ function makeFixture(over: Partial<PanelsDeps> = {}): Fixture {
     renderAll: vi.fn(),
     launchMission: vi.fn(),
     launchGate: vi.fn(),
+    launchSeal: vi.fn(),
+    launchHeart: vi.fn(),
     launchIncident: vi.fn(),
     drainGeo: vi.fn(),
     drainEcon: vi.fn(),
@@ -239,6 +243,46 @@ describe('renderProbes: сканери НЛО', () => {
     f.panels.renderProbes();
     (document.querySelector('button.mission') as HTMLButtonElement).click();
     expect(f.deps.launchMission).toHaveBeenCalledWith(f.party.geo.probes.find((u) => u.id !== undefined)!.id);
+  });
+});
+
+// п27.4 (ADR-0223): друга мета — рядки печатей і «Серця» в панелі зондів
+describe('п27.4: renderProbes — печаті районів і «Серце Розриву»', () => {
+  it('після «Грати далі» — чотири печаті над зондами, без Брами; закрита й на паузі — зникають; потім «Серце»', () => {
+    const f = makeFixture();
+    f.party.research.completed.push('gate-key');
+    completeGate(f.party, 'перемога');
+    f.panels.renderProbes();
+    expect(document.querySelector('[id^="btn-seal-"]')).toBeNull();
+    const before = f.panels.nodeActions();
+    enterSecondGoal(f.party);
+    f.panels.renderProbes();
+    expect(document.getElementById('btn-gate')).toBeNull();
+    const ids = Array.from(document.querySelectorAll('#probes button')).map((b) => b.id);
+    expect(ids).toEqual(['btn-seal-west', 'btn-seal-north', 'btn-seal-east', 'btn-seal-south']);
+    const b = document.getElementById('btn-seal-east') as HTMLButtonElement;
+    expect(b.textContent).toBe('▶ Закрити печать: Промзона');
+    b.click();
+    expect(f.deps.launchSeal).toHaveBeenCalledWith('east');
+    expect(f.panels.nodeActions()).toBe(before + 4);
+    completeSeal(f.party, 'west', 'перемога');
+    completeSeal(f.party, 'north', 'поразка');
+    f.panels.renderProbes();
+    expect(Array.from(document.querySelectorAll('#probes button')).map((x) => x.id)).toEqual(['btn-seal-east', 'btn-seal-south']);
+    completeSeal(f.party, 'east', 'перемога');
+    completeSeal(f.party, 'south', 'перемога');
+    f.party.geo.minute += 1440;
+    completeSeal(f.party, 'north', 'перемога');
+    campaignTick({ geo: f.party.geo, roster: f.party.roster, econ: f.party.econ }, f.party.campaign);
+    f.panels.renderProbes();
+    const h = document.getElementById('btn-heart') as HTMLButtonElement;
+    expect(h.textContent).toBe('▶ Атакувати Серце Розриву');
+    expect(document.getElementById('probes')!.firstElementChild!.textContent).toContain('Серце Розриву');
+    h.click();
+    expect(f.deps.launchHeart).toHaveBeenCalledTimes(1);
+    for (const s of f.party.roster.soldiers) f.party.roster.hospital[s.id] = 5;
+    f.panels.renderProbes();
+    expect((document.getElementById('btn-heart') as HTMLButtonElement).disabled).toBe(true);
   });
 });
 

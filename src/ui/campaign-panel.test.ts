@@ -2,13 +2,15 @@
 // п18.5 (ADR-0157; EARS 10 Фази 18): мета кампанії в UI — чип загрози, панель «Мета кампанії»,
 // екрани перемоги й поразки. Тексти — рішення власника дослівно; числа — з констант ядра.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ASSAULT_THRESHOLDS } from '../core/campaign';
-import { GATE_RETRY_MINUTES } from '../core/assault';
+import { ASSAULT_THRESHOLDS, campaignScore, campaignTick } from '../core/campaign';
+import { completeHeart, completeSeal, enterSecondGoal } from '../core/second-goal';
+import { GATE_RETRY_MINUTES, completeGate } from '../core/assault';
 import { createParty, type Party } from '../core/save';
 import {
   assaultsText,
   defeatText,
   endScore,
+  firstVictoryText,
   goalChain,
   goalLackText,
   goalNextText,
@@ -21,6 +23,7 @@ import {
   threatLevel,
   threatTitle,
   trophiesText,
+  victoryScore,
   victoryText,
 } from './campaign-panel';
 
@@ -28,7 +31,7 @@ function dom(): void {
   document.body.innerHTML = `
     <span id="threat"></span>
     <div id="campaign-goal"></div>
-    <section id="campaign-victory" class="hidden"><p id="campaign-victory-text"></p><span id="campaign-score"></span><div id="campaign-score-lines"></div></section>
+    <section id="campaign-victory" class="hidden"><p id="campaign-victory-text"></p><span id="campaign-score"></span><div id="campaign-score-lines"></div><p id="campaign-first-score" class="hidden"></p></section>
     <section id="campaign-defeat" class="hidden"><p id="campaign-defeat-text"></p><span id="campaign-defeat-score"></span><div id="campaign-defeat-lines"></div></section>`;
 }
 
@@ -146,7 +149,9 @@ describe('п18.5: екрани кінця партії (рішення влас�
     renderEndScreens(p, true, false);
     expect($('campaign-victory').classList.contains('hidden')).toBe(false);
     expect($('campaign-defeat').classList.contains('hidden')).toBe(true);
-    expect($('campaign-victory-text').textContent).toBe('Брама Розриву зачинена на 41-й добі.');
+    expect($('campaign-victory-text').textContent).toBe(
+      'Брама Розриву зачинена на 41-й добі. «Грати далі» — друга мета: закрити Розрив у районах і знищити його Серце.'
+    );
     expect($('campaign-score').textContent).toBe('1\u00a0350'); // «1 350», як у превʼю
     expect(scoreNumber(375)).toBe('375');
     expect(scoreNumber(1234567)).toBe('1\u00a0234\u00a0567');
@@ -155,7 +160,9 @@ describe('п18.5: екрани кінця партії (рішення влас�
     renderEndScreens(p, false, false);
     expect($('campaign-victory').classList.contains('hidden')).toBe(true);
     expect($('campaign-score').textContent).toBe('1\u00a0350');
-    expect(victoryText(p)).toBe('Брама Розриву зачинена на 41-й добі.');
+    expect(victoryText(p)).toBe(
+      'Брама Розриву зачинена на 41-й добі. «Грати далі» — друга мета: закрити Розрив у районах і знищити його Серце.'
+    );
   });
 
   it('поразка за загрозою — доба поразки; банкрутство — поточна доба і рахунок з поточного стану', () => {
@@ -172,5 +179,73 @@ describe('п18.5: екрани кінця партії (рішення влас�
     expect(endScore(b).total).toBeGreaterThan(0); // ядро рахунку банкрутства не фіксує — рахуємо зараз
     renderEndScreens(b, false, true);
     expect($('campaign-defeat-lines').textContent).toBe(scoreLinesText(endScore(b)));
+  });
+});
+
+// п27.4 (ADR-0223): друга мета в панелі «Мета кампанії» і на екранах кінця партії
+describe('п27.4: друга мета — «що далі», ланцюжок, рахунок', () => {
+  function second(): void {
+    p.research.completed.push('rift-anatomy', 'gate-bearing', 'gate-key');
+    completeGate(p, 'перемога');
+    enterSecondGoal(p);
+  }
+
+  it('печаті: «що далі» й ланцюжок до «Серця»', () => {
+    second();
+    expect(goalNextText(p)).toBe(
+      'Друга мета: закрийте Розрив у районах — печатей 0 з 4. Печать чекає в «Сенсорній сітці»: Порт, Шпилі, Промзона, Нетрі.'
+    );
+    completeSeal(p, 'west', 'перемога');
+    completeSeal(p, 'north', 'поразка');
+    expect(goalNextText(p)).toBe(
+      'Друга мета: закрийте Розрив у районах — печатей 1 з 4. Печать чекає в «Сенсорній сітці»: Промзона, Нетрі.'
+    );
+    expect(goalChain(p).map((s) => s.text)).toEqual([
+      '✓ Анатомія',
+      '✓ Пеленг',
+      '✓ Ключ',
+      '✓ Брама',
+      '✓ Порт',
+      '○ Шпилі',
+      '○ Промзона',
+      '○ Нетрі',
+      '○ Серце',
+    ]);
+    completeSeal(p, 'east', 'перемога');
+    completeSeal(p, 'south', 'перемога');
+    expect(goalNextText(p)).toBe('Друга мета: закрийте Розрив у районах — печатей 3 з 4. Нова спроба печаті — через добу після поразки.');
+  });
+
+  it('«Серце»: відкрите, повтор, друга перемога — рахунок і рядок першої перемоги', () => {
+    second();
+    const first = p.campaign.score!;
+    for (const id of ['west', 'north', 'east', 'south'] as const) completeSeal(p, id, 'перемога');
+    campaignTick({ geo: p.geo, roster: p.roster, econ: p.econ }, p.campaign);
+    expect(goalNextText(p)).toBe('Серце Розриву відкрите — атакуйте його в «Сенсорній сітці».');
+    expect(goalChain(p).at(-1)).toEqual({ text: '◉ Серце', cls: 'now' });
+    completeHeart(p, 'поразка');
+    expect(goalNextText(p)).toBe('Серце Розриву — нова спроба через 48 тіків.');
+    p.geo.minute += 1440;
+    completeHeart(p, 'перемога');
+    expect(goalNextText(p)).toBe('Серце Розриву знищено — місто вільне.');
+    expect(goalChain(p).at(-1)).toEqual({ text: '✓ Серце', cls: 'done' });
+    expect(victoryScore(p)).toBe(p.campaign.second!.score);
+    expect(endScore(p)).toBe(p.campaign.second!.score);
+    expect(firstVictoryText(p)).toBe('Брама Розриву — 1-а доба, рахунок ' + scoreNumber(first.total));
+    renderEndScreens(p, true, false);
+    expect($('campaign-victory-text').textContent).toBe('Серце Розриву знищено на 2-й добі — місто вільне.');
+    expect($('campaign-score').textContent).toBe(scoreNumber(p.campaign.second!.score!.total));
+    expect($('campaign-first-score').classList.contains('hidden')).toBe(false);
+  });
+
+  it('поразка в другій меті — печаті в причині, рахунок поточний, перша перемога — без рядка', () => {
+    second();
+    completeSeal(p, 'west', 'перемога');
+    p.campaign.threat = 99;
+    p.geo.log.push({ type: 'day', day: 2, minute: 1440 });
+    campaignTick({ geo: p.geo, roster: p.roster, econ: p.econ }, p.campaign);
+    expect(defeatText(p)).toBe('Загроза Розриву досягла 100 на 1-й добі. Друга мета: печатей 1 з 4.');
+    expect(endScore(p)).toEqual(campaignScore(p.geo, p.roster, p.econ));
+    expect(firstVictoryText(p)).toBe('Брама Розриву — 1-а доба, рахунок ' + scoreNumber(p.campaign.score!.total));
   });
 });

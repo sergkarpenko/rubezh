@@ -58,8 +58,9 @@ import {
 } from './intercept';
 import { BALANCED_POLICY, type InterceptPolicy } from './intercept-bot';
 import { autoBattle, type EvacPolicy, type HoldMode } from './ai-bot';
-import { completeMission, createIncidentMission, createMission, type Mission } from './mission';
-import { completeAssault, completeGate, createAssault, createGateMission, gateOpen } from './assault';
+import { completeMission, createIncidentMission, createMission, createSealMission, type Mission } from './mission';
+import { completeAssault, completeGate, createAssault, createGateMission, createHeartMission, gateOpen } from './assault';
+import { canEnterSecondGoal, completeHeart, completeSeal, enterSecondGoal, heartOpen, sealOpen } from './second-goal';
 import {
   DEFAULT_PRESET,
   forgePrice,
@@ -298,6 +299,7 @@ export interface PartySimResult {
   policy: string;
   outcome: PartyOutcome;
   endDay: number; // перемога, поразка, банкрутство — доба настання; «триває» = завершені доби
+  firstVictoryDay?: number; // п27.4: доба переходу в другу мету (опція second) — перемога над Брамою
   ticks: number; // виконаних тіків геосцени
   score: CampaignScore; // підсумковий рахунок (похідні метрики, campaign.ts)
   missionsLaunched: number;
@@ -354,6 +356,8 @@ export interface SimulatePartyOptions {
   // п23.4 (ADR-0195): інциденти районів з'являються (сід партії в campaignTick); бот на них не ходить
   // до п23.8 — пропущені знімають довіру. Без поля — як до п23.4 (поява вимкнена).
   incidents?: boolean;
+  // п27.4 (ADR-0223): після перемоги над Брамою — друга мета (печаті, «Серце»); без поля — кінець партії, як до п27.4.
+  second?: boolean;
 }
 
 // Виявлені НЛО у повітрі, яких ще не переслідує жоден перехоплювач, — цілі запуску в порядку
@@ -974,7 +978,9 @@ export function partyBotIncidentStep(party: Party, policy: PartyBotPolicy): Miss
 function botCampaignBattle(
   party: Party,
   policy: PartyBotPolicy,
-  make: (p: Party, o: { squad: ReturnType<typeof missionSquad> }) => Mission
+  make: (p: Party, o: { squad: ReturnType<typeof missionSquad> }) => Mission,
+  final = make === createGateMission, // п27.4: «Серце» — фінал, як Брама (policy.hold 'gate')
+  anchor = false // п27.4: бій «Якоря» — без дозору, як інцидент (тримаючи позицію, загін до якоря не йде)
 ): { mission: Mission; outcome: 'перемога' | 'поразка' | 'евакуйовано'; lost: number; wounded: number } {
   const squad = missionSquad(party.roster, Math.min(botSquadSize(party, policy), readySoldiers(party.roster).length));
   const consumables = deployConsumables(party.workshop, squad);
@@ -984,8 +990,10 @@ function botCampaignBattle(
     ...(Object.keys(consumables).length > 0 ? { items: consumables } : {}),
     ...(roles ? { roles } : {}),
   });
-  const hold = policy.hold === 'all' || (policy.hold === 'gate' && make === createGateMission);
-  const battle = autoBattle(mission.state, undefined, policy.evac, holdMode(policy, hold));
+  const hold = !anchor && (policy.hold === 'all' || (policy.hold === 'gate' && final));
+  const battle = anchor
+    ? autoBattle(mission.state, undefined, policy.evac, false)
+    : autoBattle(mission.state, undefined, policy.evac, holdMode(policy, hold));
   const outcome: 'перемога' | 'поразка' | 'евакуйовано' =
     battle.outcome === 'перемога' ? 'перемога' : battle.outcome === 'евакуйовано' ? 'евакуйовано' : 'поразка';
   awardTrophies(party.research, mission.state, outcome);
@@ -1037,6 +1045,42 @@ export function partyBotGateStep(party: Party, policy: PartyBotPolicy): Campaign
   }
   const b = botCampaignBattle(party, policy, createGateMission);
   completeGate(party, b.outcome);
+  return { fought: true, outcome: b.outcome, lost: b.lost, wounded: b.wounded };
+}
+
+// п27.4 (ADR-0223): готовність загону до бою другої мети — ті самі умови, що й Брами (повний загін, gateMinRanked).
+function finalSquadReady(party: Party, policy: PartyBotPolicy): boolean {
+  const size = botSquadSize(party, policy);
+  if (readySoldiers(party.roster).length < size) return false;
+  if (policy.gateMinRanked === undefined) return true;
+  const squad = missionSquad(party.roster, size);
+  const need = Math.min(size, policy.gateMinRanked + squadSize(party.research) - BASE_SQUAD_SIZE);
+  return squad.filter((u) => rankOf(party.roster.careers[u.id]?.xp ?? 0) >= 1).length >= need;
+}
+
+// п27.4 (ADR-0223): печать другої мети — перший доступний район у порядку REGION_IDS, загін — як до Брами.
+export function partyBotSealStep(party: Party, policy: PartyBotPolicy): CampaignBattleInfo {
+  const info: CampaignBattleInfo = { fought: false, outcome: null, lost: 0, wounded: 0 };
+  if (!policy.missions) return info;
+  const region = REGION_IDS.find((id) => sealOpen(party, id));
+  if (region === undefined || !finalSquadReady(party, policy)) return info;
+  const b = botCampaignBattle(
+    party,
+    policy,
+    (p, o) => createSealMission(p.geo, region, { ...o, threat: p.campaign.threat, preset: p.campaign.preset }),
+    false,
+    true
+  );
+  completeSeal(party, region, b.outcome);
+  return { fought: true, outcome: b.outcome, lost: b.lost, wounded: b.wounded };
+}
+
+// п27.4 (ADR-0223): «Серце Розриву» — щойно відкрите і загін готовий, як Брама.
+export function partyBotHeartStep(party: Party, policy: PartyBotPolicy): CampaignBattleInfo {
+  const info: CampaignBattleInfo = { fought: false, outcome: null, lost: 0, wounded: 0 };
+  if (!policy.missions || !heartOpen(party) || !finalSquadReady(party, policy)) return info;
+  const b = botCampaignBattle(party, policy, createHeartMission, true);
+  completeHeart(party, b.outcome);
   return { fought: true, outcome: b.outcome, lost: b.lost, wounded: b.wounded };
 }
 
@@ -1174,6 +1218,12 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
       res.soldiersLost += g.lost;
       res.soldiersWounded += g.wounded;
     }
+    // Фаза 3.9 (п27.4, ADR-0223): друга мета — печать, потім «Серце».
+    for (const b of [partyBotSealStep(party, policy), partyBotHeartStep(party, policy)]) {
+      if (!b.fought) continue;
+      res.soldiersLost += b.lost;
+      res.soldiersWounded += b.wounded;
+    }
 
     // Фаза 4: тактична місія (час геосцени заморожено — синхронний бій).
     const m = partyBotMissionStep(party, policy);
@@ -1259,6 +1309,11 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
     // п18.3: загроза кампанії — поразка на 100 (перемога — фінальна місія, п18.4); події місії
     // цього тіку враховує вже цей виклик (у main.ts — наступний partyTick; послідовність загрози та сама).
     campaignTick({ geo: party.geo, roster: party.roster, econ: party.econ, seed: incSeed }, party.campaign);
+    // п27.4 (ADR-0223): з опцією second перемога над Брамою — «Грати далі» в другу мету тим самим тіком.
+    if (opts.second === true && canEnterSecondGoal(party.campaign)) {
+      res.firstVictoryDay = geoDay(party.geo);
+      enterSecondGoal(party);
+    }
     if (party.campaign.status !== 'триває') {
       res.outcome = party.campaign.status;
       break;
