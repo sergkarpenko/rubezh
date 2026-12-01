@@ -2002,6 +2002,14 @@
         max-width: 380px;
         width: 100%;
       }
+      /* Т.268 (кандидат 254 (в)): «Налаштування» вищі за вікно (844 × 390) — центрування align-items: center лишало
+         верх над краєм прокрутки (−21 px); автоматичні поля центрують, поки вікно вміщується, і стають 0, коли ні */
+      #settings-dialog {
+        align-items: flex-start;
+      }
+      #settings-dialog > * {
+        margin: auto 0;
+      }
       /* Т.128 (ADR-0117): вікно «Збереження» ширше — рядок слота з трьома кнопками */
       #save-dialog .screen-dialog {
         max-width: 460px;
@@ -3231,6 +3239,58 @@
       body.geo-tabbed #geo-view {
         display: none;
       }
+      /* Т.268 (ADR-0219; зауваження власника з iPad 01.12.2026): дотик без смуги вкладок і без прокрутки сторінки
+         (LOG_BADGE_QUERY у src/ui/log-badge.ts; клас body.log-badged — поза боєм). Журнал — значок із лічильником
+         у заголовку «Геосцени», тап розгортає панель з фільтрами у вільному місці під мапою, «✕» згортає; «Місто · База» —
+         у тому ж рядку перед значком (не стрибає між кутами і не накриває картину); «Наступний крок» — рядком нижче.
+         Фокусна колонка займає обидва ряди сітки — смуги журналу під мапою немає */
+      #log-badge {
+        display: none;
+      }
+      body.log-badged #geo-head {
+        align-items: center;
+        gap: 4px 8px;
+      }
+      body.log-badged #next-step {
+        order: 3;
+        flex-basis: 100%;
+      }
+      body.log-badged #geo-head #geo-view {
+        position: static;
+        margin-left: auto;
+        padding: 0;
+        background: none;
+      }
+      body.log-badged #log-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 44px;
+        padding: 0 12px;
+      }
+      #log-badge-count {
+        padding: 0 6px;
+        border-radius: 9px;
+        background: #ffb454;
+        color: #0d1017;
+        font-weight: 700;
+        font-size: 12px;
+        line-height: 18px;
+        box-shadow: 0 0 8px rgba(255, 180, 84, 0.8);
+      }
+      body.log-badged:has(#journal:not(.expanded)) #focus {
+        grid-row: 1 / -1;
+      }
+      body.log-badged #journal:not(.expanded) {
+        display: none;
+      }
+      /* розгорнутий — у вільному місці під мапою (другий ряд сітки), мапу й картину бази не накриває */
+      body.log-badged #journal.expanded {
+        grid-row: 2;
+        grid-column: 1;
+        align-self: stretch;
+        height: auto;
+      }
       #geo.bv-off {
         display: none;
       }
@@ -3314,24 +3374,23 @@
         text-overflow: ellipsis;
         pointer-events: none;
       }
-      /* дотик без смуги вкладок (iPad в альбомі: панель мапи 514 px; уся картина дала б місце 80 × 37) — кадр
-         поверхів з краєм вулиці й низом доку: тло x 150–1200, y 250–750 (1050 × 500) на ширину панелі, місце ≈ 105 × 49
-         (ADR-0201: ціль ≥ 44 CSS px); «✕» картки — теж 44, картка — під кадром */
+      /* дотик без смуги вкладок (iPad в альбомі: панель мапи 514 px). Т.268 (ADR-0219; зауваження власника «картинка
+         обрізана»): картина ціла, як з мишею (до Т.268 — кадр тла 1050 × 500); малюнок місця ≈ 80 × 37 px, а кнопка —
+         на висоту поверху: поля по 9,6 px тла (1,25cqh від висоти тла 768 у контейнері .bv-scroll) згори й знизу, крок
+         місць 117 px тла → кнопка ≈ 80 × 44,1–44,4 (ADR-0201), сусідні поверхи заходять одне на одного на ≈ 0,7 px; приміщення
+         й підпис — у межах малюнка. Перемикач «Місто · База» — у заголовку «Геосцени» (body.log-badged), а не в куті
+         картини; «✕» картки — 44, картка — під картиною */
       @media (pointer: coarse) {
-        body:not(.geo-tabbed) #base-view .bv-scroll {
-          aspect-ratio: 1050 / 500;
+        body:not(.geo-tabbed) #base-view .bv-place {
+          box-sizing: content-box;
+          padding: 1.3cqh 0;
+          margin-top: -1.3cqh;
         }
-        body:not(.geo-tabbed) #base-view .bv-pic {
-          transform: none;
-          left: -14.2857%;
-          top: -50%;
-          width: 131.0476%;
-          height: 153.6%;
+        body:not(.geo-tabbed) #base-view .bv-room {
+          inset: 1.3cqh 0;
         }
-        /* перемикач (44 px) у правому куті кадру накрив би док — ліворуч, над вулицею (місця — нижче 58 px) */
-        #geo-stage.bv-on #geo-view {
-          right: auto;
-          left: 6px;
+        body:not(.geo-tabbed) #base-view .bv-name {
+          bottom: calc(3px + 1.3cqh);
         }
         body #base-view .bv-close {
           min-width: 44px;
@@ -3541,8 +3600,9 @@
         body #base-view.wide-open .bv-card {
           margin-top: 0;
         }
-        /* iPad в альбомі: перемикач «Місто · База» (44 px) — у лівому куті сцени, картка — під ним */
-        body:not(.geo-tabbed) #base-view.wide-open .bv-card {
+        /* дотик без вкладок і без значка журналу (вікно нижче 520 px): перемикач «Місто · База» (44 px) — у куті сцени,
+           картка — під ним; зі значком (iPad в альбомі, Т.268) перемикач — у заголовку «Геосцени» */
+        body:not(.geo-tabbed):not(.log-badged) #base-view.wide-open .bv-card {
           margin-top: 52px;
         }
       }
@@ -3687,6 +3747,29 @@
         max-height: none;
         margin-top: 8px;
       }
+      /* Т.268 (кандидат 248 (а)): альбом телефона — між липкою шапкою і смугою вкладок лишається 195–260 px, а картки
+         «Лабораторії» й «Кузні» ≈ 320 px: відкрита картка — на весь екран поверх шапки й смуги (вище за них, нижче
+         за картку навчання, 50), «✕» повертає до картини; сторінка під карткою не гортається */
+      @media (pointer: coarse) and (max-height: 500px) {
+        body.geo-tabbed #base-view .bv-card {
+          position: fixed;
+          inset: 0;
+          z-index: 40;
+          margin: 0;
+          max-height: none;
+          overflow-y: auto;
+          overscroll-behavior: contain;
+          border-radius: 0;
+          background: #0a101c;
+          padding: max(8px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px))
+            max(8px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+        }
+        /* скло панелі (backdrop-filter) робить її блоком, що містить fixed-нащадків, — поки картка відкрита, без нього */
+        body.geo-tabbed section.panel:has(#bv-card:not(.hidden)) {
+          -webkit-backdrop-filter: none;
+          backdrop-filter: none;
+        }
+      }
       /* вузьке чи низьке вікно (рішення власника Т.257 «В. Гортання вбік»; до 699 px — аудит PR #576: на 600–690 px
          уся картина давала місце нижче за 44 px): поверхи з краєм вулиці на висоту 280 px — тло
          з 250-го px, масштаб 280 / 500 = 0,56 (тло 771 × 430, місце ≈ 120 × 55 px), гортання пальцем вбік */
@@ -3747,6 +3830,11 @@
           <div id="geo-head">
             <h2>Геосцена</h2>
             <button id="next-step" class="hidden" title="Показати кнопку дії (N)"></button>
+            <!-- Т.268 (ADR-0219): дотик без смуги вкладок (iPad в альбомі) — журнал значком із лічильником нових записів;
+                 перемикач «Місто · База» src/ui/log-badge.ts переносить сюди ж, перед значком; деінде значок схований -->
+            <button type="button" id="log-badge" aria-expanded="false" title="Журнал">
+              Журнал<span id="log-badge-count" class="hidden">0</span>
+            </button>
           </div>
           <!-- п25.3 (ADR-0209): сцена панелі мапи — мапа чи картина бази; перемикач «Місто · База» — у правому
                верхньому куті сцени (у заголовку «Геосцени» він відсунув би «Наступний крок» у другий ряд на 1024 px);

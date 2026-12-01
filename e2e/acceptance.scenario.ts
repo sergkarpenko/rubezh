@@ -2446,6 +2446,10 @@ async function expectRoomCards(page: Page, label: string, touch = false): Promis
       return {
         over: c.scrollHeight - c.clientHeight,
         static: getComputedStyle(c).position === 'static',
+        fixed: getComputedStyle(c).position === 'fixed',
+        top: r.top,
+        cardBottom: r.bottom,
+        vh: window.innerHeight,
         bottom: r.bottom - st.bottom,
         right: Math.max(...inner) - r.right,
         pic: document.querySelector<HTMLElement>('#base-view .bv-scroll')!.getBoundingClientRect().height,
@@ -2453,11 +2457,17 @@ async function expectRoomCards(page: Page, label: string, touch = false): Promis
     });
     expect(m.over, `${label}, картка ${room}: прокрутка всередині картки`).toBeLessThanOrEqual(1);
     expect(m.right, `${label}, картка ${room}: вміст за правим краєм картки`).toBeLessThanOrEqual(0.5);
-    if (m.static) expect(m.pic, `${label}, картка ${room}: картина не схована під карткою на її місці`).toBe(0);
+    // Т.268 (248 (а)): альбом телефона — картка на весь екран поверх шапки й смуги вкладок
+    if (m.fixed) {
+      expect(m.top, `${label}, картка ${room}: верх картки на весь екран`).toBeCloseTo(0, 0);
+      expect(m.cardBottom, `${label}, картка ${room}: низ картки на весь екран`).toBeCloseTo(m.vh, 0);
+    } else if (m.static) expect(m.pic, `${label}, картка ${room}: картина не схована під карткою на її місці`).toBe(0);
     else expect(m.bottom, `${label}, картка ${room}: картка нижче за сцену панелі мапи`).toBeLessThanOrEqual(0.5);
     const close = page.locator('#bv-close');
     await (touch ? close.tap() : close.click());
     await expect(page.locator('#bv-card')).toBeHidden();
+    // Т.268: картка на весь екран (альбом телефона) сторінку не гортає — навчання «Кузня» лишається над місцями
+    if (touch && (await page.locator('#btn-tut-ok').isVisible())) await page.locator('#btn-tut-ok').tap();
   }
 }
 
@@ -2606,6 +2616,119 @@ for (const win of TOUCH_WINDOWS) {
     });
   });
 }
+
+// Т.268 (ADR-0219; зауваження власника з iPad 01.12.2026): iPad Pro 11″ в альбомі — дотик без смуги вкладок. Журнал —
+// значок із лічильником нових записів у заголовку «Геосцени» (смуги під мапою немає), тап відкриває журнал під мапою
+// (мапу не накриває), «✕» ховає; «Місто · База» — у заголовку перед значком, на мапі й на базі в тому самому місці;
+// картина бази ціла (пропорція тла 1376 × 768), ціль місця — на висоту поверху (≥ 44 px, ADR-0201).
+test.describe('Т.268: iPad в альбомі пальцем — значок журналу, «Місто · База», ціла картина бази', () => {
+  test.use({ hasTouch: true, isMobile: false, viewport: { width: 1194, height: 834 } });
+  test('Т.268: значок журналу, перемикач у заголовку, картина бази ціла — 1194 × 834', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.addInitScript(() => localStorage.setItem('rubezh.settings.tutorial', 'off'));
+    await page.goto('./');
+    const helpClose = page.locator('#btn-help-close');
+    if (await helpClose.isVisible()) await helpClose.tap();
+    await page.locator('#btn-start-new').tap();
+    await page.locator('#btn-new-game-start').tap();
+    await expect(page.locator('body')).toHaveClass(/log-badged/);
+    await expect(page.locator('#journal'), 'смуги журналу під мапою немає').toBeHidden();
+    await expect(page.locator('#log-badge')).toBeVisible();
+    await expect(page.locator('#log-badge-count'), 'запис «Нова партія» — новий').toHaveText('1');
+    expect(await page.locator('#geo-view').evaluate((e) => e.parentElement!.id), '«Місто · База» у заголовку').toBe('geo-head');
+    const city = (await page.locator('#geo-view').boundingBox())!;
+    await page.locator('#geo-view-base').tap();
+    await expect(page.locator('#base-view')).toBeVisible();
+    const base = (await page.locator('#geo-view').boundingBox())!;
+    expect([base.x, base.y], '«Місто · База» не стрибає між мапою і базою').toEqual([city.x, city.y]);
+    const pic = await page.evaluate(() => {
+      const sc = document.querySelector('#base-view .bv-scroll')!.getBoundingClientRect();
+      const pc = document.querySelector('#base-view .bv-pic')!.getBoundingClientRect();
+      const pl = document.getElementById('bv-place-5')!.getBoundingClientRect();
+      const x = pl.left + pl.width / 2;
+      // кнопка місця — на висоту поверху (поля над і під малюнком, у балках); її краї — не під сусідом
+      const hit = [pl.top + 1, pl.bottom - 2].map((y) => document.elementFromPoint(x, y)?.closest('button')?.id ?? '');
+      const view = document.getElementById('geo-view')!.getBoundingClientRect();
+      return {
+        ratio: sc.width / sc.height,
+        pic: [pc.left - sc.left, pc.top - sc.top, pc.width - sc.width, pc.height - sc.height],
+        hit,
+        h: pl.height,
+        under: view.bottom <= sc.top,
+      };
+    });
+    expect(pic.ratio, 'картина бази — пропорція тла 1376 × 768').toBeCloseTo(1376 / 768, 2);
+    for (const d of pic.pic) expect(Math.abs(d), 'картина бази ціла — тло збігається з кадром').toBeLessThanOrEqual(0.5);
+    expect(pic.hit, 'ціль місця — на висоту поверху').toEqual(['bv-place-5', 'bv-place-5']);
+    expect(pic.h, 'висота цілі місця ≥ 44 px (ADR-0201)').toBeGreaterThanOrEqual(44);
+    expect(pic.under, 'перемикач не накриває картину').toBe(true);
+    await page.locator('#geo-view-city').tap();
+    // журнал: тап по значку — під мапою, лічильник гасне, «✕» ховає
+    await page.locator('#log-badge').tap();
+    await expect(page.locator('#journal')).toBeVisible();
+    await expect(page.locator('#log-tabs')).toBeVisible();
+    await expect(page.locator('#btn-log-expand')).toHaveText('✕');
+    await expect(page.locator('#log-badge-count')).toBeHidden();
+    const under = await page.evaluate(
+      () =>
+        document.getElementById('journal')!.getBoundingClientRect().top -
+        document.getElementById('geo-panel')!.getBoundingClientRect().bottom
+    );
+    expect(under, 'розгорнутий журнал не накриває мапу').toBeGreaterThanOrEqual(-0.5);
+    await page.locator('#btn-day').tap(); // з відкритим журналом нові записи прочитані
+    await expect(page.locator('#log-badge-count')).toBeHidden();
+    await page.locator('#btn-log-expand').tap();
+    await expect(page.locator('#journal')).toBeHidden();
+    await page.locator('#btn-day').tap();
+    await expect(page.locator('#log-badge-count'), 'нові записи — на значку').toBeVisible();
+    expect(errors).toEqual([]);
+  });
+});
+
+// Т.268 (248 (а), 254 (в)): телефон в альбомі — лічильник нових записів на вкладці «Журнал» гасне на ній; картка
+// «Лабораторії» на весь екран; «Налаштування» вищі за вікно відкриваються з верху
+test.describe('Т.268: телефон 844 × 390 — вкладка «Журнал», картка на весь екран, «Налаштування»', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 844, height: 390 } });
+  test('Т.268: лічильник «Журналу», картка «Лабораторії», верх «Налаштувань» — 844 × 390', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.addInitScript(() => localStorage.setItem('rubezh.settings.tutorial', 'off'));
+    await page.goto('./');
+    const helpClose = page.locator('#btn-help-close');
+    if (await helpClose.isVisible()) await helpClose.tap();
+    await page.locator('#btn-start-new').tap();
+    await page.locator('#btn-new-game-start').tap();
+    await page.locator('#geo-tab-map').tap();
+    await expect(page.locator('#geo-tab-log .tab-badge'), 'лічильник нових записів на вкладці').toHaveText('1');
+    await page.locator('#geo-tab-log').tap();
+    await expect(page.locator('#geo-tab-log .tab-badge'), 'вкладку відкрито — записи прочитані').toHaveCount(0);
+    await page.locator('#geo-tab-base').tap();
+    await page.locator('#bv-place-0').tap();
+    await expect(page.locator('#bv-card')).toHaveAttribute('data-room', 'lab');
+    const card = await page.evaluate(() => {
+      const r = document.getElementById('bv-card')!.getBoundingClientRect();
+      const close = document.getElementById('bv-close')!.getBoundingClientRect();
+      return {
+        r: [r.top, r.left, r.bottom, r.right],
+        vw: innerWidth,
+        vh: innerHeight,
+        hit: document.elementFromPoint(close.x + 4, close.y + 4)?.closest('button')?.id,
+      };
+    });
+    expect(card.r, 'картка «Лабораторії» на весь екран').toEqual([0, 0, card.vh, card.vw]);
+    expect(card.hit, '«✕» картки — над шапкою і смугою').toBe('bv-close');
+    await page.locator('#bv-close').tap();
+    await expect(page.locator('#bv-card')).toBeHidden();
+    await page.locator('#btn-menu').tap();
+    await page.locator('#btn-menu-settings').tap();
+    const st = await page.evaluate(() => {
+      const d = document.getElementById('settings-dialog')!;
+      return { top: (d.firstElementChild as HTMLElement).getBoundingClientRect().top, scroll: d.scrollTop };
+    });
+    expect(st.scroll, '«Налаштування» відкрито з верху').toBe(0);
+    expect(st.top, 'верх «Налаштувань» у вікні (254 (в))').toBeGreaterThanOrEqual(0);
+    expect(errors).toEqual([]);
+  });
+});
 
 // п24.3 (ADR-0202, ADR-0200 п. 12; кандидат 52, 234 (б); EARS 4 Фази 24): масштаб поля бою пальцем на 390 × 844.
 // Жести — подіями дотику через CDP (`Input.dispatchTouchEvent`): щипок двома пальцями, перетягування одним,

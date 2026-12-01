@@ -55,7 +55,8 @@ export interface GeoTabs {
   set(id: GeoTabId): void; // перемкнути й запам'ятати (вигляд міняється, лише коли on())
   // відкрити вкладку, де лежить вузол (атрибут data-gt найближчої панелі); поза компоновкою — нічого
   reveal(node: Element | null): void;
-  setAttention(id: GeoTabId, count: number): void; // лічильник дій на кнопці (0 — немає), як у status-tabs.ts
+  // лічильник на кнопці (0 — немає), як у status-tabs.ts; підпис — «Доступні дії: N», Т.268 — свій (нові записи журналу)
+  setAttention(id: GeoTabId, count: number, title?: string): void;
   sync(inBattle: boolean): void; // стан компоновки після renderAll (бій ↔ геосцена) і зміни медіазапиту
 }
 
@@ -163,7 +164,7 @@ export function createGeoTabs(deps: GeoTabsDeps = {}): GeoTabs {
   }
 
   const attention = new Map<GeoTabId, number>();
-  function setAttention(id: GeoTabId, count: number): void {
+  function setAttention(id: GeoTabId, count: number, title = 'Доступні дії: '): void {
     if ((attention.get(id) ?? 0) === count) return;
     attention.set(id, count);
     const b = buttons.get(id)!;
@@ -179,9 +180,9 @@ export function createGeoTabs(deps: GeoTabsDeps = {}): GeoTabs {
       badge.className = 'tab-badge';
       b.appendChild(badge);
     }
-    badge.textContent = String(count);
+    badge.textContent = count > 99 ? '99+' : String(count); // Т.268: як значок журналу (badgeText)
     b.classList.add('attention');
-    b.title = 'Доступні дії: ' + count;
+    b.title = title + count;
   }
 
   media?.addEventListener?.('change', () => sync(inBattle));

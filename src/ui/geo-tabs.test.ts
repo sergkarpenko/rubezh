@@ -265,4 +265,14 @@ describe('п24.4: createGeoTabs — компоновка, вкладки, «На
     expect(b.hasAttribute('title')).toBe(false);
     expect(b.textContent).toBe('Мапа');
   });
+
+  it('Т.268: лічильник зі своїм підписом (нові записи журналу) і «99+» понад 99', () => {
+    const tabs = createGeoTabs({ store: memStore(), media: null });
+    tabs.setAttention('log', 3, 'Нових записів: ');
+    const b = $('geo-tab-log');
+    expect(b.querySelector('.tab-badge')!.textContent).toBe('3');
+    expect(b.title).toBe('Нових записів: 3');
+    tabs.setAttention('log', 140, 'Нових записів: ');
+    expect(b.querySelector('.tab-badge')!.textContent).toBe('99+');
+  });
 });

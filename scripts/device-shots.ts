@@ -15,6 +15,7 @@
 // всередині картки приміщення (ADR-0207, EARS 6) і картка не вся у виді (нижче за смугу вкладок чи вікно) — тоді
 // знімок робиться після прокрутки картки до середини виду. Будівництво «Оборонного поста» лишається в партії: далі
 // на знімках «Баланс» менший (300 → 120), а меню на вікнах зі смугою вкладок знімається на «Вузлі»; місія і бій — ті самі.
+// Т.268 (ADR-0219): на вікнах без смуги вкладок (iPad в альбомі) — ще журнал, розгорнутий значком (log-open).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
@@ -74,7 +75,9 @@ const measure = (p: Page, state: string): Promise<Shot> =>
       const cr = c?.getBoundingClientRect();
       if (c && cr && !c.classList.contains('hidden') && cr.height > 0) {
         const bar = document.getElementById('geo-tabs')?.getBoundingClientRect();
-        const limit = bar && bar.height > 0 ? Math.min(innerHeight, bar.top) : innerHeight;
+        // Т.268 (248 (а)): картка на весь екран (альбом телефона, position: fixed) — поверх смуги, межа — низ вікна
+        const over = getComputedStyle(c).position === 'fixed';
+        const limit = bar && bar.height > 0 && !over ? Math.min(innerHeight, bar.top) : innerHeight;
         shot.card = {
           room: c.dataset.room ?? 'place',
           over: Math.round(c.scrollHeight - c.clientHeight),
@@ -157,6 +160,11 @@ for (const win of windows) {
   await snap('new-game');
   await p.locator('#btn-new-game-start').click();
   await snap('geo');
+  // Т.268 (ADR-0219): дотик без смуги вкладок (iPad в альбомі) — журнал значком у заголовку «Геосцени»; розгорнутий
+  if (await clickIfVisible(p, '#log-badge')) {
+    await snap('log-open');
+    await p.locator('#btn-log-expand').click();
+  }
   // геосцена на дотику до 1100 px — вкладки смуги (ADR-0203); ширше — одна сторінка
   for (const tab of ['squad', 'base', 'log', 'map']) if (await clickIfVisible(p, '#geo-tab-' + tab)) await snap('geo-' + tab);
   // картина бази: вкладка «Вузол» (уже знято як geo-base) чи перемикач «Місто · База» на панелі мапи

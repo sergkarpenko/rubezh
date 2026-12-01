@@ -30,6 +30,7 @@ import { createSavePanel } from './ui/save-panel';
 // П9.1 (Фаза 9): екран «Як грати» — модуль src/ui/help.ts (перший візит + кнопка «?»).
 import { createHelp } from './ui/help';
 import { createJournal, type LogFilter } from './ui/journal';
+import { createLogBadge, type LogBadge } from './ui/log-badge';
 // П11.7 (ADR-0059): звуковий шар — WebAudio синтезом кодом, модуль src/ui/audio.ts.
 import { createSound } from './ui/audio';
 // П14.8 (ADR-0073): ambient-шар — модуль src/ui/ambient.ts.
@@ -256,6 +257,7 @@ const journalUI = createJournal({
     if (m === null || m.state.evacZone === undefined || m.state.evacZone.length === 0) return false;
     return m.state.units.some((u) => u.id === id && u.side === 'player');
   },
+  onAdd: () => logBadge?.sync(), // Т.268 (ADR-0219): лічильник значка журналу — одразу з новим записом
 });
 const journal = journalUI.add; // виклики journal(text, cls, cat) у шарі застосунку без змін
 
@@ -330,6 +332,7 @@ function focusTopbarOpener(): void {
 // null до ініціалізації DOM (node-середовище тестів модулів).
 let statusTabs: StatusTabs | null = null;
 let geoTabs: GeoTabs | null = null; // п24.4 (ADR-0203): смуга вкладок геосцени на дотику
+let logBadge: LogBadge | null = null; // Т.268 (ADR-0219): значок журналу на дотику без смуги вкладок
 let baseView: BaseView | null = null; // п25.3 (ADR-0209): картина бази «Місто · База» і вкладка «Вузол»
 let stepTarget: StepTarget | null = null; // Т.79: ціль рядка «Наступний крок» з останнього renderAll
 // пR.2 (ADR-0037): стан бою — явний об'єкт замість модульних let (мітигація
@@ -764,6 +767,7 @@ function renderAll(): void {
   // п24.4 (рішення власника «А. Сенсорна сітка на «Мапі»»): у смузі вкладок кнопки місії й перехоплення — на «Мапі»
   geoTabs?.setAttention('map', panels.nodeActions());
   geoTabs?.setAttention('squad', ui.mission !== null || gameOver ? 0 : readyToIssue(party));
+  logBadge?.sync(ui.mission !== null); // Т.268: значок журналу — після записів цього renderAll; у бою значка немає
   if (ui.mission) battle.renderBattle();
   else {
     promptRole();
@@ -982,7 +986,20 @@ if (typeof document !== 'undefined') {
   // механізм #status.dimmed (П6.3): вкладки живуть у колонці.
   statusTabs = createStatusTabs();
   // п24.4 (ADR-0203): смуга вкладок геосцени на дотику — кнопки й медіазапит (src/ui/geo-tabs.ts)
-  geoTabs = createGeoTabs({ onChange: () => baseView?.place(geoTabs?.on() ?? false) });
+  geoTabs = createGeoTabs({
+    onChange: () => {
+      baseView?.place(geoTabs?.on() ?? false);
+      logBadge?.sync(); // вкладка «Журнал» відкрита — нові записи прочитано
+    },
+  });
+  // Т.268 (ADR-0219): значок журналу з лічильником нових записів (iPad в альбомі), «Місто · База» поруч у заголовку
+  logBadge = createLogBadge({
+    unread: () => journalUI.unread(),
+    markRead: () => journalUI.markRead(),
+    tabbed: () => geoTabs?.on() ?? false,
+    activeTab: () => geoTabs?.active() ?? 'map',
+    setTabCount: (n) => geoTabs?.setAttention('log', n, 'Нових записів: '),
+  });
   // п25.3 (ADR-0209): картина бази; док — до «Перехоплювачів» (рішення власника Т.257), «Лабораторія» / «Кузня» —
   // до своїх панелей колонки «Вузол» (до п25.4); тут лише зв'язування зі станом і журналом
   baseView = createBaseView({
@@ -1057,12 +1074,8 @@ if (typeof document !== 'undefined') {
     b.onclick = () => journalUI.setFilter(b.dataset.filter as LogFilter);
   }
   // Т.31: журнал-смуга розгортається поверх карти і згортається тією ж кнопкою
-  const logExpand = el('btn-log-expand');
-  logExpand.onclick = () => {
-    const open = el('journal').classList.toggle('expanded');
-    logExpand.textContent = open ? 'Згорнути' : 'Розгорнути';
-    logExpand.setAttribute('aria-expanded', String(open));
-  };
+  // Т.268 (ADR-0219): підпис кнопки («Згорнути» чи «✕» на значку) і лічильник — у src/ui/log-badge.ts
+  el('btn-log-expand').onclick = () => logBadge?.toggle();
   const bc = el<HTMLCanvasElement>('battle');
   // Т.33: до обробника кліку; Т.116: під час авто-бою клік підсумок не прибирає
   bc.addEventListener('click', (ev) => {

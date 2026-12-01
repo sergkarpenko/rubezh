@@ -48,6 +48,7 @@ export interface JournalDeps {
   onGeoSound?(e: GeoEvent): void; // виявлення НЛО, результат місії
   party(): Party; // П9.2: прапорці підказок живуть у Party (сейв-сумісні, ADR-0026)
   isEvacOperative?(id: string): boolean; // Т.72: юніт із цим id — оперативник гравця в бою з клітинками висадки; без цієї залежності підказки немає
+  onAdd?(): void; // Т.268 (ADR-0219): новий запис — значок журналу оновлює лічильник
 }
 
 export interface Journal {
@@ -60,6 +61,9 @@ export interface Journal {
   drainWorkshop(): void; // П11.6: нові події цеху → журнал («База»)
   adopt(p: Party): void; // прийняти партію: seen-трекінг з точки входу (нової/завантаженої)
   resetBattle(): void; // новий бій: seenBattleLog = 0
+  // Т.268 (ADR-0219): лічильник записів, доданих після останнього прочитання (значок журналу на дотику)
+  unread(): number;
+  markRead(): void;
 }
 
 export function createJournal(deps: JournalDeps): Journal {
@@ -71,6 +75,7 @@ export function createJournal(deps: JournalDeps): Journal {
   let seenResearchLog = 0; // П11.6: seen-трекінг подій науки
   let seenRecruited = 0; // п25.3: новобранці «Казарм», про яких журнал уже написав (лічильник base.recruited)
   let seenWorkshopLog = 0; // П11.6: seen-трекінг подій цеху
+  let unread = 0; // Т.268: нові записи, яких гравець ще не бачив
 
   function journal(text: string, cls = '', cat: LogCat = 'geo'): void {
     const li = document.createElement('li');
@@ -81,6 +86,8 @@ export function createJournal(deps: JournalDeps): Journal {
     const log = el('log');
     log.prepend(li);
     while (log.childElementCount > 80) log.removeChild(log.lastChild!);
+    unread++;
+    deps.onAdd?.();
   }
 
   // ADR-0027: перемикання фільтра журналу — активна вкладка підсвічується,
@@ -233,6 +240,10 @@ export function createJournal(deps: JournalDeps): Journal {
     adopt,
     resetBattle: () => {
       seenBattleLog = 0;
+    },
+    unread: () => unread,
+    markRead: () => {
+      unread = 0;
     },
   };
 }
