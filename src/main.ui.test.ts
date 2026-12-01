@@ -4328,11 +4328,58 @@ describe('п27.3: сюжетна картка на сторінці', () => {
     btn('btn-event').click();
     btn('btn-day').click();
     btn('btn-tick').click();
+    for (const [code, k] of [
+      ['KeyD', 'd'],
+      ['KeyT', 't'],
+      ['Space', ' '],
+    ])
+      document.dispatchEvent(new KeyboardEvent('keydown', { code, key: k, bubbles: true, cancelable: true }));
     expect($('clock').textContent).toBe(before);
+    // аудит PR #591: Tab не виводить фокус з картки (пастка фокусу, як у вікні ролі)
+    for (let i = 0; i < 3; i++) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+    expect(card().contains(document.activeElement)).toBe(true);
     card().querySelector<HTMLButtonElement>('.story-pick')!.click();
     expect(card().classList.contains('hidden')).toBe(true);
+    // аудит PR #591: «Далі» на картці старту партію не «бруднить» — вихід без питання про незбережені зміни
+    btn('btn-menu').click();
+    btn('btn-menu-exit').click();
+    expect($('exit-confirm').classList.contains('hidden')).toBe(true);
+    expect($('start-screen').classList.contains('hidden')).toBe(false);
+    startParty();
+    card().querySelector<HTMLButtonElement>('.story-pick')!.click();
     btn('btn-tick').click();
     expect($('clock').textContent).not.toBe(before);
+  });
+
+  it('тригер бою — після бою без тіку часу (аудит PR #591): перша перемога чи втрата одразу на геосцені', async () => {
+    startParty();
+    card().querySelector<HTMLButtonElement>('.story-pick')!.click(); // старт
+    btn('btn-event').click(); // зонд у повітрі — «Перший зонд»
+    card().querySelector<HTMLButtonElement>('.story-pick')!.click();
+    for (let i = 0; i < 6 && document.querySelector('button.mission') === null; i++) btn('btn-event').click();
+    document.querySelector<HTMLButtonElement>('button.mission')!.click();
+    deploy();
+    await runAutoBattle();
+    const clock = $('clock').textContent;
+    closeBattle();
+    expect($('clock').textContent).toBe(clock);
+    expect(['first-win', 'first-death', 'first-rank']).toContain(card().dataset.card);
+    expect(card().classList.contains('hidden')).toBe(false);
+  });
+
+  it('«почніть протокол» — фокус на «Дослідити» першого протоколу, не на «Покращити» (аудит PR #591)', () => {
+    startParty();
+    card().querySelector<HTMLButtonElement>('.story-pick')!.click();
+    saveEdit((st) => {
+      const r = st.research as unknown as { scientists: object[]; completed: string[] };
+      r.scientists.push({ id: 'в1', name: 'Зінаїда', spec: 'researcher', done: 0 });
+      r.completed.push('lab-extension');
+      st.econ.money = 3000;
+    });
+    expect($('next-step').textContent).toBe('Наступний крок: почніть протокол у «Лабораторії»');
+    btn('next-step').click();
+    expect($('bv-card').dataset.room).toBe('lab');
+    expect(document.activeElement?.id.startsWith('btn-start-')).toBe(true);
   });
 
   it('вибір: кредити одразу, загроза — тим самим ходом; рядок журналу кредитів', () => {

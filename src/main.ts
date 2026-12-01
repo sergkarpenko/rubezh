@@ -381,6 +381,10 @@ const battle = createBattleUI(ui, {
   cancelGeoAnim: () => geoAnim.cancel(),
   ambient, // П14.8: ефекти поверх кадру (гейти — в ambient-модулі)
   afterRender: () => tutorialObserve(), // п24.5 (ADR-0204): картки навчання бою — після кадру
+  // п27.3 (аудит PR #591): перша перемога, втрата, звання, перемога над Брамою — у черзі одразу після бою, без тіку часу
+  afterFinish: () => {
+    if (party !== null) storyTick(party, party.story);
+  },
 });
 
 // пR.2 (ADR-0037): ввід тактичного бою (клік/hover/клавіші, зведення режимів,
@@ -407,9 +411,14 @@ const tutorial = createTutorial({ hints: () => party?.hints ?? null, overlayOpen
 // (як під будь-яким вікном) і повертається після «Далі» — інакше час стояв би під карткою навчання (ADR-0222 п. 6)
 const story = createStoryCard({
   getParty: () => (partyOnScreen ? party : null),
-  blocked: () => ui.mission !== null || overlayOpen(),
+  // аудит PR #591: і під час повітряного бою (на геосцені — вікно погоні) картка чекає
+  blocked: () => ui.mission !== null || overlayOpen() || (party !== null && inAirCombat(party)),
   dismiss: () => {
-    if (party !== null) dismissStory(party.story);
+    if (party === null) return;
+    // аудит PR #591: «Далі» без інших змін партію не «бруднить» (як показ картки навчання, 224 (б))
+    const clean = !hasUnsavedChanges();
+    dismissStory(party.story);
+    if (clean) checkpoint = progressSnapshot(party);
     renderAll();
     focusTopbarOpener();
   },
@@ -1213,7 +1222,8 @@ if (typeof document !== 'undefined') {
   document.addEventListener('keydown', (ev) => {
     if (ev.key !== 'Tab') return;
     // п16.4: вікно вибору ролі — поверх інших, першим
-    const box = ['role-dialog', ...Object.keys(OVERLAY_ESC_CLOSE), 'campaign-victory', 'campaign-defeat']
+    // п27.3 (аудит PR #591): сюжетна картка — модальна, як вікно ролі
+    const box = ['role-dialog', 'story-card', ...Object.keys(OVERLAY_ESC_CLOSE), 'campaign-victory', 'campaign-defeat']
       .map((id) => el(id))
       .find((o) => !o.classList.contains('hidden'));
     if (box === undefined) return;

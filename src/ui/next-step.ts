@@ -148,7 +148,7 @@ function labStep(party: Party): NextStep | null {
     return { text: NEXT_STEP.hireTech, target: { tab: null, selector: '#bv-card .rc-hire button', room } };
   }
   if (r.active.length > 0 || !PROJECTS.some((d) => startBlockReason(party, d) === null)) return null;
-  return { text: NEXT_STEP.protocol, target: { tab: null, selector: '#bv-card button.research', room } };
+  return { text: NEXT_STEP.protocol, target: { tab: null, selector: '#bv-card [id^="btn-start-"]', room } };
 }
 
 export function nextStep(party: Party, ctx: NextStepContext): NextStep | null {

@@ -383,7 +383,7 @@ describe('Т.79: куди веде клік по рядку', () => {
         p.research.active.length = 0;
         return p;
       },
-      target: () => ({ tab: null, selector: '#bv-card button.research', room: { kind: 'lab' } }),
+      target: () => ({ tab: null, selector: '#bv-card [id^="btn-start-"]', room: { kind: 'lab' } }),
     },
     refill: {
       party: () => {

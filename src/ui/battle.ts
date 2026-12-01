@@ -159,6 +159,7 @@ export interface BattleDeps {
   cancelGeoAnim(): void; // П6.9: геосцену сховано — пульс радара скидаємо
   ambient: BattleAmbient; // П14.8: ефекти поверх кадру (без впливу на клік-математику)
   afterRender?(): void; // п24.5 (ADR-0204): після кадру бою — правила карток навчання (src/ui/tutorial.ts)
+  afterFinish?(): void; // п27.3 (аудит PR #591): результат бою застосовано — тригери сюжетних карток бою без тіку часу
 }
 
 export interface BattleUI {
@@ -1178,6 +1179,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     }
     (document.getElementById('btn-close') as HTMLButtonElement).onclick = close;
     binfo('Бій завершено.');
+    deps.afterFinish?.();
     deps.renderAll();
   }
 
