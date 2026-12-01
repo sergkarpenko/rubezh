@@ -6,12 +6,86 @@
 // як hasRaf (main.ts): jsdom (ADR-0013) і старі браузери без WebAudio — no-op
 // без винятків (ADR-0063: headless-смок — нуль pageerror).
 
-import type { GameEvent, ShotMode } from '../core/combat';
+import type { GameEvent, ShotMode, Unit } from '../core/combat';
 import type { GeoEvent } from '../core/geo';
+import type { ResearchEvent } from '../core/research';
+import { MACHINE_GUN, SHOTGUN, SNIPER_RIFLE } from '../core/weapons';
 
 // Набір звуків (ADR-0059): постріли трьох режимів (різні сигнатури), влучання,
 // смерть, рух (крок), виявлення НЛО, результат місії (перемога/поразка), клік UI.
-export type SoundName = 'click' | 'move' | 'shot-snap' | 'shot-aimed' | 'shot-auto' | 'hit' | 'death' | 'detect' | 'win' | 'lose' | 'evac';
+// п27.6 (ADR-0225): зброя «Кузні», граната, бочка, турель; вороги за типом і поява з розриву; дії ролей і
+// витратники; місто й база (будівництво, протокол, інцидент, сюжетна картка, виліт перехоплювача).
+export type SoundName =
+  | 'click'
+  | 'move'
+  | 'shot-snap'
+  | 'shot-aimed'
+  | 'shot-auto'
+  | 'hit'
+  | 'death'
+  | 'detect'
+  | 'win'
+  | 'lose'
+  | 'evac'
+  | 'shot-shotgun'
+  | 'shot-sniper'
+  | 'shot-mg'
+  | 'turret'
+  | 'grenade'
+  | 'barrel'
+  | 'claws'
+  | 'golem'
+  | 'eye'
+  | 'demon'
+  | 'rift'
+  | 'field-aid'
+  | 'dash'
+  | 'precise'
+  | 'stim'
+  | 'shield'
+  | 'built'
+  | 'protocol'
+  | 'incident'
+  | 'story'
+  | 'launch';
+
+// п27.6: перелік усіх звуків прив'язано до типу — нова назва без рецепта в переліку не компілюється (аудит PR #595)
+const SOUND_SET = {
+  click: true,
+  move: true,
+  'shot-snap': true,
+  'shot-aimed': true,
+  'shot-auto': true,
+  hit: true,
+  death: true,
+  detect: true,
+  win: true,
+  lose: true,
+  evac: true,
+  'shot-shotgun': true,
+  'shot-sniper': true,
+  'shot-mg': true,
+  turret: true,
+  grenade: true,
+  barrel: true,
+  claws: true,
+  golem: true,
+  eye: true,
+  demon: true,
+  rift: true,
+  'field-aid': true,
+  dash: true,
+  precise: true,
+  stim: true,
+  shield: true,
+  built: true,
+  protocol: true,
+  incident: true,
+  story: true,
+  launch: true,
+} satisfies Record<SoundName, true>;
+/** п27.6: усі звуки — для сторінки прослуховування і тестів (порядок — як у типі). */
+export const SOUND_NAMES: readonly SoundName[] = Object.keys(SOUND_SET) as SoundName[];
 
 // --- Мінімальні структурні інтерфейси WebAudio (для моків у тестах) ---
 
@@ -106,22 +180,96 @@ function browserContext(): SoundContext | null {
 
 const SHOT_SOUND: Record<ShotMode, SoundName> = { snap: 'shot-snap', aimed: 'shot-aimed', auto: 'shot-auto' };
 
-// Постріл — звук режиму; влучання — додатковий «удар»; рух — «тупотіння»
-// (серія кроків). Хід/дозор/лікування/граната — без звуку (скоуп ADR-0059).
-export function battleSounds(e: GameEvent): SoundName[] {
-  if (e.type === 'shot') return e.hit ? [SHOT_SOUND[e.mode], 'hit'] : [SHOT_SOUND[e.mode]];
+/** п27.6: юніт бою за id — що звучить (сторона, тип ворога, турель, зброя); без нього — звук режиму, як до п27.6. */
+export type SoundUnit = Pick<Unit, 'side' | 'kind' | 'turret' | 'weapon'>;
+export type UnitLookup = (id: string) => SoundUnit | undefined;
+
+/** Довідник юнітів бою для звуку (`main.ts` — юніти місії; без місії — порожній). */
+export function unitLookup(units: readonly (SoundUnit & { id: string })[] | undefined): UnitLookup {
+  return (id) => units?.find((u) => u.id === id);
+}
+
+// п27.6 (аудит PR #595): ядро пише смерті й «Щит» раніше за постріл чи вибух, що їх спричинив (fireOnce, blast) —
+// черга анімацій це переставляє (`animsFromEvents`), звук пачки дрену — так само: серія `death` / `shield`
+// перед наступною подією `shot` / `grenade` / `barrel_shot` звучить після неї. Лог не змінюється — нова послідовність.
+export function soundOrder(events: readonly GameEvent[]): GameEvent[] {
+  const out: GameEvent[] = [];
+  let i = 0;
+  while (i < events.length) {
+    const e = events[i];
+    if (e.type !== 'death' && e.type !== 'shield') {
+      out.push(e);
+      i++;
+      continue;
+    }
+    let j = i;
+    while (j < events.length && (events[j].type === 'death' || events[j].type === 'shield')) j++;
+    const cause = events[j];
+    if (cause !== undefined && (cause.type === 'shot' || cause.type === 'grenade' || cause.type === 'barrel_shot')) {
+      out.push(cause, ...events.slice(i, j));
+      i = j + 1;
+    } else {
+      out.push(...events.slice(i, j));
+      i = j;
+    }
+  }
+  return out;
+}
+
+// п27.6 (ADR-0225): постріл звучить за стрільцем — ворог за типом (удар гончака — кігті), турель — своїм,
+// оперативник — за зброєю «Кузні»; «Гарт» і стрілець без даних — звук режиму, як до п27.6.
+export function shotSound(mode: ShotMode, shooter?: SoundUnit): SoundName {
+  if (shooter === undefined) return SHOT_SOUND[mode];
+  if (shooter.side === 'alien') {
+    if (shooter.kind === 'hound') return 'claws';
+    if (shooter.kind === 'golem') return 'golem';
+    if (shooter.kind === 'eye') return 'eye';
+    return 'demon';
+  }
+  if (shooter.turret === true) return 'turret';
+  if (shooter.weapon.name === SHOTGUN.name) return 'shot-shotgun';
+  if (shooter.weapon.name === SNIPER_RIFLE.name) return 'shot-sniper';
+  if (shooter.weapon.name === MACHINE_GUN.name) return 'shot-mg';
+  return SHOT_SOUND[mode];
+}
+
+// Постріл — звук стрільця; влучання — додатковий «удар»; рух — «тупотіння» (серія кроків).
+// п27.6: граната й бочка, дії ролей і витратники, поява з розриву; хід і дозор — без звуку.
+export function battleSounds(e: GameEvent, look: UnitLookup = () => undefined): SoundName[] {
+  if (e.type === 'shot') {
+    const s = shotSound(e.mode, look(e.shooterId));
+    return e.hit ? [s, 'hit'] : [s];
+  }
+  if (e.type === 'barrel_shot') return [shotSound(e.mode, look(e.shooterId))]; // вибух — наступною подією grenade
+  if (e.type === 'grenade') return [e.barrel === true ? 'barrel' : 'grenade'];
   if (e.type === 'death') return ['death'];
   if (e.type === 'move') return ['move'];
   if (e.type === 'evac_unit') return ['evac']; // Т.72: звук евакуації
+  if (e.type === 'heal' || e.type === 'field_aid') return ['field-aid'];
+  if (e.type === 'dash') return ['dash'];
+  if (e.type === 'precise_shot') return ['precise']; // далі — звичайна подія shot
+  if (e.type === 'stim') return ['stim'];
+  if (e.type === 'shield') return ['shield'];
+  if (e.type === 'reinforce' || e.type === 'anchor_call') return ['rift'];
   return [];
 }
 
 // Геосцена: виявлення НЛО і результат місії (події читає журнал — ADR-0006 не
 // порушується: undetected-події (probe_spawned/probe_move) звуку не мають).
+// п27.6: виліт перехоплювача і новий інцидент району.
 export function geoSounds(e: GeoEvent): SoundName[] {
   if (e.type === 'probe_detected') return ['detect'];
   if (e.type === 'mission_won') return ['win'];
   if (e.type === 'mission_lost') return ['lose'];
+  if (e.type === 'intercept_start') return ['launch'];
+  if (e.type === 'incident_spawned') return ['incident'];
+  return [];
+}
+
+// п27.6: база — приміщення готове, протокол завершено (журнал науки, src/core/research.ts).
+export function researchSounds(e: ResearchEvent): SoundName[] {
+  if (e.type === 'built') return ['built'];
+  if (e.type === 'project_completed') return ['protocol'];
   return [];
 }
 
@@ -134,6 +282,7 @@ function note(c: SoundContext, t0: number, type: string, from: number, to: numbe
   osc.type = type;
   osc.frequency.setValueAtTime(from, t0);
   if (to !== undefined) osc.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+  g.gain.value = 0; // п27.6: до t0 — тиша (типова гучність 1 давала клацання на межі старту звуку зі зсувом серії)
   g.gain.setValueAtTime(vol, t0);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   osc.connect(g);
@@ -165,6 +314,7 @@ function noise(c: SoundContext, t0: number, dur: number, vol: number): void {
   const src = c.createBufferSource();
   src.buffer = noiseBuffer(c);
   const g = c.createGain();
+  g.gain.value = 0; // п27.6: до t0 — тиша (див. note)
   g.gain.setValueAtTime(vol, t0);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   src.connect(g);
@@ -222,10 +372,155 @@ function playRecipe(c: SoundContext, name: SoundName, t: number): void {
       note(c, t, 'sine', 220, 880, 0.3, 0.2);
       noise(c, t, 0.3, 0.06);
       break;
+    default:
+      playRecipe27(c, name, t);
+  }
+}
+
+// п27.6 (ADR-0225): рецепти нових звуків — ті самі примітиви (осцилятор з ковзанням, шумовий буфер); пік кожного
+// в офлайн-рендері не вищий за `shot-snap` (≈ 0,75).
+function playRecipe27(c: SoundContext, name: SoundName, t: number): void {
+  switch (name) {
+    case 'shot-shotgun': // «Шквал»: важкий глухий бах — довгий шум і низьке падіння
+      noise(c, t, 0.22, 0.24);
+      note(c, t, 'square', 120, 50, 0.2, 0.16);
+      note(c, t, 'sine', 75, 38, 0.24, 0.2);
+      break;
+    case 'shot-sniper': // «Голка»: сухий тріск і довгий свист кулі
+      noise(c, t, 0.04, 0.3);
+      note(c, t, 'sawtooth', 1800, 300, 0.3, 0.12);
+      note(c, t + 0.02, 'sine', 2400, 1100, 0.14, 0.06);
+      break;
+    case 'shot-mg': // «Град»: куля черги — нижча й важча за чергу «Гарта»
+      noise(c, t, 0.06, 0.28);
+      note(c, t, 'square', 110, 60, 0.06, 0.18);
+      note(c, t, 'sine', 60, 40, 0.07, 0.16);
+      break;
+    case 'turret': // турель: механічний постріл і клацання сервоприводу
+      noise(c, t, 0.06, 0.22);
+      note(c, t, 'square', 300, 150, 0.08, 0.14);
+      note(c, t + 0.07, 'triangle', 900, 700, 0.03, 0.08);
+      break;
+    case 'grenade': // вибух гранати
+      noise(c, t, 0.5, 0.24);
+      note(c, t, 'sine', 90, 30, 0.5, 0.26);
+      note(c, t, 'square', 60, 30, 0.3, 0.08);
+      break;
+    case 'barrel': // вибух бочки «Промзони»: довший і нижчий, з тріском уламків
+      noise(c, t, 0.8, 0.24);
+      note(c, t, 'sine', 70, 25, 0.8, 0.28);
+      note(c, t, 'sawtooth', 200, 40, 0.4, 0.08);
+      noise(c, t + 0.15, 0.4, 0.1);
+      break;
+    case 'claws': // кігті гончака: два швидкі змахи замість пострілу
+      noise(c, t, 0.05, 0.26);
+      note(c, t, 'sawtooth', 1200, 400, 0.06, 0.08);
+      noise(c, t + 0.08, 0.05, 0.24);
+      note(c, t + 0.08, 'sawtooth', 1000, 350, 0.06, 0.07);
+      break;
+    case 'golem': // гармата голема і пара з клапана
+      note(c, t, 'sine', 80, 35, 0.35, 0.24);
+      note(c, t, 'square', 140, 60, 0.2, 0.12);
+      noise(c, t, 0.12, 0.22);
+      noise(c, t + 0.2, 0.6, 0.06);
+      break;
+    case 'eye': // промінь ока: висхідне мерехтливе гудіння
+      note(c, t, 'sine', 700, 1400, 0.35, 0.12);
+      note(c, t, 'sawtooth', 350, 700, 0.35, 0.06);
+      note(c, t, 'square', 1400, 2800, 0.35, 0.03);
+      break;
+    case 'demon': // різак демона: рвучкий спадний скрегіт
+      note(c, t, 'sawtooth', 500, 150, 0.16, 0.16);
+      note(c, t, 'square', 250, 110, 0.14, 0.1);
+      noise(c, t, 0.06, 0.15);
+      break;
+    case 'rift': // поява з розриву: низький висхідний гул
+      note(c, t, 'sawtooth', 60, 240, 0.6, 0.12);
+      note(c, t, 'sine', 120, 480, 0.6, 0.1);
+      noise(c, t, 0.6, 0.06);
+      break;
+    case 'field-aid': // «Польова допомога» й аптечка: м'який висхідний дзвін
+      note(c, t, 'sine', 523.25, undefined, 0.25, 0.12);
+      note(c, t + 0.1, 'sine', 783.99, undefined, 0.25, 0.12);
+      note(c, t + 0.2, 'sine', 1046.5, undefined, 0.3, 0.1);
+      break;
+    case 'dash': // «Ривок»: свист повітря
+      noise(c, t, 0.25, 0.16);
+      note(c, t, 'sine', 200, 900, 0.2, 0.1);
+      break;
+    case 'precise': // «Точний постріл»: три сигнали наведення (сам постріл — наступною подією)
+      note(c, t, 'square', 1200, undefined, 0.03, 0.06);
+      note(c, t + 0.06, 'square', 1200, undefined, 0.03, 0.06);
+      note(c, t + 0.12, 'sine', 1800, undefined, 0.08, 0.08);
+      break;
+    case 'stim': // «Стимулятор»: шип ін'єкції і висхідний тон
+      noise(c, t, 0.1, 0.12);
+      note(c, t, 'triangle', 300, 900, 0.25, 0.12);
+      break;
+    case 'shield': // «Щит»: енергетичне гудіння
+      note(c, t, 'sine', 220, 440, 0.3, 0.12);
+      note(c, t, 'triangle', 440, 880, 0.3, 0.08);
+      note(c, t, 'sine', 660, undefined, 0.3, 0.05);
+      break;
+    case 'built': // приміщення готове: два удари молота й акорд
+      note(c, t, 'triangle', 330, 300, 0.12, 0.16);
+      note(c, t + 0.12, 'triangle', 440, 400, 0.12, 0.14);
+      note(c, t + 0.24, 'sine', 659.25, undefined, 0.35, 0.12);
+      note(c, t + 0.24, 'sine', 880, undefined, 0.35, 0.08);
+      break;
+    case 'protocol': // протокол завершено: арпеджіо вгору
+      note(c, t, 'sine', 440, undefined, 0.15, 0.12);
+      note(c, t + 0.08, 'sine', 523.25, undefined, 0.15, 0.12);
+      note(c, t + 0.16, 'sine', 659.25, undefined, 0.15, 0.12);
+      note(c, t + 0.24, 'sine', 880, undefined, 0.3, 0.12);
+      break;
+    case 'incident': // інцидент району: коротка тривога
+      note(c, t, 'square', 880, undefined, 0.1, 0.07);
+      note(c, t + 0.12, 'square', 660, undefined, 0.1, 0.07);
+      note(c, t + 0.24, 'square', 880, undefined, 0.1, 0.07);
+      note(c, t + 0.36, 'square', 660, undefined, 0.14, 0.07);
+      break;
+    case 'story': // сюжетна картка: м'який дзвін
+      note(c, t, 'sine', 392, undefined, 0.6, 0.12);
+      note(c, t, 'sine', 587.33, undefined, 0.6, 0.08);
+      note(c, t + 0.05, 'triangle', 783.99, undefined, 0.4, 0.05);
+      break;
+    case 'launch': // виліт перехоплювача: гул двигуна, що набирає силу
+      note(c, t, 'sawtooth', 70, 200, 0.7, 0.1);
+      noise(c, t, 0.7, 0.1);
+      note(c, t, 'sine', 140, 400, 0.7, 0.08);
+      break;
   }
 }
 
 // --- Фабрика: тумблер, лінивий контекст, публічний API ---
+
+// Точкові звуки — одразу, без серії бою; постріли — база пари «постріл → влучання»; довгі — свій слот серії
+const POINT: ReadonlySet<SoundName> = new Set<SoundName>([
+  'click',
+  'detect',
+  'win',
+  'lose',
+  'built',
+  'protocol',
+  'incident',
+  'story',
+  'launch',
+]);
+const SHOTS: ReadonlySet<SoundName> = new Set<SoundName>([
+  'shot-snap',
+  'shot-aimed',
+  'shot-auto',
+  'shot-shotgun',
+  'shot-sniper',
+  'shot-mg',
+  'turret',
+  'claws',
+  'golem',
+  'eye',
+  'demon',
+]);
+const LONG: ReadonlySet<SoundName> = new Set<SoundName>(['grenade', 'barrel', 'rift']);
 
 export interface SoundDeps {
   makeContext(): SoundContext | null; // браузер: typeof-гейт; тести: мок
@@ -234,8 +529,9 @@ export interface SoundDeps {
 
 export interface Sound {
   play(name: SoundName): void; // точковий виклик (клік UI)
-  battleEvent(e: GameEvent): void; // drain-контур журналу: події бою
+  battleEvent(e: GameEvent, look?: UnitLookup): void; // drain-контур журналу: події бою (п27.6: юніт за id — звук стрільця)
   geoEvent(e: GeoEvent): void; // drain-контур журналу: геосцена
+  researchEvent(e: ResearchEvent): void; // п27.6: журнал науки — будівництво й протокол
   enabled(): boolean;
   toggle(): boolean; // новий стан (персиститься у сховище)
   context(): SoundContext | null; // п27.5: спільний контекст для музики (лінивий; null — звук вимкнено чи без WebAudio)
@@ -275,6 +571,7 @@ export function createSound(deps: Partial<SoundDeps> = {}): Sound {
   const SHOT_SLOT = 0.12;
   const AUTO_SLOT = 0.09; // кулі черги — щільніший темп «тр-р-р»
   const SERIES_CAP = 64; // довгі серії — без нескінченного дрейфу зсуву
+  const LONG_SLOT = 0.3; // п27.6: вибух, бочка, поява з розриву
 
   function context(): SoundContext | null {
     if (ctx) return ctx;
@@ -292,16 +589,16 @@ export function createSound(deps: Partial<SoundDeps> = {}): Sound {
     if (!on) return;
     const c = context();
     if (!c) return;
-    // autoplay policy: контекст з жесту вже «running»; підвислий — тихо будимо
-    if (c.state === 'suspended') {
+    // autoplay policy: контекст з жесту вже «running»; підвислий — тихо будимо (п27.6, 261 (а): і iOS 'interrupted')
+    if (c.state !== 'running' && c.state !== 'closed') {
       try {
         void Promise.resolve(c.resume()).catch(() => {});
       } catch {
         /* тихо */
       }
     }
-    // Точкові звуки поза боєм — без серії (клік UI, виявлення, результат місії)
-    if (name === 'click' || name === 'detect' || name === 'win' || name === 'lose') {
+    // Точкові звуки поза боєм — без серії (клік UI, виявлення, результат місії; п27.6 — місто й база)
+    if (POINT.has(name)) {
       playRecipe(c, name, c.currentTime);
       return;
     }
@@ -312,22 +609,26 @@ export function createSound(deps: Partial<SoundDeps> = {}): Sound {
     let base = batchNext;
     if (name === 'hit') {
       base = lastShot; // влучання — одночасно з пострілом, слот не займає
-    } else if (name === 'shot-snap' || name === 'shot-aimed' || name === 'shot-auto') {
+    } else if (SHOTS.has(name)) {
       lastShot = base;
     }
     playRecipe(c, name, c.currentTime + base);
     if (name === 'hit') return; // пара постріл→влучання — один слот серії
-    const stride = name === 'shot-auto' ? AUTO_SLOT : SHOT_SLOT;
+    // п27.6: кулі «Града» — щільно, як черга; вибухи й поява з розриву — довший слот
+    const stride = name === 'shot-auto' || name === 'shot-mg' ? AUTO_SLOT : LONG.has(name) ? LONG_SLOT : SHOT_SLOT;
     batchNext = Math.min(SERIES_CAP, base + stride);
   }
 
   return {
     play,
-    battleEvent: (e) => {
-      for (const s of battleSounds(e)) play(s);
+    battleEvent: (e, look) => {
+      for (const s of battleSounds(e, look)) play(s);
     },
     geoEvent: (e) => {
       for (const s of geoSounds(e)) play(s);
+    },
+    researchEvent: (e) => {
+      for (const s of researchSounds(e)) play(s);
     },
     enabled: () => on,
     context: () => (on ? context() : null),

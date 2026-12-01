@@ -645,6 +645,19 @@ describe('Journal: drain* — seen-трекінг подій', () => {
     expect(document.querySelectorAll('#log li')).toHaveLength(1);
   });
 
+  it('п27.6 (аудит PR #595): звук пачки — постріл раніше за смерть, яку він спричинив (порядок soundOrder)', () => {
+    const battleLog: GameEvent[] = [
+      evBattle({ type: 'death', unitId: 'a1', killerId: 's1' }),
+      evBattle({ type: 'shot', shooterId: 's1', targetId: 'a1', mode: 'snap', hit: true, damage: 9 }),
+    ];
+    const onBattleSound = vi.fn();
+    const j = createJournal(makeDeps({ battleLog: () => battleLog, onBattleSound }));
+    j.drainBattle();
+    expect(onBattleSound.mock.calls.map((c) => (c[0] as GameEvent).type)).toEqual(['shot', 'death']);
+    j.drainBattle();
+    expect(onBattleSound).toHaveBeenCalledTimes(2);
+  });
+
   it('п17.5: drainBattle з isMelee — удар гончака «(кігті)», постріл бійця — режимом', () => {
     const battleLog: GameEvent[] = [
       evBattle({ type: 'shot', shooterId: 'a1', targetId: 's1', mode: 'snap', hit: true, damage: 5 }),
@@ -731,6 +744,20 @@ describe('Journal: adopt/resetBattle', () => {
     while (q.base.build !== null) baseTick(q.base, q.research, q.roster);
     j.drainResearch();
     expect(document.querySelector('#log li')!.textContent).toBe('⚑ Приміщення готове: «Казарма» II ✓');
+  });
+
+  it('п27.6 (ADR-0225): кожна нова подія науки йде і в звук (приміщення готове, протокол)', () => {
+    const p = createParty(42);
+    p.econ.money = 2000;
+    const onResearchSound = vi.fn();
+    const j = createJournal(makeDeps({ party: () => p, researchLog: () => p.research.log, onResearchSound }));
+    j.adopt(p);
+    startBuild(p.econ, p.research, p.base, 4, 'barracks');
+    while (p.base.build !== null) baseTick(p.base, p.research, p.roster);
+    j.drainResearch();
+    expect(onResearchSound.mock.calls.map((c) => (c[0] as { type: string }).type)).toEqual(['build', 'built']);
+    j.drainResearch(); // повторний дрен — без нових подій
+    expect(onResearchSound).toHaveBeenCalledTimes(2);
   });
 
   it('resetBattle: наступний бій (новий лог) дренується з початку', () => {

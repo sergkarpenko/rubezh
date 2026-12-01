@@ -63,6 +63,7 @@ import {
   visibleKeys,
   wallQuads,
   type Anim,
+  type RoleAnim,
   type GeoIcon,
   type TerrainCell,
   type UnitFigure,
@@ -1783,12 +1784,70 @@ export interface MuzzleHint {
   turret?: boolean; // п18.5 (ADR-0157): стрілець — турель, дуло — кінчик ствола (turretMuzzle)
 }
 
+// п27.6 (ADR-0225): кадр дії ролі — кольори наявних констант: зелений числа зцілення, ціан трасера своїх,
+// бурштин головної дії (ADR-0115).
+const ROLE_AID = HEAL_NUM;
+const ROLE_DASH = TRACER_PLAYER;
+const ROLE_AIM = '#FFB454';
+export function drawRoleFrame(ctx: CanvasRenderingContext2D, a: RoleAnim, t: number, cell: number): void {
+  const cx = a.at.x * cell + cell / 2;
+  const cy = a.at.y * cell + cell / 2;
+  const calm = a.calm === true;
+  ctx.globalAlpha = calm ? 1 - t : t < 0.7 ? 1 : (1 - t) / 0.3;
+  ctx.lineWidth = 2;
+  if (a.act === 'aid') {
+    ctx.strokeStyle = ROLE_AID;
+    ctx.fillStyle = ROLE_AID;
+    const s = cell * (calm ? 0.18 : 0.1 + 0.12 * Math.min(1, t * 2)); // хрест виростає
+    const lift = calm ? 0 : cell * 0.2 * t;
+    ctx.fillRect(cx - s / 3, cy - s - lift, (2 * s) / 3, 2 * s);
+    ctx.fillRect(cx - s, cy - s / 3 - lift, 2 * s, (2 * s) / 3);
+    for (let k = 0; k < 2; k++) {
+      const r = calm ? cell * 0.42 : cell * (0.2 + 0.3 * Math.max(0, t - k * 0.25));
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  } else if (a.act === 'dash') {
+    ctx.strokeStyle = ROLE_DASH;
+    for (let k = 0; k < 3; k++) {
+      const y = cy - cell * 0.25 + k * cell * 0.25;
+      const off = calm ? cell * 0.15 : cell * (0.1 + 0.45 * t);
+      const len = cell * (calm ? 0.25 : 0.15 + 0.25 * (1 - t));
+      for (const sgn of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(cx + sgn * (cell * 0.3 + off), y);
+        ctx.lineTo(cx + sgn * (cell * 0.3 + off + len), y);
+        ctx.stroke();
+      }
+    }
+    ctx.beginPath();
+    ctx.arc(cx, cy, cell * 0.45, 0, Math.PI * 2);
+    ctx.stroke();
+  } else {
+    ctx.strokeStyle = ROLE_AIM;
+    const r = calm ? cell * 0.3 : cell * (0.7 - 0.4 * Math.min(1, t * 1.6)); // приціл стискається на цілі
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let k = 0; k < 4; k++) {
+      const ang = (k * Math.PI) / 2;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(ang) * (r - 5), cy + Math.sin(ang) * (r - 5));
+      ctx.lineTo(cx + Math.cos(ang) * (r + 6), cy + Math.sin(ang) * (r + 6));
+      ctx.stroke();
+    }
+  }
+  ctx.lineWidth = 1;
+  ctx.globalAlpha = 1;
+}
+
 // Один кадр анімаційного шару (малюється поверх статичного стану).
 // move — силует у проміжній позиції; tracer — куля летить від стрільця до цілі,
 // при влучанні друга фаза — спалах-кільце; death — згасання силуета; owflash —
 // пульсуюче кільце дозору; gpulse — пульс радара геосцени; boom (П14.4) —
 // вибух гранати: зона «епіцентр + хрест», спалах-кільце і розліт частинок;
-// dnum (П14.4) — плаваюче число пошкодження/зцілення над ціллю; gscan (П14.5)
+// dnum (П14.4) — плаваюче число пошкодження/зцілення над ціллю; role (п27.6) — кадр дії ролі; gscan (П14.5)
 // — скан-радар 2.0: сектор-розгортка + кільця, що гаснуть; gtrail (П14.5) —
 // хвіст перехоплення, що згасає. Усі
 // координати — у межах клітинок (урок П6.6); cw/ch — розміри buffer'а канви
@@ -1925,6 +1984,11 @@ export function drawAnimFrame(
       ctx.fillRect(Math.round(px), Math.round(py), 2, 2);
     }
     ctx.globalAlpha = 1;
+    return;
+  }
+  // п27.6 (ADR-0225; 168 (а)): дії ролей — кадр поверх клітинки; «менше руху» — нерухомий знак, що згасає
+  if (a.kind === 'role') {
+    drawRoleFrame(ctx, a, t, cell);
     return;
   }
   // П14.4: плаваюче число над ціллю — підйом (y спадає) і згасання (alpha) за

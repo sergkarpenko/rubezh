@@ -17,6 +17,7 @@ import { projectName, type ResearchEvent } from '../core/research';
 import { equipKeyItem, itemName, type WorkshopEvent } from '../core/workshop';
 import { MODULES, ROOMS, moduleMaxLevel, roomMaxLevel } from '../core/base';
 import { EVAC_AP_COST, type GameEvent, type ShotMode, type Unit } from '../core/combat';
+import { soundOrder } from './audio';
 import { BROOD_IDS, ENEMY_BROODS, broodCarrier, broodEffect, broodEffectOf, broodName, type BroodId } from '../core/broods';
 import { ENEMY_KINDS, ENEMY_ORDER } from '../core/enemies';
 import { claimHint, type Party } from '../core/save';
@@ -46,6 +47,7 @@ export interface JournalDeps {
   // умов); опціональні, щоб ізоляція звуку лишалась тривіальною (критерій 1).
   onBattleSound?(e: GameEvent): void; // постріл/влучання/смерть з подій бою
   onGeoSound?(e: GeoEvent): void; // виявлення НЛО, результат місії
+  onResearchSound?(e: ResearchEvent): void; // п27.6: приміщення готове, протокол завершено
   party(): Party; // П9.2: прапорці підказок живуть у Party (сейв-сумісні, ADR-0026)
   isEvacOperative?(id: string): boolean; // Т.72: юніт із цим id — оперативник гравця в бою з клітинками висадки; без цієї залежності підказки немає
   onAdd?(): void; // Т.268 (ADR-0219): новий запис — значок журналу оновлює лічильник
@@ -157,12 +159,13 @@ export function createJournal(deps: JournalDeps): Journal {
   function drainBattleLog(): void {
     const log = deps.battleLog();
     if (!log) return;
+    const batch: GameEvent[] = [];
     for (; seenBattleLog < log.length; seenBattleLog++) {
       const e = log[seenBattleLog];
       const msg = battleEventText(e, deps.unitName, deps.isMelee, deps.cellSeen);
       if (msg) journal(msg.text, msg.cls, 'battle');
-      // П11.7 (ADR-0059): постріл/влучання/смерть → звук (drain-контур журналу).
-      deps.onBattleSound?.(e);
+      // П11.7 (ADR-0059): постріл/влучання/смерть → звук (drain-контур журналу); п27.6 — пачкою в порядку `soundOrder`
+      batch.push(e);
       // Т.72: перше поранення чи смерть оперативника в бою з клітинками висадки — підказка «Можна евакуюватись», один раз за партію.
       const op = deps.isEvacOperative ?? (() => false);
       const evacHurt =
@@ -177,6 +180,7 @@ export function createJournal(deps: JournalDeps): Journal {
         );
       }
     }
+    if (deps.onBattleSound) for (const e of soundOrder(batch)) deps.onBattleSound(e);
   }
 
   // П4.5: події економіки → журнал (дотації, премії, витрати).
@@ -203,6 +207,7 @@ export function createJournal(deps: JournalDeps): Journal {
       }
       const msg = researchEventText(e, recruit);
       if (msg) journal(msg.text, msg.cls, 'base');
+      deps.onResearchSound?.(e); // п27.6 (ADR-0225)
     }
   }
 

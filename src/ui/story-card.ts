@@ -146,6 +146,7 @@ export interface StoryCardDeps {
   blocked: () => boolean; // інше вікно чи бій — картка чекає
   dismiss: () => void; // «Далі»
   choose: (option: 0 | 1) => void; // вибір: ядро + застосування наслідку тим самим ходом (main.ts)
+  onShow?: () => void; // п27.6: нова картка на екрані — звук
 }
 
 export interface StoryCardCtl {
@@ -202,6 +203,7 @@ export function createStoryCard(deps: StoryCardDeps, store: StoryStore = browser
     }
     // фокус — на заголовок (як вікно ролі, аудит PR #501): утриманий Enter не обирає варіант наступної картки
     box.querySelector<HTMLElement>('#story-title')?.focus();
+    deps.onShow?.(); // п27.6 (ADR-0225): звук сюжетної картки
   }
 
   return {

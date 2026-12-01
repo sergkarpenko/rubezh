@@ -66,6 +66,8 @@ import {
   pendingDeathStarts,
   shakeOffset,
   calmAnim,
+  makeRoleAnim,
+  ROLE_MS,
   tracerShare,
   CALM_DUR_K,
   type Anim,
@@ -1706,8 +1708,10 @@ describe('Т.218: HP за чергою анімацій (відгук власн
     const anims = animsFromEvents(events, [s1, a1], undefined, new Map([['a1', 1]])); // знімок живого не береться
     const boom = anims.find((a) => a.kind === 'boom');
     expect(boom?.kind === 'boom' && boom.hpFx).toEqual([{ unitId: 'a1', before: 7, after: 3 }]);
-    const heal = anims.find((a) => a.kind === 'dnum' && a.heal);
-    expect(heal?.kind === 'dnum' && heal.hpFx).toEqual([{ unitId: 's1', before: 3, after: 5 }]); // 2 + 1 допомоги → 3
+    // п27.6 (168 (а)): «Польова допомога» — свій кадр ролі й «+N» з рахунком HP; далі «+2» аптечки
+    const heals = anims.filter((a) => a.kind === 'dnum' && a.heal).map((a) => (a.kind === 'dnum' ? a.hpFx : null));
+    expect(heals).toEqual([[{ unitId: 's1', before: 2, after: 3 }], [{ unitId: 's1', before: 3, after: 5 }]]);
+    expect(anims.some((a) => a.kind === 'role' && a.act === 'aid')).toBe(true);
     const mv = anims.find((a) => a.kind === 'move');
     expect(mv?.kind === 'move' && mv.hp).toBe(3);
   });
@@ -1769,5 +1773,54 @@ describe('п26.5: бочка в анімаціях і огляд мапи для
     const vis = new Set(['10,0', '9,0', '8,0']);
     expect('fog' in animsFromEvents([shot], [eye, s1], vis)[0]).toBe(false); // 10 ≤ 12
     expect(animsFromEvents([shot], [eye, s1], vis, undefined, 8)[0]).toMatchObject({ from: { x: 8, y: 0 }, fog: true });
+  });
+});
+
+// п27.6 (ADR-0225; 168 (а)): дії ролей на полі — кадр ролі в черзі анімацій
+describe('п27.6: анімації «Польової допомоги», «Ривка» і «Точного пострілу»', () => {
+  it('«Точний постріл» — приціл на цілі перед трасером; «Ривок» — на бійці; «Польова допомога» — хрест і «+N»', () => {
+    const s1 = unit('s1', 'player', 2, 2);
+    const s2 = unit('s2', 'player', 3, 2);
+    const a1 = unit('a1', 'alien', 6, 2);
+    const ev: GameEvent[] = [
+      { type: 'dash', unitId: 's1', bonus: 4 },
+      { type: 'precise_shot', shooterId: 's1', targetId: 'a1' },
+      { type: 'shot', shooterId: 's1', targetId: 'a1', mode: 'aimed', hit: true, damage: 3 },
+      { type: 'field_aid', unitId: 's2', targetId: 's1', healed: 2 },
+    ];
+    const anims = animsFromEvents(ev, [s1, s2, a1]);
+    expect(anims.map((a) => (a.kind === 'role' ? 'role:' + a.act : a.kind))).toEqual([
+      'role:dash',
+      'role:precise',
+      'tracer',
+      'dnum',
+      'role:aid',
+      'dnum',
+    ]);
+    const pr = anims[1];
+    expect(pr.kind === 'role' && pr.at).toEqual({ x: 6, y: 2 });
+    expect(pr.dur).toBe(ROLE_MS);
+    const aid = anims[4];
+    expect(aid.kind === 'role' && aid.at).toEqual({ x: 2, y: 2 });
+  });
+  it('ціль у тумані — без прицілу й хреста (туман не розкривається); «Ривок» з позицією на момент дії', () => {
+    const s1 = unit('s1', 'player', 2, 2);
+    const a1 = unit('a1', 'alien', 9, 9);
+    const vis = new Set(['2,2', '3,2']);
+    const ev: GameEvent[] = [
+      { type: 'dash', unitId: 's1', bonus: 4 },
+      { type: 'move', unitId: 's1', from: { x: 1, y: 2 }, to: { x: 2, y: 2 } },
+      { type: 'precise_shot', shooterId: 's1', targetId: 'a1' },
+      { type: 'field_aid', unitId: 's1', targetId: 'a1', healed: 1 },
+    ];
+    const anims = animsFromEvents(ev, [s1, a1], vis);
+    const roles = anims.filter((a) => a.kind === 'role');
+    expect(roles.map((a) => a.kind === 'role' && a.act)).toEqual(['dash']);
+    expect(roles[0].kind === 'role' && roles[0].at).toEqual({ x: 1, y: 2 });
+  });
+  it('спокійна копія — та сама дія, тривалість ≈ ½ (ADR-0125)', () => {
+    const c = calmAnim(makeRoleAnim('aid', { x: 1, y: 1 }));
+    expect(c.calm).toBe(true);
+    expect(c.dur).toBe(Math.round(ROLE_MS * 0.5));
   });
 });
