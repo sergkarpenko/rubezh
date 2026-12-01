@@ -73,7 +73,8 @@ import { createParty, progressSnapshot, type Party } from './core/save';
 import { seenEnemies } from './core/combat';
 import { createTutorial, TUT_KEYS, type TutorialFacts } from './ui/tutorial';
 import { campaignTick, type DifficultyPreset } from './core/campaign';
-import { storyTick } from './core/story';
+import { chooseStory, dismissStory, storyTick } from './core/story';
+import { createStoryCard } from './ui/story-card';
 // П12.2 (ADR-0065): каркас екранів і навігації — модуль src/ui/screens.ts;
 // тут — лише зв'язування з партією, панеллю збереження і «Як грати».
 import { createScreens, type Screens } from './ui/screens';
@@ -277,6 +278,7 @@ const OVERLAY_IDS = [
   'evac-confirm',
   'role-dialog', // п16.4 (ADR-0147): вікно вибору ролі — Esc і клік поза ним його не закривають
   'loadout-dialog', // п20.4 (ADR-0168): «Спорядження перед вильотом»
+  'story-card', // п27.3 (ADR-0222): сюжетна картка — Esc і клік поза нею не закривають (вибір чи «Далі»)
 ];
 // Т.73: одна перевірка «відкрите вікно» (той самий OVERLAY_IDS, що й в обробнику пробілу нижче)
 function overlayOpen(): boolean {
@@ -401,6 +403,34 @@ const input = createInput(ui, battle, {
 // п24.5 (ADR-0204; ADR-0200 п. 15): навчання — картки за першими подіями партії (src/ui/tutorial.ts).
 // Прапорці показу — у Party.hints (сейв v6), тумблер — localStorage; факти правил збирає tutorialObserve.
 const tutorial = createTutorial({ hints: () => party?.hints ?? null, overlayOpen });
+// п27.3 (ADR-0222): сюжетна картка — голова черги ядра на геосцені після інших вікон; картка навчання ховається під нею
+// (як під будь-яким вікном) і повертається після «Далі» — інакше час стояв би під карткою навчання (ADR-0222 п. 6)
+const story = createStoryCard({
+  getParty: () => (partyOnScreen ? party : null),
+  blocked: () => ui.mission !== null || overlayOpen(),
+  dismiss: () => {
+    if (party !== null) dismissStory(party.story);
+    renderAll();
+    focusTopbarOpener();
+  },
+  choose: (option) => {
+    if (party === null) return;
+    chooseStory(party, party.story, option);
+    // ризик ADR-0221: загроза й довіра вибору — тим самим ходом (campaignTick ідемпотентний у межах хвилини)
+    afterCampaign(party);
+    renderAll();
+    focusTopbarOpener();
+  },
+});
+// п27.3: картка, що чекала під іншим вікном (збереження, налаштування, «Як грати»), — одразу, як вікно закрилось
+// (закриття вікна не завжди кличе renderAll; sync без змін нічого не робить)
+if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') {
+  const watch = new MutationObserver(() => story.sync());
+  for (const id of OVERLAY_IDS) {
+    const node = document.getElementById(id);
+    if (id !== 'story-card' && node !== null) watch.observe(node, { attributes: true, attributeFilter: ['class'] });
+  }
+}
 const coarseQuery: MediaQueryList | null =
   typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(pointer: coarse)') : null;
 let tutBattle: { state: object; seen: number } | null = null; // курсор подій бою для карток
@@ -694,8 +724,14 @@ function partyTick(): void {
   // п18.3 (ADR-0153 п. 13): загроза кампанії; 100 — поразка, гру зупинено, як банкрутство
   // (рішення власника «А. Мінімум»: шкала й екран поразки — п18.5).
   // п23.6 (ADR-0195 п. 7, ADR-0197): сід партії вмикає появу інцидентів районів
+  afterCampaign(p);
+}
+
+// Кінець тіку партії: загроза й довіра (журнал геосцени), сюжетні картки, поразка, штурм. п27.3 (ADR-0222): той самий
+// шлях — одразу після вибору на сюжетній картці (наслідок загрози й довіри — тим самим ходом, а не наступним тіком).
+function afterCampaign(p: Party): void {
   campaignTick({ geo: p.geo, roster: p.roster, econ: p.econ, seed: p.seed }, p.campaign);
-  storyTick(p, p.story); // п27.2 (ADR-0221): сюжетні картки — у черзі; показ і вибір — п27.3
+  storyTick(p, p.story); // п27.2 (ADR-0221): сюжетні картки — у черзі; показ і вибір — п27.3 (src/ui/story-card.ts)
   if (!gameOver && p.campaign.status === 'поразка') {
     gameOver = true;
     journal('✗ Загроза Розриву досягла 100 — партію програно.', 'lose');
@@ -773,6 +809,7 @@ function renderAll(): void {
   if (ui.mission) battle.renderBattle();
   else {
     promptRole();
+    story.sync(); // п27.3: сюжетна картка — після вікна ролі; до навчання, щоб картка навчання сховалась під нею
     tutorialObserve(); // п24.5: картки геосцени (у бою — після кадру, afterRender)
   }
   // п24.2 (ADR-0201; 185 (в)): після перемикання геосцена ↔ бій — поле бою чи «Наступний крок» у полі зору;
@@ -896,7 +933,7 @@ function exitToStart(): void {
 // керування пропускаємо; юніт-тести модулів — у src/ui/*.test.ts.
 if (typeof document !== 'undefined') {
   el('btn-tick').onclick = () => {
-    if (!ui.mission) {
+    if (!ui.mission && !story.pending()) {
       partyTick();
       renderAll();
     }
@@ -906,7 +943,8 @@ if (typeof document !== 'undefined') {
   const runClock = (mode: RunMode): void => {
     if (ui.mission || party === null) return;
     const p = party;
-    runTime(mode, p, partyTick, () => ui.mission !== null || gameOver || inAirCombat(p));
+    // п27.3 (рішення власника «Стоїть»): поки в черзі сюжетна картка, час геосцени стоїть
+    runTime(mode, p, partyTick, () => ui.mission !== null || gameOver || inAirCombat(p) || story.pending());
     renderAll();
   };
   el('btn-day').onclick = () => runClock('day');

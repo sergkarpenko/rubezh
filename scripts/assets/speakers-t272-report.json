@@ -1,0 +1,106 @@
+[
+ {
+  "sheet": "t272-city-a.jpg",
+  "col": 0,
+  "split": [
+   0,
+   416
+  ],
+  "headTop": 169,
+  "bustH": 414,
+  "centerX": 208,
+  "side": 339,
+  "greenMax": 0
+ },
+ {
+  "sheet": "t272-city-a.jpg",
+  "col": 1,
+  "split": [
+   416,
+   663
+  ],
+  "headTop": 163,
+  "bustH": 420,
+  "centerX": 122,
+  "side": 344,
+  "greenMax": 0
+ },
+ {
+  "sheet": "t272-city-a.jpg",
+  "col": 2,
+  "split": [
+   663,
+   1065
+  ],
+  "headTop": 170,
+  "bustH": 413,
+  "centerX": 184,
+  "side": 338,
+  "greenMax": 0
+ },
+ {
+  "sheet": "t272-city-a.jpg",
+  "col": 3,
+  "split": [
+   1065,
+   1376
+  ],
+  "headTop": 174,
+  "bustH": 409,
+  "centerX": 109,
+  "side": 335,
+  "greenMax": 0
+ },
+ {
+  "sheet": "t272-city-b.jpg",
+  "col": 4,
+  "split": [
+   0,
+   403
+  ],
+  "headTop": 195,
+  "bustH": 379,
+  "centerX": 193,
+  "side": 310,
+  "greenMax": 0
+ },
+ {
+  "sheet": "t272-city-b.jpg",
+  "col": 5,
+  "split": [
+   403,
+   712
+  ],
+  "headTop": 204,
+  "bustH": 369,
+  "centerX": 125,
+  "side": 302,
+  "greenMax": 0
+ },
+ {
+  "sheet": "t272-city-b.jpg",
+  "col": 6,
+  "split": [
+   712,
+   1008
+  ],
+  "headTop": 166,
+  "bustH": 412,
+  "centerX": 142,
+  "side": 337,
+  "greenMax": 0
+ },
+ {
+  "sheet": "t272-city-b.jpg",
+  "col": 7,
+  "split": [
+   1008,
+   1376
+  ],
+  "headTop": 189,
+  "bustH": 392,
+  "centerX": 159,
+  "side": 321,
+  "greenMax": 0
+ }
+]

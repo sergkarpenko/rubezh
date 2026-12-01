@@ -1,0 +1,227 @@
+// @vitest-environment jsdom
+// src/ui/story-card.test.ts (п27.3, ADR-0222): тексти, вигляд і вікно сюжетної картки.
+
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createParty, type Party } from '../core/save';
+import { STORY_CARDS, STORY_MONEY, STORY_THREAT, STORY_TRUST, storyCard, type StoryEffect } from '../core/story';
+import { STORY_STORE_KEY, createStoryCard, soldierLabel, speakerHtml, storyCardHtml, storyView } from './story-card';
+import { STORY_SPEAKERS, STORY_TEXTS, STORY_TEXT_MAX } from './story-texts';
+
+const sign = (n: number): string => (n > 0 ? '+' : '−') + Math.abs(n);
+
+// Підпис варіанта називає кожен наслідок ядра тим самим числом і знаком
+function effectParts(fx: StoryEffect): string[] {
+  const parts: string[] = [];
+  if (fx.money !== undefined) parts.push(sign(fx.money));
+  if (fx.threat !== undefined) parts.push(sign(fx.threat) + ' загрози');
+  if (fx.trust !== undefined) parts.push(sign(fx.trust) + ' довіри');
+  return parts;
+}
+
+function withHead(p: Party, card: string, extra: { soldier?: string; choice?: true } = {}): Party {
+  p.story.queue = [{ card, ...extra }];
+  return p;
+}
+
+describe('п27.3: тексти карток (рішення власника «Так, ці тексти»)', () => {
+  it('кожна з 32 карток каталогу має текст, і зайвих текстів немає', () => {
+    expect(STORY_CARDS).toHaveLength(32);
+    expect(Object.keys(STORY_TEXTS).sort()).toEqual(STORY_CARDS.map((c) => c.id).sort());
+  });
+  it('текст разом з пропозицією вибору — до 200 символів', () => {
+    for (const c of STORY_CARDS) {
+      const t = STORY_TEXTS[c.id];
+      const full = t.text + (t.offer !== undefined ? ' ' + t.offer : '');
+      expect(full.length, c.id).toBeLessThanOrEqual(STORY_TEXT_MAX);
+    }
+  });
+  it('підписи є лише в карток з вибором, і числа в підписах — числа ядра', () => {
+    expect([STORY_MONEY, STORY_THREAT, STORY_TRUST]).toEqual([100, 3, 10]);
+    for (const c of STORY_CARDS) {
+      const t = STORY_TEXTS[c.id];
+      if (c.choice === undefined) {
+        expect(t.labels, c.id).toBeUndefined();
+        expect(t.offer, c.id).toBeUndefined();
+        continue;
+      }
+      expect(t.labels, c.id).toHaveLength(2);
+      c.choice.forEach((fx, i) => {
+        for (const part of effectParts(fx)) expect(t.labels![i], c.id + ' ' + i).toContain(part);
+      });
+    }
+  });
+  it('картки інцидентів мають пропозицію; «Пеленг брами» і загроза 40 — різні підписи (ризик ADR-0221)', () => {
+    for (const r of ['west', 'north', 'east', 'south']) expect(STORY_TEXTS['incident-' + r].offer).toBeTruthy();
+    expect(STORY_TEXTS['gate-bearing'].labels).not.toEqual(STORY_TEXTS['threat-40'].labels);
+  });
+  it('сім мовців — сім різних стовпців атласа 0–6, імена й ролі дослівно', () => {
+    expect(
+      Object.values(STORY_SPEAKERS)
+        .map((s) => s.col)
+        .sort()
+    ).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(STORY_SPEAKERS.curator).toEqual({ name: 'Ярема', role: 'Куратор «Рубежу»', col: 0 });
+    expect(STORY_SPEAKERS.rift.name).toBe('Голос Розриву');
+  });
+});
+
+describe('п27.3: вигляд голови черги', () => {
+  it('черга порожня — null; нова партія — старт Куратора з «Далі»', () => {
+    const p = createParty(7);
+    const v = storyView(p)!;
+    expect(v).toMatchObject({ card: 'start', name: 'Ярема', role: 'Куратор «Рубежу»', portrait: { kind: 'speaker', col: 0 } });
+    expect(v.text).toBe(STORY_TEXTS.start.text);
+    expect(v.buttons).toEqual([{ option: null, label: 'Далі', disabled: false }]);
+    p.story.queue = [];
+    expect(storyView(p)).toBeNull();
+  });
+  it('картка району — голова свого району; інцидент з вибором — пропозиція й два варіанти', () => {
+    const p = withHead(createParty(7), 'incident-east', { choice: true });
+    const v = storyView(p)!;
+    expect(v.name).toBe('Бригадир Остап');
+    expect(v.portrait).toEqual({ kind: 'speaker', col: 4 });
+    expect(v.text).toBe(STORY_TEXTS['incident-east'].text + ' ' + STORY_TEXTS['incident-east'].offer);
+    expect(v.buttons.map((b) => b.option)).toEqual([0, 1]);
+    expect(v.buttons.map((b) => b.label)).toEqual(STORY_TEXTS['incident-east'].labels);
+  });
+  it('інцидент без вибору (не перший за партію) — без пропозиції, «Далі»', () => {
+    const v = storyView(withHead(createParty(7), 'incident-south'))!;
+    expect(v.text).toBe(STORY_TEXTS['incident-south'].text);
+    expect(v.buttons).toHaveLength(1);
+  });
+  it('варіант з витратою без кредитів — вимкнений з причиною; другий — доступний', () => {
+    const p = withHead(createParty(7), 'gate-bearing', { choice: true });
+    p.econ.money = 99;
+    const [pay, take] = storyView(p)!.buttons;
+    expect(pay).toMatchObject({ option: 0, disabled: true, why: 'Бракує кредитів: потрібно 100 кр.' });
+    expect(take).toMatchObject({ option: 1, disabled: false });
+    expect(take.why).toBeUndefined();
+  });
+  it('Голос Розриву — без імені, стовпець маски', () => {
+    expect(storyView(withHead(createParty(7), 'threat-60'))).toMatchObject({ name: 'Голос Розриву', portrait: { col: 6 } });
+  });
+  it('картка загону: живий боєць — позивний і ім’я з ростеру, портрет бійця', () => {
+    const p = withHead(createParty(7), 'first-rank', { soldier: 's2' });
+    const v = storyView(p)!;
+    const s2 = soldierLabel(p, 's2');
+    expect(s2).toEqual({ name: p.roster.soldiers[1].name, callsign: p.roster.careers.s2.callsign });
+    expect(v.name).toBe('«' + s2.callsign + '» · ' + s2.name);
+    expect(v.portrait).toEqual({ kind: 'soldier', id: 's2' });
+    expect(v.text.startsWith('«' + s2.callsign + '»: ')).toBe(true);
+  });
+  it('загиблий (кар’єри немає) — ім’я й позивний з пулів за номером, як у найму', () => {
+    const p = withHead(createParty(7), 'first-death', { soldier: 's1' });
+    const want = { name: p.roster.soldiers[0].name, callsign: p.roster.careers.s1.callsign };
+    p.roster.soldiers.shift();
+    delete p.roster.careers.s1;
+    expect(soldierLabel(p, 's1')).toEqual(want);
+    expect(storyView(p)!.text).toBe(
+      'Ми втратили «' + want.callsign + '» (' + want.name + '). Перша втрата «Рубежу» — позивний лишиться на стіні вузла.'
+    );
+    expect(soldierLabel(p, 's14')).toEqual({ name: 'Олена 2', callsign: 'Шрам 2' });
+  });
+  it('усі 32 картки будують вигляд (і жодна не лишає {плейсхолдер})', () => {
+    for (const c of STORY_CARDS) {
+      const v = storyView(
+        withHead(createParty(7), c.id, {
+          ...(c.choice ? { choice: true as const } : {}),
+          ...(c.speaker === 'soldier' ? { soldier: 's1' } : {}),
+        })
+      )!;
+      expect(v.text, c.id).not.toMatch(/[{}]/);
+      expect(storyCard(c.id).choice ? v.buttons.length : 1).toBe(v.buttons.length);
+    }
+  });
+});
+
+describe('п27.3: HTML картки', () => {
+  it('портрет мовця — клітинка атласа 160 у розмірі 88', () => {
+    const h = speakerHtml(3);
+    expect(h).toContain('data-speaker="3"');
+    expect(h).toContain('background-size:704px 88px');
+    expect(h).toContain('background-position:-264px 0');
+  });
+  it('екранування тексту і вимкнена кнопка з причиною', () => {
+    const p = withHead(createParty(7), 'first-win', { choice: true });
+    const html = storyCardHtml(storyView(p)!);
+    expect(html).toContain('id="story-title"');
+    expect(html).toContain('Кредити: +100');
+    const v = { ...storyView(p)!, text: '<b>&' };
+    expect(storyCardHtml(v)).toContain('&lt;b>&amp;');
+  });
+});
+
+describe('п27.3: вікно сюжетної картки (DOM)', () => {
+  let party: Party;
+  let blocked: boolean;
+  const dismiss = vi.fn();
+  const choose = vi.fn();
+  let stored: string | null;
+  beforeEach(() => {
+    document.body.innerHTML = '<section class="hidden" id="story-card"></section>';
+    party = createParty(7);
+    blocked = false;
+    stored = null;
+    dismiss.mockReset();
+    choose.mockReset();
+  });
+  const ctl = () => createStoryCard({ getParty: () => party, blocked: () => blocked, dismiss, choose }, { read: () => stored });
+  const box = (): HTMLElement => document.getElementById('story-card')!;
+
+  it('показує голову черги, фокус — на заголовок; «Далі» ховає й кличе dismiss', () => {
+    const c = ctl();
+    expect(c.pending()).toBe(true);
+    c.sync();
+    expect(box().classList.contains('hidden')).toBe(false);
+    expect(box().dataset.card).toBe('start');
+    expect(document.activeElement?.id).toBe('story-title');
+    box().querySelector<HTMLButtonElement>('.story-pick')!.click();
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    expect(box().classList.contains('hidden')).toBe(true);
+  });
+  it('варіант вибору кличе choose з номером', () => {
+    withHead(party, 'first-win', { choice: true });
+    const c = ctl();
+    c.sync();
+    box().querySelectorAll<HTMLButtonElement>('.story-pick')[1].click();
+    expect(choose).toHaveBeenCalledWith(1);
+  });
+  it('інше вікно, бій чи картка навчання — картка чекає; потім показується', () => {
+    blocked = true;
+    const c = ctl();
+    c.sync();
+    expect(box().classList.contains('hidden')).toBe(true);
+    expect(c.pending()).toBe(true); // час стоїть і тоді, коли картка чекає
+    blocked = false;
+    c.sync();
+    expect(box().classList.contains('hidden')).toBe(false);
+  });
+  it('черга спорожніла (вибір ядра, завантаження) — вікно ховається', () => {
+    const c = ctl();
+    c.sync();
+    party.story.queue = [];
+    c.sync();
+    expect(box().classList.contains('hidden')).toBe(true);
+    expect(c.pending()).toBe(false);
+  });
+  it('ключ «off» (e2e, тести сторінки) — карток немає і час не стоїть', () => {
+    stored = 'off';
+    const c = ctl();
+    c.sync();
+    expect(box().classList.contains('hidden')).toBe(true);
+    expect(c.pending()).toBe(false);
+    expect(c.enabled()).toBe(false);
+    expect(STORY_STORE_KEY).toBe('rubezh.settings.story');
+  });
+  it('сховище недоступне — картки увімкнено', () => {
+    const c = createStoryCard(
+      { getParty: () => party, blocked: () => false, dismiss, choose },
+      {
+        read: () => {
+          throw new Error('немає сховища');
+        },
+      }
+    );
+    expect(c.enabled()).toBe(true);
+  });
+});
