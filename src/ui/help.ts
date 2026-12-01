@@ -47,6 +47,7 @@ import {
   SCORE_PER_MONEY,
   SCORE_PER_PROBE_SHOT_DOWN,
   SCORE_PER_VETERAN_ALIVE,
+  THREAT_BATTLE_LOST,
   THREAT_MAX,
   THREAT_MISSION_WON,
   THREAT_PER_DAY,
@@ -102,6 +103,10 @@ import {
   makeSoldier,
 } from '../core/mission';
 import { AI_WAIT_LIMIT, RETREAT_HP } from '../core/ai';
+import { STORY_MONEY, STORY_THREAT, STORY_THREATS, STORY_TRUST } from '../core/story';
+import { SEAL_RETRY_MINUTES, SEAL_RETURN_TRUST } from '../core/second-goal';
+import { HEART_ENEMIES } from '../core/assault';
+import { STORY_SPEAKERS } from './story-texts';
 import { el } from './dom';
 
 // Залежності від шару застосунку (main.ts): стан слотів і сховища від панелі
@@ -142,6 +147,8 @@ function helpHtml(): string {
     '<button type="button" id="btn-help-tab-battle" role="tab" aria-selected="false" aria-controls="help-battle">Бій</button>' +
     '<button type="button" id="btn-help-tab-growth" role="tab" aria-selected="false" aria-controls="help-growth">Розвиток</button>' +
     '<button type="button" id="btn-help-tab-city" role="tab" aria-selected="false" aria-controls="help-city">Місто</button>' +
+    // п27.8 (ADR-0227): п'ята вкладка — сюжетні картки, друга мета, звук і погода Фази 27
+    '<button type="button" id="btn-help-tab-story" role="tab" aria-selected="false" aria-controls="help-story">Сюжет</button>' +
     '</div></div>' +
     '<div class="help-cols" id="help-basics" role="tabpanel">' +
     '<div><h3>Легенда</h3><ul>' +
@@ -253,6 +260,7 @@ function helpHtml(): string {
     battleHtml() +
     growthHtml() +
     cityHtml() +
+    storyHtml() +
     // П10.2: версія гри — константа __APP_VERSION__ зі зборки (vite define з
     // package.json, vite.config.ts); число не дублюється у тексті (урок П9.1).
     '<p class="help-version">Версія ' +
@@ -591,6 +599,79 @@ function cityHtml(): string {
   );
 }
 
+// п27.8 (ADR-0227; ADR-0220 п. 19, EARS 11): вкладка «Сюжет» — сюжетні картки й вибір (ADR-0221, ADR-0222), друга мета
+// (ADR-0223), музика (ADR-0224), звуки, фон району й погода (ADR-0225). Числа — з констант ядра (урок П9.1).
+const signed = (n: number): string => (n > 0 ? '+' : '−') + Math.abs(n);
+function storyHtml(): string {
+  const sp = STORY_SPEAKERS;
+  const retry = SEAL_RETRY_MINUTES === 1440 ? 'через добу' : 'через ' + hoursText(SEAL_RETRY_MINUTES / 60);
+  return (
+    '<div class="help-cols hidden" id="help-story" role="tabpanel">' +
+    '<div><h3>Сюжет</h3><ul>' +
+    '<li><b>Сюжетні картки</b>: говорять Куратор ' +
+    sp.curator.name +
+    ', техномантка ' +
+    sp.technomancer.name +
+    ', голови районів, бійці загону й Голос Розриву — на віхах кампанії, на загрозі ' +
+    STORY_THREATS.join(', ') +
+    ', на подіях районів і загону; кожна — раз за партію. Поки картка відкрита, час стоїть; «Далі» — наступна.</li>' +
+    '<li><b>Вибір</b> — на чотирьох картках: перша перемога — ' +
+    signed(STORY_MONEY) +
+    ' кр. або ' +
+    signed(-STORY_THREAT) +
+    ' загрози; «' +
+    KEY_PROJECTS[1].name +
+    '» і загроза ' +
+    STORY_THREATS[1] +
+    ' — ' +
+    signed(-STORY_MONEY) +
+    ' кр. і ' +
+    signed(-STORY_THREAT) +
+    ' загрози або ' +
+    signed(STORY_MONEY) +
+    ' і ' +
+    signed(STORY_THREAT) +
+    '; перший інцидент — ' +
+    signed(-STORY_MONEY) +
+    ' кр. і ' +
+    signed(STORY_TRUST) +
+    ' довіри його району або ' +
+    signed(STORY_MONEY) +
+    ' і ' +
+    signed(-STORY_TRUST) +
+    '. Бракує кредитів — варіант вимкнено.</li>' +
+    '</ul></div>' +
+    '<div><h3>Друга мета</h3><ul>' +
+    '<li><b>«Грати далі»</b> після Брами: загроза йде з того самого числа (+' +
+    THREAT_PER_DAY +
+    ' за добу), довіра, дотація й інциденти знову живуть; рахунок першої перемоги лишається.</li>' +
+    // «чотирьох» — словом (REGION_IDS — чотири райони; тест п27.8)
+    '<li><b>Печаті Розриву</b> — по одній у кожному з чотирьох районів, і в тому, що вийшов: бій із якорем на мапі району, без вікна часу, запуск — у «Сенсорній сітці». Перемога закриває печать (район, що вийшов, повертається з довірою ' +
+    SEAL_RETURN_TRUST +
+    '); поразка чи евакуація — +' +
+    THREAT_BATTLE_LOST +
+    ' загрози і повтор ' +
+    retry +
+    '.</li>' +
+    '<li><b>Серце Розриву</b> — після всіх печатей: бій за правилами Брами, ' +
+    HEART_ENEMIES +
+    ' ворогів (+1 з ' +
+    EXTRA_ENEMY_FROM +
+    '-м бійцем), чемпіон — як у місії. Перемога — другий рядок рахунку; поразка — +' +
+    THREAT_BATTLE_LOST +
+    ' загрози і повтор ' +
+    retry +
+    '.</li>' +
+    '</ul></div>' +
+    '<div><h3>Звук і погода</h3><ul>' +
+    '<li><b>Музика</b> «темний синтвейв» — своя тема на старті, на геосцені й у бою; грає після першого кліку чи клавіші. Тумблер «Музика» — у «Налаштуваннях».</li>' +
+    '<li><b>Звуки</b> — свій у кожної зброї, типу ворога й дії ролі, у протоколу, приміщення, інциденту й сюжетної картки; у бою на мапі району — тихий фон району. Усе це — під тумблером «Звук».</li>' +
+    '<li><b>Погода</b> на полі бою за районом: дощ у Порту, неон Шпилів, іскри й пара Промзони, злива Нетрів; штурм, Брама й «Серце» — без погоди. Вимкнена «Анімація» чи системне «менше руху» — без погоди.</li>' +
+    '</ul></div>' +
+    '</div>'
+  );
+}
+
 export function createHelp(deps: HelpDeps): Help {
   const screen = el('help-screen');
   screen.innerHTML = helpHtml();
@@ -615,6 +696,7 @@ export function createHelp(deps: HelpDeps): Help {
     ['btn-help-tab-battle', 'help-battle'], // п24.6
     ['btn-help-tab-growth', 'help-growth'],
     ['btn-help-tab-city', 'help-city'], // п23.6
+    ['btn-help-tab-story', 'help-story'], // п27.8
   ];
   function showTab(id: string): void {
     for (const [btn, pane] of tabs) {

@@ -25,9 +25,14 @@ import { WEAPONS } from '../core/weapons';
 import { BASE_LAB_SLOTS, SCIENTIST_SALARY } from '../core/research';
 import { forgePrice } from '../core/campaign';
 import { hirePrice } from '../core/economy';
-import { createRegions } from '../core/regions';
+import { REGION_IDS, createRegions } from '../core/regions';
 import { INTERCEPTOR_COST, WORKSHOP_CATALOG } from '../core/workshop';
 import { SCENARIOS } from '../core/scenarios';
+import { STORY_CARDS, STORY_MONEY, STORY_THREAT, STORY_THREATS, STORY_TRUST } from '../core/story';
+import { SEAL_RETRY_MINUTES, SEAL_RETURN_TRUST } from '../core/second-goal';
+import { HEART_ENEMIES } from '../core/assault';
+import { THREAT_BATTLE_LOST, THREAT_PER_DAY } from '../core/campaign';
+import { STORY_SPEAKERS } from './story-texts';
 import { GEO_TABS_QUERY } from './geo-tabs';
 import { createHelp, isFirstVisit, type Help } from './help';
 
@@ -217,11 +222,11 @@ describe('Т.90: правило евакуації в «Як грати» (ка�
 describe('п24.6: вкладка «Бій» і «Час і старт»', () => {
   const pane = (id: string): string => $(id).textContent ?? '';
 
-  it('чотири вкладки в порядку «Основи · Бій · Розвиток · Місто»; «Бій» показує свою панель, інші ховає', () => {
+  it("п'ять вкладок у порядку «Основи · Бій · Розвиток · Місто · Сюжет» (п27.8); «Бій» показує свою панель, інші ховає", () => {
     const help = freshHelp();
     help.open();
     const tabs = [...document.querySelectorAll('.help-tabs [role=tab]')].map((b) => b.textContent);
-    expect(tabs).toEqual(['Основи', 'Бій', 'Розвиток', 'Місто']);
+    expect(tabs).toEqual(['Основи', 'Бій', 'Розвиток', 'Місто', 'Сюжет']);
     expect($('help-battle').classList.contains('hidden')).toBe(true);
     $('btn-help-tab-battle').click();
     expect($('help-battle').classList.contains('hidden')).toBe(false);
@@ -316,6 +321,51 @@ describe('п24.6: вкладка «Бій» і «Час і старт»', () => 
     expect(t).not.toContain('Гарячі клавіші');
     expect(t).not.toContain('Укриття');
     expect(pane('help-city')).toContain('Довіра: −30 / −15');
+  });
+});
+
+// п27.8 (ADR-0227; ADR-0220 п. 19): вкладка «Сюжет» — картки й вибір, друга мета, музика, звуки й погода; числа — з ядра.
+describe('п27.8: вкладка «Сюжет»', () => {
+  const pane = (id: string): string => $(id).textContent ?? '';
+
+  it('сюжетні картки: мовці, пороги загрози, час стоїть; вибір на чотирьох картках — числа з STORY_*', () => {
+    const help = freshHelp();
+    help.open();
+    $('btn-help-tab-story').click();
+    expect($('help-story').classList.contains('hidden')).toBe(false);
+    expect($('btn-help-tab-story').getAttribute('aria-controls')).toBe('help-story');
+    const t = pane('help-story');
+    expect(t).toContain('говорять Куратор ' + STORY_SPEAKERS.curator.name + ', техномантка ' + STORY_SPEAKERS.technomancer.name);
+    expect(t).toContain('на загрозі ' + STORY_THREATS.join(', '));
+    expect(t).toContain('Поки картка відкрита, час стоїть');
+    expect([STORY_MONEY, STORY_THREAT, STORY_TRUST]).toEqual([100, 3, 10]);
+    expect(t).toContain('перша перемога — +100 кр. або −3 загрози');
+    expect(t).toContain('«Пеленг брами» і загроза ' + STORY_THREATS[1] + ' — −100 кр. і −3 загрози або +100 і +3');
+    expect(t).toContain('перший інцидент — −100 кр. і +10 довіри його району або +100 і −10');
+    // вибір — рівно на чотирьох картках (група інцидентів — одна картка з вибором за партію)
+    const groups = new Set(STORY_CARDS.filter((c) => c.choice).map((c) => c.choiceGroup ?? c.id));
+    expect(groups.size).toBe(4);
+    help.close();
+  });
+
+  it('друга мета: печаті з довірою повернення і повтором через добу, «Серце» — склад з ядра', () => {
+    freshHelp();
+    const t = pane('help-story');
+    expect(SEAL_RETRY_MINUTES).toBe(1440);
+    expect(REGION_IDS.length).toBe(4);
+    expect(t).toContain('по одній у кожному з чотирьох районів');
+    expect(t).toContain('повертається з довірою ' + SEAL_RETURN_TRUST);
+    expect(t).toContain('поразка чи евакуація — +' + THREAT_BATTLE_LOST + ' загрози і повтор через добу');
+    expect(t).toContain('Серце Розриву — після всіх печатей: бій за правилами Брами, ' + HEART_ENEMIES + ' ворогів (+1 з 5-м бійцем)');
+    expect(t).toContain('+' + THREAT_PER_DAY + ' за добу');
+  });
+
+  it('звук і погода: музика, тумблери, погода за районом і без неї на штурмі', () => {
+    freshHelp();
+    const t = pane('help-story');
+    expect(t).toContain('Тумблер «Музика» — у «Налаштуваннях»');
+    expect(t).toContain('під тумблером «Звук»');
+    expect(t).toContain('дощ у Порту, неон Шпилів, іскри й пара Промзони, злива Нетрів; штурм, Брама й «Серце» — без погоди');
   });
 });
 
