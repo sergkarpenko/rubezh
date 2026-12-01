@@ -110,6 +110,7 @@ import {
 } from './base';
 import { ENEMY_ORDER } from './enemies';
 import { rankOf } from './career';
+import { botStoryStep, storyTick, type StoryBotRule } from './story';
 import {
   INTERCEPTOR_COST,
   WORKSHOP_CATALOG,
@@ -195,6 +196,9 @@ export interface PartyBotPolicy {
   // повний і запобіжник останнього загону дозволяє; інцидент — з найменшим часом до кінця вікна.
   // Немає — бот на інциденти не ходить (без появи інцидентів поле нічого не міняє).
   incidents?: boolean;
+  // п27.2 (ADR-0221; ADR-0220 п. 9): сюжетні картки — бот показує чергу після campaignTick і на картках з вибором
+  // обирає за правилом (`botStoryOption`). Немає — картки лишаються в черзі без наслідків (партії байт-у-байт як до п27.2).
+  story?: StoryBotRule;
 }
 
 // п25.6: замовлення плану бази — вид і рівень, до якого будувати (I — нове приміщення, II — і покращення).
@@ -276,6 +280,7 @@ export const CAMPAIGN_POLICY: PartyBotPolicy = {
   ],
   brew: ['elixir', 'stim', 'shield'],
   incidents: true, // п23.8 (ADR-0199)
+  story: 'rule', // п27.2 (ADR-0221)
 };
 
 export type PartyOutcome = 'триває' | 'перемога' | 'банкрутство' | 'поразка'; // п18.3: «поразка» — загроза 100
@@ -1134,6 +1139,10 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
     // п18.3 (аудит PR #514): загроза — наприкінці тіку, до рішень гравця, як partyTick у main.ts:
     // склад місії цього тіку бачить події доби й відльотів цього тіку; поразка — місій немає.
     campaignTick({ geo: party.geo, roster: party.roster, econ: party.econ, seed: incSeed }, party.campaign);
+    // Фаза 2.2 (п27.2, ADR-0221): сюжетні картки — після загрози, до рішень гравця (як partyTick у main.ts);
+    // вибір бота — лише з полем політики `story`.
+    storyTick(party, party.story);
+    if (policy.story) botStoryStep(party, party.story, policy.story);
     if (opts.until?.(party) === true) {
       res.ticks = t + 1;
       break;

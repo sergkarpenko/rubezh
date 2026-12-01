@@ -328,6 +328,7 @@ export const TRUST_REASON: Record<TrustChange['reason'], string> = {
   incident_won: 'інцидент розв’язано',
   incident_lost: 'інцидент провалено',
   incident_missed: 'інцидент пропущено',
+  story_choice: 'вибір на сюжетній картці', // п27.2 (ADR-0221): у грі — з карткою п27.3
 };
 
 // П7: чистий фільтр туману; knownDetected веде викликаючий (probe_detected
@@ -455,6 +456,9 @@ export function economyEventText(e: EconomyEvent): { text: string; cls: string }
     // п23.4 (ADR-0195): премія за виграний інцидент району
     case 'incident_bonus':
       return { text: 'Премія за інцидент: +' + e.amount, cls: 'win' };
+    // п27.2 (ADR-0221): кредити з вибору на сюжетній картці (у грі — з карткою п27.3)
+    case 'story_bonus':
+      return { text: 'Сюжетна картка: +' + e.amount, cls: 'win' };
     case 'spend':
       return { text: 'Витрати: −' + e.amount, cls: 'lose' };
   }

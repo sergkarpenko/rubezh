@@ -79,6 +79,7 @@ import { completeMission, createMission } from './core/mission';
 import { FORGE_WEAPONS, isForgeWeapon, WEAPONS } from './core/weapons';
 import { autoBattle } from './core/ai-bot';
 import { createParty, deserializeParty, serializeParty, type Party } from './core/save';
+import { chooseStory, dismissStory, storyCard, storyChoices, storyTick } from './core/story';
 import {
   BASE_PLACES,
   BUILD_KINDS,
@@ -135,6 +136,7 @@ const WEIGHTS = {
   module: 1, // п22.5: модуль бази чи наступний рівень
   brew: 2, // п22.5: варіння в казані
   unlock: 0, // лише в дебюті OPENING_GATE
+  story: 2, // п27.2 (ADR-0221): поточна сюжетна картка — «Далі» чи варіант вибору
 } as const;
 // п19.3: buy — замовлення перехоплювача в «Кузні», assign — перепризначення ангара.
 const WEIGHTS_AIR = { gun: 1, intercept: 3, round: 1, repair: 2, mission: 3, reload: 2, gate: 2, buy: 1, assign: 1 } as const;
@@ -176,6 +178,7 @@ function tick(p: Party): void {
   interceptTick(p.intercept, p.geo);
   repairTick(p.intercept, p.geo);
   campaignTick({ geo: p.geo, roster: p.roster, econ: p.econ }, p.campaign);
+  storyTick(p, p.story); // п27.2 (ADR-0221): як partyTick
   assault(p);
 }
 
@@ -354,9 +357,18 @@ function apply(p: Party, c: Cmd): Party {
         },
         'перемога'
       ),
+    story: () => storyCmd(p, c),
   };
   commands[c.t]();
   return p;
+}
+
+// п27.2 (ADR-0221): «Далі» на картці без вибору, на картці з вибором — варіант i % 2 (і недоступний — відмова);
+// раз з чотирьох — навпаки (відмови: «Далі» на виборі, вибір без вибору чи на порожній черзі)
+function storyCmd(p: Party, c: Cmd): void {
+  const choice = storyChoices(p.story) !== null;
+  if (choice === (c.n % 4 !== 3)) chooseStory(p, p.story, (c.i % 2) as 0 | 1);
+  else dismissStory(p.story);
 }
 
 // Що в стані партії порушено (порожній список — усе гаразд).
@@ -366,6 +378,18 @@ function broken(p: Party): string[] {
   const must = (ok: boolean, what: string): void => void (ok || bad.push(what));
   const inWorld = (c: Vec2): boolean => c.x >= 0 && c.y >= 0 && c.x < WORLD_W && c.y < WORLD_H;
   const day = geoDay(geo);
+
+  // п27.2 (ADR-0221): сюжетні картки — кожна раз за партію, черга — з показаних, курсор у межах журналу;
+  // вибір — лише на картках з вибором, і не більше одного на картку
+  const st = p.story;
+  must(new Set(st.seen).size === st.seen.length && st.seen[0] === 'start', 'сюжет: показані з повтором чи без старту');
+  must(st.queue.every((e) => st.seen.includes(e.card)) && new Set(st.queue.map((e) => e.card)).size === st.queue.length, 'сюжет: черга');
+  must(st.cursor <= geo.log.length, 'сюжет: курсор за журналом');
+  const picked = geo.log.flatMap((e) => (e.type === 'story_choice' ? [e.card] : []));
+  must(
+    new Set(picked).size === picked.length && picked.every((id) => st.seen.includes(id) && storyCard(id).choice !== undefined),
+    'сюжет: вибір двічі чи на картці без вибору'
+  );
 
   // Геосцена: зонди в межах світу й ліміту, журнал іде за часом.
   must(

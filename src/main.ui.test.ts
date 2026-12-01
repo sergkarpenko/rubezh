@@ -3906,7 +3906,7 @@ describePage('п18.2 (ADR-0153 п. 12): радар 6 після «Пеленгу
 });
 
 describePage('Т.218: сценарій для перевірки зі стартового екрана — партія з віхи, рядок журналу, вихід без підтвердження', () => {
-  it('«Сценарії» → «Перед Брамою»: гра на 30-й добі, Брама доступна, журнал пояснює; вихід — одразу на старт', () => {
+  it('«Сценарії» → «Перед Брамою»: гра на 32-й добі, Брама доступна, журнал пояснює; вихід — одразу на старт', () => {
     if (!$('help-screen').classList.contains('hidden')) btn('btn-help-close').click();
     btn('btn-start-scenarios').click();
     expect($('scenario-dialog').classList.contains('hidden')).toBe(false);
@@ -3914,8 +3914,9 @@ describePage('Т.218: сценарій для перевірки зі старт
     expect($('scenario-dialog').classList.contains('hidden')).toBe(true);
     expect($('start-screen').classList.contains('hidden')).toBe(true);
     // п26.6 (ADR-0218): тести сторінки підміняють missionLanding класичними кутами (vi.mock('./core/landing')) — партія
-    // сценарію тут інша, ніж у грі: доба 31 (у грі й у src/core/scenarios.test.ts — 30-та, як в описі)
-    expect($('journal').textContent).toContain('Сценарій «Перед Брамою» (сід 7, складність «норма», доба 31)');
+    // сценарію тут інша, ніж у грі: до п27.2 — доба 31 (у грі — 30-та); п27.2 (ADR-0221, вибір бота в сюжетних картках) —
+    // 32-га і тут, і в грі (src/core/scenarios.test.ts, як в описі)
+    expect($('journal').textContent).toContain('Сценарій «Перед Брамою» (сід 7, складність «норма», доба 32)');
     expect(document.body.textContent).toContain('Атакувати Браму Розриву');
     btn('btn-menu').click();
     btn('btn-menu-exit').click();
