@@ -537,6 +537,24 @@ describe('Journal (createJournal): запис і кеп журналу', () => {
   });
 });
 
+describe('Journal: лічильник нових записів (Т.268, ADR-0219)', () => {
+  it('unread рахує записи після markRead; onAdd кличеться на кожен запис', () => {
+    const onAdd = vi.fn();
+    const j = createJournal({ ...makeDeps(), onAdd });
+    expect(j.unread()).toBe(0);
+    j.add('перший');
+    j.add('другий', '', 'econ');
+    expect(j.unread()).toBe(2);
+    expect(onAdd).toHaveBeenCalledTimes(2);
+    j.markRead();
+    expect(j.unread()).toBe(0);
+    j.add('третій');
+    expect(j.unread()).toBe(1);
+    for (let i = 0; i < 120; i++) j.add('ще ' + i);
+    expect(j.unread()).toBe(80); // не більше, ніж журнал тримає (кеп 80)
+  });
+});
+
 describe('Journal: фільтри-вкладки (ADR-0027)', () => {
   it('setFilter: активна вкладка підсвічується, невідповідні записи ховаються', () => {
     const j = createJournal(makeDeps());

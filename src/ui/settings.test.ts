@@ -98,6 +98,16 @@ describe('П12.3: вікно «Налаштування» — відкриття
     expect(settings.isOpen()).toBe(false);
   });
 
+  it('Т.268 (254 (в)): відкривається з верху — фокус на «Закрити» без прокрутки, scrollTop 0', () => {
+    const settings = createSettings({ sound: mockSound(true), ambient: mockAmbient(true) });
+    const focus = vi.spyOn(btn('settings-close'), 'focus');
+    $('settings-dialog').scrollTop = 40;
+    settings.open();
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect($('settings-dialog').scrollTop).toBe(0);
+    expect(document.activeElement).toBe(btn('settings-close'));
+  });
+
   it('тумблер: click перемикає через аудіо-модуль, підпис синхронізується', () => {
     const sound = mockSound(true);
     const toggle = vi.spyOn(sound, 'toggle');

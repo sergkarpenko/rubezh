@@ -97,7 +97,10 @@ export function createSettings(deps: SettingsDeps): Settings {
   function open(): void {
     render();
     dialog.classList.remove('hidden'); // перемикання класу — без анімацій (ADR-0029)
-    el<HTMLButtonElement>('settings-close').focus(); // Т.73: фокус на безпечну кнопку «Закрити»
+    // Т.73: фокус на безпечну кнопку «Закрити»; Т.268 (254 (в)): вікно вище за екран (844 × 390) відкривається з верху —
+    // фокус унизу не прокручує його до кнопки
+    el<HTMLButtonElement>('settings-close').focus({ preventScroll: true });
+    dialog.scrollTop = 0;
   }
 
   function close(): void {

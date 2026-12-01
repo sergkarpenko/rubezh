@@ -469,6 +469,8 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
   // п25.4: широка картка на місці картини — її верх під шапкою
   function revealCard(wide = false): void {
     if (typeof window === 'undefined' || typeof window.scrollBy !== 'function') return;
+    // Т.268 (248 (а)): альбом телефона — картка на весь екран (position: fixed), сторінку під нею не гортаємо
+    if (getComputedStyle(card).position === 'fixed') return;
     const bar = document.getElementById('topbar');
     const top = bar !== null && getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect().bottom : 0;
     if (wide) {
@@ -478,9 +480,13 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
     }
     const nav = document.getElementById('geo-tabs');
     const navTop = nav !== null && nav.getBoundingClientRect().height > 0 ? nav.getBoundingClientRect().top : window.innerHeight;
-    const over = card.getBoundingClientRect().bottom + 8 - navTop;
+    const cr = card.getBoundingClientRect();
+    const over = cr.bottom + 8 - navTop;
     const room = scroll.getBoundingClientRect().top - top - 8;
-    const dy = Math.min(over, room);
+    // Т.268 (248 (а), 390 × 844: низ вільного місця на 5 px під смугою): картка, що вміщується між шапкою і смугою, —
+    // уся над смугою, навіть коли верх картини заходить під шапку; вища — як раніше, верх картини не ховаємо
+    const fits = cr.height + 16 <= navTop - top;
+    const dy = fits ? over : Math.min(over, room);
     if (dy > 0) window.scrollBy({ top: dy, behavior: 'instant' });
   }
 
@@ -508,7 +514,10 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
       if (x0 < scroll.scrollLeft) scroll.scrollLeft = Math.floor(x0 - 8);
       else if (x1 > scroll.scrollLeft + scroll.clientWidth) scroll.scrollLeft = Math.ceil(x1 + 8 - scroll.clientWidth);
     }
-    if (getComputedStyle(card).position === 'static') revealCard(view.classList.contains('wide-open'));
+    const pos = getComputedStyle(card).position;
+    if (pos === 'static') revealCard(view.classList.contains('wide-open'));
+    // Т.268 (аудит PR #587): картка на весь екран (альбом телефона) — фокус на її «✕», а не під нею
+    else if (pos === 'fixed') document.getElementById('bv-close')?.focus({ preventScroll: true });
   }
 
   function render(): void {

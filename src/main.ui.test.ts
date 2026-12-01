@@ -4133,7 +4133,17 @@ describe('п24.4: смуга вкладок геосцени на дотику �
     expect(document.body.classList.contains('geo-tabbed')).toBe(true);
     expect($('next-step').parentElement!.id).toBe('next-step-slot');
     expect(document.body.dataset.geoTab).toBe('map');
-    expect([...$('geo-tabs').querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Мапа', 'Загін', 'Вузол', 'Журнал']);
+    expect([...$('geo-tabs').querySelectorAll('button')].map((b) => b.querySelector('span:not(.tab-badge)')!.textContent)).toEqual([
+      'Мапа',
+      'Загін',
+      'Вузол',
+      'Журнал',
+    ]);
+    // Т.268 (ADR-0219): лічильник нових записів журналу на вкладці «Журнал» — запис «Нова партія»; на вкладці — прочитано
+    expect($('geo-tab-log').querySelector('.tab-badge')!.textContent).toBe('1');
+    $('geo-tab-log').click();
+    expect($('geo-tab-log').querySelector('.tab-badge')).toBeNull();
+    $('geo-tab-map').click();
   });
   it('«Наступний крок» — вкладка смуги з кнопкою дії; лічильник дій — на «Мапі», як на «Вузлі» колонки; бій — без смуги', () => {
     const step = btn('next-step');
