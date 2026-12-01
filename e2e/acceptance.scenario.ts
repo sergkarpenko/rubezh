@@ -702,7 +702,7 @@ test('сценарій приймання ADR-0030: партія → місія 
     expect(help.page, 'сторінка з довідкою довша за вікно на 1366×768').toBeLessThanOrEqual(help.win);
     // п24.7 (ADR-0206, 238 (а)): бокс притиснутий догори — смуга вкладок на тій самій висоті на кожній вкладці
     const tabsAt: number[] = [];
-    for (const id of ['basics', 'battle', 'growth', 'city']) {
+    for (const id of ['basics', 'battle', 'growth', 'city', 'story']) {
       await page.locator(`#btn-help-tab-${id}`).click();
       tabsAt.push((await helpTabsTop(page)).top);
     }
@@ -716,6 +716,14 @@ test('сценарій приймання ADR-0030: партія → місія 
       win: window.innerHeight,
     }));
     expect(helpBattle.h, 'вкладка «Бій» вища за вікно на 1366×768').toBeLessThanOrEqual(helpBattle.win - 32);
+    // п27.8 (ADR-0227, аудит PR #597): вкладка «Сюжет» — і на 1366 × 768
+    await page.locator('#btn-help-tab-story').click();
+    await expect(page.locator('#help-story')).toContainText('Серце Розриву');
+    const helpStoryWide = await page.evaluate(() => ({
+      h: Math.round(document.querySelector<HTMLElement>('#help-screen .help-box')!.getBoundingClientRect().height),
+      win: window.innerHeight,
+    }));
+    expect(helpStoryWide.h, 'вкладка «Сюжет» вища за вікно на 1366×768').toBeLessThanOrEqual(helpStoryWide.win - 32);
     await page.locator('#btn-help-close').click();
     // та сама перевірка довідки на 1024 × 768
     await page.setViewportSize({ width: 1024, height: 768 });
@@ -753,6 +761,14 @@ test('сценарій приймання ADR-0030: партія → місія 
       win: window.innerHeight,
     }));
     expect(helpCity.h, 'вкладка «Місто» вища за вікно на 1024×768').toBeLessThanOrEqual(helpCity.win - 32);
+    // п27.8 (ADR-0227): вкладка «Сюжет» — сюжетні картки, друга мета, звук і погода — теж без прокрутки
+    await page.locator('#btn-help-tab-story').click();
+    await expect(page.locator('#help-story')).toContainText('Серце Розриву');
+    const helpStory = await page.evaluate(() => ({
+      h: Math.round(document.querySelector<HTMLElement>('#help-screen .help-box')!.getBoundingClientRect().height),
+      win: window.innerHeight,
+    }));
+    expect(helpStory.h, 'вкладка «Сюжет» вища за вікно на 1024×768').toBeLessThanOrEqual(helpStory.win - 32);
     await page.locator('#btn-help-close').click();
     // Т.43: з третьою кнопкою часу шапка на 1024 × 768 лишається в один рядок
     // (кнопки часу на одній висоті з чипами), сторінка — у вікні
