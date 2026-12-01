@@ -894,6 +894,7 @@ export function partyBotMissionStep(party: Party, policy: PartyBotPolicy): Missi
     ...(hasItems ? { items: consumables } : {}),
     ...(roles ? { roles } : {}),
     threat: party.campaign.threat, // п18.3 (ADR-0153 п. 14): склад ворогів за загрозою
+    preset: party.campaign.preset, // п26.6 (ADR-0218): фланг ворога за пресетом
   });
   const battle = autoBattle(mission.state, undefined, policy.evac, holdMode(policy, policy.hold === 'all')); // ліміт півходів — рідкісний тупик
   // Т.76: «евакуйовано» — НЛО лишається, премії немає (completeMission); тупик — поразка, як і раніше.
@@ -940,6 +941,7 @@ export function partyBotIncidentStep(party: Party, policy: PartyBotPolicy): Miss
     ...(Object.keys(consumables).length > 0 ? { items: consumables } : {}),
     ...(roles ? { roles } : {}),
     threat: party.campaign.threat,
+    preset: party.campaign.preset, // п26.6 (ADR-0218)
   });
   // без дозору: тримаючи позицію, загін не йде ні до якоря, ні назустріч цивільним — бій без кінця (поразка);
   // виміри ADR-0199 — з дозором ≈ 20 % перемог, без нього ≈ 93 %

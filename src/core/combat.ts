@@ -222,6 +222,9 @@ export interface GameState {
   rescue?: { need: number };
   anchor?: AnchorRule; // п23.5: «Якір Розриву» — перемога, коли якір знищено
   reinforce?: ReinforceRule; // п26.4 (ADR-0216): підкріплення місії зонда
+  // п26.6 (ADR-0218; ADR-0213 п. 21): фланг ворога (ai.ts flankStep) — лише на клітинку з власним укриттям
+  // від бійців (пресети «легкий» і «норма», flankCoverFor у mission.ts); без поля — фланг як на п26.2.
+  flankCover?: boolean;
   // п26.4 (ADR-0216; ADR-0213 п. 15): зона висадки місії зонда (кут за сідом) — патруль ворогів іде до неї;
   // без поля — SQUAD_SPAWN, як досі (інциденти, штурм, Брама).
   landing?: Vec2[];
@@ -585,6 +588,7 @@ export interface CreateGameOptions {
   enemyZone?: Vec2[]; // п18.4: зона ворогів для бота загону (брама)
   homeZone?: Vec2[]; // п25.5: зона загону штурму на мапі бази (патруль ворогів, рамки поля)
   cover?: boolean; // п20.2 (ADR-0165 п. 10): укриття в шансі — бої місій
+  flankCover?: boolean; // п26.6 (ADR-0218): фланг ворога лише з власного укриття
 }
 
 export function createGame(opts: CreateGameOptions): GameState {
@@ -604,6 +608,7 @@ export function createGame(opts: CreateGameOptions): GameState {
   if (opts.enemyZone) state.enemyZone = opts.enemyZone.map((c) => ({ ...c })); // п18.4: без поля — стан як досі
   if (opts.homeZone) state.homeZone = opts.homeZone.map((c) => ({ ...c })); // п25.5: без поля — стан як досі
   if (opts.cover) state.cover = true; // п20.2: без опції — стан як досі
+  if (opts.flankCover) state.flankCover = true; // п26.6: без опції — стан як досі
   for (const u of state.units) if (u.side === state.activeSide) u.ap = u.maxAp;
   return state;
 }
@@ -1032,6 +1037,26 @@ function explodeChain(state: GameState, by: Unit, cells: Vec2[]): void {
     blast(state, by, c, true);
     for (const n of grenadeZone(c)) if (isBarrel(state.map, n)) queue.push(n);
   }
+}
+
+// п26.6 (кандидат 252 (д)): клітинки, яких дістане вибух бочки pos разом із ланцюгом — об'єднання хрестів
+// усіх бочок ланцюга (порядок — як у explodeChain, без повторів). Мапа не змінюється.
+export function barrelChainZone(map: GameMap, pos: Vec2): Vec2[] {
+  if (!isBarrel(map, pos)) return [];
+  const seen = new Set<string>([key(pos)]);
+  const queue: Vec2[] = [pos];
+  const cells = new Map<string, Vec2>();
+  while (queue.length > 0) {
+    const c = queue.shift() as Vec2;
+    for (const n of grenadeZone(c)) {
+      cells.set(key(n), n);
+      if (isBarrel(map, n) && !seen.has(key(n))) {
+        seen.add(key(n));
+        queue.push(n);
+      }
+    }
+  }
+  return [...cells.values()];
 }
 
 // Постріл по бочці (ADR-0213 п. 16): як постріл по юніту — режим, дальність, лінія вогню сторони, AP;

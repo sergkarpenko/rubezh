@@ -1389,6 +1389,29 @@ describe('Т.44: зона ходу вибраного оперативника �
 // п23.6 (ADR-0197; кандидати 227 в, 228 а): місія інциденту в шарі застосунку — запуск з активного інциденту,
 // підпис бою за типом, завершення за briefing.incident (completeIncident; премія за інцидент лише за перемогу;
 // зонд не чіпається), банер (рішення власника «Так, ці тексти»), «демонів» у картці — без якоря.
+// п26.6 (ADR-0218; аудит PR #586): застосунок передає пресет партії — фланг ворога за пресетом у бою зонда й інциденту
+describe('п26.6: фланг ворога за пресетом партії — запуск місії й інциденту', () => {
+  it('«норма» — flankCover у стані бою, «складний» — без поля', () => {
+    for (const [preset, want] of [
+      ['норма', true],
+      ['складний', undefined],
+    ] as const) {
+      const f = makeFixture();
+      f.party.campaign.preset = preset;
+      f.battle.launch(firstTarget(f));
+      expect(f.ui.mission!.state.flankCover).toBe(want);
+      const g = makeFixture();
+      g.party.campaign.preset = preset;
+      g.party.campaign.incidents.list = [
+        { id: 'incident1', type: 'якір', region: 'south', pos: { x: 8, y: 7 }, spawnedAt: 0, expiresAt: 720 },
+      ];
+      g.party.campaign.incidents.nextId = 2;
+      g.battle.launchIncident('incident1');
+      expect(g.ui.mission!.state.flankCover).toBe(want);
+    }
+  });
+});
+
 describe('п23.6: місія інциденту — запуск і завершення', () => {
   const withIncident = (type: 'порятунок' | 'якір'): Fixture => {
     const f = makeFixture();

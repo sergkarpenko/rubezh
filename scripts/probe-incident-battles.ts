@@ -34,6 +34,7 @@ function mission(seed: number, region: RegionId, kind: Kind): Mission {
     day: 1,
   };
   const squad = Array.from({ length: SQUAD }, (_, i) => makeSoldier('s' + (i + 1), 'Боєць ' + (i + 1)));
+  // без пресету — фланг ворога «складного» (п26.2); пресет «легкий» / «норма» — фланг лише з укриття (ADR-0218)
   const m = createIncidentMission(geo, incidents, 'incident' + seed, { squad, threat: THREAT });
   if (NEED > 0 && m.state.rescue) m.state.rescue.need = NEED;
   if (kind === 'зачистка') {
