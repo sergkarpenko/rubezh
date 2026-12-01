@@ -816,4 +816,20 @@ describe('Т.218 (аудит PR #536): золотий сейв — еталон 
     expect(s.length).toBe(112769);
     expect(textSeed(s)).toBe(163235682);
   });
+
+  it('аудит PR #590: без вибору бота — сейв без поля `story` з версією 7 байт у байт еталон п26.6', () => {
+    let s = '';
+    simulateParty(7, 'норма', {
+      policy: { ...CAMPAIGN_POLICY, story: undefined },
+      maxDays: 20,
+      onTick: (p) => {
+        s = serializeParty(p as Party);
+      },
+    });
+    const d = JSON.parse(s);
+    delete d.state.story;
+    const v7 = JSON.stringify({ ...d, version: 7 });
+    expect(v7.length).toBe(112647);
+    expect(textSeed(v7)).toBe(3897455138);
+  }, 30_000);
 });

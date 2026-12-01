@@ -390,6 +390,9 @@ function broken(p: Party): string[] {
     new Set(picked).size === picked.length && picked.every((id) => st.seen.includes(id) && storyCard(id).choice !== undefined),
     'сюжет: вибір двічі чи на картці без вибору'
   );
+  // аудит PR #590: вибір групи (інциденти районів) — раз за партію, у журналі й у черзі разом
+  const grouped = [...picked, ...st.queue.filter((e) => e.choice).map((e) => e.card)].filter((id) => storyCard(id).choiceGroup);
+  must(grouped.length <= 1, 'сюжет: вибір групи двічі');
 
   // Геосцена: зонди в межах світу й ліміту, журнал іде за часом.
   must(

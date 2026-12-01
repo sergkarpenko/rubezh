@@ -288,6 +288,34 @@ describe('п27.2: правило бота (ADR-0220 п. 9)', () => {
 });
 
 describe('п27.2: міграція і сейв (EARS 3)', () => {
+  it('аудит PR #590: міграція — поріг за найвищою загрозою з журналу і штурмів; Брама на паузі — пройдена', () => {
+    const p = fresh();
+    for (let d = 1; d <= 22; d++) p.geo.log.push({ type: 'day', day: d + 1, minute: d * 1440 }); // +2 за добу — 44
+    for (let i = 0; i < 6; i++) p.geo.log.push({ type: 'mission_won', probeId: 'probe' + i, minute: 22 * 1440 });
+    p.campaign.threat = 38; // загроза впала нижче 40 — поріг пройдено
+    expect(migratedStory(p).seen).toContain('threat-40');
+    const q = fresh();
+    q.campaign.threat = 10;
+    q.campaign.assaults = 2; // штурми на 60 і 75 уже були
+    expect(migratedStory(q).seen.filter((id) => id.startsWith('threat-'))).toEqual(['threat-20', 'threat-40', 'threat-60', 'threat-75']);
+    q.research.completed.push('gate-key');
+    q.campaign.gateReadyAt = q.geo.minute + 1440; // пауза після програної Брами
+    expect(migratedStory(q).seen).toContain('gate-open');
+    storyTick(q, q.story); // у грі — Брама на паузі ще не доступна
+    expect(ids(q.story)).toEqual(['gate-key']); // поріг у грі — за поточною загрозою
+  });
+
+  it('geo.rng не викликається: тік, вибір і бот не зсувають траєкторію (ADR-0003)', () => {
+    const p = createParty(7);
+    const rng = p.geo.rng as unknown as { state: number };
+    const before = rng.state;
+    p.campaign.threat = 45;
+    p.research.completed.push('rift-anatomy');
+    storyTick(p, p.story);
+    botStoryStep(p, p.story);
+    expect(rng.state).toBe(before);
+  });
+
   it('migratedStory: пройдені віхи — показані без черги; курсор — кінець журналу; далі — лише нові', () => {
     const p = fresh();
     p.geo.log.push({ type: 'probe_detected', probeId: 'probe1', pos: { x: 1, y: 1 }, minute: 0 });
@@ -339,6 +367,17 @@ describe('п27.2: міграція і сейв (EARS 3)', () => {
     ['боєць не рядок', (s) => ({ ...s, queue: [{ card: 'start', soldier: 1 }] })],
     ['зайвий ключ запису', (s) => ({ ...s, queue: [{ card: 'start', x: 1 }] })],
     ['запис не об’єкт', (s) => ({ ...s, queue: ['start'] })],
+    [
+      'вибір групи на двох картках',
+      (s) => ({
+        ...s,
+        seen: ['start', 'incident-west', 'incident-east'],
+        queue: [
+          { card: 'incident-west', choice: true },
+          { card: 'incident-east', choice: true },
+        ],
+      }),
+    ],
     ['курсор дробовий', (s) => ({ ...s, cursor: 0.5 })],
     ['курсор від’ємний', (s) => ({ ...s, cursor: -1 })],
     ['курсор понад журнал', (s) => ({ ...s, cursor: 1e6 })],

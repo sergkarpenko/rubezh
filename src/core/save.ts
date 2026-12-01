@@ -7,7 +7,7 @@
 // партія продовжує траєкторію оригіналу байт-у-байт.
 // ADR-0026: активна місія не зберігається (кнопки активні лише на геосцені);
 // метадані слоту — похідні від збереженого стану.
-// Формат: { version: 7, seed, savedAt, state } (п16.2, ADR-0147 п. 15: v2 —
+// Формат: { version: 8, seed, savedAt, state } (п16.2, ADR-0147 п. 15: v2 —
 // кар'єри оперативників roster.careers; сейв v1 мігрує на вході, migrateCareers;
 // п18.3, ADR-0153 п. 18: v3 — загроза кампанії, сейви v1 і v2 мігрують, migrateThreat;
 // п19.2, ADR-0159 п. 14: v4 — довіра регіонів, сейви v1–v3 мігрують з довірою 100;
@@ -837,7 +837,7 @@ function parseSave(json: string): SaveData {
   ) {
     fail('Пошкоджені дані збереження: наука');
   }
-  // п25.2 (ADR-0208): v7 — план бази обов'язковий, поля `modules` немає; v1–v6 — модулі необов'язкові, рівні 0..найвищий,
+  // п25.2 (ADR-0208): v7–v8 — план бази обов'язковий, поля `modules` немає; v1–v6 — модулі необов'язкові, рівні 0..найвищий,
   // поле `base` не читається (як поля регіонів у v3 і інцидентів у v5)
   if (hasBasePlan(data.version)) {
     if (st.modules !== undefined || !validBasePlan(st.base, rsv?.completed ?? [])) fail('Пошкоджені дані збереження: план бази');
@@ -1016,7 +1016,9 @@ function validStory(v: unknown, logLength: number): v is StoryState {
   }
   const queue = o.queue as unknown[];
   if (!queue.every((e) => validStoryEntry(e, seen as string[]))) return false;
-  return new Set(queue.map((e) => (e as StoryEntry).card)).size === queue.length;
+  // аудит PR #590: вибір групи (інциденти районів) — не більше ніж на одній картці черги
+  const groups = (queue as StoryEntry[]).flatMap((e) => (e.choice ? [storyCard(e.card).choiceGroup ?? e.card] : []));
+  return new Set(queue.map((e) => (e as StoryEntry).card)).size === queue.length && new Set(groups).size === groups.length;
 }
 
 function copyStory(s: StoryState): StoryState {

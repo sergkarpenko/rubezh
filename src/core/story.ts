@@ -13,7 +13,8 @@
 import { rankOf, VETERAN_RANK } from './career';
 import { spend } from './economy';
 import { REGION_IDS, TRUST_BONUS_MIN, type RegionId } from './regions';
-import { gateOpen } from './assault';
+import { gateKeyDone, gateOpen } from './assault';
+import { ASSAULT_THRESHOLDS, THREAT_MAX, threatDelta } from './campaign';
 import type { Party } from './save';
 
 export type StorySpeaker = 'curator' | 'technomancer' | 'district' | 'rift' | 'soldier';
@@ -148,13 +149,28 @@ function fallenSoldier(party: StoryParty): string | null {
   return 's' + party.roster.hired; // живих менше, ніж найнятих, а s1..s{hired−1} живі — загинув останній
 }
 
+// Найвища загроза партії (міграція, аудит PR #590): повтор threatDelta по журналу з межами 0..THREAT_MAX, поріг
+// штурму, що вже спрацював, і поточна — загроза, що впала нижче порога, порога не «відміняє».
+function peakThreat(party: StoryParty): number {
+  const log = party.geo.log;
+  let t = 0;
+  let peak = party.campaign.threat;
+  for (let i = 0; i < log.length; i++) {
+    t = Math.max(0, Math.min(THREAT_MAX, t + threatDelta(log, i)));
+    peak = Math.max(peak, t);
+  }
+  const done = party.campaign.assaults ?? 0;
+  return done > 0 ? Math.max(peak, ASSAULT_THRESHOLDS[done - 1]) : peak;
+}
+
 // Тригер стану: true — спрацював; рядок — спрацював з бійцем картки загону.
-function stateTrigger(party: StoryParty, id: string): boolean | string {
+// migrate — міграція сейва: «Брама доступна» — з «Ключем брами» і на паузі після поразки, пороги — за найвищою загрозою.
+function stateTrigger(party: StoryParty, id: string, migrate: boolean): boolean | string {
   if (id === 'start') return true;
   if ((STORY_KEYS as readonly string[]).includes(id)) return party.research.completed.includes(id as never);
-  if (id === 'gate-open') return gateOpen(party);
+  if (id === 'gate-open') return migrate ? gateKeyDone(party) : gateOpen(party);
   if (id === 'victory') return party.campaign.status === 'перемога';
-  if (id.startsWith('threat-')) return party.campaign.threat >= Number(id.slice('threat-'.length));
+  if (id.startsWith('threat-')) return (migrate ? peakThreat(party) : party.campaign.threat) >= Number(id.slice('threat-'.length));
   if (id === 'first-rank') return soldierWithRank(party, 1) ?? false;
   if (id === 'first-veteran') return soldierWithRank(party, VETERAN_RANK) ?? false;
   if (id === 'first-death') return fallenSoldier(party) ?? false;
@@ -171,7 +187,7 @@ export function storyTick(party: StoryParty, story: StoryState, silent = false):
   story.cursor = party.geo.log.length;
   for (const card of STORY_CARDS) {
     if (story.seen.includes(card.id)) continue;
-    const hit = fromLog.has(card.id) || stateTrigger(party, card.id);
+    const hit = fromLog.has(card.id) || stateTrigger(party, card.id, silent);
     if (hit === false) continue;
     const groupUsed = card.choiceGroup !== undefined && story.seen.some((id) => CARD_BY_ID.get(id)?.choiceGroup === card.choiceGroup);
     story.seen.push(card.id);
@@ -183,7 +199,10 @@ export function storyTick(party: StoryParty, story: StoryState, silent = false):
   }
 }
 
-/** Міграція сейва v7 (ADR-0220 п. 9, EARS 3): віхи, які партія вже пройшла, — показані без черги. */
+/**
+ * Міграція сейва v7 (ADR-0220 п. 9, EARS 3): віхи, які партія вже пройшла, — показані без черги. Звання бійця, що вже
+ * загинув, зі стану не відновити — така картка загону може прийти пізніше (ризик ADR-0221).
+ */
 export function migratedStory(party: StoryParty): StoryState {
   const story: StoryState = { seen: [], queue: [], cursor: 0 };
   storyTick(party, story, true);
@@ -245,7 +264,7 @@ export function chooseStory(party: Pick<Party, 'econ' | 'geo'>, story: StoryStat
   return fx;
 }
 
-// Правило бота (ADR-0220 п. 9, кандидат): варіант, що не знижує довіру й не додає загрози; обидва чи жоден —
+// Правило бота (рішення власника, ADR-0221 п. 2): варіант, що не знижує довіру й не додає загрози; обидва чи жоден —
 // перший доступний. 'first' / 'second' — завжди перший / другий (якщо доступний), для probe варіантів.
 export type StoryBotRule = 'rule' | 'first' | 'second';
 
