@@ -320,3 +320,25 @@ describe('п24.5: тумблер «Навчання» у «Налаштуван�
     expect(btn('settings-tutorial').textContent).toBe('Навчання: вимк');
   });
 });
+
+// п27.5 (ADR-0224, рішення власника «Так, окремий «Музика»»): тумблер під «Звуком»; стан і персист — у модулі музики
+describe('п27.5: тумблер «Музика» у «Налаштуваннях»', () => {
+  it('без залежності — кнопки немає; з нею — одразу після «Звуку», підпис за станом, клік перемикає', () => {
+    createSettings({ sound: mockSound(true), ambient: mockAmbient(true) });
+    expect(document.getElementById('settings-music')).toBeNull();
+    const music = mockSound(true);
+    const toggle = vi.spyOn(music, 'toggle');
+    const settings = createSettings({ sound: mockSound(false), ambient: mockAmbient(true), music });
+    settings.open();
+    expect(btn('settings-sound').nextElementSibling).toBe(btn('settings-music'));
+    expect(btn('settings-music').textContent).toBe('Музика: увімк');
+    btn('settings-music').click();
+    expect(toggle).toHaveBeenCalledTimes(1);
+    expect(btn('settings-music').textContent).toBe('Музика: вимк');
+    expect(btn('settings-sound').textContent).toBe('Звук: вимк'); // «Звук» — окремий тумблер, не змінився
+    music.set(true);
+    settings.render();
+    expect(btn('settings-music').textContent).toBe('Музика: увімк');
+    settings.close();
+  });
+});

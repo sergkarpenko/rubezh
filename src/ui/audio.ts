@@ -142,11 +142,11 @@ function note(c: SoundContext, t0: number, type: string, from: number, to: numbe
   osc.stop(t0 + dur + 0.02);
 }
 
-// Шумовий буфер кешується на контекст; заповнення — фіксований LCG (той самий
+// Шумовий буфер кешується на контекст (п27.5: його бере й музика, src/ui/music.ts); заповнення — фіксований LCG (той самий
 // буфер байт-у-байт для того самого контексту).
 const noiseByCtx = new WeakMap<object, SoundBuffer>();
 
-function noiseBuffer(c: SoundContext): SoundBuffer {
+export function noiseBuffer(c: SoundContext): SoundBuffer {
   const cached = noiseByCtx.get(c as object);
   if (cached) return cached;
   const len = Math.floor(c.sampleRate * 0.25);
@@ -238,6 +238,7 @@ export interface Sound {
   geoEvent(e: GeoEvent): void; // drain-контур журналу: геосцена
   enabled(): boolean;
   toggle(): boolean; // новий стан (персиститься у сховище)
+  context(): SoundContext | null; // п27.5: спільний контекст для музики (лінивий; null — звук вимкнено чи без WebAudio)
 }
 
 export function createSound(deps: Partial<SoundDeps> = {}): Sound {
@@ -329,6 +330,7 @@ export function createSound(deps: Partial<SoundDeps> = {}): Sound {
       for (const s of geoSounds(e)) play(s);
     },
     enabled: () => on,
+    context: () => (on ? context() : null),
     toggle: () => {
       on = !on;
       writeState(on ? '1' : '0');

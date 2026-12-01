@@ -34,6 +34,7 @@ export type SettingsTutorial = SettingsSound;
 
 export interface SettingsDeps {
   sound: SettingsSound;
+  music?: SettingsSound; // п27.5 (ADR-0224): тумблер «Музика» під «Звуком»; стан і персист — у модулі музики
   tutorial?: SettingsTutorial;
   ambient: SettingsAmbient; // П14.8: секція «Анімація»
   // Т.145 (рішення власника «А»): системне «менше руху» (ADR-0124/0125) — рядок-пояснення під тумблером;
@@ -54,13 +55,14 @@ export interface Settings {
 // Контент вікна (конкатенація рядків — стиль шару відображення, патерн
 // screens.ts). Формат розширювальний (ADR-0065): нові опції — нові секції
 // з id префіксу settings-, без змін каркасу вікна.
-function settingsHtml(tutorial: boolean): string {
+function settingsHtml(tutorial: boolean, music: boolean): string {
   return (
     '<div class="panel screen-dialog">' +
     '<h2>Налаштування</h2>' +
     '<h3>Звук</h3>' +
     '<p>Синтезовані звукові ефекти. Зміни зберігаються у браузері одразу, поза сейвом.</p>' +
     '<button id="settings-sound">Звук: увімк</button>' +
+    (music ? '<button id="settings-music">Музика: увімк</button>' : '') +
     '<h3>Анімація</h3>' +
     '<p>Живі ефекти: стартовий екран, свічення стін, радар. Зміни зберігаються у браузері одразу, поза сейвом.</p>' +
     '<button id="settings-ambient">Анімація: увімк</button>' +
@@ -81,14 +83,16 @@ function settingsHtml(tutorial: boolean): string {
 
 export function createSettings(deps: SettingsDeps): Settings {
   const dialog = el('settings-dialog');
-  dialog.innerHTML = settingsHtml(deps.tutorial !== undefined);
+  dialog.innerHTML = settingsHtml(deps.tutorial !== undefined, deps.music !== undefined);
   const soundBtn = el<HTMLButtonElement>('settings-sound');
   const ambientBtn = el<HTMLButtonElement>('settings-ambient');
   const motionNote = el('settings-motion-note');
   const tutorialBtn = document.getElementById('settings-tutorial'); // п24.5
+  const musicBtn = document.getElementById('settings-music'); // п27.5
 
   function render(): void {
     soundBtn.textContent = deps.sound.enabled() ? 'Звук: увімк' : 'Звук: вимк';
+    if (musicBtn !== null && deps.music) musicBtn.textContent = deps.music.enabled() ? 'Музика: увімк' : 'Музика: вимк';
     ambientBtn.textContent = deps.ambient.enabled() ? 'Анімація: увімк' : 'Анімація: вимк';
     motionNote.classList.toggle('hidden', deps.reducedMotion?.() !== true); // Т.145
     if (tutorialBtn !== null && deps.tutorial) tutorialBtn.textContent = deps.tutorial.enabled() ? 'Навчання: увімк' : 'Навчання: вимк';
@@ -117,6 +121,14 @@ export function createSettings(deps: SettingsDeps): Settings {
     deps.ambient.toggle();
     render();
   };
+  // п27.5 (ADR-0224): тумблер «Музика» — той самий патерн; «Звук» вимкнено — тиша і музики (модуль музики)
+  if (musicBtn !== null && deps.music) {
+    const m = deps.music;
+    musicBtn.onclick = () => {
+      m.toggle();
+      render();
+    };
+  }
   // п24.5 (ADR-0204): тумблер «Навчання» — вимкнено: карток немає ні в нових, ні в чинних партіях
   if (tutorialBtn !== null && deps.tutorial) {
     const t = deps.tutorial;
