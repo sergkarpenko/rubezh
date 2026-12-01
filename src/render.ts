@@ -102,6 +102,9 @@ import floorWestUrl from '../assets/district-floor-west.webp';
 import floorNorthUrl from '../assets/district-floor-north.webp';
 import floorEastUrl from '../assets/district-floor-east.webp';
 import floorSouthUrl from '../assets/district-floor-south.webp';
+import baseTilesUrl from '../assets/base-tiles.png';
+import baseFloorUrl from '../assets/base-floor.webp';
+import { baseCellKind } from './core/base-map';
 import type { RegionId } from './core/regions';
 
 const SELECT_RING = '#9adfff'; // П12.7: рамка вибору — гама ціану «Рубіжу» (ADR-0064)
@@ -464,6 +467,41 @@ export function initDistrictFloors(load: LoadMetroAsset): void {
 export function isDistrictTilesReady(): boolean {
   return districtTilesImg !== null;
 }
+// п27.7 (ADR-0226, 246 (е)): тайли й підлога мапи штурму бази з аркуша Gemini (конвертер
+// scripts/assets/convert_base_tiles_t276.py). assets/base-tiles.png 288 × 48: стовпці BASE_TILE_COL — скеля,
+// стіна приміщення, ґрати шахти, підлога кімнати; BASE_LOW_COL0.. — низькі перешкоди (ящики, пульт; вид — cellHash).
+// Підлога коридорів — base-floor.webp cover, як підлога району. Вид клітинки — baseCellKind ядра. Без ассетів — як до п27.7.
+export const BASE_TILE_COL = { rock: 0, wall: 1, shaft: 2, room: 3 } as const;
+export const BASE_LOW_COL0 = 4;
+export const BASE_LOW_KINDS = 2;
+let baseTilesImg: CanvasImageSource | null = null;
+let baseFloorImg: CanvasImageSource | null = null;
+export function initBaseTiles(load: LoadMetroAsset): void {
+  baseTilesImg = null;
+  baseFloorImg = null;
+  load(baseTilesUrl, (img) => {
+    baseTilesImg = img;
+  });
+  load(baseFloorUrl, (img) => {
+    baseFloorImg = img;
+  });
+}
+export function isBaseTilesReady(): boolean {
+  return baseTilesImg !== null && baseFloorImg !== null;
+}
+interface BaseArt {
+  tiles: CanvasImageSource;
+  floor: CanvasImageSource;
+  kind: (x: number, y: number) => ReturnType<typeof baseCellKind>;
+}
+// Мистецтво штурму бази: null — бій не штурм чи ассети ще не завантажені.
+function baseArt(base: boolean, cells: readonly TerrainCell[]): BaseArt | null {
+  if (!base || baseTilesImg === null || baseFloorImg === null) return null;
+  const open = new Set(cells.filter((c) => !c.blocked).map((c) => c.x + ',' + c.y));
+  const isOpen = (x: number, y: number): boolean => open.has(x + ',' + y);
+  return { tiles: baseTilesImg, floor: baseFloorImg, kind: (x, y) => baseCellKind(isOpen, x, y) };
+}
+
 // Атлас району для бою: null — тайли як до п23.7.
 function districtAtlas(district: RegionId | undefined): { img: CanvasImageSource; sy: number } | null {
   if (district === undefined || districtTilesImg === null) return null;
@@ -1191,7 +1229,8 @@ function drawLowCrates(
   cells: readonly TerrainCell[],
   cell: number,
   dimFog = false,
-  district?: RegionId
+  district?: RegionId,
+  art: BaseArt | null = null // п27.7: штурм бази — ящики й пульт з атласа бази
 ): void {
   if (!cells.some((c) => c.low === true)) return; // без низьких — потік операцій як до п20.2 (аудит PR #529)
   const inset = Math.round(cell * 0.18);
@@ -1206,6 +1245,11 @@ function drawLowCrates(
     const da = districtAtlas(district);
     if (c.feature === 'barrel') {
       drawFeatureTile(ctx, c, cell, da);
+      continue;
+    }
+    if (art !== null) {
+      const sx = (BASE_LOW_COL0 + (cellHash(c.x, c.y) % BASE_LOW_KINDS)) * METRO_TILE;
+      ctx.drawImage(art.tiles, sx, 0, METRO_TILE, METRO_TILE, c.x * cell, c.y * cell, cell, cell);
       continue;
     }
     if (da !== null) {
@@ -1356,17 +1400,19 @@ export function drawNightTerrain(
   cell: number,
   px = 1, // Т.119: px buffer'а на CSS px — штрих і межа туману тримають товщину в CSS px
   district?: RegionId, // п23.7 (ADR-0198): район бойовища — тайли й підлога району; без нього — як до п23.7
-  dark = false // п26.5 (ADR-0217): «Нетрі» — туман темніший (DARK_FOG)
+  dark = false, // п26.5 (ADR-0217): «Нетрі» — туман темніший (DARK_FOG)
+  base = false // п27.7 (ADR-0226): штурм бази — підлога коридорів, ґрати шахти, підлога кімнат, скеля і стіни з атласа бази
 ): void {
   // фон на весь buffer (при трясці translate оголює край — колір збігається з CSS-тлом)
   ctx.fillStyle = NIGHT_BG;
   ctx.fillRect(0, 0, w, h);
   // мапа видимості для м'якого краю туману (сусідство за 4 напрямками)
   const vis = visibleKeys(cells);
+  const art = baseArt(base, cells);
   if (metroBgImg !== null && metroTilesImg !== null) {
     // цілісна картина підлоги: cover на весь buffer, центр — у центрі канви
     // (квадратний ассет у квадратну канву 960×960 — рівномірний масштаб)
-    const floor = (district !== undefined ? districtFloorImg[district] : undefined) ?? metroBgImg;
+    const floor = art?.floor ?? (district !== undefined ? districtFloorImg[district] : undefined) ?? metroBgImg;
     const { w: iw, h: ih } = imgSize(floor);
     const scale = Math.max(w / iw, h / ih);
     const dw = iw * scale;
@@ -1375,17 +1421,27 @@ export function drawNightTerrain(
     ctx.drawImage(floor, Math.round((w - dw) / 2), Math.round((h - dh) / 2), Math.round(dw), Math.round(dh));
     // об'єкти поверх підлоги: піксель-арт атлас — nearest-neighbor, 1:1
     ctx.imageSmoothingEnabled = false;
+    // п27.7: штурм бази — шахта й кімнати своїми тайлами поверх підлоги коридорів
+    if (art !== null)
+      for (const c of cells) {
+        if (c.blocked) continue;
+        const k = art.kind(c.x, c.y);
+        if (k !== 'shaft' && k !== 'room') continue;
+        ctx.drawImage(art.tiles, BASE_TILE_COL[k] * METRO_TILE, 0, METRO_TILE, METRO_TILE, c.x * cell, c.y * cell, cell, cell);
+      }
     // стіни — на blocked-клітинках (за мапою рельєфу); Т.146 (ADR-0127): сусідні стіни — одна
     // маса з чвертей того самого тайла (wallQuads), одиночна — тайл цілком, як раніше
     const walls = new Set(cells.filter((c) => c.blocked).map((c) => c.x + ',' + c.y));
     const isWall = (x: number, y: number): boolean => walls.has(x + ',' + y);
     // п23.7 (ADR-0198): у бою району — стіна району (кол. 0 його ряду), стик чвертями — той самий
     const da = districtAtlas(district);
-    const wallImg = da?.img ?? metroTilesImg;
-    const wx = METRO_WALL_COL * METRO_TILE;
-    const wy = da?.sy ?? 0;
+    const wallImg = art?.tiles ?? da?.img ?? metroTilesImg;
+    const wy = art !== null ? 0 : (da?.sy ?? 0);
     for (const c of cells) {
       if (!c.blocked) continue;
+      // п27.7: у штурмі — скеля чи стіна приміщення (baseCellKind); стик чвертями — у межах свого тайла
+      const k = art?.kind(c.x, c.y);
+      const wx = (k === 'rock' || k === 'wall' ? BASE_TILE_COL[k] : METRO_WALL_COL) * METRO_TILE;
       const quads = wallQuads(isWall, c.x, c.y, METRO_TILE);
       if (quads === null) {
         ctx.drawImage(wallImg, wx, wy, METRO_TILE, METRO_TILE, c.x * cell, c.y * cell, cell, cell);
@@ -1397,6 +1453,7 @@ export function drawNightTerrain(
     }
     // декори — рідкий детермінований розклад на відкритих (без RNG); п20.2: не під ящиком
     for (const c of cells) {
+      if (art !== null) break; // п27.7: у штурмі бази декору метро (уламки авто, голограми) немає
       if (c.blocked || c.low === true || c.water === true || c.feature !== undefined) continue; // п26.5: не під особливістю
       const dcol = decorCol(c.x, c.y);
       if (dcol === null) continue;
@@ -1404,7 +1461,7 @@ export function drawNightTerrain(
     }
     drawFeatures(ctx, cells, cell, district); // п26.5: балкони й ліхтарі — під бійцями й туманом
     drawWater(ctx, cells, cell, false, district);
-    drawLowCrates(ctx, cells, cell, false, district);
+    drawLowCrates(ctx, cells, cell, false, district, art);
     // Т.44: знебарвлення клітинок туману — до приглушення; режим накладання
     // повертає restore
     ctx.save();

@@ -1,0 +1,11 @@
+{
+ "tiles": [
+  {"name": "rock", "srcWH": [217, 224], "bbox": [0, 0, 48, 48], "opaque": 1.0, "greenMax": 0},
+  {"name": "wall", "srcWH": [215, 223], "bbox": [0, 0, 48, 48], "opaque": 1.0, "greenMax": 0},
+  {"name": "shaft", "srcWH": [214, 222], "bbox": [0, 0, 48, 48], "opaque": 1.0, "greenMax": 0},
+  {"name": "room", "srcWH": [214, 222], "bbox": [0, 0, 48, 48], "opaque": 1.0, "greenMax": -2},
+  {"name": "crates", "srcWH": [148, 196], "bbox": [3, 4, 44, 46], "opaque": 0.556, "greenMax": 0, "plateRemoved": 0.341},
+  {"name": "console", "srcWH": [148, 174], "bbox": [3, 9, 45, 46], "opaque": 0.501, "greenMax": 0, "plateRemoved": 0.513}
+ ],
+ "floor": {"srcMedian": 49.0, "scale": 0.857, "tint": [0.757, 1.0, 1.18], "bytes": 51558}
+}

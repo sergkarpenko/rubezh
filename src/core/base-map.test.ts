@@ -17,6 +17,7 @@ import {
   ROOM_W,
   SHAFT_W,
   baseAssaultMap,
+  baseCellKind,
   corridorY,
   roomDoor,
   roomOrigin,
@@ -190,5 +191,63 @@ describe('п25.5: низькі перешкоди і зв’язність', () 
     const before = JSON.stringify(plan);
     baseAssaultMap(plan, 1);
     expect(JSON.stringify(plan)).toBe(before);
+  });
+});
+
+describe('п27.7 (ADR-0226): baseCellKind — вид клітинки мапи штурму для тайлів', () => {
+  it('шахта, коридор, двері, кімната; стіна — біля кімнати чи дверей, решта закритого — скеля', () => {
+    const plan = createBasePlan(); // «Лабораторія» (місце 0) і «Кузня» (1) — перший поверх
+    const { map } = baseAssaultMap(plan, 7);
+    const open = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < map.width && y < map.height && !map.blocked.has(x + ',' + y);
+    const kind = (x: number, y: number): string => baseCellKind(open, x, y);
+    expect([kind(1, 0), kind(1, 10), kind(1, 15)]).toEqual(['shaft', 'shaft', 'shaft']); // шахта на всю глибину
+    expect([kind(10, 0), kind(19, 1), kind(10, 15)]).toEqual(['corridor', 'corridor', 'corridor']);
+    const door = roomDoor(0);
+    expect(kind(door.x, door.y)).toBe('corridor'); // двері — підлога коридорів
+    const o = roomOrigin(1);
+    expect([kind(o.x, o.y), kind(o.x + 2, o.y + 2)]).toEqual(['room', 'room']);
+    expect([kind(o.x - 1, o.y), kind(o.x, o.y - 1), kind(o.x + 1, o.y + 3)]).toEqual(['wall', 'wall', 'wall']); // стіни кімнати
+    const empty = roomOrigin(3); // місце 4 першого поверху не збудоване — скеля, і її межа з коридором — теж
+    expect([kind(empty.x + 1, empty.y + 1), kind(empty.x + 1, empty.y - 1)]).toEqual(['rock', 'rock']);
+    expect(kind(SHAFT_W, 17)).toBe('rock'); // під коридором найглибшого поверху без кімнат
+    expect(kind(1, 17)).toBe('rock'); // шахта закінчується на найглибшому поверсі
+    // аудит PR #596: стовпець x = SHAFT_W між шахтою й кімнатою колонки 0 — стіна, коли місце збудоване, інакше скеля
+    plan.places[8] = { kind: 'post', level: 1 };
+    const deep = baseAssaultMap(plan, 7).map;
+    const openD = (x: number, y: number): boolean =>
+      x >= 0 && y >= 0 && x < deep.width && y < deep.height && !deep.blocked.has(x + ',' + y);
+    const r8 = roomOrigin(8);
+    expect([baseCellKind(openD, SHAFT_W, r8.y), baseCellKind(openD, SHAFT_W, r8.y + 2)]).toEqual(['wall', 'wall']);
+    expect(baseCellKind(openD, 1, r8.y)).toBe('rock'); // низ шахти поруч із кімнатою — скеля (не торкається кімнати)
+    expect(kind(SHAFT_W, roomOrigin(4).y)).toBe('rock'); // місце 5 (колонка 0 другого поверху) не збудоване
+  });
+
+  it('500 випадкових планів: кімната ⇔ 3 × 3 збудованого місця, шахта ⇔ x < SHAFT_W, стіна ⇔ закрита біля кімнати чи дверей', () => {
+    const rng = mulberry32(276);
+    for (let n = 0; n < 500; n++) {
+      const plan = createBasePlan();
+      for (let p = 2; p < BASE_PLACES; p++)
+        if (rng() < 0.5) plan.places[p] = { kind: BUILD_KINDS[Math.floor(rng() * BUILD_KINDS.length)], level: 1 };
+      const { map } = baseAssaultMap(plan, n);
+      const open = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < map.width && y < map.height && !map.blocked.has(x + ',' + y);
+      const room = new Set<string>();
+      const near = new Set<string>(); // кімнати й двері — їхні 8 сусідів
+      plan.places.forEach((r, p) => {
+        if (r === null) return;
+        const o = roomOrigin(p);
+        const d = roomDoor(p);
+        for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 3; dx++) room.add(o.x + dx + ',' + (o.y + dy));
+        for (const c of [...[0, 1, 2].flatMap((dy) => [0, 1, 2].map((dx) => ({ x: o.x + dx, y: o.y + dy }))), d])
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) near.add(c.x + dx + ',' + (c.y + dy));
+      });
+      for (let y = 0; y < map.height; y++)
+        for (let x = 0; x < map.width; x++) {
+          const k = baseCellKind(open, x, y);
+          const key = x + ',' + y;
+          expect(k === 'room', key).toBe(room.has(key));
+          if (open(x, y)) expect(k === 'shaft', key).toBe(x < SHAFT_W);
+          else expect(k, key).toBe(near.has(key) ? 'wall' : 'rock');
+        }
+    }
   });
 });

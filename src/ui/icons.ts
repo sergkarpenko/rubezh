@@ -82,20 +82,27 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 
 // Елемент іконки: клас задає розмір і місце (CSS), aria-hidden — підпис кнопки
 // читає екранний диктор, іконка — прикраса.
+// Атрибути svg іконки — спільні для createIcon і iconSvgHtml (аудит PR #596: перелік не розходиться).
+const ICON_ATTRS: readonly (readonly [string, string])[] = [
+  ['viewBox', '0 0 24 24'],
+  ['fill', 'none'],
+  ['stroke-width', String(LINE)],
+  ['stroke-linecap', 'round'],
+  ['stroke-linejoin', 'round'],
+  ['aria-hidden', 'true'],
+];
+
 export function createIcon(name: IconName, cls: string): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
-  for (const [k, v] of [
-    ['class', cls],
-    ['viewBox', '0 0 24 24'],
-    ['fill', 'none'],
-    ['stroke-width', String(LINE)],
-    ['stroke-linecap', 'round'],
-    ['stroke-linejoin', 'round'],
-    ['aria-hidden', 'true'],
-  ] as const)
-    svg.setAttribute(k, v);
+  svg.setAttribute('class', cls);
+  for (const [k, v] of ICON_ATTRS) svg.setAttribute(k, v);
   svg.innerHTML = ICONS[name];
   return svg;
+}
+
+// п27.7 (ADR-0226, 245 (г)): та сама іконка рядком HTML — для кнопок, які рендер складає рядком (картка «Лабораторії»).
+export function iconSvgHtml(name: IconName, cls: string): string {
+  return '<svg class="' + cls + '"' + ICON_ATTRS.map(([k, v]) => ' ' + k + '="' + v + '"').join('') + '>' + ICONS[name] + '</svg>';
 }
 
 // Т.128: кнопка з іконкою перед підписом — svg і текстовий вузол створюються один раз, далі міняється

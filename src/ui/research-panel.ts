@@ -37,6 +37,7 @@ import { MECHANIC_TICKS_CUT, alchemyLevel } from '../core/base';
 import { sciencePrice } from '../core/campaign';
 import type { Party } from '../core/save';
 import { plainProjectEffect } from './effects';
+import { iconSvgHtml } from './icons';
 import { trophyListText } from './workshop-panel';
 import { daysText, plural } from './text';
 import { portraitHtml } from './portrait';
@@ -197,6 +198,7 @@ function staffHtml(party: Party, st: LabCardState, busy: boolean): string {
       ' title="' +
       esc(SPEC_NAMES[spec] + ': ' + SPEC_HINT[spec]) +
       '">' +
+      iconSvgHtml('tech', 'btn-icon') + // п27.7 (ADR-0226, 245 (г)): іконка ADR-0117, підпис — дрібніший (index.html)
       SPEC_NAMES[spec] +
       '</button>';
   }

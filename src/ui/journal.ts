@@ -577,14 +577,14 @@ export function workshopEventText(e: WorkshopEvent): { text: string; cls: string
       return { text: '⚑ Кузня: перехоплювач ' + e.fighter + ' виготовлено → ангар «' + REGION_NAMES[e.region] + '» ✓', cls: 'win' };
     case 'store_lost':
       return null; // п18.4: утрату складу називає рядок штурму (geoEventText, assault_lost)
-    // п22.5 (ADR-0187): казан алхіміка
+    // п22.5 (ADR-0187): казан алхіміка; п27.7 (ADR-0226, 247 (а)): рядок — «Алхімічна», як приміщення бази
     case 'brew':
       return {
-        text: '⚑ Казан: вариться «' + itemName(e.id) + '»' + (e.count > 1 ? ' ×' + e.count : '') + ' — ' + ticksText(e.ticks),
+        text: '⚑ Алхімічна: вариться «' + itemName(e.id) + '»' + (e.count > 1 ? ' ×' + e.count : '') + ' — ' + ticksText(e.ticks),
         cls: '',
       };
     case 'brewed':
-      return { text: '⚑ Казан: зварено «' + itemName(e.id) + '»' + (e.count > 1 ? ' ×' + e.count : '') + ' → склад ✓', cls: 'win' };
+      return { text: '⚑ Алхімічна: зварено «' + itemName(e.id) + '»' + (e.count > 1 ? ' ×' + e.count : '') + ' → склад ✓', cls: 'win' };
   }
 }
 
