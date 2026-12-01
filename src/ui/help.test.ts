@@ -33,6 +33,7 @@ import { SEAL_RETRY_MINUTES, SEAL_RETURN_TRUST } from '../core/second-goal';
 import { HEART_ENEMIES } from '../core/assault';
 import { THREAT_BATTLE_LOST, THREAT_PER_DAY } from '../core/campaign';
 import { STORY_SPEAKERS } from './story-texts';
+import { CHAMPION_CHANCE, CHAMPION_THREAT } from '../core/broods';
 import { GEO_TABS_QUERY } from './geo-tabs';
 import { createHelp, isFirstVisit, type Help } from './help';
 
@@ -342,9 +343,11 @@ describe('п27.8: вкладка «Сюжет»', () => {
     expect(t).toContain('перша перемога — +100 кр. або −3 загрози');
     expect(t).toContain('«Пеленг брами» і загроза ' + STORY_THREATS[1] + ' — −100 кр. і −3 загрози або +100 і +3');
     expect(t).toContain('перший інцидент — −100 кр. і +10 довіри його району або +100 і −10');
-    // вибір — рівно на чотирьох картках (група інцидентів — одна картка з вибором за партію)
+    // вибір — рівно на чотирьох картках (група інцидентів — одна картка з вибором за партію); аудит PR #597: які саме
+    // картки — явно, бо текст вкладки бере «загрозу 40» з STORY_THREATS[1], а ядро — літералом
     const groups = new Set(STORY_CARDS.filter((c) => c.choice).map((c) => c.choiceGroup ?? c.id));
-    expect(groups.size).toBe(4);
+    expect([...groups]).toEqual(['first-win', 'gate-bearing', 'threat-' + STORY_THREATS[1], 'incident']);
+    expect(t).toContain('закриває її «Далі» чи вибір');
     help.close();
   });
 
@@ -358,6 +361,13 @@ describe('п27.8: вкладка «Сюжет»', () => {
     expect(t).toContain('поразка чи евакуація — +' + THREAT_BATTLE_LOST + ' загрози і повтор через добу');
     expect(t).toContain('Серце Розриву — після всіх печатей: бій за правилами Брами, ' + HEART_ENEMIES + ' ворогів (+1 з 5-м бійцем)');
     expect(t).toContain('+' + THREAT_PER_DAY + ' за добу');
+  });
+
+  it('аудит PR #597: літерали README про сюжет і другу мету — числа ядра (README будується не з констант)', () => {
+    expect(STORY_THREATS).toEqual([20, 40, 60, 75, 90]);
+    expect([SEAL_RETURN_TRUST, HEART_ENEMIES, THREAT_BATTLE_LOST, THREAT_PER_DAY]).toEqual([25, 7, 10, 2]);
+    expect([CHAMPION_THREAT, CHAMPION_CHANCE]).toEqual([40, 0.5]);
+    expect(STORY_CARDS.length).toBe(39); // README: «39 сюжетних карток (32 у першій меті і сім у другій)»
   });
 
   it('звук і погода: музика, тумблери, погода за районом і без неї на штурмі', () => {

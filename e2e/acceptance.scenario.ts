@@ -716,6 +716,14 @@ test('сценарій приймання ADR-0030: партія → місія 
       win: window.innerHeight,
     }));
     expect(helpBattle.h, 'вкладка «Бій» вища за вікно на 1366×768').toBeLessThanOrEqual(helpBattle.win - 32);
+    // п27.8 (ADR-0227, аудит PR #597): вкладка «Сюжет» — і на 1366 × 768
+    await page.locator('#btn-help-tab-story').click();
+    await expect(page.locator('#help-story')).toContainText('Серце Розриву');
+    const helpStoryWide = await page.evaluate(() => ({
+      h: Math.round(document.querySelector<HTMLElement>('#help-screen .help-box')!.getBoundingClientRect().height),
+      win: window.innerHeight,
+    }));
+    expect(helpStoryWide.h, 'вкладка «Сюжет» вища за вікно на 1366×768').toBeLessThanOrEqual(helpStoryWide.win - 32);
     await page.locator('#btn-help-close').click();
     // та сама перевірка довідки на 1024 × 768
     await page.setViewportSize({ width: 1024, height: 768 });
