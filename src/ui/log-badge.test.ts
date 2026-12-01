@@ -61,7 +61,7 @@ describe('Т.268: значок журналу на дотику (ADR-0219)', () 
     expect(badgeText(100)).toBe('99+');
   });
 
-  it('на дотику: клас log-badged, «Місто · База» у заголовку перед значком, лічильник нових записів', () => {
+  it('на дотику: клас log-badged, «Місто · База» у заголовку після значка, лічильник нових записів', () => {
     const { st, badge } = setup();
     expect(document.body.classList.contains('log-badged')).toBe(true);
     expect(badge.on()).toBe(true);
