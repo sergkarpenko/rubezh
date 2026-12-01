@@ -33,7 +33,7 @@ import { createJournal, type LogFilter } from './ui/journal';
 import { createLogBadge, type LogBadge } from './ui/log-badge';
 // П11.7 (ADR-0059): звуковий шар — WebAudio синтезом кодом, модуль src/ui/audio.ts.
 import { createSound } from './ui/audio';
-import { createMusic } from './ui/music';
+import { createMusic, musicScene } from './ui/music';
 // П14.8 (ADR-0073): ambient-шар — модуль src/ui/ambient.ts.
 import { createAmbient } from './ui/ambient';
 // пR.2 (ADR-0037): панелі стану і топбара — модуль src/ui/panels.ts; масштаб сітки — src/ui/grid.ts.
@@ -203,10 +203,7 @@ const sound = createSound();
 // Сцену читає лише замиканням (на межі такту), стан гри не чіпає (ADR-0003)
 const music = createMusic({
   context: () => sound.context(),
-  scene: () => {
-    if (party === null || !el('start-screen').classList.contains('hidden')) return 'start';
-    return ui.mission !== null ? 'battle' : 'geo';
-  },
+  scene: () => musicScene(!el('start-screen').classList.contains('hidden'), party !== null, ui.mission !== null),
   audible: () => sound.enabled() && typeof document !== 'undefined' && document.visibilityState === 'visible',
   every: (cb, ms) => setInterval(cb, ms),
   cancel: (h) => clearInterval(h as ReturnType<typeof setInterval>),

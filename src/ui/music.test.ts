@@ -2,7 +2,18 @@
 // (перший жест, тумблер «Музика», пауза, зміна сцени на межі такту, відставання без лавини нот), детермінізм.
 import { describe, expect, it, vi, type Mock } from 'vitest';
 import { createSound } from './audio';
-import { createMusic, makeBus, midiFreq, MUSIC_GAIN, playStep, THEMES, type MusicContext, type MusicScene, type MusicStore } from './music';
+import {
+  createMusic,
+  makeBus,
+  midiFreq,
+  MUSIC_GAIN,
+  musicScene,
+  playStep,
+  THEMES,
+  type MusicContext,
+  type MusicScene,
+  type MusicStore,
+} from './music';
 
 interface Rec {
   osc: { type: string; f: number; start: number }[];
@@ -15,14 +26,20 @@ interface Rec {
 function mockCtx(opts: { filter?: boolean; state?: string } = {}): { ctx: MusicContext & { currentTime: number }; rec: Rec } {
   const rec: Rec = { osc: [], src: [], master: [], filters: [], resume: vi.fn<() => void>() };
   let gains = 0;
+  // value — кінцеве значення останньої зміни (наближення годинника контексту); cancel — запис {v: -1}
   const param = (r?: { v: number; t: number }[], on?: (v: number) => void) => ({
     value: 0,
     setValueAtTime(v: number, t: number) {
       r?.push({ v, t });
+      this.value = v;
       on?.(v);
     },
     exponentialRampToValueAtTime(v: number, t: number) {
       r?.push({ v, t });
+      this.value = v;
+    },
+    cancelScheduledValues(t: number) {
+      r?.push({ v: -1, t });
     },
   });
   const ctx = {
@@ -130,6 +147,13 @@ describe('теми (рішення власника п27.1 «А. Темний с
     expect(THEMES.start.drumsFrom).toBe(16);
     expect(THEMES.geo.drumsFrom).toBe(8);
   });
+  it('сцена за екраном (main.ts): стартовий екран чи без партії — старт, бій — бій, решта — геосцена', () => {
+    expect(musicScene(true, true, false)).toBe('start');
+    expect(musicScene(false, false, false)).toBe('start');
+    expect(musicScene(true, true, true)).toBe('start');
+    expect(musicScene(false, true, true)).toBe('battle');
+    expect(musicScene(false, true, false)).toBe('geo');
+  });
   it('MIDI → Гц; гучність музики — нижча за одиницю звуків', () => {
     expect(midiFreq(69)).toBe(440);
     expect(midiFreq(57)).toBeCloseTo(220, 6);
@@ -202,6 +226,7 @@ describe('планувальник (createMusic)', () => {
     expect(r.timers).toEqual([{ cb: expect.any(Function), ms: 60 }]);
     expect(r.rec.master).toEqual([
       { v: 0.0001, t: 0 },
+      { v: -1, t: 0 },
       { v: 0.0001, t: 0 },
       { v: MUSIC_GAIN, t: 0.4 },
     ]);
@@ -228,8 +253,18 @@ describe('планувальник (createMusic)', () => {
     };
     run(sd * 8);
     expect(r.music.playing()).toBe('start'); // посеред такту — та сама тема
+    const tri = r.rec.osc.length;
     run(sd * 16);
     expect(r.music.playing()).toBe('battle'); // перший крок наступного такту вже заплановано темою бою
+    // Тема бою — з першого такту: арпеджіо бою (з 3-го такту) — не раніше двох тактів бою від межі
+    const edge = 0.05 + 16 * sd;
+    const sdB = 60 / THEMES.battle.bpm / 4;
+    run(edge + 40 * sdB);
+    const arp = r.rec.osc.slice(tri).filter((o) => o.type === 'triangle' && o.f > 250 && o.start >= edge - 1e-9); // тон малого — 190 Гц
+    expect(arp.length).toBeGreaterThan(0);
+    expect(Math.min(...arp.map((o) => o.start))).toBeCloseTo(edge + 32 * sdB, 6);
+    const kick = r.rec.osc.slice(tri).filter((o) => o.type === 'sine');
+    expect(Math.min(...kick.map((o) => o.start))).toBeCloseTo(edge, 6); // бочка бою — на самій межі такту
   });
   it('звук вимкнено чи вкладку сховано — таймер знято, згасання; повернення — знову грає', () => {
     const r = rig();
@@ -239,7 +274,8 @@ describe('планувальник (createMusic)', () => {
     r.music.sync();
     expect(r.music.playing()).toBeNull();
     expect(r.cancel).toHaveBeenCalledWith(1);
-    expect(r.rec.master.slice(-2)).toEqual([
+    expect(r.rec.master.slice(-3)).toEqual([
+      { v: -1, t: 2 },
       { v: MUSIC_GAIN, t: 2 },
       { v: 0.0001, t: 2.2 },
     ]);
@@ -247,6 +283,26 @@ describe('планувальник (createMusic)', () => {
     r.music.sync();
     expect(r.music.playing()).toBe('start');
     expect(r.timers).toHaveLength(2);
+  });
+  it('пауза під час наростання старту: заплановане наростання скасовано — остання подія гучності — згасання', () => {
+    const r = rig();
+    r.music.gesture();
+    r.ctx.currentTime = 0.1;
+    r.music.toggle(); // «Музика: вимк» через 0,1 с після старту
+    const ev = r.rec.master;
+    const cut = ev.map((e) => e.v).lastIndexOf(-1);
+    // наростання до 0,4 с скасовано з 0,1 с; після скасування — лише згасання з поточної гучності
+    expect(ev.slice(cut)).toEqual([
+      { v: -1, t: 0.1 },
+      { v: MUSIC_GAIN, t: 0.1 },
+      { v: 0.0001, t: 0.1 + 0.2 },
+    ]);
+    expect(
+      ev
+        .slice(0, cut)
+        .filter((e) => e.t > 0.1)
+        .map((e) => e.v)
+    ).toEqual([MUSIC_GAIN]); // саме те, що скасовано
   });
   it('тумблер «Музика»: типово увімкнено; вимкнення — тиша і запис «0», увімкнення — грає і «1»', () => {
     const store = memStore();
@@ -284,9 +340,12 @@ describe('планувальник (createMusic)', () => {
     expect(m.rec.resume).toHaveBeenCalledTimes(1);
     r.music.gesture(); // наступний жест, поки грає, — знову будимо
     expect(m.rec.resume).toHaveBeenCalledTimes(2);
+    (m.ctx as { state: string }).state = 'interrupted'; // iOS після фону чи дзвінка
+    r.music.gesture();
+    expect(m.rec.resume).toHaveBeenCalledTimes(3);
     (m.ctx as { state: string }).state = 'running';
     r.music.gesture();
-    expect(m.rec.resume).toHaveBeenCalledTimes(2);
+    expect(m.rec.resume).toHaveBeenCalledTimes(3);
   });
   it('відставання годинника (пригальмована вкладка) — без лавини нот: планується лише вікно наперед', () => {
     const r = rig({ scene: 'battle' });

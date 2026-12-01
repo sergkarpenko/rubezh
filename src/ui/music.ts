@@ -16,6 +16,26 @@ export interface MusicFilter extends SoundNode {
   frequency: SoundParam;
   Q: SoundParam;
 }
+// Скасування запланованих змін гучності — необов'язкове (мок-контексти тестів його можуть не мати)
+export interface MusicParam extends SoundParam {
+  cancelScheduledValues?(t: number): void;
+}
+
+/** Плавна зміна гучності музики з поточного значення: заплановані раніше наростання чи згасання скасовано. */
+export function fadeTo(g: SoundGain, now: number, to: number, dur: number): void {
+  const p = g.gain as MusicParam;
+  const from = Math.max(0.0001, p.value);
+  p.cancelScheduledValues?.(now);
+  p.setValueAtTime(from, now);
+  p.exponentialRampToValueAtTime(to, now + dur);
+}
+
+/** Тема за тим, що на екрані (`main.ts`): стартовий екран чи партії немає — старт, бій — бій, решта — геосцена. */
+export function musicScene(startShown: boolean, hasParty: boolean, inBattle: boolean): MusicScene {
+  if (startShown || !hasParty) return 'start';
+  return inBattle ? 'battle' : 'geo';
+}
+
 export interface MusicContext extends SoundContext {
   createBiquadFilter?(): MusicFilter;
 }
@@ -98,7 +118,7 @@ export const THEMES: Record<MusicScene, MusicTheme> = {
   },
 };
 
-/** Гучність музики відносно звуків: найгучніший звук — 0,34 (`shot-snap`), пік музики — під нею. */
+/** Гучність музики: пік петлі в офлайн-рендері — 0,12–0,26 проти 0,75 у `shot-snap` (ADR-0224 п. 5). */
 export const MUSIC_GAIN = 0.5;
 const LOOKAHEAD = 0.3; // с — наскільки наперед плануються ноти
 const TICK_MS = 60; // період планувальника
@@ -278,9 +298,10 @@ export function createMusic(deps: MusicDeps): Music {
     }
   }
 
-  // Підвислий контекст (створено на клавіші, яку браузер не вважає жестом, — Escape) — будимо на кожному жесті
+  // Підвислий контекст (створено на клавіші, яку браузер не вважає жестом, — Escape; на iOS після фону чи дзвінка —
+  // 'interrupted') — будимо на кожному жесті
   function wake(c: MusicContext): void {
-    if (c.state !== 'suspended') return;
+    if (c.state === 'running' || c.state === 'closed') return;
     try {
       void Promise.resolve(c.resume()).catch(() => {});
     } catch {
@@ -295,8 +316,7 @@ export function createMusic(deps: MusicDeps): Music {
       bus = makeBus(c);
     }
     const now = c.currentTime;
-    bus!.master.gain.setValueAtTime(0.0001, now);
-    bus!.master.gain.exponentialRampToValueAtTime(MUSIC_GAIN, now + FADE);
+    fadeTo(bus!.master, now, MUSIC_GAIN, FADE); // з поточної гучності: незавершене згасання не дає стрибка
     theme = deps.scene();
     bar = 0;
     step = 0;
@@ -311,8 +331,8 @@ export function createMusic(deps: MusicDeps): Music {
     theme = null;
     if (ctx && bus) {
       const now = ctx.currentTime;
-      bus.master.gain.setValueAtTime(MUSIC_GAIN, now);
-      bus.master.gain.exponentialRampToValueAtTime(0.0001, now + FADE * 0.5); // заплановані ноти згасають
+      // заплановані ноти згасають; незавершене наростання старту скасовано — інакше воно повернуло б гучність
+      fadeTo(bus.master, now, 0.0001, FADE * 0.5);
     }
   }
 
