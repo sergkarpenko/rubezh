@@ -32,8 +32,9 @@ import { createHelp } from './ui/help';
 import { createJournal, type LogFilter } from './ui/journal';
 import { createLogBadge, type LogBadge } from './ui/log-badge';
 // П11.7 (ADR-0059): звуковий шар — WebAudio синтезом кодом, модуль src/ui/audio.ts.
-import { createSound } from './ui/audio';
+import { createSound, unitLookup } from './ui/audio';
 import { createMusic, musicScene } from './ui/music';
+import { battleDistrict, createDistrictSound } from './ui/district-sound';
 // П14.8 (ADR-0073): ambient-шар — модуль src/ui/ambient.ts.
 import { createAmbient } from './ui/ambient';
 // пR.2 (ADR-0037): панелі стану і топбара — модуль src/ui/panels.ts; масштаб сітки — src/ui/grid.ts.
@@ -208,6 +209,13 @@ const music = createMusic({
   every: (cb, ms) => setInterval(cb, ms),
   cancel: (h) => clearInterval(h as ReturnType<typeof setInterval>),
 });
+// п27.6 (ADR-0220 п. 16, ADR-0225): тихий фон району в бою на мапі району (штурм бази й Брама — без фону); тумблер —
+// рішення власника п27.6; звіряється з кожною перемальовкою (`renderAll`) і жестом
+const districtSound = createDistrictSound({
+  context: () => sound.context(),
+  district: () => battleDistrict(!el('start-screen').classList.contains('hidden'), ui.mission),
+  audible: () => sound.enabled() && typeof document !== 'undefined' && document.visibilityState === 'visible',
+});
 
 // П14.8 (ADR-0073): ambient-шар — обмежені «живі» ефекти відображення
 // (пульс стін бою, розгортка радара, мерехтіння вогнів міст, підсвічування
@@ -263,7 +271,9 @@ const journalUI = createJournal({
     if (hasRaf) geoAnim.push(...motion(interceptAnims(e as InterceptEvent)));
   },
   // П11.7 (ADR-0059): звуки подій бою і геосцени — через drain-контур журналу.
-  onBattleSound: (e) => sound.battleEvent(e),
+  // п27.6 (ADR-0225): звук пострілу — за стрільцем (тип ворога, турель, зброя)
+  onBattleSound: (e) => sound.battleEvent(e, unitLookup(ui.mission?.state.units)),
+  onResearchSound: (e) => sound.researchEvent(e),
   onGeoSound: (e) => sound.geoEvent(e),
   party: () => activeParty(), // П9.2: прапорці підказок журналу — у Party (сейв-сумісні)
   // Т.72: оперативник — юніт гравця (side === 'player') у бою місії, де є хоча б одна клітинка висадки (evacZone)
@@ -424,6 +434,7 @@ const tutorial = createTutorial({ hints: () => party?.hints ?? null, overlayOpen
 // (як під будь-яким вікном) і повертається після «Далі» — інакше час стояв би під карткою навчання (ADR-0222 п. 6)
 const story = createStoryCard({
   getParty: () => (partyOnScreen ? party : null),
+  onShow: () => sound.play('story'), // п27.6 (ADR-0225)
   // аудит PR #591: і під час повітряного бою (на геосцені — вікно погоні) картка чекає
   blocked: () => ui.mission !== null || overlayOpen() || (party !== null && inAirCombat(party)),
   dismiss: () => {
@@ -791,6 +802,7 @@ function startPendingAssault(p: Party): boolean {
 // показує каркас екранів (screens.ts), панелі лишаються у початковому стані.
 let shownBattle = false; // п24.2: фокусна зона попереднього renderAll — бій чи геосцена
 function renderAll(): void {
+  districtSound.sync(); // п27.6: бій почався чи скінчився — фон району за ним
   if (party === null) return;
   el('geo-panel').classList.toggle('hidden', ui.mission !== null);
   el('battle-panel').classList.toggle('hidden', ui.mission === null);
@@ -1263,8 +1275,12 @@ if (typeof document !== 'undefined') {
   document.addEventListener('click', (ev) => {
     if ((ev.target as HTMLElement | null)?.closest('button')) sound.play('click');
     music.gesture(); // п27.5: перший жест гравця — музика може грати (політика автозапуску)
+    districtSound.gesture(); // п27.6
   });
-  document.addEventListener('keydown', () => music.gesture());
+  document.addEventListener('keydown', () => {
+    music.gesture();
+    districtSound.gesture();
+  });
   // П14.8 (ADR-0073): гейт видимості — у фоні 0 перерисовок: планування
   // знімаємо самі (не сподіваємось на тротлинг rAF браузера); повернення
   // видимості поновлює цикл, якщо тумблер увімкнено.
@@ -1272,6 +1288,7 @@ if (typeof document !== 'undefined') {
     if (document.hidden) ambient.pause();
     else ambient.resume();
     music.sync(); // п27.5: прихована вкладка — музика згасає, повернення — тема з першого такту
+    districtSound.sync(); // п27.6: і фон району
   });
   // П12.3 (ADR-0065/0059): тумблер звуку мігрував з топбара у вікно
   // «Налаштування» (settings.ts) — єдине джерело стану залишається
@@ -1312,6 +1329,7 @@ if (typeof document !== 'undefined') {
       toggle: () => {
         const on = sound.toggle();
         music.sync();
+        districtSound.sync(); // п27.6
         return on;
       },
     },

@@ -378,7 +378,24 @@ export interface GeoPulseAnim extends CalmFlag {
   dur: number;
   start: number | null;
 }
-export type Anim = MoveAnim | TracerAnim | DeathAnim | OwFlashAnim | GeoPulseAnim | BoomAnim | DNumAnim | GeoScanAnim | GeoTrailAnim;
+export type Anim =
+  MoveAnim | TracerAnim | DeathAnim | OwFlashAnim | GeoPulseAnim | BoomAnim | DNumAnim | GeoScanAnim | GeoTrailAnim | RoleAnim;
+
+// п27.6 (ADR-0220 п. 15, ADR-0225; 168 (а)): дія ролі на полі — «Польова допомога» (хрест і кільця на цілі),
+// «Ривок» (риски швидкості довкола бійця), «Точний постріл» (приціл, що стискається на цілі перед пострілом).
+// За «менше руху» — нерухомий знак, що згасає (ADR-0125).
+export type RoleAct = 'aid' | 'dash' | 'precise';
+export interface RoleAnim extends CalmFlag {
+  kind: 'role';
+  act: RoleAct;
+  at: Vec2;
+  dur: number;
+  start: number | null;
+}
+export const ROLE_MS = 450;
+export function makeRoleAnim(act: RoleAct, at: Vec2): RoleAnim {
+  return { kind: 'role', act, at: { ...at }, dur: ROLE_MS, start: null };
+}
 
 // П14.4 (ADR-0072/0064): подієві ефекти 2.0 — вибух гранати і плаваючі
 // числа. Ефекти — суто відображення над фактичним станом (патерн П6.8):
@@ -891,7 +908,26 @@ export function animsFromEvents(
       continue;
     }
     if (e.type === 'field_aid') {
-      fx(anims.length, e.targetId, e.healed); // Т.218: «Польова допомога» без кадру — лише рахунок HP пачки
+      // п27.6 (168 (а)): «Польова допомога» — кадр ролі і «+N» на видимій цілі; рахунок HP — на «+N» (Т.218)
+      const t = byId.get(e.targetId);
+      if (t !== undefined && seen(t.pos)) anims.push(makeRoleAnim('aid', t.pos));
+      const hi = anims.length;
+      if (t !== undefined && e.healed > 0 && seen(t.pos)) anims.push(makeDNumAnim(t.pos, e.healed, true));
+      fx(hi, e.targetId, e.healed);
+      i++;
+      continue;
+    }
+    if (e.type === 'dash') {
+      // п27.6 (168 (а)): «Ривок» — риски швидкості довкола бійця (дія гравця — боєць видимий)
+      const u = byId.get(e.unitId);
+      if (u !== undefined) anims.push(makeRoleAnim('dash', posAt(u, i)));
+      i++;
+      continue;
+    }
+    if (e.type === 'precise_shot') {
+      // п27.6 (168 (а)): «Точний постріл» — приціл на цілі перед трасером наступної події shot
+      const t = byId.get(e.targetId);
+      if (t !== undefined && seen(t.pos)) anims.push(makeRoleAnim('precise', t.pos));
       i++;
       continue;
     }

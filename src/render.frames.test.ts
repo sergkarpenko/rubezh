@@ -37,6 +37,8 @@ import {
   makeTracerAnim,
   makeBoomAnim,
   calmAnim,
+  makeRoleAnim,
+  ROLE_MS,
 } from './core/render-core';
 import { makeUnit, type Unit } from './core/combat';
 
@@ -913,5 +915,47 @@ describe('Т.218: промінь на крутих кутах — з центр�
     const f = animCtx();
     drawAnimFrame(f.ctx, up, up.dur * 0.1, 48, 8, 480, 480, { side: 'player', flip: false, turret: true });
     expect(f.calls.find((c) => c.m === 'moveTo')?.args).not.toEqual([2 * 48 + 24, 5 * 48 + 24]);
+  });
+});
+
+// п27.6 (ADR-0225; 168 (а)): кадри дій ролей — хрест «Польової допомоги», риски «Ривка», приціл «Точного пострілу»
+describe('п27.6: кадр дії ролі', () => {
+  const at = (act: 'aid' | 'dash' | 'precise', t: number, calm = false): { calls: Call[]; sets: { p: string; v: unknown }[] } => {
+    const m = animCtx();
+    const a = makeRoleAnim(act, { x: 2, y: 3 });
+    a.start = 0;
+    drawAnimFrame(m.ctx, calm ? calmAnim(a) : a, t * (calm ? Math.round(ROLE_MS / 2) : ROLE_MS), 48, 8);
+    return m;
+  };
+  const arcR = (calls: Call[]): number[] => calls.filter((c) => c.m === 'arc').map((c) => (c.args as number[])[2]);
+  it('«Польова допомога»: хрест з двох прямокутників і два кільця, що розходяться; колір зцілення', () => {
+    const a = at('aid', 0.2);
+    const b = at('aid', 0.8);
+    expect(a.calls.filter((c) => c.m === 'fillRect')).toHaveLength(2);
+    expect(arcR(b.calls)[0]).toBeGreaterThan(arcR(a.calls)[0]);
+    expect(a.sets.some((s) => s.p === 'fillStyle' && s.v === '#7fe2a0')).toBe(true);
+  });
+  it('«Ривок»: шість рисок обабіч бійця і кільце; риски відлітають з часом', () => {
+    const a = at('dash', 0.1);
+    const b = at('dash', 0.9);
+    expect(a.calls.filter((c) => c.m === 'lineTo')).toHaveLength(6);
+    const firstX = (calls: Call[]): number => (calls.find((c) => c.m === 'moveTo')!.args as number[])[0];
+    expect(firstX(b.calls)).toBeLessThan(firstX(a.calls)); // ліва риска — далі від бійця
+  });
+  it('«Точний постріл»: приціл стискається на цілі (кільце і чотири риски)', () => {
+    const a = at('precise', 0);
+    const b = at('precise', 0.7);
+    expect(a.calls.filter((c) => c.m === 'lineTo')).toHaveLength(4);
+    expect(arcR(b.calls)[0]).toBeLessThan(arcR(a.calls)[0]);
+    expect(arcR(a.calls)[0]).toBeCloseTo(48 * 0.7, 9);
+  });
+  it('«менше руху»: нерухомий знак — той самий розмір на початку й наприкінці, лише згасання', () => {
+    for (const act of ['aid', 'dash', 'precise'] as const) {
+      const a = at(act, 0.1, true);
+      const b = at(act, 0.9, true);
+      expect(arcR(a.calls)).toEqual(arcR(b.calls));
+      const alpha = (m: { sets: { p: string; v: unknown }[] }): number => m.sets.find((s) => s.p === 'globalAlpha')!.v as number;
+      expect(alpha(b)).toBeLessThan(alpha(a));
+    }
   });
 });

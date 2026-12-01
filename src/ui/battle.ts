@@ -111,7 +111,7 @@ import {
   TURN_PLATE_MIN_MS,
   TURN_PLATE_SKIP,
 } from './battle-feedback';
-import type { AmbientBattleScene, AmbientUnitView } from './ambient';
+import { districtWeather, type AmbientBattleScene, type AmbientUnitView } from './ambient';
 
 // П15.2 (ADR-0075): третій результат бою «евакуйовано» — той самий виклик
 // finish; повний UI евакуації (тулбар/клавіша V/підсвітка/звук) — П15.4.
@@ -855,7 +855,9 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // стін, підсвічування HP-бейджів поранених) — суто відображення: клік-
     // математика, відображувані позиції і лог не зачіпаються; у кадрі тряски
     // малюється у тому ж зсуві, що й сцена (без розсинхрону шарів).
-    deps.ambient.paintBattle(ctx, { cell: BCELL, cw: cv.width, ch: cv.height, cells, units: ambUnits });
+    // п27.6 (ADR-0225): погода — за районом мапи бою (штурм бази й Брама без району — без погоди)
+    const weather = districtWeather(mission.briefing.region);
+    deps.ambient.paintBattle(ctx, { cell: BCELL, cw: cv.width, ch: cv.height, cells, units: ambUnits, weather });
 
     // П6.14: шанс попадання біля клітинки цілі — при наведенні (aimCell) або
     // першому тапі (tapCell у зведеному режимі — тап-тап, дзеркало руху П6.4).

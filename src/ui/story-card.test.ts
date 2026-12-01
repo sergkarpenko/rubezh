@@ -179,6 +179,13 @@ describe('п27.3: вікно сюжетної картки (DOM)', () => {
     expect(dismiss).toHaveBeenCalledTimes(1);
     expect(box().classList.contains('hidden')).toBe(true);
   });
+  it('п27.6 (ADR-0225): нова картка на екрані — onShow (звук) один раз; та сама картка при повторному sync — ні', () => {
+    const onShow = vi.fn();
+    const c = createStoryCard({ getParty: () => party, blocked: () => blocked, dismiss, choose, onShow }, { read: () => stored });
+    c.sync();
+    c.sync();
+    expect(onShow).toHaveBeenCalledTimes(1);
+  });
   it('варіант вибору кличе choose з номером', () => {
     withHead(party, 'first-win', { choice: true });
     const c = ctl();
