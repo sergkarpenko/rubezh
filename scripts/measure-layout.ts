@@ -10,6 +10,8 @@
 // (до Т.175: DejaVu стилем поверх сторінки) нічого не змінює — DejaVu тепер типово. Стани: стартовий екран, геосцена (сід 42,
 // вкладка «Вузол», зонд з кнопкою місії), розгорнутий журнал, бій. Число кнопок вкладок чи карток змінюється
 // навмисно лише тоді, коли крок їх міняє; решта різниці — розміри, які крок міняти не мав (ADR-0115).
+// Т.269 (кандидат 251 (а)): картки навчання (ADR-0204) вимкнено тумблером у localStorage до завантаження сторінки —
+// з п24.5 картка tut-geo накривала кнопки геосцени, і скрипт падав на кліку; виміри — без карток.
 import type { Page } from '@playwright/test';
 import { launchChrome, warnDj } from './launch-chrome';
 
@@ -50,6 +52,8 @@ const out: Record<string, Record<string, string[] | string>> = {};
 for (const [w, h] of sizes) {
   const touch = w < 900;
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: touch, hasTouch: touch, deviceScaleFactor: 2 });
+  // ключ — TUTORIAL_STORE_KEY у src/ui/tutorial.ts; 'off' — тумблер «Навчання» вимкнено (ADR-0204)
+  await ctx.addInitScript(() => localStorage.setItem('rubezh.settings.tutorial', 'off'));
   const p = await ctx.newPage();
   await p.goto(url);
   const hc = p.locator('#btn-help-close');
