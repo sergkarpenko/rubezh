@@ -1912,6 +1912,25 @@ describe('п27.7 (ADR-0226): тайли й підлога штурму бази 
     expect(draws(s.ops, metro)).toEqual([]); // декору метро (уламки, голограми) у штурмі немає
   });
 
+  it('стик стіни приміщення зі скелею — чверті кожна зі свого тайла атласа бази (ADR-0127)', () => {
+    ready();
+    // кімната (5,3); (4,2) торкається її навскіс — стіна приміщення; (4,1) над нею — скеля; дві стіни — стик чвертями
+    const walls: TerrainCell[] = [
+      { x: 5, y: 3, blocked: false, visible: true },
+      { x: 4, y: 2, blocked: true, visible: true },
+      { x: 4, y: 1, blocked: true, visible: true },
+    ];
+    const s = seqCtx();
+    drawNightTerrain(s.ctx, 48 * 8, 48 * 5, walls, 48, 1, undefined, false, true);
+    const quads = draws(s.ops, tiles).filter((q) => (q[7] as number) === 24); // чверті — 24 × 24 на клітинці 48
+    expect(quads).toHaveLength(8);
+    const at = (y: number): number[] =>
+      quads.filter((q) => Math.floor((q[6] as number) / 48) === y).map((q) => Math.floor((q[1] as number) / 48));
+    expect(new Set(at(2))).toEqual(new Set([BASE_TILE_COL.wall])); // (4,2) торкається кімнати (5,3) — стіна приміщення
+    expect(new Set(at(1))).toEqual(new Set([BASE_TILE_COL.rock])); // (4,1) — скеля
+    for (const q of quads) expect(q[2]).toBeLessThan(48); // ряд атласа бази — один
+  });
+
   it('не штурм або ассети бази не завантажені — кадр як до п27.7', () => {
     ready();
     const a = seqCtx();

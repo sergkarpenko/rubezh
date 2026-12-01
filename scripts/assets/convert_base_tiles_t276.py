@@ -48,7 +48,10 @@ def unplate(fig):
     """Знімає плиту під обладнанням; повертає (фігура, частка знятого)."""
     a = fig[..., 3] > 128
     h, w = a.shape
-    top = int(np.argmax(a.mean(axis=1) > 0.95))  # верхній край плити — перший майже повний ряд
+    full = a.mean(axis=1) > 0.95
+    if not full.any():  # аудит PR #596: без плити заливка від країв стерла б однотонний об'єкт
+        raise SystemExit('обладнання без плити (немає майже повного ряду) — конвертер розрахований на плиту Gemini')
+    top = int(np.argmax(full))  # верхній край плити — перший майже повний ряд
     rgb = fig[..., :3].astype(int)
     seen = np.zeros((h, w), bool)
     q = deque()
@@ -73,6 +76,8 @@ def unplate(fig):
         sizes = ndimage.sum(np.ones_like(lab), lab, range(1, n + 1))
         out[(lab != 1 + int(np.argmax(sizes))) & (lab > 0), 3] = 0
     out[out[..., 3] <= 128, 3] = 0
+    if not (out[..., 3] > 0).any() or seen.mean() > 0.8:
+        raise SystemExit(f'плиту знято разом з об\'єктом (знято {seen.mean():.2f} фігури)')
     ys = np.where((out[..., 3] > 0).any(axis=1))[0]
     xs = np.where((out[..., 3] > 0).any(axis=0))[0]
     removed = float(seen.mean())

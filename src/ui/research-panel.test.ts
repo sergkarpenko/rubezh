@@ -190,7 +190,7 @@ describe('п25.4: штат бюстами і найм', () => {
     for (const id of ['btn-hire-scientist', 'btn-hire-alchemist', 'btn-hire-mechanic']) {
       const svg = b(id).querySelector('svg.btn-icon')!;
       expect(svg.getAttribute('aria-hidden')).toBe('true');
-      expect(svg.innerHTML).toBe(createIcon('tech', 'btn-icon').innerHTML);
+      expect(svg.outerHTML).toBe(createIcon('tech', 'btn-icon').outerHTML); // і атрибути, не лише вміст
     }
     b('btn-hire-alchemist').click();
     expect(party.research.scientists.map((s) => s.spec)).toEqual(['alchemist']);

@@ -3199,6 +3199,11 @@ for (const win of [
           await expect(page.locator('#bv-card .rc-run')).toHaveCount(4);
           const bar = (await page.locator('#bv-card .rc-run .sci-bar i').first().boundingBox())!; // заливка, а не рамка
           expect(bar.height, 'смуга протоколу в роботі не малюється').toBeGreaterThanOrEqual(3);
+          // аудит PR #596: щільна картка низького вікна не додає бюстам штату відступів (рамка вибраного — коло, не еліпс)
+          const pads = await page
+            .locator('#bv-card .rc-bust')
+            .evaluateAll((bs) => bs.map((x) => getComputedStyle(x).paddingTop + ' ' + getComputedStyle(x).paddingBottom));
+          for (const p of pads) expect(p, 'відступи бюста штату').toBe('0px 0px');
           // п27.7 (ADR-0226, 245 (г)): кнопки найму з іконкою ADR-0117 — в один ряд
           const tops = await page
             .locator('#bv-card .rc-hire button')
@@ -3226,11 +3231,13 @@ for (const win of [
 
 // п27.7 (ADR-0226, 246 (в)): смуга загону штурму з дев'ятьма картками — 5 бійців (протоколи «Тактична мережа I / II») і 4 турелі
 // («Ключ брами» і два пости) — у сейві сценарію «Штурм бази», правленому між «Зберегти» і «Завантажити». Телефон у портреті:
-// два ряди (на `main` — три з обрізаними позивними), позивні не обрізано; в альбомі — стовпчик карток у межах вікна; ціль
+// два ряди (на `main` — три з обрізаними позивними), позивні не обрізано; в альбомі — бійці по двоє, турелі в прогалинах,
+// чотири ряди у межах вікна (на `main` — дев'ять, за вікном); ціль
 // дотику картки — не менша за 44 px (ADR-0201).
 for (const win of [
   { width: 440, height: 956, rows: 2 },
-  { width: 956, height: 440, rows: 6 },
+  { width: 956, height: 440, rows: 4 },
+  { width: 844, height: 390, rows: 4 }, // аудит PR #596: бійці на весь ряд — шість рядів, нижче вікна на 16 px
 ]) {
   test.describe(`п27.7: смуга штурму з 9 картками — ${win.width} × ${win.height}`, () => {
     test.use({ hasTouch: true, isMobile: true, viewport: { width: win.width, height: win.height } });

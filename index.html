@@ -2791,33 +2791,6 @@
         #bsquad .pt {
           zoom: 0.75;
         }
-        /* п27.7 (ADR-0226, 246 (в)): у штурмі — сітка стовпців від 44 px (ціль дотику): картка бійця — 2 стовпці, турель — 1,
-           компактна (аватар над смугою HP; назва — у підказці й aria-label), турелі заповнюють прогалини рядів (dense):
-           5 бійців і 4 турелі на 440 × 956 — два ряди замість трьох з обрізаними позивними */
-        #bsquad:has(.sq-turret) {
-          display: grid;
-          grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
-          grid-auto-flow: row dense;
-        }
-        #bsquad:has(.sq-turret) .sq-card {
-          grid-column: span 2;
-          min-width: 0;
-        }
-        #bsquad .sq-card.sq-turret {
-          grid-column: span 1;
-          flex-direction: column;
-          justify-content: center;
-          gap: 3px;
-          padding: 4px 3px;
-        }
-        #bsquad .sq-turret .sq-head,
-        #bsquad .sq-turret .sq-ap {
-          display: none;
-        }
-        #bsquad .sq-turret .sq-body {
-          flex: none;
-          width: 100%;
-        }
         body:has(#layout.in-battle) header#topbar {
           position: static;
         }
@@ -2849,33 +2822,6 @@
         /* п21.4 (ADR-0178): на вузькій картці телефона бюст — 24 px, як шолом (32 px обрізав позивний на 320 px) */
         #bsquad .pt {
           zoom: 0.75;
-        }
-        /* п27.7 (ADR-0226, 246 (в)): у штурмі — сітка стовпців від 44 px (ціль дотику): картка бійця — 2 стовпці, турель — 1,
-           компактна (аватар над смугою HP; назва — у підказці й aria-label), турелі заповнюють прогалини рядів (dense):
-           5 бійців і 4 турелі на 440 × 956 — два ряди замість трьох з обрізаними позивними */
-        #bsquad:has(.sq-turret) {
-          display: grid;
-          grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
-          grid-auto-flow: row dense;
-        }
-        #bsquad:has(.sq-turret) .sq-card {
-          grid-column: span 2;
-          min-width: 0;
-        }
-        #bsquad .sq-card.sq-turret {
-          grid-column: span 1;
-          flex-direction: column;
-          justify-content: center;
-          gap: 3px;
-          padding: 4px 3px;
-        }
-        #bsquad .sq-turret .sq-head,
-        #bsquad .sq-turret .sq-ap {
-          display: none;
-        }
-        #bsquad .sq-turret .sq-body {
-          flex: none;
-          width: 100%;
         }
         body:has(#layout.in-battle) header#topbar {
           position: static;
@@ -3035,6 +2981,35 @@
           display: inline-block;
         }
       }
+      /* п27.7 (ADR-0226, 246 (в)): смуга штурму на вузькому вікні й низькому альбомі — сітка стовпців від 44 px (ціль дотику):
+         картка бійця — 2 стовпці, турель — 1, компактна (аватар над смугою HP; назва — у підказці й aria-label), турелі
+         заповнюють прогалини рядів (dense): 5 бійців і 4 турелі на 440 × 956 — два ряди замість трьох з обрізаними позивними */
+      @media (max-width: 599px), (max-height: 480px) and (orientation: landscape) {
+        #bsquad:has(.sq-turret) {
+          display: grid;
+          grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+          grid-auto-flow: row dense;
+        }
+        #bsquad:has(.sq-turret) .sq-card {
+          grid-column: span 2;
+          min-width: 0;
+        }
+        #bsquad .sq-card.sq-turret {
+          grid-column: span 1;
+          flex-direction: column;
+          justify-content: center;
+          gap: 3px;
+          padding: 4px 3px;
+        }
+        #bsquad .sq-turret .sq-head,
+        #bsquad .sq-turret .sq-ap {
+          display: none;
+        }
+        #bsquad .sq-turret .sq-body {
+          flex: none;
+          width: 100%;
+        }
+      }
       /* п24.2 (ADR-0201; рішення власника «Б. Поле на всю висоту»): бій в альбомі телефона (до 480 px заввишки,
          від 700 px завширшки, ширина не менша за дві висоти — 844 × 390, 956 × 440) — поле ліворуч на всю висоту вікна, плитки дій двома
          стовпчиками поруч, праворуч — шапка бою, картки загону стовпчиком і підказка; заголовка «Тактичний бій»
@@ -3090,14 +3065,12 @@
         #layout.in-battle #bsquad .sq-card {
           flex: none;
         }
-        /* п27.7 (ADR-0226, 246 (в)): турелі штурму — компактні картки рядком під бійцями (сітка з чотирьох стовпців):
-           5 бійців і 4 турелі — шість рядів замість дев'яти, стовпчик не виходить за висоту вікна */
+        /* п27.7 (ADR-0226, 246 (в)): у штурмі — сітка з чотирьох стовпців не вужчих за 44 px: бійці по двоє в ряд, турелі
+           заповнюють прогалини (dense) — 5 бійців і 4 турелі в чотири ряди замість дев'яти, стовпчик у межах висоти
+           956 × 440 і 844 × 390 (аудит PR #596: бійці на весь ряд — шість рядів, на 844 × 390 нижче вікна на 16 px) */
         #layout.in-battle #bsquad:has(.sq-turret) {
           display: grid;
-          grid-template-columns: repeat(4, minmax(0, 1fr));
-        }
-        #layout.in-battle #bsquad:has(.sq-turret) .sq-card:not(.sq-turret) {
-          grid-column: 1 / -1;
+          grid-template-columns: repeat(4, minmax(44px, 1fr));
         }
         /* результат бою — над картками: «Повернутись на геосцену» видно і з загоном 5 (аудит PR #566) */
         #layout.in-battle #bresult {
@@ -3672,7 +3645,8 @@
         body:not(.geo-tabbed) #base-view .bv-card.wide .rc-lbl {
           margin: 2px 0 1px;
         }
-        body:not(.geo-tabbed) #base-view .bv-card.wide button:not(.bv-close) {
+        /* аудит PR #596: не бюсти штату (лишаються колами), не вкладки й не дрібні кнопки — їм відступ і так менший */
+        body:not(.geo-tabbed) #base-view .bv-card.wide button:not(.bv-close, .rc-bust, .rc-mini, .rc-tabs > button) {
           padding-top: 3px;
           padding-bottom: 3px;
         }
