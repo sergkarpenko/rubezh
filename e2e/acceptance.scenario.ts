@@ -2669,6 +2669,8 @@ test.describe('Т.268: iPad в альбомі пальцем — значок ж
     await expect(page.locator('#log-tabs')).toBeVisible();
     await expect(page.locator('#btn-log-expand')).toHaveText('✕');
     await expect(page.locator('#log-badge-count')).toBeHidden();
+    const read = (await page.locator('#geo-view').boundingBox())!;
+    expect([read.x, read.y], '«Місто · База» не зсувається, коли лічильник гасне (аудит PR #587)').toEqual([city.x, city.y]);
     const under = await page.evaluate(
       () =>
         document.getElementById('journal')!.getBoundingClientRect().top -
@@ -2681,6 +2683,31 @@ test.describe('Т.268: iPad в альбомі пальцем — значок ж
     await expect(page.locator('#journal')).toBeHidden();
     await page.locator('#btn-day').tap();
     await expect(page.locator('#log-badge-count'), 'нові записи — на значку').toBeVisible();
+    expect(errors).toEqual([]);
+  });
+});
+
+// Т.268 (аудит PR #587): iPad mini в альбомі (1133 × 744, двоколонкова сітка 900–1180 px) — розгорнутому значком
+// журналу лишається щонайменше 260 px під мапою (до виправлення — 13 px висоти стрічки)
+test.describe('Т.268: iPad mini в альбомі — висота розгорнутого журналу', () => {
+  test.use({ hasTouch: true, isMobile: false, viewport: { width: 1133, height: 744 } });
+  test('Т.268: журнал зі значка — стрічка не нижча за 120 px — 1133 × 744', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.addInitScript(() => localStorage.setItem('rubezh.settings.tutorial', 'off'));
+    await page.goto('./');
+    const helpClose = page.locator('#btn-help-close');
+    if (await helpClose.isVisible()) await helpClose.tap();
+    await page.locator('#btn-start-new').tap();
+    await page.locator('#btn-new-game-start').tap();
+    await page.locator('#log-badge').tap();
+    await expect(page.locator('#journal')).toBeVisible();
+    const m = await page.evaluate(() => ({
+      log: document.getElementById('log')!.clientHeight,
+      bottom: document.getElementById('journal')!.getBoundingClientRect().bottom,
+      vh: innerHeight,
+    }));
+    expect(m.log, 'стрічка розгорнутого журналу').toBeGreaterThanOrEqual(120);
+    expect(m.bottom, 'журнал у межах вікна').toBeLessThanOrEqual(m.vh);
     expect(errors).toEqual([]);
   });
 });

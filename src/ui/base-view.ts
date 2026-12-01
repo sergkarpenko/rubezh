@@ -514,7 +514,10 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
       if (x0 < scroll.scrollLeft) scroll.scrollLeft = Math.floor(x0 - 8);
       else if (x1 > scroll.scrollLeft + scroll.clientWidth) scroll.scrollLeft = Math.ceil(x1 + 8 - scroll.clientWidth);
     }
-    if (getComputedStyle(card).position === 'static') revealCard(view.classList.contains('wide-open'));
+    const pos = getComputedStyle(card).position;
+    if (pos === 'static') revealCard(view.classList.contains('wide-open'));
+    // Т.268 (аудит PR #587): картка на весь екран (альбом телефона) — фокус на її «✕», а не під нею
+    else if (pos === 'fixed') document.getElementById('bv-close')?.focus({ preventScroll: true });
   }
 
   function render(): void {

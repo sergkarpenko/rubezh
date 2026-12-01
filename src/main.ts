@@ -1073,9 +1073,8 @@ if (typeof document !== 'undefined') {
   for (const b of document.querySelectorAll<HTMLButtonElement>('#log-tabs button')) {
     b.onclick = () => journalUI.setFilter(b.dataset.filter as LogFilter);
   }
-  // Т.31: журнал-смуга розгортається поверх карти і згортається тією ж кнопкою
-  // Т.268 (ADR-0219): підпис кнопки («Згорнути» чи «✕» на значку) і лічильник — у src/ui/log-badge.ts
-  el('btn-log-expand').onclick = () => logBadge?.toggle();
+  // Т.31: журнал-смуга розгортається поверх карти і згортається тією ж кнопкою; Т.268 (ADR-0219): обробник, підпис
+  // («Згорнути» чи «✕» на значку) і лічильник — у src/ui/log-badge.ts (createLogBadge вище)
   const bc = el<HTMLCanvasElement>('battle');
   // Т.33: до обробника кліку; Т.116: під час авто-бою клік підсумок не прибирає
   bc.addEventListener('click', (ev) => {

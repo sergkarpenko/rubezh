@@ -3242,8 +3242,9 @@
       /* Т.268 (ADR-0219; зауваження власника з iPad 01.12.2026): дотик без смуги вкладок і без прокрутки сторінки
          (LOG_BADGE_QUERY у src/ui/log-badge.ts; клас body.log-badged — поза боєм). Журнал — значок із лічильником
          у заголовку «Геосцени», тап розгортає панель з фільтрами у вільному місці під мапою, «✕» згортає; «Місто · База» —
-         у тому ж рядку перед значком (не стрибає між кутами і не накриває картину); «Наступний крок» — рядком нижче.
-         Фокусна колонка займає обидва ряди сітки — смуги журналу під мапою немає */
+         у тому ж рядку після значка, притиснутий до правого краю (не стрибає між кутами, з лічильником чи без, і не
+         накриває картину); «Наступний крок» — рядком нижче. Фокусна колонка займає обидва ряди сітки — смуги журналу
+         під мапою немає; розгорнутому журналу — щонайменше 260 px (аудит PR #587: на 1133 × 744 лишалось 13 px стрічки) */
       #log-badge {
         display: none;
       }
@@ -3251,13 +3252,15 @@
         align-items: center;
         gap: 4px 8px;
       }
+      body.log-badged #geo-head h2 {
+        margin-right: auto;
+      }
       body.log-badged #next-step {
         order: 3;
         flex-basis: 100%;
       }
       body.log-badged #geo-head #geo-view {
         position: static;
-        margin-left: auto;
         padding: 0;
         background: none;
       }
@@ -3285,6 +3288,9 @@
         display: none;
       }
       /* розгорнутий — у вільному місці під мапою (другий ряд сітки), мапу й картину бази не накриває */
+      body.log-badged:has(#journal.expanded) main#layout {
+        grid-template-rows: minmax(0, auto) minmax(260px, 1fr);
+      }
       body.log-badged #journal.expanded {
         grid-row: 2;
         grid-column: 1;
@@ -3375,22 +3381,38 @@
         pointer-events: none;
       }
       /* дотик без смуги вкладок (iPad в альбомі: панель мапи 514 px). Т.268 (ADR-0219; зауваження власника «картинка
-         обрізана»): картина ціла, як з мишею (до Т.268 — кадр тла 1050 × 500); малюнок місця ≈ 80 × 37 px, а кнопка —
-         на висоту поверху: поля по 9,6 px тла (1,25cqh від висоти тла 768 у контейнері .bv-scroll) згори й знизу, крок
-         місць 117 px тла → кнопка ≈ 80 × 44,1–44,4 (ADR-0201), сусідні поверхи заходять одне на одного на ≈ 0,7 px; приміщення
+         обрізана»): на iPad в альбомі (body.log-badged) картина ціла, як з мишею (до Т.268 — кадр тла 1050 × 500); малюнок місця ≈ 80 × 37 px, а кнопка —
+         на висоту поверху: поля по 10 px тла (1,3cqh від висоти тла 768 у контейнері .bv-scroll) згори й знизу, крок
+         місць 117 px тла → кнопка ≈ 80 × 44,0–44,8 (ADR-0201), сусідні поверхи заходять одне на одного на ≈ 0,7 px; приміщення
          й підпис — у межах малюнка. Перемикач «Місто · База» — у заголовку «Геосцени» (body.log-badged), а не в куті
          картини; «✕» картки — 44, картка — під картиною */
       @media (pointer: coarse) {
-        body:not(.geo-tabbed) #base-view .bv-place {
+        body.log-badged #base-view .bv-place {
           box-sizing: content-box;
           padding: 1.3cqh 0;
           margin-top: -1.3cqh;
         }
-        body:not(.geo-tabbed) #base-view .bv-room {
+        body.log-badged #base-view .bv-room {
           inset: 1.3cqh 0;
         }
-        body:not(.geo-tabbed) #base-view .bv-name {
+        body.log-badged #base-view .bv-name {
           bottom: calc(3px + 1.3cqh);
+        }
+        /* дотик без вкладок і без значка журналу (вікно нижче 520 px, аудит PR #587): як до Т.268 — кадр поверхів тла
+           x 150–1200, y 250–750 (місце ≈ 91 × 42 px на 1200 × 510), перемикач на базі — ліворуч, над вулицею */
+        body:not(.geo-tabbed):not(.log-badged) #base-view .bv-scroll {
+          aspect-ratio: 1050 / 500;
+        }
+        body:not(.geo-tabbed):not(.log-badged) #base-view .bv-pic {
+          transform: none;
+          left: -14.2857%;
+          top: -50%;
+          width: 131.0476%;
+          height: 153.6%;
+        }
+        body:not(.log-badged) #geo-stage.bv-on #geo-view {
+          right: auto;
+          left: 6px;
         }
         body #base-view .bv-close {
           min-width: 44px;

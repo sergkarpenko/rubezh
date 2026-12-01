@@ -86,7 +86,7 @@ export function createJournal(deps: JournalDeps): Journal {
     const log = el('log');
     log.prepend(li);
     while (log.childElementCount > 80) log.removeChild(log.lastChild!);
-    unread++;
+    unread = Math.min(unread + 1, 80); // не більше, ніж журнал тримає записів (кеп 80; аудит PR #587)
     deps.onAdd?.();
   }
 

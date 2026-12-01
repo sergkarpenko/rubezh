@@ -67,7 +67,8 @@ describe('Т.268: значок журналу на дотику (ADR-0219)', () 
     expect(badge.on()).toBe(true);
     const view = $('geo-view');
     expect(view.parentElement!.id).toBe('geo-head');
-    expect(view.nextElementSibling!.id).toBe('log-badge');
+    expect(view.previousElementSibling!.id).toBe('log-badge'); // після значка — притиснутий праворуч
+    expect($('geo-head').lastElementChild!.id).toBe('next-step'); // «Наступний крок» останнім, як на екрані
     expect($('log-badge').querySelector('svg')).not.toBeNull(); // іконка вкладки «Журнал»
     expect($('log-badge-count').classList.contains('hidden')).toBe(true); // нових немає
     st.unread = 3;
@@ -90,8 +91,12 @@ describe('Т.268: значок журналу на дотику (ADR-0219)', () 
     expect(x.getAttribute('aria-label')).toBe('Закрити журнал');
     expect(x.getAttribute('aria-expanded')).toBe('true');
     expect($('log-badge').getAttribute('aria-expanded')).toBe('true');
-    $('log-badge').click();
+    expect(x.title).toBe('Закрити журнал');
+    x.focus();
+    x.click(); // «✕» — фокус повертається на значок
     expect($('journal').classList.contains('expanded')).toBe(false);
+    expect(document.activeElement).toBe($('log-badge'));
+    expect(x.title).toBe('Розгорнути журнал: усі записи і фільтри');
     expect(x.textContent).toBe('Розгорнути');
     expect(x.hasAttribute('aria-label')).toBe(false);
   });
@@ -151,8 +156,10 @@ describe('Т.268: значок журналу на дотику (ADR-0219)', () 
     expect(CSS).toMatch(/body\.log-badged #journal:not\(\.expanded\) \{\s*display: none;/);
     expect(CSS).toMatch(/body\.log-badged #journal\.expanded \{\s*grid-row: 2;/);
     expect(CSS).toMatch(/body\.log-badged:has\(#journal:not\(\.expanded\)\) #focus \{\s*grid-row: 1 \/ -1;/);
-    // картина бази на дотику без вкладок — ціла: кадру 1050 × 500 більше немає
-    expect(CSS).not.toContain('aspect-ratio: 1050 / 500');
+    // картина бази на дотику без вкладок — ціла на значку; кадр 1050 × 500 — лише без значка (вікно нижче 520 px)
+    expect(CSS).toMatch(/body:not\(\.geo-tabbed\):not\(\.log-badged\) #base-view \.bv-scroll \{\s*aspect-ratio: 1050 \/ 500;/);
+    expect(CSS).not.toMatch(/body:not\(\.geo-tabbed\) #base-view \.bv-scroll \{\s*aspect-ratio: 1050/);
+    expect(CSS).toMatch(/body\.log-badged #base-view \.bv-place \{\s*box-sizing: content-box;\s*padding: 1\.3cqh 0;/);
   });
 
   it('без медіазапиту (null) — значка немає', () => {

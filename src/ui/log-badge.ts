@@ -2,7 +2,7 @@
 // без смуги вкладок (iPad в альбомі — компоновка десктопа) — значок із лічильником нових записів у заголовку
 // «Геосцени» замість смуги під мапою; тап відкриває журнал з фільтрами у вільному місці під мапою (мапу не накриває),
 // «✕» закриває.
-// Перемикач «Місто · База» на цій компоновці — у тому ж заголовку, поруч зі значком: не стрибає між кутами картини
+// Перемикач «Місто · База» на цій компоновці — у тому ж заголовку, після значка: не стрибає між кутами картини
 // і не накриває ні мапу, ні картину бази. З мишею і в бою — як на `main` (клас не стоїть). У смузі вкладок
 // (`geo-tabbed`) той самий лічильник — на кнопці «Журнал». Шар відображення (ADR-0037), ядро не зачіпається.
 
@@ -57,12 +57,18 @@ export function createLogBadge(deps: LogBadgeDeps): LogBadge {
 
   const isOpen = (): boolean => journal.classList.contains('expanded');
 
+  const expandTitle = expand.title;
   function label(): void {
     const open = isOpen();
     // на значку — «✕» (рішення власника: закриття — ✕); з мишею — як на `main`
     expand.textContent = open ? (badged ? '✕' : 'Згорнути') : 'Розгорнути';
-    if (badged && open) expand.setAttribute('aria-label', 'Закрити журнал');
-    else expand.removeAttribute('aria-label');
+    if (badged && open) {
+      expand.setAttribute('aria-label', 'Закрити журнал');
+      expand.title = 'Закрити журнал';
+    } else {
+      expand.removeAttribute('aria-label');
+      expand.title = expandTitle;
+    }
     expand.setAttribute('aria-expanded', String(open));
     badge.setAttribute('aria-expanded', String(open));
   }
@@ -75,13 +81,16 @@ export function createLogBadge(deps: LogBadgeDeps): LogBadge {
     return true;
   }
 
-  // перемикач «Місто · База» — у заголовку «Геосцени» поруч зі значком; інакше — у куті сцени, як на `main`
+  // перемикач «Місто · База» — у заголовку «Геосцени» після значка (притиснутий праворуч — не зсувається з шириною
+  // лічильника, аудит PR #587); «Наступний крок» — останнім у DOM, як на екрані (порядок Tab); інакше — у куті сцени
   function placeView(): void {
     const view = el('geo-view');
     const head = el('geo-head');
     const stage = el('geo-stage');
     if (badged) {
-      if (view.parentElement !== head) head.insertBefore(view, badge);
+      if (view.previousElementSibling !== badge) badge.after(view);
+      const step = document.getElementById('next-step');
+      if (step !== null && step.parentElement === head && head.lastElementChild !== step) head.appendChild(step);
     } else if (view.parentElement !== stage) stage.prepend(view);
   }
 
@@ -104,12 +113,16 @@ export function createLogBadge(deps: LogBadgeDeps): LogBadge {
   }
 
   function setOpen(open: boolean): void {
+    const fromJournal = journal.contains(document.activeElement);
     journal.classList.toggle('expanded', open);
     sync();
+    // закрито «✕» на значку — фокус на значок, а не на сховану кнопку (аудит PR #587)
+    if (!open && badged && fromJournal) badge.focus({ preventScroll: true });
   }
 
   if (badge.querySelector('svg') === null) badge.prepend(createIcon('all', 'btn-icon')); // іконка вкладки «Журнал»
   badge.onclick = () => setOpen(!isOpen());
+  expand.onclick = () => setOpen(!isOpen()); // «Розгорнути» / «Згорнути» (Т.31) і «✕» значка — одна кнопка
   media?.addEventListener?.('change', () => sync());
   sync(false);
   return { on: () => badged, open: isOpen, setOpen, toggle: () => setOpen(!isOpen()), sync };
