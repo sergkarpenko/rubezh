@@ -5,7 +5,8 @@
 // Довіра змінюється подіями журналу геосцени від окремого курсора (як загроза, ADR-0155):
 // відліт зонда без бою −30 (виявлений) / −15 (невиявлений), виграна місія +10 (не вище 100);
 // збитий зонд не відлітає, програна місія й евакуація довіри не змінюють. Довіра 0 — регіон
-// виходить назавжди (подія 'region_out' один раз), далі з подій не змінюється.
+// виходить (подія 'region_out' один раз), далі з подій не змінюється; повернути район може лише печать
+// другої мети (п27.4, ADR-0223: completeSeal, довіра 25).
 // ADR-0002: чисте ядро; ADR-0003: RNG не викликається — траєкторія геосцени незмінна.
 // Назви регіонів і рядки журналу — рішення власника п19.2 (Т.205, кнопками).
 
@@ -59,7 +60,7 @@ export function regionOf(p: Vec2): RegionId {
 
 export interface RegionState {
   trust: number; // 0–100
-  out: boolean; // вийшов назавжди (довіра 0)
+  out: boolean; // вийшов (довіра 0); повертає лише печать другої мети (п27.4)
 }
 export type Regions = Record<RegionId, RegionState>;
 
@@ -137,7 +138,7 @@ export function regionsTick(regions: Regions, log: GeoEvent[], cursor: number, m
     c += 1;
     if (ch === null) continue;
     const r = regions[ch.region];
-    if (r.out) continue; // вийшов назавжди — з подій не змінюється
+    if (r.out) continue; // вийшов — з подій не змінюється (повертає лише печать, п27.4)
     const trust = Math.max(0, Math.min(TRUST_MAX, r.trust + ch.delta));
     if (trust === r.trust) continue;
     const delta = trust - r.trust;

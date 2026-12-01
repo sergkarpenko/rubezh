@@ -57,8 +57,6 @@ export const GATE_EXTRA_CELLS: Vec2[] = [
 
 // п27.4 (ADR-0223): «Серце Розриву» — 7 ворогів (рішення власника «7 ворогів і чемпіон»; Брама — 6).
 export const HEART_ENEMIES = 7;
-// Восьма й дев'ята клітинки чистої зони 3 × 3 — сьомий ворог «Серця» і надбавка за п'ятого бійця.
-export const HEART_EXTRA_CELLS: Vec2[] = [{ x: 20, y: 22 }];
 
 export interface CampaignBattleOptions {
   squad: Unit[]; // боєготові оперативники (до 5 — squadSize, п22.4)
@@ -205,15 +203,15 @@ export function completeGate(party: Party, outcome: 'перемога' | 'пор
 
 // п27.4 (ADR-0223; ADR-0220 п. 13): фінал другої мети «Серце Розриву» — бій за правилами Брами (мапа 24 × 24,
 // зона ворогів у протилежному куті, евакуація), сильніший склад (рішення власника «7 ворогів і чемпіон»): HEART_ENEMIES
-// (+ надбавка за загін), чемпіон — з порогу загрози, як у місії; сід — FNV-1a('серце:' + хвилина).
+// (+ надбавка за загін), чемпіон — як у місії: з загрози 40 (CHAMPION_THREAT), з імовірністю CHAMPION_CHANCE 0,5;
+// сід — FNV-1a('серце:' + хвилина).
 export function createHeartMission(party: Party, opts: CampaignBattleOptions): Mission {
   if (!heartOpen(party)) throw new Error('«Серце Розриву» зараз недоступне');
   const seed = textSeed('серце:' + party.geo.minute);
   const map = connectedMap(seed, GATE_MAP, GATE_MAP, GATE_SPAWN, GATE_ZONE_CENTER);
   placeSquad(opts.squad);
   const n = HEART_ENEMIES + extraEnemies(opts.squad.length);
-  const cells = [...GATE_SPAWN, ...GATE_EXTRA_CELLS, ...HEART_EXTRA_CELLS];
-  const aliens = makeEnemies(gateMix(kindsForThreat(party.campaign.threat), seed, n), cells, seed);
+  const aliens = makeEnemies(gateMix(kindsForThreat(party.campaign.threat), seed, n), [...GATE_SPAWN, ...GATE_EXTRA_CELLS], seed); // 7 + 1 за п'ятого — вісім клітинок зони
   applyBroods(aliens, seed, { brood: 'mixed', threat: party.campaign.threat, champion: true });
   const state = createGame({
     map,

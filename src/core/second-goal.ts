@@ -109,6 +109,14 @@ export function copySecond(s: SecondGoalState): SecondGoalState {
 
 const minuteOk = (v: unknown): boolean => Number.isInteger(v) && (v as number) >= 0;
 
+const SCORE_KEYS = ['probesShotDown', 'missionsWon', 'veteransAlive', 'moneyLeft', 'total'] as const;
+// Рахунок «Серця»: усі п'ять полів — скінченні числа (екран перемоги не покаже NaN).
+function validScore(v: unknown): boolean {
+  if (typeof v !== 'object' || v === null) return false;
+  const o = v as Record<string, unknown>;
+  return SCORE_KEYS.every((k) => typeof o[k] === 'number' && Number.isFinite(o[k]));
+}
+
 // Сейв v8 (п27.4): стан другої мети — райони без повторів, хвилини — цілі ≥ 0; перемога над «Серцем» (доба і
 // рахунок) — разом і лише за статусу «перемога», а статус «перемога» в другій меті — лише з нею.
 export function validSecond(v: unknown, status: CampaignState['status']): boolean {
@@ -122,12 +130,15 @@ export function validSecond(v: unknown, status: CampaignState['status']): boolea
     if (typeof ready !== 'object' || ready === null || Array.isArray(ready)) return false;
     for (const [k, m] of Object.entries(ready)) if (!REGION_IDS.includes(k as RegionId) || !minuteOk(m)) return false;
   }
-  if (s.heartReadyAt !== undefined && !minuteOk(s.heartReadyAt)) return false;
+  // аудит PR #592: повтор — лише для незакритої печаті; «Серце» — лише після всіх чотирьох печаток
+  if (ready !== undefined && Object.keys(ready).some((k) => sealed.includes(k))) return false;
+  if (s.heartReadyAt !== undefined && (!minuteOk(s.heartReadyAt) || sealed.length !== REGION_IDS.length)) return false;
   const day = s.victoryDay;
   const score = s.score;
   if (day !== null && (!Number.isInteger(day) || (day as number) < 1)) return false;
-  if (score !== null && (typeof score !== 'object' || score === undefined)) return false;
+  if (score !== null && !validScore(score)) return false;
   const won = day !== null && score !== null;
   if ((day === null) !== (score === null)) return false;
+  if (won && s.heartReadyAt === undefined) return false; // перемога над «Серцем» — лише відкритим
   return won === (status === 'перемога');
 }

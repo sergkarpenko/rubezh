@@ -219,8 +219,12 @@ export function incidentBanner(type: IncidentType, outcome: BattleOutcome): stri
 // п23.6 (аудит PR #561): текст вікна «Евакуювати останнього?» — за місією. Зонд і штурм — як з Т.71;
 // інцидент — наслідок для інциденту: «Порятунок» з евакуйованими цивільними (не менше порога) — розв'язано,
 // інакше — пропущено (−15 довіри, ADR-0195 рішення 2).
-export function evacConfirmText(state: GameState, incident: IncidentType | undefined, name: string): string {
+// п27.4 (ADR-0223, аудит PR #592): фінали й печать — наслідок бою кампанії (op — раніше за incident: печать — бій «Якоря»).
+export function evacConfirmText(state: GameState, incident: IncidentType | undefined, name: string, op?: MissionOp): string {
   const head = name + ' — останній оперативник на полі. ';
+  if (op === 'печать') return head + 'Місію буде завершено: печать не закрито — загроза +10, повтор через добу.';
+  if (op === 'серце') return head + 'Місію буде завершено: Серце Розриву встоїть — загроза +10, повтор через добу.';
+  if (op === 'брама') return head + 'Місію буде завершено: Брама Розриву встоїть — загроза +10, повтор через добу.';
   if (incident === undefined) return head + 'Місію буде завершено без премії, зонд Розриву лишиться активним.';
   const saved = (state.evacuated ?? []).filter((u) => u.civilian === true).length;
   if (state.rescue !== undefined && saved >= state.rescue.need)

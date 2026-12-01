@@ -84,6 +84,8 @@ export function secondNextText(party: Party): string {
     const left = Math.max(1, Math.ceil((s.heartReadyAt - party.geo.minute) / TICK_MINUTES));
     return 'Серце Розриву — нова спроба через ' + ticksText(left) + '.';
   }
+  // аудит PR #592: усі печаті закрито, а «Серце» відкриває наступний тік кампанії
+  if (sealsDone(c)) return 'Усі печаті закрито — Серце Розриву відкриється з плином часу.';
   const open = REGION_IDS.filter((id) => sealOpen(party, id));
   const head = 'Друга мета: закрийте Розрив у районах — печатей ' + s.sealed.length + ' з ' + REGION_IDS.length + '.';
   if (open.length > 0) return head + ' Печать чекає в «Сенсорній сітці»: ' + open.map((id) => REGION_NAMES[id]).join(', ') + '.';

@@ -1,7 +1,7 @@
 // src/core/second-goal.test.ts — п27.4 (ADR-0223; ADR-0220 п. 13, EARS 5–6): друга мета після Брами.
 import { describe, expect, it } from 'vitest';
 import { THREAT_BATTLE_LOST, THREAT_MAX, THREAT_PER_DAY, campaignTick } from './campaign';
-import { GATE_SPAWN, completeGate, createHeartMission, gateOpen, HEART_ENEMIES, HEART_EXTRA_CELLS, GATE_EXTRA_CELLS } from './assault';
+import { GATE_SPAWN, completeGate, createHeartMission, gateOpen, HEART_ENEMIES, GATE_EXTRA_CELLS } from './assault';
 import {
   SEAL_RETRY_MINUTES,
   SEAL_RETURN_TRUST,
@@ -156,15 +156,20 @@ describe('п27.4: «Серце Розриву»', () => {
     expect(p.geo.log.filter((e) => e.type === 'heart_open')).toHaveLength(1);
   });
 
-  it('бій — за правилами Брами, ворогів heartEnemies у зоні 3 × 3', () => {
+  it('бій — за правилами Брами, 7 ворогів у зоні 3 × 3; з пʼятим бійцем — вісім, на клітинках зони', () => {
     const p = sealedAll();
     tick(p);
     const m = createHeartMission(p, { squad: squad3() });
     expect(m.briefing).toMatchObject({ op: 'серце', probeId: 'серце', aliens: HEART_ENEMIES });
     expect(m.state.enemyZone).toEqual(GATE_SPAWN);
-    const cells = new Set([...GATE_SPAWN, ...GATE_EXTRA_CELLS, ...HEART_EXTRA_CELLS].map((c) => c.x + ',' + c.y));
-    expect(cells.size).toBe(9);
+    const cells = new Set([...GATE_SPAWN, ...GATE_EXTRA_CELLS].map((c) => c.x + ',' + c.y));
+    expect(cells.size).toBe(8);
     for (const u of m.state.units.filter((x) => x.side === 'alien')) expect(cells.has(u.pos.x + ',' + u.pos.y)).toBe(true);
+    const five = [...squad3(), makeSoldier('s4', 'Ліна'), makeSoldier('s5', 'Ігор')];
+    const big = createHeartMission(p, { squad: five });
+    const aliens = big.state.units.filter((x) => x.side === 'alien');
+    expect(aliens).toHaveLength(HEART_ENEMIES + 1);
+    expect(new Set(aliens.map((u) => u.pos.x + ',' + u.pos.y))).toEqual(cells);
   });
 
   it('перемога — знову «перемога», другий рядок рахунку; перший рахунок не змінюється', () => {
@@ -232,10 +237,19 @@ describe('п27.4: сейв v8 з другою метою', () => {
   });
 
   it('validSecond і copySecond: зайві ключі не переживають копії', () => {
-    const s = { sealed: ['west' as const], sealReadyAt: { north: 5 }, heartReadyAt: 7, victoryDay: null, score: null, extra: 1 };
+    const s = { sealed: ['west' as const], sealReadyAt: { north: 5 }, victoryDay: null, score: null, extra: 1 };
     expect(validSecond(s, 'триває')).toBe(true);
     expect(validSecond(s, 'перемога')).toBe(false);
-    expect(copySecond(s)).toEqual({ sealed: ['west'], sealReadyAt: { north: 5 }, heartReadyAt: 7, victoryDay: null, score: null });
+    expect(copySecond(s)).toEqual({ sealed: ['west'], sealReadyAt: { north: 5 }, victoryDay: null, score: null });
+    // аудит PR #592: неузгоджений стан — відмова
+    const all = ['west', 'north', 'east', 'south'];
+    const score = { probesShotDown: 0, missionsWon: 1, veteransAlive: 2, moneyLeft: 3, total: 4 };
+    expect(validSecond({ sealed: [], heartReadyAt: 0, victoryDay: null, score: null }, 'триває')).toBe(false); // «Серце» без печаток
+    expect(validSecond({ sealed: ['west'], sealReadyAt: { west: 9 }, victoryDay: null, score: null }, 'триває')).toBe(false);
+    expect(validSecond({ sealed: all, victoryDay: 3, score }, 'перемога')).toBe(false); // перемога без відкритого «Серця»
+    expect(validSecond({ sealed: all, heartReadyAt: 0, victoryDay: 3, score: {} }, 'перемога')).toBe(false);
+    expect(validSecond({ sealed: all, heartReadyAt: 0, victoryDay: 3, score: { ...score, total: NaN } }, 'перемога')).toBe(false);
+    expect(validSecond({ sealed: all, heartReadyAt: 0, victoryDay: 3, score }, 'перемога')).toBe(true);
   });
 });
 

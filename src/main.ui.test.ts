@@ -1902,7 +1902,12 @@ describePage('П11.6: критичний флоу «дослідити → ви�
     saveWithCampaign((c) => {
       c.status = 'перемога';
       c.score = { probesShotDown: 0, missionsWon: 0, veteransAlive: 6, moneyLeft: 300, total: 375 };
-      c.second = { sealed: [], victoryDay: 1, score: { probesShotDown: 0, missionsWon: 0, veteransAlive: 6, moneyLeft: 300, total: 375 } };
+      c.second = {
+        sealed: ['west', 'north', 'east', 'south'],
+        heartReadyAt: 0,
+        victoryDay: 1,
+        score: { probesShotDown: 0, missionsWon: 0, veteransAlive: 6, moneyLeft: 300, total: 375 },
+      };
     });
     btn('btn-continue').click();
 

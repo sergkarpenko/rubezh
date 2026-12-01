@@ -500,7 +500,8 @@ function confirmLastEvac(name: string, yes: () => void): void {
     '<div class="panel screen-dialog"><h2>Евакуювати останнього?</h2><p id="evac-confirm-text"></p>' +
     '<div class="dialog-actions"><button id="btn-evac-yes">Евакуювати</button><button id="btn-evac-no">Скасувати</button></div></div>';
   // п23.6 (ADR-0197, аудит PR #561): у місії інциденту — наслідок для інциденту, а не для зонда
-  el('evac-confirm-text').textContent = mission === null ? name : evacConfirmText(mission.state, mission.briefing.incident, name);
+  el('evac-confirm-text').textContent =
+    mission === null ? name : evacConfirmText(mission.state, mission.briefing.incident, name, mission.briefing.op);
   box.classList.remove('hidden');
   el('btn-evac-no').focus(); // Т.71 (аудит): фокус у вікні, а не на плитці під ним
   const close = (go: boolean): void => {
@@ -1003,9 +1004,10 @@ if (typeof document !== 'undefined') {
   el('btn-continue').onclick = () => {
     if (party === null) return; // екран перемоги живе лише в активній грі
     const second = canEnterSecondGoal(party.campaign);
+    const score = victoryScore(party).total; // до входу в другу мету — зафіксований рахунок (аудит PR #592)
     if (second) enterSecondGoal(party);
     victoryDismissed = !second;
-    journal('Перемогу зафіксовано (рахунок ' + victoryScore(party).total + '). Партію продовжено.', 'win');
+    journal('Перемогу зафіксовано (рахунок ' + score + '). Партію продовжено.', 'win');
     renderAll();
   };
   // Т.58 (рішення власника 17.11.2026 «Третя кнопка»): вихід з екрана перемоги — той самий шлях, що «На стартовий екран» у меню
