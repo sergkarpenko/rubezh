@@ -58,6 +58,7 @@ function missionStep(party: Party): { evacUnits: number } {
     squad,
     ...(hasItems ? { items: consumables } : {}),
     threat: party.campaign.threat,
+    preset: party.campaign.preset, // п26.6 (ADR-0218): фланг ворога за пресетом, як у partyBotMissionStep
   });
   const battle = autoBattle(mission.state);
   const outcome: 'перемога' | 'поразка' = battle.outcome === 'перемога' ? 'перемога' : 'поразка';

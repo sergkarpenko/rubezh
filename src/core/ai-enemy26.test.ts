@@ -239,6 +239,19 @@ describe('EARS 2: фланг — демон і око; голем — як до 
     expect(coverOf(sheltered.map, T, me.pos)).toBe('none');
   });
 
+  // аудит PR #586 (А1): «в укритті» — ранг coverRank ≥ пів-укриття або клітинка поза пострілом видимих бійців
+  // (дальність і лінія вогню); око (дальність 16) заходить з флангу на відкриту клітинку далі за «Гарт» (12)
+  it('flankCover: клітинка поза дальністю бійця — теж фланг (око)', () => {
+    const map = mapOf([], [{ x: 11, y: 10 }], 30, 30);
+    const st = game(map, [soldier('s1', { x: 10, y: 10 }), makeEnemy('eye', 'a1', 0, { x: 18, y: 18 })]);
+    st.flankCover = true;
+    aiStep(st);
+    const me = unit(st, 'a1');
+    expect(moves(st, 'a1')).toBeGreaterThan(0);
+    expect(coverOf(st.map, { x: 10, y: 10 }, me.pos)).toBe('none');
+    expect(Math.max(Math.abs(me.pos.x - 10), Math.abs(me.pos.y - 10))).toBeGreaterThan(RIFLE.range);
+  });
+
   it('голем і бій без `cover` — постріл з місця по цілі в укритті', () => {
     for (const st of [setup('golem'), setup('demon', false)]) {
       aiStep(st);

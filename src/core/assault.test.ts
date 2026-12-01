@@ -129,6 +129,9 @@ describe('п18.4: бій штурму (createAssault)', () => {
       atThreat(p, 60);
       tick(p);
       expect(createAssault(p, { squad: squadOf(p) }).state.flankCover).toBe(want);
+      const g = createParty(42, preset); // Брама — той самий пресет партії (аудит PR #586)
+      g.research.completed.push('gate-key');
+      expect(createGateMission(g, { squad: squadOf(g) }).state.flankCover).toBe(want);
     }
   });
 
