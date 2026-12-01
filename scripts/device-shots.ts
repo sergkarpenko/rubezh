@@ -6,6 +6,7 @@
 //   npm run build && npx vite preview --port 4176 --strictPort
 // Запуск із кореня клону:
 //   E2E_CHROME=/шлях/до/chrome node scripts/run-ts.mjs scripts/device-shots.ts <адреса> <тека> [--windows 440x956,956x440]
+//     [--tutorial | --no-tutorial]
 // У теці — PNG «<ширина>x<висота>-<номер>-<стан>.png» і report.json; у stdout — рядки з вадами вікна:
 // прокрутка вбік (scrollWidth більший за ширину вікна), верх вікна-оверлея, якого не досягти прокруткою, і оверлей,
 // відкритий прокрученим (низ нижче виду — прокрутка, не вада; числа — у report.json).
@@ -16,6 +17,9 @@
 // знімок робиться після прокрутки картки до середини виду. Будівництво «Оборонного поста» лишається в партії: далі
 // на знімках «Баланс» менший (300 → 120), а меню на вікнах зі смугою вкладок знімається на «Вузлі»; місія і бій — ті самі.
 // Т.268 (ADR-0219): на вікнах без смуги вкладок (iPad в альбомі) — ще журнал, розгорнутий значком (log-open).
+// Т.269 (кандидат 255 (д)): з --windows картки навчання вимкнено тумблером у localStorage до завантаження сторінки
+// (на 1133 × 744 картка tut-geo накривала «+1 тік», і скрипт падав на тапі; з --tutorial на цьому вікні падає й далі); --tutorial — увімкнути, --no-tutorial —
+// вимкнути й на шести вікнах (тоді знімка battle-clean немає).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
@@ -26,9 +30,13 @@ const winAt = args.indexOf('--windows');
 const winArg = winAt >= 0 ? args[winAt + 1] : undefined;
 const [url, dir] = args.filter((a, i) => !a.startsWith('--') && (winAt < 0 || i !== winAt + 1));
 if (!url || !dir) {
-  console.error('Використання: node scripts/run-ts.mjs scripts/device-shots.ts <адреса> <тека> [--windows WxH,…]');
+  console.error(
+    'Використання: node scripts/run-ts.mjs scripts/device-shots.ts <адреса> <тека> [--windows WxH,…] [--tutorial | --no-tutorial]'
+  );
   process.exit(2);
 }
+// навчання: типово увімкнене на шести вікнах (знімки карток) і вимкнене з --windows (Т.269, 255 (д))
+const tutorial = args.includes('--tutorial') || (!args.includes('--no-tutorial') && winArg === undefined);
 
 // як TOUCH_WINDOWS у e2e: телефонам — isMobile, iPad — ні (Safari iPad подає себе десктопом)
 const WINDOWS: readonly { width: number; height: number; isMobile: boolean }[] = [
@@ -110,6 +118,8 @@ for (const win of windows) {
     isMobile: win.isMobile,
     deviceScaleFactor: 1,
   });
+  // ключ — TUTORIAL_STORE_KEY у src/ui/tutorial.ts; 'off' — тумблер «Навчання» вимкнено (ADR-0204)
+  if (!tutorial) await ctx.addInitScript(() => localStorage.setItem('rubezh.settings.tutorial', 'off'));
   const p = await ctx.newPage();
   const errors: string[] = [];
   p.on('pageerror', (e) => errors.push(String(e)));

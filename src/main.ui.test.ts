@@ -26,6 +26,7 @@ import htmlRaw from '../index.html?raw';
 import { ARMOR_MAX_HP_BONUS, OPTICS_ACCURACY_BONUS } from './core/workshop';
 import { GRENADE_DAMAGE, HEAL_AMOUNT, HIT_CHANCE_CAP } from './core/combat';
 import { GUN_MODULE_DAMAGE } from './core/intercept';
+import { LOG_BADGE_QUERY } from './ui/log-badge';
 import type { AnimEngine } from './core/render-core';
 
 // п26.4 (ADR-0216): флоу сторінки — на класичних кутах висадки (2, 2) → (17, 2) без засідки: тести перевіряють
@@ -4168,6 +4169,35 @@ describe('п24.4: смуга вкладок геосцени на дотику �
     expect($('battle-panel').classList.contains('hidden')).toBe(false);
     expect(document.body.classList.contains('geo-tabbed')).toBe(false); // у бою смуги немає (ADR-0200 п. 13)
     expect($('next-step').parentElement!.id).toBe('geo-head');
+  });
+});
+
+// Т.269 (кандидат 255 (г), з аудиту PR #587; ADR-0219): лічильник значка журналу оновлює й новий запис без renderAll —
+// підключення Journal.onAdd → LogBadge.sync у main.ts. Медіазапит значка (LOG_BADGE_QUERY, iPad в альбомі) підмінено
+// «збігся». Обидва записи тесту йдуть після останнього renderAll: «Нова партія» (startNewParty — renderAll, потім запис)
+// і «Збережено: слот 1.» (сейв оновлює лише вікно «Збереження»); без onAdd лічильник схований чи старий до наступного
+// renderAll (перевірено: з прибраним onAdd тест червоний на першому твердженні про лічильник).
+describe('Т.269: значок журналу — новий запис без renderAll (onAdd у main.ts)', { shuffle: false }, () => {
+  beforeAll(async () => {
+    const badge = { matches: true, media: LOG_BADGE_QUERY, addEventListener: () => undefined };
+    vi.stubGlobal('matchMedia', (q: string) =>
+      q === badge.media ? badge : { matches: false, media: q, addEventListener: () => undefined }
+    );
+    try {
+      await mountPage();
+    } finally {
+      vi.stubGlobal('matchMedia', undefined); // Т.149: не unstubAllGlobals — він знімає й стаб rAF П6.16
+    }
+  });
+  it('«Нова партія» і сейв «Збережено: слот 1.» — лічильник значка одразу, без renderAll', () => {
+    startParty();
+    expect(document.body.classList.contains('log-badged')).toBe(true);
+    const count = $('log-badge-count');
+    expect(count.classList.contains('hidden')).toBe(false); // запис «Нова партія» — новий
+    const before = Number(count.textContent);
+    btn('btn-save-1').click();
+    expect($('journal').textContent).toContain('Збережено: слот 1.');
+    expect(count.textContent).toBe(String(before + 1));
   });
 });
 
