@@ -14,16 +14,18 @@
 // до 940 px префікс «Наступний крок:» заміняє стрілка «→» (варіант В власника 21.11.2026).
 
 import { hireCutPct } from '../core/base';
-import { forgePrice } from '../core/campaign';
+import { forgePrice, sciencePrice } from '../core/campaign';
 import { TICK_MINUTES, detectedProbes, missionTargets } from '../core/geo';
 import { FIGHTER_MAX_HP, FIGHTER_REPAIR_COST } from '../core/intercept';
 import { REGION_NAMES } from '../core/regions';
+import { HIRE_SCIENTIST_PRICE, PROJECTS } from '../core/research';
 import type { Party } from '../core/save';
 import { isBankrupt, readySoldiers } from '../core/squad';
 import { ITEM_IDS, SoldierItemIdOf, WORKSHOP_CATALOG, itemUnlocked, type ItemId } from '../core/workshop';
 import { EQUIP_ITEMS, fighterBtnId, fighterReady, gunModuleFighter, inAirCombat, readyToIssue } from './panels';
 import type { StatusTabId } from './status-tabs';
 import { incidentBtnId, incidentHoursLeft } from './incidents-panel';
+import { startBlockReason } from './research-panel';
 import { hoursText } from './text';
 
 export const NEXT_STEP = {
@@ -40,6 +42,9 @@ export const NEXT_STEP = {
   // п23.8 (ADR-0199; рішення власника, Т.244): інцидент району — одразу після місій зондів
   incident: (region: string, hours: number): string =>
     'Наступний крок: інцидент у районі «' + region + '» — запустіть місію (вікно ' + hoursText(hours) + ')',
+  // п27.3 (ADR-0222; 245 (в), рішення власника «Так, ці тексти»): техномант і протокол — у картці «Лабораторії»
+  hireTech: 'Наступний крок: найміть техноманта в «Лабораторії»',
+  protocol: 'Наступний крок: почніть протокол у «Лабораторії»',
 } as const;
 
 // Т.79: куди веде клік по рядку — вкладка колонки (null — не перемикати) і кнопка:
@@ -49,7 +54,7 @@ export interface StepTarget {
   id?: string;
   selector?: string;
   // п25.4 (ADR-0210): кнопка — у картці приміщення на картині бази; спершу відкрити картку (main.ts, base-view.ts)
-  room?: { kind: 'forge'; item: ItemId };
+  room?: { kind: 'forge'; item: ItemId } | { kind: 'lab'; item?: undefined };
 }
 
 export interface NextStep {
@@ -132,6 +137,20 @@ function issueTarget(party: Party): StepTarget {
   return { tab: 'squad', selector: '#roster button' };
 }
 
+// п27.3 (245 (в)): штату немає, а протоколи лишились і на найм вистачає — «найміть»; штат є, протоколів у роботі
+// немає, а якийсь можна почати зараз (startBlockReason — та сама перевірка, що вимикає кнопку) — «почніть».
+function labStep(party: Party): NextStep | null {
+  const r = party.research;
+  const room = { kind: 'lab' as const };
+  if (r.scientists.length === 0) {
+    const left = PROJECTS.some((d) => !r.completed.includes(d.id));
+    if (!left || party.econ.money < sciencePrice(HIRE_SCIENTIST_PRICE, party.campaign.preset)) return null;
+    return { text: NEXT_STEP.hireTech, target: { tab: null, selector: '#bv-card .rc-hire button', room } };
+  }
+  if (r.active.length > 0 || !PROJECTS.some((d) => startBlockReason(party, d) === null)) return null;
+  return { text: NEXT_STEP.protocol, target: { tab: null, selector: '#bv-card [id^="btn-start-"]', room } };
+}
+
 export function nextStep(party: Party, ctx: NextStepContext): NextStep | null {
   if (ctx.inBattle || ctx.gameOver || inAirCombat(party) || party.campaign.status !== 'триває') return null;
   if (isBankrupt(party.econ, party.roster, party.campaign.preset, party.campaign.regions, hireCutPct(party.base))) return null;
@@ -177,6 +196,9 @@ export function nextStep(party: Party, ctx: NextStepContext): NextStep | null {
     return { text: NEXT_STEP.repair, target: { tab: null, id: fighterBtnId('btn-repair', damaged) } };
   // Т.79: витратник, що вже був і закінчився, — нижче за «видайте» і «ремонт»
   if (toOrder.length > 0) return { text: NEXT_STEP.refill, target: order(toOrder[0]) };
+  // п27.3 (ADR-0222; 245 (в)): лабораторія простоює — нижче за все, крім «рухайте час»; кнопка — у картці «Лабораторії»
+  const lab = labStep(party);
+  if (lab !== null) return lab;
   return { text: NEXT_STEP.time, target: { tab: null, id: 'btn-event' } };
 }
 

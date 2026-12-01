@@ -114,13 +114,18 @@ const canvasOps: string[] = [];
 // jsdom у цьому середовищі не створює Storage (window.localStorage — undefined),
 // тому ставимо in-memory заміну ДО імпорту main.ts: ADR-0026 — тести на моках
 // сховища; «недоступне сховище» (приватний режим) — окрема гілка main.ts.
+const STORY_KEY = 'rubezh.settings.story'; // = STORY_STORE_KEY (src/ui/story-card.ts) — до імпорту main.ts
 class MemoryStorage implements Storage {
   private data = new Map<string, string>();
   get length(): number {
     return this.data.size;
   }
   clear(): void {
+    // п27.3 (ADR-0222): ключ «сюжетні картки вимкнено» переживає очищення слотів — сценарії сторінки рухають час
+    // без вікна картки (як e2e); блок «п27.3» вмикає картки сам і повертає ключ
+    const story = this.data.get(STORY_KEY);
     this.data.clear();
+    if (story !== undefined) this.data.set(STORY_KEY, story);
   }
   getItem(key: string): string | null {
     return this.data.get(key) ?? null;
@@ -136,6 +141,7 @@ class MemoryStorage implements Storage {
   }
 }
 const memoryStorage = new MemoryStorage();
+memoryStorage.setItem(STORY_KEY, 'off');
 Object.defineProperty(globalThis, 'localStorage', { value: memoryStorage, configurable: true });
 Object.defineProperty(window, 'localStorage', { value: memoryStorage, configurable: true });
 
@@ -1717,6 +1723,8 @@ describeScenario('п18.3: загроза 100 — поразка; перемог�
 // фінал «Брама Розриву» кнопкою панелі зондів; перемога — чинний екран перемоги.
 type SaveState = {
   campaign: Record<string, unknown>;
+  econ: { money: number };
+  story: { seen: string[]; queue: { card: string; choice?: true }[] }; // п27.3
   research: { completed: string[] };
   roster: { soldiers: { id: string }[]; hospital: Record<string, number> };
 };
@@ -2231,7 +2239,8 @@ describePage('Т.43: «До події», зупинки «+1 доба» і пр
     startParty();
     const step = $('next-step');
     expect(step.classList.contains('hidden')).toBe(false);
-    expect(step.textContent).toBe('Наступний крок: рухайте час — сенсорна сітка шукає зонди');
+    // п27.3 (ADR-0222; 245 (в)): у новій партії лабораторія простоює — «найміть техноманта», не «рухайте час»
+    expect(step.textContent).toBe('Наступний крок: найміть техноманта в «Лабораторії»');
     btn('btn-event').click(); // Д1 09:30 — зонд виявлено в повітрі
     expect(step.textContent).toBe('Наступний крок: зонд у повітрі — перехопіть або чекайте приземлення');
     btn('btn-event').click(); // Д1 11:00 — приземлився
@@ -2248,9 +2257,10 @@ describePage('Т.43: «До події», зупинки «+1 доба» і пр
     const step = btn('next-step');
     expect(step.tagName).toBe('BUTTON');
     $('status-tab-squad').click();
-    step.click(); // «рухайте час» — кнопка «До події»
-    expect(document.activeElement?.id).toBe('btn-event');
-    expect($('btn-event').classList.contains('step-target')).toBe(true);
+    step.click(); // п27.3 (245 (в)): «найміть техноманта» — картка «Лабораторії» на картині бази, кнопка найму
+    expect($('bv-card').dataset.room).toBe('lab');
+    expect(document.activeElement?.id).toBe('btn-hire-scientist');
+    expect($('btn-hire-scientist').classList.contains('step-target')).toBe(true);
     expect($('status-tab-squad').classList.contains('active')).toBe(true); // вкладку не чіпає
     btn('btn-event').click(); // зонд у повітрі
     expect(step.textContent).toContain('перехопіть');
@@ -2380,10 +2390,10 @@ describePage('Т.98: гарячі клавіші геосцени D / T / N', ()
     startParty();
     $('status-tab-squad').click();
     expect(key('KeyN')).toBe(true);
-    expect(document.activeElement?.id).toBe('btn-event');
-    expect($('btn-event').classList.contains('step-target')).toBe(true);
+    expect(document.activeElement?.id).toBe('btn-hire-scientist'); // п27.3: «найміть техноманта» — у картці «Лабораторії»
+    expect($('btn-hire-scientist').classList.contains('step-target')).toBe(true);
     const before = clock();
-    expect(key('Space', btn('btn-event'))).toBe(false); // фокус після N — з клавіатури: кнопку тисне браузер
+    expect(key('Space', btn('btn-hire-scientist'))).toBe(false); // фокус після N — з клавіатури: кнопку тисне браузер
     expect(clock()).toBe(before);
     $('clock').dispatchEvent(new Event('pointerdown', { bubbles: true }));
   });
@@ -4150,9 +4160,9 @@ describe('п24.4: смуга вкладок геосцени на дотику �
   it('«Наступний крок» — вкладка смуги з кнопкою дії; лічильник дій — на «Мапі», як на «Вузлі» колонки; бій — без смуги', () => {
     const step = btn('next-step');
     $('geo-tab-squad').click();
-    step.click(); // «рухайте час» — «До події» у шапці: вкладку не чіпає
-    expect(document.activeElement?.id).toBe('btn-event');
-    expect(document.body.dataset.geoTab).toBe('squad');
+    step.click(); // п27.3 (245 (в)): «найміть техноманта» — картка «Лабораторії» на вкладці «Вузол»
+    expect(document.activeElement?.id).toBe('btn-hire-scientist');
+    expect(document.body.dataset.geoTab).toBe('base');
     btn('btn-event').click(); // зонд у повітрі
     step.click();
     expect(document.body.dataset.geoTab).toBe('map'); // «Перехопити» — у «Сенсорній сітці» на «Мапі»
@@ -4295,5 +4305,130 @@ describeScenario('п24.5: картки навчання — геосцена, б
     btn('btn-menu').click();
     btn('btn-menu-exit').click();
     expect($('exit-confirm').classList.contains('hidden')).toBe(true);
+  });
+});
+
+// п27.3 (ADR-0222; EARS 4 ADR-0220): сюжетна картка на сторінці — нова партія відкривається карткою старту; поки
+// картка в черзі, час стоїть («Стоїть (Рекомендовано)»); «Далі» знімає її; вибір застосовує кредити, загрозу й
+// довіру тим самим ходом (ризик ADR-0221: ядро рахує загрозу наступним campaignTick). Ключ «off» — знято на блок.
+describe('п27.3: сюжетна картка на сторінці', () => {
+  beforeAll(() => localStorage.removeItem(STORY_KEY));
+  afterAll(() => localStorage.setItem(STORY_KEY, 'off'));
+  const card = (): HTMLElement => $('story-card');
+
+  it('нова партія — картка старту Куратора; час стоїть, клавіші не діють; «Далі» — час іде', () => {
+    startParty();
+    expect(card().classList.contains('hidden')).toBe(false);
+    expect(card().dataset.card).toBe('start');
+    expect($('story-title').textContent).toBe('Ярема');
+    expect(card().querySelector('.meta')!.textContent).toBe('Куратор «Рубежу»');
+    expect(card().querySelector('[data-speaker="0"]')).not.toBeNull();
+    expect(document.activeElement?.id).toBe('story-title');
+    const before = $('clock').textContent;
+    btn('btn-event').click();
+    btn('btn-day').click();
+    btn('btn-tick').click();
+    for (const [code, k] of [
+      ['KeyD', 'd'],
+      ['KeyT', 't'],
+      ['Space', ' '],
+    ])
+      document.dispatchEvent(new KeyboardEvent('keydown', { code, key: k, bubbles: true, cancelable: true }));
+    expect($('clock').textContent).toBe(before);
+    // аудит PR #591: Tab не виводить фокус з картки (пастка фокусу, як у вікні ролі)
+    for (let i = 0; i < 3; i++) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+    expect(card().contains(document.activeElement)).toBe(true);
+    card().querySelector<HTMLButtonElement>('.story-pick')!.click();
+    expect(card().classList.contains('hidden')).toBe(true);
+    // аудит PR #591: «Далі» на картці старту партію не «бруднить» — вихід без питання про незбережені зміни
+    btn('btn-menu').click();
+    btn('btn-menu-exit').click();
+    expect($('exit-confirm').classList.contains('hidden')).toBe(true);
+    expect($('start-screen').classList.contains('hidden')).toBe(false);
+    startParty();
+    card().querySelector<HTMLButtonElement>('.story-pick')!.click();
+    btn('btn-tick').click();
+    expect($('clock').textContent).not.toBe(before);
+  });
+
+  it('тригер бою — після бою без тіку часу (аудит PR #591): перша перемога чи втрата одразу на геосцені', async () => {
+    startParty();
+    card().querySelector<HTMLButtonElement>('.story-pick')!.click(); // старт
+    btn('btn-event').click(); // зонд у повітрі — «Перший зонд»
+    card().querySelector<HTMLButtonElement>('.story-pick')!.click();
+    for (let i = 0; i < 6 && document.querySelector('button.mission') === null; i++) btn('btn-event').click();
+    document.querySelector<HTMLButtonElement>('button.mission')!.click();
+    deploy();
+    await runAutoBattle();
+    const clock = $('clock').textContent;
+    closeBattle();
+    expect($('clock').textContent).toBe(clock);
+    expect(['first-win', 'first-death', 'first-rank']).toContain(card().dataset.card);
+    expect(card().classList.contains('hidden')).toBe(false);
+  });
+
+  it('«почніть протокол» — фокус на «Дослідити» першого протоколу, не на «Покращити» (аудит PR #591)', () => {
+    startParty();
+    card().querySelector<HTMLButtonElement>('.story-pick')!.click();
+    saveEdit((st) => {
+      const r = st.research as unknown as { scientists: object[]; completed: string[] };
+      r.scientists.push({ id: 'в1', name: 'Зінаїда', spec: 'researcher', done: 0 });
+      r.completed.push('lab-extension');
+      st.econ.money = 3000;
+    });
+    expect($('next-step').textContent).toBe('Наступний крок: почніть протокол у «Лабораторії»');
+    btn('next-step').click();
+    expect($('bv-card').dataset.room).toBe('lab');
+    expect(document.activeElement?.id.startsWith('btn-start-')).toBe(true);
+  });
+
+  it('вибір: кредити одразу, загроза — тим самим ходом; рядок журналу кредитів', () => {
+    startParty();
+    card().querySelector<HTMLButtonElement>('.story-pick')!.click(); // старт
+    saveEdit((st) => {
+      st.campaign.threat = 10;
+      st.story.seen.push('gate-bearing');
+      st.story.queue = [{ card: 'gate-bearing', choice: true }];
+    });
+    expect(card().dataset.card).toBe('gate-bearing');
+    expect($('story-title').textContent).toBe('Зоряна');
+    const picks = card().querySelectorAll<HTMLButtonElement>('.story-pick');
+    expect([...picks].map((b) => b.textContent)).toEqual([
+      'Екрани пеленгу: −100 кр, −3 загрози',
+      'Продати пеленг Шпилям: +100 кр, +3 загрози',
+    ]);
+    const money = Number($('money').textContent);
+    picks[1].click();
+    expect(Number($('money').textContent)).toBe(money + 100);
+    expect($('threat-num').textContent).toBe('13'); // без тіку часу
+    expect($('log').textContent).toContain('Сюжетна картка: +100');
+    expect(card().classList.contains('hidden')).toBe(true);
+  });
+
+  it('варіант з витратою без кредитів — вимкнений з причиною', () => {
+    startParty();
+    card().querySelector<HTMLButtonElement>('.story-pick')!.click();
+    saveEdit((st) => {
+      st.econ.money = 50;
+      st.story.seen.push('threat-40');
+      st.story.queue = [{ card: 'threat-40', choice: true }];
+    });
+    const [pay, take] = card().querySelectorAll<HTMLButtonElement>('.story-pick');
+    expect(pay.disabled).toBe(true);
+    expect(card().querySelector('.btn-why')!.textContent).toBe('Бракує кредитів: потрібно 100 кр.');
+    expect(take.disabled).toBe(false);
+  });
+
+  it('перший зонд — картка Куратора поверх картки навчання «Зонд»; навчання — після «Далі»', () => {
+    startParty();
+    card().querySelector<HTMLButtonElement>('.story-pick')!.click();
+    btn('btn-event').click(); // зонд у повітрі — картка «Перший зонд»; картка навчання «Зонд» — під нею
+    expect(card().dataset.card).toBe('first-probe');
+    expect($('story-title').textContent).toBe('Ярема');
+    expect($('tut-card').classList.contains('hidden')).toBe(true);
+    card().querySelector<HTMLButtonElement>('.story-pick')!.click();
+    expect(card().classList.contains('hidden')).toBe(true);
+    expect($('tut-card').dataset.tut).toBe('tut-geo'); // навчання — після сюжетної картки
+    expect($('tut-card').classList.contains('hidden')).toBe(false);
   });
 });

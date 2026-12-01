@@ -594,6 +594,11 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
       rc.forge.group = forgeGroupOf(item);
       rc.forge.pick = item;
     }
+    // п27.3 (аудит PR #591): «Наступний крок» про лабораторію — вкладка «Протоколи» і перший протокол, який можна почати
+    if (kind === 'lab') {
+      rc.lab.group = 0;
+      rc.lab.pick = null;
+    }
     if (selected !== p) select(p);
     else render();
     return true;

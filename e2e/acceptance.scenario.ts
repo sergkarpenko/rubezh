@@ -43,6 +43,12 @@ const AUTO_BATTLE_TIMEOUT_MS = 120_000; // авто-бій іде з аніма�
 
 // Помилки сторінки і консолі за весь прохід. 404 на /favicon.ico — запит
 // браузера до кореня хоста, якого гра не обслуговує, а не дефект гри.
+// п27.3 (ADR-0222): сюжетні картки — вікно поверх геосцени, поки картка в черзі, час стоїть; сценарії рухають час
+// без карток (ключ «off» — як тумблер навчання), дзеркало ядра карток не веде. Картки перевіряє тест «п27.3» нижче.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('rubezh.settings.story', 'off'));
+});
+
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(String(error)));
@@ -1508,7 +1514,8 @@ test('сценарій приймання ADR-0030: партія → місія 
       }
       if (mirror.detected().some((u) => u.status === 'летить'))
         return 'Наступний крок: зонд у повітрі — перехопіть або чекайте приземлення';
-      return 'Наступний крок: рухайте час — сенсорна сітка шукає зонди';
+      // п27.3 (ADR-0222; 245 (в)): техноманта сценарій не наймає, а кредитів на найм вистачає — порада лабораторії
+      return 'Наступний крок: найміть техноманта в «Лабораторії»';
     };
     await expect(page.locator('#next-step')).toHaveText(stepText());
     // Т.80: рядок — у заголовку «Геосцени» праворуч від назви, не в шапці; текст не обрізано
@@ -3276,3 +3283,60 @@ test('Т.261: штурм бази — рамки зони загону з пла
   await page.locator('#btn-auto-battle').click(); // «Стоп»
   expect(errors).toEqual([]);
 });
+
+// п27.3 (ADR-0222; EARS 4 ADR-0220): сюжетна картка — у межах вікна без прокрутки, цілі дотику ≥ 44 px, на шести вікнах
+// гейтів дотику і на десктопі 1366 × 768 мишею: картка старту Куратора і найдовша картка з вибором (інцидент Шпилів)
+for (const win of [...TOUCH_WINDOWS, { name: 'десктоп 1366 × 768', width: 1366, height: 768, isMobile: false, mouse: true }]) {
+  test.describe(`п27.3: сюжетна картка — ${win.name}`, () => {
+    const touch = !('mouse' in win);
+    test.use({ hasTouch: touch, isMobile: win.isMobile, viewport: { width: win.width, height: win.height } });
+
+    test(`п27.3: старт і вибір у межах вікна — ${win.width} × ${win.height}`, async ({ page }) => {
+      const errors = watchErrors(page);
+      await page.addInitScript(() => localStorage.removeItem('rubezh.settings.story'));
+      await page.goto('./');
+      const helpClose = page.locator('#btn-help-close');
+      if (await helpClose.isVisible()) await helpClose.click();
+      await page.locator('#btn-start-new').click();
+      await page.locator('#new-game-more').evaluate((d) => ((d as HTMLDetailsElement).open = true));
+      await page.locator('#new-game-seed').fill(String(SEED));
+      await page.locator('#btn-new-game-start').click();
+      const card = page.locator('#story-card');
+      const fits = async (state: string): Promise<void> => {
+        await expect(card).toBeVisible();
+        const g = await page.evaluate(() => {
+          const o = document.getElementById('story-card')!;
+          const b = o.querySelector('.story-box')!.getBoundingClientRect();
+          return { box: [b.left, b.top, b.right, b.bottom], scroll: o.scrollHeight - o.clientHeight };
+        });
+        expect(g.box[0], state).toBeGreaterThanOrEqual(0);
+        expect(g.box[1], state).toBeGreaterThanOrEqual(0);
+        expect(g.box[2], state).toBeLessThanOrEqual(win.width);
+        expect(g.box[3], state).toBeLessThanOrEqual(win.height);
+        expect(g.scroll, state + ': прокрутка вікна картки').toBeLessThanOrEqual(0);
+        if (touch) expect((await touchAudit(page, '#story-card')).small, state + ': цілі дотику менші за 44 × 44').toEqual([]);
+      };
+      await expect(page.locator('#story-title')).toHaveText('Ярема');
+      await fits('старт');
+      await page.locator('#story-card .story-pick').click(); // «Далі»
+      await expect(card).toBeHidden();
+      await openSave(page);
+      await page.locator('#btn-save-1').click();
+      await page.evaluate(() => {
+        const d = JSON.parse(localStorage.getItem('rubezh.save.1')!) as { state: { story: { seen: string[]; queue: object[] } } };
+        d.state.story.seen.push('incident-north');
+        d.state.story.queue = [{ card: 'incident-north', choice: true }];
+        localStorage.setItem('rubezh.save.1', JSON.stringify(d));
+      });
+      await page.locator('#btn-load-1').click();
+      if (await page.locator('#save-dialog').isVisible()) await page.locator('#btn-save-close').click();
+      await expect(page.locator('#story-title')).toHaveText('Радниця Ілона');
+      await expect(page.locator('#story-card .story-pick')).toHaveText([
+        'Допомогти Шпилям: −100 кр, +10 довіри',
+        'Взяти внесок Шпилів: +100 кр, −10 довіри',
+      ]);
+      await fits('інцидент з вибором');
+      expect(errors).toEqual([]);
+    });
+  });
+}

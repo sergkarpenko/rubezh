@@ -1,0 +1,215 @@
+// src/ui/story-card.ts (п27.3, ADR-0222; ADR-0220 п. 11–12, EARS 4): сюжетна картка на геосцені.
+// Голова черги ядра (`currentStory`, ADR-0221) — вікно з портретом мовця, іменем і роллю, текстом і кнопками:
+// «Далі» чи два варіанти з наслідком у підписі (недоступний — вимкнений з причиною). Рішення власника «Стоїть
+// (Рекомендовано)»: поки картка в черзі, час геосцени стоїть (main.ts — `runTime` і клавіші); картки — лише на
+// геосцені, після бою й після вікон (роль, перемога); картка навчання ховається під сюжетною і повертається після неї
+// (ADR-0222 п. 6: кандидат ADR-0220 п. 12 «навчання — першим» лишав би час стояти під карткою навчання).
+// Портрети мовців — assets/speakers.png (1280 × 160, клітинки 160 × 160, стовпці — `STORY_SPEAKERS`); картка загону —
+// бюст бійця з assets/portraits.png (`portraitHtml`), ім'я й позивний — з ростеру, загиблого — з пулів за номером.
+// Чиста частина — `storyView`; DOM — `createStoryCard`.
+
+import { newCareer } from '../core/career';
+import type { Party } from '../core/save';
+import { SOLDIER_NAMES } from '../core/squad';
+import { canChoose, currentStory, storyCard, storyChoices, type StoryEffect } from '../core/story';
+import { portraitHtml } from './portrait';
+import { STORY_SPEAKERS, STORY_TEXTS, type StorySpeakerKey } from './story-texts';
+import speakersUrl from '../../assets/speakers.png';
+
+export const SPEAKER_CELL = 160;
+export const SPEAKER_COLS = 8;
+/** Розмір портрета на картці, CSS px (атлас 160 — чіткий на екрані ×2). */
+export const STORY_PORTRAIT = 88;
+
+/** Ключ тумблера сюжетних карток у localStorage (поза сейвом): 'off' — картки не показуються (e2e і тести сторінки). */
+export const STORY_STORE_KEY = 'rubezh.settings.story';
+
+export interface StoryButton {
+  option: 0 | 1 | null; // null — «Далі»
+  label: string;
+  disabled: boolean;
+  why?: string; // причина вимкненої кнопки
+}
+
+export interface StoryView {
+  card: string;
+  name: string;
+  role: string;
+  portrait: { kind: 'speaker'; col: number } | { kind: 'soldier'; id: string };
+  text: string;
+  buttons: StoryButton[];
+}
+
+// Ім'я й позивний бійця s{n}: живий — з ростеру й кар'єри; загиблий — з пулів за номером найму (як rosterSoldier
+// і newCareer; кар'єра загиблого видалена, ADR-0221 «Ризик»).
+export function soldierLabel(party: Pick<Party, 'roster'>, id: string): { name: string; callsign: string } {
+  const unit = party.roster.soldiers.find((s) => s.id === id);
+  const career = party.roster.careers[id];
+  const index = Math.max(0, Number(/^s(\d+)$/.exec(id)?.[1] ?? '1') - 1);
+  const base = SOLDIER_NAMES[index % SOLDIER_NAMES.length];
+  const name = unit?.name ?? (index < SOLDIER_NAMES.length ? base : base + ' ' + (Math.floor(index / SOLDIER_NAMES.length) + 1));
+  return { name, callsign: career?.callsign ?? newCareer(index).callsign };
+}
+
+// Причина вимкненого варіанта — як у кнопках «Кузні» й лабораторії.
+function whyNot(party: Pick<Party, 'econ'>, fx: StoryEffect): string | undefined {
+  return canChoose(party, fx) ? undefined : 'Бракує кредитів: потрібно ' + -(fx.money ?? 0) + ' кр.';
+}
+
+/** Вигляд голови черги: null — черга порожня. */
+export function storyView(party: Pick<Party, 'roster' | 'econ' | 'story'>): StoryView | null {
+  const entry = currentStory(party.story);
+  if (entry === null) return null;
+  const card = storyCard(entry.card);
+  const t = STORY_TEXTS[card.id];
+  if (t === undefined) throw new Error('Немає тексту сюжетної картки: ' + card.id);
+  const choices = storyChoices(party.story);
+  let text = t.text + (choices !== null && t.offer !== undefined ? ' ' + t.offer : '');
+  let view: Omit<StoryView, 'text' | 'buttons'>;
+  if (card.speaker === 'soldier') {
+    const id = entry.soldier ?? 's1';
+    const who = soldierLabel(party, id);
+    text = text.replace('{callsign}', '«' + who.callsign + '»').replace('{name}', who.name);
+    view = { card: card.id, name: '«' + who.callsign + '» · ' + who.name, role: 'Загін «Рубежу»', portrait: { kind: 'soldier', id } };
+  } else {
+    const key: StorySpeakerKey = card.speaker === 'district' ? card.region! : card.speaker;
+    const s = STORY_SPEAKERS[key];
+    view = { card: card.id, name: s.name, role: s.role, portrait: { kind: 'speaker', col: s.col } };
+  }
+  const buttons: StoryButton[] =
+    choices === null
+      ? [{ option: null, label: 'Далі', disabled: false }]
+      : choices.map((fx, i) => {
+          const why = whyNot(party, fx);
+          return { option: i as 0 | 1, label: t.labels![i], disabled: why !== undefined, ...(why ? { why } : {}) };
+        });
+  return { ...view, text, buttons };
+}
+
+const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
+/** Портрет мовця size × size з атласа assets/speakers.png. */
+export function speakerHtml(col: number, size = STORY_PORTRAIT): string {
+  const k = size / SPEAKER_CELL;
+  return (
+    '<span class="story-face" data-speaker="' +
+    col +
+    '" style="width:' +
+    size +
+    'px;height:' +
+    size +
+    'px;background-image:url(' +
+    speakersUrl +
+    ');background-size:' +
+    SPEAKER_CELL * SPEAKER_COLS * k +
+    'px ' +
+    size +
+    'px;background-position:' +
+    -col * size +
+    'px 0"></span>'
+  );
+}
+
+export function storyCardHtml(v: StoryView): string {
+  const face = v.portrait.kind === 'speaker' ? speakerHtml(v.portrait.col) : portraitHtml(v.portrait.id, STORY_PORTRAIT, 'story');
+  return (
+    '<div class="panel screen-dialog story-box"><div class="story-head">' +
+    face +
+    '<div><h2 id="story-title" tabindex="-1">' +
+    esc(v.name) +
+    '</h2><div class="meta">' +
+    esc(v.role) +
+    '</div></div></div><p id="story-text">' +
+    esc(v.text) +
+    '</p><div class="story-actions">' +
+    v.buttons
+      .map(
+        (b) =>
+          '<button type="button" class="story-pick' +
+          (b.option === null ? ' primary' : '') +
+          '" data-option="' +
+          (b.option ?? '') +
+          '"' +
+          (b.disabled ? ' disabled' : '') +
+          '>' +
+          esc(b.label) +
+          '</button>' +
+          (b.why !== undefined ? '<div class="btn-why">' + esc(b.why) + '</div>' : '')
+      )
+      .join('') +
+    '</div></div>'
+  );
+}
+
+export interface StoryCardDeps {
+  getParty: () => Party | null;
+  blocked: () => boolean; // інше вікно чи бій — картка чекає
+  dismiss: () => void; // «Далі»
+  choose: (option: 0 | 1) => void; // вибір: ядро + застосування наслідку тим самим ходом (main.ts)
+}
+
+export interface StoryCardCtl {
+  sync(): void; // показати голову черги, сховати, коли черга порожня
+  pending(): boolean; // у черзі є картка (час стоїть)
+  enabled(): boolean;
+}
+
+export interface StoryStore {
+  read(): string | null;
+}
+
+const browserStore: StoryStore = { read: () => localStorage.getItem(STORY_STORE_KEY) };
+
+export function createStoryCard(deps: StoryCardDeps, store: StoryStore = browserStore): StoryCardCtl {
+  const box = typeof document === 'undefined' ? null : document.getElementById('story-card');
+  const enabled = (): boolean => {
+    try {
+      return store.read() !== 'off';
+    } catch {
+      return true;
+    }
+  };
+  let shown: string | null = null; // ключ показаної картки: id + позиція в черзі
+
+  function hide(): void {
+    if (box === null || box.classList.contains('hidden')) return;
+    box.classList.add('hidden');
+    box.innerHTML = '';
+    shown = null;
+  }
+
+  function sync(): void {
+    const p = deps.getParty();
+    const v = p === null || !enabled() ? null : storyView(p);
+    if (box === null || v === null) {
+      hide();
+      return;
+    }
+    const key = v.card + ':' + p!.story.seen.length + ':' + p!.econ.money;
+    if (!box.classList.contains('hidden') && shown === key) return;
+    if (box.classList.contains('hidden') && deps.blocked()) return;
+    box.innerHTML = storyCardHtml(v);
+    box.dataset.card = v.card;
+    box.classList.remove('hidden');
+    shown = key;
+    for (const b of box.querySelectorAll<HTMLButtonElement>('.story-pick')) {
+      b.onclick = () => {
+        hide();
+        const o = b.dataset.option;
+        if (o === '') deps.dismiss();
+        else deps.choose(Number(o) as 0 | 1);
+      };
+    }
+    // фокус — на заголовок (як вікно ролі, аудит PR #501): утриманий Enter не обирає варіант наступної картки
+    box.querySelector<HTMLElement>('#story-title')?.focus();
+  }
+
+  return {
+    sync,
+    pending: () => {
+      const p = deps.getParty();
+      return p !== null && enabled() && currentStory(p.story) !== null;
+    },
+    enabled,
+  };
+}

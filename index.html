@@ -1973,6 +1973,65 @@
         outline: 3px solid #ffb454 !important;
         outline-offset: 2px;
       }
+      /* п27.3 (ADR-0222): сюжетна картка — портрет мовця 88 px, ім'я й роль, текст до 200 символів, кнопки під
+         текстом (варіанти вибору — на всю ширину, «Далі» — праворуч); без прокрутки на шести вікнах гейтів дотику */
+      #story-card .story-box {
+        max-width: 460px;
+        width: 100%;
+        box-sizing: border-box;
+        border-color: #ffb454;
+        /* тло панелі явно: на телефоні в альбомі рамка панелі без тла (вікно поверх мапи читалося б крізь текст) */
+        background: rgba(12, 18, 30, 0.97);
+        padding: 12px 14px;
+        border: 1px solid #ffb454;
+        border-radius: 10px;
+      }
+      .story-head {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .story-head h2 {
+        margin: 0;
+        color: #ffb454;
+      }
+      .story-face,
+      .story-head .pt {
+        flex: none;
+        display: inline-block;
+        border-radius: 8px;
+        border: 1px solid #b5893a;
+        background-repeat: no-repeat;
+        overflow: hidden;
+      }
+      #story-text {
+        margin: 10px 0 12px;
+        line-height: 1.45;
+      }
+      .story-actions {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+      }
+      .story-actions .story-pick {
+        text-align: left;
+        padding: 8px 10px;
+      }
+      .story-actions .story-pick.primary {
+        align-self: flex-end;
+        min-width: 120px;
+        text-align: center;
+      }
+      @media (max-height: 420px) {
+        .story-face,
+        .story-head .pt {
+          zoom: 0.73;
+        }
+        #story-text {
+          margin: 6px 0 8px;
+        }
+      }
       /* П12.2 (ADR-0065): модальні вікна навігації — діалог нової партії,
          меню гри, підтвердження виходу (без анімацій — перемикання класів);
          П12.3: вікно «Налаштування» — той самий патерн */
@@ -1982,6 +2041,7 @@
       #exit-confirm,
       #evac-confirm,
       #role-dialog,
+      #story-card,
       #loadout-dialog,
       #settings-dialog,
       #save-dialog {
@@ -4017,6 +4077,8 @@
     <!-- Т.71 (ADR-0075): підтвердження евакуації останнього оперативника — контент генерує src/main.ts -->
     <section class="hidden" id="evac-confirm"></section>
     <section class="hidden" id="role-dialog" role="dialog" aria-modal="true" aria-labelledby="role-dialog-title"></section>
+    <!-- п27.3 (ADR-0222): сюжетна картка — вміст будує src/ui/story-card.ts -->
+    <section class="hidden" id="story-card" role="dialog" aria-modal="true" aria-labelledby="story-title"></section>
     <!-- п20.4 (ADR-0168): «Спорядження перед вильотом» — вміст будує src/ui/loadout.ts -->
     <section class="hidden" id="loadout-dialog" role="dialog" aria-modal="true" aria-labelledby="loadout-title"></section>
     <!-- П12.3 (ADR-0065/0059): скелет вікна «Налаштування» — контент генерує
