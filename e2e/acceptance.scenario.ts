@@ -1082,6 +1082,10 @@ test('сценарій приймання ADR-0030: партія → місія 
     // Т.44: зона ходу — на пікселях канви. Середній зелений канал центральної ділянки 24 × 24 px кожної клітинки
     // до і після вибору оперативника: заливка зони rgba(127,226,160,0.09) піднімає його щонайменше на 2 (на сіді сценарію — від 9,2),
     // поза зоною він не міняється. Множина таких клітинок дорівнює зоні з дзеркала (findPath до кожної клітинки).
+    // п27.6 (ADR-0225): погода району (дощ, іскри, неон) міняє пікселі з кожним кадром ambient — піксельні гейти зони
+    // й штриха туману — за системного «менше руху» (ambient без ефектів, ADR-0124); знято — перед перевіркою циклу нижче
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(null)))));
     const greens = (): Promise<number[]> =>
       page.evaluate(() => {
         const cv = document.getElementById('battle') as HTMLCanvasElement;
@@ -1191,6 +1195,7 @@ test('сценарій приймання ADR-0030: партія → місія 
       }
     );
     expect(hatch.on - hatch.off, 'Т.143: штрих туману ' + JSON.stringify(hatch)).toBeGreaterThan(3);
+    await page.emulateMedia({ reducedMotion: null }); // п27.6: погода знову грає
     // Т.143 (ADR-0124): системне «менше руху» зупиняє JS-цикл ambient (пульс стін, дихання) за увімкненої «Анімації»:
     // за 400 мс спокою бою — жодного requestAnimationFrame; знято — цикл знову планує кадри
     const rafCalls = (): Promise<number> =>
