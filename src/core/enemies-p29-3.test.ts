@@ -361,3 +361,57 @@ describe('п29.3: «заклинач» (EARS 5; рішення власника 
     expect(found).toBe(true);
   });
 });
+
+// аудит PR #612: заклинач-засідник без дозору; дозором не стріляє; unveil — лише з невидимості; укриття — без заклинача
+describe('п29.3: виправлення аудиту PR #612', () => {
+  it('засідка зі складу місії: заклинач-засідник — ambush без дозору', () => {
+    let found = 0;
+    for (let seed = 1; seed <= 6 && found === 0; seed++)
+      for (let day = 1; day <= 20; day++) {
+        const g = createGeoGame({ seed, spawnChance: 0 });
+        g.minute = (day - 1) * 1440 + 600;
+        g.probes.push({
+          id: 'u1',
+          kind: 'збирач',
+          pos: { ...g.base },
+          target: { ...g.base },
+          detected: true,
+          status: 'приземлився',
+          landedTicksLeft: 8,
+        });
+        for (const u of createMission(g, 'u1', { threat: 40 }).state.units)
+          if (u.kind === 'caster' && u.ambush === true) {
+            found++;
+            expect(u.overwatch).toBe(false);
+          }
+      }
+    expect(found).toBeGreaterThan(0);
+  });
+
+  it('заклинач і підривник з дозором (поставленим напряму) не стріляють по тому, хто рухається', () => {
+    for (const kind of ['caster', 'bomber'] as const) {
+      const w = makeEnemy(kind, 'a1', 0, at(5, 2));
+      w.overwatch = true;
+      w.dmgBonus = 1;
+      const st = battle([op('p1', at(5, 8)), w], alwaysHit, 'player');
+      moveUnit(st, 'p1', [at(5, 7)]);
+      expect(st.log.some((e) => e.type === 'shot')).toBe(false);
+    }
+  });
+
+  it('unveil — лише коли привид у мить пострілу невидимий: впритул до бійця — без події, але розкритий', () => {
+    const s = makeEnemy('shadow', 'a1', 0, at(5, 5));
+    const st = battle([op('p1', at(5, 6), 30), s]);
+    resolveAttack(st, 'a1', 'p1', 'snap');
+    expect(st.log.some((e) => e.type === 'unveil')).toBe(false);
+    expect(s.revealed).toBe(true);
+  });
+
+  it('coverRank: від заклинача укриття не рахується (не стріляє)', async () => {
+    const { coverRank, COVER_SCORE } = await import('./ai-utils');
+    const p = op('p1', at(5, 5));
+    const c = makeEnemy('caster', 'a1', 0, at(5, 2));
+    const st = battle([p, c]);
+    expect(coverRank(st, p, p.pos, [c])).toBe(COVER_SCORE.out);
+  });
+});

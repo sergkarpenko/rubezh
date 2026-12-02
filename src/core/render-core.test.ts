@@ -427,6 +427,20 @@ describe('П14.4: подієві ефекти 2.0 — тригери подій 
     expect(anims.map((x) => x.kind)).toEqual(['dnum']);
     expect(anims[0].kind === 'dnum' && anims[0].hpFx).toEqual([{ unitId: 'a2', before: 5, after: 8 }]);
   });
+
+  it('п29.3 (аудит PR #612): невидимий (hidden) — без «+N», числа гранати й спалаху дозору, хоч клітинка видима', () => {
+    const a2 = unit('a2', 'alien', 4, 3);
+    a2.hp = 8;
+    const vis = new Set(['4,3']);
+    const hid = new Set(['a2']);
+    const mend: GameEvent[] = [{ type: 'mend', unitId: 'a1', targetId: 'a2', healed: 3 }];
+    expect(animsFromEvents(mend, [a2], vis, undefined, undefined, hid)).toEqual([]);
+    const ow: GameEvent[] = [{ type: 'overwatch', unitId: 'a2', armed: true }];
+    expect(animsFromEvents(ow, [a2], vis, undefined, undefined, hid)).toEqual([]);
+    expect(animsFromEvents(ow, [a2], vis).map((x) => x.kind)).toEqual(['owflash']);
+    const gr: GameEvent[] = [{ type: 'grenade', unitId: 's1', center: { x: 4, y: 3 }, hits: [{ unitId: 'a2', damage: 3 }] }];
+    expect(animsFromEvents(gr, [a2], vis, undefined, undefined, hid).map((x) => x.kind)).toEqual(['boom']);
+  });
 });
 
 describe('П14.4: детерміновані частинки вибуху (без RNG — ADR-0003)', () => {

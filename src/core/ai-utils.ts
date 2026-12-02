@@ -121,7 +121,8 @@ export const COVER_SCORE = { none: 0, half: 1, full: 2, out: 3 } as const;
 export function coverRank(state: GameState, u: Unit, pos: Vec2, enemies: Unit[]): number {
   let rank: number = COVER_SCORE.out;
   for (const e of enemies) {
-    if (e.weapon.range <= 1 || distance(e.pos, pos) > e.weapon.range) continue;
+    // п29.3 (аудит PR #612): заклинач не стріляє — укриття від нього не рахується
+    if (e.kind === 'caster' || e.weapon.range <= 1 || distance(e.pos, pos) > e.weapon.range) continue;
     if (!hasLineOfSight(state, e.pos, pos, u.side, u.pos)) continue;
     rank = Math.min(rank, COVER_SCORE[coverOf(state.map, pos, e.pos)]);
     if (rank === COVER_SCORE.none) break;

@@ -246,6 +246,7 @@ function broken(s: GameState, ids: string): string[] {
     if (e.type !== 'shot') continue;
     const sh = byId.get(e.shooterId)!;
     const tg = byId.get(e.targetId)!;
+    if (sh.kind === 'caster') bad.push(sh.id + ': заклинач стріляє'); // п29.3 (аудит PR #612): і з дозору
     if (!weaponHasMode(sh.weapon, e.mode)) bad.push(sh.id + ': режим ' + e.mode + ' не зброї «' + sh.weapon.name + '»');
     if (distance(pos.get(sh.id)!, pos.get(tg.id)!) > sh.weapon.range) bad.push(sh.id + ': постріл далі дальності ' + sh.weapon.range);
     if (pierce !== null && pierce.left === undefined) pierce.left = sh.weapon.modes[e.mode].shots;

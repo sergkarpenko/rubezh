@@ -222,6 +222,7 @@ describe('п27.6: порядок звуків пачки і довідник ю�
     expect(soundOrder([d('a1'), d('a2'), g]).map((e) => e.type)).toEqual(['grenade', 'death', 'death']);
     const sh = ev({ type: 'shot', shooterId: 'a', mode: 'snap', hit: true });
     expect(soundOrder([ev({ type: 'shield' }), sh]).map((e) => e.type)).toEqual(['shot', 'shield']);
+    expect(soundOrder([ev({ type: 'ward_hit' }), sh]).map((e) => e.type)).toEqual(['shot', 'ward_hit']); // п29.3 (аудит PR #612)
     expect(soundOrder([d('a1'), ev({ type: 'barrel_shot' }), ev({ type: 'move' })]).map((e) => e.type)).toEqual([
       'barrel_shot',
       'death',

@@ -1004,11 +1004,13 @@ export function drawAlienSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteView
   drawFootRing(ctx, u);
   if (u.figure === 'anchor') drawAnchorSprite(ctx, u);
   else {
-    if (u.kind === 'shadow') ctx.globalAlpha = SHADOW_ALPHA; // п29.3 (ADR-0237 п. 6): привид — напівпрозорий
+    // п29.3 (ADR-0237 п. 6): привид — напівпрозорий, від прозорості виклику (згасання смерті, «менше руху» — аудит PR #612)
+    const a0 = alphaOf(ctx);
+    if (u.kind === 'shadow') ctx.globalAlpha = a0 * SHADOW_ALPHA;
     if (unitAtlasImg !== null)
       drawAtlasUnit(ctx, u, ATLAS_ROW[u.kind ?? 'demon'], unitAtlasImg); // п17.5: ряд за типом
     else drawPixelSprite(ctx, (u.frame ?? 0) === 1 ? ALIEN_STEP : ALIEN_STAND, u.cx, u.cy, SPRITE_SCALE);
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = a0;
   }
   drawWard(ctx, u);
   drawCrown(ctx, u);
@@ -1019,21 +1021,28 @@ export function drawAlienSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteView
   if (u.selected) drawSelectionBrackets(ctx, u.cx, u.cy);
 }
 
+// п29.3 (аудит PR #612): поточна прозорість канви (мок-контексти тестів без числа — 1)
+function alphaOf(ctx: CanvasRenderingContext2D): number {
+  const a = ctx.globalAlpha as unknown;
+  return typeof a === 'number' ? a : 1;
+}
+
 // п29.3 (ADR-0237 п. 5): «Оберіг» — бульбашка кольору заклинача навколо фігури і число поглинання в куті.
 export const WARD_R = 30;
 export function drawWard(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
   if (u.ward === undefined || u.ward <= 0) return;
   const color = ENEMY_LOOK.caster.ring;
-  ctx.globalAlpha = 0.18;
+  const a0 = alphaOf(ctx);
+  ctx.globalAlpha = a0 * 0.18;
   ctx.fillStyle = color;
   ctx.beginPath();
   ctx.arc(u.cx, u.cy - 4, WARD_R, 0, Math.PI * 2);
   ctx.fill();
-  ctx.globalAlpha = 0.9;
+  ctx.globalAlpha = a0 * 0.9;
   ctx.strokeStyle = color;
   ctx.lineWidth = 2;
   ctx.stroke();
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = a0;
   ctx.fillStyle = color;
   ctx.font = 'bold 11px sans-serif';
   ctx.textAlign = 'center';

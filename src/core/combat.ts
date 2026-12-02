@@ -847,6 +847,7 @@ export function sideSees(state: GameState, side: Side, pos: Vec2): boolean {
 function triggerOverwatch(state: GameState, mover: Unit): void {
   for (const w of state.units) {
     if (!w.alive || !w.overwatch || w.side === mover.side) continue;
+    if (w.kind === 'caster' || w.kind === 'bomber') continue; // п29.3 (аудит PR #612): не стріляють і з дозору
     const d = distance(w.pos, mover.pos);
     if (d > w.weapon.range) continue;
     if (hiddenFrom(state, mover, w.side)) continue; // п29.3 (ADR-0237 п. 4): по невидимому привиду дозор не стріляє
@@ -961,10 +962,18 @@ function wardAbsorb(state: GameState, t: Unit, damage: number): number {
 }
 
 // Перший постріл привида (по юніту, з дозору чи по бочці) розкриває його до кінця бою; подія — перед пострілом.
+// Подія — лише коли привид у мить пострілу справді невидимий для іншої сторони (аудит PR #612: поруч із бійцем його
+// видно — «з невидимості» було б хибно).
 function unveil(state: GameState, s: Unit): void {
   if (s.kind !== 'shadow' || s.revealed) return;
+  const hidden = hiddenFrom(state, s, s.side === 'alien' ? 'player' : 'alien');
   s.revealed = true;
-  state.log.push({ type: 'unveil', unitId: s.id });
+  if (hidden) state.log.push({ type: 'unveil', unitId: s.id });
+}
+
+// п29.3: id юнітів, невидимих для сторони side (для шару відображення: анімації, журнал, прев'ю).
+export function hiddenIds(state: { readonly units: readonly Unit[] }, side: Side): Set<string> {
+  return new Set(state.units.filter((u) => hiddenFrom(state, u, side)).map((u) => u.id));
 }
 
 // Чи стоїть «Оберіг» цього заклинача на комусь (один активний на заклинача, до розбиття).

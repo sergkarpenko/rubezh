@@ -42,6 +42,7 @@ export interface JournalDeps {
   unitName(id: string): string; // назва юніта бою для тексту пострілів
   isMelee?(id: string): boolean; // п17.5: стрілець б'є впритул (гончак) — у дужках «кігті», а не режим
   cellSeen?(p: { x: number; y: number }): boolean; // п26.5: клітинку видно загону (поява з розриву в тумані — «ворог»)
+  unitSeen?(id: string): boolean; // п29.3 (аудит PR #612): юніта видно загону (не в тумані й не невидимий привид)
   onGeoEvent(e: GeoEvent): void; // П7.5 (ADR-0032): анімації перехоплення з geo-подій
   // П11.7 (ADR-0059): звуки — там, де журнал уже бачить подію (без дублювання
   // умов); опціональні, щоб ізоляція звуку лишалась тривіальною (критерій 1).
@@ -152,13 +153,24 @@ export function createJournal(deps: JournalDeps): Journal {
 
   // Бойові події (state.log) → журнал: постріли і смерті (туман не порушуємо:
   // події пишуться лише про реальні дії, а читач — гравець, який їх бачив).
+  const warded = new Set<string>(); // п29.3: цілі «Оберегу» до найближчої події шкоди
   function drainBattleLog(): void {
     const log = deps.battleLog();
     if (!log) return;
     const batch: GameEvent[] = [];
     for (; seenBattleLog < log.length; seenBattleLog++) {
       const e = log[seenBattleLog];
-      const msg = battleEventText(e, deps.unitName, deps.isMelee, deps.cellSeen);
+      let msg = battleEventText(e, deps.unitName, deps.isMelee, deps.cellSeen, deps.unitSeen);
+      // п29.3 (аудит PR #612): шкоду 0 після «Оберегу» — «оберіг», а не «щит» (витратник бійця)
+      if (e.type === 'ward_hit') warded.add(e.unitId);
+      if (msg !== null && warded.size > 0 && (e.type === 'shot' || e.type === 'grenade')) {
+        const zero =
+          e.type === 'shot'
+            ? e.hit && e.damage === 0 && warded.has(e.targetId)
+            : e.hits.some((h) => h.damage === 0 && warded.has(h.unitId));
+        if (zero) msg = { ...msg, text: msg.text.replace(/щит/g, 'оберіг') };
+      }
+      if (e.type === 'shot' || e.type === 'grenade') warded.clear();
       if (msg) journal(msg.text, msg.cls, 'battle');
       // П11.7 (ADR-0059): постріл/влучання/смерть → звук (drain-контур журналу); п27.6 — пачкою в порядку `soundOrder`
       batch.push(e);
@@ -255,7 +267,8 @@ export function battleEventText(
   e: GameEvent,
   name: (id: string) => string,
   melee: (id: string) => boolean = () => false,
-  seen: (p: { x: number; y: number }) => boolean = () => true // п26.5 (ADR-0217): поза оглядом — без імені
+  seen: (p: { x: number; y: number }) => boolean = () => true, // п26.5 (ADR-0217): поза оглядом — без імені
+  unitSeen: (id: string) => boolean = () => true // п29.3 (аудит PR #612): невидимий чи в тумані — «ворог» / без рядка
 ): { text: string; cls: string } | null {
   if (e.type === 'shot') {
     const how = melee(e.shooterId) ? 'кігті' : MODE_LABEL[e.mode];
@@ -276,8 +289,9 @@ export function battleEventText(
     return { text: '✚ ' + name(e.unitId) + ' лікує ' + name(e.targetId) + ': +' + e.healed + ' HP', cls: 'win' };
   }
   if (e.type === 'grenade') {
+    const who = (id: string): string => (unitSeen(id) ? name(id) : 'ворог'); // п29.3: невидимий привид у зоні — без імені
     const hits =
-      e.hits.length > 0 ? e.hits.map((h) => (h.damage > 0 ? '−' + h.damage : 'щит') + ' ' + name(h.unitId)).join(', ') : 'у зоні нікого';
+      e.hits.length > 0 ? e.hits.map((h) => (h.damage > 0 ? '−' + h.damage : 'щит') + ' ' + who(h.unitId)).join(', ') : 'у зоні нікого';
     // п26.4 (ADR-0216): вибух бочки «Промзони» — свій рядок
     if (e.barrel) return { text: '✹ Вибух бочки в (' + e.center.x + ', ' + e.center.y + '): ' + hits, cls: '' };
     // п29.2 (ADR-0236 п. 3): вибух підривника — свій рядок (у тумані — без клітинки)
@@ -305,14 +319,18 @@ export function battleEventText(
   if (e.type === 'shield') return { text: '◈ ' + name(e.unitId) + ': «Щит» поглинув влучання', cls: 'win' };
   // п29.3 (ADR-0237 п. 4–5): привид розкрився пострілом; «Оберіг» і лікування заклинача
   if (e.type === 'unveil') return { text: '◌ ' + name(e.unitId) + ' стріляє з невидимості', cls: 'lose' };
-  if (e.type === 'ward')
-    return { text: '◈ ' + name(e.unitId) + ' ставить «Оберіг» на ' + name(e.targetId) + ' (' + e.amount + ')', cls: '' };
-  if (e.type === 'ward_hit')
+  // п29.3 (аудит PR #612): чари, яких загін не бачить (обидва в тумані чи невидимі), — без рядка; один — «ворог»
+  const nm2 = (id: string): string => (unitSeen(id) ? name(id) : 'ворог');
+  if ((e.type === 'ward' || e.type === 'mend') && !unitSeen(e.unitId) && !unitSeen(e.targetId)) return null;
+  if (e.type === 'ward') return { text: '◈ ' + nm2(e.unitId) + ' ставить «Оберіг» на ' + nm2(e.targetId) + ' (' + e.amount + ')', cls: '' };
+  if (e.type === 'ward_hit') {
+    if (!unitSeen(e.unitId)) return null;
     return {
       text: '◈ «Оберіг» ' + name(e.unitId) + ' поглинув ' + e.absorbed + (e.left > 0 ? ', лишилось ' + e.left : ' — розбито'),
       cls: '',
     };
-  if (e.type === 'mend') return { text: '✚ ' + name(e.unitId) + ' лікує ' + name(e.targetId) + ': +' + e.healed + ' HP', cls: '' };
+  }
+  if (e.type === 'mend') return { text: '✚ ' + nm2(e.unitId) + ' лікує ' + nm2(e.targetId) + ': +' + e.healed + ' HP', cls: '' };
   if (e.type === 'charge')
     return { text: '⚡ ' + name(e.shooterId) + ': «Пробивний заряд» — броню пробито (' + name(e.targetId) + ')', cls: '' };
   if (e.type === 'field_aid') {

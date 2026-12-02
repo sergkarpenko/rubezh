@@ -55,6 +55,7 @@ import {
   grenadeZone,
   hasLineOfSight,
   hiddenFrom,
+  hiddenIds,
   weaponHasMode,
   stimBlock,
   RIFLE,
@@ -478,7 +479,14 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const hpBefore = takeHpBefore(mission.state); // Т.218: і без rAF — знімок не застаріває
     if (!deps.hasRaf()) return;
     deps.anim.push(
-      animsFromEvents(mission.state.log.slice(prevLen), mission.state.units, visibleCells(), hpBefore, mission.state.map.vision)
+      animsFromEvents(
+        mission.state.log.slice(prevLen),
+        mission.state.units,
+        visibleCells(),
+        hpBefore,
+        mission.state.map.vision,
+        hiddenIds(mission.state, 'player') // п29.3 (аудит PR #612): невидимий привид — без чисел і спалахів
+      )
     );
   }
 

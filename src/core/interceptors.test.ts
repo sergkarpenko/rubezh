@@ -96,7 +96,7 @@ describe('п19.3: ангари і перший перехоплювач', () => 
     interceptRound(ic, geo, 'відступ');
     for (const e of ic.log) expect('fighter' in e || 'region' in e, e.type).toBe(false);
     expect(ic.log.at(-1)).toEqual({ type: 'fighter_returned', pos: geo.base, minute: geo.minute });
-  });
+  }, 30_000); // п29.3 (CI PR #612): партія бота на 20 діб під покриттям у CI — ≈ 6 с
 });
 
 describe('п19.3: купівля в «Кузні» (EARS 5)', () => {

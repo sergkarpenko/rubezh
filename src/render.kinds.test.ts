@@ -313,7 +313,25 @@ describe('п29.3: привид і заклинач — кадри чинних �
     const sh = ctxRec();
     drawUnitSprite(sh.ctx, { ...view, kind: 'shadow' });
     const alphas = sh.sets.filter((x) => x.p === 'globalAlpha').map((x) => x.v);
-    expect(alphas.slice(0, 2)).toEqual([SHADOW_ALPHA, 1]);
+    expect(alphas.slice(0, 2)).toEqual([SHADOW_ALPHA, 1]); // мок без числа прозорості — від 1
+    // аудит PR #612: від прозорості виклику (згасання смерті) — множенням і з поверненням
+    const sets: number[] = [];
+    let alpha = 0.5;
+    const real = new Proxy(
+      {},
+      {
+        get: (_t, p) => (p === 'globalAlpha' ? alpha : () => undefined),
+        set: (_t, p, v) => {
+          if (p === 'globalAlpha') {
+            alpha = v as number;
+            sets.push(alpha);
+          }
+          return true;
+        },
+      }
+    ) as unknown as CanvasRenderingContext2D;
+    drawUnitSprite(real, { ...view, kind: 'shadow' });
+    expect(sets.slice(0, 2)).toEqual([0.5 * SHADOW_ALPHA, 0.5]);
     const plain = ctxRec();
     drawWard(plain.ctx, { ...view, kind: 'demon' });
     expect(plain.calls).toEqual([]);

@@ -75,7 +75,7 @@ import { AnimEngine, calmAnim, geoTrailPoints, makeGeoScanAnim, makeGeoTrailAnim
 // П12.2 (ADR-0065): serializeParty — ще й контрольна точка «незбережених
 // змін» для підтвердження виходу (той самий детермінований стан, без дублів).
 import { createParty, progressSnapshot, type Party } from './core/save';
-import { seenEnemies } from './core/combat';
+import { hiddenFrom, seenEnemies } from './core/combat';
 import { createTutorial, TUT_KEYS, type TutorialFacts } from './ui/tutorial';
 import { campaignTick, type DifficultyPreset } from './core/campaign';
 import { chooseStory, dismissStory, storyTick } from './core/story';
@@ -271,6 +271,13 @@ const journalUI = createJournal({
   unitName,
   isMelee: (id) => ui.mission?.state.units.find((x) => x.id === id)?.kind === 'hound', // п17.5: «(кігті)»
   cellSeen: (p) => battle.visibleCells().has(p.x + ',' + p.y), // п26.5: поява з розриву в тумані — без імені
+  // п29.3 (аудит PR #612): юніт у тумані чи невидимий привид — без імені в рядках чар і гранати
+  unitSeen: (id) => {
+    const st = ui.mission?.state;
+    const u = st?.units.find((x) => x.id === id);
+    if (st === undefined || u === undefined) return true;
+    return u.side === 'player' || (battle.visibleCells().has(u.pos.x + ',' + u.pos.y) && !hiddenFrom(st, u, 'player'));
+  },
   onGeoEvent: (e) => {
     if (hasRaf) geoAnim.push(...motion(interceptAnims(e as InterceptEvent)));
   },

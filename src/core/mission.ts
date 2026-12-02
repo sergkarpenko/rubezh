@@ -343,13 +343,13 @@ function placeAmbush(state: GameState, aliens: Unit[], landing: Landing, squadCe
     }
   cells.sort((a, b) => distance(a, mid) - distance(b, mid) || a.y - b.y || a.x - b.x);
   const n = Math.min(AMBUSH_MAX, Math.max(1, Math.floor(aliens.length / 2)));
-  // п29.2: підривник дозору не тримає (п29.3: заклинач у засідці стоїть без дозору — `aiStep`)
+  // п29.2: підривник дозору не тримає; п29.3: заклинач у засідці стоїть без дозору (аудит PR #612: дозором стріляв)
   const who = aliens.filter((u) => u.kind !== 'hound' && u.kind !== 'bomber').slice(-n);
   who.forEach((u, i) => {
     if (i >= cells.length) return;
     u.pos = { ...cells[i] };
     u.ambush = true;
-    u.overwatch = true;
+    u.overwatch = u.kind !== 'caster';
   });
 }
 

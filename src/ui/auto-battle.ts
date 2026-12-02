@@ -17,7 +17,7 @@ import { type Anim, animsFromEvents } from '../core/render-core';
 import { takeHpBefore } from './hp-track';
 import { missionOutcome, type Mission } from '../core/mission';
 import type { HoldMode } from '../core/ai-bot';
-import type { GameState } from '../core/combat';
+import { hiddenIds, type GameState } from '../core/combat';
 
 // Залежності драйвера від шару застосунку (main.ts): читання стану і зворотні
 // виклики відображення. Драйвер не знає про DOM — лише про місію й анімації.
@@ -160,7 +160,8 @@ export class AutoBattleDriver {
             mission.state.units,
             this.deps.visibleCells?.(),
             hpBefore,
-            mission.state.map.vision
+            mission.state.map.vision,
+            hiddenIds(mission.state, 'player') // п29.3: невидимий привид
           )
         );
       this.deps.finishBattle(mid);
@@ -187,7 +188,8 @@ export class AutoBattleDriver {
           mission.state.units,
           this.deps.visibleCells?.(),
           hpBefore,
-          mission.state.map.vision
+          mission.state.map.vision,
+          hiddenIds(mission.state, 'player') // п29.3: невидимий привид
         )
       : [];
     if (anims.length > 0) {
