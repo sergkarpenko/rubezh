@@ -2676,7 +2676,7 @@ for (const win of TOUCH_WINDOWS) {
 }
 
 // п28.2 (ADR-0228 EARS 1–4, ADR-0229; рішення власника Т.281 «А. Рядок», «Тип + «Перехопити» з номерами», «А. На місці
-// «Операцій»»): сценарій «Перед Брамою» (сід 7, два перехоплювачі) за 11 тіків — Брама, місія зонда, зонд у повітрі.
+// «Операцій»»): сценарій «Перед Брамою» (сід 25, два перехоплювачі; до п29.2 — сід 7, 11 тіків) за 13 тіків — Брама і зонд у повітрі.
 // Кожен старт — кнопка в «Операціях», поза ними кнопок старту немає; порядок — фінал, далі зонди; у рядку зонда в
 // повітрі — «Перехопити» і «✦ N» на кожен перехоплювач; «Наступний крок» веде до кнопки в «Операціях»; журнал — значок
 // з мишею, відкритий — на місці «Операцій»; права колонка — без вкладок і не порожня більш як наполовину (1440 × 900,
@@ -2694,7 +2694,7 @@ test('п28.2: «Операції» під мапою — усі старти, п
   await page.locator('#btn-start-scenarios').click();
   await page.locator('.scenario-item[data-scenario="gate"]').click();
   await expect(page.locator('#geo-panel')).toBeVisible();
-  for (let i = 0; i < 11; i++) await page.locator('#btn-tick').click();
+  for (let i = 0; i < 13; i++) await page.locator('#btn-tick').click();
   await expect(page.locator('#ops .op-air')).toHaveCount(1);
   const starts = 'button.mission, button.intercept, [id^="btn-chase-"], [id^="btn-incident-"]';
   expect(

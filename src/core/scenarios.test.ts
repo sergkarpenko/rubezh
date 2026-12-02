@@ -30,12 +30,13 @@ describe('Т.218: сценарії для перевірки (SCENARIOS)', () =>
     expect(serializeParty(scenarioParty('gate'))).toBe(a);
   }, 30_000); // три збірки сценарію: локально ≈ 1,3 с, у preview / build — повільніше ×4 (268 (к))
 
-  it('аудит PR #535: «Нові типи ворогів» — у місії справді три типи з големом і оком; «Штурм бази» — усі чотири на полі', () => {
+  it('аудит PR #535: «Нові типи ворогів» — у місії справді три типи з големом і оком; «Штурм бази» — три типи на полі', () => {
     const k = landedKinds(scenarioParty('kinds'));
     expect(k.some((s) => s.size === 3 && s.has('golem') && s.has('eye'))).toBe(true);
     const p = scenarioParty('assault');
     const storm = createAssault(p, { squad: readySoldiers(p.roster).slice(0, 3) });
-    expect(new Set(storm.state.units.filter((u) => u.side === 'alien').map((u) => u.kind ?? 'demon')).size).toBe(4);
+    // п29.2 (ADR-0236): чотирьох типів Фази 17 разом у штурмі за 60 діб немає в жодного сіду — опис «три типи»
+    expect(new Set(storm.state.units.filter((u) => u.side === 'alien').map((u) => u.kind ?? 'demon')).size).toBe(3);
   });
 
   it('невідомий сценарій — помилка українською', () => {

@@ -8,7 +8,7 @@
 
 import type { BroodId } from './broods';
 import { VISION_RANGE, distance, lineCells, type GameEvent, type Side, type Unit, type Vec2 } from './combat';
-import type { EnemyKind } from './enemies';
+import type { BaseKind, EnemyKind } from './enemies';
 // П14.5: розкладка геосцени 16×8 і хвіст перехоплення читають розміри світу та
 // події журналу з geo.ts (лише типи/константи — ядро не змінюється, ADR-0002).
 import { WORLD_H, WORLD_W, type GeoEvent } from './geo';
@@ -853,7 +853,7 @@ export function animsFromEvents(
       if (gr !== undefined && gr.type === 'grenade' && gr.unitId === e.killerId) {
         const bi = anims.length;
         // п26.5 (аудит PR #585): вибух бочки в тумані не малюється і з загиблими — лише їхнє згасання й рахунок HP
-        if (gr.barrel !== true || seen(gr.center)) anims.push(makeBoomAnim(gr.center));
+        if ((gr.barrel !== true && gr.bomb !== true) || seen(gr.center)) anims.push(makeBoomAnim(gr.center)); // п29.2: і підривник
         for (const h of gr.hits) fx(bi, h.unitId, -h.damage);
         for (const v of series) anims.push(makeDeathAnim(v));
         for (const h of gr.hits) {
@@ -893,7 +893,8 @@ export function animsFromEvents(
       // П14.4: вибух без попередніх смертей (уражені вижили або зона порожня)
       const bi = anims.length;
       // п26.5 (ADR-0217): вибух бочки в тумані не малюється (туман не розкривається) — лише рахунок HP
-      if (e.barrel === true && !seen(e.center)) {
+      if ((e.barrel === true || e.bomb === true) && !seen(e.center)) {
+        // п29.2 (ADR-0236 п. 3): вибух підривника — так само
         for (const h of e.hits) fx(bi, h.unitId, -h.damage);
         i++;
         continue;
@@ -969,6 +970,18 @@ export const ENEMY_LOOK: Record<EnemyKind, { ring: string }> = {
   hound: { ring: '#ff3b30' },
   golem: { ring: '#8fa3b8' },
   eye: { ring: '#2ee6d6' },
+  swarm: { ring: '#b8f03c' }, // п29.2 (ADR-0236 п. 5): кислотно-зелене — трутень
+  bomber: { ring: '#ff9a1f' }, // п29.2: помаранчеве — підривник
+};
+// п29.2 (ADR-0236 п. 5, рішення власника «Чинні кадри»): до аркушів п29.6 новий тип малюється кадрами чинного —
+// трутень — ока, підривник — гончака (ряд атласа, якір дула, портрет); свій — лише колір кільця (ENEMY_LOOK).
+export const LOOK_AS: Readonly<Record<EnemyKind, BaseKind>> = {
+  demon: 'demon',
+  hound: 'hound',
+  golem: 'golem',
+  eye: 'eye',
+  swarm: 'eye',
+  bomber: 'hound',
 };
 export const HELMET_SHAPES = 3;
 // Геометрія кільця під ногами (src/render.ts і гейт e2e — одне місце правди):

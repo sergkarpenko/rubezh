@@ -38,7 +38,7 @@ import { aiStep } from './ai';
 import { autoBattle, botTurn } from './ai-bot';
 import { visibleEnemies } from './map';
 import { applyMissionResult, createRoster, missionSquad } from './squad';
-import { makeEnemy } from './enemies';
+import { enemyKind, isBaseKind, makeEnemy } from './enemies';
 import type { RegionId } from './regions';
 import { awardTrophies, createResearch } from './research';
 
@@ -331,7 +331,9 @@ describe('п23.5: авто-бій і бот загону (ADR-0192 п. 16)', () 
     for (const u of s.units) if (u.side === 'alien') u.alive = false;
     const r = createResearch();
     const got = awardTrophies(r, s, 'перемога');
-    expect(Object.values(got).reduce((a, b) => (a ?? 0) + (b ?? 0), 0)).toBe(s.units.filter((u) => u.side === 'alien' && !u.anchor).length);
+    // п29.2 (ADR-0236 п. 6): трутень і підривник трофея не дають
+    const base = s.units.filter((u) => u.side === 'alien' && !u.anchor && isBaseKind(enemyKind(u)));
+    expect(Object.values(got).reduce((a, b) => (a ?? 0) + (b ?? 0), 0)).toBe(base.length);
   });
 
   it('«Якір»: ціль першою — якір у межах пострілу, а не найближчий ворог', () => {

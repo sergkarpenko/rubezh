@@ -19,7 +19,7 @@ import { MODULES, ROOMS, moduleMaxLevel, roomMaxLevel } from '../core/base';
 import { EVAC_AP_COST, type GameEvent, type ShotMode, type Unit } from '../core/combat';
 import { soundOrder } from './audio';
 import { BROOD_IDS, ENEMY_BROODS, broodCarrier, broodEffect, broodEffectOf, broodName, type BroodId } from '../core/broods';
-import { ENEMY_KINDS, ENEMY_ORDER } from '../core/enemies';
+import { BASE_KINDS, ENEMY_KINDS } from '../core/enemies';
 import { claimHint, type Party } from '../core/save';
 import { el } from './dom';
 import { byGender, plural, probeNo, ticksText } from './text';
@@ -280,6 +280,11 @@ export function battleEventText(
       e.hits.length > 0 ? e.hits.map((h) => (h.damage > 0 ? '−' + h.damage : 'щит') + ' ' + name(h.unitId)).join(', ') : 'у зоні нікого';
     // п26.4 (ADR-0216): вибух бочки «Промзони» — свій рядок
     if (e.barrel) return { text: '✹ Вибух бочки в (' + e.center.x + ', ' + e.center.y + '): ' + hits, cls: '' };
+    // п29.2 (ADR-0236 п. 3): вибух підривника — свій рядок (у тумані — без клітинки)
+    if (e.bomb) {
+      const where = seen(e.center) ? name(e.unitId) + ' вибухає в (' + e.center.x + ', ' + e.center.y + ')' : 'Вибух у тумані';
+      return { text: '✹ ' + where + ': ' + hits, cls: 'lose' };
+    }
     return { text: '✦ ' + name(e.unitId) + ' кидає гранату в (' + e.center.x + ', ' + e.center.y + '): ' + hits, cls: '' };
   }
   // п26.4 (ADR-0216): постріл по бочці, ⚑ підкріплення і поява з розриву
@@ -502,8 +507,8 @@ export function researchEventText(e: ResearchEvent, recruit = false): { text: st
     case 'project_completed':
       return { text: '⚑ Протокол завершено: ' + projectName(e.id) + ' ✓', cls: 'win' };
     case 'trophies': {
-      // п18.5 (ADR-0157): трофеї виграної місії — типи порядком ENEMY_ORDER, назви з ядра
-      const parts = ENEMY_ORDER.filter((k) => (e.gained[k] ?? 0) > 0).map((k) => ENEMY_KINDS[k].name.toLowerCase() + ' +' + e.gained[k]);
+      // п18.5 (ADR-0157): трофеї виграної місії — типи порядком BASE_KINDS, назви з ядра
+      const parts = BASE_KINDS.filter((k) => (e.gained[k] ?? 0) > 0).map((k) => ENEMY_KINDS[k].name.toLowerCase() + ' +' + e.gained[k]);
       if ((e.gained.champion ?? 0) > 0) parts.push('чемпіон +' + e.gained.champion); // п22.6 (ADR-0188)
       return { text: '⚑ Трофеї: ' + parts.join(', '), cls: 'win' };
     }

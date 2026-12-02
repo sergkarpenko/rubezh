@@ -159,6 +159,7 @@ describe('п27.4: «Серце Розриву»', () => {
   it('бій — за правилами Брами, 7 ворогів у зоні 3 × 3; з пʼятим бійцем — вісім, на клітинках зони', () => {
     const p = sealedAll();
     tick(p);
+    p.campaign.threat = 11; // п29.2: нижче порога рою — склад без зграї (зграя в «Серці» — enemies-p29.test.ts)
     const m = createHeartMission(p, { squad: squad3() });
     expect(m.briefing).toMatchObject({ op: 'серце', probeId: 'серце', aliens: HEART_ENEMIES });
     expect(m.state.enemyZone).toEqual(GATE_SPAWN);

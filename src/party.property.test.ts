@@ -37,7 +37,7 @@ import {
   squadSize,
   startProject,
 } from './core/research';
-import { ENEMY_ORDER, enemyKind, kindsForThreat, makeEnemy } from './core/enemies';
+import { BASE_KINDS, ENEMY_ORDER, enemyKind, kindsForThreat, makeEnemy } from './core/enemies';
 import {
   ARMOR_MAX_HP_BONUS,
   ITEM_IDS,
@@ -550,7 +550,7 @@ function broken(p: Party): string[] {
 
   // п18.2 (ADR-0153 п. 9–11): трофеї — нараховане за перемоги мінус списане стартами
   // протоколів і замовленнями цеху; не менше нуля.
-  for (const k of ENEMY_ORDER) {
+  for (const k of BASE_KINDS) {
     const gained = research.log.reduce((sum, e) => sum + (e.type === 'trophies' ? (e.gained[k] ?? 0) : 0), 0);
     const spentP = started.reduce((sum, id) => sum + (PROJECT_CATALOG[id].trophies?.[k] ?? 0), 0);
     const spentW = workshop.log.reduce(

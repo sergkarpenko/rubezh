@@ -15,6 +15,7 @@ import {
   enemyMenuView,
 } from './enemy-menu';
 import { ENEMY_KINDS, ENEMY_NAMES, ENEMY_ORDER, makeEnemy } from '../core/enemies';
+import { LOOK_AS } from '../core/render-core';
 import { MACHINE_GUN, SHOTGUN } from '../core/weapons';
 import { createIncidentMission } from '../core/mission';
 import { createParty } from '../core/save';
@@ -49,8 +50,9 @@ describe('п17.2: меню на ворогові — типи ворогів (р
       expect(h.indexOf('em-face')).toBeLessThan(h.indexOf('em-name')); // мініатюра — перед назвою
     }
     // п21.5 (ADR-0179): бюст — перший шар; ряд — тип, стовпець — місце імені в пулі по колу
+    // п29.2 (ADR-0236 п. 10): трутень і підривник — ряд ока й гончака до аркушів п29.6 (LOOK_AS)
     for (const kind of ENEMY_ORDER) {
-      const row = ENEMY_ORDER.indexOf(kind);
+      const row = ENEMY_ORDER.indexOf(LOOK_AS[kind]);
       ENEMY_NAMES[kind].forEach((n, i) => {
         const name = ENEMY_KINDS[kind].name + ' ' + n;
         expect(enemyPortraitCell(kind, name)).toEqual({ col: i % ENEMY_FACES, row });

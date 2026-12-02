@@ -33,12 +33,19 @@
 // як до п26.2); демон і око обходять з флангу (клітинка, з якої ціль без укриття); поранений ворог без
 // вбивчого пострілу й без своїх поруч відступає в укриття поза оглядом бійців — раз за бій. Без дозорців,
 // без флангу й без поранених рішення ті самі, що до п26.2.
+//
+// п29.2 (ADR-0236; ADR-0235 п. 10–11, EARS 2–3): трутні рою — спільна ціль (найближчий видимий до першого
+// трутня), кожен іде в свій бік від цілі (сектор за порядком у зграї) і стріляє раз за хід; дозору й
+// укриття не уникають, не відступають. Підривник — до найближчого видимого бійця на клітинку поруч по стороні
+// й вибухає (`detonate`); дозору не тримає й не уникає, не відступає, по бочках не стріляє.
 
 import {
+  BOMB_AP_COST,
   OVERWATCH_AP_COST,
   barrelChainZone,
   calculateHitChance,
   coverOf,
+  detonate,
   distance,
   hasLineOfSight,
   inView,
@@ -62,6 +69,7 @@ import {
   cheapestShotAp,
   coverRank,
   coverStep,
+  firedThisTurn,
   movedThisTurn,
   nearestEnemy,
   overwatchZone,
@@ -90,19 +98,24 @@ export function aiStep(state: GameState, patrol?: Vec2[]): boolean {
     // п26.4 (ADR-0216; ADR-0213 п. 15): засідник до контакту тримає дозор на місці (гончак — стоїть)
     if (u.ambush) {
       if (enemies.length > 0) u.ambush = false;
-      else if (u.kind !== 'hound' && watchStep(state, u)) return true;
+      else if (u.kind !== 'hound' && u.kind !== 'bomber' && watchStep(state, u))
+        return true; // п29.2: підривник — стоїть
       else continue;
     }
     // п26.4 (ADR-0213 п. 16): постріл по бочці, у хресті якої ≥ 2 видимих бійців і жодного свого
-    if (u.kind !== 'hound' && barrelStep(state, u, enemies)) return true;
+    if (u.kind !== 'hound' && u.kind !== 'bomber' && barrelStep(state, u, enemies)) return true;
     const acted =
-      u.kind === 'hound'
-        ? houndStep(state, u, enemies, patrol)
-        : u.kind === 'golem'
-          ? golemStep(state, u, enemies, patrol)
-          : u.kind === 'eye'
-            ? eyeStep(state, u, enemies, patrol)
-            : demonStep(state, u, enemies, patrol);
+      u.kind === 'bomber'
+        ? bomberStep(state, u, enemies, patrol)
+        : u.kind === 'swarm'
+          ? swarmStep(state, u, enemies, patrol)
+          : u.kind === 'hound'
+            ? houndStep(state, u, enemies, patrol)
+            : u.kind === 'golem'
+              ? golemStep(state, u, enemies, patrol)
+              : u.kind === 'eye'
+                ? eyeStep(state, u, enemies, patrol)
+                : demonStep(state, u, enemies, patrol);
     if (acted) return true;
   }
   return false;
@@ -404,6 +417,90 @@ function houndStep(state: GameState, u: Unit, enemies: Unit[], patrol?: Vec2[]):
     const path = pathAdjacent(state, u.pos, t.pos);
     if (path === null) continue;
     moveUnit(state, u.id, path.slice(0, u.ap)); // аудит PR #508: окремого резерву немає — шлях до цілі коротший за AP
+    return true;
+  }
+  return false;
+}
+
+// --- п29.2 (ADR-0236 п. 2–3): рій і підривник ---
+
+// Трутень стоїть за SWARM_RING клітинок від цілі у своєму секторі: напрям від цілі до першого трутня зграї,
+// повернутий на SWARM_SECTORS[k] восьмих кола (k — порядок трутня серед живих трутнів; далі — k · 3).
+export const SWARM_RING = 3;
+export const SWARM_SECTORS: readonly number[] = [0, 3, 5];
+const DIRS8: readonly Vec2[] = [
+  { x: 1, y: 0 },
+  { x: 1, y: 1 },
+  { x: 0, y: 1 },
+  { x: -1, y: 1 },
+  { x: -1, y: 0 },
+  { x: -1, y: -1 },
+  { x: 0, y: -1 },
+  { x: 1, y: -1 },
+];
+
+// Клітинка сектора трутня k навколо цілі (може бути поза мапою чи в стіні — це орієнтир, а не ціль шляху).
+export function swarmSpot(target: Vec2, lead: Vec2, k: number): Vec2 {
+  const dx = Math.sign(lead.x - target.x);
+  const dy = Math.sign(lead.y - target.y);
+  const base = Math.max(
+    0,
+    DIRS8.findIndex((d) => d.x === dx && d.y === dy)
+  );
+  const d = DIRS8[(base + (k < SWARM_SECTORS.length ? SWARM_SECTORS[k] : k * 3)) % DIRS8.length];
+  return { x: target.x + d.x * SWARM_RING, y: target.y + d.y * SWARM_RING };
+}
+
+// Трутень (EARS 2): нікого не видно — патруль і дозор, як демон. Інакше: ціль зграї; ще не ходив — досяжна за AP
+// без пострілу клітинка, з якої ціль у дальності й на лінії вогню, найближча до свого сектора (рівність — коротший
+// шлях, далі порядок обходу), якщо вона ближча до сектора, ніж поточна (або з поточної не вистрілити); такої
+// немає — рух до цілі. Далі — один постріл за хід: по цілі, інакше по найближчому видимому, кого дістає; ні — дозор.
+function swarmStep(state: GameState, u: Unit, enemies: Unit[], patrol?: Vec2[]): boolean {
+  if (enemies.length === 0) return patrolStep(state, u, patrol, true);
+  if (firedThisTurn(state, u)) return false;
+  const pack = state.units.filter((a) => a.alive && a.side === u.side && a.kind === 'swarm');
+  const target = nearestEnemy(pack[0], enemies);
+  const shotAp = u.weapon.modes.snap.apCost;
+  if (!movedThisTurn(state, u) && u.ap > shotAp) {
+    const spot = swarmSpot(target.pos, pack[0].pos, pack.indexOf(u));
+    const canShoot = (p: Vec2): boolean => distance(p, target.pos) <= u.weapon.range && hasLineOfSight(state, p, target.pos, u.side);
+    let best: { path: Vec2[]; d: number } | null = canShoot(u.pos) ? { path: [], d: distance(u.pos, spot) } : null;
+    for (const r of reachable(state, u.pos, u.ap - shotAp)) {
+      if (!canShoot(r.pos)) continue;
+      const d = distance(r.pos, spot);
+      if (best === null || d < best.d || (d === best.d && r.path.length < best.path.length)) best = { path: r.path, d };
+    }
+    const step = best !== null ? best.path : bestPathToNeighbors(state, u, [target.pos], u.ap - shotAp);
+    if (step !== null && step.length > 0) {
+      moveUnit(state, u.id, step);
+      return true;
+    }
+  }
+  for (const t of [target, ...enemies.filter((e) => e !== target).sort((a, b) => distance(u.pos, a.pos) - distance(u.pos, b.pos))]) {
+    const mode = bestShootMode(state, u, t);
+    if (mode) {
+      resolveAttack(state, u.id, t.id, mode);
+      return true;
+    }
+  }
+  return watchStep(state, u);
+}
+
+// Підривник (EARS 3): нікого не видно — патруль без дозору. Поруч по стороні клітинки видимий юніт загону і є
+// BOMB_AP_COST — вибух. Інакше — до найближчого видимого (рівність — порядок юнітів), на клітинку поруч по стороні
+// (найкоротший шлях, `bestPathToNeighbors`), лишаючи BOMB_AP_COST на вибух; недосяжний — наступний.
+function bomberStep(state: GameState, u: Unit, enemies: Unit[], patrol?: Vec2[]): boolean {
+  if (enemies.length === 0) return patrolStep(state, u, patrol, false);
+  const side1 = (p: Vec2): boolean => Math.abs(p.x - u.pos.x) + Math.abs(p.y - u.pos.y) === 1;
+  if (u.ap >= BOMB_AP_COST && enemies.some((e) => side1(e.pos))) {
+    detonate(state, u.id);
+    return true;
+  }
+  const order = [...enemies].sort((a, b) => distance(u.pos, a.pos) - distance(u.pos, b.pos));
+  for (const t of order) {
+    const path = bestPathToNeighbors(state, u, [t.pos], u.ap - BOMB_AP_COST);
+    if (path === null) continue;
+    moveUnit(state, u.id, path);
     return true;
   }
   return false;

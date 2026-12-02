@@ -30,7 +30,9 @@ import {
   GOLEM_CANNON,
   HOUND_CLAWS,
   ENEMY_NAMES,
+  SWARM_SIZE,
   enemyKind,
+  type EnemyKind,
   enemyMix,
   enemyName,
   enemyNameStart,
@@ -128,14 +130,18 @@ describe('п17.2: довідник типів (ADR-0149 п. 2)', () => {
 });
 
 describe('п18.3: склад місії за загрозою (ADR-0153 п. 14, ADR-0149 п. 8, 12; EARS 5)', () => {
-  it('доступні типи: загроза < 8 — демон, з 8 — гончак, з 17 — голем, з 27 — око', () => {
-    expect(ENEMY_ORDER.map((k) => ENEMY_KINDS[k].fromThreat)).toEqual([0, 8, 17, 27]);
+  it('доступні типи: загроза < 8 — демон, з 8 — гончак, з 17 — голем, з 27 — око (п29.2: з 12 — рій, з 22 — підривник)', () => {
+    expect(ENEMY_ORDER.map((k) => ENEMY_KINDS[k].fromThreat)).toEqual([0, 8, 17, 27, 12, 22]);
     expect(kindsForThreat(0)).toEqual(['demon']);
     expect(kindsForThreat(7)).toEqual(['demon']);
     expect(kindsForThreat(8)).toEqual(['demon', 'hound']);
-    expect(kindsForThreat(16)).toEqual(['demon', 'hound']);
-    expect(kindsForThreat(17)).toEqual(['demon', 'hound', 'golem']);
-    expect(kindsForThreat(26)).toEqual(['demon', 'hound', 'golem']);
+    expect(kindsForThreat(11)).toEqual(['demon', 'hound']);
+    expect(kindsForThreat(12)).toEqual(['demon', 'hound', 'swarm']);
+    expect(kindsForThreat(16)).toEqual(['demon', 'hound', 'swarm']);
+    expect(kindsForThreat(17)).toEqual(['demon', 'hound', 'golem', 'swarm']);
+    expect(kindsForThreat(21)).toEqual(['demon', 'hound', 'golem', 'swarm']);
+    expect(kindsForThreat(22)).toEqual(['demon', 'hound', 'golem', 'swarm', 'bomber']);
+    expect(kindsForThreat(26)).toEqual(['demon', 'hound', 'golem', 'swarm', 'bomber']);
     expect(kindsForThreat(27)).toEqual([...ENEMY_ORDER]);
     expect(kindsForThreat(100)).toEqual([...ENEMY_ORDER]);
   });
@@ -203,7 +209,9 @@ describe('п18.3: createMission за загрозою (EARS 5)', () => {
       const g = geoOnDay(3);
       const m = createMission(g, 'u1', { threat });
       const kinds = m.state.units.filter((u) => u.side === 'alien').map((u) => enemyKind(u));
-      expect(kinds).toEqual(enemyMix(kindsForThreat(threat), 3, missionSeed(g, 'u1')));
+      // п29.2 (ADR-0236 п. 2): місце зграї — SWARM_SIZE трутнів підряд
+      const slots = enemyMix(kindsForThreat(threat), 3, missionSeed(g, 'u1'));
+      expect(kinds).toEqual(slots.flatMap((k) => (k === 'swarm' ? Array<EnemyKind>(SWARM_SIZE).fill(k) : [k])));
       // бойовий RNG не зсунуто: перше число — як у mulberry32(сід місії)
       expect(m.state.rng()).toBe(mulberry32(missionSeed(g, 'u1'))());
     }
@@ -215,7 +223,7 @@ describe('п18.3: createMission за загрозою (EARS 5)', () => {
       for (const u of createMission(geoOnDay(d), 'u1', { threat: 30 }).state.units) if (u.side === 'alien') names.add(u.name);
     }
     const kinds = new Set([...names].map((n) => n.split(' ')[0]));
-    expect([...kinds].sort()).toEqual(['Голем', 'Гончак', 'Демон', 'Око']);
+    expect([...kinds].sort()).toEqual(['Голем', 'Гончак', 'Демон', 'Око', 'Підривник', 'Трутень']); // п29.2: трутень, підривник
     for (const n of names) {
       const [type, name, round] = n.split(' ');
       const kind = ENEMY_ORDER.find((k) => ENEMY_KINDS[k].name === type)!;
@@ -232,6 +240,8 @@ describe('п21.5: імена ворогів з пулу (ADR-0179)', () => {
       hound: ['Скрегіт', 'Рик', 'Хрип', 'Шкряб', 'Гарк', 'Клац', 'Вереск', 'Хрусь'],
       golem: ['Клепач', 'Поршень', 'Болт', 'Шатун', 'Клапан', 'Котел', 'Гвинт', 'Брязк'],
       eye: ['Зір', 'Відблиск', 'Спалах', 'Мерех', 'Блиск', 'Жар', 'Сяйв', 'Полиск'],
+      swarm: ['Дзиж', 'Зум', 'Бзик', 'Жуж', 'Гуд', 'Дзінь', 'Шурх', 'Віз'], // п29.2: рішення власника «Трутень і Підривник»
+      bomber: ['Ґніт', 'Запал', 'Гуркіт', 'Тріск', 'Шквар', 'Димок', 'Жарок', 'Гуп'],
     });
     const all = Object.values(ENEMY_NAMES).flat();
     expect(new Set(all).size).toBe(all.length);

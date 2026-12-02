@@ -3929,7 +3929,7 @@ describePage('п18.2 (ADR-0153 п. 12): радар 6 після «Пеленгу
 });
 
 describePage('Т.218: сценарій для перевірки зі стартового екрана — партія з віхи, рядок журналу, вихід без підтвердження', () => {
-  it('«Сценарії» → «Перед Брамою»: гра на 32-й добі, Брама доступна, журнал пояснює; вихід — одразу на старт', () => {
+  it('«Сценарії» → «Перед Брамою»: гра на 34-й добі, Брама доступна, журнал пояснює; вихід — одразу на старт', () => {
     if (!$('help-screen').classList.contains('hidden')) btn('btn-help-close').click();
     btn('btn-start-scenarios').click();
     expect($('scenario-dialog').classList.contains('hidden')).toBe(false);
@@ -3938,8 +3938,8 @@ describePage('Т.218: сценарій для перевірки зі старт
     expect($('start-screen').classList.contains('hidden')).toBe(true);
     // п26.6 (ADR-0218): тести сторінки підміняють missionLanding класичними кутами (vi.mock('./core/landing')) — партія
     // сценарію тут інша, ніж у грі: до п27.2 — доба 31 (у грі — 30-та); п27.2 (ADR-0221, вибір бота в сюжетних картках) —
-    // 32-га і тут, і в грі (src/core/scenarios.test.ts, як в описі)
-    expect($('journal').textContent).toContain('Сценарій «Перед Брамою» (сід 7, складність «норма», доба 32)');
+    // 32-га і тут, і в грі (src/core/scenarios.test.ts, як в описі); п29.2 (ADR-0236) — сід 25, 34-та і тут, і в грі
+    expect($('journal').textContent).toContain('Сценарій «Перед Брамою» (сід 25, складність «норма», доба 34)');
     expect(document.body.textContent).toContain('Атакувати Браму Розриву');
     btn('btn-menu').click();
     btn('btn-menu-exit').click();
@@ -3994,7 +3994,8 @@ describePage('п23.6: інцидент району — від появи до �
     const money = $('money').textContent;
     await runAutoBattle();
     expect($('bresult').textContent).toContain('ІНЦИДЕНТ ПРОВАЛЕНО ✗ — довіра району −15');
-    expect($('bresult').textContent).toMatch(/Демонів знищено0 з 3/); // п26.2 (ШІ ворога, ADR-0214): 1 → 0
+    // п29.2 (ADR-0236): загроза на 2-й добі — 14, у складі зграя трутнів (три юніти) — 0 з 5
+    expect($('bresult').textContent).toMatch(/Демонів знищено0 з 5/); // п26.2 (ШІ ворога, ADR-0214): 1 → 0; п29.2: з 3 → з 5
     closeBattle();
     expect(inc()).toBe(''); // п28.2: рядка інциденту в «Операціях» більше немає
     expect(log()).toContain('Інцидент у «Порт» провалено ✗');
