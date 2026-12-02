@@ -891,6 +891,10 @@ function promptRole(): void {
 // екрані перемоги (дефолти 42/«норма», чинний контракт П8.3a). Каркас
 // екранів перемикається до рендеру, журнал — як у чинному рестарті.
 function startNewParty(seed: number, preset: DifficultyPreset = 'норма'): void {
+  // аудит PR #603: «Грати знов» з екрана перемоги поверх банера бою (Брама, «Серце») — renderAll у battle.close ще зі
+  // старою партією відкривав вікно ролі її підвищеного бійця над новою партією; як у exitToStart — партію знято з екрана
+  // до battle.close (adoptParty ставить знову)
+  partyOnScreen = false;
   battle.close();
   geoAnim.cancel(); // П6.9: нова партія — пульс старої бази не відтворюємо
   party = newParty(seed, preset);
@@ -909,6 +913,7 @@ function startScenario(id: ScenarioId): boolean {
   } catch {
     return false;
   }
+  partyOnScreen = false; // аудит PR #603: як у startNewParty — вікно ролі старої партії не відкривається
   battle.close();
   geoAnim.cancel();
   party = adoptParty(p);
