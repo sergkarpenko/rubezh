@@ -979,7 +979,11 @@ export const ENEMY_LOOK: Record<EnemyKind, { ring: string }> = {
   bomber: { ring: '#ff9a1f' }, // п29.2: помаранчеве — підривник
   shadow: { ring: '#7a6cff' }, // п29.3 (ADR-0237 п. 6): індиго — привид
   caster: { ring: '#e86bff' }, // п29.3: орхідея — заклинач
+  queen: { ring: '#ffd23f' }, // п29.5 (ADR-0239): боси — золоте кільце (і рамка боса, BOSS_FRAME)
+  warden: { ring: '#ffd23f' },
 };
+// п29.5 (ADR-0239): рамка боса на полі — подвійне кільце кольору боса (до аркушів п29.6)
+export const BOSS_FRAME = '#ffd23f';
 // п29.2 (ADR-0236 п. 5, рішення власника «Чинні кадри»): до аркушів п29.6 новий тип малюється кадрами чинного —
 // трутень — ока, підривник — гончака (ряд атласа, якір дула, портрет); свій — лише колір кільця (ENEMY_LOOK).
 export const LOOK_AS: Readonly<Record<EnemyKind, BaseKind>> = {
@@ -991,6 +995,8 @@ export const LOOK_AS: Readonly<Record<EnemyKind, BaseKind>> = {
   bomber: 'hound',
   shadow: 'demon', // п29.3 (ADR-0237 п. 6, рішення власника): привид — кадри демона, напівпрозорий (SHADOW_ALPHA)
   caster: 'eye', // заклинач — кадри ока
+  queen: 'golem', // п29.5 (ADR-0239, рішення власника «Матка і Вартовий»): матка — кадри голема до п29.6
+  warden: 'eye', // Вартовий — кадри ока
 };
 // п29.3: прозорість привида на полі (лише видимого — невидимий не малюється)
 export const SHADOW_ALPHA = 0.6;

@@ -33,6 +33,7 @@ import {
   useDash,
   useStim,
   stimBlock,
+  wardenShielded,
   OVERWATCH_AP_COST,
   MOVE_AP_PER_CELL,
   EVAC_AP_COST,
@@ -195,9 +196,19 @@ function escortStep(state: GameState, u: Unit, zone: Vec2[]): boolean {
 }
 
 // п23.5: ціль бійця — у «Якорі» якір першим, якщо його видно і є постріл; інакше найближчий видимий.
+// п29.5 (ADR-0239): у «Гнізді» так само матка першою; Вартовий під щитом — спершу вузол щита з пострілом, а сам
+// Вартовий ціллю не стає, поки видно іншого ворога.
 function pickTarget(state: GameState, u: Unit, enemies: Unit[]): Unit {
   const a = state.anchor ? enemies.find((e) => e.id === state.anchor?.id) : undefined;
   if (a && bestShootMode(state, u, a)) return a;
+  const q = state.nest ? enemies.find((e) => e.id === state.nest?.id) : undefined;
+  if (q && bestShootMode(state, u, q)) return q;
+  if (enemies.some((e) => wardenShielded(state, e))) {
+    const node = enemies.find((e) => e.node && bestShootMode(state, u, e));
+    if (node) return node;
+    const rest = enemies.filter((e) => !wardenShielded(state, e));
+    if (rest.length > 0) return nearestEnemy(u, rest);
+  }
   return nearestEnemy(u, enemies);
 }
 
@@ -207,6 +218,8 @@ function pickTarget(state: GameState, u: Unit, enemies: Unit[]): Unit {
 // інакше — зона ворогів.
 export const ESCORT_RANGE = 4;
 function seekZone(state: GameState, u: Unit): Vec2[] {
+  const nodes = shieldNodes(state); // п29.5 (ADR-0239): Вартовий під щитом — до вузлів щита
+  if (nodes.length > 0) return nodes;
   // п29.4 (ADR-0238): «Ескорт» — до техноманта, далі ніж ESCORT_RANGE, поруч із ним — попереду, до точки евакуації
   const t = state.escort ? state.units.find((x) => x.id === state.escort?.id && x.alive) : undefined;
   if (t && distance(u.pos, t.pos) > ESCORT_RANGE) return [t.pos];
@@ -218,6 +231,13 @@ function seekZone(state: GameState, u: Unit): Vec2[] {
     }
   }
   return state.enemyZone ?? ALIEN_SPAWN;
+}
+
+// п29.5 (ADR-0239): клітинки живих вузлів щита, коли живий Вартовий уже під щитом (друга стадія); інакше — порожньо.
+// Тоді загін не тримає позицію: щит знімають лише вузли, а вони не рухаються.
+function shieldNodes(state: GameState): Vec2[] {
+  if (!state.units.some((w) => wardenShielded(state, w))) return [];
+  return state.units.filter((n) => n.node && n.alive).map((n) => n.pos);
 }
 
 // п26.3 (ADR-0215; ADR-0213 п. 12–13, EARS 4): розвідка «Авто» — вихід з тупика «розминулись» і патруль
@@ -309,7 +329,8 @@ function soldierStep(state: GameState, u: Unit, evac?: EvacPolicy, hold: HoldMod
     // зона евакуації, лишав цивільних без шляху — аудит PR #583).
     // п29.4 (ADR-0238): в «Обороні» — дозор біля генератора і без «Позиції» (ворог прийде сам); у «Ескорті» —
     // супровід техноманта, як у «Порятунку».
-    if (state.defense || (memo ? hold && !state.rescue && !state.escort : hold || state.homeZone)) {
+    const hunt = shieldNodes(state).length > 0; // п29.5: до вузлів щита — і з «Позицією»
+    if (!hunt && (state.defense || (memo ? hold && !state.rescue && !state.escort : hold || state.homeZone))) {
       // Патруль «Позиції»: у місії (не в штурмі) після PATROL_QUIET_TURNS своїх ходів без контакту — хід
       // маршрутом, лишивши AP на дозор; далі — дозор (holdStep).
       if (memo && !state.homeZone && !state.defense && memo.quiet >= PATROL_QUIET_TURNS && !u.overwatch) {
@@ -325,7 +346,7 @@ function soldierStep(state: GameState, u: Unit, evac?: EvacPolicy, hold: HoldMod
     // Рух до зони НЛО (дзеркало patrolStep, але без резерву на дозор:
     // демо має досягти швидкого контакту). п18.4: у брамі зона ворогів — своя (state.enemyZone).
     // п26.3: з розвідкою (крім «Порятунку») — маршрут виходу з тупика (scoutTarget); перша ланка — та сама зона.
-    const zone = memo && !state.rescue && !state.escort ? scoutTarget(state, u, memo, false) : seekZone(state, u);
+    const zone = memo && !state.rescue && !state.escort && !hunt ? scoutTarget(state, u, memo, false) : seekZone(state, u);
     const step = bestPathToNeighbors(state, u, zone, u.ap);
     if (step) {
       moveUnit(state, u.id, step);
@@ -334,6 +355,15 @@ function soldierStep(state: GameState, u: Unit, evac?: EvacPolicy, hold: HoldMod
     return false;
   }
   const target = pickTarget(state, u, enemies);
+  // п29.5 (ADR-0239): ціль — лише Вартовий під щитом (вузла з пострілом немає): не стріляти даремно — до вузла
+  if (wardenShielded(state, target)) {
+    const step = bestPathToNeighbors(state, u, shieldNodes(state), u.ap);
+    if (step) {
+      moveUnit(state, u.id, step);
+      return true;
+    }
+    return u.turret ? false : holdStep(state, u);
+  }
   const mode = bestShootMode(state, u, target);
   if (mode && roleActionBlock(state, u.id, 'sniper') === null) {
     preciseShot(state, u.id, target.id); // дальність і лінія — ті самі, що в bestShootMode

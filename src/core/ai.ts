@@ -67,6 +67,7 @@ import {
   type Vec2,
 } from './combat';
 import { findPath, visibleEnemies } from './map';
+import { isBoss } from './enemies';
 import {
   COVER_SCORE,
   bestPathToNeighbors,
@@ -114,19 +115,21 @@ export function aiStep(state: GameState, patrol?: Vec2[]): boolean {
     const mayBarrel = u.kind !== 'hound' && u.kind !== 'bomber' && u.kind !== 'caster' && !(u.kind === 'swarm' && firedThisTurn(state, u));
     if (mayBarrel && barrelStep(state, u, enemies)) return true;
     const acted =
-      u.kind === 'caster'
-        ? casterStep(state, u, enemies, patrol)
-        : u.kind === 'bomber'
-          ? bomberStep(state, u, enemies, patrol)
-          : u.kind === 'swarm'
-            ? swarmStep(state, u, enemies, patrol)
-            : u.kind === 'hound'
-              ? houndStep(state, u, enemies, patrol)
-              : u.kind === 'golem'
-                ? golemStep(state, u, enemies, patrol)
-                : u.kind === 'eye'
-                  ? eyeStep(state, u, enemies, patrol)
-                  : demonStep(state, u, enemies, patrol);
+      u.kind === 'queen'
+        ? queenStep(state, u, enemies)
+        : u.kind === 'caster'
+          ? casterStep(state, u, enemies, patrol)
+          : u.kind === 'bomber'
+            ? bomberStep(state, u, enemies, patrol)
+            : u.kind === 'swarm'
+              ? swarmStep(state, u, enemies, patrol)
+              : u.kind === 'hound'
+                ? houndStep(state, u, enemies, patrol)
+                : u.kind === 'golem' || u.kind === 'warden' // п29.5 (ADR-0239): Вартовий — як голем, без відступу
+                  ? golemStep(state, u, enemies, patrol)
+                  : u.kind === 'eye'
+                    ? eyeStep(state, u, enemies, patrol)
+                    : demonStep(state, u, enemies, patrol);
     if (acted) return true;
   }
   return false;
@@ -305,7 +308,7 @@ function flankStep(
 // (рішення власника «Один відступ»): свій поруч, ліміт очікування, ворога знову видно бійцям у наступний
 // хід чи немає куди відійти — відступ закінчено. null — діє за правилами типу.
 function retreatStep(state: GameState, u: Unit, enemies: Unit[]): boolean | null {
-  if (!state.cover || u.champion || u.retreat === 'done') return null;
+  if (!state.cover || u.champion || isBoss(u) || u.retreat === 'done') return null; // п29.5: боси не відступають
   const end = (): null => {
     if (u.retreat === 'on') u.retreat = 'done';
     return null;
@@ -648,6 +651,20 @@ function golemStep(state: GameState, u: Unit, enemies: Unit[], patrol?: Vec2[]):
   if (step) {
     moveUnit(state, u.id, step);
     return true;
+  }
+  return watchStep(state, u);
+}
+
+// п29.5 (ADR-0239; рішення власника «Матка в лігві»): матка нерухома — стріляє в найближчого, кого може вразити
+// звідси; нікого — дозор. Зграю кличе правило бою (`NestRule`, кінець ходу ворогів), а не крок ШІ.
+function queenStep(state: GameState, u: Unit, enemies: Unit[]): boolean {
+  const byDist = [...enemies].sort((a, b) => distance(u.pos, a.pos) - distance(u.pos, b.pos));
+  for (const t of byDist) {
+    const mode = bestShootMode(state, u, t);
+    if (mode) {
+      resolveAttack(state, u.id, t.id, mode);
+      return true;
+    }
   }
   return watchStep(state, u);
 }

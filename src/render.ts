@@ -16,6 +16,7 @@
 
 import {
   ENEMY_LOOK,
+  BOSS_FRAME,
   LOOK_AS,
   SHADOW_ALPHA,
   RING_DY,
@@ -251,6 +252,8 @@ export const ATLAS_ROW: Readonly<Record<EnemyKind, number>> = {
   bomber: 2,
   shadow: 1,
   caster: 4,
+  queen: 3, // п29.5 (ADR-0239): матка — ряд голема, Вартовий — ока до п29.6
+  warden: 4,
 }; // п29.3: LOOK_AS
 
 function muzzleKey(side: 'player' | 'alien', kind?: EnemyKind): keyof typeof MUZZLE_ANCHOR {
@@ -332,6 +335,8 @@ export interface UnitSpriteView extends UnitSprite {
   // значками згори вниз; без поля чи порожньо — значків немає
   intent?: readonly ('watch' | 'retreat')[];
   ward?: number; // п29.3 (ADR-0237 п. 5): «Оберіг» заклинача — скільки шкоди ще поглине (бульбашка і число)
+  boss?: boolean; // п29.5 (ADR-0239): бос — подвійна золота рамка під ногами
+  shielded?: boolean; // п29.5: Вартовий під щитом вузлів — золота бульбашка
 }
 
 // Поза за станом юніта — чиста функція, детермінована (без RNG, ADR-0003):
@@ -1040,8 +1045,37 @@ function drawCrown(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
   ctx.stroke();
 }
 
+// п29.5 (ADR-0239; рішення власника «Матка і Вартовий»): рамка боса до аркушів п29.6 — два золоті еліпси ширші за кільце.
+export function drawBossFrame(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
+  if (!u.boss || u.hp <= 0) return;
+  ctx.strokeStyle = BOSS_FRAME;
+  ctx.lineWidth = 2;
+  for (const d of [5, 10]) {
+    ctx.beginPath();
+    ctx.ellipse(u.cx, u.cy + RING_DY, RING_RX + d, RING_RY + d / 2, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+}
+
+// п29.5: щит Вартового — золота бульбашка (як «Оберіг», без числа: шкоди не бере зовсім).
+export function drawBossShield(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
+  if (!u.shielded || u.hp <= 0) return;
+  const a0 = alphaOf(ctx);
+  ctx.globalAlpha = a0 * 0.2;
+  ctx.fillStyle = BOSS_FRAME;
+  ctx.beginPath();
+  ctx.arc(u.cx, u.cy - 4, WARD_R + 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = a0 * 0.95;
+  ctx.strokeStyle = BOSS_FRAME;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.globalAlpha = a0;
+}
+
 export function drawAlienSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
   drawAura(ctx, u);
+  drawBossFrame(ctx, u); // п29.5
   drawFootRing(ctx, u);
   if (u.figure === 'anchor') drawAnchorSprite(ctx, u);
   else {
@@ -1054,6 +1088,7 @@ export function drawAlienSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteView
     ctx.globalAlpha = a0;
   }
   drawWard(ctx, u);
+  drawBossShield(ctx, u); // п29.5
   drawCrown(ctx, u);
   if (u.intent !== undefined && u.intent.length > 0)
     u.intent.forEach((k, i) => drawIntentBadge(ctx, u.cx - OW_OFF, u.cy - OW_OFF + i * INTENT_STEP, k)); // п26.5: замість OW_BOLT
@@ -1159,7 +1194,8 @@ export function drawGatePortal(ctx: CanvasRenderingContext2D, g: { cx: number; c
 // до аркушів п23.7: «Порятунок» — бурштин з фігуркою, «Якір» — пурпур Розриву з виром; навколо — дуга залишку
 // вікна (share 1 — щойно з'явився, 0 — вікно минає), від верху за годинниковою стрілкою. Без атласа і RNG.
 // п29.4 (ADR-0238): «Оборона» — бірюза з генератором (квадрат із блискавкою), «Ескорт» — салатовий зі стрілкою.
-export const INCIDENT_COLORS = { порятунок: '#FFB454', якір: '#FF2E88', оборона: '#4FE0C8', ескорт: '#B8F36B' } as const;
+// п29.5 (ADR-0239): «Гніздо» — золото босів, три комірки гнізда.
+export const INCIDENT_COLORS = { порятунок: '#FFB454', якір: '#FF2E88', оборона: '#4FE0C8', ескорт: '#B8F36B', гніздо: '#FFD23F' } as const;
 export interface IncidentSprite {
   cx: number;
   cy: number;
@@ -1208,6 +1244,16 @@ export function drawIncidentSprite(ctx: CanvasRenderingContext2D, g: IncidentSpr
     ctx.lineTo(g.cx - d * 0.05, g.cy + d * 0.4);
     ctx.closePath();
     ctx.fill();
+  } else if (g.type === 'гніздо') {
+    for (const [ox, oy] of [
+      [0, -0.2],
+      [-0.2, 0.15],
+      [0.2, 0.15],
+    ]) {
+      ctx.beginPath(); // комірки гнізда
+      ctx.arc(g.cx + d * ox, g.cy + d * oy, d * 0.16, 0, Math.PI * 2);
+      ctx.fill();
+    }
   } else {
     ctx.strokeStyle = col; // вир: два кільця
     ctx.beginPath();

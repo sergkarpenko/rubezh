@@ -2,6 +2,7 @@
 // п17.2 (ADR-0149 п. 1–3, 8–12): типи ворогів — демон, гончак, голем, око.
 // п29.2 (ADR-0236; ADR-0235 п. 9–11): «рій» трутнів (місце складу — зграя з трьох) і «підривник».
 // п29.3 (ADR-0237; ADR-0235 п. 12–13): «привид» (невидимий до пострілу) і «заклинач» («Оберіг» і лікування).
+// п29.5 (ADR-0239; ADR-0235 п. 17–18): два боси — «Матка гнізда» і «Вартовий Серця», поза ENEMY_ORDER.
 // ADR-0002: чисте ядро без DOM/Canvas. ADR-0003: склад місії — окремий
 // генератор від сіду місії (`ENEMY_MIX_SALT`), бойовий RNG не зсувається.
 //
@@ -22,13 +23,24 @@ import {
   type Weapon,
 } from './combat';
 
-export type EnemyKind = 'demon' | 'hound' | 'golem' | 'eye' | 'swarm' | 'bomber' | 'shadow' | 'caster';
+export type EnemyKind = 'demon' | 'hound' | 'golem' | 'eye' | 'swarm' | 'bomber' | 'shadow' | 'caster' | 'queen' | 'warden';
 
 // Порядок — чотири типи Фази 17 за загрозою (ADR-0149 п. 3, ADR-0153 п. 14), далі нові типи Фази 29
 // за загрозою (п29.2, ADR-0236): нові — в кінці, тож індекс чинного типу (сіль імен `enemyNameStart`,
 // ряд портретів) і склад місії на загрозі, нижчій за найменший новий поріг, — як до п29.2.
 // Вибір складу йде цим порядком серед доступних (`kindsForThreat` фільтрує за порогом).
 export const ENEMY_ORDER: readonly EnemyKind[] = ['demon', 'hound', 'golem', 'eye', 'swarm', 'bomber', 'shadow', 'caster'];
+
+// п29.5 (ADR-0239; ADR-0235 п. 18): боси — окремі типи поза ENEMY_ORDER: у склад місій (`kindsForThreat`, `gateMix`)
+// не потрапляють, чемпіонами не стають (ставляться після `applyBroods`), трофеїв не дають (не BASE_KINDS).
+export const BOSS_KINDS: readonly EnemyKind[] = ['queen', 'warden'];
+export function isBoss(u: Pick<Unit, 'kind'>): boolean {
+  return u.kind !== undefined && BOSS_KINDS.includes(u.kind);
+}
+// Друга стадія боса — HP ≤ половини (ADR-0235 п. 18, EARS 10).
+export function bossStage(u: Pick<Unit, 'hp' | 'maxHp'>): 1 | 2 {
+  return u.hp * 2 <= u.maxHp ? 2 : 1;
+}
 
 // п29.2 (ADR-0236 п. 6): чотири типи Фази 17 — трофеї (сховище, ціни, сейв) і «по одному кожного» Брами
 // й «Серця» (`gateMix`, ADR-0235 п. 9); трофеї нових типів — кандидат п29.8–п29.9.
@@ -116,6 +128,28 @@ export const CASTER_FOCUS: Weapon = {
   only: ['snap'],
 };
 
+// п29.5 (ADR-0239, рішення власника «Матка в лігві»): жало матки — 3–6 на 8 клітинок, режими різака.
+export const QUEEN_STING: Weapon = {
+  name: 'Жало матки',
+  damage: [3, 6],
+  range: 8,
+  modes: {
+    auto: { ...ALIEN_CUTTER.modes.auto },
+    snap: { ...ALIEN_CUTTER.modes.snap },
+    aimed: { ...ALIEN_CUTTER.modes.aimed },
+  },
+};
+
+// п29.5 (ADR-0239, рішення власника «Понад сім, вузли»): промінь Вартового — 4–7 на 12 клітинок, лише прицільний;
+// б'є всіх бійців на лінії (`resolveAttack`, combat.ts).
+export const WARDEN_BEAM: Weapon = {
+  name: 'Промінь Серця',
+  damage: [4, 7],
+  range: 12,
+  modes: sameModes(ALIEN_CUTTER.modes.aimed),
+  only: ['aimed'],
+};
+
 export interface EnemyKindDef {
   name: string; // назва типу — перше слово імені «<назва> <ім'я>» (ENEMY_NAMES)
   hp: number;
@@ -139,6 +173,9 @@ export const ENEMY_KINDS: Record<EnemyKind, EnemyKindDef> = {
   // п29.3 (ADR-0237 п. 1–2): точність заклинача — не стріляє
   shadow: { name: 'Привид', hp: 7, ap: 12, accuracy: [0.6], weapon: SHADOW_RIFLE, armor: 0, fromThreat: 30 },
   caster: { name: 'Заклинач', hp: 8, ap: 10, accuracy: [0.5], weapon: CASTER_FOCUS, armor: 0, fromThreat: 34 },
+  // п29.5 (ADR-0239): боси — поріг не діє (поза ENEMY_ORDER, `kindsForThreat` їх не бачить)
+  queen: { name: 'Матка', hp: 40, ap: 10, accuracy: [0.5], weapon: QUEEN_STING, armor: 1, fromThreat: Infinity },
+  warden: { name: 'Вартовий', hp: 60, ap: 10, accuracy: [0.6], weapon: WARDEN_BEAM, armor: 2, fromThreat: Infinity },
 };
 
 export const GOLEM_LIMIT = 1; // голем — не більше одного на місію (ADR-0149 п. 8)
@@ -207,6 +244,9 @@ export const ENEMY_NAMES: Readonly<Record<EnemyKind, readonly string[]>> = {
   // п29.3 (ADR-0237 п. 3, рішення власника «Привид і «Оберіг»»)
   shadow: ['Шелест', 'Тьмак', 'Шепіт', 'Тихун', 'Сутінь', 'Мряк', 'Подих', 'Відгомін'],
   caster: ['Аркан', 'Шепотун', 'Гекс', 'Рунник', 'Ворожбит', 'Знак', 'Обряд', 'Заговір'],
+  // п29.5 (ADR-0239, рішення власника «Матка і Вартовий»): бос — один на бій, ім'я — «Матка гнізда», «Вартовий Серця»
+  queen: ['гнізда'],
+  warden: ['Серця'],
 };
 
 // Зсув пулу за сідом місії і типом — ціла арифметика без RNG (ADR-0179 п. 2): бойовий RNG
@@ -259,7 +299,18 @@ export function makeEnemies(
   map?: GameMap,
   avoid: readonly Vec2[] = []
 ): Unit[] {
-  const seen: Record<EnemyKind, number> = { demon: 0, hound: 0, golem: 0, eye: 0, swarm: 0, bomber: 0, shadow: 0, caster: 0 };
+  const seen: Record<EnemyKind, number> = {
+    demon: 0,
+    hound: 0,
+    golem: 0,
+    eye: 0,
+    swarm: 0,
+    bomber: 0,
+    shadow: 0,
+    caster: 0,
+    queen: 0,
+    warden: 0,
+  };
   const out: Unit[] = [];
   const add = (k: EnemyKind, pos: Vec2): void => {
     out.push(makeEnemy(k, 'a' + (out.length + 1), seen[k]++, pos, seed));

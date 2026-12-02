@@ -12,6 +12,7 @@ import {
   hpSnapshot,
   pendingHp,
   ENEMY_LOOK,
+  BOSS_FRAME,
   FIGHTER_COLORS,
   HELMET_SHAPES,
   fighterLook,
@@ -1207,8 +1208,11 @@ describe('Т.147: межі гілок render-core (живі мутанти Т.11
     expect(ENEMY_LOOK.bomber).toEqual({ ring: '#ff9a1f' });
     expect(ENEMY_LOOK.shadow).toEqual({ ring: '#7a6cff' }); // п29.3
     expect(ENEMY_LOOK.caster).toEqual({ ring: '#e86bff' });
+    // п29.5 (ADR-0239): обидва боси — золоте кільце рамки боса, свого кольору серед типів немає
+    expect(ENEMY_LOOK.queen).toEqual({ ring: BOSS_FRAME });
+    expect(ENEMY_LOOK.warden).toEqual({ ring: BOSS_FRAME });
     const looks = Object.values(ENEMY_LOOK);
-    expect(new Set(looks.map((l) => l.ring)).size).toBe(8);
+    expect(new Set(looks.map((l) => l.ring)).size).toBe(9);
     for (const l of looks) {
       expect(l.ring).toMatch(/^#[0-9a-f]{6}$/);
       expect(FIGHTER_COLORS as readonly string[]).not.toContain(l.ring);

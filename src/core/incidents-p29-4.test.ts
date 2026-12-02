@@ -60,8 +60,8 @@ const killAliens = (s: GameState): void => s.units.filter((u) => u.side === 'ali
 const fighters = (s: GameState): Unit[] => s.units.filter((u) => u.side === 'player' && !u.civilian && !u.objective);
 
 describe('п29.4 (EARS 6): чотири типи інциденту з рівними вагами', () => {
-  it('перелік — «Порятунок», «Якір», «Оборона», «Ескорт» у цьому порядку', () => {
-    expect(INCIDENT_TYPES).toEqual(['порятунок', 'якір', 'оборона', 'ескорт']);
+  it("перелік — «Порятунок», «Якір», «Оборона», «Ескорт» у цьому порядку (п29.5: «Гніздо» — п'ятим, у кінці)", () => {
+    expect(INCIDENT_TYPES.slice(0, 4)).toEqual(['порятунок', 'якір', 'оборона', 'ескорт']);
   });
 
   it('розіграш дає всі чотири типи приблизно порівну (400 діб)', () => {
@@ -74,8 +74,10 @@ describe('п29.4 (EARS 6): чотири типи інциденту з рівн�
       n++;
       count[r.type] = (count[r.type] ?? 0) + 1;
     }
-    for (const t of INCIDENT_TYPES) expect(count[t] / n).toBeGreaterThan(0.17);
-    for (const t of INCIDENT_TYPES) expect(count[t] / n).toBeLessThan(0.33);
+    // п29.5: без дозволу «Гнізда» — лише перші чотири
+    for (const t of INCIDENT_TYPES.slice(0, 4)) expect(count[t] / n).toBeGreaterThan(0.17);
+    for (const t of INCIDENT_TYPES.slice(0, 4)) expect(count[t] / n).toBeLessThan(0.33);
+    expect(count['гніздо']).toBeUndefined();
   });
 });
 
@@ -332,7 +334,7 @@ describe('п29.4 (EARS 15; ADR-0235 п. 25): сейв — v8 без нових �
     expect(q.campaign.incidents.list.map((i) => i.type)).toEqual(['оборона', 'ескорт']);
     expect(serializeParty(q, 'T')).toBe(json);
     const bad = JSON.parse(json);
-    bad.state.campaign.incidents.list[0].type = 'гніздо';
+    bad.state.campaign.incidents.list[0].type = 'вулик'; // п29.5: «гніздо» — уже з каталогу
     expect(() => deserializeParty(JSON.stringify(bad))).toThrow();
   });
 });

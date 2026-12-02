@@ -205,7 +205,7 @@ export function campaignTick(ctx: CampaignContext, campaign: CampaignState): voi
   if (campaign.status !== 'триває') return;
   const log = ctx.geo.log;
   // п23.4: інциденти — до довіри, тож пропущений інцидент знімає довіру тим самим тіком.
-  incidentsTick(campaign.incidents, log, campaign.regions, ctx.seed, ctx.geo.minute, geoDay(ctx.geo));
+  incidentsTick(campaign.incidents, log, campaign.regions, ctx.seed, ctx.geo.minute, geoDay(ctx.geo), campaign.threat); // п29.5
   // п19.2 (ADR-0159 п. 11): довіра — до загрози; її події ('region_trust', 'region_out') загрози не змінюють.
   campaign.trustCursor = regionsTick(campaign.regions, log, campaign.trustCursor, ctx.geo.minute);
   while (campaign.threatCursor < log.length) {

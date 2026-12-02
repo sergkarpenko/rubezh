@@ -55,7 +55,7 @@ import {
 } from './combat';
 import { findPath, makeTestMap } from './map';
 import { missionTargets, type GeoState, type Probe, type ProbeKind } from './geo';
-import { GOLEM_LIMIT, enemyMix, kindsForThreat, makeEnemies, makeEnemy } from './enemies';
+import { GOLEM_LIMIT, SWARM_SIZE, enemyMix, kindsForThreat, makeEnemies, makeEnemy, swarmCells } from './enemies';
 import { applyBroods, missionBrood } from './broods';
 import { regionOf, type RegionId } from './regions';
 import type { IncidentsState, IncidentType } from './incidents';
@@ -570,8 +570,13 @@ export function createIncidentMission(
     state.rescue = { need: RESCUE_NEED };
   } else if (inc.type === 'оборона') addDefense(state, inc.region, seed, aliens, opts.threat ?? 0);
   else if (inc.type === 'ескорт') addEscort(state);
+  else if (inc.type === 'гніздо') addNest(state, inc.region, seed, aliens);
   else addAnchor(state, inc.region, seed, aliens);
-  return { briefing: { probeId: inc.id, kind: 'збирач', incident: inc.type, region: inc.region, aliens, minute: geo.minute }, state };
+  const shown = inc.type === 'гніздо' ? aliens + 1 : aliens; // п29.5: матка — понад склад місії
+  return {
+    briefing: { probeId: inc.id, kind: 'збирач', incident: inc.type, region: inc.region, aliens: shown, minute: geo.minute },
+    state,
+  };
 }
 
 // п29.4 (ADR-0238; рішення власника «Як в ADR»): числа «Оборони». Генератор — у чистій зоні висадки, на першій із
@@ -659,6 +664,48 @@ function addEscort(state: GameState): void {
   state.units.push(t);
   state.escort = { id: t.id, zone: escortZone() };
   state.enemyZone = escortZone(); // бот загону, поки ворога не видно й техномант поруч, іде до точки евакуації
+}
+
+// п29.5 (ADR-0239; рішення власника «Матка в лігві»): «Гніздо» — лігво в дальньому куті (CIVILIAN_CENTER, чиста зона
+// 3 × 3, досяжна з висадки): матка (HP 40, броня 1, нерухома) у центрі, склад місії — охорона поруч (ті самі юніти,
+// лише клітинки — кільцями навколо матки, без кидків RNG). Матка кличе зграю з SWARM_SIZE трутнів кожен NEST_EVERY-й
+// хід ворогів, на другій стадії — щоходу; живих трутнів не більше NEST_CAP. Перемога — матку вбито.
+export const NEST_EVERY = 3;
+export const NEST_CAP = 6;
+export const LAIR_POS: Vec2 = { ...CIVILIAN_CENTER };
+export const QUEEN_ID = 'queen';
+
+function addNest(state: GameState, region: RegionId, seed: number, aliens: number): void {
+  const guard = state.units.filter((u) => u.side === 'alien');
+  const cells = swarmCells(state.map, LAIR_POS, [LAIR_POS], guard.length);
+  guard.forEach((u, i) => {
+    if (i < cells.length) u.pos = { ...cells[i] };
+  });
+  const queen = makeEnemy('queen', QUEEN_ID, 0, LAIR_POS, seed);
+  state.units.push(queen);
+  const brood = missionBrood(region, seed);
+  const drones = guard.filter((u) => u.kind === 'swarm').length;
+  state.nest = {
+    id: QUEEN_ID,
+    every: NEST_EVERY,
+    size: SWARM_SIZE,
+    cap: NEST_CAP,
+    turns: 0,
+    called: 0,
+    pick: (st, count) =>
+      swarmCells(
+        st.map,
+        queen.pos,
+        st.units.filter((u) => u.alive).map((u) => u.pos),
+        count
+      ),
+    make: (k, pos) => {
+      const u = makeEnemy('swarm', 'a' + (aliens + k + 1), drones + k, pos, seed);
+      applyBroods([u], seed + k + 1, { brood, threat: 0, champion: false });
+      return u;
+    },
+  };
+  state.enemyZone = [{ ...LAIR_POS }]; // бот загону, поки ворога не видно, іде до лігва
 }
 
 // п27.4 (ADR-0223): якір у бою — спільний для інциденту «Якір» і печаті другої мети (той самий бій «Якоря»).
@@ -758,13 +805,16 @@ export type MissionOutcome = 'триває' | 'перемога' | 'поразк
 // перемога (бійці на полі евакуюються самі); інакше «евакуйовано», якщо бійців на полі немає, або
 // «поразка» (зокрема з живими бійцями на полі).
 // п29.4 (ADR-0238): «Оборона» і «Ескорт» — свої правила (defenseOutcome, escortOutcome).
+// п29.5 (ADR-0239): «Гніздо» — перемога, коли матку вбито; у решті боїв вузли щита «Серця» живими лишатись можуть.
 export function missionOutcome(state: GameState): MissionOutcome {
   if (state.rescue) return rescueOutcome(state, state.rescue.need);
   if (state.defense) return defenseOutcome(state, state.defense);
   if (state.escort) return escortOutcome(state, state.escort);
   if (state.anchor) {
     if (!getUnit(state, state.anchor.id).alive) return 'перемога';
-  } else if (!state.units.some((u) => u.side === 'alien' && u.alive)) return 'перемога';
+  } else if (state.nest) {
+    if (!getUnit(state, state.nest.id).alive) return 'перемога'; // п29.5 (ADR-0239): матку вбито — охорона не важлива
+  } else if (!state.units.some((u) => u.side === 'alien' && u.alive && !u.node)) return 'перемога'; // п29.5: вузли не потрібні
   const aliveSquad = state.units.filter((u) => u.side === 'player' && u.alive).length;
   if (aliveSquad === 0) return (state.evacuated?.length ?? 0) > 0 ? 'евакуйовано' : 'поразка';
   return 'триває';

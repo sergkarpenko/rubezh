@@ -87,12 +87,20 @@ export function incidentOrder(list: readonly Incident[]): Incident[] {
 }
 
 // п29.4 (ADR-0238; рішення власника «Генератор і техномант»): клас рядка інциденту і мета нових місій у рядку.
-const INCIDENT_CLASS: Record<IncidentType, string> = { порятунок: 'rescue', якір: 'anchor', оборона: 'defense', ескорт: 'escort' };
+// п29.5 (ADR-0239; рішення власника «Матка і Вартовий»): «Гніздо» — клас nest і мета «вбийте матку в лігві».
+const INCIDENT_CLASS: Record<IncidentType, string> = {
+  порятунок: 'rescue',
+  якір: 'anchor',
+  оборона: 'defense',
+  ескорт: 'escort',
+  гніздо: 'nest',
+};
 const INCIDENT_GOAL: Record<IncidentType, string> = {
   порятунок: '',
   якір: '',
   оборона: 'втримайте генератор ' + DEFENSE_TURNS + ' ходів',
   ескорт: 'доведіть техноманта до точки евакуації',
+  гніздо: 'вбийте матку в лігві',
 };
 
 const NO_READY = 'Немає боєготових оперативників — чекайте одужання або вербуйте';

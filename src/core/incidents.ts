@@ -14,8 +14,13 @@ import { REGION_GRID_H, REGION_GRID_W, REGION_IDS, REGION_OF, type RegionId, typ
 
 // п29.4 (ADR-0238; рішення власника «Чотири рівні»): «Оборона» й «Ескорт» — третій і четвертий типи, вага кожного
 // типу 1/4 (rollIncident бере тип рівно з цього переліку). Порядок не міняти: індекс — частина розіграшу сіду.
-export type IncidentType = 'порятунок' | 'якір' | 'оборона' | 'ескорт';
-export const INCIDENT_TYPES: readonly IncidentType[] = ['порятунок', 'якір', 'оборона', 'ескорт'];
+// п29.5 (ADR-0239; рішення власника «З 17, раз на 3 доби»): «Гніздо» — п'ятий тип, у кінці переліку. Поки загроза нижча
+// за NEST_THREAT або з доби останнього «Гнізда» минуло менше NEST_GAP_DAYS діб — тип з перших чотирьох по 1/4 (як на
+// п29.4), інакше — з п'яти по 1/5.
+export type IncidentType = 'порятунок' | 'якір' | 'оборона' | 'ескорт' | 'гніздо';
+export const INCIDENT_TYPES: readonly IncidentType[] = ['порятунок', 'якір', 'оборона', 'ескорт', 'гніздо'];
+export const NEST_THREAT = 17;
+export const NEST_GAP_DAYS = 3;
 
 export const INCIDENT_CHANCE = 0.5; // імовірність появи на межі доби (кандидат)
 // Не більше двох активних (кандидат). З вікном 24 тіки (< доби) і появою лише на межі доби попередній
@@ -40,6 +45,7 @@ export interface IncidentsState {
   list: Incident[]; // активні (≤ INCIDENT_MAX_ACTIVE)
   nextId: number; // лічильник id (з 1)
   day: number; // остання доба, для якої поява вже розіграна
+  nestDay?: number; // п29.5: доба появи останнього «Гнізда» (без поля — «Гнізда» ще не було; сейв v8 без змін)
 }
 
 // Нова партія — доба 1 уже «розіграна»: перша поява — на межі 2-ї доби.
@@ -66,6 +72,7 @@ export function copyIncidents(s: IncidentsState): IncidentsState {
     })),
     nextId: s.nextId,
     day: s.day,
+    ...(s.nestDay !== undefined ? { nestDay: s.nestDay } : {}),
   };
 }
 
@@ -92,9 +99,19 @@ export function regionCells(region: RegionId): Vec2[] {
   return cells;
 }
 
+// Чи може доба day дати «Гніздо» (п29.5): загроза з порога і пауза після останнього «Гнізда».
+export function nestAllowed(state: Pick<IncidentsState, 'nestDay'>, threat: number, day: number): boolean {
+  return threat >= NEST_THREAT && (state.nestDay === undefined || day - state.nestDay >= NEST_GAP_DAYS);
+}
+
 // Розіграш доби: null — інциденту немає. Порядок кидків фіксований: шанс → район → клітинка → тип;
-// райони — з тих, що не вийшли (порядок REGION_IDS).
-export function rollIncident(seed: number, day: number, regions: Regions): Omit<Incident, 'id' | 'spawnedAt' | 'expiresAt'> | null {
+// райони — з тих, що не вийшли (порядок REGION_IDS). п29.5: nest — «Гніздо» дозволено (п'ять типів замість чотирьох).
+export function rollIncident(
+  seed: number,
+  day: number,
+  regions: Regions,
+  nest = false
+): Omit<Incident, 'id' | 'spawnedAt' | 'expiresAt'> | null {
   const rng = mulberry32(incidentSeed(seed, day));
   if (rng() >= INCIDENT_CHANCE) return null;
   const open = REGION_IDS.filter((id) => !regions[id].out);
@@ -102,20 +119,23 @@ export function rollIncident(seed: number, day: number, regions: Regions): Omit<
   const region = open[Math.floor(rng() * open.length)];
   const cells = regionCells(region);
   const pos = cells[Math.floor(rng() * cells.length)];
-  const type = INCIDENT_TYPES[Math.floor(rng() * INCIDENT_TYPES.length)];
+  const types = nest ? INCIDENT_TYPES.length : INCIDENT_TYPES.length - 1;
+  const type = INCIDENT_TYPES[Math.floor(rng() * types)];
   return { type, region, pos: { ...pos } };
 }
 
 // Тік інцидентів (викликає campaignTick до довіри): спершу минуле вікно — 'incident_missed',
 // далі поява за кожну нову добу (межа доби — geoDay зріс). Активних уже два — доба минає без появи.
 // Без сіду (seed undefined) доби минають без появи — поява вмикається викликом із сідом партії.
+// п29.5: threat — загроза кампанії («Гніздо» — з NEST_THREAT); без поля — 0.
 export function incidentsTick(
   state: IncidentsState,
   log: GeoEvent[],
   regions: Regions,
   seed: number | undefined,
   minute: number,
-  day: number
+  day: number,
+  threat = 0
 ): void {
   for (const inc of [...state.list]) {
     if (minute < inc.expiresAt) continue;
@@ -125,8 +145,9 @@ export function incidentsTick(
   while (state.day < day) {
     state.day += 1;
     if (seed === undefined || state.list.length >= INCIDENT_MAX_ACTIVE) continue;
-    const roll = rollIncident(seed, state.day, regions);
+    const roll = rollIncident(seed, state.day, regions, nestAllowed(state, threat, state.day));
     if (roll === null) continue;
+    if (roll.type === 'гніздо') state.nestDay = state.day;
     const inc: Incident = { id: 'incident' + state.nextId++, ...roll, spawnedAt: minute, expiresAt: minute + INCIDENT_WINDOW_MINUTES };
     state.list.push(inc);
     log.push({ type: 'incident_spawned', incidentId: inc.id, incident: inc.type, region: inc.region, pos: { ...inc.pos }, minute });

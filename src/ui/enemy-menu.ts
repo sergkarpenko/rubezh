@@ -20,6 +20,7 @@ import {
   CAST_RANGE,
   MEND_AMOUNT,
   WARD_AMOUNT,
+  wardenShielded,
   type CoverLevel,
   type GameState,
   type ShotMode,
@@ -29,6 +30,7 @@ import { ENEMY_NAMES, ENEMY_ORDER, enemyKind, type EnemyKind } from '../core/ene
 import { ATLAS_ROW } from '../render';
 import { LOOK_AS } from '../core/render-core';
 import { coverMenuLine } from './cover-ui';
+import { NEST_EVERY } from '../core/mission';
 import { broodEffect, broodName, type BroodId } from '../core/broods';
 import unitAtlasUrl from '../../assets/units-atlas.png';
 import enemyPortraitsUrl from '../../assets/enemy-portraits.png';
@@ -66,6 +68,9 @@ export interface EnemyMenuView {
   // п26.5 (ADR-0217; ADR-0213 п. 19): наміри — рядки стану, як значки на полі (відступ, дозор); порожньо — рядків немає
   intent: ('watch' | 'retreat')[];
   ward: number; // п29.3 (ADR-0237 п. 5): «Оберіг» заклинача — скільки ще поглине; 0 — немає
+  // п29.5 (ADR-0239): вузол щита «Серця»; Вартовий під щитом
+  node: boolean;
+  shielded: boolean;
   // null — бійця не вибрано: картка лише з інформацією
   // п20.5: cover — укриття цілі від стрільця (undefined — укриття не діє: бій без `cover`, удар впритул)
   shooter: { dist: number; cover: CoverLevel | undefined; shots: EnemyMenuShot[]; grenade: MenuBlock } | null;
@@ -107,6 +112,8 @@ export function enemyMenuView(state: GameState, target: Unit, shooter: Unit | un
         ? []
         : [...(target.retreat === 'on' ? ['retreat' as const] : []), ...(target.overwatch ? ['watch' as const] : [])],
     ward: target.ward ?? 0,
+    node: target.node === true,
+    shielded: wardenShielded(state, target),
     shooter: null,
   };
   if (shooter === undefined) return view;
@@ -235,6 +242,14 @@ function broodLine(v: EnemyMenuView): string {
 export const ANCHOR_FACE_STYLE =
   'background:radial-gradient(circle,#ffd1e6 0 18%,#ff2e88 19% 34%,#2a1030 35% 52%,#c45cff 53% 60%,#14141e 61%)';
 function weaponLine(v: EnemyMenuView): string {
+  // п29.5 (ADR-0239): вузол щита — без зброї; матка — нерухома, кличе зграю; Вартовий — промінь по лінії
+  if (v.node) return '<div class="em-line em-anchor">Нерухомий, не стріляє · тримає щит Вартового Серця</div>';
+  const boss =
+    v.kind === 'queen'
+      ? '<div class="em-line">Нерухома · кличе зграю кожні ' + NEST_EVERY + ' ходи, лютуючи — щоходу</div>'
+      : v.kind === 'warden'
+        ? '<div class="em-line">Промінь б’є всіх бійців на лінії</div>'
+        : '';
   if (v.anchor !== null)
     return (
       '<div class="em-line em-anchor">Нерухомий, не стріляє · кличе демона кожні ' +
@@ -257,6 +272,7 @@ function weaponLine(v: EnemyMenuView): string {
       ' клітинок</div>'
     );
   return (
+    boss +
     '<div class="em-line" title="«' +
     esc(v.weapon) +
     '»">Шкода ' +
@@ -288,7 +304,7 @@ export function enemyMenuHtml(v: EnemyMenuView): string {
     (v.brood !== null ? ' data-brood="' + v.brood.id + '"' : '') +
     (v.champion ? ' data-champion="1"' : '') +
     ' style="' +
-    (v.anchor !== null ? ANCHOR_FACE_STYLE : enemyFaceStyle(v.kind, v.name)) +
+    (v.anchor !== null || v.node ? ANCHOR_FACE_STYLE : enemyFaceStyle(v.kind, v.name)) +
     '"></span><span class="em-name">' +
     esc(v.name) +
     '</span><span class="em-hpn">HP ' +
@@ -304,7 +320,8 @@ export function enemyMenuHtml(v: EnemyMenuView): string {
     broodLine(v) +
     weaponLine(v) +
     intentLine(v) +
-    (v.ward > 0 ? '<div class="em-line em-ward">◈ «Оберіг»: поглине ще ' + v.ward + '</div>' : ''); // п29.3
+    (v.ward > 0 ? '<div class="em-line em-ward">◈ «Оберіг»: поглине ще ' + v.ward + '</div>' : '') + // п29.3
+    (v.shielded ? '<div class="em-line em-ward">◈ Щит: шкоди не бере, поки стоять вузли щита</div>' : ''); // п29.5
   // п17.2: рядок єдиного режиму — для зброї на відстані (удар гончака вже «впритул»)
   if (v.only !== null && v.weaponRange > 1) html += '<div class="em-line">Лише ' + SHOT_LABEL[v.only].toLowerCase() + '</div>';
   if (v.armor > 0) html += '<div class="em-line">Броня ' + v.armor + ': −' + v.armor + ' від влучання</div>';

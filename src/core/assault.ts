@@ -18,10 +18,33 @@
 // з рахунком і подією campaign_victory; поразка чи евакуація — gate_lost (+10) і повтор
 // через добу (1440 хв).
 
-import { RIFLE, createGame, makeUnit, mulberry32, type Unit, type UnitItems, type UnitRole, type Vec2 } from './combat';
-import { connectedMap, extraEnemies, flankCoverFor, placeSquad, squadZone, textSeed, type Mission } from './mission';
+import {
+  RIFLE,
+  createGame,
+  isImpassable,
+  isInside,
+  makeUnit,
+  mulberry32,
+  type GameMap,
+  type Unit,
+  type UnitItems,
+  type UnitRole,
+  type Vec2,
+} from './combat';
+import {
+  NO_WEAPON,
+  SQUAD_SPAWN,
+  connectedMap,
+  extraEnemies,
+  flankCoverFor,
+  placeSquad,
+  reachable,
+  squadZone,
+  textSeed,
+  type Mission,
+} from './mission';
 import { ASSAULT_BROOD, applyBroods, broodOfRule } from './broods';
-import { BASE_KINDS, ENEMY_MIX_SALT, enemyMix, kindsForThreat, limitPool, makeEnemies, type EnemyKind } from './enemies';
+import { BASE_KINDS, ENEMY_MIX_SALT, enemyMix, kindsForThreat, limitPool, makeEnemies, makeEnemy, type EnemyKind } from './enemies';
 import { campaignScore } from './campaign';
 import { heartOpen } from './second-goal';
 import { geoDay } from './geo';
@@ -57,6 +80,51 @@ export const GATE_EXTRA_CELLS: Vec2[] = [
 
 // п27.4 (ADR-0223): «Серце Розриву» — 7 ворогів (рішення власника «7 ворогів і чемпіон»; Брама — 6).
 export const HEART_ENEMIES = 7;
+
+// п29.5 (ADR-0239; рішення власника «Понад сім, вузли»): «Вартовий Серця» — понад HEART_ENEMIES (+ надбавку), на
+// дев'ятій клітинці чистої зони 3 × 3 (решту вісім займає склад); два вузли щита — HP 8, нерухомі, на мапі з початку.
+export const WARDEN_ID = 'warden';
+export const WARDEN_CELL: Vec2 = { x: 20, y: 22 };
+export const NODE_HP = 8;
+// Бажані клітинки вузлів — посередині двох сторін дальнього кута; справжня — найближча вільна (nodeCell).
+export const NODE_WANT: readonly Vec2[] = [
+  { x: 21, y: 11 },
+  { x: 11, y: 21 },
+];
+
+export function makeNode(i: number, pos: Vec2): Unit {
+  const u = makeUnit({
+    id: 'node' + (i + 1),
+    side: 'alien',
+    name: 'Вузол щита ' + (i + 1),
+    pos: { ...pos },
+    hp: NODE_HP,
+    maxHp: NODE_HP,
+    firingAccuracy: 0,
+    weapon: NO_WEAPON,
+  });
+  u.anchor = true; // як якір: не ходить, не стріляє, не бачить, не трофей
+  u.node = true;
+  return u;
+}
+
+// Клітинка вузла: найближча до want (кільця Чебишева, у кільці — рядками згори вниз, зліва направо) — у межах мапи,
+// прохідна, не зайнята (taken), досяжна з висадки, і з нею як із перешкодою зона ворогів лишається досяжною.
+export function nodeCell(map: GameMap, want: Vec2, taken: readonly Vec2[]): Vec2 {
+  const busy = (c: Vec2): boolean => taken.some((t) => t.x === c.x && t.y === c.y);
+  for (let r = 0; r < map.width; r++)
+    for (let dy = -r; dy <= r; dy++)
+      for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const c = { x: want.x + dx, y: want.y + dy };
+        if (!isInside(map, c) || isImpassable(map, c) || busy(c)) continue;
+        if (!reachable(map, SQUAD_SPAWN[0], [c])) continue;
+        const blocked = new Set(map.blocked);
+        blocked.add(c.x + ',' + c.y);
+        if (reachable({ ...map, blocked }, SQUAD_SPAWN[0], [GATE_ZONE_CENTER])) return c;
+      }
+  throw new Error('Немає клітинки для вузла щита');
+}
 
 export interface CampaignBattleOptions {
   squad: Unit[]; // боєготові оперативники (до 5 — squadSize, п22.4)
@@ -214,7 +282,7 @@ export function completeGate(party: Party, outcome: 'перемога' | 'пор
 // п27.4 (ADR-0223; ADR-0220 п. 13): фінал другої мети «Серце Розриву» — бій за правилами Брами (мапа 24 × 24,
 // зона ворогів у протилежному куті, евакуація), сильніший склад (рішення власника «7 ворогів і чемпіон»): HEART_ENEMIES
 // (+ надбавка за загін), чемпіон — як у місії: з загрози 40 (CHAMPION_THREAT), з імовірністю CHAMPION_CHANCE 0,5;
-// сід — FNV-1a('серце:' + хвилина).
+// сід — FNV-1a('серце:' + хвилина). п29.5 (ADR-0239): плюс «Вартовий Серця» і два вузли щита.
 export function createHeartMission(party: Party, opts: CampaignBattleOptions): Mission {
   if (!heartOpen(party)) throw new Error('«Серце Розриву» зараз недоступне');
   const seed = textSeed('серце:' + party.geo.minute);
@@ -226,12 +294,20 @@ export function createHeartMission(party: Party, opts: CampaignBattleOptions): M
     [...GATE_SPAWN, ...GATE_EXTRA_CELLS],
     seed,
     map,
-    opts.squad.map((u) => u.pos)
+    [...opts.squad.map((u) => u.pos), WARDEN_CELL] // п29.5: дев'ята клітинка зони — Вартовому (і трутні її не беруть)
   ); // 7 + 1 за п'ятого — вісім клітинок зони
   applyBroods(aliens, seed, { brood: 'mixed', threat: party.campaign.threat, champion: true });
+  // п29.5 (ADR-0239): Вартовий і вузли — після виводків і чемпіона (бос чемпіоном не стає), без кидків RNG
+  const warden = makeEnemy('warden', WARDEN_ID, 0, WARDEN_CELL, seed);
+  const taken = [...opts.squad, ...aliens, warden].map((u) => u.pos);
+  const nodes = NODE_WANT.map((want, i) => {
+    const n = makeNode(i, nodeCell(map, want, taken));
+    taken.push(n.pos);
+    return n;
+  });
   const state = createGame({
     map,
-    units: [...opts.squad, ...aliens],
+    units: [...opts.squad, ...aliens, warden, ...nodes],
     rng: mulberry32(seed),
     items: opts.items,
     roles: opts.roles,
@@ -240,5 +316,5 @@ export function createHeartMission(party: Party, opts: CampaignBattleOptions): M
     cover: true,
     flankCover: flankCoverFor(party.campaign.preset),
   });
-  return { briefing: { probeId: 'серце', kind: 'збирач', aliens: aliens.length, minute: party.geo.minute, op: 'серце' }, state };
+  return { briefing: { probeId: 'серце', kind: 'збирач', aliens: aliens.length + 1, minute: party.geo.minute, op: 'серце' }, state };
 }
