@@ -1165,6 +1165,24 @@ describe('п18.5: радар 6, Брама на геосцені, заряд у 
     return ops;
   }
 
+  it('п28.6 (ADR-0233): удень мапа міста — відтінок одразу після терену, до меж районів і рамки радара; уночі — без нього', () => {
+    const f = makeFixture();
+    f.party.geo.minute = 2 * 60; // 02:00 — ніч
+    let ops = recordGeo();
+    f.panels.renderGeo();
+    const full = (o: string[]): number => o.filter((x) => x === 'fillRect(0,0,768,432)').length;
+    expect(full(ops)).toBe(1); // лише тло NIGHT_BG, як на main
+    const nightSaves = ops.filter((x) => x === 'save()').length;
+    f.party.geo.minute = 12 * 60; // полудень
+    ops = recordGeo();
+    f.panels.renderGeo();
+    const tint = ops.indexOf('save()');
+    expect(ops.slice(tint, tint + 4)).toEqual(['save()', 'fillRect(0,0,768,432)', 'fillRect(0,0,768,432)', 'restore()']);
+    expect(tint).toBeLessThan(ops.indexOf('setLineDash(5,4)')); // до рамки сенсорної сітки
+    expect(full(ops)).toBe(3);
+    expect(ops.filter((x) => x === 'save()').length).toBe(nightSaves + 1);
+  });
+
   it('рамка сенсорної сітки: 4 — як до п18.5; після «Пеленгу брами» — 6, по вертикалі в межах канви', () => {
     const f = makeFixture();
     let ops = recordGeo();

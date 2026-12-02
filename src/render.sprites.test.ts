@@ -1304,6 +1304,28 @@ describe('позафазна лінія «Мегаполіс»: цілісна �
     drawNightTerrain(b.ctx, 144, 96, cells, 48);
     expect(a.ops).toEqual(b.ops);
   });
+
+  it('п28.6 (ADR-0233): день — відтінок після терену й до туману війни, межі зору й темряви «Нетрів»; day = 0 — кадр як без аргументу', () => {
+    readyMetro();
+    const fogged = cells.map((c) => (c.x === 2 ? { ...c, visible: false } : c));
+    const night = seqCtx();
+    drawNightTerrain(night.ctx, 144, 96, fogged, 48, 1, undefined, true);
+    const zero = seqCtx();
+    drawNightTerrain(zero.ctx, 144, 96, fogged, 48, 1, undefined, true, false, 0);
+    expect(zero.ops).toEqual(night.ops);
+    const day = seqCtx();
+    drawNightTerrain(day.ctx, 144, 96, fogged, 48, 1, undefined, true, false, 1);
+    const at = (ops: Op[], pred: (o: Op) => boolean): number => ops.findIndex(pred);
+    const op = (k: string, v: unknown) => (o: Op) => 'set' in o && o.set === k && o.v === v;
+    const screen = at(day.ops, op('globalCompositeOperation', 'screen'));
+    const lastDraw = day.ops.map((o) => 'm' in o && o.m === 'drawImage').lastIndexOf(true);
+    expect(screen).toBeGreaterThan(lastDraw); // після підлоги, стін і декору
+    expect(screen).toBeLessThan(at(day.ops, op('globalCompositeOperation', 'saturation'))); // до знебарвлення туману
+    expect(screen).toBeLessThan(at(day.ops, op('fillStyle', DARK_FOG))); // до темряви «Нетрів»
+    // після відтінку кадр той самий, що вночі: туман, штрих, темрява, межа зору — тим самим кодом
+    const tail = (ops: Op[]): Op[] => ops.slice(at(ops, op('globalCompositeOperation', 'saturation')) - 1); // від save() туману
+    expect(tail(day.ops)).toEqual(tail(night.ops));
+  });
 });
 
 // --- Позафазна лінія «візуальні порівняння» (кандидат А «нічний супутник»,

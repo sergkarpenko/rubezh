@@ -122,7 +122,7 @@ export interface AmbientUnitView {
 export type Sky = 'clear' | 'fog' | 'rain' | 'downpour';
 export type DistrictFeature = 'sparks' | 'neon';
 export const SKIES: readonly Sky[] = ['clear', 'fog', 'rain', 'downpour'];
-/** Ваги погоди за районом, у відсотках у порядку SKIES (кандидати; числа — питанням власникові на п28.6). */
+/** Ваги погоди за районом, у відсотках у порядку SKIES (рішення власника 1 ADR-0233). */
 export const SKY_WEIGHTS: Record<RegionId, readonly [number, number, number, number]> = {
   west: [30, 30, 30, 10], // Порт: морський туман і дощ над водою
   north: [50, 20, 20, 10], // Шпилі: ясніші — над смогом
@@ -164,8 +164,8 @@ export interface AmbientBattleScene {
 
 // --- п27.6 (ADR-0225): погода. Частинка №i — чиста функція від (i, t); без RNG (ADR-0003) ---
 
-export const RAIN_DROPS = 110; // крапель на кадр: дощ Порту
-export const DOWNPOUR_DROPS = 170; // злива Нетрів
+export const RAIN_DROPS = 110; // крапель на кадр: дощ (п28.6 — у будь-якому районі)
+export const DOWNPOUR_DROPS = 170; // злива
 const RAIN_LEN = 14; // px — довжина краплі
 export const WEATHER_EMITTERS = 12; // джерел іскор чи вогнів неону на кадрі (бюджет)
 // Стіна-джерело — за хешем клітинки (набір мапи сталий): неон — дві третини стін (у «Шпилях» колон 11–14),
@@ -239,7 +239,14 @@ function paintSky(ctx: CanvasRenderingContext2D, s: AmbientBattleScene, w: Sky, 
     return;
   }
   if (w !== 'fog') return; // ясно — без частинок
-  ctx.fillStyle = 'rgba(196,200,206,0.10)'; // серпанок майже без відтінку: клітинки туману війни лишаються сірими (гейт e2e Т.44)
+  // туман погоди — лише на видимих клітинках (аудит PR #607): туман війни, межа зору й темрява «Нетрів» — як без погоди
+  const seen = s.cells.filter((c) => c.visible);
+  if (seen.length === 0) return;
+  ctx.save();
+  ctx.beginPath();
+  for (const c of seen) ctx.rect(c.x * s.cell, c.y * s.cell, s.cell, s.cell);
+  ctx.clip();
+  ctx.fillStyle = 'rgba(196,200,206,0.10)'; // серпанок майже без відтінку
   ctx.fillRect(0, 0, s.cw, s.ch);
   for (let i = 0; i < FOG_BANDS; i++) {
     const b = fogBand(i, t, s.cw, s.ch);
@@ -255,6 +262,7 @@ function paintSky(ctx: CanvasRenderingContext2D, s: AmbientBattleScene, w: Sky, 
     ctx.fill();
     ctx.restore();
   }
+  ctx.restore();
 }
 
 function paintFeature(ctx: CanvasRenderingContext2D, s: AmbientBattleScene, w: DistrictFeature, t: number): void {

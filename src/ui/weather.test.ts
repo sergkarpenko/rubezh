@@ -211,6 +211,32 @@ describe('п27.6: малювальник погоди в ambient-шарі', () =
     paintBattleAmbient(fog.ctx, scene(cells, 'fog'), 300);
     expect(fog.ops.filter((o) => o === 'fillRect(0,0,480,480)').length).toBe(1);
     expect(fog.ops.filter((o) => o.startsWith('createRadialGradient')).length).toBe(FOG_BANDS);
+    // аудит PR #607: туман погоди — під кліпом видимих клітинок; клітинки туману війни (x ≥ 3) не висвітлює
+    const half = grid(
+      6,
+      () => false,
+      (x) => x < 3
+    );
+    const part = mockCtx();
+    paintBattleAmbient(part.ctx, scene(half, 'fog'), 300);
+    const rects = part.ops.filter((o) => o.startsWith('rect('));
+    expect(rects).toHaveLength(18);
+    expect(rects.every((o) => Number(o.slice(5).split(',')[0]) < 3 * 48)).toBe(true);
+    expect(part.ops.indexOf('clip()')).toBeLessThan(part.ops.indexOf('fillRect(0,0,480,480)'));
+    const blind = mockCtx();
+    paintBattleAmbient(
+      blind.ctx,
+      scene(
+        grid(
+          6,
+          () => false,
+          () => false
+        ),
+        'fog'
+      ),
+      300
+    );
+    expect(blind.ops.some((o) => o.startsWith('createRadialGradient') || o === 'clip()')).toBe(false);
     const both = mockCtx();
     paintBattleAmbient(both.ctx, scene(cells, 'rain', 'sparks'), 100);
     const firstArc = both.ops.findIndex((o) => o.startsWith('arc'));

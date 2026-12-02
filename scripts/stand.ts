@@ -10,7 +10,7 @@
 // темрява «Нетрів»); base=1 (п27.7, ADR-0226) — мапа штурму бази (`baseAssaultMap`, план з п'ятьма приміщеннями, пост
 // біля шахти) з тайлами й підлогою бази; units=1 — зразки бійців і ворогів зі значками наміру (око, стрілка) і ⚑ розриву на краю;
 // п28.6 (ADR-0233): day=0..1 — сила денного відтінку (як `battleDayLevel`), sky=clear|fog|rain|downpour і t=<мс> —
-// погода місії й риса району ambient-шаром на кадрі t; geo=1 — мапа міста (`drawGeoTerrain`, 768 × 432) з тим самим day. Готовність — `data-ready="1"` на `body`, невдале завантаження ассета — `data-error`; знімок — scripts/stand-shot.ts.
+// погода місії й риса району ambient-шаром на кадрі t (без `sky` і `t` — терен без ambient, як до п28.6); geo=1 — мапа міста (`drawGeoTerrain`, 768 × 432) з тим самим day. Готовність — `data-ready="1"` на `body`, невдале завантаження ассета — `data-error`; знімок — scripts/stand-shot.ts.
 import {
   initBaseTiles,
   drawGeoTerrain,
@@ -147,7 +147,8 @@ const draw = (): void => {
     drawRiftMarker(ctx, map.width - 1, 9, BCELL);
   }
   const feature = districtFeature(district);
-  if (sky !== undefined || feature !== undefined)
+  // аудит PR #607: ambient-шар — лише з `sky` чи `t`, без них стенд малює терен, як до п28.6
+  if ((sky !== undefined || q.has('t')) && (sky !== undefined || feature !== undefined))
     paintBattleAmbient(
       ctx,
       {

@@ -4,10 +4,12 @@
 // не миготить і не потребує анімації (тумблер «Анімація» і «менше руху» її не стосуються). Правил, огляду (зокрема темряви
 // «Нетрів») і бота шар не чіпає: туман малюється поверх відтінку, як і раніше.
 
+import type { RegionId } from '../core/regions';
+
 /** День гри — 06:00–20:00 (п28.5 ADR-0232 бере ті самі межі для «Ранку над затокою»). */
 export const DAY_FROM = 6 * 60;
 export const DAY_TO = 20 * 60;
-/** Хвилин світанку й смеркання: сила відтінку росте від DAY_FROM і спадає до DAY_TO (кандидат). */
+/** Хвилин світанку й смеркання: сила відтінку росте від DAY_FROM і спадає до DAY_TO (у питанні власникові — «плавно по годині»). */
 export const TWILIGHT = 60;
 
 const dayMinute = (minute: number): number => ((minute % 1440) + 1440) % 1440;
@@ -26,15 +28,14 @@ export function dayLevel(minute: number): number {
 }
 
 /**
- * Відтінок дня (кандидати; сила — аркушем знімків, питання власникові): `lift` — висвітлення тіней
- * (накладання «screen» холодним небом), `warm` — тепле денне світло («soft-light»). Нетрі між високими стінами
- * мають власну частку (`DISTRICT_DAY`).
+ * Відтінок дня (сила 1,0 — рішення власника 2 ADR-0233): `lift` — висвітлення тіней (накладання «screen» холодним
+ * небом), `warm` — тепле денне світло («soft-light»). Нетрі між високими стінами мають власну частку (`DISTRICT_DAY`).
  */
 export const DAY_LIFT = { rgb: '96,118,150', alpha: 0.42 };
 export const DAY_WARM = { rgb: '255,232,196', alpha: 0.22 };
 
-/** Частка денного світла за районом бою (кандидат): у «Нетрях» між стінами — тьмяніше. */
-export const DISTRICT_DAY: Readonly<Record<string, number>> = { south: 0.6 };
+/** Частка денного світла за районом бою (рішення власника 3 ADR-0233): у «Нетрях» між стінами — тьмяніше. */
+export const DISTRICT_DAY: Readonly<Partial<Record<RegionId, number>>> = { south: 0.6 };
 
 /** Намалювати денний відтінок на прямокутнику канви з силою `k` (0 — нічого не малює). */
 export function paintDaylight(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, k: number): void {
@@ -50,7 +51,7 @@ export function paintDaylight(ctx: CanvasRenderingContext2D, x: number, y: numbe
 }
 
 /** Сила дня на полі бою: година старту місії й частка району (без району — штурм бази чи Брама — як нічна мапа). */
-export function battleDayLevel(briefing: { readonly minute: number; readonly region?: string }): number {
+export function battleDayLevel(briefing: { readonly minute: number; readonly region?: RegionId }): number {
   if (briefing.region === undefined) return 0;
   return dayLevel(briefing.minute) * (DISTRICT_DAY[briefing.region] ?? 1);
 }
