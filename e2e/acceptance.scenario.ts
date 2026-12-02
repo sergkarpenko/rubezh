@@ -2423,6 +2423,8 @@ async function expectGeoTabs(page: Page, label: string, tabbed: boolean): Promis
       };
     });
     expect(st.titles, `${label}: панелі вкладки «${tab}» (згори вниз)`).toEqual(want);
+    // п28.3 (рішення власника «А. У шапці»: «видно на всіх вкладках»; аудит PR #604)
+    await expect(page.locator('#log-badge'), `${label}, «${tab}»: значок журналу`).toBeVisible();
     expect(st.small, `${label}: кнопки смуги менші за 44 × 44`).toEqual([]);
     expect(st.barBottom, `${label}: смуга внизу вікна`).toBeCloseTo(st.vh, 0);
     expect(st.hscroll, `${label}, «${tab}»: прокрутка вбік`).toBe(false);

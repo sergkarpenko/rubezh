@@ -141,6 +141,7 @@ describe('Т.268, п28.2: значок журналу (ADR-0219, ADR-0228 п. 8)
 
   it('п28.3: смуга вкладок — значок у шапці після «Наступного кроку», лічильник, тап — журнал (прочитано), «✕»', () => {
     $('next-step-slot').prepend($('next-step')); // як geo-tabs.ts на смузі (placeNextStep)
+    $('next-step').classList.remove('hidden'); // порада є (без неї — значок у ряду кнопок шапки, нижче)
     const { st, badge } = setup({}, true);
     expect(document.body.classList.contains('log-badged')).toBe(true);
     expect(document.body.classList.contains('log-head')).toBe(false); // заголовок Т.268 — лише поза смугою
@@ -157,6 +158,13 @@ describe('Т.268, п28.2: значок журналу (ADR-0219, ADR-0228 п. 8)
     expect($('btn-log-expand').textContent).toBe('✕');
     $('btn-log-expand').click();
     expect($('journal').classList.contains('expanded')).toBe(false);
+    // аудит PR #604: поради немає (повітряний бій, кінець кампанії) — значок у ряду кнопок шапки, не окремим рядком
+    $('next-step').classList.add('hidden');
+    badge.sync();
+    expect($('log-badge').parentElement!.classList.contains('actions')).toBe(true);
+    $('next-step').classList.remove('hidden');
+    badge.sync();
+    expect($('log-badge').parentElement!.id).toBe('next-step-slot');
     // поворот у альбом (смуги немає) — значок назад у заголовок «Геосцени»
     st.tabbed = false;
     badge.sync();
@@ -184,6 +192,7 @@ describe('Т.268, п28.2: значок журналу (ADR-0219, ADR-0228 п. 8)
     expect(CSS).toMatch(/body\.geo-tabbed:has\(#journal\.expanded\) #layout \[data-gt\]:not\(#journal\) \{\s*display: none !important;/);
     expect(CSS).toMatch(/body\.geo-tabbed #layout #journal\.expanded \{\s*display: grid !important;/);
     expect(CSS).not.toMatch(/data-geo-tab='log'/);
-    expect(CSS).toMatch(/body\.log-badged #base-view \.bv-place \{\s*box-sizing: content-box;\s*padding: 1\.3cqh 0;/);
+    // п28.3 (аудит PR #604): поля цілі місця на висоту поверху — лише поза смугою вкладок, як до п28.3
+    expect(CSS).toMatch(/body\.log-badged:not\(\.geo-tabbed\) #base-view \.bv-place \{\s*box-sizing: content-box;\s*padding: 1\.3cqh 0;/);
   });
 });
