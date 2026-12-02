@@ -35,6 +35,9 @@ import { THREAT_BATTLE_LOST, THREAT_PER_DAY } from '../core/campaign';
 import { STORY_SPEAKERS } from './story-texts';
 import { CHAMPION_CHANCE, CHAMPION_THREAT } from '../core/broods';
 import { GEO_TABS_QUERY } from './geo-tabs';
+import { geoThemeIndex } from './music';
+import { DAY_FROM, DAY_TO } from './daylight';
+import { SKY_WEIGHTS } from './ambient';
 import { createHelp, isFirstVisit, type Help } from './help';
 
 const $ = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
@@ -370,12 +373,33 @@ describe('п27.8: вкладка «Сюжет»', () => {
     expect(STORY_CARDS.length).toBe(39); // README: «39 сюжетних карток (32 у першій меті і сім у другій)»
   });
 
-  it('звук і погода: музика, тумблери, погода за районом і без неї на штурмі', () => {
+  it('звук і погода: теми музики за сценою, тумблери, погода за місією і без неї на штурмі', () => {
     freshHelp();
     const t = pane('help-story');
-    expect(t).toContain('Тумблер «Музика» — у «Налаштуваннях»');
+    // п28.7 (271 (б)): теми п28.5 — назви з THEMES music.ts і правило musicVariant (вдень — geo[1], уночі — geo[0] і geo[2])
+    expect(t).toContain(
+      'на старті — «Неонова затока»; на геосцені вдень — «Ранок над затокою», уночі — «Місто під дощем» і «Пара над Промзоною» по черзі; у бою — «Розрив» чи «Вогонь на дахах» за місією'
+    );
+    expect(geoThemeIndex(DAY_FROM)).toBe(1);
+    expect([geoThemeIndex(DAY_TO), geoThemeIndex(DAY_TO + 1440)].sort()).toEqual([0, 2]);
+    expect(t).toContain('тумблер «Музика» — у «Налаштуваннях»');
     expect(t).toContain('під тумблером «Звук»');
-    expect(t).toContain('дощ у Порту, неон Шпилів, іскри й пара Промзони, злива Нетрів; штурм, Брама й «Серце» — без погоди');
+    // п28.7 (272 (а)): погода — за місією з вагами району (SKY_WEIGHTS), а не «за районом»
+    expect(t).toContain('бою — за місією: ясно, туман, дощ чи злива (Нетрі дощовіші, Шпилі ясніші)');
+    expect(SKY_WEIGHTS.south[0]).toBeLessThan(SKY_WEIGHTS.north[0]); // Нетрі дощовіші, Шпилі ясніші
+    expect(SKY_WEIGHTS.south[2] + SKY_WEIGHTS.south[3]).toBeGreaterThan(SKY_WEIGHTS.north[2] + SKY_WEIGHTS.north[3]);
+    expect(t).toContain('штурм, Брама й «Серце» — без погоди');
+    expect(t).not.toContain('за районом:');
+  });
+
+  it('п28.7: «Місто» — «Операції», журнал значком, день і ніч, теми кольору', () => {
+    freshHelp();
+    const t = pane('help-city');
+    expect(t).toContain('«Операції» під мапою — усі старти');
+    expect(t).toContain('Журнал — значок із лічильником нових записів');
+    expect(t).toContain('удень гри (06:00–20:00)');
+    expect([DAY_FROM, DAY_TO]).toEqual([360, 1200]); // і README: «вдень гри (06:00–20:00…»
+    expect(t).toContain('«Неон + латунь», «Світанок», «Латунь і пара» — у «Налаштуваннях»');
   });
 });
 
