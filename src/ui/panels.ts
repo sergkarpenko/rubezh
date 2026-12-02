@@ -5,6 +5,7 @@
 // застосунку (party/mission/gameOver) модуль знає лише через Deps-інтерфейс;
 // логіка ядра — виклики src/core, DOM — через хелпер el (src/ui/dom.ts).
 
+import { dayLevel, paintDaylight } from './daylight';
 import { hireCutPct, sensorRadar } from '../core/base';
 import { gateKeyDone, gateOpen } from '../core/assault';
 import { heartOpen } from '../core/second-goal';
@@ -194,6 +195,8 @@ export function createPanels(deps: PanelsDeps): Panels {
     // П12.7 (ADR-0064): терен геосцени — двотоновий синьо-чорний з неоновою
     // сіткою (ціан «Рубіжу»); кадр малюється з нуля (урок П6.6).
     drawGeoTerrain(ctx, cv.width, cv.height, GCELL);
+    // п28.6 (ADR-0233): удень мапа міста світліша — відтінок за хвилиною гри під межами районів, значками й радаром
+    paintDaylight(ctx, 0, 0, cv.width, cv.height, dayLevel(party.geo.minute));
     // п19.4 (ADR-0159 п. 15): межі регіонів пунктиром і підписи з довірою — під радаром і спрайтами
     drawRegionsLayer(ctx, party, GCELL);
 

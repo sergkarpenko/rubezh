@@ -1,9 +1,11 @@
 // п27.6 (ADR-0220 п. 16, ADR-0225): тихий фоновий звук району в бою — дощ (Порт, Нетрі), гул цехів і пара
-// (Промзона), гудіння неону (Шпилі). Синтез кодом на контексті звуку (ADR-0059): петля власного шумового буфера
+// (Промзона), гудіння неону (Шпилі); п28.6 (ADR-0233): шум — за погодою місії (у ясну погоду Порт — без дощу),
+// тони — за районом. Синтез кодом на контексті звуку (ADR-0059): петля власного шумового буфера
 // (фіксований LCG, жодного Math.random) крізь фільтр і безперервні осцилятори; стан гри не читає — лише район
-// бою, який дає викликач (`main.ts`). Штурм бази, Брама й геосцена — без фону. Старт і зміна району — плавно.
+// і погоду бою, які дає викликач (`main.ts`). Штурм бази, Брама й геосцена — без фону. Старт і зміна району — плавно.
 
 import type { RegionId } from '../core/regions';
+import { missionSky, type Sky } from './ambient';
 import type { SoundContext, SoundGain, SoundNode } from './audio';
 import { fadeTo, type MusicContext, type MusicFilter } from './music';
 
@@ -18,30 +20,50 @@ export interface BedRecipe {
   readonly tones: readonly { readonly type: string; readonly freq: number; readonly vol: number }[];
 }
 
-/** Рецепти фону за районом (кандидати ADR-0225; прослуховування — файлами). */
-export const BEDS: Record<RegionId, BedRecipe> = {
-  // Порт: рівний дощ над водою
-  west: { noise: { filter: 'lowpass', freq: 2200, q: 0.5, vol: 0.16 }, tones: [] },
-  // Шпилі: гудіння неонових вивісок і далекий вітер
-  north: {
-    noise: { filter: 'bandpass', freq: 600, q: 0.8, vol: 0.08 },
-    tones: [
-      { type: 'sawtooth', freq: 120, vol: 0.02 },
-      { type: 'sine', freq: 60, vol: 0.05 },
-      { type: 'sine', freq: 240, vol: 0.012 },
-    ],
-  },
-  // Промзона: гул цехів і шипіння пари
-  east: {
-    noise: { filter: 'highpass', freq: 3000, q: 0.5, vol: 0.05 },
-    tones: [
-      { type: 'sine', freq: 48, vol: 0.06 },
-      { type: 'triangle', freq: 96, vol: 0.02 },
-    ],
-  },
-  // Нетрі: густіший глухий дощ між стінами
-  south: { noise: { filter: 'lowpass', freq: 1300, q: 0.7, vol: 0.2 }, tones: [] },
+type Noise = NonNullable<BedRecipe['noise']>;
+
+/** п28.6 (ADR-0233; рішення власника «Фон району звучить відповідно»): шум фону — за погодою місії (кандидати;
+ *  прослуховування — файлами). Дощ — колишній дощ Порту, злива — гучніша й глухіша. */
+export const SKY_NOISE: Record<Exclude<Sky, 'clear'>, Noise> = {
+  fog: { filter: 'lowpass', freq: 380, q: 0.6, vol: 0.08 }, // приглушений вітер у тумані
+  rain: { filter: 'lowpass', freq: 2200, q: 0.5, vol: 0.16 },
+  downpour: { filter: 'lowpass', freq: 1500, q: 0.7, vol: 0.22 },
 };
+
+/** Шум ясної погоди — власний звук району (без дощу): Порт — прибій, Шпилі — далекий вітер, Промзона — шипіння пари,
+ *  Нетрі — глухий гомін між стінами. */
+export const CLEAR_NOISE: Record<RegionId, Noise> = {
+  west: { filter: 'lowpass', freq: 520, q: 0.5, vol: 0.09 },
+  north: { filter: 'bandpass', freq: 600, q: 0.8, vol: 0.08 },
+  east: { filter: 'highpass', freq: 3000, q: 0.5, vol: 0.05 },
+  south: { filter: 'lowpass', freq: 420, q: 0.7, vol: 0.07 },
+};
+
+/** Тони району — у будь-яку погоду (риса району): гудіння неону Шпилів, гул цехів Промзони. */
+export const DISTRICT_TONES: Record<RegionId, BedRecipe['tones']> = {
+  west: [],
+  north: [
+    { type: 'sawtooth', freq: 120, vol: 0.02 },
+    { type: 'sine', freq: 60, vol: 0.05 },
+    { type: 'sine', freq: 240, vol: 0.012 },
+  ],
+  east: [
+    { type: 'sine', freq: 48, vol: 0.06 },
+    { type: 'triangle', freq: 96, vol: 0.02 },
+  ],
+  south: [],
+};
+
+/** Рецепт фону: шум — за погодою (ясно — власний шум району), тони — за районом. */
+export function bedRecipe(region: RegionId, sky: Sky): BedRecipe {
+  return { noise: sky === 'clear' ? CLEAR_NOISE[region] : SKY_NOISE[sky], tones: DISTRICT_TONES[region] };
+}
+
+/** Фон бою: район і погода місії. */
+export interface Bed {
+  readonly region: RegionId;
+  readonly sky: Sky;
+}
 
 // Петля шуму кешується на контекст; заповнення — фіксований LCG (детерміновано)
 interface LoopSource extends SoundNode {
@@ -106,27 +128,33 @@ export function playBed(c: MusicContext, out: unknown, r: BedRecipe, t: number):
   };
 }
 
-/** Район фону: бій на мапі району, а стартовий екран не показано; штурм, Брама й «Серце» — без району (null). */
-export function battleDistrict(startShown: boolean, mission: { briefing: { region?: RegionId } } | null): RegionId | null {
+/** Фон бою: бій на мапі району, а стартовий екран не показано; штурм, Брама й «Серце» — без району (null).
+ *  п28.6: погода — `missionSky` того самого брифінгу, що й частинки поля. */
+export function battleBed(
+  startShown: boolean,
+  mission: { briefing: { probeId: string; minute: number; region?: RegionId } } | null
+): Bed | null {
   if (startShown || mission === null) return null;
-  return mission.briefing.region ?? null;
+  const sky = missionSky(mission.briefing);
+  const region = mission.briefing.region;
+  return region === undefined || sky === undefined ? null : { region, sky };
 }
 
 export interface DistrictSoundDeps {
   context(): MusicContext | null; // спільний контекст звуку; null — без WebAudio або «Звук» вимкнено
-  district(): RegionId | null; // район бою на мапі району; null — не бій, штурм бази чи Брама
+  bed(): Bed | null; // район і погода бою на мапі району; null — не бій, штурм бази чи Брама
   audible(): boolean; // тумблери (рішення власника) і видимість вкладки
 }
 
 export interface DistrictSound {
   gesture(): void; // перший жест гравця — дозвіл грати (політика автозапуску)
   sync(): void; // звірити «має грати» і район
-  playing(): RegionId | null;
+  playing(): Bed | null;
 }
 
 export function createDistrictSound(deps: DistrictSoundDeps): DistrictSound {
   let armed = false;
-  let cur: RegionId | null = null;
+  let cur: Bed | null = null;
   let stopCur: ((at: number) => void) | null = null;
   let gain: SoundGain | null = null;
   let ctx: MusicContext | null = null;
@@ -143,8 +171,8 @@ export function createDistrictSound(deps: DistrictSoundDeps): DistrictSound {
   }
 
   function sync(): void {
-    const want = armed && deps.audible() ? deps.district() : null;
-    if (want === cur) return;
+    const want = armed && deps.audible() ? deps.bed() : null;
+    if (want?.region === cur?.region && want?.sky === cur?.sky) return;
     stop();
     if (want === null) return;
     const c = deps.context();
@@ -164,7 +192,7 @@ export function createDistrictSound(deps: DistrictSoundDeps): DistrictSound {
     g.connect(c.destination);
     fadeTo(g, now, BED_GAIN, FADE);
     gain = g;
-    stopCur = playBed(c, g, BEDS[want], now);
+    stopCur = playBed(c, g, bedRecipe(want.region, want.sky), now);
     cur = want;
   }
 

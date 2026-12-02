@@ -106,6 +106,7 @@ import baseTilesUrl from '../assets/base-tiles.png';
 import baseFloorUrl from '../assets/base-floor.webp';
 import { baseCellKind } from './core/base-map';
 import type { RegionId } from './core/regions';
+import { paintDaylight } from './ui/daylight';
 
 const SELECT_RING = '#9adfff'; // П12.7: рамка вибору — гама ціану «Рубіжу» (ADR-0064)
 const PROBE_SOFT_ALPHA = 0.85;
@@ -1401,7 +1402,8 @@ export function drawNightTerrain(
   px = 1, // Т.119: px buffer'а на CSS px — штрих і межа туману тримають товщину в CSS px
   district?: RegionId, // п23.7 (ADR-0198): район бойовища — тайли й підлога району; без нього — як до п23.7
   dark = false, // п26.5 (ADR-0217): «Нетрі» — туман темніший (DARK_FOG)
-  base = false // п27.7 (ADR-0226): штурм бази — підлога коридорів, ґрати шахти, підлога кімнат, скеля і стіни з атласа бази
+  base = false, // п27.7 (ADR-0226): штурм бази — підлога коридорів, ґрати шахти, підлога кімнат, скеля і стіни з атласа бази
+  day = 0 // п28.6 (ADR-0233): сила дня 0..1 — відтінок поверх терену, під туманом (0 — ніч, як до п28.6)
 ): void {
   // фон на весь buffer (при трясці translate оголює край — колір збігається з CSS-тлом)
   ctx.fillStyle = NIGHT_BG;
@@ -1462,6 +1464,8 @@ export function drawNightTerrain(
     drawFeatures(ctx, cells, cell, district); // п26.5: балкони й ліхтарі — під бійцями й туманом
     drawWater(ctx, cells, cell, false, district);
     drawLowCrates(ctx, cells, cell, false, district, art);
+    // п28.6 (ADR-0233): денне світло — до туману: клітинки поза оглядом знебарвлюються й приглушуються, як уночі
+    paintDaylight(ctx, 0, 0, w, h, day);
     // Т.44: знебарвлення клітинок туману — до приглушення; режим накладання
     // повертає restore
     ctx.save();

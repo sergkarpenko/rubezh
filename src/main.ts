@@ -34,7 +34,7 @@ import { createLogBadge, type LogBadge } from './ui/log-badge';
 // П11.7 (ADR-0059): звуковий шар — WebAudio синтезом кодом, модуль src/ui/audio.ts.
 import { createSound, unitLookup } from './ui/audio';
 import { createMusic, musicScene, musicVariant } from './ui/music';
-import { battleDistrict, createDistrictSound } from './ui/district-sound';
+import { battleBed, createDistrictSound } from './ui/district-sound';
 // П14.8 (ADR-0073): ambient-шар — модуль src/ui/ambient.ts.
 import { createAmbient } from './ui/ambient';
 // пR.2 (ADR-0037): панелі стану і топбара — модуль src/ui/panels.ts; масштаб сітки — src/ui/grid.ts.
@@ -217,7 +217,7 @@ const music = createMusic({
 // рішення власника п27.6; звіряється з кожною перемальовкою (`renderAll`) і жестом
 const districtSound = createDistrictSound({
   context: () => sound.context(),
-  district: () => battleDistrict(!el('start-screen').classList.contains('hidden'), ui.mission),
+  bed: () => battleBed(!el('start-screen').classList.contains('hidden'), ui.mission),
   audible: () => sound.enabled() && typeof document !== 'undefined' && document.visibilityState === 'visible',
 });
 

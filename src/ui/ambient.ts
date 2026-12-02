@@ -17,7 +17,8 @@
 //   breath       — Т.132 (ADR-0121): «дихання» бійців у спокої — стискання фігури
 //                  по висоті від ніг (BREATH_SCALE); не окремий малюнок, а параметр
 //                  кадру юніта (battle.ts) — лічильник ефектів не займає.
-//   weather      — п27.6 (ADR-0225): атмосфера поля бою за районом мапи — дощ (Порт, Нетрі), іскри й пара
+//   weather      — п27.6 (ADR-0225): атмосфера поля бою за районом мапи; з п28.6 (ADR-0233) — погода місії за сідом
+//                  (ясно, туман, дощ, злива) і риси району поверх неї — іскри й пара
 //                  (Промзона), мерехтіння неону (Шпилі); декор поза лічильником AMBIENT_MAX_EFFECTS (власний бюджет —
 //                  краплі й джерела); частинки — чисті функції від t і номера частинки; іскри й неон — сталий набір
 //                  стін мапи, малюються лише видимі (туман не розкривається).
@@ -32,6 +33,7 @@
 
 import { cellHash, type TerrainCell, zoneOutlineSegments } from '../core/render-core';
 import type { RegionId } from '../core/regions';
+import { textSeed } from '../core/mission';
 import { RADAR_RANGE } from '../core/geo';
 import { HP_BAR_H, HP_BAR_W, HP_BAR_Y } from '../core/render-core';
 import type { Vec2 } from '../core/combat';
@@ -114,13 +116,38 @@ export interface AmbientUnitView {
   maxHp: number;
 }
 
-// п27.6 (ADR-0225): погода поля бою — за районом мапи; штурм бази й Брама — без погоди.
-export type Weather = 'rain' | 'downpour' | 'sparks' | 'neon';
-export function districtWeather(region: RegionId | undefined): Weather | undefined {
-  if (region === 'west') return 'rain'; // Порт
-  if (region === 'south') return 'downpour'; // Нетрі — густіший дощ
-  if (region === 'east') return 'sparks'; // Промзона
-  if (region === 'north') return 'neon'; // Шпилі
+// п27.6 (ADR-0225): атмосфера поля бою за районом; п28.6 (ADR-0233; рішення власника «Погода місії різна»): погода бою —
+// за сідом місії (ясно, туман, дощ, злива), район задає лише ваги; іскри й пара «Промзони» та неон «Шпилів» — риси району
+// поверх погоди. Штурм бази, Брама й «Серце Розриву» (без району) — без погоди й рис, як на `main`.
+export type Sky = 'clear' | 'fog' | 'rain' | 'downpour';
+export type DistrictFeature = 'sparks' | 'neon';
+export const SKIES: readonly Sky[] = ['clear', 'fog', 'rain', 'downpour'];
+/** Ваги погоди за районом, у відсотках у порядку SKIES (рішення власника 1 ADR-0233). */
+export const SKY_WEIGHTS: Record<RegionId, readonly [number, number, number, number]> = {
+  west: [30, 30, 30, 10], // Порт: морський туман і дощ над водою
+  north: [50, 20, 20, 10], // Шпилі: ясніші — над смогом
+  east: [35, 30, 25, 10], // Промзона: смог цехів
+  south: [15, 25, 35, 25], // Нетрі: дощовіші
+};
+
+/** Погода місії: хеш рядка брифінгу (зонд чи інцидент і хвилина старту) у шарі відображення — `geo.rng` і RNG бою
+ *  не викликаються (ядро байт-у-байт); той самий сід — та сама погода. Старші біти FNV-1a (урок п28.5). */
+export function missionSky(briefing: { readonly probeId: string; readonly minute: number; readonly region?: RegionId }): Sky | undefined {
+  if (briefing.region === undefined) return undefined;
+  const roll = (textSeed('sky:' + briefing.probeId + ':' + briefing.minute) >>> 16) % 100;
+  const w = SKY_WEIGHTS[briefing.region];
+  let acc = 0;
+  for (let i = 0; i < SKIES.length - 1; i++) {
+    acc += w[i];
+    if (roll < acc) return SKIES[i];
+  }
+  return SKIES[SKIES.length - 1]; // ваги — сто відсотків: решта — злива
+}
+
+/** Риса району поверх погоди: «Промзона» — іскри й пара, «Шпилі» — мерехтіння неону; Порт і Нетрі — без рис. */
+export function districtFeature(region: RegionId | undefined): DistrictFeature | undefined {
+  if (region === 'east') return 'sparks';
+  if (region === 'north') return 'neon';
   return undefined;
 }
 
@@ -131,18 +158,20 @@ export interface AmbientBattleScene {
   ch: number;
   cells: readonly TerrainCell[];
   units: readonly AmbientUnitView[];
-  weather?: Weather; // п27.6: без поля — як до п27.6
+  sky?: Sky; // п28.6: погода місії; без поля — без погоди
+  feature?: DistrictFeature; // п28.6: риса району поверх погоди
 }
 
 // --- п27.6 (ADR-0225): погода. Частинка №i — чиста функція від (i, t); без RNG (ADR-0003) ---
 
-export const RAIN_DROPS = 110; // крапель на кадр: дощ Порту
-export const DOWNPOUR_DROPS = 170; // злива Нетрів
+export const RAIN_DROPS = 110; // крапель на кадр: дощ (п28.6 — у будь-якому районі)
+export const DOWNPOUR_DROPS = 170; // злива
 const RAIN_LEN = 14; // px — довжина краплі
 export const WEATHER_EMITTERS = 12; // джерел іскор чи вогнів неону на кадрі (бюджет)
 // Стіна-джерело — за хешем клітинки (набір мапи сталий): неон — дві третини стін (у «Шпилях» колон 11–14),
 // іскри — кожна п'ята (у «Промзоні» стін 46–60) і всі бочки
-const isEmitterWall = (c: TerrainCell, w: Weather): boolean => (w === 'neon' ? cellHash(c.x, c.y) % 3 !== 0 : cellHash(c.x, c.y) % 5 === 0);
+const isEmitterWall = (c: TerrainCell, w: DistrictFeature): boolean =>
+  w === 'neon' ? cellHash(c.x, c.y) % 3 !== 0 : cellHash(c.x, c.y) % 5 === 0;
 
 /** Крапля №i на кадрі t: відрізок у межах канви (падає з нахилом, циклічно по висоті). */
 export function rainDrop(i: number, t: number, cw: number, ch: number): { x1: number; y1: number; x2: number; y2: number } {
@@ -158,7 +187,7 @@ export function rainDrop(i: number, t: number, cw: number, ch: number): { x1: nu
 
 /** Джерела іскор чи неону — сталий набір мапи (аудит PR #595: не перескакують, коли відкривається туман): стіни за
  *  хешем клітинки, для іскор — і всі бочки; малюються лише видимі, бочки першими, до WEATHER_EMITTERS. */
-export function weatherEmitters(cells: readonly TerrainCell[], w: Weather): TerrainCell[] {
+export function weatherEmitters(cells: readonly TerrainCell[], w: DistrictFeature): TerrainCell[] {
   const barrel = (c: TerrainCell): boolean => w === 'sparks' && c.feature === 'barrel';
   const pick = cells.filter((c) => c.visible && (barrel(c) || (c.blocked && isEmitterWall(c, w))));
   return [...pick].sort((a, b) => (barrel(a) ? 0 : 1) - (barrel(b) ? 0 : 1)).slice(0, WEATHER_EMITTERS);
@@ -180,7 +209,21 @@ export function neonLevel(c: Pick<TerrainCell, 'x' | 'y'>, t: number): number {
   return 0.75 + 0.25 * Math.sin((2 * Math.PI * p) / NEON_MS);
 }
 
-function paintWeather(ctx: CanvasRenderingContext2D, s: AmbientBattleScene, w: Weather, t: number): void {
+// п28.6: туман — пасма, що повільно пливуть упоперек поля (чисті функції від t і номера пасма), поверх легкого серпанку
+export const FOG_BANDS = 7;
+const FOG_MS = 60000; // мс — пасмо перетинає поле
+/** Пасмо туману №i на кадрі t: центр і півосі еліпса (пливе зліва направо, циклічно). */
+export function fogBand(i: number, t: number, cw: number, ch: number): { x: number; y: number; rx: number; ry: number } {
+  const h = cellHash(i, 11);
+  const rx = cw * (0.28 + ((h >>> 3) % 20) / 100);
+  const span = cw + rx * 2;
+  const v = span / (FOG_MS * (0.8 + ((h >>> 9) % 40) / 100));
+  const x = ((((h % 997) / 997) * span + t * v) % span) - rx;
+  const y = ((i + 0.5) / FOG_BANDS) * ch + (((h >>> 13) % 30) - 15) * (ch / 400);
+  return { x, y, rx, ry: ch * (0.07 + ((h >>> 17) % 5) / 100) };
+}
+
+function paintSky(ctx: CanvasRenderingContext2D, s: AmbientBattleScene, w: Sky, t: number): void {
   if (w === 'rain' || w === 'downpour') {
     const n = w === 'rain' ? RAIN_DROPS : DOWNPOUR_DROPS;
     ctx.strokeStyle = w === 'rain' ? 'rgba(185,215,255,0.42)' : 'rgba(165,195,245,0.48)';
@@ -192,8 +235,37 @@ function paintWeather(ctx: CanvasRenderingContext2D, s: AmbientBattleScene, w: W
       ctx.lineTo(d.x2, d.y2);
     }
     ctx.stroke();
+    ctx.lineWidth = 1;
     return;
   }
+  if (w !== 'fog') return; // ясно — без частинок
+  // туман погоди — лише на видимих клітинках (аудит PR #607): туман війни, межа зору й темрява «Нетрів» — як без погоди
+  const seen = s.cells.filter((c) => c.visible);
+  if (seen.length === 0) return;
+  ctx.save();
+  ctx.beginPath();
+  for (const c of seen) ctx.rect(c.x * s.cell, c.y * s.cell, s.cell, s.cell);
+  ctx.clip();
+  ctx.fillStyle = 'rgba(196,200,206,0.10)'; // серпанок майже без відтінку
+  ctx.fillRect(0, 0, s.cw, s.ch);
+  for (let i = 0; i < FOG_BANDS; i++) {
+    const b = fogBand(i, t, s.cw, s.ch);
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.scale(1, b.ry / b.rx);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, b.rx);
+    g.addColorStop(0, 'rgba(200,204,210,0.22)');
+    g.addColorStop(1, 'rgba(200,204,210,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, b.rx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function paintFeature(ctx: CanvasRenderingContext2D, s: AmbientBattleScene, w: DistrictFeature, t: number): void {
   const em = weatherEmitters(s.cells, w);
   if (w === 'neon') {
     const colors = ['255,46,136', '0,229,255'];
@@ -274,7 +346,9 @@ export function paintBattleAmbient(ctx: CanvasRenderingContext2D, s: AmbientBatt
   }
   // п27.6 (ADR-0225): погода району — декор поза бюджетом інформаційних ефектів (аудит PR #595: інакше гасла б
   // підсвітка пораненого); власний бюджет — число крапель і WEATHER_EMITTERS
-  if (s.weather !== undefined) paintWeather(ctx, s, s.weather, t);
+  // п28.6 (ADR-0233): погода місії, над нею — риса району (іскри видно й крізь дощ)
+  if (s.sky !== undefined) paintSky(ctx, s, s.sky, t);
+  if (s.feature !== undefined) paintFeature(ctx, s, s.feature, t);
   if (fx >= AMBIENT_MAX_EFFECTS) return;
   const glow = 'rgba(255,92,122,' + hpGlowAlpha(t).toFixed(3) + ')';
   for (const u of s.units) {
