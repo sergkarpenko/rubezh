@@ -2696,7 +2696,13 @@ test('п28.2: «Операції» під мапою — усі старти, п
   await page.locator('#btn-start-scenarios').click();
   await page.locator('.scenario-item[data-scenario="gate"]').click();
   await expect(page.locator('#geo-panel')).toBeVisible();
-  for (let i = 0; i < 13; i++) await page.locator('#btn-tick').click();
+  // п29.3 (ADR-0237): партія сценарію за складом із загрози 30 інша — тіки до зонда в повітрі з двома перехоплювачами
+  // на базі — циклом (на гілці п29.3 — 35 тіків, до п29.3 — рівно 13): поява зонда — за сідом партії, не за правилами гейта
+  let ticks = 0;
+  while (ticks < 60 && (await page.locator('#ops .op-air button').count()) !== 3) {
+    await page.locator('#btn-tick').click();
+    ticks++;
+  }
   await expect(page.locator('#ops .op-air')).toHaveCount(1);
   const starts = 'button.mission, button.intercept, [id^="btn-chase-"], [id^="btn-incident-"]';
   expect(

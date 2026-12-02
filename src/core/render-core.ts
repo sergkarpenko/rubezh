@@ -723,7 +723,7 @@ function batchStartHp(events: readonly GameEvent[], units: readonly Unit[], hpBe
   for (const e of events) {
     if (e.type === 'shot' && e.hit) add(e.targetId, e.damage);
     else if (e.type === 'grenade') for (const h of e.hits) add(h.unitId, h.damage);
-    else if (e.type === 'heal' || e.type === 'field_aid') add(e.targetId, -e.healed);
+    else if (e.type === 'heal' || e.type === 'field_aid' || e.type === 'mend') add(e.targetId, -e.healed); // п29.3: лікування заклинача
   }
   const out = new Map<string, number>();
   for (const u of units) {
@@ -753,10 +753,12 @@ export function animsFromEvents(
   units: readonly Unit[],
   vis?: ReadonlySet<string>,
   hpBefore?: ReadonlyMap<string, number>,
-  view = VISION_RANGE // п26.5 (ADR-0217): огляд мапи («Нетрі» — 8): стрілець далі нього — з туману
+  view = VISION_RANGE, // п26.5 (ADR-0217): огляд мапи («Нетрі» — 8): стрілець далі нього — з туману
+  hidden?: ReadonlySet<string> // п29.3 (аудит PR #612): id невидимих юнітів (привид) — їхня клітинка видима, а вони ні
 ): Anim[] {
   const byId = new Map(units.map((u) => [u.id, u]));
   const seen = (p: Vec2): boolean => vis === undefined || vis.has(p.x + ',' + p.y);
+  const seenUnit = (u: Unit, p: Vec2 = u.pos): boolean => seen(p) && hidden?.has(u.id) !== true;
   const anims: Anim[] = [];
   const cur = batchStartHp(events, units, hpBefore);
   // Т.218: зміна HP події — на кадр, що її відтворює (трасер, вибух, «+N» зцілення)
@@ -858,7 +860,7 @@ export function animsFromEvents(
         for (const v of series) anims.push(makeDeathAnim(v));
         for (const h of gr.hits) {
           const t = byId.get(h.unitId);
-          if (t !== undefined && seen(t.pos)) anims.push(makeDNumAnim(t.pos, h.damage, false));
+          if (t !== undefined && seenUnit(t)) anims.push(makeDNumAnim(t.pos, h.damage, false));
         }
         i = g + 1; // events[g] — подія grenade, її вже відтворено
         continue;
@@ -903,7 +905,7 @@ export function animsFromEvents(
       for (const h of e.hits) fx(bi, h.unitId, -h.damage);
       for (const h of e.hits) {
         const t = byId.get(h.unitId);
-        if (t !== undefined && seen(t.pos)) anims.push(makeDNumAnim(t.pos, h.damage, false));
+        if (t !== undefined && seenUnit(t)) anims.push(makeDNumAnim(t.pos, h.damage, false));
       }
       i++;
       continue;
@@ -932,11 +934,12 @@ export function animsFromEvents(
       i++;
       continue;
     }
-    if (e.type === 'heal') {
+    if (e.type === 'heal' || e.type === 'mend') {
+      // п29.3 (ADR-0237 п. 5): лікування заклинача — так само
       // П14.4: зцілення — зелене «+N» над ціллю (лише видима ціль)
       const t = byId.get(e.targetId);
       const hi = anims.length;
-      if (t !== undefined && e.healed > 0 && seen(t.pos)) anims.push(makeDNumAnim(t.pos, e.healed, true));
+      if (t !== undefined && e.healed > 0 && seenUnit(t)) anims.push(makeDNumAnim(t.pos, e.healed, true));
       fx(hi, e.targetId, e.healed); // кадр — «+N»; без нього (туман) — лише рахунок, не чужий кадр (аудит PR #534)
       i++;
       continue;
@@ -947,7 +950,7 @@ export function animsFromEvents(
       // події (`posAt`: ворог міг піти після), і кільце стоїть там, де він узяв дозор
       if (u !== undefined) {
         const p = posAt(u, i);
-        if (u.side === 'player' || seen(p)) anims.push({ ...makeOwFlashAnim(u), at: { ...p } });
+        if (u.side === 'player' || seenUnit(u, p)) anims.push({ ...makeOwFlashAnim(u), at: { ...p } });
       }
     }
     i++; // turn — не анімується; overwatch(armed:false) ядра не логує
@@ -972,6 +975,8 @@ export const ENEMY_LOOK: Record<EnemyKind, { ring: string }> = {
   eye: { ring: '#2ee6d6' },
   swarm: { ring: '#b8f03c' }, // п29.2 (ADR-0236 п. 5): кислотно-зелене — трутень
   bomber: { ring: '#ff9a1f' }, // п29.2: помаранчеве — підривник
+  shadow: { ring: '#7a6cff' }, // п29.3 (ADR-0237 п. 6): індиго — привид
+  caster: { ring: '#e86bff' }, // п29.3: орхідея — заклинач
 };
 // п29.2 (ADR-0236 п. 5, рішення власника «Чинні кадри»): до аркушів п29.6 новий тип малюється кадрами чинного —
 // трутень — ока, підривник — гончака (ряд атласа, якір дула, портрет); свій — лише колір кільця (ENEMY_LOOK).
@@ -982,7 +987,11 @@ export const LOOK_AS: Readonly<Record<EnemyKind, BaseKind>> = {
   eye: 'eye',
   swarm: 'eye',
   bomber: 'hound',
+  shadow: 'demon', // п29.3 (ADR-0237 п. 6, рішення власника): привид — кадри демона, напівпрозорий (SHADOW_ALPHA)
+  caster: 'eye', // заклинач — кадри ока
 };
+// п29.3: прозорість привида на полі (лише видимого — невидимий не малюється)
+export const SHADOW_ALPHA = 0.6;
 export const HELMET_SHAPES = 3;
 // Геометрія кільця під ногами (src/render.ts і гейт e2e — одне місце правди):
 // еліпс 34 × 12 px, як на аркуші, який схвалив власник (Т.129); центр нижче

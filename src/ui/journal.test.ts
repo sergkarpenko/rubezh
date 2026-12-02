@@ -1106,3 +1106,60 @@ describe('Т.72: підказка «Можна евакуюватись» (од�
     expect(hints()).toHaveLength(0);
   });
 });
+
+describe('п29.3: рядки журналу бою — привид і заклинач', () => {
+  const nm = (id: string): string => ({ a1: 'Заклинач Аркан', a2: 'Демон Сажа', a3: 'Привид Шелест' })[id] ?? id;
+  it('unveil, ward, ward_hit, mend', () => {
+    expect(battleEventText(evBattle({ type: 'unveil', unitId: 'a3' }), nm)).toEqual({
+      text: '◌ Привид Шелест стріляє з невидимості',
+      cls: 'lose',
+    });
+    expect(battleEventText(evBattle({ type: 'ward', unitId: 'a1', targetId: 'a2', amount: 4 }), nm)?.text).toBe(
+      '◈ Заклинач Аркан ставить «Оберіг» на Демон Сажа (4)'
+    );
+    expect(battleEventText(evBattle({ type: 'ward_hit', unitId: 'a2', absorbed: 3, left: 1 }), nm)?.text).toBe(
+      '◈ «Оберіг» Демон Сажа поглинув 3, лишилось 1'
+    );
+    expect(battleEventText(evBattle({ type: 'ward_hit', unitId: 'a2', absorbed: 1, left: 0 }), nm)?.text).toBe(
+      '◈ «Оберіг» Демон Сажа поглинув 1 — розбито'
+    );
+    expect(battleEventText(evBattle({ type: 'mend', unitId: 'a1', targetId: 'a2', healed: 3 }), nm)).toEqual({
+      text: '✚ Заклинач Аркан лікує Демон Сажа: +3 HP',
+      cls: '',
+    });
+  });
+});
+
+describe('п29.3 (аудит PR #612): журнал без невидимих і без «щит» від «Оберегу»', () => {
+  const nm = (id: string): string => ({ a1: 'Заклинач Аркан', a2: 'Демон Сажа', a3: 'Привид Шелест', s1: 'Олена' })[id] ?? id;
+  const seenU = (id: string): boolean => id !== 'a3' && id !== 'a1';
+  it('чари в тумані — без рядка; невидимий у зоні гранати — «ворог»', () => {
+    expect(
+      battleEventText(evBattle({ type: 'mend', unitId: 'a1', targetId: 'a3', healed: 3 }), nm, undefined, undefined, seenU)
+    ).toBeNull();
+    expect(
+      battleEventText(evBattle({ type: 'ward', unitId: 'a1', targetId: 'a2', amount: 4 }), nm, undefined, undefined, seenU)?.text
+    ).toBe('◈ ворог ставить «Оберіг» на Демон Сажа (4)');
+    expect(battleEventText(evBattle({ type: 'ward_hit', unitId: 'a3', absorbed: 1, left: 3 }), nm, undefined, undefined, seenU)).toBeNull();
+    const g = evBattle({ type: 'grenade', unitId: 's1', center: { x: 1, y: 1 }, hits: [{ unitId: 'a3', damage: 3 }] });
+    expect(battleEventText(g, nm, undefined, undefined, seenU)?.text).toBe('✦ Олена кидає гранату в (1, 1): −3 ворог');
+  });
+});
+
+describe('п29.3 (аудит PR #612): шкода 0 після «Оберегу» — «оберіг»', () => {
+  it('постріл і граната, повністю поглинуті «Оберегом», — «оберіг»; «Щит» бійця — як раніше', () => {
+    const battleLog: GameEvent[] = [
+      evBattle({ type: 'ward_hit', unitId: 'a1', absorbed: 3, left: 1 }),
+      evBattle({ type: 'shot', shooterId: 's1', targetId: 'a1', mode: 'snap', hit: true, damage: 0 }),
+      evBattle({ type: 'ward_hit', unitId: 'a1', absorbed: 1, left: 0 }),
+      evBattle({ type: 'grenade', unitId: 's1', center: { x: 1, y: 1 }, hits: [{ unitId: 'a1', damage: 0 }] }),
+      evBattle({ type: 'shield', unitId: 's1' }),
+      evBattle({ type: 'shot', shooterId: 'a1', targetId: 's1', mode: 'snap', hit: true, damage: 0 }),
+    ];
+    const j = createJournal(makeDeps({ battleLog: () => battleLog }));
+    j.drainBattle();
+    const texts = [...document.querySelectorAll<HTMLLIElement>('#log li')].map((li) => li.textContent ?? '');
+    expect(texts.filter((t) => t.includes('оберіг'))).toHaveLength(2);
+    expect(texts.filter((t) => t.includes(': щит'))).toHaveLength(1); // постріл по бійцю зі «Щитом»
+  });
+});

@@ -123,6 +123,11 @@ describe('п27.6: подія → звук за стрільцем, дією й �
     expect(battleSounds(ev({ type: 'precise_shot' }))).toEqual(['precise']);
     expect(battleSounds(ev({ type: 'stim' }))).toEqual(['stim']);
     expect(battleSounds(ev({ type: 'shield' }))).toEqual(['shield']);
+    // п29.3 (ADR-0237): «Оберіг» — звук «Щита», лікування заклинача — «польова допомога»; розкриття привида — тихо
+    expect(battleSounds(ev({ type: 'ward' }))).toEqual(['shield']);
+    expect(battleSounds(ev({ type: 'ward_hit' }))).toEqual(['shield']);
+    expect(battleSounds(ev({ type: 'mend' }))).toEqual(['field-aid']);
+    expect(battleSounds(ev({ type: 'unveil' }))).toEqual([]);
     expect(battleSounds(ev({ type: 'reinforce' }))).toEqual(['rift']);
     expect(battleSounds(ev({ type: 'anchor_call' }))).toEqual(['rift']);
     for (const t of ['turn', 'overwatch', 'charge', 'reinforce_warn'] as const) expect(battleSounds(ev({ type: t }))).toEqual([]);
@@ -217,6 +222,7 @@ describe('п27.6: порядок звуків пачки і довідник ю�
     expect(soundOrder([d('a1'), d('a2'), g]).map((e) => e.type)).toEqual(['grenade', 'death', 'death']);
     const sh = ev({ type: 'shot', shooterId: 'a', mode: 'snap', hit: true });
     expect(soundOrder([ev({ type: 'shield' }), sh]).map((e) => e.type)).toEqual(['shot', 'shield']);
+    expect(soundOrder([ev({ type: 'ward_hit' }), sh]).map((e) => e.type)).toEqual(['shot', 'ward_hit']); // п29.3 (аудит PR #612)
     expect(soundOrder([d('a1'), ev({ type: 'barrel_shot' }), ev({ type: 'move' })]).map((e) => e.type)).toEqual([
       'barrel_shot',
       'death',

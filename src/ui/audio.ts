@@ -197,13 +197,14 @@ export function soundOrder(events: readonly GameEvent[]): GameEvent[] {
   let i = 0;
   while (i < events.length) {
     const e = events[i];
-    if (e.type !== 'death' && e.type !== 'shield') {
+    if (e.type !== 'death' && e.type !== 'shield' && e.type !== 'ward_hit') {
       out.push(e);
       i++;
       continue;
     }
     let j = i;
-    while (j < events.length && (events[j].type === 'death' || events[j].type === 'shield')) j++;
+    // п29.3 (аудит PR #612): «Оберіг» — у серії, як «Щит»: звук після пострілу
+    while (j < events.length && (events[j].type === 'death' || events[j].type === 'shield' || events[j].type === 'ward_hit')) j++;
     const cause = events[j];
     if (cause !== undefined && (cause.type === 'shot' || cause.type === 'grenade' || cause.type === 'barrel_shot')) {
       out.push(cause, ...events.slice(i, j));
@@ -249,7 +250,8 @@ export function battleSounds(e: GameEvent, look: UnitLookup = () => undefined): 
   if (e.type === 'dash') return ['dash'];
   if (e.type === 'precise_shot') return ['precise']; // далі — звичайна подія shot
   if (e.type === 'stim') return ['stim'];
-  if (e.type === 'shield') return ['shield'];
+  if (e.type === 'shield' || e.type === 'ward' || e.type === 'ward_hit') return ['shield']; // п29.3: «Оберіг» — звук «Щита»
+  if (e.type === 'mend') return ['field-aid']; // п29.3: лікування заклинача
   if (e.type === 'reinforce' || e.type === 'anchor_call') return ['rift'];
   return [];
 }

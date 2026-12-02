@@ -295,3 +295,20 @@ describe('п26.5: рядок наміру і балкон у меню на во�
     expect(after).toBeGreaterThan(before);
   });
 });
+
+describe('п29.3: меню на ворогові — «Оберіг» і заклинач', () => {
+  it('«Оберіг» на ворогові — рядок із залишком; заклинач — рядок чар замість шкоди', () => {
+    const st = game({ x: 2, y: 2 }, { x: 5, y: 2 });
+    const d = makeEnemy('demon', 'a2', 0, { x: 6, y: 6 });
+    st.units.push(d);
+    expect(enemyMenuView(st, d, undefined).ward).toBe(0);
+    expect(enemyMenuHtml(enemyMenuView(st, d, undefined))).not.toContain('Оберіг');
+    d.ward = 3;
+    expect(enemyMenuHtml(enemyMenuView(st, d, undefined))).toContain('◈ «Оберіг»: поглине ще 3');
+    const c = makeEnemy('caster', 'a3', 0, { x: 7, y: 6 });
+    st.units.push(c);
+    const h = enemyMenuHtml(enemyMenuView(st, c, undefined));
+    expect(h).toContain('Не стріляє · «Оберіг» 4 і лікування +3 своїм на 6 клітинок');
+    expect(h).not.toContain('Шкода');
+  });
+});

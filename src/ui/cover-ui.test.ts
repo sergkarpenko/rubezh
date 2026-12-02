@@ -73,3 +73,19 @@ describe('coverMenuLine і рядок укриття в меню на ворог
     expect(enemyMenuHtml(enemyMenuView(st, foe, undefined))).not.toContain('em-cover');
   });
 });
+
+describe("п29.3 (аудит PR #612): прев'ю укриття без невидимого привида", () => {
+  it('невидимий привид на видимій клітинці не дає «фланг»; розкритий — дає', async () => {
+    const { createGame, makeUnit } = await import('../core/combat');
+    const { makeEnemy } = await import('../core/enemies');
+    const sel = makeUnit({ id: 's', side: 'player', pos: { x: 5, y: 12 } });
+    const d = makeEnemy('demon', 'a1', 0, { x: 5, y: 3 });
+    const sh = makeEnemy('shadow', 'a2', 0, { x: 12, y: 10 });
+    const st = createGame({ units: [sel, d, sh], map: { width: 20, height: 20, blocked: new Set(), low: new Set(['5,8']) } });
+    st.cover = true;
+    const vis = new Set(['5,3', '12,10']);
+    expect(previewCover(st, sel, { x: 5, y: 9 }, vis)).toBe('half');
+    sh.revealed = true;
+    expect(previewCover(st, sel, { x: 5, y: 9 }, vis)).toBeNull();
+  });
+});

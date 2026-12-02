@@ -54,6 +54,8 @@ import {
   distance,
   grenadeZone,
   hasLineOfSight,
+  hiddenFrom,
+  hiddenIds,
   weaponHasMode,
   stimBlock,
   RIFLE,
@@ -254,6 +256,9 @@ export function briefingLines(mission: Mission): string[] {
   if (map.vision !== undefined) out.push('☾ Темрява: огляд ' + DARK_VISION + ' клітинок, ліхтарі світять довкола себе');
   if ((map.balconies?.size ?? 0) > 0)
     out.push('▲ Балкони: на балконі +' + BALCONY_VISION + ' огляду і +' + Math.round(BALCONY_ACCURACY * 100) + ' % влучності');
+  // п29.3 (ADR-0237 п. 4, рішення власника «Видна до кінця + брифінг»): привид у складі — попередження
+  if (mission.state.units.some((u) => u.alive && u.side === 'alien' && u.kind === 'shadow'))
+    out.push('◌ Можливий привид — невидимий, доки не вистрілить або боєць не стане впритул');
   return out;
 }
 
@@ -272,6 +277,7 @@ export function validFireTargets(state: GameState, shooter: Unit, vis: ReadonlyS
   for (const t of state.units) {
     if (t.side !== 'alien' || !t.alive) continue;
     if (!vis.has(t.pos.x + ',' + t.pos.y)) continue; // туман: невидима ціль не підсвічується
+    if (hiddenFrom(state, t, 'player')) continue; // п29.3 (ADR-0237 п. 4): невидимий привид — так само
     if (distance(shooter.pos, t.pos) > shooter.weapon.range) continue;
     if (!hasLineOfSight(state, shooter.pos, t.pos, shooter.side)) continue;
     out.push(t);
@@ -456,7 +462,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     if (!mission) return undefined;
     const pending = pendingAlienMoveStarts(deps.anim.queued());
     for (const u of mission.state.units) {
-      if (!u.alive || u.side !== 'alien') continue;
+      if (!u.alive || u.side !== 'alien' || hiddenFrom(mission.state, u, 'player')) continue; // п29.3: невидимий привид
       const at = pending.get(u.id) ?? u.pos;
       if (at.x === cell.x && at.y === cell.y) return u;
     }
@@ -473,7 +479,14 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const hpBefore = takeHpBefore(mission.state); // Т.218: і без rAF — знімок не застаріває
     if (!deps.hasRaf()) return;
     deps.anim.push(
-      animsFromEvents(mission.state.log.slice(prevLen), mission.state.units, visibleCells(), hpBefore, mission.state.map.vision)
+      animsFromEvents(
+        mission.state.log.slice(prevLen),
+        mission.state.units,
+        visibleCells(),
+        hpBefore,
+        mission.state.map.vision,
+        hiddenIds(mission.state, 'player') // п29.3 (аудит PR #612): невидимий привид — без чисел і спалахів
+      )
     );
   }
 
@@ -622,7 +635,9 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     if (activeAnim !== null && activeAnim.kind === 'move') {
       const p = moveAnimPos(activeAnim, animT(activeAnim, deps.anim.now), BCELL);
       const cellK = Math.floor(p.cx / BCELL) + ',' + Math.floor(p.cy / BCELL);
-      if (activeAnim.side === 'player' || vis.has(cellK)) movingId = activeAnim.unitId;
+      const mover = st.units.find((x) => x.id === activeAnim.unitId);
+      const unseen = mover !== undefined && hiddenFrom(st, mover, 'player'); // п29.3: хід невидимого привида не малюється
+      if (activeAnim.side === 'player' || (vis.has(cellK) && !unseen)) movingId = activeAnim.unitId;
     }
 
     // П14.2 (ADR-0072): поза «вогонь» — стрілець активного трасера (кадр з
@@ -812,7 +827,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       const pend = u.side === 'alien' ? pendingMove.get(u.id) : undefined;
       const at = pend ?? u.pos;
       const visible = vis.has(at.x + ',' + at.y);
-      if (u.side === 'alien' && !visible) continue;
+      if (u.side === 'alien' && (!visible || hiddenFrom(st, u, 'player'))) continue; // п29.3: невидимий привид
       const native: 1 | -1 = u.side === 'player' ? 1 : -1;
       const hp = shownHp.get(u.id) ?? u.hp; // Т.218: HP за чергою анімацій
       ambUnits.push({ at: { x: at.x, y: at.y }, hp, maxHp: u.maxHp }); // П14.8: сцена ambient
@@ -826,6 +841,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         selected: u.id === ui.selectedId,
         overwatch: u.overwatch,
         ...intentOf(u), // п26.5 (ADR-0217): око / стрілка над видимим ворогом
+        ward: u.ward, // п29.3 (ADR-0237 п. 5): «Оберіг» заклинача
         pose: u.id === firingId ? 'fire' : undefined, // П14.2 (ADR-0072)
         aim: u.id === firingId && activeAnim?.kind === 'tracer' ? shotAim(activeAnim.from, activeAnim.to) : undefined, // п21.6: кадр угору / вниз
         recoil: u.id === firingId ? recoil : 0, // Т.132: віддача пострілу

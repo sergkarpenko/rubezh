@@ -10,6 +10,8 @@ import {
   drawAnimFrame,
   drawGatePortal,
   drawUnitSprite,
+  drawWard,
+  WARD_R,
   initPixelSprites,
   turretMuzzle,
   initUnitAtlas,
@@ -27,6 +29,7 @@ import {
   makeDeathAnim,
   makeMoveAnim,
   makeTracerAnim,
+  SHADOW_ALPHA,
   unitFigure,
   type Anim,
 } from './core/render-core';
@@ -296,5 +299,45 @@ describe('п29.2: трутень і підривник — кадри чинни
       expect(muzzlePoint('alien', true, 100, 100, 2, 'swarm', aim)).toEqual(muzzlePoint('alien', true, 100, 100, 2, 'eye', aim));
       expect(muzzlePoint('alien', false, 100, 100, 0, 'bomber', aim)).toEqual(muzzlePoint('alien', false, 100, 100, 0, 'hound', aim));
     }
+  });
+});
+
+// п29.3 (ADR-0237 п. 6): привид і заклинач до аркушів п29.6 — кадри демона й ока; привид — напівпрозорий
+describe('п29.3: привид і заклинач — кадри чинних типів, «Оберіг»', () => {
+  it('ряд атласа — як у демона (привид) і ока (заклинач)', () => {
+    expect([ATLAS_ROW.shadow, ATLAS_ROW.caster]).toEqual([ATLAS_ROW.demon, ATLAS_ROW.eye]);
+  });
+
+  it('привид — кадр атласа з прозорістю SHADOW_ALPHA, потім 1; «Оберіг» — бульбашка й число; без нього — нічого', () => {
+    const view = { side: 'alien' as const, cx: 100, cy: 100, r: 8, hp: 7, maxHp: 7, selected: false, overwatch: false };
+    const sh = ctxRec();
+    drawUnitSprite(sh.ctx, { ...view, kind: 'shadow' });
+    const alphas = sh.sets.filter((x) => x.p === 'globalAlpha').map((x) => x.v);
+    expect(alphas.slice(0, 2)).toEqual([SHADOW_ALPHA, 1]); // мок без числа прозорості — від 1
+    // аудит PR #612: від прозорості виклику (згасання смерті) — множенням і з поверненням
+    const sets: number[] = [];
+    let alpha = 0.5;
+    const real = new Proxy(
+      {},
+      {
+        get: (_t, p) => (p === 'globalAlpha' ? alpha : () => undefined),
+        set: (_t, p, v) => {
+          if (p === 'globalAlpha') {
+            alpha = v as number;
+            sets.push(alpha);
+          }
+          return true;
+        },
+      }
+    ) as unknown as CanvasRenderingContext2D;
+    drawUnitSprite(real, { ...view, kind: 'shadow' });
+    expect(sets.slice(0, 2)).toEqual([0.5 * SHADOW_ALPHA, 0.5]);
+    const plain = ctxRec();
+    drawWard(plain.ctx, { ...view, kind: 'demon' });
+    expect(plain.calls).toEqual([]);
+    const w = ctxRec();
+    drawWard(w.ctx, { ...view, kind: 'demon', ward: 3 });
+    expect(w.calls.find((c) => c.m === 'arc')?.args.slice(0, 3)).toEqual([100, 96, WARD_R]);
+    expect(w.calls.find((c) => c.m === 'fillText')?.args[0]).toBe('◈3');
   });
 });

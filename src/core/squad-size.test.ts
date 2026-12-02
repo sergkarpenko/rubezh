@@ -139,10 +139,11 @@ describe('п22.4: місія зонда із загоном 4–5 (createMission
   it('загін 4 і 5: позиції — перші клітинки SPAWN_CELLS, зона евакуації — ті самі, +0 / +1 ворог (п22.8); мапа та сама', () => {
     const { party, probeId } = withTarget();
     const kind = missionTargets(party.geo)[0].kind;
-    const base = createMission(party.geo, probeId, { squad: missionSquad(party.roster, 3), threat: 50 });
+    // п29.3: загроза 29 — склад без привида й заклинача (третій ворог загону 5 інакше стає засідником замість голема)
+    const base = createMission(party.geo, probeId, { squad: missionSquad(party.roster, 3), threat: 29 });
     for (const n of [4, 5]) {
       const { party: p2 } = withTarget();
-      const m = createMission(p2.geo, probeId, { squad: missionSquad(p2.roster, n), threat: 50 });
+      const m = createMission(p2.geo, probeId, { squad: missionSquad(p2.roster, n), threat: 29 });
       const players = m.state.units.filter((u) => u.side === 'player');
       const corner = missionLanding(missionSeed(p2.geo, probeId)).squad; // п26.4: кут висадки за сідом
       expect(players.map((u) => u.pos)).toEqual(mirrorZone(SPAWN_CELLS.slice(0, n), SQUAD_SPAWN[0], corner));

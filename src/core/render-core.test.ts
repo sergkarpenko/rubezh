@@ -418,6 +418,29 @@ describe('П14.4: подієві ефекти 2.0 — тригери подій 
     expect(anims[0].kind === 'dnum' && anims[0].heal).toBe(true);
     expect(animsFromEvents(events, [s1], new Set()).map((x) => x.kind)).toEqual([]); // туман
   });
+  it('п29.3: mend заклинача — те саме «+N», HP до пачки — без лікування', () => {
+    const a1 = unit('a1', 'alien', 3, 3);
+    const a2 = unit('a2', 'alien', 4, 3);
+    a2.hp = 8;
+    const events: GameEvent[] = [{ type: 'mend', unitId: 'a1', targetId: 'a2', healed: 3 }];
+    const anims = animsFromEvents(events, [a1, a2], new Set(['4,3']));
+    expect(anims.map((x) => x.kind)).toEqual(['dnum']);
+    expect(anims[0].kind === 'dnum' && anims[0].hpFx).toEqual([{ unitId: 'a2', before: 5, after: 8 }]);
+  });
+
+  it('п29.3 (аудит PR #612): невидимий (hidden) — без «+N», числа гранати й спалаху дозору, хоч клітинка видима', () => {
+    const a2 = unit('a2', 'alien', 4, 3);
+    a2.hp = 8;
+    const vis = new Set(['4,3']);
+    const hid = new Set(['a2']);
+    const mend: GameEvent[] = [{ type: 'mend', unitId: 'a1', targetId: 'a2', healed: 3 }];
+    expect(animsFromEvents(mend, [a2], vis, undefined, undefined, hid)).toEqual([]);
+    const ow: GameEvent[] = [{ type: 'overwatch', unitId: 'a2', armed: true }];
+    expect(animsFromEvents(ow, [a2], vis, undefined, undefined, hid)).toEqual([]);
+    expect(animsFromEvents(ow, [a2], vis).map((x) => x.kind)).toEqual(['owflash']);
+    const gr: GameEvent[] = [{ type: 'grenade', unitId: 's1', center: { x: 4, y: 3 }, hits: [{ unitId: 'a2', damage: 3 }] }];
+    expect(animsFromEvents(gr, [a2], vis, undefined, undefined, hid).map((x) => x.kind)).toEqual(['boom']);
+  });
 });
 
 describe('П14.4: детерміновані частинки вибуху (без RNG — ADR-0003)', () => {
@@ -1182,8 +1205,10 @@ describe('Т.147: межі гілок render-core (живі мутанти Т.11
     expect(ENEMY_LOOK.eye).toEqual({ ring: '#2ee6d6' });
     expect(ENEMY_LOOK.swarm).toEqual({ ring: '#b8f03c' });
     expect(ENEMY_LOOK.bomber).toEqual({ ring: '#ff9a1f' });
+    expect(ENEMY_LOOK.shadow).toEqual({ ring: '#7a6cff' }); // п29.3
+    expect(ENEMY_LOOK.caster).toEqual({ ring: '#e86bff' });
     const looks = Object.values(ENEMY_LOOK);
-    expect(new Set(looks.map((l) => l.ring)).size).toBe(6);
+    expect(new Set(looks.map((l) => l.ring)).size).toBe(8);
     for (const l of looks) {
       expect(l.ring).toMatch(/^#[0-9a-f]{6}$/);
       expect(FIGHTER_COLORS as readonly string[]).not.toContain(l.ring);
