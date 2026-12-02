@@ -23,7 +23,6 @@ import type { Party } from '../core/save';
 import { isBankrupt, readySoldiers } from '../core/squad';
 import { ITEM_IDS, SoldierItemIdOf, WORKSHOP_CATALOG, itemUnlocked, type ItemId } from '../core/workshop';
 import { EQUIP_ITEMS, fighterBtnId, fighterReady, gunModuleFighter, inAirCombat, readyToIssue } from './panels';
-import type { StatusTabId } from './status-tabs';
 import { incidentBtnId, incidentHoursLeft } from './incidents-panel';
 import { startBlockReason } from './research-panel';
 import { hoursText } from './text';
@@ -47,10 +46,9 @@ export const NEXT_STEP = {
   protocol: 'Наступний крок: почніть протокол у «Лабораторії»',
 } as const;
 
-// Т.79: куди веде клік по рядку — вкладка колонки (null — не перемикати) і кнопка:
-// id або селектор (перша активна з кількох, інакше перша).
+// Т.79: куди веде клік по рядку — кнопка: id або селектор (перша активна з кількох, інакше перша).
+// п28.2 (ADR-0228 п. 9): вкладок колонки «Загін · Вузол» немає — поля `tab` теж (кнопки видно без перемикання).
 export interface StepTarget {
-  tab: StatusTabId | null;
   id?: string;
   selector?: string;
   // п25.4 (ADR-0210): кнопка — у картці приміщення на картині бази; спершу відкрити картку (main.ts, base-view.ts)
@@ -96,9 +94,9 @@ export function nextStepText(party: Party, ctx: NextStepContext): string | null 
   return nextStep(party, ctx)?.text ?? null;
 }
 
-const order = (id: ItemId): StepTarget => ({ tab: null, id: 'btn-order-' + id, room: { kind: 'forge', item: id } });
-// Т.97: кнопка «Запустити місію» конкретного зонда (id ставить renderProbes у panels.ts)
-const mission = (probeId: string): StepTarget => ({ tab: 'base', id: 'btn-mission-' + probeId });
+const order = (id: ItemId): StepTarget => ({ id: 'btn-order-' + id, room: { kind: 'forge', item: id } });
+// Т.97: кнопка «Запустити місію» конкретного зонда (id ставить renderOperations (src/ui/operations-panel.ts, п28.2))
+const mission = (probeId: string): StepTarget => ({ id: 'btn-mission-' + probeId });
 
 // Т.97 (варіант В власника 21.11.2026): префікс — окремим span, щоб CSS на вікнах
 // до 940 px ховав його і ставив стрілку «→» перед рештою; textContent рядка — повний
@@ -132,9 +130,9 @@ function issueTarget(party: Party): StepTarget {
   for (const [itemId, slot] of EQUIP_ITEMS) {
     if (party.workshop.store[itemId] <= 0) continue;
     const s = party.roster.soldiers.find((x) => party.workshop.equipped[x.id]?.[slot] !== true);
-    if (s) return { tab: 'squad', id: 'btn-equip-' + s.id + '-' + slot };
+    if (s) return { id: 'btn-equip-' + s.id + '-' + slot };
   }
-  return { tab: 'squad', selector: '#roster button' };
+  return { selector: '#roster button' };
 }
 
 // п27.3 (245 (в)): штату немає, а протоколи лишились і на найм вистачає — «найміть»; штат є, протоколів у роботі
@@ -145,10 +143,10 @@ function labStep(party: Party): NextStep | null {
   if (r.scientists.length === 0) {
     const left = PROJECTS.some((d) => !r.completed.includes(d.id));
     if (!left || party.econ.money < sciencePrice(HIRE_SCIENTIST_PRICE, party.campaign.preset)) return null;
-    return { text: NEXT_STEP.hireTech, target: { tab: null, selector: '#bv-card .rc-hire button', room } };
+    return { text: NEXT_STEP.hireTech, target: { selector: '#bv-card .rc-hire button', room } };
   }
   if (r.active.length > 0 || !PROJECTS.some((d) => startBlockReason(party, d) === null)) return null;
-  return { text: NEXT_STEP.protocol, target: { tab: null, selector: '#bv-card [id^="btn-start-"]', room } };
+  return { text: NEXT_STEP.protocol, target: { selector: '#bv-card [id^="btn-start-"]', room } };
 }
 
 export function nextStep(party: Party, ctx: NextStepContext): NextStep | null {
@@ -166,22 +164,21 @@ export function nextStep(party: Party, ctx: NextStepContext): NextStep | null {
     }
     const shot = targets.find((u) => u.status === 'збитий');
     if (shot !== undefined) return { text: NEXT_STEP.shotDown, target: mission(shot.id) };
-    // п23.8 (ADR-0199): інцидент з найменшим вікном (перший з рівних); кнопка — у середній колонці
+    // п23.8 (ADR-0199): інцидент з найменшим вікном (перший з рівних); кнопка — у панелі «Операції» (п28.2)
     const incidents = party.campaign.incidents.list;
     if (incidents.length > 0) {
       const inc = incidents.reduce((a, i) => (i.expiresAt < a.expiresAt ? i : a));
       return {
         text: NEXT_STEP.incident(REGION_NAMES[inc.region], incidentHoursLeft(inc, party.geo.minute)),
-        target: { tab: null, id: incidentBtnId(inc) },
+        target: { id: incidentBtnId(inc) },
       };
     }
   }
   // п19.4: зонд у повітрі, якого ще ніхто не переслідує, і хоч один боєготовий перехоплювач
   const chased = new Set(fighters.filter((f) => f.status === 'погоня' || f.status === 'бій').map((f) => f.targetId));
   const flying = detectedProbes(party.geo).some((u) => u.status === 'летить' && !chased.has(u.id));
-  if (flying && fighters.some(fighterReady))
-    return { text: NEXT_STEP.inAir, target: { tab: 'base', selector: '#probes button.intercept' } };
-  if (ready === 0) return { text: NEXT_STEP.noReady, target: { tab: 'squad', id: 'btn-hire' } };
+  if (flying && fighters.some(fighterReady)) return { text: NEXT_STEP.inAir, target: { selector: '#ops button.intercept' } };
+  if (ready === 0) return { text: NEXT_STEP.noReady, target: { id: 'btn-hire' } };
   const toOrder = ITEM_IDS.filter((id) => canOrderNew(party, id));
   const fresh = toOrder.find((id) => !CONSUMABLES.includes(id) || !everProduced(party, id));
   if (fresh !== undefined) return { text: NEXT_STEP.order, target: order(fresh) };
@@ -189,28 +186,23 @@ export function nextStep(party: Party, ctx: NextStepContext): NextStep | null {
   // Т.80: модуль на складі — одразу після «видайте» (рішення власника 20.11.2026)
   // п19.4: кнопки перехоплювачів — у середній колонці (без вкладки): ціль — картка першого, кому треба
   const gun = gunModuleFighter(party);
-  if (gun !== null) return { text: NEXT_STEP.install, target: { tab: null, id: fighterBtnId('btn-gun-install', gun) } };
+  if (gun !== null) return { text: NEXT_STEP.install, target: { id: fighterBtnId('btn-gun-install', gun) } };
   // ремонт радимо, лише коли кнопка «Ремонт» активна (кредитів вистачає) — аудит PR #339
   const damaged = fighters.find((f) => f.status === 'на базі' && f.hp < FIGHTER_MAX_HP);
   if (damaged !== undefined && party.econ.money >= FIGHTER_REPAIR_COST)
-    return { text: NEXT_STEP.repair, target: { tab: null, id: fighterBtnId('btn-repair', damaged) } };
+    return { text: NEXT_STEP.repair, target: { id: fighterBtnId('btn-repair', damaged) } };
   // Т.79: витратник, що вже був і закінчився, — нижче за «видайте» і «ремонт»
   if (toOrder.length > 0) return { text: NEXT_STEP.refill, target: order(toOrder[0]) };
   // п27.3 (ADR-0222; 245 (в)): лабораторія простоює — нижче за все, крім «рухайте час»; кнопка — у картці «Лабораторії»
   const lab = labStep(party);
   if (lab !== null) return lab;
-  return { text: NEXT_STEP.time, target: { tab: null, id: 'btn-event' } };
+  return { text: NEXT_STEP.time, target: { id: 'btn-event' } };
 }
 
-// Т.79: клік по рядку — вкладка, прокрутка до кнопки, підсвітка (CSS-анімація
+// Т.79: клік по рядку — прокрутка до кнопки, підсвітка (CSS-анімація
 // .step-target, без таймерів; знімається на animationend чи blur) і фокус. Повертає кнопку або null, якщо її немає.
 // п24.4 (ADR-0203): `reveal` — відкрити вкладку смуги геосцени на дотику, де лежить кнопка (до прокрутки).
-export function showStepTarget(
-  target: StepTarget,
-  setTab: (id: StatusTabId) => void,
-  reveal: (t: HTMLElement) => void = () => {}
-): HTMLElement | null {
-  if (target.tab !== null) setTab(target.tab);
+export function showStepTarget(target: StepTarget, reveal: (t: HTMLElement) => void = () => {}): HTMLElement | null {
   const found =
     target.id !== undefined
       ? [document.getElementById(target.id)].filter((e): e is HTMLElement => e !== null)

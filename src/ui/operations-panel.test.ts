@@ -1,0 +1,195 @@
+// @vitest-environment jsdom
+// п28.2 (ADR-0228 п. 7; рішення власника Т.281 кнопками: «А. Рядок», «Тип + «Перехопити» з номерами», «А. Рядок + «До
+// події»»): панель «Операції» під мапою — усі старти; рядки інцидентів (п23.6, ADR-0197) перенесено з панелі
+// «Інциденти» середньої колонки — ті самі тексти, кнопки й умови.
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { INCIDENT_WINDOW_MINUTES, type Incident } from '../core/incidents';
+import { advanceTime, detectedProbes, type Probe } from '../core/geo';
+import { addFighter } from '../core/intercept';
+import { createParty, type Party } from '../core/save';
+import { incidentBlockReason, incidentBtnId } from './incidents-panel';
+import { incidentOrder, probeOrder, renderOperations, type OperationsDeps } from './operations-panel';
+
+function incident(over: Partial<Incident> = {}): Incident {
+  return {
+    id: 'incident1',
+    type: 'порятунок',
+    region: 'west',
+    pos: { x: 2, y: 3 },
+    spawnedAt: 1440,
+    expiresAt: 1440 + INCIDENT_WINDOW_MINUTES,
+    ...over,
+  };
+}
+
+function withIncidents(list: Incident[]): Party {
+  const party = createParty(42);
+  party.geo.minute = 1440;
+  party.campaign.incidents.list = list;
+  return party;
+}
+
+function deps(over: Partial<{ inBattle: boolean; gameOver: boolean }> = {}) {
+  return {
+    inBattle: () => over.inBattle ?? false,
+    isGameOver: () => over.gameOver ?? false,
+    journal: vi.fn(),
+    renderAll: vi.fn(),
+    launchMission: vi.fn(),
+    launchGate: vi.fn(),
+    launchSeal: vi.fn(),
+    launchHeart: vi.fn(),
+    launchIncident: vi.fn(),
+  } satisfies OperationsDeps;
+}
+
+const rows = (): string[] => [...document.querySelectorAll('#ops > div')].map((r) => r.textContent ?? '');
+
+beforeEach(() => {
+  document.body.innerHTML = '<button id="btn-event" title="До події">До події</button><div id="ops"></div>';
+});
+
+describe('п28.2: панель «Операції» — порожній стан', () => {
+  it('стартувати нічого — рядок і «До події», та сама дія й та сама недоступність, що в шапці', () => {
+    const party = createParty(42);
+    renderOperations(party, deps());
+    expect(rows()).toEqual(['Операцій немає — сенсорна сітка стежить за небом. Рухайте час.⏭ До події']);
+    const ev = document.getElementById('btn-event') as HTMLButtonElement;
+    const click = vi.fn();
+    ev.addEventListener('click', click);
+    (document.getElementById('btn-ops-event') as HTMLButtonElement).click();
+    expect(click).toHaveBeenCalledTimes(1);
+    ev.disabled = true;
+    renderOperations(party, deps());
+    expect((document.getElementById('btn-ops-event') as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe('п28.2: рядки інцидентів (п23.6, з панелі «Інциденти»)', () => {
+  it('рядок: тип, район, вікно, премія за пресетом і кнопка запуску з id інциденту; менше вікно — першим', () => {
+    const party = withIncidents([incident(), incident({ id: 'incident2', type: 'якір', region: 'south', expiresAt: 1440 + 270 })]);
+    const d = deps();
+    renderOperations(party, d);
+    expect(rows()).toEqual([
+      '⚠Якір Розриву · «Нетрі» · вікно 4,5 год · премія 140▶ Запустити місію', // п24.4 (231 (в)): десяткова кома
+      '⚠Порятунок цивільних · «Порт» · вікно 12 год · премія 140▶ Запустити місію',
+    ]);
+    const els = [...document.querySelectorAll('#ops .op-incident')];
+    expect(els.map((e) => e.id)).toEqual(['incident-incident2', 'incident-incident1']);
+    expect(els[0]!.classList.contains('anchor')).toBe(true);
+    expect(els[1]!.classList.contains('rescue')).toBe(true);
+    const b = document.getElementById('btn-incident-incident2') as HTMLButtonElement;
+    expect(b.disabled).toBe(false);
+    b.click();
+    expect(d.launchIncident).toHaveBeenCalledWith('incident2');
+  });
+
+  it('премія — за пресетом («легкий» 168, «складний» 126)', () => {
+    for (const [preset, bonus] of [
+      ['легкий', 168],
+      ['складний', 126],
+    ] as const) {
+      const party = withIncidents([incident()]);
+      party.campaign.preset = preset;
+      renderOperations(party, deps());
+      expect(document.querySelector('#ops .meta')!.textContent).toBe('· вікно 12 год · премія ' + bonus);
+    }
+  });
+
+  it('кнопка вимкнена в бою, після поразки і без боєготових — з причиною', () => {
+    const party = withIncidents([incident()]);
+    renderOperations(party, deps({ inBattle: true }));
+    expect((document.getElementById(incidentBtnId(incident())) as HTMLButtonElement).disabled).toBe(true);
+    renderOperations(party, deps({ gameOver: true }));
+    expect((document.getElementById('btn-incident-incident1') as HTMLButtonElement).title).toBe('Партію програно');
+    for (const s of party.roster.soldiers) party.roster.hospital[s.id] = 10;
+    expect(incidentBlockReason(party, false)).toBe('Усі оперативники поранені — чекайте одужання або вербуйте');
+    renderOperations(party, deps());
+    const b = document.getElementById('btn-incident-incident1') as HTMLButtonElement;
+    expect(b.disabled).toBe(true);
+    expect(b.title).toBe('Усі оперативники поранені — чекайте одужання або вербуйте');
+    expect(document.querySelector('#incident-incident1 .btn-why')!.textContent).toBe(b.title); // Т.43: причина рядком
+    party.roster.soldiers = [];
+    expect(incidentBlockReason(party, false)).toBe('Ростер порожній — вербування оперативника за кредити');
+  });
+
+  it('останній загін без кредитів на вербування — попередження, як у місії зонда', () => {
+    const party = withIncidents([incident()]);
+    party.roster.soldiers = party.roster.soldiers.slice(0, 1);
+    party.econ.money = 10;
+    renderOperations(party, deps());
+    expect(document.querySelector('#incident-incident1 .mission-warn')!.textContent).toBe(
+      '⚠ Останній загін, а на вербування бракує (10 з 80): загине — банкрутство.'
+    );
+  });
+});
+
+describe('п28.2: порядок рядків — фінали, інциденти, зонди на землі, збиті, у повітрі', () => {
+  const probe = (id: string, status: Probe['status'], landedTicksLeft = 0): Probe =>
+    ({ id, kind: 'розвідник', status, landedTicksLeft, detected: true, pos: { x: 1, y: 1 }, target: { x: 1, y: 1 } }) as Probe;
+
+  it('probeOrder: на землі за вікном, далі збиті, далі в повітрі; рівні — у порядку виявлення', () => {
+    const list = [
+      probe('a', 'летить'),
+      probe('b', 'приземлився', 9),
+      probe('c', 'збитий'),
+      probe('d', 'приземлився', 3),
+      probe('e', 'летить'),
+    ];
+    expect(probeOrder(list).map((u) => u.id)).toEqual(['d', 'b', 'c', 'a', 'e']);
+    expect(list.map((u) => u.id)).toEqual(['a', 'b', 'c', 'd', 'e']); // вхід не змінюється
+  });
+
+  it('incidentOrder: менше вікно першим, рівні — у порядку появи', () => {
+    const list = [incident({ id: 'x', expiresAt: 900 }), incident({ id: 'y', expiresAt: 600 }), incident({ id: 'z', expiresAt: 600 })];
+    expect(incidentOrder(list).map((i) => i.id)).toEqual(['y', 'z', 'x']);
+  });
+
+  it('у DOM: інцидент вище за зонд у повітрі; рядок зонда — значок ✈ і «Перехопити»', () => {
+    const party = createParty(42);
+    for (let i = 0; i < 3000 && !detectedProbes(party.geo).some((u) => u.status === 'летить'); i++) advanceTime(party.geo, 1);
+    party.campaign.incidents.list = [incident({ spawnedAt: party.geo.minute, expiresAt: party.geo.minute + 600 })];
+    renderOperations(party, deps());
+    const kinds = [...document.querySelectorAll('#ops > .op')].map((r) => r.className);
+    expect(kinds[0]).toBe('op op-incident rescue');
+    expect(kinds.at(-1)).toBe('op op-air');
+    expect(document.querySelector('#ops .op-air .op-ico')!.textContent).toBe('✈');
+    expect(document.querySelector('#ops .op-air button.intercept')!.textContent).toBe('✦ Перехопити');
+  });
+
+  it('аудит PR #602: Брама — вище за інцидент (фінали першими)', () => {
+    const party = withIncidents([incident()]);
+    party.research.completed.push('gate-key');
+    renderOperations(party, deps());
+    expect([...document.querySelectorAll('#ops > .op')].map((r) => r.className)).toEqual(['op op-final', 'op op-incident rescue']);
+    expect(document.querySelector('#ops > .op button')!.id).toBe('btn-gate');
+  });
+
+  it('аудит PR #602: «✦ N» вимкнені в бою і після банкрутства; ніхто не на базі — причина в рядку', () => {
+    const party = createParty(42);
+    for (let i = 0; i < 3000 && !detectedProbes(party.geo).some((u) => u.status === 'летить'); i++) advanceTime(party.geo, 1);
+    addFighter(party.intercept, party.geo, 'east');
+    for (const over of [{ inBattle: true }, { gameOver: true }]) {
+      renderOperations(party, deps(over));
+      const chase = [...document.querySelectorAll<HTMLButtonElement>('#ops [id^="btn-chase-"]')];
+      expect(chase).toHaveLength(2);
+      expect(chase.every((b) => b.disabled)).toBe(true);
+    }
+    for (const f of party.intercept.fighters) f.status = 'ремонт';
+    renderOperations(party, deps());
+    expect(document.querySelector('#ops .op-air')!.textContent).toContain('перехоплювач у ремонті');
+    expect(document.querySelector('#ops .op-air button')).toBeNull();
+  });
+
+  it('два перехоплювачі: «Перехопити» і «✦ N» на кожен боєготовий; пошкоджений — без своєї кнопки', () => {
+    const party = createParty(42);
+    for (let i = 0; i < 3000 && !detectedProbes(party.geo).some((u) => u.status === 'летить'); i++) advanceTime(party.geo, 1);
+    const u = detectedProbes(party.geo).find((p) => p.status === 'летить')!;
+    addFighter(party.intercept, party.geo, 'east');
+    addFighter(party.intercept, party.geo, 'south');
+    party.intercept.fighters[1]!.hp = 1;
+    renderOperations(party, deps());
+    const ids = [...document.querySelectorAll('#op-probe-' + u.id + ' button')].map((b) => b.id || b.textContent);
+    expect(ids).toEqual(['✦ Перехопити', 'btn-chase-1-' + u.id, 'btn-chase-3-' + u.id]);
+  });
+});

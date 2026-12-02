@@ -150,16 +150,16 @@ async function expectLook(page: Page): Promise<void> {
     const panel = [...document.querySelectorAll<HTMLElement>('section.panel')].find((e) => e.offsetParent !== null)!;
     return {
       event: [cs('#btn-event').backgroundImage.includes('linear-gradient'), cs('#btn-event').color],
-      mission: [cs('#probes button.mission').backgroundImage.includes('linear-gradient'), cs('#probes button.mission').color],
+      mission: [cs('#ops button.mission').backgroundImage.includes('linear-gradient'), cs('#ops button.mission').color],
       plain: [cs('#btn-menu').backgroundImage.includes('linear-gradient'), cs('#btn-menu').boxShadow],
       glass: getComputedStyle(panel).backdropFilter,
-      tab: cs('#status-tabs button.active').boxShadow.includes('inset'),
+      tab: cs('#log-tabs button.active').boxShadow.includes('inset'), // п28.2: вкладок колонки немає — фільтр журналу
       chip: cs('#topbar .chip').boxShadow.includes('rgb(0, 229, 255) 3px 0px 0px 0px inset'),
       off,
       next: [cs('#next-step').boxShadow, cs('#next-step').backgroundImage],
-      // Т.126: кнопка картки зонда — окремим рядком з відступом від тексту (ідея власника в Т.125);
-      // панель на вкладці «Вузол» тут прихована (активна «Загін») — обчислений стиль, не рамки
-      probeGap: [cs('#probes button.mission').display, parseFloat(cs('#probes button.mission').marginTop) >= 6],
+      // п28.2 (рішення власника Т.281 «А. Рядок»; до п28.2 — Т.126, кнопка окремим рядком): рядок «Операцій» — flex,
+      // кнопка праворуч без відступу згори
+      opRow: [cs('#ops .op').display, cs('#ops button.mission').marginTop],
     };
   });
   expect(look).toEqual({
@@ -171,7 +171,7 @@ async function expectLook(page: Page): Promise<void> {
     chip: true,
     off: 'none',
     next: ['none', 'none'],
-    probeGap: ['block', true],
+    opRow: ['flex', '0px'],
   });
 }
 
@@ -511,26 +511,19 @@ test('сценарій приймання ADR-0030: партія → місія 
     }
     expect(mirror.targets().length, 'на сіді ' + SEED + ' зонд не приземлився за дві доби').toBeGreaterThan(0);
     await expect(clock).toHaveText(mirror.clock());
-    await expect(page.locator('#probes .probe')).toHaveCount(mirror.detected().length);
-    await expect(page.locator('#probes button.mission')).toHaveCount(mirror.targets().length);
-    // Т.7: дія чекає на вкладці «Вузол» — лічильник видно з вкладки «Загін»
-    await expect(page.locator('#status-tab-base .tab-badge')).toBeVisible();
-    await expectIcons(page, '#status-tabs button svg.tab-icon', 16, 2); // Т.123: іконки вкладок колонки стану (Т.128: без «Системи»)
+    await expect(page.locator('#ops [id^="op-probe-"]')).toHaveCount(mirror.detected().length);
+    await expect(page.locator('#ops button.mission')).toHaveCount(mirror.targets().length);
+    // п28.2 (ADR-0228 п. 7, п. 9): кнопка місії — у панелі «Операції» під мапою, права колонка — без вкладок
+    await expect(page.locator('#ops button.mission').first()).toBeVisible();
+    await expect(page.locator('#status-tabs, [data-tab]')).toHaveCount(0);
     // Т.128 (ADR-0117): іконки заголовків панелей колонки і кнопки вербування — у рядку перед текстом
-    await expectIcons(page, '#status section.panel:not(.hidden) h2 svg.h-icon', 16, 2, 'y');
+    await expectIcons(page, '#status section.panel:not(.hidden) h2 svg.h-icon', 16, 2, 'y'); // «Фінанси» й «Ростер загону»
     await expectIcons(page, '#btn-hire svg.btn-icon', 16, 1, 'y');
-    await page.locator('#status-tab-base').click();
-    await expectIcons(page, '#status section.panel:not(.hidden) h2 svg.h-icon', 16, 1, 'y'); // п19.4: «Мета кампанії» і перехоплювачі — у #mid; п25.4: лише «Сенсорна сітка»
-    // п19.4: середня колонка — три панелі; п23.6: «Інциденти» без інцидентів схована (сід 42 — перший на межі 2-ї доби)
+    await expectIcons(page, '#ops-panel h2 svg.h-icon', 16, 1, 'y');
+    // п19.4: середня колонка — три панелі (п28.2: інциденти — рядки «Операцій»)
     await expectIcons(page, '#mid section.panel:not(.hidden) h2 svg.h-icon', 16, 3, 'y');
-    // заголовок «Сенсорна сітка» з іконкою — в один рядок (рішення власника Т.128; від шрифту — запас ≈ 100 px)
-    expect(
-      await page
-        .locator('#status section.panel h2')
-        .first()
-        .evaluate((h) => h.getBoundingClientRect().height)
-    ).toBeLessThan(24);
-    await page.locator('#status-tab-squad').click();
+    // заголовок «Операції» з іконкою — в один рядок
+    expect(await page.locator('#ops-panel h2').evaluate((h) => h.getBoundingClientRect().height)).toBeLessThan(24);
     await expectLook(page); // Т.124: вигляд набору інтерфейсу
     // Т.129 (ADR-0118): аватар «шолом» у кожному рядку ростера — колір бійця за id
     const avatars = page.locator('#roster .soldier svg.avatar');
@@ -564,9 +557,9 @@ test('сценарій приймання ADR-0030: партія → місія 
     expect(look.rowH).toBeLessThanOrEqual(102);
   });
 
-  // п19.4 (ADR-0159 п. 5, 15; EARS 8): на 1366 × 768 мапа — ≈ половина ширини ліворуч, журнал під нею,
+  // п19.4 (ADR-0159 п. 5, 15; EARS 8): на 1366 × 768 мапа — ≈ половина ширини ліворуч, під нею — «Операції» (п28.2),
   // середня колонка («Мета кампанії», «Райони», «Перехоплювачі») між мапою і вкладками; на 1024 × 768 —
-  // одна права колонка (середні панелі над вкладками); на телефоні — мапа зверху, середня колонка під нею
+  // одна права колонка (середні панелі над колонкою стану); на телефоні — мапа зверху, «Операції», середня колонка
   await test.step('п19.4: компоновка «Мапа + дві колонки»', async () => {
     const vp = page.viewportSize()!;
     const geom = () =>
@@ -574,7 +567,7 @@ test('сценарій приймання ADR-0030: партія → місія 
         const r = (id: string) => document.getElementById(id)!.getBoundingClientRect();
         return {
           map: r('geo'),
-          journal: r('journal'),
+          ops: r('ops-panel'),
           mid: r('mid'),
           status: r('status'),
           regions: document.querySelectorAll('#regions .region').length,
@@ -585,7 +578,7 @@ test('сценарій приймання ADR-0030: партія → місія 
     expect(g.regions, 'рядків «Райони»').toBe(4);
     expect(g.map.width / 1366, 'частка ширини мапи на 1366 × 768').toBeGreaterThan(0.45);
     expect(g.map.width / 1366, 'частка ширини мапи на 1366 × 768').toBeLessThan(0.6);
-    expect(g.journal.top, 'журнал — під мапою').toBeGreaterThanOrEqual(g.map.bottom);
+    expect(g.ops.top, '«Операції» — під мапою (п28.2)').toBeGreaterThanOrEqual(g.map.bottom);
     expect(g.mid.left, 'середня колонка — праворуч від мапи').toBeGreaterThanOrEqual(g.map.right);
     expect(g.status.left, 'вкладки — праворуч від середньої колонки').toBeGreaterThanOrEqual(g.mid.right);
     expect(Math.abs(g.mid.top - g.status.top), 'середня колонка і вкладки — від одного верху').toBeLessThanOrEqual(1);
@@ -596,8 +589,9 @@ test('сценарій приймання ADR-0030: партія → місія 
     expect(ipad.map.width, '1024: мапа — як до п19.4 (≈ 640 px)').toBeGreaterThan(600);
     await page.setViewportSize({ width: 390, height: 844 });
     const phone = await geom();
-    expect(phone.mid.top, '390: середня колонка — під мапою').toBeGreaterThanOrEqual(phone.map.bottom);
-    expect(phone.journal.top, '390: журнал — під середньою колонкою').toBeGreaterThanOrEqual(phone.mid.bottom);
+    // п28.2 (ADR-0228 п. 7): «Операції» — одразу під мапою, середня колонка — під ними
+    expect(phone.ops.top, '390: «Операції» — під мапою').toBeGreaterThanOrEqual(phone.map.bottom);
+    expect(phone.mid.top, '390: середня колонка — під «Операціями»').toBeGreaterThanOrEqual(phone.ops.bottom);
     await page.setViewportSize(vp);
   });
 
@@ -621,48 +615,60 @@ test('сценарій приймання ADR-0030: партія → місія 
     expect(sizes, 'ассети геосцени п19.5').toEqual({ map: [1120, 630], icons: [576, 96] });
   });
 
-  // Т.31: геосцена, журнал і колонка стану — в одному екрані; сторінка не
-  // прокручується на жодній вкладці, журнал видно і він розгортається в межах вікна.
-  await test.step('геосцена: екран без прокрутки, журнал у вікні', async () => {
-    const fits = (): Promise<{ page: number; journal: number; log: number; win: number; map: number; gap: number }> =>
-      page.evaluate(() => ({
-        page: document.documentElement.scrollHeight,
-        journal: document.getElementById('journal')!.getBoundingClientRect().bottom,
-        log: document.getElementById('log')!.getBoundingClientRect().height,
-        win: window.innerHeight,
-        map: document.getElementById('geo')!.getBoundingClientRect().height,
-        gap:
-          document.getElementById('journal')!.getBoundingClientRect().top -
-          document.getElementById('geo-panel')!.getBoundingClientRect().bottom,
-      }));
-    for (const tab of ['squad', 'base']) {
-      await page.locator('#status-tab-' + tab).click();
-      const m = await fits();
-      expect(m.page, 'вкладка ' + tab + ': сторінка вища за вікно').toBeLessThanOrEqual(m.win);
-      expect(m.journal, 'вкладка ' + tab + ': журнал нижче вікна').toBeLessThanOrEqual(m.win);
-      expect(m.log, 'вкладка ' + tab + ': у журналі менше двох рядків').toBeGreaterThanOrEqual(40);
-      // п19.4 (ADR-0159 п. 5, рішення власника «А. Мапа + дві колонки»): мапа — ≈ половина ширини, тож нижча за
-      // половину вікна (на 1440 × 900 — ≈ 0,48); межа Т.31 «≥ ½ висоти» — тепер ≥ 0,45
-      expect(m.map, 'вкладка ' + tab + ': карта нижча за 0,45 вікна').toBeGreaterThanOrEqual(m.win * 0.45);
-      expect(m.gap, 'вкладка ' + tab + ': порожнеча між картою і журналом').toBeLessThanOrEqual(16);
-    }
-    await page.locator('#btn-log-expand').click();
+  // Т.31: геосцена і колонки — в одному екрані без прокрутки сторінки. п28.2 (ADR-0228 п. 7–9; рішення власника Т.281
+  // «А. На місці «Операцій»»): під мапою — «Операції» впритул, журнал — значок у заголовку, відкритий — на місці «Операцій»
+  // в межах вікна; права колонка й «Операції» не порожні більш як наполовину висоти (мірило — кандидат ADR-0228 п. 9).
+  await test.step('п28.2: «Операції» під мапою, журнал значком, екран без прокрутки', async () => {
+    const fits = () =>
+      page.evaluate(() => {
+        const r = (id: string): DOMRect => document.getElementById(id)!.getBoundingClientRect();
+        const used = (id: string): number => {
+          const panel = r(id);
+          const kids = [...document.getElementById(id)!.children].map((c) => c.getBoundingClientRect().bottom);
+          return (Math.max(...kids) - panel.top) / panel.height;
+        };
+        return {
+          page: document.documentElement.scrollHeight,
+          win: window.innerHeight,
+          map: document.getElementById('geo')!.getBoundingClientRect().height,
+          gap: r('ops-panel').top - r('geo-panel').bottom,
+          opsBottom: r('ops-panel').bottom,
+          journal: r('journal'),
+          ops: r('ops-panel'),
+          status: used('status'),
+          log: r('log').height,
+        };
+      });
+    await expect(page.locator('body')).toHaveClass(/log-badged/);
+    await expect(page.locator('#journal'), 'смуги журналу під мапою немає').toBeHidden();
+    await expect(page.locator('#log-badge')).toBeVisible();
+    const m = await fits();
+    expect(m.page, 'сторінка вища за вікно').toBeLessThanOrEqual(m.win);
+    expect(m.opsBottom, '«Операції» нижче вікна').toBeLessThanOrEqual(m.win);
+    // п19.4 (ADR-0159 п. 5): мапа — ≈ половина ширини, тож нижча за половину вікна (на 1440 × 900 — ≈ 0,48)
+    expect(m.map, 'карта нижча за 0,45 вікна').toBeGreaterThanOrEqual(m.win * 0.45);
+    expect(m.gap, 'порожнеча між картою і «Операціями»').toBeLessThanOrEqual(16);
+    expect(m.status, 'права колонка порожня більш як наполовину').toBeGreaterThanOrEqual(0.5);
+    await page.locator('#log-badge').click();
     await expect(page.locator('#log-tab-econ')).toBeVisible();
     await expectIcons(page, '#log-tabs button svg.tab-icon', 16, 5); // Т.123: іконки фільтрів журналу
+    await expect(page.locator('#btn-log-expand')).toHaveText('✕');
     const open = await fits();
     expect(open.page).toBeLessThanOrEqual(open.win);
-    expect(open.journal).toBeLessThanOrEqual(open.win);
+    expect(open.journal.bottom).toBeLessThanOrEqual(open.win);
+    // на місці «Операцій»: та сама зона, мапу не накриває
+    expect(Math.abs(open.journal.top - open.ops.top), 'журнал — на місці «Операцій»').toBeLessThanOrEqual(1);
+    expect(open.journal.top).toBeGreaterThanOrEqual(open.ops.top - 1);
     expect(open.log).toBeGreaterThanOrEqual(200);
     await page.locator('#btn-log-expand').click();
-    await expect(page.locator('#log-tab-econ')).toBeHidden();
-    await page.locator('#status-tab-squad').click();
+    await expect(page.locator('#journal')).toBeHidden();
+    await expect(page.locator('#log-badge')).toBeFocused();
   });
 
   // п25.4 (ADR-0210; рішення власника «А. Вкладки груп і плитки»): «Дослідження» і «Кузня» — картки «Лабораторії» й «Кузні»
   // на картині бази: на десктопі — поверх усієї картини, без прокрутки (ADR-0207 п. 16, EARS 6); колонка «Вузол» —
   // лише «Сенсорна сітка». Гейт вікон дотику — expectRoomCards у кінці сценарію.
   await test.step('п25.4: картки «Лабораторії» і «Кузні» на картині бази (1440 × 900, 1366 × 768, 1024 × 768)', async () => {
-    await page.locator('#status-tab-base').click();
     await expect(page.locator('#research, #workshop')).toHaveCount(0);
     await page.locator('#geo-view-base').click();
     for (const [w, h] of [
@@ -684,10 +690,6 @@ test('сценарій приймання ADR-0030: партія → місія 
     await page.locator('#bv-close').click();
     await page.locator('#geo-view-city').click();
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.locator('#status-tab-squad').click();
-    // лічильник «Загін»: склад порожній — бейджа нема
-    await expect(page.locator('#status-tab-squad .tab-badge')).toHaveCount(0);
-    await page.locator('#status-tab-base').click();
     // «Як грати» на 1366 × 768: блок «Наука і спорядження» вміщується без прокрутки
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.locator('#btn-menu').click();
@@ -824,6 +826,7 @@ test('сценарій приймання ADR-0030: партія → місія 
         row: r.top < h2.bottom && r.bottom > h2.top && r.left >= h2.right,
         fits: s.scrollWidth <= s.clientWidth,
         headTail: document.getElementById('geo-head')!.getBoundingClientRect().bottom - h2.bottom,
+        badge: document.getElementById('log-badge')!.getBoundingClientRect().height,
       };
       rest.textContent = was;
       return out;
@@ -833,7 +836,9 @@ test('сценарій приймання ADR-0030: партія → місія 
     expect(narrow.label, 'aria-label — не повний текст поради з префіксом').toBe(true);
     expect(narrow.row, 'найдовша порада на 920 px — не в одному ряду з «Геосцена»').toBe(true);
     expect(narrow.fits, 'найдовшу пораду обрізано на 920 px').toBe(true);
-    expect(narrow.headTail, 'заголовок «Геосцени» вищий за назву на 920 px').toBeLessThanOrEqual(9);
+    // п28.2 (ADR-0229 п. 4): з найдовшою порадою на 920 px значок журналу (24 px) переходить другим рядом праворуч —
+    // поради це не зсуває; на 1024 × 768 вище — заголовок в один ряд разом зі значком
+    expect(narrow.headTail, 'заголовок «Геосцени» вищий за назву і ряд значка на 920 px').toBeLessThanOrEqual(9 + narrow.badge + 4);
     // межа @media: 940 px — префікс сховано, 941 px — видно (аудит Vibe PR #412)
     const prefixAt = async (width: number): Promise<string> => {
       await page.setViewportSize({ width, height: 800 });
@@ -853,8 +858,7 @@ test('сценарій приймання ADR-0030: партія → місія 
     // тік і бій — лише на сторінці: дзеркало лишається на точці сейву, а годинник покинутої партії йде далі
     await page.locator('#btn-tick').click();
     await expect(clock).not.toHaveText(saved);
-    await page.locator('#status-tab-base').click();
-    await page.locator('#probes button.mission').first().click();
+    await page.locator('#ops button.mission').first().click();
     await page.locator('#btn-deploy').click(); // п20.4 (ADR-0168): вікно спорядження — «Висадити загін»
     await expect(page.locator('#battle-panel')).toBeVisible();
     // Т.48: авто-бій запущено до виходу і справді йде — у журналі з'явились його рядки
@@ -942,8 +946,7 @@ test('сценарій приймання ADR-0030: партія → місія 
 
   await test.step('запуск місії', async () => {
     const mission = mirror.launch(mirror.targets()[0].id);
-    await page.locator('#status-tab-base').click();
-    await page.locator('#probes button.mission').first().click();
+    await page.locator('#ops button.mission').first().click();
     // п20.4 (ADR-0165 п. 7, EARS 7; ADR-0168): спершу вікно спорядження — картка на бійця загону, «Гарт» у кожного;
     // Esc закриває вікно без бою, «Висадити загін» починає бій
     const box = page.locator('#loadout-dialog');
@@ -953,7 +956,7 @@ test('сценарій приймання ADR-0030: партія → місія 
     await page.keyboard.press('Escape');
     await expect(box).toBeHidden();
     await expect(page.locator('#battle-panel')).toBeHidden();
-    await page.locator('#probes button.mission').first().click();
+    await page.locator('#ops button.mission').first().click();
     await page.locator('#btn-deploy').click();
     await expect(box).toBeHidden();
     await expect(page.locator('#battle-panel')).toBeVisible();
@@ -1604,7 +1607,7 @@ test('сценарій приймання ADR-0030: партія → місія 
     await expect(page.locator(':focus'), 'N не дав фокус кнопці дії').toHaveClass(/step-target/);
     // на сіді сценарію хоч одна з двох кнопок стає раніше за добу — інакше крок нічого не перевіряє
     expect(Math.min(dayTicks, eventTicks), 'зупинка на події раніше за 48 тіків').toBeLessThan(TICKS_PER_DAY);
-    await expect(page.locator('#probes .probe')).toHaveCount(mirror.detected().length);
+    await expect(page.locator('#ops [id^="op-probe-"]')).toHaveCount(mirror.detected().length);
     await expect(page.locator('#ready')).toHaveText(mirror.readyChip()); // лікарня тікає разом з геосценою
   });
 
@@ -2011,8 +2014,7 @@ test('Т.71: евакуація — плитка, клавіша V і вікно
   await page.locator('#new-game-seed').fill(String(SEED));
   await page.locator(`input[name="new-game-preset"][value="${PRESET}"]`).check(); // Т.218: картки складності
   await page.locator('#btn-new-game-start').click();
-  await page.locator('#status-tab-base').click();
-  const mission = page.locator('#probes button.mission').first();
+  const mission = page.locator('#ops button.mission').first();
   for (let i = 0; i < MAX_TICKS_TO_MISSION && !(await mission.isVisible()); i++) await page.locator('#btn-tick').click();
   await mission.click();
   await page.locator('#btn-deploy').click(); // п20.4 (ADR-0168): вікно спорядження — «Висадити загін»
@@ -2086,7 +2088,6 @@ test('п16.4: вікно ролі після сейву v1, ростер, кар
   await expect(page.locator('#role-dialog-title')).toBeFocused();
   await page.locator('#btn-branch-rescuer').click();
   await expect(dialog).toBeHidden();
-  await page.locator('#status-tab-squad').click();
   const first = page.locator('#roster .soldier').first();
   await expect(first).toContainText('Іван «Крук»');
   await expect(first).toContainText('» штурмовик');
@@ -2106,8 +2107,7 @@ test('п16.4: вікно ролі після сейву v1, ростер, кар
     'досвід 5 · до «Ветеран» 4',
   ]);
 
-  await page.locator('#status-tab-base').click();
-  const mission = page.locator('#probes button.mission').first();
+  const mission = page.locator('#ops button.mission').first();
   for (let i = 0; i < MAX_TICKS_TO_MISSION && !(await mission.isVisible()); i++) await page.locator('#btn-tick').click();
   await mission.click();
   await page.locator('#btn-deploy').click(); // п20.4 (ADR-0168): вікно спорядження — «Висадити загін»
@@ -2146,13 +2146,12 @@ test('Т.121: тап по порожній клітинці під час ані
   await page.locator('#new-game-seed').fill(String(SEED));
   await page.locator(`input[name="new-game-preset"][value="${PRESET}"]`).check(); // Т.218: картки складності
   await page.locator('#btn-new-game-start').click();
-  await page.locator('#status-tab-base').click();
   for (let i = 0; i < MAX_TICKS_TO_MISSION && mirror.targets().length === 0; i++) {
     await page.locator('#btn-tick').click();
     mirror.tick();
   }
   mirror.launch(mirror.targets()[0]!.id);
-  await page.locator('#probes button.mission').first().click();
+  await page.locator('#ops button.mission').first().click();
   await page.locator('#btn-deploy').click(); // п20.4 (ADR-0168): вікно спорядження — «Висадити загін»
   await expect(page.locator('#battle-panel')).toBeVisible();
   const info = page.locator('#binfo');
@@ -2237,7 +2236,7 @@ test.describe('Т.179: телефон пальцем (hasTouch, isMobile)', () =
     expect(mirror.targets().length, 'на сіді ' + SEED + ' зонд не приземлився за дві доби').toBeGreaterThan(0);
     mirror.launch(mirror.targets()[0]!.id);
     await openProbes(page); // п24.4: на дотику до 1100 px — вкладка «Мапа» смуги
-    await page.locator('#probes button.mission').first().tap();
+    await page.locator('#ops button.mission').first().tap();
     // п20.4 (ADR-0168): вікно спорядження на телефоні — «Висадити загін» пальцем
     await expect(page.locator('#loadout-title')).toHaveText('Спорядження перед вильотом');
     await page.locator('#btn-deploy').tap();
@@ -2325,8 +2324,7 @@ test('п22.7: «Стимулятор» — вікно спорядження, с
   await page.locator('#btn-load-1').click();
   const closeSave = page.locator('#btn-save-close');
   if (await closeSave.isVisible()) await closeSave.click();
-  await page.locator('#status-tab-base').click();
-  const mission = page.locator('#probes button.mission').first();
+  const mission = page.locator('#ops button.mission').first();
   for (let i = 0; i < 200 && !(await mission.isVisible()); i++) await page.locator('#btn-tick').click();
   await mission.click();
   const give = page.locator('#loadout-dialog button[id$="-stim"]').first();
@@ -2366,21 +2364,20 @@ test('п22.7: «Стимулятор» — вікно спорядження, с
 // ціль дотику ≥ 44 × 44 CSS px, прокрутки вбік немає. Відкрите вікно — міряємо лише його (тло під ним не тапається).
 // Після «Висадити загін» поле бою все у вікні без ручної прокрутки (і не під липкою шапкою); у вікні спорядження
 // «Висадити загін» і «Скасувати» у вікні. Ціль — прямокутник елемента; перемикач — картка-підпис.
-// п24.4 (ADR-0203): кнопки місії й перехоплення («Сенсорна сітка») на дотику до 1100 px — вкладка «Мапа» смуги
-// геосцени (рішення власника «А. Сенсорна сітка на «Мапі»»), інакше — вкладка «Вузол» колонки, як до п24.4.
+// п24.4 (ADR-0203): кнопки місії й перехоплення на дотику до 1100 px — вкладка «Мапа» смуги геосцени (рішення власника
+// «А. Сенсорна сітка на «Мапі»»); п28.2 (ADR-0228 п. 7) — панель «Операції» під мапою, ширше вкладок немає.
 async function openProbes(page: Page): Promise<void> {
   const map = page.locator('#geo-tab-map');
   if (await map.isVisible()) await map.tap();
-  else await page.locator('#status-tab-base').tap();
 }
 
 // п24.4 (ADR-0203, ADR-0200 п. 13; EARS 5 Фази 24): геосцена на дотику. До 1100 px завширшки — смуга вкладок унизу
 // «Мапа · Загін · Вузол · Журнал»: на екрані вкладки — лише її панелі, цілі ≥ 44 px, без прокрутки вбік, низ останньої
 // панелі можна прокрутити вище за смугу; на «Мапі» мапа вся між липкою шапкою і смугою; «Наступний крок» — у шапці,
-// його тап відкриває «Мапу» і кнопку місії між шапкою і смугою. Ширше (iPad в альбомі) — як до п24.4: смуги немає,
-// вкладки колонки на місці, «Наступний крок» у заголовку «Геосцени». Стан — геосцена з приземленим зондом.
+// його тап відкриває «Мапу» і кнопку місії між шапкою і смугою. Ширше (iPad в альбомі) — смуги немає, «Наступний крок» у
+// заголовку «Геосцени»; п28.2 — і вкладок колонки немає. Стан — геосцена з приземленим зондом.
 const GEO_TAB_PANELS: Readonly<Record<string, readonly string[]>> = {
-  map: ['Геосцена', 'Сенсорна сітка', 'Перехоплювачі', 'Мета кампанії', 'Райони'], // без інцидентів панель схована
+  map: ['Геосцена', 'Операції', 'Перехоплювачі', 'Мета кампанії', 'Райони'], // п28.2: «Операції» — одразу під мапою
   squad: ['Фінанси', 'Ростер загону'],
   base: ['База'], // п25.3 (ADR-0209): картина бази; п25.4 (ADR-0210) — «Дослідження» і «Кузня» стали картками на ній
   log: ['Журнал'],
@@ -2389,12 +2386,11 @@ async function expectGeoTabs(page: Page, label: string, tabbed: boolean): Promis
   const nav = page.locator('#geo-tabs');
   if (!tabbed) {
     await expect(nav, `${label}: смуги вкладок немає`).toBeHidden();
-    await expect(page.locator('#status-tabs'), `${label}: вкладки колонки`).toBeVisible();
+    await expect(page.locator('#ops-panel'), `${label}: «Операції»`).toBeVisible(); // п28.2: вкладок колонки немає
     expect(await page.locator('#next-step').evaluate((e) => e.parentElement!.id)).toBe('geo-head');
     return;
   }
   await expect(nav, `${label}: смуга вкладок`).toBeVisible();
-  await expect(page.locator('#status-tabs'), `${label}: вкладки колонки сховано`).toBeHidden();
   expect(await page.locator('#next-step').evaluate((e) => e.parentElement!.id), `${label}: «Наступний крок» у шапці`).toBe(
     'next-step-slot'
   );
@@ -2613,7 +2609,7 @@ for (const win of TOUCH_WINDOWS) {
       await expectGeoTabs(page, `${win.width} × ${win.height}`, win.width <= 1100); // п24.4
       await openProbes(page);
       await check('геосцена, «Сенсорна сітка»');
-      await page.locator('#probes button.mission').first().tap();
+      await page.locator('#ops button.mission').first().tap();
       await expect(page.locator('#loadout-title')).toHaveText('Спорядження перед вильотом');
       await check('вікно спорядження', '#loadout-dialog');
       const lo = await page.evaluate(() =>
@@ -2644,6 +2640,90 @@ for (const win of TOUCH_WINDOWS) {
     });
   });
 }
+
+// п28.2 (ADR-0228 EARS 1–4, ADR-0229; рішення власника Т.281 «А. Рядок», «Тип + «Перехопити» з номерами», «А. На місці
+// «Операцій»»): сценарій «Перед Брамою» (сід 7, два перехоплювачі) за 11 тіків — Брама, місія зонда, зонд у повітрі.
+// Кожен старт — кнопка в «Операціях», поза ними кнопок старту немає; порядок — фінал, далі зонди; у рядку зонда в
+// повітрі — «Перехопити» і «✦ N» на кожен перехоплювач; «Наступний крок» веде до кнопки в «Операціях»; журнал — значок
+// з мишею, відкритий — на місці «Операцій»; права колонка — без вкладок і не порожня більш як наполовину (1440 × 900,
+// 1920 × 1080, 1194 × 834 — мірило кандидата ADR-0228 п. 9 для колонок; панель «Операції» росте з кількістю операцій).
+test('п28.2: «Операції» під мапою — усі старти, перехоплення з номерами, «Наступний крок», журнал значком', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.addInitScript(() => {
+    localStorage.setItem('rubezh.settings.tutorial', 'off');
+    localStorage.setItem('rubezh.settings.story', 'off');
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('./');
+  const helpClose = page.locator('#btn-help-close');
+  if (await helpClose.isVisible()) await helpClose.click();
+  await page.locator('#btn-start-scenarios').click();
+  await page.locator('.scenario-item[data-scenario="gate"]').click();
+  await expect(page.locator('#geo-panel')).toBeVisible();
+  for (let i = 0; i < 11; i++) await page.locator('#btn-tick').click();
+  await expect(page.locator('#ops .op-air')).toHaveCount(1);
+  const starts = 'button.mission, button.intercept, [id^="btn-chase-"], [id^="btn-incident-"]';
+  expect(
+    await page.locator(starts).evaluateAll((bs) => bs.filter((b) => b.closest('#ops') === null).map((b) => b.id || b.textContent)),
+    'старти поза «Операціями»'
+  ).toEqual([]);
+  const rows = await page.locator('#ops > .op').evaluateAll((rs) => rs.map((r) => r.className));
+  expect(rows[0], 'фінал — першим').toBe('op op-final');
+  expect(rows.at(-1), 'зонд у повітрі — останнім').toBe('op op-air');
+  await expect(page.locator('#btn-gate')).toBeVisible();
+  await expect(page.locator('#ops .op-air button')).toHaveText(['✦ Перехопити', '✦ 1', '✦ 2']);
+  await expect(page.locator('#fighter [id^="btn-chase-"]')).toHaveCount(0);
+  // «Наступний крок» (зонд у повітрі) — фокус на «Перехопити» в «Операціях»
+  await page.locator('#next-step').click();
+  expect(await page.evaluate(() => [document.activeElement!.textContent, document.activeElement!.closest('#ops') !== null])).toEqual([
+    '✦ Перехопити',
+    true,
+  ]);
+  for (const [w, h] of [
+    [1440, 900],
+    [1920, 1080],
+    [1194, 834],
+  ] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    const m = await page.evaluate(() => {
+      const fill = (el: Element): number => {
+        const r = el.getBoundingClientRect();
+        const kids = [...el.children].filter((c) => (c as HTMLElement).offsetParent !== null);
+        return (Math.max(...kids.map((c) => c.getBoundingClientRect().bottom)) - r.top) / r.height;
+      };
+      const ops = document.getElementById('ops-panel')!.getBoundingClientRect();
+      const geo = document.getElementById('geo-panel')!.getBoundingClientRect();
+      return {
+        status: fill(document.getElementById('status')!),
+        mid: fill(document.getElementById('mid')!),
+        gap: ops.top - geo.bottom,
+        page: document.documentElement.scrollHeight - innerHeight,
+        tabs: document.querySelectorAll('#status-tabs, [data-tab]').length,
+      };
+    });
+    expect(m.status, w + ' × ' + h + ': права колонка порожня більш як наполовину').toBeGreaterThanOrEqual(0.5);
+    expect(m.mid, w + ' × ' + h + ': середня колонка порожня більш як наполовину').toBeGreaterThanOrEqual(0.5);
+    expect(m.gap, w + ' × ' + h + ': «Операції» — під мапою').toBeLessThanOrEqual(16);
+    expect(m.page, w + ' × ' + h + ': сторінка вища за вікно').toBeLessThanOrEqual(0);
+    expect(m.tabs, w + ' × ' + h + ': вкладок колонки немає').toBe(0);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // журнал — значок з мишею; відкритий — на місці «Операцій»
+  await page.locator('#log-badge').click();
+  const j = await page.evaluate(() => {
+    const a = document.getElementById('journal')!.getBoundingClientRect();
+    const b = document.getElementById('ops-panel')!.getBoundingClientRect();
+    return [Math.round(a.top - b.top), Math.round(a.height - b.height)];
+  });
+  expect(j, 'журнал — на місці «Операцій»').toEqual([0, 0]);
+  await page.locator('#btn-log-expand').click();
+  await expect(page.locator('#journal')).toBeHidden();
+  // старт з «Операцій»: «✦ 2» — погоня другим перехоплювачем; рядок зонда — без кнопок
+  await page.locator('#ops .op-air button', { hasText: '✦ 2' }).click();
+  await expect(page.locator('#ops .op-air button')).toHaveCount(0);
+  await expect(page.locator('#ops .op-air')).toContainText('погоня: перехоплювач 2');
+  expect(errors).toEqual([]);
+});
 
 // Т.268 (ADR-0219; зауваження власника з iPad 01.12.2026): iPad Pro 11″ в альбомі — дотик без смуги вкладок. Журнал —
 // значок із лічильником нових записів у заголовку «Геосцени» (смуги під мапою немає), тап відкриває журнал під мапою
@@ -2816,7 +2896,7 @@ test.describe('п24.3: масштаб поля пальцем — 390 × 844', (
     }
     mirror.launch(mirror.targets()[0]!.id);
     await openProbes(page); // п24.4: на дотику до 1100 px — вкладка «Мапа» смуги
-    await page.locator('#probes button.mission').first().tap();
+    await page.locator('#ops button.mission').first().tap();
     await page.locator('#btn-deploy').tap();
     await expect(page.locator('#bctx-turn')).toHaveText('хід 1 · загін');
 
@@ -3019,9 +3099,9 @@ for (const win of [
       await expectPlaced(true);
       await page.locator('#btn-tut-ok').tap();
       expect(await shown()).toBeNull();
-      for (let i = 0; i < MAX_TICKS_TO_MISSION && !(await page.locator('#probes button.mission').first().isVisible()); i++)
+      for (let i = 0; i < MAX_TICKS_TO_MISSION && !(await page.locator('#ops button.mission').first().isVisible()); i++)
         await page.locator('#btn-tick').tap();
-      await page.locator('#probes button.mission').first().tap();
+      await page.locator('#ops button.mission').first().tap();
       await page.locator('#btn-deploy').tap();
       await expect(page.locator('#bctx-turn')).toHaveText('хід 1 · загін');
       expect(await shown()).toBe('tut-select');
@@ -3078,6 +3158,12 @@ test('п24.5: картки навчання з мишею — «Кузня» і 
   await expect(card).toHaveAttribute('data-tut', 'tut-geo');
   await expect(page.locator('#tut-count')).toHaveText('Навчання · 7 з 8');
   expect(await overlaps('#tut-card', '.tut-hl')).toBe(false);
+  // п28.2: на 1024 × 768 «Операції» під мапою — картка «Зонд» у правому куті над правою колонкою: ні «Операцій», ні
+  // кнопок часу, ні «Місто · База» не накриває
+  await page.setViewportSize({ width: 1024, height: 768 });
+  for (const b of ['#btn-tick', '#btn-event', '#btn-day', '#btn-menu', '#geo-view', '.tut-hl'])
+    expect(await overlaps('#tut-card', b), '1024 × 768: ' + b).toBe(false);
+  await page.setViewportSize({ width: 1366, height: 768 });
   // вікно поверх — картку сховано, закрили — знову
   await page.locator('#btn-menu').click();
   await expect(card).toBeHidden();

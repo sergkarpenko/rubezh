@@ -214,7 +214,7 @@ describe('Т.79: витратник закінчився — окремий те
     expect(text(p)).toBe('Наступний крок: протокол завершено — замовте предмет у «Кузні»');
     produced(p, 'medkit');
     expect(text(p)).toBe('Наступний крок: витратник закінчився — поповніть запас у «Кузні»');
-    expect(nextStep(p, GEO)?.target).toEqual({ tab: null, id: 'btn-order-medkit', room: { kind: 'forge', item: 'medkit' } });
+    expect(nextStep(p, GEO)?.target).toEqual({ id: 'btn-order-medkit', room: { kind: 'forge', item: 'medkit' } });
     p.workshop.store.medkit = 1; // гель на складі — уже не «поповніть», а «видайте»
     expect(text(p)).toBe(NEXT_STEP.issue);
   });
@@ -259,7 +259,7 @@ describe('Т.80: гарматний модуль на складі — «вст�
     const p = party42();
     p.workshop.store['gun-module'] = 1;
     expect(text(p)).toBe('Наступний крок: гарматний модуль на складі — встановіть на перехоплювач');
-    expect(nextStep(p, GEO)?.target).toEqual({ tab: null, id: 'btn-gun-install' }); // п19.4: середня колонка
+    expect(nextStep(p, GEO)?.target).toEqual({ id: 'btn-gun-install' }); // п19.4: середня колонка
     p.intercept.fighters[0].status = 'ремонт';
     expect(text(p)).toBe(NEXT_STEP.time);
     p.intercept.fighters[0].status = 'на базі';
@@ -307,7 +307,7 @@ describe('Т.79: куди веде клік по рядку', () => {
         addProbe(p, 'приземлився');
         return p;
       },
-      target: (p) => ({ tab: 'base', id: 'btn-mission-' + p.geo.probes[0].id }),
+      target: (p) => ({ id: 'btn-mission-' + p.geo.probes[0].id }),
     },
     incident: {
       party: () => {
@@ -315,7 +315,7 @@ describe('Т.79: куди веде клік по рядку', () => {
         addIncident(p);
         return p;
       },
-      target: () => ({ tab: null, id: 'btn-incident-incident1' }),
+      target: () => ({ id: 'btn-incident-incident1' }),
     },
     shotDown: {
       party: () => {
@@ -323,7 +323,7 @@ describe('Т.79: куди веде клік по рядку', () => {
         addProbe(p, 'збитий');
         return p;
       },
-      target: (p) => ({ tab: 'base', id: 'btn-mission-' + p.geo.probes[0].id }),
+      target: (p) => ({ id: 'btn-mission-' + p.geo.probes[0].id }),
     },
     inAir: {
       party: () => {
@@ -331,7 +331,7 @@ describe('Т.79: куди веде клік по рядку', () => {
         addProbe(p, 'летить');
         return p;
       },
-      target: () => ({ tab: 'base', selector: '#probes button.intercept' }),
+      target: () => ({ selector: '#ops button.intercept' }),
     },
     noReady: {
       party: () => {
@@ -339,7 +339,7 @@ describe('Т.79: куди веде клік по рядку', () => {
         woundAll(p);
         return p;
       },
-      target: () => ({ tab: 'squad', id: 'btn-hire' }),
+      target: () => ({ id: 'btn-hire' }),
     },
     order: {
       party: () => {
@@ -347,7 +347,7 @@ describe('Т.79: куди веде клік по рядку', () => {
         p.research.completed.push('optics');
         return p;
       },
-      target: () => ({ tab: null, id: 'btn-order-optics', room: { kind: 'forge', item: 'optics' } }),
+      target: () => ({ id: 'btn-order-optics', room: { kind: 'forge', item: 'optics' } }),
     },
     issue: {
       party: () => {
@@ -357,7 +357,7 @@ describe('Т.79: куди веде клік по рядку', () => {
         p.workshop.equipped[a.id] = { armor: false, optics: false, medkit: false, grenade: true };
         return p;
       },
-      target: (p) => ({ tab: 'squad', id: 'btn-equip-' + p.roster.soldiers[1].id + '-grenade' }), // перший без гранати
+      target: (p) => ({ id: 'btn-equip-' + p.roster.soldiers[1].id + '-grenade' }), // перший без гранати
     },
     install: {
       party: () => {
@@ -365,7 +365,7 @@ describe('Т.79: куди веде клік по рядку', () => {
         p.workshop.store['gun-module'] = 1;
         return p;
       },
-      target: () => ({ tab: null, id: 'btn-gun-install' }),
+      target: () => ({ id: 'btn-gun-install' }),
     },
     repair: {
       party: () => {
@@ -373,17 +373,17 @@ describe('Т.79: куди веде клік по рядку', () => {
         p.intercept.fighters[0].hp = 1;
         return p;
       },
-      target: () => ({ tab: null, id: 'btn-repair' }),
+      target: () => ({ id: 'btn-repair' }),
     },
-    time: { party: () => party42(), target: () => ({ tab: null, id: 'btn-event' }) },
-    hireTech: { party: () => createParty(42), target: () => ({ tab: null, selector: '#bv-card .rc-hire button', room: { kind: 'lab' } }) },
+    time: { party: () => party42(), target: () => ({ id: 'btn-event' }) },
+    hireTech: { party: () => createParty(42), target: () => ({ selector: '#bv-card .rc-hire button', room: { kind: 'lab' } }) },
     protocol: {
       party: () => {
         const p = party42();
         p.research.active.length = 0;
         return p;
       },
-      target: () => ({ tab: null, selector: '#bv-card [id^="btn-start-"]', room: { kind: 'lab' } }),
+      target: () => ({ selector: '#bv-card [id^="btn-start-"]', room: { kind: 'lab' } }),
     },
     refill: {
       party: () => {
@@ -392,7 +392,7 @@ describe('Т.79: куди веде клік по рядку', () => {
         p.workshop.log.push({ type: 'produced', id: 'medkit' });
         return p;
       },
-      target: () => ({ tab: null, id: 'btn-order-medkit', room: { kind: 'forge', item: 'medkit' } }),
+      target: () => ({ id: 'btn-order-medkit', room: { kind: 'forge', item: 'medkit' } }),
     },
   };
   it('таблиця покриває всі ключі NEXT_STEP', () => {
@@ -418,14 +418,14 @@ describe('Т.79: куди веде клік по рядку', () => {
     addProbe(p, 'приземлився', true, 4); // рівне вікно — перший з рівних
     const step = nextStep(p, GEO)!;
     expect(step.text).toBe(NEXT_STEP.landed((4 * TICK_MINUTES) / 60));
-    expect(step.target).toEqual({ tab: 'base', id: 'btn-mission-u2' });
+    expect(step.target).toEqual({ id: 'btn-mission-u2' });
   });
   it('Т.97: збитий зонд — перший збитий серед цілей місій; невиявлений не рахується', () => {
     const p = party42();
     addProbe(p, 'летить', false);
     addProbe(p, 'збитий', false);
     addProbe(p, 'збитий');
-    expect(nextStep(p, GEO)?.target).toEqual({ tab: 'base', id: 'btn-mission-u2' });
+    expect(nextStep(p, GEO)?.target).toEqual({ id: 'btn-mission-u2' });
   });
   it('п23.8: інцидент — після місій зондів і до зонда в повітрі; найменше вікно; без боєготових — ні', () => {
     const p = party42();
@@ -434,7 +434,7 @@ describe('Т.79: куди веде клік по рядку', () => {
     addIncident(p, 4, 'east'); // рівне вікно — перший з рівних
     expect(nextStep(p, GEO)).toEqual({
       text: 'Наступний крок: інцидент у районі «Порт» — запустіть місію (вікно 2 год)',
-      target: { tab: null, id: 'btn-incident-incident2' },
+      target: { id: 'btn-incident-incident2' },
     });
     addProbe(p, 'летить');
     expect(text(p)).toBe(NEXT_STEP.incident('Порт', 2)); // раніше за «перехопіть»
@@ -482,26 +482,22 @@ describe('Т.97: renderNextStep — префікс окремим span (варі
   });
 });
 
-describe('Т.79: showStepTarget — вкладка, підсвітка, фокус', () => {
+describe('Т.79: showStepTarget — підсвітка, фокус (п28.2: без вкладок колонки)', () => {
   function setup(html: string): void {
     document.body.innerHTML = html;
   }
-  it('id: перемикає вкладку, ставить клас і фокус', () => {
+  it('id: ставить клас і фокус', () => {
     setup('<button id="x">x</button>');
-    const tabs: string[] = [];
-    const r = showStepTarget({ tab: 'base', id: 'x' }, (id) => tabs.push(id));
-    expect(tabs).toEqual(['base']);
+    const r = showStepTarget({ id: 'x' });
     expect(r?.id).toBe('x');
     expect(document.activeElement?.id).toBe('x');
     expect(r?.classList.contains('step-target')).toBe(true);
   });
-  it('селектор: перша активна кнопка, а якщо активних немає — перша; tab null — вкладку не чіпає', () => {
+  it('селектор: перша активна кнопка, а якщо активних немає — перша', () => {
     setup('<div id="u"><button class="m" id="a" disabled>a</button><button class="m" id="b">b</button></div>');
-    const tabs: string[] = [];
-    expect(showStepTarget({ tab: null, selector: '#u button.m' }, (id) => tabs.push(id))?.id).toBe('b');
-    expect(tabs).toEqual([]);
+    expect(showStepTarget({ selector: '#u button.m' })?.id).toBe('b');
     (document.getElementById('b') as HTMLButtonElement).disabled = true;
-    expect(showStepTarget({ tab: null, selector: '#u button.m' }, () => {})?.id).toBe('a');
+    expect(showStepTarget({ selector: '#u button.m' })?.id).toBe('a');
   });
   it('прокрутка до центру без прокрутки фокусом; клас знімається після анімації і з втратою фокусу', () => {
     setup('<button id="x">x</button><button id="y">y</button>');
@@ -509,12 +505,12 @@ describe('Т.79: showStepTarget — вкладка, підсвітка, фоку
     const scroll = vi.fn();
     x.scrollIntoView = scroll;
     const focus = vi.spyOn(x, 'focus');
-    showStepTarget({ tab: null, id: 'x' }, () => {});
+    showStepTarget({ id: 'x' });
     expect(scroll).toHaveBeenCalledWith({ block: 'center' });
     expect(focus).toHaveBeenCalledWith({ preventScroll: true });
     x.dispatchEvent(new Event('animationend'));
     expect(x.classList.contains('step-target')).toBe(false);
-    showStepTarget({ tab: null, id: 'x' }, () => {});
+    showStepTarget({ id: 'x' });
     expect(x.classList.contains('step-target')).toBe(true);
     document.getElementById('y')!.focus(); // фокус пішов — рамки немає
     expect(x.classList.contains('step-target')).toBe(false);
@@ -524,24 +520,16 @@ describe('Т.79: showStepTarget — вкладка, підсвітка, фоку
     const x = document.getElementById('x')!;
     const calls: string[] = [];
     x.scrollIntoView = () => calls.push('scroll');
-    showStepTarget(
-      { tab: null, id: 'x' },
-      () => {},
-      (t) => calls.push('reveal:' + t.id)
-    );
+    showStepTarget({ id: 'x' }, (t) => calls.push('reveal:' + t.id));
     expect(calls).toEqual(['reveal:x', 'scroll']);
     calls.length = 0;
-    showStepTarget(
-      { tab: null, id: 'nope' },
-      () => {},
-      (t) => calls.push('reveal:' + t.id)
-    );
+    showStepTarget({ id: 'nope' }, (t) => calls.push('reveal:' + t.id));
     expect(calls).toEqual([]);
   });
   it('кнопки немає — null, без винятку', () => {
     setup('');
-    expect(showStepTarget({ tab: 'squad', id: 'nope' }, () => {})).toBeNull();
-    expect(showStepTarget({ tab: 'squad', selector: '#nope' }, () => {})).toBeNull();
+    expect(showStepTarget({ id: 'nope' })).toBeNull();
+    expect(showStepTarget({ selector: '#nope' })).toBeNull();
   });
 });
 

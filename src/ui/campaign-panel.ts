@@ -60,7 +60,7 @@ export function goalNextText(party: Party): string {
   if (c.second) return secondNextText(party); // п27.4 (ADR-0223)
   const next = nextKeyProject(party);
   if (next === null) {
-    if (gateOpen(party)) return 'Брама Розриву відкрита — атакуйте її в «Сенсорній сітці» або тапом по порталу на геосцені.';
+    if (gateOpen(party)) return 'Брама Розриву відкрита — атакуйте її в «Операціях» або тапом по порталу на геосцені.';
     if (gateKeyDone(party) && c.status === 'триває') {
       const left = Math.max(1, Math.ceil(((c.gateReadyAt ?? 0) - party.geo.minute) / TICK_MINUTES));
       return 'Брама Розриву — нова спроба через ' + ticksText(left) + '.';
@@ -79,7 +79,7 @@ export function secondNextText(party: Party): string {
   const c = party.campaign;
   const s = c.second;
   if (!s) return '';
-  if (heartOpen(party)) return 'Серце Розриву відкрите — атакуйте його в «Сенсорній сітці».';
+  if (heartOpen(party)) return 'Серце Розриву відкрите — атакуйте його в «Операціях».';
   if (s.heartReadyAt !== undefined) {
     const left = Math.max(1, Math.ceil((s.heartReadyAt - party.geo.minute) / TICK_MINUTES));
     return 'Серце Розриву — нова спроба через ' + ticksText(left) + '.';
@@ -88,7 +88,7 @@ export function secondNextText(party: Party): string {
   if (sealsDone(c)) return 'Усі печаті закрито — Серце Розриву відкриється з плином часу.';
   const open = REGION_IDS.filter((id) => sealOpen(party, id));
   const head = 'Друга мета: закрийте Розрив у районах — печатей ' + s.sealed.length + ' з ' + REGION_IDS.length + '.';
-  if (open.length > 0) return head + ' Печать чекає в «Сенсорній сітці»: ' + open.map((id) => REGION_NAMES[id]).join(', ') + '.';
+  if (open.length > 0) return head + ' Печать чекає в «Операціях»: ' + open.map((id) => REGION_NAMES[id]).join(', ') + '.';
   return head + ' Нова спроба печаті — через добу після поразки.';
 }
 

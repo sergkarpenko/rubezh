@@ -117,7 +117,7 @@ describe('п18.5: панель «Мета кампанії»', () => {
     expect(goalLackText(p)).toBeNull();
     renderGoalPanel(p);
     expect($('campaign-goal').children).toHaveLength(4); // без рядка «Бракує»
-    expect(goalNextText(p)).toBe('Брама Розриву відкрита — атакуйте її в «Сенсорній сітці» або тапом по порталу на геосцені.');
+    expect(goalNextText(p)).toBe('Брама Розриву відкрита — атакуйте її в «Операціях» або тапом по порталу на геосцені.');
     p.campaign.gateReadyAt = p.geo.minute + GATE_RETRY_MINUTES;
     expect(goalNextText(p)).toBe('Брама Розриву — нова спроба через 48 тіків.');
     p.campaign.status = 'перемога';
@@ -193,13 +193,11 @@ describe('п27.4: друга мета — «що далі», ланцюжок, �
   it('печаті: «що далі» й ланцюжок до «Серця»', () => {
     second();
     expect(goalNextText(p)).toBe(
-      'Друга мета: закрийте Розрив у районах — печатей 0 з 4. Печать чекає в «Сенсорній сітці»: Порт, Шпилі, Промзона, Нетрі.'
+      'Друга мета: закрийте Розрив у районах — печатей 0 з 4. Печать чекає в «Операціях»: Порт, Шпилі, Промзона, Нетрі.'
     );
     completeSeal(p, 'west', 'перемога');
     completeSeal(p, 'north', 'поразка');
-    expect(goalNextText(p)).toBe(
-      'Друга мета: закрийте Розрив у районах — печатей 1 з 4. Печать чекає в «Сенсорній сітці»: Промзона, Нетрі.'
-    );
+    expect(goalNextText(p)).toBe('Друга мета: закрийте Розрив у районах — печатей 1 з 4. Печать чекає в «Операціях»: Промзона, Нетрі.');
     expect(goalChain(p).map((s) => s.text)).toEqual([
       '✓ Анатомія',
       '✓ Пеленг',
@@ -224,7 +222,7 @@ describe('п27.4: друга мета — «що далі», ланцюжок, �
     const first = p.campaign.score!;
     for (const id of ['west', 'north', 'east', 'south'] as const) completeSeal(p, id, 'перемога');
     campaignTick({ geo: p.geo, roster: p.roster, econ: p.econ }, p.campaign);
-    expect(goalNextText(p)).toBe('Серце Розриву відкрите — атакуйте його в «Сенсорній сітці».');
+    expect(goalNextText(p)).toBe('Серце Розриву відкрите — атакуйте його в «Операціях».');
     expect(goalChain(p).at(-1)).toEqual({ text: '◉ Серце', cls: 'now' });
     completeHeart(p, 'поразка');
     expect(goalNextText(p)).toBe('Серце Розриву — нова спроба через 48 тіків.');

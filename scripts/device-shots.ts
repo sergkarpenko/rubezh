@@ -204,8 +204,8 @@ for (const win of windows) {
   await snap('menu');
   await p.locator('#btn-menu-close').click();
   // перша місія сіду: тіки до кнопки місії, вікно спорядження, бій
-  await ((await p.locator('#geo-tab-map').isVisible()) ? p.locator('#geo-tab-map') : p.locator('#status-tab-base')).click();
-  const m = p.locator('#probes button.mission').first();
+  await clickIfVisible(p, '#geo-tab-map'); // п28.2: старти — панель «Операції» під мапою (на смузі — вкладка «Мапа»)
+  const m = p.locator('#ops button.mission').first();
   for (let i = 0; i < 200 && !(await m.isVisible()); i++) await p.locator('#btn-tick').click();
   if (await m.isVisible()) {
     await m.click();

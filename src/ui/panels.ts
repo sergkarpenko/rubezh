@@ -6,19 +6,9 @@
 // логіка ядра — виклики src/core, DOM — через хелпер el (src/ui/dom.ts).
 
 import { hireCutPct, sensorRadar } from '../core/base';
-import { HEART_ENEMIES, gateKeyDone, gateOpen } from '../core/assault';
-import { heartOpen, sealOpen } from '../core/second-goal';
-import {
-  SENSOR_RANGE,
-  TICK_MINUTES,
-  WORLD_W,
-  chebyshevWrap,
-  detectedProbes,
-  geoClock,
-  geoDay,
-  missionTargets,
-  type Probe,
-} from '../core/geo';
+import { gateKeyDone, gateOpen } from '../core/assault';
+import { heartOpen } from '../core/second-goal';
+import { SENSOR_RANGE, WORLD_W, detectedProbes, geoClock, geoDay, missionTargets } from '../core/geo';
 import {
   FIGHTER_MAX_HP,
   FIGHTER_REPAIR_COST,
@@ -29,7 +19,6 @@ import {
   hangarPos,
   fighterInBattle,
   interceptRound,
-  startIntercept,
   repairRisksBankruptcy,
   startRepair,
   type Fighter,
@@ -37,9 +26,12 @@ import {
 } from '../core/intercept';
 import { REGION_IDS, REGION_NAMES, totalTrust, type RegionId } from '../core/regions';
 import { drawRegionsLayer, renderRegions } from './regions-panel';
-import { drawIncidentsLayer, renderIncidents } from './incidents-panel';
+import { drawIncidentsLayer } from './incidents-panel';
+import { canIntercept, renderOperations, secondTargets } from './operations-panel';
+// п28.2: умови перехоплення й цілей — у модулі панелі «Операції»; тут — для чинних імпортів
+export { fighterReady, nearestReady, secondTargets } from './operations-panel';
 import { dailyAllowance, hirePrice, missionBonus } from '../core/economy';
-import { radarRange, squadSize } from '../core/research';
+import { radarRange } from '../core/research';
 import type { Vec2 } from '../core/combat';
 // П11.6 (ADR-0058): екіпірування в картці солдата ростеру — броня/оптика
 // (постійні), аптечка/граната (витратні); дії — лише на геосцені.
@@ -52,7 +44,7 @@ import {
   type SoldierEquipment,
   type SoldierItemId,
 } from '../core/workshop';
-import { missionRisksBankruptcy, readySoldiers } from '../core/squad';
+import { readySoldiers } from '../core/squad';
 import type { Party } from '../core/save';
 import { gunModuleEffect, itemEffect } from './effects';
 import {
@@ -75,7 +67,7 @@ import { careerPathHtml, chevronHtml, roleLabel } from './roles';
 import { GCELL } from './grid';
 import { geoEventText, type LogCat } from './journal';
 import { renderEndScreens, renderGoalPanel, renderThreatChip } from './campaign-panel';
-import { hoursText, probeNo, ticksText } from './text';
+import { probeNo, ticksText } from './text';
 import type { AmbientGeoScene } from './ambient';
 
 // п20.5: ширина іконки зброї в ростері, CSS px (42 × 14)
@@ -98,12 +90,6 @@ export const EQUIP_ITEMS: [SoldierItemId, keyof SoldierEquipment, string][] = [
   ['grenade', 'grenade', 'граната'],
   ['breach-charge', 'charge', 'заряд'], // п18.5 (ADR-0157): «Пробивний заряд» (до п18.5 панель його не видавала)
 ];
-
-// п27.4 (ADR-0223): цілі другої мети на зараз — «Серце», коли відкрите, інакше печаті доступних районів.
-export function secondTargets(party: Party): (RegionId | 'серце')[] {
-  if (heartOpen(party)) return ['серце'];
-  return REGION_IDS.filter((id) => sealOpen(party, id));
-}
 
 // п18.5 (ADR-0157): клітинка Брами Розриву на геосцені — праворуч від вузла (горизонталь замкнена).
 export function gateCell(party: Pick<Party, 'geo'>): Vec2 {
@@ -132,7 +118,7 @@ export function readyToIssue(party: Party): number {
 // Т.80 (кандидат 45): гарматний модуль можна встановити просто зараз — є на складі,
 // ще не встановлено, перехоплювач у вузлі «Рубіж» (ті самі умови, що в ядрі
 // installGunModule і в активній кнопці «Встановити модуль»). Спільна умова
-// сигналу вкладки «Вузол» (nodeActions) і поради «Наступний крок».
+// сигналу вкладки «Мапа» смуги на дотику (nodeActions; до п28.2 — «Вузол») і поради «Наступний крок».
 // п19.4: перехоплювачів кілька — перший без модуля на базі (його кнопку «Встановити» показує порада).
 export function gunModuleFighter(party: Party): Fighter | null {
   if (party.workshop.store['gun-module'] <= 0) return null;
@@ -146,32 +132,6 @@ export function gunModuleReady(party: Party): boolean {
 // «Наступний крок», тести), в інших — «-<id>».
 export function fighterBtnId(base: string, f: Pick<Fighter, 'id'>): string {
   return f.id === 1 ? base : base + '-' + f.id;
-}
-
-// п19.4: боєготовий перехоплювач — на базі з повним HP.
-export function fighterReady(f: Fighter): boolean {
-  return f.status === 'на базі' && f.hp === FIGHTER_MAX_HP;
-}
-
-// п19.4 (кнопка «Перехопити» в «Сенсорній сітці»): найближчий до зонда боєготовий перехоплювач
-// (відстань від ангара за Чебишевим з замиканням по X; рівні — менший id); немає — null.
-export function nearestReady(party: Party, u: Probe): Fighter | null {
-  let best: Fighter | null = null;
-  let bestD = Infinity;
-  for (const f of party.intercept.fighters) {
-    if (!fighterReady(f)) continue;
-    const d = chebyshevWrap(hangarPos(f.region, party.geo), u.pos);
-    if (d < bestD) {
-      best = f;
-      bestD = d;
-    }
-  }
-  return best;
-}
-
-// п19.4: перехоплювач, що веде погоню чи бій за зондом (на один зонд — один, ADR-0161).
-function chaserOf(party: Party, probeId: string): Fighter | null {
-  return party.intercept.fighters.find((f) => (f.status === 'погоня' || f.status === 'бій') && f.targetId === probeId) ?? null;
 }
 
 // п19.4: перехоплювач для контекст-стрічки — той, що в бою, інакше перший у погоні.
@@ -212,22 +172,14 @@ export interface GeoAmbient {
 
 export interface Panels {
   renderGeo(): void;
-  renderProbes(): void;
+  renderOperations(): void; // п28.2: панель «Операції» під мапою — усі старти (src/ui/operations-panel.ts)
   renderFighter(): void;
   renderFinances(): void;
   renderRoster(): void;
   renderInterceptCtx(): void;
   renderRegions(): void; // п19.4: панель «Регіони» середньої колонки
-  renderIncidents(): void; // п23.6: панель «Інциденти» середньої колонки
   renderCampaign(): void; // П8.3: чипи кампанії + екран перемоги; п18.5 — загроза, мета, поразка
-  nodeActions(): number; // Т.7: дії, що чекають гравця на вкладці «Вузол» (сигнал вкладки)
-}
-
-// П7.4 (ADR-0032): «Перехопити» — лише для зонда в повітрі, коли перехоплювач
-// на базі. Спільна умова кнопки (renderProbes) і сигналу вкладки (nodeActions, Т.7).
-// п19.4: хоч один перехоплювач на базі, і зонд ще ніхто не переслідує.
-function canIntercept(party: Party, u: Probe): boolean {
-  return u.status === 'летить' && chaserOf(party, u.id) === null && party.intercept.fighters.some((f) => f.status === 'на базі');
+  nodeActions(): number; // Т.7: дії, що чекають гравця в «Операціях» (сигнал вкладки «Мапа» смуги на дотику)
 }
 
 export function createPanels(deps: PanelsDeps): Panels {
@@ -326,8 +278,8 @@ export function createPanels(deps: PanelsDeps): Panels {
     (el('btn-event') as HTMLButtonElement).disabled = busy || deps.isGameOver(); // Т.43
   }
 
-  // Т.7: дії гравця на вкладці «Вузол» — ті самі умови, що показують кнопки
-  // «Перехопити» / «Запустити місію» (renderProbes) і дистанції повітряного бою
+  // Т.7: дії гравця, що чекають у панелі «Операції» (п28.2; до п28.2 — вкладка «Вузол»), — ті самі умови, що показують
+  // кнопки «Перехопити» / «Запустити місію» (renderOperations) і дистанції повітряного бою
   // (renderFighter). У тактичному бою і після банкрутства дій нема.
   function nodeActions(): number {
     if (deps.inBattle() || deps.isGameOver()) return 0;
@@ -342,141 +294,6 @@ export function createPanels(deps: PanelsDeps): Panels {
       if (targets.has(u.id)) n++;
     }
     return n;
-  }
-
-  // п18.4 (рішення власника «А. Мінімум»): рядок фіналу в панелі зондів — кнопка
-  // «▶ Атакувати Браму Розриву» (боєготових немає — вимкнена з причиною, як «Запустити місію»).
-  function gateRow(party: Party): HTMLElement {
-    const div = document.createElement('div');
-    div.className = 'probe';
-    div.innerHTML = '<b>Брама Розриву</b> · відкрита<br><span class="meta">фінальна місія · 6 ворогів</span>';
-    const btn = document.createElement('button');
-    btn.className = 'mission';
-    btn.id = 'btn-gate';
-    btn.textContent = '▶ Атакувати Браму Розриву';
-    const ready = readySoldiers(party.roster).length;
-    btn.disabled = deps.inBattle() || deps.isGameOver() || ready === 0;
-    if (ready === 0) btn.title = 'Немає боєготових оперативників — чекайте одужання або вербуйте';
-    btn.onclick = () => deps.launchGate();
-    div.appendChild(btn);
-    setWhy(btn, btn.disabled && btn.title !== '' ? btn.title : null);
-    return div;
-  }
-
-  // п27.4 (ADR-0223): рядки другої мети в панелі зондів — печаті відкритих районів і «Серце Розриву»,
-  // кнопки — як «▶ Атакувати Браму Розриву» (боєготових немає — вимкнені з причиною).
-  function secondRow(party: Party, target: RegionId | 'серце'): HTMLElement {
-    const div = document.createElement('div');
-    div.className = 'probe';
-    const heart = target === 'серце';
-    div.innerHTML = heart
-      ? '<b>Серце Розриву</b> · відкрите<br><span class="meta">фінал другої мети · ' + HEART_ENEMIES + ' ворогів</span>'
-      : '<b>Печать Розриву</b> · ' + REGION_NAMES[target] + '<br><span class="meta">друга мета · знищіть якір</span>';
-    const btn = document.createElement('button');
-    btn.className = 'mission';
-    btn.id = heart ? 'btn-heart' : 'btn-seal-' + target;
-    btn.textContent = heart ? '▶ Атакувати Серце Розриву' : '▶ Закрити печать: ' + REGION_NAMES[target];
-    const ready = readySoldiers(party.roster).length;
-    btn.disabled = deps.inBattle() || deps.isGameOver() || ready === 0;
-    if (ready === 0) btn.title = 'Немає боєготових оперативників — чекайте одужання або вербуйте';
-    btn.onclick = () => (heart ? deps.launchHeart() : deps.launchSeal(target));
-    div.appendChild(btn);
-    setWhy(btn, btn.disabled && btn.title !== '' ? btn.title : null);
-    return div;
-  }
-
-  function renderProbes(): void {
-    const party = deps.getParty();
-    const box = el('probes');
-    box.innerHTML = '';
-    const detected = detectedProbes(party.geo);
-    const targets = new Set(missionTargets(party.geo).map((u) => u.id));
-    if (gateOpen(party)) box.appendChild(gateRow(party)); // п18.4: фінал — над зондами
-    for (const t of secondTargets(party)) box.appendChild(secondRow(party, t)); // п27.4: друга мета — над зондами
-    if (detected.length === 0) {
-      if (box.childElementCount === 0) box.innerHTML = '<div class="meta">Нічого не виявлено — рухайте час.</div>';
-      return;
-    }
-    for (const u of detected) {
-      const div = document.createElement('div');
-      div.className = 'probe';
-      const info = u.status === 'приземлився' ? 'вікно ' + hoursText((u.landedTicksLeft * TICK_MINUTES) / 60) : 'у повітрі';
-      div.innerHTML =
-        '<b>' + u.kind + '</b> · ' + u.status + '<br><span class="meta">(' + u.pos.x + ',' + u.pos.y + ') · ' + info + '</span>';
-      // П7.4 (ADR-0032): «Перехопити» — лише для виявленого НЛО в повітрі; під час ремонту
-      // або погоні запуск заблокований (пошкоджений винищувач не стартує)
-      if (canIntercept(party, u)) {
-        const ib = document.createElement('button');
-        ib.className = 'intercept';
-        ib.textContent = '✦ Перехопити';
-        // п19.4: піднімається найближчий боєготовий; з двома і більше — номер і ангар у підказці
-        const pick = nearestReady(party, u);
-        const many = party.intercept.fighters.length > 1;
-        ib.disabled = deps.inBattle() || deps.isGameOver() || pick === null;
-        ib.title =
-          pick === null
-            ? 'Перехоплювач пошкоджений — спочатку ремонт'
-            : many
-              ? 'Підняти перехоплювач ' + pick.id + ' з ангара «' + REGION_NAMES[pick.region] + '» на перехоплення'
-              : 'Підняти перехоплювач на перехоплення';
-        ib.onclick = () => {
-          if (deps.inBattle() || pick === null) return;
-          try {
-            startIntercept(party.intercept, party.geo, u.id, many ? pick.id : undefined);
-          } catch (e) {
-            deps.journal('✗ ' + (e as Error).message, 'lose');
-          }
-          deps.renderAll();
-        };
-        div.appendChild(ib);
-        setWhy(ib, pick === null ? ib.title : null); // Т.43
-      }
-      if (targets.has(u.id)) {
-        const btn = document.createElement('button');
-        btn.className = 'mission';
-        btn.id = 'btn-mission-' + u.id; // Т.97: ціль рядка «Наступний крок» — кнопка цього зонда
-        btn.textContent = '▶ Запустити місію';
-        // П4.5 (ADR-0021): поранені в лікарні не боєготові — місію запускати ніким
-        const ready = readySoldiers(party.roster).length;
-        btn.disabled = deps.inBattle() || deps.isGameOver() || ready === 0;
-        if (deps.isGameOver()) btn.title = 'Партію програно — банкрутство';
-        else if (ready === 0)
-          btn.title =
-            party.roster.soldiers.length === 0
-              ? 'Ростер порожній — вербування оперативника за кредити'
-              : 'Усі оперативники поранені — чекайте одужання або вербуйте';
-        btn.onclick = () => deps.launchMission(u.id);
-        div.appendChild(btn);
-        setWhy(btn, btn.disabled && btn.title !== '' ? btn.title : null); // Т.43
-        // Т.24 (рішення власника за Т.20): у бій іде останній боєготовий загін, а на
-        // вербування не вистачає — рядок-попередження; запуск лишається в один клік.
-        // Умова — та сама, що в боті партії (missionRisksBankruptcy, ADR-0089);
-        // розмір загону — як у запуску бою (squadSize, п22.4: 3–5 за протоколами).
-        const preset = party.campaign.preset;
-        if (
-          !btn.disabled &&
-          missionRisksBankruptcy(
-            party.econ,
-            party.roster,
-            squadSize(party.research),
-            preset,
-            party.campaign.regions,
-            hireCutPct(party.base)
-          )
-        ) {
-          const warn = document.createElement('div');
-          warn.className = 'mission-warn';
-          warn.textContent =
-            '⚠ Останній загін, а на вербування бракує (' +
-            party.econ.money +
-            ' з ' +
-            hirePrice(preset, party.campaign.regions, hireCutPct(party.base)) +
-            '): загине — банкрутство.';
-          div.appendChild(warn);
-        }
-      }
-      box.appendChild(div);
-    }
   }
 
   // П4.5 (ADR-0021): панель фінансів — баланс, кнопка найму, надходження в журнал.
@@ -530,7 +347,7 @@ export function createPanels(deps: PanelsDeps): Panels {
   // П7.4 (ADR-0032): панель винищувача — статус/HP; кнопки дій залежно від стану: «Ремонт (50)»
   // (пошкоджений на базі), дистанції бою (стан «бій» — рішення гравця кожен раунд).
   // п19.4 (ADR-0159 п. 15; рішення власника Т.207): панель «Перехоплювачі» середньої колонки —
-  // картка на кожен перехоплювач: ангар, стан, «Погоня» на виявлені зонди, дистанції бою, ремонт,
+  // картка на кожен перехоплювач: ангар, стан, дистанції бою, ремонт (п28.2: погоня обраним — у «Операціях»),
   // модуль і «Призначити» (лише на базі). Рядок останнього переривання — над картками, як і досі.
   function renderFighter(): void {
     const party = deps.getParty();
@@ -612,7 +429,6 @@ export function createPanels(deps: PanelsDeps): Panels {
       '</span>';
     card.appendChild(head);
     if (f.status === 'бій') renderRanges(party, card);
-    if (fighterReady(f)) renderChase(party, f, card);
     if (f.status === 'на базі' && f.hp < FIGHTER_MAX_HP) renderRepair(party, f, card);
     renderGunModule(party, f, card);
     if (f.status === 'на базі') renderAssign(party, f, card);
@@ -660,37 +476,6 @@ export function createPanels(deps: PanelsDeps): Panels {
       row.appendChild(b);
     }
     box.appendChild(row);
-  }
-
-  // п19.4: «Погоня» — боєготовий перехоплювач на виявлений зонд у повітрі, який ще ніхто не переслідує.
-  function renderChase(party: Party, f: Fighter, box: HTMLElement): void {
-    const many = party.intercept.fighters.length > 1;
-    for (const u of detectedProbes(party.geo)) {
-      if (u.status !== 'летить' || chaserOf(party, u.id) !== null) continue;
-      const b = document.createElement('button');
-      b.className = 'chase';
-      b.id = 'btn-chase-' + f.id + '-' + u.id;
-      b.textContent = '✦ Погоня: ' + u.kind + ' ' + probeNo(u.id);
-      b.disabled = deps.inBattle() || deps.isGameOver();
-      b.title =
-        'Підняти перехоплювач' +
-        (many ? ' ' + f.id : '') +
-        ' з ангара «' +
-        REGION_NAMES[f.region] +
-        '» — до зонда ' +
-        chebyshevWrap(hangarPos(f.region, party.geo), u.pos) +
-        ' кл.';
-      b.onclick = () => {
-        if (deps.inBattle()) return;
-        try {
-          startIntercept(party.intercept, party.geo, u.id, many ? f.id : undefined);
-        } catch (e) {
-          deps.journal('✗ ' + (e as Error).message, 'lose');
-        }
-        deps.renderAll();
-      };
-      box.appendChild(b);
-    }
   }
 
   function renderRepair(party: Party, f: Fighter, box: HTMLElement): void {
@@ -924,13 +709,12 @@ export function createPanels(deps: PanelsDeps): Panels {
 
   return {
     renderGeo,
-    renderProbes,
+    renderOperations: () => renderOperations(deps.getParty(), deps),
     renderFighter,
     renderFinances,
     renderRoster,
     renderInterceptCtx,
     renderRegions: () => renderRegions(deps.getParty()),
-    renderIncidents: () => renderIncidents(deps.getParty(), deps),
     renderCampaign,
     nodeActions,
   };

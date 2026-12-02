@@ -139,7 +139,7 @@ describe('п24.5: createTutorial — черга, кнопки, тумблер, �
   beforeEach(() => {
     document.body.innerHTML =
       '<div id="bsquad"></div><canvas id="battle"></canvas><button id="btn-ow"></button><button id="btn-evac"></button>' +
-      '<section class="panel"><h2>Сенсорна сітка</h2><div id="probes"></div></section>' +
+      '<section class="panel" id="ops-panel"><h2>Операції</h2><div id="ops"></div></section>' +
       '<section class="panel"><div id="workshop"></div></section>' +
       '<div class="hidden" id="tut-card" role="status" aria-live="polite"></div>';
     hints = defaultHints();
@@ -186,7 +186,7 @@ describe('п24.5: createTutorial — черга, кнопки, тумблер, �
     u.observe(facts({ probeDetected: true }));
     expect(card()).toBe('tut-geo');
     expect(document.getElementById('tut-count')!.textContent).toBe('Навчання · 7 з 8');
-    expect(document.querySelector('section.tut-hl')!.querySelector('#probes')).not.toBeNull(); // панель цілком
+    expect(document.querySelector('section.tut-hl')!.id).toBe('ops-panel'); // п28.2: панель «Операції» цілком
     click('btn-tut-ok');
     u.observe(battle({ selected: { ap: 10, overwatch: false } }));
     expect(card()).toBe('tut-move');

@@ -1,21 +1,13 @@
 // @vitest-environment jsdom
-// п23.6 (ADR-0197): панель «Інциденти» середньої колонки і шар інцидентів на мапі геосцени —
-// рішення власника «Панель у середній колонці» (без інцидентів схована) і «Кандидати ADR-0192»
+// п23.6 (ADR-0197): шар інцидентів на мапі геосцени — рішення власника «Кандидати ADR-0192» (п28.2: рядки інцидентів —
+// у панелі «Операції», тести — src/ui/operations-panel.test.ts)
 // (ромб-сигнал з дугою залишку вікна; рамка сенсора ангара з перехоплювачем).
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { INCIDENT_WINDOW_MINUTES, type Incident } from '../core/incidents';
 import { SENSOR_RANGE } from '../core/geo';
 import { createParty, type Party } from '../core/save';
 import { INCIDENT_COLORS, SENSOR_FRAME, drawIncidentSprite, drawSensorFrame } from '../render';
-import {
-  INCIDENT_TITLE,
-  drawIncidentsLayer,
-  incidentBlockReason,
-  incidentBtnId,
-  incidentHoursLeft,
-  incidentShare,
-  renderIncidents,
-} from './incidents-panel';
+import { INCIDENT_TITLE, drawIncidentsLayer, incidentHoursLeft, incidentShare } from './incidents-panel';
 
 const ops: string[] = [];
 const recCtx = new Proxy(
@@ -55,81 +47,10 @@ function withIncidents(list: Incident[]): Party {
 }
 
 beforeEach(() => {
-  document.body.innerHTML = '<section id="incidents-panel" class="panel hidden"><h2>Інциденти</h2><div id="incidents"></div></section>';
   ops.length = 0;
 });
 
-describe('п23.6: панель «Інциденти»', () => {
-  const deps = (over: Partial<{ inBattle: boolean; gameOver: boolean }> = {}) => ({
-    inBattle: () => over.inBattle ?? false,
-    isGameOver: () => over.gameOver ?? false,
-    launchIncident: vi.fn(),
-  });
-
-  it('без інцидентів панель схована і порожня', () => {
-    const party = withIncidents([]);
-    document.getElementById('incidents-panel')!.classList.remove('hidden');
-    renderIncidents(party, deps());
-    expect(document.getElementById('incidents-panel')!.classList.contains('hidden')).toBe(true);
-    expect(document.getElementById('incidents')!.childElementCount).toBe(0);
-  });
-
-  it('картка: тип, район, вікно, премія за пресетом і кнопка запуску з id інциденту', () => {
-    const party = withIncidents([incident(), incident({ id: 'incident2', type: 'якір', region: 'south', expiresAt: 1440 + 270 })]);
-    const d = deps();
-    renderIncidents(party, d);
-    expect(document.getElementById('incidents-panel')!.classList.contains('hidden')).toBe(false);
-    const rows = [...document.querySelectorAll('#incidents .incident')];
-    expect(rows.map((r) => r.textContent)).toEqual([
-      'Порятунок цивільних · «Порт»вікно 12 год · премія 140▶ Запустити місію',
-      'Якір Розриву · «Нетрі»вікно 4,5 год · премія 140▶ Запустити місію', // п24.4 (231 (в)): десяткова кома
-    ]);
-    expect(rows[0].classList.contains('rescue')).toBe(true);
-    expect(rows[1].classList.contains('anchor')).toBe(true);
-    const b = document.getElementById('btn-incident-incident2') as HTMLButtonElement;
-    expect(b.disabled).toBe(false);
-    b.click();
-    expect(d.launchIncident).toHaveBeenCalledWith('incident2');
-  });
-
-  it('премія — за пресетом («легкий» 168, «складний» 126)', () => {
-    for (const [preset, bonus] of [
-      ['легкий', 168],
-      ['складний', 126],
-    ] as const) {
-      const party = withIncidents([incident()]);
-      party.campaign.preset = preset;
-      renderIncidents(party, deps());
-      expect(document.querySelector('#incidents .meta')!.textContent).toBe('вікно 12 год · премія ' + bonus);
-    }
-  });
-
-  it('кнопка вимкнена в бою, після поразки і без боєготових — з причиною', () => {
-    const party = withIncidents([incident()]);
-    renderIncidents(party, deps({ inBattle: true }));
-    expect((document.getElementById(incidentBtnId(incident())) as HTMLButtonElement).disabled).toBe(true);
-    renderIncidents(party, deps({ gameOver: true }));
-    expect((document.getElementById('btn-incident-incident1') as HTMLButtonElement).title).toBe('Партію програно');
-    for (const s of party.roster.soldiers) party.roster.hospital[s.id] = 10;
-    expect(incidentBlockReason(party, false)).toBe('Усі оперативники поранені — чекайте одужання або вербуйте');
-    renderIncidents(party, deps());
-    const b = document.getElementById('btn-incident-incident1') as HTMLButtonElement;
-    expect(b.disabled).toBe(true);
-    expect(b.title).toBe('Усі оперативники поранені — чекайте одужання або вербуйте');
-    party.roster.soldiers = [];
-    expect(incidentBlockReason(party, false)).toBe('Ростер порожній — вербування оперативника за кредити');
-  });
-
-  it('останній загін без кредитів на вербування — попередження, як у місії зонда', () => {
-    const party = withIncidents([incident()]);
-    party.roster.soldiers = party.roster.soldiers.slice(0, 1);
-    party.econ.money = 10;
-    renderIncidents(party, deps());
-    expect(document.querySelector('#incidents .mission-warn')!.textContent).toBe(
-      '⚠ Останній загін, а на вербування бракує (10 з 80): загине — банкрутство.'
-    );
-  });
-
+describe('п23.6: назви інцидентів (рядки — у панелі «Операції», src/ui/operations-panel.test.ts)', () => {
   it('назви типів', () => {
     expect(INCIDENT_TITLE).toEqual({ порятунок: 'Порятунок цивільних', якір: 'Якір Розриву' });
   });
