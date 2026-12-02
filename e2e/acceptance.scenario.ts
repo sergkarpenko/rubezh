@@ -2380,7 +2380,7 @@ const GEO_TAB_PANELS: Readonly<Record<string, readonly string[]>> = {
   map: ['Геосцена', 'Операції', 'Перехоплювачі', 'Мета кампанії', 'Райони'], // п28.2: «Операції» — одразу під мапою
   squad: ['Фінанси', 'Ростер загону'],
   base: ['База'], // п25.3 (ADR-0209): картина бази; п25.4 (ADR-0210) — «Дослідження» і «Кузня» стали картками на ній
-  log: ['Журнал'],
+  // п28.3 (ADR-0230): вкладки «Журнал» немає — журнал значком у шапці (expectGeoTabs нижче)
 };
 async function expectGeoTabs(page: Page, label: string, tabbed: boolean): Promise<void> {
   const nav = page.locator('#geo-tabs');
@@ -2423,6 +2423,8 @@ async function expectGeoTabs(page: Page, label: string, tabbed: boolean): Promis
       };
     });
     expect(st.titles, `${label}: панелі вкладки «${tab}» (згори вниз)`).toEqual(want);
+    // п28.3 (рішення власника «А. У шапці»: «видно на всіх вкладках»; аудит PR #604)
+    await expect(page.locator('#log-badge'), `${label}, «${tab}»: значок журналу`).toBeVisible();
     expect(st.small, `${label}: кнопки смуги менші за 44 × 44`).toEqual([]);
     expect(st.barBottom, `${label}: смуга внизу вікна`).toBeCloseTo(st.vh, 0);
     expect(st.hscroll, `${label}, «${tab}»: прокрутка вбік`).toBe(false);
@@ -2433,8 +2435,40 @@ async function expectGeoTabs(page: Page, label: string, tabbed: boolean): Promis
       expect(st.geo.bottom, `${label}: мапа під смугою вкладок`).toBeLessThanOrEqual(st.barTop);
     }
   }
-  // «Наступний крок» (зонд приземлився) з вкладки «Журнал» — «Мапа» і кнопка місії між шапкою і смугою
+  // п28.3 (ADR-0228 EARS 2, 5; рішення власника Т.282 «А. У шапці»): три вкладки; значок журналу — у шапці праворуч від
+  // «Наступного кроку» (44 px, у межах шапки); тап — журнал замість панелей вкладки під шапкою, над смугою
+  expect(await nav.locator('button').count(), `${label}: вкладки «Мапа · Загін · Вузол»`).toBe(3);
+  const badge = page.locator('#log-badge');
+  await expect(badge, `${label}: значок журналу`).toBeVisible();
+  const b = await page.evaluate(() => {
+    const r = document.getElementById('log-badge')!.getBoundingClientRect();
+    const s = document.getElementById('next-step')!.getBoundingClientRect();
+    const head = document.getElementById('topbar')!.getBoundingClientRect();
+    return { w: r.width, h: r.height, top: r.top, bottom: r.bottom, right: r.right, stepRight: s.right, headBottom: head.bottom };
+  });
+  expect(Math.min(b.w, b.h), `${label}: значок — ціль 44 px`).toBeGreaterThanOrEqual(44);
+  expect(b.bottom, `${label}: значок у шапці`).toBeLessThanOrEqual(b.headBottom);
+  expect(b.right, `${label}: значок праворуч від «Наступного кроку»`).toBeGreaterThan(b.stepRight);
+  await badge.tap();
+  const j = await page.evaluate(() => {
+    const vis = (e: Element): boolean => (e as HTMLElement).checkVisibility({ checkVisibilityCSS: true });
+    const r = document.getElementById('journal')!.getBoundingClientRect();
+    return {
+      panels: [...document.querySelectorAll('#layout section.panel')].filter(vis).map((p) => p.id),
+      top: r.top,
+      head: document.getElementById('topbar')!.getBoundingClientRect().bottom,
+      x: document.getElementById('btn-log-expand')!.textContent,
+    };
+  });
+  expect(j.panels, `${label}: розгорнутий журнал — замість панелей вкладки`).toEqual(['journal']);
+  expect(j.top, `${label}: журнал під шапкою`).toBeGreaterThanOrEqual(j.head);
+  expect(j.x, `${label}: «✕» журналу`).toBe('✕');
+  await page.locator('#btn-log-expand').tap();
+  await expect(page.locator('#journal'), `${label}: «✕» — назад до вкладки`).toBeHidden();
+  await badge.tap(); // «Наступний крок» з розгорнутого журналу — журнал згорнуто
+  // «Наступний крок» (зонд приземлився) з вкладки «Вузол» і розгорнутого журналу — «Мапа» і кнопка місії між шапкою і смугою
   await page.locator('#next-step').tap();
+  await expect(page.locator('#journal'), `${label}: «Наступний крок» згортає журнал`).toBeHidden();
   await expect(page.locator('#geo-tab-map'), `${label}: «Наступний крок» відкриває «Мапу»`).toHaveClass(/active/);
   const m = await page.evaluate(() => {
     const r = document.activeElement!.getBoundingClientRect();
@@ -2791,6 +2825,28 @@ test.describe('Т.268: iPad в альбомі пальцем — значок ж
     await expect(page.locator('#journal')).toBeHidden();
     await page.locator('#btn-day').tap();
     await expect(page.locator('#log-badge-count'), 'нові записи — на значку').toBeVisible();
+    // п28.3 (кандидат 268 (г)): мірило п28.2 «без порожніх місць» і пальцем — заголовок Т.268 (log-head), «Операції» під
+    // мапою впритул, колонки заповнені більш як наполовину, сторінка не вища за вікно
+    await expect(page.locator('body')).toHaveClass(/log-head/);
+    const m = await page.evaluate(() => {
+      const fill = (el: Element): number => {
+        const r = el.getBoundingClientRect();
+        const kids = [...el.children].filter((c) => (c as HTMLElement).offsetParent !== null);
+        return (Math.max(...kids.map((c) => c.getBoundingClientRect().bottom)) - r.top) / r.height;
+      };
+      const ops = document.getElementById('ops-panel')!.getBoundingClientRect();
+      const geo = document.getElementById('geo-panel')!.getBoundingClientRect();
+      return {
+        status: fill(document.getElementById('status')!),
+        mid: fill(document.getElementById('mid')!),
+        gap: ops.top - geo.bottom,
+        page: document.documentElement.scrollHeight - innerHeight,
+      };
+    });
+    expect(m.status, 'права колонка порожня більш як наполовину').toBeGreaterThanOrEqual(0.5);
+    expect(m.mid, 'середня колонка порожня більш як наполовину').toBeGreaterThanOrEqual(0.5);
+    expect(m.gap, '«Операції» — під мапою').toBeLessThanOrEqual(16);
+    expect(m.page, 'сторінка вища за вікно').toBeLessThanOrEqual(0);
     expect(errors).toEqual([]);
   });
 });
@@ -2820,11 +2876,12 @@ test.describe('Т.268: iPad mini в альбомі — висота розгор
   });
 });
 
-// Т.268 (248 (а), 254 (в)): телефон в альбомі — лічильник нових записів на вкладці «Журнал» гасне на ній; картка
-// «Лабораторії» на весь екран; «Налаштування» вищі за вікно відкриваються з верху
-test.describe('Т.268: телефон 844 × 390 — вкладка «Журнал», картка на весь екран, «Налаштування»', () => {
+// Т.268 (248 (а), 254 (в)): телефон в альбомі — лічильник нових записів журналу гасне, коли журнал відкрито (п28.3 —
+// значок у шапці; до п28.3 — вкладка «Журнал»); картка «Лабораторії» на весь екран; «Налаштування» вищі за вікно
+// відкриваються з верху
+test.describe('Т.268: телефон 844 × 390 — значок журналу, картка на весь екран, «Налаштування»', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 844, height: 390 } });
-  test('Т.268: лічильник «Журналу», картка «Лабораторії», верх «Налаштувань» — 844 × 390', async ({ page }) => {
+  test('Т.268: лічильник журналу, картка «Лабораторії», верх «Налаштувань» — 844 × 390', async ({ page }) => {
     const errors = watchErrors(page);
     await page.addInitScript(() => localStorage.setItem('rubezh.settings.tutorial', 'off'));
     await page.goto('./');
@@ -2833,10 +2890,11 @@ test.describe('Т.268: телефон 844 × 390 — вкладка «Журна
     await page.locator('#btn-start-new').tap();
     await page.locator('#btn-new-game-start').tap();
     await page.locator('#geo-tab-map').tap();
-    await expect(page.locator('#geo-tab-log .tab-badge'), 'лічильник нових записів на вкладці').toHaveText('1');
-    await page.locator('#geo-tab-log').tap();
-    await expect(page.locator('#geo-tab-log .tab-badge'), 'вкладку відкрито — записи прочитані').toHaveCount(0);
-    await page.locator('#geo-tab-base').tap();
+    await expect(page.locator('#log-badge-count'), 'лічильник нових записів на значку').toHaveText('1');
+    await page.locator('#log-badge').tap();
+    await expect(page.locator('#log-badge-count'), 'журнал відкрито — записи прочитані').toBeHidden();
+    await page.locator('#geo-tab-base').tap(); // вкладка згортає журнал
+    await expect(page.locator('#journal')).toBeHidden();
     await page.locator('#bv-place-0').tap();
     await expect(page.locator('#bv-card')).toHaveAttribute('data-room', 'lab');
     const card = await page.evaluate(() => {

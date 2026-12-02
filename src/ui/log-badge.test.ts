@@ -2,11 +2,10 @@
 // Т.268 (ADR-0219; рішення власника «Т.268 — iPad, значок на дотику», «Під мапою + лічильник»): журнал значком із
 // лічильником нових записів на дотику без смуги вкладок (iPad в альбомі). Розмітка — з реального index.html; CSS jsdom
 // не розкладає, тож правила звіряються текстом. п28.2 (ADR-0228 п. 8): значок — за будь-якого вказівника, поза смугою
-// вкладок і поза боєм; смуга вкладок — змінна тесту.
+// вкладок і поза боєм; смуга вкладок — змінна тесту. п28.3 (ADR-0230): і на смузі вкладок — значок у шапці.
 import { beforeEach, describe, expect, it } from 'vitest';
 import htmlRaw from '../../index.html?raw';
 import { badgeText, createLogBadge, type LogBadgeDeps } from './log-badge';
-import type { GeoTabId } from './geo-tabs';
 
 const BODY = htmlRaw.match(/<body[^>]*>([\s\S]*)<\/body>/)![1];
 const CSS = htmlRaw.match(/<style>([\s\S]*?)<\/style>/)![1];
@@ -14,17 +13,13 @@ const $ = (id: string): HTMLElement => document.getElementById(id) as HTMLElemen
 
 // журнал-заглушка: unread і markRead, вкладки — змінні тесту
 function setup(over: Partial<LogBadgeDeps> = {}, tabbed = false) {
-  const st = { unread: 0, tabbed, tab: 'map' as GeoTabId, tabCount: -1, coarse: true };
+  const st = { unread: 0, tabbed, coarse: true };
   const deps: LogBadgeDeps = {
     unread: () => st.unread,
     markRead: () => {
       st.unread = 0;
     },
     tabbed: () => st.tabbed,
-    activeTab: () => st.tab,
-    setTabCount: (n) => {
-      st.tabCount = n;
-    },
     coarse: () => st.coarse,
     ...over,
   };
@@ -60,7 +55,6 @@ describe('Т.268, п28.2: значок журналу (ADR-0219, ADR-0228 п. 8)
     expect($('log-badge-count').textContent).toBe('3');
     expect($('log-badge-count').classList.contains('hidden')).toBe(false);
     expect($('log-badge').title).toBe('Журнал: нових записів — 3');
-    expect(st.tabCount).toBe(3);
   });
 
   it('п28.2: з мишею — значок у кінці ряду, «Наступний крок» після «Геосцена», «Місто · База» у куті сцени (як до п28.2)', () => {
@@ -119,9 +113,8 @@ describe('Т.268, п28.2: значок журналу (ADR-0219, ADR-0228 п. 8)
     expect($('log-badge-count').textContent).toBe('1');
   });
 
-  it('смуга вкладок (дотик до 1100 px): класу немає, перемикач у сцені; у бою журнал-смуга — прочитано, «Згорнути» як на main', () => {
+  it('смуга вкладок (дотик до 1100 px): перемикач у сцені; у бою журнал-смуга — прочитано, «Згорнути» як на main', () => {
     const { st, badge } = setup({}, true);
-    expect(document.body.classList.contains('log-badged')).toBe(false);
     expect($('geo-view').parentElement!.id).toBe('geo-stage');
     expect($('geo-stage').firstElementChild!.id).toBe('geo-view');
     st.tabbed = false;
@@ -146,16 +139,37 @@ describe('Т.268, п28.2: значок журналу (ADR-0219, ADR-0228 п. 8)
     expect($('geo-view').parentElement!.id).toBe('geo-stage');
   });
 
-  it('смуга вкладок: лічильник на кнопці «Журнал» поза вкладкою, на вкладці — прочитано', () => {
+  it('п28.3: смуга вкладок — значок у шапці після «Наступного кроку», лічильник, тап — журнал (прочитано), «✕»', () => {
+    $('next-step-slot').prepend($('next-step')); // як geo-tabs.ts на смузі (placeNextStep)
+    $('next-step').classList.remove('hidden'); // порада є (без неї — значок у ряду кнопок шапки, нижче)
     const { st, badge } = setup({}, true);
-    st.tab = 'map';
+    expect(document.body.classList.contains('log-badged')).toBe(true);
+    expect(document.body.classList.contains('log-head')).toBe(false); // заголовок Т.268 — лише поза смугою
+    expect(badge.on()).toBe(true);
+    expect($('log-badge').parentElement!.id).toBe('next-step-slot');
+    expect($('log-badge').previousElementSibling!.id).toBe('next-step');
+    expect($('geo-view').parentElement!.id).toBe('geo-stage'); // «Місто · База» на смузі — вкладка «Вузол»
     st.unread = 2;
     badge.sync();
-    expect(st.tabCount).toBe(2);
-    st.tab = 'log';
-    badge.sync();
+    expect($('log-badge-count').textContent).toBe('2');
+    $('log-badge').click();
+    expect($('journal').classList.contains('expanded')).toBe(true);
     expect(st.unread).toBe(0);
-    expect(st.tabCount).toBe(0);
+    expect($('btn-log-expand').textContent).toBe('✕');
+    $('btn-log-expand').click();
+    expect($('journal').classList.contains('expanded')).toBe(false);
+    // аудит PR #604: поради немає (повітряний бій, кінець кампанії) — значок у ряду кнопок шапки, не окремим рядком
+    $('next-step').classList.add('hidden');
+    badge.sync();
+    expect($('log-badge').parentElement!.classList.contains('actions')).toBe(true);
+    $('next-step').classList.remove('hidden');
+    badge.sync();
+    expect($('log-badge').parentElement!.id).toBe('next-step-slot');
+    // поворот у альбом (смуги немає) — значок назад у заголовок «Геосцени»
+    st.tabbed = false;
+    badge.sync();
+    expect($('log-badge').parentElement!.id).toBe('geo-head');
+    expect(document.body.classList.contains('log-head')).toBe(true);
   });
 
   it('розмітка й CSS: значок у #geo-head, схований без класу; журнал без класу схований, розгорнутий — на місці «Операцій»', () => {
@@ -169,9 +183,16 @@ describe('Т.268, п28.2: значок журналу (ADR-0219, ADR-0228 п. 8)
     expect(CSS).toMatch(/#ops-panel \{\s*grid-area: journal;/);
     expect(CSS).toMatch(/#layout\.in-battle #ops-panel \{\s*display: none;/);
     expect($('ops-panel').nextElementSibling!.id).toBe('journal');
-    // картина бази на дотику без вкладок — ціла на значку; кадр 1050 × 500 — лише без значка (вікно нижче 520 px)
-    expect(CSS).toMatch(/body:not\(\.geo-tabbed\):not\(\.log-badged\) #base-view \.bv-scroll \{\s*aspect-ratio: 1050 \/ 500;/);
-    expect(CSS).not.toMatch(/body:not\(\.geo-tabbed\) #base-view \.bv-scroll \{\s*aspect-ratio: 1050/);
-    expect(CSS).toMatch(/body\.log-badged #base-view \.bv-place \{\s*box-sizing: content-box;\s*padding: 1\.3cqh 0;/);
+    // картина бази на дотику без вкладок — ціла на значку; п28.3 (кандидат 268 (д)): кадр 1050 × 500 «без значка» —
+    // недосяжний (значок — поза боєм завжди), правила прибрано
+    expect(CSS).not.toMatch(/:not\(\.log-badged\)/);
+    expect(CSS).not.toMatch(/aspect-ratio: 1050 \/ 500/);
+    // п28.3: смуга — три вкладки; розгорнутий журнал на смузі — замість панелей вкладки, значок — у шапці
+    expect(CSS).toMatch(/body\.geo-tabbed #geo-tabs \{\s*display: grid;\s*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/);
+    expect(CSS).toMatch(/body\.geo-tabbed:has\(#journal\.expanded\) #layout \[data-gt\]:not\(#journal\) \{\s*display: none !important;/);
+    expect(CSS).toMatch(/body\.geo-tabbed #layout #journal\.expanded \{\s*display: grid !important;/);
+    expect(CSS).not.toMatch(/data-geo-tab='log'/);
+    // п28.3 (аудит PR #604): поля цілі місця на висоту поверху — лише поза смугою вкладок, як до п28.3
+    expect(CSS).toMatch(/body\.log-badged:not\(\.geo-tabbed\) #base-view \.bv-place \{\s*box-sizing: content-box;\s*padding: 1\.3cqh 0;/);
   });
 });

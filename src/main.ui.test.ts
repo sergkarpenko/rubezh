@@ -4162,12 +4162,19 @@ describe('п24.4: смуга вкладок геосцени на дотику �
       'Мапа',
       'Загін',
       'Вузол',
-      'Журнал',
     ]);
-    // Т.268 (ADR-0219): лічильник нових записів журналу на вкладці «Журнал» — запис «Нова партія»; на вкладці — прочитано
-    expect($('geo-tab-log').querySelector('.tab-badge')!.textContent).toBe('1');
-    $('geo-tab-log').click();
-    expect($('geo-tab-log').querySelector('.tab-badge')).toBeNull();
+    // п28.3 (ADR-0230; до п28.3 — вкладка «Журнал»): значок журналу в шапці після «Наступного кроку», лічильник — запис
+    // «Нова партія»; тап — журнал замість панелей вкладки (прочитано), тап по вкладці — назад і журнал згорнуто
+    expect(document.body.classList.contains('log-badged')).toBe(true);
+    expect($('log-badge').parentElement!.id).toBe('next-step-slot');
+    expect($('log-badge').previousElementSibling!.id).toBe('next-step');
+    expect($('log-badge-count').textContent).toBe('1');
+    btn('log-badge').click();
+    expect($('journal').classList.contains('expanded')).toBe(true);
+    expect($('log-badge-count').classList.contains('hidden')).toBe(true);
+    $('geo-tab-squad').click();
+    expect($('journal').classList.contains('expanded')).toBe(false);
+    expect(document.body.dataset.geoTab).toBe('squad');
     $('geo-tab-map').click();
   });
   it('«Наступний крок» — вкладка смуги з кнопкою дії; лічильник дій — на «Мапі»; бій — без смуги', () => {
@@ -4182,8 +4189,9 @@ describe('п24.4: смуга вкладок геосцени на дотику �
     expect((document.activeElement as HTMLElement).classList.contains('intercept')).toBe(true);
     expect($('geo-tab-map').querySelector('.tab-badge')!.textContent).toBe('1'); // nodeActions: один зонд у повітрі
     btn('btn-event').click(); // приземлився
-    $('geo-tab-log').click();
+    btn('log-badge').click(); // п28.3: «Наступний крок» з розгорнутого журналу — журнал згорнуто, «Мапа»
     step.click();
+    expect($('journal').classList.contains('expanded')).toBe(false);
     expect(document.body.dataset.geoTab).toBe('map');
     expect((document.activeElement as HTMLElement).classList.contains('mission')).toBe(true);
     expect($('next-step').textContent).toMatch(/вікно \d+(,\d)? год\)$/); // 231 (в): кома, не крапка

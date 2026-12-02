@@ -3110,8 +3110,11 @@
          1100 px»), не бій; з мишею і на ширших вікнах жодне правило нижче не діє. Колонки сітки #layout розпадаються
          (display: contents) на одну стрічку панелей; видимі лише панелі з data-gt активної вкладки (body[data-geo-tab]).
          «Мапа» — мапа, «Операції» (п28.2; до п28.2 — «Інциденти», «Сенсорна сітка» — «А. Сенсорна сітка на «Мапі»»),
-         «Перехоплювачі», «Мета кампанії», «Райони»; «Загін» — «Фінанси», «Ростер»; «Вузол» — «Дослідження», «Кузня»; «Журнал». Шапка — компактна
-         липка («А. Компактна липка»): без назви, тонша рамка, щільніші чипи, «Наступний крок» рядком під кнопками */
+         «Перехоплювачі», «Мета кампанії», «Райони»; «Загін» — «Фінанси», «Ростер»; «Вузол» — «Дослідження», «Кузня»; до п28.3 — «Журнал». Шапка — компактна
+         липка («А. Компактна липка»): без назви, тонша рамка, щільніші чипи, «Наступний крок» рядком під кнопками.
+         п28.3 (ADR-0228 п. 10, ADR-0230; рішення власника Т.280 «Значок скрізь», Т.282 «А. У шапці»): смуга — «Мапа · Загін ·
+         Вузол»; журнал — значок праворуч від «Наступного кроку» в шапці (src/ui/log-badge.ts), розгорнутий — на весь екран
+         між шапкою і смугою замість панелей вкладки; «✕» чи тап по вкладці — назад */
       #next-step-slot,
       #geo-tabs {
         display: none;
@@ -3182,23 +3185,25 @@
          показати, якщо вона з активної вкладки смуги */
       body.geo-tabbed[data-geo-tab='map'] #layout [data-gt]:not([data-gt='map']),
       body.geo-tabbed[data-geo-tab='squad'] #layout [data-gt]:not([data-gt='squad']),
-      body.geo-tabbed[data-geo-tab='base'] #layout [data-gt]:not([data-gt='base']),
-      body.geo-tabbed[data-geo-tab='log'] #layout [data-gt]:not([data-gt='log']) {
+      body.geo-tabbed[data-geo-tab='base'] #layout [data-gt]:not([data-gt='base']) {
         display: none !important;
+      }
+      /* п28.3: розгорнутий значком журнал — замість панелей вкладки (вигляд — правила body.log-badged #journal.expanded) */
+      body.geo-tabbed:has(#journal.expanded) #layout [data-gt]:not(#journal) {
+        display: none !important;
+      }
+      body.geo-tabbed #layout #journal.expanded {
+        display: grid !important;
       }
       body.geo-tabbed[data-geo-tab='map'] #status .panel[data-gt='map'].hidden,
       body.geo-tabbed[data-geo-tab='squad'] #status .panel[data-gt='squad'].hidden,
       body.geo-tabbed[data-geo-tab='base'] #status .panel[data-gt='base'].hidden {
         display: block !important;
       }
-      /* «Журнал» — уся стрічка з фільтрами, без внутрішньої межі висоти і кнопки «Розгорнути» */
+      /* журнал — уся стрічка з фільтрами, без внутрішньої межі висоти; «✕» — з правил значка (п28.3) */
       body.geo-tabbed #journal {
-        display: block;
         height: auto;
         min-height: 0;
-      }
-      body.geo-tabbed #btn-log-expand {
-        display: none;
       }
       body.geo-tabbed #log-tabs {
         display: flex;
@@ -3234,19 +3239,53 @@
         padding-right: 7px;
       }
       body.geo-tabbed #next-step-slot {
-        display: block;
+        display: flex;
+        align-items: stretch;
+        gap: 6px;
         flex: 1 1 100%;
         min-width: 0;
       }
       body.geo-tabbed #next-step {
         display: block;
-        width: 100%;
+        flex: 1 1 auto;
+        min-width: 0;
         white-space: normal;
+      }
+      /* п28.3: значок журналу в шапці — 44 px (ADR-0201), підпис «Журнал» — від 600 px завширшки (на телефоні в
+         портреті — іконка з лічильником); `html` — сильніше за правила миші body.log-badged:not(.log-head) нижче */
+      html body.geo-tabbed.log-badged #log-badge {
+        flex: none;
+        height: auto;
+        min-height: 44px;
+        margin-left: 0;
+        padding: 0 12px;
+      }
+      html body.geo-tabbed.log-badged #log-badge .lb-text {
+        display: inline;
+      }
+      body.geo-tabbed #log-badge[aria-expanded='true'] {
+        border-color: #00e5ff;
+        box-shadow: inset 0 -2px 0 #00e5ff;
+      }
+      @media (max-width: 599px) {
+        html body.geo-tabbed.log-badged #log-badge .lb-text {
+          display: none;
+        }
+        /* розгорнутий журнал на телефоні в портреті: фільтри — окремим рядком на всю ширину, а не стовпчиком між
+           заголовком і «✕» (`html` — сильніше за body.log-badged #journal.expanded нижче) */
+        html body.geo-tabbed #journal.expanded {
+          grid-template-columns: minmax(0, 1fr) auto;
+          grid-template-areas:
+            'title expand'
+            'tabs tabs'
+            'log log';
+          grid-template-rows: auto auto minmax(0, 1fr);
+        }
       }
       /* смуга вкладок — над рискою «додому» (env(safe-area-inset-bottom)); нижче за шапку (10) і вікна (90+) */
       body.geo-tabbed #geo-tabs {
         display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 6px;
         position: fixed;
         left: 0;
@@ -3352,7 +3391,7 @@
         display: none;
       }
       /* Т.268 (ADR-0219; зауваження власника з iPad 01.12.2026): дотик без смуги вкладок і без прокрутки сторінки
-         (до п28.2 — LOG_BADGE_QUERY; з п28.2 — поза смугою вкладок за будь-якого вказівника, src/ui/log-badge.ts; клас body.log-badged — поза боєм). Журнал — значок із лічильником
+         (до п28.2 — LOG_BADGE_QUERY; з п28.2 — поза смугою вкладок за будь-якого вказівника, з п28.3 — і на смузі, у шапці; src/ui/log-badge.ts; клас body.log-badged — поза боєм). Журнал — значок із лічильником
          у заголовку «Геосцени», тап розгортає панель з фільтрами (п28.2 — на місці «Операцій»), «✕» згортає; «Місто · База» —
          у тому ж рядку після значка, притиснутий до правого краю (не стрибає між кутами, з лічильником чи без, і не
          накриває картину); «Наступний крок» — рядком нижче. Фокусна колонка займає обидва ряди сітки — смуги журналу
@@ -3546,33 +3585,19 @@
          й підпис — у межах малюнка. Перемикач «Місто · База» — у заголовку «Геосцени» (body.log-badged), а не в куті
          картини; «✕» картки — 44, картка — під картиною */
       @media (pointer: coarse) {
-        body.log-badged #base-view .bv-place {
+        body.log-badged:not(.geo-tabbed) #base-view .bv-place {
           box-sizing: content-box;
           padding: 1.3cqh 0;
           margin-top: -1.3cqh;
         }
-        body.log-badged #base-view .bv-room {
+        body.log-badged:not(.geo-tabbed) #base-view .bv-room {
           inset: 1.3cqh 0;
         }
-        body.log-badged #base-view .bv-name {
+        body.log-badged:not(.geo-tabbed) #base-view .bv-name {
           bottom: calc(3px + 1.3cqh);
         }
-        /* дотик без вкладок і без значка журналу (вікно нижче 520 px, аудит PR #587): як до Т.268 — кадр поверхів тла
-           x 150–1200, y 250–750 (місце ≈ 91 × 42 px на 1200 × 510), перемикач на базі — ліворуч, над вулицею */
-        body:not(.geo-tabbed):not(.log-badged) #base-view .bv-scroll {
-          aspect-ratio: 1050 / 500;
-        }
-        body:not(.geo-tabbed):not(.log-badged) #base-view .bv-pic {
-          transform: none;
-          left: -14.2857%;
-          top: -50%;
-          width: 131.0476%;
-          height: 153.6%;
-        }
-        body:not(.log-badged) #geo-stage.bv-on #geo-view {
-          right: auto;
-          left: 6px;
-        }
+        /* п28.3 (кандидат 268 (д)): правила «дотик без вкладок і без значка журналу» (кадр поверхів 1050 × 500, аудит
+           PR #587) прибрано — з п28.2 значок поза боєм є завжди, а картини бази в бою немає */
         body #base-view .bv-close {
           min-width: 44px;
           min-height: 44px;
