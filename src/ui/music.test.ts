@@ -7,7 +7,12 @@ import {
   makeBus,
   midiFreq,
   MUSIC_GAIN,
+  battleThemeIndex,
+  DAY_FROM,
+  DAY_TO,
+  geoThemeIndex,
   musicScene,
+  musicVariant,
   playStep,
   THEMES,
   type MusicContext,
@@ -111,7 +116,7 @@ const memStore = (v: string | null = null): MusicStore & { written: string[] } =
 };
 
 function rig(opts: { scene?: MusicScene; audible?: boolean; ctx?: MusicContext | null; store?: MusicStore } = {}) {
-  const st = { scene: opts.scene ?? ('start' as MusicScene), audible: opts.audible ?? true };
+  const st = { scene: opts.scene ?? ('start' as MusicScene), audible: opts.audible ?? true, v: 0 };
   const timers: { cb: () => void; ms: number }[] = [];
   const cancel = vi.fn();
   const m = mockCtx();
@@ -119,6 +124,7 @@ function rig(opts: { scene?: MusicScene; audible?: boolean; ctx?: MusicContext |
   const music = createMusic({
     context: () => ctx,
     scene: () => st.scene,
+    variant: () => st.v,
     audible: () => st.audible,
     every: (cb, ms) => {
       timers.push({ cb, ms });
@@ -131,8 +137,8 @@ function rig(opts: { scene?: MusicScene; audible?: boolean; ctx?: MusicContext |
 }
 
 describe('теми (рішення власника п27.1 «А. Темний синтвейв», п27.5 «Так, ці теми»)', () => {
-  it('три теми — петлі по 16 тактів і 16 кроків; ноти арпеджіо — у межах шести', () => {
-    for (const th of Object.values(THEMES)) {
+  it('усі теми — петлі по 16 тактів і 16 кроків; ноти арпеджіо — у межах шести', () => {
+    for (const th of Object.values(THEMES).flat()) {
       expect(th.chords).toHaveLength(16);
       for (const c of th.chords) expect(c).toHaveLength(4); // корінь баса + три ноти пада
       for (const s of [th.bass, th.kick, th.snare, th.hat]) expect(s).toMatch(/^[xo.]{16}$/);
@@ -141,11 +147,11 @@ describe('теми (рішення власника п27.1 «А. Темний с
     }
   });
   it('бій — найшвидший і з ударними з першого такту; старт — без ударних', () => {
-    expect(THEMES.start.bpm).toBeLessThan(THEMES.geo.bpm);
-    expect(THEMES.geo.bpm).toBeLessThan(THEMES.battle.bpm);
-    expect(THEMES.battle.drumsFrom).toBe(0);
-    expect(THEMES.start.drumsFrom).toBe(16);
-    expect(THEMES.geo.drumsFrom).toBe(8);
+    expect(THEMES.start[0].bpm).toBeLessThan(THEMES.geo[0].bpm);
+    expect(THEMES.geo[0].bpm).toBeLessThan(THEMES.battle[0].bpm);
+    expect(THEMES.battle[0].drumsFrom).toBe(0);
+    expect(THEMES.start[0].drumsFrom).toBe(16);
+    expect(THEMES.geo[0].drumsFrom).toBe(8);
   });
   it('сцена за екраном (main.ts): стартовий екран чи без партії — старт, бій — бій, решта — геосцена', () => {
     expect(musicScene(true, true, false)).toBe('start');
@@ -165,7 +171,7 @@ describe('крок секвенсора (playStep)', () => {
   it('перший крок такту — пад (три ноти × 2 розстроєні), бас з кореня в C2..B2', () => {
     const { ctx, rec } = mockCtx();
     const bus = makeBus(ctx);
-    playStep(ctx, bus, THEMES.start, 0, 0, 1, 0.1);
+    playStep(ctx, bus, THEMES.start[0], 0, 0, 1, 0.1);
     const saws = rec.osc.filter((o) => o.type === 'sawtooth');
     expect(saws).toHaveLength(7); // 6 пада + бас
     expect(saws[0].f).toBeCloseTo(midiFreq(57), 6);
@@ -176,20 +182,20 @@ describe('крок секвенсора (playStep)', () => {
   it('арпеджіо — з такту arpFrom, з відлунням на три кроки; ударні — з такту drumsFrom', () => {
     const { ctx, rec } = mockCtx();
     const bus = makeBus(ctx);
-    playStep(ctx, bus, THEMES.geo, 3, 0, 0, 0.1); // до арпеджіо й ударних
+    playStep(ctx, bus, THEMES.geo[0], 3, 0, 0, 0.1); // до арпеджіо й ударних
     expect(rec.osc.filter((o) => o.type === 'triangle')).toHaveLength(0);
     expect(rec.src).toHaveLength(0);
     rec.osc.length = 0;
-    playStep(ctx, bus, THEMES.geo, 4, 0, 0, 0.1); // арпеджіо є, ударних ще немає
+    playStep(ctx, bus, THEMES.geo[0], 4, 0, 0, 0.1); // арпеджіо є, ударних ще немає
     const arp = rec.osc.filter((o) => o.type === 'triangle');
     expect(arp.map((o) => o.start)).toEqual([0, 0.30000000000000004]);
     expect(rec.osc.filter((o) => o.type === 'sine')).toHaveLength(0);
     rec.osc.length = 0;
-    playStep(ctx, bus, THEMES.geo, 8, 0, 0, 0.1); // бочка на першому кроці
+    playStep(ctx, bus, THEMES.geo[0], 8, 0, 0, 0.1); // бочка на першому кроці
     expect(rec.osc.filter((o) => o.type === 'sine')).toHaveLength(1);
-    playStep(ctx, bus, THEMES.geo, 8, 2, 0, 0.1); // хет на третьому
+    playStep(ctx, bus, THEMES.geo[0], 8, 2, 0, 0.1); // хет на третьому
     expect(rec.src).toHaveLength(1);
-    playStep(ctx, bus, THEMES.battle, 0, 4, 0, 0.1); // бій: бочка, малий (шум + тон) з першого такту
+    playStep(ctx, bus, THEMES.battle[0], 0, 4, 0, 0.1); // бій: бочка, малий (шум + тон) з першого такту
     expect(rec.src).toHaveLength(2);
   });
   it('фільтр (якщо є) — lowpass із зрізом теми; без фільтра — пад і бас прямо в гучність', () => {
@@ -197,21 +203,155 @@ describe('крок секвенсора (playStep)', () => {
     const bus = makeBus(a.ctx);
     expect(bus.filter).not.toBeNull();
     expect(a.rec.filters[0].type).toBe('lowpass');
-    playStep(a.ctx, bus, THEMES.battle, 0, 0, 0, 0.1);
-    expect(a.rec.filters[0].f).toEqual([THEMES.battle.cutoff]);
+    playStep(a.ctx, bus, THEMES.battle[0], 0, 0, 0, 0.1);
+    expect(a.rec.filters[0].f).toEqual([THEMES.battle[0].cutoff]);
     const b = mockCtx();
     const bus2 = makeBus(b.ctx);
     expect(bus2.filter).toBeNull();
     expect(bus2.warm).toBe(bus2.master);
   });
+  it('гучність кожного голосу до старту — 0, а не типова 1 (п28.5: клацання, коли нота стартує рівно на межі семпла)', () => {
+    const logs: string[][] = [];
+    const param = (log: string[]) => ({
+      get value() {
+        return 1;
+      },
+      set value(v: number) {
+        log.push('=' + v);
+      },
+      setValueAtTime: () => log.push('set'),
+      exponentialRampToValueAtTime: () => log.push('ramp'),
+    });
+    const node = { connect: () => {}, start: () => {}, stop: () => {} };
+    const ctx = {
+      currentTime: 0,
+      sampleRate: 8000,
+      state: 'running',
+      destination: 'dest',
+      resume: () => {},
+      createGain: () => {
+        const log: string[] = [];
+        logs.push(log);
+        return { ...node, gain: param(log) };
+      },
+      createOscillator: () => ({ ...node, type: '', frequency: param([]) }),
+      createBufferSource: () => ({ ...node, buffer: null }),
+      createBuffer: () => ({ getChannelData: () => new Float32Array(4) }),
+    } as unknown as MusicContext;
+    const bus = makeBus(ctx);
+    logs.length = 0; // вузол гучності музики — окремо (fadeTo)
+    for (let st = 0; st < 16; st++) playStep(ctx, bus, THEMES.battle[1], 0, st, st * 0.1, 0.1);
+    expect(logs.length).toBeGreaterThan(30); // голоси і шум (хет на кожну шістнадцяту)
+    for (const log of logs) expect(log[0]).toBe('=0');
+  });
   it('детерміновано: той самий такт — ті самі ноти й часи', () => {
     const run = () => {
       const { ctx, rec } = mockCtx();
       const bus = makeBus(ctx);
-      for (let s = 0; s < 16; s++) playStep(ctx, bus, THEMES.battle, 13, s, s * 0.12, 0.12);
+      for (let s = 0; s < 16; s++) playStep(ctx, bus, THEMES.battle[0], 13, s, s * 0.12, 0.12);
       return JSON.stringify([rec.osc, rec.src]);
     };
     expect(run()).toBe(run());
+  });
+});
+
+describe('кілька тем на сцену (п28.5, ADR-0232; рішення власника «Так, усі три», «Вдень гри»)', () => {
+  it('геосцена — три теми, бій — дві, старт — одна; перші — чинні теми п27.5', () => {
+    expect(THEMES.start.map((t) => t.name)).toEqual(['Неонова затока']);
+    expect(THEMES.geo.map((t) => t.name)).toEqual(['Місто під дощем', 'Ранок над затокою', 'Пара над Промзоною']);
+    expect(THEMES.battle.map((t) => t.name)).toEqual(['Розрив', 'Вогонь на дахах']);
+  });
+  it('«Ранок над затокою» — мажорна, світліша й швидша за інші теми геосцени', () => {
+    const [rain, sunny, steam] = THEMES.geo;
+    expect(sunny.bpm).toBe(112);
+    for (const th of [rain, steam]) {
+      expect(sunny.bpm).toBeGreaterThan(th.bpm);
+      expect(sunny.cutoff).toBeGreaterThan(th.cutoff);
+    }
+    // мажор: перший акорд — до мажор (велика терція над коренем)
+    const [root, ...pad] = sunny.chords[0];
+    expect(pad.map((m) => (m - root + 120) % 12).sort((a, b) => a - b)).toEqual([0, 4, 7]);
+    expect(THEMES.battle[1].bpm).toBeGreaterThan(THEMES.battle[0].bpm);
+  });
+  it('тема геосцени за годиною: 06:00–20:00 — «Ранок», уночі — дощ і пара по черзі за добою', () => {
+    expect([DAY_FROM, DAY_TO]).toEqual([360, 1200]);
+    const name = (m: number) => THEMES.geo[geoThemeIndex(m)].name;
+    expect(name(0)).toBe('Місто під дощем'); // 00:00 доби 1 — непарна доба
+    expect(name(359)).toBe('Місто під дощем');
+    expect(name(360)).toBe('Ранок над затокою');
+    expect(name(1199)).toBe('Ранок над затокою');
+    expect(name(1200)).toBe('Місто під дощем'); // 20:00 доби 1
+    expect(name(1440 + 300)).toBe('Пара над Промзоною'); // 05:00 доби 2 — парна доба
+    expect(name(1440 + 1200)).toBe('Пара над Промзоною'); // 20:00 доби 2
+    expect(name(2 * 1440 + 60)).toBe('Місто під дощем'); // 01:00 доби 3
+    expect(name(2 * 1440 + 720)).toBe('Ранок над затокою');
+  });
+  it('тема бою — за сідом місії: той самий брифінг — та сама тема, обидві теми трапляються', () => {
+    const b = (probeId: string, minute: number) => battleThemeIndex({ probeId, minute });
+    expect(b('probe3', 1830)).toBe(b('probe3', 1830));
+    const seen = new Set<number>();
+    for (let m = 0; m < 40; m++) seen.add(b('probe1', m * 30));
+    expect([...seen].sort()).toEqual([0, 1]);
+  });
+  it('musicVariant: старт — 0, геосцена — за хвилиною партії, бій — за брифінгом; без партії чи місії — 0', () => {
+    const mission = { briefing: { probeId: 'база', minute: 4000 } };
+    expect(musicVariant('start', 700, mission)).toBe(0);
+    expect(musicVariant('geo', 700, null)).toBe(1);
+    expect(musicVariant('geo', null, null)).toBe(0);
+    expect(musicVariant('battle', 700, mission)).toBe(battleThemeIndex(mission.briefing));
+    expect(musicVariant('battle', 700, null)).toBe(0);
+  });
+  it('інша тема тієї самої сцени — лише в кінці петлі (16 тактів), не посеред неї', () => {
+    const r = rig({ scene: 'geo' });
+    r.music.gesture();
+    expect(r.music.track()).toBe('Місто під дощем');
+    r.st.v = 1; // настав день гри
+    const sd = 60 / THEMES.geo[0].bpm / 4;
+    const run = (until: number) => {
+      while (r.ctx.currentTime < until) {
+        r.ctx.currentTime += 0.06;
+        r.timers[0].cb();
+      }
+    };
+    run(sd * 16 * 8);
+    expect(r.music.track()).toBe('Місто під дощем'); // посеред петлі — та сама тема
+    const n = r.rec.osc.length;
+    run(0.05 + sd * 256 + 0.1);
+    expect(r.music.track()).toBe('Ранок над затокою');
+    // перший крок нової теми — на межі петлі: бас «Ранку» (до мажор — C2) на самій межі
+    const edge = 0.05 + 256 * sd;
+    const atEdge = r.rec.osc.slice(n).filter((o) => Math.abs(o.start - edge) < 1e-6 && o.type === 'sawtooth');
+    expect(atEdge.map((o) => o.f)).toContainEqual(midiFreq(36));
+    expect(r.music.playing()).toBe('geo');
+  });
+  it("зміна сцени бере тему нової сцени одразу на межі такту; номер поза переліком (і від'ємний) — за модулем", () => {
+    const r = rig({ scene: 'geo' });
+    r.st.v = 3; // 3 % 3 = 0
+    r.music.gesture();
+    expect(r.music.track()).toBe('Місто під дощем');
+    r.st.scene = 'battle';
+    r.st.v = 1;
+    const sd = 60 / THEMES.geo[0].bpm / 4;
+    while (r.ctx.currentTime < sd * 17) {
+      r.ctx.currentTime += 0.06;
+      r.timers[0].cb();
+    }
+    expect(r.music.track()).toBe('Вогонь на дахах');
+    r.music.toggle();
+    r.st.v = -1; // −1 — остання тема сцени
+    r.music.toggle();
+    expect(r.music.track()).toBe('Вогонь на дахах');
+    r.st.scene = 'geo';
+    r.music.toggle();
+    r.music.toggle();
+    expect(r.music.track()).toBe('Пара над Промзоною');
+    r.music.toggle();
+    expect(r.music.track()).toBeNull();
+  });
+  it('номер 0 — перша (чинна) тема сцени, як на п27.5', () => {
+    const r = rig({ scene: 'battle' });
+    r.music.gesture();
+    expect(r.music.track()).toBe('Розрив');
   });
 });
 
@@ -244,7 +384,7 @@ describe('планувальник (createMusic)', () => {
     const r = rig({ scene: 'start' });
     r.music.gesture();
     r.st.scene = 'battle';
-    const sd = 60 / THEMES.start.bpm / 4;
+    const sd = 60 / THEMES.start[0].bpm / 4;
     const run = (until: number) => {
       while (r.ctx.currentTime < until) {
         r.ctx.currentTime += 0.06; // тік планувальника — 60 мс
@@ -258,7 +398,7 @@ describe('планувальник (createMusic)', () => {
     expect(r.music.playing()).toBe('battle'); // перший крок наступного такту вже заплановано темою бою
     // Тема бою — з першого такту: арпеджіо бою (з 3-го такту) — не раніше двох тактів бою від межі
     const edge = 0.05 + 16 * sd;
-    const sdB = 60 / THEMES.battle.bpm / 4;
+    const sdB = 60 / THEMES.battle[0].bpm / 4;
     run(edge + 40 * sdB);
     const arp = r.rec.osc.slice(tri).filter((o) => o.type === 'triangle' && o.f > 250 && o.start >= edge - 1e-9); // тон малого — 190 Гц
     expect(arp.length).toBeGreaterThan(0);

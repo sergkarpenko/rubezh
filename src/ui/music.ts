@@ -1,11 +1,12 @@
 // п27.5 (ADR-0220 п. 14, ADR-0224): музика «темний синтвейв» — секвенсор синтезом на тому самому контексті, що й
 // звуки (ADR-0059): без аудіофайлів і залежностей (ADR-0012), суто відображення (ADR-0003) — стан гри не читає,
-// лише сцену (старт, геосцена, бій). Три теми — петлі по 16 тактів: мінор, пульсуючий бас, арпеджіо з відлунням,
-// теплі педи; у бою — швидший темп і ударні шумом. Ноти — константи, шум — буфер аудіо-модуля з фіксованим LCG
+// лише сцену (старт, геосцена, бій). Шість тем (старт — 1, геосцена — 3, бій — 2; п28.5) — петлі по 16 тактів: мінор
+// (удень геосцени — мажор), пульсуючий бас, арпеджіо з відлунням, теплі педи; у бою — швидший темп і ударні шумом. Ноти — константи, шум — буфер аудіо-модуля з фіксованим LCG
 // (жодного Math.random). Гучність — нижча за звуки: усе йде через спільний вузол гучності музики.
 // Старт — після першого жесту гравця (політика автозапуску), прихована вкладка чи вимкнений тумблер — пауза
 // згасанням; зміна сцени — на межі такту, тема починається з першого такту.
 
+import { textSeed } from '../core/mission';
 import { noiseBuffer, type SoundContext, type SoundGain, type SoundNode, type SoundParam } from './audio';
 
 export type MusicScene = 'start' | 'geo' | 'battle';
@@ -34,6 +35,39 @@ export function fadeTo(g: SoundGain, now: number, to: number, dur: number): void
 export function musicScene(startShown: boolean, hasParty: boolean, inBattle: boolean): MusicScene {
   if (startShown || !hasParty) return 'start';
   return inBattle ? 'battle' : 'geo';
+}
+
+// п28.5 (ADR-0232; рішення власника «Вдень гри»): день гри — 06:00–20:00 (кандидат ADR-0228 п. 14, той самий для п28.6)
+export const DAY_FROM = 6 * 60;
+export const DAY_TO = 20 * 60;
+
+/**
+ * Тема геосцени за хвилиною гри `geo.minute` (п28.5): удень — «Ранок над затокою» (1), уночі — «Місто під дощем» (0)
+ * і «Пара над Промзоною» (2) по черзі за добою (рішення власника дослівно): непарна доба (`geoDay`) — дощ, парна — пара;
+ * опівночі ніч може змінити тему — на межі петлі.
+ */
+export function geoThemeIndex(minute: number): number {
+  const m = ((minute % 1440) + 1440) % 1440;
+  if (m >= DAY_FROM && m < DAY_TO) return 1;
+  const day = Math.floor(minute / 1440) + 1; // як `geoDay`
+  return day % 2 === 1 ? 0 : 2;
+}
+
+/** Тема бою за сідом місії (п28.5): рядок брифінгу — зонд чи операція і хвилина старту, як у сіду бойовища. */
+export function battleThemeIndex(briefing: { readonly probeId: string; readonly minute: number }): number {
+  // старші біти: молодший біт FNV-1a — лише парність кількості непарних кодів символів (аудит PR #606)
+  return (textSeed(briefing.probeId + ':' + briefing.minute) >>> 16) % THEMES.battle.length;
+}
+
+/** Номер теми сцени (п28.5): геосцена — за годиною й добою, бій — за сідом місії, старт — одна тема. */
+export function musicVariant(
+  scene: MusicScene,
+  minute: number | null,
+  mission: { readonly briefing: { readonly probeId: string; readonly minute: number } } | null
+): number {
+  if (scene === 'geo' && minute !== null) return geoThemeIndex(minute);
+  if (scene === 'battle' && mission) return battleThemeIndex(mission.briefing);
+  return 0;
 }
 
 export interface MusicContext extends SoundContext {
@@ -72,53 +106,115 @@ const C = [36, 52, 55, 60];
 const D = [38, 50, 54, 57];
 const B = [47, 51, 54, 59];
 const Am4 = [45, 52, 57, 60];
+// п28.5: акорди нових тем
+const Fh = [41, 53, 57, 60]; // фа мажор вище — «сонячна»
+const Cm = [36, 51, 55, 60];
+const Ab = [44, 51, 56, 60];
+const Fm = [41, 53, 56, 60];
 
 const four = (a: number[], b: number[], c: number[], d: number[]): number[][] => [a, b, c, d];
 
-/** Три теми (рішення власника п27.1 «А. Темний синтвейв»; тексти назв — для прослуховування). */
-export const THEMES: Record<MusicScene, MusicTheme> = {
-  start: {
-    name: 'Неонова затока',
-    bpm: 84,
-    chords: [...four(Am, F, Dm, E), ...four(Am, F, Dm, E), ...four(Am, F, Dm, E), ...four(Am, F, G, E)],
-    bass: 'x.x.x.x.x.x.x.x.',
-    arp: [0, -1, -1, 2, -1, -1, 4, -1, -1, -1, 3, -1, -1, 1, -1, -1],
-    arpFrom: 4,
-    kick: '................',
-    snare: '................',
-    hat: '................',
-    drumsFrom: 16,
-    cutoff: 700,
-  },
-  geo: {
-    name: 'Місто під дощем',
-    bpm: 100,
-    chords: [...four(Dm4, Bb, F4, C4), ...four(Dm4, Bb, F4, C4), ...four(Dm4, Bb, F4, C4), ...four(Dm4, Bb, Gm, A4)],
-    bass: 'x.x.x.x.x.x.o.x.',
-    arp: [0, 1, 2, 3, 2, 1, 0, 1, 0, 1, 2, 4, 2, 1, 0, 2],
-    arpFrom: 4,
-    kick: 'x.......x.......',
-    snare: '................',
-    hat: '..x...x...x...x.',
-    drumsFrom: 8,
-    cutoff: 900,
-  },
-  battle: {
-    name: 'Розрив',
-    bpm: 124,
-    chords: [...four(Em, C, D, B), ...four(Em, C, D, B), ...four(Em, C, D, B), ...four(Em, C, Am4, B)],
-    bass: 'x.xxx.xxx.xxx.xo',
-    arp: [0, 2, 4, 2, 1, 3, 5, 3, 0, 2, 4, 2, 1, 3, 5, 4],
-    arpFrom: 2,
-    kick: 'x...x...x...x...',
-    snare: '....x.......x...',
-    hat: '..x...x...x...x.',
-    drumsFrom: 0,
-    cutoff: 1300,
-  },
+/** Тема «Ранок над затокою» (п28.5): мажорна, світліша й швидша — рішення власника п. 4 ADR-0228. */
+const SUNNY: MusicTheme = {
+  name: 'Ранок над затокою',
+  bpm: 112,
+  chords: [...four(C, G, Am4, Fh), ...four(C, G, Am4, Fh), ...four(C, G, Am4, Fh), ...four(Fh, G, C, G)],
+  bass: 'x.xox.xox.xox.xo',
+  arp: [0, 1, 2, 3, 4, 5, 4, 3, 0, 1, 2, 3, 4, 5, 3, 4],
+  arpFrom: 2,
+  kick: 'x...x...x...x...',
+  snare: '....x.......x...',
+  hat: '..x...x...x...x.',
+  drumsFrom: 4,
+  cutoff: 1900,
 };
 
-/** Гучність музики: пік петлі в офлайн-рендері — 0,12–0,26 проти 0,75 у `shot-snap` (ADR-0224 п. 5). */
+/** Тема «Пара над Промзоною» (п28.5): мінор, повільніша, бас-«поршень» і ударні вполовину. */
+const STEAM: MusicTheme = {
+  name: 'Пара над Промзоною',
+  bpm: 92,
+  chords: [...four(Cm, Ab, Fm, G), ...four(Cm, Ab, Fm, G), ...four(Cm, Ab, Fm, G), ...four(Cm, Ab, Bb, G)],
+  bass: 'x..xx..xx..xx.o.',
+  arp: [0, -1, 2, -1, -1, 1, -1, -1, 3, -1, 2, -1, -1, 1, -1, -1],
+  arpFrom: 4,
+  kick: 'x.....x...x.....',
+  snare: '........x.......',
+  hat: 'x.x.x.x.x.x.x.x.',
+  drumsFrom: 4,
+  cutoff: 800,
+};
+
+/** Тема бою «Вогонь на дахах» (п28.5): мінор, швидша за «Розрив», бас галопом, хет на кожну шістнадцяту. */
+const ROOFS: MusicTheme = {
+  name: 'Вогонь на дахах',
+  bpm: 132,
+  chords: [...four(Am, G, F, E), ...four(Am, G, F, E), ...four(Am, G, F, E), ...four(F, G, E, E)],
+  bass: 'xx.xxx.xxx.xxoxo',
+  arp: [0, 1, 2, 1, 3, 2, 4, 3, 5, 4, 3, 2, 1, 2, 3, 4],
+  arpFrom: 2,
+  kick: 'x..x..x.x..x..x.',
+  snare: '....x.......x..x',
+  hat: 'xxxxxxxxxxxxxxxx',
+  drumsFrom: 0,
+  cutoff: 1500,
+};
+
+/**
+ * Теми за сценою (п27.5 «А. Темний синтвейв», ADR-0224; п28.5 — кілька тем на сцену, ADR-0232): перша — чинна тема
+ * сцени, решта — нові; яку грати, обирає `MusicDeps.variant` (тексти назв — для прослуховування і тестів).
+ */
+export const THEMES: Record<MusicScene, readonly MusicTheme[]> = {
+  start: [
+    {
+      name: 'Неонова затока',
+      bpm: 84,
+      chords: [...four(Am, F, Dm, E), ...four(Am, F, Dm, E), ...four(Am, F, Dm, E), ...four(Am, F, G, E)],
+      bass: 'x.x.x.x.x.x.x.x.',
+      arp: [0, -1, -1, 2, -1, -1, 4, -1, -1, -1, 3, -1, -1, 1, -1, -1],
+      arpFrom: 4,
+      kick: '................',
+      snare: '................',
+      hat: '................',
+      drumsFrom: 16,
+      cutoff: 700,
+    },
+  ],
+  geo: [
+    {
+      name: 'Місто під дощем',
+      bpm: 100,
+      chords: [...four(Dm4, Bb, F4, C4), ...four(Dm4, Bb, F4, C4), ...four(Dm4, Bb, F4, C4), ...four(Dm4, Bb, Gm, A4)],
+      bass: 'x.x.x.x.x.x.o.x.',
+      arp: [0, 1, 2, 3, 2, 1, 0, 1, 0, 1, 2, 4, 2, 1, 0, 2],
+      arpFrom: 4,
+      kick: 'x.......x.......',
+      snare: '................',
+      hat: '..x...x...x...x.',
+      drumsFrom: 8,
+      cutoff: 900,
+    },
+    SUNNY,
+    STEAM,
+  ],
+  battle: [
+    {
+      name: 'Розрив',
+      bpm: 124,
+      chords: [...four(Em, C, D, B), ...four(Em, C, D, B), ...four(Em, C, D, B), ...four(Em, C, Am4, B)],
+      bass: 'x.xxx.xxx.xxx.xo',
+      arp: [0, 2, 4, 2, 1, 3, 5, 3, 0, 2, 4, 2, 1, 3, 5, 4],
+      arpFrom: 2,
+      kick: 'x...x...x...x...',
+      snare: '....x.......x...',
+      hat: '..x...x...x...x.',
+      drumsFrom: 0,
+      cutoff: 1300,
+    },
+    ROOFS,
+  ],
+};
+
+/** Гучність музики: пік петлі в офлайн-рендері — 0,11–0,27 (п28.5) проти 0,75 у `shot-snap` (ADR-0224 п. 5). */
 export const MUSIC_GAIN = 0.5;
 const LOOKAHEAD = 0.3; // с — наскільки наперед плануються ноти
 const TICK_MS = 60; // період планувальника
@@ -130,6 +226,7 @@ const bassMidi = (root: number): number => 36 + ((((root - 36) % 12) + 12) % 12)
 // --- Голоси (детерміновані параметри) ---
 
 function env(g: SoundGain, t: number, attack: number, vol: number, hold: number, end: number): void {
+  g.gain.value = 0; // п28.5: до t — тиша (типова гучність 1 давала клацання, коли нота стартує рівно на межі семпла)
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(vol, t + attack);
   if (hold > t + attack) g.gain.setValueAtTime(vol, hold);
@@ -164,6 +261,7 @@ function hiss(c: SoundContext, out: unknown, t: number, dur: number, vol: number
   const src = c.createBufferSource();
   src.buffer = noiseBuffer(c);
   const g = c.createGain();
+  g.gain.value = 0; // п28.5: до t — тиша (див. env)
   g.gain.setValueAtTime(vol, t);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   src.connect(g);
@@ -245,6 +343,7 @@ const browserStore: MusicStore = {
 export interface MusicDeps {
   context(): MusicContext | null; // спільний контекст звуку; null — без WebAudio або «Звук» вимкнено
   scene(): MusicScene; // що на екрані: старт, геосцена, бій
+  variant(scene: MusicScene): number; // п28.5: номер теми сцени (`musicVariant`); номер поза переліком — за модулем
   audible(): boolean; // «Звук» увімкнено і вкладка видима (тумблер «Музика» модуль тримає сам)
   every(cb: () => void, ms: number): unknown; // setInterval
   cancel(handle: unknown): void; // clearInterval
@@ -254,7 +353,8 @@ export interface MusicDeps {
 export interface Music {
   gesture(): void; // перший жест гравця — дозвіл грати (політика автозапуску браузера)
   sync(): void; // звірити «має грати» зі станом: тумблери, видимість, сцена
-  playing(): MusicScene | null; // тема, що грає, або null
+  playing(): MusicScene | null; // сцена, чия тема грає, або null
+  track(): string | null; // п28.5: назва теми, що грає, або null
   enabled(): boolean; // тумблер «Музика»
   toggle(): boolean; // перемкнути і персистити; новий стан
 }
@@ -272,9 +372,16 @@ export function createMusic(deps: MusicDeps): Music {
   let ctx: MusicContext | null = null;
   let bus: Bus | null = null;
   let theme: MusicScene | null = null;
+  let idx = 0; // п28.5: номер теми сцени
   let bar = 0;
   let step = 0;
   let next = 0; // час наступного кроку на годиннику контексту
+
+  function pick(s: MusicScene): number {
+    const n = THEMES[s].length;
+    const v = deps.variant(s);
+    return ((Math.floor(v) % n) + n) % n;
+  }
 
   function tick(): void {
     const c = ctx;
@@ -284,12 +391,14 @@ export function createMusic(deps: MusicDeps): Music {
     while (next < c.currentTime + LOOKAHEAD) {
       if (step === 0) {
         const want = deps.scene();
+        const v = pick(want);
         if (want !== theme) {
           theme = want; // зміна сцени — на межі такту, з першого такту теми
+          idx = v;
           bar = 0;
-        }
+        } else if (bar === 0) idx = v; // п28.5: інша тема тієї самої сцени — лише в кінці петлі
       }
-      const th = THEMES[theme];
+      const th = THEMES[theme][idx];
       const sd = 60 / th.bpm / 4;
       playStep(c, bus, th, bar, step, next, sd);
       next += sd;
@@ -318,6 +427,7 @@ export function createMusic(deps: MusicDeps): Music {
     const now = c.currentTime;
     fadeTo(bus!.master, now, MUSIC_GAIN, FADE); // з поточної гучності: незавершене згасання не дає стрибка
     theme = deps.scene();
+    idx = pick(theme);
     bar = 0;
     step = 0;
     next = now + 0.05;
@@ -357,6 +467,7 @@ export function createMusic(deps: MusicDeps): Music {
     },
     sync,
     playing: () => (timer === null ? null : theme),
+    track: () => (timer === null || theme === null ? null : THEMES[theme][idx].name),
     enabled: () => on,
     toggle: () => {
       on = !on;
