@@ -1380,6 +1380,9 @@ describe('Т.159: меню на ворогові з клавіатури — «�
   afterAll(() => {
     vi.doUnmock('./core/mission');
     fixtureMission = null;
+    // shuffle (сід 792616, PR #603): бій закінчується банером «ЗАЧИЩЕНО» — без «Повернутись» вікно ролі старої партії
+    // лишалось над партією наступного блоку (п27.3: сюжетна картка чекала за ним)
+    if (document.getElementById('btn-close') !== null) closeBattle();
   });
   const step = scenarioSteps((n, f, t) => it(n, f, t));
   const tap = (x: number, y: number): void => {
