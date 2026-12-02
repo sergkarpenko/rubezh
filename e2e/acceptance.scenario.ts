@@ -14,6 +14,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import { ENEMY_KINDS, ENEMY_NAMES, ENEMY_ORDER } from '../src/core/enemies';
+import { LOOK_AS } from '../src/core/render-core';
 import { TICK_MINUTES } from '../src/core/geo';
 import { MISSION_MAP_H, MISSION_MAP_W, squadZone } from '../src/core/mission';
 import { BASE_SQUAD_ZONE } from '../src/core/base-map';
@@ -359,7 +360,8 @@ async function expectEnemyMenu(page: Page, mirror: CoreMirror, shot: NonNullable
   });
   expect(bust.url).toContain('enemy-portraits');
   expect(bust).toMatchObject({ w: 384, h: 384, size: [40, 40] });
-  expect(bust.pos).toBe(-(ENEMY_NAMES[kind].indexOf(own) % 4) * 40 + 'px ' + -ENEMY_ORDER.indexOf(kind) * 40 + 'px');
+  // п29.2 (ADR-0236 п. 10; аудит PR #611): ряд портрета — тип, кадри якого бере новий тип (LOOK_AS)
+  expect(bust.pos).toBe(-(ENEMY_NAMES[kind].indexOf(own) % 4) * 40 + 'px ' + -ENEMY_ORDER.indexOf(LOOK_AS[kind]) * 40 + 'px');
   await expect(menu.locator('[data-act="snap"] .em-meta')).toHaveText(
     shot.shooter.weapon.modes.snap.apCost + ' AP · ~' + mirror.shotOption('snap')!.chancePct + '%'
   );
@@ -2676,7 +2678,7 @@ for (const win of TOUCH_WINDOWS) {
 }
 
 // п28.2 (ADR-0228 EARS 1–4, ADR-0229; рішення власника Т.281 «А. Рядок», «Тип + «Перехопити» з номерами», «А. На місці
-// «Операцій»»): сценарій «Перед Брамою» (сід 7, два перехоплювачі) за 11 тіків — Брама, місія зонда, зонд у повітрі.
+// «Операцій»»): сценарій «Перед Брамою» (сід 25, два перехоплювачі; до п29.2 — сід 7, 11 тіків) за 13 тіків — Брама і зонд у повітрі.
 // Кожен старт — кнопка в «Операціях», поза ними кнопок старту немає; порядок — фінал, далі зонди; у рядку зонда в
 // повітрі — «Перехопити» і «✦ N» на кожен перехоплювач; «Наступний крок» веде до кнопки в «Операціях»; журнал — значок
 // з мишею, відкритий — на місці «Операцій»; права колонка — без вкладок і не порожня більш як наполовину (1440 × 900,
@@ -2694,7 +2696,7 @@ test('п28.2: «Операції» під мапою — усі старти, п
   await page.locator('#btn-start-scenarios').click();
   await page.locator('.scenario-item[data-scenario="gate"]').click();
   await expect(page.locator('#geo-panel')).toBeVisible();
-  for (let i = 0; i < 11; i++) await page.locator('#btn-tick').click();
+  for (let i = 0; i < 13; i++) await page.locator('#btn-tick').click();
   await expect(page.locator('#ops .op-air')).toHaveCount(1);
   const starts = 'button.mission, button.intercept, [id^="btn-chase-"], [id^="btn-incident-"]';
   expect(

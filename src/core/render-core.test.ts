@@ -1175,13 +1175,15 @@ describe('Т.147: межі гілок render-core (живі мутанти Т.11
     expect(ALIEN_RING).toMatch(/^#[0-9a-f]{6}$/);
     expect(FIGHTER_COLORS as readonly string[]).not.toContain(ALIEN_RING);
   });
-  it('п17.2: ENEMY_LOOK — демон пурпур; чотири різні кольори, жоден не колір бійця (п17.5: без літер)', () => {
+  it('п17.2: ENEMY_LOOK — демон пурпур; різні кольори, жоден не колір бійця (п17.5: без літер; п29.2 — шість)', () => {
     expect(ENEMY_LOOK.demon).toEqual({ ring: ALIEN_RING });
     expect(ENEMY_LOOK.hound).toEqual({ ring: '#ff3b30' });
     expect(ENEMY_LOOK.golem).toEqual({ ring: '#8fa3b8' });
     expect(ENEMY_LOOK.eye).toEqual({ ring: '#2ee6d6' });
+    expect(ENEMY_LOOK.swarm).toEqual({ ring: '#b8f03c' });
+    expect(ENEMY_LOOK.bomber).toEqual({ ring: '#ff9a1f' });
     const looks = Object.values(ENEMY_LOOK);
-    expect(new Set(looks.map((l) => l.ring)).size).toBe(4);
+    expect(new Set(looks.map((l) => l.ring)).size).toBe(6);
     for (const l of looks) {
       expect(l.ring).toMatch(/^#[0-9a-f]{6}$/);
       expect(FIGHTER_COLORS as readonly string[]).not.toContain(l.ring);

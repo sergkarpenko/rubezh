@@ -8,7 +8,7 @@ import { SCORE_PER_MISSION_WON, SCORE_PER_MONEY, SCORE_PER_PROBE_SHOT_DOWN, SCOR
 import { gateKeyDone, gateOpen } from '../core/assault';
 import { heartOpen, sealOpen, sealsDone } from '../core/second-goal';
 import { REGION_IDS, REGION_NAMES } from '../core/regions';
-import { ENEMY_KINDS, ENEMY_ORDER } from '../core/enemies';
+import { BASE_KINDS, ENEMY_KINDS } from '../core/enemies';
 import { TICK_MINUTES, geoDay } from '../core/geo';
 import { CHAMPION_TROPHY_NAME, KEY_PROJECTS, missingTrophies, type ProjectDef } from '../core/research';
 import type { Party } from '../core/save';
@@ -43,7 +43,7 @@ export function threatTitle(threat: number): string {
 // п22.7 (ADR-0189): рідкісний трофей «чемпіон» — останнім (рецепт «Еліксиру чемпіона»).
 export function trophiesText(party: Party): string {
   return [
-    ...ENEMY_ORDER.map((k) => ENEMY_KINDS[k].name.toLowerCase() + ' ' + party.research.trophies[k]),
+    ...BASE_KINDS.map((k) => ENEMY_KINDS[k].name.toLowerCase() + ' ' + party.research.trophies[k]),
     CHAMPION_TROPHY_NAME + ' ' + (party.research.trophies.champion ?? 0),
   ].join(' · ');
 }

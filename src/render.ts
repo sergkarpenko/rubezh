@@ -16,6 +16,7 @@
 
 import {
   ENEMY_LOOK,
+  LOOK_AS,
   RING_DY,
   RING_RX,
   RING_RY,
@@ -71,7 +72,7 @@ import {
 // П14.5: розмір світу для замикання скан-зони по X (куля; як RADAR_RANGE у geo.ts).
 import { WORLD_W } from './core/geo';
 import { grenadeZone } from './core/combat';
-import type { EnemyKind } from './core/enemies';
+import type { BaseKind, EnemyKind } from './core/enemies';
 import {
   ALIEN_STAND,
   ALIEN_STEP,
@@ -219,7 +220,7 @@ export const ATLAS_AIM_COL: Readonly<Record<ShotAim, number>> = { up: 5, down: 6
 // п17.5 (ADR-0152): атлас п'яти рядів — якір дула за типом ворога (`alien` — демон),
 // поле muzzle звіту `scripts/assets/units-t194-report.json`; у гончака — край риски удару
 // (трасера немає, якір лишається для повноти).
-export const MUZZLE_ANCHOR: Readonly<Record<'player' | 'alien' | Exclude<EnemyKind, 'demon'>, { x: number; y: number }>> = {
+export const MUZZLE_ANCHOR: Readonly<Record<'player' | 'alien' | Exclude<BaseKind, 'demon'>, { x: number; y: number }>> = {
   player: { x: 78, y: 45 }, // дуловий спалах АР-14 «Гарт» — правий край кадру fire (Т.134: нові аркуші)
   alien: { x: 4, y: 49 }, // дуло гармати демона — лівий край кадру fire (п17.5: новий аркуш)
   hound: { x: 14, y: 56 }, // край риски кігтів
@@ -238,10 +239,12 @@ export const MUZZLE_AIM: Readonly<Partial<Record<keyof typeof MUZZLE_ANCHOR, Rea
 };
 
 // п17.5: ряд атласа за типом ворога (ряд 0 — оперативник); без типу — демон.
-export const ATLAS_ROW: Readonly<Record<EnemyKind, number>> = { demon: 1, hound: 2, golem: 3, eye: 4 };
+// п29.2 (ADR-0236 п. 5): трутень і підривник — ряди ока й гончака до аркушів п29.6 (LOOK_AS).
+export const ATLAS_ROW: Readonly<Record<EnemyKind, number>> = { demon: 1, hound: 2, golem: 3, eye: 4, swarm: 4, bomber: 2 };
 
 function muzzleKey(side: 'player' | 'alien', kind?: EnemyKind): keyof typeof MUZZLE_ANCHOR {
-  return side === 'player' || kind === undefined || kind === 'demon' ? side : kind;
+  const look = kind === undefined ? 'demon' : LOOK_AS[kind]; // п29.2: новий тип — якір чинного (LOOK_AS)
+  return side === 'player' || look === 'demon' ? side : look;
 }
 
 // п21.6: чи має вигляд кадри «угору» / «униз» (без них — бічний кадр, промінь з центру).

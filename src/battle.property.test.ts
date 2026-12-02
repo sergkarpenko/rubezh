@@ -91,7 +91,7 @@ function build(a: Arena): GameState {
     // п20.4 (ADR-0168): зброя оперативника з «Кузні» — за номером клітинки (spot < 11 — «Гарт»: приклади лишаються)
     const weapon = WEAPONS[spot < 11 ? 'rifle' : WEAPON_IDS[spot % WEAPON_IDS.length]];
     if (side === 'player') return makeUnit({ id: side[0] + i, side, pos: at(c), hp: 10 - (i % 3), weapon });
-    // п17.2 (ADR-0149): вороги всіх чотирьох типів — тип з номера клітинки (spot < 7 — демон: приклади Т.18 лишаються з демоном)
+    // п17.2 (ADR-0149): вороги всіх типів (п29.2 — і трутні з підривниками) — тип з номера клітинки (spot < 7 — демон: приклади Т.18 лишаються з демоном)
     const e = makeEnemy(ENEMY_ORDER[Math.floor(spot / 7) % ENEMY_ORDER.length], side[0] + i, 0, at(c));
     e.hp = e.maxHp - (i % 3);
     return e;

@@ -1,17 +1,41 @@
 // src/core/enemies.ts
 // п17.2 (ADR-0149 п. 1–3, 8–12): типи ворогів — демон, гончак, голем, око.
+// п29.2 (ADR-0236; ADR-0235 п. 9–11): «рій» трутнів (місце складу — зграя з трьох) і «підривник».
 // ADR-0002: чисте ядро без DOM/Canvas. ADR-0003: склад місії — окремий
 // генератор від сіду місії (`ENEMY_MIX_SALT`), бойовий RNG не зсувається.
 //
 // Відсутній `Unit.kind` ≡ демон (ADR-0149 п. 9): демона ядро будує без поля,
 // тож бій лише з демонами — байт-у-байт як до фази 17, крім імені (п21.5: з пулу, ADR-0179).
 
-import { ALIEN_CUTTER, makeUnit, mulberry32, type ShotProfile, type Unit, type Vec2, type Weapon } from './combat';
+import {
+  ALIEN_CUTTER,
+  GRENADE_DAMAGE,
+  isImpassable,
+  isInside,
+  makeUnit,
+  mulberry32,
+  type GameMap,
+  type ShotProfile,
+  type Unit,
+  type Vec2,
+  type Weapon,
+} from './combat';
 
-export type EnemyKind = 'demon' | 'hound' | 'golem' | 'eye';
+export type EnemyKind = 'demon' | 'hound' | 'golem' | 'eye' | 'swarm' | 'bomber';
 
-// Порядок — порядок появи за загрозою (ADR-0149 п. 3, ADR-0153 п. 14); вибір складу йде цим порядком.
-export const ENEMY_ORDER: readonly EnemyKind[] = ['demon', 'hound', 'golem', 'eye'];
+// Порядок — чотири типи Фази 17 за загрозою (ADR-0149 п. 3, ADR-0153 п. 14), далі нові типи Фази 29
+// за загрозою (п29.2, ADR-0236): нові — в кінці, тож індекс чинного типу (сіль імен `enemyNameStart`,
+// ряд портретів) і склад місії на загрозі, нижчій за найменший новий поріг, — як до п29.2.
+// Вибір складу йде цим порядком серед доступних (`kindsForThreat` фільтрує за порогом).
+export const ENEMY_ORDER: readonly EnemyKind[] = ['demon', 'hound', 'golem', 'eye', 'swarm', 'bomber'];
+
+// п29.2 (ADR-0236 п. 6): чотири типи Фази 17 — трофеї (сховище, ціни, сейв) і «по одному кожного» Брами
+// й «Серця» (`gateMix`, ADR-0235 п. 9); трофеї нових типів — кандидат п29.8–п29.9.
+export type BaseKind = 'demon' | 'hound' | 'golem' | 'eye';
+export const BASE_KINDS: readonly BaseKind[] = ['demon', 'hound', 'golem', 'eye'];
+export function isBaseKind(k: EnemyKind): k is BaseKind {
+  return (BASE_KINDS as readonly string[]).includes(k);
+}
 
 // Один профіль на всі три режими: у зброї з `only` профілі недоступних режимів
 // дорівнюють дозволеному (ADR-0149 п. 10) — дозор бере `modes.snap` за чинним правилом.
@@ -50,6 +74,27 @@ export const EYE_BEAM: Weapon = {
   only: ['aimed'],
 };
 
+// п29.2 (ADR-0236 п. 2, рішення власника «Легкий рій»): жало трутня — шкода 1–3 на 5 клітинок, лише швидкий
+// постріл за 2 AP; точність юніта 0,55 × модифікатор 1.
+export const SWARM_STING: Weapon = {
+  name: 'Жало',
+  damage: [1, 3],
+  range: 5,
+  modes: sameModes({ apCost: 2, accuracyMod: 1, shots: 1 }),
+  only: ['snap'],
+};
+
+// п29.2 (ADR-0236 п. 3, рішення власника «Швидкий, як гончак»): заряд підривника — не постріл, а вибух
+// (`detonate` у combat.ts: хрест із п'яти клітинок, шкода гранати); зброя — для меню на ворогові
+// (шкода й дальність «впритул»). Підривник не стріляє і не стає в дозор (`assertCanFire`, `setOverwatch`).
+export const BOMBER_CHARGE: Weapon = {
+  name: 'Заряд',
+  damage: [GRENADE_DAMAGE[0], GRENADE_DAMAGE[1]],
+  range: 1,
+  modes: sameModes({ apCost: 1, accuracyMod: 1, shots: 1 }),
+  only: ['snap'],
+};
+
 export interface EnemyKindDef {
   name: string; // назва типу — перше слово імені «<назва> <ім'я>» (ENEMY_NAMES)
   hp: number;
@@ -67,9 +112,15 @@ export const ENEMY_KINDS: Record<EnemyKind, EnemyKindDef> = {
   hound: { name: 'Гончак', hp: 7, ap: 14, accuracy: [0.85], weapon: HOUND_CLAWS, armor: 0, fromThreat: 8 },
   golem: { name: 'Голем', hp: 16, ap: 8, accuracy: [0.4], weapon: GOLEM_CANNON, armor: 2, fromThreat: 17 },
   eye: { name: 'Око', hp: 8, ap: 10, accuracy: [0.65], weapon: EYE_BEAM, armor: 0, fromThreat: 27 },
+  // п29.2 (ADR-0236 п. 2–3): HP і AP — одного трутня (у зграї їх SWARM_SIZE); точність підривника — не стріляє
+  swarm: { name: 'Трутень', hp: 3, ap: 12, accuracy: [0.55], weapon: SWARM_STING, armor: 0, fromThreat: 12 },
+  bomber: { name: 'Підривник', hp: 6, ap: 14, accuracy: [0.5], weapon: BOMBER_CHARGE, armor: 0, fromThreat: 22 },
 };
 
 export const GOLEM_LIMIT = 1; // голем — не більше одного на місію (ADR-0149 п. 8)
+// п29.2 (ADR-0236 п. 2): зграя трутнів — одне місце складу, SWARM_SIZE юнітів поруч; одна зграя на бій
+export const SWARM_SIZE = 3;
+export const SWARM_LIMIT = 1;
 // Сіль окремого генератора складу: `mulberry32(seed ^ ENEMY_MIX_SALT)` (ADR-0149 п. 12).
 export const ENEMY_MIX_SALT = 0x9e3779b9;
 
@@ -87,7 +138,7 @@ export function kindsForThreat(threat: number): EnemyKind[] {
 // Склад місії з n ворогів (ADR-0149 п. 8): перший — демон, решта — випадково
 // з доступних типів avail (п18.3: набір — параметром, kindsForThreat); голем, що вже є, —
 // перевибір з решти доступних. Генератор окремий від бойового RNG; лише демони —
-// без витягання чисел.
+// без витягання чисел. п29.2: зграя, що вже є (SWARM_LIMIT), — так само перевибір (`limitPool`).
 export function enemyMix(avail: readonly EnemyKind[], n: number, seed: number): EnemyKind[] {
   const kinds: EnemyKind[] = [];
   if (n <= 0) return kinds;
@@ -98,11 +149,19 @@ export function enemyMix(avail: readonly EnemyKind[], n: number, seed: number): 
   }
   const rng = mulberry32((seed ^ ENEMY_MIX_SALT) >>> 0);
   while (kinds.length < n) {
-    const golems = kinds.filter((k) => k === 'golem').length;
-    const pool = golems >= GOLEM_LIMIT ? avail.filter((k) => k !== 'golem') : avail;
+    const pool = limitPool(avail, kinds, GOLEM_LIMIT);
     kinds.push(pool[Math.floor(rng() * pool.length)]);
   }
   return kinds;
+}
+
+// Доступні типи без тих, що вичерпали ліміт на бій: голем — golemLimit (місія 1, Брама 2), зграя — SWARM_LIMIT.
+// Без голема й зграї в складі — сам avail (той самий масив: для чотирьох типів Фази 17 витягання — як до п29.2).
+export function limitPool(avail: readonly EnemyKind[], kinds: readonly EnemyKind[], golemLimit: number): readonly EnemyKind[] {
+  const golems = kinds.filter((k) => k === 'golem').length;
+  const swarms = kinds.filter((k) => k === 'swarm').length;
+  if (golems < golemLimit && swarms < SWARM_LIMIT) return avail;
+  return avail.filter((k) => !(k === 'golem' && golems >= golemLimit) && !(k === 'swarm' && swarms >= SWARM_LIMIT));
 }
 
 // п21.5 (ADR-0179, рішення власника «А. Як запропоновано»): пул імен на тип — коротко,
@@ -114,6 +173,9 @@ export const ENEMY_NAMES: Readonly<Record<EnemyKind, readonly string[]>> = {
   hound: ['Скрегіт', 'Рик', 'Хрип', 'Шкряб', 'Гарк', 'Клац', 'Вереск', 'Хрусь'],
   golem: ['Клепач', 'Поршень', 'Болт', 'Шатун', 'Клапан', 'Котел', 'Гвинт', 'Брязк'],
   eye: ['Зір', 'Відблиск', 'Спалах', 'Мерех', 'Блиск', 'Жар', 'Сяйв', 'Полиск'],
+  // п29.2 (ADR-0236 п. 4, рішення власника «Трутень і Підривник»)
+  swarm: ['Дзиж', 'Зум', 'Бзик', 'Жуж', 'Гуд', 'Дзінь', 'Шурх', 'Віз'],
+  bomber: ['Ґніт', 'Запал', 'Гуркіт', 'Тріск', 'Шквар', 'Димок', 'Жарок', 'Гуп'],
 };
 
 // Зсув пулу за сідом місії і типом — ціла арифметика без RNG (ADR-0179 п. 2): бойовий RNG
@@ -156,7 +218,41 @@ export function makeEnemy(kind: EnemyKind, id: string, index: number, pos: Vec2,
 }
 
 // Вороги місії за складом: id 'a1'.., імена — з пулу типу за порядком серед свого типу і сідом місії.
-export function makeEnemies(kinds: readonly EnemyKind[], spawn: readonly Vec2[], seed = 0): Unit[] {
-  const seen: Record<EnemyKind, number> = { demon: 0, hound: 0, golem: 0, eye: 0 };
-  return kinds.map((k, i) => makeEnemy(k, 'a' + (i + 1), seen[k]++, spawn[i], seed));
+// п29.2 (ADR-0236 п. 2): місце 'swarm' — зграя з SWARM_SIZE трутнів: перший на клітинці місця, решта —
+// на вільних клітинках поруч (`swarmCells`, потрібна мапа; без мапи — лише перший); id — підряд за всіма
+// юнітами, тож без зграї склад, id й імена — як до п29.2.
+export function makeEnemies(
+  kinds: readonly EnemyKind[],
+  spawn: readonly Vec2[],
+  seed = 0,
+  map?: GameMap,
+  avoid: readonly Vec2[] = []
+): Unit[] {
+  const seen: Record<EnemyKind, number> = { demon: 0, hound: 0, golem: 0, eye: 0, swarm: 0, bomber: 0 };
+  const out: Unit[] = [];
+  const add = (k: EnemyKind, pos: Vec2): void => {
+    out.push(makeEnemy(k, 'a' + (out.length + 1), seen[k]++, pos, seed));
+  };
+  kinds.forEach((k, i) => {
+    add(k, spawn[i]);
+    if (k !== 'swarm' || map === undefined) return;
+    const taken = [...spawn.slice(0, kinds.length), ...avoid, ...out.map((u) => u.pos)];
+    for (const c of swarmCells(map, spawn[i], taken, SWARM_SIZE - 1)) add(k, c);
+  });
+  return out;
+}
+
+// п29.2: до count вільних клітинок біля center — кільцями Чебишева 1, потім 2; у кільці — рядками згори
+// вниз, зліва направо (без RNG); у межах мапи, прохідні, не в taken. Менше вільних — менше клітинок.
+export function swarmCells(map: GameMap, center: Vec2, taken: readonly Vec2[], count: number): Vec2[] {
+  const out: Vec2[] = [];
+  const busy = (c: Vec2): boolean => [...taken, ...out].some((t) => t.x === c.x && t.y === c.y);
+  for (let r = 1; r <= 2 && out.length < count; r++)
+    for (let dy = -r; dy <= r && out.length < count; dy++)
+      for (let dx = -r; dx <= r && out.length < count; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const c = { x: center.x + dx, y: center.y + dy };
+        if (isInside(map, c) && !isImpassable(map, c) && !busy(c)) out.push(c);
+      }
+  return out;
 }

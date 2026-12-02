@@ -150,6 +150,17 @@ export function movedThisTurn(state: GameState, u: Unit): boolean {
   return false;
 }
 
+// п29.2 (ADR-0236 п. 2): чи юніт уже стріляв у цьому півході (по юніту чи по бочці) — так само з журналу від
+// останньої події `turn` (аудит PR #611: трутень по бочці стріляв до шести разів за хід).
+export function firedThisTurn(state: GameState, u: Unit): boolean {
+  for (let i = state.log.length - 1; i >= 0; i--) {
+    const e = state.log[i];
+    if (e.type === 'turn') return false;
+    if ((e.type === 'shot' || e.type === 'barrel_shot') && e.shooterId === u.id) return true;
+  }
+  return false;
+}
+
 // п20.3 (ADR-0167 п. 2): хід з укриттям замість жадібного шляху greedy (вже обрізаного
 // до бюджету). Кандидати — клітинки, досяжні за budget кроків, ближчі до цілі, ніж
 // клітинка юніта, і не далі за кінець greedy більше ніж на COVER_SLACK; keep (за

@@ -21,7 +21,7 @@ import {
   gateOpen,
   makeTurret,
 } from './assault';
-import { ENEMY_ORDER, kindsForThreat, enemyKind, enemyName } from './enemies';
+import { BASE_KINDS, kindsForThreat, enemyKind, enemyName } from './enemies';
 import { SQUAD_SPAWN, connectedMap, makeSoldier, missionOutcome, textSeed } from './mission';
 import { DEFAULT_PARTY_POLICY, partyBotAssaultStep, partyBotGateStep } from './party-bot';
 import { applyMissionResult, readySoldiers } from './squad';
@@ -309,10 +309,11 @@ describe('п18.4: фінал «Брама Розриву» (ADR-0153 п. 17)', (
     for (let seed = 0; seed < 200; seed++) {
       const kinds = gateMix(kindsForThreat(100), seed);
       expect(kinds).toHaveLength(GATE_ENEMIES);
-      expect(kinds.slice(0, 4)).toEqual(ENEMY_ORDER);
+      expect(kinds.slice(0, 4)).toEqual(BASE_KINDS); // п29.2 (ADR-0236 п. 6): по одному — чотири типи Фази 17
       expect(kinds.filter((k) => k === 'golem').length).toBeLessThanOrEqual(2);
+      expect(kinds.filter((k) => k === 'swarm').length).toBeLessThanOrEqual(1); // п29.2: одна зграя на бій
     }
-    expect(gateMix(['demon'], 7)).toEqual([...ENEMY_ORDER, 'demon', 'demon']);
+    expect(gateMix(['demon'], 7)).toEqual([...BASE_KINDS, 'demon', 'demon']);
     expect(gateMix(kindsForThreat(100), 7)).toEqual(gateMix(kindsForThreat(100), 7));
     // пул без голема, коли два вже є: перебором сідів знаходимо склад із двома големами
     expect([...Array(200).keys()].some((s) => gateMix(kindsForThreat(100), s).filter((k) => k === 'golem').length === 2)).toBe(true);

@@ -255,9 +255,11 @@ describe('п22.8: «Стимулятор» в авто-бою (ai-bot)', () => {
 });
 
 describe('п22.8: повна партія політики кампанії', () => {
-  it('сід 7 «норма»: бот вчить обидві «Тактичні мережі», купує казан II, варить витратники (вжиток — тест `botTurn` вище)', () => {
+  // п29.2 (рій і підривник, ADR-0236): на сіді 7 перемога в день «Ключа брами» — дослідників ще не звільнено; скан 1–20 —
+  // лише алхімік на кінці в сідів 1, 3, 5, 6, 10, 12–20 — сід 3
+  it('сід 3 «норма»: бот вчить обидві «Тактичні мережі», купує казан II, варить витратники (вжиток — тест `botTurn` вище)', () => {
     let last: Party | null = null;
-    const r = simulateParty(7, 'норма', { policy: CAMPAIGN_POLICY, onTick: (p) => (last = p as Party) });
+    const r = simulateParty(3, 'норма', { policy: CAMPAIGN_POLICY, onTick: (p) => (last = p as Party) });
     const fin = last as unknown as Party;
     expect(r.outcome).toBe('перемога');
     expect(r.completedProjects).toEqual(expect.arrayContaining(['tac-net-1', 'tac-net-2']));

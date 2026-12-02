@@ -88,6 +88,8 @@ export interface Unit {
   // п26.4 (ADR-0216; ADR-0213 п. 15): засідник — до контакту (поки сторона ворогів не бачить бійця)
   // тримає дозор на місці, а не йде патрулем; контакт знімає позначку назавжди.
   ambush?: boolean;
+  // п29.2 (ADR-0236 п. 3): підривник уже вибухнув (після смерті — один вибух; поза сейвом, як решта бою)
+  blasted?: boolean;
 }
 
 // П11.4 (ADR-0058): витратники юніта в цьому бою. «По одній на місцію»:
@@ -126,7 +128,8 @@ export type GameEvent =
   // П11.4 (ADR-0058): події нових бойових дій з витратниками
   | { type: 'heal'; unitId: string; targetId: string; healed: number }
   // п26.4 (ADR-0216): barrel — вибух бочки «Промзони» (unitId — хто його спричинив: стрілець чи кидач гранати)
-  | { type: 'grenade'; unitId: string; center: Vec2; hits: { unitId: string; damage: number }[]; barrel?: true }
+  | { type: 'grenade'; unitId: string; center: Vec2; hits: { unitId: string; damage: number }[]; barrel?: true; bomb?: true }
+  // п29.2 (ADR-0236 п. 3): bomb — вибух підривника (unitId — сам підривник; подія після його смерті)
   // П15.2 (ADR-0075): солдат евакуйований з зони висадки (одна подія на солдата)
   | { type: 'evac_unit'; unitId: string }
   // п16.3 (ADR-0147 п. 11): дії ролей. «Точний постріл» — мітка перед звичайною
@@ -249,6 +252,8 @@ export const HEAL_AMOUNT = 3; // +3 HP, не вище maxHp
 export const GRENADE_AP_COST = 4; // «Кидок гранати»: 4 AP
 export const GRENADE_RANGE = 6; // дальність кидка (Чебишев) — менша за радіус огляду 12 (map.ts)
 export const GRENADE_DAMAGE: [number, number] = [3, 5]; // пошкодження всієї зони вибуху (один кидок RNG)
+// п29.2 (ADR-0236 п. 3, рішення власника «Швидкий, як гончак»): вибух підривника — хрест гранати, шкода гранати
+export const BOMB_AP_COST = 1;
 
 // п16.3 (ADR-0147 п. 3): дії ролей; числа — кандидати, probe п16.5.
 export const STIM_AP_BONUS = 3; // п22.5: «Стимулятор» — +3 AP цього ходу, сам — 0 AP (кандидат, probe п22.8)
@@ -704,6 +709,7 @@ export function setOverwatch(state: GameState, unitId: string): void {
   const u = getUnit(state, unitId);
   requireActive(state, u);
   if (u.civilian || u.anchor) throw new Error(u.civilian ? 'Цивільний не стає в дозор' : 'Якір не стає в дозор'); // п23.5
+  if (u.kind === 'bomber') throw new Error('Підривник не стає в дозор'); // п29.2 (ADR-0236 п. 3)
   if (u.overwatch) return;
   if (u.ap < OVERWATCH_AP_COST) throw new Error('Недостатньо очок дій для дозору');
   u.ap -= OVERWATCH_AP_COST;
@@ -778,6 +784,7 @@ function fireOnce(
     }
   }
   state.log.push({ type: 'shot', shooterId: shooter.id, targetId: target.id, mode, hit, damage });
+  bomberBlasts(state); // п29.2: загиблий підривник вибухає після події пострілу
   return { hit, damage };
 }
 
@@ -833,6 +840,7 @@ function assertCanFire(state: GameState, s: Unit, t: Unit, mode: ShotMode): void
   requireActive(state, s);
   if (s.civilian) throw new Error('Цивільний не стріляє'); // п23.5 (ADR-0196): без зброї
   if (s.anchor) throw new Error('Якір не стріляє');
+  if (s.kind === 'bomber') throw new Error('Підривник не стріляє — він вибухає'); // п29.2 (ADR-0236 п. 3)
   if (!t.alive) throw new Error('Ціль уже мертва');
   if (s.side === t.side) throw new Error('Вогонь по своїх заборонений');
   // п17.2 (ADR-0149 п. 10, EARS 5): режим, якого немає у зброї; ціль ближнього бою — лише впритул
@@ -991,12 +999,13 @@ export function throwGrenade(state: GameState, throwerId: string, center: Vec2):
 
 // Вибух у хресті навколо center (граната чи бочка): один кидок RNG на вибух — споживання rng не
 // залежить від зони (детермінізм); подія grenade (barrel — вибух бочки) — після смертей, як досі.
-function blast(state: GameState, u: Unit, center: Vec2, barrel: boolean): { damage: number; affected: Unit[] } {
+function blast(state: GameState, u: Unit, center: Vec2, barrel: boolean, bomb = false): { damage: number; affected: Unit[] } {
   const zone = grenadeZone(center);
   const affected = state.units.filter((t) => t.alive && inCells(t.pos, zone));
   const dmin = GRENADE_DAMAGE[0];
   const dmax = GRENADE_DAMAGE[1];
-  const damage = dmin + Math.floor(state.rng() * (dmax - dmin + 1));
+  // п29.2 (ADR-0236 п. 8; аудит PR #611): вибух підривника — і з «Попелом» виводку (dmgBonus), як кожне влучання юніта
+  const damage = dmin + Math.floor(state.rng() * (dmax - dmin + 1)) + (bomb ? (u.dmgBonus ?? 0) : 0);
   const hits: { unitId: string; damage: number }[] = [];
   // п22.5: «Щит» поглинає й гранату (свою теж); події щитів — до смертей (серія смертей рендера не рветься, аудит PR #551)
   const shielded = new Set(affected.filter((t) => useShield(state, t)).map((t) => t.id));
@@ -1014,9 +1023,41 @@ function blast(state: GameState, u: Unit, center: Vec2, barrel: boolean): { dama
   state.log.push(
     barrel
       ? { type: 'grenade', unitId: u.id, center: { ...center }, hits, barrel: true }
-      : { type: 'grenade', unitId: u.id, center: { ...center }, hits }
+      : bomb
+        ? { type: 'grenade', unitId: u.id, center: { ...center }, hits, bomb: true }
+        : { type: 'grenade', unitId: u.id, center: { ...center }, hits }
   );
+  bomberBlasts(state); // п29.2: підривник, убитий вибухом, вибухає слідом (ланцюг)
   return { damage, affected };
+}
+
+// --- п29.2 (ADR-0236 п. 3; ADR-0235 п. 11, EARS 3): підривник ---
+
+// Підривник вибухає сам: стоїть поруч по стороні клітинки (Манхеттен 1) з юнітом іншої сторони — так ціль
+// у хресті вибуху; BOMB_AP_COST. Підривник гине (подія death, убивця — він сам), далі — вибух (`bomberBlasts`).
+export function detonate(state: GameState, unitId: string): void {
+  const u = getUnit(state, unitId);
+  requireActive(state, u);
+  if (u.kind !== 'bomber') throw new Error('Вибухає лише підривник');
+  if (u.ap < BOMB_AP_COST) throw new Error('Недостатньо очок дій для вибуху');
+  u.ap -= BOMB_AP_COST;
+  u.hp = 0;
+  u.alive = false;
+  state.log.push({ type: 'death', unitId: u.id, killerId: u.id });
+  bomberBlasts(state);
+}
+
+// Кожен загиблий підривник, що ще не вибухнув, вибухає (порядок юнітів): хрест із п'яти клітинок навколо
+// клітинки, де загинув, шкода гранати (один кидок бойового RNG) — усім у зоні, і своїм; убивства зараховує
+// підривнику лише по іншій стороні, як граната; бочки в зоні — ланцюгом (ADR-0216). Без загиблих підривників —
+// нічого (RNG і журнал — як до п29.2).
+function bomberBlasts(state: GameState): void {
+  for (const b of state.units) {
+    if (b.alive || b.kind !== 'bomber' || b.blasted) continue;
+    b.blasted = true;
+    blast(state, b, b.pos, false, true);
+    explodeChain(state, b, grenadeZone(b.pos));
+  }
 }
 
 // --- п26.4 (ADR-0216; ADR-0213 п. 16): бочки «Промзони» ---

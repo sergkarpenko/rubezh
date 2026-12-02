@@ -53,7 +53,7 @@ import {
   type DifficultyPreset,
   type SecondGoalState,
 } from './campaign';
-import { ENEMY_ORDER } from './enemies';
+import { BASE_KINDS } from './enemies';
 import { createRegions, regionOf, REGION_IDS, TRUST_MAX, type RegionId, type Regions } from './regions';
 import {
   copyIncidents,
@@ -1000,7 +1000,7 @@ function validTrophies(t: unknown): boolean {
   if (t === null || typeof t !== 'object' || Array.isArray(t)) return false;
   // аудит PR #513: не `in` — він бачить ключі прототипу («constructor», «toString»)
   return Object.entries(t).every(
-    ([k, v]) => ((ENEMY_ORDER as readonly string[]).includes(k) || k === 'champion') && Number.isInteger(v) && (v as number) >= 0
+    ([k, v]) => ((BASE_KINDS as readonly string[]).includes(k) || k === 'champion') && Number.isInteger(v) && (v as number) >= 0
   );
 }
 

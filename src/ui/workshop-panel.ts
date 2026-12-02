@@ -26,7 +26,7 @@ import { REGION_IDS, REGION_NAMES, type RegionId } from '../core/regions';
 import { forgePrice, sciencePrice } from '../core/campaign';
 import { CHAMPION_TROPHY_NAME, bestLevel, missingTrophies, type TrophyCost } from '../core/research';
 import { BREW_IDS, BREW_LEVEL, FAST_BREW_LEVEL, CAULDRON_DOUBLE_LEVEL, brewItem, type BrewItemId } from '../core/workshop';
-import { ENEMY_KINDS, ENEMY_ORDER } from '../core/enemies';
+import { BASE_KINDS, ENEMY_KINDS } from '../core/enemies';
 import type { WorkshopOrder } from '../core/workshop';
 import type { Party } from '../core/save';
 import { itemEffect } from './effects';
@@ -42,7 +42,7 @@ const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;'
 
 // п18.5, п22.7 (ADR-0189): ціна в трофеях — «демон 6, гончак 3», трофей «чемпіон» — останнім.
 export function trophyListText(cost: TrophyCost | undefined): string {
-  const parts = ENEMY_ORDER.filter((k) => (cost?.[k] ?? 0) > 0).map((k) => ENEMY_KINDS[k].name.toLowerCase() + ' ' + cost?.[k]);
+  const parts = BASE_KINDS.filter((k) => (cost?.[k] ?? 0) > 0).map((k) => ENEMY_KINDS[k].name.toLowerCase() + ' ' + cost?.[k]);
   if ((cost?.champion ?? 0) > 0) parts.push(CHAMPION_TROPHY_NAME + ' ' + cost?.champion);
   return parts.join(', ');
 }

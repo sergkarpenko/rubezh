@@ -286,3 +286,15 @@ describe('п23.6: цивільний і якір кодом', () => {
     expect('figure' in s).toBe(false);
   });
 });
+
+// п29.2 (ADR-0236 п. 10, рішення власника «Чинні кадри»): трутень і підривник до аркушів п29.6 — кадри, ряд атласа
+// й якір дула ока і гончака; кільце — своє.
+describe('п29.2: трутень і підривник — кадри чинних типів', () => {
+  it('ряд атласа й дуло — як в ока (трутень) і гончака (підривник), з кадрами «угору» / «униз» у трутня', () => {
+    expect([ATLAS_ROW.swarm, ATLAS_ROW.bomber]).toEqual([ATLAS_ROW.eye, ATLAS_ROW.hound]);
+    for (const aim of [undefined, 'up', 'down'] as const) {
+      expect(muzzlePoint('alien', true, 100, 100, 2, 'swarm', aim)).toEqual(muzzlePoint('alien', true, 100, 100, 2, 'eye', aim));
+      expect(muzzlePoint('alien', false, 100, 100, 0, 'bomber', aim)).toEqual(muzzlePoint('alien', false, 100, 100, 0, 'hound', aim));
+    }
+  });
+});

@@ -24,6 +24,7 @@ import {
 } from '../core/combat';
 import { ENEMY_NAMES, ENEMY_ORDER, enemyKind, type EnemyKind } from '../core/enemies';
 import { ATLAS_ROW } from '../render';
+import { LOOK_AS } from '../core/render-core';
 import { coverMenuLine } from './cover-ui';
 import { broodEffect, broodName, type BroodId } from '../core/broods';
 import unitAtlasUrl from '../../assets/units-atlas.png';
@@ -181,7 +182,7 @@ export const ENEMY_PORTRAIT_SIZE = 40;
 export const ENEMY_FACES = 4;
 export function enemyPortraitCell(kind: EnemyKind, name: string): { col: number; row: number } {
   const i = ENEMY_NAMES[kind].indexOf(name.split(' ')[1] ?? '');
-  return { col: Math.max(i, 0) % ENEMY_FACES, row: ENEMY_ORDER.indexOf(kind) };
+  return { col: Math.max(i, 0) % ENEMY_FACES, row: ENEMY_ORDER.indexOf(LOOK_AS[kind]) }; // п29.2: новий тип — ряд чинного
 }
 export function enemyFaceStyle(kind: EnemyKind, name: string): string {
   const c = enemyPortraitCell(kind, name);

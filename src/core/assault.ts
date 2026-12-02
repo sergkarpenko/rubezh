@@ -21,7 +21,7 @@
 import { RIFLE, createGame, makeUnit, mulberry32, type Unit, type UnitItems, type UnitRole, type Vec2 } from './combat';
 import { connectedMap, extraEnemies, flankCoverFor, placeSquad, squadZone, textSeed, type Mission } from './mission';
 import { ASSAULT_BROOD, applyBroods, broodOfRule } from './broods';
-import { ENEMY_MIX_SALT, ENEMY_ORDER, enemyMix, kindsForThreat, makeEnemies, type EnemyKind } from './enemies';
+import { BASE_KINDS, ENEMY_MIX_SALT, enemyMix, kindsForThreat, limitPool, makeEnemies, type EnemyKind } from './enemies';
 import { campaignScore } from './campaign';
 import { heartOpen } from './second-goal';
 import { geoDay } from './geo';
@@ -99,7 +99,10 @@ export function createAssault(party: Party, opts: CampaignBattleOptions): Missio
   const postHp = postTurrets(party.base, gateTurrets.length);
   const turrets = [...gateTurrets, ...postHp.map((hp, j) => makeTurret(gateTurrets.length + j, layout.posts[j].pos, hp))];
   const n = ASSAULT_ENEMIES + extraEnemies(opts.squad.length); // п22.4, п22.8: +1 лише за п'ятого
-  const aliens = makeEnemies(enemyMix(kindsForThreat(party.campaign.threat), n, seed), layout.entry, seed);
+  const aliens = makeEnemies(enemyMix(kindsForThreat(party.campaign.threat), n, seed), layout.entry, seed, layout.map, [
+    ...layout.squad,
+    ...turrets.map((t) => t.pos),
+  ]); // п29.2: зграя — поруч зі своїм місцем
   applyBroods(aliens, seed, { brood: broodOfRule(ASSAULT_BROOD, seed), threat: party.campaign.threat, champion: false }); // п22.6 (ADR-0188)
   const state = createGame({
     map: layout.map,
@@ -150,12 +153,13 @@ export function gateOpen(party: Pick<Party, 'research' | 'campaign' | 'geo'>): b
 
 // Склад фіналу: по одному кожного типу, далі ще два з доступних (голем ≤ 2) — окремий генератор.
 // п22.4: n — з надбавкою за загін (типово GATE_ENEMIES — склад як до п22.4).
+// п29.2 (ADR-0236 п. 6; ADR-0235 п. 9): «по одному кожного» — чотири типи Фази 17 (BASE_KINDS); нові типи —
+// лише серед решти з avail, тобто зі свого порога загрози; зграя трутнів — не більше SWARM_LIMIT.
 export function gateMix(avail: readonly EnemyKind[], seed: number, n = GATE_ENEMIES): EnemyKind[] {
-  const kinds: EnemyKind[] = [...ENEMY_ORDER];
+  const kinds: EnemyKind[] = [...BASE_KINDS];
   const rng = mulberry32((seed ^ ENEMY_MIX_SALT) >>> 0);
   while (kinds.length < n) {
-    const golems = kinds.filter((k) => k === 'golem').length;
-    const pool = golems >= GATE_GOLEM_LIMIT ? avail.filter((k) => k !== 'golem') : avail;
+    const pool = limitPool(avail, kinds, GATE_GOLEM_LIMIT);
     kinds.push(pool[Math.floor(rng() * pool.length)]);
   }
   return kinds;
@@ -168,7 +172,13 @@ export function createGateMission(party: Party, opts: CampaignBattleOptions): Mi
   const map = connectedMap(seed, GATE_MAP, GATE_MAP, GATE_SPAWN, GATE_ZONE_CENTER);
   placeSquad(opts.squad);
   const n = GATE_ENEMIES + extraEnemies(opts.squad.length); // п22.4, п22.8: +1 лише за п'ятого
-  const aliens = makeEnemies(gateMix(kindsForThreat(party.campaign.threat), seed, n), [...GATE_SPAWN, ...GATE_EXTRA_CELLS], seed);
+  const aliens = makeEnemies(
+    gateMix(kindsForThreat(party.campaign.threat), seed, n),
+    [...GATE_SPAWN, ...GATE_EXTRA_CELLS],
+    seed,
+    map,
+    opts.squad.map((u) => u.pos)
+  );
   applyBroods(aliens, seed, { brood: 'mixed', threat: party.campaign.threat, champion: false }); // п22.6 (ADR-0188): кожен — свого виводку
   const state = createGame({
     map,
@@ -211,7 +221,13 @@ export function createHeartMission(party: Party, opts: CampaignBattleOptions): M
   const map = connectedMap(seed, GATE_MAP, GATE_MAP, GATE_SPAWN, GATE_ZONE_CENTER);
   placeSquad(opts.squad);
   const n = HEART_ENEMIES + extraEnemies(opts.squad.length);
-  const aliens = makeEnemies(gateMix(kindsForThreat(party.campaign.threat), seed, n), [...GATE_SPAWN, ...GATE_EXTRA_CELLS], seed); // 7 + 1 за п'ятого — вісім клітинок зони
+  const aliens = makeEnemies(
+    gateMix(kindsForThreat(party.campaign.threat), seed, n),
+    [...GATE_SPAWN, ...GATE_EXTRA_CELLS],
+    seed,
+    map,
+    opts.squad.map((u) => u.pos)
+  ); // 7 + 1 за п'ятого — вісім клітинок зони
   applyBroods(aliens, seed, { brood: 'mixed', threat: party.campaign.threat, champion: true });
   const state = createGame({
     map,
