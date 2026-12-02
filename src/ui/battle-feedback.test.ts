@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeUnit, type GameEvent } from '../core/combat';
 import { resultCardHtml, summarizeAlienTurn } from './battle-feedback';
+import { makeGenerator } from '../core/mission';
 
 const ivan = makeUnit({ id: 'p1', name: 'Іван', side: 'player', pos: { x: 1, y: 1 } });
 const olena = makeUnit({ id: 'p2', name: 'Олена', side: 'player', pos: { x: 2, y: 1 }, alive: false });
@@ -103,5 +104,15 @@ describe('п29.3: підсумок ходу — привид', () => {
       '◌ Привид Шелест вистрілив із невидимості',
       'Демонів у полі зору: 2',
     ]);
+  });
+});
+
+describe('п29.4 (аудит PR #613): генератор у підсумку ходу демонів', () => {
+  it('знищений генератор — «✝ Генератор знищено»', () => {
+    const gen = makeGenerator({ x: 3, y: 3 });
+    gen.alive = false;
+    gen.hp = 0;
+    const lines = summarizeAlienTurn([{ type: 'death', unitId: 'gen', killerId: 'a1' }], [gen], new Set());
+    expect(lines).toContain('✝ Генератор знищено');
   });
 });

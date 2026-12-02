@@ -322,7 +322,9 @@ function retreatStep(state: GameState, u: Unit, enemies: Unit[]): boolean | null
       return true;
     }
   }
-  const seen = (p: Vec2): boolean => enemies.some((e) => inView(state, e, p) && hasLineOfSight(state, e.pos, p, e.side, u.pos)); // п26.4: огляд мапи
+  // п26.4: огляд мапи; п29.4 (аудит PR #613): генератор не спостерігач
+  const seen = (p: Vec2): boolean =>
+    enemies.some((e) => !e.objective && inView(state, e, p) && hasLineOfSight(state, e.pos, p, e.side, u.pos));
   const hide = (): boolean => (u.kind === 'hound' ? false : watchStep(state, u));
   if (u.retreat === 'on') {
     if (movedThisTurn(state, u)) return hide(); // хід відступу в ліміт очікування не рахується
@@ -579,7 +581,8 @@ function casterAlone(state: GameState, u: Unit, enemies: Unit[], patrol?: Vec2[]
 // бійців, коротший шлях. Резерв AP — на одну дію чар; зона дозору бійців — в обхід (як відступ).
 function casterSpot(state: GameState, u: Unit, allies: Unit[], enemies: Unit[]): Vec2[] | null {
   const front = allies.length === 0 ? null : allies.reduce((b, a) => (minDistance(a.pos, enemies) < minDistance(b.pos, enemies) ? a : b));
-  const seen = (p: Vec2): boolean => enemies.some((e) => inView(state, e, p) && hasLineOfSight(state, e.pos, p, e.side, u.pos));
+  const seen = (p: Vec2): boolean =>
+    enemies.some((e) => !e.objective && inView(state, e, p) && hasLineOfSight(state, e.pos, p, e.side, u.pos)); // п29.4: не генератор
   const key = (p: Vec2, len: number): number[] => [
     front === null || distance(p, front.pos) <= CAST_RANGE - 1 ? 1 : 0,
     seen(p) ? 0 : 1,

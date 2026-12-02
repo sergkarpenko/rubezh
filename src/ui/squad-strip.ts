@@ -63,7 +63,8 @@ export function squadCards(
   careers: Readonly<Record<string, SoldierCareer>> = {}
 ): SquadCardView[] {
   const byId = new Map<string, { u: GameState['units'][number]; status: SquadCardStatus }>();
-  for (const u of state.units) if (u.side === 'player') byId.set(u.id, { u, status: u.alive ? 'ready' : 'down' });
+  // п29.4 (ADR-0238): генератор «Оборони» — не боєць, картки в смузі не має
+  for (const u of state.units) if (u.side === 'player' && u.objective !== true) byId.set(u.id, { u, status: u.alive ? 'ready' : 'down' });
   for (const u of state.evacuated ?? []) byId.set(u.id, { u, status: 'evac' });
   const ids = [...order.filter((id) => byId.has(id)), ...[...byId.keys()].filter((id) => !order.includes(id))];
   return ids.map((id) => {

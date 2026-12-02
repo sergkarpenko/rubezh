@@ -11,8 +11,19 @@ import type { Party } from '../core/save';
 import { drawIncidentSprite } from '../render';
 
 // Назва типу в картці й підписі бою; слово типу в рядку журналу.
-export const INCIDENT_TITLE: Record<IncidentType, string> = { порятунок: 'Порятунок цивільних', якір: 'Якір Розриву' };
-export const INCIDENT_WORD: Record<IncidentType, string> = { порятунок: 'порятунок цивільних', якір: 'якір Розриву' };
+// п29.4 (ADR-0238; рішення власника «Генератор і техномант»): назви «Оборони» й «Ескорту».
+export const INCIDENT_TITLE: Record<IncidentType, string> = {
+  порятунок: 'Порятунок цивільних',
+  якір: 'Якір Розриву',
+  оборона: 'Оборона генератора',
+  ескорт: 'Ескорт техноманта',
+};
+export const INCIDENT_WORD: Record<IncidentType, string> = {
+  порятунок: 'порятунок цивільних',
+  якір: 'якір Розриву',
+  оборона: 'оборона генератора',
+  ескорт: 'ескорт техноманта',
+};
 
 // Залишок вікна, години (крок — пів години, як у рядку зонда «вікно N год»).
 export function incidentHoursLeft(inc: Pick<Incident, 'expiresAt'>, minute: number): number {

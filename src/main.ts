@@ -291,7 +291,7 @@ const journalUI = createJournal({
   isEvacOperative: (id) => {
     const m = ui.mission;
     if (m === null || m.state.evacZone === undefined || m.state.evacZone.length === 0) return false;
-    return m.state.units.some((u) => u.id === id && u.side === 'player');
+    return m.state.units.some((u) => u.id === id && u.side === 'player' && u.objective !== true); // п29.4: не генератор
   },
   onAdd: () => logBadge?.sync(), // Т.268 (ADR-0219): лічильник значка журналу — одразу з новим записом
 });
@@ -513,7 +513,7 @@ function tutorialObserve(): void {
     enemySeen: st !== undefined && seenEnemies(st, 'player').length > 0,
     coverPreview: battle.previewShield(),
     zoomed: ui.view.s > 1,
-    playerIds: new Set(st?.units.filter((u) => u.side === 'player' && u.turret !== true).map((u) => u.id) ?? []),
+    playerIds: new Set(st?.units.filter((u) => u.side === 'player' && u.turret !== true && u.objective !== true).map((u) => u.id) ?? []),
     evacZone: (st?.evacZone?.length ?? 0) > 0,
     battleEvents: events,
     probeDetected: p.geo.probes.some((x) => x.detected),

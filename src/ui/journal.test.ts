@@ -178,6 +178,11 @@ describe('п23.6: geoEventText — інциденти районів', () => {
       text: '✝ Якір Розриву знищено',
       cls: 'lose',
     });
+    // п29.4 (аудит PR #613): генератор «Оборони» — теж «знищено»
+    expect(battleEventText(evBattle({ type: 'death', unitId: 'gen', killerId: 'a1' }), () => 'Генератор')).toEqual({
+      text: '✝ Генератор знищено',
+      cls: 'lose',
+    });
   });
 
   it('підкріплення якоря — рядок журналу бою', () => {

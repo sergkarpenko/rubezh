@@ -74,6 +74,7 @@ import {
 import { WORLD_W } from './core/geo';
 import { grenadeZone } from './core/combat';
 import type { BaseKind, EnemyKind } from './core/enemies';
+import type { IncidentType } from './core/incidents';
 import {
   ALIEN_STAND,
   ALIEN_STEP,
@@ -955,11 +956,51 @@ export function drawAnchorSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteVie
   }
 }
 
+// п29.4 (ADR-0238; рішення власника «Генератор і техномант»): генератор «Оборони» кодом до аркушів п29.6 — латунний
+// корпус із бірюзовим ядром і кільцем; знищений — темний корпус без ядра.
+export const GENERATOR_COLOR = '#4FE0C8';
+export function drawGeneratorSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
+  const w = 26;
+  const h = 30;
+  const x = Math.round(u.cx - w / 2);
+  const y = Math.round(u.cy - h / 2 - 4);
+  const dead = u.hp <= 0;
+  ctx.fillStyle = dead ? '#2a2630' : '#6b5330';
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = dead ? '#4a4450' : '#c9a24a';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x, y, w, h);
+  ctx.lineWidth = 1;
+  if (dead) return;
+  ctx.fillStyle = 'rgba(79,224,200,0.28)';
+  ctx.beginPath();
+  ctx.arc(u.cx, y + h / 2, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = GENERATOR_COLOR;
+  ctx.stroke();
+  ctx.fillStyle = GENERATOR_COLOR;
+  ctx.beginPath();
+  ctx.arc(u.cx, y + h / 2, 4, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+// п29.4 (ADR-0238): точка евакуації «Ескорту» — салатова пунктирна рамка навколо клітинок (видно й у тумані).
+export const ESCORT_ZONE_COLOR = '#B8F36B';
+export function drawEscortZone(ctx: CanvasRenderingContext2D, cells: readonly { x: number; y: number }[], cell: number): void {
+  ctx.save();
+  ctx.setLineDash([6, 4]);
+  ctx.strokeStyle = ESCORT_ZONE_COLOR;
+  ctx.lineWidth = 2;
+  for (const p of cells) ctx.strokeRect(p.x * cell + 3, p.y * cell + 3, cell - 7, cell - 7);
+  ctx.restore();
+}
+
 export function drawSoldierSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
   drawFootRing(ctx, u);
   // П14.2 (ADR-0072): атлас готовий — кадр з нього; інакше матриці ADR-0031.
   if (u.turret === true) drawTurretSprite(ctx, u);
   else if (u.figure === 'civilian') drawCivilianSprite(ctx, u);
+  else if (u.figure === 'generator') drawGeneratorSprite(ctx, u);
   else if (unitAtlasImg !== null) drawAtlasUnit(ctx, u, 0, unitAtlasImg);
   else drawPixelSprite(ctx, (u.frame ?? 0) === 1 ? SOLDIER_STEP : SOLDIER_STAND, u.cx, u.cy, SPRITE_SCALE);
   if (u.overwatch) drawOverwatchMarker(ctx, u);
@@ -1117,12 +1158,13 @@ export function drawGatePortal(ctx: CanvasRenderingContext2D, g: { cx: number; c
 // п23.6 (ADR-0197; рішення власника «Кандидати ADR-0192»): інцидент району на геосцені — ромб-сигнал кодом
 // до аркушів п23.7: «Порятунок» — бурштин з фігуркою, «Якір» — пурпур Розриву з виром; навколо — дуга залишку
 // вікна (share 1 — щойно з'явився, 0 — вікно минає), від верху за годинниковою стрілкою. Без атласа і RNG.
-export const INCIDENT_COLORS = { порятунок: '#FFB454', якір: '#FF2E88' } as const;
+// п29.4 (ADR-0238): «Оборона» — бірюза з генератором (квадрат із блискавкою), «Ескорт» — салатовий зі стрілкою.
+export const INCIDENT_COLORS = { порятунок: '#FFB454', якір: '#FF2E88', оборона: '#4FE0C8', ескорт: '#B8F36B' } as const;
 export interface IncidentSprite {
   cx: number;
   cy: number;
   size: number; // сторона клітинки геосцени (GCELL)
-  type: 'порятунок' | 'якір';
+  type: IncidentType;
   share: number; // 0..1 — частка вікна, що лишилась
 }
 export function drawIncidentSprite(ctx: CanvasRenderingContext2D, g: IncidentSprite): void {
@@ -1146,6 +1188,26 @@ export function drawIncidentSprite(ctx: CanvasRenderingContext2D, g: IncidentSpr
     ctx.arc(g.cx, g.cy - d * 0.32, d * 0.17, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillRect(g.cx - d * 0.17, g.cy - d * 0.1, d * 0.34, d * 0.45);
+  } else if (g.type === 'оборона') {
+    ctx.strokeStyle = col; // генератор: квадрат і блискавка
+    ctx.strokeRect(g.cx - d * 0.38, g.cy - d * 0.38, d * 0.76, d * 0.76);
+    ctx.beginPath();
+    ctx.moveTo(g.cx + d * 0.08, g.cy - d * 0.3);
+    ctx.lineTo(g.cx - d * 0.14, g.cy + d * 0.04);
+    ctx.lineTo(g.cx + d * 0.1, g.cy + d * 0.04);
+    ctx.lineTo(g.cx - d * 0.08, g.cy + d * 0.3);
+    ctx.stroke();
+  } else if (g.type === 'ескорт') {
+    ctx.beginPath(); // стрілка до точки евакуації
+    ctx.moveTo(g.cx + d * 0.45, g.cy);
+    ctx.lineTo(g.cx - d * 0.05, g.cy - d * 0.4);
+    ctx.lineTo(g.cx - d * 0.05, g.cy - d * 0.14);
+    ctx.lineTo(g.cx - d * 0.4, g.cy - d * 0.14);
+    ctx.lineTo(g.cx - d * 0.4, g.cy + d * 0.14);
+    ctx.lineTo(g.cx - d * 0.05, g.cy + d * 0.14);
+    ctx.lineTo(g.cx - d * 0.05, g.cy + d * 0.4);
+    ctx.closePath();
+    ctx.fill();
   } else {
     ctx.strokeStyle = col; // вир: два кільця
     ctx.beginPath();

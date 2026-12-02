@@ -12,8 +12,10 @@ import { mulberry32, type Vec2 } from './combat';
 import { geoDay, type GeoEvent, type GeoState } from './geo';
 import { REGION_GRID_H, REGION_GRID_W, REGION_IDS, REGION_OF, type RegionId, type Regions } from './regions';
 
-export type IncidentType = 'порятунок' | 'якір';
-export const INCIDENT_TYPES: readonly IncidentType[] = ['порятунок', 'якір'];
+// п29.4 (ADR-0238; рішення власника «Чотири рівні»): «Оборона» й «Ескорт» — третій і четвертий типи, вага кожного
+// типу 1/4 (rollIncident бере тип рівно з цього переліку). Порядок не міняти: індекс — частина розіграшу сіду.
+export type IncidentType = 'порятунок' | 'якір' | 'оборона' | 'ескорт';
+export const INCIDENT_TYPES: readonly IncidentType[] = ['порятунок', 'якір', 'оборона', 'ескорт'];
 
 export const INCIDENT_CHANCE = 0.5; // імовірність появи на межі доби (кандидат)
 // Не більше двох активних (кандидат). З вікном 24 тіки (< доби) і появою лише на межі доби попередній

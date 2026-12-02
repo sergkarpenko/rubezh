@@ -75,6 +75,7 @@ import {
   drawPathPreview,
   drawReachZone,
   drawRiftMarker,
+  drawEscortZone,
   drawTargetFrame,
   drawUnitSprite,
   shotAim,
@@ -213,8 +214,15 @@ export function campaignBanner(op: MissionOp, outcome: BattleOutcome): string {
 }
 
 // п23.6 (ADR-0197; рішення власника «Так, ці тексти»): банер результату місії інциденту.
+// п29.4 (ADR-0238; рішення власника «Генератор і техномант»): перемога «Оборони» й «Ескорту» — свої рядки, поразка — спільна.
+export const INCIDENT_WIN: Record<IncidentType, string> = {
+  порятунок: 'ЦИВІЛЬНИХ ВРЯТОВАНО ✓',
+  якір: 'ЯКІР ЗНИЩЕНО ✓',
+  оборона: 'ГЕНЕРАТОР ВТРИМАНО ✓',
+  ескорт: 'ТЕХНОМАНТА ВИВЕДЕНО ✓',
+};
 export function incidentBanner(type: IncidentType, outcome: BattleOutcome): string {
-  if (outcome === 'перемога') return type === 'порятунок' ? 'ЦИВІЛЬНИХ ВРЯТОВАНО ✓' : 'ЯКІР ЗНИЩЕНО ✓';
+  if (outcome === 'перемога') return INCIDENT_WIN[type];
   if (outcome === 'евакуйовано') return 'ЗАГІН ЕВАКУЙОВАНО — інцидент пропущено';
   return 'ІНЦИДЕНТ ПРОВАЛЕНО ✗ — довіра району −' + -TRUST_INCIDENT_LOST;
 }
@@ -303,7 +311,7 @@ export function validBarrelTargets(state: GameState, shooter: Unit, vis: Readonl
 export function validHealTargets(state: GameState, healer: Unit): Unit[] {
   const out: Unit[] = [];
   for (const t of state.units) {
-    if (t.side !== 'player' || !t.alive) continue;
+    if (t.side !== 'player' || !t.alive || t.objective === true) continue; // п29.4 (аудит PR #613): генератор не лікується
     if (distance(healer.pos, t.pos) > 1) continue;
     if (t.hp >= t.maxHp) continue;
     out.push(t);
@@ -313,7 +321,9 @@ export function validHealTargets(state: GameState, healer: Unit): Unit[] {
 
 // Т.71 (ADR-0075): чому оперативник не може евакуюватись — ті самі перевірки, що й evacuate
 // у ядрі (клітинка висадки, потім AP); null — може. Чиста функція: стан лише читається, без RNG.
-export function evacBlockReason(state: GameState, u: Unit): 'cell' | 'ap' | null {
+// п29.4 (аудит PR #613): техномант «Ескорту» дією не евакуюється (ядро відхиляє) — своя причина.
+export function evacBlockReason(state: GameState, u: Unit): 'cell' | 'ap' | 'escort' | null {
+  if (state.escort?.id === u.id) return 'escort';
   if (!state.evacZone?.some((c) => c.x === u.pos.x && c.y === u.pos.y)) return 'cell';
   return u.ap < EVAC_AP_COST ? 'ap' : null;
 }
@@ -715,6 +725,9 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // п26.5: ⚑ розриву — клітинки підкріплення наступного ходу (видно й у тумані: про розрив сказано)
     const rift = st.reinforce;
     if (rift?.cells !== undefined && !rift.done) for (const c of rift.cells) drawRiftMarker(ctx, c.x, c.y, BCELL);
+    // п29.4 (ADR-0238): ⚑ хвиль «Оборони» — так само; точка евакуації «Ескорту» — рамкою
+    for (const w of st.waves ?? []) if (w.cells !== undefined && !w.done) for (const c of w.cells) drawRiftMarker(ctx, c.x, c.y, BCELL);
+    if (st.escort) drawEscortZone(ctx, st.escort.zone, BCELL);
 
     ctx.setLineDash([3, 3]);
     ctx.strokeStyle = 'rgba(110,168,255,0.5)';
@@ -1035,12 +1048,14 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const evHint = ev.dataset.hint || ev.title;
     ev.dataset.hint = evHint;
     ev.title =
-      evWhy === 'cell'
-        ? evHint + ' — оперативник не на синій клітинці висадки'
-        : evWhy === 'ap'
-          ? evHint + ' — не вистачає AP (потрібно ' + EVAC_AP_COST + ')'
-          : evHint;
-    tileReason(ev, evWhy === 'cell' ? 'поза зоною' : evWhy === 'ap' ? 'мало AP' : null);
+      evWhy === 'escort'
+        ? evHint + ' — техномант виходить лише в точці евакуації'
+        : evWhy === 'cell'
+          ? evHint + ' — оперативник не на синій клітинці висадки'
+          : evWhy === 'ap'
+            ? evHint + ' — не вистачає AP (потрібно ' + EVAC_AP_COST + ')'
+            : evHint;
+    tileReason(ev, evWhy === 'escort' ? 'лише точка' : evWhy === 'cell' ? 'поза зоною' : evWhy === 'ap' ? 'мало AP' : null);
   }
 
   function close(): void {
@@ -1196,7 +1211,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const aliens = battleDemons(mission.state);
     const won = outcome === 'перемога' && op === undefined;
     const card = resultCardHtml({
-      turns: mission.state.turn,
+      // п29.4 (аудит PR #613): «Оборона», виграна за часом, — 9-й хід загону не зіграно
+      turns: mission.state.defense ? Math.min(mission.state.turn, mission.state.defense.turns) : mission.state.turn,
       killed: aliens.filter((u) => !u.alive).length,
       aliens: aliens.length,
       bonus: !won
