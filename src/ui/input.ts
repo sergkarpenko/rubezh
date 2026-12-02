@@ -298,6 +298,10 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
         battle.binfo(what + ': клікніть пораненого союзника поруч (≤1 клітинка).');
         return;
       }
+      if (t.objective === true) {
+        battle.binfo('Генератор не лікується.'); // п29.4 (аудит PR #613)
+        return;
+      }
       if (distance(sel.pos, t.pos) > 1) {
         battle.binfo('Ціль поза межами лікування (відстань ≤1).');
         return;
@@ -941,16 +945,21 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       return;
     }
     // п23.6 (аудит PR #561): останній — серед бійців; цивільні «Порятунку» бій без бійців не тримають
-    const onField = ui.mission.state.units.filter((u) => u.side === 'player' && u.alive && u.civilian !== true).length;
+    // п29.4 (аудит PR #613): генератор «Оборони» — не боєць
+    const onField = ui.mission.state.units.filter(
+      (u) => u.side === 'player' && u.alive && u.civilian !== true && u.objective !== true
+    ).length;
     if (sel.civilian !== true && onField === 1) deps.confirmLastEvac(sel.name, () => evacuateNow(sel.id));
     else evacuateNow(sel.id);
   }
 
-  function evacRefused(why: 'cell' | 'ap', ap: number): void {
+  function evacRefused(why: 'cell' | 'ap' | 'escort', ap: number): void {
     battle.binfo(
-      why === 'cell'
-        ? 'Евакуація — лише з синьої клітинки висадки.'
-        : 'Не вистачає AP: евакуація коштує ' + EVAC_AP_COST + ', є ' + ap + '.'
+      why === 'escort'
+        ? 'Техномант виходить лише в точці евакуації — салатовій рамці.' // п29.4 (аудит PR #613)
+        : why === 'cell'
+          ? 'Евакуація — лише з синьої клітинки висадки.'
+          : 'Не вистачає AP: евакуація коштує ' + EVAC_AP_COST + ', є ' + ap + '.'
     );
   }
 
@@ -973,7 +982,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       disarm();
       battle.enqueueAnims(prevLen);
       if (!battle.checkOutcome()) {
-        const left = state.units.filter((u) => u.side === 'player' && u.alive).length;
+        const left = state.units.filter((u) => u.side === 'player' && u.alive && u.objective !== true).length; // п29.4: без генератора
         battle.binfo('Евакуйовано: ' + unit.name + '. На полі лишилось оперативників: ' + left + '.');
       }
     } catch (e) {

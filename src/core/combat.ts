@@ -850,7 +850,8 @@ function fireReaction(state: GameState, shooter: Unit, target: Unit): void {
 export function sideSees(state: GameState, side: Side, pos: Vec2): boolean {
   if (seenEnemies(state, side).some((e) => e.pos.x === pos.x && e.pos.y === pos.y)) return true;
   return state.units.some(
-    (u) => u.alive && u.side === side && inView(state, u, pos) && hasLineOfSight(state, u.pos, pos, side) // п26.4: огляд мапи
+    // п26.4: огляд мапи; п29.4 (аудит PR #613): генератор огляду не має
+    (u) => u.alive && u.side === side && !u.objective && inView(state, u, pos) && hasLineOfSight(state, u.pos, pos, side)
   );
 }
 

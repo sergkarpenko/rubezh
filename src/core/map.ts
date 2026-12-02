@@ -175,7 +175,7 @@ export function computeVisibleCells(state: GameState, pos: Vec2, side: Side, ran
 export function sideVisibleCells(state: GameState, side: Side): Set<string> {
   const seen = new Set<string>();
   for (const u of state.units) {
-    if (u.side !== side || !u.alive) continue;
+    if (u.side !== side || !u.alive || u.objective) continue; // п29.4 (аудит PR #613): генератор огляду не має
     for (const kk of computeVisibleCells(state, u.pos, side, viewRange(state, u))) seen.add(kk); // п26.4: огляд мапи й балкона
   }
   for (const e of seenEnemies(state, side)) seen.add(key(e.pos));

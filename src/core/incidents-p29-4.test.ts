@@ -33,6 +33,8 @@ import {
   type Mission,
 } from './mission';
 import { aliensTurn, alienPatrol, autoBattle, botTurn } from './ai-bot';
+import { sideVisibleCells } from './map';
+import { sideSees } from './combat';
 import { createRegions, REGION_IDS, type RegionId } from './regions';
 import { applyMissionResult, createRoster, missionSquad } from './squad';
 import { unitFigure } from './render-core';
@@ -179,6 +181,16 @@ describe('п29.4 (EARS 7): «Оборона» — генератор, хвилі
     expect(missionOutcome(c)).toBe('евакуйовано');
   });
 
+  it('аудит PR #613: генератор не бачить — ні туман сторони, ні sideSees', () => {
+    const s = incidentMission('оборона', 5).state;
+    const g = unit(s, 'gen');
+    fighters(s).forEach((f, i) => (f.pos = { x: 17, y: 16 + (i % 3) }));
+    const foe = s.units.find((u) => u.side === 'alien') as Unit;
+    foe.pos = { x: g.pos.x + 2, y: g.pos.y };
+    expect(sideVisibleCells(s, 'player').has(foe.pos.x + ',' + foe.pos.y)).toBe(false);
+    expect(sideSees(s, 'player', foe.pos)).toBe(false);
+  });
+
   it('вороги без цілі йдуть до генератора; генератор — не оперативник ростеру', () => {
     const s = incidentMission('оборона', 21).state;
     expect(alienPatrol(s)).toEqual([unit(s, 'gen').pos]);
@@ -198,7 +210,7 @@ describe('п29.4 (EARS 7): «Оборона» — генератор, хвилі
     botTurn(s);
     expect(g.pos).toEqual(unit(incidentMission('оборона', 23).state, 'gen').pos);
     expect(s.log.some((e) => e.type === 'overwatch')).toBe(true);
-    for (const seed of [1, 2, 3, 4, 5, 6]) {
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
       const r = autoBattle(incidentMission('оборона', seed, REGION_IDS[seed % 4]).state);
       expect(r.outcome).not.toBe('триває');
     }
@@ -209,10 +221,10 @@ describe('п29.4 (EARS 8): «Ескорт» — техномант і точка
   it('техномант: цивільний без зброї (HP 6) на (3, 3), точка — 3 × 3 дальнього кута, прохідна', () => {
     for (const region of REGION_IDS) {
       const s = incidentMission('ескорт', 25, region).state;
-      const t = unit(s, 't1');
+      const t = unit(s, 'tech');
       expect([t.side, t.civilian, t.hp, t.maxHp, t.name]).toEqual(['player', true, CIVILIAN_HP, CIVILIAN_HP, 'Техномант']);
       expect(t.pos).toEqual(ESCORT_START);
-      expect(s.escort).toEqual({ id: 't1', zone: escortZone() });
+      expect(s.escort).toEqual({ id: 'tech', zone: escortZone() });
       expect(escortZone()).toHaveLength(9);
       for (const c of escortZone()) expect(s.map.blocked.has(c.x + ',' + c.y) || s.map.low?.has(c.x + ',' + c.y)).toBeFalsy();
       expect(unitFigure(t)).toBe('civilian');
@@ -221,7 +233,7 @@ describe('п29.4 (EARS 8): «Ескорт» — техномант і точка
 
   it('техномант не евакуюється дією і не стріляє', () => {
     const s = incidentMission('ескорт', 27).state;
-    const t = unit(s, 't1');
+    const t = unit(s, 'tech');
     t.pos = { ...SPAWN_CELLS[0] };
     s.units.filter((u) => u.side === 'player' && u !== t).forEach((u, i) => (u.pos = { x: 6 + i, y: 6 }));
     expect(() => evacuate(s, t.id)).toThrow('Техномант виходить лише в точці евакуації');
@@ -231,13 +243,13 @@ describe('п29.4 (EARS 8): «Ескорт» — техномант і точка
     const s = incidentMission('ескорт', 29).state;
     killAliens(s);
     expect(missionOutcome(s)).toBe('триває');
-    unit(s, 't1').pos = { x: 16, y: 18 };
+    unit(s, 'tech').pos = { x: 16, y: 18 };
     expect(missionOutcome(s)).toBe('перемога');
   });
 
   it('поразка — техномант загинув чи загін загинув; бійці вийшли — «евакуйовано»', () => {
     const a = incidentMission('ескорт', 31).state;
-    kill(unit(a, 't1'));
+    kill(unit(a, 'tech'));
     expect(missionOutcome(a)).toBe('поразка');
     const b = incidentMission('ескорт', 31).state;
     fighters(b).forEach(kill);
@@ -252,7 +264,7 @@ describe('п29.4 (EARS 8): «Ескорт» — техномант і точка
   it('бот загону веде техноманта: техномант не відривається від бійців далі ESCORT_RANGE', () => {
     const s = incidentMission('ескорт', 33).state;
     s.units.filter((u) => u.side === 'alien').forEach((u) => (u.pos = { x: 18, y: 0 }));
-    const t = unit(s, 't1');
+    const t = unit(s, 'tech');
     const from = { ...t.pos };
     botTurn(s);
     expect(t.pos).not.toEqual(from);
@@ -272,7 +284,7 @@ describe('п29.4 (EARS 8): «Ескорт» — техномант і точка
   });
 
   it('авто-бій доходить до кінця на всіх районах', () => {
-    for (const seed of [1, 2, 3, 4, 5, 6]) {
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
       const r = autoBattle(incidentMission('ескорт', seed, REGION_IDS[seed % 4]).state);
       expect(r.outcome).not.toBe('триває');
     }
@@ -283,7 +295,7 @@ describe('п29.4 (EARS 8): «Ескорт» — техномант і точка
     const squad = missionSquad(roster, 3);
     const m = incidentMission('ескорт', 37, 'west', squad);
     const res = applyMissionResult(roster, m.state);
-    expect([...res.survivors, ...res.lost].map((u) => u.id)).not.toContain('t1');
+    expect([...res.survivors, ...res.lost].map((u) => u.id)).not.toContain('tech');
   });
 });
 
@@ -292,7 +304,7 @@ describe('п29.4: місії інших типів — без полів «Об�
     for (const type of ['порятунок', 'якір'] as const) {
       const s = incidentMission(type, 39).state;
       expect([s.defense, s.waves, s.escort]).toEqual([undefined, undefined, undefined]);
-      expect(s.units.some((u) => u.objective || u.id === 't1')).toBe(false);
+      expect(s.units.some((u) => u.objective || u.id === 'tech')).toBe(false);
     }
   });
 

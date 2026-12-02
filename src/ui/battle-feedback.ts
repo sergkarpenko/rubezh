@@ -61,7 +61,8 @@ export function summarizeAlienTurn(events: readonly GameEvent[], units: readonly
     const u = byId.get(id) as Unit;
     if (u.alive) lines.push(u.name + ': −' + hp + ' HP');
   }
-  for (const u of dead) lines.push('✝ ' + u.name + ' ' + byGender(u.name, 'загинув', 'загинула'));
+  // п29.4 (аудит PR #613): генератор «Оборони» — «знищено»
+  for (const u of dead) lines.push('✝ ' + u.name + ' ' + (u.objective === true ? 'знищено' : byGender(u.name, 'загинув', 'загинула')));
   lines.push(...watch);
   // п29.3 (ADR-0237 п. 4): невидимий привид у рахунок не йде
   const seen = units.filter(

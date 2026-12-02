@@ -641,7 +641,7 @@ export function escortZone(): Vec2[] {
 
 export function makeTechnomancer(): Unit {
   const u = makeUnit({
-    id: 't1',
+    id: 'tech', // не `t<N>` — так кільце турелі (fighterLook, аудит PR #613)
     side: 'player',
     name: 'Техномант',
     pos: { ...ESCORT_START },

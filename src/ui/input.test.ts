@@ -13,7 +13,7 @@ import { SHOTGUN } from '../core/weapons';
 import { makeMoveAnim, type Anim } from '../core/render-core';
 import { createParty, type Party } from '../core/save';
 import { initPixelSprites } from '../render';
-import { createBattleUI, evacConfirmText, type BattleDeps, type BattleUIState } from './battle';
+import { createBattleUI, evacBlockReason, evacConfirmText, validHealTargets, type BattleDeps, type BattleUIState } from './battle';
 import { cellFromPoint, createInput, sameCell, samePath, type InputDeps } from './input';
 
 // Піксельний рушій (ADR-0031): тестовий мок фабрики offscreen-канвасів —
@@ -1091,10 +1091,55 @@ describe('Т.71: евакуація (плитка і клавіша V)', () => {
     ];
     g.battle.launchIncident('incident1');
     const ids = g.ui.mission!.state.units.filter((u) => u.side === 'player').map((u) => u.id);
-    for (let i = 0; i < ids.length && g.ui.selectedId !== 't1'; i++)
+    for (let i = 0; i < ids.length && g.ui.selectedId !== 'tech'; i++)
       g.input.onKeyDown(new KeyboardEvent('keydown', { key: 'q', code: 'KeyQ' }));
-    expect(g.ui.selectedId).toBe('t1');
+    expect(g.ui.selectedId).toBe('tech');
     expect(g.binfo()).toBe('Техномант: HP 6/6 · AP 10/10. Без зброї: доведіть до салатової рамки точки евакуації.');
+  });
+
+  it('аудит PR #613: «Оборона» — вікно «останній оперативник» на останньому бійці (генератор не рахується); гель генератор не лікує', () => {
+    const f = makeFixture();
+    f.party.campaign.incidents.list = [
+      { id: 'incident1', type: 'оборона', region: 'north', pos: { x: 7, y: 3 }, spawnedAt: 0, expiresAt: 720 },
+    ];
+    f.battle.launchIncident('incident1');
+    const st = f.ui.mission!.state;
+    const gen = st.units.find((u) => u.objective === true)!;
+    const all = st.units.filter((u) => u.side === 'player' && u.objective !== true);
+    for (const u of all.slice(0, -1)) {
+      f.ui.selectedId = u.id;
+      keyV(f);
+    }
+    expect(f.deps.confirmLastEvac).not.toHaveBeenCalled();
+    const last = all[all.length - 1]!;
+    f.ui.selectedId = last.id;
+    keyV(f);
+    expect(f.deps.confirmLastEvac).toHaveBeenCalledTimes(1);
+    // гель: генератор поранений поруч — не ціль
+    gen.hp = 10;
+    last.pos = { x: gen.pos.x, y: gen.pos.y - 1 };
+    st.items = { [last.id]: { medkit: true, grenade: false } };
+    expect(validHealTargets(st, last).some((u) => u.id === gen.id)).toBe(false);
+    f.ui.selectedId = last.id;
+    f.input.armMedkit();
+    clickAt(f, gen.pos.x, gen.pos.y);
+    expect(f.binfo()).toBe('Генератор не лікується.');
+    expect(gen.hp).toBe(10);
+  });
+
+  it('аудит PR #613: техномант «Ескорту» — «Евакуація» вимкнена своєю причиною', () => {
+    const f = makeFixture();
+    f.party.campaign.incidents.list = [
+      { id: 'incident1', type: 'ескорт', region: 'north', pos: { x: 7, y: 3 }, spawnedAt: 0, expiresAt: 720 },
+    ];
+    f.battle.launchIncident('incident1');
+    const st = f.ui.mission!.state;
+    const t = st.units.find((u) => u.id === 'tech')!;
+    expect(evacBlockReason(st, t)).toBe('escort');
+    f.ui.selectedId = t.id;
+    keyV(f);
+    expect(f.binfo()).toBe('Техномант виходить лише в точці евакуації — салатовій рамці.');
+    expect(st.units.includes(t)).toBe(true);
   });
 
   it('Т.71: «Евакуювати» у вікні ще раз перевіряє клітинку, AP і авто-бій — інакше нікого не знімає', () => {
