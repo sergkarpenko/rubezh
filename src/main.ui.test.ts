@@ -2257,6 +2257,16 @@ describePage('Т.43: «До події», зупинки «+1 доба» і пр
     expect(step.textContent).toBe('');
   });
 
+  it('аудит PR #602: «Наступний крок» з відкритим журналом — журнал закривається, кнопка дії в «Операціях» у фокусі', () => {
+    startParty();
+    btn('btn-event').click(); // зонд у повітрі
+    btn('log-badge').click();
+    expect($('journal').classList.contains('expanded')).toBe(true);
+    btn('next-step').click();
+    expect($('journal').classList.contains('expanded')).toBe(false);
+    expect((document.activeElement as HTMLElement).classList.contains('intercept')).toBe(true);
+  });
+
   it('Т.79: клік по «Наступний крок» — кнопка дії у фокусі й підсвічена (п28.2: без вкладок колонки)', () => {
     startParty();
     const step = btn('next-step');

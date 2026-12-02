@@ -19,7 +19,7 @@ export const TAB_ICONS: Readonly<Record<string, IconName>> = {
 // #log-tabs — статична розмітка index.html.
 export function decorateTabButtons(): void {
   for (const btn of Array.from(document.querySelectorAll<HTMLButtonElement>('#log-tabs button'))) {
-    const key = btn.dataset.tab ?? btn.dataset.filter ?? '';
+    const key = btn.dataset.filter ?? '';
     const icon = TAB_ICONS[key];
     if (icon === undefined || btn.querySelector('svg.tab-icon') !== null) continue;
     btn.insertBefore(createIcon(icon, 'tab-icon'), btn.firstChild); // текст лишається після іконки

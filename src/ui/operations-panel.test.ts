@@ -157,6 +157,30 @@ describe('п28.2: порядок рядків — фінали, інцидент
     expect(document.querySelector('#ops .op-air button.intercept')!.textContent).toBe('✦ Перехопити');
   });
 
+  it('аудит PR #602: Брама — вище за інцидент (фінали першими)', () => {
+    const party = withIncidents([incident()]);
+    party.research.completed.push('gate-key');
+    renderOperations(party, deps());
+    expect([...document.querySelectorAll('#ops > .op')].map((r) => r.className)).toEqual(['op op-final', 'op op-incident rescue']);
+    expect(document.querySelector('#ops > .op button')!.id).toBe('btn-gate');
+  });
+
+  it('аудит PR #602: «✦ N» вимкнені в бою і після банкрутства; ніхто не на базі — причина в рядку', () => {
+    const party = createParty(42);
+    for (let i = 0; i < 3000 && !detectedProbes(party.geo).some((u) => u.status === 'летить'); i++) advanceTime(party.geo, 1);
+    addFighter(party.intercept, party.geo, 'east');
+    for (const over of [{ inBattle: true }, { gameOver: true }]) {
+      renderOperations(party, deps(over));
+      const chase = [...document.querySelectorAll<HTMLButtonElement>('#ops [id^="btn-chase-"]')];
+      expect(chase).toHaveLength(2);
+      expect(chase.every((b) => b.disabled)).toBe(true);
+    }
+    for (const f of party.intercept.fighters) f.status = 'ремонт';
+    renderOperations(party, deps());
+    expect(document.querySelector('#ops .op-air')!.textContent).toContain('перехоплювач у ремонті');
+    expect(document.querySelector('#ops .op-air button')).toBeNull();
+  });
+
   it('два перехоплювачі: «Перехопити» і «✦ N» на кожен боєготовий; пошкоджений — без своєї кнопки', () => {
     const party = createParty(42);
     for (let i = 0; i < 3000 && !detectedProbes(party.geo).some((u) => u.status === 'летить'); i++) advanceTime(party.geo, 1);

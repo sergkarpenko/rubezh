@@ -95,7 +95,7 @@ export function nextStepText(party: Party, ctx: NextStepContext): string | null 
 }
 
 const order = (id: ItemId): StepTarget => ({ id: 'btn-order-' + id, room: { kind: 'forge', item: id } });
-// Т.97: кнопка «Запустити місію» конкретного зонда (id ставить renderProbes у panels.ts)
+// Т.97: кнопка «Запустити місію» конкретного зонда (id ставить renderOperations (src/ui/operations-panel.ts, п28.2))
 const mission = (probeId: string): StepTarget => ({ id: 'btn-mission-' + probeId });
 
 // Т.97 (варіант В власника 21.11.2026): префікс — окремим span, щоб CSS на вікнах

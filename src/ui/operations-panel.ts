@@ -206,7 +206,9 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
         ? (chaser.status === 'бій' ? 'бій' : 'погоня') + (many ? ': перехоплювач ' + chaser.id : '')
         : party.intercept.fighters.some((f) => f.status === 'на базі')
           ? ''
-          : 'перехоплювачі не на базі';
+          : party.intercept.fighters.some((f) => f.status === 'ремонт')
+            ? 'перехоплювач у ремонті' // аудит PR #602: «не на базі» — неправда для того, хто в ремонті на базі
+            : 'перехоплювачі в польоті';
     const div = row('op-air', '✈', u.kind + ' ' + probeNo(u.id) + ' · у повітрі', meta);
     div.id = 'op-probe-' + u.id;
     box.appendChild(div);

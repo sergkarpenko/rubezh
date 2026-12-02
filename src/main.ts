@@ -353,10 +353,10 @@ function focusTopbarOpener(): void {
   if (topbarOpener === null || overlayOpen() || screens?.current() !== 'гра') return;
   topbarOpener.focus();
 }
-// Т.7: вкладки статус-колонки — посилання для сигналу дій «Вузла» (renderAll);
-// null до ініціалізації DOM (node-середовище тестів модулів).
+// Смуга вкладок і значок журналу — посилання для renderAll; null до ініціалізації DOM (node-середовище тестів модулів).
+// п28.2: вкладок статус-колонки «Загін · Вузол» немає (ADR-0229).
 let geoTabs: GeoTabs | null = null; // п24.4 (ADR-0203): смуга вкладок геосцени на дотику
-let logBadge: LogBadge | null = null; // Т.268 (ADR-0219): значок журналу на дотику без смуги вкладок
+let logBadge: LogBadge | null = null; // Т.268 (ADR-0219), п28.2 (ADR-0229): значок журналу поза смугою вкладок
 let baseView: BaseView | null = null; // п25.3 (ADR-0209): картина бази «Місто · База» і вкладка «Вузол»
 let stepTarget: StepTarget | null = null; // Т.79: ціль рядка «Наступний крок» з останнього renderAll
 // пR.2 (ADR-0037): стан бою — явний об'єкт замість модульних let (мітигація
@@ -1094,10 +1094,11 @@ if (typeof document !== 'undefined') {
       if (!(geoTabs?.on() ?? false)) baseView?.setMode('base');
       baseView?.openRoom(stepTarget.room.kind, stepTarget.room.item);
     }
+    // аудит PR #602: журнал, відкритий значком, лежить на місці «Операцій» — кнопку дії під ним не видно; закрити
+    if (stepTarget !== null && logBadge?.open() === true && logBadge.on()) logBadge.setOpen(false);
     if (stepTarget !== null) showStepTarget(stepTarget, (t) => geoTabs?.reveal(t));
   };
-  // П14.6 (ADR-0072): іконки вкладок («Загін»/«Вузол» статус-колонки
-  // і фільтри журналу) — векторні, з src/ui/icons.ts (Т.123, ADR-0114), узгоджені
+  // П14.6 (ADR-0072): іконки фільтрів журналу (до п28.2 — і вкладок «Загін»/«Вузол» статус-колонки) — векторні, з src/ui/icons.ts (Т.123, ADR-0114), узгоджені
   // з тулбаром; svg перед текстом, контракти кнопок не змінюються.
   decorateTabButtons();
   decorateIcons(); // Т.128 (ADR-0117): заголовки панелей і вікна «Збереження» (data-icon)
