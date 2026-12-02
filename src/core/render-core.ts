@@ -315,8 +315,10 @@ export const CALM_DUR_K = 0.5;
 
 // п23.6 (ADR-0197; рішення власника «Кандидати ADR-0192»): фігури місій інциденту, які шар відображення
 // малює кодом замість кадру атласа — цивільний «Порятунку» (силует без зброї) і якір Розриву (вир).
-export type UnitFigure = 'civilian' | 'anchor';
-export function unitFigure(u: Pick<Unit, 'civilian' | 'anchor'>): UnitFigure | undefined {
+// п29.4 (ADR-0238): генератор «Оборони» — корпус кодом; техномант «Ескорту» — силует цивільного.
+export type UnitFigure = 'civilian' | 'anchor' | 'generator';
+export function unitFigure(u: Pick<Unit, 'civilian' | 'anchor' | 'objective'>): UnitFigure | undefined {
+  if (u.objective === true) return 'generator';
   return u.civilian === true ? 'civilian' : u.anchor === true ? 'anchor' : undefined;
 }
 

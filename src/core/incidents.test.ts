@@ -7,6 +7,7 @@ import {
   createIncidents,
   incidentsTick,
   INCIDENT_MAX_ACTIVE,
+  INCIDENT_TYPES,
   INCIDENT_WINDOW_MINUTES,
   INCIDENT_WINDOW_TICKS,
   regionCells,
@@ -43,7 +44,7 @@ describe('п23.4: розіграш доби (ADR-0192 п. 12, EARS 4)', () => {
     expect(createIncidents()).toEqual({ list: [], nextId: 1, day: 1 });
   });
 
-  it('детермінований; ≈ половина діб; район — з тих, що не вийшли; клітинка — в межах району; обидва типи', () => {
+  it('детермінований; ≈ половина діб; район — з тих, що не вийшли; клітинка — в межах району; усі типи', () => {
     const regions = createRegions();
     expect(rollIncident(7, 5, regions)).toEqual(rollIncident(7, 5, regions));
     let hits = 0;
@@ -57,7 +58,7 @@ describe('п23.4: розіграш доби (ADR-0192 п. 12, EARS 4)', () => {
     }
     expect(hits / 2000).toBeGreaterThan(0.45);
     expect(hits / 2000).toBeLessThan(0.55);
-    expect(seen.size).toBe(REGION_IDS.length * 2);
+    expect(seen.size).toBe(REGION_IDS.length * INCIDENT_TYPES.length); // п29.4: чотири типи
     regions.west = { trust: 0, out: true };
     regions.east = { trust: 0, out: true };
     for (let d = 2; d < 400; d++) {

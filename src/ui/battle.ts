@@ -75,6 +75,7 @@ import {
   drawPathPreview,
   drawReachZone,
   drawRiftMarker,
+  drawEscortZone,
   drawTargetFrame,
   drawUnitSprite,
   shotAim,
@@ -213,8 +214,15 @@ export function campaignBanner(op: MissionOp, outcome: BattleOutcome): string {
 }
 
 // п23.6 (ADR-0197; рішення власника «Так, ці тексти»): банер результату місії інциденту.
+// п29.4 (ADR-0238; рішення власника «Генератор і техномант»): перемога «Оборони» й «Ескорту» — свої рядки, поразка — спільна.
+export const INCIDENT_WIN: Record<IncidentType, string> = {
+  порятунок: 'ЦИВІЛЬНИХ ВРЯТОВАНО ✓',
+  якір: 'ЯКІР ЗНИЩЕНО ✓',
+  оборона: 'ГЕНЕРАТОР ВТРИМАНО ✓',
+  ескорт: 'ТЕХНОМАНТА ВИВЕДЕНО ✓',
+};
 export function incidentBanner(type: IncidentType, outcome: BattleOutcome): string {
-  if (outcome === 'перемога') return type === 'порятунок' ? 'ЦИВІЛЬНИХ ВРЯТОВАНО ✓' : 'ЯКІР ЗНИЩЕНО ✓';
+  if (outcome === 'перемога') return INCIDENT_WIN[type];
   if (outcome === 'евакуйовано') return 'ЗАГІН ЕВАКУЙОВАНО — інцидент пропущено';
   return 'ІНЦИДЕНТ ПРОВАЛЕНО ✗ — довіра району −' + -TRUST_INCIDENT_LOST;
 }
@@ -715,6 +723,9 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // п26.5: ⚑ розриву — клітинки підкріплення наступного ходу (видно й у тумані: про розрив сказано)
     const rift = st.reinforce;
     if (rift?.cells !== undefined && !rift.done) for (const c of rift.cells) drawRiftMarker(ctx, c.x, c.y, BCELL);
+    // п29.4 (ADR-0238): ⚑ хвиль «Оборони» — так само; точка евакуації «Ескорту» — рамкою
+    for (const w of st.waves ?? []) if (w.cells !== undefined && !w.done) for (const c of w.cells) drawRiftMarker(ctx, c.x, c.y, BCELL);
+    if (st.escort) drawEscortZone(ctx, st.escort.zone, BCELL);
 
     ctx.setLineDash([3, 3]);
     ctx.strokeStyle = 'rgba(110,168,255,0.5)';

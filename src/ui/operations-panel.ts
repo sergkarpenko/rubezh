@@ -17,7 +17,8 @@ import { REGION_IDS, REGION_NAMES, type RegionId } from '../core/regions';
 import { hirePrice, incidentBonus } from '../core/economy';
 import { squadSize } from '../core/research';
 import { missionRisksBankruptcy, readySoldiers } from '../core/squad';
-import type { Incident } from '../core/incidents';
+import type { Incident, IncidentType } from '../core/incidents';
+import { DEFENSE_TURNS } from '../core/mission';
 import type { Party } from '../core/save';
 import { el, setWhy } from './dom';
 import { INCIDENT_TITLE, incidentBlockReason, incidentBtnId, incidentHoursLeft } from './incidents-panel';
@@ -84,6 +85,15 @@ const landedLeft = (u: Probe): number => (u.status === 'приземлився' 
 export function incidentOrder(list: readonly Incident[]): Incident[] {
   return [...list].sort((a, b) => a.expiresAt - b.expiresAt);
 }
+
+// п29.4 (ADR-0238; рішення власника «Генератор і техномант»): клас рядка інциденту і мета нових місій у рядку.
+const INCIDENT_CLASS: Record<IncidentType, string> = { порятунок: 'rescue', якір: 'anchor', оборона: 'defense', ескорт: 'escort' };
+const INCIDENT_GOAL: Record<IncidentType, string> = {
+  порятунок: '',
+  якір: '',
+  оборона: 'втримайте генератор ' + DEFENSE_TURNS + ' ходів',
+  ескорт: 'доведіть техноманта до точки евакуації',
+};
 
 const NO_READY = 'Немає боєготових оперативників — чекайте одужання або вербуйте';
 
@@ -163,10 +173,14 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
   // інциденти районів (п23.6): ті самі умови запуску, що й у місії зонда
   for (const inc of incidentOrder(party.campaign.incidents.list)) {
     const div = row(
-      'op-incident ' + (inc.type === 'порятунок' ? 'rescue' : 'anchor'),
+      'op-incident ' + INCIDENT_CLASS[inc.type],
       '⚠',
       INCIDENT_TITLE[inc.type] + ' · «' + REGION_NAMES[inc.region] + '»',
-      'вікно ' + hoursText(incidentHoursLeft(inc, party.geo.minute)) + ' · премія ' + incidentBonus(party.campaign.preset)
+      'вікно ' +
+        hoursText(incidentHoursLeft(inc, party.geo.minute)) +
+        ' · премія ' +
+        incidentBonus(party.campaign.preset) +
+        (INCIDENT_GOAL[inc.type] !== '' ? ' · ' + INCIDENT_GOAL[inc.type] : '')
     );
     div.id = 'incident-' + inc.id;
     const why = incidentBlockReason(party, deps.isGameOver());

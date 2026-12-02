@@ -199,9 +199,12 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
         '/' +
         u.maxAp +
         // п23.6 (аудит PR #561): цивільний без зброї — до синьої клітинки висадки і евакуація
-        (u.civilian === true
-          ? '. Без зброї: ведіть до синьої клітинки висадки й евакуюйте (V).'
-          : '. Клікніть клітинку — рух, або кнопку пострілу.')
+        // п29.4 (ADR-0238): техномант «Ескорту» — до салатової рамки точки евакуації, без «Евакуації»
+        (ui.mission?.state.escort?.id === u.id
+          ? '. Без зброї: доведіть до салатової рамки точки евакуації.'
+          : u.civilian === true
+            ? '. Без зброї: ведіть до синьої клітинки висадки й евакуюйте (V).'
+            : '. Клікніть клітинку — рух, або кнопку пострілу.')
     );
     deps.renderAll();
   }
@@ -210,7 +213,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
   // лише вибір — і в зведеному гелі (там тап по союзнику — ціль лікування)
   function nextFighter(): void {
     if (!battle.playerTurnActive() || !ui.mission || deps.autoBusy()) return;
-    const own = ui.mission.state.units.filter((x) => x.side === 'player' && x.alive);
+    const own = ui.mission.state.units.filter((x) => x.side === 'player' && x.alive && x.objective !== true); // п29.4: не генератор
     if (own.length === 0) return;
     const at = own.findIndex((x) => x.id === ui.selectedId);
     selectOwn(own[(at + 1) % own.length]);
@@ -236,6 +239,15 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     // П11.6: у зведеному режимі аптечки клік по СОЮЗНИКУ — ціль лікування
     // (тап-тап), а не вибір солдата; вибір у цьому режимі — лише через Esc.
     // п16.4: «Польова допомога» медика зведена — так само (ціль за правилом гелю)
+    // п29.4 (ADR-0238): генератор «Оборони» не вибирається — лише його стан
+    if (u && u.objective === true && ui.itemMode !== 'medkit' && ui.itemMode !== 'aid') {
+      const turns = st.defense?.turns ?? 0;
+      battle.binfo(
+        u.name + ': HP ' + u.hp + '/' + u.maxHp + '. Втримайте до кінця ' + turns + '-го ходу ворогів (зараз — ' + st.turn + '-й).'
+      );
+      deps.renderAll();
+      return;
+    }
     if (u && u.side === 'player' && ui.itemMode !== 'medkit' && ui.itemMode !== 'aid') {
       selectOwn(u);
       return;

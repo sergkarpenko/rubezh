@@ -46,6 +46,7 @@ import {
   type GameMap,
   type RNG,
   type GameState,
+  type ReinforceRule,
   type Unit,
   type UnitItems,
   type UnitRole,
@@ -366,13 +367,28 @@ export function reinforceCount(threat: number): number {
 // Хвиля: клітинка розриву — вільна прохідна клітинка краю мапи, досяжна з зони ворогів і поза оглядом
 // загону в мить вибору (усі вороги хвилі — на одну клітинку; зайнята — найближча вільна клітинка краю, combat.ts); тип —
 // з `kindsForThreat` тим самим генератором, голем — не більше GOLEM_LIMIT на всю місію; виводок місії, без чемпіона.
+// п29.4 (ADR-0238): тіло правила хвилі — спільне для підкріплення зонда і хвиль «Оборони» (свій `warnAfter`,
+// своя сіль генератора, `aliens` — номер першого id хвилі мінус 1).
 function reinforceRule(state: GameState, seed: number, region: RegionId, threat: number, count: number, aliens: number): void {
-  const rng = mulberry32((seed ^ REINFORCE_SALT) >>> 0);
+  state.reinforce = waveRule(state, seed, region, threat, count, aliens, REINFORCE_WARN_AFTER, REINFORCE_SALT);
+}
+
+function waveRule(
+  state: GameState,
+  seed: number,
+  region: RegionId,
+  threat: number,
+  count: number,
+  aliens: number,
+  warnAfter: number,
+  salt: number
+): ReinforceRule {
+  const rng = mulberry32((seed ^ salt) >>> 0);
   const brood = missionBrood(region, seed);
   const from = state.enemyZone?.[0] ?? ALIEN_SPAWN[0];
-  state.reinforce = {
+  return {
     count,
-    warnAfter: REINFORCE_WARN_AFTER,
+    warnAfter,
     turns: 0,
     done: false,
     pick: (st, n) => {
@@ -552,8 +568,97 @@ export function createIncidentMission(
   if (inc.type === 'порятунок') {
     state.units.push(...CIVILIAN_SPAWN.map((_, i) => makeCivilian(i)));
     state.rescue = { need: RESCUE_NEED };
-  } else addAnchor(state, inc.region, seed, aliens);
+  } else if (inc.type === 'оборона') addDefense(state, inc.region, seed, aliens, opts.threat ?? 0);
+  else if (inc.type === 'ескорт') addEscort(state);
+  else addAnchor(state, inc.region, seed, aliens);
   return { briefing: { probeId: inc.id, kind: 'збирач', incident: inc.type, region: inc.region, aliens, minute: geo.minute }, state };
+}
+
+// п29.4 (ADR-0238; рішення власника «Як в ADR»): числа «Оборони». Генератор — у чистій зоні висадки, на першій із
+// GENERATOR_CELLS, що не рве досяжності цілей мапи з (2, 2); хвилі — по DEFENSE_WAVE ворогів після 2-го і 4-го ходу
+// ворогів (⚑ — у кінці того ходу, поява — на початку наступного), склад місії на старті — перша хвиля.
+export const GENERATOR_HP = 20;
+export const GENERATOR_ARMOR = 1;
+export const DEFENSE_TURNS = 8; // перемога — генератор цілий після 8-го ходу ворогів
+export const DEFENSE_WAVE = 2;
+export const DEFENSE_WAVES_AFTER: readonly number[] = [2, 4];
+export const GENERATOR_CELLS: readonly Vec2[] = [
+  { x: 3, y: 3 },
+  { x: 1, y: 3 },
+  { x: 3, y: 1 },
+  { x: 1, y: 1 },
+];
+const DEFENSE_SALT = 0x3d9e_51b7;
+
+// Генератор «Оборони»: сторона загону, HP 20, броня 1, нерухомий, не стріляє, огляду не має.
+export function makeGenerator(pos: Vec2): Unit {
+  const u = makeUnit({
+    id: 'gen',
+    side: 'player',
+    name: 'Генератор',
+    pos: { ...pos },
+    hp: GENERATOR_HP,
+    maxHp: GENERATOR_HP,
+    firingAccuracy: 0,
+    weapon: NO_WEAPON,
+  });
+  u.armor = GENERATOR_ARMOR;
+  u.objective = true;
+  return u;
+}
+
+// Клітинка генератора: перша з GENERATOR_CELLS, вільна від юнітів, із якою (як із перешкодою) висадка, вороги
+// й дальній кут лишаються досяжними з (2, 2). Мапа інциденту береже чисту зону 3 × 3 навколо (2, 2) (ADR-0194).
+export function generatorCell(state: GameState): Vec2 {
+  const targets = [...SQUAD_SPAWN.slice(1), ...ALIEN_SPAWN, ...CIVILIAN_SPAWN];
+  for (const c of GENERATOR_CELLS) {
+    if (unitAt(state, c)) continue;
+    const blocked = new Set(state.map.blocked);
+    blocked.add(c.x + ',' + c.y);
+    if (reachable({ ...state.map, blocked }, SQUAD_SPAWN[0], targets)) return { ...c };
+  }
+  throw new Error('Немає клітинки для генератора');
+}
+
+function addDefense(state: GameState, region: RegionId, seed: number, aliens: number, threat: number): void {
+  const gen = makeGenerator(generatorCell(state));
+  state.units.push(gen);
+  state.defense = { id: gen.id, turns: DEFENSE_TURNS };
+  state.waves = DEFENSE_WAVES_AFTER.map((after, i) =>
+    waveRule(state, seed, region, threat, DEFENSE_WAVE, aliens + i * DEFENSE_WAVE, after, (DEFENSE_SALT + i) >>> 0)
+  );
+}
+
+// п29.4 (ADR-0238; рішення власника «Як цивільний»): «Ескорт» — беззбройний техномант (HP і AP цивільного), стартує
+// в чистій зоні висадки на (3, 3) (поза SPAWN_CELLS загону до п'яти), точка евакуації — чиста зона 3 × 3 дальнього
+// кута (CIVILIAN_CENTER, ADR-0194): усі її клітинки прохідні й досяжні з висадки. Це не техномант штату бази.
+export const ESCORT_START: Vec2 = { x: 3, y: 3 };
+export function escortZone(): Vec2[] {
+  const cells: Vec2[] = [];
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) cells.push({ x: CIVILIAN_CENTER.x + dx, y: CIVILIAN_CENTER.y + dy });
+  return cells;
+}
+
+export function makeTechnomancer(): Unit {
+  const u = makeUnit({
+    id: 't1',
+    side: 'player',
+    name: 'Техномант',
+    pos: { ...ESCORT_START },
+    hp: CIVILIAN_HP,
+    maxHp: CIVILIAN_HP,
+    firingAccuracy: 0,
+    weapon: NO_WEAPON,
+  });
+  u.civilian = true;
+  return u;
+}
+
+function addEscort(state: GameState): void {
+  const t = makeTechnomancer();
+  state.units.push(t);
+  state.escort = { id: t.id, zone: escortZone() };
+  state.enemyZone = escortZone(); // бот загону, поки ворога не видно й техномант поруч, іде до точки евакуації
 }
 
 // п27.4 (ADR-0223): якір у бою — спільний для інциденту «Якір» і печаті другої мети (той самий бій «Якоря»).
@@ -652,13 +757,46 @@ export type MissionOutcome = 'триває' | 'перемога' | 'поразк
 // жодного не евакуйовано (загін загинув) — поразка; евакуйовано не менше state.rescue.need цивільних —
 // перемога (бійці на полі евакуюються самі); інакше «евакуйовано», якщо бійців на полі немає, або
 // «поразка» (зокрема з живими бійцями на полі).
+// п29.4 (ADR-0238): «Оборона» і «Ескорт» — свої правила (defenseOutcome, escortOutcome).
 export function missionOutcome(state: GameState): MissionOutcome {
   if (state.rescue) return rescueOutcome(state, state.rescue.need);
+  if (state.defense) return defenseOutcome(state, state.defense);
+  if (state.escort) return escortOutcome(state, state.escort);
   if (state.anchor) {
     if (!getUnit(state, state.anchor.id).alive) return 'перемога';
   } else if (!state.units.some((u) => u.side === 'alien' && u.alive)) return 'перемога';
   const aliveSquad = state.units.filter((u) => u.side === 'player' && u.alive).length;
   if (aliveSquad === 0) return (state.evacuated?.length ?? 0) > 0 ? 'евакуйовано' : 'поразка';
+  return 'триває';
+}
+
+// п29.4: бійці загону на полі — без цивільних, техноманта «Ескорту» й генератора
+function fightersOnField(state: GameState): number {
+  return state.units.filter((u) => u.side === 'player' && u.alive && !u.civilian && !u.objective).length;
+}
+function squadGone(state: GameState): MissionOutcome {
+  return (state.evacuated ?? []).some((u) => !u.civilian) ? 'евакуйовано' : 'поразка';
+}
+
+// п29.4 (ADR-0238): «Оборона» — генератор знищено → поразка; бійців на полі немає → «евакуйовано», якщо хтось вийшов
+// (для інциденту — як пропущений, −15), інакше поразка; генератор цілий після `turns` ходів ворогів (state.turn —
+// номер ходу загону) або всі хвилі з'явились і ворогів на полі немає → перемога.
+function defenseOutcome(state: GameState, d: { id: string; turns: number }): MissionOutcome {
+  if (!getUnit(state, d.id).alive) return 'поразка';
+  if (fightersOnField(state) === 0) return squadGone(state);
+  if (state.turn > d.turns) return 'перемога';
+  const wavesDone = (state.waves ?? []).every((w) => w.done);
+  if (wavesDone && !state.units.some((u) => u.side === 'alien' && u.alive)) return 'перемога';
+  return 'триває';
+}
+
+// п29.4 (ADR-0238): «Ескорт» — техномант загинув → поразка; стоїть у точці евакуації живим → перемога; бійців на
+// полі немає → «евакуйовано» чи поразка, як в «Обороні». Ворогів на полі немає — бій триває, поки техномант не дійде.
+function escortOutcome(state: GameState, e: { id: string; zone: Vec2[] }): MissionOutcome {
+  const t = getUnit(state, e.id);
+  if (!t.alive) return 'поразка';
+  if (e.zone.some((c) => c.x === t.pos.x && c.y === t.pos.y)) return 'перемога';
+  if (fightersOnField(state) === 0) return squadGone(state);
   return 'триває';
 }
 

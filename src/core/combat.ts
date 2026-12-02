@@ -80,6 +80,9 @@ export interface Unit {
   // дозор; поза ростером і досвідом); якір Розриву — нерухомий юніт ворогів без пострілу й огляду.
   civilian?: boolean;
   anchor?: boolean;
+  // п29.4 (ADR-0238): генератор «Оборони» — нерухомий юніт сторони загону без зброї й огляду (не стріляє,
+  // не стає в дозор, не лікується, не евакуюється; поза ростером і досвідом). Вороги б'ють по ньому, як по бійцю.
+  objective?: boolean;
   // п26.2 (ADR-0214): пам'ять ШІ ворога в межах бою (поза сейвом — бій у сейв не пишеться):
   // aiWait — останній свій хід (`turn`), коли ворог не мав шляху поза дозором, і скільки таких ходів
   // поспіль; retreat — відступ пораненим: 'on' — відступив і ховається, 'done' — більше не відступає.
@@ -236,6 +239,12 @@ export interface GameState {
   rescue?: { need: number };
   anchor?: AnchorRule; // п23.5: «Якір Розриву» — перемога, коли якір знищено
   reinforce?: ReinforceRule; // п26.4 (ADR-0216): підкріплення місії зонда
+  // п29.4 (ADR-0238): «Оборона» — генератор (`id`) треба втримати `turns` ходів ворогів; хвилі — `waves`
+  // (той самий механізм ⚑ і появи, що й підкріплення зонда, кожна хвиля — своє правило).
+  defense?: { id: string; turns: number };
+  waves?: ReinforceRule[];
+  // п29.4 (ADR-0238): «Ескорт» — техномант (`id`, цивільний без зброї) має дійти до клітинки `zone` живим.
+  escort?: { id: string; zone: Vec2[] };
   // п26.6 (ADR-0218; ADR-0213 п. 21): фланг ворога (ai.ts flankStep) — лише на клітинку з власним укриттям
   // від бійців (пресети «легкий» і «норма», flankCoverFor у mission.ts); без поля — фланг як на п26.2.
   flankCover?: boolean;
@@ -471,7 +480,8 @@ function sightOf(state: GameState, side: Side): { blockers: Set<string>; seen: U
   const own = state.units.filter((u) => u.alive && u.side === side);
   const foes = state.units.filter((u) => u.alive && u.side !== side && !hiddenFrom(state, u, side));
   // п23.5 (ADR-0196): якір огляду не має — він закриває лінії, але сам не бачить
-  const viewers = own.filter((u) => !u.anchor);
+  // п29.4 (ADR-0238): генератор «Оборони» теж без огляду
+  const viewers = own.filter((u) => !u.anchor && !u.objective);
   const memo = new Map<Unit, Map<string, boolean>>(viewers.map((v) => [v, new Map()]));
   const seen = foes.filter((e) => viewers.some((v) => firstPassSees(state, v, e.pos, at, memo.get(v) as Map<string, boolean>)));
   const blockers = new Set<string>([...own, ...seen].map((u) => key(u.pos)));
@@ -650,6 +660,7 @@ export function endTurn(state: GameState): void {
   if (next === 'player') state.turn += 1;
   if (next === 'player' && state.anchor) anchorCall(state, state.anchor); // п23.5: кінець ходу ворогів
   if (state.reinforce) reinforceStep(state, state.reinforce, next); // п26.4: ⚑ у кінці ходу ворогів, поява — на початку
+  for (const w of state.waves ?? []) reinforceStep(state, w, next); // п29.4: хвилі «Оборони» — той самий крок
   state.activeSide = next;
   // на початку свого ходу дозор скидається (AP зарезервовані минулого разу)
   for (const u of state.units)
@@ -734,6 +745,7 @@ export function setOverwatch(state: GameState, unitId: string): void {
   const u = getUnit(state, unitId);
   requireActive(state, u);
   if (u.civilian || u.anchor) throw new Error(u.civilian ? 'Цивільний не стає в дозор' : 'Якір не стає в дозор'); // п23.5
+  if (u.objective) throw new Error('Генератор не стає в дозор'); // п29.4 (ADR-0238)
   if (u.kind === 'bomber') throw new Error('Підривник не стає в дозор'); // п29.2 (ADR-0236 п. 3)
   if (u.kind === 'caster') throw new Error('Заклинач не стає в дозор'); // п29.3 (ADR-0237 п. 2)
   if (u.overwatch) return;
@@ -764,6 +776,7 @@ export function moveUnit(state: GameState, unitId: string, path: Vec2[], stopAtU
   requireActive(state, u);
   if (u.turret) throw new Error('Турель нерухома');
   if (u.anchor) throw new Error('Якір нерухомий'); // п23.5 (ADR-0196)
+  if (u.objective) throw new Error('Генератор нерухомий'); // п29.4 (ADR-0238)
   for (const step of path) {
     const blocker = stopAtUnit ? unitAt(state, step) : undefined;
     if (blocker !== undefined) return blocker;
@@ -870,6 +883,7 @@ function assertCanFire(state: GameState, s: Unit, t: Unit, mode: ShotMode): void
   requireActive(state, s);
   if (s.civilian) throw new Error('Цивільний не стріляє'); // п23.5 (ADR-0196): без зброї
   if (s.anchor) throw new Error('Якір не стріляє');
+  if (s.objective) throw new Error('Генератор не стріляє'); // п29.4 (ADR-0238)
   if (s.kind === 'bomber') throw new Error('Підривник не стріляє — він вибухає'); // п29.2 (ADR-0236 п. 3)
   if (s.kind === 'caster') throw new Error('Заклинач не стріляє — він чаклує'); // п29.3 (ADR-0237 п. 2)
   if (!t.alive) throw new Error('Ціль уже мертва');
@@ -1072,6 +1086,7 @@ export function useMedkit(state: GameState, healerId: string, targetId: string):
   const t = getUnit(state, targetId);
   if (!t.alive) throw new Error('Ціль уже мертва');
   if (t.side !== u.side) throw new Error('Лікування можливе лише по своїх');
+  if (t.objective) throw new Error('Генератор не лікується'); // п29.4 (ADR-0238)
   if (distance(u.pos, t.pos) > 1) throw new Error('Ціль поза межами лікування (відстань ≤1)');
   if (t.hp >= t.maxHp) throw new Error('Ціль не поранена');
   const healed = Math.min(HEAL_AMOUNT, t.maxHp - t.hp);
@@ -1222,6 +1237,7 @@ export function shootBarrel(state: GameState, shooterId: string, pos: Vec2, mode
   const s = getUnit(state, shooterId);
   requireActive(state, s);
   if (s.civilian || s.anchor) throw new Error(s.civilian ? 'Цивільний не стріляє' : 'Якір не стріляє');
+  if (s.objective) throw new Error('Генератор не стріляє'); // п29.4 (ADR-0238)
   if (s.kind === 'caster') throw new Error('Заклинач не стріляє — він чаклує'); // п29.3 (ADR-0237 п. 2)
   if (!isBarrel(state.map, pos)) throw new Error('Тут немає бочки');
   if (!weaponHasMode(s.weapon, mode)) throw new Error('Зброя «' + s.weapon.name + '» не має режиму ' + MODE_NAMES[mode]);
@@ -1260,6 +1276,8 @@ export function evacuate(state: GameState, unitId: string): EvacuateResult {
   const u = getUnit(state, unitId);
   requireActive(state, u);
   if (u.side !== 'player') throw new Error('Евакуюватись можуть лише оперативники гравця');
+  if (u.objective) throw new Error('Генератор не евакуюється'); // п29.4 (ADR-0238)
+  if (state.escort?.id === u.id) throw new Error('Техномант виходить лише в точці евакуації'); // п29.4 (ADR-0238)
   const zone = state.evacZone;
   if (!zone?.some((c) => c.x === u.pos.x && c.y === u.pos.y)) {
     throw new Error('Евакуація доступна лише з клітинки зони висадки');
@@ -1377,6 +1395,7 @@ export function fieldAid(state: GameState, medicId: string, targetId: string): H
   const t = getUnit(state, targetId);
   if (!t.alive) throw new Error('Ціль уже мертва');
   if (t.side !== u.side) throw new Error('Допомога можлива лише своїм');
+  if (t.objective) throw new Error('Генератор не лікується'); // п29.4 (ADR-0238)
   if (distance(u.pos, t.pos) > 1) throw new Error('Ціль поза межами допомоги (відстань ≤1)');
   if (t.hp >= t.maxHp) throw new Error('Ціль не поранена');
   const healed = Math.min(aidAmount(slot.spec), t.maxHp - t.hp);

@@ -1066,6 +1066,37 @@ describe('Т.71: евакуація (плитка і клавіша V)', () => {
     expect(f.binfo()).toBe('Цивільний 1: HP 6/6 · AP 10/10. Без зброї: ведіть до синьої клітинки висадки й евакуюйте (V).');
   });
 
+  it('п29.4 (ADR-0238): генератор «Оборони» не вибирається ні тапом, ні Q — лише стан; техномант «Ескорту» — своя підказка', () => {
+    const f = makeFixture();
+    f.party.campaign.incidents.list = [
+      { id: 'incident1', type: 'оборона', region: 'north', pos: { x: 7, y: 3 }, spawnedAt: 0, expiresAt: 720 },
+    ];
+    f.battle.launchIncident('incident1');
+    const st = f.ui.mission!.state;
+    const gen = st.units.find((u) => u.objective === true)!;
+    f.ui.selectedId = null;
+    clickAt(f, gen.pos.x, gen.pos.y);
+    expect(f.ui.selectedId).toBeNull();
+    expect(f.binfo()).toBe('Генератор: HP 20/20. Втримайте до кінця 8-го ходу ворогів (зараз — 1-й).');
+    const seen = new Set<string | null>();
+    for (let i = 0; i < 8; i++) {
+      f.input.onKeyDown(new KeyboardEvent('keydown', { key: 'q', code: 'KeyQ' }));
+      seen.add(f.ui.selectedId);
+    }
+    expect(seen.has(gen.id)).toBe(false);
+
+    const g = makeFixture();
+    g.party.campaign.incidents.list = [
+      { id: 'incident1', type: 'ескорт', region: 'north', pos: { x: 7, y: 3 }, spawnedAt: 0, expiresAt: 720 },
+    ];
+    g.battle.launchIncident('incident1');
+    const ids = g.ui.mission!.state.units.filter((u) => u.side === 'player').map((u) => u.id);
+    for (let i = 0; i < ids.length && g.ui.selectedId !== 't1'; i++)
+      g.input.onKeyDown(new KeyboardEvent('keydown', { key: 'q', code: 'KeyQ' }));
+    expect(g.ui.selectedId).toBe('t1');
+    expect(g.binfo()).toBe('Техномант: HP 6/6 · AP 10/10. Без зброї: доведіть до салатової рамки точки евакуації.');
+  });
+
   it('Т.71: «Евакуювати» у вікні ще раз перевіряє клітинку, AP і авто-бій — інакше нікого не знімає', () => {
     const f = makeFixture();
     launchMission(f);

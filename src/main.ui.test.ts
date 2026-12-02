@@ -3965,6 +3965,7 @@ describePage('Т.218: сценарій для перевірки зі старт
 // поява з сідом партії (partyTick), рядок у панелі «Операції» (п28.2; до п28.2 — панель «Інциденти»), запуск через вікно спорядження, бій, завершення
 // за briefing.incident (completeIncident, премія за інцидент), рядки журналу; «До події» зупиняється на появі.
 describePage('п23.6: інцидент району — від появи до результату', () => {
+  const ESCORT_ROW = '⚠Ескорт техноманта · «Порт» · вікно 12 год · премія 140 · доведіть техноманта до точки евакуації▶ Запустити місію';
   it('сід 42: інцидент на межі 2-ї доби зупиняє «До події» — панель, «▶ Запустити місію», авто-бій, результат і журнал', async () => {
     startParty('42');
     const inc = (): string => document.getElementById('incident-incident1')?.textContent ?? ''; // п28.2: рядок «Операцій»
@@ -3972,8 +3973,9 @@ describePage('п23.6: інцидент району — від появи до �
     for (let i = 0; i < 6 && !$('clock').textContent!.startsWith('Д2'); i++) btn('btn-event').click();
     expect($('clock').textContent).toBe('Д2 00:00'); // зупинка — поява інциденту на межі доби
     const log = (): string => $('log').textContent ?? '';
-    expect(log()).toContain('⚠ Інцидент у районі «Порт»: якір Розриву — 12 год');
-    expect(inc()).toBe('⚠Якір Розриву · «Порт» · вікно 12 год · премія 140▶ Запустити місію');
+    // п29.4 (ADR-0238): чотири типи з рівними вагами — на сіді 42 тепер «Ескорт» (був «Якір»)
+    expect(log()).toContain('⚠ Інцидент у районі «Порт»: ескорт техноманта — 12 год');
+    expect(inc()).toBe(ESCORT_ROW);
     // аудит PR #561: збереження і завантаження з активним інцидентом — панель і кнопка ті самі
     btn('btn-menu').click();
     btn('btn-menu-save').click();
@@ -3985,23 +3987,23 @@ describePage('п23.6: інцидент району — від появи до �
     btn('btn-menu-save').click();
     btn('btn-load-1').click();
     expect($('clock').textContent).toBe('Д2 00:00');
-    expect(inc()).toBe('⚠Якір Розриву · «Порт» · вікно 12 год · премія 140▶ Запустити місію');
+    expect(inc()).toBe(ESCORT_ROW);
     btn('btn-incident-incident1').click();
     expect($('battle-panel').classList.contains('hidden')).toBe(true); // спершу вікно спорядження
     deploy();
-    expect($('bctx-kind').textContent).toBe('якір Розриву');
-    expect(log()).toContain('▶ Місія: загін висаджено на інцидент у районі «Порт» — якір Розриву');
+    expect($('bctx-kind').textContent).toBe('ескорт техноманта');
+    expect(log()).toContain('▶ Місія: загін висаджено на інцидент у районі «Порт» — ескорт техноманта');
     const money = $('money').textContent;
     await runAutoBattle();
-    expect($('bresult').textContent).toContain('ІНЦИДЕНТ ПРОВАЛЕНО ✗ — довіра району −15');
-    // п29.2 (ADR-0236): загроза на 2-й добі — 14, у складі зграя трутнів (три юніти) — 0 з 5
-    expect($('bresult').textContent).toMatch(/Демонів знищено0 з 5/); // п26.2 (ШІ ворога, ADR-0214): 1 → 0; п29.2: з 3 → з 5
+    // п29.4 (ADR-0238): «Ескорт» виграно — техномант у точці евакуації на 4-му ході (до п29.4 тут програно «Якір»)
+    expect($('bresult').textContent).toContain('ТЕХНОМАНТА ВИВЕДЕНО ✓');
+    expect($('bresult').textContent).toMatch(/Демонів знищено5 з 5/); // п29.2: загроза 14, зграя трутнів — з 5
+    expect($('bresult').textContent).toContain('Премія+140 кр.');
     closeBattle();
     expect(inc()).toBe(''); // п28.2: рядка інциденту в «Операціях» більше немає
-    expect(log()).toContain('Інцидент у «Порт» провалено ✗');
-    expect($('money').textContent).toBe(money); // програно — премії немає
-    btn('btn-tick').click(); // довіра — з campaignTick наступного тіку
-    expect(log()).toMatch(/▼ Довіра «Порт» −15 → \d+: інцидент провалено/);
+    expect(log()).toContain('Інцидент у «Порт» розв’язано ✓');
+    expect(log()).toContain('Премія за інцидент: +140');
+    expect($('money').textContent).not.toBe(money); // виграно — премія (довіра «Порту» — 100, вища за стелю не росте)
   });
 });
 

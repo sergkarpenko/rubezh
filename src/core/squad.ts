@@ -241,7 +241,8 @@ export function applyMissionResult(roster: Roster, state: GameState, healPct = 1
   // п18.4 (ADR-0156): турелі бази — поза ростером і досвідом
   // п23.5 (ADR-0196): цивільні «Порятунку» — так само поза ростером (і на полі, і серед евакуйованих)
   const deployed = [
-    ...state.units.filter((u) => u.side === 'player' && !u.turret && !u.civilian),
+    // п29.4 (ADR-0238): генератор «Оборони» і техномант «Ескорту» (цивільний) — теж поза ростером
+    ...state.units.filter((u) => u.side === 'player' && !u.turret && !u.civilian && !u.objective),
     ...(state.evacuated ?? []).filter((u) => !u.civilian),
   ];
   if (deployed.length === 0) throw new Error('У стані місії немає оперативників гравця');

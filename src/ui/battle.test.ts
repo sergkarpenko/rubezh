@@ -1464,6 +1464,10 @@ describe('п23.6: місія інциденту — запуск і заверш
     expect(incidentBanner('якір', 'перемога')).toBe('ЯКІР ЗНИЩЕНО ✓');
     expect(incidentBanner('якір', 'поразка')).toBe('ІНЦИДЕНТ ПРОВАЛЕНО ✗ — довіра району −15');
     expect(incidentBanner('порятунок', 'евакуйовано')).toBe('ЗАГІН ЕВАКУЙОВАНО — інцидент пропущено');
+    // п29.4 (ADR-0238; рішення власника «Генератор і техномант»)
+    expect(incidentBanner('оборона', 'перемога')).toBe('ГЕНЕРАТОР ВТРИМАНО ✓');
+    expect(incidentBanner('ескорт', 'перемога')).toBe('ТЕХНОМАНТА ВИВЕДЕНО ✓');
+    expect(incidentBanner('оборона', 'поразка')).toBe('ІНЦИДЕНТ ПРОВАЛЕНО ✗ — довіра району −15');
     const f = withIncident('якір');
     f.battle.launchIncident('incident1');
     const st = f.ui.mission!.state;
