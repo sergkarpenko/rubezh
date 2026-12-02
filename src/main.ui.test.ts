@@ -4385,6 +4385,8 @@ describe('п27.3: сюжетна картка на сторінці', () => {
     deploy();
     await runAutoBattle();
     expect(document.getElementById('btn-close'), 'бій скінчився банером').not.toBeNull();
+    // передумова (аудит третього коміту): у старій партії є підвищений до «Боєць» — без неї тест порожній
+    expect($('log').textContent).toContain('▲ Підвищення: «');
     btn('btn-play-again').click(); // той самий обробник, що на екрані перемоги Брами чи «Серця» поверх банера
     expect($('role-dialog').classList.contains('hidden')).toBe(true);
     expect(card().dataset.card).toBe('start');
