@@ -1,7 +1,7 @@
 // п27.5 (ADR-0220 п. 14, ADR-0224): музика «темний синтвейв» — секвенсор синтезом на тому самому контексті, що й
 // звуки (ADR-0059): без аудіофайлів і залежностей (ADR-0012), суто відображення (ADR-0003) — стан гри не читає,
-// лише сцену (старт, геосцена, бій). Три теми — петлі по 16 тактів: мінор, пульсуючий бас, арпеджіо з відлунням,
-// теплі педи; у бою — швидший темп і ударні шумом. Ноти — константи, шум — буфер аудіо-модуля з фіксованим LCG
+// лише сцену (старт, геосцена, бій). Шість тем (старт — 1, геосцена — 3, бій — 2; п28.5) — петлі по 16 тактів: мінор
+// (удень геосцени — мажор), пульсуючий бас, арпеджіо з відлунням, теплі педи; у бою — швидший темп і ударні шумом. Ноти — константи, шум — буфер аудіо-модуля з фіксованим LCG
 // (жодного Math.random). Гучність — нижча за звуки: усе йде через спільний вузол гучності музики.
 // Старт — після першого жесту гравця (політика автозапуску), прихована вкладка чи вимкнений тумблер — пауза
 // згасанням; зміна сцени — на межі такту, тема починається з першого такту.
@@ -43,21 +43,23 @@ export const DAY_TO = 20 * 60;
 
 /**
  * Тема геосцени за хвилиною гри `geo.minute` (п28.5): удень — «Ранок над затокою» (1), уночі — «Місто під дощем» (0)
- * і «Пара над Промзоною» (2) по черзі за ніччю: ніч 20:00–06:00 — одна, перша ніч партії (00:00 доби 1) — дощ.
+ * і «Пара над Промзоною» (2) по черзі за добою (рішення власника дослівно): непарна доба (`geoDay`) — дощ, парна — пара;
+ * опівночі ніч може змінити тему — на межі петлі.
  */
 export function geoThemeIndex(minute: number): number {
   const m = ((minute % 1440) + 1440) % 1440;
   if (m >= DAY_FROM && m < DAY_TO) return 1;
-  const night = Math.floor((minute + 1440 - DAY_TO) / 1440); // з 20:00 — нова ніч
-  return night % 2 === 0 ? 0 : 2;
+  const day = Math.floor(minute / 1440) + 1; // як `geoDay`
+  return day % 2 === 1 ? 0 : 2;
 }
 
 /** Тема бою за сідом місії (п28.5): рядок брифінгу — зонд чи операція і хвилина старту, як у сіду бойовища. */
 export function battleThemeIndex(briefing: { readonly probeId: string; readonly minute: number }): number {
-  return textSeed(briefing.probeId + ':' + briefing.minute) % THEMES.battle.length;
+  // старші біти: молодший біт FNV-1a — лише парність кількості непарних кодів символів (аудит PR #606)
+  return (textSeed(briefing.probeId + ':' + briefing.minute) >>> 16) % THEMES.battle.length;
 }
 
-/** Номер теми сцени (п28.5): геосцена — за годиною й ніччю, бій — за сідом місії, старт — одна тема. */
+/** Номер теми сцени (п28.5): геосцена — за годиною й добою, бій — за сідом місії, старт — одна тема. */
 export function musicVariant(
   scene: MusicScene,
   minute: number | null,
@@ -212,7 +214,7 @@ export const THEMES: Record<MusicScene, readonly MusicTheme[]> = {
   ],
 };
 
-/** Гучність музики: пік петлі в офлайн-рендері — 0,12–0,26 проти 0,75 у `shot-snap` (ADR-0224 п. 5). */
+/** Гучність музики: пік петлі в офлайн-рендері — 0,11–0,27 (п28.5) проти 0,75 у `shot-snap` (ADR-0224 п. 5). */
 export const MUSIC_GAIN = 0.5;
 const LOOKAHEAD = 0.3; // с — наскільки наперед плануються ноти
 const TICK_MS = 60; // період планувальника
@@ -341,7 +343,7 @@ const browserStore: MusicStore = {
 export interface MusicDeps {
   context(): MusicContext | null; // спільний контекст звуку; null — без WebAudio або «Звук» вимкнено
   scene(): MusicScene; // що на екрані: старт, геосцена, бій
-  variant?(scene: MusicScene): number; // п28.5: номер теми сцени (`musicVariant`); типово — перша
+  variant(scene: MusicScene): number; // п28.5: номер теми сцени (`musicVariant`); номер поза переліком — за модулем
   audible(): boolean; // «Звук» увімкнено і вкладка видима (тумблер «Музика» модуль тримає сам)
   every(cb: () => void, ms: number): unknown; // setInterval
   cancel(handle: unknown): void; // clearInterval
@@ -377,7 +379,7 @@ export function createMusic(deps: MusicDeps): Music {
 
   function pick(s: MusicScene): number {
     const n = THEMES[s].length;
-    const v = deps.variant?.(s) ?? 0;
+    const v = deps.variant(s);
     return ((Math.floor(v) % n) + n) % n;
   }
 

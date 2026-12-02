@@ -115,7 +115,7 @@ const memStore = (v: string | null = null): MusicStore & { written: string[] } =
   };
 };
 
-function rig(opts: { scene?: MusicScene; audible?: boolean; ctx?: MusicContext | null; store?: MusicStore; variant?: boolean } = {}) {
+function rig(opts: { scene?: MusicScene; audible?: boolean; ctx?: MusicContext | null; store?: MusicStore } = {}) {
   const st = { scene: opts.scene ?? ('start' as MusicScene), audible: opts.audible ?? true, v: 0 };
   const timers: { cb: () => void; ms: number }[] = [];
   const cancel = vi.fn();
@@ -124,7 +124,7 @@ function rig(opts: { scene?: MusicScene; audible?: boolean; ctx?: MusicContext |
   const music = createMusic({
     context: () => ctx,
     scene: () => st.scene,
-    variant: opts.variant ? () => st.v : undefined,
+    variant: () => st.v,
     audible: () => st.audible,
     every: (cb, ms) => {
       timers.push({ cb, ms });
@@ -273,16 +273,17 @@ describe('кілька тем на сцену (п28.5, ADR-0232; рішення 
     expect(pad.map((m) => (m - root + 120) % 12).sort((a, b) => a - b)).toEqual([0, 4, 7]);
     expect(THEMES.battle[1].bpm).toBeGreaterThan(THEMES.battle[0].bpm);
   });
-  it('тема геосцени за годиною: 06:00–20:00 — «Ранок», уночі — дощ і пара по черзі за ніччю', () => {
+  it('тема геосцени за годиною: 06:00–20:00 — «Ранок», уночі — дощ і пара по черзі за добою', () => {
     expect([DAY_FROM, DAY_TO]).toEqual([360, 1200]);
     const name = (m: number) => THEMES.geo[geoThemeIndex(m)].name;
-    expect(name(0)).toBe('Місто під дощем'); // 00:00 доби 1 — перша ніч
+    expect(name(0)).toBe('Місто під дощем'); // 00:00 доби 1 — непарна доба
     expect(name(359)).toBe('Місто під дощем');
     expect(name(360)).toBe('Ранок над затокою');
     expect(name(1199)).toBe('Ранок над затокою');
-    expect(name(1200)).toBe('Пара над Промзоною'); // 20:00 доби 1 — друга ніч
-    expect(name(1440 + 300)).toBe('Пара над Промзоною'); // та сама ніч після півночі
-    expect(name(1440 + 1200)).toBe('Місто під дощем'); // третя ніч
+    expect(name(1200)).toBe('Місто під дощем'); // 20:00 доби 1
+    expect(name(1440 + 300)).toBe('Пара над Промзоною'); // 05:00 доби 2 — парна доба
+    expect(name(1440 + 1200)).toBe('Пара над Промзоною'); // 20:00 доби 2
+    expect(name(2 * 1440 + 60)).toBe('Місто під дощем'); // 01:00 доби 3
     expect(name(2 * 1440 + 720)).toBe('Ранок над затокою');
   });
   it('тема бою — за сідом місії: той самий брифінг — та сама тема, обидві теми трапляються', () => {
@@ -301,7 +302,7 @@ describe('кілька тем на сцену (п28.5, ADR-0232; рішення 
     expect(musicVariant('battle', 700, null)).toBe(0);
   });
   it('інша тема тієї самої сцени — лише в кінці петлі (16 тактів), не посеред неї', () => {
-    const r = rig({ scene: 'geo', variant: true });
+    const r = rig({ scene: 'geo' });
     r.music.gesture();
     expect(r.music.track()).toBe('Місто під дощем');
     r.st.v = 1; // настав день гри
@@ -323,8 +324,8 @@ describe('кілька тем на сцену (п28.5, ADR-0232; рішення 
     expect(atEdge.map((o) => o.f)).toContainEqual(midiFreq(36));
     expect(r.music.playing()).toBe('geo');
   });
-  it('зміна сцени бере тему нової сцени одразу на межі такту; номер поза переліком — за модулем', () => {
-    const r = rig({ scene: 'geo', variant: true });
+  it("зміна сцени бере тему нової сцени одразу на межі такту; номер поза переліком (і від'ємний) — за модулем", () => {
+    const r = rig({ scene: 'geo' });
     r.st.v = 3; // 3 % 3 = 0
     r.music.gesture();
     expect(r.music.track()).toBe('Місто під дощем');
@@ -337,9 +338,17 @@ describe('кілька тем на сцену (п28.5, ADR-0232; рішення 
     }
     expect(r.music.track()).toBe('Вогонь на дахах');
     r.music.toggle();
+    r.st.v = -1; // −1 — остання тема сцени
+    r.music.toggle();
+    expect(r.music.track()).toBe('Вогонь на дахах');
+    r.st.scene = 'geo';
+    r.music.toggle();
+    r.music.toggle();
+    expect(r.music.track()).toBe('Пара над Промзоною');
+    r.music.toggle();
     expect(r.music.track()).toBeNull();
   });
-  it('без variant — перша тема сцени, як на п27.5', () => {
+  it('номер 0 — перша (чинна) тема сцени, як на п27.5', () => {
     const r = rig({ scene: 'battle' });
     r.music.gesture();
     expect(r.music.track()).toBe('Розрив');
