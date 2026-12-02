@@ -33,7 +33,7 @@ import { createJournal, type LogFilter } from './ui/journal';
 import { createLogBadge, type LogBadge } from './ui/log-badge';
 // П11.7 (ADR-0059): звуковий шар — WebAudio синтезом кодом, модуль src/ui/audio.ts.
 import { createSound, unitLookup } from './ui/audio';
-import { createMusic, musicScene } from './ui/music';
+import { createMusic, musicScene, musicVariant } from './ui/music';
 import { battleDistrict, createDistrictSound } from './ui/district-sound';
 // П14.8 (ADR-0073): ambient-шар — модуль src/ui/ambient.ts.
 import { createAmbient } from './ui/ambient';
@@ -207,6 +207,8 @@ const sound = createSound();
 const music = createMusic({
   context: () => sound.context(),
   scene: () => musicScene(!el('start-screen').classList.contains('hidden'), party !== null, ui.mission !== null),
+  // п28.5 (ADR-0232): тема сцени — геосцена за годиною гри (удень «Ранок над затокою»), бій — за сідом місії
+  variant: (s) => musicVariant(s, party ? party.geo.minute : null, ui.mission),
   audible: () => sound.enabled() && typeof document !== 'undefined' && document.visibilityState === 'visible',
   every: (cb, ms) => setInterval(cb, ms),
   cancel: (h) => clearInterval(h as ReturnType<typeof setInterval>),
