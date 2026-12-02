@@ -3593,3 +3593,58 @@ for (const win of [...TOUCH_WINDOWS, { name: 'десктоп 1366 × 768', width
     });
   });
 }
+
+// п28.4 (ADR-0231, EARS 7 Фази 28): теми кольору — «Налаштування» → «Тема»: перефарбування одразу (змінні палітри, рамка
+// панелей теми, значки), вибір переживає перезавантаження (data-theme ще до модуля — скрипт у <head>), «Неон + латунь» —
+// кольори main (чип шапки — той самий гейт, що й «Сміливіше» вище). Кнопки теми — у межах вікна на телефоні 440 × 956.
+test('п28.4: теми кольору — перемикач у «Налаштуваннях», вибір між запусками, чинна — як на main', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.addInitScript(() => localStorage.setItem('rubezh.settings.tutorial', 'off'));
+  await page.goto('./');
+  const helpClose = page.locator('#btn-help-close');
+  if (await helpClose.isVisible()) await helpClose.click();
+  const look = () =>
+    page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),
+      frame: document.body.style.getPropertyValue('--panel-frame-url'),
+    }));
+  expect((await look()).theme, 'без вибору — чинна тема').toBe('neon');
+  await expect.poll(async () => (await look()).frame, 'рамка чинної теми').not.toBe('');
+  const neonFrame = (await look()).frame;
+  await page.locator('#btn-start-settings').click();
+  await expect(page.locator('#settings-theme-neon')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#settings-theme-dawn').click();
+  await expect(page.locator('#settings-theme-dawn')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#settings-dialog'), 'вікно лишається відкритим').toBeVisible();
+  await expect.poll(async () => (await look()).frame, 'рамка панелей «Світанку»').toContain('panel-frame-dawn');
+  expect(await look()).toMatchObject({ theme: 'dawn', accent: '209 179 253' });
+  await page.locator('#settings-close').click();
+  // перезавантаження: тема — з налаштувань ще до модуля гри
+  await page.reload();
+  expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('dawn');
+  if (await helpClose.isVisible()) await helpClose.click();
+  await page.locator('#btn-start-new').click();
+  await page.locator('#btn-new-game-start').click();
+  const chip = () => page.evaluate(() => getComputedStyle(document.querySelector('#topbar .chip')!).boxShadow);
+  expect(await chip(), 'чип шапки — акцент «Світанку»').toContain('rgb(209, 179, 253) 3px 0px 0px 0px inset');
+  const bar = page.locator('#regions .rg-bar i').first();
+  expect(await bar.evaluate((e) => getComputedStyle(e).backgroundColor), 'смуга довіри — акцент теми').toBe('rgb(209, 179, 253)');
+  // «Латунь і пара» з меню гри, потім назад на чинну — кольори main
+  await page.locator('#btn-menu').click();
+  await page.locator('#btn-menu-settings').click();
+  await page.locator('#settings-theme-brass').click();
+  expect(await chip()).toContain('rgb(225, 177, 63) 3px 0px 0px 0px inset');
+  await page.locator('#settings-theme-neon').click();
+  expect(await chip(), '«Неон + латунь» — як на main').toContain('rgb(0, 229, 255) 3px 0px 0px 0px inset');
+  await expect.poll(async () => (await look()).frame, 'рамка чинної теми').toBe(neonFrame);
+  // телефон: три кнопки теми — у межах вікна, без прокрутки вбік
+  await page.setViewportSize({ width: 440, height: 956 });
+  const fit = await page.evaluate(() => {
+    const d = document.querySelector('#settings-dialog .screen-dialog')!.getBoundingClientRect();
+    const bs = [...document.querySelectorAll('#settings-theme button')].map((b) => b.getBoundingClientRect());
+    return { inside: bs.every((b) => b.left >= d.left && b.right <= d.right), wide: document.documentElement.scrollWidth <= innerWidth };
+  });
+  expect(fit).toEqual({ inside: true, wide: true });
+  expect(errors).toEqual([]);
+});

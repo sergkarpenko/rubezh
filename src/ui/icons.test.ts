@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { ICONS, createIcon, type IconName } from './icons';
 
 const NAMES = Object.keys(ICONS) as IconName[];
-const PALETTE = ['#ffffff', '#00e5ff', '#ff2e88', '#ffb347', '#7fe2a0'];
+// п28.4 (ADR-0231): ціан і бурштин — змінні палітри теми (index.html)
+const PALETTE = ['#ffffff', 'rgb(var(--accent))', '#ff2e88', 'rgb(var(--am-82))', '#7fe2a0'];
 
 // Точки шляху SVG: кінець кожної команди (для кривих — ще й керівні точки). Команда з невідомою
 // літерою, без чисел або з неповним набором чисел — помилка: браузер такий шлях обрізав би мовчки.

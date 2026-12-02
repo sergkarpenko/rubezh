@@ -5,18 +5,299 @@
     <!-- п24.4 (ADR-0203): viewport-fit=cover — env(safe-area-inset-*) на iPhone (смуга вкладок над рискою «додому», виріз в альбомі) -->
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Рубіж — прев'ю</title>
+    <!-- п28.4 (ADR-0231): тема з налаштувань — до першого кадру, без миготіння чинної; далі — src/ui/theme.ts -->
+    <script>
+      try {
+        var t = localStorage.getItem('rubezh.settings.theme');
+        if (t === 'dawn' || t === 'brass') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
     <style>
+      /* п28.4 (ADR-0231): палітра інтерфейсу — змінні CSS (канали «r g b» для rgb(var(--x) / a));
+         тут — чинна «Неон + латунь», інші теми перевизначають ті самі змінні за data-theme на <html>.
+         Родини: accent / cy-* — ціан, action / am-* — бурштин, bg / nk-* — тло, рамки й текст;
+         число в назві — світлота OKLCH ×100. Пурпур Розриву, зелений, червоний, білий — поза темами */
       :root {
         color-scheme: dark;
+        --accent: 0 229 255; /* #00e5ff */
+        --action: 255 180 84; /* #ffb454 */
+        --am-19: 26 18 4; /* #1a1204 */
+        --am-26: 42 34 12; /* #2a220c */
+        --am-55: 138 109 29; /* #8a6d1d */
+        --am-62: 184 115 51; /* #b87333 */
+        --am-66: 181 137 58; /* #b5893a */
+        --am-71: 224 138 26; /* #e08a1a */
+        --am-76: 224 166 58; /* #e0a63a */
+        --am-78: 216 178 90; /* #d8b25a */
+        --am-82: 255 179 71; /* #ffb347 */
+        --am-83: 255 184 77; /* #ffb84d */
+        --am-85: 245 200 106; /* #f5c86a */
+        --am-86: 255 199 107; /* #ffc76b */
+        --am-88: 255 209 102; /* #ffd166 */
+        --am-89: 255 210 138; /* #ffd28a */
+        --am-92: 255 224 166; /* #ffe0a6 */
+        --am-97: 255 243 214; /* #fff3d6 */
+        --bg: 6 10 20; /* #060a14 */
+        --cy-26: 11 39 51; /* #0b2733 */
+        --cy-37: 15 70 88; /* #0f4658 */
+        --cy-41: 17 82 106; /* #11526a */
+        --cy-84: 127 216 255; /* #7fd8ff */
+        --cy-85: 127 220 255; /* #7fdcff */
+        --cy-86: 127 226 255; /* #7fe2ff */
+        --cy-89: 159 232 255; /* #9fe8ff */
+        --cy-90: 125 243 255; /* #7df3ff */
+        --cy-91: 182 236 245; /* #b6ecf5 */
+        --cy-92: 154 246 255; /* #9af6ff */
+        --cy-97: 223 249 255; /* #dff9ff */
+        --nk-13: 6 6 14; /* #06060e */
+        --nk-14: 8 9 18; /* #080912 */
+        --nk-15: 10 10 18; /* #0a0a12 */
+        --nk-16: 10 13 21; /* #0a0d15 */
+        --nk-16a: 9 13 23; /* #090d17 */
+        --nk-16b: 6 14 26; /* #060e1a */
+        --nk-16c: 11 14 20; /* #0b0e14 */
+        --nk-17: 13 16 23; /* #0d1017 */
+        --nk-17a: 10 16 28; /* #0a101c */
+        --nk-17b: 11 16 28; /* #0b101c */
+        --nk-18: 12 17 29; /* #0c111d */
+        --nk-18a: 12 18 30; /* #0c121e */
+        --nk-19: 14 20 36; /* #0e1424 */
+        --nk-20: 20 22 28; /* #14161c */
+        --nk-22: 22 26 36; /* #161a24 */
+        --nk-22a: 17 26 44; /* #111a2c */
+        --nk-22b: 18 26 44; /* #121a2c */
+        --nk-24: 22 31 50; /* #161f32 */
+        --nk-24a: 26 32 43; /* #1a202b */
+        --nk-25: 26 33 48; /* #1a2130 */
+        --nk-26: 25 34 56; /* #192238 */
+        --nk-26a: 23 34 59; /* #17223b */
+        --nk-26b: 28 36 50; /* #1c2432 */
+        --nk-27: 26 37 64; /* #1a2540 */
+        --nk-28: 35 42 54; /* #232a36 */
+        --nk-30: 34 46 74; /* #222e4a */
+        --nk-32: 42 49 71; /* #2a3147 */
+        --nk-32a: 42 51 68; /* #2a3344 */
+        --nk-33: 38 53 83; /* #263553 */
+        --nk-34: 39 55 92; /* #27375c */
+        --nk-35: 42 58 85; /* #2a3a55 */
+        --nk-38: 58 65 82; /* #3a4152 */
+        --nk-38a: 49 67 95; /* #31435f */
+        --nk-38b: 58 67 82; /* #3a4352 */
+        --nk-38c: 47 66 104; /* #2f4268 */
+        --nk-43: 58 79 120; /* #3a4f78 */
+        --nk-46: 74 90 114; /* #4a5a72 */
+        --nk-47: 64 89 138; /* #40598a */
+        --nk-58: 109 125 146; /* #6d7d92 */
+        --nk-62: 125 135 148; /* #7d8794 */
+        --nk-63: 125 138 160; /* #7d8aa0 */
+        --nk-67: 139 150 165; /* #8b96a5 */
+        --nk-71: 143 163 189; /* #8fa3bd */
+        --nk-72: 147 165 189; /* #93a5bd */
+        --nk-72a: 154 167 181; /* #9aa7b5 */
+        --nk-75: 159 176 195; /* #9fb0c3 */
+        --nk-75a: 159 176 200; /* #9fb0c8 */
+        --nk-76: 170 179 191; /* #aab3bf */
+        --nk-79: 169 189 210; /* #a9bdd2 */
+        --nk-82: 184 198 224; /* #b8c6e0 */
+        --nk-85: 200 206 214; /* #c8ced6 */
+        --nk-87: 198 212 232; /* #c6d4e8 */
+        --nk-87a: 201 212 227; /* #c9d4e3 */
+        --nk-90: 215 221 230; /* #d7dde6 */
+        --nk-91: 217 228 242; /* #d9e4f2 */
+        --nk-91a: 215 228 247; /* #d7e4f7 */
+        --nk-94: 230 237 246; /* #e6edf6 */
+        --nk-95: 230 240 255; /* #e6f0ff */
       }
+      /* п28.4: теми — генерує scripts/assets/theme_palette_t283.py, руками не правити */
+      :root[data-theme='dawn'] {
+        --accent: 209 179 253;
+        --action: 253 162 142;
+        --am-19: 30 13 5;
+        --am-26: 49 27 12;
+        --am-55: 169 94 46;
+        --am-62: 205 100 96;
+        --am-66: 212 120 83;
+        --am-71: 250 110 95;
+        --am-76: 251 132 84;
+        --am-78: 243 149 96;
+        --am-82: 252 162 138;
+        --am-83: 254 166 140;
+        --am-85: 253 179 143;
+        --am-86: 253 182 155;
+        --am-88: 253 191 159;
+        --am-89: 255 193 169;
+        --am-92: 254 208 187;
+        --am-97: 255 228 213;
+        --bg: 17 6 19;
+        --cy-26: 44 26 47;
+        --cy-37: 76 48 85;
+        --cy-41: 92 55 99;
+        --cy-84: 229 169 240;
+        --cy-85: 229 173 247;
+        --cy-86: 226 181 254;
+        --cy-89: 231 193 254;
+        --cy-90: 218 204 255;
+        --cy-91: 223 207 252;
+        --cy-92: 222 212 254;
+        --cy-97: 239 229 252;
+        --nk-13: 14 3 10;
+        --nk-14: 17 6 15;
+        --nk-15: 18 7 14;
+        --nk-16: 19 9 20;
+        --nk-16a: 20 8 22;
+        --nk-16b: 20 7 27;
+        --nk-16c: 18 11 19;
+        --nk-17: 21 13 22;
+        --nk-17a: 24 10 27;
+        --nk-17b: 24 10 26;
+        --nk-18: 25 11 27;
+        --nk-18a: 26 12 29;
+        --nk-19: 31 12 34;
+        --nk-20: 27 19 27;
+        --nk-22: 33 21 34;
+        --nk-22a: 37 16 43;
+        --nk-22b: 38 16 42;
+        --nk-24: 43 21 48;
+        --nk-24a: 39 27 42;
+        --nk-25: 43 26 46;
+        --nk-26: 49 22 53;
+        --nk-26a: 51 20 56;
+        --nk-26b: 44 29 50;
+        --nk-27: 55 22 61;
+        --nk-28: 49 36 54;
+        --nk-30: 65 31 71;
+        --nk-32: 66 38 66;
+        --nk-32a: 62 43 67;
+        --nk-33: 72 37 81;
+        --nk-34: 80 35 88;
+        --nk-35: 74 44 85;
+        --nk-38: 77 57 79;
+        --nk-38a: 82 52 96;
+        --nk-38b: 76 60 82;
+        --nk-38c: 90 45 101;
+        --nk-43: 105 57 117;
+        --nk-46: 103 78 115;
+        --nk-47: 120 62 135;
+        --nk-58: 137 117 151;
+        --nk-62: 142 130 151;
+        --nk-63: 153 130 162;
+        --nk-67: 158 144 168;
+        --nk-71: 177 152 195;
+        --nk-72: 179 155 194;
+        --nk-72a: 174 162 187;
+        --nk-75: 185 169 202;
+        --nk-75a: 190 167 204;
+        --nk-76: 186 174 194;
+        --nk-79: 198 180 218;
+        --nk-82: 217 188 225;
+        --nk-85: 211 203 216;
+        --nk-87: 225 205 236;
+        --nk-87a: 220 206 230;
+        --nk-90: 227 218 232;
+        --nk-91: 237 224 247;
+        --nk-91a: 240 221 251;
+        --nk-94: 242 234 249;
+        --nk-95: 248 235 255;
+      }
+      :root[data-theme='brass'] {
+        --accent: 225 177 63;
+        --action: 255 147 81;
+        --am-19: 27 12 2;
+        --am-26: 44 26 4;
+        --am-55: 161 99 3;
+        --am-62: 205 102 65;
+        --am-66: 207 126 54;
+        --am-71: 249 116 42;
+        --am-76: 234 131 12;
+        --am-78: 224 147 56;
+        --am-82: 253 147 76;
+        --am-83: 253 152 79;
+        --am-85: 253 165 72;
+        --am-86: 252 168 100;
+        --am-88: 253 177 96;
+        --am-89: 255 178 118;
+        --am-92: 253 193 140;
+        --am-97: 243 216 188;
+        --bg: 17 8 2;
+        --cy-26: 34 32 9;
+        --cy-37: 63 57 16;
+        --cy-41: 73 69 18;
+        --cy-84: 194 187 113;
+        --cy-85: 200 189 114;
+        --cy-86: 210 190 117;
+        --cy-89: 213 199 143;
+        --cy-90: 237 194 122;
+        --cy-91: 220 202 165;
+        --cy-92: 237 202 144;
+        --cy-97: 228 221 202;
+        --nk-13: 10 6 1;
+        --nk-14: 14 8 2;
+        --nk-15: 14 10 3;
+        --nk-16: 18 11 5;
+        --nk-16a: 20 11 4;
+        --nk-16b: 23 10 2;
+        --nk-16c: 18 13 8;
+        --nk-17: 21 14 8;
+        --nk-17a: 25 13 4;
+        --nk-17b: 24 13 4;
+        --nk-18: 25 14 4;
+        --nk-18a: 27 15 5;
+        --nk-19: 31 17 3;
+        --nk-20: 26 21 16;
+        --nk-22: 33 24 15;
+        --nk-22a: 39 22 5;
+        --nk-22b: 39 22 5;
+        --nk-24: 45 27 9;
+        --nk-24a: 40 29 20;
+        --nk-25: 44 30 16;
+        --nk-26: 50 30 8;
+        --nk-26a: 52 29 3;
+        --nk-26b: 47 32 20;
+        --nk-27: 56 32 3;
+        --nk-28: 51 39 29;
+        --nk-30: 66 41 12;
+        --nk-32: 64 46 25;
+        --nk-32a: 64 47 32;
+        --nk-33: 75 46 17;
+        --nk-34: 81 47 6;
+        --nk-35: 79 51 27;
+        --nk-38: 77 62 47;
+        --nk-38a: 89 59 35;
+        --nk-38b: 79 63 51;
+        --nk-38c: 94 57 19;
+        --nk-43: 109 69 30;
+        --nk-46: 109 83 63;
+        --nk-47: 125 77 28;
+        --nk-58: 144 119 103;
+        --nk-62: 147 132 122;
+        --nk-63: 156 134 115;
+        --nk-67: 164 146 135;
+        --nk-71: 187 157 136;
+        --nk-72: 188 159 141;
+        --nk-72a: 181 162 152;
+        --nk-75: 194 170 156;
+        --nk-75a: 197 170 151;
+        --nk-76: 190 176 167;
+        --nk-79: 210 181 166;
+        --nk-82: 219 193 172;
+        --nk-85: 214 205 198;
+        --nk-87: 230 207 191;
+        --nk-87a: 226 208 197;
+        --nk-90: 230 220 213;
+        --nk-91: 241 224 214;
+        --nk-91a: 245 224 209;
+        --nk-94: 246 235 228;
+        --nk-95: 254 237 225;
+      }
+      /* п28.4: кінець тем */
       /* Т.124 (ADR-0115): серія «Сучасніша графіка», частина 2 — вигляд набору інтерфейсу,
          напрям власника «Сміливіше» (скло, яскравіші акценти, більше руху). Лише вигляд:
          кольори, тло, тіні, переходи; поля, рамки і шрифти — ті самі (скрипт вимірів
          «main проти гілки» — різниця 0). Тло сторінки — світіння кольорів палітри */
       body {
         margin: 0;
-        background: #0a0d15;
-        color: #d7dde6;
+        background: rgb(var(--nk-16));
+        color: rgb(var(--nk-90));
         font:
           14px/1.45 system-ui,
           sans-serif;
@@ -30,7 +311,7 @@
         z-index: -1;
         pointer-events: none;
         background:
-          radial-gradient(900px 520px at 8% -10%, rgba(0, 229, 255, 0.14), transparent 70%),
+          radial-gradient(900px 520px at 8% -10%, rgb(var(--accent) / 0.14), transparent 70%),
           radial-gradient(760px 560px at 100% 0%, rgba(255, 46, 136, 0.11), transparent 70%),
           radial-gradient(1100px 700px at 50% 115%, rgba(80, 96, 255, 0.12), transparent 70%);
       }
@@ -41,14 +322,14 @@
         gap: 12px 16px;
         align-items: center;
         padding: 10px 16px;
-        border-bottom: 1px solid #232a36;
+        border-bottom: 1px solid rgb(var(--nk-28));
         position: sticky;
         top: 0;
         /* Т.124: шапка — скло над світінням тла */
-        background: linear-gradient(180deg, rgba(14, 20, 36, 0.9), rgba(9, 13, 23, 0.8));
+        background: linear-gradient(180deg, rgb(var(--nk-19) / 0.9), rgb(var(--nk-16a) / 0.8));
         -webkit-backdrop-filter: blur(10px);
         backdrop-filter: blur(10px);
-        border-bottom-color: rgba(0, 229, 255, 0.3);
+        border-bottom-color: rgb(var(--accent) / 0.3);
         box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
         z-index: 10;
       }
@@ -57,11 +338,11 @@
         margin: 0;
         letter-spacing: 0.06em;
         /* Т.124: назва — градієнт бірюза → рожевий зі світінням */
-        background: linear-gradient(90deg, #9af6ff, #00e5ff 45%, #ff2e88);
+        background: linear-gradient(90deg, rgb(var(--cy-92)), rgb(var(--accent)) 45%, #ff2e88);
         -webkit-background-clip: text;
         background-clip: text;
         color: transparent;
-        filter: drop-shadow(0 0 8px rgba(0, 229, 255, 0.45));
+        filter: drop-shadow(0 0 8px rgb(var(--accent) / 0.45));
       }
       #topbar .chips {
         display: flex;
@@ -71,15 +352,15 @@
       }
       /* Т.124: плашка — темне скло з бірюзовою рискою зліва (тінь усередині, не рамка — розмір той самий) */
       .chip {
-        background: linear-gradient(180deg, rgba(22, 31, 50, 0.92), rgba(11, 16, 28, 0.92));
-        border: 1px solid #263553;
+        background: linear-gradient(180deg, rgb(var(--nk-24) / 0.92), rgb(var(--nk-17b) / 0.92));
+        border: 1px solid rgb(var(--nk-33));
         border-radius: 6px;
         box-shadow:
-          inset 3px 0 0 #00e5ff,
+          inset 3px 0 0 rgb(var(--accent)),
           inset 0 1px 0 rgba(255, 255, 255, 0.05);
         padding: 4px 12px;
         font-size: 12px;
-        color: #9aa7b5;
+        color: rgb(var(--nk-72a));
         white-space: nowrap;
       }
       .chip b {
@@ -137,8 +418,8 @@
         padding: 6px 8px;
         min-height: 44px;
         box-sizing: border-box;
-        border: 1px solid #232a36;
-        border-left: 3px solid #ffb454;
+        border: 1px solid rgb(var(--nk-28));
+        border-left: 3px solid rgb(var(--action));
         border-radius: 6px;
       }
       /* аудит PR #602: на дотику кнопка — 44 px (ADR-0201), рядок без поля згори й знизу — ≈ 50 px з відступом */
@@ -152,7 +433,7 @@
         width: 18px;
         text-align: center;
         font-size: 15px;
-        color: #ffb454;
+        color: rgb(var(--action));
       }
       .op-text {
         flex: 1 1 180px;
@@ -174,10 +455,10 @@
         color: #ff2e88;
       }
       .op.op-air {
-        border-left-color: #00e5ff;
+        border-left-color: rgb(var(--accent));
       }
       .op-air .op-ico {
-        color: #00e5ff;
+        color: rgb(var(--accent));
       }
       /* рішення власника Т.281 «А. Рядок + «До події»» */
       .op-empty {
@@ -202,15 +483,15 @@
       }
       /* Т.124: активна вкладка — бірюзове скло з рискою знизу і світінням */
       #log-tabs button.active {
-        background: linear-gradient(180deg, #11526a, #0b2733);
-        border-color: #00e5ff;
+        background: linear-gradient(180deg, rgb(var(--cy-41)), rgb(var(--cy-26)));
+        border-color: rgb(var(--accent));
         color: #fff;
         box-shadow:
-          inset 0 -2px 0 #00e5ff,
-          0 0 14px rgba(0, 229, 255, 0.35);
+          inset 0 -2px 0 rgb(var(--accent)),
+          0 0 14px rgb(var(--accent) / 0.35);
       }
       #log-tabs button.active svg.tab-icon {
-        filter: drop-shadow(0 0 3px rgba(0, 229, 255, 0.8));
+        filter: drop-shadow(0 0 3px rgb(var(--accent) / 0.8));
       }
       /* ADR-0027: двоколонковий каркас до ~900px (iPad Pro 1024/1366), нижче — складання */
       /* п19.4: на телефоні мапа зверху, під нею — середня колонка, журнал і вкладки */
@@ -245,7 +526,7 @@
           min-height: 0;
           overflow-y: auto;
           scrollbar-width: thin;
-          scrollbar-color: #31435f transparent;
+          scrollbar-color: rgb(var(--nk-38a)) transparent;
         }
         main#layout #side > aside {
           flex: none;
@@ -258,10 +539,10 @@
       }
       /* Т.124: панелі — «скло»: напівпрозорий градієнт над світінням тла, розмиття і глибока тінь */
       section.panel {
-        background: linear-gradient(180deg, rgba(25, 34, 56, 0.8), rgba(12, 17, 29, 0.74));
+        background: linear-gradient(180deg, rgb(var(--nk-26) / 0.8), rgb(var(--nk-18) / 0.74));
         -webkit-backdrop-filter: blur(8px);
         backdrop-filter: blur(8px);
-        border: 1px solid rgba(0, 229, 255, 0.18);
+        border: 1px solid rgb(var(--accent) / 0.18);
         border-radius: 8px;
         padding: 12px;
         box-shadow:
@@ -306,17 +587,17 @@
       h2 {
         font-size: 12px;
         margin: 0 0 8px;
-        color: #7df3ff; /* Т.124: бірюзовий заголовок зі світінням */
-        text-shadow: 0 0 10px rgba(0, 229, 255, 0.35);
+        color: rgb(var(--cy-90)); /* Т.124: бірюзовий заголовок зі світінням */
+        text-shadow: 0 0 10px rgb(var(--accent) / 0.35);
         text-transform: uppercase;
         letter-spacing: 0.08em;
       }
       /* Т.124: об'ємна кнопка — градієнт, відблиск зверху, тінь; наведення — бірюзове світіння,
          натискання — зсув на 1 px; переходи короткі, без циклів (ADR-0073 п. 5 — про цикли) */
       button {
-        background: linear-gradient(180deg, #27375c 0%, #17223b 100%);
-        border: 1px solid #40598a;
-        color: #e6f0ff;
+        background: linear-gradient(180deg, rgb(var(--nk-34)) 0%, rgb(var(--nk-26a)) 100%);
+        border: 1px solid rgb(var(--nk-47));
+        color: rgb(var(--nk-95));
         border-radius: 6px;
         padding: 6px 10px;
         cursor: pointer;
@@ -333,10 +614,10 @@
       /* Т.124 (аудит): наведення — лише там, де є справжній вказівник: на тачі :hover «липне» після тапу */
       @media (hover: hover) {
         button:hover:not(:disabled) {
-          border-color: #00e5ff;
+          border-color: rgb(var(--accent));
           box-shadow:
             inset 0 1px 0 rgba(255, 255, 255, 0.14),
-            0 0 14px rgba(0, 229, 255, 0.4);
+            0 0 14px rgb(var(--accent) / 0.4);
         }
       }
       button:active:not(:disabled) {
@@ -360,22 +641,22 @@
       #btn-event,
       button.mission,
       button.research {
-        background: linear-gradient(180deg, #ffc76b 0%, #e08a1a 100%);
-        border-color: #ffe0a6;
-        color: #1a1204; /* без жирного: жирний текст ширший — кнопка запуску місії переносилась (виміри Т.124) */
+        background: linear-gradient(180deg, rgb(var(--am-86)) 0%, rgb(var(--am-71)) 100%);
+        border-color: rgb(var(--am-92));
+        color: rgb(var(--am-19)); /* без жирного: жирний текст ширший — кнопка запуску місії переносилась (виміри Т.124) */
         box-shadow:
           inset 0 1px 0 rgba(255, 255, 255, 0.45),
-          0 0 14px rgba(255, 179, 71, 0.4);
+          0 0 14px rgb(var(--am-82) / 0.4);
       }
       @media (hover: hover) {
         #btn-event:hover:not(:disabled),
         button.mission:hover:not(:disabled),
         button.research:hover:not(:disabled) {
-          border-color: #fff3d6;
+          border-color: rgb(var(--am-97));
           filter: brightness(1.08);
           box-shadow:
             inset 0 1px 0 rgba(255, 255, 255, 0.55),
-            0 0 20px rgba(255, 179, 71, 0.65);
+            0 0 20px rgb(var(--am-82) / 0.65);
         }
       }
       /* Т.124 (аудит): вимкнена головна дія — без світіння (інакше виглядає приглушеною, але живою) */
@@ -389,19 +670,19 @@
       .mission-warn,
       .btn-why {
         margin-top: 4px;
-        color: #e0a63a;
+        color: rgb(var(--am-76));
         font-size: 12px;
       }
       /* П11.6 (ADR-0058): кнопки панелі «Дослідження» — той самий акцент, окремий
          клас (клас .mission — семантика запуску місії, не плутати у селекторах) */
       button.armed {
-        background: linear-gradient(180deg, #11526a, #0b2733);
-        border-color: #00e5ff;
-        box-shadow: 0 0 14px rgba(0, 229, 255, 0.45);
+        background: linear-gradient(180deg, rgb(var(--cy-41)), rgb(var(--cy-26)));
+        border-color: rgb(var(--accent));
+        box-shadow: 0 0 14px rgb(var(--accent) / 0.45);
       }
       input {
-        background: #0d1017;
-        border: 1px solid #31435f;
+        background: rgb(var(--nk-17));
+        border: 1px solid rgb(var(--nk-38a));
         color: inherit;
         border-radius: 6px;
         padding: 4px 8px;
@@ -411,12 +692,12 @@
       input:focus,
       .dialog-field input:focus {
         outline: none;
-        border-color: #00e5ff;
-        box-shadow: 0 0 10px rgba(0, 229, 255, 0.4);
+        border-color: rgb(var(--accent));
+        box-shadow: 0 0 10px rgb(var(--accent) / 0.4);
       }
       canvas {
         display: block;
-        background: #060a14; /* П12.7: синьо-чорний фон — збігається з NIGHT_BG (тряска оголяє край) */
+        background: #060a14; /* П12.7: синьо-чорний фон — збігається з NIGHT_BG (тряска оголяє край); п28.4 — колір канви, поза темами */
         border-radius: 6px;
       }
       /* ADR-0027: геосцена тягнеться на ширину фокусної колонки */
@@ -457,9 +738,9 @@
         padding: 8px;
         border: 1px solid #ff2e88;
         border-radius: 10px;
-        background: rgba(14, 20, 36, 0.94);
+        background: rgb(var(--nk-19) / 0.94);
         box-shadow: 0 0 14px rgba(255, 46, 136, 0.45);
-        color: #e6f0ff;
+        color: rgb(var(--nk-95));
         font-size: 12px;
         line-height: 15px;
       }
@@ -496,10 +777,10 @@
       }
       /* п22.6 (ADR-0188): кільце бюста — кольором виводку (BROOD_COLORS, render-core.ts); чемпіон — вінець «♛» над бюстом */
       #benemy .em-face[data-brood='ash'] {
-        box-shadow: inset 0 0 0 2px #ffb454;
+        box-shadow: inset 0 0 0 2px rgb(var(--action));
       }
       #benemy .em-face[data-brood='rust'] {
-        box-shadow: inset 0 0 0 2px #b87333;
+        box-shadow: inset 0 0 0 2px rgb(var(--am-62));
       }
       #benemy .em-face[data-brood='shadow'] {
         box-shadow: inset 0 0 0 2px #8a2be2;
@@ -515,8 +796,8 @@
         transform: translateX(-50%);
         font-size: 13px;
         line-height: 1;
-        color: #ffb454;
-        text-shadow: 0 0 2px #0a0a12;
+        color: rgb(var(--action));
+        text-shadow: 0 0 2px rgb(var(--nk-15));
       }
       /* п21.5 (ADR-0179): «Голем Поршень» поруч із «HP 16/16» не вміщується в рядок (DejaVu Sans) —
          ім'я переноситься на другий рядок, два рядки по 15 px — у висоті бюста 40 px */
@@ -535,7 +816,7 @@
         height: 5px;
         margin: 4px 0 5px;
         border-radius: 3px;
-        background: #2a3147;
+        background: rgb(var(--nk-32));
         overflow: hidden;
       }
       #benemy .em-hp i {
@@ -543,22 +824,22 @@
         height: 100%;
       }
       #benemy .em-line {
-        color: #b8c6e0;
+        color: rgb(var(--nk-82));
       }
       /* п20.5: рядок укриття цілі — колір щитка прев'ю ходу (COVER_SHIELD_COLOR) */
       #benemy .em-cover {
-        color: #7fd8ff;
+        color: rgb(var(--cy-84));
       }
       /* п26.5 (ADR-0217): рядок наміру — відтінок кольору значка (дозор — світліший пурпур INTENT_WATCH для читання на склі, відступ — INTENT_RETREAT) */
       #benemy .em-intent[data-intent='watch'] {
         color: #ff7ab4;
       }
       #benemy .em-intent[data-intent='retreat'] {
-        color: #ffb347;
+        color: rgb(var(--am-82));
       }
       #benemy .em-hint {
         margin-top: 4px;
-        color: #e6f0ff;
+        color: rgb(var(--nk-95));
       }
       #benemy .em-acts {
         display: grid;
@@ -579,7 +860,7 @@
       }
       #benemy .em-meta {
         font-size: 11px;
-        color: #9fe8ff;
+        color: rgb(var(--cy-89));
         white-space: nowrap;
       }
       #benemy button:disabled .em-meta {
@@ -619,8 +900,9 @@
         box-sizing: border-box;
         /* Т.124: плитка — об'ємна, з бірюзовим світлом зверху і тінню всередині знизу */
         background:
-          radial-gradient(120% 80% at 50% 0%, rgba(0, 229, 255, 0.18), transparent 62%), linear-gradient(180deg, #222e4a 0%, #121a2c 100%);
-        border: 1px solid #3a4f78;
+          radial-gradient(120% 80% at 50% 0%, rgb(var(--accent) / 0.18), transparent 62%),
+          linear-gradient(180deg, rgb(var(--nk-30)) 0%, rgb(var(--nk-22b)) 100%);
+        border: 1px solid rgb(var(--nk-43));
         border-radius: 10px;
         box-shadow:
           inset 0 1px 0 rgba(255, 255, 255, 0.12),
@@ -629,11 +911,11 @@
       }
       @media (hover: hover) {
         #btoolbar button:not(.armed):hover:not(:disabled) {
-          border-color: #00e5ff;
+          border-color: rgb(var(--accent));
           box-shadow:
             inset 0 1px 0 rgba(255, 255, 255, 0.16),
             inset 0 -8px 12px rgba(0, 0, 0, 0.28),
-            0 0 14px rgba(0, 229, 255, 0.45);
+            0 0 14px rgb(var(--accent) / 0.45);
         }
       }
       #btoolbar button:disabled,
@@ -654,12 +936,12 @@
         width: 36px;
         height: 36px;
         padding: 7px 4px 0;
-        filter: drop-shadow(0 0 3px rgba(0, 229, 255, 0.5));
+        filter: drop-shadow(0 0 3px rgb(var(--accent) / 0.5));
       }
       #btoolbar button .tb-cap {
         font-size: 10px; /* П13.5: підпис під більшою іконкою */
         line-height: 1.1;
-        color: #c6d4e8;
+        color: rgb(var(--nk-87));
         white-space: nowrap;
       }
       /* Т.33: ціна в AP і клавіша — у кутках плитки; причина неактивності — замість підпису */
@@ -672,8 +954,8 @@
         top: 2px;
         left: 3px;
         font: 700 10px/1 monospace; /* Т.117: 9 → 10 px */
-        color: #00e5ff;
-        text-shadow: 0 0 6px rgba(0, 229, 255, 0.7); /* Т.124 */
+        color: rgb(var(--accent));
+        text-shadow: 0 0 6px rgb(var(--accent) / 0.7); /* Т.124 */
       }
       #btoolbar .tb-key {
         left: auto;
@@ -681,10 +963,10 @@
         padding: 1px 3px;
         border-radius: 3px;
         /* Т.124: клавіша — «клавіша»: світлий градієнт і темніший низ тінню (рамки немає — розмір той самий) */
-        background: linear-gradient(180deg, #d9e4f2, #93a5bd);
-        color: #0b0e14;
+        background: linear-gradient(180deg, rgb(var(--nk-91)), rgb(var(--nk-72)));
+        color: rgb(var(--nk-16c));
         text-shadow: none;
-        box-shadow: inset 0 -2px 0 rgba(11, 14, 20, 0.35);
+        box-shadow: inset 0 -2px 0 rgb(var(--nk-16c) / 0.35);
       }
       #btoolbar button .tb-cap.tb-why {
         color: #ff9c9c;
@@ -693,14 +975,15 @@
       }
       #btoolbar button.armed {
         background:
-          radial-gradient(120% 90% at 50% 0%, rgba(0, 229, 255, 0.45), transparent 65%), linear-gradient(180deg, #0f4658, #0b2733);
-        border-color: #00e5ff;
+          radial-gradient(120% 90% at 50% 0%, rgb(var(--accent) / 0.45), transparent 65%),
+          linear-gradient(180deg, rgb(var(--cy-37)), rgb(var(--cy-26)));
+        border-color: rgb(var(--accent));
         box-shadow:
           inset 0 1px 0 rgba(255, 255, 255, 0.25),
-          0 0 16px rgba(0, 229, 255, 0.55);
+          0 0 16px rgb(var(--accent) / 0.55);
       }
       #btoolbar button.armed .tb-cap {
-        color: #00e5ff;
+        color: rgb(var(--accent));
       }
       /* ADR-0027 (П6.3): контекст-стрічка бою — тип місії, заморожений час, чий хід, активний юніт */
       #bctx {
@@ -731,10 +1014,10 @@
         min-width: 84px;
         padding: 4px 6px;
         border-radius: 8px;
-        border: 1px solid #2f4268;
-        background: linear-gradient(180deg, #1a2540, #111a2c);
+        border: 1px solid rgb(var(--nk-38c));
+        background: linear-gradient(180deg, rgb(var(--nk-27)), rgb(var(--nk-22a)));
         box-shadow: inset 3px 0 0 var(--c);
-        color: #e6f0ff;
+        color: rgb(var(--nk-95));
         font-size: 12px;
         line-height: 14px;
         text-align: left;
@@ -747,10 +1030,10 @@
       }
       @media (hover: hover) {
         #bsquad .sq-card:hover:not(:disabled):not(.sel) {
-          border-color: #00e5ff;
+          border-color: rgb(var(--accent));
           box-shadow:
             inset 3px 0 0 var(--c),
-            0 0 10px rgba(0, 229, 255, 0.35);
+            0 0 10px rgb(var(--accent) / 0.35);
         }
       }
       #bsquad .sq-card:disabled {
@@ -780,14 +1063,14 @@
       #bsquad .sq-hpn {
         display: none; /* у ряду над полем — лише смуга; число HP — у стовпчику сітки бою */
         flex: none;
-        color: #9fb0c3;
+        color: rgb(var(--nk-75));
         font-size: 12px;
       }
       #bsquad .sq-hp {
         display: block;
         height: 5px;
         border-radius: 3px;
-        background: #2a3147;
+        background: rgb(var(--nk-32));
         overflow: hidden;
       }
       #bsquad .sq-hp i {
@@ -803,10 +1086,10 @@
         flex: 0 1 6px;
         min-width: 2px;
         border-radius: 1px;
-        background: #2a3a55;
+        background: rgb(var(--nk-35));
       }
       #bsquad .sq-ap i.on {
-        background: #00e5ff;
+        background: rgb(var(--accent));
       }
       /* п22.7 (ADR-0189): значки витратників казана — у правому нижньому куті картки, поверх рядка AP
          (висота картки без змін); витрачений — приглушений */
@@ -825,18 +1108,18 @@
       }
       #bsquad .sq-it {
         font-style: normal;
-        color: #4a5a72;
+        color: rgb(var(--nk-46));
       }
       #bsquad .sq-it.stim.on {
-        color: #ffb454;
+        color: rgb(var(--action));
       }
       #bsquad .sq-it.shield.on {
-        color: #00e5ff;
+        color: rgb(var(--accent));
       }
       #bsquad .sq-state {
         font-size: 11px;
         line-height: 6px;
-        color: #9fb0c3;
+        color: rgb(var(--nk-75));
         white-space: nowrap;
       }
       /* ADR-0027 (П6.3): у бою колонка стану приглушена й неактивна
@@ -850,7 +1133,7 @@
         font-weight: 600;
       }
       .meta {
-        color: #7d8794;
+        color: rgb(var(--nk-62));
         font-size: 12px;
       }
       /* п19.4 (ADR-0159 п. 15): «Регіони» — рядок регіону: назва, смуга довіри, число; під ними — частка дотації */
@@ -866,18 +1149,18 @@
         white-space: nowrap;
       }
       .region .rg-hangar {
-        color: #00e5ff;
+        color: rgb(var(--accent));
         font-size: 12px;
       }
       /* п23.2 (ADR-0193): бонус високої довіри району — бурштинова зірка (палітра setting.md) */
       .region .rg-bonus {
-        color: #ffb454;
+        color: rgb(var(--action));
         font-size: 12px;
       }
       .region .rg-bar {
         height: 6px;
         border-radius: 3px;
-        background: #1c2432;
+        background: rgb(var(--nk-26b));
         overflow: hidden;
       }
       .region .rg-bar i {
@@ -889,14 +1172,14 @@
         font-variant-numeric: tabular-nums;
       }
       .region.out .rg-name {
-        color: #7d8794;
+        color: rgb(var(--nk-62));
         text-decoration: line-through;
       }
       /* п19.4: «Перехоплювачі» — картка на кожен перехоплювач; кнопки — рядом із відступом */
       .fighter-card {
         margin: 6px 0;
         padding: 8px;
-        border: 1px solid #232a36;
+        border: 1px solid rgb(var(--nk-28));
         border-radius: 6px;
       }
       .fighter-card .fc-title {
@@ -969,16 +1252,16 @@
         min-width: 64px;
       }
       #roster .s-call {
-        color: #9fb0c3;
+        color: rgb(var(--nk-75));
       }
       #roster .s-rank {
-        color: #f5c86a;
+        color: rgb(var(--am-85));
       }
       #roster .s-role {
-        color: #7fe2ff;
+        color: rgb(var(--cy-86));
       }
       #roster .s-role.s-norole {
-        color: #7d8794;
+        color: rgb(var(--nk-62));
       }
       #roster .s-bio,
       #roster .s-stats {
@@ -997,13 +1280,13 @@
         padding-left: 0;
       }
       #roster .s-path .p-done {
-        color: #9fb0c3;
+        color: rgb(var(--nk-75));
       }
       #roster .s-path .p-cur {
-        color: #f5c86a;
+        color: rgb(var(--am-85));
       }
       #roster .s-path .p-next {
-        color: #7fe2ff;
+        color: rgb(var(--cy-86));
       }
       #roster .s-path .p-next b {
         font-weight: normal;
@@ -1030,7 +1313,7 @@
         display: block;
         width: 10px;
         height: 2px;
-        background: #f5c86a;
+        background: rgb(var(--am-85));
       }
       /* п16.4: шеврон у правому нижньому куті аватара — позивний на вузькій картці (320 px) не обрізається */
       #bsquad .sq-av {
@@ -1044,13 +1327,13 @@
         bottom: -3px;
         padding: 1px;
         border-radius: 2px;
-        background: #0b0e14;
+        background: rgb(var(--nk-16c));
       }
       #bsquad .chev i {
         width: 8px;
       }
       #bsquad .sq-role {
-        color: #7fe2ff;
+        color: rgb(var(--cy-86));
         margin-right: 3px;
       }
       /* п16.4: вікно вибору ролі — три кнопки з описом дії */
@@ -1097,7 +1380,7 @@
       .lo-card {
         margin: 8px 0;
         padding: 6px 8px;
-        border: 1px solid #2a3344;
+        border: 1px solid rgb(var(--nk-32a));
         border-radius: 4px;
       }
       .lo-row {
@@ -1123,8 +1406,8 @@
         margin-left: auto;
       }
       .lo-weapon[aria-pressed='true'] {
-        border-color: #ffb454;
-        color: #ffb454;
+        border-color: rgb(var(--action));
+        color: rgb(var(--action));
       }
       .lo-actions {
         display: flex;
@@ -1136,8 +1419,8 @@
         padding: 1px 6px;
         border-radius: 9px;
         white-space: nowrap;
-        border: 1px solid #3a4352;
-        color: #aab3bf;
+        border: 1px solid rgb(var(--nk-38b));
+        color: rgb(var(--nk-76));
       }
       .sci-badge.ok {
         border-color: #2f7d4a;
@@ -1145,22 +1428,22 @@
         background: #12301d;
       }
       .sci-badge.run {
-        border-color: #8a6d1d;
-        color: #e0a63a;
-        background: #2a220c;
+        border-color: rgb(var(--am-55));
+        color: rgb(var(--am-76));
+        background: rgb(var(--am-26));
       }
       .sci-badge.lock {
-        border-color: #3a4352;
-        color: #7d8794;
+        border-color: rgb(var(--nk-38b));
+        color: rgb(var(--nk-62));
       }
       .sci-eff {
         font-size: 13px;
-        color: #c8ced6;
+        color: rgb(var(--nk-85));
         margin: 4px 0;
       }
       .sci-row {
         font-size: 12px;
-        color: #aab3bf;
+        color: rgb(var(--nk-76));
         line-height: 1.5;
       }
       .sci-row b {
@@ -1169,15 +1452,15 @@
       .sci-bar {
         height: 8px;
         border-radius: 4px;
-        background: #1a202b;
-        border: 1px solid #232a36;
+        background: rgb(var(--nk-24a));
+        border: 1px solid rgb(var(--nk-28));
         margin: 5px 0 2px;
         overflow: hidden;
       }
       .sci-bar i {
         display: block;
         height: 100%;
-        background: #e0a63a;
+        background: rgb(var(--am-76));
       }
       .save-row {
         display: flex;
@@ -1194,7 +1477,7 @@
         font-size: 12px;
       }
       .kills {
-        color: #d8b25a;
+        color: rgb(var(--am-78));
       }
       .banner {
         padding: 10px 14px;
@@ -1222,7 +1505,7 @@
         gap: 8px;
       }
       .rwound {
-        color: #ffd28a;
+        color: rgb(var(--am-89));
       }
       #bturn {
         margin: 8px 0;
@@ -1244,12 +1527,12 @@
         color: #c98aa8;
       }
       #bturn.done {
-        border-color: #3a4152;
-        background: #161a24;
-        color: #c9d4e3;
+        border-color: rgb(var(--nk-38));
+        background: rgb(var(--nk-22));
+        color: rgb(var(--nk-87a));
       }
       #bturn.done b {
-        color: #9fb0c3;
+        color: rgb(var(--nk-75));
       }
       /* П8.3: Кампанія перемоги — екран з центром */
       #campaign-victory {
@@ -1258,7 +1541,7 @@
         left: 0;
         right: 0;
         bottom: 0;
-        background: rgba(13, 16, 23, 0.95);
+        background: rgb(var(--nk-17) / 0.95);
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -1277,7 +1560,7 @@
       #campaign-victory .score {
         font-size: 32px;
         font-weight: 600;
-        color: #d7e4f7;
+        color: rgb(var(--nk-91a));
         margin: 16px 0;
       }
       /* Т.126 (ADR-0116): кнопки екрана перемоги — зелене скло в наборі Т.124 (об'єм, відблиск);
@@ -1305,12 +1588,12 @@
          на екранах перемоги й поразки; екран поразки — той самий каркас, червоні тони */
       #campaign-victory .end-text,
       #campaign-defeat .end-text {
-        color: #d7e4f7;
+        color: rgb(var(--nk-91a));
         margin: 0 0 4px;
       }
       #campaign-victory .score-lines,
       #campaign-defeat .score-lines {
-        color: #9fb0c8;
+        color: rgb(var(--nk-75a));
         font-size: 13px;
         margin: -8px 0 8px;
       }
@@ -1320,7 +1603,7 @@
         left: 0;
         right: 0;
         bottom: 0;
-        background: rgba(13, 16, 23, 0.95);
+        background: rgb(var(--nk-17) / 0.95);
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -1337,7 +1620,7 @@
       #campaign-defeat .score {
         font-size: 32px;
         font-weight: 600;
-        color: #d7e4f7;
+        color: rgb(var(--nk-91a));
         margin: 16px 0;
       }
       #campaign-defeat .btn-play-again {
@@ -1369,20 +1652,20 @@
         left: 0;
         top: 0;
         bottom: 0;
-        background: #00e5ff;
+        background: rgb(var(--accent));
       }
       #threat .tbar s {
         position: absolute;
         top: 0;
         bottom: 0;
         width: 1px;
-        background: rgba(13, 16, 23, 0.9);
+        background: rgb(var(--nk-17) / 0.9);
       }
       #threat.warn .tbar i {
-        background: #ffb84d;
+        background: rgb(var(--am-83));
       }
       #threat.warn b {
-        color: #ffb84d;
+        color: rgb(var(--am-83));
       }
       #threat.crit .tbar i {
         background: #ff6b6b;
@@ -1401,10 +1684,10 @@
         color: #7fe2a0;
       }
       #campaign-goal .goal-chain .now {
-        color: #ffb84d;
+        color: rgb(var(--am-83));
       }
       #campaign-goal .goal-chain .later {
-        color: #7d8aa0;
+        color: rgb(var(--nk-63));
       }
       #campaign-goal > div {
         margin-bottom: 3px;
@@ -1416,7 +1699,7 @@
         left: 0;
         right: 0;
         bottom: 0;
-        background: rgba(13, 16, 23, 0.95);
+        background: rgb(var(--nk-17) / 0.95);
         display: flex;
         align-items: flex-start; /* п24.7 (ADR-0206, 238 (а)): бокс догори — вкладки на одній висоті */
         justify-content: center;
@@ -1437,7 +1720,7 @@
         position: sticky;
         top: -16px;
         z-index: 1;
-        background: rgb(13, 16, 23);
+        background: rgb(var(--nk-17));
         padding: 8px 0 6px;
         margin-top: -8px;
       }
@@ -1460,8 +1743,8 @@
         line-height: 16px;
       }
       .help-tabs button[aria-selected='true'] {
-        border-color: #00e5ff;
-        color: #00e5ff;
+        border-color: rgb(var(--accent));
+        color: rgb(var(--accent));
       }
       .help-cols.hidden {
         display: none;
@@ -1490,7 +1773,7 @@
       .help-cols h3 {
         font-size: 12px;
         margin: 0 0 6px;
-        color: #9fb0c3;
+        color: rgb(var(--nk-75));
         text-transform: uppercase;
         letter-spacing: 0.08em;
       }
@@ -1504,7 +1787,7 @@
       .help-version {
         margin: 10px 0 0;
         font-size: 11px;
-        color: #6d7d92;
+        color: rgb(var(--nk-58));
         text-align: right;
       }
       #btn-help-close {
@@ -1526,7 +1809,7 @@
         left: 0;
         right: 0;
         bottom: 0;
-        background: #060a14;
+        background: rgb(var(--bg));
         background-size: cover;
         background-position: center;
         background-repeat: no-repeat;
@@ -1555,10 +1838,10 @@
         z-index: 0;
         pointer-events: none;
         background-image:
-          radial-gradient(circle, rgba(125, 243, 255, 0.95) 0 1.5px, transparent 2.5px),
-          radial-gradient(circle, rgba(0, 229, 255, 0.8) 0 1px, transparent 2px),
+          radial-gradient(circle, rgb(var(--cy-90) / 0.95) 0 1.5px, transparent 2.5px),
+          radial-gradient(circle, rgb(var(--accent) / 0.8) 0 1px, transparent 2px),
           radial-gradient(circle, rgba(255, 46, 136, 0.85) 0 1.2px, transparent 2.2px),
-          radial-gradient(circle, rgba(255, 199, 107, 0.8) 0 1px, transparent 2px);
+          radial-gradient(circle, rgb(var(--am-86) / 0.8) 0 1px, transparent 2px);
         background-size:
           230px 264px,
           170px 220px,
@@ -1621,10 +1904,10 @@
         margin: 0 auto;
         font-size: 56px;
         letter-spacing: 0.18em;
-        color: #00e5ff;
+        color: rgb(var(--accent));
         text-shadow:
-          0 0 18px rgba(0, 229, 255, 0.45),
-          0 2px 12px rgba(6, 10, 20, 0.55);
+          0 0 18px rgb(var(--accent) / 0.45),
+          0 2px 12px rgb(var(--bg) / 0.55);
       }
       /* П13.4 (ADR-0068/0071): ассет лого (WebP); фолбек — текст. Текст ховається
          лише після onload ассета (клас logo-loaded); у headless/офлайн/без
@@ -1661,17 +1944,17 @@
         -webkit-mask-image: radial-gradient(ellipse 62% 56% at 50% 50%, #000 45%, transparent 100%);
         mask-image: radial-gradient(ellipse 62% 56% at 50% 50%, #000 45%, transparent 100%);
         transform: scale(1.35);
-        filter: saturate(1.3) contrast(1.1) drop-shadow(0 0 14px rgba(0, 229, 255, 0.5));
+        filter: saturate(1.3) contrast(1.1) drop-shadow(0 0 14px rgb(var(--accent) / 0.5));
       }
       .start-tagline {
         margin: 14px 0 0;
         font-size: 13px;
         text-transform: uppercase;
         letter-spacing: 0.25em;
-        color: #b6ecf5; /* Т.126: бірюзовий підпис зі світінням (був сірий #7d8794) */
+        color: rgb(var(--cy-91)); /* Т.126: бірюзовий підпис зі світінням (був сірий #7d8794) */
         text-shadow:
-          0 0 12px rgba(0, 229, 255, 0.6),
-          0 2px 8px rgba(6, 10, 20, 0.9);
+          0 0 12px rgb(var(--accent) / 0.6),
+          0 2px 8px rgb(var(--bg) / 0.9);
       }
       .start-menu {
         display: flex;
@@ -1700,16 +1983,22 @@
         min-height: 44px;
         border-color: transparent; /* рамка лишається (розмір кнопки як на main), видно тінь усередині */
         border-radius: 0;
-        color: #dff9ff;
+        color: rgb(var(--cy-97));
         letter-spacing: 0.12em;
         text-transform: uppercase;
-        text-shadow: 0 1px 4px rgba(6, 10, 20, 0.75);
+        text-shadow: 0 1px 4px rgb(var(--bg) / 0.75);
         background:
-          linear-gradient(90deg, rgba(0, 229, 255, 0.24), rgba(6, 14, 26, 0.84) 30%, rgba(6, 14, 26, 0.84) 70%, rgba(255, 46, 136, 0.2)),
-          rgba(6, 10, 20, 0.7);
+          linear-gradient(
+            90deg,
+            rgb(var(--accent) / 0.24),
+            rgb(var(--nk-16b) / 0.84) 30%,
+            rgb(var(--nk-16b) / 0.84) 70%,
+            rgba(255, 46, 136, 0.2)
+          ),
+          rgb(var(--bg) / 0.7);
         clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
         box-shadow:
-          inset 0 0 0 1px rgba(0, 229, 255, 0.6),
+          inset 0 0 0 1px rgb(var(--accent) / 0.6),
           inset 0 1px 0 rgba(255, 255, 255, 0.12);
         /* без backdrop-filter: тло й так майже непрозоре, а під кнопками рухаються іскри — розмиття
            перераховувалось би щокадру (аудит PR #440) */
@@ -1719,7 +2008,7 @@
         outline: none;
         box-shadow:
           inset 0 0 0 2px #ffffff,
-          inset 0 0 18px rgba(0, 229, 255, 0.4);
+          inset 0 0 18px rgb(var(--accent) / 0.4);
       }
       .start-box .start-menu button::before {
         content: '';
@@ -1728,45 +2017,45 @@
         top: 0;
         bottom: 0;
         width: 4px;
-        background: #00e5ff;
-        box-shadow: 0 0 12px #00e5ff;
+        background: rgb(var(--accent));
+        box-shadow: 0 0 12px rgb(var(--accent));
       }
       @media (hover: hover) {
         .start-box .start-menu button:hover:not(:disabled) {
           color: #fff;
           box-shadow:
-            inset 0 0 0 1px #7df3ff,
-            inset 0 0 22px rgba(0, 229, 255, 0.45);
+            inset 0 0 0 1px rgb(var(--cy-90)),
+            inset 0 0 22px rgb(var(--accent) / 0.45);
         }
       }
       /* аудит PR #440: правило меню сильніше за button:disabled набору Т.124 — вимкнена без бірюзової рамки */
       .start-box .start-menu button:disabled {
-        box-shadow: inset 0 0 0 1px rgba(74, 90, 114, 0.6);
+        box-shadow: inset 0 0 0 1px rgb(var(--nk-46) / 0.6);
       }
       .start-box .start-menu button:disabled::before {
-        background: #4a5a72;
+        background: rgb(var(--nk-46));
         box-shadow: none;
       }
       /* Т.126 (рішення власника «Б. Бурштинова»): «Нова партія» — головна дія, бурштин набору Т.124;
          зовнішнього світіння немає — clip-path обрізає і тінь, і filter (аудит PR #440) */
       .start-box .start-menu #btn-start-new {
-        background: linear-gradient(90deg, #ffe0a6, #ffc76b 35%, #e08a1a);
-        color: #1a1204;
+        background: linear-gradient(90deg, rgb(var(--am-92)), rgb(var(--am-86)) 35%, rgb(var(--am-71)));
+        color: rgb(var(--am-19));
         text-shadow: none;
         box-shadow:
           inset 0 1px 0 rgba(255, 255, 255, 0.45),
-          inset 0 0 14px rgba(255, 243, 214, 0.35);
+          inset 0 0 14px rgb(var(--am-97) / 0.35);
       }
       .start-box .start-menu #btn-start-new::before {
-        background: #fff3d6;
-        box-shadow: 0 0 12px #ffc76b;
+        background: rgb(var(--am-97));
+        box-shadow: 0 0 12px rgb(var(--am-86));
       }
       @media (hover: hover) {
         .start-box .start-menu #btn-start-new:hover {
           filter: brightness(1.08);
           box-shadow:
             inset 0 1px 0 rgba(255, 255, 255, 0.55),
-            inset 0 0 18px rgba(255, 243, 214, 0.5);
+            inset 0 0 18px rgb(var(--am-97) / 0.5);
         }
       }
       /* Т.58: пояснення невдалого «Продовжити»; Т.93 — банер угорі екрана
@@ -1784,7 +2073,7 @@
         font-size: 13px;
         text-align: center;
         color: #ff8fa3;
-        background: rgba(6, 10, 20, 0.95);
+        background: rgb(var(--bg) / 0.95);
         border: 1px solid rgba(255, 92, 122, 0.6);
       }
       .start-version {
@@ -1794,10 +2083,10 @@
         bottom: 12px;
         margin: 0;
         font-size: 11px;
-        color: #c6d4e8; /* Т.126: на світлому тлі #6d7d92 майже не читався */
+        color: rgb(var(--nk-87)); /* Т.126: на світлому тлі #6d7d92 майже не читався */
         text-shadow:
-          0 0 3px #060a14,
-          0 1px 6px rgba(6, 10, 20, 0.9);
+          0 0 3px rgb(var(--bg)),
+          0 1px 6px rgb(var(--bg) / 0.9);
       }
       /* Т.94 (рішення власника 21.11.2026, варіант А): у вікнах до 760 px заввишки абсолютна
          сітка П14.7 накривала підпис і логотип меню (підпис — аж до 740 px заввишки), а банер
@@ -1944,12 +2233,12 @@
         box-sizing: border-box;
         z-index: 50;
         padding: 10px 14px 12px;
-        background: rgba(12, 18, 30, 0.95);
-        border: 1px solid #ffb454;
+        background: rgb(var(--nk-18a) / 0.95);
+        border: 1px solid rgb(var(--action));
         border-radius: 10px;
         box-shadow:
           0 6px 24px rgba(0, 0, 0, 0.6),
-          0 0 12px rgba(255, 180, 84, 0.25);
+          0 0 12px rgb(var(--action) / 0.25);
       }
       /* п28.2: угорі — під шапкою (--tut-head — її низ, src/ui/tutorial.ts), а не на кнопках часу */
       #tut-card.top {
@@ -1979,11 +2268,11 @@
         display: flex;
         justify-content: space-between;
         gap: 8px;
-        color: #ffb454;
+        color: rgb(var(--action));
       }
       #tut-card h4 small {
         font-weight: 400;
-        color: #8fa3bd;
+        color: rgb(var(--nk-71));
         white-space: nowrap;
       }
       #tut-card p {
@@ -1997,7 +2286,7 @@
       }
       /* підсвітка елемента картки — рамка без зміни розмірів і без пульсу (і за «менше руху», ADR-0125) */
       .tut-hl {
-        outline: 3px solid #ffb454 !important;
+        outline: 3px solid rgb(var(--action)) !important;
         outline-offset: 2px;
       }
       /* п27.3 (ADR-0222): сюжетна картка — портрет мовця 88 px, ім'я й роль, текст до 200 символів, кнопки під
@@ -2006,11 +2295,11 @@
         max-width: 460px;
         width: 100%;
         box-sizing: border-box;
-        border-color: #ffb454;
+        border-color: rgb(var(--action));
         /* тло панелі явно: на телефоні в альбомі рамка панелі без тла (вікно поверх мапи читалося б крізь текст) */
-        background: rgba(12, 18, 30, 0.97);
+        background: rgb(var(--nk-18a) / 0.97);
         padding: 12px 14px;
-        border: 1px solid #ffb454;
+        border: 1px solid rgb(var(--action));
         border-radius: 10px;
       }
       .story-head {
@@ -2020,14 +2309,14 @@
       }
       .story-head h2 {
         margin: 0;
-        color: #ffb454;
+        color: rgb(var(--action));
       }
       .story-face,
       .story-head .pt {
         flex: none;
         display: inline-block;
         border-radius: 8px;
-        border: 1px solid #b5893a;
+        border: 1px solid rgb(var(--am-66));
         background-repeat: no-repeat;
         overflow: hidden;
       }
@@ -2077,7 +2366,7 @@
         left: 0;
         right: 0;
         bottom: 0;
-        background: rgba(13, 16, 23, 0.8);
+        background: rgb(var(--nk-17) / 0.8);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -2097,13 +2386,23 @@
       #settings-dialog > * {
         margin: auto 0;
       }
+      /* п28.4 (ADR-0231): перемикач теми — три кнопки в ряд (на вузькому — переносяться), обрана — як «Місто · База» */
+      #settings-theme {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      #settings-theme button[aria-pressed='true'] {
+        background: rgb(var(--action));
+        color: rgb(var(--nk-20));
+      }
       /* Т.128 (ADR-0117): вікно «Збереження» ширше — рядок слота з трьома кнопками */
       #save-dialog .screen-dialog {
         max-width: 460px;
       }
       #save-busy {
         margin: 0 0 8px;
-        color: #ffb454;
+        color: rgb(var(--action));
       }
       /* Т.128 (ADR-0117): іконки заголовків панелей і кнопок (src/ui/icons.ts) — перед текстом, у рядку;
          заголовок «Сенсорна сітка» скорочено, щоб з іконкою лишався в один рядок (рішення власника Т.128) */
@@ -2115,7 +2414,7 @@
         vertical-align: -3px;
       }
       h2 svg.h-icon {
-        filter: drop-shadow(0 0 3px rgba(0, 229, 255, 0.5));
+        filter: drop-shadow(0 0 3px rgb(var(--accent) / 0.5));
       }
       /* Т.128: кнопка з іконкою — щільніше, щоб «Вербувати …» лишались в один рядок (рішення власника) */
       #btn-hire,
@@ -2125,7 +2424,7 @@
       .dialog-field {
         display: block;
         margin: 10px 0;
-        color: #9fb0c3;
+        color: rgb(var(--nk-75));
         font-size: 13px;
       }
       .dialog-field input,
@@ -2134,8 +2433,8 @@
         width: 100%;
         margin-top: 4px;
         box-sizing: border-box;
-        background: #0d1017;
-        border: 1px solid #31435f;
+        background: rgb(var(--nk-17));
+        border: 1px solid rgb(var(--nk-38a));
         color: inherit;
         border-radius: 6px;
         padding: 6px 8px;
@@ -2155,34 +2454,34 @@
         column-gap: 8px;
         align-items: baseline;
         padding: 8px 10px;
-        border: 1px solid #31435f;
+        border: 1px solid rgb(var(--nk-38a));
         border-radius: 6px;
-        background: #0d1017;
+        background: rgb(var(--nk-17));
         cursor: pointer;
       }
       .preset-card:has(input:checked) {
-        border-color: #00e5ff;
-        box-shadow: 0 0 10px rgba(0, 229, 255, 0.25);
+        border-color: rgb(var(--accent));
+        box-shadow: 0 0 10px rgb(var(--accent) / 0.25);
       }
       .preset-card input {
         grid-row: 1 / span 2;
         width: auto;
         margin: 0;
-        accent-color: #00e5ff;
+        accent-color: rgb(var(--accent));
       }
       .preset-name {
-        color: #e6edf6;
+        color: rgb(var(--nk-94));
         font-size: 14px;
       }
       .preset-desc {
         grid-column: 2;
-        color: #9fb0c3;
+        color: rgb(var(--nk-75));
         font-size: 12px;
         line-height: 1.35;
       }
       .dialog-more {
         margin: 6px 0 0;
-        color: #9fb0c3;
+        color: rgb(var(--nk-75));
         font-size: 13px;
       }
       .dialog-more summary {
@@ -2204,7 +2503,7 @@
          стилю панелі) — тепер своє тло і поле 12 / 18 px; картки й кнопки — тих самих розмірів; id і
          поведінка — без змін */
       #new-game-dialog {
-        background: rgba(6, 6, 14, 0.78);
+        background: rgb(var(--nk-13) / 0.78);
         align-items: flex-start; /* низьке вікно (568 × 320): від верху з прокруткою, а не обрізано згори — як Т.218 */
       }
       #new-game-dialog .screen-dialog {
@@ -2215,32 +2514,39 @@
         margin: auto;
         padding: 12px 18px;
         background:
-          linear-gradient(160deg, rgba(0, 229, 255, 0.1), transparent 40%, transparent 65%, rgba(255, 46, 136, 0.12)), rgba(8, 9, 18, 0.95);
+          linear-gradient(160deg, rgb(var(--accent) / 0.1), transparent 40%, transparent 65%, rgba(255, 46, 136, 0.12)),
+          rgb(var(--nk-14) / 0.95);
         clip-path: polygon(18px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%, 0 18px);
         box-shadow:
-          inset 0 0 0 1px rgba(0, 229, 255, 0.55),
-          inset 0 0 28px rgba(0, 229, 255, 0.12),
+          inset 0 0 0 1px rgb(var(--accent) / 0.55),
+          inset 0 0 28px rgb(var(--accent) / 0.12),
           inset 0 -1px 0 rgba(255, 46, 136, 0.6);
       }
       #new-game-dialog h2 {
-        color: #7df3ff;
+        color: rgb(var(--cy-90));
         letter-spacing: 0.18em;
-        text-shadow: 0 0 10px rgba(0, 229, 255, 0.6);
+        text-shadow: 0 0 10px rgb(var(--accent) / 0.6);
       }
       #new-game-dialog .preset-card {
         position: relative;
         border: none;
         border-radius: 0;
         background:
-          linear-gradient(90deg, rgba(0, 229, 255, 0.14), rgba(6, 14, 26, 0.9) 30%, rgba(6, 14, 26, 0.9) 75%, rgba(255, 46, 136, 0.12)),
-          rgba(6, 10, 20, 0.8);
+          linear-gradient(
+            90deg,
+            rgb(var(--accent) / 0.14),
+            rgb(var(--nk-16b) / 0.9) 30%,
+            rgb(var(--nk-16b) / 0.9) 75%,
+            rgba(255, 46, 136, 0.12)
+          ),
+          rgb(var(--bg) / 0.8);
         clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
-        box-shadow: inset 0 0 0 1px rgba(0, 229, 255, 0.3);
+        box-shadow: inset 0 0 0 1px rgb(var(--accent) / 0.3);
       }
       #new-game-dialog .preset-card:has(input:checked) {
         box-shadow:
-          inset 0 0 0 1px #7df3ff,
-          inset 0 0 18px rgba(0, 229, 255, 0.35);
+          inset 0 0 0 1px rgb(var(--cy-90)),
+          inset 0 0 18px rgb(var(--accent) / 0.35);
       }
       #new-game-dialog .preset-card:has(input:checked)::before {
         content: '';
@@ -2249,72 +2555,78 @@
         top: 0;
         bottom: 0;
         width: 4px;
-        background: #00e5ff;
-        box-shadow: 0 0 12px #00e5ff;
+        background: rgb(var(--accent));
+        box-shadow: 0 0 12px rgb(var(--accent));
       }
       #new-game-dialog .preset-card:has(input:focus-visible) {
         box-shadow:
           inset 0 0 0 2px #ffffff,
-          inset 0 0 18px rgba(0, 229, 255, 0.35);
+          inset 0 0 18px rgb(var(--accent) / 0.35);
       }
       #new-game-dialog .preset-name {
-        color: #dff9ff;
+        color: rgb(var(--cy-97));
         text-transform: uppercase;
         letter-spacing: 0.12em;
       }
       #new-game-dialog .preset-desc {
-        color: #a9bdd2;
+        color: rgb(var(--nk-79));
       }
       #new-game-dialog .dialog-more summary {
-        color: #7fdcff;
+        color: rgb(var(--cy-85));
       }
       #new-game-dialog .dialog-actions button {
         position: relative;
         border-color: transparent;
         border-radius: 0;
-        color: #dff9ff;
+        color: rgb(var(--cy-97));
         letter-spacing: 0.12em;
         text-transform: uppercase;
         background:
-          linear-gradient(90deg, rgba(0, 229, 255, 0.24), rgba(6, 14, 26, 0.84) 35%, rgba(6, 14, 26, 0.84) 70%, rgba(255, 46, 136, 0.2)),
-          rgba(6, 10, 20, 0.7);
+          linear-gradient(
+            90deg,
+            rgb(var(--accent) / 0.24),
+            rgb(var(--nk-16b) / 0.84) 35%,
+            rgb(var(--nk-16b) / 0.84) 70%,
+            rgba(255, 46, 136, 0.2)
+          ),
+          rgb(var(--bg) / 0.7);
         clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
-        box-shadow: inset 0 0 0 1px rgba(0, 229, 255, 0.6);
+        box-shadow: inset 0 0 0 1px rgb(var(--accent) / 0.6);
       }
       #new-game-dialog .dialog-actions #btn-new-game-start {
-        background: linear-gradient(90deg, #ffe0a6, #ffc76b 35%, #e08a1a);
-        color: #1a1204;
+        background: linear-gradient(90deg, rgb(var(--am-92)), rgb(var(--am-86)) 35%, rgb(var(--am-71)));
+        color: rgb(var(--am-19));
         box-shadow:
           inset 0 1px 0 rgba(255, 255, 255, 0.45),
-          inset 0 0 14px rgba(255, 243, 214, 0.35);
+          inset 0 0 14px rgb(var(--am-97) / 0.35);
       }
       @media (hover: hover) {
         #new-game-dialog .dialog-actions button:hover {
           color: #fff;
           box-shadow:
-            inset 0 0 0 1px #7df3ff,
-            inset 0 0 22px rgba(0, 229, 255, 0.45);
+            inset 0 0 0 1px rgb(var(--cy-90)),
+            inset 0 0 22px rgb(var(--accent) / 0.45);
         }
         #new-game-dialog .dialog-actions #btn-new-game-start:hover {
-          color: #1a1204;
+          color: rgb(var(--am-19));
           filter: brightness(1.08);
           box-shadow:
             inset 0 1px 0 rgba(255, 255, 255, 0.55),
-            inset 0 0 18px rgba(255, 243, 214, 0.5);
+            inset 0 0 18px rgb(var(--am-97) / 0.5);
         }
       }
       #new-game-dialog .dialog-actions button:focus-visible {
         outline: none;
         box-shadow:
           inset 0 0 0 2px #ffffff,
-          inset 0 0 18px rgba(0, 229, 255, 0.4);
+          inset 0 0 18px rgb(var(--accent) / 0.4);
       }
       /* аудит PR #540: правило бурштинової кнопки (#id) сильніше за :focus-visible вище — своє біле кільце;
          обидва правила фокусу — після наведення: миша над кнопкою не ховає кільце фокусу з клавіатури */
       #new-game-dialog .dialog-actions #btn-new-game-start:focus-visible {
         box-shadow:
           inset 0 0 0 2px #ffffff,
-          inset 0 0 14px rgba(255, 243, 214, 0.35);
+          inset 0 0 14px rgb(var(--am-97) / 0.35);
       }
       /* Т.218: «Сценарії для перевірки» — посилання в рядку версії і список віх */
       .start-link {
@@ -2322,7 +2634,7 @@
         border: none;
         padding: 6px 4px; /* ціль пальця ≈ 28 px заввишки (аудит PR #535) */
         font: inherit;
-        color: #7fdcff;
+        color: rgb(var(--cy-85));
         text-decoration: underline;
         cursor: pointer;
         box-shadow: none;
@@ -2336,7 +2648,7 @@
       }
       .dialog-hint {
         margin: 6px 0 10px;
-        color: #9fb0c3;
+        color: rgb(var(--nk-75));
         font-size: 12px;
       }
       .scenario-list {
@@ -2359,7 +2671,7 @@
       }
       .scenario-desc {
         font-size: 12px;
-        color: #9fb0c3;
+        color: rgb(var(--nk-75));
         line-height: 1.3;
       }
       .dialog-actions {
@@ -2375,13 +2687,13 @@
         /* П12.3: заголовок секції вікна налаштувань — стиль панельних h2 */
         font-size: 12px;
         margin: 12px 0 0;
-        color: #9fb0c3;
+        color: rgb(var(--nk-75));
         text-transform: uppercase;
         letter-spacing: 0.08em;
       }
       .screen-dialog p {
         margin: 8px 0 0;
-        color: #9aa7b5;
+        color: rgb(var(--nk-72a));
         font-size: 13px;
       }
 
@@ -2403,11 +2715,11 @@
         max-height: 420px;
         overflow: auto;
         font-size: 12px;
-        color: #9aa7b5;
+        color: rgb(var(--nk-72a));
       }
       #log li {
         padding: 3px 0;
-        border-bottom: 1px solid #1a2130;
+        border-bottom: 1px solid rgb(var(--nk-25));
       }
       #log li.win {
         color: #7fe2a0;
@@ -2417,7 +2729,7 @@
         color: #ff9c9c;
       }
       #binfo {
-        color: #9fb0c3;
+        color: rgb(var(--nk-75));
         font-size: 12px;
         margin: 8px 0 10px;
         min-height: 18px;
@@ -2478,7 +2790,7 @@
           min-height: 0;
           overflow-y: auto;
           scrollbar-width: thin;
-          scrollbar-color: #31435f transparent;
+          scrollbar-color: rgb(var(--nk-38a)) transparent;
         }
         #geo-panel {
           flex: 0 1 auto;
@@ -2509,7 +2821,7 @@
           min-height: 0;
           overflow-y: auto;
           scrollbar-width: thin;
-          scrollbar-color: #31435f transparent;
+          scrollbar-color: rgb(var(--nk-38a)) transparent;
         }
         /* п28.2: «Операції» — у висоту рядка під мапою, довгий перелік прокручується всередині панелі */
         #ops-panel {
@@ -2517,7 +2829,7 @@
           box-sizing: border-box;
           overflow-y: auto;
           scrollbar-width: thin;
-          scrollbar-color: #31435f transparent;
+          scrollbar-color: rgb(var(--nk-38a)) transparent;
         }
         #journal {
           min-height: 0;
@@ -2549,7 +2861,7 @@
           max-height: none;
           min-height: 0;
           scrollbar-width: thin;
-          scrollbar-color: #31435f transparent;
+          scrollbar-color: rgb(var(--nk-38a)) transparent;
         }
         #journal.expanded {
           grid-area: auto;
@@ -2855,7 +3167,7 @@
         min-width: 0;
         font-size: 12px;
         line-height: 16px;
-        color: #9aa7b5;
+        color: rgb(var(--nk-72a));
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -2871,7 +3183,7 @@
       }
       #next-step:hover,
       #next-step:focus-visible {
-        color: #d7e4f7;
+        color: rgb(var(--nk-91a));
         text-decoration: underline;
       }
       /* Т.79: кнопка, до якої веде «Наступний крок», — два спалахи рамки */
@@ -2880,10 +3192,10 @@
       }
       @keyframes step-flash {
         from {
-          box-shadow: 0 0 0 3px #ffd166;
+          box-shadow: 0 0 0 3px rgb(var(--am-88));
         }
         to {
-          box-shadow: 0 0 0 3px rgba(255, 209, 102, 0);
+          box-shadow: 0 0 0 3px rgb(var(--am-88) / 0);
         }
       }
       /* Т.124 (аудит): на бурштиновій головній дії жовте кільце зливається з кнопкою — бірюзове з відступом */
@@ -2895,24 +3207,24 @@
       @keyframes step-flash-cyan {
         from {
           box-shadow:
-            0 0 0 2px #0a0d15,
-            0 0 0 5px #00e5ff;
+            0 0 0 2px rgb(var(--nk-16)),
+            0 0 0 5px rgb(var(--accent));
         }
         to {
           box-shadow:
-            0 0 0 2px rgba(10, 13, 21, 0),
-            0 0 0 5px rgba(0, 229, 255, 0);
+            0 0 0 2px rgb(var(--nk-16) / 0),
+            0 0 0 5px rgb(var(--accent) / 0);
         }
       }
       @media (prefers-reduced-motion: reduce) {
         .step-target {
           animation: none;
-          outline: 2px solid #ffd166;
+          outline: 2px solid rgb(var(--am-88));
         }
         #btn-event.step-target,
         button.mission.step-target,
         button.research.step-target {
-          outline-color: #00e5ff;
+          outline-color: rgb(var(--accent));
           outline-offset: 2px;
         }
       }
@@ -3264,8 +3576,8 @@
         display: inline;
       }
       body.geo-tabbed #log-badge[aria-expanded='true'] {
-        border-color: #00e5ff;
-        box-shadow: inset 0 -2px 0 #00e5ff;
+        border-color: rgb(var(--accent));
+        box-shadow: inset 0 -2px 0 rgb(var(--accent));
       }
       @media (max-width: 599px) {
         html body.geo-tabbed.log-badged #log-badge .lb-text {
@@ -3294,10 +3606,10 @@
         z-index: 9;
         padding: 6px max(8px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px))
           max(8px, env(safe-area-inset-left, 0px));
-        background: linear-gradient(180deg, rgba(14, 20, 36, 0.94), rgba(9, 13, 23, 0.97));
+        background: linear-gradient(180deg, rgb(var(--nk-19) / 0.94), rgb(var(--nk-16a) / 0.97));
         -webkit-backdrop-filter: blur(10px);
         backdrop-filter: blur(10px);
-        border-top: 1px solid rgba(0, 229, 255, 0.3);
+        border-top: 1px solid rgb(var(--accent) / 0.3);
         box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.45);
       }
       #geo-tabs button {
@@ -3318,18 +3630,18 @@
         height: 20px;
       }
       #geo-tabs button.active svg.tab-icon {
-        filter: drop-shadow(0 0 3px rgba(0, 229, 255, 0.8));
+        filter: drop-shadow(0 0 3px rgb(var(--accent) / 0.8));
       }
       #geo-tabs button.active {
-        background: linear-gradient(180deg, #11526a, #0b2733);
-        border-color: #00e5ff;
+        background: linear-gradient(180deg, rgb(var(--cy-41)), rgb(var(--cy-26)));
+        border-color: rgb(var(--accent));
         color: #fff;
         box-shadow:
-          inset 0 -2px 0 #00e5ff,
-          0 0 14px rgba(0, 229, 255, 0.35);
+          inset 0 -2px 0 rgb(var(--accent)),
+          0 0 14px rgb(var(--accent) / 0.35);
       }
       #geo-tabs button.attention {
-        border-color: #ffb454;
+        border-color: rgb(var(--action));
       }
       #geo-tabs .tab-badge {
         position: absolute;
@@ -3337,12 +3649,12 @@
         right: 6px;
         padding: 0 5px;
         border-radius: 8px;
-        background: #ffb454;
-        color: #0d1017;
+        background: rgb(var(--action));
+        color: rgb(var(--nk-17));
         font-weight: 700;
         font-size: 11px;
         line-height: 16px;
-        box-shadow: 0 0 8px rgba(255, 180, 84, 0.8);
+        box-shadow: 0 0 8px rgb(var(--action) / 0.8);
       }
       /* альбом телефона (до 500 px заввишки): кнопки смуги — іконка поруч із підписом, 46 px; заголовка «Геосцена» над
          мапою немає — 26 px висоти мапі (вкладку «Мапа» підписано смугою; аудит PR #568: на 844 × 390 мапа 226 × 127 → 270 × 152 px) */
@@ -3372,7 +3684,7 @@
         gap: 4px;
         padding: 3px;
         border-radius: 6px;
-        background: rgba(6, 10, 20, 0.72);
+        background: rgb(var(--bg) / 0.72);
       }
       /* повітряний бій — на мапі (#ictx), перемикач тоді не потрібен */
       #geo-panel:has(#ictx:not(.hidden)) #geo-view {
@@ -3384,8 +3696,8 @@
         line-height: 16px;
       }
       #geo-view button.active {
-        background: #ffb454;
-        color: #14161c;
+        background: rgb(var(--action));
+        color: rgb(var(--nk-20));
       }
       body.geo-tabbed #geo-view {
         display: none;
@@ -3442,12 +3754,12 @@
       #log-badge-count {
         padding: 0 6px;
         border-radius: 9px;
-        background: #ffb454;
-        color: #0d1017;
+        background: rgb(var(--action));
+        color: rgb(var(--nk-17));
         font-weight: 700;
         font-size: 12px;
         line-height: 18px;
-        box-shadow: 0 0 8px rgba(255, 180, 84, 0.8);
+        box-shadow: 0 0 8px rgb(var(--action) / 0.8);
       }
       body.log-badged #journal:not(.expanded) {
         display: none;
@@ -3475,7 +3787,7 @@
           'log log log';
         column-gap: 12px;
         row-gap: 6px;
-        background: linear-gradient(180deg, rgba(25, 34, 56, 0.97), rgba(12, 17, 29, 0.97));
+        background: linear-gradient(180deg, rgb(var(--nk-26) / 0.97), rgb(var(--nk-18) / 0.97));
       }
       body.log-badged #journal.expanded h2 {
         grid-area: title;
@@ -3514,7 +3826,7 @@
         min-height: 0;
         border-radius: 6px;
         overflow: hidden;
-        background: #060a14;
+        background: rgb(var(--bg));
       }
       /* тло з пропорцією 1376 × 768 у середині сцени: на широкому низькому вікні (1920 × 620) колонка стискає висоту
          сцени, і без цього картина сплющувалась (аудит PR #576); місця — у відсотках .bv-pic */
@@ -3554,9 +3866,9 @@
         width: 26px;
         height: 26px;
         margin: -15px 0 0 -15px;
-        border: 2px solid #ffb454;
+        border: 2px solid rgb(var(--action));
         border-radius: 50%;
-        color: #ffb454;
+        color: rgb(var(--action));
         font-size: 20px;
         line-height: 26px;
         text-align: center;
@@ -3569,7 +3881,7 @@
         max-width: calc(100% - 6px);
         padding: 1px 4px;
         border-radius: 3px;
-        background: rgba(6, 10, 20, 0.82);
+        background: rgb(var(--bg) / 0.82);
         color: #e6eaf2;
         font-size: 11px;
         line-height: 14px;
@@ -3614,10 +3926,10 @@
       #base-view .bv-dock:hover,
       #base-view .bv-place:focus-visible,
       #base-view .bv-dock:focus-visible {
-        box-shadow: inset 0 0 0 2px rgba(0, 229, 255, 0.6);
+        box-shadow: inset 0 0 0 2px rgb(var(--accent) / 0.6);
       }
       #base-view .bv-place.sel {
-        box-shadow: inset 0 0 0 3px #00e5ff;
+        box-shadow: inset 0 0 0 3px rgb(var(--accent));
       }
       #base-view .bv-card {
         position: absolute;
@@ -3628,9 +3940,9 @@
         max-height: calc(100% - 46px);
         box-sizing: border-box;
         padding: 8px;
-        border: 1px solid rgba(0, 229, 255, 0.55);
+        border: 1px solid rgb(var(--accent) / 0.55);
         border-radius: 8px;
-        background: rgba(10, 16, 28, 0.96);
+        background: rgb(var(--nk-17a) / 0.96);
         font-size: 12px;
         line-height: 16px;
       }
@@ -3669,7 +3981,7 @@
       #base-view .bv-btn-s {
         font-size: 11px;
         line-height: 14px;
-        color: #9aa7b5;
+        color: rgb(var(--nk-72a));
         white-space: normal;
       }
       #base-view .bv-actions {
@@ -3751,7 +4063,7 @@
       }
       #base-view .rc-lbl {
         margin: 4px 0 2px;
-        color: #8b96a5;
+        color: rgb(var(--nk-67));
         font-size: 11px;
         line-height: 14px;
       }
@@ -3760,7 +4072,7 @@
         margin-top: 0;
       }
       #base-view .rc-row {
-        color: #c8ced6;
+        color: rgb(var(--nk-85));
         font-size: 12px;
         line-height: 16px;
       }
@@ -3792,16 +4104,16 @@
         }
       }
       #base-view .rc-bust.sel {
-        border-color: #00e5ff;
+        border-color: rgb(var(--accent));
       }
       #base-view .rc-lvl {
         position: absolute;
         right: -6px;
         bottom: -4px;
         padding: 0 2px;
-        border: 1px solid #3a4352;
+        border: 1px solid rgb(var(--nk-38b));
         border-radius: 6px;
-        background: #0a101c;
+        background: rgb(var(--nk-17a));
         color: #e6eaf2;
         font-size: 9px;
         line-height: 12px;
@@ -3862,16 +4174,16 @@
         margin-bottom: 6px;
       }
       #base-view .rc-tabs button.active {
-        background: #ffb454;
-        color: #14161c;
+        background: rgb(var(--action));
+        color: rgb(var(--nk-20));
       }
       #base-view .rc-n {
         display: inline-block;
         min-width: 14px;
         padding: 0 3px;
         border-radius: 7px;
-        background: #00e5ff;
-        color: #0a101c;
+        background: rgb(var(--accent));
+        color: rgb(var(--nk-17a));
         font-size: 10px;
         line-height: 14px;
         text-align: center;
@@ -3937,7 +4249,7 @@
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-        color: #9aa7b5;
+        color: rgb(var(--nk-72a));
         font-size: 11px;
       }
       #base-view .bv-card.wide .bv-card-head {
@@ -3951,13 +4263,13 @@
         color: #7fd69b;
       }
       #base-view .rc-tile.run .rc-s {
-        color: #e0a63a;
+        color: rgb(var(--am-76));
       }
       #base-view .rc-tile.lock {
         opacity: 0.6;
       }
       #base-view .rc-tile.sel {
-        box-shadow: inset 0 0 0 2px #00e5ff;
+        box-shadow: inset 0 0 0 2px rgb(var(--accent));
         opacity: 1;
       }
       #base-view .rc-tile .wpn-icon {
@@ -3966,7 +4278,7 @@
       #base-view .rc-detail {
         margin-top: 6px;
         padding-top: 4px;
-        border-top: 1px solid #232a36;
+        border-top: 1px solid rgb(var(--nk-28));
       }
       #base-view .rc-detail .sci-eff,
       #base-view .rc-recipe .sci-eff {
@@ -3981,7 +4293,7 @@
       #base-view .rc-recipe + .rc-recipe {
         margin-top: 6px;
         padding-top: 4px;
-        border-top: 1px solid #232a36;
+        border-top: 1px solid rgb(var(--nk-28));
       }
       /* вузьке вікно з мишею (до 699 px): картка під картиною — поверх картини 380 × 211 вона виходила за неї */
       @media (max-width: 699px) {
@@ -4012,7 +4324,7 @@
           overflow-y: auto;
           overscroll-behavior: contain;
           border-radius: 0;
-          background: #0a101c;
+          background: rgb(var(--nk-17a));
           padding: max(8px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px))
             max(8px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
         }

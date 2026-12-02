@@ -12,6 +12,7 @@
 // колізій з контрактами DOM-тестів (урок П11.6).
 
 import { el } from './dom';
+import { THEMES, type ThemeId } from './theme';
 
 // Мінімальний інтерфейс тумблера звуку: стан і персист живуть в аудіо-модулі
 // (ADR-0059) — вікно лише читає/перемикає, не дублюючи сховище.
@@ -40,7 +41,18 @@ export interface SettingsDeps {
   // Т.145 (рішення власника «А»): системне «менше руху» (ADR-0124/0125) — рядок-пояснення під тумблером;
   // без залежності рядка немає. Тумблер і підпис кнопки — вибір гравця, без змін
   reducedMotion?: () => boolean;
+  // п28.4 (ADR-0231): секція «Тема» — три кнопки; стан і персист (rubezh.settings.theme) — у модулі тем
+  // (src/ui/theme.ts). Без залежності секції немає (тести вікна без тем)
+  theme?: SettingsTheme;
 }
+
+export interface SettingsTheme {
+  current(): ThemeId;
+  set(id: ThemeId): void;
+}
+
+/** п28.4: рядок під заголовком «Тема». */
+export const THEME_NOTE = 'Кольори інтерфейсу. Мапа, поле бою й портрети — без змін. Зберігається у браузері, поза сейвом.';
 
 /** Т.145: рядок під тумблером «Анімація» за системного «менше руху» (текст — рішення власника). */
 export const MOTION_NOTE = 'Увімкнено системне «менше руху»: живі ефекти вимкнено, анімації бою — спокійні.';
@@ -55,7 +67,7 @@ export interface Settings {
 // Контент вікна (конкатенація рядків — стиль шару відображення, патерн
 // screens.ts). Формат розширювальний (ADR-0065): нові опції — нові секції
 // з id префіксу settings-, без змін каркасу вікна.
-function settingsHtml(tutorial: boolean, music: boolean): string {
+function settingsHtml(tutorial: boolean, music: boolean, theme: boolean): string {
   return (
     '<div class="panel screen-dialog">' +
     '<h2>Налаштування</h2>' +
@@ -69,6 +81,15 @@ function settingsHtml(tutorial: boolean, music: boolean): string {
     '<p id="settings-motion-note" class="hidden">' +
     MOTION_NOTE +
     '</p>' +
+    (theme
+      ? '<h3>Тема</h3>' +
+        '<p>' +
+        THEME_NOTE +
+        '</p>' +
+        '<div id="settings-theme" role="group" aria-label="Тема">' +
+        THEMES.map((t) => '<button type="button" id="settings-theme-' + t.id + '" aria-pressed="false">' + t.name + '</button>').join('') +
+        '</div>'
+      : '') +
     (tutorial
       ? '<h3>Навчання</h3>' +
         '<p>Картки-підказки за першими подіями партії. Зміни зберігаються у браузері одразу, поза сейвом.</p>' +
@@ -83,7 +104,7 @@ function settingsHtml(tutorial: boolean, music: boolean): string {
 
 export function createSettings(deps: SettingsDeps): Settings {
   const dialog = el('settings-dialog');
-  dialog.innerHTML = settingsHtml(deps.tutorial !== undefined, deps.music !== undefined);
+  dialog.innerHTML = settingsHtml(deps.tutorial !== undefined, deps.music !== undefined, deps.theme !== undefined);
   const soundBtn = el<HTMLButtonElement>('settings-sound');
   const ambientBtn = el<HTMLButtonElement>('settings-ambient');
   const motionNote = el('settings-motion-note');
@@ -96,6 +117,8 @@ export function createSettings(deps: SettingsDeps): Settings {
     ambientBtn.textContent = deps.ambient.enabled() ? 'Анімація: увімк' : 'Анімація: вимк';
     motionNote.classList.toggle('hidden', deps.reducedMotion?.() !== true); // Т.145
     if (tutorialBtn !== null && deps.tutorial) tutorialBtn.textContent = deps.tutorial.enabled() ? 'Навчання: увімк' : 'Навчання: вимк';
+    const cur = deps.theme?.current();
+    for (const t of THEMES) document.getElementById('settings-theme-' + t.id)?.setAttribute('aria-pressed', String(t.id === cur));
   }
 
   function open(): void {
@@ -137,6 +160,15 @@ export function createSettings(deps: SettingsDeps): Settings {
       render();
     };
   }
+  // п28.4 (ADR-0231): кнопка теми — перефарбування одразу, вікно лишається відкритим
+  const themeDep = deps.theme;
+  if (themeDep)
+    for (const t of THEMES) {
+      el<HTMLButtonElement>('settings-theme-' + t.id).onclick = () => {
+        themeDep.set(t.id);
+        render();
+      };
+    }
   el('settings-close').onclick = close;
 
   return {

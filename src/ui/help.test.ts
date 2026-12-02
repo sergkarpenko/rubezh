@@ -407,6 +407,8 @@ describe('п24.7: «Як грати» з верху і з липкими вкл�
     const head = rule('      #help-screen .help-head');
     expect(head).toContain('position: sticky');
     expect(head).toContain('top: -16px');
-    expect(head).toContain('background: rgb(13, 16, 23)');
+    // п28.4 (ADR-0231): тло рядка — та сама змінна палітри, що й тло екрана (у кожній темі)
+    expect(head).toContain('background: rgb(var(--nk-17))');
+    expect(rule('      #help-screen')).toContain('background: rgb(var(--nk-17) / 0.95)');
   });
 });

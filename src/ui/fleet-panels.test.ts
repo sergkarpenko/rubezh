@@ -10,7 +10,17 @@ import { REGION_IDS, REGION_NAMES, REGION_OF, type RegionId } from '../core/regi
 import { createParty, type Party } from '../core/save';
 import { INCIDENT_COLORS, SENSOR_FRAME, initPixelSprites } from '../render';
 import { activeFighter, createPanels, fighterBtnId, gunModuleReady, nearestReady, type PanelsDeps } from './panels';
-import { BONUS_TEXT, drawRegionsLayer, fightersIn, OUT_WORD, regionRect, regionShare, renderRegions, trustColor } from './regions-panel';
+import {
+  BONUS_TEXT,
+  drawRegionsLayer,
+  fightersIn,
+  OUT_WORD,
+  regionRect,
+  regionShare,
+  renderRegions,
+  trustColor,
+  trustCss,
+} from './regions-panel';
 import { NEXT_STEP, nextStep } from './next-step';
 
 const ops: string[] = [];
@@ -401,6 +411,9 @@ describe('п19.4: «Регіони» і шар мапи', () => {
 
   it('колір довіри — межі 70 і 40', () => {
     expect([100, 70, 69, 40, 39, 0].map(trustColor)).toEqual(['#00e5ff', '#00e5ff', '#ffb454', '#ffb454', '#ff6b6b', '#ff6b6b']);
+    // п28.4 (ADR-0231): смуга в панелі — змінні теми, ті самі межі (мапа — trustColor)
+    const v = ['rgb(var(--accent))', 'rgb(var(--action))', '#ff6b6b'];
+    expect([100, 70, 69, 40, 39, 0].map(trustCss)).toEqual([v[0], v[0], v[1], v[1], v[2], v[2]]);
   });
 
   it('regionRect — прямокутник, у якому кожна клітинка свого регіону', () => {
