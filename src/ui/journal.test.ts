@@ -224,8 +224,8 @@ describe('п23.6: geoEventText — інциденти районів', () => {
     expect(boom).toEqual({ text: '✹ Вибух бочки в (9, 4): −4 Демон Сажа', cls: '' });
     // п29.2 (ADR-0236 п. 8): вибух підривника — ім'я й клітинка; у тумані — без імені й клітинки
     const bomb = evBattle({ type: 'grenade', unitId: 'a5', center: { x: 9, y: 4 }, hits: [{ unitId: 's1', damage: 5 }], bomb: true });
-    expect(battleEventText(bomb, nm)).toEqual({ text: '✹ Демон Сажа вибухає в (9, 4): −5 Олена', cls: 'lose' });
-    expect(battleEventText(bomb, nm, undefined, () => false)).toEqual({ text: '✹ Вибух у тумані: −5 Олена', cls: 'lose' });
+    expect(battleEventText(bomb, nm)).toEqual({ text: '✹ Демон Сажа вибухає в (9, 4): −5 Олена', cls: '' });
+    expect(battleEventText(bomb, nm, undefined, () => false)).toEqual({ text: '✹ Вибух у тумані: −5 Олена', cls: '' });
   });
 });
 

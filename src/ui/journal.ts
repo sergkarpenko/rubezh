@@ -283,7 +283,7 @@ export function battleEventText(
     // п29.2 (ADR-0236 п. 3): вибух підривника — свій рядок (у тумані — без клітинки)
     if (e.bomb) {
       const where = seen(e.center) ? name(e.unitId) + ' вибухає в (' + e.center.x + ', ' + e.center.y + ')' : 'Вибух у тумані';
-      return { text: '✹ ' + where + ': ' + hits, cls: 'lose' };
+      return { text: '✹ ' + where + ': ' + hits, cls: '' };
     }
     return { text: '✦ ' + name(e.unitId) + ' кидає гранату в (' + e.center.x + ', ' + e.center.y + '): ' + hits, cls: '' };
   }

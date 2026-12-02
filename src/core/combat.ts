@@ -1004,7 +1004,8 @@ function blast(state: GameState, u: Unit, center: Vec2, barrel: boolean, bomb = 
   const affected = state.units.filter((t) => t.alive && inCells(t.pos, zone));
   const dmin = GRENADE_DAMAGE[0];
   const dmax = GRENADE_DAMAGE[1];
-  const damage = dmin + Math.floor(state.rng() * (dmax - dmin + 1));
+  // п29.2 (ADR-0236 п. 8; аудит PR #611): вибух підривника — і з «Попелом» виводку (dmgBonus), як кожне влучання юніта
+  const damage = dmin + Math.floor(state.rng() * (dmax - dmin + 1)) + (bomb ? (u.dmgBonus ?? 0) : 0);
   const hits: { unitId: string; damage: number }[] = [];
   // п22.5: «Щит» поглинає й гранату (свою теж); події щитів — до смертей (серія смертей рендера не рветься, аудит PR #551)
   const shielded = new Set(affected.filter((t) => useShield(state, t)).map((t) => t.id));

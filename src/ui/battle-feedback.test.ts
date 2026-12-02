@@ -24,6 +24,27 @@ describe('summarizeAlienTurn: підсумок ходу демонів Розр�
     expect(summarizeAlienTurn(events, units, new Set(['5,1', '6,1']))).toEqual(['Демони не атакували.', 'Демонів у полі зору: 1']);
   });
 
+  it('п29.2 (аудит PR #611): вибух підривника — рядок вибухів і втрати HP загону без пострілів', () => {
+    const events: GameEvent[] = [
+      { type: 'death', unitId: 'a3', killerId: 'a3' },
+      {
+        type: 'grenade',
+        unitId: 'a3',
+        center: { x: 2, y: 1 },
+        hits: [
+          { unitId: 'p1', damage: 4 },
+          { unitId: 'a1', damage: 4 },
+        ],
+        bomb: true,
+      },
+    ];
+    expect(summarizeAlienTurn(events, units, new Set(['5,1']))).toEqual([
+      'Вибухів підривників: 1',
+      'Іван: −4 HP',
+      'Демонів у полі зору: 1',
+    ]);
+  });
+
   it('постріли, втрати HP поіменно, загиблі за родом, дозор із результатом', () => {
     const events: GameEvent[] = [
       shot('p1', 'a3', true, 5), // дозор: влучання і знищення

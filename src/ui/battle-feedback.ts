@@ -17,11 +17,18 @@ export function summarizeAlienTurn(events: readonly GameEvent[], units: readonly
   let hits = 0;
   const damage = new Map<string, number>(); // втрати HP оперативників, у порядку влучань
   const dead: Unit[] = [];
+  let blasts = 0; // п29.2 (ADR-0236 п. 8; аудит PR #611): вибухи підривників — шкода загону без пострілу
   const watch: string[] = [];
   for (const e of events) {
     if (e.type === 'death') {
       const u = byId.get(e.unitId);
       if (u?.side === 'player') dead.push(u);
+    }
+    if (e.type === 'grenade' && e.bomb === true) {
+      blasts++;
+      for (const h of e.hits)
+        if (byId.get(h.unitId)?.side === 'player' && h.damage > 0) damage.set(h.unitId, (damage.get(h.unitId) ?? 0) + h.damage);
+      continue;
     }
     if (e.type !== 'shot') continue;
     const shooter = byId.get(e.shooterId);
@@ -40,7 +47,8 @@ export function summarizeAlienTurn(events: readonly GameEvent[], units: readonly
     }
   }
   const lines: string[] = [];
-  lines.push(shots === 0 ? 'Демони не атакували.' : 'Пострілів по загону: ' + shots + ', влучань: ' + hits);
+  if (shots > 0 || blasts === 0) lines.push(shots === 0 ? 'Демони не атакували.' : 'Пострілів по загону: ' + shots + ', влучань: ' + hits);
+  if (blasts > 0) lines.push('Вибухів підривників: ' + blasts);
   for (const [id, hp] of damage) {
     const u = byId.get(id) as Unit;
     if (u.alive) lines.push(u.name + ': −' + hp + ' HP');

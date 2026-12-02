@@ -103,7 +103,9 @@ export function aiStep(state: GameState, patrol?: Vec2[]): boolean {
       else continue;
     }
     // п26.4 (ADR-0213 п. 16): постріл по бочці, у хресті якої ≥ 2 видимих бійців і жодного свого
-    if (u.kind !== 'hound' && u.kind !== 'bomber' && barrelStep(state, u, enemies)) return true;
+    // п29.2: підривник по бочках не стріляє, трутень — лише раз за хід (аудит PR #611)
+    const mayBarrel = u.kind !== 'hound' && u.kind !== 'bomber' && !(u.kind === 'swarm' && firedThisTurn(state, u));
+    if (mayBarrel && barrelStep(state, u, enemies)) return true;
     const acted =
       u.kind === 'bomber'
         ? bomberStep(state, u, enemies, patrol)

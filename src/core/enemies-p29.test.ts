@@ -42,7 +42,7 @@ import {
 } from './enemies';
 import { gateMix } from './assault';
 import { awardTrophies, createResearch } from './research';
-import { createMission, missionSeed } from './mission';
+import { createMission, missionSeed, textSeed } from './mission';
 import { createGeoGame, type GeoState } from './geo';
 
 const alwaysHit: RNG = () => 0;
@@ -101,6 +101,21 @@ describe('п29.2: пороги й склад (EARS 1)', () => {
       expect(m.briefing.aliens).toBe(aliens.length);
       expect(aliens.map((u) => enemyKind(u))).toEqual(enemyMix(kindsForThreat(threat), aliens.length, missionSeed(g, id)));
     }
+  });
+
+  // аудит PR #611: еталон — FNV-1a складу (юніти, наступне число RNG, брифінг), виміряний на `main` `b799319` до п29.2
+  it('нижче 12 — склад місії й Брами байт у байт як на `main` `b799319` (еталон FNV-1a)', () => {
+    const MAIN = [2607616808, 2894622317, 2889229855, 3632360328, 75839527, 679490440, 1580468240, 238338535, 757140938, 2362913635];
+    const got: number[] = [];
+    for (const day of [1, 3, 7, 12, 20])
+      for (const threat of [0, 5, 8, 11]) {
+        const m = createMission(geoOnDay(day), 'u1', { threat });
+        const s = JSON.stringify(m.state.units.filter((u) => u.side === 'alien')) + ':' + m.state.rng() + ':' + m.briefing.aliens;
+        got.push(textSeed(s));
+      }
+    expect(got).toEqual(MAIN.flatMap((h) => [h, h])); // загроза 0 і 5 (8 і 11) — той самий набір типів
+    const gates = Array.from({ length: 40 }, (_, seed) => gateMix(kindsForThreat(11), seed, 8).join(','));
+    expect(textSeed(gates.join(';'))).toBe(2349195680);
   });
 
   it('зграя — одна на бій (SWARM_LIMIT) у місії, Брамі й «Серці»; пул без зграї, коли вона вже є', () => {
@@ -188,7 +203,18 @@ describe('п29.2: «рій» трутнів (EARS 2; рішення власни
     expect(swarmSpot(at(10, 10), at(2, 10), 0)).toEqual(at(10 - SWARM_RING, 10));
     expect(swarmSpot(at(10, 10), at(2, 10), 1)).toEqual(at(10 + SWARM_RING, 10 - SWARM_RING));
     expect(swarmSpot(at(10, 10), at(2, 10), 2)).toEqual(at(10 + SWARM_RING, 10 + SWARM_RING));
-    expect(swarmSpot(at(10, 10), at(10, 10), 3)).toEqual(swarmSpot(at(10, 10), at(10, 10), 3)); // k ≥ 3 — k · 3
+    // k ≥ 3 — k · 3 восьмих: k = 3 — 9 % 8 = 1 → (1, 1); перший трутень на цілі — напрям (1, 0)
+    expect(swarmSpot(at(10, 10), at(10, 10), 3)).toEqual(at(10 + SWARM_RING, 10 + SWARM_RING));
+  });
+
+  it('аудит PR #611: по бочці трутень теж стріляє лише раз за хід', () => {
+    const map: GameMap = { ...openMap(), barrels: new Set(['10,6']), low: new Set(['10,6']) };
+    const d = makeEnemy('swarm', 'a1', 0, at(10, 2));
+    const st = createGame({ map, units: [d, op('s1', at(10, 7), 30), op('s2', at(11, 6), 30)], rng: alwaysMiss, startingSide: 'alien' });
+    alienTurn(st);
+    const fired = st.log.filter((e) => (e.type === 'barrel_shot' || e.type === 'shot') && e.shooterId === 'a1');
+    expect(fired).toHaveLength(1);
+    expect(fired[0].type).toBe('barrel_shot');
   });
 
   it('нікого не видно — трутень стає в дозор (як демон); бачить, але не дістає — іде ближче', () => {
@@ -234,6 +260,15 @@ describe('п29.2: «підривник» (EARS 3; рішення власник�
     expect(ev).toMatchObject({ unitId: 'a1', center: at(5, 5), bomb: true });
     expect(st.log.map((e) => e.type)).toEqual(['death', 'death', 'grenade']);
     expect(grenadeZone(at(5, 5))).toHaveLength(5);
+  });
+
+  it('аудит PR #611: «Попіл» виводку (dmgBonus) — і до шкоди вибуху, як у меню на ворогові', () => {
+    const b = makeEnemy('bomber', 'a1', 0, at(5, 5));
+    b.dmgBonus = 1;
+    const s = op('s1', at(5, 6), 20);
+    const st = battle([b, s], () => 0); // мінімальна шкода 3
+    detonate(st, 'a1');
+    expect(s.hp).toBe(20 - GRENADE_DAMAGE[0] - 1);
   });
 
   it('detonate: лише підривник, лише в його хід, з AP', () => {
