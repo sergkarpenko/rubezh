@@ -4325,7 +4325,12 @@ describeScenario('п24.5: картки навчання — геосцена, б
 // картка в черзі, час стоїть («Стоїть (Рекомендовано)»); «Далі» знімає її; вибір застосовує кредити, загрозу й
 // довіру тим самим ходом (ризик ADR-0221: ядро рахує загрозу наступним campaignTick). Ключ «off» — знято на блок.
 describe('п27.3: сюжетна картка на сторінці', () => {
-  beforeAll(() => localStorage.removeItem(STORY_KEY));
+  // Т.287 (269 (г)): свіжа сторінка — блок не бере стан попереднього (банер бою, вікно ролі старої партії);
+  // ключ знято до mountPage: очищення сховища ключ «off» зберігає
+  beforeAll(async () => {
+    localStorage.removeItem(STORY_KEY);
+    await mountPage();
+  });
   afterAll(() => localStorage.setItem(STORY_KEY, 'off'));
   const card = (): HTMLElement => $('story-card');
 

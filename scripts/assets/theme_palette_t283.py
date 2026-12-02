@@ -180,8 +180,8 @@ def verify(rev):
 def main():
     html = open(INDEX, encoding='utf-8').read()
     if sys.argv[1:2] == ['verify']:
-        verify(sys.argv[2] if len(sys.argv) > 2 else 'origin/main')
-        return
+        # Т.287 (271 (а)): розбіжність — код виходу 1, як у `check` (до Т.287 — завжди 0)
+        sys.exit(1 if verify(sys.argv[2] if len(sys.argv) > 2 else 'origin/main') else 0)
     new = blocks(tokens(html))
     if sys.argv[1:2] == ['check']:
         same = BEGIN in html and html[html.index(BEGIN) : html.index(END) + len(END)] == new
