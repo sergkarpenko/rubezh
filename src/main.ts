@@ -86,7 +86,8 @@ import { createScreens, type Screens } from './ui/screens';
 import { createSettings } from './ui/settings';
 import { createGeoTabs, type GeoTabs } from './ui/geo-tabs';
 import { createBaseView, type BaseView } from './ui/base-view';
-import { initPanelFrame } from './ui/panel-frame';
+import { initPanelFrame, setPanelFrameTheme } from './ui/panel-frame';
+import { createTheme } from './ui/theme';
 import { decorateIcons, decorateTabButtons } from './ui/tab-icons';
 import { keepBattleInView } from './ui/battle-view';
 
@@ -186,6 +187,8 @@ initGeoIcons((url, onLoad) => {
 // завантаження, той самий патерн; фолбек при !loaded — чинна кодова рамка
 // (CSS у index.html застосовує border-image лише під класом .panel-frame;
 // тести від ассета не залежать, сейви не зачіпаються — ADR-0026).
+// п28.4 (ADR-0231): тема кольору — до рамки панелей, щоб вантажилась одразу рамка обраної теми
+const theme = createTheme({ onApply: setPanelFrameTheme });
 initPanelFrame((url, onLoad) => {
   const probe = new Image();
   probe.onload = () => {
@@ -1330,6 +1333,7 @@ if (typeof document !== 'undefined') {
     },
     reducedMotion: () => reducedMotionQuery?.matches === true, // Т.145: рядок-пояснення під тумблером
     tutorial, // п24.5 (ADR-0204): тумблер «Навчання»
+    theme, // п28.4 (ADR-0231): секція «Тема»
   });
   // Т.143 (ADR-0124): «менше руху» змінилось без перезавантаження — цикл зупинено (увімкнулось) чи поновлено
   // (знято, тумблер увімкнено) і сцену перемальовано: без ефектів ambient або з ними; слухач — після createSettings (Т.145)

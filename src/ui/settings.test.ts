@@ -10,7 +10,7 @@ import { createSound, SOUND_KEY, type SoundStore } from './audio';
 // П14.8 (ADR-0073): тумблер «Анімація» — справжній ambient-модуль (єдине
 // джерело стану, патерн звуку); jsdom без rAF — typeof-гейт no-op.
 import { AMBIENT_KEY, createAmbient, type AmbientStore } from './ambient';
-import { createSettings, MOTION_NOTE, type SettingsAmbient, type SettingsSound } from './settings';
+import { createSettings, MOTION_NOTE, THEME_NOTE, type SettingsAmbient, type SettingsSound, type SettingsTheme } from './settings';
 
 // Скелет — той самий id, що й в index.html (контент генерує модуль).
 const SKELETON = '<section id="settings-dialog" class="hidden"></section>';
@@ -340,5 +340,52 @@ describe('п27.5: тумблер «Музика» у «Налаштування�
     settings.render();
     expect(btn('settings-music').textContent).toBe('Музика: увімк');
     settings.close();
+  });
+});
+
+// п28.4 (ADR-0231): секція «Тема» — три кнопки, обрана — aria-pressed, клік перефарбовує одразу, вікно відкрите
+describe('п28.4: перемикач теми у «Налаштуваннях»', () => {
+  beforeEach(() => {
+    document.body.innerHTML = SKELETON;
+  });
+
+  it('без залежності секції немає; з нею — після «Анімації», три кнопки з назвами тем', () => {
+    createSettings({ sound: mockSound(true), ambient: mockAmbient(true) });
+    expect(document.getElementById('settings-theme')).toBeNull();
+    document.body.innerHTML = SKELETON;
+    const themeDep: SettingsTheme = { current: () => 'neon', set: vi.fn() };
+    createSettings({ sound: mockSound(true), ambient: mockAmbient(true), theme: themeDep });
+    const hs = [...document.querySelectorAll('#settings-dialog h3')].map((h) => h.textContent);
+    expect(hs).toEqual(['Звук', 'Анімація', 'Тема']);
+    document.body.innerHTML = SKELETON; // рішення власника: між «Анімацією» і «Навчанням»
+    createSettings({ sound: mockSound(true), ambient: mockAmbient(true), theme: themeDep, tutorial: mockSound(true) });
+    expect([...document.querySelectorAll('#settings-dialog h3')].map((h) => h.textContent)).toEqual([
+      'Звук',
+      'Анімація',
+      'Тема',
+      'Навчання',
+    ]);
+    expect($('settings-theme').previousElementSibling?.textContent).toBe(THEME_NOTE);
+    expect([...$('settings-theme').querySelectorAll('button')].map((b) => b.textContent)).toEqual([
+      'Неон + латунь',
+      'Світанок',
+      'Латунь і пара',
+    ]);
+  });
+
+  it('обрана тема — aria-pressed; клік — set і нова позначка, вікно лишається відкритим', () => {
+    let cur: 'neon' | 'dawn' | 'brass' = 'neon';
+    const themeDep: SettingsTheme = { current: () => cur, set: vi.fn((id) => (cur = id)) };
+    const s = createSettings({ sound: mockSound(true), ambient: mockAmbient(true), theme: themeDep });
+    s.open();
+    const pressed = () => [...$('settings-theme').querySelectorAll('button')].map((b) => b.getAttribute('aria-pressed'));
+    expect(pressed()).toEqual(['true', 'false', 'false']);
+    btn('settings-theme-brass').click();
+    expect(themeDep.set).toHaveBeenCalledWith('brass');
+    expect(pressed()).toEqual(['false', 'false', 'true']);
+    expect(s.isOpen()).toBe(true);
+    cur = 'dawn';
+    s.open(); // відкриття синхронізує позначку зі станом модуля тем
+    expect(pressed()).toEqual(['false', 'true', 'false']);
   });
 });

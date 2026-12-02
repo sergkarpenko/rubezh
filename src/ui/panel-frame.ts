@@ -14,6 +14,14 @@
 // (idle → 0 перерисовок, ADR-0029).
 
 import panelFrameUrl from '../../assets/panel-frame.webp';
+// п28.4 (ADR-0231): та сама рамка, перефарбована під теми «Світанок» і «Латунь і пара»
+// (scripts/assets/theme_palette_t283.py frame — зсув відтінку OKLCH, як у змінних палітри index.html)
+import panelFrameDawnUrl from '../../assets/panel-frame-dawn.webp';
+import panelFrameBrassUrl from '../../assets/panel-frame-brass.webp';
+import type { ThemeId } from './theme';
+
+/** Ассет рамки за темою (п28.4). */
+export const PANEL_FRAME_URLS: Record<ThemeId, string> = { neon: panelFrameUrl, dawn: panelFrameDawnUrl, brass: panelFrameBrassUrl };
 
 // Клас-прапорець готовності (друге джерело правди — CSS-селектори в index.html).
 export const PANEL_FRAME_CLASS = 'panel-frame';
@@ -26,18 +34,37 @@ export const PANEL_FRAME_URL_VAR = '--panel-frame-url';
 export type LoadPanelFrame = (url: string, onLoad: () => void) => void;
 
 let panelFrameReady = false;
+let frameTheme: ThemeId = 'neon';
+let frameLoad: LoadPanelFrame | null = null;
+
+// Рамка обраної теми (п28.4): нова картинка вантажиться тим самим завантажувачем; доки не готова —
+// лишається попередня (на старті — кодова рамка); пізніша відповідь старої теми рамку не перебиває.
+function loadFrame(): void {
+  const theme = frameTheme;
+  const url = PANEL_FRAME_URLS[theme];
+  frameLoad?.(url, () => {
+    if (theme !== frameTheme) return;
+    panelFrameReady = true;
+    // Змінну ставимо ДО класу: селектори під .panel-frame одразу бачать URL.
+    document.body.style.setProperty(PANEL_FRAME_URL_VAR, 'url("' + url + '")');
+    document.body.classList.add(PANEL_FRAME_CLASS);
+  });
+}
+
+/** п28.4: рамка панелей під тему (виклик — із src/ui/theme.ts через onApply). */
+export function setPanelFrameTheme(theme: ThemeId): void {
+  if (theme === frameTheme) return;
+  frameTheme = theme;
+  loadFrame();
+}
 
 // Реєстрація завантажувача (і скидання стану — як initUnitAtlas: кожен тест
 // ставить свій мок перед перевіркою фолбеку).
 export function initPanelFrame(load: LoadPanelFrame): void {
   panelFrameReady = false;
   document.body.classList.remove(PANEL_FRAME_CLASS);
-  load(panelFrameUrl, () => {
-    panelFrameReady = true;
-    // Змінну ставимо ДО класу: селектори під .panel-frame одразу бачать URL.
-    document.body.style.setProperty(PANEL_FRAME_URL_VAR, 'url("' + panelFrameUrl + '")');
-    document.body.classList.add(PANEL_FRAME_CLASS);
-  });
+  frameLoad = load;
+  loadFrame();
 }
 
 // Прапорець готовності (фолбек рамки — !isPanelFrameReady).

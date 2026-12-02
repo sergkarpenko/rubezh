@@ -24,6 +24,11 @@ import { el } from './dom';
 export const OUT_WORD: Record<RegionId, string> = { west: 'вийшов', north: 'вийшли', east: 'вийшла', south: 'вийшли' };
 
 // Колір довіри: висока — ціан «Рубіжу», середня — бурштин, низька — червоний (межі — третини шкали).
+// п28.4 (ADR-0231): смуга довіри в панелі «Райони» — кольори теми (змінні index.html); мапа (канва) — trustColor
+export function trustCss(trust: number): string {
+  return trust >= 70 ? 'rgb(var(--accent))' : trust >= 40 ? 'rgb(var(--action))' : '#ff6b6b';
+}
+
 export function trustColor(trust: number): string {
   return trust >= 70 ? '#00e5ff' : trust >= 40 ? '#ffb454' : '#ff6b6b';
 }
@@ -70,7 +75,7 @@ export function renderRegions(party: Party): void {
       '</span><span class="rg-bar"><i style="width:' +
       trust +
       '%;background:' +
-      trustColor(trust) +
+      trustCss(trust) +
       '"></i></span><span class="rg-trust">' +
       (r.out ? '✗' : trust) +
       '</span><span class="meta rg-share">' +
