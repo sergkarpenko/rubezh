@@ -1709,7 +1709,7 @@ describeScenario('п18.3: загроза 100 — поразка; перемог�
     btn('btn-continue').click();
     expect($('campaign-victory').classList.contains('hidden')).toBe(true);
     expect($('log').textContent).toContain('Партію продовжено');
-    // п27.4 (ADR-0223): «Грати далі» після Брами — друга мета: печаті в «Сенсорній сітці», загроза знову росте
+    // п27.4 (ADR-0223): «Грати далі» після Брами — друга мета: печаті в «Операціях» (п28.2), загроза знову росте
     expect($('campaign-goal').textContent).toContain('Друга мета: закрийте Розрив у районах — печатей 0 з 4.');
     expect(document.getElementById('btn-seal-west')).not.toBeNull();
     expect(document.getElementById('btn-gate')).toBeNull();
