@@ -357,6 +357,14 @@ describe('п28.4: перемикач теми у «Налаштуваннях»'
     createSettings({ sound: mockSound(true), ambient: mockAmbient(true), theme: themeDep });
     const hs = [...document.querySelectorAll('#settings-dialog h3')].map((h) => h.textContent);
     expect(hs).toEqual(['Звук', 'Анімація', 'Тема']);
+    document.body.innerHTML = SKELETON; // рішення власника: між «Анімацією» і «Навчанням»
+    createSettings({ sound: mockSound(true), ambient: mockAmbient(true), theme: themeDep, tutorial: mockSound(true) });
+    expect([...document.querySelectorAll('#settings-dialog h3')].map((h) => h.textContent)).toEqual([
+      'Звук',
+      'Анімація',
+      'Тема',
+      'Навчання',
+    ]);
     expect($('settings-theme').previousElementSibling?.textContent).toBe(THEME_NOTE);
     expect([...$('settings-theme').querySelectorAll('button')].map((b) => b.textContent)).toEqual([
       'Неон + латунь',

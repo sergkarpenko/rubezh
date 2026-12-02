@@ -7,10 +7,12 @@
     <title>Рубіж — прев'ю</title>
     <!-- п28.4 (ADR-0231): тема з налаштувань — до першого кадру, без миготіння чинної; далі — src/ui/theme.ts -->
     <script>
-      try {
-        var t = localStorage.getItem('rubezh.settings.theme');
-        if (t === 'dawn' || t === 'brass') document.documentElement.dataset.theme = t;
-      } catch (e) {}
+      (function () {
+        try {
+          var t = localStorage.getItem('rubezh.settings.theme');
+          if (t === 'dawn' || t === 'brass') document.documentElement.dataset.theme = t; // теми, крім чинної, — THEMES у src/ui/theme.ts
+        } catch (e) {}
+      })();
     </script>
     <style>
       /* п28.4 (ADR-0231): палітра інтерфейсу — змінні CSS (канали «r g b» для rgb(var(--x) / a));
@@ -117,9 +119,9 @@
         --am-55: 169 94 46;
         --am-62: 205 100 96;
         --am-66: 212 120 83;
-        --am-71: 250 110 95;
-        --am-76: 251 132 84;
-        --am-78: 243 149 96;
+        --am-71: 255 114 99;
+        --am-76: 254 151 110;
+        --am-78: 252 162 112;
         --am-82: 252 162 138;
         --am-83: 254 166 140;
         --am-85: 253 179 143;
@@ -201,17 +203,17 @@
       }
       :root[data-theme='brass'] {
         --accent: 225 177 63;
-        --action: 255 147 81;
+        --action: 255 162 108;
         --am-19: 27 12 2;
         --am-26: 44 26 4;
         --am-55: 161 99 3;
         --am-62: 205 102 65;
         --am-66: 207 126 54;
-        --am-71: 249 116 42;
-        --am-76: 234 131 12;
-        --am-78: 224 147 56;
-        --am-82: 253 147 76;
-        --am-83: 253 152 79;
+        --am-71: 253 119 47;
+        --am-76: 253 153 62;
+        --am-78: 246 167 79;
+        --am-82: 253 162 104;
+        --am-83: 254 162 99;
         --am-85: 253 165 72;
         --am-86: 252 168 100;
         --am-88: 253 177 96;

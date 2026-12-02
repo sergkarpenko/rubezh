@@ -66,6 +66,7 @@ describe('п28.4 theme: вибір теми', () => {
     createTheme();
     expect(document.documentElement.dataset.theme).toBe('dawn');
     localStorage.removeItem(THEME_KEY);
+    delete document.documentElement.dataset.theme;
   });
 });
 
@@ -98,7 +99,9 @@ const oklab = ([r, g, b]: RGB): [number, number, number] => {
 };
 const oklchL = (c: RGB): number => oklab(c)[0];
 const hue = (c: RGB): number => (Math.atan2(oklab(c)[2], oklab(c)[1]) * 180) / Math.PI;
-const FLOOR = 7 * 0.0532 - 0.05; // яскравість кольору з контрастом 7 : 1 на найтемнішому тлі
+const FLOOR = 7 * (0.025 + 0.05) - 0.05; // яскравість кольору з контрастом 7 : 1 на темному тлі до 0,025 (генератор)
+// контрольна сума значень :root чинної теми (main e59421e); нова змінна чи інше значення — оновити свідомо
+const NEON_SUM = 424521930;
 
 describe('п28.4 index.html: палітри тем', () => {
   const neon = block('      :root');
@@ -130,10 +133,38 @@ describe('п28.4 index.html: палітри тем', () => {
     }
   });
 
-  it('головна дія відрізняється від акценту відтінком (ADR-0228 п. 11: у «Латуні й парі» — не бронза панелей)', () => {
+  it('головна дія відрізняється від акценту відтінком не менш як на 30°', () => {
     for (const [id, t] of Object.entries({ neon, ...themes })) {
       const d = Math.abs(hue(t.get('--accent')!) - hue(t.get('--action')!)) % 360;
       expect(Math.min(d, 360 - d), id).toBeGreaterThanOrEqual(30);
     }
+  });
+
+  // аудит PR #605: пари «колір і тло» одного правила CSS — не нижче, ніж у чинній, або не нижче 7 : 1
+  it('текст на тлі в одному правилі CSS — контраст не нижчий за min(чинна, 7 : 1)', () => {
+    const style = HTML.slice(HTML.indexOf('<style>'), HTML.indexOf('</style>')).replace(/\/\*[\s\S]*?\*\//g, '');
+    let pairs = 0;
+    for (const m of style.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const fg = /(?<![-\w])color:\s*rgb\(var\((--[\w-]+)\)\)\s*;/.exec(m[2]!)?.[1];
+      const bg = /background(?:-color)?:\s*rgb\(var\((--[\w-]+)\)\)\s*;/.exec(m[2]!)?.[1];
+      if (!fg || !bg) continue;
+      pairs++;
+      const base = Math.min(contrast(neon.get(fg)!, neon.get(bg)!), 7);
+      for (const [id, t] of Object.entries(themes))
+        expect(contrast(t.get(fg)!, t.get(bg)!), `${id} ${m[1]!.trim()}`).toBeGreaterThanOrEqual(base - 0.01);
+    }
+    expect(pairs).toBeGreaterThanOrEqual(9);
+  });
+
+  // аудит PR #605: значення чинної теми закріплено (звірка з main — `theme_palette_t283.py verify e59421e`)
+  it('чинна тема — значення main (88 змінних)', () => {
+    const sum = [...neon].reduce((a, [n, [r, g, b]], i) => (a * 31 + i + r * 7 + g * 13 + b * 17 + n.length) % 1_000_000_007, 0);
+    expect(sum).toBe(NEON_SUM);
+  });
+
+  it('скрипт у <head> знає всі теми, крім чинної', () => {
+    const head = HTML.slice(0, HTML.indexOf('<style>'));
+    const ids = [...head.matchAll(/t === '([a-z]+)'/g)].map((m) => m[1]);
+    expect(ids).toEqual(THEMES.filter((t) => t.id !== 'neon').map((t) => t.id));
   });
 });

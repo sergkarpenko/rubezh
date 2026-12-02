@@ -3620,9 +3620,20 @@ test('п28.4: теми кольору — перемикач у «Налашту
   await expect.poll(async () => (await look()).frame, 'рамка панелей «Світанку»').toContain('panel-frame-dawn');
   expect(await look()).toMatchObject({ theme: 'dawn', accent: '209 179 253' });
   await page.locator('#settings-close').click();
-  // перезавантаження: тема — з налаштувань ще до модуля гри
+  // перезавантаження: тема — з налаштувань ще до модуля гри (скрипт у <head>): data-theme знято в мить, коли парсер
+  // вставляє <body>, — модуль виконується лише після розбору сторінки (аудит PR #605)
+  await page.addInitScript(() => {
+    const w = window as unknown as { __themeAtBody?: string };
+    new MutationObserver((_, o) => {
+      if (!document.body) return;
+      w.__themeAtBody = document.documentElement.dataset.theme ?? '';
+      o.disconnect();
+    }).observe(document, { childList: true, subtree: true });
+  });
   await page.reload();
+  expect(await page.evaluate(() => (window as unknown as { __themeAtBody?: string }).__themeAtBody), 'тема до модуля').toBe('dawn');
   expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('dawn');
+  await expect.poll(async () => (await look()).frame, 'рамка «Світанку» після перезавантаження').toContain('panel-frame-dawn');
   if (await helpClose.isVisible()) await helpClose.click();
   await page.locator('#btn-start-new').click();
   await page.locator('#btn-new-game-start').click();
@@ -3630,6 +3641,8 @@ test('п28.4: теми кольору — перемикач у «Налашту
   expect(await chip(), 'чип шапки — акцент «Світанку»').toContain('rgb(209, 179, 253) 3px 0px 0px 0px inset');
   const bar = page.locator('#regions .rg-bar i').first();
   expect(await bar.evaluate((e) => getComputedStyle(e).backgroundColor), 'смуга довіри — акцент теми').toBe('rgb(209, 179, 253)');
+  const icon = page.locator('svg [stroke="rgb(var(--accent))"]').first();
+  expect(await icon.evaluate((e) => getComputedStyle(e).stroke), 'значок — акцент теми').toBe('rgb(209, 179, 253)');
   // «Латунь і пара» з меню гри, потім назад на чинну — кольори main
   await page.locator('#btn-menu').click();
   await page.locator('#btn-menu-settings').click();

@@ -15,7 +15,7 @@
 
 import panelFrameUrl from '../../assets/panel-frame.webp';
 // п28.4 (ADR-0231): та сама рамка, перефарбована під теми «Світанок» і «Латунь і пара»
-// (scripts/assets/recolor_frame_t283.py — зсув відтінку OKLCH, як у змінних палітри index.html)
+// (scripts/assets/theme_palette_t283.py frame — зсув відтінку OKLCH, як у змінних палітри index.html)
 import panelFrameDawnUrl from '../../assets/panel-frame-dawn.webp';
 import panelFrameBrassUrl from '../../assets/panel-frame-brass.webp';
 import type { ThemeId } from './theme';

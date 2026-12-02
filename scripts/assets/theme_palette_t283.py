@@ -2,14 +2,17 @@
 
 Джерело — змінні `:root` у index.html (канали «r g b»: accent / cy-* — ціан, action / am-* — бурштин,
 bg / nk-* — тло, рамки й текст). Кожна родина повертається в OKLCH на свій відтінок теми, хрома множиться,
-світлота лишається (множник — лише для акцентів). Правило контрасту: темні змінні (світлота < 0,5) не
-світліші за чинні, світлі — не темніші за чинні; світлі акценти (cy, am) — не темніші за 7 : 1 на
-найтемнішому тлі, якщо в чинній темі контраст був вищий (яскравість ≥ 0,3224). Тоді будь-яка пара
-«світла на темній» має контраст не нижчий, ніж у чинній, або не нижчий за 7 : 1 (тест — src/ui/theme.test.ts).
+світлота лишається (множник світлоти — лише для акцентів, THEMES). Правило контрасту: темні змінні (світлота
+OKLCH < 0,5) не світліші за чинні, світлі тла й тексту (nk) — не темніші; світлі акценти (cy, am) — не темніші за
+чинні або за яскравість 0,475 (7 : 1 на темному тлі з яскравістю до 0,025 — тло панелей, плашок і бейджів), якщо
+в чинній темі вони були яскравіші. Тоді пара «світлий акцент на темному тлі до 0,025» має контраст не нижчий, ніж
+у чинній, або не нижчий за 7 : 1; пари «колір і тло одного правила CSS» перевіряє src/ui/theme.test.ts.
 
-Запуск із кореня клону (без `python3 -I` не потрібно — імпортів поза stdlib, numpy і PIL немає):
-  python3 scripts/assets/theme_palette_t283.py          # переписати блоки тем в index.html
-  python3 scripts/assets/theme_palette_t283.py frame    # ще й assets/panel-frame-{dawn,brass}.webp
+Запуск із кореня клону (звичайний python3; режим frame — ще numpy і PIL):
+  python3 scripts/assets/theme_palette_t283.py               # переписати блоки тем в index.html
+  python3 scripts/assets/theme_palette_t283.py frame         # ще й assets/panel-frame-{dawn,brass}.webp
+  python3 scripts/assets/theme_palette_t283.py check         # код 1, якщо блоки тем не збігаються з генератором
+  python3 scripts/assets/theme_palette_t283.py verify <rev>  # чинна тема (змінні :root) проти index.html ревізії
 """
 
 import math
@@ -27,7 +30,7 @@ THEMES = {
     'dawn': {'cy': (305, 1.15, 0.97), 'am': (38, 1.15, 0.97), 'nk': (318, 1.5, 1.0)},
     'brass': {'cy': (88, 0.95, 0.93), 'am': (55, 1.2, 0.93), 'nk': (62, 1.05, 1.0)},
 }
-FLOOR = 7 * 0.0532 - 0.05  # яскравість кольору з контрастом 7 : 1 на найтемнішому тлі (яскравість ≤ 0,0032)
+FLOOR = 7 * (0.025 + 0.05) - 0.05  # яскравість кольору з контрастом 7 : 1 на темному тлі з яскравістю до 0,025
 
 
 def lin(c):
@@ -135,9 +138,55 @@ def recolor_frame(theme):
     Image.fromarray(out, 'RGBA').save('assets/panel-frame-%s.webp' % theme, 'WEBP', quality=90, method=6)
 
 
+def canon(css):
+    """Кольори — одним записом C(r,g,b,a), пробіли прибрано: звірка за значенням, а не за записом."""
+
+    def rgb(m):
+        return 'C(%d,%d,%d,%s)' % (*[int(float(x)) for x in m.groups()[:3]], m.group(4) or '1')
+
+    def hx(m):
+        h = m.group()[1:]
+        h = ''.join(c * 2 for c in h) if len(h) == 3 else h
+        return 'C(%d,%d,%d,1)' % tuple(int(h[i : i + 2], 16) for i in (0, 2, 4))
+
+    css = re.sub(r'rgba?\(\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)\s*(?:,\s*([0-9.]+)\s*)?\)', rgb, css)
+    css = re.sub(r'#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?\b(?![-\w])', hx, css)
+    return re.sub(r'\s+', '', css)
+
+
+def verify(rev):
+    """Чинна тема = index.html ревізії (до п28.4 — origin/main e59421e) з точністю до запису кольору."""
+    import difflib
+    import subprocess
+
+    old = subprocess.run(['git', 'show', rev + ':index.html'], capture_output=True, text=True, check=True).stdout
+    html = open(INDEX, encoding='utf-8').read()
+    toks = dict(tokens(html))
+    if BEGIN in html:
+        html = html[: html.index(BEGIN)] + html[html.index(END) + len(END) :]
+    html = re.sub(r'\n {8}--[a-z0-9-]+: \d+ \d+ \d+;[^\n]*', '', html)
+    html = re.sub(
+        r'rgb\(var\((--[a-z0-9-]+)\)(?: / ([0-9.]+))?\)',
+        lambda m: 'rgba(%d, %d, %d, %s)' % (*toks[m.group(1)], m.group(2) or '1'),
+        html,
+    )
+    a = canon(re.sub(r'/\*.*?\*/', '', old, flags=re.S)).split('}')
+    b = canon(re.sub(r'/\*.*?\*/', '', html, flags=re.S)).split('}')
+    diff = [l for l in difflib.unified_diff(a, b, lineterm='', n=0) if l[:1] in '+-' and l[:3] not in ('+++', '---')]
+    print('\n'.join(diff) if diff else 'чинна тема = ' + rev)
+    return diff
+
+
 def main():
     html = open(INDEX, encoding='utf-8').read()
+    if sys.argv[1:2] == ['verify']:
+        verify(sys.argv[2] if len(sys.argv) > 2 else 'origin/main')
+        return
     new = blocks(tokens(html))
+    if sys.argv[1:2] == ['check']:
+        same = BEGIN in html and html[html.index(BEGIN) : html.index(END) + len(END)] == new
+        print('блоки тем = генератор' if same else 'блоки тем розходяться з генератором')
+        sys.exit(0 if same else 1)
     if BEGIN in html:
         html = html[: html.index(BEGIN)] + new + html[html.index(END) + len(END) :]
     else:  # перший запуск — одразу після блоку :root
