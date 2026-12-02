@@ -246,6 +246,22 @@ describe('renderOperations: сканери НЛО', () => {
   });
 });
 
+// п28.3 (кандидат 268 (в)): сигнал вкладки «Мапа» на дотику рахує й місії інцидентів — за тією ж умовою, що вмикає
+// їхню кнопку в «Операціях» (є боєготові)
+describe('п28.3: nodeActions — місії інцидентів', () => {
+  it('інцидент +1 за кожен; без боєготових — не рахується', () => {
+    const f = makeFixture();
+    const before = f.panels.nodeActions();
+    f.party.campaign.incidents.list = [
+      { id: 'incident1', type: 'порятунок', region: 'south', pos: { x: 8, y: 7 }, spawnedAt: 0, expiresAt: 720 },
+      { id: 'incident2', type: 'якір', region: 'east', pos: { x: 12, y: 3 }, spawnedAt: 0, expiresAt: 720 },
+    ];
+    expect(f.panels.nodeActions()).toBe(before + 2);
+    for (const s of f.party.roster.soldiers) f.party.roster.hospital[s.id] = 5;
+    expect(f.panels.nodeActions()).toBe(0);
+  });
+});
+
 // п27.4 (ADR-0223): друга мета — рядки печатей і «Серця» в панелі зондів
 describe('п27.4: renderOperations — печаті районів і «Серце Розриву»', () => {
   it('після «Грати далі» — чотири печаті над зондами, без Брами; закрита й на паузі — зникають; потім «Серце»', () => {

@@ -89,7 +89,7 @@ describe('п24.4: правила CSS смуги вкладок (index.html)', ()
   it('для кожної вкладки — правило «сховати панелі інших вкладок» і «показати сховану вкладкою колонки»', () => {
     for (const t of GEO_TABS) {
       expect(CSS).toContain(`body.geo-tabbed[data-geo-tab='${t.id}'] #layout [data-gt]:not([data-gt='${t.id}'])`);
-      if (t.id !== 'log') expect(CSS).toContain(`body.geo-tabbed[data-geo-tab='${t.id}'] #status .panel[data-gt='${t.id}'].hidden`);
+      expect(CSS).toContain(`body.geo-tabbed[data-geo-tab='${t.id}'] #status .panel[data-gt='${t.id}'].hidden`);
     }
   });
   it('порядок «Мапи»: мапа → «Операції» → «Перехоплювачі» → «Мета кампанії» → «Райони»', () => {
@@ -114,17 +114,26 @@ describe('п24.4: правила CSS смуги вкладок (index.html)', ()
 });
 
 describe('п24.4: createGeoTabs — компоновка, вкладки, «Наступний крок»', () => {
-  it('чотири кнопки «Мапа · Загін · Вузол · Журнал» з іконками; типово «Мапа»', () => {
+  it('п28.3: три кнопки «Мапа · Загін · Вузол» з іконками (вкладки «Журнал» немає); типово «Мапа»', () => {
     const tabs = createGeoTabs({ store: memStore(), media: fakeMedia(false) });
     const btns = Array.from($('geo-tabs').querySelectorAll('button'));
-    expect(btns.map((b) => b.id)).toEqual(['geo-tab-map', 'geo-tab-squad', 'geo-tab-base', 'geo-tab-log']);
-    expect(btns.map((b) => b.textContent)).toEqual(['Мапа', 'Загін', 'Вузол', 'Журнал']);
+    expect(btns.map((b) => b.id)).toEqual(['geo-tab-map', 'geo-tab-squad', 'geo-tab-base']);
+    expect(btns.map((b) => b.textContent)).toEqual(['Мапа', 'Загін', 'Вузол']);
     for (const b of btns) expect(b.querySelector('svg.tab-icon')).not.toBeNull();
     expect(tabs.active()).toBe(DEFAULT_GEO_TAB);
     expect(document.body.dataset.geoTab).toBe('map');
-    expect(btns.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false']);
+    expect(btns.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false']);
     createGeoTabs({ store: memStore(), media: fakeMedia(false) }); // повторне створення не дублює кнопки
-    expect($('geo-tabs').querySelectorAll('button')).toHaveLength(4);
+    expect($('geo-tabs').querySelectorAll('button')).toHaveLength(3);
+  });
+
+  it('п28.3: тап по вкладці — спершу onTab (журнал закривається), далі перемикання', () => {
+    const seen: string[] = [];
+    const tabs = createGeoTabs({ store: memStore(), media: fakeMedia(true), onTab: () => seen.push('tab:' + tabs.active()) });
+    tabs.sync(false);
+    $('geo-tab-squad').click();
+    expect(seen).toEqual(['tab:map']);
+    expect(tabs.active()).toBe('squad');
   });
 
   it('дотик і вузьке вікно, не бій — клас geo-tabbed і «Наступний крок» у шапці; бій — назад, як на `main`', () => {
@@ -203,7 +212,8 @@ describe('п24.4: createGeoTabs — компоновка, вкладки, «На
   });
 
   it('збережена вкладка відновлюється; чуже значення — «Мапа»; зламане сховище — тихо', () => {
-    expect(createGeoTabs({ store: memStore('log'), media: null }).active()).toBe('log');
+    expect(createGeoTabs({ store: memStore('base'), media: null }).active()).toBe('base');
+    expect(createGeoTabs({ store: memStore('log'), media: null }).active()).toBe('map'); // п28.3: «Журнал» до п28.3 — «Мапа»
     expect(createGeoTabs({ store: memStore('system'), media: null }).active()).toBe('map');
     const boom = (): never => {
       throw new Error('storage blocked');
@@ -226,10 +236,11 @@ describe('п24.4: createGeoTabs — компоновка, вкладки, «На
     expect(tabs.active()).toBe('base');
     tabs.reveal($('ops'));
     expect(tabs.active()).toBe('map');
-    tabs.set('log');
+    tabs.set('squad');
     tabs.reveal($('btn-event')); // кнопка шапки — на кожній вкладці
     tabs.reveal(null);
-    expect(tabs.active()).toBe('log');
+    tabs.reveal($('log')); // п28.3: журнал (data-gt='log') — не вкладка смуги
+    expect(tabs.active()).toBe('squad');
   });
 
   it('мапа між шапкою і смугою: --gt-map-h — висота від верху канви до смуги (мінус 8 px), лише коли «Мапа» видна', () => {
@@ -266,13 +277,13 @@ describe('п24.4: createGeoTabs — компоновка, вкладки, «На
     expect(b.textContent).toBe('Мапа');
   });
 
-  it('Т.268: лічильник зі своїм підписом (нові записи журналу) і «99+» понад 99', () => {
+  it('Т.268: лічильник зі своїм підписом і «99+» понад 99', () => {
     const tabs = createGeoTabs({ store: memStore(), media: null });
-    tabs.setAttention('log', 3, 'Нових записів: ');
-    const b = $('geo-tab-log');
+    tabs.setAttention('map', 3, 'Доступні дії: ');
+    const b = $('geo-tab-map');
     expect(b.querySelector('.tab-badge')!.textContent).toBe('3');
-    expect(b.title).toBe('Нових записів: 3');
-    tabs.setAttention('log', 140, 'Нових записів: ');
+    expect(b.title).toBe('Доступні дії: 3');
+    tabs.setAttention('map', 140);
     expect(b.querySelector('.tab-badge')!.textContent).toBe('99+');
   });
 });

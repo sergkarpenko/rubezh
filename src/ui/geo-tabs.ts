@@ -8,11 +8,14 @@
 // «Наступний крок» у компоновці вкладок — рядком у шапці (`#next-step-slot`), бо заголовок «Геосцени» є лише
 // на «Мапі»; поза нею — назад у `#geo-head`. Активна вкладка — localStorage поза сейвом (ADR-0026), помилки
 // сховища — тихо (патерн status-tabs.ts до п28.2).
+// п28.3 (ADR-0228 п. 10, EARS 5; рішення власника Т.280 «Значок скрізь», Т.282 «А. У шапці»): смуга — «Мапа · Загін ·
+// Вузол», вкладки «Журнал» немає: журнал — значок у шапці поруч із «Наступним кроком» (src/ui/log-badge.ts); збережена
+// вкладка 'log' (до п28.3) читається як «Мапа». Тап по вкладці закриває розгорнутий журнал (onTab).
 
 import { el } from './dom';
 import { createIcon, type IconName } from './icons';
 
-export type GeoTabId = 'map' | 'squad' | 'base' | 'log';
+export type GeoTabId = 'map' | 'squad' | 'base';
 
 // Медіазапит компоновки вкладок (рішення власника «А. До 1100 px»; ADR-0200 п. 9 — «на дотику»).
 export const GEO_TABS_QUERY = '(pointer: coarse) and (max-width: 1100px)';
@@ -20,12 +23,11 @@ export const GEO_TABS_QUERY = '(pointer: coarse) and (max-width: 1100px)';
 // Ключ активної вкладки поза сейвом (формат rubezh.settings.*, прецедент П12.3, status-tabs.ts до п28.2).
 export const GEO_TAB_KEY = 'rubezh.settings.geo-tab';
 
-// Вкладки в порядку смуги (рішення власника п. 5 ADR-0200); іконки — з набору вкладок (tab-icons.ts).
+// Вкладки в порядку смуги (рішення власника п. 5 ADR-0200; п28.3 — без «Журналу»); іконки — з набору вкладок (tab-icons.ts).
 export const GEO_TABS: ReadonlyArray<{ id: GeoTabId; label: string; icon: IconName }> = [
   { id: 'map', label: 'Мапа', icon: 'geo' },
   { id: 'squad', label: 'Загін', icon: 'squad' },
   { id: 'base', label: 'Вузол', icon: 'base' },
-  { id: 'log', label: 'Журнал', icon: 'all' },
 ];
 
 export const DEFAULT_GEO_TAB: GeoTabId = 'map';
@@ -47,6 +49,8 @@ export interface GeoTabsDeps {
   // п25.3 (ADR-0209, аудит PR #576): після зміни вкладки чи компоновки (поворот iPad — зміна медіазапиту) —
   // картина бази переходить між панеллю мапи і вкладкою «Вузол» без renderAll
   onChange?(): void;
+  // п28.3: тап по кнопці смуги — до перемикання (розгорнутий значком журнал закривається, ADR-0228 п. 10)
+  onTab?(): void;
 }
 
 export interface GeoTabs {
@@ -55,7 +59,7 @@ export interface GeoTabs {
   set(id: GeoTabId): void; // перемкнути й запам'ятати (вигляд міняється, лише коли on())
   // відкрити вкладку, де лежить вузол (атрибут data-gt найближчої панелі); поза компоновкою — нічого
   reveal(node: Element | null): void;
-  // лічильник на кнопці (0 — немає), як у status-tabs.ts до п28.2; підпис — «Доступні дії: N», Т.268 — свій (нові записи журналу)
+  // лічильник на кнопці (0 — немає), як у status-tabs.ts до п28.2; підпис — «Доступні дії: N»
   setAttention(id: GeoTabId, count: number, title?: string): void;
   sync(inBattle: boolean): void; // стан компоновки після renderAll (бій ↔ геосцена) і зміни медіазапиту
 }
@@ -96,6 +100,7 @@ export function createGeoTabs(deps: GeoTabsDeps = {}): GeoTabs {
     b.appendChild(label);
     // перемикання пальцем — новий екран з початку (вкладка коротка, шапка липка)
     b.onclick = () => {
+      deps.onTab?.();
       set(t.id);
       if (tabbed) toTop();
     };
@@ -139,11 +144,14 @@ export function createGeoTabs(deps: GeoTabsDeps = {}): GeoTabs {
     deps.onChange?.();
   }
 
-  // «Наступний крок» — у шапці, поки діє компоновка вкладок; інакше — у заголовку «Геосцени» (Т.80), як на `main`
+  // «Наступний крок» — у шапці, поки діє компоновка вкладок (п28.3: першим, значок журналу — після нього); інакше — у
+  // заголовку «Геосцени» (Т.80), як на `main`
   function placeNextStep(): void {
     const step = el('next-step');
     const home = tabbed ? el('next-step-slot') : el('geo-head');
-    if (step.parentElement !== home) home.appendChild(step);
+    if (step.parentElement === home) return;
+    if (tabbed) home.prepend(step);
+    else home.appendChild(step);
   }
 
   function sync(battle: boolean): void {

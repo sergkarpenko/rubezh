@@ -1064,16 +1064,18 @@ if (typeof document !== 'undefined') {
   geoTabs = createGeoTabs({
     onChange: () => {
       baseView?.place(geoTabs?.on() ?? false);
-      logBadge?.sync(); // вкладка «Журнал» відкрита — нові записи прочитано
+      logBadge?.sync(); // п28.3: значок — у шапці (смуга) чи в заголовку «Геосцени»
+    },
+    onTab: () => {
+      if (logBadge?.open() === true && logBadge.on()) logBadge.setOpen(false); // п28.3: вкладка закриває журнал
     },
   });
-  // Т.268 (ADR-0219): значок журналу з лічильником нових записів (iPad в альбомі), «Місто · База» поруч у заголовку
+  // Т.268 (ADR-0219): значок журналу з лічильником нових записів (iPad в альбомі), «Місто · База» поруч у заголовку;
+  // п28.3 (ADR-0230) — і на смузі вкладок дотику: у шапці поруч із «Наступним кроком»
   logBadge = createLogBadge({
     unread: () => journalUI.unread(),
     markRead: () => journalUI.markRead(),
     tabbed: () => geoTabs?.on() ?? false,
-    activeTab: () => geoTabs?.active() ?? 'map',
-    setTabCount: (n) => geoTabs?.setAttention('log', n, 'Нових записів: '),
   });
   // п25.3 (ADR-0209): картина бази; док — до «Перехоплювачів» (рішення власника Т.257), «Лабораторія» / «Кузня» —
   // до своїх панелей колонки «Вузол» (до п25.4); тут лише зв'язування зі станом і журналом

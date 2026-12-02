@@ -120,6 +120,9 @@ for (const win of windows) {
   });
   // ключ — TUTORIAL_STORE_KEY у src/ui/tutorial.ts; 'off' — тумблер «Навчання» вимкнено (ADR-0204)
   if (!tutorial) await ctx.addInitScript(() => localStorage.setItem('rubezh.settings.tutorial', 'off'));
+  // Т.282: сюжетні картки (п27.3) — вимкнено завжди: картка старту Куратора перехоплювала тапи, і скрипт падав на
+  // вікнах після «Нової партії» (знімки карток сюжету — e2e «п27.3»)
+  await ctx.addInitScript(() => localStorage.setItem('rubezh.settings.story', 'off'));
   const p = await ctx.newPage();
   const errors: string[] = [];
   p.on('pageerror', (e) => errors.push(String(e)));
@@ -170,13 +173,14 @@ for (const win of windows) {
   await snap('new-game');
   await p.locator('#btn-new-game-start').click();
   await snap('geo');
-  // Т.268 (ADR-0219): дотик без смуги вкладок (iPad в альбомі) — журнал значком у заголовку «Геосцени»; розгорнутий
+  // Т.268 (ADR-0219): дотик без смуги вкладок (iPad в альбомі) — журнал значком у заголовку «Геосцени»; п28.3 — і на
+  // смузі вкладок (значок у шапці, журнал на весь екран); розгорнутий
   if (await clickIfVisible(p, '#log-badge')) {
     await snap('log-open');
     await p.locator('#btn-log-expand').click();
   }
   // геосцена на дотику до 1100 px — вкладки смуги (ADR-0203); ширше — одна сторінка
-  for (const tab of ['squad', 'base', 'log', 'map']) if (await clickIfVisible(p, '#geo-tab-' + tab)) await snap('geo-' + tab);
+  for (const tab of ['squad', 'base', 'map']) if (await clickIfVisible(p, '#geo-tab-' + tab)) await snap('geo-' + tab); // п28.3: без «Журналу»
   // картина бази: вкладка «Вузол» (уже знято як geo-base) чи перемикач «Місто · База» на панелі мапи
   const tabbed = await clickIfVisible(p, '#geo-tab-base');
   if (tabbed || (await clickIfVisible(p, '#geo-view-base'))) {

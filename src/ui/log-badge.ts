@@ -7,11 +7,14 @@
 // (`geo-tabbed`) той самий лічильник — на кнопці «Журнал». Шар відображення (ADR-0037), ядро не зачіпається.
 // п28.2 (ADR-0228 п. 8; рішення власника Т.280 «А. Операції під мапою», Т.281 «А. На місці «Операцій»»): значок — за
 // будь-якого вказівника, поза смугою вкладок і поза боєм (до п28.2 — лише дотик ширше за 1100 px, LOG_BADGE_QUERY);
-// під мапою тепер панель «Операції», а розгорнутий журнал — вікном на її місці. Смуга вкладок дотику — п28.3.
+// під мапою тепер панель «Операції», а розгорнутий журнал — вікном на її місці.
+// п28.3 (ADR-0228 п. 10, ADR-0230; рішення власника Т.280 «Значок скрізь», Т.282 «А. У шапці»): і на смузі вкладок
+// дотику (`geo-tabbed`, телефон і iPad у портреті) — значок у липкій шапці праворуч від «Наступного кроку» (`#next-step-slot`),
+// видно на кожній вкладці; тап — журнал з фільтрами на весь екран між шапкою і смугою, «✕» чи тап по вкладці — назад.
+// Вкладки «Журнал» більше немає; поза боєм значок — завжди (`log-badged`), у бою — смуга, як на `main`.
 
 import { el } from './dom';
 import { createIcon } from './icons';
-import type { GeoTabId } from './geo-tabs';
 
 // Лічильник на значку: понад 99 — «99+».
 export function badgeText(n: number): string {
@@ -21,10 +24,7 @@ export function badgeText(n: number): string {
 export interface LogBadgeDeps {
   unread(): number; // записи після останнього прочитання (Journal.unread)
   markRead(): void;
-  tabbed(): boolean; // діє смуга вкладок (GeoTabs.on)
-  activeTab(): GeoTabId;
-  // лічильник на кнопці «Журнал» смуги вкладок (GeoTabs.setAttention з власним підписом)
-  setTabCount(count: number): void;
+  tabbed(): boolean; // діє смуга вкладок (GeoTabs.on): значок — у шапці (п28.3)
   // п28.2: дотик — заголовок Т.268 (перемикач «Місто · База» після значка); миша — як до п28.2 (перемикач у куті сцени);
   // тести підставляють своє, без matchMedia (jsdom) — миша
   coarse?: () => boolean;
@@ -49,7 +49,8 @@ export function createLogBadge(deps: LogBadgeDeps): LogBadge {
   const expand = el<HTMLButtonElement>('btn-log-expand');
   let inBattle = false;
   let badged = false;
-  let inHead = false; // badged && дотик: компоновка заголовка Т.268
+  let inHead = false; // badged && дотик: компоновка заголовка Т.268 (і на смузі вкладок — 44 px, текст значка)
+  let inSlot = false; // п28.3: смуга вкладок — значок у шапці
 
   const isOpen = (): boolean => journal.classList.contains('expanded');
 
@@ -69,11 +70,9 @@ export function createLogBadge(deps: LogBadgeDeps): LogBadge {
     badge.setAttribute('aria-expanded', String(open));
   }
 
-  // журнал перед очима: у бою — завжди (смуга), на значку — розгорнутий, у смузі вкладок — вкладка «Журнал»
+  // журнал перед очима: у бою — завжди (смуга), поза боєм — розгорнутий значком (п28.3: і на смузі вкладок)
   function visible(): boolean {
-    if (inBattle) return true;
-    if (badged) return isOpen();
-    return deps.activeTab() === 'log';
+    return inBattle || isOpen();
   }
 
   // перемикач «Місто · База» — у заголовку «Геосцени» після значка (притиснутий праворуч — не зсувається з шириною
@@ -84,6 +83,12 @@ export function createLogBadge(deps: LogBadgeDeps): LogBadge {
     const head = el('geo-head');
     const stage = el('geo-stage');
     const step = document.getElementById('next-step');
+    // п28.3: на смузі вкладок значок — у шапці, після «Наступного кроку» (його туди переносить geo-tabs.ts); поза смугою —
+    // назад у заголовок «Геосцени» (далі — порядок, як до п28.3)
+    const slot = el('next-step-slot');
+    if (inSlot) {
+      if (slot.lastElementChild !== badge) slot.appendChild(badge);
+    } else if (badge.parentElement !== head) head.appendChild(badge);
     if (inHead) {
       if (view.previousElementSibling !== badge) badge.after(view);
       if (step !== null && step.parentElement === head && head.lastElementChild !== step) head.appendChild(step);
@@ -96,12 +101,15 @@ export function createLogBadge(deps: LogBadgeDeps): LogBadge {
   function sync(battle: boolean = inBattle): void {
     inBattle = battle;
     const was = badged;
-    badged = !deps.tabbed() && !inBattle; // п28.2: зміну смуги (поворот, ширина) приносить onChange смуги вкладок
+    const wasSlot = inSlot;
+    badged = !inBattle; // п28.3: і на смузі вкладок (до п28.3 — вкладка «Журнал»)
     document.body.classList.toggle('log-badged', badged);
-    inHead = badged && coarse();
+    inSlot = badged && deps.tabbed(); // зміну смуги (поворот, ширина) приносить onChange смуги вкладок
+    inHead = badged && !inSlot && coarse();
     document.body.classList.toggle('log-head', inHead);
-    // зміна компоновки (поворот, бій) — журнал, розгорнутий значком, згортається: поза значком він — смуга
-    if (was && !badged && isOpen()) journal.classList.remove('expanded');
+    // зміна компоновки (поворот, бій) — журнал, розгорнутий значком, згортається: у бою він — смуга; п28.3 — і перехід
+    // між смугою вкладок і компоновкою десктопа (на весь екран ↔ на місці «Операцій»)
+    if (isOpen() && ((was && !badged) || (was && wasSlot !== inSlot))) journal.classList.remove('expanded');
     placeView();
     if (visible()) deps.markRead();
     const n = deps.unread();
@@ -109,7 +117,6 @@ export function createLogBadge(deps: LogBadgeDeps): LogBadge {
     count.classList.toggle('hidden', n === 0);
     badge.title = n > 0 ? 'Журнал: нових записів — ' + n : 'Журнал';
     badge.setAttribute('aria-label', badge.title);
-    deps.setTabCount(n);
     label();
   }
 
@@ -117,6 +124,8 @@ export function createLogBadge(deps: LogBadgeDeps): LogBadge {
     const fromJournal = journal.contains(document.activeElement);
     journal.classList.toggle('expanded', open);
     sync();
+    // п28.3: на смузі вкладок журнал — на весь екран під шапкою: з початку стрічки (як тап по вкладці)
+    if (inSlot) window.scrollTo?.({ top: 0, behavior: 'instant' });
     // закрито «✕» на значку — фокус на значок, а не на сховану кнопку (аудит PR #587)
     if (!open && badged && fromJournal) badge.focus({ preventScroll: true });
   }

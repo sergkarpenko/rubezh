@@ -26,7 +26,7 @@ import {
 } from '../core/intercept';
 import { REGION_IDS, REGION_NAMES, totalTrust, type RegionId } from '../core/regions';
 import { drawRegionsLayer, renderRegions } from './regions-panel';
-import { drawIncidentsLayer } from './incidents-panel';
+import { drawIncidentsLayer, incidentBlockReason } from './incidents-panel';
 import { canIntercept, renderOperations, secondTargets } from './operations-panel';
 // п28.2: умови перехоплення й цілей — у модулі панелі «Операції»; тут — для чинних імпортів
 export { fighterReady, nearestReady, secondTargets } from './operations-panel';
@@ -280,7 +280,8 @@ export function createPanels(deps: PanelsDeps): Panels {
 
   // Т.7: дії гравця, що чекають у панелі «Операції» (п28.2; до п28.2 — вкладка «Вузол»), — ті самі умови, що показують
   // кнопки «Перехопити» / «Запустити місію» (renderOperations) і дистанції повітряного бою
-  // (renderFighter). У тактичному бою і після банкрутства дій нема.
+  // (renderFighter). У тактичному бою і після банкрутства дій нема. п28.3 (кандидат 268 (в)): і місії інцидентів —
+  // за тією ж умовою, що вмикає їхню кнопку (incidentBlockReason).
   function nodeActions(): number {
     if (deps.inBattle() || deps.isGameOver()) return 0;
     const party = deps.getParty();
@@ -293,6 +294,7 @@ export function createPanels(deps: PanelsDeps): Panels {
       if (canIntercept(party, u)) n++;
       if (targets.has(u.id)) n++;
     }
+    if (incidentBlockReason(party, false) === null) n += party.campaign.incidents.list.length;
     return n;
   }
 
