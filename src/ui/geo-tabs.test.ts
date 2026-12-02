@@ -59,20 +59,21 @@ beforeEach(() => {
 });
 
 describe('п24.4: розмітка — панелі геосцени розподілені по вкладках смуги', () => {
-  it('кожна панель #layout (крім бою) — рівно в одній вкладці; «Мапа» — мапа, середня колонка і «Сенсорна сітка»', () => {
+  it('кожна панель #layout (крім бою) — рівно в одній вкладці; «Мапа» — мапа, «Операції» і середня колонка', () => {
     const all = Array.from(document.querySelectorAll<HTMLElement>('#layout section.panel'));
     const untagged = all.filter((p) => p.dataset.gt === undefined).map((p) => p.id);
     expect(untagged).toEqual(['battle-panel']); // у бою смуги немає
-    expect(panelsOf('map')).toEqual(['Геосцена', 'Мета кампанії', 'Інциденти', 'Райони', 'Перехоплювачі', 'Сенсорна сітка']);
+    // п28.2 (ADR-0228 п. 7): «Інциденти» і «Сенсорна сітка» стали панеллю «Операції» під мапою
+    expect(panelsOf('map')).toEqual(['Геосцена', 'Операції', 'Мета кампанії', 'Райони', 'Перехоплювачі']);
     expect(panelsOf('squad')).toEqual(['Фінанси', 'Ростер загону']);
     expect(panelsOf('base')).toEqual(['База']); // п25.3: картина бази; п25.4 — «Дослідження» і «Кузня» стали картками на ній
     expect(panelsOf('log')).toEqual(['Журнал']);
     // кнопки дії «Наступного кроку» — у своїх вкладках
-    expect($('probes').closest<HTMLElement>('[data-gt]')!.dataset.gt).toBe('map');
+    expect($('ops').closest<HTMLElement>('[data-gt]')!.dataset.gt).toBe('map');
     expect($('btn-hire').closest<HTMLElement>('[data-gt]')!.dataset.gt).toBe('squad');
     expect($('base-slot').closest<HTMLElement>('[data-gt]')!.dataset.gt).toBe('base'); // п25.4: картки «Кузні» й «Лабораторії»
-    // вкладки колонки (status-tabs.ts) лишаються: «Сенсорна сітка» — «Вузол» колонки, «Мапа» смуги
-    expect($('probes').closest<HTMLElement>('[data-tab]')!.dataset.tab).toBe('base');
+    // п28.2 (ADR-0228 п. 9): вкладок колонки «Загін · Вузол» немає
+    expect(document.querySelector('#status-tabs, [data-tab]')).toBeNull();
   });
 
   it('смуга і місце «Наступного кроку» в шапці; viewport-fit=cover для безпечної зони', () => {
@@ -91,7 +92,7 @@ describe('п24.4: правила CSS смуги вкладок (index.html)', ()
       if (t.id !== 'log') expect(CSS).toContain(`body.geo-tabbed[data-geo-tab='${t.id}'] #status .panel[data-gt='${t.id}'].hidden`);
     }
   });
-  it('порядок «Мапи»: мапа → «Інциденти» → «Сенсорна сітка» → «Перехоплювачі» → «Мета кампанії» → «Райони»', () => {
+  it('порядок «Мапи»: мапа → «Операції» → «Перехоплювачі» → «Мета кампанії» → «Райони»', () => {
     const order = (sel: string): number => {
       const esc = sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const m = new RegExp('body\\.geo-tabbed ' + esc + ' \\{\\s*order: (\\d+);').exec(CSS);
@@ -99,13 +100,12 @@ describe('п24.4: правила CSS смуги вкладок (index.html)', ()
     };
     const seq = [
       '#geo-panel',
-      '#incidents-panel',
-      'section.panel:has(> #probes)',
+      '#ops-panel',
       'section.panel:has(> #fighter)',
       'section.panel:has(> #campaign-goal)',
       'section.panel:has(> #regions)',
     ].map(order);
-    expect(seq).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(seq).toEqual([1, 2, 4, 5, 6]);
   });
   it('усе під класом body.geo-tabbed: без класу смуги й слоту не видно (з мишею — як на `main`)', () => {
     expect(CSS).toMatch(/#next-step-slot,\s*#geo-tabs \{\s*display: none;/);
@@ -224,7 +224,7 @@ describe('п24.4: createGeoTabs — компоновка, вкладки, «На
     expect(tabs.active()).toBe('squad');
     tabs.reveal($('base-slot')); // п25.4: картки приміщень — на картині у «Вузлі»
     expect(tabs.active()).toBe('base');
-    tabs.reveal($('probes'));
+    tabs.reveal($('ops'));
     expect(tabs.active()).toBe('map');
     tabs.set('log');
     tabs.reveal($('btn-event')); // кнопка шапки — на кожній вкладці

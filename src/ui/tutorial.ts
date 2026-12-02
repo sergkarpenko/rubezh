@@ -79,7 +79,7 @@ export const TUT_CARDS: Record<TutKey, TutCard> = {
     title: 'Зонд',
     touch: 'Сенсорна сітка знайшла зонд: перехопіть його в повітрі або дочекайтесь посадки — тоді відкриється місія.',
     mouse: 'Сенсорна сітка знайшла зонд: перехопіть його в повітрі або дочекайтесь посадки — тоді відкриється місія.',
-    target: '#probes',
+    target: '#ops-panel', // п28.2 (ADR-0228 п. 7): панель «Операції» під мапою
     battle: false,
   },
   'tut-forge': {
@@ -228,6 +228,10 @@ export function createTutorial(deps: TutorialDeps): Tutorial {
     // п24.4 (ADR-0203): на смузі вкладок геосцени картка — над смугою (z-index картки вищий)
     const bar = document.body.classList.contains('geo-tabbed') ? document.getElementById('geo-tabs') : null;
     box.style.setProperty('--tut-bar', (bar?.getBoundingClientRect().height ?? 0) + 'px');
+    // п28.2: «Операції» під мапою — картка «Зонд» на вікнах до 1100 px іде вгору; там вона — під шапкою, а не на кнопках
+    // часу (аудит PR #569 — той самий принцип для «Кузні»); шапку прокручено — від верху вікна
+    const head = document.getElementById('topbar')?.getBoundingClientRect().bottom ?? 0;
+    box.style.setProperty('--tut-head', Math.max(0, head) + 'px');
     const t = target(cur);
     box.classList.remove('top');
     const full = t?.getBoundingClientRect();
@@ -247,6 +251,7 @@ export function createTutorial(deps: TutorialDeps): Tutorial {
     if (box === null) return;
     unhighlight();
     box.style.removeProperty('--tut-bar');
+    box.style.removeProperty('--tut-head');
     if (cur === null || deps.overlayOpen()) {
       box.classList.add('hidden');
       return;

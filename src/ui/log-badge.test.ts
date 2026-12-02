@@ -1,33 +1,20 @@
 // @vitest-environment jsdom
 // Т.268 (ADR-0219; рішення власника «Т.268 — iPad, значок на дотику», «Під мапою + лічильник»): журнал значком із
 // лічильником нових записів на дотику без смуги вкладок (iPad в альбомі). Розмітка — з реального index.html; CSS jsdom
-// не розкладає, тож правила звіряються текстом. Медіазапит — керований об'єкт.
+// не розкладає, тож правила звіряються текстом. п28.2 (ADR-0228 п. 8): значок — за будь-якого вказівника, поза смугою
+// вкладок і поза боєм; смуга вкладок — змінна тесту.
 import { beforeEach, describe, expect, it } from 'vitest';
 import htmlRaw from '../../index.html?raw';
-import { badgeText, createLogBadge, LOG_BADGE_QUERY, type LogBadgeDeps, type LogBadgeMedia } from './log-badge';
+import { badgeText, createLogBadge, type LogBadgeDeps } from './log-badge';
 import type { GeoTabId } from './geo-tabs';
 
 const BODY = htmlRaw.match(/<body[^>]*>([\s\S]*)<\/body>/)![1];
 const CSS = htmlRaw.match(/<style>([\s\S]*?)<\/style>/)![1];
 const $ = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
 
-function fakeMedia(matches: boolean): LogBadgeMedia & { set(v: boolean): void } {
-  const fns: (() => void)[] = [];
-  const m = {
-    matches,
-    addEventListener: (_t: 'change', cb: () => void) => fns.push(cb),
-    set(v: boolean) {
-      m.matches = v;
-      for (const f of fns) f();
-    },
-  };
-  return m;
-}
-
 // журнал-заглушка: unread і markRead, вкладки — змінні тесту
-function setup(over: Partial<LogBadgeDeps> = {}, matches = true) {
-  const st = { unread: 0, tabbed: false, tab: 'map' as GeoTabId, tabCount: -1 };
-  const media = fakeMedia(matches);
+function setup(over: Partial<LogBadgeDeps> = {}, tabbed = false) {
+  const st = { unread: 0, tabbed, tab: 'map' as GeoTabId, tabCount: -1, coarse: true };
   const deps: LogBadgeDeps = {
     unread: () => st.unread,
     markRead: () => {
@@ -38,11 +25,11 @@ function setup(over: Partial<LogBadgeDeps> = {}, matches = true) {
     setTabCount: (n) => {
       st.tabCount = n;
     },
-    media,
+    coarse: () => st.coarse,
     ...over,
   };
   const badge = createLogBadge(deps);
-  return { st, media, badge };
+  return { st, badge };
 }
 
 beforeEach(() => {
@@ -50,20 +37,17 @@ beforeEach(() => {
   document.body.className = '';
 });
 
-describe('Т.268: значок журналу на дотику (ADR-0219)', () => {
-  it('медіазапит — дотик, ширше за смугу вкладок (1100 px), висота розкладки без прокрутки (520 px)', () => {
-    expect(LOG_BADGE_QUERY).toBe('(pointer: coarse) and (min-width: 1101px) and (min-height: 520px)');
-  });
-
+describe('Т.268, п28.2: значок журналу (ADR-0219, ADR-0228 п. 8)', () => {
   it('badgeText: число до 99, далі «99+»', () => {
     expect(badgeText(0)).toBe('0');
     expect(badgeText(99)).toBe('99');
     expect(badgeText(100)).toBe('99+');
   });
 
-  it('на дотику: клас log-badged, «Місто · База» у заголовку після значка, лічильник нових записів', () => {
+  it('дотик поза смугою вкладок: класи log-badged і log-head, «Місто · База» у заголовку після значка, лічильник нових записів', () => {
     const { st, badge } = setup();
     expect(document.body.classList.contains('log-badged')).toBe(true);
+    expect(document.body.classList.contains('log-head')).toBe(true);
     expect(badge.on()).toBe(true);
     const view = $('geo-view');
     expect(view.parentElement!.id).toBe('geo-head');
@@ -77,6 +61,28 @@ describe('Т.268: значок журналу на дотику (ADR-0219)', () 
     expect($('log-badge-count').classList.contains('hidden')).toBe(false);
     expect($('log-badge').title).toBe('Журнал: нових записів — 3');
     expect(st.tabCount).toBe(3);
+  });
+
+  it('п28.2: з мишею — значок у кінці ряду, «Наступний крок» після «Геосцена», «Місто · База» у куті сцени (як до п28.2)', () => {
+    const { st, badge } = setup({ coarse: () => false });
+    expect(document.body.classList.contains('log-badged')).toBe(true);
+    expect(document.body.classList.contains('log-head')).toBe(false);
+    expect($('geo-view').parentElement!.id).toBe('geo-stage');
+    expect($('next-step').previousElementSibling!.tagName).toBe('H2');
+    expect($('next-step').nextElementSibling!.id).toBe('log-badge');
+    // поворот: дотик → миша — перемикач і рядок повертаються на свої місця
+    st.coarse = true;
+    const t = setup();
+    expect($('geo-view').parentElement!.id).toBe('geo-head');
+    expect($('geo-head').lastElementChild!.id).toBe('next-step');
+    t.st.coarse = false;
+    t.badge.sync();
+    expect($('geo-view').parentElement!.id).toBe('geo-stage');
+    expect($('next-step').nextElementSibling!.id).toBe('log-badge');
+    void badge;
+    // CSS: з мишею значок — іконка з лічильником, без підпису й нижчий за 44 px
+    expect(CSS).toMatch(/body\.log-badged:not\(\.log-head\) #log-badge \.lb-text \{\s*display: none;/);
+    expect(CSS).toMatch(/body\.log-head #next-step \{\s*order: 3;/);
   });
 
   it('тап по значку розгортає журнал, лічильник гасне, «✕» з підписом; ще тап — згортає', () => {
@@ -113,33 +119,35 @@ describe('Т.268: значок журналу на дотику (ADR-0219)', () 
     expect($('log-badge-count').textContent).toBe('1');
   });
 
-  it('з мишею (медіазапит не діє): класу немає, перемикач у сцені, журнал-смуга — прочитано, «Згорнути» як на main', () => {
-    const { st, badge } = setup({}, false);
+  it('смуга вкладок (дотик до 1100 px): класу немає, перемикач у сцені; у бою журнал-смуга — прочитано, «Згорнути» як на main', () => {
+    const { st, badge } = setup({}, true);
     expect(document.body.classList.contains('log-badged')).toBe(false);
     expect($('geo-view').parentElement!.id).toBe('geo-stage');
     expect($('geo-stage').firstElementChild!.id).toBe('geo-view');
+    st.tabbed = false;
+    badge.sync(true);
     st.unread = 5;
-    badge.sync();
+    badge.sync(true);
     expect(st.unread).toBe(0);
     badge.toggle();
     expect($('btn-log-expand').textContent).toBe('Згорнути');
   });
 
   it('у бою значка немає; зміна компоновки згортає журнал, розгорнутий значком, і повертає перемикач у сцену', () => {
-    const { badge, media } = setup();
+    const { st, badge } = setup();
     badge.sync(true);
     expect(document.body.classList.contains('log-badged')).toBe(false);
     expect($('geo-view').parentElement!.id).toBe('geo-stage');
     badge.sync(false);
     badge.setOpen(true);
-    media.set(false); // поворот iPad у портрет — смуга вкладок
+    st.tabbed = true; // поворот iPad у портрет — смуга вкладок (onChange смуги викликає sync)
+    badge.sync();
     expect($('journal').classList.contains('expanded')).toBe(false);
     expect($('geo-view').parentElement!.id).toBe('geo-stage');
   });
 
   it('смуга вкладок: лічильник на кнопці «Журнал» поза вкладкою, на вкладці — прочитано', () => {
-    const { st, badge } = setup({}, false);
-    st.tabbed = true;
+    const { st, badge } = setup({}, true);
     st.tab = 'map';
     st.unread = 2;
     badge.sync();
@@ -150,21 +158,20 @@ describe('Т.268: значок журналу на дотику (ADR-0219)', () 
     expect(st.tabCount).toBe(0);
   });
 
-  it('розмітка й CSS: значок у #geo-head, схований без класу; журнал без класу схований, розгорнутий — під мапою', () => {
+  it('розмітка й CSS: значок у #geo-head, схований без класу; журнал без класу схований, розгорнутий — на місці «Операцій»', () => {
     expect($('log-badge').parentElement!.id).toBe('geo-head');
     expect(CSS).toMatch(/#log-badge \{\s*display: none;/);
     expect(CSS).toMatch(/body\.log-badged #journal:not\(\.expanded\) \{\s*display: none;/);
-    expect(CSS).toMatch(/body\.log-badged #journal\.expanded \{\s*grid-row: 2;/);
-    expect(CSS).toMatch(/body\.log-badged:has\(#journal:not\(\.expanded\)\) #focus \{\s*grid-row: 1 \/ -1;/);
+    // п28.2 (рішення власника Т.281 «А. На місці «Операцій»»): та сама зона сітки, що й панель «Операції», поверх неї
+    expect(CSS).toMatch(
+      /body\.log-badged #journal\.expanded \{\s*grid-area: journal;\s*align-self: stretch;\s*height: auto;\s*z-index: 3;/
+    );
+    expect(CSS).toMatch(/#ops-panel \{\s*grid-area: journal;/);
+    expect(CSS).toMatch(/#layout\.in-battle #ops-panel \{\s*display: none;/);
+    expect($('ops-panel').nextElementSibling!.id).toBe('journal');
     // картина бази на дотику без вкладок — ціла на значку; кадр 1050 × 500 — лише без значка (вікно нижче 520 px)
     expect(CSS).toMatch(/body:not\(\.geo-tabbed\):not\(\.log-badged\) #base-view \.bv-scroll \{\s*aspect-ratio: 1050 \/ 500;/);
     expect(CSS).not.toMatch(/body:not\(\.geo-tabbed\) #base-view \.bv-scroll \{\s*aspect-ratio: 1050/);
     expect(CSS).toMatch(/body\.log-badged #base-view \.bv-place \{\s*box-sizing: content-box;\s*padding: 1\.3cqh 0;/);
-  });
-
-  it('без медіазапиту (null) — значка немає', () => {
-    const { badge } = setup({ media: null });
-    expect(badge.on()).toBe(false);
-    expect(document.body.classList.contains('log-badged')).toBe(false);
   });
 });

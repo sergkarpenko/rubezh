@@ -39,7 +39,7 @@ function setupDom(): void {
     <span id="econ-rates"></span><button id="btn-hire"></button>
     <section id="geo-panel"><canvas id="geo" width="768" height="432"></canvas></section>
     <div id="ictx" class="hidden"><b id="ictx-target"></b><b id="ictx-status"></b><b id="ictx-round"></b><b id="ictx-fighter"></b><b id="ictx-probe"></b></div>
-    <div id="probes"></div><div id="fighter"></div><div id="regions"></div><div id="workshop"></div>
+    <div id="ops"></div><div id="fighter"></div><div id="regions"></div><div id="workshop"></div>
     <span id="money-card">—</span><div id="roster"></div>
     <section id="campaign-victory" class="hidden"><p id="campaign-victory-text"></p><span id="campaign-score"></span><div id="campaign-score-lines"></div><p id="campaign-first-score" class="hidden"></p></section>
     <section id="campaign-defeat" class="hidden"><p id="campaign-defeat-text"></p><span id="campaign-defeat-score"></span><div id="campaign-defeat-lines"></div></section>`;
@@ -92,33 +92,42 @@ beforeEach(() => {
 
 describe('п19.4: «Перехоплювачі» — картки', () => {
   it('один перехоплювач: картка без номера, ангар «Шпилі», id кнопок без суфікса', () => {
-    const { party, probe } = flyingParty();
+    const { party } = flyingParty();
     const f = makeFixture(party);
     f.panels.renderFighter();
     const cards = document.querySelectorAll('#fighter .fighter-card');
     expect(cards).toHaveLength(1);
     expect(cards[0]!.querySelector('.fc-title')!.textContent).toBe('ангар «Шпилі»');
     expect($text()).toContain('Статус: боєготовий');
-    expect(btn('btn-chase-1-' + probe.id).textContent).toBe('✦ Погоня: ' + probe.kind + ' №' + probe.id.replace('probe', ''));
+    // п28.2 (рішення власника Т.281): погоня обраним — лише в «Операціях» і лише з двома й більше перехоплювачами
+    expect(document.querySelector('#fighter [id^="btn-chase-"]')).toBeNull();
+    f.panels.renderOperations();
+    expect(document.querySelector('[id^="btn-chase-"]')).toBeNull();
+    expect(document.querySelectorAll('#ops button.intercept')).toHaveLength(1);
     expect(btn('btn-assign-1').getAttribute('aria-expanded')).toBe('false');
     expect(fighterBtnId('btn-repair', { id: 1 })).toBe('btn-repair');
     expect(fighterBtnId('btn-repair', { id: 3 })).toBe('btn-repair-3');
   });
 
-  it('два: номер і ангар у заголовку; «Погоня» другим — startIntercept з його id, у першого кнопки на цей зонд більше нема', () => {
+  it('два: номер і ангар у заголовку; «✦ 2» в «Операціях» — startIntercept з його id, рядок зонда — без кнопок', () => {
     const { party, probe } = flyingParty();
     addFighter(party.intercept, party.geo, 'east');
     const f = makeFixture(party);
     f.panels.renderFighter();
     const titles = [...document.querySelectorAll('#fighter .fc-title')].map((e) => e.textContent);
     expect(titles).toEqual(['Перехоплювач 1 · ангар «Шпилі»', 'Перехоплювач 2 · ангар «Промзона»']);
+    f.panels.renderOperations();
+    expect([...document.querySelectorAll('#ops button.intercept')].map((b) => b.textContent)).toEqual(['✦ Перехопити', '✦ 1', '✦ 2']);
+    expect(btn('btn-chase-2-' + probe.id).title).toContain('ангара «Промзона»');
     btn('btn-chase-2-' + probe.id).click();
     expect(party.intercept.fighters[1]!.status).toBe('погоня');
     expect(party.intercept.fighters[1]!.targetId).toBe(probe.id);
     expect(party.intercept.fighters[0]!.status).toBe('на базі');
     expect(f.deps.renderAll).toHaveBeenCalled();
     f.panels.renderFighter();
-    expect(document.getElementById('btn-chase-1-' + probe.id)).toBeNull(); // на зонд — один
+    f.panels.renderOperations();
+    expect(document.querySelector('#ops button')).toBeNull(); // на зонд — один: рядок без кнопок
+    expect(document.getElementById('op-probe-' + probe.id)!.textContent).toContain('погоня: перехоплювач 2');
     expect($text()).toContain('погоня: №' + probe.id.replace('probe', ''));
   });
 
@@ -299,8 +308,8 @@ describe('п19.4: «Перехопити» в «Сенсорній сітці» 
     expect(nearestReady(party, probe)!.id).toBe(1);
     probe.pos = { x: 1, y: 4 };
     const f = makeFixture(party);
-    f.panels.renderProbes();
-    const ib = document.querySelector<HTMLButtonElement>('#probes button.intercept')!;
+    f.panels.renderOperations();
+    const ib = document.querySelector<HTMLButtonElement>('#ops button.intercept')!;
     expect(ib.disabled).toBe(false);
     expect(ib.title).toBe('Підняти перехоплювач ' + pick.id + ' з ангара «' + nameOf(pick.region) + '» на перехоплення');
     ib.click();
@@ -312,16 +321,16 @@ describe('п19.4: «Перехопити» в «Сенсорній сітці» 
     addFighter(party.intercept, party.geo, 'east');
     for (const x of party.intercept.fighters) x.hp = 1;
     expect(nearestReady(party, probe)).toBeNull();
-    makeFixture(party).panels.renderProbes();
-    const ib = document.querySelector<HTMLButtonElement>('#probes button.intercept')!;
+    makeFixture(party).panels.renderOperations();
+    const ib = document.querySelector<HTMLButtonElement>('#ops button.intercept')!;
     expect(ib.disabled).toBe(true);
     expect(ib.title).toBe('Перехоплювач пошкоджений — спочатку ремонт');
     party.intercept.fighters[1]!.hp = FIGHTER_MAX_HP;
     party.intercept.fighters[0]!.status = 'погоня';
     party.intercept.fighters[0]!.targetId = 'інший';
     setupDom();
-    makeFixture(party).panels.renderProbes();
-    expect(document.querySelector<HTMLButtonElement>('#probes button.intercept')!.disabled).toBe(false); // аудит PR #522: не лише [0]
+    makeFixture(party).panels.renderOperations();
+    expect(document.querySelector<HTMLButtonElement>('#ops button.intercept')!.disabled).toBe(false); // аудит PR #522: не лише [0]
   });
 });
 
@@ -491,10 +500,10 @@ describe('п19.4: «Наступний крок» з кількома перех
     const party = createParty(42);
     addFighter(party.intercept, party.geo, 'east');
     party.intercept.fighters[1]!.hp = 1;
-    expect(nextStep(party, GEO)?.target).toEqual({ tab: null, id: 'btn-repair-2' });
+    expect(nextStep(party, GEO)?.target).toEqual({ id: 'btn-repair-2' });
     party.intercept.fighters[0]!.gunModule = true;
     party.workshop.store['gun-module'] = 1;
-    expect(nextStep(party, GEO)?.target).toEqual({ tab: null, id: 'btn-gun-install-2' });
+    expect(nextStep(party, GEO)?.target).toEqual({ id: 'btn-gun-install-2' });
   });
 });
 

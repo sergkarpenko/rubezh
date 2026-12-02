@@ -84,9 +84,6 @@ import { createStoryCard } from './ui/story-card';
 // тут — лише зв'язування з партією, панеллю збереження і «Як грати».
 import { createScreens, type Screens } from './ui/screens';
 import { createSettings } from './ui/settings';
-// П12.4 (ADR-0065): вкладки статус-колонки «Загін»/«База» (Т.128: «Система» — у «Меню») —
-// модуль src/ui/status-tabs.ts (панелі в DOM, персист поза сейвом).
-import { createStatusTabs, type StatusTabs } from './ui/status-tabs';
 import { createGeoTabs, type GeoTabs } from './ui/geo-tabs';
 import { createBaseView, type BaseView } from './ui/base-view';
 import { initPanelFrame } from './ui/panel-frame';
@@ -358,7 +355,6 @@ function focusTopbarOpener(): void {
 }
 // Т.7: вкладки статус-колонки — посилання для сигналу дій «Вузла» (renderAll);
 // null до ініціалізації DOM (node-середовище тестів модулів).
-let statusTabs: StatusTabs | null = null;
 let geoTabs: GeoTabs | null = null; // п24.4 (ADR-0203): смуга вкладок геосцени на дотику
 let logBadge: LogBadge | null = null; // Т.268 (ADR-0219): значок журналу на дотику без смуги вкладок
 let baseView: BaseView | null = null; // п25.3 (ADR-0209): картина бази «Місто · База» і вкладка «Вузол»
@@ -821,7 +817,7 @@ function renderAll(): void {
   renderNextStep(el('next-step'), step?.text ?? null); // Т.97: префікс окремим span
   panels.renderCampaign();
   panels.renderGeo();
-  panels.renderProbes();
+  panels.renderOperations(); // п28.2 (ADR-0228 п. 7): панель «Операції» під мапою — усі старти
   panels.renderFighter();
   // п25.4 (ADR-0210): події науки й «Кузні» → журнал (колись — у рендері панелей «Дослідження» і «Кузня»)
   journalUI.drainResearch();
@@ -831,17 +827,12 @@ function renderAll(): void {
   // «Кузні» й «Алхімічної»
   baseView?.render();
   panels.renderRegions(); // п19.4: панель «Регіони» середньої колонки
-  panels.renderIncidents(); // п23.6: панель «Інциденти» над «Районами»
   panels.renderFinances();
   panels.renderRoster();
   savePanel.render();
-  // Т.7: сигнал на вкладці «Вузол» — скільки дій чекає там гравця
-  statusTabs?.setAttention('base', panels.nodeActions());
-  // T.39: сигнал на вкладці «Загін» — скільки предметів зі складу можна видати зараз;
-  // 0 за тієї самої умови busy, що вимикає кнопки видачі в renderRoster (panels.ts):
-  // deps.inBattle() || deps.isGameOver() тут тотожне (ui.mission !== null || gameOver)
-  statusTabs?.setAttention('squad', ui.mission !== null || gameOver ? 0 : readyToIssue(party));
   // п24.4 (рішення власника «А. Сенсорна сітка на «Мапі»»): у смузі вкладок кнопки місії й перехоплення — на «Мапі»
+  // (п28.2 — панель «Операції»); T.39: на «Загоні» — скільки предметів зі складу можна видати зараз (0 — у бою й після
+  // банкрутства, як кнопки видачі в renderRoster). п28.2 (ADR-0228 п. 9): вкладок колонки «Загін · Вузол» немає
   geoTabs?.setAttention('map', panels.nodeActions());
   geoTabs?.setAttention('squad', ui.mission !== null || gameOver ? 0 : readyToIssue(party));
   logBadge?.sync(ui.mission !== null); // Т.268: значок журналу — після записів цього renderAll; у бою значка немає
@@ -1064,12 +1055,6 @@ if (typeof document !== 'undefined') {
       journal('✗ ' + (e as Error).message, 'lose', 'econ');
     }
   };
-  // П12.4 (ADR-0065): вкладки статус-колонки «Загін»/«База» (Т.128: без «Системи») —
-  // панелі лишаються в DOM (renderAll оновлює їх без змін), активна вкладка
-  // запам'ятовується в localStorage поза сейвом (ADR-0026, формат
-  // rubezh.settings.*), помилки сховища — тихо. Приглушення в бою — чинний
-  // механізм #status.dimmed (П6.3): вкладки живуть у колонці.
-  statusTabs = createStatusTabs();
   // п24.4 (ADR-0203): смуга вкладок геосцени на дотику — кнопки й медіазапит (src/ui/geo-tabs.ts)
   geoTabs = createGeoTabs({
     onChange: () => {
@@ -1096,11 +1081,7 @@ if (typeof document !== 'undefined') {
       // аудит PR #576: на дотику вибір «Місто · База» десктопа не чіпаємо (вкладку «Мапа» відкриває reveal);
       // підсвічується панель «Перехоплювачі», а не її перша кнопка
       if (!(geoTabs?.on() ?? false)) baseView?.setMode('city');
-      showStepTarget(
-        { tab: null, selector: 'section.panel:has(> #fighter)' },
-        (id) => statusTabs?.set(id),
-        (t) => geoTabs?.reveal(t)
-      );
+      showStepTarget({ selector: 'section.panel:has(> #fighter)' }, (t) => geoTabs?.reveal(t));
     },
   });
   // Т.79: клік по рядку «Наступний крок» показує кнопку дії (вкладка, прокрутка, підсвітка, фокус);
@@ -1113,12 +1094,7 @@ if (typeof document !== 'undefined') {
       if (!(geoTabs?.on() ?? false)) baseView?.setMode('base');
       baseView?.openRoom(stepTarget.room.kind, stepTarget.room.item);
     }
-    if (stepTarget !== null)
-      showStepTarget(
-        stepTarget,
-        (id) => statusTabs?.set(id),
-        (t) => geoTabs?.reveal(t)
-      );
+    if (stepTarget !== null) showStepTarget(stepTarget, (t) => geoTabs?.reveal(t));
   };
   // П14.6 (ADR-0072): іконки вкладок («Загін»/«Вузол» статус-колонки
   // і фільтри журналу) — векторні, з src/ui/icons.ts (Т.123, ADR-0114), узгоджені
@@ -1214,7 +1190,7 @@ if (typeof document !== 'undefined') {
     { capture: true, passive: true }
   );
   document.addEventListener('click', (e) => {
-    if (ui.mission === null && (e.target as Element | null)?.closest?.('#status-tabs, #geo-tabs') != null) tutorialObserve();
+    if (ui.mission === null && (e.target as Element | null)?.closest?.('#geo-tabs') != null) tutorialObserve();
   });
   // аудит PR #569: вікно відкрилось чи закрилось без renderAll («Меню», «Налаштування») — картку сховати чи повернути
   const overlayWatch = new MutationObserver(() => tutorialObserve());

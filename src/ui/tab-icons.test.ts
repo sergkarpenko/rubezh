@@ -1,6 +1,6 @@
 // П14.6 (ADR-0072), Т.123 (ADR-0114): тести іконок вкладок — векторні іконки,
 // контракти DOM. Перевіряється: decorateTabButtons ставить svg.tab-icon першою
-// дитиною кожної кнопки #status-tabs/#log-tabs, текст кнопок (контракт
+// дитиною кожної кнопки #log-tabs, текст кнопок (контракт
 // textContent уроку П11.6) не змінюється, виклик idempotent, невідомі ключі
 // пропускаються.
 // @vitest-environment jsdom
@@ -9,10 +9,6 @@ import { TAB_ICONS, decorateIcons, decorateTabButtons } from './tab-icons';
 import { setIconText } from './icons';
 
 const STRIP = `
-<div id="status-tabs">
-  <button data-tab="squad" id="status-tab-squad">Загін</button>
-  <button data-tab="base" id="status-tab-base">Вузол</button>
-</div>
 <div id="log-tabs">
   <button class="active" data-filter="all" id="log-tab-all">Усе</button>
   <button data-filter="geo" id="log-tab-geo">Геосцена</button>
@@ -27,18 +23,18 @@ describe('П14.6, Т.123 tab-icons: векторні іконки вкладок
     document.body.innerHTML = STRIP;
   });
 
-  it('усі ключі вкладок мають іконки (status + журнал, «Вузол» спільний)', () => {
-    expect(Object.keys(TAB_ICONS).sort()).toEqual(['all', 'base', 'battle', 'econ', 'geo', 'squad']); // Т.128: без «Системи»
-    expect(new Set(Object.values(TAB_ICONS)).size).toBe(6); // кожній вкладці — своя іконка
+  it('усі фільтри журналу мають іконки', () => {
+    expect(Object.keys(TAB_ICONS).sort()).toEqual(['all', 'base', 'battle', 'econ', 'geo']); // п28.2: без вкладок колонки
+    expect(new Set(Object.values(TAB_ICONS)).size).toBe(5); // кожній вкладці — своя іконка
   });
 
   it('decorate: svg.tab-icon першою дитиною кожної відомої кнопки, textContent не змінюється', () => {
-    const before = Array.from(document.querySelectorAll('#status-tabs button, #log-tabs button')).map((b) => b.textContent);
+    const before = Array.from(document.querySelectorAll('#log-tabs button')).map((b) => b.textContent);
     decorateTabButtons();
-    const known = Array.from(document.querySelectorAll<HTMLButtonElement>('#status-tabs button, #log-tabs button')).filter(
+    const known = Array.from(document.querySelectorAll<HTMLButtonElement>('#log-tabs button')).filter(
       (b) => b.dataset.filter !== 'unknown'
     );
-    expect(known.length).toBe(7);
+    expect(known.length).toBe(5);
     for (const b of known) {
       const cv = b.querySelector('svg.tab-icon');
       expect(cv).not.toBeNull();
@@ -46,7 +42,7 @@ describe('П14.6, Т.123 tab-icons: векторні іконки вкладок
       expect(cv?.childElementCount).toBeGreaterThan(0);
       expect(cv?.getAttribute('aria-hidden')).toBe('true');
     }
-    const after = Array.from(document.querySelectorAll('#status-tabs button, #log-tabs button')).map((b) => b.textContent);
+    const after = Array.from(document.querySelectorAll('#log-tabs button')).map((b) => b.textContent);
     expect(after).toEqual(before); // DOM-контракти П11.6: текст недоторканий
   });
 
@@ -55,8 +51,8 @@ describe('П14.6, Т.123 tab-icons: векторні іконки вкладок
     decorateTabButtons();
     const unknown = document.getElementById('log-tab-x') as HTMLButtonElement;
     expect(unknown.querySelector('svg')).toBeNull();
-    const squad = document.getElementById('status-tab-squad') as HTMLButtonElement;
-    expect(squad.querySelectorAll('svg.tab-icon').length).toBe(1);
+    const geo = document.getElementById('log-tab-geo') as HTMLButtonElement;
+    expect(geo.querySelectorAll('svg.tab-icon').length).toBe(1);
   });
 });
 

@@ -26,7 +26,6 @@ import htmlRaw from '../index.html?raw';
 import { ARMOR_MAX_HP_BONUS, OPTICS_ACCURACY_BONUS } from './core/workshop';
 import { GRENADE_DAMAGE, HEAL_AMOUNT, HIT_CHANCE_CAP } from './core/combat';
 import { GUN_MODULE_DAMAGE } from './core/intercept';
-import { LOG_BADGE_QUERY } from './ui/log-badge';
 import type { AnimEngine } from './core/render-core';
 
 // п26.4 (ADR-0216): флоу сторінки — на класичних кутах висадки (2, 2) → (17, 2) без засідки: тести перевіряють
@@ -471,15 +470,15 @@ describeScenario('UI-флоу прев’ю: геосцена → місія →
   step('btn-tick: +30 хв; btn-day: +1 доба із зупинкою на виявленні зонда (Т.43)', () => {
     btn('btn-tick').click();
     expect($('clock').textContent).toBe('Д1 00:30');
-    expect(document.querySelectorAll('#probes .probe').length).toBe(0);
+    expect(document.querySelectorAll('#ops [id^="op-probe-"]').length).toBe(0);
     // сід 42: перший зонд виявлено о 09:30 першої доби — «+1 доба» стає тут
     btn('btn-day').click();
     expect($('clock').textContent).toBe('Д1 09:30');
-    expect(document.querySelectorAll('#probes .probe').length).toBe(1);
+    expect(document.querySelectorAll('#ops [id^="op-probe-"]').length).toBe(1);
     // наступний клік іде далі й стає на приземленні цього зонда (вікно місії відкрите)
     btn('btn-day').click();
     expect($('clock').textContent).toBe('Д1 11:00');
-    expect(document.querySelector('#probes button.mission')).not.toBeNull();
+    expect(document.querySelector('#ops button.mission')).not.toBeNull();
   });
 
   step('нова партія зі сідом: годинник і журнал', () => {
@@ -518,10 +517,8 @@ describeScenario('UI-флоу прев’ю: геосцена → місія →
       found = document.querySelector('button.mission') !== null;
     }
     expect(found).toBe(true); // сід 42: виявлений НЛО приземлюється в межах ліміту
-    // Т.7: відкрита вкладка «Загін», кнопка місії — у «Вузлі»: сигнал на вкладці
-    expect($('status-tab-squad').classList.contains('active')).toBe(true);
-    expect($('status-tab-base').querySelector('.tab-badge')).not.toBeNull();
-    expect($('status-tab-base').classList.contains('attention')).toBe(true);
+    // п28.2 (ADR-0228 п. 7): кнопка місії — у панелі «Операції» під мапою, без вкладки колонки
+    expect(document.querySelector('button.mission')!.closest('section')!.id).toBe('ops-panel');
   });
 
   step('Т.7: розмітка без службового підпису в шапці і без зашитих чисел економіки', () => {
@@ -561,7 +558,6 @@ describeScenario('UI-флоу прев’ю: геосцена → місія →
     expect(btn('btn-tick').disabled).toBe(true);
     expect($('binfo').textContent).toContain('Ваш хід');
     expect($('log').textContent).toContain('Місія: загін висаджено');
-    expect($('status-tab-base').querySelector('.tab-badge')).toBeNull(); // Т.7: у бою сигналу нема
   });
 
   step('вибір солдата кліком по бойовищу (клітина 2,2 — зона висадки)', () => {
@@ -794,13 +790,13 @@ describePage('журнал з фільтрами-вкладками (П6.2, ADR-
     expect(geoLi.style.display).toBe('');
   });
 
-  it('Т.31: кнопка розгортає журнал-смугу і згортає її назад', () => {
+  it('Т.31, п28.2: значок «Журнал» відкриває журнал на місці «Операцій», «✕» закриває', () => {
     const journal = document.getElementById('journal') as HTMLElement;
     const expand = btn('btn-log-expand');
     expect(journal.classList.contains('expanded')).toBe(false);
-    expand.click();
+    btn('log-badge').click();
     expect(journal.classList.contains('expanded')).toBe(true);
-    expect(expand.textContent).toBe('Згорнути');
+    expect(expand.textContent).toBe('✕');
     expect(expand.getAttribute('aria-expanded')).toBe('true');
     expand.click();
     expect(journal.classList.contains('expanded')).toBe(false);
@@ -841,7 +837,7 @@ describePage('панель збереження: 3 слоти, лише на г�
       found = document.querySelector('button.mission') !== null;
     }
     expect(found).toBe(true);
-    const probesBefore = $('probes').textContent;
+    const probesBefore = $('ops').textContent;
     const rosterBefore = $('roster').textContent;
     expect($('clock').textContent).toBe('Д1 03:30'); // 7-й тік (детерміновано, сід 27; п23.2: радар 5 — бонус «Шпилі»)
 
@@ -854,13 +850,13 @@ describePage('панель збереження: 3 слоти, лише на г�
     // «перезавантаження сторінки»: свіжа партія — слот виживає у localStorage
     startParty('27');
     expect($('clock').textContent).toBe('Д1 00:00');
-    expect($('probes').textContent).toContain('Нічого не виявлено');
+    expect($('ops').textContent).toContain('Операцій немає');
 
     // завантаження відновлює партію: час, трекінг НЛО, ростер, фінанси
     btn('btn-load-1').click();
     expect($('log').textContent).toContain('Завантажено: слот 1');
     expect($('clock').textContent).toBe('Д1 03:30');
-    expect($('probes').textContent).toBe(probesBefore);
+    expect($('ops').textContent).toBe(probesBefore);
     expect($('roster').textContent).toBe(rosterBefore);
     expect($('money').textContent).toBe('300');
 
@@ -1589,7 +1585,7 @@ describePage('П7.5: повітряний бій — контекст-стріч
     // (виклик в обхід disabled) не рухають ні годинника, ні зондів, ні фінансів
     expect(btn('btn-tick').disabled).toBe(true);
     expect(btn('btn-day').disabled).toBe(true);
-    const frozen = (): string[] => [$('clock').textContent, $('probes').textContent, $('money').textContent, $('ictx').textContent];
+    const frozen = (): string[] => [$('clock').textContent, $('ops').textContent, $('money').textContent, $('ictx').textContent];
     const before = frozen();
     btn('btn-tick').onclick!(new MouseEvent('click') as PointerEvent);
     btn('btn-day').onclick!(new MouseEvent('click') as PointerEvent);
@@ -2026,92 +2022,57 @@ describePage('П11.6: критичний флоу «дослідити → ви�
   });
 });
 
-describePage('П12.4: вкладки статус-колонки «Загін»/«База» (ADR-0065; Т.128 — без «Системи», ADR-0117)', () => {
-  const colPanels = (): HTMLElement[] => Array.from(document.querySelectorAll('#status section.panel[data-tab]'));
-  const visible = (p: HTMLElement): boolean => !p.classList.contains('hidden');
-  const visibleTitles = (): string[] =>
-    colPanels()
-      .filter(visible)
-      .map((p) => p.querySelector('h2')!.textContent ?? '');
+describePage('п28.2: права колонка без вкладок, «Операції» під мапою (ADR-0228 п. 7, п. 9; було — П12.4, ADR-0065)', () => {
+  const titles = (sel: string): string[] =>
+    Array.from(document.querySelectorAll(sel + ' > section.panel')).map((p) => p.querySelector('h2')!.textContent ?? '');
 
-  it('розмітка: скелет #status-tabs у колонці, 5 панелей з data-tab (п19.4); «Загін» — фінанси/ростер, «База» — сканери/винищувач/дослідження/цех (рішення власника П12.4); «Збереження» — вікно поза колонкою (Т.128)', () => {
+  it('розмітка: у колонці — «Фінанси» й «Ростер загону» без вкладок; «Операції» — у зоні під мапою; «Збереження» — вікно поза колонкою (Т.128)', () => {
     const col = htmlRaw.match(/<aside id="status">[\s\S]*?<\/aside>/)![0];
-    expect(col).toContain('<div id="status-tabs"></div>'); // скелет — контент генерує модуль
-    expect((col.match(/data-tab="/g) ?? []).length).toBe(3); // усі панелі колонки розподілені (п19.4: «Мета кампанії» і перехоплювачі — у #mid; п25.4 — «Дослідження» і «Кузня» стали картками на картині бази)
-    const byTab = (tab: string): number =>
-      (col.match(new RegExp('<section class="panel" data-tab="' + tab + '"[^>]*>[\\s\\S]*?</section>', 'g')) ?? []).length; // п24.4: далі — data-gt
-    expect(byTab('squad')).toBe(2); // фінанси + ростер (ADR-0065)
-    expect(byTab('base')).toBe(1); // сканери (рішення власника); п19.4: мета й перехоплювачі — у #mid; п25.4: дослідження й цех — картки
-    // п19.4 (ADR-0159 п. 15): середня колонка — три панелі без вкладок
+    expect(col).not.toContain('status-tabs');
+    expect(col).not.toContain('data-tab');
+    expect(col).not.toContain('id="probes"');
+    // п19.4 (ADR-0159 п. 15): середня колонка — три панелі; п28.2: «Інциденти» — рядки «Операцій»
     const mid = htmlRaw.match(/<aside id="mid">[\s\S]*?<\/aside>/)![0];
     expect((mid.match(/<section class="panel" data-gt="map">/g) ?? []).length).toBe(3); // п24.4: вкладка «Мапа» смуги
     for (const id of ['campaign-goal', 'regions', 'fighter']) expect(mid).toContain('<div id="' + id + '"></div>');
-    expect(mid).not.toContain('data-tab');
-    expect(byTab('system')).toBe(0); // Т.128: «Збереження» — вікно з «Меню»
+    expect(mid).not.toContain('incidents');
     expect(col).not.toContain('save-panel');
     expect($('save-dialog').contains($('save-panel'))).toBe(true);
-    // патерн стилю — як #log-tabs журналу; id кнопок — префікс status-tab- (урок П11.6)
-    expect(htmlRaw).toContain('#status-tabs button.active');
-    for (const t of ['squad', 'base']) {
-      expect(document.getElementById('status-tab-' + t)).not.toBeNull(); // модуль згенерував кнопки
-    }
-    expect(document.getElementById('status-tab-system')).toBeNull();
+    expect($('ops-panel').parentElement!.id).toBe('layout');
+    expect($('ops-panel').dataset.gt).toBe('map');
   });
 
-  it('флоу: перемикання вкладок показує всі 5 панелей (п19.4), панелі лишаються в DOM, вибір персиститься поза сейвом', () => {
+  it('флоу: «Фінанси» й «Ростер загону» видно завжди; ключ вкладки колонки не читається і не пишеться', () => {
+    localStorage.setItem('rubezh.settings.status-tab', 'base');
     startParty();
-    expect(colPanels().length).toBe(3); // жодна панель не втрачена (критерій 1; п19.4 — дві панелі в #mid; п25.4 — дві стали картками)
-    btn('status-tab-squad').click();
-    expect(visibleTitles()).toEqual(['Фінанси', 'Ростер загону']);
-    btn('status-tab-base').click();
-    expect(visibleTitles()).toEqual(['Сенсорна сітка']); // п19.4; п25.4 — «Дослідження» і «Кузня» на картині бази
-    // приховані панелі зберігають контент у DOM (контракти не послаблюються)
+    expect(
+      titles('#status').filter((_, k) => !document.querySelectorAll('#status > section.panel')[k]!.classList.contains('hidden'))
+    ).toEqual(['Фінанси', 'Ростер загону']);
     expect($('roster').textContent).toContain('оперативник');
     expect($('money-card').textContent).not.toBe('');
-    expect(localStorage.getItem('rubezh.settings.status-tab')).toBe('base'); // ключ П12.3-формату
+    expect(document.getElementById('status-tabs')).toBeNull();
+    localStorage.removeItem('rubezh.settings.status-tab');
+    btn('btn-tick').click();
+    expect(localStorage.getItem('rubezh.settings.status-tab')).toBeNull();
   });
 
-  it('у бою колонка dimmed (П6.3 без змін), вкладки — у колонці; після бою dimmed знято', async () => {
+  it('у бою колонка dimmed (П6.3 без змін), «Операцій» не видно, журнал — смуга; після бою dimmed знято', async () => {
     startParty();
-    btn('status-tab-squad').click();
     let found = false;
     for (let i = 0; i < 1500 && !found; i++) {
       btn('btn-tick').click();
       found = document.querySelector('button.mission') !== null;
     }
     expect(found).toBe(true); // сід 42: місія детерміновано
-    (document.querySelector('button.mission') as HTMLButtonElement).click();
+    (document.querySelector('#ops button.mission') as HTMLButtonElement).click();
     deploy();
     expect($('status').classList.contains('dimmed')).toBe(true); // чинний механізм П6.3
-    expect($('status').contains($('status-tabs'))).toBe(true); // вкладки приглушуються разом з колонкою
+    expect($('layout').classList.contains('in-battle')).toBe(true); // CSS: #layout.in-battle #ops-panel — схована
+    expect(document.body.classList.contains('log-badged')).toBe(false); // у бою — журнал-смуга
     await runAutoBattle();
     closeBattle();
     expect($('status').classList.contains('dimmed')).toBe(false);
-    expect(visibleTitles()).toEqual(['Фінанси', 'Ростер загону']); // вкладка «Загін» активна після бою
-  });
-  it('T.39: лічильник «Загін» — скільки предметів зі складу можна видати зараз; у бою — 0 (та сама умова, що й кнопки видачі в panels.ts)', async () => {
-    startParty();
-    expect(btn('status-tab-squad').querySelector('.tab-badge')).toBeNull(); // склад порожній
-    btn('btn-save-1').click();
-    const raw = JSON.parse(localStorage.getItem('rubezh.save.1')!) as { state: { workshop: { store: Record<string, number> } } };
-    raw.state.workshop.store.medkit = 2;
-    raw.state.workshop.store.armor = 1;
-    localStorage.setItem('rubezh.save.1', JSON.stringify(raw));
-    btn('btn-load-1').click();
-    expect(btn('status-tab-squad').querySelector('.tab-badge')?.textContent).toBe('3'); // 2 гелі + 1 броня
-    // у бою лічильник 0 — та сама умова (busy), що вимикає кнопки видачі спорядження в panels.ts
-    let found = false;
-    for (let i = 0; i < 1500 && !found; i++) {
-      btn('btn-tick').click();
-      found = document.querySelector('button.mission') !== null;
-    }
-    expect(found).toBe(true);
-    (document.querySelector('button.mission') as HTMLButtonElement).click();
-    deploy();
-    expect($('status').classList.contains('dimmed')).toBe(true);
-    expect(btn('status-tab-squad').querySelector('.tab-badge')).toBeNull(); // 0 — бейдж не показується
-    await runAutoBattle();
-    closeBattle();
+    expect(document.body.classList.contains('log-badged')).toBe(true);
   });
 });
 
@@ -2123,7 +2084,6 @@ describePage('Т.78: гарматний модуль вручну — панел
     raw.state.workshop.store['gun-module'] = 1;
     localStorage.setItem('rubezh.save.1', JSON.stringify(raw));
     btn('btn-load-1').click();
-    btn('status-tab-base').click();
     btn('btn-gun-install').click();
     expect($('gun-module-state').textContent).toBe('Гарматний модуль: встановлено');
     expect(document.getElementById('btn-gun-install')).toBeNull();
@@ -2181,7 +2141,7 @@ describePage('П12.5: зрозумілість розвитку — числов
 
 describePage('Т.43: «До події», зупинки «+1 доба» і пробіл', () => {
   const clock = (): string | null => $('clock').textContent;
-  const probeCount = (): number => document.querySelectorAll('#probes .probe').length;
+  const probeCount = (): number => document.querySelectorAll('#ops [id^="op-probe-"]').length;
   // повертає defaultPrevented: істина лише для пробілу, що зрушив час
   const space = (target: EventTarget = document): boolean => {
     const ev = new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true });
@@ -2289,7 +2249,7 @@ describePage('Т.43: «До події», зупинки «+1 доба» і пр
     btn('btn-event').click(); // Д1 09:30 — зонд виявлено в повітрі
     expect(step.textContent).toBe('Наступний крок: зонд у повітрі — перехопіть або чекайте приземлення');
     btn('btn-event').click(); // Д1 11:00 — приземлився
-    const win = /вікно ([\d,]+) год/.exec(document.querySelector('#probes .probe')!.textContent)![1];
+    const win = /вікно ([\d,]+) год/.exec(document.querySelector('#ops [id^="op-probe-"]')!.textContent)![1];
     expect(step.textContent).toBe('Наступний крок: зонд приземлився — запустіть місію (вікно ' + win + ' год)');
     document.querySelector<HTMLButtonElement>('button.mission')!.click();
     deploy();
@@ -2297,26 +2257,23 @@ describePage('Т.43: «До події», зупинки «+1 доба» і пр
     expect(step.textContent).toBe('');
   });
 
-  it('Т.79: клік по «Наступний крок» — вкладка з кнопкою дії, кнопка у фокусі й підсвічена', () => {
+  it('Т.79: клік по «Наступний крок» — кнопка дії у фокусі й підсвічена (п28.2: без вкладок колонки)', () => {
     startParty();
     const step = btn('next-step');
     expect(step.tagName).toBe('BUTTON');
-    $('status-tab-squad').click();
     step.click(); // п27.3 (245 (в)): «найміть техноманта» — картка «Лабораторії» на картині бази, кнопка найму
     expect($('bv-card').dataset.room).toBe('lab');
     expect(document.activeElement?.id).toBe('btn-hire-scientist');
     expect($('btn-hire-scientist').classList.contains('step-target')).toBe(true);
-    expect($('status-tab-squad').classList.contains('active')).toBe(true); // вкладку не чіпає
     btn('btn-event').click(); // зонд у повітрі
     expect(step.textContent).toContain('перехопіть');
     step.click();
-    expect($('status-tab-base').classList.contains('active')).toBe(true);
     expect((document.activeElement as HTMLElement).classList.contains('intercept')).toBe(true);
+    expect(document.activeElement!.closest('#ops')).not.toBeNull(); // п28.2: «Перехопити» — у «Операціях»
     btn('btn-event').click(); // приземлився
-    $('status-tab-squad').click();
     step.click();
-    expect($('status-tab-base').classList.contains('active')).toBe(true);
     expect((document.activeElement as HTMLElement).classList.contains('mission')).toBe(true);
+    expect(document.activeElement!.closest('#ops')).not.toBeNull();
   });
 
   // Т.97 (аудит Т.79): id динамічних цілей (btn-order-<предмет>, btn-equip-<оперативник>-<слот>,
@@ -2367,27 +2324,28 @@ describePage('Т.43: «До події», зупинки «+1 доба» і пр
     btn('btn-event').click(); // зонд у повітрі
     btn('btn-event').click(); // приземлився
     btn('next-step').click();
-    const probe = document.querySelector('#probes button.mission')!;
+    const probe = document.querySelector('#ops button.mission')!;
     expect(probe.id).toMatch(/^btn-mission-/);
     expect(document.activeElement).toBe(probe);
   });
 
-  it('Т.79: цілі рядка «Наступний крок» — на тих вкладках, які називає nextStep', () => {
+  it('Т.79, п28.2: цілі рядка «Наступний крок» — у панелях без вкладок колонки', () => {
     startParty();
-    const tab = (id: string): string | undefined => document.getElementById(id)?.closest<HTMLElement>('section[data-tab]')?.dataset.tab;
-    expect(tab('btn-hire')).toBe('squad');
-    expect(tab('roster')).toBe('squad');
-    expect(tab('probes')).toBe('base');
+    expect(document.querySelector('[data-tab]')).toBeNull();
+    expect($('btn-hire').closest('#status')).not.toBeNull();
+    expect($('roster').closest('#status')).not.toBeNull();
+    expect($('ops').closest('#ops-panel')).not.toBeNull(); // старти — у «Операціях» під мапою
     expect($('base-view').closest('#geo-stage')).not.toBeNull(); // п25.4: «Кузня» — картка на картині бази (ціль з room)
-    expect(tab('fighter')).toBeUndefined(); // п19.4: «Перехоплювачі» — середня колонка без вкладки (ціль tab: null)
-    expect($('fighter').closest('#mid')).not.toBeNull();
+    expect($('fighter').closest('#mid')).not.toBeNull(); // п19.4: «Перехоплювачі» — середня колонка
     expect(document.getElementById('btn-event')?.closest('#topbar')).not.toBeNull();
     // Т.80: рядок — у заголовку «Геосцени» поруч із «Геосцена», не в шапці
     expect($('next-step').closest('#topbar')).toBeNull();
     expect($('next-step').parentElement?.id).toBe('geo-head');
     expect($('next-step').previousElementSibling?.textContent).toBe('Геосцена');
-    // п25.3 (ADR-0209): перемикач «Місто · База» — у куті сцени панелі мапи, не в заголовку (рядок лишається поруч із назвою)
+    // п25.3 (ADR-0209): перемикач «Місто · База» — у куті сцени панелі мапи, не в заголовку (рядок лишається поруч із назвою);
+    // п28.2 (ADR-0228 п. 8): з мишею значок журналу — у тому ж ряду, після рядка
     expect($('geo-view').parentElement?.id).toBe('geo-stage');
+    expect($('next-step').nextElementSibling?.id).toBe('log-badge');
   });
 
   it('у бою «До події» неактивна, пробіл і клік в обхід disabled часу не рухають', () => {
@@ -2433,7 +2391,6 @@ describePage('Т.98: гарячі клавіші геосцени D / T / N', ()
 
   it('N — те саме, що клік по «Наступний крок»: фокус на кнопці дії', () => {
     startParty();
-    $('status-tab-squad').click();
     expect(key('KeyN')).toBe(true);
     expect(document.activeElement?.id).toBe('btn-hire-scientist'); // п27.3: «найміть техноманта» — у картці «Лабораторії»
     expect($('btn-hire-scientist').classList.contains('step-target')).toBe(true);
@@ -2872,9 +2829,9 @@ describePage('Т.66: рядок #fighter-last зникає після вигра
     const abortedText = '✦ Зонд Розриву №1 приземлився — перехоплення перервано';
     expect(document.getElementById('fighter-last')?.textContent).toBe(abortedText);
     // у списку зондів — один зонд (probe1; назв зондів список не показує) з кнопкою місії
-    expect(document.querySelectorAll('#probes .probe')).toHaveLength(1);
+    expect(document.querySelectorAll('#ops [id^="op-probe-"]')).toHaveLength(1);
     // 3. місія на probe1 — одразу, без жодного тіку: відліт probe_left не настає
-    const mission = document.querySelector<HTMLButtonElement>('#probes .probe button.mission');
+    const mission = document.querySelector<HTMLButtonElement>('#ops [id^="op-probe-"] button.mission');
     expect(mission).not.toBeNull();
     expect(mission!.disabled).toBe(false);
     mission!.click();
@@ -2884,13 +2841,13 @@ describePage('Т.66: рядок #fighter-last зникає після вигра
     await runAutoBattle();
     expect($('bresult').textContent).toContain('ЗАЧИЩЕНО');
     // 5. уже на картці результату (finish перемальовує панелі): зонда в списку немає, рядка немає — ні елемента, ні тексту
-    expect(document.querySelectorAll('#probes .probe')).toHaveLength(0);
+    expect(document.querySelectorAll('#ops [id^="op-probe-"]')).toHaveLength(0);
     expect(document.getElementById('fighter-last')).toBeNull();
     expect($('fighter').textContent ?? '').not.toContain(abortedText);
     // 6. назад на геосцену: те саме, а в журналі рядок про переривання лишився, рядка про відліт немає
     closeBattle();
     expect($('geo-panel').classList.contains('hidden')).toBe(false);
-    expect(document.querySelectorAll('#probes .probe')).toHaveLength(0);
+    expect(document.querySelectorAll('#ops [id^="op-probe-"]')).toHaveLength(0);
     expect($('log').textContent ?? '').not.toContain('Зонд Розриву №1 відлетів і зник');
     expect($('log').textContent ?? '').toContain(abortedText);
     expect(document.getElementById('fighter-last')).toBeNull();
@@ -2920,7 +2877,7 @@ describePage('Т.69: рядок #fighter-last лишається після пр
     const abortedText = '✦ Зонд Розриву №1 приземлився — перехоплення перервано';
     expect(document.getElementById('fighter-last')?.textContent).toBe(abortedText);
     // 3. місія на probe1 — одразу, без жодного тіку
-    const mission = document.querySelector<HTMLButtonElement>('#probes .probe button.mission');
+    const mission = document.querySelector<HTMLButtonElement>('#ops [id^="op-probe-"] button.mission');
     expect(mission).not.toBeNull();
     expect(mission!.disabled).toBe(false);
     mission!.click();
@@ -2931,13 +2888,13 @@ describePage('Т.69: рядок #fighter-last лишається після пр
     for (let i = 0; i < 200 && $('bresult').textContent === ''; i++) btn('btn-end').click();
     expect($('bresult').textContent).toContain('ЗАГІН ВТРАЧЕНО');
     // 5. уже на картці результату (finish перемальовує панелі): зонд лишився в списку, рядок на панелі — той самий, один
-    expect(document.querySelectorAll('#probes .probe')).toHaveLength(1);
+    expect(document.querySelectorAll('#ops [id^="op-probe-"]')).toHaveLength(1);
     expect(document.querySelectorAll('#fighter-last')).toHaveLength(1);
     expect(document.getElementById('fighter-last')?.textContent).toBe(abortedText);
     // 6. назад на геосцену: зонд у списку, місію можна повторити, рядок на панелі лишився
     closeBattle();
     expect($('geo-panel').classList.contains('hidden')).toBe(false);
-    expect(document.querySelectorAll('#probes .probe button.mission')).toHaveLength(1);
+    expect(document.querySelectorAll('#ops [id^="op-probe-"] button.mission')).toHaveLength(1);
     expect(document.getElementById('fighter-last')?.textContent).toBe(abortedText);
   });
 });
@@ -2961,7 +2918,7 @@ describePage('кандидат 55: рядок #fighter-last лишається �
     const abortedText = '✦ Зонд Розриву №1 приземлився — перехоплення перервано';
     expect(document.getElementById('fighter-last')?.textContent).toBe(abortedText);
     // 2. місія на probe1 без тіків; поки бойова панель видима (#battle-panel видно) — #fighter-last є, з тим самим текстом
-    const mission = document.querySelector<HTMLButtonElement>('#probes .probe button.mission');
+    const mission = document.querySelector<HTMLButtonElement>('#ops [id^="op-probe-"] button.mission');
     expect(mission).not.toBeNull();
     expect(mission!.disabled).toBe(false);
     mission!.click();
@@ -2980,14 +2937,14 @@ describePage('кандидат 55: рядок #fighter-last лишається �
     }
     btn('btn-evac-yes').click();
     expect($('bresult').textContent).toContain('ЗАГІН ЕВАКУЙОВАНО — врятовані на базі, зонд Розриву лишається активним');
-    // 4. картка результату: у #probes .probe — один зонд; #fighter-last — один, з тим самим текстом
-    expect(document.querySelectorAll('#probes .probe')).toHaveLength(1);
+    // 4. картка результату: у #ops [id^="op-probe-"] — один зонд; #fighter-last — один, з тим самим текстом
+    expect(document.querySelectorAll('#ops [id^="op-probe-"]')).toHaveLength(1);
     expect(document.querySelectorAll('#fighter-last')).toHaveLength(1);
     expect(document.getElementById('fighter-last')?.textContent).toBe(abortedText);
-    // 5. btn-close → геосцена: кнопка місії одна (#probes .probe button.mission — одна), #fighter-last з тим самим текстом
+    // 5. btn-close → геосцена: кнопка місії одна (#ops [id^="op-probe-"] button.mission — одна), #fighter-last з тим самим текстом
     closeBattle();
     expect($('geo-panel').classList.contains('hidden')).toBe(false);
-    expect(document.querySelectorAll('#probes .probe button.mission')).toHaveLength(1);
+    expect(document.querySelectorAll('#ops [id^="op-probe-"] button.mission')).toHaveLength(1);
     expect(document.querySelectorAll('#fighter-last')).toHaveLength(1);
     expect(document.getElementById('fighter-last')?.textContent).toBe(abortedText);
   });
@@ -3487,16 +3444,16 @@ describePage('Т.99: зупинки «До події» на сторінці і
     startParty();
     for (let i = 0; i < 4; i++) btn('btn-event').click(); // сід 42: Д1 13:30 — обидва зонди сидять, вікна 1,5 і 4 год
     expect(clock()).toBe('Д1 13:30');
-    expect(document.querySelectorAll('#probes button.mission').length).toBe(2);
+    expect(document.querySelectorAll('#ops button.mission').length).toBe(2);
     const base = saveBase();
     // еталон: тіками до відльоту обох
-    for (let i = 0; i < 48 && document.querySelector('#probes button.mission') !== null; i++) btn('btn-tick').click();
-    expect(document.querySelector('#probes button.mission')).toBeNull();
+    for (let i = 0; i < 48 && document.querySelector('#ops button.mission') !== null; i++) btn('btn-tick').click();
+    expect(document.querySelector('#ops button.mission')).toBeNull();
     const departed = minutes(clock());
     load(base);
     btn('btn-event').click();
     expect(minutes(clock())).toBeGreaterThan(departed); // наступна зупинка — виявлення нового зонда
-    expect(document.querySelector('#probes button.mission')).toBeNull();
+    expect(document.querySelector('#ops button.mission')).toBeNull();
   });
 
   // Банкрутство настає на межі доби: дотація +75, утримання 8 техномантів −80 → 79 < 80 (найм на «нормі» з бонусом «Нетрі», п23.2),
@@ -3645,13 +3602,11 @@ describePage('Т.128: «Збереження» — вікно з «Меню» (A
     startParty('42');
     const heads = [...document.querySelectorAll('#mid section.panel h2, #status section.panel h2, #save-dialog h2')];
     expect(heads.map((h) => h.textContent)).toEqual([
-      'Мета кампанії',
-      'Інциденти', // п23.6 (ADR-0197): над «Районами», без інцидентів схована
+      'Мета кампанії', // п28.2: «Інциденти» — рядки «Операцій»
       'Райони', // п19.4: середня колонка; п21.2 — «Райони»
       'Перехоплювачі',
       'База', // п25.3 (ADR-0209): картина бази у вкладці «Вузол» смуги на дотику (поза смугою схована)
-      'Сенсорна сітка',
-      'Фінанси', // п25.4: «Дослідження» і «Кузня» — картки на картині бази
+      'Фінанси', // п28.2: «Сенсорна сітка» — панель «Операції» під мапою // п25.4: «Дослідження» і «Кузня» — картки на картині бази
       'Ростер загону',
       'Збереження',
     ]);
@@ -3994,30 +3949,30 @@ describePage('Т.218: сценарій для перевірки зі старт
 });
 
 // п23.6 (ADR-0197; рішення власника «Панель у середній колонці», «Так, ці тексти»): інцидент району на сторінці —
-// поява з сідом партії (partyTick), панель «Інциденти», запуск через вікно спорядження, бій, завершення
+// поява з сідом партії (partyTick), рядок у панелі «Операції» (п28.2; до п28.2 — панель «Інциденти»), запуск через вікно спорядження, бій, завершення
 // за briefing.incident (completeIncident, премія за інцидент), рядки журналу; «До події» зупиняється на появі.
 describePage('п23.6: інцидент району — від появи до результату', () => {
   it('сід 42: інцидент на межі 2-ї доби зупиняє «До події» — панель, «▶ Запустити місію», авто-бій, результат і журнал', async () => {
     startParty('42');
-    expect($('incidents-panel').classList.contains('hidden')).toBe(true);
+    const inc = (): string => document.getElementById('incident-incident1')?.textContent ?? ''; // п28.2: рядок «Операцій»
+    expect(inc()).toBe('');
     for (let i = 0; i < 6 && !$('clock').textContent!.startsWith('Д2'); i++) btn('btn-event').click();
     expect($('clock').textContent).toBe('Д2 00:00'); // зупинка — поява інциденту на межі доби
     const log = (): string => $('log').textContent ?? '';
     expect(log()).toContain('⚠ Інцидент у районі «Порт»: якір Розриву — 12 год');
-    expect($('incidents-panel').classList.contains('hidden')).toBe(false);
-    expect($('incidents').textContent).toBe('Якір Розриву · «Порт»вікно 12 год · премія 140▶ Запустити місію');
+    expect(inc()).toBe('⚠Якір Розриву · «Порт» · вікно 12 год · премія 140▶ Запустити місію');
     // аудит PR #561: збереження і завантаження з активним інцидентом — панель і кнопка ті самі
     btn('btn-menu').click();
     btn('btn-menu-save').click();
     btn('btn-save-1').click();
     btn('btn-save-close').click();
     btn('btn-tick').click();
-    expect($('incidents').textContent).toContain('вікно 11,5 год'); // п24.4 (231 (в)): десяткова кома
+    expect(inc()).toContain('вікно 11,5 год'); // п24.4 (231 (в)): десяткова кома
     btn('btn-menu').click();
     btn('btn-menu-save').click();
     btn('btn-load-1').click();
     expect($('clock').textContent).toBe('Д2 00:00');
-    expect($('incidents').textContent).toBe('Якір Розриву · «Порт»вікно 12 год · премія 140▶ Запустити місію');
+    expect(inc()).toBe('⚠Якір Розриву · «Порт» · вікно 12 год · премія 140▶ Запустити місію');
     btn('btn-incident-incident1').click();
     expect($('battle-panel').classList.contains('hidden')).toBe(true); // спершу вікно спорядження
     deploy();
@@ -4028,7 +3983,7 @@ describePage('п23.6: інцидент району — від появи до �
     expect($('bresult').textContent).toContain('ІНЦИДЕНТ ПРОВАЛЕНО ✗ — довіра району −15');
     expect($('bresult').textContent).toMatch(/Демонів знищено0 з 3/); // п26.2 (ШІ ворога, ADR-0214): 1 → 0
     closeBattle();
-    expect($('incidents-panel').classList.contains('hidden')).toBe(true);
+    expect(inc()).toBe(''); // п28.2: рядка інциденту в «Операціях» більше немає
     expect(log()).toContain('Інцидент у «Порт» провалено ✗');
     expect($('money').textContent).toBe(money); // програно — премії немає
     btn('btn-tick').click(); // довіра — з campaignTick наступного тіку
@@ -4202,7 +4157,7 @@ describe('п24.4: смуга вкладок геосцени на дотику �
     expect($('geo-tab-log').querySelector('.tab-badge')).toBeNull();
     $('geo-tab-map').click();
   });
-  it('«Наступний крок» — вкладка смуги з кнопкою дії; лічильник дій — на «Мапі», як на «Вузлі» колонки; бій — без смуги', () => {
+  it('«Наступний крок» — вкладка смуги з кнопкою дії; лічильник дій — на «Мапі»; бій — без смуги', () => {
     const step = btn('next-step');
     $('geo-tab-squad').click();
     step.click(); // п27.3 (245 (в)): «найміть техноманта» — картка «Лабораторії» на вкладці «Вузол»
@@ -4210,9 +4165,9 @@ describe('п24.4: смуга вкладок геосцени на дотику �
     expect(document.body.dataset.geoTab).toBe('base');
     btn('btn-event').click(); // зонд у повітрі
     step.click();
-    expect(document.body.dataset.geoTab).toBe('map'); // «Перехопити» — у «Сенсорній сітці» на «Мапі»
+    expect(document.body.dataset.geoTab).toBe('map'); // «Перехопити» — в «Операціях» на «Мапі» (п28.2)
     expect((document.activeElement as HTMLElement).classList.contains('intercept')).toBe(true);
-    expect($('geo-tab-map').querySelector('.tab-badge')!.textContent).toBe($('status-tab-base').querySelector('.tab-badge')!.textContent);
+    expect($('geo-tab-map').querySelector('.tab-badge')!.textContent).toBe('1'); // nodeActions: один зонд у повітрі
     btn('btn-event').click(); // приземлився
     $('geo-tab-log').click();
     step.click();
@@ -4220,7 +4175,7 @@ describe('п24.4: смуга вкладок геосцени на дотику �
     expect((document.activeElement as HTMLElement).classList.contains('mission')).toBe(true);
     expect($('next-step').textContent).toMatch(/вікно \d+(,\d)? год\)$/); // 231 (в): кома, не крапка
     $('geo-tab-map').click();
-    document.querySelector<HTMLButtonElement>('#probes button.mission')!.click();
+    document.querySelector<HTMLButtonElement>('#ops button.mission')!.click();
     deploy();
     expect($('battle-panel').classList.contains('hidden')).toBe(false);
     expect(document.body.classList.contains('geo-tabbed')).toBe(false); // у бою смуги немає (ADR-0200 п. 13)
@@ -4229,21 +4184,13 @@ describe('п24.4: смуга вкладок геосцени на дотику �
 });
 
 // Т.269 (кандидат 255 (г), з аудиту PR #587; ADR-0219): лічильник значка журналу оновлює й новий запис без renderAll —
-// підключення Journal.onAdd → LogBadge.sync у main.ts. Медіазапит значка (LOG_BADGE_QUERY, iPad в альбомі) підмінено
-// «збігся». Обидва записи тесту йдуть після останнього renderAll: «Нова партія» (startNewParty — renderAll, потім запис)
+// підключення Journal.onAdd → LogBadge.sync у main.ts. п28.2: значок — поза смугою вкладок за будь-якого вказівника (jsdom —
+// без смуги). Обидва записи тесту йдуть після останнього renderAll: «Нова партія» (startNewParty — renderAll, потім запис)
 // і «Збережено: слот 1.» (сейв оновлює лише вікно «Збереження»); без onAdd лічильник схований чи старий до наступного
 // renderAll (перевірено: з прибраним onAdd тест червоний на першому твердженні про лічильник).
 describe('Т.269: значок журналу — новий запис без renderAll (onAdd у main.ts)', { shuffle: false }, () => {
   beforeAll(async () => {
-    const badge = { matches: true, media: LOG_BADGE_QUERY, addEventListener: () => undefined };
-    vi.stubGlobal('matchMedia', (q: string) =>
-      q === badge.media ? badge : { matches: false, media: q, addEventListener: () => undefined }
-    );
-    try {
-      await mountPage();
-    } finally {
-      vi.stubGlobal('matchMedia', undefined); // Т.149: не unstubAllGlobals — він знімає й стаб rAF П6.16
-    }
+    await mountPage();
   });
   it('«Нова партія» і сейв «Збережено: слот 1.» — лічильник значка одразу, без renderAll', () => {
     startParty();
@@ -4264,7 +4211,7 @@ describeScenario('п24.5: картки навчання — геосцена, б
   const saved = (): Record<string, unknown> =>
     (JSON.parse(localStorage.getItem('rubezh.save.1')!) as { state: { hints: Record<string, unknown> } }).state.hints;
 
-  step('виявлений зонд — картка «Зонд» з підсвіткою «Сенсорної сітки»; «Зрозуміло» закриває; вихід — без підтвердження', () => {
+  step('виявлений зонд — картка «Зонд» з підсвіткою «Операцій»; «Зрозуміло» закриває; вихід — без підтвердження', () => {
     startParty('42');
     expect(tut()).toBeNull(); // старт партії — карток немає (зонда ще не видно, «Кузня» поза вікном у jsdom)
     for (let i = 0; i < 200 && tut() === null; i++) btn('btn-tick').click();
@@ -4274,7 +4221,7 @@ describeScenario('п24.5: картки навчання — геосцена, б
       'Сенсорна сітка знайшла зонд: перехопіть його в повітрі або дочекайтесь посадки — тоді відкриється місія.'
     );
     expect($('tut-count').textContent).toBe('Навчання · 7 з 8'); // з мишею «Масштабу» немає
-    expect($('probes').closest('section')!.classList.contains('tut-hl')).toBe(true);
+    expect($('ops-panel').classList.contains('tut-hl')).toBe(true); // п28.2: панель «Операції»
     btn('btn-tut-ok').click();
     expect(tut()).toBeNull();
     expect(document.querySelector('.tut-hl')).toBeNull();

@@ -63,7 +63,7 @@ function setupDom(): void {
       <span><b id="ictx-fighter">—</b></span>
       <span><b id="ictx-probe">—</b></span>
     </div>
-    <div id="probes"></div>
+    <div id="ops"></div>
     <div id="fighter"></div>
     <span id="money-card">—</span>
     <div id="roster"></div>
@@ -168,17 +168,17 @@ describe('Т.16: повітряний бій заморожує час геос�
   });
 });
 
-describe('renderProbes: сканери НЛО', () => {
+describe('renderOperations: сканери НЛО', () => {
   it('нічого не виявлено — підказка рухати час', () => {
     const f = makeFixture();
-    f.panels.renderProbes();
-    expect(document.getElementById('probes')!.textContent).toContain('Нічого не виявлено');
+    f.panels.renderOperations();
+    expect(document.getElementById('ops')!.textContent).toContain('Операцій немає');
   });
 
   it('виявлений НЛО у повітрі — кнопка перехоплення; клік стартує погоню (ядро) і renderAll', () => {
     const f = makeFixture();
     expect(tickUntil(f.party, () => detectedProbes(f.party.geo).some((u) => u.status === 'летить'))).toBe(true);
-    f.panels.renderProbes();
+    f.panels.renderOperations();
     const ib = document.querySelector('button.intercept') as HTMLButtonElement;
     expect(ib).not.toBeNull();
     ib.click();
@@ -190,7 +190,7 @@ describe('renderProbes: сканери НЛО', () => {
     const f = makeFixture();
     expect(tickUntil(f.party, () => detectedProbes(f.party.geo).some((u) => u.status === 'летить'))).toBe(true);
     f.party.intercept.fighters[0].hp = 2;
-    f.panels.renderProbes();
+    f.panels.renderOperations();
     const ib = document.querySelector('button.intercept') as HTMLButtonElement;
     expect(ib.disabled).toBe(true);
     expect(ib.title).toContain('пошкоджений');
@@ -199,12 +199,12 @@ describe('renderProbes: сканери НЛО', () => {
   it('приземлений НЛО — кнопка місії; без боєготових — вимкнена з причиною', () => {
     const f = makeFixture();
     expect(tickUntil(f.party, () => missionTargets(f.party.geo).length > 0)).toBe(true);
-    f.panels.renderProbes();
+    f.panels.renderOperations();
     const btn = document.querySelector('button.mission') as HTMLButtonElement;
     expect(btn).not.toBeNull();
     expect(btn.disabled).toBe(false);
     for (const s of f.party.roster.soldiers) f.party.roster.hospital[s.id] = 3; // усі в лікарні — нікого в бій
-    f.panels.renderProbes();
+    f.panels.renderOperations();
     const btn2 = document.querySelector('button.mission') as HTMLButtonElement;
     expect(btn2.disabled).toBe(true);
     expect(btn2.title).toContain('Усі оперативники поранені');
@@ -214,51 +214,51 @@ describe('renderProbes: сканери НЛО', () => {
   it('Т.24: останній загін без грошей на вербування — рядок-попередження, кнопка активна', () => {
     const f = makeFixture();
     expect(tickUntil(f.party, () => missionTargets(f.party.geo).length > 0)).toBe(true);
-    f.panels.renderProbes();
+    f.panels.renderOperations();
     expect(document.querySelector('.mission-warn')).toBeNull(); // старт: 300 кредитів — запас є
     f.party.econ.money = 79; // «норма»: вербування 100, з бонусом «Нетрі» (п23.2) — 80
-    f.panels.renderProbes();
+    f.panels.renderOperations();
     expect(f.party.roster.soldiers.length).toBeGreaterThan(3);
     expect(document.querySelector('.mission-warn')).toBeNull(); // боєготових більше за загін (3) — резерв є
     for (const s of f.party.roster.soldiers.slice(3)) f.party.roster.hospital[s.id] = 3; // боєготових троє — увесь загін іде в бій
-    f.panels.renderProbes();
-    const warn = document.querySelector('.probe .mission-warn');
+    f.panels.renderOperations();
+    const warn = document.querySelector('.op .mission-warn');
     expect(warn!.textContent).toBe('⚠ Останній загін, а на вербування бракує (79 з 80): загине — банкрутство.');
     const btn = document.querySelector('button.mission') as HTMLButtonElement;
     expect(btn.disabled).toBe(false); // запуск лишається в один клік
     btn.click();
     expect(f.deps.launchMission).toHaveBeenCalledTimes(1);
     f.party.econ.money = 80; // на вербування вистачає — без попередження
-    f.panels.renderProbes();
+    f.panels.renderOperations();
     expect(document.querySelector('.mission-warn')).toBeNull();
     f.party.econ.money = 0;
     for (const s of f.party.roster.soldiers) f.party.roster.hospital[s.id] = 3; // кнопка вимкнена — рядка нема
-    f.panels.renderProbes();
+    f.panels.renderOperations();
     expect(document.querySelector('.mission-warn')).toBeNull();
   });
 
   it('кнопка місії веде до launchMission (застосунок)', () => {
     const f = makeFixture();
     expect(tickUntil(f.party, () => missionTargets(f.party.geo).length > 0)).toBe(true);
-    f.panels.renderProbes();
+    f.panels.renderOperations();
     (document.querySelector('button.mission') as HTMLButtonElement).click();
     expect(f.deps.launchMission).toHaveBeenCalledWith(f.party.geo.probes.find((u) => u.id !== undefined)!.id);
   });
 });
 
 // п27.4 (ADR-0223): друга мета — рядки печатей і «Серця» в панелі зондів
-describe('п27.4: renderProbes — печаті районів і «Серце Розриву»', () => {
+describe('п27.4: renderOperations — печаті районів і «Серце Розриву»', () => {
   it('після «Грати далі» — чотири печаті над зондами, без Брами; закрита й на паузі — зникають; потім «Серце»', () => {
     const f = makeFixture();
     f.party.research.completed.push('gate-key');
     completeGate(f.party, 'перемога');
-    f.panels.renderProbes();
+    f.panels.renderOperations();
     expect(document.querySelector('[id^="btn-seal-"]')).toBeNull();
     const before = f.panels.nodeActions();
     enterSecondGoal(f.party);
-    f.panels.renderProbes();
+    f.panels.renderOperations();
     expect(document.getElementById('btn-gate')).toBeNull();
-    const ids = Array.from(document.querySelectorAll('#probes button')).map((b) => b.id);
+    const ids = Array.from(document.querySelectorAll('#ops button')).map((b) => b.id);
     expect(ids).toEqual(['btn-seal-west', 'btn-seal-north', 'btn-seal-east', 'btn-seal-south']);
     const b = document.getElementById('btn-seal-east') as HTMLButtonElement;
     expect(b.textContent).toBe('▶ Закрити печать: Промзона');
@@ -267,36 +267,36 @@ describe('п27.4: renderProbes — печаті районів і «Серце �
     expect(f.panels.nodeActions()).toBe(before + 4);
     completeSeal(f.party, 'west', 'перемога');
     completeSeal(f.party, 'north', 'поразка');
-    f.panels.renderProbes();
-    expect(Array.from(document.querySelectorAll('#probes button')).map((x) => x.id)).toEqual(['btn-seal-east', 'btn-seal-south']);
+    f.panels.renderOperations();
+    expect(Array.from(document.querySelectorAll('#ops button')).map((x) => x.id)).toEqual(['btn-seal-east', 'btn-seal-south']);
     completeSeal(f.party, 'east', 'перемога');
     completeSeal(f.party, 'south', 'перемога');
     f.party.geo.minute += 1440;
     completeSeal(f.party, 'north', 'перемога');
     campaignTick({ geo: f.party.geo, roster: f.party.roster, econ: f.party.econ }, f.party.campaign);
-    f.panels.renderProbes();
+    f.panels.renderOperations();
     const h = document.getElementById('btn-heart') as HTMLButtonElement;
     expect(h.textContent).toBe('▶ Атакувати Серце Розриву');
-    expect(document.getElementById('probes')!.firstElementChild!.textContent).toContain('Серце Розриву');
+    expect(document.getElementById('ops')!.firstElementChild!.textContent).toContain('Серце Розриву');
     h.click();
     expect(f.deps.launchHeart).toHaveBeenCalledTimes(1);
     for (const s of f.party.roster.soldiers) f.party.roster.hospital[s.id] = 5;
-    f.panels.renderProbes();
+    f.panels.renderOperations();
     expect((document.getElementById('btn-heart') as HTMLButtonElement).disabled).toBe(true);
   });
 });
 
 // п18.4 (ADR-0156; рішення власника «А. Мінімум»): рядок фіналу «Брама Розриву» в панелі зондів
-describe('п18.4: renderProbes — рядок «Брама Розриву»', () => {
+describe('п18.4: renderOperations — рядок «Брама Розриву»', () => {
   it('до «Ключа брами» рядка немає; після — кнопка над зондами, клік — launchGate; nodeActions +1', () => {
     const f = makeFixture();
-    f.panels.renderProbes();
+    f.panels.renderOperations();
     expect(document.getElementById('btn-gate')).toBeNull();
     const before = f.panels.nodeActions();
     f.party.research.completed.push('gate-key');
-    f.panels.renderProbes();
-    const box = document.getElementById('probes')!;
-    expect(box.textContent).not.toContain('Нічого не виявлено'); // рядок брами замість підказки
+    f.panels.renderOperations();
+    const box = document.getElementById('ops')!;
+    expect(box.textContent).not.toContain('Операцій немає'); // рядок брами замість підказки
     expect(box.firstElementChild!.textContent).toContain('Брама Розриву');
     const b = document.getElementById('btn-gate') as HTMLButtonElement;
     expect(b.textContent).toBe('▶ Атакувати Браму Розриву');
@@ -306,7 +306,7 @@ describe('п18.4: renderProbes — рядок «Брама Розриву»', ()
     expect(f.panels.nodeActions()).toBe(before + 1);
     // і з виявленими зондами — брама першим рядком
     expect(tickUntil(f.party, () => detectedProbes(f.party.geo).length > 0)).toBe(true);
-    f.panels.renderProbes();
+    f.panels.renderOperations();
     expect(box.firstElementChild!.querySelector('#btn-gate')).not.toBeNull();
     expect(box.children.length).toBe(1 + detectedProbes(f.party.geo).length);
   });
@@ -315,22 +315,22 @@ describe('п18.4: renderProbes — рядок «Брама Розриву»', ()
     const f = makeFixture();
     f.party.research.completed.push('gate-key');
     for (const s of f.party.roster.soldiers) f.party.roster.hospital[s.id] = 3;
-    f.panels.renderProbes();
+    f.panels.renderOperations();
     const b = document.getElementById('btn-gate') as HTMLButtonElement;
     expect(b.disabled).toBe(true);
     expect(b.title).toContain('Немає боєготових');
     expect(f.panels.nodeActions()).toBe(0);
     f.party.campaign.gateReadyAt = f.party.geo.minute + 1440;
-    f.panels.renderProbes();
+    f.panels.renderOperations();
     expect(document.getElementById('btn-gate')).toBeNull();
-    expect(document.getElementById('probes')!.textContent).toContain('Нічого не виявлено');
+    expect(document.getElementById('ops')!.textContent).toContain('Операцій немає');
   });
 
   it('у бою і після кінця гри — вимкнена', () => {
     for (const over of [{ inBattle: () => true }, { isGameOver: () => true }]) {
       const f = makeFixture(over);
       f.party.research.completed.push('gate-key');
-      f.panels.renderProbes();
+      f.panels.renderOperations();
       expect((document.getElementById('btn-gate') as HTMLButtonElement).disabled).toBe(true);
     }
   });
@@ -885,18 +885,18 @@ describe('Т.43: причини під неактивними кнопками �
   it('«Запустити місію»: поранені — рядок = title; боєготові — рядка немає; у бою з боєготовими — неактивна без рядка', () => {
     const f = easy();
     expect(tickUntil(f.party, () => missionTargets(f.party.geo).length > 0)).toBe(true);
-    const mission = (): HTMLButtonElement => document.querySelector('#probes button.mission') as HTMLButtonElement;
-    f.panels.renderProbes();
+    const mission = (): HTMLButtonElement => document.querySelector('#ops button.mission') as HTMLButtonElement;
+    f.panels.renderOperations();
     expect(mission().disabled).toBe(false);
     expect(why(mission())).toBeNull();
     woundAll(f.party);
-    f.panels.renderProbes();
+    f.panels.renderOperations();
     expect(mission().disabled).toBe(true);
     expect(why(mission())).toBe('Усі оперативники поранені — чекайте одужання або вербуйте');
     expect(why(mission())).toBe(mission().title);
     const battle = easy({ inBattle: () => true });
     tickUntil(battle.party, () => missionTargets(battle.party.geo).length > 0);
-    battle.panels.renderProbes();
+    battle.panels.renderOperations();
     expect(mission().disabled).toBe(true);
     expect(why(mission())).toBeNull();
   });
@@ -904,12 +904,12 @@ describe('Т.43: причини під неактивними кнопками �
   it('«Перехопити»: пошкоджений перехоплювач — рядок = title; справний — рядка немає', () => {
     const f = easy();
     expect(tickUntil(f.party, () => detectedProbes(f.party.geo).some((u) => u.status === 'летить'))).toBe(true);
-    const ib = (): HTMLButtonElement => document.querySelector('#probes button.intercept') as HTMLButtonElement;
-    f.panels.renderProbes();
+    const ib = (): HTMLButtonElement => document.querySelector('#ops button.intercept') as HTMLButtonElement;
+    f.panels.renderOperations();
     expect(ib().title).toBe('Підняти перехоплювач на перехоплення');
     expect(why(ib())).toBeNull();
     f.party.intercept.fighters[0].hp = 1;
-    f.panels.renderProbes();
+    f.panels.renderOperations();
     expect(ib().disabled).toBe(true);
     expect(why(ib())).toBe('Перехоплювач пошкоджений — спочатку ремонт');
     expect(why(ib())).toBe(ib().title);
@@ -932,14 +932,14 @@ describe('Т.43: причини під неактивними кнопками �
   it('банкрутство: під «Запустити місію» — «Партію програно — банкрутство»; у бою під справною «Перехопити» рядка немає', () => {
     const over = easy({ isGameOver: () => true });
     expect(tickUntil(over.party, () => missionTargets(over.party.geo).length > 0)).toBe(true);
-    over.panels.renderProbes();
-    const mission = document.querySelector('#probes button.mission') as HTMLButtonElement;
+    over.panels.renderOperations();
+    const mission = document.querySelector('#ops button.mission') as HTMLButtonElement;
     expect(mission.disabled).toBe(true);
     expect(why(mission)).toBe('Партію програно — банкрутство');
     const battle = easy({ inBattle: () => true });
     expect(tickUntil(battle.party, () => detectedProbes(battle.party.geo).some((u) => u.status === 'летить'))).toBe(true);
-    battle.panels.renderProbes();
-    const ib = document.querySelector('#probes button.intercept') as HTMLButtonElement;
+    battle.panels.renderOperations();
+    const ib = document.querySelector('#ops button.intercept') as HTMLButtonElement;
     expect(ib.disabled).toBe(true);
     expect(why(ib)).toBeNull();
   });
@@ -1068,8 +1068,8 @@ describe('issue #385: hirePrice(preset) у попередженнях — пре
     expect(tickUntil(f.party, () => missionTargets(f.party.geo).length > 0)).toBe(true);
     for (const s of f.party.roster.soldiers.slice(3)) f.party.roster.hospital[s.id] = 3; // ready = 3 = SQUAD_SPAWN.length
     f.party.econ.money = money;
-    f.panels.renderProbes();
-    const warn = document.querySelector('.probe .mission-warn');
+    f.panels.renderOperations();
+    const warn = document.querySelector('.op .mission-warn');
     expect(warn?.textContent ?? null).toBe(expected);
   });
 

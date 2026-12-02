@@ -115,6 +115,70 @@
       #journal {
         grid-area: journal;
       }
+      /* п28.2 (ADR-0228 п. 7; рішення власника Т.280 «А. Операції під мапою»): під мапою — панель «Операції» з усіма
+         стартами (src/ui/operations-panel.ts); журнал на геосцені — значок у заголовку «Геосцени» (src/ui/log-badge.ts),
+         у бою — смуга, як до п28.2 */
+      #ops-panel {
+        grid-area: journal;
+      }
+      #layout.in-battle #ops-panel {
+        display: none;
+      }
+      #ops-panel h2 {
+        margin: 0 0 6px;
+      }
+      /* рішення власника Т.281 «А. Рядок»: значок · назва · деталі · кнопки праворуч; риска — колір виду операції */
+      .op {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 10px;
+        margin: 0 0 6px;
+        padding: 6px 8px;
+        min-height: 44px;
+        box-sizing: border-box;
+        border: 1px solid #232a36;
+        border-left: 3px solid #ffb454;
+        border-radius: 6px;
+      }
+      .op-ico {
+        width: 18px;
+        text-align: center;
+        font-size: 15px;
+        color: #ffb454;
+      }
+      .op-text {
+        flex: 1 1 180px;
+        min-width: 0;
+      }
+      .op button {
+        margin: 0;
+      }
+      .op .btn-why,
+      .op .mission-warn {
+        flex-basis: 100%;
+      }
+      .op.op-final,
+      .op.op-incident.anchor {
+        border-left-color: #ff2e88;
+      }
+      .op-final .op-ico,
+      .op-incident.anchor .op-ico {
+        color: #ff2e88;
+      }
+      .op.op-air {
+        border-left-color: #00e5ff;
+      }
+      .op-air .op-ico {
+        color: #00e5ff;
+      }
+      /* рішення власника Т.281 «А. Рядок + «До події»» */
+      .op-empty {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 12px;
+      }
       aside#status,
       aside#mid {
         grid-area: status;
@@ -129,20 +193,7 @@
       #layout.in-battle #mid {
         display: none;
       }
-      /* П12.4 (ADR-0065): вкладки статус-колонки «Загін»/«База» (Т.128: «Система» — у «Меню», ADR-0117) —
-         патерн фільтрів журналу #log-tabs; панелі лишаються в DOM,
-         перемикання видимості — класом .hidden (без анімацій, ADR-0029) */
-      #status-tabs {
-        display: flex;
-        gap: 6px;
-        flex-wrap: wrap;
-      }
-      #status-tabs button {
-        padding: 4px 10px;
-        font-size: 12px;
-      }
       /* Т.124: активна вкладка — бірюзове скло з рискою знизу і світінням */
-      #status-tabs button.active,
       #log-tabs button.active {
         background: linear-gradient(180deg, #11526a, #0b2733);
         border-color: #00e5ff;
@@ -151,28 +202,8 @@
           inset 0 -2px 0 #00e5ff,
           0 0 14px rgba(0, 229, 255, 0.35);
       }
-      #status-tabs button.active svg.tab-icon,
       #log-tabs button.active svg.tab-icon {
         filter: drop-shadow(0 0 3px rgba(0, 229, 255, 0.8));
-      }
-      /* Т.7: сигнал «на вкладці чекають дії» — бурштиновий бейдж-лічильник (Т.124: зі світінням) */
-      #status-tabs button.attention {
-        border-color: #ffb454;
-        box-shadow: 0 0 10px rgba(255, 180, 84, 0.35);
-      }
-      #status-tabs button.attention.active {
-        box-shadow:
-          inset 0 -2px 0 #00e5ff,
-          0 0 12px rgba(255, 180, 84, 0.45);
-      }
-      #status-tabs .tab-badge {
-        margin-left: 6px;
-        padding: 0 5px;
-        border-radius: 8px;
-        background: #ffb454;
-        color: #0d1017;
-        font-weight: 700;
-        box-shadow: 0 0 8px rgba(255, 180, 84, 0.8);
       }
       /* ADR-0027: двоколонковий каркас до ~900px (iPad Pro 1024/1366), нижче — складання */
       /* п19.4: на телефоні мапа зверху, під нею — середня колонка, журнал і вкладки */
@@ -181,8 +212,8 @@
           grid-template-columns: minmax(0, 1fr);
           grid-template-areas:
             'focus'
-            'mid'
             'journal'
+            'mid'
             'status';
         }
       }
@@ -254,20 +285,11 @@
         border-image: var(--panel-frame-url) 265 345 265 345 / 20px 26px stretch;
         border-radius: 0;
       }
-      body.panel-frame #status-tabs {
-        border-width: 20px 26px;
-        border-style: solid;
-        border-color: transparent;
-        border-image: var(--panel-frame-url) 265 345 265 345 / 20px 26px stretch;
-        border-radius: 0;
-        padding: 8px;
-      }
       /* Т.123 (ADR-0114): іконки вкладок — векторні (src/ui/icons.ts), svg перед
          текстом, над підписом по центру (канва П14.6 теж стояла окремим рядком —
          загальне правило canvas { display: block }); малюнок 16 px у рядку 12 px
          колишньої канви — від'ємні поля лишають кнопці ті самі розміри; контракти
          кнопок (id, класи, dataset, текст) не змінюються (урок П11.6) */
-      #status-tabs button svg.tab-icon,
       #log-tabs button svg.tab-icon {
         display: block;
         width: 16px;
@@ -819,26 +841,6 @@
       .clock {
         font-size: 14px;
         font-weight: 600;
-      }
-      .probe {
-        margin: 6px 0;
-        padding: 8px;
-        border: 1px solid #232a36;
-        border-radius: 6px;
-      }
-      /* Т.126 (ідея власника в Т.125: «кнопка прилягає до тексту»): кнопки картки зонда
-         («Запустити місію», «Перехопити») — окремим рядком під координатами, а не в рядку тексту;
-         */
-      .probe button {
-        display: block;
-        margin-top: 8px;
-      }
-      /* п23.6 (ADR-0197): картка інциденту — риска кольору типу (порятунок — бурштин, якір — пурпур Розриву) */
-      .probe.incident.rescue {
-        border-left: 3px solid #ffb454;
-      }
-      .probe.incident.anchor {
-        border-left: 3px solid #ff2e88;
       }
       .meta {
         color: #7d8794;
@@ -1947,9 +1949,10 @@
           0 6px 24px rgba(0, 0, 0, 0.6),
           0 0 12px rgba(255, 180, 84, 0.25);
       }
+      /* п28.2: угорі — під шапкою (--tut-head — її низ, src/ui/tutorial.ts), а не на кнопках часу */
       #tut-card.top {
         bottom: auto;
-        top: calc(8px + env(safe-area-inset-top, 0px));
+        top: max(calc(8px + env(safe-area-inset-top, 0px)), calc(8px + var(--tut-head, 0px)));
       }
       /* на широкому вікні — у правому куті (на комп'ютері поле бою й мапа — ліворуч) */
       @media (min-width: 1100px) {
@@ -1957,6 +1960,16 @@
           left: auto;
           right: calc(16px + env(safe-area-inset-right, 0px));
           transform: none;
+        }
+      }
+      /* п28.2: 900–1099 px без смуги вкладок — у правому куті шириною правої колонки (320 px): «Операції» під мапою
+         ліворуч, картка «Зонд» лишається внизу й не йде на шапку чи «Місто · База» */
+      @media (min-width: 900px) and (max-width: 1099px) {
+        body:not(.geo-tabbed) #tut-card {
+          left: auto;
+          right: calc(16px + env(safe-area-inset-right, 0px));
+          transform: none;
+          width: 320px;
         }
       }
       #tut-card h4 {
@@ -2450,11 +2463,6 @@
           border-image-width: 14px 18px;
           padding: 6px;
         }
-        body.panel-frame #status-tabs {
-          border-width: 10px 14px;
-          border-image-width: 10px 14px;
-          padding: 4px;
-        }
         main#layout {
           flex: 1 1 auto;
           min-height: 0;
@@ -2501,14 +2509,13 @@
           scrollbar-width: thin;
           scrollbar-color: #31435f transparent;
         }
-        #status-tabs {
-          position: sticky;
-          top: 0;
-          z-index: 1;
-          /* Т.124 (аудит): скло, як у панелей, а не старе суцільне тло сторінки */
-          background: linear-gradient(180deg, rgba(25, 34, 56, 0.92), rgba(12, 17, 29, 0.88));
-          -webkit-backdrop-filter: blur(8px);
-          backdrop-filter: blur(8px);
+        /* п28.2: «Операції» — у висоту рядка під мапою, довгий перелік прокручується всередині панелі */
+        #ops-panel {
+          min-height: 0;
+          box-sizing: border-box;
+          overflow-y: auto;
+          scrollbar-width: thin;
+          scrollbar-color: #31435f transparent;
         }
         #journal {
           min-height: 0;
@@ -3135,9 +3142,6 @@
       body.geo-tabbed #status {
         display: contents;
       }
-      body.geo-tabbed #status-tabs {
-        display: none;
-      }
       /* тонша рамка панелей — мапа на 390 px 268 → 322 px завширшки */
       body.geo-tabbed section.panel {
         padding: 8px;
@@ -3155,15 +3159,13 @@
         object-fit: fill;
         margin: 0 auto;
       }
-      /* порядок «Мапи»: мапа → «Інциденти» → «Сенсорна сітка» (дії по зонду) → «Перехоплювачі» → «Мета» → «Райони» */
+      /* порядок «Мапи»: мапа → «Операції» (п28.2; до п28.2 — «Інциденти» і «Сенсорна сітка») → «Перехоплювачі» → «Мета» →
+         «Райони» */
       body.geo-tabbed #geo-panel {
         order: 1;
       }
-      body.geo-tabbed #incidents-panel {
+      body.geo-tabbed #ops-panel {
         order: 2;
-      }
-      body.geo-tabbed section.panel:has(> #probes) {
-        order: 3;
       }
       body.geo-tabbed section.panel:has(> #fighter) {
         order: 4;
@@ -3174,7 +3176,7 @@
       body.geo-tabbed section.panel:has(> #regions) {
         order: 6;
       }
-      /* видимі — панелі активної вкладки; панель колонки, сховану вкладкою «Загін» / «Вузол» (status-tabs.ts), —
+      /* видимі — панелі активної вкладки; панель колонки, сховану класом .hidden (картина бази поза смугою), —
          показати, якщо вона з активної вкладки смуги */
       body.geo-tabbed[data-geo-tab='map'] #layout [data-gt]:not([data-gt='map']),
       body.geo-tabbed[data-geo-tab='squad'] #layout [data-gt]:not([data-gt='squad']),
@@ -3360,14 +3362,23 @@
         align-items: center;
         gap: 4px 8px;
       }
-      body.log-badged #geo-head h2 {
+      /* п28.2: компоновка заголовка Т.268 (перемикач після значка, «Наступний крок» рядком нижче) — лише на дотику (клас
+         body.log-head, src/ui/log-badge.ts); з мишею — як до п28.2: «Наступний крок» праворуч від «Геосцена» в одному ряду
+         (рішення власника Т.80, Т.97), «Місто · База» — у куті сцени, значок — іконка з лічильником у кінці ряду */
+      body.log-head #geo-head h2 {
         margin-right: auto;
       }
-      body.log-badged #next-step {
+      body.log-head #next-step {
         order: 3;
         flex-basis: 100%;
       }
-      body.log-badged #geo-head #geo-view {
+      body.log-badged:not(.log-head) #log-badge {
+        margin-left: auto;
+      }
+      body.log-badged:not(.log-head) #log-badge .lb-text {
+        display: none;
+      }
+      body.log-head #geo-head #geo-view {
         position: static;
         padding: 0;
         background: none;
@@ -3379,6 +3390,14 @@
         min-height: 44px;
         padding: 0 12px;
       }
+      /* п28.2: з мишею значок не вищий за назву «Геосцена» з полем (заголовок — один ряд, гейт Т.80 на 1024 × 768); ціль
+         44 px — лише на дотику (ADR-0201) */
+      body.log-badged:not(.log-head) #log-badge {
+        box-sizing: border-box;
+        min-height: 0;
+        height: 24px;
+        padding: 0 8px;
+      }
       #log-badge-count {
         padding: 0 6px;
         border-radius: 9px;
@@ -3389,21 +3408,51 @@
         line-height: 18px;
         box-shadow: 0 0 8px rgba(255, 180, 84, 0.8);
       }
-      body.log-badged:has(#journal:not(.expanded)) #focus {
-        grid-row: 1 / -1;
-      }
       body.log-badged #journal:not(.expanded) {
         display: none;
       }
-      /* розгорнутий — у вільному місці під мапою (другий ряд сітки), мапу й картину бази не накриває */
+      /* розгорнутий — у вільному місці під мапою (другий ряд сітки), мапу й картину бази не накриває; п28.2 (рішення
+         власника Т.281 «А. На місці «Операцій»»): вікно з фільтрами й «✕» поверх панелі «Операції» — за будь-якої ширини */
       body.log-badged:has(#journal.expanded) main#layout {
         grid-template-rows: minmax(0, auto) minmax(260px, 1fr);
       }
+      /* п28.2: картка приміщення на картині бази росте вниз — «Операції» поступаються їй місцем (як журнал-смуга до п28.2,
+         коли фокусна колонка займала обидва ряди): інакше місця бази на iPad в альбомі менші за 44 px (ADR-0201) */
+      body.log-badged:has(#bv-card:not(.hidden)) main#layout {
+        grid-template-rows: minmax(0, auto) minmax(0, 1fr);
+      }
       body.log-badged #journal.expanded {
-        grid-row: 2;
-        grid-column: 1;
+        grid-area: journal;
         align-self: stretch;
         height: auto;
+        z-index: 3;
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-rows: auto minmax(0, 1fr);
+        grid-template-areas:
+          'title tabs expand'
+          'log log log';
+        column-gap: 12px;
+        row-gap: 6px;
+        background: linear-gradient(180deg, rgba(25, 34, 56, 0.97), rgba(12, 17, 29, 0.97));
+      }
+      body.log-badged #journal.expanded h2 {
+        grid-area: title;
+        margin: 0;
+      }
+      body.log-badged #journal.expanded #log-tabs {
+        display: flex;
+        grid-area: tabs;
+        margin: 0;
+      }
+      body.log-badged #journal.expanded #btn-log-expand {
+        display: block;
+        grid-area: expand;
+        align-self: start;
+      }
+      body.log-badged #journal.expanded #log {
+        grid-area: log;
+        min-height: 0;
       }
       #geo.bv-off {
         display: none;
@@ -4009,7 +4058,7 @@
             <!-- Т.268 (ADR-0219): дотик без смуги вкладок (iPad в альбомі) — журнал значком із лічильником нових записів;
                  перемикач «Місто · База» src/ui/log-badge.ts переносить сюди ж, після значка; деінде значок схований -->
             <button type="button" id="log-badge" aria-expanded="false" title="Журнал">
-              Журнал<span id="log-badge-count" class="hidden">0</span>
+              <span class="lb-text">Журнал</span><span id="log-badge-count" class="hidden">0</span>
             </button>
           </div>
           <!-- п25.3 (ADR-0209): сцена панелі мапи — мапа чи картина бази; перемикач «Місто · База» — у правому
@@ -4060,6 +4109,11 @@
           <div id="bturn" class="hidden" role="status"></div>
         </section>
       </div>
+      <!-- п28.2 (ADR-0228 п. 7): «Операції» — усі старти під мапою (src/ui/operations-panel.ts); журнал — значок -->
+      <section class="panel" id="ops-panel" data-gt="map">
+        <h2 data-icon="probe">Операції</h2>
+        <div id="ops"></div>
+      </section>
       <section class="panel" id="journal" data-gt="log">
         <h2>Журнал</h2>
         <!-- Т.31: розгорнути журнал поверх карти (обробник — src/main.ts) -->
@@ -4082,12 +4136,6 @@
             <h2 data-icon="precise">Мета кампанії</h2>
             <div id="campaign-goal"></div>
           </section>
-          <!-- п23.6 (ADR-0197; рішення власника «Панель у середній колонці»): інциденти районів над «Районами»;
-               без інцидентів панель схована (src/ui/incidents-panel.ts) -->
-          <section class="panel hidden" id="incidents-panel" data-gt="map">
-            <h2 data-icon="battle">Інциденти</h2>
-            <div id="incidents"></div>
-          </section>
           <section class="panel" data-gt="map">
             <h2 data-icon="geo">Райони</h2>
             <div id="regions"></div>
@@ -4098,25 +4146,15 @@
           </section>
         </aside>
         <aside id="status">
-          <!-- П12.4 (ADR-0065): вкладки колонки «Загін»/«База» — контент
-             генерує src/ui/status-tabs.ts; панелі — атрибут data-tab: «Загін» —
-             ростер/фінанси, «База» — сканери/винищувач/дослідження/цех (розподіл
-             «Сканери»/«Винищувач» — рішення власника, сесія П12.4); Т.128 (ADR-0117):
-             «Збереження» — вікно #save-dialog з «Меню»; іконки заголовків — data-icon (src/ui/tab-icons.ts);
-             активна вкладка — localStorage поза сейвом (ADR-0026) -->
-          <div id="status-tabs"></div>
+          <!-- п28.2 (ADR-0228 п. 9): права колонка без вкладок «Загін · Вузол» — «Фінанси» й «Ростер загону» видно завжди;
+               «Сенсорна сітка» стала панеллю «Операції» під мапою; data-gt — вкладка смуги на дотику (src/ui/geo-tabs.ts) -->
           <!-- п25.3 (ADR-0209; рішення власника Т.257): на дотику до 1100 px вкладка «Вузол» — картина бази першою;
                поза смугою вкладок панель схована (.hidden; показ — правило body.geo-tabbed[data-geo-tab='base']) -->
           <section class="panel hidden" id="base-panel" data-gt="base">
             <h2 data-icon="base">База</h2>
             <div id="base-slot"></div>
           </section>
-          <!-- п24.4 (ADR-0203): data-gt — вкладка смуги на дотику (src/ui/geo-tabs.ts), data-tab — вкладка колонки -->
-          <section class="panel" data-tab="base" data-gt="map">
-            <h2 data-icon="probe">Сенсорна сітка</h2>
-            <div id="probes"></div>
-          </section>
-          <section class="panel" data-tab="squad" data-gt="squad">
+          <section class="panel" data-gt="squad">
             <h2 data-icon="finance">Фінанси</h2>
             <div style="margin-bottom: 8px">
               Баланс: <b id="money-card">—</b>
@@ -4127,7 +4165,7 @@
           </section>
           <!-- п25.4 (ADR-0210): панелі «Дослідження» і «Кузня» стали картками «Лабораторії», «Кузні» й «Алхімічної»
                на картині бази (src/ui/research-panel.ts, src/ui/workshop-panel.ts) -->
-          <section class="panel" data-tab="squad" data-gt="squad">
+          <section class="panel" data-gt="squad">
             <h2 data-icon="roster">Ростер загону</h2>
             <div id="roster"></div>
           </section>

@@ -1,20 +1,14 @@
-// п23.6 (ADR-0195, ADR-0196, ADR-0197): інциденти районів в UI — панель «Інциденти» середньої колонки над
+// п23.6 (ADR-0195, ADR-0196, ADR-0197): інциденти районів в UI — до п28.2 панель «Інциденти» середньої колонки над
 // «Районами» (рішення власника «Панель у середній колонці»: тип, район, залишок вікна, премія, «▶ Запустити
 // місію»; без інцидентів панель схована) і шар мапи геосцени (ромб-сигнал з дугою залишку вікна, рішення
 // «Кандидати ADR-0192»). Тексти — рішення власника п23.6 (Т.242, кнопками). Ядро не змінюється (ADR-0002):
 // перелік — party.campaign.incidents, премія — incidentBonus за пресетом.
 
-import { hireCutPct } from '../core/base';
 import type { Incident, IncidentType } from '../core/incidents';
 import { INCIDENT_WINDOW_MINUTES } from '../core/incidents';
-import { REGION_NAMES } from '../core/regions';
-import { hirePrice, incidentBonus } from '../core/economy';
-import { squadSize } from '../core/research';
-import { missionRisksBankruptcy, readySoldiers } from '../core/squad';
+import { readySoldiers } from '../core/squad';
 import type { Party } from '../core/save';
 import { drawIncidentSprite } from '../render';
-import { el, setWhy } from './dom';
-import { hoursText } from './text';
 
 // Назва типу в картці й підписі бою; слово типу в рядку журналу.
 export const INCIDENT_TITLE: Record<IncidentType, string> = { порятунок: 'Порятунок цивільних', якір: 'Якір Розриву' };
@@ -43,60 +37,8 @@ export function incidentBlockReason(party: Party, gameOver: boolean): string | n
     : 'Усі оперативники поранені — чекайте одужання або вербуйте';
 }
 
-export interface IncidentsPanelDeps {
-  inBattle(): boolean;
-  isGameOver(): boolean;
-  launchIncident(incidentId: string): void;
-}
-
-export function renderIncidents(party: Party, deps: IncidentsPanelDeps): void {
-  const list = party.campaign.incidents.list;
-  el('incidents-panel').classList.toggle('hidden', list.length === 0);
-  const box = el('incidents');
-  box.innerHTML = '';
-  for (const inc of list) {
-    const div = document.createElement('div');
-    div.className = 'probe incident ' + (inc.type === 'порятунок' ? 'rescue' : 'anchor');
-    div.id = 'incident-' + inc.id;
-    div.innerHTML =
-      '<b>' +
-      INCIDENT_TITLE[inc.type] +
-      '</b> · «' +
-      REGION_NAMES[inc.region] +
-      '»<br><span class="meta">вікно ' +
-      hoursText(incidentHoursLeft(inc, party.geo.minute)) +
-      ' · премія ' +
-      incidentBonus(party.campaign.preset) +
-      '</span>';
-    const btn = document.createElement('button');
-    btn.className = 'mission';
-    btn.id = incidentBtnId(inc);
-    btn.textContent = '▶ Запустити місію';
-    const why = incidentBlockReason(party, deps.isGameOver());
-    btn.disabled = deps.inBattle() || why !== null;
-    if (why !== null) btn.title = why;
-    btn.onclick = () => deps.launchIncident(inc.id);
-    div.appendChild(btn);
-    setWhy(btn, why);
-    // Т.24: останній загін без кредитів на вербування — попередження, як у місії зонда
-    const preset = party.campaign.preset;
-    if (
-      !btn.disabled &&
-      missionRisksBankruptcy(party.econ, party.roster, squadSize(party.research), preset, party.campaign.regions, hireCutPct(party.base))
-    ) {
-      const warn = document.createElement('div');
-      warn.className = 'mission-warn';
-      warn.textContent =
-        '⚠ Останній загін, а на вербування бракує (' +
-        party.econ.money +
-        ' з ' +
-        hirePrice(preset, party.campaign.regions, hireCutPct(party.base)) +
-        '): загине — банкрутство.';
-      div.appendChild(warn);
-    }
-    box.appendChild(div);
-  }
-}
+// п28.2 (ADR-0228 п. 7): рядки інцидентів — у панелі «Операції» під мапою (src/ui/operations-panel.ts); панелі
+// «Інциденти» в середній колонці більше немає.
 
 // Шар мапи геосцени: значок кожного активного інциденту в його клітинці (видно без радара, ADR-0195).
 export function drawIncidentsLayer(ctx: CanvasRenderingContext2D, party: Party, cell: number): void {
