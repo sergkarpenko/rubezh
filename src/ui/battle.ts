@@ -111,7 +111,8 @@ import {
   TURN_PLATE_MIN_MS,
   TURN_PLATE_SKIP,
 } from './battle-feedback';
-import { districtWeather, type AmbientBattleScene, type AmbientUnitView } from './ambient';
+import { districtFeature, missionSky, type AmbientBattleScene, type AmbientUnitView } from './ambient';
+import { battleDayLevel } from './daylight';
 
 // П15.2 (ADR-0075): третій результат бою «евакуйовано» — той самий виклик
 // finish; повний UI евакуації (тулбар/клавіша V/підсвітка/звук) — П15.4.
@@ -693,7 +694,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       px,
       mission.briefing.region,
       st.map.vision !== undefined,
-      mission.briefing.op === 'штурм'
+      mission.briefing.op === 'штурм',
+      battleDayLevel(mission.briefing) // п28.6 (ADR-0233): день — за годиною старту місії, до кінця бою
     );
     // п26.5: ⚑ розриву — клітинки підкріплення наступного ходу (видно й у тумані: про розрив сказано)
     const rift = st.reinforce;
@@ -865,9 +867,18 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // стін, підсвічування HP-бейджів поранених) — суто відображення: клік-
     // математика, відображувані позиції і лог не зачіпаються; у кадрі тряски
     // малюється у тому ж зсуві, що й сцена (без розсинхрону шарів).
-    // п27.6 (ADR-0225): погода — за районом мапи бою (штурм бази й Брама без району — без погоди)
-    const weather = districtWeather(mission.briefing.region);
-    deps.ambient.paintBattle(ctx, { cell: BCELL, cw: cv.width, ch: cv.height, cells, units: ambUnits, weather });
+    // п28.6 (ADR-0233): погода — за сідом місії, риса — за районом (штурм бази, Брама й «Серце» без району — без погоди)
+    const sky = missionSky(mission.briefing);
+    const feature = districtFeature(mission.briefing.region);
+    deps.ambient.paintBattle(ctx, {
+      cell: BCELL,
+      cw: cv.width,
+      ch: cv.height,
+      cells,
+      units: ambUnits,
+      ...(sky !== undefined ? { sky } : {}),
+      ...(feature !== undefined ? { feature } : {}),
+    });
 
     // П6.14: шанс попадання біля клітинки цілі — при наведенні (aimCell) або
     // першому тапі (tapCell у зведеному режимі — тап-тап, дзеркало руху П6.4).

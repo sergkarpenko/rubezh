@@ -7,6 +7,7 @@
 // згасанням; зміна сцени — на межі такту, тема починається з першого такту.
 
 import { textSeed } from '../core/mission';
+import { isDay } from './daylight';
 import { noiseBuffer, type SoundContext, type SoundGain, type SoundNode, type SoundParam } from './audio';
 
 export type MusicScene = 'start' | 'geo' | 'battle';
@@ -37,9 +38,9 @@ export function musicScene(startShown: boolean, hasParty: boolean, inBattle: boo
   return inBattle ? 'battle' : 'geo';
 }
 
-// п28.5 (ADR-0232; рішення власника «Вдень гри»): день гри — 06:00–20:00 (кандидат ADR-0228 п. 14, той самий для п28.6)
-export const DAY_FROM = 6 * 60;
-export const DAY_TO = 20 * 60;
+// п28.5 (ADR-0232; рішення власника «Вдень гри»): день гри — 06:00–20:00; з п28.6 (ADR-0233) межі — у спільному
+// модулі дня й ночі `daylight.ts` (мапа й поле бою беруть ті самі)
+export { DAY_FROM, DAY_TO } from './daylight';
 
 /**
  * Тема геосцени за хвилиною гри `geo.minute` (п28.5): удень — «Ранок над затокою» (1), уночі — «Місто під дощем» (0)
@@ -47,8 +48,7 @@ export const DAY_TO = 20 * 60;
  * опівночі ніч може змінити тему — на межі петлі.
  */
 export function geoThemeIndex(minute: number): number {
-  const m = ((minute % 1440) + 1440) % 1440;
-  if (m >= DAY_FROM && m < DAY_TO) return 1;
+  if (isDay(minute)) return 1;
   const day = Math.floor(minute / 1440) + 1; // як `geoDay`
   return day % 2 === 1 ? 0 : 2;
 }
