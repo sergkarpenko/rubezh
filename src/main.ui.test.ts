@@ -1380,6 +1380,9 @@ describe('Т.159: меню на ворогові з клавіатури — «�
   afterAll(() => {
     vi.doUnmock('./core/mission');
     fixtureMission = null;
+    // shuffle (сід 792616, PR #603): бій закінчується банером «ЗАЧИЩЕНО» — без «Повернутись» вікно ролі старої партії
+    // лишалось над партією наступного блоку (п27.3: сюжетна картка чекала за ним)
+    if (document.getElementById('btn-close') !== null) closeBattle();
   });
   const step = scenarioSteps((n, f, t) => it(n, f, t));
   const tap = (x: number, y: number): void => {
@@ -4367,6 +4370,28 @@ describe('п27.3: сюжетна картка на сторінці', () => {
     expect($('clock').textContent).toBe(clock);
     expect(['first-win', 'first-death', 'first-rank']).toContain(card().dataset.card);
     expect(card().classList.contains('hidden')).toBe(false);
+  });
+
+  it('аудит PR #603: «Грати знов» поверх банера бою з підвищенням — вікна ролі старої партії немає, картка старту нової', async () => {
+    startParty();
+    card().querySelector<HTMLButtonElement>('.story-pick')!.click(); // старт
+    saveEdit((st) => {
+      for (const c of Object.values((st.roster as unknown as { careers: Record<string, { xp: number }> }).careers)) c.xp = 1;
+    });
+    btn('btn-event').click(); // зонд у повітрі — «Перший зонд»
+    card().querySelector<HTMLButtonElement>('.story-pick')!.click();
+    for (let i = 0; i < 6 && document.querySelector('button.mission') === null; i++) btn('btn-event').click();
+    document.querySelector<HTMLButtonElement>('button.mission')!.click();
+    deploy();
+    await runAutoBattle();
+    expect(document.getElementById('btn-close'), 'бій скінчився банером').not.toBeNull();
+    // передумова (аудит третього коміту): у старій партії є підвищений до «Боєць» — без неї тест порожній
+    expect($('log').textContent).toContain('▲ Підвищення: «');
+    btn('btn-play-again').click(); // той самий обробник, що на екрані перемоги Брами чи «Серця» поверх банера
+    expect($('role-dialog').classList.contains('hidden')).toBe(true);
+    expect(card().dataset.card).toBe('start');
+    expect(card().classList.contains('hidden')).toBe(false);
+    card().querySelector<HTMLButtonElement>('.story-pick')!.click();
   });
 
   it('«почніть протокол» — фокус на «Дослідити» першого протоколу, не на «Покращити» (аудит PR #591)', () => {

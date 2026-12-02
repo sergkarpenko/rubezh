@@ -28,7 +28,7 @@ describe('Т.218: сценарії для перевірки (SCENARIOS)', () =>
     const a = scenarioSave('gate');
     expect(scenarioSave('gate')).toBe(a);
     expect(serializeParty(scenarioParty('gate'))).toBe(a);
-  });
+  }, 30_000); // три збірки сценарію: локально ≈ 1,3 с, у preview / build — повільніше ×4 (268 (к))
 
   it('аудит PR #535: «Нові типи ворогів» — у місії справді три типи з големом і оком; «Штурм бази» — усі чотири на полі', () => {
     const k = landedKinds(scenarioParty('kinds'));
@@ -45,5 +45,5 @@ describe('Т.218: сценарії для перевірки (SCENARIOS)', () =>
   it('віхи немає до горизонту (зміна правил чи бота) — помилка з назвою сценарію', () => {
     const never = { ...SCENARIOS[0], title: 'Ніколи', until: () => false };
     expect(() => buildScenarioSave(never)).toThrow('Сценарій «Ніколи»: віхи не досягнуто за 60 діб');
-  });
+  }, 30_000); // 60 діб бота: локально ≈ 1,3 с, preview / build на `3e18928` — понад 5 с (268 (к))
 });
