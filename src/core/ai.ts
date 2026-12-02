@@ -41,7 +41,13 @@
 
 import {
   BOMB_AP_COST,
+  CAST_AP_COST,
+  CAST_RANGE,
   OVERWATCH_AP_COST,
+  castMend,
+  castWard,
+  mendedThisTurn,
+  wardActive,
   barrelChainZone,
   calculateHitChance,
   coverOf,
@@ -98,26 +104,29 @@ export function aiStep(state: GameState, patrol?: Vec2[]): boolean {
     // п26.4 (ADR-0216; ADR-0213 п. 15): засідник до контакту тримає дозор на місці (гончак — стоїть)
     if (u.ambush) {
       if (enemies.length > 0) u.ambush = false;
-      else if (u.kind !== 'hound' && u.kind !== 'bomber' && watchStep(state, u))
-        return true; // п29.2: підривник — стоїть
+      else if (u.kind !== 'hound' && u.kind !== 'bomber' && u.kind !== 'caster' && watchStep(state, u))
+        return true; // п29.2: підривник — стоїть; п29.3: заклинач — теж
       else continue;
     }
     // п26.4 (ADR-0213 п. 16): постріл по бочці, у хресті якої ≥ 2 видимих бійців і жодного свого
     // п29.2: підривник по бочках не стріляє, трутень — лише раз за хід (аудит PR #611)
-    const mayBarrel = u.kind !== 'hound' && u.kind !== 'bomber' && !(u.kind === 'swarm' && firedThisTurn(state, u));
+    // п29.3: заклинач не стріляє
+    const mayBarrel = u.kind !== 'hound' && u.kind !== 'bomber' && u.kind !== 'caster' && !(u.kind === 'swarm' && firedThisTurn(state, u));
     if (mayBarrel && barrelStep(state, u, enemies)) return true;
     const acted =
-      u.kind === 'bomber'
-        ? bomberStep(state, u, enemies, patrol)
-        : u.kind === 'swarm'
-          ? swarmStep(state, u, enemies, patrol)
-          : u.kind === 'hound'
-            ? houndStep(state, u, enemies, patrol)
-            : u.kind === 'golem'
-              ? golemStep(state, u, enemies, patrol)
-              : u.kind === 'eye'
-                ? eyeStep(state, u, enemies, patrol)
-                : demonStep(state, u, enemies, patrol);
+      u.kind === 'caster'
+        ? casterStep(state, u, enemies, patrol)
+        : u.kind === 'bomber'
+          ? bomberStep(state, u, enemies, patrol)
+          : u.kind === 'swarm'
+            ? swarmStep(state, u, enemies, patrol)
+            : u.kind === 'hound'
+              ? houndStep(state, u, enemies, patrol)
+              : u.kind === 'golem'
+                ? golemStep(state, u, enemies, patrol)
+                : u.kind === 'eye'
+                  ? eyeStep(state, u, enemies, patrol)
+                  : demonStep(state, u, enemies, patrol);
     if (acted) return true;
   }
   return false;
@@ -506,6 +515,88 @@ function bomberStep(state: GameState, u: Unit, enemies: Unit[], patrol?: Vec2[])
     return true;
   }
   return false;
+}
+
+// --- п29.3 (ADR-0237 п. 7; ADR-0235 п. 13, EARS 5): заклинач (привид ходить, як демон — `demonStep`) ---
+
+// Заклинач не стріляє. Свої — живі юніти його сторони, крім нього і якоря. Порядок дій за хід:
+// 1) лікування (раз на хід) свого в CAST_RANGE з найбільшою нестачею HP (рівність — порядок юнітів);
+// 2) бійців видно і «Оберіг» не стоїть — «Оберіг» свому в CAST_RANGE без «Оберегу», найближчому до бійців;
+// 3) один рух за хід (`casterSpot`): позаду своїх, у межах чар від «переднього» свого, поза оглядом бійців.
+// Своїх немає — `casterAlone`. Свої є, а бійців не видно — стоїть.
+function casterStep(state: GameState, u: Unit, enemies: Unit[], patrol?: Vec2[]): boolean {
+  const allies = state.units.filter((a) => a !== u && a.alive && a.side === u.side && !a.anchor);
+  if (allies.length === 0) return casterAlone(state, u, enemies, patrol);
+  const inRange = allies.filter((a) => distance(a.pos, u.pos) <= CAST_RANGE);
+  if (u.ap >= CAST_AP_COST && !mendedThisTurn(state, u.id)) {
+    let best: Unit | null = null;
+    for (const a of inRange) if (a.hp < a.maxHp && (best === null || a.maxHp - a.hp > best.maxHp - best.hp)) best = a;
+    if (best !== null) {
+      castMend(state, u.id, best.id);
+      return true;
+    }
+  }
+  if (u.ap >= CAST_AP_COST && enemies.length > 0 && !wardActive(state, u.id)) {
+    let best: Unit | null = null;
+    for (const a of inRange)
+      if ((a.ward ?? 0) === 0 && (best === null || minDistance(a.pos, enemies) < minDistance(best.pos, enemies))) best = a;
+    if (best !== null) {
+      castWard(state, u.id, best.id);
+      return true;
+    }
+  }
+  if (movedThisTurn(state, u) || enemies.length === 0) return false;
+  const path = casterSpot(state, u, allies, enemies);
+  if (path === null || path.length === 0) return false;
+  moveUnit(state, u.id, path);
+  return true;
+}
+
+// Заклинач лишився сам (рішення власника: відступає, правило ADR-0214): бійців видно — раз за бій відхід поза їхній
+// огляд (`casterSpot`), там чекає не довше AI_WAIT_LIMIT своїх ходів; далі (і коли відходити не було від кого) — іде
+// до видимих бійців чи до зони висадки (patrol) без дозору, щоб бій не стояв без кінця.
+function casterAlone(state: GameState, u: Unit, enemies: Unit[], patrol?: Vec2[]): boolean {
+  if (movedThisTurn(state, u)) return false;
+  if (u.retreat === undefined && enemies.length > 0) {
+    const path = casterSpot(state, u, [], enemies);
+    u.retreat = 'on';
+    if (path !== null && path.length > 0) {
+      moveUnit(state, u.id, path);
+      return true;
+    }
+  }
+  if (u.retreat === 'on' && mayWait(state, u)) return false;
+  u.retreat = 'done';
+  const goal = enemies.length > 0 ? enemies.map((e) => e.pos) : patrol;
+  const step = goal === undefined ? null : bestPathToNeighbors(state, u, goal, u.ap);
+  if (step === null || step.length === 0) return false;
+  moveUnit(state, u.id, step);
+  return true;
+}
+
+// Шлях на клітинку заклинача. Ключ вибору (лексикографічно): у межах CAST_RANGE − 1 від «переднього» свого
+// (найближчого до бійців; своїх немає — не враховується), поза оглядом видимих бійців, ранг укриття, далі від
+// бійців, коротший шлях. Резерв AP — на одну дію чар; зона дозору бійців — в обхід (як відступ).
+function casterSpot(state: GameState, u: Unit, allies: Unit[], enemies: Unit[]): Vec2[] | null {
+  const front = allies.length === 0 ? null : allies.reduce((b, a) => (minDistance(a.pos, enemies) < minDistance(b.pos, enemies) ? a : b));
+  const seen = (p: Vec2): boolean => enemies.some((e) => inView(state, e, p) && hasLineOfSight(state, e.pos, p, e.side, u.pos));
+  const key = (p: Vec2, len: number): number[] => [
+    front === null || distance(p, front.pos) <= CAST_RANGE - 1 ? 1 : 0,
+    seen(p) ? 0 : 1,
+    coverRank(state, u, p, enemies),
+    minDistance(p, enemies),
+    -len,
+  ];
+  let best: Reach | null = null;
+  let bestKey = key(u.pos, 0);
+  for (const r of reachable(state, u.pos, Math.max(0, u.ap - CAST_AP_COST), overwatchZone(state, u, enemies) ?? undefined)) {
+    const k = key(r.pos, r.path.length);
+    if (better(k, bestKey)) {
+      best = r;
+      bestKey = k;
+    }
+  }
+  return best === null ? null : best.path;
 }
 
 // Вісім сусідніх клітинок (Чебишев 1) у порядку pathAdjacent.

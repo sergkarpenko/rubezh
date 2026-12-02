@@ -249,7 +249,8 @@ export function battleSounds(e: GameEvent, look: UnitLookup = () => undefined): 
   if (e.type === 'dash') return ['dash'];
   if (e.type === 'precise_shot') return ['precise']; // далі — звичайна подія shot
   if (e.type === 'stim') return ['stim'];
-  if (e.type === 'shield') return ['shield'];
+  if (e.type === 'shield' || e.type === 'ward' || e.type === 'ward_hit') return ['shield']; // п29.3: «Оберіг» — звук «Щита»
+  if (e.type === 'mend') return ['field-aid']; // п29.3: лікування заклинача
   if (e.type === 'reinforce' || e.type === 'anchor_call') return ['rift'];
   return [];
 }

@@ -90,6 +90,11 @@ export interface Unit {
   ambush?: boolean;
   // п29.2 (ADR-0236 п. 3): підривник уже вибухнув (після смерті — один вибух; поза сейвом, як решта бою)
   blasted?: boolean;
+  // п29.3 (ADR-0237 п. 4): привид уже стріляв у цьому бою — видимий до кінця бою (`hiddenFrom`)
+  revealed?: boolean;
+  // п29.3 (ADR-0237 п. 5): «Оберіг» заклинача на юніті — скільки шкоди ще поглине і хто його поставив
+  ward?: number;
+  wardBy?: string;
 }
 
 // П11.4 (ADR-0058): витратники юніта в цьому бою. «По одній на місцію»:
@@ -147,7 +152,13 @@ export type GameEvent =
   // п26.4 (ADR-0216): постріл по бочці (вибух — подія grenade з barrel); ⚑ підкріплення і поява з розриву
   | { type: 'barrel_shot'; shooterId: string; pos: Vec2; mode: ShotMode; hit: boolean }
   | { type: 'reinforce_warn'; cells: Vec2[] }
-  | { type: 'reinforce'; unitId: string; pos: Vec2 };
+  | { type: 'reinforce'; unitId: string; pos: Vec2 }
+  // п29.3 (ADR-0237 п. 4–5): привид вистрілив із невидимості (перед подією пострілу); заклинач поставив
+  // «Оберіг» / підлікував свого; «Оберіг» поглинув шкоду (перед подією шкоди, left — скільки лишилось)
+  | { type: 'unveil'; unitId: string }
+  | { type: 'ward'; unitId: string; targetId: string; amount: number }
+  | { type: 'ward_hit'; unitId: string; absorbed: number; left: number }
+  | { type: 'mend'; unitId: string; targetId: string; healed: number };
 
 // п23.5 (ADR-0196): правило якоря в бою — кожні `every` ходів ворогів, поки якір живий, поруч
 // з'являється юніт від `make` (не більше `max` за бій); клітинка — `rng` серед вільних сусідніх.
@@ -254,6 +265,12 @@ export const GRENADE_RANGE = 6; // дальність кидка (Чебишев
 export const GRENADE_DAMAGE: [number, number] = [3, 5]; // пошкодження всієї зони вибуху (один кидок RNG)
 // п29.2 (ADR-0236 п. 3, рішення власника «Швидкий, як гончак»): вибух підривника — хрест гранати, шкода гранати
 export const BOMB_AP_COST = 1;
+// п29.3 (ADR-0237 п. 2, рішення власника «Як в ADR»): «Оберіг» поглинає WARD_AMOUNT шкоди, один активний на
+// заклинача; лікування — +MEND_AMOUNT HP раз на хід; обидві дії — у радіусі CAST_RANGE (Чебишев) за CAST_AP_COST.
+export const WARD_AMOUNT = 4;
+export const MEND_AMOUNT = 3;
+export const CAST_RANGE = 6;
+export const CAST_AP_COST = 4;
 
 // п16.3 (ADR-0147 п. 3): дії ролей; числа — кандидати, probe п16.5.
 export const STIM_AP_BONUS = 3; // п22.5: «Стимулятор» — +3 AP цього ходу, сам — 0 AP (кандидат, probe п22.8)
@@ -440,7 +457,7 @@ const sightCache = new WeakMap<GameState, SightCache>();
 function sightOf(state: GameState, side: Side): { blockers: Set<string>; seen: Unit[] } {
   // ключ кешу — живі юніти з позиціями і стіни (у тестах стан міняють напряму)
   let sig = state.map.width + 'x' + state.map.height + '#' + state.map.blocked.size + ':';
-  for (const u of state.units) if (u.alive) sig += u.id + '@' + u.pos.x + ',' + u.pos.y + ';';
+  for (const u of state.units) if (u.alive) sig += u.id + '@' + u.pos.x + ',' + u.pos.y + (u.revealed ? '!' : '') + ';';
   let c = sightCache.get(state);
   if (!c || c.sig !== sig || c.blocked !== state.map.blocked) {
     c = { sig, blocked: state.map.blocked, side: {} };
@@ -448,10 +465,11 @@ function sightOf(state: GameState, side: Side): { blockers: Set<string>; seen: U
   }
   const hit = c.side[side];
   if (hit) return hit;
+  // п29.3 (ADR-0237 п. 4): невидимий привид для сторони не існує — ні серед видимих, ні закривачем огляду
   const at = new Map<string, Unit>();
-  for (const u of state.units) if (u.alive) at.set(key(u.pos), u);
+  for (const u of state.units) if (u.alive && !hiddenFrom(state, u, side)) at.set(key(u.pos), u);
   const own = state.units.filter((u) => u.alive && u.side === side);
-  const foes = state.units.filter((u) => u.alive && u.side !== side);
+  const foes = state.units.filter((u) => u.alive && u.side !== side && !hiddenFrom(state, u, side));
   // п23.5 (ADR-0196): якір огляду не має — він закриває лінії, але сам не бачить
   const viewers = own.filter((u) => !u.anchor);
   const memo = new Map<Unit, Map<string, boolean>>(viewers.map((v) => [v, new Map()]));
@@ -480,6 +498,13 @@ function firstPassSees(state: GameState, v: Unit, c: Vec2, at: Map<string, Unit>
   const r = ck === key(v.pos) || clear(v.pos, c) || clear(c, v.pos);
   memo.set(ck, r);
   return r;
+}
+
+// п29.3 (ADR-0237 п. 4; ADR-0235 п. 12, EARS 4): привид невидимий для сторони side, доки не стріляв у цьому бою
+// (`revealed`) і жоден живий юніт side не стоїть до нього впритул (Чебишев 1). Решта юнітів — не приховані.
+export function hiddenFrom(state: { readonly units: readonly Unit[] }, u: Unit, side: Side): boolean {
+  if (!u.alive || u.kind !== 'shadow' || u.side === side || u.revealed) return false;
+  return !state.units.some((o) => o.alive && o.side === side && distance(o.pos, u.pos) <= 1);
 }
 
 // Закривачі огляду для сторони: свої живі юніти і чужі, яких сторона бачить (п17.4).
@@ -710,6 +735,7 @@ export function setOverwatch(state: GameState, unitId: string): void {
   requireActive(state, u);
   if (u.civilian || u.anchor) throw new Error(u.civilian ? 'Цивільний не стає в дозор' : 'Якір не стає в дозор'); // п23.5
   if (u.kind === 'bomber') throw new Error('Підривник не стає в дозор'); // п29.2 (ADR-0236 п. 3)
+  if (u.kind === 'caster') throw new Error('Заклинач не стає в дозор'); // п29.3 (ADR-0237 п. 2)
   if (u.overwatch) return;
   if (u.ap < OVERWATCH_AP_COST) throw new Error('Недостатньо очок дій для дозору');
   u.ap -= OVERWATCH_AP_COST;
@@ -767,6 +793,7 @@ function fireOnce(
   mult = 1,
   pierce = false
 ): { hit: boolean; damage: number } {
+  unveil(state, shooter); // п29.3 (ADR-0237 п. 4)
   const hit = state.rng() < chance;
   let damage = 0;
   if (hit) {
@@ -775,6 +802,7 @@ function fireOnce(
     damage = Math.floor((dmin + Math.floor(state.rng() * (dmax - dmin + 1))) * mult) + (shooter.dmgBonus ?? 0); // п22.6: «Попіл»
     if (!pierce && target.armor !== undefined && target.armor > 0) damage = Math.max(1, damage - target.armor);
     if (useShield(state, target)) damage = 0; // п22.5: кидки RNG ті самі — щит лише обнуляє шкоду
+    damage = wardAbsorb(state, target, damage); // п29.3: «Оберіг» — після броні й «Щита»
     target.hp -= damage;
     if (target.hp <= 0) {
       target.hp = 0;
@@ -821,6 +849,7 @@ function triggerOverwatch(state: GameState, mover: Unit): void {
     if (!w.alive || !w.overwatch || w.side === mover.side) continue;
     const d = distance(w.pos, mover.pos);
     if (d > w.weapon.range) continue;
+    if (hiddenFrom(state, mover, w.side)) continue; // п29.3 (ADR-0237 п. 4): по невидимому привиду дозор не стріляє
     if (!hasLineOfSight(state, w.pos, mover.pos, w.side)) continue;
     if (!inView(state, w, mover.pos) && !sideSees(state, w.side, mover.pos)) continue; // п26.4: огляд мапи й балкона
     w.overwatch = false; // дозор «розряджається» одним пострілом
@@ -841,6 +870,7 @@ function assertCanFire(state: GameState, s: Unit, t: Unit, mode: ShotMode): void
   if (s.civilian) throw new Error('Цивільний не стріляє'); // п23.5 (ADR-0196): без зброї
   if (s.anchor) throw new Error('Якір не стріляє');
   if (s.kind === 'bomber') throw new Error('Підривник не стріляє — він вибухає'); // п29.2 (ADR-0236 п. 3)
+  if (s.kind === 'caster') throw new Error('Заклинач не стріляє — він чаклує'); // п29.3 (ADR-0237 п. 2)
   if (!t.alive) throw new Error('Ціль уже мертва');
   if (s.side === t.side) throw new Error('Вогонь по своїх заборонений');
   // п17.2 (ADR-0149 п. 10, EARS 5): режим, якого немає у зброї; ціль ближнього бою — лише впритул
@@ -912,6 +942,81 @@ function useShield(state: GameState, t: Unit): boolean {
   items.shield = false;
   state.log.push({ type: 'shield', unitId: t.id });
   return true;
+}
+
+// --- п29.3 (ADR-0237 п. 5; ADR-0235 п. 13, EARS 5): заклинач ---
+
+// «Оберіг» поглинає шкоду влучання (після броні й «Щита»), доки не вичерпається; подія — перед подією шкоди.
+// Без «Оберегу» чи без шкоди — шкода та сама, журнал без змін.
+function wardAbsorb(state: GameState, t: Unit, damage: number): number {
+  if (damage <= 0 || t.ward === undefined || t.ward <= 0) return damage;
+  const absorbed = Math.min(t.ward, damage);
+  t.ward -= absorbed;
+  state.log.push({ type: 'ward_hit', unitId: t.id, absorbed, left: t.ward });
+  if (t.ward === 0) {
+    delete t.ward;
+    delete t.wardBy;
+  }
+  return damage - absorbed;
+}
+
+// Перший постріл привида (по юніту, з дозору чи по бочці) розкриває його до кінця бою; подія — перед пострілом.
+function unveil(state: GameState, s: Unit): void {
+  if (s.kind !== 'shadow' || s.revealed) return;
+  s.revealed = true;
+  state.log.push({ type: 'unveil', unitId: s.id });
+}
+
+// Чи стоїть «Оберіг» цього заклинача на комусь (один активний на заклинача, до розбиття).
+export function wardActive(state: GameState, casterId: string): boolean {
+  return state.units.some((u) => u.alive && u.wardBy === casterId && (u.ward ?? 0) > 0);
+}
+
+// Чи лікував заклинач у цьому півході (з журналу від останньої події `turn`).
+export function mendedThisTurn(state: GameState, casterId: string): boolean {
+  for (let i = state.log.length - 1; i >= 0; i--) {
+    const e = state.log[i];
+    if (e.type === 'turn') return false;
+    if (e.type === 'mend' && e.unitId === casterId) return true;
+  }
+  return false;
+}
+
+// Причина, з якої заклинач не може чаклувати над target (спільні перевірки «Оберегу» й лікування).
+function castCheck(state: GameState, c: Unit, t: Unit): void {
+  requireActive(state, c);
+  if (c.kind !== 'caster') throw new Error('Чаклує лише заклинач');
+  if (c.ap < CAST_AP_COST) throw new Error('Недостатньо очок дій для чар');
+  if (!t.alive) throw new Error('Ціль уже мертва');
+  if (t.side !== c.side || t === c || t.anchor) throw new Error('Чари — лише на іншого свого');
+  if (distance(c.pos, t.pos) > CAST_RANGE) throw new Error('Ціль поза радіусом чар');
+}
+
+// «Оберіг» на іншого свого в радіусі: поглине WARD_AMOUNT шкоди; поки він стоїть, нового заклинач не ставить.
+export function castWard(state: GameState, casterId: string, targetId: string): void {
+  const c = getUnit(state, casterId);
+  const t = getUnit(state, targetId);
+  castCheck(state, c, t);
+  if (wardActive(state, c.id)) throw new Error('«Оберіг» цього заклинача вже стоїть');
+  if ((t.ward ?? 0) > 0) throw new Error('На цілі вже є «Оберіг»');
+  c.ap -= CAST_AP_COST;
+  t.ward = WARD_AMOUNT;
+  t.wardBy = c.id;
+  state.log.push({ type: 'ward', unitId: c.id, targetId: t.id, amount: WARD_AMOUNT });
+}
+
+// Лікування іншого свого в радіусі: +MEND_AMOUNT HP, не вище maxHp; раз на хід.
+export function castMend(state: GameState, casterId: string, targetId: string): { healed: number } {
+  const c = getUnit(state, casterId);
+  const t = getUnit(state, targetId);
+  castCheck(state, c, t);
+  if (mendedThisTurn(state, c.id)) throw new Error('Заклинач уже лікував у цьому ході');
+  if (t.hp >= t.maxHp) throw new Error('Ціль не поранена');
+  const healed = Math.min(MEND_AMOUNT, t.maxHp - t.hp);
+  t.hp += healed;
+  c.ap -= CAST_AP_COST;
+  state.log.push({ type: 'mend', unitId: c.id, targetId: t.id, healed });
+  return { healed };
 }
 
 // п22.5 (ADR-0187): причина, з якої «Стимулятор» недоступний, або undefined (для UI і бота).
@@ -1009,8 +1114,10 @@ function blast(state: GameState, u: Unit, center: Vec2, barrel: boolean, bomb = 
   const hits: { unitId: string; damage: number }[] = [];
   // п22.5: «Щит» поглинає й гранату (свою теж); події щитів — до смертей (серія смертей рендера не рветься, аудит PR #551)
   const shielded = new Set(affected.filter((t) => useShield(state, t)).map((t) => t.id));
+  // п29.3: «Оберіг» — так само до смертей, після «Щита»
+  const takes = new Map(affected.map((t) => [t.id, wardAbsorb(state, t, shielded.has(t.id) ? 0 : damage)]));
   for (const t of affected) {
-    const taken = shielded.has(t.id) ? 0 : damage;
+    const taken = takes.get(t.id) as number;
     t.hp -= taken;
     if (t.hp <= 0) {
       t.hp = 0;
@@ -1106,6 +1213,7 @@ export function shootBarrel(state: GameState, shooterId: string, pos: Vec2, mode
   const s = getUnit(state, shooterId);
   requireActive(state, s);
   if (s.civilian || s.anchor) throw new Error(s.civilian ? 'Цивільний не стріляє' : 'Якір не стріляє');
+  if (s.kind === 'caster') throw new Error('Заклинач не стріляє — він чаклує'); // п29.3 (ADR-0237 п. 2)
   if (!isBarrel(state.map, pos)) throw new Error('Тут немає бочки');
   if (!weaponHasMode(s.weapon, mode)) throw new Error('Зброя «' + s.weapon.name + '» не має режиму ' + MODE_NAMES[mode]);
   if (distance(s.pos, pos) > s.weapon.range) throw new Error('Бочка поза дальністю зброї');
@@ -1113,6 +1221,7 @@ export function shootBarrel(state: GameState, shooterId: string, pos: Vec2, mode
   const profile = s.weapon.modes[mode];
   if (s.ap < profile.apCost) throw new Error('Недостатньо очок дій для пострілу ' + MODE_NAMES[mode]);
   s.ap -= profile.apCost;
+  unveil(state, s); // п29.3: постріл по бочці теж розкриває привида
   const chance = calculateHitChance(s, mode, undefined, undefined, shotBonus(state, s));
   let hit = false;
   for (let i = 0; i < profile.shots && !hit; i++) {

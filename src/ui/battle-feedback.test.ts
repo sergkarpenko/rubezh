@@ -91,3 +91,17 @@ describe('resultCardHtml: картка результату бою', () => {
     expect(resultCardHtml({ turns: 2, killed: 1, aliens: 4, bonus: null, wounded: [], lost: [] })).toContain('<b>немає</b>');
   });
 });
+
+describe('п29.3: підсумок ходу — привид', () => {
+  it('постріл із невидимості — свій рядок; невидимий привид у полі зору не рахується', () => {
+    const shade = makeUnit({ id: 'a4', name: 'Привид Шелест', side: 'alien', pos: { x: 7, y: 1 }, kind: 'shadow' });
+    const hidden = makeUnit({ id: 'a5', name: 'Привид Тихун', side: 'alien', pos: { x: 8, y: 1 }, kind: 'shadow' });
+    shade.revealed = true;
+    const events: GameEvent[] = [{ type: 'unveil', unitId: 'a4' }, shot('a4', 'p1', false)];
+    expect(summarizeAlienTurn(events, [...units, shade, hidden], new Set(['5,1', '7,1', '8,1']))).toEqual([
+      'Пострілів по загону: 1, влучань: 0',
+      '◌ Привид Шелест вистрілив із невидимості',
+      'Демонів у полі зору: 2',
+    ]);
+  });
+});

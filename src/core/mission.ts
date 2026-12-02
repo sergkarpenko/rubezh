@@ -343,7 +343,8 @@ function placeAmbush(state: GameState, aliens: Unit[], landing: Landing, squadCe
     }
   cells.sort((a, b) => distance(a, mid) - distance(b, mid) || a.y - b.y || a.x - b.x);
   const n = Math.min(AMBUSH_MAX, Math.max(1, Math.floor(aliens.length / 2)));
-  const who = aliens.filter((u) => u.kind !== 'hound' && u.kind !== 'bomber').slice(-n); // п29.2: підривник дозору не тримає
+  // п29.2: підривник дозору не тримає (п29.3: заклинач у засідці стоїть без дозору — `aiStep`)
+  const who = aliens.filter((u) => u.kind !== 'hound' && u.kind !== 'bomber').slice(-n);
   who.forEach((u, i) => {
     if (i >= cells.length) return;
     u.pos = { ...cells[i] };
@@ -390,7 +391,10 @@ function reinforceRule(state: GameState, seed: number, region: RegionId, threat:
     make: (k, pos) => {
       const golems = state.units.filter((u) => u.kind === 'golem').length;
       // п29.2 (ADR-0236 п. 7): зграя в хвилю не йде (одне місце — один юніт поруч із розривом)
-      const pool = kindsForThreat(threat).filter((kd) => kd !== 'swarm' && (kd !== 'golem' || golems < GOLEM_LIMIT));
+      // п29.3 (ADR-0237 п. 8): привид і заклинач у хвилю теж не йдуть (по одному на бій — зі складу місії)
+      const pool = kindsForThreat(threat).filter(
+        (kd) => kd !== 'swarm' && kd !== 'shadow' && kd !== 'caster' && (kd !== 'golem' || golems < GOLEM_LIMIT)
+      );
       const kind = pool[int(rng, pool.length)];
       const index = state.units.filter((u) => u.side === 'alien' && (u.kind ?? 'demon') === kind).length;
       const u = makeEnemy(kind, 'a' + (aliens + k + 1), index, pos, seed);

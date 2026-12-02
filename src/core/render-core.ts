@@ -723,7 +723,7 @@ function batchStartHp(events: readonly GameEvent[], units: readonly Unit[], hpBe
   for (const e of events) {
     if (e.type === 'shot' && e.hit) add(e.targetId, e.damage);
     else if (e.type === 'grenade') for (const h of e.hits) add(h.unitId, h.damage);
-    else if (e.type === 'heal' || e.type === 'field_aid') add(e.targetId, -e.healed);
+    else if (e.type === 'heal' || e.type === 'field_aid' || e.type === 'mend') add(e.targetId, -e.healed); // п29.3: лікування заклинача
   }
   const out = new Map<string, number>();
   for (const u of units) {
@@ -932,7 +932,8 @@ export function animsFromEvents(
       i++;
       continue;
     }
-    if (e.type === 'heal') {
+    if (e.type === 'heal' || e.type === 'mend') {
+      // п29.3 (ADR-0237 п. 5): лікування заклинача — так само
       // П14.4: зцілення — зелене «+N» над ціллю (лише видима ціль)
       const t = byId.get(e.targetId);
       const hi = anims.length;
@@ -972,6 +973,8 @@ export const ENEMY_LOOK: Record<EnemyKind, { ring: string }> = {
   eye: { ring: '#2ee6d6' },
   swarm: { ring: '#b8f03c' }, // п29.2 (ADR-0236 п. 5): кислотно-зелене — трутень
   bomber: { ring: '#ff9a1f' }, // п29.2: помаранчеве — підривник
+  shadow: { ring: '#7a6cff' }, // п29.3 (ADR-0237 п. 6): індиго — привид
+  caster: { ring: '#e86bff' }, // п29.3: орхідея — заклинач
 };
 // п29.2 (ADR-0236 п. 5, рішення власника «Чинні кадри»): до аркушів п29.6 новий тип малюється кадрами чинного —
 // трутень — ока, підривник — гончака (ряд атласа, якір дула, портрет); свій — лише колір кільця (ENEMY_LOOK).
@@ -982,7 +985,11 @@ export const LOOK_AS: Readonly<Record<EnemyKind, BaseKind>> = {
   eye: 'eye',
   swarm: 'eye',
   bomber: 'hound',
+  shadow: 'demon', // п29.3 (ADR-0237 п. 6, рішення власника): привид — кадри демона, напівпрозорий (SHADOW_ALPHA)
+  caster: 'eye', // заклинач — кадри ока
 };
+// п29.3: прозорість привида на полі (лише видимого — невидимий не малюється)
+export const SHADOW_ALPHA = 0.6;
 export const HELMET_SHAPES = 3;
 // Геометрія кільця під ногами (src/render.ts і гейт e2e — одне місце правди):
 // еліпс 34 × 12 px, як на аркуші, який схвалив власник (Т.129); центр нижче

@@ -1106,3 +1106,26 @@ describe('Т.72: підказка «Можна евакуюватись» (од�
     expect(hints()).toHaveLength(0);
   });
 });
+
+describe('п29.3: рядки журналу бою — привид і заклинач', () => {
+  const nm = (id: string): string => ({ a1: 'Заклинач Аркан', a2: 'Демон Сажа', a3: 'Привид Шелест' })[id] ?? id;
+  it('unveil, ward, ward_hit, mend', () => {
+    expect(battleEventText(evBattle({ type: 'unveil', unitId: 'a3' }), nm)).toEqual({
+      text: '◌ Привид Шелест стріляє з невидимості',
+      cls: 'lose',
+    });
+    expect(battleEventText(evBattle({ type: 'ward', unitId: 'a1', targetId: 'a2', amount: 4 }), nm)?.text).toBe(
+      '◈ Заклинач Аркан ставить «Оберіг» на Демон Сажа (4)'
+    );
+    expect(battleEventText(evBattle({ type: 'ward_hit', unitId: 'a2', absorbed: 3, left: 1 }), nm)?.text).toBe(
+      '◈ «Оберіг» Демон Сажа поглинув 3, лишилось 1'
+    );
+    expect(battleEventText(evBattle({ type: 'ward_hit', unitId: 'a2', absorbed: 1, left: 0 }), nm)?.text).toBe(
+      '◈ «Оберіг» Демон Сажа поглинув 1 — розбито'
+    );
+    expect(battleEventText(evBattle({ type: 'mend', unitId: 'a1', targetId: 'a2', healed: 3 }), nm)).toEqual({
+      text: '✚ Заклинач Аркан лікує Демон Сажа: +3 HP',
+      cls: '',
+    });
+  });
+});

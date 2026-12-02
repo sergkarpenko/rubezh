@@ -17,6 +17,7 @@
 import {
   ENEMY_LOOK,
   LOOK_AS,
+  SHADOW_ALPHA,
   RING_DY,
   RING_RX,
   RING_RY,
@@ -240,7 +241,16 @@ export const MUZZLE_AIM: Readonly<Partial<Record<keyof typeof MUZZLE_ANCHOR, Rea
 
 // п17.5: ряд атласа за типом ворога (ряд 0 — оперативник); без типу — демон.
 // п29.2 (ADR-0236 п. 5): трутень і підривник — ряди ока й гончака до аркушів п29.6 (LOOK_AS).
-export const ATLAS_ROW: Readonly<Record<EnemyKind, number>> = { demon: 1, hound: 2, golem: 3, eye: 4, swarm: 4, bomber: 2 };
+export const ATLAS_ROW: Readonly<Record<EnemyKind, number>> = {
+  demon: 1,
+  hound: 2,
+  golem: 3,
+  eye: 4,
+  swarm: 4,
+  bomber: 2,
+  shadow: 1,
+  caster: 4,
+}; // п29.3: LOOK_AS
 
 function muzzleKey(side: 'player' | 'alien', kind?: EnemyKind): keyof typeof MUZZLE_ANCHOR {
   const look = kind === undefined ? 'demon' : LOOK_AS[kind]; // п29.2: новий тип — якір чинного (LOOK_AS)
@@ -320,6 +330,7 @@ export interface UnitSpriteView extends UnitSprite {
   // п26.5 (ADR-0217; ADR-0213 п. 19): наміри видимого ворога — око (дозор), стрілка (відступає); обидва — двома
   // значками згори вниз; без поля чи порожньо — значків немає
   intent?: readonly ('watch' | 'retreat')[];
+  ward?: number; // п29.3 (ADR-0237 п. 5): «Оберіг» заклинача — скільки шкоди ще поглине (бульбашка і число)
 }
 
 // Поза за станом юніта — чиста функція, детермінована (без RNG, ADR-0003):
@@ -992,15 +1003,42 @@ export function drawAlienSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteView
   drawAura(ctx, u);
   drawFootRing(ctx, u);
   if (u.figure === 'anchor') drawAnchorSprite(ctx, u);
-  else if (unitAtlasImg !== null)
-    drawAtlasUnit(ctx, u, ATLAS_ROW[u.kind ?? 'demon'], unitAtlasImg); // п17.5: ряд за типом
-  else drawPixelSprite(ctx, (u.frame ?? 0) === 1 ? ALIEN_STEP : ALIEN_STAND, u.cx, u.cy, SPRITE_SCALE);
+  else {
+    if (u.kind === 'shadow') ctx.globalAlpha = SHADOW_ALPHA; // п29.3 (ADR-0237 п. 6): привид — напівпрозорий
+    if (unitAtlasImg !== null)
+      drawAtlasUnit(ctx, u, ATLAS_ROW[u.kind ?? 'demon'], unitAtlasImg); // п17.5: ряд за типом
+    else drawPixelSprite(ctx, (u.frame ?? 0) === 1 ? ALIEN_STEP : ALIEN_STAND, u.cx, u.cy, SPRITE_SCALE);
+    ctx.globalAlpha = 1;
+  }
+  drawWard(ctx, u);
   drawCrown(ctx, u);
   if (u.intent !== undefined && u.intent.length > 0)
     u.intent.forEach((k, i) => drawIntentBadge(ctx, u.cx - OW_OFF, u.cy - OW_OFF + i * INTENT_STEP, k)); // п26.5: замість OW_BOLT
   else if (u.overwatch) drawOverwatchMarker(ctx, u);
   drawHpBadge(ctx, u); // П14.4: смуга HP + число у кутковій зоні (читабельність)
   if (u.selected) drawSelectionBrackets(ctx, u.cx, u.cy);
+}
+
+// п29.3 (ADR-0237 п. 5): «Оберіг» — бульбашка кольору заклинача навколо фігури і число поглинання в куті.
+export const WARD_R = 30;
+export function drawWard(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
+  if (u.ward === undefined || u.ward <= 0) return;
+  const color = ENEMY_LOOK.caster.ring;
+  ctx.globalAlpha = 0.18;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(u.cx, u.cy - 4, WARD_R, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 0.9;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = color;
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('◈' + u.ward, u.cx + WARD_R - 6, u.cy - WARD_R + 4);
 }
 
 // Диспетчер за стороною — єдина точка виклику з renderBattle.

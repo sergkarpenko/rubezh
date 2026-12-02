@@ -36,6 +36,7 @@ import {
   stimBlock,
   useMedkit,
   weaponHasMode,
+  hiddenFrom,
   type ShotMode,
   type Unit,
   type Vec2,
@@ -229,7 +230,8 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     if (!battle.playerTurnActive() || !ui.mission) return;
     if (deps.autoBusy()) return; // П13.3: триває авто-бій — бойовище не клікається
     const st = ui.mission.state;
-    const u = st.units.find((x) => x.alive && x.pos.x === cell.x && x.pos.y === cell.y);
+    // п29.3 (ADR-0237 п. 4): невидимий привид для вводу не існує — клітинка порожня (ADR-0081)
+    const u = st.units.find((x) => x.alive && x.pos.x === cell.x && x.pos.y === cell.y && !hiddenFrom(st, x, 'player'));
 
     // П11.6: у зведеному режимі аптечки клік по СОЮЗНИКУ — ціль лікування
     // (тап-тап), а не вибір солдата; вибір у цьому режимі — лише через Esc.
@@ -585,7 +587,10 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     // П6.14: у зведеному режимі наведення на валідну ціль показує шанс біля
     // клітинки (плашка на канві); прев'ю шляху над ціллю не показуємо.
     if (ui.fireMode !== null) {
-      const t = ui.mission.state.units.find((x) => x.alive && x.side === 'alien' && x.pos.x === cell.x && x.pos.y === cell.y);
+      const st0 = ui.mission.state;
+      const t = st0.units.find(
+        (x) => x.alive && x.side === 'alien' && x.pos.x === cell.x && x.pos.y === cell.y && !hiddenFrom(st0, x, 'player')
+      );
       // п26.5 (аудит PR #585): бочка «Промзони» — теж ціль наведення (мітка шансу)
       const barrel = t === undefined && ui.itemMode !== 'precise' && ui.mission.state.map.barrels?.has(cell.x + ',' + cell.y) === true;
       const valid =

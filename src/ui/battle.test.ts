@@ -1712,3 +1712,28 @@ describe('п26.5: значки, ⚑, темрява й брифінг на ст�
     for (const l of lines) expect(f.deps.journal).toHaveBeenCalledWith(l, '', 'battle');
   });
 });
+
+// п29.3 (ADR-0237 п. 4): невидимий привид — не ціль зведеного режиму; брифінг попереджає про привида в складі
+describe('п29.3: привид у вводі й брифінгу', () => {
+  it('validFireTargets: невидимого привида на видимій клітинці немає серед цілей; розкритий — є', () => {
+    const s = makeUnit({ id: 's', side: 'player', pos: { x: 2, y: 2 } });
+    const sh = makeEnemy('shadow', 'a1', 0, { x: 6, y: 2 });
+    const st = createGame({ units: [s, sh], map: { width: 10, height: 10, blocked: new Set() } });
+    expect(validFireTargets(st, s, new Set(['6,2']))).toEqual([]);
+    sh.revealed = true;
+    expect(validFireTargets(st, s, new Set(['6,2']))).toEqual([sh]);
+  });
+
+  it('briefingLines: привид у складі — рядок «Можливий привид»; без нього — немає', () => {
+    const st = createGame({
+      units: [makeUnit({ id: 's', side: 'player', pos: { x: 0, y: 0 } }), makeEnemy('demon', 'a1', 0, { x: 4, y: 4 })],
+      map: { width: 5, height: 5, blocked: new Set() },
+    });
+    const m = { briefing: { probeId: 'p', kind: 'розвідник', aliens: 1, minute: 0 }, state: st } as unknown as Parameters<
+      typeof briefingLines
+    >[0];
+    expect(briefingLines(m)).toEqual([]);
+    st.units.push(makeEnemy('shadow', 'a2', 0, { x: 3, y: 4 }));
+    expect(briefingLines(m)).toEqual(['◌ Можливий привид — невидимий, доки не вистрілить або боєць не стане впритул']);
+  });
+});

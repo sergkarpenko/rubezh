@@ -17,6 +17,9 @@ import {
   hasLineOfSight,
   hasTerrainLine,
   weaponHasMode,
+  CAST_RANGE,
+  MEND_AMOUNT,
+  WARD_AMOUNT,
   type CoverLevel,
   type GameState,
   type ShotMode,
@@ -62,6 +65,7 @@ export interface EnemyMenuView {
   anchor: { every: number; max: number; called: number } | null;
   // п26.5 (ADR-0217; ADR-0213 п. 19): наміри — рядки стану, як значки на полі (відступ, дозор); порожньо — рядків немає
   intent: ('watch' | 'retreat')[];
+  ward: number; // п29.3 (ADR-0237 п. 5): «Оберіг» заклинача — скільки ще поглине; 0 — немає
   // null — бійця не вибрано: картка лише з інформацією
   // п20.5: cover — укриття цілі від стрільця (undefined — укриття не діє: бій без `cover`, удар впритул)
   shooter: { dist: number; cover: CoverLevel | undefined; shots: EnemyMenuShot[]; grenade: MenuBlock } | null;
@@ -102,6 +106,7 @@ export function enemyMenuView(state: GameState, target: Unit, shooter: Unit | un
       target.anchor === true
         ? []
         : [...(target.retreat === 'on' ? ['retreat' as const] : []), ...(target.overwatch ? ['watch' as const] : [])],
+    ward: target.ward ?? 0,
     shooter: null,
   };
   if (shooter === undefined) return view;
@@ -240,6 +245,17 @@ function weaponLine(v: EnemyMenuView): string {
       v.anchor.max +
       ')</div>'
     );
+  // п29.3 (ADR-0237 п. 2): заклинач не стріляє — замість шкоди його чари
+  if (v.kind === 'caster')
+    return (
+      '<div class="em-line">Не стріляє · «Оберіг» ' +
+      WARD_AMOUNT +
+      ' і лікування +' +
+      MEND_AMOUNT +
+      ' своїм на ' +
+      CAST_RANGE +
+      ' клітинок</div>'
+    );
   return (
     '<div class="em-line" title="«' +
     esc(v.weapon) +
@@ -287,7 +303,8 @@ export function enemyMenuHtml(v: EnemyMenuView): string {
     '"></i></div>' +
     broodLine(v) +
     weaponLine(v) +
-    intentLine(v);
+    intentLine(v) +
+    (v.ward > 0 ? '<div class="em-line em-ward">◈ «Оберіг»: поглине ще ' + v.ward + '</div>' : ''); // п29.3
   // п17.2: рядок єдиного режиму — для зброї на відстані (удар гончака вже «впритул»)
   if (v.only !== null && v.weaponRange > 1) html += '<div class="em-line">Лише ' + SHOT_LABEL[v.only].toLowerCase() + '</div>';
   if (v.armor > 0) html += '<div class="em-line">Броня ' + v.armor + ': −' + v.armor + ' від влучання</div>';

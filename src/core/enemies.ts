@@ -1,6 +1,7 @@
 // src/core/enemies.ts
 // п17.2 (ADR-0149 п. 1–3, 8–12): типи ворогів — демон, гончак, голем, око.
 // п29.2 (ADR-0236; ADR-0235 п. 9–11): «рій» трутнів (місце складу — зграя з трьох) і «підривник».
+// п29.3 (ADR-0237; ADR-0235 п. 12–13): «привид» (невидимий до пострілу) і «заклинач» («Оберіг» і лікування).
 // ADR-0002: чисте ядро без DOM/Canvas. ADR-0003: склад місії — окремий
 // генератор від сіду місії (`ENEMY_MIX_SALT`), бойовий RNG не зсувається.
 //
@@ -21,13 +22,13 @@ import {
   type Weapon,
 } from './combat';
 
-export type EnemyKind = 'demon' | 'hound' | 'golem' | 'eye' | 'swarm' | 'bomber';
+export type EnemyKind = 'demon' | 'hound' | 'golem' | 'eye' | 'swarm' | 'bomber' | 'shadow' | 'caster';
 
 // Порядок — чотири типи Фази 17 за загрозою (ADR-0149 п. 3, ADR-0153 п. 14), далі нові типи Фази 29
 // за загрозою (п29.2, ADR-0236): нові — в кінці, тож індекс чинного типу (сіль імен `enemyNameStart`,
 // ряд портретів) і склад місії на загрозі, нижчій за найменший новий поріг, — як до п29.2.
 // Вибір складу йде цим порядком серед доступних (`kindsForThreat` фільтрує за порогом).
-export const ENEMY_ORDER: readonly EnemyKind[] = ['demon', 'hound', 'golem', 'eye', 'swarm', 'bomber'];
+export const ENEMY_ORDER: readonly EnemyKind[] = ['demon', 'hound', 'golem', 'eye', 'swarm', 'bomber', 'shadow', 'caster'];
 
 // п29.2 (ADR-0236 п. 6): чотири типи Фази 17 — трофеї (сховище, ціни, сейв) і «по одному кожного» Брами
 // й «Серця» (`gateMix`, ADR-0235 п. 9); трофеї нових типів — кандидат п29.8–п29.9.
@@ -95,6 +96,26 @@ export const BOMBER_CHARGE: Weapon = {
   only: ['snap'],
 };
 
+// п29.3 (ADR-0237 п. 1, рішення власника «Пізня снайперка»): гвинтівка привида — 3–6 на 10 клітинок,
+// швидкий і прицільний постріл (профілі різака демона); точність юніта 0,6.
+export const SHADOW_RIFLE: Weapon = {
+  name: 'Тихий ствол',
+  damage: [3, 6],
+  range: 10,
+  modes: { auto: { ...ALIEN_CUTTER.modes.snap }, snap: { ...ALIEN_CUTTER.modes.snap }, aimed: { ...ALIEN_CUTTER.modes.aimed } },
+  only: ['snap', 'aimed'],
+};
+
+// п29.3 (ADR-0237 п. 2, рішення власника «Як в ADR»): заклинач не стріляє — «Оберіг» і лікування
+// (`castWard`, `castMend` у combat.ts); зброя — для меню на ворогові (шкоди немає, дальність чар).
+export const CASTER_FOCUS: Weapon = {
+  name: 'Чари',
+  damage: [0, 0],
+  range: 6,
+  modes: sameModes({ apCost: 4, accuracyMod: 1, shots: 1 }),
+  only: ['snap'],
+};
+
 export interface EnemyKindDef {
   name: string; // назва типу — перше слово імені «<назва> <ім'я>» (ENEMY_NAMES)
   hp: number;
@@ -115,12 +136,17 @@ export const ENEMY_KINDS: Record<EnemyKind, EnemyKindDef> = {
   // п29.2 (ADR-0236 п. 2–3): HP і AP — одного трутня (у зграї їх SWARM_SIZE); точність підривника — не стріляє
   swarm: { name: 'Трутень', hp: 3, ap: 12, accuracy: [0.55], weapon: SWARM_STING, armor: 0, fromThreat: 12 },
   bomber: { name: 'Підривник', hp: 6, ap: 14, accuracy: [0.5], weapon: BOMBER_CHARGE, armor: 0, fromThreat: 22 },
+  // п29.3 (ADR-0237 п. 1–2): точність заклинача — не стріляє
+  shadow: { name: 'Привид', hp: 7, ap: 12, accuracy: [0.6], weapon: SHADOW_RIFLE, armor: 0, fromThreat: 30 },
+  caster: { name: 'Заклинач', hp: 8, ap: 10, accuracy: [0.5], weapon: CASTER_FOCUS, armor: 0, fromThreat: 34 },
 };
 
 export const GOLEM_LIMIT = 1; // голем — не більше одного на місію (ADR-0149 п. 8)
 // п29.2 (ADR-0236 п. 2): зграя трутнів — одне місце складу, SWARM_SIZE юнітів поруч; одна зграя на бій
 export const SWARM_SIZE = 3;
 export const SWARM_LIMIT = 1;
+// п29.3 (ADR-0237 п. 1–2): привид і заклинач — по одному на бій
+export const SOLO_KINDS: readonly EnemyKind[] = ['shadow', 'caster'];
 // Сіль окремого генератора складу: `mulberry32(seed ^ ENEMY_MIX_SALT)` (ADR-0149 п. 12).
 export const ENEMY_MIX_SALT = 0x9e3779b9;
 
@@ -155,13 +181,15 @@ export function enemyMix(avail: readonly EnemyKind[], n: number, seed: number): 
   return kinds;
 }
 
-// Доступні типи без тих, що вичерпали ліміт на бій: голем — golemLimit (місія 1, Брама 2), зграя — SWARM_LIMIT.
-// Без голема й зграї в складі — сам avail (той самий масив: для чотирьох типів Фази 17 витягання — як до п29.2).
+// Доступні типи без тих, що вичерпали ліміт на бій: голем — golemLimit (місія 1, Брама 2), зграя — SWARM_LIMIT,
+// п29.3: привид і заклинач — по одному (SOLO_KINDS). Без них у складі — сам avail (той самий масив: для чотирьох
+// типів Фази 17 витягання — як до п29.2).
 export function limitPool(avail: readonly EnemyKind[], kinds: readonly EnemyKind[], golemLimit: number): readonly EnemyKind[] {
   const golems = kinds.filter((k) => k === 'golem').length;
   const swarms = kinds.filter((k) => k === 'swarm').length;
-  if (golems < golemLimit && swarms < SWARM_LIMIT) return avail;
-  return avail.filter((k) => !(k === 'golem' && golems >= golemLimit) && !(k === 'swarm' && swarms >= SWARM_LIMIT));
+  const solo = (k: EnemyKind): boolean => SOLO_KINDS.includes(k) && kinds.includes(k);
+  if (golems < golemLimit && swarms < SWARM_LIMIT && !kinds.some(solo)) return avail;
+  return avail.filter((k) => !(k === 'golem' && golems >= golemLimit) && !(k === 'swarm' && swarms >= SWARM_LIMIT) && !solo(k));
 }
 
 // п21.5 (ADR-0179, рішення власника «А. Як запропоновано»): пул імен на тип — коротко,
@@ -176,6 +204,9 @@ export const ENEMY_NAMES: Readonly<Record<EnemyKind, readonly string[]>> = {
   // п29.2 (ADR-0236 п. 4, рішення власника «Трутень і Підривник»)
   swarm: ['Дзиж', 'Зум', 'Бзик', 'Жуж', 'Гуд', 'Дзінь', 'Шурх', 'Віз'],
   bomber: ['Ґніт', 'Запал', 'Гуркіт', 'Тріск', 'Шквар', 'Димок', 'Жарок', 'Гуп'],
+  // п29.3 (ADR-0237 п. 3, рішення власника «Привид і «Оберіг»»)
+  shadow: ['Шелест', 'Тьмак', 'Шепіт', 'Тихун', 'Сутінь', 'Мряк', 'Подих', 'Відгомін'],
+  caster: ['Аркан', 'Шепотун', 'Гекс', 'Рунник', 'Ворожбит', 'Знак', 'Обряд', 'Заговір'],
 };
 
 // Зсув пулу за сідом місії і типом — ціла арифметика без RNG (ADR-0179 п. 2): бойовий RNG
@@ -228,7 +259,7 @@ export function makeEnemies(
   map?: GameMap,
   avoid: readonly Vec2[] = []
 ): Unit[] {
-  const seen: Record<EnemyKind, number> = { demon: 0, hound: 0, golem: 0, eye: 0, swarm: 0, bomber: 0 };
+  const seen: Record<EnemyKind, number> = { demon: 0, hound: 0, golem: 0, eye: 0, swarm: 0, bomber: 0, shadow: 0, caster: 0 };
   const out: Unit[] = [];
   const add = (k: EnemyKind, pos: Vec2): void => {
     out.push(makeEnemy(k, 'a' + (out.length + 1), seen[k]++, pos, seed));

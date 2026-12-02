@@ -11,6 +11,7 @@ import { WEAPONS, WEAPON_IDS } from './core/weapons';
 import { ENEMY_ORDER, makeEnemy } from './core/enemies';
 import {
   createGame,
+  hiddenFrom,
   DASH_AP_BONUS,
   STIM_AP_BONUS,
   endTurn,
@@ -240,7 +241,8 @@ function broken(s: GameState, ids: string): string[] {
       pierce = { shooterId: e.shooterId, targetId: e.targetId };
       continue;
     }
-    if (e.type !== 'shot' && e.type !== 'death' && e.type !== 'shield') pierce = null;
+    // п29.3: «Оберіг» (ward_hit) і розкриття привида (unveil) — теж між зарядом і пострілом
+    if (e.type !== 'shot' && e.type !== 'death' && e.type !== 'shield' && e.type !== 'ward_hit' && e.type !== 'unveil') pierce = null;
     if (e.type !== 'shot') continue;
     const sh = byId.get(e.shooterId)!;
     const tg = byId.get(e.targetId)!;
@@ -254,9 +256,17 @@ function broken(s: GameState, ids: string): string[] {
     // п22.5: між ними — і «Щит» цілі (тоді шкода 0)
     let j = i - 1;
     let shielded = false;
-    while (s.log[j]?.type === 'death' || s.log[j]?.type === 'charge' || s.log[j]?.type === 'shield') {
+    let warded = 0; // п29.3 (ADR-0237 п. 5): «Оберіг» поглинув частину шкоди
+    while (
+      s.log[j]?.type === 'death' ||
+      s.log[j]?.type === 'charge' ||
+      s.log[j]?.type === 'shield' ||
+      s.log[j]?.type === 'ward_hit' ||
+      s.log[j]?.type === 'unveil'
+    ) {
       const x = s.log[j];
       if (x.type === 'shield' && x.unitId === tg.id) shielded = true;
+      if (x.type === 'ward_hit' && x.unitId === tg.id) warded += x.absorbed;
       j--;
     }
     const prev = s.log[j];
@@ -268,7 +278,8 @@ function broken(s: GameState, ids: string): string[] {
     const armor = pierced ? 0 : (tg.armor ?? 0);
     const lo = Math.max(1, Math.floor(sh.weapon.damage[0] * m) - armor);
     const hi = Math.max(1, Math.floor(sh.weapon.damage[1] * m) - armor);
-    if (e.damage < lo || e.damage > hi) bad.push(tg.id + ': шкода ' + e.damage + ' поза ' + lo + '–' + hi + ' (броня ' + armor + ')');
+    if (e.damage + warded < lo || e.damage + warded > hi)
+      bad.push(tg.id + ': шкода ' + e.damage + ' поза ' + lo + '–' + hi + ' (броня ' + armor + ')');
   }
   return bad;
 }
@@ -359,7 +370,8 @@ describe('property: бій на випадковому бойовищі', () => 
         const start = s.units[0].pos;
         const goal = { x: goalCell % arena.w, y: Math.floor(goalCell / arena.w) % arena.h };
         const seen = computeVisibleCells(s, start, s.units[0].side);
-        const known = (u: Unit): boolean => seen.has(key(u.pos));
+        // п29.3 (ADR-0237 п. 4): невидимий привид іншої сторони планувальнику не відомий
+        const known = (u: Unit): boolean => seen.has(key(u.pos)) && !hiddenFrom(s, u, s.units[0].side);
         const path = findPath(s, start, goal, 2000, seen);
         expect(path?.length ?? null).toBe(bfs(s, start, goal, known));
         let prev = start;

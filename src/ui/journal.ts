@@ -303,6 +303,16 @@ export function battleEventText(
   // п22.5 (ADR-0187): витратники казана; «Щит» — мітка перед рядком влучання з шкодою 0
   if (e.type === 'stim') return { text: '» ' + name(e.unitId) + ': «Стимулятор» +' + e.bonus + ' AP', cls: '' };
   if (e.type === 'shield') return { text: '◈ ' + name(e.unitId) + ': «Щит» поглинув влучання', cls: 'win' };
+  // п29.3 (ADR-0237 п. 4–5): привид розкрився пострілом; «Оберіг» і лікування заклинача
+  if (e.type === 'unveil') return { text: '◌ ' + name(e.unitId) + ' стріляє з невидимості', cls: 'lose' };
+  if (e.type === 'ward')
+    return { text: '◈ ' + name(e.unitId) + ' ставить «Оберіг» на ' + name(e.targetId) + ' (' + e.amount + ')', cls: '' };
+  if (e.type === 'ward_hit')
+    return {
+      text: '◈ «Оберіг» ' + name(e.unitId) + ' поглинув ' + e.absorbed + (e.left > 0 ? ', лишилось ' + e.left : ' — розбито'),
+      cls: '',
+    };
+  if (e.type === 'mend') return { text: '✚ ' + name(e.unitId) + ' лікує ' + name(e.targetId) + ': +' + e.healed + ' HP', cls: '' };
   if (e.type === 'charge')
     return { text: '⚡ ' + name(e.shooterId) + ': «Пробивний заряд» — броню пробито (' + name(e.targetId) + ')', cls: '' };
   if (e.type === 'field_aid') {

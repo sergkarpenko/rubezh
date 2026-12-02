@@ -130,8 +130,8 @@ describe('п17.2: довідник типів (ADR-0149 п. 2)', () => {
 });
 
 describe('п18.3: склад місії за загрозою (ADR-0153 п. 14, ADR-0149 п. 8, 12; EARS 5)', () => {
-  it('доступні типи: загроза < 8 — демон, з 8 — гончак, з 17 — голем, з 27 — око (п29.2: з 12 — рій, з 22 — підривник)', () => {
-    expect(ENEMY_ORDER.map((k) => ENEMY_KINDS[k].fromThreat)).toEqual([0, 8, 17, 27, 12, 22]);
+  it('доступні типи: загроза < 8 — демон, з 8 — гончак, з 17 — голем, з 27 — око (п29.2: з 12 — рій, з 22 — підривник; п29.3: з 30 — привид, з 34 — заклинач)', () => {
+    expect(ENEMY_ORDER.map((k) => ENEMY_KINDS[k].fromThreat)).toEqual([0, 8, 17, 27, 12, 22, 30, 34]);
     expect(kindsForThreat(0)).toEqual(['demon']);
     expect(kindsForThreat(7)).toEqual(['demon']);
     expect(kindsForThreat(8)).toEqual(['demon', 'hound']);
@@ -142,7 +142,11 @@ describe('п18.3: склад місії за загрозою (ADR-0153 п. 14, 
     expect(kindsForThreat(21)).toEqual(['demon', 'hound', 'golem', 'swarm']);
     expect(kindsForThreat(22)).toEqual(['demon', 'hound', 'golem', 'swarm', 'bomber']);
     expect(kindsForThreat(26)).toEqual(['demon', 'hound', 'golem', 'swarm', 'bomber']);
-    expect(kindsForThreat(27)).toEqual([...ENEMY_ORDER]);
+    expect(kindsForThreat(27)).toEqual(['demon', 'hound', 'golem', 'eye', 'swarm', 'bomber']);
+    expect(kindsForThreat(29)).toEqual(['demon', 'hound', 'golem', 'eye', 'swarm', 'bomber']);
+    expect(kindsForThreat(30)).toEqual(['demon', 'hound', 'golem', 'eye', 'swarm', 'bomber', 'shadow']);
+    expect(kindsForThreat(33)).toEqual(['demon', 'hound', 'golem', 'eye', 'swarm', 'bomber', 'shadow']);
+    expect(kindsForThreat(34)).toEqual([...ENEMY_ORDER]);
     expect(kindsForThreat(100)).toEqual([...ENEMY_ORDER]);
   });
 
@@ -220,10 +224,11 @@ describe('п18.3: createMission за загрозою (EARS 5)', () => {
   it('на загрозі 8+ трапляються нові типи; ім’я — «<назва> <ім’я з пулу>» (п21.5)', () => {
     const names = new Set<string>();
     for (let d = 1; d <= 25; d++) {
-      for (const u of createMission(geoOnDay(d), 'u1', { threat: 30 }).state.units) if (u.side === 'alien') names.add(u.name);
+      for (const u of createMission(geoOnDay(d), 'u1', { threat: 34 }).state.units) if (u.side === 'alien') names.add(u.name);
     }
     const kinds = new Set([...names].map((n) => n.split(' ')[0]));
-    expect([...kinds].sort()).toEqual(['Голем', 'Гончак', 'Демон', 'Око', 'Підривник', 'Трутень']); // п29.2: трутень, підривник
+    // п29.2: трутень, підривник; п29.3: привид, заклинач
+    expect([...kinds].sort()).toEqual(['Голем', 'Гончак', 'Демон', 'Заклинач', 'Око', 'Привид', 'Підривник', 'Трутень']);
     for (const n of names) {
       const [type, name, round] = n.split(' ');
       const kind = ENEMY_ORDER.find((k) => ENEMY_KINDS[k].name === type)!;
@@ -242,6 +247,8 @@ describe('п21.5: імена ворогів з пулу (ADR-0179)', () => {
       eye: ['Зір', 'Відблиск', 'Спалах', 'Мерех', 'Блиск', 'Жар', 'Сяйв', 'Полиск'],
       swarm: ['Дзиж', 'Зум', 'Бзик', 'Жуж', 'Гуд', 'Дзінь', 'Шурх', 'Віз'], // п29.2: рішення власника «Трутень і Підривник»
       bomber: ['Ґніт', 'Запал', 'Гуркіт', 'Тріск', 'Шквар', 'Димок', 'Жарок', 'Гуп'],
+      shadow: ['Шелест', 'Тьмак', 'Шепіт', 'Тихун', 'Сутінь', 'Мряк', 'Подих', 'Відгомін'], // п29.3: «Привид і «Оберіг»»
+      caster: ['Аркан', 'Шепотун', 'Гекс', 'Рунник', 'Ворожбит', 'Знак', 'Обряд', 'Заговір'],
     });
     const all = Object.values(ENEMY_NAMES).flat();
     expect(new Set(all).size).toBe(all.length);

@@ -1,7 +1,7 @@
 // Т.33 (огляд Т.30, знахідки 12 і 11): підсумок ходу демонів Розриву і картка результату бою — чисті функції
 // шару відображення (ADR-0037). Туман (ADR-0006): у підсумку лише те, що гравець бачить сам.
 
-import type { GameEvent, Unit } from '../core/combat';
+import { hiddenFrom, type GameEvent, type Unit } from '../core/combat';
 import { byGender } from './text';
 
 export const TURN_PLATE_MIN_MS = 1000; // плашка ходу демонів: поки грають анімації, і не менше цього часу
@@ -17,12 +17,19 @@ export function summarizeAlienTurn(events: readonly GameEvent[], units: readonly
   let hits = 0;
   const damage = new Map<string, number>(); // втрати HP оперативників, у порядку влучань
   const dead: Unit[] = [];
+  const unveiled: string[] = []; // п29.3: привиди, що вистрілили з невидимості
   let blasts = 0; // п29.2 (ADR-0236 п. 8; аудит PR #611): вибухи підривників — шкода загону без пострілу
   const watch: string[] = [];
   for (const e of events) {
     if (e.type === 'death') {
       const u = byId.get(e.unitId);
       if (u?.side === 'player') dead.push(u);
+    }
+    if (e.type === 'unveil') {
+      // п29.3 (ADR-0237 п. 4, рішення власника): постріл із невидимості — свій рядок підсумку
+      const u = byId.get(e.unitId);
+      if (u !== undefined) unveiled.push(u.name);
+      continue;
     }
     if (e.type === 'grenade' && e.bomb === true) {
       blasts++;
@@ -49,13 +56,17 @@ export function summarizeAlienTurn(events: readonly GameEvent[], units: readonly
   const lines: string[] = [];
   if (shots > 0 || blasts === 0) lines.push(shots === 0 ? 'Демони не атакували.' : 'Пострілів по загону: ' + shots + ', влучань: ' + hits);
   if (blasts > 0) lines.push('Вибухів підривників: ' + blasts);
+  for (const n of unveiled) lines.push('◌ ' + n + ' вистрілив із невидимості');
   for (const [id, hp] of damage) {
     const u = byId.get(id) as Unit;
     if (u.alive) lines.push(u.name + ': −' + hp + ' HP');
   }
   for (const u of dead) lines.push('✝ ' + u.name + ' ' + byGender(u.name, 'загинув', 'загинула'));
   lines.push(...watch);
-  const seen = units.filter((u) => u.side === 'alien' && u.alive && visible.has(u.pos.x + ',' + u.pos.y)).length;
+  // п29.3 (ADR-0237 п. 4): невидимий привид у рахунок не йде
+  const seen = units.filter(
+    (u) => u.side === 'alien' && u.alive && visible.has(u.pos.x + ',' + u.pos.y) && !hiddenFrom({ units }, u, 'player')
+  ).length;
   lines.push('Демонів у полі зору: ' + seen);
   return lines;
 }

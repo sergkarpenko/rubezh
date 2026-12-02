@@ -8,6 +8,7 @@
 import {
   MOVE_AP_PER_CELL,
   hasLineOfSight,
+  hiddenFrom,
   inViewRange,
   viewRange,
   seenEnemies,
@@ -40,10 +41,19 @@ function key(pos: Vec2): string {
  * юніт поза ними шляху не перекриває — планувальник про нього не знає, і шлях
  * не видає його позицію. Без seen — усі юніти відомі (ШІ, боти).
  */
+// Чи займає клітинку юніт, відомий тому, хто планує з клітинки start (ADR-0081): без seen — будь-який; з seen
+// (туман сторони юніта на start, без юніта — гравця) — лише на видимій клітинці і не невидимий для неї привид
+// (п29.3, ADR-0237 п. 4).
+function knownUnitAt(state: GameState, start: Vec2, p: Vec2, seen?: ReadonlySet<string>): boolean {
+  const u = unitAt(state, p);
+  if (u === undefined) return false;
+  return seen === undefined || (seen.has(p.x + ',' + p.y) && !hiddenFrom(state, u, unitAt(state, start)?.side ?? 'player'));
+}
+
 export function findPath(state: GameState, start: Vec2, goal: Vec2, maxNodes = 2000, seen?: ReadonlySet<string>): Vec2[] | null {
   const k = (p: Vec2) => p.x + ',' + p.y;
   if (k(start) === k(goal)) return []; // спершу старт = ціль, потім перевірка зайнятості
-  const occupied = (p: Vec2): boolean => unitAt(state, p) !== undefined && (seen === undefined || seen.has(k(p)));
+  const occupied = (p: Vec2): boolean => knownUnitAt(state, start, p, seen);
   const passable = (p: Vec2): boolean => isInside(state.map, p) && !isImpassable(state.map, p) && !occupied(p);
   if (!passable(goal)) return null;
 
@@ -123,7 +133,7 @@ export function reachableCells(state: GameState, start: Vec2, ap: number, seen?:
         const nk = key(n);
         if (nk === startKey || out.has(nk)) continue;
         if (!isInside(state.map, n) || isImpassable(state.map, n)) continue;
-        if (unitAt(state, n) !== undefined && (seen === undefined || seen.has(nk))) continue;
+        if (knownUnitAt(state, start, n, seen)) continue;
         out.add(nk);
         next.push(n);
       }
