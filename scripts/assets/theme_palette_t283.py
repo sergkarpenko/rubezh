@@ -12,7 +12,7 @@ OKLCH < 0,5) не світліші за чинні, світлі тла й те�
   python3 scripts/assets/theme_palette_t283.py               # переписати блоки тем в index.html
   python3 scripts/assets/theme_palette_t283.py frame         # ще й assets/panel-frame-{dawn,brass}.webp
   python3 scripts/assets/theme_palette_t283.py check         # код 1, якщо блоки тем не збігаються з генератором
-  python3 scripts/assets/theme_palette_t283.py verify <rev>  # чинна тема (змінні :root) проти index.html ревізії
+  python3 scripts/assets/theme_palette_t283.py verify <rev>  # чинна тема (змінні :root) проти index.html ревізії до п28.4; код 1 — різниця, 2 — без <rev>
 """
 
 import math
@@ -180,8 +180,12 @@ def verify(rev):
 def main():
     html = open(INDEX, encoding='utf-8').read()
     if sys.argv[1:2] == ['verify']:
-        verify(sys.argv[2] if len(sys.argv) > 2 else 'origin/main')
-        return
+        # Т.287 (271 (а)): розбіжність — код виходу 1, як у `check` (до Т.287 — завжди 0). Ревізія — явно і до п28.4
+        # (e59421e): `main` після п28.4 сам має змінні тем, і звірка з ним — шум (аудит PR #609, С1)
+        if len(sys.argv) < 3:
+            print('використання: verify <rev> — ревізія до п28.4, напр. e59421e', file=sys.stderr)
+            sys.exit(2)
+        sys.exit(1 if verify(sys.argv[2]) else 0)
     new = blocks(tokens(html))
     if sys.argv[1:2] == ['check']:
         same = BEGIN in html and html[html.index(BEGIN) : html.index(END) + len(END)] == new
