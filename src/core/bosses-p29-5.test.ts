@@ -306,7 +306,7 @@ describe('п29.5 (EARS 10): «Вартовий Серця», вузли щита
     const m = createHeartMission(p, { squad: squad3() });
     const w = unit(m.state, WARDEN_ID);
     expect([w.kind, w.name, w.hp, w.armor, w.weapon, w.pos]).toEqual(['warden', 'Вартовий Серця', 40, 2, WARDEN_BEAM, WARDEN_CELL]);
-    // п29.7 (ADR-0241, «Слабший, супровід 5»): промінь 3–5 раз за хід, супровід — п'ять (+ надбавка)
+    // п29.7 (ADR-0241, «Слабший, супровід 5», «Стоїть біля Серця»): промінь 3–5 — увесь хід, супровід — п'ять (+ надбавка)
     expect([WARDEN_BEAM.damage, WARDEN_BEAM.modes.aimed.apCost, w.ap, HEART_ENEMIES]).toEqual([[3, 5], 10, 10, 5]);
     expect(w.champion).toBeUndefined();
     const nodes = m.state.units.filter((u) => u.node);
@@ -353,7 +353,8 @@ describe('п29.5 (EARS 10): «Вартовий Серця», вузли щита
     const hit = events(s, 'shot').map((e) => e.targetId);
     expect(hit).toEqual(['s1', 's2', 's3']);
     expect(unit(s, 's4').hp).toBe(30);
-    for (const id of ['s1', 's2', 's3']) expect(unit(s, id).hp).toBeLessThanOrEqual(27); // п29.7: промінь 3–5
+    for (const id of ['s1', 's2', 's3']) expect(unit(s, id).hp).toBeGreaterThanOrEqual(25); // п29.7: промінь 3–5
+    for (const id of ['s1', 's2', 's3']) expect(unit(s, id).hp).toBeLessThanOrEqual(27);
   });
 
   it('друга стадія: поки живий вузол — шкоди немає (boss_shield), і від гранати; вузли знищено — шкода є', () => {
@@ -432,6 +433,21 @@ describe('п29.5 (EARS 10): «Вартовий Серця», вузли щита
     const shots = events(s, 'shot');
     expect(shots.length).toBeGreaterThan(0);
     expect(shots.every((e) => e.targetId === 'node1')).toBe(true);
+  });
+
+  it('ШІ (п29.7, «Стоїть біля Серця»): промінь — увесь хід; бійця видно поза дальністю — Вартовий не підходить, стоїть у дозорі', () => {
+    const w = makeEnemy('warden', 'warden', 0, at(10, 10));
+    const s = createGame({ map: openMap(), units: [op('s1', at(10, 14), 40), w], rng: alwaysMiss, startingSide: 'alien' });
+    while (aiStep(s));
+    expect(events(s, 'shot').filter((e) => e.shooterId === 'warden')).toHaveLength(1);
+    expect(w.ap).toBe(0);
+    // бійця бачить демон, а Вартовий — за 17 клітинок: не йде до нього (на `main` — 5 кроків і дозор, аудит PR #616)
+    const far = makeEnemy('warden', 'warden', 0, at(1, 1));
+    const spot = makeEnemy('demon', 'a1', 0, at(17, 15));
+    const g = createGame({ map: openMap(), units: [op('s1', at(18, 18), 40), far, spot], rng: alwaysMiss, startingSide: 'alien' });
+    while (aiStep(g));
+    expect(far.pos).toEqual(at(1, 1));
+    expect(events(g, 'move').some((e) => e.unitId === 'warden')).toBe(false);
   });
 
   it('ШІ: Вартовий не відступає пораненим (бос), стріляє променем', () => {

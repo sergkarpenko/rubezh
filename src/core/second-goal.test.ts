@@ -247,6 +247,11 @@ describe('п27.4: сейв v8 з другою метою', () => {
     expect(() => deserializeParty(bad((c) => (c.status = 'перемога')))).toThrow('друга мета');
     expect(() => deserializeParty(bad((c) => (c.second = { sealed: [], victoryDay: 3, score: null })))).toThrow('друга мета');
     expect(() => deserializeParty(bad((c) => (c.second = null)))).toThrow('друга мета');
+    // Т.294 (аудит PR #616): сейв v8 до виправлення completeSeal — повтор закритої печаті; вантажиться без нього
+    const stale = deserializeParty(
+      bad((c) => (c.second = { sealed: ['west'], sealReadyAt: { west: 9, north: 7 }, victoryDay: null, score: null }))
+    );
+    expect(stale.campaign.second).toEqual({ sealed: ['west'], sealReadyAt: { north: 7 }, victoryDay: null, score: null });
   });
 
   it('validSecond і copySecond: зайві ключі не переживають копії', () => {
