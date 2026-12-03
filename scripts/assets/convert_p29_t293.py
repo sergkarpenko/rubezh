@@ -13,7 +13,8 @@
                                стовпець 0 (одне обличчя, ENEMY_NAMES боса — одне ім'я);
   assets/mission-objects.png — 384 × 96, клітинки 96 × 96: OBJECTS (MISSION_OBJECT_COL у src/render.ts);
   scripts/assets/p29-t293-report.json — масштаби, рамки, якорі дула (MUZZLE_ANCHOR, MUZZLE_AIM).
-Тип без сирця лишає свої клітинки порожніми — код малює його кадрами чинного типу (LOOK_AS), як до п29.6.
+Тип без сирця лишає свої клітинки порожніми — тоді в LOOK_AS (src/core/render-core.ts) його треба спрямувати на чинний
+tип, інакше на полі він невидимий.
 Пози — build_row з convert_units_t194.py (дзеркало в натив ворога — ліворуч, перевірка кроку); кадр вогню
 обрізано по ширині (FIRE_REACH × ширина «стій» від заднього краю): промінь Вартового на аркуші тягнеться
 до краю зображення. Постріл угору / униз — build з convert_aim_t224.py. Бюсти — crop_bust з
@@ -78,6 +79,8 @@ aim.matte = matte_clean  # кадри «угору» / «униз» — без �
 # жало трутня, хвіст матки, промінь Вартового — під корпусом / над ним, не попереду «стій»: перевірку «дуло попереду» не робимо
 # і «вище / нижче плечей» — лише «угору» вище за «униз» і зелений відблиск
 NO_FRONT = {'swarm', 'queen', 'warden'}  # промінь Вартового з кристала в грудях — угору майже над ним
+# дуло — кінчик жовтої іскри жала (yellow_tip); у кадрі вогню — напрям удару: трутень жалить уперед-униз, матка — над головою
+YELLOW_TIP = {'swarm': 'down', 'queen': 'up'}
 
 
 def trim_fire(figs):
@@ -105,7 +108,40 @@ def build_pose(kind):
         frames, info = u194.build_row(path, kind)
     finally:
         u194.split_figures = orig
+    if info['centred']:
+        # аудит PR #615: у режимі centred кадр вогню ставиться за центром мас, а промінь Вартового його зсуває —
+        # вирівнюємо кадр вогню за заднім (правим, натив — ліворуч) краєм корпусу «стій»
+        def right(fr):
+            return int(np.where((fr[..., 3] > 128).any(axis=0))[0].max())
+
+        dx = right(frames[0]) - right(frames[3])
+        if dx != 0:
+            moved = np.zeros_like(frames[3])  # зсув без загортання: що виходить за край кадру — відкидається
+            if dx > 0:
+                moved[:, dx:] = frames[3][:, :-dx]
+            else:
+                moved[:, :dx] = frames[3][:, -dx:]
+            frames[3] = moved
+            info['fireShift'] = dx
+            fire = moved[..., 3] > 128  # дуло — як у build_row (край кадру вогню), уже після зсуву
+            edge = int(np.where(fire.any(axis=0))[0].min())
+            ys = np.where(fire[:, edge : edge + 4].any(axis=1))[0]
+            info['muzzle'] = {'x': edge + 2, 'y': int(round(ys.mean()))}
+    if kind in YELLOW_TIP:
+        info['muzzle'] = yellow_tip(frames[3], YELLOW_TIP[kind])
     return frames, info
+
+
+def yellow_tip(fr, aim_dir):
+    # аудит PR #615: жало трутня й матки — жовта іскра; дуло — її крайня точка в напрямку удару (натив — ліворуч),
+    # а не край фігури (у матки це передня лапа)
+    r, g, b, a = (fr[..., i].astype(int) for i in range(4))
+    ys, xs = np.where((a > 128) & (r > 220) & (g > 150) & (b < 120))
+    if len(xs) == 0:
+        raise SystemExit('немає жовтої іскри жала')
+    proj = -xs if aim_dir == 'side' else -xs * 0.57 + (ys if aim_dir == 'down' else -ys) * 0.82
+    top = np.argsort(proj)[-4:]
+    return {'x': int(round(xs[top].mean())), 'y': int(round(ys[top].mean()))}
 
 
 def build_aim(kind, atlas):
@@ -123,7 +159,7 @@ def build_aim(kind, atlas):
         green = int(g[fr[..., 3] > 0].max())
         if green > aim.GREEN_MAX:
             raise SystemExit(f'{kind} {a}: зелений відблиск {green} > {aim.GREEN_MAX}')
-        m = aim.muzzle(fr, -1, a, ib)
+        m = yellow_tip(fr, a) if kind in YELLOW_TIP else aim.muzzle(fr, -1, a, ib)
         # як у голема Т.226 (FRONT_FROM_FEET): попереду колонки ступнів на чверть ширини «стій» — у «стій» зброя
         # тягнеться вперед (гвинтівка привида), тож передній край «стій» — уже дуло
         front = round(anchor - (ib[2] - ib[0]) / 4)

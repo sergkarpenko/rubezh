@@ -467,7 +467,7 @@ export function makeMoveAnim(u: Unit, path: Vec2[], selected: boolean): MoveAnim
   };
   if (u.kind !== undefined) anim.enemyKind = u.kind; // п17.2: демон — без поля, як раніше
   const fig = unitFigure(u);
-  if (fig !== undefined) anim.figure = fig; // п23.6: поле лише для цивільного й якоря
+  if (fig !== undefined) anim.figure = fig; // п23.6: поле лише для фігур місій (UnitFigure)
   return anim;
 }
 export function makeTracerAnim(side: Side, from: Vec2, to: Vec2, hit: boolean): TracerAnim {
@@ -478,7 +478,7 @@ export function makeDeathAnim(u: Unit): DeathAnim {
   if (u.kind !== undefined) a.enemyKind = u.kind; // п17.5: демон — без поля, як раніше
   if (u.turret === true) a.turret = true; // п18.5: поле лише для турелі
   const fig = unitFigure(u);
-  if (fig !== undefined) a.figure = fig; // п23.6: поле лише для цивільного й якоря
+  if (fig !== undefined) a.figure = fig; // п23.6: поле лише для фігур місій (UnitFigure)
   return a;
 }
 export function makeOwFlashAnim(u: Unit): OwFlashAnim {

@@ -263,7 +263,7 @@ export function battleDemons(state: GameState): Unit[] {
 export function briefingLines(mission: Mission): string[] {
   const out: string[] = [];
   const sky = missionSky(mission.briefing);
-  if (sky !== undefined) out.push('☁ Погода: ' + SKY_NAMES[sky]);
+  if (sky !== undefined) out.push((sky === 'clear' ? '☀' : '☁') + ' Погода: ' + SKY_NAMES[sky]); // ясно — сонце (аудит PR #615)
   const n = mission.briefing.reinforce;
   if (n !== undefined && n > 0)
     out.push('⚑ Підкріплення: ' + n + ' — розрив на краю мапи відкриється після ' + REINFORCE_WARN_AFTER + '-го ходу демонів');

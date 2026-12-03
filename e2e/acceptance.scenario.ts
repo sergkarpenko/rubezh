@@ -706,7 +706,7 @@ test('сценарій приймання ADR-0030: партія → місія 
     expect(help.page, 'сторінка з довідкою довша за вікно на 1366×768').toBeLessThanOrEqual(help.win);
     // п24.7 (ADR-0206, 238 (а)): бокс притиснутий догори — смуга вкладок на тій самій висоті на кожній вкладці
     const tabsAt: number[] = [];
-    for (const id of ['basics', 'battle', 'growth', 'city', 'story']) {
+    for (const id of ['basics', 'battle', 'growth', 'city', 'story', 'foes']) {
       await page.locator(`#btn-help-tab-${id}`).click();
       tabsAt.push((await helpTabsTop(page)).top);
     }
@@ -728,6 +728,14 @@ test('сценарій приймання ADR-0030: партія → місія 
       win: window.innerHeight,
     }));
     expect(helpStoryWide.h, 'вкладка «Сюжет» вища за вікно на 1366×768').toBeLessThanOrEqual(helpStoryWide.win - 32);
+    // п29.6 (ADR-0240 EARS 5; аудит PR #615): шоста вкладка «Вороги й місії» — і в гейті висоти
+    await page.locator('#btn-help-tab-foes').click();
+    await expect(page.locator('#help-foes')).toContainText('Вартовий Серця');
+    const helpFoes = await page.evaluate(() => ({
+      h: Math.round(document.querySelector<HTMLElement>('#help-screen .help-box')!.getBoundingClientRect().height),
+      win: window.innerHeight,
+    }));
+    expect(helpFoes.h, 'вкладка «Вороги й місії» вища за вікно на 1366×768').toBeLessThanOrEqual(helpFoes.win - 32);
     await page.locator('#btn-help-close').click();
     // та сама перевірка довідки на 1024 × 768
     await page.setViewportSize({ width: 1024, height: 768 });

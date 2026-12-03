@@ -13,7 +13,8 @@ import { awaitingBranch, rankOf, SERGEANT_RANK } from '../core/career';
 import { campaignTick } from '../core/campaign';
 import { completeGate } from '../core/assault';
 import { enterSecondGoal } from '../core/second-goal';
-import { COVER_SHIELD_COLOR, initPixelSprites, initUnitAtlas } from '../render';
+import { COVER_SHIELD_COLOR, LAIR_COLOR, initPixelSprites, initUnitAtlas } from '../render';
+import { SKY_NAMES, missionSky } from './ambient';
 import { ALIEN_RING, RING_DY, RING_RX, fighterLook, makeDeathAnim, makeMoveAnim, makeTracerAnim } from '../core/render-core';
 import {
   battleDemons,
@@ -1714,6 +1715,36 @@ describe('п26.5: значки, ⚑, темрява й брифінг на ст�
     const lines = briefingLines(f.ui.mission!);
     expect(lines.find((l) => l.startsWith('⚑'))).toMatch(/^⚑ Підкріплення: 1 — /);
     for (const l of lines) expect(f.deps.journal).toHaveBeenCalledWith(l, '', 'battle');
+  });
+
+  // п29.6 (ADR-0240 EARS 4; аудит PR #615): погода — першим рядком брифінгу і в журналі; без району — рядка немає
+  it('п29.6: місія з районом — першим рядком погода тієї самої missionSky; штурм — без погоди', () => {
+    const f = makeFixture();
+    f.battle.launch(firstTarget(f));
+    const m = f.ui.mission!;
+    const sky = missionSky(m.briefing);
+    expect(sky).toBeDefined();
+    const lines = briefingLines(m);
+    expect(lines[0]).toBe((sky === 'clear' ? '☀' : '☁') + ' Погода: ' + SKY_NAMES[sky!]);
+    expect(f.deps.journal).toHaveBeenCalledWith(lines[0], '', 'battle');
+    expect(briefingLines({ ...m, briefing: { ...m.briefing, region: undefined } }).some((l) => l.includes('Погода'))).toBe(false);
+  });
+
+  // п29.6 (ADR-0240 EARS 3; аудит PR #615): лігво — під маткою в «Гнізді» (еліпс кольору лігва до кадру матки); без «Гнізда» — немає
+  it('п29.6: «Гніздо» — лігво на полі до матки; звичайна місія — без лігва', () => {
+    const f = makeFixture();
+    f.party.campaign.threat = 20;
+    f.party.campaign.incidents.list = [
+      { id: 'incident1', type: 'гніздо', region: 'south', pos: { x: 8, y: 7 }, spawnedAt: 0, expiresAt: 720 },
+    ];
+    f.party.campaign.incidents.nextId = 2;
+    f.battle.launchIncident('incident1');
+    expect(f.ui.mission!.state.nest).toBeDefined();
+    const ops = render(f);
+    expect(ops).toContain('set:strokeStyle=' + LAIR_COLOR);
+    const g = makeFixture();
+    g.battle.launch(firstTarget(g));
+    expect(render(g)).not.toContain('set:strokeStyle=' + LAIR_COLOR);
   });
 });
 

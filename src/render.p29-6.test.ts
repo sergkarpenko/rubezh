@@ -76,10 +76,14 @@ describe('п29.6: фігури місій з аркуша', () => {
     expect(unitFigure(civ)).toBe('civilian');
   });
 
-  it('без аркуша — нічого (кодом малює викликач); з аркушем — кадр свого стовпця', () => {
+  it('без аркуша — нічого (кодом малює викликач), лігво — лише еліпс; з аркушем — кадр свого стовпця', () => {
     const r = ctxRec();
     expect(drawMissionObject(r.ctx, 'generator', 100, 100)).toBe(false);
     expect(r.calls).toEqual([]);
+    const lair = ctxRec();
+    drawLair(lair.ctx, { x: 17, y: 17 }, 40);
+    expect(lair.calls.map((c) => c.m)).toContain('ellipse');
+    expect(lair.calls.some((c) => c.m === 'drawImage')).toBe(false);
     withObjects();
     for (const [obj, col] of Object.entries(MISSION_OBJECT_COL)) {
       const w = ctxRec();

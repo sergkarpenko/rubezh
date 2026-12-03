@@ -184,7 +184,7 @@ function drawPixelSprite(ctx: CanvasRenderingContext2D, def: PixelSprite, cx: nu
 // Джерело — assets/units-atlas.png: з п17.5 (ADR-0152) 480 × 480 — сітка 5 × 5 кадрів 96 × 96, з п21.6
 // (ADR-0180) 672 × 480 — ще два стовпці пострілу вгору / вниз (ATLAS_AIM_COL)
 // (до п17.5 — 480 × 192, 5 × 2), порядок колонок idle → walk1 → walk2 → fire → death; ряди —
-// оперативник, демон, гончак, голем, око (ATLAS_ROW). П14.3: walk2 — окремий кадр (фідбек П14.2, константи кадрів
+// оперативник, демон, гончак, голем, око (ATLAS_ROW); з п29.6 (ADR-0240) — 672 × 1056, ряди 5–10 нових типів Фази 29. П14.3: walk2 — окремий кадр (фідбек П14.2, константи кадрів
 // 0/1/2/3/4); план — джерело правди чисел (style-references.md, Фаза 14).
 // Т.133 (ADR-0122): кадри «мальовані» (аркуші Gemini, плавна альфа), геометрія та сама;
 // стиль, промпти й конвертер — style-references.md, розділ «Т.133».
@@ -234,12 +234,12 @@ export const MUZZLE_ANCHOR: Readonly<Record<'player' | 'alien' | Exclude<EnemyKi
   golem: { x: 10, y: 52 }, // дуло гармати-руки (п21.5, ADR-0179: латунний голем, `enemies-t223-report.json`)
   eye: { x: 26, y: 64 }, // кінець променя зі зіниці
   // п29.6 (ADR-0240): поле muzzle звіту `scripts/assets/p29-t293-report.json`
-  swarm: { x: 37, y: 79 }, // іскра жала трутня
+  swarm: { x: 40, y: 91 }, // кінчик жала трутня (жовта іскра, аудит PR #615)
   bomber: { x: 3, y: 55 }, // спалах заряду підривника (вибух упритул — трасера немає)
   shadow: { x: 12, y: 44 }, // дуло довгої гвинтівки привида
   caster: { x: 10, y: 48 }, // іскри руни-фокуса заклинача
-  queen: { x: 21, y: 59 }, // іскра жала на хвості матки
-  warden: { x: 3, y: 45 }, // край променя з кристала Вартового
+  queen: { x: 35, y: 24 }, // кінчик жала на хвості матки над головою (аудит PR #615: не лапа)
+  warden: { x: 2, y: 44 }, // край променя з кристала Вартового
 };
 
 // п21.6 (ADR-0180): якір дула кадрів «угору» / «униз» у НАТИВНІЙ орієнтації (поле muzzle звіту
@@ -251,10 +251,10 @@ export const MUZZLE_AIM: Readonly<Partial<Record<keyof typeof MUZZLE_ANCHOR, Rea
   golem: { up: { x: 18, y: 24 }, down: { x: 26, y: 85 } }, // дуло гармати-руки голема — угору-ліворуч / униз-ліворуч
   eye: { up: { x: 32, y: 53 }, down: { x: 31, y: 88 } }, // кінець променя зі зіниці — угору-ліворуч / униз-ліворуч
   // п29.6 (ADR-0240): поле aim звіту `scripts/assets/p29-t293-report.json`; підривник — без кадрів (вибух упритул)
-  swarm: { up: { x: 42, y: 76 }, down: { x: 46, y: 83 } },
+  swarm: { up: { x: 37, y: 81 }, down: { x: 42, y: 88 } },
   shadow: { up: { x: 22, y: 27 }, down: { x: 22, y: 83 } },
   caster: { up: { x: 20, y: 17 }, down: { x: 17, y: 91 } },
-  queen: { up: { x: 35, y: 46 }, down: { x: 24, y: 83 } },
+  queen: { up: { x: 44, y: 41 }, down: { x: 28, y: 91 } },
   warden: { up: { x: 12, y: 7 }, down: { x: 13, y: 91 } },
 };
 
@@ -497,9 +497,30 @@ export function drawMissionObject(ctx: CanvasRenderingContext2D, obj: MissionObj
   ctx.restore();
   return true;
 }
-// п29.6: лігво матки — під маткою на LAIR_POS «Гнізда» (видно й у тумані, як точку евакуації «Ескорту»); без аркуша — нічого
+// п29.6: лігво матки — під маткою на LAIR_POS «Гнізда» (видно й у тумані, як точку евакуації «Ескорту»): бурштиновий
+// еліпс кодом (і без аркуша) і кадр аркуша в 1,6 раза більший за кадр бійця — щоб виглядав з-під матки (аудит PR #615)
+export const LAIR_COLOR = '#FFB454';
+export const LAIR_SCALE = 1.6;
 export function drawLair(ctx: CanvasRenderingContext2D, pos: { x: number; y: number }, cell: number): void {
-  drawMissionObject(ctx, 'lair', pos.x * cell + cell / 2, pos.y * cell + cell / 2);
+  const cx = pos.x * cell + cell / 2;
+  const cy = pos.y * cell + cell / 2;
+  ctx.save();
+  ctx.fillStyle = 'rgba(255,180,84,0.18)';
+  ctx.strokeStyle = LAIR_COLOR;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + RING_DY, RING_RX + 14, RING_RY + 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  if (missionObjectsImg !== null) {
+    const w = UNIT_DRAW * LAIR_SCALE;
+    const o = unitFrameOrigin(cx, cy);
+    const feet = o.y + UNIT_DRAW;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(missionObjectsImg, MISSION_OBJECT_COL.lair * ATLAS_FRAME, 0, ATLAS_FRAME, ATLAS_FRAME, cx - w / 2, feet - w, w, w);
+  }
+  ctx.restore();
 }
 
 // п23.7 (ADR-0198): тайли й підлоги районів з аркушів Gemini (конвертер scripts/assets/convert_districts_t243.py).
