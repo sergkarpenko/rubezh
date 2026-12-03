@@ -7,7 +7,7 @@
 // (src/render.ts), планувальник кадрів ін'єктується викликачем.
 
 import type { BroodId } from './broods';
-import { VISION_RANGE, distance, lineCells, type GameEvent, type Side, type Unit, type Vec2 } from './combat';
+import { JAM_RADIUS, VISION_RANGE, distance, lineCells, type GameEvent, type Side, type Unit, type Vec2 } from './combat';
 import type { EnemyKind } from './enemies';
 import { BOSS_KINDS, ENEMY_ORDER } from './enemies';
 import { TECH_ID } from './mission';
@@ -289,6 +289,11 @@ export const RADAR_PULSE_MS = 1200; // П6.9: пульс радара — від
 // зафіксовано у коміті кроку — затверджує прев'ю), число — як згасання смерті.
 export const BOOM_MS = 430; // вибух гранати: спалах-кільце + розліт частинок
 export const DNUM_MS = 350; // плаваюче число пошкодження/зцілення над ціллю
+// п29.10 (ADR-0244; рішення власника «Ефекти кодом, зброя — Gemini»): ефекти другої половини Фази 29 — кодом
+export const SHELL_MS = 380; // снаряд «Грому»: дуга від стрільця до епіцентру (далі — вибух гранати)
+export const JET_MS = 560; // струмінь пари «Гейзера»: клуби біжать клітинками струменя і розсіюються
+export const SMOKE_MS = 620; // шашка: хмара наростає на своїх клітинках (далі — статична хмара зі стану)
+export const JAM_MS = 560; // глушник: хвиля перешкод до радіуса глушника й іскри на заглушених
 export const BOOM_PARTICLES = 12; // ≤ 12 одночасних частинок на вибух (П14.4)
 export const BOOM_SHAKE_PX = 4; // тряска вибуху — ×2 від пострілу (SHAKE_PX 2)
 // П14.5 (ADR-0072/0064): скан-радар і хвіст перехоплення — тривалості у
@@ -387,7 +392,68 @@ export interface GeoPulseAnim extends CalmFlag {
   start: number | null;
 }
 export type Anim =
-  MoveAnim | TracerAnim | DeathAnim | OwFlashAnim | GeoPulseAnim | BoomAnim | DNumAnim | GeoScanAnim | GeoTrailAnim | RoleAnim;
+  | MoveAnim
+  | TracerAnim
+  | DeathAnim
+  | OwFlashAnim
+  | GeoPulseAnim
+  | BoomAnim
+  | DNumAnim
+  | GeoScanAnim
+  | GeoTrailAnim
+  | RoleAnim
+  | ShellAnim
+  | JetAnim
+  | SmokeAnim
+  | JamAnim;
+
+// п29.10 (ADR-0244; ADR-0242, ADR-0243): снаряд «Грому» — дуга від стрільця до епіцентру перед вибухом; струмінь
+// «Гейзера» — клуби пари клітинками струменя (зміна HP — на цьому кадрі, Т.218); шашка — хмара наростає на своїх
+// клітинках; глушник — хвиля перешкод до радіуса і іскри на заглушених (лише видимих). «Менше руху» — без руху.
+export interface ShellAnim extends CalmFlag {
+  kind: 'shell';
+  from: Vec2;
+  to: Vec2;
+  dur: number;
+  start: number | null;
+}
+export interface JetAnim extends CalmFlag, HpFxFlag {
+  kind: 'jet';
+  from: Vec2;
+  cells: Vec2[];
+  dur: number;
+  start: number | null;
+}
+export interface SmokeAnim extends CalmFlag {
+  kind: 'smoke';
+  cells: Vec2[];
+  dur: number;
+  start: number | null;
+}
+export interface JamAnim extends CalmFlag {
+  kind: 'jam';
+  at: Vec2;
+  radius: number;
+  targets: Vec2[];
+  dur: number;
+  start: number | null;
+}
+export function makeShellAnim(from: Vec2, to: Vec2): ShellAnim {
+  return { kind: 'shell', from: { ...from }, to: { ...to }, dur: SHELL_MS, start: null };
+}
+export function makeJetAnim(from: Vec2, cells: readonly Vec2[]): JetAnim {
+  return { kind: 'jet', from: { ...from }, cells: cells.map((c) => ({ ...c })), dur: JET_MS, start: null };
+}
+export function makeSmokeAnim(cells: readonly Vec2[]): SmokeAnim {
+  return { kind: 'smoke', cells: cells.map((c) => ({ ...c })), dur: SMOKE_MS, start: null };
+}
+export function makeJamAnim(at: Vec2, radius: number, targets: readonly Vec2[]): JamAnim {
+  return { kind: 'jam', at: { ...at }, radius, targets: targets.map((c) => ({ ...c })), dur: JAM_MS, start: null };
+}
+// Кадри, що несуть зміну HP (Т.218): трасер, вибух, число і струмінь (п29.10)
+export function carriesHp(a: Anim): a is TracerAnim | BoomAnim | DNumAnim | JetAnim {
+  return a.kind === 'tracer' || a.kind === 'boom' || a.kind === 'dnum' || a.kind === 'jet';
+}
 
 // п27.6 (ADR-0220 п. 15, ADR-0225; 168 (а)): дія ролі на полі — «Польова допомога» (хрест і кільця на цілі),
 // «Ривок» (риски швидкості довкола бійця), «Точний постріл» (приціл, що стискається на цілі перед пострілом).
@@ -423,6 +489,7 @@ export interface DNumAnim extends CalmFlag, HpFxFlag {
   at: Vec2; // клітинка цілі
   amount: number; // N пошкодження або зцілення; п22.7: пошкодження 0 — напис «щит» (поглинув «Щит»)
   heal: boolean; // true — «+N» зцілення, false — «-N» пошкодження
+  ward?: true; // п29.10 (280 (а), 277 (б)): шкоду 0 поглинув «Оберіг» заклинача — напис «оберіг», а не «щит»
   dur: number;
   start: number | null;
 }
@@ -709,7 +776,7 @@ export function pendingDeathStarts(queue: readonly Anim[]): Map<string, Vec2> {
 export function pendingHp(queue: readonly Anim[]): Map<string, number> {
   const out = new Map<string, number>();
   for (const a of queue) {
-    if ((a.kind !== 'tracer' && a.kind !== 'boom' && a.kind !== 'dnum') || a.hpFx === undefined) continue;
+    if (!carriesHp(a) || a.hpFx === undefined) continue;
     for (const f of a.hpFx) if (!out.has(f.unitId)) out.set(f.unitId, f.before);
   }
   return out;
@@ -718,11 +785,6 @@ export function pendingHp(queue: readonly Anim[]): Map<string, number> {
 // Т.218: знімок HP юнітів — `hpBefore` наступної пачки.
 export function hpSnapshot(units: readonly Unit[]): Map<string, number> {
   return new Map(units.map((u) => [u.id, u.hp]));
-}
-
-// п29.8: середня клітинка струменя «Гейзера» (місце тимчасової анімації вибуху)
-function jetMid(cells: readonly Vec2[]): Vec2 {
-  return cells[Math.floor((cells.length - 1) / 2)];
 }
 
 // Т.218: HP юнітів на початку пачки — назад від стану після пачки (шкода додається, зцілення
@@ -775,6 +837,21 @@ export function animsFromEvents(
   const seenUnit = (u: Unit, p: Vec2 = u.pos): boolean => seen(p) && hidden?.has(u.id) !== true;
   const anims: Anim[] = [];
   const cur = batchStartHp(events, units, hpBefore);
+  // п29.10 (280 (а), 277 (б)): число шкоди над ціллю; 0 після поглинання «Оберегом» (ward_hit цілі між попередньою подією
+  // шкоди й цією) — напис «оберіг», інакше 0 — «щит» (п22.7)
+  const dmgNum = (at: Vec2, unitId: string, amount: number, idx: number): DNumAnim => {
+    const n = makeDNumAnim(at, amount, false);
+    if (amount !== 0) return n;
+    for (let k = idx - 1; k >= 0; k--) {
+      const w = events[k];
+      if (w.type === 'shot' || w.type === 'jet' || (w.type === 'grenade' && k !== idx)) break;
+      if (w.type === 'ward_hit' && w.unitId === unitId) {
+        n.ward = true;
+        break;
+      }
+    }
+    return n;
+  };
   // Т.218: зміна HP події — на кадр, що її відтворює (трасер, вибух, «+N» зцілення)
   const fx = (idx: number, unitId: string, delta: number): void => {
     const u = byId.get(unitId);
@@ -783,7 +860,7 @@ export function animsFromEvents(
     const before = cur.get(unitId) ?? u.hp;
     const after = Math.max(0, Math.min(u.maxHp, before + delta));
     cur.set(unitId, after);
-    if (a === undefined || (a.kind !== 'tracer' && a.kind !== 'boom' && a.kind !== 'dnum')) return;
+    if (a === undefined || !carriesHp(a)) return;
     (a.hpFx ??= []).push({ unitId, before, after });
   };
   // п17.3 (рішення власника «А. Від краю туману»; аудит PR #508): стрілець у тумані (око з
@@ -798,6 +875,11 @@ export function animsFromEvents(
       if (m.type === 'move' && m.unitId === u.id) return m.from;
     }
     return u.pos;
+  };
+  // п29.10: клітинка стрільця струменя чи снаряда на момент події (дія гравця — без туману)
+  const jetFrom = (unitId: string, at: number): Vec2 => {
+    const u = byId.get(unitId);
+    return u === undefined ? { x: 0, y: 0 } : posAt(u, at);
   };
   // п17.5: тип стрільця — у трасер (ряд атласа і якір дула); удар гончака (зброя лише впритул) —
   // `melee`: риски кігтів на цілі замість кулі (рішення власника «А. Удар без трасера»).
@@ -867,16 +949,23 @@ export function animsFromEvents(
       }
       const gr = events[g];
       if (gr !== undefined && (gr.type === 'grenade' || gr.type === 'jet') && gr.unitId === e.killerId) {
-        const bi = anims.length;
         // п26.5 (аудит PR #585): вибух бочки в тумані не малюється і з загиблими — лише їхнє згасання й рахунок HP
-        // п29.8 (ADR-0242): струмінь «Гейзера» — поки вибухом на середній клітинці (свій вигляд — п29.10)
-        if (gr.type === 'jet') anims.push(makeBoomAnim(jetMid(gr.cells)));
-        else if ((gr.barrel !== true && gr.bomb !== true) || seen(gr.center)) anims.push(makeBoomAnim(gr.center)); // п29.2: і підривник
+        // п29.10 (ADR-0244): струмінь — свій кадр пари; снаряд «Грому» — дуга перед вибухом
+        let bi = anims.length;
+        if (gr.type === 'jet') anims.push(makeJetAnim(jetFrom(gr.unitId, g), gr.cells));
+        else if ((gr.barrel !== true && gr.bomb !== true) || seen(gr.center)) {
+          // п29.2: і підривник
+          if (gr.shell === true) {
+            anims.push(makeShellAnim(jetFrom(gr.unitId, g), gr.center));
+            bi = anims.length;
+          }
+          anims.push(makeBoomAnim(gr.center));
+        }
         for (const h of gr.hits) fx(bi, h.unitId, -h.damage);
         for (const v of series) anims.push(makeDeathAnim(v));
         for (const h of gr.hits) {
           const t = byId.get(h.unitId);
-          if (t !== undefined && seenUnit(t)) anims.push(makeDNumAnim(t.pos, h.damage, false));
+          if (t !== undefined && seenUnit(t)) anims.push(dmgNum(t.pos, t.id, h.damage, g));
         }
         i = g + 1; // events[g] — подія grenade, її вже відтворено
         continue;
@@ -895,7 +984,7 @@ export function animsFromEvents(
         // П14.4: число пошкодження над ціллю — лише при влучанні з реальною
         // шкодою і лише для видимих цілей (туман не розкривається, ADR-0006)
         // п22.7 (ADR-0189): влучання з шкодою 0 — лише «Щит» (броня лишає ≥ 1) — число «щит» замість «−0»
-        if (e.hit && seen(target.pos)) anims.push(makeDNumAnim(target.pos, e.damage, false));
+        if (e.hit && seen(target.pos)) anims.push(dmgNum(target.pos, target.id, e.damage, i));
       }
       i++;
       continue;
@@ -908,13 +997,13 @@ export function animsFromEvents(
       continue;
     }
     if (e.type === 'jet') {
-      // п29.8 (ADR-0242): струмінь без смертей — вибух на середній клітинці, числа шкоди (свій вигляд — п29.10)
+      // п29.8 (ADR-0242): струмінь без смертей — числа шкоди; п29.10 (ADR-0244): свій кадр пари замість вибуху
       const bi = anims.length;
-      anims.push(makeBoomAnim(jetMid(e.cells)));
+      anims.push(makeJetAnim(jetFrom(e.unitId, i), e.cells));
       for (const h of e.hits) fx(bi, h.unitId, -h.damage);
       for (const h of e.hits) {
         const t = byId.get(h.unitId);
-        if (t !== undefined && seenUnit(t)) anims.push(makeDNumAnim(t.pos, h.damage, false));
+        if (t !== undefined && seenUnit(t)) anims.push(dmgNum(t.pos, t.id, h.damage, i));
       }
       i++;
       continue;
@@ -929,11 +1018,39 @@ export function animsFromEvents(
         i++;
         continue;
       }
+      let si = bi;
+      if (e.shell === true) {
+        anims.push(makeShellAnim(jetFrom(e.unitId, i), e.center)); // п29.10: дуга снаряда «Грому» перед вибухом
+        si = anims.length;
+      }
       anims.push(makeBoomAnim(e.center));
-      for (const h of e.hits) fx(bi, h.unitId, -h.damage);
+      for (const h of e.hits) fx(si, h.unitId, -h.damage);
       for (const h of e.hits) {
         const t = byId.get(h.unitId);
-        if (t !== undefined && seenUnit(t)) anims.push(makeDNumAnim(t.pos, h.damage, false));
+        if (t !== undefined && seenUnit(t)) anims.push(dmgNum(t.pos, t.id, h.damage, i));
+      }
+      i++;
+      continue;
+    }
+    if (e.type === 'smoke') {
+      // п29.10 (ADR-0244): хмара шашки наростає на своїх клітинках. Шашка гравця — на всіх (клітинку хмари видно лише
+      // впритул, а набір видимості — після кидка: фільтр гасив кадр, аудит PR #619); чужа — лише на видимих
+      const thrower = byId.get(e.unitId);
+      const cells = thrower?.side === 'player' ? e.cells : e.cells.filter((c) => seen(c));
+      if (cells.length > 0) anims.push(makeSmokeAnim(cells));
+      i++;
+      continue;
+    }
+    if (e.type === 'jam') {
+      // п29.10: хвиля глушника від бійця; іскри — лише на видимих заглушених
+      const u = byId.get(e.unitId);
+      const at = u === undefined ? undefined : posAt(u, i);
+      if (at !== undefined && (u?.side === 'player' || seen(at))) {
+        const targets = e.targets.flatMap((id) => {
+          const t = byId.get(id);
+          return t !== undefined && seenUnit(t) ? [t.pos] : [];
+        });
+        anims.push(makeJamAnim(at, JAM_RADIUS, targets));
       }
       i++;
       continue;

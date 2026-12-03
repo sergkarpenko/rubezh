@@ -92,7 +92,7 @@ for (const [w, h] of sizes) {
   if (await deploy.isVisible()) await deploy.click();
   await p.waitForTimeout(700);
   out[k + ' battle'] = {
-    tiles: await rects(p, '#btoolbar button'),
+    tiles: await rects(p, '#btoolbar > button'),
     caps: await rects(p, '#btoolbar .tb-cap'),
     field: await rects(p, '#battle'),
     squad: await rects(p, '#bsquad .sq-card'),

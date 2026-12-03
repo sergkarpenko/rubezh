@@ -35,6 +35,7 @@ import {
   LIGHT_ARMOR_HP_BONUS,
   OPTICS_ACCURACY_BONUS,
   type ItemId,
+  type SoldierEquipment,
 } from '../core/workshop';
 import { GUN_MODULE_DAMAGE } from '../core/intercept';
 import { SPIRES_RADAR_BONUS } from '../core/regions';
@@ -67,9 +68,22 @@ export function lightArmorEffect(currentMaxAp?: number): string {
   return currentMaxAp === undefined ? base : base + ' (AP ' + currentMaxAp + ' → ' + (currentMaxAp + LIGHT_ARMOR_AP_BONUS) + ')';
 }
 
-// п29.9 (ADR-0243): протокол броні відкриває обидва види, але легку броню «Кузня» покаже з UI п29.10 (аудит PR #618) —
-// до нього текст протоколу називає лише важку; тексти шашки й глушника (числа — з констант ядра)
-export const ARMOR_PROJECT_EFFECT = 'Відкриває «Важку броню»: ' + armorEffect();
+// п29.10 (ADR-0244; 283 (а)): «AP X → Y» — від AP бійця без броні: максимум AP мінус надбавка легкої / плюс штраф
+// важкої, яку він носить зараз (eq — його запис екіпірування; без запису — броні немає)
+export function bareMaxAp(soldier: Pick<Unit, 'maxAp'>, eq?: Pick<SoldierEquipment, 'armor' | 'light'>): number {
+  return soldier.maxAp - (eq?.light === true ? LIGHT_ARMOR_AP_BONUS : 0) + (eq?.armor === true ? HEAVY_ARMOR_AP_PENALTY : 0);
+}
+
+// п29.9 (ADR-0243): протокол броні відкриває обидва види; п29.10 (ADR-0244) — «Кузня» показує обидва, текст — теж
+// (до п29.10 — лише важку, аудит PR #618); тексти шашки й глушника (числа — з констант ядра)
+export const ARMOR_PROJECT_EFFECT =
+  'Відкриває «Важку броню» (−' +
+  HEAVY_ARMOR +
+  ' від кожного влучання, −' +
+  HEAVY_ARMOR_AP_PENALTY +
+  ' AP) і «Легку броню» (' +
+  lightArmorEffect() +
+  ')';
 export const SMOKE_EFFECT = 'Хмара хрестом на ' + SMOKE_TURNS + ' ходи закриває огляд обом сторонам; одна на бій';
 export const JAMMER_EFFECT = 'Голем і трутні в радіусі ' + JAM_RADIUS + ' пропускають хід; один на бій';
 export const JAMMER_PROJECT_EFFECT = 'Відкриває «Глушник» у «Кузні»';
@@ -231,14 +245,15 @@ export const STIM_EFFECT = 'Дія без AP: +' + STIM_AP_BONUS + ' AP цьог
 export const SHIELD_EFFECT = 'Сам поглинає перше влучання будь-якої шкоди; один на бій';
 // п22.7 (ADR-0189, рішення власника «А. «Еліксир чемпіона»»): обидва ефекти в одному витратнику
 export const ELIXIR_EFFECT = '«Стимулятор» (+' + STIM_AP_BONUS + ' AP за 0 AP) і «Щит» разом; один на бій';
-export function itemEffect(id: ItemId, soldier?: Unit): string {
+// п29.10 (283 (а)): eq — екіпірування soldier: броня — «AP X → Y» від AP без броні (bareMaxAp)
+export function itemEffect(id: ItemId, soldier?: Unit, eq?: SoldierEquipment): string {
   if (id === 'stim') return STIM_EFFECT;
   if (id === 'shield') return SHIELD_EFFECT;
   if (id === 'elixir') return ELIXIR_EFFECT;
   if (id === 'smoke') return SMOKE_EFFECT; // п29.9 (ADR-0243)
   if (id === 'jammer') return JAMMER_EFFECT;
-  if (id === 'armor') return armorEffect(soldier?.maxAp);
-  if (id === 'light-armor') return lightArmorEffect(soldier?.maxAp);
+  if (id === 'armor') return armorEffect(soldier === undefined ? undefined : bareMaxAp(soldier, eq));
+  if (id === 'light-armor') return lightArmorEffect(soldier === undefined ? undefined : bareMaxAp(soldier, eq));
   if (isWeaponMod(id)) return WEAPON_MOD_EFFECTS[id];
   return id === 'breach-charge' ? BREACH_CHARGE_EFFECT : projectEffect(id, soldier);
 }
@@ -253,8 +268,18 @@ const NUM_GEN: Record<number, string> = { 1: 'одного', 2: 'двох', 3: '
 export function plainProjectEffect(id: ProjectId, soldier?: Unit): string {
   switch (id) {
     case 'armor':
-      // п29.9: легка броня — у тексті з UI п29.10 (як ARMOR_PROJECT_EFFECT)
-      return 'Важка броня: −' + HEAVY_ARMOR + ' від кожного влучання і −' + HEAVY_ARMOR_AP_PENALTY + ' AP';
+      // п29.10 (ADR-0244): обидва види, як ARMOR_PROJECT_EFFECT
+      return (
+        'Важка броня: −' +
+        HEAVY_ARMOR +
+        ' від кожного влучання і −' +
+        HEAVY_ARMOR_AP_PENALTY +
+        ' AP; легка: +' +
+        LIGHT_ARMOR_HP_BONUS +
+        ' макс. HP і +' +
+        LIGHT_ARMOR_AP_BONUS +
+        ' AP'
+      );
     case 'optics':
       return soldier === undefined
         ? 'Точність оперативника з оком — +' + Math.round(OPTICS_ACCURACY_BONUS * 100) + ' %'

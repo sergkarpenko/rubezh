@@ -9,7 +9,7 @@ import { HEAVY_ARMOR_AP_PENALTY, INTERCEPTOR_COST, WORKSHOP_CATALOG, workshopTic
 import { HEAL_AMOUNT } from '../core/combat';
 import { REGION_IDS } from '../core/regions';
 import { addFighter } from '../core/intercept';
-import { FORGE_WEAPONS } from '../core/weapons';
+import { ALL_FORGE_WEAPONS } from '../core/weapons';
 import { createBaseView, type BaseViewDeps } from './base-view';
 import { FORGE_GROUPS, brewBlockReason, brewTicksFor, forgeGroupOf, itemState, trophyListText } from './workshop-panel';
 import { ticksText } from './text';
@@ -59,15 +59,24 @@ beforeEach(() => {
 });
 
 describe('п25.4: картка «Кузні» — вкладки, плитки, обраний виріб', () => {
-  it('широка картка; «Спорядження» — шість виробів (з зарядом), «Зброя» — три з іконками; панелі «Кузня» немає', () => {
+  // п29.10 (ADR-0244): «Спорядження» — вісім виробів (і легка броня та глушник), «Зброя» — п'ять, «Модулі» — три
+  it('широка картка; «Спорядження» — вісім виробів (з зарядом), «Зброя» — п’ять з іконками, «Модулі»; панелі «Кузня» немає', () => {
     openForge();
     expect(q('#bv-card').dataset.room).toBe('forge');
-    expect([...document.querySelectorAll('.rc-tabs button')].map((x) => x.textContent)).toEqual(['Спорядження', 'Зброя']);
+    expect([...document.querySelectorAll('.rc-tabs button')].map((x) => x.textContent)).toEqual(['Спорядження', 'Зброя', 'Модулі']);
+    expect(FORGE_GROUPS[0].ids).toEqual(['medkit', 'grenade', 'optics', 'armor', 'gun-module', 'light-armor', 'breach-charge', 'jammer']);
     expect([...document.querySelectorAll('.rc-tile')].map((x) => x.id)).toEqual(FORGE_GROUPS[0].ids.map((id) => 'rc-itm-' + id));
     expect(q('#rc-itm-medkit').textContent).toContain('не досліджено');
     b('rc-fgrp-1').click();
-    expect(document.querySelectorAll('.rc-tile')).toHaveLength(FORGE_WEAPONS.length);
-    expect(document.querySelectorAll('.rc-tile .wpn-icon')).toHaveLength(FORGE_WEAPONS.length);
+    expect(document.querySelectorAll('.rc-tile')).toHaveLength(ALL_FORGE_WEAPONS.length);
+    expect(document.querySelectorAll('.rc-tile .wpn-icon')).toHaveLength(ALL_FORGE_WEAPONS.length);
+    // п29.10: склад — і зброя з модулем (`modded`)
+    party.workshop.store.launcher = 1;
+    party.workshop.modded = { jet: { scope: 2 } };
+    b('rc-fgrp-0').click();
+    expect(q('#forge-store').textContent).toContain('Гранатомет «Грім» 1 · Паромет «Гейзер» + Приціл 2');
+    b('rc-fgrp-2').click();
+    expect([...document.querySelectorAll('.rc-tile')].map((x) => x.id)).toEqual(['rc-itm-scope', 'rc-itm-mag', 'rc-itm-long-barrel']);
     expect(document.getElementById('workshop')).toBeNull();
   });
 
@@ -216,7 +225,7 @@ describe('п25.4: картка «Алхімічної» — черги, скла
     b('btn-brew-stim').click();
     expect(party.workshop.brew).toEqual([{ id: 'stim', ticksLeft: 12 }]);
     expect(q('#brew-line-0').textContent).toBe('Стимулятор — ' + ticksText(12));
-    expect(q('#brew-store').textContent).toBe('Стимулятор 0 · Щит 0 · Еліксир чемпіона 0');
+    expect(q('#brew-store').textContent).toBe('Стимулятор 0 · Щит 0 · Еліксир чемпіона 0 · Димова шашка 0'); // п29.10: і шашка
     expect(document.getElementById('bv-demolish')).not.toBeNull(); // «Алхімічну» зносять
     expect(trophyListText({ champion: 1, demon: 2 })).toBe('демон 2, чемпіон 1');
   });

@@ -54,6 +54,10 @@ import {
   shotCover,
   distance,
   grenadeZone,
+  jetCells,
+  shellsLeft,
+  JAM_AP_COST,
+  SMOKE_AP_COST,
   hasLineOfSight,
   hiddenFrom,
   hiddenIds,
@@ -81,6 +85,7 @@ import {
   drawLair,
   drawTargetFrame,
   drawUnitSprite,
+  drawSmokeCloud,
   shotAim,
   unitRing,
 } from '../render';
@@ -133,13 +138,80 @@ export interface BattleUIState {
   fireMode: ShotMode | null; // «зведений» режим пострілу
   // П11.6 (ADR-0058): зведений режим витратника — аптечка/граната; п16.4 (ADR-0147): дії ролей —
   // 'precise' («Точний постріл», разом із fireMode 'aimed') і 'aid' («Польова допомога», ціль як у гелю)
-  itemMode: 'medkit' | 'grenade' | 'precise' | 'aid' | null;
+  // п29.10 (ADR-0244): 'shell' — епіцентр снаряда «Грому», 'jet' — напрямок струменя «Гейзера», 'smoke' — епіцентр шашки
+  itemMode: 'medkit' | 'grenade' | 'precise' | 'aid' | 'shell' | 'jet' | 'smoke' | null;
+  tacticsOpen?: boolean; // п29.10: картка «Тактика» біля тулбара відкрита
   hoverPath: Vec2[] | null; // прев'ю шляху під курсором
   hoverAp: number;
   tapCell: Vec2 | null; // ADR-0027 (П6.4): клітинка першого тапу — повторний тап у неї робить хід
   aimCell: Vec2 | null; // П6.14: клітинка цілі під наведенням/першим тапом у зведеному режимі
   menuId: string | null; // Т.131: демон, на якому відкрите меню (src/ui/enemy-menu.ts)
   view: FieldView; // п24.3 (ADR-0202): масштаб і зсув поля бою (лише відображення; новий бій — «усе поле»)
+}
+
+// п29.10 (ADR-0244; рішення власника «Плитка зброї + «Тактика»»): напрямок струменя «Гейзера» від бійця до клітинки
+// тапу — знак різниці по кожній осі (один із восьми); та сама клітинка — null.
+export function jetDir(from: Vec2, cell: Vec2): Vec2 | null {
+  const d = { x: Math.sign(cell.x - from.x), y: Math.sign(cell.y - from.y) };
+  return d.x === 0 && d.y === 0 ? null : d;
+}
+
+// Вигляд плитки важкої зброї за зброєю вибраного: «Грім» — «Снаряд N» (снарядів лишилось), «Гейзер» — «Струмінь»;
+// причина неактивності — коротко (під плиткою), повністю — у підказці.
+export interface HeavyTileView {
+  label: string;
+  icon: 'shell' | 'jet';
+  ap: number | null;
+  reason: string | null;
+  hint: string;
+}
+export function heavyTileView(sel: Unit | undefined): HeavyTileView {
+  const l = sel?.weapon.launcher;
+  const j = sel?.weapon.jet;
+  if (sel !== undefined && l !== undefined) {
+    const left = shellsLeft(sel);
+    const hint =
+      l.apCost +
+      ' AP · ' +
+      sel.weapon.name +
+      ': снаряд по площі (≤' +
+      l.range +
+      ', лінія пострілу, епіцентр видно): зона гранати, уражає і своїх; лишилось ' +
+      left +
+      ' · клавіша H';
+    const reason = left <= 0 ? 'скінчились' : sel.ap < l.apCost ? 'мало AP' : null;
+    return { label: 'Снаряд ' + left, icon: 'shell', ap: l.apCost, reason, hint };
+  }
+  if (sel !== undefined && j !== undefined) {
+    const hint =
+      j.apCost +
+      ' AP · ' +
+      sel.weapon.name +
+      ': струмінь пари на ' +
+      sel.weapon.range +
+      ' клітинки в один із восьми напрямків: шкода ' +
+      sel.weapon.damage[0] +
+      '–' +
+      sel.weapon.damage[1] +
+      ' усім на лінії, і своїм; стіна зупиняє · клавіша H';
+    return { label: 'Струмінь', icon: 'jet', ap: j.apCost, reason: sel.ap < j.apCost ? 'мало AP' : null, hint };
+  }
+  return {
+    label: 'Снаряд',
+    icon: 'shell',
+    ap: null,
+    reason: sel === undefined ? null : 'немає в зброї',
+    hint: 'Важка зброя вибраного: снаряд «Грому» чи струмінь «Гейзера» · клавіша H',
+  };
+}
+
+// Причина, з якої витратник «Тактики» зараз не взяти (null — можна): немає, витрачено, мало AP.
+export function tacticReason(st: GameState, sel: Unit | undefined, item: 'smoke' | 'jammer'): string | null {
+  if (sel === undefined) return null;
+  const has = st.items?.[sel.id]?.[item];
+  if (has === undefined) return item === 'smoke' ? 'без шашки' : 'без глушника';
+  if (has === false) return 'витрачено';
+  return sel.ap < (item === 'smoke' ? SMOKE_AP_COST : JAM_AP_COST) ? 'мало AP' : null;
 }
 
 // Анімаційний рушій бою (AnimEngine у main.ts) — тонкий адаптер: черга,
@@ -789,12 +861,21 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     if ((ui.itemMode === 'medkit' || ui.itemMode === 'aid') && sel && playerTurnActive()) {
       for (const t of validHealTargets(st, sel)) drawTargetFrame(ctx, { gx: t.pos.x, gy: t.pos.y, cell: BCELL });
     }
-    if (ui.itemMode === 'grenade' && ui.tapCell) {
+    // п29.10 (ADR-0244): та сама зона — для снаряда «Грому»; хмара шашки — сизим пунктиром; струмінь — ціаном
+    if ((ui.itemMode === 'grenade' || ui.itemMode === 'shell' || ui.itemMode === 'smoke') && ui.tapCell) {
       ctx.setLineDash([3, 3]);
-      ctx.strokeStyle = 'rgba(255,159,64,0.8)';
+      ctx.strokeStyle = ui.itemMode === 'smoke' ? 'rgba(190,200,214,0.9)' : 'rgba(255,159,64,0.8)';
       for (const c of grenadeZone(ui.tapCell)) {
         ctx.strokeRect(c.x * BCELL + 2, c.y * BCELL + 2, BCELL - 5, BCELL - 5);
       }
+      ctx.setLineDash([]);
+    }
+    if (ui.itemMode === 'jet' && ui.tapCell && sel && playerTurnActive()) {
+      const dir = jetDir(sel.pos, ui.tapCell);
+      ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = 'rgba(125,249,255,0.85)';
+      for (const c of dir === null ? [] : jetCells(st, sel.pos, dir, sel.weapon.range))
+        ctx.strokeRect(c.x * BCELL + 2, c.y * BCELL + 2, BCELL - 5, BCELL - 5);
       ctx.setLineDash([]);
     }
 
@@ -866,6 +947,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         ward: u.ward, // п29.3 (ADR-0237 п. 5): «Оберіг» заклинача
         ...(u.kind === 'queen' || u.kind === 'warden' ? { boss: true } : {}), // п29.5 (ADR-0239): рамка боса
         ...(wardenShielded(st, u) ? { shielded: true } : {}), // п29.5: щит Вартового
+        ...(u.jammed === true ? { jammed: true } : {}), // п29.10 (ADR-0244): заглушений «Глушником» — значок перешкод
         pose: u.id === firingId ? 'fire' : undefined, // П14.2 (ADR-0072)
         aim: u.id === firingId && activeAnim?.kind === 'tracer' ? shotAim(activeAnim.from, activeAnim.to) : undefined, // п21.6: кадр угору / вниз
         recoil: u.id === firingId ? recoil : 0, // Т.132: віддача пострілу
@@ -879,6 +961,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         flip: (facing.get(u.id) ?? native) !== native, // П14.3: дзеркало за напрямком
       });
     }
+    // п29.10 (ADR-0244): хмари «Димової шашки» — поверх юнітів (хто в хмарі — за серпанком); хмару бачать обидві сторони
+    for (const cloud of st.smoke ?? []) drawSmokeCloud(ctx, cloud.cells, BCELL);
 
     // П6.8 (ADR-0029): анімаційний шар поверх статичного стану. Рух прибульця
     // поза туманом не малюємо (movingId null — П14.4: до входу у зону видимості
@@ -1031,6 +1115,61 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     sb.title = stimWhy === null ? sbHint : sbHint + ' — ' + stimWhy.toLowerCase();
     tileReason(sb, stimWhy === null ? null : st.items?.[sel?.id ?? '']?.stim === false ? 'витрачено' : 'немає');
 
+    // п29.10 (ADR-0244; рішення власника «Плитка зброї + «Тактика»»): плитка важкої зброї — видна, коли «Грім» чи
+    // «Гейзер» у когось із загону; підпис, іконка, ціна й причина — за зброєю вибраного (як «Роль»)
+    const hb = document.getElementById('btn-heavy') as HTMLButtonElement | null;
+    const tb = document.getElementById('btn-tactics') as HTMLButtonElement | null;
+    if (hb !== null && tb !== null) {
+      hb.hidden = !st.units.some(
+        (u) => u.side === 'player' && u.alive && (u.weapon.launcher !== undefined || u.weapon.jet !== undefined) // аудит PR #619: живі
+      );
+      const hv = heavyTileView(sel);
+      hb.disabled = busy || sel === undefined || hv.reason !== null;
+      hb.title = hv.hint;
+      hb.setAttribute('aria-label', hv.label);
+      const hIcon = hb.querySelector('svg');
+      if (hIcon !== null && hIcon.dataset.icon !== hv.icon) {
+        hIcon.innerHTML = ICONS[hv.icon];
+        hIcon.dataset.icon = hv.icon;
+      }
+      const hAp = hb.querySelector<HTMLElement>('.tb-ap');
+      if (hAp !== null) hAp.textContent = hv.ap === null ? '' : hv.ap + ' AP';
+      tileReason(hb, hv.reason);
+      hb.classList.toggle('armed', ui.itemMode === 'shell' || ui.itemMode === 'jet');
+      // «Тактика»: видна, коли шашку чи глушник узяв у бій хоч хтось; картка — з двома кнопками-плитками
+      tb.hidden = !Object.values(st.items ?? {}).some((it) => it.smoke !== undefined || it.jammer !== undefined);
+      if (tb.hidden) ui.tacticsOpen = false;
+      tb.disabled = busy || sel === undefined;
+      tb.setAttribute('aria-expanded', String(ui.tacticsOpen === true));
+      tb.classList.toggle('armed', ui.tacticsOpen === true || ui.itemMode === 'smoke');
+      const card = document.getElementById('btactics');
+      if (card !== null) {
+        card.hidden = tb.hidden || ui.tacticsOpen !== true;
+        const bar = tb.parentElement;
+        // стовпчик плиток — картка праворуч від плитки, ряд (телефон) — під нею
+        if (!card.hidden && bar !== null) {
+          const column = bar.offsetHeight >= bar.offsetWidth;
+          card.style.top = (column ? tb.offsetTop : tb.offsetTop + tb.offsetHeight + 6) + 'px';
+          card.style.left = column ? '' : tb.offsetLeft + 'px';
+        }
+      }
+
+      // п29.10: 13–14 видимих плиток — щаблі щільності тулбара (index.html, клас tb-many)
+      const bar = tb.parentElement;
+      if (bar !== null) bar.classList.toggle('tb-many', bar.querySelectorAll(':scope > button:not([hidden])').length >= 13);
+    }
+    for (const item of ['smoke', 'jammer'] as const) {
+      const b = document.getElementById('btn-' + item) as HTMLButtonElement | null;
+      if (b === null) continue;
+      const why = tacticReason(st, sel, item);
+      b.disabled = busy || sel === undefined || why !== null;
+      const hint = b.dataset.hint || b.title;
+      b.dataset.hint = hint;
+      b.title = why === null ? hint : hint + ' — ' + why;
+      tileReason(b, why);
+      b.classList.toggle('armed', ui.itemMode === item);
+    }
+
     // п16.4 (ADR-0147, рішення власника «А»): одна плитка дії ролі — підпис, іконка й ціна за роллю
     // вибраного; причина — з roleActionBlock ядра (EARS 6), коротко під плиткою, повністю в підказці.
     const rb = el<HTMLButtonElement>('btn-role');
@@ -1079,6 +1218,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     ui.selectedId = null;
     ui.fireMode = null;
     ui.itemMode = null; // П11.6
+    ui.tacticsOpen = false; // п29.10: картка «Тактика»
     ui.hoverPath = null;
     ui.tapCell = null;
     ui.aimCell = null; // П6.14
@@ -1156,6 +1296,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     ui.selectedId = null;
     ui.fireMode = null;
     ui.itemMode = null; // П11.6
+    ui.tacticsOpen = false; // п29.10: картка «Тактика»
     ui.hoverPath = null;
     ui.tapCell = null;
     ui.aimCell = null; // П6.14

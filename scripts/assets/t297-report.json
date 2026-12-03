@@ -1,0 +1,34 @@
+{
+ "weapons": [
+  {
+   "name": "launcher",
+   "srcWH": [
+    881,
+    344
+   ],
+   "bbox": [
+    12,
+    2,
+    84,
+    30
+   ],
+   "opaque": 0.303,
+   "greenMax": 0
+  },
+  {
+   "name": "jet",
+   "srcWH": [
+    850,
+    449
+   ],
+   "bbox": [
+    21,
+    2,
+    74,
+    30
+   ],
+   "opaque": 0.203,
+   "greenMax": 0
+  }
+ ]
+}

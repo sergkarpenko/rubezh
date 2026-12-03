@@ -22,7 +22,7 @@ import { HIRE_SCIENTIST_PRICE, PROJECTS } from '../core/research';
 import type { Party } from '../core/save';
 import { isBankrupt, readySoldiers } from '../core/squad';
 import { ITEM_IDS, SoldierItemIdOf, WORKSHOP_CATALOG, itemUnlocked, type ItemId } from '../core/workshop';
-import { EQUIP_ITEMS, fighterBtnId, fighterReady, gunModuleFighter, inAirCombat, readyToIssue } from './panels';
+import { EQUIP_ITEMS, fighterBtnId, fighterReady, gunModuleFighter, inAirCombat, readyToIssue, wearsArmor } from './panels';
 import { incidentBtnId, incidentHoursLeft } from './incidents-panel';
 import { startBlockReason } from './research-panel';
 import { hoursText } from './text';
@@ -129,7 +129,9 @@ export function renderNextStep(btn: HTMLElement, text: string | null): void {
 function issueTarget(party: Party): StepTarget {
   for (const [itemId, slot] of EQUIP_ITEMS) {
     if (party.workshop.store[itemId] <= 0) continue;
-    const s = party.roster.soldiers.find((x) => party.workshop.equipped[x.id]?.[slot] !== true);
+    // п29.10 (аудит PR #619): броню — лише бійцеві без жодної (одна на бійця)
+    const armored = slot === 'armor' || slot === 'light';
+    const s = party.roster.soldiers.find((x) => (armored ? !wearsArmor(party, x.id) : party.workshop.equipped[x.id]?.[slot] !== true));
     if (s) return { id: 'btn-equip-' + s.id + '-' + slot };
   }
   return { selector: '#roster button' };

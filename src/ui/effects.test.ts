@@ -20,6 +20,7 @@ import { ITEM_IDS, HEAVY_ARMOR_AP_PENALTY, OPTICS_ACCURACY_BONUS } from '../core
 import { GUN_MODULE_DAMAGE } from '../core/intercept';
 import {
   armorEffect,
+  bareMaxAp,
   ARMOR_PROJECT_EFFECT,
   lightArmorEffect,
   grenadeEffect,
@@ -50,13 +51,21 @@ describe('effects: формати чисел з констант', () => {
     expect(armorEffect(10)).toBe('+1 броні (−1 від кожного влучання); −2 AP (AP 10 → ' + (10 - HEAVY_ARMOR_AP_PENALTY) + ')');
     expect(lightArmorEffect()).toBe('+1 макс. HP, +2 AP');
     expect(lightArmorEffect(10)).toBe('+1 макс. HP, +2 AP (AP 10 → 12)');
-    expect(ARMOR_PROJECT_EFFECT).toBe('Відкриває «Важку броню»: +1 броні (−1 від кожного влучання); −2 AP');
+    // п29.10 (ADR-0244): протокол — обидва види
+    expect(ARMOR_PROJECT_EFFECT).toBe('Відкриває «Важку броню» (−1 від кожного влучання, −2 AP) і «Легку броню» (+1 макс. HP, +2 AP)');
+    // 283 (а): «AP X → Y» — від AP без броні: у легкій максимум уже +2, у важкій — −2
+    expect(bareMaxAp({ maxAp: 12 }, { armor: false, light: true })).toBe(10);
+    expect(bareMaxAp({ maxAp: 8 }, { armor: true })).toBe(10);
+    expect(bareMaxAp({ maxAp: 10 })).toBe(10);
   });
 
   it('п29.9: шашка, глушник і протокол глушника — числа з combat.ts', () => {
     expect(itemEffect('smoke')).toBe('Хмара хрестом на 3 ходи закриває огляд обом сторонам; одна на бій');
     expect(itemEffect('jammer')).toBe('Голем і трутні в радіусі 3 пропускають хід; один на бій');
     expect(itemEffect('light-armor', soldier(10, 0.6))).toBe(lightArmorEffect(10));
+    // п29.10 (283 (а)): з екіпіруванням — від AP без броні: у легкій (maxAp 12) важка — «AP 10 → 8»
+    const light = { ...soldier(10, 0.6), maxAp: 12 };
+    expect(itemEffect('armor', light, { armor: false, optics: false, medkit: false, grenade: false, light: true })).toBe(armorEffect(10));
     expect(projectEffect('jammer')).toBe('Відкриває «Глушник» у «Кузні»');
     expect(plainProjectEffect('jammer')).toBe('Відкриває «Глушник» у «Кузні»');
   });
@@ -122,7 +131,7 @@ describe('п22.4: ефект «Тактичної мережі» (рішення
 
 describe('T.39: plainProjectEffect — текст картки протоколу в панелі «Дослідження»', () => {
   it('броня/око: два види броні (п29.9) / «… % замість … %» від солдата; числа з констант', () => {
-    expect(plainProjectEffect('armor', soldier(10, 0.6))).toBe('Важка броня: −1 від кожного влучання і −2 AP');
+    expect(plainProjectEffect('armor', soldier(10, 0.6))).toBe('Важка броня: −1 від кожного влучання і −2 AP; легка: +1 макс. HP і +2 AP');
     expect(plainProjectEffect('optics', soldier(10, 0.6))).toBe(
       'Точність оперативника з оком — ' + Math.round(Math.min(HIT_CHANCE_CAP, 0.6 + OPTICS_ACCURACY_BONUS) * 100) + ' % замість 60 %'
     );

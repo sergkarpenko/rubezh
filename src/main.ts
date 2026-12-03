@@ -1144,6 +1144,11 @@ if (typeof document !== 'undefined') {
       else if (id === 'ow') input.armOverwatch();
       else if (id === 'medkit') input.armMedkit();
       else if (id === 'grenade') input.armGrenade();
+      else if (id === 'heavy')
+        input.armHeavy(); // п29.10 (ADR-0244)
+      else if (id === 'tactics') input.toggleTactics();
+      else if (id === 'smoke') input.armSmoke();
+      else if (id === 'jammer') input.useJammerSelected();
       else if (id === 'stim')
         input.useStimSelected(); // п22.7 (ADR-0189)
       else if (id === 'role')

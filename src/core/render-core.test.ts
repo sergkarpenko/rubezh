@@ -85,6 +85,7 @@ import {
   recoilPx,
   sparkOffset,
   unitFrameOrigin,
+  JET_MS,
 } from './render-core';
 import { makeUnit, type GameEvent, type Unit } from './combat';
 import { WORLD_H, WORLD_W, createGeoGame, type GeoEvent } from './geo';
@@ -1858,7 +1859,8 @@ describe('п27.6: анімації «Польової допомоги», «Ри
 
 // п29.8 (ADR-0242; аудит PR #617): струмінь «Гейзера» — поки вибухом на середній клітинці; HP пачки — з його шкодою
 describe('п29.8: струмінь «Гейзера» в анімаціях', () => {
-  it('без смертей — boom на середній клітинці + числа; зі смертю — boom, згасання, числа; HP «до» — з шкодою струменя', () => {
+  // п29.10 (ADR-0244): свій кадр пари (`jet`) замість вибуху на середній клітинці; зміна HP — на ньому
+  it('без смертей — кадр струменя від стрільця + числа; зі смертю — струмінь, згасання, числа; HP «до» — з шкодою струменя', () => {
     const s1 = unit('s1', 'player', 2, 2);
     const a1 = unit('a1', 'alien', 3, 2);
     a1.hp = 4;
@@ -1870,8 +1872,9 @@ describe('п29.8: струмінь «Гейзера» в анімаціях', ()
     ];
     const live: GameEvent[] = [{ type: 'jet', unitId: 's1', cells, hits: [{ unitId: 'a1', damage: 4 }] }];
     const anims = animsFromEvents(live, [s1, a1]);
-    expect(anims.map((x) => x.kind)).toEqual(['boom', 'dnum']);
-    expect(anims[0].kind === 'boom' && anims[0].at).toEqual({ x: 4, y: 2 });
+    expect(anims.map((x) => x.kind)).toEqual(['jet', 'dnum']);
+    expect(anims[0].kind === 'jet' && [anims[0].from, anims[0].cells]).toEqual([{ x: 2, y: 2 }, cells]);
+    expect(anims[0].dur).toBe(JET_MS);
     expect(pendingHp(anims).get('a1')).toBe(8);
     const a2 = unit('a2', 'alien', 4, 2);
     a2.hp = 0;
@@ -1881,7 +1884,8 @@ describe('п29.8: струмінь «Гейзера» в анімаціях', ()
       { type: 'jet', unitId: 's1', cells: cells.slice(0, 2), hits: [{ unitId: 'a2', damage: 5 }] },
     ];
     const anims2 = animsFromEvents(dead, [s1, a2]);
-    expect(anims2.map((x) => x.kind)).toEqual(['boom', 'death', 'dnum']);
-    expect(anims2[0].kind === 'boom' && anims2[0].at).toEqual({ x: 3, y: 2 });
+    expect(anims2.map((x) => x.kind)).toEqual(['jet', 'death', 'dnum']);
+    expect(anims2[0].kind === 'jet' && anims2[0].cells).toEqual(cells.slice(0, 2));
+    expect(pendingHp(anims2).get('a2')).toBe(5);
   });
 });

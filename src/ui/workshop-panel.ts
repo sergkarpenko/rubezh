@@ -7,7 +7,7 @@
 // Логіка — виклики src/core/workshop (ADR-0002); HTML — рядком, дії — делегуванням за id кнопки (base-view.ts).
 
 import { alchemyLevel, brewLines, brewTicks as planBrewTicks, forgeTicks } from '../core/base';
-import { FORGE_WEAPONS, isForgeWeapon } from '../core/weapons';
+import { ALL_FORGE_WEAPONS, WEAPON_MOD_IDS, isForgeWeapon, type ForgeWeaponId, type WeaponModId } from '../core/weapons';
 import {
   INTERCEPTOR_COST,
   INTERCEPTOR_TICKS,
@@ -25,7 +25,7 @@ import { MAX_FIGHTERS } from '../core/intercept';
 import { REGION_IDS, REGION_NAMES, type RegionId } from '../core/regions';
 import { forgePrice, sciencePrice } from '../core/campaign';
 import { CHAMPION_TROPHY_NAME, bestLevel, missingTrophies, type TrophyCost } from '../core/research';
-import { BREW_IDS, BREW_LEVEL, FAST_BREW_LEVEL, CAULDRON_DOUBLE_LEVEL, brewItem, type BrewItemId } from '../core/workshop';
+import { ALL_BREW_IDS, BREW_LEVEL, FAST_BREW_LEVEL, CAULDRON_DOUBLE_LEVEL, brewItem, type BrewItemId } from '../core/workshop';
 import { BASE_KINDS, ENEMY_KINDS } from '../core/enemies';
 import type { WorkshopOrder } from '../core/workshop';
 import type { Party } from '../core/save';
@@ -36,7 +36,18 @@ import { weaponIconHtml } from './weapon-icon';
 // п18.5 (ADR-0157): «Пробивний заряд» (після «Анатомії Розриву») — поруч із чинними предметами
 // (ITEM_IDS ядра лишається п'ятьма предметами: на нього спираються бот і скрипти вимірів).
 // п20.4 (ADR-0168): і зброя «Кузні» — замовлення і склад тут, видача — у вікні спорядження
-export const WORKSHOP_UI_ITEMS: readonly ItemId[] = [...ITEM_IDS, 'breach-charge', ...FORGE_WEAPONS];
+// п29.10 (ADR-0244; ADR-0242, ADR-0243): «Легка броня» і «Глушник», «Грім» і «Гейзер», три модулі до зброї — у UI «Кузні»
+// (ITEM_IDS, FORGE_WEAPONS і BREW_IDS ядра лишаються переліками бота партії до п29.11)
+export const WORKSHOP_UI_ITEMS: readonly ItemId[] = [
+  ...ITEM_IDS,
+  'light-armor',
+  'breach-charge',
+  'jammer',
+  ...ALL_FORGE_WEAPONS,
+  ...WEAPON_MOD_IDS,
+];
+// п29.10: рецепти казана в UI — з «Димовою шашкою» (ALL_BREW_IDS ядра)
+export const BREW_UI_IDS: readonly BrewItemId[] = ALL_BREW_IDS;
 
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
@@ -98,9 +109,12 @@ export function orderButtonState(party: Party, id: ItemId, busy: boolean): Order
 }
 
 // Вкладки картки «Кузні»: спорядження (предмети протоколів і заряд) і зброя.
+// п29.10 (ADR-0244): третя вкладка — «Модулі» (приціл, магазин, ствол)
+const isMod = (id: ItemId): boolean => (WEAPON_MOD_IDS as readonly string[]).includes(id);
 export const FORGE_GROUPS: readonly { name: string; ids: readonly ItemId[] }[] = [
-  { name: 'Спорядження', ids: WORKSHOP_UI_ITEMS.filter((id) => !isForgeWeapon(id)) },
-  { name: 'Зброя', ids: FORGE_WEAPONS },
+  { name: 'Спорядження', ids: WORKSHOP_UI_ITEMS.filter((id) => !isForgeWeapon(id) && !isMod(id)) },
+  { name: 'Зброя', ids: ALL_FORGE_WEAPONS },
+  { name: 'Модулі', ids: WEAPON_MOD_IDS },
 ];
 
 // Стан картки «Кузні» поза сейвом: вкладка і обраний виріб.
@@ -145,10 +159,14 @@ function queueHtml(party: Party): string {
       : '') +
     '</div>';
   // склад: лише те, що є (аудит PR #516: заряд — коли досліджено чи є на складі)
-  const have = WORKSHOP_UI_ITEMS.filter((id) => w.store[id] > 0);
+  // п29.10: і зброя з модулем (`modded`) — «Грім + Приціл 1»
+  const have = WORKSHOP_UI_ITEMS.filter((id) => w.store[id] > 0).map((id) => esc(itemName(id)) + ' ' + w.store[id]);
+  for (const [wid, per] of Object.entries(w.modded ?? {}) as [ForgeWeaponId, Partial<Record<WeaponModId, number>>][])
+    for (const [mod, n] of Object.entries(per) as [WeaponModId, number][])
+      have.push(esc(itemName(wid)) + ' + ' + esc(itemName(mod)) + ' ' + n);
   html +=
     '<div class="rc-lbl">Склад</div><div class="rc-row" id="forge-store">' +
-    (have.length === 0 ? 'порожній' : have.map((id) => esc(itemName(id)) + ' ' + w.store[id]).join(' · ')) +
+    (have.length === 0 ? 'порожній' : have.join(' · ')) +
     (have.length > 0 ? '<div class="meta">видача — перед вильотом і в ростері «Загону»</div>' : '') +
     '</div>';
   return html;
@@ -208,7 +226,7 @@ function itemDetailHtml(party: Party, id: ItemId, busy: boolean): string {
     '">' +
     esc(s.text) +
     '</span></div><div class="sci-eff">' +
-    esc(itemEffect(id, party.roster.soldiers[0])) +
+    esc(itemEffect(id, party.roster.soldiers[0], party.workshop.equipped[party.roster.soldiers[0]?.id ?? ''])) + // 283 (а)
     '</div><div class="meta">Готовність через ' +
     ticksText(ticks) +
     (def.trophies !== undefined ? ' · трофеї: ' + trophyListText(def.trophies) : '') +
@@ -291,13 +309,15 @@ export function alchemyCardHtml(party: Party, busy: boolean, actions: string, ef
   if (w.brew.length > lines) side += '<div class="meta">чекають ще ' + (w.brew.length - lines) + '</div>';
   side +=
     '<div class="rc-lbl">На складі</div><div class="rc-row" id="brew-store">' +
-    BREW_IDS.map((id) => esc(itemName(id)) + ' ' + w.store[id]).join(' · ') +
+    BREW_UI_IDS.map((id) => esc(itemName(id)) + ' ' + w.store[id]).join(' · ') +
     '</div>' +
     actions;
   let main = '<div class="rc-lbl">Рецепти' + (double ? ' · дві порції за раз' : '') + '</div>';
-  for (const id of BREW_IDS) {
+  for (const id of BREW_UI_IDS) {
     const def = WORKSHOP_CATALOG[id];
     const why = brewBlockReason(party, id);
+    // п29.10 (ADR-0244): четвертий рецепт («Димова шашка») — рядок щільніший: «Зварити» праворуч від назви, ефект — під ними
+    // (у наповненій картці чотири рецепти з кнопкою під ефектом прокручувались, гейт e2e «п25.4»)
     main +=
       '<div class="rc-recipe"><div class="rc-recipe-t"><div><b>' +
       esc(def.name) +
@@ -307,15 +327,15 @@ export function alchemyCardHtml(party: Party, busy: boolean, actions: string, ef
       trophyListText(def.trophies) +
       ' · алхімік ' +
       BREW_LEVEL[id] +
-      '</span></div><div class="sci-eff">' +
-      esc(itemEffect(id)) +
-      '</div></div><button type="button" class="research" id="btn-brew-' +
+      '</span></div><button type="button" class="research" id="btn-brew-' +
       id +
       '"' +
       (busy || why !== null ? ' disabled' : '') +
       '>Зварити — ' +
       sciencePrice(def.cost, party.campaign.preset) +
-      ' кр.</button>' +
+      ' кр.</button></div><div class="sci-eff">' +
+      esc(itemEffect(id)) +
+      '</div>' +
       (why !== null && !busy ? '<div class="btn-why">' + esc(why) + '</div>' : '') +
       '</div>';
   }

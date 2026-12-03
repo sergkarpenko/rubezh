@@ -13,10 +13,12 @@ import {
   GRENADE_RANGE,
   HEAL_AP_COST,
   HEAL_AMOUNT,
+  JAM_AP_COST,
   OVERWATCH_AP_COST,
   RIFLE,
+  SMOKE_AP_COST,
 } from '../core/combat';
-import { TOOLBAR_ACTIONS, createToolbar, type ToolbarActionId } from './toolbar';
+import { TACTICS_ACTIONS, TOOLBAR_ACTIONS, createToolbar, type ToolbarActionId } from './toolbar';
 
 // No-op контекст малювання — той самий патерн, що й у battle.test.ts (jsdom
 // без пакета canvas); журнал операцій ловить малювання іконок.
@@ -59,11 +61,19 @@ describe('Т.33: ціна в AP і клавіша в кутках плитки',
       ['btn-medkit', HEAL_AP_COST + ' AP', 'M'],
       ['btn-grenade', GRENADE_AP_COST + ' AP', 'G'],
       ['btn-stim', '0 AP', 'S'], // п22.7 (ADR-0189): «Стимулятор» — 0 AP
+      ['btn-heavy', '', 'H'], // п29.10 (ADR-0244): ціну ставить renderBattle за зброєю вибраного
+      ['btn-tactics', null, null], // картка — без ціни й клавіші (клавіші — у її кнопок)
       ['btn-role', '', 'R'], // п16.4: ціну ставить renderBattle за роллю вибраного
       ['btn-evac', EVAC_AP_COST + ' AP', 'V'],
       ['btn-end', null, 'E'],
       ['btn-auto-battle', null, null],
       ['btn-position', null, 'P'], // п26.3 (ADR-0215): рішення власника «P»
+    ]);
+    // п29.10: кнопки картки «Тактика» — ціна й клавіша з констант
+    const card = TACTICS_ACTIONS.map((a) => [a.btnId, corner(a.btnId, 'tb-ap'), corner(a.btnId, 'tb-key')]);
+    expect(card).toEqual([
+      ['btn-smoke', SMOKE_AP_COST + ' AP', 'D'],
+      ['btn-jammer', JAM_AP_COST + ' AP', 'J'],
     ]);
   });
 });
@@ -73,7 +83,10 @@ describe('тулбар: перелік дій (П13.2, ADR-0066)', () => {
     const onAction = vi.fn();
     createToolbar(document.getElementById('btoolbar')!, { onAction });
     const buttons = [...document.querySelectorAll<HTMLButtonElement>('#btoolbar button')];
-    expect(buttons.map((b) => b.id)).toEqual(TOOLBAR_ACTIONS.map((a) => a.btnId)); // той самий порядок
+    // той самий порядок; п29.10 — далі кнопки картки «Тактика» (#btactics, прихована)
+    expect(buttons.map((b) => b.id)).toEqual([...TOOLBAR_ACTIONS, ...TACTICS_ACTIONS].map((a) => a.btnId));
+    expect(document.querySelector('#btactics')?.hasAttribute('hidden')).toBe(true);
+    expect([...document.querySelectorAll('#btactics button')].map((b) => b.id)).toEqual(['btn-smoke', 'btn-jammer']);
     expect(TOOLBAR_ACTIONS.map((a) => a.id)).toEqual([
       'snap',
       'aimed',
@@ -82,6 +95,8 @@ describe('тулбар: перелік дій (П13.2, ADR-0066)', () => {
       'medkit',
       'grenade',
       'stim',
+      'heavy',
+      'tactics',
       'role',
       'evac',
       'end',
@@ -96,6 +111,8 @@ describe('тулбар: перелік дій (П13.2, ADR-0066)', () => {
       'Лікування',
       'Граната',
       'Стимул',
+      'Снаряд',
+      'Тактика',
       'Роль',
       'Евакуація',
       'Кінець',
@@ -112,13 +129,13 @@ describe('тулбар: перелік дій (П13.2, ADR-0066)', () => {
       expect(b.dataset.action).toBe(b.id.replace('btn-', '')); // семантичний ід дії
     }
     for (const b of document.querySelectorAll<HTMLButtonElement>('#btoolbar button')) b.click();
-    expect(onAction.mock.calls.map((c) => c[0] as ToolbarActionId)).toEqual(TOOLBAR_ACTIONS.map((a) => a.id));
+    expect(onAction.mock.calls.map((c) => c[0] as ToolbarActionId)).toEqual([...TOOLBAR_ACTIONS, ...TACTICS_ACTIONS].map((a) => a.id));
   });
 
   it('Т.123: іконка кожної дії своя, канва при створенні тулбара не малюється', () => {
     createToolbar(document.getElementById('btoolbar')!, { onAction: vi.fn() });
     const drawn = [...document.querySelectorAll('#btoolbar svg.tb-icon')].map((i) => i.innerHTML);
-    expect(new Set(drawn).size).toBe(TOOLBAR_ACTIONS.length);
+    expect(new Set(drawn).size).toBe(TOOLBAR_ACTIONS.length + TACTICS_ACTIONS.length); // п29.10: і кнопки «Тактики»
     expect(canvasOps).toEqual([]);
   });
 });
