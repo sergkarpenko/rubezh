@@ -46,11 +46,11 @@ describe('effects: формати чисел з констант', () => {
   });
 
   it('п29.9: важка броня — броня і −AP, з поточними AP — «(AP 10 → 8)»; легка — +HP і +AP', () => {
-    expect(armorEffect()).toBe('Броня 1: −1 від влучання; −2 AP');
-    expect(armorEffect(10)).toBe('Броня 1: −1 від влучання; −2 AP (AP 10 → ' + (10 - HEAVY_ARMOR_AP_PENALTY) + ')');
+    expect(armorEffect()).toBe('+1 броні (−1 від кожного влучання); −2 AP');
+    expect(armorEffect(10)).toBe('+1 броні (−1 від кожного влучання); −2 AP (AP 10 → ' + (10 - HEAVY_ARMOR_AP_PENALTY) + ')');
     expect(lightArmorEffect()).toBe('+1 макс. HP, +2 AP');
     expect(lightArmorEffect(10)).toBe('+1 макс. HP, +2 AP (AP 10 → 12)');
-    expect(ARMOR_PROJECT_EFFECT).toBe('Відкриває легку (+1 макс. HP, +2 AP) і важку (Броня 1: −1 від влучання; −2 AP) броню');
+    expect(ARMOR_PROJECT_EFFECT).toBe('Відкриває «Важку броню»: +1 броні (−1 від кожного влучання); −2 AP');
   });
 
   it('п29.9: шашка, глушник і протокол глушника — числа з combat.ts', () => {
@@ -122,7 +122,7 @@ describe('п22.4: ефект «Тактичної мережі» (рішення
 
 describe('T.39: plainProjectEffect — текст картки протоколу в панелі «Дослідження»', () => {
   it('броня/око: два види броні (п29.9) / «… % замість … %» від солдата; числа з констант', () => {
-    expect(plainProjectEffect('armor', soldier(10, 0.6))).toBe('Легка броня: +1 HP і +2 AP; важка: −1 від кожного влучання і −2 AP');
+    expect(plainProjectEffect('armor', soldier(10, 0.6))).toBe('Важка броня: −1 від кожного влучання і −2 AP');
     expect(plainProjectEffect('optics', soldier(10, 0.6))).toBe(
       'Точність оперативника з оком — ' + Math.round(Math.min(HIT_CHANCE_CAP, 0.6 + OPTICS_ACCURACY_BONUS) * 100) + ' % замість 60 %'
     );

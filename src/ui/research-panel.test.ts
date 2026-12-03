@@ -88,7 +88,7 @@ describe('п25.4: картка «Лабораторії» — широка, вк
     openLab();
     expect(tile('armor').getAttribute('aria-pressed')).toBe('true');
     const s = party.roster.soldiers[0];
-    expect(q('.rc-detail').textContent).toContain('Легка броня: +1 HP і +2 AP; важка'); // п29.9
+    expect(q('.rc-detail').textContent).toContain('Важка броня: −1 від кожного влучання і −2 AP'); // п29.9
     expect(q('.rc-detail').textContent).toContain('Час ≈ 14 діб, з двома — 7');
     expect(b('btn-start-0').textContent).toBe('Дослідити — 96 кр.');
     tile('optics').click();

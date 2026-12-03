@@ -529,7 +529,7 @@ describe('property: бій на випадковому бойовищі', () => 
         const cells = [center, { x: center.x + 1, y: center.y }, { x: center.x, y: center.y + 1 }].filter(
           (c) => isInside(s.map, c) && !s.map.blocked.has(key(c))
         );
-        const smoky = { ...alone, smoke: [{ cells, left: SMOKE_TURNS }] };
+        const smoky = { ...alone, smoke: [{ cells, left: SMOKE_TURNS, side: 'player' as const }] };
         const less = computeVisibleCells(smoky, from, s.units[0].side);
         expect([...less].filter((c) => !base.has(c))).toEqual([]);
         for (const c of cells) if (distance(c, from) > 1) expect(less.has(key(c)), 'клітинка в хмарі видна здалеку ' + key(c)).toBe(false);

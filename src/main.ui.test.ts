@@ -2114,7 +2114,7 @@ describePage('П12.5: зрозумілість розвитку — числов
     ).roster.soldiers[0];
     btn('geo-view-base').click();
     btn('bv-place-0').click();
-    expect(detail('rc-prj-armor')).toContain('Легка броня: +1 HP і +2 AP; важка: −1 від кожного влучання і −2 AP'); // п29.9
+    expect(detail('rc-prj-armor')).toContain('Важка броня: −1 від кожного влучання і −2 AP'); // п29.9
     expect(detail('rc-prj-optics')).toContain(
       'Точність оперативника з оком — ' +
         Math.round(Math.min(HIT_CHANCE_CAP, s0.firingAccuracy + OPTICS_ACCURACY_BONUS) * 100) +

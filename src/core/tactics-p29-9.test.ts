@@ -14,6 +14,7 @@ import {
   hasLineOfSight,
   hasTerrainLine,
   makeUnit,
+  moveUnit,
   resolveAttack,
   seenEnemies,
   setOverwatch,
@@ -336,7 +337,7 @@ describe('п29.9: «Димова шашка» (EARS 12)', () => {
     expect(hasTerrainLine(st, s.pos, a.pos)).toBe(true); // лінія кидка хмари не бачить
   });
 
-  it('граната в хмару летить; дозор крізь хмару не стріляє', () => {
+  it('граната в хмару летить; дозор крізь хмару не стріляє (без хмари — стріляє)', () => {
     const s = op('p0', at(2, 5));
     const a = foe('a0', at(9, 5));
     const st = withItems(battle([s, a]), 'p0', { smoke: true });
@@ -344,9 +345,45 @@ describe('п29.9: «Димова шашка» (EARS 12)', () => {
     throwSmoke(st, 'p0', at(6, 5));
     s.ap = 10;
     expect(throwGrenade(st, 'p0', at(6, 5)).affected).toEqual([]);
-    setOverwatch(st, 'p0');
+    const watchAndWalk = (g: GameState): boolean => {
+      setOverwatch(g, 'p0');
+      endTurn(g);
+      moveUnit(g, 'a0', [at(9, 4)]); // ворог іде за хмарою в лінії дозору
+      return g.log.some((e) => e.type === 'shot');
+    };
+    expect(watchAndWalk(st)).toBe(false);
+    expect(watchAndWalk(battle([op('p0', at(2, 5)), foe('a0', at(9, 5))]))).toBe(true);
+  });
+
+  it('промінь Вартового крізь хмару не йде (аудит PR #618); боєць у хмарі впритул — дістає', () => {
+    const w = makeEnemy('warden', 'w0', 0, at(2, 5));
+    const near = op('p0', at(3, 5)); // у хмарі впритул до Вартового
+    const mid = op('p3', at(5, 5));
+    const hidden = op('p1', at(8, 5)); // у хмарі далеко — промінь до нього не доходить
+    const st = createGame({ map: openMap(), units: [w, near, mid, hidden], rng: minRoll, startingSide: 'alien' });
+    st.smoke = [{ cells: [at(3, 5), at(8, 5)], left: 3, side: 'player' }];
+    resolveAttack(st, 'w0', 'p0', 'aimed');
+    expect(st.log.filter((e) => e.type === 'shot').map((e) => e.type === 'shot' && e.targetId)).toEqual(['p0', 'p3']);
+    expect(hidden.hp).toBe(10);
+  });
+
+  it('порожня хмара — відмова: усі клітинки хреста — стіни чи край мапи', () => {
+    const s = op('p0', at(2, 2));
+    const st = withItems(battle([s, foe('a0', at(9, 9))], openMap(20, 20, ['0,5', '1,5', '0,4', '0,6'])), 'p0', { smoke: true });
+    expect(() => throwSmoke(st, 'p0', at(0, 5))).toThrow('Хмарі немає місця');
+    expect([s.ap, st.items?.p0.smoke, st.smoke]).toEqual([10, true, undefined]);
+  });
+
+  it('хмара сторони ворогів рахує початки ходу ворогів — теж 3 ходи кожної сторони', () => {
+    const st = withItems(battle([op('p0', at(2, 2)), foe('a0', at(9, 9))]), 'a0', { smoke: true });
     endTurn(st);
-    expect(st.log.some((e) => e.type === 'shot')).toBe(false);
+    throwSmoke(st, 'a0', at(9, 6));
+    round(st);
+    round(st);
+    endTurn(st); // третій хід загону — ще в хмарі
+    expect(smokeCells(st)?.size).toBe(5);
+    endTurn(st);
+    expect(st.smoke).toBeUndefined();
   });
 
   it('хмара стоїть 3 ходи кожної сторони і зникає на початку 4-го ходу загону (подія smoke_end)', () => {
@@ -404,9 +441,11 @@ describe('п29.9: «Глушник» (EARS 12)', () => {
   it('радіус — Чебишов 3, стіни не заважають; боси й свої турелі — ні; без цілей теж спрацьовує', () => {
     const s = op('p0', at(5, 5));
     const queen = makeEnemy('queen', 'q0', 0, at(6, 5));
+    const warden = makeEnemy('warden', 'w0', 2, at(5, 7));
+    const theirs = makeUnit({ id: 'x0', side: 'alien', pos: at(4, 4), turret: true }); // турель іншої сторони — не голем і не рій
     const turret = makeUnit({ id: 't0', side: 'player', pos: at(4, 5), turret: true });
     const behind = makeEnemy('golem', 'g0', 1, at(5 + JAM_RADIUS, 5 + JAM_RADIUS));
-    const st = withItems(battle([s, queen, turret, behind], openMap(20, 20, ['6,6', '7,7'])), 'p0', { jammer: true });
+    const st = withItems(battle([s, queen, warden, theirs, turret, behind], openMap(20, 20, ['6,6', '7,7'])), 'p0', { jammer: true });
     expect(useJammer(st, 'p0')).toEqual(['g0']);
     const st2 = withItems(battle([op('p0', at(5, 5)), foe('a0', at(15, 15))]), 'p0', { jammer: true });
     expect(useJammer(st2, 'p0')).toEqual([]);

@@ -358,7 +358,8 @@ export function battleEventText(
   if (e.type === 'boss_stage') return unitSeen(e.unitId) ? { text: '✹ ' + name(e.unitId) + ' лютує!', cls: 'lose' } : null;
   if (e.type === 'boss_shield')
     return unitSeen(e.unitId) ? { text: '◈ ' + name(e.unitId) + ': щит поглинув ' + e.absorbed + ' — тримають вузли', cls: '' } : null;
-  // п29.9 (ADR-0243): «Димова шашка» і «Глушник» (вигляд і звук — п29.10); у тумані — без імені
+  // п29.9 (ADR-0243): «Димова шашка» і «Глушник» (вигляд і звук — п29.10); кидає й вмикає лише боєць загону — його видно;
+  // заглушених у тумані не називаємо
   if (e.type === 'smoke')
     return { text: '☁ ' + name(e.unitId) + ' кидає димову шашку в (' + e.center.x + ', ' + e.center.y + ')', cls: '' };
   if (e.type === 'smoke_end') return { text: '☁ Хмара розвіялась', cls: '' };

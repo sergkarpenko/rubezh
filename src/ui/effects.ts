@@ -56,7 +56,8 @@ export function pct(x: number): string {
 
 // п29.9 (ADR-0243): «Важка броня» (колишня «Композитна»): броня і −AP; з поточними AP оперативника — «(AP 10 → 8)».
 export function armorEffect(currentMaxAp?: number): string {
-  const base = 'Броня ' + HEAVY_ARMOR + ': −' + HEAVY_ARMOR + ' від влучання; −' + HEAVY_ARMOR_AP_PENALTY + ' AP';
+  // «+1 броні» — поверх «Панцира» сержанта виходить 2 (аудит PR #618)
+  const base = '+' + HEAVY_ARMOR + ' броні (−' + HEAVY_ARMOR + ' від кожного влучання); −' + HEAVY_ARMOR_AP_PENALTY + ' AP';
   return currentMaxAp === undefined ? base : base + ' (AP ' + currentMaxAp + ' → ' + (currentMaxAp - HEAVY_ARMOR_AP_PENALTY) + ')';
 }
 
@@ -66,8 +67,9 @@ export function lightArmorEffect(currentMaxAp?: number): string {
   return currentMaxAp === undefined ? base : base + ' (AP ' + currentMaxAp + ' → ' + (currentMaxAp + LIGHT_ARMOR_AP_BONUS) + ')';
 }
 
-// п29.9 (ADR-0243): протокол броні відкриває обидва види; тексти шашки й глушника (числа — з констант ядра)
-export const ARMOR_PROJECT_EFFECT = 'Відкриває легку (' + lightArmorEffect() + ') і важку (' + armorEffect() + ') броню';
+// п29.9 (ADR-0243): протокол броні відкриває обидва види, але легку броню «Кузня» покаже з UI п29.10 (аудит PR #618) —
+// до нього текст протоколу називає лише важку; тексти шашки й глушника (числа — з констант ядра)
+export const ARMOR_PROJECT_EFFECT = 'Відкриває «Важку броню»: ' + armorEffect();
 export const SMOKE_EFFECT = 'Хмара хрестом на ' + SMOKE_TURNS + ' ходи закриває огляд обом сторонам; одна на бій';
 export const JAMMER_EFFECT = 'Голем і трутні в радіусі ' + JAM_RADIUS + ' пропускають хід; один на бій';
 export const JAMMER_PROJECT_EFFECT = 'Відкриває «Глушник» у «Кузні»';
@@ -251,17 +253,8 @@ const NUM_GEN: Record<number, string> = { 1: 'одного', 2: 'двох', 3: '
 export function plainProjectEffect(id: ProjectId, soldier?: Unit): string {
   switch (id) {
     case 'armor':
-      return (
-        'Легка броня: +' +
-        LIGHT_ARMOR_HP_BONUS +
-        ' HP і +' +
-        LIGHT_ARMOR_AP_BONUS +
-        ' AP; важка: −' +
-        HEAVY_ARMOR +
-        ' від кожного влучання і −' +
-        HEAVY_ARMOR_AP_PENALTY +
-        ' AP'
-      );
+      // п29.9: легка броня — у тексті з UI п29.10 (як ARMOR_PROJECT_EFFECT)
+      return 'Важка броня: −' + HEAVY_ARMOR + ' від кожного влучання і −' + HEAVY_ARMOR_AP_PENALTY + ' AP';
     case 'optics':
       return soldier === undefined
         ? 'Точність оперативника з оком — +' + Math.round(OPTICS_ACCURACY_BONUS * 100) + ' %'
