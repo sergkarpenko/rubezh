@@ -157,6 +157,7 @@ describe('п29.10: модуль, броня, шашка й глушник у в�
     lo.close();
     lo.open(vi.fn());
     expect(weaponChoices(party, s)).toEqual(['rifle', 'launcher', 'jet']);
+    expect(btn('btn-lo-w-' + s.id + '-jet').title).toContain('на складі з модулем «Ствол» 1');
     btn('btn-lo-w-' + s.id + '-jet').click();
     expect(party.workshop.equipped[s.id]).toMatchObject({ weapon: 'jet', mod: 'long-barrel' });
     expect(party.workshop.store.launcher).toBe(1);

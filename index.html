@@ -3034,30 +3034,32 @@
         }
         /* п29.10 (ADR-0244): з плиткою зброї й «Тактикою» — 13–14 плиток (клас tb-many ставить renderBattle). Щаблі —
            на 14 плиток із проміжком 3: звичайні 14 × 58 + 13 × 3 = 851 px; компактні (52 px) — 767; щільні (48 px) —
-           711; нижче — два стовпчики (7 рядів: 7 × 58 + 6 × 6 = 448 px), нижче 377 px — щільні два стовпчики. */
+           711; нижче — два стовпчики (7 рядів: 7 × 58 + 6 × 6 = 448 px), нижче 448 px — щільні два стовпчики (7 × 48 + 6 × 2 =
+           348 px). Селектор з :has(#btactics) — специфічність не нижча за правила «Стимулу» (аудит PR #619: з ним іконка
+           лишалась 30 px і 14 плиток виходили за сцену 712–728 px); при рівній — правило нижче виграє. */
         @container bstage (max-height: 851px) {
-          #btoolbar.tb-many {
+          #btoolbar.tb-many:has(#btactics) {
             gap: 3px;
           }
-          #btoolbar.tb-many button svg.tb-icon {
+          #btoolbar.tb-many:has(#btactics) button svg.tb-icon {
             height: 30px;
             padding: 4px 5px 0;
           }
         }
         @container bstage (max-height: 767px) {
-          #btoolbar.tb-many button svg.tb-icon {
+          #btoolbar.tb-many:has(#btactics) button svg.tb-icon {
             height: 24px;
             padding: 2px 4px 0;
           }
         }
         @container bstage (max-height: 711px) {
-          #btoolbar.tb-many {
+          #btoolbar.tb-many:has(#btactics) {
             display: grid;
             grid-template-columns: repeat(2, 64px);
             align-content: start;
             gap: 6px;
           }
-          #btoolbar.tb-many button svg.tb-icon {
+          #btoolbar.tb-many:has(#btactics) button svg.tb-icon {
             height: 36px;
             padding: 7px 4px 0;
           }
@@ -3067,13 +3069,21 @@
         }
         @container bstage (max-height: 377px) {
           #btoolbar,
-          #btoolbar.tb-many,
           #btoolbar:has(#btn-stim:not([hidden])) {
             gap: 3px 6px; /* ряди щільніші, ширина двох стовпчиків — 134 px, як з Т.118 */
           }
           #btoolbar button svg.tb-icon,
           #btoolbar.tb-many button svg.tb-icon,
           #btoolbar:has(#btn-stim:not([hidden])) button svg.tb-icon {
+            height: 24px;
+            padding: 2px 4px 0;
+          }
+        }
+        @container bstage (max-height: 447px) {
+          #btoolbar.tb-many:has(#btactics) {
+            gap: 2px 6px; /* 7 × 48 + 6 × 2 = 348 px: сцена 1024 × 560 — 350 px; правило нижче за щабель 377 — виграє в нього */
+          }
+          #btoolbar.tb-many:has(#btactics) button svg.tb-icon {
             height: 24px;
             padding: 2px 4px 0;
           }

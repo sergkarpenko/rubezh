@@ -874,6 +874,9 @@ describe('T.39: readyToIssue — лічильник на вкладці «Заг
     expect(readyToIssue(party)).toBe(0);
     delete party.workshop.equipped[party.roster.soldiers[0].id];
     expect(readyToIssue(party)).toBe(1);
+    // аудит PR #619: легка й важка разом — не більше, ніж бійців без броні
+    party.workshop.store.armor = 1;
+    expect(readyToIssue(party)).toBe(1);
   });
 });
 

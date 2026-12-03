@@ -210,6 +210,16 @@ describe('п29.10: плитки «Снаряд» / «Тактика» і кар�
     key(f, 'Escape'); // Esc спершу закриває картку
     expect(document.getElementById('btactics')!.hidden).toBe(true);
     expect(f.ui.selectedId).toBe(b.id);
+    // аудит PR #619: інша дія тулбара чи клавіша теж закриває картку
+    f.input.toggleTactics();
+    expect(document.getElementById('btactics')!.hidden).toBe(false);
+    f.input.armFire('snap');
+    expect(document.getElementById('btactics')!.hidden).toBe(true);
+    // загиблий носій важкої зброї плитку не тримає
+    a.alive = false;
+    b.alive = false;
+    f.battle.renderBattle();
+    expect(btn('btn-heavy').hidden).toBe(true);
   });
 });
 
@@ -220,6 +230,8 @@ describe('п29.10: дії снаряда, струменя, шашки й глу
     const u = st.units.find((x) => x.side === 'player')!;
     u.weapon = { ...WEAPONS.launcher };
     f.ui.selectedId = u.id;
+    f.input.onKeyDown({ code: 'KeyH', key: 'h', ctrlKey: true } as KeyboardEvent); // Ctrl+H — історія браузера, не снаряд
+    expect(f.ui.itemMode).toBeNull();
     key(f, 'KeyH');
     expect(f.ui.itemMode).toBe('shell');
     expect(f.binfo()).toContain('снаряд: тапніть видиму клітинку');
@@ -351,20 +363,53 @@ describe('п29.10: дії снаряда, струменя, шашки й глу
     f.input.useJammerSelected();
     expect(f.binfo()).toContain('глушника немає');
     st.items = { [u.id]: { medkit: false, grenade: false, jammer: true } };
-    const g = makeEnemy('golem', 'g9', 0, { x: u.pos.x, y: u.pos.y });
-    g.pos = freeCell(f, u, 3);
+    // видимий голем — впритул; другий — у тумані (у #binfo не лічиться, аудит PR #619)
+    const near = [
+      { x: 1, y: 0 },
+      { x: -1, y: 0 },
+      { x: 0, y: 1 },
+      { x: 0, y: -1 },
+      { x: 1, y: 1 },
+      { x: -1, y: -1 },
+      { x: 1, y: -1 },
+      { x: -1, y: 1 },
+    ]
+      .map((d) => ({ x: u.pos.x + d.x, y: u.pos.y + d.y }))
+      .find(
+        (c) =>
+          c.x >= 0 &&
+          c.y >= 0 &&
+          c.x < st.map.width &&
+          c.y < st.map.height &&
+          !isBlocked(st.map, c) &&
+          !st.units.some((x) => x.alive && x.pos.x === c.x && x.pos.y === c.y)
+      )!;
+    const g = makeEnemy('golem', 'g9', 0, near);
     st.units.push(g);
+    const hid = makeEnemy('golem', 'g8', 0, { x: u.pos.x, y: u.pos.y });
+    hid.pos = (() => {
+      for (let dx = -3; dx <= 3; dx++)
+        for (let dy = -3; dy <= 3; dy++) {
+          const c = { x: u.pos.x + dx, y: u.pos.y + dy };
+          if (c.x < 0 || c.y < 0 || c.x >= st.map.width || c.y >= st.map.height || isBlocked(st.map, c)) continue;
+          if (st.units.some((x) => x.alive && x.pos.x === c.x && x.pos.y === c.y)) continue;
+          if (!sideSees(st, 'player', c)) return c;
+        }
+      return null;
+    })() ?? { x: -100, y: -100 };
+    if (hid.pos.x >= 0) st.units.push(hid);
     f.input.onKeyDown({ code: 'KeyJ', key: 'j', repeat: true } as KeyboardEvent);
     expect(st.items[u.id]!.jammer).toBe(true);
     key(f, 'KeyJ');
     expect(st.items[u.id]!.jammer).toBe(false);
     expect(g.jammed).toBe(true);
+    if (hid.pos.x >= 0) expect(hid.jammed).toBe(true); // ядро глушить і невидимого
     expect(u.ap).toBe(u.maxAp - JAM_AP_COST);
-    expect(f.binfo()).toContain('заглушено 1');
+    expect(f.binfo()).toContain('заглушено 1:'); // лише видимий
     expect(f.pushed.some((a) => a.kind === 'jam')).toBe(true);
     ops.length = 0;
     f.battle.renderBattle();
-    if (sideSees(st, 'player', g.pos)) expect(ops).toContain('strokeStyle=#7df9ff'); // значок перешкод над видимим
+    expect(ops).toContain('strokeStyle=#7df9ff'); // значок перешкод над видимим (без проводки jammed — немає)
     f.input.useJammerSelected();
     expect(f.binfo()).toContain('глушник уже спрацював');
   });

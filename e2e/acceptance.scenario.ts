@@ -2399,7 +2399,7 @@ test('п29.10: «Грім», модуль, броня, шашка й глушн�
   await expect(page.locator('#log')).toContainText('Збережено: слот 1.');
   await page.evaluate(() => {
     const d = JSON.parse(localStorage.getItem('rubezh.save.1')!) as { state: { workshop: { store: Record<string, number> } } };
-    Object.assign(d.state.workshop.store, { launcher: 1, mag: 1, 'light-armor': 1, smoke: 1, jammer: 1 });
+    Object.assign(d.state.workshop.store, { launcher: 1, mag: 1, 'light-armor': 1, smoke: 1, jammer: 1, stim: 1 });
     localStorage.setItem('rubezh.save.1', JSON.stringify(d));
   });
   await page.locator('#btn-load-1').click();
@@ -2417,6 +2417,7 @@ test('п29.10: «Грім», модуль, броня, шашка й глушн�
   await page.locator(`#btn-lo-i-${id}-smoke`).click();
   await page.locator(`#btn-lo-i-${id}-jammer`).click();
   await expect(page.locator(`#btn-lo-i-${id}-jammer`)).toHaveText('− зняти: глушник');
+  await page.locator(`#btn-lo-i-${id}-stim`).click(); // аудит PR #619: і «Стимул» — 14 плиток
   await page.locator('#btn-deploy').click();
   await expect(page.locator('#btn-heavy')).toBeVisible();
   await expect(page.locator('#btn-tactics')).toBeVisible();
@@ -2427,30 +2428,37 @@ test('п29.10: «Грім», модуль, броня, шашка й глушн�
     'O',
     'M',
     'G',
+    'S',
     'H',
     'R',
     'V',
     'E',
     'P',
   ]);
+  // аудит PR #619: 14 плиток (і «Стимул») — низ тулбара в межах сцени бою, на висотах сцени між щаблями
   for (const [w, h] of [
     [1366, 768],
+    [1536, 864],
+    [1600, 900],
     [1024, 560],
+    [1024, 640],
   ] as const) {
     await page.setViewportSize({ width: w, height: h });
     const m = await page.evaluate(() => ({
       tb: Math.round(document.getElementById('btoolbar')!.getBoundingClientRect().bottom),
+      stage: Math.round(document.getElementById('battle-stage')!.getBoundingClientRect().bottom),
       field: Math.round(document.getElementById('battle')!.getBoundingClientRect().width),
       page: document.documentElement.scrollHeight,
       win: window.innerHeight,
     }));
+    expect(m.tb, w + '×' + h + ': тулбар із «Снарядом» і «Тактикою» нижче сцени бою').toBeLessThanOrEqual(m.stage + 1);
     expect(m.tb, w + '×' + h + ': тулбар із «Снарядом» і «Тактикою» нижче вікна').toBeLessThanOrEqual(m.win);
     expect(m.page, w + '×' + h + ': сторінка бою вища за вікно').toBeLessThanOrEqual(m.win);
     expect(m.field, w + '×' + h + ': поле бою не зникло').toBeGreaterThan(300);
   }
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.locator('#bsquad .sq-card:has([data-weapon="launcher"])').click();
-  await page.keyboard.press('KeyH');
+  await page.locator('#btn-heavy').click(); // плитка — гілка heavy в onAction (main.ts)
   await expect(page.locator('#binfo')).toContainText('снаряд: тапніть видиму клітинку');
   await expect(page.locator('#btn-heavy')).toHaveClass(/armed/);
   await page.keyboard.press('Escape');
@@ -2460,7 +2468,12 @@ test('п29.10: «Грім», модуль, броня, шашка й глушн�
   const box = await card.boundingBox();
   expect(box!.x + box!.width, 'картка «Тактика» в межах вікна').toBeLessThanOrEqual(1366);
   await expect(page.locator('#btn-smoke .tb-key')).toHaveText('D');
-  await page.keyboard.press('KeyJ');
+  await page.locator('#btn-smoke').click(); // гілка smoke — зводить шашку і закриває картку
+  await expect(page.locator('#binfo')).toContainText('Шашка: тапніть клітинку епіцентру');
+  await expect(card).toBeHidden();
+  await page.keyboard.press('Escape');
+  await page.locator('#btn-tactics').click();
+  await page.locator('#btn-jammer').click(); // гілка jammer
   await expect(page.locator('#binfo')).toContainText('«Глушник» (радіус');
   await expect(card).toBeHidden();
   expect(errors, 'помилки сторінки: ' + errors.join(' | ')).toEqual([]);

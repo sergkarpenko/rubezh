@@ -1033,8 +1033,10 @@ export function animsFromEvents(
       continue;
     }
     if (e.type === 'smoke') {
-      // п29.10 (ADR-0244): хмара шашки наростає на своїх видимих клітинках (хмару в тумані не видно)
-      const cells = e.cells.filter((c) => seen(c));
+      // п29.10 (ADR-0244): хмара шашки наростає на своїх клітинках. Шашка гравця — на всіх (клітинку хмари видно лише
+      // впритул, а набір видимості — після кидка: фільтр гасив кадр, аудит PR #619); чужа — лише на видимих
+      const thrower = byId.get(e.unitId);
+      const cells = thrower?.side === 'player' ? e.cells : e.cells.filter((c) => seen(c));
       if (cells.length > 0) anims.push(makeSmokeAnim(cells));
       i++;
       continue;

@@ -89,7 +89,14 @@ export function loadoutHtml(party: Party, squad: readonly Unit[]): string {
     const career = party.roster.careers[s.id];
     const weapons = weaponChoices(party, s)
       .map((w) => {
-        const store = w === 'rifle' || w === held ? '' : ' · на складі ' + party.workshop.store[w];
+        // аудит PR #619: зброя лише з модулем — «на складі з модулем «X» N» (видається з першим таким модулем)
+        const only = w === 'rifle' || w === held || party.workshop.store[w] > 0 ? undefined : storedMod(party, w);
+        const store =
+          w === 'rifle' || w === held
+            ? ''
+            : only !== undefined
+              ? ' · на складі з модулем «' + itemName(only) + '» ' + stockOf(party.workshop, w, only)
+              : ' · на складі ' + party.workshop.store[w];
         return button(
           'btn-lo-w-' + s.id + '-' + w,
           WEAPONS[w].name,

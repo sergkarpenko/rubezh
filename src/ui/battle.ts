@@ -1120,7 +1120,9 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const hb = document.getElementById('btn-heavy') as HTMLButtonElement | null;
     const tb = document.getElementById('btn-tactics') as HTMLButtonElement | null;
     if (hb !== null && tb !== null) {
-      hb.hidden = !st.units.some((u) => u.side === 'player' && (u.weapon.launcher !== undefined || u.weapon.jet !== undefined));
+      hb.hidden = !st.units.some(
+        (u) => u.side === 'player' && u.alive && (u.weapon.launcher !== undefined || u.weapon.jet !== undefined) // аудит PR #619: живі
+      );
       const hv = heavyTileView(sel);
       hb.disabled = busy || sel === undefined || hv.reason !== null;
       hb.title = hv.hint;

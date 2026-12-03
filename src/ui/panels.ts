@@ -110,17 +110,22 @@ export function gateCell(party: Pick<Party, 'geo'>): Vec2 {
 // прямо зараз: для кожного з броня/око/гель/граната — min(«на складі»,
 // «оперативників без цього предмета»); гарматний модуль оперативникам не
 // видається (встановлюється на перехоплювач). У бою/банкрутстві — 0 (main.ts).
+// п29.10 (ADR-0244): боєць у броні — легкій чи важкій (друга не видається, equipItem ядра)
+export function wearsArmor(party: Party, id: string): boolean {
+  const eq = party.workshop.equipped[id];
+  return eq?.armor === true || eq?.light === true;
+}
+
 export function readyToIssue(party: Party): number {
   let n = 0;
   for (const [itemId, slot] of EQUIP_ITEMS) {
-    // п29.10: броня одна на бійця — легку чи важку можна видати лише тому, хто без жодної
-    const armored = slot === 'armor' || slot === 'light';
-    const without = party.roster.soldiers.filter((soldier) => {
-      const eq = party.workshop.equipped[soldier.id];
-      return armored ? eq?.armor !== true && eq?.light !== true : eq?.[slot] !== true;
-    }).length;
+    if (slot === 'armor' || slot === 'light') continue;
+    const without = party.roster.soldiers.filter((soldier) => party.workshop.equipped[soldier.id]?.[slot] !== true).length;
     n += Math.min(party.workshop.store[itemId], without);
   }
+  // п29.10 (аудит PR #619): броня одна на бійця — легка й важка разом, лише тим, хто без жодної
+  const bare = party.roster.soldiers.filter((s) => !wearsArmor(party, s.id)).length;
+  n += Math.min(party.workshop.store.armor + party.workshop.store['light-armor'], bare);
   return n;
 }
 
@@ -681,12 +686,16 @@ export function createPanels(deps: PanelsDeps): Panels {
         const b = document.createElement('button');
         b.id = 'btn-equip-' + s.id + '-' + slot;
         b.textContent = on ? label + ' ✓' : label;
-        b.disabled = busy || (!on && party.workshop.store[itemId] <= 0);
+        // аудит PR #619: у бійця вже інша броня — кнопка другої вимкнена з причиною (ядро однаково відмовить)
+        const otherArmor = !on && (slot === 'armor' || slot === 'light') && wearsArmor(party, s.id);
+        b.disabled = busy || otherArmor || (!on && party.workshop.store[itemId] <= 0);
         b.title = on
           ? 'Зняти «' + itemName(itemId) + '» — назад на склад'
-          : party.workshop.store[itemId] > 0
-            ? 'Спорядити «' + itemName(itemId) + '» зі складу — ' + itemEffect(itemId, s, eq)
-            : '«' + itemName(itemId) + '» немає на складі — замовте в «Кузні»';
+          : otherArmor
+            ? 'Оперативник уже в броні — спершу зніміть її'
+            : party.workshop.store[itemId] > 0
+              ? 'Спорядити «' + itemName(itemId) + '» зі складу — ' + itemEffect(itemId, s, eq)
+              : '«' + itemName(itemId) + '» немає на складі — замовте в «Кузні»';
         b.onclick = () => {
           try {
             if (on) unequipItem(party.workshop, s, itemId);

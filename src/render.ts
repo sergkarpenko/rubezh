@@ -1261,7 +1261,7 @@ function puffs(ctx: CanvasRenderingContext2D, gx: number, gy: number, cell: numb
   }
 }
 
-// Статична хмара шашки (стан бою, `GameState.smoke`): видимі клітинки — сизі клуби поверх юнітів.
+// Статична хмара шашки (стан бою, `GameState.smoke`): усі клітинки хмари (її бачать обидві сторони) — сизі клуби поверх юнітів.
 export function drawSmokeCloud(ctx: CanvasRenderingContext2D, cells: readonly { x: number; y: number }[], cell: number): void {
   if (cells.length === 0) return;
   const a0 = alphaOf(ctx);

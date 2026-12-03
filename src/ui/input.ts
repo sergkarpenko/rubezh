@@ -59,7 +59,7 @@ import { BCELL } from './grid';
 import { cellAt, revealCell } from './field-zoom';
 import { MODE_LABEL } from './journal';
 import { sniperDesc } from './roles';
-import { byGender } from './text';
+import { byGender, plural } from './text';
 import { evacBlockReason, jetDir, type BattleUI, type BattleUIState } from './battle';
 
 // П7: чиста частина cellFromEvent — координати вікна (CSS) → клітинка бойовища
@@ -156,6 +156,11 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
 
   // Т.131: закрити меню на ворогові (Esc, клік повз, зведення режиму, кінець ходу)
   function closeMenu(): void {
+    // аудит PR #619: будь-яка дія тулбара, клавіша чи вибір бійця закриває й картку «Тактика» (вона лежить поверх поля)
+    if (ui.tacticsOpen === true) {
+      ui.tacticsOpen = false;
+      if (ui.menuId === null) battle.renderBattle();
+    }
     if (ui.menuId === null) return;
     ui.menuId = null;
     battle.renderBattle();
@@ -504,8 +509,8 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
         ui.tapCell = cell;
         battle.binfo(
           'Струмінь — ' +
-            cells.length +
-            ' клітинки, б’є всіх на лінії, і своїх. Повторний тап у цей бік — постріл (' +
+            plural(cells.length, 'клітинка', 'клітинки', 'клітинок') +
+            ', б’є всіх на лінії, і своїх. Повторний тап у цей бік — постріл (' +
             (sel.weapon.jet?.apCost ?? 0) +
             ' AP).'
         );
@@ -1158,14 +1163,19 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     ui.tacticsOpen = false;
     try {
       const prevLen = st.log.length;
-      const hit = useJammer(st, sel.id);
+      // аудит PR #619: туман не видає ворогів — лічимо лише видимих заглушених (як рядок журналу п29.9)
+      const vis = battle.visibleCells();
+      const hit = useJammer(st, sel.id).filter((id) => {
+        const t = st.units.find((x) => x.id === id);
+        return t !== undefined && vis.has(t.pos.x + ',' + t.pos.y) && !hiddenFrom(st, t, 'player');
+      });
       battle.enqueueAnims(prevLen);
       battle.binfo(
         sel.name +
           ': «Глушник» (радіус ' +
           JAM_RADIUS +
           ') — ' +
-          (hit.length === 0 ? 'голема й трутнів поруч немає.' : 'заглушено ' + hit.length + ': пропустять наступний хід.') +
+          (hit.length === 0 ? 'видимих голема й трутнів поруч немає.' : 'заглушено ' + hit.length + ': пропустять наступний хід.') +
           ' AP ' +
           sel.ap +
           '/' +
@@ -1280,10 +1290,10 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     else if (ev.code === 'KeyO') armOverwatch();
     else if (ev.code === 'KeyM') armMedkit();
     else if (ev.code === 'KeyG') armGrenade();
-    else if (ev.code === 'KeyH')
-      armHeavy(); // п29.10 (ADR-0244)
-    else if (ev.code === 'KeyD') armSmoke();
-    else if (ev.code === 'KeyJ') {
+    else if (ev.code === 'KeyH' || ev.code === 'KeyD') {
+      // п29.10 (ADR-0244; аудит PR #619): Ctrl/Alt/Meta+H / D (історія, закладка) дії не зводять (урок Т.117)
+      if (!ev.ctrlKey && !ev.altKey && !ev.metaKey) (ev.code === 'KeyH' ? armHeavy : armSmoke)();
+    } else if (ev.code === 'KeyJ') {
       // п29.10: утримана J і Ctrl/Alt/Meta+J «Глушник» не вмикають (урок Т.117)
       if (!ev.repeat && !ev.ctrlKey && !ev.altKey && !ev.metaKey) useJammerSelected();
     } else if (ev.code === 'KeyR') {

@@ -86,14 +86,19 @@ describe('п29.10: події бою → кадри нових ефектів', 
     ];
     const anims = animsFromEvents(ev, [s1, g, h], vis);
     expect(anims.map((x) => x.kind)).toEqual(['smoke', 'jam']);
-    expect(anims[0].kind === 'smoke' && anims[0].cells).toEqual([{ x: 6, y: 2 }]);
+    // аудит PR #619: шашка гравця — на всіх клітинках (клітинку хмари видно лише впритул, видимість — після кидка)
+    expect(anims[0].kind === 'smoke' && anims[0].cells).toEqual(cells);
     expect(anims[1].kind === 'jam' && [anims[1].at, anims[1].radius, anims[1].targets]).toEqual([
       { x: 2, y: 2 },
       JAM_RADIUS,
       [{ x: 4, y: 2 }],
     ]);
-    // хмара цілком у тумані — кадру немає
-    expect(animsFromEvents([ev[0]], [s1], new Set(['2,2']))).toEqual([]);
+    expect(animsFromEvents([ev[0]], [s1], new Set(['2,2'])).map((x) => x.kind)).toEqual(['smoke']);
+    // чужа шашка — лише видимі клітинки; цілком у тумані — кадру немає
+    const a9 = unit('a9', 'alien', 9, 9);
+    const alien: GameEvent = { type: 'smoke', unitId: 'a9', center: { x: 6, y: 2 }, cells };
+    expect(animsFromEvents([alien], [s1, a9], vis).map((x) => (x.kind === 'smoke' ? x.cells : x.kind))).toEqual([[{ x: 6, y: 2 }]]);
+    expect(animsFromEvents([alien], [s1, a9], new Set(['2,2']))).toEqual([]);
   });
 
   it('280 (а): шкоду 0 поглинув «Оберіг» — число з позначкою ward («оберіг»); «Щит» — без неї («щит»)', () => {
