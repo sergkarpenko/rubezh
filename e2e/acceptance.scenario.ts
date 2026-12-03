@@ -337,7 +337,7 @@ async function expectEnemyMenu(page: Page, mirror: CoreMirror, shot: NonNullable
   await expect(menu).toBeVisible();
   await expect(menu.locator('.em-name')).toHaveText(shot.target.name);
   await expect(menu.locator('.em-hpn')).toHaveText('HP ' + shot.target.hp + '/' + shot.target.maxHp);
-  // п21.5 (ADR-0179): «<Тип> <ім'я з пулу>» і мальований бюст 40 px — атлас бюстів 384 × 384 завантажено,
+  // п21.5 (ADR-0179): «<Тип> <ім'я з пулу>» і мальований бюст 40 px — атлас бюстів (п29.6, ADR-0240: 384 × 960) завантажено,
   // клітинка — ряд типу, стовпець — обличчя за місцем імені в пулі (дзеркало ядра)
   const [kindName, own] = shot.target.name.split(' ');
   const kind = ENEMY_ORDER.find((k) => ENEMY_KINDS[k].name === kindName)!;
