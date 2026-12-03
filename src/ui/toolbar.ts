@@ -8,6 +8,11 @@
 
 import {
   EVAC_AP_COST,
+  JAM_AP_COST,
+  JAM_RADIUS,
+  SMOKE_AP_COST,
+  SMOKE_RANGE,
+  SMOKE_TURNS,
   GRENADE_AP_COST,
   GRENADE_DAMAGE,
   GRENADE_RANGE,
@@ -30,8 +35,26 @@ import { createIcon, type IconName } from './icons';
 // де в когось із загону є стимулятор (як «Евакуація» без зони) — бій без них має чинні плитки.
 // п26.3 (ADR-0215; ADR-0213 п. 13, рішення власника «Плитка поруч з «Авто»»): «Позиція» — перемикач дозору з укриттям
 // для «Авто» одразу під ним; стан і підсвітку ставить renderBattle.
+// п29.10 (ADR-0244; рішення власника «Плитка зброї + «Тактика»»): «Снаряд» / «Струмінь» — плитка важкої зброї
+// вибраного бійця (підпис, іконка й ціна — за його зброєю, як «Роль»), «Тактика» — картка з «Шашкою» і «Глушником»;
+// обидві — між «Стимулом» і «Роллю», видно лише в бою, де така зброя чи витратник є в когось із загону.
 export type ToolbarActionId =
-  'snap' | 'aimed' | 'auto' | 'ow' | 'medkit' | 'grenade' | 'stim' | 'role' | 'evac' | 'end' | 'auto-battle' | 'position';
+  | 'snap'
+  | 'aimed'
+  | 'auto'
+  | 'ow'
+  | 'medkit'
+  | 'grenade'
+  | 'stim'
+  | 'heavy'
+  | 'tactics'
+  | 'smoke'
+  | 'jammer'
+  | 'role'
+  | 'evac'
+  | 'end'
+  | 'auto-battle'
+  | 'position';
 
 export interface ToolbarAction {
   id: ToolbarActionId;
@@ -104,6 +127,14 @@ export const TOOLBAR_ACTIONS: readonly ToolbarAction[] = [
     hint: '0 AP · «Стимулятор»: +' + STIM_AP_BONUS + ' AP цього ходу, один на бій · клавіша S',
     icon: 'stim',
   },
+  {
+    id: 'heavy',
+    btnId: 'btn-heavy',
+    label: 'Снаряд',
+    hint: 'Важка зброя вибраного: снаряд «Грому» по площі чи струмінь пари «Гейзера» · клавіша H',
+    icon: 'shell',
+  },
+  { id: 'tactics', btnId: 'btn-tactics', label: 'Тактика', hint: 'Тактичне спорядження: «Димова шашка» і «Глушник»', icon: 'tactics' },
   { id: 'role', btnId: 'btn-role', label: 'Роль', hint: 'Дія ролі — раз за бій («Рятівник» — двічі) · клавіша R', icon: 'dash' },
   {
     id: 'evac',
@@ -136,6 +167,34 @@ export const TOOLBAR_ACTIONS: readonly ToolbarAction[] = [
   },
 ];
 
+// п29.10 (ADR-0244): кнопки картки «Тактика» — та сама диспетчеризація onAction
+export const TACTICS_ACTIONS: readonly ToolbarAction[] = [
+  {
+    id: 'smoke',
+    btnId: 'btn-smoke',
+    label: 'Шашка',
+    hint:
+      SMOKE_AP_COST +
+      ' AP · «Димова шашка»: хмара хрестом (≤' +
+      SMOKE_RANGE +
+      ', лінія кидка) на ' +
+      SMOKE_TURNS +
+      ' ходи — крізь неї не видно нікому, хто в ній — видний лише впритул · клавіша D',
+    icon: 'smoke',
+  },
+  {
+    id: 'jammer',
+    btnId: 'btn-jammer',
+    label: 'Глушник',
+    hint:
+      JAM_AP_COST +
+      ' AP · «Глушник»: голем і трутні рою в радіусі ' +
+      JAM_RADIUS +
+      ' пропускають наступний хід і втрачають дозор · клавіша J',
+    icon: 'jammer',
+  },
+];
+
 // Т.33: клавіша і ціна в AP — у кутках плитки (висота плитки без змін); ціни — з констант ядра.
 export const TILE_KEY: Partial<Record<ToolbarActionId, string>> = {
   snap: '1',
@@ -145,6 +204,9 @@ export const TILE_KEY: Partial<Record<ToolbarActionId, string>> = {
   medkit: 'M',
   grenade: 'G',
   stim: 'S',
+  heavy: 'H', // п29.10
+  smoke: 'D',
+  jammer: 'J',
   role: 'R',
   evac: 'V',
   end: 'E',
@@ -155,6 +217,8 @@ const ITEM_AP: Partial<Record<ToolbarActionId, number>> = {
   medkit: HEAL_AP_COST,
   grenade: GRENADE_AP_COST,
   stim: 0,
+  smoke: SMOKE_AP_COST,
+  jammer: JAM_AP_COST,
   evac: EVAC_AP_COST,
 };
 
@@ -165,30 +229,41 @@ export interface ToolbarDeps {
 // Створити тулбар у контейнері: плитки будуються один раз (розмітка статична,
 // стан оновлює battle.ts за id). Клік плитки → onAction з id дії.
 export function createToolbar(root: HTMLElement, deps: ToolbarDeps): void {
-  for (const a of TOOLBAR_ACTIONS) {
-    const b = document.createElement('button');
-    b.id = a.btnId;
-    b.type = 'button';
-    b.dataset.action = a.id;
-    b.title = a.hint;
-    b.setAttribute('aria-label', a.label);
-    const icon = createIcon(a.icon, 'tb-icon');
-    icon.dataset.icon = a.icon; // п16.4: плитка «Роль» міняє іконку за роллю — renderBattle звіряє з цим
-    const cap = document.createElement('span');
-    cap.className = 'tb-cap';
-    cap.textContent = a.label;
-    b.append(icon, cap);
-    const ap = a.id === 'snap' || a.id === 'aimed' || a.id === 'auto' ? RIFLE.modes[a.id].apCost : ITEM_AP[a.id];
-    // п16.4: ціну плитки ролі ставить renderBattle за роллю вибраного — тут порожній куток
-    const apText = a.id === 'role' ? '' : ap === undefined ? undefined : ap + ' AP';
-    for (const [cls, text] of [['tb-ap', apText] as const, ['tb-key', TILE_KEY[a.id]] as const]) {
-      if (text === undefined) continue;
-      const c = document.createElement('span');
-      c.className = cls;
-      c.textContent = text;
-      b.append(c);
-    }
-    b.onclick = () => deps.onAction(a.id);
-    root.appendChild(b);
+  for (const a of TOOLBAR_ACTIONS) root.appendChild(tile(a, deps));
+  // п29.10 (ADR-0244): картка «Тактика» — поруч із плиткою; видимість і стан кнопок ставить renderBattle
+  const card = document.createElement('div');
+  card.id = 'btactics';
+  card.className = 'tb-card';
+  card.hidden = true;
+  card.setAttribute('role', 'group');
+  card.setAttribute('aria-label', 'Тактика');
+  for (const a of TACTICS_ACTIONS) card.appendChild(tile(a, deps));
+  root.appendChild(card);
+}
+
+function tile(a: ToolbarAction, deps: ToolbarDeps): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.id = a.btnId;
+  b.type = 'button';
+  b.dataset.action = a.id;
+  b.title = a.hint;
+  b.setAttribute('aria-label', a.label);
+  const icon = createIcon(a.icon, 'tb-icon');
+  icon.dataset.icon = a.icon; // п16.4: плитка «Роль» міняє іконку за роллю — renderBattle звіряє з цим
+  const cap = document.createElement('span');
+  cap.className = 'tb-cap';
+  cap.textContent = a.label;
+  b.append(icon, cap);
+  const ap = a.id === 'snap' || a.id === 'aimed' || a.id === 'auto' ? RIFLE.modes[a.id].apCost : ITEM_AP[a.id];
+  // п16.4: ціну плитки ролі ставить renderBattle за роллю вибраного — тут порожній куток; п29.10 — і плитки зброї
+  const apText = a.id === 'role' || a.id === 'heavy' ? '' : ap === undefined ? undefined : ap + ' AP';
+  for (const [cls, text] of [['tb-ap', apText] as const, ['tb-key', TILE_KEY[a.id]] as const]) {
+    if (text === undefined) continue;
+    const c = document.createElement('span');
+    c.className = cls;
+    c.textContent = text;
+    b.append(c);
   }
+  b.onclick = () => deps.onAction(a.id);
+  return b;
 }

@@ -21,6 +21,8 @@ import {
   OVERWATCH_AP_COST,
   RIFLE,
   STIM_AP_BONUS,
+  JAM_RADIUS,
+  SMOKE_TURNS,
   VISION_RANGE,
 } from '../core/combat';
 import { WEAPONS, WEAPON_IDS } from '../core/weapons';
@@ -42,7 +44,14 @@ import { BONUS_TEXT } from './regions-panel';
 import { THEMES as COLOR_THEMES } from './theme';
 import { THEMES as MUSIC_THEMES } from './music';
 import { DAY_FROM, DAY_TO } from './daylight';
-import { INTERCEPTOR_COST, WORKSHOP_CATALOG } from '../core/workshop';
+import {
+  HEAVY_ARMOR,
+  HEAVY_ARMOR_AP_PENALTY,
+  INTERCEPTOR_COST,
+  LIGHT_ARMOR_AP_BONUS,
+  LIGHT_ARMOR_HP_BONUS,
+  WORKSHOP_CATALOG,
+} from '../core/workshop';
 import {
   ASSAULT_THRESHOLDS,
   forgePrice,
@@ -163,7 +172,7 @@ function helpHtml(): string {
     // п27.8 (ADR-0227): п'ята вкладка — сюжетні картки, друга мета, звук і погода Фази 27
     '<button type="button" id="btn-help-tab-story" role="tab" aria-selected="false" aria-controls="help-story">Сюжет</button>' +
     // п29.6 (ADR-0240; рішення власника «Шоста вкладка»): істоти, місії й боси Фази 29
-    '<button type="button" id="btn-help-tab-foes" role="tab" aria-selected="false" aria-controls="help-foes">Вороги й місії</button>' +
+    '<button type="button" id="btn-help-tab-foes" role="tab" aria-selected="false" aria-controls="help-foes">Вороги й спорядження</button>' +
     '</div></div>' +
     '<div class="help-cols" id="help-basics" role="tabpanel">' +
     '<div><h3>Легенда</h3><ul>' +
@@ -688,7 +697,7 @@ function storyHtml(): string {
     HEART_ENEMIES +
     ' ворогів (+1 з ' +
     EXTRA_ENEMY_FROM +
-    '-м бійцем), чемпіон — як у місії, і бос «Вартовий» (вкладка «Вороги й місії»). Перемога — другий рядок рахунку; поразка — +' +
+    '-м бійцем), чемпіон — як у місії, і бос «Вартовий» (вкладка «Вороги й спорядження»). Перемога — другий рядок рахунку; поразка — +' +
     THREAT_BATTLE_LOST +
     ' загрози і повтор ' +
     retry +
@@ -800,7 +809,52 @@ function foesHtml(): string {
     NODE_HP +
     ').</li>' +
     '</ul></div>' +
+    gearHtml() +
     '</div>'
+  );
+}
+
+// п29.10 (ADR-0244; рішення власника «У вкладку «Вороги й місії»»): стислий блок «Спорядження» — нова зброя, модулі,
+// броня, шашка й глушник (ADR-0242, ADR-0243); вкладка зветься «Вороги й спорядження». Числа — з констант ядра.
+function gearHtml(): string {
+  const l = WEAPONS.launcher;
+  const j = WEAPONS.jet;
+  return (
+    '<div><h3>Спорядження</h3><ul>' +
+    '<li><b>' +
+    l.name +
+    '</b> (вкладка «Арсенал» «Лабораторії»): плитка «Снаряд» чи H — снаряд по площі хрестом, ' +
+    (l.launcher?.ammo ?? 0) +
+    ' на бій, до ' +
+    (l.launcher?.range ?? 0) +
+    ' клітинок у видиму, ' +
+    (l.launcher?.apCost ?? 0) +
+    ' AP; б’є і своїх.</li>' +
+    '<li><b>' +
+    j.name +
+    '</b>: плитка «Струмінь» чи H — пара на ' +
+    j.range +
+    ' клітинки в один із восьми боків, усім на лінії ' +
+    j.damage.join('–') +
+    ', ' +
+    (j.jet?.apCost ?? 0) +
+    ' AP; стріляти інакше не вміє.</li>' +
+    '<li><b>Модулі</b> «Кузні» — приціл, магазин, ствол: один на зброю «Кузні», ставиться у вікні перед вильотом.</li>' +
+    '<li><b>Броня</b> — одна на бійця: легка +' +
+    LIGHT_ARMOR_HP_BONUS +
+    ' HP і +' +
+    LIGHT_ARMOR_AP_BONUS +
+    ' AP, важка −' +
+    HEAVY_ARMOR +
+    ' від влучання і −' +
+    HEAVY_ARMOR_AP_PENALTY +
+    ' AP.</li>' +
+    '<li><b>Тактика</b>: шашка казана (D) — хмара хрестом на ' +
+    SMOKE_TURNS +
+    ' ходи, крізь неї не видно нікому; глушник «Кузні» (J) — голем і трутні в радіусі ' +
+    JAM_RADIUS +
+    ' пропускають хід.</li>' +
+    '</ul></div>'
   );
 }
 

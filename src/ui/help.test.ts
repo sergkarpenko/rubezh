@@ -231,7 +231,7 @@ describe('п24.6: вкладка «Бій» і «Час і старт»', () => 
     const help = freshHelp();
     help.open();
     const tabs = [...document.querySelectorAll('.help-tabs [role=tab]')].map((b) => b.textContent);
-    expect(tabs).toEqual(['Основи', 'Бій', 'Розвиток', 'Місто', 'Сюжет', 'Вороги й місії']);
+    expect(tabs).toEqual(['Основи', 'Бій', 'Розвиток', 'Місто', 'Сюжет', 'Вороги й спорядження']); // п29.10: нова назва
     expect($('help-battle').classList.contains('hidden')).toBe(true);
     $('btn-help-tab-battle').click();
     expect($('help-battle').classList.contains('hidden')).toBe(false);
@@ -364,7 +364,7 @@ describe('п27.8: вкладка «Сюжет»', () => {
     expect(t).toContain('повертається з довірою ' + SEAL_RETURN_TRUST);
     expect(t).toContain('поразка чи евакуація — +' + THREAT_BATTLE_LOST + ' загрози і повтор через добу');
     expect(t).toContain('Серце Розриву — після всіх печатей: бій за правилами Брами, ' + HEART_ENEMIES + ' ворогів (+1 з 5-м бійцем)');
-    expect(t).toContain('і бос «Вартовий» (вкладка «Вороги й місії»)'); // п29.7 (ADR-0241)
+    expect(t).toContain('і бос «Вартовий» (вкладка «Вороги й спорядження»)'); // п29.7 (ADR-0241)
     expect(t).toContain('+' + THREAT_PER_DAY + ' за добу');
   });
 
@@ -462,5 +462,27 @@ describe('п29.7: Вартовий у «Ворогах і місіях»', () =>
         ').'
     );
     expect([w.hp, w.weapon.damage, w.weapon.range]).toEqual([40, [3, 5], 12]);
+  });
+});
+
+// п29.10 (ADR-0244; рішення власника «У вкладку «Вороги й місії»»): стислий блок «Спорядження» — числа з ядра
+describe('п29.10: «Спорядження» у вкладці «Вороги й спорядження»', () => {
+  it('«Грім» і «Гейзер» з клавішею H, модулі, два види броні, шашка (D) і глушник (J)', () => {
+    freshHelp();
+    const t = $('help-foes').textContent ?? '';
+    const l = WEAPONS.launcher.launcher!;
+    expect(t).toContain('Спорядження');
+    expect(t).toContain(
+      WEAPONS.launcher.name +
+        ' (вкладка «Арсенал» «Лабораторії»): плитка «Снаряд» чи H — снаряд по площі хрестом, ' +
+        l.ammo +
+        ' на бій, до ' +
+        l.range
+    );
+    expect(t).toContain(WEAPONS.jet.name + ': плитка «Струмінь» чи H — пара на ' + WEAPONS.jet.range + ' клітинки');
+    expect(t).toContain('Модулі «Кузні» — приціл, магазин, ствол');
+    expect(t).toContain('Броня — одна на бійця: легка +1 HP і +2 AP, важка −1 від влучання і −2 AP.');
+    expect(t).toContain('шашка казана (D) — хмара хрестом на 3 ходи');
+    expect(t).toContain('глушник «Кузні» (J) — голем і трутні в радіусі 3');
   });
 });

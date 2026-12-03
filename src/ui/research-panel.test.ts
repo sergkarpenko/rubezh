@@ -5,7 +5,15 @@
 // панелі «Дослідження». Справжнє ядро і справжня картина (createBaseView) — клік по кнопці картки міняє стан гри.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createParty, type Party } from '../core/save';
-import { BASE_LAB_SLOTS, HIRE_SCIENTIST_PRICE, KEY_PROJECTS, PROJECTS, SCIENTIST_SALARY, WEAPON_PROJECTS } from '../core/research';
+import {
+  BASE_LAB_SLOTS,
+  HEAVY_PROJECTS,
+  HIRE_SCIENTIST_PRICE,
+  KEY_PROJECTS,
+  PROJECTS,
+  SCIENTIST_SALARY,
+  WEAPON_PROJECTS,
+} from '../core/research';
 import { GRENADE_DAMAGE, GRENADE_RANGE, HIT_CHANCE_CAP } from '../core/combat';
 import { OPTICS_ACCURACY_BONUS } from '../core/workshop';
 import { sciencePrice } from '../core/campaign';
@@ -61,6 +69,7 @@ describe('п25.4: картка «Лабораторії» — широка, вк
       'Ключові',
       'Зброя',
       'Загін',
+      'Арсенал', // п29.10 (ADR-0244): «Грім», «Гейзер», модулі, «Глушник»
     ]);
     expect(document.querySelectorAll('.rc-tile')).toHaveLength(PROJECTS.length);
     expect(tile('armor').textContent).toBe('Композитна броня' + sciencePrice(96, party.campaign.preset) + ' кр.');
@@ -69,6 +78,8 @@ describe('п25.4: картка «Лабораторії» — широка, вк
     b('rc-grp-2').click();
     expect(document.querySelectorAll('.rc-tile')).toHaveLength(WEAPON_PROJECTS.length);
     expect(b('rc-grp-2').getAttribute('aria-selected')).toBe('true');
+    b('rc-grp-4').click(); // п29.10: «Арсенал»
+    expect([...document.querySelectorAll('.rc-tile')].map((x) => x.id)).toEqual(HEAVY_PROJECTS.map((p) => 'rc-prj-' + p.id));
     b('rc-grp-1').click();
     expect([...document.querySelectorAll('.rc-tile .rc-t')].map((x) => x.textContent)).toEqual(KEY_PROJECTS.map((d) => d.name));
     expect(tile('rift-anatomy').textContent).toContain('бракує трофеїв');
@@ -173,7 +184,10 @@ describe('п25.4: картка «Лабораторії» — широка, вк
     party.research.active.push({ id: 'optics', invested: 7 });
     expect(projectState(party, PROJECTS[1])).toEqual({ text: 'у роботі 30 %', cls: 'run' });
     expect(startBlockReason(party, PROJECTS[1])).toBe('у роботі');
-    expect(PROJECT_GROUPS.flatMap((g) => g.defs)).toHaveLength(PROJECTS.length + KEY_PROJECTS.length + WEAPON_PROJECTS.length + 2);
+    // п29.10: + «Арсенал» (HEAVY_PROJECTS) — останньою вкладкою
+    expect(PROJECT_GROUPS.flatMap((g) => g.defs)).toHaveLength(
+      PROJECTS.length + KEY_PROJECTS.length + WEAPON_PROJECTS.length + 2 + HEAVY_PROJECTS.length
+    );
   });
 });
 

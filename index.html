@@ -456,6 +456,26 @@
       .op-incident.anchor .op-ico {
         color: #ff2e88;
       }
+      /* п29.10 (280 (а), 278 (е), 279 (е)): рядки нових місій — свій колір риски й значка, як «Якір» (кольори поля бою:
+         генератор — латунь, техномант «Ескорту» — зелень лікування, матка — золото боса) */
+      .op.op-incident.defense {
+        border-left-color: #c9a24a;
+      }
+      .op-incident.defense .op-ico {
+        color: #c9a24a;
+      }
+      .op.op-incident.escort {
+        border-left-color: #7fe2a0;
+      }
+      .op-incident.escort .op-ico {
+        color: #7fe2a0;
+      }
+      .op.op-incident.nest {
+        border-left-color: #ffd23f;
+      }
+      .op-incident.nest .op-ico {
+        color: #ffd23f;
+      }
       .op.op-air {
         border-left-color: rgb(var(--accent));
       }
@@ -930,6 +950,26 @@
       }
       #btoolbar button[hidden] {
         display: none; /* Т.71 (аудит): display: flex вище перекриває атрибут hidden */
+      }
+      /* п29.10 (ADR-0244): картка «Тактика» — дві плитки поруч із тулбаром, поверх поля */
+      #btoolbar {
+        position: relative;
+      }
+      #btoolbar .tb-card {
+        position: absolute;
+        z-index: 5;
+        top: 0;
+        left: calc(100% + 6px); /* місце біля плитки «Тактика» ставить renderBattle (стовпчик — праворуч, ряд — під нею) */
+        display: flex;
+        gap: 6px;
+        padding: 6px;
+        background: rgb(var(--nk-16c) / 0.94);
+        border: 1px solid rgb(var(--accent) / 0.6);
+        border-radius: 12px;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+      }
+      #btoolbar .tb-card[hidden] {
+        display: none;
       }
       /* Т.123 (ADR-0114): векторна іконка в коробці 36 px колишньої канви — плитка
          тих самих розмірів; малюнок 28 px зсунуто вниз, під ціну в AP і клавішу */
@@ -2992,12 +3032,47 @@
             width: min(100cqw - 144px, 100cqh, 960px);
           }
         }
+        /* п29.10 (ADR-0244): з плиткою зброї й «Тактикою» — 13–14 плиток (клас tb-many ставить renderBattle). Щаблі —
+           на 14 плиток із проміжком 3: звичайні 14 × 58 + 13 × 3 = 851 px; компактні (52 px) — 767; щільні (48 px) —
+           711; нижче — два стовпчики (7 рядів: 7 × 58 + 6 × 6 = 448 px), нижче 377 px — щільні два стовпчики. */
+        @container bstage (max-height: 851px) {
+          #btoolbar.tb-many {
+            gap: 3px;
+          }
+          #btoolbar.tb-many button svg.tb-icon {
+            height: 30px;
+            padding: 4px 5px 0;
+          }
+        }
+        @container bstage (max-height: 767px) {
+          #btoolbar.tb-many button svg.tb-icon {
+            height: 24px;
+            padding: 2px 4px 0;
+          }
+        }
+        @container bstage (max-height: 711px) {
+          #btoolbar.tb-many {
+            display: grid;
+            grid-template-columns: repeat(2, 64px);
+            align-content: start;
+            gap: 6px;
+          }
+          #btoolbar.tb-many button svg.tb-icon {
+            height: 36px;
+            padding: 7px 4px 0;
+          }
+          #layout.in-battle #battle-stage:has(#btoolbar.tb-many) #battle {
+            width: min(100cqw - 144px, 100cqh, 960px);
+          }
+        }
         @container bstage (max-height: 377px) {
           #btoolbar,
+          #btoolbar.tb-many,
           #btoolbar:has(#btn-stim:not([hidden])) {
             gap: 3px 6px; /* ряди щільніші, ширина двох стовпчиків — 134 px, як з Т.118 */
           }
           #btoolbar button svg.tb-icon,
+          #btoolbar.tb-many button svg.tb-icon,
           #btoolbar:has(#btn-stim:not([hidden])) button svg.tb-icon {
             height: 24px;
             padding: 2px 4px 0;
@@ -4024,6 +4099,15 @@
         body:not(.geo-tabbed) #base-view .bv-card.wide .bv-card-head {
           margin-right: 124px;
         }
+        /* п29.10 (ADR-0244): чотири рецепти «Алхімічної» (з шашкою) без прокрутки на 1024 × 768 — щільніші роздільник і ефект */
+        body:not(.geo-tabbed) #base-view .rc-recipe + .rc-recipe {
+          margin-top: 3px;
+          padding-top: 3px;
+        }
+        body:not(.geo-tabbed) #base-view .rc-recipe .sci-eff {
+          margin: 1px 0;
+          line-height: 15px;
+        }
       }
       /* п27.7 (ADR-0226, 245 (а)): низьке вікно з мишею (1280 × 600: сцена 335 px проти 383 на 1366 × 768) — наповнені
          «Лабораторія» й «Алхімічна» давали 7 і 19 px прокрутки; рядки тексту картки щільніші (16 → 14 px), кнопки — нижчі */
@@ -4126,6 +4210,14 @@
       #base-view .rc-mini {
         padding: 2px 8px;
         font-size: 12px;
+      }
+      /* п29.10 (ADR-0244): п'ять вкладок «Лабораторії» (з «Арсеналом») — в один ряд і на 1024 × 768, 1280 × 600: відступ
+         вкладки 5 px, проміжок 3 px */
+      #base-view .rc-tabs button {
+        padding-inline: 5px;
+      }
+      #base-view .rc-tabs {
+        gap: 3px;
       }
       #base-view .rc-mini {
         margin-left: 4px;

@@ -126,3 +126,85 @@ describe('контролер вікна', () => {
     expect(s.weapon).not.toBe(SNIPER_RIFLE);
   });
 });
+
+// п29.10 (ADR-0244; рішення власника «Рядки в картці бійця»): модуль зброї «Кузні», броня перемикачем, шашка й глушник,
+// «Грім» і «Гейзер» — і та зброя, що лежить на складі лише з модулем.
+describe('п29.10: модуль, броня, шашка й глушник у вікні спорядження', () => {
+  it('рядок «Модуль» — лише зі зброєю «Кузні» і модулем, що пасує; тап ставить, повторний — знімає, інший — міняє', () => {
+    const s = missionSquad(party.roster)[0];
+    party.workshop.store.launcher = 1;
+    party.workshop.store.scope = 1;
+    party.workshop.store.mag = 1;
+    party.workshop.store['long-barrel'] = 1;
+    expect(weaponChoices(party, s)).toEqual(['rifle', 'launcher']);
+    const lo = createLoadout(deps);
+    lo.open(vi.fn());
+    expect(document.querySelector('#btn-lo-m-' + s.id + '-scope')).toBeNull(); // у «Гарта» модулів немає
+    btn('btn-lo-w-' + s.id + '-launcher').click();
+    expect(party.workshop.equipped[s.id]?.weapon).toBe('launcher');
+    expect(document.querySelector('.lo-card')!.textContent).toContain('Модуль:');
+    btn('btn-lo-m-' + s.id + '-mag').click();
+    expect(party.workshop.equipped[s.id]?.mod).toBe('mag');
+    expect(btn('btn-lo-m-' + s.id + '-mag').getAttribute('aria-pressed')).toBe('true');
+    btn('btn-lo-m-' + s.id + '-scope').click(); // інший — міняє, магазин — на склад
+    expect(party.workshop.equipped[s.id]?.mod).toBe('scope');
+    expect(party.workshop.store.mag).toBe(1);
+    btn('btn-lo-m-' + s.id + '-scope').click(); // той самий — знімає
+    expect(party.workshop.equipped[s.id]?.mod).toBeUndefined();
+    expect(party.workshop.store.scope).toBe(1);
+    // зброя, що лежить лише з модулем, — видається з ним
+    party.workshop.modded = { jet: { 'long-barrel': 1 } };
+    lo.close();
+    lo.open(vi.fn());
+    expect(weaponChoices(party, s)).toEqual(['rifle', 'launcher', 'jet']);
+    btn('btn-lo-w-' + s.id + '-jet').click();
+    expect(party.workshop.equipped[s.id]).toMatchObject({ weapon: 'jet', mod: 'long-barrel' });
+    expect(party.workshop.store.launcher).toBe(1);
+  });
+
+  it('рядок «Броня» — «без · легка · важка» з «AP X → Y» від AP без броні; перемикач міняє броню через склад', () => {
+    const s = missionSquad(party.roster)[0];
+    const bare = s.maxAp;
+    party.workshop.store.armor = 1;
+    party.workshop.store['light-armor'] = 1;
+    const lo = createLoadout(deps);
+    lo.open(vi.fn());
+    expect(btn('btn-lo-a-' + s.id + '-none').getAttribute('aria-pressed')).toBe('true');
+    expect(btn('btn-lo-a-' + s.id + '-light').title).toContain('(AP ' + bare + ' → ' + (bare + 2) + ')');
+    btn('btn-lo-a-' + s.id + '-light').click();
+    expect(party.workshop.equipped[s.id]?.light).toBe(true);
+    expect(s.maxAp).toBe(bare + 2);
+    // у легкій — текст важкої все одно від AP без броні (283 (а))
+    expect(btn('btn-lo-a-' + s.id + '-heavy').title).toContain('(AP ' + bare + ' → ' + (bare - 2) + ')');
+    btn('btn-lo-a-' + s.id + '-heavy').click();
+    expect(party.workshop.equipped[s.id]).toMatchObject({ armor: true });
+    expect(party.workshop.equipped[s.id]?.light).toBeUndefined();
+    expect(party.workshop.store['light-armor']).toBe(1);
+    expect(s.maxAp).toBe(bare - 2);
+    btn('btn-lo-a-' + s.id + '-heavy').click(); // та сама — без змін
+    expect(party.workshop.store.armor).toBe(0);
+    btn('btn-lo-a-' + s.id + '-none').click();
+    expect(party.workshop.equipped[s.id]?.armor).not.toBe(true);
+    expect(s.maxAp).toBe(bare);
+    // без броні на складі і на бійці — рядка немає
+    party.workshop.store.armor = 0;
+    party.workshop.store['light-armor'] = 0;
+    lo.close();
+    lo.open(vi.fn());
+    expect(document.querySelector('.lo-card')!.textContent).not.toContain('Броня:');
+  });
+
+  it('шашка казана і глушник «Кузні» — «+ видати» / «− зняти», як стимулятор', () => {
+    const s = missionSquad(party.roster)[0];
+    party.workshop.store.smoke = 1;
+    party.workshop.store.jammer = 1;
+    const lo = createLoadout(deps);
+    lo.open(vi.fn());
+    expect(btn('btn-lo-i-' + s.id + '-smoke').textContent).toBe('+ видати: шашка');
+    expect(btn('btn-lo-i-' + s.id + '-jammer').textContent).toBe('+ видати: глушник');
+    btn('btn-lo-i-' + s.id + '-smoke').click();
+    btn('btn-lo-i-' + s.id + '-jammer').click();
+    expect(party.workshop.equipped[s.id]).toMatchObject({ smoke: true, jammer: true });
+    expect(btn('btn-lo-i-' + s.id + '-smoke').textContent).toBe('− зняти: шашка');
+  });
+});

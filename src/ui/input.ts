@@ -31,6 +31,17 @@ import {
   roleActionBlock,
   setOverwatch,
   throwGrenade,
+  throwSmoke,
+  launchShell,
+  steamJet,
+  jetCells,
+  shellsLeft,
+  useJammer,
+  SMOKE_AP_COST,
+  SMOKE_RANGE,
+  SMOKE_TURNS,
+  JAM_AP_COST,
+  JAM_RADIUS,
   useDash,
   useStim,
   stimBlock,
@@ -49,7 +60,7 @@ import { cellAt, revealCell } from './field-zoom';
 import { MODE_LABEL } from './journal';
 import { sniperDesc } from './roles';
 import { byGender } from './text';
-import { evacBlockReason, type BattleUI, type BattleUIState } from './battle';
+import { evacBlockReason, jetDir, type BattleUI, type BattleUIState } from './battle';
 
 // П7: чиста частина cellFromEvent — координати вікна (CSS) → клітинка бойовища
 // (buffer-розмір канви / BCELL); rect — getBoundingClientRect канви.
@@ -98,6 +109,10 @@ export interface InputUI {
   armMedkit(): void; // П11.6 (ADR-0058): зведення аптечки (клавіша M)
   useStimSelected(): void; // п22.7 (ADR-0189): «Стимулятор» вибраного (плитка «Стимул», клавіша S)
   armGrenade(): void; // П11.6 (ADR-0058): зведення гранати (клавіша G)
+  armHeavy(): void; // п29.10 (ADR-0244): снаряд «Грому» чи струмінь «Гейзера» вибраного (плитка зброї, клавіша H)
+  toggleTactics(): void; // п29.10: картка «Тактика» (плитка)
+  armSmoke(): void; // п29.10: «Димова шашка» (кнопка картки, клавіша D)
+  useJammerSelected(): void; // п29.10: «Глушник» вибраного (кнопка картки, клавіша J)
   useRole(): void; // п16.4 (ADR-0147): дія ролі вибраного (плитка «Роль», клавіша R)
   evacuateSelected(): void; // Т.71 (ADR-0075): евакуація вибраного (клавіша V)
   disarm(): void; // Т.46: старт авто-бою знімає зведений постріл і витратник
@@ -406,6 +421,124 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       return;
     }
 
+    // п29.10 (ADR-0244): снаряд «Грому» і «Димова шашка» — тап-тап у клітинку епіцентру, як граната (перевірки —
+    // ті самі, що в launchShell / throwSmoke ядра); струмінь «Гейзера» — тап задає напрямок, повторний тап у той самий
+    // напрямок — постріл
+    if (ui.itemMode === 'shell' || ui.itemMode === 'smoke') {
+      const visibleUnit = u !== undefined && battle.visibleCells().has(cell.x + ',' + cell.y);
+      if (battle.animating() && !visibleUnit) return;
+      const shell = ui.itemMode === 'shell';
+      const range = shell ? (sel.weapon.launcher?.range ?? 0) : SMOKE_RANGE;
+      if (distance(sel.pos, cell) > range) {
+        battle.binfo('Епіцентр поза дальністю ' + (shell ? 'снаряда' : 'кидка') + ' (' + range + ' клітинок).');
+        return;
+      }
+      if (!hasTerrainLine(st, sel.pos, cell)) {
+        battle.binfo('Немає лінії ' + (shell ? 'пострілу' : 'кидка') + ' до епіцентру (рельєф).');
+        return;
+      }
+      if (shell && !battle.visibleCells().has(cell.x + ',' + cell.y)) {
+        battle.binfo('Епіцентра не видно — снаряд б’є лише у видиму клітинку.');
+        return;
+      }
+      if (!sameCell(ui.tapCell, cell)) {
+        ui.tapCell = cell;
+        battle.binfo(
+          shell
+            ? 'Зона вибуху снаряда — епіцентр + хрест, уражає і своїх. Повторний тап у цю клітинку — постріл (' +
+                (sel.weapon.launcher?.apCost ?? 0) +
+                ' AP).'
+            : 'Хмара — епіцентр + хрест на ' +
+                SMOKE_TURNS +
+                ' ходи: крізь неї не видно нікому. Повторний тап у цю клітинку — кидок (' +
+                SMOKE_AP_COST +
+                ' AP).'
+        );
+        battle.renderBattle();
+        return;
+      }
+      ui.itemMode = null;
+      ui.tapCell = null;
+      try {
+        const prevLen = st.log.length;
+        if (shell) {
+          const res = launchShell(st, sel.id, cell);
+          battle.enqueueAnims(prevLen);
+          if (!battle.checkOutcome())
+            battle.binfo(
+              sel.name +
+                ': снаряд, ' +
+                sel.weapon.name +
+                ' (−' +
+                res.damage +
+                ' ураженим). Снарядів лишилось ' +
+                shellsLeft(sel) +
+                '. AP ' +
+                sel.ap +
+                '/' +
+                sel.maxAp +
+                '.'
+            );
+        } else {
+          throwSmoke(st, sel.id, cell);
+          battle.enqueueAnims(prevLen);
+          battle.binfo(sel.name + ' ' + byGender(sel.name, 'кинув', 'кинула') + ' димову шашку. AP ' + sel.ap + '/' + sel.maxAp + '.');
+        }
+        deps.renderAll();
+      } catch (e) {
+        battle.binfo('✗ ' + (e as Error).message);
+        deps.renderAll();
+      }
+      return;
+    }
+    if (ui.itemMode === 'jet') {
+      if (battle.animating()) return;
+      const dir = jetDir(sel.pos, cell);
+      const cells = dir === null ? [] : jetCells(st, sel.pos, dir, sel.weapon.range);
+      if (cells.length === 0) {
+        battle.binfo('Струмінь: тапніть клітинку в бік, куди бити (один із восьми напрямків; стіна поруч зупиняє).');
+        return;
+      }
+      const prev = ui.tapCell === null ? null : jetDir(sel.pos, ui.tapCell);
+      if (prev === null || dir === null || prev.x !== dir.x || prev.y !== dir.y) {
+        ui.tapCell = cell;
+        battle.binfo(
+          'Струмінь — ' +
+            cells.length +
+            ' клітинки, б’є всіх на лінії, і своїх. Повторний тап у цей бік — постріл (' +
+            (sel.weapon.jet?.apCost ?? 0) +
+            ' AP).'
+        );
+        battle.renderBattle();
+        return;
+      }
+      ui.itemMode = null;
+      ui.tapCell = null;
+      try {
+        const prevLen = st.log.length;
+        const res = steamJet(st, sel.id, dir);
+        battle.enqueueAnims(prevLen);
+        if (!battle.checkOutcome())
+          battle.binfo(
+            sel.name +
+              ': струмінь пари (−' +
+              res.damage +
+              ' кожному на лінії, уражено ' +
+              res.affected.length +
+              '). AP ' +
+              sel.ap +
+              '/' +
+              sel.maxAp +
+              '.'
+          );
+        deps.renderAll();
+      } catch (e) {
+        battle.binfo('✗ ' + (e as Error).message);
+        deps.renderAll();
+      }
+      return;
+    }
+
     // п26.5 (ADR-0217; ADR-0216 п. 10): видима бочка «Промзони» — ціль пострілу: у зведеному режимі тап-тап,
     // як по ворогу (перші перевірки — ті самі, що в shootBarrel ядра); без режиму — підказка, як стріляти.
     const ck = cell.x + ',' + cell.y;
@@ -674,6 +807,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     ui.itemMode = null;
     ui.tapCell = null;
     ui.aimCell = null;
+    ui.tacticsOpen = false; // п29.10: і картку «Тактика»
   }
 
   function armFire(mode: ShotMode): void {
@@ -826,6 +960,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     ui.menuId = null; // Т.131
     ui.fireMode = null;
     ui.itemMode = null; // П11.6
+    ui.tacticsOpen = false; // п29.10
     ui.tapCell = null;
     ui.aimCell = null; // П6.14
     try {
@@ -855,6 +990,11 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     // Т.131: Esc спершу закриває меню на ворогові (вибір бійця лишається)
     if (ui.menuId !== null) {
       closeMenu();
+      return;
+    }
+    if (ui.tacticsOpen === true && ui.itemMode === null) {
+      ui.tacticsOpen = false; // п29.10: Esc закриває картку «Тактика»
+      battle.renderBattle();
       return;
     }
     if (ui.fireMode !== null || ui.itemMode !== null) {
@@ -926,6 +1066,116 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
 
   function armGrenade(): void {
     armItem('grenade');
+  }
+
+  // п29.10 (ADR-0244): спільні перевірки зведення — хід гравця, не авто-бій, є вибраний; закриває меню і картку
+  function armable(): Unit | null {
+    if (!battle.playerTurnActive() || !ui.mission) return null;
+    if (deps.autoBusy()) return null;
+    closeMenu();
+    const sel = battle.selectedUnit();
+    if (!sel) {
+      battle.binfo('Спершу клікніть свого оперативника.');
+      return null;
+    }
+    return sel;
+  }
+
+  function armMode(mode: 'shell' | 'jet' | 'smoke', text: string): void {
+    ui.fireMode = null;
+    ui.itemMode = mode;
+    ui.tapCell = null;
+    ui.aimCell = null;
+    ui.tacticsOpen = false;
+    battle.binfo(text);
+    battle.renderBattle();
+  }
+
+  // п29.10 (ADR-0244; рішення власника «Плитка зброї + «Тактика»»): важка зброя вибраного — снаряд чи струмінь
+  function armHeavy(): void {
+    const sel = armable();
+    if (sel === null) return;
+    const l = sel.weapon.launcher;
+    const j = sel.weapon.jet;
+    if (l !== undefined) {
+      if (shellsLeft(sel) <= 0) return battle.binfo(sel.name + ': снаряди (' + sel.weapon.name + ') скінчились.');
+      if (sel.ap < l.apCost) return battle.binfo('Не вистачає AP: снаряд коштує ' + l.apCost + ', є ' + sel.ap + '.');
+      return armMode(
+        'shell',
+        sel.weapon.name +
+          ', снаряд: тапніть видиму клітинку епіцентру (≤' +
+          l.range +
+          ', лінія пострілу) — повторний тап у неї — постріл (' +
+          l.apCost +
+          ' AP).'
+      );
+    }
+    if (j !== undefined) {
+      if (sel.ap < j.apCost) return battle.binfo('Не вистачає AP: струмінь коштує ' + j.apCost + ', є ' + sel.ap + '.');
+      return armMode(
+        'jet',
+        sel.weapon.name + ', струмінь: тапніть клітинку в бік удару — повторний тап у той самий бік — постріл (' + j.apCost + ' AP).'
+      );
+    }
+    battle.binfo(sel.name + ': важкої зброї немає — снаряди в «Грому», струмінь у «Гейзера» (вікно спорядження перед вильотом).');
+  }
+
+  function toggleTactics(): void {
+    if (!battle.playerTurnActive() || !ui.mission || deps.autoBusy()) return;
+    closeMenu();
+    ui.tacticsOpen = ui.tacticsOpen !== true;
+    battle.renderBattle();
+  }
+
+  function armSmoke(): void {
+    const sel = armable();
+    if (sel === null) return;
+    const has = ui.mission?.state.items?.[sel.id]?.smoke;
+    if (has !== true)
+      return battle.binfo(
+        sel.name + ': ' + (has === false ? 'шашку вже кинуто.' : 'шашки немає (видайте у вікні спорядження перед вильотом).')
+      );
+    if (sel.ap < SMOKE_AP_COST) return battle.binfo('Не вистачає AP: кидок коштує ' + SMOKE_AP_COST + ', є ' + sel.ap + '.');
+    armMode(
+      'smoke',
+      'Шашка: тапніть клітинку епіцентру (≤' + SMOKE_RANGE + ', лінія кидка) — повторний тап у неї — кидок (' + SMOKE_AP_COST + ' AP).'
+    );
+  }
+
+  function useJammerSelected(): void {
+    const sel = armable();
+    if (sel === null || !ui.mission) return;
+    const st = ui.mission.state;
+    const has = st.items?.[sel.id]?.jammer;
+    if (has !== true)
+      return battle.binfo(
+        sel.name + ': ' + (has === false ? 'глушник уже спрацював.' : 'глушника немає (видайте у вікні спорядження перед вильотом).')
+      );
+    if (sel.ap < JAM_AP_COST) return battle.binfo('Не вистачає AP: глушник коштує ' + JAM_AP_COST + ', є ' + sel.ap + '.');
+    ui.fireMode = null;
+    ui.itemMode = null;
+    ui.tapCell = null;
+    ui.tacticsOpen = false;
+    try {
+      const prevLen = st.log.length;
+      const hit = useJammer(st, sel.id);
+      battle.enqueueAnims(prevLen);
+      battle.binfo(
+        sel.name +
+          ': «Глушник» (радіус ' +
+          JAM_RADIUS +
+          ') — ' +
+          (hit.length === 0 ? 'голема й трутнів поруч немає.' : 'заглушено ' + hit.length + ': пропустять наступний хід.') +
+          ' AP ' +
+          sel.ap +
+          '/' +
+          sel.maxAp +
+          '.'
+      );
+    } catch (e) {
+      battle.binfo('✗ ' + (e as Error).message);
+    }
+    deps.renderAll();
   }
 
   // Т.71 (ADR-0075, рішення власника 18.11.2026): «Евакуація» — плитка тулбара і клавіша V.
@@ -1030,7 +1280,13 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     else if (ev.code === 'KeyO') armOverwatch();
     else if (ev.code === 'KeyM') armMedkit();
     else if (ev.code === 'KeyG') armGrenade();
-    else if (ev.code === 'KeyR') {
+    else if (ev.code === 'KeyH')
+      armHeavy(); // п29.10 (ADR-0244)
+    else if (ev.code === 'KeyD') armSmoke();
+    else if (ev.code === 'KeyJ') {
+      // п29.10: утримана J і Ctrl/Alt/Meta+J «Глушник» не вмикають (урок Т.117)
+      if (!ev.repeat && !ev.ctrlKey && !ev.altKey && !ev.metaKey) useJammerSelected();
+    } else if (ev.code === 'KeyR') {
       // п16.4 (аудит PR #501): утримана R і Ctrl/Alt/Meta+R (перезавантаження) дії ролі не роблять (урок Т.117)
       if (!ev.repeat && !ev.ctrlKey && !ev.altKey && !ev.metaKey) useRole();
     } else if (ev.code === 'KeyS') {
@@ -1055,6 +1311,10 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     armOverwatch,
     armMedkit,
     armGrenade,
+    armHeavy,
+    toggleTactics,
+    armSmoke,
+    useJammerSelected,
     useRole,
     useStimSelected,
     evacuateSelected,

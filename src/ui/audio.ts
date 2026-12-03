@@ -47,7 +47,15 @@ export type SoundName =
   | 'protocol'
   | 'incident'
   | 'story'
-  | 'launch';
+  | 'launch'
+  // п29.10 (ADR-0244): «Грім», «Гейзер», шашка, глушник; 280 (а): трутень, привид, «Оберіг» заклинача
+  | 'shell'
+  | 'jet'
+  | 'smoke'
+  | 'jam'
+  | 'drone'
+  | 'ghost'
+  | 'ward';
 
 // п27.6: перелік усіх звуків прив'язано до типу — нова назва без рецепта в переліку не компілюється (аудит PR #595)
 const SOUND_SET = {
@@ -78,6 +86,13 @@ const SOUND_SET = {
   precise: true,
   stim: true,
   shield: true,
+  shell: true,
+  jet: true,
+  smoke: true,
+  jam: true,
+  drone: true,
+  ghost: true,
+  ward: true,
   built: true,
   protocol: true,
   incident: true,
@@ -208,7 +223,11 @@ export function soundOrder(events: readonly GameEvent[]): GameEvent[] {
     const series = (t: GameEvent['type']): boolean => t === 'death' || t === 'shield' || t === 'ward_hit' || t === 'boss_shield';
     while (j < events.length && series(events[j].type)) j++;
     const cause = events[j];
-    if (cause !== undefined && (cause.type === 'shot' || cause.type === 'grenade' || cause.type === 'barrel_shot')) {
+    // п29.10: і струмінь «Гейзера» (смерті від нього ядро пише раніше за подію jet)
+    if (
+      cause !== undefined &&
+      (cause.type === 'shot' || cause.type === 'grenade' || cause.type === 'barrel_shot' || cause.type === 'jet')
+    ) {
       out.push(cause, ...events.slice(i, j));
       i = j + 1;
     } else {
@@ -228,6 +247,8 @@ export function shotSound(mode: ShotMode, shooter?: SoundUnit): SoundName {
     // п29.5 (аудит PR #614): боси до п29.6 звучать, як кадри, якими малюються (матка — голем, Вартовий — око)
     if (shooter.kind === 'golem' || shooter.kind === 'queen') return 'golem';
     if (shooter.kind === 'eye' || shooter.kind === 'warden') return 'eye';
+    if (shooter.kind === 'swarm') return 'drone'; // п29.10 (280 (а), 276 (а)): трутень рою — дзижчання
+    if (shooter.kind === 'shadow') return 'ghost'; // 277 (а): привид — шелест і тихий постріл
     return 'demon';
   }
   if (shooter.turret === true) return 'turret';
@@ -245,7 +266,10 @@ export function battleSounds(e: GameEvent, look: UnitLookup = () => undefined): 
     return e.hit ? [s, 'hit'] : [s];
   }
   if (e.type === 'barrel_shot') return [shotSound(e.mode, look(e.shooterId))]; // вибух — наступною подією grenade
-  if (e.type === 'grenade') return [e.barrel === true ? 'barrel' : 'grenade'];
+  if (e.type === 'grenade') return e.shell === true ? ['shell', 'grenade'] : [e.barrel === true ? 'barrel' : 'grenade']; // п29.10
+  if (e.type === 'jet') return ['jet']; // п29.10 (ADR-0244)
+  if (e.type === 'smoke') return ['smoke'];
+  if (e.type === 'jam') return ['jam'];
   if (e.type === 'death') return ['death'];
   if (e.type === 'move') return ['move'];
   if (e.type === 'evac_unit') return ['evac']; // Т.72: звук евакуації
@@ -253,7 +277,8 @@ export function battleSounds(e: GameEvent, look: UnitLookup = () => undefined): 
   if (e.type === 'dash') return ['dash'];
   if (e.type === 'precise_shot') return ['precise']; // далі — звичайна подія shot
   if (e.type === 'stim') return ['stim'];
-  if (e.type === 'shield' || e.type === 'ward' || e.type === 'ward_hit' || e.type === 'boss_shield') return ['shield']; // п29.3, п29.5
+  if (e.type === 'ward' || e.type === 'ward_hit') return ['ward']; // п29.10 (280 (а), 277 (а)): «Оберіг» — свій звук
+  if (e.type === 'shield' || e.type === 'boss_shield') return ['shield']; // п29.5
   if (e.type === 'mend') return ['field-aid']; // п29.3: лікування заклинача
   if (e.type === 'reinforce' || e.type === 'anchor_call' || e.type === 'nest_call') return ['rift']; // п29.5: виклик зграї
   return [];
@@ -495,6 +520,48 @@ function playRecipe27(c: SoundContext, name: SoundName, t: number): void {
       noise(c, t, 0.7, 0.1);
       note(c, t, 'sine', 140, 400, 0.7, 0.08);
       break;
+    default:
+      playRecipe29(c, name, t);
+  }
+}
+
+// п29.10 (ADR-0244; 280 (а)): звуки другої половини Фази 29 — ті самі примітиви; піки не вищі за `shot-snap`.
+function playRecipe29(c: SoundContext, name: SoundName, t: number): void {
+  switch (name) {
+    case 'shell': // «Грім»: глухий «туп» пуску і свист снаряда вниз (вибух — звук гранати)
+      note(c, t, 'sine', 110, 45, 0.18, 0.24);
+      noise(c, t, 0.08, 0.2);
+      note(c, t + 0.06, 'sine', 1400, 500, 0.3, 0.06);
+      break;
+    case 'jet': // «Гейзер»: шипіння пари з низьким рокотом котла
+      noise(c, t, 0.55, 0.22);
+      noise(c, t + 0.1, 0.4, 0.12);
+      note(c, t, 'sawtooth', 90, 70, 0.5, 0.06);
+      break;
+    case 'smoke': // шашка: клацання запалу і довге м'яке шипіння
+      note(c, t, 'square', 1500, 1200, 0.03, 0.06);
+      noise(c, t + 0.04, 0.7, 0.1);
+      break;
+    case 'jam': // глушник: електричне дзижчання, що «ламається»
+      note(c, t, 'square', 180, 120, 0.4, 0.07);
+      note(c, t, 'sawtooth', 2400, 600, 0.35, 0.04);
+      note(c, t + 0.12, 'square', 240, 90, 0.3, 0.06);
+      break;
+    case 'drone': // трутень рою: тонке дзижчання й короткий постріл
+      note(c, t, 'sawtooth', 620, 540, 0.14, 0.08);
+      note(c, t, 'square', 930, 800, 0.1, 0.04);
+      noise(c, t, 0.04, 0.16);
+      break;
+    case 'ghost': // привид: шелест і приглушений спадний постріл
+      noise(c, t, 0.18, 0.08);
+      note(c, t + 0.04, 'triangle', 700, 180, 0.22, 0.12);
+      note(c, t + 0.04, 'sine', 1400, 360, 0.18, 0.05);
+      break;
+    case 'ward': // «Оберіг» заклинача: дзвін кристала з тремтінням
+      note(c, t, 'sine', 988, undefined, 0.35, 0.09);
+      note(c, t, 'triangle', 1318.5, 1250, 0.3, 0.06);
+      note(c, t + 0.06, 'sine', 1976, undefined, 0.25, 0.04);
+      break;
   }
 }
 
@@ -524,8 +591,10 @@ const SHOTS: ReadonlySet<SoundName> = new Set<SoundName>([
   'golem',
   'eye',
   'demon',
+  'drone', // п29.10
+  'ghost',
 ]);
-const LONG: ReadonlySet<SoundName> = new Set<SoundName>(['grenade', 'barrel', 'rift']);
+const LONG: ReadonlySet<SoundName> = new Set<SoundName>(['grenade', 'barrel', 'rift', 'jet', 'smoke']);
 
 export interface SoundDeps {
   makeContext(): SoundContext | null; // браузер: typeof-гейт; тести: мок

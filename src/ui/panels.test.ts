@@ -866,6 +866,14 @@ describe('T.39: readyToIssue — лічильник на вкладці «Заг
     // гарматний модуль на складі не видається оперативникам
     party.workshop.store['gun-module'] = 3;
     expect(readyToIssue(party)).toBe(soldiers); // без зміни від модуля
+    // п29.10 (ADR-0244): броня одна на бійця — легку не рахуємо тому, хто вже у важкій
+    party.workshop.store['light-armor'] = 1;
+    party.workshop.store.armor = 0;
+    party.workshop.store.medkit = 0;
+    for (const s of party.roster.soldiers) party.workshop.equipped[s.id] = { armor: true, optics: false, medkit: false, grenade: false };
+    expect(readyToIssue(party)).toBe(0);
+    delete party.workshop.equipped[party.roster.soldiers[0].id];
+    expect(readyToIssue(party)).toBe(1);
   });
 });
 

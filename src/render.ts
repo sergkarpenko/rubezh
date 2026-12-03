@@ -358,6 +358,7 @@ export interface UnitSpriteView extends UnitSprite {
   ward?: number; // п29.3 (ADR-0237 п. 5): «Оберіг» заклинача — скільки шкоди ще поглине (бульбашка і число)
   boss?: boolean; // п29.5 (ADR-0239): бос — подвійна золота рамка під ногами
   shielded?: boolean; // п29.5: Вартовий під щитом вузлів — золота бульбашка
+  jammed?: boolean; // п29.10 (ADR-0244): голем чи трутень під «Глушником» — значок перешкод над клітинкою
 }
 
 // Поза за станом юніта — чиста функція, детермінована (без RNG, ADR-0003):
@@ -1205,6 +1206,179 @@ export function drawWard(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void
 export function drawUnitSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
   if (u.side === 'player') drawSoldierSprite(ctx, u);
   else drawAlienSprite(ctx, u);
+  if (u.jammed === true) drawJammedMark(ctx, u.cx, u.cy);
+}
+
+// --- п29.10 (ADR-0244; рішення власника «Ефекти кодом, зброя — Gemini»): ефекти другої половини Фази 29 ---
+// Кольори: пара — біло-блакитна, дим шашки — сизий, перешкоди глушника — ціан «Рубежу» з фіолетом Розриву.
+export const STEAM_COLOR = 'rgba(226,240,246,'; // + альфа і ')'
+export const SMOKE_COLOR = '#c3ccd8';
+export const SMOKE_ALPHA = 0.7; // статична хмара: юніт у ній видно крізь серпанок
+export const JAM_COLOR = '#7df9ff';
+export const JAM_ALT = '#b48cff';
+const SHELL_ARC = 0.9; // висота дуги снаряда — частка відстані (у клітинках), не менше клітинки
+
+// Значок «заглушено»: темне коло з ламаною перешкод у правому верхньому куті клітинки.
+export function drawJammedMark(ctx: CanvasRenderingContext2D, cx: number, cy: number): void {
+  const x = cx + 15;
+  const y = cy - 17;
+  const a0 = alphaOf(ctx);
+  ctx.fillStyle = 'rgba(10,14,24,0.85)';
+  ctx.beginPath();
+  ctx.arc(x, y, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = JAM_COLOR;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x - 4, y + 1);
+  ctx.lineTo(x - 2, y - 3);
+  ctx.lineTo(x, y + 3);
+  ctx.lineTo(x + 2, y - 3);
+  ctx.lineTo(x + 4, y + 1);
+  ctx.stroke();
+  ctx.strokeStyle = JAM_ALT;
+  ctx.beginPath();
+  ctx.moveTo(x - 5, y + 5);
+  ctx.lineTo(x + 5, y - 5);
+  ctx.stroke();
+  ctx.lineWidth = 1;
+  ctx.globalAlpha = a0;
+}
+
+// Клуби диму / пари на клітинці: детерміновані (cellHash, ADR-0003) кола довкола центру; scale — частка радіуса.
+function puffs(ctx: CanvasRenderingContext2D, gx: number, gy: number, cell: number, scale: number, seed: number): void {
+  for (let i = 0; i < 5; i++) {
+    const h = cellHash(gx * 7 + i + seed, gy * 13 - i * 3 + seed);
+    const ang = ((h % 360) / 360) * Math.PI * 2;
+    const d = ((h >> 4) % 100) / 100;
+    const rr = cell * (0.22 + ((h >> 9) % 100) / 500) * scale;
+    const x = gx * cell + cell / 2 + Math.cos(ang) * d * cell * 0.28;
+    const y = gy * cell + cell / 2 + Math.sin(ang) * d * cell * 0.28;
+    ctx.beginPath();
+    ctx.arc(x, y, Math.max(1, rr), 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// Статична хмара шашки (стан бою, `GameState.smoke`): видимі клітинки — сизі клуби поверх юнітів.
+export function drawSmokeCloud(ctx: CanvasRenderingContext2D, cells: readonly { x: number; y: number }[], cell: number): void {
+  if (cells.length === 0) return;
+  const a0 = alphaOf(ctx);
+  ctx.fillStyle = SMOKE_COLOR;
+  ctx.globalAlpha = a0 * SMOKE_ALPHA * 0.45;
+  for (const c of cells) ctx.fillRect(c.x * cell, c.y * cell, cell, cell);
+  ctx.globalAlpha = a0 * SMOKE_ALPHA * 0.55;
+  for (const c of cells) puffs(ctx, c.x, c.y, cell, 1.6, 0); // клуби виходять за клітинку — хмара суцільна
+  for (const c of cells) puffs(ctx, c.x, c.y, cell, 1.1, 17);
+  ctx.globalAlpha = a0;
+}
+
+function drawShellFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: 'shell' }>, t: number, cell: number): void {
+  const x0 = a.from.x * cell + cell / 2;
+  const y0 = a.from.y * cell + cell / 2;
+  const x1 = a.to.x * cell + cell / 2;
+  const y1 = a.to.y * cell + cell / 2;
+  if (a.calm === true) {
+    // «менше руху»: пунктир траєкторії і мітка в епіцентрі, що згасають
+    ctx.globalAlpha = 1 - t;
+    ctx.setLineDash([3, 4]);
+    ctx.strokeStyle = IMPACT;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    return;
+  }
+  const lift = Math.max(cell, Math.hypot(x1 - x0, y1 - y0) * SHELL_ARC * 0.5);
+  const at = (k: number): { x: number; y: number } => ({ x: x0 + (x1 - x0) * k, y: y0 + (y1 - y0) * k - lift * 4 * k * (1 - k) });
+  ctx.strokeStyle = IMPACT;
+  ctx.lineWidth = 2;
+  ctx.globalAlpha = 0.55;
+  ctx.beginPath();
+  const tail = Math.max(0, t - 0.25);
+  for (let k = tail; k <= t + 1e-6; k += 0.05) {
+    const p = at(Math.min(k, t));
+    if (k === tail) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  }
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  const p = at(t);
+  ctx.fillStyle = '#2b2f38';
+  ctx.strokeStyle = IMPACT;
+  ctx.shadowColor = IMPACT;
+  ctx.shadowBlur = 6;
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.lineWidth = 1;
+}
+
+function drawJetFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: 'jet' }>, t: number, cell: number): void {
+  const n = a.cells.length;
+  if (n === 0) return;
+  const head = a.calm === true ? n : Math.min(n, t * 1.6 * n); // голова струменя пробігає клітинки за ~60 % кадру
+  const fade = a.calm === true ? 1 - t : t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4;
+  for (let k = 0; k < n; k++) {
+    if (k >= head) break;
+    const c = a.cells[k];
+    const grow = a.calm === true ? 1 : Math.min(1, head - k) * (0.8 + 0.5 * t);
+    ctx.fillStyle = STEAM_COLOR + (0.75 * fade).toFixed(3) + ')';
+    puffs(ctx, c.x, c.y, cell, grow, 31 + k);
+  }
+  // ціановий край «Гейзера» вздовж осі струменя
+  const l = a.cells[Math.max(0, Math.min(n, Math.ceil(head)) - 1)];
+  ctx.globalAlpha = 0.6 * fade;
+  ctx.strokeStyle = JAM_COLOR;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(a.from.x * cell + cell / 2, a.from.y * cell + cell / 2);
+  ctx.lineTo(l.x * cell + cell / 2, l.y * cell + cell / 2);
+  ctx.stroke();
+  ctx.lineWidth = 1;
+  ctx.globalAlpha = 1;
+}
+
+function drawSmokePuffFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: 'smoke' }>, t: number, cell: number): void {
+  const grow = a.calm === true ? 1 : 0.4 + 0.9 * (1 - (1 - t) * (1 - t));
+  ctx.globalAlpha = 0.7 * (1 - t);
+  ctx.fillStyle = '#d6dde6';
+  for (const c of a.cells) puffs(ctx, c.x, c.y, cell, grow, 7);
+  ctx.globalAlpha = 1;
+}
+
+function drawJamFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: 'jam' }>, t: number, cell: number): void {
+  const cx = a.at.x * cell + cell / 2;
+  const cy = a.at.y * cell + cell / 2;
+  const maxR = (a.radius + 0.5) * cell;
+  const r = a.calm === true ? maxR : 6 + (maxR - 6) * t;
+  ctx.globalAlpha = a.calm === true ? 0.6 * (1 - t) : 1 - t;
+  ctx.strokeStyle = JAM_COLOR;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 4]);
+  ctx.strokeRect(cx - r, cy - r, r * 2, r * 2); // радіус — Чебишев: квадрат
+  ctx.setLineDash([]);
+  ctx.strokeStyle = JAM_ALT;
+  ctx.lineWidth = 1.5;
+  for (const p of a.targets) {
+    const x = p.x * cell + cell / 2;
+    const y = p.y * cell + cell / 2 - 6;
+    const j = a.calm === true ? 0 : Math.round(Math.sin(t * Math.PI * 6) * 3);
+    ctx.beginPath();
+    ctx.moveTo(x - 10, y + j);
+    ctx.lineTo(x - 4, y - 6);
+    ctx.lineTo(x + 1, y + 4);
+    ctx.lineTo(x + 6, y - 5);
+    ctx.lineTo(x + 10, y - j);
+    ctx.stroke();
+  }
+  ctx.lineWidth = 1;
+  ctx.globalAlpha = 1;
 }
 
 export function drawBaseSprite(ctx: CanvasRenderingContext2D, b: BaseSprite): void {
@@ -2280,6 +2454,23 @@ export function drawAnimFrame(
     ctx.globalAlpha = 1;
     return;
   }
+  // п29.10 (ADR-0244): снаряд «Грому», струмінь «Гейзера», поява хмари шашки, хвиля глушника
+  if (a.kind === 'shell') {
+    drawShellFrame(ctx, a, t, cell);
+    return;
+  }
+  if (a.kind === 'jet') {
+    drawJetFrame(ctx, a, t, cell);
+    return;
+  }
+  if (a.kind === 'smoke') {
+    drawSmokePuffFrame(ctx, a, t, cell);
+    return;
+  }
+  if (a.kind === 'jam') {
+    drawJamFrame(ctx, a, t, cell);
+    return;
+  }
   // п27.6 (ADR-0225; 168 (а)): дії ролей — кадр поверх клітинки; «менше руху» — нерухомий знак, що згасає
   if (a.kind === 'role') {
     drawRoleFrame(ctx, a, t, cell);
@@ -2290,7 +2481,8 @@ export function drawAnimFrame(
   // мок-контексти jsdom його не реалізують), клімп правого краю як
   // drawChanceLabel; текст у межах канви.
   if (a.kind === 'dnum') {
-    const text = !a.heal && a.amount === 0 ? 'щит' : (a.heal ? '+' : '-') + a.amount; // п22.7: 0 — поглинув «Щит»
+    // п22.7: 0 — поглинув «Щит»; п29.10 (280 (а)): поглинув «Оберіг» заклинача — «оберіг»
+    const text = !a.heal && a.amount === 0 ? (a.ward === true ? 'оберіг' : 'щит') : (a.heal ? '+' : '-') + a.amount;
     const w = text.length * 6 + 4;
     const h = 13;
     let x = a.at.x * cell + (cell - w) / 2;

@@ -3,10 +3,10 @@
 import { describe, expect, it } from 'vitest';
 import { RIFLE, makeUnit, type GameState } from '../core/combat';
 import { makeEnemy } from '../core/enemies';
-import { MACHINE_GUN, SHOTGUN, SNIPER_RIFLE, WEAPON_IDS } from '../core/weapons';
+import { LAUNCHER, MACHINE_GUN, SHOTGUN, SNIPER_RIFLE, STEAM_GUN, WEAPON_IDS } from '../core/weapons';
 import { createParty } from '../core/save';
 import { missionSquad } from '../core/squad';
-import { WEAPON_ICON_H, WEAPON_ICON_W, weaponIconHtml, weaponIdOf } from './weapon-icon';
+import { UI_WEAPON_IDS, WEAPON_ICON_H, WEAPON_ICON_W, weaponIconHtml, weaponIdOf } from './weapon-icon';
 import { SQUAD_WEAPON_W, squadCards, squadStripHtml } from './squad-strip';
 import { LOADOUT_WEAPON_W, loadoutHtml } from './loadout';
 
@@ -18,20 +18,29 @@ const dom = (html: string): HTMLElement => {
 
 describe('weaponIdOf і weaponIconHtml', () => {
   it('зброя каталогу → id за назвою (і копія профілю зі стану бою); зброя ворога — null', () => {
-    expect([RIFLE, SHOTGUN, SNIPER_RIFLE, MACHINE_GUN].map(weaponIdOf)).toEqual(['rifle', 'shotgun', 'sniper', 'mg']);
+    expect([RIFLE, SHOTGUN, SNIPER_RIFLE, MACHINE_GUN, LAUNCHER, STEAM_GUN].map(weaponIdOf)).toEqual([
+      'rifle',
+      'shotgun',
+      'sniper',
+      'mg',
+      'launcher',
+      'jet',
+    ]);
     expect(weaponIdOf(JSON.parse(JSON.stringify(SHOTGUN)))).toBe('shotgun');
     expect(weaponIdOf(makeEnemy('demon', 'a1', 0, { x: 0, y: 0 }).weapon)).toBe(null);
   });
 
-  it('спрайт аркуша: клітинка за порядком WEAPON_IDS, розмір за шириною (3 : 1), підпис — назва зброї', () => {
+  // п29.10 (ADR-0244): шість клітинок — UI_WEAPON_IDS («Грім» і «Гейзер» у кінці)
+  it('спрайт аркуша: клітинка за порядком UI_WEAPON_IDS, розмір за шириною (3 : 1), підпис — назва зброї', () => {
     expect([WEAPON_ICON_W, WEAPON_ICON_H]).toEqual([96, 32]);
-    for (const [i, id] of WEAPON_IDS.entries()) {
+    expect(UI_WEAPON_IDS).toEqual([...WEAPON_IDS, 'launcher', 'jet']);
+    for (const [i, id] of UI_WEAPON_IDS.entries()) {
       const s = dom(weaponIconHtml(id, 48)).firstElementChild as HTMLElement;
       expect(s.dataset.weapon).toBe(id);
       expect(s.className).toBe('wpn-icon');
       expect(s.style.width).toBe('48px');
       expect(s.style.height).toBe('16px');
-      expect(s.style.backgroundSize).toBe('192px 16px');
+      expect(s.style.backgroundSize).toBe('288px 16px');
       expect(s.style.backgroundPosition).toBe(-i * 48 + 'px 0px');
       expect(s.style.backgroundImage).toContain('weapon-icons');
       expect(s.getAttribute('role')).toBe('img');

@@ -1,17 +1,20 @@
-// п20.5 (ADR-0169; EARS 9 Фази 20): мальована іконка зброї з аркуша Gemini (assets/weapon-icons.png,
-// 384 × 32 — чотири клітинки 96 × 32 у порядку WEAPON_IDS: «Гарт», «Шквал», «Голка», «Град»; дуло праворуч).
+// п20.5 (ADR-0169; EARS 9 Фази 20): мальована іконка зброї з аркуша Gemini (assets/weapon-icons.png; дуло праворуч).
+// п29.10 (ADR-0244): 576 × 32 — шість клітинок 96 × 32 у порядку UI_WEAPON_IDS: «Гарт», «Шквал», «Голка», «Град»
+// (аркуш Gemini Т.216) і «Грім», «Гейзер» (Vibe Work, Т.297 — Gemini був на денному ліміті; scripts/assets/convert_t297.py).
 // Чисті функції: зброя → id → HTML з CSS-спрайтом; рядок із назвою — у title (підказка) і aria-label.
 import type { Weapon } from '../core/combat';
-import { WEAPONS, WEAPON_IDS, type WeaponId } from '../core/weapons';
+import { HEAVY_WEAPONS, WEAPONS, WEAPON_IDS, type WeaponId } from '../core/weapons';
 import weaponIconsUrl from '../../assets/weapon-icons.png';
 
 export const WEAPON_ICON_W = 96;
+// Порядок клітинок атласа — уся зброя UI (WEAPON_IDS ядра — чотири, на них спирається бот партії до п29.11)
+export const UI_WEAPON_IDS: readonly WeaponId[] = [...WEAPON_IDS, ...HEAVY_WEAPONS];
 export const WEAPON_ICON_H = 32;
 
 // Зброя юніта → id каталогу за назвою (стан бою зберігає копію профілю, а не посилання; зброя
 // ворогів — поза каталогом → null).
 export function weaponIdOf(w: Weapon): WeaponId | null {
-  return WEAPON_IDS.find((id) => WEAPONS[id].name === w.name) ?? null;
+  return UI_WEAPON_IDS.find((id) => WEAPONS[id].name === w.name) ?? null;
 }
 
 // Іконка шириною width CSS px (висота — за пропорцією клітинки аркуша 3 : 1).
@@ -33,11 +36,11 @@ export function weaponIconHtml(id: WeaponId, width: number, cls = 'wpn-icon', de
     'px;background-image:url(' +
     weaponIconsUrl +
     ');background-size:' +
-    Math.round(WEAPON_ICON_W * WEAPON_IDS.length * k) +
+    Math.round(WEAPON_ICON_W * UI_WEAPON_IDS.length * k) +
     'px ' +
     h +
     'px;background-position:' +
-    -Math.round(WEAPON_IDS.indexOf(id) * width) +
+    -Math.round(UI_WEAPON_IDS.indexOf(id) * width) +
     'px 0"></span>'
   );
 }

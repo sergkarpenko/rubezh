@@ -11,6 +11,7 @@ import {
   HIRE_SCIENTIST_PRICE,
   KEY_PROJECTS,
   WEAPON_PROJECTS,
+  HEAVY_PROJECTS,
   SQUAD_PROJECTS,
   PROJECTS,
   PROJECT_CATALOG,
@@ -32,7 +33,7 @@ import {
   type ProjectDef,
   type ProjectId,
 } from '../core/research';
-import { BREW_IDS, BREW_LEVEL, FAST_BREW_LEVEL, WORKSHOP_CATALOG } from '../core/workshop';
+import { ALL_BREW_IDS, BREW_LEVEL, FAST_BREW_LEVEL, WORKSHOP_CATALOG } from '../core/workshop';
 import { MECHANIC_TICKS_CUT, alchemyLevel } from '../core/base';
 import { sciencePrice } from '../core/campaign';
 import type { Party } from '../core/save';
@@ -65,10 +66,11 @@ export function specEffectText(s: Scientist, cauldron = 1): string {
   const level = scientistLevel(s);
   if (s.spec === 'researcher') return '+' + plural(level, 'очко', 'очки', 'очок') + ' за добу';
   if (s.spec === 'mechanic') return '«Кузня» −' + pct(MECHANIC_TICKS_CUT * level) + ' часу';
-  const recipes = BREW_IDS.filter((id) => BREW_LEVEL[id] <= level).map((id) => '«' + WORKSHOP_CATALOG[id].name + '»');
-  return (
-    'варить ' + recipes.join(', ') + (level >= FAST_BREW_LEVEL ? ', удвічі швидше' : '') + (cauldron < 1 ? ' (потрібна «Алхімічна»)' : '')
-  );
+  const known = ALL_BREW_IDS.filter((id) => BREW_LEVEL[id] <= level);
+  // п29.10 (ADR-0244): з «Димовою шашкою» рецептів чотири — усі разом коротко (рядок штату в наповненій картці не росте)
+  const recipes =
+    known.length === ALL_BREW_IDS.length ? 'усі рецепти казана' : known.map((id) => '«' + WORKSHOP_CATALOG[id].name + '»').join(', ');
+  return 'варить ' + recipes + (level >= FAST_BREW_LEVEL ? ', удвічі швидше' : '') + (cauldron < 1 ? ' (потрібна «Алхімічна»)' : '');
 }
 
 // «до рівня 3 — ще 2 протоколи» (протоколи, завершені в штаті) або «найвищий рівень».
@@ -85,6 +87,8 @@ export const PROJECT_GROUPS: readonly { name: string; defs: readonly ProjectDef[
   { name: 'Ключові', defs: KEY_PROJECTS },
   { name: 'Зброя', defs: WEAPON_PROJECTS },
   { name: 'Загін', defs: SQUAD_PROJECTS },
+  // п29.10 (ADR-0244): «Грім», «Гейзер», модулі й «Глушник» — п'ята вкладка в кінці (номери кнопок чинних — без змін)
+  { name: 'Арсенал', defs: HEAVY_PROJECTS },
 ];
 // Наскрізний номер протоколу — id кнопки «Дослідити» (btn-start-<i>), як у колишній панелі.
 const ALL: readonly ProjectDef[] = PROJECT_GROUPS.flatMap((g) => g.defs);

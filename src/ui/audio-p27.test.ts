@@ -123,9 +123,9 @@ describe('п27.6: подія → звук за стрільцем, дією й �
     expect(battleSounds(ev({ type: 'precise_shot' }))).toEqual(['precise']);
     expect(battleSounds(ev({ type: 'stim' }))).toEqual(['stim']);
     expect(battleSounds(ev({ type: 'shield' }))).toEqual(['shield']);
-    // п29.3 (ADR-0237): «Оберіг» — звук «Щита», лікування заклинача — «польова допомога»; розкриття привида — тихо
-    expect(battleSounds(ev({ type: 'ward' }))).toEqual(['shield']);
-    expect(battleSounds(ev({ type: 'ward_hit' }))).toEqual(['shield']);
+    // п29.3 (ADR-0237): лікування заклинача — «польова допомога»; розкриття привида — тихо; п29.10 (280 (а)): «Оберіг» — свій
+    expect(battleSounds(ev({ type: 'ward' }))).toEqual(['ward']);
+    expect(battleSounds(ev({ type: 'ward_hit' }))).toEqual(['ward']);
     expect(battleSounds(ev({ type: 'mend' }))).toEqual(['field-aid']);
     expect(battleSounds(ev({ type: 'unveil' }))).toEqual([]);
     expect(battleSounds(ev({ type: 'reinforce' }))).toEqual(['rift']);
@@ -143,8 +143,8 @@ describe('п27.6: подія → звук за стрільцем, дією й �
 });
 
 describe('п27.6: рецепти й серія', () => {
-  it('32 звуки без повторів; кожен грає щонайменше один голос', () => {
-    expect(new Set(SOUND_NAMES).size).toBe(32);
+  it('39 звуків без повторів; кожен грає щонайменше один голос', () => {
+    expect(new Set(SOUND_NAMES).size).toBe(39); // п29.10: + снаряд, струмінь, шашка, глушник, трутень, привид, «Оберіг»
     for (const n of SOUND_NAMES) {
       const m = mock();
       createSound({ makeContext: () => m.ctx, store: on }).play(n);

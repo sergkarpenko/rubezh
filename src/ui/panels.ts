@@ -85,11 +85,14 @@ export function hpColor(hp: number, maxHp: number): string {
 // ключ екіпірування і предмет каталогу «Кузні». Порядок фіксований (детермінізм).
 // П12.6 (ADR-0064): ключі каталогу англійські; назви — з каталогу (WORKSHOP_CATALOG).
 export const EQUIP_ITEMS: [SoldierItemId, keyof SoldierEquipment, string][] = [
-  ['armor', 'armor', 'броня'],
+  // п29.10 (ADR-0244): два види броні (одна на бійця, equipItem ядра) і «Глушник» «Кузні»
+  ['armor', 'armor', 'важка броня'],
+  ['light-armor', 'light', 'легка броня'],
   ['optics', 'optics', 'око'],
   ['medkit', 'medkit', 'гель'],
   ['grenade', 'grenade', 'граната'],
   ['breach-charge', 'charge', 'заряд'], // п18.5 (ADR-0157): «Пробивний заряд» (до п18.5 панель його не видавала)
+  ['jammer', 'jammer', 'глушник'],
 ];
 
 // п18.5 (ADR-0157): клітинка Брами Розриву на геосцені — праворуч від вузла (горизонталь замкнена).
@@ -110,7 +113,12 @@ export function gateCell(party: Pick<Party, 'geo'>): Vec2 {
 export function readyToIssue(party: Party): number {
   let n = 0;
   for (const [itemId, slot] of EQUIP_ITEMS) {
-    const without = party.roster.soldiers.filter((soldier) => party.workshop.equipped[soldier.id]?.[slot] !== true).length;
+    // п29.10: броня одна на бійця — легку чи важку можна видати лише тому, хто без жодної
+    const armored = slot === 'armor' || slot === 'light';
+    const without = party.roster.soldiers.filter((soldier) => {
+      const eq = party.workshop.equipped[soldier.id];
+      return armored ? eq?.armor !== true && eq?.light !== true : eq?.[slot] !== true;
+    }).length;
     n += Math.min(party.workshop.store[itemId], without);
   }
   return n;
@@ -677,7 +685,7 @@ export function createPanels(deps: PanelsDeps): Panels {
         b.title = on
           ? 'Зняти «' + itemName(itemId) + '» — назад на склад'
           : party.workshop.store[itemId] > 0
-            ? 'Спорядити «' + itemName(itemId) + '» зі складу — ' + itemEffect(itemId, s)
+            ? 'Спорядити «' + itemName(itemId) + '» зі складу — ' + itemEffect(itemId, s, eq)
             : '«' + itemName(itemId) + '» немає на складі — замовте в «Кузні»';
         b.onclick = () => {
           try {

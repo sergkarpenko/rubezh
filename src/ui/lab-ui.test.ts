@@ -25,9 +25,10 @@ describe('п22.7: тексти штату — з констант ядра', () 
     expect(specEffectText(sci('researcher', 0))).toBe('+1 очко за добу');
     expect(specEffectText(sci('researcher', 5))).toBe('+3 очки за добу');
     expect(specEffectText(sci('mechanic', 2))).toBe('«Кузня» −20 % часу');
-    expect(specEffectText(sci('alchemist', 0))).toBe('варить «Стимулятор»');
-    expect(specEffectText(sci('alchemist', 5))).toBe('варить «Стимулятор», «Щит», «Еліксир чемпіона», удвічі швидше');
-    expect(specEffectText(sci('alchemist', 0), 0)).toBe('варить «Стимулятор» (потрібна «Алхімічна»)');
+    // п29.10 (ADR-0244): «Димова шашка» — рецепт рівня 1 (ALL_BREW_IDS)
+    expect(specEffectText(sci('alchemist', 0))).toBe('варить «Стимулятор», «Димова шашка»');
+    expect(specEffectText(sci('alchemist', 5))).toBe('варить усі рецепти казана, удвічі швидше');
+    expect(specEffectText(sci('alchemist', 0), 0)).toBe('варить «Стимулятор», «Димова шашка» (потрібна «Алхімічна»)');
     expect(nextLevelText(sci('researcher', 1))).toBe('до рівня 2 — ще 1 протокол');
     expect(nextLevelText(sci('researcher', 5))).toBe('найвищий рівень');
   });
