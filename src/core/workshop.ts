@@ -53,18 +53,27 @@ import { alchemyLevel, brewLines, brewTicks, forgeTicks, type BasePlan } from '.
 // п18.2 (ADR-0153 п. 10–11): ключові протоколи предмета не виробляють; «Пробивний
 // заряд» має власний id і протокол, що його відкриває (`unlockedBy`).
 // п29.8 (ADR-0242): модулі до зброї (WeaponModId) — вироби «Кузні» за протоколом «Збройові модулі».
+// п29.9 (ADR-0243): «Легка броня» — виріб за протоколом броні (`unlockedBy: 'armor'`); ключ `armor` — «Важка броня»
+// (колишня «Композитна»), «Глушник» — виріб за своїм протоколом `jammer`, «Димова шашка» — рецепт казана.
 export type ItemId =
-  Exclude<ProjectId, 'lab-extension' | KeyProjectId | SquadProjectId | 'weapon-mods'> | 'breach-charge' | BrewItemId | WeaponModId;
+  | Exclude<ProjectId, 'lab-extension' | KeyProjectId | SquadProjectId | 'weapon-mods'>
+  | 'breach-charge'
+  | 'light-armor'
+  | BrewItemId
+  | WeaponModId;
 
 // п22.5 (ADR-0182 п. 13; ADR-0187): витратники алхіміка — варить «Казан алхіміка», не «Кузня».
 // п22.7 (ADR-0189, рішення власника «А. «Еліксир чемпіона»»): третій рецепт — «Стимулятор» і «Щит» в одному.
-export type BrewItemId = 'stim' | 'shield' | 'elixir';
+// п29.9 (ADR-0243, рішення власника «Шашка — казан, глушник — Кузня»): «Димова шашка» — четвертий рецепт.
+// BREW_IDS — перелік панелей і бота (без шашки до UI п29.10); ALL_BREW_IDS — усі рецепти ядра.
+export type BrewItemId = 'stim' | 'shield' | 'elixir' | 'smoke';
 export const BREW_IDS: readonly BrewItemId[] = ['stim', 'shield', 'elixir'];
+export const ALL_BREW_IDS: readonly BrewItemId[] = [...BREW_IDS, 'smoke'];
 export function isBrewItem(id: string): id is BrewItemId {
-  return id === 'stim' || id === 'shield' || id === 'elixir';
+  return (ALL_BREW_IDS as readonly string[]).includes(id);
 }
 // Рівень найкращого алхіміка в штаті, з якого рецепт доступний (рішення власника «А. Свій ефект + очко»).
-export const BREW_LEVEL: Record<BrewItemId, number> = { stim: 1, shield: 2, elixir: 3 };
+export const BREW_LEVEL: Record<BrewItemId, number> = { stim: 1, shield: 2, elixir: 3, smoke: 1 };
 export const FAST_BREW_LEVEL = 3; // алхімік рівня 3 варить удвічі швидше
 export const CAULDRON_DOUBLE_LEVEL = 2; // «Казан алхіміка» II — дві порції за раз
 
@@ -82,7 +91,10 @@ export const WORKSHOP_CATALOG: Record<ItemId, WorkshopItemDef> = {
   medkit: { name: 'Регенеративний гель', cost: 40, ticks: 12 },
   grenade: { name: 'Імпульсна граната', cost: 60, ticks: 16 },
   optics: { name: 'Кібернетичне око', cost: 50, ticks: 20 },
-  armor: { name: 'Композитна броня', cost: 60, ticks: 24 },
+  // п29.9 (ADR-0243, рішення власника «Як в ADR»): «Композитна броня» стає важкою (ключ і склад — ті самі);
+  // протокол броні відкриває й легку. Числа — кандидати до probe п29.11.
+  armor: { name: 'Важка броня', cost: 60, ticks: 24 },
+  'light-armor': { name: 'Легка броня', cost: 50, ticks: 20, unlockedBy: 'armor' },
   'gun-module': { name: 'Гарматний модуль перехоплювача', cost: 80, ticks: 32 },
   // п18.2 (ADR-0153 п. 11, ADR-0154; числа — перемір п18.6 без змін, ADR-0158)
   'breach-charge': { name: 'Пробивний заряд', cost: 50, ticks: 16, unlockedBy: 'rift-anatomy', trophies: { hound: 1 } },
@@ -96,11 +108,15 @@ export const WORKSHOP_CATALOG: Record<ItemId, WorkshopItemDef> = {
   scope: { name: WEAPON_MOD_NAMES.scope, cost: 40, ticks: 16, unlockedBy: 'weapon-mods' },
   mag: { name: WEAPON_MOD_NAMES.mag, cost: 40, ticks: 16, unlockedBy: 'weapon-mods' },
   'long-barrel': { name: WEAPON_MOD_NAMES['long-barrel'], cost: 40, ticks: 16, unlockedBy: 'weapon-mods' },
+  // п29.9 (ADR-0243, рішення власника «Свій протокол глушнику»): виріб «Кузні» за протоколом `jammer`
+  jammer: { name: 'Глушник', cost: 50, ticks: 16 },
   // п22.5 (рішення власника «А. Дія + пасивний щит»; числа — кандидати, probe п22.8)
   stim: { name: 'Стимулятор', cost: 30, ticks: 12, trophies: { demon: 1 }, brewed: true },
   shield: { name: 'Щит', cost: 40, ticks: 16, trophies: { hound: 1 }, brewed: true },
   // п22.7 (рішення власника «А. «Еліксир чемпіона»»: 1 трофей «чемпіон» + 60 кр., алхімік рівня 3; числа — probe п22.8)
   elixir: { name: 'Еліксир чемпіона', cost: 60, ticks: 16, trophies: { champion: 1 }, brewed: true },
+  // п29.9 (ADR-0243): «Димова шашка» — 30 кр. + трофей демона, алхімік рівня 1 (як «Стимулятор»); кандидат до probe п29.11
+  smoke: { name: 'Димова шашка', cost: 30, ticks: 12, trophies: { demon: 1 }, brewed: true },
 };
 
 // Предмети, які показують панелі «Кузні» і порада «Наступний крок». п18.2: «Пробивний
@@ -116,7 +132,7 @@ export function itemUnlocked(research: Pick<ResearchState, 'completed'>, id: Ite
 
 // п18.2: предмет за ключем запису екіпірування (ключ «charge» — «Пробивний заряд»).
 export function equipKeyItem(k: ItemSlot): SoldierItemId {
-  return k === 'charge' ? 'breach-charge' : k;
+  return k === 'charge' ? 'breach-charge' : k === 'light' ? 'light-armor' : k;
 }
 
 // Відображувана назва предмета за ключем (журнал, панелі, throw-тексти;
@@ -141,7 +157,15 @@ export type SoldierItemId = Exclude<ItemId, 'gun-module' | ForgeWeaponId | Weapo
 export const INTERCEPTOR_COST = 200;
 export const INTERCEPTOR_TICKS = 48;
 
-export const ARMOR_MAX_HP_BONUS = 2; // «Композитна броня»: +2 maxHp (ADR-0058)
+// п29.9 (ADR-0243; рішення власника «Як в ADR»; змінює ADR-0058 — «Композитна броня» +2 maxHp): броня двох видів,
+// боєць носить одну. Легка — +1 maxHp і +2 maxAp; важка — броня 1 (мінус від кожного влучання, як у ворогів;
+// з «Панцирем» сержанта — 2) і −2 maxAp. Числа — кандидати до probe п29.11.
+export const LIGHT_ARMOR_HP_BONUS = 1;
+export const LIGHT_ARMOR_AP_BONUS = 2;
+export const HEAVY_ARMOR = 1;
+export const HEAVY_ARMOR_AP_PENALTY = 2;
+// До п29.9 «Композитна броня» додавала бійцеві +2 maxHp (міграція сейву — migrateCompositeArmor)
+export const COMPOSITE_HP_BONUS = 2;
 export const OPTICS_ACCURACY_BONUS = 0.05; // «Кібернетичне око»: +0.05 точності (кап 0.95, ADR-0004)
 
 export type WorkshopEvent =
@@ -151,7 +175,8 @@ export type WorkshopEvent =
   | { type: 'equip'; soldierId: string; id: SoldierItemId | ForgeWeaponId; mod?: WeaponModId } // предмет (п20.4: і зброя) зі складу на солдата
   | { type: 'unequip'; soldierId: string; id: SoldierItemId | ForgeWeaponId; mod?: WeaponModId } // предмет (зброя) з солдата назад на склад
   | { type: 'equipment_lost'; soldierId: string; items: ItemSlot[] } // витратники загиблого зникли (до Т.28 — усі предмети)
-  | { type: 'equipment_returned'; soldierId: string; items: ('armor' | 'optics' | ForgeWeaponId)[]; mod?: WeaponModId } // броня, око (п20.4: і зброя; п29.8: з модулем) загиблого — на склад (ADR-0091)
+  // броня, око (п20.4: і зброя; п29.8: з модулем; п29.9: і легка броня) загиблого — на склад (ADR-0091)
+  | { type: 'equipment_returned'; soldierId: string; items: ('armor' | 'light-armor' | 'optics' | ForgeWeaponId)[]; mod?: WeaponModId }
   // п29.8: модуль зі складу на зброю солдата (без soldierId — на зброю на складі) і назад
   | { type: 'mod_fit'; soldierId?: string; weapon: ForgeWeaponId; id: WeaponModId }
   | { type: 'mod_remove'; soldierId?: string; weapon: ForgeWeaponId; id: WeaponModId }
@@ -181,7 +206,7 @@ export interface WorkshopOrder {
 // предмет при солдатові. Екіпірування/зняття — лише на геосцені
 // (панель під час бою недоступна — П11.6; ядро стану бою не знає).
 export interface SoldierEquipment {
-  armor: boolean; // «Композитна броня»
+  armor: boolean; // «Важка броня» (п29.9; до п29.9 — «Композитна броня», міграція — migrateCompositeArmor)
   optics: boolean; // «Кібернетичне око»
   medkit: boolean; // «Регенеративний гель»
   grenade: boolean; // «Імпульсна граната»
@@ -189,6 +214,11 @@ export interface SoldierEquipment {
   stim?: boolean; // п22.5: «Стимулятор» (витратник; поле лише за наявності)
   shield?: boolean; // п22.5: «Щит» (витратник; поле лише за наявності)
   elixir?: boolean; // п22.7: «Еліксир чемпіона» — у бою «Стимулятор» і «Щит» разом (поле лише за наявності)
+  // п29.9 (ADR-0243): «Легка броня» (не разом із важкою), «Димова шашка» і «Глушник» (витратники, свій слот кожному);
+  // поля — лише за наявності (сейв без них — як до п29.9)
+  light?: boolean;
+  smoke?: boolean;
+  jammer?: boolean;
   // п20.4 (ADR-0165 п. 13, ADR-0168): зброя з «Кузні»; без поля — «Гарт» (у кожного, на складі не рахується)
   weapon?: ForgeWeaponId;
   mod?: WeaponModId; // п29.8 (ADR-0242): модуль на зброї з «Кузні» (лише разом із `weapon`; поле — лише за наявності)
@@ -233,6 +263,9 @@ export function emptyStore(): Record<ItemId, number> {
     stim: 0,
     shield: 0,
     elixir: 0,
+    'light-armor': 0,
+    jammer: 0,
+    smoke: 0,
   };
 }
 
@@ -408,12 +441,12 @@ export function equipItem(workshop: WorkshopState, soldier: Unit, id: ItemId): v
   // п22.7 (ADR-0189): еліксир уже містить стимулятор і щит — разом з ними не видається
   if ((soldierId === 'elixir' && (eq.stim || eq.shield)) || ((soldierId === 'stim' || soldierId === 'shield') && eq.elixir))
     throw new Error('«Еліксир чемпіона» вже містить «Стимулятор» і «Щит» — разом їх не видати');
+  // п29.9 (ADR-0243): боєць носить одну броню — легку або важку
+  if ((soldierId === 'armor' && eq.light) || (soldierId === 'light' && eq.armor))
+    throw new Error('Оперативник уже в броні: ' + itemName(eq.armor ? 'armor' : 'light-armor'));
   eq[soldierId] = true;
   workshop.store[id] -= 1;
-  if (soldierId === 'armor') {
-    soldier.maxHp += ARMOR_MAX_HP_BONUS;
-    soldier.hp += ARMOR_MAX_HP_BONUS;
-  }
+  if (soldierId === 'armor' || soldierId === 'light') armorBonus(soldier, soldierId, 1);
   if (soldierId === 'optics') {
     soldier.firingAccuracy = Math.min(HIT_CHANCE_CAP, soldier.firingAccuracy + OPTICS_ACCURACY_BONUS);
   }
@@ -443,14 +476,11 @@ export function unequipItem(workshop: WorkshopState, soldier: Unit, id: ItemId):
   if (!eq || !eq[soldierId]) {
     throw new Error('Предмета немає на оперативникові: ' + itemName(id));
   }
-  if (soldierId === 'charge' || soldierId === 'stim' || soldierId === 'shield' || soldierId === 'elixir')
-    delete eq[soldierId]; // п18.2, п22.5: поле витратника — лише за наявності (аудит PR #513)
+  // п18.2, п22.5, п29.9: поле необов'язкового слоту — лише за наявності (аудит PR #513)
+  if (OPTIONAL_SLOTS.includes(soldierId)) delete eq[soldierId];
   else eq[soldierId] = false;
   workshop.store[id] += 1;
-  if (soldierId === 'armor') {
-    soldier.maxHp -= ARMOR_MAX_HP_BONUS;
-    soldier.hp = Math.min(soldier.hp, soldier.maxHp);
-  }
+  if (soldierId === 'armor' || soldierId === 'light') armorBonus(soldier, soldierId, -1);
   if (soldierId === 'optics') {
     soldier.firingAccuracy -= OPTICS_ACCURACY_BONUS;
   }
@@ -459,6 +489,41 @@ export function unequipItem(workshop: WorkshopState, soldier: Unit, id: ItemId):
     delete workshop.equipped[soldier.id];
   }
   workshop.log.push({ type: 'unequip', soldierId: soldier.id, id });
+}
+
+// п29.9 (ADR-0243): необов'язкові слоти запису екіпірування (поле — лише за наявності предмета)
+const OPTIONAL_SLOTS: readonly ItemSlot[] = ['charge', 'stim', 'shield', 'elixir', 'light', 'smoke', 'jammer'];
+// п29.9: витратники — зникають із загиблим (equipment_lost), невикористані лишаються після бою
+const CONSUMABLE_SLOTS: readonly ItemSlot[] = ['medkit', 'grenade', 'charge', 'stim', 'shield', 'elixir', 'smoke', 'jammer'];
+
+// п29.9 (ADR-0243): прирости броні в записі юніта ростеру (sign 1 — надіти, −1 — зняти). Легка: +maxHp і +maxAp;
+// важка: броня (поверх «Панцира» сержанта) і −maxAp. Знята броня не «оздоровлює»: hp — не вище нового maxHp.
+function armorBonus(soldier: Unit, slot: 'armor' | 'light', sign: 1 | -1): void {
+  if (slot === 'light') {
+    soldier.maxHp += sign * LIGHT_ARMOR_HP_BONUS;
+    soldier.hp = sign > 0 ? soldier.hp + LIGHT_ARMOR_HP_BONUS : Math.min(soldier.hp, soldier.maxHp);
+    soldier.maxAp += sign * LIGHT_ARMOR_AP_BONUS;
+    soldier.ap = Math.max(0, soldier.ap + sign * LIGHT_ARMOR_AP_BONUS);
+    return;
+  }
+  const armor = (soldier.armor ?? 0) + sign * HEAVY_ARMOR;
+  if (armor > 0) soldier.armor = armor;
+  else delete soldier.armor;
+  soldier.maxAp -= sign * HEAVY_ARMOR_AP_PENALTY;
+  soldier.ap = Math.max(0, soldier.ap - sign * HEAVY_ARMOR_AP_PENALTY);
+}
+
+// п29.9 (ADR-0243, рішення власника «Як в ADR»: надіта «Композитна броня» стає важкою): сейв до п29.9 несе бійця
+// в «Композитній» з +2 maxHp і без броні від неї. Відрізнити його від бійця у важкій можна за бронею юніта: у важкій
+// вона на HEAVY_ARMOR більша за броню «Панцира» (`plating` — гілка «Сержанта» в кар'єрі). Мігрує лише запис, де
+// броня юніта дорівнює броні «Панцира»: −2 maxHp (hp — не вище), +броня важкої, −2 maxAp. Склад — той самий ключ.
+export function migrateCompositeArmor(workshop: WorkshopState, soldiers: Unit[], plating: (id: string) => number): void {
+  for (const s of soldiers) {
+    if (!workshop.equipped[s.id]?.armor || (s.armor ?? 0) !== plating(s.id)) continue;
+    s.maxHp -= COMPOSITE_HP_BONUS;
+    s.hp = Math.min(s.hp, s.maxHp);
+    armorBonus(s, 'armor', 1);
+  }
 }
 
 // п20.4 (ADR-0165 п. 6, 13; ADR-0168): видати оперативникові зброю — «Гарт» (rifle) завжди є,
@@ -574,11 +639,11 @@ export function removeLostEquipment(workshop: WorkshopState, lost: Unit[]): void
     const eq = workshop.equipped[soldier.id];
     if (!eq) continue;
     const items = (Object.keys(eq) as (keyof SoldierEquipment)[]).filter((k): k is ItemSlot => k !== 'weapon' && eq[k] === true);
-    const returned: ('armor' | 'optics' | ForgeWeaponId)[] = items.filter((k): k is 'armor' | 'optics' => k === 'armor' || k === 'optics');
+    const returned: ('armor' | 'light-armor' | 'optics' | ForgeWeaponId)[] = items
+      .filter((k): k is 'armor' | 'light' | 'optics' => k === 'armor' || k === 'light' || k === 'optics')
+      .map((k) => (k === 'light' ? 'light-armor' : k)); // п29.9: легка броня — на склад, як важка
     if (eq.weapon !== undefined) returned.push(eq.weapon); // п20.4: зброя загиблого — на склад, як броня (п29.8: з модулем)
-    const gone = items.filter(
-      (k) => k === 'medkit' || k === 'grenade' || k === 'charge' || k === 'stim' || k === 'shield' || k === 'elixir'
-    );
+    const gone = items.filter((k) => CONSUMABLE_SLOTS.includes(k));
     delete workshop.equipped[soldier.id];
     for (const k of returned) {
       if (isForgeWeapon(k)) addStock(workshop, k, eq.mod, 1);
@@ -592,9 +657,7 @@ export function removeLostEquipment(workshop: WorkshopState, lost: Unit[]): void
 
 // Порожній запис екіпірування (не тримаємо в сейві).
 function isEmptyEquipment(eq: SoldierEquipment): boolean {
-  return (
-    !eq.armor && !eq.optics && !eq.medkit && !eq.grenade && !eq.charge && !eq.stim && !eq.shield && !eq.elixir && eq.weapon === undefined
-  );
+  return !eq.armor && !eq.optics && !eq.medkit && !eq.grenade && OPTIONAL_SLOTS.every((k) => !eq[k]) && eq.weapon === undefined;
 }
 
 // Запис екіпірування солдата (створюється порожнім при першому зверненні).
@@ -650,8 +713,10 @@ export function deployConsumables(workshop: WorkshopState, squad: Unit[]): Recor
   for (const soldier of squad) {
     delete soldier.shells; // п29.8 (ADR-0242): снаряди «Грому» — повні на кожен бій
     const eq = workshop.equipped[soldier.id];
-    if (eq?.medkit || eq?.grenade || eq?.charge || eq?.stim || eq?.shield || eq?.elixir) {
+    if (eq?.medkit || eq?.grenade || eq?.charge || eq?.stim || eq?.shield || eq?.elixir || eq?.smoke || eq?.jammer) {
       items[soldier.id] = { medkit: eq.medkit, grenade: eq.grenade };
+      if (eq.smoke) items[soldier.id].smoke = true; // п29.9: поля — лише за наявності
+      if (eq.jammer) items[soldier.id].jammer = true;
       if (eq.charge) items[soldier.id].charge = true; // п18.2: поле лише за наявності заряду
       if (eq.stim || eq.elixir) items[soldier.id].stim = true; // п22.5; п22.7: еліксир — і стимулятор
       if (eq.shield || eq.elixir) items[soldier.id].shield = true; // п22.5; п22.7: еліксир — і щит
@@ -674,6 +739,10 @@ export function settleConsumables(workshop: WorkshopState, survivors: Unit[], it
     eq.grenade = items?.[soldier.id]?.grenade ?? false;
     if (items?.[soldier.id]?.charge) eq.charge = true;
     else delete eq.charge; // п18.2: витрачений заряд зникає
+    if (items?.[soldier.id]?.smoke) eq.smoke = true;
+    else delete eq.smoke; // п29.9: витрачена шашка / глушник зникає, як заряд
+    if (items?.[soldier.id]?.jammer) eq.jammer = true;
+    else delete eq.jammer;
     // п22.5: використаний стимулятор / щит зникає, невикористаний лишається, як граната
     const it = items?.[soldier.id];
     if (eq.elixir) {
@@ -709,5 +778,11 @@ export function SoldierItemIdOf(id: SoldierItemId): ItemSlot {
       return 'shield';
     case 'elixir':
       return 'elixir';
+    case 'light-armor':
+      return 'light';
+    case 'smoke':
+      return 'smoke';
+    case 'jammer':
+      return 'jammer';
   }
 }

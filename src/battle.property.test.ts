@@ -31,6 +31,11 @@ import {
   throwGrenade,
   launchShell,
   steamJet,
+  throwSmoke,
+  useJammer,
+  smokeCells,
+  JAM_KINDS,
+  SMOKE_TURNS,
   unitAt,
   useDash,
   useStim,
@@ -129,7 +134,10 @@ function build(a: Arena): GameState {
     rng: mulberry32(a.seed),
     // п18.6 (кандидат 185 а): «Пробивний заряд» у кожного — подія charge і шкода без броні в генераторі
     // п22.5 (ADR-0187): «Стимулятор» у кожного, «Щит» — у кожного другого (поглинуте влучання — шкода 0)
-    items: Object.fromEntries(units.map((u, i) => [u.id, { medkit: true, grenade: true, charge: true, stim: true, shield: i % 2 === 0 }])),
+    // п29.9 (ADR-0243): «Димова шашка» і «Глушник» — у кожного
+    items: Object.fromEntries(
+      units.map((u, i) => [u.id, { medkit: true, grenade: true, charge: true, stim: true, shield: i % 2 === 0, smoke: true, jammer: true }])
+    ),
     evacZone: units.filter((u) => u.side === 'player').map((u) => u.pos),
     roles: Object.fromEntries(units.filter((u) => u.side === 'player').map((u, i) => [u.id, { role: ROLES[i % 3], used: false }])),
   });
@@ -156,7 +164,9 @@ const actArb = fc.record({
     'aid',
     'stim',
     'launch', // п29.8: снаряд «Грому»
-    'jet' // п29.8: струмінь «Гейзера» (напрямок — x, y по модулю 3 мінус 1)
+    'jet', // п29.8: струмінь «Гейзера» (напрямок — x, y по модулю 3 мінус 1)
+    'smoke', // п29.9: «Димова шашка»
+    'jam' // п29.9: «Глушник»
   ),
   u: fc.nat(5),
   v: fc.nat(5),
@@ -251,15 +261,31 @@ function broken(s: GameState, ids: string): string[] {
   // витрачено — лише з подією («Стимулятор» — у кожного, «Щит» — у парних; у непарних його немає зі старту)
   const order = [...(startOf.get(s)?.keys() ?? [])]; // порядок юнітів арени: «Щит» — у парних
   for (const u of all(s)) {
-    for (const k of ['stim', 'shield'] as const) {
-      const n = s.log.filter((e) => e.type === k && e.unitId === u.id).length;
+    for (const k of ['stim', 'shield', 'smoke', 'jammer'] as const) {
+      const ev = k === 'jammer' ? 'jam' : k; // п29.9: шашка й глушник — у кожного, як «Стимулятор»
+      const n = s.log.filter((e) => e.type === ev && e.unitId === u.id).length;
       if (
         n > 1 ||
         (n === 1 && s.items?.[u.id]?.[k] !== false) ||
-        (n === 0 && s.items?.[u.id]?.[k] === false && (k === 'stim' || order.indexOf(u.id) % 2 === 0))
+        (n === 0 && s.items?.[u.id]?.[k] === false && (k !== 'shield' || order.indexOf(u.id) % 2 === 0))
       )
         bad.push(u.id + ': подій ' + k + ' ' + n + ', предмет ' + s.items?.[u.id]?.[k]);
     }
+  }
+  // п29.9 (ADR-0243): хмари — кинуті й не розвіяні; кожна — 1..SMOKE_TURNS ходів, до п'яти клітинок без стін і країв
+  const thrown = s.log.filter((e) => e.type === 'smoke').length - s.log.filter((e) => e.type === 'smoke_end').length;
+  if ((s.smoke?.length ?? 0) !== thrown) bad.push('хмар ' + (s.smoke?.length ?? 0) + ', кинуто й не розвіяно ' + thrown);
+  for (const c of s.smoke ?? [])
+    if (c.left < 1 || c.left > SMOKE_TURNS || c.cells.length > 5 || c.cells.some((p) => !isInside(s.map, p) || s.map.blocked.has(key(p))))
+      bad.push('хмара ' + JSON.stringify(c));
+  if (s.smoke?.length === 0) bad.push('порожній перелік хмар');
+  // п29.9: заглушені — лише голем і трутні сторони, що не ходить, і лише ті, кого називала подія jam
+  for (const u of all(s)) {
+    if (u.jammed && (u.side === s.activeSide || u.kind === undefined || !JAM_KINDS.includes(u.kind)))
+      bad.push(u.id + ': заглушений ' + u.kind + ' у хід своєї сторони');
+    const jams = s.log.filter((e) => e.type === 'jam' && e.targets.includes(u.id)).length;
+    if (s.log.filter((e) => e.type === 'jammed' && e.unitId === u.id).length > jams) bad.push(u.id + ': пропуск ходу без глушника');
+    if (u.jammed && jams === 0) bad.push(u.id + ': позначка без глушника');
   }
   // п29.8 (ADR-0242): снарядів «Грому» не більше боєзапасу зброї; лічильник ⇔ події снаряда юніта
   for (const u of all(s)) {
@@ -386,6 +412,8 @@ function act(s: GameState, a: Act, check: boolean): void {
     else if (a.t === 'launch') launchShell(s, (holder((w) => w.launcher !== undefined) ?? u).id, cell);
     else if (a.t === 'jet')
       steamJet(s, (holder((w) => w.jet !== undefined) ?? u).id, { x: (((a.x % 3) + 3) % 3) - 1, y: (((a.y % 3) + 3) % 3) - 1 });
+    else if (a.t === 'smoke') throwSmoke(s, u.id, cell);
+    else if (a.t === 'jam') useJammer(s, u.id);
     else if (a.t === 'heal') useMedkit(s, u.id, a.v % 2 === 0 ? u.id : v.id);
     else if (a.t === 'evac') evacuate(s, u.id);
     else if (a.t === 'dash') useDash(s, u.id);
@@ -483,6 +511,37 @@ describe('property: бій на випадковому бойовищі', () => 
         );
         expect(oneWay).toEqual([]);
         for (const c of cells) expect(computeVisibleCells(s, c, s.units[0].side).has(key(from))).toBe(seen.has(key(c)));
+      }),
+      RUN
+    );
+  });
+
+  // п29.9 (ADR-0243): хмара «Димової шашки» огляд лише забирає (з глядачем на полі — монотонно), лінія з нею
+  // симетрична, а клітинку в хмарі видно лише впритул.
+  it('хмара: огляд лише меншає, лінія симетрична, клітинку в хмарі видно лише впритул', () => {
+    fc.assert(
+      fc.property(arenaArb, fc.nat(80), (arena, n) => {
+        const s = build(arena);
+        const alone = { ...s, units: [s.units[0]] };
+        const from = s.units[0].pos;
+        const base = computeVisibleCells(alone, from, s.units[0].side);
+        const center = { x: n % arena.w, y: Math.floor(n / arena.w) % arena.h };
+        const cells = [center, { x: center.x + 1, y: center.y }, { x: center.x, y: center.y + 1 }].filter(
+          (c) => isInside(s.map, c) && !s.map.blocked.has(key(c))
+        );
+        const smoky = { ...alone, smoke: [{ cells, left: SMOKE_TURNS }] };
+        const less = computeVisibleCells(smoky, from, s.units[0].side);
+        expect([...less].filter((c) => !base.has(c))).toEqual([]);
+        for (const c of cells) if (distance(c, from) > 1) expect(less.has(key(c)), 'клітинка в хмарі видна здалеку ' + key(c)).toBe(false);
+        expect(smokeCells(smoky)?.size ?? 0).toBe(new Set(cells.map(key)).size);
+        const all2: Vec2[] = [];
+        for (let x = 0; x < s.map.width; x++) for (let y = 0; y < s.map.height; y++) all2.push({ x, y });
+        const oneWay = all2.flatMap((a) =>
+          all2
+            .filter((b) => hasLineOfSight(smoky, a, b, 'player') !== hasLineOfSight(smoky, b, a, 'player'))
+            .map((b) => key(a) + '→' + key(b))
+        );
+        expect(oneWay).toEqual([]);
       }),
       RUN
     );

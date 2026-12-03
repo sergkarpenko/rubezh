@@ -40,7 +40,10 @@ import {
 } from './core/research';
 import { BASE_KINDS, ENEMY_ORDER, enemyKind, kindsForThreat, makeEnemy } from './core/enemies';
 import {
-  ARMOR_MAX_HP_BONUS,
+  HEAVY_ARMOR,
+  HEAVY_ARMOR_AP_PENALTY,
+  LIGHT_ARMOR_AP_BONUS,
+  LIGHT_ARMOR_HP_BONUS,
   ITEM_IDS,
   OPTICS_ACCURACY_BONUS,
   WORKSHOP_CATALOG,
@@ -53,7 +56,7 @@ import {
   itemUnlocked,
   orderItem,
   brewItem,
-  BREW_IDS,
+  ALL_BREW_IDS,
   removeGunModule,
   removeLostEquipment,
   interceptorCount,
@@ -120,7 +123,17 @@ const RUN = { seed: 20261111, numRuns: 100 };
 // п20.4 (ADR-0168): і протоколи та виріб зброї; видача зброї — equipItem (делегує equipWeapon)
 // п29.8 (ADR-0242): і «Грім», «Гейзер», «Збройові модулі» та модулі
 const ALL_PROJECTS = [...PROJECTS, ...KEY_PROJECTS, ...WEAPON_PROJECTS, ...SQUAD_PROJECTS, ...HEAVY_PROJECTS]; // п22.4: і «Тактична мережа»
-const ALL_ITEMS: ItemId[] = [...ITEM_IDS, 'breach-charge', ...FORGE_WEAPONS, ...BREW_IDS, ...HEAVY_WEAPONS, ...WEAPON_MOD_IDS]; // п22.5: і витратники казана
+// п22.5: і витратники казана; п29.9: легка броня, глушник і шашка
+const ALL_ITEMS: ItemId[] = [
+  ...ITEM_IDS,
+  'breach-charge',
+  ...FORGE_WEAPONS,
+  ...ALL_BREW_IDS,
+  ...HEAVY_WEAPONS,
+  ...WEAPON_MOD_IDS,
+  'light-armor',
+  'jammer',
+];
 const CHOICES = ['далека', 'середня', 'впритул', 'відступ'] as const;
 
 // Команда: тип і два «сирі» числа — скільки часу минає або який за порядком об'єкт.
@@ -270,7 +283,7 @@ function mission(p: Party, i: number): void {
 }
 
 // Ключ запису екіпірування за предметом (п18.2: заряд — «charge»).
-const slotOf = (id: ItemId): ItemSlot => (id === 'breach-charge' ? 'charge' : (id as ItemSlot));
+const slotOf = (id: ItemId): ItemSlot => (id === 'breach-charge' ? 'charge' : id === 'light-armor' ? 'light' : (id as ItemSlot));
 
 // Виконати команду. Три рази з чотирьох вона бере придатний об'єкт (досліджений
 // предмет, протокол із виконаною передумовою, зонд у повітрі), раз — будь-який, тож
@@ -332,7 +345,7 @@ function apply(p: Party, c: Cmd): Party {
       c.i % 5 === 4
         ? demolishRoom(p.base, research, c.n % BASE_PLACES)
         : startBuild(econ, research, p.base, c.n % BASE_PLACES, ALL_ROOM_KINDS[c.i % ALL_ROOM_KINDS.length], preset),
-    brew: () => brewItem(econ, workshop, research, p.base, BREW_IDS[c.i % BREW_IDS.length], preset),
+    brew: () => brewItem(econ, workshop, research, p.base, ALL_BREW_IDS[c.i % ALL_BREW_IDS.length], preset), // п29.9: і шашка
     equip: () => fighter && equipItem(workshop, fighter, item(inStore)),
     unequip: () => equipped && unequipItem(workshop, equipped, item(wears)),
     stockmod: () => {
@@ -378,7 +391,7 @@ function apply(p: Party, c: Cmd): Party {
     mission: () => mission(p, c.i),
     gate: () => campaignBattle(p, 'брама', c.i % 2 === 1), // п18.4: фінал; брама закрита — відмова ядра; п18.6: непарний i — дозор
     arm: () => {
-      const ids = ['medkit', 'armor', 'shotgun', 'mg', 'grenade', 'launcher', 'jet', 'weapon-mods'] as const;
+      const ids = ['medkit', 'armor', 'shotgun', 'mg', 'grenade', 'launcher', 'jet', 'weapon-mods', 'jammer'] as const; // п29.9: і глушник
       for (const id of ids.filter((x) => !research.completed.includes(x))) {
         research.completed.push(id);
         research.log.push({ type: 'points', day: geoDay(geo), amount: PROJECT_CATALOG[id].points });
@@ -483,11 +496,15 @@ function broken(p: Party): string[] {
     // п22.2 (ADR-0183): після місії ніхто не чекає гілки; прирости гілок — поверх звань
     must(awaitingBranch(career) === null, s.id + ': чекає гілки після місії');
     const vet = career.branches?.veteran;
-    must(s.maxAp === 10 + (vet === 'tactician' ? TACTICIAN_AP_BONUS : 0), s.id + ': AP не за гілкою');
-    must(s.armor === (career.branches?.sergeant === 'plating' ? PLATING_ARMOR : undefined), s.id + ': броня не за гілкою');
+    // п29.9 (ADR-0243): броня двох видів — легка +AP і +HP, важка — броня поверх «Панцира» і −AP; одна на бійця
+    must(!(eq?.armor && eq?.light), s.id + ': дві броні');
+    const apArmor = eq?.light ? LIGHT_ARMOR_AP_BONUS : eq?.armor ? -HEAVY_ARMOR_AP_PENALTY : 0;
+    must(s.maxAp === 10 + (vet === 'tactician' ? TACTICIAN_AP_BONUS : 0) + apArmor, s.id + ': AP не за гілкою і бронею');
+    const armor = (career.branches?.sergeant === 'plating' ? PLATING_ARMOR : 0) + (eq?.armor ? HEAVY_ARMOR : 0);
+    must(s.armor === (armor > 0 ? armor : undefined), s.id + ': броня не за гілкою і екіпіруванням');
     const maxHp =
       Math.round(10 * DIFFICULTY_MULTIPLIERS[campaign.preset].hpBonusMultiplier) +
-      (eq?.armor ? ARMOR_MAX_HP_BONUS : 0) +
+      (eq?.light ? LIGHT_ARMOR_HP_BONUS : 0) +
       rank * RANK_HP_BONUS +
       (vet === 'hardened' ? HARDENED_HP_BONUS : 0);
     const accuracy = 0.6 + (eq?.optics ? OPTICS_ACCURACY_BONUS : 0) + rank * RANK_ACCURACY_BONUS;
@@ -592,7 +609,7 @@ function broken(p: Party): string[] {
       0
     );
     const kept = workshop.store[id] + worn + lost + raided;
-    const usedUp = id === 'medkit' || id === 'grenade' || id === 'breach-charge' || id === 'stim' || id === 'shield';
+    const usedUp = ['medkit', 'grenade', 'breach-charge', 'stim', 'shield', 'smoke', 'jammer'].includes(id); // п29.9: шашка, глушник
     must(workshop.store[id] >= 0 && (usedUp ? kept <= made : kept === made), id + ': виготовлено ' + made + ', на обліку ' + kept);
   }
   // Т.28 (ADR-0091): броня й око із загиблим не гинуть — у подіях втрати лише витратники.
@@ -600,7 +617,7 @@ function broken(p: Party): string[] {
     workshop.log.every(
       (e) =>
         e.type !== 'equipment_lost' ||
-        e.items.every((k) => k === 'medkit' || k === 'grenade' || k === 'charge' || k === 'stim' || k === 'shield')
+        e.items.every((k) => ['medkit', 'grenade', 'charge', 'stim', 'shield', 'smoke', 'jammer'].includes(k))
     ),
     'броня чи око загинули разом з оперативником'
   );
@@ -611,7 +628,18 @@ function broken(p: Party): string[] {
   must(
     Object.entries(workshop.equipped).every(
       ([id, eq]) =>
-        ids.has(id) && (eq.armor || eq.optics || eq.medkit || eq.grenade || eq.charge || eq.stim || eq.shield || eq.weapon !== undefined)
+        ids.has(id) &&
+        (eq.armor ||
+          eq.light ||
+          eq.optics ||
+          eq.medkit ||
+          eq.grenade ||
+          eq.charge ||
+          eq.stim ||
+          eq.shield ||
+          eq.smoke ||
+          eq.jammer ||
+          eq.weapon !== undefined)
     ),
     'екіпірування без власника або порожнє'
   );

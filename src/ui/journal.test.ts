@@ -973,7 +973,7 @@ describe('workshopEventText: перетворювач подій цеху (П11.
       cls: '',
     });
     expect(workshopEventText(evWorkshop({ type: 'produced', id: 'armor' }))).toEqual({
-      text: '⚑ Кузня: виготовлено «Композитна броня» → склад ✓',
+      text: '⚑ Кузня: виготовлено «Важка броня» → склад ✓',
       cls: 'win',
     });
     expect(workshopEventText(evWorkshop({ type: 'equip', soldierId: 'с1', id: 'optics' }))?.text).toContain(
@@ -997,7 +997,7 @@ describe('workshopEventText: перетворювач подій цеху (П11.
 
   it('спорядження загиблого (Т.28): повернення на склад — без класу, втрата витратників — lose; назви з каталогу', () => {
     expect(workshopEventText(evWorkshop({ type: 'equipment_returned', soldierId: 'с2', items: ['armor', 'optics'] }))).toEqual({
-      text: '⚑ Кузня: спорядження с2 повернуто на склад (Композитна броня, Кібернетичне око)',
+      text: '⚑ Кузня: спорядження с2 повернуто на склад (Важка броня, Кібернетичне око)',
       cls: '',
     });
     expect(workshopEventText(evWorkshop({ type: 'equipment_lost', soldierId: 'с2', items: ['medkit', 'grenade'] }))).toEqual({
@@ -1033,7 +1033,7 @@ describe('drainWorkshop: seen-трекінг подій цеху (П11.6)', () =
     fresh.workshop.log.push(evWorkshop({ type: 'order', id: 'armor', ticks: 24 }));
     j.drainWorkshop();
     expect(document.querySelectorAll('#log li[data-cat="base"]')).toHaveLength(3);
-    expect(document.querySelector('#log li')!.textContent).toContain('Композитна броня');
+    expect(document.querySelector('#log li')!.textContent).toContain('Важка броня');
   });
 });
 
@@ -1214,6 +1214,38 @@ describe('п29.8: workshopEventText — зброя з модулем і скла
     );
     expect(workshopEventText({ type: 'mod_remove', weapon: 'jet', id: 'long-barrel' })?.text).toBe(
       '⚑ Кузня: з «Паромет «Гейзер»» на складі знято «Ствол» → склад'
+    );
+  });
+});
+
+describe('п29.9 (ADR-0243): battleEventText — «Димова шашка» і «Глушник»', () => {
+  const nm = (id: string): string => ({ s1: 'Олена', g0: 'Голем Мідь', d0: 'Трутень Зум' })[id] ?? id;
+  const seen = (id: string): boolean => id !== 'd0';
+  it('шашка, розвіяна хмара, глушник (невидимі цілі — без імені), пропуск ходу — лише видимого', () => {
+    const c = { x: 5, y: 6 };
+    expect(battleEventText(evBattle({ type: 'smoke', unitId: 's1', center: c, cells: [c] }), nm)).toEqual({
+      text: '☁ Олена кидає димову шашку в (5, 6)',
+      cls: '',
+    });
+    expect(battleEventText(evBattle({ type: 'smoke_end', cells: [c] }), nm)?.text).toBe('☁ Хмара розвіялась');
+    const jam = evBattle({ type: 'jam', unitId: 's1', targets: ['g0', 'd0'] });
+    expect(battleEventText(jam, nm, undefined, undefined, seen)?.text).toBe('⌁ Олена вмикає глушник: Голем Мідь');
+    expect(battleEventText(evBattle({ type: 'jam', unitId: 's1', targets: ['d0'] }), nm, undefined, undefined, seen)?.text).toBe(
+      '⌁ Олена вмикає глушник: видимих цілей немає'
+    );
+    expect(battleEventText(evBattle({ type: 'jammed', unitId: 'g0' }), nm, undefined, undefined, seen)).toEqual({
+      text: '⌁ Голем Мідь заглушено — пропускає хід',
+      cls: 'win',
+    });
+    expect(battleEventText(evBattle({ type: 'jammed', unitId: 'd0' }), nm, undefined, undefined, seen)).toBeNull();
+  });
+
+  it('спорядження загиблого: легка броня — на склад, шашка й глушник — втрачено', () => {
+    expect(workshopEventText({ type: 'equipment_returned', soldierId: 's1', items: ['light-armor'] })?.text).toBe(
+      '⚑ Кузня: спорядження s1 повернуто на склад (Легка броня)'
+    );
+    expect(workshopEventText({ type: 'equipment_lost', soldierId: 's1', items: ['smoke', 'jammer'] })?.text).toBe(
+      '✗ Витратники s1 втрачено разом із оперативником (Димова шашка, Глушник)'
     );
   });
 });

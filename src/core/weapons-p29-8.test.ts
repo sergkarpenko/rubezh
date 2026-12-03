@@ -248,6 +248,7 @@ describe('п29.8: протоколи, «Кузня», склад', () => {
       ['launcher', 120, 'grenade'],
       ['jet', 96, 'shotgun'],
       ['weapon-mods', 80, undefined],
+      ['jammer', 80, 'grenade'], // п29.9 (ADR-0243): протокол «Глушник»
     ]);
     expect(PROJECT_CATALOG['weapon-mods'].name).toBe('Збройові модулі');
     expect(WEAPON_PROJECTS.map((p) => p.id)).toEqual(['shotgun', 'sniper', 'mg']);

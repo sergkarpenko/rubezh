@@ -188,7 +188,7 @@ export function branchOptions(career: SoldierCareer, tier: BranchTier): readonly
 // Прирости гілки в запис юніта ростеру (у мить вибору; сейв несе юніт цілком).
 // Решта гілок діє в бою через роль (`deployRoles`, squad.ts).
 export function applyBranchBonus(unit: Unit, branch: CareerBranch): void {
-  if (branch === 'plating') unit.armor = PLATING_ARMOR;
+  if (branch === 'plating') unit.armor = (unit.armor ?? 0) + PLATING_ARMOR; // п29.9: поверх важкої броні
   if (branch === 'hardened') {
     unit.maxHp += HARDENED_HP_BONUS;
     unit.hp += HARDENED_HP_BONUS;

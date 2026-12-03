@@ -358,6 +358,16 @@ export function battleEventText(
   if (e.type === 'boss_stage') return unitSeen(e.unitId) ? { text: '✹ ' + name(e.unitId) + ' лютує!', cls: 'lose' } : null;
   if (e.type === 'boss_shield')
     return unitSeen(e.unitId) ? { text: '◈ ' + name(e.unitId) + ': щит поглинув ' + e.absorbed + ' — тримають вузли', cls: '' } : null;
+  // п29.9 (ADR-0243): «Димова шашка» і «Глушник» (вигляд і звук — п29.10); у тумані — без імені
+  if (e.type === 'smoke')
+    return { text: '☁ ' + name(e.unitId) + ' кидає димову шашку в (' + e.center.x + ', ' + e.center.y + ')', cls: '' };
+  if (e.type === 'smoke_end') return { text: '☁ Хмара розвіялась', cls: '' };
+  if (e.type === 'jam') {
+    const seenTargets = e.targets.filter(unitSeen);
+    const who = seenTargets.length > 0 ? seenTargets.map(name).join(', ') : 'видимих цілей немає';
+    return { text: '⌁ ' + name(e.unitId) + ' вмикає глушник: ' + who, cls: '' };
+  }
+  if (e.type === 'jammed') return unitSeen(e.unitId) ? { text: '⌁ ' + name(e.unitId) + ' заглушено — пропускає хід', cls: 'win' } : null;
   return null; // move / turn / overwatch — не для журналу бою
 }
 

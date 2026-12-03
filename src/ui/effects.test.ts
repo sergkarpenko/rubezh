@@ -16,10 +16,12 @@ import {
   STIM_AP_BONUS,
 } from '../core/combat';
 import { BASE_LAB_SLOTS, MAX_LAB_SLOTS, PROJECTS } from '../core/research';
-import { ITEM_IDS, ARMOR_MAX_HP_BONUS, OPTICS_ACCURACY_BONUS } from '../core/workshop';
+import { ITEM_IDS, HEAVY_ARMOR_AP_PENALTY, OPTICS_ACCURACY_BONUS } from '../core/workshop';
 import { GUN_MODULE_DAMAGE } from '../core/intercept';
 import {
   armorEffect,
+  ARMOR_PROJECT_EFFECT,
+  lightArmorEffect,
   grenadeEffect,
   gunModuleEffect,
   itemEffect,
@@ -43,10 +45,20 @@ describe('effects: формати чисел з констант', () => {
     expect(pct(HIT_CHANCE_CAP)).toBe('95%');
   });
 
-  it('броня: +N макс. HP; з поточним maxHp — «(10 → 12)»', () => {
-    expect(armorEffect()).toBe('+' + ARMOR_MAX_HP_BONUS + ' макс. HP');
-    expect(armorEffect(10)).toBe('+2 макс. HP (10 → 12)');
-    expect(armorEffect(10)).toBe('+' + ARMOR_MAX_HP_BONUS + ' макс. HP (10 → ' + (10 + ARMOR_MAX_HP_BONUS) + ')');
+  it('п29.9: важка броня — броня і −AP, з поточними AP — «(AP 10 → 8)»; легка — +HP і +AP', () => {
+    expect(armorEffect()).toBe('Броня 1: −1 від влучання; −2 AP');
+    expect(armorEffect(10)).toBe('Броня 1: −1 від влучання; −2 AP (AP 10 → ' + (10 - HEAVY_ARMOR_AP_PENALTY) + ')');
+    expect(lightArmorEffect()).toBe('+1 макс. HP, +2 AP');
+    expect(lightArmorEffect(10)).toBe('+1 макс. HP, +2 AP (AP 10 → 12)');
+    expect(ARMOR_PROJECT_EFFECT).toBe('Відкриває легку (+1 макс. HP, +2 AP) і важку (Броня 1: −1 від влучання; −2 AP) броню');
+  });
+
+  it('п29.9: шашка, глушник і протокол глушника — числа з combat.ts', () => {
+    expect(itemEffect('smoke')).toBe('Хмара хрестом на 3 ходи закриває огляд обом сторонам; одна на бій');
+    expect(itemEffect('jammer')).toBe('Голем і трутні в радіусі 3 пропускають хід; один на бій');
+    expect(itemEffect('light-armor', soldier(10, 0.6))).toBe(lightArmorEffect(10));
+    expect(projectEffect('jammer')).toBe('Відкриває «Глушник» у «Кузні»');
+    expect(plainProjectEffect('jammer')).toBe('Відкриває «Глушник» у «Кузні»');
   });
 
   it('оптика: +5% точності з капом; з поточною — «(60% → 65%)», на капі — 95%', () => {
@@ -82,7 +94,7 @@ describe('effects: диспетчери каталогів', () => {
     for (const def of PROJECTS) {
       expect(projectEffect(def.id, soldier(10, 0.6))).not.toBe('');
     }
-    expect(projectEffect('armor', soldier(10, 0.6))).toBe(armorEffect(10));
+    expect(projectEffect('armor', soldier(10, 0.6))).toBe(ARMOR_PROJECT_EFFECT);
     expect(projectEffect('optics', soldier(10, 0.6))).toBe(opticsEffect(0.6));
     expect(projectEffect('medkit')).toBe(medkitEffect());
     expect(projectEffect('grenade')).toBe(grenadeEffect());
@@ -95,6 +107,7 @@ describe('effects: диспетчери каталогів', () => {
       expect(itemEffect(id, soldier(10, 0.6))).not.toBe('');
     }
     expect(itemEffect('armor')).toBe(armorEffect(undefined));
+    expect(itemEffect('armor', soldier(10, 0.6))).toBe(armorEffect(10));
   });
 });
 
@@ -108,8 +121,8 @@ describe('п22.4: ефект «Тактичної мережі» (рішення
 });
 
 describe('T.39: plainProjectEffect — текст картки протоколу в панелі «Дослідження»', () => {
-  it('броня/око: «має X HP замість Y» / «… % замість … %» від солдата; числа з констант', () => {
-    expect(plainProjectEffect('armor', soldier(10, 0.6))).toBe('Оперативник у броні має ' + (10 + ARMOR_MAX_HP_BONUS) + ' HP замість 10');
+  it('броня/око: два види броні (п29.9) / «… % замість … %» від солдата; числа з констант', () => {
+    expect(plainProjectEffect('armor', soldier(10, 0.6))).toBe('Легка броня: +1 HP і +2 AP; важка: −1 від кожного влучання і −2 AP');
     expect(plainProjectEffect('optics', soldier(10, 0.6))).toBe(
       'Точність оперативника з оком — ' + Math.round(Math.min(HIT_CHANCE_CAP, 0.6 + OPTICS_ACCURACY_BONUS) * 100) + ' % замість 60 %'
     );
@@ -122,7 +135,6 @@ describe('T.39: plainProjectEffect — текст картки протокол�
   });
 
   it('без солдата — без порівняння («замість» немає)', () => {
-    expect(plainProjectEffect('armor')).toBe('Оперативник у броні має +' + ARMOR_MAX_HP_BONUS + ' HP');
     expect(plainProjectEffect('optics')).not.toContain('замість');
   });
 

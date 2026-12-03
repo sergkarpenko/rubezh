@@ -5,7 +5,7 @@
 // «Порт» і «Промзона»): ті самі правила, тепер — у картках. Справжнє ядро і справжня картина (createBaseView).
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createParty, type Party } from '../core/save';
-import { ARMOR_MAX_HP_BONUS, INTERCEPTOR_COST, WORKSHOP_CATALOG, workshopTick } from '../core/workshop';
+import { HEAVY_ARMOR_AP_PENALTY, INTERCEPTOR_COST, WORKSHOP_CATALOG, workshopTick } from '../core/workshop';
 import { HEAL_AMOUNT } from '../core/combat';
 import { REGION_IDS } from '../core/regions';
 import { addFighter } from '../core/intercept';
@@ -80,9 +80,7 @@ describe('п25.4: картка «Кузні» — вкладки, плитки, 
     party.research.completed.push('armor');
     b('rc-itm-armor').click();
     const s = party.roster.soldiers[0];
-    expect(q('.rc-detail').textContent).toContain(
-      '+' + ARMOR_MAX_HP_BONUS + ' макс. HP (' + s.maxHp + ' → ' + (s.maxHp + ARMOR_MAX_HP_BONUS) + ')'
-    );
+    expect(q('.rc-detail').textContent).toContain('(AP ' + s.maxAp + ' → ' + (s.maxAp - HEAVY_ARMOR_AP_PENALTY) + ')'); // п29.9
     expect(b('btn-order-armor').textContent).toBe('Замовити — ' + WORKSHOP_CATALOG.armor.cost + ' кр.');
     expect(b('btn-order-armor').disabled).toBe(false);
   });
@@ -96,7 +94,7 @@ describe('п25.4: картка «Кузні» — вкладки, плитки, 
     expect(q('#forge-queue').textContent).toBe('Регенеративний гель — ' + ticksText(WORKSHOP_CATALOG.medkit.ticks));
     b('rc-itm-armor').click();
     b('btn-order-armor').click();
-    expect(q('#forge-queue').textContent).toContain('далі: Композитна броня');
+    expect(q('#forge-queue').textContent).toContain('далі: Важка броня');
     party.workshop.queue.pop();
     for (let i = 0; i < WORKSHOP_CATALOG.medkit.ticks; i++) workshopTick(party.workshop);
     b('rc-itm-medkit').click();

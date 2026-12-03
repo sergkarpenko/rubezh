@@ -12,7 +12,8 @@ import type { StatefulRng } from './combat';
 import { createResearch, type ResearchState } from './research';
 import { createWorkshop, emptyStore, itemName, orderItem, WORKSHOP_CATALOG, workshopTick } from './workshop';
 import {
-  ARMOR_MAX_HP_BONUS,
+  HEAVY_ARMOR,
+  HEAVY_ARMOR_AP_PENALTY,
   OPTICS_ACCURACY_BONUS,
   deployConsumables,
   equipItem,
@@ -208,12 +209,14 @@ function stockedWorkshop(): WorkshopState {
 }
 
 describe('екіпірування ростеру (ADR-0058: броня/оптика постійні, аптечка/граната витратні)', () => {
-  it('броня: з складу на солдата, +maxHp і +hp — солдат не стає пораненим', () => {
+  it('важка броня (п29.9): з складу на солдата, броня і −AP, HP без змін', () => {
     const workshop = stockedWorkshop();
     const soldier = makeSoldier('s1', 'Іван');
     equipItem(workshop, soldier, 'armor');
     expect(workshop.store['armor']).toBe(0);
-    expect(soldier.maxHp).toBe(10 + ARMOR_MAX_HP_BONUS);
+    expect(soldier.maxHp).toBe(10);
+    expect(soldier.armor).toBe(HEAVY_ARMOR);
+    expect(soldier.maxAp).toBe(10 - HEAVY_ARMOR_AP_PENALTY);
     expect(soldier.hp).toBe(soldier.maxHp);
     expect(workshop.equipped['s1']).toEqual({ armor: true, optics: false, medkit: false, grenade: false });
     expect(workshop.log.at(-1)).toEqual({ type: 'equip', soldierId: 's1', id: 'armor' });
@@ -306,7 +309,8 @@ describe('передача ефектів у місію (критерій П11.3
     equipItem(workshop, roster.soldiers[0], 'optics');
     const squad = missionSquad(roster);
     expect(squad[0].maxHp).toBe(roster.soldiers[0].maxHp);
-    expect(squad[0].maxHp).toBe(10 + ARMOR_MAX_HP_BONUS);
+    expect(squad[0].armor).toBe(HEAVY_ARMOR); // п29.9: важка броня
+    expect(squad[0].maxAp).toBe(10 - HEAVY_ARMOR_AP_PENALTY);
     expect(squad[0].firingAccuracy).toBeCloseTo(0.6 + OPTICS_ACCURACY_BONUS, 10);
     // решта загону без предметів — бій без предметів байт-у-байт незмінний
     expect(squad[1].maxHp).toBe(10);
@@ -501,7 +505,8 @@ describe('цех: Т.12 — зняття саме того предмета, щ�
     const soldier = makeSoldier('s1', 'Іван');
     for (const id of ['armor', 'optics', 'medkit'] as const) equipItem(workshop, soldier, id);
     unequipItem(workshop, soldier, 'medkit');
-    expect(soldier.maxHp).toBe(10 + ARMOR_MAX_HP_BONUS);
+    expect(soldier.armor).toBe(HEAVY_ARMOR); // п29.9: важка броня
+    expect(soldier.maxAp).toBe(10 - HEAVY_ARMOR_AP_PENALTY);
     expect(soldier.firingAccuracy).toBeCloseTo(0.6 + OPTICS_ACCURACY_BONUS, 10);
   });
 
@@ -524,7 +529,10 @@ describe('цех: Т.12 — зняття саме того предмета, щ�
       medkit: { name: 'Регенеративний гель', cost: 40, ticks: 12 },
       grenade: { name: 'Імпульсна граната', cost: 60, ticks: 16 },
       optics: { name: 'Кібернетичне око', cost: 50, ticks: 20 },
-      armor: { name: 'Композитна броня', cost: 60, ticks: 24 },
+      armor: { name: 'Важка броня', cost: 60, ticks: 24 }, // п29.9 (ADR-0243): колишня «Композитна»
+      'light-armor': { name: 'Легка броня', cost: 50, ticks: 20, unlockedBy: 'armor' },
+      jammer: { name: 'Глушник', cost: 50, ticks: 16 },
+      smoke: { name: 'Димова шашка', cost: 30, ticks: 12, trophies: { demon: 1 }, brewed: true },
       'gun-module': { name: 'Гарматний модуль перехоплювача', cost: 80, ticks: 32 },
       'breach-charge': { name: 'Пробивний заряд', cost: 50, ticks: 16, unlockedBy: 'rift-anatomy', trophies: { hound: 1 } },
       // п20.4 (ADR-0165 п. 12, ADR-0168): вироби зброї

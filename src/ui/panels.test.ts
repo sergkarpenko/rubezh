@@ -10,7 +10,7 @@ import { campaignTick, type DifficultyPreset } from '../core/campaign';
 import { completeGate } from '../core/assault';
 import { completeSeal, enterSecondGoal } from '../core/second-goal';
 import { createParty, type Party } from '../core/save';
-import { ARMOR_MAX_HP_BONUS, OPTICS_ACCURACY_BONUS } from '../core/workshop';
+import { HEAVY_ARMOR_AP_PENALTY, OPTICS_ACCURACY_BONUS } from '../core/workshop';
 import { GRENADE_DAMAGE, GRENADE_RANGE, HEAL_AMOUNT, HIT_CHANCE_CAP } from '../core/combat';
 import { initPixelSprites } from '../render';
 import { fighterLook } from '../core/render-core';
@@ -764,7 +764,7 @@ describe('renderRoster: екіпірування (П11.6, ADR-0058)', () => {
     f.party.workshop.store['grenade'] = 1;
     f.panels.renderRoster();
     const armor = document.getElementById('btn-equip-' + s.id + '-armor') as HTMLButtonElement;
-    expect(armor.title).toContain('+' + ARMOR_MAX_HP_BONUS + ' макс. HP (' + s.maxHp + ' → ' + (s.maxHp + ARMOR_MAX_HP_BONUS) + ')');
+    expect(armor.title).toContain('−' + HEAVY_ARMOR_AP_PENALTY + ' AP (AP ' + s.maxAp + ' → ' + (s.maxAp - HEAVY_ARMOR_AP_PENALTY) + ')'); // п29.9
     const optics = document.getElementById('btn-equip-' + s.id + '-optics') as HTMLButtonElement;
     expect(optics.title).toContain('+' + OPTICS_ACCURACY_BONUS * 100 + '% точності');
     expect(optics.title).toContain('(' + Math.round(s.firingAccuracy * 100) + '% → ');
@@ -778,7 +778,7 @@ describe('renderRoster: екіпірування (П11.6, ADR-0058)', () => {
     expect(grenade.title).toContain('уражає і своїх');
   });
 
-  it('спорядження брони зі складу — +2 maxHp/hp, предмет ✓, склад порожнішає', () => {
+  it('спорядження важкої броні зі складу (п29.9) — броня 1 і −2 AP, HP без змін, предмет ✓, склад порожнішає', () => {
     const f = makeFixture();
     const s = f.party.roster.soldiers[0]!;
     f.party.workshop.store['armor'] = 1;
@@ -788,8 +788,9 @@ describe('renderRoster: екіпірування (П11.6, ADR-0058)', () => {
     (document.getElementById('btn-equip-' + s.id + '-armor') as HTMLButtonElement).click();
     expect(f.party.workshop.equipped[s.id]!.armor).toBe(true);
     expect(f.party.workshop.store['armor']).toBe(0);
-    expect(s.maxHp).toBe(beforeMax + 2);
-    expect(s.hp).toBe(beforeHp + 2);
+    expect(s.maxHp).toBe(beforeMax);
+    expect(s.hp).toBe(beforeHp);
+    expect([s.armor, s.maxAp]).toEqual([1, 8]);
     f.panels.renderRoster();
     const armorBtn = document.getElementById('btn-equip-' + s.id + '-armor') as HTMLButtonElement;
     expect(armorBtn.textContent).toContain('броня ✓');

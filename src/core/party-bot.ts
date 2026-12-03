@@ -548,7 +548,11 @@ function soldierEquipKey(id: BotItemId): 'armor' | 'optics' | 'medkit' | 'grenad
     case 'stim':
     case 'shield':
     case 'elixir':
+    case 'smoke':
       throw new Error('Витратники казана бот не варить до п22.8 (ADR-0187)'); // п22.5: недосяжно — дефіцит їх не бере
+    case 'light-armor':
+    case 'jammer':
+      throw new Error('Легку броню й глушник бот не замовляє до п29.11 (ADR-0243)'); // п29.9: недосяжно
   }
 }
 
