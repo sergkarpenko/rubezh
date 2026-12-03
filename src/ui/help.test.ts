@@ -226,11 +226,11 @@ describe('Т.90: правило евакуації в «Як грати» (ка�
 describe('п24.6: вкладка «Бій» і «Час і старт»', () => {
   const pane = (id: string): string => $(id).textContent ?? '';
 
-  it("п'ять вкладок у порядку «Основи · Бій · Розвиток · Місто · Сюжет» (п27.8); «Бій» показує свою панель, інші ховає", () => {
+  it('шість вкладок у порядку «Основи · Бій · Розвиток · Місто · Сюжет · Вороги й місії» (п29.6); «Бій» показує свою панель, інші ховає', () => {
     const help = freshHelp();
     help.open();
     const tabs = [...document.querySelectorAll('.help-tabs [role=tab]')].map((b) => b.textContent);
-    expect(tabs).toEqual(['Основи', 'Бій', 'Розвиток', 'Місто', 'Сюжет']);
+    expect(tabs).toEqual(['Основи', 'Бій', 'Розвиток', 'Місто', 'Сюжет', 'Вороги й місії']);
     expect($('help-battle').classList.contains('hidden')).toBe(true);
     $('btn-help-tab-battle').click();
     expect($('help-battle').classList.contains('hidden')).toBe(false);

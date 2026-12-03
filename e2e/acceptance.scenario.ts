@@ -14,7 +14,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import { ENEMY_KINDS, ENEMY_NAMES, ENEMY_ORDER } from '../src/core/enemies';
-import { LOOK_AS } from '../src/core/render-core';
+import { FACE_ORDER, LOOK_AS } from '../src/core/render-core';
 import { TICK_MINUTES } from '../src/core/geo';
 import { MISSION_MAP_H, MISSION_MAP_W, squadZone } from '../src/core/mission';
 import { BASE_SQUAD_ZONE } from '../src/core/base-map';
@@ -337,7 +337,7 @@ async function expectEnemyMenu(page: Page, mirror: CoreMirror, shot: NonNullable
   await expect(menu).toBeVisible();
   await expect(menu.locator('.em-name')).toHaveText(shot.target.name);
   await expect(menu.locator('.em-hpn')).toHaveText('HP ' + shot.target.hp + '/' + shot.target.maxHp);
-  // п21.5 (ADR-0179): «<Тип> <ім'я з пулу>» і мальований бюст 40 px — атлас бюстів 384 × 384 завантажено,
+  // п21.5 (ADR-0179): «<Тип> <ім'я з пулу>» і мальований бюст 40 px — атлас бюстів (п29.6, ADR-0240: 384 × 960) завантажено,
   // клітинка — ряд типу, стовпець — обличчя за місцем імені в пулі (дзеркало ядра)
   const [kindName, own] = shot.target.name.split(' ');
   const kind = ENEMY_ORDER.find((k) => ENEMY_KINDS[k].name === kindName)!;
@@ -359,9 +359,9 @@ async function expectEnemyMenu(page: Page, mirror: CoreMirror, shot: NonNullable
     };
   });
   expect(bust.url).toContain('enemy-portraits');
-  expect(bust).toMatchObject({ w: 384, h: 384, size: [40, 40] });
-  // п29.2 (ADR-0236 п. 10; аудит PR #611): ряд портрета — тип, кадри якого бере новий тип (LOOK_AS)
-  expect(bust.pos).toBe(-(ENEMY_NAMES[kind].indexOf(own) % 4) * 40 + 'px ' + -ENEMY_ORDER.indexOf(LOOK_AS[kind]) * 40 + 'px');
+  // п29.6 (ADR-0240): атлас бюстів 384 × 960 — ряди за FACE_ORDER (нові типи й боси — свої); ряд — вигляд типу (LOOK_AS)
+  expect(bust).toMatchObject({ w: 384, h: 960, size: [40, 40] });
+  expect(bust.pos).toBe(-(ENEMY_NAMES[kind].indexOf(own) % 4) * 40 + 'px ' + -FACE_ORDER.indexOf(LOOK_AS[kind]) * 40 + 'px');
   await expect(menu.locator('[data-act="snap"] .em-meta')).toHaveText(
     shot.shooter.weapon.modes.snap.apCost + ' AP · ~' + mirror.shotOption('snap')!.chancePct + '%'
   );
@@ -706,7 +706,7 @@ test('сценарій приймання ADR-0030: партія → місія 
     expect(help.page, 'сторінка з довідкою довша за вікно на 1366×768').toBeLessThanOrEqual(help.win);
     // п24.7 (ADR-0206, 238 (а)): бокс притиснутий догори — смуга вкладок на тій самій висоті на кожній вкладці
     const tabsAt: number[] = [];
-    for (const id of ['basics', 'battle', 'growth', 'city', 'story']) {
+    for (const id of ['basics', 'battle', 'growth', 'city', 'story', 'foes']) {
       await page.locator(`#btn-help-tab-${id}`).click();
       tabsAt.push((await helpTabsTop(page)).top);
     }
@@ -728,6 +728,14 @@ test('сценарій приймання ADR-0030: партія → місія 
       win: window.innerHeight,
     }));
     expect(helpStoryWide.h, 'вкладка «Сюжет» вища за вікно на 1366×768').toBeLessThanOrEqual(helpStoryWide.win - 32);
+    // п29.6 (ADR-0240 EARS 5; аудит PR #615): шоста вкладка «Вороги й місії» — і в гейті висоти
+    await page.locator('#btn-help-tab-foes').click();
+    await expect(page.locator('#help-foes')).toContainText('Вартовий Серця');
+    const helpFoes = await page.evaluate(() => ({
+      h: Math.round(document.querySelector<HTMLElement>('#help-screen .help-box')!.getBoundingClientRect().height),
+      win: window.innerHeight,
+    }));
+    expect(helpFoes.h, 'вкладка «Вороги й місії» вища за вікно на 1366×768').toBeLessThanOrEqual(helpFoes.win - 32);
     await page.locator('#btn-help-close').click();
     // та сама перевірка довідки на 1024 × 768
     await page.setViewportSize({ width: 1024, height: 768 });

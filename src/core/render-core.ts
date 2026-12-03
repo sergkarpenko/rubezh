@@ -8,7 +8,9 @@
 
 import type { BroodId } from './broods';
 import { VISION_RANGE, distance, lineCells, type GameEvent, type Side, type Unit, type Vec2 } from './combat';
-import type { BaseKind, EnemyKind } from './enemies';
+import type { EnemyKind } from './enemies';
+import { BOSS_KINDS, ENEMY_ORDER } from './enemies';
+import { TECH_ID } from './mission';
 // П14.5: розкладка геосцени 16×8 і хвіст перехоплення читають розміри світу та
 // події журналу з geo.ts (лише типи/константи — ядро не змінюється, ADR-0002).
 import { WORLD_H, WORLD_W, type GeoEvent } from './geo';
@@ -316,10 +318,14 @@ export const CALM_DUR_K = 0.5;
 // п23.6 (ADR-0197; рішення власника «Кандидати ADR-0192»): фігури місій інциденту, які шар відображення
 // малює кодом замість кадру атласа — цивільний «Порятунку» (силует без зброї) і якір Розриву (вир).
 // п29.4 (ADR-0238): генератор «Оборони» — корпус кодом; техномант «Ескорту» — силует цивільного.
-export type UnitFigure = 'civilian' | 'anchor' | 'generator';
-export function unitFigure(u: Pick<Unit, 'civilian' | 'anchor' | 'objective'>): UnitFigure | undefined {
+// п29.6 (ADR-0240): вузол щита Вартового і техномант «Ескорту» — свої фігури з аркуша місій (без аркуша — кодом,
+// як якір і цивільний).
+export type UnitFigure = 'civilian' | 'anchor' | 'generator' | 'node' | 'technomancer';
+export function unitFigure(u: Pick<Unit, 'civilian' | 'anchor' | 'objective' | 'node' | 'id'>): UnitFigure | undefined {
   if (u.objective === true) return 'generator';
-  return u.civilian === true ? 'civilian' : u.anchor === true ? 'anchor' : undefined;
+  if (u.node === true) return 'node';
+  if (u.civilian === true) return u.id === TECH_ID ? 'technomancer' : 'civilian';
+  return u.anchor === true ? 'anchor' : undefined;
 }
 
 // Один елемент черги анімацій. start — мітка часу початку відтворення
@@ -461,7 +467,7 @@ export function makeMoveAnim(u: Unit, path: Vec2[], selected: boolean): MoveAnim
   };
   if (u.kind !== undefined) anim.enemyKind = u.kind; // п17.2: демон — без поля, як раніше
   const fig = unitFigure(u);
-  if (fig !== undefined) anim.figure = fig; // п23.6: поле лише для цивільного й якоря
+  if (fig !== undefined) anim.figure = fig; // п23.6: поле лише для фігур місій (UnitFigure)
   return anim;
 }
 export function makeTracerAnim(side: Side, from: Vec2, to: Vec2, hit: boolean): TracerAnim {
@@ -472,7 +478,7 @@ export function makeDeathAnim(u: Unit): DeathAnim {
   if (u.kind !== undefined) a.enemyKind = u.kind; // п17.5: демон — без поля, як раніше
   if (u.turret === true) a.turret = true; // п18.5: поле лише для турелі
   const fig = unitFigure(u);
-  if (fig !== undefined) a.figure = fig; // п23.6: поле лише для цивільного й якоря
+  if (fig !== undefined) a.figure = fig; // п23.6: поле лише для фігур місій (UnitFigure)
   return a;
 }
 export function makeOwFlashAnim(u: Unit): OwFlashAnim {
@@ -984,20 +990,23 @@ export const ENEMY_LOOK: Record<EnemyKind, { ring: string }> = {
 };
 // п29.5 (ADR-0239): рамка боса на полі — подвійне кільце кольору боса (до аркушів п29.6)
 export const BOSS_FRAME = '#ffd23f';
-// п29.2 (ADR-0236 п. 5, рішення власника «Чинні кадри»): до аркушів п29.6 новий тип малюється кадрами чинного —
-// трутень — ока, підривник — гончака (ряд атласа, якір дула, портрет); свій — лише колір кільця (ENEMY_LOOK).
-export const LOOK_AS: Readonly<Record<EnemyKind, BaseKind>> = {
+// п29.2 (ADR-0236 п. 5, рішення власника «Чинні кадри»): до аркушів п29.6 новий тип малювався кадрами чинного.
+// п29.6 (ADR-0240): у кожного типу — свої кадри атласа, якір дула й бюст з аркушів Gemini; LOOK_AS — чий вигляд
+// бере тип (ряд атласа, якір, портрет). Тип без сирця аркуша — рядок з чинним типом, як до п29.6.
+export const LOOK_AS: Readonly<Record<EnemyKind, EnemyKind>> = {
   demon: 'demon',
   hound: 'hound',
   golem: 'golem',
   eye: 'eye',
-  swarm: 'eye',
-  bomber: 'hound',
-  shadow: 'demon', // п29.3 (ADR-0237 п. 6, рішення власника): привид — кадри демона, напівпрозорий (SHADOW_ALPHA)
-  caster: 'eye', // заклинач — кадри ока
-  queen: 'golem', // п29.5 (ADR-0239, рішення власника «Матка і Вартовий»): матка — кадри голема до п29.6
-  warden: 'eye', // Вартовий — кадри ока
+  swarm: 'swarm',
+  bomber: 'bomber',
+  shadow: 'shadow', // п29.3 (ADR-0237 п. 6): привид напівпрозорий (SHADOW_ALPHA) і зі своїми кадрами
+  caster: 'caster',
+  queen: 'queen',
+  warden: 'warden',
 };
+// п29.6 (ADR-0240): ряд бюста ворога (assets/enemy-portraits.png) — порядок ENEMY_ORDER, далі боси
+export const FACE_ORDER: readonly EnemyKind[] = [...ENEMY_ORDER, ...BOSS_KINDS];
 // п29.3: прозорість привида на полі (лише видимого — невидимий не малюється)
 export const SHADOW_ALPHA = 0.6;
 export const HELMET_SHAPES = 3;

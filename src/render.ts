@@ -74,7 +74,7 @@ import {
 // П14.5: розмір світу для замикання скан-зони по X (куля; як RADAR_RANGE у geo.ts).
 import { WORLD_W } from './core/geo';
 import { grenadeZone } from './core/combat';
-import type { BaseKind, EnemyKind } from './core/enemies';
+import type { EnemyKind } from './core/enemies';
 import type { IncidentType } from './core/incidents';
 import {
   ALIEN_STAND,
@@ -101,6 +101,7 @@ import geoMapUrl from '../assets/geo-map.webp';
 import radarTowerUrl from '../assets/radar-tower.png';
 import geoIconsUrl from '../assets/geo-icons.png';
 import lowCoverUrl from '../assets/low-cover.png';
+import missionObjectsUrl from '../assets/mission-objects.png';
 import districtTilesUrl from '../assets/district-tiles.png';
 import floorWestUrl from '../assets/district-floor-west.webp';
 import floorNorthUrl from '../assets/district-floor-north.webp';
@@ -183,7 +184,7 @@ function drawPixelSprite(ctx: CanvasRenderingContext2D, def: PixelSprite, cx: nu
 // Джерело — assets/units-atlas.png: з п17.5 (ADR-0152) 480 × 480 — сітка 5 × 5 кадрів 96 × 96, з п21.6
 // (ADR-0180) 672 × 480 — ще два стовпці пострілу вгору / вниз (ATLAS_AIM_COL)
 // (до п17.5 — 480 × 192, 5 × 2), порядок колонок idle → walk1 → walk2 → fire → death; ряди —
-// оперативник, демон, гончак, голем, око (ATLAS_ROW). П14.3: walk2 — окремий кадр (фідбек П14.2, константи кадрів
+// оперативник, демон, гончак, голем, око (ATLAS_ROW); з п29.6 (ADR-0240) — 672 × 1056, ряди 5–10 нових типів Фази 29. П14.3: walk2 — окремий кадр (фідбек П14.2, константи кадрів
 // 0/1/2/3/4); план — джерело правди чисел (style-references.md, Фаза 14).
 // Т.133 (ADR-0122): кадри «мальовані» (аркуші Gemini, плавна альфа), геометрія та сама;
 // стиль, промпти й конвертер — style-references.md, розділ «Т.133».
@@ -193,6 +194,9 @@ function drawPixelSprite(ctx: CanvasRenderingContext2D, def: PixelSprite, cx: nu
 export const ATLAS_FRAME = 96; // кадр атласу, px
 export const ATLAS_COLS = 5; // кадри пози: idle, walk1, walk2, fire, death (п21.6: атлас — 7 стовпців, ATLAS_AIM_COL)
 export const ATLAS_UNIT = UNIT_DRAW; // сторона кадру на полі (Т.132: 68)
+// п29.6 (ADR-0240): розмір атласа — 7 стовпців × 11 рядів (запасний шар бюста в меню на ворогові)
+export const UNIT_ATLAS_W = ATLAS_FRAME * 7;
+export const UNIT_ATLAS_H = ATLAS_FRAME * 11;
 
 export type UnitPose = 'idle' | 'walk' | 'fire' | 'death';
 
@@ -223,12 +227,19 @@ export const ATLAS_AIM_COL: Readonly<Record<ShotAim, number>> = { up: 5, down: 6
 // п17.5 (ADR-0152): атлас п'яти рядів — якір дула за типом ворога (`alien` — демон),
 // поле muzzle звіту `scripts/assets/units-t194-report.json`; у гончака — край риски удару
 // (трасера немає, якір лишається для повноти).
-export const MUZZLE_ANCHOR: Readonly<Record<'player' | 'alien' | Exclude<BaseKind, 'demon'>, { x: number; y: number }>> = {
+export const MUZZLE_ANCHOR: Readonly<Record<'player' | 'alien' | Exclude<EnemyKind, 'demon'>, { x: number; y: number }>> = {
   player: { x: 78, y: 45 }, // дуловий спалах АР-14 «Гарт» — правий край кадру fire (Т.134: нові аркуші)
   alien: { x: 4, y: 49 }, // дуло гармати демона — лівий край кадру fire (п17.5: новий аркуш)
   hound: { x: 14, y: 56 }, // край риски кігтів
   golem: { x: 10, y: 52 }, // дуло гармати-руки (п21.5, ADR-0179: латунний голем, `enemies-t223-report.json`)
   eye: { x: 26, y: 64 }, // кінець променя зі зіниці
+  // п29.6 (ADR-0240): поле muzzle звіту `scripts/assets/p29-t293-report.json`
+  swarm: { x: 40, y: 91 }, // кінчик жала трутня (жовта іскра, аудит PR #615)
+  bomber: { x: 3, y: 55 }, // спалах заряду підривника (вибух упритул — трасера немає)
+  shadow: { x: 12, y: 44 }, // дуло довгої гвинтівки привида
+  caster: { x: 10, y: 48 }, // іскри руни-фокуса заклинача
+  queen: { x: 35, y: 24 }, // кінчик жала на хвості матки над головою (аудит PR #615: не лапа)
+  warden: { x: 2, y: 44 }, // край променя з кристала Вартового
 };
 
 // п21.6 (ADR-0180): якір дула кадрів «угору» / «униз» у НАТИВНІЙ орієнтації (поле muzzle звіту
@@ -239,25 +250,35 @@ export const MUZZLE_AIM: Readonly<Partial<Record<keyof typeof MUZZLE_ANCHOR, Rea
   alien: { up: { x: 18, y: 14 }, down: { x: 20, y: 89 } }, // дуло гармати демона — угору-ліворуч / униз-ліворуч
   golem: { up: { x: 18, y: 24 }, down: { x: 26, y: 85 } }, // дуло гармати-руки голема — угору-ліворуч / униз-ліворуч
   eye: { up: { x: 32, y: 53 }, down: { x: 31, y: 88 } }, // кінець променя зі зіниці — угору-ліворуч / униз-ліворуч
+  // п29.6 (ADR-0240): поле aim звіту `scripts/assets/p29-t293-report.json`; підривник — без кадрів (вибух упритул)
+  swarm: { up: { x: 37, y: 81 }, down: { x: 42, y: 88 } },
+  shadow: { up: { x: 22, y: 27 }, down: { x: 22, y: 83 } },
+  caster: { up: { x: 20, y: 17 }, down: { x: 17, y: 91 } },
+  queen: { up: { x: 44, y: 41 }, down: { x: 28, y: 91 } },
+  warden: { up: { x: 12, y: 7 }, down: { x: 13, y: 91 } },
 };
 
 // п17.5: ряд атласа за типом ворога (ряд 0 — оперативник); без типу — демон.
-// п29.2 (ADR-0236 п. 5): трутень і підривник — ряди ока й гончака до аркушів п29.6 (LOOK_AS).
+// п29.6 (ADR-0240): атлас 672 × 1056 — ряди 5–10 нових типів Фази 29 з аркушів Gemini (`convert_p29_t293.py`);
+// малюється ряд вигляду (LOOK_AS) — тип без своїх кадрів бере ряд чинного.
 export const ATLAS_ROW: Readonly<Record<EnemyKind, number>> = {
   demon: 1,
   hound: 2,
   golem: 3,
   eye: 4,
-  swarm: 4,
-  bomber: 2,
-  shadow: 1,
-  caster: 4,
-  queen: 3, // п29.5 (ADR-0239): матка — ряд голема, Вартовий — ока до п29.6
-  warden: 4,
-}; // п29.3: LOOK_AS
+  swarm: 5,
+  bomber: 6,
+  shadow: 7,
+  caster: 8,
+  queen: 9,
+  warden: 10,
+};
+export function atlasRowOf(kind: EnemyKind | undefined): number {
+  return ATLAS_ROW[LOOK_AS[kind ?? 'demon']];
+}
 
 function muzzleKey(side: 'player' | 'alien', kind?: EnemyKind): keyof typeof MUZZLE_ANCHOR {
-  const look = kind === undefined ? 'demon' : LOOK_AS[kind]; // п29.2: новий тип — якір чинного (LOOK_AS)
+  const look = kind === undefined ? 'demon' : LOOK_AS[kind]; // п29.6: якір вигляду (LOOK_AS)
   return side === 'player' || look === 'demon' ? side : look;
 }
 
@@ -451,6 +472,55 @@ export function isLowCoverReady(): boolean {
 }
 export function lowCoverCol(x: number, y: number): number {
   return cellHash(x, y) % LOW_COVER_KINDS;
+}
+
+// п29.6 (ADR-0240; рішення власника «Один аркуш Gemini»): фігури місій з аркуша (assets/mission-objects.png, 384 × 96,
+// кадри 96 × 96 як в атласі бійців; конвертер scripts/assets/convert_p29_t293.py) — генератор «Оборони», вузол щита
+// Вартового, лігво матки, техномант «Ескорту». Без аркуша, а також знищений чи загиблий — кодом, як на п29.4–п29.5.
+export const MISSION_OBJECT_COL = { generator: 0, node: 1, lair: 2, technomancer: 3 } as const;
+export type MissionObject = keyof typeof MISSION_OBJECT_COL;
+let missionObjectsImg: CanvasImageSource | null = null;
+export function initMissionObjects(load: LoadMetroAsset): void {
+  missionObjectsImg = null;
+  load(missionObjectsUrl, (img) => {
+    missionObjectsImg = img;
+  });
+}
+// кадр фігури — та сама геометрія, що в бійця (unitFrameOrigin: ноги на UNIT_FEET_DY нижче центру клітинки)
+export function drawMissionObject(ctx: CanvasRenderingContext2D, obj: MissionObject, cx: number, cy: number): boolean {
+  if (missionObjectsImg === null) return false;
+  const o = unitFrameOrigin(cx, cy);
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(missionObjectsImg, MISSION_OBJECT_COL[obj] * ATLAS_FRAME, 0, ATLAS_FRAME, ATLAS_FRAME, o.x, o.y, UNIT_DRAW, UNIT_DRAW);
+  ctx.restore();
+  return true;
+}
+// п29.6: лігво матки — під маткою на LAIR_POS «Гнізда» (видно й у тумані, як точку евакуації «Ескорту»): бурштиновий
+// еліпс кодом (і без аркуша) і кадр аркуша в 1,6 раза більший за кадр бійця — щоб виглядав з-під матки (аудит PR #615)
+export const LAIR_COLOR = '#FFB454';
+export const LAIR_SCALE = 1.6;
+export function drawLair(ctx: CanvasRenderingContext2D, pos: { x: number; y: number }, cell: number): void {
+  const cx = pos.x * cell + cell / 2;
+  const cy = pos.y * cell + cell / 2;
+  ctx.save();
+  ctx.fillStyle = 'rgba(255,180,84,0.18)';
+  ctx.strokeStyle = LAIR_COLOR;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + RING_DY, RING_RX + 14, RING_RY + 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  if (missionObjectsImg !== null) {
+    const w = UNIT_DRAW * LAIR_SCALE;
+    const o = unitFrameOrigin(cx, cy);
+    const feet = o.y + UNIT_DRAW;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(missionObjectsImg, MISSION_OBJECT_COL.lair * ATLAS_FRAME, 0, ATLAS_FRAME, ATLAS_FRAME, cx - w / 2, feet - w, w, w);
+  }
+  ctx.restore();
 }
 
 // п23.7 (ADR-0198): тайли й підлоги районів з аркушів Gemini (конвертер scripts/assets/convert_districts_t243.py).
@@ -1005,8 +1075,11 @@ export function drawSoldierSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteVi
   // П14.2 (ADR-0072): атлас готовий — кадр з нього; інакше матриці ADR-0031.
   if (u.turret === true) drawTurretSprite(ctx, u);
   else if (u.figure === 'civilian') drawCivilianSprite(ctx, u);
-  else if (u.figure === 'generator') drawGeneratorSprite(ctx, u);
-  else if (unitAtlasImg !== null) drawAtlasUnit(ctx, u, 0, unitAtlasImg);
+  else if (u.figure === 'technomancer') {
+    if (u.hp <= 0 || !drawMissionObject(ctx, 'technomancer', u.cx, u.cy)) drawCivilianSprite(ctx, u); // п29.6
+  } else if (u.figure === 'generator') {
+    if (u.hp <= 0 || !drawMissionObject(ctx, 'generator', u.cx, u.cy)) drawGeneratorSprite(ctx, u); // п29.6
+  } else if (unitAtlasImg !== null) drawAtlasUnit(ctx, u, 0, unitAtlasImg);
   else drawPixelSprite(ctx, (u.frame ?? 0) === 1 ? SOLDIER_STEP : SOLDIER_STAND, u.cx, u.cy, SPRITE_SCALE);
   if (u.overwatch) drawOverwatchMarker(ctx, u);
   drawHpBadge(ctx, u); // П14.4: смуга HP + число у кутковій зоні (читабельність)
@@ -1078,12 +1151,14 @@ export function drawAlienSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteView
   drawBossFrame(ctx, u); // п29.5
   drawFootRing(ctx, u);
   if (u.figure === 'anchor') drawAnchorSprite(ctx, u);
-  else {
+  else if (u.figure === 'node') {
+    if (u.hp <= 0 || !drawMissionObject(ctx, 'node', u.cx, u.cy)) drawAnchorSprite(ctx, u); // п29.6: вузол щита
+  } else {
     // п29.3 (ADR-0237 п. 6): привид — напівпрозорий, від прозорості виклику (згасання смерті, «менше руху» — аудит PR #612)
     const a0 = alphaOf(ctx);
     if (u.kind === 'shadow') ctx.globalAlpha = a0 * SHADOW_ALPHA;
     if (unitAtlasImg !== null)
-      drawAtlasUnit(ctx, u, ATLAS_ROW[u.kind ?? 'demon'], unitAtlasImg); // п17.5: ряд за типом
+      drawAtlasUnit(ctx, u, atlasRowOf(u.kind), unitAtlasImg); // п17.5: ряд за типом (п29.6: вигляду)
     else drawPixelSprite(ctx, (u.frame ?? 0) === 1 ? ALIEN_STEP : ALIEN_STAND, u.cx, u.cy, SPRITE_SCALE);
     ctx.globalAlpha = a0;
   }

@@ -122,6 +122,8 @@ export interface AmbientUnitView {
 export type Sky = 'clear' | 'fog' | 'rain' | 'downpour';
 export type DistrictFeature = 'sparks' | 'neon';
 export const SKIES: readonly Sky[] = ['clear', 'fog', 'rain', 'downpour'];
+/** п29.6 (ADR-0240; рішення власника «Так, рядком», кандидат 272 (в)): назва погоди в брифінгу. */
+export const SKY_NAMES: Readonly<Record<Sky, string>> = { clear: 'ясно', fog: 'туман', rain: 'дощ', downpour: 'злива' };
 /** Ваги погоди за районом, у відсотках у порядку SKIES (рішення власника 1 ADR-0233). */
 export const SKY_WEIGHTS: Record<RegionId, readonly [number, number, number, number]> = {
   west: [30, 30, 30, 10], // Порт: морський туман і дощ над водою

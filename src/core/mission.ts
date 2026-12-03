@@ -644,9 +644,10 @@ export function escortZone(): Vec2[] {
   return cells;
 }
 
+export const TECH_ID = 'tech'; // п29.6: фігура техноманта на полі (unitFigure, render-core.ts)
 export function makeTechnomancer(): Unit {
   const u = makeUnit({
-    id: 'tech', // не `t<N>` — так кільце турелі (fighterLook, аудит PR #613)
+    id: TECH_ID, // не `t<N>` — так кільце турелі (fighterLook, аудит PR #613)
     side: 'player',
     name: 'Техномант',
     pos: { ...ESCORT_START },

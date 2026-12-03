@@ -66,6 +66,7 @@ import {
   initDistrictTiles,
   initBaseTiles,
   initLowCover,
+  initMissionObjects,
   initMetroMap,
   initMetroTiles,
   initUnitAtlas,
@@ -130,6 +131,14 @@ initMetroMap((url, onLoad) => {
   probe.src = url;
 });
 initMetroTiles((url, onLoad) => {
+  const probe = new Image();
+  probe.onload = () => {
+    onLoad(probe);
+  };
+  probe.src = url;
+});
+// п29.6 (ADR-0240): фігури місій (генератор, вузол щита, лігво, техномант) — той самий патерн; без них — кодом.
+initMissionObjects((url, onLoad) => {
   const probe = new Image();
   probe.onload = () => {
     onLoad(probe);
