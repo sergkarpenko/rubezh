@@ -618,6 +618,11 @@ export function workshopEventText(e: WorkshopEvent): { text: string; cls: string
         text: '⚑ Алхімічна: вариться «' + itemName(e.id) + '»' + (e.count > 1 ? ' ×' + e.count : '') + ' — ' + ticksText(e.ticks),
         cls: '',
       };
+    // п29.8 (ADR-0242): модуль на зброї оперативника
+    case 'mod_fit':
+      return { text: '⚑ Кузня: на «' + itemName(e.weapon) + '» ' + e.soldierId + ' поставлено «' + itemName(e.id) + '»', cls: '' };
+    case 'mod_remove':
+      return { text: '⚑ Кузня: з «' + itemName(e.weapon) + '» ' + e.soldierId + ' знято «' + itemName(e.id) + '» → склад', cls: '' };
     case 'brewed':
       return { text: '⚑ Алхімічна: зварено «' + itemName(e.id) + '»' + (e.count > 1 ? ' ×' + e.count : '') + ' → склад ✓', cls: 'win' };
   }

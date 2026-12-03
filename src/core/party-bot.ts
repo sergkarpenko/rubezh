@@ -24,7 +24,7 @@
 // (критерій П11.8.2). Політика SCIENCE_POLICY — базова для probe-симуляцій
 // П11.8 (scripts/sim-p11.8.ts).
 
-import { FORGE_WEAPONS, type ForgeWeaponId } from './weapons';
+import { FORGE_WEAPONS, type ForgeWeaponId, type WeaponModId } from './weapons';
 import type { Unit } from './combat';
 import { SENSOR_RANGE, TICK_MINUTES, advanceTime, chebyshevWrap, geoDay, missionTargets, type GeoState, type Probe } from './geo';
 import { creditIncidentBonus, creditMissionBonus, economyTick, hirePrice } from './economy';
@@ -138,7 +138,7 @@ export const MISSION_SQUAD_SIZE = 3; // повний загін (SQUAD_SPAWN.len
 
 // Політика бот-гравця партії: детерміновані рішення лише за станом (ADR-0003).
 // п20.4 (ADR-0168): предмети, які бот замовляє й видає, — без зброї «Кузні» (зброя бота — п20.6)
-export type BotItemId = Exclude<ItemId, ForgeWeaponId>;
+export type BotItemId = Exclude<ItemId, ForgeWeaponId | WeaponModId>; // п29.8: модулі бот не замовляє (п29.11)
 
 export interface PartyBotPolicy {
   name: string;

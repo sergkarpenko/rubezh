@@ -1168,3 +1168,17 @@ describe('п29.3 (аудит PR #612): шкода 0 після «Оберегу�
     expect(texts.filter((t) => t.includes(': щит'))).toHaveLength(1); // постріл по бійцю зі «Щитом»
   });
 });
+
+// п29.8 (ADR-0242): модуль на зброї оперативника — рядки журналу «Кузні»
+describe('п29.8: workshopEventText — модулі до зброї', () => {
+  it('поставлено і знято', () => {
+    expect(workshopEventText({ type: 'mod_fit', soldierId: 's1', weapon: 'mg', id: 'mag' })).toEqual({
+      text: '⚑ Кузня: на «Кулемет «Град»» s1 поставлено «Магазин»',
+      cls: '',
+    });
+    expect(workshopEventText({ type: 'mod_remove', soldierId: 's1', weapon: 'launcher', id: 'scope' })).toEqual({
+      text: '⚑ Кузня: з «Гранатомет «Грім»» s1 знято «Приціл» → склад',
+      cls: '',
+    });
+  });
+});

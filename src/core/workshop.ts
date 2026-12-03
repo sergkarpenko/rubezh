@@ -33,7 +33,17 @@ import { HIT_CHANCE_CAP, type Unit, type UnitItems } from './combat';
 import { addFighter, baseWhere, fighterById, MAX_FIGHTERS, type InterceptState } from './intercept';
 import type { GeoState } from './geo';
 import type { RegionId, Regions } from './regions';
-import { isForgeWeapon, WEAPONS, type ForgeWeaponId, type WeaponId } from './weapons';
+import {
+  isForgeWeapon,
+  isWeaponMod,
+  moduleFits,
+  weaponWith,
+  WEAPONS,
+  WEAPON_MOD_NAMES,
+  type ForgeWeaponId,
+  type WeaponModId,
+  type WeaponId,
+} from './weapons';
 import { bestLevel, scientistLevel } from './research';
 import { alchemyLevel, brewLines, brewTicks, forgeTicks, type BasePlan } from './base';
 
@@ -42,7 +52,9 @@ import { alchemyLevel, brewLines, brewTicks, forgeTicks, type BasePlan } from '.
 // відображувані назви — поле name каталогу.
 // п18.2 (ADR-0153 п. 10–11): ключові протоколи предмета не виробляють; «Пробивний
 // заряд» має власний id і протокол, що його відкриває (`unlockedBy`).
-export type ItemId = Exclude<ProjectId, 'lab-extension' | KeyProjectId | SquadProjectId> | 'breach-charge' | BrewItemId;
+// п29.8 (ADR-0242): модулі до зброї (WeaponModId) — вироби «Кузні» за протоколом «Збройові модулі».
+export type ItemId =
+  Exclude<ProjectId, 'lab-extension' | KeyProjectId | SquadProjectId | 'weapon-mods'> | 'breach-charge' | BrewItemId | WeaponModId;
 
 // п22.5 (ADR-0182 п. 13; ADR-0187): витратники алхіміка — варить «Казан алхіміка», не «Кузня».
 // п22.7 (ADR-0189, рішення власника «А. «Еліксир чемпіона»»): третій рецепт — «Стимулятор» і «Щит» в одному.
@@ -78,6 +90,12 @@ export const WORKSHOP_CATALOG: Record<ItemId, WorkshopItemDef> = {
   shotgun: { name: WEAPONS.shotgun.name, cost: 60, ticks: 16 },
   sniper: { name: WEAPONS.sniper.name, cost: 70, ticks: 20 },
   mg: { name: WEAPONS.mg.name, cost: 80, ticks: 24 },
+  // п29.8 (ADR-0242; рішення власника «Свій протокол кожній»; числа — кандидати до probe п29.11)
+  launcher: { name: WEAPONS.launcher.name, cost: 90, ticks: 24 },
+  jet: { name: WEAPONS.jet.name, cost: 70, ticks: 20 },
+  scope: { name: WEAPON_MOD_NAMES.scope, cost: 40, ticks: 16, unlockedBy: 'weapon-mods' },
+  mag: { name: WEAPON_MOD_NAMES.mag, cost: 40, ticks: 16, unlockedBy: 'weapon-mods' },
+  barrel: { name: WEAPON_MOD_NAMES.barrel, cost: 40, ticks: 16, unlockedBy: 'weapon-mods' },
   // п22.5 (рішення власника «А. Дія + пасивний щит»; числа — кандидати, probe п22.8)
   stim: { name: 'Стимулятор', cost: 30, ticks: 12, trophies: { demon: 1 }, brewed: true },
   shield: { name: 'Щит', cost: 40, ticks: 16, trophies: { hound: 1 }, brewed: true },
@@ -88,7 +106,7 @@ export const WORKSHOP_CATALOG: Record<ItemId, WorkshopItemDef> = {
 // Предмети, які показують панелі «Кузні» і порада «Наступний крок». п18.2: «Пробивний
 // заряд» — у каталозі, але в панелях до UI п18.5 не показується (рішення власника, ADR-0154).
 // п20.4: без зброї «Кузні» (тип — щоб бот, «Наступний крок» і скрипти не потребували гілок зброї)
-export const ITEM_IDS: Exclude<ItemId, ForgeWeaponId>[] = ['medkit', 'grenade', 'optics', 'armor', 'gun-module'];
+export const ITEM_IDS: Exclude<ItemId, ForgeWeaponId | WeaponModId>[] = ['medkit', 'grenade', 'optics', 'armor', 'gun-module'];
 
 // п18.2: чи відкрито виробництво предмета (завершено протокол unlockedBy або протокол з тим самим id).
 export function itemUnlocked(research: Pick<ResearchState, 'completed'>, id: ItemId): boolean {
@@ -115,7 +133,7 @@ export function orderName(o: Pick<WorkshopOrder, 'id'>): string {
 // Предмети, що екіпіруються на оперативника ростеру (ADR-0058). Гарматний
 // модуль — озброєння перехоплювача, на оперативникові він не носиться
 // (встановлення — intercept). п20.4: зброя — окремий слот (`SoldierEquipment.weapon`, equipWeapon).
-export type SoldierItemId = Exclude<ItemId, 'gun-module' | ForgeWeaponId>;
+export type SoldierItemId = Exclude<ItemId, 'gun-module' | ForgeWeaponId | WeaponModId>;
 
 // п19.3 (ADR-0159 п. 13, ADR-0161): перехоплювач — замовлення в черзі «Кузні» поруч із предметами
 // (одне активне); ціна — 200 × множник науки пресета (sciencePrice), виготовлення — 48 тіків (1 доба);
@@ -129,10 +147,13 @@ export const OPTICS_ACCURACY_BONUS = 0.05; // «Кібернетичне око�
 export type WorkshopEvent =
   | { type: 'order'; id: ItemId; ticks: number } // замовлення оплачено і поставлено в чергу
   | { type: 'produced'; id: ItemId } // предмет готовий → склад
-  | { type: 'equip'; soldierId: string; id: SoldierItemId | ForgeWeaponId } // предмет (п20.4: і зброя) зі складу на солдата
-  | { type: 'unequip'; soldierId: string; id: SoldierItemId | ForgeWeaponId } // предмет (зброя) з солдата назад на склад
+  // п29.8: mod — модуль на зброї, що йде зі складу (з солдата) разом із нею
+  | { type: 'equip'; soldierId: string; id: SoldierItemId | ForgeWeaponId; mod?: WeaponModId } // предмет (п20.4: і зброя) зі складу на солдата
+  | { type: 'unequip'; soldierId: string; id: SoldierItemId | ForgeWeaponId; mod?: WeaponModId } // предмет (зброя) з солдата назад на склад
   | { type: 'equipment_lost'; soldierId: string; items: ItemSlot[] } // витратники загиблого зникли (до Т.28 — усі предмети)
-  | { type: 'equipment_returned'; soldierId: string; items: ('armor' | 'optics' | ForgeWeaponId)[] } // броня, око (п20.4: і зброя) загиблого — на склад (ADR-0091)
+  | { type: 'equipment_returned'; soldierId: string; items: ('armor' | 'optics' | ForgeWeaponId)[]; mod?: WeaponModId } // броня, око (п20.4: і зброя; п29.8: з модулем) загиблого — на склад (ADR-0091)
+  | { type: 'mod_fit'; soldierId: string; weapon: ForgeWeaponId; id: WeaponModId } // п29.8: модуль зі складу на зброю солдата
+  | { type: 'mod_remove'; soldierId: string; weapon: ForgeWeaponId; id: WeaponModId } // п29.8: модуль зі зброї назад на склад
   | { type: 'gun_module_installed'; fighter?: number } // модуль зі складу на винищувач (п19.3: id — коли їх ≥ 2)
   | { type: 'gun_module_removed'; fighter?: number } // модуль з винищувача назад на склад
   | { type: 'interceptor_order'; region: RegionId; ticks: number } // п19.3: перехоплювач замовлено
@@ -164,10 +185,11 @@ export interface SoldierEquipment {
   elixir?: boolean; // п22.7: «Еліксир чемпіона» — у бою «Стимулятор» і «Щит» разом (поле лише за наявності)
   // п20.4 (ADR-0165 п. 13, ADR-0168): зброя з «Кузні»; без поля — «Гарт» (у кожного, на складі не рахується)
   weapon?: ForgeWeaponId;
+  mod?: WeaponModId; // п29.8 (ADR-0242): модуль на зброї з «Кузні» (лише разом із `weapon`; поле — лише за наявності)
 }
 
 // п20.4: слоти предметів (прапорці) — без слоту зброї.
-export type ItemSlot = Exclude<keyof SoldierEquipment, 'weapon'>;
+export type ItemSlot = Exclude<keyof SoldierEquipment, 'weapon' | 'mod'>;
 
 function emptyEquipment(): SoldierEquipment {
   return { armor: false, optics: false, medkit: false, grenade: false };
@@ -179,6 +201,9 @@ export interface WorkshopState {
   equipped: Record<string, SoldierEquipment>; // id оперативника → екіпірування
   log: WorkshopEvent[]; // події «Кузні» для журналу (П11.6)
   brew: WorkshopOrder[]; // п22.5: черга «Казана алхіміка» (перше — активне), окрема від «Кузні»
+  // п29.8 (ADR-0242): зброя з модулем на складі — лічильник за зброєю й модулем (у `store` — лише зброя без модуля);
+  // без поля — такої немає (сейв без модулів — як до п29.8)
+  modded?: Partial<Record<ForgeWeaponId, Partial<Record<WeaponModId, number>>>>;
 }
 
 // Порожній склад: усі предмети каталогу з нульовими лічильниками (мерж у сейві
@@ -194,6 +219,11 @@ export function emptyStore(): Record<ItemId, number> {
     shotgun: 0,
     sniper: 0,
     mg: 0,
+    launcher: 0,
+    jet: 0,
+    scope: 0,
+    mag: 0,
+    barrel: 0,
     stim: 0,
     shield: 0,
     elixir: 0,
@@ -360,6 +390,7 @@ export function equipItem(workshop: WorkshopState, soldier: Unit, id: ItemId): v
     throw new Error('Гарматний модуль перехоплювача — озброєння перехоплювача, на оперативникові не носиться');
   }
   if (isForgeWeapon(id)) return equipWeapon(workshop, soldier, id); // п20.4: зброя — свій слот
+  if (isWeaponMod(id)) return fitWeaponMod(workshop, soldier, id); // п29.8: модуль — на зброю солдата
   const soldierId = SoldierItemIdOf(id);
   if (workshop.store[id] <= 0) {
     throw new Error('Предмета немає на складі: ' + itemName(id));
@@ -397,6 +428,10 @@ export function unequipItem(workshop: WorkshopState, soldier: Unit, id: ItemId):
     if (workshop.equipped[soldier.id]?.weapon !== id) throw new Error('Зброї немає в оперативника: ' + itemName(id));
     return equipWeapon(workshop, soldier, 'rifle');
   }
+  if (isWeaponMod(id)) {
+    if (workshop.equipped[soldier.id]?.mod !== id) throw new Error('Модуля немає на зброї оперативника: ' + itemName(id));
+    return removeWeaponMod(workshop, soldier);
+  }
   const soldierId = SoldierItemIdOf(id);
   const eq = workshop.equipped[soldier.id];
   if (!eq || !eq[soldierId]) {
@@ -424,25 +459,79 @@ export function unequipItem(workshop: WorkshopState, soldier: Unit, id: ItemId):
 // решта — зі складу «Кузні». Попередня зброя з «Кузні» повертається на склад; зброя оперативника
 // (`Unit.weapon`, яку бере бій і зберігає сейв) — об'єкт каталогу WEAPONS. Та сама зброя — throw,
 // стан не змінюється. Події — ті самі `equip` / `unequip`, що в предметів (журнал «Кузні»).
-export function equipWeapon(workshop: WorkshopState, soldier: Unit, id: WeaponId): void {
+// п29.8 (ADR-0242): mod — узяти зі складу зброю з цим модулем (`modded`); попередня зброя з модулем іде на склад
+// разом із ним; `Unit.weapon` — зброя з модулем (`weaponWith`).
+export function equipWeapon(workshop: WorkshopState, soldier: Unit, id: WeaponId, mod?: WeaponModId): void {
   if (!Object.prototype.hasOwnProperty.call(WEAPONS, id)) throw new Error('Невідома зброя: ' + id);
+  if (mod !== undefined && (id === 'rifle' || !moduleFits(id, mod))) throw new Error('Модуль не ставиться на цю зброю: ' + id);
   const eq = equipmentOf(workshop, soldier.id);
   const current: WeaponId = eq.weapon ?? 'rifle';
-  if (current === id) throw new Error('Ця зброя вже в оперативника: ' + WEAPONS[id].name);
-  if (id !== 'rifle' && workshop.store[id] <= 0) throw new Error('Зброї немає на складі: ' + WEAPONS[id].name);
+  if (current === id && eq.mod === mod) throw new Error('Ця зброя вже в оперативника: ' + WEAPONS[id].name);
+  if (id !== 'rifle' && stockOf(workshop, id, mod) <= 0)
+    throw new Error('Зброї немає на складі: ' + WEAPONS[id].name + (mod ? ' з модулем «' + itemName(mod) + '»' : ''));
   if (current !== 'rifle') {
-    workshop.store[current] += 1;
-    workshop.log.push({ type: 'unequip', soldierId: soldier.id, id: current });
+    addStock(workshop, current, eq.mod, 1);
+    workshop.log.push({ type: 'unequip', soldierId: soldier.id, id: current, ...(eq.mod ? { mod: eq.mod } : {}) });
   }
+  delete eq.mod;
   if (id === 'rifle') delete eq.weapon;
   else {
-    workshop.store[id] -= 1;
+    addStock(workshop, id, mod, -1);
     eq.weapon = id;
-    workshop.log.push({ type: 'equip', soldierId: soldier.id, id });
+    if (mod) eq.mod = mod;
+    workshop.log.push({ type: 'equip', soldierId: soldier.id, id, ...(mod ? { mod } : {}) });
   }
-  soldier.weapon = WEAPONS[id];
+  soldier.weapon = weaponWith(id, mod);
   if (isEmptyEquipment(eq)) delete workshop.equipped[soldier.id];
   else workshop.equipped[soldier.id] = eq;
+}
+
+// п29.8: скільки на складі зброї id з модулем mod (без mod — без модуля).
+export function stockOf(workshop: WorkshopState, id: ForgeWeaponId, mod?: WeaponModId): number {
+  return mod === undefined ? workshop.store[id] : (workshop.modded?.[id]?.[mod] ?? 0);
+}
+
+// Лічильник складу зброї з модулем (чи без) ± n; нульові записи `modded` прибираються (чистий сейв).
+function addStock(workshop: WorkshopState, id: ForgeWeaponId, mod: WeaponModId | undefined, n: number): void {
+  if (mod === undefined) {
+    workshop.store[id] += n;
+    return;
+  }
+  const all = (workshop.modded ??= {});
+  const per = (all[id] ??= {});
+  const left = (per[mod] ?? 0) + n;
+  if (left > 0) per[mod] = left;
+  else delete per[mod];
+  if (Object.keys(per).length === 0) delete all[id];
+  if (Object.keys(all).length === 0) delete workshop.modded;
+}
+
+// п29.8 (ADR-0242; ADR-0235 п. 22, EARS 14; рішення власника «Лише «Кузня», знімається»): поставити модуль зі складу на
+// зброю з «Кузні» оперативника — один модуль на зброю, модуль має пасувати зброї (`moduleFits`); зброя дістає бонус
+// (`weaponWith`). Порушення — throw, стан не змінюється.
+export function fitWeaponMod(workshop: WorkshopState, soldier: Unit, mod: WeaponModId): void {
+  const eq = workshop.equipped[soldier.id];
+  const w = eq?.weapon;
+  if (!eq || w === undefined) throw new Error('Модуль ставиться лише на зброю з «Кузні»');
+  if (eq.mod !== undefined) throw new Error('На зброї вже модуль: ' + itemName(eq.mod));
+  if (!moduleFits(w, mod)) throw new Error('Модуль «' + itemName(mod) + '» не ставиться на «' + WEAPONS[w].name + '»');
+  if (workshop.store[mod] <= 0) throw new Error('Модуля немає на складі: ' + itemName(mod));
+  workshop.store[mod] -= 1;
+  eq.mod = mod;
+  soldier.weapon = weaponWith(w, mod);
+  workshop.log.push({ type: 'mod_fit', soldierId: soldier.id, weapon: w, id: mod });
+}
+
+// п29.8: зняти модуль зі зброї оперативника — модуль на склад, зброя — без бонусу. Модуля немає — throw.
+export function removeWeaponMod(workshop: WorkshopState, soldier: Unit): void {
+  const eq = workshop.equipped[soldier.id];
+  const w = eq?.weapon;
+  const mod = eq?.mod;
+  if (!eq || w === undefined || mod === undefined) throw new Error('На зброї оперативника немає модуля');
+  delete eq.mod;
+  workshop.store[mod] += 1;
+  soldier.weapon = WEAPONS[w];
+  workshop.log.push({ type: 'mod_remove', soldierId: soldier.id, weapon: w, id: mod });
 }
 
 // Спорядження загиблого (Т.28, ADR-0091; змінює П11.3, ADR-0058): броня й око
@@ -456,13 +545,17 @@ export function removeLostEquipment(workshop: WorkshopState, lost: Unit[]): void
     if (!eq) continue;
     const items = (Object.keys(eq) as (keyof SoldierEquipment)[]).filter((k): k is ItemSlot => k !== 'weapon' && eq[k] === true);
     const returned: ('armor' | 'optics' | ForgeWeaponId)[] = items.filter((k): k is 'armor' | 'optics' => k === 'armor' || k === 'optics');
-    if (eq.weapon !== undefined) returned.push(eq.weapon); // п20.4: зброя загиблого — на склад, як броня
+    if (eq.weapon !== undefined) returned.push(eq.weapon); // п20.4: зброя загиблого — на склад, як броня (п29.8: з модулем)
     const gone = items.filter(
       (k) => k === 'medkit' || k === 'grenade' || k === 'charge' || k === 'stim' || k === 'shield' || k === 'elixir'
     );
     delete workshop.equipped[soldier.id];
-    for (const k of returned) workshop.store[k] += 1;
-    if (returned.length > 0) workshop.log.push({ type: 'equipment_returned', soldierId: soldier.id, items: returned });
+    for (const k of returned) {
+      if (isForgeWeapon(k)) addStock(workshop, k, eq.mod, 1);
+      else workshop.store[k] += 1;
+    }
+    if (returned.length > 0)
+      workshop.log.push({ type: 'equipment_returned', soldierId: soldier.id, items: returned, ...(eq.mod ? { mod: eq.mod } : {}) });
     if (gone.length > 0) workshop.log.push({ type: 'equipment_lost', soldierId: soldier.id, items: gone });
   }
 }
@@ -525,6 +618,7 @@ export function removeGunModule(workshop: WorkshopState, intercept: InterceptSta
 export function deployConsumables(workshop: WorkshopState, squad: Unit[]): Record<string, UnitItems> {
   const items: Record<string, UnitItems> = {};
   for (const soldier of squad) {
+    delete soldier.shells; // п29.8 (ADR-0242): снаряди «Грому» — повні на кожен бій
     const eq = workshop.equipped[soldier.id];
     if (eq?.medkit || eq?.grenade || eq?.charge || eq?.stim || eq?.shield || eq?.elixir) {
       items[soldier.id] = { medkit: eq.medkit, grenade: eq.grenade };

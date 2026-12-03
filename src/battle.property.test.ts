@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { WEAPONS, WEAPON_IDS } from './core/weapons';
+import { HEAVY_WEAPONS, WEAPONS, WEAPON_IDS, weaponWith } from './core/weapons';
 import { BOSS_KINDS, ENEMY_ORDER, makeEnemy } from './core/enemies';
 import {
   createGame,
@@ -29,6 +29,8 @@ import {
   resolveAttack,
   setOverwatch,
   throwGrenade,
+  launchShell,
+  steamJet,
   unitAt,
   useDash,
   useStim,
@@ -90,7 +92,12 @@ function build(a: Arena): GameState {
     if (i === 0) first = c;
     const side = i % 2 === 0 ? 'player' : 'alien';
     // п20.4 (ADR-0168): зброя оперативника з «Кузні» — за номером клітинки (spot < 11 — «Гарт»: приклади лишаються)
-    const weapon = WEAPONS[spot < 11 ? 'rifle' : WEAPON_IDS[spot % WEAPON_IDS.length]];
+    // п29.8 (ADR-0242): spot ≥ 50 — «Грім» / «Гейзер» (від 65 — з магазином / стволом); 11–49 — як до п29.8
+    const heavy = HEAVY_WEAPONS[spot % 2];
+    const weapon =
+      spot >= 50
+        ? weaponWith(heavy, spot >= 65 ? (heavy === 'launcher' ? 'mag' : 'barrel') : undefined)
+        : WEAPONS[spot < 11 ? 'rifle' : WEAPON_IDS[spot % WEAPON_IDS.length]];
     if (side === 'player') return makeUnit({ id: side[0] + i, side, pos: at(c), hp: 10 - (i % 3), weapon });
     // п17.2 (ADR-0149): вороги всіх типів (п29.2 — і трутні з підривниками) — тип з номера клітинки (spot < 7 — демон: приклади Т.18 лишаються з демоном)
     // п29.5 (аудит PR #614): і боси (матка, Вартовий) — після восьми типів
@@ -132,7 +139,23 @@ function build(a: Arena): GameState {
 // живого юніта сторони, що ходить (ціль — живого ворога), більший — будь-якого,
 // тож серед дій є й недозволені: чужий хід, мертвий, вогонь по своїх, поза полем.
 const actArb = fc.record({
-  t: fc.constantFrom('step', 'go', 'shoot', 'watch', 'grenade', 'heal', 'evac', 'end', 'bot', 'dash', 'precise', 'aid', 'stim'),
+  t: fc.constantFrom(
+    'step',
+    'go',
+    'shoot',
+    'watch',
+    'grenade',
+    'heal',
+    'evac',
+    'end',
+    'bot',
+    'dash',
+    'precise',
+    'aid',
+    'stim',
+    'launch', // п29.8: снаряд «Грому»
+    'jet' // п29.8: струмінь «Гейзера» (напрямок — x, y по модулю 3 мінус 1)
+  ),
   u: fc.nat(5),
   v: fc.nat(5),
   x: fc.integer({ min: -1, max: 9 }),
@@ -236,11 +259,25 @@ function broken(s: GameState, ids: string): string[] {
         bad.push(u.id + ': подій ' + k + ' ' + n + ', предмет ' + s.items?.[u.id]?.[k]);
     }
   }
+  // п29.8 (ADR-0242): снарядів «Грому» не більше боєзапасу зброї; лічильник ⇔ події снаряда юніта
+  for (const u of all(s)) {
+    const n = s.log.filter((e) => e.type === 'grenade' && e.shell === true && e.unitId === u.id).length;
+    if (n !== (u.shells ?? 0) || n > (u.weapon.launcher?.ammo ?? 0)) bad.push(u.id + ': снарядів ' + n + ', лічильник ' + u.shells);
+  }
   // п29.5 (аудит PR #614): друга стадія боса — не більше одного разу на юніт
   const staged = s.log.flatMap((e) => (e.type === 'boss_stage' ? [e.unitId] : []));
   if (new Set(staged).size !== staged.length) bad.push('друга стадія двічі: ' + staged.join(','));
   for (const [i, e] of s.log.entries()) {
     if (e.type === 'move') pos.set(e.unitId, e.to);
+    // п29.8: струмінь — від клітинки «Гейзера» по прямій, не довше дальності зброї; уражені — лише на його клітинках
+    if (e.type === 'jet') {
+      const from = pos.get(e.unitId)!;
+      const d = { x: Math.sign(e.cells[0].x - from.x), y: Math.sign(e.cells[0].y - from.y) };
+      const line = e.cells.every((c, k) => c.x === from.x + d.x * (k + 1) && c.y === from.y + d.y * (k + 1));
+      if (!line || e.cells.length > byId.get(e.unitId)!.weapon.range)
+        bad.push(e.unitId + ': струмінь не по лінії ' + JSON.stringify(e.cells));
+      if (e.hits.some((h) => !e.cells.some((c) => key(c) === key(pos.get(h.unitId)!)))) bad.push(e.unitId + ': струмінь поза клітинками');
+    }
     if (e.type === 'charge') {
       if (!((byId.get(e.targetId)!.armor ?? 0) > 0)) bad.push(e.shooterId + ': заряд по цілі без броні');
       pierce = { shooterId: e.shooterId, targetId: e.targetId };
@@ -314,6 +351,9 @@ function act(s: GameState, a: Act, check: boolean): void {
     a.v
   );
   const cell = { x: a.x, y: a.y };
+  // п29.8: снаряд і струмінь — частіше від бійця з такою зброєю (живий, своєї черги), інакше — від u (відмова)
+  const holder = (has: (w: Unit['weapon']) => boolean): Unit | undefined =>
+    a.v % 2 === 0 ? s.units.find((x) => x.alive && x.side === s.activeSide && has(x.weapon)) : undefined;
   if (a.t === 'bot') {
     if (s.activeSide === 'alien') aiStep(s);
     else botTurn(s, undefined, a.v % 2 === 1); // п18.6 (ADR-0158): непарне v — бот тримає позицію в дозорі
@@ -333,6 +373,9 @@ function act(s: GameState, a: Act, check: boolean): void {
     else if (a.t === 'shoot') resolveAttack(s, u.id, v.id, a.m);
     else if (a.t === 'watch') setOverwatch(s, u.id);
     else if (a.t === 'grenade') throwGrenade(s, u.id, cell);
+    else if (a.t === 'launch') launchShell(s, (holder((w) => w.launcher !== undefined) ?? u).id, cell);
+    else if (a.t === 'jet')
+      steamJet(s, (holder((w) => w.jet !== undefined) ?? u).id, { x: (((a.x % 3) + 3) % 3) - 1, y: (((a.y % 3) + 3) % 3) - 1 });
     else if (a.t === 'heal') useMedkit(s, u.id, a.v % 2 === 0 ? u.id : v.id);
     else if (a.t === 'evac') evacuate(s, u.id);
     else if (a.t === 'dash') useDash(s, u.id);

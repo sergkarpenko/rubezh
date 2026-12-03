@@ -20,7 +20,7 @@
 
 import { copySecond, validSecond } from './second-goal';
 import { mulberry32, type StatefulRng, type Unit, type Vec2 } from './combat';
-import { WEAPONS, isForgeWeapon } from './weapons';
+import { isForgeWeapon, isWeaponMod, moduleFits, weaponWith, type ForgeWeaponId, type WeaponModId } from './weapons';
 import { WORLD_H, WORLD_W, createGeoGame, geoDay, type GeoEvent, type GeoState, type Probe } from './geo';
 import { createRoster, type Roster } from './squad';
 import {
@@ -546,6 +546,7 @@ interface WorkshopSave {
   equipped?: Record<string, SoldierEquipment>; // П11.3 екіпірування (старіші сейви — порожньо)
   log: WorkshopEvent[];
   brew?: { id: string; ticksLeft: number; count?: number }[]; // п22.5: черга казана (без поля — порожня)
+  modded?: Partial<Record<ForgeWeaponId, Partial<Record<WeaponModId, number>>>>; // п29.8: зброя з модулем (без поля — немає)
 }
 
 export interface SaveData {
@@ -650,6 +651,8 @@ export function serializeParty(party: Party, savedAt: string = ''): string {
         equipped: Object.fromEntries(Object.entries(party.workshop.equipped).map(([id, eq]) => [id, { ...eq }])),
         log: party.workshop.log.slice(),
         brew: party.workshop.brew.map((o) => ({ ...o })),
+        // п29.8 (ADR-0242): поле — лише коли на складі є зброя з модулем (сейв без модулів — як до п29.8)
+        ...(party.workshop.modded ? { modded: copyModded(party.workshop.modded) } : {}),
       },
       base: copyBasePlan(party.base),
       story: copyStory(party.story),
@@ -875,6 +878,8 @@ function parseSave(json: string): SaveData {
       !Array.isArray(wsv.log) ||
       (wsv.equipped !== undefined && (typeof wsv.equipped !== 'object' || wsv.equipped === null)) ||
       (wsv.brew !== undefined && !validBrew(wsv.brew)) ||
+      (wsv.modded !== undefined && !validModded(wsv.modded)) ||
+      !validWeaponMods(wsv.equipped) ||
       !validInterceptorOrders(wsv.queue, savedFighters(icsv, data.version), data.version))
   ) {
     fail('Пошкоджені дані збереження: Кузня');
@@ -882,6 +887,36 @@ function parseSave(json: string): SaveData {
   // п27.2 (ADR-0221): v8 — сюжетні картки обов'язкові; у v1–v7 поле не читається (як план бази у v1–v6)
   if (data.version === SAVE_VERSION && !validStory(st.story, st.geo.log.length)) fail('Пошкоджені дані збереження: сюжетні картки');
   return data;
+}
+
+// п29.8 (ADR-0242): зброя з модулем на складі — зброя «Кузні» → модуль, що пасує, → ціле число > 0; хоч один запис.
+function validModded(m: unknown): boolean {
+  if (m === null || typeof m !== 'object' || Array.isArray(m) || Object.keys(m).length === 0) return false;
+  return Object.entries(m as Record<string, unknown>).every(
+    ([w, per]) =>
+      isForgeWeapon(w) &&
+      per !== null &&
+      typeof per === 'object' &&
+      !Array.isArray(per) &&
+      Object.keys(per).length > 0 &&
+      Object.entries(per as Record<string, unknown>).every(
+        ([k, n]) => isWeaponMod(k) && moduleFits(w, k) && typeof n === 'number' && Number.isInteger(n) && n > 0
+      )
+  );
+}
+
+// п29.8: модуль у записі екіпірування — лише на зброї «Кузні», якій пасує.
+function validWeaponMods(equipped: Record<string, SoldierEquipment> | undefined): boolean {
+  return Object.values(equipped ?? {}).every(
+    (eq) =>
+      eq?.mod === undefined || (isWeaponMod(eq.mod) && eq.weapon !== undefined && isForgeWeapon(eq.weapon) && moduleFits(eq.weapon, eq.mod))
+  );
+}
+
+function copyModded(
+  m: Partial<Record<ForgeWeaponId, Partial<Record<WeaponModId, number>>>>
+): Partial<Record<ForgeWeaponId, Partial<Record<WeaponModId, number>>>> {
+  return Object.fromEntries(Object.entries(m).map(([w, per]) => [w, { ...per }]));
 }
 
 // п19.3 (ADR-0161): перелік перехоплювачів — 1..MAX_FIGHTERS, id цілі за зростанням, відомий
@@ -1091,7 +1126,7 @@ export function deserializeParty(json: string): Party {
   const weaponOfSv = data.state.workshop?.equipped ?? {};
   for (const s of soldiers) {
     const w = weaponOfSv[s.id]?.weapon;
-    if (w !== undefined && isForgeWeapon(w)) s.weapon = WEAPONS[w];
+    if (w !== undefined && isForgeWeapon(w)) s.weapon = weaponWith(w, weaponOfSv[s.id]?.mod); // п29.8: з модулем
   }
   // п16.2 (ADR-0147 п. 15): v1 — міграція кар'єр, v2 — копія (parseSave перевірив).
   const careersSv = data.version !== SAVE_VERSION_V1 ? data.state.roster.careers : undefined;
@@ -1180,6 +1215,7 @@ export function deserializeParty(json: string): Party {
               return e;
             }),
             brew: (wsv.brew ?? []).map((o) => ({ ...o, id: o.id as ItemId })),
+            ...(wsv.modded ? { modded: copyModded(wsv.modded) } : {}),
           }
         : createWorkshop(),
     // п25.2 (ADR-0207 п. 14): v7 — копія плану; v1–v6 — модулі на типових місцях (без модулів — план нової партії)

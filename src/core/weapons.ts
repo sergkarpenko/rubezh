@@ -6,7 +6,7 @@
 // п20.4 «А. Як є»). Відстань на шанс не впливає (ADR-0004 у цій частині чинний).
 import { RIFLE, type ShotProfile, type Weapon } from './combat';
 
-export type WeaponId = 'rifle' | 'shotgun' | 'sniper' | 'mg';
+export type WeaponId = 'rifle' | 'shotgun' | 'sniper' | 'mg' | 'launcher' | 'jet';
 // Зброя з «Кузні» (усе, крім стартового «Гарта»): ключі збігаються з протоколом і предметом каталогу.
 export type ForgeWeaponId = Exclude<WeaponId, 'rifle'>;
 
@@ -40,10 +40,80 @@ export const MACHINE_GUN: Weapon = {
   only: ['auto'],
 };
 
-export const WEAPONS: Readonly<Record<WeaponId, Weapon>> = { rifle: RIFLE, shotgun: SHOTGUN, sniper: SNIPER_RIFLE, mg: MACHINE_GUN };
+// п29.8 (ADR-0242; ADR-0235 п. 19; рішення власника «3 снаряди + постріл»): гранатомет «Грім» — постріл по площі
+// здалеку (`launchShell`: хрест гранати, шкода гранати, 6 AP, 3 снаряди на бій) і звичайний постріл, як у «Гарта»
+// (і дозор). Числа — кандидати до probe п29.11.
+export const LAUNCHER: Weapon = {
+  ...RIFLE,
+  name: 'Гранатомет «Грім»',
+  launcher: { range: 10, ammo: 3, apCost: 6 },
+};
+
+// п29.8 (рішення власника «3 клітинки, 4–7, 4 AP»): паромет «Гейзер» — струмінь пари по лінії від бійця (`steamJet`):
+// `range` клітинок в одному з восьми напрямків, шкода `damage` усім на лінії (і своїм; броня діє). Пострілу й дозору
+// немає (`only: []`, як у цивільного).
+export const STEAM_GUN: Weapon = {
+  name: 'Паромет «Гейзер»',
+  damage: [4, 7],
+  range: 3,
+  modes: sameModes({ apCost: 99, accuracyMod: 0, shots: 0 }),
+  only: [],
+  jet: { apCost: 4 },
+};
+
+export const WEAPONS: Readonly<Record<WeaponId, Weapon>> = {
+  rifle: RIFLE,
+  shotgun: SHOTGUN,
+  sniper: SNIPER_RIFLE,
+  mg: MACHINE_GUN,
+  launcher: LAUNCHER,
+  jet: STEAM_GUN,
+};
+// Зброя, яку показує інтерфейс («Як грати», іконки, панелі «Кузні» й протоколів) і видає бот партії. п29.8: «Грім» і
+// «Гейзер» — лише в ядрі (`HEAVY_WEAPONS`): інтерфейс і бот — на п29.10 і п29.11 (ADR-0242).
 export const WEAPON_IDS: readonly WeaponId[] = ['rifle', 'shotgun', 'sniper', 'mg'];
 export const FORGE_WEAPONS: readonly ForgeWeaponId[] = ['shotgun', 'sniper', 'mg'];
+export const HEAVY_WEAPONS: readonly ForgeWeaponId[] = ['launcher', 'jet'];
+// Уся зброя «Кузні» — склад, видача, сейв.
+export const ALL_FORGE_WEAPONS: readonly ForgeWeaponId[] = [...FORGE_WEAPONS, ...HEAVY_WEAPONS];
 
 export function isForgeWeapon(id: string): id is ForgeWeaponId {
-  return (FORGE_WEAPONS as readonly string[]).includes(id);
+  return (ALL_FORGE_WEAPONS as readonly string[]).includes(id);
+}
+
+// --- п29.8 (ADR-0242; ADR-0235 п. 22; рішення власника «Приціл, магазин, ствол», «Лише «Кузня», знімається») ---
+
+export type WeaponModId = 'scope' | 'mag' | 'barrel';
+export const WEAPON_MOD_IDS: readonly WeaponModId[] = ['scope', 'mag', 'barrel'];
+export const WEAPON_MOD_NAMES: Readonly<Record<WeaponModId, string>> = { scope: 'Приціл', mag: 'Магазин', barrel: 'Ствол' };
+export const SCOPE_ACCURACY = 0.1; // «Приціл»: + до точності пострілу (кап — HIT_CHANCE_CAP шансу)
+export const BARREL_RANGE = 3; // «Ствол»: + до дальності пострілу й снаряда «Грому»; струмінь «Гейзера» — +1 клітинка
+
+export function isWeaponMod(id: string): id is WeaponModId {
+  return (WEAPON_MOD_IDS as readonly string[]).includes(id);
+}
+
+// Чи ставиться модуль на зброю «Кузні»: приціл — на все, що стріляє (не «Гейзер»); магазин — на «Град» (+1 постріл
+// черги) і «Грім» (+1 снаряд); ствол — на всю.
+export function moduleFits(weapon: ForgeWeaponId, mod: WeaponModId): boolean {
+  if (mod === 'scope') return weapon !== 'jet';
+  if (mod === 'mag') return weapon === 'mg' || weapon === 'launcher';
+  return true;
+}
+
+// Зброя з модулем — новий об'єкт (каталог не змінюється); `mod` — для вікна спорядження й сейва. Без модуля — каталог.
+export function weaponWith(id: WeaponId, mod?: WeaponModId): Weapon {
+  const base = WEAPONS[id];
+  if (mod === undefined || id === 'rifle' || !moduleFits(id, mod)) return base;
+  const w: Weapon = { ...base, mod };
+  if (mod === 'scope') w.accBonus = SCOPE_ACCURACY;
+  if (mod === 'mag') {
+    if (base.launcher) w.launcher = { ...base.launcher, ammo: base.launcher.ammo + 1 };
+    else w.modes = sameModes({ ...base.modes.auto, shots: base.modes.auto.shots + 1 });
+  }
+  if (mod === 'barrel') {
+    w.range = base.range + (base.jet ? 1 : BARREL_RANGE);
+    if (base.launcher) w.launcher = { ...base.launcher, range: base.launcher.range + BARREL_RANGE };
+  }
+  return w;
 }

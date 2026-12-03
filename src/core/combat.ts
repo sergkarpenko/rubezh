@@ -26,6 +26,7 @@
 
 import type { EnemyKind } from './enemies';
 import type { BroodId } from './broods';
+import type { WeaponModId } from './weapons';
 
 export type RNG = () => number; // [0, 1)
 
@@ -49,6 +50,12 @@ export interface Weapon {
   // п17.2 (ADR-0149 п. 10): доступні режими; без поля — усі три. Профілі недоступних
   // режимів дорівнюють дозволеному (дозор бере `modes.snap`).
   only?: ShotMode[];
+  // п29.8 (ADR-0242): «Грім» — постріл по площі (хрест гранати) на дальність `range`, `ammo` снарядів на бій; «Гейзер» —
+  // струмінь пари на `range` клітинок по лінії, шкода `damage`. Модуль зброї (`mod`): приціл — `accBonus` до точності.
+  launcher?: { range: number; ammo: number; apCost: number };
+  jet?: { apCost: number };
+  accBonus?: number;
+  mod?: WeaponModId;
 }
 
 export interface Unit {
@@ -103,6 +110,8 @@ export interface Unit {
   node?: boolean;
   // п29.5 (ADR-0239): бос перейшов у другу стадію (HP ≤ половини; подія `boss_stage` — один раз за бій)
   raged?: boolean;
+  // п29.8 (ADR-0242): снарядів «Грому» випущено в цьому бою (поза сейвом, як решта бою); без поля — жодного
+  shells?: number;
 }
 
 // П11.4 (ADR-0058): витратники юніта в цьому бою. «По одній на місцію»:
@@ -141,7 +150,17 @@ export type GameEvent =
   // П11.4 (ADR-0058): події нових бойових дій з витратниками
   | { type: 'heal'; unitId: string; targetId: string; healed: number }
   // п26.4 (ADR-0216): barrel — вибух бочки «Промзони» (unitId — хто його спричинив: стрілець чи кидач гранати)
-  | { type: 'grenade'; unitId: string; center: Vec2; hits: { unitId: string; damage: number }[]; barrel?: true; bomb?: true }
+  | {
+      type: 'grenade';
+      unitId: string;
+      center: Vec2;
+      hits: { unitId: string; damage: number }[];
+      barrel?: true;
+      bomb?: true;
+      shell?: true; // п29.8 (ADR-0242): снаряд «Грому»
+    }
+  // п29.8 (ADR-0242): струмінь «Гейзера» — клітинки від бійця (без його клітинки) і шкода всім на них
+  | { type: 'jet'; unitId: string; cells: Vec2[]; hits: { unitId: string; damage: number }[] }
   // п29.2 (ADR-0236 п. 3): bomb — вибух підривника (unitId — сам підривник; подія після його смерті)
   // П15.2 (ADR-0075): солдат евакуйований з зони висадки (одна подія на солдата)
   | { type: 'evac_unit'; unitId: string }
@@ -472,8 +491,9 @@ export function inView(state: GameState, u: Unit, c: Vec2): boolean {
   return inViewRange(state, u.pos, viewRange(state, u), c);
 }
 // п26.4: бонус точності стрільця на балконі (0 — поза балконом; вираз шансу тоді як до п26.4).
+// п29.8 (ADR-0242): і «Приціл» на зброї (`Weapon.accBonus`); без модуля й балкона — 0, як до п29.8.
 export function shotBonus(state: GameState, u: Unit): number {
-  return state.map.balconies?.has(key(u.pos)) ? BALCONY_ACCURACY : 0;
+  return (state.map.balconies?.has(key(u.pos)) ? BALCONY_ACCURACY : 0) + (u.weapon.accBonus ?? 0);
 }
 
 // п17.4 (ADR-0151, рішення власника «Б. За стороною»): хто з живих юнітів закриває огляд
@@ -786,6 +806,11 @@ function nearestFreeEdge(state: GameState, c: Vec2): Vec2 | null {
   return best;
 }
 
+// п29.8 (ADR-0242): чи стає юніт із цією зброєю в дозор — зброя має хоч один режим пострілу (не «Гейзер»).
+export function canWatch(w: Weapon): boolean {
+  return w.only === undefined || w.only.length > 0;
+}
+
 // Заступа: резервація AP за один хід до початку ходу ворога.
 export function setOverwatch(state: GameState, unitId: string): void {
   const u = getUnit(state, unitId);
@@ -794,6 +819,7 @@ export function setOverwatch(state: GameState, unitId: string): void {
   if (u.objective) throw new Error('Генератор не стає в дозор'); // п29.4 (ADR-0238)
   if (u.kind === 'bomber') throw new Error('Підривник не стає в дозор'); // п29.2 (ADR-0236 п. 3)
   if (u.kind === 'caster') throw new Error('Заклинач не стає в дозор'); // п29.3 (ADR-0237 п. 2)
+  if (!canWatch(u.weapon)) throw new Error('«' + u.weapon.name + '» не стріляє з дозору'); // п29.8: «Гейзер»
   if (u.overwatch) return;
   if (u.ap < OVERWATCH_AP_COST) throw new Error('Недостатньо очок дій для дозору');
   u.ap -= OVERWATCH_AP_COST;
@@ -1225,22 +1251,105 @@ export function throwGrenade(state: GameState, throwerId: string, center: Vec2):
   if (!isInside(state.map, center)) throw new Error('Епіцентр за межами мапи');
   if (distance(u.pos, center) > GRENADE_RANGE) throw new Error('Епіцентр поза дальністю кидка');
   if (!hasTerrainLine(state, u.pos, center)) throw new Error('Немає лінії кидка');
-  const { damage, affected } = blast(state, u, center, false);
+  const { damage, affected } = blast(state, u, center);
   u.ap -= GRENADE_AP_COST;
   items.grenade = false; // витратник списується (по одній на місію, ADR-0058)
   explodeChain(state, u, grenadeZone(center)); // п26.4: бочки в зоні вибухають після гранати
   return { damage, affected: affected.map((t) => t.id) };
 }
 
+// --- п29.8 (ADR-0242; ADR-0235 п. 19, EARS 11): «Грім» і «Гейзер» ---
+
+// Снарядів «Грому» лишилось у юніта в цьому бою (0 — зброя без снарядів).
+export function shellsLeft(u: Unit): number {
+  return u.weapon.launcher ? Math.max(0, u.weapon.launcher.ammo - (u.shells ?? 0)) : 0;
+}
+
+// Постріл «Грому» по площі: AP зброї, епіцентр у дальності снаряда (Чебишов), лінія — лише рельєф (як кидок гранати),
+// епіцентр бачить сторона стрільця (дальність снаряда може бути більша за огляд). Зона й шкода — гранати: хрест,
+// один кидок RNG на вибух, б'є й своїх; бочки в зоні — ланцюгом. Порушення — throw, стан не змінюється.
+export function launchShell(state: GameState, unitId: string, center: Vec2): GrenadeResult {
+  const u = getUnit(state, unitId);
+  requireActive(state, u);
+  const l = u.weapon.launcher;
+  if (!l) throw new Error('Зброя «' + u.weapon.name + '» не стріляє снарядами');
+  if (shellsLeft(u) <= 0) throw new Error('Снаряди «' + u.weapon.name + '» скінчились');
+  if (u.ap < l.apCost) throw new Error('Недостатньо очок дій для пострілу снарядом');
+  if (!isInside(state.map, center)) throw new Error('Епіцентр за межами мапи');
+  if (distance(u.pos, center) > l.range) throw new Error('Епіцентр поза дальністю снаряда');
+  if (!hasTerrainLine(state, u.pos, center)) throw new Error('Немає лінії пострілу');
+  if (!sideSees(state, u.side, center)) throw new Error('Епіцентра не видно');
+  u.ap -= l.apCost;
+  u.shells = (u.shells ?? 0) + 1;
+  const { damage, affected } = blast(state, u, center, 'shell');
+  explodeChain(state, u, grenadeZone(center));
+  return { damage, affected: affected.map((t) => t.id) };
+}
+
+// Клітинки струменя «Гейзера» від клітинки from у напрямку dir (один із восьми): до `range` клітинок, без клітинки
+// бійця; стіна чи край мапи зупиняє (низькі перешкоди й юніти — ні). Неправильний напрямок — порожньо.
+export function jetCells(state: GameState, from: Vec2, dir: Vec2, range: number): Vec2[] {
+  if (Math.abs(dir.x) > 1 || Math.abs(dir.y) > 1 || (dir.x === 0 && dir.y === 0)) return [];
+  const out: Vec2[] = [];
+  for (let i = 1; i <= range; i++) {
+    const c = { x: from.x + dir.x * i, y: from.y + dir.y * i };
+    if (!isInside(state.map, c) || isBlocked(state.map, c)) break;
+    out.push(c);
+  }
+  return out;
+}
+
+// Струмінь «Гейзера»: AP зброї, шкода зброї — один кидок RNG на всіх, хто на клітинках струменя (і своїм); броня
+// цілі — мінус, як від пострілу (не менше 1); далі «Щит», щит Вартового, «Оберіг» — як у вибуху. Убивства — лише
+// по іншій стороні. Бочок не підпалює. Подія jet — після смертей. Порушення — throw, стан не змінюється.
+export function steamJet(state: GameState, unitId: string, dir: Vec2): { damage: number; affected: string[] } {
+  const u = getUnit(state, unitId);
+  requireActive(state, u);
+  const j = u.weapon.jet;
+  if (!j) throw new Error('Зброя «' + u.weapon.name + '» не має струменя');
+  if (u.ap < j.apCost) throw new Error('Недостатньо очок дій для струменя');
+  const cells = jetCells(state, u.pos, dir, u.weapon.range);
+  if (cells.length === 0) throw new Error('Струменю нікуди йти');
+  u.ap -= j.apCost;
+  const affected = state.units.filter((t) => t.alive && inCells(t.pos, cells));
+  const [dmin, dmax] = u.weapon.damage;
+  const damage = dmin + Math.floor(state.rng() * (dmax - dmin + 1));
+  const shielded = new Set(affected.filter((t) => useShield(state, t)).map((t) => t.id));
+  const takes = new Map(
+    affected.map((t) => {
+      const raw = shielded.has(t.id) ? 0 : t.armor !== undefined && t.armor > 0 ? Math.max(1, damage - t.armor) : damage;
+      return [t.id, wardAbsorb(state, t, bossShieldAbsorb(state, t, raw))];
+    })
+  );
+  const hits: { unitId: string; damage: number }[] = [];
+  for (const t of affected) {
+    const taken = takes.get(t.id) as number;
+    t.hp -= taken;
+    if (t.hp <= 0) {
+      t.hp = 0;
+      t.alive = false;
+      if (t.side !== u.side) u.kills += 1;
+      state.log.push({ type: 'death', unitId: t.id, killerId: u.id });
+    }
+    hits.push({ unitId: t.id, damage: taken });
+  }
+  state.log.push({ type: 'jet', unitId: u.id, cells: cells.map((c) => ({ ...c })), hits });
+  bossStages(state);
+  bomberBlasts(state);
+  return { damage, affected: affected.map((t) => t.id) };
+}
+
 // Вибух у хресті навколо center (граната чи бочка): один кидок RNG на вибух — споживання rng не
 // залежить від зони (детермінізм); подія grenade (barrel — вибух бочки) — після смертей, як досі.
-function blast(state: GameState, u: Unit, center: Vec2, barrel: boolean, bomb = false): { damage: number; affected: Unit[] } {
+// tag — чий вибух: бочка, підривник чи снаряд «Грому» (п29.8); без нього — граната.
+type BlastTag = 'barrel' | 'bomb' | 'shell';
+function blast(state: GameState, u: Unit, center: Vec2, tag?: BlastTag): { damage: number; affected: Unit[] } {
   const zone = grenadeZone(center);
   const affected = state.units.filter((t) => t.alive && inCells(t.pos, zone));
   const dmin = GRENADE_DAMAGE[0];
   const dmax = GRENADE_DAMAGE[1];
   // п29.2 (ADR-0236 п. 8; аудит PR #611): вибух підривника — і з «Попелом» виводку (dmgBonus), як кожне влучання юніта
-  const damage = dmin + Math.floor(state.rng() * (dmax - dmin + 1)) + (bomb ? (u.dmgBonus ?? 0) : 0);
+  const damage = dmin + Math.floor(state.rng() * (dmax - dmin + 1)) + (tag === 'bomb' ? (u.dmgBonus ?? 0) : 0);
   const hits: { unitId: string; damage: number }[] = [];
   // п22.5: «Щит» поглинає й гранату (свою теж); події щитів — до смертей (серія смертей рендера не рветься, аудит PR #551)
   const shielded = new Set(affected.filter((t) => useShield(state, t)).map((t) => t.id));
@@ -1259,11 +1368,9 @@ function blast(state: GameState, u: Unit, center: Vec2, barrel: boolean, bomb = 
     hits.push({ unitId: t.id, damage: taken });
   }
   state.log.push(
-    barrel
-      ? { type: 'grenade', unitId: u.id, center: { ...center }, hits, barrel: true }
-      : bomb
-        ? { type: 'grenade', unitId: u.id, center: { ...center }, hits, bomb: true }
-        : { type: 'grenade', unitId: u.id, center: { ...center }, hits }
+    tag === undefined
+      ? { type: 'grenade', unitId: u.id, center: { ...center }, hits }
+      : { type: 'grenade', unitId: u.id, center: { ...center }, hits, [tag]: true as const }
   );
   bossStages(state); // п29.5: друга стадія — після події шкоди
   bomberBlasts(state); // п29.2: підривник, убитий вибухом, вибухає слідом (ланцюг)
@@ -1294,7 +1401,7 @@ function bomberBlasts(state: GameState): void {
   for (const b of state.units) {
     if (b.alive || b.kind !== 'bomber' || b.blasted) continue;
     b.blasted = true;
-    blast(state, b, b.pos, false, true);
+    blast(state, b, b.pos, 'bomb');
     explodeChain(state, b, grenadeZone(b.pos));
   }
 }
@@ -1314,7 +1421,7 @@ function explodeChain(state: GameState, by: Unit, cells: Vec2[]): void {
     if (!isBarrel(state.map, c)) continue;
     const drop = (set: ReadonlySet<string> | undefined): Set<string> => new Set([...(set ?? [])].filter((x) => x !== key(c)));
     state.map = { ...state.map, barrels: drop(state.map.barrels), low: drop(state.map.low) };
-    blast(state, by, c, true);
+    blast(state, by, c, 'barrel');
     for (const n of grenadeZone(c)) if (isBarrel(state.map, n)) queue.push(n);
   }
 }
