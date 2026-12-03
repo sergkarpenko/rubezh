@@ -58,7 +58,7 @@ describe('п23.4: розіграш доби (ADR-0192 п. 12, EARS 4)', () => {
     }
     expect(hits / 2000).toBeGreaterThan(0.45);
     expect(hits / 2000).toBeLessThan(0.55);
-    expect(seen.size).toBe(REGION_IDS.length * INCIDENT_TYPES.length); // п29.4: чотири типи
+    expect(seen.size).toBe(REGION_IDS.length * (INCIDENT_TYPES.length - 1)); // п29.4: чотири типи; п29.5 — без «Гнізда»
     regions.west = { trust: 0, out: true };
     regions.east = { trust: 0, out: true };
     for (let d = 2; d < 400; d++) {

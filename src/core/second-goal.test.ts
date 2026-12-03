@@ -161,14 +161,16 @@ describe('п27.4: «Серце Розриву»', () => {
     tick(p);
     p.campaign.threat = 11; // п29.2: нижче порога рою — склад без зграї (зграя в «Серці» — enemies-p29.test.ts)
     const m = createHeartMission(p, { squad: squad3() });
-    expect(m.briefing).toMatchObject({ op: 'серце', probeId: 'серце', aliens: HEART_ENEMIES });
+    expect(m.briefing).toMatchObject({ op: 'серце', probeId: 'серце', aliens: HEART_ENEMIES + 1 }); // п29.5: + Вартовий
     expect(m.state.enemyZone).toEqual(GATE_SPAWN);
     const cells = new Set([...GATE_SPAWN, ...GATE_EXTRA_CELLS].map((c) => c.x + ',' + c.y));
     expect(cells.size).toBe(8);
-    for (const u of m.state.units.filter((x) => x.side === 'alien')) expect(cells.has(u.pos.x + ',' + u.pos.y)).toBe(true);
+    // п29.5 (ADR-0239): склад — без Вартового й вузлів (вони — у bosses-p29-5.test.ts)
+    const crew = (st: typeof m.state) => st.units.filter((x) => x.side === 'alien' && x.kind !== 'warden' && !x.node);
+    for (const u of crew(m.state)) expect(cells.has(u.pos.x + ',' + u.pos.y)).toBe(true);
     const five = [...squad3(), makeSoldier('s4', 'Ліна'), makeSoldier('s5', 'Ігор')];
     const big = createHeartMission(p, { squad: five });
-    const aliens = big.state.units.filter((x) => x.side === 'alien');
+    const aliens = crew(big.state);
     expect(aliens).toHaveLength(HEART_ENEMIES + 1);
     expect(new Set(aliens.map((u) => u.pos.x + ',' + u.pos.y))).toEqual(cells);
   });

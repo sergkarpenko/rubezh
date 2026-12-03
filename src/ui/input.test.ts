@@ -9,6 +9,7 @@ import { EYE_BEAM, GOLEM_CANNON, HOUND_CLAWS } from '../core/enemies';
 import { advanceTime, missionTargets } from '../core/geo';
 import { STIM_AP_BONUS, distance, hasLineOfSight, hasTerrainLine, type Unit } from '../core/combat';
 import { findPath } from '../core/map';
+import { missionOutcome } from '../core/mission';
 import { SHOTGUN } from '../core/weapons';
 import { makeMoveAnim, type Anim } from '../core/render-core';
 import { createParty, type Party } from '../core/save';
@@ -1125,6 +1126,21 @@ describe('Т.71: евакуація (плитка і клавіша V)', () => {
     clickAt(f, gen.pos.x, gen.pos.y);
     expect(f.binfo()).toBe('Генератор не лікується.');
     expect(gen.hp).toBe(10);
+  });
+
+  it('п29.5 (ADR-0239): «Гніздо» з панелі — матка в лігві, рух матки — відмова; убита матка — перемога інциденту', () => {
+    const f = makeFixture();
+    f.party.campaign.incidents.list = [
+      { id: 'incident1', type: 'гніздо', region: 'north', pos: { x: 7, y: 3 }, spawnedAt: 0, expiresAt: 720 },
+    ];
+    f.battle.launchIncident('incident1');
+    const st = f.ui.mission!.state;
+    expect(f.ui.mission!.briefing.incident).toBe('гніздо');
+    const q = st.units.find((u) => u.kind === 'queen')!;
+    expect([q.name, q.pos]).toEqual(['Матка гнізда', { x: 17, y: 17 }]);
+    expect(st.nest?.id).toBe(q.id);
+    q.alive = false;
+    expect(missionOutcome(st)).toBe('перемога');
   });
 
   it('аудит PR #613: техномант «Ескорту» — «Евакуація» вимкнена своєю причиною', () => {

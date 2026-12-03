@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { WEAPONS, WEAPON_IDS } from './core/weapons';
-import { ENEMY_ORDER, makeEnemy } from './core/enemies';
+import { BOSS_KINDS, ENEMY_ORDER, makeEnemy } from './core/enemies';
 import {
   createGame,
   hiddenFrom,
@@ -93,7 +93,9 @@ function build(a: Arena): GameState {
     const weapon = WEAPONS[spot < 11 ? 'rifle' : WEAPON_IDS[spot % WEAPON_IDS.length]];
     if (side === 'player') return makeUnit({ id: side[0] + i, side, pos: at(c), hp: 10 - (i % 3), weapon });
     // п17.2 (ADR-0149): вороги всіх типів (п29.2 — і трутні з підривниками) — тип з номера клітинки (spot < 7 — демон: приклади Т.18 лишаються з демоном)
-    const e = makeEnemy(ENEMY_ORDER[Math.floor(spot / 7) % ENEMY_ORDER.length], side[0] + i, 0, at(c));
+    // п29.5 (аудит PR #614): і боси (матка, Вартовий) — після восьми типів
+    const kinds = [...ENEMY_ORDER, ...BOSS_KINDS];
+    const e = makeEnemy(kinds[Math.floor(spot / 7) % kinds.length], side[0] + i, 0, at(c));
     e.hp = e.maxHp - (i % 3);
     return e;
   });
@@ -234,6 +236,9 @@ function broken(s: GameState, ids: string): string[] {
         bad.push(u.id + ': подій ' + k + ' ' + n + ', предмет ' + s.items?.[u.id]?.[k]);
     }
   }
+  // п29.5 (аудит PR #614): друга стадія боса — не більше одного разу на юніт
+  const staged = s.log.flatMap((e) => (e.type === 'boss_stage' ? [e.unitId] : []));
+  if (new Set(staged).size !== staged.length) bad.push('друга стадія двічі: ' + staged.join(','));
   for (const [i, e] of s.log.entries()) {
     if (e.type === 'move') pos.set(e.unitId, e.to);
     if (e.type === 'charge') {
@@ -242,7 +247,16 @@ function broken(s: GameState, ids: string): string[] {
       continue;
     }
     // п29.3: «Оберіг» (ward_hit) і розкриття привида (unveil) — теж між зарядом і пострілом
-    if (e.type !== 'shot' && e.type !== 'death' && e.type !== 'shield' && e.type !== 'ward_hit' && e.type !== 'unveil') pierce = null;
+    if (
+      e.type !== 'shot' &&
+      e.type !== 'death' &&
+      e.type !== 'shield' &&
+      e.type !== 'ward_hit' &&
+      e.type !== 'unveil' &&
+      e.type !== 'boss_shield' && // п29.5: щит Вартового — перед подією шкоди,
+      e.type !== 'boss_stage' // друга стадія — між пострілами черги
+    )
+      pierce = null;
     if (e.type !== 'shot') continue;
     const sh = byId.get(e.shooterId)!;
     const tg = byId.get(e.targetId)!;
@@ -263,10 +277,11 @@ function broken(s: GameState, ids: string): string[] {
       s.log[j]?.type === 'charge' ||
       s.log[j]?.type === 'shield' ||
       s.log[j]?.type === 'ward_hit' ||
-      s.log[j]?.type === 'unveil'
+      s.log[j]?.type === 'unveil' ||
+      s.log[j]?.type === 'boss_shield'
     ) {
       const x = s.log[j];
-      if (x.type === 'shield' && x.unitId === tg.id) shielded = true;
+      if ((x.type === 'shield' || x.type === 'boss_shield') && x.unitId === tg.id) shielded = true; // п29.5: щит Вартового — шкода 0
       if (x.type === 'ward_hit' && x.unitId === tg.id) warded += x.absorbed;
       j--;
     }
@@ -305,7 +320,7 @@ function act(s: GameState, a: Act, check: boolean): void {
     return;
   }
   if (a.t === 'go') {
-    if (!u.alive || u.side !== s.activeSide) return;
+    if (!u.alive || u.side !== s.activeSide || u.kind === 'queen') return; // п29.5: матка нерухома
     const goal = { x: (a.x + s.map.width) % s.map.width, y: (a.y + s.map.height) % s.map.height };
     const path = findPath(s, u.pos, goal);
     if (check) expect(path?.length ?? null, 'A* проти пошуку в ширину').toBe(bfs(s, u.pos, goal));

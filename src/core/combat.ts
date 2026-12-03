@@ -98,6 +98,11 @@ export interface Unit {
   // п29.3 (ADR-0237 п. 5): «Оберіг» заклинача на юніті — скільки шкоди ще поглине і хто його поставив
   ward?: number;
   wardBy?: string;
+  // п29.5 (ADR-0239): вузол щита «Серця» — нерухомий юніт ворогів без зброї й огляду (як якір: `anchor`); поки живий
+  // хоч один, Вартовий на другій стадії шкоди не бере; для перемоги вузли знищувати не треба (missionOutcome).
+  node?: boolean;
+  // п29.5 (ADR-0239): бос перейшов у другу стадію (HP ≤ половини; подія `boss_stage` — один раз за бій)
+  raged?: boolean;
 }
 
 // П11.4 (ADR-0058): витратники юніта в цьому бою. «По одній на місцію»:
@@ -161,7 +166,26 @@ export type GameEvent =
   | { type: 'unveil'; unitId: string }
   | { type: 'ward'; unitId: string; targetId: string; amount: number }
   | { type: 'ward_hit'; unitId: string; absorbed: number; left: number }
-  | { type: 'mend'; unitId: string; targetId: string; healed: number };
+  | { type: 'mend'; unitId: string; targetId: string; healed: number }
+  // п29.5 (ADR-0239): матка покликала зграю (у кінці ходу ворогів); бос перейшов у другу стадію (після події шкоди);
+  // щит Вартового поглинув шкоду влучання (перед подією шкоди)
+  | { type: 'nest_call'; unitId: string; spawned: string[] }
+  | { type: 'boss_stage'; unitId: string }
+  | { type: 'boss_shield'; unitId: string; absorbed: number };
+
+// п29.5 (ADR-0239, рішення власника «Матка в лігві»): матка гнізда кличе зграю — на кожному `every`-му завершеному
+// ході ворогів, на другій стадії — щоходу; живих трутнів на полі не більше `cap` (кличе до `size`, скільки влізе).
+// Клітинки (`pick`) і юніти (`make`) готує mission.ts — без кидків бойового RNG.
+export interface NestRule {
+  id: string; // id матки
+  every: number;
+  size: number;
+  cap: number;
+  turns: number; // завершених ходів ворогів
+  called: number; // покликано трутнів
+  pick: (state: GameState, count: number) => Vec2[];
+  make: (k: number, pos: Vec2) => Unit;
+}
 
 // п23.5 (ADR-0196): правило якоря в бою — кожні `every` ходів ворогів, поки якір живий, поруч
 // з'являється юніт від `make` (не більше `max` за бій); клітинка — `rng` серед вільних сусідніх.
@@ -245,6 +269,8 @@ export interface GameState {
   waves?: ReinforceRule[];
   // п29.4 (ADR-0238): «Ескорт» — техномант (`id`, цивільний без зброї) має дійти до клітинки `zone` живим.
   escort?: { id: string; zone: Vec2[] };
+  // п29.5 (ADR-0239): «Гніздо» — перемога, коли матку вбито; правило виклику зграї — `NestRule`
+  nest?: NestRule;
   // п26.6 (ADR-0218; ADR-0213 п. 21): фланг ворога (ai.ts flankStep) — лише на клітинку з власним укриттям
   // від бійців (пресети «легкий» і «норма», flankCoverFor у mission.ts); без поля — фланг як на п26.2.
   flankCover?: boolean;
@@ -661,6 +687,7 @@ export function endTurn(state: GameState): void {
   if (next === 'player' && state.anchor) anchorCall(state, state.anchor); // п23.5: кінець ходу ворогів
   if (state.reinforce) reinforceStep(state, state.reinforce, next); // п26.4: ⚑ у кінці ходу ворогів, поява — на початку
   for (const w of state.waves ?? []) reinforceStep(state, w, next); // п29.4: хвилі «Оборони» — той самий крок
+  if (next === 'player' && state.nest) nestCall(state, state.nest); // п29.5: кінець ходу ворогів
   state.activeSide = next;
   // на початку свого ходу дозор скидається (AP зарезервовані минулого разу)
   for (const u of state.units)
@@ -697,6 +724,25 @@ function anchorCall(state: GameState, rule: AnchorRule): void {
   rule.called += 1;
   state.units.push(u);
   state.log.push({ type: 'anchor_call', anchorId: a.id, unitId: u.id, pos: { ...pos } });
+}
+
+// п29.5 (ADR-0239): виклик зграї маткою (кінець ходу ворогів). Матка мертва — нічого; клітинок менше — менше трутнів.
+function nestCall(state: GameState, rule: NestRule): void {
+  rule.turns += 1;
+  const q = state.units.find((u) => u.id === rule.id);
+  if (!q?.alive) return;
+  if (!q.raged && rule.turns % rule.every !== 0) return;
+  const live = state.units.filter((u) => u.alive && u.side === q.side && u.kind === 'swarm').length;
+  const count = Math.min(rule.size, rule.cap - live);
+  if (count <= 0) return;
+  const spawned: string[] = [];
+  for (const pos of rule.pick(state, count)) {
+    const u = rule.make(rule.called, pos);
+    rule.called += 1;
+    state.units.push(u);
+    spawned.push(u.id);
+  }
+  if (spawned.length > 0) state.log.push({ type: 'nest_call', unitId: q.id, spawned });
 }
 
 // п26.4 (ADR-0216): хвиля підкріплення. Кінець `warnAfter`-го ходу ворогів — клітинки розриву (⚑);
@@ -777,6 +823,7 @@ export function moveUnit(state: GameState, unitId: string, path: Vec2[], stopAtU
   if (u.turret) throw new Error('Турель нерухома');
   if (u.anchor) throw new Error('Якір нерухомий'); // п23.5 (ADR-0196)
   if (u.objective) throw new Error('Генератор нерухомий'); // п29.4 (ADR-0238)
+  if (u.kind === 'queen') throw new Error('Матка нерухома'); // п29.5 (ADR-0239)
   for (const step of path) {
     const blocker = stopAtUnit ? unitAt(state, step) : undefined;
     if (blocker !== undefined) return blocker;
@@ -815,6 +862,7 @@ function fireOnce(
     damage = Math.floor((dmin + Math.floor(state.rng() * (dmax - dmin + 1))) * mult) + (shooter.dmgBonus ?? 0); // п22.6: «Попіл»
     if (!pierce && target.armor !== undefined && target.armor > 0) damage = Math.max(1, damage - target.armor);
     if (useShield(state, target)) damage = 0; // п22.5: кидки RNG ті самі — щит лише обнуляє шкоду
+    damage = bossShieldAbsorb(state, target, damage); // п29.5: щит Вартового — до «Оберегу» (аудит PR #614: заряди не марнуються)
     damage = wardAbsorb(state, target, damage); // п29.3: «Оберіг» — після броні й «Щита»
     target.hp -= damage;
     if (target.hp <= 0) {
@@ -825,6 +873,7 @@ function fireOnce(
     }
   }
   state.log.push({ type: 'shot', shooterId: shooter.id, targetId: target.id, mode, hit, damage });
+  bossStages(state); // п29.5: друга стадія — після події шкоди
   bomberBlasts(state); // п29.2: загиблий підривник вибухає після події пострілу
   return { hit, damage };
 }
@@ -917,7 +966,63 @@ export function resolveAttack(state: GameState, shooterId: string, targetId: str
       break;
     } // мертва ціль не отримує зайвих куль серії
   }
+  if (s.kind === 'warden') beamThrough(state, s, t, mode); // п29.5: промінь — і по інших бійцях на лінії
   return result;
+}
+
+// --- п29.5 (ADR-0239; ADR-0235 п. 18, EARS 10): боси ---
+
+// Клітинки променя від стрільця через ціль до дальності зброї (Брезенгем до точки за ціллю), без клітинки стрільця;
+// закінчується перед стіною (клітинка, що закриває лінію огляду) чи краєм мапи.
+export function beamCells(state: GameState, from: Vec2, to: Vec2, range: number): Vec2[] {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const len = Math.max(Math.abs(dx), Math.abs(dy));
+  if (len === 0) return [];
+  const k = Math.ceil(range / len);
+  const far = { x: from.x + dx * k, y: from.y + dy * k };
+  const out: Vec2[] = [];
+  for (const c of bresenham(from, far).slice(1)) {
+    if (distance(from, c) > range || !isInside(state.map, c) || isBlocked(state.map, c)) break;
+    out.push(c);
+  }
+  return out;
+}
+
+// Промінь Вартового: кожен інший живий юніт чужої сторони на лінії (порядок — від Вартового) дістає свій постріл
+// тим самим режимом і своїм шансом (укриття, ухилення); кидки RNG — лише в бою з Вартовим.
+function beamThrough(state: GameState, s: Unit, t: Unit, mode: ShotMode): void {
+  for (const c of beamCells(state, s.pos, t.pos, s.weapon.range)) {
+    const u = unitAt(state, c);
+    if (!u || u === t || u.side === s.side) continue;
+    const chance = calculateHitChance(s, mode, shotCover(state, s, u), u.evade, shotBonus(state, s));
+    fireOnce(state, s, u, mode, chance);
+  }
+}
+
+// Стадія боса за HP: друга — HP ≤ половини (ADR-0235 п. 18). Перехід фіксує `bossStages` позначкою `raged` — стадія
+// не скидається, навіть коли заклинач підлікує боса вище половини (аудит PR #614: матка і Вартовий — одне правило).
+export function bossStage(u: Pick<Unit, 'hp' | 'maxHp' | 'raged'>): 1 | 2 {
+  return u.raged === true || u.hp * 2 <= u.maxHp ? 2 : 1;
+}
+
+// Щит Вартового: на другій стадії, поки живий хоч один вузол щита, шкода влучання — 0 (подія — перед подією шкоди).
+export function wardenShielded(state: GameState, u: Unit): boolean {
+  return u.kind === 'warden' && u.alive && u.raged === true && state.units.some((n) => n.node && n.alive);
+}
+function bossShieldAbsorb(state: GameState, t: Unit, damage: number): number {
+  if (damage <= 0 || !wardenShielded(state, t)) return damage;
+  state.log.push({ type: 'boss_shield', unitId: t.id, absorbed: damage });
+  return 0;
+}
+
+// Бос, чиє HP упало до половини чи нижче, переходить у другу стадію — один раз за бій (порядок юнітів).
+function bossStages(state: GameState): void {
+  for (const u of state.units) {
+    if (!u.alive || u.raged || (u.kind !== 'queen' && u.kind !== 'warden') || bossStage(u) !== 2) continue;
+    u.raged = true;
+    state.log.push({ type: 'boss_stage', unitId: u.id });
+  }
 }
 
 // --- П11.4 (ADR-0058): дії з витратниками ---
@@ -1140,7 +1245,8 @@ function blast(state: GameState, u: Unit, center: Vec2, barrel: boolean, bomb = 
   // п22.5: «Щит» поглинає й гранату (свою теж); події щитів — до смертей (серія смертей рендера не рветься, аудит PR #551)
   const shielded = new Set(affected.filter((t) => useShield(state, t)).map((t) => t.id));
   // п29.3: «Оберіг» — так само до смертей, після «Щита»
-  const takes = new Map(affected.map((t) => [t.id, wardAbsorb(state, t, shielded.has(t.id) ? 0 : damage)]));
+  // п29.5: щит Вартового — до «Оберегу»; щит тримають вузли, живі до цього вибуху (аудит PR #614: шкода — одночасна)
+  const takes = new Map(affected.map((t) => [t.id, wardAbsorb(state, t, bossShieldAbsorb(state, t, shielded.has(t.id) ? 0 : damage))]));
   for (const t of affected) {
     const taken = takes.get(t.id) as number;
     t.hp -= taken;
@@ -1159,6 +1265,7 @@ function blast(state: GameState, u: Unit, center: Vec2, barrel: boolean, bomb = 
         ? { type: 'grenade', unitId: u.id, center: { ...center }, hits, bomb: true }
         : { type: 'grenade', unitId: u.id, center: { ...center }, hits }
   );
+  bossStages(state); // п29.5: друга стадія — після події шкоди
   bomberBlasts(state); // п29.2: підривник, убитий вибухом, вибухає слідом (ланцюг)
   return { damage, affected };
 }

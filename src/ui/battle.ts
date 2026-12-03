@@ -58,6 +58,7 @@ import {
   hiddenIds,
   weaponHasMode,
   stimBlock,
+  wardenShielded,
   RIFLE,
   type GameState,
   type ShotMode,
@@ -220,6 +221,7 @@ export const INCIDENT_WIN: Record<IncidentType, string> = {
   якір: 'ЯКІР ЗНИЩЕНО ✓',
   оборона: 'ГЕНЕРАТОР ВТРИМАНО ✓',
   ескорт: 'ТЕХНОМАНТА ВИВЕДЕНО ✓',
+  гніздо: 'ГНІЗДО ЗНИЩЕНО ✓', // п29.5 (ADR-0239; рішення власника «Матка і Вартовий»)
 };
 export function incidentBanner(type: IncidentType, outcome: BattleOutcome): string {
   if (outcome === 'перемога') return INCIDENT_WIN[type];
@@ -855,6 +857,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         overwatch: u.overwatch,
         ...intentOf(u), // п26.5 (ADR-0217): око / стрілка над видимим ворогом
         ward: u.ward, // п29.3 (ADR-0237 п. 5): «Оберіг» заклинача
+        ...(u.kind === 'queen' || u.kind === 'warden' ? { boss: true } : {}), // п29.5 (ADR-0239): рамка боса
+        ...(wardenShielded(st, u) ? { shielded: true } : {}), // п29.5: щит Вартового
         pose: u.id === firingId ? 'fire' : undefined, // П14.2 (ADR-0072)
         aim: u.id === firingId && activeAnim?.kind === 'tracer' ? shotAim(activeAnim.from, activeAnim.to) : undefined, // п21.6: кадр угору / вниз
         recoil: u.id === firingId ? recoil : 0, // Т.132: віддача пострілу

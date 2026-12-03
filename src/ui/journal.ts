@@ -343,6 +343,11 @@ export function battleEventText(
   }
   // п23.6 (ADR-0197; рішення власника «Так, ці тексти»): підкріплення якоря Розриву
   if (e.type === 'anchor_call') return { text: '✦ ' + name(e.anchorId) + ' покликав демона', cls: 'lose' };
+  // п29.5 (ADR-0239; рішення власника «Матка і Вартовий»): виклик зграї, друга стадія боса, щит Вартового
+  if (e.type === 'nest_call') return { text: '✦ ' + nm2(e.unitId) + ' кличе зграю: трутнів ' + e.spawned.length, cls: 'lose' };
+  if (e.type === 'boss_stage') return unitSeen(e.unitId) ? { text: '✹ ' + name(e.unitId) + ' лютує!', cls: 'lose' } : null;
+  if (e.type === 'boss_shield')
+    return unitSeen(e.unitId) ? { text: '◈ ' + name(e.unitId) + ': щит поглинув ' + e.absorbed + ' — тримають вузли', cls: '' } : null;
   return null; // move / turn / overwatch — не для журналу бою
 }
 

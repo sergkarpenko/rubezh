@@ -197,14 +197,16 @@ export function soundOrder(events: readonly GameEvent[]): GameEvent[] {
   let i = 0;
   while (i < events.length) {
     const e = events[i];
-    if (e.type !== 'death' && e.type !== 'shield' && e.type !== 'ward_hit') {
+    if (e.type !== 'death' && e.type !== 'shield' && e.type !== 'ward_hit' && e.type !== 'boss_shield') {
       out.push(e);
       i++;
       continue;
     }
     let j = i;
     // п29.3 (аудит PR #612): «Оберіг» — у серії, як «Щит»: звук після пострілу
-    while (j < events.length && (events[j].type === 'death' || events[j].type === 'shield' || events[j].type === 'ward_hit')) j++;
+    // п29.5: щит Вартового — так само
+    const series = (t: GameEvent['type']): boolean => t === 'death' || t === 'shield' || t === 'ward_hit' || t === 'boss_shield';
+    while (j < events.length && series(events[j].type)) j++;
     const cause = events[j];
     if (cause !== undefined && (cause.type === 'shot' || cause.type === 'grenade' || cause.type === 'barrel_shot')) {
       out.push(cause, ...events.slice(i, j));
@@ -223,8 +225,9 @@ export function shotSound(mode: ShotMode, shooter?: SoundUnit): SoundName {
   if (shooter === undefined) return SHOT_SOUND[mode];
   if (shooter.side === 'alien') {
     if (shooter.kind === 'hound') return 'claws';
-    if (shooter.kind === 'golem') return 'golem';
-    if (shooter.kind === 'eye') return 'eye';
+    // п29.5 (аудит PR #614): боси до п29.6 звучать, як кадри, якими малюються (матка — голем, Вартовий — око)
+    if (shooter.kind === 'golem' || shooter.kind === 'queen') return 'golem';
+    if (shooter.kind === 'eye' || shooter.kind === 'warden') return 'eye';
     return 'demon';
   }
   if (shooter.turret === true) return 'turret';
@@ -250,9 +253,9 @@ export function battleSounds(e: GameEvent, look: UnitLookup = () => undefined): 
   if (e.type === 'dash') return ['dash'];
   if (e.type === 'precise_shot') return ['precise']; // далі — звичайна подія shot
   if (e.type === 'stim') return ['stim'];
-  if (e.type === 'shield' || e.type === 'ward' || e.type === 'ward_hit') return ['shield']; // п29.3: «Оберіг» — звук «Щита»
+  if (e.type === 'shield' || e.type === 'ward' || e.type === 'ward_hit' || e.type === 'boss_shield') return ['shield']; // п29.3, п29.5
   if (e.type === 'mend') return ['field-aid']; // п29.3: лікування заклинача
-  if (e.type === 'reinforce' || e.type === 'anchor_call') return ['rift'];
+  if (e.type === 'reinforce' || e.type === 'anchor_call' || e.type === 'nest_call') return ['rift']; // п29.5: виклик зграї
   return [];
 }
 

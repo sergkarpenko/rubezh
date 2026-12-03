@@ -423,6 +423,7 @@ function hasBasePlan(version: number): boolean {
 
 // п23.4: інциденти сейва v6 — до двох, id `incidentN` з N < nextId без повторів, тип і район з каталогу,
 // клітинка в межах свого району, вікно — рівно INCIDENT_WINDOW_MINUTES, доба розіграшу — 1..поточна.
+// п29.5: тип — з п'яти (INCIDENT_TYPES), nestDay — необов'язковий.
 function validIncidents(v: unknown, geo: GeoSave): boolean {
   if (v === null || typeof v !== 'object' || Array.isArray(v)) return false;
   const s = v as Partial<IncidentsState>;
@@ -430,6 +431,8 @@ function validIncidents(v: unknown, geo: GeoSave): boolean {
   const day = Math.floor(geo.minute / 1440) + 1;
   if (!Number.isInteger(s.day) || (s.day as number) < 1 || (s.day as number) > day) return false;
   if (!Array.isArray(s.list) || s.list.length > INCIDENT_MAX_ACTIVE) return false;
+  // п29.5 (ADR-0239): доба останнього «Гнізда» — необов'язкова, 2..доба розіграшу (сейв v8 без поля — «Гнізда» не було)
+  if (s.nestDay !== undefined && (!Number.isInteger(s.nestDay) || s.nestDay < 2 || s.nestDay > (s.day as number))) return false;
   const ids = new Set<string>();
   return s.list.every((i: Partial<Incident> | null) => {
     if (i === null || typeof i !== 'object') return false;
