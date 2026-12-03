@@ -359,7 +359,7 @@ function soldierStep(state: GameState, u: Unit, evac?: EvacPolicy, hold: HoldMod
   }
   if (enemies.length === 0) {
     // п29.11: поранений у своїй хмарі шашки лишається в ній (дозор, коли є з чого), а не йде шукати ворога
-    if (items && items.smoke === false && u.hp * 2 <= u.maxHp && inSmoke(state, u.pos)) return holdStep(state, u);
+    if (hunkered(state, u)) return holdStep(state, u);
     if (u.turret) return false; // п18.4 (ADR-0156): турель нерухома — чекає ворога
     // п25.6 (ADR-0212; рішення власника «Тримати позицію в дозорі»): у штурмі бази (зона загону `homeZone`)
     // боєць без видимого ворога не йде до шахти ліфта, а стає в дозор на місці — як із `hold`.
@@ -433,6 +433,7 @@ function soldierStep(state: GameState, u: Unit, evac?: EvacPolicy, hold: HoldMod
     return true;
   }
   if (u.turret) return false; // п18.4: турель не підходить до цілі
+  if (hunkered(state, u)) return holdStep(state, u); // п29.11 (аудит PR): і коли ворога бачить напарник — з хмари не виходить
   if (hold) return holdWithCover(state, u, enemies, hold);
   // п20.3 (ADR-0167 п. 5): авто-бій і бот загону — хід з укриттям, як у ШІ ворогів.
   const step = coverStep(state, u, target, enemies, pathToward(state, u, target), u.ap);
@@ -481,6 +482,11 @@ function grenadeTarget(state: GameState, u: Unit, enemies: Unit[]): Vec2 | null 
 function jamTargets(u: Unit, enemies: Unit[]): number {
   return enemies.filter((e) => e.kind !== undefined && JAM_KINDS.includes(e.kind) && !e.jammed && distance(u.pos, e.pos) <= JAM_RADIUS)
     .length;
+}
+
+// Поранений, що вже кинув свою шашку (`smoke === false`) і стоїть у хмарі, — з неї не виходить (стріляє, коли є постріл).
+function hunkered(state: GameState, u: Unit): boolean {
+  return state.items?.[u.id]?.smoke === false && u.hp * 2 <= u.maxHp && inSmoke(state, u.pos);
 }
 
 function inSmoke(state: GameState, pos: Vec2): boolean {
@@ -554,15 +560,18 @@ function jetStep(state: GameState, u: Unit, target: Unit, enemies: Unit[], hold:
     steamJet(state, u.id, dir);
     return true;
   }
-  if (dir && roleActionBlock(state, u.id, 'assault') === null) {
+  // аудит PR: глушник і шашка беруть AP раніше за струмінь — тоді «Ривок» і «Стимулятор» дали б AP не струменю
+  const items = state.items?.[u.id];
+  const before = (!!items?.jammer && jamTargets(u, enemies) > 0) || (!!items?.smoke && smokeWanted(state, u, enemies));
+  if (dir && !before && roleActionBlock(state, u.id, 'assault') === null) {
     useDash(state, u.id);
     return true;
   }
-  if (dir && stimBlock(state, u.id) === undefined) {
+  if (dir && !before && stimBlock(state, u.id) === undefined) {
     useStim(state, u.id);
     return true;
   }
-  if (u.turret) return false;
+  if (u.turret || hunkered(state, u)) return false;
   if (hold) return holdWithCover(state, u, enemies, hold);
   const step = coverStep(state, u, target, enemies, pathToward(state, u, target), u.ap);
   if (step) {

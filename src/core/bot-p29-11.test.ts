@@ -62,6 +62,25 @@ describe('п29.11: бот загону з тактичним споряджен�
     expect(w.overwatch).toBe(true);
   });
 
+  it('аудит PR: поранений у своїй хмарі не виходить з неї, і коли ворога бачить напарник', () => {
+    const w = op('w', at(5, 5), { hp: 4 });
+    const st = battle([w, op('mate', at(5, 12)), makeEnemy('demon', 'x', 0, at(13, 9))]);
+    st.items = { w: { medkit: false, grenade: false, smoke: true } };
+    botTurn(st);
+    expect(types(st, 'w')).toContain('smoke');
+    expect(types(st, 'w')).not.toContain('move');
+    expect(w.pos).toEqual(at(5, 5));
+  });
+
+  it('аудит PR: «Гейзер» без AP на струмінь не вживає «Стимулятор», коли першим спрацює глушник', () => {
+    const j = op('j', at(5, 5), { weapon: STEAM_GUN });
+    const st = battle([j, makeEnemy('golem', 'g', 0, at(7, 5))]);
+    j.ap = 2;
+    st.items = { j: { medkit: false, grenade: false, stim: true, jammer: true } };
+    botTurn(st);
+    expect(types(st, 'j')).not.toContain('stim');
+  });
+
   it('«Грім»: снаряд у хрест, де найбільше ворогів і жодного свого; свій у зоні — інша клітинка', () => {
     const g = op('g', at(2, 5), { weapon: LAUNCHER });
     const st = battle([

@@ -613,7 +613,7 @@ function soldierEquipKey(id: BotItemId): 'armor' | 'light' | 'optics' | 'medkit'
     case 'shield':
     case 'elixir':
     case 'smoke':
-      throw new Error('Витратники казана бот не варить до п22.8 (ADR-0187)'); // п22.5: недосяжно — дефіцит їх не бере
+      throw new Error('Витратники казана — варіння, не цех «Кузні»'); // недосяжно: казан бота — partyBotBrewStep і brewCovered
     case 'light-armor':
       return 'light'; // п29.11 (ADR-0245)
     case 'jammer':
