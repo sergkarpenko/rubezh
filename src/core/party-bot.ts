@@ -24,7 +24,7 @@
 // (критерій П11.8.2). Політика SCIENCE_POLICY — базова для probe-симуляцій
 // П11.8 (scripts/sim-p11.8.ts).
 
-import { FORGE_WEAPONS, type ForgeWeaponId, type WeaponModId } from './weapons';
+import { ALL_FORGE_WEAPONS, type ForgeWeaponId, type WeaponModId } from './weapons';
 import type { Unit } from './combat';
 import { SENSOR_RANGE, TICK_MINUTES, advanceTime, chebyshevWrap, geoDay, missionTargets, type GeoState, type Probe } from './geo';
 import { creditIncidentBonus, creditMissionBonus, economyTick, hirePrice } from './economy';
@@ -110,7 +110,7 @@ import {
   type RoomKind,
 } from './base';
 import { BASE_KINDS } from './enemies';
-import { rankOf } from './career';
+import { rankOf, type SoldierRole } from './career';
 import { botStoryStep, storyTick, type StoryBotRule } from './story';
 import {
   INTERCEPTOR_COST,
@@ -127,6 +127,7 @@ import {
   orderItem,
   removeLostEquipment,
   settleConsumables,
+  unequipItem,
   workshopTick,
   type BrewItemId,
   type ItemId,
@@ -138,7 +139,7 @@ export const MISSION_SQUAD_SIZE = 3; // повний загін (SQUAD_SPAWN.len
 
 // Політика бот-гравця партії: детерміновані рішення лише за станом (ADR-0003).
 // п20.4 (ADR-0168): предмети, які бот замовляє й видає, — без зброї «Кузні» (зброя бота — п20.6)
-export type BotItemId = Exclude<ItemId, ForgeWeaponId | WeaponModId>; // п29.8: модулі бот не замовляє (п29.11)
+export type BotItemId = Exclude<ItemId, ForgeWeaponId | WeaponModId>; // п29.8: модулі бот не замовляє (п29.11 — кандидат)
 
 export interface PartyBotPolicy {
   name: string;
@@ -200,7 +201,15 @@ export interface PartyBotPolicy {
   // п27.2 (ADR-0221; ADR-0220 п. 9): сюжетні картки — бот показує чергу після campaignTick і на картках з вибором
   // обирає за правилом (`botStoryOption`). Немає — картки лишаються в черзі без наслідків (партії байт-у-байт як до п27.2).
   story?: StoryBotRule;
+  // п29.11 (ADR-0245; ADR-0235 п. 23): зброя за роллю понад `weapons` — роль (`none` — ще без ролі) → зброя «Кузні»
+  // замість типової (снайпер «Голка», штурмовик «Шквал», решта «Град»); протокол — у `projects`. Немає — як до п29.11.
+  weaponRoles?: Partial<Record<BotRole, ForgeWeaponId>>;
+  // п29.11: ролі, яким броня — легка («Легка броня» у `workshopOrders`), решті — важка (`armor`). Немає — лише важка.
+  lightArmor?: readonly BotRole[];
 }
+
+// п29.11: роль бійця для правил бота — роль кар'єри або `none` (звання без ролі).
+export type BotRole = SoldierRole | 'none';
 
 // п25.6: замовлення плану бази — вид і рівень, до якого будувати (I — нове приміщення, II — і покращення).
 export interface BaseOrder {
@@ -256,8 +265,25 @@ export const CAMPAIGN_POLICY: PartyBotPolicy = {
   name: 'campaign',
   scientistsUpTo: CAMPAIGN_SCIENTISTS,
   // п22.8 (ADR-0190): «Тактична мережа I / II» — одразу після ключових (раніше — більше загиблих у ранніх місіях)
-  projects: ['armor', 'rift-anatomy', 'gate-bearing', 'gate-key', 'tac-net-1', 'tac-net-2', 'shotgun', 'mg', 'optics', 'sniper'],
-  workshopOrders: ['armor', 'breach-charge'],
+  // п29.11 (ADR-0245; рішення власника «Усе, крім «Гейзера»»): «Гель» і «Граната» (передумови), «Грім» і «Глушник» — перед
+  // зброєю «Кузні»; наприкінці списку бот до них не доходив до перемоги (probe п29.11)
+  projects: [
+    'armor',
+    'rift-anatomy',
+    'gate-bearing',
+    'gate-key',
+    'tac-net-1',
+    'tac-net-2',
+    'medkit',
+    'grenade',
+    'launcher',
+    'jammer',
+    'shotgun',
+    'mg',
+    'optics',
+    'sniper',
+  ],
+  workshopOrders: ['armor', 'light-armor', 'breach-charge', 'jammer'],
   equip: true,
   fireScientistsWhenDone: true,
   reserveTrophies: true,
@@ -279,9 +305,14 @@ export const CAMPAIGN_POLICY: PartyBotPolicy = {
     { kind: 'infirmary', level: 1 },
     { kind: 'barracks', level: 1 },
   ],
-  brew: ['elixir', 'stim', 'shield'],
+  brew: ['elixir', 'stim', 'shield', 'smoke'], // п29.11: і «Димова шашка»
   incidents: true, // п23.8 (ADR-0199)
   story: 'rule', // п27.2 (ADR-0221)
+  // п29.11 (ADR-0245): легка броня всім (важка −2 AP коштувала боту ≈ 5–12 п. п. перемог), «Грім» медикам і бійцям
+  // без ролі; «Гейзер» бот не бере (сам по собі — 81,7 → 65,0 % на «нормі»: без дозору й дальнього пострілу). Глушник — один
+  // на загін. Виміри — ADR-0245.
+  lightArmor: ['assault', 'sniper', 'medic', 'none'],
+  weaponRoles: { medic: 'launcher', none: 'launcher' },
 };
 
 export type PartyOutcome = 'триває' | 'перемога' | 'банкрутство' | 'поразка'; // п18.3: «поразка» — загроза 100
@@ -490,7 +521,19 @@ function forgeCost(party: Party, base: number): number {
 // складі + замовлених бракує, щоб екіпірувати всіх, кому предмета не вистача
 // (для гарматного модуля — один на винищувач). Порядок — за ростером
 // (ветерани перші, прецедент missionSquad), жодного RNG.
-function workshopDeficit(party: Party, id: BotItemId): number {
+function workshopDeficit(party: Party, policy: PartyBotPolicy, id: BotItemId): number {
+  // п29.11 (ADR-0245): броня — кому вона за політикою (легка чи важка), а не надіта жодна; глушник — один на загін
+  if (id === 'armor' || id === 'light-armor') {
+    const lackingArmor = readySoldiers(party.roster).filter((s) => {
+      const eq = party.workshop.equipped[s.id];
+      return botArmor(party, policy, s) === id && !(id === 'armor' ? eq?.armor : eq?.light);
+    }).length;
+    return Math.max(0, lackingArmor - party.workshop.store[id] - party.workshop.queue.filter((o) => o.id === id).length);
+  }
+  if (id === 'jammer') {
+    if (squadOf(party, policy).some((s) => party.workshop.equipped[s.id]?.jammer)) return 0;
+    return Math.max(0, 1 - party.workshop.store.jammer - party.workshop.queue.filter((o) => o.id === 'jammer').length);
+  }
   if (id === 'gun-module') {
     // п19.6 (аудит PR #525): на кожен перехоплювач без модуля, мінус склад і черга — інакше, поки
     // перехоплювач у польоті (модуль ставиться лише на базі), бот замовляв модулі без кінця
@@ -511,16 +554,37 @@ function holdMode(policy: PartyBotPolicy, hold: boolean): HoldMode {
 
 // п20.6 (ADR-0170; ADR-0165 п. 14): зброя бота за роллю оперативника — снайпер «Голка», штурмовик
 // «Шквал», решта (медик і ще без ролі) «Град»; протокол не завершено — null (лишається чинна зброя).
-export function botWeapon(party: Pick<Party, 'roster' | 'research'>, soldier: Unit): ForgeWeaponId | null {
-  const role = party.roster.careers[soldier.id]?.role ?? null;
+// п29.11 (ADR-0245): `weaponRoles` політики замінює типову зброю ролі; протокол заміни не завершено — типова.
+export function botWeapon(
+  party: Pick<Party, 'roster' | 'research'>,
+  soldier: Unit,
+  roles?: Partial<Record<BotRole, ForgeWeaponId>>
+): ForgeWeaponId | null {
+  const role = botRole(party, soldier);
+  const alt = roles?.[role];
+  if (alt !== undefined && itemUnlocked(party.research, alt)) return alt;
   const want: ForgeWeaponId = role === 'sniper' ? 'sniper' : role === 'assault' ? 'shotgun' : 'mg';
   return itemUnlocked(party.research, want) ? want : null;
 }
 
+export function botRole(party: Pick<Party, 'roster'>, soldier: Unit): BotRole {
+  return party.roster.careers[soldier.id]?.role ?? 'none';
+}
+
+// п29.11 (ADR-0245): броня бійця за політикою — легка для ролей `lightArmor`, інакше важка.
+export function botArmor(party: Pick<Party, 'roster'>, policy: PartyBotPolicy, soldier: Unit): 'armor' | 'light-armor' {
+  return policy.lightArmor?.includes(botRole(party, soldier)) ? 'light-armor' : 'armor';
+}
+
+// п29.11: глушник — один на загін (радіус 3 від бійця; витратник), першому бійцю загону без глушника.
+function squadOf(party: Party, policy: PartyBotPolicy): Unit[] {
+  return readySoldiers(party.roster).slice(0, botSquadSize(party, policy));
+}
+
 // п20.6: дефіцит зброї — боєготові, кому вона за роллю, а в руках інша, мінус склад і черга.
-function weaponDeficit(party: Party, id: ForgeWeaponId): number {
+function weaponDeficit(party: Party, policy: PartyBotPolicy, id: ForgeWeaponId): number {
   const lacking = readySoldiers(party.roster).filter(
-    (s) => botWeapon(party, s) === id && (party.workshop.equipped[s.id]?.weapon ?? 'rifle') !== id
+    (s) => botWeapon(party, s, policy.weaponRoles) === id && (party.workshop.equipped[s.id]?.weapon ?? 'rifle') !== id
   ).length;
   const supply = party.workshop.store[id] + party.workshop.queue.filter((o) => o.id === id).length;
   return Math.max(0, lacking - supply);
@@ -531,7 +595,7 @@ function weaponDeficit(party: Party, id: ForgeWeaponId): number {
 // Гарматний модуль на солдатові не носиться — недосяжно за конструкцією
 // (workshopDeficit відсікає його до виклику).
 // п20.4 (ADR-0168): зброя — свій слот (equipWeapon); бот зброю до п20.6 не замовляє — тип її не пускає
-function soldierEquipKey(id: BotItemId): 'armor' | 'optics' | 'medkit' | 'grenade' | 'charge' {
+function soldierEquipKey(id: BotItemId): 'armor' | 'light' | 'optics' | 'medkit' | 'grenade' | 'charge' | 'jammer' {
   switch (id) {
     case 'armor':
       return 'armor';
@@ -549,10 +613,11 @@ function soldierEquipKey(id: BotItemId): 'armor' | 'optics' | 'medkit' | 'grenad
     case 'shield':
     case 'elixir':
     case 'smoke':
-      throw new Error('Витратники казана бот не варить до п22.8 (ADR-0187)'); // п22.5: недосяжно — дефіцит їх не бере
+      throw new Error('Витратники казана — варіння, не цех «Кузні»'); // недосяжно: казан бота — partyBotBrewStep і brewCovered
     case 'light-armor':
+      return 'light'; // п29.11 (ADR-0245)
     case 'jammer':
-      throw new Error('Легку броню й глушник бот не замовляє до п29.11 (ADR-0243)'); // п29.9: недосяжно
+      return 'jammer';
   }
 }
 
@@ -610,7 +675,7 @@ export function partyBotScienceStep(party: Party, policy: PartyBotPolicy): void 
   if (policy.workshopOrders.length > 0 && party.workshop.queue.length === 0) {
     for (const id of policy.workshopOrders) {
       if (!itemUnlocked(party.research, id)) continue; // гейт завершеного проєкту
-      if (workshopDeficit(party, id) <= 0) continue;
+      if (workshopDeficit(party, policy, id) <= 0) continue;
       if (!trophiesAfford(party, policy, WORKSHOP_CATALOG[id].trophies)) continue; // п18.6: трофеї предмета (заряд)
       if (party.econ.money - forgeCost(party, WORKSHOP_CATALOG[id].cost) < reserve) continue;
       orderItem(party.econ, party.workshop, party.research, id, preset, party.base, party.campaign.regions);
@@ -619,8 +684,8 @@ export function partyBotScienceStep(party: Party, policy: PartyBotPolicy): void 
   }
   // 3.2) п20.6 (ADR-0170): зброя за роллю — коли черга порожня (предмети workshopOrders першими).
   if (policy.weapons && party.workshop.queue.length === 0) {
-    for (const id of FORGE_WEAPONS) {
-      if (!itemUnlocked(party.research, id) || weaponDeficit(party, id) <= 0) continue;
+    for (const id of ALL_FORGE_WEAPONS) {
+      if (!itemUnlocked(party.research, id) || weaponDeficit(party, policy, id) <= 0) continue;
       if (party.econ.money - forgeCost(party, WORKSHOP_CATALOG[id].cost) < reserve) continue;
       orderItem(party.econ, party.workshop, party.research, id, preset, party.base, party.campaign.regions);
       break;
@@ -635,7 +700,7 @@ export function partyBotScienceStep(party: Party, policy: PartyBotPolicy): void 
   // 3.7) п20.6 (ADR-0170): видача зброї за роллю — зі складу (без `equip` теж); попередня зброя «Кузні» повертається на склад.
   if (policy.weapons) {
     for (const soldier of readySoldiers(party.roster)) {
-      const want = botWeapon(party, soldier);
+      const want = botWeapon(party, soldier, policy.weaponRoles);
       if (want === null || (party.workshop.equipped[soldier.id]?.weapon ?? 'rifle') === want) continue;
       if (party.workshop.store[want] <= 0) continue;
       equipWeapon(party.workshop, soldier, want);
@@ -655,17 +720,34 @@ export function partyBotScienceStep(party: Party, policy: PartyBotPolicy): void 
   // 4) екіпірування: готові предмети зі складу — боєготовим у порядку ростера
   // (броня/оптика постійні, аптечка/граната — витратники на наступну місію).
   for (const soldier of readySoldiers(party.roster)) {
-    for (const id of ['armor', 'optics', 'medkit', 'grenade', 'breach-charge'] as const) {
+    equipArmor(party, policy, soldier);
+    for (const id of ['optics', 'medkit', 'grenade', 'breach-charge'] as const) {
       if (party.workshop.equipped[soldier.id]?.[soldierEquipKey(id)]) continue;
       if (party.workshop.store[id] <= 0) continue;
       equipItem(party.workshop, soldier, id);
     }
   }
+  // п29.11 (ADR-0245): глушник — першому бійцю загону, коли в загоні його ще немає
+  const squad = squadOf(party, policy);
+  if (party.workshop.store.jammer > 0 && !squad.some((s) => party.workshop.equipped[s.id]?.jammer) && squad.length > 0)
+    equipItem(party.workshop, squad[0], 'jammer');
   // 5) гарматний модуль: зі складу на перехоплювач, лише в ангарі (ADR-0058); п19.6 — за id.
   for (const f of party.intercept.fighters) {
     if (party.workshop.store['gun-module'] <= 0) break;
     if (f.status === 'на базі' && !f.gunModule) installGunModule(party.workshop, party.intercept, f.id);
   }
+}
+
+// п29.11 (ADR-0245): броня за політикою — надіти потрібну зі складу; інша броня на бійці (роль змінилась чи
+// політика легкої броні) знімається на склад лише тоді, коли потрібна вже є. Без `lightArmor` — як до п29.11.
+function equipArmor(party: Party, policy: PartyBotPolicy, soldier: Unit): void {
+  const want = botArmor(party, policy, soldier);
+  const eq = party.workshop.equipped[soldier.id];
+  const has = want === 'armor' ? eq?.armor : eq?.light;
+  if (has || party.workshop.store[want] <= 0) return;
+  if (want === 'armor' && eq?.light) unequipItem(party.workshop, soldier, 'light-armor');
+  if (want === 'light-armor' && eq?.armor) unequipItem(party.workshop, soldier, 'armor');
+  equipItem(party.workshop, soldier, want);
 }
 
 // п19.6 (ADR-0159 п. 17): регіон ангара нового перехоплювача — найнижча довіра серед регіонів,
@@ -825,6 +907,7 @@ export function partyBotBaseStep(party: Party, policy: PartyBotPolicy): void {
 // п22.8: чи вже покриває спорядження бійця витратник казана (еліксир = стимулятор + щит).
 function brewCovered(eq: SoldierEquipment | undefined, id: BrewItemId): boolean {
   if (!eq) return false;
+  if (id === 'smoke') return !!eq.smoke; // п29.11: еліксир шашки не містить
   if (eq.elixir) return true;
   return id === 'elixir' ? !!(eq.stim || eq.shield) : !!eq[id];
 }

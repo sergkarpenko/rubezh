@@ -42,7 +42,7 @@ export const MACHINE_GUN: Weapon = {
 
 // п29.8 (ADR-0242; ADR-0235 п. 19; рішення власника «3 снаряди + постріл»): гранатомет «Грім» — постріл по площі
 // здалеку (`launchShell`: хрест гранати, шкода гранати, 6 AP, 3 снаряди на бій) і звичайний постріл, як у «Гарта»
-// (і дозор). Числа — кандидати до probe п29.11.
+// (і дозор). Числа — probe п29.11 без змін (ADR-0245).
 export const LAUNCHER: Weapon = {
   ...RIFLE,
   name: 'Гранатомет «Грім»',
@@ -70,7 +70,7 @@ export const WEAPONS: Readonly<Record<WeaponId, Weapon>> = {
   jet: STEAM_GUN,
 };
 // Зброя, яку показує інтерфейс («Як грати», іконки, панелі «Кузні» й протоколів) і видає бот партії. п29.8: «Грім» і
-// «Гейзер» — лише в ядрі (`HEAVY_WEAPONS`): інтерфейс і бот — на п29.10 і п29.11 (ADR-0242).
+// «Гейзер» — лише в ядрі (`HEAVY_WEAPONS`): інтерфейс — з п29.10 (ADR-0244), бот партії — «Грім» з п29.11 (ADR-0245, `weaponRoles`).
 export const WEAPON_IDS: readonly WeaponId[] = ['rifle', 'shotgun', 'sniper', 'mg'];
 export const FORGE_WEAPONS: readonly ForgeWeaponId[] = ['shotgun', 'sniper', 'mg'];
 export const HEAVY_WEAPONS: readonly ForgeWeaponId[] = ['launcher', 'jet'];

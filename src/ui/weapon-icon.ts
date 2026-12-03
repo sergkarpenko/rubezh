@@ -7,7 +7,7 @@ import { HEAVY_WEAPONS, WEAPONS, WEAPON_IDS, type WeaponId } from '../core/weapo
 import weaponIconsUrl from '../../assets/weapon-icons.png';
 
 export const WEAPON_ICON_W = 96;
-// Порядок клітинок атласа — уся зброя UI (WEAPON_IDS ядра — чотири, на них спирається бот партії до п29.11)
+// Порядок клітинок атласа — уся зброя UI (WEAPON_IDS ядра — чотири базові; «Грім» і «Гейзер» — HEAVY_WEAPONS)
 export const UI_WEAPON_IDS: readonly WeaponId[] = [...WEAPON_IDS, ...HEAVY_WEAPONS];
 export const WEAPON_ICON_H = 32;
 

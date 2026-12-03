@@ -69,7 +69,7 @@ const foe = (id: string, pos: Vec2, armor?: number): Unit =>
 const battle = (units: Unit[], map = openMap(), rng: RNG = minRoll): GameState => createGame({ map, units, rng, startingSide: 'player' });
 
 describe('п29.8: каталог зброї', () => {
-  it('«Грім» і «Гейзер» — у ядрі; інтерфейс і бот бачать чинні чотири (до п29.10–п29.11)', () => {
+  it('«Грім» і «Гейзер» — у ядрі; базові переліки — чинні чотири (UI — `UI_WEAPON_IDS` з п29.10, бот — `weaponRoles` з п29.11)', () => {
     expect(WEAPONS.launcher.name).toBe('Гранатомет «Грім»');
     expect(WEAPONS.jet.name).toBe('Паромет «Гейзер»');
     expect(WEAPON_IDS).toEqual(['rifle', 'shotgun', 'sniper', 'mg']);
@@ -204,7 +204,7 @@ describe('п29.8: струмінь «Гейзера»', () => {
     expect(st.log).toEqual([]);
   });
 
-  it('бот загону з «Гейзером» не стає в дозор і не падає (бот із новою зброєю — п29.11)', () => {
+  it('бот загону з «Гейзером» не стає в дозор і не падає (з п29.11 — `jetStep`, тести — bot-p29-11.test.ts)', () => {
     const st = battle([op('p0', at(0, 0), STEAM_GUN), foe('a0', at(19, 19))]);
     expect(() => botTurn(st, undefined, true)).not.toThrow();
     expect(st.units[0].overwatch).toBe(false);

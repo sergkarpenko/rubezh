@@ -65,7 +65,7 @@ export type ItemId =
 // п22.5 (ADR-0182 п. 13; ADR-0187): витратники алхіміка — варить «Казан алхіміка», не «Кузня».
 // п22.7 (ADR-0189, рішення власника «А. «Еліксир чемпіона»»): третій рецепт — «Стимулятор» і «Щит» в одному.
 // п29.9 (ADR-0243, рішення власника «Шашка — казан, глушник — Кузня»): «Димова шашка» — четвертий рецепт.
-// BREW_IDS — перелік панелей і бота (без шашки до UI п29.10); ALL_BREW_IDS — усі рецепти ядра.
+// BREW_IDS — базові рецепти (без шашки); ALL_BREW_IDS — усі рецепти ядра (панелі з п29.10; бот кампанії — і шашку, п29.11).
 export type BrewItemId = 'stim' | 'shield' | 'elixir' | 'smoke';
 export const BREW_IDS: readonly BrewItemId[] = ['stim', 'shield', 'elixir'];
 export const ALL_BREW_IDS: readonly BrewItemId[] = [...BREW_IDS, 'smoke'];
@@ -92,7 +92,7 @@ export const WORKSHOP_CATALOG: Record<ItemId, WorkshopItemDef> = {
   grenade: { name: 'Імпульсна граната', cost: 60, ticks: 16 },
   optics: { name: 'Кібернетичне око', cost: 50, ticks: 20 },
   // п29.9 (ADR-0243, рішення власника «Як в ADR»): «Композитна броня» стає важкою (ключ і склад — ті самі);
-  // протокол броні відкриває й легку. Числа — кандидати до probe п29.11.
+  // протокол броні відкриває й легку. Числа — probe п29.11 без змін (ADR-0245).
   armor: { name: 'Важка броня', cost: 60, ticks: 24 },
   'light-armor': { name: 'Легка броня', cost: 50, ticks: 20, unlockedBy: 'armor' },
   'gun-module': { name: 'Гарматний модуль перехоплювача', cost: 80, ticks: 32 },
@@ -102,7 +102,7 @@ export const WORKSHOP_CATALOG: Record<ItemId, WorkshopItemDef> = {
   shotgun: { name: WEAPONS.shotgun.name, cost: 60, ticks: 16 },
   sniper: { name: WEAPONS.sniper.name, cost: 70, ticks: 20 },
   mg: { name: WEAPONS.mg.name, cost: 80, ticks: 24 },
-  // п29.8 (ADR-0242; рішення власника «Свій протокол кожній»; числа — кандидати до probe п29.11)
+  // п29.8 (ADR-0242; рішення власника «Свій протокол кожній»; числа — probe п29.11 без змін, ADR-0245)
   launcher: { name: WEAPONS.launcher.name, cost: 90, ticks: 24 },
   jet: { name: WEAPONS.jet.name, cost: 70, ticks: 20 },
   scope: { name: WEAPON_MOD_NAMES.scope, cost: 40, ticks: 16, unlockedBy: 'weapon-mods' },
@@ -115,7 +115,7 @@ export const WORKSHOP_CATALOG: Record<ItemId, WorkshopItemDef> = {
   shield: { name: 'Щит', cost: 40, ticks: 16, trophies: { hound: 1 }, brewed: true },
   // п22.7 (рішення власника «А. «Еліксир чемпіона»»: 1 трофей «чемпіон» + 60 кр., алхімік рівня 3; числа — probe п22.8)
   elixir: { name: 'Еліксир чемпіона', cost: 60, ticks: 16, trophies: { champion: 1 }, brewed: true },
-  // п29.9 (ADR-0243): «Димова шашка» — 30 кр. + трофей демона, алхімік рівня 1 (як «Стимулятор»); кандидат до probe п29.11
+  // п29.9 (ADR-0243): «Димова шашка» — 30 кр. + трофей демона, алхімік рівня 1 (як «Стимулятор»); probe п29.11 — без змін (ADR-0245)
   smoke: { name: 'Димова шашка', cost: 30, ticks: 12, trophies: { demon: 1 }, brewed: true },
 };
 
@@ -159,7 +159,7 @@ export const INTERCEPTOR_TICKS = 48;
 
 // п29.9 (ADR-0243; рішення власника «Як в ADR»; змінює ADR-0058 — «Композитна броня» +2 maxHp): броня двох видів,
 // боєць носить одну. Легка — +1 maxHp і +2 maxAp; важка — броня 1 (мінус від кожного влучання, як у ворогів;
-// з «Панцирем» сержанта — 2) і −2 maxAp. Числа — кандидати до probe п29.11.
+// з «Панцирем» сержанта — 2) і −2 maxAp. Числа — probe п29.11 без змін (ADR-0245): бот кампанії бере легку.
 export const LIGHT_ARMOR_HP_BONUS = 1;
 export const LIGHT_ARMOR_AP_BONUS = 2;
 export const HEAVY_ARMOR = 1;

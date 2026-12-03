@@ -34,6 +34,17 @@ import {
   useDash,
   useStim,
   stimBlock,
+  launchShell,
+  steamJet,
+  jetCells,
+  shellsLeft,
+  throwSmoke,
+  useJammer,
+  sideSees,
+  JAM_AP_COST,
+  JAM_KINDS,
+  JAM_RADIUS,
+  SMOKE_AP_COST,
   wardenShielded,
   OVERWATCH_AP_COST,
   MOVE_AP_PER_CELL,
@@ -120,7 +131,7 @@ function retreatStep(state: GameState, u: Unit): boolean | null {
 // п18.6 (ADR-0158): тримати позицію в дозорі — ворога не видно або пострілу немає: не йти назустріч,
 // а стати в дозор (3 AP); уже в дозорі чи AP замало — кінець дій. Ворог сам іде до зони висадки
 // (patrol aiStep), тож бій не стоїть. Без hold — логіка байт-у-байт як до п18.6.
-// п29.8 (ADR-0242): зброя без дозору («Гейзер») — дозору немає, кінець дій (бот із новою зброєю — п29.11).
+// п29.8 (ADR-0242): зброя без дозору («Гейзер») — дозору немає, кінець дій (п29.11, ADR-0245: такий боєць — `jetStep`).
 function holdStep(state: GameState, u: Unit): boolean {
   if (u.overwatch || u.ap < OVERWATCH_AP_COST || !canWatch(u.weapon)) return false;
   setOverwatch(state, u.id);
@@ -330,7 +341,25 @@ function soldierStep(state: GameState, u: Unit, evac?: EvacPolicy, hold: HoldMod
       return true;
     }
   }
+  // п29.11 (ADR-0245): глушник, шашка й снаряд «Грому» — після гранати; без предмета чи зброї бій байт-у-байт як до п29.11.
+  if (items?.jammer && u.ap >= JAM_AP_COST && jamTargets(u, enemies) > 0) {
+    useJammer(state, u.id);
+    return true;
+  }
+  if (items?.smoke && u.ap >= SMOKE_AP_COST && smokeWanted(state, u, enemies)) {
+    throwSmoke(state, u.id, u.pos);
+    return true;
+  }
+  if (u.weapon.launcher && shellsLeft(u) > 0 && u.ap >= u.weapon.launcher.apCost && enemies.length > 0) {
+    const center = shellTarget(state, u, enemies);
+    if (center) {
+      launchShell(state, u.id, center);
+      return true;
+    }
+  }
   if (enemies.length === 0) {
+    // п29.11: поранений у своїй хмарі шашки лишається в ній (дозор, коли є з чого), а не йде шукати ворога
+    if (hunkered(state, u)) return holdStep(state, u);
     if (u.turret) return false; // п18.4 (ADR-0156): турель нерухома — чекає ворога
     // п25.6 (ADR-0212; рішення власника «Тримати позицію в дозорі»): у штурмі бази (зона загону `homeZone`)
     // боєць без видимого ворога не йде до шахти ліфта, а стає в дозор на місці — як із `hold`.
@@ -374,6 +403,7 @@ function soldierStep(state: GameState, u: Unit, evac?: EvacPolicy, hold: HoldMod
     }
     return u.turret ? false : holdStep(state, u);
   }
+  if (u.weapon.jet) return jetStep(state, u, target, enemies, hold);
   const mode = bestShootMode(state, u, target);
   if (mode && roleActionBlock(state, u.id, 'sniper') === null) {
     preciseShot(state, u.id, target.id); // дальність і лінія — ті самі, що в bestShootMode
@@ -403,6 +433,7 @@ function soldierStep(state: GameState, u: Unit, evac?: EvacPolicy, hold: HoldMod
     return true;
   }
   if (u.turret) return false; // п18.4: турель не підходить до цілі
+  if (hunkered(state, u)) return holdStep(state, u); // п29.11 (аудит PR): і коли ворога бачить напарник — з хмари не виходить
   if (hold) return holdWithCover(state, u, enemies, hold);
   // п20.3 (ADR-0167 п. 5): авто-бій і бот загону — хід з укриттям, як у ШІ ворогів.
   const step = coverStep(state, u, target, enemies, pathToward(state, u, target), u.ap);
@@ -443,6 +474,111 @@ function grenadeTarget(state: GameState, u: Unit, enemies: Unit[]): Vec2 | null 
     if (foes >= 2 && allies === 0) return { ...e.pos };
   }
   return null;
+}
+
+// --- п29.11 (ADR-0245; ADR-0235 п. 23): бот загону з новим спорядженням ---
+
+// Глушник: видимі живі голем і трутні рою в радіусі глушника, ще не заглушені (бот знає лише видимих).
+function jamTargets(u: Unit, enemies: Unit[]): number {
+  return enemies.filter((e) => e.kind !== undefined && JAM_KINDS.includes(e.kind) && !e.jammed && distance(u.pos, e.pos) <= JAM_RADIUS)
+    .length;
+}
+
+// Поранений, що вже кинув свою шашку (`smoke === false`) і стоїть у хмарі, — з неї не виходить (стріляє, коли є постріл).
+function hunkered(state: GameState, u: Unit): boolean {
+  return state.items?.[u.id]?.smoke === false && u.hp * 2 <= u.maxHp && inSmoke(state, u.pos);
+}
+
+function inSmoke(state: GameState, pos: Vec2): boolean {
+  return (state.smoke ?? []).some((c) => c.cells.some((p) => p.x === pos.x && p.y === pos.y));
+}
+
+// Шашка: поранений (HP ≤ половини), ворога видно не впритул, а сам ще не в хмарі — хмара на власну клітинку
+// (огляд у хмарі — лише впритул, ADR-0243): пострілу з дальньої дистанції він більше не підставляється.
+function smokeWanted(state: GameState, u: Unit, enemies: Unit[]): boolean {
+  return u.hp * 2 <= u.maxHp && !inSmoke(state, u.pos) && enemies.some((e) => distance(u.pos, e.pos) > 1);
+}
+
+// Снаряд «Грому»: епіцентр — клітинка видимого ворога в дальності снаряда з лінією рельєфу, де в хресті найбільше
+// видимих ворогів і жодного свого (як граната бота, але й по одному: снарядів три на бій, вибух не промахується і
+// броню не рахує). Рівність — порядок масиву (детермінізм). null — пострілу снарядом немає.
+function shellTarget(state: GameState, u: Unit, enemies: Unit[]): Vec2 | null {
+  const l = u.weapon.launcher;
+  if (!l) return null;
+  let best: Vec2 | null = null;
+  let bestFoes = 0;
+  for (const e of enemies) {
+    if (distance(u.pos, e.pos) > l.range || !hasTerrainLine(state, u.pos, e.pos) || !sideSees(state, u.side, e.pos)) continue;
+    const zone = grenadeZone(e.pos);
+    const inZone = (p: Vec2) => zone.some((c) => c.x === p.x && c.y === p.y);
+    if (state.units.some((x) => x.alive && x.side === u.side && inZone(x.pos))) continue;
+    const foes = enemies.filter((x) => x.alive && inZone(x.pos)).length;
+    if (foes > bestFoes) {
+      best = { ...e.pos };
+      bestFoes = foes;
+    }
+  }
+  return best;
+}
+
+const JET_DIRS: readonly Vec2[] = [
+  { x: 0, y: -1 },
+  { x: 1, y: -1 },
+  { x: 1, y: 0 },
+  { x: 1, y: 1 },
+  { x: 0, y: 1 },
+  { x: -1, y: 1 },
+  { x: -1, y: 0 },
+  { x: -1, y: -1 },
+];
+
+// Напрямок струменя «Гейзера»: найбільше видимих ворогів на клітинках струменя і жодного свого; null — нікого.
+export function jetDirection(state: GameState, u: Unit, enemies: Unit[]): Vec2 | null {
+  let best: Vec2 | null = null;
+  let bestFoes = 0;
+  for (const d of JET_DIRS) {
+    const cells = jetCells(state, u.pos, d, u.weapon.range);
+    const on = (p: Vec2) => cells.some((c) => c.x === p.x && c.y === p.y);
+    if (state.units.some((x) => x.alive && x.side === u.side && x.id !== u.id && on(x.pos))) continue;
+    const foes = enemies.filter((x) => x.alive && on(x.pos)).length;
+    if (foes > bestFoes) {
+      best = d;
+      bestFoes = foes;
+    }
+  }
+  return best;
+}
+
+// Боєць із «Гейзером» (пострілу й дозору немає): струмінь, коли ворог на лінії; «Ривок» і «Стимулятор» — лише щоб
+// його дати (282 (б): раніше витрачались без пострілу); інакше — хід з укриттям до цілі, а з дозором бота (`hold`) —
+// перехід в укриття на місці (дозору в паромета немає; ворог іде до загону сам).
+function jetStep(state: GameState, u: Unit, target: Unit, enemies: Unit[], hold: HoldMode): boolean {
+  const jet = u.weapon.jet;
+  if (!jet) return false;
+  const dir = jetDirection(state, u, enemies);
+  if (dir && u.ap >= jet.apCost) {
+    steamJet(state, u.id, dir);
+    return true;
+  }
+  // аудит PR: глушник і шашка беруть AP раніше за струмінь — тоді «Ривок» і «Стимулятор» дали б AP не струменю
+  const items = state.items?.[u.id];
+  const before = (!!items?.jammer && jamTargets(u, enemies) > 0) || (!!items?.smoke && smokeWanted(state, u, enemies));
+  if (dir && !before && roleActionBlock(state, u.id, 'assault') === null) {
+    useDash(state, u.id);
+    return true;
+  }
+  if (dir && !before && stimBlock(state, u.id) === undefined) {
+    useStim(state, u.id);
+    return true;
+  }
+  if (u.turret || hunkered(state, u)) return false;
+  if (hold) return holdWithCover(state, u, enemies, hold);
+  const step = coverStep(state, u, target, enemies, pathToward(state, u, target), u.ap);
+  if (step) {
+    moveUnit(state, u.id, step);
+    return true;
+  }
+  return false;
 }
 
 // Хід гравця ботами: кожен живий солдат діє, доки є AP; потім кінець ходу.
