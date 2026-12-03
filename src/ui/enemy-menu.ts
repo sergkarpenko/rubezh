@@ -26,9 +26,9 @@ import {
   type ShotMode,
   type Unit,
 } from '../core/combat';
-import { ENEMY_NAMES, ENEMY_ORDER, enemyKind, type EnemyKind } from '../core/enemies';
-import { ATLAS_ROW } from '../render';
-import { LOOK_AS } from '../core/render-core';
+import { ENEMY_NAMES, enemyKind, type EnemyKind } from '../core/enemies';
+import { UNIT_ATLAS_H, UNIT_ATLAS_W, atlasRowOf } from '../render';
+import { FACE_ORDER, LOOK_AS } from '../core/render-core';
 import { coverMenuLine } from './cover-ui';
 import { NEST_EVERY } from '../core/mission';
 import { broodEffect, broodName, type BroodId } from '../core/broods';
@@ -188,19 +188,20 @@ function button(action: string, label: string, ap: number, chance: string, block
 export const FACE_SCALE = 2 / 3;
 export const FACE_SHIFT = -6;
 // п21.5 (ADR-0179; рішення власника «А. 4 на тип»): мальований бюст ворога з атласа
-// assets/enemy-portraits.png (384 × 384, клітинки 96 × 96): ряд — тип (ENEMY_ORDER), стовпець —
+// assets/enemy-portraits.png (клітинки 96 × 96): ряд — тип (ENEMY_ORDER), стовпець —
 // обличчя 0–3 за місцем імені в пулі типу (ENEMY_NAMES) по колу; ім'я поза пулом — обличчя 0.
+// п29.6 (ADR-0240): 384 × 960 — ряди за FACE_ORDER (ENEMY_ORDER, далі боси з одним обличчям); тип — ряд вигляду (LOOK_AS).
 export const ENEMY_PORTRAIT_SIZE = 40;
 export const ENEMY_FACES = 4;
 export function enemyPortraitCell(kind: EnemyKind, name: string): { col: number; row: number } {
   const i = ENEMY_NAMES[kind].indexOf(name.split(' ')[1] ?? '');
-  return { col: Math.max(i, 0) % ENEMY_FACES, row: ENEMY_ORDER.indexOf(LOOK_AS[kind]) }; // п29.2: новий тип — ряд чинного
+  return { col: Math.max(i, 0) % ENEMY_FACES, row: FACE_ORDER.indexOf(LOOK_AS[kind]) }; // п29.6: ряд вигляду
 }
 export function enemyFaceStyle(kind: EnemyKind, name: string): string {
   const c = enemyPortraitCell(kind, name);
   const atlas = ENEMY_PORTRAIT_SIZE * ENEMY_FACES;
   const x = -Math.round(8 * FACE_SCALE) + FACE_SHIFT;
-  const y = -Math.round((ATLAS_ROW[kind] * 96 + 33) * FACE_SCALE);
+  const y = -Math.round((atlasRowOf(kind) * 96 + 33) * FACE_SCALE);
   return (
     'background-image:url(' +
     enemyPortraitsUrl +
@@ -209,8 +210,12 @@ export function enemyFaceStyle(kind: EnemyKind, name: string): string {
     ');background-size:' +
     atlas +
     'px ' +
-    atlas +
-    'px,448px 320px;background-position:' +
+    ENEMY_PORTRAIT_SIZE * FACE_ORDER.length +
+    'px,' +
+    UNIT_ATLAS_W * FACE_SCALE +
+    'px ' +
+    UNIT_ATLAS_H * FACE_SCALE +
+    'px;background-position:' +
     -c.col * ENEMY_PORTRAIT_SIZE +
     'px ' +
     -c.row * ENEMY_PORTRAIT_SIZE +

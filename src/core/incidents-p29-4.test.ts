@@ -229,7 +229,7 @@ describe('п29.4 (EARS 8): «Ескорт» — техномант і точка
       expect(s.escort).toEqual({ id: 'tech', zone: escortZone() });
       expect(escortZone()).toHaveLength(9);
       for (const c of escortZone()) expect(s.map.blocked.has(c.x + ',' + c.y) || s.map.low?.has(c.x + ',' + c.y)).toBeFalsy();
-      expect(unitFigure(t)).toBe('civilian');
+      expect(unitFigure(t)).toBe('technomancer'); // п29.6 (ADR-0240): своя фігура з аркуша місій
     }
   });
 

@@ -290,22 +290,20 @@ describe('п23.6: цивільний і якір кодом', () => {
   });
 });
 
-// п29.2 (ADR-0236 п. 10, рішення власника «Чинні кадри»): трутень і підривник до аркушів п29.6 — кадри, ряд атласа
-// й якір дула ока і гончака; кільце — своє.
-describe('п29.2: трутень і підривник — кадри чинних типів', () => {
-  it('ряд атласа й дуло — як в ока (трутень) і гончака (підривник), з кадрами «угору» / «униз» у трутня', () => {
-    expect([ATLAS_ROW.swarm, ATLAS_ROW.bomber]).toEqual([ATLAS_ROW.eye, ATLAS_ROW.hound]);
-    for (const aim of [undefined, 'up', 'down'] as const) {
-      expect(muzzlePoint('alien', true, 100, 100, 2, 'swarm', aim)).toEqual(muzzlePoint('alien', true, 100, 100, 2, 'eye', aim));
-      expect(muzzlePoint('alien', false, 100, 100, 0, 'bomber', aim)).toEqual(muzzlePoint('alien', false, 100, 100, 0, 'hound', aim));
-    }
+// п29.2 (ADR-0236 п. 10): до п29.6 трутень і підривник малювались кадрами ока й гончака; п29.6 (ADR-0240) — свої ряди
+// атласа 5 і 6 і свої якорі дула (перевірки — src/render.p29-6.test.ts).
+describe('п29.2 → п29.6: трутень і підривник — свої кадри', () => {
+  it('свій ряд атласа й свій якір дула, не ока й гончака', () => {
+    expect([ATLAS_ROW.swarm, ATLAS_ROW.bomber]).toEqual([5, 6]);
+    expect(muzzlePoint('alien', true, 100, 100, 2, 'swarm')).not.toEqual(muzzlePoint('alien', true, 100, 100, 2, 'eye'));
+    expect(muzzlePoint('alien', false, 100, 100, 0, 'bomber')).not.toEqual(muzzlePoint('alien', false, 100, 100, 0, 'hound'));
   });
 });
 
-// п29.3 (ADR-0237 п. 6): привид і заклинач до аркушів п29.6 — кадри демона й ока; привид — напівпрозорий
-describe('п29.3: привид і заклинач — кадри чинних типів, «Оберіг»', () => {
-  it('ряд атласа — як у демона (привид) і ока (заклинач)', () => {
-    expect([ATLAS_ROW.shadow, ATLAS_ROW.caster]).toEqual([ATLAS_ROW.demon, ATLAS_ROW.eye]);
+// п29.3 (ADR-0237 п. 6): привид напівпрозорий; п29.6 (ADR-0240) — привид і заклинач зі своїми рядами атласа 7 і 8
+describe('п29.3: привид і заклинач — свої кадри (п29.6), «Оберіг»', () => {
+  it('свій ряд атласа — не демона й ока', () => {
+    expect([ATLAS_ROW.shadow, ATLAS_ROW.caster]).toEqual([7, 8]);
   });
 
   it('привид — кадр атласа з прозорістю SHADOW_ALPHA, потім 1; «Оберіг» — бульбашка й число; без нього — нічого', () => {

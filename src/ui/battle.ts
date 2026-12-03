@@ -10,6 +10,7 @@
 import { healPct } from '../core/base';
 import {
   DARK_VISION,
+  LAIR_POS,
   REINFORCE_WARN_AFTER,
   completeMission,
   createIncidentMission,
@@ -77,6 +78,7 @@ import {
   drawReachZone,
   drawRiftMarker,
   drawEscortZone,
+  drawLair,
   drawTargetFrame,
   drawUnitSprite,
   shotAim,
@@ -115,7 +117,7 @@ import {
   TURN_PLATE_MIN_MS,
   TURN_PLATE_SKIP,
 } from './battle-feedback';
-import { districtFeature, missionSky, type AmbientBattleScene, type AmbientUnitView } from './ambient';
+import { SKY_NAMES, districtFeature, missionSky, type AmbientBattleScene, type AmbientUnitView } from './ambient';
 import { battleDayLevel } from './daylight';
 
 // П15.2 (ADR-0075): третій результат бою «евакуйовано» — той самий виклик
@@ -256,8 +258,12 @@ export function battleDemons(state: GameState): Unit[] {
 // зброї). Чиста функція: стан лише читається (ADR-0002), без RNG (ADR-0003).
 // п26.5 (ADR-0217; ADR-0216 п. 8): брифінг на старті бою — рядки журналу про підкріплення й особливості мапи
 // (без підкріплення й особливостей — рядків немає, журнал як до п26.5; засідку брифінг не видає).
+// п29.6 (ADR-0240; рішення власника «Так, рядком»): першим рядком — погода місії (лише вигляд і звук, п28.6); без району
+// (штурм, Брама, «Серце») погоди немає — і рядка немає.
 export function briefingLines(mission: Mission): string[] {
   const out: string[] = [];
+  const sky = missionSky(mission.briefing);
+  if (sky !== undefined) out.push('☁ Погода: ' + SKY_NAMES[sky]);
   const n = mission.briefing.reinforce;
   if (n !== undefined && n > 0)
     out.push('⚑ Підкріплення: ' + n + ' — розрив на краю мапи відкриється після ' + REINFORCE_WARN_AFTER + '-го ходу демонів');
@@ -730,6 +736,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // п29.4 (ADR-0238): ⚑ хвиль «Оборони» — так само; точка евакуації «Ескорту» — рамкою
     for (const w of st.waves ?? []) if (w.cells !== undefined && !w.done) for (const c of w.cells) drawRiftMarker(ctx, c.x, c.y, BCELL);
     if (st.escort) drawEscortZone(ctx, st.escort.zone, BCELL);
+    if (st.nest) drawLair(ctx, LAIR_POS, BCELL); // п29.6 (ADR-0240): лігво матки «Гнізда» — під маткою
 
     ctx.setLineDash([3, 3]);
     ctx.strokeStyle = 'rgba(110,168,255,0.5)';

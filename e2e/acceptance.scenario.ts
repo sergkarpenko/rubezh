@@ -14,7 +14,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import { ENEMY_KINDS, ENEMY_NAMES, ENEMY_ORDER } from '../src/core/enemies';
-import { LOOK_AS } from '../src/core/render-core';
+import { FACE_ORDER, LOOK_AS } from '../src/core/render-core';
 import { TICK_MINUTES } from '../src/core/geo';
 import { MISSION_MAP_H, MISSION_MAP_W, squadZone } from '../src/core/mission';
 import { BASE_SQUAD_ZONE } from '../src/core/base-map';
@@ -359,9 +359,9 @@ async function expectEnemyMenu(page: Page, mirror: CoreMirror, shot: NonNullable
     };
   });
   expect(bust.url).toContain('enemy-portraits');
-  expect(bust).toMatchObject({ w: 384, h: 384, size: [40, 40] });
-  // п29.2 (ADR-0236 п. 10; аудит PR #611): ряд портрета — тип, кадри якого бере новий тип (LOOK_AS)
-  expect(bust.pos).toBe(-(ENEMY_NAMES[kind].indexOf(own) % 4) * 40 + 'px ' + -ENEMY_ORDER.indexOf(LOOK_AS[kind]) * 40 + 'px');
+  // п29.6 (ADR-0240): атлас бюстів 384 × 960 — ряди за FACE_ORDER (нові типи й боси — свої); ряд — вигляд типу (LOOK_AS)
+  expect(bust).toMatchObject({ w: 384, h: 960, size: [40, 40] });
+  expect(bust.pos).toBe(-(ENEMY_NAMES[kind].indexOf(own) % 4) * 40 + 'px ' + -FACE_ORDER.indexOf(LOOK_AS[kind]) * 40 + 'px');
   await expect(menu.locator('[data-act="snap"] .em-meta')).toHaveText(
     shot.shooter.weapon.modes.snap.apCost + ' AP · ~' + mirror.shotOption('snap')!.chancePct + '%'
   );

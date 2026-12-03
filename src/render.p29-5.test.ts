@@ -55,8 +55,8 @@ describe('п29.5: рамка боса і щит Вартового на полі
     expect(all.sets.filter((s) => s.p === 'strokeStyle' && s.v === BOSS_FRAME).length).toBeGreaterThanOrEqual(2);
   });
 
-  it('до п29.6: матка — кадри голема, Вартовий — ока; кільце обох — золото рамки', () => {
-    expect([LOOK_AS.queen, LOOK_AS.warden, ATLAS_ROW.queen, ATLAS_ROW.warden]).toEqual(['golem', 'eye', 3, 4]);
+  it('п29.6 (ADR-0240): матка і Вартовий — свої кадри (ряди 9 і 10); кільце обох — золото рамки', () => {
+    expect([LOOK_AS.queen, LOOK_AS.warden, ATLAS_ROW.queen, ATLAS_ROW.warden]).toEqual(['queen', 'warden', 9, 10]);
     expect(ENEMY_LOOK.queen.ring).toBe(BOSS_FRAME);
   });
 

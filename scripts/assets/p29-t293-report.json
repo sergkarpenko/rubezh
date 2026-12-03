@@ -1,0 +1,36 @@
+{
+ "units": {
+  "swarm": {"scale": 0.1481, "deathScale": 0.1481, "anchorX": 48, "centred": false, "bbox": [[31, 61, 61, 93], [33, 59, 57, 93], [32, 62, 62, 93], [35, 71, 58, 93], [30, 79, 65, 93]], "muzzle": {"x": 37, "y": 79}, "walkIoU": [0.451, 0.519, 0.403], "aim": {"row": 5, "scale": 0.0769, "anchorX": 47.6, "idleBox": [31, 61, 61, 93], "up": {"scale": 0.0769, "bbox": [35, 72, 57, 93], "muzzle": {"x": 42, "y": 76}, "greenMax": 0}, "down": {"scale": 0.0769, "bbox": [41, 69, 61, 90], "muzzle": {"x": 46, "y": 83}, "greenMax": 0}}},
+  "bomber": {"scale": 0.2473, "deathScale": 0.2473, "anchorX": 61, "centred": false, "bbox": [[38, 49, 90, 93], [7, 44, 72, 93], [15, 43, 65, 93], [1, 42, 64, 93], [10, 72, 86, 93]], "muzzle": {"x": 3, "y": 55}, "walkIoU": [0.079, 0.52, 0.074]},
+  "shadow": {"scale": 0.2107, "deathScale": 0.2107, "anchorX": 58, "centred": false, "bbox": [[21, 34, 76, 93], [1, 35, 76, 93], [20, 31, 73, 93], [10, 34, 76, 93], [14, 74, 78, 93]], "muzzle": {"x": 12, "y": 44}, "walkIoU": [0.165, 0.199, 0.448], "aim": {"row": 7, "scale": 0.1285, "anchorX": 57.6, "idleBox": [21, 34, 76, 93], "up": {"scale": 0.1285, "bbox": [20, 26, 73, 93], "muzzle": {"x": 22, "y": 27}, "greenMax": 0}, "down": {"scale": 0.1285, "bbox": [21, 41, 73, 93], "muzzle": {"x": 22, "y": 83}, "greenMax": 0}}},
+  "caster": {"scale": 0.1724, "deathScale": 0.1724, "anchorX": 48, "centred": false, "bbox": [[27, 34, 60, 93], [26, 35, 67, 93], [22, 34, 56, 93], [8, 34, 63, 93], [19, 76, 76, 93]], "muzzle": {"x": 10, "y": 48}, "walkIoU": [0.595, 0.319, 0.357], "aim": {"row": 8, "scale": 0.1497, "anchorX": 47.7, "idleBox": [27, 34, 60, 93], "up": {"scale": 0.1497, "bbox": [19, 16, 59, 93], "muzzle": {"x": 20, "y": 17}, "greenMax": 0}, "down": {"scale": 0.1497, "bbox": [15, 42, 75, 93], "muzzle": {"x": 17, "y": 91}, "greenMax": 0}}},
+  "queen": {"scale": 0.25, "deathScale": 0.25, "anchorX": 48, "centred": false, "bbox": [[18, 49, 86, 93], [23, 33, 73, 93], [17, 36, 74, 93], [19, 21, 62, 93], [12, 66, 82, 93]], "muzzle": {"x": 21, "y": 59}, "walkIoU": [0.339, 0.58, 0.428], "aim": {"row": 9, "scale": 0.1131, "anchorX": 47.7, "idleBox": [18, 49, 86, 93], "up": {"scale": 0.1131, "bbox": [25, 39, 63, 93], "muzzle": {"x": 35, "y": 46}, "greenMax": 0}, "down": {"scale": 0.1131, "bbox": [23, 53, 68, 93], "muzzle": {"x": 24, "y": 83}, "greenMax": 0}}},
+  "warden": {"scale": 0.2151, "deathScale": 0.2151, "anchorX": 48, "centred": true, "bbox": [[22, 13, 77, 93], [22, 22, 72, 93], [24, 23, 72, 93], [1, 22, 95, 93], [13, 65, 83, 93]], "muzzle": {"x": 3, "y": 45}, "walkIoU": [0.564, 0.558, 0.466], "aim": {"row": 10, "scale": 0.1613, "anchorX": 46.7, "idleBox": [22, 13, 77, 93], "up": {"scale": 0.1613, "bbox": [11, 7, 79, 93], "muzzle": {"x": 12, "y": 7}, "greenMax": 0}, "down": {"scale": 0.1613, "bbox": [11, 18, 71, 93], "muzzle": {"x": 13, "y": 91}, "greenMax": 0}}}
+ },
+ "faces": {
+  "swarm-0": {"split": [0, 339], "headTop": 190, "bustH": 396, "centerX": 189, "side": 324, "greenMax": 0},
+  "swarm-1": {"split": [339, 672], "headTop": 165, "bustH": 421, "centerX": 182, "side": 345, "greenMax": 0},
+  "swarm-2": {"split": [672, 1026], "headTop": 108, "bustH": 477, "centerX": 185, "side": 391, "greenMax": 0},
+  "swarm-3": {"split": [1026, 1376], "headTop": 155, "bustH": 430, "centerX": 173, "side": 352, "greenMax": 0},
+  "bomber-0": {"split": [0, 338], "headTop": 226, "bustH": 297, "centerX": 178, "side": 243, "greenMax": 0},
+  "bomber-1": {"split": [338, 664], "headTop": 226, "bustH": 297, "centerX": 167, "side": 243, "greenMax": 0},
+  "bomber-2": {"split": [664, 990], "headTop": 227, "bustH": 296, "centerX": 168, "side": 242, "greenMax": 0},
+  "bomber-3": {"split": [990, 1376], "headTop": 229, "bustH": 290, "centerX": 177, "side": 237, "greenMax": 0},
+  "shadow-0": {"split": [0, 351], "headTop": 207, "bustH": 352, "centerX": 206, "side": 288, "greenMax": 0},
+  "shadow-1": {"split": [351, 674], "headTop": 207, "bustH": 352, "centerX": 178, "side": 288, "greenMax": 0},
+  "shadow-2": {"split": [674, 997], "headTop": 207, "bustH": 352, "centerX": 178, "side": 288, "greenMax": 0},
+  "shadow-3": {"split": [997, 1376], "headTop": 207, "bustH": 352, "centerX": 178, "side": 288, "greenMax": 0},
+  "caster-0": {"split": [0, 361], "headTop": 175, "bustH": 405, "centerX": 216, "side": 332, "greenMax": 0},
+  "caster-1": {"split": [361, 685], "headTop": 182, "bustH": 398, "centerX": 167, "side": 326, "greenMax": 0},
+  "caster-2": {"split": [685, 994], "headTop": 201, "bustH": 379, "centerX": 158, "side": 310, "greenMax": 0},
+  "caster-3": {"split": [994, 1376], "headTop": 182, "bustH": 398, "centerX": 169, "side": 326, "greenMax": 0},
+  "queen-0": {"split": [0, 618], "headTop": 138, "bustH": 488, "centerX": 362, "side": 400, "greenMax": 0},
+  "warden-0": {"split": [618, 1376], "headTop": 184, "bustH": 442, "centerX": 419, "side": 362, "greenMax": 0}
+ },
+ "objects": {
+  "generator": {"scale": 0.1918, "size": [56, 56]},
+  "node": {"scale": 0.177, "size": [29, 60]},
+  "lair": {"scale": 0.1887, "size": [69, 40]},
+  "technomancer": {"scale": 0.1395, "size": [27, 59]}
+ }
+}

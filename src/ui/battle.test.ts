@@ -1712,7 +1712,7 @@ describe('п26.5: значки, ⚑, темрява й брифінг на ст�
     f.party.campaign.threat = 30;
     f.battle.launch(firstTarget(f));
     const lines = briefingLines(f.ui.mission!);
-    expect(lines[0]).toMatch(/^⚑ Підкріплення: 1 — /);
+    expect(lines.find((l) => l.startsWith('⚑'))).toMatch(/^⚑ Підкріплення: 1 — /);
     for (const l of lines) expect(f.deps.journal).toHaveBeenCalledWith(l, '', 'battle');
   });
 });

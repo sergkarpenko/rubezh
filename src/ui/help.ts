@@ -67,7 +67,7 @@ import {
   SCIENTIST_SALARY,
   SQUAD_PROJECTS,
 } from '../core/research';
-import { ENEMY_KINDS, ENEMY_NAMES } from '../core/enemies';
+import { ENEMY_KINDS, ENEMY_NAMES, SWARM_SIZE } from '../core/enemies';
 import { SCENARIOS } from '../core/scenarios';
 import { RANK_NAMES } from '../core/career';
 import {
@@ -97,8 +97,16 @@ import {
   ANCHOR_HP,
   ANCHOR_MAX,
   CIVILIANS,
+  CIVILIAN_HP,
   DARK_VISION,
+  DEFENSE_TURNS,
+  DEFENSE_WAVE,
+  DEFENSE_WAVES_AFTER,
   EXTRA_ENEMY_FROM,
+  GENERATOR_ARMOR,
+  GENERATOR_HP,
+  NEST_CAP,
+  NEST_EVERY,
   REINFORCE_THREAT,
   REINFORCE_THREAT_2,
   REINFORCE_WARN_AFTER,
@@ -108,7 +116,9 @@ import {
 import { AI_WAIT_LIMIT, RETREAT_HP } from '../core/ai';
 import { STORY_MONEY, STORY_THREAT, STORY_THREATS, STORY_TRUST } from '../core/story';
 import { SEAL_RETRY_MINUTES, SEAL_RETURN_TRUST } from '../core/second-goal';
-import { HEART_ENEMIES } from '../core/assault';
+import { HEART_ENEMIES, NODE_HP } from '../core/assault';
+import { CAST_RANGE, MEND_AMOUNT, WARD_AMOUNT } from '../core/combat';
+import { NEST_GAP_DAYS, NEST_THREAT } from '../core/incidents';
 import { STORY_SPEAKERS } from './story-texts';
 import { el } from './dom';
 
@@ -152,6 +162,8 @@ function helpHtml(): string {
     '<button type="button" id="btn-help-tab-city" role="tab" aria-selected="false" aria-controls="help-city">Місто</button>' +
     // п27.8 (ADR-0227): п'ята вкладка — сюжетні картки, друга мета, звук і погода Фази 27
     '<button type="button" id="btn-help-tab-story" role="tab" aria-selected="false" aria-controls="help-story">Сюжет</button>' +
+    // п29.6 (ADR-0240; рішення власника «Шоста вкладка»): істоти, місії й боси Фази 29
+    '<button type="button" id="btn-help-tab-foes" role="tab" aria-selected="false" aria-controls="help-foes">Вороги й місії</button>' +
     '</div></div>' +
     '<div class="help-cols" id="help-basics" role="tabpanel">' +
     '<div><h3>Легенда</h3><ul>' +
@@ -264,6 +276,7 @@ function helpHtml(): string {
     growthHtml() +
     cityHtml() +
     storyHtml() +
+    foesHtml() + // п29.6
     // П10.2: версія гри — константа __APP_VERSION__ зі зборки (vite define з
     // package.json, vite.config.ts); число не дублюється у тексті (урок П9.1).
     '<p class="help-version">Версія ' +
@@ -701,6 +714,92 @@ function storyHtml(): string {
   );
 }
 
+// п29.6 (ADR-0240 п. 4; рішення власника «Шоста вкладка»): вкладка «Вороги й місії» — істоти Фази 29 за порогами загрози
+// (ADR-0236, ADR-0237), місії «Оборона», «Ескорт», «Гніздо» (ADR-0238, ADR-0239) і боси. Числа — з констант ядра.
+function foesHtml(): string {
+  const k = ENEMY_KINDS;
+  const q = k.queen;
+  const w = k.warden;
+  return (
+    '<div class="help-cols hidden" id="help-foes" role="tabpanel">' +
+    '<div><h3>Нові істоти</h3><ul>' +
+    '<li><b>Трутні</b> — із загрози ' +
+    k.swarm.fromThreat +
+    ': зграя з ' +
+    SWARM_SIZE +
+    ' дрібних дронів (HP ' +
+    k.swarm.hp +
+    ') на одне місце складу, жалять здалеку.</li>' +
+    '<li><b>Підривник</b> — з ' +
+    k.bomber.fromThreat +
+    ': біжить, як гончак, і вибухає хрестом поруч із бійцем; вибухає і загиблий — бочки й інші підривники ланцюгом.</li>' +
+    '<li><b>Привид</b> — з ' +
+    k.shadow.fromThreat +
+    ': снайпер, невидимий, доки не вистрілить чи боєць не стане впритул; далі видно до кінця бою.</li>' +
+    '<li><b>Заклинач</b> — з ' +
+    k.caster.fromThreat +
+    ': не стріляє — ставить «Оберіг» ' +
+    WARD_AMOUNT +
+    ' чи лікує +' +
+    MEND_AMOUNT +
+    ' ворога в радіусі ' +
+    CAST_RANGE +
+    '. Бийте його першим.</li>' +
+    '</ul></div>' +
+    '<div><h3>Нові місії</h3><ul>' +
+    '<li><b>Оборона</b>: генератор (HP ' +
+    GENERATOR_HP +
+    ', броня ' +
+    GENERATOR_ARMOR +
+    ') у зоні висадки; хвилі по ' +
+    DEFENSE_WAVE +
+    ' ворогів після ' +
+    DEFENSE_WAVES_AFTER.join('-го і ') +
+    '-го ходу. Цілий після ' +
+    DEFENSE_TURNS +
+    '-го ходу ворогів — перемога.</li>' +
+    '<li><b>Ескорт</b>: беззбройний техномант (HP ' +
+    CIVILIAN_HP +
+    ') має дійти до точки в дальньому куті живим.</li>' +
+    '<li><b>Гніздо</b> — із загрози ' +
+    NEST_THREAT +
+    ', не частіше раз на ' +
+    NEST_GAP_DAYS +
+    ' доби: матка в лігві. Убито матку — перемога, хоч би охорона лишилась.</li>' +
+    '</ul></div>' +
+    '<div><h3>Боси</h3><ul>' +
+    '<li><b>Друга стадія</b>: на половині HP бос лютішає, лікування її не знімає.</li>' +
+    '<li><b>' +
+    q.name +
+    ' гнізда</b>: HP ' +
+    q.hp +
+    ', броня ' +
+    q.armor +
+    ', нерухома; кожен ' +
+    NEST_EVERY +
+    '-й хід кличе ' +
+    SWARM_SIZE +
+    ' трутнів, на другій стадії — щоходу, живих до ' +
+    NEST_CAP +
+    '.</li>' +
+    '<li><b>' +
+    w.name +
+    ' Серця</b> — у фіналі «Серце Розриву»: HP ' +
+    w.hp +
+    ', броня ' +
+    w.armor +
+    '; промінь ' +
+    w.weapon.damage.join('–') +
+    ' б’є всіх на лінії до ' +
+    w.weapon.range +
+    ' клітинок. На другій стадії — щит, поки живий хоч один вузол (HP ' +
+    NODE_HP +
+    ').</li>' +
+    '</ul></div>' +
+    '</div>'
+  );
+}
+
 export function createHelp(deps: HelpDeps): Help {
   const screen = el('help-screen');
   screen.innerHTML = helpHtml();
@@ -726,6 +825,7 @@ export function createHelp(deps: HelpDeps): Help {
     ['btn-help-tab-growth', 'help-growth'],
     ['btn-help-tab-city', 'help-city'], // п23.6
     ['btn-help-tab-story', 'help-story'], // п27.8
+    ['btn-help-tab-foes', 'help-foes'], // п29.6
   ];
   function showTab(id: string): void {
     for (const [btn, pane] of tabs) {

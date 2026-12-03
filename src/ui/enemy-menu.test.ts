@@ -14,8 +14,8 @@ import {
   enemyMenuPlace,
   enemyMenuView,
 } from './enemy-menu';
-import { ENEMY_KINDS, ENEMY_NAMES, ENEMY_ORDER, makeEnemy } from '../core/enemies';
-import { LOOK_AS } from '../core/render-core';
+import { ENEMY_KINDS, ENEMY_NAMES, makeEnemy } from '../core/enemies';
+import { FACE_ORDER, LOOK_AS } from '../core/render-core';
 import { MACHINE_GUN, SHOTGUN } from '../core/weapons';
 import { createIncidentMission } from '../core/mission';
 import { createParty } from '../core/save';
@@ -50,19 +50,20 @@ describe('п17.2: меню на ворогові — типи ворогів (р
       expect(h.indexOf('em-face')).toBeLessThan(h.indexOf('em-name')); // мініатюра — перед назвою
     }
     // п21.5 (ADR-0179): бюст — перший шар; ряд — тип, стовпець — місце імені в пулі по колу
-    // п29.2 (ADR-0236 п. 10): трутень і підривник — ряд ока й гончака до аркушів п29.6 (LOOK_AS)
-    for (const kind of ENEMY_ORDER) {
-      const row = ENEMY_ORDER.indexOf(LOOK_AS[kind]);
+    // п29.6 (ADR-0240): у кожного типу — свій ряд бюстів (FACE_ORDER; боси — у кінці, одне обличчя)
+    for (const kind of FACE_ORDER) {
+      const row = FACE_ORDER.indexOf(LOOK_AS[kind]);
       ENEMY_NAMES[kind].forEach((n, i) => {
         const name = ENEMY_KINDS[kind].name + ' ' + n;
         expect(enemyPortraitCell(kind, name)).toEqual({ col: i % ENEMY_FACES, row });
         const st = enemyFaceStyle(kind, name);
         expect(st).toMatch(/^background-image:url\([^)]*enemy-portraits[^)]*\),url\([^)]*units-atlas/);
-        expect(st).toContain('background-size:160px 160px,448px 320px;');
+        expect(st).toContain('background-size:160px 400px,448px 704px;');
         expect(st).toContain('background-position:' + -(i % 4) * ENEMY_PORTRAIT_SIZE + 'px ' + -row * ENEMY_PORTRAIT_SIZE + 'px,');
       });
       expect(enemyPortraitCell(kind, ENEMY_KINDS[kind].name + ' Хтось')).toEqual({ col: 0, row }); // поза пулом
-      expect(enemyPortraitCell(kind, ENEMY_KINDS[kind].name + ' ' + ENEMY_NAMES[kind][5] + ' 2').col).toBe(1); // ім'я + коло
+      if (ENEMY_NAMES[kind].length > 5)
+        expect(enemyPortraitCell(kind, ENEMY_KINDS[kind].name + ' ' + ENEMY_NAMES[kind][5] + ' 2').col).toBe(1); // ім'я + коло (у боса одне ім'я)
     }
     expect(view('golem')).toMatch(/data-kind="golem" data-face="\d"/);
     // ворог без поля `kind` (демон ядра) — ряд демона
