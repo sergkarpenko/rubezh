@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { HEAVY_WEAPONS, WEAPONS, WEAPON_IDS, weaponWith } from './core/weapons';
 import { BOSS_KINDS, ENEMY_ORDER, makeEnemy } from './core/enemies';
+import { makeNode } from './core/assault';
 import {
   createGame,
   hiddenFrom,
@@ -110,9 +111,17 @@ function build(a: Arena): GameState {
     // п29.5 (аудит PR #614): і боси (матка, Вартовий) — після восьми типів
     const kinds = [...ENEMY_ORDER, ...BOSS_KINDS];
     const e = makeEnemy(kinds[Math.floor(spot / 7) % kinds.length], side[0] + i, 0, at(c));
-    e.hp = e.maxHp - (i % 3);
+    // Т.299 (279 ж): Вартовий — трохи вище половини HP, щоб друга стадія і щит траплялись у коротких боях
+    e.hp = e.kind === 'warden' ? Math.floor(e.maxHp / 2) + 1 + (i % 3) : e.maxHp - (i % 3);
     return e;
   });
+  // Т.299 (279 ж): з Вартовим — вузол щита (ADR-0239) на вільній клітинці від номера сіду: інваріант щита не вакуальний
+  if (units.some((u) => u.kind === 'warden')) {
+    let c = a.seed % n;
+    while (taken.has(c)) c = (c + 1) % n;
+    taken.add(c);
+    units.push(makeNode(0, at(c)));
+  }
   start.set(units, new Map(units.map((u) => [u.id, { ...u.pos }])));
   const blocked = new Set(
     a.walls
@@ -292,9 +301,17 @@ function broken(s: GameState, ids: string): string[] {
     const n = s.log.filter((e) => e.type === 'grenade' && e.shell === true && e.unitId === u.id).length;
     if (n !== (u.shells ?? 0) || n > (u.weapon.launcher?.ammo ?? 0)) bad.push(u.id + ': снарядів ' + n + ', лічильник ' + u.shells);
   }
+  const byIdAll = new Map(all(s).map((u) => [u.id, u]));
   // п29.5 (аудит PR #614): друга стадія боса — не більше одного разу на юніт
   const staged = s.log.flatMap((e) => (e.type === 'boss_stage' ? [e.unitId] : []));
   if (new Set(staged).size !== staged.length) bad.push('друга стадія двічі: ' + staged.join(','));
+  // Т.299 (279 ж, ADR-0239): щит Вартового — лише після його другої стадії і поки живий хоч один вузол щита
+  const stagedAt = (id: string, i: number): boolean => s.log.some((e, k) => k < i && e.type === 'boss_stage' && e.unitId === id);
+  const nodesAt = (i: number): boolean =>
+    all(s).some((u) => u.node === true && !s.log.some((e, k) => k < i && e.type === 'death' && e.unitId === u.id));
+  for (const [i, e] of s.log.entries())
+    if (e.type === 'boss_shield' && (byIdAll.get(e.unitId)?.kind !== 'warden' || !stagedAt(e.unitId, i) || !nodesAt(i)))
+      bad.push(e.unitId + ': щит без другої стадії чи без живого вузла (подія ' + i + ')');
   for (const [i, e] of s.log.entries()) {
     if (e.type === 'move') pos.set(e.unitId, e.to);
     // п29.8: струмінь — від клітинки «Гейзера» по прямій, не довше дальності зброї; уражені — лише на його клітинках
@@ -359,6 +376,9 @@ function broken(s: GameState, ids: string): string[] {
       j--;
     }
     const prev = s.log[j];
+    // Т.299 (279 ж): влучання у Вартового другої стадії, поки живий вузол, — лише через щит (шкода 0)
+    if (!shielded && tg.kind === 'warden' && stagedAt(tg.id, j + 1) && nodesAt(j + 1))
+      bad.push(tg.id + ': влучання без щита на другій стадії з живим вузлом');
     if (shielded) {
       if (e.damage !== 0) bad.push(tg.id + ': щит, а шкода ' + e.damage);
       continue;
@@ -396,7 +416,7 @@ function act(s: GameState, a: Act, check: boolean): void {
     return;
   }
   if (a.t === 'go') {
-    if (!u.alive || u.side !== s.activeSide || u.kind === 'queen') return; // п29.5: матка нерухома
+    if (!u.alive || u.side !== s.activeSide || u.kind === 'queen' || u.anchor === true) return; // п29.5: матка нерухома; Т.299: вузол щита — теж
     const goal = { x: (a.x + s.map.width) % s.map.width, y: (a.y + s.map.height) % s.map.height };
     const path = findPath(s, u.pos, goal);
     if (check) expect(path?.length ?? null, 'A* проти пошуку в ширину').toBe(bfs(s, u.pos, goal));
