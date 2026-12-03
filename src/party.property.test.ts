@@ -24,6 +24,7 @@ import {
 import {
   KEY_PROJECTS,
   WEAPON_PROJECTS,
+  HEAVY_PROJECTS,
   SQUAD_PROJECTS,
   PROJECTS,
   PROJECT_CATALOG,
@@ -45,6 +46,9 @@ import {
   WORKSHOP_CATALOG,
   deployConsumables,
   equipItem,
+  equipWeapon,
+  fitStockMod,
+  stripStockMod,
   installGunModule,
   itemUnlocked,
   orderItem,
@@ -76,7 +80,7 @@ import {
 import { ASSAULT_THRESHOLDS, DIFFICULTY_MULTIPLIERS, THREAT_MAX, campaignTick, threatDelta, type DifficultyPreset } from './core/campaign';
 import { GATE_RETRY_MINUTES, completeAssault, completeGate, createAssault, createGateMission, gateKeyDone } from './core/assault';
 import { completeMission, createMission } from './core/mission';
-import { FORGE_WEAPONS, isForgeWeapon, WEAPONS } from './core/weapons';
+import { ALL_FORGE_WEAPONS, FORGE_WEAPONS, HEAVY_WEAPONS, isForgeWeapon, isWeaponMod, WEAPON_MOD_IDS, weaponWith } from './core/weapons';
 import { autoBattle } from './core/ai-bot';
 import { createParty, deserializeParty, serializeParty, type Party } from './core/save';
 import { chooseStory, dismissStory, storyCard, storyChoices, storyTick } from './core/story';
@@ -91,6 +95,7 @@ import {
   demolishRoom,
   healPct,
   hireCutPct,
+  MAX_BASE_TURRETS,
   roomMaxLevel,
   sensorRadar,
   startBuild,
@@ -113,8 +118,9 @@ import {
 const RUN = { seed: 20261111, numRuns: 100 };
 // п18.2: генератор бере й ключові протоколи та «Пробивний заряд» (у панелях до п18.5 сховані).
 // п20.4 (ADR-0168): і протоколи та виріб зброї; видача зброї — equipItem (делегує equipWeapon)
-const ALL_PROJECTS = [...PROJECTS, ...KEY_PROJECTS, ...WEAPON_PROJECTS, ...SQUAD_PROJECTS]; // п22.4: і «Тактична мережа»
-const ALL_ITEMS: ItemId[] = [...ITEM_IDS, 'breach-charge', ...FORGE_WEAPONS, ...BREW_IDS]; // п22.5: і витратники казана
+// п29.8 (ADR-0242): і «Грім», «Гейзер», «Збройові модулі» та модулі
+const ALL_PROJECTS = [...PROJECTS, ...KEY_PROJECTS, ...WEAPON_PROJECTS, ...SQUAD_PROJECTS, ...HEAVY_PROJECTS]; // п22.4: і «Тактична мережа»
+const ALL_ITEMS: ItemId[] = [...ITEM_IDS, 'breach-charge', ...FORGE_WEAPONS, ...BREW_IDS, ...HEAVY_WEAPONS, ...WEAPON_MOD_IDS]; // п22.5: і витратники казана
 const CHOICES = ['далека', 'середня', 'впритул', 'відступ'] as const;
 
 // Команда: тип і два «сирі» числа — скільки часу минає або який за порядком об'єкт.
@@ -131,11 +137,14 @@ const WEIGHTS = {
   order: 3,
   equip: 3,
   unequip: 2,
+  rearm: 1, // п29.8: видати зі складу зброю з модулем (equipWeapon з mod)
+  stockmod: 1, // п29.8 (аудит PR #617): модуль на зброю на складі чи з неї (fitStockMod / stripStockMod)
   loot: 2,
   key: 1,
   module: 1, // п22.5: модуль бази чи наступний рівень
   brew: 2, // п22.5: варіння в казані
   unlock: 0, // лише в дебюті OPENING_GATE
+  arm: 0, // п29.8: лише в дебюті OPENING_ARMS
   story: 2, // п27.2 (ADR-0221): поточна сюжетна картка — «Далі» чи варіант вибору
 } as const;
 // п19.3: buy — замовлення перехоплювача в «Кузні», assign — перепризначення ангара.
@@ -161,6 +170,22 @@ const OPENING_CHARGE = ['loot', 'loot', ...OPENING] as const;
 // програє на ≈ 12-й добі), тож «unlock» записує ланцюжок узгоджено з обліком (точки і трофеї —
 // подіями журналу науки); далі — атака брами і випадкові команди (штурми — з турелями).
 const OPENING_GATE = ['unlock', 'gate', 'days', 'gate'] as const;
+// п29.8 (ADR-0242): номер протоколу 6 — дебют зі зброєю й модулями: «arm» записує протоколи гелю, броні, «Шквалу», «Граду»,
+// гранати, «Грому», «Гейзера» й «Збройових модулів» узгоджено з обліком (точки — подіями журналу науки); далі «Град» і
+// магазин — замовлення й очікування, видача «Граду», магазин на нього, «Град» з магазином на склад, назад у руки, модуль
+// знято (номери предметів — порядок досліджених у ALL_ITEMS: 4 — «Град», 8 — магазин).
+const OPENING_ARMS: Cmd[] = [
+  { t: 'arm', n: 0, i: 0 },
+  { t: 'order', n: 0, i: 4 },
+  { t: 'order', n: 0, i: 8 },
+  { t: 'wait', n: 0, i: 0 },
+  { t: 'wait', n: 0, i: 0 },
+  { t: 'equip', n: 0, i: 0 },
+  { t: 'equip', n: 0, i: 1 },
+  { t: 'unequip', n: 0, i: 0 },
+  { t: 'rearm', n: 0, i: 0 },
+  { t: 'unequip', n: 0, i: 1 },
+];
 
 // Один тік партії — у тому порядку, що й partyTick шару відображення (src/main.ts).
 // Т.16: у повітряному бою час заморожено — тік нічого не робить, як і в partyTick.
@@ -189,7 +214,11 @@ function campaignBattle(p: Party, op: 'штурм' | 'брама', hold = false)
   const roles = deployRoles(p.roster, squad) ?? undefined;
   const opts = { squad, items: deployConsumables(p.workshop, squad), ...(roles ? { roles } : {}) };
   const m = op === 'штурм' ? createAssault(p, opts) : createGateMission(p, opts);
-  if (op === 'штурм') expect(m.state.units.filter((u) => u.turret).length, 'турелі штурму').toBe(gateKeyDone(p) ? 2 : 0);
+  // п29.8 (поза кроком; вада тесту з п25.5, ADR-0211): і турелі «Оборонних постів» плану бази — у межах MAX_BASE_TURRETS
+  // (оракул незалежний від `postTurrets`: пости — приміщення `post` плану, разом із «Ключем» — до MAX_BASE_TURRETS)
+  const gate = gateKeyDone(p) ? 2 : 0;
+  const posts = p.base.places.filter((r) => r?.kind === 'post').length;
+  if (op === 'штурм') expect(m.state.units.filter((u) => u.turret).length, 'турелі штурму').toBe(Math.min(MAX_BASE_TURRETS, gate + posts));
   const fought = autoBattle(m.state, undefined, undefined, hold).outcome;
   const outcome = fought === 'триває' ? 'поразка' : fought;
   const aftermath = applyMissionResult(p.roster, m.state, healPct(p.base));
@@ -267,6 +296,7 @@ function apply(p: Party, c: Cmd): Party {
   const inStore = (id: ItemId): boolean => workshop.store[id] > 0;
   const wears = (id: ItemId): boolean => {
     const eq = workshop.equipped[equipped?.id ?? ''];
+    if (isWeaponMod(id)) return eq?.mod === id; // п29.8
     return isForgeWeapon(id) ? eq?.weapon === id : eq?.[slotOf(id)] === true;
   };
   const flying = (): Probe[] => geo.probes.filter((u) => u.detected && u.status === 'летить');
@@ -305,6 +335,16 @@ function apply(p: Party, c: Cmd): Party {
     brew: () => brewItem(econ, workshop, research, p.base, BREW_IDS[c.i % BREW_IDS.length], preset),
     equip: () => fighter && equipItem(workshop, fighter, item(inStore)),
     unequip: () => equipped && unequipItem(workshop, equipped, item(wears)),
+    stockmod: () => {
+      const w = ALL_FORGE_WEAPONS[c.i % ALL_FORGE_WEAPONS.length];
+      const m = WEAPON_MOD_IDS[c.n % WEAPON_MOD_IDS.length];
+      (c.n % 2 === 0 ? fitStockMod : stripStockMod)(workshop, w, m);
+    },
+    rearm: () => {
+      const all = Object.entries(workshop.modded ?? {}).flatMap(([w, per]) => Object.keys(per).map((m) => [w, m] as const));
+      const [w, m] = all[c.i % (all.length || 1)] ?? [ALL_FORGE_WEAPONS[c.i % ALL_FORGE_WEAPONS.length], WEAPON_MOD_IDS[c.n % 3]];
+      if (fighter) equipWeapon(workshop, fighter, w as (typeof ALL_FORGE_WEAPONS)[number], m as (typeof WEAPON_MOD_IDS)[number]);
+    },
     gun: () => {
       const f = pick(intercept.fighters, intercept.fighters, c.n)!; // п19.3: модуль — на обраний перехоплювач
       (f.gunModule ? removeGunModule : installGunModule)(workshop, intercept, f.id);
@@ -337,6 +377,13 @@ function apply(p: Party, c: Cmd): Party {
     repair: () => startRepair(intercept, geo, econ, pick(intercept.fighters, intercept.fighters, c.n)!.id),
     mission: () => mission(p, c.i),
     gate: () => campaignBattle(p, 'брама', c.i % 2 === 1), // п18.4: фінал; брама закрита — відмова ядра; п18.6: непарний i — дозор
+    arm: () => {
+      const ids = ['medkit', 'armor', 'shotgun', 'mg', 'grenade', 'launcher', 'jet', 'weapon-mods'] as const;
+      for (const id of ids.filter((x) => !research.completed.includes(x))) {
+        research.completed.push(id);
+        research.log.push({ type: 'points', day: geoDay(geo), amount: PROJECT_CATALOG[id].points });
+      }
+    },
     unlock: () => {
       for (const d of KEY_PROJECTS) {
         research.completed.push(d.id);
@@ -445,7 +492,8 @@ function broken(p: Party): string[] {
       (vet === 'hardened' ? HARDENED_HP_BONUS : 0);
     const accuracy = 0.6 + (eq?.optics ? OPTICS_ACCURACY_BONUS : 0) + rank * RANK_ACCURACY_BONUS;
     // п20.4 (ADR-0168): зброя ростеру — об'єкт каталогу за слотом екіпірування (без слоту — «Гарт»)
-    must(JSON.stringify(s.weapon) === JSON.stringify(WEAPONS[eq?.weapon ?? 'rifle']), s.id + ': зброя ' + s.weapon.name);
+    // п29.8: з модулем — зброя каталогу з його бонусом (`weaponWith`)
+    must(JSON.stringify(s.weapon) === JSON.stringify(weaponWith(eq?.weapon ?? 'rifle', eq?.mod)), s.id + ': зброя ' + s.weapon.name);
     must(
       s.maxHp === maxHp && Math.abs(s.firingAccuracy - accuracy) < 1e-9,
       s.id + ': характеристики не відповідають екіпіруванню і званню'
@@ -514,15 +562,35 @@ function broken(p: Party): string[] {
       workshop.log.filter((e) => e.type === 'produced' && e.id === id).length +
       workshop.log.reduce((sum, e) => sum + (e.type === 'brewed' && e.id === id ? e.count : 0), 0);
     const slot = slotOf(id);
+    // п29.8: зброя з модулем на складі (`modded`) — і для зброї, і для модуля
+    const modded = Object.entries(workshop.modded ?? {}).reduce(
+      (sum, [w, per]) => sum + Object.entries(per).reduce((k, [m, n]) => k + (w === id || m === id ? (n ?? 0) : 0), 0),
+      0
+    );
     const worn =
-      id === 'gun-module'
+      modded +
+      (id === 'gun-module'
         ? p.intercept.fighters.filter((f) => f.gunModule).length
-        : isForgeWeapon(id) // п20.4: зброя — свій слот; із загиблим повертається на склад
-          ? Object.values(workshop.equipped).filter((eq) => eq.weapon === id).length
-          : Object.values(workshop.equipped).filter((eq) => eq[slot]).length;
+        : isWeaponMod(id)
+          ? Object.values(workshop.equipped).filter((eq) => eq.mod === id).length
+          : isForgeWeapon(id) // п20.4: зброя — свій слот; із загиблим повертається на склад
+            ? Object.values(workshop.equipped).filter((eq) => eq.weapon === id).length
+            : Object.values(workshop.equipped).filter((eq) => eq[slot]).length);
     const lost = workshop.log.filter((e) => e.type === 'equipment_lost' && e.items.includes(slot)).length;
     // п18.4: програний штурм бази забирає половину складу — подія store_lost
-    const raided = workshop.log.reduce((sum, e) => sum + (e.type === 'store_lost' ? (e.lost[id] ?? 0) : 0), 0);
+    // п29.8 (аудит PR #617): і половина зброї з модулем — для зброї й для модуля
+    const raided = workshop.log.reduce(
+      (sum, e) =>
+        sum +
+        (e.type === 'store_lost'
+          ? (e.lost[id] ?? 0) +
+            Object.entries(e.modded ?? {}).reduce(
+              (k, [w, per]) => k + Object.entries(per).reduce((q, [m, n]) => q + (w === id || m === id ? (n ?? 0) : 0), 0),
+              0
+            )
+          : 0),
+      0
+    );
     const kept = workshop.store[id] + worn + lost + raided;
     const usedUp = id === 'medkit' || id === 'grenade' || id === 'breach-charge' || id === 'stim' || id === 'shield';
     must(workshop.store[id] >= 0 && (usedUp ? kept <= made : kept === made), id + ': виготовлено ' + made + ', на обліку ' + kept);
@@ -688,10 +756,11 @@ const partyArb = fc
     fc.nat(),
     fc.constantFrom<DifficultyPreset>('легкий', 'норма', 'складний'),
     fc.nat(OPENING_CHARGE.length),
-    fc.nat(5),
+    fc.nat(6),
     fc.array(cmdArb, { maxLength: 80, size: 'max' })
   )
   .map(([seed, preset, length, protocol, cmds]): [number, DifficultyPreset, Cmd[]] => {
+    if (protocol === 6) return [seed, preset, [...OPENING_ARMS, ...cmds]];
     const opening = (protocol === 5 ? OPENING_GATE : protocol === 4 ? OPENING_CHARGE : OPENING)
       .slice(0, protocol === 5 ? OPENING_GATE.length : length)
       .map((t) => ({ t, n: protocol === 4 ? 3 : 0, i: protocol }));

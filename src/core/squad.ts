@@ -265,6 +265,7 @@ export function applyMissionResult(roster: Roster, state: GameState, healPct = 1
     } else {
       rec.ap = rec.maxAp;
       rec.overwatch = false;
+      delete rec.shells; // п29.8 (ADR-0242): снаряди «Грому» — лічильник бою, не ростеру
       if (settleCareer(rec, career) > 0) promoted.push(rec);
       if (rec.hp < rec.maxHp) {
         const ticks = (rec.maxHp - rec.hp) * HEAL_TICKS_PER_HP;

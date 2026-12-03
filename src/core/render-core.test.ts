@@ -1855,3 +1855,33 @@ describe('п27.6: анімації «Польової допомоги», «Ри
     expect(c.dur).toBe(Math.round(ROLE_MS * 0.5));
   });
 });
+
+// п29.8 (ADR-0242; аудит PR #617): струмінь «Гейзера» — поки вибухом на середній клітинці; HP пачки — з його шкодою
+describe('п29.8: струмінь «Гейзера» в анімаціях', () => {
+  it('без смертей — boom на середній клітинці + числа; зі смертю — boom, згасання, числа; HP «до» — з шкодою струменя', () => {
+    const s1 = unit('s1', 'player', 2, 2);
+    const a1 = unit('a1', 'alien', 3, 2);
+    a1.hp = 4;
+    a1.maxHp = 8;
+    const cells = [
+      { x: 3, y: 2 },
+      { x: 4, y: 2 },
+      { x: 5, y: 2 },
+    ];
+    const live: GameEvent[] = [{ type: 'jet', unitId: 's1', cells, hits: [{ unitId: 'a1', damage: 4 }] }];
+    const anims = animsFromEvents(live, [s1, a1]);
+    expect(anims.map((x) => x.kind)).toEqual(['boom', 'dnum']);
+    expect(anims[0].kind === 'boom' && anims[0].at).toEqual({ x: 4, y: 2 });
+    expect(pendingHp(anims).get('a1')).toBe(8);
+    const a2 = unit('a2', 'alien', 4, 2);
+    a2.hp = 0;
+    a2.alive = false;
+    const dead: GameEvent[] = [
+      { type: 'death', unitId: 'a2', killerId: 's1' },
+      { type: 'jet', unitId: 's1', cells: cells.slice(0, 2), hits: [{ unitId: 'a2', damage: 5 }] },
+    ];
+    const anims2 = animsFromEvents(dead, [s1, a2]);
+    expect(anims2.map((x) => x.kind)).toEqual(['boom', 'death', 'dnum']);
+    expect(anims2[0].kind === 'boom' && anims2[0].at).toEqual({ x: 3, y: 2 });
+  });
+});

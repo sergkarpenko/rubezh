@@ -30,6 +30,7 @@ import {
   preciseShot,
   roleActionBlock,
   setOverwatch,
+  canWatch,
   useDash,
   useStim,
   stimBlock,
@@ -119,8 +120,9 @@ function retreatStep(state: GameState, u: Unit): boolean | null {
 // п18.6 (ADR-0158): тримати позицію в дозорі — ворога не видно або пострілу немає: не йти назустріч,
 // а стати в дозор (3 AP); уже в дозорі чи AP замало — кінець дій. Ворог сам іде до зони висадки
 // (patrol aiStep), тож бій не стоїть. Без hold — логіка байт-у-байт як до п18.6.
+// п29.8 (ADR-0242): зброя без дозору («Гейзер») — дозору немає, кінець дій (бот із новою зброєю — п29.11).
 function holdStep(state: GameState, u: Unit): boolean {
-  if (u.overwatch || u.ap < OVERWATCH_AP_COST) return false;
+  if (u.overwatch || u.ap < OVERWATCH_AP_COST || !canWatch(u.weapon)) return false;
   setOverwatch(state, u.id);
   return true;
 }

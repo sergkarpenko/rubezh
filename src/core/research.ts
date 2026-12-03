@@ -31,8 +31,18 @@ export const MAX_LAB_SLOTS = 3; // після проєкту «Розширен�
 // ключі — не відображувані назви; сейви ≤0.3.0 мігруються при завантаженні,
 // save.ts). Відображувані назви — поле name каталогу.
 // п20.4 (ADR-0168): протоколи зброї — ключі зброї «Кузні» (ForgeWeaponId, weapons.ts).
+// п29.8 (ADR-0242): 'weapon-mods' — протокол «Збройові модулі» (відкриває три модулі «Кузні»).
 export type ProjectId =
-  'armor' | 'optics' | 'medkit' | 'lab-extension' | 'grenade' | 'gun-module' | KeyProjectId | ForgeWeaponId | SquadProjectId;
+  | 'armor'
+  | 'optics'
+  | 'medkit'
+  | 'lab-extension'
+  | 'grenade'
+  | 'gun-module'
+  | KeyProjectId
+  | ForgeWeaponId
+  | SquadProjectId
+  | 'weapon-mods';
 
 // п22.4 (ADR-0186): протоколи розміру загону «Тактична мережа I / II» (ADR-0182 п. 2, 10).
 export type SquadProjectId = 'tac-net-1' | 'tac-net-2';
@@ -103,6 +113,15 @@ export const WEAPON_PROJECTS: ProjectDef[] = [
   { id: 'shotgun', name: WEAPONS.shotgun.name, cost: 80, points: 20 },
   { id: 'sniper', name: WEAPONS.sniper.name, cost: 96, points: 24, prerequisite: 'optics' },
   { id: 'mg', name: WEAPONS.mg.name, cost: 110, points: 28, prerequisite: 'armor' },
+];
+
+// п29.8 (ADR-0242; рішення власника «Свій протокол кожній»): «Грім» — після «Імпульсної гранати», «Гейзер» — після
+// «Шквалу»; «Збройові модулі» відкривають приціл, магазин і ствол. Числа — кандидати до probe п29.11. Окремий масив:
+// панель протоколів (WEAPON_PROJECTS) їх не показує до UI п29.10.
+export const HEAVY_PROJECTS: ProjectDef[] = [
+  { id: 'launcher', name: WEAPONS.launcher.name, cost: 120, points: 30, prerequisite: 'grenade' },
+  { id: 'jet', name: WEAPONS.jet.name, cost: 96, points: 24, prerequisite: 'shotgun' },
+  { id: 'weapon-mods', name: 'Збройові модулі', cost: 80, points: 20 },
 ];
 
 export const LAB_EXTENSION_PROJECT: ProjectId = 'lab-extension';
@@ -179,7 +198,7 @@ export function squadSize(research: Pick<ResearchState, 'completed'>): number {
 }
 
 export const PROJECT_CATALOG: Record<ProjectId, ProjectDef> = Object.fromEntries(
-  [...PROJECTS, ...KEY_PROJECTS, ...WEAPON_PROJECTS, ...SQUAD_PROJECTS].map((p) => [p.id, p])
+  [...PROJECTS, ...KEY_PROJECTS, ...WEAPON_PROJECTS, ...SQUAD_PROJECTS, ...HEAVY_PROJECTS].map((p) => [p.id, p])
 ) as Record<ProjectId, ProjectDef>;
 
 // Відображувана назва протоколу за ключем (для throw-текстів, журналу і

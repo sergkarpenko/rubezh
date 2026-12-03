@@ -157,3 +157,32 @@ describe('п22.5 (ADR-0187): ефекти витратників казана', 
     expect(itemEffect('shield')).toBe('Сам поглинає перше влучання будь-якої шкоди; один на бій');
   });
 });
+
+// п29.8 (ADR-0242): «Грім», «Гейзер», протокол і модулі — тексти з констант ядра (показ — п29.10)
+describe('п29.8: ефекти нової зброї й модулів', () => {
+  it('«Грім» — снаряд по площі й постріл «Гарта»; «Гейзер» — струмінь; протокол і модулі', async () => {
+    const { weaponEffect, projectEffect, WEAPON_MODS_EFFECT } = await import('./effects');
+    const { WEAPONS, SCOPE_ACCURACY, BARREL_RANGE } = await import('../core/weapons');
+    const l = WEAPONS.launcher.launcher!;
+    expect(weaponEffect('launcher')).toBe(
+      'Снаряд по площі (хрест): шкода ' +
+        GRENADE_DAMAGE[0] +
+        '–' +
+        GRENADE_DAMAGE[1] +
+        ' усім, і своїм; дальність ' +
+        l.range +
+        ', ' +
+        l.apCost +
+        ' AP, ' +
+        l.ammo +
+        ' на бій; постріл — як «Гарт»'
+    );
+    expect(projectEffect('jet')).toBe(
+      'Струмінь 3 кл. по лінії: шкода 4–7 усім, і своїм; броня — мінус; ' + WEAPONS.jet.jet!.apCost + ' AP'
+    );
+    expect(projectEffect('weapon-mods')).toBe(WEAPON_MODS_EFFECT);
+    expect(itemEffect('scope')).toBe('+' + String(SCOPE_ACCURACY).replace('.', ',') + ' точності пострілу');
+    expect(itemEffect('mag')).toBe('+1 куля черги «Граду» чи +1 снаряд «Грому»');
+    expect(itemEffect('long-barrel')).toBe('+' + BARREL_RANGE + ' дальності; струмінь «Гейзера» +1 клітинка');
+  });
+});

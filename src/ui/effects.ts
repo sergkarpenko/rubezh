@@ -29,7 +29,16 @@ import {
 import { ARMOR_MAX_HP_BONUS, OPTICS_ACCURACY_BONUS, type ItemId } from '../core/workshop';
 import { GUN_MODULE_DAMAGE } from '../core/intercept';
 import { SPIRES_RADAR_BONUS } from '../core/regions';
-import { isForgeWeapon, WEAPONS, type ForgeWeaponId, type WeaponId } from '../core/weapons';
+import {
+  BARREL_RANGE,
+  isForgeWeapon,
+  isWeaponMod,
+  SCOPE_ACCURACY,
+  WEAPONS,
+  type ForgeWeaponId,
+  type WeaponId,
+  type WeaponModId,
+} from '../core/weapons';
 
 // Частка у відсотках: 0.05 → «5%», 0.95 → «95%».
 export function pct(x: number): string {
@@ -138,6 +147,33 @@ export const BREACH_CHARGE_EFFECT = 'Атака по броньованій ці
 const WEAPON_MODE_NAMES: Record<ShotMode, string> = { snap: '«Швидкий»', aimed: '«Прицільний»', auto: '«Черга»' };
 export function weaponEffect(id: WeaponId): string {
   const w = WEAPONS[id];
+  // п29.8 (ADR-0242): «Гейзер» — струмінь замість пострілу; «Грім» — снаряди по площі понад постріл «Гарта»
+  if (w.jet)
+    return (
+      'Струмінь ' +
+      w.range +
+      ' кл. по лінії: шкода ' +
+      w.damage[0] +
+      '–' +
+      w.damage[1] +
+      ' усім, і своїм; броня — мінус; ' +
+      w.jet.apCost +
+      ' AP'
+    );
+  if (w.launcher)
+    return (
+      'Снаряд по площі (хрест): шкода ' +
+      GRENADE_DAMAGE[0] +
+      '–' +
+      GRENADE_DAMAGE[1] +
+      ' усім, і своїм; дальність ' +
+      w.launcher.range +
+      ', ' +
+      w.launcher.apCost +
+      ' AP, ' +
+      w.launcher.ammo +
+      ' на бій; постріл — як «Гарт»'
+    );
   const m = w.only?.[0];
   const mode =
     m === undefined
@@ -152,7 +188,16 @@ export function weaponEffect(id: WeaponId): string {
   return 'Шкода ' + w.damage[0] + '–' + w.damage[1] + ', дальність ' + w.range + '; ' + mode;
 }
 
-function keyProjectEffect(id: KeyProjectId | ForgeWeaponId): string {
+// п29.8 (ADR-0242): протокол і модулі до зброї (тексти — до UI п29.10; числа з констант ядра).
+export const WEAPON_MODS_EFFECT = 'Приціл, магазин і ствол у «Кузні»: один модуль на зброю';
+export const WEAPON_MOD_EFFECTS: Readonly<Record<WeaponModId, string>> = {
+  scope: '+' + String(SCOPE_ACCURACY).replace('.', ',') + ' точності пострілу',
+  mag: '+1 куля черги «Граду» чи +1 снаряд «Грому»',
+  'long-barrel': '+' + BARREL_RANGE + ' дальності; струмінь «Гейзера» +1 клітинка',
+};
+
+function keyProjectEffect(id: KeyProjectId | ForgeWeaponId | 'weapon-mods'): string {
+  if (id === 'weapon-mods') return WEAPON_MODS_EFFECT;
   return isForgeWeapon(id) ? weaponEffect(id) : KEY_PROJECT_EFFECTS[id];
 }
 
@@ -166,6 +211,7 @@ export function itemEffect(id: ItemId, soldier?: Unit): string {
   if (id === 'stim') return STIM_EFFECT;
   if (id === 'shield') return SHIELD_EFFECT;
   if (id === 'elixir') return ELIXIR_EFFECT;
+  if (isWeaponMod(id)) return WEAPON_MOD_EFFECTS[id];
   return id === 'breach-charge' ? BREACH_CHARGE_EFFECT : projectEffect(id, soldier);
 }
 

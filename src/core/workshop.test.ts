@@ -536,6 +536,12 @@ describe('цех: Т.12 — зняття саме того предмета, щ�
       shield: { name: 'Щит', cost: 40, ticks: 16, trophies: { hound: 1 }, brewed: true },
       // п22.7 (ADR-0189): рецепт із трофеєм чемпіона
       elixir: { name: 'Еліксир чемпіона', cost: 60, ticks: 16, trophies: { champion: 1 }, brewed: true },
+      // п29.8 (ADR-0242): «Грім», «Гейзер» і модулі до зброї
+      launcher: { name: 'Гранатомет «Грім»', cost: 90, ticks: 24 },
+      jet: { name: 'Паромет «Гейзер»', cost: 70, ticks: 20 },
+      scope: { name: 'Приціл', cost: 40, ticks: 16, unlockedBy: 'weapon-mods' },
+      mag: { name: 'Магазин', cost: 40, ticks: 16, unlockedBy: 'weapon-mods' },
+      'long-barrel': { name: 'Ствол', cost: 40, ticks: 16, unlockedBy: 'weapon-mods' },
     });
     expect(itemName('гаубиця' as ItemId)).toBe('гаубиця');
   });

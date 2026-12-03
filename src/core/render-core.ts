@@ -720,6 +720,11 @@ export function hpSnapshot(units: readonly Unit[]): Map<string, number> {
   return new Map(units.map((u) => [u.id, u.hp]));
 }
 
+// п29.8: середня клітинка струменя «Гейзера» (місце тимчасової анімації вибуху)
+function jetMid(cells: readonly Vec2[]): Vec2 {
+  return cells[Math.floor((cells.length - 1) / 2)];
+}
+
 // Т.218: HP юнітів на початку пачки — назад від стану після пачки (шкода додається, зцілення
 // віднімається, межі 0..maxHp). Це точно для всіх, крім юніта з HP 0: надлишкова шкода
 // смертельного влучання невідома — для нього береться знімок (без знімка — межа maxHp).
@@ -730,7 +735,8 @@ function batchStartHp(events: readonly GameEvent[], units: readonly Unit[], hpBe
   };
   for (const e of events) {
     if (e.type === 'shot' && e.hit) add(e.targetId, e.damage);
-    else if (e.type === 'grenade') for (const h of e.hits) add(h.unitId, h.damage);
+    else if (e.type === 'grenade' || e.type === 'jet')
+      for (const h of e.hits) add(h.unitId, h.damage); // п29.8: і струмінь
     else if (e.type === 'heal' || e.type === 'field_aid' || e.type === 'mend') add(e.targetId, -e.healed); // п29.3: лікування заклинача
   }
   const out = new Map<string, number>();
@@ -860,10 +866,12 @@ export function animsFromEvents(
         if (v !== undefined) series.push(v);
       }
       const gr = events[g];
-      if (gr !== undefined && gr.type === 'grenade' && gr.unitId === e.killerId) {
+      if (gr !== undefined && (gr.type === 'grenade' || gr.type === 'jet') && gr.unitId === e.killerId) {
         const bi = anims.length;
         // п26.5 (аудит PR #585): вибух бочки в тумані не малюється і з загиблими — лише їхнє згасання й рахунок HP
-        if ((gr.barrel !== true && gr.bomb !== true) || seen(gr.center)) anims.push(makeBoomAnim(gr.center)); // п29.2: і підривник
+        // п29.8 (ADR-0242): струмінь «Гейзера» — поки вибухом на середній клітинці (свій вигляд — п29.10)
+        if (gr.type === 'jet') anims.push(makeBoomAnim(jetMid(gr.cells)));
+        else if ((gr.barrel !== true && gr.bomb !== true) || seen(gr.center)) anims.push(makeBoomAnim(gr.center)); // п29.2: і підривник
         for (const h of gr.hits) fx(bi, h.unitId, -h.damage);
         for (const v of series) anims.push(makeDeathAnim(v));
         for (const h of gr.hits) {
@@ -896,6 +904,18 @@ export function animsFromEvents(
       // п26.5 (ADR-0217): постріл по бочці — трасер до бочки (влучання — вибух наступною подією grenade)
       const shooter = byId.get(e.shooterId);
       if (shooter !== undefined) tracer(shooter, e.pos, e.hit, i, false);
+      i++;
+      continue;
+    }
+    if (e.type === 'jet') {
+      // п29.8 (ADR-0242): струмінь без смертей — вибух на середній клітинці, числа шкоди (свій вигляд — п29.10)
+      const bi = anims.length;
+      anims.push(makeBoomAnim(jetMid(e.cells)));
+      for (const h of e.hits) fx(bi, h.unitId, -h.damage);
+      for (const h of e.hits) {
+        const t = byId.get(h.unitId);
+        if (t !== undefined && seenUnit(t)) anims.push(makeDNumAnim(t.pos, h.damage, false));
+      }
       i++;
       continue;
     }
