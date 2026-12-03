@@ -30,7 +30,8 @@ import { INTERCEPTOR_COST, WORKSHOP_CATALOG } from '../core/workshop';
 import { SCENARIOS } from '../core/scenarios';
 import { STORY_CARDS, STORY_MONEY, STORY_THREAT, STORY_THREATS, STORY_TRUST } from '../core/story';
 import { SEAL_RETRY_MINUTES, SEAL_RETURN_TRUST } from '../core/second-goal';
-import { HEART_ENEMIES } from '../core/assault';
+import { HEART_ENEMIES, NODE_HP } from '../core/assault';
+import { ENEMY_KINDS } from '../core/enemies';
 import { THREAT_BATTLE_LOST, THREAT_PER_DAY } from '../core/campaign';
 import { STORY_SPEAKERS } from './story-texts';
 import { CHAMPION_CHANCE, CHAMPION_THREAT } from '../core/broods';
@@ -363,12 +364,13 @@ describe('п27.8: вкладка «Сюжет»', () => {
     expect(t).toContain('повертається з довірою ' + SEAL_RETURN_TRUST);
     expect(t).toContain('поразка чи евакуація — +' + THREAT_BATTLE_LOST + ' загрози і повтор через добу');
     expect(t).toContain('Серце Розриву — після всіх печатей: бій за правилами Брами, ' + HEART_ENEMIES + ' ворогів (+1 з 5-м бійцем)');
+    expect(t).toContain('і бос «Вартовий» (вкладка «Вороги й місії»)'); // п29.7 (ADR-0241)
     expect(t).toContain('+' + THREAT_PER_DAY + ' за добу');
   });
 
   it('аудит PR #597: літерали README про сюжет і другу мету — числа ядра (README будується не з констант)', () => {
     expect(STORY_THREATS).toEqual([20, 40, 60, 75, 90]);
-    expect([SEAL_RETURN_TRUST, HEART_ENEMIES, THREAT_BATTLE_LOST, THREAT_PER_DAY]).toEqual([25, 7, 10, 2]);
+    expect([SEAL_RETURN_TRUST, HEART_ENEMIES, THREAT_BATTLE_LOST, THREAT_PER_DAY]).toEqual([25, 5, 10, 2]);
     expect([CHAMPION_THREAT, CHAMPION_CHANCE]).toEqual([40, 0.5]);
     expect(STORY_CARDS.length).toBe(39); // README: «39 сюжетних карток (32 у першій меті і сім у другій)»
   });
@@ -435,5 +437,30 @@ describe('п24.7: «Як грати» з верху і з липкими вкл�
     // п28.4 (ADR-0231): тло рядка — та сама змінна палітри, що й тло екрана (у кожній темі)
     expect(head).toContain('background: rgb(var(--nk-17))');
     expect(rule('      #help-screen')).toContain('background: rgb(var(--nk-17) / 0.95)');
+  });
+});
+
+// п29.7 (ADR-0241; рішення власника «Слабший, супровід 5»): рядок Вартового у «Ворогах і місіях» — числа з ядра,
+// промінь раз за хід (ціна променя — усі AP Вартового; рішення «Стоїть біля Серця»).
+describe('п29.7: Вартовий у «Ворогах і місіях»', () => {
+  it('HP, броня, шкода й дальність променя — з ENEMY_KINDS; «раз за хід»', () => {
+    freshHelp();
+    const t = $('help-foes').textContent ?? '';
+    const w = ENEMY_KINDS.warden;
+    expect(w.weapon.modes.aimed.apCost).toBe(w.ap); // промінь — увесь хід
+    expect(t).toContain(
+      'у фіналі «Серце Розриву»: HP ' +
+        w.hp +
+        ', броня ' +
+        w.armor +
+        '; промінь ' +
+        w.weapon.damage.join('–') +
+        ' раз за хід — по всіх на лінії (з дозору — лише ціль) до ' +
+        w.weapon.range +
+        ' клітинок; помітивши загін, не підходить — стоїть і б’є. На другій стадії — щит, поки живий хоч один вузол (HP ' +
+        NODE_HP +
+        ').'
+    );
+    expect([w.hp, w.weapon.damage, w.weapon.range]).toEqual([40, [3, 5], 12]);
   });
 });

@@ -124,6 +124,14 @@ describe('п27.4: печаті районів (EARS 6)', () => {
     expect(p.campaign.threat).toBe(30 + THREAT_BATTLE_LOST); // закрита печать загрози не змінює («Як до Брами»)
     p.geo.minute = 600 + SEAL_RETRY_MINUTES;
     expect(sealOpen(p, 'north')).toBe(true);
+    // Т.294: закрита після поразки печать знімає свій повтор — сейв завантажується (до виправлення — «друга мета»)
+    completeSeal(p, 'east', 'поразка');
+    completeSeal(p, 'north', 'перемога');
+    expect(p.campaign.second?.sealReadyAt).toEqual({ east: 600 + 2 * SEAL_RETRY_MINUTES });
+    p.geo.minute = 600 + 2 * SEAL_RETRY_MINUTES;
+    completeSeal(p, 'east', 'перемога');
+    expect(p.campaign.second && 'sealReadyAt' in p.campaign.second).toBe(false);
+    expect(deserializeParty(serializeParty(p)).campaign.second).toEqual(p.campaign.second);
   });
 
   it('район, що вийшов, — печать доступна і повертає район з довірою 25 («Печать повертає район»)', () => {
@@ -156,7 +164,7 @@ describe('п27.4: «Серце Розриву»', () => {
     expect(p.geo.log.filter((e) => e.type === 'heart_open')).toHaveLength(1);
   });
 
-  it('бій — за правилами Брами, 7 ворогів у зоні 3 × 3; з пʼятим бійцем — вісім, на клітинках зони', () => {
+  it('бій — за правилами Брами, 5 ворогів у зоні 3 × 3 (п29.7; було 7); з пʼятим бійцем — шість, на клітинках зони', () => {
     const p = sealedAll();
     tick(p);
     p.campaign.threat = 11; // п29.2: нижче порога рою — склад без зграї (зграя в «Серці» — enemies-p29.test.ts)
@@ -172,7 +180,9 @@ describe('п27.4: «Серце Розриву»', () => {
     const big = createHeartMission(p, { squad: five });
     const aliens = crew(big.state);
     expect(aliens).toHaveLength(HEART_ENEMIES + 1);
-    expect(new Set(aliens.map((u) => u.pos.x + ',' + u.pos.y))).toEqual(cells);
+    const taken = new Set(aliens.map((u) => u.pos.x + ',' + u.pos.y));
+    expect(taken.size).toBe(HEART_ENEMIES + 1);
+    for (const c of taken) expect(cells.has(c)).toBe(true);
   });
 
   it('перемога — знову «перемога», другий рядок рахунку; перший рахунок не змінюється', () => {
@@ -237,6 +247,11 @@ describe('п27.4: сейв v8 з другою метою', () => {
     expect(() => deserializeParty(bad((c) => (c.status = 'перемога')))).toThrow('друга мета');
     expect(() => deserializeParty(bad((c) => (c.second = { sealed: [], victoryDay: 3, score: null })))).toThrow('друга мета');
     expect(() => deserializeParty(bad((c) => (c.second = null)))).toThrow('друга мета');
+    // Т.294 (аудит PR #616): сейв v8 до виправлення completeSeal — повтор закритої печаті; вантажиться без нього
+    const stale = deserializeParty(
+      bad((c) => (c.second = { sealed: ['west'], sealReadyAt: { west: 9, north: 7 }, victoryDay: null, score: null }))
+    );
+    expect(stale.campaign.second).toEqual({ sealed: ['west'], sealReadyAt: { north: 7 }, victoryDay: null, score: null });
   });
 
   it('validSecond і copySecond: зайві ключі не переживають копії', () => {
@@ -248,7 +263,11 @@ describe('п27.4: сейв v8 з другою метою', () => {
     const all = ['west', 'north', 'east', 'south'];
     const score = { probesShotDown: 0, missionsWon: 1, veteransAlive: 2, moneyLeft: 3, total: 4 };
     expect(validSecond({ sealed: [], heartReadyAt: 0, victoryDay: null, score: null }, 'триває')).toBe(false); // «Серце» без печаток
-    expect(validSecond({ sealed: ['west'], sealReadyAt: { west: 9 }, victoryDay: null, score: null }, 'триває')).toBe(false);
+    // Т.294: повтор закритої печаті (сейв до виправлення completeSeal) — не відмова; копія його відкидає
+    const stale = { sealed: ['west' as const], sealReadyAt: { west: 9 }, victoryDay: null, score: null };
+    expect(validSecond(stale, 'триває')).toBe(true);
+    expect(copySecond(stale)).toEqual({ sealed: ['west'], victoryDay: null, score: null });
+    expect(copySecond({ ...stale, sealReadyAt: { west: 9, north: 7 } })).toEqual({ ...stale, sealReadyAt: { north: 7 } });
     expect(validSecond({ sealed: all, victoryDay: 3, score }, 'перемога')).toBe(false); // перемога без відкритого «Серця»
     expect(validSecond({ sealed: all, heartReadyAt: 0, victoryDay: 3, score: {} }, 'перемога')).toBe(false);
     expect(validSecond({ sealed: all, heartReadyAt: 0, victoryDay: 3, score: { ...score, total: NaN } }, 'перемога')).toBe(false);
