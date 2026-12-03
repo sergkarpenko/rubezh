@@ -37,7 +37,7 @@ import { weaponIconHtml } from './weapon-icon';
 // (ITEM_IDS ядра лишається п'ятьма предметами: на нього спираються бот і скрипти вимірів).
 // п20.4 (ADR-0168): і зброя «Кузні» — замовлення і склад тут, видача — у вікні спорядження
 // п29.10 (ADR-0244; ADR-0242, ADR-0243): «Легка броня» і «Глушник», «Грім» і «Гейзер», три модулі до зброї — у UI «Кузні»
-// (ITEM_IDS, FORGE_WEAPONS і BREW_IDS ядра лишаються переліками бота партії до п29.11)
+// (ITEM_IDS, FORGE_WEAPONS і BREW_IDS ядра — базові переліки; бот партії з п29.11 бере й нове — `CAMPAIGN_POLICY`)
 export const WORKSHOP_UI_ITEMS: readonly ItemId[] = [
   ...ITEM_IDS,
   'light-armor',

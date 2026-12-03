@@ -81,7 +81,7 @@ describe('п29.9: каталог, протокол і переліки', () => {
     expect(HEAVY_PROJECTS.map((p) => p.id)).toContain('jammer');
   });
 
-  it('переліки інтерфейсу й бота — без нових предметів до п29.10–п29.11; ядро знає шашку', () => {
+  it('базові переліки — без нових предметів (UI — з п29.10, бот — політикою з п29.11); ядро знає шашку', () => {
     expect(ITEM_IDS).toEqual(['medkit', 'grenade', 'optics', 'armor', 'gun-module']);
     expect(BREW_IDS).toEqual(['stim', 'shield', 'elixir']);
     expect(ALL_BREW_IDS).toEqual(['stim', 'shield', 'elixir', 'smoke']);

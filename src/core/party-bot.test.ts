@@ -607,7 +607,23 @@ describe('п18.6: політика кампанії (CAMPAIGN_POLICY)', () => {
     expect(CAMPAIGN_POLICY).toMatchObject({
       name: 'campaign',
       scientistsUpTo: 5,
-      projects: ['armor', 'rift-anatomy', 'gate-bearing', 'gate-key', 'tac-net-1', 'tac-net-2', 'shotgun', 'mg', 'optics', 'sniper'],
+      // п29.11 (ADR-0245): «Гель», «Граната», «Грім», «Глушник» — перед зброєю
+      projects: [
+        'armor',
+        'rift-anatomy',
+        'gate-bearing',
+        'gate-key',
+        'tac-net-1',
+        'tac-net-2',
+        'medkit',
+        'grenade',
+        'launcher',
+        'jammer',
+        'shotgun',
+        'mg',
+        'optics',
+        'sniper',
+      ],
       scientistSpecs: ['researcher', 'researcher', 'researcher', 'researcher', 'alchemist'],
       base: [
         { kind: 'post', level: 1 },
@@ -615,10 +631,12 @@ describe('п18.6: політика кампанії (CAMPAIGN_POLICY)', () => {
         { kind: 'infirmary', level: 1 },
         { kind: 'barracks', level: 1 },
       ],
-      brew: ['elixir', 'stim', 'shield'],
+      brew: ['elixir', 'stim', 'shield', 'smoke'],
       holdCover: true,
       weapons: true,
-      workshopOrders: ['armor', 'breach-charge'],
+      workshopOrders: ['armor', 'light-armor', 'breach-charge', 'jammer'],
+      lightArmor: ['assault', 'sniper', 'medic', 'none'], // п29.11: легка броня всім, «Грім» — медикам і бійцям без ролі
+      weaponRoles: { medic: 'launcher', none: 'launcher' },
       equip: true,
       fireScientistsWhenDone: true,
       reserveTrophies: true,
@@ -647,7 +665,9 @@ describe('п18.6: політика кампанії (CAMPAIGN_POLICY)', () => {
   // у першому фіналі, загиблих 33 → 9.
   // п27.2 (вибір бота в сюжетних картках, ADR-0221): ланцюжок 14 / 29 / 32-га, перемога на 33-й у першому фіналі, загиблих 9 → 16.
   // п29.2 (рій і підривник, ADR-0236): «Ключ брами» на 37-й, перемога на 37-й у першому фіналі, загиблих 16 → 14.
-  it('повна партія, сід 7 «норма»: ланцюжок 14 / 29 / 37-ма доба, зброя й «Тактична мережа» до «Пеленгу», перемога на 44-й у четвертому фіналі (п29.9); байт-у-байт', () => {
+  // п29.11 (бот з новим спорядженням, ADR-0245): «Гель», «Граната», «Грім», «Глушник» перед зброєю — ланцюжок 16 / 35 / 38-ма,
+  // перемога на 38-й у першому фіналі (п29.9 — 44-та, у четвертому), загиблих 40 → 10.
+  it('повна партія, сід 7 «норма»: ланцюжок 16 / 35 / 38-ма доба, зброя й «Тактична мережа» до «Пеленгу», перемога на 38-й у першому фіналі (п29.11); байт-у-байт', () => {
     const days: Record<string, number> = {};
     const r = simulateParty(7, 'норма', {
       policy: CAMPAIGN_POLICY,
@@ -655,21 +675,25 @@ describe('п18.6: політика кампанії (CAMPAIGN_POLICY)', () => {
         for (const id of p.research.completed) days[id] ??= Math.floor(p.geo.minute / 1440) + 1;
       },
     });
-    expect([r.outcome, r.endDay, r.gateAttempts, r.assaults, r.soldiersLost]).toEqual(['перемога', 44, 4, 0, 40]); // п29.9 (важка броня замість «Композитної») — 44-та, 4 спроби, 40; п29.2 — 37-ма, 1 спроба, 14; п27.2 — 33-тя, 1 спроба, 16; п26.4 — 31-ша, 1 спроба, 9; п26.2 (ШІ ворога) — загиблих 24 → 33; п25.6 — 36-та, 2 спроби, 24; п22.5 (ADR-0187): 41-ша → 31-ша; п22.8 — 30-та; п23.2 — загиблих 9 → 3; п23.3 (мапи районів) — 3 → 9
+    expect([r.outcome, r.endDay, r.gateAttempts, r.assaults, r.soldiersLost]).toEqual(['перемога', 38, 1, 0, 10]); // п29.11 — 38-ма, 1 спроба, 10; п29.9 (важка броня замість «Композитної») — 44-та, 4 спроби, 40; п29.2 — 37-ма, 1 спроба, 14; п27.2 — 33-тя, 1 спроба, 16; п26.4 — 31-ша, 1 спроба, 9; п26.2 (ШІ ворога) — загиблих 24 → 33; п25.6 — 36-та, 2 спроби, 24; п22.5 (ADR-0187): 41-ша → 31-ша; п22.8 — 30-та; п23.2 — загиблих 9 → 3; п23.3 (мапи районів) — 3 → 9
     expect(r.completedProjects).toEqual([
       'optics',
-      'shotgun',
+      'medkit',
       'armor',
       'rift-anatomy',
       'tac-net-1',
-      'mg',
+      'grenade',
       'tac-net-2',
+      'launcher',
+      'jammer',
+      'shotgun',
+      'mg',
       'sniper',
       'gate-bearing',
       'gate-key',
     ]);
     expect([days['rift-anatomy'], days['tac-net-1'], days['tac-net-2'], days['gate-bearing'], days['gate-key']]).toEqual([
-      14, 18, 24, 29, 37,
+      16, 19, 24, 35, 38,
     ]);
     expect(simulateParty(7, 'норма', { policy: CAMPAIGN_POLICY })).toEqual(r);
   }, 30_000);
@@ -693,8 +717,19 @@ describe('п18.6: політика кампанії (CAMPAIGN_POLICY)', () => {
   // і 101 (52-га, 5); після аудиту PR #611 (трутень по бочці — раз за хід, «Попіл» у вибуху) сід 48 виграє — сід 101
   // п29.3 (ADR-0237, привид і заклинач): сід 101 виграє на 39-й з першої спроби; скан 1–400 «складного» — поразка після
   // спроб Брами лише в сіду 393 (55-та, 6 спроб, 3 штурми); на сідах 1–60 перемог 55 (на `main` `dc296d6` — 56)
-  it('повна партія, сід 393 «складний»: фінали програно, поразка за загрозою на 56-й добі', () => {
-    const r = simulateParty(393, 'складний', { policy: CAMPAIGN_POLICY });
+  // п29.11 (бот з новим спорядженням, ADR-0245): скан «складного» 1–400 — поразки після спроб Брами немає жодної; тест — на
+  // політиці без нового спорядження (як до п29.11): вона ж доводить, що бот без «Грому», легкої броні, шашки й глушника
+  // грає байт у байт як до п29.11 (сід 393 — та сама 56-та доба)
+  it('повна партія, сід 393 «складний», політика без спорядження п29.11: фінали програно, поразка за загрозою на 56-й добі', () => {
+    const before: PartyBotPolicy = {
+      ...CAMPAIGN_POLICY,
+      projects: ['armor', 'rift-anatomy', 'gate-bearing', 'gate-key', 'tac-net-1', 'tac-net-2', 'shotgun', 'mg', 'optics', 'sniper'],
+      workshopOrders: ['armor', 'breach-charge'],
+      brew: ['elixir', 'stim', 'shield'],
+      lightArmor: undefined,
+      weaponRoles: undefined,
+    };
+    const r = simulateParty(393, 'складний', { policy: before });
     expect([r.outcome, r.endDay, r.gateAttempts, r.assaults]).toEqual(['поразка', 56, 5, 3]); // п29.9 (важка броня) — 56-та, 5 спроб; п29.3 — 55-та, 6; п29.2 — сід 101, 52-га, 5 спроб; п27.2 — сід 111, 43-тя, 4 спроби; п26.4 — сід 191, 52-га, 6 спроб; п25.5: сід 45, 78-ма, 5 спроб; п22.6: сід 9 «норма» — 38-ма, 4 спроби; п22.8 — сід 20, 32-га, 2; п23.3 — сід 97, 65-та, 5
   }, 30_000);
 
