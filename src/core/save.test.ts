@@ -481,10 +481,11 @@ describe('save: цех (П11.3, ADR-0026)', () => {
     p.workshop.store['medkit'] = 1;
     equipItem(p.workshop, p.roster.soldiers[0], 'armor');
     equipItem(p.workshop, p.roster.soldiers[0], 'medkit');
-    expect(p.roster.soldiers[0].maxHp).toBe(12);
+    expect(p.roster.soldiers[0].maxAp).toBe(8); // п29.9: важка броня — −2 AP і броня 1; міграції немає
     const restored = deserializeParty(serializeParty(p, 'T'));
     expect(restored.workshop.equipped).toEqual(p.workshop.equipped);
-    expect(restored.roster.soldiers[0].maxHp).toBe(12);
+    expect(restored.roster.soldiers[0].maxAp).toBe(8);
+    expect(restored.roster.soldiers[0].armor).toBe(1);
     expect(serializeParty(restored, 'T')).toBe(serializeParty(p, 'T'));
   });
 
@@ -809,8 +810,11 @@ describe('Т.218: сутність у коді — `probe`, на диску — 
 // п29.8 (ADR-0242): склад — п'ять нових ключів із нулями (`emptyStore`: «Грім», «Гейзер», три модулі), траєкторія та сама
 // (без цих ключів — байт у байт еталон п29.2): 113 231 → 113 286, FNV-1a 1189644315 → 3990431634; версія 7 без `story` —
 // 112 268 → 112 323, FNV-1a 3041155518 → 2875985385.
+// п29.9 (ADR-0243): склад — три нові ключі з нулями (легка броня, глушник, шашка: +37 байтів) і «Композитна броня» бота
+// стає важкою (броня 1, −2 AP замість +2 HP) — інша траєкторія боїв і партії (зі старою дією броні — лише +37 байтів):
+// 113 286 → 112 990, FNV-1a 3990431634 → 2993838324; версія 7 без `story` — 112 323 → 112 414, FNV-1a 2875985385 → 1288293055.
 describe('Т.218 (аудит PR #536): золотий сейв — еталон сейва партії бота (п27.2: v8)', () => {
-  it('сід 7, політика кампанії, 20 діб: FNV-1a і довжина сейва — еталон п29.8', () => {
+  it('сід 7, політика кампанії, 20 діб: FNV-1a і довжина сейва — еталон п29.9', () => {
     let s = '';
     simulateParty(7, 'норма', {
       policy: CAMPAIGN_POLICY,
@@ -819,11 +823,11 @@ describe('Т.218 (аудит PR #536): золотий сейв — еталон 
         s = serializeParty(p as Party);
       },
     });
-    expect(s.length).toBe(113286);
-    expect(textSeed(s)).toBe(3990431634);
+    expect(s.length).toBe(112990);
+    expect(textSeed(s)).toBe(2993838324);
   });
 
-  it('аудит PR #590: без вибору бота — сейв без поля `story` з версією 7 — еталон п29.8 (до п29.2 — байт у байт еталон п26.6)', () => {
+  it('аудит PR #590: без вибору бота — сейв без поля `story` з версією 7 — еталон п29.9 (до п29.2 — байт у байт еталон п26.6)', () => {
     let s = '';
     simulateParty(7, 'норма', {
       policy: { ...CAMPAIGN_POLICY, story: undefined },
@@ -835,7 +839,7 @@ describe('Т.218 (аудит PR #536): золотий сейв — еталон 
     const d = JSON.parse(s);
     delete d.state.story;
     const v7 = JSON.stringify({ ...d, version: 7 });
-    expect(v7.length).toBe(112323);
-    expect(textSeed(v7)).toBe(2875985385);
+    expect(v7.length).toBe(112414);
+    expect(textSeed(v7)).toBe(1288293055);
   }, 30_000);
 });

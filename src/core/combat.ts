@@ -112,6 +112,8 @@ export interface Unit {
   raged?: boolean;
   // п29.8 (ADR-0242): снарядів «Грому» випущено в цьому бою (поза сейвом, як решта бою); без поля — жодного
   shells?: number;
+  // п29.9 (ADR-0243): заглушений «Глушником» — свій наступний хід пропускає (на його початку AP = 0, позначка знімається)
+  jammed?: boolean;
 }
 
 // П11.4 (ADR-0058): витратники юніта в цьому бою. «По одній на місцію»:
@@ -125,6 +127,8 @@ export interface UnitItems {
   stim?: boolean; // п22.5 (ADR-0187): «Стимулятор» — дія за 0 AP, +STIM_AP_BONUS цього ходу
   shield?: boolean; // п22.5 (ADR-0187): «Щит» — сам поглинає перше влучання будь-якої шкоди
   elixir?: boolean; // п22.7 (ADR-0189): позначка «Еліксиру чемпіона» — stim і shield узято з нього
+  smoke?: boolean; // п29.9 (ADR-0243): «Димова шашка» — дія «Кидок шашки» (throwSmoke)
+  jammer?: boolean; // п29.9 (ADR-0243): «Глушник» — дія «Глушник» (useJammer)
 }
 
 // п16.3 (ADR-0147 п. 3, 11): роль оперативника і прапорець «дію використано»
@@ -190,7 +194,20 @@ export type GameEvent =
   // щит Вартового поглинув шкоду влучання (перед подією шкоди)
   | { type: 'nest_call'; unitId: string; spawned: string[] }
   | { type: 'boss_stage'; unitId: string }
-  | { type: 'boss_shield'; unitId: string; absorbed: number };
+  | { type: 'boss_shield'; unitId: string; absorbed: number }
+  // п29.9 (ADR-0243): «Димова шашка» — хмара на клітинках `cells`; «Глушник» — заглушені `targets` (порядок юнітів);
+  // заглушений пропустив хід (на початку ходу своєї сторони, після події `turn`); хмара розвіялась (на початку ходу загону)
+  | { type: 'smoke'; unitId: string; center: Vec2; cells: Vec2[] }
+  | { type: 'jam'; unitId: string; targets: string[] }
+  | { type: 'jammed'; unitId: string }
+  | { type: 'smoke_end'; cells: Vec2[] };
+
+// п29.9 (ADR-0243): хмара «Димової шашки» — клітинки й скільки ще початків ходу сторони кидача вона простоїть.
+export interface SmokeCloud {
+  cells: Vec2[];
+  left: number;
+  side: Side; // хто кинув: хмара рахує початки ходу цієї сторони (аудит PR #618)
+}
 
 // п29.5 (ADR-0239, рішення власника «Матка в лігві»): матка гнізда кличе зграю — на кожному `every`-му завершеному
 // ході ворогів, на другій стадії — щоходу; живих трутнів на полі не більше `cap` (кличе до `size`, скільки влізе).
@@ -296,6 +313,8 @@ export interface GameState {
   // п26.4 (ADR-0216; ADR-0213 п. 15): зона висадки місії зонда (кут за сідом) — патруль ворогів іде до неї;
   // без поля — SQUAD_SPAWN, як досі (інциденти, штурм, Брама).
   landing?: Vec2[];
+  // п29.9 (ADR-0243): хмари «Димової шашки» (огляд — `hasLineOfSight`); без поля — огляд як до п29.9
+  smoke?: SmokeCloud[];
 }
 
 export const MOVE_AP_PER_CELL = 1;
@@ -325,6 +344,15 @@ export const WARD_AMOUNT = 4;
 export const MEND_AMOUNT = 3;
 export const CAST_RANGE = 6;
 export const CAST_AP_COST = 4;
+// п29.9 (ADR-0243; рішення власника «Як граната, 3 ходи», «Голем і рій, радіус 3»; числа — кандидати до probe п29.11):
+// шашка кидається як граната (AP, дальність, лінія рельєфу, хрест), хмара стоїть SMOKE_TURNS ходів кожної сторони;
+// глушник — дія бійця за JAM_AP_COST: голем і трутні рою в радіусі JAM_RADIUS (Чебишев) пропускають наступний хід.
+export const SMOKE_AP_COST = 4;
+export const SMOKE_RANGE = 6;
+export const SMOKE_TURNS = 3;
+export const JAM_AP_COST = 4;
+export const JAM_RADIUS = 3;
+export const JAM_KINDS: readonly EnemyKind[] = ['golem', 'swarm'];
 
 // п16.3 (ADR-0147 п. 3): дії ролей; числа — кандидати, probe п16.5.
 export const STIM_AP_BONUS = 3; // п22.5: «Стимулятор» — +3 AP цього ходу, сам — 0 AP (кандидат, probe п22.8)
@@ -505,17 +533,19 @@ export function shotBonus(state: GameState, u: Unit): number {
 interface SightCache {
   sig: string;
   blocked: ReadonlySet<string>;
-  side: Partial<Record<Side, { blockers: Set<string>; seen: Unit[] }>>;
+  smoke?: ReadonlySet<string>; // п29.9: клітинки хмар (аудит PR #618: не будувати на кожну лінію)
+  side: Partial<Record<Side, { blockers: Set<string>; seen: Unit[]; lined?: Set<string> }>>;
 }
 const sightCache = new WeakMap<GameState, SightCache>();
 
-function sightOf(state: GameState, side: Side): { blockers: Set<string>; seen: Unit[] } {
+function sightOf(state: GameState, side: Side): { blockers: Set<string>; seen: Unit[]; lined?: Set<string> } {
   // ключ кешу — живі юніти з позиціями і стіни (у тестах стан міняють напряму)
   let sig = state.map.width + 'x' + state.map.height + '#' + state.map.blocked.size + ':';
   for (const u of state.units) if (u.alive) sig += u.id + '@' + u.pos.x + ',' + u.pos.y + (u.revealed ? '!' : '') + ';';
+  for (const c of state.smoke ?? []) sig += '~' + c.cells.map(key).join('|'); // п29.9: хмари змінюють огляд
   let c = sightCache.get(state);
   if (!c || c.sig !== sig || c.blocked !== state.map.blocked) {
-    c = { sig, blocked: state.map.blocked, side: {} };
+    c = { sig, blocked: state.map.blocked, smoke: smokeCells(state), side: {} };
     sightCache.set(state, c);
   }
   const hit = c.side[side];
@@ -529,25 +559,35 @@ function sightOf(state: GameState, side: Side): { blockers: Set<string>; seen: U
   // п29.4 (ADR-0238): генератор «Оборони» теж без огляду
   const viewers = own.filter((u) => !u.anchor && !u.objective);
   const memo = new Map<Unit, Map<string, boolean>>(viewers.map((v) => [v, new Map()]));
-  const seen = foes.filter((e) => viewers.some((v) => firstPassSees(state, v, e.pos, at, memo.get(v) as Map<string, boolean>)));
+  const smoke = c.smoke;
+  const seen = foes.filter((e) => viewers.some((v) => firstPassSees(state, v, e.pos, at, memo.get(v) as Map<string, boolean>, smoke)));
   const blockers = new Set<string>([...own, ...seen].map((u) => key(u.pos)));
-  const res = { blockers, seen };
+  // п29.9: закривачі лінії з хмарами — один раз на стан огляду
+  const res = { blockers, seen, ...(smoke ? { lined: new Set([...blockers, ...smoke]) } : {}) };
   c.side[side] = res;
   return res;
 }
 
-function firstPassSees(state: GameState, v: Unit, c: Vec2, at: Map<string, Unit>, memo: Map<string, boolean>): boolean {
+function firstPassSees(
+  state: GameState,
+  v: Unit,
+  c: Vec2,
+  at: Map<string, Unit>,
+  memo: Map<string, boolean>,
+  smoke: ReadonlySet<string> | undefined // п29.9: хмара — стіна для огляду, у хмарі видно лише впритул
+): boolean {
   if (!inView(state, v, c)) return false; // п26.4: огляд мапи й балкона, ліхтарі
+  if (smokeSeparates(smoke, v.pos, c)) return false;
   const ck = key(c);
   const m = memo.get(ck);
   if (m !== undefined) return m;
   const clear = (a: Vec2, b: Vec2): boolean => {
     const line = bresenham(a, b);
     for (let i = 1; i < line.length - 1; i++) {
-      if (isBlocked(state.map, line[i])) return false;
+      if (isBlocked(state.map, line[i]) || smoke?.has(key(line[i]))) return false;
       const u = at.get(key(line[i]));
       if (u === undefined || u === v) continue;
-      if (u.side === v.side || firstPassSees(state, v, line[i], at, memo)) return false;
+      if (u.side === v.side || firstPassSees(state, v, line[i], at, memo, smoke)) return false;
     }
     return true;
   };
@@ -577,9 +617,15 @@ export function seenEnemies(state: GameState, side: Side): Unit[] {
 // закривачів сторони (sightBlockers). Растеризація залежить від напрямку, тож лінія чиста,
 // якщо чиста хоч в один бік — за тих самих закривачів правило симетричне (ADR-0087).
 // ignore — клітинка, яку не рахувати закривачем (юніт, що оцінює позицію, куди піде, ШІ).
+// п29.9 (ADR-0243): хмара «Димової шашки» — закривач для обох сторін (лінія крізь неї закрита), а хто в ній — бачить
+// і видимий лише впритул (Чебишев 1); лінія кидка (`hasTerrainLine`) хмари не бачить.
 export function hasLineOfSight(state: GameState, from: Vec2, to: Vec2, side: Side, ignore?: Vec2): boolean {
-  let blockers = sightBlockers(state, side);
-  if (ignore !== undefined && blockers.has(key(ignore))) {
+  const sight = sightOf(state, side);
+  const smoke = sightCache.get(state)?.smoke;
+  if (smokeSeparates(smoke, from, to)) return false;
+  let blockers: ReadonlySet<string> = sight.lined ?? sight.blockers;
+  // ignore — лише юніт: клітинку хмари закривачем лишаємо
+  if (ignore !== undefined && sight.blockers.has(key(ignore)) && !smoke?.has(key(ignore))) {
     const b = new Set(blockers);
     b.delete(key(ignore));
     blockers = b;
@@ -709,6 +755,7 @@ export function endTurn(state: GameState): void {
   for (const w of state.waves ?? []) reinforceStep(state, w, next); // п29.4: хвилі «Оборони» — той самий крок
   if (next === 'player' && state.nest) nestCall(state, state.nest); // п29.5: кінець ходу ворогів
   state.activeSide = next;
+  if (state.smoke) smokeTick(state, next); // п29.9: хмари рахують початки ходу сторони кидача
   // на початку свого ходу дозор скидається (AP зарезервовані минулого разу)
   for (const u of state.units)
     if (u.side === next && u.alive) {
@@ -716,6 +763,36 @@ export function endTurn(state: GameState): void {
       u.overwatch = false;
     }
   state.log.push({ type: 'turn', turn: state.turn, side: next });
+  // п29.9 (ADR-0243): заглушений «Глушником» пропускає цей хід — AP 0
+  for (const u of state.units)
+    if (u.side === next && u.jammed) {
+      delete u.jammed;
+      if (!u.alive) continue;
+      u.ap = 0;
+      state.log.push({ type: 'jammed', unitId: u.id });
+    }
+}
+
+// п29.9 (ADR-0243): хмара, кинута в хід загону N, стоїть ходи ворогів N, N+1, N+2 і зникає на початку ходу загону N+3
+// (кинута стороною ворогів — так само від її ходів: «3 ходи кожної сторони»).
+function smokeTick(state: GameState, next: Side): void {
+  const clouds = state.smoke ?? [];
+  for (const c of clouds) if (c.side === next) c.left -= 1;
+  for (const c of clouds) if (c.left <= 0) state.log.push({ type: 'smoke_end', cells: c.cells.map((p) => ({ ...p })) });
+  const rest = clouds.filter((c) => c.left > 0);
+  if (rest.length > 0) state.smoke = rest;
+  else delete state.smoke;
+}
+
+// п29.9 (ADR-0243): клітинки під хмарами (undefined — хмар немає, огляд як до п29.9).
+export function smokeCells(state: Pick<GameState, 'smoke'>): ReadonlySet<string> | undefined {
+  if (!state.smoke || state.smoke.length === 0) return undefined;
+  return new Set(state.smoke.flatMap((c) => c.cells.map(key)));
+}
+
+// п29.9 (ADR-0243, рішення власника «Як граната, 3 ходи»): хто стоїть у хмарі — бачить і видимий лише впритул.
+function smokeSeparates(smoke: ReadonlySet<string> | undefined, a: Vec2, b: Vec2): boolean {
+  return smoke !== undefined && distance(a, b) > 1 && (smoke.has(key(a)) || smoke.has(key(b)));
 }
 
 // п23.5 (ADR-0196): якір кличе підкріплення — на кожному `every`-му завершеному ході ворогів, поки
@@ -1000,7 +1077,9 @@ export function resolveAttack(state: GameState, shooterId: string, targetId: str
 
 // Клітинки променя від стрільця через ціль до дальності зброї (Брезенгем до точки за ціллю), без клітинки стрільця;
 // закінчується перед стіною (клітинка, що закриває лінію огляду) чи краєм мапи.
+// п29.9 (ADR-0243; аудит PR #618): і перед клітинкою хмари далі впритул — крізь хмару не стріляють.
 export function beamCells(state: GameState, from: Vec2, to: Vec2, range: number): Vec2[] {
+  const smoke = smokeCells(state);
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const len = Math.max(Math.abs(dx), Math.abs(dy));
@@ -1010,6 +1089,7 @@ export function beamCells(state: GameState, from: Vec2, to: Vec2, range: number)
   const out: Vec2[] = [];
   for (const c of bresenham(from, far).slice(1)) {
     if (distance(from, c) > range || !isInside(state.map, c) || isBlocked(state.map, c)) break;
+    if (smoke?.has(key(c)) && distance(from, c) > 1) break;
     out.push(c);
   }
   return out;
@@ -1256,6 +1336,50 @@ export function throwGrenade(state: GameState, throwerId: string, center: Vec2):
   items.grenade = false; // витратник списується (по одній на місію, ADR-0058)
   explodeChain(state, u, grenadeZone(center)); // п26.4: бочки в зоні вибухають після гранати
   return { damage, affected: affected.map((t) => t.id) };
+}
+
+// п29.9 (ADR-0243, рішення власника «Як граната, 3 ходи»): «Кидок шашки» — AP, дальність і лінія кидка гранати
+// (лише рельєф), хмара — хрест гранати без стін і клітинок поза мапою на SMOKE_TURNS ходів кожної сторони. Шкоди немає,
+// RNG не витягає, дозору не провокує. Витратник один на бій. Повертає клітинки хмари.
+export function throwSmoke(state: GameState, throwerId: string, center: Vec2): Vec2[] {
+  const u = getUnit(state, throwerId);
+  requireActive(state, u);
+  const items = unitItems(state, u.id);
+  if (!items?.smoke) throw new Error('Шашки немає у юніта: ' + u.id);
+  if (u.ap < SMOKE_AP_COST) throw new Error('Недостатньо очок дій для кидка');
+  if (!isInside(state.map, center)) throw new Error('Епіцентр за межами мапи');
+  if (distance(u.pos, center) > SMOKE_RANGE) throw new Error('Епіцентр поза дальністю кидка');
+  if (!hasTerrainLine(state, u.pos, center)) throw new Error('Немає лінії кидка');
+  const cells = grenadeZone(center).filter((c) => isInside(state.map, c) && !isBlocked(state.map, c));
+  if (cells.length === 0) throw new Error('Хмарі немає місця: усі клітинки — стіни'); // аудит PR #618
+  u.ap -= SMOKE_AP_COST;
+  items.smoke = false;
+  state.smoke = [...(state.smoke ?? []), { cells, left: SMOKE_TURNS, side: u.side }];
+  state.log.push({ type: 'smoke', unitId: u.id, center: { ...center }, cells: cells.map((c) => ({ ...c })) });
+  return cells;
+}
+
+// п29.9 (ADR-0243, рішення власника «Голем і рій, радіус 3»): «Глушник» — дія за JAM_AP_COST: живі голем і трутні рою
+// іншої сторони в радіусі JAM_RADIUS (Чебишев; стіни не заважають) пропускають свій наступний хід і втрачають дозор.
+// Боси й решта — ні; свої турелі — ні (вони не голем і не рій). Без цілей теж спрацьовує (туман не видає ворогів).
+// RNG не витягає, дозору не провокує. Витратник один на бій. Повертає id заглушених.
+export function useJammer(state: GameState, unitId: string): string[] {
+  const u = getUnit(state, unitId);
+  requireActive(state, u);
+  const items = unitItems(state, u.id);
+  if (!items?.jammer) throw new Error('Глушника немає у юніта: ' + u.id);
+  if (u.ap < JAM_AP_COST) throw new Error('Недостатньо очок дій для глушника');
+  const targets = state.units.filter(
+    (t) => t.alive && t.side !== u.side && t.kind !== undefined && JAM_KINDS.includes(t.kind) && distance(u.pos, t.pos) <= JAM_RADIUS
+  );
+  for (const t of targets) {
+    t.jammed = true;
+    t.overwatch = false;
+  }
+  u.ap -= JAM_AP_COST;
+  items.jammer = false;
+  state.log.push({ type: 'jam', unitId: u.id, targets: targets.map((t) => t.id) });
+  return targets.map((t) => t.id);
 }
 
 // --- п29.8 (ADR-0242; ADR-0235 п. 19, EARS 11): «Грім» і «Гейзер» ---

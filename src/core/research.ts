@@ -42,7 +42,8 @@ export type ProjectId =
   | KeyProjectId
   | ForgeWeaponId
   | SquadProjectId
-  | 'weapon-mods';
+  | 'weapon-mods'
+  | 'jammer'; // п29.9 (ADR-0243): протокол «Глушник» (відкриває виріб «Кузні» з тим самим ключем)
 
 // п22.4 (ADR-0186): протоколи розміру загону «Тактична мережа I / II» (ADR-0182 п. 2, 10).
 export type SquadProjectId = 'tac-net-1' | 'tac-net-2';
@@ -122,6 +123,8 @@ export const HEAVY_PROJECTS: ProjectDef[] = [
   { id: 'launcher', name: WEAPONS.launcher.name, cost: 120, points: 30, prerequisite: 'grenade' },
   { id: 'jet', name: WEAPONS.jet.name, cost: 96, points: 24, prerequisite: 'shotgun' },
   { id: 'weapon-mods', name: 'Збройові модулі', cost: 80, points: 20 },
+  // п29.9 (ADR-0243; рішення власника «Свій протокол глушнику»): 80 кр. після «Імпульсної гранати»; точки — кандидат
+  { id: 'jammer', name: 'Глушник', cost: 80, points: 20, prerequisite: 'grenade' },
 ];
 
 export const LAB_EXTENSION_PROJECT: ProjectId = 'lab-extension';

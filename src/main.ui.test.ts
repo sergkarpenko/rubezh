@@ -23,7 +23,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import htmlRaw from '../index.html?raw';
 // П12.5 (ADR-0065): числа тверджень — з констант каталогів ядра (одне місце
 // правди), не дублі руками.
-import { ARMOR_MAX_HP_BONUS, OPTICS_ACCURACY_BONUS } from './core/workshop';
+import { HEAVY_ARMOR_AP_PENALTY, OPTICS_ACCURACY_BONUS } from './core/workshop';
 import { GRENADE_DAMAGE, HEAL_AMOUNT, HIT_CHANCE_CAP } from './core/combat';
 import { GUN_MODULE_DAMAGE } from './core/intercept';
 import type { AnimEngine } from './core/render-core';
@@ -2114,7 +2114,7 @@ describePage('П12.5: зрозумілість розвитку — числов
     ).roster.soldiers[0];
     btn('geo-view-base').click();
     btn('bv-place-0').click();
-    expect(detail('rc-prj-armor')).toContain('Оперативник у броні має ' + (s0.maxHp + ARMOR_MAX_HP_BONUS) + ' HP замість ' + s0.maxHp);
+    expect(detail('rc-prj-armor')).toContain('Важка броня: −1 від кожного влучання і −2 AP'); // п29.9
     expect(detail('rc-prj-optics')).toContain(
       'Точність оперативника з оком — ' +
         Math.round(Math.min(HIT_CHANCE_CAP, s0.firingAccuracy + OPTICS_ACCURACY_BONUS) * 100) +
@@ -2133,7 +2133,7 @@ describePage('П12.5: зрозумілість розвитку — числов
     startParty();
     btn('geo-view-base').click();
     btn('bv-place-1').click();
-    expect(detail('rc-itm-armor')).toContain('+' + ARMOR_MAX_HP_BONUS + ' макс. HP');
+    expect(detail('rc-itm-armor')).toContain('−' + HEAVY_ARMOR_AP_PENALTY + ' AP'); // п29.9: важка броня
     expect(detail('rc-itm-medkit')).toContain('+' + HEAL_AMOUNT + ' HP');
     expect(detail('rc-itm-grenade')).toContain('уражає і своїх');
     expect(detail('rc-itm-gun-module')).toContain('+' + GUN_MODULE_DAMAGE + ' пошкодження за раунд повітряного бою');

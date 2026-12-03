@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createParty, type Party } from '../core/save';
 import { BASE_LAB_SLOTS, HIRE_SCIENTIST_PRICE, KEY_PROJECTS, PROJECTS, SCIENTIST_SALARY, WEAPON_PROJECTS } from '../core/research';
 import { GRENADE_DAMAGE, GRENADE_RANGE, HIT_CHANCE_CAP } from '../core/combat';
-import { ARMOR_MAX_HP_BONUS, OPTICS_ACCURACY_BONUS } from '../core/workshop';
+import { OPTICS_ACCURACY_BONUS } from '../core/workshop';
 import { sciencePrice } from '../core/campaign';
 import { createBaseView, type BaseViewDeps } from './base-view';
 import { PROJECT_GROUPS, STAFF_AVATAR, projectState, startBlockReason } from './research-panel';
@@ -88,7 +88,7 @@ describe('п25.4: картка «Лабораторії» — широка, вк
     openLab();
     expect(tile('armor').getAttribute('aria-pressed')).toBe('true');
     const s = party.roster.soldiers[0];
-    expect(q('.rc-detail').textContent).toContain(s.maxHp + ARMOR_MAX_HP_BONUS + ' HP замість ' + s.maxHp);
+    expect(q('.rc-detail').textContent).toContain('Важка броня: −1 від кожного влучання і −2 AP'); // п29.9
     expect(q('.rc-detail').textContent).toContain('Час ≈ 14 діб, з двома — 7');
     expect(b('btn-start-0').textContent).toBe('Дослідити — 96 кр.');
     tile('optics').click();

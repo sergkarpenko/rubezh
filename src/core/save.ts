@@ -27,6 +27,7 @@ import {
   applyRankBonus,
   CAREER_TREE,
   newCareer,
+  PLATING_ARMOR,
   rankOf,
   SERGEANT_RANK,
   VETERAN_RANK,
@@ -97,6 +98,7 @@ import {
   createWorkshop,
   emptyStore,
   isBrewItem,
+  migrateCompositeArmor,
   type ItemId,
   type SoldierEquipment,
   type SoldierItemId,
@@ -880,6 +882,7 @@ function parseSave(json: string): SaveData {
       (wsv.brew !== undefined && !validBrew(wsv.brew)) ||
       (wsv.modded !== undefined && !validModded(wsv.modded)) ||
       !validWeaponMods(wsv.equipped) ||
+      !validArmor(wsv.equipped) ||
       !validInterceptorOrders(wsv.queue, savedFighters(icsv, data.version), data.version))
   ) {
     fail('Пошкоджені дані збереження: Кузня');
@@ -903,6 +906,11 @@ function validModded(m: unknown): boolean {
         ([k, n]) => isWeaponMod(k) && moduleFits(w, k) && typeof n === 'number' && Number.isInteger(n) && n > 0
       )
   );
+}
+
+// п29.9 (ADR-0243): боєць носить одну броню — легку або важку.
+function validArmor(equipped: Record<string, SoldierEquipment> | undefined): boolean {
+  return Object.values(equipped ?? {}).every((eq) => !(eq?.armor && eq?.light));
 }
 
 // п29.8: модуль у записі екіпірування — лише на зброї «Кузні», якій пасує.
@@ -1224,6 +1232,9 @@ export function deserializeParty(json: string): Party {
   };
   // п27.2 (ADR-0220 п. 9, EARS 3): v8 — копія; v1–v7 — пройдені віхи показані без черги (migratedStory)
   party.story = data.version === SAVE_VERSION ? copyStory(data.state.story!) : migratedStory(party);
+  // п29.9 (ADR-0243): надіта «Композитна броня» сейву до п29.9 стає важкою (броня «Панцира» — з кар'єри)
+  const careers = party.roster.careers;
+  migrateCompositeArmor(party.workshop, party.roster.soldiers, (id) => (careers[id]?.branches?.sergeant === 'plating' ? PLATING_ARMOR : 0));
   return party;
 }
 

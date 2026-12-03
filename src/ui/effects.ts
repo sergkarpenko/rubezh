@@ -8,6 +8,8 @@ import {
   GRENADE_AP_COST,
   GRENADE_DAMAGE,
   GRENADE_RANGE,
+  JAM_RADIUS,
+  SMOKE_TURNS,
   HEAL_AP_COST,
   HEAL_AMOUNT,
   HIT_CHANCE_CAP,
@@ -26,7 +28,14 @@ import {
   type ProjectId,
   type SquadProjectId,
 } from '../core/research';
-import { ARMOR_MAX_HP_BONUS, OPTICS_ACCURACY_BONUS, type ItemId } from '../core/workshop';
+import {
+  HEAVY_ARMOR,
+  HEAVY_ARMOR_AP_PENALTY,
+  LIGHT_ARMOR_AP_BONUS,
+  LIGHT_ARMOR_HP_BONUS,
+  OPTICS_ACCURACY_BONUS,
+  type ItemId,
+} from '../core/workshop';
 import { GUN_MODULE_DAMAGE } from '../core/intercept';
 import { SPIRES_RADAR_BONUS } from '../core/regions';
 import {
@@ -45,11 +54,25 @@ export function pct(x: number): string {
   return Math.round(x * 100) + '%';
 }
 
-// «Композитна броня»: +N макс. HP; з поточним maxHp оперативника — «(10 → 12)».
-export function armorEffect(currentMaxHp?: number): string {
-  const base = '+' + ARMOR_MAX_HP_BONUS + ' макс. HP';
-  return currentMaxHp === undefined ? base : base + ' (' + currentMaxHp + ' → ' + (currentMaxHp + ARMOR_MAX_HP_BONUS) + ')';
+// п29.9 (ADR-0243): «Важка броня» (колишня «Композитна»): броня і −AP; з поточними AP оперативника — «(AP 10 → 8)».
+export function armorEffect(currentMaxAp?: number): string {
+  // «+1 броні» — поверх «Панцира» сержанта виходить 2 (аудит PR #618)
+  const base = '+' + HEAVY_ARMOR + ' броні (−' + HEAVY_ARMOR + ' від кожного влучання); −' + HEAVY_ARMOR_AP_PENALTY + ' AP';
+  return currentMaxAp === undefined ? base : base + ' (AP ' + currentMaxAp + ' → ' + (currentMaxAp - HEAVY_ARMOR_AP_PENALTY) + ')';
 }
+
+// п29.9 (ADR-0243): «Легка броня»: +HP і +AP; з поточними AP — «(AP 10 → 12)».
+export function lightArmorEffect(currentMaxAp?: number): string {
+  const base = '+' + LIGHT_ARMOR_HP_BONUS + ' макс. HP, +' + LIGHT_ARMOR_AP_BONUS + ' AP';
+  return currentMaxAp === undefined ? base : base + ' (AP ' + currentMaxAp + ' → ' + (currentMaxAp + LIGHT_ARMOR_AP_BONUS) + ')';
+}
+
+// п29.9 (ADR-0243): протокол броні відкриває обидва види, але легку броню «Кузня» покаже з UI п29.10 (аудит PR #618) —
+// до нього текст протоколу називає лише важку; тексти шашки й глушника (числа — з констант ядра)
+export const ARMOR_PROJECT_EFFECT = 'Відкриває «Важку броню»: ' + armorEffect();
+export const SMOKE_EFFECT = 'Хмара хрестом на ' + SMOKE_TURNS + ' ходи закриває огляд обом сторонам; одна на бій';
+export const JAMMER_EFFECT = 'Голем і трутні в радіусі ' + JAM_RADIUS + ' пропускають хід; один на бій';
+export const JAMMER_PROJECT_EFFECT = 'Відкриває «Глушник» у «Кузні»';
 
 // «Кібернетичне око»: +5% точності з капом; з поточною точністю — «(60% → 65%)».
 export function opticsEffect(currentAccuracy?: number): string {
@@ -105,7 +128,7 @@ export function squadProjectEffect(id: SquadProjectId): string {
 export function projectEffect(id: ProjectId, soldier?: Unit): string {
   switch (id) {
     case 'armor':
-      return armorEffect(soldier?.maxHp);
+      return ARMOR_PROJECT_EFFECT;
     case 'optics':
       return opticsEffect(soldier?.firingAccuracy);
     case 'medkit':
@@ -196,8 +219,9 @@ export const WEAPON_MOD_EFFECTS: Readonly<Record<WeaponModId, string>> = {
   'long-barrel': '+' + BARREL_RANGE + ' дальності; струмінь «Гейзера» +1 клітинка',
 };
 
-function keyProjectEffect(id: KeyProjectId | ForgeWeaponId | 'weapon-mods'): string {
+function keyProjectEffect(id: KeyProjectId | ForgeWeaponId | 'weapon-mods' | 'jammer'): string {
   if (id === 'weapon-mods') return WEAPON_MODS_EFFECT;
+  if (id === 'jammer') return JAMMER_PROJECT_EFFECT;
   return isForgeWeapon(id) ? weaponEffect(id) : KEY_PROJECT_EFFECTS[id];
 }
 
@@ -211,6 +235,10 @@ export function itemEffect(id: ItemId, soldier?: Unit): string {
   if (id === 'stim') return STIM_EFFECT;
   if (id === 'shield') return SHIELD_EFFECT;
   if (id === 'elixir') return ELIXIR_EFFECT;
+  if (id === 'smoke') return SMOKE_EFFECT; // п29.9 (ADR-0243)
+  if (id === 'jammer') return JAMMER_EFFECT;
+  if (id === 'armor') return armorEffect(soldier?.maxAp);
+  if (id === 'light-armor') return lightArmorEffect(soldier?.maxAp);
   if (isWeaponMod(id)) return WEAPON_MOD_EFFECTS[id];
   return id === 'breach-charge' ? BREACH_CHARGE_EFFECT : projectEffect(id, soldier);
 }
@@ -225,9 +253,8 @@ const NUM_GEN: Record<number, string> = { 1: 'одного', 2: 'двох', 3: '
 export function plainProjectEffect(id: ProjectId, soldier?: Unit): string {
   switch (id) {
     case 'armor':
-      return soldier === undefined
-        ? 'Оперативник у броні має +' + ARMOR_MAX_HP_BONUS + ' HP'
-        : 'Оперативник у броні має ' + (soldier.maxHp + ARMOR_MAX_HP_BONUS) + ' HP замість ' + soldier.maxHp;
+      // п29.9: легка броня — у тексті з UI п29.10 (як ARMOR_PROJECT_EFFECT)
+      return 'Важка броня: −' + HEAVY_ARMOR + ' від кожного влучання і −' + HEAVY_ARMOR_AP_PENALTY + ' AP';
     case 'optics':
       return soldier === undefined
         ? 'Точність оперативника з оком — +' + Math.round(OPTICS_ACCURACY_BONUS * 100) + ' %'
