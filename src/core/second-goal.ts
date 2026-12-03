@@ -58,6 +58,13 @@ export function completeSeal(party: Party, region: RegionId, outcome: 'пере�
     return;
   }
   s.sealed.push(region);
+  // Т.294: повтор після програної печаті знято — інакше сейв неузгоджений (validSecond до Т.294 відмовляв у завантаженні)
+  if (s.sealReadyAt?.[region] !== undefined) {
+    const rest = { ...s.sealReadyAt };
+    delete rest[region];
+    if (Object.keys(rest).length > 0) s.sealReadyAt = rest;
+    else delete s.sealReadyAt;
+  }
   party.geo.log.push({ type: 'rift_sealed', region, minute });
   const r = party.campaign.regions[region];
   if (r.out) {
@@ -94,10 +101,10 @@ export function completeHeart(party: Party, outcome: 'перемога' | 'по�
 }
 
 // Сейв v8 (п27.4): копія полів явно — зайві ключі не переживають save → load → save (як copyIncidents).
+// Т.294: повтор закритої печаті (сейви до виправлення completeSeal) — не копіюється; порожній перелік — без поля.
 export function copySecond(s: SecondGoalState): SecondGoalState {
-  const ready = s.sealReadyAt
-    ? Object.fromEntries(REGION_IDS.filter((id) => s.sealReadyAt?.[id] !== undefined).map((id) => [id, s.sealReadyAt?.[id]]))
-    : undefined;
+  const due = REGION_IDS.filter((id) => s.sealReadyAt?.[id] !== undefined && !s.sealed.includes(id));
+  const ready = due.length > 0 ? Object.fromEntries(due.map((id) => [id, s.sealReadyAt?.[id]])) : undefined;
   return {
     sealed: s.sealed.slice(),
     ...(ready !== undefined ? { sealReadyAt: ready as Partial<Record<RegionId, number>> } : {}),
@@ -130,8 +137,8 @@ export function validSecond(v: unknown, status: CampaignState['status']): boolea
     if (typeof ready !== 'object' || ready === null || Array.isArray(ready)) return false;
     for (const [k, m] of Object.entries(ready)) if (!REGION_IDS.includes(k as RegionId) || !minuteOk(m)) return false;
   }
-  // аудит PR #592: повтор — лише для незакритої печаті; «Серце» — лише після всіх чотирьох печаток
-  if (ready !== undefined && Object.keys(ready).some((k) => sealed.includes(k))) return false;
+  // аудит PR #592: «Серце» — лише після всіх чотирьох печаток. Т.294: повтор закритої печаті — залишок сейвів до
+  // виправлення completeSeal (програна, потім закрита печать) — не відмова: copySecond його відкидає.
   if (s.heartReadyAt !== undefined && (!minuteOk(s.heartReadyAt) || sealed.length !== REGION_IDS.length)) return false;
   const day = s.victoryDay;
   const score = s.score;

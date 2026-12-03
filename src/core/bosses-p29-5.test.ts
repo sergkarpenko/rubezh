@@ -48,7 +48,7 @@ import {
   type Mission,
 } from './mission';
 import { BOSS_KINDS, ENEMY_KINDS, ENEMY_ORDER, QUEEN_STING, SWARM_SIZE, WARDEN_BEAM, isBoss, kindsForThreat, makeEnemy } from './enemies';
-import { GATE_ZONE_CENTER, NODE_HP, WARDEN_CELL, WARDEN_ID, completeGate, createHeartMission, nodeCell } from './assault';
+import { GATE_ZONE_CENTER, HEART_ENEMIES, NODE_HP, WARDEN_CELL, WARDEN_ID, completeGate, createHeartMission, nodeCell } from './assault';
 import { completeSeal, enterSecondGoal } from './second-goal';
 import { campaignTick } from './campaign';
 import { aiStep } from './ai';
@@ -305,7 +305,9 @@ describe('п29.5 (EARS 10): «Вартовий Серця», вузли щита
     const p = heartParty();
     const m = createHeartMission(p, { squad: squad3() });
     const w = unit(m.state, WARDEN_ID);
-    expect([w.kind, w.name, w.hp, w.armor, w.weapon, w.pos]).toEqual(['warden', 'Вартовий Серця', 60, 2, WARDEN_BEAM, WARDEN_CELL]);
+    expect([w.kind, w.name, w.hp, w.armor, w.weapon, w.pos]).toEqual(['warden', 'Вартовий Серця', 40, 2, WARDEN_BEAM, WARDEN_CELL]);
+    // п29.7 (ADR-0241, «Слабший, супровід 5»): промінь 3–5 раз за хід, супровід — п'ять (+ надбавка)
+    expect([WARDEN_BEAM.damage, WARDEN_BEAM.modes.aimed.apCost, w.ap, HEART_ENEMIES]).toEqual([[3, 5], 10, 10, 5]);
     expect(w.champion).toBeUndefined();
     const nodes = m.state.units.filter((u) => u.node);
     expect(nodes.map((n) => [n.id, n.name, n.hp, n.anchor, n.side])).toEqual([
@@ -320,7 +322,7 @@ describe('п29.5 (EARS 10): «Вартовий Серця», вузли щита
     expect(reachable({ ...m.state.map, blocked }, SQUAD_SPAWN[0], [GATE_ZONE_CENTER])).toBe(true);
     const cells = m.state.units.map((u) => u.pos.x + ',' + u.pos.y);
     expect(new Set(cells).size).toBe(cells.length);
-    expect(ENEMY_KINDS.warden.hp).toBe(60);
+    expect(ENEMY_KINDS.warden.hp).toBe(40); // п29.7 (ADR-0241): було 60
   });
 
   it('nodeCell: найближча вільна клітинка; немає досяжної — відмова', () => {
@@ -351,7 +353,7 @@ describe('п29.5 (EARS 10): «Вартовий Серця», вузли щита
     const hit = events(s, 'shot').map((e) => e.targetId);
     expect(hit).toEqual(['s1', 's2', 's3']);
     expect(unit(s, 's4').hp).toBe(30);
-    for (const id of ['s1', 's2', 's3']) expect(unit(s, id).hp).toBeLessThanOrEqual(26);
+    for (const id of ['s1', 's2', 's3']) expect(unit(s, id).hp).toBeLessThanOrEqual(27); // п29.7: промінь 3–5
   });
 
   it('друга стадія: поки живий вузол — шкоди немає (boss_shield), і від гранати; вузли знищено — шкода є', () => {
@@ -365,10 +367,10 @@ describe('п29.5 (EARS 10): «Вартовий Серця», вузли щита
       rng: alwaysHit,
       items: { s1: { medkit: false, grenade: true } },
     });
-    w.hp = 31;
+    w.hp = 21; // п29.7: HP 40, половина — 20
     expect(wardenShielded(s, w)).toBe(false);
     resolveAttack(s, 's1', 'warden', 'snap');
-    expect(w.hp).toBeLessThanOrEqual(30);
+    expect(w.hp).toBeLessThanOrEqual(20);
     expect(events(s, 'boss_stage')).toHaveLength(1);
     expect(wardenShielded(s, w)).toBe(true);
     const hp = w.hp;

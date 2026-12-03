@@ -137,13 +137,15 @@ export const QUEEN_STING: Weapon = {
   },
 };
 
-// п29.5 (ADR-0239, рішення власника «Понад сім, вузли»): промінь Вартового — 4–7 на 12 клітинок, лише прицільний;
-// б'є всіх бійців на лінії (`resolveAttack`, combat.ts).
+// п29.5 (ADR-0239, рішення власника «Понад сім, вузли»): промінь Вартового на 12 клітинок, лише прицільний;
+// б'є всіх бійців на лінії (`resolveAttack`, combat.ts). п29.7 (ADR-0241, рішення власника «Слабший, супровід 5»):
+// шкода 3–5 (було 4–7), раз за хід — ціна дорівнює AP Вартового (було 5 AP, двічі за хід).
+export const WARDEN_BEAM_AP = 10;
 export const WARDEN_BEAM: Weapon = {
   name: 'Промінь Серця',
-  damage: [4, 7],
+  damage: [3, 5],
   range: 12,
-  modes: sameModes(ALIEN_CUTTER.modes.aimed),
+  modes: sameModes({ ...ALIEN_CUTTER.modes.aimed, apCost: WARDEN_BEAM_AP }),
   only: ['aimed'],
 };
 
@@ -172,7 +174,8 @@ export const ENEMY_KINDS: Record<EnemyKind, EnemyKindDef> = {
   caster: { name: 'Заклинач', hp: 8, ap: 10, accuracy: [0.5], weapon: CASTER_FOCUS, armor: 0, fromThreat: 34 },
   // п29.5 (ADR-0239): боси — поріг не діє (поза ENEMY_ORDER, `kindsForThreat` їх не бачить)
   queen: { name: 'Матка', hp: 40, ap: 10, accuracy: [0.5], weapon: QUEEN_STING, armor: 1, fromThreat: Infinity },
-  warden: { name: 'Вартовий', hp: 60, ap: 10, accuracy: [0.6], weapon: WARDEN_BEAM, armor: 2, fromThreat: Infinity },
+  // п29.7 (ADR-0241): HP Вартового 40 (було 60)
+  warden: { name: 'Вартовий', hp: 40, ap: WARDEN_BEAM_AP, accuracy: [0.6], weapon: WARDEN_BEAM, armor: 2, fromThreat: Infinity },
 };
 
 export const GOLEM_LIMIT = 1; // голем — не більше одного на місію (ADR-0149 п. 8)
