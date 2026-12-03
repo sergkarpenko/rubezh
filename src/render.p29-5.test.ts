@@ -8,7 +8,7 @@ import { createGame, makeUnit, type GameEvent, type GameState, type Unit } from 
 import { makeEnemy } from './core/enemies';
 import { enemyMenuHtml, enemyMenuView } from './ui/enemy-menu';
 import { battleEventText } from './ui/journal';
-import { battleSounds, soundOrder } from './ui/audio';
+import { battleSounds, shotSound, soundOrder } from './ui/audio';
 import { INCIDENT_WIN, incidentBanner } from './ui/battle';
 import { INCIDENT_TITLE, INCIDENT_WORD } from './ui/incidents-panel';
 
@@ -94,6 +94,7 @@ describe('п29.5: меню на ворогові — боси й вузол', ()
     expect(html).toContain('Промінь б’є всіх бійців на лінії');
     expect(html).not.toContain('Щит:');
     w.hp = 30;
+    w.raged = true; // друга стадія — позначка бою (bossStages)
     html = enemyMenuHtml(enemyMenuView(st, w, undefined));
     expect(enemyMenuView(st, w, undefined).shielded).toBe(true);
     expect(html).toContain('◈ Щит: шкоди не бере, поки стоять вузли щита');
@@ -125,6 +126,12 @@ describe('п29.5: журнал і звуки подій босів', () => {
     const hidden = (): boolean => false;
     expect(battleEventText(ev({ type: 'boss_stage', unitId: 'queen' }), nm, undefined, undefined, hidden)).toBeNull();
     expect(battleEventText(ev({ type: 'boss_shield', unitId: 'warden', absorbed: 5 }), nm, undefined, undefined, hidden)).toBeNull();
+  });
+
+  it('аудит PR #614: постріл матки — звук голема, Вартового — ока (як кадри)', () => {
+    const q = makeEnemy('queen', 'queen', 0, { x: 1, y: 1 });
+    const w = makeEnemy('warden', 'warden', 0, { x: 1, y: 1 });
+    expect([shotSound('snap', q), shotSound('aimed', w)]).toEqual(['golem', 'eye']);
   });
 
   it('звуки: щит — «shield» після пострілу, виклик зграї — «rift»', () => {

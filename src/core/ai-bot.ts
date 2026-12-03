@@ -218,8 +218,8 @@ function pickTarget(state: GameState, u: Unit, enemies: Unit[]): Unit {
 // інакше — зона ворогів.
 export const ESCORT_RANGE = 4;
 function seekZone(state: GameState, u: Unit): Vec2[] {
-  const nodes = shieldNodes(state); // п29.5 (ADR-0239): Вартовий під щитом — до вузлів щита
-  if (nodes.length > 0) return nodes;
+  const hunt = bossHunt(state); // п29.5 (ADR-0239): Вартовий на другій стадії — до вузлів щита чи до нього
+  if (hunt.length > 0) return hunt;
   // п29.4 (ADR-0238): «Ескорт» — до техноманта, далі ніж ESCORT_RANGE, поруч із ним — попереду, до точки евакуації
   const t = state.escort ? state.units.find((x) => x.id === state.escort?.id && x.alive) : undefined;
   if (t && distance(u.pos, t.pos) > ESCORT_RANGE) return [t.pos];
@@ -238,6 +238,14 @@ function seekZone(state: GameState, u: Unit): Vec2[] {
 function shieldNodes(state: GameState): Vec2[] {
   if (!state.units.some((w) => wardenShielded(state, w))) return [];
   return state.units.filter((n) => n.node && n.alive).map((n) => n.pos);
+}
+
+// Куди йде загін без «Позиції», коли Вартовий на другій стадії: під щитом — до вузлів; вузли знищено — до самого
+// Вартового (аудит PR #614: загін біля вузлів і Вартовий у дозорі біля висадки стояли до ліміту півходів).
+function bossHunt(state: GameState): Vec2[] {
+  const nodes = shieldNodes(state);
+  if (nodes.length > 0) return nodes;
+  return state.units.filter((w) => w.kind === 'warden' && w.alive && w.raged === true).map((w) => w.pos);
 }
 
 // п26.3 (ADR-0215; ADR-0213 п. 12–13, EARS 4): розвідка «Авто» — вихід з тупика «розминулись» і патруль
@@ -329,7 +337,7 @@ function soldierStep(state: GameState, u: Unit, evac?: EvacPolicy, hold: HoldMod
     // зона евакуації, лишав цивільних без шляху — аудит PR #583).
     // п29.4 (ADR-0238): в «Обороні» — дозор біля генератора і без «Позиції» (ворог прийде сам); у «Ескорті» —
     // супровід техноманта, як у «Порятунку».
-    const hunt = shieldNodes(state).length > 0; // п29.5: до вузлів щита — і з «Позицією»
+    const hunt = bossHunt(state).length > 0; // п29.5: до вузлів щита чи Вартового — і з «Позицією»
     if (!hunt && (state.defense || (memo ? hold && !state.rescue && !state.escort : hold || state.homeZone))) {
       // Патруль «Позиції»: у місії (не в штурмі) після PATROL_QUIET_TURNS своїх ходів без контакту — хід
       // маршрутом, лишивши AP на дозор; далі — дозор (holdStep).

@@ -225,8 +225,9 @@ export function shotSound(mode: ShotMode, shooter?: SoundUnit): SoundName {
   if (shooter === undefined) return SHOT_SOUND[mode];
   if (shooter.side === 'alien') {
     if (shooter.kind === 'hound') return 'claws';
-    if (shooter.kind === 'golem') return 'golem';
-    if (shooter.kind === 'eye') return 'eye';
+    // п29.5 (аудит PR #614): боси до п29.6 звучать, як кадри, якими малюються (матка — голем, Вартовий — око)
+    if (shooter.kind === 'golem' || shooter.kind === 'queen') return 'golem';
+    if (shooter.kind === 'eye' || shooter.kind === 'warden') return 'eye';
     return 'demon';
   }
   if (shooter.turret === true) return 'turret';

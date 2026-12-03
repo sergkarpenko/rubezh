@@ -5,7 +5,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   beamCells,
+  bossStage,
+  castMend,
   createGame,
+  mulberry32,
   endTurn,
   makeUnit,
   moveUnit,
@@ -44,19 +47,8 @@ import {
   SQUAD_SPAWN,
   type Mission,
 } from './mission';
-import {
-  BOSS_KINDS,
-  ENEMY_KINDS,
-  ENEMY_ORDER,
-  QUEEN_STING,
-  SWARM_SIZE,
-  WARDEN_BEAM,
-  bossStage,
-  isBoss,
-  kindsForThreat,
-  makeEnemy,
-} from './enemies';
-import { GATE_ZONE_CENTER, NODE_HP, WARDEN_CELL, WARDEN_ID, completeGate, createHeartMission } from './assault';
+import { BOSS_KINDS, ENEMY_KINDS, ENEMY_ORDER, QUEEN_STING, SWARM_SIZE, WARDEN_BEAM, isBoss, kindsForThreat, makeEnemy } from './enemies';
+import { GATE_ZONE_CENTER, NODE_HP, WARDEN_CELL, WARDEN_ID, completeGate, createHeartMission, nodeCell } from './assault';
 import { completeSeal, enterSecondGoal } from './second-goal';
 import { campaignTick } from './campaign';
 import { aiStep } from './ai';
@@ -331,6 +323,14 @@ describe('п29.5 (EARS 10): «Вартовий Серця», вузли щита
     expect(ENEMY_KINDS.warden.hp).toBe(60);
   });
 
+  it('nodeCell: найближча вільна клітинка; немає досяжної — відмова', () => {
+    const map = { width: 24, height: 24, blocked: new Set<string>() };
+    expect(nodeCell(map, { x: 21, y: 11 }, [{ x: 21, y: 11 }])).toEqual({ x: 20, y: 10 });
+    const walls = new Set<string>();
+    for (let y = 0; y < 24; y++) walls.add('5,' + y);
+    expect(() => nodeCell({ width: 24, height: 24, blocked: walls }, { x: 21, y: 11 }, [])).toThrow('Немає клітинки для вузла щита');
+  });
+
   it('перемога «Серця» — убито всіх ворогів; вузли — не потрібні', () => {
     const m = createHeartMission(heartParty(), { squad: squad3() });
     for (const u of m.state.units) if (u.side === 'alien' && !u.node) u.alive = false;
@@ -384,9 +384,44 @@ describe('п29.5 (EARS 10): «Вартовий Серця», вузли щита
     expect(w.hp).toBeLessThan(hp);
   });
 
+  it('аудит PR #614: стадія не скидається — лікування заклинача не знімає щита; «Оберіг» під щитом не витрачається', () => {
+    const w = makeEnemy('warden', 'warden', 0, at(10, 10));
+    const c = makeEnemy('caster', 'c1', 0, at(11, 10));
+    const n1 = makeUnit({ id: 'node1', side: 'alien', pos: at(1, 18), hp: 8, maxHp: 8 });
+    n1.node = true;
+    n1.anchor = true;
+    const s = createGame({ map: openMap(), units: [op('s1', at(10, 14)), w, c, n1], rng: alwaysHit, startingSide: 'alien' });
+    w.hp = 30;
+    w.raged = true;
+    castMend(s, 'c1', 'warden');
+    expect(w.hp).toBe(33);
+    expect(bossStage(w)).toBe(2);
+    expect(wardenShielded(s, w)).toBe(true);
+    w.ward = 4;
+    endTurn(s);
+    resolveAttack(s, 's1', 'warden', 'snap');
+    expect([w.hp, w.ward]).toEqual([33, 4]);
+    expect(events(s, 'ward_hit')).toHaveLength(0);
+  });
+
+  it('аудит PR #614: вузли знищено, Вартовий на другій стадії в дозорі біля висадки — бот іде до нього, бій закінчується', () => {
+    const w = makeEnemy('warden', 'warden', 0, at(2, 2));
+    w.hp = 20;
+    w.raged = true;
+    const n1 = makeUnit({ id: 'node1', side: 'alien', pos: at(18, 1), hp: 0, maxHp: 8 });
+    n1.alive = false;
+    n1.node = true;
+    n1.anchor = true;
+    const squad = [op('s1', at(15, 15), 40), op('s2', at(16, 15), 40), op('s3', at(15, 16), 40)];
+    const s = createGame({ map: openMap(), units: [...squad, w, n1], rng: mulberry32(5), cover: true });
+    const r = autoBattle(s, 240, undefined, 'cover');
+    expect(r.outcome).not.toBe('триває');
+  });
+
   it('бот загону: Вартовий під щитом — стріляє по вузлу щита', () => {
     const w = makeEnemy('warden', 'warden', 0, at(10, 10));
     w.hp = 20;
+    w.raged = true;
     const n1 = makeUnit({ id: 'node1', side: 'alien', pos: at(12, 14), hp: 8, maxHp: 8 });
     n1.node = true;
     n1.anchor = true;

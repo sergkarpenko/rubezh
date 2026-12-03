@@ -37,10 +37,7 @@ export const BOSS_KINDS: readonly EnemyKind[] = ['queen', 'warden'];
 export function isBoss(u: Pick<Unit, 'kind'>): boolean {
   return u.kind !== undefined && BOSS_KINDS.includes(u.kind);
 }
-// Друга стадія боса — HP ≤ половини (ADR-0235 п. 18, EARS 10).
-export function bossStage(u: Pick<Unit, 'hp' | 'maxHp'>): 1 | 2 {
-  return u.hp * 2 <= u.maxHp ? 2 : 1;
-}
+// Друга стадія боса — `bossStage` (combat.ts: бій фіксує перехід позначкою `raged`).
 
 // п29.2 (ADR-0236 п. 6): чотири типи Фази 17 — трофеї (сховище, ціни, сейв) і «по одному кожного» Брами
 // й «Серця» (`gateMix`, ADR-0235 п. 9); трофеї нових типів — кандидат п29.8–п29.9.

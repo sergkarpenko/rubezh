@@ -862,8 +862,8 @@ function fireOnce(
     damage = Math.floor((dmin + Math.floor(state.rng() * (dmax - dmin + 1))) * mult) + (shooter.dmgBonus ?? 0); // п22.6: «Попіл»
     if (!pierce && target.armor !== undefined && target.armor > 0) damage = Math.max(1, damage - target.armor);
     if (useShield(state, target)) damage = 0; // п22.5: кидки RNG ті самі — щит лише обнуляє шкоду
+    damage = bossShieldAbsorb(state, target, damage); // п29.5: щит Вартового — до «Оберегу» (аудит PR #614: заряди не марнуються)
     damage = wardAbsorb(state, target, damage); // п29.3: «Оберіг» — після броні й «Щита»
-    damage = bossShieldAbsorb(state, target, damage); // п29.5: щит Вартового — останнім
     target.hp -= damage;
     if (target.hp <= 0) {
       target.hp = 0;
@@ -1000,9 +1000,15 @@ function beamThrough(state: GameState, s: Unit, t: Unit, mode: ShotMode): void {
   }
 }
 
+// Стадія боса за HP: друга — HP ≤ половини (ADR-0235 п. 18). Перехід фіксує `bossStages` позначкою `raged` — стадія
+// не скидається, навіть коли заклинач підлікує боса вище половини (аудит PR #614: матка і Вартовий — одне правило).
+export function bossStage(u: Pick<Unit, 'hp' | 'maxHp' | 'raged'>): 1 | 2 {
+  return u.raged === true || u.hp * 2 <= u.maxHp ? 2 : 1;
+}
+
 // Щит Вартового: на другій стадії, поки живий хоч один вузол щита, шкода влучання — 0 (подія — перед подією шкоди).
 export function wardenShielded(state: GameState, u: Unit): boolean {
-  return u.kind === 'warden' && u.alive && u.hp * 2 <= u.maxHp && state.units.some((n) => n.node && n.alive);
+  return u.kind === 'warden' && u.alive && u.raged === true && state.units.some((n) => n.node && n.alive);
 }
 function bossShieldAbsorb(state: GameState, t: Unit, damage: number): number {
   if (damage <= 0 || !wardenShielded(state, t)) return damage;
@@ -1013,7 +1019,7 @@ function bossShieldAbsorb(state: GameState, t: Unit, damage: number): number {
 // Бос, чиє HP упало до половини чи нижче, переходить у другу стадію — один раз за бій (порядок юнітів).
 function bossStages(state: GameState): void {
   for (const u of state.units) {
-    if (!u.alive || u.raged || (u.kind !== 'queen' && u.kind !== 'warden') || u.hp * 2 > u.maxHp) continue;
+    if (!u.alive || u.raged || (u.kind !== 'queen' && u.kind !== 'warden') || bossStage(u) !== 2) continue;
     u.raged = true;
     state.log.push({ type: 'boss_stage', unitId: u.id });
   }
@@ -1239,8 +1245,8 @@ function blast(state: GameState, u: Unit, center: Vec2, barrel: boolean, bomb = 
   // п22.5: «Щит» поглинає й гранату (свою теж); події щитів — до смертей (серія смертей рендера не рветься, аудит PR #551)
   const shielded = new Set(affected.filter((t) => useShield(state, t)).map((t) => t.id));
   // п29.3: «Оберіг» — так само до смертей, після «Щита»
-  // п29.5: щит Вартового — після «Оберегу»
-  const takes = new Map(affected.map((t) => [t.id, bossShieldAbsorb(state, t, wardAbsorb(state, t, shielded.has(t.id) ? 0 : damage))]));
+  // п29.5: щит Вартового — до «Оберегу»; щит тримають вузли, живі до цього вибуху (аудит PR #614: шкода — одночасна)
+  const takes = new Map(affected.map((t) => [t.id, wardAbsorb(state, t, bossShieldAbsorb(state, t, shielded.has(t.id) ? 0 : damage))]));
   for (const t of affected) {
     const taken = takes.get(t.id) as number;
     t.hp -= taken;
