@@ -149,10 +149,24 @@ export function weaponEffect(id: WeaponId): string {
   const w = WEAPONS[id];
   // п29.8 (ADR-0242): «Гейзер» — струмінь замість пострілу; «Грім» — снаряди по площі понад постріл «Гарта»
   if (w.jet)
-    return 'Струмінь ' + w.range + ' кл. по лінії, шкода ' + w.damage[0] + '–' + w.damage[1] + ' усім на ній, ' + w.jet.apCost + ' AP';
+    return (
+      'Струмінь ' +
+      w.range +
+      ' кл. по лінії: шкода ' +
+      w.damage[0] +
+      '–' +
+      w.damage[1] +
+      ' усім, і своїм; броня — мінус; ' +
+      w.jet.apCost +
+      ' AP'
+    );
   if (w.launcher)
     return (
-      'Снаряд по площі (хрест) на ' +
+      'Снаряд по площі (хрест): шкода ' +
+      GRENADE_DAMAGE[0] +
+      '–' +
+      GRENADE_DAMAGE[1] +
+      ' усім, і своїм; дальність ' +
       w.launcher.range +
       ', ' +
       w.launcher.apCost +
@@ -179,7 +193,7 @@ export const WEAPON_MODS_EFFECT = 'Приціл, магазин і ствол у
 export const WEAPON_MOD_EFFECTS: Readonly<Record<WeaponModId, string>> = {
   scope: '+' + String(SCOPE_ACCURACY).replace('.', ',') + ' точності пострілу',
   mag: '+1 куля черги «Граду» чи +1 снаряд «Грому»',
-  barrel: '+' + BARREL_RANGE + ' дальності; струмінь «Гейзера» +1 клітинка',
+  'long-barrel': '+' + BARREL_RANGE + ' дальності; струмінь «Гейзера» +1 клітинка',
 };
 
 function keyProjectEffect(id: KeyProjectId | ForgeWeaponId | 'weapon-mods'): string {

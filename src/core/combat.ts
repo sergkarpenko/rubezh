@@ -1287,13 +1287,17 @@ export function launchShell(state: GameState, unitId: string, center: Vec2): Gre
 }
 
 // Клітинки струменя «Гейзера» від клітинки from у напрямку dir (один із восьми): до `range` клітинок, без клітинки
-// бійця; стіна чи край мапи зупиняє (низькі перешкоди й юніти — ні). Неправильний напрямок — порожньо.
+// бійця; стіна чи край мапи зупиняє, по діагоналі — і стик двох стін (низькі перешкоди й юніти — ні). Неправильний
+// напрямок — порожньо.
 export function jetCells(state: GameState, from: Vec2, dir: Vec2, range: number): Vec2[] {
   if (Math.abs(dir.x) > 1 || Math.abs(dir.y) > 1 || (dir.x === 0 && dir.y === 0)) return [];
   const out: Vec2[] = [];
   for (let i = 1; i <= range; i++) {
-    const c = { x: from.x + dir.x * i, y: from.y + dir.y * i };
+    const p = { x: from.x + dir.x * (i - 1), y: from.y + dir.y * (i - 1) };
+    const c = { x: p.x + dir.x, y: p.y + dir.y };
     if (!isInside(state.map, c) || isBlocked(state.map, c)) break;
+    // аудит PR #617: по діагоналі між двома стінами (стик кутів) струмінь не проходить — «стіна зупиняє»
+    if (dir.x !== 0 && dir.y !== 0 && isBlocked(state.map, { x: c.x, y: p.y }) && isBlocked(state.map, { x: p.x, y: c.y })) break;
     out.push(c);
   }
   return out;
@@ -1308,6 +1312,7 @@ export function steamJet(state: GameState, unitId: string, dir: Vec2): { damage:
   const j = u.weapon.jet;
   if (!j) throw new Error('Зброя «' + u.weapon.name + '» не має струменя');
   if (u.ap < j.apCost) throw new Error('Недостатньо очок дій для струменя');
+  if (Math.abs(dir.x) > 1 || Math.abs(dir.y) > 1 || (dir.x === 0 && dir.y === 0)) throw new Error('Напрямок струменя — один із восьми');
   const cells = jetCells(state, u.pos, dir, u.weapon.range);
   if (cells.length === 0) throw new Error('Струменю нікуди йти');
   u.ap -= j.apCost;

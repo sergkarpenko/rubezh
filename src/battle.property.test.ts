@@ -92,11 +92,13 @@ function build(a: Arena): GameState {
     if (i === 0) first = c;
     const side = i % 2 === 0 ? 'player' : 'alien';
     // п20.4 (ADR-0168): зброя оперативника з «Кузні» — за номером клітинки (spot < 11 — «Гарт»: приклади лишаються)
-    // п29.8 (ADR-0242): spot ≥ 50 — «Грім» / «Гейзер» (від 65 — з магазином / стволом); 11–49 — як до п29.8
+    // п29.8 (ADR-0242): spot ≥ 50 — «Грім» / «Гейзер» (від 65 — з модулем: «Грім» — магазин, ствол чи приціл, «Гейзер» —
+    // ствол); 11–49 — як до п29.8
     const heavy = HEAVY_WEAPONS[spot % 2];
+    const mods = heavy === 'launcher' ? (['mag', 'long-barrel', 'scope'] as const) : (['long-barrel'] as const);
     const weapon =
       spot >= 50
-        ? weaponWith(heavy, spot >= 65 ? (heavy === 'launcher' ? 'mag' : 'barrel') : undefined)
+        ? weaponWith(heavy, spot >= 65 ? mods[Math.floor(spot / 2) % mods.length] : undefined)
         : WEAPONS[spot < 11 ? 'rifle' : WEAPON_IDS[spot % WEAPON_IDS.length]];
     if (side === 'player') return makeUnit({ id: side[0] + i, side, pos: at(c), hp: 10 - (i % 3), weapon });
     // п17.2 (ADR-0149): вороги всіх типів (п29.2 — і трутні з підривниками) — тип з номера клітинки (spot < 7 — демон: приклади Т.18 лишаються з демоном)
@@ -276,6 +278,14 @@ function broken(s: GameState, ids: string): string[] {
       const line = e.cells.every((c, k) => c.x === from.x + d.x * (k + 1) && c.y === from.y + d.y * (k + 1));
       if (!line || e.cells.length > byId.get(e.unitId)!.weapon.range)
         bad.push(e.unitId + ': струмінь не по лінії ' + JSON.stringify(e.cells));
+      // аудит PR #617: жодна клітинка — не стіна; коротший за дальність — далі стіна, край мапи чи стик двох стін по діагоналі
+      const wall = (c: Vec2): boolean => !isInside(s.map, c) || s.map.blocked.has(key(c));
+      if (e.cells.some(wall)) bad.push(e.unitId + ': струмінь у стіні');
+      const last = e.cells[e.cells.length - 1];
+      const next = { x: last.x + d.x, y: last.y + d.y };
+      const corner = d.x !== 0 && d.y !== 0 && wall({ x: next.x, y: last.y }) && wall({ x: last.x, y: next.y });
+      if (e.cells.length < byId.get(e.unitId)!.weapon.range && !wall(next) && !corner)
+        bad.push(e.unitId + ': струмінь обірвався без стіни');
       if (e.hits.some((h) => !e.cells.some((c) => key(c) === key(pos.get(h.unitId)!)))) bad.push(e.unitId + ': струмінь поза клітинками');
     }
     if (e.type === 'charge') {

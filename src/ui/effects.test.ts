@@ -165,12 +165,24 @@ describe('п29.8: ефекти нової зброї й модулів', () => {
     const { WEAPONS, SCOPE_ACCURACY, BARREL_RANGE } = await import('../core/weapons');
     const l = WEAPONS.launcher.launcher!;
     expect(weaponEffect('launcher')).toBe(
-      'Снаряд по площі (хрест) на ' + l.range + ', ' + l.apCost + ' AP, ' + l.ammo + ' на бій; постріл — як «Гарт»'
+      'Снаряд по площі (хрест): шкода ' +
+        GRENADE_DAMAGE[0] +
+        '–' +
+        GRENADE_DAMAGE[1] +
+        ' усім, і своїм; дальність ' +
+        l.range +
+        ', ' +
+        l.apCost +
+        ' AP, ' +
+        l.ammo +
+        ' на бій; постріл — як «Гарт»'
     );
-    expect(projectEffect('jet')).toBe('Струмінь 3 кл. по лінії, шкода 4–7 усім на ній, ' + WEAPONS.jet.jet!.apCost + ' AP');
+    expect(projectEffect('jet')).toBe(
+      'Струмінь 3 кл. по лінії: шкода 4–7 усім, і своїм; броня — мінус; ' + WEAPONS.jet.jet!.apCost + ' AP'
+    );
     expect(projectEffect('weapon-mods')).toBe(WEAPON_MODS_EFFECT);
     expect(itemEffect('scope')).toBe('+' + String(SCOPE_ACCURACY).replace('.', ',') + ' точності пострілу');
     expect(itemEffect('mag')).toBe('+1 куля черги «Граду» чи +1 снаряд «Грому»');
-    expect(itemEffect('barrel')).toBe('+' + BARREL_RANGE + ' дальності; струмінь «Гейзера» +1 клітинка');
+    expect(itemEffect('long-barrel')).toBe('+' + BARREL_RANGE + ' дальності; струмінь «Гейзера» +1 клітинка');
   });
 });

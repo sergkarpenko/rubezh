@@ -15,6 +15,7 @@ import type { EconomyEvent } from '../core/economy';
 // П11.6 (ADR-0058): події науки і «Кузні» → журнал (категорія «База»).
 import { projectName, type ResearchEvent } from '../core/research';
 import { equipKeyItem, itemName, type WorkshopEvent } from '../core/workshop';
+import type { WeaponModId } from '../core/weapons';
 import { MODULES, ROOMS, moduleMaxLevel, roomMaxLevel } from '../core/base';
 import { EVAC_AP_COST, type GameEvent, type ShotMode, type Unit } from '../core/combat';
 import { soundOrder } from './audio';
@@ -163,14 +164,14 @@ export function createJournal(deps: JournalDeps): Journal {
       let msg = battleEventText(e, deps.unitName, deps.isMelee, deps.cellSeen, deps.unitSeen);
       // п29.3 (аудит PR #612): шкоду 0 після «Оберегу» — «оберіг», а не «щит» (витратник бійця)
       if (e.type === 'ward_hit') warded.add(e.unitId);
-      if (msg !== null && warded.size > 0 && (e.type === 'shot' || e.type === 'grenade')) {
+      if (msg !== null && warded.size > 0 && (e.type === 'shot' || e.type === 'grenade' || e.type === 'jet')) {
         const zero =
           e.type === 'shot'
             ? e.hit && e.damage === 0 && warded.has(e.targetId)
             : e.hits.some((h) => h.damage === 0 && warded.has(h.unitId));
         if (zero) msg = { ...msg, text: msg.text.replace(/щит/g, 'оберіг') };
       }
-      if (e.type === 'shot' || e.type === 'grenade') warded.clear();
+      if (e.type === 'shot' || e.type === 'grenade' || e.type === 'jet') warded.clear(); // п29.8: і струмінь
       if (msg) journal(msg.text, msg.cls, 'battle');
       // П11.7 (ADR-0059): постріл/влучання/смерть → звук (drain-контур журналу); п27.6 — пачкою в порядку `soundOrder`
       batch.push(e);
@@ -179,7 +180,7 @@ export function createJournal(deps: JournalDeps): Journal {
       const evacHurt =
         (e.type === 'shot' && e.hit && e.damage > 0 && op(e.targetId)) ||
         (e.type === 'death' && op(e.unitId)) ||
-        (e.type === 'grenade' && e.hits.some((h) => h.damage > 0 && op(h.unitId)));
+        ((e.type === 'grenade' || e.type === 'jet') && e.hits.some((h) => h.damage > 0 && op(h.unitId)));
       if (evacHurt && claimHint(deps.party().hints, 'evac')) {
         journal(
           `Підказка: оперативника можна евакуювати із зони висадки — плитка «Евакуація» або клавіша V, ${EVAC_AP_COST} AP. Якщо евакуювати всіх, хто лишився на полі, премії за місію немає.`,
@@ -300,7 +301,16 @@ export function battleEventText(
       const where = seen(e.center) ? name(e.unitId) + ' вибухає в (' + e.center.x + ', ' + e.center.y + ')' : 'Вибух у тумані';
       return { text: '✹ ' + where + ': ' + hits, cls: '' };
     }
+    // п29.8 (ADR-0242): снаряд «Грому» — свій рядок
+    if (e.shell) return { text: '✦ ' + name(e.unitId) + ' б’є снарядом у (' + e.center.x + ', ' + e.center.y + '): ' + hits, cls: '' };
     return { text: '✦ ' + name(e.unitId) + ' кидає гранату в (' + e.center.x + ', ' + e.center.y + '): ' + hits, cls: '' };
+  }
+  // п29.8 (ADR-0242): струмінь «Гейзера»
+  if (e.type === 'jet') {
+    const who = (id: string): string => (unitSeen(id) ? name(id) : 'ворог');
+    const hits =
+      e.hits.length > 0 ? e.hits.map((h) => (h.damage > 0 ? '−' + h.damage : 'щит') + ' ' + who(h.unitId)).join(', ') : 'на лінії нікого';
+    return { text: '♨ ' + name(e.unitId) + ' пускає струмінь пари: ' + hits, cls: '' };
   }
   // п26.4 (ADR-0216): постріл по бочці, ⚑ підкріплення і поява з розриву
   if (e.type === 'barrel_shot')
@@ -571,6 +581,9 @@ export function researchEventText(e: ResearchEvent, recruit = false): { text: st
 
 const ROMAN = ['', 'I', 'II', 'III'];
 
+// п29.8 (аудит PR #617): зброя з модулем — « з «Магазин»» у рядках видачі, зняття й повернення загиблого
+const withMod = (mod: WeaponModId | undefined): string => (mod === undefined ? '' : ' з «' + itemName(mod) + '»');
+
 // П11.6 (ADR-0058): чистий перетворювач події «Кузні» → рядок журналу (для
 // юніт-тестів); null — не для гравця. Оперативник — за id (ростер журналу не
 // відображає; ім'я видно в панелі ростеру). Виготовлення — 'win', втрата
@@ -583,9 +596,9 @@ export function workshopEventText(e: WorkshopEvent): { text: string; cls: string
     case 'produced':
       return { text: '⚑ Кузня: виготовлено «' + itemName(e.id) + '» → склад ✓', cls: 'win' };
     case 'equip':
-      return { text: '⚑ Кузня: ' + e.soldierId + ' споряджено «' + itemName(e.id) + '»', cls: '' };
+      return { text: '⚑ Кузня: ' + e.soldierId + ' споряджено «' + itemName(e.id) + '»' + withMod(e.mod), cls: '' };
     case 'unequip':
-      return { text: '⚑ Кузня: з ' + e.soldierId + ' знято «' + itemName(e.id) + '» → склад', cls: '' };
+      return { text: '⚑ Кузня: з ' + e.soldierId + ' знято «' + itemName(e.id) + '»' + withMod(e.mod) + ' → склад', cls: '' };
     case 'equipment_lost':
       return {
         text:
@@ -598,7 +611,13 @@ export function workshopEventText(e: WorkshopEvent): { text: string; cls: string
       };
     case 'equipment_returned':
       return {
-        text: '⚑ Кузня: спорядження ' + e.soldierId + ' повернуто на склад (' + e.items.map((k) => itemName(k)).join(', ') + ')',
+        text:
+          '⚑ Кузня: спорядження ' +
+          e.soldierId +
+          ' повернуто на склад (' +
+          e.items.map((k) => itemName(k)).join(', ') +
+          withMod(e.mod) +
+          ')',
         cls: '',
       };
     case 'gun_module_installed':
@@ -620,9 +639,15 @@ export function workshopEventText(e: WorkshopEvent): { text: string; cls: string
       };
     // п29.8 (ADR-0242): модуль на зброї оперативника
     case 'mod_fit':
-      return { text: '⚑ Кузня: на «' + itemName(e.weapon) + '» ' + e.soldierId + ' поставлено «' + itemName(e.id) + '»', cls: '' };
+      return {
+        text: '⚑ Кузня: на «' + itemName(e.weapon) + '» ' + (e.soldierId ?? 'на складі') + ' поставлено «' + itemName(e.id) + '»',
+        cls: '',
+      };
     case 'mod_remove':
-      return { text: '⚑ Кузня: з «' + itemName(e.weapon) + '» ' + e.soldierId + ' знято «' + itemName(e.id) + '» → склад', cls: '' };
+      return {
+        text: '⚑ Кузня: з «' + itemName(e.weapon) + '» ' + (e.soldierId ?? 'на складі') + ' знято «' + itemName(e.id) + '» → склад',
+        cls: '',
+      };
     case 'brewed':
       return { text: '⚑ Алхімічна: зварено «' + itemName(e.id) + '»' + (e.count > 1 ? ' ×' + e.count : '') + ' → склад ✓', cls: 'win' };
   }

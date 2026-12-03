@@ -541,7 +541,7 @@ describe('цех: Т.12 — зняття саме того предмета, щ�
       jet: { name: 'Паромет «Гейзер»', cost: 70, ticks: 20 },
       scope: { name: 'Приціл', cost: 40, ticks: 16, unlockedBy: 'weapon-mods' },
       mag: { name: 'Магазин', cost: 40, ticks: 16, unlockedBy: 'weapon-mods' },
-      barrel: { name: 'Ствол', cost: 40, ticks: 16, unlockedBy: 'weapon-mods' },
+      'long-barrel': { name: 'Ствол', cost: 40, ticks: 16, unlockedBy: 'weapon-mods' },
     });
     expect(itemName('гаубиця' as ItemId)).toBe('гаубиця');
   });

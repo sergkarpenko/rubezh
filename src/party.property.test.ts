@@ -47,6 +47,8 @@ import {
   deployConsumables,
   equipItem,
   equipWeapon,
+  fitStockMod,
+  stripStockMod,
   installGunModule,
   itemUnlocked,
   orderItem,
@@ -93,7 +95,7 @@ import {
   demolishRoom,
   healPct,
   hireCutPct,
-  postTurrets,
+  MAX_BASE_TURRETS,
   roomMaxLevel,
   sensorRadar,
   startBuild,
@@ -136,6 +138,7 @@ const WEIGHTS = {
   equip: 3,
   unequip: 2,
   rearm: 1, // п29.8: видати зі складу зброю з модулем (equipWeapon з mod)
+  stockmod: 1, // п29.8 (аудит PR #617): модуль на зброю на складі чи з неї (fitStockMod / stripStockMod)
   loot: 2,
   key: 1,
   module: 1, // п22.5: модуль бази чи наступний рівень
@@ -212,8 +215,10 @@ function campaignBattle(p: Party, op: 'штурм' | 'брама', hold = false)
   const opts = { squad, items: deployConsumables(p.workshop, squad), ...(roles ? { roles } : {}) };
   const m = op === 'штурм' ? createAssault(p, opts) : createGateMission(p, opts);
   // п29.8 (поза кроком; вада тесту з п25.5, ADR-0211): і турелі «Оборонних постів» плану бази — у межах MAX_BASE_TURRETS
+  // (оракул незалежний від `postTurrets`: пости — приміщення `post` плану, разом із «Ключем» — до MAX_BASE_TURRETS)
   const gate = gateKeyDone(p) ? 2 : 0;
-  if (op === 'штурм') expect(m.state.units.filter((u) => u.turret).length, 'турелі штурму').toBe(gate + postTurrets(p.base, gate).length);
+  const posts = p.base.places.filter((r) => r?.kind === 'post').length;
+  if (op === 'штурм') expect(m.state.units.filter((u) => u.turret).length, 'турелі штурму').toBe(Math.min(MAX_BASE_TURRETS, gate + posts));
   const fought = autoBattle(m.state, undefined, undefined, hold).outcome;
   const outcome = fought === 'триває' ? 'поразка' : fought;
   const aftermath = applyMissionResult(p.roster, m.state, healPct(p.base));
@@ -330,6 +335,11 @@ function apply(p: Party, c: Cmd): Party {
     brew: () => brewItem(econ, workshop, research, p.base, BREW_IDS[c.i % BREW_IDS.length], preset),
     equip: () => fighter && equipItem(workshop, fighter, item(inStore)),
     unequip: () => equipped && unequipItem(workshop, equipped, item(wears)),
+    stockmod: () => {
+      const w = ALL_FORGE_WEAPONS[c.i % ALL_FORGE_WEAPONS.length];
+      const m = WEAPON_MOD_IDS[c.n % WEAPON_MOD_IDS.length];
+      (c.n % 2 === 0 ? fitStockMod : stripStockMod)(workshop, w, m);
+    },
     rearm: () => {
       const all = Object.entries(workshop.modded ?? {}).flatMap(([w, per]) => Object.keys(per).map((m) => [w, m] as const));
       const [w, m] = all[c.i % (all.length || 1)] ?? [ALL_FORGE_WEAPONS[c.i % ALL_FORGE_WEAPONS.length], WEAPON_MOD_IDS[c.n % 3]];
@@ -568,7 +578,19 @@ function broken(p: Party): string[] {
             : Object.values(workshop.equipped).filter((eq) => eq[slot]).length);
     const lost = workshop.log.filter((e) => e.type === 'equipment_lost' && e.items.includes(slot)).length;
     // п18.4: програний штурм бази забирає половину складу — подія store_lost
-    const raided = workshop.log.reduce((sum, e) => sum + (e.type === 'store_lost' ? (e.lost[id] ?? 0) : 0), 0);
+    // п29.8 (аудит PR #617): і половина зброї з модулем — для зброї й для модуля
+    const raided = workshop.log.reduce(
+      (sum, e) =>
+        sum +
+        (e.type === 'store_lost'
+          ? (e.lost[id] ?? 0) +
+            Object.entries(e.modded ?? {}).reduce(
+              (k, [w, per]) => k + Object.entries(per).reduce((q, [m, n]) => q + (w === id || m === id ? (n ?? 0) : 0), 0),
+              0
+            )
+          : 0),
+      0
+    );
     const kept = workshop.store[id] + worn + lost + raided;
     const usedUp = id === 'medkit' || id === 'grenade' || id === 'breach-charge' || id === 'stim' || id === 'shield';
     must(workshop.store[id] >= 0 && (usedUp ? kept <= made : kept === made), id + ': виготовлено ' + made + ', на обліку ' + kept);

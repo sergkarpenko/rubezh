@@ -83,9 +83,9 @@ export function isForgeWeapon(id: string): id is ForgeWeaponId {
 
 // --- п29.8 (ADR-0242; ADR-0235 п. 22; рішення власника «Приціл, магазин, ствол», «Лише «Кузня», знімається») ---
 
-export type WeaponModId = 'scope' | 'mag' | 'barrel';
-export const WEAPON_MOD_IDS: readonly WeaponModId[] = ['scope', 'mag', 'barrel'];
-export const WEAPON_MOD_NAMES: Readonly<Record<WeaponModId, string>> = { scope: 'Приціл', mag: 'Магазин', barrel: 'Ствол' };
+export type WeaponModId = 'scope' | 'mag' | 'long-barrel'; // «Ствол» — не 'barrel' (так звуть бочку «Промзони»)
+export const WEAPON_MOD_IDS: readonly WeaponModId[] = ['scope', 'mag', 'long-barrel'];
+export const WEAPON_MOD_NAMES: Readonly<Record<WeaponModId, string>> = { scope: 'Приціл', mag: 'Магазин', 'long-barrel': 'Ствол' };
 export const SCOPE_ACCURACY = 0.1; // «Приціл»: + до точності пострілу (кап — HIT_CHANCE_CAP шансу)
 export const BARREL_RANGE = 3; // «Ствол»: + до дальності пострілу й снаряда «Грому»; струмінь «Гейзера» — +1 клітинка
 
@@ -111,7 +111,7 @@ export function weaponWith(id: WeaponId, mod?: WeaponModId): Weapon {
     if (base.launcher) w.launcher = { ...base.launcher, ammo: base.launcher.ammo + 1 };
     else w.modes = sameModes({ ...base.modes.auto, shots: base.modes.auto.shots + 1 });
   }
-  if (mod === 'barrel') {
+  if (mod === 'long-barrel') {
     w.range = base.range + (base.jet ? 1 : BARREL_RANGE);
     if (base.launcher) w.launcher = { ...base.launcher, range: base.launcher.range + BARREL_RANGE };
   }

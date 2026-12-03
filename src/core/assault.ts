@@ -48,7 +48,8 @@ import { BASE_KINDS, ENEMY_MIX_SALT, enemyMix, kindsForThreat, limitPool, makeEn
 import { campaignScore } from './campaign';
 import { heartOpen } from './second-goal';
 import { geoDay } from './geo';
-import type { ItemId } from './workshop';
+import { addStock, type ItemId } from './workshop';
+import type { ForgeWeaponId, WeaponModId } from './weapons';
 import { postTurrets } from './base';
 import { baseAssaultMap } from './base-map';
 import type { Party } from './save';
@@ -208,7 +209,18 @@ export function completeAssault(party: Party, outcome: 'перемога' | 'п�
     store[id] -= n;
     lost[id] = n;
   }
-  if (Object.keys(lost).length > 0) party.workshop.log.push({ type: 'store_lost', lost }); // облік складу (property-тест)
+  // п29.8 (ADR-0242; аудит PR #617): половина зброї з модулем — так само, за кожною парою «зброя — модуль»
+  const modded: Partial<Record<ForgeWeaponId, Partial<Record<WeaponModId, number>>>> = {};
+  for (const [w, per] of Object.entries(party.workshop.modded ?? {}) as [ForgeWeaponId, Partial<Record<WeaponModId, number>>][]) {
+    for (const [m, have] of Object.entries(per) as [WeaponModId, number][]) {
+      const n = Math.floor(have / 2);
+      if (n === 0) continue;
+      addStock(party.workshop, w, m, -n);
+      (modded[w] ??= {})[m] = n;
+    }
+  }
+  const hasModded = Object.keys(modded).length > 0;
+  if (Object.keys(lost).length > 0 || hasModded) party.workshop.log.push({ type: 'store_lost', lost, ...(hasModded ? { modded } : {}) }); // облік складу (property-тест)
   party.geo.log.push({ type: 'assault_lost', money, minute });
   return money;
 }

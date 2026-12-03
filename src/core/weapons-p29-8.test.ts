@@ -42,10 +42,12 @@ import {
   deployConsumables,
   equipItem,
   equipWeapon,
+  fitStockMod,
   fitWeaponMod,
   orderItem,
   removeLostEquipment,
   removeWeaponMod,
+  stripStockMod,
   stockOf,
   unequipItem,
   workshopTick,
@@ -56,6 +58,7 @@ import { createEconomy } from './economy';
 import { makeSoldier } from './mission';
 import { botTurn } from './ai-bot';
 import { createParty, deserializeParty, serializeParty } from './save';
+import { completeAssault } from './assault';
 
 const minRoll: RNG = () => 0;
 const openMap = (w = 20, h = 20, blocked: string[] = []): GameMap => ({ width: w, height: h, blocked: new Set(blocked) });
@@ -140,7 +143,7 @@ describe('п29.8: снаряд «Грому»', () => {
     const st2 = battle([r, foe('a0', at(9, 9))]);
     expect(() => launchShell(st2, 'p1', at(5, 5))).toThrow('не стріляє снарядами');
     // ствол: дальність 13 більша за огляд 12 — епіцентр має бачити сторона стрільця
-    const b = op('p2', at(0, 0), weaponWith('launcher', 'barrel'));
+    const b = op('p2', at(0, 0), weaponWith('launcher', 'long-barrel'));
     const st3 = battle([b, foe('a0', at(19, 19))]);
     expect(() => launchShell(st3, 'p2', at(13, 0))).toThrow('Епіцентра не видно');
     launchShell(st3, 'p2', at(12, 0));
@@ -185,7 +188,7 @@ describe('п29.8: струмінь «Гейзера»', () => {
     expect(jetCells(st, at(8, 8), at(1, 1), 3)).toEqual([at(9, 9)]);
     expect(jetCells(st, at(5, 5), at(2, 0), 3)).toEqual([]);
     expect(jetCells(st, at(5, 5), at(0, 0), 3)).toEqual([]);
-    expect(weaponWith('jet', 'barrel').range).toBe(4);
+    expect(weaponWith('jet', 'long-barrel').range).toBe(4);
   });
 
   it('відмови без зміни стану: чужа зброя, AP, нікуди йти; пострілу й дозору «Гейзер» не має', () => {
@@ -212,15 +215,15 @@ describe('п29.8: модулі до зброї', () => {
   it('що куди пасує: приціл — не «Гейзер», магазин — «Град» і «Грім», ствол — уся', () => {
     expect(ALL_FORGE_WEAPONS.filter((w) => moduleFits(w, 'scope'))).toEqual(['shotgun', 'sniper', 'mg', 'launcher']);
     expect(ALL_FORGE_WEAPONS.filter((w) => moduleFits(w, 'mag'))).toEqual(['mg', 'launcher']);
-    expect(ALL_FORGE_WEAPONS.filter((w) => moduleFits(w, 'barrel'))).toEqual([...ALL_FORGE_WEAPONS]);
+    expect(ALL_FORGE_WEAPONS.filter((w) => moduleFits(w, 'long-barrel'))).toEqual([...ALL_FORGE_WEAPONS]);
   });
 
   it('бонуси: приціл +0,1 точності, магазин +1 куля «Граду» / +1 снаряд «Грому», ствол +3 дальності; каталог цілий', () => {
     expect(weaponWith('sniper', 'scope')).toMatchObject({ accBonus: SCOPE_ACCURACY, mod: 'scope', range: 18 });
     expect(weaponWith('mg', 'mag').modes.auto.shots).toBe(5);
     expect(weaponWith('launcher', 'mag').launcher?.ammo).toBe(4);
-    expect(weaponWith('shotgun', 'barrel').range).toBe(6 + BARREL_RANGE);
-    expect(weaponWith('launcher', 'barrel')).toMatchObject({ range: 12 + BARREL_RANGE, launcher: { range: 10 + BARREL_RANGE } });
+    expect(weaponWith('shotgun', 'long-barrel').range).toBe(6 + BARREL_RANGE);
+    expect(weaponWith('launcher', 'long-barrel')).toMatchObject({ range: 12 + BARREL_RANGE, launcher: { range: 10 + BARREL_RANGE } });
     expect(weaponWith('shotgun', 'mag')).toBe(WEAPONS.shotgun); // не пасує — каталог
     expect(weaponWith('rifle', 'scope')).toBe(RIFLE);
     expect(WEAPONS.mg.modes.auto.shots).toBe(4);
@@ -259,7 +262,7 @@ describe('п29.8: протоколи, «Кузня», склад', () => {
 
   it('вироби: «Грім» 90, «Гейзер» 70, модулі по 40 за протоколом «Збройові модулі»', () => {
     expect([WORKSHOP_CATALOG.launcher.cost, WORKSHOP_CATALOG.jet.cost]).toEqual([90, 70]);
-    expect(['scope', 'mag', 'barrel'].map((m) => WORKSHOP_CATALOG[m as 'scope'].cost)).toEqual([40, 40, 40]);
+    expect(['scope', 'mag', 'long-barrel'].map((m) => WORKSHOP_CATALOG[m as 'scope'].cost)).toEqual([40, 40, 40]);
     const econ = createEconomy();
     econ.money = 1000;
     const r = createResearch();
@@ -278,7 +281,7 @@ describe('п29.8: протоколи, «Кузня», склад', () => {
     w.store.mg = 1;
     w.store.mag = 1;
     w.store.scope = 1;
-    w.store.barrel = 1;
+    w.store['long-barrel'] = 1;
     expect(() => fitWeaponMod(w, sol, 'mag')).toThrow('лише на зброю з «Кузні»');
     equipWeapon(w, sol, 'mg');
     fitWeaponMod(w, sol, 'mag');
@@ -288,18 +291,18 @@ describe('п29.8: протоколи, «Кузня», склад', () => {
     unequipItem(w, sol, 'mag');
     expect(sol.weapon).toBe(WEAPONS.mg);
     expect(w.store.mag).toBe(1);
-    equipItem(w, sol, 'barrel');
+    equipItem(w, sol, 'long-barrel');
     // зброю з модулем на склад — разом із модулем (`modded`), «Гарт» — у руки
     unequipItem(w, sol, 'mg');
     expect(sol.weapon).toBe(RIFLE);
     expect(w.store.mg).toBe(0);
-    expect(w.modded).toEqual({ mg: { barrel: 1 } });
-    expect(stockOf(w, 'mg', 'barrel')).toBe(1);
+    expect(w.modded).toEqual({ mg: { 'long-barrel': 1 } });
+    expect(stockOf(w, 'mg', 'long-barrel')).toBe(1);
     expect(() => equipWeapon(w, sol, 'mg')).toThrow('Зброї немає на складі');
-    equipWeapon(w, sol, 'mg', 'barrel');
+    equipWeapon(w, sol, 'mg', 'long-barrel');
     expect(sol.weapon.range).toBe(12 + BARREL_RANGE);
     expect(w.modded).toBeUndefined();
-    expect(() => equipWeapon(w, sol, 'mg', 'barrel')).toThrow('вже в оперативника');
+    expect(() => equipWeapon(w, sol, 'mg', 'long-barrel')).toThrow('вже в оперативника');
     removeWeaponMod(w, sol);
     expect(() => removeWeaponMod(w, sol)).toThrow('немає модуля');
     expect(() => equipWeapon(w, sol, 'shotgun', 'mag')).toThrow('не ставиться');
@@ -366,5 +369,56 @@ describe('п29.8: сейв v8 з необов’язковими полями (E
       [p.roster.soldiers[0].id]: { armor: false, optics: false, medkit: false, grenade: false, mod: 'scope' },
     };
     expect(() => deserializeParty(JSON.stringify(data))).toThrow('Кузня');
+  });
+});
+
+describe('п29.8: аудит PR #617', () => {
+  it('струмінь по діагоналі не проходить стик двох стін; неправильний напрямок — своя відмова', () => {
+    const map: GameMap = { width: 10, height: 10, blocked: new Set(['1,0', '0,1']) };
+    const st = battle([op('p0', at(0, 0), STEAM_GUN), foe('a0', at(2, 2))], map);
+    expect(jetCells(st, at(0, 0), at(1, 1), 3)).toEqual([]);
+    expect(() => steamJet(st, 'p0', at(1, 1))).toThrow('нікуди');
+    expect(() => steamJet(st, 'p0', at(2, 1))).toThrow('один із восьми');
+    const one: GameMap = { width: 10, height: 10, blocked: new Set(['1,0']) };
+    expect(jetCells(battle([op('p0', at(0, 0), STEAM_GUN)], one), at(0, 0), at(1, 1), 2)).toEqual([at(1, 1), at(2, 2)]);
+  });
+
+  it('модуль на зброю на складі й назад (`fitStockMod`, `stripStockMod`); «без модуля» в причині відмови', () => {
+    const w = createWorkshop();
+    w.store.mg = 1;
+    w.store.mag = 1;
+    expect(() => fitStockMod(w, 'shotgun', 'mag')).toThrow('не ставиться');
+    expect(() => fitStockMod(w, 'sniper', 'scope')).toThrow('Зброї немає на складі: Гвинтівка «Голка» без модуля');
+    w.store.sniper = 1;
+    expect(() => fitStockMod(w, 'sniper', 'scope')).toThrow('Модуля немає на складі');
+    fitStockMod(w, 'mg', 'mag');
+    expect([w.store.mg, w.store.mag, w.modded]).toEqual([0, 0, { mg: { mag: 1 } }]);
+    const sol = makeSoldier('s1', 'Тест');
+    equipWeapon(w, sol, 'mg', 'mag');
+    expect(() => equipWeapon(w, sol, 'mg')).toThrow('Кулемет «Град» без модуля');
+    unequipItem(w, sol, 'mg');
+    stripStockMod(w, 'mg', 'mag');
+    expect([w.store.mg, w.store.mag, w.modded]).toEqual([1, 1, undefined]);
+    expect(() => stripStockMod(w, 'mg', 'mag')).toThrow('На складі немає');
+    expect(w.log.filter((e) => e.type === 'mod_fit' || e.type === 'mod_remove')).toEqual([
+      { type: 'mod_fit', weapon: 'mg', id: 'mag' },
+      { type: 'mod_remove', weapon: 'mg', id: 'mag' },
+    ]);
+  });
+
+  it('програний штурм бази забирає й половину зброї з модулем (`store_lost.modded`)', () => {
+    const p = createParty(3);
+    p.workshop.modded = { mg: { mag: 3 }, sniper: { scope: 1 } };
+    p.workshop.store.medkit = 2;
+    p.campaign.assaultPending = true;
+    completeAssault(p, 'поразка');
+    expect(p.workshop.modded).toEqual({ mg: { mag: 2 }, sniper: { scope: 1 } });
+    expect(p.workshop.log.at(-1)).toEqual({ type: 'store_lost', lost: { medkit: 1 }, modded: { mg: { mag: 1 } } });
+    p.workshop.store.medkit = 0;
+    p.workshop.modded = { jet: { 'long-barrel': 2 } };
+    p.campaign.assaultPending = true;
+    completeAssault(p, 'поразка');
+    expect(p.workshop.modded).toEqual({ jet: { 'long-barrel': 1 } });
+    expect(p.workshop.log.at(-1)).toEqual({ type: 'store_lost', lost: {}, modded: { jet: { 'long-barrel': 1 } } });
   });
 });

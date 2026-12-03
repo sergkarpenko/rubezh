@@ -1096,6 +1096,20 @@ describe('Т.72: підказка «Можна евакуюватись» (од�
     expect(d.p.hints.evac).toBe(true);
   });
 
+  it('п29.8: струмінь зі шкодою оперативнику — підказка; рядок струменя і снаряда «Грому» в журналі бою', () => {
+    const jet = evBattle({ type: 'jet', unitId: 's2', cells: [{ x: 1, y: 1 }], hits: [{ unitId: 's1', damage: 4 }] });
+    const g = setup([jet]);
+    g.j.drainBattle();
+    expect(hints()).toHaveLength(1);
+    expect(g.p.hints.evac).toBe(true);
+    expect(battleEventText(jet, (id) => id.toUpperCase())).toEqual({ text: '♨ S2 пускає струмінь пари: −4 S1', cls: '' });
+    expect(battleEventText(evBattle({ type: 'jet', unitId: 's2', cells: [{ x: 1, y: 1 }], hits: [] }), (id) => id)?.text).toBe(
+      '♨ s2 пускає струмінь пари: на лінії нікого'
+    );
+    const shell = evBattle({ type: 'grenade', unitId: 's2', center: { x: 3, y: 4 }, hits: [], shell: true });
+    expect(battleEventText(shell, (id) => id)?.text).toBe('✦ s2 б’є снарядом у (3, 4): у зоні нікого');
+  });
+
   it('Т.72: бій без клітинок висадки, без залежності або підказку вже показано — підказки немає', () => {
     const none = setup([shot('s1', true, 3)], { isEvacOperative: () => false });
     none.j.drainBattle();
@@ -1180,5 +1194,26 @@ describe('п29.8: workshopEventText — модулі до зброї', () => {
       text: '⚑ Кузня: з «Гранатомет «Грім»» s1 знято «Приціл» → склад',
       cls: '',
     });
+  });
+});
+
+// п29.8 (аудит PR #617): модуль у рядках видачі й повернення; модуль на зброю на складі
+describe('п29.8: workshopEventText — зброя з модулем і склад', () => {
+  it('« з «Магазин»» у рядках equip / unequip / equipment_returned; mod_fit / mod_remove на складі', () => {
+    expect(workshopEventText({ type: 'equip', soldierId: 's1', id: 'mg', mod: 'mag' })?.text).toBe(
+      '⚑ Кузня: s1 споряджено «Кулемет «Град»» з «Магазин»'
+    );
+    expect(workshopEventText({ type: 'unequip', soldierId: 's1', id: 'mg', mod: 'mag' })?.text).toBe(
+      '⚑ Кузня: з s1 знято «Кулемет «Град»» з «Магазин» → склад'
+    );
+    expect(workshopEventText({ type: 'equipment_returned', soldierId: 's1', items: ['launcher'], mod: 'scope' })?.text).toBe(
+      '⚑ Кузня: спорядження s1 повернуто на склад (Гранатомет «Грім» з «Приціл»)'
+    );
+    expect(workshopEventText({ type: 'mod_fit', weapon: 'jet', id: 'long-barrel' })?.text).toBe(
+      '⚑ Кузня: на «Паромет «Гейзер»» на складі поставлено «Ствол»'
+    );
+    expect(workshopEventText({ type: 'mod_remove', weapon: 'jet', id: 'long-barrel' })?.text).toBe(
+      '⚑ Кузня: з «Паромет «Гейзер»» на складі знято «Ствол» → склад'
+    );
   });
 });
