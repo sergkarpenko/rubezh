@@ -50,6 +50,7 @@ import {
   type Unit,
   type UnitItems,
   type UnitRole,
+  type BattleDoctrine,
   type Vec2,
   type Weapon,
 } from './combat';
@@ -452,6 +453,7 @@ export interface CreateMissionOptions {
   squad?: Unit[]; // свій загін (максимум 5 — SPAWN_CELLS, п22.4)
   items?: Record<string, UnitItems>; // П11.4 (ADR-0058): витратники загону в бою (deployConsumables)
   roles?: Record<string, UnitRole>; // п16.3 (ADR-0147 п. 11): ролі загону в бою (deployRoles, squad.ts)
+  doctrine?: BattleDoctrine; // п30.3 (ADR-0248): доктрина загону в бою (deployDoctrine, doctrine.ts)
   // п18.3 (ADR-0153 п. 14): загроза кампанії — склад ворогів; без поля — 0 (лише демони).
   // Виклики застосунку, бота, дзеркала e2e і probe передають campaign.threat.
   threat?: number;
@@ -781,6 +783,7 @@ function districtBattle(
     items: opts.items,
     evacZone: toSquad(squadZone(squad.length)), // п22.4: зона — за розміром загону
     roles: opts.roles,
+    doctrine: opts.doctrine, // п30.3
     cover: true, // п20.2 (ADR-0165 п. 10): укриття в шансі — бої місій
     ...(flankCoverFor(opts.preset) ? { flankCover: true } : {}), // п26.6 (ADR-0218)
     ...(landing ? { enemyZone: toEnemy(ALIEN_SPAWN) } : {}),

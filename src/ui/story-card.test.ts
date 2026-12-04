@@ -5,7 +5,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createParty, type Party } from '../core/save';
 import { STORY_CARDS, STORY_MONEY, STORY_THREAT, STORY_TRUST, storyCard, type StoryEffect } from '../core/story';
 import { STORY_STORE_KEY, createStoryCard, soldierLabel, speakerHtml, storyCardHtml, storyView } from './story-card';
-import { ALLY_DISTRICT_LABELS, STORY_SPEAKERS, STORY_TEXTS, STORY_TEXT_MAX } from './story-texts';
+import {
+  ALLY_DISTRICT_LABELS,
+  DOCTRINE_TIER2,
+  PATRON_LABELS,
+  PATRON_LOSS_LABEL,
+  STORY_SPEAKERS,
+  STORY_TEXTS,
+  STORY_TEXT_MAX,
+} from './story-texts';
+import { DOCTRINE_AID_BONUS, DOCTRINE_ASSAULT_AP } from '../core/doctrine';
 import { REGION_IDS, type RegionId } from '../core/regions';
 import { ALLY_ALLOWANCE_PCT, ALLY_PACT_FLOOR, ALLY_SALARY_PCT, ALLY_THREAT_PER_DAY, ALLY_TROPHY_MULT } from '../core/campaign';
 
@@ -20,14 +29,14 @@ function effectParts(fx: StoryEffect): string[] {
   return parts;
 }
 
-function withHead(p: Party, card: string, extra: { soldier?: string; choice?: true; regions?: [RegionId, RegionId] } = {}): Party {
+function withHead(p: Party, card: string, extra: { soldier?: string; choice?: true; regions?: RegionId[] } = {}): Party {
   p.story.queue = [{ card, ...extra }];
   return p;
 }
 
 describe('п27.3: тексти карток (рішення власника «Так, ці тексти»)', () => {
   it('кожна з 39 карток (п27.4 — ще 7) каталогу має текст, і зайвих текстів немає', () => {
-    expect(STORY_CARDS).toHaveLength(42); // п30.2: ще три розвилки із союзниками
+    expect(STORY_CARDS).toHaveLength(47); // п30.2: ще три розвилки із союзниками; п30.3: доктрина ×2, покровитель, 2 угоди
     expect(Object.keys(STORY_TEXTS).sort()).toEqual(STORY_CARDS.map((c) => c.id).sort());
   });
   it('текст разом з пропозицією вибору — до 200 символів', () => {
@@ -46,7 +55,7 @@ describe('п27.3: тексти карток (рішення власника «�
         expect(t.offer, c.id).toBeUndefined();
         continue;
       }
-      expect(t.labels, c.id).toHaveLength(2);
+      expect(t.labels, c.id).toHaveLength(c.choice.length); // п30.3: доктрина — три
       c.choice.forEach((fx, i) => {
         for (const part of effectParts(fx)) expect(t.labels![i], c.id + ' ' + i).toContain(part);
       });
@@ -122,17 +131,19 @@ describe('п27.3: вигляд голови черги', () => {
     );
     expect(soldierLabel(p, 's14')).toEqual({ name: 'Олена 2', callsign: 'Шрам 2' });
   });
-  it('усі 42 картки будують вигляд (і жодна не лишає {плейсхолдер})', () => {
+  it('усі 47 карток будують вигляд (і жодна не лишає {плейсхолдер})', () => {
     for (const c of STORY_CARDS) {
-      const v = storyView(
-        withHead(createParty(7), c.id, {
-          ...(c.choice || c.districtAlly ? { choice: true as const } : {}),
-          ...(c.speaker === 'soldier' ? { soldier: 's1' } : {}),
-          ...(c.districtAlly ? { regions: ['east', 'west'] as ['east', 'west'] } : {}),
-        })
-      )!;
+      const dyn = c.districtAlly || c.deal || c.patron;
+      const regions: RegionId[] = c.patron ? ['west', 'north', 'east'] : ['east', 'west'];
+      const p = withHead(createParty(7), c.id, {
+        ...(c.choice || dyn ? { choice: true as const } : {}),
+        ...(c.speaker === 'soldier' ? { soldier: 's1' } : {}),
+        ...(dyn ? { regions } : {}),
+      });
+      p.campaign.doctrine = 'watch'; // п30.3: 'doctrine-2' — з назвою доктрини
+      const v = storyView(p)!;
       expect(v.text, c.id).not.toMatch(/[{}]/);
-      expect(storyCard(c.id).choice || c.districtAlly ? 2 : 1).toBe(v.buttons.length);
+      expect(v.buttons.length, c.id).toBe(storyCard(c.id).choice?.length ?? (c.patron ? 3 : dyn ? 2 : 1));
     }
   });
   it('п30.2: розвилка голів районів — мовець і підписи з пари районів у черзі', () => {
@@ -252,5 +263,57 @@ describe('п27.3: вікно сюжетної картки (DOM)', () => {
       }
     );
     expect(c.enabled()).toBe(true);
+  });
+});
+
+describe('п30.3 (ADR-0248): доктрина, покровитель, угоди — вигляд і підписи', () => {
+  it('доктрина: три кнопки з числами ядра; другий щабель — назва й бонус обраної доктрини', () => {
+    const v = storyView(withHead(createParty(7), 'doctrine', { choice: true }))!;
+    expect(v.buttons.map((b) => b.label)).toEqual([
+      'Штурм: штурмовики +' + DOCTRINE_ASSAULT_AP + ' AP за хід',
+      'Дозор: снайпери й «Голка» +10 % точності',
+      'Техномагія: «Польова допомога» +' + DOCTRINE_AID_BONUS + ' HP',
+    ]);
+    expect(v.buttons.map((b) => b.option)).toEqual([0, 1, 2]);
+    const p = withHead(createParty(7), 'doctrine-2');
+    p.campaign.doctrine = 'watch';
+    expect(storyView(p)!.text).toContain('«Дозор»: ' + DOCTRINE_TIER2.watch);
+    expect(DOCTRINE_TIER2.watch).toBe('дозор загону з точністю ×0,85 замість ×0,7');
+  });
+  it('покровитель: кнопки — райони з черги, подвоєні бонуси; текст називає ×1,5', () => {
+    const v = storyView(withHead(createParty(7), 'patron', { choice: true, regions: ['west', 'north', 'east', 'south'] }))!;
+    expect(v.buttons.map((b) => b.label)).toEqual([PATRON_LABELS.west, PATRON_LABELS.north, PATRON_LABELS.east, PATRON_LABELS.south]);
+    expect(PATRON_LABELS).toEqual({
+      west: 'Порт: вироби «Кузні» −40 %',
+      north: 'Шпилі: радар +2',
+      east: 'Промзона: черга «Кузні» −50 %',
+      south: 'Нетрі: найм −40 %',
+    });
+    expect(v.text).toContain(PATRON_LOSS_LABEL);
+  });
+  it('аудит PR #624: з покровителем в іншому районі підписи називають втрату ×1,5 (−15), як ядро', () => {
+    const p = withHead(createParty(7), 'deal-1', { choice: true, regions: ['south', 'west'] });
+    p.campaign.regions.north.patron = true;
+    expect(storyView(p)!.buttons[0].label).toBe('Угода: +10 довіри Нетрів, −15 довіри Порту');
+    p.campaign.regions.north.patron = undefined;
+    p.campaign.regions.west.patron = true; // втрата самого покровителя — як була
+    expect(storyView(p)!.buttons[0].label).toBe('Угода: +10 довіри Нетрів, −10 довіри Порту');
+    const q = withHead(createParty(7), 'incident-east', { choice: true });
+    q.campaign.regions.west.patron = true;
+    expect(storyView(q)!.buttons[1].label).toBe('Взяти внесок Промзони: +100 кр, −15 довіри');
+    expect(storyView(q)!.buttons[0].label).toBe(STORY_TEXTS['incident-east'].labels![0]);
+  });
+  it('угода: мовець — голова району вигоди, підписи — «Угода» і «Відмовити»; текст до межі на всіх парах', () => {
+    const v = storyView(withHead(createParty(7), 'deal-1', { choice: true, regions: ['south', 'west'] }))!;
+    expect(v.name).toBe(STORY_SPEAKERS.south.name);
+    expect(v.buttons.map((b) => b.label)).toEqual(['Угода: +10 довіри Нетрів, −10 довіри Порту', 'Відмовити']);
+    for (const card of ['deal-1', 'deal-2'])
+      for (const a of REGION_IDS)
+        for (const b of REGION_IDS) {
+          if (a === b) continue;
+          const w = storyView(withHead(createParty(7), card, { choice: true, regions: [a, b] }))!;
+          expect(w.text.length, card + a + b).toBeLessThanOrEqual(STORY_TEXT_MAX);
+          expect(w.text).not.toMatch(/[{}]/);
+        }
   });
 });

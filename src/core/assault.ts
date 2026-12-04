@@ -29,6 +29,7 @@ import {
   type Unit,
   type UnitItems,
   type UnitRole,
+  type BattleDoctrine,
   type Vec2,
 } from './combat';
 import {
@@ -132,6 +133,7 @@ export interface CampaignBattleOptions {
   squad: Unit[]; // боєготові оперативники (до 5 — squadSize, п22.4)
   items?: Record<string, UnitItems>;
   roles?: Record<string, UnitRole>;
+  doctrine?: BattleDoctrine; // п30.3 (ADR-0248): доктрина загону (deployDoctrine)
 }
 
 // «Ключ брами» завершено — турелі на базі і брама на геосцені.
@@ -180,6 +182,7 @@ export function createAssault(party: Party, opts: CampaignBattleOptions): Missio
     rng: mulberry32(seed),
     items: opts.items,
     roles: opts.roles,
+    doctrine: opts.doctrine, // п30.3 (ADR-0248)
     enemyZone: layout.entry, // зона ворогів — шахта; п25.6 (ADR-0212): бот загону в штурмі до неї не йде — дозор на місці (homeZone)
     homeZone: layout.squad.slice(0, opts.squad.length), // зона загону: рамки поля; патруль ворогів — до живих захисників (alienPatrol)
     cover: true, // п20.2 (ADR-0165 п. 10)
@@ -267,6 +270,7 @@ export function createGateMission(party: Party, opts: CampaignBattleOptions): Mi
     rng: mulberry32(seed),
     items: opts.items,
     roles: opts.roles,
+    doctrine: opts.doctrine, // п30.3 (ADR-0248)
     evacZone: squadZone(opts.squad.length), // п22.4: зона — за розміром загону
     enemyZone: GATE_SPAWN,
     cover: true, // п20.2 (ADR-0165 п. 10)
@@ -324,6 +328,7 @@ export function createHeartMission(party: Party, opts: CampaignBattleOptions): M
     rng: mulberry32(seed),
     items: opts.items,
     roles: opts.roles,
+    doctrine: opts.doctrine, // п30.3 (ADR-0248)
     evacZone: squadZone(opts.squad.length),
     enemyZone: GATE_SPAWN,
     cover: true,

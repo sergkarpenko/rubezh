@@ -340,7 +340,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
             t.maxHp +
             ') — повторний клік у цю ціль — ' +
             (aid
-              ? '«Польова допомога» (+' + aidAmount(st.roles?.[sel.id]?.spec) + ' HP, ' + FIELD_AID_AP_COST
+              ? '«Польова допомога» (+' + aidAmount(st.roles?.[sel.id]?.spec, st.doctrine?.aid) + ' HP, ' + FIELD_AID_AP_COST
               : 'лікування (+' + HEAL_AMOUNT + ' HP, ' + HEAL_AP_COST) +
             ' AP).'
         );
@@ -895,7 +895,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       ui.itemMode = 'aid';
       battle.binfo(
         '«Польова допомога»: тапніть пораненого союзника поруч (≤1, себе теж) — повторний тап у ціль — допомога (+' +
-          aidAmount(st.roles?.[sel.id]?.spec) +
+          aidAmount(st.roles?.[sel.id]?.spec, st.doctrine?.aid) +
           ' HP, ' +
           FIELD_AID_AP_COST +
           ' AP).'

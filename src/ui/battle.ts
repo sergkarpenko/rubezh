@@ -42,6 +42,7 @@ import { RANK_NAMES, rankOf, type SoldierCareer } from '../core/career';
 // Т.28 (ADR-0091): броня й око загиблих — на склад, витратники зникають.
 // П11.4 (ADR-0058): витратники загону — копія в бій і розрахунок після бою.
 import { deployConsumables, removeLostEquipment, settleConsumables } from '../core/workshop';
+import { deployDoctrine } from '../core/doctrine';
 import { creditIncidentBonus, creditMissionBonus, incidentBonus, missionBonus } from '../core/economy';
 import {
   BALCONY_ACCURACY,
@@ -1284,7 +1285,9 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       // П11.4 (ADR-0058): аптечка/граната при солдатах — у стан бою.
       // п16.4 (ADR-0147): ролі загону — копія з ростеру (без ролей — бій байт-у-байт як до п16.3)
       const roles = deployRoles(party.roster, squad);
-      ui.mission = make(party, { squad, items: deployConsumables(party.workshop, squad), ...(roles !== null ? { roles } : {}) });
+      const items = deployConsumables(party.workshop, squad);
+      const doctrine = deployDoctrine(party.campaign, squad, roles, items); // п30.3 (ADR-0248): доктрина загону
+      ui.mission = make(party, { squad, items, ...(roles !== null ? { roles } : {}), ...(doctrine ? { doctrine } : {}) });
     } catch (e) {
       deps.journal('✗ ' + (e as Error).message, 'lose');
       return;

@@ -57,6 +57,7 @@ import {
   type SecondGoalState,
 } from './campaign';
 import { BASE_KINDS } from './enemies';
+import { DOCTRINE_IDS, type DoctrineId } from './doctrine';
 import { createRegions, regionOf, REGION_IDS, TRUST_MAX, type RegionId, type Regions } from './regions';
 import {
   copyIncidents,
@@ -393,6 +394,8 @@ interface CampaignSave {
   second?: SecondGoalState;
   // п30.2 (ADR-0247): союзники розвилок — лише у v8, необов'язкове (без поля — немає)
   allies?: AllyId[];
+  // п30.3 (ADR-0248): доктрина загону — лише у v8, необов'язкове
+  doctrine?: DoctrineId;
 }
 
 // Загроза кампанії — у сейвах з v3 (п18.3).
@@ -480,12 +483,16 @@ function validRegions(r: unknown): boolean {
   // п30.2 (ADR-0247): голова району-союзник — ally: true, не більше одного району
   const allies = REGION_IDS.filter((id) => ((r as Record<string, { ally?: unknown } | null>)[id] ?? {}).ally !== undefined);
   if (allies.length > 1) return false;
+  // п30.3 (ADR-0248): район-покровитель — patron: true, не більше одного району
+  const patrons = REGION_IDS.filter((id) => ((r as Record<string, { patron?: unknown } | null>)[id] ?? {}).patron !== undefined);
+  if (patrons.length > 1) return false;
   return REGION_IDS.every((id) => {
-    const x = (r as Record<string, unknown>)[id] as { trust?: unknown; out?: unknown; ally?: unknown } | null;
+    const x = (r as Record<string, unknown>)[id] as { trust?: unknown; out?: unknown; ally?: unknown; patron?: unknown } | null;
     return (
       x !== null &&
       typeof x === 'object' &&
       (x.ally === undefined || x.ally === true) &&
+      (x.patron === undefined || x.patron === true) &&
       Number.isInteger(x.trust) &&
       (x.trust as number) >= 0 &&
       (x.trust as number) <= TRUST_MAX &&
@@ -497,7 +504,14 @@ function validRegions(r: unknown): boolean {
 
 function copyRegions(r: Regions): Regions {
   const out = createRegions();
-  for (const id of REGION_IDS) out[id] = { trust: r[id].trust, out: r[id].out, ...(r[id].ally ? { ally: true as const } : {}) };
+  for (const id of REGION_IDS) {
+    out[id] = {
+      trust: r[id].trust,
+      out: r[id].out,
+      ...(r[id].ally ? { ally: true as const } : {}),
+      ...(r[id].patron ? { patron: true as const } : {}), // п30.3 (ADR-0248)
+    };
+  }
   return out;
 }
 
@@ -654,6 +668,7 @@ export function serializeParty(party: Party, savedAt: string = ''): string {
         incidents: copyIncidents(party.campaign.incidents), // п23.4 (ADR-0195)
         ...(party.campaign.second ? { second: copySecond(party.campaign.second) } : {}), // п27.4 (ADR-0223)
         ...(party.campaign.allies?.length ? { allies: party.campaign.allies.slice() } : {}), // п30.2 (ADR-0247)
+        ...(party.campaign.doctrine !== undefined ? { doctrine: party.campaign.doctrine } : {}), // п30.3 (ADR-0248)
       },
       hints: { ...party.hints },
       research: {
@@ -864,13 +879,20 @@ function parseSave(json: string): SaveData {
   if (ccsv?.allies !== undefined && (data.version !== SAVE_VERSION || !validAllies(ccsv.allies))) {
     fail('Пошкоджені дані збереження: союзники');
   }
-  // п30.2 (аудит PR #623): голова району-союзник — лише у v8, як allies
+  // п30.2 (аудит PR #623): голова району-союзник — лише у v8, як allies; п30.3 — так само покровитель
   if (
     data.version !== SAVE_VERSION &&
     ccsv?.regions !== undefined &&
-    REGION_IDS.some((id) => (ccsv.regions as Record<string, { ally?: unknown }>)[id]?.ally !== undefined)
+    REGION_IDS.some((id) => {
+      const x = (ccsv.regions as Record<string, { ally?: unknown; patron?: unknown }>)[id];
+      return x?.ally !== undefined || x?.patron !== undefined;
+    })
   ) {
     fail('Пошкоджені дані збереження: союзники');
+  }
+  // п30.3 (ADR-0248): доктрина — лише у v8 і лише відома
+  if (ccsv?.doctrine !== undefined && (data.version !== SAVE_VERSION || !(DOCTRINE_IDS as readonly unknown[]).includes(ccsv.doctrine))) {
+    fail('Пошкоджені дані збереження: доктрина');
   }
   // П9.2: поле hints опційне (старі сейви) — але якщо є, має бути об'єктом.
   if (data.state.hints !== undefined && (typeof data.state.hints !== 'object' || data.state.hints === null)) {
@@ -1090,11 +1112,17 @@ function validStoryEntry(e: unknown, seen: readonly string[]): e is StoryEntry {
   if (!Object.keys(o).every((k) => k === 'card' || k === 'soldier' || k === 'choice' || k === 'regions')) return false;
   if (typeof o.card !== 'string' || !seen.includes(o.card)) return false;
   if (o.soldier !== undefined && typeof o.soldier !== 'string') return false;
-  // п30.2 (ADR-0247): розвилка голів районів — вибір і пара різних районів, лише на своїй картці
-  if (storyCard(o.card).districtAlly) {
+  // п30.2 (ADR-0247): розвилка голів районів — вибір і пара різних районів, лише на своїй картці;
+  // п30.3 (ADR-0248): угода — так само пара, покровитель — від одного до чотирьох різних районів
+  const card = storyCard(o.card);
+  if (card.districtAlly || card.deal || card.patron) {
     const rg = o.regions;
+    const sizeOk = card.patron ? Array.isArray(rg) && rg.length >= 1 : Array.isArray(rg) && rg.length === 2;
     return (
-      o.choice === true && Array.isArray(rg) && rg.length === 2 && rg[0] !== rg[1] && rg.every((id) => REGION_IDS.includes(id as RegionId))
+      o.choice === true &&
+      sizeOk &&
+      new Set(rg as unknown[]).size === (rg as unknown[]).length &&
+      (rg as unknown[]).every((id) => REGION_IDS.includes(id as RegionId))
     );
   }
   if (o.regions !== undefined) return false;
@@ -1126,7 +1154,7 @@ function validStory(v: unknown, logLength: number): v is StoryState {
 function copyStory(s: StoryState): StoryState {
   return {
     seen: s.seen.slice(),
-    queue: s.queue.map((e) => ({ ...e, ...(e.regions ? { regions: [e.regions[0], e.regions[1]] as [RegionId, RegionId] } : {}) })),
+    queue: s.queue.map((e) => ({ ...e, ...(e.regions ? { regions: e.regions.slice() } : {}) })),
     cursor: s.cursor,
   };
 }
@@ -1220,6 +1248,7 @@ export function deserializeParty(json: string): Party {
       incidents: hasIncidents(data.version) && cc.incidents !== undefined ? copyIncidents(cc.incidents) : migratedIncidents(geo),
       ...('second' in cc && cc.second !== undefined ? { second: copySecond(cc.second) } : {}), // п27.4 (ADR-0223)
       ...('allies' in cc && cc.allies !== undefined ? { allies: cc.allies.slice() } : {}), // п30.2 (ADR-0247)
+      ...('doctrine' in cc && cc.doctrine !== undefined ? { doctrine: cc.doctrine } : {}), // п30.3 (ADR-0248)
     },
     // П9.2: відсутнє поле hints (старі сейви) = усі підказки ще не показано.
     hints: { ...defaultHints(), ...(data.state.hints ?? {}) },

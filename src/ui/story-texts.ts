@@ -13,6 +13,10 @@ import {
   ALLY_TROPHY_MULT,
   THREAT_PER_DAY,
 } from '../core/campaign';
+import { DOCTRINE_ACCURACY, DOCTRINE_AID_BONUS, DOCTRINE_ASSAULT_AP, DOCTRINE_OVERWATCH, type DoctrineId } from '../core/doctrine';
+import { OVERWATCH_ACC_PENALTY } from '../core/combat';
+import { INDUSTRY_FORGE_TICKS_PCT, PATRON_LOSS_PCT, PORT_FORGE_PRICE_PCT, SLUMS_HIRE_PCT, SPIRES_RADAR_BONUS } from '../core/regions';
+import { STORY_TRUST } from '../core/story';
 
 /** Мовець картки в UI: голова району — свій для кожного району; боєць — з ростеру (портрет бійця). */
 export type StorySpeakerKey = 'curator' | 'technomancer' | RegionId | 'rift';
@@ -36,11 +40,11 @@ export const STORY_SPEAKERS: Record<StorySpeakerKey, StorySpeakerInfo> = {
 export interface StoryText {
   text: string;
   offer?: string; // лише на картці з вибором (перший інцидент партії) — речення пропозиції після тексту
-  labels?: readonly [string, string]; // підписи варіантів вибору з наслідком
+  labels?: readonly string[]; // підписи варіантів вибору з наслідком (п30.3: доктрина — три)
 }
 
 // Підписи вибору (наслідки — ядро, ADR-0221 п. 8; числа в підписі звіряє тест зі STORY_MONEY / _THREAT / _TRUST)
-const help = (toWhom: string, whose: string): readonly [string, string] => [
+const help = (toWhom: string, whose: string): readonly string[] => [
   'Допомогти ' + toWhom + ': −100 кр, +10 довіри',
   'Взяти внесок ' + whose + ': +100 кр, −10 довіри',
 ];
@@ -156,7 +160,53 @@ export const STORY_TEXTS: Record<string, StoryText> = {
   'ally-district': {
     text: 'Довіра до {a} похитнулась, але союз з нами триматиме бонус району за будь-якої довіри. Голова {b} пропонує те саме — обирай одного.',
   },
+  // п30.3 (ADR-0248): доктрина, покровитель, угоди — робочі тексти (остаточні — п30.5, як рішення власника на п30.2)
+  doctrine: {
+    text: 'Три перемоги — у загону вже є почерк. Час обрати доктрину: вона діятиме до кінця, а дві інші двері зачиняться.',
+    labels: [
+      'Штурм: штурмовики +' + DOCTRINE_ASSAULT_AP + ' AP за хід',
+      'Дозор: снайпери й «Голка» +' + Math.round(DOCTRINE_ACCURACY * 100) + ' % точності',
+      'Техномагія: «Польова допомога» +' + DOCTRINE_AID_BONUS + ' HP',
+    ],
+  },
+  // {d} — назва доктрини, {bonus} — бонус другого щабля (DOCTRINE_TIER2)
+  'doctrine-2': { text: 'Брама впала, а загін виріс разом зі своєю доктриною. Другий щабель «{d}»: {bonus}.' },
+  patron: {
+    text: 'Голови районів змагаються за покровительство «Рубежу». Обраний дасть подвійний бонус, а решта ображатиметься: їхні втрати довіри — ×1,5. Назавжди.',
+  },
+  // speaker — голова району вигоди ({a}); {b} — район втрати; підписи — dealLabels
+  'deal-1': {
+    text: 'Довіра до {a} просіла. Підтримайте нас — і ми піднімемось, а голова {b} втратить свою частку. Так у місті ведуть справи.',
+  },
+  'deal-2': { text: 'Знову про {a}: люди чекають знаку від «Рубежу». Віддайте нам частку {b} — віддячимо довірою.' },
 };
+
+/** п30.3: назви доктрин і бонус другого щабля (текст картки 'doctrine-2'). */
+export const DOCTRINE_NAMES: Record<DoctrineId, string> = { assault: 'Штурм', watch: 'Дозор', techno: 'Техномагія' };
+export const DOCTRINE_TIER2: Record<DoctrineId, string> = {
+  assault: '«Шквал» +' + Math.round(DOCTRINE_ACCURACY * 100) + ' % точності',
+  watch:
+    'дозор загону з точністю ×' +
+    String(DOCTRINE_OVERWATCH).replace('.', ',') +
+    ' замість ×' +
+    String(OVERWATCH_ACC_PENALTY).replace('.', ','),
+  techno: 'медик без «Аптечки» дістає її на кожен бій',
+};
+
+/** п30.3: підписи варіантів картки покровителя — подвоєний бонус району. */
+const off = (pct: number): number => 2 * (100 - pct);
+export const PATRON_LABELS: Record<RegionId, string> = {
+  west: 'Порт: вироби «Кузні» −' + off(PORT_FORGE_PRICE_PCT) + ' %',
+  north: 'Шпилі: радар +' + 2 * SPIRES_RADAR_BONUS,
+  east: 'Промзона: черга «Кузні» −' + off(INDUSTRY_FORGE_TICKS_PCT) + ' %',
+  south: 'Нетрі: найм −' + off(SLUMS_HIRE_PCT) + ' %',
+};
+export const PATRON_LOSS_LABEL = '×' + String(PATRON_LOSS_PCT / 100).replace('.', ',');
+
+/** п30.3: підписи угоди — прийняти (вигода {a}, втрата {b}; loss — з ×1,5 покровительства, аудит PR #624) чи відмовити. */
+export function dealLabels(a: RegionId, b: RegionId, loss: number = STORY_TRUST): string[] {
+  return ['Угода: +' + STORY_TRUST + ' довіри ' + ALLY_DISTRICT_GEN[a] + ', −' + loss + ' довіри ' + ALLY_DISTRICT_GEN[b], 'Відмовити'];
+}
 
 /** п30.2: район у тексті розвилки голів (родовий — «до Порту») і підпис варіанта союзу з бонусом району. */
 export const ALLY_DISTRICT_GEN: Record<RegionId, string> = { west: 'Порту', north: 'Шпилів', east: 'Промзони', south: 'Нетрів' };

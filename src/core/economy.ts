@@ -16,7 +16,7 @@
 
 import { geoDay, type GeoState, type ProbeKind } from './geo';
 import { type DifficultyPreset, DEFAULT_PRESET, DIFFICULTY_MULTIPLIERS } from './campaign';
-import { SLUMS_HIRE_PCT, TRUST_TOTAL_MAX, bonusActive, type Regions } from './regions';
+import { SLUMS_HIRE_PCT, TRUST_TOTAL_MAX, bonusActive, bonusPct, type Regions } from './regions';
 
 export const START_MONEY = 300; // стартовий баланс партії (ADR-0021)
 export const DAILY_ALLOWANCE = 75; // дотація за завершену добу геосцени (П8.6: 100 → 75)
@@ -34,8 +34,9 @@ export function hirePrice(preset: DifficultyPreset = DEFAULT_PRESET, regions?: R
   const mult = DIFFICULTY_MULTIPLIERS[preset].economyMultiplier;
   const slums = bonusActive(regions, 'south');
   if (!slums && hireCut === 0) return Math.round(HIRE_PRICE * mult);
-  if (hireCut === 0) return Math.round((HIRE_PRICE * mult * SLUMS_HIRE_PCT) / 100);
-  return Math.round((HIRE_PRICE * mult * (slums ? SLUMS_HIRE_PCT : 100) * (100 - hireCut)) / 10000);
+  const slumsPct = bonusPct(regions, 'south', SLUMS_HIRE_PCT); // п30.3 (ADR-0248): покровитель — ×0,6
+  if (hireCut === 0) return Math.round((HIRE_PRICE * mult * slumsPct) / 100);
+  return Math.round((HIRE_PRICE * mult * (slums ? slumsPct : 100) * (100 - hireCut)) / 10000);
 }
 
 // Премія за перемогу в місії за тип НЛО (ADR-0021): важча ціль — більша премія.

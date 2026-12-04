@@ -12,6 +12,7 @@ import { INCIDENT_COLORS, SENSOR_FRAME, initPixelSprites } from '../render';
 import { activeFighter, createPanels, fighterBtnId, gunModuleReady, nearestReady, type PanelsDeps } from './panels';
 import {
   BONUS_TEXT,
+  PATRON_BONUS_TEXT,
   drawRegionsLayer,
   fightersIn,
   OUT_WORD,
@@ -398,6 +399,18 @@ describe('п19.4: «Регіони» і шар мапи', () => {
       east: 'черга «Кузні» −25 % часу',
       south: 'вербування −20 %',
     });
+  });
+
+  it('п30.3 (ADR-0248): район-покровитель — ★★ і подвоєний бонус у підказці', () => {
+    const party = createParty(42);
+    party.campaign.regions.east.patron = true;
+    setupDom();
+    renderRegions(party);
+    const star = document.querySelector('#region-east .rg-bonus')!;
+    expect(star.textContent).toBe('★★');
+    expect(star.getAttribute('title')).toBe('Бонус: черга «Кузні» −50 % часу (покровитель)');
+    expect(document.querySelector('#region-west .rg-bonus')!.textContent).toBe('★');
+    expect(Object.values(PATRON_BONUS_TEXT)).toHaveLength(4);
   });
 
   it('п21.7: статус району, що вийшов, — у роді й числі назви', () => {

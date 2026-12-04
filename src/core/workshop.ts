@@ -735,7 +735,8 @@ export function settleConsumables(workshop: WorkshopState, survivors: Unit[], it
   for (const soldier of survivors) {
     const eq = workshop.equipped[soldier.id];
     if (!eq) continue;
-    eq.medkit = items?.[soldier.id]?.medkit ?? false;
+    // п30.3 (ADR-0248): «Аптечка» доктрини — лише на бій, невикористана не лишається при бійці
+    eq.medkit = (items?.[soldier.id]?.medkit ?? false) && items?.[soldier.id]?.gift !== true;
     eq.grenade = items?.[soldier.id]?.grenade ?? false;
     if (items?.[soldier.id]?.charge) eq.charge = true;
     else delete eq.charge; // п18.2: витрачений заряд зникає

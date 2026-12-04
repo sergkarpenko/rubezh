@@ -37,9 +37,10 @@ describe('п27.2: каталог (ADR-0220 п. 10)', () => {
   it('id без повторів; 8 віх, 3 другої мети (п27.4), 5 порогів, 20 карток районів, 3 загону; мовець району — з районом', () => {
     const all = STORY_CARDS.map((c) => c.id);
     expect(new Set(all).size).toBe(all.length);
-    expect(all.length).toBe(8 + 3 + 5 + 20 + 3 + 3); // п30.2: три розвилки із союзниками
-    // п30.2: розвилка голів районів — мовець з пари районів у черзі, а не з картки
-    for (const c of STORY_CARDS) expect(c.speaker === 'district').toBe(c.region !== undefined || c.districtAlly === true);
+    expect(all.length).toBe(8 + 3 + 5 + 20 + 3 + 3 + 5); // п30.2: три розвилки із союзниками; п30.3: доктрина ×2, покровитель, 2 угоди
+    // п30.2: розвилка голів районів — мовець з пари районів у черзі, а не з картки; п30.3 — так само угода
+    for (const c of STORY_CARDS)
+      expect(c.speaker === 'district').toBe(c.region !== undefined || c.districtAlly === true || c.deal === true);
     expect(() => storyCard('nope')).toThrow('Невідома сюжетна картка: nope');
   });
 
@@ -51,6 +52,7 @@ describe('п27.2: каталог (ADR-0220 п. 10)', () => {
     const withChoice = STORY_CARDS.filter((c) => c.choice !== undefined);
     expect(withChoice.map((c) => c.id)).toEqual([
       'first-win',
+      'doctrine', // п30.3: три варіанти
       'ally-science',
       'gate-bearing',
       'threat-40',

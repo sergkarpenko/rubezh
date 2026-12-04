@@ -20,6 +20,7 @@
 
 import { mulberry32, type RNG, type Vec2 } from './combat';
 import { type AllyId, type DifficultyPreset, DEFAULT_PRESET, DIFFICULTY_MULTIPLIERS } from './campaign';
+import type { DoctrineId } from './doctrine';
 import type { RegionId, TrustChange } from './regions';
 import type { IncidentType } from './incidents';
 
@@ -137,12 +138,15 @@ export type GeoEvent =
   | {
       type: 'story_choice';
       card: string;
-      option: 0 | 1;
+      option: number; // п30.3 (ADR-0248): варіантів на картці — довільно (доктрина — три, покровитель — до чотирьох)
       money?: number;
       threat?: number;
       trust?: number;
       region?: RegionId;
       ally?: AllyId | RegionId; // п30.2 (ADR-0247): союзник розвилки
+      doctrine?: DoctrineId; // п30.3 (ADR-0248): обрана доктрина загону
+      patron?: RegionId; // п30.3 (ADR-0248): обраний район-покровитель
+      loss?: RegionId; // п30.3: угода — район, що втрачає стільки ж довіри (−trust), скільки дістає region
       minute: number;
     };
 

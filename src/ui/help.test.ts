@@ -25,10 +25,11 @@ import { WEAPONS } from '../core/weapons';
 import { BASE_LAB_SLOTS, SCIENTIST_SALARY } from '../core/research';
 import { forgePrice } from '../core/campaign';
 import { hirePrice } from '../core/economy';
-import { REGION_IDS, createRegions } from '../core/regions';
+import { PATRON_LOSS_PCT, REGION_IDS, createRegions } from '../core/regions';
 import { INTERCEPTOR_COST, WORKSHOP_CATALOG } from '../core/workshop';
 import { SCENARIOS } from '../core/scenarios';
-import { ALLY_PACT_THREAT, STORY_CARDS, STORY_MONEY, STORY_THREAT, STORY_THREATS, STORY_TRUST } from '../core/story';
+import { ALLY_PACT_THREAT, DEAL_DAYS, PATRON_DAY, STORY_CARDS, STORY_MONEY, STORY_THREAT, STORY_THREATS, STORY_TRUST } from '../core/story';
+import { DOCTRINE_ACCURACY, DOCTRINE_AID_BONUS, DOCTRINE_ASSAULT_AP, DOCTRINE_OVERWATCH, DOCTRINE_WINS } from '../core/doctrine';
 import { SEAL_RETRY_MINUTES, SEAL_RETURN_TRUST } from '../core/second-goal';
 import { HEART_ENEMIES, NODE_HP } from '../core/assault';
 import { ENEMY_KINDS } from '../core/enemies';
@@ -359,7 +360,10 @@ describe('п27.8: вкладка «Сюжет»', () => {
     // вибір — рівно на чотирьох картках (група інцидентів — одна картка з вибором за партію); аудит PR #597: які саме
     // картки — явно, бо текст вкладки бере «загрозу 40» з STORY_THREATS[1], а ядро — літералом
     // п30.2 (ADR-0247): розвилки із союзниками (ally) — поза цим реченням вкладки (тексти — на п30.5)
-    const groups = new Set(STORY_CARDS.filter((c) => c.choice && !c.choice.some((fx) => fx.ally)).map((c) => c.choiceGroup ?? c.id));
+    // п30.3 (ADR-0248): доктрина — теж поза реченням (тексти — на п30.5)
+    const groups = new Set(
+      STORY_CARDS.filter((c) => c.choice && !c.choice.some((fx) => fx.ally || fx.doctrine)).map((c) => c.choiceGroup ?? c.id)
+    );
     expect([...groups]).toEqual(['first-win', 'gate-bearing', 'threat-' + STORY_THREATS[1], 'incident']);
     expect(t).toContain('закриває її «Далі» чи вибір');
     help.close();
@@ -382,7 +386,10 @@ describe('п27.8: вкладка «Сюжет»', () => {
     expect(STORY_THREATS).toEqual([20, 40, 60, 75, 90]);
     expect([SEAL_RETURN_TRUST, HEART_ENEMIES, THREAT_BATTLE_LOST, THREAT_PER_DAY]).toEqual([25, 5, 10, 2]);
     expect([CHAMPION_THREAT, CHAMPION_CHANCE]).toEqual([40, 0.5]);
-    expect(STORY_CARDS.length).toBe(42); // README: «42 сюжетні картки (35 у першій меті і сім у другій)»
+    expect(STORY_CARDS.length).toBe(47); // README: «47 сюжетних карток (39 у першій меті і вісім у другій)»
+    // п30.3 (ADR-0248): README — доктрина, покровитель, угоди — числа ядра
+    expect([DOCTRINE_WINS, DOCTRINE_ASSAULT_AP, DOCTRINE_ACCURACY, DOCTRINE_AID_BONUS, DOCTRINE_OVERWATCH]).toEqual([3, 2, 0.1, 2, 0.85]);
+    expect([PATRON_DAY, ...DEAL_DAYS, PATRON_LOSS_PCT]).toEqual([8, 12, 24, 150]);
     // п30.2 (ADR-0247): README — розвилки із союзниками, числа ядра
     expect([ALLY_ALLOWANCE_PCT, ALLY_SALARY_PCT, ALLY_THREAT_PER_DAY, ALLY_TROPHY_MULT, ALLY_PACT_THREAT]).toEqual([125, 50, 1, 2, 30]);
   });
