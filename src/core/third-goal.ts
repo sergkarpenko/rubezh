@@ -9,6 +9,7 @@
 // ADR-0002: чисте ядро; ADR-0003: RNG не викликається.
 
 import type { CampaignState, ThirdGoalState } from './campaign';
+import type { GameState } from './combat';
 import { geoDay } from './geo';
 import { SEAL_RETRY_MINUTES, settleTail } from './second-goal';
 import type { Party } from './save';
@@ -55,6 +56,16 @@ export function sortieOpen(party: Pick<Party, 'campaign' | 'geo'>): boolean {
 /** Ходів понад ліміт вилазки (turns — номер ходу загону в мить кінця бою, GameState.turn). */
 export function sortieOver(turns: number): number {
   return Math.max(0, turns - SORTIE_TURN_LIMIT);
+}
+
+/** Номер ходу загону, на якому скінчився бій. Аудит PR #628: хід ворогів завершується endTurn і тоді, коли загін уже
+ *  загинув (чи останнього ворога вбив дозор), — GameState.turn уже наступний; ознака — остання подія 'turn' журналу бою
+ *  (початок ходу загону) без дій після неї ('jammed' — частина того самого початку ходу). */
+export function sortieTurns(state: Pick<GameState, 'turn' | 'log'>): number {
+  let i = state.log.length - 1;
+  while (i >= 0 && state.log[i].type === 'jammed') i--;
+  const e = state.log[i];
+  return e !== undefined && e.type === 'turn' && e.side === 'player' && state.turn > 1 ? state.turn - 1 : state.turn;
 }
 
 /** Наслідки вилазки: перемога — 'sortie_won' (лічильник +1); поразка — 'sortie_lost' (+10 загрози) і повтор через добу.

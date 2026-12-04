@@ -1143,6 +1143,19 @@ describe('Т.71: евакуація (плитка і клавіша V)', () => {
     expect(missionOutcome(st)).toBe('перемога');
   });
 
+  it('аудит PR #628: вилазка «по той бік» — евакуації немає: V — своя причина, бійця не знято', () => {
+    const f = makeFixture();
+    f.party.campaign.third = { sorties: 0 };
+    f.battle.launchSortie();
+    const st = f.ui.mission!.state;
+    const u = st.units.find((x) => x.side === 'player')!;
+    expect(evacBlockReason(st, u)).toBe('none');
+    f.ui.selectedId = u.id;
+    keyV(f);
+    expect(f.binfo()).toBe('По той бік евакуації немає — бій до кінця.');
+    expect(st.units.includes(u)).toBe(true);
+  });
+
   it('аудит PR #613: техномант «Ескорту» — «Евакуація» вимкнена своєю причиною', () => {
     const f = makeFixture();
     f.party.campaign.incidents.list = [

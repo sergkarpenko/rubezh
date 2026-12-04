@@ -106,7 +106,7 @@ import {
 } from './core/assault';
 import { completeMission, createMission, createSealMission } from './core/mission';
 import { SEAL_RETRY_MINUTES, completeHeart, completeSeal, enterSecondGoal, sealOpen, validSecond } from './core/second-goal';
-import { SORTIES, SORTIE_RETRY_MINUTES, completeSortie, enterThirdGoal, sortieOpen, validThird } from './core/third-goal';
+import { SORTIES, SORTIE_RETRY_MINUTES, completeSortie, sortieTurns, enterThirdGoal, sortieOpen, validThird } from './core/third-goal';
 import { createSortieMission } from './core/beyond';
 import { ALL_FORGE_WEAPONS, FORGE_WEAPONS, HEAVY_WEAPONS, isForgeWeapon, isWeaponMod, WEAPON_MOD_IDS, weaponWith } from './core/weapons';
 import { autoBattle } from './core/ai-bot';
@@ -315,7 +315,7 @@ function campaignBattle(p: Party, op: 'штурм' | 'брама' | 'серце'
   else if (op === 'брама') completeGate(p, outcome);
   else if (op === 'серце') completeHeart(p, outcome);
   else if (op === 'вилазка')
-    completeSortie(p, outcome, m.state.turn); // п30.7: ходи — для ліміту
+    completeSortie(p, outcome, sortieTurns(m.state)); // п30.7: ходи — для ліміту
   else completeSeal(p, op, outcome);
   awardTrophies(p.research, m.state, outcome, trophyMult(p.campaign));
 }

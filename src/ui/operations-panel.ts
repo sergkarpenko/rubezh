@@ -20,7 +20,7 @@ import { squadSize } from '../core/research';
 import { missionRisksBankruptcy, readySoldiers } from '../core/squad';
 import { REWARD_TROPHY_MULT, type Incident, type IncidentReward, type IncidentType } from '../core/incidents';
 import { TRUST_INCIDENT_REWARD, TRUST_INCIDENT_WON } from '../core/regions';
-import { DEFENSE_TURNS } from '../core/mission';
+import { DEFENSE_TURNS, extraEnemies } from '../core/mission';
 import type { Party } from '../core/save';
 import { el, setWhy } from './dom';
 import { INCIDENT_TITLE, incidentBlockReason, incidentBtnId, incidentHoursLeft } from './incidents-panel';
@@ -197,7 +197,9 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
     const btn = startButton('btn-sortie', '▶ Вилазка ' + n + ' з ' + SORTIES, ready === 0 ? NO_READY : null, busy, () =>
       deps.launchSortie()
     );
-    const meta = 'третя мета · ' + SORTIE_ENEMIES[n - 1] + ' ворогів · без евакуації · ліміт ' + SORTIE_TURN_LIMIT + ' ходів';
+    // аудит PR #628: з надбавкою за п'ятого бійця (зграя трутнів — на одне місце складу)
+    const enemies = SORTIE_ENEMIES[n - 1] + extraEnemies(Math.min(ready, squadSize(party.research)));
+    const meta = 'третя мета · ' + enemies + ' ворогів · без евакуації · ліміт ' + SORTIE_TURN_LIMIT + ' ходів';
     append(row('op-final', '◎', 'По той бік · вилазка ' + n, meta), btn);
   }
 

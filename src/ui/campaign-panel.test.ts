@@ -262,8 +262,13 @@ describe('п27.4: друга мета — «що далі», ланцюжок, �
     expect(endScore(p)).toEqual(campaignScore(p.geo, p.roster, p.econ));
     p.geo.minute += 1440;
     for (let i = 0; i < 3; i++) completeSortie(p, 'перемога', 4);
-    expect(goalNextText(p)).toBe('Усі вилазки по той бік виграно — шлях до джерела Голосу відкрито.');
+    expect(goalNextText(p)).toBe('Усі вилазки по той бік виграно.');
     expect(goalChain(p).at(-1)).toEqual({ text: '✓ Вилазка 3', cls: 'done' });
+    // аудит PR #628: поразка в третій меті — вилазки в «що далі» й на екрані поразки, без «нової спроби»
+    p.campaign.status = 'поразка';
+    p.campaign.defeatDay = 9;
+    expect(goalNextText(p)).toBe('Третя мета: вилазки по той бік — 3 з 3.');
+    expect(defeatText(p)).toBe('Загроза Розриву досягла 100 на 9-й добі. Третя мета: вилазок 3 з 3.');
   });
 
   it('поразка в другій меті — печаті в причині, рахунок поточний, перша перемога — без рядка', () => {

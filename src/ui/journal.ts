@@ -8,7 +8,7 @@
 import { REGION_NAMES, type RegionId, type TrustChange } from '../core/regions';
 import { INCIDENT_WINDOW_MINUTES } from '../core/incidents';
 import { INCIDENT_WORD } from './incidents-panel';
-import { THREAT_BATTLE_LOST, THREAT_HEART_LOST } from '../core/campaign'; // п30.6 (ADR-0251); п30.7 — вилазка
+import { THREAT_BATTLE_LOST, THREAT_HEART_LOST, THREAT_PER_EXTRA_TURN } from '../core/campaign'; // п30.6 (ADR-0251); п30.7 — вилазка
 import type { GeoEvent } from '../core/geo';
 import { missionTargets } from '../core/geo';
 import { FIGHTER_MAX_HP, FIGHTER_REPAIR_COST } from '../core/intercept';
@@ -497,12 +497,21 @@ export function geoEventText(
       return { text: '▶ Третя мета: вилазки по той бік Розриву — загроза знову росте (' + e.threat + ')', cls: '' };
     case 'sortie_won':
       return {
-        text: '✓ Вилазку ' + e.n + ' по той бік виграно' + (e.over > 0 ? ' — понад ліміт ' + e.over + ' ход., загроза +' + e.over : ''),
+        text:
+          '✓ Вилазку ' +
+          e.n +
+          ' по той бік виграно' +
+          (e.over > 0 ? ' — понад ліміт ' + e.over + ' ход., загроза +' + e.over * THREAT_PER_EXTRA_TURN : ''),
         cls: 'win',
       };
     case 'sortie_lost':
       return {
-        text: 'Загін загинув у вилазці ' + e.n + ' ✗ — загроза +' + (THREAT_BATTLE_LOST + e.over) + ', повтор через добу',
+        text:
+          'Загін загинув у вилазці ' +
+          e.n +
+          ' ✗ — загроза +' +
+          (THREAT_BATTLE_LOST + e.over * THREAT_PER_EXTRA_TURN) +
+          ', повтор через добу',
         cls: 'lose',
       };
     // п19.2 (ADR-0159 п. 11; рішення власника «А. Обидва напрями, і невиявлені», «А. …вийшов…»)

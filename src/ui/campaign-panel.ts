@@ -3,7 +3,7 @@
 // добою і розкладом рахунку (рішення власника «А. Два вікна + зупинка»). Чисті функції тексту — для
 // юніт-тестів; render* лише пишуть DOM. Числа — з констант ядра (урок П9.1), ядро не змінюється (ADR-0002).
 
-import { ASSAULT_THRESHOLDS, THREAT_MAX, campaignScore, type CampaignScore } from '../core/campaign';
+import { ASSAULT_THRESHOLDS, THREAT_MAX, THREAT_PER_EXTRA_TURN, campaignScore, type CampaignScore } from '../core/campaign';
 import { SCORE_PER_MISSION_WON, SCORE_PER_MONEY, SCORE_PER_PROBE_SHOT_DOWN, SCORE_PER_VETERAN_ALIVE } from '../core/campaign';
 import { gateKeyDone, gateOpen } from '../core/assault';
 import { heartOpen, sealOpen, sealsDone } from '../core/second-goal';
@@ -98,8 +98,9 @@ export function secondNextText(party: Party): string {
 export function thirdNextText(party: Party): string {
   const t = party.campaign.third;
   if (!t) return '';
-  if (t.sorties >= SORTIES) return 'Усі вилазки по той бік виграно — шлях до джерела Голосу відкрито.';
   const head = 'Третя мета: вилазки по той бік — ' + t.sorties + ' з ' + SORTIES + '.';
+  if (party.campaign.status !== 'триває') return head; // аудит PR #628: поразка — без «нової спроби»
+  if (t.sorties >= SORTIES) return 'Усі вилазки по той бік виграно.'; // фінал «джерело Голосу» — п30.8
   if (sortieOpen(party))
     return (
       head +
@@ -107,7 +108,9 @@ export function thirdNextText(party: Party): string {
       (t.sorties + 1) +
       ' чекає в «Операціях»: евакуації немає, понад ' +
       SORTIE_TURN_LIMIT +
-      ' ходів — загроза +1 за хід.'
+      ' ходів — загроза +' +
+      THREAT_PER_EXTRA_TURN +
+      ' за хід.'
     );
   const left = Math.max(1, Math.ceil(((t.sortieReadyAt ?? 0) - party.geo.minute) / TICK_MINUTES));
   return head + ' Нова спроба — через ' + ticksText(left) + '.';
@@ -224,6 +227,8 @@ export function defeatText(party: Party): string {
   if (c.status === 'поразка') {
     const head = 'Загроза Розриву досягла ' + THREAT_MAX + ' на ' + (c.defeatDay ?? geoDay(party.geo)) + '-й добі.';
     // п27.4 (ADR-0223): поразка в другій меті — перша перемога лишається в рахунку
+    // п30.7 (аудит PR #628): поразка в третій меті — вилазки
+    if (c.third) return head + ' Третя мета: вилазок ' + c.third.sorties + ' з ' + SORTIES + '.';
     return c.second ? head + ' Друга мета: печатей ' + c.second.sealed.length + ' з ' + REGION_IDS.length + '.' : head;
   }
   return 'Банкрутство — немає боєготових і кредитів на вербування.'; // превʼю власника дослівно

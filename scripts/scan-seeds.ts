@@ -47,6 +47,7 @@ for (let seed = from; seed <= to; seed++) {
     simulateParty(seed, preset, {
       policy,
       maxDays: 60,
+      ...(sc.second ? { second: true } : {}), // п30.7 (аудит PR #628): віха «Після «Серця»» — бот з другою метою
       until: (p) => {
         const ok = sc.until(p);
         if (ok) day = String(geoDay(p.geo));
