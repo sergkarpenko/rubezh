@@ -306,7 +306,7 @@ describe('п29.5 (EARS 10): «Вартовий Серця», вузли щита
     const m = createHeartMission(p, { squad: squad3() });
     const w = unit(m.state, WARDEN_ID);
     expect([w.kind, w.name, w.hp, w.armor, w.weapon, w.pos]).toEqual(['warden', 'Вартовий Серця', 40, 2, WARDEN_BEAM, WARDEN_CELL]);
-    // п29.7 (ADR-0241, «Слабший, супровід 5», «Стоїть біля Серця»): промінь 3–5 — увесь хід, супровід — п'ять (+ надбавка)
+    // п29.7 (ADR-0241, «Слабший, супровід 5», «Стоїть біля Серця»): промінь 3–5 — увесь хід, супровід — сім з п30.6 (+ надбавка)
     expect([WARDEN_BEAM.damage, WARDEN_BEAM.modes.aimed.apCost, w.ap, HEART_ENEMIES]).toEqual([[3, 5], 10, 10, 7]); // п30.6: супровід 7
     expect(w.champion).toBeUndefined();
     const nodes = m.state.units.filter((u) => u.node);

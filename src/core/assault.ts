@@ -86,7 +86,7 @@ export const GATE_EXTRA_CELLS: Vec2[] = [
 export const HEART_ENEMIES = 7;
 
 // п29.5 (ADR-0239; рішення власника «Понад сім, вузли»): «Вартовий Серця» — понад HEART_ENEMIES (+ надбавку), на
-// дев'ятій клітинці чистої зони 3 × 3 (склад — на інших; п29.7: до шести з восьми); два вузли щита — HP 8, нерухомі, на мапі з початку.
+// дев'ятій клітинці чистої зони 3 × 3 (склад — на інших; п30.6: 7 + 1 за п'ятого — усі вісім, зону заповнено; зграї — кільце `swarmCells`); два вузли щита — HP 8, нерухомі, на мапі з початку.
 export const WARDEN_ID = 'warden';
 export const WARDEN_CELL: Vec2 = { x: 20, y: 22 };
 export const NODE_HP = 8;
@@ -313,7 +313,7 @@ export function createHeartMission(party: Party, opts: CampaignBattleOptions): M
     seed,
     map,
     [...opts.squad.map((u) => u.pos), WARDEN_CELL] // п29.5: дев'ята клітинка зони — Вартовому (і трутні її не беруть)
-  ); // п29.7: 5 + 1 за п'ятого — шість із восьми клітинок зони
+  ); // п30.6 (ADR-0251): 7 + 1 за п'ятого — усі вісім клітинок зони
   applyBroods(aliens, seed, { brood: 'mixed', threat: party.campaign.threat, champion: true });
   // п29.5 (ADR-0239): Вартовий і вузли — після виводків і чемпіона (бос чемпіоном не стає), без кидків RNG
   const warden = makeEnemy('warden', WARDEN_ID, 0, WARDEN_CELL, seed);
