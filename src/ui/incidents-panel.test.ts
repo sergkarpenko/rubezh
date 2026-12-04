@@ -7,7 +7,7 @@ import { INCIDENT_WINDOW_MINUTES, type Incident } from '../core/incidents';
 import { SENSOR_RANGE } from '../core/geo';
 import { createParty, type Party } from '../core/save';
 import { INCIDENT_COLORS, SENSOR_FRAME, drawIncidentSprite, drawSensorFrame } from '../render';
-import { INCIDENT_TITLE, drawIncidentsLayer, incidentHoursLeft, incidentShare } from './incidents-panel';
+import { INCIDENT_TITLE, PAIR_LINE_COLOR, drawIncidentsLayer, incidentHoursLeft, incidentShare } from './incidents-panel';
 
 const ops: string[] = [];
 const recCtx = new Proxy(
@@ -96,6 +96,24 @@ describe('п23.6: шар інцидентів на мапі', () => {
     ops.length = 0;
     drawIncidentsLayer(recCtx, withIncidents([]), 48);
     expect(ops).toEqual([]);
+  });
+
+  // п30.5 (ADR-0250; рішення власника «Пунктир між значками»)
+  it('пара: пунктир між центрами двох значків — один раз і перед ромбами; без пари — без пунктиру', () => {
+    const party = withIncidents([
+      incident({ pair: 'incident2' }),
+      incident({ id: 'incident2', type: 'якір', pos: { x: 5, y: 7 }, pair: 'incident1' }),
+    ]);
+    drawIncidentsLayer(recCtx, party, 48);
+    const line = ops.indexOf('moveTo(120,168)');
+    expect(line).toBeGreaterThanOrEqual(0);
+    expect(ops[line + 1]).toBe('lineTo(264,360)');
+    expect(ops.filter((o) => o === 'moveTo(120,168)')).toHaveLength(1);
+    expect(ops).toContain('strokeStyle=' + PAIR_LINE_COLOR);
+    expect(ops.indexOf('strokeStyle=' + PAIR_LINE_COLOR)).toBeLessThan(ops.indexOf('strokeStyle=' + INCIDENT_COLORS.порятунок));
+    ops.length = 0;
+    drawIncidentsLayer(recCtx, withIncidents([incident(), incident({ id: 'incident2', pos: { x: 5, y: 7 } })]), 48);
+    expect(ops).not.toContain('strokeStyle=' + PAIR_LINE_COLOR);
   });
 
   it('рамка сенсора: Чебишев SENSOR_RANGE, по вертикалі — у межах канви', () => {

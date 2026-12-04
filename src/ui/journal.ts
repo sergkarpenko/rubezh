@@ -115,7 +115,7 @@ export function createJournal(deps: JournalDeps): Journal {
     for (; seenGeoLog < log.length; seenGeoLog++) {
       const e = log[seenGeoLog];
       if (e.type === 'probe_detected') knownDetected.add(e.probeId);
-      const msg = geoEventText(e, knownDetected);
+      const msg = geoEventText(e, knownDetected, log);
       if (msg) journal(msg.text, msg.cls);
       // П9.2: «Ремонт завершено» — подія ядра; підказка один раз за партію.
       if (e.type === 'fighter_repair_done' && claimHint(p.hints, 'repair')) {
@@ -395,7 +395,12 @@ export const TRUST_REASON: Record<TrustChange['reason'], string> = {
 
 // П7: чистий фільтр туману; knownDetected веде викликаючий (probe_detected
 // додається до набору ДО перевірки probe_landed/probe_left у тому ж batch).
-export function geoEventText(e: GeoEvent, knownDetected: ReadonlySet<string>): { text: string; cls: string } | null {
+// п30.5 (ADR-0250): log — для парного інциденту (п30.4): обидві появи йдуть у журнал одним рядком на першій.
+export function geoEventText(
+  e: GeoEvent,
+  knownDetected: ReadonlySet<string>,
+  log?: readonly GeoEvent[]
+): { text: string; cls: string } | null {
   switch (e.type) {
     case 'day':
       return { text: '— Доба ' + e.day + ' —', cls: '' };
@@ -493,7 +498,26 @@ export function geoEventText(e: GeoEvent, knownDetected: ReadonlySet<string>): {
         ? { text: '▼ Довіра «' + REGION_NAMES[e.region] + '» −' + -e.delta + ' → ' + e.trust + ': ' + TRUST_REASON[e.reason], cls: 'lose' }
         : { text: '▲ Довіра «' + REGION_NAMES[e.region] + '» +' + e.delta + ' → ' + e.trust + ': ' + TRUST_REASON[e.reason], cls: 'win' };
     // п23.6 (ADR-0197; рішення власника «Так, ці тексти»): інциденти районів — без радара, як і на мапі
-    case 'incident_spawned':
+    case 'incident_spawned': {
+      const other = e.pair === undefined ? undefined : log?.find((o) => o.type === 'incident_spawned' && o.incidentId === e.pair);
+      if (other !== undefined && other.type === 'incident_spawned') {
+        if (log!.indexOf(other) < log!.indexOf(e)) return null; // другий з пари — уже в рядку першого
+        return {
+          text:
+            '⚠ Парний інцидент: «' +
+            REGION_NAMES[e.region] +
+            '» — ' +
+            INCIDENT_WORD[e.incident] +
+            ', «' +
+            REGION_NAMES[other.region] +
+            '» — ' +
+            INCIDENT_WORD[other.incident] +
+            ' — ' +
+            INCIDENT_WINDOW_MINUTES / 60 +
+            ' год, встигнете лише один',
+          cls: '',
+        };
+      }
       return {
         text:
           '⚠ Інцидент у районі «' +
@@ -505,6 +529,7 @@ export function geoEventText(e: GeoEvent, knownDetected: ReadonlySet<string>): {
           ' год',
         cls: '',
       };
+    }
     case 'incident_won':
       return { text: 'Інцидент у «' + REGION_NAMES[e.region] + '» розв’язано ✓', cls: 'win' };
     case 'incident_lost':

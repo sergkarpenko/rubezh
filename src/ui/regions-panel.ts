@@ -10,6 +10,7 @@ import {
   REGION_IDS,
   REGION_NAMES,
   REGION_OF,
+  PATRON_LOSS_PCT,
   TRUST_BONUS_MIN,
   bonusActive,
   totalTrust,
@@ -19,6 +20,7 @@ import { dailyAllowance } from '../core/economy';
 import { allowancePct } from '../core/campaign';
 import type { Party } from '../core/save';
 import { el } from './dom';
+import { cityAlliesLine } from './decisions';
 
 // п21.7 (кандидат 210 б, рішення власника «вийшов» за родом району): статус району, що вийшов, —
 // у роді й числі назви поряд («Порт вийшов», «Промзона вийшла», «Шпилі вийшли», «Нетрі вийшли»).
@@ -53,7 +55,7 @@ export const BONUS_TEXT: Record<RegionId, string> = {
   east: 'черга «Кузні» −25 % часу',
   south: 'вербування −20 %',
 };
-// п30.3 (ADR-0248): у району-покровителя бонус подвоєний (тексти — робочі, остаточні на п30.5)
+// п30.3 (ADR-0248): у району-покровителя бонус подвоєний (п30.5, ADR-0250: тексти остаточні)
 export const PATRON_BONUS_TEXT: Record<RegionId, string> = {
   west: 'вироби «Кузні» −40 % (покровитель)',
   north: 'радар вузла +2 (покровитель)',
@@ -98,7 +100,9 @@ export function renderRegions(party: Party): void {
         ' з 100 · частка дотації ' +
         regionShare(party, id) +
         '/добу · ' +
-        (bonus ? 'бонус: ' + bonusText(r, id) : 'бонус з довіри ' + TRUST_BONUS_MIN);
+        (bonus ? 'бонус: ' + bonusText(r, id) : 'бонус з довіри ' + TRUST_BONUS_MIN) +
+        (r.ally ? ' · союз' : '') +
+        (r.patron ? ' · покровитель: втрати довіри інших районів ×' + String(PATRON_LOSS_PCT / 100).replace('.', ',') : '');
     box.appendChild(row);
   }
   const sum = document.createElement('div');
@@ -107,6 +111,17 @@ export function renderRegions(party: Party): void {
   sum.textContent =
     'Дотація разом: ' + dailyAllowance(party.campaign.preset, totalTrust(party.campaign.regions), allowancePct(party.campaign)) + '/добу';
   box.appendChild(sum);
+  // п30.5 (ADR-0250; рішення власника «Як в ADR»): союзники з розвилок — міста й голова району (стовпчик назви
+  // району — 72 px, слово «союз» поруч із ★★ і ✈ не влазить, тож голова — у цьому рядку)
+  const allies = cityAlliesLine(party.campaign, party.campaign.regions);
+  if (allies !== null) {
+    const line = document.createElement('div');
+    line.className = 'meta decision';
+    line.id = 'regions-allies';
+    line.textContent = allies.text;
+    line.title = allies.title;
+    box.appendChild(line);
+  }
 }
 
 // Прямокутник регіону в клітинках (розклад REGION_OF — прямокутники; перевіряє тест).

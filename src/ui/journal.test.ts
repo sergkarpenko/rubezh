@@ -166,6 +166,35 @@ describe('п23.6: geoEventText — інциденти районів', () => {
     expect(geoEventText(evGeo(e), none)).toEqual({ text, cls });
   });
 
+  // п30.5 (ADR-0250; рішення власника «Пунктир між значками»): пара — одним рядком на першій появі
+  it('парний інцидент: один рядок на першій появі з обома районами, друга — без рядка; без журналу — як одиночний', () => {
+    const a = evGeo({
+      type: 'incident_spawned',
+      incidentId: 'incident1',
+      incident: 'порятунок',
+      region: 'west',
+      pos: { x: 1, y: 2 },
+      minute: 0,
+      pair: 'incident2',
+    });
+    const b = evGeo({
+      type: 'incident_spawned',
+      incidentId: 'incident2',
+      incident: 'якір',
+      region: 'south',
+      pos: { x: 8, y: 7 },
+      minute: 0,
+      pair: 'incident1',
+    });
+    const log = [a, b];
+    expect(geoEventText(a, none, log)).toEqual({
+      text: '⚠ Парний інцидент: «Порт» — порятунок цивільних, «Нетрі» — якір Розриву — 12 год, встигнете лише один',
+      cls: '',
+    });
+    expect(geoEventText(b, none, log)).toBeNull();
+    expect(geoEventText(a, none)?.text).toBe('⚠ Інцидент у районі «Порт»: порятунок цивільних — 12 год');
+  });
+
   it('премія за інцидент — рядок економіки (кандидат 227 а)', () => {
     expect(economyEventText({ type: 'incident_bonus', amount: 140 } as EconomyEvent)).toEqual({
       text: 'Премія за інцидент: +140',

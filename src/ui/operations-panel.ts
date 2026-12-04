@@ -18,7 +18,7 @@ import { hirePrice, incidentBonus } from '../core/economy';
 import { squadSize } from '../core/research';
 import { missionRisksBankruptcy, readySoldiers } from '../core/squad';
 import { REWARD_TROPHY_MULT, type Incident, type IncidentReward, type IncidentType } from '../core/incidents';
-import { TRUST_INCIDENT_REWARD } from '../core/regions';
+import { TRUST_INCIDENT_REWARD, TRUST_INCIDENT_WON } from '../core/regions';
 import { DEFENSE_TURNS } from '../core/mission';
 import type { Party } from '../core/save';
 import { el, setWhy } from './dom';
@@ -139,6 +139,13 @@ function riskWarn(party: Party): HTMLElement | null {
 // п30.4: суфікс id кнопки нагороди (латиницею, як id інциденту)
 const REWARD_KEY: Record<IncidentReward, string> = { премія: 'premium', довіра: 'trust', трофеї: 'trophy' };
 
+// п30.5 (ADR-0250; рішення власника «Пунктир між значками»): підпис пари в рядку інциденту — район другого.
+function pairText(party: Party, inc: Incident): string {
+  if (inc.pair === undefined) return '';
+  const other = party.campaign.incidents.list.find((i) => i.id === inc.pair);
+  return other === undefined ? '' : ' · пара з «' + REGION_NAMES[other.region] + '»: старт закриє її';
+}
+
 function startButton(id: string, text: string, why: string | null, busy: boolean, onclick: () => void): HTMLButtonElement {
   const btn = document.createElement('button');
   btn.className = 'mission';
@@ -190,23 +197,29 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
       INCIDENT_TITLE[inc.type] + ' · «' + REGION_NAMES[inc.region] + '»',
       'вікно ' +
         hoursText(incidentHoursLeft(inc, party.geo.minute)) +
-        ' · премія ' +
-        incidentBonus(party.campaign.preset) +
         (INCIDENT_GOAL[inc.type] !== '' ? ' · ' + INCIDENT_GOAL[inc.type] : '') +
-        (inc.pair !== undefined ? ' · пара: старт закриє інший' : '') // п30.4 (ADR-0249): робочий текст до п30.5
+        pairText(party, inc) // п30.5 (ADR-0250): пара — з назвою району другого
     );
     div.id = 'incident-' + inc.id;
     const why = incidentBlockReason(party, deps.isGameOver());
-    const main = startButton(incidentBtnId(inc), '▶ Запустити місію', why, deps.inBattle(), () => deps.launchIncident(inc.id));
+    // п30.4 (ADR-0249; рішення власника «Перед боєм»): нагорода — кнопкою старту; перша — премія, як досі.
+    // п30.5 (ADR-0250, рішення власника «Мої остаточні»): «▶ Премія 140», «▶ Довіра +20», «▶ Трофеї ×2»; премія —
+    // у кнопці, а не в рядку інциденту.
+    const prize = '▶ Премія ' + incidentBonus(party.campaign.preset);
+    const main = startButton(incidentBtnId(inc), prize, why, deps.inBattle(), () => deps.launchIncident(inc.id));
     append(div, main, true);
-    // п30.4 (ADR-0249; рішення власника «Перед боєм»): нагорода — кнопкою старту; «Запустити місію» — премія, як досі.
-    // Робочі тексти до п30.5.
     const extra = (reward: IncidentReward, text: string): HTMLButtonElement =>
       startButton(incidentBtnId(inc) + '-' + REWARD_KEY[reward], text, why, deps.inBattle(), () => deps.launchIncident(inc.id, reward));
-    // аудит PR #625: «без премії» — у підписі; районові, що вийшов, довіра не росте — кнопки «довіра» немає
-    const trophy = extra('трофеї', '▶ Трофеї ×' + REWARD_TROPHY_MULT + ', без премії');
+    // аудит PR #625: районові, що вийшов, довіра не росте — кнопки «довіра» немає; «без премії» — у підказці кнопки
+    const trophy = extra('трофеї', '▶ Трофеї ×' + REWARD_TROPHY_MULT);
+    if (why === null) trophy.title = 'Перемога: трофеї ×' + REWARD_TROPHY_MULT + ' за ворогів місії, без премії';
     if (party.campaign.regions[inc.region].out) main.after(trophy);
-    else main.after(extra('довіра', '▶ Довіра +' + TRUST_INCIDENT_REWARD + ', без премії'), trophy);
+    else {
+      const trust = extra('довіра', '▶ Довіра +' + TRUST_INCIDENT_REWARD);
+      if (why === null)
+        trust.title = 'Перемога: довіра району +' + TRUST_INCIDENT_REWARD + ' замість +' + TRUST_INCIDENT_WON + ', без премії';
+      main.after(trust, trophy);
+    }
   }
 
   // зонди: на землі й збиті — місія; у повітрі — перехоплення

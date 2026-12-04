@@ -3,7 +3,7 @@
 // поділками, риска кольору бійця; вибраний — рамка і світіння його кольору.
 // Клік по картці — те саме, що тап по бійцю на полі (src/ui/input.ts).
 // Чисті функції: стан бою → дані карток → HTML; DOM чіпає лише src/ui/battle.ts.
-import type { GameState } from '../core/combat';
+import { turnAp, type GameState } from '../core/combat';
 import { rankOf, type SoldierCareer } from '../core/career';
 import { fighterLook } from '../core/render-core';
 import { portraitHtml } from './portrait';
@@ -86,7 +86,9 @@ export function squadCards(
       hp: status === 'down' ? 0 : u.hp,
       maxHp: u.maxHp,
       ap: status === 'ready' ? u.ap : 0,
-      maxAp: u.maxAp,
+      // п30.5 (289 (а), аудит PR #624): поділок — AP ходу з доктриною («Штурм» +2) і не менше поточних AP («Ривок»,
+      // «Стимулятор» дають понад максимум)
+      maxAp: Math.max(turnAp(state, u), u.ap),
       status,
       selected: status === 'ready' && id === selectedId,
     };

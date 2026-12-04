@@ -175,6 +175,11 @@ export const KEY_PROJECT_EFFECTS: Record<KeyProjectId, string> = {
     (RADAR_RANGE_WIDE + SPIRES_RADAR_BONUS) +
     ' замість ' +
     (RADAR_RANGE_BASE + SPIRES_RADAR_BONUS) +
+    // п30.5 (289 (б); ADR-0248): у покровителя-«Шпилів» бонус подвоєний
+    ', покровитель — ' +
+    (RADAR_RANGE_WIDE + 2 * SPIRES_RADAR_BONUS) +
+    ' замість ' +
+    (RADAR_RANGE_BASE + 2 * SPIRES_RADAR_BONUS) +
     ')',
   'gate-key': 'Відкриває «Браму Розриву» і дві турелі бази',
 };

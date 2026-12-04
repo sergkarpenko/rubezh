@@ -12,7 +12,7 @@ import { newCareer } from '../core/career';
 import type { Party } from '../core/save';
 import { SOLDIER_NAMES } from '../core/squad';
 import { STORY_TRUST, canChoose, currentStory, storyCard, storyChoices, type StoryEffect } from '../core/story';
-import { PATRON_LOSS_PCT, patronOf, type RegionId } from '../core/regions';
+import { PATRON_LOSS_PCT, patronOf, REGION_NAMES, type RegionId } from '../core/regions';
 import { portraitHtml } from './portrait';
 import {
   ALLY_DISTRICT_GEN,
@@ -93,7 +93,10 @@ export function storyView(party: Pick<Party, 'roster' | 'econ' | 'story'> & Part
     // п30.2: розвилка голів районів — мовець голова першого району пари
     const key: StorySpeakerKey = card.speaker === 'district' ? (entry.regions?.[0] ?? card.region!) : card.speaker;
     if (entry.regions && entry.regions.length === 2) {
-      text = text.replace('{a}', ALLY_DISTRICT_GEN[entry.regions[0]]).replace('{b}', ALLY_DISTRICT_GEN[entry.regions[1]]);
+      text = text
+        .replace('{a}', ALLY_DISTRICT_GEN[entry.regions[0]])
+        .replace('{A}', REGION_NAMES[entry.regions[0]]) // п30.5: називний («Знову Порт»)
+        .replace('{b}', ALLY_DISTRICT_GEN[entry.regions[1]]);
     }
     const d = party.campaign?.doctrine; // п30.3: другий щабель доктрини
     if (d !== undefined) text = text.replace('{d}', DOCTRINE_NAMES[d]).replace('{bonus}', DOCTRINE_TIER2[d]);
