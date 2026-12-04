@@ -33,6 +33,8 @@ import { incidentBonus } from './economy';
 import { CAMPAIGN_POLICY, botIncidentReward, partyBotIncidentStep } from './party-bot';
 import { createParty, deserializeParty, serializeParty, type Party } from './save';
 
+// аудит PR #625 (1): сід, на якому бот виграє «Порятунок» пари withPair (Порт — нижчий порядок переліку)
+const WIN_SEED = 42;
 const tick = (p: Party): void => campaignTick({ geo: p.geo, roster: p.roster, econ: p.econ, seed: p.seed }, p.campaign);
 
 // Перша доба (з 2-ї), на якій сід seed дає пару за повного міста.
@@ -191,6 +193,9 @@ describe('п30.4: бот партії (ADR-0246 п. 15)', () => {
     expect(botIncidentReward(p, CAMPAIGN_POLICY, 'east')).toBe('премія');
     p.campaign.regions.east.trust = 64;
     expect(botIncidentReward(p, CAMPAIGN_POLICY, 'east')).toBe('довіра');
+    p.campaign.regions.east = { trust: 0, out: true }; // аудит PR #625 (2): вийшов — довіра не росте
+    expect(botIncidentReward(p, CAMPAIGN_POLICY, 'east')).toBe('премія');
+    p.campaign.regions.east = { trust: 64, out: false };
     p.campaign.regions.east.trust = 65; // +10 повертає бонус (75) — довіри не треба
     expect(botIncidentReward(p, CAMPAIGN_POLICY, 'east')).toBe('премія');
     p.campaign.regions.east.trust = 40;
@@ -227,17 +232,34 @@ describe('п30.4: бот партії (ADR-0246 п. 15)', () => {
     }
   });
 
-  it('нагорода «премія» — премія за перемогу, як досі', () => {
-    for (const seed of [42, 43, 44]) {
-      const p = createParty(seed, 'норма');
+  it('пара з районом, що вийшов: бот іде в живий район (аудит PR #625, 2)', () => {
+    const p = createParty(42, 'норма');
+    p.campaign.regions.south = { trust: 0, out: true };
+    const [a] = withPair(p, 'west', 'south');
+    partyBotIncidentStep(p, CAMPAIGN_POLICY);
+    expect(p.geo.log.find((e) => e.type === 'incident_missed')).toMatchObject({ region: 'south', paired: true });
+    expect(p.geo.log.at(-1)).toMatchObject({ incidentId: a });
+  });
+
+  // аудит PR #625 (1): перемога — та сама битва за будь-якої нагороди (сід місії — id інциденту й хвилина)
+  it('перемога бота: «премія» — премія і трофеї ×1; «трофеї» — без премії, трофеї ×2; «довіра» — без премії, у події', () => {
+    const run = (reward: IncidentReward): { p: Party; money: number; info: ReturnType<typeof partyBotIncidentStep> } => {
+      const p = createParty(WIN_SEED, 'норма');
       withPair(p);
       const money = p.econ.money;
-      const info = partyBotIncidentStep(p, { ...CAMPAIGN_POLICY, incidentReward: 'премія' });
-      if (info.outcome === 'перемога') {
-        expect(p.econ.money).toBe(money + incidentBonus('норма'));
-        return;
-      }
-    }
+      return { p, money, info: partyBotIncidentStep(p, { ...CAMPAIGN_POLICY, incidentReward: reward }) };
+    };
+    const prem = run('премія');
+    const trop = run('трофеї');
+    const trust = run('довіра');
+    for (const r of [prem, trop, trust]) expect(r.info.outcome).toBe('перемога');
+    expect(prem.p.econ.money).toBe(prem.money + incidentBonus('норма'));
+    expect(trop.p.econ.money).toBe(trop.money);
+    expect(trust.p.econ.money).toBe(trust.money);
+    const gained = (p: Party): number => Object.values(p.research.trophies).reduce((s, n) => s + (n ?? 0), 0);
+    expect(gained(prem.p)).toBeGreaterThan(0);
+    expect(gained(trop.p)).toBe(2 * gained(prem.p));
+    expect(trust.p.geo.log.at(-1)).toMatchObject({ type: 'incident_won', reward: 'довіра' });
   });
 });
 

@@ -1046,7 +1046,8 @@ export function partyBotIncidentStep(party: Party, policy: PartyBotPolicy): Miss
   if (missionRisksBankruptcy(party.econ, party.roster, size, party.campaign.preset, party.campaign.regions, hireCutPct(party.base)))
     return info;
   // п30.4 (ADR-0249; ADR-0246 п. 15): пара (спільне вікно) — район нижчої довіри; нічия — порядок переліку
-  const trust = (r: RegionId): number => party.campaign.regions[r].trust;
+  // аудит PR #625 (2): район, що вийшов, — останнім (довіра там не змінюється, перемога не дає нічого)
+  const trust = (r: RegionId): number => (party.campaign.regions[r].out ? Infinity : party.campaign.regions[r].trust);
   const target = [...list].sort((a, b) => a.expiresAt - b.expiresAt || trust(a.region) - trust(b.region))[0];
   const reward = policy.incidentReward ?? botIncidentReward(party, policy, target.region);
   const squad = missionSquad(party.roster, size);
@@ -1088,7 +1089,9 @@ export function partyBotIncidentStep(party: Party, policy: PartyBotPolicy): Miss
 // за резерв будівництва (найм повного загону + hireReserve); інакше «премія».
 export function botIncidentReward(party: Party, policy: PartyBotPolicy, region: RegionId): IncidentReward {
   const regions = party.campaign.regions;
-  if (!bonusActive(regions, region) && regions[region].trust + TRUST_INCIDENT_WON < TRUST_BONUS_MIN) return 'довіра';
+  // аудит PR #625 (2): району, що вийшов, довіра не росте (regionsTick) — «довіра» нічого б не дала
+  if (!regions[region].out && !bonusActive(regions, region) && regions[region].trust + TRUST_INCIDENT_WON < TRUST_BONUS_MIN)
+    return 'довіра';
   // перший за пріоритетом протокол, який бот ще не почав і може почати (передумова виконана)
   const r = party.research;
   const next = policy.projects.find((id) => {

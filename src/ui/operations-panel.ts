@@ -203,7 +203,10 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
     // Робочі тексти до п30.5.
     const extra = (reward: IncidentReward, text: string): HTMLButtonElement =>
       startButton(incidentBtnId(inc) + '-' + REWARD_KEY[reward], text, why, deps.inBattle(), () => deps.launchIncident(inc.id, reward));
-    main.after(extra('довіра', '▶ За довіру +' + TRUST_INCIDENT_REWARD), extra('трофеї', '▶ За трофеї ×' + REWARD_TROPHY_MULT));
+    // аудит PR #625: «без премії» — у підписі; районові, що вийшов, довіра не росте — кнопки «довіра» немає
+    const trophy = extra('трофеї', '▶ Трофеї ×' + REWARD_TROPHY_MULT + ', без премії');
+    if (party.campaign.regions[inc.region].out) main.after(trophy);
+    else main.after(extra('довіра', '▶ Довіра +' + TRUST_INCIDENT_REWARD + ', без премії'), trophy);
   }
 
   // зонди: на землі й збиті — місія; у повітрі — перехоплення
