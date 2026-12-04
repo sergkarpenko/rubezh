@@ -1,10 +1,18 @@
 // п30.10 (ADR-0255; ADR-0246 п. 15, EARS 12): бот партії в третій меті — вилазки «по той бік» і фінал «джерело Голосу»
 // (кроки partyBotSortieStep / partyBotFinaleStep, опція simulateParty `third`).
-import { describe, expect, it } from 'vitest';
-import { CAMPAIGN_POLICY, partyBotFinaleStep, partyBotSortieStep, simulateParty } from './party-bot';
+import { describe, expect, it, vi } from 'vitest';
+import { CAMPAIGN_POLICY, partyBotFinaleStep, partyBotSortieStep, simulateParty, type PartyBotPolicy } from './party-bot';
 import { scenarioParty } from './scenarios';
-import { SORTIES } from './third-goal';
+import { SORTIES, SORTIE_RETRY_MINUTES, sortieOpen } from './third-goal';
 import { createParty, type Party } from './save';
+import { autoBattle } from './ai-bot';
+
+// Т.310 (296 (г)): режим дозору бою бота — четвертий аргумент autoBattle; обгортка кличе справжній бій.
+vi.mock('./ai-bot', async (orig) => {
+  const m = await orig<typeof import('./ai-bot')>();
+  return { ...m, autoBattle: vi.fn(m.autoBattle) };
+});
+const lastHold = (): unknown => vi.mocked(autoBattle).mock.calls.at(-1)?.[3];
 
 // Загін після бою віхи — у лікарні; бій фіналу бот бере лише з повним загоном (умови Брами).
 function healed(p: Party): Party {
@@ -60,5 +68,72 @@ describe('п30.10: бот партії в третій меті', () => {
     expect(only.firstVictoryDay).toBeUndefined();
     expect(only.secondVictoryDay).toBeUndefined();
     expect(only.endDay).toBe(a.firstVictoryDay);
+  }, 60_000);
+});
+
+// Т.310 (296 (г); аудит PR #631, знахідка 9): гілка програної вилазки й режим дозору вилазки та фіналу.
+describe('Т.310: програна вилазка і дозор бота в третій меті', () => {
+  // «Перед джерелом» на крок назад: вилазку 3 ще не виграно (загін «Перед джерелом» проходить умови Брами; у «Після
+  // «Серця»» звань для gateMinRanked замало — бот вилазку не бере)
+  const thirdParty = (): Party => {
+    const p = healed(scenarioParty('source'));
+    p.campaign.third!.sorties = SORTIES - 1;
+    return p;
+  };
+
+  it('програна вилазка: поразка, втрати загону, sortie_lost з ходами понад ліміт, повтор через добу', () => {
+    const p = thirdParty();
+    for (const u of p.roster.soldiers) {
+      u.firingAccuracy = 0; // не влучає — бій програно
+      u.hp = 1;
+      u.maxHp = 1;
+    }
+    const minute = p.geo.minute;
+    const b = partyBotSortieStep(p, CAMPAIGN_POLICY);
+    expect(b).toMatchObject({ fought: true, outcome: 'поразка' });
+    expect(b.lost).toBeGreaterThan(0);
+    expect(p.geo.log.at(-1)).toEqual({ type: 'sortie_lost', n: SORTIES, over: b.over, minute });
+    expect(p.campaign.third).toMatchObject({ sorties: SORTIES - 1, sortieReadyAt: minute + SORTIE_RETRY_MINUTES });
+    expect(sortieOpen(p)).toBe(false);
+    expect(partyBotSortieStep(p, CAMPAIGN_POLICY).fought).toBe(false); // до повтору — без бою
+  }, 30_000);
+
+  it('simulateParty: програна вилазка — у sortiesFought і sortiesOver, наступна — не раніше ніж через добу', () => {
+    // сід 2 «легкий» (скан Т.310, сіди 1–12): одна програна вилазка з чотирьох, перемога над Аватаром
+    let last: Readonly<Party> | null = null;
+    const r = simulateParty(2, 'легкий', {
+      policy: CAMPAIGN_POLICY,
+      incidents: true,
+      second: true,
+      third: true,
+      onTick: (p) => (last = p),
+    });
+    expect(r.outcome).toBe('перемога');
+    const log = (last as unknown as Party).geo.log;
+    const sorties = log.filter((e) => e.type === 'sortie_won' || e.type === 'sortie_lost');
+    const lost = sorties.filter((e) => e.type === 'sortie_lost');
+    expect(lost).toHaveLength(1);
+    expect(r.sortiesFought).toBe(sorties.length);
+    expect(r.sortiesFought).toBe(SORTIES + 1);
+    expect(r.sortiesOver).toBe(log.reduce((n, e) => n + ('over' in e && typeof e.over === 'number' ? e.over : 0), 0));
+    const i = sorties.indexOf(lost[0]!);
+    expect(sorties[i + 1]).toMatchObject({ type: 'sortie_won', n: (lost[0] as { n: number }).n });
+    expect(sorties[i + 1]!.minute).toBeGreaterThanOrEqual(lost[0]!.minute + SORTIE_RETRY_MINUTES);
+  }, 60_000);
+
+  it('дозор вилазки й фіналу — з політики (hold), а не з ознаки фіналу', () => {
+    const run = (policy: PartyBotPolicy): [unknown, unknown] => {
+      const s = thirdParty();
+      expect(partyBotSortieStep(s, policy).fought).toBe(true);
+      const sortie = lastHold();
+      const f = healed(scenarioParty('source'));
+      expect(partyBotFinaleStep(f, policy).fought).toBe(true);
+      return [sortie, lastHold()];
+    };
+    // CAMPAIGN_POLICY: hold 'all' + holdCover — «Позиція» з укриттям в обох боях
+    expect(run(CAMPAIGN_POLICY)).toEqual(['cover', 'cover']);
+    // 'gate' — лише фінал (як Брама й «Серце»); без hold — без дозору в обох
+    expect(run({ ...CAMPAIGN_POLICY, hold: 'gate' })).toEqual([false, 'cover']);
+    expect(run({ ...CAMPAIGN_POLICY, hold: undefined })).toEqual([false, false]);
   }, 60_000);
 });
