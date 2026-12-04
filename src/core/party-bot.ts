@@ -1452,6 +1452,8 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
     }
     if (party.campaign.status !== 'триває') {
       res.outcome = party.campaign.status;
+      // п30.7 (ADR-0252): віха сценарію може бути й самою перемогою («Після «Серця»») — until бачить її стан
+      if (party.campaign.status === 'перемога') opts.until?.(party);
       break;
     }
   }

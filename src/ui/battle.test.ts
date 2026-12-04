@@ -3,6 +3,7 @@
 // validFireTargets перенесено з main.test.ts без ослаблення тверджень;
 // тут же — гілки флоу (запуск/закриття/завершення, перевірка результату) на
 // детермінованій партії (сід 42). DOM-флоу застосунку — у main.ui.test.ts.
+import { SORTIE_TURN_LIMIT, enterThirdGoal } from '../core/third-goal';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { advanceTime, missionTargets } from '../core/geo';
 import { createGame, makeUnit, moveUnit, type GameState, type Unit } from '../core/combat';
@@ -420,6 +421,22 @@ describe('battle: флоу місії (запуск/закриття/завер�
     expect(f.party.campaign.second!.score).not.toBeNull();
     expect(document.getElementById('bresult')!.textContent).toContain('СЕРЦЕ РОЗРИВУ ЗНИЩЕНО ✓ — ДРУГА ПЕРЕМОГА');
     expect(campaignBanner('серце', 'поразка')).toBe('СЕРЦЕ РОЗРИВУ ВСТОЯЛО ✗ — повтор через добу');
+    // п30.7 (ADR-0252): «Грати далі» → третя мета; вилазка без евакуації, ходи — у подію
+    f.battle.close();
+    enterThirdGoal(f.party);
+    f.battle.launchSortie();
+    expect(f.ui.mission!.briefing.op).toBe('вилазка');
+    f.battle.renderBattle();
+    expect(document.getElementById('bctx-kind')!.textContent).toBe('вилазка по той бік');
+    f.ui.mission!.state.turn = SORTIE_TURN_LIMIT + 2;
+    f.battle.finish('перемога');
+    expect(f.party.geo.log.at(-1)).toMatchObject({ type: 'sortie_won', n: 1, over: 2 });
+    expect(document.getElementById('bresult')!.textContent).toContain('ВИЛАЗКУ ВИГРАНО ✓');
+    f.battle.close();
+    f.battle.launchSortie();
+    f.battle.finish('поразка');
+    expect(f.party.geo.log.at(-1)).toMatchObject({ type: 'sortie_lost', n: 2 });
+    expect(document.getElementById('bresult')!.textContent).toContain('ЗАГІН ЗАГИНУВ ПО ТОЙ БІК ✗');
   });
 
   it('п18.4: брама закрита — відмова рядком журналу, бій не почато', () => {

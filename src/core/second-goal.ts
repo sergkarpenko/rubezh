@@ -29,11 +29,17 @@ export function canEnterSecondGoal(c: CampaignState): boolean {
 // за 1 (дорахунок не закінчує партію і не виводить район). Події після перемоги не рахуються (ADR-0223).
 // Повертає, чи спрацювала межа (для сканів сідів).
 export function settleFirstGoal(party: Party): boolean {
+  return settleTail(party, 'campaign_victory');
+}
+
+// п30.7 (ADR-0252; рішення власника «Дораховувати»): той самий дорахунок до перемоги над «Серцем» ('campaign_victory2') —
+// на вході в третю мету (enterThirdGoal, third-goal.ts).
+export function settleTail(party: Party, victory: 'campaign_victory' | 'campaign_victory2'): boolean {
   const c = party.campaign;
   const log = party.geo.log;
   let end = -1;
   for (let i = log.length - 1; i >= 0; i--) {
-    if (log[i].type === 'campaign_victory') {
+    if (log[i].type === victory) {
       end = i;
       break;
     }
@@ -112,7 +118,8 @@ export function completeSeal(party: Party, region: RegionId, outcome: 'пере�
 export function heartOpen(party: Pick<Party, 'campaign' | 'geo'>): boolean {
   const c = party.campaign;
   const at = c.second?.heartReadyAt;
-  return c.status === 'триває' && at !== undefined && party.geo.minute >= at;
+  // п30.7 (ADR-0252): у третій меті статус знову «триває» — переможене «Серце» не відкривається вдруге
+  return c.status === 'триває' && c.second?.score === null && at !== undefined && party.geo.minute >= at;
 }
 
 /** Наслідки «Серця»: перемога — знову «перемога», другий рядок рахунку і 'campaign_victory2';

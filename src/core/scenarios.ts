@@ -14,7 +14,7 @@ import { CAMPAIGN_POLICY, simulateParty } from './party-bot';
 import { deserializeParty, serializeParty, type Party } from './save';
 import { TRUST_BONUS_MIN } from './regions';
 
-export type ScenarioId = 'kinds' | 'arsenal' | 'assault' | 'gate' | 'gate-retry' | 'edge' | 'fleet';
+export type ScenarioId = 'kinds' | 'arsenal' | 'assault' | 'gate' | 'gate-retry' | 'edge' | 'fleet' | 'heart';
 
 export interface Scenario {
   id: ScenarioId;
@@ -23,6 +23,7 @@ export interface Scenario {
   seed: number;
   preset: DifficultyPreset;
   until: (p: Readonly<Party>) => boolean;
+  second?: true; // п30.7 (ADR-0252): бот після Брами йде в другу мету («Грати далі»)
 }
 
 // Межа загрози, з якої склад місії бере всі чотири типи ворогів (`kindsForThreat`, ADR-0155: 8 / 17 / 27).
@@ -175,6 +176,17 @@ export const SCENARIOS: readonly Scenario[] = [
       p.intercept.fighters.length >= 2 &&
       Object.values(p.campaign.regions).some((r) => !r.out && r.trust < TRUST_BONUS_MIN && r.ally !== true),
   },
+  {
+    id: 'heart',
+    title: 'Після «Серця»',
+    desc: 'Серце Розриву знищено — «Грати далі» веде в третю мету: вилазки по той бік (41-ша доба)',
+    // п30.7 (ADR-0252; ADR-0246 п. 23): бот кампанії з другою метою до перемоги над «Серцем»; скан 1–15 «норми» — сіди
+    // 3, 7, 14 (43-тя), 9 (44-та), 13 (41-ша; ≈ 1,2 с збірки); сід 15 за 120 діб «Серця» не бере — сід 13
+    seed: 13,
+    preset: 'норма',
+    second: true,
+    until: (p) => p.campaign.second?.score != null,
+  },
 ];
 
 // Горизонт пошуку віхи: усі віхи — до 50-ї доби; далі — помилка (віху зламала зміна правил чи бота).
@@ -193,6 +205,7 @@ export function buildScenarioSave(sc: Scenario): string {
   simulateParty(sc.seed, sc.preset, {
     policy: CAMPAIGN_POLICY,
     maxDays: SCENARIO_MAX_DAYS,
+    ...(sc.second ? { second: true } : {}),
     until: (p) => {
       if (!sc.until(p)) return false;
       found = p;

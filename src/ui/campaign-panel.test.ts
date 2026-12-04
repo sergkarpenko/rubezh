@@ -4,6 +4,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ASSAULT_THRESHOLDS, campaignScore, campaignTick } from '../core/campaign';
 import { completeHeart, completeSeal, enterSecondGoal } from '../core/second-goal';
+import { completeSortie, enterThirdGoal } from '../core/third-goal';
 import { GATE_RETRY_MINUTES, completeGate } from '../core/assault';
 import { createParty, type Party } from '../core/save';
 import {
@@ -234,9 +235,35 @@ describe('п27.4: друга мета — «що далі», ланцюжок, �
     expect(endScore(p)).toBe(p.campaign.second!.score);
     expect(firstVictoryText(p)).toBe('Брама Розриву — 1-а доба, рахунок ' + scoreNumber(first.total));
     renderEndScreens(p, true, false);
-    expect($('campaign-victory-text').textContent).toBe('Серце Розриву знищено на 2-й добі — місто вільне.');
+    expect($('campaign-victory-text').textContent).toBe(
+      'Серце Розриву знищено на 2-й добі — місто вільне.' + ' «Грати далі» — третя мета: вилазки по той бік Розриву, до джерела Голосу.'
+    );
     expect($('campaign-score').textContent).toBe(scoreNumber(p.campaign.second!.score!.total));
     expect($('campaign-first-score').classList.contains('hidden')).toBe(false);
+  });
+
+  // п30.7 (ADR-0252): третя мета — «що далі», ланцюжок вилазок, рахунок поразки — поточний
+  it('третя мета: вилазки в «що далі» і ланцюжку, повтор після поразки', () => {
+    second();
+    for (const id of ['west', 'north', 'east', 'south'] as const) completeSeal(p, id, 'перемога');
+    campaignTick({ geo: p.geo, roster: p.roster, econ: p.econ }, p.campaign);
+    completeHeart(p, 'перемога');
+    enterThirdGoal(p);
+    expect(goalNextText(p)).toBe(
+      'Третя мета: вилазки по той бік — 0 з 3. Вилазка 1 чекає в «Операціях»: евакуації немає, понад 12 ходів — загроза +1 за хід.'
+    );
+    expect(goalChain(p).slice(-3)).toEqual([
+      { text: '◉ Вилазка 1', cls: 'now' },
+      { text: '○ Вилазка 2', cls: 'later' },
+      { text: '○ Вилазка 3', cls: 'later' },
+    ]);
+    completeSortie(p, 'поразка', 4);
+    expect(goalNextText(p)).toBe('Третя мета: вилазки по той бік — 0 з 3. Нова спроба — через 48 тіків.');
+    expect(endScore(p)).toEqual(campaignScore(p.geo, p.roster, p.econ));
+    p.geo.minute += 1440;
+    for (let i = 0; i < 3; i++) completeSortie(p, 'перемога', 4);
+    expect(goalNextText(p)).toBe('Усі вилазки по той бік виграно — шлях до джерела Голосу відкрито.');
+    expect(goalChain(p).at(-1)).toEqual({ text: '✓ Вилазка 3', cls: 'done' });
   });
 
   it('поразка в другій меті — печаті в причині, рахунок поточний, перша перемога — без рядка', () => {

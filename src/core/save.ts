@@ -19,6 +19,7 @@
 // новою версією + міграцією на вході.
 
 import { copySecond, validSecond } from './second-goal';
+import { copyThird, validThird } from './third-goal';
 import { mulberry32, type StatefulRng, type Unit, type Vec2 } from './combat';
 import { isForgeWeapon, isWeaponMod, moduleFits, weaponWith, type ForgeWeaponId, type WeaponModId } from './weapons';
 import { WORLD_H, WORLD_W, createGeoGame, geoDay, type GeoEvent, type GeoState, type Probe } from './geo';
@@ -55,6 +56,7 @@ import {
   type CampaignState,
   type DifficultyPreset,
   type SecondGoalState,
+  type ThirdGoalState,
 } from './campaign';
 import { BASE_KINDS } from './enemies';
 import { DOCTRINE_IDS, type DoctrineId } from './doctrine';
@@ -396,6 +398,8 @@ interface CampaignSave {
   allies?: AllyId[];
   // п30.3 (ADR-0248): доктрина загону — лише у v8, необов'язкове
   doctrine?: DoctrineId;
+  // п30.7 (ADR-0252): третя мета — лише у v8, необов'язкове (без поля — першої чи другої мети)
+  third?: ThirdGoalState;
 }
 
 // Загроза кампанії — у сейвах з v3 (п18.3).
@@ -674,6 +678,7 @@ export function serializeParty(party: Party, savedAt: string = ''): string {
         ...(party.campaign.second ? { second: copySecond(party.campaign.second) } : {}), // п27.4 (ADR-0223)
         ...(party.campaign.allies?.length ? { allies: party.campaign.allies.slice() } : {}), // п30.2 (ADR-0247)
         ...(party.campaign.doctrine !== undefined ? { doctrine: party.campaign.doctrine } : {}), // п30.3 (ADR-0248)
+        ...(party.campaign.third ? { third: copyThird(party.campaign.third) } : {}), // п30.7 (ADR-0252)
       },
       hints: { ...party.hints },
       research: {
@@ -877,7 +882,9 @@ function parseSave(json: string): SaveData {
     fail('Пошкоджені дані збереження: інциденти');
   }
   // п27.4 (ADR-0223): друга мета — лише у v8 і лише коректна (validSecond).
-  if (ccsv?.second !== undefined && (data.version !== SAVE_VERSION || !validSecond(ccsv.second, ccsv.status))) {
+  // п30.7 (ADR-0252): у третій меті «Серце» переможене за будь-якого статусу — друга мета звіряється як «перемога».
+  const secondStatus = ccsv?.third !== undefined ? 'перемога' : ccsv?.status;
+  if (ccsv?.second !== undefined && (data.version !== SAVE_VERSION || !validSecond(ccsv.second, secondStatus as CampaignState['status']))) {
     fail('Пошкоджені дані збереження: друга мета');
   }
   // п30.2 (ADR-0247): союзники — лише у v8 і лише коректні (validAllies).
@@ -898,6 +905,10 @@ function parseSave(json: string): SaveData {
   // п30.3 (ADR-0248): доктрина — лише у v8 і лише відома
   if (ccsv?.doctrine !== undefined && (data.version !== SAVE_VERSION || !(DOCTRINE_IDS as readonly unknown[]).includes(ccsv.doctrine))) {
     fail('Пошкоджені дані збереження: доктрина');
+  }
+  // п30.7 (ADR-0252): третя мета — лише у v8, лише після перемоги над «Серцем» і лише коректна (validThird)
+  if (ccsv?.third !== undefined && (data.version !== SAVE_VERSION || !validThird(ccsv.third, ccsv))) {
+    fail('Пошкоджені дані збереження: третя мета');
   }
   // П9.2: поле hints опційне (старі сейви) — але якщо є, має бути об'єктом.
   if (data.state.hints !== undefined && (typeof data.state.hints !== 'object' || data.state.hints === null)) {
@@ -1254,6 +1265,7 @@ export function deserializeParty(json: string): Party {
       ...('second' in cc && cc.second !== undefined ? { second: copySecond(cc.second) } : {}), // п27.4 (ADR-0223)
       ...('allies' in cc && cc.allies !== undefined ? { allies: cc.allies.slice() } : {}), // п30.2 (ADR-0247)
       ...('doctrine' in cc && cc.doctrine !== undefined ? { doctrine: cc.doctrine } : {}), // п30.3 (ADR-0248)
+      ...('third' in cc && cc.third !== undefined ? { third: copyThird(cc.third) } : {}), // п30.7 (ADR-0252)
     },
     // П9.2: відсутнє поле hints (старі сейви) = усі підказки ще не показано.
     hints: { ...defaultHints(), ...(data.state.hints ?? {}) },

@@ -170,6 +170,7 @@ export interface PanelsDeps {
   launchGate(): void; // п18.4 (ADR-0156): фінал «Брама Розриву»
   launchSeal(region: RegionId): void; // п27.4 (ADR-0223): печать району другої мети
   launchHeart(): void; // п27.4: фінал другої мети «Серце Розриву»
+  launchSortie(): void; // п30.7 (ADR-0252): вилазка третьої мети
   launchIncident(incidentId: string, reward?: IncidentReward): void; // п23.6 (ADR-0197); п30.4: нагорода
   drainGeo(): void; // нові geo-події → журнал (seen-трекінг у src/ui/journal.ts)
   drainEcon(): void; // нові події економіки → журнал

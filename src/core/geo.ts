@@ -117,6 +117,10 @@ export type GeoEvent =
   | { type: 'heart_open'; minute: number }
   | { type: 'heart_lost'; minute: number }
   | { type: 'campaign_victory2'; day: number; score: number; minute: number }
+  // п30.7 (ADR-0252): третя мета «По той бік» — вхід і вилазки; over — ходів понад ліміт вилазки (загроза +1 за кожен)
+  | { type: 'third_goal'; threat: number; minute: number }
+  | { type: 'sortie_won'; n: number; over: number; minute: number }
+  | { type: 'sortie_lost'; n: number; over: number; minute: number }
   // п19.2 (ADR-0159 п. 11): зміна довіри регіону і вихід регіону (записує regions.ts з campaignTick).
   | {
       type: 'region_trust';

@@ -44,6 +44,8 @@ import {
   type CampaignBattleOptions,
 } from '../core/assault';
 import { completeHeart, completeSeal } from '../core/second-goal';
+import { SORTIE_TURN_LIMIT, completeSortie } from '../core/third-goal';
+import { createSortieMission } from '../core/beyond';
 import { applyMissionResult, deployRoles, missionSquad } from '../core/squad';
 import { RANK_NAMES, rankOf, type SoldierCareer } from '../core/career';
 // Т.28 (ADR-0091): броня й око загиблих — на склад, витратники зникають.
@@ -275,6 +277,7 @@ export interface BattleUI {
   launchIncident(incidentId: string, reward?: IncidentReward): void; // п23.6 (ADR-0197): місія інциденту — кнопкою панелі «Інциденти»
   launchSeal(region: RegionId): void; // п27.4 (ADR-0223): печать району другої мети
   launchHeart(): void; // п27.4: фінал другої мети «Серце Розриву»
+  launchSortie(): void; // п30.7 (ADR-0252): вилазка третьої мети «по той бік»
   close(): void;
   finish(outcome: BattleOutcome): void;
   checkOutcome(): boolean;
@@ -293,6 +296,8 @@ export function campaignBanner(op: MissionOp, outcome: BattleOutcome): string {
   if (op === 'печать') return outcome === 'перемога' ? 'РОЗРИВ У РАЙОНІ ЗАКРИТО ✓' : 'ПЕЧАТЬ НЕ ЗАКРИТО ✗ — повтор через добу';
   if (op === 'серце')
     return outcome === 'перемога' ? 'СЕРЦЕ РОЗРИВУ ЗНИЩЕНО ✓ — ДРУГА ПЕРЕМОГА' : 'СЕРЦЕ РОЗРИВУ ВСТОЯЛО ✗ — повтор через добу';
+  // п30.7 (ADR-0252): вилазка «по той бік» — евакуації немає, тож лише перемога чи поразка
+  if (op === 'вилазка') return outcome === 'перемога' ? 'ВИЛАЗКУ ВИГРАНО ✓' : 'ЗАГІН ЗАГИНУВ ПО ТОЙ БІК ✗ — повтор через добу, загроза +10';
   if (outcome === 'перемога') return 'БРАМУ РОЗРИВУ ЗАКРИТО ✓ — ПЕРЕМОГА';
   return 'БРАМА РОЗРИВУ ВСТОЯЛА ✗ — повтор через добу';
 }
@@ -704,9 +709,11 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
             ? 'Серце Розриву'
             : mission.briefing.op === 'печать'
               ? 'печать Розриву' // п27.4 (ADR-0223)
-              : mission.briefing.incident !== undefined
-                ? INCIDENT_WORD[mission.briefing.incident] // п23.6: місія інциденту
-                : mission.briefing.kind;
+              : mission.briefing.op === 'вилазка'
+                ? 'вилазка по той бік' // п30.7 (ADR-0252)
+                : mission.briefing.incident !== undefined
+                  ? INCIDENT_WORD[mission.briefing.incident] // п23.6: місія інциденту
+                  : mission.briefing.kind;
     el('bctx-time').textContent = geoClock(deps.getParty().geo) + ' · заморожено';
     // Т.33: поки плашка ходу демонів на екрані — хід ще їхній (стан ядра вже передав хід загону)
     el('bctx-turn').textContent =
@@ -1265,6 +1272,14 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   function launchHeart(): void {
     start(createHeartMission, '▶ Серце Розриву: загін висаджено біля серця');
   }
+  // п30.7 (ADR-0252): вилазка третьої мети — без евакуації, ліміт ходів
+  function launchSortie(): void {
+    const n = (deps.getParty().campaign.third?.sorties ?? 0) + 1;
+    start(
+      createSortieMission,
+      '▶ Вилазка ' + n + ' по той бік: евакуації немає; понад ' + SORTIE_TURN_LIMIT + ' ходів — загроза +1 за кожен хід'
+    );
+  }
   // п23.6 (ADR-0197): місія інциденту — з активного інциденту; склад ворогів — за загрозою, як у зонда
   // п30.4 (ADR-0249): reward — нагорода, обрана кнопкою старту; пара — другий інцидент пропущено, коли місію створено
   function launchIncident(incidentId: string, reward: IncidentReward = 'премія'): void {
@@ -1358,6 +1373,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     else if (op === 'печать')
       completeSeal(party, mission.briefing.region as RegionId, outcome); // п27.4 (ADR-0223)
     else if (op === 'серце') completeHeart(party, outcome);
+    else if (op === 'вилазка')
+      completeSortie(party, outcome, mission.state.turn); // п30.7: ходи — для ліміту
     else if (incident !== undefined)
       completeIncident(
         party.campaign.incidents,
@@ -1468,6 +1485,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     launchIncident,
     launchSeal,
     launchHeart,
+    launchSortie,
     close,
     finish,
     checkOutcome,

@@ -39,6 +39,7 @@ import { battleBed, createDistrictSound } from './ui/district-sound';
 import { createAmbient } from './ui/ambient';
 // пR.2 (ADR-0037): панелі стану і топбара — модуль src/ui/panels.ts; масштаб сітки — src/ui/grid.ts.
 import { canEnterSecondGoal, enterSecondGoal } from './core/second-goal';
+import { canEnterThirdGoal, enterThirdGoal } from './core/third-goal';
 import { victoryScore } from './ui/campaign-panel';
 import { createPanels, gateCell, inAirCombat, readyToIssue } from './ui/panels';
 import { BCELL, GCELL } from './ui/grid';
@@ -637,6 +638,7 @@ const panels = createPanels({
   launchIncident: (id, reward) => openLoadout(() => battle.launchIncident(id, reward)), // п23.6 (ADR-0197): місія інциденту — теж через вікно
   launchSeal: (region) => openLoadout(() => battle.launchSeal(region)), // п27.4 (ADR-0223): друга мета — теж через вікно
   launchHeart: () => openLoadout(battle.launchHeart),
+  launchSortie: () => openLoadout(battle.launchSortie), // п30.7 (ADR-0252)
   drainGeo: () => journalUI.drainGeo(),
   drainEcon: () => journalUI.drainEcon(),
   activeGeoAnim: () => geoAnim.active(),
@@ -1043,12 +1045,15 @@ if (typeof document !== 'undefined') {
   // після «перемога» — no-op), ядро без змін понад П8.2
   // п27.4 (ADR-0223; ADR-0220 п. 13): після Брами «Грати далі» веде в другу мету — загроза, довіра й дотація
   // знову живуть; екран перемоги покажеться знову після «Серця Розриву», далі — як П8.3a.
+  // п30.7 (ADR-0252; ADR-0246 EARS 7): після «Серця» «Грати далі» веде в третю мету «По той бік».
   el('btn-continue').onclick = () => {
     if (party === null) return; // екран перемоги живе лише в активній грі
     const second = canEnterSecondGoal(party.campaign);
+    const third = !second && canEnterThirdGoal(party.campaign);
     const score = victoryScore(party).total; // до входу в другу мету — зафіксований рахунок (аудит PR #592)
     if (second) enterSecondGoal(party);
-    victoryDismissed = !second;
+    else if (third) enterThirdGoal(party);
+    victoryDismissed = !second && !third;
     journal('Перемогу зафіксовано (рахунок ' + score + '). Партію продовжено.', 'win');
     renderAll();
   };

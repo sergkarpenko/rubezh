@@ -163,7 +163,7 @@ export function reachable(map: GameMap, from: Vec2, targets: Vec2[]): boolean {
   return targets.every((t) => seen.has(t.x + ',' + t.y));
 }
 
-const MAP_SEED_ATTEMPTS = 50;
+export const MAP_SEED_ATTEMPTS = 50;
 
 // п20.2 (ADR-0165 п. 3, 11; ADR-0166): низькі перешкоди мапи місії — другий прохід RNG
 // після стін (окремий генератор від сіду мапи, стіни не зсуваються): клітинка поруч зі
@@ -174,7 +174,7 @@ export const LOW_FAR = 0.04;
 const LOW_SALT = 0x5eed_10a7;
 const LOW_ATTEMPTS = 8;
 
-function lowObstacles(map: GameMap, seed: number, keep: ReadonlySet<string>): Set<string> {
+export function lowObstacles(map: GameMap, seed: number, keep: ReadonlySet<string>): Set<string> {
   const rng = mulberry32((seed ^ LOW_SALT) >>> 0);
   const low = new Set<string>();
   for (let y = 0; y < map.height; y++) {
@@ -192,7 +192,7 @@ function lowObstacles(map: GameMap, seed: number, keep: ReadonlySet<string>): Se
 }
 
 // Клітинки без низьких перешкод: 3 × 3 навколо кожного центру і клітинки зони ворогів.
-function keepClear(centers: readonly Vec2[], zone: readonly Vec2[]): Set<string> {
+export function keepClear(centers: readonly Vec2[], zone: readonly Vec2[]): Set<string> {
   const keep = new Set<string>();
   for (const c of centers) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) keep.add(c.x + dx + ',' + (c.y + dy));
   for (const c of zone) keep.add(c.x + ',' + c.y);
@@ -429,7 +429,8 @@ export function makeSoldier(id: string, name: string): Unit {
 // п18.4 (ADR-0156): бій кампанії без зонда — штурм бази або фінал «Брама Розриву»;
 // без поля — звичайна місія з зонда.
 // п27.4 (ADR-0223): 'печать' — місія закриття Розриву в районі, 'серце' — фінал другої мети.
-export type MissionOp = 'штурм' | 'брама' | 'печать' | 'серце';
+// п30.7 (ADR-0252): 'вилазка' — бій третьої мети «по той бік» (beyond.ts).
+export type MissionOp = 'штурм' | 'брама' | 'печать' | 'серце' | 'вилазка';
 
 export interface MissionBriefing {
   probeId: string; // п18.4: у штурмі й брамі — 'база' / 'брама' (зонда немає)

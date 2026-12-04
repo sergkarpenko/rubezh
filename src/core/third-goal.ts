@@ -1,0 +1,96 @@
+// src/core/third-goal.ts
+// п30.7 (ADR-0252; ADR-0246 п. 17, EARS 7–8, 10): третя мета «По той бік» після перемоги над «Серцем Розриву».
+// «Грати далі» (застосунок) кличе enterThirdGoal: хвіст подій до перемоги над «Серцем» дораховується (рішення власника
+// «Дораховувати», як settleFirstGoal на вході в другу мету), статус знову «триває», місто живе далі — загроза, довіра,
+// дотація й інциденти з цієї миті (курсори — на кінець журналу, ADR-0223); рахунки першої й другої перемог лишаються.
+// Мета — SORTIES вилазок по черзі на мапі «того боку» (createSortieMission, beyond.ts): без евакуації, ліміт ходів
+// SORTIE_TURN_LIMIT — за кожен хід загону понад нього загроза +1 по завершенні бою (і виграного); програна вилазка —
+// повтор через добу і +10 загрози, як печать (рішення власника «Як в ADR»). Фінал після вилазок — п30.8.
+// ADR-0002: чисте ядро; ADR-0003: RNG не викликається.
+
+import type { CampaignState, ThirdGoalState } from './campaign';
+import { geoDay } from './geo';
+import { SEAL_RETRY_MINUTES, settleTail } from './second-goal';
+import type { Party } from './save';
+
+export const SORTIES = 3;
+export const SORTIE_ENEMIES: readonly number[] = [5, 6, 7]; // ворогів k-ї вилазки (+ надбавка за п'ятого бійця)
+export const SORTIE_TURN_LIMIT = 12;
+export const SORTIE_RETRY_MINUTES = SEAL_RETRY_MINUTES; // повтор програної вилазки через добу
+
+/** Після «Серця» можна перейти в третю мету: друга перемога є, третьої мети ще не було. */
+export function canEnterThirdGoal(c: CampaignState): boolean {
+  return c.status === 'перемога' && c.second?.score != null && c.third === undefined;
+}
+
+/** Перехід у третю мету («Грати далі» після «Серця»). Повторний виклик чи інший стан — throw. */
+export function enterThirdGoal(party: Party): void {
+  const c = party.campaign;
+  if (!canEnterThirdGoal(c)) throw new Error('Третя мета — лише після перемоги над «Серцем Розриву»');
+  const log = party.geo.log;
+  settleTail(party, 'campaign_victory2');
+  c.status = 'триває';
+  c.third = { sorties: 0 };
+  // інциденти — з поточної доби, без старих вікон (як enterSecondGoal)
+  c.incidents.list = [];
+  c.incidents.day = geoDay(party.geo);
+  log.push({ type: 'third_goal', threat: c.threat, minute: party.geo.minute });
+  c.threatCursor = log.length;
+  c.trustCursor = log.length;
+}
+
+/** Усі вилазки виграно. */
+export function sortiesDone(c: Pick<CampaignState, 'third'>): boolean {
+  return (c.third?.sorties ?? 0) >= SORTIES;
+}
+
+/** Наступна вилазка доступна: третя мета триває, не всі вилазки виграно, минула пауза після поразки. */
+export function sortieOpen(party: Pick<Party, 'campaign' | 'geo'>): boolean {
+  const c = party.campaign;
+  const t = c.third;
+  if (c.status !== 'триває' || !t || t.sorties >= SORTIES) return false;
+  return party.geo.minute >= (t.sortieReadyAt ?? 0);
+}
+
+/** Ходів понад ліміт вилазки (turns — номер ходу загону в мить кінця бою, GameState.turn). */
+export function sortieOver(turns: number): number {
+  return Math.max(0, turns - SORTIE_TURN_LIMIT);
+}
+
+/** Наслідки вилазки: перемога — 'sortie_won' (лічильник +1); поразка — 'sortie_lost' (+10 загрози) і повтор через добу.
+ *  Обидві події несуть ходи понад ліміт (загроза +1 за кожен — threatDelta). Евакуації «по той бік» немає: про всяк
+ *  випадок 'евакуйовано' — як поразка. */
+export function completeSortie(party: Party, outcome: 'перемога' | 'поразка' | 'евакуйовано', turns: number): void {
+  if (!sortieOpen(party)) throw new Error('Вилазка «по той бік» зараз недоступна');
+  const t = party.campaign.third as ThirdGoalState;
+  const minute = party.geo.minute;
+  const n = t.sorties + 1;
+  const over = sortieOver(turns);
+  if (outcome !== 'перемога') {
+    t.sortieReadyAt = minute + SORTIE_RETRY_MINUTES;
+    party.geo.log.push({ type: 'sortie_lost', n, over, minute });
+    return;
+  }
+  t.sorties = n;
+  delete t.sortieReadyAt;
+  party.geo.log.push({ type: 'sortie_won', n, over, minute });
+}
+
+// Сейв v8 (п30.7): копія полів явно — зайві ключі не переживають save → load → save (як copySecond).
+export function copyThird(t: ThirdGoalState): ThirdGoalState {
+  return { sorties: t.sorties, ...(t.sortieReadyAt !== undefined ? { sortieReadyAt: t.sortieReadyAt } : {}) };
+}
+
+// Сейв v8 (п30.7): третя мета — лише після перемоги над «Серцем» (second.score), вилазок 0..SORTIES (ціле), повтор —
+// ціла хвилина ≥ 0 і лише поки не всі вилазки виграно; статусу «перемога» третя мета до фіналу (п30.8) не має.
+export function validThird(v: unknown, c: { status: unknown; second?: unknown }): boolean {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
+  const s = c.second as { score?: unknown } | undefined;
+  if (s === undefined || s === null || s.score === null || s.score === undefined || c.status === 'перемога') return false;
+  const t = v as Record<string, unknown>;
+  const n = t.sorties;
+  if (!Number.isInteger(n) || (n as number) < 0 || (n as number) > SORTIES) return false;
+  const at = t.sortieReadyAt;
+  if (at === undefined) return true;
+  return Number.isInteger(at) && (at as number) >= 0 && (n as number) < SORTIES;
+}
