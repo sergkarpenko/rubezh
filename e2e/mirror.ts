@@ -14,6 +14,7 @@
 // перехоплення) на них не впливає, поки сценарій цих дій не робить, і
 // сценарієм не звіряється.
 
+import { deployDoctrine } from '../src/core/doctrine';
 import { baseTick, healPct, sensorRadar } from '../src/core/base';
 import {
   calculateHitChance,
@@ -224,10 +225,13 @@ export class CoreMirror {
   launch(probeId: string): Mission {
     const squad = missionSquad(this.party.roster, squadSize(this.party.research)); // п22.4: як start у src/ui/battle.ts
     const roles = deployRoles(this.party.roster, squad); // п16.4: як launch у src/ui/battle.ts
+    const items = deployConsumables(this.party.workshop, squad);
+    const doctrine = deployDoctrine(this.party.campaign, squad, roles, items); // п30.3 (ADR-0248): як start у src/ui/battle.ts
     this.mission = createMission(this.party.geo, probeId, {
       squad,
-      items: deployConsumables(this.party.workshop, squad),
+      items,
       ...(roles !== null ? { roles } : {}),
+      ...(doctrine ? { doctrine } : {}),
       threat: this.party.campaign.threat, // п18.3: як launch у src/ui/battle.ts
       preset: this.party.campaign.preset, // п26.6 (ADR-0218): як launch у src/ui/battle.ts
     });
