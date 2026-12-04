@@ -14,7 +14,7 @@ import { awaitingBranch, rankOf, SERGEANT_RANK } from '../core/career';
 import { campaignTick } from '../core/campaign';
 import { completeGate } from '../core/assault';
 import { enterSecondGoal } from '../core/second-goal';
-import { COVER_SHIELD_COLOR, LAIR_COLOR, initPixelSprites, initUnitAtlas } from '../render';
+import { COVER_SHIELD_COLOR, LAIR_COLOR, initBeyondTiles, initMetroMap, initMetroTiles, initPixelSprites, initUnitAtlas } from '../render';
 import { SKY_NAMES, missionSky } from './ambient';
 import { ALIEN_RING, RING_DY, RING_RX, fighterLook, makeDeathAnim, makeMoveAnim, makeTracerAnim } from '../core/render-core';
 import {
@@ -1810,5 +1810,77 @@ describe('п29.3: привид у вводі й брифінгу', () => {
     expect(briefingLines(m)).toEqual([]);
     st.units.push(makeEnemy('shadow', 'a2', 0, { x: 3, y: 4 }));
     expect(briefingLines(m)).toEqual(['◌ Можливий привид — невидимий, доки не вистрілить або боєць не стане впритул']);
+  });
+});
+
+// Т.310 (295 (г), 296 (д)): п30.9 (ADR-0254) — вирази вигляду терену на сторінці бою: вилазка й фінал третьої мети
+// малюються тайлами й підлогою «того боку» ('beyond'), звичайна місія — ні (район або чинний вигляд).
+describe('Т.310: вигляд «того боку» в бою вилазки й фіналу (п30.9)', () => {
+  const tiles = { width: 240, height: 48, toString: () => 'BTILES' } as unknown as CanvasImageSource;
+  const floor = { width: 1024, height: 1024, toString: () => 'BFLOOR' } as unknown as CanvasImageSource;
+  const beyondOps = (render: () => void): string[] => {
+    const ops: string[] = [];
+    const ctx = new Proxy(
+      {},
+      {
+        get:
+          (_t, p) =>
+          (...args: unknown[]) => {
+            ops.push(String(p) + '(' + args.map(String).join(',') + ')');
+            return undefined;
+          },
+        set: () => true,
+      }
+    ) as unknown as CanvasRenderingContext2D;
+    const proto = HTMLCanvasElement.prototype as unknown as { getContext: () => CanvasRenderingContext2D };
+    const prev = proto.getContext;
+    proto.getContext = () => ctx;
+    try {
+      render();
+    } finally {
+      proto.getContext = prev;
+    }
+    return ops.filter((o) => o.startsWith('drawImage(BTILES,') || o.startsWith('drawImage(BFLOOR,'));
+  };
+  // партія після перемоги над «Серцем» — «Грати далі» (enterThirdGoal), як у застосунку
+  const afterHeart = (f: Fixture): void => {
+    const score = { probesShotDown: 0, missionsWon: 0, veteransAlive: 6, moneyLeft: 300, total: 375 };
+    f.party.campaign.status = 'перемога';
+    f.party.campaign.score = score;
+    f.party.campaign.second = { sealed: ['west', 'north', 'east', 'south'], heartReadyAt: 0, victoryDay: 1, score };
+    enterThirdGoal(f.party);
+  };
+
+  it('вилазка й фінал — підлога й тайли «того боку»; звичайна місія — без них; без ассетів — чинний вигляд', () => {
+    // підлога й тайли малюються лише з чинним метро-ассетом (як у застосунку після завантаження)
+    initMetroMap((_url, onLoad) => onLoad({ width: 1024, height: 1024 } as unknown as CanvasImageSource));
+    initMetroTiles((_url, onLoad) => onLoad({ width: 192, height: 48 } as unknown as CanvasImageSource));
+    initBeyondTiles((url, onLoad) => onLoad(url.includes('floor') ? floor : tiles));
+    try {
+      const f = makeFixture();
+      f.battle.launch(firstTarget(f));
+      expect(beyondOps(() => f.battle.renderBattle())).toEqual([]); // місія зонда — район, не «той бік»
+      f.battle.close();
+      afterHeart(f);
+      f.battle.launchSortie();
+      expect(f.ui.mission!.briefing.op).toBe('вилазка');
+      const sortie = beyondOps(() => f.battle.renderBattle());
+      expect(sortie.some((o) => o.startsWith('drawImage(BFLOOR,'))).toBe(true);
+      expect(sortie.some((o) => o.startsWith('drawImage(BTILES,'))).toBe(true);
+      f.battle.finish('перемога');
+      f.battle.close();
+      f.party.campaign.third!.sorties = 3;
+      f.battle.launchFinale();
+      expect(f.ui.mission!.briefing.op).toBe('джерело');
+      const finale = beyondOps(() => f.battle.renderBattle());
+      expect(finale.some((o) => o.startsWith('drawImage(BFLOOR,'))).toBe(true);
+      expect(finale.some((o) => o.startsWith('drawImage(BTILES,'))).toBe(true);
+      initBeyondTiles(() => undefined); // ассети не завантажено — фінал як до п30.9
+      expect(beyondOps(() => f.battle.renderBattle())).toEqual([]);
+    } finally {
+      initBeyondTiles(() => undefined);
+      initMetroMap(() => undefined);
+      initMetroTiles(() => undefined);
+    }
   });
 });

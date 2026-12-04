@@ -1755,6 +1755,47 @@ describeScenario('п18.3: загроза 100 — поразка; перемог�
     expect($('campaign-score').textContent).toBe('1\u00a0125');
   });
 
+  // Т.310 (294 (г), 296 (д)): п30.8 (ADR-0253; рішення власника «Кінець кампанії») — після перемоги над Аватаром
+  // «Грати далі» лише ховає екран: четвертої мети немає, загроза не росте, рахунок третьої перемоги лишається
+  step('п30.8: перемога над Аватаром — третій рядок рахунку; «Грати далі» — кінець кампанії, екран зникає', () => {
+    btn('btn-play-again').click();
+    saveWithCampaign((c) => {
+      c.status = 'перемога';
+      c.victoryDay = 1;
+      c.score = { probesShotDown: 0, missionsWon: 0, veteransAlive: 6, moneyLeft: 300, total: 375 };
+      c.second = {
+        sealed: ['west', 'north', 'east', 'south'],
+        heartReadyAt: 0,
+        victoryDay: 1,
+        score: { probesShotDown: 0, missionsWon: 5, veteransAlive: 6, moneyLeft: 300, total: 1125 },
+      };
+      c.third = {
+        sorties: 3,
+        victoryDay: 2,
+        score: { probesShotDown: 0, missionsWon: 8, veteransAlive: 6, moneyLeft: 400, total: 1600 },
+      };
+    });
+    expect($('campaign-victory').classList.contains('hidden')).toBe(false);
+    expect($('campaign-victory-text').textContent).toBe('Аватара Голосу знищено на 2-й добі — Розрив замовк, кампанію завершено.');
+    expect($('campaign-score').textContent).toBe('1\u00a0600');
+    expect($('campaign-first-score').textContent).toBe(
+      'Брама Розриву — 1-а доба, рахунок 375 · Серце Розриву — 1-а доба, рахунок 1\u00a0125'
+    );
+    expect($('campaign-score-lines').textContent).toBe('зонди 0 × 100 · місії 8 × 150 · живі 6 × 50 · кредити 0,25 × 400');
+    expect($('campaign-goal').textContent).toContain('Аватара Голосу знищено — кампанію завершено.');
+    btn('btn-continue').click();
+    expect($('campaign-victory').classList.contains('hidden')).toBe(true);
+    expect($('log').textContent).toContain('Перемогу зафіксовано (рахунок 1600). Партію продовжено.');
+    expect($('campaign-goal').textContent).toContain('Аватара Голосу знищено — кампанію завершено.');
+    for (const id of ['btn-sortie', 'btn-finale', 'btn-heart', 'btn-gate']) expect(document.getElementById(id)).toBeNull();
+    const threat = $('threat-num').textContent;
+    passDay();
+    expect($('clock').textContent).toBe('Д2 00:00');
+    expect($('threat-num').textContent).toBe(threat); // кінець кампанії: загроза не росте (campaignTick після «перемога» — no-op)
+    expect($('campaign-victory').classList.contains('hidden')).toBe(true); // екран не повертається
+    expect($('campaign-score').textContent).toBe('1\u00a0600');
+  });
+
   step('«Грати знов»: рестарт — нова кампанія «триває», екран приховано', () => {
     btn('btn-play-again').click();
     expect($('clock').textContent).toBe('Д1 00:00');
@@ -1907,26 +1948,13 @@ describePage('П11.6: критичний флоу «дослідити → ви�
     btn('bv-place-' + place).click();
   };
 
-  // п30.7 (ADR-0252): після «Серця» «Грати далі» веде в третю мету — загроза знову росте; довгий флоу науки
-  // тримає її нижче порогів сейвом із загрозою 0 і грошима на зарплату (вікно лабораторії — знову відкрите); «До події» стає на подіях
-  // міста (інциденти), тож кліків — до 200
-  const calm = (force = false): void => {
-    if (!force && Number($('threat-num').textContent) <= 40 && Number($('money').textContent) >= 40) return;
-    btn('btn-save-1').click();
-    const raw = JSON.parse(localStorage.getItem('rubezh.save.1')!) as { state: { campaign: { threat: number }; econ: { money: number } } };
-    raw.state.campaign.threat = 0;
-    raw.state.econ.money = Math.max(raw.state.econ.money, 300); // зарплата й «Кузня» — без дотації районів, що вийшли
-    localStorage.setItem('rubezh.save.1', JSON.stringify(raw));
-    btn('btn-load-1').click();
-    if (document.getElementById('bv-place-0') === null) btn('geo-view-base').click();
-    openRoom(0);
-  };
-
   it('дослідити → виробити → екіпірувати → граната і лікування в бою', () => {
     // чиста партія: сід 42, «норма» (баланс 300, ростер 6)
     startParty();
     // п18.3: 36 діб без місій — загроза 100 і поразка; флоу науки — у партії після перемоги
-    // (endless, ADR-0033: загроза не росте), як після «Грати далі»; п27.4 — після «Серця» (друга мета пройдена)
+    // (endless, ADR-0033: загроза не росте), як після «Грати далі»; п27.4 — після «Серця» (друга мета пройдена);
+    // Т.310 (293 (в)): після п30.7 «Грати далі» після «Серця» веде в живу третю мету — фікстура тепер після третьої
+    // перемоги (п30.8, ADR-0253: кінець кампанії, «Грати далі» лише ховає екран), без сейвів «загроза 0» посеред флоу
     saveWithCampaign((c) => {
       c.status = 'перемога';
       c.score = { probesShotDown: 0, missionsWon: 0, veteransAlive: 6, moneyLeft: 300, total: 375 };
@@ -1936,10 +1964,11 @@ describePage('П11.6: критичний флоу «дослідити → ви�
         victoryDay: 1,
         score: { probesShotDown: 0, missionsWon: 0, veteransAlive: 6, moneyLeft: 300, total: 375 },
       };
-      c.assaults = 3;
+      c.third = { sorties: 3, victoryDay: 1, score: { probesShotDown: 0, missionsWon: 0, veteransAlive: 6, moneyLeft: 300, total: 375 } };
     });
     btn('btn-continue').click();
-    // п30.7: штурми бази вже відбиті (assaults 3) — поріг штурму час флоу не зупиняє
+    expect($('campaign-victory').classList.contains('hidden')).toBe(true);
+    // кінець кампанії: campaignTick — no-op (штурмів бази й інцидентів немає), час флоу ніщо не зупиняє
 
     // 1. ДОСЛІДИТИ: «База» на панелі мапи, картка «Лабораторії» (п25.4); 2 вчених, старт «аптечки» (індекс 2)
     btn('geo-view-base').click();
@@ -1951,7 +1980,6 @@ describePage('П11.6: критичний флоу «дослідити → ви�
     expect($('money').textContent).toBe('20');
     let done = researchDone('medkit');
     for (let i = 0; i < 200 && !done; i++) {
-      calm();
       btn('btn-day').click();
       done = researchDone('medkit');
     }
@@ -1962,14 +1990,12 @@ describePage('П11.6: критичний флоу «дослідити → ви�
     btn('btn-start-4').click();
     done = researchDone('grenade');
     for (let i = 0; i < 200 && !done; i++) {
-      calm();
       btn('btn-day').click();
       done = researchDone('grenade');
     }
     expect(done).toBe(true);
 
     // 2. ВИРОБИТИ: картка «Кузні»; замовлення обох предметів; одна доба (48 тіків) покриває 12+16
-    calm(true); // п30.7: кредити на замовлення
     openRoom(1);
     btn('rc-itm-medkit').click();
     btn('btn-order-medkit').click();
