@@ -241,14 +241,20 @@ function winsCount(party: StoryParty): number {
 }
 
 // Райони картки, чиї варіанти будує стан партії в мить тригера: undefined — картка не така; null — ще не час (чекає).
-function dynamicRegions(party: StoryParty, card: StoryCard): RegionId[] | null | undefined {
+function dynamicRegions(party: StoryParty, card: StoryCard, story: StoryState): RegionId[] | null | undefined {
   if (card.districtAlly) return allyDistrictPair(party);
   const day = geoDay(party.geo);
   if (card.patron) {
     const live = REGION_IDS.filter((id) => !party.campaign.regions[id].out);
     return day >= PATRON_DAY && live.length > 0 ? live : null;
   }
-  if (card.deal) return day >= DEAL_DAYS[Number(card.id.slice('deal-'.length)) - 1] ? dealPair(party) : null;
+  if (card.deal) {
+    // аудит PR #624: наступна угода — лише коли попередню вже розв'язано (не з тією самою парою тим самим тіком)
+    const n = Number(card.id.slice('deal-'.length));
+    const prev = 'deal-' + (n - 1);
+    if (n > 1 && (!story.seen.includes(prev) || story.queue.some((e) => e.card === prev))) return null;
+    return day >= DEAL_DAYS[n - 1] ? dealPair(party) : null;
+  }
   return undefined;
 }
 
@@ -283,7 +289,12 @@ export function storyTick(party: StoryParty, story: StoryState, silent = false):
     // п30.2 (аудит PR #623): міграція сейва v7 розвилку не «з'їдає» — вона приходить у черзі на наступному тіку;
     // п30.3 — так само доктрина, покровитель і угоди
     if (silent && isLastingChoice(card)) continue;
-    const dyn = dynamicRegions(party, card);
+    // аудит PR #624: доктрину чи покровителя вже обрано (сейв без показаної картки) — картка не приходить удруге
+    if ((card.id === 'doctrine' && party.campaign.doctrine !== undefined) || (card.patron && patronOf(party.campaign.regions) !== null)) {
+      story.seen.push(card.id);
+      continue;
+    }
+    const dyn = dynamicRegions(party, card, story);
     const pair = dyn ?? null;
     const hit = dyn !== undefined ? pair !== null : fromLog.has(card.id) || stateTrigger(party, card.id, silent);
     if (hit === false) continue;
@@ -421,8 +432,8 @@ function botLasting(party: Pick<Party, 'campaign' | 'roster'>, options: readonly
     const lossRegion = { ...r[deal.loss] };
     const tmp = { ...r, [deal.loss]: lossRegion };
     regionsLoss(tmp, deal.loss);
-    const accept =
-      r[deal.gain].trust < TRUST_BONUS_MIN && r[deal.gain].trust + STORY_TRUST >= TRUST_BONUS_MIN && bonusActive(tmp, deal.loss);
+    // аудит PR #624: район-союзник бонус уже має — угода йому нічого не дає
+    const accept = !bonusActive(r, deal.gain) && r[deal.gain].trust + STORY_TRUST >= TRUST_BONUS_MIN && bonusActive(tmp, deal.loss);
     return accept ? 0 : 1;
   }
   return null;
@@ -446,7 +457,8 @@ export function botStoryOption(
   const lasting =
     rule === 'rule' && party.campaign && party.roster ? botLasting({ campaign: party.campaign, roster: party.roster }, options) : null;
   if (lasting !== null) pick = lasting;
-  else if (rule === 'second') pick = 1;
+  else if (rule === 'second')
+    pick = Math.min(1, options.length - 1); // аудит PR #624: покровитель з одним варіантом
   else if (rule === 'rule' && !safe(0) && safe(1)) pick = 1;
   if (ok(pick)) return pick;
   return options.findIndex((_, i) => ok(i)); // усі варіанти одночасно недоступні не бувають: хоч один без витрати

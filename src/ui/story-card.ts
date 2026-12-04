@@ -11,7 +11,8 @@
 import { newCareer } from '../core/career';
 import type { Party } from '../core/save';
 import { SOLDIER_NAMES } from '../core/squad';
-import { canChoose, currentStory, storyCard, storyChoices, type StoryEffect } from '../core/story';
+import { STORY_TRUST, canChoose, currentStory, storyCard, storyChoices, type StoryEffect } from '../core/story';
+import { PATRON_LOSS_PCT, patronOf, type RegionId } from '../core/regions';
 import { portraitHtml } from './portrait';
 import {
   ALLY_DISTRICT_GEN,
@@ -66,6 +67,13 @@ function whyNot(party: Pick<Party, 'econ'>, fx: StoryEffect): string | undefined
   return canChoose(party, fx) ? undefined : 'Бракує кредитів: потрібно ' + -(fx.money ?? 0) + ' кр.';
 }
 
+// аудит PR #624: фактична втрата довіри району id від вибору (ядро — patronDelta у regions.ts): ×1,5 вгору, коли
+// покровитель — інший район.
+export function storyLoss(party: Partial<Pick<Party, 'campaign'>>, id: RegionId, base: number = STORY_TRUST): number {
+  const p = party.campaign ? patronOf(party.campaign.regions) : null;
+  return p !== null && p !== id ? Math.ceil((base * PATRON_LOSS_PCT) / 100) : base;
+}
+
 /** Вигляд голови черги: null — черга порожня. */
 export function storyView(party: Pick<Party, 'roster' | 'econ' | 'story'> & Partial<Pick<Party, 'campaign'>>): StoryView | null {
   const entry = currentStory(party.story);
@@ -102,9 +110,13 @@ export function storyView(party: Pick<Party, 'roster' | 'econ' | 'story'> & Part
           if (rg && card.patron)
             label = PATRON_LABELS[rg[i]]; // п30.3
           else if (rg && card.deal)
-            label = dealLabels(rg[0], rg[1])[i]; // п30.3
+            label = dealLabels(rg[0], rg[1], storyLoss(party, rg[1]))[i]; // п30.3
           else if (rg) label = ALLY_DISTRICT_LABELS[rg[i]];
           else label = t.labels![i];
+          // аудит PR #624: втрата довіри району картки з покровителем в іншому районі — ×1,5 (як у ядрі)
+          if (card.region !== undefined && fx.trust !== undefined && fx.trust < 0) {
+            label = label.replace('−' + -fx.trust + ' довіри', '−' + storyLoss(party, card.region, -fx.trust) + ' довіри');
+          }
           return { option: i, label, disabled: why !== undefined, ...(why ? { why } : {}) };
         });
   return { ...view, text, buttons };

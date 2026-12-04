@@ -356,6 +356,40 @@ describe('п30.3: угоди голів районів', () => {
   });
 });
 
+describe('п30.3: аудит PR #624', () => {
+  it('дві угоди не стають у чергу одним тіком: друга — після розв’язаної першої, з новою парою', () => {
+    const p = createParty(7);
+    p.campaign.regions.south.trust = 60;
+    p.geo.minute = 30 * 1440;
+    storyTick(p, p.story);
+    expect(p.story.queue.filter((e) => e.card.startsWith('deal')).map((e) => e.card)).toEqual(['deal-1']);
+    p.story.queue = p.story.queue.filter((e) => e.card === 'deal-1');
+    const at = p.geo.log.length;
+    chooseStory(p, p.story, 0);
+    regionsTick(p.campaign.regions, p.geo.log, at, p.geo.minute);
+    storyTick(p, p.story);
+    expect(p.story.queue[0]).toEqual({ card: 'deal-2', choice: true, regions: ['south', 'north'] });
+  });
+
+  it('доктрину чи покровителя вже обрано — картка не приходить удруге (лише позначка показаної)', () => {
+    const p = withWins(DOCTRINE_WINS);
+    p.campaign.doctrine = 'watch';
+    p.campaign.regions.east.patron = true;
+    p.geo.minute = PATRON_DAY * 1440;
+    storyTick(p, p.story);
+    expect(p.story.seen).toEqual(expect.arrayContaining(['doctrine', 'patron']));
+    expect(p.story.queue.some((e) => e.card === 'doctrine' || e.card === 'patron')).toBe(false);
+  });
+
+  it('правило «second» на картці з одним варіантом — єдиний варіант; угода для району-союзника — відмова', () => {
+    const p = createParty(7);
+    expect(botStoryOption(p, [{ patron: 'west' }], 'second')).toBe(0);
+    p.campaign.regions.south.trust = 70;
+    p.campaign.regions.south.ally = true;
+    expect(botStoryOption(p, [{ deal: { gain: 'south', loss: 'west' } }, {}])).toBe(1);
+  });
+});
+
 describe('п30.3: сейв (EARS 10)', () => {
   it('доктрина й покровитель — save → load → save байт у байт; без них — полів немає', () => {
     const p = createParty(7);
@@ -420,7 +454,8 @@ describe('п30.3: сейв (EARS 10)', () => {
     expect(s.seen).not.toContain('patron');
     expect(s.seen).not.toContain('deal-1');
     storyTick(p, s);
-    expect(s.queue.map((e) => e.card)).toEqual(expect.arrayContaining(['doctrine', 'patron', 'deal-1', 'deal-2']));
+    expect(s.queue.map((e) => e.card)).toEqual(expect.arrayContaining(['doctrine', 'patron', 'deal-1']));
+    expect(s.seen).not.toContain('deal-2'); // аудит PR #624: друга угода — після розв'язаної першої
   });
 
   it('тік кампанії з покровителем: пропущений інцидент в іншому районі — −23', () => {

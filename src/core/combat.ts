@@ -1010,7 +1010,8 @@ function fireReaction(state: GameState, shooter: Unit, target: Unit): void {
   const cover = shotCover(state, shooter, target);
   // п22.2: «Вартовий» стріляє з дозору без штрафу точності; решта — як досі
   // п30.3 (ADR-0248): «Дозор» другого щабля — штраф дозору загону м'якший
-  const squadPenalty = shooter.side === 'player' ? (state.doctrine?.overwatch ?? OVERWATCH_ACC_PENALTY) : OVERWATCH_ACC_PENALTY;
+  const squadPenalty =
+    shooter.side === 'player' && !shooter.turret ? (state.doctrine?.overwatch ?? OVERWATCH_ACC_PENALTY) : OVERWATCH_ACC_PENALTY;
   const penalty = state.roles?.[shooter.id]?.spec === 'sentinel' ? 1 : squadPenalty;
   const base = (shooter.firingAccuracy + shotBonus(state, shooter)) * profile.accuracyMod * penalty; // п26.4: балкон
   const covered = cover === undefined ? base : base * COVER_MULT[cover];

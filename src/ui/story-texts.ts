@@ -203,12 +203,9 @@ export const PATRON_LABELS: Record<RegionId, string> = {
 };
 export const PATRON_LOSS_LABEL = '×' + String(PATRON_LOSS_PCT / 100).replace('.', ',');
 
-/** п30.3: підписи угоди — прийняти (вигода {a}, втрата {b}) чи відмовити. */
-export function dealLabels(a: RegionId, b: RegionId): string[] {
-  return [
-    'Угода: +' + STORY_TRUST + ' довіри ' + ALLY_DISTRICT_GEN[a] + ', −' + STORY_TRUST + ' довіри ' + ALLY_DISTRICT_GEN[b],
-    'Відмовити',
-  ];
+/** п30.3: підписи угоди — прийняти (вигода {a}, втрата {b}; loss — з ×1,5 покровительства, аудит PR #624) чи відмовити. */
+export function dealLabels(a: RegionId, b: RegionId, loss: number = STORY_TRUST): string[] {
+  return ['Угода: +' + STORY_TRUST + ' довіри ' + ALLY_DISTRICT_GEN[a] + ', −' + loss + ' довіри ' + ALLY_DISTRICT_GEN[b], 'Відмовити'];
 }
 
 /** п30.2: район у тексті розвилки голів (родовий — «до Порту») і підпис варіанта союзу з бонусом району. */

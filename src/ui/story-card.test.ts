@@ -291,6 +291,18 @@ describe('п30.3 (ADR-0248): доктрина, покровитель, угод�
     });
     expect(v.text).toContain(PATRON_LOSS_LABEL);
   });
+  it('аудит PR #624: з покровителем в іншому районі підписи називають втрату ×1,5 (−15), як ядро', () => {
+    const p = withHead(createParty(7), 'deal-1', { choice: true, regions: ['south', 'west'] });
+    p.campaign.regions.north.patron = true;
+    expect(storyView(p)!.buttons[0].label).toBe('Угода: +10 довіри Нетрів, −15 довіри Порту');
+    p.campaign.regions.north.patron = undefined;
+    p.campaign.regions.west.patron = true; // втрата самого покровителя — як була
+    expect(storyView(p)!.buttons[0].label).toBe('Угода: +10 довіри Нетрів, −10 довіри Порту');
+    const q = withHead(createParty(7), 'incident-east', { choice: true });
+    q.campaign.regions.west.patron = true;
+    expect(storyView(q)!.buttons[1].label).toBe('Взяти внесок Промзони: +100 кр, −15 довіри');
+    expect(storyView(q)!.buttons[0].label).toBe(STORY_TEXTS['incident-east'].labels![0]);
+  });
   it('угода: мовець — голова району вигоди, підписи — «Угода» і «Відмовити»; текст до межі на всіх парах', () => {
     const v = storyView(withHead(createParty(7), 'deal-1', { choice: true, regions: ['south', 'west'] }))!;
     expect(v.name).toBe(STORY_SPEAKERS.south.name);
