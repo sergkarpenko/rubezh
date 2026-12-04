@@ -193,6 +193,10 @@ describe('п23.6: geoEventText — інциденти районів', () => {
     });
     expect(geoEventText(b, none, log)).toBeNull();
     expect(geoEventText(a, none)?.text).toBe('⚠ Інцидент у районі «Порт»: порятунок цивільних — 12 год');
+    // аудит PR #626 (5): остаточний текст пропуску через парний
+    expect(
+      geoEventText(evGeo({ type: 'incident_missed', incidentId: 'incident2', region: 'south', paired: true, minute: 0 }), none)?.text
+    ).toBe('Інцидент у «Нетрі» пропущено — загін пішов на парний ✗');
   });
 
   it('премія за інцидент — рядок економіки (кандидат 227 а)', () => {

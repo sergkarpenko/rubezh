@@ -1785,6 +1785,15 @@
         font-size: 12px;
         line-height: 16px;
       }
+      /* п30.5 (ADR-0250; аудит PR #626 (3)): сім вкладок — на 320 px у два ряди, як шість на main */
+      @media (max-width: 360px) {
+        .help-tabs {
+          gap: 4px;
+        }
+        .help-tabs button {
+          padding: 1px 6px;
+        }
+      }
       .help-tabs button[aria-selected='true'] {
         border-color: rgb(var(--accent));
         color: rgb(var(--accent));

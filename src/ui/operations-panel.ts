@@ -212,11 +212,11 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
       startButton(incidentBtnId(inc) + '-' + REWARD_KEY[reward], text, why, deps.inBattle(), () => deps.launchIncident(inc.id, reward));
     // аудит PR #625: районові, що вийшов, довіра не росте — кнопки «довіра» немає; «без премії» — у підказці кнопки
     const trophy = extra('трофеї', '▶ Трофеї ×' + REWARD_TROPHY_MULT);
-    if (why === null) trophy.title = 'Перемога: трофеї ×' + REWARD_TROPHY_MULT + ' за ворогів місії, без премії';
+    if (!trophy.disabled) trophy.title = 'Перемога: трофеї ×' + REWARD_TROPHY_MULT + ' за ворогів місії, без премії';
     if (party.campaign.regions[inc.region].out) main.after(trophy);
     else {
       const trust = extra('довіра', '▶ Довіра +' + TRUST_INCIDENT_REWARD);
-      if (why === null)
+      if (!trust.disabled)
         trust.title = 'Перемога: довіра району +' + TRUST_INCIDENT_REWARD + ' замість +' + TRUST_INCIDENT_WON + ', без премії';
       main.after(trust, trophy);
     }

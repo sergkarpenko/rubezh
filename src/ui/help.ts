@@ -31,6 +31,7 @@ import { FIGHTER_REPAIR_COST, MAX_FIGHTERS } from '../core/intercept';
 import {
   REGION_NAMES,
   TRUST_BONUS_MIN,
+  PATRON_LOSS_PCT,
   TRUST_INCIDENT_LOST,
   TRUST_INCIDENT_REWARD,
   TRUST_INCIDENT_WON,
@@ -178,9 +179,9 @@ function helpHtml(): string {
     '<button type="button" id="btn-help-tab-city" role="tab" aria-selected="false" aria-controls="help-city">Місто</button>' +
     // п27.8 (ADR-0227): п'ята вкладка — сюжетні картки, друга мета, звук і погода Фази 27
     '<button type="button" id="btn-help-tab-story" role="tab" aria-selected="false" aria-controls="help-story">Сюжет</button>' +
-    // п29.6 (ADR-0240; рішення власника «Шоста вкладка»): істоти, місії й боси Фази 29
     // п30.5 (ADR-0250; рішення власника «Сьома вкладка «Рішення»»): розвилки, доктрина, покровитель, угоди, нагорода й пари
     '<button type="button" id="btn-help-tab-decisions" role="tab" aria-selected="false" aria-controls="help-decisions">Рішення</button>' +
+    // п29.6 (ADR-0240; рішення власника «Шоста вкладка»): істоти, місії й боси Фази 29
     '<button type="button" id="btn-help-tab-foes" role="tab" aria-selected="false" aria-controls="help-foes">Вороги й спорядження</button>' +
     '</div></div>' +
     '<div class="help-cols" id="help-basics" role="tabpanel">' +
@@ -733,11 +734,11 @@ function storyHtml(): string {
   );
 }
 
-// п29.6 (ADR-0240 п. 4; рішення власника «Шоста вкладка»): вкладка «Вороги й місії» — істоти Фази 29 за порогами загрози
-// (ADR-0236, ADR-0237), місії «Оборона», «Ескорт», «Гніздо» (ADR-0238, ADR-0239) і боси. Числа — з констант ядра.
 // п30.5 (ADR-0250; ADR-0246 п. 22; рішення власника «Сьома вкладка «Рішення»»): рішення з наслідками першої половини
 // Фази 30 — розвилки із союзниками (ADR-0247), доктрина, покровитель і угоди (ADR-0248), нагорода й пари інцидентів
 // (ADR-0249). Числа — з констант ядра (урок П9.1).
+// аудит PR #626 (1–2): втрата довіри району, коли покровитель — інший район (ядро — patronDelta, regions.ts)
+const patronLoss = (n: number): number => Math.ceil((n * PATRON_LOSS_PCT) / 100);
 function decisionsHtml(): string {
   const sp = STORY_SPEAKERS;
   const doctrine = (tier: Record<(typeof DOCTRINE_IDS)[number], string>): string =>
@@ -793,7 +794,9 @@ function decisionsHtml(): string {
     STORY_TRUST +
     ' собі ціною −' +
     STORY_TRUST +
-    ' району з найвищою; можна відмовити.</li>' +
+    ' (з покровителем в іншому районі — −' +
+    patronLoss(STORY_TRUST) +
+    ') району з найвищою; можна відмовити.</li>' +
     '<li><b>Нагорода інциденту</b> — кнопкою старту: «Премія ' +
     incidentBonus() +
     '» (і довіра +' +
@@ -808,12 +811,16 @@ function decisionsHtml(): string {
     Math.round(1 / PAIR_CHANCE) +
     ' появ) два інциденти разом (пунктир на мапі): старт одного закриває другий як пропущений (−' +
     -TRUST_INCIDENT_LOST +
-    ' довіри).</li>' +
+    ' довіри, з покровителем в іншому районі — −' +
+    patronLoss(-TRUST_INCIDENT_LOST) +
+    ').</li>' +
     '</ul></div>' +
     '</div>'
   );
 }
 
+// п29.6 (ADR-0240 п. 4; рішення власника «Шоста вкладка»): вкладка «Вороги й місії» — істоти Фази 29 за порогами загрози
+// (ADR-0236, ADR-0237), місії «Оборона», «Ескорт», «Гніздо» (ADR-0238, ADR-0239) і боси. Числа — з констант ядра.
 function foesHtml(): string {
   const k = ENEMY_KINDS;
   const q = k.queen;

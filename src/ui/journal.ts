@@ -535,9 +535,9 @@ export function geoEventText(
     case 'incident_lost':
       return { text: 'Інцидент у «' + REGION_NAMES[e.region] + '» провалено ✗', cls: 'lose' };
     case 'incident_missed':
-      // п30.4 (ADR-0249): пропущено, бо загін пішов на парний інцидент (робочий текст до п30.5)
+      // п30.4 (ADR-0249): пропущено, бо загін пішов на парний інцидент; п30.5 (ADR-0250, аудит PR #626 (5)): остаточний текст
       return {
-        text: 'Інцидент у «' + REGION_NAMES[e.region] + '» пропущено' + (e.paired ? ' — загін на парному' : '') + ' ✗',
+        text: 'Інцидент у «' + REGION_NAMES[e.region] + '» пропущено' + (e.paired ? ' — загін пішов на парний' : '') + ' ✗',
         cls: 'lose',
       };
     case 'region_out':

@@ -108,6 +108,9 @@ describe('п28.2: рядки інцидентів (п23.6, з панелі «І�
     ]);
     renderOperations(party, deps({ inBattle: true }));
     expect((document.getElementById('btn-incident-incident1-trust') as HTMLButtonElement).disabled).toBe(true);
+    // аудит PR #626 (4): вимкнена кнопка — без підказки нагороди
+    expect(document.getElementById('btn-incident-incident1-trust')!.title).toBe('');
+    expect(document.getElementById('btn-incident-incident1-trophy')!.title).toBe('');
     party.campaign.regions.south = { trust: 0, out: true }; // аудит PR #625 (2): довіра району, що вийшов, не росте
     renderOperations(party, deps());
     expect(document.getElementById('btn-incident-incident2-trust')).toBeNull();
