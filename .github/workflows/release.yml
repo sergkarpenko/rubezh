@@ -1,0 +1,87 @@
+# Реліз-тег і GitHub Release — без браузера власника (ADR-0256, Т.312).
+# Хмарна сесія агента тег не пушить, а Release через API їй заборонено (урок Т.77),
+# тому реліз створює цей workflow на merge-коміті PR одразу після мержу.
+#
+# Назви — рядки «Release-Tag: vX.Y.Z» і «Release-Tag: phaseN-complete» в описі PR;
+# назва й текст релізу — файл docs/releases/<тег>.md того самого PR. Уся логіка —
+# у scripts/release.sh (його самоперевірка проганяє кроки на заглушці gh).
+# PR без таких рядків workflow не чіпає.
+#
+# Джоби:
+#   release-check — на кожну зміну PR: самоперевірка скрипта, назви, вільні теги,
+#                   файли тексту і звірка vX.Y.Z з version (ADR-0055) — до мержу;
+#   publish       — після мержу PR або вручну (workflow_dispatch: tag + sha коміту
+#                   в main) — запасний шлях, якщо подія мержу не спрацювала.
+# Наявний тег workflow не пересуває; наявний реліз не змінює.
+# Тег, створений токеном workflow, інших workflow не запускає — tag-version (ADR-0055)
+# лишається гейтом для тегів, поставлених в обхід цього шляху.
+name: release
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited, closed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Назва тегу (vX.Y.Z або phaseN-complete)'
+        required: true
+        type: string
+      sha:
+        description: 'Повний sha merge-коміту в main (40 знаків)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# Як iter-tag (ADR-0148): прогони одного PR — по черзі, без скасування;
+# publish після мержу — окрема група, ручний запуск — без групи (run_id).
+concurrency:
+  group: release-${{ github.event.pull_request.number || github.run_id }}-${{ github.event.action == 'closed' && 'publish' || 'check' }}
+  cancel-in-progress: false
+
+# ADR-0113: кожен крок run: — під bash з pipefail (bash --noprofile --norc -eo pipefail);
+# без цього рядка крок іде під bash -e, і код першої команди конвеєра губиться.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  release-check:
+    # зміна опису вже закритого PR чек не запускає
+    if: >-
+      github.event_name == 'pull_request' && github.event.action != 'closed' &&
+      github.event.pull_request.state == 'open'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Самоперевірка скрипта
+        run: sh scripts/release.sh --self-test
+      - name: Майбутні релізи
+        env:
+          # опис PR — недовірений текст: лише через змінну середовища
+          PR_BODY: ${{ github.event.pull_request.body }}
+          GH_TOKEN: ${{ github.token }}
+        run: sh scripts/release.sh --preview
+
+  publish:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.action == 'closed' && github.event.pull_request.merged == true)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # скрипт, package.json і текст релізу — з коміту, на який стає тег
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha || inputs.sha }}
+      - name: Створити релізи
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_SHA: ${{ inputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: sh scripts/release.sh --publish
