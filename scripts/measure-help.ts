@@ -1,7 +1,7 @@
 // scripts/measure-help.ts — гейт висоти «Як грати» до PR (Т.278; уроки Т.260, Т.276, Т.277 — docs/agents/ui.md):
 // висота `#help-screen .help-box` на кожній вкладці проти гейта e2e «вікно − 32 px» (на 768 px — 736; скрипт
-// міряє всі шість вкладок на обох вікнах — суворіше за e2e, де на 1366 × 768 — «Основи», «Бій» і «Сюжет»),
-// верх смуги вкладок (не має стрибати між вкладками, ADR-0206) і число рядків вкладок (264 (в): на 320 px — два).
+// міряє всі вкладки (з п30.5 — сім) на обох вікнах — суворіше за e2e, де на 1366 × 768 — «Основи», «Бій» і «Сюжет»),
+// верх смуги вкладок (не має стрибати між вкладками, ADR-0206) і число рядків вкладок (264 (в): на 320 px — два; з п30.5 — сім вкладок).
 // Швидше за прогін e2e (≈ 5–10 с). Поза npm test і test:e2e. Запуск із кореня клону
 // (збірка — `npm run build && npx vite preview --port 4175 --strictPort`):
 //   E2E_CHROME=/шлях/до/chrome node scripts/run-ts.mjs scripts/measure-help.ts <адреса> [inter] [WxH ...]
@@ -23,7 +23,7 @@ const GATED: [number, number][] = [
   [1024, 768],
 ];
 const sizes: [number, number][] = sizeArgs.length ? sizeArgs.map((s) => s.split('x').map(Number) as [number, number]) : GATED;
-const TABS = ['basics', 'battle', 'growth', 'city', 'story', 'foes'];
+const TABS = ['basics', 'battle', 'growth', 'city', 'story', 'decisions', 'foes']; // п30.5: «Рішення»
 
 const browser = await launchChrome({ inter: args.includes('inter') });
 let bad = 0;

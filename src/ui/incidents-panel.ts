@@ -54,8 +54,25 @@ export function incidentBlockReason(party: Party, gameOver: boolean): string | n
 // «Інциденти» в середній колонці більше немає.
 
 // Шар мапи геосцени: значок кожного активного інциденту в його клітинці (видно без радара, ADR-0195).
+// п30.5 (ADR-0250; рішення власника «Пунктир між значками»): пара (п30.4) — пунктир між центрами двох значків, під ними.
+export const PAIR_LINE_COLOR = 'rgba(255,210,63,0.7)';
 export function drawIncidentsLayer(ctx: CanvasRenderingContext2D, party: Party, cell: number): void {
-  for (const inc of party.campaign.incidents.list) {
+  const list = party.campaign.incidents.list;
+  const c = (v: number): number => v * cell + cell / 2;
+  for (const inc of list) {
+    const other = inc.pair === undefined ? undefined : list.find((o) => o.id === inc.pair);
+    if (other === undefined || list.indexOf(other) < list.indexOf(inc)) continue; // лінія — раз на пару
+    ctx.save();
+    ctx.strokeStyle = PAIR_LINE_COLOR;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    ctx.moveTo(c(inc.pos.x), c(inc.pos.y));
+    ctx.lineTo(c(other.pos.x), c(other.pos.y));
+    ctx.stroke();
+    ctx.restore();
+  }
+  for (const inc of list) {
     drawIncidentSprite(ctx, {
       cx: inc.pos.x * cell + cell / 2,
       cy: inc.pos.y * cell + cell / 2,

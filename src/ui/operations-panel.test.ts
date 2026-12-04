@@ -71,8 +71,9 @@ describe('п28.2: рядки інцидентів (п23.6, з панелі «І�
     const d = deps();
     renderOperations(party, d);
     expect(rows()).toEqual([
-      '⚠Якір Розриву · «Нетрі» · вікно 4,5 год · премія 140▶ Запустити місію▶ Довіра +20, без премії▶ Трофеї ×2, без премії', // п24.4 (231 (в)): десяткова кома
-      '⚠Порятунок цивільних · «Порт» · вікно 12 год · премія 140▶ Запустити місію▶ Довіра +20, без премії▶ Трофеї ×2, без премії',
+      // п30.5 (ADR-0250): премія — у кнопці «▶ Премія 140», а не в рядку
+      '⚠Якір Розриву · «Нетрі» · вікно 4,5 год▶ Премія 140▶ Довіра +20▶ Трофеї ×2', // п24.4 (231 (в)): десяткова кома
+      '⚠Порятунок цивільних · «Порт» · вікно 12 год▶ Премія 140▶ Довіра +20▶ Трофеї ×2',
     ]);
     const els = [...document.querySelectorAll('#ops .op-incident')];
     expect(els.map((e) => e.id)).toEqual(['incident-incident2', 'incident-incident1']);
@@ -92,7 +93,13 @@ describe('п28.2: рядки інцидентів (п23.6, з панелі «І�
     ]);
     const d = deps();
     renderOperations(party, d);
-    expect(rows().every((r) => r.includes(' · пара: старт закриє інший'))).toBe(true);
+    // п30.5 (ADR-0250): пара — з районом другого; «без премії» — у підказці кнопки
+    expect(rows()).toEqual([
+      expect.stringContaining('«Порт» · вікно 12 год · пара з «Нетрі»: старт закриє її▶'),
+      expect.stringContaining('«Нетрі» · вікно 12 год · пара з «Порт»: старт закриє її▶'),
+    ]);
+    expect(document.getElementById('btn-incident-incident1-trust')!.title).toBe('Перемога: довіра району +20 замість +10, без премії');
+    expect(document.getElementById('btn-incident-incident1-trophy')!.title).toBe('Перемога: трофеї ×2 за ворогів місії, без премії');
     (document.getElementById('btn-incident-incident1-trust') as HTMLButtonElement).click();
     (document.getElementById('btn-incident-incident2-trophy') as HTMLButtonElement).click();
     expect(d.launchIncident.mock.calls).toEqual([
@@ -101,13 +108,16 @@ describe('п28.2: рядки інцидентів (п23.6, з панелі «І�
     ]);
     renderOperations(party, deps({ inBattle: true }));
     expect((document.getElementById('btn-incident-incident1-trust') as HTMLButtonElement).disabled).toBe(true);
+    // аудит PR #626 (4): вимкнена кнопка — без підказки нагороди
+    expect(document.getElementById('btn-incident-incident1-trust')!.title).toBe('');
+    expect(document.getElementById('btn-incident-incident1-trophy')!.title).toBe('');
     party.campaign.regions.south = { trust: 0, out: true }; // аудит PR #625 (2): довіра району, що вийшов, не росте
     renderOperations(party, deps());
     expect(document.getElementById('btn-incident-incident2-trust')).toBeNull();
     expect(document.getElementById('btn-incident-incident2-trophy')).not.toBeNull();
   });
 
-  it('премія — за пресетом («легкий» 168, «складний» 126)', () => {
+  it('премія — за пресетом («легкий» 168, «складний» 126) у кнопці запуску', () => {
     for (const [preset, bonus] of [
       ['легкий', 168],
       ['складний', 126],
@@ -115,7 +125,8 @@ describe('п28.2: рядки інцидентів (п23.6, з панелі «І�
       const party = withIncidents([incident()]);
       party.campaign.preset = preset;
       renderOperations(party, deps());
-      expect(document.querySelector('#ops .meta')!.textContent).toBe('· вікно 12 год · премія ' + bonus);
+      expect(document.querySelector('#ops .meta')!.textContent).toBe('· вікно 12 год');
+      expect(document.getElementById(incidentBtnId(incident()))!.textContent).toBe('▶ Премія ' + bonus);
     }
   });
 

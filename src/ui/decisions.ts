@@ -1,0 +1,63 @@
+// п30.5 (ADR-0250; ADR-0246 п. 20; рішення власника «Як в ADR»): рішення партії в панелях — доктрина й клятва загону
+// в «Ростері загону», союзники (міста й голова району) рядком у «Районах», покровитель — ★★ у рядку району.
+// Лише текст: стан — з ядра (campaign.ts, doctrine.ts), числа — з констант ядра.
+import {
+  ALLY_ALLOWANCE_PCT,
+  ALLY_PACT_FLOOR,
+  ALLY_SALARY_PCT,
+  ALLY_THREAT_PER_DAY,
+  ALLY_TROPHY_MULT,
+  THREAT_PER_DAY,
+  hasAlly,
+  type AllyId,
+  type CampaignState,
+} from '../core/campaign';
+import { doctrineTier } from '../core/doctrine';
+import { REGION_IDS, type Regions } from '../core/regions';
+import { ALLY_DISTRICT_GEN, DOCTRINE_NAMES, DOCTRINE_TIER1, DOCTRINE_TIER2, STORY_SPEAKERS } from './story-texts';
+
+export interface DecisionLine {
+  text: string;
+  title: string;
+}
+
+/** Рядок «Ростеру загону»: доктрина зі щаблем і клятва загону; null — жодного з двох. */
+export function squadDecisionLine(c: Pick<CampaignState, 'doctrine' | 'second' | 'allies'>): DecisionLine | null {
+  const parts: string[] = [];
+  const tips: string[] = [];
+  const d = c.doctrine;
+  if (d !== undefined) {
+    const tier = doctrineTier(c);
+    parts.push('Доктрина: «' + DOCTRINE_NAMES[d] + '» ' + (tier === 2 ? 'II' : 'I'));
+    tips.push('Доктрина «' + DOCTRINE_NAMES[d] + '»: ' + DOCTRINE_TIER1[d] + (tier === 2 ? '; другий щабель — ' + DOCTRINE_TIER2[d] : ''));
+  }
+  if (hasAlly(c, 'squad')) {
+    parts.push('Клятва загону');
+    tips.push('Клятва загону: трофеї ×' + ALLY_TROPHY_MULT + ' за ворога');
+  }
+  return parts.length === 0 ? null : { text: parts.join(' · '), title: tips.join('\n') };
+}
+
+// союзники міста: назва — ім'я мовця розвилки, підказка — ефект
+const CITY_ALLIES: readonly { id: Exclude<AllyId, 'squad'>; tip: string }[] = [
+  { id: 'curator', tip: 'дотація +' + (ALLY_ALLOWANCE_PCT - 100) + ' %' },
+  { id: 'technomancer', tip: 'утримання техномантів −' + (100 - ALLY_SALARY_PCT) + ' %' },
+  { id: 'rift', tip: 'від загрози ' + ALLY_PACT_FLOOR + ' доба +' + ALLY_THREAT_PER_DAY + ' замість +' + THREAT_PER_DAY },
+];
+const allyName = (id: Exclude<AllyId, 'squad'>): string => STORY_SPEAKERS[id].name;
+
+/** Рядок «Районів»: союзники міста (куратор, техномантка, Голос) і голова району-союзника; null — немає. */
+export function cityAlliesLine(c: Pick<CampaignState, 'allies'>, regions?: Regions): DecisionLine | null {
+  const got = CITY_ALLIES.filter((a) => hasAlly(c, a.id)).map((a) => ({ name: allyName(a.id), tip: a.tip }));
+  for (const id of REGION_IDS)
+    if (regions?.[id].ally === true)
+      got.push({
+        name: 'голова ' + ALLY_DISTRICT_GEN[id],
+        tip: 'бонус району за будь-якої довіри' + (regions[id].out ? ' (район вийшов — не діє)' : ''),
+      });
+  if (got.length === 0) return null;
+  return {
+    text: 'Союзники: ' + got.map((a) => a.name).join(' · '),
+    title: got.map((a) => a.name + ' — ' + a.tip).join('\n'),
+  };
+}

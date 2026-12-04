@@ -149,8 +149,8 @@ describe('п27.3: вигляд голови черги', () => {
   it('п30.2: розвилка голів районів — мовець і підписи з пари районів у черзі', () => {
     const v = storyView(withHead(createParty(7), 'ally-district', { choice: true, regions: ['east', 'west'] }))!;
     expect(v.name).toBe(STORY_SPEAKERS.east.name);
-    expect(v.text).toContain('Довіра до Промзони похитнулась');
-    expect(v.text).toContain('Голова Порту пропонує');
+    expect(v.text).toContain('Довіра до Промзони хитається');
+    expect(v.text).toContain('Голова Порту просить того ж');
     expect(v.buttons.map((b) => b.label)).toEqual([ALLY_DISTRICT_LABELS.east, ALLY_DISTRICT_LABELS.west]);
   });
   it('п30.2 (аудит PR #623): текст розвилки районів після підстановки — до STORY_TEXT_MAX на всіх парах; підписи — числа ALLY_*', () => {
@@ -277,7 +277,7 @@ describe('п30.3 (ADR-0248): доктрина, покровитель, угод�
     expect(v.buttons.map((b) => b.option)).toEqual([0, 1, 2]);
     const p = withHead(createParty(7), 'doctrine-2');
     p.campaign.doctrine = 'watch';
-    expect(storyView(p)!.text).toContain('«Дозор»: ' + DOCTRINE_TIER2.watch);
+    expect(storyView(p)!.text).toContain('доктрина «Дозор» росте разом із загоном. Другий щабель: ' + DOCTRINE_TIER2.watch);
     expect(DOCTRINE_TIER2.watch).toBe('дозор загону з точністю ×0,85 замість ×0,7');
   });
   it('покровитель: кнопки — райони з черги, подвоєні бонуси; текст називає ×1,5', () => {
@@ -315,5 +315,10 @@ describe('п30.3 (ADR-0248): доктрина, покровитель, угод�
           expect(w.text.length, card + a + b).toBeLessThanOrEqual(STORY_TEXT_MAX);
           expect(w.text).not.toMatch(/[{}]/);
         }
+
+    // п30.5 (ADR-0250): {A} — називний («Знову Порт»), {a} / {b} — родовий
+    expect(storyView(withHead(createParty(7), 'deal-2', { choice: true, regions: ['west', 'south'] }))!.text).toBe(
+      'Знову Порт: люди чекають знаку від «Рубежу». Віддайте нам частку Нетрів — віддячимо довірою.'
+    );
   });
 });

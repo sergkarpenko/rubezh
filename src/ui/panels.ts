@@ -62,6 +62,7 @@ import {
 } from '../render';
 import type { Anim } from '../core/render-core';
 import { el, setWhy } from './dom';
+import { squadDecisionLine } from './decisions';
 import { setIconText } from './icons';
 import { portraitCell, portraitHtml } from './portrait';
 import { weaponIconHtml, weaponIdOf } from './weapon-icon';
@@ -638,6 +639,16 @@ export function createPanels(deps: PanelsDeps): Panels {
     head.style.marginBottom = '4px';
     head.textContent = soldiers.length + ' оперативників (' + readyN + ' боєготових)';
     box.appendChild(head);
+    // п30.5 (ADR-0250; рішення власника «Як в ADR»): доктрина зі щаблем і клятва загону
+    const dec = squadDecisionLine(party.campaign);
+    if (dec !== null) {
+      const line = document.createElement('div');
+      line.className = 'meta decision';
+      line.id = 'roster-decisions';
+      line.textContent = dec.text;
+      line.title = dec.title;
+      box.appendChild(line);
+    }
     for (const s of soldiers) {
       const heal = party.roster.hospital[s.id];
       const row = document.createElement('div');

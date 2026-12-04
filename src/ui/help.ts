@@ -31,14 +31,16 @@ import { FIGHTER_REPAIR_COST, MAX_FIGHTERS } from '../core/intercept';
 import {
   REGION_NAMES,
   TRUST_BONUS_MIN,
+  PATRON_LOSS_PCT,
   TRUST_INCIDENT_LOST,
+  TRUST_INCIDENT_REWARD,
   TRUST_INCIDENT_WON,
   TRUST_MISSION_WON,
   TRUST_PROBE_LEFT_DETECTED,
   TRUST_PROBE_LEFT_UNDETECTED,
   createRegions,
 } from '../core/regions';
-import { INCIDENT_WINDOW_MINUTES } from '../core/incidents';
+import { INCIDENT_WINDOW_MINUTES, PAIR_CHANCE, REWARD_TROPHY_MULT } from '../core/incidents';
 import { SENSOR_RANGE, TICK_MINUTES } from '../core/geo';
 import { BONUS_TEXT } from './regions-panel';
 import { THEMES as COLOR_THEMES } from './theme';
@@ -65,6 +67,11 @@ import {
   THREAT_PER_DAY,
   THREAT_PROBE_LEFT_DETECTED,
   THREAT_PROBE_LEFT_UNDETECTED,
+  ALLY_ALLOWANCE_PCT,
+  ALLY_PACT_FLOOR,
+  ALLY_SALARY_PCT,
+  ALLY_THREAT_PER_DAY,
+  ALLY_TROPHY_MULT,
 } from '../core/campaign';
 import {
   BASE_LAB_SLOTS,
@@ -123,12 +130,13 @@ import {
   makeSoldier,
 } from '../core/mission';
 import { AI_WAIT_LIMIT, RETREAT_HP } from '../core/ai';
-import { STORY_MONEY, STORY_THREAT, STORY_THREATS, STORY_TRUST } from '../core/story';
+import { ALLY_PACT_THREAT, DEAL_DAYS, PATRON_DAY, STORY_MONEY, STORY_THREAT, STORY_THREATS, STORY_TRUST } from '../core/story';
 import { SEAL_RETRY_MINUTES, SEAL_RETURN_TRUST } from '../core/second-goal';
 import { HEART_ENEMIES, NODE_HP } from '../core/assault';
 import { CAST_RANGE, MEND_AMOUNT, WARD_AMOUNT } from '../core/combat';
 import { NEST_GAP_DAYS, NEST_THREAT } from '../core/incidents';
-import { STORY_SPEAKERS } from './story-texts';
+import { DOCTRINE_NAMES, DOCTRINE_TIER1, DOCTRINE_TIER2, PATRON_LOSS_LABEL, STORY_SPEAKERS } from './story-texts';
+import { DOCTRINE_IDS, DOCTRINE_WINS } from '../core/doctrine';
 import { el } from './dom';
 
 // Залежності від шару застосунку (main.ts): стан слотів і сховища від панелі
@@ -171,6 +179,8 @@ function helpHtml(): string {
     '<button type="button" id="btn-help-tab-city" role="tab" aria-selected="false" aria-controls="help-city">Місто</button>' +
     // п27.8 (ADR-0227): п'ята вкладка — сюжетні картки, друга мета, звук і погода Фази 27
     '<button type="button" id="btn-help-tab-story" role="tab" aria-selected="false" aria-controls="help-story">Сюжет</button>' +
+    // п30.5 (ADR-0250; рішення власника «Сьома вкладка «Рішення»»): розвилки, доктрина, покровитель, угоди, нагорода й пари
+    '<button type="button" id="btn-help-tab-decisions" role="tab" aria-selected="false" aria-controls="help-decisions">Рішення</button>' +
     // п29.6 (ADR-0240; рішення власника «Шоста вкладка»): істоти, місії й боси Фази 29
     '<button type="button" id="btn-help-tab-foes" role="tab" aria-selected="false" aria-controls="help-foes">Вороги й спорядження</button>' +
     '</div></div>' +
@@ -285,6 +295,7 @@ function helpHtml(): string {
     growthHtml() +
     cityHtml() +
     storyHtml() +
+    decisionsHtml() + // п30.5
     foesHtml() + // п29.6
     // П10.2: версія гри — константа __APP_VERSION__ зі зборки (vite define з
     // package.json, vite.config.ts); число не дублюється у тексті (урок П9.1).
@@ -579,7 +590,7 @@ function cityHtml(): string {
     TRUST_INCIDENT_WON +
     ' і премія ' +
     incidentBonus() +
-    ' кр.; провалений, пропущений чи покинутий евакуацією — −' +
+    ' кр. (інша нагорода й пари — вкладка «Рішення»); провалений, пропущений чи покинутий евакуацією — −' +
     -TRUST_INCIDENT_LOST +
     '.</li>' +
     '<li><b>Порятунок цивільних</b>: ' +
@@ -718,6 +729,91 @@ function storyHtml(): string {
     ' за місією. Грає після першого кліку чи клавіші; тумблер «Музика» — у «Налаштуваннях».</li>' +
     '<li><b>Звуки</b> — свій у кожної зброї, типу ворога й дії ролі, у протоколу, приміщення, інциденту й сюжетної картки; у бою на мапі району — тихий фон району. Усе це — під тумблером «Звук».</li>' +
     '<li><b>Погода</b> бою — за місією: ясно, туман, дощ чи злива (Нетрі дощовіші, Шпилі ясніші); неон Шпилів, іскри й пара Промзони — поверх; штурм, Брама й «Серце» — без погоди. Вимкнена «Анімація» чи системне «менше руху» — без погоди.</li>' +
+    '</ul></div>' +
+    '</div>'
+  );
+}
+
+// п30.5 (ADR-0250; ADR-0246 п. 22; рішення власника «Сьома вкладка «Рішення»»): рішення з наслідками першої половини
+// Фази 30 — розвилки із союзниками (ADR-0247), доктрина, покровитель і угоди (ADR-0248), нагорода й пари інцидентів
+// (ADR-0249). Числа — з констант ядра (урок П9.1).
+// аудит PR #626 (1–2): втрата довіри району, коли покровитель — інший район (ядро — patronDelta, regions.ts)
+const patronLoss = (n: number): number => Math.ceil((n * PATRON_LOSS_PCT) / 100);
+function decisionsHtml(): string {
+  const sp = STORY_SPEAKERS;
+  const doctrine = (tier: Record<(typeof DOCTRINE_IDS)[number], string>): string =>
+    DOCTRINE_IDS.map((d) => '«' + DOCTRINE_NAMES[d] + '» — ' + tier[d]).join('; ');
+  return (
+    '<div class="help-cols hidden" id="help-decisions" role="tabpanel">' +
+    '<div><h3>Розвилки</h3><ul>' +
+    '<li><b>Розвилка</b> — сюжетна картка з двома союзниками: обраний діє до кінця партії, інший зникає. Союзники — рядком у «Районах», клятва загону — у «Ростері».</li>' +
+    '<li><b>Наука</b> (після «' +
+    KEY_PROJECTS[0].name +
+    '»): ' +
+    sp.curator.name +
+    ' — дотація +' +
+    (ALLY_ALLOWANCE_PCT - 100) +
+    ' % або ' +
+    sp.technomancer.name +
+    ' — утримання техномантів −' +
+    (100 - ALLY_SALARY_PCT) +
+    ' %.</li>' +
+    '<li><b>Голос Розриву</b> (загроза ' +
+    ALLY_PACT_THREAT +
+    '): угода — від загрози ' +
+    ALLY_PACT_FLOOR +
+    ' доба +' +
+    ALLY_THREAT_PER_DAY +
+    ' замість +' +
+    THREAT_PER_DAY +
+    ', або клятва загону — трофеї ×' +
+    ALLY_TROPHY_MULT +
+    '.</li>' +
+    '<li><b>Голови районів</b> (район уперше без бонусу): союз з одним — бонус його району за будь-якої довіри.</li>' +
+    '</ul></div>' +
+    '<div><h3>Доктрина загону</h3><ul>' +
+    '<li><b>Доктрина</b> — після ' +
+    DOCTRINE_WINS +
+    '-ї виграної місії, одна з трьох назавжди: ' +
+    doctrine(DOCTRINE_TIER1) +
+    '.</li>' +
+    '<li><b>Другий щабель</b> — з входом у другу мету: ' +
+    doctrine(DOCTRINE_TIER2) +
+    '.</li>' +
+    '<li>Рядок «Доктрина: … I» чи «II» — у «Ростері загону».</li>' +
+    '</ul></div>' +
+    '<div><h3>Покровитель, угоди, інциденти</h3><ul>' +
+    '<li><b>Покровитель</b> — на ' +
+    PATRON_DAY +
+    '-й добі, назавжди: бонус обраного району подвоєний (★★), втрати довіри інших районів ' +
+    PATRON_LOSS_LABEL +
+    '.</li>' +
+    '<li><b>Угоди</b> — на ' +
+    DEAL_DAYS.join('-й і ') +
+    '-й добі: голова району з найнижчою довірою просить +' +
+    STORY_TRUST +
+    ' собі ціною −' +
+    STORY_TRUST +
+    ' (з покровителем в іншому районі — −' +
+    patronLoss(STORY_TRUST) +
+    ') району з найвищою; можна відмовити.</li>' +
+    '<li><b>Нагорода інциденту</b> — кнопкою старту: «Премія ' +
+    incidentBonus() +
+    '» (і довіра +' +
+    TRUST_INCIDENT_WON +
+    '), «Довіра +' +
+    TRUST_INCIDENT_REWARD +
+    '» чи «Трофеї ×' +
+    REWARD_TROPHY_MULT +
+    '» — обидві без премії; районові, що вийшов, — без «Довіри».</li>' +
+    '<li><b>Пара</b> — ' +
+    'інколи (1 з ' +
+    Math.round(1 / PAIR_CHANCE) +
+    ' появ) два інциденти разом (пунктир на мапі): старт одного закриває другий як пропущений (−' +
+    -TRUST_INCIDENT_LOST +
+    ' довіри, з покровителем в іншому районі — −' +
+    patronLoss(-TRUST_INCIDENT_LOST) +
+    ').</li>' +
     '</ul></div>' +
     '</div>'
   );
@@ -883,6 +979,7 @@ export function createHelp(deps: HelpDeps): Help {
     ['btn-help-tab-growth', 'help-growth'],
     ['btn-help-tab-city', 'help-city'], // п23.6
     ['btn-help-tab-story', 'help-story'], // п27.8
+    ['btn-help-tab-decisions', 'help-decisions'], // п30.5
     ['btn-help-tab-foes', 'help-foes'], // п29.6
   ];
   function showTab(id: string): void {

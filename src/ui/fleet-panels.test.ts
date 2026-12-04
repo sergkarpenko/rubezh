@@ -346,6 +346,23 @@ describe('п19.4: «Перехопити» в «Операціях» (п28.2; д
 });
 
 describe('п19.4: «Регіони» і шар мапи', () => {
+  // п30.5 (ADR-0250; рішення власника «Як в ADR»): союзники рядком під дотацією; покровитель — у підказці району
+  it('п30.5: «Союзники: …» під дотацією; покровитель і союз — у підказці рядка району', () => {
+    const party = createParty(42);
+    setupDom();
+    renderRegions(party);
+    expect(document.getElementById('regions-allies')).toBeNull();
+    party.campaign.allies = ['curator'];
+    party.campaign.regions.north.ally = true;
+    party.campaign.regions.west.patron = true;
+    renderRegions(party);
+    expect(document.getElementById('regions-allies')!.textContent).toBe('Союзники: Ярема · голова Шпилів');
+    expect(document.getElementById('regions-total')!.nextElementSibling!.id).toBe('regions-allies');
+    expect(document.getElementById('region-north')!.title).toMatch(/ · союз$/);
+    expect(document.getElementById('region-west')!.title).toMatch(/ · покровитель: втрати довіри інших районів ×1,5$/);
+    expect(document.querySelector('#region-west .rg-bonus')!.textContent).toBe('★★');
+  });
+
   it('рядок на регіон: смуга, довіра, частка дотації, ангар; вийшов — «✗» і «вийшов»; сума — дотація ядра', () => {
     const party = createParty(42);
     addFighter(party.intercept, party.geo, 'east');

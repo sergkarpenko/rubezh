@@ -651,6 +651,19 @@ describe('renderRoster: ростер і чип боєготових (ADR-0027)',
     expect(box.innerHTML).toContain('#ff9c9c'); // hpColor(4, 10) — поранений
   });
 
+  // п30.5 (ADR-0250; рішення власника «Як в ADR»): доктрина й клятва загону — рядок під лічильником
+  it('п30.5: рядок доктрини й клятви з підказкою; без них — рядка немає', () => {
+    const f = makeFixture();
+    f.panels.renderRoster();
+    expect(document.getElementById('roster-decisions')).toBeNull();
+    f.party.campaign.doctrine = 'watch';
+    f.party.campaign.allies = ['squad'];
+    f.panels.renderRoster();
+    const line = document.getElementById('roster-decisions')!;
+    expect(line.textContent).toBe('Доктрина: «Дозор» I · Клятва загону');
+    expect(line.title).toBe('Доктрина «Дозор»: снайпери й «Голка» +10 % точності\nКлятва загону: трофеї ×2 за ворога');
+  });
+
   it('Т.129 (ADR-0118): у кожному рядку — аватар «шолом» кольору бійця, кліп із власним id', () => {
     const f = makeFixture();
     f.panels.renderRoster();

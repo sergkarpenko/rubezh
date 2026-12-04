@@ -55,6 +55,22 @@ describe('squadOrder / squadCards', () => {
     expect(cards[2]!.selected).toBe(true);
   });
 
+  // п30.5 (289 (а), аудит PR #624): поділок AP — з доктриною і не менше поточних AP
+  it('п30.5: поділки AP — AP ходу з «Штурмом» (12 з 10) і не менше поточних (стимулятор понад максимум)', () => {
+    const s1 = unit('s1', 'player');
+    const s2 = unit('s2', 'player');
+    s1.ap = 12;
+    s2.ap = s2.maxAp + 3;
+    const st = state([s1, s2]);
+    st.doctrine = { ap: { s1: 2 } };
+    const cards = squadCards(st, ['s1', 's2'], 's1');
+    expect(cards.map((c) => [c.ap, c.maxAp])).toEqual([
+      [12, s1.maxAp + 2],
+      [s2.maxAp + 3, s2.maxAp + 3],
+    ]);
+    expect(dom(squadStripHtml(cards)).querySelectorAll('.sq-ap')[0]!.children.length).toBe(s1.maxAp + 2);
+  });
+
   it('вибраний загиблий картку не підсвічує; id поза порядком — у кінці', () => {
     const s1 = unit('s1', 'player');
     s1.alive = false;
