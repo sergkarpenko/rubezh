@@ -28,6 +28,7 @@ import {
 import { REGION_IDS, REGION_NAMES, totalTrust, type RegionId } from '../core/regions';
 import { drawRegionsLayer, renderRegions } from './regions-panel';
 import { drawIncidentsLayer, incidentBlockReason } from './incidents-panel';
+import type { IncidentReward } from '../core/incidents';
 import { canIntercept, renderOperations, secondTargets } from './operations-panel';
 // п28.2: умови перехоплення й цілей — у модулі панелі «Операції»; тут — для чинних імпортів
 export { fighterReady, nearestReady, secondTargets } from './operations-panel';
@@ -168,7 +169,7 @@ export interface PanelsDeps {
   launchGate(): void; // п18.4 (ADR-0156): фінал «Брама Розриву»
   launchSeal(region: RegionId): void; // п27.4 (ADR-0223): печать району другої мети
   launchHeart(): void; // п27.4: фінал другої мети «Серце Розриву»
-  launchIncident(incidentId: string): void; // п23.6 (ADR-0197): місія інциденту району
+  launchIncident(incidentId: string, reward?: IncidentReward): void; // п23.6 (ADR-0197); п30.4: нагорода
   drainGeo(): void; // нові geo-події → журнал (seen-трекінг у src/ui/journal.ts)
   drainEcon(): void; // нові події економіки → журнал
   activeGeoAnim(): Anim | null; // активна анімація геосцени (пульс радара, П6.9)

@@ -36,7 +36,7 @@ import { campaignTick, trophyMult, type DifficultyPreset } from '../src/core/cam
 import { advanceTime, detectedProbes, geoClock, missionTargets, type Probe } from '../src/core/geo';
 import { hangarSensors } from '../src/core/intercept';
 import { findPath, pathApCost, sideVisibleCells } from '../src/core/map';
-import { completeIncident } from '../src/core/incidents';
+import { completeIncident, rewardTrophyMult } from '../src/core/incidents';
 import { completeMission, createMission, missionOutcome, type Mission, type MissionOutcome } from '../src/core/mission';
 import { awardTrophies, radarRange, squadSize } from '../src/core/research';
 import { createParty, type Party } from '../src/core/save';
@@ -425,9 +425,18 @@ export class CoreMirror {
     const aftermath = applyMissionResult(this.party.roster, mission.state, healPct(this.party.base));
     // п23.6 (ADR-0197): місія інциденту — completeIncident, як finish у battle.ts (сценарій її не запускає)
     if (mission.briefing.incident !== undefined)
-      completeIncident(this.party.campaign.incidents, this.party.geo.log, mission.briefing.probeId, outcome, this.party.geo.minute);
+      completeIncident(
+        this.party.campaign.incidents,
+        this.party.geo.log,
+        mission.briefing.probeId,
+        outcome,
+        this.party.geo.minute,
+        mission.briefing.reward
+      );
     else completeMission(this.party.geo, mission.briefing.probeId, outcome);
-    awardTrophies(this.party.research, mission.state, outcome, trophyMult(this.party.campaign)); // п18.2, п30.2: дзеркало finish у battle.ts
+    // п18.2, п30.2: дзеркало finish у battle.ts; п30.4 (ADR-0249): нагорода «трофеї» інциденту — ×2
+    const trophyX = mission.briefing.incident !== undefined ? rewardTrophyMult(mission.briefing.reward) : 1;
+    awardTrophies(this.party.research, mission.state, outcome, trophyMult(this.party.campaign) * trophyX);
     this.mission = null;
     if (outcome === 'перемога') {
       const wounded = aftermath.wounded.length > 0 ? ' · поранених: ' + aftermath.wounded.length : '';

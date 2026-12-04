@@ -71,8 +71,8 @@ describe('п28.2: рядки інцидентів (п23.6, з панелі «І�
     const d = deps();
     renderOperations(party, d);
     expect(rows()).toEqual([
-      '⚠Якір Розриву · «Нетрі» · вікно 4,5 год · премія 140▶ Запустити місію', // п24.4 (231 (в)): десяткова кома
-      '⚠Порятунок цивільних · «Порт» · вікно 12 год · премія 140▶ Запустити місію',
+      '⚠Якір Розриву · «Нетрі» · вікно 4,5 год · премія 140▶ Запустити місію▶ Довіра +20, без премії▶ Трофеї ×2, без премії', // п24.4 (231 (в)): десяткова кома
+      '⚠Порятунок цивільних · «Порт» · вікно 12 год · премія 140▶ Запустити місію▶ Довіра +20, без премії▶ Трофеї ×2, без премії',
     ]);
     const els = [...document.querySelectorAll('#ops .op-incident')];
     expect(els.map((e) => e.id)).toEqual(['incident-incident2', 'incident-incident1']);
@@ -82,6 +82,29 @@ describe('п28.2: рядки інцидентів (п23.6, з панелі «І�
     expect(b.disabled).toBe(false);
     b.click();
     expect(d.launchIncident).toHaveBeenCalledWith('incident2');
+  });
+
+  // п30.4 (ADR-0249; рішення власника «Перед боєм»): нагорода — кнопкою старту; пара — підпис у рядку
+  it('нагорода: «Довіра» і «Трофеї» — той самий запуск з нагородою, ті самі умови; пара — підпис; район вийшов — без «Довіри»', () => {
+    const party = withIncidents([
+      incident({ pair: 'incident2' }),
+      incident({ id: 'incident2', type: 'якір', region: 'south', pair: 'incident1' }),
+    ]);
+    const d = deps();
+    renderOperations(party, d);
+    expect(rows().every((r) => r.includes(' · пара: старт закриє інший'))).toBe(true);
+    (document.getElementById('btn-incident-incident1-trust') as HTMLButtonElement).click();
+    (document.getElementById('btn-incident-incident2-trophy') as HTMLButtonElement).click();
+    expect(d.launchIncident.mock.calls).toEqual([
+      ['incident1', 'довіра'],
+      ['incident2', 'трофеї'],
+    ]);
+    renderOperations(party, deps({ inBattle: true }));
+    expect((document.getElementById('btn-incident-incident1-trust') as HTMLButtonElement).disabled).toBe(true);
+    party.campaign.regions.south = { trust: 0, out: true }; // аудит PR #625 (2): довіра району, що вийшов, не росте
+    renderOperations(party, deps());
+    expect(document.getElementById('btn-incident-incident2-trust')).toBeNull();
+    expect(document.getElementById('btn-incident-incident2-trophy')).not.toBeNull();
   });
 
   it('премія — за пресетом («легкий» 168, «складний» 126)', () => {

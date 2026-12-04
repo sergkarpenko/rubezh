@@ -28,8 +28,17 @@ import { ALL_FORGE_WEAPONS, type ForgeWeaponId, type WeaponModId } from './weapo
 import type { Unit } from './combat';
 import { SENSOR_RANGE, TICK_MINUTES, advanceTime, chebyshevWrap, geoDay, missionTargets, type GeoState, type Probe } from './geo';
 import { creditIncidentBonus, creditMissionBonus, economyTick, hirePrice } from './economy';
-import { completeIncident } from './incidents';
-import { REGION_GRID_H, REGION_GRID_W, REGION_IDS, totalTrust, type RegionId } from './regions';
+import { completeIncident, rewardPremium, rewardTrophyMult, startIncident, type IncidentReward } from './incidents';
+import {
+  bonusActive,
+  REGION_GRID_H,
+  REGION_GRID_W,
+  REGION_IDS,
+  totalTrust,
+  TRUST_BONUS_MIN,
+  TRUST_INCIDENT_WON,
+  type RegionId,
+} from './regions';
 import {
   applyMissionResult,
   assignBotBranches,
@@ -202,6 +211,8 @@ export interface PartyBotPolicy {
   // повний і запобіжник останнього загону дозволяє; інцидент — з найменшим часом до кінця вікна.
   // Немає — бот на інциденти не ходить (без появи інцидентів поле нічого не міняє).
   incidents?: boolean;
+  // п30.4 (ADR-0249): нагорода за інцидент — завжди ця (probe); немає — правило `botIncidentReward`.
+  incidentReward?: IncidentReward;
   // п27.2 (ADR-0221; ADR-0220 п. 9): сюжетні картки — бот показує чергу після campaignTick і на картках з вибором
   // обирає за правилом (`botStoryOption`). Немає — картки лишаються в черзі без наслідків (партії байт-у-байт як до п27.2).
   story?: StoryBotRule;
@@ -1034,7 +1045,11 @@ export function partyBotIncidentStep(party: Party, policy: PartyBotPolicy): Miss
   if (readySoldiers(party.roster).length < size) return info;
   if (missionRisksBankruptcy(party.econ, party.roster, size, party.campaign.preset, party.campaign.regions, hireCutPct(party.base)))
     return info;
-  const target = [...list].sort((a, b) => a.expiresAt - b.expiresAt)[0];
+  // п30.4 (ADR-0249; ADR-0246 п. 15): пара (спільне вікно) — район нижчої довіри; нічия — порядок переліку
+  // аудит PR #625 (2): район, що вийшов, — останнім (довіра там не змінюється, перемога не дає нічого)
+  const trust = (r: RegionId): number => (party.campaign.regions[r].out ? Infinity : party.campaign.regions[r].trust);
+  const target = [...list].sort((a, b) => a.expiresAt - b.expiresAt || trust(a.region) - trust(b.region))[0];
+  const reward = policy.incidentReward ?? botIncidentReward(party, policy, target.region);
   const squad = missionSquad(party.roster, size);
   const consumables = deployConsumables(party.workshop, squad);
   const roles = deployRoles(party.roster, squad);
@@ -1047,25 +1062,49 @@ export function partyBotIncidentStep(party: Party, policy: PartyBotPolicy): Miss
     threat: party.campaign.threat,
     preset: party.campaign.preset, // п26.6 (ADR-0218)
   });
+  startIncident(party.campaign.incidents, party.geo.log, target.id, party.geo.minute); // п30.4: пара — другий пропущено
   // без дозору: тримаючи позицію, загін не йде ні до якоря, ні назустріч цивільним — бій без кінця (поразка);
   // виміри ADR-0199 — з дозором ≈ 20 % перемог, без нього ≈ 93 %
   const battle = autoBattle(mission.state, undefined, policy.evac, false);
   const outcome: 'перемога' | 'поразка' | 'евакуйовано' =
     battle.outcome === 'перемога' ? 'перемога' : battle.outcome === 'евакуйовано' ? 'евакуйовано' : 'поразка';
-  completeIncident(party.campaign.incidents, party.geo.log, target.id, outcome, party.geo.minute);
-  awardTrophies(party.research, mission.state, outcome, trophyMult(party.campaign));
+  completeIncident(party.campaign.incidents, party.geo.log, target.id, outcome, party.geo.minute, reward);
+  awardTrophies(party.research, mission.state, outcome, trophyMult(party.campaign) * rewardTrophyMult(reward));
   const aftermath = applyMissionResult(party.roster, mission.state, healPct(party.base));
   assignBotRoles(party.roster);
   assignBotBranches(party.roster);
   removeLostEquipment(party.workshop, aftermath.lost);
   settleConsumables(party.workshop, aftermath.survivors, mission.state.items);
-  if (outcome === 'перемога') creditIncidentBonus(party.econ, party.campaign.preset);
+  if (outcome === 'перемога' && rewardPremium(reward)) creditIncidentBonus(party.econ, party.campaign.preset);
   info.launched = true;
   info.outcome = outcome;
   info.lost = aftermath.lost.length;
   info.wounded = aftermath.wounded.length;
   info.evacuated = (mission.state.evacuated ?? []).filter((u) => u.civilian !== true).length; // 228 (б): цивільні — не бійці
   return info;
+}
+
+// п30.4 (ADR-0249; ADR-0246 п. 15 «нагорода — за станом каси», правило агента): «довіра» — район без бонусу високої
+// довіри, якому +10 його не поверне (TRUST_BONUS_MIN); «трофеї» — протоколу політики бракує трофеїв, а грошей не менше
+// за резерв будівництва (найм повного загону + hireReserve); інакше «премія».
+export function botIncidentReward(party: Party, policy: PartyBotPolicy, region: RegionId): IncidentReward {
+  const regions = party.campaign.regions;
+  // аудит PR #625 (2): району, що вийшов, довіра не росте (regionsTick) — «довіра» нічого б не дала
+  if (!regions[region].out && !bonusActive(regions, region) && regions[region].trust + TRUST_INCIDENT_WON < TRUST_BONUS_MIN)
+    return 'довіра';
+  // перший за пріоритетом протокол, який бот ще не почав і може почати (передумова виконана)
+  const r = party.research;
+  const next = policy.projects.find((id) => {
+    const def = PROJECT_CATALOG[id];
+    return (
+      !r.completed.includes(id) &&
+      !r.active.some((x) => x.id === id) &&
+      (def.prerequisite === undefined || r.completed.includes(def.prerequisite))
+    );
+  });
+  const lacks = next !== undefined && missingTrophies(r.trophies, PROJECT_CATALOG[next].trophies) !== undefined;
+  if (lacks && party.econ.money >= buildReserve(party, policy)) return 'трофеї';
+  return 'премія';
 }
 
 // п18.4 (ADR-0156): бій кампанії авто-боєм — розрахунок ростеру, складу і трофеїв, як у місії

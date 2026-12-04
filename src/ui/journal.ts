@@ -510,7 +510,11 @@ export function geoEventText(e: GeoEvent, knownDetected: ReadonlySet<string>): {
     case 'incident_lost':
       return { text: 'Інцидент у «' + REGION_NAMES[e.region] + '» провалено ✗', cls: 'lose' };
     case 'incident_missed':
-      return { text: 'Інцидент у «' + REGION_NAMES[e.region] + '» пропущено ✗', cls: 'lose' };
+      // п30.4 (ADR-0249): пропущено, бо загін пішов на парний інцидент (робочий текст до п30.5)
+      return {
+        text: 'Інцидент у «' + REGION_NAMES[e.region] + '» пропущено' + (e.paired ? ' — загін на парному' : '') + ' ✗',
+        cls: 'lose',
+      };
     case 'region_out':
       return { text: '✗ Район «' + REGION_NAMES[e.region] + '» вийшов — його частки дотації більше немає', cls: 'lose' };
     default:

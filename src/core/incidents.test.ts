@@ -133,12 +133,16 @@ describe('п23.4: incidentsTick — поява на межі доби, лімі�
       expect(on.campaign.status).toBe('триває');
       expect(on.campaign.incidents.day).toBe(31);
       spawned += ofType(on.geo.log, 'incident_spawned').length;
-      for (let d = 2; d <= 31; d++) if (rollIncident(seed, d, createRegions()) !== null) rolled += 1;
+      // п30.4 (ADR-0249): пара — два інциденти (вікно менше за добу — на межі доби активних немає)
+      for (let d = 2; d <= 31; d++) {
+        const r = rollIncident(seed, d, createRegions(), false, true);
+        rolled += r === null ? 0 : r.second ? 2 : 1;
+      }
       expect(ofType(off.geo.log, 'incident_spawned')).toEqual([]);
     }
     expect(spawned).toBe(rolled); // 4 × 30 меж доби
     expect(spawned).toBeGreaterThanOrEqual(45);
-    expect(spawned).toBeLessThanOrEqual(75);
+    expect(spawned).toBeLessThanOrEqual(90); // п30.4: пари — ≈ ×1,25 (до п30.4 — до 75)
   });
 
   it('траєкторія зондів з появою інцидентів та сама (geo.rng не витягається)', () => {

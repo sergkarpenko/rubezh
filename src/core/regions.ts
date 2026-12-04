@@ -27,6 +27,8 @@ export const TRUST_MISSION_WON = 10; // виграна місія в регіо�
 // п23.4 (ADR-0192 п. 12, кандидати): інцидент виграно / програно чи пропущено (і евакуація загону).
 export const TRUST_INCIDENT_WON = 10;
 export const TRUST_INCIDENT_LOST = -15;
+// п30.4 (ADR-0249; рішення власника «Три, як в ADR»): нагорода «довіра» за виграний інцидент — +20 замість +10, без премії.
+export const TRUST_INCIDENT_REWARD = 20;
 
 // п23.2 (ADR-0192 п. 10, ADR-0193): бонус високої довіри району — поки довіра ≥ TRUST_BONUS_MIN і район
 // не вийшов. Числа — кандидати; probe п23.8 (ADR-0199) лишив їх без змін; відсотки цілі — без похибки дробів у double.
@@ -138,7 +140,8 @@ export interface TrustChange {
 export function trustDelta(log: GeoEvent[], i: number): TrustChange | null {
   const e = log[i];
   // п23.4: інцидент несе район у самій події
-  if (e.type === 'incident_won') return { region: e.region, delta: TRUST_INCIDENT_WON, reason: e.type };
+  if (e.type === 'incident_won')
+    return { region: e.region, delta: e.reward === 'довіра' ? TRUST_INCIDENT_REWARD : TRUST_INCIDENT_WON, reason: e.type };
   if (e.type === 'incident_lost' || e.type === 'incident_missed') return { region: e.region, delta: TRUST_INCIDENT_LOST, reason: e.type };
   // п27.2 (ADR-0221): вибір на сюжетній картці району — довіра цього району
   if (e.type === 'story_choice') return e.trust && e.region ? { region: e.region, delta: e.trust, reason: 'story_choice' } : null;

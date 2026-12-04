@@ -634,7 +634,7 @@ const panels = createPanels({
   renderAll,
   launchMission: (probeId) => openLoadout(() => battle.launch(probeId)), // п20.4: спершу вікно спорядження
   launchGate: () => openLoadout(battle.launchGate), // п18.4: фінал «Брама Розриву»; п20.4 — через вікно спорядження
-  launchIncident: (id) => openLoadout(() => battle.launchIncident(id)), // п23.6 (ADR-0197): місія інциденту — теж через вікно
+  launchIncident: (id, reward) => openLoadout(() => battle.launchIncident(id, reward)), // п23.6 (ADR-0197): місія інциденту — теж через вікно
   launchSeal: (region) => openLoadout(() => battle.launchSeal(region)), // п27.4 (ADR-0223): друга мета — теж через вікно
   launchHeart: () => openLoadout(battle.launchHeart),
   drainGeo: () => journalUI.drainGeo(),

@@ -433,7 +433,8 @@ function hasBasePlan(version: number): boolean {
 // п23.4: інциденти сейва v6 — до двох, id `incidentN` з N < nextId без повторів, тип і район з каталогу,
 // клітинка в межах свого району, вікно — рівно INCIDENT_WINDOW_MINUTES, доба розіграшу — 1..поточна.
 // п29.5: тип — з п'яти (INCIDENT_TYPES), nestDay — необов'язковий.
-function validIncidents(v: unknown, geo: GeoSave): boolean {
+// п30.4 (ADR-0249): pair — лише у v8 (pairOk): парний інцидент є в переліку, вказує назад, інший район, те саме вікно.
+function validIncidents(v: unknown, geo: GeoSave, pairOk: boolean): boolean {
   if (v === null || typeof v !== 'object' || Array.isArray(v)) return false;
   const s = v as Partial<IncidentsState>;
   if (!Number.isInteger(s.nextId) || (s.nextId as number) < 1) return false;
@@ -448,6 +449,10 @@ function validIncidents(v: unknown, geo: GeoSave): boolean {
     const m = typeof i.id === 'string' ? /^incident([1-9]\d*)$/.exec(i.id) : null;
     if (m === null || Number(m[1]) >= (s.nextId as number) || ids.has(i.id as string)) return false;
     ids.add(i.id as string);
+    if (i.pair !== undefined) {
+      const mate = (s.list as Partial<Incident>[]).find((o) => o !== i && o !== null && typeof o === 'object' && o.id === i.pair);
+      if (!pairOk || mate === undefined || mate.pair !== i.id || mate.region === i.region || mate.spawnedAt !== i.spawnedAt) return false;
+    }
     const p = i.pos;
     return (
       INCIDENT_TYPES.includes(i.type as IncidentType) &&
@@ -868,7 +873,7 @@ function parseSave(json: string): SaveData {
     fail('Пошкоджені дані збереження: райони');
   }
   // п23.4 (ADR-0192 п. 19): у v6 — інциденти обов'язкові; у v1–v5 поле не читається (міграція — без інцидентів).
-  if (hasIncidents(data.version) && ccsv !== undefined && !validIncidents(ccsv.incidents, st.geo)) {
+  if (hasIncidents(data.version) && ccsv !== undefined && !validIncidents(ccsv.incidents, st.geo, data.version === SAVE_VERSION)) {
     fail('Пошкоджені дані збереження: інциденти');
   }
   // п27.4 (ADR-0223): друга мета — лише у v8 і лише коректна (validSecond).

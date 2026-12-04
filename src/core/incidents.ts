@@ -32,6 +32,26 @@ export const INCIDENT_WINDOW_TICKS = 24; // вікно — 24 тіки, 12 го�
 // обчислює цей файл раніше за константи geo.ts (як REGION_GRID_W у regions.ts; тест звіряє).
 export const INCIDENT_WINDOW_MINUTES = INCIDENT_WINDOW_TICKS * 30;
 
+// п30.4 (ADR-0249; ADR-0246 п. 14, рішення власника «1 з 4 появ»): парний інцидент — на межі доби, коли активних немає,
+// 1 з 4 появ дає ще один інцидент в іншому районі зі спільним вікном; старт одного закриває другий як пропущений.
+export const PAIR_CHANCE = 0.25;
+// п30.4 (рішення власника «Три, як в ADR», «Перед боєм»): нагорода за виграний інцидент — обирає гравець на старті місії.
+// «премія» — як досі (премія і довіра +10); «довіра» — довіра +20 без премії (TRUST_INCIDENT_REWARD, regions.ts);
+// «трофеї» — трофеї бою ×2 і довіра +10 без премії. Порядок — порядок кнопок.
+export type IncidentReward = 'премія' | 'довіра' | 'трофеї';
+export const INCIDENT_REWARDS: readonly IncidentReward[] = ['премія', 'довіра', 'трофеї'];
+export const REWARD_TROPHY_MULT = 2;
+
+// Чи нараховувати премію за перемогу (без нагороди — як досі, премія).
+export function rewardPremium(reward?: IncidentReward): boolean {
+  return reward === undefined || reward === 'премія';
+}
+
+// Множник трофеїв бою інциденту за нагородою (поверх множника союзника, trophyMult у campaign.ts).
+export function rewardTrophyMult(reward?: IncidentReward): number {
+  return reward === 'трофеї' ? REWARD_TROPHY_MULT : 1;
+}
+
 export interface Incident {
   id: string; // 'incident1', 'incident2', …
   type: IncidentType;
@@ -39,6 +59,7 @@ export interface Incident {
   pos: Vec2; // клітинка геосцени в межах району
   spawnedAt: number; // хвилина геосцени
   expiresAt: number; // хвилина кінця вікна (spawnedAt + INCIDENT_WINDOW_MINUTES)
+  pair?: string; // п30.4 (ADR-0249): id парного інциденту (інший район, те саме вікно); сейв v8 — необов'язкове поле
 }
 
 export interface IncidentsState {
@@ -69,6 +90,7 @@ export function copyIncidents(s: IncidentsState): IncidentsState {
       pos: { x: i.pos.x, y: i.pos.y },
       spawnedAt: i.spawnedAt,
       expiresAt: i.expiresAt,
+      ...(i.pair !== undefined ? { pair: i.pair } : {}),
     })),
     nextId: s.nextId,
     day: s.day,
@@ -104,22 +126,33 @@ export function nestAllowed(state: Pick<IncidentsState, 'nestDay'>, threat: numb
   return threat >= NEST_THREAT && (state.nestDay === undefined || day - state.nestDay >= NEST_GAP_DAYS);
 }
 
+export type IncidentRoll = Pick<Incident, 'type' | 'region' | 'pos'>;
+
 // Розіграш доби: null — інциденту немає. Порядок кидків фіксований: шанс → район → клітинка → тип;
 // райони — з тих, що не вийшли (порядок REGION_IDS). п29.5: nest — «Гніздо» дозволено (п'ять типів замість чотирьох).
+// п30.4 (ADR-0249): pair — пара дозволена (активних немає); кидки пари — після кидків першого (перший інцидент доби той
+// самий, що й без пари): шанс пари → район з інших, що не вийшли → клітинка → тип з перших чотирьох (без «Гнізда»).
 export function rollIncident(
   seed: number,
   day: number,
   regions: Regions,
-  nest = false
-): Omit<Incident, 'id' | 'spawnedAt' | 'expiresAt'> | null {
+  nest = false,
+  pair = false
+): (IncidentRoll & { second?: IncidentRoll }) | null {
   const rng = mulberry32(incidentSeed(seed, day));
   if (rng() >= INCIDENT_CHANCE) return null;
   const open = REGION_IDS.filter((id) => !regions[id].out);
   if (open.length === 0) return null;
+  const first = rollOne(rng, open, nest ? INCIDENT_TYPES.length : INCIDENT_TYPES.length - 1);
+  const rest = open.filter((id) => id !== first.region);
+  if (!pair || rest.length === 0 || rng() >= PAIR_CHANCE) return first;
+  return { ...first, second: rollOne(rng, rest, INCIDENT_TYPES.length - 1) };
+}
+
+function rollOne(rng: () => number, open: RegionId[], types: number): IncidentRoll {
   const region = open[Math.floor(rng() * open.length)];
   const cells = regionCells(region);
   const pos = cells[Math.floor(rng() * cells.length)];
-  const types = nest ? INCIDENT_TYPES.length : INCIDENT_TYPES.length - 1;
   const type = INCIDENT_TYPES[Math.floor(rng() * types)];
   return { type, region, pos: { ...pos } };
 }
@@ -145,18 +178,54 @@ export function incidentsTick(
   while (state.day < day) {
     state.day += 1;
     if (seed === undefined || state.list.length >= INCIDENT_MAX_ACTIVE) continue;
-    const roll = rollIncident(seed, state.day, regions, nestAllowed(state, threat, state.day));
+    const roll = rollIncident(seed, state.day, regions, nestAllowed(state, threat, state.day), state.list.length === 0);
     if (roll === null) continue;
     if (roll.type === 'гніздо') state.nestDay = state.day;
-    const inc: Incident = { id: 'incident' + state.nextId++, ...roll, spawnedAt: minute, expiresAt: minute + INCIDENT_WINDOW_MINUTES };
-    state.list.push(inc);
-    log.push({ type: 'incident_spawned', incidentId: inc.id, incident: inc.type, region: inc.region, pos: { ...inc.pos }, minute });
+    const { second, ...first } = roll;
+    const made = [first, ...(second ? [second] : [])].map((r): Incident => ({
+      id: 'incident' + state.nextId++,
+      ...r,
+      spawnedAt: minute,
+      expiresAt: minute + INCIDENT_WINDOW_MINUTES,
+    }));
+    if (made.length === 2) {
+      made[0].pair = made[1].id;
+      made[1].pair = made[0].id;
+    }
+    for (const inc of made) {
+      state.list.push(inc);
+      log.push({
+        type: 'incident_spawned',
+        incidentId: inc.id,
+        incident: inc.type,
+        region: inc.region,
+        pos: { ...inc.pos },
+        minute,
+        ...(inc.pair !== undefined ? { pair: inc.pair } : {}),
+      });
+    }
   }
+}
+
+// п30.4 (ADR-0249): старт місії інциденту — парний інцидент закривається як пропущений ('incident_missed' з paired:
+// довіра там −15, з покровителем в іншому районі — ×1,5); сам інцидент лишається в переліку до completeIncident.
+// Повертає id закритого або null. Викликати після створення місії (createIncidentMission бере інцидент з переліку).
+export function startIncident(state: IncidentsState, log: GeoEvent[], incidentId: string, minute: number): string | null {
+  const inc = state.list.find((i) => i.id === incidentId);
+  if (!inc) throw new Error('Невідомий інцидент: ' + incidentId);
+  if (inc.pair === undefined) return null;
+  const partner = state.list.find((i) => i.id === inc.pair);
+  delete inc.pair;
+  if (!partner) return null;
+  state.list = state.list.filter((i) => i !== partner);
+  log.push({ type: 'incident_missed', incidentId: partner.id, region: partner.region, paired: true, minute });
+  return partner.id;
 }
 
 export type IncidentOutcome = 'перемога' | 'поразка' | 'евакуйовано';
 
 // Результат місії інциденту (викликати один раз після бою): інцидент зникає за будь-якого результату.
+// п30.4 (ADR-0249): reward — нагорода, обрана на старті; у події перемоги — для довіри (trustDelta) і журналу.
 // Перемога — 'incident_won' (довіра +10; премію нараховує creditIncidentBonus, economy.ts);
 // поразка — 'incident_lost' (−15); евакуація загону — як пропущений: 'incident_missed' з
 // evacuated (−15, ADR-0192 п. 12, рішення п23.4 — ADR-0195).
@@ -165,12 +234,13 @@ export function completeIncident(
   log: GeoEvent[],
   incidentId: string,
   outcome: IncidentOutcome,
-  minute: number
+  minute: number,
+  reward?: IncidentReward
 ): void {
   const inc = state.list.find((i) => i.id === incidentId);
   if (!inc) throw new Error('Невідомий інцидент: ' + incidentId);
   state.list = state.list.filter((i) => i !== inc);
-  if (outcome === 'перемога') log.push({ type: 'incident_won', incidentId, region: inc.region, minute });
+  if (outcome === 'перемога') log.push({ type: 'incident_won', incidentId, region: inc.region, minute, ...(reward ? { reward } : {}) });
   else if (outcome === 'поразка') log.push({ type: 'incident_lost', incidentId, region: inc.region, minute });
   else log.push({ type: 'incident_missed', incidentId, region: inc.region, evacuated: true, minute });
 }
