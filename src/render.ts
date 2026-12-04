@@ -108,6 +108,8 @@ import floorNorthUrl from '../assets/district-floor-north.webp';
 import floorEastUrl from '../assets/district-floor-east.webp';
 import floorSouthUrl from '../assets/district-floor-south.webp';
 import baseTilesUrl from '../assets/base-tiles.png';
+import beyondTilesUrl from '../assets/beyond-tiles.png';
+import beyondFloorUrl from '../assets/beyond-floor.webp';
 import baseFloorUrl from '../assets/base-floor.webp';
 import { baseCellKind } from './core/base-map';
 import type { RegionId } from './core/regions';
@@ -194,9 +196,9 @@ function drawPixelSprite(ctx: CanvasRenderingContext2D, def: PixelSprite, cx: nu
 export const ATLAS_FRAME = 96; // кадр атласу, px
 export const ATLAS_COLS = 5; // кадри пози: idle, walk1, walk2, fire, death (п21.6: атлас — 7 стовпців, ATLAS_AIM_COL)
 export const ATLAS_UNIT = UNIT_DRAW; // сторона кадру на полі (Т.132: 68)
-// п29.6 (ADR-0240): розмір атласа — 7 стовпців × 11 рядів (запасний шар бюста в меню на ворогові)
+// п29.6 (ADR-0240): розмір атласа — 7 стовпців × 11 рядів (запасний шар бюста в меню на ворогові); п30.9 (ADR-0254) — 12 рядів
 export const UNIT_ATLAS_W = ATLAS_FRAME * 7;
-export const UNIT_ATLAS_H = ATLAS_FRAME * 11;
+export const UNIT_ATLAS_H = ATLAS_FRAME * 12;
 
 export type UnitPose = 'idle' | 'walk' | 'fire' | 'death';
 
@@ -240,7 +242,7 @@ export const MUZZLE_ANCHOR: Readonly<Record<'player' | 'alien' | Exclude<EnemyKi
   caster: { x: 10, y: 48 }, // іскри руни-фокуса заклинача
   queen: { x: 35, y: 24 }, // кінчик жала на хвості матки над головою (аудит PR #615: не лапа)
   warden: { x: 2, y: 44 }, // край променя з кристала Вартового
-  avatar: { x: 2, y: 44 }, // п30.8 (ADR-0253): кадри Вартового до аркушів п30.9
+  avatar: { x: 2, y: 52 }, // п30.9 (ADR-0254): край променя з кристала Аватара (`p30-t308-report.json`)
 };
 
 // п21.6 (ADR-0180): якір дула кадрів «угору» / «униз» у НАТИВНІЙ орієнтації (поле muzzle звіту
@@ -257,6 +259,7 @@ export const MUZZLE_AIM: Readonly<Partial<Record<keyof typeof MUZZLE_ANCHOR, Rea
   caster: { up: { x: 20, y: 17 }, down: { x: 17, y: 91 } },
   queen: { up: { x: 44, y: 41 }, down: { x: 28, y: 91 } },
   warden: { up: { x: 12, y: 7 }, down: { x: 13, y: 91 } },
+  avatar: { up: { x: 18, y: 8 }, down: { x: 22, y: 90 } }, // п30.9 (ADR-0254): поле aim звіту `p30-t308-report.json`
 };
 
 // п17.5: ряд атласа за типом ворога (ряд 0 — оперативник); без типу — демон.
@@ -273,7 +276,7 @@ export const ATLAS_ROW: Readonly<Record<EnemyKind, number>> = {
   caster: 8,
   queen: 9,
   warden: 10,
-  avatar: 10, // п30.8: свого ряду ще немає (LOOK_AS — Вартовий)
+  avatar: 11, // п30.9 (ADR-0254): свій ряд з аркуша Gemini (`convert_p30_t308.py`)
 };
 export function atlasRowOf(kind: EnemyKind | undefined): number {
   return ATLAS_ROW[LOOK_AS[kind ?? 'demon']];
@@ -561,6 +564,28 @@ export function initDistrictFloors(load: LoadMetroAsset): void {
 export function isDistrictTilesReady(): boolean {
   return districtTilesImg !== null;
 }
+// п30.9 (ADR-0254; рішення власника «Пурпурова пустка»): «той бік» — вилазки й фінал третьої мети. Атлас
+// assets/beyond-tiles.png 240 × 48 у стовпцях атласа районів (BEYOND_TILE_COL: стіна-кристали, три низькі перешкоди,
+// безодня розломів — шар води), підлога — beyond-floor.webp cover; конвертер scripts/assets/convert_p30_t308.py.
+// Вигляд терену — район або «той бік» (TerrainLook); без ассетів — як до п30.9 (metro-bg, metro-tiles, вода кодом).
+export type TerrainLook = RegionId | 'beyond';
+export const BEYOND_TILE_COL = { wall: 0, low: DISTRICT_LOW_COL0, abyss: DISTRICT_WATER_COL } as const;
+let beyondTilesImg: CanvasImageSource | null = null;
+let beyondFloorImg: CanvasImageSource | null = null;
+export function initBeyondTiles(load: LoadMetroAsset): void {
+  beyondTilesImg = null;
+  beyondFloorImg = null;
+  load(beyondTilesUrl, (img) => {
+    beyondTilesImg = img;
+  });
+  load(beyondFloorUrl, (img) => {
+    beyondFloorImg = img;
+  });
+}
+function lookFloor(look: TerrainLook | undefined): CanvasImageSource | undefined {
+  if (look === undefined) return undefined;
+  return look === 'beyond' ? (beyondFloorImg ?? undefined) : districtFloorImg[look];
+}
 // п27.7 (ADR-0226, 246 (е)): тайли й підлога мапи штурму бази з аркуша Gemini (конвертер
 // scripts/assets/convert_base_tiles_t276.py). assets/base-tiles.png 288 × 48: стовпці BASE_TILE_COL — скеля,
 // стіна приміщення, ґрати шахти, підлога кімнати; BASE_LOW_COL0.. — низькі перешкоди (ящики, пульт; вид — cellHash).
@@ -597,7 +622,8 @@ function baseArt(base: boolean, cells: readonly TerrainCell[]): BaseArt | null {
 }
 
 // Атлас району для бою: null — тайли як до п23.7.
-function districtAtlas(district: RegionId | undefined): { img: CanvasImageSource; sy: number } | null {
+function districtAtlas(district: TerrainLook | undefined): { img: CanvasImageSource; sy: number } | null {
+  if (district === 'beyond') return beyondTilesImg === null ? null : { img: beyondTilesImg, sy: 0 }; // п30.9: один ряд
   if (district === undefined || districtTilesImg === null) return null;
   return { img: districtTilesImg, sy: DISTRICT_ROW[district] * METRO_TILE };
 }
@@ -1383,6 +1409,37 @@ function drawJamFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: 'j
   ctx.globalAlpha = 1;
 }
 
+// п30.9 (ADR-0254): «Хвиля Голосу» — пурпурове кільце з Аватара росте до найдальшого ураженого і гасне, на кожному
+// ураженому — спалах-кільце; «менше руху» — кільце на повний радіус, що згасає (ADR-0125).
+export const VOICE_COLOR = '#ff2e88';
+export const VOICE_ALT = '#b45cff';
+function drawVoiceFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: 'voice' }>, t: number, cell: number): void {
+  const cx = a.at.x * cell + cell / 2;
+  const cy = a.at.y * cell + cell / 2;
+  const maxR = (a.radius + 0.5) * cell;
+  const r = a.calm === true ? maxR : 8 + (maxR - 8) * t;
+  ctx.globalAlpha = a.calm === true ? 0.6 * (1 - t) : 1 - t * 0.8;
+  ctx.strokeStyle = VOICE_COLOR;
+  ctx.lineWidth = 3;
+  ctx.shadowColor = VOICE_COLOR;
+  ctx.shadowBlur = IMPACT_GLOW;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = VOICE_ALT;
+  ctx.lineWidth = 2;
+  for (const p of a.targets) {
+    const d = (Math.hypot(p.x - a.at.x, p.y - a.at.y) + 0.5) * cell;
+    if (a.calm !== true && r < d) continue; // спалах — коли кільце дійшло до ураженого
+    ctx.beginPath();
+    ctx.arc(p.x * cell + cell / 2, p.y * cell + cell / 2, cell * 0.32, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.lineWidth = 1;
+  ctx.globalAlpha = 1;
+}
+
 export function drawBaseSprite(ctx: CanvasRenderingContext2D, b: BaseSprite): void {
   // спрайт — трохи вище центру клітинки; підпис «ВУЗОЛ» прибрано (фідбек
   // власника 2026-10-23: текст на геосцені зайвий)
@@ -1639,7 +1696,7 @@ function drawLowCrates(
   cells: readonly TerrainCell[],
   cell: number,
   dimFog = false,
-  district?: RegionId,
+  district?: TerrainLook,
   art: BaseArt | null = null // п27.7: штурм бази — ящики й пульт з атласа бази
 ): void {
   if (!cells.some((c) => c.low === true)) return; // без низьких — потік операцій як до п20.2 (аудит PR #529)
@@ -1735,7 +1792,7 @@ function drawFeatures(
   ctx: CanvasRenderingContext2D,
   cells: readonly TerrainCell[],
   cell: number,
-  district?: RegionId,
+  district?: TerrainLook,
   dimFog = false
 ): void {
   if (!cells.some((c) => c.feature === 'balcony' || c.feature === 'lamp')) return; // без особливостей — канва як до п26.5
@@ -1765,17 +1822,25 @@ function drawFeatures(
 // Без води — потік операцій канви як до п23.3.
 export const WATER_FILL = '#10293a';
 export const WATER_WAVE = '#3a9fc0';
-function drawWater(ctx: CanvasRenderingContext2D, cells: readonly TerrainCell[], cell: number, dimFog = false, district?: RegionId): void {
+function drawWater(
+  ctx: CanvasRenderingContext2D,
+  cells: readonly TerrainCell[],
+  cell: number,
+  dimFog = false,
+  district?: TerrainLook
+): void {
   if (!cells.some((c) => c.water === true)) return;
-  // п23.7 (ADR-0198): у бою району — мальований тайл води (ряд Порту атласа районів)
-  if (district !== undefined && districtTilesImg !== null) {
-    const img = districtTilesImg;
+  // п23.7 (ADR-0198): у бою району — мальований тайл води (ряд Порту атласа районів); п30.9 — безодня «того боку»
+  const da = districtAtlas(district);
+  if (da !== null) {
+    const img = da.img;
+    const sy = district === 'beyond' ? da.sy : DISTRICT_ROW.west * METRO_TILE;
     ctx.save();
     for (const c of cells) {
       if (c.water !== true) continue;
       ctx.globalAlpha = dimFog && !c.visible ? LOW_CRATE_FOG_ALPHA : 1;
       const sx = DISTRICT_WATER_COL * METRO_TILE;
-      ctx.drawImage(img, sx, DISTRICT_ROW.west * METRO_TILE, METRO_TILE, METRO_TILE, c.x * cell, c.y * cell, cell, cell);
+      ctx.drawImage(img, sx, sy, METRO_TILE, METRO_TILE, c.x * cell, c.y * cell, cell, cell);
     }
     ctx.restore();
     return;
@@ -1809,7 +1874,7 @@ export function drawNightTerrain(
   cells: readonly TerrainCell[],
   cell: number,
   px = 1, // Т.119: px buffer'а на CSS px — штрих і межа туману тримають товщину в CSS px
-  district?: RegionId, // п23.7 (ADR-0198): район бойовища — тайли й підлога району; без нього — як до п23.7
+  district?: TerrainLook, // п23.7 (ADR-0198): район бойовища — тайли й підлога району; п30.9 — «той бік»; без нього — як до п23.7
   dark = false, // п26.5 (ADR-0217): «Нетрі» — туман темніший (DARK_FOG)
   base = false, // п27.7 (ADR-0226): штурм бази — підлога коридорів, ґрати шахти, підлога кімнат, скеля і стіни з атласа бази
   day = 0 // п28.6 (ADR-0233): сила дня 0..1 — відтінок поверх терену, під туманом (0 — ніч, як до п28.6)
@@ -1823,7 +1888,7 @@ export function drawNightTerrain(
   if (metroBgImg !== null && metroTilesImg !== null) {
     // цілісна картина підлоги: cover на весь buffer, центр — у центрі канви
     // (квадратний ассет у квадратну канву 960×960 — рівномірний масштаб)
-    const floor = art?.floor ?? (district !== undefined ? districtFloorImg[district] : undefined) ?? metroBgImg;
+    const floor = art?.floor ?? lookFloor(district) ?? metroBgImg;
     const { w: iw, h: ih } = imgSize(floor);
     const scale = Math.max(w / iw, h / ih);
     const dw = iw * scale;
@@ -1864,7 +1929,7 @@ export function drawNightTerrain(
     }
     // декори — рідкий детермінований розклад на відкритих (без RNG); п20.2: не під ящиком
     for (const c of cells) {
-      if (art !== null) break; // п27.7: у штурмі бази декору метро (уламки авто, голограми) немає
+      if (art !== null || district === 'beyond') break; // п27.7: у штурмі бази декору метро (уламки авто, голограми) немає; п30.9 — і «по той бік»
       if (c.blocked || c.low === true || c.water === true || c.feature !== undefined) continue; // п26.5: не під особливістю
       const dcol = decorCol(c.x, c.y);
       if (dcol === null) continue;
@@ -2471,6 +2536,10 @@ export function drawAnimFrame(
   }
   if (a.kind === 'jam') {
     drawJamFrame(ctx, a, t, cell);
+    return;
+  }
+  if (a.kind === 'voice') {
+    drawVoiceFrame(ctx, a, t, cell);
     return;
   }
   // п27.6 (ADR-0225; 168 (а)): дії ролей — кадр поверх клітинки; «менше руху» — нерухомий знак, що згасає

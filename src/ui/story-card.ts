@@ -23,6 +23,7 @@ import {
   STORY_SPEAKERS,
   STORY_TEXTS,
   dealLabels,
+  storyText,
   type StorySpeakerKey,
 } from './story-texts';
 import speakersUrl from '../../assets/speakers.png';
@@ -82,7 +83,7 @@ export function storyView(party: Pick<Party, 'roster' | 'econ' | 'story'> & Part
   const t = STORY_TEXTS[card.id];
   if (t === undefined) throw new Error('Немає тексту сюжетної картки: ' + card.id);
   const choices = storyChoices(party.story);
-  let text = t.text + (choices !== null && t.offer !== undefined ? ' ' + t.offer : '');
+  let text = (storyText(card.id, party.campaign) ?? t.text) + (choices !== null && t.offer !== undefined ? ' ' + t.offer : ''); // п30.9: репліка за рішенням
   let view: Omit<StoryView, 'text' | 'buttons'>;
   if (card.speaker === 'soldier') {
     const id = entry.soldier ?? 's1';

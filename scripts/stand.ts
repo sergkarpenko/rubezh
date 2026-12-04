@@ -9,10 +9,12 @@
 // й підлогою району, низькими перешкодами й водою; п26.5 (ADR-0217) — і з особливостями району (бочки, балкони, ліхтарі,
 // темрява «Нетрів»); base=1 (п27.7, ADR-0226) — мапа штурму бази (`baseAssaultMap`, план з п'ятьма приміщеннями, пост
 // біля шахти) з тайлами й підлогою бази; units=1 — зразки бійців і ворогів зі значками наміру (око, стрілка) і ⚑ розриву на краю;
+// п30.9 (ADR-0254): beyond=1 — мапа «того боку» (`beyondMap`, seed — сід мапи) з тайлами й підлогою «того боку»; з units=1 — і Аватар
 // п28.6 (ADR-0233): day=0..1 — сила денного відтінку (як `battleDayLevel`), sky=clear|fog|rain|downpour і t=<мс> —
 // погода місії й риса району ambient-шаром на кадрі t (без `sky` і `t` — терен без ambient, як до п28.6); geo=1 — мапа міста (`drawGeoTerrain`, 768 × 432) з тим самим day. Готовність — `data-ready="1"` на `body`, невдале завантаження ассета — `data-error`; знімок — scripts/stand-shot.ts.
 import {
   initBaseTiles,
+  initBeyondTiles,
   drawGeoTerrain,
   drawNightTerrain,
   initGeoMap,
@@ -30,6 +32,7 @@ import {
 import { makeTestMap } from '../src/core/map';
 import { districtMap } from '../src/core/mission';
 import { baseAssaultMap } from '../src/core/base-map';
+import { beyondMap } from '../src/core/beyond';
 import { createBasePlan } from '../src/core/base';
 import { REGION_IDS, type RegionId } from '../src/core/regions';
 import type { TerrainCell } from '../src/core/render-core';
@@ -46,6 +49,7 @@ const dq = q.get('district');
 const district = REGION_IDS.find((r) => r === dq) as RegionId | undefined;
 // п26.4 (ADR-0216): corners=1 — мапа місії зонда (чотири чисті кути); без нього — мапа інциденту
 const base = num('base', 0) === 1;
+const beyond = num('beyond', 0) === 1;
 const plan = createBasePlan();
 plan.places[5] = { kind: 'alchemy', level: 1 };
 plan.places[6] = { kind: 'infirmary', level: 1 };
@@ -53,9 +57,11 @@ plan.places[8] = { kind: 'post', level: 1 };
 plan.places[10] = { kind: 'barracks', level: 1 };
 const map = base
   ? baseAssaultMap(plan, num('seed', 1)).map
-  : district !== undefined
-    ? districtMap(district, num('seed', 1), num('corners', 0) === 1)
-    : makeTestMap(num('seed', 1), 20, 20, num('density', 0.08));
+  : beyond
+    ? beyondMap(num('seed', 1))
+    : district !== undefined
+      ? districtMap(district, num('seed', 1), num('corners', 0) === 1)
+      : makeTestMap(num('seed', 1), 20, 20, num('density', 0.08));
 const fog = num('fog', 0);
 const cells: TerrainCell[] = [];
 for (let y = 0; y < map.height; y++)
@@ -92,6 +98,7 @@ if (units) {
   initPixelSprites((w: number, h: number) => Object.assign(document.createElement('canvas'), { width: w, height: h }));
 }
 if (base) initBaseTiles(load);
+if (beyond) initBeyondTiles(load);
 if (district !== undefined) {
   initDistrictTiles(load);
   initDistrictFloors(load);
@@ -116,7 +123,7 @@ const draw = (): void => {
     document.body.dataset.ready = '1';
     return;
   }
-  drawNightTerrain(ctx, canvas.width, canvas.height, cells, BCELL, 1, district, map.vision !== undefined, base, day);
+  drawNightTerrain(ctx, canvas.width, canvas.height, cells, BCELL, 1, beyond ? 'beyond' : district, map.vision !== undefined, base, day);
   if (units) {
     // зразки (п26.5): перші вільні клітинки ряду — бійці ліворуч, вороги праворуч; ⚑ — на правому краю
     const free = (y: number, xs: number[]): number => xs.find((x) => !map.blocked.has(x + ',' + y) && !map.low?.has(x + ',' + y)) ?? xs[0];
@@ -129,9 +136,9 @@ const draw = (): void => {
         ring: unitRing('player', 'p' + i),
         overwatch: i === 1,
       });
-    const demons: { y: number; intent?: 'watch' | 'retreat'; kind: 'demon' | 'golem' | 'eye' }[] = [
+    const demons: { y: number; intent?: 'watch' | 'retreat'; kind: 'demon' | 'golem' | 'eye' | 'avatar' }[] = [
       { y: 6, intent: 'watch', kind: 'demon' },
-      { y: 10, intent: 'retreat', kind: 'golem' },
+      { y: 10, intent: 'retreat', kind: beyond ? 'avatar' : 'golem' },
       { y: 13, kind: 'eye' },
     ];
     for (const d of demons)

@@ -405,7 +405,8 @@ export type Anim =
   | ShellAnim
   | JetAnim
   | SmokeAnim
-  | JamAnim;
+  | JamAnim
+  | VoiceAnim; // п30.9 (ADR-0254)
 
 // п29.10 (ADR-0244; ADR-0242, ADR-0243): снаряд «Грому» — дуга від стрільця до епіцентру перед вибухом; струмінь
 // «Гейзера» — клуби пари клітинками струменя (зміна HP — на цьому кадрі, Т.218); шашка — хмара наростає на своїх
@@ -438,6 +439,21 @@ export interface JamAnim extends CalmFlag {
   dur: number;
   start: number | null;
 }
+// п30.9 (ADR-0254; рішення власника «Маска на тілі з диму»): «Хвиля Голосу» — пурпурове кільце від Аватара до
+// найдальшого ураженого (радіус — у клітинках, евклідів), спалах на кожному ураженому; несе зміну HP (як вибух).
+export interface VoiceAnim extends CalmFlag, HpFxFlag {
+  kind: 'voice';
+  at: Vec2;
+  radius: number;
+  targets: Vec2[];
+  dur: number;
+  start: number | null;
+}
+export const VOICE_MS = 650;
+export function makeVoiceAnim(at: Vec2, targets: readonly Vec2[]): VoiceAnim {
+  const radius = Math.max(1, ...targets.map((p) => Math.hypot(p.x - at.x, p.y - at.y)));
+  return { kind: 'voice', at: { ...at }, radius, targets: targets.map((c) => ({ ...c })), dur: VOICE_MS, start: null };
+}
 export function makeShellAnim(from: Vec2, to: Vec2): ShellAnim {
   return { kind: 'shell', from: { ...from }, to: { ...to }, dur: SHELL_MS, start: null };
 }
@@ -450,9 +466,9 @@ export function makeSmokeAnim(cells: readonly Vec2[]): SmokeAnim {
 export function makeJamAnim(at: Vec2, radius: number, targets: readonly Vec2[]): JamAnim {
   return { kind: 'jam', at: { ...at }, radius, targets: targets.map((c) => ({ ...c })), dur: JAM_MS, start: null };
 }
-// Кадри, що несуть зміну HP (Т.218): трасер, вибух, число і струмінь (п29.10)
-export function carriesHp(a: Anim): a is TracerAnim | BoomAnim | DNumAnim | JetAnim {
-  return a.kind === 'tracer' || a.kind === 'boom' || a.kind === 'dnum' || a.kind === 'jet';
+// Кадри, що несуть зміну HP (Т.218): трасер, вибух, число, струмінь (п29.10) і хвиля Голосу (п30.9)
+export function carriesHp(a: Anim): a is TracerAnim | BoomAnim | DNumAnim | JetAnim | VoiceAnim {
+  return a.kind === 'tracer' || a.kind === 'boom' || a.kind === 'dnum' || a.kind === 'jet' || a.kind === 'voice';
 }
 
 // п27.6 (ADR-0220 п. 15, ADR-0225; 168 (а)): дія ролі на полі — «Польова допомога» (хрест і кільця на цілі),
@@ -1009,15 +1025,23 @@ export function animsFromEvents(
       continue;
     }
     if (e.type === 'voice_wave') {
-      // п30.8 (ADR-0253): «Хвиля Голосу» — спалах на кожному ураженому бійці (вигляд кодом до п30.9), числа шкоди;
-      // смерті — наступними подіями (death), як після пострілу
-      for (const h of e.hits) {
-        const t = byId.get(h.unitId);
-        if (t === undefined) continue;
+      // п30.8 (ADR-0253): числа шкоди; смерті — наступними подіями (death), як після пострілу.
+      // п30.9 (ADR-0254): один кадр — пурпурове кільце від Аватара (замість спалаху вибуху на кожному ураженому)
+      const src = byId.get(e.unitId);
+      const hit = e.hits.map((h) => byId.get(h.unitId)).filter((t): t is Unit => t !== undefined);
+      if (src !== undefined && hit.length > 0) {
         const bi = anims.length;
-        anims.push(makeBoomAnim(t.pos));
-        fx(bi, h.unitId, -h.damage);
-        if (seenUnit(t)) anims.push(dmgNum(t.pos, t.id, h.damage, i));
+        anims.push(
+          makeVoiceAnim(
+            src.pos,
+            hit.map((t) => t.pos)
+          )
+        );
+        for (const h of e.hits) fx(bi, h.unitId, -h.damage);
+        for (const h of e.hits) {
+          const t = byId.get(h.unitId);
+          if (t !== undefined && seenUnit(t)) anims.push(dmgNum(t.pos, t.id, h.damage, i));
+        }
       }
       i++;
       continue;
@@ -1156,11 +1180,11 @@ export const LOOK_AS: Readonly<Record<EnemyKind, EnemyKind>> = {
   caster: 'caster',
   queen: 'queen',
   warden: 'warden',
-  avatar: 'warden', // п30.8 (ADR-0253): до аркушів п30.9 Аватар Голосу малюється кадрами й бюстом Вартового
+  avatar: 'avatar', // п30.9 (ADR-0254): свої кадри й бюст (до п30.9 — Вартового, ADR-0253)
 };
 // п29.6 (ADR-0240): ряд бюста ворога (assets/enemy-portraits.png) — порядок ENEMY_ORDER, далі боси
-// п30.8 (ADR-0253): ряди аркуша — лише боси Фази 29 (бюст Аватара Голосу — п30.9; до того — ряд Вартового, LOOK_AS)
-export const FACE_ORDER: readonly EnemyKind[] = [...ENEMY_ORDER, 'queen', 'warden'];
+// п30.9 (ADR-0254): ряд 10 — бюст Аватара Голосу (явний перелік, урок 294 (е))
+export const FACE_ORDER: readonly EnemyKind[] = [...ENEMY_ORDER, 'queen', 'warden', 'avatar'];
 // п29.3: прозорість привида на полі (лише видимого — невидимий не малюється)
 export const SHADOW_ALPHA = 0.6;
 export const HELMET_SHAPES = 3;

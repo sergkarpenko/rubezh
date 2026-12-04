@@ -19,7 +19,7 @@ import { DOCTRINE_IDS, DOCTRINE_WINS, botDoctrine, type DoctrineId } from './doc
 import { geoDay } from './geo';
 import type { Party } from './save';
 
-export type StorySpeaker = 'curator' | 'technomancer' | 'district' | 'rift' | 'soldier';
+export type StorySpeaker = 'curator' | 'technomancer' | 'district' | 'rift' | 'soldier' | 'guide'; // п30.9: Провідниця
 
 /** Наслідок варіанта вибору: кредити, довіра району картки, загроза (кандидати ADR-0220 п. 9). */
 export interface StoryEffect {
@@ -66,6 +66,7 @@ export const DEAL_DAYS = [12, 24] as const;
 
 export const STORY_THREATS = [20, 40, 60, 75, 90] as const; // пороги загрози (ADR-0220 п. 10)
 export const STORY_KEYS = ['rift-anatomy', 'gate-bearing', 'gate-key'] as const; // ключові протоколи (research.ts)
+export const BEYOND_DAY_MIN = 1440; // п30.9: картка «перша доба по той бік» — через добу після входу в третю мету
 
 export interface StoryCard {
   id: string;
@@ -108,6 +109,16 @@ export const STORY_CARDS: readonly StoryCard[] = [
   { id: 'doctrine-2', speaker: 'curator' }, // п30.3: другий щабель доктрини — з входом у другу мету
   { id: 'heart-open', speaker: 'rift' },
   { id: 'victory-2', speaker: 'curator' },
+  // п30.9 (ADR-0254; рішення власника «8 карток, лише репліки»): третя мета «По той бік» — без вибору й нових правил;
+  // репліка входу — за союзником науки, першої вилазки — за доктриною, перемоги — за угодою з Голосом чи клятвою
+  { id: 'third-goal', speaker: 'guide' },
+  { id: 'beyond-day', speaker: 'guide' }, // перша доба по той бік (BEYOND_DAY_MIN після входу)
+  { id: 'sortie-1', speaker: 'guide' },
+  { id: 'sortie-2', speaker: 'rift' },
+  { id: 'sortie-3', speaker: 'guide' }, // третя вилазка — фінал відкрито
+  { id: 'sortie-lost', speaker: 'guide' }, // перша поразка вилазки
+  { id: 'finale-lost', speaker: 'rift' }, // перша поразка фіналу
+  { id: 'victory-3', speaker: 'guide' },
   ...STORY_THREATS.map((t) => ({ id: 'threat-' + t, speaker: 'rift' as const, ...(t === 40 ? { choice: THREAT_TRADE } : {}) })),
   { id: 'ally-pact', speaker: 'rift', choice: ALLY_PACT }, // п30.2: розвилка — на загрозі ALLY_PACT_THREAT
   { id: 'ally-district', speaker: 'district', districtAlly: true }, // п30.2: розвилка — район уперше без бонусу
@@ -168,6 +179,12 @@ function logTriggers(party: StoryParty, from: number): Set<string> {
     else if (e.type === 'rift_sealed') hit.add('seal-' + e.region);
     else if (e.type === 'heart_open') hit.add('heart-open');
     else if (e.type === 'campaign_victory2') hit.add('victory-2');
+    // п30.9 (ADR-0254): третя мета
+    else if (e.type === 'third_goal') hit.add('third-goal');
+    else if (e.type === 'sortie_won') hit.add('sortie-' + e.n);
+    else if (e.type === 'sortie_lost') hit.add('sortie-lost');
+    else if (e.type === 'finale_lost') hit.add('finale-lost');
+    else if (e.type === 'campaign_victory3') hit.add('victory-3');
     else if (e.type === 'region_trust' && party.campaign.regions[e.region].ally !== true) {
       // п30.2 (аудит PR #623): у району-союзника бонус не зникає — картки втрати й повернення бонусу не для нього
       const before = e.trust - e.delta;
@@ -258,6 +275,13 @@ function dynamicRegions(party: StoryParty, card: StoryCard, story: StoryState): 
   return undefined;
 }
 
+// п30.9 (ADR-0254): минула доба після входу в третю мету (подія third_goal), третя перемога ще не здобута.
+function beyondDay(party: StoryParty): boolean {
+  if (party.campaign.third === undefined || party.campaign.third.victoryDay !== undefined) return false;
+  const entry = party.geo.log.find((e) => e.type === 'third_goal');
+  return entry !== undefined && party.geo.minute >= entry.minute + BEYOND_DAY_MIN;
+}
+
 // Тригер стану: true — спрацював; рядок — спрацював з бійцем картки загону.
 // migrate — міграція сейва: «Брама доступна» — з «Ключем брами» і на паузі після поразки, пороги — за найвищою загрозою.
 function stateTrigger(party: StoryParty, id: string, migrate: boolean): boolean | string {
@@ -269,6 +293,7 @@ function stateTrigger(party: StoryParty, id: string, migrate: boolean): boolean 
   if (id === 'doctrine-2') return party.campaign.doctrine !== undefined && party.campaign.second !== undefined; // п30.3
   if (id === 'gate-open') return migrate ? gateKeyDone(party) : gateOpen(party);
   if (id === 'victory') return party.campaign.status === 'перемога';
+  if (id === 'beyond-day') return beyondDay(party); // п30.9
   if (id.startsWith('threat-')) return (migrate ? peakThreat(party) : party.campaign.threat) >= Number(id.slice('threat-'.length));
   if (id === 'first-rank') return soldierWithRank(party, 1) ?? false;
   if (id === 'first-veteran') return soldierWithRank(party, VETERAN_RANK) ?? false;

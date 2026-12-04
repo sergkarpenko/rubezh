@@ -17,9 +17,11 @@ import { DOCTRINE_ACCURACY, DOCTRINE_AID_BONUS, DOCTRINE_ASSAULT_AP, DOCTRINE_OV
 import { OVERWATCH_ACC_PENALTY } from '../core/combat';
 import { INDUSTRY_FORGE_TICKS_PCT, PATRON_LOSS_PCT, PORT_FORGE_PRICE_PCT, SLUMS_HIRE_PCT, SPIRES_RADAR_BONUS } from '../core/regions';
 import { STORY_TRUST } from '../core/story';
+import { SORTIE_TURN_LIMIT } from '../core/third-goal';
+import type { CampaignState } from '../core/campaign';
 
 /** Мовець картки в UI: голова району — свій для кожного району; боєць — з ростеру (портрет бійця). */
-export type StorySpeakerKey = 'curator' | 'technomancer' | RegionId | 'rift';
+export type StorySpeakerKey = 'curator' | 'technomancer' | RegionId | 'rift' | 'guide';
 
 export interface StorySpeakerInfo {
   name: string; // ім'я в заголовку картки (Голос Розриву — без імені)
@@ -35,6 +37,7 @@ export const STORY_SPEAKERS: Record<StorySpeakerKey, StorySpeakerInfo> = {
   east: { name: 'Бригадир Остап', role: 'Голова Промзони', col: 4 },
   south: { name: 'Стара Ганна', role: 'Голова Нетрів', col: 5 },
   rift: { name: 'Голос Розриву', role: 'Розрив', col: 6 },
+  guide: { name: 'Мирослава', role: 'Провідниця першої експедиції', col: 7 }, // п30.9 (ADR-0254): стовпець 7 — з аркуша п30.9
 };
 
 export interface StoryText {
@@ -179,7 +182,68 @@ export const STORY_TEXTS: Record<string, StoryText> = {
     text: 'Довіра до {a} просіла. Підтримайте нас — ми піднімемось, а голова {b} поступиться своєю часткою. Так у місті ведуть справи.',
   },
   'deal-2': { text: 'Знову {A}: люди чекають знаку від «Рубежу». Віддайте нам частку {b} — віддячимо довірою.' },
+  // п30.9 (ADR-0254; рішення власника «8 карток, лише репліки», «Тексти в PR»): третя мета «По той бік».
+  // Картки з реплікою за рішенням партії — текст з STORY_VARIANTS (тут — запасний, без рішення)
+  'third-goal': {
+    text: 'Живі з того боку! Я Мирослава, остання з першої експедиції «Рубежу». Тут земля бреше, а безодня голодна — тримайтеся мого сліду.',
+  },
+  'beyond-day': {
+    text:
+      'Тут немає доби, є лише Голос. Вилазка — до ' +
+      SORTIE_TURN_LIMIT +
+      ' ходів: довше — і місто за спиною платить загрозою. Евакуації немає: лише вперед.',
+  },
+  'sortie-1': { text: 'Перший уламок Голосу наш. Він цього не чекав. Наступна вилазка — глибше.' },
+  'sortie-2': { text: 'Ти ходиш моєю землею, людино, і краєш мій голос на шматки. Ще один — і я сам вийду тобі назустріч.' },
+  'sortie-3': {
+    text: 'Третій уламок наш — джерело відкрилось. Там Аватар Голосу, і його хвиля б’є всіх, кого він бачить: ховайтеся за кристали.',
+  },
+  'sortie-lost': {
+    text: 'Безодня забрала вилазку, а місто заплатило загрозою. Я теж колись поверталась сама. Перепочиньмо — і знову вперед.',
+  },
+  'finale-lost': { text: 'Мій Аватар вистояв, а твоє місто тремтить. Повертайся, людино: джерело нікуди не дінеться. Я — теж.' },
+  'victory-3': { text: 'Аватар упав, і Голос замовк. Вперше за роки по той бік тихо. Ходімо додому, «Рубіж».' },
 };
+
+/**
+ * п30.9 (ADR-0254; ADR-0246 п. 19): репліки карток третьої мети за рішеннями партії — вхід за союзником науки
+ * (Ярема чи Зоряна), перша вилазка — за доктриною, перемога — за угодою з Голосом чи клятвою загону. Ключа немає
+ * серед варіантів (рішення не ухвалено) — текст STORY_TEXTS.
+ */
+export const STORY_VARIANTS: Record<string, { key: (c: CampaignState | undefined) => string | undefined; texts: Record<string, string> }> =
+  {
+    'third-goal': {
+      key: (c) => (c?.allies ?? []).find((a) => a === 'curator' || a === 'technomancer'),
+      texts: {
+        curator:
+          'Живі з того боку! Ярема досі пам’ятає першу експедицію — отже, і мене. Я Мирослава. Тут земля бреше, а безодня голодна: тримайтеся мого сліду.',
+        technomancer:
+          'Живі з того боку! Ваші руни — робота Зоряни, впізнаю навпомацки. Я Мирослава, з першої експедиції. Тримайтеся мого сліду: безодня голодна.',
+      },
+    },
+    'sortie-1': {
+      key: (c) => c?.doctrine,
+      texts: {
+        assault: 'Ви б’єте, як таран, — Голос цього не чекав. Перший уламок наш. Далі глибше: не дайте штурмовикам загнатись у безодню.',
+        watch: 'Ваші снайпери бачать крізь пітьму того боку — Голос цього не чекав. Перший уламок наш. Далі глибше, тримайте дозор.',
+        techno: 'Ваша техномагія тут співає інакше: рани гояться, руни світять ясніше. Перший уламок наш. Далі — глибше.',
+      },
+    },
+    'victory-3': {
+      key: (c) => (c?.allies ?? []).find((a) => a === 'rift' || a === 'squad'),
+      texts: {
+        rift: 'Аватар упав, і Голос замовк — навіть той, що торгувався з вами. Угоди більше немає: немає з ким. Ходімо додому, «Рубіж».',
+        squad: 'Аватар упав, і Голос замовк. Ваш загін тримав клятву до останнього бою — додому я веду вже не експедицію, а братство.',
+      },
+    },
+  };
+
+/** п30.9: текст картки з урахуванням репліки за рішенням партії (STORY_VARIANTS). */
+export function storyText(id: string, c: CampaignState | undefined): string | undefined {
+  const v = STORY_VARIANTS[id];
+  const k = v?.key(c);
+  return (k !== undefined ? v?.texts[k] : undefined) ?? STORY_TEXTS[id]?.text;
+}
 
 /** п30.5 (ADR-0250): бонус першого щабля — підказка рядка доктрини в «Ростері загону». */
 export const DOCTRINE_TIER1: Record<DoctrineId, string> = {
