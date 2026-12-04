@@ -36,6 +36,8 @@ export const THREAT_PROBE_LEFT_DETECTED = 6; // виявлений зонд ві
 export const THREAT_PROBE_LEFT_UNDETECTED = 2; // невиявлений зонд відлетів (радар має ціну)
 export const THREAT_MISSION_WON = -1; // виграна місія стримує загрозу
 export const THREAT_BATTLE_LOST = 10; // п18.4: програний штурм бази чи фінал (ADR-0153 п. 13)
+// п30.6 (ADR-0251; рішення власника «Супровід 7, поразка +20»): програне «Серце Розриву» — +20 (печать — як і раніше +10).
+export const THREAT_HEART_LOST = 20;
 // п18.4 (ADR-0153 п. 16): штурм бази — коли загроза вперше досягає порога (по одному на поріг).
 export const ASSAULT_THRESHOLDS: readonly number[] = [60, 75, 90];
 
@@ -197,7 +199,8 @@ export function threatDelta(log: GeoEvent[], i: number): number {
   if (e.type === 'probe_left') return probeLeftDelta(log, i, e.probeId);
   if (e.type === 'assault_lost' || e.type === 'gate_lost') return THREAT_BATTLE_LOST; // п18.4
   // п27.4 (ADR-0223, рішення власника «Як до Брами»): програна печать чи «Серце» — як програна Брама
-  if (e.type === 'seal_lost' || e.type === 'heart_lost') return THREAT_BATTLE_LOST;
+  if (e.type === 'seal_lost') return THREAT_BATTLE_LOST;
+  if (e.type === 'heart_lost') return THREAT_HEART_LOST; // п30.6 (ADR-0251)
   if (e.type === 'story_choice') return e.threat ?? 0; // п27.2 (ADR-0221): вибір на сюжетній картці
   return 0;
 }

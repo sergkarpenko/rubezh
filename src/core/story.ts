@@ -413,7 +413,8 @@ export function chooseStory(party: Pick<Party, 'econ' | 'geo' | 'campaign'>, sto
 
 // Правило бота (рішення власника, ADR-0221 п. 2): варіант, що не знижує довіру й не додає загрози; обидва чи жоден —
 // перший доступний. 'first' / 'second' — завжди перший / другий (якщо доступний), для probe варіантів.
-export type StoryBotRule = 'rule' | 'first' | 'second';
+// п30.6 (ADR-0251): 'third' — третій варіант (доктрина «Техномагія», третій район-покровитель; угода — відмова) для probe.
+export type StoryBotRule = 'rule' | 'first' | 'second' | 'third';
 
 // п30.3 (ADR-0248; ADR-0246 п. 15): тривалі рішення за правилом 'rule' — доктрина найчисленнішої ролі (botDoctrine),
 // покровитель — район найвищої довіри (нічия — перший варіант), угода — прийняти, лише коли вигода повертає бонус
@@ -459,6 +460,8 @@ export function botStoryOption(
   if (lasting !== null) pick = lasting;
   else if (rule === 'second')
     pick = Math.min(1, options.length - 1); // аудит PR #624: покровитель з одним варіантом
+  else if (rule === 'third')
+    pick = Math.min(2, options.length - 1); // п30.6 (ADR-0251)
   else if (rule === 'rule' && !safe(0) && safe(1)) pick = 1;
   if (ok(pick)) return pick;
   return options.findIndex((_, i) => ok(i)); // усі варіанти одночасно недоступні не бувають: хоч один без витрати

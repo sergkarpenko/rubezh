@@ -39,6 +39,7 @@ import {
   ALLY_THREAT_PER_DAY,
   ALLY_TROPHY_MULT,
   THREAT_BATTLE_LOST,
+  THREAT_HEART_LOST,
   THREAT_PER_DAY,
 } from '../core/campaign';
 import { STORY_SPEAKERS } from './story-texts';
@@ -399,12 +400,13 @@ describe('п27.8: вкладка «Сюжет»', () => {
     expect(t).toContain('поразка чи евакуація — +' + THREAT_BATTLE_LOST + ' загрози і повтор через добу');
     expect(t).toContain('Серце Розриву — після всіх печатей: бій за правилами Брами, ' + HEART_ENEMIES + ' ворогів (+1 з 5-м бійцем)');
     expect(t).toContain('і бос «Вартовий» (вкладка «Вороги й спорядження»)'); // п29.7 (ADR-0241)
+    expect(t).toContain('другий рядок рахунку; поразка — +' + THREAT_HEART_LOST + ' загрози і повтор через добу'); // п30.6
     expect(t).toContain('+' + THREAT_PER_DAY + ' за добу');
   });
 
   it('аудит PR #597: літерали README про сюжет і другу мету — числа ядра (README будується не з констант)', () => {
     expect(STORY_THREATS).toEqual([20, 40, 60, 75, 90]);
-    expect([SEAL_RETURN_TRUST, HEART_ENEMIES, THREAT_BATTLE_LOST, THREAT_PER_DAY]).toEqual([25, 5, 10, 2]);
+    expect([SEAL_RETURN_TRUST, HEART_ENEMIES, THREAT_BATTLE_LOST, THREAT_HEART_LOST, THREAT_PER_DAY]).toEqual([25, 7, 10, 20, 2]); // п30.6
     expect([CHAMPION_THREAT, CHAMPION_CHANCE]).toEqual([40, 0.5]);
     expect(STORY_CARDS.length).toBe(47); // README: «47 сюжетних карток (39 у першій меті і вісім у другій)»
     // п30.3 (ADR-0248): README — доктрина, покровитель, угоди — числа ядра
