@@ -258,7 +258,7 @@ describe('п30.8: фінал «джерело Голосу»', () => {
     const d = deps();
     renderOperations(party, d);
     expect(rows()[0]).toBe(
-      '◎Джерело Голосу · фінал третьої мети · Аватар Голосу і 7 ворогів · без евакуації · ліміт 12 ходів▶ Фінал: джерело Голосу'
+      '◎Джерело Голосу · фінал третьої мети · Аватар Голосу і 5 ворогів · без евакуації · ліміт 12 ходів▶ Фінал: джерело Голосу'
     );
     expect(document.getElementById('btn-sortie')).toBeNull();
     (document.getElementById('btn-finale') as HTMLButtonElement).click();

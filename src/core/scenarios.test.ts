@@ -5,12 +5,12 @@ import { geoDay } from './geo';
 import { serializeParty } from './save';
 import { createAssault } from './assault';
 import { readySoldiers } from './squad';
-import { canEnterThirdGoal, enterThirdGoal, sortieOpen } from './third-goal';
+import { SORTIES, canEnterThirdGoal, enterThirdGoal, finaleOpen, sortieOpen } from './third-goal';
 import { SCENARIOS, buildScenarioSave, landedKinds, scenarioParty, scenarioSave, type ScenarioId } from './scenarios';
 
 describe('Т.218: сценарії для перевірки (SCENARIOS)', () => {
-  it('вісім віх з унікальними id, назвою й описом (п30.7 — «Після «Серця»»)', () => {
-    expect(SCENARIOS.map((s) => s.id)).toEqual(['kinds', 'arsenal', 'assault', 'gate', 'gate-retry', 'edge', 'fleet', 'heart']);
+  it("дев'ять віх з унікальними id, назвою й описом (п30.7 — «Після «Серця»», п30.10 — «Перед джерелом»)", () => {
+    expect(SCENARIOS.map((s) => s.id)).toEqual(['kinds', 'arsenal', 'assault', 'gate', 'gate-retry', 'edge', 'fleet', 'heart', 'source']);
     for (const s of SCENARIOS) {
       expect(s.title.length).toBeGreaterThan(0);
       expect(s.desc.length).toBeGreaterThan(0);
@@ -34,6 +34,14 @@ describe('Т.218: сценарії для перевірки (SCENARIOS)', () =>
     expect(canEnterThirdGoal(p.campaign)).toBe(true);
     enterThirdGoal(p);
     expect(sortieOpen(p)).toBe(true);
+  }, 30_000);
+
+  it('п30.10: «Перед джерелом» — усі вилазки виграно, фінал відкритий, третьої перемоги ще немає', () => {
+    const p = scenarioParty('source');
+    expect(p.campaign.third?.sorties).toBe(SORTIES);
+    expect(finaleOpen(p)).toBe(true);
+    expect(p.campaign.third?.score).toBeUndefined();
+    expect(p.campaign.second?.score).toBeDefined();
   }, 30_000);
 
   it('детерміновано: два виклики — той самий сейв; сейв — повна партія (серіалізація назад — той самий рядок)', () => {

@@ -32,7 +32,9 @@ import { ALLY_PACT_THREAT, DEAL_DAYS, PATRON_DAY, STORY_CARDS, STORY_MONEY, STOR
 import { DOCTRINE_ACCURACY, DOCTRINE_AID_BONUS, DOCTRINE_ASSAULT_AP, DOCTRINE_OVERWATCH, DOCTRINE_WINS } from '../core/doctrine';
 import { SEAL_RETRY_MINUTES, SEAL_RETURN_TRUST } from '../core/second-goal';
 import { HEART_ENEMIES, NODE_HP } from '../core/assault';
-import { ENEMY_KINDS } from '../core/enemies';
+import { ENEMY_KINDS, VOICE_DAMAGE, VOICE_EVERY } from '../core/enemies';
+import { FINALE_ESCORT, SORTIES, SORTIE_ENEMIES, SORTIE_TURN_LIMIT } from '../core/third-goal';
+import { BEYOND_SIZE } from '../core/beyond';
 import {
   ALLY_ALLOWANCE_PCT,
   ALLY_SALARY_PCT,
@@ -41,6 +43,7 @@ import {
   THREAT_BATTLE_LOST,
   THREAT_HEART_LOST,
   THREAT_PER_DAY,
+  THREAT_PER_EXTRA_TURN,
 } from '../core/campaign';
 import { STORY_SPEAKERS } from './story-texts';
 import { CHAMPION_CHANCE, CHAMPION_THREAT } from '../core/broods';
@@ -414,6 +417,47 @@ describe('п27.8: вкладка «Сюжет»', () => {
     expect([PATRON_DAY, ...DEAL_DAYS, PATRON_LOSS_PCT]).toEqual([8, 12, 24, 150]);
     // п30.2 (ADR-0247): README — розвилки із союзниками, числа ядра
     expect([ALLY_ALLOWANCE_PCT, ALLY_SALARY_PCT, ALLY_THREAT_PER_DAY, ALLY_TROPHY_MULT, ALLY_PACT_THREAT]).toEqual([125, 50, 1, 2, 30]);
+  });
+
+  // п30.10 (ADR-0255; ADR-0246 EARS 12): колонка «Третя мета» у «Сюжеті» й Аватар у «Босах» — числа з ядра
+  it('третя мета: вилазки, ліміт ходів, фінал з Аватаром і «Хвилею Голосу» — числа ядра', () => {
+    const help = freshHelp();
+    const t = pane('help-story');
+    expect(SORTIES).toBe(3); // «трьох» — словом
+    expect(t).toContain('рахунки перших двох перемог лишаються');
+    expect(t).toContain(
+      'мапа ' +
+        BEYOND_SIZE +
+        ' × ' +
+        BEYOND_SIZE +
+        ' з кристалами й безоднею, ' +
+        SORTIE_ENEMIES[0] +
+        ', ' +
+        SORTIE_ENEMIES[1] +
+        ' і ' +
+        SORTIE_ENEMIES[2] +
+        ' ворогів (+1 з 5-м бійцем), без евакуації'
+    );
+    expect(t).toContain(
+      'Ліміт ' +
+        SORTIE_TURN_LIMIT +
+        ' ходів — за кожен понад +' +
+        THREAT_PER_EXTRA_TURN +
+        ' загрози; поразка — +' +
+        THREAT_BATTLE_LOST +
+        ' і повтор через добу'
+    );
+    const a = ENEMY_KINDS.avatar;
+    expect(t).toContain(
+      'після трьох вилазок: Аватар Голосу (HP ' + a.hp + ', броня ' + a.armor + ', промінь) і ' + FINALE_ESCORT + ' ворогів'
+    );
+    expect(t).toContain('кожен ' + VOICE_EVERY + '-й хід ворогів −' + VOICE_DAMAGE + ' HP кожному, кого Аватар бачить');
+    expect(t).toContain('третій рядок рахунку і кінець кампанії; поразка — +' + THREAT_HEART_LOST + ' загрози і повтор через добу');
+    expect(pane('help-foes')).toContain('Аватар Голосу — у фіналі третьої мети: HP ' + a.hp + ', броня ' + a.armor);
+    // README будується не з констант — його літерали третьої мети
+    expect([BEYOND_SIZE, ...SORTIE_ENEMIES, SORTIE_TURN_LIMIT, THREAT_PER_EXTRA_TURN, FINALE_ESCORT]).toEqual([20, 5, 6, 7, 12, 1, 5]);
+    expect([a.hp, a.armor, VOICE_EVERY, VOICE_DAMAGE, THREAT_HEART_LOST, THREAT_BATTLE_LOST]).toEqual([60, 2, 3, 2, 20, 10]);
+    help.close();
   });
 
   it('звук і погода: теми музики за сценою, тумблери, погода за місією і без неї на штурмі', () => {

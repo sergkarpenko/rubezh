@@ -411,7 +411,17 @@ describe('Т.218: «Сценарії для перевірки» — посил�
     btn('btn-start-scenarios').click();
     expect(visible('scenario-dialog')).toBe(true);
     const items = [...document.querySelectorAll<HTMLButtonElement>('#scenario-dialog .scenario-item')];
-    expect(items.map((b) => b.dataset.scenario)).toEqual(['kinds', 'arsenal', 'assault', 'gate', 'gate-retry', 'edge', 'fleet', 'heart']);
+    expect(items.map((b) => b.dataset.scenario)).toEqual([
+      'kinds',
+      'arsenal',
+      'assault',
+      'gate',
+      'gate-retry',
+      'edge',
+      'fleet',
+      'heart',
+      'source',
+    ]);
     expect(items[3].querySelector('.scenario-title')?.textContent).toBe('Перед Брамою');
     expect(document.activeElement).toBe(items[0]);
     btn('btn-scenario-cancel').click();
