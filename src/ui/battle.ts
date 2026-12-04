@@ -46,6 +46,7 @@ import {
 import { completeHeart, completeSeal } from '../core/second-goal';
 import { SORTIE_TURN_LIMIT, completeFinale, completeSortie, sortieTurns } from '../core/third-goal';
 import { createFinaleMission, createSortieMission } from '../core/beyond';
+import { isBoss } from '../core/enemies'; // п30.8 (аудит PR #629): рамка боса
 import { applyMissionResult, deployRoles, missionSquad } from '../core/squad';
 import { RANK_NAMES, rankOf, type SoldierCareer } from '../core/career';
 // Т.28 (ADR-0091): броня й око загиблих — на склад, витратники зникають.
@@ -976,7 +977,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         overwatch: u.overwatch,
         ...intentOf(u), // п26.5 (ADR-0217): око / стрілка над видимим ворогом
         ward: u.ward, // п29.3 (ADR-0237 п. 5): «Оберіг» заклинача
-        ...(u.kind === 'queen' || u.kind === 'warden' ? { boss: true } : {}), // п29.5 (ADR-0239): рамка боса
+        ...(isBoss(u) ? { boss: true } : {}), // п29.5 (ADR-0239): рамка боса; п30.8 (аудит PR #629): і Аватара
         ...(wardenShielded(st, u) ? { shielded: true } : {}), // п29.5: щит Вартового
         ...(u.jammed === true ? { jammed: true } : {}), // п29.10 (ADR-0244): заглушений «Глушником» — значок перешкод
         pose: u.id === firingId ? 'fire' : undefined, // П14.2 (ADR-0072)

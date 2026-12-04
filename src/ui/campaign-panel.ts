@@ -249,7 +249,16 @@ export function defeatText(party: Party): string {
     const head = 'Загроза Розриву досягла ' + THREAT_MAX + ' на ' + (c.defeatDay ?? geoDay(party.geo)) + '-й добі.';
     // п27.4 (ADR-0223): поразка в другій меті — перша перемога лишається в рахунку
     // п30.7 (аудит PR #628): поразка в третій меті — вилазки
-    if (c.third) return head + ' Третя мета: вилазок ' + c.third.sorties + ' з ' + SORTIES + '.';
+    // п30.8 (аудит PR #629): після всіх вилазок — і фінал
+    if (c.third)
+      return (
+        head +
+        ' Третя мета: вилазок ' +
+        c.third.sorties +
+        ' з ' +
+        SORTIES +
+        (c.third.sorties >= SORTIES ? ', фінал «джерело Голосу» не взято.' : '.')
+      );
     return c.second ? head + ' Друга мета: печатей ' + c.second.sealed.length + ' з ' + REGION_IDS.length + '.' : head;
   }
   return 'Банкрутство — немає боєготових і кредитів на вербування.'; // превʼю власника дослівно

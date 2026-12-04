@@ -15,7 +15,7 @@
 import { campaignScore, type CampaignState, type ThirdGoalState } from './campaign';
 import type { GameState } from './combat';
 import { geoDay } from './geo';
-import { SEAL_RETRY_MINUTES, settleTail } from './second-goal';
+import { SEAL_RETRY_MINUTES, settleTail, validScore } from './second-goal';
 import type { Party } from './save';
 
 export const SORTIES = 3;
@@ -131,21 +131,13 @@ export function copyThird(t: ThirdGoalState): ThirdGoalState {
   };
 }
 
-const SCORE_KEYS = ['probesShotDown', 'missionsWon', 'veteransAlive', 'moneyLeft', 'total'] as const;
-// п30.8: рахунок третьої перемоги — усі п'ять полів скінченні числа (як validScore другої мети)
-function validScore(v: unknown): boolean {
-  if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
-  const o = v as Record<string, unknown>;
-  return SCORE_KEYS.every((k) => typeof o[k] === 'number' && Number.isFinite(o[k]));
-}
-
 // Сейв v8 (п30.7): третя мета — лише після перемоги над «Серцем» (second.score), вилазок 0..SORTIES (ціле), повтор —
 // ціла хвилина ≥ 0 і лише поки не всі вилазки виграно. п30.8 (ADR-0253): повтор фіналу — ціла хвилина ≥ 0 лише після
-// всіх вилазок і до третьої перемоги; доба (ціла ≥ 1) і рахунок третьої перемоги — разом, лише після всіх вилазок і
+// всіх вилазок і до третьої перемоги; доба (ціла, не раніша за добу «Серця») і рахунок третьої перемоги — разом, лише після всіх вилазок і
 // лише за статусу «перемога», а статус «перемога» в третій меті — лише з ними.
 export function validThird(v: unknown, c: { status: unknown; second?: unknown }): boolean {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
-  const s = c.second as { score?: unknown } | undefined;
+  const s = c.second as { score?: unknown; victoryDay?: unknown } | undefined;
   if (s === undefined || s === null || s.score === null || s.score === undefined) return false;
   const t = v as Record<string, unknown>;
   const n = t.sorties;
@@ -154,7 +146,9 @@ export function validThird(v: unknown, c: { status: unknown; second?: unknown })
   const minute = (m: unknown): boolean => Number.isInteger(m) && (m as number) >= 0;
   if (t.sortieReadyAt !== undefined && (!minute(t.sortieReadyAt) || all)) return false;
   const won = t.victoryDay !== undefined || t.score !== undefined;
-  if (won && (!Number.isInteger(t.victoryDay) || (t.victoryDay as number) < 1 || !validScore(t.score) || !all)) return false;
+  // аудит PR #629: третя перемога — не раніше за другу
+  const day2 = typeof s.victoryDay === 'number' ? s.victoryDay : 1;
+  if (won && (!Number.isInteger(t.victoryDay) || (t.victoryDay as number) < day2 || !validScore(t.score) || !all)) return false;
   if (t.finaleReadyAt !== undefined && (!minute(t.finaleReadyAt) || !all || won)) return false;
   return won === (c.status === 'перемога');
 }

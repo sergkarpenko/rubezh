@@ -226,7 +226,12 @@ export function soundOrder(events: readonly GameEvent[]): GameEvent[] {
     // п29.10: і струмінь «Гейзера» (смерті від нього ядро пише раніше за подію jet)
     if (
       cause !== undefined &&
-      (cause.type === 'shot' || cause.type === 'grenade' || cause.type === 'barrel_shot' || cause.type === 'jet')
+      // п30.8 (аудит PR #629): і «Хвиля Голосу» («Щит» бійця ядро пише раніше за подію voice_wave)
+      (cause.type === 'shot' ||
+        cause.type === 'grenade' ||
+        cause.type === 'barrel_shot' ||
+        cause.type === 'jet' ||
+        cause.type === 'voice_wave')
     ) {
       out.push(cause, ...events.slice(i, j));
       i = j + 1;

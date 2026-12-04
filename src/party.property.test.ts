@@ -253,7 +253,7 @@ const FINALE: Cmd[] = [
   { t: 'sortie', n: 0, i: 2 },
   { t: 'sortie', n: 1, i: 2 },
   { t: 'finale', n: 3, i: 0 },
-  { t: 'days', n: 0, i: 0 }, // програний бій — повтор через добу
+  { t: 'days', n: 0, i: 0 }, // програний бій — повтор через добу (виграний — наступний «finale» відмова)
   { t: 'finale', n: 16, i: 2 },
 ];
 const SEALS_FIGHT: Cmd[] = [
@@ -1076,6 +1076,8 @@ function broken(p: Party): string[] {
 function play(seed: number, preset: DifficultyPreset, cmds: Cmd[], check: boolean): Party {
   let p = createParty(seed, preset);
   let score: string | undefined;
+  let score2: string | undefined; // аудит PR #629
+  let score3: string | undefined;
   for (const c of cmds) {
     const before = check ? serializeParty(p) : '';
     try {
@@ -1088,6 +1090,11 @@ function play(seed: number, preset: DifficultyPreset, cmds: Cmd[], check: boolea
     expect(broken(p), 'після команди ' + JSON.stringify(c)).toEqual([]);
     if (p.campaign.score !== null)
       expect(JSON.stringify(p.campaign.score), 'рахунок перемоги змінився').toBe((score ??= JSON.stringify(p.campaign.score)));
+    // аудит PR #629: рахунки другої й третьої перемог після перемоги теж не змінюються
+    const s2 = p.campaign.second?.score;
+    if (s2) expect(JSON.stringify(s2), 'рахунок другої перемоги змінився').toBe((score2 ??= JSON.stringify(s2)));
+    const s3 = p.campaign.third?.score;
+    if (s3) expect(JSON.stringify(s3), 'рахунок третьої перемоги змінився').toBe((score3 ??= JSON.stringify(s3)));
   }
   return p;
 }

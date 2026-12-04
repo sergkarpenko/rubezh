@@ -228,6 +228,9 @@ describe('п27.6: порядок звуків пачки і довідник ю�
       'death',
       'move',
     ]);
+    // п30.8 (аудит PR #629): «Щит» бійця перед «Хвилею Голосу» звучить після неї; смерть — слідом, як у лозі
+    const wave = ev({ type: 'voice_wave', unitId: 'avatar', hits: [] });
+    expect(soundOrder([ev({ type: 'shield' }), wave, d('s1')]).map((e) => e.type)).toEqual(['voice_wave', 'shield', 'death']);
     // без причини після серії — порядок як у лозі
     expect(soundOrder([ev({ type: 'move' }), d('a1'), ev({ type: 'turn' })]).map((e) => e.type)).toEqual(['move', 'death', 'turn']);
     expect(soundOrder([d('a1')]).map((e) => e.type)).toEqual(['death']);

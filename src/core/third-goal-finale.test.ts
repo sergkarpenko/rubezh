@@ -262,6 +262,8 @@ describe('п30.8: сейв v8 з фіналом третьої мети', () => 
     expect(bad((t) => delete t.score)).toThrow(/третя мета/);
     expect(bad((t) => delete t.victoryDay)).toThrow(/третя мета/);
     expect(bad((t) => (t.victoryDay = 0))).toThrow(/третя мета/);
+    // аудит PR #629: третя перемога — не раніше за другу
+    expect(bad((t, c) => (t.victoryDay = ((c.second as { victoryDay: number }).victoryDay ?? 1) - 1 || 0))).toThrow(/третя мета/);
     expect(bad((t) => ((t.score as Record<string, unknown>).total = 'x'))).toThrow(/третя мета/);
     expect(bad((t) => (t.sorties = SORTIES - 1))).toThrow(/третя мета/);
     expect(bad((t) => (t.finaleReadyAt = 10))).toThrow(/третя мета/);
