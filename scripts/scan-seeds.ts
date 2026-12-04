@@ -1,8 +1,11 @@
 // scripts/scan-seeds.ts — скан сідів повних партій бота (кандидат процесу 203, Т.218): для кожного сіду —
 // результат (зокрема банкрутство), доба кінця, загиблі, місії; з `--until <віха>` — доба, коли бот доходить до віхи
 // сценаріїв перевірки (src/core/scenarios.ts, ADR-0172). Для підбору фіксованих сідів тестів і віх.
+// З `--incidents` — партії з інцидентами районів (опція `incidents` у simulateParty, п23.4): без віхи — ще
+// стовпці інцидентів (з'явилось / місій / перемог / пропущено); без опції — як раніше, без інцидентів (290 (д)).
 //   node scripts/run-ts.mjs scripts/scan-seeds.ts -- --seeds 1-30 --preset норма --policy campaign
 //   node scripts/run-ts.mjs scripts/scan-seeds.ts -- --seeds 1-30 --until gate
+//   node scripts/run-ts.mjs scripts/scan-seeds.ts -- --seeds 1-30 --incidents [--until gate]
 // Детерміновано (ADR-0003); ≈ 0,1–0,3 с на партію.
 import type { DifficultyPreset } from '../src/core/campaign';
 import { geoDay } from '../src/core/geo';
@@ -30,23 +33,28 @@ if (
   !PRESETS.includes(preset) ||
   (args.includes('--until') && arg('until', '') === '')
 ) {
-  console.error('Використання: scan-seeds.ts -- [--seeds A-B] [--preset норма] [--policy campaign|default|science] [--until <id віхи>]');
+  console.error(
+    'Використання: scan-seeds.ts -- [--seeds A-B] [--preset норма] [--policy campaign|default|science] [--until <id віхи>] [--incidents]'
+  );
   process.exit(2);
 }
+const incidents = args.includes('--incidents');
 const untilId = arg('until', '');
 const sc = SCENARIOS.find((s) => s.id === untilId);
 if (untilId !== '' && sc === undefined) {
   console.error('Невідома віха: ' + untilId + ' (є: ' + SCENARIOS.map((s) => s.id).join(', ') + ')');
   process.exit(2);
 }
-console.log(sc ? '| сід | доба віхи |' : '| сід | результат | доба | загиблих | місій |');
-console.log(sc ? '| --- | --- |' : '| --- | --- | --- | --- | --- |');
+const incCols = incidents && !sc ? ' інцидентів | місій інцидентів | перемог в інцидентах | пропущено інцидентів |' : '';
+console.log((sc ? '| сід | доба віхи |' : '| сід | результат | доба | загиблих | місій |') + incCols);
+console.log((sc ? '| --- | --- |' : '| --- | --- | --- | --- | --- |') + (incCols ? ' --- | --- | --- | --- |' : ''));
 for (let seed = from; seed <= to; seed++) {
   if (sc) {
     let day = '—';
     simulateParty(seed, preset, {
       policy,
       maxDays: 60,
+      ...(incidents ? { incidents: true } : {}),
       ...(sc.second ? { second: true } : {}), // п30.7 (аудит PR #628): віха «Після «Серця»» — бот з другою метою
       until: (p) => {
         const ok = sc.until(p);
@@ -56,7 +64,8 @@ for (let seed = from; seed <= to; seed++) {
     });
     console.log(`| ${seed} | ${day} |`);
   } else {
-    const r = simulateParty(seed, preset, { policy });
-    console.log(`| ${seed} | ${r.outcome} | ${r.endDay} | ${r.soldiersLost} | ${r.missionsLaunched} |`);
+    const r = simulateParty(seed, preset, { policy, ...(incidents ? { incidents: true } : {}) });
+    const inc = incidents ? ` ${r.incidentsSpawned} | ${r.incidentsLaunched} | ${r.incidentsWon} | ${r.incidentsMissed} |` : '';
+    console.log(`| ${seed} | ${r.outcome} | ${r.endDay} | ${r.soldiersLost} | ${r.missionsLaunched} |${inc}`);
   }
 }
