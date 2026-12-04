@@ -22,7 +22,7 @@ import { mulberry32, type RNG, type Vec2 } from './combat';
 import { type AllyId, type DifficultyPreset, DEFAULT_PRESET, DIFFICULTY_MULTIPLIERS } from './campaign';
 import type { DoctrineId } from './doctrine';
 import type { RegionId, TrustChange } from './regions';
-import type { IncidentType } from './incidents';
+import type { IncidentReward, IncidentType } from './incidents';
 
 export const TICK_MINUTES = 30; // 1 тік = 30 хвилин; доба = 48 тіків
 export const WORLD_W = 16;
@@ -129,10 +129,11 @@ export type GeoEvent =
   | { type: 'region_out'; region: RegionId; minute: number }
   // п23.4 (ADR-0192 п. 12, ADR-0195): інциденти районів (записують incidents.ts з campaignTick і completeIncident);
   // довіру змінюють (trustDelta), загрозу — ні (threatDelta). evacuated — загін евакуювався з місії інциденту.
-  | { type: 'incident_spawned'; incidentId: string; incident: IncidentType; region: RegionId; pos: Vec2; minute: number }
-  | { type: 'incident_won'; incidentId: string; region: RegionId; minute: number }
+  // п30.4 (ADR-0249): pair — id парного інциденту; reward — нагорода перемоги; paired — пропущено, бо почато парний.
+  | { type: 'incident_spawned'; incidentId: string; incident: IncidentType; region: RegionId; pos: Vec2; minute: number; pair?: string }
+  | { type: 'incident_won'; incidentId: string; region: RegionId; minute: number; reward?: IncidentReward }
   | { type: 'incident_lost'; incidentId: string; region: RegionId; minute: number }
-  | { type: 'incident_missed'; incidentId: string; region: RegionId; evacuated?: true; minute: number }
+  | { type: 'incident_missed'; incidentId: string; region: RegionId; evacuated?: true; paired?: true; minute: number }
   // п27.2 (ADR-0221): вибір на сюжетній картці (записує story.ts); загрозу змінює threatDelta, довіру району — trustDelta,
   // кредити (money) — уже нараховано журналом економіки, тут — для журналу.
   | {

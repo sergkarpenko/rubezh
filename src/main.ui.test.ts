@@ -3965,7 +3965,8 @@ describePage('Т.218: сценарій для перевірки зі старт
 // поява з сідом партії (partyTick), рядок у панелі «Операції» (п28.2; до п28.2 — панель «Інциденти»), запуск через вікно спорядження, бій, завершення
 // за briefing.incident (completeIncident, премія за інцидент), рядки журналу; «До події» зупиняється на появі.
 describePage('п23.6: інцидент району — від появи до результату', () => {
-  const ESCORT_ROW = '⚠Ескорт техноманта · «Порт» · вікно 12 год · премія 140 · доведіть техноманта до точки евакуації▶ Запустити місію';
+  const ESCORT_ROW =
+    '⚠Ескорт техноманта · «Порт» · вікно 12 год · премія 140 · доведіть техноманта до точки евакуації▶ Запустити місію▶ За довіру +20▶ За трофеї ×2'; // п30.4: нагорода кнопкою
   it('сід 42: інцидент на межі 2-ї доби зупиняє «До події» — панель, «▶ Запустити місію», авто-бій, результат і журнал', async () => {
     startParty('42');
     const inc = (): string => document.getElementById('incident-incident1')?.textContent ?? ''; // п28.2: рядок «Операцій»
@@ -4004,6 +4005,22 @@ describePage('п23.6: інцидент району — від появи до �
     expect(log()).toContain('Інцидент у «Порт» розв’язано ✓');
     expect(log()).toContain('Премія за інцидент: +140');
     expect($('money').textContent).not.toBe(money); // виграно — премія (довіра «Порту» — 100, вища за стелю не росте)
+  });
+
+  // п30.4 (ADR-0249; рішення власника «Перед боєм»): нагорода «трофеї» — та сама перемога без премії, трофеї бою ×2
+  it('сід 42: «▶ За трофеї ×2» — перемога без премії, у журналі премії немає', async () => {
+    startParty('42');
+    for (let i = 0; i < 6 && !$('clock').textContent!.startsWith('Д2'); i++) btn('btn-event').click();
+    btn('btn-incident-incident1-trophy').click();
+    deploy();
+    const money = $('money').textContent;
+    await runAutoBattle();
+    expect($('bresult').textContent).toContain('ТЕХНОМАНТА ВИВЕДЕНО ✓');
+    expect($('bresult').textContent).toContain('Преміянемає');
+    closeBattle();
+    expect($('log').textContent).toContain('Інцидент у «Порт» розв’язано ✓');
+    expect($('log').textContent).toContain('⚑ Трофеї: демон +2, гончак +2'); // трофеї бою ×2
+    expect($('money').textContent).toBe(money);
   });
 });
 

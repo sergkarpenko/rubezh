@@ -59,7 +59,7 @@ import { missionTargets, type GeoState, type Probe, type ProbeKind } from './geo
 import { GOLEM_LIMIT, SWARM_SIZE, enemyMix, kindsForThreat, makeEnemies, makeEnemy, swarmCells } from './enemies';
 import { applyBroods, missionBrood } from './broods';
 import { regionOf, type RegionId } from './regions';
-import type { IncidentsState, IncidentType } from './incidents';
+import type { IncidentReward, IncidentsState, IncidentType } from './incidents';
 import { districtRelief, zoneCells } from './district-map';
 import { AMBUSH_CHANCE, AMBUSH_MAX, MISSION_CORNERS, missionLanding, mirrorZone, type Landing } from './landing';
 import type { DifficultyPreset } from './campaign';
@@ -437,6 +437,8 @@ export interface MissionBriefing {
   op?: MissionOp;
   // п23.4 (ADR-0195): місія інциденту — probeId несе id інциденту, kind — 'збирач' (склад, премії зонда немає).
   incident?: IncidentType;
+  // п30.4 (ADR-0249): нагорода, обрана гравцем на старті місії інциденту (без поля — «премія», як досі); ставить UI.
+  reward?: IncidentReward;
   // п23.7 (ADR-0198): район бойовища (вид тайлів і підлоги); у штурмі й брамі — немає (мапа бази й Брами).
   region?: RegionId;
   aliens: number; // прибульців на бойовищі

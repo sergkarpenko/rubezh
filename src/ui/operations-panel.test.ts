@@ -71,8 +71,8 @@ describe('п28.2: рядки інцидентів (п23.6, з панелі «І�
     const d = deps();
     renderOperations(party, d);
     expect(rows()).toEqual([
-      '⚠Якір Розриву · «Нетрі» · вікно 4,5 год · премія 140▶ Запустити місію', // п24.4 (231 (в)): десяткова кома
-      '⚠Порятунок цивільних · «Порт» · вікно 12 год · премія 140▶ Запустити місію',
+      '⚠Якір Розриву · «Нетрі» · вікно 4,5 год · премія 140▶ Запустити місію▶ За довіру +20▶ За трофеї ×2', // п24.4 (231 (в)): десяткова кома
+      '⚠Порятунок цивільних · «Порт» · вікно 12 год · премія 140▶ Запустити місію▶ За довіру +20▶ За трофеї ×2',
     ]);
     const els = [...document.querySelectorAll('#ops .op-incident')];
     expect(els.map((e) => e.id)).toEqual(['incident-incident2', 'incident-incident1']);
@@ -82,6 +82,25 @@ describe('п28.2: рядки інцидентів (п23.6, з панелі «І�
     expect(b.disabled).toBe(false);
     b.click();
     expect(d.launchIncident).toHaveBeenCalledWith('incident2');
+  });
+
+  // п30.4 (ADR-0249; рішення власника «Перед боєм»): нагорода — кнопкою старту; пара — підпис у рядку
+  it('нагорода: «За довіру» і «За трофеї» — той самий запуск з нагородою, ті самі умови; пара — підпис', () => {
+    const party = withIncidents([
+      incident({ pair: 'incident2' }),
+      incident({ id: 'incident2', type: 'якір', region: 'south', pair: 'incident1' }),
+    ]);
+    const d = deps();
+    renderOperations(party, d);
+    expect(rows().every((r) => r.includes(' · пара: старт закриє інший'))).toBe(true);
+    (document.getElementById('btn-incident-incident1-trust') as HTMLButtonElement).click();
+    (document.getElementById('btn-incident-incident2-trophy') as HTMLButtonElement).click();
+    expect(d.launchIncident.mock.calls).toEqual([
+      ['incident1', 'довіра'],
+      ['incident2', 'трофеї'],
+    ]);
+    renderOperations(party, deps({ inBattle: true }));
+    expect((document.getElementById('btn-incident-incident1-trust') as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('премія — за пресетом («легкий» 168, «складний» 126)', () => {

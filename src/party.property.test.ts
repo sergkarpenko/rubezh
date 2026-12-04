@@ -9,7 +9,8 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import type { Vec2 } from './core/combat';
 import { WORLD_H, WORLD_W, advanceTime, geoDay, missionTargets, type Probe } from './core/geo';
-import { createEconomy, creditMissionBonus, economyTick } from './core/economy';
+import { createEconomy, creditIncidentBonus, creditMissionBonus, economyTick } from './core/economy';
+import { completeIncident, INCIDENT_MAX_ACTIVE, INCIDENT_REWARDS, rewardPremium, startIncident } from './core/incidents';
 import {
   applyMissionResult,
   assignBotBranches,
@@ -186,6 +187,7 @@ const WEIGHTS = {
   second: 1,
   seal: 3,
   heart: 2,
+  incident: 2, // п30.4 (ADR-0249): старт інциденту з нагородою (пара — другий пропущено) і підсумок без бою
 } as const;
 // п19.3: buy — замовлення перехоплювача в «Кузні», assign — перепризначення ангара.
 const WEIGHTS_AIR = { gun: 1, intercept: 3, round: 1, repair: 2, mission: 3, reload: 2, gate: 2, buy: 1, assign: 1 } as const;
@@ -261,7 +263,7 @@ function tick(p: Party): void {
   hospitalTick(p.roster);
   interceptTick(p.intercept, p.geo);
   repairTick(p.intercept, p.geo);
-  campaignTick({ geo: p.geo, roster: p.roster, econ: p.econ }, p.campaign);
+  campaignTick({ geo: p.geo, roster: p.roster, econ: p.econ, seed: p.seed }, p.campaign); // п30.4: інциденти з сідом партії
   storyTick(p, p.story); // п27.2 (ADR-0221): як partyTick
   assault(p);
 }
@@ -506,6 +508,18 @@ function apply(p: Party, c: Cmd): Party {
         'перемога'
       ),
     story: () => storyCmd(p, c),
+    // п30.4 (ADR-0249): інцидент n — старт з нагородою i % 3 (як кнопка «Операцій»: пара — другий пропущено), підсумок без
+    // бою за n % 3 (перемога — премія лише з «премією», як finish у src/ui/battle.ts); інцидентів немає — відмова
+    incident: () => {
+      const list = p.campaign.incidents.list;
+      if (list.length === 0) throw new Error('інцидентів немає');
+      const inc = list[c.n % list.length];
+      const reward = INCIDENT_REWARDS[c.i % INCIDENT_REWARDS.length];
+      const outcome = (['перемога', 'поразка', 'евакуйовано'] as const)[c.n % 3];
+      startIncident(p.campaign.incidents, geo.log, inc.id, geo.minute);
+      completeIncident(p.campaign.incidents, geo.log, inc.id, outcome, geo.minute, reward);
+      if (outcome === 'перемога' && rewardPremium(reward)) creditIncidentBonus(econ, preset);
+    },
   };
   commands[c.t]();
   return p;
@@ -527,6 +541,18 @@ function broken(p: Party): string[] {
   const must = (ok: boolean, what: string): void => void (ok || bad.push(what));
   const inWorld = (c: Vec2): boolean => c.x >= 0 && c.y >= 0 && c.x < WORLD_W && c.y < WORLD_H;
   const day = geoDay(geo);
+
+  // п30.4 (ADR-0249): інциденти — не більше двох; пара — взаємна, у різних районах, з тим самим вікном
+  const incs = campaign.incidents.list;
+  must(incs.length <= INCIDENT_MAX_ACTIVE, 'інциденти: понад ліміт');
+  must(
+    incs.every((i) => {
+      if (i.pair === undefined) return true;
+      const mate = incs.find((o) => o.id === i.pair);
+      return mate !== undefined && mate.pair === i.id && mate.region !== i.region && mate.expiresAt === i.expiresAt;
+    }),
+    'інциденти: пара без партнера'
+  );
 
   // п27.2 (ADR-0221): сюжетні картки — кожна раз за партію, черга — з показаних, курсор у межах журналу;
   // вибір — лише на картках з вибором, і не більше одного на картку

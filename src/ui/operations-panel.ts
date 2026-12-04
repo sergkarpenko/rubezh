@@ -17,7 +17,8 @@ import { REGION_IDS, REGION_NAMES, type RegionId } from '../core/regions';
 import { hirePrice, incidentBonus } from '../core/economy';
 import { squadSize } from '../core/research';
 import { missionRisksBankruptcy, readySoldiers } from '../core/squad';
-import type { Incident, IncidentType } from '../core/incidents';
+import { REWARD_TROPHY_MULT, type Incident, type IncidentReward, type IncidentType } from '../core/incidents';
+import { TRUST_INCIDENT_REWARD } from '../core/regions';
 import { DEFENSE_TURNS } from '../core/mission';
 import type { Party } from '../core/save';
 import { el, setWhy } from './dom';
@@ -33,7 +34,7 @@ export interface OperationsDeps {
   launchGate(): void;
   launchSeal(region: RegionId): void;
   launchHeart(): void;
-  launchIncident(incidentId: string): void;
+  launchIncident(incidentId: string, reward?: IncidentReward): void; // п30.4: нагорода — кнопкою
 }
 
 // п27.4 (ADR-0223): цілі другої мети на зараз — «Серце», коли відкрите, інакше печаті доступних районів.
@@ -135,6 +136,9 @@ function riskWarn(party: Party): HTMLElement | null {
   return warn;
 }
 
+// п30.4: суфікс id кнопки нагороди (латиницею, як id інциденту)
+const REWARD_KEY: Record<IncidentReward, string> = { премія: 'premium', довіра: 'trust', трофеї: 'trophy' };
+
 function startButton(id: string, text: string, why: string | null, busy: boolean, onclick: () => void): HTMLButtonElement {
   const btn = document.createElement('button');
   btn.className = 'mission';
@@ -188,15 +192,18 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
         hoursText(incidentHoursLeft(inc, party.geo.minute)) +
         ' · премія ' +
         incidentBonus(party.campaign.preset) +
-        (INCIDENT_GOAL[inc.type] !== '' ? ' · ' + INCIDENT_GOAL[inc.type] : '')
+        (INCIDENT_GOAL[inc.type] !== '' ? ' · ' + INCIDENT_GOAL[inc.type] : '') +
+        (inc.pair !== undefined ? ' · пара: старт закриє інший' : '') // п30.4 (ADR-0249): робочий текст до п30.5
     );
     div.id = 'incident-' + inc.id;
     const why = incidentBlockReason(party, deps.isGameOver());
-    append(
-      div,
-      startButton(incidentBtnId(inc), '▶ Запустити місію', why, deps.inBattle(), () => deps.launchIncident(inc.id)),
-      true
-    );
+    const main = startButton(incidentBtnId(inc), '▶ Запустити місію', why, deps.inBattle(), () => deps.launchIncident(inc.id));
+    append(div, main, true);
+    // п30.4 (ADR-0249; рішення власника «Перед боєм»): нагорода — кнопкою старту; «Запустити місію» — премія, як досі.
+    // Робочі тексти до п30.5.
+    const extra = (reward: IncidentReward, text: string): HTMLButtonElement =>
+      startButton(incidentBtnId(inc) + '-' + REWARD_KEY[reward], text, why, deps.inBattle(), () => deps.launchIncident(inc.id, reward));
+    main.after(extra('довіра', '▶ За довіру +' + TRUST_INCIDENT_REWARD), extra('трофеї', '▶ За трофеї ×' + REWARD_TROPHY_MULT));
   }
 
   // зонди: на землі й збиті — місія; у повітрі — перехоплення
