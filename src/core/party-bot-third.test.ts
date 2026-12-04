@@ -55,5 +55,10 @@ describe('п30.10: бот партії в третій меті', () => {
     expect(plain.secondVictoryDay).toBeUndefined();
     expect(plain.sortiesFought).toBe(0);
     expect(plain.endDay).toBe(a.secondVictoryDay);
+    // third без second — партія кінчається на Брамі, як без обох опцій (аудит PR #631)
+    const only = simulateParty(1, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, third: true });
+    expect(only.firstVictoryDay).toBeUndefined();
+    expect(only.secondVictoryDay).toBeUndefined();
+    expect(only.endDay).toBe(a.firstVictoryDay);
   }, 60_000);
 });

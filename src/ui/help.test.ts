@@ -449,7 +449,13 @@ describe('п27.8: вкладка «Сюжет»', () => {
     );
     const a = ENEMY_KINDS.avatar;
     expect(t).toContain(
-      'після трьох вилазок: Аватар Голосу (HP ' + a.hp + ', броня ' + a.armor + ', промінь) і ' + FINALE_ESCORT + ' ворогів'
+      'після трьох вилазок: Аватар Голосу (HP ' +
+        a.hp +
+        ', броня ' +
+        a.armor +
+        ', промінь) і ' +
+        FINALE_ESCORT +
+        ' ворогів (+1 з 5-м бійцем), той самий ліміт'
     );
     expect(t).toContain('кожен ' + VOICE_EVERY + '-й хід ворогів −' + VOICE_DAMAGE + ' HP кожному, кого Аватар бачить');
     expect(t).toContain('третій рядок рахунку і кінець кампанії; поразка — +' + THREAT_HEART_LOST + ' загрози і повтор через добу');

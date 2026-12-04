@@ -1238,12 +1238,12 @@ export function partyBotHeartStep(party: Party, policy: PartyBotPolicy): Campaig
   return { fought: true, outcome: b.outcome, lost: b.lost, wounded: b.wounded };
 }
 
-// п30.10 (ADR-0255): вилазка третьої мети — щойно доступна і загін готовий (умови Брами); без «Позиції»: ліміт
-// ходів вилазки (кожен хід понад — загроза +1) не терпить дозору на місці.
+// п30.10 (ADR-0255): вилазка третьої мети — щойно доступна і загін готовий (умови Брами). Дозор — за політикою, як
+// у звичайній місії: у CAMPAIGN_POLICY (`hold: 'all'`) — з «Позицією» (аудит PR #631: без неї «норма» — 59,6 % замість 83,0 %).
 export function partyBotSortieStep(party: Party, policy: PartyBotPolicy): CampaignBattleInfo & { over: number } {
   const info = { fought: false, outcome: null, lost: 0, wounded: 0, over: 0 };
   if (!policy.missions || !sortieOpen(party) || !finalSquadReady(party, policy)) return info;
-  const b = botCampaignBattle(party, policy, createSortieMission, false);
+  const b = botCampaignBattle(party, policy, createSortieMission);
   const turns = sortieTurns(b.mission.state);
   completeSortie(party, b.outcome, turns);
   return { fought: true, outcome: b.outcome, lost: b.lost, wounded: b.wounded, over: sortieOver(turns) };

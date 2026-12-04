@@ -773,7 +773,9 @@ function thirdGoalHtml(retry: string): string {
     av.armor +
     ', промінь) і ' +
     FINALE_ESCORT +
-    ' ворогів, той самий ліміт. «Хвиля Голосу» — кожен ' +
+    ' ворогів (+1 з ' +
+    EXTRA_ENEMY_FROM +
+    '-м бійцем), той самий ліміт. «Хвиля Голосу» — кожен ' +
     VOICE_EVERY +
     '-й хід ворогів −' +
     VOICE_DAMAGE +
