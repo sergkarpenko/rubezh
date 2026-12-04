@@ -1,0 +1,156 @@
+// src/readme-p29.test.ts
+// Т.313 (кандидат 281 (г)): `README.md` будується не з констант — його числа Фази 29 (пороги нових істот, «Оберіг» і
+// лікування заклинача, інциденти «Оборона», «Ескорт» і «Гніздо», «Вартовий Серця» з вузлами щита) звіряються тут
+// з ядром: рядок, складений з констант, має стояти в тексті README дослівно. Зміна числа в ядрі без README (чи
+// навпаки) — червоний тест. Звірка решти README — пункт реліз-кроку (ADR-0135).
+import { describe, expect, it } from 'vitest';
+import readmeRaw from '../README.md?raw';
+import { NODE_HP, NODE_WANT, HEART_ENEMIES } from './core/assault';
+import { CAST_RANGE, MEND_AMOUNT, WARD_AMOUNT } from './core/combat';
+import { ENEMY_KINDS, ENEMY_ORDER, GOLEM_LIMIT, SOLO_KINDS, SWARM_LIMIT, SWARM_SIZE } from './core/enemies';
+import type { EnemyKind } from './core/enemies';
+import { INCIDENT_CHANCE, INCIDENT_TYPES, INCIDENT_WINDOW_MINUTES, NEST_GAP_DAYS, NEST_THREAT, PAIR_CHANCE } from './core/incidents';
+import {
+  CIVILIAN_HP,
+  DEFENSE_TURNS,
+  DEFENSE_WAVE,
+  DEFENSE_WAVES_AFTER,
+  GENERATOR_ARMOR,
+  GENERATOR_HP,
+  NEST_CAP,
+  NEST_EVERY,
+  escortZone,
+} from './core/mission';
+
+// Пробіли й переноси — одним пробілом: Prettier може перенести рядок README, числа від цього не міняються.
+const readme = readmeRaw.replace(/\s+/g, ' ');
+const dec = (n: number): string => String(n).replace('.', ','); // «0,5» — десятковий знак README
+// Числа, які README пише словом.
+const WORDS: Readonly<Record<number, string>> = { 2: 'двох', 3: 'трьох', 7: 'сімома', 8: 'вісім' };
+const word = (n: number): string => {
+  const w = WORDS[n];
+  if (w === undefined) throw new Error(`Немає слова для ${n}: додайте його в WORDS разом зі зміною README`);
+  return w;
+};
+
+describe('Т.313: числа Фази 29 у README.md — числа ядра', () => {
+  it('пороги загрози нових істот і перелік типів', () => {
+    // Як README називає тип у переліку порогів (демон — з початку, без порогу).
+    const label: Readonly<Record<Exclude<EnemyKind, 'demon' | 'queen' | 'warden' | 'avatar'>, string>> = {
+      hound: 'гончак',
+      golem: 'паровий латунний голем',
+      eye: 'око',
+      swarm: 'зграя з ' + word(SWARM_SIZE) + ' трутнів (HP ' + ENEMY_KINDS.swarm.hp,
+      bomber: 'підривник',
+      shadow: 'привид',
+      caster: 'заклинач',
+    };
+    expect(ENEMY_ORDER[0]).toBe('demon');
+    expect(ENEMY_KINDS.demon.fromThreat).toBe(0);
+    for (const k of ENEMY_ORDER.slice(1)) {
+      expect(readme, k).toContain(' ' + ENEMY_KINDS[k].fromThreat + ' — ' + label[k as keyof typeof label]);
+    }
+    expect(readme).toContain('Вороги — ' + word(ENEMY_ORDER.length) + ' типів');
+    // Аудит PR #635 (С1): голем стоїть у тому самому переліку — броня і ліміт на місію теж з ядра
+    const g = ENEMY_KINDS.golem.armor;
+    expect(GOLEM_LIMIT).toBe(1); // «не більше одного» — словом
+    expect(readme).toContain(
+      'голем (гармата на руці; броня ' +
+        g +
+        ' — кожне влучання пострілу на ' +
+        g +
+        " слабше, граната б'є повністю; не більше одного на місію)"
+    );
+    expect(SWARM_LIMIT).toBe(1);
+    expect(readme).toContain('на одне місце складу, одна в складі бою');
+    expect(SOLO_KINDS).toEqual(['shadow', 'caster']);
+    expect(readme).toContain('привид і заклинач — по одному на бій');
+  });
+
+  it('заклинач: «Оберіг» і лікування в радіусі', () => {
+    expect(readme).toContain(
+      'заклинач (не стріляє: «Оберіг» ' +
+        WARD_AMOUNT +
+        ' — щит, що поглинає шкоду, — чи лікування +' +
+        MEND_AMOUNT +
+        ' ворогу в радіусі ' +
+        CAST_RANGE +
+        ')'
+    );
+  });
+
+  it('поява інцидентів і «Гнізда»: імовірність, частки, поріг, проміжок і вікно', () => {
+    const types = INCIDENT_TYPES.length;
+    expect(INCIDENT_TYPES[types - 1]).toBe('гніздо');
+    expect(readme).toContain('з імовірністю ' + dec(INCIDENT_CHANCE) + " з'являється інцидент");
+    expect(readme).toContain('«Оборона» чи «Ескорт» (по 1/' + (types - 1) + ')');
+    expect(readme).toContain('з загрози ' + NEST_THREAT + ', не частіше раз на ' + NEST_GAP_DAYS + ' доби, — ще й «Гніздо»');
+    expect(readme).toContain("(тоді кожен із п'яти — 1/" + types + ')');
+    expect(types).toBe(5); // «п'яти» — словом
+    expect(readme).toContain('вікно — ' + INCIDENT_WINDOW_MINUTES / 60 + ' год');
+    // Аудит PR #635 (Н1): пара інцидентів (п30.1) — у тому самому рядку README
+    expect(readme).toContain('1 з ' + 1 / PAIR_CHANCE + ' появ — пара');
+  });
+
+  it('«Оборона»: генератор, хвилі й умова перемоги', () => {
+    expect(DEFENSE_WAVES_AFTER).toHaveLength(2);
+    const [w1, w2] = DEFENSE_WAVES_AFTER;
+    expect(readme).toContain(
+      '«Оборона»: генератор (HP ' +
+        GENERATOR_HP +
+        ', броня ' +
+        GENERATOR_ARMOR +
+        ', нерухомий) у зоні висадки, хвилі по ' +
+        DEFENSE_WAVE +
+        ' ворогів з краю мапи після ' +
+        w1 +
+        '-го і ' +
+        w2 +
+        '-го ходу ворогів; перемога — генератор цілий після ' +
+        DEFENSE_TURNS +
+        '-го ходу ворогів'
+    );
+  });
+
+  it('«Ескорт»: техномант і точка евакуації', () => {
+    const zone = escortZone();
+    const side = Math.sqrt(zone.length);
+    expect(Number.isInteger(side)).toBe(true);
+    expect(readme).toContain(
+      '«Ескорт»: беззбройний техномант (HP ' + CIVILIAN_HP + ') з кута висадки має дійти живим до точки евакуації ' + side + ' × ' + side
+    );
+  });
+
+  it('«Гніздо»: матка, зграї і ліміт трутнів', () => {
+    const q = ENEMY_KINDS.queen;
+    expect(readme).toContain(
+      '«Гніздо»: «Матка гнізда» (бос, HP ' +
+        q.hp +
+        ', броня ' +
+        q.armor +
+        ', нерухома) у лігві в дальньому куті з охороною; кожен ' +
+        NEST_EVERY +
+        '-й хід ворогів кличе зграю з ' +
+        SWARM_SIZE +
+        ' трутнів, на другій стадії (HP ≤ ½) — щоходу, живих трутнів до ' +
+        NEST_CAP
+    );
+  });
+
+  it('«Серце Розриву»: склад, «Вартовий Серця» і вузли щита', () => {
+    const w = ENEMY_KINDS.warden;
+    expect(readme).toContain('із ' + word(HEART_ENEMIES) + ' ворогами (плюс один, коли бійців п');
+    expect(readme).toContain(
+      'босом «Вартовий Серця» (HP ' +
+        w.hp +
+        ', броня ' +
+        w.armor +
+        '; раз за хід — промінь ' +
+        w.weapon.damage.join('–') +
+        ' по всіх бійцях на лінії до ' +
+        w.weapon.range +
+        ' клітинок'
+    );
+    expect(readme).toContain('поки живий хоч один із ' + word(NODE_WANT.length) + ' вузлів щита, HP ' + NODE_HP + ')');
+  });
+});
