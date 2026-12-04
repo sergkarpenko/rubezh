@@ -1,18 +1,28 @@
 // п30.10 (ADR-0255; ADR-0246 п. 15, EARS 12): бот партії в третій меті — вилазки «по той бік» і фінал «джерело Голосу»
 // (кроки partyBotSortieStep / partyBotFinaleStep, опція simulateParty `third`).
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CAMPAIGN_POLICY, partyBotFinaleStep, partyBotSortieStep, simulateParty, type PartyBotPolicy } from './party-bot';
 import { scenarioParty } from './scenarios';
 import { SORTIES, SORTIE_RETRY_MINUTES, sortieOpen } from './third-goal';
 import { createParty, type Party } from './save';
-import { autoBattle } from './ai-bot';
 
-// Т.310 (296 (г)): режим дозору бою бота — четвертий аргумент autoBattle; обгортка кличе справжній бій.
+// Т.310 (296 (г)): режим дозору бою бота — четвертий аргумент autoBattle; обгортка кличе справжній бій і пише лише
+// режим дозору (не GameState — аудит PR #632, 7); журнал режимів — у vi.hoisted, бо vi.mock піднімається вгору файла.
+const holds = vi.hoisted(() => [] as unknown[]);
 vi.mock('./ai-bot', async (orig) => {
   const m = await orig<typeof import('./ai-bot')>();
-  return { ...m, autoBattle: vi.fn(m.autoBattle) };
+  return {
+    ...m,
+    autoBattle: (...args: Parameters<typeof m.autoBattle>) => {
+      holds.push(args[3]);
+      return m.autoBattle(...args);
+    },
+  };
 });
-const lastHold = (): unknown => vi.mocked(autoBattle).mock.calls.at(-1)?.[3];
+const lastHold = (): unknown => holds.at(-1);
+beforeEach(() => {
+  holds.length = 0;
+});
 
 // Загін після бою віхи — у лікарні; бій фіналу бот бере лише з повним загоном (умови Брами).
 function healed(p: Party): Party {
@@ -81,7 +91,7 @@ describe('Т.310: програна вилазка і дозор бота в тр
     return p;
   };
 
-  it('програна вилазка: поразка, втрати загону, sortie_lost з ходами понад ліміт, повтор через добу', () => {
+  it('програна вилазка: поразка, втрати загону, sortie_lost з over бою, повтор через добу', () => {
     const p = thirdParty();
     for (const u of p.roster.soldiers) {
       u.firingAccuracy = 0; // не влучає — бій програно
@@ -92,6 +102,7 @@ describe('Т.310: програна вилазка і дозор бота в тр
     const b = partyBotSortieStep(p, CAMPAIGN_POLICY);
     expect(b).toMatchObject({ fought: true, outcome: 'поразка' });
     expect(b.lost).toBeGreaterThan(0);
+    expect(b.over).toBe(0); // загін гине до ліміту ходів; ненульове over — у тесті simulateParty (сід 2)
     expect(p.geo.log.at(-1)).toEqual({ type: 'sortie_lost', n: SORTIES, over: b.over, minute });
     expect(p.campaign.third).toMatchObject({ sorties: SORTIES - 1, sortieReadyAt: minute + SORTIE_RETRY_MINUTES });
     expect(sortieOpen(p)).toBe(false);

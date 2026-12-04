@@ -1875,7 +1875,7 @@ describe('Т.310: вигляд «того боку» в бою вилазки й
       const finale = beyondOps(() => f.battle.renderBattle());
       expect(finale.some((o) => o.startsWith('drawImage(BFLOOR,'))).toBe(true);
       expect(finale.some((o) => o.startsWith('drawImage(BTILES,'))).toBe(true);
-      initBeyondTiles(() => undefined); // ассети не завантажено — вилазка як до п30.9
+      initBeyondTiles(() => undefined); // ассети не завантажено — фінал як до п30.9
       expect(beyondOps(() => f.battle.renderBattle())).toEqual([]);
     } finally {
       initBeyondTiles(() => undefined);

@@ -1965,11 +1965,10 @@ describePage('П11.6: критичний флоу «дослідити → ви�
         score: { probesShotDown: 0, missionsWon: 0, veteransAlive: 6, moneyLeft: 300, total: 375 },
       };
       c.third = { sorties: 3, victoryDay: 1, score: { probesShotDown: 0, missionsWon: 0, veteransAlive: 6, moneyLeft: 300, total: 375 } };
-      c.assaults = 3;
     });
     btn('btn-continue').click();
     expect($('campaign-victory').classList.contains('hidden')).toBe(true);
-    // п30.7: штурми бази вже відбиті (assaults 3) — поріг штурму час флоу не зупиняє
+    // кінець кампанії: campaignTick — no-op (штурмів бази й інцидентів немає), час флоу ніщо не зупиняє
 
     // 1. ДОСЛІДИТИ: «База» на панелі мапи, картка «Лабораторії» (п25.4); 2 вчених, старт «аптечки» (індекс 2)
     btn('geo-view-base').click();
