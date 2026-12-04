@@ -252,7 +252,7 @@ describe('п29.5 (EARS 9): «Гніздо» — лігво, матка, охор
   });
 
   it('боси — поза складом місій (kindsForThreat, ENEMY_ORDER), трофеїв не дають', () => {
-    expect(BOSS_KINDS).toEqual(['queen', 'warden']);
+    expect(BOSS_KINDS).toEqual(['queen', 'warden', 'avatar']); // п30.8 (ADR-0253): третій бос
     expect(kindsForThreat(100).some((k) => BOSS_KINDS.includes(k))).toBe(false);
     expect(ENEMY_ORDER.some((k) => BOSS_KINDS.includes(k))).toBe(false);
     expect(isBoss({ kind: 'queen' })).toBe(true);

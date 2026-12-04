@@ -158,8 +158,8 @@ export function copySecond(s: SecondGoalState): SecondGoalState {
 const minuteOk = (v: unknown): boolean => Number.isInteger(v) && (v as number) >= 0;
 
 const SCORE_KEYS = ['probesShotDown', 'missionsWon', 'veteransAlive', 'moneyLeft', 'total'] as const;
-// Рахунок «Серця»: усі п'ять полів — скінченні числа (екран перемоги не покаже NaN).
-function validScore(v: unknown): boolean {
+// Рахунок «Серця»: усі п'ять полів — скінченні числа (екран перемоги не покаже NaN). п30.8: і третьої перемоги (third-goal.ts).
+export function validScore(v: unknown): boolean {
   if (typeof v !== 'object' || v === null) return false;
   const o = v as Record<string, unknown>;
   return SCORE_KEYS.every((k) => typeof o[k] === 'number' && Number.isFinite(o[k]));

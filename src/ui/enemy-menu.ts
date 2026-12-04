@@ -26,7 +26,7 @@ import {
   type ShotMode,
   type Unit,
 } from '../core/combat';
-import { ENEMY_NAMES, enemyKind, type EnemyKind } from '../core/enemies';
+import { ENEMY_NAMES, VOICE_DAMAGE, VOICE_EVERY, enemyKind, type EnemyKind } from '../core/enemies'; // п30.8: «Хвиля Голосу»
 import { UNIT_ATLAS_H, UNIT_ATLAS_W, atlasRowOf } from '../render';
 import { FACE_ORDER, LOOK_AS } from '../core/render-core';
 import { coverMenuLine } from './cover-ui';
@@ -254,7 +254,13 @@ function weaponLine(v: EnemyMenuView): string {
       ? '<div class="em-line">Нерухома · кличе зграю кожні ' + NEST_EVERY + ' ходи, лютуючи — щоходу</div>'
       : v.kind === 'warden'
         ? '<div class="em-line">Промінь б’є всіх бійців на лінії</div>'
-        : '';
+        : v.kind === 'avatar' // п30.8 (ADR-0253)
+          ? '<div class="em-line">Промінь б’є всіх бійців на лінії · «Хвиля Голосу» кожні ' +
+            VOICE_EVERY +
+            ' ходи: −' +
+            VOICE_DAMAGE +
+            ' кожному, кого бачить, лютуючи — щоходу</div>'
+          : '';
   if (v.anchor !== null)
     return (
       '<div class="em-line em-anchor">Нерухомий, не стріляє · кличе демона кожні ' +

@@ -44,8 +44,9 @@ import {
   type CampaignBattleOptions,
 } from '../core/assault';
 import { completeHeart, completeSeal } from '../core/second-goal';
-import { SORTIE_TURN_LIMIT, completeSortie, sortieTurns } from '../core/third-goal';
-import { createSortieMission } from '../core/beyond';
+import { SORTIE_TURN_LIMIT, completeFinale, completeSortie, sortieTurns } from '../core/third-goal';
+import { createFinaleMission, createSortieMission } from '../core/beyond';
+import { isBoss } from '../core/enemies'; // п30.8 (аудит PR #629): рамка боса
 import { applyMissionResult, deployRoles, missionSquad } from '../core/squad';
 import { RANK_NAMES, rankOf, type SoldierCareer } from '../core/career';
 // Т.28 (ADR-0091): броня й око загиблих — на склад, витратники зникають.
@@ -278,6 +279,7 @@ export interface BattleUI {
   launchSeal(region: RegionId): void; // п27.4 (ADR-0223): печать району другої мети
   launchHeart(): void; // п27.4: фінал другої мети «Серце Розриву»
   launchSortie(): void; // п30.7 (ADR-0252): вилазка третьої мети «по той бік»
+  launchFinale(): void; // п30.8 (ADR-0253): фінал третьої мети «джерело Голосу»
   close(): void;
   finish(outcome: BattleOutcome): void;
   checkOutcome(): boolean;
@@ -299,6 +301,11 @@ export function campaignBanner(op: MissionOp, outcome: BattleOutcome): string {
   // п30.7 (ADR-0252): вилазка «по той бік» — евакуації немає, тож лише перемога чи поразка
   if (op === 'вилазка')
     return outcome === 'перемога' ? 'ВИЛАЗКУ ВИГРАНО ✓' : 'ЗАГІН ЗАГИНУВ ПО ТОЙ БІК ✗ — повтор через добу, загроза +' + THREAT_BATTLE_LOST;
+  // п30.8 (ADR-0253): фінал третьої мети — поразка, як «Серце» (+20)
+  if (op === 'джерело')
+    return outcome === 'перемога'
+      ? 'АВАТАР ГОЛОСУ ЗНИЩЕНО ✓ — ТРЕТЯ ПЕРЕМОГА'
+      : 'ДЖЕРЕЛО ГОЛОСУ ВСТОЯЛО ✗ — повтор через добу, загроза +' + THREAT_HEART_LOST;
   if (outcome === 'перемога') return 'БРАМУ РОЗРИВУ ЗАКРИТО ✓ — ПЕРЕМОГА';
   return 'БРАМА РОЗРИВУ ВСТОЯЛА ✗ — повтор через добу';
 }
@@ -713,9 +720,11 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
               ? 'печать Розриву' // п27.4 (ADR-0223)
               : mission.briefing.op === 'вилазка'
                 ? 'вилазка по той бік' // п30.7 (ADR-0252)
-                : mission.briefing.incident !== undefined
-                  ? INCIDENT_WORD[mission.briefing.incident] // п23.6: місія інциденту
-                  : mission.briefing.kind;
+                : mission.briefing.op === 'джерело'
+                  ? 'джерело Голосу' // п30.8 (ADR-0253)
+                  : mission.briefing.incident !== undefined
+                    ? INCIDENT_WORD[mission.briefing.incident] // п23.6: місія інциденту
+                    : mission.briefing.kind;
     el('bctx-time').textContent = geoClock(deps.getParty().geo) + ' · заморожено';
     // Т.33: поки плашка ходу демонів на екрані — хід ще їхній (стан ядра вже передав хід загону)
     el('bctx-turn').textContent =
@@ -835,7 +844,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // за числом бійців (турелі не рахуються); п25.5 — штурм на мапі бази: зона загону з плану (homeZone)
     // п30.7 (аудит PR #628): вилазка «по той бік» — без зони висадки, рамок немає
     const zone =
-      mission.briefing.op === 'вилазка'
+      mission.briefing.op === 'вилазка' || mission.briefing.op === 'джерело' // п30.8: і фінал
         ? []
         : (st.evacZone ?? st.homeZone ?? squadZone(st.units.filter((u) => u.side === 'player' && u.turret !== true).length));
     for (const p of zone) ctx.strokeRect(p.x * BCELL + 2, p.y * BCELL + 2, BCELL - 5, BCELL - 5);
@@ -968,7 +977,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         overwatch: u.overwatch,
         ...intentOf(u), // п26.5 (ADR-0217): око / стрілка над видимим ворогом
         ward: u.ward, // п29.3 (ADR-0237 п. 5): «Оберіг» заклинача
-        ...(u.kind === 'queen' || u.kind === 'warden' ? { boss: true } : {}), // п29.5 (ADR-0239): рамка боса
+        ...(isBoss(u) ? { boss: true } : {}), // п29.5 (ADR-0239): рамка боса; п30.8 (аудит PR #629): і Аватара
         ...(wardenShielded(st, u) ? { shielded: true } : {}), // п29.5: щит Вартового
         ...(u.jammed === true ? { jammed: true } : {}), // п29.10 (ADR-0244): заглушений «Глушником» — значок перешкод
         pose: u.id === firingId ? 'fire' : undefined, // П14.2 (ADR-0072)
@@ -1292,6 +1301,13 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         ' за кожен хід'
     );
   }
+  // п30.8 (ADR-0253): фінал третьої мети — Аватар Голосу, без евакуації, той самий ліміт ходів
+  function launchFinale(): void {
+    start(
+      createFinaleMission,
+      '▶ Джерело Голосу: евакуації немає; понад ' + SORTIE_TURN_LIMIT + ' ходів — загроза +' + THREAT_PER_EXTRA_TURN + ' за кожен хід'
+    );
+  }
   // п23.6 (ADR-0197): місія інциденту — з активного інциденту; склад ворогів — за загрозою, як у зонда
   // п30.4 (ADR-0249): reward — нагорода, обрана кнопкою старту; пара — другий інцидент пропущено, коли місію створено
   function launchIncident(incidentId: string, reward: IncidentReward = 'премія'): void {
@@ -1387,6 +1403,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     else if (op === 'серце') completeHeart(party, outcome);
     else if (op === 'вилазка')
       completeSortie(party, outcome, sortieTurns(mission.state)); // п30.7: ходи — для ліміту
+    else if (op === 'джерело')
+      completeFinale(party, outcome, sortieTurns(mission.state)); // п30.8
     else if (incident !== undefined)
       completeIncident(
         party.campaign.incidents,
@@ -1498,6 +1516,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     launchSeal,
     launchHeart,
     launchSortie,
+    launchFinale,
     close,
     finish,
     checkOutcome,

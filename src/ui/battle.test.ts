@@ -437,6 +437,28 @@ describe('battle: флоу місії (запуск/закриття/завер�
     f.battle.finish('поразка');
     expect(f.party.geo.log.at(-1)).toMatchObject({ type: 'sortie_lost', n: 2 });
     expect(document.getElementById('bresult')!.textContent).toContain('ЗАГІН ЗАГИНУВ ПО ТОЙ БІК ✗');
+    // п30.8 (ADR-0253): після вилазок — фінал «джерело Голосу»; поразка — повтор, перемога — третя
+    f.battle.close();
+    f.party.geo.minute += 1440;
+    for (let i = 0; i < 2; i++) {
+      f.battle.launchSortie();
+      f.battle.finish('перемога');
+      f.battle.close();
+    }
+    f.battle.launchFinale();
+    expect(f.ui.mission!.briefing.op).toBe('джерело');
+    f.battle.renderBattle();
+    expect(document.getElementById('bctx-kind')!.textContent).toBe('джерело Голосу');
+    f.battle.finish('поразка');
+    expect(f.party.geo.log.at(-1)).toMatchObject({ type: 'finale_lost' });
+    expect(document.getElementById('bresult')!.textContent).toContain('ДЖЕРЕЛО ГОЛОСУ ВСТОЯЛО ✗ — повтор через добу, загроза +20');
+    f.battle.close();
+    f.party.geo.minute += 1440;
+    f.battle.launchFinale();
+    f.battle.finish('перемога');
+    expect(f.party.campaign.status).toBe('перемога');
+    expect(f.party.campaign.third!.score).toBeDefined();
+    expect(document.getElementById('bresult')!.textContent).toContain('АВАТАР ГОЛОСУ ЗНИЩЕНО ✓ — ТРЕТЯ ПЕРЕМОГА');
   });
 
   it('п18.4: брама закрита — відмова рядком журналу, бій не почато', () => {

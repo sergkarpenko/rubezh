@@ -9,7 +9,7 @@
 import type { BroodId } from './broods';
 import { JAM_RADIUS, VISION_RANGE, distance, lineCells, type GameEvent, type Side, type Unit, type Vec2 } from './combat';
 import type { EnemyKind } from './enemies';
-import { BOSS_KINDS, ENEMY_ORDER } from './enemies';
+import { ENEMY_ORDER } from './enemies';
 import { TECH_ID } from './mission';
 // П14.5: розкладка геосцени 16×8 і хвіст перехоплення читають розміри світу та
 // події журналу з geo.ts (лише типи/константи — ядро не змінюється, ADR-0002).
@@ -797,8 +797,8 @@ function batchStartHp(events: readonly GameEvent[], units: readonly Unit[], hpBe
   };
   for (const e of events) {
     if (e.type === 'shot' && e.hit) add(e.targetId, e.damage);
-    else if (e.type === 'grenade' || e.type === 'jet')
-      for (const h of e.hits) add(h.unitId, h.damage); // п29.8: і струмінь
+    else if (e.type === 'grenade' || e.type === 'jet' || e.type === 'voice_wave')
+      for (const h of e.hits) add(h.unitId, h.damage); // п29.8: і струмінь; п30.8: і «Хвиля Голосу»
     else if (e.type === 'heal' || e.type === 'field_aid' || e.type === 'mend') add(e.targetId, -e.healed); // п29.3: лікування заклинача
   }
   const out = new Map<string, number>();
@@ -1008,6 +1008,20 @@ export function animsFromEvents(
       i++;
       continue;
     }
+    if (e.type === 'voice_wave') {
+      // п30.8 (ADR-0253): «Хвиля Голосу» — спалах на кожному ураженому бійці (вигляд кодом до п30.9), числа шкоди;
+      // смерті — наступними подіями (death), як після пострілу
+      for (const h of e.hits) {
+        const t = byId.get(h.unitId);
+        if (t === undefined) continue;
+        const bi = anims.length;
+        anims.push(makeBoomAnim(t.pos));
+        fx(bi, h.unitId, -h.damage);
+        if (seenUnit(t)) anims.push(dmgNum(t.pos, t.id, h.damage, i));
+      }
+      i++;
+      continue;
+    }
     if (e.type === 'grenade') {
       // П14.4: вибух без попередніх смертей (уражені вижили або зона порожня)
       const bi = anims.length;
@@ -1124,6 +1138,7 @@ export const ENEMY_LOOK: Record<EnemyKind, { ring: string }> = {
   caster: { ring: '#e86bff' }, // п29.3: орхідея — заклинач
   queen: { ring: '#ffd23f' }, // п29.5 (ADR-0239): боси — золоте кільце (і рамка боса, BOSS_FRAME)
   warden: { ring: '#ffd23f' },
+  avatar: { ring: '#ffd23f' }, // п30.8 (ADR-0253): третій бос — те саме золото
 };
 // п29.5 (ADR-0239): рамка боса на полі — подвійне кільце кольору боса (до аркушів п29.6)
 export const BOSS_FRAME = '#ffd23f';
@@ -1141,9 +1156,11 @@ export const LOOK_AS: Readonly<Record<EnemyKind, EnemyKind>> = {
   caster: 'caster',
   queen: 'queen',
   warden: 'warden',
+  avatar: 'warden', // п30.8 (ADR-0253): до аркушів п30.9 Аватар Голосу малюється кадрами й бюстом Вартового
 };
 // п29.6 (ADR-0240): ряд бюста ворога (assets/enemy-portraits.png) — порядок ENEMY_ORDER, далі боси
-export const FACE_ORDER: readonly EnemyKind[] = [...ENEMY_ORDER, ...BOSS_KINDS];
+// п30.8 (ADR-0253): ряди аркуша — лише боси Фази 29 (бюст Аватара Голосу — п30.9; до того — ряд Вартового, LOOK_AS)
+export const FACE_ORDER: readonly EnemyKind[] = [...ENEMY_ORDER, 'queen', 'warden'];
 // п29.3: прозорість привида на полі (лише видимого — невидимий не малюється)
 export const SHADOW_ALPHA = 0.6;
 export const HELMET_SHAPES = 3;

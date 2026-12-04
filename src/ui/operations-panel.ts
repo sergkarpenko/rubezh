@@ -11,7 +11,7 @@
 import { hireCutPct } from '../core/base';
 import { HEART_ENEMIES, gateOpen } from '../core/assault';
 import { heartOpen, sealOpen } from '../core/second-goal';
-import { SORTIES, SORTIE_ENEMIES, SORTIE_TURN_LIMIT, sortieOpen } from '../core/third-goal';
+import { FINALE_ESCORT, SORTIES, SORTIE_ENEMIES, SORTIE_TURN_LIMIT, finaleOpen, sortieOpen } from '../core/third-goal';
 import { TICK_MINUTES, chebyshevWrap, detectedProbes, missionTargets, type Probe } from '../core/geo';
 import { FIGHTER_MAX_HP, hangarPos, startIntercept, type Fighter } from '../core/intercept';
 import { REGION_IDS, REGION_NAMES, type RegionId } from '../core/regions';
@@ -36,6 +36,7 @@ export interface OperationsDeps {
   launchSeal(region: RegionId): void;
   launchHeart(): void;
   launchSortie(): void; // п30.7 (ADR-0252)
+  launchFinale(): void; // п30.8 (ADR-0253): фінал «джерело Голосу»
   launchIncident(incidentId: string, reward?: IncidentReward): void; // п30.4: нагорода — кнопкою
 }
 
@@ -201,6 +202,13 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
     const enemies = SORTIE_ENEMIES[n - 1] + extraEnemies(Math.min(ready, squadSize(party.research)));
     const meta = 'третя мета · ' + enemies + ' ворогів · без евакуації · ліміт ' + SORTIE_TURN_LIMIT + ' ходів';
     append(row('op-final', '◎', 'По той бік · вилазка ' + n, meta), btn);
+  }
+  // п30.8 (ADR-0253): фінал третьої мети — Аватар Голосу і супровід (з надбавкою за п'ятого бійця)
+  if (finaleOpen(party)) {
+    const btn = startButton('btn-finale', '▶ Фінал: джерело Голосу', ready === 0 ? NO_READY : null, busy, () => deps.launchFinale());
+    const enemies = FINALE_ESCORT + extraEnemies(Math.min(ready, squadSize(party.research)));
+    const meta = 'фінал третьої мети · Аватар Голосу і ' + enemies + ' ворогів · без евакуації · ліміт ' + SORTIE_TURN_LIMIT + ' ходів';
+    append(row('op-final', '◎', 'Джерело Голосу', meta), btn);
   }
 
   // інциденти районів (п23.6): ті самі умови запуску, що й у місії зонда

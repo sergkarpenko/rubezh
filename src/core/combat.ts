@@ -205,6 +205,8 @@ export type GameEvent =
   // щит Вартового поглинув шкоду влучання (перед подією шкоди)
   | { type: 'nest_call'; unitId: string; spawned: string[] }
   | { type: 'boss_stage'; unitId: string }
+  // п30.8 (ADR-0253): «Хвиля Голосу» Аватара — шкода кожному бійцю, якого він бачить (смерті — слідом)
+  | { type: 'voice_wave'; unitId: string; hits: { unitId: string; damage: number }[] }
   | { type: 'boss_shield'; unitId: string; absorbed: number }
   // п29.9 (ADR-0243): «Димова шашка» — хмара на клітинках `cells`; «Глушник» — заглушені `targets` (порядок юнітів);
   // заглушений пропустив хід (на початку ходу своєї сторони, після події `turn`); хмара розвіялась (на початку ходу загону)
@@ -223,6 +225,16 @@ export interface SmokeCloud {
 // п29.5 (ADR-0239, рішення власника «Матка в лігві»): матка гнізда кличе зграю — на кожному `every`-му завершеному
 // ході ворогів, на другій стадії — щоходу; живих трутнів на полі не більше `cap` (кличе до `size`, скільки влізе).
 // Клітинки (`pick`) і юніти (`make`) готує mission.ts — без кидків бойового RNG.
+// п30.8 (ADR-0253, рішення власника «Хвиля Голосу», «Дія щоходу»): Аватар Голосу в кінці кожного `every`-го завершеного
+// ходу ворогів (на другій стадії — щоходу) б'є «Хвилею Голосу» — `damage` кожному живому бійцю іншої сторони, якого
+// бачить (огляд і лінія огляду); укриття не рятує, броня — теж; «Щит» поглинає, як гранату. RNG не викликається.
+export interface VoiceRule {
+  id: string; // id Аватара
+  every: number;
+  damage: number;
+  turns: number; // завершених ходів ворогів
+}
+
 export interface NestRule {
   id: string; // id матки
   every: number;
@@ -319,6 +331,7 @@ export interface GameState {
   escort?: { id: string; zone: Vec2[] };
   // п29.5 (ADR-0239): «Гніздо» — перемога, коли матку вбито; правило виклику зграї — `NestRule`
   nest?: NestRule;
+  voice?: VoiceRule; // п30.8 (ADR-0253): фінал третьої мети — «Хвиля Голосу» Аватара
   // п26.6 (ADR-0218; ADR-0213 п. 21): фланг ворога (ai.ts flankStep) — лише на клітинку з власним укриттям
   // від бійців (пресети «легкий» і «норма», flankCoverFor у mission.ts); без поля — фланг як на п26.2.
   flankCover?: boolean;
@@ -774,6 +787,7 @@ export function endTurn(state: GameState): void {
   if (state.reinforce) reinforceStep(state, state.reinforce, next); // п26.4: ⚑ у кінці ходу ворогів, поява — на початку
   for (const w of state.waves ?? []) reinforceStep(state, w, next); // п29.4: хвилі «Оборони» — той самий крок
   if (next === 'player' && state.nest) nestCall(state, state.nest); // п29.5: кінець ходу ворогів
+  if (next === 'player' && state.voice) voiceWave(state, state.voice); // п30.8: кінець ходу ворогів
   state.activeSide = next;
   if (state.smoke) smokeTick(state, next); // п29.9: хмари рахують початки ходу сторони кидача
   // на початку свого ходу дозор скидається (AP зарезервовані минулого разу)
@@ -860,6 +874,30 @@ function nestCall(state: GameState, rule: NestRule): void {
     spawned.push(u.id);
   }
   if (spawned.length > 0) state.log.push({ type: 'nest_call', unitId: q.id, spawned });
+}
+
+// п30.8 (ADR-0253): «Хвиля Голосу» (кінець ходу ворогів). Аватар мертвий чи нікого не бачить — нічого (лічильник іде).
+// Подія — перед смертями (рендер: кадр хвилі, потім згасання загиблих).
+function voiceWave(state: GameState, rule: VoiceRule): void {
+  rule.turns += 1;
+  const a = state.units.find((u) => u.id === rule.id);
+  if (!a?.alive) return;
+  if (!a.raged && rule.turns % rule.every !== 0) return;
+  const targets = state.units.filter(
+    (t) => t.alive && t.side !== a.side && inView(state, a, t.pos) && hasLineOfSight(state, a.pos, t.pos, a.side)
+  );
+  if (targets.length === 0) return;
+  const hits = targets.map((t) => ({ unitId: t.id, damage: useShield(state, t) ? 0 : rule.damage }));
+  state.log.push({ type: 'voice_wave', unitId: a.id, hits });
+  for (const h of hits) {
+    const t = getUnit(state, h.unitId);
+    t.hp -= h.damage;
+    if (t.hp > 0) continue;
+    t.hp = 0;
+    t.alive = false;
+    a.kills += 1;
+    state.log.push({ type: 'death', unitId: t.id, killerId: a.id });
+  }
 }
 
 // п26.4 (ADR-0216): хвиля підкріплення. Кінець `warnAfter`-го ходу ворогів — клітинки розриву (⚑);
@@ -1092,7 +1130,8 @@ export function resolveAttack(state: GameState, shooterId: string, targetId: str
       break;
     } // мертва ціль не отримує зайвих куль серії
   }
-  if (s.kind === 'warden') beamThrough(state, s, t, mode); // п29.5: промінь — і по інших бійцях на лінії
+  // п29.5: промінь — і по інших бійцях на лінії; п30.8 (ADR-0253): у Аватара Голосу — так само
+  if (s.kind === 'warden' || s.kind === 'avatar') beamThrough(state, s, t, mode);
   return result;
 }
 
@@ -1148,7 +1187,7 @@ function bossShieldAbsorb(state: GameState, t: Unit, damage: number): number {
 // Бос, чиє HP упало до половини чи нижче, переходить у другу стадію — один раз за бій (порядок юнітів).
 function bossStages(state: GameState): void {
   for (const u of state.units) {
-    if (!u.alive || u.raged || (u.kind !== 'queen' && u.kind !== 'warden') || bossStage(u) !== 2) continue;
+    if (!u.alive || u.raged || (u.kind !== 'queen' && u.kind !== 'warden' && u.kind !== 'avatar') || bossStage(u) !== 2) continue;
     u.raged = true;
     state.log.push({ type: 'boss_stage', unitId: u.id });
   }

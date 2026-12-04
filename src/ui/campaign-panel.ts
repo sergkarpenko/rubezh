@@ -7,7 +7,7 @@ import { ASSAULT_THRESHOLDS, THREAT_MAX, THREAT_PER_EXTRA_TURN, campaignScore, t
 import { SCORE_PER_MISSION_WON, SCORE_PER_MONEY, SCORE_PER_PROBE_SHOT_DOWN, SCORE_PER_VETERAN_ALIVE } from '../core/campaign';
 import { gateKeyDone, gateOpen } from '../core/assault';
 import { heartOpen, sealOpen, sealsDone } from '../core/second-goal';
-import { SORTIES, SORTIE_TURN_LIMIT, sortieOpen } from '../core/third-goal';
+import { SORTIES, SORTIE_TURN_LIMIT, finaleOpen, sortieOpen } from '../core/third-goal';
 import { REGION_IDS, REGION_NAMES } from '../core/regions';
 import { BASE_KINDS, ENEMY_KINDS } from '../core/enemies';
 import { TICK_MINUTES, geoDay } from '../core/geo';
@@ -57,6 +57,7 @@ export function nextKeyProject(party: Party): ProjectDef | null {
 // Рядок «що далі» панелі: протокол і чого бракує, або стан Брами.
 export function goalNextText(party: Party): string {
   const c = party.campaign;
+  if (c.status === 'перемога' && c.third) return thirdNextText(party); // п30.8 (ADR-0253): третя перемога
   if (c.status === 'перемога') return c.second ? 'Серце Розриву знищено — місто вільне.' : 'Браму Розриву зачинено — кампанію виграно.';
   if (c.third) return thirdNextText(party); // п30.7 (ADR-0252)
   if (c.second) return secondNextText(party); // п27.4 (ADR-0223)
@@ -99,8 +100,15 @@ export function thirdNextText(party: Party): string {
   const t = party.campaign.third;
   if (!t) return '';
   const head = 'Третя мета: вилазки по той бік — ' + t.sorties + ' з ' + SORTIES + '.';
+  if (t.score !== undefined) return 'Аватара Голосу знищено — кампанію завершено.'; // п30.8 (ADR-0253)
   if (party.campaign.status !== 'триває') return head; // аудит PR #628: поразка — без «нової спроби»
-  if (t.sorties >= SORTIES) return 'Усі вилазки по той бік виграно.'; // фінал «джерело Голосу» — п30.8
+  // п30.8 (ADR-0253): після вилазок — фінал «джерело Голосу»
+  if (t.sorties >= SORTIES) {
+    const tail = ' понад ' + SORTIE_TURN_LIMIT + ' ходів — загроза +' + THREAT_PER_EXTRA_TURN + ' за хід.';
+    if (finaleOpen(party)) return 'Усі вилазки виграно. Фінал «джерело Голосу» чекає в «Операціях»: Аватар Голосу, евакуації немає,' + tail;
+    const wait = Math.max(1, Math.ceil(((t.finaleReadyAt ?? 0) - party.geo.minute) / TICK_MINUTES));
+    return 'Усі вилазки виграно. Нова спроба фіналу — через ' + ticksText(wait) + '.';
+  }
   if (sortieOpen(party))
     return (
       head +
@@ -161,6 +169,14 @@ export function goalChain(party: Party): { text: string; cls: 'done' | 'now' | '
           ? { text: '◉ Вилазка ' + (i + 1), cls: 'now' }
           : { text: '○ Вилазка ' + (i + 1), cls: 'later' }
     );
+  // п30.8 (ADR-0253): фінал «джерело Голосу»
+  out.push(
+    t.score !== undefined
+      ? { text: '✓ Джерело', cls: 'done' }
+      : t.sorties >= SORTIES
+        ? { text: '◉ Джерело', cls: 'now' }
+        : { text: '○ Джерело', cls: 'later' }
+  );
   return out;
 }
 
@@ -177,21 +193,26 @@ export function assaultsText(party: Party): string {
 // перемога над «Серцем» — second.score, поразка й банкрутство — поточний.
 export function endScore(party: Party): CampaignScore {
   const c = party.campaign;
-  if (c.third) return campaignScore(party.geo, party.roster, party.econ); // п30.7: рахунку третьої мети ще немає (п30.8)
+  if (c.third) return c.third.score ?? campaignScore(party.geo, party.roster, party.econ); // п30.8: третій рядок рахунку
   if (c.second) return c.second.score ?? campaignScore(party.geo, party.roster, party.econ);
   return c.score ?? campaignScore(party.geo, party.roster, party.econ);
 }
 
-// Рахунок екрана перемоги і рядка журналу «Перемогу зафіксовано»: друга перемога — second.score, перша — score.
+// Рахунок екрана перемоги і рядка журналу «Перемогу зафіксовано»: третя перемога — third.score (п30.8), друга —
+// second.score, перша — score.
 export function victoryScore(party: Party): CampaignScore {
-  return party.campaign.second?.score ?? endScore(party);
+  return party.campaign.third?.score ?? party.campaign.second?.score ?? endScore(party);
 }
 
 // п27.4: рядок першої перемоги під рахунком другої (null — другої мети ще немає).
+// п30.8 (ADR-0253): після третьої перемоги — і рядок другої («Серце»), через « · ».
 export function firstVictoryText(party: Party): string | null {
   const c = party.campaign;
   if (!c.second || c.score === null) return null;
-  return 'Брама Розриву — ' + (c.victoryDay ?? geoDay(party.geo)) + '-а доба, рахунок ' + scoreNumber(c.score.total);
+  const first = 'Брама Розриву — ' + (c.victoryDay ?? geoDay(party.geo)) + '-а доба, рахунок ' + scoreNumber(c.score.total);
+  const s = c.second;
+  if (c.third?.score === undefined || s.score === null || s.victoryDay === null) return first;
+  return first + ' · Серце Розриву — ' + s.victoryDay + '-а доба, рахунок ' + scoreNumber(s.score.total);
 }
 
 // Розклад рахунку: «зонди 3 × 100 · місії 5 × 150 · живі 4 × 50 · кредити 0,25 × 400».
@@ -228,13 +249,25 @@ export function defeatText(party: Party): string {
     const head = 'Загроза Розриву досягла ' + THREAT_MAX + ' на ' + (c.defeatDay ?? geoDay(party.geo)) + '-й добі.';
     // п27.4 (ADR-0223): поразка в другій меті — перша перемога лишається в рахунку
     // п30.7 (аудит PR #628): поразка в третій меті — вилазки
-    if (c.third) return head + ' Третя мета: вилазок ' + c.third.sorties + ' з ' + SORTIES + '.';
+    // п30.8 (аудит PR #629): після всіх вилазок — і фінал
+    if (c.third)
+      return (
+        head +
+        ' Третя мета: вилазок ' +
+        c.third.sorties +
+        ' з ' +
+        SORTIES +
+        (c.third.sorties >= SORTIES ? ', фінал «джерело Голосу» не взято.' : '.')
+      );
     return c.second ? head + ' Друга мета: печатей ' + c.second.sealed.length + ' з ' + REGION_IDS.length + '.' : head;
   }
   return 'Банкрутство — немає боєготових і кредитів на вербування.'; // превʼю власника дослівно
 }
 
 export function victoryText(party: Party): string {
+  // п30.8 (ADR-0253; рішення власника «Кінець кампанії»): третя перемога — кінець, «Грати далі» лише ховає екран
+  const t = party.campaign.third;
+  if (t?.victoryDay !== undefined) return 'Аватара Голосу знищено на ' + t.victoryDay + '-й добі — Розрив замовк, кампанію завершено.';
   const s = party.campaign.second;
   // п30.7 (ADR-0252): після «Серця» «Грати далі» — третя мета «По той бік»
   if (s?.victoryDay != null)

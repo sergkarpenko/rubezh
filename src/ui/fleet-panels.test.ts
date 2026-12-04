@@ -69,6 +69,7 @@ function makeFixture(party: Party, over: Partial<PanelsDeps> = {}) {
     launchSeal: vi.fn(),
     launchHeart: vi.fn(),
     launchSortie: vi.fn(),
+    launchFinale: vi.fn(),
     launchIncident: vi.fn(),
     drainGeo: vi.fn(),
     drainEcon: vi.fn(),
