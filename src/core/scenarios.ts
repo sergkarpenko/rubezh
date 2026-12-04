@@ -2,7 +2,7 @@
 // Т.218 (відгук власника 27.11.2026: «тестувати полний цикл гри нереально, чи можна роботи спеціальні
 // сейви, щоб відразу перевірить якісь кінцеві елементи»; рішення «7 віх, кнопка на старті»): сценарії
 // для перевірки — бот партії кампанії (`CAMPAIGN_POLICY`) грає з фіксованого сіду до віхи і зупиняється
-// перед своїм ходом (`simulateParty` з `until`). Партію збирають у мить вибору (≈ 0,05–0,35 с), а не
+// перед своїм ходом (`simulateParty` з `until`). Партію збирають у мить вибору (≈ 0,05–1,3 с; віхи третьої мети — найдовші), а не
 // зберігають готовим сейвом: формат і правила завжди поточні, нічого не старіє зі зміною версії сейва.
 // Детерміновано (ADR-0003): той самий сід і код — той самий стан.
 import { gateOpen } from './assault';
@@ -13,8 +13,9 @@ import { createMission } from './mission';
 import { CAMPAIGN_POLICY, simulateParty } from './party-bot';
 import { deserializeParty, serializeParty, type Party } from './save';
 import { TRUST_BONUS_MIN } from './regions';
+import { finaleOpen } from './third-goal';
 
-export type ScenarioId = 'kinds' | 'arsenal' | 'assault' | 'gate' | 'gate-retry' | 'edge' | 'fleet' | 'heart';
+export type ScenarioId = 'kinds' | 'arsenal' | 'assault' | 'gate' | 'gate-retry' | 'edge' | 'fleet' | 'heart' | 'source';
 
 export interface Scenario {
   id: ScenarioId;
@@ -24,6 +25,7 @@ export interface Scenario {
   preset: DifficultyPreset;
   until: (p: Readonly<Party>) => boolean;
   second?: true; // п30.7 (ADR-0252): бот після Брами йде в другу мету («Грати далі»)
+  third?: true; // п30.10 (ADR-0255): бот після «Серця» йде в третю мету (з second)
 }
 
 // Межа загрози, з якої склад місії бере всі чотири типи ворогів (`kindsForThreat`, ADR-0155: 8 / 17 / 27).
@@ -187,6 +189,18 @@ export const SCENARIOS: readonly Scenario[] = [
     second: true,
     until: (p) => p.campaign.second?.score != null,
   },
+  {
+    id: 'source',
+    title: 'Перед джерелом',
+    desc: 'Три вилазки по той бік виграно — відкрито фінал «джерело Голосу» з Аватаром Голосу (44-та доба)',
+    // п30.10 (ADR-0255; рішення власника «Додати»; кандидат 294 (д)): бот кампанії з другою й третьою метою до
+    // відкритого фіналу; скан 1–20 «норми» — сіди 16 (34-та), 20 (38-ма), 7, 13 (44-та); сід 13 — продовження «Після «Серця»»
+    seed: 13,
+    preset: 'норма',
+    second: true,
+    third: true,
+    until: (p) => finaleOpen(p),
+  },
 ];
 
 // Горизонт пошуку віхи: усі віхи — до 50-ї доби; далі — помилка (віху зламала зміна правил чи бота).
@@ -206,6 +220,7 @@ export function buildScenarioSave(sc: Scenario): string {
     policy: CAMPAIGN_POLICY,
     maxDays: SCENARIO_MAX_DAYS,
     ...(sc.second ? { second: true } : {}),
+    ...(sc.third ? { third: true } : {}),
     until: (p) => {
       if (!sc.until(p)) return false;
       found = p;

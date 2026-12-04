@@ -22,7 +22,8 @@ export const SORTIES = 3;
 export const SORTIE_ENEMIES: readonly number[] = [5, 6, 7]; // ворогів k-ї вилазки (+ надбавка за п'ятого бійця)
 export const SORTIE_TURN_LIMIT = 12;
 export const SORTIE_RETRY_MINUTES = SEAL_RETRY_MINUTES; // повтор програної вилазки через добу
-export const FINALE_ESCORT = 7; // п30.8: супровідників Аватара (+ надбавка за п'ятого бійця), як третя вилазка
+// п30.8: супровідників Аватара (+ надбавка за п'ятого бійця); п30.10 (ADR-0255; рішення власника «Супровід 5»): 7 → 5
+export const FINALE_ESCORT = 5;
 
 /** Після «Серця» можна перейти в третю мету: друга перемога є, третьої мети ще не було. */
 export function canEnterThirdGoal(c: CampaignState): boolean {

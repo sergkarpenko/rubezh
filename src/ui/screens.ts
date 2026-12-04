@@ -125,7 +125,7 @@ export const PRESET_TEXT: Readonly<Record<DifficultyPreset, string>> = {
   складний: 'Бійці слабші (HP ×0,9), дотація, премії й найм ×0,9',
 };
 
-// Т.218: вікно «Сценарії для перевірки» — сім віх (`SCENARIOS`, src/core/scenarios.ts).
+// Т.218: вікно «Сценарії для перевірки» — віхи `SCENARIOS` (src/core/scenarios.ts; з п30.10 — дев'ять).
 function scenarioDialogHtml(): string {
   return (
     '<div class="panel screen-dialog">' +

@@ -71,6 +71,17 @@ import { completeMission, createIncidentMission, createMission, createSealMissio
 import { completeAssault, completeGate, createAssault, createGateMission, createHeartMission, gateOpen } from './assault';
 import { canEnterSecondGoal, completeHeart, completeSeal, enterSecondGoal, heartOpen, sealOpen } from './second-goal';
 import {
+  canEnterThirdGoal,
+  completeFinale,
+  completeSortie,
+  enterThirdGoal,
+  finaleOpen,
+  sortieOpen,
+  sortieOver,
+  sortieTurns,
+} from './third-goal';
+import { createFinaleMission, createSortieMission } from './beyond';
+import {
   DEFAULT_PRESET,
   allowancePct,
   salaryPct,
@@ -346,6 +357,7 @@ export interface PartySimResult {
   outcome: PartyOutcome;
   endDay: number; // перемога, поразка, банкрутство — доба настання; «триває» = завершені доби
   firstVictoryDay?: number; // п27.4: доба переходу в другу мету (опція second) — перемога над Брамою
+  secondVictoryDay?: number; // п30.10: доба переходу в третю мету (опція third) — перемога над «Серцем»
   ticks: number; // виконаних тіків геосцени
   score: CampaignScore; // підсумковий рахунок (похідні метрики, campaign.ts)
   missionsLaunched: number;
@@ -387,6 +399,10 @@ export interface PartySimResult {
   incidentsWon: number;
   incidentsMissed: number; // вікно минуло без місії (і евакуація загону — як пропущений)
   gateAttempts: number; // боїв «Брама Розриву»
+  // п30.10 (ADR-0255): третя мета (опція third)
+  sortiesFought: number; // боїв вилазок (виграні й програні)
+  sortiesOver: number; // ходів понад ліміт вилазок і фіналу (загроза +1 за кожен)
+  finaleAttempts: number; // боїв фіналу «джерело Голосу»
 }
 
 export interface SimulatePartyOptions {
@@ -404,6 +420,8 @@ export interface SimulatePartyOptions {
   incidents?: boolean;
   // п27.4 (ADR-0223): після перемоги над Брамою — друга мета (печаті, «Серце»); без поля — кінець партії, як до п27.4.
   second?: boolean;
+  // п30.10 (ADR-0255): після перемоги над «Серцем» — третя мета (вилазки, фінал); лише разом із second.
+  third?: boolean;
 }
 
 // Виявлені НЛО у повітрі, яких ще не переслідує жоден перехоплювач, — цілі запуску в порядку
@@ -1220,6 +1238,29 @@ export function partyBotHeartStep(party: Party, policy: PartyBotPolicy): Campaig
   return { fought: true, outcome: b.outcome, lost: b.lost, wounded: b.wounded };
 }
 
+// п30.10 (ADR-0255): вилазка третьої мети — щойно доступна і загін готовий (умови Брами). Дозор — за політикою, як
+// у звичайній місії: у CAMPAIGN_POLICY (`hold: 'all'`) — з «Позицією» (аудит PR #631: без неї «норма» — 59,6 % замість 83,0 %).
+export function partyBotSortieStep(party: Party, policy: PartyBotPolicy): CampaignBattleInfo & { over: number } {
+  const info = { fought: false, outcome: null, lost: 0, wounded: 0, over: 0 };
+  if (!policy.missions || !sortieOpen(party) || !finalSquadReady(party, policy)) return info;
+  const b = botCampaignBattle(party, policy, createSortieMission);
+  const turns = sortieTurns(b.mission.state);
+  completeSortie(party, b.outcome, turns);
+  return { fought: true, outcome: b.outcome, lost: b.lost, wounded: b.wounded, over: sortieOver(turns) };
+}
+
+// п30.10 (ADR-0255): фінал «джерело Голосу» — щойно відкритий і загін готовий, як «Серце».
+export function partyBotFinaleStep(party: Party, policy: PartyBotPolicy): CampaignBattleInfo & { over: number } {
+  const info = { fought: false, outcome: null, lost: 0, wounded: 0, over: 0 };
+  if (!policy.missions || !finaleOpen(party) || !finalSquadReady(party, policy)) return info;
+  const b = botCampaignBattle(party, policy, createFinaleMission, true);
+  const turns = sortieTurns(b.mission.state);
+  completeFinale(party, b.outcome, turns);
+  // ходи понад ліміт дорожчають лише в програному фіналі (перемога — кінець кампанії, completeFinale їх не пише)
+  const over = b.outcome === 'перемога' ? 0 : sortieOver(turns);
+  return { fought: true, outcome: b.outcome, lost: b.lost, wounded: b.wounded, over };
+}
+
 // П8.5: зіграти повну партію бот-гравцем і зібрати метрики. Порядок фаз тіка —
 // partyTick (main.ts) + рішення гравця між тіками; перехоплення — порядок
 // simulateInterceptCampaign (intercept-bot.ts). Завершення (п18.3): поразка за загрозою
@@ -1270,6 +1311,9 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
     assaults: 0,
     assaultsLost: 0,
     gateAttempts: 0,
+    sortiesFought: 0,
+    sortiesOver: 0,
+    finaleAttempts: 0,
     incidentsSpawned: 0,
     incidentsLaunched: 0,
     incidentsWon: 0,
@@ -1357,6 +1401,16 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
     // Фаза 3.9 (п27.4, ADR-0223): друга мета — печать, потім «Серце».
     for (const b of [partyBotSealStep(party, policy), partyBotHeartStep(party, policy)]) {
       if (!b.fought) continue;
+      res.soldiersLost += b.lost;
+      res.soldiersWounded += b.wounded;
+    }
+    // Фаза 3.95 (п30.10, ADR-0255): третя мета — вилазка, потім фінал.
+    const sortie = partyBotSortieStep(party, policy);
+    const finale = sortie.fought ? { fought: false, outcome: null, lost: 0, wounded: 0, over: 0 } : partyBotFinaleStep(party, policy); // один бій за тік
+    if (sortie.fought) res.sortiesFought += 1;
+    if (finale.fought) res.finaleAttempts += 1;
+    for (const b of [sortie, finale]) {
+      res.sortiesOver += b.over;
       res.soldiersLost += b.lost;
       res.soldiersWounded += b.wounded;
     }
@@ -1449,6 +1503,11 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
     if (opts.second === true && canEnterSecondGoal(party.campaign)) {
       res.firstVictoryDay = geoDay(party.geo);
       enterSecondGoal(party);
+    }
+    // п30.10 (ADR-0255): з опцією third перемога над «Серцем» — «Грати далі» в третю мету тим самим тіком.
+    if (opts.third === true && canEnterThirdGoal(party.campaign)) {
+      res.secondVictoryDay = geoDay(party.geo);
+      enterThirdGoal(party);
     }
     if (party.campaign.status !== 'триває') {
       res.outcome = party.campaign.status;

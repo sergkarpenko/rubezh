@@ -66,6 +66,7 @@ import {
   THREAT_MAX,
   THREAT_MISSION_WON,
   THREAT_PER_DAY,
+  THREAT_PER_EXTRA_TURN,
   THREAT_PROBE_LEFT_DETECTED,
   THREAT_PROBE_LEFT_UNDETECTED,
   ALLY_ALLOWANCE_PCT,
@@ -84,7 +85,9 @@ import {
   SCIENTIST_SALARY,
   SQUAD_PROJECTS,
 } from '../core/research';
-import { ENEMY_KINDS, ENEMY_NAMES, SWARM_SIZE } from '../core/enemies';
+import { ENEMY_KINDS, ENEMY_NAMES, SWARM_SIZE, VOICE_DAMAGE, VOICE_EVERY } from '../core/enemies';
+import { FINALE_ESCORT, SORTIES, SORTIE_ENEMIES, SORTIE_TURN_LIMIT } from '../core/third-goal';
+import { BEYOND_SIZE } from '../core/beyond';
 import { SCENARIOS } from '../core/scenarios';
 import { RANK_NAMES } from '../core/career';
 import {
@@ -715,6 +718,7 @@ function storyHtml(): string {
     retry +
     '.</li>' +
     '</ul></div>' +
+    thirdGoalHtml(retry) +
     '<div><h3>Звук і погода</h3><ul>' +
     // п28.7 (272 (а), 271 (б)): теми музики за сценою (п28.5) і погода за місією (п28.6); назви — з `THEMES` music.ts
     '<li><b>Музика</b> «темний синтвейв»: на старті — ' +
@@ -732,6 +736,55 @@ function storyHtml(): string {
     '<li><b>Погода</b> бою — за місією: ясно, туман, дощ чи злива (Нетрі дощовіші, Шпилі ясніші); неон Шпилів, іскри й пара Промзони — поверх; штурм, Брама й «Серце» — без погоди. Вимкнена «Анімація» чи системне «менше руху» — без погоди.</li>' +
     '</ul></div>' +
     '</div>'
+  );
+}
+
+// п30.10 (ADR-0255; ADR-0246 EARS 12): третя мета «По той бік» (ADR-0252) і фінал «джерело Голосу» (ADR-0253).
+// Числа — з констант ядра (урок П9.1); «три» — словом (SORTIES; тест п30.10).
+function thirdGoalHtml(retry: string): string {
+  const av = ENEMY_KINDS.avatar;
+  return (
+    '<div><h3>Третя мета</h3><ul>' +
+    '<li><b>«Грати далі»</b> після «Серця»: місто живе далі, як у другій меті; рахунки перших двох перемог лишаються.</li>' +
+    '<li><b>Вилазки «по той бік»</b> — три по черзі, з «Операцій»: мапа ' +
+    BEYOND_SIZE +
+    ' × ' +
+    BEYOND_SIZE +
+    ' з кристалами й безоднею, ' +
+    SORTIE_ENEMIES.slice(0, -1).join(', ') +
+    ' і ' +
+    SORTIE_ENEMIES[SORTIE_ENEMIES.length - 1] +
+    ' ворогів (+1 з ' +
+    EXTRA_ENEMY_FROM +
+    '-м бійцем), без евакуації. Ліміт ' +
+    SORTIE_TURN_LIMIT +
+    ' ходів — за кожен понад +' +
+    THREAT_PER_EXTRA_TURN +
+    ' загрози; поразка — +' +
+    THREAT_BATTLE_LOST +
+    ' і повтор ' +
+    retry +
+    '.</li>' +
+    '<li><b>Джерело Голосу</b> — після ' +
+    (SORTIES === 3 ? 'трьох' : String(SORTIES)) +
+    ' вилазок: Аватар Голосу (HP ' +
+    av.hp +
+    ', броня ' +
+    av.armor +
+    ', промінь) і ' +
+    FINALE_ESCORT +
+    ' ворогів (+1 з ' +
+    EXTRA_ENEMY_FROM +
+    '-м бійцем), той самий ліміт. «Хвиля Голосу» — кожен ' +
+    VOICE_EVERY +
+    '-й хід ворогів −' +
+    VOICE_DAMAGE +
+    ' HP кожному, кого Аватар бачить (укриття не рятує), з половини HP — щоходу. Перемога — третій рядок рахунку і кінець кампанії; поразка — +' +
+    THREAT_HEART_LOST +
+    ' загрози і повтор ' +
+    retry +
+    '.</li>' +
+    '</ul></div>'
   );
 }
 
@@ -905,6 +958,16 @@ function foesHtml(): string {
     ' клітинок; помітивши загін, не підходить — стоїть і б’є. На другій стадії — щит, поки живий хоч один вузол (HP ' +
     NODE_HP +
     ').</li>' +
+    // п30.10 (ADR-0255): третій бос — у фіналі третьої мети (вкладка «Сюжет»)
+    '<li><b>' +
+    ENEMY_KINDS.avatar.name +
+    ' ' +
+    ENEMY_NAMES.avatar[0] +
+    '</b> — у фіналі третьої мети: HP ' +
+    ENEMY_KINDS.avatar.hp +
+    ', броня ' +
+    ENEMY_KINDS.avatar.armor +
+    ', промінь, як у Вартового, і «Хвиля Голосу» (вкладка «Сюжет»).</li>' +
     '</ul></div>' +
     gearHtml() +
     '</div>'

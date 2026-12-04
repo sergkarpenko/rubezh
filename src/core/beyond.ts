@@ -33,7 +33,7 @@ import type { Party } from './save';
 export const BEYOND_SIZE = 20;
 export const BEYOND_SQUAD_CENTER: Vec2 = { x: 2, y: 2 };
 export const BEYOND_ENEMY_CENTER: Vec2 = { x: 17, y: 17 };
-// Зона ворогів — 3 × 3 навколо BEYOND_ENEMY_CENTER (центр першим): 7 + 1 за п'ятого бійця — вісім клітинок із дев'яти.
+// Зона ворогів — 3 × 3 навколо BEYOND_ENEMY_CENTER (центр першим): третя вилазка — 7 + 1 за п'ятого бійця, вісім клітинок із дев'яти.
 export const BEYOND_SPAWN: readonly Vec2[] = [
   { x: 17, y: 17 },
   { x: 16, y: 17 },
@@ -151,7 +151,7 @@ export function createFinaleMission(party: Party, opts: CampaignBattleOptions): 
   const bossCell = BEYOND_SPAWN[0];
   const aliens = makeEnemies(
     gateMix(ENEMY_ORDER, seed, count),
-    BEYOND_SPAWN.slice(1), // 7 + 1 за п'ятого — усі вісім клітинок зони, крім центру
+    BEYOND_SPAWN.slice(1), // FINALE_ESCORT (+1 за п'ятого) — на клітинках зони, крім центру (до восьми)
     seed,
     map,
     [...opts.squad.map((u) => u.pos), bossCell] // центр зони — Аватарові (і трутні його не беруть)
