@@ -83,7 +83,7 @@ describe('п18.4: geoEventText — штурм бази і «Брама Розр�
     [{ type: 'rift_sealed', region: 'east', minute: 0 }, '✓ Розрив у районі «Промзона» закрито печаттю', 'win'],
     [{ type: 'seal_lost', region: 'west', minute: 0 }, 'Печать у районі «Порт» не закрито ✗ — загроза +10, повтор через добу', 'lose'],
     [{ type: 'heart_open', minute: 0 }, '⚠ Усі печаті закрито — Серце Розриву відкрите', ''],
-    [{ type: 'heart_lost', minute: 0 }, 'Серце Розриву встояло ✗ — загроза +10, повтор через добу', 'lose'],
+    [{ type: 'heart_lost', minute: 0 }, 'Серце Розриву встояло ✗ — загроза +20, повтор через добу', 'lose'],
     [{ type: 'campaign_victory2', day: 50, score: 900, minute: 0 }, '★ Серце Розриву знищено — друга перемога (рахунок 900)', 'win'],
     [
       { type: 'region_trust', region: 'south', delta: 25, trust: 25, reason: 'rift_sealed', minute: 0 },

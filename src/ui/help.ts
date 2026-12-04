@@ -62,6 +62,7 @@ import {
   SCORE_PER_PROBE_SHOT_DOWN,
   SCORE_PER_VETERAN_ALIVE,
   THREAT_BATTLE_LOST,
+  THREAT_HEART_LOST,
   THREAT_MAX,
   THREAT_MISSION_WON,
   THREAT_PER_DAY,
@@ -708,8 +709,8 @@ function storyHtml(): string {
     HEART_ENEMIES +
     ' ворогів (+1 з ' +
     EXTRA_ENEMY_FROM +
-    '-м бійцем), чемпіон — як у місії, і бос «Вартовий» (вкладка «Вороги й спорядження»). Перемога — другий рядок рахунку; поразка — +' +
-    THREAT_BATTLE_LOST +
+    '-м бійцем), чемпіон — як у місії, і бос «Вартовий» (вкладка «Вороги й спорядження»). Перемога — другий рядок рахунку; поразка чи евакуація — +' +
+    THREAT_HEART_LOST + // п30.6 (ADR-0251)
     ' загрози і повтор ' +
     retry +
     '.</li>' +

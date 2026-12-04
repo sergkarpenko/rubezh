@@ -1,6 +1,6 @@
 // src/core/second-goal.test.ts — п27.4 (ADR-0223; ADR-0220 п. 13, EARS 5–6): друга мета після Брами.
 import { describe, expect, it } from 'vitest';
-import { THREAT_BATTLE_LOST, THREAT_MAX, THREAT_PER_DAY, campaignTick } from './campaign';
+import { THREAT_BATTLE_LOST, THREAT_HEART_LOST, THREAT_MAX, THREAT_PER_DAY, campaignTick, threatDelta } from './campaign';
 import { GATE_SPAWN, completeGate, createHeartMission, gateOpen, HEART_ENEMIES, GATE_EXTRA_CELLS } from './assault';
 import {
   SEAL_RETRY_MINUTES,
@@ -164,7 +164,7 @@ describe('п27.4: «Серце Розриву»', () => {
     expect(p.geo.log.filter((e) => e.type === 'heart_open')).toHaveLength(1);
   });
 
-  it('бій — за правилами Брами, 5 ворогів у зоні 3 × 3 (п29.7; було 7); з пʼятим бійцем — шість, на клітинках зони', () => {
+  it('бій — за правилами Брами, HEART_ENEMIES (7 з п30.6) ворогів у зоні 3 × 3; з пʼятим бійцем — вісім, на клітинках зони', () => {
     const p = sealedAll();
     tick(p);
     p.campaign.threat = 11; // п29.2: нижче порога рою — склад без зграї (зграя в «Серці» — enemies-p29.test.ts)
@@ -200,11 +200,13 @@ describe('п27.4: «Серце Розриву»', () => {
     expect(() => completeHeart(p, 'перемога')).toThrow('Серце');
   });
 
-  it.each(['поразка', 'евакуйовано'] as const)('%s — heart_lost (+10) і повтор через добу', (outcome) => {
+  it.each(['поразка', 'евакуйовано'] as const)('%s — heart_lost (+20, п30.6) і повтор через добу', (outcome) => {
     const p = sealedAll();
     tick(p);
     completeHeart(p, outcome);
     expect(p.geo.log.at(-1)).toEqual({ type: 'heart_lost', minute: 600 });
+    expect(threatDelta(p.geo.log, p.geo.log.length - 1)).toBe(THREAT_HEART_LOST); // п30.6 (ADR-0251): печать — як і раніше +10
+    expect([THREAT_HEART_LOST, threatDelta([{ type: 'seal_lost', region: 'north', minute: 0 }], 0)]).toEqual([20, THREAT_BATTLE_LOST]);
     expect(heartOpen(p)).toBe(false);
     p.geo.minute = 600 + SEAL_RETRY_MINUTES;
     expect(heartOpen(p)).toBe(true);

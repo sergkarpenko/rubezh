@@ -34,7 +34,7 @@ import { INCIDENT_WORD } from './incidents-panel';
 import { unitFigure } from '../core/render-core';
 import { squadSize } from '../core/research';
 import { awardTrophies } from '../core/research';
-import { trophyMult } from '../core/campaign';
+import { THREAT_HEART_LOST, trophyMult } from '../core/campaign';
 import {
   completeAssault,
   completeGate,
@@ -319,7 +319,8 @@ export function incidentBanner(type: IncidentType, outcome: BattleOutcome): stri
 export function evacConfirmText(state: GameState, incident: IncidentType | undefined, name: string, op?: MissionOp): string {
   const head = name + ' — останній оперативник на полі. ';
   if (op === 'печать') return head + 'Місію буде завершено: печать не закрито — загроза +10, повтор через добу.';
-  if (op === 'серце') return head + 'Місію буде завершено: Серце Розриву встоїть — загроза +10, повтор через добу.';
+  // п30.6 (ADR-0251, аудит PR #627): «Серце» — THREAT_HEART_LOST (+20)
+  if (op === 'серце') return head + 'Місію буде завершено: Серце Розриву встоїть — загроза +' + THREAT_HEART_LOST + ', повтор через добу.';
   if (op === 'брама') return head + 'Місію буде завершено: Брама Розриву встоїть — загроза +10, повтор через добу.';
   if (incident === undefined) return head + 'Місію буде завершено без премії, зонд Розриву лишиться активним.';
   const saved = (state.evacuated ?? []).filter((u) => u.civilian === true).length;

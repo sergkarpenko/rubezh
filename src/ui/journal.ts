@@ -8,6 +8,7 @@
 import { REGION_NAMES, type RegionId, type TrustChange } from '../core/regions';
 import { INCIDENT_WINDOW_MINUTES } from '../core/incidents';
 import { INCIDENT_WORD } from './incidents-panel';
+import { THREAT_HEART_LOST } from '../core/campaign'; // п30.6 (ADR-0251)
 import type { GeoEvent } from '../core/geo';
 import { missionTargets } from '../core/geo';
 import { FIGHTER_MAX_HP, FIGHTER_REPAIR_COST } from '../core/intercept';
@@ -488,7 +489,7 @@ export function geoEventText(
     case 'heart_open':
       return { text: '⚠ Усі печаті закрито — Серце Розриву відкрите', cls: '' };
     case 'heart_lost':
-      return { text: 'Серце Розриву встояло ✗ — загроза +10, повтор через добу', cls: 'lose' };
+      return { text: 'Серце Розриву встояло ✗ — загроза +' + THREAT_HEART_LOST + ', повтор через добу', cls: 'lose' }; // п30.6
     case 'campaign_victory2':
       return { text: '★ Серце Розриву знищено — друга перемога (рахунок ' + e.score + ')', cls: 'win' };
     // п19.2 (ADR-0159 п. 11; рішення власника «А. Обидва напрями, і невиявлені», «А. …вийшов…»)

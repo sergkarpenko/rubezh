@@ -388,6 +388,13 @@ describe('п30.3: аудит PR #624', () => {
     p.campaign.regions.south.ally = true;
     expect(botStoryOption(p, [{ deal: { gain: 'south', loss: 'west' } }, {}])).toBe(1);
   });
+
+  it('п30.6 (ADR-0251): правило «third» — третій варіант (доктрина «Техномагія»), з двох — другий, з одного — єдиний', () => {
+    const p = createParty(7);
+    expect(botStoryOption(p, [{ doctrine: 'assault' }, { doctrine: 'watch' }, { doctrine: 'techno' }], 'third')).toBe(2);
+    expect(botStoryOption(p, [{ deal: { gain: 'south', loss: 'west' } }, {}], 'third')).toBe(1);
+    expect(botStoryOption(p, [{ patron: 'west' }], 'third')).toBe(0);
+  });
 });
 
 describe('п30.3: сейв (EARS 10)', () => {

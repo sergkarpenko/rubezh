@@ -116,7 +116,7 @@ export function heartOpen(party: Pick<Party, 'campaign' | 'geo'>): boolean {
 }
 
 /** Наслідки «Серця»: перемога — знову «перемога», другий рядок рахунку і 'campaign_victory2';
- *  поразка чи евакуація — 'heart_lost' (+10 загрози) і повтор через добу. */
+ *  поразка чи евакуація — 'heart_lost' (+20 загрози з п30.6, ADR-0251) і повтор через добу. */
 export function completeHeart(party: Party, outcome: 'перемога' | 'поразка' | 'евакуйовано'): void {
   if (!heartOpen(party)) throw new Error('«Серце Розриву» зараз недоступне');
   const c = party.campaign;
