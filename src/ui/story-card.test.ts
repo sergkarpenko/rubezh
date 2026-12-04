@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createParty, type Party } from '../core/save';
 import { STORY_CARDS, STORY_MONEY, STORY_THREAT, STORY_TRUST, storyCard, type StoryEffect } from '../core/story';
 import { STORY_STORE_KEY, createStoryCard, soldierLabel, speakerHtml, storyCardHtml, storyView } from './story-card';
-import { STORY_SPEAKERS, STORY_TEXTS, STORY_TEXT_MAX } from './story-texts';
+import { ALLY_DISTRICT_LABELS, STORY_SPEAKERS, STORY_TEXTS, STORY_TEXT_MAX } from './story-texts';
+import type { RegionId } from '../core/regions';
 
 const sign = (n: number): string => (n > 0 ? '+' : '−') + Math.abs(n);
 
@@ -18,14 +19,14 @@ function effectParts(fx: StoryEffect): string[] {
   return parts;
 }
 
-function withHead(p: Party, card: string, extra: { soldier?: string; choice?: true } = {}): Party {
+function withHead(p: Party, card: string, extra: { soldier?: string; choice?: true; regions?: [RegionId, RegionId] } = {}): Party {
   p.story.queue = [{ card, ...extra }];
   return p;
 }
 
 describe('п27.3: тексти карток (рішення власника «Так, ці тексти»)', () => {
   it('кожна з 39 карток (п27.4 — ще 7) каталогу має текст, і зайвих текстів немає', () => {
-    expect(STORY_CARDS).toHaveLength(39);
+    expect(STORY_CARDS).toHaveLength(42); // п30.2: ще три розвилки із союзниками
     expect(Object.keys(STORY_TEXTS).sort()).toEqual(STORY_CARDS.map((c) => c.id).sort());
   });
   it('текст разом з пропозицією вибору — до 200 символів', () => {
@@ -120,17 +121,25 @@ describe('п27.3: вигляд голови черги', () => {
     );
     expect(soldierLabel(p, 's14')).toEqual({ name: 'Олена 2', callsign: 'Шрам 2' });
   });
-  it('усі 39 карток будують вигляд (і жодна не лишає {плейсхолдер})', () => {
+  it('усі 42 картки будують вигляд (і жодна не лишає {плейсхолдер})', () => {
     for (const c of STORY_CARDS) {
       const v = storyView(
         withHead(createParty(7), c.id, {
-          ...(c.choice ? { choice: true as const } : {}),
+          ...(c.choice || c.districtAlly ? { choice: true as const } : {}),
           ...(c.speaker === 'soldier' ? { soldier: 's1' } : {}),
+          ...(c.districtAlly ? { regions: ['east', 'west'] as ['east', 'west'] } : {}),
         })
       )!;
       expect(v.text, c.id).not.toMatch(/[{}]/);
-      expect(storyCard(c.id).choice ? v.buttons.length : 1).toBe(v.buttons.length);
+      expect(storyCard(c.id).choice || c.districtAlly ? 2 : 1).toBe(v.buttons.length);
     }
+  });
+  it('п30.2: розвилка голів районів — мовець і підписи з пари районів у черзі', () => {
+    const v = storyView(withHead(createParty(7), 'ally-district', { choice: true, regions: ['east', 'west'] }))!;
+    expect(v.name).toBe(STORY_SPEAKERS.east.name);
+    expect(v.text).toContain('Довіра до Промзони похитнулась');
+    expect(v.text).toContain('Порт пропонує');
+    expect(v.buttons.map((b) => b.label)).toEqual([ALLY_DISTRICT_LABELS.east, ALLY_DISTRICT_LABELS.west]);
   });
 });
 

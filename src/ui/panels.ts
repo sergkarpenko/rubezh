@@ -33,6 +33,7 @@ import { canIntercept, renderOperations, secondTargets } from './operations-pane
 export { fighterReady, nearestReady, secondTargets } from './operations-panel';
 import { dailyAllowance, hirePrice, missionBonus } from '../core/economy';
 import { radarRange } from '../core/research';
+import { allowancePct } from '../core/campaign';
 import type { Vec2 } from '../core/combat';
 // П11.6 (ADR-0058): екіпірування в картці солдата ростеру — броня/оптика
 // (постійні), аптечка/граната (витратні); дії — лише на геосцені.
@@ -329,7 +330,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     // Т.7: ставки і ціна — з ядра за пресетом (урок П9.1: числа в розмітці дрейфують)
     el('econ-rates').textContent =
       '· дотація ' +
-      dailyAllowance(preset, totalTrust(party.campaign.regions)) + // п19.2: поточна дотація з довір
+      dailyAllowance(preset, totalTrust(party.campaign.regions), allowancePct(party.campaign)) + // п19.2: поточна дотація з довір; п30.2
       '/добу · премії за місію ' +
       missionBonus('розвідник', preset) +
       '/' +

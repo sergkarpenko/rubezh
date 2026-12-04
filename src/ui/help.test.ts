@@ -28,11 +28,18 @@ import { hirePrice } from '../core/economy';
 import { REGION_IDS, createRegions } from '../core/regions';
 import { INTERCEPTOR_COST, WORKSHOP_CATALOG } from '../core/workshop';
 import { SCENARIOS } from '../core/scenarios';
-import { STORY_CARDS, STORY_MONEY, STORY_THREAT, STORY_THREATS, STORY_TRUST } from '../core/story';
+import { ALLY_PACT_THREAT, STORY_CARDS, STORY_MONEY, STORY_THREAT, STORY_THREATS, STORY_TRUST } from '../core/story';
 import { SEAL_RETRY_MINUTES, SEAL_RETURN_TRUST } from '../core/second-goal';
 import { HEART_ENEMIES, NODE_HP } from '../core/assault';
 import { ENEMY_KINDS } from '../core/enemies';
-import { THREAT_BATTLE_LOST, THREAT_PER_DAY } from '../core/campaign';
+import {
+  ALLY_ALLOWANCE_PCT,
+  ALLY_SALARY_PCT,
+  ALLY_THREAT_PER_DAY,
+  ALLY_TROPHY_MULT,
+  THREAT_BATTLE_LOST,
+  THREAT_PER_DAY,
+} from '../core/campaign';
 import { STORY_SPEAKERS } from './story-texts';
 import { CHAMPION_CHANCE, CHAMPION_THREAT } from '../core/broods';
 import { GEO_TABS_QUERY } from './geo-tabs';
@@ -351,7 +358,8 @@ describe('п27.8: вкладка «Сюжет»', () => {
     expect(t).toContain('перший інцидент — −100 кр. і +10 довіри його району або +100 і −10');
     // вибір — рівно на чотирьох картках (група інцидентів — одна картка з вибором за партію); аудит PR #597: які саме
     // картки — явно, бо текст вкладки бере «загрозу 40» з STORY_THREATS[1], а ядро — літералом
-    const groups = new Set(STORY_CARDS.filter((c) => c.choice).map((c) => c.choiceGroup ?? c.id));
+    // п30.2 (ADR-0247): розвилки із союзниками (ally) — поза цим реченням вкладки (тексти — на п30.5)
+    const groups = new Set(STORY_CARDS.filter((c) => c.choice && !c.choice.some((fx) => fx.ally)).map((c) => c.choiceGroup ?? c.id));
     expect([...groups]).toEqual(['first-win', 'gate-bearing', 'threat-' + STORY_THREATS[1], 'incident']);
     expect(t).toContain('закриває її «Далі» чи вибір');
     help.close();
@@ -374,7 +382,9 @@ describe('п27.8: вкладка «Сюжет»', () => {
     expect(STORY_THREATS).toEqual([20, 40, 60, 75, 90]);
     expect([SEAL_RETURN_TRUST, HEART_ENEMIES, THREAT_BATTLE_LOST, THREAT_PER_DAY]).toEqual([25, 5, 10, 2]);
     expect([CHAMPION_THREAT, CHAMPION_CHANCE]).toEqual([40, 0.5]);
-    expect(STORY_CARDS.length).toBe(39); // README: «39 сюжетних карток (32 у першій меті і сім у другій)»
+    expect(STORY_CARDS.length).toBe(42); // README: «42 сюжетні картки (35 у першій меті і сім у другій)»
+    // п30.2 (ADR-0247): README — розвилки із союзниками, числа ядра
+    expect([ALLY_ALLOWANCE_PCT, ALLY_SALARY_PCT, ALLY_THREAT_PER_DAY, ALLY_TROPHY_MULT, ALLY_PACT_THREAT]).toEqual([125, 50, 1, 2, 30]);
   });
 
   it('звук і погода: теми музики за сценою, тумблери, погода за місією і без неї на штурмі', () => {

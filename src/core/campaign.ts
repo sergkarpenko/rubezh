@@ -114,6 +114,37 @@ export interface CampaignState {
   gateReadyAt?: number; // хвилина геоцени, з якої брама знову доступна (після поразки — +1440)
   // п27.4 (ADR-0223; ADR-0220 п. 13): друга мета — з «Грати далі» після Брами; без поля — першої мети.
   second?: SecondGoalState;
+  // п30.2 (ADR-0247): союзники сюжетних розвилок, крім голови району (його — RegionState.ally); без поля — немає.
+  allies?: AllyId[];
+}
+
+// п30.2 (ADR-0247; ADR-0246 п. 11, рішення власника «Три, як в ADR»): союзник розвилки діє до кінця партії.
+// Куратор — дотація ×1,25; головна техномантка — зарплата техномантів ×0,5; Голос Розриву — загроза за добу 2 → 1;
+// загін — трофей ×2 за ворога (базові типи). Голова району — бонус високої довіри за будь-якої довіри (regions.ts).
+export const ALLY_IDS = ['curator', 'technomancer', 'rift', 'squad'] as const;
+export type AllyId = (typeof ALLY_IDS)[number];
+export const ALLY_ALLOWANCE_PCT = 125;
+export const ALLY_SALARY_PCT = 50;
+export const ALLY_THREAT_PER_DAY = 1;
+// рішення власника на п30.2 «Угода — лише від 30»: доба +1 лише поки загроза ≥ ALLY_PACT_FLOOR (нижче — +2, як без
+// угоди), інакше загроза застрягає нижче порога ока (27) і без його трофеїв немає «Ключа брами» (скан сідів 1, 4).
+export const ALLY_PACT_FLOOR = 30;
+export const ALLY_TROPHY_MULT = 2;
+
+export function hasAlly(c: Pick<CampaignState, 'allies'>, id: AllyId): boolean {
+  return c.allies?.includes(id) ?? false;
+}
+/** Відсоток дотації за добу (куратор — 125, інакше 100). */
+export function allowancePct(c: Pick<CampaignState, 'allies'>): number {
+  return hasAlly(c, 'curator') ? ALLY_ALLOWANCE_PCT : 100;
+}
+/** Відсоток зарплати техномантів (головна техномантка — 50, інакше 100). */
+export function salaryPct(c: Pick<CampaignState, 'allies'>): number {
+  return hasAlly(c, 'technomancer') ? ALLY_SALARY_PCT : 100;
+}
+/** Трофеїв за ворога базового типу (загін — 2, інакше 1). */
+export function trophyMult(c: Pick<CampaignState, 'allies'>): number {
+  return hasAlly(c, 'squad') ? ALLY_TROPHY_MULT : 1;
 }
 
 // п27.4 (ADR-0223): стан другої мети — печаті районів і фінал «Серце Розриву».
@@ -165,6 +196,13 @@ function countEvents(log: GeoEvent[], type: GeoEvent['type']): number {
   return n;
 }
 
+// п30.2 (ADR-0247): зміна загрози від події з урахуванням союзника — Голос Розриву: доба +1 замість +2, поки загроза
+// кампанії не нижча за ALLY_PACT_FLOOR.
+export function campaignThreatDelta(c: Pick<CampaignState, 'allies' | 'threat'>, log: GeoEvent[], i: number): number {
+  if (log[i].type === 'day' && hasAlly(c, 'rift') && c.threat >= ALLY_PACT_FLOOR) return ALLY_THREAT_PER_DAY;
+  return threatDelta(log, i);
+}
+
 // Підсумковий рахунок партії — похідні метрики без нового стану (ADR-0033).
 export function campaignScore(geo: GeoState, roster: Roster, econ: EconomyState): CampaignScore {
   const probesShotDown = countEvents(geo.log, 'probe_shot_down');
@@ -211,7 +249,7 @@ export function campaignTick(ctx: CampaignContext, campaign: CampaignState): voi
   while (campaign.threatCursor < log.length) {
     const i = campaign.threatCursor;
     campaign.threatCursor += 1;
-    campaign.threat = Math.max(0, Math.min(THREAT_MAX, campaign.threat + threatDelta(log, i)));
+    campaign.threat = Math.max(0, Math.min(THREAT_MAX, campaign.threat + campaignThreatDelta(campaign, log, i)));
     if (campaign.threat >= THREAT_MAX) {
       const score = campaignScore(ctx.geo, ctx.roster, ctx.econ);
       campaign.status = 'поразка';

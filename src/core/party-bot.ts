@@ -63,6 +63,9 @@ import { completeAssault, completeGate, createAssault, createGateMission, create
 import { canEnterSecondGoal, completeHeart, completeSeal, enterSecondGoal, heartOpen, sealOpen } from './second-goal';
 import {
   DEFAULT_PRESET,
+  allowancePct,
+  salaryPct,
+  trophyMult,
   forgePrice,
   sciencePrice,
   campaignScore,
@@ -997,7 +1000,7 @@ export function partyBotMissionStep(party: Party, policy: PartyBotPolicy): Missi
   const outcome: 'перемога' | 'поразка' | 'евакуйовано' =
     battle.outcome === 'перемога' ? 'перемога' : battle.outcome === 'евакуйовано' ? 'евакуйовано' : 'поразка';
   completeMission(party.geo, mission.briefing.probeId, outcome);
-  awardTrophies(party.research, mission.state, outcome); // п18.2 (ADR-0153 п. 9): трофеї лише за перемогу
+  awardTrophies(party.research, mission.state, outcome, trophyMult(party.campaign)); // п18.2 (ADR-0153 п. 9): трофеї лише за перемогу
   const aftermath = applyMissionResult(party.roster, mission.state, healPct(party.base));
   assignBotRoles(party.roster); // п16.3 (ADR-0147 п. 12): роль кожному, хто дослужився до «Боєць»
   assignBotBranches(party.roster); // п22.2 (ADR-0182 п. 7): гілки «Сержанта» і «Ветерана»
@@ -1045,7 +1048,7 @@ export function partyBotIncidentStep(party: Party, policy: PartyBotPolicy): Miss
   const outcome: 'перемога' | 'поразка' | 'евакуйовано' =
     battle.outcome === 'перемога' ? 'перемога' : battle.outcome === 'евакуйовано' ? 'евакуйовано' : 'поразка';
   completeIncident(party.campaign.incidents, party.geo.log, target.id, outcome, party.geo.minute);
-  awardTrophies(party.research, mission.state, outcome);
+  awardTrophies(party.research, mission.state, outcome, trophyMult(party.campaign));
   const aftermath = applyMissionResult(party.roster, mission.state, healPct(party.base));
   assignBotRoles(party.roster);
   assignBotBranches(party.roster);
@@ -1083,7 +1086,7 @@ function botCampaignBattle(
     : autoBattle(mission.state, undefined, policy.evac, holdMode(policy, hold));
   const outcome: 'перемога' | 'поразка' | 'евакуйовано' =
     battle.outcome === 'перемога' ? 'перемога' : battle.outcome === 'евакуйовано' ? 'евакуйовано' : 'поразка';
-  awardTrophies(party.research, mission.state, outcome);
+  awardTrophies(party.research, mission.state, outcome, trophyMult(party.campaign));
   const aftermath = applyMissionResult(party.roster, mission.state, healPct(party.base));
   assignBotRoles(party.roster);
   assignBotBranches(party.roster);
@@ -1262,8 +1265,8 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
       sensorRadar(radarRange(party.research, party.campaign.regions), party.base),
       hangarSensors(party.intercept, party.geo)
     );
-    economyTick(party.econ, party.geo, party.campaign.preset, totalTrust(party.campaign.regions)); // п19.2
-    researchTick(party.research, party.econ, party.geo, party.campaign.preset);
+    economyTick(party.econ, party.geo, party.campaign.preset, totalTrust(party.campaign.regions), allowancePct(party.campaign)); // п19.2, п30.2
+    researchTick(party.research, party.econ, party.geo, party.campaign.preset, salaryPct(party.campaign));
     workshopTick(party.workshop, party.intercept, party.geo, party.base); // п25.2: черги варіння «Алхімічних»
     baseTick(party.base, party.research, party.roster, party.campaign.preset); // п25.2: будівництво — як partyTick
     hospitalTick(party.roster);

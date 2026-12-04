@@ -27,6 +27,7 @@ import { INCIDENT_WORD } from './incidents-panel';
 import { unitFigure } from '../core/render-core';
 import { squadSize } from '../core/research';
 import { awardTrophies } from '../core/research';
+import { trophyMult } from '../core/campaign';
 import {
   completeAssault,
   completeGate,
@@ -1344,7 +1345,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     else if (incident !== undefined)
       completeIncident(party.campaign.incidents, party.geo.log, mission.briefing.probeId, outcome, party.geo.minute);
     else completeMission(party.geo, mission.briefing.probeId, outcome);
-    awardTrophies(party.research, mission.state, outcome); // п18.2 (ADR-0153 п. 9): трофеї лише за перемогу; показ — п18.5
+    awardTrophies(party.research, mission.state, outcome, trophyMult(party.campaign)); // п18.2 (ADR-0153 п. 9): трофеї лише за перемогу; показ — п18.5
     // п16.4 (ADR-0147 п. 7, 14; EARS 7): рядок втрати зі статистикою — у журнал і в картку результату.
     // Журнал історії після завантаження не відтворює (adoptParty у main.ts) — подія ядра для нього не потрібна.
     for (const line of aftermath.lossLines) deps.journal(line, 'lose', 'battle');

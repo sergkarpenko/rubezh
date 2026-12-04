@@ -15,7 +15,7 @@ import {
   SQUAD_PROJECTS,
   PROJECTS,
   PROJECT_CATALOG,
-  SCIENTIST_SALARY,
+  scientistSalary,
   hireScientist,
   scientistPoints,
   scientistLevel,
@@ -35,7 +35,7 @@ import {
 } from '../core/research';
 import { ALL_BREW_IDS, BREW_LEVEL, FAST_BREW_LEVEL, WORKSHOP_CATALOG } from '../core/workshop';
 import { MECHANIC_TICKS_CUT, alchemyLevel } from '../core/base';
-import { sciencePrice } from '../core/campaign';
+import { salaryPct, sciencePrice } from '../core/campaign';
 import type { Party } from '../core/save';
 import { plainProjectEffect } from './effects';
 import { iconSvgHtml } from './icons';
@@ -147,7 +147,7 @@ function staffHtml(party: Party, st: LabCardState, busy: boolean): string {
   const r = party.research;
   const preset = party.campaign.preset;
   const hirePrice = sciencePrice(HIRE_SCIENTIST_PRICE, preset);
-  const salary = sciencePrice(SCIENTIST_SALARY, preset);
+  const salary = scientistSalary(preset, salaryPct(party.campaign)); // п30.2: союзниця-техномантка
   let html = '<div class="rc-lbl">Штат · ' + r.scientists.length + ' · утримання ' + salary + ' кр./добу</div><div class="rc-staff">';
   for (const s of r.scientists) {
     html +=

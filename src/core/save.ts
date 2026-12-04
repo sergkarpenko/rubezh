@@ -50,6 +50,8 @@ import {
   DEFAULT_PRESET,
   THREAT_MAX,
   ASSAULT_THRESHOLDS,
+  ALLY_IDS,
+  type AllyId,
   type CampaignState,
   type DifficultyPreset,
   type SecondGoalState,
@@ -389,6 +391,8 @@ interface CampaignSave {
   incidents?: IncidentsState;
   // п27.4 (ADR-0223): друга мета — лише у v8, необов'язкове (без поля — першої мети)
   second?: SecondGoalState;
+  // п30.2 (ADR-0247): союзники розвилок — лише у v8, необов'язкове (без поля — немає)
+  allies?: AllyId[];
 }
 
 // Загроза кампанії — у сейвах з v3 (п18.3).
@@ -473,11 +477,15 @@ function validRegions(r: unknown): boolean {
   if (r === null || typeof r !== 'object' || Array.isArray(r)) return false;
   const keys = Object.keys(r);
   if (keys.length !== REGION_IDS.length || !REGION_IDS.every((id) => keys.includes(id))) return false;
+  // п30.2 (ADR-0247): голова району-союзник — ally: true, не більше одного району
+  const allies = REGION_IDS.filter((id) => ((r as Record<string, { ally?: unknown } | null>)[id] ?? {}).ally !== undefined);
+  if (allies.length > 1) return false;
   return REGION_IDS.every((id) => {
-    const x = (r as Record<string, unknown>)[id] as { trust?: unknown; out?: unknown } | null;
+    const x = (r as Record<string, unknown>)[id] as { trust?: unknown; out?: unknown; ally?: unknown } | null;
     return (
       x !== null &&
       typeof x === 'object' &&
+      (x.ally === undefined || x.ally === true) &&
       Number.isInteger(x.trust) &&
       (x.trust as number) >= 0 &&
       (x.trust as number) <= TRUST_MAX &&
@@ -489,8 +497,19 @@ function validRegions(r: unknown): boolean {
 
 function copyRegions(r: Regions): Regions {
   const out = createRegions();
-  for (const id of REGION_IDS) out[id] = { trust: r[id].trust, out: r[id].out };
+  for (const id of REGION_IDS) out[id] = { trust: r[id].trust, out: r[id].out, ...(r[id].ally ? { ally: true as const } : {}) };
   return out;
+}
+
+// п30.2 (ADR-0247): союзники — відомі, без повторів, з кожної розвилки не більше одного.
+const ALLY_FORKS: readonly (readonly AllyId[])[] = [
+  ['curator', 'technomancer'],
+  ['rift', 'squad'],
+];
+function validAllies(v: unknown): boolean {
+  if (!Array.isArray(v) || v.length === 0 || new Set(v).size !== v.length) return false;
+  if (!v.every((a) => (ALLY_IDS as readonly unknown[]).includes(a))) return false;
+  return ALLY_FORKS.every((fork) => fork.filter((a) => v.includes(a)).length <= 1);
 }
 
 // п18.3 (ADR-0153 п. 18): кампанія v1 / v2 → v3. п18.4 (аудит PR #515): пороги штурму, які
@@ -634,6 +653,7 @@ export function serializeParty(party: Party, savedAt: string = ''): string {
         trustCursor: party.campaign.trustCursor,
         incidents: copyIncidents(party.campaign.incidents), // п23.4 (ADR-0195)
         ...(party.campaign.second ? { second: copySecond(party.campaign.second) } : {}), // п27.4 (ADR-0223)
+        ...(party.campaign.allies?.length ? { allies: party.campaign.allies.slice() } : {}), // п30.2 (ADR-0247)
       },
       hints: { ...party.hints },
       research: {
@@ -839,6 +859,10 @@ function parseSave(json: string): SaveData {
   // п27.4 (ADR-0223): друга мета — лише у v8 і лише коректна (validSecond).
   if (ccsv?.second !== undefined && (data.version !== SAVE_VERSION || !validSecond(ccsv.second, ccsv.status))) {
     fail('Пошкоджені дані збереження: друга мета');
+  }
+  // п30.2 (ADR-0247): союзники — лише у v8 і лише коректні (validAllies).
+  if (ccsv?.allies !== undefined && (data.version !== SAVE_VERSION || !validAllies(ccsv.allies))) {
+    fail('Пошкоджені дані збереження: союзники');
   }
   // П9.2: поле hints опційне (старі сейви) — але якщо є, має бути об'єктом.
   if (data.state.hints !== undefined && (typeof data.state.hints !== 'object' || data.state.hints === null)) {
@@ -1055,9 +1079,17 @@ function validTrophies(t: unknown): boolean {
 function validStoryEntry(e: unknown, seen: readonly string[]): e is StoryEntry {
   if (e === null || typeof e !== 'object' || Array.isArray(e)) return false;
   const o = e as Record<string, unknown>;
-  if (!Object.keys(o).every((k) => k === 'card' || k === 'soldier' || k === 'choice')) return false;
+  if (!Object.keys(o).every((k) => k === 'card' || k === 'soldier' || k === 'choice' || k === 'regions')) return false;
   if (typeof o.card !== 'string' || !seen.includes(o.card)) return false;
   if (o.soldier !== undefined && typeof o.soldier !== 'string') return false;
+  // п30.2 (ADR-0247): розвилка голів районів — вибір і пара різних районів, лише на своїй картці
+  if (storyCard(o.card).districtAlly) {
+    const rg = o.regions;
+    return (
+      o.choice === true && Array.isArray(rg) && rg.length === 2 && rg[0] !== rg[1] && rg.every((id) => REGION_IDS.includes(id as RegionId))
+    );
+  }
+  if (o.regions !== undefined) return false;
   return o.choice === undefined || (o.choice === true && storyCard(o.card).choice !== undefined);
 }
 
@@ -1084,7 +1116,11 @@ function validStory(v: unknown, logLength: number): v is StoryState {
 }
 
 function copyStory(s: StoryState): StoryState {
-  return { seen: s.seen.slice(), queue: s.queue.map((e) => ({ ...e })), cursor: s.cursor };
+  return {
+    seen: s.seen.slice(),
+    queue: s.queue.map((e) => ({ ...e, ...(e.regions ? { regions: [e.regions[0], e.regions[1]] as [RegionId, RegionId] } : {}) })),
+    cursor: s.cursor,
+  };
 }
 
 // Відновлює партію з JSON-рядка. rng відновлюється з позиції потоку
@@ -1175,6 +1211,7 @@ export function deserializeParty(json: string): Party {
       // п23.4 (ADR-0192 п. 19): v6 — копія; v1–v5 — без інцидентів, розіграш — з поточної доби
       incidents: hasIncidents(data.version) && cc.incidents !== undefined ? copyIncidents(cc.incidents) : migratedIncidents(geo),
       ...('second' in cc && cc.second !== undefined ? { second: copySecond(cc.second) } : {}), // п27.4 (ADR-0223)
+      ...('allies' in cc && cc.allies !== undefined ? { allies: cc.allies.slice() } : {}), // п30.2 (ADR-0247)
     },
     // П9.2: відсутнє поле hints (старі сейви) = усі підказки ще не показано.
     hints: { ...defaultHints(), ...(data.state.hints ?? {}) },

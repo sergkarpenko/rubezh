@@ -12,9 +12,9 @@
 
 import { rankOf, VETERAN_RANK } from './career';
 import { spend } from './economy';
-import { REGION_IDS, TRUST_BONUS_MIN, type RegionId } from './regions';
+import { REGION_IDS, TRUST_BONUS_MIN, bonusActive, type RegionId } from './regions';
 import { gateKeyDone, gateOpen } from './assault';
-import { ASSAULT_THRESHOLDS, THREAT_MAX, threatDelta } from './campaign';
+import { ASSAULT_THRESHOLDS, THREAT_MAX, threatDelta, type AllyId } from './campaign';
 import type { Party } from './save';
 
 export type StorySpeaker = 'curator' | 'technomancer' | 'district' | 'rift' | 'soldier';
@@ -24,6 +24,7 @@ export interface StoryEffect {
   money?: number;
   trust?: number;
   threat?: number;
+  ally?: AllyId | RegionId; // п30.2 (ADR-0247): союзник розвилки — до кінця партії
 }
 
 // Числа наслідків (ADR-0220 п. 9, кандидати; рішення власника на п27.2 — ADR-0221).
@@ -44,6 +45,13 @@ const TRUST_TRADE: readonly [StoryEffect, StoryEffect] = [
   { money: STORY_MONEY, trust: -STORY_TRUST },
 ];
 
+// п30.2 (ADR-0247; ADR-0246 п. 11, рішення власника «Три, як в ADR»): розвилки із союзниками.
+/** Куратор чи головна техномантка — після «Анатомії Розриву». */
+const ALLY_SCIENCE: readonly [StoryEffect, StoryEffect] = [{ ally: 'curator' }, { ally: 'technomancer' }];
+/** Угода Голосу Розриву чи клятва загону — на загрозі ALLY_PACT_THREAT. */
+const ALLY_PACT: readonly [StoryEffect, StoryEffect] = [{ ally: 'rift' }, { ally: 'squad' }];
+export const ALLY_PACT_THREAT = 30; // = ALLY_PACT_FLOOR (campaign.ts): угода приходить там, де вона діє
+
 export const STORY_THREATS = [20, 40, 60, 75, 90] as const; // пороги загрози (ADR-0220 п. 10)
 export const STORY_KEYS = ['rift-anatomy', 'gate-bearing', 'gate-key'] as const; // ключові протоколи (research.ts)
 
@@ -54,6 +62,8 @@ export interface StoryCard {
   choice?: readonly [StoryEffect, StoryEffect];
   // група вибору: вибір має лише перша картка групи за партію (інциденти чотирьох районів — одна картка з вибором)
   choiceGroup?: string;
+  // п30.2: розвилка голів районів — варіанти (два райони) визначає стан партії в мить тригера (StoryEntry.regions)
+  districtAlly?: true;
 }
 
 function districtCards(kind: string, choice?: readonly [StoryEffect, StoryEffect], choiceGroup?: string): StoryCard[] {
@@ -71,6 +81,7 @@ export const STORY_CARDS: readonly StoryCard[] = [
   { id: 'first-probe', speaker: 'curator' },
   { id: 'first-win', speaker: 'curator', choice: GIFT },
   { id: 'rift-anatomy', speaker: 'technomancer' },
+  { id: 'ally-science', speaker: 'curator', choice: ALLY_SCIENCE }, // п30.2: розвилка — після «Анатомії Розриву»
   { id: 'gate-bearing', speaker: 'technomancer', choice: THREAT_TRADE },
   { id: 'gate-key', speaker: 'technomancer' },
   { id: 'gate-open', speaker: 'rift' },
@@ -80,6 +91,8 @@ export const STORY_CARDS: readonly StoryCard[] = [
   { id: 'heart-open', speaker: 'rift' },
   { id: 'victory-2', speaker: 'curator' },
   ...STORY_THREATS.map((t) => ({ id: 'threat-' + t, speaker: 'rift' as const, ...(t === 40 ? { choice: THREAT_TRADE } : {}) })),
+  { id: 'ally-pact', speaker: 'rift', choice: ALLY_PACT }, // п30.2: розвилка — на загрозі ALLY_PACT_THREAT
+  { id: 'ally-district', speaker: 'district', districtAlly: true }, // п30.2: розвилка — район уперше без бонусу
   ...districtCards('incident', TRUST_TRADE, 'incident'),
   ...districtCards('bonus-lost'),
   ...districtCards('bonus-back'),
@@ -103,6 +116,7 @@ export interface StoryEntry {
   card: string;
   soldier?: string;
   choice?: true;
+  regions?: [RegionId, RegionId]; // п30.2: варіанти розвилки голів районів (перший — мовець картки)
 }
 
 export interface StoryState {
@@ -173,11 +187,26 @@ function peakThreat(party: StoryParty): number {
   return done > 0 ? Math.max(peak, ASSAULT_THRESHOLDS[done - 1]) : peak;
 }
 
+// п30.2 (ADR-0247): пара районів розвилки голів — район без бонусу високої довіри, що не вийшов (найвища довіра,
+// нічия — порядок REGION_IDS), і найдовіреніший з інших, що не вийшли; немає пари — null (картка чекає).
+// Усі райони стартують з довірою 100 (бонус є в усіх), тож розвилка — коли перший район бонус утратив.
+export function allyDistrictPair(party: Pick<Party, 'campaign'>): [RegionId, RegionId] | null {
+  const r = party.campaign.regions;
+  const best = (ids: RegionId[]): RegionId | null =>
+    ids.reduce<RegionId | null>((acc, id) => (acc === null || r[id].trust > r[acc].trust ? id : acc), null);
+  const a = best(REGION_IDS.filter((id) => !r[id].out && !bonusActive(r, id)));
+  if (a === null) return null;
+  const b = best(REGION_IDS.filter((id) => id !== a && !r[id].out));
+  return b === null ? null : [a, b];
+}
+
 // Тригер стану: true — спрацював; рядок — спрацював з бійцем картки загону.
 // migrate — міграція сейва: «Брама доступна» — з «Ключем брами» і на паузі після поразки, пороги — за найвищою загрозою.
 function stateTrigger(party: StoryParty, id: string, migrate: boolean): boolean | string {
   if (id === 'start') return true;
   if ((STORY_KEYS as readonly string[]).includes(id)) return party.research.completed.includes(id as never);
+  if (id === 'ally-science') return party.research.completed.includes('rift-anatomy' as never); // п30.2
+  if (id === 'ally-pact') return (migrate ? peakThreat(party) : party.campaign.threat) >= ALLY_PACT_THREAT; // п30.2
   if (id === 'gate-open') return migrate ? gateKeyDone(party) : gateOpen(party);
   if (id === 'victory') return party.campaign.status === 'перемога';
   if (id.startsWith('threat-')) return (migrate ? peakThreat(party) : party.campaign.threat) >= Number(id.slice('threat-'.length));
@@ -197,7 +226,8 @@ export function storyTick(party: StoryParty, story: StoryState, silent = false):
   story.cursor = party.geo.log.length;
   for (const card of STORY_CARDS) {
     if (story.seen.includes(card.id)) continue;
-    const hit = fromLog.has(card.id) || stateTrigger(party, card.id, silent);
+    const pair = card.districtAlly ? allyDistrictPair(party) : null;
+    const hit = card.districtAlly ? pair !== null : fromLog.has(card.id) || stateTrigger(party, card.id, silent);
     if (hit === false) continue;
     const groupUsed = card.choiceGroup !== undefined && story.seen.some((id) => CARD_BY_ID.get(id)?.choiceGroup === card.choiceGroup);
     story.seen.push(card.id);
@@ -205,6 +235,10 @@ export function storyTick(party: StoryParty, story: StoryState, silent = false):
     const entry: StoryEntry = { card: card.id };
     if (typeof hit === 'string') entry.soldier = hit;
     if (card.choice && !groupUsed) entry.choice = true;
+    if (pair !== null) {
+      entry.choice = true;
+      entry.regions = pair;
+    }
     story.queue.push(entry);
   }
 }
@@ -227,7 +261,16 @@ export function currentStory(story: StoryState): StoryEntry | null {
 /** Варіанти вибору поточної картки (null — картка без вибору чи черга порожня). */
 export function storyChoices(story: StoryState): readonly [StoryEffect, StoryEffect] | null {
   const e = currentStory(story);
-  return e?.choice ? (storyCard(e.card).choice ?? null) : null;
+  if (!e?.choice) return null;
+  if (e.regions) return [{ ally: e.regions[0] }, { ally: e.regions[1] }]; // п30.2: розвилка голів районів
+  return storyCard(e.card).choice ?? null;
+}
+
+/** п30.2 (ADR-0247): союзник — до кінця партії; голова району — прапорець району, решта — перелік кампанії. */
+export function addAlly(party: Pick<Party, 'campaign'>, ally: AllyId | RegionId): void {
+  const c = party.campaign;
+  if ((REGION_IDS as readonly string[]).includes(ally)) c.regions[ally as RegionId].ally = true;
+  else c.allies = [...(c.allies ?? []), ally as AllyId];
 }
 
 /** Чи доступний варіант: кредитів вистачає на витрату. */
@@ -247,7 +290,7 @@ export function dismissStory(story: StoryState): void {
  * Вибір на поточній картці: кредити — одразу (spend чи подія 'story_bonus'), загроза й довіра — подією
  * 'story_choice' (threatDelta, trustDelta). Недоступний варіант (кредитів бракує) — throw, стан без змін.
  */
-export function chooseStory(party: Pick<Party, 'econ' | 'geo'>, story: StoryState, option: 0 | 1): StoryEffect {
+export function chooseStory(party: Pick<Party, 'econ' | 'geo' | 'campaign'>, story: StoryState, option: 0 | 1): StoryEffect {
   const e = currentStory(story);
   const options = storyChoices(story);
   if (e === null || options === null) throw new Error('Поточна картка без вибору');
@@ -261,6 +304,7 @@ export function chooseStory(party: Pick<Party, 'econ' | 'geo'>, story: StoryStat
     party.econ.log.push({ type: 'story_bonus', amount: money });
   }
   const region = storyCard(e.card).region;
+  if (fx.ally !== undefined) addAlly(party, fx.ally);
   party.geo.log.push({
     type: 'story_choice',
     card: e.card,
@@ -268,6 +312,7 @@ export function chooseStory(party: Pick<Party, 'econ' | 'geo'>, story: StoryStat
     ...(money !== 0 ? { money } : {}),
     ...(fx.threat ? { threat: fx.threat } : {}),
     ...(fx.trust && region ? { trust: fx.trust, region } : {}),
+    ...(fx.ally !== undefined ? { ally: fx.ally } : {}),
     minute: party.geo.minute,
   });
   story.queue.shift();
@@ -293,7 +338,7 @@ export function botStoryOption(
 }
 
 /** Бот: показує всю чергу — картки без вибору знімає, на картках з вибором обирає за правилом. */
-export function botStoryStep(party: Pick<Party, 'econ' | 'geo'>, story: StoryState, rule: StoryBotRule = 'rule'): void {
+export function botStoryStep(party: Pick<Party, 'econ' | 'geo' | 'campaign'>, story: StoryState, rule: StoryBotRule = 'rule'): void {
   while (story.queue.length > 0) {
     const options = storyChoices(story);
     if (options === null) dismissStory(story);
