@@ -91,6 +91,8 @@ rule() {
             echo auto
         fi
         ;;
+    # текст релізу: PR з ним несе рядок Release-Tag і після мержу публікує реліз (ADR-0256)
+    docs/releases/*) echo "approve${TAB}текст релізу" ;;
     docs/*) echo auto ;;
     src/*.test.ts | e2e/*)
         if [ "$1" = D ]; then
@@ -290,6 +292,8 @@ self_test() {
     git checkout -q main 2> /dev/null
     rm -rf docs/sub
     t_case 'ADR' approve 'echo x > docs/adr/0002-b.md' 'docs/adr/0002-b.md — ADR'
+    t_case 'текст релізу' approve 'mkdir -p docs/releases; echo x > docs/releases/v1.0.0.md' \
+        'docs/releases/v1.0.0.md — текст релізу'
     t_case 'архів прототипів' approve 'echo x >> docs/prototypes/p.md'
     t_case 'AGENTS.md' approve 'echo x >> AGENTS.md'
     t_case 'README.md' approve 'echo x >> README.md'

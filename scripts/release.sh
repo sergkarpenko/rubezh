@@ -150,7 +150,8 @@ publish() {
             fail "Тег $tag уже існує на $existing, а не на $sha — workflow тегів не пересуває (ADR-0256)" || return 1
     done
     for tag in $tags; do
-        if [ -n "$(release_exists "$tag")" ]; then
+        exists="$(release_exists "$tag")" || return 1
+        if [ -n "$exists" ]; then
             summary "Реліз \`$tag\` уже є — без змін."
             continue
         fi
@@ -182,8 +183,9 @@ expect() {
     fi
 }
 
-# Заглушка gh: STUB_REF — відповідь git/ref/tags («commit <sha>», порожньо — 404, «boom» — інша
-# помилка), STUB_CMP — статус compare, STUB_REL — «yes», коли реліз уже є; створення — рядок у $CALLS.
+# Заглушка gh: STUB_REF — відповідь git/ref/tags («commit <sha>», «tag <sha об'єкта>», порожньо — 404,
+# «boom» — інша помилка), STUB_TAGGED — коміт анотованого тегу, STUB_CMP — статус compare («boom» —
+# помилка), STUB_REL — «yes», коли реліз уже є («boom» — помилка); створення — рядок у $CALLS.
 stub_gh() {
     case "$2" in
     */git/ref/tags/*)
@@ -193,12 +195,19 @@ stub_gh() {
         *) echo "$STUB_REF" ;;
         esac
         ;;
-    */compare/*) echo "${STUB_CMP:-ahead}" ;;
-    */releases/tags/*)
-        [ -n "${STUB_REL:-}" ] || { echo 'gh: Not Found (HTTP 404)' >&2 && return 1; }
-        echo 1
+    */git/tags/*) echo "$STUB_TAGGED" ;;
+    */compare/*)
+        [ "${STUB_CMP:-}" != boom ] || { echo 'gh: Server Error (HTTP 502)' >&2 && return 1; }
+        echo "${STUB_CMP:-ahead}"
         ;;
-    */releases) echo "$4 ${12} ${14} $(tr '\n' '~' < "${10#body=@}")" >> "$CALLS" ;;
+    */releases/tags/*)
+        case "${STUB_REL:-}" in
+        '') echo 'gh: Not Found (HTTP 404)' >&2 && return 1 ;;
+        boom) echo 'gh: Server Error (HTTP 502)' >&2 && return 1 ;;
+        *) echo 1 ;;
+        esac
+        ;;
+    */releases) echo "$4 $6 $8 ${12} ${14} $(tr '\n' '~' < "${10#body=@}")" >> "$CALLS" ;;
     esac
 }
 
@@ -217,6 +226,8 @@ run_stub() {
 
 self_test() {
     FAILED=0
+    # підсумок джоби — лише від справжніх режимів, не від випадків самоперевірки
+    GITHUB_STEP_SUMMARY=/dev/null
     A=6bbff2732a86ef98c3fc68ebdd47152eb34321a7
     B=d9ab9b7d8b75bedbac90a5ecc49899665970e57c
     CALLS="$(mktemp)" GITHUB_REPOSITORY=o/r
@@ -229,8 +240,8 @@ self_test() {
     printf '# лише назва\n\n' > "$ROOT/docs/releases/v0.26.0.md"
     printf 'без назви\n\nтекст\n' > "$ROOT/docs/releases/phase32-complete.md"
     BOTH="опис${NL}Release-Tag: v0.25.0${NL}Release-Tag:  phase31-complete  ${NL}Iter-Tag: iter-31.9"
-    V_CALL="tag_name=v0.25.0 prerelease=false make_latest=true Перший рядок.~- другий~|"
-    P_CALL="tag_name=phase31-complete prerelease=true make_latest=false Фазу завершено.~|"
+    V_CALL="tag_name=v0.25.0 target_commitish=$A name=v0.25.0 — проба prerelease=false make_latest=true Перший рядок.~- другий~|"
+    P_CALL="tag_name=phase31-complete target_commitish=$A name=phase31-complete prerelease=true make_latest=false Фазу завершено.~|"
 
     # назви з опису PR
     expect 'опис без рядків' 0 '' from_body 'звичайний опис'
@@ -261,6 +272,13 @@ self_test() {
         run_stub publish 'PR_BODY=Release-Tag: v0.25.0' "MERGE_SHA=$A" "STUB_REF=commit $A"
     expect 'publish: реліз уже є — без змін' 0 '' \
         run_stub publish "PR_BODY=$BOTH" "MERGE_SHA=$A" "STUB_REF=commit $A" 'STUB_REL=yes'
+    expect 'publish: анотований тег на цьому коміті' 0 "$V_CALL" run_stub publish \
+        'PR_BODY=Release-Tag: v0.25.0' "MERGE_SHA=$A" "STUB_REF=tag $B" "STUB_TAGGED=$A"
+    expect 'publish: анотований тег на іншому коміті' 1 '' run_stub publish \
+        'PR_BODY=Release-Tag: v0.25.0' "MERGE_SHA=$A" "STUB_REF=tag $A" "STUB_TAGGED=$B"
+    expect 'publish: помилка перевірки релізу — не створює' 1 '' \
+        run_stub publish "PR_BODY=$BOTH" "MERGE_SHA=$A" 'STUB_REL=boom'
+    expect 'publish: помилка compare' 1 '' run_stub publish "PR_BODY=$BOTH" "MERGE_SHA=$A" 'STUB_CMP=boom'
     expect 'publish: тег на іншому коміті' 1 '' \
         run_stub publish "PR_BODY=$BOTH" "MERGE_SHA=$A" "STUB_REF=commit $B"
     expect 'publish: коміт не в main' 1 '' run_stub publish "PR_BODY=$BOTH" "MERGE_SHA=$A" 'STUB_CMP=diverged'

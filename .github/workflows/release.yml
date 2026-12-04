@@ -73,12 +73,21 @@ jobs:
     permissions:
       contents: write
     steps:
-      # скрипт, package.json і текст релізу — з коміту, на який стає тег
+      # після мержу скрипт, package.json і текст релізу — з merge-коміту, на який стає тег;
+      # ручний запуск: скрипт — з main (введений sha коду з правом запису не виконує),
+      # package.json і текст релізу — з введеного коміту в теці target (перевірку «коміт у main» робить скрипт)
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha || inputs.sha }}
+          ref: ${{ github.event.pull_request.merge_commit_sha || 'main' }}
+      - uses: actions/checkout@v7
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          ref: ${{ inputs.sha }}
+          path: target
+          persist-credentials: false
       - name: Створити релізи
         env:
+          RELEASE_ROOT: ${{ github.event_name == 'workflow_dispatch' && 'target' || '.' }}
           PR_BODY: ${{ github.event.pull_request.body }}
           MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
           INPUT_TAG: ${{ inputs.tag }}
