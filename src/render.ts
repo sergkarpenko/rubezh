@@ -1410,7 +1410,9 @@ function drawJamFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: 'j
 }
 
 // п30.9 (ADR-0254): «Хвиля Голосу» — пурпурове кільце з Аватара росте до найдальшого ураженого і гасне, на кожному
-// ураженому — спалах-кільце; «менше руху» — кільце на повний радіус, що згасає (ADR-0125).
+// ураженому — спалах-кільце; «менше руху» — кільце на повний радіус, що згасає (ADR-0125). Аудит PR #630: спалах — коли
+// кільце дійшло до центру клітинки ураженого (кадр t = 1 рушій не малює); Аватар у тумані (`fog`) — без кільця й центру,
+// лише спалахи на уражених (стрілець у тумані позиції не видає, ADR-0150).
 export const VOICE_COLOR = '#ff2e88';
 export const VOICE_ALT = '#b45cff';
 function drawVoiceFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: 'voice' }>, t: number, cell: number): void {
@@ -1419,19 +1421,21 @@ function drawVoiceFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: 
   const maxR = (a.radius + 0.5) * cell;
   const r = a.calm === true ? maxR : 8 + (maxR - 8) * t;
   ctx.globalAlpha = a.calm === true ? 0.6 * (1 - t) : 1 - t * 0.8;
-  ctx.strokeStyle = VOICE_COLOR;
-  ctx.lineWidth = 3;
-  ctx.shadowColor = VOICE_COLOR;
-  ctx.shadowBlur = IMPACT_GLOW;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.shadowBlur = 0;
+  if (a.fog !== true) {
+    ctx.strokeStyle = VOICE_COLOR;
+    ctx.lineWidth = 3;
+    ctx.shadowColor = VOICE_COLOR;
+    ctx.shadowBlur = IMPACT_GLOW;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
   ctx.strokeStyle = VOICE_ALT;
   ctx.lineWidth = 2;
   for (const p of a.targets) {
-    const d = (Math.hypot(p.x - a.at.x, p.y - a.at.y) + 0.5) * cell;
-    if (a.calm !== true && r < d) continue; // спалах — коли кільце дійшло до ураженого
+    const d = Math.hypot(p.x - a.at.x, p.y - a.at.y) * cell;
+    if (a.calm !== true && a.fog !== true && r < d) continue; // спалах — коли кільце дійшло до ураженого
     ctx.beginPath();
     ctx.arc(p.x * cell + cell / 2, p.y * cell + cell / 2, cell * 0.32, 0, Math.PI * 2);
     ctx.stroke();
@@ -1929,7 +1933,7 @@ export function drawNightTerrain(
     }
     // декори — рідкий детермінований розклад на відкритих (без RNG); п20.2: не під ящиком
     for (const c of cells) {
-      if (art !== null || district === 'beyond') break; // п27.7: у штурмі бази декору метро (уламки авто, голограми) немає; п30.9 — і «по той бік»
+      if (art !== null || (district === 'beyond' && beyondTilesImg !== null)) break; // п27.7: у штурмі бази декору метро (уламки авто, голограми) немає; п30.9 — і «по той бік»
       if (c.blocked || c.low === true || c.water === true || c.feature !== undefined) continue; // п26.5: не під особливістю
       const dcol = decorCol(c.x, c.y);
       if (dcol === null) continue;

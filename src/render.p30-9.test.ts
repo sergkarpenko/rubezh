@@ -79,13 +79,29 @@ describe('п30.9: «Хвиля Голосу» — кільце від Авата
     const early = draw(a, 0.4);
     expect(early.sets.some((s) => s.p === 'strokeStyle' && s.v === VOICE_COLOR)).toBe(true);
     expect(arcs(early)).toHaveLength(2); // кільце + спалах на ближньому (1 клітинка)
-    const end = draw(a, 1);
+    // аудит PR #630: кадр t = 1 рушій не малює — спалах на найдальшому вже на t = 0,99
+    const end = draw(a, 0.99);
     expect(arcs(end)).toHaveLength(3);
-    expect(arcs(end)[0][2]).toBe(4.5 * 48);
+    expect(arcs(end)[0][2]).toBeCloseTo(8 + (4.5 * 48 - 8) * 0.99);
     expect(end.sets.some((s) => s.p === 'strokeStyle' && s.v === VOICE_ALT)).toBe(true);
     const calm = draw(calmAnim(a), 0);
     expect(arcs(calm)[0][2]).toBe(4.5 * 48);
     expect(arcs(calm)).toHaveLength(3);
+  });
+
+  it('аудит PR #630: Аватар у тумані — кадр без кільця, лише спалахи на уражених', () => {
+    const boss = unit('avatar', 'alien', 10, 10);
+    const s1 = unit('s1', 'player', 10, 13);
+    const ev: GameEvent[] = [{ type: 'voice_wave', unitId: 'avatar', hits: [{ unitId: 's1', damage: 2 }] }];
+    const vis = new Set(['10,13']);
+    const [wave] = animsFromEvents(ev, [boss, s1], vis);
+    expect(wave.kind === 'voice' && wave.fog).toBe(true);
+    expect(animsFromEvents(ev, [boss, s1])[0]).not.toHaveProperty('fog');
+    const r = draw(wave, 0.1);
+    const arcs = r.calls.filter((c) => c.m === 'arc');
+    expect(arcs).toHaveLength(1); // лише спалах на ураженому — з першого кадру
+    expect(arcs[0].args.slice(0, 2)).toEqual([10 * 48 + 24, 13 * 48 + 24]);
+    expect(r.sets.some((x) => x.p === 'strokeStyle' && x.v === VOICE_COLOR)).toBe(false);
   });
 
   it('без уражених у полі зору кадру немає (подія без hits — лише числа немає)', () => {
@@ -121,6 +137,26 @@ describe('п30.9: тайли й підлога «того боку» (assets/bey
     expect(own).toContainEqual([tiles, 4 * 48, 0, 48, 48, 144, 48, 48, 48]);
     expect(own).toHaveLength(3);
     expect(r.calls.find((c) => c.m === 'drawImage')!.args[0]).toBe(floor);
+  });
+
+  it('аудит PR #630: з ассетами «того боку» декору метро немає; без них — кадр як без району (до п30.9)', () => {
+    const open: TerrainCell[] = Array.from({ length: 400 }, (_, i) => ({
+      x: i % 20,
+      y: Math.floor(i / 20),
+      blocked: false,
+      visible: true,
+    }));
+    ready();
+    const withArt = ctxRec();
+    drawNightTerrain(withArt.ctx, 960, 960, open, 48, 1, 'beyond');
+    expect(withArt.calls.filter((c) => c.m === 'drawImage')).toHaveLength(1); // лише підлога
+    const plain = ctxRec();
+    drawNightTerrain(plain.ctx, 960, 960, open, 48);
+    expect(plain.calls.filter((c) => c.m === 'drawImage').length).toBeGreaterThan(1); // декор метро є
+    ready(false);
+    const noArt = ctxRec();
+    drawNightTerrain(noArt.ctx, 960, 960, open, 48, 1, 'beyond');
+    expect(noArt.calls).toEqual(plain.calls);
   });
 
   it('без ассетів «того боку» — кадр як без району (до п30.9)', () => {

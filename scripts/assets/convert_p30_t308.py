@@ -18,6 +18,7 @@
   scripts/assets/p30-t308-report.json — масштаби, якорі дула (MUZZLE_ANCHOR, MUZZLE_AIM), рамки тайлів.
 Пози й постріл — build_pose / build_aim з convert_p29_t293.py; бюсти — crop_bust з convert_portraits_t222.py; тайли й
 підлога — функції convert_districts_t243.py (стіна й безодня — уся клітинка, перешкоди — без підставки).
+Стовпець 7 мовців пише й старий convert_speakers_t272.py (стовпці 0–7): після нього — знову цей конвертер.
 Запуск з кореня репозиторію: python3 scripts/assets/convert_p30_t308.py [тека сирців]
 """
 
@@ -112,6 +113,16 @@ def busts(report):
     report['guideBust'] = {'split': cuts[1:3], **binfo, 'greenMax': green}
 
 
+def even_rows(tile):
+    """Аудит PR #630: магентова смуга світла в нижній половині безодні у вертикальному розломі читалась стосом смуг —
+    яскравість кожного рядка тайла вирівнюється до середньої (текстура лишається, смуги — ні)."""
+    t = tile.astype(np.float32)
+    rows = t[..., :3].mean(axis=(1, 2))
+    k = np.clip(rows.mean() / np.maximum(rows, 1e-6), 0.25, 4.0)
+    t[..., :3] *= k[:, None, None]
+    return t.clip(0, 255).astype(np.uint8)
+
+
 def tiles(report):
     figs = split_figures(matte(SRC / 'beyond-tiles.jpg'), parts=len(TILE_NAMES))
     atlas = np.zeros((T, T * len(TILE_NAMES), 4), np.uint8)
@@ -132,7 +143,7 @@ def tiles(report):
     af = figs[4]
     m = max(2, round(min(af.shape[:2]) * 0.03))
     abyss, g = dist.full_cell(af[m:-m, m:-m])
-    abyss = dist.seamless(abyss)
+    abyss = even_rows(dist.seamless(abyss))
     cells.append(dist.info(abyss, 'abyss', af, g))
     atlas[:, 4 * T : 5 * T] = abyss
     for c in cells:

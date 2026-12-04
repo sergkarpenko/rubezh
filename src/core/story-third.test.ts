@@ -6,7 +6,7 @@ import { completeGate } from './assault';
 import { completeHeart, completeSeal, enterSecondGoal } from './second-goal';
 import { SORTIES, completeFinale, completeSortie, enterThirdGoal } from './third-goal';
 import { REGION_IDS } from './regions';
-import { BEYOND_DAY_MIN, STORY_CARDS, storyCard, storyTick } from './story';
+import { BEYOND_DAY_MIN, STORY_CARDS, migratedStory, storyCard, storyTick } from './story';
 import { createParty, type Party } from './save';
 
 const THIRD = ['third-goal', 'beyond-day', 'sortie-1', 'sortie-2', 'sortie-3', 'sortie-lost', 'finale-lost', 'victory-3'];
@@ -89,5 +89,15 @@ describe('п30.9: картки третьої мети', () => {
     q.geo.minute = 10 * BEYOND_DAY_MIN;
     storyTick(q, q.story);
     expect(q.story.seen).not.toContain('beyond-day');
+  });
+
+  it('аудит PR #630: міграція сейва v7 у третій меті — пройдені картки показані без черги', () => {
+    const p = entered();
+    p.geo.minute += BEYOND_DAY_MIN;
+    completeSortie(p, 'перемога', 5);
+    const s = migratedStory(p);
+    expect(s.queue).toEqual([]);
+    expect(['third-goal', 'beyond-day', 'sortie-1'].every((id) => s.seen.includes(id))).toBe(true);
+    expect(s.seen).not.toContain('sortie-2');
   });
 });

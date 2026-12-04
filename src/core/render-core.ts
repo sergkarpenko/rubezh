@@ -446,6 +446,7 @@ export interface VoiceAnim extends CalmFlag, HpFxFlag {
   at: Vec2;
   radius: number;
   targets: Vec2[];
+  fog?: true; // аудит PR #630: Аватар у тумані — кадр без кільця й центру, лише спалахи на уражених
   dur: number;
   start: number | null;
 }
@@ -1031,12 +1032,12 @@ export function animsFromEvents(
       const hit = e.hits.map((h) => byId.get(h.unitId)).filter((t): t is Unit => t !== undefined);
       if (src !== undefined && hit.length > 0) {
         const bi = anims.length;
-        anims.push(
-          makeVoiceAnim(
-            src.pos,
-            hit.map((t) => t.pos)
-          )
+        const wave = makeVoiceAnim(
+          src.pos,
+          hit.map((t) => t.pos)
         );
+        if (!seenUnit(src)) wave.fog = true; // аудит PR #630: клітинку боса в тумані кільце не видає
+        anims.push(wave);
         for (const h of e.hits) fx(bi, h.unitId, -h.damage);
         for (const h of e.hits) {
           const t = byId.get(h.unitId);

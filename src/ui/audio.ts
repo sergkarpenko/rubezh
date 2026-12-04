@@ -286,7 +286,7 @@ export function battleSounds(e: GameEvent, look: UnitLookup = () => undefined): 
   if (e.type === 'shield' || e.type === 'boss_shield') return ['shield']; // п29.5
   if (e.type === 'mend') return ['field-aid']; // п29.3: лікування заклинача
   if (e.type === 'reinforce' || e.type === 'anchor_call' || e.type === 'nest_call') return ['rift']; // п29.5: виклик зграї
-  if (e.type === 'voice_wave') return ['rift', 'hit']; // п30.8 (ADR-0253): «Хвиля Голосу» — звуки чинні до п30.9
+  if (e.type === 'voice_wave') return ['rift', 'hit']; // п30.8 (ADR-0253): «Хвиля Голосу» — чинні звуки (п30.9 звуків не міняв)
   return [];
 }
 
