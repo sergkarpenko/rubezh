@@ -8,11 +8,11 @@
 // (createHeartMission, assault.ts), його перемога — другий рядок рахунку (second.score) і знову «перемога».
 // ADR-0002: чисте ядро; ADR-0003: RNG не викликається — сід бою — FNV-1a рядка (textSeed).
 
-import { campaignScore, sealsDone, type CampaignState, type SecondGoalState } from './campaign';
+import { THREAT_MAX, campaignScore, campaignThreatDelta, sealsDone, type CampaignState, type SecondGoalState } from './campaign';
 
 export { sealsDone };
 import { geoDay } from './geo';
-import { REGION_IDS, type RegionId } from './regions';
+import { REGION_IDS, regionsTick, type RegionId } from './regions';
 import type { Party } from './save';
 
 export const SEAL_RETRY_MINUTES = 1440; // повтор печаті й «Серця» через добу — як Брама (GATE_RETRY_MINUTES)
@@ -23,11 +23,45 @@ export function canEnterSecondGoal(c: CampaignState): boolean {
   return c.status === 'перемога' && c.second === undefined;
 }
 
+// п30.2 (ADR-0247; ADR-0246 п. 10, рішення власника «Виправити»): дорахунок хвоста першої мети — події журналу від
+// курсорів до події 'campaign_victory' (перемога над Брамою), ще не враховані campaignTick, змінюють довіру й загрозу
+// тими самими правилами (trustDelta, campaignThreatDelta). Межі: загроза — не вища за THREAT_MAX − 1, довіра — не нижча
+// за 1 (дорахунок не закінчує партію і не виводить район). Події після перемоги не рахуються (ADR-0223).
+// Повертає, чи спрацювала межа (для сканів сідів).
+export function settleFirstGoal(party: Party): boolean {
+  const c = party.campaign;
+  const log = party.geo.log;
+  let end = -1;
+  for (let i = log.length - 1; i >= 0; i--) {
+    if (log[i].type === 'campaign_victory') {
+      end = i;
+      break;
+    }
+  }
+  if (end < 0) return false;
+  let capped = false;
+  if (c.trustCursor < end) {
+    // межу довіри видно з прогону без неї на копії районів (журнал — копія: події прогону не потрапляють у партію)
+    const free = Object.fromEntries(REGION_IDS.map((id) => [id, { ...c.regions[id] }])) as typeof c.regions;
+    regionsTick(free, log.slice(0, end), c.trustCursor, party.geo.minute);
+    c.trustCursor = regionsTick(c.regions, log, c.trustCursor, party.geo.minute, end, 1);
+    capped = REGION_IDS.some((id) => !c.regions[id].out && free[id].out);
+  }
+  while (c.threatCursor < end) {
+    const t = c.threat + campaignThreatDelta(c, log, c.threatCursor);
+    c.threatCursor += 1;
+    if (t > THREAT_MAX - 1) capped = true;
+    c.threat = Math.max(0, Math.min(THREAT_MAX - 1, t));
+  }
+  return capped;
+}
+
 /** Перехід у другу мету («Грати далі» після Брами). Повторний виклик чи інший статус — throw. */
 export function enterSecondGoal(party: Party): void {
   const c = party.campaign;
   if (!canEnterSecondGoal(c)) throw new Error('Друга мета — лише після перемоги над Брамою');
   const log = party.geo.log;
+  settleFirstGoal(party);
   c.status = 'триває';
   c.second = { sealed: [], victoryDay: null, score: null };
   // інциденти — з поточної доби, без старих вікон (як migratedIncidents)

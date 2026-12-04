@@ -37,8 +37,9 @@ describe('п27.2: каталог (ADR-0220 п. 10)', () => {
   it('id без повторів; 8 віх, 3 другої мети (п27.4), 5 порогів, 20 карток районів, 3 загону; мовець району — з районом', () => {
     const all = STORY_CARDS.map((c) => c.id);
     expect(new Set(all).size).toBe(all.length);
-    expect(all.length).toBe(8 + 3 + 5 + 20 + 3);
-    for (const c of STORY_CARDS) expect(c.speaker === 'district').toBe(c.region !== undefined);
+    expect(all.length).toBe(8 + 3 + 5 + 20 + 3 + 3); // п30.2: три розвилки із союзниками
+    // п30.2: розвилка голів районів — мовець з пари районів у черзі, а не з картки
+    for (const c of STORY_CARDS) expect(c.speaker === 'district').toBe(c.region !== undefined || c.districtAlly === true);
     expect(() => storyCard('nope')).toThrow('Невідома сюжетна картка: nope');
   });
 
@@ -50,8 +51,10 @@ describe('п27.2: каталог (ADR-0220 п. 10)', () => {
     const withChoice = STORY_CARDS.filter((c) => c.choice !== undefined);
     expect(withChoice.map((c) => c.id)).toEqual([
       'first-win',
+      'ally-science',
       'gate-bearing',
       'threat-40',
+      'ally-pact',
       'incident-west',
       'incident-north',
       'incident-east',
@@ -128,14 +131,20 @@ describe('п27.2: тригери і черга (EARS 1)', () => {
     p.research.completed.push('rift-anatomy');
     p.campaign.threat = 45;
     storyTick(p, p.story);
-    expect(p.story.queue).toEqual([{ card: 'rift-anatomy' }, { card: 'threat-20' }, { card: 'threat-40', choice: true }]);
+    expect(p.story.queue).toEqual([
+      { card: 'rift-anatomy' },
+      { card: 'ally-science', choice: true }, // п30.2: розвилка — після «Анатомії Розриву»
+      { card: 'threat-20' },
+      { card: 'threat-40', choice: true },
+      { card: 'ally-pact', choice: true }, // п30.2: розвилка — на загрозі 30
+    ]);
     p.research.completed.push('gate-bearing', 'gate-key');
     p.campaign.threat = 10; // загроза впала — пороги не повторюються
     storyTick(p, p.story);
-    expect(ids(p.story).slice(3)).toEqual(['gate-bearing', 'gate-key', 'gate-open']);
+    expect(ids(p.story).slice(5)).toEqual(['gate-bearing', 'gate-key', 'gate-open']);
     p.campaign.status = 'перемога';
     storyTick(p, p.story);
-    expect(ids(p.story).slice(6)).toEqual(['victory']);
+    expect(ids(p.story).slice(8)).toEqual(['victory']);
   });
 
   it('Брама на паузі після поразки (gateReadyAt) — погроза Розриву чекає', () => {
@@ -323,11 +332,15 @@ describe('п27.2: міграція і сейв (EARS 3)', () => {
     p.campaign.threat = 25;
     const s = migratedStory(p);
     expect(s.queue).toEqual([]);
-    expect(s.seen).toEqual(['start', 'first-probe', 'rift-anatomy', 'threat-20']);
+    expect(s.seen).toEqual(['start', 'first-probe', 'rift-anatomy', 'threat-20']); // п30.2: розвилка — не «з'їдена» міграцією
     expect(s.cursor).toBe(p.geo.log.length);
     p.campaign.threat = 41;
     storyTick(p, s);
-    expect(s.queue).toEqual([{ card: 'threat-40', choice: true }]);
+    expect(s.queue).toEqual([
+      { card: 'ally-science', choice: true },
+      { card: 'threat-40', choice: true },
+      { card: 'ally-pact', choice: true },
+    ]);
   });
 
   it('сейв v8 — черга й показані байт у байт', () => {
@@ -346,7 +359,7 @@ describe('п27.2: міграція і сейв (EARS 3)', () => {
     const d = JSON.parse(serializeParty(p, 'T'));
     delete d.state.story;
     const q = deserializeParty(JSON.stringify({ ...d, version: SAVE_VERSION_V7 }));
-    expect(q.story).toEqual({ seen: ['start', 'first-probe', 'threat-20'], queue: [], cursor: p.geo.log.length });
+    expect(q.story).toEqual({ seen: ['start', 'first-probe', 'threat-20'], queue: [], cursor: p.geo.log.length }); // п30.2: «ally-pact» — наступним тіком
     expect(JSON.parse(serializeParty(q, 'T')).version).toBe(SAVE_VERSION);
     const junk = JSON.stringify({ ...d, version: SAVE_VERSION_V7, state: { ...d.state, story: 'сміття' } });
     expect(deserializeParty(junk).story).toEqual(q.story);

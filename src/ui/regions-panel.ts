@@ -16,6 +16,7 @@ import {
   type RegionId,
 } from '../core/regions';
 import { dailyAllowance } from '../core/economy';
+import { allowancePct } from '../core/campaign';
 import type { Party } from '../core/save';
 import { el } from './dom';
 
@@ -37,7 +38,7 @@ export function trustColor(trust: number): string {
 // округлено); регіон, що вийшов, — 0. Сума часток може відрізнятися від дотації на 1–2 (округлення).
 export function regionShare(party: Party, id: RegionId): number {
   const r = party.campaign.regions[id];
-  return r.out ? 0 : dailyAllowance(party.campaign.preset, r.trust);
+  return r.out ? 0 : dailyAllowance(party.campaign.preset, r.trust, allowancePct(party.campaign)); // п30.2: куратор
 }
 
 // Перехоплювачі в ангарі регіону (на базі, у погоні, бою чи ремонті — ангар той самий).
@@ -95,7 +96,8 @@ export function renderRegions(party: Party): void {
   const sum = document.createElement('div');
   sum.className = 'meta';
   sum.id = 'regions-total';
-  sum.textContent = 'Дотація разом: ' + dailyAllowance(party.campaign.preset, totalTrust(party.campaign.regions)) + '/добу';
+  sum.textContent =
+    'Дотація разом: ' + dailyAllowance(party.campaign.preset, totalTrust(party.campaign.regions), allowancePct(party.campaign)) + '/добу';
   box.appendChild(sum);
 }
 

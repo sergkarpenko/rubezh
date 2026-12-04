@@ -80,7 +80,19 @@ import {
   startIntercept,
   startRepair,
 } from './core/intercept';
-import { ASSAULT_THRESHOLDS, DIFFICULTY_MULTIPLIERS, THREAT_MAX, campaignTick, threatDelta, type DifficultyPreset } from './core/campaign';
+import {
+  ASSAULT_THRESHOLDS,
+  DIFFICULTY_MULTIPLIERS,
+  THREAT_MAX,
+  ALLY_PACT_FLOOR,
+  ALLY_THREAT_PER_DAY,
+  allowancePct,
+  campaignTick,
+  salaryPct,
+  threatDelta,
+  trophyMult,
+  type DifficultyPreset,
+} from './core/campaign';
 import {
   GATE_RETRY_MINUTES,
   completeAssault,
@@ -242,8 +254,8 @@ function tick(p: Party): void {
   if (assault(p)) return;
   const preset = p.campaign.preset;
   advanceTime(p.geo, 1, sensorRadar(radarRange(p.research), p.base)); // п18.2; п25.2: «Радарна»
-  economyTick(p.econ, p.geo, preset);
-  researchTick(p.research, p.econ, p.geo, preset);
+  economyTick(p.econ, p.geo, preset, undefined, allowancePct(p.campaign)); // п30.2: союзник-куратор
+  researchTick(p.research, p.econ, p.geo, preset, salaryPct(p.campaign)); // п30.2: союзниця-техномантка
   workshopTick(p.workshop, p.intercept, p.geo, p.base);
   baseTick(p.base, p.research, p.roster, preset); // п25.2 (ADR-0208): будівництво — тим самим тіком, що й partyTick
   hospitalTick(p.roster);
@@ -287,7 +299,7 @@ function campaignBattle(p: Party, op: 'штурм' | 'брама' | 'серце'
   else if (op === 'брама') completeGate(p, outcome);
   else if (op === 'серце') completeHeart(p, outcome);
   else completeSeal(p, op, outcome);
-  awardTrophies(p.research, m.state, outcome);
+  awardTrophies(p.research, m.state, outcome, trophyMult(p.campaign));
 }
 
 // Штурм бази одразу, як startPendingAssault у src/main.ts; без боєготових — програно без бою. true — бій був.
@@ -324,7 +336,7 @@ function mission(p: Party, i: number): void {
   removeLostEquipment(p.workshop, aftermath.lost);
   settleConsumables(p.workshop, aftermath.survivors, m.state.items);
   completeMission(p.geo, m.briefing.probeId, outcome);
-  awardTrophies(p.research, m.state, outcome); // п18.2
+  awardTrophies(p.research, m.state, outcome, trophyMult(p.campaign)); // п18.2
   if (outcome === 'перемога') creditMissionBonus(p.econ, m.briefing.kind, p.campaign.preset);
 }
 
@@ -523,12 +535,26 @@ function broken(p: Party): string[] {
   must(st.cursor <= geo.log.length, 'сюжет: курсор за журналом');
   const picked = geo.log.flatMap((e) => (e.type === 'story_choice' ? [e.card] : []));
   must(
-    new Set(picked).size === picked.length && picked.every((id) => st.seen.includes(id) && storyCard(id).choice !== undefined),
+    new Set(picked).size === picked.length &&
+      picked.every((id) => st.seen.includes(id) && (storyCard(id).choice !== undefined || storyCard(id).districtAlly === true)),
     'сюжет: вибір двічі чи на картці без вибору'
   );
   // аудит PR #590: вибір групи (інциденти районів) — раз за партію, у журналі й у черзі разом
   const grouped = [...picked, ...st.queue.filter((e) => e.choice).map((e) => e.card)].filter((id) => storyCard(id).choiceGroup);
   must(grouped.length <= 1, 'сюжет: вибір групи двічі');
+  // п30.2 (ADR-0247): союзники — з кожної розвилки один, голова району — не більше одного, і кожен — з вибору в журналі
+  const allies = p.campaign.allies ?? [];
+  const regionAllies = REGION_IDS.filter((id) => p.campaign.regions[id].ally);
+  const chosen = geo.log.flatMap((e) => (e.type === 'story_choice' && e.ally !== undefined ? [e.ally] : []));
+  must(
+    new Set(allies).size === allies.length &&
+      !(allies.includes('curator') && allies.includes('technomancer')) &&
+      !(allies.includes('rift') && allies.includes('squad')) &&
+      regionAllies.length <= 1 &&
+      [...allies, ...regionAllies].every((a) => chosen.includes(a)) &&
+      chosen.length === allies.length + regionAllies.length,
+    'союзники: дві з розвилки чи без вибору'
+  );
 
   // Геосцена: зонди в межах світу й ліміту, журнал іде за часом.
   must(
@@ -851,10 +877,22 @@ function broken(p: Party): string[] {
   let replay = 0;
   // Т.299 (281 в, ADR-0223): події від курсора загрози на мить перемоги над Брамою до «Грати далі» (кампанія заморожена)
   // загрози не змінюють — і ті, що стали між останнім тіком і перемогою (аудит PR #621, С1)
-  const frozenFrom = campaign.second ? (frozenAt.get(geo.log) ?? geo.log.findIndex((e) => e.type === 'campaign_victory')) : -1;
+  // п30.2 (ADR-0247, рішення власника «Виправити»): хвіст першої мети — від курсора на мить перемоги до 'campaign_victory' —
+  // дораховується на вході в другу мету з межею THREAT_MAX − 1; заморожено лише після перемоги. Голос Розриву — доба +1
+  // після вибору союзника (подія 'story_choice' з ally 'rift').
+  const tailFrom = campaign.second ? (frozenAt.get(geo.log) ?? -1) : -1; // без курсора — хвоста немає (межа не діє)
+  const frozenFrom = campaign.second ? geo.log.findIndex((e) => e.type === 'campaign_victory') : -1;
   const frozenTo = campaign.second ? geo.log.findIndex((e) => e.type === 'second_goal') : -1;
-  for (let i = 0; i < campaign.threatCursor && replay < THREAT_MAX; i++)
-    if (i < frozenFrom || i > frozenTo) replay = Math.max(0, Math.min(THREAT_MAX, replay + threatDelta(geo.log, i)));
+  // припущення (аудит PR #623): подія 'day' з'являється лише в tick() разом із campaignTick того ж тіку, тож на мить
+  // вибору союзника всі доби журналу вже враховано — «після події вибору» рівносильне «союзник є в мить обробки» ядра
+  const riftAt = geo.log.findIndex((e) => e.type === 'story_choice' && e.ally === 'rift');
+  const delta = (i: number): number =>
+    riftAt >= 0 && i > riftAt && geo.log[i].type === 'day' && replay >= ALLY_PACT_FLOOR ? ALLY_THREAT_PER_DAY : threatDelta(geo.log, i);
+  for (let i = 0; i < campaign.threatCursor && replay < THREAT_MAX; i++) {
+    if (i >= frozenFrom && i <= frozenTo) continue;
+    const top = tailFrom >= 0 && i >= tailFrom && i < frozenFrom ? THREAT_MAX - 1 : THREAT_MAX;
+    replay = Math.max(0, Math.min(top, replay + delta(i)));
+  }
   must(
     Number.isInteger(campaign.threat) &&
       campaign.threat === replay &&

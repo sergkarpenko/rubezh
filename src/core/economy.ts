@@ -61,8 +61,10 @@ export const SHOT_DOWN_BONUS: Record<ProbeKind, number> = {
 // числа в розмітці дрейфують; патерн hirePrice). Математика без змін.
 // п19.2 (ADR-0159 п. 12): дотація — сума часток регіонів за довірою: округлення
 // (75 × множник × Σ довір / 400); за повної довіри (400) — та сама формула, що й до фази 19.
-export function dailyAllowance(preset: DifficultyPreset = DEFAULT_PRESET, trust: number = TRUST_TOTAL_MAX): number {
+// п30.2 (ADR-0247): pct — відсоток дотації від союзника-куратора (allowancePct); 100 — як раніше, одне округлення.
+export function dailyAllowance(preset: DifficultyPreset = DEFAULT_PRESET, trust: number = TRUST_TOTAL_MAX, pct = 100): number {
   const base = DAILY_ALLOWANCE * DIFFICULTY_MULTIPLIERS[preset].economyMultiplier;
+  if (pct !== 100) return Math.round((base * Math.max(0, Math.min(TRUST_TOTAL_MAX, trust)) * pct) / (TRUST_TOTAL_MAX * 100));
   if (trust >= TRUST_TOTAL_MAX) return Math.round(base);
   return Math.round((base * Math.max(0, trust)) / TRUST_TOTAL_MAX);
 }
@@ -114,10 +116,11 @@ export function economyTick(
   state: EconomyState,
   geo: GeoState,
   preset: DifficultyPreset = DEFAULT_PRESET,
-  trust: number = TRUST_TOTAL_MAX
+  trust: number = TRUST_TOTAL_MAX,
+  pct = 100 // п30.2: allowancePct кампанії
 ): void {
   const completedDays = geoDay(geo) - 1;
-  const effectiveAllowance = dailyAllowance(preset, trust);
+  const effectiveAllowance = dailyAllowance(preset, trust, pct);
   while (state.lastAllowanceDay < completedDays) {
     state.lastAllowanceDay += 1;
     state.money += effectiveAllowance;

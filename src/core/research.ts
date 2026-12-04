@@ -161,18 +161,25 @@ export function spendTrophies(trophies: TrophyStore, cost: TrophyCost | undefine
   if ((cost.champion ?? 0) > 0) trophies.champion = (trophies.champion ?? 0) - (cost.champion ?? 0);
 }
 
+/** Зарплата одного техноманта за добу: ціна пресета × відсоток союзниці, одне округлення (100 — як раніше). */
+export function scientistSalary(preset: DifficultyPreset = DEFAULT_PRESET, pct = 100): number {
+  const base = sciencePrice(SCIENTIST_SALARY, preset);
+  return pct === 100 ? base : Math.round((base * pct) / 100);
+}
+
 // п18.2 (ADR-0153 п. 9, EARS 1): трофеї за виграну місію — по одному за кожного
 // загиблого ворога за його типом (відсутній kind ≡ демон). Поразка й евакуація — нічого.
 // Без RNG: бойовий RNG і траєкторія геосцени не змінюються. Повертає нараховане.
-export function awardTrophies(research: ResearchState, battle: Pick<GameState, 'units'>, outcome: string): TrophyCost {
+// п30.2 (ADR-0247): mult — трофеїв за ворога базового типу (союзник-загін — 2, trophyMult); чемпіон — як раніше, 1.
+export function awardTrophies(research: ResearchState, battle: Pick<GameState, 'units'>, outcome: string, mult = 1): TrophyCost {
   const gained: TrophyCost = {};
   if (outcome !== 'перемога') return gained;
   for (const u of battle.units) {
     if (u.side !== 'alien' || u.alive || u.anchor) continue; // п23.5 (ADR-0196, аудит PR #560): якір — не трофей
     const k = enemyKind(u);
     if (!isBaseKind(k)) continue; // п29.2: трутень і підривник трофея не дають (кандидат п29.8–п29.9)
-    gained[k] = (gained[k] ?? 0) + 1;
-    research.trophies[k] += 1;
+    gained[k] = (gained[k] ?? 0) + mult;
+    research.trophies[k] += mult;
     if (u.champion) {
       gained.champion = (gained.champion ?? 0) + 1;
       research.trophies.champion = (research.trophies.champion ?? 0) + 1;
@@ -422,9 +429,16 @@ export function startProject(
 // найняті перші), подія в журналі; у мінус неможливо (spend). Повторний виклик
 // без нових завершених діб — no-op. Множники пресетів (ADR-0033/0058) діють
 // лише на коштовність (зарплата); наукові точки — без множників.
-export function researchTick(research: ResearchState, econ: EconomyState, geo: GeoState, preset: DifficultyPreset = DEFAULT_PRESET): void {
+// п30.2 (ADR-0247): salaryPct — відсоток зарплати від союзниці-техномантки (salaryPct кампанії); 100 — як раніше.
+export function researchTick(
+  research: ResearchState,
+  econ: EconomyState,
+  geo: GeoState,
+  preset: DifficultyPreset = DEFAULT_PRESET,
+  salaryPct = 100
+): void {
   const completedDays = geoDay(geo) - 1;
-  const salaryPerScientist = sciencePrice(SCIENTIST_SALARY, preset);
+  const salaryPerScientist = scientistSalary(preset, salaryPct);
   while (research.lastSalaryDay < completedDays) {
     research.lastSalaryDay += 1;
     const day = research.lastSalaryDay;

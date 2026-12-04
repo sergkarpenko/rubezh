@@ -61,6 +61,7 @@ export function regionOf(p: Vec2): RegionId {
 export interface RegionState {
   trust: number; // 0–100
   out: boolean; // вийшов (довіра 0); повертає лише печать другої мети (п27.4)
+  ally?: true; // п30.2 (ADR-0247): голова району — союзник розвилки; бонус високої довіри — за будь-якої довіри
 }
 export type Regions = Record<RegionId, RegionState>;
 
@@ -77,7 +78,7 @@ export function createRegions(): Regions {
 export function bonusActive(regions: Regions | undefined, id: RegionId): boolean {
   if (!regions) return false;
   const r = regions[id];
-  return !r.out && r.trust >= TRUST_BONUS_MIN;
+  return !r.out && (r.ally === true || r.trust >= TRUST_BONUS_MIN);
 }
 
 // Σ довір — вхід дотації (ADR-0159 п. 12); регіон, що вийшов, має довіру 0.
@@ -131,15 +132,17 @@ export function trustDelta(log: GeoEvent[], i: number): TrustChange | null {
 // Нові події журналу від курсора змінюють довіру; кожна фактична зміна — подія 'region_trust',
 // довіра 0 — ще 'region_out' (один раз). Події, які пише сама функція, довіри не змінюють,
 // курсор їх проходить. Повертає новий курсор.
-export function regionsTick(regions: Regions, log: GeoEvent[], cursor: number, minute: number): number {
+// п30.2 (ADR-0247): end — межа журналу (дорахунок на вході в другу мету — до перемоги над Брамою), floor — нижня
+// межа довіри (дорахунок: 1 — район від нього не виходить); без них — як раніше.
+export function regionsTick(regions: Regions, log: GeoEvent[], cursor: number, minute: number, end?: number, floor = 0): number {
   let c = cursor;
-  while (c < log.length) {
+  while (c < (end ?? log.length)) {
     const ch = trustDelta(log, c);
     c += 1;
     if (ch === null) continue;
     const r = regions[ch.region];
     if (r.out) continue; // вийшов — з подій не змінюється (повертає лише печать, п27.4)
-    const trust = Math.max(0, Math.min(TRUST_MAX, r.trust + ch.delta));
+    const trust = Math.max(Math.min(floor, r.trust), Math.min(TRUST_MAX, r.trust + ch.delta));
     if (trust === r.trust) continue;
     const delta = trust - r.trust;
     r.trust = trust;

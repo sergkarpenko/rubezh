@@ -78,7 +78,7 @@ import { AnimEngine, calmAnim, geoTrailPoints, makeGeoScanAnim, makeGeoTrailAnim
 import { createParty, progressSnapshot, type Party } from './core/save';
 import { hiddenFrom, seenEnemies } from './core/combat';
 import { createTutorial, TUT_KEYS, type TutorialFacts } from './ui/tutorial';
-import { campaignTick, type DifficultyPreset } from './core/campaign';
+import { allowancePct, campaignTick, salaryPct, type DifficultyPreset } from './core/campaign';
 import { chooseStory, dismissStory, storyTick } from './core/story';
 import { createStoryCard } from './ui/story-card';
 // П12.2 (ADR-0065): каркас екранів і навігації — модуль src/ui/screens.ts;
@@ -742,10 +742,10 @@ function partyTick(): void {
   // п18.2: радар 6 після «Пеленгу брами»; п23.2 (ADR-0193): бонус «Шпилі» і сенсори ангарів
   // п25.2 (ADR-0208): «Радарна» — радар вузла (sensorRadar)
   advanceTime(p.geo, 1, sensorRadar(radarRange(p.research, p.campaign.regions), p.base), hangarSensors(p.intercept, p.geo));
-  economyTick(p.econ, p.geo, p.campaign.preset, totalTrust(p.campaign.regions)); // п19.2: дотація з довір регіонів
+  economyTick(p.econ, p.geo, p.campaign.preset, totalTrust(p.campaign.regions), allowancePct(p.campaign)); // п19.2: дотація з довір регіонів; п30.2: куратор
   // П11.2 (ADR-0058): зарплата і наукові точки — тим самим контуром доби,
   // одразу після дотації; без вчених — no-op (партії без науки не змінюються).
-  researchTick(p.research, p.econ, p.geo, p.campaign.preset);
+  researchTick(p.research, p.econ, p.geo, p.campaign.preset, salaryPct(p.campaign)); // п30.2: техномантка
   // П11.3 (ADR-0058): виробництво — тіками геосцени (1 виклик = 1 тік);
   // без замовлень — no-op (партії без цеху не змінюються).
   workshopTick(p.workshop, p.intercept, p.geo, p.base); // п25.2: черги варіння «Алхімічних»

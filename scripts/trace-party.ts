@@ -23,7 +23,7 @@ import { economyTick, hirePrice } from '../src/core/economy';
 import { hospitalTick, isBankrupt, readySoldiers } from '../src/core/squad';
 import { FIGHTER_MAX_HP, interceptTick, repairTick } from '../src/core/intercept';
 import { totalTrust } from '../src/core/regions';
-import { campaignTick, type DifficultyPreset } from '../src/core/campaign';
+import { allowancePct, campaignTick, salaryPct, type DifficultyPreset } from '../src/core/campaign';
 import { createParty } from '../src/core/save';
 import { radarRange, researchTick } from '../src/core/research';
 import { workshopTick } from '../src/core/workshop';
@@ -110,9 +110,9 @@ function run(seed: number): Rec {
     partyBotAirBattle(party, policy.intercept); // п19.6: як simulateParty
     repairTick(party.intercept, party.geo);
     advanceTime(party.geo, 1, sensorRadar(radarRange(party.research), party.base)); // п25.2: «Радарна» — як simulateParty
-    economyTick(party.econ, party.geo, preset, totalTrust(party.campaign.regions)); // п19.2: дотація з довір
+    economyTick(party.econ, party.geo, preset, totalTrust(party.campaign.regions), allowancePct(party.campaign)); // п19.2, п30.2
     const m2 = party.econ.money;
-    researchTick(party.research, party.econ, party.geo, preset);
+    researchTick(party.research, party.econ, party.geo, preset, salaryPct(party.campaign));
     const m3 = party.econ.money;
     workshopTick(party.workshop, party.intercept, party.geo, party.base);
     baseTick(party.base, party.research, party.roster, preset); // п25.2 (ADR-0208): будівництво — як simulateParty

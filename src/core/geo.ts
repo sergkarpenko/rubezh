@@ -19,7 +19,7 @@
 // місії (mission_won / mission_lost записує mission.ts).
 
 import { mulberry32, type RNG, type Vec2 } from './combat';
-import { type DifficultyPreset, DEFAULT_PRESET, DIFFICULTY_MULTIPLIERS } from './campaign';
+import { type AllyId, type DifficultyPreset, DEFAULT_PRESET, DIFFICULTY_MULTIPLIERS } from './campaign';
 import type { RegionId, TrustChange } from './regions';
 import type { IncidentType } from './incidents';
 
@@ -142,6 +142,7 @@ export type GeoEvent =
       threat?: number;
       trust?: number;
       region?: RegionId;
+      ally?: AllyId | RegionId; // п30.2 (ADR-0247): союзник розвилки
       minute: number;
     };
 
