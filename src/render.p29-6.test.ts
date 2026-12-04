@@ -41,7 +41,10 @@ afterEach(noObjects);
 
 describe('п29.6: свої кадри й бюсти нових типів', () => {
   it('кожен тип — свій ряд атласа (5–10 після чинних), вигляд — свій (LOOK_AS), розмір атласа 672 × 1056', () => {
-    const kinds: EnemyKind[] = [...ENEMY_ORDER, ...BOSS_KINDS];
+    // п30.8 (ADR-0253): Аватар Голосу до аркушів п30.9 — вигляд Вартового (ряд 10)
+    const kinds: EnemyKind[] = [...ENEMY_ORDER, 'queen', 'warden'];
+    expect(BOSS_KINDS).toEqual(['queen', 'warden', 'avatar']);
+    expect([LOOK_AS.avatar, atlasRowOf('avatar')]).toEqual(['warden', 10]);
     expect(kinds.map((k) => LOOK_AS[k])).toEqual(kinds);
     expect(kinds.map((k) => atlasRowOf(k))).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(atlasRowOf(undefined)).toBe(ATLAS_ROW.demon);
@@ -49,7 +52,7 @@ describe('п29.6: свої кадри й бюсти нових типів', () =
   });
 
   it('ряди бюстів — ENEMY_ORDER, далі боси; якір дула є в кожного нового типу', () => {
-    expect(FACE_ORDER).toEqual([...ENEMY_ORDER, ...BOSS_KINDS]);
+    expect(FACE_ORDER).toEqual([...ENEMY_ORDER, 'queen', 'warden']); // п30.8: бюста Аватара ще немає (п30.9)
     for (const k of ['swarm', 'bomber', 'shadow', 'caster', 'queen', 'warden'] as const) {
       const m = MUZZLE_ANCHOR[k];
       expect(m.x).toBeGreaterThanOrEqual(0);

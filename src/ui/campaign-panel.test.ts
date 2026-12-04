@@ -4,7 +4,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ASSAULT_THRESHOLDS, campaignScore, campaignTick } from '../core/campaign';
 import { completeHeart, completeSeal, enterSecondGoal } from '../core/second-goal';
-import { completeSortie, enterThirdGoal } from '../core/third-goal';
+import { completeFinale, completeSortie, enterThirdGoal } from '../core/third-goal';
 import { GATE_RETRY_MINUTES, completeGate } from '../core/assault';
 import { createParty, type Party } from '../core/save';
 import {
@@ -252,23 +252,60 @@ describe('п27.4: друга мета — «що далі», ланцюжок, �
     expect(goalNextText(p)).toBe(
       'Третя мета: вилазки по той бік — 0 з 3. Вилазка 1 чекає в «Операціях»: евакуації немає, понад 12 ходів — загроза +1 за хід.'
     );
-    expect(goalChain(p).slice(-3)).toEqual([
+    expect(goalChain(p).slice(-4)).toEqual([
       { text: '◉ Вилазка 1', cls: 'now' },
       { text: '○ Вилазка 2', cls: 'later' },
       { text: '○ Вилазка 3', cls: 'later' },
+      { text: '○ Джерело', cls: 'later' }, // п30.8 (ADR-0253)
     ]);
     completeSortie(p, 'поразка', 4);
     expect(goalNextText(p)).toBe('Третя мета: вилазки по той бік — 0 з 3. Нова спроба — через 48 тіків.');
     expect(endScore(p)).toEqual(campaignScore(p.geo, p.roster, p.econ));
     p.geo.minute += 1440;
     for (let i = 0; i < 3; i++) completeSortie(p, 'перемога', 4);
-    expect(goalNextText(p)).toBe('Усі вилазки по той бік виграно.');
-    expect(goalChain(p).at(-1)).toEqual({ text: '✓ Вилазка 3', cls: 'done' });
+    // п30.8 (ADR-0253): після вилазок — фінал «джерело Голосу»
+    expect(goalNextText(p)).toBe(
+      'Усі вилазки виграно. Фінал «джерело Голосу» чекає в «Операціях»: Аватар Голосу, евакуації немає, понад 12 ходів — загроза +1 за хід.'
+    );
+    expect(goalChain(p).slice(-2)).toEqual([
+      { text: '✓ Вилазка 3', cls: 'done' },
+      { text: '◉ Джерело', cls: 'now' },
+    ]);
     // аудит PR #628: поразка в третій меті — вилазки в «що далі» й на екрані поразки, без «нової спроби»
     p.campaign.status = 'поразка';
     p.campaign.defeatDay = 9;
     expect(goalNextText(p)).toBe('Третя мета: вилазки по той бік — 3 з 3.');
     expect(defeatText(p)).toBe('Загроза Розриву досягла 100 на 9-й добі. Третя мета: вилазок 3 з 3.');
+  });
+
+  // п30.8 (ADR-0253; рішення власника «Кінець кампанії»): фінал — повтор, третя перемога, три рядки рахунку
+  it('фінал третьої мети: повтор після поразки, третя перемога — рахунок, рядки Брами й «Серця», кінець кампанії', () => {
+    second();
+    for (const id of ['west', 'north', 'east', 'south'] as const) completeSeal(p, id, 'перемога');
+    campaignTick({ geo: p.geo, roster: p.roster, econ: p.econ }, p.campaign);
+    completeHeart(p, 'перемога');
+    const heart = p.campaign.second!;
+    enterThirdGoal(p);
+    for (let i = 0; i < 3; i++) completeSortie(p, 'перемога', 4);
+    completeFinale(p, 'поразка', 4);
+    expect(goalNextText(p)).toBe('Усі вилазки виграно. Нова спроба фіналу — через 48 тіків.');
+    p.geo.minute += 1440;
+    completeFinale(p, 'перемога', 4);
+    expect(goalNextText(p)).toBe('Аватара Голосу знищено — кампанію завершено.');
+    expect(goalChain(p).at(-1)).toEqual({ text: '✓ Джерело', cls: 'done' });
+    expect(victoryScore(p)).toBe(p.campaign.third!.score);
+    expect(endScore(p)).toBe(p.campaign.third!.score);
+    expect(firstVictoryText(p)).toBe(
+      'Брама Розриву — 1-а доба, рахунок ' +
+        scoreNumber(p.campaign.score!.total) +
+        ' · Серце Розриву — ' +
+        heart.victoryDay +
+        '-а доба, рахунок ' +
+        scoreNumber(heart.score!.total)
+    );
+    renderEndScreens(p, true, false);
+    expect($('campaign-victory-text').textContent).toBe('Аватара Голосу знищено на 2-й добі — Розрив замовк, кампанію завершено.');
+    expect($('campaign-score').textContent).toBe(scoreNumber(p.campaign.third!.score!.total));
   });
 
   it('поразка в другій меті — печаті в причині, рахунок поточний, перша перемога — без рядка', () => {

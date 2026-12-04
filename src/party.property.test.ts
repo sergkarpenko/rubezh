@@ -106,8 +106,18 @@ import {
 } from './core/assault';
 import { completeMission, createMission, createSealMission } from './core/mission';
 import { SEAL_RETRY_MINUTES, completeHeart, completeSeal, enterSecondGoal, sealOpen, validSecond } from './core/second-goal';
-import { SORTIES, SORTIE_RETRY_MINUTES, completeSortie, sortieTurns, enterThirdGoal, sortieOpen, validThird } from './core/third-goal';
-import { createSortieMission } from './core/beyond';
+import {
+  SORTIES,
+  SORTIE_RETRY_MINUTES,
+  completeFinale,
+  completeSortie,
+  finaleOpen,
+  sortieTurns,
+  enterThirdGoal,
+  sortieOpen,
+  validThird,
+} from './core/third-goal';
+import { createFinaleMission, createSortieMission } from './core/beyond';
 import { ALL_FORGE_WEAPONS, FORGE_WEAPONS, HEAVY_WEAPONS, isForgeWeapon, isWeaponMod, WEAPON_MOD_IDS, weaponWith } from './core/weapons';
 import { autoBattle } from './core/ai-bot';
 import { createParty, deserializeParty, serializeParty, type Party } from './core/save';
@@ -192,6 +202,7 @@ const WEIGHTS = {
   // п30.7 (ADR-0252): third — «Грати далі» після «Серця», sortie — вилазка «по той бік»
   third: 1,
   sortie: 3,
+  finale: 2, // п30.8 (ADR-0253): фінал «джерело Голосу»
   incident: 2, // п30.4 (ADR-0249): старт інциденту з нагородою (пара — другий пропущено) і підсумок без бою
 } as const;
 // п19.3: buy — замовлення перехоплювача в «Кузні», assign — перепризначення ангара.
@@ -235,6 +246,15 @@ const HEART_WON: Cmd[] = [
   { t: 'third', n: 0, i: 0 },
   { t: 'sortie', n: 16, i: 2 }, // перемога, 4 ходи понад ліміт
   { t: 'sortie', n: 13, i: 2 }, // поразка, 1 хід понад ліміт — повтор через добу
+];
+// п30.8 (ADR-0253): довжина дебюту 1 mod 8 — ще доба, дві вилазки без бою і фінал: бій, доба, підсумок без бою (перемога)
+const FINALE: Cmd[] = [
+  { t: 'days', n: 0, i: 0 },
+  { t: 'sortie', n: 0, i: 2 },
+  { t: 'sortie', n: 1, i: 2 },
+  { t: 'finale', n: 3, i: 0 },
+  { t: 'days', n: 0, i: 0 }, // програний бій — повтор через добу
+  { t: 'finale', n: 16, i: 2 },
 ];
 const SEALS_FIGHT: Cmd[] = [
   { t: 'seal', n: 5, i: 2 },
@@ -282,9 +302,9 @@ function tick(p: Party): void {
 // п18.4: бій кампанії від запуску до підсумку — у тому порядку, що й src/ui/battle.ts (finish).
 // п18.6 (ADR-0158): hold — бот тримає позицію в дозорі, як політика кампанії бота партії.
 // Т.299 (281 в, ADR-0223): і бої другої мети — печать району (бій «Якоря», без дозору) і «Серце Розриву».
-function campaignBattle(p: Party, op: 'штурм' | 'брама' | 'серце' | 'вилазка' | RegionId, hold = false): void {
+function campaignBattle(p: Party, op: 'штурм' | 'брама' | 'серце' | 'вилазка' | 'джерело' | RegionId, hold = false): void {
   // печать не перевіряє доступність сама (createSealMission) — відмова до бою, як кнопка в «Операціях»
-  if (op !== 'штурм' && op !== 'брама' && op !== 'серце' && op !== 'вилазка' && !sealOpen(p, op))
+  if (op !== 'штурм' && op !== 'брама' && op !== 'серце' && op !== 'вилазка' && op !== 'джерело' && !sealOpen(p, op))
     throw new Error('Печать недоступна: ' + op);
   const squad = missionSquad(p.roster, squadSize(p.research)); // п22.4: як start у src/ui/battle.ts
   const roles = deployRoles(p.roster, squad) ?? undefined;
@@ -298,7 +318,9 @@ function campaignBattle(p: Party, op: 'штурм' | 'брама' | 'серце'
           ? createHeartMission(p, opts)
           : op === 'вилазка'
             ? createSortieMission(p, opts) // п30.7 (ADR-0252)
-            : createSealMission(p.geo, op, { ...opts, threat: p.campaign.threat, preset: p.campaign.preset });
+            : op === 'джерело'
+              ? createFinaleMission(p, opts) // п30.8 (ADR-0253)
+              : createSealMission(p.geo, op, { ...opts, threat: p.campaign.threat, preset: p.campaign.preset });
   // п29.8 (поза кроком; вада тесту з п25.5, ADR-0211): і турелі «Оборонних постів» плану бази — у межах MAX_BASE_TURRETS
   // (оракул незалежний від `postTurrets`: пости — приміщення `post` плану, разом із «Ключем» — до MAX_BASE_TURRETS)
   const gate = gateKeyDone(p) ? 2 : 0;
@@ -316,6 +338,8 @@ function campaignBattle(p: Party, op: 'штурм' | 'брама' | 'серце'
   else if (op === 'серце') completeHeart(p, outcome);
   else if (op === 'вилазка')
     completeSortie(p, outcome, sortieTurns(m.state)); // п30.7: ходи — для ліміту
+  else if (op === 'джерело')
+    completeFinale(p, outcome, sortieTurns(m.state)); // п30.8
   else completeSeal(p, op, outcome);
   awardTrophies(p.research, m.state, outcome, trophyMult(p.campaign));
 }
@@ -510,6 +534,12 @@ function apply(p: Party, c: Cmd): Party {
       if (!sortieOpen(p)) throw new Error('Вилазка недоступна');
       if (c.i % 3 === 2) completeSortie(p, c.n % 8 < 5 ? 'перемога' : 'поразка', c.n % 20);
       else campaignBattle(p, 'вилазка', c.i % 2 === 1);
+    },
+    // п30.8 (ADR-0253): фінал — i % 3 === 2 — підсумок без бою (перемога за n % 8 < 5, ходів — n % 20), інакше бій
+    finale: () => {
+      if (!finaleOpen(p)) throw new Error('Фінал недоступний');
+      if (c.i % 3 === 2) completeFinale(p, c.n % 8 < 5 ? 'перемога' : 'поразка', c.n % 20);
+      else campaignBattle(p, 'джерело', c.i % 2 === 1);
     },
     heart: () => (c.i % 3 === 2 ? completeHeart(p, c.n % 3 === 0 ? 'перемога' : 'поразка') : campaignBattle(p, 'серце', c.i % 2 === 1)),
     arm: () => {
@@ -892,9 +922,9 @@ function broken(p: Party): string[] {
   // Т.299 (281 в): у другій меті статус «перемога» — лише з перемогою над «Серцем» (campaign_victory2)
   const sec = campaign.second;
   must(
-    // п30.7: у третій меті «перемоги» до фіналу (п30.8) немає
+    // п30.7: у третій меті «перемога» — лише з перемогою фіналу (п30.8, campaign_victory3)
     (campaign.status === 'перемога') ===
-      (campaign.third === undefined && geo.log.some((e) => e.type === (sec ? 'campaign_victory2' : 'campaign_victory'))) &&
+      geo.log.some((e) => e.type === (campaign.third ? 'campaign_victory3' : sec ? 'campaign_victory2' : 'campaign_victory')) &&
       (campaign.status !== 'перемога' || (gateKeyDone(p) && campaign.victoryDay !== null)),
     'перемога без фіналу'
   );
@@ -963,6 +993,19 @@ function broken(p: Party): string[] {
       'вилазки: ' + third.sorties + ' (подій ' + wins + '), повтор ' + third.sortieReadyAt + ', очікувано ' + want
     );
     must(validThird(JSON.parse(JSON.stringify(third)), campaign), 'стан третьої мети не проходить перевірку сейву');
+    // п30.8 (ADR-0253): фінал — лише після всіх вилазок; повтор — остання finale_lost + доба, поки третьої перемоги немає;
+    // третя перемога ⇔ одна campaign_victory3 ⇔ доба й рахунок
+    const finLost = geo.log.filter((e) => e.type === 'finale_lost');
+    const won3 = geo.log.filter((e) => e.type === 'campaign_victory3').length;
+    const finAt = won3 === 0 && finLost.length > 0 ? (finLost.at(-1) as { minute: number }).minute + SORTIE_RETRY_MINUTES : undefined;
+    must(
+      (finLost.length + won3 === 0 || third.sorties === SORTIES) &&
+        won3 <= 1 &&
+        (won3 === 1) === (third.score !== undefined) &&
+        (won3 === 1) === (third.victoryDay !== undefined) &&
+        third.finaleReadyAt === finAt,
+      'фінал: програно ' + finLost.length + ', перемог ' + won3 + ', повтор ' + third.finaleReadyAt + ', очікувано ' + finAt
+    );
   }
 
   // п18.3 (ADR-0153 п. 13, 15): перемоги до фінальної місії (п18.4) немає; загроза — ціле 0–100 і
@@ -1060,7 +1103,8 @@ const partyArb = fc
   .map(([seed, preset, length, protocol, cmds]): [number, DifficultyPreset, Cmd[]] => {
     if (protocol === 6) return [seed, preset, [...OPENING_ARMS, ...cmds]];
     if (protocol === 7) {
-      const tail = length % 2 === 0 ? SEALS_FIGHT : length % 4 === 1 ? [...SEALS_ALL, ...HEART_WON] : SEALS_ALL;
+      const heart = length % 8 === 1 ? [...SEALS_ALL, ...HEART_WON, ...FINALE] : [...SEALS_ALL, ...HEART_WON]; // п30.8
+      const tail = length % 2 === 0 ? SEALS_FIGHT : length % 4 === 1 ? heart : SEALS_ALL;
       return [seed, preset, [...OPENING_SECOND, ...tail, ...cmds]]; // Т.299 (281 в)
     }
     const opening = (protocol === 5 ? OPENING_GATE : protocol === 4 ? OPENING_CHARGE : OPENING)

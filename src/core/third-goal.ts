@@ -5,10 +5,14 @@
 // дотація й інциденти з цієї миті (курсори — на кінець журналу, ADR-0223); рахунки першої й другої перемог лишаються.
 // Мета — SORTIES вилазок по черзі на мапі «того боку» (createSortieMission, beyond.ts): без евакуації, ліміт ходів
 // SORTIE_TURN_LIMIT — за кожен хід загону понад нього загроза +1 по завершенні бою (і виграного); програна вилазка —
-// повтор через добу і +10 загрози, як печать (рішення власника «Як в ADR»). Фінал після вилазок — п30.8.
+// повтор через добу і +10 загрози, як печать (рішення власника «Як в ADR»).
+// п30.8 (ADR-0253; ADR-0246 п. 18, EARS 9): після вилазок — фінал «джерело Голосу» (createFinaleMission, beyond.ts):
+// Аватар Голосу і FINALE_ESCORT супровідників, без евакуації, той самий ліміт ходів; поразка — +20 загрози (як «Серце»)
+// і повтор через добу; перемога — статус «перемога», третій рядок рахунку (third.score) і 'campaign_victory3'.
+// Після третьої перемоги — кінець кампанії (рішення власника «Кінець кампанії»): нової мети немає.
 // ADR-0002: чисте ядро; ADR-0003: RNG не викликається.
 
-import type { CampaignState, ThirdGoalState } from './campaign';
+import { campaignScore, type CampaignState, type ThirdGoalState } from './campaign';
 import type { GameState } from './combat';
 import { geoDay } from './geo';
 import { SEAL_RETRY_MINUTES, settleTail } from './second-goal';
@@ -18,6 +22,7 @@ export const SORTIES = 3;
 export const SORTIE_ENEMIES: readonly number[] = [5, 6, 7]; // ворогів k-ї вилазки (+ надбавка за п'ятого бійця)
 export const SORTIE_TURN_LIMIT = 12;
 export const SORTIE_RETRY_MINUTES = SEAL_RETRY_MINUTES; // повтор програної вилазки через добу
+export const FINALE_ESCORT = 7; // п30.8: супровідників Аватара (+ надбавка за п'ятого бійця), як третя вилазка
 
 /** Після «Серця» можна перейти в третю мету: друга перемога є, третьої мети ще не було. */
 export function canEnterThirdGoal(c: CampaignState): boolean {
@@ -58,6 +63,14 @@ export function sortieOver(turns: number): number {
   return Math.max(0, turns - SORTIE_TURN_LIMIT);
 }
 
+/** п30.8: фінал «джерело Голосу» доступний — усі вилазки виграно, третьої перемоги ще немає, минула пауза після поразки. */
+export function finaleOpen(party: Pick<Party, 'campaign' | 'geo'>): boolean {
+  const c = party.campaign;
+  const t = c.third;
+  if (c.status !== 'триває' || !t || t.sorties < SORTIES || t.score !== undefined) return false;
+  return party.geo.minute >= (t.finaleReadyAt ?? 0);
+}
+
 /** Номер ходу загону, на якому скінчився бій. Аудит PR #628: хід ворогів завершується endTurn і тоді, коли загін уже
  *  загинув (чи останнього ворога вбив дозор), — GameState.turn уже наступний; ознака — остання подія 'turn' журналу бою
  *  (початок ходу загону) без дій після неї ('jammed' — частина того самого початку ходу). */
@@ -87,21 +100,61 @@ export function completeSortie(party: Party, outcome: 'перемога' | 'по
   party.geo.log.push({ type: 'sortie_won', n, over, minute });
 }
 
+/** п30.8: наслідки фіналу. Перемога — «перемога», третій рядок рахунку, 'campaign_victory3' (кінець кампанії);
+ *  поразка (і про всяк випадок евакуація) — 'finale_lost' (+20 загрози і ходи понад ліміт) і повтор через добу. */
+export function completeFinale(party: Party, outcome: 'перемога' | 'поразка' | 'евакуйовано', turns: number): void {
+  if (!finaleOpen(party)) throw new Error('Фінал «джерело Голосу» зараз недоступний');
+  const c = party.campaign;
+  const t = c.third as ThirdGoalState;
+  const minute = party.geo.minute;
+  if (outcome !== 'перемога') {
+    t.finaleReadyAt = minute + SORTIE_RETRY_MINUTES;
+    party.geo.log.push({ type: 'finale_lost', over: sortieOver(turns), minute });
+    return;
+  }
+  const score = campaignScore(party.geo, party.roster, party.econ);
+  c.status = 'перемога';
+  delete t.finaleReadyAt;
+  t.score = score;
+  t.victoryDay = geoDay(party.geo);
+  party.geo.log.push({ type: 'campaign_victory3', day: t.victoryDay, score: score.total, minute });
+}
+
 // Сейв v8 (п30.7): копія полів явно — зайві ключі не переживають save → load → save (як copySecond).
 export function copyThird(t: ThirdGoalState): ThirdGoalState {
-  return { sorties: t.sorties, ...(t.sortieReadyAt !== undefined ? { sortieReadyAt: t.sortieReadyAt } : {}) };
+  return {
+    sorties: t.sorties,
+    ...(t.sortieReadyAt !== undefined ? { sortieReadyAt: t.sortieReadyAt } : {}),
+    ...(t.finaleReadyAt !== undefined ? { finaleReadyAt: t.finaleReadyAt } : {}), // п30.8
+    ...(t.victoryDay !== undefined ? { victoryDay: t.victoryDay } : {}),
+    ...(t.score !== undefined ? { score: { ...t.score } } : {}),
+  };
+}
+
+const SCORE_KEYS = ['probesShotDown', 'missionsWon', 'veteransAlive', 'moneyLeft', 'total'] as const;
+// п30.8: рахунок третьої перемоги — усі п'ять полів скінченні числа (як validScore другої мети)
+function validScore(v: unknown): boolean {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
+  const o = v as Record<string, unknown>;
+  return SCORE_KEYS.every((k) => typeof o[k] === 'number' && Number.isFinite(o[k]));
 }
 
 // Сейв v8 (п30.7): третя мета — лише після перемоги над «Серцем» (second.score), вилазок 0..SORTIES (ціле), повтор —
-// ціла хвилина ≥ 0 і лише поки не всі вилазки виграно; статусу «перемога» третя мета до фіналу (п30.8) не має.
+// ціла хвилина ≥ 0 і лише поки не всі вилазки виграно. п30.8 (ADR-0253): повтор фіналу — ціла хвилина ≥ 0 лише після
+// всіх вилазок і до третьої перемоги; доба (ціла ≥ 1) і рахунок третьої перемоги — разом, лише після всіх вилазок і
+// лише за статусу «перемога», а статус «перемога» в третій меті — лише з ними.
 export function validThird(v: unknown, c: { status: unknown; second?: unknown }): boolean {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
   const s = c.second as { score?: unknown } | undefined;
-  if (s === undefined || s === null || s.score === null || s.score === undefined || c.status === 'перемога') return false;
+  if (s === undefined || s === null || s.score === null || s.score === undefined) return false;
   const t = v as Record<string, unknown>;
   const n = t.sorties;
   if (!Number.isInteger(n) || (n as number) < 0 || (n as number) > SORTIES) return false;
-  const at = t.sortieReadyAt;
-  if (at === undefined) return true;
-  return Number.isInteger(at) && (at as number) >= 0 && (n as number) < SORTIES;
+  const all = n === SORTIES;
+  const minute = (m: unknown): boolean => Number.isInteger(m) && (m as number) >= 0;
+  if (t.sortieReadyAt !== undefined && (!minute(t.sortieReadyAt) || all)) return false;
+  const won = t.victoryDay !== undefined || t.score !== undefined;
+  if (won && (!Number.isInteger(t.victoryDay) || (t.victoryDay as number) < 1 || !validScore(t.score) || !all)) return false;
+  if (t.finaleReadyAt !== undefined && (!minute(t.finaleReadyAt) || !all || won)) return false;
+  return won === (c.status === 'перемога');
 }

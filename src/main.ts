@@ -639,6 +639,7 @@ const panels = createPanels({
   launchSeal: (region) => openLoadout(() => battle.launchSeal(region)), // п27.4 (ADR-0223): друга мета — теж через вікно
   launchHeart: () => openLoadout(battle.launchHeart),
   launchSortie: () => openLoadout(battle.launchSortie), // п30.7 (ADR-0252)
+  launchFinale: () => openLoadout(battle.launchFinale), // п30.8 (ADR-0253)
   drainGeo: () => journalUI.drainGeo(),
   drainEcon: () => journalUI.drainEcon(),
   activeGeoAnim: () => geoAnim.active(),

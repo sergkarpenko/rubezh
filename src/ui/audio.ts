@@ -246,7 +246,7 @@ export function shotSound(mode: ShotMode, shooter?: SoundUnit): SoundName {
     if (shooter.kind === 'hound') return 'claws';
     // п29.5 (аудит PR #614): боси до п29.6 звучать, як кадри, якими малюються (матка — голем, Вартовий — око)
     if (shooter.kind === 'golem' || shooter.kind === 'queen') return 'golem';
-    if (shooter.kind === 'eye' || shooter.kind === 'warden') return 'eye';
+    if (shooter.kind === 'eye' || shooter.kind === 'warden' || shooter.kind === 'avatar') return 'eye'; // п30.8: Аватар — як Вартовий
     if (shooter.kind === 'swarm') return 'drone'; // п29.10 (280 (а), 276 (а)): трутень рою — дзижчання
     if (shooter.kind === 'shadow') return 'ghost'; // 277 (а): привид — шелест і тихий постріл
     return 'demon';
@@ -281,6 +281,7 @@ export function battleSounds(e: GameEvent, look: UnitLookup = () => undefined): 
   if (e.type === 'shield' || e.type === 'boss_shield') return ['shield']; // п29.5
   if (e.type === 'mend') return ['field-aid']; // п29.3: лікування заклинача
   if (e.type === 'reinforce' || e.type === 'anchor_call' || e.type === 'nest_call') return ['rift']; // п29.5: виклик зграї
+  if (e.type === 'voice_wave') return ['rift', 'hit']; // п30.8 (ADR-0253): «Хвиля Голосу» — звуки чинні до п30.9
   return [];
 }
 

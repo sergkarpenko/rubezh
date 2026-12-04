@@ -40,6 +40,7 @@ function deps(over: Partial<{ inBattle: boolean; gameOver: boolean }> = {}) {
     launchSeal: vi.fn(),
     launchHeart: vi.fn(),
     launchSortie: vi.fn(),
+    launchFinale: vi.fn(),
     launchIncident: vi.fn(),
   } satisfies OperationsDeps;
 }
@@ -246,5 +247,27 @@ describe('п30.7: вилазка «по той бік»', () => {
     party.roster.soldiers = [];
     renderOperations(party, deps());
     expect((document.getElementById('btn-sortie') as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+// п30.8 (ADR-0253): фінал третьої мети «джерело Голосу»
+describe('п30.8: фінал «джерело Голосу»', () => {
+  it('після трьох вилазок — рядок і кнопка фіналу; повтор після поразки і третя перемога — рядка немає', () => {
+    const party = createParty(42);
+    party.campaign.third = { sorties: 3 };
+    const d = deps();
+    renderOperations(party, d);
+    expect(rows()[0]).toBe(
+      '◎Джерело Голосу · фінал третьої мети · Аватар Голосу і 7 ворогів · без евакуації · ліміт 12 ходів▶ Фінал: джерело Голосу'
+    );
+    expect(document.getElementById('btn-sortie')).toBeNull();
+    (document.getElementById('btn-finale') as HTMLButtonElement).click();
+    expect(d.launchFinale).toHaveBeenCalledTimes(1);
+    party.campaign.third = { sorties: 3, finaleReadyAt: party.geo.minute + 1 };
+    renderOperations(party, deps());
+    expect(document.getElementById('btn-finale')).toBeNull();
+    party.campaign.third = { sorties: 2 };
+    renderOperations(party, deps());
+    expect(document.getElementById('btn-finale')).toBeNull();
   });
 });

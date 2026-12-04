@@ -240,6 +240,7 @@ export const MUZZLE_ANCHOR: Readonly<Record<'player' | 'alien' | Exclude<EnemyKi
   caster: { x: 10, y: 48 }, // іскри руни-фокуса заклинача
   queen: { x: 35, y: 24 }, // кінчик жала на хвості матки над головою (аудит PR #615: не лапа)
   warden: { x: 2, y: 44 }, // край променя з кристала Вартового
+  avatar: { x: 2, y: 44 }, // п30.8 (ADR-0253): кадри Вартового до аркушів п30.9
 };
 
 // п21.6 (ADR-0180): якір дула кадрів «угору» / «униз» у НАТИВНІЙ орієнтації (поле muzzle звіту
@@ -272,6 +273,7 @@ export const ATLAS_ROW: Readonly<Record<EnemyKind, number>> = {
   caster: 8,
   queen: 9,
   warden: 10,
+  avatar: 10, // п30.8: свого ряду ще немає (LOOK_AS — Вартовий)
 };
 export function atlasRowOf(kind: EnemyKind | undefined): number {
   return ATLAS_ROW[LOOK_AS[kind ?? 'demon']];

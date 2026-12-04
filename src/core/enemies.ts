@@ -23,7 +23,7 @@ import {
   type Weapon,
 } from './combat';
 
-export type EnemyKind = 'demon' | 'hound' | 'golem' | 'eye' | 'swarm' | 'bomber' | 'shadow' | 'caster' | 'queen' | 'warden';
+export type EnemyKind = 'demon' | 'hound' | 'golem' | 'eye' | 'swarm' | 'bomber' | 'shadow' | 'caster' | 'queen' | 'warden' | 'avatar';
 
 // Порядок — чотири типи Фази 17 за загрозою (ADR-0149 п. 3, ADR-0153 п. 14), далі нові типи Фази 29
 // за загрозою (п29.2, ADR-0236): нові — в кінці, тож індекс чинного типу (сіль імен `enemyNameStart`,
@@ -33,7 +33,8 @@ export const ENEMY_ORDER: readonly EnemyKind[] = ['demon', 'hound', 'golem', 'ey
 
 // п29.5 (ADR-0239; ADR-0235 п. 18): боси — окремі типи поза ENEMY_ORDER: у склад місій (`kindsForThreat`, `gateMix`)
 // не потрапляють, чемпіонами не стають (ставляться після `applyBroods`), трофеїв не дають (не BASE_KINDS).
-export const BOSS_KINDS: readonly EnemyKind[] = ['queen', 'warden'];
+// п30.8 (ADR-0253): третій бос — «Аватар Голосу», фінал третьої мети «джерело Голосу».
+export const BOSS_KINDS: readonly EnemyKind[] = ['queen', 'warden', 'avatar'];
 export function isBoss(u: Pick<Unit, 'kind'>): boolean {
   return u.kind !== undefined && BOSS_KINDS.includes(u.kind);
 }
@@ -149,6 +150,13 @@ export const WARDEN_BEAM: Weapon = {
   only: ['aimed'],
 };
 
+// п30.8 (ADR-0253, рішення власника «Хвиля Голосу»): своя стрільба Аватара — промінь, як у Вартового (12 клітинок,
+// лише прицільний, б'є всіх бійців на лінії, раз за хід); особлива дія — «Хвиля Голосу» (combat.ts, `VoiceRule`).
+export const AVATAR_BEAM: Weapon = { ...WARDEN_BEAM, name: 'Промінь Голосу' };
+export const AVATAR_ID = 'avatar';
+export const VOICE_EVERY = 3; // «Хвиля Голосу» — кожен 3-й хід ворогів; на другій стадії — щоходу
+export const VOICE_DAMAGE = 2; // шкоди кожному бійцю, якого бачить Аватар
+
 export interface EnemyKindDef {
   name: string; // назва типу — перше слово імені «<назва> <ім'я>» (ENEMY_NAMES)
   hp: number;
@@ -176,6 +184,8 @@ export const ENEMY_KINDS: Record<EnemyKind, EnemyKindDef> = {
   queen: { name: 'Матка', hp: 40, ap: 10, accuracy: [0.5], weapon: QUEEN_STING, armor: 1, fromThreat: Infinity },
   // п29.7 (ADR-0241): HP Вартового 40 (було 60)
   warden: { name: 'Вартовий', hp: 40, ap: WARDEN_BEAM_AP, accuracy: [0.6], weapon: WARDEN_BEAM, armor: 2, fromThreat: Infinity },
+  // п30.8 (ADR-0253, рішення власника «Аватар Голосу, HP 60»): HP 60, броня 2
+  avatar: { name: 'Аватар', hp: 60, ap: WARDEN_BEAM_AP, accuracy: [0.6], weapon: AVATAR_BEAM, armor: 2, fromThreat: Infinity },
 };
 
 export const GOLEM_LIMIT = 1; // голем — не більше одного на місію (ADR-0149 п. 8)
@@ -247,6 +257,7 @@ export const ENEMY_NAMES: Readonly<Record<EnemyKind, readonly string[]>> = {
   // п29.5 (ADR-0239, рішення власника «Матка і Вартовий»): бос — один на бій, ім'я — «Матка гнізда», «Вартовий Серця»
   queen: ['гнізда'],
   warden: ['Серця'],
+  avatar: ['Голосу'], // п30.8 (ADR-0253): «Аватар Голосу»
 };
 
 // Зсув пулу за сідом місії і типом — ціла арифметика без RNG (ADR-0179 п. 2): бойовий RNG
@@ -310,6 +321,7 @@ export function makeEnemies(
     caster: 0,
     queen: 0,
     warden: 0,
+    avatar: 0,
   };
   const out: Unit[] = [];
   const add = (k: EnemyKind, pos: Vec2): void => {

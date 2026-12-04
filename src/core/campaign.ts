@@ -178,6 +178,10 @@ export interface SecondGoalState {
 export interface ThirdGoalState {
   sorties: number; // виграних вилазок (0..SORTIES)
   sortieReadyAt?: number; // хвилина повтору вилазки після поразки
+  // п30.8 (ADR-0253): фінал «джерело Голосу» — повтор після поразки, доба й рахунок третьої перемоги (разом)
+  finaleReadyAt?: number;
+  victoryDay?: number;
+  score?: CampaignScore; // третій рядок рахунку — у мить перемоги над Аватаром Голосу
 }
 
 export function createCampaign(preset: DifficultyPreset = DEFAULT_PRESET): CampaignState {
@@ -214,6 +218,8 @@ export function threatDelta(log: GeoEvent[], i: number): number {
   // п30.7 (ADR-0252): вилазка — +1 за кожен хід понад ліміт; програна — ще +10, як печать
   if (e.type === 'sortie_won') return e.over * THREAT_PER_EXTRA_TURN;
   if (e.type === 'sortie_lost') return THREAT_BATTLE_LOST + e.over * THREAT_PER_EXTRA_TURN;
+  // п30.8 (ADR-0253, рішення власника: поразка — як «Серце»): програний фінал — +20 і ходи понад ліміт
+  if (e.type === 'finale_lost') return THREAT_HEART_LOST + e.over * THREAT_PER_EXTRA_TURN;
   if (e.type === 'story_choice') return e.threat ?? 0; // п27.2 (ADR-0221): вибір на сюжетній картці
   return 0;
 }

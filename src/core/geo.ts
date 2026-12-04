@@ -121,6 +121,9 @@ export type GeoEvent =
   | { type: 'third_goal'; threat: number; minute: number }
   | { type: 'sortie_won'; n: number; over: number; minute: number }
   | { type: 'sortie_lost'; n: number; over: number; minute: number }
+  // п30.8 (ADR-0253): фінал третьої мети «джерело Голосу»
+  | { type: 'finale_lost'; over: number; minute: number }
+  | { type: 'campaign_victory3'; day: number; score: number; minute: number }
   // п19.2 (ADR-0159 п. 11): зміна довіри регіону і вихід регіону (записує regions.ts з campaignTick).
   | {
       type: 'region_trust';

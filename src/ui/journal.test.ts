@@ -90,6 +90,13 @@ describe('п18.4: geoEventText — штурм бази і «Брама Розр�
     [{ type: 'sortie_won', n: 1, over: 0, minute: 0 }, '✓ Вилазку 1 по той бік виграно', 'win'],
     [{ type: 'sortie_won', n: 2, over: 3, minute: 0 }, '✓ Вилазку 2 по той бік виграно — понад ліміт 3 ход., загроза +3', 'win'],
     [{ type: 'sortie_lost', n: 3, over: 2, minute: 0 }, 'Загін загинув у вилазці 3 ✗ — загроза +12, повтор через добу', 'lose'],
+    // п30.8 (ADR-0253): фінал третьої мети
+    [{ type: 'finale_lost', over: 1, minute: 0 }, 'Джерело Голосу встояло ✗ — загроза +21, повтор через добу', 'lose'],
+    [
+      { type: 'campaign_victory3', day: 60, score: 1200, minute: 0 },
+      '★ Аватара Голосу знищено — третя перемога, кампанію завершено (рахунок 1200)',
+      'win',
+    ],
     [
       { type: 'region_trust', region: 'south', delta: 25, trust: 25, reason: 'rift_sealed', minute: 0 },
       '▲ Довіра «Нетрі» +25 → 25: Розрив у районі закрито — район повернувся',
@@ -1284,6 +1291,24 @@ describe('п29.9 (ADR-0243): battleEventText — «Димова шашка» і 
     );
     expect(workshopEventText({ type: 'equipment_lost', soldierId: 's1', items: ['smoke', 'jammer'] })?.text).toBe(
       '✗ Витратники s1 втрачено разом із оперативником (Димова шашка, Глушник)'
+    );
+  });
+});
+
+describe('п30.8: рядок «Хвилі Голосу»', () => {
+  const nm = (id: string): string => ({ avatar: 'Аватар Голосу', s1: 'Олена', s2: 'Іван' })[id] ?? id;
+  it('видимий Аватар — з іменем; у тумані — «Голос із туману»; «Щит» — «щит»', () => {
+    const e = evBattle({
+      type: 'voice_wave',
+      unitId: 'avatar',
+      hits: [
+        { unitId: 's1', damage: 2 },
+        { unitId: 's2', damage: 0 },
+      ],
+    });
+    expect(battleEventText(e, nm)).toEqual({ text: '◉ Аватар Голосу: «Хвиля Голосу» — −2 Олена, щит Іван', cls: 'lose' });
+    expect(battleEventText(e, nm, undefined, undefined, (id) => id !== 'avatar')?.text).toBe(
+      '◉ Голос із туману: «Хвиля Голосу» — −2 Олена, щит Іван'
     );
   });
 });

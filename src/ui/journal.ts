@@ -356,6 +356,11 @@ export function battleEventText(
   if (e.type === 'anchor_call') return { text: '✦ ' + name(e.anchorId) + ' покликав демона', cls: 'lose' };
   // п29.5 (ADR-0239; рішення власника «Матка і Вартовий»): виклик зграї, друга стадія боса, щит Вартового
   if (e.type === 'nest_call') return { text: '✦ ' + nm2(e.unitId) + ' кличе зграю: трутнів ' + e.spawned.length, cls: 'lose' };
+  // п30.8 (ADR-0253): «Хвиля Голосу» Аватара — шкода кожному бійцю, якого він бачить
+  if (e.type === 'voice_wave') {
+    const hits = e.hits.map((h) => (h.damage > 0 ? '−' + h.damage : 'щит') + ' ' + name(h.unitId)).join(', ');
+    return { text: '◉ ' + (unitSeen(e.unitId) ? name(e.unitId) : 'Голос із туману') + ': «Хвиля Голосу» — ' + hits, cls: 'lose' };
+  }
   if (e.type === 'boss_stage') return unitSeen(e.unitId) ? { text: '✹ ' + name(e.unitId) + ' лютує!', cls: 'lose' } : null;
   if (e.type === 'boss_shield')
     return unitSeen(e.unitId) ? { text: '◈ ' + name(e.unitId) + ': щит поглинув ' + e.absorbed + ' — тримають вузли', cls: '' } : null;
@@ -514,6 +519,14 @@ export function geoEventText(
           ', повтор через добу',
         cls: 'lose',
       };
+    // п30.8 (ADR-0253): фінал третьої мети «джерело Голосу»
+    case 'finale_lost':
+      return {
+        text: 'Джерело Голосу встояло ✗ — загроза +' + (THREAT_HEART_LOST + e.over * THREAT_PER_EXTRA_TURN) + ', повтор через добу',
+        cls: 'lose',
+      };
+    case 'campaign_victory3':
+      return { text: '★ Аватара Голосу знищено — третя перемога, кампанію завершено (рахунок ' + e.score + ')', cls: 'win' };
     // п19.2 (ADR-0159 п. 11; рішення власника «А. Обидва напрями, і невиявлені», «А. …вийшов…»)
     // п23.6 (ADR-0197; рішення власника «Так, ці тексти»): причина з подій інциденту — свої слова
     case 'region_trust':

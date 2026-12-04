@@ -125,7 +125,7 @@ export function aiStep(state: GameState, patrol?: Vec2[]): boolean {
               ? swarmStep(state, u, enemies, patrol)
               : u.kind === 'hound'
                 ? houndStep(state, u, enemies, patrol)
-                : u.kind === 'golem' || u.kind === 'warden' // п29.5 (ADR-0239): Вартовий — як голем, без відступу
+                : u.kind === 'golem' || u.kind === 'warden' || u.kind === 'avatar' // п29.5 (ADR-0239), п30.8: боси — як голем
                   ? golemStep(state, u, enemies, patrol)
                   : u.kind === 'eye'
                     ? eyeStep(state, u, enemies, patrol)

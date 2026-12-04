@@ -1889,3 +1889,29 @@ describe('п29.8: струмінь «Гейзера» в анімаціях', ()
     expect(pendingHp(anims2).get('a2')).toBe(5);
   });
 });
+
+// п30.8 (ADR-0253): «Хвиля Голосу» — спалах на кожному ураженому, числа шкоди, згасання загиблого слідом; HP «до»
+describe('п30.8: «Хвиля Голосу» в анімаціях', () => {
+  it('два уражені, один загинув — спалах і число на кожному, потім згасання; HP «до» — з шкодою хвилі', () => {
+    const boss = unit('avatar', 'alien', 10, 10);
+    const s1 = unit('s1', 'player', 10, 14);
+    s1.hp = 6;
+    const s2 = unit('s2', 'player', 12, 12);
+    s2.hp = 0;
+    s2.alive = false;
+    const events: GameEvent[] = [
+      {
+        type: 'voice_wave',
+        unitId: 'avatar',
+        hits: [
+          { unitId: 's1', damage: 2 },
+          { unitId: 's2', damage: 2 },
+        ],
+      },
+      { type: 'death', unitId: 's2', killerId: 'avatar' },
+    ];
+    const anims = animsFromEvents(events, [boss, s1, s2]);
+    expect(anims.map((x) => x.kind)).toEqual(['boom', 'dnum', 'boom', 'dnum', 'death']);
+    expect(pendingHp(anims).get('s1')).toBe(8);
+  });
+});

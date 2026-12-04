@@ -6,6 +6,8 @@
 // Склад (рішення власника «Усі чинні типи»): увесь бестіарій ENEMY_ORDER, хоч яка загроза міста — по одному базових
 // типів, решта за сідом (gateMix, як Брама); виводок «змішаний», чемпіон — як у місії. Евакуації немає (зони висадки
 // в бою немає — кнопка прихована), рішення власника «Як в ADR». Сід — FNV-1a('вилазка:' + номер + ':' + хвилина).
+// п30.8 (ADR-0253): фінал третьої мети «джерело Голосу» — та сама мапа за сідом FNV-1a('джерело:' + хвилина), Аватар
+// Голосу в центрі зони ворогів, FINALE_ESCORT супровідників з усього бестіарію на решті клітинок зони, «Хвиля Голосу».
 // ADR-0002: чисте ядро; ADR-0003: окремі генератори від сіду.
 
 import { createGame, mulberry32, type GameMap, type RNG, type Vec2 } from './combat';
@@ -22,10 +24,10 @@ import {
   type Mission,
 } from './mission';
 import { zoneCells } from './district-map';
-import { ENEMY_ORDER, makeEnemies } from './enemies';
+import { AVATAR_ID, ENEMY_ORDER, VOICE_DAMAGE, VOICE_EVERY, makeEnemies, makeEnemy } from './enemies';
 import { applyBroods } from './broods';
 import { gateMix, type CampaignBattleOptions } from './assault';
-import { SORTIE_ENEMIES, sortieOpen } from './third-goal';
+import { FINALE_ESCORT, SORTIE_ENEMIES, finaleOpen, sortieOpen } from './third-goal';
 import type { Party } from './save';
 
 export const BEYOND_SIZE = 20;
@@ -137,4 +139,40 @@ export function createSortieMission(party: Party, opts: CampaignBattleOptions): 
     flankCover: flankCoverFor(party.campaign.preset),
   });
   return { briefing: { probeId: 'вилазка', kind: 'збирач', op: 'вилазка', aliens: aliens.length, minute: party.geo.minute }, state };
+}
+
+/** п30.8 (ADR-0253): бій фіналу «джерело Голосу». Не змінює ні geo, ні стан кампанії. */
+export function createFinaleMission(party: Party, opts: CampaignBattleOptions): Mission {
+  if (!finaleOpen(party)) throw new Error('Фінал «джерело Голосу» зараз недоступний');
+  const seed = textSeed('джерело:' + party.geo.minute);
+  const map = beyondMap(seed);
+  placeSquad(opts.squad);
+  const count = FINALE_ESCORT + extraEnemies(opts.squad.length);
+  const bossCell = BEYOND_SPAWN[0];
+  const aliens = makeEnemies(
+    gateMix(ENEMY_ORDER, seed, count),
+    BEYOND_SPAWN.slice(1), // 7 + 1 за п'ятого — усі вісім клітинок зони, крім центру
+    seed,
+    map,
+    [...opts.squad.map((u) => u.pos), bossCell] // центр зони — Аватарові (і трутні його не беруть)
+  );
+  applyBroods(aliens, seed, { brood: 'mixed', threat: party.campaign.threat, champion: true });
+  // Аватар — після виводків і чемпіона (бос чемпіоном не стає, як Вартовий), без кидків RNG
+  const avatar = makeEnemy('avatar', AVATAR_ID, 0, bossCell, seed);
+  const state = createGame({
+    map,
+    units: [...opts.squad, ...aliens, avatar],
+    rng: mulberry32(seed),
+    items: opts.items,
+    roles: opts.roles,
+    doctrine: opts.doctrine,
+    enemyZone: BEYOND_SPAWN.slice(0, 3),
+    cover: true,
+    flankCover: flankCoverFor(party.campaign.preset),
+  });
+  state.voice = { id: AVATAR_ID, every: VOICE_EVERY, damage: VOICE_DAMAGE, turns: 0 };
+  return {
+    briefing: { probeId: 'джерело', kind: 'збирач', op: 'джерело', aliens: aliens.length + 1, minute: party.geo.minute },
+    state,
+  };
 }
