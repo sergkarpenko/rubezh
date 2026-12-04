@@ -1,0 +1,140 @@
+// src/core/beyond.ts
+// п30.7 (ADR-0252; ADR-0246 п. 17): бій вилазки третьої мети «по той бік» — свій генератор мапи за сідом і склад.
+// Мапа 20 × 20: два розломи від краю до краю (вертикальний і горизонтальний, шар `water` — непрохідна, але прозора для
+// огляду й вогню безодня, ADR-0194) з двома місточками кожен, кристали-стіни купками; чисті 3 × 3 навколо висадки
+// (2, 2) і зони ворогів (17, 17); досяжність усіх клітинок обох зон з (2, 2), далі — низькі перешкоди Фази 20.
+// Склад (рішення власника «Усі чинні типи»): увесь бестіарій ENEMY_ORDER, хоч яка загроза міста — по одному базових
+// типів, решта за сідом (gateMix, як Брама); виводок «змішаний», чемпіон — як у місії. Евакуації немає (зони висадки
+// в бою немає — кнопка прихована), рішення власника «Як в ADR». Сід — FNV-1a('вилазка:' + номер + ':' + хвилина).
+// ADR-0002: чисте ядро; ADR-0003: окремі генератори від сіду.
+
+import { createGame, mulberry32, type GameMap, type RNG, type Vec2 } from './combat';
+import {
+  MAP_SEED_ATTEMPTS,
+  extraEnemies,
+  flankCoverFor,
+  keepClear,
+  lowObstacles,
+  placeSquad,
+  reachable,
+  squadZone,
+  textSeed,
+  type Mission,
+} from './mission';
+import { zoneCells } from './district-map';
+import { ENEMY_ORDER, makeEnemies } from './enemies';
+import { applyBroods } from './broods';
+import { gateMix, type CampaignBattleOptions } from './assault';
+import { SORTIE_ENEMIES, sortieOpen } from './third-goal';
+import type { Party } from './save';
+
+export const BEYOND_SIZE = 20;
+export const BEYOND_SQUAD_CENTER: Vec2 = { x: 2, y: 2 };
+export const BEYOND_ENEMY_CENTER: Vec2 = { x: 17, y: 17 };
+// Зона ворогів — 3 × 3 навколо BEYOND_ENEMY_CENTER (центр першим): 7 + 1 за п'ятого бійця — вісім клітинок із дев'яти.
+export const BEYOND_SPAWN: readonly Vec2[] = [
+  { x: 17, y: 17 },
+  { x: 16, y: 17 },
+  { x: 17, y: 16 },
+  { x: 16, y: 16 },
+  { x: 18, y: 17 },
+  { x: 17, y: 18 },
+  { x: 18, y: 18 },
+  { x: 16, y: 18 },
+  { x: 18, y: 16 },
+];
+export const CRYSTALS: readonly [number, number] = [8, 11]; // купок кристалів (від–до), у купці 1–3 клітинки
+
+const int = (rng: RNG, n: number): number => Math.floor(rng() * n);
+const k = (x: number, y: number): string => x + ',' + y;
+
+// Розлом від краю до краю: крок уздовж осі, зсув упоперек ±1 (межі 4..15), ширина 1–2; два місточки по 2 клітинки —
+// по одному в кожній половині, тож обидві зони сполучені через перехрестя розломів.
+function rift(rng: RNG, vertical: boolean, out: Set<string>): void {
+  let across = 6 + int(rng, 8);
+  const b1 = 2 + int(rng, 6);
+  const b2 = 11 + int(rng, 6);
+  for (let along = 0; along < BEYOND_SIZE; along++) {
+    const bridge = (along >= b1 && along <= b1 + 1) || (along >= b2 && along <= b2 + 1);
+    const wide = rng() < 0.4; // кидок і на місточку — споживання RNG не залежить від місточків
+    if (!bridge) {
+      out.add(vertical ? k(across, along) : k(along, across));
+      if (wide) out.add(vertical ? k(across + 1, along) : k(along, across + 1));
+    }
+    across = Math.max(4, Math.min(15, across + int(rng, 3) - 1));
+  }
+}
+
+function crystals(rng: RNG, out: Set<string>): void {
+  const n = CRYSTALS[0] + int(rng, CRYSTALS[1] - CRYSTALS[0] + 1);
+  for (let i = 0; i < n; i++) {
+    const x = int(rng, BEYOND_SIZE);
+    const y = int(rng, BEYOND_SIZE);
+    out.add(k(x, y));
+    const extra = int(rng, 3);
+    for (let j = 0; j < extra; j++) {
+      const d = int(rng, 4);
+      out.add(k(x + (d === 0 ? 1 : d === 1 ? -1 : 0), y + (d === 2 ? 1 : d === 3 ? -1 : 0)));
+    }
+  }
+}
+
+/** Мапа «того боку» за сідом; до MAP_SEED_ATTEMPTS спроб, як districtMap. */
+export function beyondMap(seed: number): GameMap {
+  const clear = zoneCells([BEYOND_SQUAD_CENTER, BEYOND_ENEMY_CENTER]);
+  const targets = [...squadZone(5).slice(1), ...BEYOND_SPAWN];
+  const keep = keepClear([BEYOND_SQUAD_CENTER, BEYOND_ENEMY_CENTER], BEYOND_SPAWN);
+  const inside = (c: string): boolean => {
+    const [x, y] = c.split(',').map(Number);
+    return x >= 0 && y >= 0 && x < BEYOND_SIZE && y < BEYOND_SIZE && !clear.has(c);
+  };
+  for (let i = 0; i < MAP_SEED_ATTEMPTS; i++) {
+    const rng = mulberry32(seed + i);
+    const water = new Set<string>();
+    rift(rng, true, water);
+    rift(rng, false, water);
+    const rocks = new Set<string>();
+    crystals(rng, rocks);
+    const w = new Set([...water].filter(inside));
+    const blocked = new Set([...rocks].filter((c) => inside(c) && !w.has(c)));
+    const base: GameMap = { width: BEYOND_SIZE, height: BEYOND_SIZE, blocked, water: w };
+    if (!reachable(base, BEYOND_SQUAD_CENTER, targets)) continue;
+    for (let j = 0; j < 8; j++) {
+      const low = new Set([...lowObstacles(base, seed + i + j * 0x9e37, keep)].filter((c) => !w.has(c)));
+      const withLow: GameMap = { ...base, low };
+      if (reachable(withLow, BEYOND_SQUAD_CENTER, targets)) return withLow;
+    }
+    return base;
+  }
+  throw new Error('Не вдалося згенерувати зв’язну мапу «того боку»');
+}
+
+/** Бій наступної вилазки. Не змінює ні geo, ні стан кампанії. */
+export function createSortieMission(party: Party, opts: CampaignBattleOptions): Mission {
+  if (!sortieOpen(party)) throw new Error('Вилазка «по той бік» зараз недоступна');
+  const n = (party.campaign.third?.sorties ?? 0) + 1;
+  const seed = textSeed('вилазка:' + n + ':' + party.geo.minute);
+  const map = beyondMap(seed);
+  placeSquad(opts.squad);
+  const count = SORTIE_ENEMIES[n - 1] + extraEnemies(opts.squad.length);
+  const aliens = makeEnemies(
+    gateMix(ENEMY_ORDER, seed, count),
+    BEYOND_SPAWN,
+    seed,
+    map,
+    opts.squad.map((u) => u.pos)
+  );
+  applyBroods(aliens, seed, { brood: 'mixed', threat: party.campaign.threat, champion: true });
+  const state = createGame({
+    map,
+    units: [...opts.squad, ...aliens],
+    rng: mulberry32(seed),
+    items: opts.items,
+    roles: opts.roles,
+    doctrine: opts.doctrine,
+    enemyZone: BEYOND_SPAWN.slice(0, 3),
+    cover: true,
+    flankCover: flankCoverFor(party.campaign.preset),
+  });
+  return { briefing: { probeId: 'вилазка', kind: 'збирач', op: 'вилазка', aliens: aliens.length, minute: party.geo.minute }, state };
+}

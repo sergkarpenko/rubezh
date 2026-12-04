@@ -1213,13 +1213,15 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     else evacuateNow(sel.id);
   }
 
-  function evacRefused(why: 'cell' | 'ap' | 'escort', ap: number): void {
+  function evacRefused(why: 'cell' | 'ap' | 'escort' | 'none', ap: number): void {
     battle.binfo(
-      why === 'escort'
-        ? 'Техномант виходить лише в точці евакуації — салатовій рамці.' // п29.4 (аудит PR #613)
-        : why === 'cell'
-          ? 'Евакуація — лише з синьої клітинки висадки.'
-          : 'Не вистачає AP: евакуація коштує ' + EVAC_AP_COST + ', є ' + ap + '.'
+      why === 'none'
+        ? 'По той бік евакуації немає — бій до кінця.' // п30.7 (ADR-0252, аудит PR #628)
+        : why === 'escort'
+          ? 'Техномант виходить лише в точці евакуації — салатовій рамці.' // п29.4 (аудит PR #613)
+          : why === 'cell'
+            ? 'Евакуація — лише з синьої клітинки висадки.'
+            : 'Не вистачає AP: евакуація коштує ' + EVAC_AP_COST + ', є ' + ap + '.'
     );
   }
 

@@ -404,14 +404,14 @@ describe('Т.58: пояснення невдалого «Продовжити»,
 });
 
 describe('Т.218: «Сценарії для перевірки» — посилання в рядку версії і вікно віх', () => {
-  it('посилання відкриває вікно з сімома віхами, фокус — на першій; «Скасувати» закриває без дії', () => {
+  it('посилання відкриває вікно з вісьмома віхами (п30.7 — «Після «Серця»»), фокус — на першій; «Скасувати» закриває без дії', () => {
     const deps = makeDeps();
     createScreens(deps).showStart();
     expect(document.querySelector('.start-version #btn-start-scenarios')?.textContent).toBe('Сценарії');
     btn('btn-start-scenarios').click();
     expect(visible('scenario-dialog')).toBe(true);
     const items = [...document.querySelectorAll<HTMLButtonElement>('#scenario-dialog .scenario-item')];
-    expect(items.map((b) => b.dataset.scenario)).toEqual(['kinds', 'arsenal', 'assault', 'gate', 'gate-retry', 'edge', 'fleet']);
+    expect(items.map((b) => b.dataset.scenario)).toEqual(['kinds', 'arsenal', 'assault', 'gate', 'gate-retry', 'edge', 'fleet', 'heart']);
     expect(items[3].querySelector('.scenario-title')?.textContent).toBe('Перед Брамою');
     expect(document.activeElement).toBe(items[0]);
     btn('btn-scenario-cancel').click();

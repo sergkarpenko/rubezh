@@ -5,11 +5,12 @@ import { geoDay } from './geo';
 import { serializeParty } from './save';
 import { createAssault } from './assault';
 import { readySoldiers } from './squad';
+import { canEnterThirdGoal, enterThirdGoal, sortieOpen } from './third-goal';
 import { SCENARIOS, buildScenarioSave, landedKinds, scenarioParty, scenarioSave, type ScenarioId } from './scenarios';
 
 describe('Т.218: сценарії для перевірки (SCENARIOS)', () => {
-  it('сім віх з унікальними id, назвою й описом', () => {
-    expect(SCENARIOS.map((s) => s.id)).toEqual(['kinds', 'arsenal', 'assault', 'gate', 'gate-retry', 'edge', 'fleet']);
+  it('вісім віх з унікальними id, назвою й описом (п30.7 — «Після «Серця»»)', () => {
+    expect(SCENARIOS.map((s) => s.id)).toEqual(['kinds', 'arsenal', 'assault', 'gate', 'gate-retry', 'edge', 'fleet', 'heart']);
     for (const s of SCENARIOS) {
       expect(s.title.length).toBeGreaterThan(0);
       expect(s.desc.length).toBeGreaterThan(0);
@@ -17,12 +18,23 @@ describe('Т.218: сценарії для перевірки (SCENARIOS)', () =>
   });
 
   // доба в описі — з факту збірки (скан Т.218), щоб опис не розійшовся з правилами
-  it.each(SCENARIOS.map((s) => [s.id, s] as const))('%s: віха справджується в завантаженій партії, доба — як в описі', (_id, s) => {
-    const p = scenarioParty(s.id);
-    expect(s.until(p)).toBe(true);
-    expect(p.campaign.status).toBe('триває');
-    expect(s.desc).toContain(`(${geoDay(p.geo)}-`);
-  });
+  it.each(SCENARIOS.map((s) => [s.id, s] as const))(
+    '%s: віха справджується в завантаженій партії, доба — як в описі',
+    (_id, s) => {
+      const p = scenarioParty(s.id);
+      expect(s.until(p)).toBe(true);
+      expect(p.campaign.status).toBe(s.id === 'heart' ? 'перемога' : 'триває'); // п30.7: віха — сама перемога над «Серцем»
+      expect(s.desc).toContain(`(${geoDay(p.geo)}-`);
+    },
+    30_000
+  ); // п30.7: «Після «Серця»» — ≈ 1,2 с збірки локально, під покриттям ×3–4
+
+  it('п30.7: «Після «Серця»» — «Грати далі» веде в третю мету, перша вилазка відкрита', () => {
+    const p = scenarioParty('heart');
+    expect(canEnterThirdGoal(p.campaign)).toBe(true);
+    enterThirdGoal(p);
+    expect(sortieOpen(p)).toBe(true);
+  }, 30_000);
 
   it('детерміновано: два виклики — той самий сейв; сейв — повна партія (серіалізація назад — той самий рядок)', () => {
     const a = scenarioSave('gate');

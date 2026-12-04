@@ -38,6 +38,8 @@ export const THREAT_MISSION_WON = -1; // виграна місія стриму�
 export const THREAT_BATTLE_LOST = 10; // п18.4: програний штурм бази чи фінал (ADR-0153 п. 13)
 // п30.6 (ADR-0251; рішення власника «Супровід 7, поразка +20»): програне «Серце Розриву» — +20 (печать — як і раніше +10).
 export const THREAT_HEART_LOST = 20;
+// п30.7 (ADR-0252; рішення власника «Як в ADR»): вилазка «по той бік» — за кожен хід загону понад ліміт вилазки
+export const THREAT_PER_EXTRA_TURN = 1;
 // п18.4 (ADR-0153 п. 16): штурм бази — коли загроза вперше досягає порога (по одному на поріг).
 export const ASSAULT_THRESHOLDS: readonly number[] = [60, 75, 90];
 
@@ -130,6 +132,8 @@ export interface CampaignState {
   allies?: AllyId[];
   // п30.3 (ADR-0248): доктрина загону (одна на партію; щабель — doctrineTier); без поля — не обрано.
   doctrine?: DoctrineId;
+  // п30.7 (ADR-0252): третя мета «По той бік» — з «Грати далі» після «Серця»; без поля — першої чи другої мети.
+  third?: ThirdGoalState;
 }
 
 // п30.2 (ADR-0247; ADR-0246 п. 11, рішення власника «Три, як в ADR»): союзник розвилки діє до кінця партії.
@@ -170,6 +174,12 @@ export interface SecondGoalState {
   score: CampaignScore | null; // другий рядок рахунку — у мить перемоги над «Серцем»
 }
 
+// п30.7 (ADR-0252): стан третьої мети — виграні вилазки «по той бік» (по черзі) і повтор після поразки.
+export interface ThirdGoalState {
+  sorties: number; // виграних вилазок (0..SORTIES)
+  sortieReadyAt?: number; // хвилина повтору вилазки після поразки
+}
+
 export function createCampaign(preset: DifficultyPreset = DEFAULT_PRESET): CampaignState {
   return {
     status: 'триває',
@@ -201,6 +211,9 @@ export function threatDelta(log: GeoEvent[], i: number): number {
   // п27.4 (ADR-0223, рішення власника «Як до Брами»): програна печать чи «Серце» — як програна Брама
   if (e.type === 'seal_lost') return THREAT_BATTLE_LOST;
   if (e.type === 'heart_lost') return THREAT_HEART_LOST; // п30.6 (ADR-0251)
+  // п30.7 (ADR-0252): вилазка — +1 за кожен хід понад ліміт; програна — ще +10, як печать
+  if (e.type === 'sortie_won') return e.over * THREAT_PER_EXTRA_TURN;
+  if (e.type === 'sortie_lost') return THREAT_BATTLE_LOST + e.over * THREAT_PER_EXTRA_TURN;
   if (e.type === 'story_choice') return e.threat ?? 0; // п27.2 (ADR-0221): вибір на сюжетній картці
   return 0;
 }

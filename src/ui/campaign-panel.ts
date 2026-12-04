@@ -3,10 +3,11 @@
 // добою і розкладом рахунку (рішення власника «А. Два вікна + зупинка»). Чисті функції тексту — для
 // юніт-тестів; render* лише пишуть DOM. Числа — з констант ядра (урок П9.1), ядро не змінюється (ADR-0002).
 
-import { ASSAULT_THRESHOLDS, THREAT_MAX, campaignScore, type CampaignScore } from '../core/campaign';
+import { ASSAULT_THRESHOLDS, THREAT_MAX, THREAT_PER_EXTRA_TURN, campaignScore, type CampaignScore } from '../core/campaign';
 import { SCORE_PER_MISSION_WON, SCORE_PER_MONEY, SCORE_PER_PROBE_SHOT_DOWN, SCORE_PER_VETERAN_ALIVE } from '../core/campaign';
 import { gateKeyDone, gateOpen } from '../core/assault';
 import { heartOpen, sealOpen, sealsDone } from '../core/second-goal';
+import { SORTIES, SORTIE_TURN_LIMIT, sortieOpen } from '../core/third-goal';
 import { REGION_IDS, REGION_NAMES } from '../core/regions';
 import { BASE_KINDS, ENEMY_KINDS } from '../core/enemies';
 import { TICK_MINUTES, geoDay } from '../core/geo';
@@ -57,6 +58,7 @@ export function nextKeyProject(party: Party): ProjectDef | null {
 export function goalNextText(party: Party): string {
   const c = party.campaign;
   if (c.status === 'перемога') return c.second ? 'Серце Розриву знищено — місто вільне.' : 'Браму Розриву зачинено — кампанію виграно.';
+  if (c.third) return thirdNextText(party); // п30.7 (ADR-0252)
   if (c.second) return secondNextText(party); // п27.4 (ADR-0223)
   const next = nextKeyProject(party);
   if (next === null) {
@@ -90,6 +92,28 @@ export function secondNextText(party: Party): string {
   const head = 'Друга мета: закрийте Розрив у районах — печатей ' + s.sealed.length + ' з ' + REGION_IDS.length + '.';
   if (open.length > 0) return head + ' Печать чекає в «Операціях»: ' + open.map((id) => REGION_NAMES[id]).join(', ') + '.';
   return head + ' Нова спроба печаті — через добу після поразки.';
+}
+
+// п30.7 (ADR-0252): «що далі» третьої мети — наступна вилазка «по той бік» чи повтор після поразки.
+export function thirdNextText(party: Party): string {
+  const t = party.campaign.third;
+  if (!t) return '';
+  const head = 'Третя мета: вилазки по той бік — ' + t.sorties + ' з ' + SORTIES + '.';
+  if (party.campaign.status !== 'триває') return head; // аудит PR #628: поразка — без «нової спроби»
+  if (t.sorties >= SORTIES) return 'Усі вилазки по той бік виграно.'; // фінал «джерело Голосу» — п30.8
+  if (sortieOpen(party))
+    return (
+      head +
+      ' Вилазка ' +
+      (t.sorties + 1) +
+      ' чекає в «Операціях»: евакуації немає, понад ' +
+      SORTIE_TURN_LIMIT +
+      ' ходів — загроза +' +
+      THREAT_PER_EXTRA_TURN +
+      ' за хід.'
+    );
+  const left = Math.max(1, Math.ceil(((t.sortieReadyAt ?? 0) - party.geo.minute) / TICK_MINUTES));
+  return head + ' Нова спроба — через ' + ticksText(left) + '.';
 }
 
 // Рядок «Бракує трофеїв: …» для наступного ключового протоколу (не в роботі); null — не бракує.
@@ -126,6 +150,17 @@ export function goalChain(party: Party): { text: string; cls: 'done' | 'now' | '
   out.push(
     heartWon ? { text: '✓ Серце', cls: 'done' } : sealsDone(c) ? { text: '◉ Серце', cls: 'now' } : { text: '○ Серце', cls: 'later' }
   );
+  // п30.7 (ADR-0252): третя мета — вилазки «по той бік» по черзі
+  const t = c.third;
+  if (!t) return out;
+  for (let i = 0; i < SORTIES; i++)
+    out.push(
+      i < t.sorties
+        ? { text: '✓ Вилазка ' + (i + 1), cls: 'done' }
+        : i === t.sorties
+          ? { text: '◉ Вилазка ' + (i + 1), cls: 'now' }
+          : { text: '○ Вилазка ' + (i + 1), cls: 'later' }
+    );
   return out;
 }
 
@@ -142,6 +177,7 @@ export function assaultsText(party: Party): string {
 // перемога над «Серцем» — second.score, поразка й банкрутство — поточний.
 export function endScore(party: Party): CampaignScore {
   const c = party.campaign;
+  if (c.third) return campaignScore(party.geo, party.roster, party.econ); // п30.7: рахунку третьої мети ще немає (п30.8)
   if (c.second) return c.second.score ?? campaignScore(party.geo, party.roster, party.econ);
   return c.score ?? campaignScore(party.geo, party.roster, party.econ);
 }
@@ -191,6 +227,8 @@ export function defeatText(party: Party): string {
   if (c.status === 'поразка') {
     const head = 'Загроза Розриву досягла ' + THREAT_MAX + ' на ' + (c.defeatDay ?? geoDay(party.geo)) + '-й добі.';
     // п27.4 (ADR-0223): поразка в другій меті — перша перемога лишається в рахунку
+    // п30.7 (аудит PR #628): поразка в третій меті — вилазки
+    if (c.third) return head + ' Третя мета: вилазок ' + c.third.sorties + ' з ' + SORTIES + '.';
     return c.second ? head + ' Друга мета: печатей ' + c.second.sealed.length + ' з ' + REGION_IDS.length + '.' : head;
   }
   return 'Банкрутство — немає боєготових і кредитів на вербування.'; // превʼю власника дослівно
@@ -198,7 +236,13 @@ export function defeatText(party: Party): string {
 
 export function victoryText(party: Party): string {
   const s = party.campaign.second;
-  if (s?.victoryDay != null) return 'Серце Розриву знищено на ' + s.victoryDay + '-й добі — місто вільне.';
+  // п30.7 (ADR-0252): після «Серця» «Грати далі» — третя мета «По той бік»
+  if (s?.victoryDay != null)
+    return (
+      'Серце Розриву знищено на ' +
+      s.victoryDay +
+      '-й добі — місто вільне. «Грати далі» — третя мета: вилазки по той бік Розриву, до джерела Голосу.'
+    );
   // п27.4 (ADR-0223): після Брами «Грати далі» — друга мета
   return (
     'Брама Розриву зачинена на ' +

@@ -39,6 +39,7 @@ function deps(over: Partial<{ inBattle: boolean; gameOver: boolean }> = {}) {
     launchGate: vi.fn(),
     launchSeal: vi.fn(),
     launchHeart: vi.fn(),
+    launchSortie: vi.fn(),
     launchIncident: vi.fn(),
   } satisfies OperationsDeps;
 }
@@ -225,5 +226,25 @@ describe('п28.2: порядок рядків — фінали, інцидент
     renderOperations(party, deps());
     const ids = [...document.querySelectorAll('#op-probe-' + u.id + ' button')].map((b) => b.id || b.textContent);
     expect(ids).toEqual(['✦ Перехопити', 'btn-chase-1-' + u.id, 'btn-chase-3-' + u.id]);
+  });
+});
+
+// п30.7 (ADR-0252): рядок вилазки третьої мети «по той бік»
+describe('п30.7: вилазка «по той бік»', () => {
+  it('рядок і кнопка «▶ Вилазка N з 3»; повтор після поразки — рядка немає; немає боєготових — кнопка вимкнена', () => {
+    const party = createParty(42);
+    party.campaign.third = { sorties: 1 };
+    const d = deps();
+    renderOperations(party, d);
+    expect(rows()[0]).toBe('◎По той бік · вилазка 2 · третя мета · 6 ворогів · без евакуації · ліміт 12 ходів▶ Вилазка 2 з 3');
+    (document.getElementById('btn-sortie') as HTMLButtonElement).click();
+    expect(d.launchSortie).toHaveBeenCalledTimes(1);
+    party.campaign.third = { sorties: 1, sortieReadyAt: party.geo.minute + 1 };
+    renderOperations(party, deps());
+    expect(document.getElementById('btn-sortie')).toBeNull();
+    party.campaign.third = { sorties: 0 };
+    party.roster.soldiers = [];
+    renderOperations(party, deps());
+    expect((document.getElementById('btn-sortie') as HTMLButtonElement).disabled).toBe(true);
   });
 });

@@ -11,6 +11,7 @@
 import { hireCutPct } from '../core/base';
 import { HEART_ENEMIES, gateOpen } from '../core/assault';
 import { heartOpen, sealOpen } from '../core/second-goal';
+import { SORTIES, SORTIE_ENEMIES, SORTIE_TURN_LIMIT, sortieOpen } from '../core/third-goal';
 import { TICK_MINUTES, chebyshevWrap, detectedProbes, missionTargets, type Probe } from '../core/geo';
 import { FIGHTER_MAX_HP, hangarPos, startIntercept, type Fighter } from '../core/intercept';
 import { REGION_IDS, REGION_NAMES, type RegionId } from '../core/regions';
@@ -19,7 +20,7 @@ import { squadSize } from '../core/research';
 import { missionRisksBankruptcy, readySoldiers } from '../core/squad';
 import { REWARD_TROPHY_MULT, type Incident, type IncidentReward, type IncidentType } from '../core/incidents';
 import { TRUST_INCIDENT_REWARD, TRUST_INCIDENT_WON } from '../core/regions';
-import { DEFENSE_TURNS } from '../core/mission';
+import { DEFENSE_TURNS, extraEnemies } from '../core/mission';
 import type { Party } from '../core/save';
 import { el, setWhy } from './dom';
 import { INCIDENT_TITLE, incidentBlockReason, incidentBtnId, incidentHoursLeft } from './incidents-panel';
@@ -34,6 +35,7 @@ export interface OperationsDeps {
   launchGate(): void;
   launchSeal(region: RegionId): void;
   launchHeart(): void;
+  launchSortie(): void; // п30.7 (ADR-0252)
   launchIncident(incidentId: string, reward?: IncidentReward): void; // п30.4: нагорода — кнопкою
 }
 
@@ -187,6 +189,18 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
       ? row('op-final', '◎', 'Серце Розриву', 'фінал другої мети · ' + HEART_ENEMIES + ' ворогів')
       : row('op-final', '◎', 'Печать Розриву · ' + REGION_NAMES[t], 'друга мета · знищіть якір');
     append(div, btn);
+  }
+
+  // п30.7 (ADR-0252; мінімальний UI): наступна вилазка третьої мети «по той бік»
+  if (sortieOpen(party)) {
+    const n = (party.campaign.third?.sorties ?? 0) + 1;
+    const btn = startButton('btn-sortie', '▶ Вилазка ' + n + ' з ' + SORTIES, ready === 0 ? NO_READY : null, busy, () =>
+      deps.launchSortie()
+    );
+    // аудит PR #628: з надбавкою за п'ятого бійця (зграя трутнів — на одне місце складу)
+    const enemies = SORTIE_ENEMIES[n - 1] + extraEnemies(Math.min(ready, squadSize(party.research)));
+    const meta = 'третя мета · ' + enemies + ' ворогів · без евакуації · ліміт ' + SORTIE_TURN_LIMIT + ' ходів';
+    append(row('op-final', '◎', 'По той бік · вилазка ' + n, meta), btn);
   }
 
   // інциденти районів (п23.6): ті самі умови запуску, що й у місії зонда
