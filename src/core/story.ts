@@ -147,7 +147,8 @@ function logTriggers(party: StoryParty, from: number): Set<string> {
     else if (e.type === 'rift_sealed') hit.add('seal-' + e.region);
     else if (e.type === 'heart_open') hit.add('heart-open');
     else if (e.type === 'campaign_victory2') hit.add('victory-2');
-    else if (e.type === 'region_trust') {
+    else if (e.type === 'region_trust' && party.campaign.regions[e.region].ally !== true) {
+      // п30.2 (аудит PR #623): у району-союзника бонус не зникає — картки втрати й повернення бонусу не для нього
       const before = e.trust - e.delta;
       if (e.trust < TRUST_BONUS_MIN && before >= TRUST_BONUS_MIN) hit.add('bonus-lost-' + e.region);
       if (e.trust >= TRUST_BONUS_MIN && before < TRUST_BONUS_MIN) hit.add('bonus-back-' + e.region);
@@ -226,6 +227,8 @@ export function storyTick(party: StoryParty, story: StoryState, silent = false):
   story.cursor = party.geo.log.length;
   for (const card of STORY_CARDS) {
     if (story.seen.includes(card.id)) continue;
+    // п30.2 (аудит PR #623): міграція сейва v7 розвилку не «з'їдає» — вона приходить у черзі на наступному тіку
+    if (silent && isAllyFork(card)) continue;
     const pair = card.districtAlly ? allyDistrictPair(party) : null;
     const hit = card.districtAlly ? pair !== null : fromLog.has(card.id) || stateTrigger(party, card.id, silent);
     if (hit === false) continue;
@@ -251,6 +254,11 @@ export function migratedStory(party: StoryParty): StoryState {
   const story: StoryState = { seen: [], queue: [], cursor: 0 };
   storyTick(party, story, true);
   return story;
+}
+
+/** п30.2: розвилка із союзником (картка, чий вибір дає союзника). */
+export function isAllyFork(card: StoryCard): boolean {
+  return card.districtAlly === true || (card.choice?.some((fx) => fx.ally !== undefined) ?? false);
 }
 
 /** Поточна картка — голова черги, або null. */
@@ -316,6 +324,10 @@ export function chooseStory(party: Pick<Party, 'econ' | 'geo' | 'campaign'>, sto
     minute: party.geo.minute,
   });
   story.queue.shift();
+  // п30.2 (аудит PR #623): район став союзником — картка втрати його бонусу (того самого тіку) уже хибна
+  if (fx.ally !== undefined && (REGION_IDS as readonly string[]).includes(fx.ally)) {
+    story.queue = story.queue.filter((x) => x.card !== 'bonus-lost-' + fx.ally);
+  }
   return fx;
 }
 

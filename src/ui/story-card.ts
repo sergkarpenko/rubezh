@@ -14,7 +14,6 @@ import { SOLDIER_NAMES } from '../core/squad';
 import { canChoose, currentStory, storyCard, storyChoices, type StoryEffect } from '../core/story';
 import { portraitHtml } from './portrait';
 import { ALLY_DISTRICT_GEN, ALLY_DISTRICT_LABELS, STORY_SPEAKERS, STORY_TEXTS, type StorySpeakerKey } from './story-texts';
-import { REGION_NAMES } from '../core/regions';
 import speakersUrl from '../../assets/speakers.png';
 
 export const SPEAKER_CELL = 160;
@@ -76,7 +75,7 @@ export function storyView(party: Pick<Party, 'roster' | 'econ' | 'story'>): Stor
     // п30.2: розвилка голів районів — мовець голова першого району пари
     const key: StorySpeakerKey = card.speaker === 'district' ? (entry.regions?.[0] ?? card.region!) : card.speaker;
     if (entry.regions) {
-      text = text.replace('{a}', ALLY_DISTRICT_GEN[entry.regions[0]]).replace('{b}', REGION_NAMES[entry.regions[1]]);
+      text = text.replace('{a}', ALLY_DISTRICT_GEN[entry.regions[0]]).replace('{b}', ALLY_DISTRICT_GEN[entry.regions[1]]);
     }
     const s = STORY_SPEAKERS[key];
     view = { card: card.id, name: s.name, role: s.role, portrait: { kind: 'speaker', col: s.col } };

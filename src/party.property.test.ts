@@ -880,9 +880,11 @@ function broken(p: Party): string[] {
   // п30.2 (ADR-0247, рішення власника «Виправити»): хвіст першої мети — від курсора на мить перемоги до 'campaign_victory' —
   // дораховується на вході в другу мету з межею THREAT_MAX − 1; заморожено лише після перемоги. Голос Розриву — доба +1
   // після вибору союзника (подія 'story_choice' з ally 'rift').
-  const tailFrom = campaign.second ? (frozenAt.get(geo.log) ?? -1) : -1;
+  const tailFrom = campaign.second ? (frozenAt.get(geo.log) ?? -1) : -1; // без курсора — хвоста немає (межа не діє)
   const frozenFrom = campaign.second ? geo.log.findIndex((e) => e.type === 'campaign_victory') : -1;
   const frozenTo = campaign.second ? geo.log.findIndex((e) => e.type === 'second_goal') : -1;
+  // припущення (аудит PR #623): подія 'day' з'являється лише в tick() разом із campaignTick того ж тіку, тож на мить
+  // вибору союзника всі доби журналу вже враховано — «після події вибору» рівносильне «союзник є в мить обробки» ядра
   const riftAt = geo.log.findIndex((e) => e.type === 'story_choice' && e.ally === 'rift');
   const delta = (i: number): number =>
     riftAt >= 0 && i > riftAt && geo.log[i].type === 'day' && replay >= ALLY_PACT_FLOOR ? ALLY_THREAT_PER_DAY : threatDelta(geo.log, i);

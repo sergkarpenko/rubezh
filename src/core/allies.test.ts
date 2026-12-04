@@ -21,9 +21,19 @@ import { completeGate } from './assault';
 import { dailyAllowance, economyTick } from './economy';
 import { SCIENTIST_SALARY, awardTrophies, scientistSalary } from './research';
 import { TRUST_BONUS_MIN, TRUST_INCIDENT_LOST, bonusActive } from './regions';
-import { createParty, deserializeParty, serializeParty, type Party } from './save';
+import { SAVE_VERSION_V7, createParty, deserializeParty, serializeParty, type Party } from './save';
 import { enterSecondGoal, settleFirstGoal } from './second-goal';
-import { ALLY_PACT_THREAT, addAlly, allyDistrictPair, botStoryStep, chooseStory, currentStory, storyChoices, storyTick } from './story';
+import {
+  ALLY_PACT_THREAT,
+  addAlly,
+  allyDistrictPair,
+  migratedStory,
+  botStoryStep,
+  chooseStory,
+  currentStory,
+  storyChoices,
+  storyTick,
+} from './story';
 import type { GameState } from './combat';
 
 const tick = (p: Party): void => campaignTick({ geo: p.geo, roster: p.roster, econ: p.econ }, p.campaign);
@@ -193,6 +203,32 @@ describe('п30.2: розвилки із союзниками (EARS 2, 6)', () =>
     expect(bonusActive(p.campaign.regions, 'east')).toBe(false); // вийшов — бонусу немає
   });
 
+  it('аудит PR #623: район-союзник — картку втрати бонусу того самого тіку знято, повернення бонусу не приходить', () => {
+    const p = createParty(5);
+    p.story.queue = [];
+    storyTick(p, p.story);
+    p.geo.log.push({ type: 'region_trust', region: 'west', delta: -30, trust: 70, reason: 'probe_left', minute: 0 });
+    p.campaign.regions.west.trust = 70;
+    storyTick(p, p.story);
+    expect(p.story.queue.map((e) => e.card)).toEqual(['ally-district', 'bonus-lost-west']);
+    chooseStory(p, p.story, 0);
+    expect(p.campaign.regions.west.ally).toBe(true);
+    expect(p.story.queue).toEqual([]);
+    p.geo.log.push({ type: 'region_trust', region: 'west', delta: 10, trust: 80, reason: 'mission_won', minute: 0 });
+    p.campaign.regions.west.trust = 80;
+    storyTick(p, p.story);
+    expect(p.story.queue).toEqual([]);
+  });
+
+  it('аудит PR #623: міграція сейва v7 розвилку не позначає — вона приходить у черзі', () => {
+    const p = createParty(5);
+    p.research.completed.push('rift-anatomy');
+    const s = migratedStory(p);
+    expect(s.seen).not.toContain('ally-science');
+    storyTick(p, s);
+    expect(s.queue.map((e) => e.card)).toEqual(['ally-science']);
+  });
+
   it('пари немає, коли інші райони вийшли', () => {
     const p = createParty(5);
     for (const id of ['west', 'north', 'south'] as const) p.campaign.regions[id] = { trust: 0, out: true };
@@ -202,7 +238,8 @@ describe('п30.2: розвилки із союзниками (EARS 2, 6)', () =>
 });
 
 type SaveDoc = {
-  state: { campaign: { allies?: unknown; regions: Record<string, Record<string, unknown>> }; story: { seen: string[]; queue: unknown[] } };
+  version?: number;
+  state: { campaign: { allies?: unknown; regions: Record<string, Record<string, unknown>> }; story?: { seen: string[]; queue: unknown[] } };
 };
 
 describe('п30.2: сейв v8 з союзниками (EARS 10)', () => {
@@ -234,17 +271,18 @@ describe('п30.2: сейв v8 з союзниками (EARS 10)', () => {
     ['повтор', (d) => (d.state.campaign.allies = ['rift', 'rift'])],
     ['два райони-союзники', (d) => ((d.state.campaign.regions.west.ally = true), (d.state.campaign.regions.east.ally = true))],
     ['ally не true', (d) => (d.state.campaign.regions.west.ally = 1)],
-    ['пара районів не на своїй картці', (d) => d.state.story.queue.push({ card: 'start', regions: ['west', 'east'] })],
+    ['район-союзник у сейві v7', (d) => ((d.state.campaign.regions.west.ally = true), (d.version = SAVE_VERSION_V7), delete d.state.story)],
+    ['пара районів не на своїй картці', (d) => d.state.story!.queue.push({ card: 'start', regions: ['west', 'east'] })],
     [
       'пара з однаковими районами',
       (d) => (
-        d.state.story.seen.push('ally-district'),
-        d.state.story.queue.push({ card: 'ally-district', choice: true, regions: ['west', 'west'] })
+        d.state.story!.seen.push('ally-district'),
+        d.state.story!.queue.push({ card: 'ally-district', choice: true, regions: ['west', 'west'] })
       ),
     ],
     [
       'розвилка районів без пари',
-      (d) => (d.state.story.seen.push('ally-district'), d.state.story.queue.push({ card: 'ally-district', choice: true })),
+      (d) => (d.state.story!.seen.push('ally-district'), d.state.story!.queue.push({ card: 'ally-district', choice: true })),
     ],
   ])('відмова: %s', (_name, broke) => {
     const d = JSON.parse(serializeParty(createParty(7), 'T'));

@@ -864,6 +864,14 @@ function parseSave(json: string): SaveData {
   if (ccsv?.allies !== undefined && (data.version !== SAVE_VERSION || !validAllies(ccsv.allies))) {
     fail('Пошкоджені дані збереження: союзники');
   }
+  // п30.2 (аудит PR #623): голова району-союзник — лише у v8, як allies
+  if (
+    data.version !== SAVE_VERSION &&
+    ccsv?.regions !== undefined &&
+    REGION_IDS.some((id) => (ccsv.regions as Record<string, { ally?: unknown }>)[id]?.ally !== undefined)
+  ) {
+    fail('Пошкоджені дані збереження: союзники');
+  }
   // П9.2: поле hints опційне (старі сейви) — але якщо є, має бути об'єктом.
   if (data.state.hints !== undefined && (typeof data.state.hints !== 'object' || data.state.hints === null)) {
     fail('Пошкоджені дані збереження: підказки');

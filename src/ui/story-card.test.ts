@@ -6,7 +6,8 @@ import { createParty, type Party } from '../core/save';
 import { STORY_CARDS, STORY_MONEY, STORY_THREAT, STORY_TRUST, storyCard, type StoryEffect } from '../core/story';
 import { STORY_STORE_KEY, createStoryCard, soldierLabel, speakerHtml, storyCardHtml, storyView } from './story-card';
 import { ALLY_DISTRICT_LABELS, STORY_SPEAKERS, STORY_TEXTS, STORY_TEXT_MAX } from './story-texts';
-import type { RegionId } from '../core/regions';
+import { REGION_IDS, type RegionId } from '../core/regions';
+import { ALLY_ALLOWANCE_PCT, ALLY_PACT_FLOOR, ALLY_SALARY_PCT, ALLY_THREAT_PER_DAY, ALLY_TROPHY_MULT } from '../core/campaign';
 
 const sign = (n: number): string => (n > 0 ? '+' : '−') + Math.abs(n);
 
@@ -138,8 +139,20 @@ describe('п27.3: вигляд голови черги', () => {
     const v = storyView(withHead(createParty(7), 'ally-district', { choice: true, regions: ['east', 'west'] }))!;
     expect(v.name).toBe(STORY_SPEAKERS.east.name);
     expect(v.text).toContain('Довіра до Промзони похитнулась');
-    expect(v.text).toContain('Порт пропонує');
+    expect(v.text).toContain('Голова Порту пропонує');
     expect(v.buttons.map((b) => b.label)).toEqual([ALLY_DISTRICT_LABELS.east, ALLY_DISTRICT_LABELS.west]);
+  });
+  it('п30.2 (аудит PR #623): текст розвилки районів після підстановки — до STORY_TEXT_MAX на всіх парах; підписи — числа ALLY_*', () => {
+    for (const a of REGION_IDS)
+      for (const b of REGION_IDS) {
+        if (a === b) continue;
+        const v = storyView(withHead(createParty(7), 'ally-district', { choice: true, regions: [a, b] }))!;
+        expect(v.text.length, a + '/' + b).toBeLessThanOrEqual(STORY_TEXT_MAX);
+        expect(v.text).not.toMatch(/[{}]/);
+      }
+    expect([ALLY_ALLOWANCE_PCT, ALLY_SALARY_PCT, ALLY_PACT_FLOOR, ALLY_THREAT_PER_DAY, ALLY_TROPHY_MULT]).toEqual([125, 50, 30, 1, 2]);
+    expect(STORY_TEXTS['ally-science'].labels).toEqual(['Ярема: дотація +25 %', 'Зоряна: утримання техномантів −50 %']);
+    expect(STORY_TEXTS['ally-pact'].labels).toEqual(['Угода з Голосом: від загрози 30 доба +1 замість +2', 'Клятва загону: трофеї ×2']);
   });
 });
 

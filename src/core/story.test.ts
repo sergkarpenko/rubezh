@@ -332,11 +332,12 @@ describe('п27.2: міграція і сейв (EARS 3)', () => {
     p.campaign.threat = 25;
     const s = migratedStory(p);
     expect(s.queue).toEqual([]);
-    expect(s.seen).toEqual(['start', 'first-probe', 'rift-anatomy', 'ally-science', 'threat-20']);
+    expect(s.seen).toEqual(['start', 'first-probe', 'rift-anatomy', 'threat-20']); // п30.2: розвилка — не «з'їдена» міграцією
     expect(s.cursor).toBe(p.geo.log.length);
     p.campaign.threat = 41;
     storyTick(p, s);
     expect(s.queue).toEqual([
+      { card: 'ally-science', choice: true },
       { card: 'threat-40', choice: true },
       { card: 'ally-pact', choice: true },
     ]);
@@ -358,7 +359,7 @@ describe('п27.2: міграція і сейв (EARS 3)', () => {
     const d = JSON.parse(serializeParty(p, 'T'));
     delete d.state.story;
     const q = deserializeParty(JSON.stringify({ ...d, version: SAVE_VERSION_V7 }));
-    expect(q.story).toEqual({ seen: ['start', 'first-probe', 'threat-20', 'ally-pact'], queue: [], cursor: p.geo.log.length });
+    expect(q.story).toEqual({ seen: ['start', 'first-probe', 'threat-20'], queue: [], cursor: p.geo.log.length }); // п30.2: «ally-pact» — наступним тіком
     expect(JSON.parse(serializeParty(q, 'T')).version).toBe(SAVE_VERSION);
     const junk = JSON.stringify({ ...d, version: SAVE_VERSION_V7, state: { ...d.state, story: 'сміття' } });
     expect(deserializeParty(junk).story).toEqual(q.story);

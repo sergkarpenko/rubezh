@@ -31,7 +31,7 @@ import {
 } from '../src/core/combat';
 import { DemoSteps, aliensTurn } from '../src/core/ai-bot';
 import { awaitingBranch, awaitingRole, newCareer, RANK_NAMES, rankOf, type CareerBranch, type SoldierRole } from '../src/core/career';
-import { campaignTick, type DifficultyPreset } from '../src/core/campaign';
+import { campaignTick, trophyMult, type DifficultyPreset } from '../src/core/campaign';
 import { advanceTime, detectedProbes, geoClock, missionTargets, type Probe } from '../src/core/geo';
 import { hangarSensors } from '../src/core/intercept';
 import { findPath, pathApCost, sideVisibleCells } from '../src/core/map';
@@ -423,7 +423,7 @@ export class CoreMirror {
     if (mission.briefing.incident !== undefined)
       completeIncident(this.party.campaign.incidents, this.party.geo.log, mission.briefing.probeId, outcome, this.party.geo.minute);
     else completeMission(this.party.geo, mission.briefing.probeId, outcome);
-    awardTrophies(this.party.research, mission.state, outcome); // п18.2: дзеркало finish у battle.ts
+    awardTrophies(this.party.research, mission.state, outcome, trophyMult(this.party.campaign)); // п18.2, п30.2: дзеркало finish у battle.ts
     this.mission = null;
     if (outcome === 'перемога') {
       const wounded = aftermath.wounded.length > 0 ? ' · поранених: ' + aftermath.wounded.length : '';
