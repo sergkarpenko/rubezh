@@ -7,9 +7,9 @@ import { describe, expect, it } from 'vitest';
 import readmeRaw from '../README.md?raw';
 import { NODE_HP, NODE_WANT, HEART_ENEMIES } from './core/assault';
 import { CAST_RANGE, MEND_AMOUNT, WARD_AMOUNT } from './core/combat';
-import { ENEMY_KINDS, ENEMY_ORDER, SOLO_KINDS, SWARM_LIMIT, SWARM_SIZE } from './core/enemies';
+import { ENEMY_KINDS, ENEMY_ORDER, GOLEM_LIMIT, SOLO_KINDS, SWARM_LIMIT, SWARM_SIZE } from './core/enemies';
 import type { EnemyKind } from './core/enemies';
-import { INCIDENT_CHANCE, INCIDENT_TYPES, INCIDENT_WINDOW_MINUTES, NEST_GAP_DAYS, NEST_THREAT } from './core/incidents';
+import { INCIDENT_CHANCE, INCIDENT_TYPES, INCIDENT_WINDOW_MINUTES, NEST_GAP_DAYS, NEST_THREAT, PAIR_CHANCE } from './core/incidents';
 import {
   CIVILIAN_HP,
   DEFENSE_TURNS,
@@ -51,6 +51,16 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
       expect(readme, k).toContain(' ' + ENEMY_KINDS[k].fromThreat + ' — ' + label[k as keyof typeof label]);
     }
     expect(readme).toContain('Вороги — ' + word(ENEMY_ORDER.length) + ' типів');
+    // Аудит PR #635 (С1): голем стоїть у тому самому переліку — броня і ліміт на місію теж з ядра
+    const g = ENEMY_KINDS.golem.armor;
+    expect(GOLEM_LIMIT).toBe(1); // «не більше одного» — словом
+    expect(readme).toContain(
+      'голем (гармата на руці; броня ' +
+        g +
+        ' — кожне влучання пострілу на ' +
+        g +
+        " слабше, граната б'є повністю; не більше одного на місію)"
+    );
     expect(SWARM_LIMIT).toBe(1);
     expect(readme).toContain('на одне місце складу, одна в складі бою');
     expect(SOLO_KINDS).toEqual(['shadow', 'caster']);
@@ -78,6 +88,8 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
     expect(readme).toContain("(тоді кожен із п'яти — 1/" + types + ')');
     expect(types).toBe(5); // «п'яти» — словом
     expect(readme).toContain('вікно — ' + INCIDENT_WINDOW_MINUTES / 60 + ' год');
+    // Аудит PR #635 (Н1): пара інцидентів (п30.1) — у тому самому рядку README
+    expect(readme).toContain('1 з ' + 1 / PAIR_CHANCE + ' появ — пара');
   });
 
   it('«Оборона»: генератор, хвилі й умова перемоги', () => {
