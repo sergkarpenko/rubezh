@@ -115,6 +115,7 @@ import {
 import { BASE_KINDS } from './enemies';
 import { rankOf, type SoldierRole } from './career';
 import { botStoryStep, storyTick, type StoryBotRule } from './story';
+import { deployDoctrine } from './doctrine';
 import {
   INTERCEPTOR_COST,
   WORKSHOP_CATALOG,
@@ -986,12 +987,14 @@ export function partyBotMissionStep(party: Party, policy: PartyBotPolicy): Missi
   if (!target) return info;
   const squad = missionSquad(party.roster, size);
   const consumables = deployConsumables(party.workshop, squad);
-  const hasItems = Object.keys(consumables).length > 0;
   const roles = deployRoles(party.roster, squad); // п16.3: ролі загону; без ролей — бій як до п16.3
+  const doctrine = deployDoctrine(party.campaign, squad, roles, consumables); // п30.3 (ADR-0248)
+  const hasItems = Object.keys(consumables).length > 0;
   const mission = createMission(party.geo, target.id, {
     squad,
     ...(hasItems ? { items: consumables } : {}),
     ...(roles ? { roles } : {}),
+    ...(doctrine ? { doctrine } : {}),
     threat: party.campaign.threat, // п18.3 (ADR-0153 п. 14): склад ворогів за загрозою
     preset: party.campaign.preset, // п26.6 (ADR-0218): фланг ворога за пресетом
   });
@@ -1035,10 +1038,12 @@ export function partyBotIncidentStep(party: Party, policy: PartyBotPolicy): Miss
   const squad = missionSquad(party.roster, size);
   const consumables = deployConsumables(party.workshop, squad);
   const roles = deployRoles(party.roster, squad);
+  const doctrine = deployDoctrine(party.campaign, squad, roles, consumables); // п30.3 (ADR-0248)
   const mission = createIncidentMission(party.geo, party.campaign.incidents, target.id, {
     squad,
     ...(Object.keys(consumables).length > 0 ? { items: consumables } : {}),
     ...(roles ? { roles } : {}),
+    ...(doctrine ? { doctrine } : {}),
     threat: party.campaign.threat,
     preset: party.campaign.preset, // п26.6 (ADR-0218)
   });
@@ -1075,10 +1080,12 @@ function botCampaignBattle(
   const squad = missionSquad(party.roster, Math.min(botSquadSize(party, policy), readySoldiers(party.roster).length));
   const consumables = deployConsumables(party.workshop, squad);
   const roles = deployRoles(party.roster, squad);
+  const doctrine = deployDoctrine(party.campaign, squad, roles, consumables); // п30.3 (ADR-0248)
   const mission = make(party, {
     squad,
     ...(Object.keys(consumables).length > 0 ? { items: consumables } : {}),
     ...(roles ? { roles } : {}),
+    ...(doctrine ? { doctrine } : {}),
   });
   const hold = !anchor && (policy.hold === 'all' || (policy.hold === 'gate' && final));
   const battle = anchor

@@ -35,6 +35,10 @@ export const PORT_FORGE_PRICE_PCT = 80; // Порт: вироби «Кузні»
 export const SPIRES_RADAR_BONUS = 1; // Шпилі: радар вузла +1 (4 → 5, з «Пеленгом брами» 6 → 7)
 export const INDUSTRY_FORGE_TICKS_PCT = 75; // Промзона: тіки черги «Кузні» ×0,75 (вгору, не менше 1)
 export const SLUMS_HIRE_PCT = 80; // Нетрі: найм оперативника ×0,8 ціни
+// п30.3 (ADR-0248; ADR-0246 п. 13, рішення власника «Втрати довіри ×1,5»): район-покровитель — один на партію; його
+// бонус високої довіри подвоєний (знижка 20 % → 40 %, 25 % → 50 %, радар +1 → +2), а кожна втрата довіри в інших
+// районах — ×1,5 (вгору за модулем).
+export const PATRON_LOSS_PCT = 150;
 
 function regionAtCell(x: number, y: number): RegionId {
   if (x <= 4) return 'west';
@@ -62,6 +66,7 @@ export interface RegionState {
   trust: number; // 0–100
   out: boolean; // вийшов (довіра 0); повертає лише печать другої мети (п27.4)
   ally?: true; // п30.2 (ADR-0247): голова району — союзник розвилки; бонус високої довіри — за будь-якої довіри
+  patron?: true; // п30.3 (ADR-0248): район-покровитель — бонус високої довіри подвоєний
 }
 export type Regions = Record<RegionId, RegionState>;
 
@@ -79,6 +84,27 @@ export function bonusActive(regions: Regions | undefined, id: RegionId): boolean
   if (!regions) return false;
   const r = regions[id];
   return !r.out && (r.ally === true || r.trust >= TRUST_BONUS_MIN);
+}
+
+// п30.3 (ADR-0248): район-покровитель партії, або null.
+export function patronOf(regions: Regions): RegionId | null {
+  return REGION_IDS.find((id) => regions[id].patron === true) ?? null;
+}
+
+/** Відсоток ціни чи тиків бонусу району: у покровителя знижка подвоєна (80 → 60, 75 → 50), інакше pct. */
+export function bonusPct(regions: Regions | undefined, id: RegionId, pct: number): number {
+  return regions?.[id].patron === true ? 100 - 2 * (100 - pct) : pct;
+}
+
+/** Бонус радара «Шпилів»: покровитель — удвічі. */
+export function spiresRadarBonus(regions: Regions | undefined): number {
+  return regions?.north.patron === true ? 2 * SPIRES_RADAR_BONUS : SPIRES_RADAR_BONUS;
+}
+
+// п30.3: втрата довіри району, що не покровитель, коли покровителя обрано, — ×1,5 (вгору за модулем).
+function patronDelta(regions: Regions, id: RegionId, delta: number): number {
+  const p = patronOf(regions);
+  return delta < 0 && p !== null && p !== id ? -Math.ceil((-delta * PATRON_LOSS_PCT) / 100) : delta;
 }
 
 // Σ довір — вхід дотації (ADR-0159 п. 12); регіон, що вийшов, має довіру 0.
@@ -129,6 +155,13 @@ export function trustDelta(log: GeoEvent[], i: number): TrustChange | null {
   };
 }
 
+// п30.3 (ADR-0248): друга зміна довіри тієї самої події — угода голови району: район loss втрачає стільки, скільки
+// дістає region; решта подій — null.
+export function trustLoss(log: GeoEvent[], i: number): TrustChange | null {
+  const e = log[i];
+  return e.type === 'story_choice' && e.loss !== undefined && e.trust ? { region: e.loss, delta: -e.trust, reason: 'story_choice' } : null;
+}
+
 // Нові події журналу від курсора змінюють довіру; кожна фактична зміна — подія 'region_trust',
 // довіра 0 — ще 'region_out' (один раз). Події, які пише сама функція, довіри не змінюють,
 // курсор їх проходить. Повертає новий курсор.
@@ -137,19 +170,21 @@ export function trustDelta(log: GeoEvent[], i: number): TrustChange | null {
 export function regionsTick(regions: Regions, log: GeoEvent[], cursor: number, minute: number, end?: number, floor = 0): number {
   let c = cursor;
   while (c < (end ?? log.length)) {
-    const ch = trustDelta(log, c);
+    const changes = [trustDelta(log, c), trustLoss(log, c)]; // п30.3: угода — дві зміни однієї події
     c += 1;
-    if (ch === null) continue;
-    const r = regions[ch.region];
-    if (r.out) continue; // вийшов — з подій не змінюється (повертає лише печать, п27.4)
-    const trust = Math.max(Math.min(floor, r.trust), Math.min(TRUST_MAX, r.trust + ch.delta));
-    if (trust === r.trust) continue;
-    const delta = trust - r.trust;
-    r.trust = trust;
-    log.push({ type: 'region_trust', region: ch.region, delta, trust, reason: ch.reason, minute });
-    if (trust === 0) {
-      r.out = true;
-      log.push({ type: 'region_out', region: ch.region, minute });
+    for (const ch of changes) {
+      if (ch === null) continue;
+      const r = regions[ch.region];
+      if (r.out) continue; // вийшов — з подій не змінюється (повертає лише печать, п27.4)
+      const trust = Math.max(Math.min(floor, r.trust), Math.min(TRUST_MAX, r.trust + patronDelta(regions, ch.region, ch.delta)));
+      if (trust === r.trust) continue;
+      const delta = trust - r.trust;
+      r.trust = trust;
+      log.push({ type: 'region_trust', region: ch.region, delta, trust, reason: ch.reason, minute });
+      if (trust === 0) {
+        r.out = true;
+        log.push({ type: 'region_out', region: ch.region, minute });
+      }
     }
   }
   return c;

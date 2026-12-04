@@ -108,7 +108,7 @@ import { SEAL_RETRY_MINUTES, completeHeart, completeSeal, enterSecondGoal, sealO
 import { ALL_FORGE_WEAPONS, FORGE_WEAPONS, HEAVY_WEAPONS, isForgeWeapon, isWeaponMod, WEAPON_MOD_IDS, weaponWith } from './core/weapons';
 import { autoBattle } from './core/ai-bot';
 import { createParty, deserializeParty, serializeParty, type Party } from './core/save';
-import { chooseStory, dismissStory, storyCard, storyChoices, storyTick } from './core/story';
+import { chooseStory, dismissStory, isLastingChoice, storyCard, storyChoices, storyTick } from './core/story';
 import {
   BASE_PLACES,
   BUILD_KINDS,
@@ -511,11 +511,12 @@ function apply(p: Party, c: Cmd): Party {
   return p;
 }
 
-// п27.2 (ADR-0221): «Далі» на картці без вибору, на картці з вибором — варіант i % 2 (і недоступний — відмова);
-// раз з чотирьох — навпаки (відмови: «Далі» на виборі, вибір без вибору чи на порожній черзі)
+// п27.2 (ADR-0221): «Далі» на картці без вибору, на картці з вибором — варіант i % (кількість варіантів; п30.3 —
+// доктрина три, покровитель до чотирьох) (і недоступний — відмова); раз з чотирьох — навпаки (відмови: «Далі» на
+// виборі, вибір без вибору чи на порожній черзі)
 function storyCmd(p: Party, c: Cmd): void {
-  const choice = storyChoices(p.story) !== null;
-  if (choice === (c.n % 4 !== 3)) chooseStory(p, p.story, (c.i % 2) as 0 | 1);
+  const options = storyChoices(p.story);
+  if ((options !== null) === (c.n % 4 !== 3)) chooseStory(p, p.story, c.i % (options?.length ?? 2));
   else dismissStory(p.story);
 }
 
@@ -536,7 +537,7 @@ function broken(p: Party): string[] {
   const picked = geo.log.flatMap((e) => (e.type === 'story_choice' ? [e.card] : []));
   must(
     new Set(picked).size === picked.length &&
-      picked.every((id) => st.seen.includes(id) && (storyCard(id).choice !== undefined || storyCard(id).districtAlly === true)),
+      picked.every((id) => st.seen.includes(id) && (storyCard(id).choice !== undefined || isLastingChoice(storyCard(id)))),
     'сюжет: вибір двічі чи на картці без вибору'
   );
   // аудит PR #590: вибір групи (інциденти районів) — раз за партію, у журналі й у черзі разом
@@ -554,6 +555,18 @@ function broken(p: Party): string[] {
       [...allies, ...regionAllies].every((a) => chosen.includes(a)) &&
       chosen.length === allies.length + regionAllies.length,
     'союзники: дві з розвилки чи без вибору'
+  );
+  // п30.3 (ADR-0248): доктрина й покровитель — не більше одного і лише з вибору в журналі
+  const doctrines = geo.log.flatMap((e) => (e.type === 'story_choice' && e.doctrine !== undefined ? [e.doctrine] : []));
+  const patrons = REGION_IDS.filter((id) => p.campaign.regions[id].patron);
+  const patronPicks = geo.log.flatMap((e) => (e.type === 'story_choice' && e.patron !== undefined ? [e.patron] : []));
+  must(
+    doctrines.length <= 1 &&
+      doctrines[0] === p.campaign.doctrine &&
+      patrons.length <= 1 &&
+      patronPicks.length === patrons.length &&
+      patrons.every((id) => patronPicks.includes(id)),
+    'доктрина чи покровитель: двічі чи без вибору'
   );
 
   // Геосцена: зонди в межах світу й ліміту, журнал іде за часом.

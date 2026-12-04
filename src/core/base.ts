@@ -9,7 +9,7 @@
 import { spend, type EconomyState } from './economy';
 import { type DifficultyPreset, DEFAULT_PRESET, sciencePrice } from './campaign';
 import { LAB_EXTENSION_PROJECT, bestLevel, type ResearchState } from './research';
-import { INDUSTRY_FORGE_TICKS_PCT, bonusActive, type Regions } from './regions';
+import { INDUSTRY_FORGE_TICKS_PCT, bonusActive, bonusPct, type Regions } from './regions';
 import { recruitSoldier, type Roster } from './squad';
 
 // ── Сітка ──────────────────────────────────────────────────────────────────────────────
@@ -231,7 +231,7 @@ export function forgeTicks(ticks: number, research?: Pick<ResearchState, 'scient
   pctCut = Math.min(pctCut, Math.round(FORGE_CUT_CAP * 100));
   const t = pctCut === 0 ? ticks : Math.max(1, Math.ceil((ticks * (100 - pctCut)) / 100));
   if (!bonusActive(regions, 'east')) return t;
-  return Math.max(1, Math.ceil((t * INDUSTRY_FORGE_TICKS_PCT) / 100));
+  return Math.max(1, Math.ceil((t * bonusPct(regions, 'east', INDUSTRY_FORGE_TICKS_PCT)) / 100)); // п30.3: покровитель ×0,5
 }
 
 // «Алхімічна»: найвищий рівень (0 — немає, алхімік не варить; II — дві порції, як «Казан алхіміка» II).

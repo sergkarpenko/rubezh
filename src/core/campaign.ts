@@ -14,10 +14,20 @@
 // П8.4, 'складний' — П10.3); тут лише ім'я пресета в стані (дефолт «норма», ADR-0033).
 
 import { geoDay, probeLeftKind, type GeoEvent, type GeoState } from './geo';
-import { PORT_FORGE_PRICE_PCT, REGION_IDS, bonusActive, createRegions, regionsTick, type RegionId, type Regions } from './regions';
+import {
+  PORT_FORGE_PRICE_PCT,
+  REGION_IDS,
+  bonusActive,
+  bonusPct,
+  createRegions,
+  regionsTick,
+  type RegionId,
+  type Regions,
+} from './regions';
 import type { Roster } from './squad';
 import type { EconomyState } from './economy';
 import { createIncidents, incidentsTick, type IncidentsState } from './incidents';
+import type { DoctrineId } from './doctrine';
 
 // п18.3 (ADR-0153 п. 13): числа шкали загрози — перемір probe п18.6 без змін (ADR-0158).
 export const THREAT_MAX = 100; // загроза 100 — поразка партії
@@ -82,7 +92,7 @@ export function sciencePrice(base: number, preset: DifficultyPreset = DEFAULT_PR
 // (×0,8, PORT_FORGE_PRICE_PCT), одне округлення; без regions — sciencePrice байт-у-байт.
 export function forgePrice(base: number, preset: DifficultyPreset = DEFAULT_PRESET, regions?: Regions): number {
   if (!bonusActive(regions, 'west')) return sciencePrice(base, preset);
-  return Math.round((base * DIFFICULTY_MULTIPLIERS[preset].scienceMultiplier * PORT_FORGE_PRICE_PCT) / 100);
+  return Math.round((base * DIFFICULTY_MULTIPLIERS[preset].scienceMultiplier * bonusPct(regions, 'west', PORT_FORGE_PRICE_PCT)) / 100); // п30.3: покровитель
 }
 
 export type CampaignStatus = 'триває' | 'перемога' | 'поразка';
@@ -116,6 +126,8 @@ export interface CampaignState {
   second?: SecondGoalState;
   // п30.2 (ADR-0247): союзники сюжетних розвилок, крім голови району (його — RegionState.ally); без поля — немає.
   allies?: AllyId[];
+  // п30.3 (ADR-0248): доктрина загону (одна на партію; щабель — doctrineTier); без поля — не обрано.
+  doctrine?: DoctrineId;
 }
 
 // п30.2 (ADR-0247; ADR-0246 п. 11, рішення власника «Три, як в ADR»): союзник розвилки діє до кінця партії.

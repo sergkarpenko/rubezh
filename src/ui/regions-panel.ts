@@ -53,6 +53,14 @@ export const BONUS_TEXT: Record<RegionId, string> = {
   east: 'черга «Кузні» −25 % часу',
   south: 'вербування −20 %',
 };
+// п30.3 (ADR-0248): у району-покровителя бонус подвоєний (тексти — робочі, остаточні на п30.5)
+export const PATRON_BONUS_TEXT: Record<RegionId, string> = {
+  west: 'вироби «Кузні» −40 % (покровитель)',
+  north: 'радар вузла +2 (покровитель)',
+  east: 'черга «Кузні» −50 % часу (покровитель)',
+  south: 'вербування −40 % (покровитель)',
+};
+const bonusText = (r: { patron?: true }, id: RegionId): string => (r.patron ? PATRON_BONUS_TEXT : BONUS_TEXT)[id];
 
 export function renderRegions(party: Party): void {
   const box = el('regions');
@@ -69,7 +77,7 @@ export function renderRegions(party: Party): void {
     row.innerHTML =
       '<span class="rg-name">' +
       REGION_NAMES[id] +
-      (bonus ? ' <span class="rg-bonus" title="Бонус: ' + BONUS_TEXT[id] + '">★</span>' : '') +
+      (bonus ? ' <span class="rg-bonus" title="Бонус: ' + bonusText(r, id) + '">' + (r.patron ? '★★' : '★') + '</span>' : '') +
       (hangar > 0
         ? ' <span class="rg-hangar" title="Перехоплювачів в ангарі: ' + hangar + '">✈' + (hangar > 1 ? hangar : '') + '</span>'
         : '') +
@@ -90,7 +98,7 @@ export function renderRegions(party: Party): void {
         ' з 100 · частка дотації ' +
         regionShare(party, id) +
         '/добу · ' +
-        (bonus ? 'бонус: ' + BONUS_TEXT[id] : 'бонус з довіри ' + TRUST_BONUS_MIN);
+        (bonus ? 'бонус: ' + bonusText(r, id) : 'бонус з довіри ' + TRUST_BONUS_MIN);
     box.appendChild(row);
   }
   const sum = document.createElement('div');

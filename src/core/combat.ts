@@ -129,6 +129,7 @@ export interface UnitItems {
   elixir?: boolean; // п22.7 (ADR-0189): позначка «Еліксиру чемпіона» — stim і shield узято з нього
   smoke?: boolean; // п29.9 (ADR-0243): «Димова шашка» — дія «Кидок шашки» (throwSmoke)
   jammer?: boolean; // п29.9 (ADR-0243): «Глушник» — дія «Глушник» (useJammer)
+  gift?: true; // п30.3 (ADR-0248): «Аптечку» дала доктрина на цей бій — після бою на складі й при бійці її немає
 }
 
 // п16.3 (ADR-0147 п. 3, 11): роль оперативника і прапорець «дію використано»
@@ -138,6 +139,16 @@ export type BattleRole = 'assault' | 'sniper' | 'medic';
 // п22.2 (ADR-0182 п. 1, 7; ADR-0183): спеціалізація «Сержанта» — підсилення дії ролі
 // (каталог і назви — `CAREER_TREE` у career.ts; «Панцир» — броня в записі юніта ростеру).
 export type RoleSpec = 'breakthrough' | 'plating' | 'hunter' | 'sentinel' | 'surgeon' | 'rescuer';
+
+// п30.3 (ADR-0248): доктрина загону в бою — готові числа (deployDoctrine у doctrine.ts знає ролі, зброю і щабель;
+// ядро бою — лише числа): +AP за хід і + до точності на бійця, штраф дозору загону і + до «Польової допомоги».
+// Без поля — бій як до п30.3.
+export interface BattleDoctrine {
+  ap?: Record<string, number>;
+  acc?: Record<string, number>;
+  overwatch?: number; // множник точності реакційного пострілу загону замість OVERWATCH_ACC_PENALTY
+  aid?: number; // + HP до «Польової допомоги» медика
+}
 export interface UnitRole {
   role: BattleRole;
   used: boolean; // дію ролі використано в цьому бою
@@ -286,6 +297,7 @@ export interface GameState {
   // Стан бою (сейв у бою недоступний, ADR-0026): формат сейву не змінюється.
   evacuated?: Unit[];
   roles?: Record<string, UnitRole>; // п16.3: ролі оперативників у цьому бою (id → роль)
+  doctrine?: BattleDoctrine; // п30.3 (ADR-0248): доктрина загону в цьому бою
   // п18.4 (ADR-0156): зона ворогів, до якої йде бот загону, поки ворога не видно
   // (фінал «Брама Розриву» — свій кут мапи); без поля — ALIEN_SPAWN, як досі.
   enemyZone?: Vec2[];
@@ -521,7 +533,13 @@ export function inView(state: GameState, u: Unit, c: Vec2): boolean {
 // п26.4: бонус точності стрільця на балконі (0 — поза балконом; вираз шансу тоді як до п26.4).
 // п29.8 (ADR-0242): і «Приціл» на зброї (`Weapon.accBonus`); без модуля й балкона — 0, як до п29.8.
 export function shotBonus(state: GameState, u: Unit): number {
-  return (state.map.balconies?.has(key(u.pos)) ? BALCONY_ACCURACY : 0) + (u.weapon.accBonus ?? 0);
+  const doctrine = state.doctrine?.acc?.[u.id] ?? 0; // п30.3 (ADR-0248): доктрина загону
+  return (state.map.balconies?.has(key(u.pos)) ? BALCONY_ACCURACY : 0) + (u.weapon.accBonus ?? 0) + doctrine;
+}
+
+// п30.3 (ADR-0248): AP на початку свого ходу — максимум і бонус доктрини бійця (без доктрини — maxAp, як досі).
+export function turnAp(state: Pick<GameState, 'doctrine'>, u: Unit): number {
+  return u.maxAp + (state.doctrine?.ap?.[u.id] ?? 0);
 }
 
 // п17.4 (ADR-0151, рішення власника «Б. За стороною»): хто з живих юнітів закриває огляд
@@ -717,6 +735,7 @@ export interface CreateGameOptions {
   items?: Record<string, UnitItems>; // П11.4: витратники юнітів у цьому бою
   evacZone?: Vec2[]; // П15.2 (ADR-0075): зона висадки для евакуації (mission.ts)
   roles?: Record<string, UnitRole>; // п16.3: ролі оперативників (deployRoles у squad.ts)
+  doctrine?: BattleDoctrine; // п30.3 (ADR-0248): доктрина загону (deployDoctrine у doctrine.ts)
   enemyZone?: Vec2[]; // п18.4: зона ворогів для бота загону (брама)
   homeZone?: Vec2[]; // п25.5: зона загону штурму на мапі бази (патруль ворогів, рамки поля)
   cover?: boolean; // п20.2 (ADR-0165 п. 10): укриття в шансі — бої місій
@@ -741,7 +760,8 @@ export function createGame(opts: CreateGameOptions): GameState {
   if (opts.homeZone) state.homeZone = opts.homeZone.map((c) => ({ ...c })); // п25.5: без поля — стан як досі
   if (opts.cover) state.cover = true; // п20.2: без опції — стан як досі
   if (opts.flankCover) state.flankCover = true; // п26.6: без опції — стан як досі
-  for (const u of state.units) if (u.side === state.activeSide) u.ap = u.maxAp;
+  if (opts.doctrine) state.doctrine = opts.doctrine; // п30.3: без опції — стан як досі
+  for (const u of state.units) if (u.side === state.activeSide) u.ap = turnAp(state, u);
   return state;
 }
 
@@ -759,7 +779,7 @@ export function endTurn(state: GameState): void {
   // на початку свого ходу дозор скидається (AP зарезервовані минулого разу)
   for (const u of state.units)
     if (u.side === next && u.alive) {
-      u.ap = u.maxAp;
+      u.ap = turnAp(state, u);
       u.overwatch = false;
     }
   state.log.push({ type: 'turn', turn: state.turn, side: next });
@@ -989,7 +1009,9 @@ function fireReaction(state: GameState, shooter: Unit, target: Unit): void {
   // п20.2: укриття цілі — множником після штрафу дозору; без укриття — вираз як до п20.2
   const cover = shotCover(state, shooter, target);
   // п22.2: «Вартовий» стріляє з дозору без штрафу точності; решта — як досі
-  const penalty = state.roles?.[shooter.id]?.spec === 'sentinel' ? 1 : OVERWATCH_ACC_PENALTY;
+  // п30.3 (ADR-0248): «Дозор» другого щабля — штраф дозору загону м'якший
+  const squadPenalty = shooter.side === 'player' ? (state.doctrine?.overwatch ?? OVERWATCH_ACC_PENALTY) : OVERWATCH_ACC_PENALTY;
+  const penalty = state.roles?.[shooter.id]?.spec === 'sentinel' ? 1 : squadPenalty;
   const base = (shooter.firingAccuracy + shotBonus(state, shooter)) * profile.accuracyMod * penalty; // п26.4: балкон
   const covered = cover === undefined ? base : base * COVER_MULT[cover];
   const chance = clampChance(target.evade === undefined ? covered : covered * target.evade); // п22.6: «Тінь»
@@ -1681,8 +1703,9 @@ export function dashBonus(spec?: RoleSpec): number {
 export function preciseMult(spec?: RoleSpec): number {
   return spec === 'hunter' ? HUNTER_DAMAGE_MULT : PRECISE_DAMAGE_MULT;
 }
-export function aidAmount(spec?: RoleSpec): number {
-  return spec === 'surgeon' ? SURGEON_AID_AMOUNT : FIELD_AID_AMOUNT;
+// п30.3 (ADR-0248): bonus — доктрина «Техномагія» (BattleDoctrine.aid); 0 — як досі.
+export function aidAmount(spec?: RoleSpec, bonus = 0): number {
+  return (spec === 'surgeon' ? SURGEON_AID_AMOUNT : FIELD_AID_AMOUNT) + bonus;
 }
 
 // Використання дії ролі: «Рятівник» спершу витрачає додаткові використання (п22.2).
@@ -1742,7 +1765,7 @@ export function fieldAid(state: GameState, medicId: string, targetId: string): H
   if (t.objective) throw new Error('Генератор не лікується'); // п29.4 (ADR-0238)
   if (distance(u.pos, t.pos) > 1) throw new Error('Ціль поза межами допомоги (відстань ≤1)');
   if (t.hp >= t.maxHp) throw new Error('Ціль не поранена');
-  const healed = Math.min(aidAmount(slot.spec), t.maxHp - t.hp);
+  const healed = Math.min(aidAmount(slot.spec, state.doctrine?.aid), t.maxHp - t.hp);
   t.hp += healed;
   u.ap -= FIELD_AID_AP_COST;
   spendRole(slot);

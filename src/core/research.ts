@@ -20,7 +20,7 @@ import type { GameState } from './combat';
 import { BASE_KINDS, ENEMY_KINDS, enemyKind, isBaseKind, type BaseKind } from './enemies';
 import { WEAPONS, type ForgeWeaponId } from './weapons';
 import type { ModuleId, RoomKind } from './base';
-import { SPIRES_RADAR_BONUS, bonusActive, type Regions } from './regions';
+import { bonusActive, spiresRadarBonus, type Regions } from './regions';
 
 export const HIRE_SCIENTIST_PRICE = 100; // кандидат (П11.8); прецедент найму солдата, ADR-0021
 export const SCIENTIST_SALARY = 10; // зарплата за добу за вченого; Т.28 (ADR-0091): 20 → 10
@@ -135,7 +135,7 @@ export const RADAR_RANGE_WIDE = 6;
 // п23.2 (ADR-0193): бонус «Шпилі» — +1 (SPIRES_RADAR_BONUS); без regions — як до п23.2.
 export function radarRange(research: Pick<ResearchState, 'completed'>, regions?: Regions): number {
   const r = research.completed.includes('gate-bearing') ? RADAR_RANGE_WIDE : RADAR_RANGE_BASE;
-  return bonusActive(regions, 'north') ? r + SPIRES_RADAR_BONUS : r;
+  return bonusActive(regions, 'north') ? r + spiresRadarBonus(regions) : r; // п30.3: покровитель — +2
 }
 
 // п18.2: причина «Бракує трофеїв: …» (усі типи, яких бракує, порядком BASE_KINDS) або undefined.

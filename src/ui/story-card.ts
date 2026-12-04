@@ -13,7 +13,17 @@ import type { Party } from '../core/save';
 import { SOLDIER_NAMES } from '../core/squad';
 import { canChoose, currentStory, storyCard, storyChoices, type StoryEffect } from '../core/story';
 import { portraitHtml } from './portrait';
-import { ALLY_DISTRICT_GEN, ALLY_DISTRICT_LABELS, STORY_SPEAKERS, STORY_TEXTS, type StorySpeakerKey } from './story-texts';
+import {
+  ALLY_DISTRICT_GEN,
+  ALLY_DISTRICT_LABELS,
+  DOCTRINE_NAMES,
+  DOCTRINE_TIER2,
+  PATRON_LABELS,
+  STORY_SPEAKERS,
+  STORY_TEXTS,
+  dealLabels,
+  type StorySpeakerKey,
+} from './story-texts';
 import speakersUrl from '../../assets/speakers.png';
 
 export const SPEAKER_CELL = 160;
@@ -25,7 +35,7 @@ export const STORY_PORTRAIT = 88;
 export const STORY_STORE_KEY = 'rubezh.settings.story';
 
 export interface StoryButton {
-  option: 0 | 1 | null; // null — «Далі»
+  option: number | null; // null — «Далі»; п30.3: варіантів — довільно
   label: string;
   disabled: boolean;
   why?: string; // причина вимкненої кнопки
@@ -57,7 +67,7 @@ function whyNot(party: Pick<Party, 'econ'>, fx: StoryEffect): string | undefined
 }
 
 /** Вигляд голови черги: null — черга порожня. */
-export function storyView(party: Pick<Party, 'roster' | 'econ' | 'story'>): StoryView | null {
+export function storyView(party: Pick<Party, 'roster' | 'econ' | 'story'> & Partial<Pick<Party, 'campaign'>>): StoryView | null {
   const entry = currentStory(party.story);
   if (entry === null) return null;
   const card = storyCard(entry.card);
@@ -74,9 +84,11 @@ export function storyView(party: Pick<Party, 'roster' | 'econ' | 'story'>): Stor
   } else {
     // п30.2: розвилка голів районів — мовець голова першого району пари
     const key: StorySpeakerKey = card.speaker === 'district' ? (entry.regions?.[0] ?? card.region!) : card.speaker;
-    if (entry.regions) {
+    if (entry.regions && entry.regions.length === 2) {
       text = text.replace('{a}', ALLY_DISTRICT_GEN[entry.regions[0]]).replace('{b}', ALLY_DISTRICT_GEN[entry.regions[1]]);
     }
+    const d = party.campaign?.doctrine; // п30.3: другий щабель доктрини
+    if (d !== undefined) text = text.replace('{d}', DOCTRINE_NAMES[d]).replace('{bonus}', DOCTRINE_TIER2[d]);
     const s = STORY_SPEAKERS[key];
     view = { card: card.id, name: s.name, role: s.role, portrait: { kind: 'speaker', col: s.col } };
   }
@@ -85,8 +97,15 @@ export function storyView(party: Pick<Party, 'roster' | 'econ' | 'story'>): Stor
       ? [{ option: null, label: 'Далі', disabled: false }]
       : choices.map((fx, i) => {
           const why = whyNot(party, fx);
-          const label = entry.regions ? ALLY_DISTRICT_LABELS[entry.regions[i]] : t.labels![i];
-          return { option: i as 0 | 1, label, disabled: why !== undefined, ...(why ? { why } : {}) };
+          const rg = entry.regions;
+          let label: string;
+          if (rg && card.patron)
+            label = PATRON_LABELS[rg[i]]; // п30.3
+          else if (rg && card.deal)
+            label = dealLabels(rg[0], rg[1])[i]; // п30.3
+          else if (rg) label = ALLY_DISTRICT_LABELS[rg[i]];
+          else label = t.labels![i];
+          return { option: i, label, disabled: why !== undefined, ...(why ? { why } : {}) };
         });
   return { ...view, text, buttons };
 }
@@ -150,7 +169,7 @@ export interface StoryCardDeps {
   getParty: () => Party | null;
   blocked: () => boolean; // інше вікно чи бій — картка чекає
   dismiss: () => void; // «Далі»
-  choose: (option: 0 | 1) => void; // вибір: ядро + застосування наслідку тим самим ходом (main.ts)
+  choose: (option: number) => void; // вибір: ядро + застосування наслідку тим самим ходом (main.ts)
   onShow?: () => void; // п27.6: нова картка на екрані — звук
 }
 
@@ -203,7 +222,7 @@ export function createStoryCard(deps: StoryCardDeps, store: StoryStore = browser
         hide();
         const o = b.dataset.option;
         if (o === '') deps.dismiss();
-        else deps.choose(Number(o) as 0 | 1);
+        else deps.choose(Number(o));
       };
     }
     // фокус — на заголовок (як вікно ролі, аудит PR #501): утриманий Enter не обирає варіант наступної картки
