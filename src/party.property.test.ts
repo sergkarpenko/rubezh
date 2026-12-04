@@ -89,6 +89,7 @@ import {
   createGateMission,
   createHeartMission,
   gateKeyDone,
+  gateOpen,
 } from './core/assault';
 import { completeMission, createMission, createSealMission } from './core/mission';
 import { SEAL_RETRY_MINUTES, completeHeart, completeSeal, enterSecondGoal, sealOpen, validSecond } from './core/second-goal';
@@ -169,23 +170,13 @@ const WEIGHTS = {
   arm: 0, // п29.8: лише в дебюті OPENING_ARMS
   story: 2, // п27.2 (ADR-0221): поточна сюжетна картка — «Далі» чи варіант вибору
   win: 0, // Т.299 (281 в): лише в дебюті OPENING_SECOND — перемога над Брамою без бою
-} as const;
-// п19.3: buy — замовлення перехоплювача в «Кузні», assign — перепризначення ангара.
-// Т.299 (281 в, ADR-0223): second — «Грати далі» після Брами, seal — печать району, heart — «Серце Розриву»
-const WEIGHTS_AIR = {
-  gun: 1,
-  intercept: 3,
-  round: 1,
-  repair: 2,
-  mission: 3,
-  reload: 2,
-  gate: 2,
-  buy: 1,
-  assign: 1,
+  // Т.299 (281 в, ADR-0223): second — «Грати далі» після Брами, seal — печать району, heart — «Серце Розриву»
   second: 1,
   seal: 3,
   heart: 2,
 } as const;
+// п19.3: buy — замовлення перехоплювача в «Кузні», assign — перепризначення ангара.
+const WEIGHTS_AIR = { gun: 1, intercept: 3, round: 1, repair: 2, mission: 3, reload: 2, gate: 2, buy: 1, assign: 1 } as const;
 type Kind = keyof typeof WEIGHTS | keyof typeof WEIGHTS_AIR;
 const cmdArb = fc.record({
   t: fc.constantFrom(...Object.entries({ ...WEIGHTS, ...WEIGHTS_AIR }).flatMap(([kind, weight]) => Array<Kind>(weight).fill(kind as Kind))),
@@ -210,8 +201,8 @@ const OPENING_GATE = ['unlock', 'gate', 'days', 'gate'] as const;
 // Т.299 (281 в): номер протоколу 7 — дебют другої мети: «unlock», перемога над Брамою без бою («win» — completeGate,
 // як після виграного фіналу), «Грати далі» і печаті; бої печаток і «Серця» сирим загоном майже завжди програні, тож
 // команда «seal» / «heart» за i % 3 === 2 записує підсумок без бою тими самими completeSeal / completeHeart. Непарна
-// довжина дебюту — усі чотири печаті без бою і тік (відкриває «Серце»), парна — перша без бою, друга програна без бою,
-// за дві доби закрита (повтор після поразки знято — Т.294), третя — боєм.
+// довжина дебюту — усі чотири печаті без бою і тік (відкриває «Серце»; за довжини 1 mod 4 — ще й перемога над ним без
+// бою), парна — перша без бою, друга програна без бою, за дві доби закрита (повтор після поразки знято — Т.294), третя — боєм.
 const OPENING_SECOND: Cmd[] = [
   { t: 'unlock', n: 0, i: 7 },
   { t: 'win', n: 0, i: 7 },
@@ -219,6 +210,7 @@ const OPENING_SECOND: Cmd[] = [
   { t: 'seal', n: 0, i: 2 },
 ];
 const SEALS_ALL: Cmd[] = [1, 2, 3].map((n) => ({ t: 'seal', n, i: 2 }) as Cmd).concat({ t: 'tick', n: 0, i: 0 });
+const HEART_WON: Cmd[] = [{ t: 'heart', n: 0, i: 2 }];
 const SEALS_FIGHT: Cmd[] = [
   { t: 'seal', n: 5, i: 2 },
   { t: 'days', n: 1, i: 0 },
@@ -342,8 +334,17 @@ const slotOf = (id: ItemId): ItemSlot => (id === 'breach-charge' ? 'charge' : id
 // Виконати команду. Три рази з чотирьох вона бере придатний об'єкт (досліджений
 // предмет, протокол із виконаною передумовою, зонд у повітрі), раз — будь-який, тож
 // серед команд є й недозволені: така кидає помилку. Повертає партію (після лоаду — нову).
+// Т.299 (281 в): курсор загрози на мить «Грати далі» (= на мить перемоги над Брамою: заморожена кампанія курсора не
+// рухає); ключ — журнал геоцени партії
+const frozenAt = new WeakMap<object, number>();
+
 function apply(p: Party, c: Cmd): Party {
-  if (c.t === 'reload') return deserializeParty(serializeParty(p));
+  if (c.t === 'reload') {
+    const q = deserializeParty(serializeParty(p));
+    const at = frozenAt.get(p.geo.log);
+    if (at !== undefined) frozenAt.set(q.geo.log, at); // Т.299: курсор заморожених діб — і після лоаду
+    return q;
+  }
   const { econ, research, workshop, intercept, geo } = p;
   const preset = p.campaign.preset;
   const pick = <T>(fit: T[], any: readonly T[], n = c.i): T | undefined => {
@@ -444,10 +445,20 @@ function apply(p: Party, c: Cmd): Party {
     repair: () => startRepair(intercept, geo, econ, pick(intercept.fighters, intercept.fighters, c.n)!.id),
     mission: () => mission(p, c.i),
     gate: () => campaignBattle(p, 'брама', c.i % 2 === 1), // п18.4: фінал; брама закрита — відмова ядра; п18.6: непарний i — дозор
-    // Т.299 (281 в): перемога над Брамою без бою — як completeGate виграного фіналу (брама закрита — відмова ядра)
-    win: () => completeGate(p, 'перемога'),
-    second: () => enterSecondGoal(p), // «Грати далі»: друга мета — лише після Брами, раз (інакше відмова ядра)
-    // печать району n % 4: i % 3 === 2 — підсумок без бою (перемога, якщо n парне), інакше бій; закрита — відмова
+    // Т.299 (281 в): перемога над Брамою без бою — як completeGate виграного фіналу; брама закрита — відмова (completeGate
+    // доступність не перевіряє — її перевіряє createGateMission, тож тут — gateOpen)
+    win: () => {
+      if (!gateOpen(p)) throw new Error('Брама Розриву зараз недоступна');
+      completeGate(p, 'перемога');
+    },
+    // «Грати далі»: друга мета — лише після Брами, раз (інакше відмова ядра); курсор загрози на мить перемоги — для
+    // повтору загрози в broken (події від нього до second_goal гра не рахує, ADR-0223)
+    second: () => {
+      const at = p.campaign.threatCursor;
+      enterSecondGoal(p);
+      frozenAt.set(p.geo.log, at);
+    },
+    // печать району n % 4: i % 3 === 2 — підсумок без бою (перемога за n % 8 < 4), інакше бій; закрита — відмова
     seal: () => {
       const region = REGION_IDS[c.n % REGION_IDS.length];
       if (c.i % 3 === 2) completeSeal(p, region, c.n % 8 < 4 ? 'перемога' : 'поразка');
@@ -820,6 +831,12 @@ function broken(p: Party): string[] {
     );
     // відкривається тим самим тіком кампанії, що бачить усі печаті закритими (між командами — ще ні, якщо статус не «триває»)
     must(!(opened.length === 1) || allSealed, '«Серце» відкрите без усіх печаток');
+    // і навпаки: закрито всі чотири, кампанія триває і тік після останньої печаті минув — «Серце» відкрите (аудит PR #621, С2)
+    const lastSeal = geo.log.filter((e) => e.type === 'rift_sealed').at(-1);
+    must(
+      !(allSealed && campaign.status === 'триває' && lastSeal !== undefined && geo.minute > lastSeal.minute) || opened.length === 1,
+      '«Серце» не відкрилось після всіх печаток'
+    );
     const won2 = geo.log.filter((e) => e.type === 'campaign_victory2').length;
     must(
       won2 <= 1 && (won2 === 1) === (sec.victoryDay !== null) && (won2 === 1) === (sec.score !== null),
@@ -832,8 +849,9 @@ function broken(p: Party): string[] {
   // дорівнює повтору threatDelta по врахованих подіях журналу (межі 0 і 100, зупинка на 100);
   // поразка — рівно на 100; рахунок і доба поразки — лише з кінцем партії.
   let replay = 0;
-  // Т.299 (281 в, ADR-0223): події від перемоги над Брамою до «Грати далі» (кампанія заморожена) загрози не змінюють
-  const frozenFrom = campaign.second ? geo.log.findIndex((e) => e.type === 'campaign_victory') : -1;
+  // Т.299 (281 в, ADR-0223): події від курсора загрози на мить перемоги над Брамою до «Грати далі» (кампанія заморожена)
+  // загрози не змінюють — і ті, що стали між останнім тіком і перемогою (аудит PR #621, С1)
+  const frozenFrom = campaign.second ? (frozenAt.get(geo.log) ?? geo.log.findIndex((e) => e.type === 'campaign_victory')) : -1;
   const frozenTo = campaign.second ? geo.log.findIndex((e) => e.type === 'second_goal') : -1;
   for (let i = 0; i < campaign.threatCursor && replay < THREAT_MAX; i++)
     if (i < frozenFrom || i > frozenTo) replay = Math.max(0, Math.min(THREAT_MAX, replay + threatDelta(geo.log, i)));
@@ -900,7 +918,10 @@ const partyArb = fc
   )
   .map(([seed, preset, length, protocol, cmds]): [number, DifficultyPreset, Cmd[]] => {
     if (protocol === 6) return [seed, preset, [...OPENING_ARMS, ...cmds]];
-    if (protocol === 7) return [seed, preset, [...OPENING_SECOND, ...(length % 2 === 1 ? SEALS_ALL : SEALS_FIGHT), ...cmds]]; // Т.299 (281 в)
+    if (protocol === 7) {
+      const tail = length % 2 === 0 ? SEALS_FIGHT : length % 4 === 1 ? [...SEALS_ALL, ...HEART_WON] : SEALS_ALL;
+      return [seed, preset, [...OPENING_SECOND, ...tail, ...cmds]]; // Т.299 (281 в)
+    }
     const opening = (protocol === 5 ? OPENING_GATE : protocol === 4 ? OPENING_CHARGE : OPENING)
       .slice(0, protocol === 5 ? OPENING_GATE.length : length)
       .map((t) => ({ t, n: protocol === 4 ? 3 : 0, i: protocol }));
