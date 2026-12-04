@@ -1892,7 +1892,7 @@ describe('п29.8: струмінь «Гейзера» в анімаціях', ()
 
 // п30.8 (ADR-0253): «Хвиля Голосу» — спалах на кожному ураженому, числа шкоди, згасання загиблого слідом; HP «до»
 describe('п30.8: «Хвиля Голосу» в анімаціях', () => {
-  it('два уражені, один загинув — спалах і число на кожному, потім згасання; HP «до» — з шкодою хвилі', () => {
+  it('два уражені, один загинув — кадр хвилі і число на кожному, потім згасання; HP «до» — з шкодою хвилі', () => {
     const boss = unit('avatar', 'alien', 10, 10);
     const s1 = unit('s1', 'player', 10, 14);
     s1.hp = 6;
@@ -1911,7 +1911,7 @@ describe('п30.8: «Хвиля Голосу» в анімаціях', () => {
       { type: 'death', unitId: 's2', killerId: 'avatar' },
     ];
     const anims = animsFromEvents(events, [boss, s1, s2]);
-    expect(anims.map((x) => x.kind)).toEqual(['boom', 'dnum', 'boom', 'dnum', 'death']);
+    expect(anims.map((x) => x.kind)).toEqual(['voice', 'dnum', 'dnum', 'death']); // п30.9 (ADR-0254): одне кільце замість спалахів
     expect(pendingHp(anims).get('s1')).toBe(8);
   });
 });

@@ -36,7 +36,7 @@ function withHead(p: Party, card: string, extra: { soldier?: string; choice?: tr
 
 describe('п27.3: тексти карток (рішення власника «Так, ці тексти»)', () => {
   it('кожна з 39 карток (п27.4 — ще 7) каталогу має текст, і зайвих текстів немає', () => {
-    expect(STORY_CARDS).toHaveLength(47); // п30.2: ще три розвилки із союзниками; п30.3: доктрина ×2, покровитель, 2 угоди
+    expect(STORY_CARDS).toHaveLength(55); // п30.2: ще три розвилки із союзниками; п30.3: доктрина ×2, покровитель, 2 угоди; п30.9: 8 третьої мети
     expect(Object.keys(STORY_TEXTS).sort()).toEqual(STORY_CARDS.map((c) => c.id).sort());
   });
   it('текст разом з пропозицією вибору — до 200 символів', () => {
@@ -65,12 +65,12 @@ describe('п27.3: тексти карток (рішення власника «�
     for (const r of ['west', 'north', 'east', 'south']) expect(STORY_TEXTS['incident-' + r].offer).toBeTruthy();
     expect(STORY_TEXTS['gate-bearing'].labels).not.toEqual(STORY_TEXTS['threat-40'].labels);
   });
-  it('сім мовців — сім різних стовпців атласа 0–6, імена й ролі дослівно', () => {
+  it('вісім мовців — вісім різних стовпців атласа 0–7 (п30.9: Провідниця — 7), імена й ролі дослівно', () => {
     expect(
       Object.values(STORY_SPEAKERS)
         .map((s) => s.col)
         .sort()
-    ).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    ).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
     expect(STORY_SPEAKERS.curator).toEqual({ name: 'Ярема', role: 'Куратор «Рубежу»', col: 0 });
     expect(STORY_SPEAKERS.rift.name).toBe('Голос Розриву');
   });
@@ -131,7 +131,7 @@ describe('п27.3: вигляд голови черги', () => {
     );
     expect(soldierLabel(p, 's14')).toEqual({ name: 'Олена 2', callsign: 'Шрам 2' });
   });
-  it('усі 47 карток будують вигляд (і жодна не лишає {плейсхолдер})', () => {
+  it('усі 55 карток будують вигляд (і жодна не лишає {плейсхолдер})', () => {
     for (const c of STORY_CARDS) {
       const dyn = c.districtAlly || c.deal || c.patron;
       const regions: RegionId[] = c.patron ? ['west', 'north', 'east'] : ['east', 'west'];

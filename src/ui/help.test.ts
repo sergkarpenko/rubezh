@@ -408,7 +408,7 @@ describe('п27.8: вкладка «Сюжет»', () => {
     expect(STORY_THREATS).toEqual([20, 40, 60, 75, 90]);
     expect([SEAL_RETURN_TRUST, HEART_ENEMIES, THREAT_BATTLE_LOST, THREAT_HEART_LOST, THREAT_PER_DAY]).toEqual([25, 7, 10, 20, 2]); // п30.6
     expect([CHAMPION_THREAT, CHAMPION_CHANCE]).toEqual([40, 0.5]);
-    expect(STORY_CARDS.length).toBe(47); // README: «47 сюжетних карток (39 у першій меті і вісім у другій)»
+    expect(STORY_CARDS.length).toBe(55); // README: «55 сюжетних карток (39 у першій меті, вісім у другій і вісім у третій)» (п30.9)
     // п30.3 (ADR-0248): README — доктрина, покровитель, угоди — числа ядра
     expect([DOCTRINE_WINS, DOCTRINE_ASSAULT_AP, DOCTRINE_ACCURACY, DOCTRINE_AID_BONUS, DOCTRINE_OVERWATCH]).toEqual([3, 2, 0.1, 2, 0.85]);
     expect([PATRON_DAY, ...DEAL_DAYS, PATRON_LOSS_PCT]).toEqual([8, 12, 24, 150]);

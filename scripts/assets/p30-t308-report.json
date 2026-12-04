@@ -1,0 +1,7 @@
+{
+ "avatar": {"scale": 0.2216, "deathScale": 0.2216, "anchorX": 48, "centred": true, "bbox": [[27, 8, 79, 93], [21, 21, 79, 93], [16, 19, 75, 93], [1, 17, 91, 93], [24, 70, 73, 92]], "muzzle": {"x": 2, "y": 52}, "walkIoU": [0.435, 0.501, 0.447], "fireShift": -12, "aim": {"row": 11, "scale": 0.1604, "anchorX": 52.6, "idleBox": [27, 8, 79, 93], "up": {"scale": 0.1604, "bbox": [17, 8, 77, 93], "muzzle": {"x": 18, "y": 8}, "greenMax": 0}, "down": {"scale": 0.1604, "bbox": [21, 17, 82, 93], "muzzle": {"x": 22, "y": 90}, "greenMax": 0}}},
+ "avatarBust": {"split": [0, 670], "headTop": 39, "bustH": 634, "centerX": 365, "side": 519, "greenMax": 0},
+ "guideBust": {"split": [670, 1376], "headTop": 143, "bustH": 531, "centerX": 379, "side": 435, "greenMax": 0},
+ "tiles": [{"name": "wall", "srcWH": [235, 268], "bbox": [0, 0, 48, 48], "opaque": 1.0, "greenMax": 0}, {"name": "low1", "srcWH": [122, 138], "bbox": [5, 4, 42, 46], "opaque": 0.397, "greenMax": 0}, {"name": "low2", "srcWH": [171, 146], "bbox": [3, 10, 45, 46], "opaque": 0.487, "greenMax": 0}, {"name": "low3", "srcWH": [213, 170], "bbox": [4, 12, 44, 46], "opaque": 0.348, "greenMax": 0}, {"name": "abyss", "srcWH": [233, 236], "bbox": [0, 0, 48, 48], "opaque": 1.0, "greenMax": 0}],
+ "floor": {"srcMedian": 36.7, "scale": 1.0, "meanRGB": [36.1, 33.2, 43.9], "bytes": 41984}
+}

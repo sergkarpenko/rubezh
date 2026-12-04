@@ -300,7 +300,9 @@ export function campaignBanner(op: MissionOp, outcome: BattleOutcome): string {
     return outcome === 'перемога' ? 'СЕРЦЕ РОЗРИВУ ЗНИЩЕНО ✓ — ДРУГА ПЕРЕМОГА' : 'СЕРЦЕ РОЗРИВУ ВСТОЯЛО ✗ — повтор через добу';
   // п30.7 (ADR-0252): вилазка «по той бік» — евакуації немає, тож лише перемога чи поразка
   if (op === 'вилазка')
-    return outcome === 'перемога' ? 'ВИЛАЗКУ ВИГРАНО ✓' : 'ЗАГІН ЗАГИНУВ ПО ТОЙ БІК ✗ — повтор через добу, загроза +' + THREAT_BATTLE_LOST;
+    return outcome === 'перемога'
+      ? 'ВИЛАЗКУ ВИГРАНО ✓ — УЛАМОК ГОЛОСУ НАШ' // п30.9 (ADR-0254): остаточний текст
+      : 'ЗАГІН ЗАГИНУВ ПО ТОЙ БІК ✗ — повтор через добу, загроза +' + THREAT_BATTLE_LOST;
   // п30.8 (ADR-0253): фінал третьої мети — поразка, як «Серце» (+20)
   if (op === 'джерело')
     return outcome === 'перемога'
@@ -825,7 +827,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       cells,
       BCELL,
       px,
-      mission.briefing.region,
+      mission.briefing.region ?? (mission.briefing.op === 'вилазка' || mission.briefing.op === 'джерело' ? 'beyond' : undefined), // п30.9
       st.map.vision !== undefined,
       mission.briefing.op === 'штурм',
       battleDayLevel(mission.briefing) // п28.6 (ADR-0233): день — за годиною старту місії, до кінця бою
