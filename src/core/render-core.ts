@@ -438,7 +438,8 @@ export function pendingWard(queue: readonly Anim[]): Map<string, number> {
   return out;
 }
 
-// п31.6 (284 (а)): невидимого привида видно лише впритул до живого юніта гравця (правило hiddenFrom, ADR-0237 п. 4)
+// п31.6 (284 (а)): невидимого привида видно лише впритул до живого юніта гравця (правило hiddenFrom, ADR-0237 п. 4).
+// Живі — за станом після пачки: боєць, загиблий у ній, уже не «відкриває» привида (аудит PR #677: це ховає зайве, не видає)
 export function veiledSeen(at: Vec2, units: readonly Unit[]): boolean {
   return units.some((o) => o.alive && o.side === 'player' && distance(o.pos, at) <= 1);
 }
@@ -1004,7 +1005,9 @@ export function animsFromEvents(
       // п31.6 (284 (а)): бульбашка виростає на видимій цілі; ціль у тумані — без кадру (її й так не видно)
       const t = byId.get(e.targetId);
       const at = t === undefined ? undefined : posAt(t, i); // ціль могла піти далі в тій самій пачці
-      if (t !== undefined && at !== undefined && seenUnit(t, at)) anims.push(makeWardAnim(at, t.id, e.amount));
+      // аудит PR #677: на привиді, ще невидимому в мить чар, — лише впритул до бійця (кадр видав би його клітинку)
+      const shown = t !== undefined && at !== undefined && seenUnit(t, at) && (!veiledAt(t, i) || veiledSeen(at, units));
+      if (shown) anims.push(makeWardAnim(at, t.id, e.amount));
       i++;
       continue;
     }

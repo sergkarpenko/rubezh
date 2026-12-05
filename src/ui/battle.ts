@@ -119,7 +119,7 @@ import {
   type Anim,
   type TerrainCell,
 } from '../core/render-core';
-import { takeHpBefore, takeVeiledBefore } from './hp-track';
+import { noteVeiledStart, takeHpBefore, takeVeiledBefore } from './hp-track';
 import { el } from './dom';
 import { BCELL } from './grid';
 import { broodLines, type LogCat } from './journal';
@@ -753,6 +753,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // Патерн renderGeo: кадр еквівалентний малюванню з нуля.
     ctx.clearRect(0, 0, cv.width, cv.height);
     const st = mission.state;
+    noteVeiledStart(st); // п31.6 (аудит PR #677): знімок нерозкритих привидів до першої пачки
 
     const vis = visibleCells();
 

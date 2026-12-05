@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { makeUnit, type GameEvent, type Unit } from './core/combat';
 import { makeEnemy } from './core/enemies';
 import { makeTechnomancer } from './core/mission';
+import { noteVeiledStart, takeVeiledBefore } from './ui/hp-track';
+import type { GameState } from './core/combat';
 import {
   MOVE_MS_PER_CELL,
   WARD_MS,
@@ -142,6 +144,35 @@ describe('п31.6: хід привида, що розкрився в пачці (
     expect(ms.map((m) => m.veiled === true)).toEqual([true, false]);
   });
 
+  it('«Оберіг» на привиді, ще невидимому в мить чар, — без кадру вдалині від бійця, з кадром — упритул (аудит PR #677)', () => {
+    const { units, events } = ghostBatch();
+    const caster = makeEnemy('caster', 'c1', 1, { x: 0, y: 9 });
+    const cast: GameEvent = { type: 'ward', unitId: 'c1', targetId: 'g1', amount: 4 };
+    const far = animsFromEvents([cast, ...events], [...units, caster], undefined, undefined, undefined, new Set(), new Set(['g1']));
+    expect(far.some((a) => a.kind === 'ward')).toBe(false);
+    const near = animsFromEvents(
+      [...events.slice(0, 3), cast, ...events.slice(3)],
+      [...units, caster],
+      undefined,
+      undefined,
+      undefined,
+      new Set(),
+      new Set(['g1'])
+    );
+    expect(near.filter((a) => a.kind === 'ward').map((a) => (a.kind === 'ward' ? a.at : null))).toEqual([{ x: 4, y: 5 }]);
+  });
+
+  it('знімок: до першої пачки — з першого кадру місії, далі — після кожної пачки', () => {
+    const { ghost } = ghostBatch();
+    ghost.revealed = false;
+    const st = { units: [ghost] } as unknown as GameState;
+    noteVeiledStart(st);
+    ghost.revealed = true;
+    noteVeiledStart(st); // наявного знімка не міняє
+    expect(takeVeiledBefore(st)).toEqual(new Set(['g1']));
+    expect(takeVeiledBefore(st)).toEqual(new Set());
+  });
+
   it('veiledSeen — лише впритул до живого бійця; знімок — нерозкриті живі привиди', () => {
     const { units, ghost } = ghostBatch();
     expect([1, 2, 3, 4].map((x) => veiledSeen({ x, y: 5 }, units))).toEqual([false, false, false, true]);
@@ -182,6 +213,27 @@ describe('п31.6: бульбашка «Оберегу» за чергою ані
     expect(tr?.kind === 'tracer' ? tr.wardFx : undefined).toEqual([{ unitId: 'a2', before: 4, after: 1 }]);
     expect(pendingWard(anims).get('a2')).toBe(4);
     expect(pendingHp(anims).has('a2')).toBe(true);
+  });
+
+  it('поглинання вибухом — на кадрі вибуху, і в серії смертей', () => {
+    golem.ward = 1;
+    const boom: GameEvent[] = [
+      { type: 'ward_hit', unitId: 'a2', absorbed: 3, left: 1 },
+      { type: 'grenade', unitId: 's1', center: { x: 6, y: 3 }, hits: [{ unitId: 'a2', damage: 2 }] } as GameEvent,
+    ];
+    const b = animsFromEvents(boom, [caster, golem, soldier]).find((a) => a.kind === 'boom');
+    expect(b?.kind === 'boom' ? b.wardFx : undefined).toEqual([{ unitId: 'a2', before: 4, after: 1 }]);
+    golem.alive = false;
+    golem.hp = 0;
+    const kill: GameEvent[] = [
+      { type: 'ward_hit', unitId: 'a2', absorbed: 1, left: 0 },
+      { type: 'death', unitId: 'a2', killerId: 's1' } as GameEvent,
+      { type: 'shot', shooterId: 's1', targetId: 'a2', mode: 'snap', hit: true, damage: 9 },
+    ];
+    const tr = animsFromEvents(kill, [caster, golem, soldier]).find((a) => a.kind === 'tracer');
+    expect(tr?.kind === 'tracer' ? tr.wardFx : undefined).toEqual([{ unitId: 'a2', before: 1, after: 0 }]);
+    golem.alive = true;
+    golem.hp = golem.maxHp;
   });
 
   it('кадр бульбашки росте до WARD_R; «менше руху» — повний радіус одразу', () => {

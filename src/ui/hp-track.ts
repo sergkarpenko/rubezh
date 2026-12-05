@@ -21,3 +21,9 @@ export function takeVeiledBefore(state: GameState): Set<string> | undefined {
   lastVeiled.set(state, veiledSnapshot(state.units));
   return before;
 }
+
+// аудит PR #677: знімок до першої пачки бою — з першого кадру місії (інакше перша пачка вгадує з самої пачки й пропускає
+// привида, що вистрілив уже впритул, без події unveil). Наявного знімка не міняє.
+export function noteVeiledStart(state: GameState): void {
+  if (!lastVeiled.has(state)) lastVeiled.set(state, veiledSnapshot(state.units));
+}
