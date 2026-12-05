@@ -88,10 +88,11 @@ def build_row(path, name):
 
 def main():
     old = np.asarray(Image.open(OUT).convert('RGBA'))
-    if old.shape[0] not in (FR * 2, FR * len(ROWS)):
+    # з п21.6 атлас 672 завширшки і вищий за 480 (Т.320): ряд оперативника — перші FR рядків і п'ять кадрів
+    if old.shape[0] < FR or old.shape[1] < FR * 5:
         raise SystemExit(f'несподіваний розмір чинного атласа: {old.shape}')
     atlas = np.zeros((FR * len(ROWS), FR * 5, 4), np.uint8)
-    atlas[:FR] = old[:FR]  # ряд оперативника без змін (Т.134)
+    atlas[:FR] = old[:FR, : FR * 5]  # ряд оперативника без змін (Т.134)
     report = {}
     for row, name in enumerate(ROWS[1:], start=1):
         frames, info = build_row(SRC / f't194-{name}-sheet.jpg', name)

@@ -1,7 +1,7 @@
 // scripts/probe-variants.ts — probe варіантів політики бота кампанії (Т.236, кандидати процесу 124, 179 і 224 е):
 // той самий цикл simulateParty для кількох латок CAMPAIGN_POLICY на тих самих сідах — зведення за пресетом.
 // Заміняє тимчасові `proto/probe-t*.ts` кінця фаз (Т.230–Т.235; тека `proto/` у новий чат не доживає).
-// Поза CI, як sim-p8.5.ts і probe-t23.ts; ядро не змінюється:
+// Поза CI, як sim-p8.5.ts; ядро не змінюється:
 //   node scripts/run-ts.mjs scripts/probe-variants.ts -- --seeds 120 --presets норма,складний
 //   … -- --variant 'nobrew={"brew":[],"modules":{}}' --variant 'nonet={"projects":["armor","rift-anatomy","gate-bearing","gate-key"]}'
 //   … -- --self-test — перевірка розбору аргументів і зведення без партій
