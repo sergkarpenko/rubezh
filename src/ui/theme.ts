@@ -2,9 +2,12 @@
 // Палітра — змінні CSS у index.html (`:root` — чинна, `:root[data-theme='…']` — інші); модуль лише ставить
 // data-theme на <html>, просить рамку панелей своєї теми і зберігає вибір у localStorage поза сейвом (ADR-0026).
 // Канва (мапа міста, поле бою), портрети, картини бази й аркуші Gemini — без змін (рішення власника Т.280, п. 3).
+// п31.2 (ADR-0261 п. 2): лінії, підсвітки, туман і тло канви — у палітрі теми (onApply у main.ts ставить її в render.ts).
 // Помилки сховища — тихо (контракт аудіо-модуля, ADR-0059). Без анімацій переходу (ADR-0029).
 
-export type ThemeId = 'neon' | 'dawn' | 'brass';
+// п31.2: тип — у ядрі (src/core/canvas-palette.ts), бо за темою обирається палітра канви
+import type { ThemeId } from '../core/canvas-palette';
+export type { ThemeId };
 
 /** Теми в порядку кнопок перемикача; назви — рішення власника Т.280 (ADR-0228 п. 3). */
 export const THEMES: readonly { id: ThemeId; name: string }[] = [

@@ -21,6 +21,7 @@
 
 import htmlRaw from '../index.html?raw';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { CANVAS_PALETTES } from './core/canvas-palette';
 import {
   ATLAS_FRAME,
   ATLAS_POSE_COL,
@@ -676,9 +677,18 @@ describe('П6.13: нічна палітра — терен і фон', () => {
     expect(s.ops[1]).toEqual({ m: 'fillRect', args: [0, 0, 520, 520] });
   });
 
-  it('Т.161: NIGHT_BG — той самий колір, що CSS-тло канви в index.html (тряска оголяє край)', () => {
-    const m = /canvas \{[^}]*background: (#[0-9a-f]{6});/.exec(htmlRaw);
-    expect(m?.[1]).toBe(NIGHT_BG);
+  it('Т.161, п31.2: CSS-тло канви — --bg теми, і --bg кожної теми = тло кадру її палітри (тряска оголяє край)', () => {
+    expect(/canvas \{[^}]*background: rgb\(var\(--bg\)\);/.test(htmlRaw)).toBe(true);
+    const hex = (rgb: string): string =>
+      '#' +
+      rgb
+        .split(' ')
+        .map((v) => Number(v).toString(16).padStart(2, '0'))
+        .join('');
+    const bgOf = (sel: string): string => hex(new RegExp(sel + ' \\{[^}]*?--bg: (\\d+ \\d+ \\d+);').exec(htmlRaw)?.[1] ?? '');
+    expect(bgOf(':root')).toBe(NIGHT_BG);
+    for (const id of ['neon', 'dawn', 'brass'] as const)
+      expect(bgOf(id === 'neon' ? ':root' : ":root\\[data-theme='" + id + "'\\]")).toBe(CANVAS_PALETTES[id].bg);
   });
 
   it('клітинки малюються зі стороною cell−1 (проміжок — під сітку, урок П6.6)', () => {

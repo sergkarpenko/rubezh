@@ -7,6 +7,7 @@
 // (src/render.ts), планувальник кадрів ін'єктується викликачем.
 
 import type { BroodId } from './broods';
+import { CANVAS_PALETTES, type CanvasPalette } from './canvas-palette';
 import { JAM_RADIUS, VISION_RANGE, distance, lineCells, type GameEvent, type Side, type Unit, type Vec2 } from './combat';
 import type { EnemyKind } from './enemies';
 import { ENEMY_ORDER } from './enemies';
@@ -21,16 +22,14 @@ import { WORLD_H, WORLD_W, type GeoEvent } from './geo';
 // Фон канви — той самий колір, що й CSS-тло елемента (index.html): при трясці
 // translate оголює край 1–2px, і збіг кольорів лишає його непомітним.
 // П12.7: фон поглиблено до синьо-чорного (ніч кібернетичної епохи).
-export const NIGHT_BG = '#060a14';
+export const NIGHT_BG = '#060a14'; // = CANVAS_PALETTES.neon.bg (п31.2: тло теми — у палітрі канви)
 // Двотоновий терен: відкритий / завалений, у тумані — приглушені ті самі
 // тони (туман — лише рельєф, ADR-0006). «Легка варіація клітинок» — по одному
 // з чотирьох відтінків на клітинку за детермінованим хешем координат (без RNG,
 // ADR-0003): сусідні клітинки розрізняються, мозаїка стабільна між кадрами.
 // П12.7: тони зсунуті в синьо-чорну гаму під неонові акценти.
-const TERRAIN_OPEN = ['#0b1220', '#0d1424', '#0a1120', '#0c1322'];
-const TERRAIN_BLOCKED = ['#2b3a55', '#30405e', '#27354e', '#2e3d5a'];
-const TERRAIN_OPEN_FOG = ['#05080f', '#060a12', '#04070d', '#050911'];
-const TERRAIN_BLOCKED_FOG = ['#1a2233', '#1d2537', '#182030', '#1c2435'];
+// п31.2 (ADR-0261 п. 2): чотири таблиці тонів — у палітрі канви теми (src/core/canvas-palette.ts,
+// terrainOpen / terrainBlocked / terrainOpenFog / terrainBlockedFog; неон — ті самі кольори, що були тут).
 // Тонка напівпрозора НЕОНОВА сітка (П12.7): 1px у проміжках між клітинками
 // (клітинки малюються зі стороною cell−1 — сітка заповнює проміжок, урок П6.6).
 export const GRID_COLOR = 'rgba(0,229,255,0.08)';
@@ -130,8 +129,9 @@ export function cellHash(x: number, y: number): number {
 
 // Відтінок клітинки терену (чисте перетворення стану → колір, без Canvas):
 // два тони (відкритий / завалений) × туман/видимо, варіація — хеш клітинки.
-export function terrainShade(x: number, y: number, blocked: boolean, visible: boolean): string {
-  const shades = blocked ? (visible ? TERRAIN_BLOCKED : TERRAIN_BLOCKED_FOG) : visible ? TERRAIN_OPEN : TERRAIN_OPEN_FOG;
+// п31.2 (ADR-0261 п. 2): відтінки — з палітри теми; типово — неон
+export function terrainShade(x: number, y: number, blocked: boolean, visible: boolean, pal: CanvasPalette = CANVAS_PALETTES.neon): string {
+  const shades = blocked ? (visible ? pal.terrainBlocked : pal.terrainBlockedFog) : visible ? pal.terrainOpen : pal.terrainOpenFog;
   return shades[cellHash(x, y) % shades.length] ?? shades[0]!;
 }
 

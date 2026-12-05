@@ -72,6 +72,7 @@ import {
   initMetroMap,
   initMetroTiles,
   initUnitAtlas,
+  setCanvasTheme,
 } from './render';
 import { AnimEngine, calmAnim, geoTrailPoints, makeGeoScanAnim, makeGeoTrailAnim, makeTracerAnim, type Anim } from './core/render-core';
 // П5.3 (ADR-0026): партія і слоти збереження — із чистого ядра save.ts.
@@ -200,7 +201,13 @@ initGeoIcons((url, onLoad) => {
 // (CSS у index.html застосовує border-image лише під класом .panel-frame;
 // тести від ассета не залежать, сейви не зачіпаються — ADR-0026).
 // п28.4 (ADR-0231): тема кольору — до рамки панелей, щоб вантажилась одразу рамка обраної теми
-const theme = createTheme({ onApply: setPanelFrameTheme });
+// п31.2 (ADR-0261 п. 2): і палітра канви теми — поле бою й мапа малюються в кольорах обраної теми
+const theme = createTheme({
+  onApply: (id) => {
+    setPanelFrameTheme(id);
+    setCanvasTheme(id);
+  },
+});
 initPanelFrame((url, onLoad) => {
   const probe = new Image();
   probe.onload = () => {
@@ -1371,7 +1378,14 @@ if (typeof document !== 'undefined') {
     },
     reducedMotion: () => reducedMotionQuery?.matches === true, // Т.145: рядок-пояснення під тумблером
     tutorial, // п24.5 (ADR-0204): тумблер «Навчання»
-    theme, // п28.4 (ADR-0231): секція «Тема»
+    // п28.4 (ADR-0231): секція «Тема»; п31.2 — після вибору канву перемальовано в кольорах теми
+    theme: {
+      current: () => theme.current(),
+      set: (id) => {
+        theme.set(id);
+        repaintScene();
+      },
+    },
   });
   // Т.143 (ADR-0124): «менше руху» змінилось без перезавантаження — цикл зупинено (увімкнулось) чи поновлено
   // (знято, тумблер увімкнено) і сцену перемальовано: без ефектів ambient або з ними; слухач — після createSettings (Т.145)
