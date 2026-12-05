@@ -36,6 +36,9 @@ export interface SquadCardView {
   civilian?: true;
   // п27.7 (ADR-0226, 246 (в)): турель штурму — на телефоні компактна картка (аватар і смуга HP), 9 карток вміщаються
   turret?: true;
+  // п31.3 (ADR-0261 п. 3): броня бійця (> 0) — щит із числом у куті портрета; номер турелі — на компактній картці
+  armor?: number;
+  turretNo?: number;
 }
 
 // Префікс id кліпа аватара в смузі: той самий боєць є й у ростері (`av-cp-<id>`).
@@ -85,6 +88,8 @@ export function squadCards(
       ...(weapon !== null ? { weapon } : {}),
       ...(u.civilian === true ? { civilian: true as const } : {}),
       ...(u.turret === true ? { turret: true as const } : {}),
+      ...(u.turret !== true && u.armor !== undefined && u.armor > 0 ? { armor: u.armor } : {}),
+      ...(u.turret === true && turretNo(u.name) !== null ? { turretNo: turretNo(u.name)! } : {}),
       id,
       name: u.name,
       hp: status === 'down' ? 0 : (shown ?? shownHp.get(id) ?? u.hp),
@@ -97,6 +102,23 @@ export function squadCards(
       selected: status === 'ready' && id === selectedId,
     };
   });
+}
+
+// п31.3: номер турелі — число в кінці назви («Турель 2» → 2, assault.ts); без числа — null
+export function turretNo(name: string): number | null {
+  const m = /(\d+)$/.exec(name);
+  return m ? Number(m[1]) : null;
+}
+
+// п31.3 (ADR-0261 п. 3, макет набору 1): щит 18 × 20 px із числом броні — у куті портрета картки загону
+export function armorShieldHtml(armor: number): string {
+  return (
+    '<svg class="sq-armor" width="18" height="20" viewBox="0 0 18 20" aria-hidden="true">' +
+    '<path d="M9 1l7 2.6v5.6c0 4.6-3 8-7 9.8-4-1.8-7-5.2-7-9.8V3.6z" fill="rgb(var(--nk-16c))" stroke="rgb(var(--accent))" stroke-width="1.4"/>' +
+    '<text x="9" y="13.6" text-anchor="middle" font-size="10" font-weight="700" fill="rgb(var(--accent))">' +
+    armor +
+    '</text></svg>'
+  );
 }
 
 // Колір смуги HP — та сама шкала, що в ростері (hpColor у panels.ts), але яскравіша для смуги
@@ -149,8 +171,13 @@ export function civilianAvatarHtml(size: number): string {
 function avatarHtml(c: SquadCardView): string {
   if (c.civilian === true) return civilianAvatarHtml(SQUAD_AVATAR);
   // п16.4: шеврон звання — у куті аватара (на вузькій картці не забирає місця в позивного)
-  return c.rank !== undefined
-    ? '<span class="sq-av">' + portraitHtml(c.id, SQUAD_AVATAR, SQUAD_CLIP_PREFIX) + chevronHtml(c.rank) + '</span>'
+  // п31.3: щит броні — у тому самому куті над шевроном; номер турелі видно лише на компактній картці (index.html)
+  const extra =
+    (c.rank !== undefined ? chevronHtml(c.rank) : '') +
+    (c.armor !== undefined ? armorShieldHtml(c.armor) : '') +
+    (c.turretNo !== undefined ? '<span class="sq-tnum" aria-hidden="true">' + c.turretNo + '</span>' : '');
+  return extra !== ''
+    ? '<span class="sq-av">' + portraitHtml(c.id, SQUAD_AVATAR, SQUAD_CLIP_PREFIX) + extra + '</span>'
     : portraitHtml(c.id, SQUAD_AVATAR, SQUAD_CLIP_PREFIX);
 }
 
