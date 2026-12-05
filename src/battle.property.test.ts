@@ -58,6 +58,20 @@ import { botTurn } from './core/ai-bot';
 const RUN = { seed: 20261111, numRuns: 150 };
 const ROLES: BattleRole[] = ['medic', 'sniper', 'assault'];
 const key = (p: Vec2): string => p.x + ',' + p.y;
+const DIRS8: Vec2[] = [
+  { x: 1, y: 0 },
+  { x: 1, y: 1 },
+  { x: 0, y: 1 },
+  { x: -1, y: 1 },
+  { x: -1, y: 0 },
+  { x: -1, y: -1 },
+  { x: 0, y: -1 },
+  { x: 1, y: -1 },
+];
+// #649: нижні межі лічильників покриття (виміряно на сіді RUN; половина виміру)
+const SHELLS_MIN = 75;
+const JETS_MIN = 100;
+const SHIELDS_MIN = 60;
 const DIRS: Vec2[] = [
   { x: 1, y: 0 },
   { x: -1, y: 0 },
@@ -590,6 +604,99 @@ describe('property: бій на випадковому бойовищі', () => 
       }),
       RUN
     );
+  });
+
+  // #649 (282 (г)): у загальному property успішних снарядів ≈ 12 і струменів ≈ 28 на 150 боїв — тут у кожного оперативника
+  // «Грім» чи «Гейзер», а дія пробує всі клітинки (напрямки), поки хоч одна не пройде: успіх — інваріанти `broken`, невдала спроба
+  // не змінює стан; лічильники — запобіжник від того, що генератор перестане доходити до снарядів і струменів
+  it('арена з «Громом» і «Гейзером» у кожного: снаряди й струмені трапляються часто, інваріанти і відмова — як у загальному property', () => {
+    let shells = 0;
+    let jets = 0;
+    const heavyAct = fc.record({
+      t: fc.constantFrom('launch', 'jet', 'launch', 'jet', 'go', 'end', 'bot', 'shoot'),
+      u: fc.nat(5),
+      v: fc.nat(5),
+      x: fc.nat(80),
+      y: fc.nat(80),
+      m: fc.constantFrom<ShotMode>('auto', 'snap', 'aimed'),
+    });
+    fc.assert(
+      fc.property(arenaArb, fc.array(heavyAct, { maxLength: 40, size: 'max' }), (arena, acts) => {
+        const s = build(arena);
+        let n = 0;
+        for (const u of s.units) {
+          if (u.side !== 'player') continue;
+          const mods = n % 2 === 0 ? (['mag', 'long-barrel', 'scope'] as const) : (['long-barrel'] as const);
+          u.weapon = weaponWith(HEAVY_WEAPONS[n % 2], mods[Math.floor((n + arena.seed) / 2) % mods.length]);
+          n++;
+        }
+        const ids = all(s)
+          .map((u) => u.id)
+          .sort()
+          .join();
+        for (const a of acts) {
+          if (a.t === 'launch' || a.t === 'jet') {
+            const who = s.units.find((x) => x.alive && x.side === s.activeSide && (a.t === 'launch' ? x.weapon.launcher : x.weapon.jet));
+            if (who !== undefined) {
+              const cells = s.map.width * s.map.height;
+              const tries = a.t === 'launch' ? cells : 8;
+              for (let k = 0; k < tries; k++) {
+                const before = snap(s);
+                try {
+                  if (a.t === 'launch') {
+                    const c = (a.x + k) % cells;
+                    launchShell(s, who.id, { x: c % s.map.width, y: Math.floor(c / s.map.width) });
+                    shells++;
+                  } else {
+                    const d = DIRS8[(a.x + k) % 8];
+                    steamJet(s, who.id, d);
+                    jets++;
+                  }
+                  break; // успіх — одна дія за хід
+                } catch (e) {
+                  if ((e as Error).constructor !== Error) throw e;
+                  expect(snap(s), 'відмова змінила стан: ' + a.t).toBe(before);
+                }
+              }
+            }
+          } else {
+            act(s, { ...a, x: a.x % 9, y: a.y % 9 }, true);
+          }
+          expect(broken(s, ids), 'після дії ' + JSON.stringify(a)).toEqual([]);
+        }
+      }),
+      RUN
+    );
+    expect(shells, 'успішних снарядів «Грому» на 150 боях').toBeGreaterThanOrEqual(SHELLS_MIN);
+    expect(jets, 'успішних струменів «Гейзера» на 150 боях').toBeGreaterThanOrEqual(JETS_MIN);
+  });
+
+  // #649 (286 (в)): щит Вартового — 3 бої зі 150 у загальному property; тут Вартовий у кожному бою (спот 63–69 на місці
+  // ворога), боти й постріли — до 80 дій — оракул `broken` (влучання без щита на другій стадії з живим вузлом, щит — шкода 0)
+  // працює не вакуально: подій `boss_shield` має бути помітно
+  it('арена з Вартовим у кожному бою: щит спрацьовує часто, оракул щита не порушено', () => {
+    let shields = 0;
+    const wardenArena = arenaArb.map((a) => ({ ...a, spots: a.spots.map((sp, i) => (i === 1 ? 63 + (sp % 7) : sp)) }));
+    const botAct = fc.record({
+      t: fc.constantFrom('bot', 'bot', 'bot', 'end', 'go', 'shoot'),
+      u: fc.nat(5),
+      v: fc.nat(5),
+      x: fc.integer({ min: 0, max: 9 }),
+      y: fc.integer({ min: 0, max: 9 }),
+      m: fc.constantFrom<ShotMode>('auto', 'snap', 'aimed'),
+    });
+    fc.assert(
+      fc.property(wardenArena, fc.array(botAct, { minLength: 20, maxLength: 80, size: 'max' }), (arena, acts) => {
+        const s = play(arena, acts as Act[], true);
+        expect(
+          all(s).some((u) => u.kind === 'warden'),
+          'Вартовий у бою'
+        ).toBe(true);
+        shields += s.log.filter((e) => e.type === 'boss_shield').length;
+      }),
+      RUN
+    );
+    expect(shields, 'подій щита Вартового на 150 боях').toBeGreaterThanOrEqual(SHIELDS_MIN);
   });
 
   // Т.18 (ADR-0087): найменший приклад знахідки Т.15. Лінія (2,0)→(0,1) проходить

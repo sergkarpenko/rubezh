@@ -18,7 +18,7 @@ import { FACE_ORDER, LOOK_AS } from '../src/core/render-core';
 import { TICK_MINUTES } from '../src/core/geo';
 import { MISSION_MAP_H, MISSION_MAP_W, squadZone } from '../src/core/mission';
 import { BASE_SQUAD_ZONE } from '../src/core/base-map';
-import { type Vec2 } from '../src/core/combat';
+import { type Unit, type Vec2 } from '../src/core/combat';
 import {
   FIGHTER_COLORS,
   HP_BAR_Y,
@@ -33,6 +33,10 @@ import {
   zoneOutlineSegments,
 } from '../src/core/render-core';
 import { type CareerBranch } from '../src/core/career';
+import { scenarioParty } from '../src/core/scenarios';
+import { canEnterSecondGoal, enterSecondGoal, heartOpen, sealOpen } from '../src/core/second-goal';
+import { REGION_IDS } from '../src/core/regions';
+import { deserializeParty } from '../src/core/save';
 import { CoreMirror, enemyLine, unitLine } from './mirror';
 
 const SEED = 42;
@@ -332,7 +336,12 @@ async function expectBattleFits(page: Page, label: string, minField: number): Pr
 
 // Т.131 (ADR-0120): меню на ворогові — видно, у межах поля, не на клітинці демона, кнопки ≥ 40 px
 // заввишки, шанс швидкого пострілу — як у дзеркалі (обчислені рамки, від шрифту не залежить)
-async function expectEnemyMenu(page: Page, mirror: CoreMirror, shot: NonNullable<ReturnType<CoreMirror['shotOption']>>): Promise<void> {
+async function expectEnemyMenu(
+  page: Page,
+  mirror: CoreMirror,
+  shot: NonNullable<ReturnType<CoreMirror['shotOption']>>,
+  pick?: (target: Unit) => boolean
+): Promise<void> {
   const menu = page.locator('#benemy');
   await expect(menu).toBeVisible();
   await expect(menu.locator('.em-name')).toHaveText(shot.target.name);
@@ -363,7 +372,7 @@ async function expectEnemyMenu(page: Page, mirror: CoreMirror, shot: NonNullable
   expect(bust).toMatchObject({ w: 384, h: 1056, size: [40, 40] }); // п30.9 (ADR-0254): ряд 10 — Аватар Голосу
   expect(bust.pos).toBe(-(ENEMY_NAMES[kind].indexOf(own) % 4) * 40 + 'px ' + -FACE_ORDER.indexOf(LOOK_AS[kind]) * 40 + 'px');
   await expect(menu.locator('[data-act="snap"] .em-meta')).toHaveText(
-    shot.shooter.weapon.modes.snap.apCost + ' AP · ~' + mirror.shotOption('snap')!.chancePct + '%'
+    shot.shooter.weapon.modes.snap.apCost + ' AP · ~' + mirror.shotOption('snap', pick)!.chancePct + '%'
   );
   const check = async (label: string): Promise<void> => {
     const m = await page.evaluate(
@@ -789,6 +798,14 @@ test('сценарій приймання ADR-0030: партія → місія 
       win: window.innerHeight,
     }));
     expect(helpStory.h, 'вкладка «Сюжет» вища за вікно на 1024×768').toBeLessThanOrEqual(helpStory.win - 32);
+    // #654 (280 (є)): вкладка «Вороги й спорядження» теж вміщується на 1024 × 768 (раніше — лише на 1366 × 768)
+    await page.locator('#btn-help-tab-foes').click();
+    await expect(page.locator('#help-foes')).toContainText('Вартовий Серця');
+    const helpFoesSmall = await page.evaluate(() => ({
+      h: Math.round(document.querySelector<HTMLElement>('#help-screen .help-box')!.getBoundingClientRect().height),
+      win: window.innerHeight,
+    }));
+    expect(helpFoesSmall.h, 'вкладка «Вороги й спорядження» вища за вікно на 1024×768').toBeLessThanOrEqual(helpFoesSmall.win - 32);
     await page.locator('#btn-help-close').click();
     // Т.43: з третьою кнопкою часу шапка на 1024 × 768 лишається в один рядок
     // (кнопки часу на одній висоті з чипами), сторінка — у вікні
@@ -2700,6 +2717,130 @@ async function touchAudit(page: Page, root: string): Promise<{ small: string[]; 
     return { small, total, hscroll: document.documentElement.scrollWidth > window.innerWidth };
   }, root);
 }
+
+// #651 (213 (б)): меню на ворогові для типу, іншого за демона — сценарій «Нові типи ворогів» (ADR-0172): у місії голем і око
+// (rows бюстів — за LOOK_AS типу, ім'я з пулу свого типу, рамки меню — expectEnemyMenu)
+test('#651: меню на ворогові — тип, інший за демона (сценарій «Нові типи ворогів»)', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.addInitScript(() => {
+    localStorage.setItem('rubezh.settings.tutorial', 'off');
+    localStorage.setItem('rubezh.settings.story', 'off');
+  });
+  await page.goto('./');
+  const helpClose = page.locator('#btn-help-close');
+  if (await helpClose.isVisible()) await helpClose.click();
+  await page.locator('#btn-start-scenarios').click();
+  await page.locator('.scenario-item[data-scenario="kinds"]').click();
+  await expect(page.locator('#geo-panel')).toBeVisible();
+  const mirror = new CoreMirror(0, 'норма', scenarioParty('kinds'));
+  await expect(page.locator('#ops button.mission')).toHaveCount(mirror.targets().length);
+  await page.locator('#ops button.mission').first().click();
+  await page.locator('#btn-deploy').click();
+  mirror.launch(mirror.targets()[0]!.id);
+  await expect(page.locator('#battle-panel')).toBeVisible();
+  const other = (u: Unit): boolean => u.kind !== 'demon';
+  let shot = mirror.shotOption('snap', other);
+  for (let i = 0; i < 8 && shot === null; i++) {
+    await endTurnOnPage(page, mirror, 'space');
+    expect(mirror.outcome(), 'бій скінчився, поки не з’явився тип, інший за демона').toBe('триває');
+    shot = mirror.shotOption('snap', other);
+  }
+  if (shot === null) throw new Error('Жоден тип, інший за демона, не вийшов на лінію вогню');
+  await tap(page, shot.shooter.pos);
+  await tap(page, shot.target.pos); // без зведеного режиму — меню на ворогові
+  await expectEnemyMenu(page, mirror, shot, other);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#benemy')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+// #652 (260 (д)): друга мета — «Грати далі» після Брами: екран перемоги ховається, у журналі «Друга мета» із загрозою
+// дзеркала (enterSecondGoal), в «Операціях» — печать (кнопка району, відкритого дзеркалом); запуск печаті — бій «Якоря»
+test('#652: «Грати далі» після Брами — друга мета, печать в «Операціях», бій печаті', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.addInitScript(() => {
+    localStorage.setItem('rubezh.settings.tutorial', 'off');
+    localStorage.setItem('rubezh.settings.story', 'off');
+  });
+  await page.goto('./');
+  const helpClose = page.locator('#btn-help-close');
+  if (await helpClose.isVisible()) await helpClose.click();
+  await page.locator('#btn-start-new').click();
+  await page.locator('#new-game-more').evaluate((d) => ((d as HTMLDetailsElement).open = true));
+  await page.locator('#new-game-seed').fill(String(SEED));
+  await page.locator(`input[name="new-game-preset"][value="${PRESET}"]`).check();
+  await page.locator('#btn-new-game-start').click();
+  await expect(page.locator('#geo')).toBeVisible();
+  await openSave(page);
+  await page.locator('#btn-save-1').click();
+  await expect(page.locator('#log')).toContainText('Збережено: слот 1.');
+  const good = await page.evaluate(() => localStorage.getItem('rubezh.save.1')!);
+  const won = JSON.parse(good) as { state: { campaign: { status: string } } };
+  won.state.campaign.status = 'перемога'; // як Т.61: перемога над Брамою без бою
+  const saved = JSON.stringify(won);
+  await page.evaluate((v) => localStorage.setItem('rubezh.save.1', v), saved);
+  // дзеркало: той самий сейв, «Грати далі» = enterSecondGoal
+  const mirror = new CoreMirror(SEED, PRESET, deserializeParty(saved));
+  expect(canEnterSecondGoal(mirror.party.campaign), 'сейв — перемога над Брамою, другої мети ще немає').toBe(true);
+  await page.locator('#btn-load-1').click();
+  await expect(page.locator('#campaign-victory')).toBeVisible();
+  await page.locator('#btn-continue').click();
+  enterSecondGoal(mirror.party);
+  await expect(page.locator('#campaign-victory')).toBeHidden();
+  expect(mirror.party.campaign.status).toBe('триває');
+  await expect(page.locator('#log')).toContainText(
+    'Друга мета: закрийте Розрив у районах — загроза знову росте (' + mirror.party.campaign.threat + ')'
+  );
+  const open = REGION_IDS.filter((r) => sealOpen(mirror.party, r));
+  expect(heartOpen(mirror.party), 'до печатей «Серце» зачинене').toBe(false);
+  expect(open.length, 'дзеркало: печаті відкриті').toBeGreaterThan(0);
+  await expect(page.locator('#ops [id^="btn-seal-"]')).toHaveCount(open.length);
+  for (const r of open) await expect(page.locator('#btn-seal-' + r)).toBeEnabled();
+  await expect(page.locator('#btn-heart')).toHaveCount(0);
+  await expect(page.locator('#ops')).toContainText('Печать Розриву');
+  // бій печаті — «Якір»: вікно спорядження, висадка, панель бою з типом «печать Розриву»
+  await page.locator('#btn-seal-' + open[0]).click();
+  await page.locator('#btn-deploy').click();
+  await expect(page.locator('#battle-panel')).toBeVisible();
+  await expect(page.locator('#bctx-kind')).toHaveText('печать Розриву');
+  expect(errors).toEqual([]);
+});
+
+// #654 (264 (в)): на 320 px сім вкладок «Як грати» лягають не більше ніж у два рядки (flex-wrap), жодна не виходить
+// за край вікна по горизонталі, сторінка не прокручується вбік; на кожній вкладці рядів не більше двох
+test('#654: «Як грати» на 320 × 568 — вкладки не більше ніж у два рядки, у межах вікна', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 320, height: 568 } });
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    localStorage.setItem('rubezh.settings.tutorial', 'off');
+    localStorage.setItem('rubezh.settings.story', 'off');
+  });
+  const errors = watchErrors(page);
+  await page.goto('./');
+  await expect(page.locator('#help-screen .help-box')).toBeVisible();
+  for (const id of ['basics', 'battle', 'growth', 'city', 'story', 'decisions', 'foes']) {
+    await page.locator(`#btn-help-tab-${id}`).click();
+    const m = await page.evaluate(() => {
+      const tabs = [...document.querySelectorAll<HTMLElement>('#help-screen .help-tabs button')];
+      const rects = tabs.map((b) => b.getBoundingClientRect());
+      return {
+        n: tabs.length,
+        rows: new Set(rects.map((r) => Math.round(r.top))).size,
+        left: Math.round(Math.min(...rects.map((r) => r.left))),
+        right: Math.round(Math.max(...rects.map((r) => r.right))),
+        vw: window.innerWidth,
+        hscroll: document.documentElement.scrollWidth > window.innerWidth,
+      };
+    });
+    expect(m.n, 'вкладок «Як грати»').toBe(7);
+    expect(m.rows, `вкладка «${id}»: рядів вкладок на 320 px`).toBeLessThanOrEqual(2);
+    expect(m.left, `вкладка «${id}»: смуга вкладок виходить ліворуч`).toBeGreaterThanOrEqual(0);
+    expect(m.right, `вкладка «${id}»: смуга вкладок виходить праворуч`).toBeLessThanOrEqual(m.vw);
+    expect(m.hscroll, `вкладка «${id}»: прокрутка вбік`).toBe(false);
+  }
+  expect(errors, `помилки сторінки: ${errors.join(' | ')}`).toEqual([]);
+  await context.close();
+});
 
 for (const win of TOUCH_WINDOWS) {
   test.describe(`п24.2: дотик — ${win.name}`, () => {

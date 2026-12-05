@@ -82,8 +82,8 @@ export class CoreMirror {
   readonly party: Party;
   private mission: Mission | null = null;
 
-  constructor(seed: number, preset: DifficultyPreset) {
-    this.party = createParty(seed, preset);
+  constructor(seed: number, preset: DifficultyPreset, party?: Party) {
+    this.party = party ?? createParty(seed, preset); // #651: партія сценарію (scenarioParty) — замість createParty
   }
 
   // --- геосцена ---
@@ -383,11 +383,12 @@ export class CoreMirror {
   // Перша пара «стрілець → видима ціль»: ті самі перевірки, що у
   // validFireTargets (battle.ts) — туман, дальність зброї, лінія вогню — плюс
   // запас AP на режим пострілу.
-  shotOption(mode: ShotMode): ShotOption | null {
+  // #651: `pick` — лише цілі, що його задовольняють (напр. тип, інший за демона)
+  shotOption(mode: ShotMode, pick: (target: Unit) => boolean = () => true): ShotOption | null {
     for (const shooter of this.squad()) {
       if (shooter.ap < shooter.weapon.modes[mode].apCost) continue;
       for (const target of this.state.units) {
-        if (target.side !== 'alien' || !target.alive || !this.sees(target)) continue;
+        if (target.side !== 'alien' || !target.alive || !pick(target) || !this.sees(target)) continue;
         if (distance(shooter.pos, target.pos) > shooter.weapon.range) continue;
         if (!hasLineOfSight(this.state, shooter.pos, target.pos, shooter.side)) continue;
         // п20.2 (ADR-0166): шанс з укриттям цілі — як меню на ворогові і тап по цілі в бою місії

@@ -5,6 +5,7 @@
 // команди перевіряються твердження про стан партії. Сід фіксований (ADR-0003).
 
 import { REGION_IDS, TRUST_MAX, type RegionId } from './core/regions';
+import { SEAL_RETURN_TRUST } from './core/second-goal';
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import type { Vec2 } from './core/combat';
@@ -1149,6 +1150,35 @@ describe('property: партія під випадковими командам�
         }),
         RUN
       );
+    },
+    PARTY_TIMEOUT
+  );
+});
+
+// #649 (258 (д), 260 (г), 286 (б)): запобіжник покриття — скільки партій генератора доходить до сюжетного вибору,
+// до «Грати далі» і до закритої печаті з довірою району ≥ 25; повернення району, що вийшов (286 (б), `r.out`), генератор не досягає — не покрито; без нього генератор міг би перестати їх досягати непомітно
+describe('property: покриття генератора партій', () => {
+  it(
+    'до сюжетного вибору, «Грати далі» й закриття печаті з довірою району ≥ 25 доходить помітна частка партій',
+    () => {
+      let choice = 0;
+      let second = 0;
+      let returned = 0;
+      let games = 0;
+      fc.assert(
+        fc.property(partyArb, ([seed, preset, cmds]) => {
+          const p = play(seed, preset, cmds, false);
+          games++;
+          if (p.geo.log.some((e) => e.type === 'story_choice')) choice++;
+          if (p.geo.log.some((e) => e.type === 'second_goal')) second++;
+          if (p.geo.log.some((e) => e.type === 'rift_sealed' && p.campaign.regions[e.region].trust >= SEAL_RETURN_TRUST)) returned++;
+        }),
+        RUN
+      );
+      expect(games).toBe(RUN.numRuns);
+      expect(choice, 'партій із сюжетним вибором (вимір 9 зі 100)').toBeGreaterThanOrEqual(4);
+      expect(second, 'партій із «Грати далі» (вимір 15 зі 100)').toBeGreaterThanOrEqual(7);
+      expect(returned, 'партій із закритою печаттю району, довіра ≥ 25 (вимір 12 зі 100)').toBeGreaterThanOrEqual(6);
     },
     PARTY_TIMEOUT
   );
