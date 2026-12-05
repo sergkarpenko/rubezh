@@ -69,6 +69,7 @@ import {
   initBaseTiles,
   initLowCover,
   initMissionObjects,
+  initIncidentIcons,
   initMetroMap,
   initMetroTiles,
   initUnitAtlas,
@@ -167,6 +168,7 @@ const loadImage = (url: string, onLoad: (img: CanvasImageSource) => void): void 
 initDistrictTiles(loadImage);
 initDistrictFloors(loadImage);
 initBeyondTiles(loadImage); // п30.9 (ADR-0254): тайли й підлога «того боку»
+initIncidentIcons(loadImage); // п31.5 (Т.330): значки інцидентів на мапі з аркуша Gemini; без них — кодом
 initBaseTiles(loadImage); // п27.7 (ADR-0226): тайли й підлога штурму бази
 
 // Позафазна лінія «візуальні порівняння» (з п19.5 — картина «Живі береги», ADR-0163; з п21.2 —

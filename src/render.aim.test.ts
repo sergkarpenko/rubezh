@@ -95,10 +95,17 @@ describe('п21.6: напрям кадру пострілу і вигляди з 
     expect(MUZZLE_AIM.eye!.up.x).toBeLessThan(report.eye!.idleBox[0]!);
     expect(MUZZLE_AIM.eye!.down.x).toBeLessThan(report.eye!.idleBox[0]!);
     // дуло — за переднім краєм «стій» у бік погляду (аудит PR #543: якір на носку чобота лежав під корпусом)
-    expect(MUZZLE_AIM.player!.down.x).toBeGreaterThan(report.soldier!.idleBox[2]!);
     expect(MUZZLE_AIM.player!.up.x).toBeGreaterThan(report.soldier!.idleBox[2]!);
-    expect(MUZZLE_AIM.alien!.down.x).toBeLessThan(report.demon!.idleBox[0]!);
     expect(MUZZLE_AIM.alien!.up.x).toBeLessThan(report.demon!.idleBox[0]!);
+    // п31.5 (Т.330; 214 (б), 218 (б)): ствол «униз» майже вертикальний — дуло попереду колонки ступнів і в нижній чверті «стій»
+    // (STEEP_DOWN конвертера)
+    for (const [k, r, f] of [
+      ['player', report.soldier!, 1],
+      ['alien', report.demon!, -1],
+    ] as const) {
+      expect(f * MUZZLE_AIM[k]!.down.x).toBeGreaterThan(f * r.anchorX);
+      expect(MUZZLE_AIM[k]!.down.y).toBeGreaterThanOrEqual(r.idleBox[3]! - Math.floor((r.idleBox[3]! - r.idleBox[1]!) / 4));
+    }
     // ствол угору — вище, униз — нижче за бічний якір того самого вигляду
     for (const k of ['player', 'alien', 'golem', 'eye'] as const) {
       expect(MUZZLE_AIM[k]!.up.y).toBeLessThan(MUZZLE_ANCHOR[k].y);

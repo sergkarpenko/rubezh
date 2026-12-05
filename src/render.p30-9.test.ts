@@ -10,6 +10,7 @@ import {
   drawAnimFrame,
   drawNightTerrain,
   initBeyondTiles,
+  beyondWallCol,
   initMetroMap,
   initMetroTiles,
   lowCoverCol,
@@ -132,11 +133,28 @@ describe('п30.9: тайли й підлога «того боку» (assets/bey
     const r = ctxRec();
     drawNightTerrain(r.ctx, 48 * 5, 48 * 5, cells, 48, 1, 'beyond');
     const own = draws(r.calls, tiles);
-    expect(own).toContainEqual([tiles, 0, 0, 48, 48, 0, 0, 48, 48]);
+    expect(own).toContainEqual([tiles, beyondWallCol(0, 0) * 48, 0, 48, 48, 0, 0, 48, 48]); // п31.5: варіант стіни
     expect(own).toContainEqual([tiles, (1 + lowCoverCol(2, 0)) * 48, 0, 48, 48, 96, 0, 48, 48]);
     expect(own).toContainEqual([tiles, 4 * 48, 0, 48, 48, 144, 48, 48, 48]);
     expect(own).toHaveLength(3);
     expect(r.calls.find((c) => c.m === 'drawImage')!.args[0]).toBe(floor);
+  });
+
+  it('п31.5 (аудит PR #676): маса стін «того боку» — чверті одного варіанта; без «того боку» — стіна метро (стовпець 0)', () => {
+    ready();
+    const mass: TerrainCell[] = [0, 1, 2].map((x) => ({ x, y: 4, blocked: true, visible: true }));
+    const r = ctxRec();
+    drawNightTerrain(r.ctx, 48 * 5, 48 * 5, mass, 48, 1, 'beyond');
+    const col = beyondWallCol(0, 4) * 48;
+    const sx = draws(r.calls, tiles).map((a) => a[1] as number);
+    expect(sx.length).toBeGreaterThan(3);
+    for (const x of sx) expect(x >= col && x < col + 48).toBe(true);
+    const metro = ctxRec();
+    drawNightTerrain(metro.ctx, 48 * 5, 48 * 5, mass, 48);
+    expect(draws(metro.calls, tiles)).toEqual([]);
+    const walls = metro.calls.filter((c) => c.m === 'drawImage' && (c.args[6] as number) >= 4 * 48 && (c.args[6] as number) < 5 * 48);
+    expect(walls.length).toBeGreaterThan(0);
+    for (const w of walls) expect(w.args[1] as number).toBeLessThan(48);
   });
 
   it('аудит PR #630: з ассетами «того боку» декору метро немає; без них — кадр як без району (до п30.9)', () => {
