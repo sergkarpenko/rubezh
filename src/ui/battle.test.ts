@@ -912,6 +912,42 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     expect(ops2.some((o) => o.startsWith('fillText(0,'))).toBe(false);
   });
 
+  it('#638: боєць, що загинув від реакційного вогню посеред ходу, у кадрі руху — один силует (анімаційний шар)', () => {
+    const f = makeFixture();
+    f.battle.launch(firstTarget(f));
+    const g = createGame({
+      map: { width: 20, height: 20, blocked: new Set<string>() },
+      units: [
+        makeUnit({ id: 's1', side: 'player', name: 'Гарт', pos: { x: 4, y: 2 }, hp: 7, maxHp: 10 }),
+        makeUnit({ id: 'a1', side: 'alien', name: 'Морок', pos: { x: 8, y: 2 }, hp: 10, maxHp: 10 }),
+      ],
+    });
+    const mover = g.units[0]!;
+    const move = makeMoveAnim(
+      mover,
+      [
+        { x: 2, y: 2 },
+        { x: 3, y: 2 },
+        { x: 4, y: 2 },
+      ],
+      true
+    ); // HP 7 — до пострілу
+    mover.hp = 0;
+    mover.alive = false; // стан ядра фінальний: загинув у клітинці 4,2
+    f.ui.mission!.state = g;
+    f.deps.anim.active = () => move;
+    f.deps.anim.queued = () => [move, makeTracerAnim('alien', { x: 8, y: 2 }, { x: 4, y: 2 }, true), makeDeathAnim(mover)];
+    const ops = withRecCtx(() => f.battle.renderBattle());
+    expect(ops.some((o) => o.startsWith('fillText(7,'))).toBe(true); // силует у русі — анімаційний шар
+    expect(ops.some((o) => o.startsWith('fillText(0,'))).toBe(false); // і не ще один у клітинці смерті
+    // кадр руху відіграно (далі трасер) — загиблий стоїть у клітинці смерті до свого кадру
+    const tracer = makeTracerAnim('alien', { x: 8, y: 2 }, { x: 4, y: 2 }, true);
+    f.deps.anim.active = () => tracer;
+    f.deps.anim.queued = () => [tracer, makeDeathAnim(mover)];
+    const ops2 = withRecCtx(() => f.battle.renderBattle());
+    expect(ops2.some((o) => o.startsWith('fillText(0,'))).toBe(true);
+  });
+
   it('Т.218: HP за чергою — влучання ще летить: живий демон з HP 4 і загиблий показують HP до свого кадру', () => {
     const f = makeFixture();
     f.battle.launch(firstTarget(f));

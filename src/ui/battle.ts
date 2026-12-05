@@ -620,7 +620,9 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       order = squadOrder(mission.state);
       squadOrders.set(mission, order);
     }
-    const html = squadStripHtml(squadCards(mission.state, order, ui.selectedId, squadCareers.get(mission)));
+    // #639: HP карток — за чергою анімацій, як смуга HP на полі (Т.218): число міняється у мить влучання, а не раніше трасера
+    const hp = pendingHp(deps.anim.queued());
+    const html = squadStripHtml(squadCards(mission.state, order, ui.selectedId, squadCareers.get(mission), hp));
     const box = el('bsquad');
     if (html === squadHtml && box.childElementCount > 0) return;
     squadHtml = html;
@@ -924,8 +926,12 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         // Фікс фідбеку валідації П14.8: смерть у черзі ще не відтворена —
         // силует стоїть до свого кадру згасання (анімаційний шар далі
         // відтворить смерть); позиція — з кадру смерті (стан вже фінальний).
-        const at = pendingDeath.get(u.id);
-        if (at === undefined) continue;
+        // #638: загиблий посеред свого ходу (реакційний вогонь) — під час кадру руху його малює анімаційний шар,
+        // а не ще й клітинка смерті (подвійний силует); хід демона ще в черзі — стоїть на початку шляху, як живий
+        if (u.id === movingId) continue;
+        const death = pendingDeath.get(u.id);
+        if (death === undefined) continue;
+        const at = (u.side === 'alien' ? pendingMove.get(u.id) : undefined) ?? death;
         if (u.side === 'alien' && !vis.has(at.x + ',' + at.y)) continue; // туман не розкривається
         drawUnitSprite(ctx, {
           side: u.side,

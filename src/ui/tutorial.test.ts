@@ -163,6 +163,19 @@ describe('п24.5: createTutorial — черга, кнопки, тумблер, �
     expect(document.getElementById('tut-text')!.textContent).toBe(TUT_CARDS['tut-zoom'].touch);
   });
 
+  it('#646: нова картка геосцени («Зонд») — reveal згортає журнал над «Операціями»; картки бою — без reveal', () => {
+    const revealed: string[] = [];
+    const t = createTutorial({ hints: () => hints, overlayOpen: () => overlay, store: store(), reveal: (k) => revealed.push(k) });
+    t.observe(facts({ probeDetected: true }));
+    expect(card()).toBe('tut-geo');
+    expect(revealed).toEqual(['tut-geo']);
+    t.observe(facts({ probeDetected: true })); // та сама картка на екрані — журнал, відкритий потім, не згортаємо
+    expect(revealed).toEqual(['tut-geo']);
+    t.observe(battle());
+    expect(card()).toBe('tut-select');
+    expect(revealed).toEqual(['tut-geo']); // картка бою — журнал у бою смугою, не згортаємо
+  });
+
   it('дія закриває поточну картку; дія до показу — картку не показуємо (ключ — показано)', () => {
     const t = make();
     t.observe(battle());
