@@ -61,6 +61,7 @@ import {
   wallQuads,
   type Anim,
   type RoleAnim,
+  type WardAnim,
   type GeoIcon,
   type TerrainCell,
   type UnitFigure,
@@ -204,12 +205,15 @@ export const ATLAS_FRAME = 96; // кадр атласу, px
 export const ATLAS_COLS = 5; // кадри пози: idle, walk1, walk2, fire, death (п21.6: атлас — 7 стовпців, ATLAS_AIM_COL)
 export const ATLAS_UNIT = UNIT_DRAW; // сторона кадру на полі (Т.132: 68)
 // п29.6 (ADR-0240): розмір атласа — 7 стовпців × 11 рядів (запасний шар бюста в меню на ворогові); п30.9 (ADR-0254) — 12 рядів;
-// п31.5 (Т.330, ADR-0261 п. 6) — 13: ряд 12 — цивільний (CIVILIAN_ATLAS_ROW)
+// п31.5 (Т.330, ADR-0261 п. 6) — 13: ряд 12 — цивільний (CIVILIAN_ATLAS_ROW); п31.6 (Т.331) — 14: ряд 13 — техномант
 export const UNIT_ATLAS_W = ATLAS_FRAME * 7;
-export const UNIT_ATLAS_H = ATLAS_FRAME * 13;
+export const UNIT_ATLAS_H = ATLAS_FRAME * 14;
 // п31.5 (Т.330): цивільний «Порятунку» з аркуша Gemini (`scripts/assets/convert_p31_t330.py`) — натив праворуч, як оперативник;
 // стовпці 0–2 — стоїть і крок, 3 — пригнувся (поза вогню, цивільний не стріляє), 4 — лежить. Без атласа — кодом.
 export const CIVILIAN_ATLAS_ROW = 12;
+// п31.6 (Т.331, ADR-0261 п. 6; 280 (е)): техномант «Ескорту» без статичного кадру — ряд з аркуша Gemini
+// (`scripts/assets/convert_p31_t331.py`), розклад стовпців — як у цивільного. Без атласа — кадр аркуша місій, далі кодом.
+export const TECHNOMANCER_ATLAS_ROW = 13;
 
 export type UnitPose = 'idle' | 'walk' | 'fire' | 'death';
 
@@ -1149,7 +1153,8 @@ export function drawSoldierSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteVi
     if (unitAtlasImg !== null) drawAtlasUnit(ctx, u.hp <= 0 ? { ...u, pose: 'death' } : u, CIVILIAN_ATLAS_ROW, unitAtlasImg);
     else drawCivilianSprite(ctx, u);
   } else if (u.figure === 'technomancer') {
-    if (u.hp <= 0 || !drawMissionObject(ctx, 'technomancer', u.cx, u.cy)) drawCivilianSprite(ctx, u); // п29.6
+    if (unitAtlasImg !== null) drawAtlasUnit(ctx, u.hp <= 0 ? { ...u, pose: 'death' } : u, TECHNOMANCER_ATLAS_ROW, unitAtlasImg);
+    else if (u.hp <= 0 || !drawMissionObject(ctx, 'technomancer', u.cx, u.cy)) drawCivilianSprite(ctx, u); // п29.6
   } else if (u.figure === 'generator') {
     if (u.hp <= 0 || !drawMissionObject(ctx, 'generator', u.cx, u.cy)) drawGeneratorSprite(ctx, u); // п29.6
   } else if (unitAtlasImg !== null) drawAtlasUnit(ctx, u, 0, unitAtlasImg);
@@ -1273,6 +1278,28 @@ export function drawWard(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('◈' + u.ward, u.cx + WARD_R - 6, u.cy - WARD_R + 4);
+}
+
+// п31.6 (Т.331, ADR-0261 п. 6; 284 (а)): «Оберіг» ставиться — бульбашка виростає з третини до WARD_R і спалахує
+// контуром; за «менше руху» (ADR-0125) — на повний радіус одразу, лише проявляється. Число — уже статичним проходом.
+export function drawWardFrame(ctx: CanvasRenderingContext2D, a: WardAnim, t: number, cell: number): void {
+  const cx = a.at.x * cell + cell / 2;
+  const cy = a.at.y * cell + cell / 2 - 4; // як drawWard
+  const calm = a.calm === true;
+  const e = 1 - (1 - t) * (1 - t); // згасаюча швидкість росту
+  const r = calm ? WARD_R : WARD_R * (0.35 + 0.65 * e);
+  const color = ENEMY_LOOK.caster.ring;
+  ctx.save();
+  ctx.globalAlpha = 0.18 * (calm ? t : 1);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = calm ? 0.9 * t : 0.9;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = calm ? 2 : 2 + 2 * (1 - t); // спалах контуру на появі
+  ctx.stroke();
+  ctx.restore();
 }
 
 // Диспетчер за стороною — єдина точка виклику з renderBattle.
@@ -2628,6 +2655,10 @@ export function drawAnimFrame(
   // п27.6 (ADR-0225; 168 (а)): дії ролей — кадр поверх клітинки; «менше руху» — нерухомий знак, що згасає
   if (a.kind === 'role') {
     drawRoleFrame(ctx, a, t, cell);
+    return;
+  }
+  if (a.kind === 'ward') {
+    drawWardFrame(ctx, a, t, cell);
     return;
   }
   // П14.4: плаваюче число над ціллю — підйом (y спадає) і згасання (alpha) за

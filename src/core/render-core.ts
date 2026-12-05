@@ -317,6 +317,7 @@ export interface HpFx {
 }
 export interface HpFxFlag {
   hpFx?: HpFx[];
+  wardFx?: HpFx[]; // п31.6 (Т.331; 284 (а)): «Оберіг» цілі до і після кадру — бульбашка лусне разом із влучанням
 }
 export const CALM_DUR_K = 0.5;
 
@@ -346,6 +347,9 @@ export interface MoveAnim extends CalmFlag {
   hpMax: number; // П14.4: показник життя — частка hp/maxHp у смузі HP
   overwatch: boolean;
   selected: boolean;
+  // п31.6 (Т.331; 284 (а)): хід привида, ще невидимого в мить ходу (розкрився пізніше в тій самій пачці), — кадри
+  // лише там, де його видно (впритул до бійця, `veiledSeen`), а не весь шлях за станом після пачки
+  veiled?: true;
   dur: number;
   start: number | null;
 }
@@ -406,7 +410,44 @@ export type Anim =
   | JetAnim
   | SmokeAnim
   | JamAnim
-  | VoiceAnim; // п30.9 (ADR-0254)
+  | VoiceAnim // п30.9 (ADR-0254)
+  | WardAnim; // п31.6 (Т.331)
+
+// п31.6 (Т.331, ADR-0261 п. 6; 284 (а)): «Оберіг» заклинача — бульбашка виростає на цілі в черзі анімацій (після ходу
+// заклинача), а не з'являється з поточного стану на початку пачки. Несе `wardFx` (0 → WARD_AMOUNT), як влучання — HpFx.
+export interface WardAnim extends CalmFlag {
+  kind: 'ward';
+  at: Vec2;
+  wardFx: HpFx[];
+  dur: number;
+  start: number | null;
+}
+export const WARD_MS = 400;
+export function makeWardAnim(at: Vec2, unitId: string, amount: number): WardAnim {
+  return { kind: 'ward', at: { ...at }, wardFx: [{ unitId, before: 0, after: amount }], dur: WARD_MS, start: null };
+}
+
+// п31.6: «Оберіг», який показати на полі, поки черга не відіграла кадр зі зміною (патерн pendingHp, Т.218)
+export function pendingWard(queue: readonly Anim[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const a of queue) {
+    const fx = a.kind === 'ward' ? a.wardFx : carriesHp(a) ? a.wardFx : undefined;
+    if (fx === undefined) continue;
+    for (const f of fx) if (!out.has(f.unitId)) out.set(f.unitId, f.before);
+  }
+  return out;
+}
+
+// п31.6 (284 (а)): невидимого привида видно лише впритул до живого юніта гравця (правило hiddenFrom, ADR-0237 п. 4).
+// Живі — за станом після пачки: боєць, загиблий у ній, уже не «відкриває» привида (аудит PR #677: це ховає зайве, не видає)
+export function veiledSeen(at: Vec2, units: readonly Unit[]): boolean {
+  return units.some((o) => o.alive && o.side === 'player' && distance(o.pos, at) <= 1);
+}
+
+// п31.6 (284 (а)): id привидів, ще не розкритих (знімок після пачки — `veiled` наступної пачки)
+export function veiledSnapshot(units: readonly Unit[]): Set<string> {
+  return new Set(units.filter((u) => u.alive && u.kind === 'shadow' && !u.revealed).map((u) => u.id));
+}
 
 // п29.10 (ADR-0244; ADR-0242, ADR-0243): снаряд «Грому» — дуга від стрільця до епіцентру перед вибухом; струмінь
 // «Гейзера» — клуби пари клітинками струменя (зміна HP — на цьому кадрі, Т.218); шашка — хмара наростає на своїх
@@ -847,9 +888,22 @@ export function animsFromEvents(
   vis?: ReadonlySet<string>,
   hpBefore?: ReadonlyMap<string, number>,
   view = VISION_RANGE, // п26.5 (ADR-0217): огляд мапи («Нетрі» — 8): стрілець далі нього — з туману
-  hidden?: ReadonlySet<string> // п29.3 (аудит PR #612): id невидимих юнітів (привид) — їхня клітинка видима, а вони ні
+  hidden?: ReadonlySet<string>, // п29.3 (аудит PR #612): id невидимих юнітів (привид) — їхня клітинка видима, а вони ні
+  veiled?: ReadonlySet<string> // п31.6 (284 (а)): нерозкриті привиди до пачки (`veiledSnapshot`); без знімка — з пачки
 ): Anim[] {
   const byId = new Map(units.map((u) => [u.id, u]));
+  // п31.6 (284 (а)): привид розкривається першим своїм пострілом (unveil — перед ним); до цієї події пачки його ходи — veiled
+  const revealAt = new Map<string, number>();
+  events.forEach((e, k) => {
+    const id = e.type === 'unveil' ? e.unitId : e.type === 'shot' || e.type === 'barrel_shot' ? e.shooterId : undefined;
+    if (id !== undefined && !revealAt.has(id)) revealAt.set(id, k);
+  });
+  const veiledAtStart = (u: Unit): boolean =>
+    u.kind === 'shadow' &&
+    (veiled !== undefined ? veiled.has(u.id) : !u.revealed || events.some((e) => e.type === 'unveil' && e.unitId === u.id));
+  const veiledAt = (u: Unit, k: number): boolean => veiledAtStart(u) && (revealAt.get(u.id) ?? Infinity) > k;
+  // п31.6 (284 (а)): «Оберіг», поглинутий подією ward_hit, — на кадр шкоди, що йде за нею (fx тієї ж цілі)
+  const wardPend = new Map<string, HpFx>();
   const seen = (p: Vec2): boolean => vis === undefined || vis.has(p.x + ',' + p.y);
   const seenUnit = (u: Unit, p: Vec2 = u.pos): boolean => seen(p) && hidden?.has(u.id) !== true;
   const anims: Anim[] = [];
@@ -877,8 +931,11 @@ export function animsFromEvents(
     const before = cur.get(unitId) ?? u.hp;
     const after = Math.max(0, Math.min(u.maxHp, before + delta));
     cur.set(unitId, after);
+    const w = wardPend.get(unitId);
+    wardPend.delete(unitId);
     if (a === undefined || !carriesHp(a)) return;
     (a.hpFx ??= []).push({ unitId, before, after });
+    if (w !== undefined) (a.wardFx ??= []).push(w);
   };
   // п17.3 (рішення власника «А. Від краю туману»; аудит PR #508): стрілець у тумані (око з
   // 13–16 клітинок) позиції не видає — трасер стартує з першої видимої клітинки лінії до
@@ -931,8 +988,27 @@ export function animsFromEvents(
         j++;
       }
       const u = byId.get(e.unitId);
-      if (u !== undefined) anims.push({ ...makeMoveAnim(u, path, false), hp: cur.get(u.id) ?? u.hp }); // Т.218: HP на час ходу
+      if (u !== undefined) {
+        const mv: MoveAnim = { ...makeMoveAnim(u, path, false), hp: cur.get(u.id) ?? u.hp }; // Т.218: HP на час ходу
+        if (veiledAt(u, i)) mv.veiled = true; // п31.6 (284 (а))
+        anims.push(mv);
+      }
       i = j;
+      continue;
+    }
+    if (e.type === 'ward_hit') {
+      wardPend.set(e.unitId, { unitId: e.unitId, before: e.left + e.absorbed, after: e.left }); // п31.6 (284 (а))
+      i++;
+      continue;
+    }
+    if (e.type === 'ward') {
+      // п31.6 (284 (а)): бульбашка виростає на видимій цілі; ціль у тумані — без кадру (її й так не видно)
+      const t = byId.get(e.targetId);
+      const at = t === undefined ? undefined : posAt(t, i); // ціль могла піти далі в тій самій пачці
+      // аудит PR #677: на привиді, ще невидимому в мить чар, — лише впритул до бійця (кадр видав би його клітинку)
+      const shown = t !== undefined && at !== undefined && seenUnit(t, at) && (!veiledAt(t, i) || veiledSeen(at, units));
+      if (shown) anims.push(makeWardAnim(at, t.id, e.amount));
+      i++;
       continue;
     }
     if (e.type === 'death') {
