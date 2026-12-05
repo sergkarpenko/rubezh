@@ -10,6 +10,7 @@ import {
   INCIDENT_ICON,
   MISSION_OBJECT_COL,
   beyondWallCol,
+  beyondWallMassCols,
   drawIncidentSprite,
   drawUnitSprite,
   initIncidentIcons,
@@ -109,5 +110,15 @@ describe('п31.5: варіанти стіни «того боку»', () => {
         seen.add(c);
       }
     expect([...seen].sort()).toEqual([0, 5, 6, 7]);
+  });
+});
+
+describe('п31.5 (аудит PR #676): варіант стіни — один на суцільну масу', () => {
+  it('маса (з діагоналями) бере варіант першої клітинки в порядку рядків; окремі маси — свої', () => {
+    const walls = new Set(['3,1', '4,1', '5,2', '5,3', '9,9']);
+    const m = beyondWallMassCols(walls);
+    for (const k of ['3,1', '4,1', '5,2', '5,3']) expect(m.get(k)).toBe(beyondWallCol(3, 1));
+    expect(m.get('9,9')).toBe(beyondWallCol(9, 9));
+    expect(m.size).toBe(5);
   });
 });

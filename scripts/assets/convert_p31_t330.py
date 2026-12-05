@@ -19,7 +19,7 @@ convert_aim_t224.py на тій самій теці, ПІСЛЯ цього ко�
   assets/enemy-portraits.png  — ряди 8–9 стовпець 0: бюсти матки й Вартового;
   assets/weapon-icons.png     — клітинки 4–5: «Грім», «Гейзер»;
   assets/mission-objects.png  — 576 × 96: стовпці 4–5 — якір і зруйнований якір (MISSION_OBJECT_COL);
-  assets/incident-icons.png   — 320 × 64: значки інцидентів (INCIDENT_ICON_COL);
+  assets/incident-icons.png   — 320 × 64: значки інцидентів, клітинка INCIDENT_ICON, порядок INCIDENT_TYPES;
   assets/beyond-tiles.png     — 384 × 48: стовпці 5–7 — варіанти стіни (BEYOND_WALL_COLS);
   scripts/assets/p31-t330-report.json.
 Повторний запуск на вже зміненому атласі дає той самий результат (зсув і масштаб рахуються від чинних кадрів).
@@ -62,6 +62,33 @@ ANCHOR_H = 64  # висота якоря в кадрі 96 (вузол щита �
 ICON = 64  # клітинка значка інциденту
 ICON_FILL = 60  # значок — у квадраті 60 px
 INCIDENT_ORDER = ('порятунок', 'якір', 'оборона', 'ескорт', 'гніздо')  # = INCIDENT_TYPES
+# аудит PR #676: звичайне матування (convert_units_t133.matte) бере за тло все, де g > max(r, b), і зрізає зелений канал —
+# салатова стрілка «Ескорту» (#B8F36B) ставала напівпрозорою оливковою. Для значків тло — лише чистий хромакей: зелений
+# переважає на KEY_LO..KEY_HI і червоний низький (салатовий і бірюзовий — непрозорі, зелений відблиск знімається лише на краю)
+KEY_LO, KEY_HI = 110.0, 190.0
+KEY_RED = 150.0
+
+
+def icon_matte(path):
+    rgb = np.asarray(Image.open(path).convert('RGB')).astype(np.float32)
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    key = np.clip((g - np.maximum(r, b) - KEY_LO) / (KEY_HI - KEY_LO), 0, 1) * np.clip((KEY_RED - r) / 60.0, 0, 1)
+    g2 = np.where(key > 0, np.minimum(g, np.maximum(r, b)), g)
+    return np.dstack([r, g2, b, (1 - key) * 255.0])
+
+
+def icon_resize(fig, scale):
+    # як resize з convert_units_t133.py, але зелений знімається лише на краю (альфа < 1): у салатовому він — колір
+    h, w = fig.shape[:2]
+    a = fig[..., 3:4] / 255.0
+    pre = np.dstack([fig[..., :3] * a, fig[..., 3:4]]).clip(0, 255).astype(np.uint8)
+    size = (max(1, round(w * scale)), max(1, round(h * scale)))
+    small = np.asarray(Image.fromarray(pre, 'RGBA').resize(size, Image.LANCZOS)).astype(np.float32)
+    sa = small[..., 3:4] / 255.0
+    rgb = np.where(sa > 0, small[..., :3] / np.maximum(sa, 1e-6), 0)
+    edge = sa[..., 0] < 0.98
+    rgb[..., 1] = np.where(edge, np.minimum(rgb[..., 1], np.maximum(rgb[..., 0], rgb[..., 2])), rgb[..., 1])
+    return np.dstack([rgb, small[..., 3:4]]).clip(0, 255).astype(np.uint8)
 WALL_COLS = (5, 6, 7)  # = BEYOND_WALL_COLS (крім 0 — чинної стіни)
 T = dist.T
 
@@ -204,7 +231,8 @@ def rows_split(img):
 def objects(report):
     img = p29.matte_clean(SRC / 'anchor-incidents.jpg')
     cut = rows_split(img)
-    top, bottom = img[:cut].copy(), img[cut:].copy()
+    top = img[:cut].copy()
+    bottom = icon_matte(SRC / 'anchor-incidents.jpg')[cut:].copy()
     # якір: кільце енергії навколо кристала — окремі шматки; розширена маска тримає фігуру разом
     figs = split_figures(top, parts=2, grow=25)
     old = np.asarray(Image.open(OBJECTS).convert('RGBA'))
@@ -231,9 +259,10 @@ def objects(report):
     out = np.zeros((ICON, ICON * len(INCIDENT_ORDER), 4), np.uint8)
     irep = []
     for i, (name, fig) in enumerate(zip(INCIDENT_ORDER, icons)):
-        s = resize(fig, ICON_FILL / max(fig.shape[:2]))
+        green_icon = name in ('оборона', 'ескорт')  # бірюзовий і салатовий: зелений — колір значка
+        s = (icon_resize if green_icon else resize)(fig, ICON_FILL / max(fig.shape[:2]))
         g = green_max(s)
-        if g > GREEN_MAX:
+        if g > GREEN_MAX and not green_icon:
             raise SystemExit(f'значок {name}: зелений відблиск {g} > {GREEN_MAX}')
         sh, sw = s.shape[:2]
         place(out[:, i * ICON : (i + 1) * ICON], s, (ICON - sw) // 2, (ICON - sh) // 2)

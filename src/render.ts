@@ -583,10 +583,33 @@ export function isDistrictTilesReady(): boolean {
 export type TerrainLook = RegionId | 'beyond';
 export const BEYOND_TILE_COL = { wall: 0, low: DISTRICT_LOW_COL0, abyss: DISTRICT_WATER_COL } as const;
 // п31.5 (Т.330, ADR-0261 п. 6; 295 (в)): 384 × 48 — стовпці 5–7 — ще три варіанти стіни (`convert_p31_t330.py`);
-// варіант клітинки — cellHash, щоб «шапки» кристалів не повторювались у кожній стіні
+// варіант — cellHash першої клітинки суцільної маси стін (сусідство з діагоналями): маса складається з чвертей одного
+// тайла (ADR-0127), тож варіант — один на масу, без швів між варіантами (аудит PR #676); «шапки» кристалів не повторюються
+// від маси до маси
 export const BEYOND_WALL_COLS = [BEYOND_TILE_COL.wall, 5, 6, 7] as const;
 export function beyondWallCol(x: number, y: number): number {
   return BEYOND_WALL_COLS[cellHash(x, y) % BEYOND_WALL_COLS.length];
+}
+export function beyondWallMassCols(walls: ReadonlySet<string>): Map<string, number> {
+  const out = new Map<string, number>();
+  const keys = [...walls].map((k) => k.split(',').map(Number) as [number, number]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+  for (const [x0, y0] of keys) {
+    if (out.has(x0 + ',' + y0)) continue;
+    const col = beyondWallCol(x0, y0); // перша клітинка маси в порядку рядків
+    const stack: [number, number][] = [[x0, y0]];
+    out.set(x0 + ',' + y0, col);
+    while (stack.length > 0) {
+      const [x, y] = stack.pop()!;
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const k = x + dx + ',' + (y + dy);
+          if (!walls.has(k) || out.has(k)) continue;
+          out.set(k, col);
+          stack.push([x + dx, y + dy]);
+        }
+    }
+  }
+  return out;
 }
 let beyondTilesImg: CanvasImageSource | null = null;
 let beyondFloorImg: CanvasImageSource | null = null;
@@ -1559,7 +1582,7 @@ export function drawIncidentSprite(ctx: CanvasRenderingContext2D, g: IncidentSpr
     const sx = INCIDENT_TYPES.indexOf(g.type) * INCIDENT_ICON;
     ctx.drawImage(incidentIconsImg, sx, 0, INCIDENT_ICON, INCIDENT_ICON, g.cx - w / 2, g.cy - w / 2, w, w);
     ctx.restore();
-    drawIncidentShare(ctx, g, col, d);
+    drawIncidentShare(ctx, g, col, w / 2 + 2); // дуга — за кутами значка (аудит PR #676)
     return;
   }
   ctx.fillStyle = 'rgba(10,10,18,0.8)';
@@ -1619,15 +1642,15 @@ export function drawIncidentSprite(ctx: CanvasRenderingContext2D, g: IncidentSpr
     ctx.ellipse(g.cx, g.cy, d * 0.18, d * 0.24, 0, 0, Math.PI * 2);
     ctx.fill();
   }
-  drawIncidentShare(ctx, g, col, d);
+  drawIncidentShare(ctx, g, col, d + 4);
 }
-function drawIncidentShare(ctx: CanvasRenderingContext2D, g: IncidentSprite, col: string, d: number): void {
+function drawIncidentShare(ctx: CanvasRenderingContext2D, g: IncidentSprite, col: string, radius: number): void {
   const share = Math.max(0, Math.min(1, g.share));
   if (share > 0) {
     ctx.strokeStyle = col;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(g.cx, g.cy, d + 4, -Math.PI / 2, -Math.PI / 2 + share * Math.PI * 2);
+    ctx.arc(g.cx, g.cy, radius, -Math.PI / 2, -Math.PI / 2 + share * Math.PI * 2);
     ctx.stroke();
   }
   ctx.lineWidth = 1;
@@ -1964,12 +1987,13 @@ export function drawNightTerrain(
     const da = districtAtlas(district);
     const wallImg = art?.tiles ?? da?.img ?? metroTilesImg;
     const wy = art !== null ? 0 : (da?.sy ?? 0);
+    // п31.5: варіант стіни «того боку» — один на суцільну масу
+    const mass = art === null && district === 'beyond' && da !== null ? beyondWallMassCols(walls) : null;
     for (const c of cells) {
       if (!c.blocked) continue;
       // п27.7: у штурмі — скеля чи стіна приміщення (baseCellKind); стик чвертями — у межах свого тайла
       const k = art?.kind(c.x, c.y);
-      const beyond = art === null && district === 'beyond' && da !== null; // п31.5: варіант стіни «того боку»
-      const wx = (k === 'rock' || k === 'wall' ? BASE_TILE_COL[k] : beyond ? beyondWallCol(c.x, c.y) : METRO_WALL_COL) * METRO_TILE;
+      const wx = (k === 'rock' || k === 'wall' ? BASE_TILE_COL[k] : (mass?.get(c.x + ',' + c.y) ?? METRO_WALL_COL)) * METRO_TILE;
       const quads = wallQuads(isWall, c.x, c.y, METRO_TILE);
       if (quads === null) {
         ctx.drawImage(wallImg, wx, wy, METRO_TILE, METRO_TILE, c.x * cell, c.y * cell, cell, cell);

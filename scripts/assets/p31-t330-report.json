@@ -1,12 +1,12 @@
 {
  "avatar": {"scale": 0.1814, "deathScale": 0.1814, "anchorX": 48, "centred": false, "bbox": [[29, 7, 70, 93], [21, 8, 74, 93], [17, 8, 66, 93], [1, 8, 71, 93], [29, 75, 66, 93]], "muzzle": {"x": 3, "y": 40}, "walkIoU": [0.553, 0.402, 0.44]},
  "civilian": {"scale": 0.1584, "anchorX": 48, "centred": false, "bbox": [[40, 39, 56, 93], [31, 39, 65, 93], [37, 39, 69, 93], [37, 64, 61, 93], [22, 80, 75, 93]], "walkIoU": [0.542, 0.385, 0.398]},
- "bomberIdleShift": -16,
- "wardenWalkScale": [1.127, 1.143],
+ "bomberIdleShift": 0,
+ "wardenWalkScale": [1.0, 1.0],
  "queenBust": {"split": [0, 612], "headTop": 103, "bustH": 551, "centerX": 341, "side": 451, "greenMax": 0},
  "wardenBust": {"split": [612, 1376], "headTop": 91, "bustH": 556, "centerX": 416, "side": 455, "greenMax": 0},
  "weapons": [{"name": "launcher", "srcWH": [571, 215], "size": [74, 28], "greenMax": 0}, {"name": "jet", "srcWH": [553, 260], "size": [60, 28], "greenMax": 0}],
  "objects": {"anchor": {"size": [41, 64], "greenMax": 0}, "anchorBroken": {"size": [46, 37], "greenMax": 0}},
- "incidents": [{"type": "порятунок", "size": [60, 60], "greenMax": 0}, {"type": "якір", "size": [60, 59], "greenMax": 0}, {"type": "оборона", "size": [60, 59], "greenMax": 0}, {"type": "ескорт", "size": [60, 59], "greenMax": 0}, {"type": "гніздо", "size": [60, 59], "greenMax": 0}],
+ "incidents": [{"type": "порятунок", "size": [60, 59], "greenMax": 0}, {"type": "якір", "size": [60, 59], "greenMax": 0}, {"type": "оборона", "size": [60, 59], "greenMax": 43}, {"type": "ескорт", "size": [60, 59], "greenMax": 71}, {"type": "гніздо", "size": [60, 59], "greenMax": 0}],
  "walls": [{"name": "wall5", "srcWH": [265, 276], "bbox": [0, 0, 48, 48], "opaque": 1.0, "greenMax": -4}, {"name": "wall6", "srcWH": [266, 268], "bbox": [0, 0, 48, 48], "opaque": 1.0, "greenMax": -2}, {"name": "wall7", "srcWH": [266, 267], "bbox": [0, 0, 48, 48], "opaque": 1.0, "greenMax": -6}]
 }
