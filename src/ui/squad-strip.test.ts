@@ -231,6 +231,21 @@ describe('п31.3: щит броні й номер турелі в смузі з�
     expect(box.querySelector('[data-unit="s1"]')!.getAttribute('aria-label')).toBe('Іван: HP 10/10 · AP 10/10');
   });
 
+  it('звання й броня разом — шеврон і щит в одному .sq-av; щит лишається на картці вибулого', () => {
+    const a = unit('s1', 'player', 'Іван');
+    a.armor = 1;
+    const st = state([a]);
+    const careers = { s1: { callsign: 'Крук', xp: 99999 } } as unknown as Parameters<typeof squadCards>[3];
+    const box = dom(squadStripHtml(squadCards(st, squadOrder(st), null, careers)));
+    const av = box.querySelector('[data-unit="s1"] .sq-av')!;
+    expect(av.querySelector('.chev')).not.toBeNull();
+    expect(av.querySelector('.sq-armor')!.textContent).toBe('1');
+    a.alive = false;
+    const down = dom(squadStripHtml(squadCards(st, squadOrder(st), null)));
+    expect(down.querySelector('[data-unit="s1"]')!.classList.contains('down')).toBe(true);
+    expect(down.querySelector('[data-unit="s1"] .sq-armor')!.textContent).toBe('1');
+  });
+
   it('турель — номер з назви в .sq-tnum (щита броні турелі немає); боєць — без номера', () => {
     const t2 = makeTurret(1, { x: 1, y: 1 });
     t2.armor = 1;

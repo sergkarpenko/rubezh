@@ -1218,6 +1218,10 @@
       .region .rg-ally {
         vertical-align: -3px;
       }
+      /* район вийшов — союз не діє (decisions.ts): значок приглушено, як і назву */
+      .region.out .rg-ally {
+        opacity: 0.45;
+      }
       .region.out .rg-name {
         color: rgb(var(--nk-62));
         text-decoration: line-through;
@@ -1379,11 +1383,12 @@
       #bsquad .chev i {
         width: 8px;
       }
-      /* п31.3 (ADR-0261 п. 3): щит броні 18 × 20 px — у правому нижньому куті портрета, над шевроном */
+      /* п31.3 (ADR-0261 п. 3): щит броні 18 × 20 px — у правому куті портрета над шевроном (шеврон «Ветерана» до 13 px
+         заввишки — щит від 10 px над низом його не накриває); не далі −5 px, щоб не заходити на позивний (gap 5 px) */
       #bsquad .sq-av .sq-armor {
         position: absolute;
-        right: -7px;
-        bottom: 3px;
+        right: -5px;
+        bottom: 10px;
       }
       /* п31.3: номер турелі — лише на компактній картці (медіазапит п27.7 нижче) */
       #bsquad .sq-tnum {

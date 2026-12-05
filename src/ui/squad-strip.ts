@@ -80,6 +80,7 @@ export function squadCards(
     const role = state.roles?.[id]?.role;
     const weapon = weaponIdOf(u.weapon);
     const it = state.items?.[id];
+    const tNo = u.turret === true ? turretNo(u.name) : null;
     return {
       ...(it?.stim !== undefined ? { stim: it.stim } : {}),
       ...(it?.shield !== undefined ? { shield: it.shield } : {}),
@@ -89,7 +90,7 @@ export function squadCards(
       ...(u.civilian === true ? { civilian: true as const } : {}),
       ...(u.turret === true ? { turret: true as const } : {}),
       ...(u.turret !== true && u.armor !== undefined && u.armor > 0 ? { armor: u.armor } : {}),
-      ...(u.turret === true && turretNo(u.name) !== null ? { turretNo: turretNo(u.name)! } : {}),
+      ...(tNo !== null ? { turretNo: tNo } : {}),
       id,
       name: u.name,
       hp: status === 'down' ? 0 : (shown ?? shownHp.get(id) ?? u.hp),
