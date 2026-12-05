@@ -101,6 +101,7 @@ import {
   drawSmokeCloud,
   shotAim,
   unitRing,
+  canvasPalette,
 } from '../render';
 import {
   animT,
@@ -846,7 +847,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     if (st.nest) drawLair(ctx, LAIR_POS, BCELL); // п29.6 (ADR-0240): лігво матки «Гнізда» — під маткою
 
     ctx.setLineDash([3, 3]);
-    ctx.strokeStyle = 'rgba(110,168,255,0.5)';
+    ctx.strokeStyle = canvasPalette().zone; // п31.2 (ADR-0261 п. 2): рамки висадки й евакуації — колір теми
     // п22.4 (ADR-0186): рамки — зона висадки цього бою (загін 4–5 — більше клітинок); штурм без евакуації —
     // за числом бійців (турелі не рахуються); п25.5 — штурм на мапі бази: зона загону з плану (homeZone)
     // п30.7 (аудит PR #628): вилазка «по той бік» — без зони висадки, рамок немає

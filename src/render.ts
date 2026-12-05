@@ -40,21 +40,15 @@ import {
   unitFrameOrigin,
   BOOM_PARTICLES,
   fighterLook,
-  FOG_EDGE,
   fogBorderSegments,
   fogHatchStep,
   PATH_LABEL_CHAR_W,
   pathLabelBox,
   pathLabelScale,
   zoneOutlineSegments,
-  GEO_CELL_A,
-  GEO_CELL_B,
-  GEO_GRID_COLOR,
   GEO_ICON_CELL,
   GEO_ICON_ORDER,
   GEO_ICON_PX,
-  GRID_COLOR,
-  NIGHT_BG,
   animT,
   boomParticleOffset,
   cellHash,
@@ -114,10 +108,22 @@ import baseFloorUrl from '../assets/base-floor.webp';
 import { baseCellKind } from './core/base-map';
 import type { RegionId } from './core/regions';
 import { paintDaylight } from './ui/daylight';
+import { CANVAS_PALETTES, type CanvasPalette, type ThemeId } from './core/canvas-palette';
 
-const SELECT_RING = '#9adfff'; // П12.7: рамка вибору — гама ціану «Рубіжу» (ADR-0064)
+// П12.7: рамка вибору (#9adfff) і пульс сенсорної сітки (#00e5ff) — гама ціану «Рубіжу» (ADR-0064);
+// п31.2 (ADR-0261 п. 2): ці й інші кольори ліній, підсвіток, туману й тла — з палітри канви теми (pal нижче)
 const PROBE_SOFT_ALPHA = 0.85;
-const RADAR_PULSE = '#00e5ff'; // П12.7: пульс сенсорної сітки — неоновий ціан «Рубіжу» (ADR-0064)
+
+// --- п31.2 (ADR-0261 п. 2): палітра канви за темою ---
+// Тема — вибір гравця поза сейвом (src/ui/theme.ts); шар відображення ставить її сюди (onApply), рендер поля бою
+// й мапи читає кольори з pal. Типово — «Неон + латунь» (кольори як до п31.2): тести без теми малюють як раніше.
+let pal: CanvasPalette = CANVAS_PALETTES.neon;
+export function setCanvasTheme(id: ThemeId): void {
+  pal = CANVAS_PALETTES[id];
+}
+export function canvasPalette(): CanvasPalette {
+  return pal;
+}
 
 // --- П6.12 (ADR-0031): піксель-арт — offscreen-канваси ---
 
@@ -430,13 +436,12 @@ export function decorCol(x: number, y: number): number | null {
 
 // Приглушення фону у тумані (рельєф видно, вміст не розкривається —
 // ADR-0006): напівпрозоре перекриття поверх картини, патерн фолбеку.
-const TILE_FOG = 'rgba(5,8,15,0.55)';
+// п31.2 (ADR-0261 п. 2): колір приглушення, штриха й межі зору — з палітри теми (tileFog, fogHatch, fogBorder;
+// неон — rgba(5,8,15,0.55), rgba(150,170,190,0.16), rgba(125,215,255,0.6), як було).
 // Т.44 (рішення власника 15.11.2026): туман відрізняється від тіні підлоги —
 // клітинки туману знебарвлено (накладання 'saturation' сірим) і злегка
 // заштриховано діагоналями, межу зору обведено лінією.
 const FOG_GREY = '#808080';
-const FOG_HATCH = 'rgba(150,170,190,0.16)';
-const FOG_BORDER = 'rgba(125,215,255,0.6)';
 const FOG_BORDER_W = 2;
 
 // Ліниве завантаження ассетів «Мегаполісу» — той самий патерн, що
@@ -830,7 +835,7 @@ const OW_OFF = 16; // зсув знака дозору від центру — �
 function drawSelectionBrackets(ctx: CanvasRenderingContext2D, cx: number, cy: number): void {
   const s = 23; // кут клітинки BCELL 48 (лінія 2 px — у межах клітинки)
   const arm = 7; // довжина плеча дужки
-  ctx.strokeStyle = SELECT_RING;
+  ctx.strokeStyle = pal.selectRing;
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(cx - s, cy - s + arm);
@@ -1588,7 +1593,7 @@ export function drawIncidentSprite(ctx: CanvasRenderingContext2D, g: IncidentSpr
 
 // п23.6 (ADR-0197): сенсор ангара — пунктирна рамка Чебишева SENSOR_RANGE навколо ангара з перехоплювачем,
 // як рамка радара вузла, тьмяніша; по вертикалі — у межах канви.
-export const SENSOR_FRAME = 'rgba(0,229,255,0.16)';
+export const SENSOR_FRAME = 'rgba(0,229,255,0.16)'; // неон; п31.2 — колір теми pal.sensorFrame
 export function drawSensorFrame(
   ctx: CanvasRenderingContext2D,
   at: { x: number; y: number },
@@ -1597,7 +1602,7 @@ export function drawSensorFrame(
   ch: number
 ): void {
   ctx.setLineDash([3, 4]);
-  ctx.strokeStyle = SENSOR_FRAME;
+  ctx.strokeStyle = pal.sensorFrame;
   const y0 = Math.max(0, (at.y - range) * cell);
   const y1 = Math.min(ch, (at.y + range + 1) * cell);
   ctx.strokeRect((at.x - range) * cell, y0, (2 * range + 1) * cell, y1 - y0);
@@ -1754,7 +1759,7 @@ function drawLowCrates(
 export const BARREL_FILL = '#a8402a';
 export const FEATURE_BRASS = '#b5893a';
 export const LAMP_GLOW = 'rgba(255,179,71,0.11)';
-export const DARK_FOG = 'rgba(2,3,8,0.45)'; // «Нетрі»: туман темніший — ніч без вогнів
+export const DARK_FOG = 'rgba(2,3,8,0.45)'; // «Нетрі»: туман темніший — ніч без вогнів (неон; п31.2 — pal.darkFog)
 function drawFeatureTile(
   ctx: CanvasRenderingContext2D,
   c: TerrainCell,
@@ -1883,8 +1888,8 @@ export function drawNightTerrain(
   base = false, // п27.7 (ADR-0226): штурм бази — підлога коридорів, ґрати шахти, підлога кімнат, скеля і стіни з атласа бази
   day = 0 // п28.6 (ADR-0233): сила дня 0..1 — відтінок поверх терену, під туманом (0 — ніч, як до п28.6)
 ): void {
-  // фон на весь buffer (при трясці translate оголює край — колір збігається з CSS-тлом)
-  ctx.fillStyle = NIGHT_BG;
+  // фон на весь buffer (при трясці translate оголює край — колір збігається з CSS-тлом); п31.2 — тло теми
+  ctx.fillStyle = pal.bg;
   ctx.fillRect(0, 0, w, h);
   // мапа видимості для м'якого краю туману (сусідство за 4 напрямками)
   const vis = visibleKeys(cells);
@@ -1952,15 +1957,23 @@ export function drawNightTerrain(
     for (const c of cells) {
       if (!c.visible) ctx.fillRect(c.x * cell, c.y * cell, cell, cell);
     }
+    // п31.2 (ADR-0261 п. 2; макет Б): туман у тоні теми — відтінок поверх знебарвлення (неон — без нього)
+    if (pal.fogTint !== null) {
+      ctx.globalCompositeOperation = 'color';
+      ctx.fillStyle = pal.fogTint;
+      for (const c of cells) {
+        if (!c.visible) ctx.fillRect(c.x * cell, c.y * cell, cell, cell);
+      }
+    }
     ctx.restore();
     // туман: приглушення клітинок поза зоною видимості (вміст не розкривається)
-    ctx.fillStyle = TILE_FOG;
+    ctx.fillStyle = pal.tileFog;
     for (const c of cells) {
       if (!c.visible) ctx.fillRect(c.x * cell, c.y * cell, cell, cell);
     }
     // Т.44: штрих — діагоналі в межах кожної клітинки туману
     ctx.save();
-    ctx.strokeStyle = FOG_HATCH;
+    ctx.strokeStyle = pal.fogHatch;
     // Т.119: на зменшеній канві (телефон) штрих 1 px buffer'а ставав 0,2 CSS px — товщина
     // і крок тримаються в CSS px (як на 1366 × 768: ≈ 0,7 і 5,5 px); на більшій канві — як було
     ctx.lineWidth = Math.max(1, 0.7 * px);
@@ -1980,25 +1993,25 @@ export function drawNightTerrain(
   } else {
     // фолбек: два тони (відкритий / завалений) × туман/видимо, відтінок — хеш
     for (const c of cells) {
-      ctx.fillStyle = terrainShade(c.x, c.y, c.blocked, c.visible);
+      ctx.fillStyle = terrainShade(c.x, c.y, c.blocked, c.visible, pal);
       ctx.fillRect(c.x * cell, c.y * cell, cell - 1, cell - 1);
     }
     drawFeatures(ctx, cells, cell, district, true);
     drawWater(ctx, cells, cell, true, district);
     drawLowCrates(ctx, cells, cell, true, district);
     // тонка сітка: 1px у проміжках між клітинками (стовпці і рядки)
-    ctx.fillStyle = GRID_COLOR;
+    ctx.fillStyle = pal.grid;
     const cols = Math.floor(w / cell);
     const rows = Math.floor(h / cell);
     for (let i = 1; i < cols; i++) ctx.fillRect(i * cell - 1, 0, 1, h);
     for (let j = 1; j < rows; j++) ctx.fillRect(0, j * cell - 1, w, 1);
   }
   if (dark) {
-    ctx.fillStyle = DARK_FOG;
+    ctx.fillStyle = pal.darkFog;
     for (const c of cells) if (!c.visible) ctx.fillRect(c.x * cell, c.y * cell, cell, cell);
   }
   // м'який край туману: напівпрозоре перекриття на клітинках туману біля видимих
-  ctx.fillStyle = FOG_EDGE;
+  ctx.fillStyle = pal.fogEdge;
   for (const c of cells) {
     if (c.visible) continue;
     if (hasVisibleNeighbor(vis, c.x, c.y)) ctx.fillRect(c.x * cell, c.y * cell, cell - 1, cell - 1);
@@ -2007,7 +2020,7 @@ export function drawNightTerrain(
   const border = fogBorderSegments(cells);
   if (border.length > 0) {
     ctx.save();
-    ctx.strokeStyle = FOG_BORDER;
+    ctx.strokeStyle = pal.fogBorder;
     ctx.lineWidth = Math.max(FOG_BORDER_W, 1.4 * px);
     ctx.beginPath();
     for (const e of border) {
@@ -2031,8 +2044,8 @@ export function drawNightTerrain(
 // Canvas-виклики. Кадр еквівалентний малюванню з нуля (патерн renderGeo,
 // урок П6.6). Чиста функція без DOM-стану; викликається з src/ui/panels.ts.
 export function drawGeoTerrain(ctx: CanvasRenderingContext2D, w: number, h: number, cell: number): void {
-  // фон на весь buffer — краї канви не блимають (і підкладка під cover)
-  ctx.fillStyle = NIGHT_BG;
+  // фон на весь buffer — краї канви не блимають (і підкладка під cover); п31.2 — тло теми
+  ctx.fillStyle = pal.bg;
   ctx.fillRect(0, 0, w, h);
   // розклад суші — фіксована константа, виведена з картини (одна мапа для всіх партій)
   const layout = GEO_LAND_ROWS;
@@ -2052,13 +2065,13 @@ export function drawGeoTerrain(ctx: CanvasRenderingContext2D, w: number, h: numb
     // океан GEO_CELL_A (мапа читається і без ассета; behavior не залежить від нього)
     for (let y = 0; y < rows; y++) {
       for (let x = 0; x < cols; x++) {
-        ctx.fillStyle = geoIsLand(layout, x, y) ? GEO_CELL_B : GEO_CELL_A;
+        ctx.fillStyle = geoIsLand(layout, x, y) ? pal.geoCellB : pal.geoCellA;
         ctx.fillRect(x * cell, y * cell, cell, cell);
       }
     }
   }
   // тонка неонова сітка: лінії по межах клітинок наскрізь (ціан «Рубіжу»)
-  ctx.strokeStyle = GEO_GRID_COLOR;
+  ctx.strokeStyle = pal.geoGrid;
   ctx.lineWidth = 1;
   for (let x = 0; x <= cols; x++) {
     ctx.beginPath();
@@ -2082,7 +2095,7 @@ export function drawGeoTerrain(ctx: CanvasRenderingContext2D, w: number, h: numb
 // зону разом із клітинкою оперативника і зсунутий на 1 px усередину клітинок.
 // Порожня зона — нічого не малюється.
 export const REACH_FILL = 'rgba(127,226,160,0.09)';
-export const REACH_OUTLINE = 'rgba(127,226,160,0.75)';
+export const REACH_OUTLINE = 'rgba(127,226,160,0.75)'; // REACH_* — неон; п31.2 — pal.reachFill / pal.reachOutline
 const REACH_OUTLINE_W = 2;
 export function drawReachZone(
   ctx: CanvasRenderingContext2D,
@@ -2093,12 +2106,12 @@ export function drawReachZone(
   if (keys.size === 0) return;
   const zone = new Set(keys).add(origin.x + ',' + origin.y);
   ctx.save();
-  ctx.fillStyle = REACH_FILL;
+  ctx.fillStyle = pal.reachFill;
   for (const k of keys) {
     const i = k.indexOf(',');
     ctx.fillRect(Number(k.slice(0, i)) * cell + 1, Number(k.slice(i + 1)) * cell + 1, cell - 2, cell - 2);
   }
-  ctx.strokeStyle = REACH_OUTLINE;
+  ctx.strokeStyle = pal.reachOutline;
   ctx.lineWidth = REACH_OUTLINE_W;
   ctx.beginPath();
   for (const e of zoneOutlineSegments(zone)) {
@@ -2268,7 +2281,6 @@ const TRACER_RIFT = '#ff2e88';
 const IMPACT = '#ffb347';
 const TRACER_GLOW = 6; // радіус свічення трасера
 const IMPACT_GLOW = 8; // радіус свічення спалаху
-const OW_FLASH = '#ffb347';
 // П14.4 (ADR-0064): подієві ефекти 2.0 — вибух гранати і числа пошкоджень.
 // Зона вибуху — дзеркало прев'ю гранати у battle.ts (пунктирні бурштинові
 // рамки); частинки — бурштин/помаранчевий спалах; числа: пошкодження —
@@ -2406,7 +2418,7 @@ export function drawAnimFrame(
   // Клітинка і радіус силуету не потрібні (cell/r — параметри бойовища).
   if (a.kind === 'gpulse') {
     ctx.globalAlpha = 0.6 * (1 - t);
-    ctx.strokeStyle = RADAR_PULSE;
+    ctx.strokeStyle = pal.radar;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(a.cx, a.cy, a.calm === true ? a.maxR : 2 + (a.maxR - 2) * t, 0, Math.PI * 2); // Т.144: спокійно — кільце на місці
@@ -2431,7 +2443,7 @@ export function drawAnimFrame(
       // Т.144 (ADR-0125): «менше руху» — нерухоме кільце-спалах на краю зони, без розгортки
       if (a.calm === true) {
         ctx.globalAlpha = 0.6 * fade;
-        ctx.strokeStyle = RADAR_PULSE;
+        ctx.strokeStyle = pal.radar;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(cx, a.cy, a.maxR, 0, Math.PI * 2);
@@ -2440,7 +2452,7 @@ export function drawAnimFrame(
       }
       // кільце, що розходиться (спадкоємець пульсу П6.9)
       ctx.globalAlpha = 0.6 * fade;
-      ctx.strokeStyle = RADAR_PULSE;
+      ctx.strokeStyle = pal.radar;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(cx, a.cy, 2 + (a.maxR - 2) * t, 0, Math.PI * 2);
@@ -2453,7 +2465,7 @@ export function drawAnimFrame(
       // сектор-розгортка: клин ~30°, що обертається на повний оберт за тривалість
       const ang = -Math.PI / 2 + t * Math.PI * 2;
       ctx.globalAlpha = 0.12 * fade;
-      ctx.fillStyle = RADAR_PULSE;
+      ctx.fillStyle = pal.radar;
       ctx.beginPath();
       ctx.moveTo(cx, a.cy);
       ctx.arc(cx, a.cy, a.maxR, ang - Math.PI / 6, ang);
@@ -2784,9 +2796,9 @@ export function drawAnimFrame(
     }
     return;
   }
-  // owflash: кільце дозору, що росте і гасне (колір — як маркер дозору)
+  // owflash: кільце дозору, що росте і гасне (неон — колір маркера дозору; п31.2 — колір дозору теми pal.owFlash)
   ctx.globalAlpha = 1 - t;
-  ctx.strokeStyle = OW_FLASH;
+  ctx.strokeStyle = pal.owFlash;
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.arc(a.at.x * cell + cell / 2, a.at.y * cell + cell / 2, a.calm === true ? OW_CALM_R : 4 + 6 * t, 0, Math.PI * 2);

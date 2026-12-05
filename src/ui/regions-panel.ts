@@ -21,6 +21,8 @@ import { allowancePct } from '../core/campaign';
 import type { Party } from '../core/save';
 import { el } from './dom';
 import { cityAlliesLine } from './decisions';
+import { CANVAS_PALETTES, type CanvasPalette } from '../core/canvas-palette';
+import { canvasPalette } from '../render';
 
 // п21.7 (кандидат 210 б, рішення власника «вийшов» за родом району): статус району, що вийшов, —
 // у роді й числі назви поряд («Порт вийшов», «Промзона вийшла», «Шпилі вийшли», «Нетрі вийшли»).
@@ -32,8 +34,9 @@ export function trustCss(trust: number): string {
   return trust >= 70 ? 'rgb(var(--accent))' : trust >= 40 ? 'rgb(var(--action))' : '#ff6b6b';
 }
 
-export function trustColor(trust: number): string {
-  return trust >= 70 ? '#00e5ff' : trust >= 40 ? '#ffb454' : '#ff6b6b';
+// п31.2 (ADR-0261 п. 2): висока й середня — кольори палітри канви теми (типово — неон, як було); низька — червона
+export function trustColor(trust: number, pal: CanvasPalette = CANVAS_PALETTES.neon): string {
+  return trust >= 70 ? pal.trustHigh : trust >= 40 ? pal.trustMid : '#ff6b6b';
 }
 
 // Частка регіону в дотації за добу: та сама формула ядра, що й для суми (75 × множник × довіра / 400,
@@ -144,17 +147,19 @@ export function regionRect(id: RegionId): { x0: number; y0: number; x1: number; 
 
 // Шар мапи: межі між сусідніми клітинками різних регіонів — пунктир; регіон, що вийшов, — темна
 // заливка; у верхньому лівому куті регіону — назва і довіра (вийшов — «✗»). Лише відображення.
+// п31.2 (ADR-0261 п. 2): межі, назви й плашки — у кольорах палітри канви теми
 export function drawRegionsLayer(ctx: CanvasRenderingContext2D, party: Party, cell: number): void {
+  const pal = canvasPalette();
   ctx.save();
   for (const id of REGION_IDS) {
     if (!party.campaign.regions[id].out) continue;
     const r = regionRect(id);
-    ctx.fillStyle = 'rgba(5, 8, 14, 0.55)';
+    ctx.fillStyle = pal.regionOutFill;
     ctx.fillRect(r.x0 * cell, r.y0 * cell, (r.x1 - r.x0 + 1) * cell, (r.y1 - r.y0 + 1) * cell);
   }
   ctx.setLineDash([6, 5]);
   ctx.lineWidth = 1.5;
-  ctx.strokeStyle = 'rgba(255, 180, 84, 0.45)';
+  ctx.strokeStyle = pal.regionBorder;
   ctx.beginPath();
   for (let y = 0; y < REGION_GRID_H; y++) {
     for (let x = 0; x < REGION_GRID_W; x++) {
@@ -180,9 +185,9 @@ export function drawRegionsLayer(ctx: CanvasRenderingContext2D, party: Party, ce
     const x = r.x0 * cell + 6;
     const y = r.y0 * cell + 6;
     const w = ctx.measureText(text)?.width ?? text.length * 10; // мок-контексти тестів measureText не мають (jsdom)
-    ctx.fillStyle = 'rgba(8, 12, 20, 0.7)';
+    ctx.fillStyle = pal.regionLabelBg;
     ctx.fillRect(x - 3, y - 2, w + 6, 23);
-    ctx.fillStyle = st.out ? '#7d8794' : trustColor(st.trust);
+    ctx.fillStyle = st.out ? pal.regionOut : trustColor(st.trust, pal);
     ctx.fillText(text, x, y);
   }
   ctx.restore();

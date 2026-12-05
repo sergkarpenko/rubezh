@@ -34,6 +34,7 @@
 import { cellHash, type TerrainCell, zoneOutlineSegments } from '../core/render-core';
 import type { RegionId } from '../core/regions';
 import { textSeed } from '../core/mission';
+import { canvasPalette } from '../render';
 import { RADAR_RANGE } from '../core/geo';
 import { HP_BAR_H, HP_BAR_W, HP_BAR_Y } from '../core/render-core';
 import type { Vec2 } from '../core/combat';
@@ -333,8 +334,8 @@ export interface AmbientGeoScene {
 export function paintBattleAmbient(ctx: CanvasRenderingContext2D, s: AmbientBattleScene, t: number): void {
   let fx = 0; // лічильник одночасних ефектів (бюджет ADR-0073 п.4)
   if (s.cells.some((c) => c.blocked) && fx < AMBIENT_MAX_EFFECTS) {
-    fx++; // wall-pulse — один ефект на всі стіни (пульс ціанового канту)
-    ctx.strokeStyle = 'rgba(0,229,255,' + wallPulseAlpha(t).toFixed(3) + ')';
+    fx++; // wall-pulse — один ефект на всі стіни (пульс ціанового канту; п31.2 — колір теми)
+    ctx.strokeStyle = 'rgba(' + canvasPalette().wallPulse + ',' + wallPulseAlpha(t).toFixed(3) + ')';
     ctx.lineWidth = 1;
     // Т.146 (ADR-0127): обвідка маси стін, а не кожної клітинки — на стику сусідніх стін
     // лінії немає; лінія 1 px усередині краю (зсув 0,5), увігнутий кут — подовження 1 px
@@ -387,13 +388,13 @@ export function paintGeoAmbient(ctx: CanvasRenderingContext2D, s: AmbientGeoScen
   if (!s.scanActive && fx < AMBIENT_MAX_EFFECTS) {
     fx++; // radar-sweep — безперервна розгортка (розвиток подієвого gscan)
     const ang = radarSweepAngle(t);
-    ctx.strokeStyle = 'rgba(0,229,255,0.3)'; // передній край — приглушений ціан «Рубіжу»
+    ctx.strokeStyle = canvasPalette().sweepEdge; // передній край — приглушений ціан «Рубіжу» (п31.2 — колір теми)
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(cx, cy);
     ctx.lineTo(cx + Math.cos(ang) * maxR * sx, cy + Math.sin(ang) * maxR);
     ctx.stroke();
-    ctx.fillStyle = 'rgba(0,229,255,0.05)'; // слід сектора за променем (глибина розгортки)
+    ctx.fillStyle = canvasPalette().sweepTrail; // слід сектора за променем (глибина розгортки)
     ctx.beginPath();
     ctx.moveTo(cx, cy);
     if (sx === 1) ctx.arc(cx, cy, maxR, ang - Math.PI / 6, ang);

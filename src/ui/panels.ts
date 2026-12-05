@@ -59,6 +59,7 @@ import {
   drawHangarSprite,
   drawProbeSprite,
   drawSensorFrame,
+  canvasPalette,
 } from '../render';
 import type { Anim } from '../core/render-core';
 import { el, setWhy } from './dom';
@@ -220,7 +221,7 @@ export function createPanels(deps: PanelsDeps): Panels {
 
     const b = party.geo.base;
     ctx.setLineDash([5, 4]);
-    ctx.strokeStyle = 'rgba(0,229,255,0.25)'; // П12.7: межа сенсорної сітки — приглушений неоновий ціан
+    ctx.strokeStyle = canvasPalette().radarFrame; // П12.7: межа сенсорної сітки — приглушений неоновий ціан; п31.2 — колір теми
     // п18.5 (ADR-0157): рамка — радіус radarRange (6 після «Пеленгу брами»); по вертикалі — у межах канви
     // (світ 9 рядків: радар 4 уже займає всю висоту, ширшає лише горизонталь)
     const rr = sensorRadar(radarRange(party.research, party.campaign.regions), party.base); // п23.2: «Шпилі»; п25.2: «Радарна»
