@@ -67,6 +67,13 @@ export const PATRON_BONUS_TEXT: Record<RegionId, string> = {
 };
 const bonusText = (r: { patron?: true }, id: RegionId): string => (r.patron ? PATRON_BONUS_TEXT : BONUS_TEXT)[id];
 
+// п31.3 (ADR-0261 п. 3, макет набору 1): значок союзу — два кільця кольорів теми (акцент і дія), 16 px, біля назви
+// району з головою-союзником; підказка — слово чинного рядка («союз»), рядок «Союзники» лишається
+export const ALLY_ICON =
+  '<svg class="rg-ally" width="16" height="16" viewBox="0 0 16 16" role="img" aria-label="союз"><title>союз</title>' +
+  '<circle cx="5.6" cy="8" r="4.2" fill="none" stroke="rgb(var(--action))" stroke-width="1.8"/>' +
+  '<circle cx="10.4" cy="8" r="4.2" fill="none" stroke="rgb(var(--accent))" stroke-width="1.8"/></svg>';
+
 export function renderRegions(party: Party): void {
   const box = el('regions');
   box.innerHTML = '';
@@ -83,6 +90,7 @@ export function renderRegions(party: Party): void {
       '<span class="rg-name">' +
       REGION_NAMES[id] +
       (bonus ? ' <span class="rg-bonus" title="Бонус: ' + bonusText(r, id) + '">' + (r.patron ? '★★' : '★') + '</span>' : '') +
+      (r.ally === true ? ' ' + ALLY_ICON : '') +
       (hangar > 0
         ? ' <span class="rg-hangar" title="Перехоплювачів в ангарі: ' + hangar + '">✈' + (hangar > 1 ? hangar : '') + '</span>'
         : '') +

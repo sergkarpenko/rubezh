@@ -3747,6 +3747,10 @@ for (const win of [
           docOver: document.documentElement.scrollHeight - innerHeight,
         };
       });
+      // п31.3 (ADR-0261 п. 3; EARS 3): на компактних картках турелей видно номер турелі
+      const nums = page.locator('#bsquad .sq-turret .sq-tnum');
+      for (let i = 0; i < 4; i++) await expect(nums.nth(i)).toBeVisible();
+      expect(await nums.allTextContents()).toEqual(['1', '2', '3', '4']);
       expect(m.rows, 'рядів карток у смузі штурму').toBe(win.rows);
       expect(m.minW, 'ціль дотику картки — ширина').toBeGreaterThanOrEqual(44);
       expect(m.minH, 'ціль дотику картки — висота').toBeGreaterThanOrEqual(44);

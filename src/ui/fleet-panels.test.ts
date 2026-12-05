@@ -365,6 +365,32 @@ describe('п19.4: «Регіони» і шар мапи', () => {
     expect(document.querySelector('#region-west .rg-bonus')!.textContent).toBe('★★');
   });
 
+  // п31.3 (ADR-0261 п. 3, набір 1; EARS 3): значок союзу — два кільця біля назви району з головою-союзником
+  it('п31.3: значок союзу біля назви лише в району-союзника; підказка «союз»; рядок «Союзники» лишається', () => {
+    const party = createParty(42);
+    setupDom();
+    renderRegions(party);
+    expect(document.querySelectorAll('#regions .rg-ally')).toHaveLength(0);
+    party.campaign.regions.north.ally = true;
+    renderRegions(party);
+    const icons = [...document.querySelectorAll('#regions .rg-ally')];
+    expect(icons).toHaveLength(1);
+    const icon = document.querySelector('#region-north .rg-name .rg-ally')!;
+    expect(icon.getAttribute('aria-label')).toBe('союз');
+    expect(icon.querySelector('title')!.textContent).toBe('союз');
+    expect(icon.querySelectorAll('circle')).toHaveLength(2);
+    expect(icon.getAttribute('width')).toBe('16');
+    expect(document.getElementById('regions-allies')!.textContent).toContain('голова Шпилів');
+    // порядок: назва, ★ бонусу (союзник має бонус за будь-якої довіри), значок союзу
+    const kids = [...document.querySelector('#region-north .rg-name')!.children].map((e) => e.getAttribute('class'));
+    expect(kids.slice(0, 2)).toEqual(['rg-bonus', 'rg-ally']);
+    // район вийшов — значок лишається (союзник є, EARS 3), CSS приглушує його разом із назвою
+    party.campaign.regions.north.out = true;
+    renderRegions(party);
+    expect(document.getElementById('region-north')!.classList.contains('out')).toBe(true);
+    expect(document.querySelectorAll('#region-north .rg-ally')).toHaveLength(1);
+  });
+
   it('рядок на регіон: смуга, довіра, частка дотації, ангар; вийшов — «✗» і «вийшов»; сума — дотація ядра', () => {
     const party = createParty(42);
     addFighter(party.intercept, party.geo, 'east');

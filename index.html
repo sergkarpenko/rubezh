@@ -1214,6 +1214,14 @@
         text-align: right;
         font-variant-numeric: tabular-nums;
       }
+      /* п31.3 (ADR-0261 п. 3): значок союзу — два кільця 16 px біля назви району */
+      .region .rg-ally {
+        vertical-align: -3px;
+      }
+      /* район вийшов — союз не діє (decisions.ts): значок приглушено, як і назву */
+      .region.out .rg-ally {
+        opacity: 0.45;
+      }
       .region.out .rg-name {
         color: rgb(var(--nk-62));
         text-decoration: line-through;
@@ -1374,6 +1382,17 @@
       }
       #bsquad .chev i {
         width: 8px;
+      }
+      /* п31.3 (ADR-0261 п. 3): щит броні 18 × 20 px — у правому куті портрета над шевроном (шеврон «Ветерана» до 13 px
+         заввишки — щит від 10 px над низом його не накриває); не далі −5 px, щоб не заходити на позивний (gap 5 px) */
+      #bsquad .sq-av .sq-armor {
+        position: absolute;
+        right: -5px;
+        bottom: 10px;
+      }
+      /* п31.3: номер турелі — лише на компактній картці (медіазапит п27.7 нижче) */
+      #bsquad .sq-tnum {
+        display: none;
       }
       #bsquad .sq-role {
         color: rgb(var(--cy-86));
@@ -3431,6 +3450,23 @@
         #bsquad .sq-turret .sq-body {
           flex: none;
           width: 100%;
+        }
+        /* п31.3 (ADR-0261 п. 3): номер турелі на компактній картці — у правому верхньому куті портрета */
+        #bsquad .sq-turret .sq-tnum {
+          display: block;
+          position: absolute;
+          right: -6px;
+          top: -4px;
+          min-width: 14px;
+          padding: 0 2px;
+          border-radius: 7px;
+          background: rgb(var(--nk-16c));
+          border: 1px solid rgb(var(--accent));
+          color: rgb(var(--accent));
+          font-size: 10px;
+          font-weight: 700;
+          line-height: 12px;
+          text-align: center;
         }
       }
       /* #645: у стовпчику сітки бою (від 900 × 520) картка бійця — на весь ряд, як без турелей; компактні лише турелі —

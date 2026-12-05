@@ -13,6 +13,7 @@ import {
   squadOrder,
   squadStripHtml,
   SQUAD_CLIP_PREFIX,
+  turretNo,
 } from './squad-strip';
 import { makeCivilian } from '../core/mission';
 import { makeTurret } from '../core/assault';
@@ -206,5 +207,57 @@ describe('п27.7 (ADR-0226, 246 (в)): турелі штурму в смузі �
     expect(tc.getAttribute('aria-label')).toBe('Турель 1: HP 12/12 · AP 10/10');
     expect(tc.getAttribute('title')).toContain('Турель 1');
     expect(box.querySelector('[data-unit="s1"]')!.classList.contains('sq-turret')).toBe(false);
+  });
+});
+
+// п31.3 (ADR-0261 п. 3, набір 1; EARS 3): щит із числом броні в куті портрета; номер турелі на компактній картці
+describe('п31.3: щит броні й номер турелі в смузі загону', () => {
+  it('броня > 0 — щит із числом у .sq-av; броні немає чи 0 — щита немає; підпис картки той самий', () => {
+    const a = unit('s1', 'player', 'Іван');
+    a.armor = 2;
+    const b = unit('s2', 'player', 'Петро');
+    b.armor = 0;
+    const c = unit('s3', 'player', 'Олег');
+    const st = state([a, b, c]);
+    const cards = squadCards(st, squadOrder(st), null);
+    expect(cards.map((x) => x.armor)).toEqual([2, undefined, undefined]);
+    const box = dom(squadStripHtml(cards));
+    const sh = box.querySelector('[data-unit="s1"] .sq-av .sq-armor')!;
+    expect(sh.textContent).toBe('2');
+    expect(sh.getAttribute('width')).toBe('18');
+    expect(sh.getAttribute('height')).toBe('20');
+    expect(box.querySelector('[data-unit="s2"] .sq-armor')).toBeNull();
+    expect(box.querySelector('[data-unit="s3"] .sq-armor')).toBeNull();
+    expect(box.querySelector('[data-unit="s1"]')!.getAttribute('aria-label')).toBe('Іван: HP 10/10 · AP 10/10');
+  });
+
+  it('звання й броня разом — шеврон і щит в одному .sq-av; щит лишається на картці вибулого', () => {
+    const a = unit('s1', 'player', 'Іван');
+    a.armor = 1;
+    const st = state([a]);
+    const careers = { s1: { callsign: 'Крук', xp: 99999 } } as unknown as Parameters<typeof squadCards>[3];
+    const box = dom(squadStripHtml(squadCards(st, squadOrder(st), null, careers)));
+    const av = box.querySelector('[data-unit="s1"] .sq-av')!;
+    expect(av.querySelector('.chev')).not.toBeNull();
+    expect(av.querySelector('.sq-armor')!.textContent).toBe('1');
+    a.alive = false;
+    const down = dom(squadStripHtml(squadCards(st, squadOrder(st), null)));
+    expect(down.querySelector('[data-unit="s1"]')!.classList.contains('down')).toBe(true);
+    expect(down.querySelector('[data-unit="s1"] .sq-armor')!.textContent).toBe('1');
+  });
+
+  it('турель — номер з назви в .sq-tnum (щита броні турелі немає); боєць — без номера', () => {
+    const t2 = makeTurret(1, { x: 1, y: 1 });
+    t2.armor = 1;
+    const s1 = unit('s1', 'player', 'Іван');
+    const st = state([s1, t2]);
+    const cards = squadCards(st, squadOrder(st), null);
+    expect(cards.map((x) => x.turretNo)).toEqual([undefined, 2]);
+    const box = dom(squadStripHtml(cards));
+    expect(box.querySelector('[data-unit="t2"] .sq-av .sq-tnum')!.textContent).toBe('2');
+    expect(box.querySelector('[data-unit="t2"] .sq-armor')).toBeNull();
+    expect(box.querySelector('[data-unit="s1"] .sq-tnum')).toBeNull();
+    expect(turretNo('Турель 12')).toBe(12);
+    expect(turretNo('Турель')).toBeNull();
   });
 });
