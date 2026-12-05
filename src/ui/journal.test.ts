@@ -260,6 +260,13 @@ describe('п23.6: geoEventText — інциденти районів', () => {
     expect(battleEventText(evBattle({ type: 'reinforce', unitId: 'a5', pos: { x: 0, y: 7 } }), nm, undefined, seen)?.text).toBe(
       '✦ З розриву вийшов Демон Сажа'
     );
+    // Т.319 (#642): видимість з події (мить появи) важить більше за клітинку в мить читання журналу
+    expect(
+      battleEventText(evBattle({ type: 'reinforce', unitId: 'a5', pos: { x: 0, y: 7 }, seen: false }), nm, undefined, seen)?.text
+    ).toBe('✦ З розриву вийшов ворог (у тумані)');
+    expect(battleEventText(evBattle({ type: 'reinforce', unitId: 'a6', pos: { x: 0, y: 8 }, seen: true }), nm, undefined, seen)?.text).toBe(
+      '✦ З розриву вийшло Око Вирг'
+    );
     expect(battleEventText(evBattle({ type: 'barrel_shot', shooterId: 's1', pos: { x: 9, y: 4 }, mode: 'snap', hit: true }), nm)).toEqual({
       text: 'Олена → бочка (швидкий): влучання',
       cls: '',

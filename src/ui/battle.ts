@@ -77,6 +77,7 @@ import {
   stimBlock,
   wardenShielded,
   RIFLE,
+  pendingRiftSpots,
   type GameState,
   type ShotMode,
   type Unit,
@@ -371,7 +372,8 @@ export function briefingLines(mission: Mission): string[] {
     out.push('▲ Балкони: на балконі +' + BALCONY_VISION + ' огляду і +' + Math.round(BALCONY_ACCURACY * 100) + ' % влучності');
   // п29.3 (ADR-0237 п. 4, рішення власника «Видна до кінця + брифінг»): привид у складі — попередження
   if (mission.state.units.some((u) => u.alive && u.side === 'alien' && u.kind === 'shadow'))
-    out.push('◌ Можливий привид — невидимий, доки не вистрілить або боєць не стане впритул');
+    // Т.319 (#647; рішення власника «А»): як у «Як грати»
+    out.push('◌ Можливий привид — невидимий, доки не вистрілить (далі видно до кінця бою); боєць упритул бачить його, поки стоїть поруч');
   return out;
 }
 
@@ -834,11 +836,12 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       mission.briefing.op === 'штурм',
       battleDayLevel(mission.briefing) // п28.6 (ADR-0233): день — за годиною старту місії, до кінця бою
     );
-    // п26.5: ⚑ розриву — клітинки підкріплення наступного ходу (видно й у тумані: про розрив сказано)
-    const rift = st.reinforce;
-    if (rift?.cells !== undefined && !rift.done) for (const c of rift.cells) drawRiftMarker(ctx, c.x, c.y, BCELL);
-    // п29.4 (ADR-0238): ⚑ хвиль «Оборони» — так само; точка евакуації «Ескорту» — рамкою
-    for (const w of st.waves ?? []) if (w.cells !== undefined && !w.done) for (const c of w.cells) drawRiftMarker(ctx, c.x, c.y, BCELL);
+    // п26.5: ⚑ розриву — клітинки підкріплення наступного ходу (видно й у тумані: про розрив сказано);
+    // п29.4 (ADR-0238): ⚑ хвиль «Оборони» — так само. Т.319 (#642): ⚑ — там, де юніти справді з'являться
+    // (зайнята клітинка розриву — найближча вільна клітинка краю, `reinforceSpots` ядра)
+    // зі спільними зайнятими клітинками хвиль; ворог у тумані ⚑ не зсуває — не видає себе (аудит PR #663)
+    for (const c of pendingRiftSpots(st, 'player')) drawRiftMarker(ctx, c.x, c.y, BCELL);
+    // точка евакуації «Ескорту» — рамкою
     if (st.escort) drawEscortZone(ctx, st.escort.zone, BCELL);
     if (st.nest) drawLair(ctx, LAIR_POS, BCELL); // п29.6 (ADR-0240): лігво матки «Гнізда» — під маткою
 

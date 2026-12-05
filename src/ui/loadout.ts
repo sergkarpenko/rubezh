@@ -9,10 +9,10 @@ import { squadSize } from '../core/research';
 import {
   equipItem,
   equipWeapon,
-  fitWeaponMod,
   itemName,
-  removeWeaponMod,
   stockOf,
+  swapArmor,
+  swapWeaponMod,
   unequipItem,
   type ItemSlot,
   type SoldierEquipment,
@@ -33,9 +33,32 @@ export function weaponChoices(party: Party, soldier: Unit): WeaponId[] {
   return ['rifle', ...ALL_FORGE_WEAPONS.filter((id) => id === held || party.workshop.store[id] > 0 || storedMod(party, id) !== undefined)];
 }
 
+// Т.319 (#648; рішення власника «А»): копія зброї на вибір — зброя з модулем чи без (mod).
+export interface WeaponPick {
+  id: WeaponId;
+  mod?: WeaponModId;
+}
+
+// Т.319 (#648; рішення власника «А»): окрема кнопка на кожну копію — «Гарт», потім для кожної зброї з weaponChoices
+// копія без модуля і з кожним модулем (порядок WEAPON_MOD_IDS), що є на складі чи вже в бійця.
+export function weaponPicks(party: Party, soldier: Unit): WeaponPick[] {
+  const eq = party.workshop.equipped[soldier.id];
+  return weaponChoices(party, soldier).flatMap((id): WeaponPick[] => {
+    if (id === 'rifle') return [{ id }];
+    return [undefined, ...WEAPON_MOD_IDS]
+      .filter((m) => (eq?.weapon === id && eq.mod === m) || stockOf(party.workshop, id, m) > 0)
+      .map((m) => (m === undefined ? { id } : { id, mod: m }));
+  });
+}
+
 // Перший модуль, з яким зброя id лежить на складі (`modded`), — коли без модуля її немає.
 function storedMod(party: Party, id: Exclude<WeaponId, 'rifle'>): WeaponModId | undefined {
   return WEAPON_MOD_IDS.find((m) => stockOf(party.workshop, id, m) > 0);
+}
+
+// Т.319 (#648): id кнопки копії — зброя, а з модулем — ще й модуль
+export function weaponPickId(soldier: Unit, p: WeaponPick): string {
+  return 'btn-lo-w-' + soldier.id + '-' + p.id + (p.mod !== undefined ? '-' + p.mod : '');
 }
 
 // п29.10 (рішення власника «Рядки в картці бійця»): модулі на вибір для зброї бійця — що пасують і є на складі (чи вже
@@ -85,23 +108,19 @@ export const LOADOUT_WEAPON_W = 48;
 export function loadoutHtml(party: Party, squad: readonly Unit[]): string {
   const cards = squad.map((s) => {
     const eq = party.workshop.equipped[s.id];
-    const held: WeaponId = eq?.weapon ?? 'rifle';
+    const heldW: WeaponId = eq?.weapon ?? 'rifle';
     const career = party.roster.careers[s.id];
-    const weapons = weaponChoices(party, s)
-      .map((w) => {
-        // аудит PR #619: зброя лише з модулем — «на складі з модулем «X» N» (видається з першим таким модулем)
-        const only = w === 'rifle' || w === held || party.workshop.store[w] > 0 ? undefined : storedMod(party, w);
-        const store =
-          w === 'rifle' || w === held
-            ? ''
-            : only !== undefined
-              ? ' · на складі з модулем «' + itemName(only) + '» ' + stockOf(party.workshop, w, only)
-              : ' · на складі ' + party.workshop.store[w];
+    const weapons = weaponPicks(party, s)
+      .map((p) => {
+        // Т.319 (#648; рішення власника «А»): кнопка на копію — «Шквал», «Шквал · Приціл»
+        const w = p.id;
+        const held = w === heldW && p.mod === eq?.mod;
+        const store = w === 'rifle' || held ? '' : ' · на складі ' + stockOf(party.workshop, w, p.mod);
         return button(
-          'btn-lo-w-' + s.id + '-' + w,
-          WEAPONS[w].name,
-          weaponEffect(w) + store,
-          ' class="lo-weapon" aria-pressed="' + (w === held) + '"',
+          weaponPickId(s, p),
+          WEAPONS[w].name + (p.mod !== undefined ? ' · ' + itemName(p.mod) : ''),
+          weaponEffect(w) + (p.mod !== undefined ? '; ' + WEAPON_MOD_EFFECTS[p.mod] : '') + store,
+          ' class="lo-weapon" aria-pressed="' + held + '"',
           weaponIconHtml(w, LOADOUT_WEAPON_W, 'wpn-icon', true) // п20.5: іконка зброї перед назвою (ADR-0169)
         );
       })
@@ -214,35 +233,24 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
     }
     deps.box.innerHTML = loadoutHtml(party, squad);
     for (const s of squad) {
-      for (const w of weaponChoices(party, s)) {
-        const b = document.getElementById('btn-lo-w-' + s.id + '-' + w) as HTMLButtonElement;
+      for (const p of weaponPicks(party, s)) {
+        const b = document.getElementById(weaponPickId(s, p)) as HTMLButtonElement;
         b.onclick = () => {
-          // п29.10: зброя, що лежить лише з модулем, — видається з ним
-          const mod = w === 'rifle' || party.workshop.store[w] > 0 ? undefined : storedMod(party, w);
-          if ((party.workshop.equipped[s.id]?.weapon ?? 'rifle') !== w) act(() => equipWeapon(party.workshop, s, w, mod));
+          // Т.319 (#648): саме ця копія — без модуля чи з ним; та, що вже в бійця, — нічого
+          const eq = party.workshop.equipped[s.id];
+          if ((eq?.weapon ?? 'rifle') !== p.id || eq?.mod !== p.mod) act(() => equipWeapon(party.workshop, s, p.id, p.mod));
         };
       }
-      // п29.10: модуль — тап по стоїть знімає, по іншому — міняє (старий — на склад)
+      // п29.10: модуль — тап по стоїть знімає, по іншому — міняє (старий — на склад); Т.319 (#648): одним кроком ядра
       for (const m of modChoices(party, s)) {
         const b = document.getElementById('btn-lo-m-' + s.id + '-' + m) as HTMLButtonElement;
-        b.onclick = () =>
-          act(() => {
-            const cur = party.workshop.equipped[s.id]?.mod;
-            if (cur !== undefined) removeWeaponMod(party.workshop, s);
-            if (cur !== m) fitWeaponMod(party.workshop, s, m);
-          });
+        b.onclick = () => act(() => swapWeaponMod(party.workshop, s, m));
       }
-      // броня: зняти чинну (на склад), надіти обрану
+      // броня: чинна на склад, обрана зі складу — одним кроком ядра (Т.319, #648)
       for (const a of ['none', 'light', 'heavy'] as const) {
         const b = document.getElementById('btn-lo-a-' + s.id + '-' + a) as HTMLButtonElement | null;
         if (b === null) continue;
-        b.onclick = () =>
-          act(() => {
-            const cur = armorOf(party.workshop.equipped[s.id]);
-            if (cur === a) return;
-            if (cur !== 'none') unequipItem(party.workshop, s, cur === 'light' ? 'light-armor' : 'armor');
-            if (a !== 'none') equipItem(party.workshop, s, a === 'light' ? 'light-armor' : 'armor');
-          });
+        b.onclick = () => act(() => swapArmor(party.workshop, s, a === 'none' ? 'none' : a === 'light' ? 'light-armor' : 'armor'));
       }
       for (const [item, slot] of LOADOUT_ITEMS) {
         const b = document.getElementById('btn-lo-i-' + s.id + '-' + item) as HTMLButtonElement | null;

@@ -1329,6 +1329,18 @@ describe('Т.131: меню на ворогові', () => {
     }
   });
 
+  it('Т.319 (#641): #binfo ворога називає виводок з особливістю; демон без особливості — лише назва', () => {
+    const { f, a } = setup();
+    a.kind = 'hound';
+    a.brood = 'rust';
+    clickAt(f, a.pos.x, a.pos.y);
+    expect(f.binfo()).toMatch(/ Виводок «Іржа»: \+1 броні\.$/);
+    const g = setup();
+    g.a.brood = 'ash'; // демон (не чемпіон) — виводок лише виглядом
+    clickAt(g.f, g.a.pos.x, g.a.pos.y);
+    expect(g.f.binfo()).toMatch(/ Виводок «Попіл»\.$/);
+  });
+
   it('тап по демону відкриває меню (картка видна після кадру), повторний тап — закриває', () => {
     const { f, a } = setup();
     clickAt(f, a.pos.x, a.pos.y);

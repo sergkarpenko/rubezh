@@ -194,7 +194,7 @@ export type GameEvent =
   // п26.4 (ADR-0216): постріл по бочці (вибух — подія grenade з barrel); ⚑ підкріплення і поява з розриву
   | { type: 'barrel_shot'; shooterId: string; pos: Vec2; mode: ShotMode; hit: boolean }
   | { type: 'reinforce_warn'; cells: Vec2[] }
-  | { type: 'reinforce'; unitId: string; pos: Vec2 }
+  | { type: 'reinforce'; unitId: string; pos: Vec2; seen?: boolean } // Т.319 (#642): seen — загін бачить клітинку появи
   // п29.3 (ADR-0237 п. 4–5): привид вистрілив із невидимості (перед подією пострілу); заклинач поставив
   // «Оберіг» / підлікував свого; «Оберіг» поглинув шкоду (перед подією шкоди, left — скільки лишилось)
   | { type: 'unveil'; unitId: string }
@@ -905,25 +905,51 @@ function voiceWave(state: GameState, rule: VoiceRule): void {
 function reinforceStep(state: GameState, rule: ReinforceRule, next: Side): void {
   if (next === 'player') {
     rule.turns += 1;
-    if (rule.turns !== rule.warnAfter || rule.cells !== undefined) return;
-    rule.cells = rule.pick(state, rule.count).map((c) => ({ ...c }));
-    if (rule.cells.length > 0) state.log.push({ type: 'reinforce_warn', cells: rule.cells.map((c) => ({ ...c })) });
+    // Т.319 (#642): клітинок розриву не знайшлось — ⚑ пробує знову в кінці кожного наступного ходу ворогів
+    // (брифінг обіцяє розрив «після» warnAfter-го ходу); генератор pick без клітинок кидків не робить
+    if (rule.turns < rule.warnAfter || rule.cells !== undefined) return;
+    const cells = rule.pick(state, rule.count).map((c) => ({ ...c }));
+    if (cells.length === 0) return;
+    rule.cells = cells;
+    state.log.push({ type: 'reinforce_warn', cells: cells.map((c) => ({ ...c })) });
     return;
   }
   if (rule.done || rule.cells === undefined) return;
   rule.done = true;
-  rule.cells.forEach((c, k) => {
-    const pos = nearestFreeEdge(state, c);
+  reinforceSpots(state, rule.cells).forEach((pos, k) => {
     if (pos === null) return;
     const u = rule.make(k, pos);
     state.units.push(u);
-    state.log.push({ type: 'reinforce', unitId: u.id, pos: { ...pos } });
+    // Т.319 (#642): чи бачить загін появу — у мить появи, а не в мить читання журналу
+    state.log.push({ type: 'reinforce', unitId: u.id, pos: { ...pos }, seen: sideSees(state, 'player', pos) });
   });
+}
+
+// Т.319 (#642): де з'являться юніти хвилі з клітинок розриву cells — по черзі, кожен на найближчу вільну
+// клітинку краю з урахуванням попередніх (null — місця немає). Те саме для ⚑ на полі (рендер) і для появи.
+// taken — клітинки, вже зайняті попередніми хвилями того самого ходу (поповнюється); seenBy — рахувати зайнятими
+// лише юніти цієї сторони і ворогів, яких вона бачить (⚑ не видає ворога в тумані, аудит PR #663).
+export function reinforceSpots(state: GameState, cells: readonly Vec2[], taken: Set<string> = new Set(), seenBy?: Side): (Vec2 | null)[] {
+  return cells.map((c) => {
+    const pos = nearestFreeEdge(state, c, taken, seenBy);
+    if (pos !== null) taken.add(pos.x + ',' + pos.y);
+    return pos;
+  });
+}
+
+// Т.319 (аудит PR #663): ⚑ усіх хвиль, що чекають появи, — у порядку появи (endTurn: підкріплення, далі хвилі «Оборони»)
+// зі спільними зайнятими клітинками; seenBy — як у reinforceSpots.
+export function pendingRiftSpots(state: GameState, seenBy?: Side): Vec2[] {
+  const taken = new Set<string>();
+  return [...(state.reinforce ? [state.reinforce] : []), ...(state.waves ?? [])]
+    .filter((w) => w.cells !== undefined && !w.done)
+    .flatMap((w) => reinforceSpots(state, w.cells as Vec2[], taken, seenBy))
+    .filter((p): p is Vec2 => p !== null);
 }
 
 // ADR-0213 п. 14 (аудит PR #584): найближча до c прохідна вільна клітинка краю мапи (Манхеттен; рівність —
 // менший y, далі x); c вільна — вона сама; немає — null.
-function nearestFreeEdge(state: GameState, c: Vec2): Vec2 | null {
+function nearestFreeEdge(state: GameState, c: Vec2, taken: ReadonlySet<string>, seenBy?: Side): Vec2 | null {
   const { width: w, height: h } = state.map;
   let best: Vec2 | null = null;
   let bestD = Infinity;
@@ -931,7 +957,9 @@ function nearestFreeEdge(state: GameState, c: Vec2): Vec2 | null {
     for (let x = 0; x < w; x++) {
       if (x !== 0 && y !== 0 && x !== w - 1 && y !== h - 1) continue;
       const p = { x, y };
-      if (isImpassable(state.map, p) || unitAt(state, p)) continue;
+      if (isImpassable(state.map, p) || taken.has(x + ',' + y)) continue;
+      const u = unitAt(state, p);
+      if (u && (seenBy === undefined || u.side === seenBy || sideSees(state, seenBy, p))) continue;
       const d = Math.abs(x - c.x) + Math.abs(y - c.y);
       if (d < bestD) {
         best = p;
@@ -1633,6 +1661,17 @@ export function barrelChainZone(map: GameMap, pos: Vec2): Vec2[] {
         queue.push(n);
       }
     }
+  }
+  return [...cells.values()];
+}
+
+// Т.319 (#643): клітинки, яких дістане вибух гранати чи снаряда з епіцентром center разом із ланцюгом бочок —
+// хрест епіцентра й зони ланцюга кожної бочки в ньому (як explodeChain після blast). Мапа не змінюється.
+export function blastChainZone(map: GameMap, center: Vec2): Vec2[] {
+  const cells = new Map<string, Vec2>();
+  for (const c of grenadeZone(center)) {
+    cells.set(key(c), c);
+    for (const n of barrelChainZone(map, c)) cells.set(key(n), n);
   }
   return [...cells.values()];
 }

@@ -629,6 +629,30 @@ export function removeWeaponMod(workshop: WorkshopState, soldier: Unit): void {
   workshop.log.push({ type: 'mod_remove', soldierId: soldier.id, weapon: w, id: mod });
 }
 
+// Т.319 (#648, аудит PR #619): заміна модуля на зброї оперативника одним кроком — mod уже стоїть — зняти; інший —
+// старий на склад, новий зі складу. Перевірки — до змін: порушення — throw, стан не змінюється.
+export function swapWeaponMod(workshop: WorkshopState, soldier: Unit, mod: WeaponModId): void {
+  const eq = workshop.equipped[soldier.id];
+  const w = eq?.weapon;
+  if (eq?.mod === mod) return removeWeaponMod(workshop, soldier);
+  if (!eq || w === undefined) throw new Error('Модуль ставиться лише на зброю з «Кузні»');
+  if (!moduleFits(w, mod)) throw new Error('Модуль «' + itemName(mod) + '» не ставиться на «' + WEAPONS[w].name + '»');
+  if (workshop.store[mod] <= 0) throw new Error('Модуля немає на складі: ' + itemName(mod));
+  if (eq.mod !== undefined) removeWeaponMod(workshop, soldier);
+  fitWeaponMod(workshop, soldier, mod);
+}
+
+// Т.319 (#648): заміна броні оперативника одним кроком — чинна на склад, обрана (to) зі складу; 'none' — лише зняти.
+// Перевірки — до змін: обраної немає на складі — throw, стан не змінюється.
+export function swapArmor(workshop: WorkshopState, soldier: Unit, to: 'none' | 'light-armor' | 'armor'): void {
+  const eq = workshop.equipped[soldier.id];
+  const cur = eq?.armor === true ? 'armor' : eq?.light === true ? 'light-armor' : 'none';
+  if (cur === to) return;
+  if (to !== 'none' && workshop.store[to] <= 0) throw new Error('Предмета немає на складі: ' + itemName(to));
+  if (cur !== 'none') unequipItem(workshop, soldier, cur);
+  if (to !== 'none') equipItem(workshop, soldier, to);
+}
+
 // Спорядження загиблого (Т.28, ADR-0091; змінює П11.3, ADR-0058): броня й око
 // повертаються на склад (подія equipment_returned), витратники — гель і
 // граната — зникають разом з оперативником (подія equipment_lost). Запис

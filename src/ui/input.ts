@@ -54,6 +54,7 @@ import {
 } from '../core/combat';
 import { findPath, pathApCost } from '../core/map';
 import { aliensTurn } from '../core/ai-bot';
+import { broodEffect, broodName } from '../core/broods';
 import { el } from './dom';
 import { BCELL } from './grid';
 import { cellAt, revealCell } from './field-zoom';
@@ -135,6 +136,9 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     const bonus = a.dmgBonus ?? 0; // п22.6 (ADR-0188): «Попіл» — шкода з бонусом, як рядок «Шкода» меню
     const only = w.only?.length === 1 && w.range > 1 ? ', лише ' + MODE_LABEL[w.only[0]] : '';
     const armor = a.armor !== undefined && a.armor > 0 ? ' Броня ' + a.armor + ': −' + a.armor + ' від влучання.' : '';
+    // Т.319 (#641; рішення власника «А»): виводок — у кінці рядка, з особливістю (демон без неї — лише назва)
+    const effect = broodEffect(a);
+    const brood = a.brood !== undefined ? ' Виводок «' + broodName(a) + '»' + (effect !== undefined ? ': ' + effect : '') + '.' : '';
     return (
       a.name +
       ': HP ' +
@@ -150,7 +154,8 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       (w.range === 1 ? ', впритул' : ', дальність ' + w.range) +
       only +
       ').' +
-      armor
+      armor +
+      brood
     );
   }
 

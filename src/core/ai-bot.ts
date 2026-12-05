@@ -54,7 +54,7 @@ import {
   GRENADE_AP_COST,
   distance,
   unitAt,
-  grenadeZone,
+  blastChainZone,
   hasTerrainLine,
   weaponHasMode,
   type GameState,
@@ -467,7 +467,7 @@ function grenadeTarget(state: GameState, u: Unit, enemies: Unit[]): Vec2 | null 
   for (const e of enemies) {
     if (distance(u.pos, e.pos) > GRENADE_RANGE) continue;
     if (!hasTerrainLine(state, u.pos, e.pos)) continue; // п17.4: лінія кидка — лише рельєф, як у throwGrenade
-    const zone = grenadeZone(e.pos);
+    const zone = blastChainZone(state.map, e.pos); // Т.319 (#643): з ланцюгом бочок — як barrelStep (ai.ts)
     const inZone = (p: Vec2) => zone.some((c) => c.x === p.x && c.y === p.y);
     const foes = enemies.filter((x) => x.alive && inZone(x.pos)).length;
     const allies = state.units.filter((x) => x.alive && x.side === u.side && inZone(x.pos)).length;
@@ -509,7 +509,7 @@ function shellTarget(state: GameState, u: Unit, enemies: Unit[]): Vec2 | null {
   let bestFoes = 0;
   for (const e of enemies) {
     if (distance(u.pos, e.pos) > l.range || !hasTerrainLine(state, u.pos, e.pos) || !sideSees(state, u.side, e.pos)) continue;
-    const zone = grenadeZone(e.pos);
+    const zone = blastChainZone(state.map, e.pos); // Т.319 (#643): з ланцюгом бочок
     const inZone = (p: Vec2) => zone.some((c) => c.x === p.x && c.y === p.y);
     if (state.units.some((x) => x.alive && x.side === u.side && inZone(x.pos))) continue;
     const foes = enemies.filter((x) => x.alive && inZone(x.pos)).length;
