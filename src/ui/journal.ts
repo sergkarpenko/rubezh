@@ -318,7 +318,8 @@ export function battleEventText(
     return { text: name(e.shooterId) + ' → бочка (' + MODE_LABEL[e.mode] + '): ' + (e.hit ? 'влучання' : 'промах'), cls: '' };
   if (e.type === 'reinforce_warn') return { text: '⚑ Розрив на краю мапи: підкріплення наступного ходу', cls: 'lose' };
   if (e.type === 'reinforce') {
-    if (!seen(e.pos)) return { text: '✦ З розриву вийшов ворог (у тумані)', cls: 'lose' };
+    // Т.319 (#642): видимість — з події (мить появи); старий лог без поля — як досі, за клітинкою
+    if (!(e.seen ?? seen(e.pos))) return { text: '✦ З розриву вийшов ворог (у тумані)', cls: 'lose' };
     const who = name(e.unitId);
     return { text: '✦ З розриву ' + byGender(who, 'вийшов', 'вийшла', 'вийшло') + ' ' + who, cls: 'lose' };
   }

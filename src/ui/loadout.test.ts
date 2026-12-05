@@ -2,10 +2,11 @@
 // п20.4 (ADR-0165 п. 7, EARS 7; ADR-0168): вікно «Спорядження перед вильотом» — вміст і контролер.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createParty, type Party } from '../core/save';
+import { itemName } from '../core/workshop';
 import { missionSquad } from '../core/squad';
 import { RIFLE } from '../core/combat';
-import { SHOTGUN, SNIPER_RIFLE } from '../core/weapons';
-import { createLoadout, loadoutHtml, weaponChoices, type LoadoutDeps } from './loadout';
+import { SHOTGUN, SNIPER_RIFLE, WEAPONS } from '../core/weapons';
+import { createLoadout, loadoutHtml, weaponChoices, weaponPicks, type LoadoutDeps } from './loadout';
 
 let party: Party;
 let deps: LoadoutDeps;
@@ -157,10 +158,59 @@ describe('п29.10: модуль, броня, шашка й глушник у в�
     lo.close();
     lo.open(vi.fn());
     expect(weaponChoices(party, s)).toEqual(['rifle', 'launcher', 'jet']);
-    expect(btn('btn-lo-w-' + s.id + '-jet').title).toContain('на складі з модулем «Ствол» 1');
-    btn('btn-lo-w-' + s.id + '-jet').click();
+    expect(document.getElementById('btn-lo-w-' + s.id + '-jet')).toBeNull(); // без модуля «Гейзера» на складі немає
+    expect(btn('btn-lo-w-' + s.id + '-jet-long-barrel').textContent).toContain('· Ствол');
+    expect(btn('btn-lo-w-' + s.id + '-jet-long-barrel').title).toContain(' · на складі 1');
+    btn('btn-lo-w-' + s.id + '-jet-long-barrel').click();
     expect(party.workshop.equipped[s.id]).toMatchObject({ weapon: 'jet', mod: 'long-barrel' });
     expect(party.workshop.store.launcher).toBe(1);
+  });
+
+  it('Т.319 (#648): кнопка на кожну копію зброї — без модуля і з кожним модулем; тап видає саме цю копію', () => {
+    const s = missionSquad(party.roster)[0];
+    party.workshop.store.mg = 1;
+    party.workshop.modded = { mg: { scope: 1, mag: 2 } };
+    expect(weaponPicks(party, s)).toEqual([{ id: 'rifle' }, { id: 'mg' }, { id: 'mg', mod: 'scope' }, { id: 'mg', mod: 'mag' }]);
+    const lo = createLoadout(deps);
+    lo.open(vi.fn());
+    expect(btn('btn-lo-w-' + s.id + '-mg').textContent).toBe(WEAPONS.mg.name);
+    expect(btn('btn-lo-w-' + s.id + '-mg-scope').textContent).toBe(WEAPONS.mg.name + ' · ' + itemName('scope'));
+    expect(btn('btn-lo-w-' + s.id + '-mg-mag').title).toContain(' · на складі 2');
+    btn('btn-lo-w-' + s.id + '-mg-mag').click(); // маючи копію без модуля — береться копія з магазином
+    expect(party.workshop.equipped[s.id]).toMatchObject({ weapon: 'mg', mod: 'mag' });
+    expect(party.workshop.store.mg).toBe(1);
+    expect(btn('btn-lo-w-' + s.id + '-mg-mag').getAttribute('aria-pressed')).toBe('true');
+    btn('btn-lo-w-' + s.id + '-mg').click(); // інша копія — магазинна на склад
+    expect(party.workshop.equipped[s.id]?.weapon).toBe('mg');
+    expect(party.workshop.equipped[s.id]?.mod).toBeUndefined();
+    expect(party.workshop.modded?.mg?.mag).toBe(2);
+  });
+
+  it('Т.319 (#648): заміна модуля й броні — атомарна: ядро відмовило — стан без змін', () => {
+    const s = missionSquad(party.roster)[0];
+    party.workshop.store.launcher = 1;
+    party.workshop.store.mag = 1;
+    party.workshop.store.scope = 1;
+    party.workshop.store.armor = 1;
+    party.workshop.store['light-armor'] = 1;
+    const lo = createLoadout(deps);
+    lo.open(vi.fn());
+    btn('btn-lo-w-' + s.id + '-launcher').click();
+    btn('btn-lo-m-' + s.id + '-mag').click();
+    btn('btn-lo-a-' + s.id + '-light').click();
+    const scope = btn('btn-lo-m-' + s.id + '-scope');
+    const heavy = btn('btn-lo-a-' + s.id + '-heavy');
+    party.workshop.store.scope = 0; // склад змінився після рендеру
+    party.workshop.store.armor = 0;
+    const ap = s.maxAp;
+    scope.click();
+    heavy.click();
+    expect(deps.journal).toHaveBeenCalledWith('✗ Модуля немає на складі: ' + itemName('scope'), 'lose');
+    expect(deps.journal).toHaveBeenCalledWith('✗ Предмета немає на складі: ' + itemName('armor'), 'lose');
+    expect(party.workshop.equipped[s.id]).toMatchObject({ weapon: 'launcher', mod: 'mag', light: true });
+    expect(party.workshop.store.mag).toBe(0);
+    expect(party.workshop.store['light-armor']).toBe(0);
+    expect(s.maxAp).toBe(ap);
   });
 
   it('рядок «Броня» — «без · легка · важка» з «AP X → Y» від AP без броні; перемикач міняє броню через склад', () => {
