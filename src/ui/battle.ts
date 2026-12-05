@@ -77,7 +77,7 @@ import {
   stimBlock,
   wardenShielded,
   RIFLE,
-  reinforceSpots,
+  pendingRiftSpots,
   type GameState,
   type ShotMode,
   type Unit,
@@ -839,9 +839,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // п26.5: ⚑ розриву — клітинки підкріплення наступного ходу (видно й у тумані: про розрив сказано);
     // п29.4 (ADR-0238): ⚑ хвиль «Оборони» — так само. Т.319 (#642): ⚑ — там, де юніти справді з'являться
     // (зайнята клітинка розриву — найближча вільна клітинка краю, `reinforceSpots` ядра)
-    for (const w of [...(st.reinforce ? [st.reinforce] : []), ...(st.waves ?? [])])
-      if (w.cells !== undefined && !w.done)
-        for (const c of reinforceSpots(st, w.cells)) if (c !== null) drawRiftMarker(ctx, c.x, c.y, BCELL);
+    // зі спільними зайнятими клітинками хвиль; ворог у тумані ⚑ не зсуває — не видає себе (аудит PR #663)
+    for (const c of pendingRiftSpots(st, 'player')) drawRiftMarker(ctx, c.x, c.y, BCELL);
     // точка евакуації «Ескорту» — рамкою
     if (st.escort) drawEscortZone(ctx, st.escort.zone, BCELL);
     if (st.nest) drawLair(ctx, LAIR_POS, BCELL); // п29.6 (ADR-0240): лігво матки «Гнізда» — під маткою

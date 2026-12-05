@@ -6,6 +6,7 @@ import {
   endTurn,
   makeUnit,
   mulberry32,
+  pendingRiftSpots,
   reinforceSpots,
   type GameMap,
   type GameState,
@@ -93,5 +94,23 @@ describe('Т.319 (#642): підкріплення', () => {
     endTurn(st);
     const seen = st.log.flatMap((e) => (e.type === 'reinforce' ? [e.seen] : []));
     expect(seen).toEqual([true, false]);
+  });
+  it('аудит PR #663: ⚑ двох хвиль на одній клітинці — спільні зайняті клітинки, як у появі', () => {
+    const st = game();
+    st.reinforce = { ...rule([]), cells: [{ x: 0, y: 5 }] };
+    st.waves = [{ ...rule([], 1), cells: [{ x: 0, y: 5 }] }];
+    expect(pendingRiftSpots(st)).toEqual([
+      { x: 0, y: 5 },
+      { x: 0, y: 4 },
+    ]);
+  });
+
+  it('аудит PR #663: ворог у тумані ⚑ для загону не зсуває (не видає себе); видимий — зсуває', () => {
+    const st = game([soldier({ x: 19, y: 19 }), alien('a1', { x: 0, y: 5 })]);
+    st.reinforce = { ...rule([]), cells: [{ x: 0, y: 5 }] };
+    expect(pendingRiftSpots(st, 'player')).toEqual([{ x: 0, y: 5 }]);
+    expect(pendingRiftSpots(st)).toEqual([{ x: 0, y: 4 }]); // поява — з усіма юнітами
+    st.units[0].pos = { x: 2, y: 5 }; // загін бачить ворога
+    expect(pendingRiftSpots(st, 'player')).toEqual([{ x: 0, y: 4 }]);
   });
 });

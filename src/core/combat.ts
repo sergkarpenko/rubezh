@@ -927,18 +927,29 @@ function reinforceStep(state: GameState, rule: ReinforceRule, next: Side): void 
 
 // Т.319 (#642): де з'являться юніти хвилі з клітинок розриву cells — по черзі, кожен на найближчу вільну
 // клітинку краю з урахуванням попередніх (null — місця немає). Те саме для ⚑ на полі (рендер) і для появи.
-export function reinforceSpots(state: GameState, cells: readonly Vec2[]): (Vec2 | null)[] {
-  const taken = new Set<string>();
+// taken — клітинки, вже зайняті попередніми хвилями того самого ходу (поповнюється); seenBy — рахувати зайнятими
+// лише юніти цієї сторони і ворогів, яких вона бачить (⚑ не видає ворога в тумані, аудит PR #663).
+export function reinforceSpots(state: GameState, cells: readonly Vec2[], taken: Set<string> = new Set(), seenBy?: Side): (Vec2 | null)[] {
   return cells.map((c) => {
-    const pos = nearestFreeEdge(state, c, taken);
+    const pos = nearestFreeEdge(state, c, taken, seenBy);
     if (pos !== null) taken.add(pos.x + ',' + pos.y);
     return pos;
   });
 }
 
+// Т.319 (аудит PR #663): ⚑ усіх хвиль, що чекають появи, — у порядку появи (endTurn: підкріплення, далі хвилі «Оборони»)
+// зі спільними зайнятими клітинками; seenBy — як у reinforceSpots.
+export function pendingRiftSpots(state: GameState, seenBy?: Side): Vec2[] {
+  const taken = new Set<string>();
+  return [...(state.reinforce ? [state.reinforce] : []), ...(state.waves ?? [])]
+    .filter((w) => w.cells !== undefined && !w.done)
+    .flatMap((w) => reinforceSpots(state, w.cells as Vec2[], taken, seenBy))
+    .filter((p): p is Vec2 => p !== null);
+}
+
 // ADR-0213 п. 14 (аудит PR #584): найближча до c прохідна вільна клітинка краю мапи (Манхеттен; рівність —
 // менший y, далі x); c вільна — вона сама; немає — null.
-function nearestFreeEdge(state: GameState, c: Vec2, taken: ReadonlySet<string>): Vec2 | null {
+function nearestFreeEdge(state: GameState, c: Vec2, taken: ReadonlySet<string>, seenBy?: Side): Vec2 | null {
   const { width: w, height: h } = state.map;
   let best: Vec2 | null = null;
   let bestD = Infinity;
@@ -946,7 +957,9 @@ function nearestFreeEdge(state: GameState, c: Vec2, taken: ReadonlySet<string>):
     for (let x = 0; x < w; x++) {
       if (x !== 0 && y !== 0 && x !== w - 1 && y !== h - 1) continue;
       const p = { x, y };
-      if (isImpassable(state.map, p) || unitAt(state, p) || taken.has(x + ',' + y)) continue;
+      if (isImpassable(state.map, p) || taken.has(x + ',' + y)) continue;
+      const u = unitAt(state, p);
+      if (u && (seenBy === undefined || u.side === seenBy || sideSees(state, seenBy, p))) continue;
       const d = Math.abs(x - c.x) + Math.abs(y - c.y);
       if (d < bestD) {
         best = p;
