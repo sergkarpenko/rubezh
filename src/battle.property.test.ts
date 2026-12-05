@@ -627,7 +627,7 @@ describe('property: бій на випадковому бойовищі', () => 
         for (const u of s.units) {
           if (u.side !== 'player') continue;
           const mods = n % 2 === 0 ? (['mag', 'long-barrel', 'scope'] as const) : (['long-barrel'] as const);
-          u.weapon = weaponWith(HEAVY_WEAPONS[n % 2], mods[Math.floor(n / 2) % mods.length]);
+          u.weapon = weaponWith(HEAVY_WEAPONS[n % 2], mods[Math.floor((n + arena.seed) / 2) % mods.length]);
           n++;
         }
         const ids = all(s)
@@ -672,7 +672,7 @@ describe('property: бій на випадковому бойовищі', () => 
   });
 
   // #649 (286 (в)): щит Вартового — 3 бої зі 150 у загальному property; тут Вартовий у кожному бою (спот 63–69 на місці
-  // ворога), боти б'ються до кінця — оракул `broken` (влучання без щита на другій стадії з живим вузлом, щит — шкода 0)
+  // ворога), боти й постріли — до 80 дій — оракул `broken` (влучання без щита на другій стадії з живим вузлом, щит — шкода 0)
   // працює не вакуально: подій `boss_shield` має бути помітно
   it('арена з Вартовим у кожному бою: щит спрацьовує часто, оракул щита не порушено', () => {
     let shields = 0;

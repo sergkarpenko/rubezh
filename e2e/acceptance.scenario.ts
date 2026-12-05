@@ -2738,7 +2738,7 @@ test('#651: меню на ворогові — тип, інший за демо�
   await page.locator('#btn-deploy').click();
   mirror.launch(mirror.targets()[0]!.id);
   await expect(page.locator('#battle-panel')).toBeVisible();
-  const other = (u: Unit): boolean => !u.name.startsWith('Демон');
+  const other = (u: Unit): boolean => u.kind !== 'demon';
   let shot = mirror.shotOption('snap', other);
   for (let i = 0; i < 8 && shot === null; i++) {
     await endTurnOnPage(page, mirror, 'space');
