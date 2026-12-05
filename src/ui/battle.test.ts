@@ -17,6 +17,7 @@ import { enterSecondGoal } from '../core/second-goal';
 import { COVER_SHIELD_COLOR, LAIR_COLOR, initBeyondTiles, initMetroMap, initMetroTiles, initPixelSprites, initUnitAtlas } from '../render';
 import { SKY_NAMES, missionSky } from './ambient';
 import { ALIEN_RING, RING_DY, RING_RX, fighterLook, makeDeathAnim, makeMoveAnim, makeTracerAnim } from '../core/render-core';
+import { BCELL } from './grid';
 import {
   battleDemons,
   campaignBanner,
@@ -946,6 +947,53 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     f.deps.anim.queued = () => [tracer, makeDeathAnim(mover)];
     const ops2 = withRecCtx(() => f.battle.renderBattle());
     expect(ops2.some((o) => o.startsWith('fillText(0,'))).toBe(true);
+  });
+
+  it('#638 (аудит PR #662): демон, що загинув у кінці свого ходу, до відтворення ходу — на початку шляху, не в клітинці смерті', () => {
+    const f = makeFixture();
+    f.battle.launch(firstTarget(f));
+    const g = createGame({
+      map: { width: 20, height: 20, blocked: new Set<string>() },
+      units: [
+        makeUnit({ id: 's1', side: 'player', name: 'Гарт', pos: { x: 2, y: 2 }, hp: 10, maxHp: 10 }),
+        makeUnit({ id: 'a1', side: 'alien', name: 'Морок', pos: { x: 6, y: 2 }, hp: 0, maxHp: 10 }),
+        makeUnit({ id: 'a2', side: 'alien', name: 'Мара', pos: { x: 9, y: 9 }, hp: 10, maxHp: 10 }),
+      ],
+    });
+    const demon = g.units[1]!;
+    demon.alive = false; // загинув від дозору в клітинці 6,2
+    f.ui.mission!.state = g;
+    const other = makeMoveAnim(
+      g.units[2]!,
+      [
+        { x: 9, y: 9 },
+        { x: 9, y: 8 },
+      ],
+      false
+    );
+    const move = makeMoveAnim(
+      demon,
+      [
+        { x: 3, y: 4 },
+        { x: 4, y: 3 },
+        { x: 6, y: 2 },
+      ],
+      false
+    );
+    f.deps.anim.active = () => other;
+    f.deps.anim.queued = () => [other, move, makeTracerAnim('player', { x: 2, y: 2 }, { x: 6, y: 2 }, true), makeDeathAnim(demon)];
+    // клітинка силуету загиблого — за числом HP 0 на його плашці
+    const cellsOf0 = (ops: string[]): string[] =>
+      ops
+        .filter((o) => o.startsWith('fillText(0,'))
+        .map((o) => o.slice('fillText(0,'.length, -1).split(',').map(Number))
+        .map(([x, y]) => Math.floor(x! / BCELL) + ',' + Math.floor(y! / BCELL));
+    expect(cellsOf0(withRecCtx(() => f.battle.renderBattle()))).toEqual(['3,4']);
+    // хід відіграно — до кадру згасання в клітинці смерті
+    const tracer = makeTracerAnim('player', { x: 2, y: 2 }, { x: 6, y: 2 }, true);
+    f.deps.anim.active = () => tracer;
+    f.deps.anim.queued = () => [tracer, makeDeathAnim(demon)];
+    expect(cellsOf0(withRecCtx(() => f.battle.renderBattle()))).toEqual(['6,2']);
   });
 
   it('Т.218: HP за чергою — влучання ще летить: живий демон з HP 4 і загиблий показують HP до свого кадру', () => {

@@ -455,8 +455,8 @@ const tutorial = createTutorial({
   hints: () => party?.hints ?? null,
   overlayOpen,
   // #646: «Зонд» підсвічує «Операції» — журнал, розгорнутий значком на їхньому місці, згортається (як «Наступний крок»)
-  reveal: () => {
-    if (logBadge?.open() === true && logBadge.on()) logBadge.setOpen(false);
+  reveal: (k) => {
+    if (k === 'tut-geo' && !overlayOpen() && logBadge?.open() === true && logBadge.on()) logBadge.setOpen(false);
   },
 });
 // п27.3 (ADR-0222): сюжетна картка — голова черги ядра на геосцені після інших вікон; картка навчання ховається під нею
