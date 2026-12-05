@@ -210,6 +210,92 @@ describe('крок секвенсора (playStep)', () => {
     expect(bus2.filter).toBeNull();
     expect(bus2.warm).toBe(bus2.master);
   });
+  it('маршрут: пад і бас — через фільтр, арпеджіо й ударні — прямо в master (#653)', () => {
+    interface N {
+      kind: string;
+      type?: string;
+      to: N | null;
+    }
+    const mk = (kind: string): N & Record<string, unknown> => {
+      const n: N & Record<string, unknown> = { kind, to: null };
+      n.connect = (dst: N) => {
+        n.to = dst;
+        return dst;
+      };
+      return n;
+    };
+    const param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, cancelScheduledValues() {} });
+    const oscs: (N & Record<string, unknown>)[] = [];
+    const srcs: (N & Record<string, unknown>)[] = [];
+    const dest = mk('dest');
+    const ctx = {
+      currentTime: 0,
+      sampleRate: 8000,
+      state: 'running',
+      destination: dest,
+      resume: () => {},
+      createOscillator: () => {
+        const o = mk('osc');
+        o.frequency = param();
+        o.start = () => {};
+        o.stop = () => {};
+        oscs.push(o);
+        return o;
+      },
+      createGain: () => {
+        const g = mk('gain');
+        g.gain = param();
+        return g;
+      },
+      createBuffer: (_c: number, len: number) => {
+        const data = new Float32Array(len);
+        return { getChannelData: () => data };
+      },
+      createBufferSource: () => {
+        const s = mk('src');
+        s.start = () => {};
+        s.stop = () => {};
+        srcs.push(s);
+        return s;
+      },
+      createBiquadFilter: () => {
+        const f = mk('filter');
+        f.frequency = param();
+        f.Q = param();
+        return f;
+      },
+    };
+    const bus = makeBus(ctx as unknown as MusicContext);
+    const sink = (o: N): N | null => o.to?.to ?? null; // осцилятор → власний gain → приймач
+    // такт 0, крок 0 теми бою: пад + бас — усі осцилятори через фільтр
+    const th = THEMES.battle[0];
+    const before = oscs.length;
+    playStep(ctx as unknown as MusicContext, bus, { ...th, arpFrom: 99, drumsFrom: 99 }, 0, 0, 0, 0.1);
+    const warm = oscs.slice(before);
+    expect(warm.length).toBeGreaterThan(0);
+    for (const o of warm) expect(sink(o)).toBe(bus.filter);
+    expect(bus.filter).not.toBeNull();
+    expect(bus.filter && (bus.filter as unknown as N).to).toBe(bus.master);
+    // арпеджіо й ударні — у master, повз фільтр
+    const arpTh = {
+      ...th,
+      arpFrom: 0,
+      drumsFrom: 0,
+      bass: '.'.repeat(16),
+      arp: th.arp.map(() => 0),
+      kick: 'x'.repeat(16),
+      snare: 'x'.repeat(16),
+      hat: 'x'.repeat(16),
+    };
+    const o0 = oscs.length;
+    const s0 = srcs.length;
+    playStep(ctx as unknown as MusicContext, bus, arpTh, 0, 1, 0, 0.1); // крок без пада
+    const dry = oscs.slice(o0);
+    expect(dry.length).toBeGreaterThan(0);
+    for (const o of dry) expect(sink(o)).toBe(bus.master);
+    expect(srcs.length).toBeGreaterThan(s0);
+    for (const s of srcs.slice(s0)) expect(sink(s)).toBe(bus.master);
+  });
   it('гучність кожного голосу до старту — 0, а не типова 1 (п28.5: клацання, коли нота стартує рівно на межі семпла)', () => {
     const logs: string[][] = [];
     const param = (log: string[]) => ({

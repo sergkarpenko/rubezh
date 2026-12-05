@@ -4060,6 +4060,27 @@ describePage('п23.6: інцидент району — від появи до �
     expect($('money').textContent).not.toBe(money); // виграно — премія (довіра «Порту» — 100, вища за стелю не росте)
   });
 
+  // #655 (278 (д)): провал інциденту наскрізно — сід 2 з нагородою за типом: «Оборона генератора» у «Шпилях» (скан сідів 1–40:
+  // сід 42 дає «Ескорт» з перемогою); автобій програє, довіра району падає, премії немає, рядок інциденту зникає
+  it('сід 2: «Оборона генератора» провалена — банер, без премії, довіра −15, журнал «провалено»', async () => {
+    startParty('2');
+    const inc = (): string => document.getElementById('incident-incident1')?.textContent ?? '';
+    for (let i = 0; i < 6 && !$('clock').textContent!.startsWith('Д2'); i++) btn('btn-event').click();
+    expect(inc()).toContain('Оборона генератора · «Шпилі»');
+    btn('btn-incident-incident1').click();
+    deploy();
+    const money = $('money').textContent;
+    await runAutoBattle();
+    expect($('bresult').textContent).toContain('ІНЦИДЕНТ ПРОВАЛЕНО ✗ — довіра району −15');
+    expect($('bresult').textContent).not.toContain('ГЕНЕРАТОР ВТРИМАНО');
+    expect($('bresult').textContent).not.toContain('Премія+');
+    closeBattle();
+    expect(inc()).toBe('');
+    expect($('log').textContent).toContain('Інцидент у «Шпилі» провалено ✗');
+    expect($('log').textContent).not.toContain('Премія за інцидент');
+    expect($('money').textContent).toBe(money);
+  });
+
   // п30.4 (ADR-0249; рішення власника «Перед боєм»): нагорода «трофеї» — та сама перемога без премії, трофеї бою ×2
   it('сід 42: «▶ Трофеї ×2» — перемога без премії, у журналі премії немає', async () => {
     startParty('42');
