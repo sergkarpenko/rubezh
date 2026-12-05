@@ -110,6 +110,8 @@ import {
   pendingAlienMoveStarts,
   pendingDeathStarts,
   pendingHp,
+  pendingWard,
+  veiledSeen,
   recoilPx,
   shakeOffset,
   tracerShare,
@@ -117,7 +119,7 @@ import {
   type Anim,
   type TerrainCell,
 } from '../core/render-core';
-import { takeHpBefore } from './hp-track';
+import { takeHpBefore, takeVeiledBefore } from './hp-track';
 import { el } from './dom';
 import { BCELL } from './grid';
 import { broodLines, type LogCat } from './journal';
@@ -596,6 +598,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const mission = ui.mission;
     if (!mission) return;
     const hpBefore = takeHpBefore(mission.state); // Т.218: і без rAF — знімок не застаріває
+    const veiled = takeVeiledBefore(mission.state); // п31.6
     if (!deps.hasRaf()) return;
     deps.anim.push(
       animsFromEvents(
@@ -604,7 +607,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         visibleCells(),
         hpBefore,
         mission.state.map.vision,
-        hiddenIds(mission.state, 'player') // п29.3 (аудит PR #612): невидимий привид — без чисел і спалахів
+        hiddenIds(mission.state, 'player'), // п29.3 (аудит PR #612): невидимий привид — без чисел і спалахів
+        veiled // п31.6 (284 (а)): нерозкриті привиди до пачки
       )
     );
   }
@@ -761,7 +765,10 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       const p = moveAnimPos(activeAnim, animT(activeAnim, deps.anim.now), BCELL);
       const cellK = Math.floor(p.cx / BCELL) + ',' + Math.floor(p.cy / BCELL);
       const mover = st.units.find((x) => x.id === activeAnim.unitId);
-      const unseen = mover !== undefined && hiddenFrom(st, mover, 'player'); // п29.3: хід невидимого привида не малюється
+      // п29.3: хід невидимого привида не малюється; п31.6 (284 (а)): привид, що розкрився пізніше в пачці, — лише впритул
+      const veiledCell = { x: Math.floor(p.cx / BCELL), y: Math.floor(p.cy / BCELL) };
+      const unseen =
+        (mover !== undefined && hiddenFrom(st, mover, 'player')) || (activeAnim.veiled === true && !veiledSeen(veiledCell, st.units));
       if (activeAnim.side === 'player' || (vis.has(cellK) && !unseen)) movingId = activeAnim.unitId;
     }
 
@@ -790,6 +797,14 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // свого ходу демон стоїть на початку шляху; туманна ділянка не
     // показується (туман не розкривається, ADR-0006).
     const pendingMove = pendingAlienMoveStarts(deps.anim.queued());
+    // п31.6 (284 (а)): привид, чий перший хід у черзі ще невидимий, на початку шляху не стоїть (видно лише впритул)
+    const veiledStart = new Set(
+      deps.anim
+        .queued()
+        .filter((a) => a.kind === 'move' && a.veiled === true && pendingMove.get(a.unitId) === a.path[0])
+        .map((a) => (a.kind === 'move' ? a.unitId : ''))
+    );
+    const shownWard = pendingWard(deps.anim.queued()); // п31.6 (284 (а)): «Оберіг» за чергою анімацій
     // Фікс фідбеку валідації П14.8 («старий баг» блимання): смерть застосована
     // миттєво, кадр згасання ще в черзі — загиблий лишається на полі до свого
     // кадру (поза «зник → з'явився → зник»); туман — як для живих (ADR-0006).
@@ -975,6 +990,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       const at = pend ?? u.pos;
       const visible = vis.has(at.x + ',' + at.y);
       if (u.side === 'alien' && (!visible || hiddenFrom(st, u, 'player'))) continue; // п29.3: невидимий привид
+      if (pend !== undefined && veiledStart.has(u.id) && !veiledSeen(pend, st.units)) continue; // п31.6 (284 (а))
+      if (activeAnim?.kind === 'move' && activeAnim.veiled === true && activeAnim.unitId === u.id) continue; // і в ході — лише шаром анімації
       const native: 1 | -1 = u.side === 'player' ? 1 : -1;
       const hp = shownHp.get(u.id) ?? u.hp; // Т.218: HP за чергою анімацій
       ambUnits.push({ at: { x: at.x, y: at.y }, hp, maxHp: u.maxHp }); // П14.8: сцена ambient
@@ -988,7 +1005,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         selected: u.id === ui.selectedId,
         overwatch: u.overwatch,
         ...intentOf(u), // п26.5 (ADR-0217): око / стрілка над видимим ворогом
-        ward: u.ward, // п29.3 (ADR-0237 п. 5): «Оберіг» заклинача
+        ward: shownWard.has(u.id) ? shownWard.get(u.id) : u.ward, // п29.3: «Оберіг»; п31.6: за чергою анімацій
         ...(isBoss(u) ? { boss: true } : {}), // п29.5 (ADR-0239): рамка боса; п30.8 (аудит PR #629): і Аватара
         ...(wardenShielded(st, u) ? { shielded: true } : {}), // п29.5: щит Вартового
         ...(u.jammed === true ? { jammed: true } : {}), // п29.10 (ADR-0244): заглушений «Глушником» — значок перешкод

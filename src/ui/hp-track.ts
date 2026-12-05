@@ -2,7 +2,7 @@
 // в анімації (`animsFromEvents`), — HP «до» наступної пачки. Ключ — стан бою: нова місія —
 // новий стан, знімка ще немає (перша пачка відновлює HP назад від стану після неї).
 import type { GameState } from '../core/combat';
-import { hpSnapshot } from '../core/render-core';
+import { hpSnapshot, veiledSnapshot } from '../core/render-core';
 
 const lastHp = new WeakMap<GameState, Map<string, number>>();
 
@@ -10,5 +10,14 @@ const lastHp = new WeakMap<GameState, Map<string, number>>();
 export function takeHpBefore(state: GameState): Map<string, number> | undefined {
   const before = lastHp.get(state);
   lastHp.set(state, hpSnapshot(state.units));
+  return before;
+}
+
+// п31.6 (Т.331; 284 (а)): нерозкриті привиди після останньої пачки — `veiled` наступної (хід привида, що розкрився
+// в пачці, не видає шлях, пройдений невидимим). Перша пачка бою — undefined: animsFromEvents рахує з самої пачки.
+const lastVeiled = new WeakMap<GameState, Set<string>>();
+export function takeVeiledBefore(state: GameState): Set<string> | undefined {
+  const before = lastVeiled.get(state);
+  lastVeiled.set(state, veiledSnapshot(state.units));
   return before;
 }

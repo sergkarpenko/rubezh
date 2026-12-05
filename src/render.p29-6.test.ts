@@ -40,7 +40,7 @@ const drawn = (calls: Call[]): unknown[][] => calls.filter((c) => c.m === 'drawI
 afterEach(noObjects);
 
 describe('п29.6: свої кадри й бюсти нових типів', () => {
-  it('кожен тип — свій ряд атласа (5–11 після чинних), вигляд — свій (LOOK_AS), розмір атласа 672 × 1248', () => {
+  it('кожен тип — свій ряд атласа (5–11 після чинних), вигляд — свій (LOOK_AS), розмір атласа 672 × 1344', () => {
     // п30.9 (ADR-0254): Аватар Голосу — свій ряд 11 (до п30.9 — вигляд Вартового)
     const kinds: EnemyKind[] = [...ENEMY_ORDER, 'queen', 'warden', 'avatar'];
     expect(BOSS_KINDS).toEqual(['queen', 'warden', 'avatar']);
@@ -48,7 +48,7 @@ describe('п29.6: свої кадри й бюсти нових типів', () =
     expect(kinds.map((k) => LOOK_AS[k])).toEqual(kinds);
     expect(kinds.map((k) => atlasRowOf(k))).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
     expect(atlasRowOf(undefined)).toBe(ATLAS_ROW.demon);
-    expect([UNIT_ATLAS_W, UNIT_ATLAS_H]).toEqual([672, 1248]); // п31.5 (Т.330): ряд 12 — цивільний
+    expect([UNIT_ATLAS_W, UNIT_ATLAS_H]).toEqual([672, 1344]); // п31.5 (Т.330): ряд 12 — цивільний; п31.6 (Т.331): ряд 13 — техномант
   });
 
   it('ряди бюстів — ENEMY_ORDER, далі боси; якір дула є в кожного нового типу', () => {

@@ -14,7 +14,7 @@
 
 import { DemoSteps } from '../core/ai-bot';
 import { type Anim, animsFromEvents } from '../core/render-core';
-import { takeHpBefore } from './hp-track';
+import { takeHpBefore, takeVeiledBefore } from './hp-track';
 import { missionOutcome, type Mission } from '../core/mission';
 import type { HoldMode } from '../core/ai-bot';
 import { hiddenIds, type GameState } from '../core/combat';
@@ -153,6 +153,7 @@ export class AutoBattleDriver {
     if (mid === 'перемога' || mid === 'поразка') {
       this.stop();
       const hpBefore = takeHpBefore(mission.state); // Т.218: HP до пачки
+      const veiled = takeVeiledBefore(mission.state); // п31.6
       if (this.deps.hasRaf)
         this.deps.pushAnims(
           animsFromEvents(
@@ -161,7 +162,8 @@ export class AutoBattleDriver {
             this.deps.visibleCells?.(),
             hpBefore,
             mission.state.map.vision,
-            hiddenIds(mission.state, 'player') // п29.3: невидимий привид
+            hiddenIds(mission.state, 'player'), // п29.3: невидимий привид
+            veiled // п31.6 (284 (а)): нерозкриті привиди до пачки
           )
         );
       this.deps.finishBattle(mid);
@@ -182,6 +184,7 @@ export class AutoBattleDriver {
     // Патерн enqueueBattleAnims, але тут власний гейт hasRaf: без rAF (тести)
     // анімації не ставляться — авто-бій крокує лише паузами таймера.
     const hpBefore = takeHpBefore(mission.state); // Т.218: HP до пачки (і без rAF — знімок не застаріває)
+    const veiled = takeVeiledBefore(mission.state); // п31.6
     const anims = this.deps.hasRaf
       ? animsFromEvents(
           mission.state.log.slice(prevLen),
@@ -189,7 +192,8 @@ export class AutoBattleDriver {
           this.deps.visibleCells?.(),
           hpBefore,
           mission.state.map.vision,
-          hiddenIds(mission.state, 'player') // п29.3: невидимий привид
+          hiddenIds(mission.state, 'player'), // п29.3: невидимий привид
+          veiled // п31.6 (284 (а)): нерозкриті привиди до пачки
         )
       : [];
     if (anims.length > 0) {
