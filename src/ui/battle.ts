@@ -1186,6 +1186,15 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       tb.disabled = busy || sel === undefined;
       tb.setAttribute('aria-expanded', String(ui.tacticsOpen === true));
       tb.classList.toggle('armed', ui.tacticsOpen === true || ui.itemMode === 'smoke');
+      // п29.10: 13–14 видимих плиток — щаблі щільності тулбара (index.html, клас tb-many); п31.4 (ADR-0261 п. 4): 14 — клас
+      // tb-14 для щабля двох стовпчиків на планшеті стоячи (один стовпчик 14 плиток виходить за вікно 834 × 1194). Класи —
+      // до розміщення картки «Тактика»: картку ставлять за розкладкою вже нового щабля (аудит PR п31.4)
+      const toolbar = tb.parentElement;
+      if (toolbar !== null) {
+        const tiles = toolbar.querySelectorAll(':scope > button:not([hidden])').length;
+        toolbar.classList.toggle('tb-many', tiles >= 13);
+        toolbar.classList.toggle('tb-14', tiles >= 14);
+      }
       const card = document.getElementById('btactics');
       if (card !== null) {
         card.hidden = tb.hidden || ui.tacticsOpen !== true;
@@ -1196,15 +1205,6 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
           card.style.top = (column ? tb.offsetTop : tb.offsetTop + tb.offsetHeight + 6) + 'px';
           card.style.left = column ? '' : tb.offsetLeft + 'px';
         }
-      }
-
-      // п29.10: 13–14 видимих плиток — щаблі щільності тулбара (index.html, клас tb-many); п31.4 (ADR-0261 п. 4):
-      // 14 — клас tb-14 для щабля двох стовпчиків на планшеті стоячи (один стовпчик 14 плиток виходить за вікно 834 × 1194)
-      const bar = tb.parentElement;
-      if (bar !== null) {
-        const tiles = bar.querySelectorAll(':scope > button:not([hidden])').length;
-        bar.classList.toggle('tb-many', tiles >= 13);
-        bar.classList.toggle('tb-14', tiles >= 14);
       }
     }
     for (const item of ['smoke', 'jammer'] as const) {

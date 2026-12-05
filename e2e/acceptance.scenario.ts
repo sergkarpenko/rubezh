@@ -2947,7 +2947,7 @@ for (const win of TOUCH_WINDOWS) {
 }
 
 // п31.4 (ADR-0261 п. 4–5, EARS 4–5 Фази 31; рішення власника «А · Дві колонки»): тулбар із 14 плитками («Стимул»,
-// «Снаряд», «Тактика») у межах вікна на шести вікнах дотику, 1366 × 768 і 1024 × 768 — збоку від поля (два стовпчики,
+// «Снаряд», «Тактика») у межах вікна на шести вікнах дотику, 1366 × 768 і 1024 × 768 (і з 13 — на 768 × 1024) — збоку від поля (два стовпчики,
 // коли один не влазить; планшет стоячи — щабель tb-14), а на телефоні стоячи плитки рядами під полем: поле й плитки
 // разом не вищі за вікно. «Сценарії» (дві колонки) і «Налаштування» на 1366 × 768 і 1024 × 768 — без прокрутки.
 test('п31.4: тулбар з 14 плитками в межах вікна, «Сценарії» і «Налаштування» без прокрутки', async ({ browser }) => {
@@ -2974,13 +2974,15 @@ test('п31.4: тулбар з 14 плитками в межах вікна, «С
     return JSON.stringify(d);
   });
   await setup.close();
+  // 13 плиток (без «Стимулу») — щабель tb-many планшета стоячи (768 × 1024 — нижче порога 1140 px)
   const windows = [
-    ...TOUCH_WINDOWS,
-    { name: 'ноутбук', width: 1366, height: 768, isMobile: false },
-    { name: 'ноутбук 1024', width: 1024, height: 768, isMobile: false },
+    ...TOUCH_WINDOWS.map((w) => ({ ...w, touch: true, tiles: 14 })),
+    { name: 'iPad стоячи, 13 плиток', width: 768, height: 1024, isMobile: false, touch: true, tiles: 13 },
+    { name: 'ноутбук', width: 1366, height: 768, isMobile: false, touch: false, tiles: 14 },
+    { name: 'ноутбук 1024', width: 1024, height: 768, isMobile: false, touch: false, tiles: 14 },
   ];
   for (const win of windows) {
-    const touch = win.width !== 1366 && win.width !== 1024;
+    const touch = win.touch;
     const label = `${win.width} × ${win.height}`;
     const context = await browser.newContext({
       viewport: { width: win.width, height: win.height },
@@ -3035,11 +3037,13 @@ test('п31.4: тулбар з 14 плитками в межах вікна, «С
     await page.locator('#ops button.mission').first().click();
     const id = await page.locator('#loadout-dialog .lo-card').first().getAttribute('data-unit');
     await page.locator(`#btn-lo-w-${id}-launcher`).click();
-    for (const item of ['smoke', 'jammer', 'stim']) await page.locator(`#btn-lo-i-${id}-${item}`).click();
+    for (const item of win.tiles === 14 ? ['smoke', 'jammer', 'stim'] : ['smoke', 'jammer']) {
+      await page.locator(`#btn-lo-i-${id}-${item}`).click();
+    }
     await page.locator('#btn-deploy').click();
     await expect(page.locator('#btn-tactics')).toBeVisible();
-    await expect(page.locator('#btoolbar > button:not([hidden])'), `${label}: 14 плиток`).toHaveCount(14);
-    await expect(page.locator('#btoolbar')).toHaveClass(/tb-14/);
+    await expect(page.locator('#btoolbar > button:not([hidden])'), `${label}: ${win.tiles} плиток`).toHaveCount(win.tiles);
+    await expect(page.locator('#btoolbar')).toHaveClass(win.tiles === 14 ? /tb-14/ : /tb-many/);
     const m = await page.evaluate(() => {
       const bar = document.getElementById('topbar')!;
       const top = getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect().bottom : 0;
@@ -3057,10 +3061,12 @@ test('п31.4: тулбар з 14 плитками в межах вікна, «С
       };
     });
     expect(m.tbRight, `${label}: тулбар за правим краєм`).toBeLessThanOrEqual(m.vw);
-    if (m.tbTop >= m.fBottom - 1) {
+    if (win.width < 600) {
       // плитки рядами під полем (телефон стоячи): поле й плитки разом не вищі за вікно без липкої шапки
+      expect(m.tbTop, `${label}: плитки не під полем`).toBeGreaterThanOrEqual(m.fBottom - 1);
       expect(m.tbBottom - m.fTop, `${label}: поле й плитки разом вищі за вікно`).toBeLessThanOrEqual(m.vh - m.barTop);
     } else {
+      expect(m.tbTop, `${label}: тулбар під полем, а не збоку`).toBeLessThan(m.fBottom - 1);
       expect(m.tbTop, `${label}: тулбар під липкою шапкою`).toBeGreaterThanOrEqual(m.barTop);
       expect(m.tbBottom, `${label}: тулбар із 14 плитками нижче вікна`).toBeLessThanOrEqual(m.vh);
     }
