@@ -38,6 +38,7 @@ export interface CanvasPalette {
   sensorFrame: string; // рамка сенсора ангара
   sweepEdge: string; // промінь розгортки радара
   sweepTrail: string; // слід сектора розгортки
+  wallPulse: string; // пульс канту стін (ambient поля бою): «r,g,b», альфа — за часом
   trustHigh: string; // назва району з довірою ≥ 70
   trustMid: string; // довіра 40–69 (низька — червона в усіх темах)
   regionOut: string; // назва району, що вийшов
@@ -70,6 +71,7 @@ export const CANVAS_PALETTES: Readonly<Record<ThemeId, CanvasPalette>> = {
     sensorFrame: 'rgba(0,229,255,0.16)',
     sweepEdge: 'rgba(0,229,255,0.3)',
     sweepTrail: 'rgba(0,229,255,0.05)',
+    wallPulse: '0,229,255',
     trustHigh: '#00e5ff',
     trustMid: '#ffb454',
     regionOut: '#7d8794',
@@ -103,6 +105,7 @@ export const CANVAS_PALETTES: Readonly<Record<ThemeId, CanvasPalette>> = {
     sensorFrame: 'rgba(209,179,253,0.16)',
     sweepEdge: 'rgba(209,179,253,0.3)',
     sweepTrail: 'rgba(209,179,253,0.05)',
+    wallPulse: '209,179,253',
     trustHigh: '#d1b3fd',
     trustMid: '#fda28e',
     regionOut: '#8e8297',
@@ -136,6 +139,7 @@ export const CANVAS_PALETTES: Readonly<Record<ThemeId, CanvasPalette>> = {
     sensorFrame: 'rgba(225,177,63,0.16)',
     sweepEdge: 'rgba(225,177,63,0.3)',
     sweepTrail: 'rgba(225,177,63,0.05)',
+    wallPulse: '225,177,63',
     trustHigh: '#e1b13f',
     trustMid: '#ffa26c',
     regionOut: '#93847a',

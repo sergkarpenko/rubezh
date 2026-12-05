@@ -11,11 +11,17 @@ import {
   canvasPalette,
   drawGeoTerrain,
   drawNightTerrain,
+  drawAnimFrame,
   drawReachZone,
+  initMetroMap,
+  initMetroTiles,
   drawSensorFrame,
   setCanvasTheme,
 } from './render';
-import { trustColor } from './ui/regions-panel';
+import { drawRegionsLayer, trustColor } from './ui/regions-panel';
+import { paintBattleAmbient, paintGeoAmbient } from './ui/ambient';
+import { makeGeoPulseAnim } from './core/render-core';
+import { createParty } from './core/save';
 
 type Op = { set: string; v: unknown } | { m: string; args: unknown[] };
 function seqCtx(): { ctx: CanvasRenderingContext2D; ops: Op[] } {
@@ -80,6 +86,7 @@ describe('п31.2: палітра канви за темою', () => {
       '#ffb347',
       '#00e5ff',
     ]);
+    expect(n.wallPulse).toBe('0,229,255');
     expect([n.radarFrame, n.sensorFrame, n.sweepEdge, n.sweepTrail]).toEqual([
       'rgba(0,229,255,0.25)',
       SENSOR_FRAME,
@@ -103,7 +110,8 @@ describe('п31.2: палітра канви за темою', () => {
       for (const k of Object.keys(n) as (keyof CanvasPalette)[]) {
         expect(p[k], id + '.' + k).not.toEqual(n[k]);
         const v = p[k];
-        if (typeof v === 'string') expect(v.startsWith('#') ? /^#[0-9a-f]{6}$/.test(v) : /^rgba\(/.test(v), id + '.' + k).toBe(true);
+        if (typeof v === 'string' && k !== 'wallPulse')
+          expect(v.startsWith('#') ? /^#[0-9a-f]{6}$/.test(v) : /^rgba\(/.test(v), id + '.' + k).toBe(true);
       }
     }
   });
@@ -138,6 +146,53 @@ describe('п31.2: палітра канви за темою', () => {
     const st = styles(s.ops);
     for (const c of [p.reachFill, p.reachOutline, p.bg, p.geoGrid, p.sensorFrame]) expect(st).toContain(c);
     expect(st.some((c) => c === p.geoCellA || c === p.geoCellB)).toBe(true);
+  });
+
+  it('з картиною підлоги: туман — знебарвлення, відтінок теми накладанням color, приглушення й штрих теми; неон — без відтінку', () => {
+    initMetroMap((_u, onLoad) => onLoad({ width: 1024, height: 1024 } as unknown as CanvasImageSource));
+    initMetroTiles((_u, onLoad) => onLoad({ width: 192, height: 48 } as unknown as CanvasImageSource));
+    try {
+      for (const id of ['neon', 'dawn'] as const) {
+        setCanvasTheme(id);
+        const p = CANVAS_PALETTES[id];
+        const s = seqCtx();
+        drawNightTerrain(s.ctx, 144, 48, cells, 48);
+        const sets = s.ops.flatMap((o) => ('set' in o ? [o.v] : []));
+        const grey = sets.indexOf('#808080');
+        const tint = sets.indexOf('color');
+        const fog = sets.indexOf(p.tileFog);
+        expect(grey).toBeGreaterThan(-1);
+        expect(fog).toBeGreaterThan(grey);
+        expect(sets).toContain(p.fogHatch);
+        if (p.fogTint === null) expect(tint).toBe(-1);
+        else {
+          expect(tint).toBeGreaterThan(grey);
+          expect(sets[tint + 1]).toBe(p.fogTint);
+          expect(fog).toBeGreaterThan(tint);
+        }
+      }
+    } finally {
+      initMetroMap(() => {});
+      initMetroTiles(() => {});
+    }
+  });
+
+  it('мапа: межі, плашки й назви районів, імпульс радара, розгортка — кольори теми; поле: пульс стін', () => {
+    setCanvasTheme('dawn');
+    const p = CANVAS_PALETTES.dawn;
+    const s = seqCtx();
+    drawRegionsLayer(s.ctx, createParty(42), 48);
+    drawAnimFrame(s.ctx, { ...makeGeoPulseAnim(10, 10, 40), start: 0 }, 100, 48, 8);
+    paintGeoAmbient(s.ctx, { cell: 48, cw: 768, ch: 432, base: { x: 8, y: 4 } }, 0);
+    paintBattleAmbient(
+      s.ctx,
+      { cell: 48, cells: [{ x: 0, y: 0, blocked: true, visible: true }], units: [] } as unknown as Parameters<typeof paintBattleAmbient>[1],
+      0
+    );
+    const st = styles(s.ops);
+    for (const c of [p.regionBorder, p.regionLabelBg, p.trustHigh, p.radar, p.sweepEdge, p.sweepTrail]) expect(st).toContain(c);
+    expect(st.some((c) => typeof c === 'string' && c.startsWith('rgba(' + p.wallPulse + ','))).toBe(true);
+    expect(st.some((c) => typeof c === 'string' && c.includes('0,229,255'))).toBe(false);
   });
 
   it('колір довіри на мапі: висока й середня — з палітри, низька — червона в усіх темах', () => {

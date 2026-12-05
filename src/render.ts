@@ -2796,7 +2796,7 @@ export function drawAnimFrame(
     }
     return;
   }
-  // owflash: кільце дозору, що росте і гасне (колір — як маркер дозору)
+  // owflash: кільце дозору, що росте і гасне (неон — колір маркера дозору; п31.2 — колір дозору теми pal.owFlash)
   ctx.globalAlpha = 1 - t;
   ctx.strokeStyle = pal.owFlash;
   ctx.lineWidth = 2;

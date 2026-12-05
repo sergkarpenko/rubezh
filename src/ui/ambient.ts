@@ -334,8 +334,8 @@ export interface AmbientGeoScene {
 export function paintBattleAmbient(ctx: CanvasRenderingContext2D, s: AmbientBattleScene, t: number): void {
   let fx = 0; // лічильник одночасних ефектів (бюджет ADR-0073 п.4)
   if (s.cells.some((c) => c.blocked) && fx < AMBIENT_MAX_EFFECTS) {
-    fx++; // wall-pulse — один ефект на всі стіни (пульс ціанового канту)
-    ctx.strokeStyle = 'rgba(0,229,255,' + wallPulseAlpha(t).toFixed(3) + ')';
+    fx++; // wall-pulse — один ефект на всі стіни (пульс ціанового канту; п31.2 — колір теми)
+    ctx.strokeStyle = 'rgba(' + canvasPalette().wallPulse + ',' + wallPulseAlpha(t).toFixed(3) + ')';
     ctx.lineWidth = 1;
     // Т.146 (ADR-0127): обвідка маси стін, а не кожної клітинки — на стику сусідніх стін
     // лінії немає; лінія 1 px усередині краю (зсув 0,5), увігнутий кут — подовження 1 px
