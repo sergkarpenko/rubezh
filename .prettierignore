@@ -1,5 +1,7 @@
 dist/
-docs/
+# docs/ поза Prettier, крім реєстру ADR (ADR-0260): `docs/*`, а не `docs/`, — інакше виняток не діє
+docs/*
+!docs/adr-index.md
 node_modules/
 .husky/
 package-lock.json

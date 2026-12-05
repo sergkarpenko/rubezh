@@ -7,7 +7,8 @@
 #   approve — як і раніше: мерж лише після «схвалюю».
 #
 # «Не гра» (рішення власника 2026-11-14) — кожен змінений файл із переліку:
-#   docs/**                     крім docs/adr/** (ADR), docs/prototypes/** (архів)
+#   docs/**                     крім docs/adr/** і docs/adr-index.md (ADR і їх
+#                               реєстр, ADR-0260), docs/prototypes/** (архів)
 #                               і docs/workflow.md вище розділу «Поточний статус
 #                               проєкту» (правила процесу, уроки, рішення)
 #   src/**/*.test.ts, e2e/**    додані або змінені; видалений файл — approve
@@ -80,6 +81,8 @@ wf_rules_changed() {
 rule() {
     case "$2" in
     docs/adr/*) echo "approve${TAB}ADR" ;;
+    # реєстр ADR, винесений з AGENTS.md у Т.322 (ADR-0260)
+    docs/adr-index.md) echo "approve${TAB}реєстр ADR" ;;
     docs/prototypes/*) echo "approve${TAB}архів прототипів" ;;
     docs/*.test.* | docs/*.spec.* | scripts/*.test.* | scripts/*.spec.*)
         echo "approve${TAB}тест поза src/ і e2e/"
@@ -292,6 +295,7 @@ self_test() {
     git checkout -q main 2> /dev/null
     rm -rf docs/sub
     t_case 'ADR' approve 'echo x > docs/adr/0002-b.md' 'docs/adr/0002-b.md — ADR'
+    t_case 'реєстр ADR' approve 'echo x >> docs/adr-index.md' 'docs/adr-index.md — реєстр ADR'
     t_case 'текст релізу' approve 'mkdir -p docs/releases; echo x > docs/releases/v1.0.0.md' \
         'docs/releases/v1.0.0.md — текст релізу'
     t_case 'архів прототипів' approve 'echo x >> docs/prototypes/p.md'

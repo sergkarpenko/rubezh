@@ -3,8 +3,9 @@
 #
 # Рівень зміни — найвищий серед змінених файлів:
 #   docs  — лише docs/** (без файлів тестів): тести, лінт і збірка не потрібні;
-#   tools — ще scripts/** і кореневі *.md (AGENTS.md, README.md): потрібні
-#           tsc скриптів, лінт і формат, тести гри — ні;
+#   tools — ще scripts/**, кореневі *.md (AGENTS.md, README.md) і реєстр ADR
+#           docs/adr-index.md (у format:check, ADR-0260): потрібні tsc
+#           скриптів, лінт і формат, тести гри — ні;
 #   full  — усе інше (код гри, тести, e2e, ассети, конфігурація, .github/):
 #           повний набір перевірок.
 # Файл тестів (*.test.*, *.spec.*) будь-де, сам цей скрипт, scripts/pr-class.sh,
@@ -31,6 +32,7 @@ file_level() {
     case "$1" in
         *.test.* | *.spec.*) echo full ;;
         scripts/ci-scope.sh | scripts/pr-class.sh) echo full ;;
+        docs/adr-index.md) echo tools ;;
         docs/*) echo docs ;;
         scripts/*) echo tools ;;
         */*) echo full ;;
@@ -87,7 +89,7 @@ self_test() {
         fi
     }
     for p in \
-        'docs/a.md docs' 'docs/adr/0001-x.md docs' 'docs/reports/t1/x.py docs' \
+        'docs/a.md docs' 'docs/adr/0001-x.md docs' 'docs/adr-index.md tools' 'docs/reports/t1/x.py docs' \
         'docs/x.test.ts full' 'scripts/a.ts tools' 'scripts/assets/b.py tools' \
         'scripts/x.spec.mjs full' 'scripts/ci-scope.sh full' 'scripts/pr-class.sh full' \
         'AGENTS.md tools' 'README.md tools' 'src/README.md full' 'src/core/a.ts full' \
