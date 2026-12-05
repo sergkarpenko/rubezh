@@ -3,7 +3,7 @@
 // в devDependencies (Vite 8 — module runner). Замінює `npx -y vite-node`,
 // який щоразу завантажував пакет: vite-node у дереві залежностей немає.
 //   node scripts/run-ts.mjs scripts/sim-p11.8.ts --seeds 5
-//   node scripts/run-ts.mjs scripts/probe-t23.ts -- --variants none --seeds 10
+//   node scripts/run-ts.mjs scripts/probe-variants.ts -- --seeds 10
 // Аргументи після шляху до скрипта лишаються в process.argv як є (скрипти
 // шукають прапорці через indexOf, тож «--» не заважає). Корінь Vite — клон,
 // у якому лежить цей файл; тека запуску (cwd) лишається текою виводу, тож

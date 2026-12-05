@@ -192,6 +192,8 @@ preview_as() {
 
 self_test() {
     FAILED=0
+    # підсумок джоби — лише від справжніх режимів, не від випадків самоперевірки
+    GITHUB_STEP_SUMMARY=/dev/null
     A=6bbff2732a86ef98c3fc68ebdd47152eb34321a7
     B=d9ab9b7d8b75bedbac90a5ecc49899665970e57c
     CALLS="$(mktemp)" GITHUB_OUTPUT="$(mktemp)" GITHUB_REPOSITORY=o/r
