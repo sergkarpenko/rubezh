@@ -169,6 +169,9 @@ export interface TutorialStore {
 export interface TutorialDeps {
   hints(): HintFlags | null; // прапорці активної партії (null — партії немає)
   overlayOpen(): boolean; // вікно поверх гри — картку сховано
+  // #646: нова картка геосцени підсвічує свій елемент — журнал, розгорнутий значком, лежить на місці «Операцій» і закрив би
+  // підсвітку; застосунок його згортає (як клік по «Наступному кроку», аудит PR #602)
+  reveal?(k: TutKey): void;
   store?: TutorialStore;
 }
 
@@ -284,6 +287,7 @@ export function createTutorial(deps: TutorialDeps): Tutorial {
       if (i >= 0) {
         cur = queue.splice(i, 1)[0];
         h[cur] = true; // показано — ключ у сейві (п24.5; контрольна точка — без нього, 224 (б))
+        if (!TUT_CARDS[cur].battle) deps.reveal?.(cur);
       }
     }
     if (cur === null && box?.classList.contains('hidden') !== false) return; // нічого не показано й не було — DOM не чіпаємо

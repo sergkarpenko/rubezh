@@ -3377,7 +3377,10 @@ for (const win of [
   { name: 'телефон 390 × 844', width: 390, height: 844, isMobile: true },
   { name: 'iPhone 17 Pro Max альбом', width: 956, height: 440, isMobile: true },
   { name: 'iPad Pro 11″ портрет', width: 834, height: 1194, isMobile: false },
-]) {
+  // #644: iPad mini в альбомі — «Зонд» угорі (клас top) під шапкою, не на «+1 тік»; #646: журнал, розгорнутий значком
+  // на місці «Операцій», картка «Зонд» згортає — підсвітка «Операцій» не під журналом
+  { name: 'iPad mini альбом', width: 1133, height: 744, isMobile: false, journal: true },
+] as { name: string; width: number; height: number; isMobile: boolean; journal?: true }[]) {
   test.describe(`п24.5: картки навчання — ${win.name}`, () => {
     test.use({ hasTouch: true, isMobile: win.isMobile, viewport: { width: win.width, height: win.height } });
 
@@ -3393,9 +3396,14 @@ for (const win of [
       await openProbes(page);
       const card = page.locator('#tut-card');
       const shown = async (): Promise<string | null> => ((await card.isVisible()) ? ((await card.getAttribute('data-tut')) ?? null) : null);
+      if (win.journal === true) {
+        await page.locator('#log-badge').tap();
+        await expect(page.locator('#journal')).toHaveClass(/expanded/);
+      }
       for (let i = 0; i < MAX_TICKS_TO_MISSION && (await shown()) === null; i++) await page.locator('#btn-tick').tap();
+      if (win.journal === true) await expect(page.locator('#journal')).not.toHaveClass(/expanded/); // #646
       // геометрія: картка у вікні, над смугою вкладок (якщо є), без перекриття підсвіченого; кнопки ≥ 44
-      const geometry = (): Promise<{ card: number[]; bar: number | null; hl: number[] | null; buttons: number[][] }> =>
+      const geometry = (): Promise<{ card: number[]; bar: number | null; hl: number[] | null; buttons: number[][]; time: number[][] }> =>
         page.evaluate(() => {
           const r = (e: Element): number[] => {
             const b = e.getBoundingClientRect();
@@ -3411,6 +3419,10 @@ for (const win of [
               b.getBoundingClientRect().width,
               b.getBoundingClientRect().height,
             ]),
+            time: ['btn-tick', 'btn-event', 'btn-day']
+              .map((id) => document.getElementById(id))
+              .filter((b) => b !== null && b.getBoundingClientRect().height > 0)
+              .map((b) => r(b!)),
           };
         });
       const expectPlaced = async (noOverlap: boolean): Promise<void> => {
@@ -3420,6 +3432,11 @@ for (const win of [
         expect(g.card[2]).toBeLessThanOrEqual(win.width);
         expect(g.card[3]).toBeLessThanOrEqual(win.height);
         if (g.bar !== null) expect(g.card[3]).toBeLessThanOrEqual(g.bar); // над смугою вкладок геосцени
+        // #644: не на кнопках часу в шапці
+        for (const [l, t, rr, b] of g.time) {
+          const [cl, ct, cr, cb] = g.card;
+          expect(Math.min(rr, cr) - Math.max(l, cl) <= 0 || Math.min(b, cb) - Math.max(t, ct) <= 0, 'картка на кнопці часу').toBe(true);
+        }
         for (const [w, h] of g.buttons) expect(Math.min(w, h)).toBeGreaterThanOrEqual(44);
         expect(g.hl).not.toBeNull();
         if (noOverlap && g.hl !== null) {
@@ -3675,17 +3692,20 @@ for (const win of [
   { width: 440, height: 956, rows: 2 },
   { width: 956, height: 440, rows: 4 },
   { width: 844, height: 390, rows: 4 }, // аудит PR #596: бійці на весь ряд — шість рядів, нижче вікна на 16 px
-]) {
+  // #645: низьке вікно з мишею — у стовпчику сітки бою п'ять бійців на весь ряд і ряд компактних турелей; поле й картки у вікні
+  { width: 1280, height: 600, rows: 6, mouse: true },
+] as { width: number; height: number; rows: number; mouse?: true }[]) {
   test.describe(`п27.7: смуга штурму з 9 картками — ${win.width} × ${win.height}`, () => {
-    test.use({ hasTouch: true, isMobile: true, viewport: { width: win.width, height: win.height } });
+    test.use({ hasTouch: win.mouse !== true, isMobile: win.mouse !== true, viewport: { width: win.width, height: win.height } });
     test(`п27.7: 5 бійців і 4 турелі в смузі штурму — ${win.width} × ${win.height}`, async ({ page }) => {
       const errors = watchErrors(page);
+      const press = (sel: string): Promise<void> => (win.mouse === true ? page.locator(sel).click() : page.locator(sel).tap());
       await page.addInitScript(() => localStorage.setItem('rubezh.settings.tutorial', 'off'));
       await page.goto('./');
       const helpClose = page.locator('#btn-help-close');
-      if (await helpClose.isVisible()) await helpClose.tap();
-      await page.locator('#btn-start-scenarios').tap();
-      await page.locator('.scenario-item[data-scenario="assault"]').tap();
+      if (await helpClose.isVisible()) await press('#btn-help-close');
+      await press('#btn-start-scenarios');
+      await press('.scenario-item[data-scenario="assault"]');
       await expect(page.locator('#geo-panel')).toBeVisible();
       await page.evaluate(() => {
         (document.getElementById('btn-menu') as HTMLButtonElement).click();
@@ -3707,7 +3727,7 @@ for (const win of [
         document.getElementById('btn-save-close')?.click();
       });
       await expect(page.locator('#save-dialog')).toBeHidden();
-      await page.locator('#btn-tick').tap(); // віха сценарію: штурм починається з першим рухом часу
+      await press('#btn-tick'); // віха сценарію: штурм починається з першим рухом часу
       await expect(page.locator('#battle-panel')).toBeVisible();
       const cards = page.locator('#bsquad .sq-card');
       await expect(cards).toHaveCount(9);
@@ -3723,14 +3743,19 @@ for (const win of [
           clipped: names.filter((n) => n.scrollWidth > n.clientWidth + 1).length,
           over: sq.scrollWidth - sq.clientWidth,
           bottom: Math.max(...boxes.map((b) => b.bottom)),
+          field: document.getElementById('battle')!.getBoundingClientRect().bottom,
+          docOver: document.documentElement.scrollHeight - innerHeight,
         };
       });
       expect(m.rows, 'рядів карток у смузі штурму').toBe(win.rows);
       expect(m.minW, 'ціль дотику картки — ширина').toBeGreaterThanOrEqual(44);
       expect(m.minH, 'ціль дотику картки — висота').toBeGreaterThanOrEqual(44);
-      expect(m.clipped, 'обрізані позивні').toBe(0);
+      // стовпчик 200 px поруч із журналом (Т.32) обрізає довгі позивні й без турелей — як на `main`, поза #645
+      if (win.mouse !== true) expect(m.clipped, 'обрізані позивні').toBe(0);
       expect(m.over, 'прокрутка смуги вбік').toBeLessThanOrEqual(0);
       if (win.width > win.height) expect(m.bottom, 'стовпчик карток у межах вікна').toBeLessThanOrEqual(win.height);
+      // #645: низ поля — у вікні або досяжний прокруткою сторінки
+      if (win.mouse === true) expect(m.field, 'низ поля').toBeLessThanOrEqual(win.height + Math.max(0, m.docOver));
       expect(errors).toEqual([]);
     });
   });

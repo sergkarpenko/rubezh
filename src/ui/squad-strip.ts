@@ -60,7 +60,8 @@ export function squadCards(
   state: GameState,
   order: string[],
   selectedId: string | null,
-  careers: Readonly<Record<string, SoldierCareer>> = {}
+  careers: Readonly<Record<string, SoldierCareer>> = {},
+  shownHp: ReadonlyMap<string, number> = new Map() // #639: HP, яке черга анімацій ще не відіграла (pendingHp, Т.218)
 ): SquadCardView[] {
   const byId = new Map<string, { u: GameState['units'][number]; status: SquadCardStatus }>();
   // п29.4 (ADR-0238): генератор «Оборони» — не боєць, картки в смузі не має
@@ -68,7 +69,10 @@ export function squadCards(
   for (const u of state.evacuated ?? []) byId.set(u.id, { u, status: 'evac' });
   const ids = [...order.filter((id) => byId.has(id)), ...[...byId.keys()].filter((id) => !order.includes(id))];
   return ids.map((id) => {
-    const { u, status } = byId.get(id)!;
+    const { u, status: core } = byId.get(id)!;
+    // #639: смертельне влучання ще летить — картка до його кадру жива, з HP до нього (вибулий — з кадром влучання)
+    const shown = core === 'down' ? shownHp.get(id) : undefined;
+    const status: SquadCardStatus = shown !== undefined && shown > 0 ? 'ready' : core;
     const c = careers[id];
     const role = state.roles?.[id]?.role;
     const weapon = weaponIdOf(u.weapon);
@@ -83,9 +87,9 @@ export function squadCards(
       ...(u.turret === true ? { turret: true as const } : {}),
       id,
       name: u.name,
-      hp: status === 'down' ? 0 : u.hp,
+      hp: status === 'down' ? 0 : (shown ?? shownHp.get(id) ?? u.hp),
       maxHp: u.maxHp,
-      ap: status === 'ready' ? u.ap : 0,
+      ap: status === 'ready' && u.alive ? u.ap : 0,
       // п30.5 (289 (а), аудит PR #624): поділок — AP ходу з доктриною («Штурм» +2) і не менше поточних AP («Ривок»,
       // «Стимулятор» дають понад максимум)
       maxAp: Math.max(turnAp(state, u), u.ap),

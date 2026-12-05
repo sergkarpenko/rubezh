@@ -451,7 +451,14 @@ const input = createInput(ui, battle, {
 
 // п24.5 (ADR-0204; ADR-0200 п. 15): навчання — картки за першими подіями партії (src/ui/tutorial.ts).
 // Прапорці показу — у Party.hints (сейв v6), тумблер — localStorage; факти правил збирає tutorialObserve.
-const tutorial = createTutorial({ hints: () => party?.hints ?? null, overlayOpen });
+const tutorial = createTutorial({
+  hints: () => party?.hints ?? null,
+  overlayOpen,
+  // #646: «Зонд» підсвічує «Операції» — журнал, розгорнутий значком на їхньому місці, згортається (як «Наступний крок»)
+  reveal: (k) => {
+    if (k === 'tut-geo' && !overlayOpen() && logBadge?.open() === true && logBadge.on()) logBadge.setOpen(false);
+  },
+});
 // п27.3 (ADR-0222): сюжетна картка — голова черги ядра на геосцені після інших вікон; картка навчання ховається під нею
 // (як під будь-яким вікном) і повертається після «Далі» — інакше час стояв би під карткою навчання (ADR-0222 п. 6)
 const story = createStoryCard({

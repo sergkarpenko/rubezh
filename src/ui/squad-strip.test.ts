@@ -55,6 +55,36 @@ describe('squadOrder / squadCards', () => {
     expect(cards[2]!.selected).toBe(true);
   });
 
+  it('#639: HP картки — за чергою анімацій: влучання летить — HP до нього; смертельне — картка жива до кадру, AP 0', () => {
+    const s1 = unit('s1', 'player');
+    const s2 = unit('s2', 'player');
+    const s3 = unit('s3', 'player');
+    const st = state([s1, s2, s3]);
+    const order = squadOrder(st);
+    s1.hp = 4; // ядро вже застосувало влучання
+    s2.hp = 0;
+    s2.alive = false;
+    s3.hp = 0;
+    s3.alive = false; // смерть уже відіграно — у черзі HP немає
+    const shown = new Map([
+      ['s1', 7],
+      ['s2', 3],
+    ]);
+    const cards = squadCards(st, order, 's2', {}, shown);
+    expect(cards.map((c) => [c.id, c.status, c.hp, c.ap])).toEqual([
+      ['s1', 'ready', 7, s1.ap],
+      ['s2', 'ready', 3, 0],
+      ['s3', 'down', 0, 0],
+    ]);
+    expect(cards[1]!.selected).toBe(true);
+    // черга відіграла — стан ядра
+    expect(squadCards(st, order, null).map((c) => [c.status, c.hp])).toEqual([
+      ['ready', 4],
+      ['down', 0],
+      ['down', 0],
+    ]);
+  });
+
   // п30.5 (289 (а), аудит PR #624): поділок AP — з доктриною і не менше поточних AP
   it('п30.5: поділки AP — AP ходу з «Штурмом» (12 з 10) і не менше поточних (стимулятор понад максимум)', () => {
     const s1 = unit('s1', 'player');
