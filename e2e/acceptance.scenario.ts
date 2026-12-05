@@ -2946,6 +2946,135 @@ for (const win of TOUCH_WINDOWS) {
   });
 }
 
+// п31.4 (ADR-0261 п. 4–5, EARS 4–5 Фази 31; рішення власника «А · Дві колонки»): тулбар із 14 плитками («Стимул»,
+// «Снаряд», «Тактика») у межах вікна на шести вікнах дотику, 1366 × 768 і 1024 × 768 (і з 13 — на 768 × 1024) — збоку від поля (два стовпчики,
+// коли один не влазить; планшет стоячи — щабель tb-14), а на телефоні стоячи плитки рядами під полем: поле й плитки
+// разом не вищі за вікно. «Сценарії» (дві колонки) і «Налаштування» на 1366 × 768 і 1024 × 768 — без прокрутки.
+test('п31.4: тулбар з 14 плитками в межах вікна, «Сценарії» і «Налаштування» без прокрутки', async ({ browser }) => {
+  const setup = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  const first = await setup.newPage();
+  await first.addInitScript(() => localStorage.setItem('rubezh.settings.story', 'off'));
+  await first.goto('./');
+  const helpClose = first.locator('#btn-help-close');
+  if (await helpClose.isVisible()) await helpClose.click();
+  await first.locator('#btn-start-new').click();
+  await first.locator('#new-game-more').evaluate((d) => ((d as HTMLDetailsElement).open = true));
+  await first.locator('#new-game-seed').fill(String(SEED));
+  await first.locator(`input[name="new-game-preset"][value="${PRESET}"]`).check();
+  await first.locator('#btn-new-game-start').click();
+  const mission = first.locator('#ops button.mission').first();
+  for (let i = 0; i < MAX_TICKS_TO_MISSION && !(await mission.isVisible()); i++) await first.locator('#btn-tick').click();
+  await expect(mission, 'на сіді ' + SEED + ' зонд не приземлився за дві доби').toBeVisible();
+  await openSave(first);
+  await first.locator('#btn-save-1').click();
+  await expect(first.locator('#log')).toContainText('Збережено: слот 1.');
+  const save = await first.evaluate(() => {
+    const d = JSON.parse(localStorage.getItem('rubezh.save.1')!) as { state: { workshop: { store: Record<string, number> } } };
+    Object.assign(d.state.workshop.store, { launcher: 1, smoke: 1, jammer: 1, stim: 1 });
+    return JSON.stringify(d);
+  });
+  await setup.close();
+  // 13 плиток (без «Стимулу») — щабель tb-many планшета стоячи (768 × 1024 — нижче порога 1140 px)
+  const windows = [
+    ...TOUCH_WINDOWS.map((w) => ({ ...w, touch: true, tiles: 14 })),
+    { name: 'iPad стоячи, 13 плиток', width: 768, height: 1024, isMobile: false, touch: true, tiles: 13 },
+    { name: 'ноутбук', width: 1366, height: 768, isMobile: false, touch: false, tiles: 14 },
+    { name: 'ноутбук 1024', width: 1024, height: 768, isMobile: false, touch: false, tiles: 14 },
+  ];
+  for (const win of windows) {
+    const touch = win.touch;
+    const label = `${win.width} × ${win.height}`;
+    const context = await browser.newContext({
+      viewport: { width: win.width, height: win.height },
+      hasTouch: touch,
+      isMobile: win.isMobile,
+    });
+    const page = await context.newPage();
+    const errors = watchErrors(page);
+    await page.addInitScript((data) => {
+      localStorage.setItem('rubezh.settings.story', 'off');
+      localStorage.setItem('rubezh.settings.tutorial', 'off');
+      localStorage.setItem('rubezh.save.1', data);
+    }, save);
+    await page.goto('./');
+    if (await page.locator('#btn-help-close').isVisible()) await page.locator('#btn-help-close').click();
+    if (!touch) {
+      // EARS 5: «Сценарії» — дві колонки, без прокрутки
+      await page.locator('#btn-start-scenarios').click();
+      const sc = await page.evaluate(() => {
+        const d = document.getElementById('scenario-dialog')!;
+        const r = d.querySelector('.screen-dialog')!.getBoundingClientRect();
+        const cols = getComputedStyle(d.querySelector('.scenario-list')!).gridTemplateColumns.split(' ').length;
+        return { scroll: d.scrollHeight - d.clientHeight, top: r.top, bottom: r.bottom, vh: innerHeight, cols };
+      });
+      expect(sc.scroll, `${label}: «Сценарії» прокручуються`).toBeLessThanOrEqual(0);
+      expect(sc.top, `${label}: «Сценарії» вище за вікно`).toBeGreaterThanOrEqual(0);
+      expect(sc.bottom, `${label}: «Сценарії» нижче за вікно`).toBeLessThanOrEqual(sc.vh);
+      expect(sc.cols, `${label}: «Сценарії» — дві колонки`).toBe(2);
+      await page.locator('#btn-scenario-cancel').click();
+    }
+    await page.locator('#btn-start-new').click();
+    await page.locator('#btn-new-game-start').click();
+    await openSave(page);
+    await page.locator('#btn-load-1').click();
+    const closeSave = page.locator('#btn-save-close');
+    if (await closeSave.isVisible()) await closeSave.click();
+    if (!touch) {
+      // EARS 5: «Налаштування» — без прокрутки
+      await page.locator('#btn-menu').click();
+      await page.locator('#btn-menu-settings').click();
+      const st = await page.evaluate(() => {
+        const d = document.getElementById('settings-dialog')!;
+        const r = d.firstElementChild!.getBoundingClientRect();
+        return { scroll: d.scrollHeight - d.clientHeight, top: r.top, bottom: r.bottom, vh: innerHeight };
+      });
+      expect(st.scroll, `${label}: «Налаштування» прокручуються`).toBeLessThanOrEqual(0);
+      expect(st.top, `${label}: «Налаштування» вище за вікно`).toBeGreaterThanOrEqual(0);
+      expect(st.bottom, `${label}: «Налаштування» нижче за вікно`).toBeLessThanOrEqual(st.vh);
+      await page.locator('#settings-close').click();
+    }
+    await openProbes(page);
+    await page.locator('#ops button.mission').first().click();
+    const id = await page.locator('#loadout-dialog .lo-card').first().getAttribute('data-unit');
+    await page.locator(`#btn-lo-w-${id}-launcher`).click();
+    for (const item of win.tiles === 14 ? ['smoke', 'jammer', 'stim'] : ['smoke', 'jammer']) {
+      await page.locator(`#btn-lo-i-${id}-${item}`).click();
+    }
+    await page.locator('#btn-deploy').click();
+    await expect(page.locator('#btn-tactics')).toBeVisible();
+    await expect(page.locator('#btoolbar > button:not([hidden])'), `${label}: ${win.tiles} плиток`).toHaveCount(win.tiles);
+    await expect(page.locator('#btoolbar')).toHaveClass(win.tiles === 14 ? /tb-14/ : /tb-many/);
+    const m = await page.evaluate(() => {
+      const bar = document.getElementById('topbar')!;
+      const top = getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect().bottom : 0;
+      const tb = document.getElementById('btoolbar')!.getBoundingClientRect();
+      const f = document.getElementById('battle')!.getBoundingClientRect();
+      return {
+        barTop: top,
+        tbTop: tb.top,
+        tbBottom: tb.bottom,
+        tbRight: tb.right,
+        fTop: f.top,
+        fBottom: f.bottom,
+        vh: innerHeight,
+        vw: innerWidth,
+      };
+    });
+    expect(m.tbRight, `${label}: тулбар за правим краєм`).toBeLessThanOrEqual(m.vw);
+    if (win.width < 600) {
+      // плитки рядами під полем (телефон стоячи): поле й плитки разом не вищі за вікно без липкої шапки
+      expect(m.tbTop, `${label}: плитки не під полем`).toBeGreaterThanOrEqual(m.fBottom - 1);
+      expect(m.tbBottom - m.fTop, `${label}: поле й плитки разом вищі за вікно`).toBeLessThanOrEqual(m.vh - m.barTop);
+    } else {
+      expect(m.tbTop, `${label}: тулбар під полем, а не збоку`).toBeLessThan(m.fBottom - 1);
+      expect(m.tbTop, `${label}: тулбар під липкою шапкою`).toBeGreaterThanOrEqual(m.barTop);
+      expect(m.tbBottom, `${label}: тулбар із 14 плитками нижче вікна`).toBeLessThanOrEqual(m.vh);
+    }
+    expect(errors, `${label}: помилки сторінки: ${errors.join(' | ')}`).toEqual([]);
+    await context.close();
+  }
+});
+
 // п28.2 (ADR-0228 EARS 1–4, ADR-0229; рішення власника Т.281 «А. Рядок», «Тип + «Перехопити» з номерами», «А. На місці
 // «Операцій»»): сценарій «Перед Брамою» (сід 25, два перехоплювачі; до п29.2 — сід 7, 11 тіків) за 13 тіків — Брама і зонд у повітрі.
 // Кожен старт — кнопка в «Операціях», поза ними кнопок старту немає; порядок — фінал, далі зонди; у рядку зонда в

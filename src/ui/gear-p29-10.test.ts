@@ -195,6 +195,13 @@ describe('п29.10: плитки «Снаряд» / «Тактика» і кар�
     expect(btn('btn-heavy').querySelector('.tb-ap')!.textContent).toBe(WEAPONS.launcher.launcher!.apCost + ' AP');
     expect(btn('btn-tactics').hidden).toBe(false);
     expect(document.getElementById('btoolbar')!.classList.contains('tb-many')).toBe(true); // 13 видимих
+    expect(document.getElementById('btoolbar')!.classList.contains('tb-14')).toBe(false); // п31.4: щабель планшета — лише 14
+    st.items[a.id].stim = true; // + «Стимул» — 14 видимих
+    f.battle.renderBattle();
+    expect(document.getElementById('btoolbar')!.classList.contains('tb-14')).toBe(true);
+    delete st.items[a.id].stim;
+    f.battle.renderBattle();
+    expect(document.getElementById('btoolbar')!.classList.contains('tb-14')).toBe(false);
     f.ui.selectedId = b.id;
     f.battle.renderBattle();
     expect(btn('btn-heavy').getAttribute('aria-label')).toBe('Струмінь');
