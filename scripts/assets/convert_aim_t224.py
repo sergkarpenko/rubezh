@@ -49,6 +49,9 @@ ANGLE = math.radians(55)
 FIT_WIDTH = {'eye'}
 FRONT_FROM_FEET = {'golem'}
 FEET_BAND = 8  # рядки ступнів над BOTTOM
+# Т.330 (п31.5, 214 (б), 218 (б)): ствол «униз» майже вертикальний — дуло біля носків, а не попереду «стій»:
+# перевірка — дуло попереду колонки ступнів і в нижній чверті «стій»
+STEEP_DOWN = {'soldier', 'demon'}
 
 
 def opaque_box(fr):
@@ -103,6 +106,10 @@ def build(name, old):
         front = ib[2] if facing > 0 else ib[0]
         if name in FRONT_FROM_FEET:
             front = round(anchor + facing * (ib[2] - ib[0]) / 4)
+        if aim == 'down' and name in STEEP_DOWN:
+            front = round(anchor)
+            if m['y'] < ib[3] - (ib[3] - ib[1]) // 4:
+                raise SystemExit(f'{name} down: дуло {m} не в нижній чверті «стій» — ствол не майже вертикальний')
         if facing * m['x'] <= facing * front:
             raise SystemExit(f'{name} {aim}: дуло {m} не за переднім краєм «стій» (x {front}) — ступня чи корпус, не ствол')
         shoulder = ib[1] + (ib[3] - ib[1]) // 3  # плечі «стій» — третина висоти від маківки
@@ -117,6 +124,8 @@ def main():
     old = np.asarray(Image.open(UNITS).convert('RGBA'))
     atlas = np.zeros((old.shape[0], FR * COLS, 4), np.uint8)
     atlas[:, : FR * 5] = old[:, : FR * 5]
+    if old.shape[1] == FR * COLS:  # Т.330: кадри пострілу рядів поза KINDS (п29.6, п30.9) — без змін
+        atlas[FR * 5 :, FR * 5 :] = old[FR * 5 :, FR * 5 :]
     prev = json.loads(REPORT.read_text()) if REPORT.exists() and old.shape[1] == FR * COLS else {}
     report = {}
     for name, (row, _) in KINDS.items():

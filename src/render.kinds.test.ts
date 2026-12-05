@@ -16,6 +16,7 @@ import {
   turretMuzzle,
   initUnitAtlas,
   ANCHOR_COLOR,
+  CIVILIAN_ATLAS_ROW,
   CIVILIAN_COAT,
   drawAnchorSprite,
   drawCivilianSprite,
@@ -245,12 +246,14 @@ describe('п23.6: цивільний і якір кодом', () => {
     expect(unitFigure(makeEnemy('demon', 'a1', 0, { x: 1, y: 1 }))).toBeUndefined();
   });
 
-  it('цивільний — без кадру атласа: пальто кольору CIVILIAN_COAT і голова; загиблий — лежить, сірий', () => {
+  it('цивільний — кадр свого ряду атласа (п31.5); фолбек кодом: пальто кольору CIVILIAN_COAT і голова; загиблий — лежить, сірий', () => {
     const r = ctxRec();
     drawUnitSprite(r.ctx, view('player', { figure: 'civilian' }));
-    expect(atlasRows(r.calls)).toEqual([]);
-    expect(r.sets.some((s) => s.p === 'fillStyle' && s.v === CIVILIAN_COAT)).toBe(true);
-    expect(r.calls.filter((c) => c.m === 'arc').length).toBe(1);
+    expect(atlasRows(r.calls)).toEqual([CIVILIAN_ATLAS_ROW]);
+    const c = ctxRec();
+    drawCivilianSprite(c.ctx, view('player'));
+    expect(c.sets.some((s) => s.p === 'fillStyle' && s.v === CIVILIAN_COAT)).toBe(true);
+    expect(c.calls.filter((x) => x.m === 'arc').length).toBe(1);
     const d = ctxRec();
     drawCivilianSprite(d.ctx, view('player', { hp: 0 }));
     expect(d.sets.some((s) => s.p === 'fillStyle' && s.v === '#4a4d55')).toBe(true);
@@ -269,7 +272,7 @@ describe('п23.6: цивільний і якір кодом', () => {
     expect(d.calls.filter((c) => c.m === 'fillRect')).toEqual([]);
   });
 
-  it('хід цивільного (і «менше руху») — силуетом; загибель цивільного і якоря — теж без кадру атласа', () => {
+  it('хід і загибель цивільного (і «менше руху») — кадри ряду цивільного (п31.5); загибель якоря — без кадру атласа', () => {
     const mv = makeMoveAnim(
       civ,
       [
@@ -279,11 +282,12 @@ describe('п23.6: цивільний і якір кодом', () => {
       false
     );
     expect(mv.figure).toBe('civilian');
-    for (const calm of [false, true]) expect(atlasRows(frame({ ...mv, calm }, MOVE_MS_PER_CELL / 2).calls)).toEqual([]);
+    for (const calm of [false, true]) expect(atlasRows(frame({ ...mv, calm }, MOVE_MS_PER_CELL / 2).calls)).toEqual([CIVILIAN_ATLAS_ROW]);
     for (const u of [civ, anchor]) {
       const d = makeDeathAnim(u);
       expect(d.figure).toBe(unitFigure(u));
-      for (const calm of [false, true]) expect(atlasRows(frame({ ...d, calm }, DEATH_MS / 2).calls)).toEqual([]);
+      const rows = u === civ ? [CIVILIAN_ATLAS_ROW] : [];
+      for (const calm of [false, true]) expect(atlasRows(frame({ ...d, calm }, DEATH_MS / 2).calls)).toEqual(rows);
     }
     const s = makeDeathAnim(makeEnemy('demon', 'a1', 0, { x: 1, y: 1 }));
     expect('figure' in s).toBe(false);

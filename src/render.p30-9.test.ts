@@ -10,6 +10,7 @@ import {
   drawAnimFrame,
   drawNightTerrain,
   initBeyondTiles,
+  beyondWallCol,
   initMetroMap,
   initMetroTiles,
   lowCoverCol,
@@ -132,7 +133,7 @@ describe('п30.9: тайли й підлога «того боку» (assets/bey
     const r = ctxRec();
     drawNightTerrain(r.ctx, 48 * 5, 48 * 5, cells, 48, 1, 'beyond');
     const own = draws(r.calls, tiles);
-    expect(own).toContainEqual([tiles, 0, 0, 48, 48, 0, 0, 48, 48]);
+    expect(own).toContainEqual([tiles, beyondWallCol(0, 0) * 48, 0, 48, 48, 0, 0, 48, 48]); // п31.5: варіант стіни
     expect(own).toContainEqual([tiles, (1 + lowCoverCol(2, 0)) * 48, 0, 48, 48, 96, 0, 48, 48]);
     expect(own).toContainEqual([tiles, 4 * 48, 0, 48, 48, 144, 48, 48, 48]);
     expect(own).toHaveLength(3);
