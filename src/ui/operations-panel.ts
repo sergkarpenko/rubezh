@@ -10,7 +10,7 @@
 
 import { hireCutPct } from '../core/base';
 import { gateOpen, heartEscort } from '../core/assault';
-import { ngEnemies } from '../core/campaign';
+import { bonusEnemies } from '../core/campaign';
 import { heartOpen, sealOpen } from '../core/second-goal';
 import { FINALE_ESCORT, SORTIES, SORTIE_ENEMIES, SORTIE_TURN_LIMIT, finaleOpen, sortieOpen } from '../core/third-goal';
 import { TICK_MINUTES, chebyshevWrap, detectedProbes, missionTargets, type Probe } from '../core/geo';
@@ -192,7 +192,7 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
           'op-final',
           '◎',
           'Серце Розриву',
-          'фінал другої мети · ' + (heartEscort(party.campaign.preset) + ngEnemies(party.campaign)) + ' ворогів'
+          'фінал другої мети · ' + (heartEscort(party.campaign.preset) + bonusEnemies(party)) + ' ворогів'
         ) // п32.5: за пресетом
       : row('op-final', '◎', 'Печать Розриву · ' + REGION_NAMES[t], 'друга мета · знищіть якір');
     append(div, btn);
@@ -205,14 +205,14 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
       deps.launchSortie()
     );
     // аудит PR #628: з надбавкою за п'ятого бійця (зграя трутнів — на одне місце складу)
-    const enemies = SORTIE_ENEMIES[n - 1] + extraEnemies(Math.min(ready, squadSize(party.research))) + ngEnemies(party.campaign); // п33.2
+    const enemies = SORTIE_ENEMIES[n - 1] + extraEnemies(Math.min(ready, squadSize(party.research))) + bonusEnemies(party); // п33.2
     const meta = 'третя мета · ' + enemies + ' ворогів · без евакуації · ліміт ' + SORTIE_TURN_LIMIT + ' ходів';
     append(row('op-final', '◎', 'По той бік · вилазка ' + n, meta), btn);
   }
   // п30.8 (ADR-0253): фінал третьої мети — Аватар Голосу і супровід (з надбавкою за п'ятого бійця)
   if (finaleOpen(party)) {
     const btn = startButton('btn-finale', '▶ Фінал: джерело Голосу', ready === 0 ? NO_READY : null, busy, () => deps.launchFinale());
-    const enemies = FINALE_ESCORT + extraEnemies(Math.min(ready, squadSize(party.research))) + ngEnemies(party.campaign); // п33.2
+    const enemies = FINALE_ESCORT + extraEnemies(Math.min(ready, squadSize(party.research))) + bonusEnemies(party); // п33.2
     const meta = 'фінал третьої мети · Аватар Голосу і ' + enemies + ' ворогів · без евакуації · ліміт ' + SORTIE_TURN_LIMIT + ' ходів';
     append(row('op-final', '◎', 'Джерело Голосу', meta), btn);
   }

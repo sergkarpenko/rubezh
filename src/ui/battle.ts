@@ -34,7 +34,7 @@ import { INCIDENT_WORD } from './incidents-panel';
 import { unitFigure } from '../core/render-core';
 import { squadSize } from '../core/research';
 import { awardTrophies } from '../core/research';
-import { THREAT_BATTLE_LOST, THREAT_HEART_LOST, THREAT_PER_EXTRA_TURN, trophyMult, ngEnemies } from '../core/campaign';
+import { THREAT_BATTLE_LOST, THREAT_HEART_LOST, THREAT_PER_EXTRA_TURN, trophyMult, bonusEnemies } from '../core/campaign';
 import {
   completeAssault,
   completeGate,
@@ -1305,7 +1305,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
           ...opts,
           threat: party.campaign.threat,
           preset: party.campaign.preset,
-          ngEnemies: ngEnemies(party.campaign),
+          ngEnemies: bonusEnemies(party),
         }), // п18.3: склад за загрозою; п26.6: фланг за пресетом
       '▶ Місія: загін висаджено біля зонду Розриву ' + probeNo(probeId) // Т.218: «№N» (аудит PR #536)
     );
@@ -1326,7 +1326,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
           ...opts,
           threat: party.campaign.threat,
           preset: party.campaign.preset,
-          ngEnemies: ngEnemies(party.campaign),
+          ngEnemies: bonusEnemies(party),
         }),
       '▶ Печать: загін висаджено в районі «' + REGION_NAMES[region] + '»'
     );
@@ -1375,7 +1375,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
           ...opts,
           threat: party.campaign.threat,
           preset: party.campaign.preset,
-          ngEnemies: ngEnemies(party.campaign), // п33.2: щабель НГ+
+          ngEnemies: bonusEnemies(party), // п33.2: щабель НГ+; п33.3: «Тримати місто»
         });
         m.briefing.reward = reward;
         startIncident(party.campaign.incidents, party.geo.log, incidentId, party.geo.minute);

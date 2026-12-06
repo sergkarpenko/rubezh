@@ -48,7 +48,7 @@ import {
 } from './mission';
 import { ASSAULT_BROOD, applyBroods, broodOfRule } from './broods';
 import { BASE_KINDS, ENEMY_MIX_SALT, enemyMix, kindsForThreat, limitPool, makeEnemies, makeEnemy, type EnemyKind } from './enemies';
-import { DEFAULT_PRESET, campaignScore, ngEnemies, type DifficultyPreset } from './campaign';
+import { DEFAULT_PRESET, campaignScore, bonusEnemies, type DifficultyPreset } from './campaign';
 import { heartOpen } from './second-goal';
 import { geoDay } from './geo';
 import { addStock, type ItemId } from './workshop';
@@ -185,7 +185,7 @@ export function createAssault(party: Party, opts: CampaignBattleOptions): Missio
   const gateTurrets = gateKeyDone(party) ? layout.gateTurrets.map((p, i) => makeTurret(i, p)) : [];
   const postHp = postTurrets(party.base, gateTurrets.length);
   const turrets = [...gateTurrets, ...postHp.map((hp, j) => makeTurret(gateTurrets.length + j, layout.posts[j].pos, hp))];
-  const n = ASSAULT_ENEMIES + extraEnemies(opts.squad.length) + ngEnemies(party.campaign); // п22.4, п22.8: +1 лише за п'ятого
+  const n = ASSAULT_ENEMIES + extraEnemies(opts.squad.length) + bonusEnemies(party); // п22.4, п22.8: +1 лише за п'ятого
   const avoid = [...layout.squad, ...turrets.map((t) => t.pos)];
   const entry = withOverflow(layout.map, layout.entry, n, layout.entry[0], layout.squad[0], avoid); // п33.2: понад вхід
   const aliens = makeEnemies(enemyMix(kindsForThreat(party.campaign.threat), n, seed), entry, seed, layout.map, avoid); // п29.2: зграя — поруч зі своїм місцем
@@ -269,7 +269,7 @@ export function createGateMission(party: Party, opts: CampaignBattleOptions): Mi
   const seed = textSeed('брама:' + party.geo.minute);
   const map = connectedMap(seed, GATE_MAP, GATE_MAP, GATE_SPAWN, GATE_ZONE_CENTER);
   placeSquad(opts.squad);
-  const n = GATE_ENEMIES + extraEnemies(opts.squad.length) + ngEnemies(party.campaign); // п22.4, п22.8: +1 лише за п'ятого
+  const n = GATE_ENEMIES + extraEnemies(opts.squad.length) + bonusEnemies(party); // п22.4, п22.8: +1 лише за п'ятого
   const aliens = makeEnemies(
     gateMix(kindsForThreat(party.campaign.threat), seed, n),
     withOverflow(
@@ -326,7 +326,7 @@ export function createHeartMission(party: Party, opts: CampaignBattleOptions): M
   const seed = textSeed('серце:' + party.geo.minute);
   const map = connectedMap(seed, GATE_MAP, GATE_MAP, GATE_SPAWN, GATE_ZONE_CENTER);
   placeSquad(opts.squad);
-  const n = heartEscort(party.campaign.preset) + extraEnemies(opts.squad.length) + ngEnemies(party.campaign); // п32.5: за пресетом
+  const n = heartEscort(party.campaign.preset) + extraEnemies(opts.squad.length) + bonusEnemies(party); // п32.5: за пресетом
   const zone = [...GATE_SPAWN, ...GATE_EXTRA_CELLS];
   const over = heartOverflowCells(map, n - zone.length, [...zone, WARDEN_CELL, ...opts.squad.map((u) => u.pos)]);
   const aliens = makeEnemies(

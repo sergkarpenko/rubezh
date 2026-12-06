@@ -86,7 +86,7 @@ import {
   allowancePct,
   salaryPct,
   trophyMult,
-  ngEnemies,
+  bonusEnemies,
   forgePrice,
   sciencePrice,
   campaignScore,
@@ -1027,7 +1027,7 @@ export function partyBotMissionStep(party: Party, policy: PartyBotPolicy): Missi
     ...(doctrine ? { doctrine } : {}),
     threat: party.campaign.threat, // п18.3 (ADR-0153 п. 14): склад ворогів за загрозою
     preset: party.campaign.preset, // п26.6 (ADR-0218): фланг ворога за пресетом
-    ngEnemies: ngEnemies(party.campaign), // п33.2: щабель НГ+
+    ngEnemies: bonusEnemies(party), // п33.2: щабель НГ+; п33.3: «Тримати місто»
   });
   const battle = autoBattle(mission.state, undefined, policy.evac, holdMode(policy, policy.hold === 'all')); // ліміт півходів — рідкісний тупик
   // Т.76: «евакуйовано» — НЛО лишається, премії немає (completeMission); тупик — поразка, як і раніше.
@@ -1081,7 +1081,7 @@ export function partyBotIncidentStep(party: Party, policy: PartyBotPolicy): Miss
     ...(doctrine ? { doctrine } : {}),
     threat: party.campaign.threat,
     preset: party.campaign.preset, // п26.6 (ADR-0218)
-    ngEnemies: ngEnemies(party.campaign), // п33.2: щабель НГ+
+    ngEnemies: bonusEnemies(party), // п33.2: щабель НГ+; п33.3: «Тримати місто»
   });
   startIncident(party.campaign.incidents, party.geo.log, target.id, party.geo.minute); // п30.4: пара — другий пропущено
   // без дозору: тримаючи позицію, загін не йде ні до якоря, ні назустріч цивільним — бій без кінця (поразка);
@@ -1224,8 +1224,7 @@ export function partyBotSealStep(party: Party, policy: PartyBotPolicy): Campaign
   const b = botCampaignBattle(
     party,
     policy,
-    (p, o) =>
-      createSealMission(p.geo, region, { ...o, threat: p.campaign.threat, preset: p.campaign.preset, ngEnemies: ngEnemies(p.campaign) }),
+    (p, o) => createSealMission(p.geo, region, { ...o, threat: p.campaign.threat, preset: p.campaign.preset, ngEnemies: bonusEnemies(p) }),
     false,
     true
   );

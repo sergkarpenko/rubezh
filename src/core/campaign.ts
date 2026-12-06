@@ -186,6 +186,8 @@ export interface ThirdGoalState {
   finaleReadyAt?: number;
   victoryDay?: number;
   score?: CampaignScore; // третій рядок рахунку — у мить перемоги над Аватаром Голосу
+  // п33.3 (ADR-0265 п. 4): «Тримати місто» — доба входу (після третьої перемоги); без поля — режиму немає
+  holdDay?: number;
 }
 
 export function createCampaign(preset: DifficultyPreset = DEFAULT_PRESET): CampaignState {
@@ -269,6 +271,28 @@ export function ngThreatDelta(c: Pick<CampaignState, 'ngPlus' | 'threatCarry'>, 
   if (carry > 0) c.threatCarry = carry;
   else delete c.threatCarry;
   return (num - carry) / den;
+}
+
+// п33.3 (ADR-0265 п. 4; числа — кандидати, п33.6 підбирає): «Тримати місто» — кожні HOLD_DAYS_PER_ENEMY діб від входу
+// у кожному бою на HOLD_ENEMY_STEP ворога більше, не більше HOLD_ENEMIES_MAX. Без поля holdDay — 0.
+export const HOLD_DAYS_PER_ENEMY = 5;
+export const HOLD_ENEMY_STEP = 1;
+export const HOLD_ENEMIES_MAX = 5;
+
+/** Скільки діб протримались у «Тримати місто» до доби `day` (0 — режиму немає). */
+export function heldDays(c: Pick<CampaignState, 'third'>, day: number): number {
+  const h = c.third?.holdDay;
+  return h === undefined ? 0 : Math.max(0, day - h);
+}
+
+/** Скільки ворогів додає «Тримати місто» в кожному бою на добі `day`. */
+export function holdEnemies(c: Pick<CampaignState, 'third'>, day: number): number {
+  return Math.min(HOLD_ENEMIES_MAX, Math.floor(heldDays(c, day) / HOLD_DAYS_PER_ENEMY) * HOLD_ENEMY_STEP);
+}
+
+/** Надбавка ворогів у кожному бою: щабель «Нової гри+» і «Тримати місто» (доба — з геоцени). */
+export function bonusEnemies(p: { campaign: Pick<CampaignState, 'ngPlus' | 'third'>; geo: GeoState }): number {
+  return ngEnemies(p.campaign) + holdEnemies(p.campaign, geoDay(p.geo));
 }
 
 // Підсумковий рахунок партії — похідні метрики без нового стану (ADR-0033).

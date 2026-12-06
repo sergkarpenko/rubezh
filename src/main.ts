@@ -39,7 +39,7 @@ import { battleBed, createDistrictSound } from './ui/district-sound';
 import { createAmbient } from './ui/ambient';
 // пR.2 (ADR-0037): панелі стану і топбара — модуль src/ui/panels.ts; масштаб сітки — src/ui/grid.ts.
 import { canEnterSecondGoal, enterSecondGoal } from './core/second-goal';
-import { canEnterThirdGoal, enterThirdGoal } from './core/third-goal';
+import { canEnterThirdGoal, canHoldCity, enterHoldCity, enterThirdGoal } from './core/third-goal';
 import { canStartNewGamePlus, createNewGamePlus } from './core/new-game-plus';
 import { victoryScore } from './ui/campaign-panel';
 import { createPanels, gateCell, inAirCombat, readyToIssue } from './ui/panels';
@@ -1066,6 +1066,7 @@ if (typeof document !== 'undefined') {
   // п27.4 (ADR-0223; ADR-0220 п. 13): після Брами «Грати далі» веде в другу мету — загроза, довіра й дотація
   // знову живуть; екран перемоги покажеться знову після «Серця Розриву», далі — як П8.3a.
   // п30.7 (ADR-0252; ADR-0246 EARS 7): після «Серця» «Грати далі» веде в третю мету «По той бік».
+  // п33.3 (ADR-0265 п. 1): після третьої перемоги «Грати далі» немає — «Нова гра+» чи «Тримати місто».
   el('btn-continue').onclick = () => {
     if (party === null) return; // екран перемоги живе лише в активній грі
     const second = canEnterSecondGoal(party.campaign);
@@ -1073,7 +1074,16 @@ if (typeof document !== 'undefined') {
     const score = victoryScore(party).total; // до входу в другу мету — зафіксований рахунок (аудит PR #592)
     if (second) enterSecondGoal(party);
     else if (third) enterThirdGoal(party);
-    victoryDismissed = !second && !third;
+    victoryDismissed = !second && !third; // ранні сейви «перемога» без мети; після третьої перемоги кнопку сховано (п33.3)
+    journal('Перемогу зафіксовано (рахунок ' + score + '). Партію продовжено.', 'win');
+    renderAll();
+  };
+  // п33.3 (ADR-0265 п. 1, 4): «Тримати місто» після третьої перемоги — місто живе далі, вороги сильнішають з добами
+  el('btn-hold-city').onclick = () => {
+    if (party === null || !canHoldCity(party.campaign)) return;
+    const score = victoryScore(party).total; // рахунок третьої перемоги — до входу (як «Грати далі»)
+    enterHoldCity(party);
+    victoryDismissed = false;
     journal('Перемогу зафіксовано (рахунок ' + score + '). Партію продовжено.', 'win');
     renderAll();
   };
