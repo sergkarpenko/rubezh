@@ -44,7 +44,7 @@ function key(pos: Vec2): string {
 // Чи займає клітинку юніт, відомий тому, хто планує з клітинки start (ADR-0081): без seen — будь-який; з seen
 // (туман сторони юніта на start, без юніта — гравця) — лише на видимій клітинці і не невидимий для неї привид
 // (п29.3, ADR-0237 п. 4).
-function knownUnitAt(state: GameState, start: Vec2, p: Vec2, seen?: ReadonlySet<string>): boolean {
+export function knownUnitAt(state: GameState, start: Vec2, p: Vec2, seen?: ReadonlySet<string>): boolean {
   const u = unitAt(state, p);
   if (u === undefined) return false;
   return seen === undefined || (seen.has(p.x + ',' + p.y) && !hiddenFrom(state, u, unitAt(state, start)?.side ?? 'player'));

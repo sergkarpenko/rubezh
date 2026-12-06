@@ -415,7 +415,8 @@ describe('п29.5 (EARS 10): «Вартовий Серця», вузли щита
     n1.alive = false;
     n1.node = true;
     n1.anchor = true;
-    const squad = [op('s1', at(15, 15), 40), op('s2', at(16, 15), 40), op('s3', at(15, 16), 40)];
+    // п32.4 (ADR-0263, правило 7): бот шукає Вартового лише за видимим — s1 бачить його на старті (10 клітинок)
+    const squad = [op('s1', at(2, 12), 40), op('s2', at(16, 15), 40), op('s3', at(15, 16), 40)];
     const s = createGame({ map: openMap(), units: [...squad, w, n1], rng: mulberry32(5), cover: true });
     const r = autoBattle(s, 240, undefined, 'cover');
     expect(r.outcome).not.toBe('триває');

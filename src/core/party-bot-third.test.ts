@@ -51,8 +51,9 @@ describe('п30.10: бот партії в третій меті', () => {
 
   it('simulateParty з third: після «Серця» — вилазки і фінал до третьої перемоги, детерміновано', () => {
     let last: Readonly<Party> | null = null;
+    // п32.4 (Т.338): шлях бота з туманом — сід 1 на «легкому» тепер програє кампанію; сід 2 — з програною вилазкою
     const run = () =>
-      simulateParty(1, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, second: true, third: true, onTick: (p) => (last = p) });
+      simulateParty(2, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, second: true, third: true, onTick: (p) => (last = p) });
     const a = run();
     expect(a.outcome).toBe('перемога');
     expect(a.secondVictoryDay).toBeGreaterThan(a.firstVictoryDay as number);
@@ -69,12 +70,12 @@ describe('п30.10: бот партії в третій меті', () => {
     expect(a.sortiesOver).toBe(over);
     expect(run()).toEqual(a);
     // без third — партія кінчається перемогою над «Серцем», як до п30.10
-    const plain = simulateParty(1, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, second: true });
+    const plain = simulateParty(2, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, second: true });
     expect(plain.secondVictoryDay).toBeUndefined();
     expect(plain.sortiesFought).toBe(0);
     expect(plain.endDay).toBe(a.secondVictoryDay);
     // third без second — партія кінчається на Брамі, як без обох опцій (аудит PR #631)
-    const only = simulateParty(1, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, third: true });
+    const only = simulateParty(2, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, third: true });
     expect(only.firstVictoryDay).toBeUndefined();
     expect(only.secondVictoryDay).toBeUndefined();
     expect(only.endDay).toBe(a.firstVictoryDay);
