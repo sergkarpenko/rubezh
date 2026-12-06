@@ -11,8 +11,17 @@ import { createGeoGame } from './geo';
 import { SWARM_SIZE } from './enemies';
 import { REGION_IDS } from './regions';
 import { INCIDENT_TYPES, type IncidentsState } from './incidents';
-import { STARTING_ROSTER_SIZE } from './squad';
-import { canStartNewGamePlus, createNewGamePlus, NG_PLUS_VETERANS, ngProtocols, ngVeterans, nextNgTier } from './new-game-plus';
+import { STARTING_ROSTER_SIZE, recruitSoldier } from './squad';
+import { storyTick } from './story';
+import {
+  canStartNewGamePlus,
+  createNewGamePlus,
+  NG_PLUS_VETERANS,
+  NG_SEEN_CARDS,
+  ngProtocols,
+  ngVeterans,
+  nextNgTier,
+} from './new-game-plus';
 import { createParty, deserializeParty, serializeParty, type Party } from './save';
 import { equipItem } from './workshop';
 import { DOCTRINE_IDS } from './doctrine';
@@ -117,35 +126,46 @@ describe('п33.2: нова партія НГ+ (ADR-0265 п. 2–3)', () => {
     expect(n.campaign.ngPlus).toBe(NG_PLUS_MAX);
   });
 
-  it('три ветерани з найвищим званням (далі — досвід, далі — місце в ростері); id s1..s6, решта — новобранці з новими іменами', () => {
+  it('три ветерани з найвищим званням (далі — досвід, далі — місце в ростері); решта — новобранці; найми далі — без повторів', () => {
     const p = thirdVictory();
+    expect(p.roster.soldiers.length).toBe(6);
     const ids = p.roster.soldiers.map((s) => s.id);
-    expect(ids.length).toBeGreaterThanOrEqual(4);
+    // звання: 100 і 250 — «Боєць», 400 — вище; рівні 400 — за місцем у ростері, далі 250 (більший досвід того ж звання)
     const xp = [100, 0, 400, 400, 0, 250];
-    ids.forEach((id, i) => (p.roster.careers[id].xp = xp[i] ?? 0));
+    ids.forEach((id, i) => (p.roster.careers[id].xp = xp[i]));
     const want = ngVeterans(p);
-    expect(want).toHaveLength(NG_PLUS_VETERANS);
-    expect(want.map((u) => u.id)).toEqual([ids[2], ids[3], ids[5] ?? ids[0]].filter((x) => x !== undefined).slice(0, NG_PLUS_VETERANS));
+    expect(want.map((u) => u.id)).toEqual([ids[2], ids[3], ids[5]]);
+    p.roster.hired = 10; // четверо загинули раніше
     const n = createNewGamePlus(p);
     expect(n.roster.soldiers).toHaveLength(STARTING_ROSTER_SIZE);
-    expect(n.roster.soldiers.map((s) => s.id)).toEqual(['s1', 's2', 's3', 's4', 's5', 's6']);
-    expect(n.roster.hired).toBe(STARTING_ROSTER_SIZE);
-    expect(Object.keys(n.roster.careers).sort()).toEqual(['s1', 's2', 's3', 's4', 's5', 's6']);
+    expect(n.roster.soldiers.map((s) => s.id)).toEqual([ids[2], ids[3], ids[5], 's11', 's12', 's13']);
+    expect(n.roster.hired).toBe(13);
+    expect(Object.keys(n.roster.careers)).toEqual(n.roster.soldiers.map((s) => s.id));
     expect(n.roster.hospital).toEqual({});
-    // ветерани: імена й кар'єри (досвід, позивний) — свої
     want.forEach((v, i) => {
       const u = n.roster.soldiers[i];
       expect(u.name).toBe(v.name);
       expect(n.roster.careers[u.id]).toEqual(p.roster.careers[v.id]);
+      expect(n.roster.careers[u.id]).not.toBe(p.roster.careers[v.id]);
       expect(u.hp).toBe(u.maxHp);
     });
-    // новобранці — імена не повторюють жодного з попередньої партії
-    const oldNames = new Set(p.roster.soldiers.map((s) => s.name));
-    for (const u of n.roster.soldiers.slice(NG_PLUS_VETERANS)) {
-      expect(oldNames.has(u.name)).toBe(false);
-      expect(n.roster.careers[u.id].xp).toBe(0);
-    }
-    expect(new Set(n.roster.soldiers.map((s) => s.name)).size).toBe(STARTING_ROSTER_SIZE);
+    for (const u of n.roster.soldiers.slice(NG_PLUS_VETERANS)) expect(n.roster.careers[u.id].xp).toBe(0);
+    // найми в НГ+ — нові імена й позивні, без повторів з ветеранами й новобранцями
+    for (let i = 0; i < 20; i++) recruitSoldier(n.roster, n.campaign.preset);
+    const names = n.roster.soldiers.map((s) => s.name);
+    expect(new Set(names).size).toBe(names.length);
+    const signs = Object.values(n.roster.careers).map((c) => c.callsign);
+    expect(new Set(signs).size).toBe(signs.length);
+  });
+
+  it('сюжетні картки бійців — уже показані; «перша втрата» не бере загиблих попередньої партії', () => {
+    const p = thirdVictory();
+    p.roster.hired = 10;
+    p.roster.careers[p.roster.soldiers[0].id].xp = 400;
+    const n = createNewGamePlus(p);
+    for (const id of NG_SEEN_CARDS) expect(n.story.seen).toContain(id);
+    storyTick(n, n.story);
+    expect(n.story.queue.map((e) => e.card)).toEqual(['start']);
   });
 
   it('живих менше трьох — переходять усі, решта — новобранці', () => {
@@ -164,9 +184,11 @@ describe('п33.2: нова партія НГ+ (ADR-0265 п. 2–3)', () => {
     p.workshop.store.armor = 1;
     p.workshop.store.optics = 1;
     p.workshop.store.shotgun = 1;
+    p.workshop.store.stim = 1;
     equipItem(p.workshop, v, 'armor');
     equipItem(p.workshop, v, 'optics');
     equipItem(p.workshop, v, 'shotgun');
+    equipItem(p.workshop, v, 'stim');
     expect(v.firingAccuracy).not.toBe(base.firingAccuracy);
     v.hp = 1;
     const n = createNewGamePlus(p);

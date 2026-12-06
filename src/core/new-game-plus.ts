@@ -4,7 +4,7 @@
 // протоколи, крім ключових («Анатомія Розриву», «Пеленг брами», «Ключ брами» — шлях до Брами й сюжетні картки);
 // гроші, база, союзники, доктрина й наука (штат, пул, трофеї) — з нуля. Щабель — на 1 вище (не вище NG_PLUS_MAX);
 // що він змінює в боях і загрозі — ngEnemies / ngThreatDelta (campaign.ts).
-// Ростер — id s1..sN заново: ветерани першими, далі новобранці до STARTING_ROSTER_SIZE.
+// Ростер — ветерани першими, далі новобранці до STARTING_ROSTER_SIZE; сюжетні картки бійців — показані.
 // ADR-0002: чисте ядро без DOM; ADR-0003: без кидків RNG — новий сід (наступний після сіду партії), порядок
 // ветеранів — звання, далі досвід, далі місце в ростері.
 
@@ -12,15 +12,16 @@ import { NG_PLUS_MAX, ngTier, type CampaignState } from './campaign';
 import { rankOf } from './career';
 import { KEY_PROJECTS, LAB_EXTENSION_PROJECT, type ProjectId } from './research';
 import { createParty, type Party } from './save';
-import { STARTING_ROSTER_SIZE, recruitSoldier, type Roster } from './squad';
-import type { SoldierCareer } from './career';
+import { STARTING_ROSTER_SIZE, recruitSoldier } from './squad';
 import { equipKeyItem, equipWeapon, unequipItem, type ItemSlot, type WorkshopState } from './workshop';
 import type { Unit } from './combat';
 
 // Глибока копія простих даних (юніт, кар'єра, «Кузня» — ті самі об'єкти, що й у сейві JSON).
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
-export const NG_PLUS_VETERANS = 3; // ADR-0265 п. 2: три ветерани з найвищим званням
+export const NG_PLUS_VETERANS = 3;
+// Сюжетні картки, що в «Новій грі+» вже показані (story.ts).
+export const NG_SEEN_CARDS: readonly string[] = ['first-rank', 'first-death', 'first-veteran']; // ADR-0265 п. 2: три ветерани з найвищим званням
 
 /** «Нова гра+» відкрита: кампанію виграно третьою перемогою (над Аватаром Голосу). */
 export function canStartNewGamePlus(c: Pick<CampaignState, 'status' | 'third'>): boolean {
@@ -76,26 +77,19 @@ export function createNewGamePlus(prev: Party): Party {
   const protocols = ngProtocols(prev);
   party.research.completed = protocols;
   if (protocols.includes(LAB_EXTENSION_PROJECT)) party.research.slots += 1;
-  // ростер: ветерани, далі новобранці до STARTING_ROSTER_SIZE; id — s1..sN заново (сюжетна картка «перша втрата»
-  // шукає загиблого серед s1..s{hired}), імена й позивні новобранців — з пулу після найнятих у попередній партії
-  // (не повторюють імен ветеранів)
+  // ростер: ветерани зі своїми id і кар'єрами, далі новобранці до STARTING_ROSTER_SIZE — тим самим наймом, що й у грі,
+  // з лічильником попередньої партії (id, імена й позивні не повторюють ветеранів ні зараз, ні в наступних наймах)
   const workshop: WorkshopState = clone(prev.workshop);
+  const veterans = ngVeterans(prev).map((u) => strippedVeteran(u, workshop));
   const roster = party.roster;
-  roster.soldiers = [];
-  roster.careers = {};
+  roster.soldiers = veterans;
+  roster.careers = Object.fromEntries(veterans.map((u) => [u.id, clone(prev.roster.careers[u.id])]));
+  roster.hired = prev.roster.hired;
   roster.hospital = {};
-  const add = (u: Unit, career: SoldierCareer): void => {
-    u.id = 's' + (roster.soldiers.length + 1);
-    roster.soldiers.push(u);
-    roster.careers[u.id] = career;
-  };
-  for (const v of ngVeterans(prev)) add(strippedVeteran(v, workshop), clone(prev.roster.careers[v.id]));
-  const pool: Roster = { soldiers: [], hired: prev.roster.hired, hospital: {}, careers: {} };
-  while (roster.soldiers.length < STARTING_ROSTER_SIZE) {
-    const u = recruitSoldier(pool, preset);
-    add(u, pool.careers[u.id]);
-  }
-  roster.hired = roster.soldiers.length;
+  while (roster.soldiers.length < STARTING_ROSTER_SIZE) recruitSoldier(roster, preset);
+  // сюжетні картки бійців («перше звання», «перша втрата», «перший ветеран») — історія попередньої партії: ветерани вже
+  // зі званнями, а id загиблих попередньої партії лишаються пропусками в s1..s{hired}
+  party.story.seen.push(...NG_SEEN_CARDS);
   // підказки й навчання гравець уже пройшов
   party.hints = { ...prev.hints };
   return party;

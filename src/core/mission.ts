@@ -130,7 +130,9 @@ export function overflowCells(map: GameMap, center: Vec2, from: Vec2, count: num
 // (склад і мапа щабля 0 — байт-у-байт).
 export function withOverflow(map: GameMap, zone: readonly Vec2[], n: number, center: Vec2, from: Vec2, avoid: readonly Vec2[]): Vec2[] {
   if (n <= zone.length) return [...zone];
-  return [...zone, ...overflowCells(map, center, from, n - zone.length, [...zone, ...avoid])];
+  const over = overflowCells(map, center, from, n - zone.length, [...zone, ...avoid]);
+  if (over.length < n - zone.length) throw new Error('Немає клітинок для ' + n + ' ворогів'); // аудит п33.2: збій — явний
+  return [...zone, ...over];
 }
 
 // Висадити загін: перевірки і позиції — спільні для місії, штурму й фіналу (assault.ts).
