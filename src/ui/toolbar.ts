@@ -19,6 +19,7 @@ import {
   HEAL_AP_COST,
   HEAL_AMOUNT,
   OVERWATCH_AP_COST,
+  PLANT_AP_COST,
   RIFLE,
   STIM_AP_BONUS,
   type Weapon,
@@ -51,6 +52,7 @@ export type ToolbarActionId =
   | 'smoke'
   | 'jammer'
   | 'role'
+  | 'plant'
   | 'evac'
   | 'end'
   | 'auto-battle'
@@ -136,6 +138,14 @@ export const TOOLBAR_ACTIONS: readonly ToolbarAction[] = [
   },
   { id: 'tactics', btnId: 'btn-tactics', label: 'Тактика', hint: 'Тактичне спорядження: «Димова шашка» і «Глушник»', icon: 'tactics' },
   { id: 'role', btnId: 'btn-role', label: 'Роль', hint: 'Дія ролі — раз за бій («Рятівник» — двічі) · клавіша R', icon: 'dash' },
+  // п33.5 (Т.347; рішення власника): «Заряд» — лише в «Диверсії» (видимість ставить renderBattle)
+  {
+    id: 'plant',
+    btnId: 'btn-plant',
+    label: 'Заряд',
+    hint: PLANT_AP_COST + ' AP · закласти заряд: боєць на клітинці заряду · клавіша C',
+    icon: 'charge',
+  },
   {
     id: 'evac',
     btnId: 'btn-evac',
@@ -208,6 +218,7 @@ export const TILE_KEY: Partial<Record<ToolbarActionId, string>> = {
   smoke: 'D',
   jammer: 'J',
   role: 'R',
+  plant: 'C', // п33.5
   evac: 'V',
   end: 'E',
   position: 'P', // п26.3: рішення власника «P (Рекомендовано)»
@@ -219,6 +230,7 @@ const ITEM_AP: Partial<Record<ToolbarActionId, number>> = {
   stim: 0,
   smoke: SMOKE_AP_COST,
   jammer: JAM_AP_COST,
+  plant: PLANT_AP_COST,
   evac: EVAC_AP_COST,
 };
 

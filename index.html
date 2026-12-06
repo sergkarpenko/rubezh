@@ -476,6 +476,13 @@
       .op-incident.nest .op-ico {
         color: #ffd23f;
       }
+      /* п33.5 (Т.347; рішення власника): «Диверсія» — помаранчевий, як значок і заряди на полі */
+      .op.op-incident.sabotage {
+        border-left-color: #ff6b35;
+      }
+      .op-incident.sabotage .op-ico {
+        color: #ff6b35;
+      }
       .op.op-air {
         border-left-color: rgb(var(--accent));
       }
@@ -3106,6 +3113,48 @@
             width: min(100cqw - 144px, 100cqh, 960px);
           }
         }
+        /* п33.5 (Т.347): з плиткою «Заряд» «Диверсії» — до 15 плиток (клас tb-15). Один стовпчик: звичайні 15 × 58 + 14 × 3 =
+           912 px; компактні (52) — 822; щільні (48) — 762; нижче — два стовпчики (8 рядів: 8 × 58 + 7 × 6 = 506 px), нижче
+           506 px — щільні два стовпчики (8 × 48 + 7 × 2 = 398 px). Селектор специфічніший за tb-many — виграє в нього */
+        @container bstage (max-height: 912px) {
+          #btoolbar.tb-many.tb-15:has(#btactics) {
+            gap: 3px;
+          }
+          #btoolbar.tb-many.tb-15:has(#btactics) button svg.tb-icon {
+            height: 30px;
+            padding: 4px 5px 0;
+          }
+        }
+        @container bstage (max-height: 822px) {
+          #btoolbar.tb-many.tb-15:has(#btactics) button svg.tb-icon {
+            height: 24px;
+            padding: 2px 4px 0;
+          }
+        }
+        @container bstage (max-height: 762px) {
+          #btoolbar.tb-many.tb-15:has(#btactics) {
+            display: grid;
+            grid-template-columns: repeat(2, 64px);
+            align-content: start;
+            gap: 6px;
+          }
+          #btoolbar.tb-many.tb-15:has(#btactics) button svg.tb-icon {
+            height: 36px;
+            padding: 7px 4px 0;
+          }
+          #layout.in-battle #battle-stage:has(#btoolbar.tb-15) #battle {
+            width: min(100cqw - 144px, 100cqh, 960px);
+          }
+        }
+        @container bstage (max-height: 505px) {
+          #btoolbar.tb-many.tb-15:has(#btactics) {
+            gap: 2px 6px;
+          }
+          #btoolbar.tb-many.tb-15:has(#btactics) button svg.tb-icon {
+            height: 24px;
+            padding: 2px 4px 0;
+          }
+        }
         @container bstage (max-height: 377px) {
           #btoolbar,
           #btoolbar:has(#btn-stim:not([hidden])) {
@@ -3207,6 +3256,15 @@
          переміряти (гейт e2e «п31.4» — 834 × 1194 з 14 плитками і 768 × 1024 з 13) */
       @media (min-width: 600px) and (max-width: 899px) and (max-height: 1140px) and (orientation: portrait) {
         #layout.in-battle #btoolbar.tb-many {
+          display: grid;
+          grid-template-columns: repeat(2, 64px);
+          align-content: start;
+          gap: 6px;
+        }
+      }
+      /* п33.5 (Т.347): 15 плиток (з «Зарядом» «Диверсії») одним стовпчиком — низ ≈ 315 + 15 × 58 + 14 × 6 ≈ 1269 px */
+      @media (min-width: 600px) and (max-width: 899px) and (max-height: 1269px) and (orientation: portrait) {
+        #layout.in-battle #btoolbar.tb-15 {
           display: grid;
           grid-template-columns: repeat(2, 64px);
           align-content: start;

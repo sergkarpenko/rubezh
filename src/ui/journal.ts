@@ -19,6 +19,7 @@ import { equipKeyItem, itemName, type WorkshopEvent } from '../core/workshop';
 import type { WeaponModId } from '../core/weapons';
 import { MODULES, ROOMS, moduleMaxLevel, roomMaxLevel } from '../core/base';
 import { EVAC_AP_COST, type GameEvent, type ShotMode, type Unit } from '../core/combat';
+import { SABOTAGE_FUSE } from '../core/mission'; // п33.5 (Т.347)
 import { soundOrder } from './audio';
 import { BROOD_IDS, ENEMY_BROODS, broodCarrier, broodEffect, broodEffectOf, broodName, type BroodId } from '../core/broods';
 import { BASE_KINDS, ENEMY_KINDS } from '../core/enemies';
@@ -376,6 +377,18 @@ export function battleEventText(
     return { text: '⌁ ' + name(e.unitId) + ' вмикає глушник: ' + who, cls: '' };
   }
   if (e.type === 'jammed') return unitSeen(e.unitId) ? { text: '⌁ ' + name(e.unitId) + ' заглушено — пропускає хід', cls: 'win' } : null;
+  // п33.5 (Т.347; рішення власника): «Диверсія» — заряд і вибух (загиблі — далі рядками death)
+  if (e.type === 'charge_planted')
+    return e.left > 0
+      ? { text: '✹ ' + name(e.unitId) + ' закладає заряд — лишилось ' + e.left, cls: '' }
+      : {
+          text: '✹ ' + name(e.unitId) + ' закладає останній заряд — вибух через ' + SABOTAGE_FUSE + ' ходів, усі до зони висадки!',
+          cls: 'win',
+        };
+  if (e.type === 'blast')
+    return e.killed.length > 0
+      ? { text: '✹ Вибух! Загинули поза зоною висадки: ' + e.killed.map(name).join(', '), cls: 'lose' }
+      : { text: '✹ Вибух — поза зоною висадки нікого', cls: 'win' };
   return null; // move / turn / overwatch — не для журналу бою
 }
 

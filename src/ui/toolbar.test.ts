@@ -15,6 +15,7 @@ import {
   HEAL_AMOUNT,
   JAM_AP_COST,
   OVERWATCH_AP_COST,
+  PLANT_AP_COST,
   RIFLE,
   SMOKE_AP_COST,
 } from '../core/combat';
@@ -64,6 +65,7 @@ describe('Т.33: ціна в AP і клавіша в кутках плитки',
       ['btn-heavy', '', 'H'], // п29.10 (ADR-0244): ціну ставить renderBattle за зброєю вибраного
       ['btn-tactics', null, null], // картка — без ціни й клавіші (клавіші — у її кнопок)
       ['btn-role', '', 'R'], // п16.4: ціну ставить renderBattle за роллю вибраного
+      ['btn-plant', PLANT_AP_COST + ' AP', 'C'], // п33.5 (Т.347): «Заряд» «Диверсії»
       ['btn-evac', EVAC_AP_COST + ' AP', 'V'],
       ['btn-end', null, 'E'],
       ['btn-auto-battle', null, null],
@@ -98,6 +100,7 @@ describe('тулбар: перелік дій (П13.2, ADR-0066)', () => {
       'heavy',
       'tactics',
       'role',
+      'plant',
       'evac',
       'end',
       'auto-battle',
@@ -114,6 +117,7 @@ describe('тулбар: перелік дій (П13.2, ADR-0066)', () => {
       'Снаряд',
       'Тактика',
       'Роль',
+      'Заряд',
       'Евакуація',
       'Кінець',
       'Авто',

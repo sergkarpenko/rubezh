@@ -31,7 +31,7 @@ import {
 } from '../core/incidents';
 import { REGION_NAMES, TRUST_INCIDENT_LOST, type RegionId } from '../core/regions';
 import { INCIDENT_WORD } from './incidents-panel';
-import { unitFigure } from '../core/render-core';
+import { pathLabelScale, unitFigure } from '../core/render-core';
 import { squadSize } from '../core/research';
 import { awardTrophies } from '../core/research';
 import { THREAT_BATTLE_LOST, THREAT_HEART_LOST, THREAT_PER_EXTRA_TURN, trophyMult, bonusEnemies } from '../core/campaign';
@@ -58,6 +58,8 @@ import {
   BALCONY_ACCURACY,
   BALCONY_VISION,
   EVAC_AP_COST,
+  blastIn,
+  plantBlock,
   GRENADE_AP_COST,
   HEAL_AP_COST,
   OVERWATCH_AP_COST,
@@ -90,6 +92,8 @@ import type { Party } from '../core/save';
 import {
   drawAnimFrame,
   drawChanceLabel,
+  drawSabotageCharge,
+  drawBlastLabel,
   drawNightTerrain,
   drawPathPreview,
   drawReachZone,
@@ -324,7 +328,7 @@ export const INCIDENT_WIN: Record<IncidentType, string> = {
   оборона: 'ГЕНЕРАТОР ВТРИМАНО ✓',
   ескорт: 'ТЕХНОМАНТА ВИВЕДЕНО ✓',
   гніздо: 'ГНІЗДО ЗНИЩЕНО ✓', // п29.5 (ADR-0239; рішення власника «Матка і Вартовий»)
-  диверсія: 'ДИВЕРСІЯ ✓', // п33.4: заготовка з назви (ADR-0265 п. 7); рядок — питанням власникові на п33.5
+  диверсія: 'ДИВЕРСІЮ ВИКОНАНО ✓', // п33.5 (Т.347; рішення власника)
 };
 export function incidentBanner(type: IncidentType, outcome: BattleOutcome): string {
   if (outcome === 'перемога') return INCIDENT_WIN[type];
@@ -343,6 +347,8 @@ export function evacConfirmText(state: GameState, incident: IncidentType | undef
   if (op === 'серце') return head + 'Місію буде завершено: Серце Розриву встоїть — загроза +' + THREAT_HEART_LOST + ', повтор через добу.';
   if (op === 'брама') return head + 'Місію буде завершено: Брама Розриву встоїть — загроза +10, повтор через добу.';
   if (incident === undefined) return head + 'Місію буде завершено без премії, зонд Розриву лишиться активним.';
+  // п33.5 (Т.347; рішення власника): «Диверсія» — після третього заряду евакуація останнього = перемога
+  if (state.sabotage?.armedAt !== undefined) return head + 'Місію буде завершено: заряди закладено — диверсію виконано.';
   const saved = (state.evacuated ?? []).filter((u) => u.civilian === true).length;
   if (state.rescue !== undefined && saved >= state.rescue.need)
     return head + 'Місію буде завершено: цивільних врятовано — інцидент розв’язано.';
@@ -862,6 +868,9 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // точка евакуації «Ескорту» — рамкою
     if (st.escort) drawEscortZone(ctx, st.escort.zone, BCELL);
     if (st.nest) drawLair(ctx, LAIR_POS, BCELL); // п29.6 (ADR-0240): лігво матки «Гнізда» — під маткою
+    // п33.5 (Т.347; рішення власника): заряди «Диверсії» — під юнітами, видно й у тумані; після останнього — число ходів
+    const blast = blastIn(st);
+    if (st.sabotage) st.sabotage.charges.forEach((c, i) => drawSabotageCharge(ctx, c, BCELL, st.sabotage!.planted[i] === true, blast));
 
     ctx.setLineDash([3, 3]);
     ctx.strokeStyle = canvasPalette().zone; // п31.2 (ADR-0261 п. 2): рамки висадки й евакуації — колір теми
@@ -1089,6 +1098,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         });
       }
     }
+    // п33.5 (Т.347; рішення власника): «Вибух через N» над зоною висадки — поверх юнітів
+    if (blast !== undefined) drawBlastLabel(ctx, st.evacZone ?? [], BCELL, blast, pathLabelScale(px));
     ctx.restore(); // П6.13: кінець зсуву тряски — кадр повертається у межі buffer'а
 
     // стан кнопок керування
@@ -1182,6 +1193,15 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // «Гейзер» у когось із загону; підпис, іконка, ціна й причина — за зброєю вибраного (як «Роль»)
     const hb = document.getElementById('btn-heavy') as HTMLButtonElement | null;
     const tb = document.getElementById('btn-tactics') as HTMLButtonElement | null;
+    // п33.5 (Т.347; рішення власника): плитка «Заряд» — лише в «Диверсії»; причина — з plantBlock ядра. Видимість —
+    // до підрахунку плиток (щаблі tb-many / tb-14 / tb-15 нижче)
+    const pb = document.getElementById('btn-plant') as HTMLButtonElement | null;
+    if (pb !== null) {
+      pb.hidden = st.sabotage === undefined;
+      const pWhy = sel === undefined ? null : plantBlock(st, sel);
+      pb.disabled = busy || sel === undefined || pWhy !== null;
+      tileReason(pb, pWhy === 'cell' || pWhy === 'none' ? 'не на заряді' : pWhy === 'ap' ? 'мало AP' : null);
+    }
     if (hb !== null && tb !== null) {
       hb.hidden = !st.units.some(
         (u) => u.side === 'player' && u.alive && (u.weapon.launcher !== undefined || u.weapon.jet !== undefined) // аудит PR #619: живі
@@ -1213,6 +1233,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         const tiles = toolbar.querySelectorAll(':scope > button:not([hidden])').length;
         toolbar.classList.toggle('tb-many', tiles >= 13);
         toolbar.classList.toggle('tb-14', tiles >= 14);
+        toolbar.classList.toggle('tb-15', tiles >= 15); // п33.5: з плиткою «Заряд» «Диверсії»
       }
       const card = document.getElementById('btactics');
       if (card !== null) {

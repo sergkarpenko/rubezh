@@ -467,6 +467,10 @@ describe('п27.8: вкладка «Сюжет»', () => {
     expect(t).toContain('кожен ' + VOICE_EVERY + '-й хід ворогів −' + VOICE_DAMAGE + ' HP кожному, кого Аватар бачить');
     expect(t).toContain('третій рядок рахунку і кінець кампанії; поразка — +' + THREAT_HEART_LOST + ' загрози і повтор через добу');
     expect(pane('help-foes')).toContain('Аватар Голосу — у фіналі третьої мети: HP ' + a.hp + ', броня ' + a.armor);
+    // п33.5 (Т.347; рішення власника «Як радиш, схвалюю»): рядок «Диверсії» — числа з ядра
+    expect(pane('help-foes')).toContain(
+      'Диверсія — із загрози 20: три заряди в кутах, кожен коштує 2 AP на його клітинці. Після третього лишається 5 ходів до вибуху, і хто поза зоною висадки, гине. Перемога — евакуюватись після третього заряду.'
+    );
     // README будується не з констант — його літерали третьої мети
     expect([BEYOND_SIZE, ...SORTIE_ENEMIES, SORTIE_TURN_LIMIT, THREAT_PER_EXTRA_TURN, FINALE_ESCORT]).toEqual([20, 5, 6, 7, 12, 1, 5]);
     expect([a.hp, a.armor, VOICE_EVERY, VOICE_DAMAGE, THREAT_HEART_LOST, THREAT_BATTLE_LOST]).toEqual([60, 2, 3, 2, 20, 10]);

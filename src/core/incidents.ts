@@ -25,10 +25,9 @@ export const INCIDENT_TYPES: readonly IncidentType[] = ['порятунок', '�
 export const NEST_THREAT = 17;
 export const NEST_GAP_DAYS = 3;
 export const SABOTAGE_THREAT = 20;
-// п33.4: «Диверсія» в кампанії ще вимкнена — плитку «Закласти заряд», заряди й лічильник на полі додає п33.5 (вигляд і
-// тексти) і вмикає цей прапорець; main одразу йде на Pages, тож без них інцидент не з'являється. Ядро, бот і розіграш
-// з прапорцем перевіряють тести.
-export const SABOTAGE_IN_PLAY = false;
+// п33.4: прапорець «Диверсії» в кампанії (main одразу йде на Pages — без вигляду інцидент був вимкнений);
+// п33.5 (Т.347): плитка «Заряд», заряди й «Вибух через N» на полі є — увімкнено.
+export const SABOTAGE_IN_PLAY = true;
 const BASE_TYPES = 4; // «Порятунок», «Якір», «Оборона», «Ескорт» — завжди
 
 export const INCIDENT_CHANCE = 0.5; // імовірність появи на межі доби (кандидат)

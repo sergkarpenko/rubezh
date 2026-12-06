@@ -120,6 +120,7 @@ import {
   CIVILIAN_HP,
   DARK_VISION,
   DEFENSE_TURNS,
+  SABOTAGE_FUSE,
   DEFENSE_WAVE,
   DEFENSE_WAVES_AFTER,
   EXTRA_ENEMY_FROM,
@@ -137,8 +138,8 @@ import { AI_WAIT_LIMIT, RETREAT_HP } from '../core/ai';
 import { ALLY_PACT_THREAT, DEAL_DAYS, PATRON_DAY, STORY_MONEY, STORY_THREAT, STORY_THREATS, STORY_TRUST } from '../core/story';
 import { SEAL_RETRY_MINUTES, SEAL_RETURN_TRUST } from '../core/second-goal';
 import { HEART_ENEMIES, HEART_ESCORT, NODE_HP } from '../core/assault';
-import { CAST_RANGE, MEND_AMOUNT, WARD_AMOUNT } from '../core/combat';
-import { NEST_GAP_DAYS, NEST_THREAT } from '../core/incidents';
+import { CAST_RANGE, MEND_AMOUNT, PLANT_AP_COST, WARD_AMOUNT } from '../core/combat';
+import { NEST_GAP_DAYS, NEST_THREAT, SABOTAGE_THREAT } from '../core/incidents';
 import { DOCTRINE_NAMES, DOCTRINE_TIER1, DOCTRINE_TIER2, PATRON_LOSS_LABEL, STORY_SPEAKERS } from './story-texts';
 import { DOCTRINE_IDS, DOCTRINE_WINS } from '../core/doctrine';
 import { el } from './dom';
@@ -931,6 +932,14 @@ function foesHtml(): string {
     ', не частіше раз на ' +
     NEST_GAP_DAYS +
     ' доби: матка в лігві. Убито матку — перемога, хоч би охорона лишилась.</li>' +
+    // п33.5 (Т.347; рішення власника «Як радиш, схвалюю»): «Диверсія»
+    '<li><b>Диверсія</b> — із загрози ' +
+    SABOTAGE_THREAT +
+    ': три заряди в кутах, кожен коштує ' +
+    PLANT_AP_COST +
+    ' AP на його клітинці. Після третього лишається ' +
+    SABOTAGE_FUSE +
+    ' ходів до вибуху, і хто поза зоною висадки, гине. Перемога — евакуюватись після третього заряду.</li>' +
     '</ul></div>' +
     '<div><h3>Боси</h3><ul>' +
     '<li><b>Друга стадія</b>: на половині HP бос лютішає, лікування її не знімає.</li>' +

@@ -22,6 +22,9 @@ import {
   endTurn,
   evacuate,
   fieldAid,
+  plantBlock,
+  plantCharge,
+  PLANT_AP_COST,
   hasLineOfSight,
   hasTerrainLine,
   moveUnit,
@@ -116,6 +119,7 @@ export interface InputUI {
   useJammerSelected(): void; // п29.10: «Глушник» вибраного (кнопка картки, клавіша J)
   useRole(): void; // п16.4 (ADR-0147): дія ролі вибраного (плитка «Роль», клавіша R)
   evacuateSelected(): void; // Т.71 (ADR-0075): евакуація вибраного (клавіша V)
+  plantSelected(): void; // п33.5 (Т.347): «Заряд» вибраного в «Диверсії» (плитка «Заряд», клавіша C)
   disarm(): void; // Т.46: старт авто-бою знімає зведений постріл і витратник
   endPlayerTurn(): void;
   onKeyDown(ev: KeyboardEvent): void;
@@ -938,6 +942,44 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     deps.renderAll();
   }
 
+  // п33.5 (Т.347; рішення власника): «Заряд» — боєць на клітинці незакладеного заряду «Диверсії», PLANT_AP_COST.
+  // Рядок у #binfo — той самий, що в журналі (рядки charge_planted), без значка.
+  function plantSelected(): void {
+    if (!battle.playerTurnActive() || !ui.mission) return;
+    if (deps.autoBusy()) return; // П13.3: триває авто-бій — керування заблоковано
+    if (battle.animating()) return;
+    closeMenu();
+    const st = ui.mission.state;
+    const sel = battle.selectedUnit();
+    if (!sel) {
+      battle.binfo('Спершу клікніть свого оперативника.');
+      return;
+    }
+    const why = plantBlock(st, sel);
+    if (why !== null) {
+      battle.binfo(
+        why === 'cell'
+          ? 'Заряд закладають лише на клітинці заряду — помаранчевому кільцю.'
+          : why === 'ap'
+            ? 'Не вистачає AP: заряд коштує ' + PLANT_AP_COST + ', є ' + sel.ap + '.'
+            : 'Зарядів у цьому бою немає.'
+      );
+      return;
+    }
+    disarm();
+    const prevLen = st.log.length;
+    plantCharge(st, sel.id);
+    battle.enqueueAnims(prevLen);
+    const left = st.sabotage?.planted.filter((p) => !p).length ?? 0;
+    battle.binfo(
+      left > 0
+        ? sel.name + ' закладає заряд — лишилось ' + left
+        : sel.name + ' закладає останній заряд — вибух через ' + (st.sabotage?.fuse ?? 0) + ' ходів, усі до зони висадки!'
+    );
+    battle.checkOutcome();
+    deps.renderAll();
+  }
+
   function armOverwatch(): void {
     if (!battle.playerTurnActive() || !ui.mission) return;
     if (deps.autoBusy()) return; // П13.3: триває авто-бій — керування заблоковано
@@ -1311,7 +1353,10 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       if (!ev.repeat && !ev.ctrlKey && !ev.altKey && !ev.metaKey) useStimSelected();
     } else if (ev.code === 'KeyV')
       evacuateSelected(); // Т.71 (ADR-0075)
-    else if (ev.code === 'KeyQ') {
+    else if (ev.code === 'KeyC') {
+      // п33.5 (Т.347): утримана C і Ctrl/Alt/Meta+C (копіювання) заряд не закладають (урок Т.117)
+      if (!ev.repeat && !ev.ctrlKey && !ev.altKey && !ev.metaKey) plantSelected();
+    } else if (ev.code === 'KeyQ') {
       // Т.130 (аудит PR #443): утримана Q і Ctrl/Alt/Meta+Q бійця не перемикають (урок Т.117)
       if (!ev.repeat && !ev.ctrlKey && !ev.altKey && !ev.metaKey) nextFighter();
     } else if (ev.code === 'KeyE') endPlayerTurn();
@@ -1335,6 +1380,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     useRole,
     useStimSelected,
     evacuateSelected,
+    plantSelected,
     disarm,
     endPlayerTurn,
     onKeyDown,
