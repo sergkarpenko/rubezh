@@ -562,7 +562,7 @@ function confirmLastEvac(name: string, yes: () => void): void {
     '<div class="dialog-actions"><button id="btn-evac-yes">Евакуювати</button><button id="btn-evac-no">Скасувати</button></div></div>';
   // п23.6 (ADR-0197, аудит PR #561): у місії інциденту — наслідок для інциденту, а не для зонда
   el('evac-confirm-text').textContent =
-    mission === null ? name : evacConfirmText(mission.state, mission.briefing.incident, name, mission.briefing.op);
+    mission === null ? name : evacConfirmText(mission.state, mission.briefing.incident, name, mission.briefing.op, party?.campaign);
   box.classList.remove('hidden');
   el('btn-evac-no').focus(); // Т.71 (аудит): фокус у вікні, а не на плитці під ним
   const close = (go: boolean): void => {

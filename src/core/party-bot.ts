@@ -423,6 +423,9 @@ export interface SimulatePartyOptions {
   second?: boolean;
   // п30.10 (ADR-0255): після перемоги над «Серцем» — третя мета (вилазки, фінал); лише разом із second.
   third?: boolean;
+  // п33.6 (ADR-0265 п. 8): партія, з якої почати замість createParty(seed, preset) — «Нова гра+» (createNewGamePlus)
+  // чи кампанія після входу в «Тримати місто» (enterHoldCity); симуляція її змінює. Сід інцидентів — seed.
+  start?: Party;
 }
 
 // Виявлені НЛО у повітрі, яких ще не переслідує жоден перехоплювач, — цілі запуску в порядку
@@ -1273,7 +1276,7 @@ export function partyBotFinaleStep(party: Party, policy: PartyBotPolicy): Campai
 export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_PRESET, opts: SimulatePartyOptions = {}): PartySimResult {
   const policy = opts.policy ?? DEFAULT_PARTY_POLICY;
   const maxDays = opts.maxDays ?? PARTY_HORIZON_DAYS;
-  const party = createParty(seed, preset);
+  const party = opts.start ?? createParty(seed, preset);
   const incSeed = opts.incidents === true ? seed : undefined; // п23.4: поява інцидентів — з опцією
   const res: PartySimResult = {
     seed,

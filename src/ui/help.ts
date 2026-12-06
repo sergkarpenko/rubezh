@@ -74,7 +74,15 @@ import {
   ALLY_SALARY_PCT,
   ALLY_THREAT_PER_DAY,
   ALLY_TROPHY_MULT,
+  HOLD_DAYS_PER_ENEMY,
+  HOLD_ENEMIES_MAX,
+  HOLD_ENEMY_STEP,
+  NG_PLUS_ENEMIES,
+  NG_PLUS_ENEMIES_FROM,
+  NG_PLUS_MAX,
+  NG_PLUS_THREAT_PCT,
 } from '../core/campaign';
+import { NG_PLUS_VETERANS } from '../core/new-game-plus';
 import {
   BASE_LAB_SLOTS,
   BASE_SQUAD_SIZE,
@@ -330,7 +338,7 @@ function battleHtml(): string {
     '<li><b>Мишею</b>: клік по бійцю чи його картці в смузі загону — вибір (Q — наступний); клік по клітинці — шлях і ціна в AP, повторний — хід; клік по демону — меню пострілів; «Авто» — авто-бій (з «Позицією» — у дозорі), «Стоп» — вручну; колесо чи щипок трекпада — масштаб до ×' +
     String(ZOOM_MAX).replace('.', ',') +
     '.</li>' +
-    '<li><b>Клавіші</b>: <b>1</b> швидкий · <b>2</b> прицільний · <b>3</b> черга · <b>O</b> дозор · <b>M</b> гель · <b>G</b> граната · <b>S</b> стимулятор · <b>H</b> снаряд / струмінь · <b>D</b> шашка · <b>J</b> глушник · <b>R</b> дія ролі · <b>P</b> «Позиція» · <b>V</b> евакуація · <b>E</b> кінець ходу · <b>Esc</b> скасувати.</li>' +
+    '<li><b>Клавіші</b>: <b>1</b> швидкий · <b>2</b> прицільний · <b>3</b> черга · <b>O</b> дозор · <b>M</b> гель · <b>G</b> граната · <b>S</b> стимулятор · <b>H</b> снаряд / струмінь · <b>D</b> шашка · <b>J</b> глушник · <b>R</b> дія ролі · <b>P</b> «Позиція» · <b>V</b> евакуація · <b>C</b> заряд · <b>E</b> кінець ходу · <b>Esc</b> скасувати.</li>' +
     // field-zoom.ts: подвійний тап у клітинку з прев’ю (зона ходу, ціль) — тап-тап дії, а не масштаб (аудит PR #570)
     '<li><b>Дотиком</b>: те саме тапом (тап — прев’ю, повторний тап — дія); розведіть два пальці або двічі тапніть поза зоною ходу — поле до ×' +
     String(ZOOM_MAX).replace('.', ',') +
@@ -876,7 +884,35 @@ function decisionsHtml(): string {
     patronLoss(-TRUST_INCIDENT_LOST) +
     ').</li>' +
     '</ul></div>' +
+    afterCampaignHtml() +
     '</div>'
+  );
+}
+
+// п33.6 (ADR-0265 п. 1–4, 7; Т.348): режими після третьої перемоги — блок вкладки «Рішення» (у «Сюжеті» не вміщався
+// гейтом висоти). «три» — словом (NG_PLUS_VETERANS); числа — з констант ядра.
+function afterCampaignHtml(): string {
+  return (
+    '<div><h3>Після кампанії</h3><ul>' +
+    '<li><b>«Нова гра+»</b> після третьої перемоги: нова партія з ' +
+    (NG_PLUS_VETERANS === 3 ? 'трьома' : String(NG_PLUS_VETERANS)) +
+    ' ветеранами й протоколами, щабель до НГ+' +
+    NG_PLUS_MAX +
+    ': загроза ×' +
+    String(NG_PLUS_THREAT_PCT / 100).replace('.', ',') +
+    ' на щабель, з НГ+' +
+    NG_PLUS_ENEMIES_FROM +
+    ' — ще +' +
+    NG_PLUS_ENEMIES +
+    ' ворог у бою' +
+    '. <b>«Тримати місто»</b>: кампанія триває, кожні ' +
+    HOLD_DAYS_PER_ENEMY +
+    ' діб +' +
+    HOLD_ENEMY_STEP +
+    ' ворог (до +' +
+    HOLD_ENEMIES_MAX +
+    '), рахунок — «Протримались N діб».</li>' +
+    '</ul></div>'
   );
 }
 

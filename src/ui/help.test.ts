@@ -23,7 +23,16 @@ import {
 import { CIVILIANS, DARK_VISION, REINFORCE_THREAT, REINFORCE_THREAT_2, RESCUE_NEED, makeSoldier } from '../core/mission';
 import { WEAPONS } from '../core/weapons';
 import { BASE_LAB_SLOTS, SCIENTIST_SALARY } from '../core/research';
-import { forgePrice } from '../core/campaign';
+import {
+  HOLD_DAYS_PER_ENEMY,
+  HOLD_ENEMIES_MAX,
+  HOLD_ENEMY_STEP,
+  NG_PLUS_ENEMIES,
+  NG_PLUS_ENEMIES_FROM,
+  NG_PLUS_MAX,
+  NG_PLUS_THREAT_PCT,
+  forgePrice,
+} from '../core/campaign';
 import { hirePrice } from '../core/economy';
 import { PATRON_LOSS_PCT, REGION_IDS, createRegions } from '../core/regions';
 import { INTERCEPTOR_COST, WORKSHOP_CATALOG } from '../core/workshop';
@@ -340,8 +349,8 @@ describe('п24.6: вкладка «Бій» і «Час і старт»', () => 
     );
     expect(t).toContain('без збільшення палець на полі гортає сторінку');
     expect(t).toContain(
-      'S стимулятор · H снаряд / струмінь · D шашка · J глушник · R дія ролі · P «Позиція» · V евакуація · E кінець ходу'
-    ); // п26.6: P (ADR-0215); п29.11: H, D, J (ADR-0245)
+      'S стимулятор · H снаряд / струмінь · D шашка · J глушник · R дія ролі · P «Позиція» · V евакуація · C заряд · E кінець ходу'
+    ); // п26.6: P (ADR-0215); п29.11: H, D, J (ADR-0245); п33.6: C (Т.348)
     expect(t).toContain('«Авто» — авто-бій (з «Позицією» — у дозорі)');
     expect(t).toContain('Загін вибув (живих бійців на полі немає і жодного бійця не евакуйовано) — поразка');
     expect(t).toContain('у «Порятунку» — евакуйовано половину цивільних');
@@ -610,5 +619,20 @@ describe('п29.10: «Спорядження» у вкладці «Вороги �
     expect(t).toContain('Броня — одна на бійця: легка +1 HP і +2 AP, важка −1 від влучання і −2 AP.');
     expect(t).toContain('шашка казана (D) — хмара хрестом на 3 ходи');
     expect(t).toContain('глушник «Кузні» (J) — голем і трутні в радіусі 3');
+  });
+});
+
+// п33.6 (ADR-0265 п. 1–4, 7; Т.348; рішення власника): блок «Після кампанії» у вкладці «Рішення» — числа з констант ядра
+describe('п33.6: «Після кампанії» у вкладці «Рішення»', () => {
+  it('«Нова гра+» і «Тримати місто» дослівно, числа — з констант', () => {
+    freshHelp();
+    const t = $('help-decisions').textContent ?? '';
+    expect([NG_PLUS_MAX, NG_PLUS_THREAT_PCT, NG_PLUS_ENEMIES_FROM, NG_PLUS_ENEMIES]).toEqual([3, 110, 2, 1]);
+    expect([HOLD_DAYS_PER_ENEMY, HOLD_ENEMY_STEP, HOLD_ENEMIES_MAX]).toEqual([5, 1, 5]);
+    expect(t).toContain('Після кампанії');
+    expect(t).toContain(
+      '«Нова гра+» після третьої перемоги: нова партія з трьома ветеранами й протоколами, щабель до НГ+3: загроза ×1,1 на щабель, з НГ+2 — ще +1 ворог у бою. ' +
+        '«Тримати місто»: кампанія триває, кожні 5 діб +1 ворог (до +5), рахунок — «Протримались N діб».'
+    );
   });
 });

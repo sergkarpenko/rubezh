@@ -226,23 +226,26 @@ describe('п33.2: нова партія НГ+ (ADR-0265 п. 2–3)', () => {
   });
 });
 
-describe('п33.2: загроза на щаблі ×1,25ⁿ (ADR-0265 п. 3)', () => {
+describe('п33.2: загроза на щаблі ×1,1ⁿ (ADR-0265 п. 3; числа — п33.6)', () => {
   it('щабель 0 — приріст як є, частки не з’являється', () => {
     const c: Pick<CampaignState, 'ngPlus' | 'threatCarry'> = {};
     expect([2, 6, -1, 0, 10].map((d) => ngThreatDelta(c, d))).toEqual([2, 6, -1, 0, 10]);
     expect(c.threatCarry).toBeUndefined();
   });
 
-  it('щабель 1: +2 за добу — 2, 3, 2, 3 (рівно ×1,25 за 4 доби); від’ємне — як є', () => {
+  it('щабель 1: +2 за добу — 2, 2, 2, 2, 3 (рівно ×1,1 за 5 діб); від’ємне — як є', () => {
+    expect(NG_PLUS_THREAT_PCT).toBe(110);
     const c: Pick<CampaignState, 'ngPlus' | 'threatCarry'> = { ngPlus: 1 };
-    expect([2, 2, 2, 2].map((d) => ngThreatDelta(c, d))).toEqual([2, 3, 2, 3]);
+    expect([2, 2, 2, 2, 2].map((d) => ngThreatDelta(c, d))).toEqual([2, 2, 2, 2, 3]);
     expect(c.threatCarry).toBeUndefined();
     expect(ngThreatDelta(c, -1)).toBe(-1);
-    expect(ngThreatDelta(c, 10)).toBe(12);
+    expect(ngThreatDelta(c, 10)).toBe(11);
+    expect(c.threatCarry).toBeUndefined();
+    expect(ngThreatDelta(c, 5)).toBe(5);
     expect(c.threatCarry).toBe(50);
   });
 
-  it('щабель n: сума приростів — sum × 1,25ⁿ з точністю до частки', () => {
+  it('щабель n: сума приростів — sum × 1,1ⁿ з точністю до частки', () => {
     for (let n = 1; n <= NG_PLUS_MAX; n++) {
       const c: Pick<CampaignState, 'ngPlus' | 'threatCarry'> = { ngPlus: n };
       let sum = 0;
@@ -252,21 +255,21 @@ describe('п33.2: загроза на щаблі ×1,25ⁿ (ADR-0265 п. 3)', ()
     }
   });
 
-  it('campaignTick: НГ+1 — 4 доби дають 10 загрози замість 8; сейв зберігає частку', () => {
+  it('campaignTick: НГ+1 — 6 діб по +2 дають 13 загрози замість 12; сейв зберігає частку', () => {
     const p = createParty(42);
     p.campaign.ngPlus = 1;
     const ref = createParty(42);
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 6; i++) {
       p.geo.log.push({ type: 'day', day: i + 2, minute: (i + 1) * 1440 } as never);
       ref.geo.log.push({ type: 'day', day: i + 2, minute: (i + 1) * 1440 } as never);
     }
     tick(p);
     tick(ref);
-    expect(ref.campaign.threat).toBe(6);
-    expect(p.campaign.threat).toBe(7); // 2 + 3 + 2, частка 0,5
-    expect(p.campaign.threatCarry).toBe(50);
+    expect(ref.campaign.threat).toBe(12);
+    expect(p.campaign.threat).toBe(13); // 2 + 2 + 2 + 2 + 3 + 2, частка 0,2
+    expect(p.campaign.threatCarry).toBe(20);
     const s = serializeParty(p, 'T');
-    expect(deserializeParty(s).campaign.threatCarry).toBe(50);
+    expect(deserializeParty(s).campaign.threatCarry).toBe(20);
     expect(serializeParty(deserializeParty(s), 'T')).toBe(s);
   });
 
@@ -286,9 +289,9 @@ describe('п33.2: загроза на щаблі ×1,25ⁿ (ADR-0265 п. 3)', ()
   });
 });
 
-describe('п33.2: +1 ворог на щабель у кожному бою (ADR-0265 п. 3)', () => {
-  it('ngEnemies — щабель × 1', () => {
-    expect([undefined, 1, 2, 3].map((t) => ngEnemies({ ngPlus: t }))).toEqual([0, 1, 2, 3]);
+describe('п33.2: +1 ворог на щабель у кожному бою (ADR-0265 п. 3; п33.6 — з НГ+2)', () => {
+  it('ngEnemies — НГ+1 без ворога, далі +1 на щабель', () => {
+    expect([undefined, 1, 2, 3].map((t) => ngEnemies({ ngPlus: t }))).toEqual([0, 0, 1, 2]);
   });
 
   it('місія зонда, печать, інциденти: склад + щабель; щабель 0 — байт-у-байт; на НГ+3 з п’ятьма бійцями — усі на окремих прохідних клітинках', () => {
@@ -327,39 +330,39 @@ describe('п33.2: +1 ворог на щабель у кожному бою (ADR-
     }
   });
 
-  it('штурм, Брама, «Серце», вилазки й фінал: склад + щабель з кампанії; НГ+3 з п’ятьма бійцями — без збою', () => {
+  it('штурм, Брама, «Серце», вилазки й фінал: склад + щабель з кампанії; НГ+3 (+2 ворогів, п33.6) з п’ятьма бійцями — без збою', () => {
     const a = createParty(42);
     a.campaign.ngPlus = 3;
     a.campaign.threat = 60;
     a.campaign.threatCursor = a.geo.log.length;
     tick(a);
     const am = createAssault(a, { squad: squad(5) });
-    expect(slots(am)).toBe(ASSAULT_ENEMIES + 1 + 3);
+    expect(slots(am)).toBe(ASSAULT_ENEMIES + 1 + 2);
     expectDistinctPassable(am);
 
     const g = createParty(42);
     g.campaign.ngPlus = 3;
     g.research.completed.push('gate-key');
     const gm = createGateMission(g, { squad: squad(5) });
-    expect(slots(gm)).toBe(GATE_ENEMIES + 1 + 3);
+    expect(slots(gm)).toBe(GATE_ENEMIES + 1 + 2);
     expectDistinctPassable(gm);
 
     const h = sortiesWon(3);
     const hm = createHeartMission(h, { squad: squad(5) });
-    expect(slots(hm)).toBe(heartEscort(h.campaign.preset) + 1 + 3);
+    expect(slots(hm)).toBe(heartEscort(h.campaign.preset) + 1 + 2);
     expectDistinctPassable(hm);
 
     heartWin(h);
     enterThirdGoal(h);
     for (let i = 0; i < SORTIES; i++) {
       const sm = createSortieMission(h, { squad: squad(5) });
-      expect(slots(sm)).toBe(SORTIE_ENEMIES[i] + 1 + 3);
+      expect(slots(sm)).toBe(SORTIE_ENEMIES[i] + 1 + 2);
       expectDistinctPassable(sm);
       completeSortie(h, 'перемога', 5);
     }
     h.geo.minute = 9000;
     const fm = createFinaleMission(h, { squad: squad(5) });
-    expect(slots(fm)).toBe(FINALE_ESCORT + 1 + 3);
+    expect(slots(fm)).toBe(FINALE_ESCORT + 1 + 2);
     expectDistinctPassable(fm);
   });
 });
