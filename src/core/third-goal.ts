@@ -21,6 +21,9 @@ import type { Party } from './save';
 export const SORTIES = 3;
 export const SORTIE_ENEMIES: readonly number[] = [5, 6, 7]; // ворогів k-ї вилазки (+ надбавка за п'ятого бійця)
 export const SORTIE_TURN_LIMIT = 12;
+// п32.2 (ADR-0263, рішення власника, правило 1 «Б»): ходів понад ліміт рахується не більше SORTIE_OVER_CAP за бій —
+// загроза за затягнуту вилазку (і програний фінал) не більша за +10; події старих сейвів зберігають записаний over
+export const SORTIE_OVER_CAP = 10;
 export const SORTIE_RETRY_MINUTES = SEAL_RETRY_MINUTES; // повтор програної вилазки через добу
 // п30.8: супровідників Аватара (+ надбавка за п'ятого бійця); п30.10 (ADR-0255; рішення власника «Супровід 5»): 7 → 5
 export const FINALE_ESCORT = 5;
@@ -59,9 +62,9 @@ export function sortieOpen(party: Pick<Party, 'campaign' | 'geo'>): boolean {
   return party.geo.minute >= (t.sortieReadyAt ?? 0);
 }
 
-/** Ходів понад ліміт вилазки (turns — номер ходу загону в мить кінця бою, GameState.turn). */
+/** Ходів понад ліміт вилазки (turns — номер ходу загону в мить кінця бою, sortieTurns), не більше SORTIE_OVER_CAP. */
 export function sortieOver(turns: number): number {
-  return Math.max(0, turns - SORTIE_TURN_LIMIT);
+  return Math.min(SORTIE_OVER_CAP, Math.max(0, turns - SORTIE_TURN_LIMIT));
 }
 
 /** п30.8: фінал «джерело Голосу» доступний — усі вилазки виграно, третьої перемоги ще немає, минула пауза після поразки. */
@@ -72,7 +75,7 @@ export function finaleOpen(party: Pick<Party, 'campaign' | 'geo'>): boolean {
   return party.geo.minute >= (t.finaleReadyAt ?? 0);
 }
 
-/** Номер ходу загону, на якому скінчився бій. Аудит PR #628: хід ворогів завершується endTurn і тоді, коли загін уже
+/** Номер ходу загону, на якому скінчився бій (і «Ходів» картки результату — п32.2, ADR-0263, правило 3). Аудит PR #628: хід ворогів завершується endTurn і тоді, коли загін уже
  *  загинув (чи останнього ворога вбив дозор), — GameState.turn уже наступний; ознака — остання подія 'turn' журналу бою
  *  (початок ходу загону) без дій після неї ('jammed' — частина того самого початку ходу). */
 export function sortieTurns(state: Pick<GameState, 'turn' | 'log'>): number {

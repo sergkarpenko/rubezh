@@ -13,6 +13,7 @@ import {
   copyThird,
   enterThirdGoal,
   sortieOpen,
+  SORTIE_OVER_CAP,
   sortieOver,
   sortieTurns,
   sortiesDone,
@@ -115,6 +116,19 @@ describe('п30.7: вилазки «по той бік» (EARS 8)', () => {
     tick(p);
     expect(p.campaign.threat).toBe(t + 3 * THREAT_PER_EXTRA_TURN);
     expect(sortieOver(SORTIE_TURN_LIMIT)).toBe(0);
+  });
+
+  it('п32.2 (ADR-0263, правило 1): ходів понад ліміт — не більше SORTIE_OVER_CAP, загроза за вилазку ≤ +10', () => {
+    expect(SORTIE_OVER_CAP).toBe(10);
+    expect(sortieOver(SORTIE_TURN_LIMIT + SORTIE_OVER_CAP)).toBe(SORTIE_OVER_CAP);
+    expect(sortieOver(SORTIE_TURN_LIMIT + 108)).toBe(SORTIE_OVER_CAP); // тупик бота до межі 240 півходів
+    const p = heartWon();
+    enterThirdGoal(p);
+    const t = p.campaign.threat;
+    completeSortie(p, 'перемога', SORTIE_TURN_LIMIT + 50);
+    expect(p.geo.log.at(-1)).toMatchObject({ type: 'sortie_won', n: 1, over: SORTIE_OVER_CAP });
+    tick(p);
+    expect(p.campaign.threat).toBe(t + SORTIE_OVER_CAP * THREAT_PER_EXTRA_TURN);
   });
 
   it('поразка — sortie_lost (+10 і хвіст ходів), повтор через добу; потім та сама вилазка', () => {

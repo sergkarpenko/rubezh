@@ -6,7 +6,7 @@
 import { SORTIE_TURN_LIMIT, enterThirdGoal } from '../core/third-goal';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { advanceTime, missionTargets } from '../core/geo';
-import { createGame, makeUnit, moveUnit, type GameState, type Unit } from '../core/combat';
+import { createGame, endTurn, makeUnit, moveUnit, type GameState, type Unit } from '../core/combat';
 import { enemyKind, enemyMix, kindsForThreat, makeEnemy } from '../core/enemies';
 import { missionSeed } from '../core/mission';
 import { createParty, type Party } from '../core/save';
@@ -488,6 +488,20 @@ describe('battle: флоу місії (запуск/закриття/завер�
     const b = run('Іван', 'Олена', 1);
     expect(b).toContain('✝ Втрата: рекрут «Крук» — 1 місія, 0 вбивств');
     expect(b).toContain('✚ Олена поранена — лікарня: 2 тіки');
+  });
+
+  it('п32.2 (ADR-0263, правило 3): бій скінчився на ході ворогів — «Ходів» показує хід кінця бою, а не наступний', () => {
+    const f = makeFixture();
+    f.battle.launch(firstTarget(f));
+    const st = f.ui.mission!.state;
+    const turn = st.turn;
+    st.activeSide = 'player';
+    endTurn(st); // хід ворогів
+    for (const u of st.units) if (u.side === 'player') u.alive = false;
+    endTurn(st); // хід ворогів завершено, хоч загону вже немає — GameState.turn уже наступний
+    expect(st.turn).toBe(turn + 1);
+    f.battle.finish('поразка');
+    expect(document.querySelector('#bresult .rcard')!.textContent).toContain('Ходів' + turn);
   });
 
   it('Т.33: картка результату — хід, демони, премія, поранені й загиблі поіменно', () => {

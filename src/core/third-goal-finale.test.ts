@@ -223,6 +223,22 @@ describe('п30.8: «Хвиля Голосу» (рішення власника �
     expect(s.log.filter((e) => e.type === 'voice_wave')).toHaveLength(2);
   });
 
+  it('п32.2 (ADR-0263, правило 2): заглушений Аватар пропускає хід і «Хвилю Голосу» в його кінці; далі — як було', () => {
+    const a = makeEnemy('avatar', AVATAR_ID, 0, at(10, 10));
+    const s1 = op('s1', at(10, 14), 40);
+    const s = voiceGame([s1, a]);
+    a.raged = true; // друга стадія — хвиля щоходу
+    a.jammed = true; // заглушений на свій наступний хід
+    endTurn(s); // початок ходу ворогів: AP 0, подія jammed
+    expect(a.ap).toBe(0);
+    endTurn(s); // кінець ходу ворогів — хвилі немає
+    expect(s.log.some((e) => e.type === 'voice_wave')).toBe(false);
+    expect(s.voice?.turns).toBe(1);
+    expect(s.voice?.jammed).toBeUndefined();
+    round(s); // наступний хід ворогів — хвиля, як і раніше
+    expect(s.log.filter((e) => e.type === 'voice_wave')).toHaveLength(1);
+  });
+
   it('промінь Аватара б’є і бійця на лінії за ціллю', () => {
     const a = makeEnemy('avatar', AVATAR_ID, 0, at(10, 10));
     const front = op('s1', at(10, 12), 20);
