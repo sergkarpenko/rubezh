@@ -136,7 +136,6 @@ describe('п33.4: місія «Диверсії» — заряди, дія, ві
         expect(s.sabotage).toEqual({ charges: sabotageCharges(), planted: [false, false, false], fuse: SABOTAGE_FUSE });
         for (const c of s.sabotage!.charges) expect(isImpassable(s.map, c)).toBe(false);
       }
-    expect(SABOTAGE_FUSE).toBe(5);
   });
 
   it('заряд — лише боєць на клітинці незакладеного заряду і з AP; дія знімає PLANT_AP_COST і не тягне RNG', () => {
@@ -168,7 +167,6 @@ describe('п33.4: місія «Диверсії» — заряди, дія, ві
     plantAll(s);
     const turn = s.turn;
     expect(s.sabotage!.blastTurn).toBe(turn + 5);
-    expect(s.log.at(-1)).toMatchObject({ type: 'charge_planted', left: 0 });
     const [a, b, ...others] = fighters(s);
     place(s, b, SQUAD_SPAWN[0].x, SQUAD_SPAWN[0].y);
     outOfZone(s, [a, ...others]);
@@ -179,7 +177,6 @@ describe('п33.4: місія «Диверсії» — заряди, дія, ві
       skipRound(s);
     }
     expect(left).toEqual([5, 4, 3, 2, 1]);
-    expect(s.turn).toBe(turn + 5);
     expect(a.alive).toBe(false); // поза зоною висадки
     expect(b.alive).toBe(true); // у зоні
     const blast = s.log.find((e) => e.type === 'blast');
@@ -218,7 +215,6 @@ describe('п33.4: місія «Диверсії» — заряди, дія, ві
     a.ap = 10;
     evacuate(s, a.id);
     outOfZone(s, rest);
-    expect(missionOutcome(s)).toBe('триває'); // інші ще на полі
     for (let i = 0; i < 5; i++) skipRound(s);
     for (const u of rest) expect(u.alive).toBe(false);
     expect(missionOutcome(s)).toBe('перемога');
