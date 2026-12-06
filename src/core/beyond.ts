@@ -21,12 +21,14 @@ import {
   reachable,
   squadZone,
   textSeed,
+  withOverflow,
   type Mission,
 } from './mission';
 import { zoneCells } from './district-map';
 import { AVATAR_ID, ENEMY_ORDER, VOICE_DAMAGE, VOICE_EVERY, makeEnemies, makeEnemy } from './enemies';
 import { applyBroods } from './broods';
 import { gateMix, type CampaignBattleOptions } from './assault';
+import { ngEnemies } from './campaign';
 import { FINALE_ESCORT, SORTIE_ENEMIES, finaleOpen, sortieOpen } from './third-goal';
 import type { Party } from './save';
 
@@ -118,10 +120,17 @@ export function createSortieMission(party: Party, opts: CampaignBattleOptions): 
   const seed = textSeed('вилазка:' + n + ':' + party.geo.minute);
   const map = beyondMap(seed);
   placeSquad(opts.squad);
-  const count = SORTIE_ENEMIES[n - 1] + extraEnemies(opts.squad.length);
+  const count = SORTIE_ENEMIES[n - 1] + extraEnemies(opts.squad.length) + ngEnemies(party.campaign);
   const aliens = makeEnemies(
     gateMix(ENEMY_ORDER, seed, count),
-    BEYOND_SPAWN,
+    withOverflow(
+      map,
+      BEYOND_SPAWN,
+      count,
+      BEYOND_SPAWN[0],
+      opts.squad[0].pos,
+      opts.squad.map((u) => u.pos)
+    ), // п33.2
     seed,
     map,
     opts.squad.map((u) => u.pos)
@@ -147,11 +156,12 @@ export function createFinaleMission(party: Party, opts: CampaignBattleOptions): 
   const seed = textSeed('джерело:' + party.geo.minute);
   const map = beyondMap(seed);
   placeSquad(opts.squad);
-  const count = FINALE_ESCORT + extraEnemies(opts.squad.length);
+  const count = FINALE_ESCORT + extraEnemies(opts.squad.length) + ngEnemies(party.campaign);
   const bossCell = BEYOND_SPAWN[0];
   const aliens = makeEnemies(
     gateMix(ENEMY_ORDER, seed, count),
-    BEYOND_SPAWN.slice(1), // FINALE_ESCORT (+1 за п'ятого) — на клітинках зони, крім центру (до восьми)
+    // FINALE_ESCORT (+1 за п'ятого) — на клітинках зони, крім центру (до восьми); п33.2: понад вісім — кільця
+    withOverflow(map, BEYOND_SPAWN.slice(1), count, bossCell, opts.squad[0].pos, [...opts.squad.map((u) => u.pos), bossCell]),
     seed,
     map,
     [...opts.squad.map((u) => u.pos), bossCell] // центр зони — Аватарові (і трутні його не беруть)

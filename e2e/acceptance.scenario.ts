@@ -1799,7 +1799,7 @@ test('Т.61: екран перемоги і рядок-пояснення ста
     await page.locator('#btn-load-1').click();
     await expect(page.locator('#campaign-victory')).toBeVisible();
     const ids = ['btn-continue', 'btn-play-again', 'btn-victory-exit'];
-    await expect(page.locator('#campaign-victory button')).toHaveText(['Грати далі', 'Грати знов', 'На стартовий екран']);
+    await expect(page.locator('#campaign-victory button:visible')).toHaveText(['Грати далі', 'Грати знов', 'На стартовий екран']); // п33.2: «Нова гра+» — лише після третьої перемоги
     for (const size of T61_VIEWPORTS) {
       await page.setViewportSize(size);
       const label = size.width + ' × ' + size.height;

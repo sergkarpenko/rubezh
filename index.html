@@ -4562,6 +4562,8 @@
         <!-- п18.5 (ADR-0157): чип загрози замість «кампанія: …»; вміст — src/ui/panels.ts renderCampaign -->
         <span class="chip" id="threat" title="Загроза Розриву">Загроза <b id="threat-num">0</b></span>
         <span class="chip" id="campaign-progress" title="День кампанії">Д0</span>
+        <!-- п33.2 (ADR-0265 п. 7): щабель «Нової гри+» — лише в НГ+ (src/ui/panels.ts renderCampaign) -->
+        <span class="chip hidden" id="ng-plus" title="Нова гра+">НГ+1</span>
         <span class="chip">Баланс: <b id="money">—</b></span>
         <span class="chip">Боєготові: <b id="ready">—</b></span>
       </div>
@@ -4717,6 +4719,8 @@
       <div class="score-lines" id="campaign-score-lines"></div>
       <!-- п27.4 (ADR-0223): після «Серця Розриву» — рядок першої перемоги -->
       <p class="score-lines hidden" id="campaign-first-score"></p>
+      <!-- п33.2 (ADR-0265 п. 1): після третьої перемоги — «Нова гра+» (видно лише тоді; src/ui/campaign-panel.ts) -->
+      <button id="btn-ng-plus" class="btn-play-again hidden" disabled>Нова гра+</button>
       <button id="btn-continue" class="btn-play-again">Грати далі</button>
       <button id="btn-play-again" class="btn-play-again">Грати знов</button>
       <button id="btn-victory-exit" class="btn-play-again">На стартовий екран</button>

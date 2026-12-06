@@ -26,6 +26,12 @@ import htmlRaw from '../index.html?raw';
 import { HEAVY_ARMOR_AP_PENALTY, OPTICS_ACCURACY_BONUS } from './core/workshop';
 import { GRENADE_DAMAGE, HEAL_AMOUNT, HIT_CHANCE_CAP } from './core/combat';
 import { GUN_MODULE_DAMAGE } from './core/intercept';
+import { campaignTick } from './core/campaign';
+import { completeGate } from './core/assault';
+import { completeHeart, completeSeal, enterSecondGoal } from './core/second-goal';
+import { SORTIES, completeFinale, completeSortie, enterThirdGoal } from './core/third-goal';
+import { REGION_IDS } from './core/regions';
+import { createParty, serializeParty } from './core/save';
 import type { AnimEngine } from './core/render-core';
 
 // п26.4 (ADR-0216): флоу сторінки — на класичних кутах висадки (2, 2) → (17, 2) без засідки: тести перевіряють
@@ -3400,6 +3406,46 @@ describePage('Т.75: пастка фокусу у вікнах поверх гр
       expect($('campaign-victory').classList.contains('hidden')).toBe(true);
     } finally {
       localStorage.setItem('rubezh.save.1', good);
+    }
+  });
+
+  it('п33.2 (ADR-0265 п. 1–3): після третьої перемоги — «Нова гра+»: нова партія НГ+1 з ветеранами, чип «НГ+1» у шапці', () => {
+    startParty('27');
+    btn('btn-del-2').click();
+    btn('btn-del-3').click();
+    btn('btn-tick').click();
+    btn('btn-save-1').click();
+    const good = localStorage.getItem('rubezh.save.1') as string;
+    // третя перемога — через ядро (Брама, печаті, «Серце», вилазки, фінал)
+    const p = createParty(27);
+    p.research.completed.push('gate-key', 'medkit');
+    p.geo.minute = 600;
+    p.campaign.threat = 30;
+    completeGate(p, 'перемога');
+    enterSecondGoal(p);
+    for (const id of REGION_IDS) completeSeal(p, id, 'перемога');
+    campaignTick({ geo: p.geo, roster: p.roster, econ: p.econ }, p.campaign);
+    p.geo.minute = 6000;
+    completeHeart(p, 'перемога');
+    enterThirdGoal(p);
+    for (let i = 0; i < SORTIES; i++) completeSortie(p, 'перемога', 5);
+    p.geo.minute = 9000;
+    completeFinale(p, 'перемога', 5);
+    localStorage.setItem('rubezh.save.1', serializeParty(p, 'T'));
+    try {
+      btn('btn-load-1').click();
+      expect($('campaign-victory').classList.contains('hidden')).toBe(false);
+      expect(items('campaign-victory').map((b) => b.id)).toEqual(['btn-ng-plus', 'btn-continue', 'btn-play-again', 'btn-victory-exit']);
+      expect($('ng-plus').classList.contains('hidden')).toBe(true);
+      btn('btn-ng-plus').click();
+      expect($('campaign-victory').classList.contains('hidden')).toBe(true);
+      expect($('ng-plus').classList.contains('hidden')).toBe(false);
+      expect($('ng-plus').textContent).toBe('НГ+1');
+      expect($('campaign-progress').textContent).toBe('Д1');
+      expect($('journal').textContent).toContain('Нова гра+ (НГ+1, сід 28, складність «норма»): ветеранів 3, протоколів 1.');
+    } finally {
+      localStorage.setItem('rubezh.save.1', good);
+      startParty('27'); // далі — звичайна партія без щабля
     }
   });
 });

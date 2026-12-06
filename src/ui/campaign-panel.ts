@@ -3,6 +3,7 @@
 // добою і розкладом рахунку (рішення власника «А. Два вікна + зупинка»). Чисті функції тексту — для
 // юніт-тестів; render* лише пишуть DOM. Числа — з констант ядра (урок П9.1), ядро не змінюється (ADR-0002).
 
+import { canStartNewGamePlus } from '../core/new-game-plus';
 import { ASSAULT_THRESHOLDS, THREAT_MAX, THREAT_PER_EXTRA_TURN, campaignScore, type CampaignScore } from '../core/campaign';
 import { SCORE_PER_MISSION_WON, SCORE_PER_MONEY, SCORE_PER_PROBE_SHOT_DOWN, SCORE_PER_VETERAN_ALIVE } from '../core/campaign';
 import { gateKeyDone, gateOpen } from '../core/assault';
@@ -342,6 +343,10 @@ export function renderGoalPanel(party: Party): void {
 export function renderEndScreens(party: Party, victoryShown: boolean, defeatShown: boolean): void {
   el('campaign-victory').classList.toggle('hidden', !victoryShown);
   el('campaign-defeat').classList.toggle('hidden', !defeatShown);
+  // п33.2 (ADR-0265 п. 1): «Нова гра+» — лише після третьої перемоги; схована й вимкнена — поза колом Tab екрана
+  const ng = el<HTMLButtonElement>('btn-ng-plus');
+  ng.disabled = !canStartNewGamePlus(party.campaign);
+  ng.classList.toggle('hidden', ng.disabled);
   if (party.campaign.status === 'перемога') {
     // П8.3a: рахунок перемоги лишається і після «Грати далі» (екран схований)
     const s = victoryScore(party);

@@ -34,7 +34,7 @@ import { INCIDENT_WORD } from './incidents-panel';
 import { unitFigure } from '../core/render-core';
 import { squadSize } from '../core/research';
 import { awardTrophies } from '../core/research';
-import { THREAT_BATTLE_LOST, THREAT_HEART_LOST, THREAT_PER_EXTRA_TURN, trophyMult } from '../core/campaign';
+import { THREAT_BATTLE_LOST, THREAT_HEART_LOST, THREAT_PER_EXTRA_TURN, trophyMult, ngEnemies } from '../core/campaign';
 import {
   completeAssault,
   completeGate,
@@ -1300,7 +1300,13 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
 
   function launch(probeId: string): void {
     start(
-      (party, opts) => createMission(party.geo, probeId, { ...opts, threat: party.campaign.threat, preset: party.campaign.preset }), // п18.3: склад за загрозою; п26.6: фланг за пресетом
+      (party, opts) =>
+        createMission(party.geo, probeId, {
+          ...opts,
+          threat: party.campaign.threat,
+          preset: party.campaign.preset,
+          ngEnemies: ngEnemies(party.campaign),
+        }), // п18.3: склад за загрозою; п26.6: фланг за пресетом
       '▶ Місія: загін висаджено біля зонду Розриву ' + probeNo(probeId) // Т.218: «№N» (аудит PR #536)
     );
   }
@@ -1315,7 +1321,13 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   // п27.4 (ADR-0223): друга мета — печать району (бій «Якоря») і фінал «Серце Розриву»
   function launchSeal(region: RegionId): void {
     start(
-      (party, opts) => createSealMission(party.geo, region, { ...opts, threat: party.campaign.threat, preset: party.campaign.preset }),
+      (party, opts) =>
+        createSealMission(party.geo, region, {
+          ...opts,
+          threat: party.campaign.threat,
+          preset: party.campaign.preset,
+          ngEnemies: ngEnemies(party.campaign),
+        }),
       '▶ Печать: загін висаджено в районі «' + REGION_NAMES[region] + '»'
     );
   }
@@ -1363,6 +1375,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
           ...opts,
           threat: party.campaign.threat,
           preset: party.campaign.preset,
+          ngEnemies: ngEnemies(party.campaign), // п33.2: щабель НГ+
         });
         m.briefing.reward = reward;
         startIncident(party.campaign.incidents, party.geo.log, incidentId, party.geo.minute);
