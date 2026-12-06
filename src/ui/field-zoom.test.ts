@@ -16,6 +16,8 @@ import {
   revealCell,
   toggleZoom,
   zoomAt,
+  wheelRatio,
+  WHEEL_STEP,
   type FieldView,
 } from './field-zoom';
 
@@ -114,7 +116,10 @@ function touchEv(type: string, touches: [number, number][], changed: [number, nu
   return ev;
 }
 
-function setup(tapTap = false): {
+function setup(
+  tapTap = false,
+  active = true
+): {
   cv: HTMLCanvasElement;
   views: FieldView[];
   clock: { t: number };
@@ -128,7 +133,7 @@ function setup(tapTap = false): {
   const views: FieldView[] = [];
   const clock = { t: 0 };
   attachFieldZoom(cv, {
-    active: () => true,
+    active: () => active,
     view: () => cur,
     setView: (v) => {
       cur = v;
@@ -275,5 +280,95 @@ describe('п24.3: слухач жестів', () => {
       ])
     );
     expect(setView).not.toHaveBeenCalled();
+  });
+});
+
+// п32.3 (ADR-0263, правило 12): колесо миші й трекпад — та сама функція масштабу, що й щипок
+function wheelEv(deltaY: number, ctrlKey = false, x = 250, y = 260, deltaMode = 0): WheelEvent {
+  return new WheelEvent('wheel', { deltaY, deltaMode, ctrlKey, clientX: x, clientY: y, cancelable: true });
+}
+function gestureEv(type: string, scale: number, x = 250, y = 260): Event {
+  const ev = new Event(type, { cancelable: true });
+  Object.assign(ev, { scale, clientX: x, clientY: y });
+  return ev;
+}
+
+describe('п32.3: масштаб колесом і трекпадом', () => {
+  it('wheelRatio: від себе — більше, на себе — менше; рядки й сторінки — у px; нескінченність — ×1', () => {
+    expect(wheelRatio(-100, 0, false)).toBeCloseTo(Math.exp(100 * WHEEL_STEP));
+    expect(wheelRatio(100, 0, false)).toBeLessThan(1);
+    expect(wheelRatio(-3, 1, false)).toBeCloseTo(wheelRatio(-48, 0, false));
+    expect(wheelRatio(-1, 2, false)).toBeCloseTo(wheelRatio(-800, 0, false));
+    expect(wheelRatio(-10, 0, true)).toBeGreaterThan(wheelRatio(-10, 0, false)); // щипок трекпада — дрібні delta
+    expect(wheelRatio(Number.NaN, 0, false)).toBe(1);
+  });
+  it('колесо — те саме, що щипок навколо курсора; без збільшення прокрутка на себе гортає сторінку', () => {
+    const { cv, view } = setup();
+    const down = wheelEv(120);
+    cv.dispatchEvent(down);
+    expect(down.defaultPrevented).toBe(false); // ×1 і менше не буває: сторінка гортається
+    expect(view()).toEqual(FULL_VIEW);
+    const up = wheelEv(-300);
+    cv.dispatchEvent(up);
+    expect(up.defaultPrevented).toBe(true);
+    const b = { x: (250 - rect.left) * 2, y: (260 - rect.top) * 2 };
+    expect(view()).toEqual(pinchView(FULL_VIEW, b, b, wheelRatio(-300, 0, false), W, W));
+    // зі збільшенням колесо на себе зменшує й не гортає сторінку; до кінця — «усе поле»
+    const back = wheelEv(5000);
+    cv.dispatchEvent(back);
+    expect(back.defaultPrevented).toBe(true);
+    expect(view()).toEqual(FULL_VIEW);
+    // багато обертів від себе — не понад ZOOM_MAX
+    for (let i = 0; i < 20; i++) cv.dispatchEvent(wheelEv(-300));
+    expect(view().s).toBe(ZOOM_MAX);
+  });
+  it('щипок трекпада (wheel з ctrlKey) — масштаб, і браузер не масштабує сторінку навіть на ×1', () => {
+    const { cv, view } = setup();
+    const out = wheelEv(10, true);
+    cv.dispatchEvent(out);
+    expect(out.defaultPrevented).toBe(true);
+    expect(view()).toEqual(FULL_VIEW);
+    cv.dispatchEvent(wheelEv(-20, true));
+    expect(view().s).toBeCloseTo(Math.exp(0.2));
+  });
+  it('щипок трекпада в Safari (gesture*) — масштаб від початку жесту; ctrl-колесо під час жесту не множить удруге', () => {
+    const { cv, view } = setup();
+    const s0 = gestureEv('gesturestart', 1);
+    cv.dispatchEvent(s0);
+    expect(s0.defaultPrevented).toBe(true);
+    cv.dispatchEvent(gestureEv('gesturechange', 1.5));
+    cv.dispatchEvent(gestureEv('gesturechange', 2));
+    expect(view().s).toBeCloseTo(2);
+    const w = wheelEv(-50, true);
+    cv.dispatchEvent(w);
+    expect(w.defaultPrevented).toBe(true);
+    expect(view().s).toBeCloseTo(2);
+    cv.dispatchEvent(gestureEv('gestureend', 2));
+    cv.dispatchEvent(gestureEv('gesturechange', 1)); // після кінця жесту — без змін
+    expect(view().s).toBeCloseTo(2);
+  });
+  it('щипок пальцями на екрані веде touch*: gesture* і колесо під час дотику вид не міняють', () => {
+    const { cv, view } = setup();
+    cv.dispatchEvent(
+      touchEv('touchstart', [
+        [200, 200],
+        [240, 200],
+      ])
+    );
+    cv.dispatchEvent(gestureEv('gesturestart', 1));
+    cv.dispatchEvent(gestureEv('gesturechange', 2.5));
+    cv.dispatchEvent(wheelEv(-300));
+    expect(view()).toEqual(FULL_VIEW);
+  });
+  it('без бою на екрані колесо й gesture* нічого не роблять і сторінку не тримають', () => {
+    const { cv, views } = setup(false, false);
+    const w = wheelEv(-300);
+    cv.dispatchEvent(w);
+    const g = gestureEv('gesturestart', 1);
+    cv.dispatchEvent(g);
+    cv.dispatchEvent(gestureEv('gesturechange', 2));
+    expect(w.defaultPrevented).toBe(false);
+    expect(g.defaultPrevented).toBe(false);
+    expect(views).toEqual([]);
   });
 });
