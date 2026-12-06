@@ -98,18 +98,18 @@ describe('п33.3: +1 ворог кожні 5 діб, не більше +5 (ADR-0
   it('bonusEnemies — щабель «Нової гри+» і «Тримати місто» разом, доба — з геоцени', () => {
     const p = thirdVictory(42, 2);
     enterHoldCity(p);
-    expect(bonusEnemies(p)).toBe(2);
+    expect(bonusEnemies(p)).toBe(1); // п33.6: НГ+2 — +1 ворог
     p.geo.minute += 7 * DAY;
-    expect(bonusEnemies(p)).toBe(3);
+    expect(bonusEnemies(p)).toBe(2);
     p.geo.minute += 100 * DAY;
-    expect(bonusEnemies(p)).toBe(2 + HOLD_ENEMIES_MAX);
+    expect(bonusEnemies(p)).toBe(1 + HOLD_ENEMIES_MAX);
   });
 
   it('місія зонда і штурм: склад + надбавка; НГ+3 і +5 з п’ятьма бійцями — без збою, усі на окремих прохідних клітинках', () => {
     const p = thirdVictory(42, 3);
     enterHoldCity(p);
     p.geo.minute += 30 * DAY;
-    expect(bonusEnemies(p)).toBe(8);
+    expect(bonusEnemies(p)).toBe(7); // п33.6: НГ+3 — +2 ворогів, «Тримати місто» — +5
     p.geo.probes.push({
       id: 'u1',
       kind: 'збирач',
@@ -121,10 +121,10 @@ describe('п33.3: +1 ворог кожні 5 діб, не більше +5 (ADR-0
     });
     const base = createMission(p.geo, 'u1', { squad: squad(5), threat: 0 });
     const m = createMission(p.geo, 'u1', { squad: squad(5), threat: 0, ngEnemies: bonusEnemies(p) });
-    expect(slots(m)).toBe(slots(base) + 8);
+    expect(slots(m)).toBe(slots(base) + 7);
     p.campaign.assaultPending = true; // штурм — у тих самих боях, що й до режиму
     const am = createAssault(p, { squad: squad(5) });
-    expect(slots(am)).toBe(ASSAULT_ENEMIES + 1 + 8);
+    expect(slots(am)).toBe(ASSAULT_ENEMIES + 1 + 7);
     for (const mm of [m, am]) {
       const cells = mm.state.units.map((u) => u.pos.x + ',' + u.pos.y);
       expect(new Set(cells).size).toBe(cells.length);

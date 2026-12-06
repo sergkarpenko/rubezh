@@ -34,7 +34,15 @@ import { INCIDENT_WORD } from './incidents-panel';
 import { pathLabelScale, unitFigure } from '../core/render-core';
 import { squadSize } from '../core/research';
 import { awardTrophies } from '../core/research';
-import { THREAT_BATTLE_LOST, THREAT_HEART_LOST, THREAT_PER_EXTRA_TURN, trophyMult, bonusEnemies } from '../core/campaign';
+import {
+  THREAT_BATTLE_LOST,
+  THREAT_HEART_LOST,
+  THREAT_PER_EXTRA_TURN,
+  trophyMult,
+  bonusEnemies,
+  ngThreatShown,
+  type CampaignState,
+} from '../core/campaign';
 import {
   completeAssault,
   completeGate,
@@ -300,7 +308,8 @@ export interface BattleUI {
 }
 
 // п18.4 (ADR-0156): банер результату штурму чи брами.
-export function campaignBanner(op: MissionOp, outcome: BattleOutcome): string {
+// п33.6 (Т.348): ng — щабель «Нової гри+»: загроза в тексті — з множником (ngThreatShown)
+export function campaignBanner(op: MissionOp, outcome: BattleOutcome, ng: Pick<CampaignState, 'ngPlus'> = {}): string {
   if (op === 'штурм') return outcome === 'перемога' ? 'ШТУРМ ВІДБИТО ✓' : 'ШТУРМ НЕ ВІДБИТО ✗ — втрачено 30 % кредитів і половину складу';
   // п27.4 (ADR-0223): печать району і фінал другої мети
   if (op === 'печать') return outcome === 'перемога' ? 'РОЗРИВ У РАЙОНІ ЗАКРИТО ✓' : 'ПЕЧАТЬ НЕ ЗАКРИТО ✗ — повтор через добу';
@@ -310,12 +319,12 @@ export function campaignBanner(op: MissionOp, outcome: BattleOutcome): string {
   if (op === 'вилазка')
     return outcome === 'перемога'
       ? 'ВИЛАЗКУ ВИГРАНО ✓ — УЛАМОК ГОЛОСУ НАШ' // п30.9 (ADR-0254): остаточний текст
-      : 'ЗАГІН ЗАГИНУВ ПО ТОЙ БІК ✗ — повтор через добу, загроза +' + THREAT_BATTLE_LOST;
+      : 'ЗАГІН ЗАГИНУВ ПО ТОЙ БІК ✗ — повтор через добу, загроза +' + ngThreatShown(ng, THREAT_BATTLE_LOST);
   // п30.8 (ADR-0253): фінал третьої мети — поразка, як «Серце» (+20)
   if (op === 'джерело')
     return outcome === 'перемога'
       ? 'АВАТАР ГОЛОСУ ЗНИЩЕНО ✓ — ТРЕТЯ ПЕРЕМОГА'
-      : 'ДЖЕРЕЛО ГОЛОСУ ВСТОЯЛО ✗ — повтор через добу, загроза +' + THREAT_HEART_LOST;
+      : 'ДЖЕРЕЛО ГОЛОСУ ВСТОЯЛО ✗ — повтор через добу, загроза +' + ngThreatShown(ng, THREAT_HEART_LOST);
   if (outcome === 'перемога') return 'БРАМУ РОЗРИВУ ЗАКРИТО ✓ — ПЕРЕМОГА';
   return 'БРАМА РОЗРИВУ ВСТОЯЛА ✗ — повтор через добу';
 }
@@ -340,12 +349,20 @@ export function incidentBanner(type: IncidentType, outcome: BattleOutcome): stri
 // інцидент — наслідок для інциденту: «Порятунок» з евакуйованими цивільними (не менше порога) — розв'язано,
 // інакше — пропущено (−15 довіри, ADR-0195 рішення 2).
 // п27.4 (ADR-0223, аудит PR #592): фінали й печать — наслідок бою кампанії (op — раніше за incident: печать — бій «Якоря»).
-export function evacConfirmText(state: GameState, incident: IncidentType | undefined, name: string, op?: MissionOp): string {
+export function evacConfirmText(
+  state: GameState,
+  incident: IncidentType | undefined,
+  name: string,
+  op?: MissionOp,
+  ng: Pick<CampaignState, 'ngPlus'> = {} // п33.6 (Т.348): щабель «Нової гри+» — загроза з множником
+): string {
   const head = name + ' — останній оперативник на полі. ';
-  if (op === 'печать') return head + 'Місію буде завершено: печать не закрито — загроза +10, повтор через добу.';
+  if (op === 'печать') return head + 'Місію буде завершено: печать не закрито — загроза +' + ngThreatShown(ng, 10) + ', повтор через добу.';
   // п30.6 (ADR-0251, аудит PR #627): «Серце» — THREAT_HEART_LOST (+20)
-  if (op === 'серце') return head + 'Місію буде завершено: Серце Розриву встоїть — загроза +' + THREAT_HEART_LOST + ', повтор через добу.';
-  if (op === 'брама') return head + 'Місію буде завершено: Брама Розриву встоїть — загроза +10, повтор через добу.';
+  if (op === 'серце')
+    return head + 'Місію буде завершено: Серце Розриву встоїть — загроза +' + ngThreatShown(ng, THREAT_HEART_LOST) + ', повтор через добу.';
+  if (op === 'брама')
+    return head + 'Місію буде завершено: Брама Розриву встоїть — загроза +' + ngThreatShown(ng, 10) + ', повтор через добу.';
   if (incident === undefined) return head + 'Місію буде завершено без премії, зонд Розриву лишиться активним.';
   // п33.5 (Т.347; рішення власника): «Диверсія» — після третього заряду евакуація останнього = перемога
   if (state.sabotage?.armedAt !== undefined) return head + 'Місію буде завершено: заряди закладено — диверсію виконано.';
@@ -1368,9 +1385,9 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         ' по той бік: евакуації немає; понад ' +
         SORTIE_TURN_LIMIT +
         ' ходів — загроза +' +
-        THREAT_PER_EXTRA_TURN +
+        ngThreatShown(deps.getParty().campaign, THREAT_PER_EXTRA_TURN) +
         ' за кожен хід, до +' +
-        SORTIE_OVER_CAP * THREAT_PER_EXTRA_TURN
+        ngThreatShown(deps.getParty().campaign, SORTIE_OVER_CAP * THREAT_PER_EXTRA_TURN)
     );
   }
   // п30.8 (ADR-0253): фінал третьої мети — Аватар Голосу, без евакуації, той самий ліміт ходів
@@ -1380,9 +1397,9 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       '▶ Джерело Голосу: евакуації немає; понад ' +
         SORTIE_TURN_LIMIT +
         ' ходів — загроза +' +
-        THREAT_PER_EXTRA_TURN +
+        ngThreatShown(deps.getParty().campaign, THREAT_PER_EXTRA_TURN) +
         ' за кожен хід, до +' +
-        SORTIE_OVER_CAP * THREAT_PER_EXTRA_TURN
+        ngThreatShown(deps.getParty().campaign, SORTIE_OVER_CAP * THREAT_PER_EXTRA_TURN)
     );
   }
   // п23.6 (ADR-0197): місія інциденту — з активного інциденту; склад ворогів — за загрозою, як у зонда
@@ -1534,7 +1551,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         '<div class="banner ' +
         (outcome === 'перемога' ? 'win' : 'lose') +
         '">' +
-        campaignBanner(op, outcome) +
+        campaignBanner(op, outcome, party.campaign) +
         '</div>' +
         card +
         '<button id="btn-close">← Повернутись на геосцену</button>';

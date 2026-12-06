@@ -4,7 +4,15 @@
 // юніт-тестів; render* лише пишуть DOM. Числа — з констант ядра (урок П9.1), ядро не змінюється (ADR-0002).
 
 import { canStartNewGamePlus } from '../core/new-game-plus';
-import { ASSAULT_THRESHOLDS, THREAT_MAX, THREAT_PER_EXTRA_TURN, campaignScore, heldDays, type CampaignScore } from '../core/campaign';
+import {
+  ASSAULT_THRESHOLDS,
+  THREAT_MAX,
+  THREAT_PER_EXTRA_TURN,
+  campaignScore,
+  heldDays,
+  ngThreatShown,
+  type CampaignScore,
+} from '../core/campaign';
 import { SCORE_PER_MISSION_WON, SCORE_PER_MONEY, SCORE_PER_PROBE_SHOT_DOWN, SCORE_PER_VETERAN_ALIVE } from '../core/campaign';
 import { gateKeyDone, gateOpen } from '../core/assault';
 import { heartOpen, sealOpen, sealsDone } from '../core/second-goal';
@@ -110,9 +118,9 @@ export function thirdNextText(party: Party): string {
       ' понад ' +
       SORTIE_TURN_LIMIT +
       ' ходів — загроза +' +
-      THREAT_PER_EXTRA_TURN +
+      ngThreatShown(party.campaign, THREAT_PER_EXTRA_TURN) +
       ' за хід, до +' +
-      SORTIE_OVER_CAP * THREAT_PER_EXTRA_TURN +
+      ngThreatShown(party.campaign, SORTIE_OVER_CAP * THREAT_PER_EXTRA_TURN) +
       '.';
     if (finaleOpen(party)) return 'Усі вилазки виграно. Фінал «джерело Голосу» чекає в «Операціях»: Аватар Голосу, евакуації немає,' + tail;
     const wait = Math.max(1, Math.ceil(((t.finaleReadyAt ?? 0) - party.geo.minute) / TICK_MINUTES));
@@ -126,9 +134,9 @@ export function thirdNextText(party: Party): string {
       ' чекає в «Операціях»: евакуації немає, понад ' +
       SORTIE_TURN_LIMIT +
       ' ходів — загроза +' +
-      THREAT_PER_EXTRA_TURN +
+      ngThreatShown(party.campaign, THREAT_PER_EXTRA_TURN) +
       ' за хід, до +' +
-      SORTIE_OVER_CAP * THREAT_PER_EXTRA_TURN +
+      ngThreatShown(party.campaign, SORTIE_OVER_CAP * THREAT_PER_EXTRA_TURN) +
       '.'
     );
   const left = Math.max(1, Math.ceil(((t.sortieReadyAt ?? 0) - party.geo.minute) / TICK_MINUTES));
@@ -257,9 +265,7 @@ export function scoreNumber(n: number): string {
 
 // Причина поразки: загроза 100 (доба поразки ядра) або банкрутство (доба геоцени).
 export function defeatText(party: Party): string {
-  const c = party.campaign;
-  // п33.3 (ADR-0265 п. 4, 7): «Тримати місто» — після причини рядок «Протримались N діб»
-  if (c.third?.holdDay !== undefined) return defeatCause(party) + ' ' + heldText(party) + '.';
+  // п33.6 (ADR-0265 п. 4, 7; Т.348): «Протримались N діб» — не тут, а рядком у блоці рахунку (renderEndScreens)
   return defeatCause(party);
 }
 
@@ -387,5 +393,9 @@ export function renderEndScreens(party: Party, victoryShown: boolean, defeatShow
     el('campaign-defeat-text').textContent = defeatText(party);
     el('campaign-defeat-score').textContent = scoreNumber(s.total);
     el('campaign-defeat-lines').textContent = scoreLinesText(s);
+    // п33.6 (ADR-0265 п. 4, 7; Т.348): «Тримати місто» — рядок «Протримались N діб» під рахунком
+    const held = party.campaign.third?.holdDay !== undefined;
+    el('campaign-defeat-held').textContent = held ? heldText(party) + '.' : '';
+    el('campaign-defeat-held').classList.toggle('hidden', !held);
   }
 }

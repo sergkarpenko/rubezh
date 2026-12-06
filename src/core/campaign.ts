@@ -243,20 +243,30 @@ export function campaignThreatDelta(c: Pick<CampaignState, 'allies' | 'threat'>,
   return threatDelta(log, i);
 }
 
-// п33.2 (ADR-0265 п. 3; числа — кандидати, п33.6 підбирає): щабель «Нової гри+» — до НГ+3; на щабель у кожному бою
-// +NG_PLUS_ENEMIES ворог, а приріст загрози від подій множиться на NG_PLUS_THREAT_PCT % (складно: щабель n — ×1,25^n).
+// п33.2 (ADR-0265 п. 3): щабель «Нової гри+» — до НГ+3; приріст загрози від подій множиться на NG_PLUS_THREAT_PCT %
+// на щабель (складно: щабель n — ×1,1^n), а з щабля NG_PLUS_ENEMIES_FROM у кожному бою +NG_PLUS_ENEMIES ворог на
+// кожен щабель від нього (НГ+2 — +1, НГ+3 — +2). п33.6 (Т.348; рішення власника): числа за probe «норми» — НГ+1
+// ×1,1 без ворога ≈ 51 % перемог бота (ціль 60 ± 10); з +1 ворогом і ×1,25 — 9,9 %.
 export const NG_PLUS_MAX = 3;
 export const NG_PLUS_ENEMIES = 1;
-export const NG_PLUS_THREAT_PCT = 125;
+export const NG_PLUS_ENEMIES_FROM = 2;
+export const NG_PLUS_THREAT_PCT = 110;
 
 /** Щабель «Нової гри+» кампанії (0 — звичайна партія). */
 export function ngTier(c: Pick<CampaignState, 'ngPlus'>): number {
   return c.ngPlus ?? 0;
 }
 
-/** Скільки ворогів додає щабель «Нової гри+» у кожному бою. */
+// п33.6 (Т.348; рішення власника): число загрози в текстах (журнал, банери, «що далі») — з множником щабля, округлене
+// до цілого; щабель 0 і від'ємні — як є (як ngThreatDelta, але без частки: показ, не стан).
+export function ngThreatShown(c: Pick<CampaignState, 'ngPlus'>, base: number): number {
+  const n = ngTier(c);
+  return n === 0 || base <= 0 ? base : Math.round((base * NG_PLUS_THREAT_PCT ** n) / 100 ** n);
+}
+
+/** Скільки ворогів додає щабель «Нової гри+» у кожному бою (з щабля NG_PLUS_ENEMIES_FROM). */
 export function ngEnemies(c: Pick<CampaignState, 'ngPlus'>): number {
-  return ngTier(c) * NG_PLUS_ENEMIES;
+  return Math.max(0, ngTier(c) - NG_PLUS_ENEMIES_FROM + 1) * NG_PLUS_ENEMIES;
 }
 
 // п33.2: приріст загрози з урахуванням щабля — ціла арифметика без кидків RNG. Лише додатні прирости множаться на

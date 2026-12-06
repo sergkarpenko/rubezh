@@ -3496,9 +3496,10 @@ describePage('Т.75: пастка фокусу у вікнах поверх гр
       localStorage.setItem('rubezh.save.1', serializeParty(p, 'T'));
       btn('btn-load-1').click();
       expect($('campaign-defeat').classList.contains('hidden')).toBe(false);
-      expect($('campaign-defeat-text').textContent).toBe(
-        'Загроза Розриву досягла 100 на ' + p.campaign.defeatDay + '-й добі. Протримались 7 діб.'
-      );
+      // п33.6 (Т.348): «Протримались N діб» — рядком у блоці рахунку, причина — без нього
+      expect($('campaign-defeat-text').textContent).toBe('Загроза Розриву досягла 100 на ' + p.campaign.defeatDay + '-й добі.');
+      expect($('campaign-defeat-held').textContent).toBe('Протримались 7 діб.');
+      expect($('campaign-defeat-held').classList.contains('hidden')).toBe(false);
     } finally {
       localStorage.setItem('rubezh.save.1', good);
       startParty('27');

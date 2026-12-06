@@ -8,7 +8,7 @@
 import { REGION_NAMES, type RegionId, type TrustChange } from '../core/regions';
 import { INCIDENT_WINDOW_MINUTES } from '../core/incidents';
 import { INCIDENT_WORD } from './incidents-panel';
-import { THREAT_BATTLE_LOST, THREAT_HEART_LOST, THREAT_PER_EXTRA_TURN } from '../core/campaign'; // п30.6 (ADR-0251); п30.7 — вилазка
+import { THREAT_BATTLE_LOST, THREAT_HEART_LOST, THREAT_PER_EXTRA_TURN, ngThreatShown, type CampaignState } from '../core/campaign'; // п30.6 (ADR-0251); п30.7 — вилазка
 import type { GeoEvent } from '../core/geo';
 import { missionTargets } from '../core/geo';
 import { FIGHTER_MAX_HP, FIGHTER_REPAIR_COST } from '../core/intercept';
@@ -117,7 +117,7 @@ export function createJournal(deps: JournalDeps): Journal {
     for (; seenGeoLog < log.length; seenGeoLog++) {
       const e = log[seenGeoLog];
       if (e.type === 'probe_detected') knownDetected.add(e.probeId);
-      const msg = geoEventText(e, knownDetected, log);
+      const msg = geoEventText(e, knownDetected, log, p.campaign); // п33.6: загроза — з множником щабля НГ+
       if (msg) journal(msg.text, msg.cls);
       // П9.2: «Ремонт завершено» — подія ядра; підказка один раз за партію.
       if (e.type === 'fighter_repair_done' && claimHint(p.hints, 'repair')) {
@@ -419,8 +419,10 @@ export const TRUST_REASON: Record<TrustChange['reason'], string> = {
 export function geoEventText(
   e: GeoEvent,
   knownDetected: ReadonlySet<string>,
-  log?: readonly GeoEvent[]
+  log?: readonly GeoEvent[],
+  ng: Pick<CampaignState, 'ngPlus'> = {} // п33.6 (Т.348): щабель «Нової гри+» — загроза з множником (ngThreatShown)
 ): { text: string; cls: string } | null {
+  const th = (n: number): number => ngThreatShown(ng, n);
   switch (e.type) {
     case 'day':
       return { text: '— Доба ' + e.day + ' —', cls: '' };
@@ -491,11 +493,12 @@ export function geoEventText(
         text:
           'Штурм бази не відбито ✗ — втрачено ' +
           (e.money > 0 ? plural(e.money, 'кредит', 'кредити', 'кредитів') + ' і ' : '') +
-          'половину складу, загроза +10',
+          'половину складу, загроза +' +
+          th(10),
         cls: 'lose',
       };
     case 'gate_lost':
-      return { text: 'Брама Розриву встояла ✗ — загроза +10, повтор через добу', cls: 'lose' };
+      return { text: 'Брама Розриву встояла ✗ — загроза +' + th(10) + ', повтор через добу', cls: 'lose' };
     case 'campaign_victory':
       return { text: '★ Браму Розриву закрито — перемога (рахунок ' + e.score + ')', cls: 'win' };
     // п27.4 (ADR-0223): друга мета — печаті районів і «Серце Розриву»
@@ -504,11 +507,14 @@ export function geoEventText(
     case 'rift_sealed':
       return { text: '✓ Розрив у районі «' + REGION_NAMES[e.region] + '» закрито печаттю', cls: 'win' };
     case 'seal_lost':
-      return { text: 'Печать у районі «' + REGION_NAMES[e.region] + '» не закрито ✗ — загроза +10, повтор через добу', cls: 'lose' };
+      return {
+        text: 'Печать у районі «' + REGION_NAMES[e.region] + '» не закрито ✗ — загроза +' + th(10) + ', повтор через добу',
+        cls: 'lose',
+      };
     case 'heart_open':
       return { text: '⚠ Усі печаті закрито — Серце Розриву відкрите', cls: '' };
     case 'heart_lost':
-      return { text: 'Серце Розриву встояло ✗ — загроза +' + THREAT_HEART_LOST + ', повтор через добу', cls: 'lose' }; // п30.6
+      return { text: 'Серце Розриву встояло ✗ — загроза +' + th(THREAT_HEART_LOST) + ', повтор через добу', cls: 'lose' }; // п30.6
     case 'campaign_victory2':
       return { text: '★ Серце Розриву знищено — друга перемога (рахунок ' + e.score + ')', cls: 'win' };
     // п30.7 (ADR-0252): третя мета «По той бік»
@@ -520,7 +526,7 @@ export function geoEventText(
           '✓ Вилазку ' +
           e.n +
           ' по той бік виграно' +
-          (e.over > 0 ? ' — понад ліміт ' + e.over + ' ход., загроза +' + e.over * THREAT_PER_EXTRA_TURN : ''),
+          (e.over > 0 ? ' — понад ліміт ' + e.over + ' ход., загроза +' + th(e.over * THREAT_PER_EXTRA_TURN) : ''),
         cls: 'win',
       };
     case 'sortie_lost':
@@ -529,14 +535,14 @@ export function geoEventText(
           'Загін загинув у вилазці ' +
           e.n +
           ' ✗ — загроза +' +
-          (THREAT_BATTLE_LOST + e.over * THREAT_PER_EXTRA_TURN) +
+          th(THREAT_BATTLE_LOST + e.over * THREAT_PER_EXTRA_TURN) +
           ', повтор через добу',
         cls: 'lose',
       };
     // п30.8 (ADR-0253): фінал третьої мети «джерело Голосу»
     case 'finale_lost':
       return {
-        text: 'Джерело Голосу встояло ✗ — загроза +' + (THREAT_HEART_LOST + e.over * THREAT_PER_EXTRA_TURN) + ', повтор через добу',
+        text: 'Джерело Голосу встояло ✗ — загроза +' + th(THREAT_HEART_LOST + e.over * THREAT_PER_EXTRA_TURN) + ', повтор через добу',
         cls: 'lose',
       };
     case 'campaign_victory3':

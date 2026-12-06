@@ -843,3 +843,20 @@ describe('п18.6: політика кампанії (CAMPAIGN_POLICY)', () => {
     expect(partyBotGateStep(p, { ...CAMPAIGN_POLICY, gateMinRanked: undefined }).fought).toBe(true);
   });
 });
+
+// п33.6 (Т.348): опція start — симуляція продовжує надану партію (probe «Нової гри+» і «Тримати місто»), не createParty
+describe('п33.6: simulateParty — start', () => {
+  it('без start — нова партія сіду; зі start — та сама партія, що й передали, і сід її не підміняє', () => {
+    const start = createParty(5);
+    start.econ.money = 4321;
+    let seen: unknown = null;
+    simulateParty(77, 'норма', { start, maxDays: 1, onTick: (p) => (seen = p) });
+    expect(seen).toBe(start);
+    expect(start.seed).toBe(5);
+    expect(start.geo.minute).toBeGreaterThan(0);
+    let fresh: unknown = null;
+    simulateParty(77, 'норма', { maxDays: 1, onTick: (p) => (fresh = p) });
+    expect(fresh).not.toBe(start);
+    expect((fresh as typeof start).seed).toBe(77);
+  });
+});
