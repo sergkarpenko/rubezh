@@ -44,13 +44,15 @@ function key(pos: Vec2): string {
 // Чи займає клітинку юніт, відомий тому, хто планує з клітинки start (ADR-0081): без seen — будь-який; з seen
 // (туман сторони юніта на start, без юніта — гравця) — лише на видимій клітинці і не невидимий для неї привид
 // (п29.3, ADR-0237 п. 4).
-function knownUnitAt(state: GameState, start: Vec2, p: Vec2, seen?: ReadonlySet<string>): boolean {
+// п32.4 (Т.338): туман планувальника — будь-що з `has` (Set клітинок або лінива перевірка бота загону `fog`).
+export type SeenCells = Pick<ReadonlySet<string>, 'has'>;
+export function knownUnitAt(state: GameState, start: Vec2, p: Vec2, seen?: SeenCells): boolean {
   const u = unitAt(state, p);
   if (u === undefined) return false;
   return seen === undefined || (seen.has(p.x + ',' + p.y) && !hiddenFrom(state, u, unitAt(state, start)?.side ?? 'player'));
 }
 
-export function findPath(state: GameState, start: Vec2, goal: Vec2, maxNodes = 2000, seen?: ReadonlySet<string>): Vec2[] | null {
+export function findPath(state: GameState, start: Vec2, goal: Vec2, maxNodes = 2000, seen?: SeenCells): Vec2[] | null {
   const k = (p: Vec2) => p.x + ',' + p.y;
   if (k(start) === k(goal)) return []; // спершу старт = ціль, потім перевірка зайнятості
   const occupied = (p: Vec2): boolean => knownUnitAt(state, start, p, seen);

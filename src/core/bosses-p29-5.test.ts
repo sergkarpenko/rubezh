@@ -415,6 +415,7 @@ describe('п29.5 (EARS 10): «Вартовий Серця», вузли щита
     n1.alive = false;
     n1.node = true;
     n1.anchor = true;
+    // п32.4 (ADR-0263, правило 7): загін Вартового не бачив — шукає маршрутом розвідки (зона ворогів → висадка)
     const squad = [op('s1', at(15, 15), 40), op('s2', at(16, 15), 40), op('s3', at(15, 16), 40)];
     const s = createGame({ map: openMap(), units: [...squad, w, n1], rng: mulberry32(5), cover: true });
     const r = autoBattle(s, 240, undefined, 'cover');

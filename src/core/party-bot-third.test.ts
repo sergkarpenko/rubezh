@@ -51,8 +51,9 @@ describe('п30.10: бот партії в третій меті', () => {
 
   it('simulateParty з third: після «Серця» — вилазки і фінал до третьої перемоги, детерміновано', () => {
     let last: Readonly<Party> | null = null;
+    // п32.4 (Т.338): шлях бота з туманом — сід 1 на «легкому» тепер програє кампанію; сід 2 — перемога
     const run = () =>
-      simulateParty(1, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, second: true, third: true, onTick: (p) => (last = p) });
+      simulateParty(2, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, second: true, third: true, onTick: (p) => (last = p) });
     const a = run();
     expect(a.outcome).toBe('перемога');
     expect(a.secondVictoryDay).toBeGreaterThan(a.firstVictoryDay as number);
@@ -69,12 +70,12 @@ describe('п30.10: бот партії в третій меті', () => {
     expect(a.sortiesOver).toBe(over);
     expect(run()).toEqual(a);
     // без third — партія кінчається перемогою над «Серцем», як до п30.10
-    const plain = simulateParty(1, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, second: true });
+    const plain = simulateParty(2, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, second: true });
     expect(plain.secondVictoryDay).toBeUndefined();
     expect(plain.sortiesFought).toBe(0);
     expect(plain.endDay).toBe(a.secondVictoryDay);
     // third без second — партія кінчається на Брамі, як без обох опцій (аудит PR #631)
-    const only = simulateParty(1, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, third: true });
+    const only = simulateParty(2, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, third: true });
     expect(only.firstVictoryDay).toBeUndefined();
     expect(only.secondVictoryDay).toBeUndefined();
     expect(only.endDay).toBe(a.firstVictoryDay);
@@ -110,9 +111,9 @@ describe('Т.310: програна вилазка і дозор бота в тр
   }, 30_000);
 
   it('simulateParty: програна вилазка — у sortiesFought і sortiesOver, наступна — не раніше ніж через добу', () => {
-    // сід 2 «легкий» (скан Т.310, сіди 1–12): одна програна вилазка з чотирьох, перемога над Аватаром
+    // сід 8 «легкий» (скан п32.4, сіди 1–8; до п32.4 — сід 2, скан Т.310): одна програна вилазка з чотирьох, перемога над Аватаром
     let last: Readonly<Party> | null = null;
-    const r = simulateParty(2, 'легкий', {
+    const r = simulateParty(8, 'легкий', {
       policy: CAMPAIGN_POLICY,
       incidents: true,
       second: true,

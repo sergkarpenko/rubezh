@@ -53,7 +53,6 @@ import {
   HEAL_AP_COST,
   GRENADE_AP_COST,
   distance,
-  unitAt,
   blastChainZone,
   hasTerrainLine,
   weaponHasMode,
@@ -62,7 +61,7 @@ import {
   type Vec2,
   type Weapon,
 } from './combat';
-import { findPath, visibleEnemies } from './map';
+import { findPath, knownUnitAt, visibleEnemies, type SeenCells } from './map';
 import {
   MODE_PRIORITY,
   better,
@@ -77,6 +76,34 @@ import {
 } from './ai-utils';
 import { aiStep } from './ai';
 import { ALIEN_SPAWN, SQUAD_SPAWN, missionOutcome } from './mission';
+
+// п32.4 (ADR-0263, 277 (д)): шлях бота загону — з туманом, як у гравця (ADR-0081): юніт поза видимими клітинками
+// загону (і невидимий привид) шляху не закриває, а рух зупиняється перед ним (`moveUnit` зі `stopAtUnit`).
+// Лінива перевірка (Т.338, аудит CI PR #684): шлях питає туман лише про клітинки з юнітами, тож замість усіх
+// видимих клітинок (`sideVisibleCells`, дорого на кожну дію) — `sideSees` за запитом, з пам'яттю на одну дію;
+// правило те саме (combat.ts: `sideSees` — те саме, що `sideVisibleCells`).
+function fog(state: GameState): SeenCells {
+  const memo = new Map<string, boolean>();
+  return {
+    has(k: string): boolean {
+      let v = memo.get(k);
+      if (v === undefined) {
+        const [x, y] = k.split(',').map(Number);
+        v = sideSees(state, 'player', { x, y });
+        memo.set(k, v);
+      }
+      return v;
+    },
+  };
+}
+
+// Хід бота шляхом з туманом: true — юніт зробив хоч крок; false — перший крок закрив невідомий юніт: ходу немає,
+// викликач ставить дозор (holdStep) чи закінчує дії бійця на півхід (привида розкриває сусідство, ADR-0237 п. 4).
+function botMove(state: GameState, u: Unit, path: Vec2[]): boolean {
+  const ap = u.ap;
+  moveUnit(state, u.id, path, true);
+  return u.ap !== ap;
+}
 
 // Т.76 (П15.5, ADR-0075): політика евакуації бота. Порожня політика
 // (жодне поле не задане) і її відсутність — бот не евакуює: бої байт-у-байт
@@ -114,13 +141,13 @@ function retreatStep(state: GameState, u: Unit): boolean | null {
     return true;
   }
   let best: Vec2[] | null = null;
+  const seen = fog(state);
   for (const c of zone) {
-    const p = findPath(state, u.pos, c);
+    const p = findPath(state, u.pos, c, undefined, seen);
     if (p && p.length > 0 && (best === null || p.length < best.length)) best = p;
   }
   if (!best) return null;
-  moveUnit(state, u.id, best.slice(0, u.ap));
-  return true;
+  return botMove(state, u, best.slice(0, u.ap));
 }
 
 // Одна жадібна дія солдата: true — дія виконана (виконана дія завжди витрачає AP).
@@ -150,7 +177,7 @@ function holdCoverStep(state: GameState, u: Unit, enemies: Unit[]): Vec2[] | nul
   const budget = Math.floor((u.ap - OVERWATCH_AP_COST) / MOVE_AP_PER_CELL); // ≤ 0 — reachable порожній
   let best: Vec2[] | null = null;
   let bestKey = [coverRank(state, u, u.pos, enemies), 0];
-  for (const r of reachable(state, u.pos, budget)) {
+  for (const r of reachable(state, u.pos, budget, undefined, fog(state))) {
     const k = [coverRank(state, u, r.pos, enemies), -r.path.length];
     if (better(k, bestKey)) {
       best = r.path;
@@ -163,10 +190,7 @@ function holdCoverStep(state: GameState, u: Unit, enemies: Unit[]): Vec2[] | nul
 function holdWithCover(state: GameState, u: Unit, enemies: Unit[], hold: HoldMode): boolean {
   if (hold === 'cover') {
     const path = holdCoverStep(state, u, enemies);
-    if (path) {
-      moveUnit(state, u.id, path);
-      return true;
-    }
+    if (path && botMove(state, u, path)) return true;
   }
   return holdStep(state, u);
 }
@@ -191,9 +215,10 @@ function civilianStep(state: GameState, u: Unit): boolean {
 // бійця не більше ESCORT_RANGE (клітинка точки — завжди можна); такої немає — чекає.
 function escortStep(state: GameState, u: Unit, zone: Vec2[]): boolean {
   let best: Vec2[] | null = null;
+  const seen = fog(state);
   for (const c of zone) {
-    if (unitAt(state, c)) continue;
-    const p = findPath(state, u.pos, c);
+    if (knownUnitAt(state, u.pos, c, seen)) continue;
+    const p = findPath(state, u.pos, c, undefined, seen);
     if (p && p.length > 0 && (best === null || p.length < best.length)) best = p;
   }
   if (!best) return false;
@@ -204,8 +229,7 @@ function escortStep(state: GameState, u: Unit, zone: Vec2[]): boolean {
   let n = path.length;
   while (n > 0 && !inZone(path[n - 1]) && !near(path[n - 1])) n--;
   if (n === 0) return false;
-  moveUnit(state, u.id, path.slice(0, n));
-  return true;
+  return botMove(state, u, path.slice(0, n));
 }
 
 // п23.5: ціль бійця — у «Якорі» якір першим, якщо його видно і є постріл; інакше найближчий видимий.
@@ -246,6 +270,39 @@ function seekZone(state: GameState, u: Unit): Vec2[] {
   return state.enemyZone ?? ALIEN_SPAWN;
 }
 
+// п32.4 (ADR-0263, правило 7, 279 (г)): бот шукає Вартового лише за видимим — пам'ять загону на бій (поза станом
+// бою, WeakMap за `state`, як розвідка «Авто»): клітинка, де загін востаннє бачив Вартового. Забуває, коли Вартовий
+// загинув або його клітинку видно, а його на ній — ні (пішов). Ніколи не бачили — клітинки немає. Вузли щита —
+// нерухомі цілі місії (як зона ворогів): правило 7 їх не стосується, бот знає їх, як до п32.4.
+const bossMemos = new WeakMap<GameState, Map<string, Vec2>>();
+function bossSeen(state: GameState): Map<string, Vec2> {
+  let m = bossMemos.get(state);
+  if (!m) {
+    m = new Map();
+    bossMemos.set(state, m);
+  }
+  const visible = visibleEnemies(state, 'player').filter((e) => e.kind === 'warden');
+  for (const e of visible) m.set(e.id, { ...e.pos });
+  const seen = visible.length === m.size ? null : fog(state); // усіх пам'ятних видно — туман не потрібен
+  for (const [id, pos] of m) {
+    const u = state.units.find((x) => x.id === id);
+    if (!u || !u.alive) m.delete(id);
+    else if (seen && !visible.includes(u) && seen.has(pos.x + ',' + pos.y)) m.delete(id);
+  }
+  return m;
+}
+
+// Відомі клітинки юнітів, що відповідають умові (порядок масиву юнітів — детермінізм).
+function knownCells(state: GameState, pick: (u: Unit) => boolean): Vec2[] {
+  const m = bossSeen(state);
+  const out: Vec2[] = [];
+  for (const u of state.units) {
+    const pos = m.get(u.id);
+    if (pos && pick(u)) out.push(pos);
+  }
+  return out;
+}
+
 // п29.5 (ADR-0239): клітинки живих вузлів щита, коли живий Вартовий уже під щитом (друга стадія); інакше — порожньо.
 // Тоді загін не тримає позицію: щит знімають лише вузли, а вони не рухаються.
 function shieldNodes(state: GameState): Vec2[] {
@@ -255,10 +312,11 @@ function shieldNodes(state: GameState): Vec2[] {
 
 // Куди йде загін без «Позиції», коли Вартовий на другій стадії: під щитом — до вузлів; вузли знищено — до самого
 // Вартового (аудит PR #614: загін біля вузлів і Вартовий у дозорі біля висадки стояли до ліміту півходів).
+// п32.4 (правило 7): до Вартового — лише туди, де загін його бачив; не бачив — звичайний пошук (seekZone).
 function bossHunt(state: GameState): Vec2[] {
   const nodes = shieldNodes(state);
   if (nodes.length > 0) return nodes;
-  return state.units.filter((w) => w.kind === 'warden' && w.alive && w.raged === true).map((w) => w.pos);
+  return knownCells(state, (w) => w.kind === 'warden' && w.alive && w.raged === true);
 }
 
 // п26.3 (ADR-0215; ADR-0213 п. 12–13, EARS 4): розвідка «Авто» — вихід з тупика «розминулись» і патруль
@@ -327,6 +385,7 @@ function soldierStep(state: GameState, u: Unit, evac?: EvacPolicy, hold: HoldMod
     if (r !== null) return r;
   }
   const enemies = visibleEnemies(state, 'player');
+  if (enemies.some((e) => e.kind === 'warden')) bossSeen(state); // п32.4: запам'ятати, де видно Вартового
   const memo = scout ? scoutMemo(state) : null;
   if (memo && enemies.length > 0) {
     memo.contact = true;
@@ -369,38 +428,33 @@ function soldierStep(state: GameState, u: Unit, evac?: EvacPolicy, hold: HoldMod
     // п29.4 (ADR-0238): в «Обороні» — дозор біля генератора і без «Позиції» (ворог прийде сам); у «Ескорті» —
     // супровід техноманта, як у «Порятунку».
     const hunt = bossHunt(state).length > 0; // п29.5: до вузлів щита чи Вартового — і з «Позицією»
-    if (!hunt && (state.defense || (memo ? hold && !state.rescue && !state.escort : hold || state.homeZone))) {
+    // п32.4 (правило 7; аудит PR #684): Вартовий на другій стадії (подію видно гравцеві), а де він — загін не знає:
+    // не дозор, а пошук маршрутом розвідки (зона ворогів → зона висадки → по колу) — і з «Позицією», і без розвідки.
+    const blind = !hunt && state.units.some((w) => w.kind === 'warden' && w.alive && w.raged === true);
+    if (!hunt && !blind && (state.defense || (memo ? hold && !state.rescue && !state.escort : hold || state.homeZone))) {
       // Патруль «Позиції»: у місії (не в штурмі) після PATROL_QUIET_TURNS своїх ходів без контакту — хід
       // маршрутом, лишивши AP на дозор; далі — дозор (holdStep).
       if (memo && !state.homeZone && !state.defense && memo.quiet >= PATROL_QUIET_TURNS && !u.overwatch) {
         const budget = Math.floor((u.ap - OVERWATCH_AP_COST) / MOVE_AP_PER_CELL);
-        const step = bestPathToNeighbors(state, u, scoutTarget(state, u, memo, true), budget);
-        if (step) {
-          moveUnit(state, u.id, step);
-          return true;
-        }
+        const step = bestPathToNeighbors(state, u, scoutTarget(state, u, memo, true), budget, fog(state));
+        if (step && botMove(state, u, step)) return true;
       }
       return holdStep(state, u);
     }
     // Рух до зони НЛО (дзеркало patrolStep, але без резерву на дозор:
     // демо має досягти швидкого контакту). п18.4: у брамі зона ворогів — своя (state.enemyZone).
     // п26.3: з розвідкою (крім «Порятунку») — маршрут виходу з тупика (scoutTarget); перша ланка — та сама зона.
-    const zone = memo && !state.rescue && !state.escort && !hunt ? scoutTarget(state, u, memo, false) : seekZone(state, u);
-    const step = bestPathToNeighbors(state, u, zone, u.ap);
-    if (step) {
-      moveUnit(state, u.id, step);
-      return true;
-    }
-    return false;
+    const route = memo ?? (blind ? scoutMemo(state) : null);
+    const zone = route && !state.rescue && !state.escort && !hunt ? scoutTarget(state, u, route, false) : seekZone(state, u);
+    const step = bestPathToNeighbors(state, u, zone, u.ap, fog(state));
+    if (step === null) return false;
+    return botMove(state, u, step) || holdStep(state, u);
   }
   const target = pickTarget(state, u, enemies);
   // п29.5 (ADR-0239): ціль — лише Вартовий під щитом (вузла з пострілом немає): не стріляти даремно — до вузла
   if (wardenShielded(state, target)) {
-    const step = bestPathToNeighbors(state, u, shieldNodes(state), u.ap);
-    if (step) {
-      moveUnit(state, u.id, step);
-      return true;
-    }
+    const step = bestPathToNeighbors(state, u, shieldNodes(state), u.ap, fog(state));
+    if (step && botMove(state, u, step)) return true;
     return u.turret ? false : holdStep(state, u);
   }
   if (u.weapon.jet) return jetStep(state, u, target, enemies, hold);
@@ -436,12 +490,10 @@ function soldierStep(state: GameState, u: Unit, evac?: EvacPolicy, hold: HoldMod
   if (hunkered(state, u)) return holdStep(state, u); // п29.11 (аудит PR): і коли ворога бачить напарник — з хмари не виходить
   if (hold) return holdWithCover(state, u, enemies, hold);
   // п20.3 (ADR-0167 п. 5): авто-бій і бот загону — хід з укриттям, як у ШІ ворогів.
-  const step = coverStep(state, u, target, enemies, pathToward(state, u, target), u.ap);
-  if (step) {
-    moveUnit(state, u.id, step);
-    return true;
-  }
-  return false;
+  const seen = fog(state);
+  const step = coverStep(state, u, target, enemies, pathToward(state, u, target, seen), u.ap, undefined, undefined, seen);
+  if (step === null) return false;
+  return botMove(state, u, step) || holdStep(state, u);
 }
 
 // п16.3: ціль «Польової допомоги» для бота — медик із невикористаною дією,
@@ -573,12 +625,10 @@ function jetStep(state: GameState, u: Unit, target: Unit, enemies: Unit[], hold:
   }
   if (u.turret || hunkered(state, u)) return false;
   if (hold) return holdWithCover(state, u, enemies, hold);
-  const step = coverStep(state, u, target, enemies, pathToward(state, u, target), u.ap);
-  if (step) {
-    moveUnit(state, u.id, step);
-    return true;
-  }
-  return false;
+  const seen = fog(state);
+  const step = coverStep(state, u, target, enemies, pathToward(state, u, target, seen), u.ap, undefined, undefined, seen);
+  if (step === null) return false;
+  return botMove(state, u, step) || holdStep(state, u);
 }
 
 // Хід гравця ботами: кожен живий солдат діє, доки є AP; потім кінець ходу.
