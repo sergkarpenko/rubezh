@@ -10,6 +10,9 @@
 // Аватар Голосу і FINALE_ESCORT супровідників, без евакуації, той самий ліміт ходів; поразка — +20 загрози (як «Серце»)
 // і повтор через добу; перемога — статус «перемога», третій рядок рахунку (third.score) і 'campaign_victory3'.
 // Після третьої перемоги — кінець кампанії (рішення власника «Кінець кампанії»): нової мети немає.
+// п33.3 (ADR-0265 п. 4): після третьої перемоги замість «Грати далі» — «Тримати місто» (enterHoldCity): хвіст подій до
+// третьої перемоги дораховується, статус знову «триває», загроза, інциденти й місії тривають; доба входу — third.holdDay,
+// від неї — надбавка ворогів (holdEnemies, campaign.ts) і рядок «Протримались N діб». Кінець — як поразка в кампанії.
 // ADR-0002: чисте ядро; ADR-0003: RNG не викликається.
 
 import { campaignScore, type CampaignState, type ThirdGoalState } from './campaign';
@@ -124,6 +127,27 @@ export function completeFinale(party: Party, outcome: 'перемога' | 'по
   party.geo.log.push({ type: 'campaign_victory3', day: t.victoryDay, score: score.total, minute });
 }
 
+/** п33.3 (ADR-0265 п. 4): «Тримати місто» відкрите — кампанію виграно третьою перемогою (як «Нова гра+»). */
+export function canHoldCity(c: Pick<CampaignState, 'status' | 'third'>): boolean {
+  return c.status === 'перемога' && c.third?.victoryDay !== undefined && c.third.holdDay === undefined;
+}
+
+/** п33.3: вхід у «Тримати місто». Не після третьої перемоги — throw. */
+export function enterHoldCity(party: Party): void {
+  const c = party.campaign;
+  if (!canHoldCity(c)) throw new Error('«Тримати місто» — лише після третьої перемоги');
+  const t = c.third as ThirdGoalState;
+  const log = party.geo.log;
+  settleTail(party, 'campaign_victory3');
+  c.status = 'триває';
+  t.holdDay = geoDay(party.geo);
+  // інциденти — з поточної доби, без старих вікон (як enterThirdGoal)
+  c.incidents.list = [];
+  c.incidents.day = t.holdDay;
+  c.threatCursor = log.length;
+  c.trustCursor = log.length;
+}
+
 // Сейв v8 (п30.7): копія полів явно — зайві ключі не переживають save → load → save (як copySecond).
 export function copyThird(t: ThirdGoalState): ThirdGoalState {
   return {
@@ -132,6 +156,7 @@ export function copyThird(t: ThirdGoalState): ThirdGoalState {
     ...(t.finaleReadyAt !== undefined ? { finaleReadyAt: t.finaleReadyAt } : {}), // п30.8
     ...(t.victoryDay !== undefined ? { victoryDay: t.victoryDay } : {}),
     ...(t.score !== undefined ? { score: { ...t.score } } : {}),
+    ...(t.holdDay !== undefined ? { holdDay: t.holdDay } : {}), // п33.3
   };
 }
 
@@ -154,5 +179,9 @@ export function validThird(v: unknown, c: { status: unknown; second?: unknown })
   const day2 = typeof s.victoryDay === 'number' ? s.victoryDay : 1;
   if (won && (!Number.isInteger(t.victoryDay) || (t.victoryDay as number) < day2 || !validScore(t.score) || !all)) return false;
   if (t.finaleReadyAt !== undefined && (!minute(t.finaleReadyAt) || !all || won)) return false;
+  // п33.3 (ADR-0265 п. 4): «Тримати місто» — лише після третьої перемоги, доба входу (ціла) не раніша за її добу;
+  // статус тоді — «триває» чи «поразка», не «перемога»
+  if (t.holdDay !== undefined)
+    return won && Number.isInteger(t.holdDay) && (t.holdDay as number) >= (t.victoryDay as number) && c.status !== 'перемога';
   return won === (c.status === 'перемога');
 }

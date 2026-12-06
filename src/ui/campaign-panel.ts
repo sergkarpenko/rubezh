@@ -4,18 +4,18 @@
 // юніт-тестів; render* лише пишуть DOM. Числа — з констант ядра (урок П9.1), ядро не змінюється (ADR-0002).
 
 import { canStartNewGamePlus } from '../core/new-game-plus';
-import { ASSAULT_THRESHOLDS, THREAT_MAX, THREAT_PER_EXTRA_TURN, campaignScore, type CampaignScore } from '../core/campaign';
+import { ASSAULT_THRESHOLDS, THREAT_MAX, THREAT_PER_EXTRA_TURN, campaignScore, heldDays, type CampaignScore } from '../core/campaign';
 import { SCORE_PER_MISSION_WON, SCORE_PER_MONEY, SCORE_PER_PROBE_SHOT_DOWN, SCORE_PER_VETERAN_ALIVE } from '../core/campaign';
 import { gateKeyDone, gateOpen } from '../core/assault';
 import { heartOpen, sealOpen, sealsDone } from '../core/second-goal';
-import { SORTIES, SORTIE_OVER_CAP, SORTIE_TURN_LIMIT, finaleOpen, sortieOpen } from '../core/third-goal';
+import { SORTIES, SORTIE_OVER_CAP, SORTIE_TURN_LIMIT, canHoldCity, finaleOpen, sortieOpen } from '../core/third-goal';
 import { REGION_IDS, REGION_NAMES } from '../core/regions';
 import { BASE_KINDS, ENEMY_KINDS } from '../core/enemies';
 import { TICK_MINUTES, geoDay } from '../core/geo';
 import { CHAMPION_TROPHY_NAME, KEY_PROJECTS, missingTrophies, type ProjectDef } from '../core/research';
 import type { Party } from '../core/save';
 import { el } from './dom';
-import { ticksText } from './text';
+import { daysText, ticksText } from './text';
 
 export type ThreatLevel = '' | 'warn' | 'crit';
 
@@ -100,6 +100,7 @@ export function secondNextText(party: Party): string {
 export function thirdNextText(party: Party): string {
   const t = party.campaign.third;
   if (!t) return '';
+  if (t.holdDay !== undefined) return 'Тримати місто. ' + heldText(party) + '.'; // п33.3 (ADR-0265 п. 4, 7)
   const head = 'Третя мета: вилазки по той бік — ' + t.sorties + ' з ' + SORTIES + '.';
   if (t.score !== undefined) return 'Аватара Голосу знищено — кампанію завершено.'; // п30.8 (ADR-0253)
   if (party.campaign.status !== 'триває') return head; // аудит PR #628: поразка — без «нової спроби»
@@ -203,6 +204,8 @@ export function assaultsText(party: Party): string {
 // перемога над «Серцем» — second.score, поразка й банкрутство — поточний.
 export function endScore(party: Party): CampaignScore {
   const c = party.campaign;
+  // п33.3 (ADR-0265 п. 4): «Тримати місто» закінчується як поразка в кампанії — рахунок поточний
+  if (c.third?.holdDay !== undefined) return campaignScore(party.geo, party.roster, party.econ);
   if (c.third) return c.third.score ?? campaignScore(party.geo, party.roster, party.econ); // п30.8: третій рядок рахунку
   if (c.second) return c.second.score ?? campaignScore(party.geo, party.roster, party.econ);
   return c.score ?? campaignScore(party.geo, party.roster, party.econ);
@@ -255,11 +258,25 @@ export function scoreNumber(n: number): string {
 // Причина поразки: загроза 100 (доба поразки ядра) або банкрутство (доба геоцени).
 export function defeatText(party: Party): string {
   const c = party.campaign;
+  // п33.3 (ADR-0265 п. 4, 7): «Тримати місто» — після причини рядок «Протримались N діб»
+  if (c.third?.holdDay !== undefined) return defeatCause(party) + ' ' + heldText(party) + '.';
+  return defeatCause(party);
+}
+
+// п33.3 (ADR-0265 п. 7): «Протримались N діб» — від доби входу в «Тримати місто» до поразки (чи поточної доби).
+export function heldText(party: Party): string {
+  const c = party.campaign;
+  return 'Протримались ' + daysText(heldDays(c, c.defeatDay ?? geoDay(party.geo)));
+}
+
+function defeatCause(party: Party): string {
+  const c = party.campaign;
   if (c.status === 'поразка') {
     const head = 'Загроза Розриву досягла ' + THREAT_MAX + ' на ' + (c.defeatDay ?? geoDay(party.geo)) + '-й добі.';
     // п27.4 (ADR-0223): поразка в другій меті — перша перемога лишається в рахунку
     // п30.7 (аудит PR #628): поразка в третій меті — вилазки
     // п30.8 (аудит PR #629): після всіх вилазок — і фінал
+    if (c.third?.holdDay !== undefined) return head; // п33.3: «Тримати місто» — вилазки вже позаду
     if (c.third)
       return (
         head +
@@ -275,7 +292,7 @@ export function defeatText(party: Party): string {
 }
 
 export function victoryText(party: Party): string {
-  // п30.8 (ADR-0253; рішення власника «Кінець кампанії»): третя перемога — кінець, «Грати далі» лише ховає екран
+  // п30.8 (ADR-0253; рішення власника «Кінець кампанії»): третя перемога — кінець, п33.3 — «Нова гра+» чи «Тримати місто»
   const t = party.campaign.third;
   if (t?.victoryDay !== undefined) return 'Аватара Голосу знищено на ' + t.victoryDay + '-й добі — Розрив замовк, кампанію завершено.';
   const s = party.campaign.second;
@@ -347,6 +364,13 @@ export function renderEndScreens(party: Party, victoryShown: boolean, defeatShow
   const ng = el<HTMLButtonElement>('btn-ng-plus');
   ng.disabled = !canStartNewGamePlus(party.campaign);
   ng.classList.toggle('hidden', ng.disabled);
+  // п33.3 (ADR-0265 п. 1, 4): після третьої перемоги «Тримати місто» замінює «Грати далі»
+  const hold = el<HTMLButtonElement>('btn-hold-city');
+  hold.disabled = !canHoldCity(party.campaign);
+  hold.classList.toggle('hidden', hold.disabled);
+  const cont = el<HTMLButtonElement>('btn-continue');
+  cont.disabled = !hold.disabled;
+  cont.classList.toggle('hidden', cont.disabled);
   if (party.campaign.status === 'перемога') {
     // П8.3a: рахунок перемоги лишається і після «Грати далі» (екран схований)
     const s = victoryScore(party);

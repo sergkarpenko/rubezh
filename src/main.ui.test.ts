@@ -26,10 +26,10 @@ import htmlRaw from '../index.html?raw';
 import { HEAVY_ARMOR_AP_PENALTY, OPTICS_ACCURACY_BONUS } from './core/workshop';
 import { GRENADE_DAMAGE, HEAL_AMOUNT, HIT_CHANCE_CAP } from './core/combat';
 import { GUN_MODULE_DAMAGE } from './core/intercept';
-import { campaignTick } from './core/campaign';
+import { THREAT_MAX, campaignTick } from './core/campaign';
 import { completeGate } from './core/assault';
 import { completeHeart, completeSeal, enterSecondGoal } from './core/second-goal';
-import { SORTIES, completeFinale, completeSortie, enterThirdGoal } from './core/third-goal';
+import { SORTIES, completeFinale, completeSortie, enterHoldCity, enterThirdGoal } from './core/third-goal';
 import { REGION_IDS } from './core/regions';
 import { createParty, serializeParty } from './core/save';
 import type { AnimEngine } from './core/render-core';
@@ -1761,9 +1761,9 @@ describeScenario('п18.3: загроза 100 — поразка; перемог�
     expect($('campaign-score').textContent).toBe('1\u00a0125');
   });
 
-  // Т.310 (294 (г), 296 (д)): п30.8 (ADR-0253; рішення власника «Кінець кампанії») — після перемоги над Аватаром
+  // «Грати далі» лише ховав екран; п33.3 (ADR-0265 п. 4) — замість нього «Тримати місто», рахунок третьої перемоги лишається
   // «Грати далі» лише ховає екран: четвертої мети немає, загроза не росте, рахунок третьої перемоги лишається
-  step('п30.8: перемога над Аватаром — третій рядок рахунку; «Грати далі» — кінець кампанії, екран зникає', () => {
+  step('п30.8: перемога над Аватаром — третій рядок рахунку; п33.3: «Тримати місто» — місто живе далі', () => {
     btn('btn-play-again').click();
     saveWithCampaign((c) => {
       c.status = 'перемога';
@@ -1789,15 +1789,16 @@ describeScenario('п18.3: загроза 100 — поразка; перемог�
     );
     expect($('campaign-score-lines').textContent).toBe('зонди 0 × 100 · місії 8 × 150 · живі 6 × 50 · кредити 0,25 × 400');
     expect($('campaign-goal').textContent).toContain('Аватара Голосу знищено — кампанію завершено.');
-    btn('btn-continue').click();
+    // п33.3 (ADR-0265 п. 1, 4): «Грати далі» немає — «Тримати місто»: місто живе далі, рахунок третьої перемоги лишається
+    expect($('btn-continue').classList.contains('hidden')).toBe(true);
+    btn('btn-hold-city').click();
     expect($('campaign-victory').classList.contains('hidden')).toBe(true);
     expect($('log').textContent).toContain('Перемогу зафіксовано (рахунок 1600). Партію продовжено.');
-    expect($('campaign-goal').textContent).toContain('Аватара Голосу знищено — кампанію завершено.');
+    expect($('campaign-goal').textContent).toContain('Тримати місто. Протримались 0 діб.');
     for (const id of ['btn-sortie', 'btn-finale', 'btn-heart', 'btn-gate']) expect(document.getElementById(id)).toBeNull();
-    const threat = $('threat-num').textContent;
     passDay();
     expect($('clock').textContent).toBe('Д2 00:00');
-    expect($('threat-num').textContent).toBe(threat); // кінець кампанії: загроза не росте (campaignTick після «перемога» — no-op)
+    expect($('campaign-goal').textContent).toContain('Тримати місто. Протримались 1 доба.');
     expect($('campaign-victory').classList.contains('hidden')).toBe(true); // екран не повертається
     expect($('campaign-score').textContent).toBe('1\u00a0600');
   });
@@ -1972,8 +1973,8 @@ describePage('П11.6: критичний флоу «дослідити → ви�
       };
       c.third = { sorties: 3, victoryDay: 1, score: { probesShotDown: 0, missionsWon: 0, veteransAlive: 6, moneyLeft: 300, total: 375 } };
     });
-    btn('btn-continue').click();
-    expect($('campaign-victory').classList.contains('hidden')).toBe(true);
+    // п33.3 (ADR-0265 п. 1, 4): після третьої перемоги «Грати далі» немає — екран перемоги лишається, кампанія стоїть
+    expect($('campaign-victory').classList.contains('hidden')).toBe(false);
     // кінець кампанії: campaignTick — no-op (штурмів бази й інцидентів немає), час флоу ніщо не зупиняє
 
     // 1. ДОСЛІДИТИ: «База» на панелі мапи, картка «Лабораторії» (п25.4); 2 вчених, старт «аптечки» (індекс 2)
@@ -2017,6 +2018,10 @@ describePage('П11.6: критичний флоу «дослідити → ви�
     btn('btn-equip-s2-medkit').click();
     expect($('roster').textContent).toContain('граната ✓');
     expect($('roster').textContent).toContain('гель ✓');
+
+    // п33.3: бій — після «Тримати місто» (екран перемоги закрито; доба входу — сьогодні, надбавки ворогів ще немає)
+    btn('btn-hold-city').click();
+    expect($('campaign-victory').classList.contains('hidden')).toBe(true);
 
     // 4. Місія: детерміновано чекаємо приземленого НЛО (сід 42) і висаджуємось
     let found = false;
@@ -3435,7 +3440,7 @@ describePage('Т.75: пастка фокусу у вікнах поверх гр
     try {
       btn('btn-load-1').click();
       expect($('campaign-victory').classList.contains('hidden')).toBe(false);
-      expect(items('campaign-victory').map((b) => b.id)).toEqual(['btn-ng-plus', 'btn-continue', 'btn-play-again', 'btn-victory-exit']);
+      expect(items('campaign-victory').map((b) => b.id)).toEqual(['btn-ng-plus', 'btn-hold-city', 'btn-play-again', 'btn-victory-exit']);
       expect($('ng-plus').classList.contains('hidden')).toBe(true);
       btn('btn-ng-plus').click();
       expect($('campaign-victory').classList.contains('hidden')).toBe(true);
@@ -3446,6 +3451,57 @@ describePage('Т.75: пастка фокусу у вікнах поверх гр
     } finally {
       localStorage.setItem('rubezh.save.1', good);
       startParty('27'); // далі — звичайна партія без щабля
+    }
+  });
+
+  it('п33.3 (ADR-0265 п. 1, 4, 7): «Тримати місто» замість «Грати далі» — місто живе далі; поразка — рядок «Протримались N діб»', () => {
+    startParty('27');
+    btn('btn-del-2').click();
+    btn('btn-del-3').click();
+    btn('btn-tick').click();
+    btn('btn-save-1').click();
+    const good = localStorage.getItem('rubezh.save.1') as string;
+    const win = (): ReturnType<typeof createParty> => {
+      const p = createParty(27);
+      p.research.completed.push('gate-key', 'medkit');
+      p.geo.minute = 600;
+      p.campaign.threat = 30;
+      completeGate(p, 'перемога');
+      enterSecondGoal(p);
+      for (const id of REGION_IDS) completeSeal(p, id, 'перемога');
+      campaignTick({ geo: p.geo, roster: p.roster, econ: p.econ }, p.campaign);
+      p.geo.minute = 6000;
+      completeHeart(p, 'перемога');
+      enterThirdGoal(p);
+      for (let i = 0; i < SORTIES; i++) completeSortie(p, 'перемога', 5);
+      p.geo.minute = 9000;
+      completeFinale(p, 'перемога', 5);
+      return p;
+    };
+    localStorage.setItem('rubezh.save.1', serializeParty(win(), 'T'));
+    try {
+      btn('btn-load-1').click();
+      expect($('btn-continue').classList.contains('hidden')).toBe(true);
+      btn('btn-hold-city').click();
+      expect($('campaign-victory').classList.contains('hidden')).toBe(true);
+      expect($('campaign-goal').textContent).toContain('Тримати місто. Протримались 0 діб.');
+      expect($('journal').textContent).toContain('Партію продовжено.');
+      // поразка через 7 діб після входу
+      const p = win();
+      enterHoldCity(p);
+      p.geo.minute += 7 * 1440;
+      p.campaign.threat = THREAT_MAX - 1;
+      p.geo.log.push({ type: 'seal_lost', region: 'west', minute: p.geo.minute });
+      campaignTick({ geo: p.geo, roster: p.roster, econ: p.econ }, p.campaign);
+      localStorage.setItem('rubezh.save.1', serializeParty(p, 'T'));
+      btn('btn-load-1').click();
+      expect($('campaign-defeat').classList.contains('hidden')).toBe(false);
+      expect($('campaign-defeat-text').textContent).toBe(
+        'Загроза Розриву досягла 100 на ' + p.campaign.defeatDay + '-й добі. Протримались 7 діб.'
+      );
+    } finally {
+      localStorage.setItem('rubezh.save.1', good);
+      startParty('27');
     }
   });
 });

@@ -28,7 +28,7 @@ import { zoneCells } from './district-map';
 import { AVATAR_ID, ENEMY_ORDER, VOICE_DAMAGE, VOICE_EVERY, makeEnemies, makeEnemy } from './enemies';
 import { applyBroods } from './broods';
 import { gateMix, type CampaignBattleOptions } from './assault';
-import { ngEnemies } from './campaign';
+import { bonusEnemies } from './campaign';
 import { FINALE_ESCORT, SORTIE_ENEMIES, finaleOpen, sortieOpen } from './third-goal';
 import type { Party } from './save';
 
@@ -120,7 +120,7 @@ export function createSortieMission(party: Party, opts: CampaignBattleOptions): 
   const seed = textSeed('вилазка:' + n + ':' + party.geo.minute);
   const map = beyondMap(seed);
   placeSquad(opts.squad);
-  const count = SORTIE_ENEMIES[n - 1] + extraEnemies(opts.squad.length) + ngEnemies(party.campaign);
+  const count = SORTIE_ENEMIES[n - 1] + extraEnemies(opts.squad.length) + bonusEnemies(party);
   const aliens = makeEnemies(
     gateMix(ENEMY_ORDER, seed, count),
     withOverflow(
@@ -156,7 +156,7 @@ export function createFinaleMission(party: Party, opts: CampaignBattleOptions): 
   const seed = textSeed('джерело:' + party.geo.minute);
   const map = beyondMap(seed);
   placeSquad(opts.squad);
-  const count = FINALE_ESCORT + extraEnemies(opts.squad.length) + ngEnemies(party.campaign);
+  const count = FINALE_ESCORT + extraEnemies(opts.squad.length) + bonusEnemies(party);
   const bossCell = BEYOND_SPAWN[0];
   const aliens = makeEnemies(
     gateMix(ENEMY_ORDER, seed, count),

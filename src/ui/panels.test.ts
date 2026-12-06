@@ -67,7 +67,7 @@ function setupDom(): void {
     <div id="fighter"></div>
     <span id="money-card">—</span>
     <div id="roster"></div>
-    <section id="campaign-victory" class="hidden"><p id="campaign-victory-text"></p><span id="campaign-score">—</span><div id="campaign-score-lines"></div><p id="campaign-first-score" class="hidden"></p><button id="btn-ng-plus" class="hidden" disabled></button></section>
+    <section id="campaign-victory" class="hidden"><p id="campaign-victory-text"></p><span id="campaign-score">—</span><div id="campaign-score-lines"></div><p id="campaign-first-score" class="hidden"></p><button id="btn-ng-plus" class="hidden" disabled></button><button id="btn-hold-city" class="hidden" disabled></button><button id="btn-continue"></button></section>
     <section id="campaign-defeat" class="hidden"><p id="campaign-defeat-text"></p><span id="campaign-defeat-score">—</span><div id="campaign-defeat-lines"></div></section>`;
   const proto = HTMLCanvasElement.prototype as unknown as { getContext: () => CanvasRenderingContext2D };
   proto.getContext = () => noopCtx;

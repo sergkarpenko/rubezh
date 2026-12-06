@@ -488,7 +488,8 @@ export interface CreateMissionOptions {
   threat?: number;
   // п26.6 (ADR-0218): пресет партії — фланг ворога (flankCoverFor); без поля — як до п26.6 («складний»).
   preset?: DifficultyPreset;
-  // п33.2 (ADR-0265 п. 3): ворогів понад склад за щабель «Нової гри+» (ngEnemies кампанії); без поля — 0.
+  // п33.2 (ADR-0265 п. 3): ворогів понад склад за щабель «Нової гри+»; п33.3 (п. 4) — і за «Тримати місто»
+  // (bonusEnemies партії); без поля — 0.
   ngEnemies?: number;
 }
 
