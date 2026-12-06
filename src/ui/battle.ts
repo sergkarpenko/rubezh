@@ -324,6 +324,7 @@ export const INCIDENT_WIN: Record<IncidentType, string> = {
   оборона: 'ГЕНЕРАТОР ВТРИМАНО ✓',
   ескорт: 'ТЕХНОМАНТА ВИВЕДЕНО ✓',
   гніздо: 'ГНІЗДО ЗНИЩЕНО ✓', // п29.5 (ADR-0239; рішення власника «Матка і Вартовий»)
+  диверсія: 'ДИВЕРСІЯ ✓', // п33.4: заготовка з назви (ADR-0265 п. 7); рядок — питанням власникові на п33.5
 };
 export function incidentBanner(type: IncidentType, outcome: BattleOutcome): string {
   if (outcome === 'перемога') return INCIDENT_WIN[type];

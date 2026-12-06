@@ -46,6 +46,7 @@ import {
   type GameMap,
   type RNG,
   type GameState,
+  type SabotageRule,
   type ReinforceRule,
   type Unit,
   type UnitItems,
@@ -598,13 +599,15 @@ export function createIncidentMission(
   const inc = incidents.list.find((i) => i.id === incidentId);
   if (!inc) throw new Error('Місію можна запустити лише з активного інциденту: ' + incidentId);
   const seed = textSeed(incidentId + ':' + geo.minute);
-  const { state, aliens } = districtBattle(inc.region, seed, INCIDENT_ALIENS, opts);
+  // п33.4 (ADR-0265 п. 5): «Диверсія» — мапа з чотирма чистими кутами (заряди в трьох), кути загону й ворогів — як досі
+  const { state, aliens } = districtBattle(inc.region, seed, INCIDENT_ALIENS, opts, false, inc.type === 'диверсія');
   if (inc.type === 'порятунок') {
     state.units.push(...CIVILIAN_SPAWN.map((_, i) => makeCivilian(i)));
     state.rescue = { need: RESCUE_NEED };
   } else if (inc.type === 'оборона') addDefense(state, inc.region, seed, aliens, opts.threat ?? 0);
   else if (inc.type === 'ескорт') addEscort(state);
   else if (inc.type === 'гніздо') addNest(state, inc.region, seed, aliens);
+  else if (inc.type === 'диверсія') addSabotage(state);
   else addAnchor(state, inc.region, seed, aliens);
   const shown = inc.type === 'гніздо' ? aliens + 1 : aliens; // п29.5: матка — понад склад місії
   return {
@@ -743,6 +746,20 @@ function addNest(state: GameState, region: RegionId, seed: number, aliens: numbe
   state.enemyZone = [{ ...LAIR_POS }]; // бот загону, поки ворога не видно, іде до лігва
 }
 
+// п33.4 (ADR-0265 п. 5; рішення власника «Як радиш, схвалюю»): «Диверсія» — три точки зарядів у центрах кутів мапи
+// (MISSION_CORNERS), крім кута загону (SQUAD_SPAWN[0]), зокрема в куті ворогів; без кидків RNG. Після третього заряду
+// до вибуху SABOTAGE_FUSE ходів загону (кандидат п33.6).
+export const SABOTAGE_FUSE = 5;
+export function sabotageCharges(): Vec2[] {
+  const home = SQUAD_SPAWN[0];
+  return MISSION_CORNERS.filter((c) => c.x !== home.x || c.y !== home.y).map((c) => ({ ...c }));
+}
+
+function addSabotage(state: GameState): void {
+  const charges = sabotageCharges();
+  state.sabotage = { charges, planted: charges.map(() => false), fuse: SABOTAGE_FUSE };
+}
+
 // п27.4 (ADR-0223): якір у бою — спільний для інциденту «Якір» і печаті другої мети (той самий бій «Якоря»).
 function addAnchor(state: GameState, region: RegionId, seed: number, aliens: number): void {
   state.units.push(makeAnchor());
@@ -781,9 +798,10 @@ function districtBattle(
   seed: number,
   baseAliens: number,
   opts: CreateMissionOptions,
-  probe = false
+  probe = false,
+  corners = probe // п33.4: «Диверсія» — чотири чисті кути без висадки за сідом
 ): { state: GameState; aliens: number } {
-  const map = districtMap(region, seed, probe); // п23.3 (ADR-0194): вид мапи — за районом
+  const map = districtMap(region, seed, corners); // п23.3 (ADR-0194): вид мапи — за районом
   const rng = mulberry32(seed);
   const landing = probe ? missionLanding(seed) : null;
   const toSquad = (cells: readonly Vec2[]): Vec2[] => (landing ? mirrorZone(cells, SQUAD_SPAWN[0], landing.squad) : [...cells]);
@@ -854,6 +872,7 @@ export function missionOutcome(state: GameState): MissionOutcome {
   if (state.rescue) return rescueOutcome(state, state.rescue.need);
   if (state.defense) return defenseOutcome(state, state.defense);
   if (state.escort) return escortOutcome(state, state.escort);
+  if (state.sabotage) return sabotageOutcome(state, state.sabotage);
   if (state.anchor) {
     if (!getUnit(state, state.anchor.id).alive) return 'перемога';
   } else if (state.nest) {
@@ -892,6 +911,16 @@ function escortOutcome(state: GameState, e: { id: string; zone: Vec2[] }): Missi
   if (e.zone.some((c) => c.x === t.pos.x && c.y === t.pos.y)) return 'перемога';
   if (fightersOnField(state) === 0) return squadGone(state);
   return 'триває';
+}
+
+// п33.4 (ADR-0265 п. 5): «Диверсія» — бій триває, поки на полі є бійці (вороги не важливі). Коли бійців немає:
+// усі заряди закладено і хоч один боєць евакуювався після останнього заряду — перемога; інакше — «евакуйовано»
+// (хтось вийшов — як пропущений інцидент) чи поразка (загін загинув, зокрема у вибуху).
+function sabotageOutcome(state: GameState, s: SabotageRule): MissionOutcome {
+  if (fightersOnField(state) > 0) return 'триває';
+  const armedAt = s.armedAt;
+  if (armedAt !== undefined && (state.evacuated ?? []).slice(armedAt).some((u) => !u.civilian)) return 'перемога';
+  return squadGone(state);
 }
 
 function rescueOutcome(state: GameState, need: number): MissionOutcome {

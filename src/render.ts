@@ -1579,7 +1579,14 @@ export function drawGatePortal(ctx: CanvasRenderingContext2D, g: { cx: number; c
 // вікна (share 1 — щойно з'явився, 0 — вікно минає), від верху за годинниковою стрілкою. Без атласа і RNG.
 // п29.4 (ADR-0238): «Оборона» — бірюза з генератором (квадрат із блискавкою), «Ескорт» — салатовий зі стрілкою.
 // п29.5 (ADR-0239): «Гніздо» — золото босів, три комірки гнізда.
-export const INCIDENT_COLORS = { порятунок: '#FFB454', якір: '#FF2E88', оборона: '#4FE0C8', ескорт: '#B8F36B', гніздо: '#FFD23F' } as const;
+export const INCIDENT_COLORS = {
+  порятунок: '#FFB454',
+  якір: '#FF2E88',
+  оборона: '#4FE0C8',
+  ескорт: '#B8F36B',
+  гніздо: '#FFD23F',
+  диверсія: '#FF6B35',
+} as const;
 export interface IncidentSprite {
   cx: number;
   cy: number;
@@ -1590,6 +1597,7 @@ export interface IncidentSprite {
 // п31.5 (Т.330, ADR-0261 п. 6; 230 (а)): значки інцидентів з аркуша Gemini (assets/incident-icons.png 320 × 64, клітинка 64,
 // порядок INCIDENT_TYPES; `convert_p31_t330.py`) — ромб із символом типу; дуга вікна — кодом, як раніше. Без аркуша — кодом.
 export const INCIDENT_ICON = 64;
+export const INCIDENT_SHEET_TYPES = 5; // клітинок на аркуші (перші п'ять INCIDENT_TYPES)
 export const INCIDENT_ICON_SCALE = 2.6; // сторона значка — 2,6 × d (ромб кодом — діагональ 2d)
 let incidentIconsImg: CanvasImageSource | null = null;
 export function initIncidentIcons(load: LoadMetroAsset): void {
@@ -1601,7 +1609,8 @@ export function initIncidentIcons(load: LoadMetroAsset): void {
 export function drawIncidentSprite(ctx: CanvasRenderingContext2D, g: IncidentSprite): void {
   const col = INCIDENT_COLORS[g.type];
   const d = g.size * 0.3;
-  if (incidentIconsImg !== null) {
+  // п33.4: «Диверсії» на аркуші немає (5 клітинок) — ромб кодом; значок — п33.5
+  if (incidentIconsImg !== null && INCIDENT_TYPES.indexOf(g.type) < INCIDENT_SHEET_TYPES) {
     const w = d * INCIDENT_ICON_SCALE;
     ctx.save();
     ctx.imageSmoothingEnabled = true;

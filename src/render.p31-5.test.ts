@@ -8,6 +8,7 @@ import {
   BEYOND_WALL_COLS,
   INCIDENT_COLORS,
   INCIDENT_ICON,
+  INCIDENT_SHEET_TYPES,
   MISSION_OBJECT_COL,
   beyondWallCol,
   beyondWallMassCols,
@@ -74,7 +75,7 @@ describe('п31.5: значки інцидентів на мапі', () => {
 
   it('з аркушем — клітинка за INCIDENT_TYPES по центру і дуга вікна кольору типу; ромба кодом немає', () => {
     initIncidentIcons((_u, onLoad) => onLoad(ICONS));
-    INCIDENT_TYPES.forEach((t, i) => {
+    INCIDENT_TYPES.slice(0, INCIDENT_SHEET_TYPES).forEach((t, i) => {
       const r = ctxRec();
       drawIncidentSprite(r.ctx, sprite(t));
       const d = drawn(r.calls, ICONS);
@@ -88,6 +89,15 @@ describe('п31.5: значки інцидентів на мапі', () => {
       expect(r.calls.filter((c) => c.m === 'arc')).toHaveLength(1);
     });
     expect(Object.keys(INCIDENT_COLORS)).toEqual([...INCIDENT_TYPES]);
+  });
+
+  it('п33.4: «Диверсії» на аркуші немає — з аркушем ромб кодом', () => {
+    expect(INCIDENT_SHEET_TYPES).toBe(5);
+    initIncidentIcons((_u, onLoad) => onLoad(ICONS));
+    const r = ctxRec();
+    drawIncidentSprite(r.ctx, sprite('диверсія'));
+    expect(drawn(r.calls, ICONS)).toEqual([]);
+    expect(r.calls.filter((c) => c.m === 'moveTo').length).toBeGreaterThan(0);
   });
 
   it('без аркуша — ромб кодом, як раніше; дуги немає, коли вікно скінчилось', () => {
