@@ -44,7 +44,7 @@ import {
   type CampaignBattleOptions,
 } from '../core/assault';
 import { completeHeart, completeSeal } from '../core/second-goal';
-import { SORTIE_TURN_LIMIT, completeFinale, completeSortie, sortieTurns } from '../core/third-goal';
+import { SORTIE_OVER_CAP, SORTIE_TURN_LIMIT, completeFinale, completeSortie, sortieTurns } from '../core/third-goal';
 import { createFinaleMission, createSortieMission } from '../core/beyond';
 import { isBoss } from '../core/enemies'; // п30.8 (аудит PR #629): рамка боса
 import { applyMissionResult, deployRoles, missionSquad } from '../core/squad';
@@ -1333,14 +1333,20 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         SORTIE_TURN_LIMIT +
         ' ходів — загроза +' +
         THREAT_PER_EXTRA_TURN +
-        ' за кожен хід'
+        ' за кожен хід, до +' +
+        SORTIE_OVER_CAP * THREAT_PER_EXTRA_TURN
     );
   }
   // п30.8 (ADR-0253): фінал третьої мети — Аватар Голосу, без евакуації, той самий ліміт ходів
   function launchFinale(): void {
     start(
       createFinaleMission,
-      '▶ Джерело Голосу: евакуації немає; понад ' + SORTIE_TURN_LIMIT + ' ходів — загроза +' + THREAT_PER_EXTRA_TURN + ' за кожен хід'
+      '▶ Джерело Голосу: евакуації немає; понад ' +
+        SORTIE_TURN_LIMIT +
+        ' ходів — загроза +' +
+        THREAT_PER_EXTRA_TURN +
+        ' за кожен хід, до +' +
+        SORTIE_OVER_CAP * THREAT_PER_EXTRA_TURN
     );
   }
   // п23.6 (ADR-0197): місія інциденту — з активного інциденту; склад ворогів — за загрозою, як у зонда

@@ -251,7 +251,7 @@ export function attachFieldZoom(cv: HTMLCanvasElement, deps: FieldZoomDeps): voi
   cv.addEventListener('touchcancel', end, { passive: false });
 
   // п32.3 (ADR-0263, правило 12): колесо миші й трекпад — та сама функція, що й щипок (pinchView),
-  // навколо курсора. Без ctrlKey і без збільшення прокрутка, що не міняє вид (від себе на ×1), гортає сторінку;
+  // навколо курсора. Без ctrlKey і без збільшення прокрутка, що не міняє вид (на себе на ×1), гортає сторінку;
   // з ctrlKey (щипок трекпада) браузер сторінку не масштабує.
   cv.addEventListener(
     'wheel',

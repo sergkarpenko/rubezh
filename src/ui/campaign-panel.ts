@@ -7,7 +7,7 @@ import { ASSAULT_THRESHOLDS, THREAT_MAX, THREAT_PER_EXTRA_TURN, campaignScore, t
 import { SCORE_PER_MISSION_WON, SCORE_PER_MONEY, SCORE_PER_PROBE_SHOT_DOWN, SCORE_PER_VETERAN_ALIVE } from '../core/campaign';
 import { gateKeyDone, gateOpen } from '../core/assault';
 import { heartOpen, sealOpen, sealsDone } from '../core/second-goal';
-import { SORTIES, SORTIE_TURN_LIMIT, finaleOpen, sortieOpen } from '../core/third-goal';
+import { SORTIES, SORTIE_OVER_CAP, SORTIE_TURN_LIMIT, finaleOpen, sortieOpen } from '../core/third-goal';
 import { REGION_IDS, REGION_NAMES } from '../core/regions';
 import { BASE_KINDS, ENEMY_KINDS } from '../core/enemies';
 import { TICK_MINUTES, geoDay } from '../core/geo';
@@ -104,7 +104,14 @@ export function thirdNextText(party: Party): string {
   if (party.campaign.status !== 'триває') return head; // аудит PR #628: поразка — без «нової спроби»
   // п30.8 (ADR-0253): після вилазок — фінал «джерело Голосу»
   if (t.sorties >= SORTIES) {
-    const tail = ' понад ' + SORTIE_TURN_LIMIT + ' ходів — загроза +' + THREAT_PER_EXTRA_TURN + ' за хід.';
+    const tail =
+      ' понад ' +
+      SORTIE_TURN_LIMIT +
+      ' ходів — загроза +' +
+      THREAT_PER_EXTRA_TURN +
+      ' за хід, до +' +
+      SORTIE_OVER_CAP * THREAT_PER_EXTRA_TURN +
+      '.';
     if (finaleOpen(party)) return 'Усі вилазки виграно. Фінал «джерело Голосу» чекає в «Операціях»: Аватар Голосу, евакуації немає,' + tail;
     const wait = Math.max(1, Math.ceil(((t.finaleReadyAt ?? 0) - party.geo.minute) / TICK_MINUTES));
     return 'Усі вилазки виграно. Нова спроба фіналу — через ' + ticksText(wait) + '.';
@@ -118,7 +125,9 @@ export function thirdNextText(party: Party): string {
       SORTIE_TURN_LIMIT +
       ' ходів — загроза +' +
       THREAT_PER_EXTRA_TURN +
-      ' за хід.'
+      ' за хід, до +' +
+      SORTIE_OVER_CAP * THREAT_PER_EXTRA_TURN +
+      '.'
     );
   const left = Math.max(1, Math.ceil(((t.sortieReadyAt ?? 0) - party.geo.minute) / TICK_MINUTES));
   return head + ' Нова спроба — через ' + ticksText(left) + '.';

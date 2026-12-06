@@ -86,7 +86,7 @@ import {
   SQUAD_PROJECTS,
 } from '../core/research';
 import { ENEMY_KINDS, ENEMY_NAMES, SWARM_SIZE, VOICE_DAMAGE, VOICE_EVERY } from '../core/enemies';
-import { FINALE_ESCORT, SORTIES, SORTIE_ENEMIES, SORTIE_TURN_LIMIT } from '../core/third-goal';
+import { FINALE_ESCORT, SORTIES, SORTIE_ENEMIES, SORTIE_OVER_CAP, SORTIE_TURN_LIMIT } from '../core/third-goal';
 import { BEYOND_SIZE } from '../core/beyond';
 import { SCENARIOS } from '../core/scenarios';
 import { RANK_NAMES } from '../core/career';
@@ -326,7 +326,9 @@ function battleHtml(): string {
   return (
     '<div class="help-cols hidden" id="help-battle" role="tabpanel">' +
     '<div><h3>Керування</h3><ul>' +
-    '<li><b>Мишею</b>: клік по бійцю чи його картці в смузі загону — вибір (Q — наступний); клік по клітинці — шлях і ціна в AP, повторний клік — хід; клік по демону — меню пострілів із шансом; дії — плитки тулбара збоку, «Авто» — авто-бій (з «Позицією» — у дозорі), «Стоп» — вручну.</li>' +
+    '<li><b>Мишею</b>: клік по бійцю чи його картці в смузі загону — вибір (Q — наступний); клік по клітинці — шлях і ціна в AP, повторний — хід; клік по демону — меню пострілів; «Авто» — авто-бій (з «Позицією» — у дозорі), «Стоп» — вручну; колесо чи щипок трекпада — масштаб до ×' +
+    String(ZOOM_MAX).replace('.', ',') +
+    '.</li>' +
     '<li><b>Клавіші</b>: <b>1</b> швидкий · <b>2</b> прицільний · <b>3</b> черга · <b>O</b> дозор · <b>M</b> гель · <b>G</b> граната · <b>S</b> стимулятор · <b>H</b> снаряд / струмінь · <b>D</b> шашка · <b>J</b> глушник · <b>R</b> дія ролі · <b>P</b> «Позиція» · <b>V</b> евакуація · <b>E</b> кінець ходу · <b>Esc</b> скасувати.</li>' +
     // field-zoom.ts: подвійний тап у клітинку з прев’ю (зона ходу, ціль) — тап-тап дії, а не масштаб (аудит PR #570)
     '<li><b>Дотиком</b>: те саме тапом (тап — прев’ю, повторний тап — дія); розведіть два пальці або двічі тапніть поза зоною ходу — поле до ×' +
@@ -762,7 +764,9 @@ function thirdGoalHtml(retry: string): string {
     SORTIE_TURN_LIMIT +
     ' ходів — за кожен понад +' +
     THREAT_PER_EXTRA_TURN +
-    ' загрози; поразка — +' +
+    ' загрози, не більше +' +
+    SORTIE_OVER_CAP * THREAT_PER_EXTRA_TURN +
+    ' за бій; поразка — +' +
     THREAT_BATTLE_LOST +
     ' і повтор ' +
     retry +
