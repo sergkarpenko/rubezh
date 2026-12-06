@@ -3,7 +3,10 @@
 import { describe, expect, it } from 'vitest';
 import { THREAT_BATTLE_LOST, THREAT_HEART_LOST, ngThreatShown } from '../core/campaign';
 import { geoEventText } from './journal';
-import { campaignBanner } from './battle';
+import { campaignBanner, evacConfirmText } from './battle';
+import { thirdNextText } from './campaign-panel';
+import { createParty } from '../core/save';
+import { SORTIE_OVER_CAP } from '../core/third-goal';
 
 describe('п33.6: загроза з множником щабля НГ+ у журналі й банерах', () => {
   it('ngThreatShown — ×1,1ⁿ з округленням; щабель 0, нуль і від’ємне — як є', () => {
@@ -33,5 +36,21 @@ describe('п33.6: загроза з множником щабля НГ+ у жу�
     expect(campaignBanner('вилазка', 'поразка')).toContain('загроза +' + THREAT_BATTLE_LOST);
     expect(campaignBanner('вилазка', 'поразка', { ngPlus: 1 })).toContain('загроза +' + ngThreatShown({ ngPlus: 1 }, THREAT_BATTLE_LOST));
     expect(campaignBanner('джерело', 'поразка', { ngPlus: 1 })).toContain('загроза +' + ngThreatShown({ ngPlus: 1 }, THREAT_HEART_LOST));
+  });
+
+  it('аудит PR #695: «Евакуювати останнього?» і «що далі» третьої мети — з множником на НГ+1', () => {
+    const st = {} as never; // для Брами, печаті й «Серця» текст від стану бою не залежить
+    expect(evacConfirmText(st, undefined, 'Гарт', 'брама')).toContain('загроза +10, повтор через добу');
+    expect(evacConfirmText(st, undefined, 'Гарт', 'брама', { ngPlus: 1 })).toContain('загроза +11, повтор через добу');
+    expect(evacConfirmText(st, undefined, 'Гарт', 'печать', { ngPlus: 1 })).toContain('загроза +11, повтор через добу');
+    expect(evacConfirmText(st, undefined, 'Гарт', 'серце', { ngPlus: 1 })).toContain(
+      'загроза +' + ngThreatShown({ ngPlus: 1 }, THREAT_HEART_LOST) + ', повтор через добу'
+    );
+    const p = createParty(42);
+    p.campaign.third = { sorties: 0 };
+    expect(thirdNextText(p)).toContain('за хід, до +' + SORTIE_OVER_CAP + '.');
+    p.campaign.ngPlus = 1;
+    expect(thirdNextText(p)).toContain('за хід, до +' + ngThreatShown({ ngPlus: 1 }, SORTIE_OVER_CAP) + '.');
+    expect(ngThreatShown({ ngPlus: 1 }, SORTIE_OVER_CAP)).toBe(11);
   });
 });

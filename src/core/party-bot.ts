@@ -1325,12 +1325,14 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
     incidentsWon: 0,
     incidentsMissed: 0,
   };
-  let icCursor = 0; // курсор журналу перехоплень (метрики — з нових подій)
-  let econCursor = 0; // курсор журналу економіки
-  let researchCursor = 0; // П11.8: курсор журналу науки
-  let workshopCursor = 0; // П11.8: курсор журналу цеху
+  // п33.6 (аудит PR #695): курсори — від довжини журналів, тож зі `start` метрики рахують лише нові події
+  // (у createParty журнали порожні — 0, як досі)
+  let icCursor = party.intercept.log.length; // курсор журналу перехоплень (метрики — з нових подій)
+  let econCursor = party.econ.log.length; // курсор журналу економіки
+  let researchCursor = party.research.log.length; // П11.8: курсор журналу науки
+  let workshopCursor = party.workshop.log.length; // П11.8: курсор журналу цеху
   let lastDay = geoDay(party.geo);
-  let geoCursor = 0; // п23.8: курсор журналу геосцени (метрики інцидентів)
+  let geoCursor = party.geo.log.length; // п23.8: курсор журналу геосцени (метрики інцидентів)
 
   for (let t = 0; t < maxDays * TICKS_PER_DAY; t++) {
     // Фаза 1: рішення перехоплень + погоня/ремонт (порядок intercept-bot.ts).
