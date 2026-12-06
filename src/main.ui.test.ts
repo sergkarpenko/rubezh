@@ -4436,7 +4436,7 @@ describeScenario('п24.5: картки навчання — геосцена, б
     expect(tut()).toBe('tut-geo');
     expect($('tut-title').textContent).toBe('Зонд');
     expect($('tut-text').textContent).toBe(
-      'Сенсорна сітка знайшла зонд: перехопіть його в повітрі або дочекайтесь посадки — тоді відкриється місія.'
+      'Рядок зонда — в «Операціях»: поки летить — «✦ Перехопити», після посадки — «▶ Запустити місію».'
     );
     expect($('tut-count').textContent).toBe('Навчання · 7 з 8'); // з мишею «Масштабу» немає
     expect($('ops-panel').classList.contains('tut-hl')).toBe(true); // п28.2: панель «Операції»

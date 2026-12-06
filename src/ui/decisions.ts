@@ -8,6 +8,7 @@ import {
   ALLY_THREAT_PER_DAY,
   ALLY_TROPHY_MULT,
   THREAT_PER_DAY,
+  ngThreatShown,
   hasAlly,
   type AllyId,
   type CampaignState,
@@ -39,16 +40,27 @@ export function squadDecisionLine(c: Pick<CampaignState, 'doctrine' | 'second' |
 }
 
 // союзники міста: назва — ім'я мовця розвилки, підказка — ефект
-const CITY_ALLIES: readonly { id: Exclude<AllyId, 'squad'>; tip: string }[] = [
-  { id: 'curator', tip: 'дотація +' + (ALLY_ALLOWANCE_PCT - 100) + ' %' },
-  { id: 'technomancer', tip: 'утримання техномантів −' + (100 - ALLY_SALARY_PCT) + ' %' },
-  { id: 'rift', tip: 'від загрози ' + ALLY_PACT_FLOOR + ' доба +' + ALLY_THREAT_PER_DAY + ' замість +' + THREAT_PER_DAY },
+// п34.2 (Т.351, ADR-0267 Т8): угода з Голосом на щаблі «Нової гри+» — приріст доби з множником щабля (ngThreatShown)
+type Ng = Pick<CampaignState, 'ngPlus'>;
+const CITY_ALLIES: readonly { id: Exclude<AllyId, 'squad'>; tip: (c: Ng) => string }[] = [
+  { id: 'curator', tip: () => 'дотація +' + (ALLY_ALLOWANCE_PCT - 100) + ' %' },
+  { id: 'technomancer', tip: () => 'утримання техномантів −' + (100 - ALLY_SALARY_PCT) + ' %' },
+  {
+    id: 'rift',
+    tip: (c) =>
+      'від загрози ' +
+      ALLY_PACT_FLOOR +
+      ' доба +' +
+      ngThreatShown(c, ALLY_THREAT_PER_DAY) +
+      ' замість +' +
+      ngThreatShown(c, THREAT_PER_DAY),
+  },
 ];
 const allyName = (id: Exclude<AllyId, 'squad'>): string => STORY_SPEAKERS[id].name;
 
 /** Рядок «Районів»: союзники міста (куратор, техномантка, Голос) і голова району-союзника; null — немає. */
-export function cityAlliesLine(c: Pick<CampaignState, 'allies'>, regions?: Regions): DecisionLine | null {
-  const got = CITY_ALLIES.filter((a) => hasAlly(c, a.id)).map((a) => ({ name: allyName(a.id), tip: a.tip }));
+export function cityAlliesLine(c: Pick<CampaignState, 'allies' | 'ngPlus'>, regions?: Regions): DecisionLine | null {
+  const got = CITY_ALLIES.filter((a) => hasAlly(c, a.id)).map((a) => ({ name: allyName(a.id), tip: a.tip(c) }));
   for (const id of REGION_IDS)
     if (regions?.[id].ally === true)
       got.push({

@@ -212,7 +212,7 @@ describe('п27.7 (ADR-0226, 246 (в)): турелі штурму в смузі �
 
 // п31.3 (ADR-0261 п. 3, набір 1; EARS 3): щит із числом броні в куті портрета; номер турелі на компактній картці
 describe('п31.3: щит броні й номер турелі в смузі загону', () => {
-  it('броня > 0 — щит із числом у .sq-av; броні немає чи 0 — щита немає; підпис картки той самий', () => {
+  it('броня > 0 — щит із числом у .sq-av; броні немає чи 0 — щита немає; підпис картки — з бронею (п34.2)', () => {
     const a = unit('s1', 'player', 'Іван');
     a.armor = 2;
     const b = unit('s2', 'player', 'Петро');
@@ -228,7 +228,8 @@ describe('п31.3: щит броні й номер турелі в смузі з�
     expect(sh.getAttribute('height')).toBe('20');
     expect(box.querySelector('[data-unit="s2"] .sq-armor')).toBeNull();
     expect(box.querySelector('[data-unit="s3"] .sq-armor')).toBeNull();
-    expect(box.querySelector('[data-unit="s1"]')!.getAttribute('aria-label')).toBe('Іван: HP 10/10 · AP 10/10');
+    // п34.2 (Т.351, ADR-0267 Т6): броня числом — і в підписі картки
+    expect(box.querySelector('[data-unit="s1"]')!.getAttribute('aria-label')).toBe('Іван: HP 10/10 · AP 10/10 · броня 2');
   });
 
   it('звання й броня разом — шеврон і щит в одному .sq-av; щит лишається на картці вибулого', () => {
@@ -259,5 +260,14 @@ describe('п31.3: щит броні й номер турелі в смузі з�
     expect(box.querySelector('[data-unit="s1"] .sq-tnum')).toBeNull();
     expect(turretNo('Турель 12')).toBe(12);
     expect(turretNo('Турель')).toBeNull();
+  });
+});
+
+// п34.2 (Т.351, ADR-0267 Т6; 217 (б)): броня числом — у підказці картки й для диктора; без броні — як досі
+describe('п34.2: броня в підписі картки', () => {
+  it('«· броня N» після AP, перед витратниками', () => {
+    const c = { id: 's1', name: 'Іван', hp: 10, maxHp: 10, ap: 8, maxAp: 10, status: 'ready' as const, selected: false };
+    expect(squadCardLabel(c)).toBe('Іван: HP 10/10 · AP 8/10');
+    expect(squadCardLabel({ ...c, armor: 1, shield: true })).toBe('Іван: HP 10/10 · AP 8/10 · броня 1 · щит');
   });
 });

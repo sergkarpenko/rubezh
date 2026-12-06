@@ -653,6 +653,17 @@ describe('renderRoster: ростер і чип боєготових (ADR-0027)',
     expect(box.innerHTML).toContain('#ff9c9c'); // hpColor(4, 10) — поранений
   });
 
+  // п34.2 (Т.351, ADR-0267 Т6; 217 (б)): броня оперативника — щит із числом у рядку HP (як у смузі бою)
+  it('п34.2: броня > 0 — щит із числом і підписом «броня N»; без броні — щита немає', () => {
+    const f = makeFixture();
+    f.party.roster.soldiers[0]!.armor = 1;
+    f.panels.renderRoster();
+    const shields = [...document.querySelectorAll('#roster .s-stats .sq-armor')];
+    expect(shields).toHaveLength(1);
+    expect(shields[0]!.textContent).toBe('1');
+    expect(shields[0]!.getAttribute('aria-label')).toBe('броня 1');
+  });
+
   // п30.5 (ADR-0250; рішення власника «Як в ADR»): доктрина й клятва загону — рядок під лічильником
   it('п30.5: рядок доктрини й клятви з підказкою; без них — рядка немає', () => {
     const f = makeFixture();

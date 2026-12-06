@@ -4,7 +4,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createParty, type Party } from '../core/save';
 import { STORY_CARDS, STORY_MONEY, STORY_THREAT, STORY_TRUST, storyCard, type StoryEffect } from '../core/story';
-import { STORY_STORE_KEY, createStoryCard, soldierLabel, speakerHtml, storyCardHtml, storyView } from './story-card';
+import { STORY_STORE_KEY, createStoryCard, ngLabel, soldierLabel, speakerHtml, storyCardHtml, storyView } from './story-card';
 import {
   ALLY_DISTRICT_LABELS,
   DOCTRINE_TIER2,
@@ -320,5 +320,26 @@ describe('п30.3 (ADR-0248): доктрина, покровитель, угод�
     expect(storyView(withHead(createParty(7), 'deal-2', { choice: true, regions: ['west', 'south'] }))!.text).toBe(
       'Знову Порт: люди чекають знаку від «Рубежу». Віддайте нам частку Нетрів — віддячимо довірою.'
     );
+  });
+});
+
+// п34.2 (Т.351, ADR-0267 Т8; ADR-0266 п. 3): на НГ+ приріст загрози в підписі вибору — з множником щабля, округлений
+describe('п34.2: загроза в підписах вибору на «Новій грі+»', () => {
+  it('«+3 загрози» → +4 на НГ+2; угода з Голосом — «доба +1 замість +3» на НГ+3; щабель 0 і зниження — як є', () => {
+    const sell = 'Продати пеленг Шпилям: +100 кр, +3 загрози';
+    expect(ngLabel({}, 'gate-bearing', { money: 100, threat: 3 }, sell)).toBe(sell);
+    expect(ngLabel({ ngPlus: 2 }, 'gate-bearing', { money: 100, threat: 3 }, sell)).toBe('Продати пеленг Шпилям: +100 кр, +4 загрози');
+    const cut = 'Екрани пеленгу: −100 кр, −3 загрози';
+    expect(ngLabel({ ngPlus: 3 }, 'gate-bearing', { money: -100, threat: -3 }, cut)).toBe(cut);
+    const pact = 'Угода з Голосом: від загрози 30 доба +1 замість +2';
+    expect(ngLabel({ ngPlus: 3 }, 'ally-pact', { ally: 'rift' }, pact)).toBe('Угода з Голосом: від загрози 30 доба +1 замість +3');
+    expect(ngLabel(undefined, 'ally-pact', { ally: 'rift' }, pact)).toBe(pact);
+  });
+  it('storyView на НГ+2: картка пеленга показує +4 загрози', () => {
+    const p = createParty(42);
+    p.campaign.ngPlus = 2;
+    p.story.queue = [{ card: 'gate-bearing', choice: true }];
+    const v = storyView(p)!;
+    expect(v.buttons.map((b) => b.label)).toEqual(['Екрани пеленгу: −100 кр, −3 загрози', 'Продати пеленг Шпилям: +100 кр, +4 загрози']);
   });
 });

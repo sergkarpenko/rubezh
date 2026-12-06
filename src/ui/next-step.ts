@@ -13,6 +13,7 @@
 // зонда з найменшим вікном (id btn-mission-<зонд>), а не перша активна; на вікнах
 // до 940 px префікс «Наступний крок:» заміняє стрілка «→» (варіант В власника 21.11.2026).
 
+import { gateOpen } from '../core/assault';
 import { hireCutPct } from '../core/base';
 import { forgePrice, sciencePrice } from '../core/campaign';
 import { TICK_MINUTES, detectedProbes, missionTargets } from '../core/geo';
@@ -24,6 +25,7 @@ import { isBankrupt, readySoldiers } from '../core/squad';
 import { ITEM_IDS, SoldierItemIdOf, WORKSHOP_CATALOG, itemUnlocked, type ItemId } from '../core/workshop';
 import { EQUIP_ITEMS, fighterBtnId, fighterReady, gunModuleFighter, inAirCombat, readyToIssue, wearsArmor } from './panels';
 import { incidentBtnId, incidentHoursLeft } from './incidents-panel';
+import { secondTargets } from './operations-panel';
 import { startBlockReason } from './research-panel';
 import { hoursText } from './text';
 
@@ -44,6 +46,10 @@ export const NEXT_STEP = {
   // п27.3 (ADR-0222; 245 (в), рішення власника «Так, ці тексти»): техномант і протокол — у картці «Лабораторії»
   hireTech: 'Наступний крок: найміть техноманта в «Лабораторії»',
   protocol: 'Наступний крок: почніть протокол у «Лабораторії»',
+  // п34.2 (Т.351, ADR-0267 Т2; 260 (б)): фінальні місії — Брама, печаті й «Серце» другої мети (кнопки — в «Операціях»)
+  gate: 'Наступний крок: Брама Розриву відкрита — атакуйте в «Операціях»',
+  seal: (region: string): string => 'Наступний крок: печать у районі «' + region + '» — закрийте в «Операціях»',
+  heart: 'Наступний крок: Серце Розриву відкрите — атакуйте в «Операціях»',
 } as const;
 
 // Т.79: куди веде клік по рядку — кнопка: id або селектор (перша активна з кількох, інакше перша).
@@ -195,6 +201,11 @@ export function nextStep(party: Party, ctx: NextStepContext): NextStep | null {
     return { text: NEXT_STEP.repair, target: { id: fighterBtnId('btn-repair', damaged) } };
   // Т.79: витратник, що вже був і закінчився, — нижче за «видайте» і «ремонт»
   if (toOrder.length > 0) return { text: NEXT_STEP.refill, target: order(toOrder[0]) };
+  // п34.2 (Т.351, ADR-0267 Т2): фінальна місія без вікна часу — після спорядження й ремонту, перед «Лабораторією»
+  if (gateOpen(party)) return { text: NEXT_STEP.gate, target: { id: 'btn-gate' } };
+  const second = secondTargets(party)[0];
+  if (second === 'серце') return { text: NEXT_STEP.heart, target: { id: 'btn-heart' } };
+  if (second !== undefined) return { text: NEXT_STEP.seal(REGION_NAMES[second]), target: { id: 'btn-seal-' + second } };
   // п27.3 (ADR-0222; 245 (в)): лабораторія простоює — нижче за все, крім «рухайте час»; кнопка — у картці «Лабораторії»
   const lab = labStep(party);
   if (lab !== null) return lab;

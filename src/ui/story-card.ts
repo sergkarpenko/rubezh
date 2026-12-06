@@ -8,6 +8,7 @@
 // бюст бійця з assets/portraits.png (`portraitHtml`), ім'я й позивний — з ростеру, загиблого — з пулів за номером.
 // Чиста частина — `storyView`; DOM — `createStoryCard`.
 
+import { ALLY_THREAT_PER_DAY, THREAT_PER_DAY, ngThreatShown, ngTier, type CampaignState } from '../core/campaign';
 import { newCareer } from '../core/career';
 import type { Party } from '../core/save';
 import { SOLDIER_NAMES } from '../core/squad';
@@ -75,6 +76,20 @@ export function storyLoss(party: Partial<Pick<Party, 'campaign'>>, id: RegionId,
   return p !== null && p !== id ? Math.ceil((base * PATRON_LOSS_PCT) / 100) : base;
 }
 
+// п34.2 (Т.351, ADR-0267 Т8; ADR-0266 п. 3): на щаблі «Нової гри+» приріст загрози в підписі вибору — з множником щабля,
+// округлений (ngThreatShown, як журнал): «+3 загрози» вибору і «доба +1 замість +2» угоди з Голосом. Щабель 0 — як є.
+export function ngLabel(c: Pick<CampaignState, 'ngPlus'> | undefined, id: string, fx: StoryEffect, label: string): string {
+  if (c === undefined || ngTier(c) === 0) return label;
+  if (fx.threat !== undefined && fx.threat > 0)
+    return label.replace('+' + fx.threat + ' загрози', '+' + ngThreatShown(c, fx.threat) + ' загрози');
+  if (id === 'ally-pact')
+    return label.replace(
+      'доба +' + ALLY_THREAT_PER_DAY + ' замість +' + THREAT_PER_DAY,
+      'доба +' + ngThreatShown(c, ALLY_THREAT_PER_DAY) + ' замість +' + ngThreatShown(c, THREAT_PER_DAY)
+    );
+  return label;
+}
+
 /** Вигляд голови черги: null — черга порожня. */
 export function storyView(party: Pick<Party, 'roster' | 'econ' | 'story'> & Partial<Pick<Party, 'campaign'>>): StoryView | null {
   const entry = currentStory(party.story);
@@ -121,6 +136,7 @@ export function storyView(party: Pick<Party, 'roster' | 'econ' | 'story'> & Part
           if (card.region !== undefined && fx.trust !== undefined && fx.trust < 0) {
             label = label.replace('−' + -fx.trust + ' довіри', '−' + storyLoss(party, card.region, -fx.trust) + ' довіри');
           }
+          label = ngLabel(party.campaign, card.id, fx, label); // п34.2 (Т.351): загроза НГ+ — з множником щабля
           return { option: i, label, disabled: why !== undefined, ...(why ? { why } : {}) };
         });
   return { ...view, text, buttons };
