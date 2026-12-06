@@ -46,7 +46,7 @@ import {
 } from './mission';
 import { ASSAULT_BROOD, applyBroods, broodOfRule } from './broods';
 import { BASE_KINDS, ENEMY_MIX_SALT, enemyMix, kindsForThreat, limitPool, makeEnemies, makeEnemy, type EnemyKind } from './enemies';
-import { campaignScore } from './campaign';
+import { DEFAULT_PRESET, campaignScore, type DifficultyPreset } from './campaign';
 import { heartOpen } from './second-goal';
 import { geoDay } from './geo';
 import { addStock, type ItemId } from './workshop';
@@ -83,10 +83,30 @@ export const GATE_EXTRA_CELLS: Vec2[] = [
 // п27.4 (ADR-0223): «Серце Розриву» — 7 ворогів (рішення власника «7 ворогів і чемпіон»; Брама — 6).
 // п29.7 (ADR-0241; рішення власника «Слабший, супровід 5»): з Вартовим — 5 ворогів супроводу (+ надбавка).
 // п30.6 (ADR-0251; рішення власника «Супровід 7, поразка +20»): супровід 7 — баланс другої мети ≈ 95 / 85 / 70 %.
-export const HEART_ENEMIES = 7;
+// п32.5 (ADR-0264; рішення власника «Схвалюю 6/8/8 і тексти»): супровід за пресетом — HEART_ESCORT; «норма» — 8.
+export const HEART_ENEMIES = 8;
+export const HEART_ESCORT: Readonly<Record<DifficultyPreset, number>> = { легкий: 6, норма: HEART_ENEMIES, складний: 8 };
+export function heartEscort(preset: DifficultyPreset = DEFAULT_PRESET): number {
+  return HEART_ESCORT[preset];
+}
+// Клітинки супроводу понад вісім клітинок зони (п32.5, ADR-0264): кільця Чебишева навколо GATE_ZONE_CENTER від
+// другого (перше — зона 3 × 3), у кільці — рядками згори вниз, зліва направо; прохідні, вільні (taken), досяжні з
+// висадки. Без RNG; до восьми ворогів — порожньо (склад і мапа — як до п32.5).
+export function heartOverflowCells(map: GameMap, count: number, taken: readonly Vec2[]): Vec2[] {
+  const out: Vec2[] = [];
+  const busy = (c: Vec2): boolean => [...taken, ...out].some((t) => t.x === c.x && t.y === c.y);
+  for (let r = 2; r < map.width && out.length < count; r++)
+    for (let dy = -r; dy <= r && out.length < count; dy++)
+      for (let dx = -r; dx <= r && out.length < count; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const c = { x: GATE_ZONE_CENTER.x + dx, y: GATE_ZONE_CENTER.y + dy };
+        if (isInside(map, c) && !isImpassable(map, c) && !busy(c) && reachable(map, SQUAD_SPAWN[0], [c])) out.push(c);
+      }
+  return out;
+}
 
 // п29.5 (ADR-0239; рішення власника «Понад сім, вузли»): «Вартовий Серця» — понад HEART_ENEMIES (+ надбавку), на
-// дев'ятій клітинці чистої зони 3 × 3 (склад — на інших; п30.6: 7 + 1 за п'ятого — усі вісім, зону заповнено; зграї — кільце `swarmCells`); два вузли щита — HP 8, нерухомі, на мапі з початку.
+// дев'ятій клітинці чистої зони 3 × 3 (склад — на інших; п30.6: 7 + 1 за п'ятого — усі вісім, зону заповнено; п32.5: понад вісім — `heartOverflowCells`; зграї — кільце `swarmCells`); два вузли щита — HP 8, нерухомі, на мапі з початку.
 export const WARDEN_ID = 'warden';
 export const WARDEN_CELL: Vec2 = { x: 20, y: 22 };
 export const NODE_HP = 8;
@@ -306,14 +326,16 @@ export function createHeartMission(party: Party, opts: CampaignBattleOptions): M
   const seed = textSeed('серце:' + party.geo.minute);
   const map = connectedMap(seed, GATE_MAP, GATE_MAP, GATE_SPAWN, GATE_ZONE_CENTER);
   placeSquad(opts.squad);
-  const n = HEART_ENEMIES + extraEnemies(opts.squad.length);
+  const n = heartEscort(party.campaign.preset) + extraEnemies(opts.squad.length); // п32.5: за пресетом
+  const zone = [...GATE_SPAWN, ...GATE_EXTRA_CELLS];
+  const over = heartOverflowCells(map, n - zone.length, [...zone, WARDEN_CELL, ...opts.squad.map((u) => u.pos)]);
   const aliens = makeEnemies(
     gateMix(kindsForThreat(party.campaign.threat), seed, n),
-    [...GATE_SPAWN, ...GATE_EXTRA_CELLS],
+    [...zone, ...over],
     seed,
     map,
     [...opts.squad.map((u) => u.pos), WARDEN_CELL] // п29.5: дев'ята клітинка зони — Вартовому (і трутні її не беруть)
-  ); // п30.6 (ADR-0251): 7 + 1 за п'ятого — усі вісім клітинок зони
+  ); // п30.6 (ADR-0251): вісім клітинок зони; п32.5 (ADR-0264): решта — heartOverflowCells
   applyBroods(aliens, seed, { brood: 'mixed', threat: party.campaign.threat, champion: true });
   // п29.5 (ADR-0239): Вартовий і вузли — після виводків і чемпіона (бос чемпіоном не стає), без кидків RNG
   const warden = makeEnemy('warden', WARDEN_ID, 0, WARDEN_CELL, seed);

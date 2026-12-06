@@ -31,7 +31,7 @@ import { SCENARIOS } from '../core/scenarios';
 import { ALLY_PACT_THREAT, DEAL_DAYS, PATRON_DAY, STORY_CARDS, STORY_MONEY, STORY_THREAT, STORY_THREATS, STORY_TRUST } from '../core/story';
 import { DOCTRINE_ACCURACY, DOCTRINE_AID_BONUS, DOCTRINE_ASSAULT_AP, DOCTRINE_OVERWATCH, DOCTRINE_WINS } from '../core/doctrine';
 import { SEAL_RETRY_MINUTES, SEAL_RETURN_TRUST } from '../core/second-goal';
-import { HEART_ENEMIES, NODE_HP } from '../core/assault';
+import { HEART_ENEMIES, HEART_ESCORT, NODE_HP } from '../core/assault';
 import { ENEMY_KINDS, VOICE_DAMAGE, VOICE_EVERY } from '../core/enemies';
 import { FINALE_ESCORT, SORTIES, SORTIE_ENEMIES, SORTIE_TURN_LIMIT } from '../core/third-goal';
 import { BEYOND_SIZE } from '../core/beyond';
@@ -401,7 +401,13 @@ describe('п27.8: вкладка «Сюжет»', () => {
     expect(t).toContain('по одній у кожному з чотирьох районів');
     expect(t).toContain('повертається з довірою ' + SEAL_RETURN_TRUST);
     expect(t).toContain('поразка чи евакуація — +' + THREAT_BATTLE_LOST + ' загрози і повтор через добу');
-    expect(t).toContain('Серце Розриву — після всіх печатей: бій за правилами Брами, ' + HEART_ENEMIES + ' ворогів (+1 з 5-м бійцем)');
+    expect(t).toContain(
+      'Серце Розриву — після всіх печатей: бій за правилами Брами, ' +
+        HEART_ENEMIES +
+        ' ворогів (на «легкому» — ' +
+        HEART_ESCORT.легкий +
+        '; +1 з 5-м бійцем)'
+    ); // п32.5
     expect(t).toContain('і бос «Вартовий» (вкладка «Вороги й спорядження»)'); // п29.7 (ADR-0241)
     expect(t).toContain('другий рядок рахунку; поразка чи евакуація — +' + THREAT_HEART_LOST + ' загрози і повтор через добу'); // п30.6
     expect(t).toContain('+' + THREAT_PER_DAY + ' за добу');
@@ -409,7 +415,7 @@ describe('п27.8: вкладка «Сюжет»', () => {
 
   it('аудит PR #597: літерали README про сюжет і другу мету — числа ядра (README будується не з констант)', () => {
     expect(STORY_THREATS).toEqual([20, 40, 60, 75, 90]);
-    expect([SEAL_RETURN_TRUST, HEART_ENEMIES, THREAT_BATTLE_LOST, THREAT_HEART_LOST, THREAT_PER_DAY]).toEqual([25, 7, 10, 20, 2]); // п30.6
+    expect([SEAL_RETURN_TRUST, HEART_ENEMIES, THREAT_BATTLE_LOST, THREAT_HEART_LOST, THREAT_PER_DAY]).toEqual([25, 8, 10, 20, 2]); // п30.6; п32.5: супровід «Серця» «норми» — 8
     expect([CHAMPION_THREAT, CHAMPION_CHANCE]).toEqual([40, 0.5]);
     expect(STORY_CARDS.length).toBe(55); // README: «55 сюжетних карток (39 у першій меті, вісім у другій і вісім у третій)» (п30.9)
     // п30.3 (ADR-0248): README — доктрина, покровитель, угоди — числа ядра

@@ -9,7 +9,7 @@
 // Шар відображення (ADR-0037): умови й дії — ті самі виклики ядра, що й до п28.2; id кнопок старту — ті самі.
 
 import { hireCutPct } from '../core/base';
-import { HEART_ENEMIES, gateOpen } from '../core/assault';
+import { gateOpen, heartEscort } from '../core/assault';
 import { heartOpen, sealOpen } from '../core/second-goal';
 import { FINALE_ESCORT, SORTIES, SORTIE_ENEMIES, SORTIE_TURN_LIMIT, finaleOpen, sortieOpen } from '../core/third-goal';
 import { TICK_MINUTES, chebyshevWrap, detectedProbes, missionTargets, type Probe } from '../core/geo';
@@ -187,7 +187,7 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
       ? startButton('btn-heart', '▶ Атакувати Серце Розриву', why, busy, () => deps.launchHeart())
       : startButton('btn-seal-' + t, '▶ Закрити печать: ' + REGION_NAMES[t], why, busy, () => deps.launchSeal(t));
     const div = heart
-      ? row('op-final', '◎', 'Серце Розриву', 'фінал другої мети · ' + HEART_ENEMIES + ' ворогів')
+      ? row('op-final', '◎', 'Серце Розриву', 'фінал другої мети · ' + heartEscort(party.campaign.preset) + ' ворогів') // п32.5: за пресетом
       : row('op-final', '◎', 'Печать Розриву · ' + REGION_NAMES[t], 'друга мета · знищіть якір');
     append(div, btn);
   }

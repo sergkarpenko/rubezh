@@ -271,3 +271,20 @@ describe('п30.8: фінал «джерело Голосу»', () => {
     expect(document.getElementById('btn-finale')).toBeNull();
   });
 });
+
+// п32.5 (ADR-0264): число супроводу «Серця» — за пресетом партії (HEART_ESCORT 6 / 8 / 8)
+describe('п32.5: «Серце Розриву» в «Операціях»', () => {
+  it('рядок фіналу другої мети — супровід рівня партії', () => {
+    for (const [preset, n] of [
+      ['легкий', 6],
+      ['норма', 8],
+      ['складний', 8],
+    ] as const) {
+      const party = createParty(42, preset);
+      party.campaign.second = { sealed: [], heartReadyAt: party.geo.minute, victoryDay: null, score: null };
+      renderOperations(party, deps());
+      expect(rows()[0]).toBe('◎Серце Розриву · фінал другої мети · ' + n + ' ворогів▶ Атакувати Серце Розриву');
+      expect(document.getElementById('btn-heart')).not.toBeNull();
+    }
+  });
+});
