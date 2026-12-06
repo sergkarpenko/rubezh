@@ -81,6 +81,7 @@ export function pinchView(
 }
 
 // колесо: відношення масштабу для щипка (pinchView) за прокруткою; deltaMode 1 — рядки, 2 — сторінки
+// (оцінка: рядок ≈ 16 px, сторінка ≈ 800 px — точне значення браузер не дає)
 export function wheelRatio(deltaY: number, deltaMode: number, ctrl: boolean): number {
   const px = deltaMode === 1 ? deltaY * 16 : deltaMode === 2 ? deltaY * 800 : deltaY;
   if (!Number.isFinite(px)) return 1;
@@ -158,6 +159,7 @@ export function attachFieldZoom(cv: HTMLCanvasElement, deps: FieldZoomDeps): voi
   let last: { x: number; y: number } | null = null;
   let lastTap: TapMark | null = null;
   let pinch0: { v: FieldView; d: number; mid: { x: number; y: number } } | null = null;
+  let gesture0: { v: FieldView; mid: { x: number; y: number } } | null = null; // щипок трекпада Safari (gesture*)
 
   const pts = (list: TouchList): Pt[] => Array.from(list, (t) => ({ id: t.identifier, x: t.clientX, y: t.clientY }));
   const buf = (x: number, y: number): { x: number; y: number } => bufferPoint(x, y, cv.getBoundingClientRect(), cv);
@@ -175,6 +177,7 @@ export function attachFieldZoom(cv: HTMLCanvasElement, deps: FieldZoomDeps): voi
         mode = 'void';
         return;
       }
+      gesture0 = null; // дотик веде щипок сам (touch*): gesture* Safari, що прийшов раніше, не множить масштаб удруге
       const p = pts(ev.touches);
       if (p.length >= 2) {
         pinchStart(p[0], p[1]);
@@ -250,7 +253,6 @@ export function attachFieldZoom(cv: HTMLCanvasElement, deps: FieldZoomDeps): voi
   // п32.3 (ADR-0263, правило 12): колесо миші й трекпад — та сама функція, що й щипок (pinchView),
   // навколо курсора. Без ctrlKey і без збільшення прокрутка, що не міняє вид (від себе на ×1), гортає сторінку;
   // з ctrlKey (щипок трекпада) браузер сторінку не масштабує.
-  let gesture0: { v: FieldView; mid: { x: number; y: number } } | null = null;
   cv.addEventListener(
     'wheel',
     (ev) => {
@@ -284,6 +286,10 @@ export function attachFieldZoom(cv: HTMLCanvasElement, deps: FieldZoomDeps): voi
   cv.addEventListener('gesturechange', (e) => {
     const ev = e as GestureLike;
     if (gesture0 === null) return;
+    if (!deps.active() || mode !== 'idle') {
+      gesture0 = null; // бій закрито посеред жесту або щипок пальцями (touch*)
+      return;
+    }
     ev.preventDefault();
     const scale = ev.scale ?? 1;
     if (!Number.isFinite(scale) || scale <= 0) return;

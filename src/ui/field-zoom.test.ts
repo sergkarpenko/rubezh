@@ -360,6 +360,49 @@ describe('п32.3: масштаб колесом і трекпадом', () => {
     cv.dispatchEvent(wheelEv(-300));
     expect(view()).toEqual(FULL_VIEW);
   });
+  it('gesturestart раніше за touchstart двох пальців — вид веде лише щипок пальцями', () => {
+    const { cv, view } = setup();
+    cv.dispatchEvent(gestureEv('gesturestart', 1));
+    cv.dispatchEvent(
+      touchEv('touchstart', [
+        [200, 200],
+        [240, 200],
+      ])
+    );
+    cv.dispatchEvent(gestureEv('gesturechange', 2.5));
+    expect(view()).toEqual(FULL_VIEW);
+    cv.dispatchEvent(
+      touchEv('touchmove', [
+        [180, 200],
+        [260, 200],
+      ])
+    );
+    expect(view().s).toBeCloseTo(2);
+  });
+  it('бій закрито посеред жесту трекпада — gesturechange вид не міняє, ctrl-колесо знову працює', () => {
+    let on = true;
+    const cv = document.createElement('canvas');
+    cv.width = W;
+    cv.height = W;
+    cv.getBoundingClientRect = () => ({ ...rect, right: 490, bottom: 500, x: 10, y: 20, toJSON: () => ({}) });
+    let cur: FieldView = FULL_VIEW;
+    attachFieldZoom(cv, {
+      active: () => on,
+      view: () => cur,
+      setView: (v) => {
+        cur = v;
+      },
+      tapTapAt: () => false,
+      now: () => 0,
+    });
+    cv.dispatchEvent(gestureEv('gesturestart', 1));
+    on = false;
+    cv.dispatchEvent(gestureEv('gesturechange', 2));
+    expect(cur).toEqual(FULL_VIEW);
+    on = true;
+    cv.dispatchEvent(wheelEv(-20, true));
+    expect(cur.s).toBeCloseTo(Math.exp(0.2));
+  });
   it('без бою на екрані колесо й gesture* нічого не роблять і сторінку не тримають', () => {
     const { cv, views } = setup(false, false);
     const w = wheelEv(-300);
