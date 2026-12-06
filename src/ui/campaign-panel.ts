@@ -15,7 +15,7 @@ import { TICK_MINUTES, geoDay } from '../core/geo';
 import { CHAMPION_TROPHY_NAME, KEY_PROJECTS, missingTrophies, type ProjectDef } from '../core/research';
 import type { Party } from '../core/save';
 import { el } from './dom';
-import { daysText, ticksText } from './text';
+import { plural, ticksText } from './text';
 
 export type ThreatLevel = '' | 'warn' | 'crit';
 
@@ -266,7 +266,8 @@ export function defeatText(party: Party): string {
 // п33.3 (ADR-0265 п. 7): «Протримались N діб» — від доби входу в «Тримати місто» до поразки (чи поточної доби).
 export function heldText(party: Party): string {
   const c = party.campaign;
-  return 'Протримались ' + daysText(heldDays(c, c.defeatDay ?? geoDay(party.geo)));
+  // аудит п33.3: після «протримались» — знахідний відмінок («1 добу», «2 доби», «5 діб»)
+  return 'Протримались ' + plural(heldDays(c, c.defeatDay ?? geoDay(party.geo)), 'добу', 'доби', 'діб');
 }
 
 function defeatCause(party: Party): string {

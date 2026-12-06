@@ -164,7 +164,7 @@ export function copyThird(t: ThirdGoalState): ThirdGoalState {
 // ціла хвилина ≥ 0 і лише поки не всі вилазки виграно. п30.8 (ADR-0253): повтор фіналу — ціла хвилина ≥ 0 лише після
 // всіх вилазок і до третьої перемоги; доба (ціла, не раніша за добу «Серця») і рахунок третьої перемоги — разом, лише після всіх вилазок і
 // лише за статусу «перемога», а статус «перемога» в третій меті — лише з ними.
-export function validThird(v: unknown, c: { status: unknown; second?: unknown }): boolean {
+export function validThird(v: unknown, c: { status: unknown; second?: unknown; defeatDay?: unknown }): boolean {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
   const s = c.second as { score?: unknown; victoryDay?: unknown } | undefined;
   if (s === undefined || s === null || s.score === null || s.score === undefined) return false;
@@ -181,7 +181,14 @@ export function validThird(v: unknown, c: { status: unknown; second?: unknown })
   if (t.finaleReadyAt !== undefined && (!minute(t.finaleReadyAt) || !all || won)) return false;
   // п33.3 (ADR-0265 п. 4): «Тримати місто» — лише після третьої перемоги, доба входу (ціла) не раніша за її добу;
   // статус тоді — «триває» чи «поразка», не «перемога»
+  // (аудит п33.3: доба поразки — не раніша за добу входу)
   if (t.holdDay !== undefined)
-    return won && Number.isInteger(t.holdDay) && (t.holdDay as number) >= (t.victoryDay as number) && c.status !== 'перемога';
+    return (
+      won &&
+      Number.isInteger(t.holdDay) &&
+      (t.holdDay as number) >= (t.victoryDay as number) &&
+      c.status !== 'перемога' &&
+      !(typeof c.defeatDay === 'number' && c.defeatDay < (t.holdDay as number))
+    );
   return won === (c.status === 'перемога');
 }

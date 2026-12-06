@@ -1375,7 +1375,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
           ...opts,
           threat: party.campaign.threat,
           preset: party.campaign.preset,
-          ngEnemies: bonusEnemies(party), // п33.2: щабель НГ+
+          ngEnemies: bonusEnemies(party), // п33.2: щабель НГ+; п33.3: «Тримати місто»
         });
         m.briefing.reward = reward;
         startIncident(party.campaign.incidents, party.geo.log, incidentId, party.geo.minute);

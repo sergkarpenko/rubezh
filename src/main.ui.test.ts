@@ -1798,7 +1798,7 @@ describeScenario('п18.3: загроза 100 — поразка; перемог�
     for (const id of ['btn-sortie', 'btn-finale', 'btn-heart', 'btn-gate']) expect(document.getElementById(id)).toBeNull();
     passDay();
     expect($('clock').textContent).toBe('Д2 00:00');
-    expect($('campaign-goal').textContent).toContain('Тримати місто. Протримались 1 доба.');
+    expect($('campaign-goal').textContent).toContain('Тримати місто. Протримались 1 добу.');
     expect($('campaign-victory').classList.contains('hidden')).toBe(true); // екран не повертається
     expect($('campaign-score').textContent).toBe('1\u00a0600');
   });

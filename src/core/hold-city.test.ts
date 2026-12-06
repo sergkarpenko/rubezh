@@ -175,6 +175,14 @@ describe('п33.3: сейв v8 і детермінізм', () => {
     expect(() => deserializeParty(bad((c) => (c.third.holdDay = (c.third.victoryDay as number) - 1)))).toThrow();
     expect(() => deserializeParty(bad((c) => (c.third.holdDay = 1.5 + (c.third.victoryDay as number))))).toThrow();
     expect(() => deserializeParty(bad((c) => (c.status = 'перемога')))).toThrow();
+    expect(() =>
+      deserializeParty(
+        bad((c) => {
+          c.status = 'поразка';
+          (c as { defeatDay?: number }).defeatDay = (c.third.holdDay as number) - 1;
+        })
+      )
+    ).toThrow();
     // без третьої перемоги — і без доби входу
     expect(() =>
       deserializeParty(
