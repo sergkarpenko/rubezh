@@ -61,7 +61,7 @@ import {
   type Vec2,
   type Weapon,
 } from './combat';
-import { findPath, knownUnitAt, sideVisibleCells, visibleEnemies } from './map';
+import { findPath, knownUnitAt, visibleEnemies, type SeenCells } from './map';
 import {
   MODE_PRIORITY,
   better,
@@ -79,8 +79,22 @@ import { ALIEN_SPAWN, SQUAD_SPAWN, missionOutcome } from './mission';
 
 // п32.4 (ADR-0263, 277 (д)): шлях бота загону — з туманом, як у гравця (ADR-0081): юніт поза видимими клітинками
 // загону (і невидимий привид) шляху не закриває, а рух зупиняється перед ним (`moveUnit` зі `stopAtUnit`).
-function fog(state: GameState): ReadonlySet<string> {
-  return sideVisibleCells(state, 'player');
+// Лінива перевірка (Т.338, аудит CI PR #684): шлях питає туман лише про клітинки з юнітами, тож замість усіх
+// видимих клітинок (`sideVisibleCells`, дорого на кожну дію) — `sideSees` за запитом, з пам'яттю на одну дію;
+// правило те саме (combat.ts: `sideSees` — те саме, що `sideVisibleCells`).
+function fog(state: GameState): SeenCells {
+  const memo = new Map<string, boolean>();
+  return {
+    has(k: string): boolean {
+      let v = memo.get(k);
+      if (v === undefined) {
+        const [x, y] = k.split(',').map(Number);
+        v = sideSees(state, 'player', { x, y });
+        memo.set(k, v);
+      }
+      return v;
+    },
+  };
 }
 
 // Хід бота шляхом з туманом: true — юніт зробив хоч крок; false — перший крок закрив невідомий юніт: ходу немає,

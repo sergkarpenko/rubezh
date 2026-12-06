@@ -21,7 +21,7 @@ import {
   type Vec2,
   type Weapon,
 } from './combat';
-import { findPath, knownUnitAt } from './map';
+import { findPath, knownUnitAt, type SeenCells } from './map';
 
 // Пріоритет режимів пострілу: за очікуваним пошкодженням на постріл.
 export const MODE_PRIORITY: ShotMode[] = ['auto', 'aimed', 'snap'];
@@ -48,7 +48,7 @@ export function nearestEnemy(u: Unit, enemies: Unit[]): Unit {
 // Порядок цілей фіксований (+x, -x, +y, -y) — при рівній довжині
 // перемагає перший знайдений шлях (детермінізм).
 // п32.4 (ADR-0263, 277 (д)): seen — туман того, хто планує (як findPath, ADR-0081); без нього — як до п32.4.
-export function bestPathToNeighbors(state: GameState, u: Unit, cells: Vec2[], budget: number, seen?: ReadonlySet<string>): Vec2[] | null {
+export function bestPathToNeighbors(state: GameState, u: Unit, cells: Vec2[], budget: number, seen?: SeenCells): Vec2[] | null {
   if (budget <= 0) return null;
   const goals: Vec2[] = [];
   for (const p of cells) {
@@ -64,7 +64,7 @@ export function bestPathToNeighbors(state: GameState, u: Unit, cells: Vec2[], bu
 }
 
 // Шлях до клітинки поруч із ціллю, обрізаний до наявних AP.
-export function pathToward(state: GameState, u: Unit, target: Unit, seen?: ReadonlySet<string>): Vec2[] | null {
+export function pathToward(state: GameState, u: Unit, target: Unit, seen?: SeenCells): Vec2[] | null {
   return bestPathToNeighbors(state, u, [target.pos], u.ap, seen);
 }
 
@@ -79,7 +79,7 @@ export interface Reach {
 // п20.3: перенесено з ai.ts — ним користуються і ШІ ворогів, і бот загону.
 // п26.2 (ADR-0214): avoid — клітинки, через які обхід не йде (зона дозору); без нього — як до п26.2.
 // п32.4 (ADR-0263, 277 (д)): fog — туман того, хто планує: юніт поза ним клітинку не закриває (knownUnitAt).
-export function reachable(state: GameState, start: Vec2, steps: number, avoid?: (p: Vec2) => boolean, fog?: ReadonlySet<string>): Reach[] {
+export function reachable(state: GameState, start: Vec2, steps: number, avoid?: (p: Vec2) => boolean, fog?: SeenCells): Reach[] {
   const out: Reach[] = [];
   const seen = new Set<string>([start.x + ',' + start.y]);
   let frontier: Reach[] = [{ pos: start, path: [] }];
@@ -179,7 +179,7 @@ export function coverStep(
   budget: number,
   keep?: (pos: Vec2) => boolean,
   avoid?: (pos: Vec2) => boolean, // п26.2: кандидати — лише шляхом поза зоною дозору
-  seen?: ReadonlySet<string> // п32.4 (277 (д)): туман бота загону; без нього — як до п32.4
+  seen?: SeenCells // п32.4 (277 (д)): туман бота загону; без нього — як до п32.4
 ): Vec2[] | null {
   if (!state.cover || greedy === null || greedy.length === 0) return greedy;
   if (movedThisTurn(state, u)) return null; // уже зайняв клітинку цього ходу — постріл або дозор, не далі
