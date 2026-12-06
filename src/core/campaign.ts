@@ -134,6 +134,10 @@ export interface CampaignState {
   doctrine?: DoctrineId;
   // п30.7 (ADR-0252): третя мета «По той бік» — з «Грати далі» після «Серця»; без поля — першої чи другої мети.
   third?: ThirdGoalState;
+  // п33.2 (ADR-0265 п. 3): щабель «Нової гри+» 1..NG_PLUS_MAX; без поля — 0, кампанія як досі.
+  ngPlus?: number;
+  // п33.2: накопичена дробова частка загрози щабля — ціле 0 ≤ x < 100^ngPlus (ngThreatDelta); без поля — 0.
+  threatCarry?: number;
 }
 
 // п30.2 (ADR-0247; ADR-0246 п. 11, рішення власника «Три, як в ADR»): союзник розвилки діє до кінця партії.
@@ -237,6 +241,36 @@ export function campaignThreatDelta(c: Pick<CampaignState, 'allies' | 'threat'>,
   return threatDelta(log, i);
 }
 
+// п33.2 (ADR-0265 п. 3; числа — кандидати, п33.6 підбирає): щабель «Нової гри+» — до НГ+3; на щабель у кожному бою
+// +NG_PLUS_ENEMIES ворог, а приріст загрози від подій множиться на NG_PLUS_THREAT_PCT % (складно: щабель n — ×1,25^n).
+export const NG_PLUS_MAX = 3;
+export const NG_PLUS_ENEMIES = 1;
+export const NG_PLUS_THREAT_PCT = 125;
+
+/** Щабель «Нової гри+» кампанії (0 — звичайна партія). */
+export function ngTier(c: Pick<CampaignState, 'ngPlus'>): number {
+  return c.ngPlus ?? 0;
+}
+
+/** Скільки ворогів додає щабель «Нової гри+» у кожному бою. */
+export function ngEnemies(c: Pick<CampaignState, 'ngPlus'>): number {
+  return ngTier(c) * NG_PLUS_ENEMIES;
+}
+
+// п33.2: приріст загрози з урахуванням щабля — ціла арифметика без кидків RNG. Лише додатні прирости множаться на
+// (NG_PLUS_THREAT_PCT / 100)^n; дробова частка лишається в `threatCarry` (у сотих^n), тож округлення нічого не губить.
+// Від'ємні (виграна місія −1) і нульові — як без щабля. Щабель 0 — delta байт-у-байт, `threatCarry` не з'являється.
+export function ngThreatDelta(c: Pick<CampaignState, 'ngPlus' | 'threatCarry'>, delta: number): number {
+  const n = ngTier(c);
+  if (n === 0 || delta <= 0) return delta;
+  const den = 100 ** n;
+  const num = delta * NG_PLUS_THREAT_PCT ** n + (c.threatCarry ?? 0);
+  const carry = num % den;
+  if (carry > 0) c.threatCarry = carry;
+  else delete c.threatCarry;
+  return (num - carry) / den;
+}
+
 // Підсумковий рахунок партії — похідні метрики без нового стану (ADR-0033).
 export function campaignScore(geo: GeoState, roster: Roster, econ: EconomyState): CampaignScore {
   const probesShotDown = countEvents(geo.log, 'probe_shot_down');
@@ -283,7 +317,9 @@ export function campaignTick(ctx: CampaignContext, campaign: CampaignState): voi
   while (campaign.threatCursor < log.length) {
     const i = campaign.threatCursor;
     campaign.threatCursor += 1;
-    campaign.threat = Math.max(0, Math.min(THREAT_MAX, campaign.threat + campaignThreatDelta(campaign, log, i)));
+    // п33.2 (ADR-0265 п. 3): на щаблі «Нової гри+» приріст загрози множиться (ngThreatDelta)
+    const delta = ngThreatDelta(campaign, campaignThreatDelta(campaign, log, i));
+    campaign.threat = Math.max(0, Math.min(THREAT_MAX, campaign.threat + delta));
     if (campaign.threat >= THREAT_MAX) {
       const score = campaignScore(ctx.geo, ctx.roster, ctx.econ);
       campaign.status = 'поразка';

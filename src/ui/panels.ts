@@ -34,7 +34,7 @@ import { canIntercept, renderOperations, secondTargets } from './operations-pane
 export { fighterReady, nearestReady, secondTargets } from './operations-panel';
 import { dailyAllowance, hirePrice, missionBonus } from '../core/economy';
 import { radarRange } from '../core/research';
-import { allowancePct } from '../core/campaign';
+import { allowancePct, ngTier } from '../core/campaign';
 import type { Vec2 } from '../core/combat';
 // П11.6 (ADR-0058): екіпірування в картці солдата ростеру — броня/оптика
 // (постійні), аптечка/граната (витратні); дії — лише на геосцені.
@@ -734,6 +734,10 @@ export function createPanels(deps: PanelsDeps): Panels {
     renderThreatChip(party);
     el('campaign-progress').textContent = 'Д' + geoDay(party.geo); // п18.3: без «/30» — таймера 30 діб немає (рішення власника «А. Мінімум»)
     el('campaign-progress').classList.toggle('hidden', deps.inBattle());
+    // п33.2 (ADR-0265 п. 7): чип щабля «Нової гри+» — лише в НГ+ і поза боєм, як чип доби
+    const tier = ngTier(party.campaign);
+    el('ng-plus').textContent = 'НГ+' + tier;
+    el('ng-plus').classList.toggle('hidden', tier === 0 || deps.inBattle());
     renderGoalPanel(party);
     // П8.3a: endless (рішення власника 2026-10-15) — «Грати далі» ховає екран,
     // але статус «перемога» і зафіксований рахунок лишаються (EARS Фази 8)

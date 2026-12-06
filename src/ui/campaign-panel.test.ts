@@ -32,7 +32,7 @@ function dom(): void {
   document.body.innerHTML = `
     <span id="threat"></span>
     <div id="campaign-goal"></div>
-    <section id="campaign-victory" class="hidden"><p id="campaign-victory-text"></p><span id="campaign-score"></span><div id="campaign-score-lines"></div><p id="campaign-first-score" class="hidden"></p></section>
+    <section id="campaign-victory" class="hidden"><p id="campaign-victory-text"></p><span id="campaign-score"></span><div id="campaign-score-lines"></div><p id="campaign-first-score" class="hidden"></p><button id="btn-ng-plus" class="hidden" disabled></button></section>
     <section id="campaign-defeat" class="hidden"><p id="campaign-defeat-text"></p><span id="campaign-defeat-score"></span><div id="campaign-defeat-lines"></div></section>`;
 }
 
@@ -150,6 +150,9 @@ describe('п18.5: екрани кінця партії (рішення влас�
     renderEndScreens(p, true, false);
     expect($('campaign-victory').classList.contains('hidden')).toBe(false);
     expect($('campaign-defeat').classList.contains('hidden')).toBe(true);
+    // п33.2 (ADR-0265 п. 1): «Нова гра+» — лише після третьої перемоги
+    expect($('btn-ng-plus').classList.contains('hidden')).toBe(true);
+    expect(($('btn-ng-plus') as HTMLButtonElement).disabled).toBe(true);
     expect($('campaign-victory-text').textContent).toBe(
       'Брама Розриву зачинена на 41-й добі. «Грати далі» — друга мета: закрити Розрив у районах і знищити його Серце.'
     );
@@ -305,6 +308,8 @@ describe('п27.4: друга мета — «що далі», ланцюжок, �
     );
     renderEndScreens(p, true, false);
     expect($('campaign-victory-text').textContent).toBe('Аватара Голосу знищено на 2-й добі — Розрив замовк, кампанію завершено.');
+    expect($('btn-ng-plus').classList.contains('hidden')).toBe(false); // п33.2: після третьої перемоги — «Нова гра+»
+    expect(($('btn-ng-plus') as HTMLButtonElement).disabled).toBe(false);
     expect($('campaign-score').textContent).toBe(scoreNumber(p.campaign.third!.score!.total));
   });
 

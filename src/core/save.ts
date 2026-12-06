@@ -52,6 +52,7 @@ import {
   THREAT_MAX,
   ASSAULT_THRESHOLDS,
   ALLY_IDS,
+  NG_PLUS_MAX,
   type AllyId,
   type CampaignState,
   type DifficultyPreset,
@@ -400,6 +401,9 @@ interface CampaignSave {
   doctrine?: DoctrineId;
   // п30.7 (ADR-0252): третя мета — лише у v8, необов'язкове (без поля — першої чи другої мети)
   third?: ThirdGoalState;
+  // п33.2 (ADR-0265): щабель «Нової гри+» і дробова частка загрози щабля — лише у v8, необов'язкові
+  ngPlus?: number;
+  threatCarry?: number;
 }
 
 // Загроза кампанії — у сейвах з v3 (п18.3).
@@ -552,6 +556,14 @@ function campaignBattleFields(c: Pick<CampaignSave, 'assaults' | 'assaultPending
   };
 }
 
+// п33.2 (ADR-0265): поля «Нової гри+» — копія лише заданих (сейв звичайної партії — як до п33.2).
+function ngFields(c: Pick<CampaignSave, 'ngPlus' | 'threatCarry'>): Partial<CampaignSave> {
+  return {
+    ...(c.ngPlus !== undefined ? { ngPlus: c.ngPlus } : {}),
+    ...(c.threatCarry !== undefined ? { threatCarry: c.threatCarry } : {}),
+  };
+}
+
 // П9.2: прапорці підказок у сейві; відсутнє поле (старі сейви) = усі false.
 interface HintsSave {
   intercept: boolean;
@@ -679,6 +691,7 @@ export function serializeParty(party: Party, savedAt: string = ''): string {
         ...(party.campaign.allies?.length ? { allies: party.campaign.allies.slice() } : {}), // п30.2 (ADR-0247)
         ...(party.campaign.doctrine !== undefined ? { doctrine: party.campaign.doctrine } : {}), // п30.3 (ADR-0248)
         ...(party.campaign.third ? { third: copyThird(party.campaign.third) } : {}), // п30.7 (ADR-0252)
+        ...ngFields(party.campaign), // п33.2 (ADR-0265): щабель «Нової гри+» — лише заданий
       },
       hints: { ...party.hints },
       research: {
@@ -909,6 +922,20 @@ function parseSave(json: string): SaveData {
   // п30.7 (ADR-0252): третя мета — лише у v8, лише після перемоги над «Серцем» і лише коректна (validThird)
   if (ccsv?.third !== undefined && (data.version !== SAVE_VERSION || !validThird(ccsv.third, ccsv))) {
     fail('Пошкоджені дані збереження: третя мета');
+  }
+  // п33.2 (ADR-0265): щабель «Нової гри+» — лише у v8, ціле 1..NG_PLUS_MAX; дробова частка загрози — лише зі щаблем,
+  // ціле 0 < x < 100^щабель (ngThreatDelta)
+  if (
+    ccsv !== undefined &&
+    ((ccsv.ngPlus !== undefined &&
+      (data.version !== SAVE_VERSION || !Number.isInteger(ccsv.ngPlus) || ccsv.ngPlus < 1 || ccsv.ngPlus > NG_PLUS_MAX)) ||
+      (ccsv.threatCarry !== undefined &&
+        (ccsv.ngPlus === undefined ||
+          !Number.isInteger(ccsv.threatCarry) ||
+          ccsv.threatCarry <= 0 ||
+          ccsv.threatCarry >= 100 ** (ccsv.ngPlus as number))))
+  ) {
+    fail('Пошкоджені дані збереження: «Нова гра+»');
   }
   // П9.2: поле hints опційне (старі сейви) — але якщо є, має бути об'єктом.
   if (data.state.hints !== undefined && (typeof data.state.hints !== 'object' || data.state.hints === null)) {
@@ -1266,6 +1293,7 @@ export function deserializeParty(json: string): Party {
       ...('allies' in cc && cc.allies !== undefined ? { allies: cc.allies.slice() } : {}), // п30.2 (ADR-0247)
       ...('doctrine' in cc && cc.doctrine !== undefined ? { doctrine: cc.doctrine } : {}), // п30.3 (ADR-0248)
       ...('third' in cc && cc.third !== undefined ? { third: copyThird(cc.third) } : {}), // п30.7 (ADR-0252)
+      ...ngFields(cc), // п33.2 (ADR-0265)
     },
     // П9.2: відсутнє поле hints (старі сейви) = усі підказки ще не показано.
     hints: { ...defaultHints(), ...(data.state.hints ?? {}) },

@@ -8,7 +8,15 @@
 // (createHeartMission, assault.ts), його перемога — другий рядок рахунку (second.score) і знову «перемога».
 // ADR-0002: чисте ядро; ADR-0003: RNG не викликається — сід бою — FNV-1a рядка (textSeed).
 
-import { THREAT_MAX, campaignScore, campaignThreatDelta, sealsDone, type CampaignState, type SecondGoalState } from './campaign';
+import {
+  THREAT_MAX,
+  campaignScore,
+  campaignThreatDelta,
+  ngThreatDelta,
+  sealsDone,
+  type CampaignState,
+  type SecondGoalState,
+} from './campaign';
 
 export { sealsDone };
 import { geoDay } from './geo';
@@ -54,7 +62,7 @@ export function settleTail(party: Party, victory: 'campaign_victory' | 'campaign
     capped = REGION_IDS.some((id) => !c.regions[id].out && free[id].out);
   }
   while (c.threatCursor < end) {
-    const t = c.threat + campaignThreatDelta(c, log, c.threatCursor);
+    const t = c.threat + ngThreatDelta(c, campaignThreatDelta(c, log, c.threatCursor)); // п33.2: щабель НГ+
     c.threatCursor += 1;
     if (t > THREAT_MAX - 1) capped = true;
     c.threat = Math.max(0, Math.min(THREAT_MAX - 1, t));

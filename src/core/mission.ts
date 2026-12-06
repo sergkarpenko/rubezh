@@ -110,6 +110,31 @@ export function extraEnemies(n: number): number {
   return Math.max(0, n - EXTRA_ENEMY_FROM + 1);
 }
 
+// п33.2 (ADR-0265 п. 3): клітинки ворогів понад зону появи — кільця Чебишева навколо `center` від другого (перше —
+// зона 3 × 3), у кільці — рядками згори вниз, зліва направо; прохідні, вільні (`taken`), досяжні з `from`. Без RNG.
+// Узагальнення `heartOverflowCells` (п32.5, assault.ts) для будь-якого бою.
+export function overflowCells(map: GameMap, center: Vec2, from: Vec2, count: number, taken: readonly Vec2[]): Vec2[] {
+  const out: Vec2[] = [];
+  const busy = (c: Vec2): boolean => [...taken, ...out].some((t) => t.x === c.x && t.y === c.y);
+  for (let r = 2; r < Math.max(map.width, map.height) && out.length < count; r++)
+    for (let dy = -r; dy <= r && out.length < count; dy++)
+      for (let dx = -r; dx <= r && out.length < count; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const c = { x: center.x + dx, y: center.y + dy };
+        if (isInside(map, c) && !isImpassable(map, c) && !busy(c) && reachable(map, from, [c])) out.push(c);
+      }
+  return out;
+}
+
+// п33.2: зона появи ворогів, доповнена `overflowCells`, коли ворогів (n) більше за її клітинки; інакше — зона як є
+// (склад і мапа щабля 0 — байт-у-байт).
+export function withOverflow(map: GameMap, zone: readonly Vec2[], n: number, center: Vec2, from: Vec2, avoid: readonly Vec2[]): Vec2[] {
+  if (n <= zone.length) return [...zone];
+  const over = overflowCells(map, center, from, n - zone.length, [...zone, ...avoid]);
+  if (over.length < n - zone.length) throw new Error('Немає клітинок для ' + n + ' ворогів'); // аудит п33.2: збій — явний
+  return [...zone, ...over];
+}
+
 // Висадити загін: перевірки і позиції — спільні для місії, штурму й фіналу (assault.ts).
 // п26.4 (ADR-0216): cells — клітинки висадки місії зонда (кут за сідом); без них — SPAWN_CELLS, як досі.
 export function placeSquad(squad: Unit[], cells: readonly Vec2[] = SPAWN_CELLS): void {
@@ -463,6 +488,8 @@ export interface CreateMissionOptions {
   threat?: number;
   // п26.6 (ADR-0218): пресет партії — фланг ворога (flankCoverFor); без поля — як до п26.6 («складний»).
   preset?: DifficultyPreset;
+  // п33.2 (ADR-0265 п. 3): ворогів понад склад за щабель «Нової гри+» (ngEnemies кампанії); без поля — 0.
+  ngEnemies?: number;
 }
 
 // п26.6 (ADR-0218; ADR-0213 п. 21, рішення власника — п. 1 ADR-0218): на «легкому» й «нормі» ворог обходить
@@ -769,10 +796,18 @@ function districtBattle(
   // П12.6 (ADR-0064): «демон Розриву», не «прибулець».
   // п22.4 (ADR-0186): надбавка за великий загін (п22.8 — +1 лише за п'ятого); загін до чотирьох — склад байт-у-байт.
   // п29.2 (ADR-0236 п. 2): місце зграї — SWARM_SIZE трутнів поруч, тож юнітів може бути більше за n.
-  const n = baseAliens + extraEnemies(squad.length);
+  const n = baseAliens + extraEnemies(squad.length) + (opts.ngEnemies ?? 0); // п33.2: щабель НГ+
+  const zone = toEnemy([...ALIEN_SPAWN, ...ALIEN_EXTRA_CELLS]);
   const aliens: Unit[] = makeEnemies(
     enemyMix(kindsForThreat(opts.threat ?? 0), n, seed),
-    toEnemy([...ALIEN_SPAWN, ...ALIEN_EXTRA_CELLS]),
+    withOverflow(
+      map,
+      zone,
+      n,
+      toEnemy(ALIEN_SPAWN)[0],
+      squad[0].pos,
+      squad.map((u) => u.pos)
+    ),
     seed,
     map,
     squad.map((u) => u.pos)
