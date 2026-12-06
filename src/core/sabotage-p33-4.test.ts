@@ -15,7 +15,7 @@ import {
   type IncidentsState,
 } from './incidents';
 import { SABOTAGE_FUSE, SQUAD_SPAWN, createIncidentMission, makeSoldier, missionOutcome, sabotageCharges, type Mission } from './mission';
-import { autoBattle } from './ai-bot';
+import { DemoSteps, autoBattle } from './ai-bot';
 import { createRegions, REGION_IDS, type RegionId } from './regions';
 
 function sabotageMission(seed = 5, region: RegionId = 'west', threat = SABOTAGE_THREAT): Mission {
@@ -158,6 +158,8 @@ describe('п33.4: місія «Диверсії» — заряди, дія, ві
     expect(s.log.at(-1)).toEqual({ type: 'charge_planted', unitId: f.id, pos: { x: 2, y: 17 }, left: 2 });
     expect(plantBlock(s, f)).toBe('cell'); // уже закладено
     expect(blastIn(s)).toBeUndefined();
+    endTurn(s);
+    expect(plantBlock(s, f)).toBe('none'); // хід ворогів
   });
 
   it('після третього заряду — «Вибух через 5…1», на початку 5-го ходу після нього бійці поза зоною гинуть', () => {
@@ -230,6 +232,22 @@ describe('п33.4: бот грає «Диверсію»', () => {
     autoBattle(a, undefined, undefined, false);
     autoBattle(b, undefined, undefined, false);
     expect(JSON.stringify(a.log)).toBe(JSON.stringify(b.log));
+  });
+
+  it('«Авто» в UI (DemoSteps з «Позицією» й розвідкою) доводить бій до кінця; на заряді без AP боєць чекає', () => {
+    for (const seed of [3, 8, 13]) {
+      const s = sabotageMission(seed, 'north').state;
+      const d = new DemoSteps(240, 'cover');
+      while (!d.step(s).over);
+      expect(missionOutcome(s)).not.toBe('триває');
+    }
+    const s = sabotageMission().state;
+    const f = fighters(s)[0];
+    place(s, f, 17, 17);
+    f.ap = PLANT_AP_COST - 1;
+    autoBattle(s, 1);
+    expect(s.sabotage!.planted).toEqual([false, false, false]);
+    expect(f.pos).toEqual({ x: 17, y: 17 });
   });
 
   it('20 сідів: бот закладає всі заряди й виходить до вибуху здебільшого; перемога — лише після трьох зарядів', () => {
