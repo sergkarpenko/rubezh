@@ -440,7 +440,7 @@ function hasBasePlan(version: number): boolean {
 
 // п23.4: інциденти сейва v6 — до двох, id `incidentN` з N < nextId без повторів, тип і район з каталогу,
 // клітинка в межах свого району, вікно — рівно INCIDENT_WINDOW_MINUTES, доба розіграшу — 1..поточна.
-// п29.5: тип — з п'яти (INCIDENT_TYPES), nestDay — необов'язковий.
+// п29.5: тип — з INCIDENT_TYPES (п33.4: шість, з «Диверсією»), nestDay — необов'язковий.
 // п30.4 (ADR-0249): pair — лише у v8 (pairOk): парний інцидент є в переліку, вказує назад, інший район, те саме вікно.
 function validIncidents(v: unknown, geo: GeoSave, pairOk: boolean): boolean {
   if (v === null || typeof v !== 'object' || Array.isArray(v)) return false;

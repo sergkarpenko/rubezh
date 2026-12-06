@@ -87,8 +87,8 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
   });
 
   it('поява інцидентів і «Гнізда»: імовірність, частки, поріг, проміжок і вікно', () => {
-    const types = INCIDENT_TYPES.length;
-    expect(INCIDENT_TYPES[types - 1]).toBe('гніздо');
+    const types = INCIDENT_TYPES.indexOf('гніздо') + 1; // п33.4: «Диверсія» — шостою; README про неї — п33.6
+    expect(types).toBe(5);
     expect(readme).toContain('з імовірністю ' + dec(INCIDENT_CHANCE) + " з'являється інцидент");
     expect(readme).toContain('«Оборона» чи «Ескорт» (по 1/' + (types - 1) + ')');
     expect(readme).toContain('з загрози ' + NEST_THREAT + ', не частіше раз на ' + NEST_GAP_DAYS + ' доби, — ще й «Гніздо»');

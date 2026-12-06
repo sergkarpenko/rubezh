@@ -87,7 +87,7 @@ function enemyTurns(s: GameState, n: number): void {
 
 describe("п29.5 (EARS 6): «Гніздо» — п'ятий тип з загрози 17, не частіше, ніж раз на 3 доби", () => {
   it("перелік — п'ять типів, «Гніздо» в кінці; поріг 17, пауза 3 доби", () => {
-    expect(INCIDENT_TYPES).toEqual(['порятунок', 'якір', 'оборона', 'ескорт', 'гніздо']);
+    expect(INCIDENT_TYPES.slice(0, 5)).toEqual(['порятунок', 'якір', 'оборона', 'ескорт', 'гніздо']); // п33.4: шоста — «Диверсія»
     expect([NEST_THREAT, NEST_GAP_DAYS]).toEqual([17, 3]);
   });
 
@@ -112,8 +112,8 @@ describe("п29.5 (EARS 6): «Гніздо» — п'ятий тип з загро
       n++;
       count[five.type] = (count[five.type] ?? 0) + 1;
     }
-    for (const t of INCIDENT_TYPES) expect(count[t] / n).toBeGreaterThan(0.15);
-    for (const t of INCIDENT_TYPES) expect(count[t] / n).toBeLessThan(0.25);
+    for (const t of INCIDENT_TYPES.slice(0, 5)) expect(count[t] / n).toBeGreaterThan(0.15); // п33.4: без «Диверсії»
+    for (const t of INCIDENT_TYPES.slice(0, 5)) expect(count[t] / n).toBeLessThan(0.25);
   });
 
   it('incidentsTick: нижче 17 «Гнізда» немає; з 17 — є, і між двома «Гніздами» не менше 3 діб; nestDay — доба появи', () => {

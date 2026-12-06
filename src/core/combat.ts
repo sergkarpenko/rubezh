@@ -204,6 +204,8 @@ export type GameEvent =
   // п29.5 (ADR-0239): матка покликала зграю (у кінці ходу ворогів); бос перейшов у другу стадію (після події шкоди);
   // щит Вартового поглинув шкоду влучання (перед подією шкоди)
   | { type: 'nest_call'; unitId: string; spawned: string[] }
+  | { type: 'charge_planted'; unitId: string; pos: Vec2; left: number } // п33.4: left — незакладених після цього
+  | { type: 'blast'; killed: string[] } // п33.4: вибух «Диверсії»; загиблі — далі подіями death
   | { type: 'boss_stage'; unitId: string }
   // п30.8 (ADR-0253): «Хвиля Голосу» Аватара — шкода кожному бійцю, якого він бачить (смерті — слідом)
   | { type: 'voice_wave'; unitId: string; hits: { unitId: string; damage: number }[] }
@@ -236,6 +238,18 @@ export interface VoiceRule {
   // п32.2 (ADR-0263, рішення власника, правило 2 «Б»): Аватар заглушений «Глушником» у цьому ході ворогів —
   // у його кінці «Хвилі Голосу» немає (лічильник іде); ставить endTurn на початку ходу, знімає voiceWave
   jammed?: boolean;
+}
+
+// п33.4 (ADR-0265 п. 5): «Диверсія» — точки зарядів (`charges`) і які закладено (`planted`, той самий порядок).
+// Після останнього заряду `blastTurn` = хід загону + `fuse`: на початку ходу загону `blastTurn` вибух — бійці
+// поза зоною висадки (`evacZone`) гинуть (`blown`). Без поля — бій як до п33.4.
+export interface SabotageRule {
+  charges: Vec2[];
+  planted: boolean[];
+  fuse: number;
+  blastTurn?: number;
+  armedAt?: number; // скільки було евакуйованих у мить останнього заряду (перемога — евакуація після нього)
+  blown?: true;
 }
 
 export interface NestRule {
@@ -334,6 +348,7 @@ export interface GameState {
   escort?: { id: string; zone: Vec2[] };
   // п29.5 (ADR-0239): «Гніздо» — перемога, коли матку вбито; правило виклику зграї — `NestRule`
   nest?: NestRule;
+  sabotage?: SabotageRule; // п33.4 (ADR-0265 п. 5): «Диверсія» — заряди і вибух
   voice?: VoiceRule; // п30.8 (ADR-0253): фінал третьої мети — «Хвиля Голосу» Аватара
   // п26.6 (ADR-0218; ADR-0213 п. 21): фланг ворога (ai.ts flankStep) — лише на клітинку з власним укриттям
   // від бійців (пресети «легкий» і «норма», flankCoverFor у mission.ts); без поля — фланг як на п26.2.
@@ -396,6 +411,7 @@ export const SURGEON_AID_AMOUNT = 5; // «Хірург»: «Польова до�
 export const RESCUER_EXTRA_USES = 1; // «Рятівник»: «Польова допомога» двічі за бій
 
 export const EVAC_AP_COST = 2; // П15.2 (ADR-0075): «Евакуація» — 2 AP (кандидат, probe П15.5)
+export const PLANT_AP_COST = 2; // п33.4 (ADR-0265 п. 5): «Закласти заряд» — дія бійця, ціна як в евакуації (кандидат п33.6)
 
 // п17.2: назви режимів у повідомленнях ядра (як підписи плиток UI)
 const MODE_NAMES: Record<ShotMode, string> = { snap: '«Швидкий»', aimed: '«Прицільний»', auto: '«Черга»' };
@@ -791,6 +807,7 @@ export function endTurn(state: GameState): void {
   for (const w of state.waves ?? []) reinforceStep(state, w, next); // п29.4: хвилі «Оборони» — той самий крок
   if (next === 'player' && state.nest) nestCall(state, state.nest); // п29.5: кінець ходу ворогів
   if (next === 'player' && state.voice) voiceWave(state, state.voice); // п30.8: кінець ходу ворогів
+  if (next === 'player' && state.sabotage) sabotageBlast(state, state.sabotage); // п33.4: вибух — на початку ходу загону
   state.activeSide = next;
   if (state.smoke) smokeTick(state, next); // п29.9: хмари рахують початки ходу сторони кидача
   // на початку свого ходу дозор скидається (AP зарезервовані минулого разу)
@@ -809,6 +826,29 @@ export function endTurn(state: GameState): void {
       if (state.voice?.id === u.id) state.voice.jammed = true; // п32.2 (ADR-0263, правило 2)
       state.log.push({ type: 'jammed', unitId: u.id });
     }
+}
+
+// п33.4 (ADR-0265 п. 5): вибух «Диверсії» — раз, коли хід загону дійшов до `blastTurn`: живі юніти загону поза зоною
+// висадки гинуть (порядок units; без RNG). Вороги вибуху не зазнають (правило про них не каже).
+function sabotageBlast(state: GameState, s: SabotageRule): void {
+  if (s.blown || s.blastTurn === undefined || state.turn < s.blastTurn) return;
+  s.blown = true;
+  const zone = state.evacZone ?? [];
+  const dead = state.units.filter((u) => u.side === 'player' && u.alive && !zone.some((c) => c.x === u.pos.x && c.y === u.pos.y));
+  state.log.push({ type: 'blast', killed: dead.map((u) => u.id) });
+  for (const u of dead) {
+    u.hp = 0;
+    u.alive = false;
+    u.overwatch = false;
+    state.log.push({ type: 'death', unitId: u.id, killerId: u.id });
+  }
+}
+
+// Ходів загону до вибуху (для лічильника «Вибух через N»): undefined — відлік не почався або вибух уже був.
+export function blastIn(state: Pick<GameState, 'sabotage' | 'turn'>): number | undefined {
+  const s = state.sabotage;
+  if (!s || s.blown || s.blastTurn === undefined) return undefined;
+  return Math.max(0, s.blastTurn - state.turn);
 }
 
 // п29.9 (ADR-0243): хмара, кинута в хід загону N, стоїть ходи ворогів N, N+1, N+2 і зникає на початку ходу загону N+3
@@ -1743,6 +1783,44 @@ export function evacuate(state: GameState, unitId: string): EvacuateResult {
   (state.evacuated ??= []).push(u);
   state.log.push({ type: 'evac_unit', unitId: u.id });
   return { unit: u };
+}
+
+// п33.4 (ADR-0265 п. 5): «Закласти заряд». Чому недоступно (null — доступно): 'none' — не «Диверсія», не боєць
+// загону чи не його хід; 'cell' — не на клітинці незакладеного заряду; 'ap' — бракує PLANT_AP_COST.
+export type PlantBlock = 'none' | 'cell' | 'ap';
+export function plantBlock(state: GameState, u: Unit): PlantBlock | null {
+  const s = state.sabotage;
+  if (!s || u.side !== 'player' || !u.alive || u.civilian || u.objective || state.activeSide !== 'player') return 'none';
+  if (!state.units.includes(u)) return 'none';
+  if (plantIndex(s, u.pos) < 0) return 'cell';
+  if (u.ap < PLANT_AP_COST) return 'ap';
+  return null;
+}
+
+// Індекс незакладеного заряду на клітинці (−1 — немає).
+export function plantIndex(s: SabotageRule, pos: Vec2): number {
+  return s.charges.findIndex((c, i) => !s.planted[i] && c.x === pos.x && c.y === pos.y);
+}
+
+// Закласти заряд: боєць загону на клітинці незакладеного заряду, PLANT_AP_COST. Не рух — дозор ворогів не стріляє;
+// RNG не витягається. Останній заряд запускає відлік: `blastTurn` = поточний хід загону + `fuse`.
+export function plantCharge(state: GameState, unitId: string): void {
+  const u = getUnit(state, unitId);
+  requireActive(state, u);
+  const s = state.sabotage;
+  if (!s) throw new Error('Зарядів у цьому бою немає');
+  if (u.side !== 'player' || u.civilian || u.objective) throw new Error('Заряд закладає лише боєць загону');
+  const i = plantIndex(s, u.pos);
+  if (i < 0) throw new Error('Заряд закладають лише на його клітинці');
+  if (u.ap < PLANT_AP_COST) throw new Error('Недостатньо очок дій, щоб закласти заряд');
+  u.ap -= PLANT_AP_COST;
+  s.planted[i] = true;
+  const left = s.planted.filter((p) => !p).length;
+  state.log.push({ type: 'charge_planted', unitId: u.id, pos: { ...u.pos }, left });
+  if (left === 0) {
+    s.blastTurn = state.turn + s.fuse;
+    s.armedAt = (state.evacuated ?? []).length;
+  }
 }
 
 // --- п16.3 (ADR-0147 п. 3, 11): дії ролей раз за бій ---

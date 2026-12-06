@@ -26,6 +26,8 @@ import {
   throwGrenade,
   useMedkit,
   evacuate,
+  plantBlock,
+  plantCharge,
   fieldAid,
   preciseShot,
   roleActionBlock,
@@ -232,6 +234,30 @@ function escortStep(state: GameState, u: Unit, zone: Vec2[]): boolean {
   return botMove(state, u, path.slice(0, n));
 }
 
+// п33.4 (ADR-0265 п. 5): крок бійця в «Диверсії». true/false — як у soldierStep; null — звичайна логіка бою
+// (ворог у полі зору до останнього заряду; до зони висадки чи до вільного заряду шляху немає).
+function sabotageStep(state: GameState, u: Unit, contact: boolean): boolean | null {
+  const s = state.sabotage;
+  if (!s) return null;
+  const why = plantBlock(state, u);
+  if (why === null) {
+    plantCharge(state, u.id);
+    return true;
+  }
+  if (s.blastTurn !== undefined) return retreatStep(state, u);
+  if (why === 'ap') return false; // на заряді, AP замало — закладе наступного ходу
+  if (contact) return null;
+  const seen = fog(state);
+  let best: Vec2[] | null = null;
+  s.charges.forEach((c, i) => {
+    if (s.planted[i] || knownUnitAt(state, u.pos, c, seen)) return;
+    const p = findPath(state, u.pos, c, undefined, seen);
+    if (p && p.length > 0 && (best === null || p.length < best.length)) best = p;
+  });
+  if (best === null) return null;
+  return botMove(state, u, (best as Vec2[]).slice(0, u.ap));
+}
+
 // п23.5: ціль бійця — у «Якорі» якір першим, якщо його видно і є постріл; інакше найближчий видимий.
 // п29.5 (ADR-0239): у «Гнізді» так само матка першою; Вартовий під щитом — спершу вузол щита з пострілом, а сам
 // Вартовий ціллю не стає, поки видно іншого ворога.
@@ -392,6 +418,12 @@ function soldierStep(state: GameState, u: Unit, evac?: EvacPolicy, hold: HoldMod
     memo.quiet = 0;
     memo.leg = 0;
     memo.lastSeen = { ...pickTarget(state, u, enemies).pos };
+  }
+  // п33.4 (ADR-0265 п. 5): «Диверсія» — закласти заряд, на якому стоїш; після останнього — до зони висадки й евакуація
+  // (і з ворогом у полі зору: відлік іде); до того без видимого ворога — до найближчого незакладеного заряду.
+  if (state.sabotage && !u.turret) {
+    const r = sabotageStep(state, u, enemies.length > 0);
+    if (r !== null) return r;
   }
   if (items?.grenade && u.ap >= GRENADE_AP_COST && enemies.length > 0) {
     const center = grenadeTarget(state, u, enemies);
