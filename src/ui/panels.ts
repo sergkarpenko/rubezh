@@ -28,6 +28,7 @@ import {
 import { REGION_IDS, REGION_NAMES, totalTrust, type RegionId } from '../core/regions';
 import { drawRegionsLayer, renderRegions } from './regions-panel';
 import { drawIncidentsLayer, incidentBlockReason } from './incidents-panel';
+import { armorShieldHtml } from './squad-strip';
 import type { IncidentReward } from '../core/incidents';
 import { canIntercept, renderOperations, secondTargets } from './operations-panel';
 // п28.2: умови перехоплення й цілей — у модулі панелі «Операції»; тут — для чинних імпортів
@@ -678,6 +679,11 @@ export function createPanels(deps: PanelsDeps): Panels {
         '/' +
         s.maxHp +
         '</span>' +
+        // п34.2 (Т.351, ADR-0267 Т6; 217 (б)): броня («Панцир», важка броня) — той самий щит із числом, що в смузі бою;
+        // пробіл перед щитом — textContent «HP 10/10 1», а не «HP 10/101» (rosterRows у e2e/mirror.ts, аудит PR #699)
+        (s.armor !== undefined && s.armor > 0
+          ? ' ' + armorShieldHtml(s.armor).replace('aria-hidden="true"', 'role="img" aria-label="броня ' + s.armor + '"')
+          : '') +
         (heal !== undefined ? '<span class="meta">лікарня: ' + ticksText(heal) + '</span>' : '') +
         // п20.5 (ADR-0169; рішення власника «Б. + ростер «Загін»»): мальована іконка зброї бійця
         weaponIconHtml(weaponIdOf(s.weapon) ?? 'rifle', ROSTER_WEAPON_W, 'wpn-icon s-wpn') +

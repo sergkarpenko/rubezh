@@ -138,7 +138,9 @@ export function squadCardLabel(c: SquadCardView): string {
   const who = c.callsign === undefined ? c.name : c.name + ' «' + c.callsign + '»';
   if (c.status === 'down') return who + ': ' + byGender(c.name, 'загинув', 'загинула');
   if (c.status === 'evac') return who + ': евакуйовано';
-  return who + ': HP ' + c.hp + '/' + c.maxHp + ' · AP ' + c.ap + '/' + c.maxAp + itemsLabel(c);
+  // п34.2 (Т.351, ADR-0267 Т6): броня числом — і в підказці картки та для диктора
+  const armor = c.armor !== undefined ? ' · броня ' + c.armor : '';
+  return who + ': HP ' + c.hp + '/' + c.maxHp + ' · AP ' + c.ap + '/' + c.maxAp + armor + itemsLabel(c);
 }
 
 // п22.7: «· стимулятор · щит витрачено» — для диктора й підказки картки

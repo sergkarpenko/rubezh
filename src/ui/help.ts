@@ -47,6 +47,7 @@ import { THEMES as COLOR_THEMES } from './theme';
 import { THEMES as MUSIC_THEMES } from './music';
 import { DAY_FROM, DAY_TO } from './daylight';
 import {
+  BREW_LEVEL,
   HEAVY_ARMOR,
   HEAVY_ARMOR_AP_PENALTY,
   INTERCEPTOR_COST,
@@ -227,7 +228,9 @@ function helpHtml(): string {
     THREAT_PROBE_LEFT_UNDETECTED +
     ' — невиявлений), −' +
     -THREAT_MISSION_WON +
-    ' за виграну місію. На ' +
+    ' за виграну місію, ±' + // п34.2 (Т.351, ADR-0267 Т1): вибір на сюжетній картці
+    STORY_THREAT +
+    ' — сюжетна картка. На ' +
     ASSAULT_THRESHOLDS.slice(0, -1).join(', ') +
     ' і ' +
     ASSAULT_THRESHOLDS[ASSAULT_THRESHOLDS.length - 1] +
@@ -527,9 +530,13 @@ function growthHtml(): string {
     ' протоколів у штаті.</li>' +
     '<li><b>Варіння</b> («Алхімічна»): «Стимулятор» (+' +
     STIM_AP_BONUS +
-    ' AP за 0 AP, клавіша S; «Авто» вживає сам), «Щит» (поглинає перше влучання), «' +
+    ' AP за 0 AP, клавіша S; «Авто» вживає сам), «Щит» (поглинає перше влучання; алхімік ' + // п34.2 (Т.351, ADR-0267 Т4): рівні рецептів
+    BREW_LEVEL.shield +
+    '), «' +
     WORKSHOP_CATALOG.elixir.name +
-    '» (обидва); кредити й трофеї, видача — у вікні перед вильотом.</li>' +
+    '» (обидва; алхімік ' +
+    BREW_LEVEL.elixir +
+    '); кредити й трофеї, видача — у вікні перед вильотом.</li>' +
     '</ul></div>' +
     baseColHtml() +
     '</div>'
@@ -631,7 +638,9 @@ function cityHtml(): string {
     -TRUST_PROBE_LEFT_UNDETECTED +
     ' за зонд, що відлетів без бою (виявлений / ні), +' +
     TRUST_MISSION_WON +
-    ' за виграну місію; дотація — за довірою, на 0 район виходить.</li>' +
+    ' за виграну місію, ±' + // п34.2 (Т.351, ADR-0267 Т1): вибір на сюжетній картці
+    STORY_TRUST +
+    ' — сюжетна картка; дотація — за довірою, на 0 район виходить.</li>' +
     '<li><b>Бонус довіри</b> (★ у «Районах») — від ' +
     TRUST_BONUS_MIN +
     ': Порт — ' +

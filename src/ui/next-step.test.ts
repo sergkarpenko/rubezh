@@ -7,7 +7,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { TICK_MINUTES, type Probe, type ProbeStatus } from '../core/geo';
 import { FIGHTER_MAX_HP } from '../core/intercept';
 import { PROJECTS } from '../core/research';
+import { completeGate } from '../core/assault';
+import { REGION_IDS } from '../core/regions';
 import { createParty, type Party } from '../core/save';
+import { enterSecondGoal } from '../core/second-goal';
 import { NEXT_STEP, NEXT_STEP_PREFIX, nextStep, nextStepText, renderNextStep, showStepTarget } from './next-step';
 
 const GEO = { inBattle: false, gameOver: false };
@@ -30,6 +33,21 @@ function addIncident(p: Party, ticksLeft = 8, region: 'west' | 'east' = 'west'):
   const id = 'incident' + p.campaign.incidents.nextId++;
   const m = p.geo.minute;
   p.campaign.incidents.list.push({ id, type: 'якір', region, pos: { x: 1, y: 4 }, spawnedAt: m, expiresAt: m + ticksLeft * TICK_MINUTES });
+}
+// п34.2 (Т.351): Брама відкрита — ключ брами готовий; друга мета — після перемоги над Брамою («Грати далі»)
+function openGate(p: Party): Party {
+  p.research.completed.push('gate-key');
+  return p;
+}
+function secondGoal(p: Party, heart = false): Party {
+  openGate(p);
+  completeGate(p, 'перемога');
+  enterSecondGoal(p);
+  if (heart) {
+    p.campaign.second!.sealed = [...REGION_IDS];
+    p.campaign.second!.heartReadyAt = p.geo.minute;
+  }
+  return p;
 }
 function woundAll(p: Party): void {
   for (const s of p.roster.soldiers) p.roster.hospital[s.id] = 10;
@@ -394,6 +412,9 @@ describe('Т.79: куди веде клік по рядку', () => {
       },
       target: () => ({ id: 'btn-order-medkit', room: { kind: 'forge', item: 'medkit' } }),
     },
+    gate: { party: () => openGate(ready()), target: () => ({ id: 'btn-gate' }) },
+    seal: { party: () => secondGoal(ready()), target: () => ({ id: 'btn-seal-west' }) },
+    heart: { party: () => secondGoal(ready(), true), target: () => ({ id: 'btn-heart' }) },
   };
   it('таблиця покриває всі ключі NEXT_STEP', () => {
     expect(Object.keys(CASES).sort()).toEqual(Object.keys(NEXT_STEP).sort());
@@ -405,7 +426,13 @@ describe('Т.79: куди веде клік по рядку', () => {
       const want = NEXT_STEP[key];
       const hours = (8 * TICK_MINUTES) / 60; // addProbe і addIncident: вікно 8 тіків
       expect(step.text).toBe(
-        key === 'incident' ? NEXT_STEP.incident('Порт', hours) : typeof want === 'string' ? want : (want as (h: number) => string)(hours)
+        key === 'incident'
+          ? NEXT_STEP.incident('Порт', hours)
+          : key === 'seal'
+            ? NEXT_STEP.seal('Порт')
+            : typeof want === 'string'
+              ? want
+              : (want as (h: number) => string)(hours)
       );
       expect(step.target).toEqual(CASES[key].target(p));
     });
@@ -563,5 +590,42 @@ describe('п27.3 (ADR-0222; 245 (в)): лабораторія простоює �
     p.econ.money = 10_000;
     p.research.completed.push('armor');
     expect(text(p)).toBe(NEXT_STEP.order);
+  });
+});
+
+// п34.2 (Т.351, ADR-0267 Т2; 260 (б)): фінальні місії — після спорядження й ремонту, перед «Лабораторією» і «рухайте час»
+describe('п34.2: «Наступний крок» радить Браму, печать і «Серце»', () => {
+  it('тексти дослівно', () => {
+    expect(NEXT_STEP.gate).toBe('Наступний крок: Брама Розриву відкрита — атакуйте в «Операціях»');
+    expect(NEXT_STEP.seal('Шпилі')).toBe('Наступний крок: печать у районі «Шпилі» — закрийте в «Операціях»');
+    expect(NEXT_STEP.heart).toBe('Наступний крок: Серце Розриву відкрите — атакуйте в «Операціях»');
+  });
+  it('Брама — нижче за «поповніть», вище за «Лабораторію»; без боєготових — «вербуйте»', () => {
+    const p = openGate(party42());
+    p.econ.money = 10_000;
+    p.research.completed.push('medkit');
+    p.workshop.log.push({ type: 'produced', id: 'medkit' });
+    expect(text(p)).toBe(NEXT_STEP.refill);
+    p.econ.money = 0;
+    expect(text(p)).toBe(NEXT_STEP.gate);
+    const q = openGate(createParty(42)); // лабораторія простоює
+    expect(text(q)).toBe(NEXT_STEP.gate);
+    woundAll(q);
+    q.econ.money = 10_000;
+    expect(text(q)).toBe(NEXT_STEP.noReady);
+  });
+  it('зонд на землі — раніше за Браму', () => {
+    const p = openGate(party42());
+    addProbe(p, 'приземлився');
+    expect(nextStep(p, GEO)!.target).toEqual({ id: 'btn-mission-' + p.geo.probes[0].id });
+  });
+  it('печать — перша доступна за порядком районів; закрита — наступна; усі — «Серце»', () => {
+    const p = secondGoal(party42());
+    p.campaign.second!.sealed.push('west');
+    expect(nextStep(p, GEO)).toEqual({ text: NEXT_STEP.seal('Шпилі'), target: { id: 'btn-seal-north' } });
+    p.campaign.second!.sealed = [...REGION_IDS];
+    expect(text(p)).toBe(NEXT_STEP.time); // «Серце» ще не відкрите
+    p.campaign.second!.heartReadyAt = p.geo.minute;
+    expect(text(p)).toBe(NEXT_STEP.heart);
   });
 });
