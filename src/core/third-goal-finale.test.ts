@@ -8,6 +8,7 @@ import { canEnterSecondGoal, completeHeart, completeSeal, enterSecondGoal, heart
 import {
   FINALE_ESCORT,
   SORTIES,
+  SORTIE_OVER_CAP,
   SORTIE_RETRY_MINUTES,
   SORTIE_TURN_LIMIT,
   canEnterThirdGoal,
@@ -62,6 +63,13 @@ describe('п30.8: фінал «джерело Голосу» відкриває�
     expect(finaleOpen(q)).toBe(false);
     expect(() => createFinaleMission(q, { squad: squad() })).toThrow(/джерело Голосу/);
     expect(() => completeFinale(q, 'перемога', 3)).toThrow(/джерело Голосу/);
+  });
+
+  it('п32.2 (ADR-0263, правило 1): програний фінал — ходів понад ліміт не більше SORTIE_OVER_CAP', () => {
+    const p = sortiesWon();
+    completeFinale(p, 'поразка', SORTIE_TURN_LIMIT + 50);
+    expect(p.geo.log.at(-1)).toEqual({ type: 'finale_lost', over: SORTIE_OVER_CAP, minute: 9000 });
+    expect(threatDelta(p.geo.log, p.geo.log.length - 1)).toBe(THREAT_HEART_LOST + SORTIE_OVER_CAP * THREAT_PER_EXTRA_TURN);
   });
 
   it('поразка — finale_lost: +20 і ходи понад ліміт, повтор через добу; потім фінал знову відкритий', () => {
@@ -221,6 +229,35 @@ describe('п30.8: «Хвиля Голосу» (рішення власника �
     a.alive = false;
     round(s);
     expect(s.log.filter((e) => e.type === 'voice_wave')).toHaveLength(2);
+  });
+
+  it('п32.2 (ADR-0263, правило 2): заглушений Аватар пропускає хід і «Хвилю Голосу» в його кінці; далі — як було', () => {
+    const a = makeEnemy('avatar', AVATAR_ID, 0, at(10, 10));
+    const s1 = op('s1', at(10, 14), 40);
+    const s = voiceGame([s1, a]);
+    a.raged = true; // друга стадія — хвиля щоходу
+    a.jammed = true; // заглушений на свій наступний хід
+    endTurn(s); // початок ходу ворогів: AP 0, подія jammed
+    expect(a.ap).toBe(0);
+    endTurn(s); // кінець ходу ворогів — хвилі немає
+    expect(s.log.some((e) => e.type === 'voice_wave')).toBe(false);
+    expect(s.voice?.turns).toBe(1);
+    expect(s.voice?.jammed).toBeUndefined();
+    round(s); // наступний хід ворогів — хвиля, як і раніше
+    expect(s.log.filter((e) => e.type === 'voice_wave')).toHaveLength(1);
+  });
+
+  it('п32.2 (ADR-0263, правило 2): заглушений хід ворогів, кратний VOICE_EVERY, — хвилі немає, наступна — за лічильником', () => {
+    const a = makeEnemy('avatar', AVATAR_ID, 0, at(10, 10));
+    const s = voiceGame([op('s1', at(10, 14), 40), a]);
+    for (let i = 1; i < VOICE_EVERY; i++) round(s);
+    a.jammed = true;
+    round(s); // VOICE_EVERY-й хід ворогів — Аватар заглушений
+    expect(s.log.some((e) => e.type === 'voice_wave')).toBe(false);
+    for (let i = 1; i < VOICE_EVERY; i++) round(s);
+    expect(s.log.some((e) => e.type === 'voice_wave')).toBe(false);
+    round(s); // 2·VOICE_EVERY-й хід ворогів
+    expect(s.log.filter((e) => e.type === 'voice_wave')).toHaveLength(1);
   });
 
   it('промінь Аватара б’є і бійця на лінії за ціллю', () => {

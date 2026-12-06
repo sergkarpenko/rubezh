@@ -1471,8 +1471,9 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const aliens = battleDemons(mission.state);
     const won = outcome === 'перемога' && op === undefined && (incident === undefined || rewardPremium(mission.briefing.reward));
     const card = resultCardHtml({
-      // п29.4 (аудит PR #613): «Оборона», виграна за часом, — 9-й хід загону не зіграно
-      turns: mission.state.defense ? Math.min(mission.state.turn, mission.state.defense.turns) : mission.state.turn,
+      // п29.4 (аудит PR #613): «Оборона», виграна за часом, — 9-й хід загону не зіграно;
+      // п32.2 (ADR-0263, рішення власника, правило 3 «Б»): хід, у якому бій скінчився (sortieTurns), а не наступний
+      turns: mission.state.defense ? Math.min(sortieTurns(mission.state), mission.state.defense.turns) : sortieTurns(mission.state),
       killed: aliens.filter((u) => !u.alive).length,
       aliens: aliens.length,
       bonus: !won

@@ -233,6 +233,9 @@ export interface VoiceRule {
   every: number;
   damage: number;
   turns: number; // завершених ходів ворогів
+  // п32.2 (ADR-0263, рішення власника, правило 2 «Б»): Аватар заглушений «Глушником» у цьому ході ворогів —
+  // у його кінці «Хвилі Голосу» немає (лічильник іде); ставить endTurn на початку ходу, знімає voiceWave
+  jammed?: boolean;
 }
 
 export interface NestRule {
@@ -803,6 +806,7 @@ export function endTurn(state: GameState): void {
       delete u.jammed;
       if (!u.alive) continue;
       u.ap = 0;
+      if (state.voice?.id === u.id) state.voice.jammed = true; // п32.2 (ADR-0263, правило 2)
       state.log.push({ type: 'jammed', unitId: u.id });
     }
 }
@@ -877,9 +881,14 @@ function nestCall(state: GameState, rule: NestRule): void {
 }
 
 // п30.8 (ADR-0253): «Хвиля Голосу» (кінець ходу ворогів). Аватар мертвий чи нікого не бачить — нічого (лічильник іде).
+// п32.2 (ADR-0263, правило 2): заглушений «Глушником» Аватар пропускає хід разом із «Хвилею» (лічильник теж іде).
 // Подія — перед смертями (рендер: кадр хвилі, потім згасання загиблих).
 function voiceWave(state: GameState, rule: VoiceRule): void {
   rule.turns += 1;
+  if (rule.jammed) {
+    delete rule.jammed;
+    return;
+  }
   const a = state.units.find((u) => u.id === rule.id);
   if (!a?.alive) return;
   if (!a.raged && rule.turns % rule.every !== 0) return;
