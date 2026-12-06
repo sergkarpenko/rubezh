@@ -662,6 +662,7 @@ describe('renderRoster: ростер і чип боєготових (ADR-0027)',
     expect(shields).toHaveLength(1);
     expect(shields[0]!.textContent).toBe('1');
     expect(shields[0]!.getAttribute('aria-label')).toBe('броня 1');
+    expect(document.querySelector('#roster .s-stats')!.textContent).toMatch(/HP \d+\/\d+ 1/); // число броні — не впритул до HP
   });
 
   // п30.5 (ADR-0250; рішення власника «Як в ADR»): доктрина й клятва загону — рядок під лічильником

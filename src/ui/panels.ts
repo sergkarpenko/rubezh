@@ -679,9 +679,10 @@ export function createPanels(deps: PanelsDeps): Panels {
         '/' +
         s.maxHp +
         '</span>' +
-        // п34.2 (Т.351, ADR-0267 Т6; 217 (б)): броня («Панцир», важка броня) — той самий щит із числом, що в смузі бою
+        // п34.2 (Т.351, ADR-0267 Т6; 217 (б)): броня («Панцир», важка броня) — той самий щит із числом, що в смузі бою;
+        // пробіл перед щитом — textContent «HP 10/10 1», а не «HP 10/101» (rosterRows у e2e/mirror.ts, аудит PR #699)
         (s.armor !== undefined && s.armor > 0
-          ? armorShieldHtml(s.armor).replace('aria-hidden="true"', 'role="img" aria-label="броня ' + s.armor + '"')
+          ? ' ' + armorShieldHtml(s.armor).replace('aria-hidden="true"', 'role="img" aria-label="броня ' + s.armor + '"')
           : '') +
         (heal !== undefined ? '<span class="meta">лікарня: ' + ticksText(heal) + '</span>' : '') +
         // п20.5 (ADR-0169; рішення власника «Б. + ростер «Загін»»): мальована іконка зброї бійця
