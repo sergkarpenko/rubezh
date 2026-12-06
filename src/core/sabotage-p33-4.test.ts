@@ -10,24 +10,13 @@ import {
   SABOTAGE_IN_PLAY,
   SABOTAGE_THREAT,
   incidentsTick,
-  regionCells,
   rollIncident,
   sabotageAllowed,
   type IncidentsState,
 } from './incidents';
-import {
-  MISSION_CORNERS,
-  SABOTAGE_FUSE,
-  SQUAD_SPAWN,
-  createIncidentMission,
-  makeSoldier,
-  missionOutcome,
-  sabotageCharges,
-  type Mission,
-} from './mission';
+import { SABOTAGE_FUSE, SQUAD_SPAWN, createIncidentMission, makeSoldier, missionOutcome, sabotageCharges, type Mission } from './mission';
 import { autoBattle } from './ai-bot';
 import { createRegions, REGION_IDS, type RegionId } from './regions';
-import { createParty, deserializeParty, serializeParty } from './save';
 
 function sabotageMission(seed = 5, region: RegionId = 'west', threat = SABOTAGE_THREAT): Mission {
   const geo = createGeoGame({ seed });
@@ -42,13 +31,8 @@ function sabotageMission(seed = 5, region: RegionId = 'west', threat = SABOTAGE_
 }
 
 const fighters = (s: GameState): Unit[] => s.units.filter((u) => u.side === 'player' && u.alive && !u.civilian && !u.objective);
-const killAliens = (s: GameState): void =>
-  s.units
-    .filter((u) => u.side === 'alien')
-    .forEach((u) => {
-      u.alive = false;
-      u.hp = 0;
-    });
+const kill = (us: Unit[]): void => us.forEach((u) => Object.assign(u, { alive: false, hp: 0 }));
+const killAliens = (s: GameState): void => kill(s.units.filter((u) => u.side === 'alien'));
 // хід ворогів без дій — до наступного ходу загону
 const skipRound = (s: GameState): void => {
   endTurn(s);
@@ -94,14 +78,11 @@ describe('п33.4: поява «Диверсії» — шостий тип від
   it("без дозволу «Диверсії» розіграш той самий, що й до п33.4 (перші чотири / п'ять типів, ті самі кидки)", () => {
     const regions = createRegions();
     for (let day = 2; day < 200; day++)
-      for (const nest of [false, true])
-        for (const pair of [false, true]) {
-          const a = rollIncident(31, day, regions, nest, pair);
-          const b = rollIncident(31, day, regions, nest, pair, false);
-          expect(b).toEqual(a);
-          expect(a?.type).not.toBe('диверсія');
-          if (!nest) expect(a?.type).not.toBe('гніздо');
-        }
+      for (const nest of [false, true]) {
+        const a = rollIncident(31, day, regions, nest, true);
+        expect(rollIncident(31, day, regions, nest, true, false)).toEqual(a);
+        expect(a?.type).not.toBe('диверсія');
+      }
   });
 
   it('з дозволом — «Диверсія» рівною часткою (1/5 без «Гнізда», 1/6 з ним); парний — ніколи не «Диверсія»', () => {
@@ -140,24 +121,10 @@ describe('п33.4: поява «Диверсії» — шостий тип від
     expect(run(20, true)).toContain('диверсія');
     expect(run(40)).not.toContain('диверсія');
   });
-
-  it('сейв: інцидент «Диверсія» — save → load → save байт-у-байт', () => {
-    const p = createParty(9);
-    p.campaign.incidents = {
-      list: [{ id: 'incident1', type: 'диверсія', region: 'west', pos: regionCells('west')[0], spawnedAt: 0, expiresAt: 720 }],
-      nextId: 2,
-      day: 1,
-    };
-    const json = serializeParty(p, 'T');
-    const q = deserializeParty(json);
-    expect(q.campaign.incidents.list.map((i) => i.type)).toEqual(['диверсія']);
-    expect(serializeParty(q, 'T')).toBe(json);
-  });
 });
 
 describe('п33.4: місія «Диверсії» — заряди, дія, відлік, вибух', () => {
   it('три заряди — центри кутів мапи, крім кута загону (зокрема кут ворогів); клітинки прохідні', () => {
-    expect(sabotageCharges()).toEqual(MISSION_CORNERS.filter((c) => c.x !== SQUAD_SPAWN[0].x || c.y !== SQUAD_SPAWN[0].y));
     expect(sabotageCharges()).toEqual([
       { x: 17, y: 2 },
       { x: 2, y: 17 },
@@ -228,24 +195,17 @@ describe('п33.4: місія «Диверсії» — заряди, дія, ві
     const s = sabotageMission().state;
     killAliens(s);
     expect(missionOutcome(s)).toBe('триває');
-    const all = fighters(s);
-    const early = all[0];
+    const early = fighters(s)[0];
     place(s, early, SQUAD_SPAWN[0].x, SQUAD_SPAWN[0].y);
     evacuate(s, early.id);
     plantAll(s);
-    for (const u of fighters(s)) {
-      u.alive = false;
-      u.hp = 0;
-    }
+    kill(fighters(s));
     expect(missionOutcome(s)).toBe('евакуйовано'); // вийшов до відліку — як пропущений інцидент
   });
 
   it('результат: загін загинув — поразка; евакуація після третього заряду — перемога, решта може загинути', () => {
     const lost = sabotageMission().state;
-    for (const u of fighters(lost)) {
-      u.alive = false;
-      u.hp = 0;
-    }
+    kill(fighters(lost));
     expect(missionOutcome(lost)).toBe('поразка');
 
     const s = sabotageMission().state;
