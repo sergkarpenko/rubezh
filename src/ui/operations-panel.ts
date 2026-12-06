@@ -99,6 +99,7 @@ const INCIDENT_CLASS: Record<IncidentType, string> = {
   оборона: 'defense',
   ескорт: 'escort',
   гніздо: 'nest',
+  диверсія: 'sabotage', // п33.4
 };
 const INCIDENT_GOAL: Record<IncidentType, string> = {
   порятунок: '',
@@ -106,6 +107,7 @@ const INCIDENT_GOAL: Record<IncidentType, string> = {
   оборона: 'втримайте генератор ' + DEFENSE_TURNS + ' ходів',
   ескорт: 'доведіть техноманта до точки евакуації',
   гніздо: 'вбийте матку в лігві',
+  диверсія: '', // п33.4: мета в рядку — питанням власникові на п33.5 (інцидент поки вимкнено, SABOTAGE_IN_PLAY)
 };
 
 const NO_READY = 'Немає боєготових оперативників — чекайте одужання або вербуйте';

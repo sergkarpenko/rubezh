@@ -17,10 +17,19 @@ import { REGION_GRID_H, REGION_GRID_W, REGION_IDS, REGION_OF, type RegionId, typ
 // п29.5 (ADR-0239; рішення власника «З 17, раз на 3 доби»): «Гніздо» — п'ятий тип, у кінці переліку. Поки загроза нижча
 // за NEST_THREAT або з доби останнього «Гнізда» минуло менше NEST_GAP_DAYS діб — тип з перших чотирьох по 1/4 (як на
 // п29.4), інакше — з п'яти по 1/5.
-export type IncidentType = 'порятунок' | 'якір' | 'оборона' | 'ескорт' | 'гніздо';
-export const INCIDENT_TYPES: readonly IncidentType[] = ['порятунок', 'якір', 'оборона', 'ескорт', 'гніздо'];
+// п33.4 (ADR-0265 п. 5; рішення власника «Як радиш, схвалюю»): «Диверсія» — шостий тип, від загрози SABOTAGE_THREAT.
+// Тип доби — рівними частками з дозволених: перші чотири завжди, «Гніздо» — за nestAllowed, «Диверсія» — за
+// sabotageAllowed (порядок — порядок переліку). Без «Диверсії» кидки й типи — байт-у-байт як до п33.4.
+export type IncidentType = 'порятунок' | 'якір' | 'оборона' | 'ескорт' | 'гніздо' | 'диверсія';
+export const INCIDENT_TYPES: readonly IncidentType[] = ['порятунок', 'якір', 'оборона', 'ескорт', 'гніздо', 'диверсія'];
 export const NEST_THREAT = 17;
 export const NEST_GAP_DAYS = 3;
+export const SABOTAGE_THREAT = 20;
+// п33.4: «Диверсія» в кампанії ще вимкнена — плитку «Закласти заряд», заряди й лічильник на полі додає п33.5 (вигляд і
+// тексти) і вмикає цей прапорець; main одразу йде на Pages, тож без них інцидент не з'являється. Ядро, бот і розіграш
+// з прапорцем перевіряють тести.
+export const SABOTAGE_IN_PLAY = false;
+const BASE_TYPES = 4; // «Порятунок», «Якір», «Оборона», «Ескорт» — завжди
 
 export const INCIDENT_CHANCE = 0.5; // імовірність появи на межі доби (кандидат)
 // Не більше двох активних (кандидат). З вікном 24 тіки (< доби) і появою лише на межі доби попередній
@@ -128,32 +137,41 @@ export function nestAllowed(state: Pick<IncidentsState, 'nestDay'>, threat: numb
 
 export type IncidentRoll = Pick<Incident, 'type' | 'region' | 'pos'>;
 
+// Чи може доба дати «Диверсію» (п33.4): загроза з порога; on — прапорець кампанії (SABOTAGE_IN_PLAY).
+export function sabotageAllowed(threat: number, on = SABOTAGE_IN_PLAY): boolean {
+  return on && threat >= SABOTAGE_THREAT;
+}
+
 // Розіграш доби: null — інциденту немає. Порядок кидків фіксований: шанс → район → клітинка → тип;
 // райони — з тих, що не вийшли (порядок REGION_IDS). п29.5: nest — «Гніздо» дозволено (п'ять типів замість чотирьох).
 // п30.4 (ADR-0249): pair — пара дозволена (активних немає); кидки пари — після кидків першого (перший інцидент доби той
 // самий, що й без пари): шанс пари → район з інших, що не вийшли → клітинка → тип з перших чотирьох (без «Гнізда»).
+// п33.4: sabotage — «Диверсія» дозволена; парний інцидент «Диверсією» не буває (як і «Гніздом»).
 export function rollIncident(
   seed: number,
   day: number,
   regions: Regions,
   nest = false,
-  pair = false
+  pair = false,
+  sabotage = false
 ): (IncidentRoll & { second?: IncidentRoll }) | null {
   const rng = mulberry32(incidentSeed(seed, day));
   if (rng() >= INCIDENT_CHANCE) return null;
   const open = REGION_IDS.filter((id) => !regions[id].out);
   if (open.length === 0) return null;
-  const first = rollOne(rng, open, nest ? INCIDENT_TYPES.length : INCIDENT_TYPES.length - 1);
+  const base = INCIDENT_TYPES.slice(0, BASE_TYPES);
+  const types = [...base, ...(nest ? (['гніздо'] as const) : []), ...(sabotage ? (['диверсія'] as const) : [])];
+  const first = rollOne(rng, open, types);
   const rest = open.filter((id) => id !== first.region);
   if (!pair || rest.length === 0 || rng() >= PAIR_CHANCE) return first;
-  return { ...first, second: rollOne(rng, rest, INCIDENT_TYPES.length - 1) };
+  return { ...first, second: rollOne(rng, rest, base) };
 }
 
-function rollOne(rng: () => number, open: RegionId[], types: number): IncidentRoll {
+function rollOne(rng: () => number, open: RegionId[], types: readonly IncidentType[]): IncidentRoll {
   const region = open[Math.floor(rng() * open.length)];
   const cells = regionCells(region);
   const pos = cells[Math.floor(rng() * cells.length)];
-  const type = INCIDENT_TYPES[Math.floor(rng() * types)];
+  const type = types[Math.floor(rng() * types.length)];
   return { type, region, pos: { ...pos } };
 }
 
@@ -161,6 +179,7 @@ function rollOne(rng: () => number, open: RegionId[], types: number): IncidentRo
 // далі поява за кожну нову добу (межа доби — geoDay зріс). Активних уже два — доба минає без появи.
 // Без сіду (seed undefined) доби минають без появи — поява вмикається викликом із сідом партії.
 // п29.5: threat — загроза кампанії («Гніздо» — з NEST_THREAT); без поля — 0.
+// п33.4: sabotageOn — «Диверсія» в грі (типово SABOTAGE_IN_PLAY; тести вмикають явно).
 export function incidentsTick(
   state: IncidentsState,
   log: GeoEvent[],
@@ -168,7 +187,8 @@ export function incidentsTick(
   seed: number | undefined,
   minute: number,
   day: number,
-  threat = 0
+  threat = 0,
+  sabotageOn = SABOTAGE_IN_PLAY
 ): void {
   for (const inc of [...state.list]) {
     if (minute < inc.expiresAt) continue;
@@ -178,7 +198,14 @@ export function incidentsTick(
   while (state.day < day) {
     state.day += 1;
     if (seed === undefined || state.list.length >= INCIDENT_MAX_ACTIVE) continue;
-    const roll = rollIncident(seed, state.day, regions, nestAllowed(state, threat, state.day), state.list.length === 0);
+    const roll = rollIncident(
+      seed,
+      state.day,
+      regions,
+      nestAllowed(state, threat, state.day),
+      state.list.length === 0,
+      sabotageAllowed(threat, sabotageOn)
+    );
     if (roll === null) continue;
     if (roll.type === 'гніздо') state.nestDay = state.day;
     const { second, ...first } = roll;
