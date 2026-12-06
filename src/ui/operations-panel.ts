@@ -21,7 +21,7 @@ import { squadSize } from '../core/research';
 import { missionRisksBankruptcy, readySoldiers } from '../core/squad';
 import { REWARD_TROPHY_MULT, type Incident, type IncidentReward, type IncidentType } from '../core/incidents';
 import { TRUST_INCIDENT_REWARD, TRUST_INCIDENT_WON } from '../core/regions';
-import { DEFENSE_TURNS, extraEnemies } from '../core/mission';
+import { DEFENSE_TURNS, extraEnemies, sabotageCharges } from '../core/mission';
 import type { Party } from '../core/save';
 import { el, setWhy } from './dom';
 import { INCIDENT_TITLE, incidentBlockReason, incidentBtnId, incidentHoursLeft } from './incidents-panel';
@@ -107,7 +107,7 @@ const INCIDENT_GOAL: Record<IncidentType, string> = {
   оборона: 'втримайте генератор ' + DEFENSE_TURNS + ' ходів',
   ескорт: 'доведіть техноманта до точки евакуації',
   гніздо: 'вбийте матку в лігві',
-  диверсія: '', // п33.4: мета в рядку — питанням власникові на п33.5 (інцидент поки вимкнено, SABOTAGE_IN_PLAY)
+  диверсія: 'закладіть ' + sabotageCharges().length + ' заряди й евакуюйтесь', // п33.5 (Т.347; рішення власника)
 };
 
 const NO_READY = 'Немає боєготових оперативників — чекайте одужання або вербуйте';

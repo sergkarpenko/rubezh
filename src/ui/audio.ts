@@ -278,6 +278,7 @@ export function battleSounds(e: GameEvent, look: UnitLookup = () => undefined): 
   if (e.type === 'death') return ['death'];
   if (e.type === 'move') return ['move'];
   if (e.type === 'evac_unit') return ['evac']; // Т.72: звук евакуації
+  if (e.type === 'blast') return ['shell', 'grenade']; // п33.5 (Т.347): вибух «Диверсії» — чинні звуки снаряда й вибуху
   if (e.type === 'heal' || e.type === 'field_aid') return ['field-aid'];
   if (e.type === 'dash') return ['dash'];
   if (e.type === 'precise_shot') return ['precise']; // далі — звичайна подія shot

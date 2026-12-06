@@ -1133,6 +1133,88 @@ export function drawGeneratorSprite(ctx: CanvasRenderingContext2D, u: UnitSprite
   ctx.fill();
 }
 
+// п33.5 (Т.347; рішення власника «Як радиш, схвалюю»): заряд «Диверсії» на полі кодом (ADR-0265 п. 6) — видно й у тумані,
+// як точку «Ескорту». Незакладений — помаранчеве кільце пунктиром і темна бомба з ґнотом; закладений — бомба світиться,
+// після останнього заряду на ній число ходів до вибуху (blastIn ядра).
+export const SABOTAGE_COLOR = '#FF6B35';
+export function drawSabotageCharge(
+  ctx: CanvasRenderingContext2D,
+  pos: { x: number; y: number },
+  cell: number,
+  planted: boolean,
+  left?: number,
+  k = 1 // масштаб числа, як у напису «Вибух через N» (аудит PR: на телефоні число не дрібніше за ≈ 12 CSS px)
+): void {
+  const cx = pos.x * cell + cell / 2;
+  const cy = pos.y * cell + cell / 2;
+  const r = cell * 0.2;
+  ctx.save();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = SABOTAGE_COLOR;
+  ctx.fillStyle = planted ? 'rgba(255,107,53,0.28)' : 'rgba(255,107,53,0.1)';
+  ctx.beginPath();
+  ctx.arc(cx, cy, cell * 0.42, 0, Math.PI * 2);
+  ctx.fill();
+  if (!planted) ctx.setLineDash([5, 3]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = planted ? SABOTAGE_COLOR : 'rgba(10,10,18,0.85)';
+  ctx.beginPath(); // тіло бомби
+  ctx.arc(cx - r * 0.15, cy + r * 0.2, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath(); // ґніт
+  ctx.moveTo(cx + r * 0.45, cy - r * 0.55);
+  ctx.quadraticCurveTo(cx + r * 0.9, cy - r * 1.3, cx + r * 1.35, cy - r * 1.2);
+  ctx.stroke();
+  ctx.fillStyle = planted ? '#FFE08A' : SABOTAGE_COLOR; // іскра
+  ctx.beginPath();
+  ctx.arc(cx + r * 1.4, cy - r * 1.25, r * 0.32, 0, Math.PI * 2);
+  ctx.fill();
+  if (planted && left !== undefined) {
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold ' + Math.ceil(Math.max(r * 1.3, 15 * k) - 1e-9) + 'px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(left), cx - r * 0.15, cy + r * 0.25);
+  }
+  ctx.restore();
+}
+// п33.5: напис «Вибух через N» над зоною висадки (під нею, якщо зона біля верхнього краю); k — масштаб, як у плашки
+// шляху (pathLabelScale: на зменшеній канві напис не дрібніший за 12 CSS px)
+export function drawBlastLabel(
+  ctx: CanvasRenderingContext2D,
+  zone: readonly { x: number; y: number }[],
+  cell: number,
+  left: number,
+  k = 1
+): void {
+  if (zone.length === 0) return;
+  const xs = zone.map((c) => c.x);
+  const ys = zone.map((c) => c.y);
+  const x0 = Math.min(...xs) * cell;
+  const x1 = (Math.max(...xs) + 1) * cell;
+  const top = Math.min(...ys) * cell;
+  const bottom = (Math.max(...ys) + 1) * cell;
+  const text = 'Вибух через ' + left;
+  ctx.save();
+  ctx.font = 'bold ' + Math.ceil(15 * k - 1e-9) + 'px sans-serif';
+  const w = ctx.measureText(text).width + 12 * k;
+  const h = 22 * k;
+  const x = Math.max(2, Math.min(ctx.canvas.width - w - 2, (x0 + x1) / 2 - w / 2));
+  const y = top - h - 4 >= 0 ? top - h - 4 : bottom + 4;
+  ctx.fillStyle = 'rgba(10,10,18,0.85)';
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = SABOTAGE_COLOR;
+  ctx.lineWidth = Math.max(1, Math.round(k));
+  ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  ctx.fillStyle = SABOTAGE_COLOR;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x + w / 2, y + h / 2 + 0.5);
+  ctx.restore();
+}
+
 // п29.4 (ADR-0238): точка евакуації «Ескорту» — салатова пунктирна рамка навколо клітинок (видно й у тумані).
 export const ESCORT_ZONE_COLOR = '#B8F36B';
 export function drawEscortZone(ctx: CanvasRenderingContext2D, cells: readonly { x: number; y: number }[], cell: number): void {
@@ -1585,7 +1667,7 @@ export const INCIDENT_COLORS = {
   оборона: '#4FE0C8',
   ескорт: '#B8F36B',
   гніздо: '#FFD23F',
-  диверсія: '#FF6B35',
+  диверсія: SABOTAGE_COLOR, // п33.5 (Т.347; рішення власника): помаранчевий
 } as const;
 export interface IncidentSprite {
   cx: number;
@@ -1609,7 +1691,7 @@ export function initIncidentIcons(load: LoadMetroAsset): void {
 export function drawIncidentSprite(ctx: CanvasRenderingContext2D, g: IncidentSprite): void {
   const col = INCIDENT_COLORS[g.type];
   const d = g.size * 0.3;
-  // п33.4: «Диверсії» на аркуші немає (5 клітинок) — ромб кодом; значок — п33.5
+  // п33.4: «Диверсії» на аркуші немає (5 клітинок) — ромб кодом; п33.5 (Т.347): з бомбою, як заряд на полі
   if (incidentIconsImg !== null && INCIDENT_TYPES.indexOf(g.type) < INCIDENT_SHEET_TYPES) {
     const w = d * INCIDENT_ICON_SCALE;
     ctx.save();
@@ -1658,6 +1740,19 @@ export function drawIncidentSprite(ctx: CanvasRenderingContext2D, g: IncidentSpr
     ctx.lineTo(g.cx - d * 0.05, g.cy + d * 0.14);
     ctx.lineTo(g.cx - d * 0.05, g.cy + d * 0.4);
     ctx.closePath();
+    ctx.fill();
+  } else if (g.type === 'диверсія') {
+    ctx.strokeStyle = col; // бомба з ґнотом
+    ctx.beginPath();
+    ctx.arc(g.cx - d * 0.06, g.cy + d * 0.1, d * 0.26, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(g.cx + d * 0.1, g.cy - d * 0.12);
+    ctx.quadraticCurveTo(g.cx + d * 0.2, g.cy - d * 0.36, g.cx + d * 0.34, g.cy - d * 0.32);
+    ctx.stroke();
+    ctx.fillStyle = '#FFE08A'; // іскра
+    ctx.beginPath();
+    ctx.arc(g.cx + d * 0.36, g.cy - d * 0.34, d * 0.08, 0, Math.PI * 2);
     ctx.fill();
   } else if (g.type === 'гніздо') {
     for (const [ox, oy] of [

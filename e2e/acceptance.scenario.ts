@@ -35,7 +35,8 @@ import {
 import { type CareerBranch } from '../src/core/career';
 import { scenarioParty } from '../src/core/scenarios';
 import { canEnterSecondGoal, enterSecondGoal, heartOpen, sealOpen } from '../src/core/second-goal';
-import { REGION_IDS } from '../src/core/regions';
+import { REGION_GRID_H, REGION_GRID_W, REGION_IDS, regionOf } from '../src/core/regions';
+import { INCIDENT_WINDOW_MINUTES } from '../src/core/incidents';
 import { deserializeParty } from '../src/core/save';
 import { CoreMirror, enemyLine, unitLine } from './mirror';
 
@@ -3069,6 +3070,117 @@ test('п31.4: тулбар з 14 плитками в межах вікна, «С
       expect(m.tbTop, `${label}: тулбар під полем, а не збоку`).toBeLessThan(m.fBottom - 1);
       expect(m.tbTop, `${label}: тулбар під липкою шапкою`).toBeGreaterThanOrEqual(m.barTop);
       expect(m.tbBottom, `${label}: тулбар із 14 плитками нижче вікна`).toBeLessThanOrEqual(m.vh);
+    }
+    expect(errors, `${label}: помилки сторінки: ${errors.join(' | ')}`).toEqual([]);
+    await context.close();
+  }
+});
+
+// п33.5 (Т.347; рішення власника «Як радиш, схвалюю»): «Диверсія» — рядок «Операцій» з метою і плитка «Заряд»;
+// з «Зарядом» плиток 15 (щабель tb-15) — тулбар у межах вікна збоку від поля (на телефоні стоячи — рядами під полем).
+test('п33.5: «Диверсія» — мета в «Операціях», 12 і 15 плиток із «Зарядом» у межах вікна', async ({ browser }) => {
+  const setup = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  const first = await setup.newPage();
+  await first.addInitScript(() => localStorage.setItem('rubezh.settings.story', 'off'));
+  await first.goto('./');
+  if (await first.locator('#btn-help-close').isVisible()) await first.locator('#btn-help-close').click();
+  await first.locator('#btn-start-new').click();
+  await first.locator('#btn-new-game-start').click();
+  await openSave(first);
+  await first.locator('#btn-save-1').click();
+  await expect(first.locator('#log')).toContainText('Збережено: слот 1.');
+  let west = { x: 0, y: 0 };
+  for (let y = 0; y < REGION_GRID_H; y++) for (let x = REGION_GRID_W - 1; x >= 0; x--) if (regionOf({ x, y }) === 'west') west = { x, y };
+  const save = await first.evaluate(
+    ({ pos, win }) => {
+      const d = JSON.parse(localStorage.getItem('rubezh.save.1')!) as {
+        state: {
+          workshop: { store: Record<string, number> };
+          geo: { minute: number };
+          campaign: { incidents: { list: unknown[]; nextId: number } };
+        };
+      };
+      Object.assign(d.state.workshop.store, { launcher: 1, smoke: 1, jammer: 1, stim: 1 });
+      const inc = d.state.campaign.incidents;
+      const m = d.state.geo.minute;
+      inc.list = [{ id: 'incident' + inc.nextId, type: 'диверсія', region: 'west', pos, spawnedAt: m, expiresAt: m + win }];
+      inc.nextId += 1;
+      return JSON.stringify(d);
+    },
+    { pos: west, win: INCIDENT_WINDOW_MINUTES }
+  );
+  await setup.close();
+  const incId = (JSON.parse(save) as { state: { campaign: { incidents: { list: { id: string }[] } } } }).state.campaign.incidents.list[0]!
+    .id;
+  // 15 плиток — з гранатометом, «Тактикою» і «Стимулом»; 12 — без спорядження («Заряд» — дванадцята, як «Стимул»; аудит PR)
+  const windows = [
+    ...TOUCH_WINDOWS.map((w) => ({ ...w, touch: true, tiles: 15 })),
+    { name: 'ноутбук', width: 1366, height: 768, isMobile: false, touch: false, tiles: 15 },
+    { name: 'ноутбук 1024', width: 1024, height: 768, isMobile: false, touch: false, tiles: 15 },
+    { name: 'ноутбук 1024, 12 плиток', width: 1024, height: 768, isMobile: false, touch: false, tiles: 12 },
+    { name: 'iPad альбом, 12 плиток', width: 1194, height: 834, isMobile: false, touch: true, tiles: 12 },
+  ];
+  for (const win of windows) {
+    const label = `${win.width} × ${win.height}`;
+    const context = await browser.newContext({
+      viewport: { width: win.width, height: win.height },
+      hasTouch: win.touch,
+      isMobile: win.isMobile,
+    });
+    const page = await context.newPage();
+    const errors = watchErrors(page);
+    await page.addInitScript((data) => {
+      localStorage.setItem('rubezh.settings.story', 'off');
+      localStorage.setItem('rubezh.settings.tutorial', 'off');
+      localStorage.setItem('rubezh.save.1', data);
+    }, save);
+    await page.goto('./');
+    if (await page.locator('#btn-help-close').isVisible()) await page.locator('#btn-help-close').click();
+    await page.locator('#btn-start-new').click();
+    await page.locator('#btn-new-game-start').click();
+    await openSave(page);
+    await page.locator('#btn-load-1').click();
+    const closeSave = page.locator('#btn-save-close');
+    if (await closeSave.isVisible()) await closeSave.click();
+    await openProbes(page);
+    await expect(page.locator('#incident-' + incId), `${label}: назва «Диверсії»`).toContainText('Диверсія · «Порт»');
+    await expect(page.locator('#incident-' + incId), `${label}: мета «Диверсії»`).toContainText('· закладіть 3 заряди й евакуюйтесь');
+    await page.locator('#btn-incident-' + incId).click();
+    if (win.tiles === 15) {
+      const id = await page.locator('#loadout-dialog .lo-card').first().getAttribute('data-unit');
+      await page.locator(`#btn-lo-w-${id}-launcher`).click();
+      for (const item of ['smoke', 'jammer', 'stim']) await page.locator(`#btn-lo-i-${id}-${item}`).click();
+    }
+    await page.locator('#btn-deploy').click();
+    await expect(page.locator('#btn-plant')).toBeVisible();
+    await expect(page.locator('#btoolbar > button:not([hidden])'), `${label}: ${win.tiles} плиток`).toHaveCount(win.tiles);
+    if (win.tiles === 15) await expect(page.locator('#btoolbar')).toHaveClass(/tb-15/);
+    const m = await page.evaluate(() => {
+      const bar = document.getElementById('topbar')!;
+      const top = getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect().bottom : 0;
+      const tb = document.getElementById('btoolbar')!.getBoundingClientRect();
+      const f = document.getElementById('battle')!.getBoundingClientRect();
+      const stage = document.getElementById('battle-stage')!.getBoundingClientRect();
+      return {
+        barTop: top,
+        tbTop: tb.top,
+        tbBottom: tb.bottom,
+        tbRight: tb.right,
+        fTop: f.top,
+        fBottom: f.bottom,
+        stageBottom: stage.bottom,
+        vh: innerHeight,
+        vw: innerWidth,
+      };
+    });
+    expect(m.tbRight, `${label}: тулбар за правим краєм`).toBeLessThanOrEqual(m.vw);
+    if (win.width < 600) {
+      expect(m.tbTop, `${label}: плитки не під полем`).toBeGreaterThanOrEqual(m.fBottom - 1);
+      expect(m.tbBottom - m.fTop, `${label}: поле й плитки разом вищі за вікно`).toBeLessThanOrEqual(m.vh - m.barTop);
+    } else {
+      expect(m.tbTop, `${label}: тулбар під полем, а не збоку`).toBeLessThan(m.fBottom - 1);
+      expect(m.tbBottom, `${label}: тулбар із ${win.tiles} плитками нижче вікна`).toBeLessThanOrEqual(m.vh);
+      expect(m.tbBottom, `${label}: тулбар із ${win.tiles} плитками за сценою бою`).toBeLessThanOrEqual(m.stageBottom + 1);
     }
     expect(errors, `${label}: помилки сторінки: ${errors.join(' | ')}`).toEqual([]);
     await context.close();

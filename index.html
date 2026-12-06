@@ -476,6 +476,13 @@
       .op-incident.nest .op-ico {
         color: #ffd23f;
       }
+      /* п33.5 (Т.347; рішення власника): «Диверсія» — помаранчевий, як значок і заряди на полі */
+      .op.op-incident.sabotage {
+        border-left-color: #ff6b35;
+      }
+      .op-incident.sabotage .op-ico {
+        color: #ff6b35;
+      }
       .op.op-air {
         border-left-color: rgb(var(--accent));
       }
@@ -908,7 +915,7 @@
       /* п22.7 (ADR-0189): з плиткою «Стимул» (11 плиток) — щільніший стовпчик: на 1366 × 768 з gap 6 px
          тулбар виходив за вікно на 16 px (вимір макета); на телефоні плитки рядами — gap без змін */
       @media (min-width: 900px) {
-        #btoolbar:has(#btn-stim:not([hidden])) {
+        #btoolbar:has(#btn-stim:not([hidden]), #btn-plant:not([hidden])) {
           gap: 3px;
         }
       }
@@ -3007,7 +3014,8 @@
            звичайні (58 px, проміжок 6) — 11 × 58 + 10 × 6 = 698 px; компактні (іконка 30, 52 px, проміжок 4) —
            612 px; щільні (іконка 24, плитка 48 px — min-height, проміжок 3) — 558 px; нижче — два стовпчики
            (6 рядів: 6 × 58 + 5 × 6 = 378 px), а нижче 378 px — два стовпчики щільних (6 × 48 + 5 × 3 = 303 px).
-           Зі «Стимулом» (проміжок 3): 729 / 657 / 609 px; два стовпчики — ті самі 6 рядів. */
+           Зі «Стимулом» (проміжок 3): 729 / 657 / 609 px; два стовпчики — ті самі 6 рядів. п33.5 (Т.347, аудит): плитка
+           «Заряд» «Диверсії» — так само 12-та плитка, щаблі «Стимулу» діють і з нею. */
         @container bstage (max-height: 697px) {
           #btoolbar {
             gap: 4px;
@@ -3018,7 +3026,7 @@
           }
         }
         @container bstage (max-height: 728px) {
-          #btoolbar:has(#btn-stim:not([hidden])) button svg.tb-icon {
+          #btoolbar:has(#btn-stim:not([hidden]), #btn-plant:not([hidden])) button svg.tb-icon {
             height: 30px;
             padding: 4px 5px 0;
           }
@@ -3033,7 +3041,7 @@
           }
         }
         @container bstage (max-height: 656px) {
-          #btoolbar:has(#btn-stim:not([hidden])) button svg.tb-icon {
+          #btoolbar:has(#btn-stim:not([hidden]), #btn-plant:not([hidden])) button svg.tb-icon {
             height: 24px;
             padding: 2px 4px 0;
           }
@@ -3057,17 +3065,17 @@
           }
         }
         @container bstage (max-height: 608px) {
-          #btoolbar:has(#btn-stim:not([hidden])) {
+          #btoolbar:has(#btn-stim:not([hidden]), #btn-plant:not([hidden])) {
             display: grid;
             grid-template-columns: repeat(2, 64px);
             align-content: start;
             gap: 6px;
           }
-          #btoolbar:has(#btn-stim:not([hidden])) button svg.tb-icon {
+          #btoolbar:has(#btn-stim:not([hidden]), #btn-plant:not([hidden])) button svg.tb-icon {
             height: 36px;
             padding: 7px 4px 0;
           }
-          #layout.in-battle #battle-stage:has(#btn-stim:not([hidden])) #battle {
+          #layout.in-battle #battle-stage:has(#btn-stim:not([hidden]), #btn-plant:not([hidden])) #battle {
             width: min(100cqw - 144px, 100cqh, 960px);
           }
         }
@@ -3106,14 +3114,56 @@
             width: min(100cqw - 144px, 100cqh, 960px);
           }
         }
+        /* п33.5 (Т.347): з плиткою «Заряд» «Диверсії» — до 15 плиток (клас tb-15). Один стовпчик: звичайні 15 × 58 + 14 × 3 =
+           912 px; компактні (52) — 822; щільні (48) — 762; нижче — два стовпчики (8 рядів: 8 × 58 + 7 × 6 = 506 px), нижче
+           506 px — щільні два стовпчики (8 × 48 + 7 × 2 = 398 px). Селектор специфічніший за tb-many — виграє в нього */
+        @container bstage (max-height: 912px) {
+          #btoolbar.tb-many.tb-15:has(#btactics) {
+            gap: 3px;
+          }
+          #btoolbar.tb-many.tb-15:has(#btactics) button svg.tb-icon {
+            height: 30px;
+            padding: 4px 5px 0;
+          }
+        }
+        @container bstage (max-height: 822px) {
+          #btoolbar.tb-many.tb-15:has(#btactics) button svg.tb-icon {
+            height: 24px;
+            padding: 2px 4px 0;
+          }
+        }
+        @container bstage (max-height: 762px) {
+          #btoolbar.tb-many.tb-15:has(#btactics) {
+            display: grid;
+            grid-template-columns: repeat(2, 64px);
+            align-content: start;
+            gap: 6px;
+          }
+          #btoolbar.tb-many.tb-15:has(#btactics) button svg.tb-icon {
+            height: 36px;
+            padding: 7px 4px 0;
+          }
+          #layout.in-battle #battle-stage:has(#btoolbar.tb-15) #battle {
+            width: min(100cqw - 144px, 100cqh, 960px);
+          }
+        }
+        @container bstage (max-height: 505px) {
+          #btoolbar.tb-many.tb-15:has(#btactics) {
+            gap: 2px 6px;
+          }
+          #btoolbar.tb-many.tb-15:has(#btactics) button svg.tb-icon {
+            height: 24px;
+            padding: 2px 4px 0;
+          }
+        }
         @container bstage (max-height: 377px) {
           #btoolbar,
-          #btoolbar:has(#btn-stim:not([hidden])) {
+          #btoolbar:has(#btn-stim:not([hidden]), #btn-plant:not([hidden])) {
             gap: 3px 6px; /* ряди щільніші, ширина двох стовпчиків — 134 px, як з Т.118 */
           }
           #btoolbar button svg.tb-icon,
           #btoolbar.tb-many button svg.tb-icon,
-          #btoolbar:has(#btn-stim:not([hidden])) button svg.tb-icon {
+          #btoolbar:has(#btn-stim:not([hidden]), #btn-plant:not([hidden])) button svg.tb-icon {
             height: 24px;
             padding: 2px 4px 0;
           }
@@ -3213,6 +3263,15 @@
           gap: 6px;
         }
       }
+      /* п33.5 (Т.347): 15 плиток (з «Зарядом» «Диверсії») одним стовпчиком — низ ≈ 315 + 15 × 58 + 14 × 6 ≈ 1269 px */
+      @media (min-width: 600px) and (max-width: 899px) and (max-height: 1269px) and (orientation: portrait) {
+        #layout.in-battle #btoolbar.tb-15 {
+          display: grid;
+          grid-template-columns: repeat(2, 64px);
+          align-content: start;
+          gap: 6px;
+        }
+      }
       @media (min-width: 600px) and (max-width: 899px) and (max-height: 1204px) and (orientation: portrait) {
         #layout.in-battle #btoolbar.tb-14 {
           display: grid;
@@ -3285,6 +3344,18 @@
         #layout.in-battle #btoolbar button svg.tb-icon {
           height: 24px;
           padding: 2px 4px 0;
+        }
+        /* п33.5 (Т.347, аудит): 15 плиток («Заряд» «Диверсії») — 8 рядів; плитка 42 px, іконка 18, проміжок 2:
+           8 × 42 + 7 × 2 = 350 px ≤ 360 px смуги на 844 × 390 */
+        #layout.in-battle #btoolbar.tb-15 {
+          gap: 2px 6px;
+        }
+        #layout.in-battle #btoolbar.tb-15 button {
+          min-height: 42px;
+        }
+        #layout.in-battle #btoolbar.tb-15 button svg.tb-icon {
+          height: 18px;
+          padding: 1px 4px 0;
         }
         /* Т.130 (аудит PR #443): альбомний телефон — теж лише значок вибулого, як до 599 px */
         #bsquad .sq-st-txt {

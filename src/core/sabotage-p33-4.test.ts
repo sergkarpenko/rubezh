@@ -66,11 +66,12 @@ const plantAll = (s: GameState): void => {
 };
 
 describe('п33.4: поява «Диверсії» — шостий тип від загрози 20', () => {
-  it('тип — шостий у переліку, поріг — 20; у кампанії до п33.5 вимкнено', () => {
+  it('тип — шостий у переліку, поріг — 20; у кампанії з п33.5 увімкнено', () => {
     expect(INCIDENT_TYPES).toEqual(['порятунок', 'якір', 'оборона', 'ескорт', 'гніздо', 'диверсія']);
     expect(SABOTAGE_THREAT).toBe(20);
-    expect(SABOTAGE_IN_PLAY).toBe(false);
-    expect(sabotageAllowed(30)).toBe(false);
+    expect(SABOTAGE_IN_PLAY).toBe(true);
+    expect(sabotageAllowed(30)).toBe(true);
+    expect(sabotageAllowed(30, false)).toBe(false);
     expect(sabotageAllowed(19, true)).toBe(false);
     expect(sabotageAllowed(20, true)).toBe(true);
   });
@@ -105,7 +106,7 @@ describe('п33.4: поява «Диверсії» — шостий тип від
     }
   });
 
-  it('incidentsTick: «Диверсія» — лише з прапорцем і загрозою від 20; без прапорця (як у кампанії) — ніколи', () => {
+  it('incidentsTick: «Диверсія» — лише з прапорцем і загрозою від 20; без прапорця — ніколи; у кампанії (п33.5) — є', () => {
     const run = (threat: number, on?: boolean): string[] => {
       const st: IncidentsState = { list: [], nextId: 1, day: 1 };
       const log: GeoEvent[] = [];
@@ -119,7 +120,8 @@ describe('п33.4: поява «Диверсії» — шостий тип від
     };
     expect(run(19, true)).not.toContain('диверсія');
     expect(run(20, true)).toContain('диверсія');
-    expect(run(40)).not.toContain('диверсія');
+    expect(run(40, false)).not.toContain('диверсія');
+    expect(run(40)).toContain('диверсія'); // п33.5: прапорець кампанії увімкнено
   });
 });
 

@@ -1203,6 +1203,8 @@ if (typeof document !== 'undefined') {
         input.useRole(); // п16.4 (ADR-0147)
       else if (id === 'evac')
         input.evacuateSelected(); // Т.71 (ADR-0075)
+      else if (id === 'plant')
+        input.plantSelected(); // п33.5 (Т.347)
       else if (id === 'end') input.endPlayerTurn();
       // П13.3 (ADR-0067): «Авто»/«Стоп» — після зупинки драйвера плитка
       // оновлює підпис («Стоп» → «Авто») одразу; старт оновлює сам (крок).

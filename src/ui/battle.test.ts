@@ -853,12 +853,12 @@ describe('тулбар: причини блокування дій (П13.2, кр
     const icons = (): Element[] => [...document.querySelectorAll('#btoolbar svg.tb-icon')];
     const before = icons();
     const drawn = before.map((i) => i.outerHTML);
-    // п16.4: + плитка «Роль»; п22.7: + «Стимул»; п26.3: + «Позиція»; п29.10: + «Снаряд», «Тактика» і дві в картці «Тактика»
-    expect(before.length).toBe(16);
+    // п16.4: + плитка «Роль»; п22.7: + «Стимул»; п26.3: + «Позиція»; п29.10: + «Снаряд», «Тактика» і дві в картці «Тактика»; п33.5: + «Заряд»
+    expect(before.length).toBe(17);
     f.battle.renderBattle(); // стан плиток — DOM, іконки не чіпаються
     f.battle.renderBattle();
     const after = icons();
-    expect(after.length).toBe(16);
+    expect(after.length).toBe(17);
     after.forEach((icon, i) => expect(icon).toBe(before[i])); // ті самі вузли, не перестворені
     expect(after.map((i) => i.outerHTML)).toEqual(drawn);
   });
