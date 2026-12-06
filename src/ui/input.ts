@@ -24,7 +24,6 @@ import {
   fieldAid,
   plantBlock,
   plantCharge,
-  PLANT_AP_COST,
   hasLineOfSight,
   hasTerrainLine,
   moveUnit,
@@ -65,6 +64,7 @@ import { MODE_LABEL } from './journal';
 import { sniperDesc } from './roles';
 import { byGender, plural } from './text';
 import { evacBlockReason, jetDir, type BattleUI, type BattleUIState } from './battle';
+import { SABOTAGE_FUSE } from '../core/mission'; // п33.5 (Т.347)
 
 // П7: чиста частина cellFromEvent — координати вікна (CSS) → клітинка бойовища
 // (buffer-розмір канви / BCELL); rect — getBoundingClientRect канви.
@@ -943,9 +943,10 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
   }
 
   // п33.5 (Т.347; рішення власника): «Заряд» — боєць на клітинці незакладеного заряду «Диверсії», PLANT_AP_COST.
-  // Рядок у #binfo — той самий, що в журналі (рядки charge_planted), без значка.
+  // Рядок у #binfo — той самий, що в журналі (рядки charge_planted), без значка; відмова — назва плитки й погоджена
+  // причина під нею (аудит PR: без нових речень). Поза «Диверсією» клавіша C нічого не робить.
   function plantSelected(): void {
-    if (!battle.playerTurnActive() || !ui.mission) return;
+    if (!battle.playerTurnActive() || !ui.mission || ui.mission.state.sabotage === undefined) return;
     if (deps.autoBusy()) return; // П13.3: триває авто-бій — керування заблоковано
     if (battle.animating()) return;
     closeMenu();
@@ -957,13 +958,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     }
     const why = plantBlock(st, sel);
     if (why !== null) {
-      battle.binfo(
-        why === 'cell'
-          ? 'Заряд закладають лише на клітинці заряду — помаранчевому кільцю.'
-          : why === 'ap'
-            ? 'Не вистачає AP: заряд коштує ' + PLANT_AP_COST + ', є ' + sel.ap + '.'
-            : 'Зарядів у цьому бою немає.'
-      );
+      if (why !== 'none') battle.binfo('Заряд — ' + (why === 'ap' ? 'мало AP' : 'не на заряді'));
       return;
     }
     disarm();
@@ -974,7 +969,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     battle.binfo(
       left > 0
         ? sel.name + ' закладає заряд — лишилось ' + left
-        : sel.name + ' закладає останній заряд — вибух через ' + (st.sabotage?.fuse ?? 0) + ' ходів, усі до зони висадки!'
+        : sel.name + ' закладає останній заряд — вибух через ' + SABOTAGE_FUSE + ' ходів, усі до зони висадки!'
     );
     battle.checkOutcome();
     deps.renderAll();

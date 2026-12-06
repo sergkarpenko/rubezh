@@ -3078,7 +3078,7 @@ test('п31.4: тулбар з 14 плитками в межах вікна, «С
 
 // п33.5 (Т.347; рішення власника «Як радиш, схвалюю»): «Диверсія» — рядок «Операцій» з метою і плитка «Заряд»;
 // з «Зарядом» плиток 15 (щабель tb-15) — тулбар у межах вікна збоку від поля (на телефоні стоячи — рядами під полем).
-test('п33.5: «Диверсія» — мета в «Операціях», 15 плиток із «Зарядом» у межах вікна', async ({ browser }) => {
+test('п33.5: «Диверсія» — мета в «Операціях», 12 і 15 плиток із «Зарядом» у межах вікна', async ({ browser }) => {
   const setup = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const first = await setup.newPage();
   await first.addInitScript(() => localStorage.setItem('rubezh.settings.story', 'off'));
@@ -3112,10 +3112,13 @@ test('п33.5: «Диверсія» — мета в «Операціях», 15 п
   await setup.close();
   const incId = (JSON.parse(save) as { state: { campaign: { incidents: { list: { id: string }[] } } } }).state.campaign.incidents.list[0]!
     .id;
+  // 15 плиток — з гранатометом, «Тактикою» і «Стимулом»; 12 — без спорядження («Заряд» — дванадцята, як «Стимул»; аудит PR)
   const windows = [
-    ...TOUCH_WINDOWS.filter((w) => w.width === 834 || w.width === 440 || w.width === 956).map((w) => ({ ...w, touch: true })),
-    { name: 'ноутбук', width: 1366, height: 768, isMobile: false, touch: false },
-    { name: 'ноутбук 1024', width: 1024, height: 768, isMobile: false, touch: false },
+    ...TOUCH_WINDOWS.map((w) => ({ ...w, touch: true, tiles: 15 })),
+    { name: 'ноутбук', width: 1366, height: 768, isMobile: false, touch: false, tiles: 15 },
+    { name: 'ноутбук 1024', width: 1024, height: 768, isMobile: false, touch: false, tiles: 15 },
+    { name: 'ноутбук 1024, 12 плиток', width: 1024, height: 768, isMobile: false, touch: false, tiles: 12 },
+    { name: 'iPad альбом, 12 плиток', width: 1194, height: 834, isMobile: false, touch: true, tiles: 12 },
   ];
   for (const win of windows) {
     const label = `${win.width} × ${win.height}`;
@@ -3143,18 +3146,21 @@ test('п33.5: «Диверсія» — мета в «Операціях», 15 п
     await expect(page.locator('#incident-' + incId), `${label}: назва «Диверсії»`).toContainText('Диверсія · «Порт»');
     await expect(page.locator('#incident-' + incId), `${label}: мета «Диверсії»`).toContainText('· закладіть 3 заряди й евакуюйтесь');
     await page.locator('#btn-incident-' + incId).click();
-    const id = await page.locator('#loadout-dialog .lo-card').first().getAttribute('data-unit');
-    await page.locator(`#btn-lo-w-${id}-launcher`).click();
-    for (const item of ['smoke', 'jammer', 'stim']) await page.locator(`#btn-lo-i-${id}-${item}`).click();
+    if (win.tiles === 15) {
+      const id = await page.locator('#loadout-dialog .lo-card').first().getAttribute('data-unit');
+      await page.locator(`#btn-lo-w-${id}-launcher`).click();
+      for (const item of ['smoke', 'jammer', 'stim']) await page.locator(`#btn-lo-i-${id}-${item}`).click();
+    }
     await page.locator('#btn-deploy').click();
     await expect(page.locator('#btn-plant')).toBeVisible();
-    await expect(page.locator('#btoolbar > button:not([hidden])'), `${label}: 15 плиток`).toHaveCount(15);
-    await expect(page.locator('#btoolbar')).toHaveClass(/tb-15/);
+    await expect(page.locator('#btoolbar > button:not([hidden])'), `${label}: ${win.tiles} плиток`).toHaveCount(win.tiles);
+    if (win.tiles === 15) await expect(page.locator('#btoolbar')).toHaveClass(/tb-15/);
     const m = await page.evaluate(() => {
       const bar = document.getElementById('topbar')!;
       const top = getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect().bottom : 0;
       const tb = document.getElementById('btoolbar')!.getBoundingClientRect();
       const f = document.getElementById('battle')!.getBoundingClientRect();
+      const stage = document.getElementById('battle-stage')!.getBoundingClientRect();
       return {
         barTop: top,
         tbTop: tb.top,
@@ -3162,6 +3168,7 @@ test('п33.5: «Диверсія» — мета в «Операціях», 15 п
         tbRight: tb.right,
         fTop: f.top,
         fBottom: f.bottom,
+        stageBottom: stage.bottom,
         vh: innerHeight,
         vw: innerWidth,
       };
@@ -3172,7 +3179,8 @@ test('п33.5: «Диверсія» — мета в «Операціях», 15 п
       expect(m.tbBottom - m.fTop, `${label}: поле й плитки разом вищі за вікно`).toBeLessThanOrEqual(m.vh - m.barTop);
     } else {
       expect(m.tbTop, `${label}: тулбар під полем, а не збоку`).toBeLessThan(m.fBottom - 1);
-      expect(m.tbBottom, `${label}: тулбар із 15 плитками нижче вікна`).toBeLessThanOrEqual(m.vh);
+      expect(m.tbBottom, `${label}: тулбар із ${win.tiles} плитками нижче вікна`).toBeLessThanOrEqual(m.vh);
+      expect(m.tbBottom, `${label}: тулбар із ${win.tiles} плитками за сценою бою`).toBeLessThanOrEqual(m.stageBottom + 1);
     }
     expect(errors, `${label}: помилки сторінки: ${errors.join(' | ')}`).toEqual([]);
     await context.close();

@@ -1142,7 +1142,8 @@ export function drawSabotageCharge(
   pos: { x: number; y: number },
   cell: number,
   planted: boolean,
-  left?: number
+  left?: number,
+  k = 1 // масштаб числа, як у напису «Вибух через N» (аудит PR: на телефоні число не дрібніше за ≈ 12 CSS px)
 ): void {
   const cx = pos.x * cell + cell / 2;
   const cy = pos.y * cell + cell / 2;
@@ -1172,7 +1173,7 @@ export function drawSabotageCharge(
   ctx.fill();
   if (planted && left !== undefined) {
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold ' + Math.round(r * 1.3) + 'px sans-serif';
+    ctx.font = 'bold ' + Math.ceil(Math.max(r * 1.3, 15 * k) - 1e-9) + 'px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(left), cx - r * 0.15, cy + r * 0.25);

@@ -163,6 +163,9 @@ describe('п33.5: «Диверсія» на сторінці бою', () => {
     f.battle.renderBattle();
     expect(btn('btn-plant').hidden).toBe(true);
     expect(ops.some((o) => o.startsWith('fillText(Вибух через'))).toBe(false);
+    const before = f.binfo();
+    key(f, 'KeyC'); // поза «Диверсією» клавіша C нічого не робить
+    expect(f.binfo()).toBe(before);
   });
 
   it('плитка видна; не на заряді / мало AP — причина; клавіша C закладає; останній заряд — «Вибух через 5» і число на зарядах', () => {
@@ -176,12 +179,15 @@ describe('п33.5: «Диверсія» на сторінці бою', () => {
     expect(btn('btn-plant').disabled).toBe(true);
     expect(btn('btn-plant').querySelector('.tb-cap')!.textContent).toBe('не на заряді');
     key(f, 'KeyC');
-    expect(f.binfo()).toBe('Заряд закладають лише на клітинці заряду — помаранчевому кільцю.');
+    expect(f.binfo()).toBe('Заряд — не на заряді');
     for (const [i, c] of s.charges.entries()) {
       u.pos = { ...c };
       u.ap = PLANT_AP_COST - 1;
       f.battle.renderBattle();
       expect(btn('btn-plant').querySelector('.tb-cap')!.textContent).toBe('мало AP');
+      key(f, 'KeyC');
+      expect(f.binfo()).toBe('Заряд — мало AP');
+      expect(s.planted[i]).toBe(false);
       u.ap = PLANT_AP_COST;
       f.battle.renderBattle();
       expect(btn('btn-plant').disabled).toBe(false);
@@ -195,6 +201,7 @@ describe('п33.5: «Диверсія» на сторінці бою', () => {
     }
     ops.length = 0;
     f.battle.renderBattle();
+    expect(btn('btn-plant').hidden).toBe(true); // після третього заряду закладати нічого
     expect(ops.filter((o) => o.startsWith('fillText(Вибух через ' + SABOTAGE_FUSE + ',')).length).toBe(1);
     expect(ops.filter((o) => o.startsWith('fillText(' + SABOTAGE_FUSE + ',')).length).toBe(3); // число на трьох зарядах
   });

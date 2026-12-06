@@ -870,7 +870,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     if (st.nest) drawLair(ctx, LAIR_POS, BCELL); // п29.6 (ADR-0240): лігво матки «Гнізда» — під маткою
     // п33.5 (Т.347; рішення власника): заряди «Диверсії» — під юнітами, видно й у тумані; після останнього — число ходів
     const blast = blastIn(st);
-    if (st.sabotage) st.sabotage.charges.forEach((c, i) => drawSabotageCharge(ctx, c, BCELL, st.sabotage!.planted[i] === true, blast));
+    if (st.sabotage)
+      st.sabotage.charges.forEach((c, i) => drawSabotageCharge(ctx, c, BCELL, st.sabotage!.planted[i] === true, blast, pathLabelScale(px)));
 
     ctx.setLineDash([3, 3]);
     ctx.strokeStyle = canvasPalette().zone; // п31.2 (ADR-0261 п. 2): рамки висадки й евакуації — колір теми
@@ -1197,7 +1198,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // до підрахунку плиток (щаблі tb-many / tb-14 / tb-15 нижче)
     const pb = document.getElementById('btn-plant') as HTMLButtonElement | null;
     if (pb !== null) {
-      pb.hidden = st.sabotage === undefined;
+      // після третього заряду закладати нічого — плитку ховаємо (аудит PR: «не на заряді» тоді вводило б в оману)
+      pb.hidden = st.sabotage === undefined || st.sabotage.armedAt !== undefined;
       const pWhy = sel === undefined ? null : plantBlock(st, sel);
       pb.disabled = busy || sel === undefined || pWhy !== null;
       tileReason(pb, pWhy === 'cell' || pWhy === 'none' ? 'не на заряді' : pWhy === 'ap' ? 'мало AP' : null);
