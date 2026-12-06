@@ -3479,6 +3479,24 @@ test.describe('п24.3: масштаб поля пальцем — 390 × 844', (
     await expect(info).toContainText('Не вистачає AP');
     await fit.tap();
     await expect(fit).toBeHidden();
+    // п32.3 (ADR-0263, правило 12): колесо миші — та сама функція, що й щипок, навколо курсора; на себе — до «усе поле»
+    box = (await canvas.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.wheel(0, -300);
+    await expect(fit, 'колесо від себе — збільшення').toBeVisible();
+    expect((await view()).s).toBeGreaterThan(1);
+    await page.mouse.wheel(0, 5000);
+    await expect(fit, 'колесо на себе — усе поле').toBeHidden();
+    expect(await view()).toEqual({ s: 1, ox: 0, oy: 0 });
+    // щипок трекпада в Chromium — колесо з Ctrl
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, -50);
+    await page.keyboard.up('Control');
+    await expect(fit, 'щипок трекпада (Ctrl + колесо) — збільшення').toBeVisible();
+    expect((await view()).s).toBeCloseTo(Math.exp(0.5));
+    await fit.tap();
+    await expect(fit).toBeHidden();
+    expect(await pageZoom(), 'браузер сторінку не масштабує').toBe(1);
 
     // 234 (б): бій до кінця — результат як у дзеркалі, після «Закрити» заголовок «Геосцени» у вікні
     await page.locator('#btn-auto-battle').tap();

@@ -14,6 +14,9 @@ export const FULL_VIEW: FieldView = { s: 1, ox: 0, oy: 0 };
 export const ZOOM_MAX = 2.5; // кандидат ADR-0200 п. 12: клітинка 17 → ≈ 43 CSS px на 390 px завширшки
 export const TAP_SLOP = 8; // CSS px: зсув пальця, після якого дотик — уже не тап
 export const DOUBLE_TAP_MS = 300; // два тапи до 300 мс і до TAP_SLOP один від одного — подвійний тап
+// п32.3 (ADR-0263, правило 12): колесо миші й трекпад — множник масштабу exp(−deltaY · крок)
+export const WHEEL_STEP = 0.002; // прокрутка колесом чи двома пальцями трекпада: 100 px — ×≈ 1,22
+export const WHEEL_PINCH_STEP = 0.01; // щипок трекпада (wheel з ctrlKey — Chrome, Firefox, Edge): дрібні deltaY
 
 interface Size {
   width: number;
@@ -77,6 +80,14 @@ export function pinchView(
   return clampView({ s, ox: wx * s - mid.x, oy: wy * s - mid.y }, w, h);
 }
 
+// колесо: відношення масштабу для щипка (pinchView) за прокруткою; deltaMode 1 — рядки, 2 — сторінки
+// (оцінка: рядок ≈ 16 px, сторінка ≈ 800 px — точне значення браузер не дає)
+export function wheelRatio(deltaY: number, deltaMode: number, ctrl: boolean): number {
+  const px = deltaMode === 1 ? deltaY * 16 : deltaMode === 2 ? deltaY * 800 : deltaY;
+  if (!Number.isFinite(px)) return 1;
+  return Math.exp(-px * (ctrl ? WHEEL_PINCH_STEP : WHEEL_STEP));
+}
+
 // подвійний тап: «усе поле ↔ ×ZOOM_MAX навколо точки тапу»
 export function toggleZoom(v: FieldView, bx: number, by: number, w: number, h: number): FieldView {
   return isZoomed(v) ? FULL_VIEW : zoomAt(v, ZOOM_MAX, bx, by, w, h);
@@ -118,6 +129,13 @@ export function isDoubleTap(prev: TapMark | null, cur: TapMark): boolean {
   return cur.t - prev.t <= DOUBLE_TAP_MS && Math.hypot(cur.x - prev.x, cur.y - prev.y) <= TAP_SLOP;
 }
 
+// Safari (iPadOS і macOS): щипок трекпада — подія gesturestart / gesturechange зі scale від початку жесту
+interface GestureLike extends Event {
+  scale?: number;
+  clientX?: number;
+  clientY?: number;
+}
+
 // Слухач жестів на канві поля. Тап без руху — браузер сам дає click (вибір, тап-тап — як на `main`);
 // перетягування, щипок і подвійний тап, що масштабує, клік скасовують (`preventDefault` на `touchend`).
 export interface FieldZoomDeps {
@@ -141,6 +159,7 @@ export function attachFieldZoom(cv: HTMLCanvasElement, deps: FieldZoomDeps): voi
   let last: { x: number; y: number } | null = null;
   let lastTap: TapMark | null = null;
   let pinch0: { v: FieldView; d: number; mid: { x: number; y: number } } | null = null;
+  let gesture0: { v: FieldView; mid: { x: number; y: number } } | null = null; // щипок трекпада Safari (gesture*)
 
   const pts = (list: TouchList): Pt[] => Array.from(list, (t) => ({ id: t.identifier, x: t.clientX, y: t.clientY }));
   const buf = (x: number, y: number): { x: number; y: number } => bufferPoint(x, y, cv.getBoundingClientRect(), cv);
@@ -158,6 +177,7 @@ export function attachFieldZoom(cv: HTMLCanvasElement, deps: FieldZoomDeps): voi
         mode = 'void';
         return;
       }
+      gesture0 = null; // дотик веде щипок сам (touch*): gesture* Safari, що прийшов раніше, не множить масштаб удруге
       const p = pts(ev.touches);
       if (p.length >= 2) {
         pinchStart(p[0], p[1]);
@@ -229,4 +249,56 @@ export function attachFieldZoom(cv: HTMLCanvasElement, deps: FieldZoomDeps): voi
   };
   cv.addEventListener('touchend', end, { passive: false });
   cv.addEventListener('touchcancel', end, { passive: false });
+
+  // п32.3 (ADR-0263, правило 12): колесо миші й трекпад — та сама функція, що й щипок (pinchView),
+  // навколо курсора. Без ctrlKey і без збільшення прокрутка, що не міняє вид (від себе на ×1), гортає сторінку;
+  // з ctrlKey (щипок трекпада) браузер сторінку не масштабує.
+  cv.addEventListener(
+    'wheel',
+    (ev) => {
+      if (!deps.active() || mode !== 'idle') return;
+      if (ev.ctrlKey && gesture0 !== null) {
+        ev.preventDefault(); // Safari вже веде щипок подіями gesture*: колесо не множить масштаб удруге
+        return;
+      }
+      const v = deps.view();
+      const b = buf(ev.clientX, ev.clientY);
+      const next = pinchView(v, b, b, wheelRatio(ev.deltaY, ev.deltaMode, ev.ctrlKey), cv.width, cv.height);
+      const same = next.s === v.s && next.ox === v.ox && next.oy === v.oy;
+      if (ev.ctrlKey || isZoomed(v) || !same) ev.preventDefault();
+      if (!same) deps.setView(next);
+    },
+    { passive: false }
+  );
+  const gestureMid = (ev: GestureLike): { x: number; y: number } => {
+    const r = cv.getBoundingClientRect();
+    const x = Number.isFinite(ev.clientX) ? (ev.clientX as number) : r.left + r.width / 2;
+    const y = Number.isFinite(ev.clientY) ? (ev.clientY as number) : r.top + r.height / 2;
+    return buf(x, y);
+  };
+  cv.addEventListener('gesturestart', (e) => {
+    const ev = e as GestureLike;
+    // щипок пальцями на екрані вже веде touch* (mode ≠ idle) — gesture* лише для трекпада
+    if (!deps.active() || mode !== 'idle') return;
+    ev.preventDefault();
+    gesture0 = { v: deps.view(), mid: gestureMid(ev) };
+  });
+  cv.addEventListener('gesturechange', (e) => {
+    const ev = e as GestureLike;
+    if (gesture0 === null) return;
+    if (!deps.active() || mode !== 'idle') {
+      gesture0 = null; // бій закрито посеред жесту або щипок пальцями (touch*)
+      return;
+    }
+    ev.preventDefault();
+    const scale = ev.scale ?? 1;
+    if (!Number.isFinite(scale) || scale <= 0) return;
+    deps.setView(pinchView(gesture0.v, gesture0.mid, gesture0.mid, scale, cv.width, cv.height));
+  });
+  cv.addEventListener('gestureend', (e) => {
+    const ev = e as GestureLike;
+    if (gesture0 === null) return;
+    ev.preventDefault();
+    gesture0 = null;
+  });
 }
