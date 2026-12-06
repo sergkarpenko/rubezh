@@ -35,12 +35,15 @@ function rage(): Unit {
 }
 
 describe('п32.4: правило 7 — бот шукає Вартового лише за видимим', () => {
-  it('Вартового в тумані загін не бачив — до нього не йде («Позиція»: дозор на місці)', () => {
-    const s = createGame({ map: openMap(), units: [op('s1', at(15, 15)), op('s2', at(16, 16)), rage()], rng: alwaysMiss });
+  it('Вартового в тумані загін не бачив — не йде до нього, а шукає: з «Позицією» — не дозор, а до зони ворогів', () => {
+    const w = rage();
+    const s1 = op('s1', at(15, 15));
+    const s = createGame({ map: openMap(), units: [s1, op('s2', at(16, 16)), w], rng: alwaysMiss, enemyZone: [at(18, 18)] });
+    const before = dist(s1.pos, w.pos);
     botTurn(s, undefined, true);
-    expect(moves(s, 's1')).toHaveLength(0);
-    expect(moves(s, 's2')).toHaveLength(0);
-    expect(s.units.filter((u) => u.side === 'player').every((u) => u.overwatch)).toBe(true);
+    expect(moves(s, 's1').length).toBeGreaterThan(0);
+    // перший хід — до зони ворогів (18, 18), а не до Вартового (2, 2); далі — наступна ланка маршруту
+    expect(dist(moves(s, 's1')[0].to, w.pos)).toBeGreaterThan(before);
   });
 
   it('загін бачив Вартового — іде до клітинки, де бачив, і коли той уже поза оглядом', () => {
@@ -68,11 +71,9 @@ describe('п32.4: правило 7 — бот шукає Вартового ли
     w.pos = at(19, 0); // пішов за огляд загону
     s2.pos = at(10, 10);
     s1.pos = at(3, 3); // клітинку (2, 2) видно, Вартового на ній немає
-    const n1 = moves(s, 's1').length;
-    const n2 = moves(s, 's2').length;
+    const before = dist(s2.pos, at(2, 2));
     botTurn(s, undefined, true);
-    expect(moves(s, 's1')).toHaveLength(n1);
-    expect(moves(s, 's2')).toHaveLength(n2);
+    expect(dist(s2.pos, at(2, 2))).toBeGreaterThanOrEqual(before); // не до забутої клітинки, а маршрутом пошуку
   });
 });
 

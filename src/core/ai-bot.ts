@@ -83,8 +83,8 @@ function fog(state: GameState): ReadonlySet<string> {
   return sideVisibleCells(state, 'player');
 }
 
-// Хід бота шляхом з туманом: true — юніт зробив хоч крок; false — перший крок закрив невідомий юніт (дії нема,
-// наступна дія — уже з ним у тумані: привида розкриває сусідство, ADR-0237 п. 4).
+// Хід бота шляхом з туманом: true — юніт зробив хоч крок; false — перший крок закрив невідомий юніт: ходу немає,
+// викликач ставить дозор (holdStep) чи закінчує дії бійця на півхід (привида розкриває сусідство, ADR-0237 п. 4).
 function botMove(state: GameState, u: Unit, path: Vec2[]): boolean {
   const ap = u.ap;
   moveUnit(state, u.id, path, true);
@@ -414,7 +414,10 @@ function soldierStep(state: GameState, u: Unit, evac?: EvacPolicy, hold: HoldMod
     // п29.4 (ADR-0238): в «Обороні» — дозор біля генератора і без «Позиції» (ворог прийде сам); у «Ескорті» —
     // супровід техноманта, як у «Порятунку».
     const hunt = bossHunt(state).length > 0; // п29.5: до вузлів щита чи Вартового — і з «Позицією»
-    if (!hunt && (state.defense || (memo ? hold && !state.rescue && !state.escort : hold || state.homeZone))) {
+    // п32.4 (правило 7; аудит PR #684): Вартовий на другій стадії (подію видно гравцеві), а де він — загін не знає:
+    // не дозор, а пошук маршрутом розвідки (зона ворогів → зона висадки → по колу) — і з «Позицією», і без розвідки.
+    const blind = !hunt && state.units.some((w) => w.kind === 'warden' && w.alive && w.raged === true);
+    if (!hunt && !blind && (state.defense || (memo ? hold && !state.rescue && !state.escort : hold || state.homeZone))) {
       // Патруль «Позиції»: у місії (не в штурмі) після PATROL_QUIET_TURNS своїх ходів без контакту — хід
       // маршрутом, лишивши AP на дозор; далі — дозор (holdStep).
       if (memo && !state.homeZone && !state.defense && memo.quiet >= PATROL_QUIET_TURNS && !u.overwatch) {
@@ -427,9 +430,11 @@ function soldierStep(state: GameState, u: Unit, evac?: EvacPolicy, hold: HoldMod
     // Рух до зони НЛО (дзеркало patrolStep, але без резерву на дозор:
     // демо має досягти швидкого контакту). п18.4: у брамі зона ворогів — своя (state.enemyZone).
     // п26.3: з розвідкою (крім «Порятунку») — маршрут виходу з тупика (scoutTarget); перша ланка — та сама зона.
-    const zone = memo && !state.rescue && !state.escort && !hunt ? scoutTarget(state, u, memo, false) : seekZone(state, u);
+    const route = memo ?? (blind ? scoutMemo(state) : null);
+    const zone = route && !state.rescue && !state.escort && !hunt ? scoutTarget(state, u, route, false) : seekZone(state, u);
     const step = bestPathToNeighbors(state, u, zone, u.ap, fog(state));
-    return step !== null && botMove(state, u, step);
+    if (step === null) return false;
+    return botMove(state, u, step) || holdStep(state, u);
   }
   const target = pickTarget(state, u, enemies);
   // п29.5 (ADR-0239): ціль — лише Вартовий під щитом (вузла з пострілом немає): не стріляти даремно — до вузла
@@ -473,7 +478,8 @@ function soldierStep(state: GameState, u: Unit, evac?: EvacPolicy, hold: HoldMod
   // п20.3 (ADR-0167 п. 5): авто-бій і бот загону — хід з укриттям, як у ШІ ворогів.
   const seen = fog(state);
   const step = coverStep(state, u, target, enemies, pathToward(state, u, target, seen), u.ap, undefined, undefined, seen);
-  return step !== null && botMove(state, u, step);
+  if (step === null) return false;
+  return botMove(state, u, step) || holdStep(state, u);
 }
 
 // п16.3: ціль «Польової допомоги» для бота — медик із невикористаною дією,
@@ -607,7 +613,8 @@ function jetStep(state: GameState, u: Unit, target: Unit, enemies: Unit[], hold:
   if (hold) return holdWithCover(state, u, enemies, hold);
   const seen = fog(state);
   const step = coverStep(state, u, target, enemies, pathToward(state, u, target, seen), u.ap, undefined, undefined, seen);
-  return step !== null && botMove(state, u, step);
+  if (step === null) return false;
+  return botMove(state, u, step) || holdStep(state, u);
 }
 
 // Хід гравця ботами: кожен живий солдат діє, доки є AP; потім кінець ходу.

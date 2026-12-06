@@ -51,7 +51,7 @@ describe('п30.10: бот партії в третій меті', () => {
 
   it('simulateParty з third: після «Серця» — вилазки і фінал до третьої перемоги, детерміновано', () => {
     let last: Readonly<Party> | null = null;
-    // п32.4 (Т.338): шлях бота з туманом — сід 1 на «легкому» тепер програє кампанію; сід 2 — з програною вилазкою
+    // п32.4 (Т.338): шлях бота з туманом — сід 1 на «легкому» тепер програє кампанію; сід 2 — перемога
     const run = () =>
       simulateParty(2, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, second: true, third: true, onTick: (p) => (last = p) });
     const a = run();
@@ -111,9 +111,9 @@ describe('Т.310: програна вилазка і дозор бота в тр
   }, 30_000);
 
   it('simulateParty: програна вилазка — у sortiesFought і sortiesOver, наступна — не раніше ніж через добу', () => {
-    // сід 2 «легкий» (скан Т.310, сіди 1–12): одна програна вилазка з чотирьох, перемога над Аватаром
+    // сід 8 «легкий» (скан п32.4, сіди 1–8; до п32.4 — сід 2, скан Т.310): одна програна вилазка з чотирьох, перемога над Аватаром
     let last: Readonly<Party> | null = null;
-    const r = simulateParty(2, 'легкий', {
+    const r = simulateParty(8, 'легкий', {
       policy: CAMPAIGN_POLICY,
       incidents: true,
       second: true,
