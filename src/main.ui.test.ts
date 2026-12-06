@@ -3442,7 +3442,7 @@ describePage('Т.75: пастка фокусу у вікнах поверх гр
       expect($('ng-plus').classList.contains('hidden')).toBe(false);
       expect($('ng-plus').textContent).toBe('НГ+1');
       expect($('campaign-progress').textContent).toBe('Д1');
-      expect($('journal').textContent).toContain('Нова гра+ (НГ+1, сід 28, складність «норма»): ветеранів 3, протоколів 1.');
+      expect($('journal').textContent).toContain('Нова партія (сід 28, складність «норма»). НГ+1.');
     } finally {
       localStorage.setItem('rubezh.save.1', good);
       startParty('27'); // далі — звичайна партія без щабля

@@ -40,7 +40,7 @@ import { createAmbient } from './ui/ambient';
 // пR.2 (ADR-0037): панелі стану і топбара — модуль src/ui/panels.ts; масштаб сітки — src/ui/grid.ts.
 import { canEnterSecondGoal, enterSecondGoal } from './core/second-goal';
 import { canEnterThirdGoal, enterThirdGoal } from './core/third-goal';
-import { canStartNewGamePlus, createNewGamePlus, ngVeterans } from './core/new-game-plus';
+import { canStartNewGamePlus, createNewGamePlus } from './core/new-game-plus';
 import { victoryScore } from './ui/campaign-panel';
 import { createPanels, gateCell, inAirCombat, readyToIssue } from './ui/panels';
 import { BCELL, GCELL } from './ui/grid';
@@ -1080,7 +1080,6 @@ if (typeof document !== 'undefined') {
   // п33.2 (ADR-0265 п. 1–3): «Нова гра+» після третьої перемоги — нова партія з ветеранами й протоколами, щабель +1
   el('btn-ng-plus').onclick = () => {
     if (party === null || !canStartNewGamePlus(party.campaign)) return;
-    const vets = ngVeterans(party).length;
     const next = createNewGamePlus(party);
     partyOnScreen = false; // як у startNewParty (аудит PR #603)
     battle.close();
@@ -1088,19 +1087,8 @@ if (typeof document !== 'undefined') {
     party = adoptParty(next);
     screens?.showGame();
     renderAll();
-    journal(
-      'Нова гра+ (НГ+' +
-        ngTier(next.campaign) +
-        ', сід ' +
-        next.seed +
-        ', складність «' +
-        next.campaign.preset +
-        '»): ветеранів ' +
-        vets +
-        ', протоколів ' +
-        next.research.completed.length +
-        '.'
-    );
+    // аудит п33.2: рядок журналу — наявний текст нової партії (startNewParty) і погоджене «НГ+1» (ADR-0265 п. 7)
+    journal('Нова партія (сід ' + next.seed + ', складність «' + next.campaign.preset + '»). НГ+' + ngTier(next.campaign) + '.');
   };
   // Т.58 (рішення власника 17.11.2026 «Третя кнопка»): вихід з екрана перемоги — той самий шлях, що «На стартовий екран» у меню
   el('btn-victory-exit').onclick = () => screens?.requestExit();
