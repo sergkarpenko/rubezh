@@ -5,7 +5,7 @@
 // навпаки) — червоний тест. Звірка решти README — пункт реліз-кроку (ADR-0135).
 import { describe, expect, it } from 'vitest';
 import readmeRaw from '../README.md?raw';
-import { NODE_HP, NODE_WANT, HEART_ENEMIES } from './core/assault';
+import { NODE_HP, NODE_WANT, HEART_ENEMIES, HEART_ESCORT } from './core/assault';
 import { CAST_RANGE, MEND_AMOUNT, WARD_AMOUNT } from './core/combat';
 import { ENEMY_KINDS, ENEMY_ORDER, GOLEM_LIMIT, SOLO_KINDS, SWARM_LIMIT, SWARM_SIZE } from './core/enemies';
 import type { EnemyKind } from './core/enemies';
@@ -26,7 +26,14 @@ import {
 const readme = readmeRaw.replace(/\s+/g, ' ');
 const dec = (n: number): string => String(n).replace('.', ','); // «0,5» — десятковий знак README
 // Числа, які README пише словом.
-const WORDS: Readonly<Record<number, string>> = { 2: 'двох', 3: 'трьох', 7: 'сімома', 8: 'вісім' };
+const WORDS: Readonly<Record<number, string>> = { 2: 'двох', 3: 'трьох', 8: 'вісім' };
+// Орудний відмінок — склад «Серця» (п32.5, ADR-0264: «із вісьмома ворогами (на «легкому» — шістьма; …)»).
+const WITH: Readonly<Record<number, string>> = { 6: 'шістьма', 7: 'сімома', 8: 'вісьмома' };
+const withWord = (n: number): string => {
+  const w = WITH[n];
+  if (w === undefined) throw new Error(`Немає слова для ${n}: додайте його в WITH разом зі зміною README`);
+  return w;
+};
 const word = (n: number): string => {
   const w = WORDS[n];
   if (w === undefined) throw new Error(`Немає слова для ${n}: додайте його в WORDS разом зі зміною README`);
@@ -139,7 +146,10 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
 
   it('«Серце Розриву»: склад, «Вартовий Серця» і вузли щита', () => {
     const w = ENEMY_KINDS.warden;
-    expect(readme).toContain('із ' + word(HEART_ENEMIES) + ' ворогами (плюс один, коли бійців п');
+    expect(readme).toContain(
+      'із ' + withWord(HEART_ENEMIES) + ' ворогами (на «легкому» — ' + withWord(HEART_ESCORT.легкий) + '; плюс один, коли бійців п'
+    );
+    expect(HEART_ESCORT.складний).toBe(HEART_ENEMIES); // README називає лише «легкий»: «складний» — як «норма»
     expect(readme).toContain(
       'босом «Вартовий Серця» (HP ' +
         w.hp +

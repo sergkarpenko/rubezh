@@ -136,7 +136,7 @@ import {
 import { AI_WAIT_LIMIT, RETREAT_HP } from '../core/ai';
 import { ALLY_PACT_THREAT, DEAL_DAYS, PATRON_DAY, STORY_MONEY, STORY_THREAT, STORY_THREATS, STORY_TRUST } from '../core/story';
 import { SEAL_RETRY_MINUTES, SEAL_RETURN_TRUST } from '../core/second-goal';
-import { HEART_ENEMIES, NODE_HP } from '../core/assault';
+import { HEART_ENEMIES, HEART_ESCORT, NODE_HP } from '../core/assault';
 import { CAST_RANGE, MEND_AMOUNT, WARD_AMOUNT } from '../core/combat';
 import { NEST_GAP_DAYS, NEST_THREAT } from '../core/incidents';
 import { DOCTRINE_NAMES, DOCTRINE_TIER1, DOCTRINE_TIER2, PATRON_LOSS_LABEL, STORY_SPEAKERS } from './story-texts';
@@ -710,7 +710,9 @@ function storyHtml(): string {
     '.</li>' +
     '<li><b>Серце Розриву</b> — після всіх печатей: бій за правилами Брами, ' +
     HEART_ENEMIES +
-    ' ворогів (+1 з ' +
+    ' ворогів (на «легкому» — ' + // п32.5 (ADR-0264): супровід за пресетом, текст власника
+    HEART_ESCORT.легкий +
+    '; +1 з ' +
     EXTRA_ENEMY_FROM +
     '-м бійцем), чемпіон — як у місії, і бос «Вартовий» (вкладка «Вороги й спорядження»). Перемога — другий рядок рахунку; поразка чи евакуація — +' +
     THREAT_HEART_LOST + // п30.6 (ADR-0251)
