@@ -25,7 +25,8 @@ reports.forEach((report, part) => {
   for (const [file, { tests, ...rest }] of Object.entries(report.testFiles ?? {})) {
     const target = (merged.testFiles[file] ??= { ...rest, tests: [] });
     for (const test of tests) {
-      const key = `${file}\u0000${test.name}`;
+      // Рядок — на випадок двох тестів з однаковою назвою в одному файлі
+      const key = `${file}\u0000${test.name}\u0000${test.location?.start.line ?? ''}`;
       if (!testIds.has(key)) {
         testIds.set(key, String(testIds.size));
         target.tests.push({ ...test, id: testIds.get(key) });
@@ -33,7 +34,8 @@ reports.forEach((report, part) => {
       local.set(test.id, testIds.get(key));
     }
   }
-  const remap = (ids) => ids?.map((id) => local.get(id) ?? id);
+  // Номер без тесту в цій частині відкидаємо: лишений, він міг би збігтися з чужим
+  const remap = (ids) => ids?.map((id) => local.get(id)).filter((id) => id !== undefined);
   for (const [file, { mutants, ...rest }] of Object.entries(report.files)) {
     // Файл, порізаний на шматки рядків (scripts/mutation-shard.mjs), — у кількох частинах
     const target = (merged.files[file] ??= { ...rest, mutants: [] });

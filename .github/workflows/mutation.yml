@@ -135,7 +135,7 @@ jobs:
           fi
           node scripts/mutation-merge.mjs dist/mutation "${PARTS[@]}"
           if [ "${#PARTS[@]}" -ne "${SHARDS}" ]; then
-            echo "> **Неповний прогін:** звіти ${#PARTS[@]} частин з ${SHARDS} — бал нижче лише за файлами цих частин." >> "$GITHUB_STEP_SUMMARY"
+            echo "> **Неповний прогін:** звіти ${#PARTS[@]} частин з ${SHARDS} — бал нижче лише за поданими частинами; файл, порізаний на шматки, може бути в таблиці не весь." >> "$GITHUB_STEP_SUMMARY"
             echo >> "$GITHUB_STEP_SUMMARY"
           fi
           node scripts/mutation-summary.mjs >> "$GITHUB_STEP_SUMMARY"
