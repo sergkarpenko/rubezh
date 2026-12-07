@@ -2122,6 +2122,16 @@
         background: rgb(var(--accent));
         box-shadow: 0 0 3px rgb(var(--accent) / 0.6);
       }
+      .hs-apfull small {
+        margin-left: 8px;
+        font-size: 11px;
+        color: rgb(var(--nk-58));
+      }
+      /* аудит PR #711 (4): у «Латуні» --accent — той самий бурштин, що й ціни дій: смуга ходу — бірюзою */
+      :root[data-theme='brass'] .hs-apfull .hs-pips i {
+        background: #4fd8e8;
+        box-shadow: 0 0 3px rgb(79 216 232 / 0.6);
+      }
       .hs-aprow b {
         font-size: 11px;
         color: rgb(var(--nk-75));

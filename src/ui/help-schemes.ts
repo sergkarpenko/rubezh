@@ -12,7 +12,7 @@ const mult = (k: number): string => '×' + String(k).replace('.', ',');
 const arrow = '<span class="hs-arr" aria-hidden="true">→</span>';
 const node = (text: string, cls = ''): string => '<span class="hs-node' + (cls ? ' ' + cls : '') + '">' + text + '</span>';
 const scheme = (cls: string, label: string, body: string): string =>
-  '<div class="hs ' + cls + '" role="img" aria-label="' + label + '">' + body + '</div>';
+  '<div class="hs ' + cls + '" role="img" aria-label="' + label.replace(/"/g, '&quot;') + '">' + body + '</div>';
 
 // 1. Цикл зонда: сітка → зонд → у повітрі — перехоплення; сів — місія → премія і трофеї.
 export function probeCycleScheme(): string {
@@ -49,7 +49,7 @@ export function gateChainScheme(): string {
     'hs-gate',
     'Протоколи ' +
       names.join(' → ') +
-      ' → Брама Розриву. Загроза 0–' +
+      ' → Брама Розриву — фінальна місія, перемога. Загроза 0–' +
       THREAT_MAX +
       ': штурми на ' +
       ASSAULT_THRESHOLDS.join(', ') +
@@ -110,22 +110,26 @@ export function coverScheme(): string {
 export function apScheme(): string {
   const ap = makeSoldier('help', '').maxAp;
   const pips = (n: number): string => '<span class="hs-pips" aria-hidden="true">' + '<i></i>'.repeat(n) + '</span><b>' + n + '</b>';
-  const acts: [string, number][] = [
-    ['клітинка', MOVE_AP_PER_CELL],
-    ['евакуація', EVAC_AP_COST],
-    ['швидкий', RIFLE.modes.snap.apCost],
-    ['дозор', OVERWATCH_AP_COST],
-    ['черга', RIFLE.modes.auto.apCost],
-    ['граната', GRENADE_AP_COST],
-    ['гель', HEAL_AP_COST],
-    ['прицільний', RIFLE.modes.aimed.apCost],
+  // аудит PR #711 (1): ціна пострілів — «Гарта» (у «Голки», «Шквала» й «Града» своя, ядро — WEAPONS.*.modes)
+  const shots = RIFLE.modes.auto.shots;
+  const acts: [string, number, string][] = [
+    ['клітинка', MOVE_AP_PER_CELL, ''],
+    ['евакуація', EVAC_AP_COST, ''],
+    ['швидкий', RIFLE.modes.snap.apCost, ' «Гарта»'],
+    ['дозор', OVERWATCH_AP_COST, ''],
+    ['черга ×' + shots, RIFLE.modes.auto.apCost, ' «Гарта»'],
+    ['граната', GRENADE_AP_COST, ''],
+    ['гель', HEAL_AP_COST, ''],
+    ['прицільний', RIFLE.modes.aimed.apCost, ' «Гарта»'],
   ];
+  const said = (n: string, c: number, w: string): string =>
+    n.startsWith('черга') ? 'черга' + w + ' ' + c + ' (' + shots + ' кулі)' : n + w + ' ' + c;
   return scheme(
     'hs-ap',
-    'AP бійця — ' + ap + ' на хід. Ціна: ' + acts.map(([n, c]) => n + ' ' + c).join(', ') + '.',
+    'AP бійця — ' + ap + ' на хід. Ціна (постріли — «Гарт»): ' + acts.map(([n, c, w]) => said(n, c, w)).join(', ') + '.',
     '<div class="hs-aprow hs-apfull"><span>хід</span>' +
       pips(ap) +
-      '</div>' +
+      '<small>постріли — «Гарт»</small></div>' +
       acts.map(([n, c]) => '<div class="hs-aprow"><span>' + n + '</span>' + pips(c) + '</div>').join('')
   );
 }
