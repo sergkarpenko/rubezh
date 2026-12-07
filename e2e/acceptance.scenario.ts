@@ -2926,6 +2926,57 @@ test('#654: «Як грати» на 320 × 568 — вкладки не біль
   await context.close();
 });
 
+// п35.4 (Т.362, ADR-0268 п. 4, гейт плану Фази 35): п'ять схем «Як грати» замість абзаців — кожна вкладка на телефоні
+// не вища, ніж на main 685eb2e (вимір scripts/measure-help.ts з DejaVu Sans, ADR-0268 «Контекст»); схема — у межах
+// ширини вікна (без прокрутки вбік), з підписом aria-label
+const HELP_MAIN_HEIGHTS: Record<string, Record<string, number>> = {
+  '375x667': { basics: 1692, battle: 1747, growth: 1543, city: 1336, story: 1749, decisions: 1326, foes: 1605 },
+  '320x568': { basics: 2035, battle: 2050, growth: 1825, city: 1578, story: 2031, decisions: 1507, foes: 1867 },
+};
+const HELP_SCHEMES: Record<string, string[]> = {
+  basics: ['hs-probe', 'hs-gate'],
+  battle: ['hs-ap', 'hs-cover'],
+  story: ['hs-goals'],
+};
+for (const [w, h] of [
+  [375, 667],
+  [320, 568],
+]) {
+  test(`п35.4: «Як грати» схемами на ${w} × ${h} — вкладки не вищі за main 685eb2e`, async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: w, height: h } });
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      localStorage.setItem('rubezh.settings.tutorial', 'off');
+      localStorage.setItem('rubezh.settings.story', 'off');
+    });
+    const errors = watchErrors(page);
+    await page.goto('./');
+    await expect(page.locator('#help-screen .help-box')).toBeVisible();
+    const gate = HELP_MAIN_HEIGHTS[`${w}x${h}`];
+    for (const id of Object.keys(gate)) {
+      await page.locator(`#btn-help-tab-${id}`).click();
+      const m = await page.evaluate((id) => {
+        const box = document.querySelector<HTMLElement>('#help-screen .help-box')!.getBoundingClientRect();
+        const schemes = [...document.querySelectorAll<HTMLElement>(`#help-${id} .hs[role="img"]`)];
+        return {
+          h: Math.round(box.height),
+          schemes: schemes.map((s) => [...s.classList].find((c) => c !== 'hs')),
+          labelled: schemes.every((s) => (s.getAttribute('aria-label') ?? '').length > 20),
+          wide: schemes.filter((s) => s.getBoundingClientRect().right > window.innerWidth || s.scrollWidth > s.clientWidth + 1).length,
+          hscroll: document.documentElement.scrollWidth > window.innerWidth,
+        };
+      }, id);
+      expect(m.h, `вкладка «${id}» на ${w} × ${h} вища за main 685eb2e`).toBeLessThanOrEqual(gate[id]);
+      expect(m.schemes, `схеми вкладки «${id}»`).toEqual(HELP_SCHEMES[id] ?? []);
+      expect(m.labelled, `вкладка «${id}»: схема без підпису aria-label`).toBe(true);
+      expect(m.wide, `вкладка «${id}»: схема ширша за вікно`).toBe(0);
+      expect(m.hscroll, `вкладка «${id}»: прокрутка вбік`).toBe(false);
+    }
+    expect(errors, `помилки сторінки: ${errors.join(' | ')}`).toEqual([]);
+    await context.close();
+  });
+}
+
 for (const win of TOUCH_WINDOWS) {
   test.describe(`п24.2: дотик — ${win.name}`, () => {
     test.use({ hasTouch: true, isMobile: win.isMobile, viewport: { width: win.width, height: win.height } });

@@ -1927,6 +1927,226 @@
       .help-cols li {
         margin: 3px 0; /* п18.5: 4 → 3 px — запас висоти 1366 × 768 (вимір у ADR-0157) */
       }
+      /* п35.4 (Т.362, ADR-0268 п. 4): схеми «Як грати» замість абзаців — малює код (src/ui/help-schemes.ts);
+         «Б. Темний мальований»: темні плашки з неоновою рамкою, бірюза — сітка й загін, бурштин — протоколи,
+         пурпур — Розрив. Схема — у списку колонки, висота не більша за абзаци, які вона замінила (гейт висоти) */
+      .hs {
+        margin: 2px 0 4px;
+        font-size: 12px;
+        line-height: 16px;
+      }
+      .hs-chain {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 3px 4px;
+      }
+      .hs-chain i {
+        font-style: normal;
+        font-size: 11px;
+        color: rgb(var(--nk-58));
+      }
+      .hs-arr {
+        color: rgb(var(--accent));
+        opacity: 0.8;
+      }
+      .hs-node,
+      .hs-goal {
+        padding: 1px 7px;
+        border: 1px solid rgb(var(--accent) / 0.55);
+        border-radius: 5px;
+        background: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(0 0 0 / 0.25));
+        box-shadow: 0 0 6px rgb(var(--accent) / 0.18);
+        white-space: nowrap;
+      }
+      .hs-teal {
+        border-color: #4fd8e8;
+      }
+      .hs-amber {
+        border-color: #e1b13f;
+        box-shadow: 0 0 6px rgb(225 177 63 / 0.25);
+      }
+      .hs-rift {
+        border-color: #ff2e88;
+        box-shadow: 0 0 8px rgb(255 46 136 / 0.35);
+      }
+      .hs-good {
+        border-color: #7fe2a0;
+        color: #7fe2a0;
+      }
+      .hs-fork {
+        display: inline-flex;
+        flex-direction: column;
+        gap: 3px;
+        padding-left: 6px;
+        border-left: 1px dashed rgb(var(--accent) / 0.5);
+      }
+      .hs-threat {
+        position: relative;
+        height: 22px;
+        margin: 6px 14px 0 6px;
+      }
+      .hs-bar {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+        height: 6px;
+        border-radius: 3px;
+        background: linear-gradient(90deg, #4fd8e8, #e1b13f 60%, #ff2e88 90%, #ff4b4b);
+      }
+      .hs-mark {
+        position: absolute;
+        top: 7px;
+        transform: translateX(-50%);
+        font-size: 11px;
+        line-height: 14px;
+        color: #ff9ec8;
+      }
+      .hs-mark::before {
+        content: '';
+        position: absolute;
+        left: 50%;
+        top: -9px;
+        width: 2px;
+        height: 8px;
+        margin-left: -1px;
+        background: #fff;
+      }
+      .hs-mark.hs-end {
+        color: rgb(var(--nk-75));
+      }
+      .hs-mark.hs-end::before {
+        display: none;
+      }
+      .hs-legend {
+        display: flex;
+        gap: 10px;
+        font-size: 11px;
+        color: rgb(var(--nk-58));
+      }
+      .hs-assault {
+        color: #ff9ec8;
+      }
+      .hs-lose,
+      .hs-mark.hs-lose {
+        color: #ff6b6b;
+      }
+      .hs-cover {
+        display: flex;
+        gap: 6px;
+      }
+      .hs-tile {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 4px;
+        border: 1px solid rgb(var(--accent) / 0.25);
+        border-radius: 5px;
+        background: rgb(0 0 0 / 0.25);
+      }
+      .hs-tile svg {
+        width: 36px;
+        height: 30px;
+        flex: none;
+      }
+      .hs-tile > span {
+        display: flex;
+        flex-direction: column;
+        line-height: 15px;
+      }
+      .hs-tile b {
+        font-size: 13px;
+      }
+      .hs-tile small {
+        font-size: 11px;
+        color: rgb(var(--nk-58));
+      }
+      .hs-tile b.hs-good {
+        color: #7fe2a0;
+      }
+      .hs-tile b.hs-amber-t {
+        color: #e1b13f;
+      }
+      .hs-tile b.hs-bad {
+        color: #ff6b6b;
+      }
+      .hs-wall {
+        fill: #8fa3c0;
+      }
+      .hs-low {
+        fill: #b08a4a;
+      }
+      .hs-target {
+        fill: #d94c7f;
+      }
+      .hs-shot {
+        fill: none;
+        stroke: #4fd8e8;
+        stroke-width: 3;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .hs-ap {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+        gap: 1px 10px;
+      }
+      .hs-aprow {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        line-height: 14px;
+      }
+      .hs-aprow > span:first-child {
+        width: 74px;
+        flex: none;
+        color: rgb(var(--nk-75));
+      }
+      .hs-apfull {
+        grid-column: 1 / -1;
+      }
+      .hs-pips {
+        display: inline-flex;
+        gap: 2px;
+      }
+      .hs-pips i {
+        width: 6px;
+        height: 9px;
+        border-radius: 1px;
+        background: #e1b13f;
+        box-shadow: 0 0 3px rgb(225 177 63 / 0.6);
+      }
+      .hs-apfull .hs-pips i {
+        background: rgb(var(--accent));
+        box-shadow: 0 0 3px rgb(var(--accent) / 0.6);
+      }
+      .hs-aprow b {
+        font-size: 11px;
+        color: rgb(var(--nk-75));
+      }
+      .hs-goal {
+        display: inline-flex;
+        flex-direction: column;
+        justify-content: center;
+        line-height: 15px;
+        padding: 2px 7px;
+        white-space: normal;
+      }
+      /* три мети — в один ряд і на 320 px: стовпчики з переносом підпису замість переносу плашки */
+      .hs-goals .hs-chain {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr auto 1fr;
+        align-items: stretch;
+      }
+      .hs-goals .hs-arr {
+        align-self: center;
+      }
+      .hs-goal small {
+        font-size: 11px;
+        color: rgb(var(--nk-58));
+      }
       .help-version {
         margin: 10px 0 0;
         font-size: 11px;
