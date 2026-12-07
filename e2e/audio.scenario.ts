@@ -1,0 +1,258 @@
+// e2e/audio.scenario.ts
+// п36.1 (Т.366): гейти музики й фону району в браузері (беклог 261 (г), 262 (а), (б), 271 (г)). Headless-Chromium
+// не дає чути звук, тож на сторінку ставиться записувальний AudioContext (addInitScript): він ловить вузли, які
+// будує гра, — і тест звіряє з модулями звуку, що саме зазвучало: тема музики за зрізом фільтра (`cutoff` теми
+// стоїть у `playStep` на першому кроці кожного такту), фон району за петлею шуму (тип і частота фільтра) та
+// тонами району. Так перевірено проводку `main.ts` (сцена, `variant`, район і погода бою), а не лише чисті функції.
+// Гру не змінює; без жесту — жодного контексту (політика автозапуску).
+import { expect, test, type Page } from '@playwright/test';
+import { scenarioParty } from '../src/core/scenarios';
+import { battleThemeIndex, geoThemeIndex, THEMES } from '../src/ui/music';
+import { CoreMirror } from './mirror';
+
+// Рецепти фону району (`src/ui/district-sound.ts`) тут дзеркалом: модуль тягне `ambient` → `render` → картинки,
+// які Node під Playwright не завантажує. Зміна рецепта — зміна й цієї таблиці (гейт саме для цього).
+type Noise = { filter: string; freq: number };
+const CLEAR: Record<string, Noise> = {
+  west: { filter: 'lowpass', freq: 520 },
+  north: { filter: 'bandpass', freq: 600 },
+  east: { filter: 'highpass', freq: 3000 },
+  south: { filter: 'lowpass', freq: 420 },
+};
+const WEATHER: Noise[] = [
+  { filter: 'lowpass', freq: 380 }, // туман
+  { filter: 'lowpass', freq: 2200 }, // дощ
+  { filter: 'lowpass', freq: 1500 }, // злива
+];
+const TONES: Record<string, number[]> = { west: [], north: [60, 120, 240], east: [48, 96], south: [] };
+
+// Записувальний AudioContext: вузли з id, зв'язками connect і викликами параметрів.
+async function installFakeAudio(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    localStorage.setItem('rubezh.settings.story', 'off');
+    localStorage.setItem('rubezh.settings.tutorial', 'off');
+    interface Rec {
+      id: number;
+      kind: string;
+      type: string;
+      loop: boolean;
+      starts: number;
+      out: Rec[];
+      params: Record<string, { calls: [string, number][] }>;
+    }
+    const w = window as unknown as { __aud: { contexts: number; nodes: Rec[] } };
+    w.__aud = { contexts: 0, nodes: [] };
+    const param = (rec: { calls: [string, number][] }): unknown =>
+      new Proxy({ value: 0 } as Record<string, unknown>, {
+        get(t, k: string) {
+          if (k in t) return t[k];
+          return (...a: number[]) => {
+            rec.calls.push([k, a[0]!]);
+          };
+        },
+        set(t, k: string, v) {
+          t[k] = v;
+          return true;
+        },
+      });
+    const node = (kind: string): unknown => {
+      const rec: Rec = { id: w.__aud.nodes.length, kind, type: '', loop: false, starts: 0, out: [], params: {} };
+      w.__aud.nodes.push(rec);
+      const target: Record<string, unknown> = {
+        buffer: null,
+        connect(n: { __rec?: Rec }) {
+          if (n.__rec) rec.out.push(n.__rec);
+          return n;
+        },
+        disconnect() {},
+        start() {
+          rec.starts++;
+        },
+        stop() {},
+        __rec: rec,
+      };
+      for (const p of ['gain', 'frequency', 'Q', 'detune']) {
+        rec.params[p] = { calls: [] };
+        target[p] = param(rec.params[p]!);
+      }
+      return new Proxy(target, {
+        set(t, k: string, v) {
+          t[k] = v;
+          if (k === 'type') rec.type = String(v);
+          if (k === 'loop') rec.loop = Boolean(v);
+          return true;
+        },
+      });
+    };
+    class FakeContext {
+      state = 'running';
+      sampleRate = 8000;
+      destination = node('destination');
+      constructor() {
+        w.__aud.contexts++;
+      }
+      get currentTime(): number {
+        return performance.now() / 1000;
+      }
+      resume(): Promise<void> {
+        return Promise.resolve();
+      }
+      createOscillator = () => node('osc');
+      createGain = () => node('gain');
+      createBiquadFilter = () => node('biquad');
+      createBufferSource = () => node('source');
+      createBuffer = (_c: number, len: number) => ({ getChannelData: () => new Float32Array(len) });
+    }
+    (window as unknown as { AudioContext: unknown }).AudioContext = FakeContext;
+  });
+}
+
+interface NodeView {
+  id: number;
+  kind: string;
+  type: string;
+  loop: boolean;
+  starts: number;
+  out: number[];
+  params: Record<string, [string, number][]>;
+}
+interface AudioView {
+  contexts: number;
+  nodes: NodeView[];
+}
+
+async function audio(page: Page): Promise<AudioView> {
+  return page.evaluate(() => {
+    const a = (window as unknown as { __aud: { contexts: number; nodes: Record<string, unknown>[] } }).__aud;
+    return {
+      contexts: a.contexts,
+      nodes: a.nodes.map((n) => ({
+        id: n.id,
+        kind: n.kind,
+        type: n.type,
+        loop: n.loop,
+        starts: n.starts,
+        out: (n.out as { id: number }[]).map((o) => o.id),
+        params: Object.fromEntries(Object.entries(n.params as Record<string, { calls: unknown }>).map(([k, v]) => [k, v.calls])),
+      })),
+    } as AudioView;
+  });
+}
+
+// Зріз фільтра музики: перший біквад контексту — фільтр шини музики (`makeBus`); останній `setValueAtTime` — тема,
+// що грає (зміна теми — на межі такту).
+function musicCutoff(a: AudioView): number | null {
+  const f = a.nodes.find((n) => n.kind === 'biquad');
+  const calls = f?.params['frequency']?.filter((c) => c[0] === 'setValueAtTime') ?? [];
+  return calls.length ? calls[calls.length - 1]![1] : null;
+}
+
+// Фон району: петля шуму (loop) → фільтр → гучність → вузол фону; тони — осцилятори в той самий вузол фону.
+function bedView(a: AudioView): { filter: string; freq: number; tones: number[] } | null {
+  const byId = new Map(a.nodes.map((n) => [n.id, n]));
+  const src = a.nodes.find((n) => n.kind === 'source' && n.loop && n.starts > 0);
+  const tones = (bus: number): number[] =>
+    a.nodes
+      .filter((n) => n.kind === 'osc' && n.starts > 0 && byId.get(n.out[0]!)?.out[0] === bus)
+      .map((n) => n.params['frequency']![0]![1]);
+  if (src) {
+    const f = byId.get(src.out[0]!)!;
+    const bus = byId.get(byId.get(f.out[0]!)!.out[0]!)!.id;
+    return { filter: f.type, freq: f.params['frequency']![0]![1], tones: tones(bus) };
+  }
+  return null;
+}
+
+async function openScenario(page: Page, beforeGesture?: () => Promise<void>): Promise<void> {
+  await page.goto('./');
+  await page.waitForTimeout(400);
+  await beforeGesture?.(); // першу ж кнопку «Як грати» браузер вважає жестом — перевірка до неї
+  const helpClose = page.locator('#btn-help-close');
+  if (await helpClose.isVisible()) await helpClose.click();
+  await expect(page.locator('#start-logo')).toBeVisible();
+}
+
+test('п36.1: музика — без жесту тиша; стартова тема, геосцена за годиною, бій за сідом місії', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await installFakeAudio(page);
+  await openScenario(page, async () => {
+    expect((await audio(page)).contexts, 'до жесту контекст не створено').toBe(0);
+  });
+
+  const mirror = new CoreMirror(0, 'норма', scenarioParty('kinds'));
+  const cutoffOf = (scene: 'start' | 'geo' | 'battle', i: number): number => THEMES[scene][i]!.cutoff;
+  for (const scene of ['geo', 'battle'] as const) {
+    const cuts = THEMES[scene].map((t) => t.cutoff);
+    expect(new Set(cuts).size, `зрізи тем «${scene}» різні — інакше гейт не розрізняє теми`).toBe(cuts.length);
+  }
+
+  await page.locator('#btn-start-scenarios').click(); // жест
+  await expect.poll(async () => musicCutoff(await audio(page)), { timeout: 15_000 }).toBe(cutoffOf('start', 0));
+  expect((await audio(page)).contexts, 'один спільний контекст звуку').toBe(1);
+
+  await page.locator('.scenario-item[data-scenario="kinds"]').click();
+  await expect(page.locator('#geo-panel')).toBeVisible();
+  const geoIdx = geoThemeIndex(mirror.party.geo.minute);
+  await expect.poll(async () => musicCutoff(await audio(page)), { timeout: 30_000 }).toBe(cutoffOf('geo', geoIdx));
+
+  const target = mirror.targets()[0]!;
+  await page.locator('#ops button.mission').first().click();
+  await page.locator('#btn-deploy').click();
+  const mission = mirror.launch(target.id);
+  await expect(page.locator('#battle-panel')).toBeVisible();
+  const battleIdx = battleThemeIndex(mission.briefing);
+  await expect.poll(async () => musicCutoff(await audio(page)), { timeout: 30_000 }).toBe(cutoffOf('battle', battleIdx));
+  expect(errors).toEqual([]);
+});
+
+test('п36.1: тумблер «Звук» вимкнено — жодного контексту навіть після жесту', async ({ page }) => {
+  await installFakeAudio(page);
+  await page.addInitScript(() => localStorage.setItem('rubezh.settings.sound', '0'));
+  await openScenario(page);
+  await page.locator('#btn-start-scenarios').click();
+  await page.waitForTimeout(800);
+  expect((await audio(page)).contexts).toBe(0);
+});
+
+// «Нові типи ворогів» — Нетрі; «Край» — Порт, Шпилі, Промзона (усі чотири райони)
+const BEDS: readonly (readonly ['kinds' | 'edge', number])[] = [
+  ['kinds', 0],
+  ['edge', 0],
+  ['edge', 1],
+  ['edge', 2],
+];
+for (const [scenario, index] of BEDS) {
+  test(`п36.1: фон району в бою — сценарій «${scenario}», ціль ${index + 1}: район брифінгу`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await installFakeAudio(page);
+    await openScenario(page);
+    const mirror = new CoreMirror(0, 'норма', scenarioParty(scenario));
+    await page.locator('#btn-start-scenarios').click();
+    await page.locator(`.scenario-item[data-scenario="${scenario}"]`).click();
+    await expect(page.locator('#geo-panel')).toBeVisible();
+    const targets = mirror.targets();
+    test.skip(targets.length <= index, 'у сценарії менше цілей');
+    await expect(page.locator('#ops button.mission')).toHaveCount(targets.length);
+    // до бою фон району не грає (геосцена — без фону)
+    expect(bedView(await audio(page))).toBeNull();
+    await page.locator('#ops button.mission').nth(index).click();
+    await page.locator('#btn-deploy').click();
+    const mission = mirror.launch(targets[index]!.id);
+    await expect(page.locator('#battle-panel')).toBeVisible();
+    const region = mission.briefing.region;
+    if (region === undefined) {
+      await page.waitForTimeout(1500);
+      expect(bedView(await audio(page)), 'штурм бази і Брама — без фону району').toBeNull();
+    } else {
+      await expect.poll(async () => bedView(await audio(page)) !== null, { timeout: 10_000 }).toBe(true);
+      const got = bedView(await audio(page))!;
+      // шум — власний району (ясно) або погодний; точну погоду (`missionSky`) тут не відтворюємо
+      const noise = { filter: got.filter, freq: got.freq };
+      expect([CLEAR[region]!, ...WEATHER], `шум фону «${region}»: ${JSON.stringify(noise)}`).toContainEqual(noise);
+      expect([...got.tones].sort((x, y) => x - y)).toEqual(TONES[region]);
+    }
+    expect(errors).toEqual([]);
+  });
+}
