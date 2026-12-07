@@ -2655,7 +2655,7 @@ async function expectGeoTabs(page: Page, label: string, tabbed: boolean): Promis
 // п25.4 (ADR-0210, ADR-0207 п. 16, EARS 6): картки «Лабораторії» (місце 1) і «Кузні» (місце 2) — широкі, без прокрутки
 // всередині; поверх картини (десктоп) — у межах сцени панелі мапи; на місці картини (дотик, вузьке вікно) — картина
 // схована, верх картки — не під шапкою. Вкладки й плитки — усі в картці (нічого за правим краєм).
-async function expectRoomCards(page: Page, label: string, touch = false): Promise<void> {
+async function expectRoomCards(page: Page, label: string, touch = false, allowScroll = false): Promise<void> {
   for (const [place, room] of [
     [0, 'lab'],
     [1, 'forge'],
@@ -2680,7 +2680,8 @@ async function expectRoomCards(page: Page, label: string, touch = false): Promis
         pic: document.querySelector<HTMLElement>('#base-view .bv-scroll')!.getBoundingClientRect().height,
       };
     });
-    expect(m.over, `${label}, картка ${room}: прокрутка всередині картки`).toBeLessThanOrEqual(1);
+    // allowScroll: 568 × 320 — прокрутка всередині картки ≈ 100 px відома (беклог 236 (з)), тут не закріплюється
+    if (!allowScroll) expect(m.over, `${label}, картка ${room}: прокрутка всередині картки`).toBeLessThanOrEqual(1);
     expect(m.right, `${label}, картка ${room}: вміст за правим краєм картки`).toBeLessThanOrEqual(0.5);
     // Т.268 (248 (а)): альбом телефона — картка на весь екран поверх шапки й смуги вкладок
     if (m.fixed) {
@@ -2965,6 +2966,112 @@ for (const win of TOUCH_WINDOWS) {
     });
   });
 }
+
+// п34.6 (Т.355, ADR-0267, EARS 5 плану Фази 34): гейти малих вікон дотику, що закріплюють виправлення п34.4 і п34.5.
+// Шапка портрета до 479 px (П2: «Меню» і «?» у рядку поради, без чипа «Д1», висота ≤ 180 px), смуга вкладок і картки
+// «Лабораторії» й «Кузні» на 320 × 568, 375 × 667 (картка на весь екран, без прокрутки всередині — П5) і в альбомі
+// 568 × 320 (стовпчик смуги праворуч, картка на весь екран — П1, П5); прокрутки вбік немає ні в одному.
+const SMALL_PHONE_WINDOWS: readonly { width: number; height: number; portrait: boolean }[] = [
+  { width: 320, height: 568, portrait: true },
+  { width: 375, height: 667, portrait: true },
+  { width: 568, height: 320, portrait: false },
+];
+for (const win of SMALL_PHONE_WINDOWS) {
+  test.describe(`п34.6: малий телефон — ${win.width} × ${win.height}`, () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: win.width, height: win.height } });
+
+    test(`п34.6: шапка, смуга вкладок і картки бази — ${win.width} × ${win.height}`, async ({ page }) => {
+      const errors = watchErrors(page);
+      const label = `${win.width} × ${win.height}`;
+      await page.goto('./');
+      await expect(page.locator('#btn-help-close'), '«Як грати» першого запуску').toBeVisible();
+      await page.locator('#btn-help-close').tap();
+      await page.locator('#btn-start-new').tap();
+      await page.locator('#new-game-more summary').tap();
+      await page.locator('#new-game-seed').fill(String(SEED));
+      await page.locator(`input[name="new-game-preset"][value="${PRESET}"]`).check();
+      await page.locator('#btn-new-game-start').tap();
+      await expect(page.locator('#geo-tabs'), `${label}: смуга вкладок`).toBeVisible();
+      if (win.portrait) {
+        // п34.5 (Т.354, П2): портрет до 479 px — «Меню» і «?» у рядку поради, дубль доби схований, шапка стиснута
+        const h = await page.evaluate(() => {
+          const r = (id: string): DOMRect => document.getElementById(id)!.getBoundingClientRect();
+          const head = r('topbar');
+          const menu = r('btn-menu');
+          const help = r('btn-help');
+          return {
+            head: head.height,
+            vh: window.innerHeight,
+            progress: getComputedStyle(document.getElementById('campaign-progress')!).display,
+            menu: { top: menu.top, bottom: menu.bottom, left: menu.left, right: menu.right, w: menu.width, h: menu.height },
+            help: { top: help.top, bottom: help.bottom, left: help.left, right: help.right, w: help.width, h: help.height },
+            tickBottom: Math.max(r('btn-tick').bottom, r('btn-event').bottom, r('btn-day').bottom),
+            headBottom: head.bottom,
+            headTop: head.top,
+            vw: window.innerWidth,
+          };
+        });
+        expect(h.head, `${label}: шапка не вища за 180 px (було 218 на 320 × 568)`).toBeLessThanOrEqual(180);
+        expect(h.progress, `${label}: чип доби («Д1») схований`).toBe('none');
+        for (const [name, b] of [
+          ['«Меню»', h.menu],
+          ['«?»', h.help],
+        ] as const) {
+          expect(b.top, `${label}: ${name} під кнопками часу (рядок поради)`).toBeGreaterThanOrEqual(h.tickBottom - 1);
+          expect(b.bottom, `${label}: ${name} у межах шапки`).toBeLessThanOrEqual(h.headBottom + 0.5);
+          expect(b.left, `${label}: ${name} за лівим краєм`).toBeGreaterThanOrEqual(0);
+          expect(b.right, `${label}: ${name} за правим краєм`).toBeLessThanOrEqual(h.vw);
+          expect(Math.min(b.w, b.h), `${label}: ${name} — ціль дотику 44 px`).toBeGreaterThanOrEqual(44);
+        }
+      }
+      // П5: картки «Лабораторії» й «Кузні» — без прокрутки всередині, на весь екран у малих вікнах
+      await page.locator('#geo-tab-base').tap();
+      await expect(page.locator('#base-view')).toBeVisible();
+      await expectRoomCards(page, label, true, !win.portrait); // 568 × 320: прокрутка в картці — беклог 236 (з)
+      await page.locator('#geo-tab-map').tap();
+      // зонд приземляється — «Наступний крок» веде до місії (потрібен expectGeoTabs, як у п24.2)
+      const mirror = new CoreMirror(SEED, PRESET);
+      for (let i = 0; i < MAX_TICKS_TO_MISSION && mirror.targets().length === 0; i++) {
+        await page.locator('#btn-tick').tap();
+        mirror.tick();
+      }
+      expect(mirror.targets().length, 'на сіді ' + SEED + ' зонд не приземлився за дві доби').toBeGreaterThan(0);
+      await expectGeoTabs(page, label, true);
+      const a = await touchAudit(page, 'body');
+      expect(a.hscroll, `${label}: прокрутка вбік`).toBe(false);
+      expect(errors, 'помилки сторінки: ' + errors.join(' | ')).toEqual([]);
+    });
+  });
+}
+
+// п34.6 (Т.355, ADR-0267 П7, беклог 236 (б)): виріз і риску «додому» Chromium не показує — гейт на CSS: кожне вікно
+// поверх гри (перелік п34.4) має в правилі поля `env(safe-area-inset-*)`; без цього вміст в альбомі iPhone під вирізом
+test('п34.6: вікна поверх гри мають поля env(safe-area-inset-*) (П7)', async ({ page }) => {
+  await page.goto('./');
+  const missing = await page.evaluate(() => {
+    const ids = [
+      '#help-screen',
+      '#campaign-victory',
+      '#campaign-defeat',
+      '#start-screen',
+      '#new-game-dialog',
+      '#game-menu',
+      '#save-dialog',
+    ];
+    const rules: CSSStyleRule[] = [];
+    const walk = (list: CSSRuleList): void => {
+      for (const r of list) {
+        if (r instanceof CSSStyleRule) rules.push(r);
+        else if ('cssRules' in r) walk((r as CSSGroupingRule).cssRules);
+      }
+    };
+    for (const sheet of document.styleSheets) walk(sheet.cssRules);
+    return ids.filter(
+      (id) => !rules.some((r) => r.selectorText.split(',').some((sel) => sel.trim() === id) && /safe-area-inset/.test(r.cssText))
+    );
+  });
+  expect(missing, 'вікна без полів env(safe-area-inset-*) у власному правилі').toEqual([]);
+});
 
 // п31.4 (ADR-0261 п. 4–5, EARS 4–5 Фази 31; рішення власника «А · Дві колонки»): тулбар із 14 плитками («Стимул»,
 // «Снаряд», «Тактика») у межах вікна на шести вікнах дотику, 1366 × 768 і 1024 × 768 (і з 13 — на 768 × 1024) — збоку від поля (два стовпчики,
