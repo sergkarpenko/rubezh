@@ -3,7 +3,8 @@
 // звіряли лише vitest-тести чистих функцій (`missionSky`, `battleDayLevel`). Тут на сторінку ставиться записувач
 // канви (addInitScript): він запам'ятовує «сирий» рядок кольору, який гра ставить у fillStyle / strokeStyle, і на
 // fillRect / stroke пише в журнал мітки дня й погоди — так перевірено проводку `main.ts` → `panels.ts` / `battle.ts`
-// (година партії, брифінг місії, район), а не лише чисті функції. Оракул — дзеркало ядра (`CoreMirror`, `skyOf`).
+// (година партії, брифінг місії, район), а не лише чисті функції. Оракул погоди — дзеркало ядра (`skyOf`); погода й сила
+// дня боїв — літералами в BATTLES, альфи дня — літералом (рішення власника ADR-0233).
 // Гру не змінює.
 import { expect, test, type Page } from '@playwright/test';
 import { scenarioParty, type ScenarioId } from '../src/core/scenarios';
@@ -155,18 +156,19 @@ test('п36.2: день на мапі міста — шар за годиною �
   expect(errors).toEqual([]);
 });
 
-// Бої: сценарій, тіків до вильоту, номер цілі. Ніч і день, усі чотири погоди, «Нетрі» (частка дня 0,6) і решта районів.
-const BATTLES: readonly { scenario: ScenarioId; ticks: number; index: number }[] = [
-  { scenario: 'kinds', ticks: 0, index: 0 }, // Нетрі, 23:30 — ніч
-  { scenario: 'kinds', ticks: 1, index: 0 }, // Нетрі, 00:00 — ніч
-  { scenario: 'kinds', ticks: 14, index: 0 }, // Нетрі, 06:30 — світанок × 0,6
-  { scenario: 'kinds', ticks: 21, index: 0 }, // Нетрі, 10:00 — день × 0,6
-  { scenario: 'edge', ticks: 0, index: 0 }, // Порт, 19:00 — день
-  { scenario: 'edge', ticks: 0, index: 1 }, // Шпилі
-  { scenario: 'edge', ticks: 0, index: 4 }, // Шпилі
+// Бої: сценарій, тіків до вильоту, номер цілі; очікувані погода й сила дня — літералом (аудит PR #719: зміна
+// `TWILIGHT`, `DISTRICT_DAY` чи ваг погоди мусить валити гейт, а не тягти очікування за собою). Ніч і день, усі чотири
+// погоди, «Нетрі» (частка дня 0,6) і решта районів. Перепіновано сід сценарію «kinds» чи «edge» — перепідібрати
+// рядки (погода й година — `skyOf` і `battleDayLevel` дзеркала по `mirror.launch`).
+const BATTLES: readonly { scenario: ScenarioId; ticks: number; index: number; sky: MirrorSky; k: number }[] = [
+  { scenario: 'kinds', ticks: 0, index: 0, sky: 'fog', k: 0 }, // Нетрі, 23:30 — ніч
+  { scenario: 'kinds', ticks: 1, index: 0, sky: 'downpour', k: 0 }, // Нетрі, 00:00 — ніч
+  { scenario: 'kinds', ticks: 14, index: 0, sky: 'clear', k: 0.3 }, // Нетрі, 06:30 — світанок 0,5 × 0,6
+  { scenario: 'kinds', ticks: 21, index: 0, sky: 'downpour', k: 0.6 }, // Нетрі, 10:00 — день × 0,6
+  { scenario: 'edge', ticks: 0, index: 0, sky: 'fog', k: 1 }, // Порт, 19:00 — день
+  { scenario: 'edge', ticks: 0, index: 1, sky: 'rain', k: 1 }, // Шпилі
+  { scenario: 'edge', ticks: 0, index: 4, sky: 'clear', k: 1 }, // Шпилі
 ];
-const skiesSeen = new Set<MirrorSky>();
-const levelsSeen = new Set<string>();
 for (const b of BATTLES) {
   test(`п36.2: погода й день у бою — «${b.scenario}», +${b.ticks} тіків, ціль ${b.index + 1}`, async ({ page }) => {
     const errors: string[] = [];
@@ -183,10 +185,9 @@ for (const b of BATTLES) {
     const mission = mirror.launch(targets[b.index]!.id);
     await expect(page.locator('#battle-panel')).toBeVisible();
     const sky = skyOf(mission.briefing);
-    expect(sky, 'ціль сценарію на мапі району').not.toBeNull();
-    skiesSeen.add(sky!);
+    expect(sky, 'погода брифінгу — як у BATTLES (інакше сід сценарію змінився: перепідібрати рядок)').toBe(b.sky);
     const k = battleDayLevel(mission.briefing);
-    levelsSeen.add(String(k));
+    expect(k, 'сила дня брифінгу — як у BATTLES').toBeCloseTo(b.k, 9);
     const names: Record<MirrorSky, string> = { clear: 'ясно', fog: 'туман', rain: 'дощ', downpour: 'злива' };
     // рядок брифінгу в журналі — погода того самого брифінгу
     await expect(page.locator('#log')).toContainText((sky === 'clear' ? '☀' : '☁') + ' Погода: ' + names[sky!]);
@@ -205,30 +206,52 @@ for (const b of BATTLES) {
   });
 }
 
-test('п36.2: гейти бою покривають чотири погоди, ніч, світанок і день', () => {
-  expect([...skiesSeen].sort()).toEqual(['clear', 'downpour', 'fog', 'rain']);
-  expect(levelsSeen.has('0'), 'ніч').toBe(true);
-  expect(levelsSeen.has('1'), 'повний день').toBe(true);
+test('п36.2: гейти бою покривають чотири погоди, ніч, світанок і день; альфи дня — як у ADR-0233', () => {
+  // з літералів BATTLES — без стану інших тестів (запуск одного бою через --grep цей тест не валить)
+  expect([...new Set(BATTLES.map((b) => b.sky))].sort()).toEqual(['clear', 'downpour', 'fog', 'rain']);
   expect(
-    [...levelsSeen].some((l) => Number(l) > 0 && Number(l) < 1),
+    BATTLES.some((b) => b.k === 0),
+    'ніч'
+  ).toBe(true);
+  expect(
+    BATTLES.some((b) => b.k === 1),
+    'повний день'
+  ).toBe(true);
+  expect(
+    BATTLES.some((b) => b.k > 0 && b.k < 1),
     'світанок чи «Нетрі»'
   ).toBe(true);
+  expect(alphas(1)).toEqual({ lift: '0.420', warm: '0.220' }); // рішення власника 2 ADR-0233: сила 1,0
 });
 
-test('п36.2: тумблер «Анімація» вимкнено — погоди на полі немає, день лишається', async ({ page }) => {
-  await installCanvasLog(page);
-  await page.addInitScript(() => localStorage.setItem('rubezh.settings.ambient', '0'));
-  await openScenario(page, 'edge');
-  const mirror = new CoreMirror(0, 'норма', scenarioParty('edge'));
-  const target = mirror.targets()[1]!; // Шпилі, дощ
-  await page.locator(`#op-probe-${target.id} button.mission`).click();
-  await page.locator('#btn-deploy').click();
-  const mission = mirror.launch(target.id);
-  expect(skyOf(mission.briefing)).toBe('rain');
-  await expect(page.locator('#battle-panel')).toBeVisible();
-  await expect(page.locator('#log')).toContainText('☁ Погода: дощ'); // рядок брифінгу — і без анімації
-  await page.waitForTimeout(800);
-  const log = await canvasLog(page, 'battle');
-  expectDay(log, battleDayLevel(mission.briefing), 'поле без анімації');
-  expect(log.sky, 'без анімації — без частинок погоди').toEqual([]);
-});
+// Тумблер «Анімація» і системне «менше руху» (ADR-0124) гасять частинки погоди; день — не анімація, лишається
+for (const mode of ['тумблер «Анімація» вимкнено', 'системне «менше руху»'] as const) {
+  test(`п36.2: ${mode} — погоди на полі немає, день лишається`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await installCanvasLog(page);
+    if (mode === 'системне «менше руху»') await page.emulateMedia({ reducedMotion: 'reduce' });
+    else await page.addInitScript(() => localStorage.setItem('rubezh.settings.ambient', '0'));
+    await openScenario(page, 'edge');
+    const mirror = new CoreMirror(0, 'норма', scenarioParty('edge'));
+    // перша ціль із дощем чи зливою — частинки, що мали б бути
+    const target = mirror.targets().find((t) => {
+      const m = new CoreMirror(0, 'норма', scenarioParty('edge'));
+      const s = skyOf(m.launch(t.id).briefing);
+      return s === 'rain' || s === 'downpour';
+    });
+    expect(target, 'у «Краї» є ціль із дощем чи зливою').toBeDefined();
+    await page.locator(`#op-probe-${target!.id} button.mission`).click();
+    await page.locator('#btn-deploy').click();
+    const mission = mirror.launch(target!.id);
+    const sky = skyOf(mission.briefing)!;
+    await expect(page.locator('#battle-panel')).toBeVisible();
+    await expect(page.locator('#log')).toContainText('☁ Погода: ' + (sky === 'rain' ? 'дощ' : 'злива')); // рядок — і без анімації
+    // без ambient-циклу поле малюють лише події — журнал з відкриття бою (його кадри вже з погодою брифінгу)
+    await expect.poll(async () => (await canvasLog(page, 'battle')).frames, { timeout: 10_000 }).toBeGreaterThan(0);
+    const log = await canvasLog(page, 'battle');
+    expectDay(log, battleDayLevel(mission.briefing), 'поле: ' + mode);
+    expect(log.sky, mode + ' — без частинок погоди').toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}
