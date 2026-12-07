@@ -278,8 +278,9 @@ async function expectPhoneBattle(page: Page, label: string, minField: number, po
     expect(m.fieldH, label + ': поле вище за вікно').toBeLessThanOrEqual(m.win);
     expect(m.tbH, label + ': плитки вищі за вікно').toBeLessThanOrEqual(m.win);
   }
-  // Т.130: ряд над полем; п24.2 (ADR-0201, «Б. Поле на всю висоту»): альбом від 700 px і 2 : 1 — стовпчик праворуч
-  await expectSquadStrip(page, label, !portrait && m.winW >= 700 && m.winW >= 2 * m.win);
+  // Т.130: ряд над полем; п24.2 (ADR-0201, «Б. Поле на всю висоту»): альбом до 480 px заввишки — стовпчик праворуч
+  // (п34.4, Т.353, ADR-0267 П3: від 560 px завширшки, а не лише від 700 px і 2 : 1)
+  await expectSquadStrip(page, label, !portrait && m.win <= 480 && m.winW >= 560);
   await expectBattleColumn(page, label);
 }
 
@@ -1122,7 +1123,7 @@ test('сценарій приймання ADR-0030: партія → місія 
       [390, 844, 330, true],
       [320, 568, 260, true],
       [844, 390, 340, false],
-      [568, 320, 280, false], // і в блоці до 599 px завширшки (аудит PR #435)
+      [568, 320, 276, false], // і в блоці до 599 px завширшки (аудит PR #435); п34.4 (Т.353, П3): поле на висоту вікна — 320 − 44
     ] as const) {
       await page.setViewportSize({ width, height });
       await expectPhoneBattle(page, `${width} × ${height}`, minField, portrait);
@@ -2566,7 +2567,13 @@ async function expectGeoTabs(page: Page, label: string, tabbed: boolean): Promis
           .map((p) => [p, (p.querySelector('h2')?.textContent ?? '').trim()] as const)
           .sort((a, b) => a[0].getBoundingClientRect().top - b[0].getBoundingClientRect().top)
           .map((x) => x[1]),
-        barTop: bar.top,
+        // п34.4 (Т.353, ADR-0267 П1; рішення власника «Б»): в альбомі телефона смуга — стовпчик праворуч під шапкою;
+        // знизу вона нічого не забирає — межа вмісту знизу тоді низ вікна, а справа — лівий край смуги
+        rail: bar.height > bar.width,
+        barTop: bar.height > bar.width ? window.innerHeight : bar.top,
+        barLeft: bar.left,
+        barRailTop: bar.top,
+        right: Math.max(0, ...panels.map((p) => p.getBoundingClientRect().right)),
         barBottom: bar.bottom,
         headBottom: head.bottom,
         small: btns.filter((r) => r.width < 44 || r.height < 44).map((r) => `${r.width}×${r.height}`),
@@ -2583,6 +2590,11 @@ async function expectGeoTabs(page: Page, label: string, tabbed: boolean): Promis
     expect(st.barBottom, `${label}: смуга внизу вікна`).toBeCloseTo(st.vh, 0);
     expect(st.hscroll, `${label}, «${tab}»: прокрутка вбік`).toBe(false);
     expect(st.last, `${label}, «${tab}»: низ останньої панелі під смугою`).toBeLessThanOrEqual(st.barTop + 1);
+    if (st.rail) {
+      expect(st.right, `${label}, «${tab}»: панелі лівіше за стовпчик смуги`).toBeLessThanOrEqual(st.barLeft + 1);
+      expect(st.barRailTop, `${label}: стовпчик смуги — під шапкою`).toBeGreaterThanOrEqual(st.headBottom - 1);
+      expect(st.barRailTop, `${label}: стовпчик смуги — впритул до шапки`).toBeLessThanOrEqual(st.headBottom + 1);
+    }
     if (tab === 'map') {
       expect(st.geo.w, `${label}: мапа видима`).toBeGreaterThan(0);
       expect(st.geo.top, `${label}: мапа під липкою шапкою`).toBeGreaterThanOrEqual(st.headBottom);
@@ -2631,7 +2643,8 @@ async function expectGeoTabs(page: Page, label: string, tabbed: boolean): Promis
       top: r.top,
       bottom: r.bottom,
       head: document.getElementById('topbar')!.getBoundingClientRect().bottom,
-      bar: document.getElementById('geo-tabs')!.getBoundingClientRect().top,
+      // п34.4: стовпчик смуги праворуч (альбом телефона) низу не займає
+      bar: ((r) => (r.height > r.width ? window.innerHeight : r.top))(document.getElementById('geo-tabs')!.getBoundingClientRect()),
     };
   });
   expect(m.mission, `${label}: фокус — на кнопці місії`).toBe(true);
@@ -3668,7 +3681,14 @@ for (const win of [
       for (let i = 0; i < MAX_TICKS_TO_MISSION && (await shown()) === null; i++) await page.locator('#btn-tick').tap();
       if (win.journal === true) await expect(page.locator('#journal')).not.toHaveClass(/expanded/); // #646
       // геометрія: картка у вікні, над смугою вкладок (якщо є), без перекриття підсвіченого; кнопки ≥ 44
-      const geometry = (): Promise<{ card: number[]; bar: number | null; hl: number[] | null; buttons: number[][]; time: number[][] }> =>
+      const geometry = (): Promise<{
+        card: number[];
+        rail: number | null;
+        bar: number | null;
+        hl: number[] | null;
+        buttons: number[][];
+        time: number[][];
+      }> =>
         page.evaluate(() => {
           const r = (e: Element): number[] => {
             const b = e.getBoundingClientRect();
@@ -3678,7 +3698,17 @@ for (const win of [
           const hl = document.querySelector('.tut-hl');
           return {
             card: r(document.getElementById('tut-card')!),
-            bar: bar !== null && bar.getBoundingClientRect().height > 0 ? bar.getBoundingClientRect().top : null,
+            // п34.4 (Т.353, ADR-0267 П1): стовпчик смуги праворуч (альбом телефона) — картка лівіше за нього, а не над ним
+            rail:
+              bar !== null && bar.getBoundingClientRect().height > bar.getBoundingClientRect().width
+                ? bar.getBoundingClientRect().left
+                : null,
+            bar:
+              bar !== null &&
+              bar.getBoundingClientRect().height > 0 &&
+              bar.getBoundingClientRect().height <= bar.getBoundingClientRect().width
+                ? bar.getBoundingClientRect().top
+                : null,
             hl: hl === null ? null : r(hl),
             buttons: [...document.querySelectorAll('#tut-card button')].map((b) => [
               b.getBoundingClientRect().width,
@@ -3697,6 +3727,7 @@ for (const win of [
         expect(g.card[2]).toBeLessThanOrEqual(win.width);
         expect(g.card[3]).toBeLessThanOrEqual(win.height);
         if (g.bar !== null) expect(g.card[3]).toBeLessThanOrEqual(g.bar); // над смугою вкладок геосцени
+        if (g.rail !== null) expect(g.card[2], 'картка лівіше за стовпчик смуги').toBeLessThanOrEqual(g.rail);
         // #644: не на кнопках часу в шапці
         for (const [l, t, rr, b] of g.time) {
           const [cl, ct, cr, cb] = g.card;

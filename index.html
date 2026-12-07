@@ -1620,6 +1620,8 @@
         align-items: center;
         justify-content: center;
         z-index: 100;
+        padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
+          env(safe-area-inset-left, 0px); /* п34.4: П7 */
       }
       #campaign-victory .panel {
         max-width: 400px;
@@ -1682,6 +1684,8 @@
         align-items: center;
         justify-content: center;
         z-index: 100;
+        padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
+          env(safe-area-inset-left, 0px); /* п34.4: П7 */
         max-width: none;
         text-align: center;
       }
@@ -1777,7 +1781,10 @@
         align-items: flex-start; /* п24.7 (ADR-0206, 238 (а)): бокс догори — вкладки на одній висоті */
         justify-content: center;
         z-index: 100;
-        padding: 16px;
+        /* п34.4 (Т.353, ADR-0267 П7, беклог 236 (б)): поле — не менше за виріз і риску «додому» (env(); viewport-fit=cover
+           з п24.4) — в альбомі iPhone вміст не під вирізом; без вирізу — 16 px, як було. Так само всі вікна нижче */
+        padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px))
+          max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
         overflow: auto;
       }
       /* п18.5 (ADR-0157): «Мета кампанії» з ланцюжком і загрозою подовжилась — довідка ширша (до 1000 px)
@@ -1791,7 +1798,7 @@
          липкий при прокрутці довідки, вищої за вікно (телефон); top −16 px — над полем #help-screen, тло — як у нього */
       #help-screen .help-head {
         position: sticky;
-        top: -16px;
+        top: calc(-1 * max(16px, env(safe-area-inset-top, 0px))); /* п34.4: над полем з вирізом (П7) */
         z-index: 1;
         background: rgb(var(--nk-17));
         padding: 8px 0 6px;
@@ -1899,7 +1906,8 @@
         align-items: center;
         justify-content: center;
         z-index: 90;
-        padding: 16px;
+        padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px))
+          max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
         overflow: auto;
         isolation: isolate;
       }
@@ -2455,7 +2463,8 @@
         align-items: flex-start;
         justify-content: center;
         z-index: 110;
-        padding: 16px;
+        padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px))
+          max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
         overflow: auto;
       }
       /* п34.3 (Т.352, ADR-0267 П6): вікна поверх гри — div.panel, а скло панелей лише в section.panel, тож вікно
@@ -2490,8 +2499,8 @@
         #loadout-dialog,
         #settings-dialog,
         #save-dialog {
-          padding-top: 8px;
-          padding-bottom: 8px;
+          padding-top: max(8px, env(safe-area-inset-top, 0px));
+          padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
         }
         .screen-dialog:not(.story-box) {
           padding-top: 6px;
@@ -3626,8 +3635,10 @@
          від 700 px завширшки, ширина не менша за дві висоти — 844 × 390, 956 × 440) — поле ліворуч на всю висоту вікна, плитки дій двома
          стовпчиками поруч, праворуч — шапка бою, картки загону стовпчиком і підказка; заголовка «Тактичний бій»
          немає. Вужчий альбом (568 × 320) і ближчий до квадрата (800 × 480: права колонка вужча за чипи шапки) — як до
-         п24.2 (поле і плитки, шапка й смуга над ними) */
-      @media (max-height: 480px) and (min-width: 700px) and (min-aspect-ratio: 2/1) {
+         п24.2 (поле і плитки, шапка й смуга над ними)
+         п34.4 (Т.353, ADR-0267 П3; рішення власника «бій — поле на всю висоту, як 844×390»): і вужчий альбом від 560 px
+         завширшки (568 × 320, 667 × 375, 800 × 480) — поле на висоту вікна, права колонка вужча, чипи переносяться */
+      @media (max-height: 480px) and (orientation: landscape) and (min-width: 560px) {
         /* одна колонка: на вікнах до 900 px #side — display: contents, колонка стану (у бою приглушена) —
            своя область під журналом, інакше неявний трек стискав фокусну зону до 0 (аудит PR #566) */
         main#layout.in-battle {
@@ -3665,6 +3676,10 @@
           padding: 2px 8px;
           font-size: 12px;
           line-height: 18px;
+          /* п34.4 (Т.353, П3): права колонка вужча за чип на 568 × 320 і 800 × 480 — рядок переноситься, а не виходить
+             за вікно (прокрутка вбік зменшує вид телефона) */
+          white-space: normal;
+          min-width: 0;
         }
         #layout.in-battle #bsquad {
           grid-column: 2;
@@ -3705,6 +3720,20 @@
           min-height: 0;
           contain: size;
           overflow-y: auto;
+        }
+      }
+      /* п34.4 (Т.353, аудит PR): вужче за 2 : 1 права колонка бою — 100–190 px, а чотири стовпчики штурму — від 188 px:
+         стовпчиків скільки вміщується (від 44 px) — без прокрутки вбік; загін 4–5 з турелями — беклог 234 (д) */
+      @media (max-height: 480px) and (orientation: landscape) and (min-width: 560px) and (max-aspect-ratio: 1999/1000) {
+        #layout.in-battle #bsquad:has(.sq-turret) {
+          grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+        }
+        /* поля сітки й проміжок вужчі — права колонка на 568 × 320 від 100 px (гейт підказки бою) */
+        main#layout.in-battle {
+          padding: 4px;
+        }
+        #layout.in-battle #battle-panel {
+          column-gap: 6px;
         }
       }
       /* п24.4 (ADR-0203, ADR-0200 п. 13; EARS 5 Фази 24): геосцена на дотику — смуга вкладок унизу «Мапа · Загін ·
@@ -3959,6 +3988,68 @@
         }
         body.geo-tabbed main#layout {
           padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+        }
+      }
+      /* п34.4 (Т.353, ADR-0267 П1; рішення власника «Б»): альбом телефона — шапка й смуга забирали 201 px із 320
+         (568 × 320: мапа 142 × 80). Смуга — стовпчик праворуч від низу липкої шапки до низу вікна (--gt-top ставить
+         src/ui/geo-tabs.ts), кнопки — іконка над підписом; шапка — тонша: чипи нижчі, «Наступний крок» — у ряду кнопок
+         (усі цілі — від 44 px); рамки панелей тонші. 568 × 320: мапа 320 × 180 */
+      @media (max-height: 500px) and (orientation: landscape) {
+        body.geo-tabbed #geo-tabs {
+          top: var(--gt-top, 0px);
+          left: auto;
+          width: calc(84px + env(safe-area-inset-right, 0px));
+          box-sizing: border-box;
+          grid-template-columns: minmax(0, 1fr);
+          grid-auto-rows: minmax(46px, 64px);
+          align-content: start;
+          padding: 6px max(6px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) 6px;
+          border-top: 0;
+          border-left: 1px solid rgb(var(--accent) / 0.3);
+          box-shadow: -8px 0 24px rgba(0, 0, 0, 0.45);
+        }
+        #geo-tabs button {
+          flex-direction: column;
+          gap: 2px;
+        }
+        body.geo-tabbed main#layout {
+          padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+          padding-right: 92px;
+        }
+        body.geo-tabbed header#topbar {
+          padding: 2px 8px;
+          row-gap: 4px;
+        }
+        body.geo-tabbed.panel-frame header#topbar {
+          border-width: 4px 8px;
+          border-image-width: 4px 8px;
+        }
+        body.geo-tabbed #topbar .chips {
+          flex: 1 1 100%;
+        }
+        body.geo-tabbed #topbar .chip {
+          padding: 1px 7px;
+          line-height: 18px;
+        }
+        body.geo-tabbed #next-step-slot {
+          flex: 1 1 140px;
+        }
+        body.geo-tabbed #next-step {
+          font-size: 12px;
+          line-height: 14px;
+          padding: 2px 8px;
+        }
+        body.geo-tabbed #layout section.panel {
+          padding: 4px;
+        }
+        body.geo-tabbed.panel-frame #layout section.panel {
+          border-width: 8px 10px;
+          border-image-width: 8px 10px;
+        }
+        /* картка навчання — по центру вмісту, лівіше за стовпчик смуги (аудит PR: на 568 × 320 накривала «Мапу») */
+        body.geo-tabbed #tut-card {
+          left: calc(50% - 46px - env(safe-area-inset-right, 0px) / 2);
+          width: min(440px, calc(100vw - 108px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
         }
       }
       /* п25.3 (ADR-0209): картина бази (src/ui/base-view.ts) — тло 1376 × 768, місця й док у відсотках тла */

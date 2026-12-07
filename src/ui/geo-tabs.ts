@@ -32,6 +32,15 @@ export const GEO_TABS: ReadonlyArray<{ id: GeoTabId; label: string; icon: IconNa
 
 export const DEFAULT_GEO_TAB: GeoTabId = 'map';
 
+// п34.4 (Т.353, ADR-0267 П1; рішення власника «Б»): в альбомі телефона (до 500 px заввишки, index.html) смуга — стовпчик
+// праворуч під шапкою, а не рядок унизу. Скільки смуга забирає знизу вікна: рядок — свою висоту, стовпчик (вищий,
+// ніж широкий) — 0; смуги не видно (поза компоновкою вкладок) — 0
+export function tabsBottom(nav: Element | null): number {
+  if (nav === null) return 0;
+  const r = nav.getBoundingClientRect();
+  return r.width > 0 && r.height > r.width ? 0 : r.height;
+}
+
 export interface GeoTabStore {
   read(): string | null;
   write(v: string): void;
@@ -120,11 +129,14 @@ export function createGeoTabs(deps: GeoTabsDeps = {}): GeoTabs {
   // змінна --gt-map-h (CSS бере ширину мапи за нею); міряється лише тоді, коли «Мапа» на екрані
   function fitMap(): void {
     if (!tabbed) return;
+    // п34.4: стовпчик смуги в альбомі — від низу липкої шапки (її висота міняється з «Наступним кроком»)
+    const bar = document.getElementById('topbar');
+    if (bar !== null) document.body.style.setProperty('--gt-top', Math.ceil(bar.getBoundingClientRect().height) + 'px');
     const geo = document.getElementById('geo');
     if (geo === null) return;
     const r = geo.getBoundingClientRect();
     if (r.height === 0) return;
-    const room = window.innerHeight - (r.top + window.scrollY) - nav.getBoundingClientRect().height - 8;
+    const room = window.innerHeight - (r.top + window.scrollY) - tabsBottom(nav) - 8;
     document.body.style.setProperty('--gt-map-h', Math.max(80, Math.floor(room)) + 'px');
   }
 
@@ -195,6 +207,9 @@ export function createGeoTabs(deps: GeoTabsDeps = {}): GeoTabs {
 
   media?.addEventListener?.('change', () => sync(inBattle));
   if (typeof window !== 'undefined') window.addEventListener('resize', fitMap);
+  // п34.4 (аудит PR): висота шапки міняється з «Наступним кроком» після sync — стовпчик смуги й мапа йдуть за нею
+  const topbar = document.getElementById('topbar');
+  if (topbar !== null && typeof ResizeObserver !== 'undefined') new ResizeObserver(() => fitMap()).observe(topbar);
   set(current);
   return { active: () => current, on: () => tabbed, set, reveal, setAttention, sync };
 }

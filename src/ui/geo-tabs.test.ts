@@ -12,6 +12,7 @@ import {
   GEO_TAB_KEY,
   GEO_TABS,
   GEO_TABS_QUERY,
+  tabsBottom,
   type GeoTabStore,
   type GeoTabs,
   type GeoTabsMedia,
@@ -285,5 +286,24 @@ describe('п24.4: createGeoTabs — компоновка, вкладки, «На
     expect(b.title).toBe('Доступні дії: 3');
     tabs.setAttention('map', 140);
     expect(b.querySelector('.tab-badge')!.textContent).toBe('99+');
+  });
+});
+
+// п34.4 (Т.353, ADR-0267 П1): скільки смуга забирає знизу вікна — рядок унизу свою висоту, стовпчик праворуч — 0
+describe('tabsBottom', () => {
+  const nav = (width: number, height: number): Element => {
+    const e = document.createElement('nav');
+    e.getBoundingClientRect = () => ({ width, height, top: 0, bottom: height, left: 0, right: width, x: 0, y: 0, toJSON: () => ({}) });
+    return e;
+  };
+  it('рядок унизу (ширший, ніж високий) — його висота', () => {
+    expect(tabsBottom(nav(844, 64))).toBe(64);
+  });
+  it('стовпчик праворуч (вищий, ніж широкий) — 0', () => {
+    expect(tabsBottom(nav(84, 208))).toBe(0);
+  });
+  it('смуги немає чи не видно — 0', () => {
+    expect(tabsBottom(null)).toBe(0);
+    expect(tabsBottom(nav(0, 0))).toBe(0);
   });
 });

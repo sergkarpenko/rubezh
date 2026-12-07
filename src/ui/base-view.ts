@@ -40,6 +40,7 @@ import type { LogCat } from './journal';
 import { labCardClick, labCardHtml, newLabCardState, type LabCardState } from './research-panel';
 import { alchemyCardHtml, forgeCardClick, forgeCardHtml, forgeGroupOf, newForgeCardState, type ForgeCardState } from './workshop-panel';
 import { hoursText } from './text';
+import { tabsBottom } from './geo-tabs';
 import bgUrl from '../../assets/base-bg.webp';
 import roomsUrl from '../../assets/base-rooms.webp';
 
@@ -478,8 +479,8 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
       if (dy !== 0) window.scrollBy({ top: dy, behavior: 'instant' });
       return;
     }
-    const nav = document.getElementById('geo-tabs');
-    const navTop = nav !== null && nav.getBoundingClientRect().height > 0 ? nav.getBoundingClientRect().top : window.innerHeight;
+    // п34.4: стовпчик смуги праворуч (альбом телефона) низу не займає — межа картки тоді низ вікна
+    const navTop = window.innerHeight - tabsBottom(document.getElementById('geo-tabs'));
     const cr = card.getBoundingClientRect();
     const over = cr.bottom + 8 - navTop;
     const room = scroll.getBoundingClientRect().top - top - 8;

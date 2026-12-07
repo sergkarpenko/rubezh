@@ -8,6 +8,7 @@
 
 import { OVERWATCH_AP_COST, type GameEvent } from '../core/combat';
 import { TUT_KEYS, type HintFlags, type TutKey } from '../core/save';
+import { tabsBottom } from './geo-tabs';
 
 export { TUT_KEYS, type TutKey };
 
@@ -230,8 +231,9 @@ export function createTutorial(deps: TutorialDeps): Tutorial {
   function place(): void {
     if (box === null || cur === null || box.classList.contains('hidden')) return;
     // п24.4 (ADR-0203): на смузі вкладок геосцени картка — над смугою (z-index картки вищий)
+    // п34.4: стовпчик смуги праворуч (альбом телефона) — 0, картка від низу вікна
     const bar = document.body.classList.contains('geo-tabbed') ? document.getElementById('geo-tabs') : null;
-    box.style.setProperty('--tut-bar', (bar?.getBoundingClientRect().height ?? 0) + 'px');
+    box.style.setProperty('--tut-bar', tabsBottom(bar) + 'px');
     // п28.2: «Операції» під мапою — картка «Зонд» на вікнах до 1100 px іде вгору; там вона — під шапкою, а не на кнопках
     // часу (аудит PR #569 — той самий принцип для «Кузні»); шапку прокручено — від верху вікна
     const head = document.getElementById('topbar')?.getBoundingClientRect().bottom ?? 0;
