@@ -481,3 +481,19 @@ Seamless top-down ground texture for a tactical game battle map of a dark otherw
 5. `sortie-1` — уламок Голосу в латунній скриньці; `sortie-2` — рогата маска в небі над загоном; `sortie-3` — стовп світла, Аватар і хвиля, загін за кристалами; `sortie-lost` — відступ крізь портал, Провідниця прикриває.
 6. (новий чат, коротший промпт: «alien twilight wasteland beyond a magenta rift…», запасні панелі — Провідниця зблизька і загін на даху) `finale-lost` — Аватар на кристалевому гребені, у розриві неба — місто; `victory-3` — розбита маска, загін і Провідниця йдуть до порталу з містом на світанку.
 
+## Т.360 — сцени 13 типів місій для смуги брифінгу (п35.3, ADR-0268 п. 3)
+
+Перевірено 07.12.2026 сесією Claude у Chrome власника (вікно 1366 × 896): той самий шлях, що в «Т.359»; модель «Hydrogen», один чат на чотири аркуші; «висить» і помилки — `docs/agents/common.md`, «Серія аркушів Gemini — «висить» друге повідомлення». Сирці — 1376 × 768 JPEG поза репозиторієм (`missions-1.jpg` … `missions-4.jpg`); конвертер — `python3 scripts/assets/convert_missions_t360.py <тека>` → `assets/missions/<id>.webp`, звіт `scripts/assets/missions-t360-report.json`.
+
+**Каркас (≈ 1200 знаків):** Game illustration sheet, 16:9: a 2 by 2 grid of four separate wide cinematic paintings, thin black gutters, no frame. Dark rainy cyberpunk harbour city at night, cyan and magenta neon, brass and amber lights. The Rift: magenta and violet energy tears with glowing runes; its demons of dark metal, bone and purple smoke. Heroes: operatives in dark armor with brass plates and cyan visors holding plasma rifles; technomancers in teal coats with brass goggles. Top-left: … Top-right: … Bottom-left: … Bottom-right: … Very dark low-key night lighting like a noir painting, deep shadows, only neon and Rift glow bright, rain and haze. Painterly modern 2D digital painting, not photo, not pixel art, not cartoon. No swords, no UFOs, no text, no letters, no UI.
+
+Продовження — «Next, generate a NEW separate image (do not edit the previous ones): the same kind of 2 by 2 sheet … in exactly the same painting style, darkness, world, palette and characters. Panels … Output the picture, not text. Aspect ratio 16:9.»
+
+**Панелі (зліва вгорі, справа вгорі, зліва внизу, справа внизу):**
+1. `probe-scout` — уламок-зонд з темного металу й кістки в магентових блискавках посеред неонової вулиці, демони виповзають; `probe-harvester` — кістяний наріст з магентовими шипами в сквері тягне енергію з дротів; `inc-rescue` — цивільні за перекинутим трамваєм, демони, прожектори; `inc-escort` — техномантка з рунною скринькою, двоє оперативників.
+2. `inc-anchor` — магентовий кристал-якір над обсидіановим п'єдесталом у руїнах (руни на п'єдесталі схожі на літери); `inc-defense` — латунний генератор з бірюзовими котушками за мішками з піском; `inc-nest` — кладки яєць у затопленому паркінгу, силует матки; `inc-sabotage` — ретранслятор на даху, демон рве кабелі.
+3. `gate` — кільце-брама з кістки й каменю в морській печері, вир; `seal` — латунне коло печаті в бруківці, магентовий шов навскіс; `heart` — кристалеве серце в коренях-кістках; запасна — уламок падає з неба над затокою.
+4. (по той бік: «sunless violet twilight, black crystal ridges, violet fog, floating rocks») `sortie` — загін виходить з порталу, маска з хмар у небі; `finale` — рогата постать з чорного металу й фіолетового вогню, стовп світла; запасні — міст над безоднею, стовп світла над полем кристалів.
+
+**Псевдолітери (аудит PR #710, прийнято, як псевдоцифри `gate-bearing` у Т.359):** руни п'єдесталу `inc-anchor`, знаки на скриньці техномантки `inc-escort` і неонові вивіски зліва в `probe-scout` схожі на латиницю, хоча промпт забороняє текст; слів не читається, тож сцени лишено. Перегенерувати — якщо власник скаже.
+
