@@ -11,15 +11,9 @@ import { DAILY_ALLOWANCE, HIRE_PRICE, MISSION_BONUS, hirePrice, incidentBonus } 
 import {
   BALCONY_ACCURACY,
   BALCONY_VISION,
-  COVER_MULT,
   EVAC_AP_COST,
-  GRENADE_AP_COST,
   GRENADE_RANGE,
-  HEAL_AP_COST,
-  MOVE_AP_PER_CELL,
   OVERWATCH_ACC_PENALTY,
-  OVERWATCH_AP_COST,
-  RIFLE,
   STIM_AP_BONUS,
   JAM_RADIUS,
   SMOKE_TURNS,
@@ -56,7 +50,6 @@ import {
   WORKSHOP_CATALOG,
 } from '../core/workshop';
 import {
-  ASSAULT_THRESHOLDS,
   forgePrice,
   SCORE_PER_MISSION_WON,
   SCORE_PER_MONEY,
@@ -64,7 +57,6 @@ import {
   SCORE_PER_VETERAN_ALIVE,
   THREAT_BATTLE_LOST,
   THREAT_HEART_LOST,
-  THREAT_MAX,
   THREAT_MISSION_WON,
   THREAT_PER_DAY,
   THREAT_PER_EXTRA_TURN,
@@ -141,7 +133,6 @@ import {
   REINFORCE_THREAT_2,
   REINFORCE_WARN_AFTER,
   RESCUE_NEED,
-  makeSoldier,
 } from '../core/mission';
 import { AI_WAIT_LIMIT, RETREAT_HP } from '../core/ai';
 import { ALLY_PACT_THREAT, DEAL_DAYS, PATRON_DAY, STORY_MONEY, STORY_THREAT, STORY_THREATS, STORY_TRUST } from '../core/story';
@@ -152,6 +143,7 @@ import { NEST_GAP_DAYS, NEST_THREAT, SABOTAGE_THREAT } from '../core/incidents';
 import { DOCTRINE_NAMES, DOCTRINE_TIER1, DOCTRINE_TIER2, PATRON_LOSS_LABEL, STORY_SPEAKERS } from './story-texts';
 import { DOCTRINE_IDS, DOCTRINE_WINS } from '../core/doctrine';
 import { el } from './dom';
+import { apScheme, coverScheme, gateChainScheme, goalsScheme, probeCycleScheme } from './help-schemes';
 
 // Залежності від шару застосунку (main.ts): стан слотів і сховища від панелі
 // збереження (ADR-0026). Екран не знає, як саме зберігаються сейви.
@@ -204,9 +196,11 @@ function helpHtml(): string {
     // п19.4: «зона виявлення» прибрано — місце для рядка «Регіони» (гейт висоти 736 px)
     // п24.6 (173): рамка сітки — бірюзова, межі районів — бурштиновий пунктир (src/ui/panels.ts, regions-panel.ts)
     '<li><b>Сенсорна сітка</b> (бірюзова пунктирна рамка навколо вузла й ангарів) — зонди Розриву видно лише всередині неї.</li>' +
-    '<li><b>Зонди Розриву</b> — «розвідник» і «збирач»: у повітрі їх можна перехопити, приземлений відкриває вікно місії.</li>' +
-    '<li><b>Перехоплення</b> — перехоплювач атакує зонд у повітрі; дистанцію бою вибираєте кожен раунд, можна відступити.</li>' +
-    '<li><b>Місії</b> — загін оперативників висаджується до приземленого зонду; перемога дає премію, поразка — рани; досвід підвищує звання, з «Бійця» — роль із дією раз за бій (клавіша R).</li>' +
+    // п35.4 (Т.362, ADR-0268 п. 4): цикл зонда — схемою замість рядків «Зонди Розриву», «Перехоплення» і «Місії»
+    '</ul>' +
+    probeCycleScheme() +
+    '<ul>' +
+    '<li><b>Зонди</b> — «розвідник» і «збирач». <b>Перехоплення</b>: дистанцію вибираєте щораунду, можна відступити. <b>Місія</b>: трофеї — по одному за ворога, убитого у виграній місії (їх потребують протоколи); поразка — рани; досвід дає звання, з «Бійця» — роль із дією раз за бій (R).</li>' +
     // Т.90 (рішення власника 20.11.2026, кандидат 91): правило евакуації (ADR-0075); ціна — з ядра
     '<li><b>Евакуація</b> — плитка «Евакуація» або клавіша V, ' +
     EVAC_AP_COST +
@@ -214,13 +208,12 @@ function helpHtml(): string {
     '</ul></div>' +
     // п18.5 (ADR-0157; рішення власника «А. Повні»): ланцюжок до Брами, загроза з числами, поразка, вороги
     // за загрозою; числа й назви — з констант ядра (урок П9.1); «Рахунок» — коротший рядок (висота 1366 × 768)
-    '<div><h3>Мета кампанії</h3><ul>' +
-    '<li><b>Перемога</b> — виграти фінальну місію «Брама Розриву». Її відкривають протоколи ' +
-    KEY_PROJECTS.map((p) => '«' + p.name + '»').join(' → ') +
-    '; їм потрібні трофеї — по одному за ворога, вбитого у виграній місії.</li>' +
-    '<li><b>Загроза</b> 0–' +
-    THREAT_MAX +
-    ': +' +
+    // п35.4 (Т.362, ADR-0268 п. 4): ланцюжок до Брами і шкала загрози — схемою замість рядків «Перемога» і «Поразка»
+    // та порогів штурмів у рядку «Загроза»
+    '<div><h3>Мета кампанії</h3>' +
+    gateChainScheme() +
+    '<ul>' +
+    '<li><b>Загроза</b>: +' +
     THREAT_PER_DAY +
     ' за добу, +' +
     THREAT_PROBE_LEFT_DETECTED +
@@ -230,16 +223,7 @@ function helpHtml(): string {
     -THREAT_MISSION_WON +
     ' за виграну місію, ±' + // п34.2 (Т.351, ADR-0267 Т1): вибір на сюжетній картці
     STORY_THREAT +
-    ' — сюжетна картка. На ' +
-    ASSAULT_THRESHOLDS.slice(0, -1).join(', ') +
-    ' і ' +
-    ASSAULT_THRESHOLDS[ASSAULT_THRESHOLDS.length - 1] +
-    ' демони штурмують вузол (без боєготових — програно без бою); на ' +
-    THREAT_MAX +
-    ' — поразка.</li>' +
-    '<li><b>Поразка</b> — загроза ' +
-    THREAT_MAX +
-    ' або банкрутство (немає боєготових і кредитів на вербування).</li>' +
+    ' — сюжетна картка. Штурм без боєготових програно без бою; банкрутство (немає боєготових і кредитів на вербування) — теж поразка.</li>' +
     '<li>Кредити: дотація до ' +
     DAILY_ALLOWANCE +
     '/добу · премії за місію ' +
@@ -333,7 +317,6 @@ function weaponText(id: (typeof WEAPON_IDS)[number]): string {
   return '<b>' + name + '</b> ' + range(w.damage) + ' / ' + w.range;
 }
 function battleHtml(): string {
-  const soldierAp = makeSoldier('help', '').maxAp;
   const k = ENEMY_KINDS;
   return (
     '<div class="help-cols hidden" id="help-battle" role="tabpanel">' +
@@ -348,50 +331,30 @@ function battleHtml(): string {
     ', тягніть пальцем — зсув, «Усе поле» — назад; без збільшення палець на полі гортає сторінку.</li>' +
     '</ul></div>' +
     '<div><h3>Хід і вогонь</h3><ul>' +
-    '<li><b>AP</b>: у бійця ' +
-    soldierAp +
-    ' на хід, клітинка — ' +
-    MOVE_AP_PER_CELL +
-    '; «Гарт»: швидкий ' +
-    RIFLE.modes.snap.apCost +
-    ', прицільний ' +
-    RIFLE.modes.aimed.apCost +
-    ', черга ' +
-    RIFLE.modes.auto.apCost +
-    ' (' +
-    RIFLE.modes.auto.shots +
-    ' кулі); граната ' +
-    GRENADE_AP_COST +
-    ' (до ' +
-    GRENADE_RANGE +
-    ' клітинок), гель ' +
-    HEAL_AP_COST +
-    ', евакуація ' +
-    EVAC_AP_COST +
-    '. Відстань у межах дальності на шанс не впливає.</li>' +
-    '<li><b>Дозор</b> (O), ' +
-    OVERWATCH_AP_COST +
+    // п35.4 (Т.362, ADR-0268 п. 4): ціна AP — схемою замість рядка «AP»
+    '</ul>' +
+    apScheme() +
+    '<ul>' +
     // triggerOverwatch: ціль, що рухається, у межах дальності зброї на лінії вогню (аудит PR #570)
-    ' AP: у хід демонів боєць один раз стріляє (точність ' +
+    '<li><b>Дозор</b> (O): у хід демонів боєць один раз стріляє (точність ' +
     mult(OVERWATCH_ACC_PENALTY) +
     ') у демона, що рушив у межах дальності на лінії вогню.</li>' +
     '<li><b>Зброя</b> (шкода / дальність): ' +
     WEAPON_IDS.map(weaponText).join(', ') +
     '; «Шквал» — лише швидкий, «Голка» — прицільний, «Град» — черга з ' +
     WEAPONS.mg.modes.auto.shots +
-    ' куль.</li>' +
+    ' куль; граната — до ' +
+    GRENADE_RANGE +
+    ' клітинок; відстань у межах дальності на шанс не впливає.</li>' +
     '<li><b>Огляд</b> — ' +
     VISION_RANGE +
     ' клітинок; живий юніт, якого видно, закриває огляд і вогонь за собою.</li>' +
     '</ul></div>' +
-    '<div><h3>Укриття</h3><ul>' +
-    '<li><b>Стіна</b> з боку стрільця — шанс по цілі ' +
-    mult(COVER_MULT.full) +
-    '; <b>низька перешкода</b> (ящики, відбійник, уламки: не пройти, огляду й вогню не закриває) — ' +
-    mult(COVER_MULT.half) +
-    '; відкрита з флангу чи впритул — ' +
-    mult(COVER_MULT.none) +
-    '. Граната й кігті укриття не знають.</li>' +
+    // п35.4 (Т.362, ADR-0268 п. 4): укриття — схемою замість рядка «Стіна … низька перешкода … фланг»
+    '<div><h3>Укриття</h3>' +
+    coverScheme() +
+    '<ul>' +
+    '<li><b>Низька</b> (ящики, відбійник, уламки) — не пройти, огляду й вогню не закриває. Граната й кігті укриття не знають.</li>' +
     '<li><b>Щиток</b> на місці кола цілі ходу — найслабше укриття клітинки від видимих демонів; меню на ворогові — укриття цілі.</li>' +
     '</ul>' +
     battleWorldHtml() + // п26.5 (ADR-0217)
@@ -715,11 +678,15 @@ function storyHtml(): string {
     ' і ' +
     signed(-STORY_TRUST) +
     '. Бракує кредитів — варіант вимкнено.</li>' +
-    '</ul></div>' +
+    '</ul>' +
+    // п35.4 (Т.362, ADR-0268 п. 4): три мети — схемою замість рядків «Грати далі» другої й третьої мети; у колонці
+    // «Сюжет» — вона нижча за «Другу мету», тож на 1024 × 768 вкладка не росте (гейт висоти)
+    goalsScheme() +
+    '</div>' +
     '<div><h3>Друга мета</h3><ul>' +
-    '<li><b>«Грати далі»</b> після Брами: загроза йде з того самого числа (+' +
+    '<li><b>«Грати далі»</b> після перемоги: загроза — з того самого числа (+' +
     THREAT_PER_DAY +
-    ' за добу), довіра, дотація й інциденти знову живуть; рахунок першої перемоги лишається.</li>' +
+    ' за добу), місто живе далі, рахунки перемог лишаються.</li>' +
     // «чотирьох» — словом (REGION_IDS — чотири райони; тест п27.8)
     '<li><b>Печаті Розриву</b> — по одній у кожному з чотирьох районів, і в тому, що вийшов: бій із якорем на мапі району, без вікна часу, запуск — в «Операціях». Перемога закриває печать (район, що вийшов, повертається з довірою ' +
     SEAL_RETURN_TRUST +
@@ -767,7 +734,6 @@ function thirdGoalHtml(retry: string): string {
   const av = ENEMY_KINDS.avatar;
   return (
     '<div><h3>Третя мета</h3><ul>' +
-    '<li><b>«Грати далі»</b> після «Серця»: місто живе далі, як у другій меті; рахунки перших двох перемог лишаються.</li>' +
     '<li><b>Вилазки «по той бік»</b> — три по черзі, з «Операцій»: мапа ' +
     BEYOND_SIZE +
     ' × ' +

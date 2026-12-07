@@ -1,0 +1,157 @@
+// п35.4 (Т.362, ADR-0268 п. 4): п'ять схем «Як грати», які малює код (HTML і SVG, без зображень), замість абзаців:
+// цикл зонда і ланцюжок до Брами зі шкалою загрози («Основи»), укриття і ціна AP («Бій»), три мети («Сюжет»).
+// Числа й назви — з констант ядра (урок П9.1); схема — role="img" з підписом aria-label тими самими словами,
+// тож екранний диктор і тести читають її як текст. Стилі — index.html (`.hs-*`).
+import { COVER_MULT, EVAC_AP_COST, GRENADE_AP_COST, HEAL_AP_COST, MOVE_AP_PER_CELL, OVERWATCH_AP_COST, RIFLE } from '../core/combat';
+import { ASSAULT_THRESHOLDS, THREAT_MAX } from '../core/campaign';
+import { KEY_PROJECTS } from '../core/research';
+import { SORTIES } from '../core/third-goal';
+import { makeSoldier } from '../core/mission';
+
+const mult = (k: number): string => '×' + String(k).replace('.', ',');
+const arrow = '<span class="hs-arr" aria-hidden="true">→</span>';
+const node = (text: string, cls = ''): string => '<span class="hs-node' + (cls ? ' ' + cls : '') + '">' + text + '</span>';
+const scheme = (cls: string, label: string, body: string): string =>
+  '<div class="hs ' + cls + '" role="img" aria-label="' + label.replace(/"/g, '&quot;') + '">' + body + '</div>';
+
+// 1. Цикл зонда: сітка → зонд → у повітрі — перехоплення; сів — місія → премія і трофеї.
+export function probeCycleScheme(): string {
+  return scheme(
+    'hs-probe',
+    'Цикл зонда: сенсорна сітка бачить зонд; у повітрі — перехоплення, приземлений — місія; перемога — премія і трофеї.',
+    '<div class="hs-chain">' +
+      node('Сітка', 'hs-teal') +
+      arrow +
+      node('Зонд', 'hs-rift') +
+      '<span class="hs-fork">' +
+      '<span class="hs-chain"><i>у повітрі</i>' +
+      arrow +
+      node('Перехоплення') +
+      '</span>' +
+      '<span class="hs-chain"><i>сів</i>' +
+      arrow +
+      node('Місія') +
+      arrow +
+      node('Премія · трофеї', 'hs-good') +
+      '</span>' +
+      '</span>' +
+      '</div>'
+  );
+}
+
+// 2. Ланцюжок протоколів до Брами і шкала загрози 0–THREAT_MAX з порогами штурмів.
+export function gateChainScheme(): string {
+  const names = KEY_PROJECTS.map((p) => '«' + p.name + '»');
+  const marks = ASSAULT_THRESHOLDS.map((t) => '<span class="hs-mark" style="left:' + (t / THREAT_MAX) * 100 + '%">' + t + '</span>').join(
+    ''
+  );
+  return scheme(
+    'hs-gate',
+    'Протоколи ' +
+      names.join(' → ') +
+      ' → Брама Розриву — фінальна місія, перемога. Загроза 0–' +
+      THREAT_MAX +
+      ': штурми на ' +
+      ASSAULT_THRESHOLDS.join(', ') +
+      ', на ' +
+      THREAT_MAX +
+      ' — поразка.',
+    '<div class="hs-chain">' +
+      names.map((n) => node(n, 'hs-amber')).join(arrow) +
+      arrow +
+      node('Брама Розриву', 'hs-rift') +
+      '</div>' +
+      '<div class="hs-threat"><span class="hs-bar"></span>' +
+      '<span class="hs-mark hs-end" style="left:0">0</span>' +
+      marks +
+      '<span class="hs-mark hs-end hs-lose" style="left:100%">' +
+      THREAT_MAX +
+      '</span></div>' +
+      '<div class="hs-legend"><span>загроза</span><span class="hs-assault">▲ штурм вузла</span><span class="hs-lose">' +
+      THREAT_MAX +
+      ' — поразка</span></div>'
+  );
+}
+
+// 3. Укриття: стрілець знизу (бірюзова стрілка), ціль — коло; стіна, низька перешкода, відкрита з флангу.
+const coverSvg = (kind: 'full' | 'half' | 'none'): string =>
+  '<svg viewBox="0 0 40 34" aria-hidden="true">' +
+  (kind === 'full' ? '<rect x="7" y="16" width="26" height="5" class="hs-wall"/>' : '') +
+  (kind === 'half' ? '<rect x="11" y="17" width="18" height="4" rx="1" class="hs-low"/>' : '') +
+  (kind === 'none' ? '<rect x="4" y="2" width="4" height="24" class="hs-wall"/>' : '') +
+  '<circle cx="20" cy="10" r="6" class="hs-target"/>' +
+  '<path d="M20 31 V22 M16 25 L20 20 L24 25" class="hs-shot"/>' +
+  '</svg>';
+export function coverScheme(): string {
+  const tile = (kind: 'full' | 'half' | 'none', name: string, cls: string): string =>
+    '<span class="hs-tile">' +
+    coverSvg(kind) +
+    '<span><b class="' +
+    cls +
+    '">' +
+    mult(COVER_MULT[kind]) +
+    '</b><small>' +
+    name +
+    '</small></span></span>';
+  return scheme(
+    'hs-cover',
+    'Шанс по цілі: стіна з боку стрільця ' +
+      mult(COVER_MULT.full) +
+      ', низька перешкода ' +
+      mult(COVER_MULT.half) +
+      ', відкрита з флангу чи впритул ' +
+      mult(COVER_MULT.none) +
+      '.',
+    tile('full', 'стіна', 'hs-good') + tile('half', 'низька', 'hs-amber-t') + tile('none', 'фланг', 'hs-bad')
+  );
+}
+
+// 4. Ціна AP: смуга AP бійця і дії з ціною — клітинками тієї самої смуги.
+export function apScheme(): string {
+  const ap = makeSoldier('help', '').maxAp;
+  const pips = (n: number): string => '<span class="hs-pips" aria-hidden="true">' + '<i></i>'.repeat(n) + '</span><b>' + n + '</b>';
+  // аудит PR #711 (1): ціна пострілів — «Гарта» (у «Голки», «Шквала» й «Града» своя, ядро — WEAPONS.*.modes)
+  const shots = RIFLE.modes.auto.shots;
+  const acts: [string, number, string][] = [
+    ['клітинка', MOVE_AP_PER_CELL, ''],
+    ['евакуація', EVAC_AP_COST, ''],
+    ['швидкий', RIFLE.modes.snap.apCost, ' «Гарта»'],
+    ['дозор', OVERWATCH_AP_COST, ''],
+    ['черга ×' + shots, RIFLE.modes.auto.apCost, ' «Гарта»'],
+    ['граната', GRENADE_AP_COST, ''],
+    ['гель', HEAL_AP_COST, ''],
+    ['прицільний', RIFLE.modes.aimed.apCost, ' «Гарта»'],
+  ];
+  const said = (n: string, c: number, w: string): string =>
+    n.startsWith('черга') ? 'черга' + w + ' ' + c + ' (' + shots + ' кулі)' : n + w + ' ' + c;
+  return scheme(
+    'hs-ap',
+    'AP бійця — ' + ap + ' на хід. Ціна (постріли — «Гарт»): ' + acts.map(([n, c, w]) => said(n, c, w)).join(', ') + '.',
+    '<div class="hs-aprow hs-apfull"><span>хід</span>' +
+      pips(ap) +
+      '<small>постріли — «Гарт»</small></div>' +
+      acts.map(([n, c]) => '<div class="hs-aprow"><span>' + n + '</span>' + pips(c) + '</div>').join('')
+  );
+}
+
+// 5. Три мети: Брама → «Серце» → «По той бік».
+export function goalsScheme(): string {
+  const sorties = SORTIES === 3 ? 'три' : String(SORTIES);
+  const goal = (name: string, sub: string, cls: string): string =>
+    '<span class="hs-goal ' + cls + '"><b>' + name + '</b><small>' + sub + '</small></span>';
+  return scheme(
+    'hs-goals',
+    'Три мети: Брама Розриву (' +
+      KEY_PROJECTS.length +
+      ' протоколи) → «Серце Розриву» (печаті районів) → «По той бік» (' +
+      sorties +
+      ' вилазки і джерело Голосу).',
+    '<div class="hs-chain">' +
+      goal('Брама', KEY_PROJECTS.length + ' протоколи', 'hs-amber') +
+      arrow +
+      goal('«Серце»', 'печаті', 'hs-rift') +
+      arrow +
+      goal('«По той бік»', sorties + ' вилазки', 'hs-teal') +
+      '</div>'
+  );
+}
