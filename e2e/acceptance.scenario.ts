@@ -936,6 +936,9 @@ test('сценарій приймання ADR-0030: партія → місія 
     );
     expect(frames, 'після виходу на стартовий екран хтось планує кадри анімації').toBe(0);
     expect(await page.locator('#log').innerHTML(), 'журнал змінився після виходу на стартовий екран').toBe(logAtExit);
+    // Т.361: після ручного сейву гра записала свіжіший слот «Авто»; крок перевіряє «Продовжити» зі слоту 1 — «Авто» прибрано
+    expect(await page.evaluate(() => localStorage.getItem('rubezh.save.auto')), 'слот «Авто» не записано').not.toBeNull();
+    await page.evaluate(() => localStorage.removeItem('rubezh.save.auto'));
     await page.locator('#btn-start-continue').click();
     await expect(page.locator('#start-screen')).toBeHidden();
     await expect(page.locator('#battle-panel')).toBeHidden();
@@ -974,6 +977,8 @@ test('сценарій приймання ADR-0030: партія → місія 
     await page.waitForTimeout(1500);
     const frames = await page.evaluate(() => (window as unknown as { t58Frames: number }).t58Frames);
     expect(frames, 'на стартовому екрані хтось планує кадри анімації').toBe(0);
+    // Т.361: тік записав свіжіший слот «Авто»; дзеркало — на точці слоту 1, тож «Продовжити» має взяти слот 1
+    await page.evaluate(() => localStorage.removeItem('rubezh.save.auto'));
     await page.locator('#btn-start-continue').click();
     await expect(page.locator('#start-screen')).toBeHidden();
     await expect(clock).toHaveText(saved);
@@ -1957,6 +1962,7 @@ test('Т.61: екран перемоги і рядок-пояснення ста
   await test.step('невдале «Продовжити»: рядок-пояснення — банер угорі екрана (Т.93), нічого не накриває, кольором помилки на непрозорій підкладці', async () => {
     await expect(page.locator('#start-note')).toBeHidden();
     await page.evaluate((s) => localStorage.setItem('rubezh.save.1', s), JSON.stringify(bad));
+    await page.evaluate(() => localStorage.removeItem('rubezh.save.auto')); // Т.361: «Продовжити» — саме зламаний слот 1
     await page.locator('#btn-start-continue').click();
     const note = page.locator('#start-note');
     await expect(note).toHaveText('Не вдалося завантажити збереження. Почніть нову гру.');
@@ -2043,6 +2049,17 @@ test('Т.164: стартовий екран без ассета логотипа
   }
   expect(failed.length, 'запит логотипа не перервано').toBeGreaterThan(0);
   expect(errors.length, 'помилки сторінки поза перерваним логотипом: ' + errors.join(' | ')).toBe(failed.length);
+});
+
+// Т.361 (фідбек власника 07.12.2026): перший кадр — стартовий екран, а не гра під ним. Скрипт гри
+// перервано — видно лише розмітку index.html: шапка й мапа приховані, стартовий екран показано.
+test('Т.361: до запуску скрипту — стартовий екран, шапки й мапи гри не видно', async ({ page }) => {
+  await page.route('**/*.{js,ts}', (r) => (r.request().resourceType() === 'script' ? r.abort() : r.continue()));
+  await page.goto('./');
+  await expect(page.locator('#start-screen')).toBeVisible();
+  await expect(page.locator('#topbar')).toBeHidden();
+  await expect(page.locator('#layout')).toBeHidden();
+  await expect(page.locator('#geo-tabs')).toBeHidden();
 });
 
 // Т.71 (рішення власника 18.11.2026; в описі обраного варіанта — e2e до банера): загін покидає бій з синіх клітинок висадки —

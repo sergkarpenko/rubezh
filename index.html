@@ -4854,7 +4854,8 @@
     </style>
   </head>
   <body>
-    <header id="topbar">
+    <!-- Т.361: шапка й мапа приховані до першого кадру — сторінка відкривається стартовим екраном без миготіння гри; показує screens.ts showGame -->
+    <header class="hidden" id="topbar">
       <div>
         <h1>РУБІЖ</h1>
       </div>
@@ -4883,7 +4884,7 @@
            (src/ui/geo-tabs.ts переносить сюди #next-step із #geo-head і назад) -->
       <div id="next-step-slot"></div>
     </header>
-    <main id="layout">
+    <main class="hidden" id="layout">
       <div id="focus">
         <section class="panel" id="geo-panel" data-gt="map">
           <!-- Т.80 (рішення власника 20.11.2026): рядок «Наступний крок» — у заголовку «Геосцени»,
@@ -5045,7 +5046,7 @@
     <!-- П12.2 (ADR-0065): скелет екранів і діалогів навігації — контент
          генерує src/ui/screens.ts; порядок: стартовий екран (без активної
          партії), діалог нової партії, меню гри, підтвердження виходу -->
-    <section class="hidden" id="start-screen"></section>
+    <section id="start-screen"></section>
     <section class="hidden" id="new-game-dialog"></section>
     <section class="hidden" id="scenario-dialog"></section>
     <section class="hidden" id="game-menu"></section>

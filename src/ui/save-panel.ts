@@ -4,7 +4,18 @@
 // сховища і DOM панелі слотів. Збереження вимкнене у тактичному бою
 // (патерн П6.3, ADR-0026) і в повітряному бою перехоплення (П7.5).
 
-import { SAVE_SLOTS, eraseSlot, loadFromSlot, saveToSlot, slotMeta, type Party, type SlotStore } from '../core/save';
+import {
+  SAVE_SLOTS,
+  deserializeParty,
+  eraseSlot,
+  loadFromSlot,
+  progressSnapshot,
+  saveToSlot,
+  serializeParty,
+  slotMeta,
+  type Party,
+  type SlotStore,
+} from '../core/save';
 import { geoClock } from '../core/geo';
 import { el } from './dom';
 
@@ -23,7 +34,14 @@ export interface SavePanelDeps {
   onSaved?(slot: number): void;
   // Т.128 (ADR-0117, рішення власника): успішне «Завантажити» закриває вікно «Збереження».
   onLoaded?(): void;
+  // Т.361 (рішення власника «Після кожної зміни»): партія на екрані і поза боєм — слот «Авто» можна писати
+  canAutosave?(): boolean;
 }
+
+// Т.361: слот автозбереження — окремий ключ поза трьома ручними; «Продовжити» бере найсвіжіший з чотирьох
+export const AUTO_SLOT = 'auto';
+export type SlotId = number | typeof AUTO_SLOT;
+const AUTO_KEY = 'rubezh.save.' + AUTO_SLOT;
 
 // Т.128 (ADR-0117, рішення власника — дослівно): рядок причини у вікні під час бою чи перехоплення
 export const SAVE_BUSY_TEXT = 'Під час бою збереження недоступне';
@@ -31,12 +49,14 @@ export const SAVE_BUSY_TEXT = 'Під час бою збереження нед�
 export interface SavePanel {
   render(): void;
   save(slot: number): void;
-  load(slot: number): void;
-  del(slot: number): void;
+  load(slot: SlotId): void;
+  del(slot: SlotId): void;
   detectStorage(): void;
   isStorageOk(): boolean;
-  slotsEmpty(): boolean; // П9.1: усі 3 слоти порожні — перший візит (EARS Фази 9)
-  latestSlot(): number | null; // П12.2 (ADR-0065): останній активний слот для «Продовжити»
+  slotsEmpty(): boolean; // П9.1: усі слоти (і «Авто», Т.361) порожні — перший візит (EARS Фази 9)
+  latestSlot(): SlotId | null; // П12.2 (ADR-0065): останній активний слот для «Продовжити» (з Т.361 — і «Авто»)
+  // Т.361: записати слот «Авто», якщо партія змінилась від попереднього запису (лише поза боєм — canAutosave)
+  autosave(): void;
 }
 
 // ADR-0026: сховище — localStorage, ключі rubezh.save.1..3. Ядро бачить лише
@@ -52,6 +72,37 @@ const store: SlotStore = {
   write: (slot, data) => localStorage.setItem('rubezh.save.' + slot, data),
   remove: (slot) => localStorage.removeItem('rubezh.save.' + slot),
 };
+
+// Т.361: слот «Авто» — той самий формат сейву, лише ключ інший; помилки сховища — тихо (як порожній слот)
+function readAuto(): string | null {
+  try {
+    return localStorage.getItem(AUTO_KEY);
+  } catch {
+    return null;
+  }
+}
+
+// Т.361: рядок метаданих слоту для панелі (той самий для ручних і «Авто»)
+function metaText(json: string): string {
+  const m = slotMeta(json);
+  const mnt = m.minute % 1440;
+  return (
+    'Д' +
+    m.day +
+    ' ' +
+    String(Math.floor(mnt / 60)).padStart(2, '0') +
+    ':' +
+    String(mnt % 60).padStart(2, '0') +
+    ' · сід ' +
+    m.seed +
+    ' · ' +
+    m.money +
+    ' · ' +
+    m.aliveSoldiers +
+    ' опер. · ' +
+    m.savedAt.slice(0, 16).replace('T', ' ')
+  );
+}
 
 export function createSavePanel(deps: SavePanelDeps): SavePanel {
   // Недоступний localStorage (приватний режим тощо) — повідомлення в UI (ADR-0026).
@@ -97,23 +148,7 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
       if (json === null) meta.textContent = '—';
       else {
         try {
-          const m = slotMeta(json);
-          const mnt = m.minute % 1440;
-          meta.textContent =
-            'Д' +
-            m.day +
-            ' ' +
-            String(Math.floor(mnt / 60)).padStart(2, '0') +
-            ':' +
-            String(mnt % 60).padStart(2, '0') +
-            ' · сід ' +
-            m.seed +
-            ' · ' +
-            m.money +
-            ' · ' +
-            m.aliveSoldiers +
-            ' опер. · ' +
-            m.savedAt.slice(0, 16).replace('T', ' ');
+          meta.textContent = metaText(json);
         } catch {
           meta.textContent = 'пошкоджений слот';
         }
@@ -136,9 +171,58 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
       row.append(meta, bSave, bLoad, bDel);
       box.appendChild(row);
     }
+    box.appendChild(autoRow(busy));
     if (had !== null) {
       const b = document.getElementById(had) as HTMLButtonElement | null;
       (b !== null && !b.disabled ? b : document.getElementById('btn-save-close'))?.focus();
+    }
+  }
+
+  // Т.361: рядок слоту «Авто» — без «Зберегти» (пише гра сама після кожної зміни на мапі)
+  function autoRow(busy: boolean): HTMLElement {
+    const row = document.createElement('div');
+    row.className = 'save-row';
+    const meta = document.createElement('span');
+    meta.id = 'slot-' + AUTO_SLOT;
+    meta.className = 'meta';
+    const json = readAuto();
+    let text = '—';
+    if (json !== null) {
+      try {
+        text = metaText(json);
+      } catch {
+        text = 'пошкоджений слот';
+      }
+    }
+    meta.textContent = 'Авто · ' + text;
+    const bLoad = document.createElement('button');
+    bLoad.id = 'btn-load-' + AUTO_SLOT;
+    bLoad.textContent = 'Завантажити';
+    bLoad.disabled = busy || json === null;
+    bLoad.onclick = () => loadSlot(AUTO_SLOT);
+    const bDel = document.createElement('button');
+    bDel.id = 'btn-del-' + AUTO_SLOT;
+    bDel.textContent = 'Видалити';
+    bDel.disabled = busy || json === null;
+    bDel.onclick = () => deleteSlot(AUTO_SLOT);
+    row.append(meta, bLoad, bDel);
+    return row;
+  }
+
+  // Т.361: знімок партії (без ключів навчання, як «незбережені зміни») на момент останнього запису «Авто»
+  let autoSnapshot: string | null = null;
+
+  function autosave(): void {
+    if (!storageOk || deps.canAutosave?.() !== true) return;
+    if (deps.inBattle() || deps.interceptBusy() || deps.isGameOver()) return;
+    const party = deps.getParty();
+    const snap = progressSnapshot(party);
+    if (snap === autoSnapshot) return;
+    try {
+      localStorage.setItem(AUTO_KEY, serializeParty(party, new Date().toISOString()));
+      autoSnapshot = snap;
+    } catch {
+      // переповнене сховище тощо — тихо: ручні слоти лишаються, наступна зміна спробує знову
     }
   }
 
@@ -156,12 +240,18 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
     renderSavePanel();
   }
 
-  function loadSlot(slot: number): void {
+  function loadSlot(slot: SlotId): void {
     if (deps.inBattle()) return;
     try {
-      deps.adoptLoaded(loadFromSlot(store, slot));
+      if (slot === AUTO_SLOT) {
+        const json = readAuto();
+        if (json === null) throw new Error('Слот Авто порожній');
+        deps.adoptLoaded(deserializeParty(json));
+      } else deps.adoptLoaded(loadFromSlot(store, slot));
       const party = deps.getParty();
-      deps.journal('Завантажено: слот ' + slot + ' — ' + geoClock(party.geo) + ', баланс ' + party.econ.money + '.');
+      deps.journal(
+        'Завантажено: слот ' + (slot === AUTO_SLOT ? 'Авто' : slot) + ' — ' + geoClock(party.geo) + ', баланс ' + party.econ.money + '.'
+      );
     } catch (e) {
       deps.journal('✗ Завантаження не вдалось: ' + (e as Error).message, 'lose');
       deps.renderAll();
@@ -171,11 +261,14 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
     deps.onLoaded?.();
   }
 
-  function deleteSlot(slot: number): void {
+  function deleteSlot(slot: SlotId): void {
     if (deps.inBattle()) return;
     try {
-      eraseSlot(store, slot);
-      deps.journal('Слот ' + slot + ' видалено.');
+      if (slot === AUTO_SLOT) {
+        localStorage.removeItem(AUTO_KEY);
+        autoSnapshot = null;
+      } else eraseSlot(store, slot);
+      deps.journal('Слот ' + (slot === AUTO_SLOT ? 'Авто' : slot) + ' видалено.');
     } catch (e) {
       deps.journal('✗ ' + (e as Error).message, 'lose');
     }
@@ -184,6 +277,7 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
 
   // П9.1 (EARS Фази 9): перший візит — немає сейвів у жодному слоті.
   function slotsEmpty(): boolean {
+    if (readAuto() !== null) return false; // Т.361
     for (let slot = 1; slot <= SAVE_SLOTS; slot++) {
       if (store.read(slot) !== null) return false;
     }
@@ -193,11 +287,14 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
   // П12.2 (ADR-0065): «Продовжити» — останній активний слот (найпізніший
   // savedAt; за рівності — старший номер слота). Пошкоджені слоти пропускаємо
   // (метадані не читаються); без сейвів — null.
-  function latestSlot(): number | null {
-    let best: number | null = null;
+  function latestSlot(): SlotId | null {
+    let best: SlotId | null = null;
     let bestAt = '';
-    for (let slot = 1; slot <= SAVE_SLOTS; slot++) {
-      const json = store.read(slot);
+    // Т.361: «Авто» — першим, тож за рівних міток перемагає ручний слот
+    const slots: SlotId[] = [AUTO_SLOT];
+    for (let slot = 1; slot <= SAVE_SLOTS; slot++) slots.push(slot);
+    for (const slot of slots) {
+      const json = slot === AUTO_SLOT ? readAuto() : store.read(slot);
       if (json === null) continue;
       try {
         const at = slotMeta(json).savedAt;
@@ -221,5 +318,6 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
     isStorageOk: () => storageOk,
     slotsEmpty,
     latestSlot,
+    autosave,
   };
 }

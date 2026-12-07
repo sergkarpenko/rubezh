@@ -612,6 +612,8 @@ const savePanel = createSavePanel({
     checkpoint = party === null ? null : progressSnapshot(party);
   },
   inBattle: () => ui.mission !== null,
+  // Т.361 (рішення власника «Після кожної зміни»): «Авто» — лише для партії на екрані (не стартовий екран)
+  canAutosave: () => party !== null && partyOnScreen,
   // п19.4: будь-який перехоплювач у погоні чи бою (аудит PR #522)
   interceptBusy: () => activeParty().intercept.fighters.some((f) => f.status === 'погоня' || f.status === 'бій'),
   isGameOver: () => gameOver,
@@ -872,6 +874,7 @@ function renderAll(): void {
   panels.renderRegions(); // п19.4: панель «Регіони» середньої колонки
   panels.renderFinances();
   panels.renderRoster();
+  savePanel.autosave(); // Т.361: слот «Авто» — після кожної зміни партії на мапі (у бою і перехопленні — ні)
   savePanel.render();
   // п24.4 (рішення власника «А. Сенсорна сітка на «Мапі»»): у смузі вкладок кнопки місії й перехоплення — на «Мапі»
   // (п28.2 — панель «Операції»); T.39: на «Загоні» — скільки предметів зі складу можна видати зараз (0 — у бою й після
@@ -1351,7 +1354,9 @@ if (typeof document !== 'undefined') {
     else ambient.resume();
     music.sync(); // п27.5: прихована вкладка — музика згасає, повернення — тема з першого такту
     districtSound.sync(); // п27.6: і фон району
+    if (document.hidden) savePanel.autosave(); // Т.361: згорнута вкладка — слот «Авто» (iOS може вивантажити сторінку)
   });
+  window.addEventListener('pagehide', () => savePanel.autosave()); // Т.361: закриття вкладки
   // П12.3 (ADR-0065/0059): тумблер звуку мігрував з топбара у вікно
   // «Налаштування» (settings.ts) — єдине джерело стану залишається
   // аудіо-модуль; підпис «Звук: увімк/вимк» тепер у вікні.
