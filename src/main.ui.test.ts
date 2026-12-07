@@ -429,6 +429,10 @@ describeScenario('П12.2: флоу стартового екрана і наві
   step('«Продовжити»: останній слот завантажується, стан сейву відновлено (критерії 1–2)', () => {
     expect(btn('btn-start-continue').disabled).toBe(false); // сейв у слоті 1
     expect(btn('btn-start-continue').title).not.toContain('Немає');
+    // Т.361 (рішення власника «Після кожної зміни»): вихід без збереження не губить ходу — найсвіжіший слот
+    // «Авто» (Д1 02:30, після сейву в слот 1); тут перевіряємо ручний слот, тож «Авто» прибрано
+    expect(localStorage.getItem('rubezh.save.auto')).toContain('"savedAt"');
+    localStorage.removeItem('rubezh.save.auto');
     btn('btn-start-continue').click();
     expect($('start-screen').classList.contains('hidden')).toBe(true); // знову гра
     expect($('log').textContent).toContain('Завантажено: слот 1');
@@ -965,6 +969,8 @@ describePage('панель збереження: 3 слоти, лише на г�
     expect($('exit-confirm').classList.contains('hidden')).toBe(!unsaved); // підтвердження — лише коли є що втрачати
     if (unsaved) btn('btn-exit-yes').click();
     expect($('start-screen').classList.contains('hidden')).toBe(false);
+    // Т.361: тести блоку — про «Продовжити» з ручного слоту; найсвіжіший «Авто» (покинута партія) прибрано
+    localStorage.removeItem('rubezh.save.auto');
   };
   const expectLoadedGeo = (money: string, saved = 'Д1 03:30'): void => {
     expect($('start-screen').classList.contains('hidden')).toBe(true);
@@ -1026,6 +1032,35 @@ describePage('панель збереження: 3 слоти, лише на г�
     } finally {
       cancel.mockRestore();
     }
+  });
+
+  // Т.361 (рішення власника «Після кожної зміни»): слот «Авто» — після кожної зміни на мапі, у бою — ні;
+  // вихід без ручного збереження не губить ходу — «Продовжити» вантажить «Авто»
+  it('Т.361: слот «Авто» пишеться після кожної зміни на мапі, у бою — ні; «Продовжити» вантажить його', () => {
+    startParty('27');
+    expect(localStorage.getItem('rubezh.save.auto')).not.toBeNull(); // нова партія — уже запис
+    for (let i = 0; i < 1500 && document.querySelector('button.mission') === null; i++) btn('btn-tick').click();
+    const at = $('clock').textContent ?? '';
+    expect(localStorage.getItem('rubezh.save.auto')).toContain('"minute"');
+    const before = localStorage.getItem('rubezh.save.auto');
+    (document.querySelector('button.mission') as HTMLButtonElement).click();
+    deploy();
+    expect($('battle-panel').classList.contains('hidden')).toBe(false);
+    expect(localStorage.getItem('rubezh.save.auto')).toBe(before); // бій — без записів
+    btn('btn-menu').click();
+    btn('btn-menu-save').click();
+    expect($('slot-auto').textContent).toMatch(/^Авто · Д1 /);
+    expect(btn('btn-load-auto').disabled).toBe(true); // у бою вікно — лише перегляд
+    btn('btn-save-close').click();
+    btn('btn-menu').click();
+    btn('btn-menu-exit').click();
+    btn('btn-exit-yes').click(); // без ручного збереження
+    expect(btn('btn-start-continue').disabled).toBe(false);
+    btn('btn-start-continue').click();
+    expect($('start-screen').classList.contains('hidden')).toBe(true);
+    expect($('log').textContent).toContain('Завантажено: слот Авто — ' + at);
+    expect($('clock').textContent).toBe(at);
+    expect($('battle-panel').classList.contains('hidden')).toBe(true);
   });
 
   it('Т.48: невдале завантаження останнього слота — лишаємось на стартовому екрані', () => {
@@ -2800,10 +2835,12 @@ describePage('Т.58: стартовий екран після невдалого
       const bad = JSON.parse(good) as { state: { geo: { ufos: unknown } } };
       bad.state.geo.ufos = [null]; // Т.218: сейв на диску — старі ключі `ufo`
       localStorage.setItem('rubezh.save.1', JSON.stringify(bad));
+      localStorage.removeItem('rubezh.save.auto'); // Т.361: «Продовжити» — саме зламаний слот 1
       btn('btn-start-continue').click();
       expect(hidden('start-note')).toBe(false);
       expect(hidden('campaign-victory')).toBe(true);
       localStorage.setItem('rubezh.save.1', JSON.stringify(won));
+      localStorage.removeItem('rubezh.save.auto'); // Т.361: «Продовжити» — саме слот 1, а не свіжіший «Авто»
       btn('btn-start-continue').click(); // сейв із перемогою — екран перемоги знову показано
       expect(hidden('start-screen')).toBe(true);
       expect(hidden('campaign-victory')).toBe(false);
@@ -4105,6 +4142,8 @@ describePage('Т.218: сценарій для перевірки зі старт
 
   it('аудит PR #535: «Штурм бази» — бій відкривається першим рухом часу; слоти збережень не змінюються; Esc закриває вікно', () => {
     const before = JSON.stringify(Object.fromEntries(Object.entries(localStorage)));
+    // Т.361 (аудит PR #709): слот «Авто» гравця сценарій не затирає (ADR-0172 п. 4)
+    localStorage.setItem('rubezh.save.auto', 'гравець');
     btn('btn-start-scenarios').click();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
     expect($('scenario-dialog').classList.contains('hidden')).toBe(true);
@@ -4113,6 +4152,8 @@ describePage('Т.218: сценарій для перевірки зі старт
     expect($('battle-panel').classList.contains('hidden')).toBe(true);
     btn('btn-tick').click();
     expect($('battle-panel').classList.contains('hidden')).toBe(false);
+    expect(localStorage.getItem('rubezh.save.auto')).toBe('гравець');
+    localStorage.removeItem('rubezh.save.auto');
     expect(JSON.stringify(Object.fromEntries(Object.entries(localStorage)))).toBe(before);
   });
 });

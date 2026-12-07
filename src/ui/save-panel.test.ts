@@ -214,3 +214,121 @@ describe('latestSlot / onSaved (П12.2, ADR-0065/0026)', () => {
     expect(onSaved).toHaveBeenCalledTimes(1); // невдалий сейв — без сигналу
   });
 });
+
+describe('слот «Авто» (Т.361, рішення власника «Після кожної зміни»)', () => {
+  const AUTO = 'rubezh.save.auto';
+  const setAutoAt = (at: string): void => {
+    const data = JSON.parse(localStorage.getItem(AUTO)!) as { savedAt: string };
+    localStorage.setItem(AUTO, JSON.stringify({ ...data, savedAt: at }));
+  };
+
+  it.each([
+    ['стартовий екран чи сценарій', { canAutosave: () => false }],
+    ['тактичний бій', { inBattle: () => true }],
+    ['погоня чи бій перехоплювача', { interceptBusy: () => true }],
+    ['кінець гри', { isGameOver: () => true }],
+  ] as const)('не пише: %s (решта умов дозволяє запис)', (_, over) => {
+    const panel = createSavePanel(makeDeps({ canAutosave: () => true, ...over }));
+    panel.autosave();
+    expect(localStorage.getItem(AUTO)).toBeNull();
+    createSavePanel(makeDeps({ canAutosave: () => true })).autosave(); // ті самі умови без винятку — пише
+    expect(localStorage.getItem(AUTO)).not.toBeNull();
+  });
+
+  it('серіалізація кидає — тихо, без кидка', () => {
+    const party = createParty(7);
+    (party.geo as unknown as { rng: unknown }).rng = () => 0; // rng без стану — serializeParty кидає (ADR-0026)
+    const panel = createSavePanel(makeDeps({ getParty: () => party, canAutosave: () => true }));
+    expect(() => panel.autosave()).not.toThrow();
+    expect(localStorage.getItem(AUTO)).toBeNull();
+  });
+
+  it("після «Видалити» слот з'являється знову лише після зміни партії", () => {
+    const party = createParty(7);
+    const panel = createSavePanel(makeDeps({ getParty: () => party, canAutosave: () => true }));
+    panel.autosave();
+    panel.del('auto');
+    panel.autosave(); // партія та сама
+    expect(localStorage.getItem(AUTO)).toBeNull();
+    party.econ.money += 5;
+    panel.autosave();
+    expect(localStorage.getItem(AUTO)).not.toBeNull();
+  });
+
+  it('без змін партії слот не переписується; зміна — новий запис', () => {
+    const party = createParty(7);
+    const panel = createSavePanel(makeDeps({ getParty: () => party, canAutosave: () => true }));
+    panel.autosave();
+    setAutoAt('2026-01-01T00:00:00');
+    panel.autosave(); // та сама партія — мітка не змінилась
+    expect((JSON.parse(localStorage.getItem(AUTO)!) as { savedAt: string }).savedAt).toBe('2026-01-01T00:00:00');
+    party.econ.money += 5;
+    panel.autosave();
+    expect((JSON.parse(localStorage.getItem(AUTO)!) as { savedAt: string }).savedAt).not.toBe('2026-01-01T00:00:00');
+  });
+
+  it('помилка сховища — тихо, без кидка і без журналу; недоступне сховище — не пише', () => {
+    const deps = makeDeps({ canAutosave: () => true });
+    const panel = createSavePanel(deps);
+    const spy = vi.spyOn(memoryStorage, 'setItem').mockImplementation(() => {
+      throw new Error('quota');
+    });
+    expect(() => panel.autosave()).not.toThrow();
+    expect(deps.journal).not.toHaveBeenCalled();
+    panel.detectStorage(); // приватний режим
+    spy.mockRestore();
+    panel.autosave();
+    expect(localStorage.getItem(AUTO)).toBeNull();
+  });
+
+  it('рядок «Авто» у панелі: порожній — кнопки вимкнені; є запис — завантаження й видалення', () => {
+    const adoptLoaded = vi.fn();
+    const deps = makeDeps({ adoptLoaded, canAutosave: () => true });
+    const panel = createSavePanel(deps);
+    panel.render();
+    expect(el('slot-auto').textContent).toBe('Авто · —');
+    expect((el('btn-load-auto') as HTMLButtonElement).disabled).toBe(true);
+    expect((el('btn-del-auto') as HTMLButtonElement).disabled).toBe(true);
+    expect(document.getElementById('btn-save-auto')).toBeNull();
+    panel.autosave();
+    panel.render();
+    expect(el('slot-auto').textContent).toMatch(/^Авто · Д\d+ /);
+    (el('btn-load-auto') as HTMLButtonElement).click();
+    expect(adoptLoaded).toHaveBeenCalledTimes(1);
+    expect(deps.journal).toHaveBeenCalledWith(expect.stringMatching(/^Завантажено: слот Авто — /));
+    (el('btn-del-auto') as HTMLButtonElement).click();
+    expect(localStorage.getItem(AUTO)).toBeNull();
+    expect(deps.journal).toHaveBeenCalledWith('Слот Авто видалено.');
+  });
+
+  it('у бою рядок «Авто» вимкнений; порожній чи пошкоджений слот не вантажиться', () => {
+    const deps = makeDeps({ inBattle: () => true });
+    const panel = createSavePanel(deps);
+    memoryStorage.setItem(AUTO, 'не-json{');
+    panel.render();
+    expect(el('slot-auto').textContent).toBe('Авто · пошкоджений слот');
+    expect((el('btn-load-auto') as HTMLButtonElement).disabled).toBe(true);
+    const freeDeps = makeDeps();
+    const free = createSavePanel(freeDeps);
+    free.load('auto');
+    memoryStorage.removeItem(AUTO);
+    free.load('auto');
+    expect(freeDeps.adoptLoaded).not.toHaveBeenCalled();
+    expect(freeDeps.journal).toHaveBeenLastCalledWith('✗ Завантаження не вдалось: Слот Авто порожній', 'lose');
+  });
+
+  it('«Продовжити»: найсвіжіший з чотирьох; рівні мітки — ручний слот; «Авто» робить візит не першим', () => {
+    const panel = createSavePanel(makeDeps({ canAutosave: () => true }));
+    expect(panel.slotsEmpty()).toBe(true);
+    panel.autosave();
+    expect(panel.slotsEmpty()).toBe(false);
+    expect(panel.latestSlot()).toBe('auto');
+    setAutoAt('2026-01-02T00:00:00');
+    panel.save(1);
+    const one = JSON.parse(localStorage.getItem('rubezh.save.1')!) as { savedAt: string };
+    localStorage.setItem('rubezh.save.1', JSON.stringify({ ...one, savedAt: '2026-01-01T00:00:00' }));
+    expect(panel.latestSlot()).toBe('auto');
+    setAutoAt('2026-01-01T00:00:00');
+    expect(panel.latestSlot()).toBe(1);
+  });
+});
