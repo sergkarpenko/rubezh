@@ -1240,6 +1240,7 @@ export const ENEMY_LOOK: Record<EnemyKind, { ring: string }> = {
   queen: { ring: '#ffd23f' }, // п29.5 (ADR-0239): боси — золоте кільце (і рамка боса, BOSS_FRAME)
   warden: { ring: '#ffd23f' },
   avatar: { ring: '#ffd23f' }, // п30.8 (ADR-0253): третій бос — те саме золото
+  cultist: { ring: '#9b5cff' }, // п36.7 (ADR-0270 п. 8): фіолет культу (кадри Gemini — п36.8)
 };
 // п29.5 (ADR-0239): рамка боса на полі — подвійне кільце кольору боса (до аркушів п29.6)
 export const BOSS_FRAME = '#ffd23f';
@@ -1258,6 +1259,7 @@ export const LOOK_AS: Readonly<Record<EnemyKind, EnemyKind>> = {
   queen: 'queen',
   warden: 'warden',
   avatar: 'avatar', // п30.9 (ADR-0254): свої кадри й бюст (до п30.9 — Вартового, ADR-0253)
+  cultist: 'shadow', // п36.7 (ADR-0270 п. 8): до кадрів Gemini (п36.8) — кадри й бюст привида, кільце фіолетове
 };
 // п29.6 (ADR-0240): ряд бюста ворога (assets/enemy-portraits.png) — порядок ENEMY_ORDER, далі боси
 // п30.9 (ADR-0254): ряд 10 — бюст Аватара Голосу (явний перелік, урок 294 (е))

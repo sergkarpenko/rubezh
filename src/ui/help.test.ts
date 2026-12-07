@@ -83,6 +83,8 @@ function freshHelp(storageOk = true, slotsEmpty = true): Help {
   return help;
 }
 
+const BETRAYAL_STORY = ['betrayal', 'betrayal-clue', 'accuse-wrong', 'betrayal-exposed', 'betrayal-finale-lost', 'victory-4'];
+
 describe('П9.1: логіка показу isFirstVisit (EARS Фази 9)', () => {
   it('перший візит: сховище доступне, усі слоти порожні', () => {
     expect(isFirstVisit(true, true)).toBe(true);
@@ -443,7 +445,8 @@ describe('п27.8: вкладка «Сюжет»', () => {
     expect(STORY_THREATS).toEqual([20, 40, 60, 75, 90]);
     expect([SEAL_RETURN_TRUST, HEART_ENEMIES, THREAT_BATTLE_LOST, THREAT_HEART_LOST, THREAT_PER_DAY]).toEqual([25, 8, 10, 20, 2]); // п30.6; п32.5: супровід «Серця» «норми» — 8
     expect([CHAMPION_THREAT, CHAMPION_CHANCE]).toEqual([40, 0.5]);
-    expect(STORY_CARDS.length).toBe(55); // README: «55 сюжетних карток (39 у першій меті, вісім у другій і вісім у третій)» (п30.9)
+    // п36.7: 6 карток «Зради в місті» README опише з релізом ч.2 (п36.10)
+    expect(STORY_CARDS.filter((c) => !BETRAYAL_STORY.includes(c.id)).length).toBe(55); // README: «55 сюжетних карток (39 у першій меті, вісім у другій і вісім у третій)» (п30.9)
     // п30.3 (ADR-0248): README — доктрина, покровитель, угоди — числа ядра
     expect([DOCTRINE_WINS, DOCTRINE_ASSAULT_AP, DOCTRINE_ACCURACY, DOCTRINE_AID_BONUS, DOCTRINE_OVERWATCH]).toEqual([3, 2, 0.1, 2, 0.85]);
     expect([PATRON_DAY, ...DEAL_DAYS, PATRON_LOSS_PCT]).toEqual([8, 12, 24, 150]);

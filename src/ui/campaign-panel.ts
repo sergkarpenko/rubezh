@@ -18,6 +18,8 @@ import { gateKeyDone, gateOpen } from '../core/assault';
 import { heartOpen, sealOpen, sealsDone } from '../core/second-goal';
 import { SORTIES, SORTIE_OVER_CAP, SORTIE_TURN_LIMIT, canHoldCity, finaleOpen, sortieOpen } from '../core/third-goal';
 import { REGION_IDS, REGION_NAMES } from '../core/regions';
+import { BETRAYAL_CLUES, betrayalFinaleOpen, canEnterBetrayal, traitorExposed } from '../core/betrayal';
+import { HEAD_ACC, HEAD_NOM, HEAD_SHORT, cap, traitorAcc, traitorWord } from './betrayal-texts';
 import { BASE_KINDS, ENEMY_KINDS } from '../core/enemies';
 import { TICK_MINUTES, geoDay } from '../core/geo';
 import { CHAMPION_TROPHY_NAME, KEY_PROJECTS, missingTrophies, type ProjectDef } from '../core/research';
@@ -66,6 +68,7 @@ export function nextKeyProject(party: Party): ProjectDef | null {
 // Рядок «що далі» панелі: протокол і чого бракує, або стан Брами.
 export function goalNextText(party: Party): string {
   const c = party.campaign;
+  if (c.betrayal && c.third?.holdDay === undefined) return betrayalNextText(party); // п36.7 (ADR-0270)
   if (c.status === 'перемога' && c.third) return thirdNextText(party); // п30.8 (ADR-0253): третя перемога
   if (c.status === 'перемога') return c.second ? 'Серце Розриву знищено — місто вільне.' : 'Браму Розриву зачинено — кампанію виграно.';
   if (c.third) return thirdNextText(party); // п30.7 (ADR-0252)
@@ -85,6 +88,31 @@ export function goalNextText(party: Party): string {
   if (goalLackText(party) !== null) return head; // аудит PR #516: «Бракує трофеїв» — окремим рядком, як у превʼю
   return head + ' — трофеїв досить, дослідіть у «Лабораторії» на картині бази.';
 }
+
+// п36.7 (ADR-0270; рішення власника «Тексти як є · схвалюю»): «що далі» «Зради в місті» — сліди й підозрювані, після
+// викриття — зрадник і ритуал у його районі.
+export function betrayalNextText(party: Party): string {
+  const b = party.campaign.betrayal;
+  if (!b) return '';
+  if (b.score !== undefined) return 'Зраду викрито.';
+  if (traitorExposed(b)) {
+    const head = cap(traitorWord(b.traitor)) + ' — ' + HEAD_NOM[b.traitor] + '.';
+    if (party.campaign.status !== 'триває' || betrayalFinaleOpen(party)) return head + ' Зірвіть ритуал у ' + REGION_IN[b.traitor] + '.';
+    const left = Math.max(1, Math.ceil(((b.finaleReadyAt ?? 0) - party.geo.minute) / TICK_MINUTES));
+    return head + ' Нова спроба ритуалу — через ' + ticksText(left) + '.';
+  }
+  return (
+    'Зрада в місті: слідів ' +
+    b.clues +
+    ' з ' +
+    BETRAYAL_CLUES +
+    '. Підозрювані: ' +
+    b.suspects.map((id) => HEAD_SHORT[id]).join(', ') +
+    '.'
+  );
+}
+// «у Промзоні» — місцевий відмінок районів
+const REGION_IN: Record<(typeof REGION_IDS)[number], string> = { west: 'Порту', north: 'Шпилях', east: 'Промзоні', south: 'Нетрях' };
 
 // п27.4 (ADR-0223): «що далі» другої мети — печаті, повтор після поразки, «Серце».
 export function secondNextText(party: Party): string {
@@ -212,6 +240,8 @@ export function assaultsText(party: Party): string {
 // перемога над «Серцем» — second.score, поразка й банкрутство — поточний.
 export function endScore(party: Party): CampaignScore {
   const c = party.campaign;
+  // п36.7 (ADR-0270 п. 6): «Зрада в місті» — четвертий рядок рахунку (betrayal.score), поразка — поточний
+  if (c.betrayal && c.third?.holdDay === undefined) return c.betrayal.score ?? campaignScore(party.geo, party.roster, party.econ);
   // п33.3 (ADR-0265 п. 4): «Тримати місто» закінчується як поразка в кампанії — рахунок поточний
   if (c.third?.holdDay !== undefined) return campaignScore(party.geo, party.roster, party.econ);
   if (c.third) return c.third.score ?? campaignScore(party.geo, party.roster, party.econ); // п30.8: третій рядок рахунку
@@ -222,7 +252,7 @@ export function endScore(party: Party): CampaignScore {
 // Рахунок екрана перемоги і рядка журналу «Перемогу зафіксовано»: третя перемога — third.score (п30.8), друга —
 // second.score, перша — score.
 export function victoryScore(party: Party): CampaignScore {
-  return party.campaign.third?.score ?? party.campaign.second?.score ?? endScore(party);
+  return party.campaign.betrayal?.score ?? party.campaign.third?.score ?? party.campaign.second?.score ?? endScore(party);
 }
 
 // п27.4: рядок першої перемоги під рахунком другої (null — другої мети ще немає).
@@ -233,7 +263,19 @@ export function firstVictoryText(party: Party): string | null {
   const first = 'Брама Розриву — ' + (c.victoryDay ?? geoDay(party.geo)) + '-а доба, рахунок ' + scoreNumber(c.score.total);
   const s = c.second;
   if (c.third?.score === undefined || s.score === null || s.victoryDay === null) return first;
-  return first + ' · Серце Розриву — ' + s.victoryDay + '-а доба, рахунок ' + scoreNumber(s.score.total);
+  const second = first + ' · Серце Розриву — ' + s.victoryDay + '-а доба, рахунок ' + scoreNumber(s.score.total);
+  // п36.7 (ADR-0270 п. 6): після «Зради» — і рядок третьої перемоги, і четвертий «Зраду викрито»
+  const b = c.betrayal;
+  if (b?.score === undefined || c.third.victoryDay === undefined) return second;
+  return (
+    second +
+    ' · Аватар Голосу — ' +
+    c.third.victoryDay +
+    '-а доба, рахунок ' +
+    scoreNumber(c.third.score.total) +
+    ' · Зраду викрито: ' +
+    scoreNumber(b.score.total)
+  );
 }
 
 // Розклад рахунку: «зонди 3 × 100 · місії 5 × 150 · живі 4 × 50 · кредити 0,25 × 400».
@@ -283,7 +325,7 @@ function defeatCause(party: Party): string {
     // п27.4 (ADR-0223): поразка в другій меті — перша перемога лишається в рахунку
     // п30.7 (аудит PR #628): поразка в третій меті — вилазки
     // п30.8 (аудит PR #629): після всіх вилазок — і фінал
-    if (c.third?.holdDay !== undefined) return head; // п33.3: «Тримати місто» — вилазки вже позаду
+    if (c.third?.holdDay !== undefined || c.betrayal) return head; // п33.3: «Тримати місто» — вилазки вже позаду; п36.7 — і в «Зраді»
     if (c.third)
       return (
         head +
@@ -300,6 +342,10 @@ function defeatCause(party: Party): string {
 
 export function victoryText(party: Party): string {
   // п30.8 (ADR-0253; рішення власника «Кінець кампанії»): третя перемога — кінець, п33.3 — «Нова гра+» чи «Тримати місто»
+  const b = party.campaign.betrayal;
+  // п36.7 (ADR-0270; рішення власника «Тексти як є · схвалюю»): четверта перемога — «Зраду викрито»
+  if (b?.victoryDay !== undefined)
+    return traitorAcc(b.traitor) + ', ' + HEAD_ACC[b.traitor] + ', викрито, ритуал зірвано на ' + b.victoryDay + '-й добі.';
   const t = party.campaign.third;
   if (t?.victoryDay !== undefined) return 'Аватара Голосу знищено на ' + t.victoryDay + '-й добі — Розрив замовк, кампанію завершено.';
   const s = party.campaign.second;
@@ -375,6 +421,10 @@ export function renderEndScreens(party: Party, victoryShown: boolean, defeatShow
   const hold = el<HTMLButtonElement>('btn-hold-city');
   hold.disabled = !canHoldCity(party.campaign);
   hold.classList.toggle('hidden', hold.disabled);
+  // п36.7 (ADR-0270 п. 1): «Зрада в місті» — третя кнопка після третьої перемоги, раз за партію
+  const betray = el<HTMLButtonElement>('btn-betrayal');
+  betray.disabled = !canEnterBetrayal(party.campaign);
+  betray.classList.toggle('hidden', betray.disabled);
   const cont = el<HTMLButtonElement>('btn-continue');
   cont.disabled = !hold.disabled;
   cont.classList.toggle('hidden', cont.disabled);

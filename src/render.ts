@@ -258,6 +258,7 @@ export const MUZZLE_ANCHOR: Readonly<Record<'player' | 'alien' | Exclude<EnemyKi
   queen: { x: 35, y: 24 }, // кінчик жала на хвості матки над головою (аудит PR #615: не лапа)
   warden: { x: 2, y: 44 }, // край променя з кристала Вартового
   avatar: { x: 3, y: 40 }, // п31.5 (Т.330): Аватар на ногах — край променя з кристала (`p31-t330-report.json`)
+  cultist: { x: 12, y: 44 }, // п36.7: до кадрів п36.8 — кадри привида (LOOK_AS), якір його гвинтівки
 };
 
 // п21.6 (ADR-0180): якір дула кадрів «угору» / «униз» у НАТИВНІЙ орієнтації (поле muzzle звіту
@@ -294,6 +295,7 @@ export const ATLAS_ROW: Readonly<Record<EnemyKind, number>> = {
   queen: 9,
   warden: 10,
   avatar: 11, // п30.9 (ADR-0254): свій ряд з аркуша Gemini (`convert_p30_t308.py`)
+  cultist: 7, // п36.7: до кадрів п36.8 — ряд привида (atlasRowOf бере LOOK_AS)
 };
 export function atlasRowOf(kind: EnemyKind | undefined): number {
   return ATLAS_ROW[LOOK_AS[kind ?? 'demon']];
@@ -1181,6 +1183,76 @@ export function drawSabotageCharge(
   }
   ctx.restore();
 }
+// п36.7 (ADR-0270 п. 8; кодом до сцен п36.8): ритуальне коло фіналу «Зірвати ритуал» — фіолетове кільце з рунами
+// (шість рисок по колу й трикутник усередині); зруйноване — тьмяне, розірване, без рун.
+export const RITUAL_COLOR = '#b26bff';
+export function drawRitualCircle(ctx: CanvasRenderingContext2D, pos: { x: number; y: number }, cell: number, broken: boolean): void {
+  const cx = pos.x * cell + cell / 2;
+  const cy = pos.y * cell + cell / 2;
+  const R = cell * 0.42;
+  ctx.save();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = broken ? 'rgba(178,107,255,0.35)' : RITUAL_COLOR;
+  ctx.fillStyle = broken ? 'rgba(40,20,60,0.25)' : 'rgba(178,107,255,0.18)';
+  ctx.beginPath();
+  ctx.arc(cx, cy, R, 0, Math.PI * 2);
+  ctx.fill();
+  if (broken) ctx.setLineDash([4, 6]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  if (!broken) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, R * 0.72, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * R * 0.72, cy + Math.sin(a) * R * 0.72);
+      ctx.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    for (let i = 0; i < 3; i++) {
+      const a = -Math.PI / 2 + (i * 2 * Math.PI) / 3;
+      const x = cx + Math.cos(a) * R * 0.6;
+      const y = cy + Math.sin(a) * R * 0.6;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// п36.7 (ADR-0270 п. 8): знак «Обряду» на мапі геосцени — фіолетове коло з трикутником і дугою залишку вікна
+// (як дуга інциденту); share — частка вікна, що лишилась.
+export function drawRiteSprite(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number, share: number): void {
+  const R = size * 0.42;
+  ctx.save();
+  ctx.lineWidth = Math.max(1.5, size * 0.07);
+  ctx.fillStyle = 'rgba(20,8,32,0.85)';
+  ctx.strokeStyle = RITUAL_COLOR;
+  ctx.beginPath();
+  ctx.arc(cx, cy, R * 0.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  for (let i = 0; i < 3; i++) {
+    const a = -Math.PI / 2 + (i * 2 * Math.PI) / 3;
+    const x = cx + Math.cos(a) * R * 0.5;
+    const y = cy + Math.sin(a) * R * 0.5;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, Math.min(1, share)));
+  ctx.stroke();
+  ctx.restore();
+}
+
 // п33.5: напис «Вибух через N» над зоною висадки (під нею, якщо зона біля верхнього краю); k — масштаб, як у плашки
 // шляху (pathLabelScale: на зменшеній канві напис не дрібніший за 12 CSS px)
 export function drawBlastLabel(

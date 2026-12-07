@@ -174,6 +174,8 @@ export interface PanelsDeps {
   launchHeart(): void; // п27.4: фінал другої мети «Серце Розриву»
   launchSortie(): void; // п30.7 (ADR-0252): вилазка третьої мети
   launchFinale(): void; // п30.8 (ADR-0253): фінал «джерело Голосу»
+  launchRite(): void; // п36.7 (ADR-0270 п. 3): «Обряд» «Зради в місті»
+  launchRitual(): void; // п36.7 (ADR-0270 п. 6): фінал «Зірвати ритуал»
   launchIncident(incidentId: string, reward?: IncidentReward): void; // п23.6 (ADR-0197); п30.4: нагорода
   drainGeo(): void; // нові geo-події → журнал (seen-трекінг у src/ui/journal.ts)
   drainEcon(): void; // нові події економіки → журнал

@@ -89,6 +89,9 @@ export function fireModeHint(mode: 'snap' | 'aimed' | 'auto', key: string, w: We
 // — підпис «Авто» міняється на «Стоп» у renderBattle за станом драйвера).
 // П12.5 (ADR-0065): усі числа механіки — з констант каталогів (combat.ts),
 // текст не дублює числа руками.
+// п33.5: підказка плитки «Заряд»; п36.7 — у фіналі «Зірвати ритуал» плитку перейменовує renderBattle («Коло»)
+export const PLANT_HINT = PLANT_AP_COST + ' AP · закласти заряд: боєць на клітинці заряду · клавіша C';
+
 export const TOOLBAR_ACTIONS: readonly ToolbarAction[] = [
   { id: 'snap', btnId: 'btn-snap', label: 'Швидкий', hint: fireModeHint('snap', '1'), icon: 'snap' },
   { id: 'aimed', btnId: 'btn-aimed', label: 'Прицільний', hint: fireModeHint('aimed', '2'), icon: 'aimed' },
@@ -143,7 +146,7 @@ export const TOOLBAR_ACTIONS: readonly ToolbarAction[] = [
     id: 'plant',
     btnId: 'btn-plant',
     label: 'Заряд',
-    hint: PLANT_AP_COST + ' AP · закласти заряд: боєць на клітинці заряду · клавіша C',
+    hint: PLANT_HINT,
     icon: 'charge',
   },
   {

@@ -299,7 +299,7 @@ export function geoSounds(e: GeoEvent): SoundName[] {
   if (e.type === 'mission_won') return ['win'];
   if (e.type === 'mission_lost') return ['lose'];
   if (e.type === 'intercept_start') return ['launch'];
-  if (e.type === 'incident_spawned') return ['incident'];
+  if (e.type === 'incident_spawned' || e.type === 'rite_spawned') return ['incident']; // п36.7: «Обряд» — звук інциденту
   return [];
 }
 

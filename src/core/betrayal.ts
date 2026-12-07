@@ -120,7 +120,7 @@ export function betrayalTick(
   }
 }
 
-function betrayalOf(party: Party): BetrayalState {
+function betrayalOf(party: Pick<Party, 'campaign'>): BetrayalState {
   const b = party.campaign.betrayal;
   if (party.campaign.status !== 'триває' || b === undefined || b.score !== undefined) throw new Error('«Зрада в місті» зараз не триває');
   return b;
@@ -159,7 +159,7 @@ export function completeRite(party: Party, outcome: 'перемога' | 'пор
 
 /** Вибір на картці звинувачення: null — «Чекати слідів»; район — звинуватити його голову. Влучно — викрито;
  *  хибно — довіра району −20, загроза +10 (події 'betrayal_accused'), голову знято з підозри. */
-export function accuse(party: Party, region: RegionId | null): void {
+export function accuse(party: Pick<Party, 'campaign' | 'geo'>, region: RegionId | null): void {
   const b = betrayalOf(party);
   if (!b.accuse) throw new Error('Звинувачення — лише після сліду');
   if (region !== null && !b.suspects.includes(region)) throw new Error('Не підозрюваний: ' + region);

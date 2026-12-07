@@ -50,7 +50,7 @@ export function stopEvents(party: Party, before: TickSnapshot): StopEvent[] {
       if (party.geo.probes.some((u) => u.id === e.probeId && u.detected)) out.push('probe_landed');
     } else if (e.type === 'fighter_repair_done') out.push('repair_done');
     else if (e.type === 'base_assault' || e.type === 'assault_lost') out.push('assault');
-    else if (e.type === 'incident_spawned') out.push('incident');
+    else if (e.type === 'incident_spawned' || e.type === 'rite_spawned') out.push('incident'); // п36.7: «Обряд» — як інцидент
   }
   const sci = party.research.log.slice(before.researchLog);
   if (sci.some((e) => e.type === 'project_completed')) out.push('project_completed');
