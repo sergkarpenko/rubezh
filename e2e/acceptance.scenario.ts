@@ -2927,11 +2927,11 @@ test('#654: «Як грати» на 320 × 568 — вкладки не біль
 });
 
 // п35.4 (Т.362, ADR-0268 п. 4, гейт плану Фази 35): п'ять схем «Як грати» замість абзаців — кожна вкладка на телефоні
-// не вища, ніж на main 685eb2e (вимір scripts/measure-help.ts з DejaVu Sans, ADR-0268 «Контекст»); схема — у межах
+// не вища за виміряне після п35.4 + 2 px (Т.363; було main 685eb2e; вимір scripts/measure-help.ts з DejaVu Sans, ADR-0268 «Контекст»); схема — у межах
 // ширини вікна (без прокрутки вбік), з підписом aria-label
 const HELP_MAIN_HEIGHTS: Record<string, Record<string, number>> = {
-  '375x667': { basics: 1692, battle: 1747, growth: 1543, city: 1336, story: 1749, decisions: 1326, foes: 1605 },
-  '320x568': { basics: 2035, battle: 2050, growth: 1825, city: 1578, story: 2031, decisions: 1507, foes: 1867 },
+  '375x667': { basics: 1597, battle: 1742, growth: 1545, city: 1338, story: 1722, decisions: 1328, foes: 1607 },
+  '320x568': { basics: 1882, battle: 2039, growth: 1827, city: 1580, story: 2019, decisions: 1509, foes: 1869 },
 };
 const HELP_SCHEMES: Record<string, string[]> = {
   basics: ['hs-probe', 'hs-gate'],
@@ -2942,7 +2942,7 @@ for (const [w, h] of [
   [375, 667],
   [320, 568],
 ]) {
-  test(`п35.4: «Як грати» схемами на ${w} × ${h} — вкладки не вищі за main 685eb2e`, async ({ browser }) => {
+  test(`п35.4: «Як грати» схемами на ${w} × ${h} — вкладки не вищі за виміряні після п35.4`, async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width: w, height: h } });
     const page = await context.newPage();
     await page.addInitScript(() => {
@@ -2966,7 +2966,7 @@ for (const [w, h] of [
           hscroll: document.documentElement.scrollWidth > window.innerWidth,
         };
       }, id);
-      expect(m.h, `вкладка «${id}» на ${w} × ${h} вища за main 685eb2e`).toBeLessThanOrEqual(gate[id]);
+      expect(m.h, `вкладка «${id}» на ${w} × ${h} вища за виміряне після п35.4`).toBeLessThanOrEqual(gate[id]);
       expect(m.schemes, `схеми вкладки «${id}»`).toEqual(HELP_SCHEMES[id] ?? []);
       expect(m.labelled, `вкладка «${id}»: схема без підпису aria-label`).toBe(true);
       expect(m.wide, `вкладка «${id}»: схема ширша за вікно`).toBe(0);
