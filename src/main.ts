@@ -40,6 +40,7 @@ import { createAmbient } from './ui/ambient';
 // пR.2 (ADR-0037): панелі стану і топбара — модуль src/ui/panels.ts; масштаб сітки — src/ui/grid.ts.
 import { canEnterSecondGoal, enterSecondGoal } from './core/second-goal';
 import { canEnterThirdGoal, canHoldCity, enterHoldCity, enterThirdGoal } from './core/third-goal';
+import { canEnterBetrayal, enterBetrayal } from './core/betrayal';
 import { canStartNewGamePlus, createNewGamePlus } from './core/new-game-plus';
 import { victoryScore } from './ui/campaign-panel';
 import { createPanels, gateCell, inAirCombat, readyToIssue } from './ui/panels';
@@ -663,6 +664,8 @@ const panels = createPanels({
   launchHeart: () => openLoadout(battle.launchHeart, { kind: 'heart' }),
   launchSortie: () => openLoadout(battle.launchSortie, { kind: 'sortie' }), // п30.7 (ADR-0252)
   launchFinale: () => openLoadout(battle.launchFinale, { kind: 'finale' }), // п30.8 (ADR-0253)
+  launchRite: () => openLoadout(battle.launchRite, { kind: 'rite' }), // п36.7 (ADR-0270 п. 3)
+  launchRitual: () => openLoadout(battle.launchRitual, { kind: 'ritual' }), // п36.7 (ADR-0270 п. 6)
   drainGeo: () => journalUI.drainGeo(),
   drainEcon: () => journalUI.drainEcon(),
   activeGeoAnim: () => geoAnim.active(),
@@ -1092,6 +1095,16 @@ if (typeof document !== 'undefined') {
     enterHoldCity(party);
     victoryDismissed = false;
     journal('Перемогу зафіксовано (рахунок ' + score + '). Партію продовжено.', 'win');
+    renderAll();
+  };
+  // п36.7 (ADR-0270 п. 1): «Зрада в місті» після третьої перемоги — та сама партія, культ і розслідування
+  el('btn-betrayal').onclick = () => {
+    if (party === null || !canEnterBetrayal(party.campaign)) return;
+    const score = victoryScore(party).total; // рахунок третьої перемоги — до входу (як «Тримати місто»)
+    enterBetrayal(party);
+    victoryDismissed = false;
+    journal('Перемогу зафіксовано (рахунок ' + score + '). Партію продовжено.', 'win');
+    afterCampaign(party); // подія входу — у журнал, картка входу — у чергу
     renderAll();
   };
   // п33.2 (ADR-0265 п. 1–3): «Нова гра+» після третьої перемоги — нова партія з ветеранами й протоколами, щабель +1

@@ -33,14 +33,18 @@ function fresh(seed = 7): Party {
   return p;
 }
 
+const BETRAYAL_DISTRICT = ['accuse-wrong', 'betrayal-exposed', 'betrayal-finale-lost'];
+
 describe('п27.2: каталог (ADR-0220 п. 10)', () => {
   it('id без повторів; 8 віх, 3 другої мети (п27.4), 5 порогів, 20 карток районів, 3 загону; мовець району — з районом', () => {
     const all = STORY_CARDS.map((c) => c.id);
     expect(new Set(all).size).toBe(all.length);
-    expect(all.length).toBe(8 + 3 + 5 + 20 + 3 + 3 + 5 + 8); // п30.2: три розвилки із союзниками; п30.3: доктрина ×2, покровитель, 2 угоди; п30.9: 8 третьої мети
+    expect(all.length).toBe(8 + 3 + 5 + 20 + 3 + 3 + 5 + 8 + 6); // п36.7: 6 карток «Зради в місті» // п30.2: три розвилки із союзниками; п30.3: доктрина ×2, покровитель, 2 угоди; п30.9: 8 третьої мети
     // п30.2: розвилка голів районів — мовець з пари районів у черзі, а не з картки; п30.3 — так само угода
     for (const c of STORY_CARDS)
-      expect(c.speaker === 'district').toBe(c.region !== undefined || c.districtAlly === true || c.deal === true);
+      expect(c.speaker === 'district').toBe(
+        c.region !== undefined || c.districtAlly === true || c.deal === true || BETRAYAL_DISTRICT.includes(c.id) // п36.7: мовець — зі стану «Зради»
+      );
     expect(() => storyCard('nope')).toThrow('Невідома сюжетна картка: nope');
   });
 

@@ -13,16 +13,20 @@ import { newCareer } from '../core/career';
 import type { Party } from '../core/save';
 import { SOLDIER_NAMES } from '../core/squad';
 import { STORY_TRUST, canChoose, currentStory, storyCard, storyChoices, type StoryEffect } from '../core/story';
-import { PATRON_LOSS_PCT, patronOf, REGION_NAMES, type RegionId } from '../core/regions';
+import { PATRON_LOSS_PCT, patronOf, REGION_IDS, REGION_NAMES, type RegionId } from '../core/regions';
 import { portraitHtml } from './portrait';
+import { ACCUSE_THREAT, ACCUSE_TRUST } from '../core/betrayal';
+import { HEAD_FROM, HEAD_SHORT } from './betrayal-texts';
 import {
   ALLY_DISTRICT_GEN,
+  ACCUSE_WAIT,
   ALLY_DISTRICT_LABELS,
   DOCTRINE_NAMES,
   DOCTRINE_TIER2,
   PATRON_LABELS,
   STORY_SPEAKERS,
   STORY_TEXTS,
+  accuseLabel,
   dealLabels,
   storyText,
   type StorySpeakerKey,
@@ -130,7 +134,7 @@ export function ngLabel(c: Pick<CampaignState, 'ngPlus'> | undefined, id: string
 }
 
 /** Вигляд голови черги: null — черга порожня. */
-export function storyView(party: Pick<Party, 'roster' | 'econ' | 'story'> & Partial<Pick<Party, 'campaign'>>): StoryView | null {
+export function storyView(party: Pick<Party, 'roster' | 'econ' | 'story'> & Partial<Pick<Party, 'campaign' | 'geo'>>): StoryView | null {
   const entry = currentStory(party.story);
   if (entry === null) return null;
   const card = storyCard(entry.card);
@@ -146,7 +150,22 @@ export function storyView(party: Pick<Party, 'roster' | 'econ' | 'story'> & Part
     view = { card: card.id, name: '«' + who.callsign + '» · ' + who.name, role: 'Загін «Рубежу»', portrait: { kind: 'soldier', id } };
   } else {
     // п30.2: розвилка голів районів — мовець голова першого району пари
-    const key: StorySpeakerKey = card.speaker === 'district' ? (entry.regions?.[0] ?? card.region!) : card.speaker;
+    // п36.7 (ADR-0270): викриття й програний фінал «Зради» — мовить зрадник (район із стану «Зради»)
+    const key: StorySpeakerKey =
+      card.speaker === 'district' ? (entry.regions?.[0] ?? card.region ?? party.campaign?.betrayal?.traitor ?? 'curator') : card.speaker;
+    if (card.accuse && entry.regions) {
+      // п36.7: слід — голова, з якого знято підозру (остання подія сліду), і підозрювані на зараз
+      const log = party.geo?.log ?? [];
+      const clue = [...log].reverse().find((e) => e.type === 'betrayal_clue');
+      text = text
+        .replace(
+          '{from}',
+          clue?.type === 'betrayal_clue'
+            ? HEAD_FROM[clue.region]
+            : HEAD_FROM[REGION_IDS.find((id) => !entry.regions!.includes(id)) ?? 'west']
+        )
+        .replace('{list}', entry.regions.map((id) => HEAD_SHORT[id]).join(', '));
+    }
     if (entry.regions && entry.regions.length === 2) {
       text = text
         .replace('{a}', ALLY_DISTRICT_GEN[entry.regions[0]])
@@ -165,7 +184,10 @@ export function storyView(party: Pick<Party, 'roster' | 'econ' | 'story'> & Part
           const why = whyNot(party, fx);
           const rg = entry.regions;
           let label: string;
-          if (rg && card.patron)
+          if (rg && card.accuse)
+            label =
+              i === 0 ? ACCUSE_WAIT : accuseLabel(HEAD_SHORT[rg[i - 1]], -ACCUSE_TRUST, ngThreatShown(party.campaign ?? {}, ACCUSE_THREAT)); // п36.7
+          else if (rg && card.patron)
             label = PATRON_LABELS[rg[i]]; // п30.3
           else if (rg && card.deal)
             label = dealLabels(rg[0], rg[1], storyLoss(party, rg[1]))[i]; // п30.3

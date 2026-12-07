@@ -48,7 +48,7 @@ function withHead(p: Party, card: string, extra: { soldier?: string; choice?: tr
 
 describe('п27.3: тексти карток (рішення власника «Так, ці тексти»)', () => {
   it('кожна з 39 карток (п27.4 — ще 7) каталогу має текст, і зайвих текстів немає', () => {
-    expect(STORY_CARDS).toHaveLength(55); // п30.2: ще три розвилки із союзниками; п30.3: доктрина ×2, покровитель, 2 угоди; п30.9: 8 третьої мети
+    expect(STORY_CARDS).toHaveLength(61); // п36.7: ще 6 «Зради в місті»; п30.2: ще три розвилки із союзниками; п30.3: доктрина ×2, покровитель, 2 угоди; п30.9: 8 третьої мети
     expect(Object.keys(STORY_TEXTS).sort()).toEqual(STORY_CARDS.map((c) => c.id).sort());
   });
   it('текст разом з пропозицією вибору — до 200 символів', () => {
@@ -143,9 +143,9 @@ describe('п27.3: вигляд голови черги', () => {
     );
     expect(soldierLabel(p, 's14')).toEqual({ name: 'Олена 2', callsign: 'Шрам 2' });
   });
-  it('усі 55 карток будують вигляд (і жодна не лишає {плейсхолдер})', () => {
+  it('усі 61 картка будує вигляд (і жодна не лишає {плейсхолдер})', () => {
     for (const c of STORY_CARDS) {
-      const dyn = c.districtAlly || c.deal || c.patron;
+      const dyn = c.districtAlly || c.deal || c.patron || c.accuse; // п36.7: слід — підозрювані
       const regions: RegionId[] = c.patron ? ['west', 'north', 'east'] : ['east', 'west'];
       const p = withHead(createParty(7), c.id, {
         ...(c.choice || dyn ? { choice: true as const } : {}),
@@ -155,7 +155,7 @@ describe('п27.3: вигляд голови черги', () => {
       p.campaign.doctrine = 'watch'; // п30.3: 'doctrine-2' — з назвою доктрини
       const v = storyView(p)!;
       expect(v.text, c.id).not.toMatch(/[{}]/);
-      expect(v.buttons.length, c.id).toBe(storyCard(c.id).choice?.length ?? (c.patron ? 3 : dyn ? 2 : 1));
+      expect(v.buttons.length, c.id).toBe(storyCard(c.id).choice?.length ?? (c.patron || c.accuse ? 3 : dyn ? 2 : 1));
     }
   });
   it('п30.2: розвилка голів районів — мовець і підписи з пари районів у черзі', () => {

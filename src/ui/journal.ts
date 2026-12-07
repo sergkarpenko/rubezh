@@ -5,6 +5,9 @@
 // кеп 80, фільтри) і seen-трекінг прочитаних подів (drain*). Стан
 // застосунку (party/mission) модуль знає лише через Deps-інтерфейс.
 
+import { ACCUSE_THREAT, ACCUSE_TRUST, BETRAYAL_FINALE_LOST, RITE_THREAT, RITUAL_THREAT } from '../core/betrayal';
+import { HEAD_FROM, HEAD_NOM, traitorWord } from './betrayal-texts';
+import { ALLY_DISTRICT_GEN } from './story-texts';
 import { REGION_NAMES, type RegionId, type TrustChange } from '../core/regions';
 import { INCIDENT_WINDOW_MINUTES } from '../core/incidents';
 import { INCIDENT_WORD } from './incidents-panel';
@@ -378,6 +381,7 @@ export function battleEventText(
   }
   if (e.type === 'jammed') return unitSeen(e.unitId) ? { text: '⌁ ' + name(e.unitId) + ' заглушено — пропускає хід', cls: 'win' } : null;
   // п33.5 (Т.347; рішення власника): «Диверсія» — заряд і вибух (загиблі — далі рядками death)
+  if (e.type === 'charge_planted' && e.ritual) return { text: '✹ Коло зруйновано — лишилось ' + e.left, cls: e.left === 0 ? 'win' : '' }; // п36.7
   if (e.type === 'charge_planted')
     return e.left > 0
       ? { text: '✹ ' + name(e.unitId) + ' закладає заряд — лишилось ' + e.left, cls: '' }
@@ -547,6 +551,39 @@ export function geoEventText(
       };
     case 'campaign_victory3':
       return { text: '★ Аватара Голосу знищено — третя перемога, кампанію завершено (рахунок ' + e.score + ')', cls: 'win' };
+    // п36.7 (ADR-0270; рішення власника «Тексти як є · схвалюю»): «Зрада в місті»
+    case 'betrayal_start':
+      return { text: '⚠ Зрада в місті: культ веде хтось із голів районів', cls: 'lose' };
+    case 'rite_spawned':
+      return { text: '⚠ Обряд у районі «' + REGION_NAMES[e.region] + '» — вікно ' + INCIDENT_WINDOW_MINUTES / 60 + ' год', cls: '' };
+    case 'rite_won':
+      return { text: '✓ Обряд у «' + REGION_NAMES[e.region] + '» зірвано', cls: 'win' };
+    case 'betrayal_clue':
+      return { text: '✓ Слід знімає підозру ' + HEAD_FROM[e.region], cls: 'win' };
+    case 'rite_lost':
+    case 'rite_missed':
+      return { text: '✗ Обряд у «' + REGION_NAMES[e.region] + '» не зірвано — загроза +' + th(RITE_THREAT), cls: 'lose' };
+    case 'betrayal_ritual':
+      return { text: '✗ Ритуал культу — загроза +' + th(RITUAL_THREAT), cls: 'lose' };
+    case 'betrayal_accused':
+      return e.right
+        ? { text: '✓ Звинувачення влучне: ' + traitorWord(e.region) + ' — ' + HEAD_NOM[e.region], cls: 'win' }
+        : {
+            text:
+              '✗ Хибне звинувачення: ' +
+              HEAD_NOM[e.region] +
+              ' — довіра ' +
+              ALLY_DISTRICT_GEN[e.region] +
+              ' −' +
+              -ACCUSE_TRUST +
+              ', загроза +' +
+              th(ACCUSE_THREAT),
+            cls: 'lose',
+          };
+    case 'betrayal_finale_lost':
+      return { text: '✗ Ритуал не зірвано — загроза +' + th(BETRAYAL_FINALE_LOST) + ', повтор через добу', cls: 'lose' };
+    case 'betrayal_victory':
+      return { text: '★ Зраду викрито на ' + e.day + '-й добі', cls: 'win' };
     // п19.2 (ADR-0159 п. 11; рішення власника «А. Обидва напрями, і невиявлені», «А. …вийшов…»)
     // п23.6 (ADR-0197; рішення власника «Так, ці тексти»): причина з подій інциденту — свої слова
     case 'region_trust':

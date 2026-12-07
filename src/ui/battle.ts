@@ -15,6 +15,8 @@ import {
   completeMission,
   createIncidentMission,
   createMission,
+  createRiteMission,
+  createRitualMission,
   createSealMission,
   missionOutcome,
   squadZone,
@@ -54,6 +56,14 @@ import {
 import { completeHeart, completeSeal } from '../core/second-goal';
 import { SORTIE_OVER_CAP, SORTIE_TURN_LIMIT, completeFinale, completeSortie, sortieTurns } from '../core/third-goal';
 import { createFinaleMission, createSortieMission } from '../core/beyond';
+import {
+  BETRAYAL_FINALE_LOST,
+  BETRAYAL_FINALE_TURNS,
+  RITE_THREAT,
+  RITUAL_CIRCLES,
+  completeBetrayalFinale,
+  completeRite,
+} from '../core/betrayal';
 import { isBoss } from '../core/enemies'; // п30.8 (аудит PR #629): рамка боса
 import { applyMissionResult, deployRoles, missionSquad } from '../core/squad';
 import { RANK_NAMES, rankOf, type SoldierCareer } from '../core/career';
@@ -93,7 +103,8 @@ import {
   type Unit,
   type Vec2,
 } from '../core/combat';
-import { TILE_KEY, fireModeHint } from './toolbar';
+import { PLANT_HINT, TILE_KEY, fireModeHint } from './toolbar';
+import { PLANT_AP_COST } from '../core/combat';
 import { reachableCells, sideVisibleCells } from '../core/map';
 import { geoClock } from '../core/geo';
 import type { Party } from '../core/save';
@@ -101,6 +112,7 @@ import {
   drawAnimFrame,
   drawChanceLabel,
   drawSabotageCharge,
+  drawRitualCircle,
   drawBlastLabel,
   drawNightTerrain,
   drawPathPreview,
@@ -296,6 +308,8 @@ export interface BattleUI {
   launchHeart(): void; // п27.4: фінал другої мети «Серце Розриву»
   launchSortie(): void; // п30.7 (ADR-0252): вилазка третьої мети «по той бік»
   launchFinale(): void; // п30.8 (ADR-0253): фінал третьої мети «джерело Голосу»
+  launchRite(): void; // п36.7 (ADR-0270 п. 3): «Обряд» «Зради в місті»
+  launchRitual(): void; // п36.7 (ADR-0270 п. 6): фінал «Зірвати ритуал»
   close(): void;
   finish(outcome: BattleOutcome): void;
   checkOutcome(): boolean;
@@ -325,6 +339,13 @@ export function campaignBanner(op: MissionOp, outcome: BattleOutcome, ng: Pick<C
     return outcome === 'перемога'
       ? 'АВАТАР ГОЛОСУ ЗНИЩЕНО ✓ — ТРЕТЯ ПЕРЕМОГА'
       : 'ДЖЕРЕЛО ГОЛОСУ ВСТОЯЛО ✗ — повтор через добу, загроза +' + ngThreatShown(ng, THREAT_HEART_LOST);
+  // п36.7 (ADR-0270; рішення власника на картці п36.7): «Обряд» і фінал «Зірвати ритуал»
+  if (op === 'обряд')
+    return outcome === 'перемога' ? 'ОБРЯД ЗІРВАНО ✓ — ЗНАЙДЕНО СЛІД' : 'ОБРЯД НЕ ЗІРВАНО ✗ — загроза +' + ngThreatShown(ng, RITE_THREAT);
+  if (op === 'ритуал')
+    return outcome === 'перемога'
+      ? 'РИТУАЛ ЗІРВАНО ✓ — ЗРАДУ ВИКРИТО'
+      : 'РИТУАЛ НЕ ЗІРВАНО ✗ — повтор через добу, загроза +' + ngThreatShown(ng, BETRAYAL_FINALE_LOST);
   if (outcome === 'перемога') return 'БРАМУ РОЗРИВУ ЗАКРИТО ✓ — ПЕРЕМОГА';
   return 'БРАМА РОЗРИВУ ВСТОЯЛА ✗ — повтор через добу';
 }
@@ -357,6 +378,7 @@ export function evacConfirmText(
   ng: Pick<CampaignState, 'ngPlus'> = {} // п33.6 (Т.348): щабель «Нової гри+» — загроза з множником
 ): string {
   const head = name + ' — останній оперативник на полі. ';
+  if (op === 'обряд') return head + 'Місію буде завершено: обряд не зірвано — загроза +' + ngThreatShown(ng, RITE_THREAT) + '.'; // п36.7
   if (op === 'печать') return head + 'Місію буде завершено: печать не закрито — загроза +' + ngThreatShown(ng, 10) + ', повтор через добу.';
   // п30.6 (ADR-0251, аудит PR #627): «Серце» — THREAT_HEART_LOST (+20)
   if (op === 'серце')
@@ -887,7 +909,10 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     if (st.nest) drawLair(ctx, LAIR_POS, BCELL); // п29.6 (ADR-0240): лігво матки «Гнізда» — під маткою
     // п33.5 (Т.347; рішення власника): заряди «Диверсії» — під юнітами, видно й у тумані; після останнього — число ходів
     const blast = blastIn(st);
-    if (st.sabotage)
+    // п36.7 (ADR-0270 п. 6, 8): фінал «Зірвати ритуал» — ті самі точки, але ритуальні кола
+    if (st.sabotage?.ritual !== undefined)
+      st.sabotage.charges.forEach((c, i) => drawRitualCircle(ctx, c, BCELL, st.sabotage!.planted[i] === true));
+    else if (st.sabotage)
       st.sabotage.charges.forEach((c, i) => drawSabotageCharge(ctx, c, BCELL, st.sabotage!.planted[i] === true, blast, pathLabelScale(px)));
 
     ctx.setLineDash([3, 3]);
@@ -1217,9 +1242,13 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     if (pb !== null) {
       // після третього заряду закладати нічого — плитку ховаємо (аудит PR: «не на заряді» тоді вводило б в оману)
       pb.hidden = st.sabotage === undefined || st.sabotage.armedAt !== undefined;
+      // п36.7 (ADR-0270 п. 6; рішення власника на картці п36.7): у фіналі «Зірвати ритуал» плитка — «Коло»
+      const ritual = st.sabotage?.ritual !== undefined;
+      pb.setAttribute('aria-label', ritual ? 'Коло' : 'Заряд');
+      pb.title = ritual ? PLANT_AP_COST + ' AP · зруйнувати коло: боєць на клітинці кола · клавіша C' : PLANT_HINT;
       const pWhy = sel === undefined ? null : plantBlock(st, sel);
       pb.disabled = busy || sel === undefined || pWhy !== null;
-      tileReason(pb, pWhy === 'cell' || pWhy === 'none' ? 'не на заряді' : pWhy === 'ap' ? 'мало AP' : null);
+      tileReason(pb, pWhy === 'cell' || pWhy === 'none' ? (ritual ? 'не на колі' : 'не на заряді') : pWhy === 'ap' ? 'мало AP' : null);
     }
     if (hb !== null && tb !== null) {
       hb.hidden = !st.units.some(
@@ -1402,6 +1431,29 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         ngThreatShown(deps.getParty().campaign, SORTIE_OVER_CAP * THREAT_PER_EXTRA_TURN)
     );
   }
+  // п36.7 (ADR-0270 п. 3, 6): «Обряд» — бій у районі обряду; фінал «Зірвати ритуал» — у районі зрадника, без евакуації
+  function launchRite(): void {
+    const rite = deps.getParty().campaign.betrayal?.rite;
+    if (rite === undefined) return;
+    start(
+      (party, opts) =>
+        createRiteMission(party.geo, rite.region, { ...opts, preset: party.campaign.preset, ngEnemies: bonusEnemies(party) }),
+      '▶ Обряд: загін висаджено в районі «' + REGION_NAMES[rite.region] + '» — культисти'
+    );
+  }
+  function launchRitual(): void {
+    const b = deps.getParty().campaign.betrayal;
+    if (b === undefined) return;
+    start(
+      (party, opts) =>
+        createRitualMission(party.geo, b.traitor, BETRAYAL_FINALE_TURNS, {
+          ...opts,
+          preset: party.campaign.preset,
+          ngEnemies: bonusEnemies(party),
+        }),
+      '▶ Зірвати ритуал: евакуації немає; ' + BETRAYAL_FINALE_TURNS + ' ходів, щоб зруйнувати ' + RITUAL_CIRCLES + ' кола'
+    );
+  }
   // п23.6 (ADR-0197): місія інциденту — з активного інциденту; склад ворогів — за загрозою, як у зонда
   // п30.4 (ADR-0249): reward — нагорода, обрана кнопкою старту; пара — другий інцидент пропущено, коли місію створено
   function launchIncident(incidentId: string, reward: IncidentReward = 'премія'): void {
@@ -1500,6 +1552,10 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       completeSortie(party, outcome, sortieTurns(mission.state)); // п30.7: ходи — для ліміту
     else if (op === 'джерело')
       completeFinale(party, outcome, sortieTurns(mission.state)); // п30.8
+    else if (op === 'обряд')
+      completeRite(party, outcome); // п36.7 (ADR-0270 п. 3)
+    else if (op === 'ритуал')
+      completeBetrayalFinale(party, outcome); // п36.7 (ADR-0270 п. 6)
     else if (incident !== undefined)
       completeIncident(
         party.campaign.incidents,
@@ -1613,6 +1669,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     launchHeart,
     launchSortie,
     launchFinale,
+    launchRite,
+    launchRitual,
     close,
     finish,
     checkOutcome,

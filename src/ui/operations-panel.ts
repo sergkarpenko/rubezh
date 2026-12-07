@@ -26,6 +26,7 @@ import type { Party } from '../core/save';
 import { el, setWhy } from './dom';
 import { INCIDENT_TITLE, incidentBlockReason, incidentBtnId, incidentHoursLeft } from './incidents-panel';
 import { hoursText, probeNo } from './text';
+import { BETRAYAL_FINALE_TURNS, RITUAL_CIRCLES, betrayalFinaleOpen } from '../core/betrayal';
 
 export interface OperationsDeps {
   inBattle(): boolean;
@@ -39,6 +40,8 @@ export interface OperationsDeps {
   launchSortie(): void; // п30.7 (ADR-0252)
   launchFinale(): void; // п30.8 (ADR-0253): фінал «джерело Голосу»
   launchIncident(incidentId: string, reward?: IncidentReward): void; // п30.4: нагорода — кнопкою
+  launchRite(): void; // п36.7 (ADR-0270 п. 3): «Обряд» «Зради в місті»
+  launchRitual(): void; // п36.7 (ADR-0270 п. 6): фінал «Зірвати ритуал»
 }
 
 // п27.4 (ADR-0223): цілі другої мети на зараз — «Серце», коли відкрите, інакше печаті доступних районів.
@@ -217,6 +220,27 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
     const enemies = FINALE_ESCORT + extraEnemies(Math.min(ready, squadSize(party.research))) + bonusEnemies(party); // п33.2
     const meta = 'фінал третьої мети · Аватар Голосу і ' + enemies + ' ворогів · без евакуації · ліміт ' + SORTIE_TURN_LIMIT + ' ходів';
     append(row('op-final', '◎', 'Джерело Голосу', meta), btn);
+  }
+
+  // п36.7 (ADR-0270 п. 3, 6; рішення власника «Тексти як є · схвалюю»): фінал «Зірвати ритуал» і «Обряд»
+  const b = party.campaign.betrayal;
+  if (b !== undefined && betrayalFinaleOpen(party)) {
+    const btn = startButton('btn-ritual', '▶ Зірвати ритуал', ready === 0 ? NO_READY : null, busy, () => deps.launchRitual());
+    const meta = RITUAL_CIRCLES + ' кола за ' + BETRAYAL_FINALE_TURNS + ' ходів · без евакуації';
+    append(row('op-final ritual', '◎', 'Зірвати ритуал · «' + REGION_NAMES[b.traitor] + '»', meta), btn);
+  }
+  if (b?.rite !== undefined && party.campaign.status === 'триває') {
+    const div = row(
+      'op-incident rite',
+      '⚠',
+      'Обряд · «' + REGION_NAMES[b.rite.region] + '»',
+      'вікно ' + hoursText(incidentHoursLeft(b.rite, party.geo.minute)) + ' · культисти · перемога — слід'
+    );
+    div.id = 'op-rite';
+    const btn = startButton('btn-rite', '▶ Запустити місію', incidentBlockReason(party, deps.isGameOver()), deps.inBattle(), () =>
+      deps.launchRite()
+    );
+    append(div, btn, true);
   }
 
   // інциденти районів (п23.6): ті самі умови запуску, що й у місії зонда

@@ -1213,7 +1213,8 @@ describe('Т.147: межі гілок render-core (живі мутанти Т.11
     expect(ENEMY_LOOK.queen).toEqual({ ring: BOSS_FRAME });
     expect(ENEMY_LOOK.warden).toEqual({ ring: BOSS_FRAME });
     const looks = Object.values(ENEMY_LOOK);
-    expect(new Set(looks.map((l) => l.ring)).size).toBe(9);
+    expect(ENEMY_LOOK.cultist).toEqual({ ring: '#9b5cff' }); // п36.7 (ADR-0270 п. 8): фіолет культу
+    expect(new Set(looks.map((l) => l.ring)).size).toBe(10);
     for (const l of looks) {
       expect(l.ring).toMatch(/^#[0-9a-f]{6}$/);
       expect(FIGHTER_COLORS as readonly string[]).not.toContain(l.ring);

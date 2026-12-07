@@ -8,7 +8,7 @@ import type { Incident, IncidentType } from '../core/incidents';
 import { INCIDENT_WINDOW_MINUTES } from '../core/incidents';
 import { readySoldiers } from '../core/squad';
 import type { Party } from '../core/save';
-import { drawIncidentSprite } from '../render';
+import { drawIncidentSprite, drawRiteSprite } from '../render';
 
 // Назва типу в картці й підписі бою; слово типу в рядку журналу.
 // п29.4 (ADR-0238; рішення власника «Генератор і техномант»): назви «Оборони» й «Ескорту».
@@ -74,6 +74,9 @@ export function drawIncidentsLayer(ctx: CanvasRenderingContext2D, party: Party, 
     ctx.stroke();
     ctx.restore();
   }
+  // п36.7 (ADR-0270 п. 8): «Обряд» «Зради в місті» — знак кола в клітинці обряду, дуга — залишок вікна
+  const rite = party.campaign.betrayal?.rite;
+  if (rite !== undefined) drawRiteSprite(ctx, c(rite.pos.x), c(rite.pos.y), cell, incidentShare(rite, party.geo.minute));
   for (const inc of list) {
     drawIncidentSprite(ctx, {
       cx: inc.pos.x * cell + cell / 2,

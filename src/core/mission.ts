@@ -57,7 +57,7 @@ import {
 } from './combat';
 import { findPath, makeTestMap } from './map';
 import { missionTargets, type GeoState, type Probe, type ProbeKind } from './geo';
-import { GOLEM_LIMIT, SWARM_SIZE, enemyMix, kindsForThreat, makeEnemies, makeEnemy, swarmCells } from './enemies';
+import { GOLEM_LIMIT, SWARM_SIZE, cultMix, enemyMix, kindsForThreat, makeEnemies, makeEnemy, swarmCells } from './enemies';
 import { applyBroods, missionBrood } from './broods';
 import { regionOf, type RegionId } from './regions';
 import type { IncidentReward, IncidentsState, IncidentType } from './incidents';
@@ -457,7 +457,8 @@ export function makeSoldier(id: string, name: string): Unit {
 // п27.4 (ADR-0223): 'печать' — місія закриття Розриву в районі, 'серце' — фінал другої мети.
 // п30.7 (ADR-0252): 'вилазка' — бій третьої мети «по той бік» (beyond.ts).
 // п30.8 (ADR-0253): 'джерело' — фінал третьої мети «джерело Голосу» (beyond.ts).
-export type MissionOp = 'штурм' | 'брама' | 'печать' | 'серце' | 'вилазка' | 'джерело';
+// п36.7 (ADR-0270 п. 3, 6): 'обряд' — місія «Обряду» «Зради в місті», 'ритуал' — її фінал «Зірвати ритуал».
+export type MissionOp = 'штурм' | 'брама' | 'печать' | 'серце' | 'вилазка' | 'джерело' | 'обряд' | 'ритуал';
 
 export interface MissionBriefing {
   probeId: string; // п18.4: у штурмі й брамі — 'база' / 'брама' (зонда немає)
@@ -790,6 +791,28 @@ export function createSealMission(geo: GeoState, region: RegionId, opts: CreateM
   return { briefing: { probeId: 'печать', kind: 'збирач', op: 'печать', incident: 'якір', region, aliens, minute: geo.minute }, state };
 }
 
+// п36.7 (ADR-0270 п. 3; рішення власника «Як радиш, схвалюю»): «Обряд» «Зради в місті» — бій на мапі району обряду,
+// склад — культисти з приборканими істотами (cultMix), стільки ж ворогів, скільки в інциденті; перемога — зачистка, як
+// у місії зонда. Сід — FNV-1a('обряд:' + район + ':' + хвилина запуску). Не змінює ні geo, ні стан «Зради».
+export function createRiteMission(geo: GeoState, region: RegionId, opts: CreateMissionOptions = {}): Mission {
+  const seed = textSeed('обряд:' + region + ':' + geo.minute);
+  const { state, aliens } = districtBattle(region, seed, INCIDENT_ALIENS, opts, false, false, true);
+  return { briefing: { probeId: 'обряд', kind: 'збирач', op: 'обряд', region, aliens, minute: geo.minute }, state };
+}
+
+// п36.7 (ADR-0270 п. 6): фінал «Зірвати ритуал» — у районі зрадника, мапа з чотирма чистими кутами (як «Диверсія»),
+// три ритуальні кола — точки зарядів «Диверсії» (sabotageCharges: центри кутів, крім кута загону; без кидків RNG).
+// Боєць руйнує коло дією на його клітинці (plantCharge); евакуації немає (зони евакуації немає); ліміт —
+// BETRAYAL_FINALE_TURNS ходів загону (betrayal.ts; передає виклик). Склад — культ, як в «Обряді».
+export function createRitualMission(geo: GeoState, region: RegionId, turns: number, opts: CreateMissionOptions = {}): Mission {
+  const seed = textSeed('ритуал:' + region + ':' + geo.minute);
+  const { state, aliens } = districtBattle(region, seed, INCIDENT_ALIENS, opts, false, true, true);
+  const circles = sabotageCharges();
+  state.sabotage = { charges: circles, planted: circles.map(() => false), fuse: 0, ritual: turns };
+  delete state.evacZone;
+  return { briefing: { probeId: 'ритуал', kind: 'збирач', op: 'ритуал', region, aliens, minute: geo.minute }, state };
+}
+
 // Спільне тіло місії зонда й інциденту: мапа району, загін у зоні висадки, склад і виводок.
 // п26.4 (ADR-0216; ADR-0213 п. 15): probe — місія зонда: мапа з чотирма чистими кутами, кути загону й
 // ворогів і засідка за сідом (`missionLanding`); інцидент — кути (2, 2) і (17, 2), як до п26.4.
@@ -799,7 +822,8 @@ function districtBattle(
   baseAliens: number,
   opts: CreateMissionOptions,
   probe = false,
-  corners = probe // п33.4: «Диверсія» — чотири чисті кути без висадки за сідом
+  corners = probe, // п33.4: «Диверсія» — чотири чисті кути без висадки за сідом
+  cult = false // п36.7 (ADR-0270 п. 3): склад культу (cultMix) замість складу за загрозою
 ): { state: GameState; aliens: number } {
   const map = districtMap(region, seed, corners); // п23.3 (ADR-0194): вид мапи — за районом
   const rng = mulberry32(seed);
@@ -818,7 +842,7 @@ function districtBattle(
   const n = baseAliens + extraEnemies(squad.length) + (opts.ngEnemies ?? 0); // п33.2: щабель НГ+
   const zone = toEnemy([...ALIEN_SPAWN, ...ALIEN_EXTRA_CELLS]);
   const aliens: Unit[] = makeEnemies(
-    enemyMix(kindsForThreat(opts.threat ?? 0), n, seed),
+    cult ? cultMix(n, seed) : enemyMix(kindsForThreat(opts.threat ?? 0), n, seed),
     withOverflow(
       map,
       zone,
@@ -917,10 +941,19 @@ function escortOutcome(state: GameState, e: { id: string; zone: Vec2[] }): Missi
 // усі заряди закладено і хоч один боєць евакуювався після останнього заряду — перемога; інакше — «евакуйовано»
 // (хтось вийшов — як пропущений інцидент) чи поразка (загін загинув, зокрема у вибуху).
 function sabotageOutcome(state: GameState, s: SabotageRule): MissionOutcome {
+  if (s.ritual !== undefined) return ritualOutcome(state, s, s.ritual);
   if (fightersOnField(state) > 0) return 'триває';
   const armedAt = s.armedAt;
   if (armedAt !== undefined && (state.evacuated ?? []).slice(armedAt).some((u) => !u.civilian)) return 'перемога';
   return squadGone(state);
+}
+
+// п36.7 (ADR-0270 п. 6): фінал «Зірвати ритуал» — усі кола зруйновано → перемога (вороги не важливі); бійців на полі
+// немає (евакуації немає — загинули) чи минуло `limit` ходів загону (state.turn — номер ходу загону) → поразка.
+function ritualOutcome(state: GameState, s: SabotageRule, limit: number): MissionOutcome {
+  if (s.planted.every((p) => p)) return 'перемога';
+  if (fightersOnField(state) === 0 || state.turn > limit) return 'поразка';
+  return 'триває';
 }
 
 function rescueOutcome(state: GameState, need: number): MissionOutcome {

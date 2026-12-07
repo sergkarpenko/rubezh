@@ -958,7 +958,9 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     }
     const why = plantBlock(st, sel);
     if (why !== null) {
-      if (why !== 'none') battle.binfo('Заряд — ' + (why === 'ap' ? 'мало AP' : 'не на заряді'));
+      const ritual = st.sabotage?.ritual !== undefined; // п36.7: фінал «Зірвати ритуал»
+      if (why !== 'none')
+        battle.binfo((ritual ? 'Коло — ' : 'Заряд — ') + (why === 'ap' ? 'мало AP' : ritual ? 'не на колі' : 'не на заряді'));
       return;
     }
     disarm();
@@ -967,9 +969,11 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     battle.enqueueAnims(prevLen);
     const left = st.sabotage?.planted.filter((p) => !p).length ?? 0;
     battle.binfo(
-      left > 0
-        ? sel.name + ' закладає заряд — лишилось ' + left
-        : sel.name + ' закладає останній заряд — вибух через ' + SABOTAGE_FUSE + ' ходів, усі до зони висадки!'
+      st.sabotage?.ritual !== undefined
+        ? 'Коло зруйновано — лишилось ' + left // п36.7 (рішення власника на картці п36.7)
+        : left > 0
+          ? sel.name + ' закладає заряд — лишилось ' + left
+          : sel.name + ' закладає останній заряд — вибух через ' + SABOTAGE_FUSE + ' ходів, усі до зони висадки!'
     );
     battle.checkOutcome();
     deps.renderAll();

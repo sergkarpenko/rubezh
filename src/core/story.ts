@@ -18,6 +18,7 @@ import { ASSAULT_THRESHOLDS, THREAT_MAX, threatDelta, type AllyId } from './camp
 import { DOCTRINE_IDS, DOCTRINE_WINS, botDoctrine, type DoctrineId } from './doctrine';
 import { geoDay } from './geo';
 import type { Party } from './save';
+import { accuse, traitorExposed } from './betrayal';
 
 export type StorySpeaker = 'curator' | 'technomancer' | 'district' | 'rift' | 'soldier' | 'guide'; // п30.9: Провідниця
 
@@ -30,6 +31,9 @@ export interface StoryEffect {
   doctrine?: DoctrineId; // п30.3 (ADR-0248): доктрина загону — до кінця партії
   patron?: RegionId; // п30.3: район-покровитель — до кінця партії
   deal?: { gain: RegionId; loss: RegionId }; // п30.3: угода голови району — +STORY_TRUST одному, −STORY_TRUST іншому
+  // п36.7 (ADR-0270 п. 5): картка сліду «Зради в місті» — null «Чекати слідів», район — звинуватити його голову
+  // (наслідки — betrayal.ts `accuse`, подія 'betrayal_accused'; 'story_choice' не пишеться)
+  accuse?: RegionId | null;
 }
 
 // Числа наслідків (ADR-0220 п. 9, кандидати; рішення власника на п27.2 — ADR-0221).
@@ -81,6 +85,10 @@ export interface StoryCard {
   // перший — мовець і вигода, другий — втрата; варіанти — «прийняти» і «відмовити»)
   patron?: true;
   deal?: true;
+  // п36.7 (ADR-0270 п. 5): картка сліду — варіанти «Чекати слідів» і підозрювані (StoryEntry.regions); приходить
+  // після кожного сліду, а не раз за партію (як і картка хибного звинувачення — repeat)
+  accuse?: true;
+  repeat?: true;
 }
 
 function districtCards(kind: string, choice?: readonly StoryEffect[], choiceGroup?: string): StoryCard[] {
@@ -119,6 +127,14 @@ export const STORY_CARDS: readonly StoryCard[] = [
   { id: 'sortie-lost', speaker: 'guide' }, // перша поразка вилазки
   { id: 'finale-lost', speaker: 'rift' }, // перша поразка фіналу
   { id: 'victory-3', speaker: 'guide' },
+  // п36.7 (ADR-0270 п. 5–6, 8): «Зрада в місті» — вхід, слід з вибором звинувачення, хибне звинувачення (мовець —
+  // звинувачений), викриття й програний фінал (мовець — зрадник), перемога. Голову-мовця визначає стан «Зради».
+  { id: 'betrayal', speaker: 'curator' },
+  { id: 'betrayal-clue', speaker: 'curator', accuse: true, repeat: true },
+  { id: 'accuse-wrong', speaker: 'district', repeat: true },
+  { id: 'betrayal-exposed', speaker: 'district' },
+  { id: 'betrayal-finale-lost', speaker: 'district' },
+  { id: 'victory-4', speaker: 'curator' },
   ...STORY_THREATS.map((t) => ({ id: 'threat-' + t, speaker: 'rift' as const, ...(t === 40 ? { choice: THREAT_TRADE } : {}) })),
   { id: 'ally-pact', speaker: 'rift', choice: ALLY_PACT }, // п30.2: розвилка — на загрозі ALLY_PACT_THREAT
   { id: 'ally-district', speaker: 'district', districtAlly: true }, // п30.2: розвилка — район уперше без бонусу
@@ -185,6 +201,10 @@ function logTriggers(party: StoryParty, from: number): Set<string> {
     else if (e.type === 'sortie_lost') hit.add('sortie-lost');
     else if (e.type === 'finale_lost') hit.add('finale-lost');
     else if (e.type === 'campaign_victory3') hit.add('victory-3');
+    // п36.7 (ADR-0270): «Зрада в місті» — разові картки; слід і хибне звинувачення — repeatTriggers
+    else if (e.type === 'betrayal_start') hit.add('betrayal');
+    else if (e.type === 'betrayal_finale_lost') hit.add('betrayal-finale-lost');
+    else if (e.type === 'betrayal_victory') hit.add('victory-4');
     else if (e.type === 'region_trust' && party.campaign.regions[e.region].ally !== true) {
       // п30.2 (аудит PR #623): у району-союзника бонус не зникає — картки втрати й повернення бонусу не для нього
       const before = e.trust - e.delta;
@@ -294,6 +314,7 @@ function stateTrigger(party: StoryParty, id: string, migrate: boolean): boolean 
   if (id === 'gate-open') return migrate ? gateKeyDone(party) : gateOpen(party);
   if (id === 'victory') return party.campaign.status === 'перемога';
   if (id === 'beyond-day') return beyondDay(party); // п30.9
+  if (id === 'betrayal-exposed') return party.campaign.betrayal !== undefined && traitorExposed(party.campaign.betrayal); // п36.7
   if (id.startsWith('threat-')) return (migrate ? peakThreat(party) : party.campaign.threat) >= Number(id.slice('threat-'.length));
   if (id === 'first-rank') return soldierWithRank(party, 1) ?? false;
   if (id === 'first-veteran') return soldierWithRank(party, VETERAN_RANK) ?? false;
@@ -308,9 +329,10 @@ function stateTrigger(party: StoryParty, id: string, migrate: boolean): boolean 
  */
 export function storyTick(party: StoryParty, story: StoryState, silent = false): void {
   const fromLog = logTriggers(party, story.cursor);
+  if (!silent) repeatTriggers(party, story, story.cursor);
   story.cursor = party.geo.log.length;
   for (const card of STORY_CARDS) {
-    if (story.seen.includes(card.id)) continue;
+    if (story.seen.includes(card.id) || card.repeat) continue;
     // п30.2 (аудит PR #623): міграція сейва v7 розвилку не «з'їдає» — вона приходить у черзі на наступному тіку;
     // п30.3 — так само доктрина, покровитель і угоди
     if (silent && isLastingChoice(card)) continue;
@@ -334,6 +356,29 @@ export function storyTick(party: StoryParty, story: StoryState, silent = false):
       entry.regions = pair;
     }
     story.queue.push(entry);
+  }
+}
+
+// п36.7 (ADR-0270 п. 5): картки, що приходять щоразу: слід (поки картка звинувачення чекає вибору — одна в черзі,
+// з підозрюваними на зараз) і хибне звинувачення. У seen — щоб черга сейва лишалась перевірною (validStory).
+function repeatTriggers(party: StoryParty, story: StoryState, from: number): void {
+  const log = party.geo.log;
+  const b = party.campaign.betrayal;
+  const push = (entry: StoryEntry): void => {
+    if (!story.seen.includes(entry.card)) story.seen.push(entry.card);
+    if (story.queue.some((x) => x.card === entry.card)) return;
+    story.queue.push(entry);
+  };
+  for (let i = from; i < log.length; i++) {
+    const e = log[i];
+    if (e.type === 'betrayal_accused' && !e.right) push({ card: 'accuse-wrong', regions: [e.region] });
+    else if (e.type === 'betrayal_clue' && b?.accuse) push({ card: 'betrayal-clue', choice: true, regions: b.suspects.slice() });
+  }
+  // слід, що чекає вибору: підозрювані — на зараз; звинувачення вже немає — картка без вибору зникає
+  const clue = story.queue.find((x) => x.card === 'betrayal-clue');
+  if (clue !== undefined) {
+    if (b?.accuse) clue.regions = b.suspects.slice();
+    else story.queue = story.queue.filter((x) => x !== clue);
   }
 }
 
@@ -367,6 +412,7 @@ export function storyChoices(story: StoryState): readonly StoryEffect[] | null {
   const e = currentStory(story);
   if (!e?.choice) return null;
   const card = storyCard(e.card);
+  if (e.regions && card.accuse) return [{ accuse: null }, ...e.regions.map((accuse) => ({ accuse }))]; // п36.7
   if (e.regions && card.patron) return e.regions.map((patron) => ({ patron })); // п30.3: покровитель
   if (e.regions && card.deal) return [{ deal: { gain: e.regions[0], loss: e.regions[1] } }, {}]; // п30.3: угода чи відмова
   if (e.regions) return e.regions.map((ally) => ({ ally })); // п30.2: розвилка голів районів
@@ -404,6 +450,12 @@ export function chooseStory(party: Pick<Party, 'econ' | 'geo' | 'campaign'>, sto
   const fx = options[option];
   if (fx === undefined) throw new Error('Невідомий варіант вибору: ' + String(option));
   if (!canChoose(party, fx)) throw new Error('Недостатньо кредитів для цього вибору');
+  // п36.7 (ADR-0270 п. 5): звинувачення — наслідки й подія журналу в ядрі «Зради»; вибору вже немає — лише знято
+  if (fx.accuse !== undefined) {
+    story.queue.shift();
+    if (party.campaign.betrayal?.accuse) accuse(party, fx.accuse);
+    return fx;
+  }
   const money = fx.money ?? 0;
   if (money < 0) spend(party.econ, -money);
   else if (money > 0) {

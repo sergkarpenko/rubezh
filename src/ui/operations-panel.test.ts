@@ -42,6 +42,8 @@ function deps(over: Partial<{ inBattle: boolean; gameOver: boolean }> = {}) {
     launchSortie: vi.fn(),
     launchFinale: vi.fn(),
     launchIncident: vi.fn(),
+    launchRite: vi.fn(),
+    launchRitual: vi.fn(),
   } satisfies OperationsDeps;
 }
 

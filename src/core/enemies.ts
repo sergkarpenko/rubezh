@@ -23,7 +23,8 @@ import {
   type Weapon,
 } from './combat';
 
-export type EnemyKind = 'demon' | 'hound' | 'golem' | 'eye' | 'swarm' | 'bomber' | 'shadow' | 'caster' | 'queen' | 'warden' | 'avatar';
+export type EnemyKind =
+  'demon' | 'hound' | 'golem' | 'eye' | 'swarm' | 'bomber' | 'shadow' | 'caster' | 'queen' | 'warden' | 'avatar' | 'cultist'; // п36.7 (ADR-0270 п. 7): людина культу — лише в «Обряді» й фіналі «Зради в місті»
 
 // Порядок — чотири типи Фази 17 за загрозою (ADR-0149 п. 3, ADR-0153 п. 14), далі нові типи Фази 29
 // за загрозою (п29.2, ADR-0236): нові — в кінці, тож індекс чинного типу (сіль імен `enemyNameStart`,
@@ -157,6 +158,16 @@ export const AVATAR_ID = 'avatar';
 export const VOICE_EVERY = 3; // «Хвиля Голосу» — кожен 3-й хід ворогів; на другій стадії — щоходу
 export const VOICE_DAMAGE = 2; // шкоди кожному бійцю, якого бачить Аватар
 
+// п36.7 (ADR-0270 п. 7; рішення власника «Як радиш, схвалюю»): жезл культиста — техномагічний постріл здалеку
+// (не рукопашний): 2–5 на 10 клітинок, швидкий і прицільний постріл (профілі різака демона).
+export const CULTIST_STAFF: Weapon = {
+  name: 'Жезл',
+  damage: [2, 5],
+  range: 10,
+  modes: { auto: { ...ALIEN_CUTTER.modes.snap }, snap: { ...ALIEN_CUTTER.modes.snap }, aimed: { ...ALIEN_CUTTER.modes.aimed } },
+  only: ['snap', 'aimed'],
+};
+
 export interface EnemyKindDef {
   name: string; // назва типу — перше слово імені «<назва> <ім'я>» (ENEMY_NAMES)
   hp: number;
@@ -186,6 +197,8 @@ export const ENEMY_KINDS: Record<EnemyKind, EnemyKindDef> = {
   warden: { name: 'Вартовий', hp: 40, ap: WARDEN_BEAM_AP, accuracy: [0.6], weapon: WARDEN_BEAM, armor: 2, fromThreat: Infinity },
   // п30.8 (ADR-0253, рішення власника «Аватар Голосу, HP 60»): HP 60, броня 2
   avatar: { name: 'Аватар', hp: 60, ap: WARDEN_BEAM_AP, accuracy: [0.6], weapon: AVATAR_BEAM, armor: 2, fromThreat: Infinity },
+  // п36.7 (ADR-0270 п. 7): звичайний ворог поза ENEMY_ORDER — у склад місій за загрозою не потрапляє (лише cultMix)
+  cultist: { name: 'Культист', hp: 8, ap: 10, accuracy: [0.55, 0.5], weapon: CULTIST_STAFF, armor: 0, fromThreat: Infinity },
 };
 
 export const GOLEM_LIMIT = 1; // голем — не більше одного на місію (ADR-0149 п. 8)
@@ -258,6 +271,7 @@ export const ENEMY_NAMES: Readonly<Record<EnemyKind, readonly string[]>> = {
   queen: ['гнізда'],
   warden: ['Серця'],
   avatar: ['Голосу'], // п30.8 (ADR-0253): «Аватар Голосу»
+  cultist: ['Попіл', 'Дим', 'Чад', 'Згар', 'Тлін', 'Морок', 'Пил', 'Смог'], // п36.7 (ADR-0270 п. 7)
 };
 
 // Зсув пулу за сідом місії і типом — ціла арифметика без RNG (ADR-0179 п. 2): бойовий RNG
@@ -322,6 +336,7 @@ export function makeEnemies(
     queen: 0,
     warden: 0,
     avatar: 0,
+    cultist: 0,
   };
   const out: Unit[] = [];
   const add = (k: EnemyKind, pos: Vec2): void => {
@@ -349,4 +364,21 @@ export function swarmCells(map: GameMap, center: Vec2, taken: readonly Vec2[], c
         if (isInside(map, c) && !isImpassable(map, c) && !busy(c)) out.push(c);
       }
   return out;
+}
+
+// п36.7 (ADR-0270 п. 3, 7): склад «Обряду» й фіналу «Зірвати ритуал» — культисти з приборканими істотами Розриву
+// (гончаки, трутні, заклинач). Перший — культист; далі навпереміну культист і істота, істоту — з CULT_BEASTS тим
+// самим окремим генератором складу (ENEMY_MIX_SALT), ліміти — як у місії (зграя одна, заклинач один).
+export const CULT_BEASTS: readonly EnemyKind[] = ['hound', 'swarm', 'caster'];
+export function cultMix(n: number, seed: number): EnemyKind[] {
+  const kinds: EnemyKind[] = [];
+  const rng = mulberry32((seed ^ ENEMY_MIX_SALT) >>> 0);
+  while (kinds.length < n) {
+    if (kinds.length % 2 === 0) kinds.push('cultist');
+    else {
+      const pool = limitPool(CULT_BEASTS, kinds, GOLEM_LIMIT);
+      kinds.push(pool[Math.floor(rng() * pool.length)]);
+    }
+  }
+  return kinds;
 }

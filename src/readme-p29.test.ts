@@ -43,7 +43,7 @@ const word = (n: number): string => {
 describe('Т.313: числа Фази 29 у README.md — числа ядра', () => {
   it('пороги загрози нових істот і перелік типів', () => {
     // Як README називає тип у переліку порогів (демон — з початку, без порогу).
-    const label: Readonly<Record<Exclude<EnemyKind, 'demon' | 'queen' | 'warden' | 'avatar'>, string>> = {
+    const label: Readonly<Record<Exclude<EnemyKind, 'demon' | 'queen' | 'warden' | 'avatar' | 'cultist'>, string>> = {
       hound: 'гончак',
       golem: 'паровий латунний голем',
       eye: 'око',

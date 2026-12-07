@@ -67,7 +67,8 @@ export type BriefTarget =
   | { kind: 'probe'; probeId: string }
   | { kind: 'incident'; incidentId: string }
   | { kind: 'seal'; region: RegionId }
-  | { kind: 'gate' | 'heart' | 'sortie' | 'finale' };
+  | { kind: 'gate' | 'heart' | 'sortie' | 'finale' }
+  | { kind: 'rite' | 'ritual' }; // п36.7 (ADR-0270): «Обряд» і «Зірвати ритуал» — смуга зі сценою з п36.8
 
 // Смуга брифінгу: сцена, назва місії й район (якщо є).
 export interface MissionBrief {
@@ -100,6 +101,9 @@ export function missionBrief(party: Party, t: BriefTarget): MissionBrief | null 
       return { scene: 'sortie', title: 'Вилазка ' + ((party.campaign.third?.sorties ?? 0) + 1) + ' по той бік' };
     case 'finale':
       return { scene: 'finale', title: 'Джерело Голосу' };
+    case 'rite':
+    case 'ritual':
+      return null; // п36.7: сцени місій «Зради в місті» — п36.8 (ADR-0270 п. 8); до них вікно без смуги
   }
 }
 

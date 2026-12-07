@@ -3477,7 +3477,13 @@ describePage('Т.75: пастка фокусу у вікнах поверх гр
     try {
       btn('btn-load-1').click();
       expect($('campaign-victory').classList.contains('hidden')).toBe(false);
-      expect(items('campaign-victory').map((b) => b.id)).toEqual(['btn-ng-plus', 'btn-hold-city', 'btn-play-again', 'btn-victory-exit']);
+      expect(items('campaign-victory').map((b) => b.id)).toEqual([
+        'btn-ng-plus',
+        'btn-hold-city',
+        'btn-betrayal',
+        'btn-play-again',
+        'btn-victory-exit',
+      ]); // п36.7: «Зрада в місті»
       expect($('ng-plus').classList.contains('hidden')).toBe(true);
       btn('btn-ng-plus').click();
       expect($('campaign-victory').classList.contains('hidden')).toBe(true);
@@ -3519,6 +3525,12 @@ describePage('Т.75: пастка фокусу у вікнах поверх гр
     try {
       btn('btn-load-1').click();
       expect($('btn-continue').classList.contains('hidden')).toBe(true);
+      // п36.7 (ADR-0270 п. 1): «Зрада в місті» — та сама партія, мета — сліди й підозрювані, рядок журналу входу
+      btn('btn-betrayal').click();
+      expect($('campaign-victory').classList.contains('hidden')).toBe(true);
+      expect($('campaign-goal').textContent).toContain('Зрада в місті: слідів 0 з 3. Підозрювані: Гнат, Ілона, Остап, Ганна.');
+      expect($('journal').textContent).toContain('⚠ Зрада в місті: культ веде хтось із голів районів');
+      btn('btn-load-1').click();
       btn('btn-hold-city').click();
       expect($('campaign-victory').classList.contains('hidden')).toBe(true);
       expect($('campaign-goal').textContent).toContain('Тримати місто. Протримались 0 діб.');

@@ -1166,6 +1166,19 @@ function validStoryEntry(e: unknown, seen: readonly string[]): e is StoryEntry {
   // п30.2 (ADR-0247): розвилка голів районів — вибір і пара різних районів, лише на своїй картці;
   // п30.3 (ADR-0248): угода — так само пара, покровитель — від одного до чотирьох різних районів
   const card = storyCard(o.card);
+  // п36.7 (ADR-0270 п. 5): слід «Зради» — вибір і підозрювані (від двох, без повторів); хибне звинувачення — один
+  // район без вибору (мовець — звинувачений)
+  if (card.accuse || o.card === 'accuse-wrong') {
+    const rg = o.regions;
+    const many = card.accuse === true;
+    return (
+      (many ? o.choice === true : o.choice === undefined) &&
+      Array.isArray(rg) &&
+      (many ? rg.length >= 2 : rg.length === 1) &&
+      new Set(rg as unknown[]).size === rg.length &&
+      (rg as unknown[]).every((id) => REGION_IDS.includes(id as RegionId))
+    );
+  }
   if (card.districtAlly || card.deal || card.patron) {
     const rg = o.regions;
     const sizeOk = card.patron ? Array.isArray(rg) && rg.length >= 1 : Array.isArray(rg) && rg.length === 2;

@@ -204,7 +204,7 @@ export type GameEvent =
   // п29.5 (ADR-0239): матка покликала зграю (у кінці ходу ворогів); бос перейшов у другу стадію (після події шкоди);
   // щит Вартового поглинув шкоду влучання (перед подією шкоди)
   | { type: 'nest_call'; unitId: string; spawned: string[] }
-  | { type: 'charge_planted'; unitId: string; pos: Vec2; left: number } // п33.4: left — незакладених після цього
+  | { type: 'charge_planted'; unitId: string; pos: Vec2; left: number; ritual?: true } // п33.4: left — незакладених після цього; п36.7: коло
   | { type: 'blast'; killed: string[] } // п33.4: вибух «Диверсії»; загиблі — далі подіями death
   | { type: 'boss_stage'; unitId: string }
   // п30.8 (ADR-0253): «Хвиля Голосу» Аватара — шкода кожному бійцю, якого він бачить (смерті — слідом)
@@ -250,6 +250,9 @@ export interface SabotageRule {
   blastTurn?: number;
   armedAt?: number; // скільки було евакуйованих у мить останнього заряду (перемога — евакуація після нього)
   blown?: true;
+  // п36.7 (ADR-0270 п. 6): фінал «Зірвати ритуал» — та сама дія бійця на клітинці, але точки — ритуальні кола: без
+  // відліку й вибуху, перемога — щойно зруйновано всі (missionOutcome); число — ліміт ходів загону.
+  ritual?: number;
 }
 
 export interface NestRule {
@@ -1816,8 +1819,14 @@ export function plantCharge(state: GameState, unitId: string): void {
   u.ap -= PLANT_AP_COST;
   s.planted[i] = true;
   const left = s.planted.filter((p) => !p).length;
-  state.log.push({ type: 'charge_planted', unitId: u.id, pos: { ...u.pos }, left });
-  if (left === 0) {
+  state.log.push({
+    type: 'charge_planted',
+    unitId: u.id,
+    pos: { ...u.pos },
+    left,
+    ...(s.ritual !== undefined ? { ritual: true as const } : {}),
+  });
+  if (left === 0 && s.ritual === undefined) {
     s.blastTurn = state.turn + s.fuse;
     s.armedAt = (state.evacuated ?? []).length;
   }
