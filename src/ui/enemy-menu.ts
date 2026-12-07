@@ -191,7 +191,7 @@ export const FACE_SHIFT = -6;
 // assets/enemy-portraits.png (клітинки 96 × 96): ряд — тип (ENEMY_ORDER), стовпець —
 // обличчя 0–3 за місцем імені в пулі типу (ENEMY_NAMES) по колу; ім'я поза пулом — обличчя 0.
 // п29.6 (ADR-0240): 384 × 960 — ряди за FACE_ORDER (ENEMY_ORDER, далі боси з одним обличчям); тип — ряд вигляду (LOOK_AS).
-// п30.9 (ADR-0254): 384 × 1056 — ряд 10 — Аватар Голосу.
+// п30.9 (ADR-0254): 384 × 1056 — ряд 10 — Аватар Голосу. п36.8 (Т.374): 384 × 1152 — ряд 11 — «Культист».
 export const ENEMY_PORTRAIT_SIZE = 40;
 export const ENEMY_FACES = 4;
 export function enemyPortraitCell(kind: EnemyKind, name: string): { col: number; row: number } {

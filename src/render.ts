@@ -205,9 +205,10 @@ export const ATLAS_FRAME = 96; // кадр атласу, px
 export const ATLAS_COLS = 5; // кадри пози: idle, walk1, walk2, fire, death (п21.6: атлас — 7 стовпців, ATLAS_AIM_COL)
 export const ATLAS_UNIT = UNIT_DRAW; // сторона кадру на полі (Т.132: 68)
 // п29.6 (ADR-0240): розмір атласа — 7 стовпців × 11 рядів (запасний шар бюста в меню на ворогові); п30.9 (ADR-0254) — 12 рядів;
-// п31.5 (Т.330, ADR-0261 п. 6) — 13: ряд 12 — цивільний (CIVILIAN_ATLAS_ROW); п31.6 (Т.331) — 14: ряд 13 — техномант
+// п31.5 (Т.330, ADR-0261 п. 6) — 13: ряд 12 — цивільний (CIVILIAN_ATLAS_ROW); п31.6 (Т.331) — 14: ряд 13 — техномант;
+// п36.8 (Т.374) — 15: ряд 14 — «Культист»
 export const UNIT_ATLAS_W = ATLAS_FRAME * 7;
-export const UNIT_ATLAS_H = ATLAS_FRAME * 14;
+export const UNIT_ATLAS_H = ATLAS_FRAME * 15;
 // п31.5 (Т.330): цивільний «Порятунку» з аркуша Gemini (`scripts/assets/convert_p31_t330.py`) — натив праворуч, як оперативник;
 // стовпці 0–2 — стоїть і крок, 3 — пригнувся (поза вогню, цивільний не стріляє), 4 — лежить. Без атласа — кодом.
 export const CIVILIAN_ATLAS_ROW = 12;
@@ -258,7 +259,7 @@ export const MUZZLE_ANCHOR: Readonly<Record<'player' | 'alien' | Exclude<EnemyKi
   queen: { x: 35, y: 24 }, // кінчик жала на хвості матки над головою (аудит PR #615: не лапа)
   warden: { x: 2, y: 44 }, // край променя з кристала Вартового
   avatar: { x: 3, y: 40 }, // п31.5 (Т.330): Аватар на ногах — край променя з кристала (`p31-t330-report.json`)
-  cultist: { x: 12, y: 44 }, // п36.7: до кадрів п36.8 — кадри привида (LOOK_AS), якір його гвинтівки
+  cultist: { x: 5, y: 46 }, // п36.8 (Т.374): кристал жезла культиста (`p36-t374-report.json`)
 };
 
 // п21.6 (ADR-0180): якір дула кадрів «угору» / «униз» у НАТИВНІЙ орієнтації (поле muzzle звіту
@@ -278,6 +279,8 @@ export const MUZZLE_AIM: Readonly<Partial<Record<keyof typeof MUZZLE_ANCHOR, Rea
   warden: { up: { x: 12, y: 7 }, down: { x: 13, y: 91 } },
   // п34.3 (Т.352, ADR-0267 В1): кадри з аркуша Gemini в одному чаті з кадрами ходу Т.330 — поле avatarAim звіту `p34-t352-report.json`
   avatar: { up: { x: 17, y: 12 }, down: { x: 13, y: 91 } },
+  // п36.8 (Т.374, ADR-0270 п. 7): кристал жезла культиста — поле cultist.aim звіту `p36-t374-report.json`
+  cultist: { up: { x: 15, y: 22 }, down: { x: 15, y: 74 } },
 };
 
 // п17.5: ряд атласа за типом ворога (ряд 0 — оперативник); без типу — демон.
@@ -295,7 +298,7 @@ export const ATLAS_ROW: Readonly<Record<EnemyKind, number>> = {
   queen: 9,
   warden: 10,
   avatar: 11, // п30.9 (ADR-0254): свій ряд з аркуша Gemini (`convert_p30_t308.py`)
-  cultist: 7, // п36.7: до кадрів п36.8 — ряд привида (atlasRowOf бере LOOK_AS)
+  cultist: 14, // п36.8 (Т.374, ADR-0270 п. 7): свій ряд з аркуша Gemini (`convert_p36_t374.py`)
 };
 export function atlasRowOf(kind: EnemyKind | undefined): number {
   return ATLAS_ROW[LOOK_AS[kind ?? 'demon']];

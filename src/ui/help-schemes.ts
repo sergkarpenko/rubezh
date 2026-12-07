@@ -7,6 +7,7 @@ import { ASSAULT_THRESHOLDS, THREAT_MAX } from '../core/campaign';
 import { KEY_PROJECTS } from '../core/research';
 import { SORTIES } from '../core/third-goal';
 import { makeSoldier } from '../core/mission';
+import { BETRAYAL_FINALE_TURNS, RITUAL_CIRCLES } from '../core/betrayal';
 
 const mult = (k: number): string => '×' + String(k).replace('.', ',');
 const arrow = '<span class="hs-arr" aria-hidden="true">→</span>';
@@ -152,6 +153,31 @@ export function goalsScheme(): string {
       goal('«Серце»', 'печаті', 'hs-rift') +
       arrow +
       goal('«По той бік»', sorties + ' вилазки', 'hs-teal') +
+      '</div>'
+  );
+}
+
+// 6. «Зрада в місті» (п36.8, Т.374, ADR-0270 п. 8): «Обряд» → слід (з одного голови знято підозру) → «Звинуватити»
+// або «Чекати слідів» → «Зірвати ритуал» (кола й ходи — з констант ядра). Фіолет культу — як кільце «Культиста».
+export function betrayalScheme(): string {
+  const circles = RITUAL_CIRCLES === 3 ? '3 кола' : RITUAL_CIRCLES + ' кіл';
+  return scheme(
+    'hs-betrayal',
+    'Зрада в місті: кожен виграний «Обряд» дає слід, і з одного голови знято підозру. Влучне звинувачення відкриває «Зірвати ритуал»: ' +
+      circles +
+      ' за ' +
+      BETRAYAL_FINALE_TURNS +
+      ' ходів.',
+    '<div class="hs-chain">' +
+      '<i>«Зрада в місті»:</i>' +
+      node('«Обряд»', 'hs-cult') +
+      arrow +
+      node('Слід · −1 підозра') +
+      arrow +
+      node('«Звинуватити»', 'hs-amber') +
+      '<i>або «Чекати слідів»</i>' +
+      arrow +
+      node('«Зірвати ритуал» · ' + circles + ' · ' + BETRAYAL_FINALE_TURNS + ' ходів', 'hs-good') +
       '</div>'
   );
 }

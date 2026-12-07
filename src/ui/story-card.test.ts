@@ -198,13 +198,16 @@ describe('п27.3: HTML картки', () => {
 
 // п35.2 (Т.359, ADR-0268 п. 1–2; рішення власника «А1 ліворуч · схвалюю»): сцени 16:9 22 карток віх
 describe('п35.2: сцени карток віх', () => {
-  it('сцену мають рівно 22 картки віх: 14 від start до victory-2 і 8 від third-goal до victory-3', () => {
+  it('сцену мають рівно 28 карток віх: 14 від start до victory-2, 8 від third-goal до victory-3 і 6 «Зради в місті»', () => {
     const ids = STORY_CARDS.map((c) => c.id);
     const first = ids.slice(ids.indexOf('start'), ids.indexOf('victory-2') + 1);
     const third = ids.slice(ids.indexOf('third-goal'), ids.indexOf('victory-3') + 1);
     expect(first).toHaveLength(14);
     expect(third).toHaveLength(8);
-    expect([...STORY_SCENE_CARDS]).toEqual([...first, ...third]);
+    // п36.8 (Т.374, ADR-0270 п. 8): шість карток «Зради» — одразу після victory-3
+    const betrayal = ids.slice(ids.indexOf('betrayal'), ids.indexOf('victory-4') + 1);
+    expect(betrayal).toEqual(['betrayal', 'betrayal-clue', 'accuse-wrong', 'betrayal-exposed', 'betrayal-finale-lost', 'victory-4']);
+    expect([...STORY_SCENE_CARDS]).toEqual([...first, ...third, ...betrayal]);
   });
   it('кожна картка віхи має файл сцени, решта — без сцени', () => {
     for (const id of STORY_SCENE_CARDS) expect(storySceneUrl(id), id).toMatch(/scenes\/.+\.webp|^data:image\/webp/);

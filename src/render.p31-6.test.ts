@@ -47,7 +47,7 @@ function ctxRec(): { ctx: CanvasRenderingContext2D; calls: Call[] } {
   );
   return { ctx: ctx as unknown as CanvasRenderingContext2D, calls };
 }
-const atlasImg = { width: 672, height: 1344 } as unknown as CanvasImageSource;
+const atlasImg = { width: 672, height: 1440 } as unknown as CanvasImageSource;
 const make: MakeOffscreen = (w, h) =>
   ({ width: w, height: h, getContext: () => new Proxy({}, { get: () => () => undefined, set: () => true }) }) as never;
 // [рядок, стовпець] кадрів атласа бійців
@@ -81,7 +81,7 @@ describe('п31.6: техномант — кадри свого ряду атла
 
   it('ряд 13 — останній ряд атласа; стоїть — стовпець «стій», загиблий — «лежить»', () => {
     expect(TECHNOMANCER_ATLAS_ROW).toBe(13);
-    expect(UNIT_ATLAS_H).toBe((TECHNOMANCER_ATLAS_ROW + 1) * ATLAS_FRAME);
+    expect(UNIT_ATLAS_H).toBe((TECHNOMANCER_ATLAS_ROW + 2) * ATLAS_FRAME); // п36.8 (Т.374): після техноманта — ряд культиста
     const live = ctxRec();
     drawUnitSprite(live.ctx, { ...v, hp: 8 });
     expect(cells(live.calls)).toEqual([[TECHNOMANCER_ATLAS_ROW, ATLAS_POSE_COL.idle]]);

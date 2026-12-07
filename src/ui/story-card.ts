@@ -37,7 +37,7 @@ import speakersUrl from '../../assets/speakers.png';
 // мальований»). Glob дає лише адреси: файл вантажиться, коли картка з'являється (лениво). Решта 33 картки — без сцени.
 const SCENE_FILES = import.meta.glob<string>('../../assets/scenes/*.webp', { eager: true, query: '?url', import: 'default' });
 
-/** Картки віх зі сценою: 14 першої й другої мети і 8 третьої (ADR-0268 п. 1). */
+/** Картки віх зі сценою: 14 першої й другої мети, 8 третьої (ADR-0268 п. 1) і 6 «Зради в місті» (п36.8). */
 export const STORY_SCENE_CARDS: readonly string[] = [
   'start',
   'first-probe',
@@ -61,6 +61,14 @@ export const STORY_SCENE_CARDS: readonly string[] = [
   'sortie-lost',
   'finale-lost',
   'victory-3',
+  // п36.8 (Т.374, ADR-0270 п. 8; рішення власника «Як радиш · схвалюю»): шість сцен «Зради в місті» — голову-зрадника
+  // сцени не показують (він різний у кожній партії)
+  'betrayal',
+  'betrayal-clue',
+  'accuse-wrong',
+  'betrayal-exposed',
+  'betrayal-finale-lost',
+  'victory-4',
 ];
 /** Розмір файла сцени, px (16:9; на телефоні 343 CSS px × 2). */
 export const SCENE_W = 688;

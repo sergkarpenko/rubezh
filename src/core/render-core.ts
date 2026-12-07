@@ -1240,7 +1240,7 @@ export const ENEMY_LOOK: Record<EnemyKind, { ring: string }> = {
   queen: { ring: '#ffd23f' }, // п29.5 (ADR-0239): боси — золоте кільце (і рамка боса, BOSS_FRAME)
   warden: { ring: '#ffd23f' },
   avatar: { ring: '#ffd23f' }, // п30.8 (ADR-0253): третій бос — те саме золото
-  cultist: { ring: '#9b5cff' }, // п36.7 (ADR-0270 п. 8): фіолет культу (кадри Gemini — п36.8)
+  cultist: { ring: '#9b5cff' }, // п36.7 (ADR-0270 п. 8): фіолет культу
 };
 // п29.5 (ADR-0239): рамка боса на полі — подвійне кільце кольору боса (до аркушів п29.6)
 export const BOSS_FRAME = '#ffd23f';
@@ -1259,11 +1259,12 @@ export const LOOK_AS: Readonly<Record<EnemyKind, EnemyKind>> = {
   queen: 'queen',
   warden: 'warden',
   avatar: 'avatar', // п30.9 (ADR-0254): свої кадри й бюст (до п30.9 — Вартового, ADR-0253)
-  cultist: 'shadow', // п36.7 (ADR-0270 п. 8): до кадрів Gemini (п36.8) — кадри й бюст привида, кільце фіолетове
+  cultist: 'cultist', // п36.8 (Т.374, ADR-0270 п. 7): свої кадри й бюст з аркушів Gemini (до п36.8 — привида)
 };
 // п29.6 (ADR-0240): ряд бюста ворога (assets/enemy-portraits.png) — порядок ENEMY_ORDER, далі боси
 // п30.9 (ADR-0254): ряд 10 — бюст Аватара Голосу (явний перелік, урок 294 (е))
-export const FACE_ORDER: readonly EnemyKind[] = [...ENEMY_ORDER, 'queen', 'warden', 'avatar'];
+// п36.8 (Т.374): ряд 11 — бюст «Культиста»
+export const FACE_ORDER: readonly EnemyKind[] = [...ENEMY_ORDER, 'queen', 'warden', 'avatar', 'cultist'];
 // п29.3: прозорість привида на полі (лише видимого — невидимий не малюється)
 export const SHADOW_ALPHA = 0.6;
 export const HELMET_SHAPES = 3;

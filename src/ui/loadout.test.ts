@@ -275,8 +275,8 @@ describe('п29.10: модуль, броня, шашка й глушник у в�
 
 // п35.3 (Т.360, ADR-0268 п. 3; рішення власника «А · схвалюю»): смуга брифінгу — сцена типу місії, назва й район
 describe('смуга брифінгу (п35.3)', () => {
-  it('у кожного з 13 типів місій є файл сцени; кожен тип інциденту має свою сцену', () => {
-    expect(MISSION_SCENE_IDS).toHaveLength(13);
+  it('у кожного з 15 типів місій є файл сцени; кожен тип інциденту має свою сцену', () => {
+    expect(MISSION_SCENE_IDS).toHaveLength(15); // п36.8 (Т.374): «Обряд» і «Зірвати ритуал»
     for (const id of MISSION_SCENE_IDS) expect(missionSceneUrl(id), id).not.toBeNull();
     expect(new Set(INCIDENT_TYPES.map((t) => INCIDENT_SCENE[t])).size).toBe(INCIDENT_TYPES.length);
   });
@@ -304,6 +304,20 @@ describe('смуга брифінгу (п35.3)', () => {
     expect(missionBrief(party, { kind: 'heart' })).toEqual({ scene: 'heart', title: 'Серце Розриву' });
     expect(missionBrief(party, { kind: 'sortie' })).toEqual({ scene: 'sortie', title: 'Вилазка 1 по той бік' });
     expect(missionBrief(party, { kind: 'finale' })).toEqual({ scene: 'finale', title: 'Джерело Голосу' });
+  });
+
+  // п36.8 (Т.374, ADR-0270 п. 8): «Обряд» — район активного обряду, «Зірвати ритуал» — район зрадника; без стану — без району
+  it('брифінг «Зради в місті»: сцени «Обряду» й «Зірвати ритуал», район — з обряду й зрадника', () => {
+    expect(missionBrief(party, { kind: 'rite' })).toEqual({ scene: 'rite', title: 'Обряд' });
+    expect(missionBrief(party, { kind: 'ritual' })).toEqual({ scene: 'ritual', title: 'Зірвати ритуал' });
+    const p = { ...party, campaign: { ...party.campaign } };
+    p.campaign.betrayal = { traitor: 'east', suspects: ['east', 'west'], clues: 2, day: 30, ritualDay: 30, riteDay: 31 };
+    expect(missionBrief(p, { kind: 'ritual' })).toEqual({ scene: 'ritual', title: 'Зірвати ритуал', region: 'east' });
+    expect(missionBrief(p, { kind: 'rite' })).toEqual({ scene: 'rite', title: 'Обряд' });
+    p.campaign.betrayal.rite = { region: 'north', pos: { x: 3, y: 4 }, spawnedAt: 0, expiresAt: 720 };
+    expect(missionBrief(p, { kind: 'rite' })).toEqual({ scene: 'rite', title: 'Обряд', region: 'north' });
+    expect(missionSceneUrl('rite')).not.toBeNull();
+    expect(missionSceneUrl('ritual')).not.toBeNull();
   });
 
   it('розмітка: сцена, назва, «район «…»» — під заголовком, над картками; без брифінгу смуги немає', () => {
