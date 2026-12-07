@@ -37,7 +37,7 @@ import { advanceTime, detectedProbes, geoClock, missionTargets, type Probe } fro
 import { hangarSensors } from '../src/core/intercept';
 import { findPath, pathApCost, sideVisibleCells } from '../src/core/map';
 import { completeIncident, rewardTrophyMult } from '../src/core/incidents';
-import { completeMission, createMission, missionOutcome, type Mission, type MissionOutcome } from '../src/core/mission';
+import { completeMission, createMission, missionOutcome, textSeed, type Mission, type MissionOutcome } from '../src/core/mission';
 import { awardTrophies, radarRange, squadSize } from '../src/core/research';
 import { createParty, type Party } from '../src/core/save';
 import { applyMissionResult, chooseBranch, chooseRole, deployRoles, hospitalTick, missionSquad, readySoldiers } from '../src/core/squad';
@@ -49,6 +49,28 @@ import { byGender } from '../src/ui/text';
 interface SquadSnapshot {
   from: number; // індекс логу до передачі ходу демонам
   hp: Map<string, number>; // HP живих оперативників
+}
+
+// п36.2 (Т.368, беклог 272 (г), 366 (а)): погода місії — незалежний оракул `missionSky` (src/ui/ambient.ts тягне
+// `render` → картинки, у Node не імпортується): хеш брифінгу FNV-1a ядра, старші біти, ваги районів — літералом
+// (рішення власника 1 ADR-0233). Зміна ваг чи хешу — зміна й цього оракула (гейт саме для цього).
+export type MirrorSky = 'clear' | 'fog' | 'rain' | 'downpour';
+const SKY_ORDER: readonly MirrorSky[] = ['clear', 'fog', 'rain', 'downpour'];
+const SKY_WEIGHTS_PCT: Readonly<Record<string, readonly number[]>> = {
+  west: [30, 30, 30, 10],
+  north: [50, 20, 20, 10],
+  east: [35, 30, 25, 10],
+  south: [15, 25, 35, 25],
+};
+export function skyOf(briefing: { readonly probeId: string; readonly minute: number; readonly region?: string }): MirrorSky | null {
+  if (briefing.region === undefined) return null; // штурм бази, Брама, «Серце» — без погоди
+  const roll = (textSeed('sky:' + briefing.probeId + ':' + briefing.minute) >>> 16) % 100;
+  let acc = 0;
+  for (let i = 0; i < SKY_ORDER.length; i++) {
+    acc += SKY_WEIGHTS_PCT[briefing.region]![i]!;
+    if (roll < acc) return SKY_ORDER[i]!;
+  }
+  throw new Error('ваги погоди «' + briefing.region + '» не дають 100 %');
 }
 
 export interface MoveOption {

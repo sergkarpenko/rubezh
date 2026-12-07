@@ -8,7 +8,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { scenarioParty } from '../src/core/scenarios';
 import { battleThemeIndex, geoThemeIndex, THEMES } from '../src/ui/music';
-import { CoreMirror } from './mirror';
+import { CoreMirror, skyOf } from './mirror';
 
 // Рецепти фону району (`src/ui/district-sound.ts`) тут дзеркалом: модуль тягне `ambient` → `render` → картинки,
 // які Node під Playwright не завантажує. Зміна рецепта — зміна й цієї таблиці (гейт саме для цього).
@@ -19,11 +19,11 @@ const CLEAR: Record<string, Noise> = {
   east: { filter: 'highpass', freq: 3000 },
   south: { filter: 'lowpass', freq: 420 },
 };
-const WEATHER: Noise[] = [
-  { filter: 'lowpass', freq: 380 }, // туман
-  { filter: 'lowpass', freq: 2200 }, // дощ
-  { filter: 'lowpass', freq: 1500 }, // злива
-];
+const WEATHER: Record<'fog' | 'rain' | 'downpour', Noise> = {
+  fog: { filter: 'lowpass', freq: 380 },
+  rain: { filter: 'lowpass', freq: 2200 },
+  downpour: { filter: 'lowpass', freq: 1500 },
+};
 const TONES: Record<string, number[]> = { west: [], north: [60, 120, 240], east: [48, 96], south: [] };
 
 // Записувальний AudioContext: вузли з id, зв'язками connect і викликами параметрів.
@@ -254,9 +254,10 @@ for (const [scenario, index] of BEDS) {
     } else {
       await expect.poll(async () => bedView(await audio(page)) !== null, { timeout: 10_000 }).toBe(true);
       const got = bedView(await audio(page))!;
-      // шум — власний району (ясно) або погодний; точну погоду (`missionSky`) тут не відтворюємо
+      // шум — власний району (ясно) або погодний; п36.2 (Т.368, беклог 366 (а)): точна погода брифінгу — оракул `skyOf`
+      const sky = skyOf(mission.briefing)!;
       const noise = { filter: got.filter, freq: got.freq };
-      expect([CLEAR[region]!, ...WEATHER], `шум фону «${region}»: ${JSON.stringify(noise)}`).toContainEqual(noise);
+      expect(noise, `шум фону «${region}», погода «${sky}»`).toEqual(sky === 'clear' ? CLEAR[region]! : WEATHER[sky]);
       expect([...got.tones].sort((x, y) => x - y)).toEqual(TONES[region]);
     }
     expect(errors).toEqual([]);
