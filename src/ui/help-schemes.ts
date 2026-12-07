@@ -8,6 +8,7 @@ import { KEY_PROJECTS } from '../core/research';
 import { SORTIES } from '../core/third-goal';
 import { makeSoldier } from '../core/mission';
 import { BETRAYAL_FINALE_TURNS, RITUAL_CIRCLES } from '../core/betrayal';
+import { ACCUSE_WAIT } from './story-texts';
 
 const mult = (k: number): string => '×' + String(k).replace('.', ',');
 const arrow = '<span class="hs-arr" aria-hidden="true">→</span>';
@@ -157,27 +158,36 @@ export function goalsScheme(): string {
   );
 }
 
-// 6. «Зрада в місті» (п36.8, Т.374, ADR-0270 п. 8): «Обряд» → слід (з одного голови знято підозру) → «Звинуватити»
-// або «Чекати слідів» → «Зірвати ритуал» (кола й ходи — з констант ядра). Фіолет культу — як кільце «Культиста».
+// 6. «Зрада в місті» (п36.8, Т.374, ADR-0270 п. 8; рішення власника «Як радиш · схвалюю»): вузли й підпис — дослівно з
+// переліку: «Обряд» → «Слід» → «Звинуватити» / «Чекати слідів» → «Зірвати ритуал»; кола й ходи — з констант ядра.
+// Фіолет культу — як кільце «Культиста».
+// Множина: 1 коло / ходу (не вживається), 2–4 кола / ходи, 5+ кіл / ходів (11–14 — кіл / ходів).
+function plural(n: number, one: string, few: string, many: string): string {
+  const d = n % 10;
+  const dd = n % 100;
+  if (d === 1 && dd !== 11) return n + ' ' + one;
+  if (d >= 2 && d <= 4 && (dd < 12 || dd > 14)) return n + ' ' + few;
+  return n + ' ' + many;
+}
 export function betrayalScheme(): string {
-  const circles = RITUAL_CIRCLES === 3 ? '3 кола' : RITUAL_CIRCLES + ' кіл';
   return scheme(
     'hs-betrayal',
     'Зрада в місті: кожен виграний «Обряд» дає слід, і з одного голови знято підозру. Влучне звинувачення відкриває «Зірвати ритуал»: ' +
-      circles +
+      plural(RITUAL_CIRCLES, 'коло', 'кола', 'кіл') +
       ' за ' +
-      BETRAYAL_FINALE_TURNS +
-      ' ходів.',
+      plural(BETRAYAL_FINALE_TURNS, 'хід', 'ходи', 'ходів') +
+      '.',
     '<div class="hs-chain">' +
       '<i>«Зрада в місті»:</i>' +
       node('«Обряд»', 'hs-cult') +
       arrow +
-      node('Слід · −1 підозра') +
+      node('«Слід»') +
       arrow +
       node('«Звинуватити»', 'hs-amber') +
-      '<i>або «Чекати слідів»</i>' +
+      '<i>/</i>' +
+      node('«' + ACCUSE_WAIT + '»') +
       arrow +
-      node('«Зірвати ритуал» · ' + circles + ' · ' + BETRAYAL_FINALE_TURNS + ' ходів', 'hs-good') +
+      node('«Зірвати ритуал»', 'hs-good') +
       '</div>'
   );
 }

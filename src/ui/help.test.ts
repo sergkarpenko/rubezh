@@ -524,7 +524,7 @@ describe('п27.8: вкладка «Сюжет»', () => {
     const col = document.querySelector('#help-story .hs-betrayal')!.parentElement!;
     expect(col.querySelector('h3')!.textContent).toBe('Третя мета');
     expect(col.querySelector('.hs-betrayal')!.textContent).toBe(
-      '«Зрада в місті»:«Обряд»→Слід · −1 підозра→«Звинуватити»або «Чекати слідів»→«Зірвати ритуал» · 3 кола · 10 ходів'
+      '«Зрада в місті»:«Обряд»→«Слід»→«Звинуватити»/«Чекати слідів»→«Зірвати ритуал»'
     );
   });
 

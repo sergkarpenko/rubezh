@@ -4,15 +4,18 @@
 Сирці — у теці (аргумент; типово assets-src/, поза git), рішення власника 07.12.2026 «Як радиш · схвалюю»:
   scenes-1.jpg  — 2 × 2: betrayal, betrayal-clue, accuse-wrong, betrayal-exposed (сцени карток);
   scenes-2.jpg  — 2 × 2: betrayal-finale-lost, victory-4 (сцени карток), rite, ritual (сцени брифінгу);
+  scenes-3.jpg  — одна сцена 16:9: accuse-wrong (аудит PR: панель scenes-1 мала культистів у натовпі й прицілені
+                  гвинтівки — перегенеровано без них; панель scenes-1 не береться);
   cultist-pose.jpg — 5 поз (стоїть, крок, крок, постріл, лежить), хромакей #00FF00, обличчям ПРАВОРУЧ;
   cultist-aim.jpg  — 3 пози: стоїть, постріл угору, постріл униз;
-  cultist-bust.jpg — два бюсти, береться перший.
+  cultist-bust.jpg — два бюсти, береться перший; він же — у стовпцях 1–3 (культист у масці, обличчя одне, а меню
+                     бере стовпець за іменем — 8 імен, i % 4; аудит PR: порожні стовпці давали чорний квадрат).
 Результат:
   assets/scenes/<id>.webp, assets/missions/<id>.webp — 688 × 384 (поділ, обрізка — convert_scenes_t359.py; яскравість
     не вища за середню сцен віх — darken_to з convert_missions_t360.py);
   assets/units-atlas.png — 672 × 1440: ряди 0–13 без змін (перевірка), ряд 14 — «Культист» (ATLAS_ROW.cultist),
     стовпці 0–4 — пози, 5–6 — постріл угору / униз;
-  assets/enemy-portraits.png — 384 × 1152: ряди 0–10 без змін (перевірка), ряд 11 — «Культист» (FACE_ORDER);
+  assets/enemy-portraits.png — 384 × 1152: ряди 0–10 без змін (перевірка), ряд 11 — «Культист» (FACE_ORDER), усі 4 стовпці;
   scripts/assets/p36-t374-report.json — панелі сцен, масштаби, якорі дула (MUZZLE_ANCHOR, MUZZLE_AIM у src/render.ts).
 Запуск з кореня репозиторію: python3 scripts/assets/convert_p36_t374.py [тека сирців]
 """
@@ -43,7 +46,7 @@ FACE_ROW = 11  # = FACE_ORDER.indexOf('cultist')
 OLD_FACE_ROWS = 11
 # сцени: (аркуш, тека, id панелей зліва вгорі, справа вгорі, зліва внизу, справа внизу)
 SHEETS = [
-    ('scenes-1.jpg', ['scenes'] * 4, ['betrayal', 'betrayal-clue', 'accuse-wrong', 'betrayal-exposed']),
+    ('scenes-1.jpg', ['scenes'] * 4, ['betrayal', 'betrayal-clue', None, 'betrayal-exposed']),
     ('scenes-2.jpg', ['scenes', 'scenes', 'missions', 'missions'], ['betrayal-finale-lost', 'victory-4', 'rite', 'ritual']),
 ]
 
@@ -63,12 +66,22 @@ def scenes(report):
         quads = [(0, 0, sx, sy), (sx, 0, iw, sy), (0, sy, sx, ih), (sx, sy, iw, ih)]
         sheet = {'size': [iw, ih], 'split': [sx, sy]}
         for d, scene, q in zip(dirs, ids, quads):
+            if scene is None:
+                continue
             pic, crop = cover(img, trim_dark(lum, q))
             before = mean_lum(pic)
             pic, gamma = darken_to(pic, target)
             pic.save(ROOT / 'assets' / d / (scene + '.webp'), 'WEBP', quality=80, method=6)
             sheet[scene] = {'crop': list(crop), 'lum': round(before, 1), 'gamma': gamma}
         out[name] = sheet
+    # одна сцена на аркуш — без поділу, лише обрізка до 16:9
+    img = Image.open(SRC / 'scenes-3.jpg').convert('RGB')
+    lum = np.asarray(img.convert('L'), dtype=np.float32)
+    pic, crop = cover(img, trim_dark(lum, (0, 0, *img.size)))
+    before = mean_lum(pic)
+    pic, gamma = darken_to(pic, target)
+    pic.save(ROOT / 'assets/scenes/accuse-wrong.webp', 'WEBP', quality=80, method=6)
+    out['scenes-3.jpg'] = {'size': list(img.size), 'accuse-wrong': {'crop': list(crop), 'lum': round(before, 1), 'gamma': gamma}}
     report['scenes'] = out
 
 
@@ -99,7 +112,10 @@ def busts(report):
         raise SystemExit(f'несподіваний розмір бюстів: {oldf.shape}')
     faces = np.zeros((por.CELL * (OLD_FACE_ROWS + 1), por.CELL * 4, 3), np.uint8)
     faces[: por.CELL * OLD_FACE_ROWS] = oldf[: por.CELL * OLD_FACE_ROWS]
-    faces[FACE_ROW * por.CELL : (FACE_ROW + 1) * por.CELL, 0 : por.CELL] = cell
+    for col in range(4):
+        faces[FACE_ROW * por.CELL : (FACE_ROW + 1) * por.CELL, col * por.CELL : (col + 1) * por.CELL] = cell
+    if faces[FACE_ROW * por.CELL :].reshape(por.CELL, 4, por.CELL, 3).max(axis=(0, 2, 3)).min() == 0:
+        raise SystemExit('порожній стовпець бюста культиста')
     if not np.array_equal(faces[: por.CELL * OLD_FACE_ROWS], oldf[: por.CELL * OLD_FACE_ROWS]):
         raise SystemExit('змінились ряди 0–10 бюстів ворогів')
     Image.fromarray(faces, 'RGB').save(FACES, optimize=True)
