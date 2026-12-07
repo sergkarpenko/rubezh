@@ -194,6 +194,46 @@ describe('п36.6: фінал «Зірвати ритуал» і після нь�
   });
 });
 
+describe('п36.6: аудит — крайні випадки', () => {
+  const same = (p: Party): void => {
+    const json = serializeParty(p);
+    expect(serializeParty(deserializeParty(json))).toBe(json);
+  };
+
+  it('«Обряд» у районі зрадника знімає першого невинного; хибне звинувачення до одного підозрюваного — викрито', () => {
+    const p = inBetrayal();
+    const b = p.campaign.betrayal!;
+    nextDay(p);
+    b.rite!.region = b.traitor;
+    completeRite(p, 'перемога');
+    expect(b.suspects).not.toContain(REGION_IDS.find((id) => id !== b.traitor));
+    same(p); // чекає звинувачення
+    accuse(p, null);
+    nextDay(p);
+    completeRite(p, 'перемога');
+    accuse(
+      p,
+      b.suspects.find((id) => id !== b.traitor)!
+    );
+    expect(b.suspects).toEqual([b.traitor]);
+    expect(betrayalFinaleOpen(p)).toBe(true);
+    same(p); // викрито, фінал чекає
+    completeBetrayalFinale(p, 'поразка');
+    same(p); // повтор фіналу
+  });
+
+  it('загроза 100 під час «Зради» — поразка, далі тік нічого не робить; сейв читається', () => {
+    const p = inBetrayal();
+    p.campaign.threat = 99;
+    for (let i = 0; i < 2; i++) nextDay(p);
+    expect(p.campaign.status).toBe('поразка');
+    const n = p.geo.log.length;
+    nextDay(p);
+    expect(p.geo.log.length).toBe(n);
+    same(p);
+  });
+});
+
 describe('п36.6: сейв v8 і детермінізм', () => {
   it('save → load → save — ті самі дані; зіпсоване поле — throw', () => {
     const p = inBetrayal();
@@ -215,6 +255,7 @@ describe('п36.6: сейв v8 і детермінізм', () => {
     expect(() => deserializeParty(bad((b) => (b.accuse = 1)))).toThrow();
     expect(() => deserializeParty(bad((b) => (b.finaleReadyAt = 0)))).toThrow();
     expect(() => deserializeParty(bad((b) => (b.suspects = [b.traitor])))).toThrow(); // викрито — без «Обряду» і з фіналом
+    expect(() => deserializeParty(bad((b) => (b.clues = 1)))).toThrow(); // слід без знятого підозрюваного
     const d = JSON.parse(json);
     d.state.campaign.defeatDay = d.state.campaign.betrayal.day - 1;
     expect(() => deserializeParty(JSON.stringify(d))).toThrow();

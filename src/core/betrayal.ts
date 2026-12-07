@@ -261,6 +261,8 @@ export function validBetrayal(v: unknown, c: { status: unknown; third?: unknown;
   if (b.rite !== undefined && !validRite(b.rite)) return false;
   const exposed = s.length === 1;
   if (b.rite !== undefined && exposed) return false;
+  // аудит п36.6: слід знімає одного невинного, тож слідів не більше, ніж знятих; три сліди — викрито
+  if ((b.clues as number) + s.length > REGION_IDS.length || (!exposed && b.clues === BETRAYAL_CLUES)) return false;
   if (b.accuse !== undefined && (b.accuse !== true || exposed)) return false;
   const won = b.victoryDay !== undefined || b.score !== undefined;
   if (won && (!exposed || !int(b.victoryDay, day) || !validScore(b.score) || b.rite !== undefined)) return false;
