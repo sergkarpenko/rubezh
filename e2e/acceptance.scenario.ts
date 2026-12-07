@@ -2525,6 +2525,12 @@ test('п29.10: «Грім», модуль, броня, шашка й глушн�
 // сцена місії зонда завантажена, 120 px (до 500 px заввишки — 64), підпис «Зонд-…» і «район «…»», смуга між
 // заголовком і картками бійців; «Висадити загін» і «Скасувати» — у межах вікна.
 async function expectBriefStrip(page: Page, label: string): Promise<void> {
+  // сцена вантажиться, коли вікно відкривається — чекати, а не знімати одразу (аудит PR #710)
+  await expect
+    .poll(() => page.locator('#loadout-dialog img.lo-scene').evaluate((i) => (i as HTMLImageElement).naturalWidth), {
+      message: `${label}: сцена місії не завантажилась`,
+    })
+    .toBe(688);
   const m = await page.evaluate(() => {
     const strip = document.querySelector<HTMLElement>('#loadout-dialog .lo-brief')!;
     const img = strip.querySelector<HTMLImageElement>('img.lo-scene')!;

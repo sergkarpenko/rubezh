@@ -28,6 +28,7 @@ OUT = ROOT / 'assets/missions'
 REF = ROOT / 'assets/scenes'
 REPORT = Path(__file__).resolve().parent / 'missions-t360-report.json'
 BRIGHT_TOL = 1.05
+LUMA = np.array([0.299, 0.587, 0.114], dtype=np.float32)  # ваги PIL 'L'
 
 SHEETS = {
     'missions-1.jpg': ['probe-scout', 'probe-harvester', 'inc-rescue', 'inc-escort'],
@@ -49,7 +50,7 @@ def darken_to(img, target):
     lo, hi = 1.0, 3.0
     for _ in range(20):
         g = (lo + hi) / 2
-        if (np.power(a, g) * 255).mean(axis=2).mean() > target:  # приблизно L
+        if (np.power(a, g) * LUMA).sum(axis=2).mean() * 255 > target:  # L тими самими вагами, що PIL 'L' (аудит PR #710)
             lo = g
         else:
             hi = g
