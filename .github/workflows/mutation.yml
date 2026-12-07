@@ -1,7 +1,7 @@
 # Мутаційний прогін ядра за розкладом (ADR-0084; інструмент і склад прогону — ADR-0083;
 # частини й пропуск масових симуляцій — ADR-0271).
 # Вимірювання, а не гейт: порога немає, чек не обов'язковий, мерж не блокує.
-# Файли ядра ділить на SHARDS частин scripts/mutation-shard.mjs; кожна частина — окрема
+# Файли ядра (великі — шматками рядків) ділить на SHARDS частин scripts/mutation-shard.mjs; кожна частина — окрема
 # джоба. Джоба `report` зливає звіти частин (scripts/mutation-merge.mjs) і дає зведення
 # прогону (таблиця за файлами) і артефакт `mutation-report` (index.html + mutation.json).
 #
@@ -45,7 +45,7 @@ defaults:
 
 env:
   # Число частин; матриця нижче — 1..SHARDS (ADR-0271)
-  SHARDS: 6
+  SHARDS: 8
 
 jobs:
   changed:
@@ -85,14 +85,14 @@ jobs:
     needs: changed
     if: needs.changed.outputs.run == 'true'
     runs-on: ubuntu-latest
-    # Частина з ≈ 3 000 мутантів іде ≈ 25–35 хв (проба 07.12.2026: ai.ts, 1 195 мутантів —
-    # 10 хв на чотирьох ядрах); запас — на повільний раннер
+    # Проба 07.12.2026 (шість частин цілими файлами): 4,5–41 хв, а частина з combat.ts —
+    # понад 70 хв; тепер великі файли порізано на шматки (scripts/mutation-shard.mjs)
     timeout-minutes: 90
     strategy:
       # Упала одна частина — решта все одно міряє; зведення назве, яких частин бракує
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

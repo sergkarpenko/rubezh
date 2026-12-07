@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // scripts/mutation-merge.mjs — один звіт із частин мутаційного прогону (ADR-0271).
-// Зливає mutation.json частин (файли не перетинаються — scripts/mutation-shard.mjs) у
+// Зливає mutation.json частин (файл, порізаний на шматки, — з кількох частин) у
 // <тека>/mutation.json і <тека>/index.html — той самий вигляд, що дає HTML-звіт Stryker.
 // Запуск: node scripts/mutation-merge.mjs <тека звіту> <mutation.json частини>...
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -15,16 +15,55 @@ if (!outDir || inputs.length === 0) {
 
 const reports = inputs.map((path) => JSON.parse(readFileSync(path, 'utf8')));
 const merged = { ...reports[0], files: {}, testFiles: {} };
-for (const report of reports) {
-  for (const [file, value] of Object.entries(report.files)) {
-    if (file in merged.files) {
-      console.error(`Файл ${file} — у двох частинах: розбиття зламане`);
+
+// Номери мутантів і тестів Stryker дає в межах одного прогону, тож у частинах вони
+// повторюються. Тест — той самий за файлом і назвою: йому один номер на весь звіт;
+// мутант — номер частини й свій номер.
+const testIds = new Map();
+reports.forEach((report, part) => {
+  const local = new Map();
+  for (const [file, { tests, ...rest }] of Object.entries(report.testFiles ?? {})) {
+    const target = (merged.testFiles[file] ??= { ...rest, tests: [] });
+    for (const test of tests) {
+      const key = `${file}\u0000${test.name}`;
+      if (!testIds.has(key)) {
+        testIds.set(key, String(testIds.size));
+        target.tests.push({ ...test, id: testIds.get(key) });
+      }
+      local.set(test.id, testIds.get(key));
+    }
+  }
+  const remap = (ids) => ids?.map((id) => local.get(id) ?? id);
+  for (const [file, { mutants, ...rest }] of Object.entries(report.files)) {
+    // Файл, порізаний на шматки рядків (scripts/mutation-shard.mjs), — у кількох частинах
+    const target = (merged.files[file] ??= { ...rest, mutants: [] });
+    if (target.source !== rest.source) {
+      console.error(`Файл ${file}: різний сирець у частинах — прогін не з одного коміту`);
       process.exit(1);
     }
-    merged.files[file] = value;
+    for (const mutant of mutants) {
+      target.mutants.push({
+        ...mutant,
+        id: `${part + 1}-${mutant.id}`,
+        coveredBy: remap(mutant.coveredBy),
+        killedBy: remap(mutant.killedBy),
+      });
+    }
   }
-  // Тести однакові в усіх частинах; беремо об'єднання, щоб посилання мутантів на тести знаходились
-  Object.assign(merged.testFiles, report.testFiles ?? {});
+});
+
+// Шматки файла не перетинаються: той самий мутант (місце й заміна) у двох частинах —
+// розбиття зламане, бал вийшов би завищеним
+for (const [file, { mutants }] of Object.entries(merged.files)) {
+  const seen = new Set();
+  for (const { mutatorName, replacement, location } of mutants) {
+    const key = JSON.stringify([mutatorName, replacement, location]);
+    if (seen.has(key)) {
+      console.error(`Файл ${file}: мутант ${mutatorName} у ${location.start.line}:${location.start.column} — у двох частинах`);
+      process.exit(1);
+    }
+    seen.add(key);
+  }
 }
 
 // Конфіг у звіті — з першої частини; `mutate` — файли всіх частин
