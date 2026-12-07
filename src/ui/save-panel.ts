@@ -215,10 +215,11 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
   function autosave(): void {
     if (!storageOk || deps.canAutosave?.() !== true) return;
     if (deps.inBattle() || deps.interceptBusy() || deps.isGameOver()) return;
-    const party = deps.getParty();
-    const snap = progressSnapshot(party);
-    if (snap === autoSnapshot) return;
+    // аудит PR #709: і серіалізація всередині try — помилка не перериває renderAll
     try {
+      const party = deps.getParty();
+      const snap = progressSnapshot(party);
+      if (snap === autoSnapshot) return;
       localStorage.setItem(AUTO_KEY, serializeParty(party, new Date().toISOString()));
       autoSnapshot = snap;
     } catch {
@@ -266,7 +267,8 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
     try {
       if (slot === AUTO_SLOT) {
         localStorage.removeItem(AUTO_KEY);
-        autoSnapshot = null;
+        // аудит PR #709: видалений слот з'являється знову лише після наступної зміни партії
+        autoSnapshot = deps.canAutosave?.() === true ? progressSnapshot(deps.getParty()) : null;
       } else eraseSlot(store, slot);
       deps.journal('Слот ' + (slot === AUTO_SLOT ? 'Авто' : slot) + ' видалено.');
     } catch (e) {

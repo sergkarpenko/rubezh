@@ -357,6 +357,7 @@ const OVERLAY_ESC_CLOSE: Record<string, string> = {
 // Т.218: і `summary` («Додатково» в «Новій партії»)
 const FOCUSABLE = 'button, input, select, textarea, a[href], summary, [tabindex]:not([tabindex="-1"])';
 let gameOver = false; // банкрутство (ADR-0021): боєготових немає і грошей на найм немає; п18.3 — і поразка за загрозою
+let fromScenario = false; // Т.361 (аудит PR #709): партія з «Сценаріїв» — слот «Авто» не пишеться
 let partyOnScreen = false; // Т.58: партію показано (не стартовий екран) — лише тоді ambient-цикл стартує
 let victoryDismissed = false; // П8.3a: endless — гравець закрив екран перемоги і продовжує гру
 // П12.2 (ADR-0065): партія створюється лише вибором гравця на стартовому
@@ -613,7 +614,8 @@ const savePanel = createSavePanel({
   },
   inBattle: () => ui.mission !== null,
   // Т.361 (рішення власника «Після кожної зміни»): «Авто» — лише для партії на екрані (не стартовий екран)
-  canAutosave: () => party !== null && partyOnScreen,
+  // аудит PR #709: партії «Сценаріїв» — ні (ADR-0172 п. 4: збереження гравця не змінюються)
+  canAutosave: () => party !== null && partyOnScreen && !fromScenario,
   // п19.4: будь-який перехоплювач у погоні чи бою (аудит PR #522)
   interceptBusy: () => activeParty().intercept.fighters.some((f) => f.status === 'погоня' || f.status === 'бій'),
   isGameOver: () => gameOver,
@@ -693,6 +695,7 @@ const geoAnim = new AnimEngine({
 // і завантаженої партії. П12.2 (ADR-0026): точка прийняття — контрольна
 // серіалізація (незбережених змін на цей момент немає).
 function adoptParty(p: Party): Party {
+  fromScenario = false; // Т.361: нова чи завантажена партія — слот «Авто» знову пишеться (сценарій ставить true після)
   journalUI.adopt(p);
   // п18.3: поразка за загрозою (сейв) — гру закінчено, як банкрутство
   gameOver = isBankrupt(p.econ, p.roster, p.campaign.preset, p.campaign.regions, hireCutPct(p.base)) || p.campaign.status === 'поразка';
@@ -963,6 +966,7 @@ function startScenario(id: ScenarioId): boolean {
   battle.close();
   geoAnim.cancel();
   party = adoptParty(p);
+  fromScenario = true; // Т.361: до renderAll — слот «Авто» гравця сценарій не затирає
   tutorial.skip(); // п24.5 (ADR-0204): у партіях «Сценаріїв» навчання не показується
   renderAll();
   // п22.8 (ADR-0190): перший показ підказки (hints) на рендері міняє партію — контрольна точка сценарію

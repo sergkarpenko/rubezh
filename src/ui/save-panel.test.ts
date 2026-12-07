@@ -222,26 +222,35 @@ describe('слот «Авто» (Т.361, рішення власника «Пі�
     localStorage.setItem(AUTO, JSON.stringify({ ...data, savedAt: at }));
   };
 
-  it('пише лише партію на екрані поза боєм, перехопленням і кінцем гри', () => {
-    let can = false;
-    let battle = true;
-    let intercept = true;
-    let over = true;
-    const panel = createSavePanel(
-      makeDeps({ canAutosave: () => can, inBattle: () => battle, interceptBusy: () => intercept, isGameOver: () => over })
-    );
+  it.each([
+    ['стартовий екран чи сценарій', { canAutosave: () => false }],
+    ['тактичний бій', { inBattle: () => true }],
+    ['погоня чи бій перехоплювача', { interceptBusy: () => true }],
+    ['кінець гри', { isGameOver: () => true }],
+  ] as const)('не пише: %s (решта умов дозволяє запис)', (_, over) => {
+    const panel = createSavePanel(makeDeps({ canAutosave: () => true, ...over }));
     panel.autosave();
-    expect(localStorage.getItem(AUTO)).toBeNull(); // стартовий екран
-    can = true;
+    expect(localStorage.getItem(AUTO)).toBeNull();
+    createSavePanel(makeDeps({ canAutosave: () => true })).autosave(); // ті самі умови без винятку — пише
+    expect(localStorage.getItem(AUTO)).not.toBeNull();
+  });
+
+  it('серіалізація кидає — тихо, без кидка', () => {
+    const party = createParty(7);
+    (party.geo as unknown as { rng: unknown }).rng = () => 0; // rng без стану — serializeParty кидає (ADR-0026)
+    const panel = createSavePanel(makeDeps({ getParty: () => party, canAutosave: () => true }));
+    expect(() => panel.autosave()).not.toThrow();
+    expect(localStorage.getItem(AUTO)).toBeNull();
+  });
+
+  it("після «Видалити» слот з'являється знову лише після зміни партії", () => {
+    const party = createParty(7);
+    const panel = createSavePanel(makeDeps({ getParty: () => party, canAutosave: () => true }));
     panel.autosave();
-    expect(localStorage.getItem(AUTO)).toBeNull(); // бій
-    battle = false;
-    panel.autosave();
-    expect(localStorage.getItem(AUTO)).toBeNull(); // погоня чи бій перехоплювача
-    intercept = false;
-    panel.autosave();
-    expect(localStorage.getItem(AUTO)).toBeNull(); // кінець гри
-    over = false;
+    panel.del('auto');
+    panel.autosave(); // партія та сама
+    expect(localStorage.getItem(AUTO)).toBeNull();
+    party.econ.money += 5;
     panel.autosave();
     expect(localStorage.getItem(AUTO)).not.toBeNull();
   });
@@ -290,8 +299,6 @@ describe('слот «Авто» (Т.361, рішення власника «Пі�
     (el('btn-del-auto') as HTMLButtonElement).click();
     expect(localStorage.getItem(AUTO)).toBeNull();
     expect(deps.journal).toHaveBeenCalledWith('Слот Авто видалено.');
-    panel.autosave(); // після видалення наступний запис іде знову
-    expect(localStorage.getItem(AUTO)).not.toBeNull();
   });
 
   it('у бою рядок «Авто» вимкнений; порожній чи пошкоджений слот не вантажиться', () => {

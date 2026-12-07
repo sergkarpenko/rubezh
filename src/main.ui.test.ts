@@ -4142,6 +4142,8 @@ describePage('Т.218: сценарій для перевірки зі старт
 
   it('аудит PR #535: «Штурм бази» — бій відкривається першим рухом часу; слоти збережень не змінюються; Esc закриває вікно', () => {
     const before = JSON.stringify(Object.fromEntries(Object.entries(localStorage)));
+    // Т.361 (аудит PR #709): слот «Авто» гравця сценарій не затирає (ADR-0172 п. 4)
+    localStorage.setItem('rubezh.save.auto', 'гравець');
     btn('btn-start-scenarios').click();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
     expect($('scenario-dialog').classList.contains('hidden')).toBe(true);
@@ -4150,6 +4152,8 @@ describePage('Т.218: сценарій для перевірки зі старт
     expect($('battle-panel').classList.contains('hidden')).toBe(true);
     btn('btn-tick').click();
     expect($('battle-panel').classList.contains('hidden')).toBe(false);
+    expect(localStorage.getItem('rubezh.save.auto')).toBe('гравець');
+    localStorage.removeItem('rubezh.save.auto');
     expect(JSON.stringify(Object.fromEntries(Object.entries(localStorage)))).toBe(before);
   });
 });

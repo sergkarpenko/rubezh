@@ -5047,6 +5047,12 @@
          генерує src/ui/screens.ts; порядок: стартовий екран (без активної
          партії), діалог нової партії, меню гри, підтвердження виходу -->
     <section id="start-screen"></section>
+    <!-- Т.361 (аудит PR #709): тумблер «Анімація» вимкнено — іскри стоять уже з першого кадру; далі — syncStartAnim у src/main.ts -->
+    <script>
+      try {
+        if (localStorage.getItem('rubezh.settings.ambient') === '0') document.getElementById('start-screen').classList.add('anim-off'); // AMBIENT_KEY у src/ui/ambient.ts
+      } catch (e) {}
+    </script>
     <section class="hidden" id="new-game-dialog"></section>
     <section class="hidden" id="scenario-dialog"></section>
     <section class="hidden" id="game-menu"></section>

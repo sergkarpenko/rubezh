@@ -2060,6 +2060,12 @@ test('Т.361: до запуску скрипту — стартовий екра
   await expect(page.locator('#topbar')).toBeHidden();
   await expect(page.locator('#layout')).toBeHidden();
   await expect(page.locator('#geo-tabs')).toBeHidden();
+  await expect(page.locator('#start-screen')).not.toHaveClass(/anim-off/);
+  // аудит PR #709: тумблер «Анімація» вимкнено — іскри стоять уже до запуску скрипту гри
+  await page.evaluate(() => localStorage.setItem('rubezh.settings.ambient', '0'));
+  await page.reload();
+  await expect(page.locator('#start-screen')).toHaveClass(/anim-off/);
+  await expect(page.locator('#topbar')).toBeHidden();
 });
 
 // Т.71 (рішення власника 18.11.2026; в описі обраного варіанта — e2e до банера): загін покидає бій з синіх клітинок висадки —
