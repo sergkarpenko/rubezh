@@ -1,7 +1,9 @@
-# Мутаційний прогін ядра за розкладом (ADR-0084; інструмент і склад прогону — ADR-0083).
+# Мутаційний прогін ядра за розкладом (ADR-0084; інструмент і склад прогону — ADR-0083;
+# частини й пропуск масових симуляцій — ADR-0271).
 # Вимірювання, а не гейт: порога немає, чек не обов'язковий, мерж не блокує.
-# Результат — зведення прогону (таблиця за файлами) і артефакт `mutation-report`
-# (dist/mutation: index.html + mutation.json).
+# Файли ядра ділить на SHARDS частин scripts/mutation-shard.mjs; кожна частина — окрема
+# джоба. Джоба `report` зливає звіти частин (scripts/mutation-merge.mjs) і дає зведення
+# прогону (таблиця за файлами) і артефакт `mutation-report` (index.html + mutation.json).
 #
 # Коли запускається:
 #   • щопонеділка — якщо від останнього успішного прогону на main змінилось щось
@@ -21,7 +23,10 @@ on:
       - '.github/workflows/mutation.yml'
       - 'stryker.config.mjs'
       - 'vitest.stryker.config.ts'
+      - 'vitest.stryker.setup.ts'
       - 'scripts/mutation-summary.mjs'
+      - 'scripts/mutation-shard.mjs'
+      - 'scripts/mutation-merge.mjs'
 
 permissions:
   contents: read
@@ -38,11 +43,16 @@ defaults:
   run:
     shell: bash
 
+env:
+  # Число частин; матриця нижче — 1..SHARDS (ADR-0271)
+  SHARDS: 6
+
 jobs:
-  mutation:
+  changed:
     runs-on: ubuntu-latest
-    # На двох ядрах прогін іде 35–45 хв (ADR-0083); запас — на повільний раннер
-    timeout-minutes: 90
+    timeout-minutes: 10
+    outputs:
+      run: ${{ steps.changed.outputs.run }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -62,27 +72,81 @@ jobs:
           # коміту останнього вимірювання — ланцюжок порівнянь не рветься.
           if [ -n "${LAST}" ] && git cat-file -e "${LAST}^{commit}" 2>/dev/null &&
             git diff --quiet "${LAST}" HEAD -- src package-lock.json \
-              stryker.config.mjs vitest.stryker.config.ts vite.config.ts \
-              scripts/mutation-summary.mjs .github/workflows/mutation.yml; then
+              stryker.config.mjs vitest.stryker.config.ts vitest.stryker.setup.ts vite.config.ts \
+              scripts/mutation-summary.mjs scripts/mutation-shard.mjs scripts/mutation-merge.mjs \
+              .github/workflows/mutation.yml; then
             echo "run=false" >> "$GITHUB_OUTPUT"
             echo "Від прогону на \`${LAST:0:7}\` код, тести і конфіги мутаційного прогону не змінювались — прогін пропущено." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
+
+  shard:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    # Частина з ≈ 3 000 мутантів іде ≈ 25–35 хв (проба 07.12.2026: ai.ts, 1 195 мутантів —
+    # 10 хв на чотирьох ядрах); запас — на повільний раннер
+    timeout-minutes: 90
+    strategy:
+      # Упала одна частина — решта все одно міряє; зведення назве, яких частин бракує
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
-        if: steps.changed.outputs.run == 'true'
         with:
           node-version: 26
       - run: npm ci
-        if: steps.changed.outputs.run == 'true'
-      - run: npm run test:mutation
-        if: steps.changed.outputs.run == 'true'
-      - name: Зведення
-        if: steps.changed.outputs.run == 'true'
-        run: node scripts/mutation-summary.mjs >> "$GITHUB_STEP_SUMMARY"
+      - name: Мутації частини ${{ matrix.shard }} з ${{ env.SHARDS }}
+        run: |
+          FILES="$(node scripts/mutation-shard.mjs "${SHARDS}" "${{ matrix.shard }}")"
+          echo "Файли частини: ${FILES}"
+          npx stryker run --mutate "${FILES}"
       - uses: actions/upload-artifact@v7
-        if: steps.changed.outputs.run == 'true' && !cancelled()
+        if: ${{ !cancelled() }}
+        with:
+          name: mutation-shard-${{ matrix.shard }}
+          path: dist/mutation/mutation.json
+          retention-days: 7
+
+  report:
+    needs: [changed, shard]
+    if: ${{ !cancelled() && needs.changed.outputs.run == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: npm ci
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: mutation-shard-*
+          path: shards
+      - name: Зведення
+        run: |
+          mapfile -t PARTS < <(find shards -name mutation.json | sort)
+          if [ "${#PARTS[@]}" -eq 0 ]; then
+            echo "Жодна частина не дала звіту — бал не виміряно." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          node scripts/mutation-merge.mjs dist/mutation "${PARTS[@]}"
+          if [ "${#PARTS[@]}" -ne "${SHARDS}" ]; then
+            echo "> **Неповний прогін:** звіти ${#PARTS[@]} частин з ${SHARDS} — бал нижче лише за файлами цих частин." >> "$GITHUB_STEP_SUMMARY"
+            echo >> "$GITHUB_STEP_SUMMARY"
+          fi
+          node scripts/mutation-summary.mjs >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
         with:
           name: mutation-report
           path: dist/mutation
           retention-days: 90
+      - name: Усі частини пройшли
+        if: needs.shard.result != 'success'
+        run: |
+          echo "Частини прогону: ${{ needs.shard.result }} — див. джоби shard"
+          exit 1

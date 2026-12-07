@@ -12,8 +12,11 @@ export default mergeConfig(base, {
     // рендера на мок-контекстах (вони перевіряють render-core.ts).
     // DOM-тести (jsdom) сюди не входять: середовище коштує часу на кожному мутанті.
     include: ['src/core/**/*.test.ts', 'src/cycle.test.ts', 'src/render.*.test.ts'],
-    // Повні партії party-bot (30 діб) покривають майже все ядро: з ними кожен
-    // мутант коштує секунди, а прогін — близько чотирьох годин замість години.
-    exclude: ['src/core/party-bot.test.ts'],
+    // Повні партії бота (party-bot*.test.ts, сценарії віх — scenarioParty) покривають
+    // майже все ядро: з ними кожен мутант коштує секунди, а прогін не вкладається в
+    // ліміт часу (ADR-0083, ADR-0271). Окремі такі тести в інших файлах пропускає
+    // vitest.stryker.setup.ts.
+    exclude: ['src/core/party-bot*.test.ts', 'src/core/scenarios.test.ts'],
+    setupFiles: ['./vitest.stryker.setup.ts'],
   },
 });

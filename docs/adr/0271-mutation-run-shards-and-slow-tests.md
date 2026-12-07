@@ -4,6 +4,7 @@
 - Дата: 2026-12-07
 - Доповнює: ADR-0083 (склад прогону: п. 3 «що мутується», п. 4 «хто вбиває мутантів»), ADR-0084 (workflow `mutation`: одна джоба → частини і зведення)
 - Автор: Claude Code (Т.367; власник обрав «Ремонт» 07.12.2026)
+- Файли: `vitest.stryker.config.ts`, `vitest.stryker.setup.ts`, `stryker.config.mjs`, `.github/workflows/mutation.yml`, `scripts/mutation-shard.mjs`, `scripts/mutation-merge.mjs`
 
 ## Контекст
 
