@@ -3882,6 +3882,38 @@
         min-width: 0;
         white-space: normal;
       }
+      /* п34.5 (Т.354, П2 ADR-0267): портрет телефона до 479 px — «Меню» і «?» у рядку поради поруч із журналом, три
+         кнопки часу — одним рядком, дубль доби (чип «Д1»; доба є в годиннику) схований: шапка 218 → 174 px на 320 × 568.
+         .actions — display: contents, тож кнопки стають пунктами шапки; порядок — order, перенос — мінімум рядка поради */
+      @media (max-width: 479px) {
+        body.geo-tabbed #campaign-progress {
+          display: none;
+        }
+        body.geo-tabbed #topbar .actions {
+          display: contents;
+        }
+        body.geo-tabbed #topbar .chips {
+          flex: 1 1 100%;
+        }
+        body.geo-tabbed #btn-tick,
+        body.geo-tabbed #btn-event,
+        body.geo-tabbed #btn-day {
+          order: 1;
+          flex: 1 1 auto;
+          white-space: nowrap;
+          padding-left: 6px;
+          padding-right: 6px;
+        }
+        body.geo-tabbed #next-step-slot {
+          order: 2;
+          flex: 1 1 0;
+          min-width: 140px;
+        }
+        body.geo-tabbed #btn-menu,
+        body.geo-tabbed #btn-help {
+          order: 3;
+        }
+      }
       /* п28.3: значок журналу в шапці — 44 px (ADR-0201), підпис «Журнал» — від 600 px завширшки (на телефоні в
          портреті — іконка з лічильником); `html` — сильніше за правила миші body.log-badged:not(.log-head) нижче */
       html body.geo-tabbed.log-badged #log-badge {
@@ -4711,8 +4743,10 @@
       }
       /* Т.268 (кандидат 248 (а)): альбом телефона — між липкою шапкою і смугою вкладок лишається 195–260 px, а картки
          «Лабораторії» й «Кузні» ≈ 320 px: відкрита картка — на весь екран поверх шапки й смуги (вище за них, нижче
-         за картку навчання, 50), «✕» повертає до картини; сторінка під карткою не гортається */
-      @media (pointer: coarse) and (max-height: 500px) {
+         за картку навчання, 50), «✕» повертає до картини; сторінка під карткою не гортається.
+         п34.5 (Т.354, П5 ADR-0267; рішення власника «Б»): і портрет телефона до 479 × 740 px — картки ≈ 550 px не
+         вміщались між шапкою (174 px) і смугою; на весь екран (ширина 296 px — проєкти у два стовпчики) вміщуються */
+      @media (pointer: coarse) and (max-height: 500px), (pointer: coarse) and (max-width: 479px) and (max-height: 740px) {
         body.geo-tabbed #base-view .bv-card {
           position: fixed;
           inset: 0;
