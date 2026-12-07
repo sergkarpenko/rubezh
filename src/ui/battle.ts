@@ -98,13 +98,13 @@ import {
   wardenShielded,
   RIFLE,
   pendingRiftSpots,
+  PLANT_AP_COST,
   type GameState,
   type ShotMode,
   type Unit,
   type Vec2,
 } from '../core/combat';
 import { PLANT_HINT, TILE_KEY, fireModeHint } from './toolbar';
-import { PLANT_AP_COST } from '../core/combat';
 import { reachableCells, sideVisibleCells } from '../core/map';
 import { geoClock } from '../core/geo';
 import type { Party } from '../core/save';
@@ -779,9 +779,13 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
                 ? 'вилазка по той бік' // п30.7 (ADR-0252)
                 : mission.briefing.op === 'джерело'
                   ? 'джерело Голосу' // п30.8 (ADR-0253)
-                  : mission.briefing.incident !== undefined
-                    ? INCIDENT_WORD[mission.briefing.incident] // п23.6: місія інциденту
-                    : mission.briefing.kind;
+                  : mission.briefing.op === 'обряд'
+                    ? 'Обряд' // п36.7 (ADR-0270 п. 9; аудит PR #724)
+                    : mission.briefing.op === 'ритуал'
+                      ? 'Зірвати ритуал'
+                      : mission.briefing.incident !== undefined
+                        ? INCIDENT_WORD[mission.briefing.incident] // п23.6: місія інциденту
+                        : mission.briefing.kind;
     el('bctx-time').textContent = geoClock(deps.getParty().geo) + ' · заморожено';
     // Т.33: поки плашка ходу демонів на екрані — хід ще їхній (стан ядра вже передав хід загону)
     el('bctx-turn').textContent =
@@ -921,7 +925,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // за числом бійців (турелі не рахуються); п25.5 — штурм на мапі бази: зона загону з плану (homeZone)
     // п30.7 (аудит PR #628): вилазка «по той бік» — без зони висадки, рамок немає
     const zone =
-      mission.briefing.op === 'вилазка' || mission.briefing.op === 'джерело' // п30.8: і фінал
+      mission.briefing.op === 'вилазка' || mission.briefing.op === 'джерело' || mission.briefing.op === 'ритуал' // п30.8; п36.7: без евакуації
         ? []
         : (st.evacZone ?? st.homeZone ?? squadZone(st.units.filter((u) => u.side === 'player' && u.turret !== true).length));
     for (const p of zone) ctx.strokeRect(p.x * BCELL + 2, p.y * BCELL + 2, BCELL - 5, BCELL - 5);
@@ -1437,7 +1441,13 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     if (rite === undefined) return;
     start(
       (party, opts) =>
-        createRiteMission(party.geo, rite.region, { ...opts, preset: party.campaign.preset, ngEnemies: bonusEnemies(party) }),
+        // аудит PR #724: загроза — для чемпіона виводку, як в інциденті (на склад культу не впливає)
+        createRiteMission(party.geo, rite.region, {
+          ...opts,
+          threat: party.campaign.threat,
+          preset: party.campaign.preset,
+          ngEnemies: bonusEnemies(party),
+        }),
       '▶ Обряд: загін висаджено в районі «' + REGION_NAMES[rite.region] + '» — культисти'
     );
   }
@@ -1448,6 +1458,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       (party, opts) =>
         createRitualMission(party.geo, b.traitor, BETRAYAL_FINALE_TURNS, {
           ...opts,
+          threat: party.campaign.threat,
           preset: party.campaign.preset,
           ngEnemies: bonusEnemies(party),
         }),
