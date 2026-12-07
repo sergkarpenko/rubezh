@@ -3882,9 +3882,12 @@
         min-width: 0;
         white-space: normal;
       }
-      /* п34.5 (Т.354, П2 ADR-0267): портрет телефона до 479 px — «Меню» і «?» у рядку поради поруч із журналом, три
-         кнопки часу — одним рядком, дубль доби (чип «Д1»; доба є в годиннику) схований: шапка 218 → 174 px на 320 × 568.
-         .actions — display: contents, тож кнопки стають пунктами шапки; порядок — order, перенос — мінімум рядка поради */
+      /* п34.5 (Т.354, П2 ADR-0267): портрет телефона до 479 px — «Меню» і «?» у рядку поради поруч із журналом, кнопки
+         часу — окремим рядком (від 312 px — одним), дубль доби (чип «Д1»; доба є в годиннику) схований: шапка
+         218 → 174 px на 320 × 568. .actions — display: contents, тож кнопки стають пунктами шапки; порядок — order,
+         перенос після кнопок часу — ::before на всю ширину. Порядок Tab лишається за DOM (час → «Меню», «?» → порада) —
+         прийнято для дотику (аудит PR #702). Без поради (повітряний бій, кінець кампанії) значок журналу — у .actions
+         (src/ui/log-badge.ts): тоді він після «?», а порожній рядок поради схований */
       @media (max-width: 479px) {
         body.geo-tabbed #campaign-progress {
           display: none;
@@ -3901,17 +3904,31 @@
           order: 1;
           flex: 1 1 auto;
           white-space: nowrap;
-          padding-left: 6px;
-          padding-right: 6px;
+        }
+        body.geo-tabbed header#topbar::before {
+          content: '';
+          order: 2;
+          flex: 0 0 100%;
+          height: 0;
         }
         body.geo-tabbed #next-step-slot {
-          order: 2;
+          order: 3;
           flex: 1 1 0;
-          min-width: 140px;
+        }
+        /* рядок переносу — 0 px, але з проміжком 4 px: наступний ряд піднято на нього */
+        body.geo-tabbed #next-step-slot,
+        body.geo-tabbed #btn-menu,
+        body.geo-tabbed #btn-help,
+        body.geo-tabbed #topbar .actions > #log-badge {
+          margin-top: -4px;
+        }
+        body.geo-tabbed #next-step-slot:has(> #next-step.hidden) {
+          display: none;
         }
         body.geo-tabbed #btn-menu,
-        body.geo-tabbed #btn-help {
-          order: 3;
+        body.geo-tabbed #btn-help,
+        body.geo-tabbed #topbar .actions > #log-badge {
+          order: 4;
         }
       }
       /* п28.3: значок журналу в шапці — 44 px (ADR-0201), підпис «Журнал» — від 600 px завширшки (на телефоні в
