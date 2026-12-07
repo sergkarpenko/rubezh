@@ -4,7 +4,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createParty, type Party } from '../core/save';
 import { STORY_CARDS, STORY_MONEY, STORY_THREAT, STORY_TRUST, storyCard, type StoryEffect } from '../core/story';
-import { STORY_STORE_KEY, createStoryCard, ngLabel, soldierLabel, speakerHtml, storyCardHtml, storyView } from './story-card';
+import {
+  SCENE_H,
+  SCENE_W,
+  STORY_SCENE_CARDS,
+  STORY_STORE_KEY,
+  createStoryCard,
+  ngLabel,
+  soldierLabel,
+  speakerHtml,
+  storyCardHtml,
+  storySceneUrl,
+  storyView,
+} from './story-card';
 import {
   ALLY_DISTRICT_LABELS,
   DOCTRINE_TIER2,
@@ -181,6 +193,32 @@ describe('п27.3: HTML картки', () => {
     expect(html).toContain('Кредити: +100');
     const v = { ...storyView(p)!, text: '<b>&' };
     expect(storyCardHtml(v)).toContain('&lt;b>&amp;');
+  });
+});
+
+// п35.2 (Т.359, ADR-0268 п. 1–2; рішення власника «А1 ліворуч · схвалюю»): сцени 16:9 22 карток віх
+describe('п35.2: сцени карток віх', () => {
+  it('сцену мають рівно 22 картки віх: 14 від start до victory-2 і 8 від third-goal до victory-3', () => {
+    const ids = STORY_CARDS.map((c) => c.id);
+    const first = ids.slice(ids.indexOf('start'), ids.indexOf('victory-2') + 1);
+    const third = ids.slice(ids.indexOf('third-goal'), ids.indexOf('victory-3') + 1);
+    expect(first).toHaveLength(14);
+    expect(third).toHaveLength(8);
+    expect([...STORY_SCENE_CARDS]).toEqual([...first, ...third]);
+  });
+  it('кожна картка віхи має файл сцени, решта — без сцени', () => {
+    for (const id of STORY_SCENE_CARDS) expect(storySceneUrl(id), id).toMatch(/scenes\/.+\.webp|^data:image\/webp/);
+    for (const c of STORY_CARDS) if (!STORY_SCENE_CARDS.includes(c.id)) expect(storySceneUrl(c.id), c.id).toBeNull();
+  });
+  it('картка віхи — сцена першою в картці, з розміром файла; картка району — без сцени', () => {
+    const v = storyView(withHead(createParty(7), 'doctrine', { choice: true }))!;
+    const html = storyCardHtml(v);
+    expect(html).toMatch(/^<div class="panel screen-dialog story-box has-scene"><img class="story-scene" src="[^"]+"/);
+    expect(html).toContain('width="' + SCENE_W + '" height="' + SCENE_H + '" alt=""');
+    expect(html.indexOf('story-scene')).toBeLessThan(html.indexOf('story-head'));
+    const d = storyCardHtml(storyView(withHead(createParty(7), 'incident-north', { choice: true }))!);
+    expect(d).not.toContain('story-scene');
+    expect(d).toMatch(/^<div class="panel screen-dialog story-box"><div class="story-head">/);
   });
 });
 

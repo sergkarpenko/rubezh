@@ -29,6 +29,45 @@ import {
 } from './story-texts';
 import speakersUrl from '../../assets/speakers.png';
 
+// п35.2 (Т.359, ADR-0268 п. 1–2): сцени 16:9 22 карток віх — assets/scenes/<id>.webp (Gemini, стиль «Б. Темний
+// мальований»). Glob дає лише адреси: файл вантажиться, коли картка з'являється (лениво). Решта 33 картки — без сцени.
+const SCENE_FILES = import.meta.glob<string>('../../assets/scenes/*.webp', { eager: true, query: '?url', import: 'default' });
+
+/** Картки віх зі сценою: 14 першої й другої мети і 8 третьої (ADR-0268 п. 1). */
+export const STORY_SCENE_CARDS: readonly string[] = [
+  'start',
+  'first-probe',
+  'first-win',
+  'doctrine',
+  'rift-anatomy',
+  'ally-science',
+  'gate-bearing',
+  'gate-key',
+  'gate-open',
+  'victory',
+  'second-goal',
+  'doctrine-2',
+  'heart-open',
+  'victory-2',
+  'third-goal',
+  'beyond-day',
+  'sortie-1',
+  'sortie-2',
+  'sortie-3',
+  'sortie-lost',
+  'finale-lost',
+  'victory-3',
+];
+/** Розмір файла сцени, px (16:9; на телефоні 343 CSS px × 2). */
+export const SCENE_W = 688;
+export const SCENE_H = 384;
+
+/** Адреса сцени картки або null — картка без сцени. */
+export function storySceneUrl(card: string): string | null {
+  if (!STORY_SCENE_CARDS.includes(card)) return null;
+  return SCENE_FILES['../../assets/scenes/' + card + '.webp'] ?? null;
+}
+
 export const SPEAKER_CELL = 160;
 export const SPEAKER_COLS = 8;
 /** Розмір портрета на картці, CSS px (атлас 160 — чіткий на екрані ×2). */
@@ -168,8 +207,19 @@ export function speakerHtml(col: number, size = STORY_PORTRAIT): string {
 
 export function storyCardHtml(v: StoryView): string {
   const face = v.portrait.kind === 'speaker' ? speakerHtml(v.portrait.col) : portraitHtml(v.portrait.id, STORY_PORTRAIT, 'story');
+  const scene = storySceneUrl(v.card);
   return (
-    '<div class="panel screen-dialog story-box"><div class="story-head">' +
+    '<div class="panel screen-dialog story-box' +
+    (scene === null
+      ? '">'
+      : ' has-scene"><img class="story-scene" src="' +
+        esc(scene) +
+        '" width="' +
+        SCENE_W +
+        '" height="' +
+        SCENE_H +
+        '" alt="" decoding="async">') +
+    '<div class="story-head">' +
     face +
     '<div><h2 id="story-title" tabindex="-1">' +
     esc(v.name) +

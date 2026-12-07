@@ -2429,10 +2429,51 @@
         min-width: 120px;
         text-align: center;
       }
+      /* п35.2 (Т.359, ADR-0268 п. 2; рішення власника «А1»): сцена віхи 16:9 над портретом і текстом; рамка — як у
+         портрета, тло — поки файл вантажиться (розмір задано width / height — картка не стрибає) */
+      .story-scene {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 16 / 9;
+        object-fit: cover;
+        box-sizing: border-box;
+        margin-bottom: 10px;
+        border-radius: 8px;
+        border: 1px solid rgb(var(--am-66));
+        background: rgb(var(--nk-14));
+      }
+      /* вікна до 500 px заввишки (телефон в альбомі): сцена ліворуч від імені й тексту, кнопки — на всю ширину під
+         ними; картка ширша (600 px), щоб текст праворуч не став вужчим */
+      @media (max-height: 500px) {
+        #story-card .story-box.has-scene {
+          max-width: 600px;
+          display: grid;
+          grid-template-columns: 44% minmax(0, 1fr);
+          column-gap: 12px;
+          align-items: start;
+        }
+        .story-box.has-scene .story-scene {
+          grid-row: 1 / span 2;
+          margin: 0;
+        }
+        .story-box.has-scene .story-head,
+        .story-box.has-scene #story-text {
+          grid-column: 2;
+        }
+        .story-box.has-scene .story-actions {
+          grid-column: 1 / -1;
+        }
+      }
       @media (max-height: 420px) {
         .story-face,
         .story-head .pt {
           zoom: 0.73;
+        }
+        /* п35.2: поле картки менше — віха з трьома варіантами й сценою вміщується в 568 × 320 */
+        #story-card .story-box {
+          padding-top: 8px;
+          padding-bottom: 8px;
         }
         #story-text {
           margin: 6px 0 8px;
@@ -2496,6 +2537,7 @@
         #exit-confirm,
         #evac-confirm,
         #role-dialog,
+        #story-card,
         #loadout-dialog,
         #settings-dialog,
         #save-dialog {

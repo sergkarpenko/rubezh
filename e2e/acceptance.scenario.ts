@@ -4255,7 +4255,13 @@ test('Т.261: штурм бази — рамки зони загону з пла
 
 // п27.3 (ADR-0222; EARS 4 ADR-0220): сюжетна картка — у межах вікна без прокрутки, цілі дотику ≥ 44 px, на шести вікнах
 // гейтів дотику і на десктопі 1366 × 768 мишею: картка старту Куратора і найдовша картка з вибором (інцидент Шпилів)
-for (const win of [...TOUCH_WINDOWS, { name: 'десктоп 1366 × 768', width: 1366, height: 768, isMobile: false, mouse: true }]) {
+// п35.2 (Т.359, рішення власника «А1 ліворуч · схвалюю»): ще телефон 568 × 320 і картка віхи «доктрина» з трьома
+// варіантами — сцена віхи над портретом, а у вікні до 500 px заввишки ліворуч від імені й тексту, кнопки — під ними
+for (const win of [
+  ...TOUCH_WINDOWS,
+  { name: 'телефон 568 × 320', width: 568, height: 320, isMobile: true },
+  { name: 'десктоп 1366 × 768', width: 1366, height: 768, isMobile: false, mouse: true },
+]) {
   test.describe(`п27.3: сюжетна картка — ${win.name}`, () => {
     const touch = !('mouse' in win);
     test.use({ hasTouch: touch, isMobile: win.isMobile, viewport: { width: win.width, height: win.height } });
@@ -4285,8 +4291,27 @@ for (const win of [...TOUCH_WINDOWS, { name: 'десктоп 1366 × 768', width
         expect(g.scroll, state + ': прокрутка вікна картки').toBeLessThanOrEqual(0);
         if (touch) expect((await touchAudit(page, '#story-card')).small, state + ': цілі дотику менші за 44 × 44').toEqual([]);
       };
+      // п35.2: сцена віхи — завантажена, 16:9; до 500 px заввишки — ліворуч від тексту, кнопки під сценою й текстом
+      const scene = async (state: string): Promise<void> => {
+        const img = page.locator('#story-card .story-scene');
+        await expect(img, state + ': сцена віхи').toBeVisible();
+        await expect.poll(() => img.evaluate((i) => (i as HTMLImageElement).naturalWidth), { message: state + ': файл сцени' }).toBe(688);
+        const g = await page.evaluate(() => {
+          const r = (q: string): DOMRect => document.querySelector('#story-card ' + q)!.getBoundingClientRect();
+          return { img: r('.story-scene'), text: r('#story-text'), head: r('.story-head'), act: r('.story-actions') };
+        });
+        expect(g.img.width / g.img.height, state + ': 16:9').toBeCloseTo(16 / 9, 1);
+        if (win.height <= 500) {
+          expect(g.img.right, state + ': сцена ліворуч від тексту').toBeLessThanOrEqual(g.text.left);
+          expect(g.img.right, state + ': сцена ліворуч від імені').toBeLessThanOrEqual(g.head.left);
+          expect(g.act.top, state + ': кнопки під сценою').toBeGreaterThanOrEqual(g.img.bottom);
+        } else {
+          expect(g.img.bottom, state + ': сцена над портретом').toBeLessThanOrEqual(g.head.top);
+        }
+      };
       await expect(page.locator('#story-title')).toHaveText('Ярема');
       await fits('старт');
+      await scene('старт');
       await page.locator('#story-card .story-pick').click(); // «Далі»
       await expect(card).toBeHidden();
       await openSave(page);
@@ -4305,6 +4330,23 @@ for (const win of [...TOUCH_WINDOWS, { name: 'десктоп 1366 × 768', width
         'Взяти внесок Шпилів: +100 кр, −10 довіри',
       ]);
       await fits('інцидент з вибором');
+      await expect(page.locator('#story-card .story-scene'), 'картка району — без сцени').toHaveCount(0);
+      await page.locator('#story-card .story-pick').first().click();
+      await expect(card).toBeHidden();
+      // п35.2: віха з трьома варіантами — найвища картка зі сценою
+      await openSave(page);
+      await page.locator('#btn-save-1').click();
+      await page.evaluate(() => {
+        const d = JSON.parse(localStorage.getItem('rubezh.save.1')!) as { state: { story: { seen: string[]; queue: object[] } } };
+        d.state.story.seen.push('doctrine');
+        d.state.story.queue = [{ card: 'doctrine', choice: true }];
+        localStorage.setItem('rubezh.save.1', JSON.stringify(d));
+      });
+      await page.locator('#btn-load-1').click();
+      if (await page.locator('#save-dialog').isVisible()) await page.locator('#btn-save-close').click();
+      await expect(page.locator('#story-card .story-pick')).toHaveCount(3);
+      await fits('доктрина');
+      await scene('доктрина');
       expect(errors).toEqual([]);
     });
   });
