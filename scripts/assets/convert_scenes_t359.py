@@ -8,7 +8,7 @@ None — запасна панель, не береться).
   assets/scenes/<id>.webp — 688 × 384 (SCENE_W × SCENE_H у src/ui/story-card.ts), якість 80;
   scripts/assets/scenes-t359-report.json — лінії поділу й рамки панелей кожного аркуша.
 Поділ: найтемніший стовпець і рядок у середній смузі аркуша (40–60 %) — межа панелей; темні краї панелі (смуга
-поділу, рамка Gemini) зрізаються за середньою яскравістю; далі — обрізка до 16:9 по центру і зменшення.
+поділу, рамка Gemini) зрізаються за середньою яскравістю, не більше MAX_TRIM з краю; далі — обрізка до 16:9 по центру і зменшення.
 Запуск з кореня репозиторію: python3 scripts/assets/convert_scenes_t359.py [тека сирців]
 """
 
@@ -25,6 +25,7 @@ OUT = ROOT / 'assets/scenes'
 REPORT = Path(__file__).resolve().parent / 'scenes-t359-report.json'
 W, H = 688, 384
 DARK = 14  # середня яскравість смуги поділу чи рамки, нижче якої край панелі зрізається
+MAX_TRIM = 24  # не більше з кожного краю: темний край самого малюнка (beyond-day) не зрізається (аудит PR #708)
 
 SHEETS = {
     'scenes-1.jpg': ['start', 'first-probe', 'first-win', 'doctrine'],
@@ -46,14 +47,14 @@ def split_line(lum, axis):
 
 def trim_dark(lum, box):
     """Зрізати з країв панелі темні рядки й стовпці (смуга поділу, рамка). box — (x0, y0, x1, y1)."""
-    x0, y0, x1, y1 = box
-    while x1 - x0 > 100 and lum[y0:y1, x0].mean() < DARK:
+    bx0, by0, bx1, by1 = x0, y0, x1, y1 = box
+    while x0 - bx0 < MAX_TRIM and lum[y0:y1, x0].mean() < DARK:
         x0 += 1
-    while x1 - x0 > 100 and lum[y0:y1, x1 - 1].mean() < DARK:
+    while bx1 - x1 < MAX_TRIM and lum[y0:y1, x1 - 1].mean() < DARK:
         x1 -= 1
-    while y1 - y0 > 60 and lum[y0, x0:x1].mean() < DARK:
+    while y0 - by0 < MAX_TRIM and lum[y0, x0:x1].mean() < DARK:
         y0 += 1
-    while y1 - y0 > 60 and lum[y1 - 1, x0:x1].mean() < DARK:
+    while by1 - y1 < MAX_TRIM and lum[y1 - 1, x0:x1].mean() < DARK:
         y1 -= 1
     return (x0, y0, x1, y1)
 
