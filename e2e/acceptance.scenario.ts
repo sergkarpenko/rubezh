@@ -989,6 +989,12 @@ test('сценарій приймання ADR-0030: партія → місія 
     await expect(page.locator('#loadout-title')).toHaveText('Спорядження перед вильотом');
     await expect(box.locator('.lo-card')).toHaveCount(mission.state.units.filter((u) => u.side === 'player').length);
     await expect(box.locator('.lo-weapon[aria-pressed="true"]')).toHaveText(Array(3).fill('АР-14 «Гарт»'));
+    // п34.3 (Т.352, ADR-0267 П6): вікно спорядження — непрозора панель «Нової партії» (решта вікон — у тесті тем п28.4)
+    const panel = await box.locator('.screen-dialog').evaluate((d) => {
+      const cs = getComputedStyle(d);
+      return [cs.backgroundColor, cs.clipPath.startsWith('polygon')];
+    });
+    expect(panel).toEqual([expect.stringMatching(/^rgba?\(\d+, \d+, \d+(, 0\.9\d*)?\)$/), true]);
     await page.keyboard.press('Escape');
     await expect(box).toBeHidden();
     await expect(page.locator('#battle-panel')).toBeHidden();
@@ -4224,5 +4230,19 @@ test('п28.4: теми кольору — перемикач у «Налашту
     return { inside: bs.every((b) => b.left >= d.left && b.right <= d.right), wide: document.documentElement.scrollWidth <= innerWidth };
   });
   expect(fit).toEqual({ inside: true, wide: true });
+  // п34.3 (Т.352, ADR-0267 П6): вікна поверх гри — непрозора панель «Нової партії», текст гри під ними не просвічує
+  const panels = await page.evaluate(() =>
+    [...document.querySelectorAll('.screen-dialog:not(.story-box)')].map((d) => {
+      const cs = getComputedStyle(d);
+      const alpha = Number(/rgba?\([^)]*?([\d.]+)\)$/.exec(cs.backgroundColor)?.[1] ?? 0);
+      return {
+        id: d.parentElement!.id,
+        opaque: cs.backgroundColor.startsWith('rgb(') || alpha >= 0.9,
+        cut: cs.clipPath.startsWith('polygon'),
+      };
+    })
+  );
+  expect(panels.map((p) => p.id)).toEqual(expect.arrayContaining(['settings-dialog', 'game-menu', 'save-dialog']));
+  expect(panels.filter((p) => !p.opaque || !p.cut)).toEqual([]);
   expect(errors).toEqual([]);
 });

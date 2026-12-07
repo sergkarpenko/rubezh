@@ -1423,7 +1423,7 @@
       }
       /* п20.4 (ADR-0168): вікно «Спорядження перед вильотом» — картка на бійця, кнопки зброї й предметів */
       #loadout-dialog .screen-dialog {
-        max-width: 520px;
+        max-width: 556px; /* п34.3: 520 px вмісту + поле 2 × 18 */
         /* п22.4 (ADR-0186): п'ять карток вищі за низьке вікно — вікно прокручується, заголовок і
            «Висадити загін» не виходять за край (до п22.4 так обрізалось і три на 568 × 320) */
         max-height: calc(100vh - 16px);
@@ -2450,15 +2450,53 @@
         bottom: 0;
         background: rgb(var(--nk-17) / 0.8);
         display: flex;
-        align-items: center;
+        /* п34.3 (Т.352): поле панелі зробило вікна вищими — меню на 568 × 320 різало верх на 4 px; як «Налаштування»
+           з Т.268: від верху, а автоматичні поля центрують, поки вікно вміщується */
+        align-items: flex-start;
         justify-content: center;
         z-index: 110;
         padding: 16px;
         overflow: auto;
       }
+      /* п34.3 (Т.352, ADR-0267 П6): вікна поверх гри — div.panel, а скло панелей лише в section.panel, тож вікно
+         було без тла, і текст гри просвічував. Тепер — панель «Нової партії» (рішення власника «А»): непрозоре тло,
+         скошені кути й неонова рамка; поле 12 / 18 px — ширина вмісту та сама (380 px + 2 × 18) */
       .screen-dialog {
-        max-width: 380px;
+        max-width: 416px;
         width: 100%;
+        box-sizing: border-box;
+        margin-top: auto;
+        margin-bottom: auto;
+      }
+      /* сюжетна картка має своє тло й рамку (#story-card .story-box) */
+      .screen-dialog:not(.story-box) {
+        padding: 12px 18px;
+        background:
+          linear-gradient(160deg, rgb(var(--accent) / 0.1), transparent 40%, transparent 65%, rgba(255, 46, 136, 0.12)),
+          rgb(var(--nk-14) / 0.95);
+        clip-path: polygon(18px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%, 0 18px);
+        box-shadow:
+          inset 0 0 0 1px rgb(var(--accent) / 0.55),
+          inset 0 0 28px rgb(var(--accent) / 0.12),
+          inset 0 -1px 0 rgba(255, 46, 136, 0.6);
+      }
+      /* п34.3: у низькому вікні (568 × 320) поле панелі й тла менше — меню вміщується без прокрутки, як до панелі */
+      @media (max-height: 420px) {
+        #scenario-dialog,
+        #game-menu,
+        #exit-confirm,
+        #evac-confirm,
+        #role-dialog,
+        #loadout-dialog,
+        #settings-dialog,
+        #save-dialog {
+          padding-top: 8px;
+          padding-bottom: 8px;
+        }
+        .screen-dialog:not(.story-box) {
+          padding-top: 6px;
+          padding-bottom: 6px;
+        }
       }
       /* Т.268 (кандидат 254 (в)): «Налаштування» вищі за вікно (844 × 390) — центрування align-items: center лишало
          верх над краєм прокрутки (−21 px); автоматичні поля центрують, поки вікно вміщується, і стають 0, коли ні */
@@ -2480,7 +2518,7 @@
       }
       /* Т.128 (ADR-0117): вікно «Збереження» ширше — рядок слота з трьома кнопками */
       #save-dialog .screen-dialog {
-        max-width: 460px;
+        max-width: 496px; /* п34.3: 460 px вмісту + поле 2 × 18 */
       }
       #save-busy {
         margin: 0 0 8px;
@@ -2722,7 +2760,7 @@
         box-shadow: none;
       }
       #scenario-dialog .screen-dialog {
-        max-width: 460px;
+        max-width: 496px; /* п34.3: 460 px вмісту + поле 2 × 18 */
         margin: auto; /* аудит PR #535: у низькому вікні — від верху з прокруткою, а не обрізано згори */
       }
       #scenario-dialog {
@@ -2760,7 +2798,7 @@
          прокручувалось; дві колонки карток — ≈ 470 px і на 1024 × 768. Вузький екран (телефон стоячи) — одна колонка */
       @media (min-width: 720px) {
         #scenario-dialog .screen-dialog {
-          max-width: 920px;
+          max-width: 956px; /* п34.3: 920 px вмісту + поле 2 × 18 */
         }
         #scenario-dialog .scenario-list {
           display: grid;
