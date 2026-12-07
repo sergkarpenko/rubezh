@@ -371,7 +371,7 @@ async function expectEnemyMenu(
   });
   expect(bust.url).toContain('enemy-portraits');
   // п29.6 (ADR-0240): атлас бюстів 384 × 960 (п30.9 — 384 × 1056) — ряди за FACE_ORDER (нові типи й боси — свої); ряд — вигляд типу (LOOK_AS)
-  expect(bust).toMatchObject({ w: 384, h: 1056, size: [40, 40] }); // п30.9 (ADR-0254): ряд 10 — Аватар Голосу
+  expect(bust).toMatchObject({ w: 384, h: 1152, size: [40, 40] }); // п30.9 (ADR-0254): ряд 10 — Аватар Голосу; п36.8: 11 — культист
   expect(bust.pos).toBe(-(ENEMY_NAMES[kind].indexOf(own) % 4) * 40 + 'px ' + -FACE_ORDER.indexOf(LOOK_AS[kind]) * 40 + 'px');
   await expect(menu.locator('[data-act="snap"] .em-meta')).toHaveText(
     shot.shooter.weapon.modes.snap.apCost + ' AP · ~' + mirror.shotOption('snap', pick)!.chancePct + '%'
@@ -2928,15 +2928,16 @@ test('#654: «Як грати» на 320 × 568 — вкладки не біль
 
 // п35.4 (Т.362, ADR-0268 п. 4, гейт плану Фази 35): п'ять схем «Як грати» замість абзаців — кожна вкладка на телефоні
 // не вища за виміряне після п35.4 + 2 px (Т.363; було main 685eb2e; вимір scripts/measure-help.ts з DejaVu Sans, ADR-0268 «Контекст»); схема — у межах
-// ширини вікна (без прокрутки вбік), з підписом aria-label
+// ширини вікна (без прокрутки вбік), з підписом aria-label. п36.8 (Т.374, ADR-0270 п. 8): «Сюжет» + схема «Зради в
+// місті» (рішення власника «Як радиш · схвалюю») — виміряне + 2 px
 const HELP_MAIN_HEIGHTS: Record<string, Record<string, number>> = {
-  '375x667': { basics: 1597, battle: 1742, growth: 1545, city: 1338, story: 1722, decisions: 1328, foes: 1607 },
-  '320x568': { basics: 1882, battle: 2039, growth: 1827, city: 1580, story: 2019, decisions: 1509, foes: 1869 },
+  '375x667': { basics: 1597, battle: 1742, growth: 1545, city: 1338, story: 1792, decisions: 1328, foes: 1607 },
+  '320x568': { basics: 1882, battle: 2039, growth: 1827, city: 1580, story: 2108, decisions: 1509, foes: 1869 },
 };
 const HELP_SCHEMES: Record<string, string[]> = {
   basics: ['hs-probe', 'hs-gate'],
   battle: ['hs-ap', 'hs-cover'],
-  story: ['hs-goals'],
+  story: ['hs-goals', 'hs-betrayal'], // п36.8 (Т.374): «Зрада в місті»
 };
 for (const [w, h] of [
   [375, 667],

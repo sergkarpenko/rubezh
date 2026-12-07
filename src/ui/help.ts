@@ -143,7 +143,7 @@ import { NEST_GAP_DAYS, NEST_THREAT, SABOTAGE_THREAT } from '../core/incidents';
 import { DOCTRINE_NAMES, DOCTRINE_TIER1, DOCTRINE_TIER2, PATRON_LOSS_LABEL, STORY_SPEAKERS } from './story-texts';
 import { DOCTRINE_IDS, DOCTRINE_WINS } from '../core/doctrine';
 import { el } from './dom';
-import { apScheme, coverScheme, gateChainScheme, goalsScheme, probeCycleScheme } from './help-schemes';
+import { apScheme, betrayalScheme, coverScheme, gateChainScheme, goalsScheme, probeCycleScheme } from './help-schemes';
 
 // Залежності від шару застосунку (main.ts): стан слотів і сховища від панелі
 // збереження (ADR-0026). Екран не знає, як саме зберігаються сейви.
@@ -774,7 +774,11 @@ function thirdGoalHtml(retry: string): string {
     ' загрози і повтор ' +
     retry +
     '.</li>' +
-    '</ul></div>'
+    '</ul>' +
+    // п36.8 (Т.374, ADR-0270 п. 8): «Зрада в місті» — схемою під третьою метою (після неї й відкривається); колонка
+    // нижча за «Звук і погода», тож на 1366 і 1024 × 768 вкладка не росте (гейт висоти, урок Т.362)
+    betrayalScheme() +
+    '</div>'
   );
 }
 

@@ -55,6 +55,8 @@ export const MISSION_SCENE_IDS = [
   'heart',
   'sortie',
   'finale',
+  'rite', // п36.8 (Т.374, ADR-0270 п. 8): «Обряд» і «Зірвати ритуал»
+  'ritual',
 ] as const;
 export type MissionSceneId = (typeof MISSION_SCENE_IDS)[number];
 
@@ -68,7 +70,7 @@ export type BriefTarget =
   | { kind: 'incident'; incidentId: string }
   | { kind: 'seal'; region: RegionId }
   | { kind: 'gate' | 'heart' | 'sortie' | 'finale' }
-  | { kind: 'rite' | 'ritual' }; // п36.7 (ADR-0270): «Обряд» і «Зірвати ритуал» — смуга зі сценою з п36.8
+  | { kind: 'rite' | 'ritual' }; // п36.7 (ADR-0270): «Обряд» і «Зірвати ритуал»; смуга зі сценою — п36.8
 
 // Смуга брифінгу: сцена, назва місії й район (якщо є).
 export interface MissionBrief {
@@ -101,9 +103,15 @@ export function missionBrief(party: Party, t: BriefTarget): MissionBrief | null 
       return { scene: 'sortie', title: 'Вилазка ' + ((party.campaign.third?.sorties ?? 0) + 1) + ' по той бік' };
     case 'finale':
       return { scene: 'finale', title: 'Джерело Голосу' };
-    case 'rite':
-    case 'ritual':
-      return null; // п36.7: сцени місій «Зради в місті» — п36.8 (ADR-0270 п. 8); до них вікно без смуги
+    // п36.8 (Т.374, ADR-0270 п. 8): «Обряд» — у районі активного обряду; фінал — у районі зрадника (ADR-0270 п. 6)
+    case 'rite': {
+      const rite = party.campaign.betrayal?.rite;
+      return { scene: 'rite', title: 'Обряд', ...(rite === undefined ? {} : { region: rite.region }) };
+    }
+    case 'ritual': {
+      const b = party.campaign.betrayal;
+      return { scene: 'ritual', title: 'Зірвати ритуал', ...(b === undefined ? {} : { region: b.traitor }) };
+    }
   }
 }
 
