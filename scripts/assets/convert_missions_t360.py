@@ -78,7 +78,10 @@ def main():
             out.save(OUT / (scene + '.webp'), 'WEBP', quality=80, method=6)
             sheet['panels'][scene] = {'crop': list(crop), 'lum': round(before, 1), 'gamma': gamma, 'lum_out': round(mean_lum(out), 1)}
         report['sheets'][name] = sheet
-    REPORT.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
+    # рядок на аркуш — звіт не роздуває підрахунок розміру PR (pr-size.sh)
+    lines = ['  ' + json.dumps(k, ensure_ascii=False) + ': ' + json.dumps(v, ensure_ascii=False) for k, v in report['sheets'].items()]
+    head = '{"reference_mean": %s, "target": %s, "sheets": {\n' % (report['reference_mean'], report['target'])
+    REPORT.write_text(head + ',\n'.join(lines) + '\n}}\n')
     print('сцен:', sum(len(s['panels']) for s in report['sheets'].values()), '· ціль яскравості', round(target, 1))
 
 
