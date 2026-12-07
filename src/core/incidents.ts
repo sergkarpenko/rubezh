@@ -108,7 +108,7 @@ export function copyIncidents(s: IncidentsState): IncidentsState {
 
 // FNV-1a рядка — як textSeed у mission.ts (тут своя копія: mission.ts тягне бойові модулі, а цей файл
 // імпортує campaign.ts — без циклу імпортів через бойове ядро).
-function fnv(s: string): number {
+export function fnv(s: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {
     h ^= s.charCodeAt(i);
