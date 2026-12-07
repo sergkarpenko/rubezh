@@ -20,11 +20,106 @@ import {
 } from '../core/workshop';
 import { ALL_FORGE_WEAPONS, WEAPONS, WEAPON_MOD_IDS, moduleFits, type WeaponId, type WeaponModId } from '../core/weapons';
 import type { Party } from '../core/save';
+import type { IncidentType } from '../core/incidents';
+import { REGION_NAMES, regionOf, type RegionId } from '../core/regions';
 import { WEAPON_MOD_EFFECTS, armorEffect, bareMaxAp, lightArmorEffect, weaponEffect } from './effects';
 import { EQUIP_ITEMS } from './panels';
+import { INCIDENT_TITLE } from './incidents-panel';
 import { weaponIconHtml } from './weapon-icon';
 
 const esc = (t: string): string => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
+// п35.3 (Т.360, ADR-0268 п. 3): сцени 16:9 13 типів місій — assets/missions/<id>.webp (Gemini, стиль «Б. Темний
+// мальований»); смуга над картками бійців. Штурм бази вікна не має — сцени теж.
+const MISSION_SCENE_FILES = import.meta.glob<string>('../../assets/missions/*.webp', { eager: true, query: '?url', import: 'default' });
+
+export const INCIDENT_SCENE: Record<IncidentType, MissionSceneId> = {
+  порятунок: 'inc-rescue',
+  якір: 'inc-anchor',
+  оборона: 'inc-defense',
+  ескорт: 'inc-escort',
+  гніздо: 'inc-nest',
+  диверсія: 'inc-sabotage',
+};
+export const MISSION_SCENE_IDS = [
+  'probe-scout',
+  'probe-harvester',
+  'inc-rescue',
+  'inc-anchor',
+  'inc-defense',
+  'inc-escort',
+  'inc-nest',
+  'inc-sabotage',
+  'gate',
+  'seal',
+  'heart',
+  'sortie',
+  'finale',
+] as const;
+export type MissionSceneId = (typeof MISSION_SCENE_IDS)[number];
+
+export function missionSceneUrl(id: MissionSceneId): string | null {
+  return MISSION_SCENE_FILES['../../assets/missions/' + id + '.webp'] ?? null;
+}
+
+// Що відкрило вікно: місія зонда, інциденту, печать, фінали трьох мет і вилазка.
+export type BriefTarget =
+  | { kind: 'probe'; probeId: string }
+  | { kind: 'incident'; incidentId: string }
+  | { kind: 'seal'; region: RegionId }
+  | { kind: 'gate' | 'heart' | 'sortie' | 'finale' };
+
+// Смуга брифінгу: сцена, назва місії й район (якщо є).
+export interface MissionBrief {
+  scene: MissionSceneId;
+  title: string;
+  region?: RegionId;
+}
+
+export function missionBrief(party: Party, t: BriefTarget): MissionBrief | null {
+  switch (t.kind) {
+    case 'probe': {
+      const p = party.geo.probes.find((u) => u.id === t.probeId);
+      if (p === undefined) return null;
+      return p.kind === 'збирач'
+        ? { scene: 'probe-harvester', title: 'Зонд-збирач', region: regionOf(p.pos) }
+        : { scene: 'probe-scout', title: 'Зонд-розвідник', region: regionOf(p.pos) };
+    }
+    case 'incident': {
+      const inc = party.campaign.incidents.list.find((i) => i.id === t.incidentId);
+      if (inc === undefined) return null;
+      return { scene: INCIDENT_SCENE[inc.type], title: INCIDENT_TITLE[inc.type], region: inc.region };
+    }
+    case 'seal':
+      return { scene: 'seal', title: 'Печать', region: t.region };
+    case 'gate':
+      return { scene: 'gate', title: 'Брама Розриву' };
+    case 'heart':
+      return { scene: 'heart', title: 'Серце Розриву' };
+    case 'sortie':
+      return { scene: 'sortie', title: 'Вилазка ' + ((party.campaign.third?.sorties ?? 0) + 1) + ' по той бік' };
+    case 'finale':
+      return { scene: 'finale', title: 'Джерело Голосу' };
+  }
+}
+
+export function briefHtml(b: MissionBrief | null): string {
+  if (b === null) return '';
+  const url = missionSceneUrl(b.scene);
+  return (
+    '<div class="lo-brief' +
+    (url === null ? '' : ' has-scene') +
+    '" data-scene="' +
+    b.scene +
+    '">' +
+    (url === null ? '' : '<img class="lo-scene" src="' + esc(url) + '" alt="" width="688" height="384" decoding="async">') +
+    '<div class="lo-cap"><b>' +
+    esc(b.title) +
+    '</b>' +
+    (b.region === undefined ? '' : '<span>район «' + esc(REGION_NAMES[b.region]) + '»</span>') +
+    '</div></div>'
+  );
+}
 
 // Зброя на вибір бійцеві: «Гарт» завжди, зброя з «Кузні» — що вже при ньому або є на складі.
 // п29.10 (ADR-0244): уся зброя «Кузні» («Грім» і «Гейзер» теж) — і та, що на складі лише з модулем
@@ -105,7 +200,7 @@ function clashes(eq: SoldierEquipment | undefined, slot: keyof SoldierEquipment)
 export const LOADOUT_WEAPON_W = 48;
 
 // Вміст вікна для загону squad (ті самі бійці, що підуть у бій, — missionSquad).
-export function loadoutHtml(party: Party, squad: readonly Unit[]): string {
+export function loadoutHtml(party: Party, squad: readonly Unit[], brief: MissionBrief | null = null): string {
   const cards = squad.map((s) => {
     const eq = party.workshop.equipped[s.id];
     const heldW: WeaponId = eq?.weapon ?? 'rifle';
@@ -182,6 +277,7 @@ export function loadoutHtml(party: Party, squad: readonly Unit[]): string {
   });
   return (
     '<div class="panel screen-dialog"><h2 id="loadout-title" tabindex="-1">Спорядження перед вильотом</h2>' +
+    briefHtml(brief) + // п35.3 (Т.360): смуга брифінгу — сцена місії, назва й район
     // п24.2 (ADR-0201; 220 (г)): картки прокручуються, «Висадити загін» і «Скасувати» закріплені внизу вікна
     '<div class="lo-cards">' +
     cards.join('') +
@@ -201,12 +297,13 @@ export interface LoadoutDeps {
 }
 
 export interface Loadout {
-  open(go: () => void): void; // відкрити перед боєм; «Висадити загін» — go()
+  open(go: () => void, target?: BriefTarget): void; // відкрити перед боєм; «Висадити загін» — go(); target — смуга брифінгу
   close(): void;
 }
 
 export function createLoadout(deps: LoadoutDeps): Loadout {
   let go: (() => void) | null = null;
+  let target: BriefTarget | null = null;
 
   function act(f: () => void): void {
     try {
@@ -231,7 +328,7 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
       close();
       return;
     }
-    deps.box.innerHTML = loadoutHtml(party, squad);
+    deps.box.innerHTML = loadoutHtml(party, squad, target === null ? null : missionBrief(party, target));
     for (const s of squad) {
       for (const p of weaponPicks(party, s)) {
         const b = document.getElementById(weaponPickId(s, p)) as HTMLButtonElement;
@@ -269,8 +366,9 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
     };
   }
 
-  function open(next: () => void): void {
+  function open(next: () => void, t?: BriefTarget): void {
     go = next;
+    target = t ?? null;
     deps.box.classList.remove('hidden');
     render();
     if (go !== null) deps.box.querySelector<HTMLElement>('#loadout-title')?.focus();
@@ -278,6 +376,7 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
 
   function close(): void {
     go = null;
+    target = null;
     deps.box.classList.add('hidden');
     deps.box.innerHTML = '';
   }

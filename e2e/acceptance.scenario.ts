@@ -2521,6 +2521,39 @@ test('п29.10: «Грім», модуль, броня, шашка й глушн�
 // «Висадити загін» і «Скасувати» у вікні. Ціль — прямокутник елемента; перемикач — картка-підпис.
 // п24.4 (ADR-0203): кнопки місії й перехоплення на дотику до 1100 px — вкладка «Мапа» смуги геосцени (рішення власника
 // «А. Сенсорна сітка на «Мапі»»); п28.2 (ADR-0228 п. 7) — панель «Операції» під мапою, ширше вкладок немає.
+// п35.3 (Т.360, ADR-0268 п. 3; рішення власника «А · схвалюю»): смуга брифінгу у «Спорядженні перед вильотом» —
+// сцена місії зонда завантажена, 120 px (до 500 px заввишки — 64), підпис «Зонд-…» і «район «…»», смуга між
+// заголовком і картками бійців; «Висадити загін» і «Скасувати» — у межах вікна.
+async function expectBriefStrip(page: Page, label: string): Promise<void> {
+  const m = await page.evaluate(() => {
+    const strip = document.querySelector<HTMLElement>('#loadout-dialog .lo-brief')!;
+    const img = strip.querySelector<HTMLImageElement>('img.lo-scene')!;
+    const r = strip.getBoundingClientRect();
+    const title = document.getElementById('loadout-title')!.getBoundingClientRect();
+    const cards = document.querySelector('#loadout-dialog .lo-cards')!.getBoundingClientRect();
+    const deploy = ['btn-deploy', 'btn-deploy-cancel'].map((id) => document.getElementById(id)!.getBoundingClientRect().bottom);
+    return {
+      h: r.height,
+      top: r.top,
+      bottom: r.bottom,
+      titleBottom: title.bottom,
+      cardsTop: cards.top,
+      loaded: img.complete && img.naturalWidth > 0,
+      title: strip.querySelector('.lo-cap b')!.textContent,
+      region: strip.querySelector('.lo-cap span')?.textContent ?? '',
+      deploy: Math.max(...deploy),
+      vh: window.innerHeight,
+    };
+  });
+  expect(m.loaded, `${label}: сцена місії не завантажилась`).toBe(true);
+  expect(m.h, `${label}: висота смуги`).toBeCloseTo((m.vh <= 500 ? 64 : 120) + 2, 0);
+  expect(m.title, `${label}: назва місії`).toMatch(/^Зонд-(розвідник|збирач)$/);
+  expect(m.region, `${label}: район`).toMatch(/^район «.+»$/);
+  expect(m.top, `${label}: смуга над заголовком`).toBeGreaterThanOrEqual(m.titleBottom);
+  expect(m.bottom, `${label}: смуга накриває картки`).toBeLessThanOrEqual(m.cardsTop);
+  expect(m.deploy, `${label}: «Висадити загін» нижче за край вікна`).toBeLessThanOrEqual(m.vh);
+}
+
 async function openProbes(page: Page): Promise<void> {
   const map = page.locator('#geo-tab-map');
   if (await map.isVisible()) await map.tap();
@@ -2939,6 +2972,7 @@ for (const win of TOUCH_WINDOWS) {
       await page.locator('#ops button.mission').first().tap();
       await expect(page.locator('#loadout-title')).toHaveText('Спорядження перед вильотом');
       await check('вікно спорядження', '#loadout-dialog');
+      await expectBriefStrip(page, `${win.width} × ${win.height}`); // п35.3
       const lo = await page.evaluate(() =>
         ['btn-deploy', 'btn-deploy-cancel'].map((id) => {
           const r = document.getElementById(id)!.getBoundingClientRect();
@@ -3046,6 +3080,25 @@ for (const win of SMALL_PHONE_WINDOWS) {
       expect(rail, `${label}: смуга вкладок — стовпчик лише в альбомі`).toBe(!win.portrait);
       const a = await touchAudit(page, 'body');
       expect(a.hscroll, `${label}: прокрутка вбік`).toBe(false);
+      expect(errors, 'помилки сторінки: ' + errors.join(' | ')).toEqual([]);
+    });
+
+    test(`п35.3: смуга брифінгу у «Спорядженні» — ${win.width} × ${win.height}`, async ({ page }) => {
+      const errors = watchErrors(page);
+      await page.addInitScript(() => localStorage.setItem('rubezh.settings.tutorial', 'off')); // картка навчання накриває «Запустити місію»
+      await page.goto('./');
+      if (await page.locator('#btn-help-close').isVisible()) await page.locator('#btn-help-close').tap();
+      await page.locator('#btn-start-new').tap();
+      await page.locator('#new-game-more summary').tap();
+      await page.locator('#new-game-seed').fill(String(SEED));
+      await page.locator(`input[name="new-game-preset"][value="${PRESET}"]`).check();
+      await page.locator('#btn-new-game-start').tap();
+      await openProbes(page);
+      const mission = page.locator('#ops button.mission').first();
+      for (let i = 0; i < MAX_TICKS_TO_MISSION && !(await mission.isVisible()); i++) await page.locator('#btn-tick').tap();
+      await mission.tap();
+      await expect(page.locator('#loadout-title')).toHaveText('Спорядження перед вильотом');
+      await expectBriefStrip(page, `${win.width} × ${win.height}`);
       expect(errors, 'помилки сторінки: ' + errors.join(' | ')).toEqual([]);
     });
   });

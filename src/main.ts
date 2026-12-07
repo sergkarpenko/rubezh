@@ -50,7 +50,7 @@ import { geoHotkey, isSpaceForEvent, runTime, type RunMode } from './ui/time-con
 import { nextStep, renderNextStep, showStepTarget, type StepTarget } from './ui/next-step';
 // пR.2 (ADR-0037): бойовище і флоу бою — модуль src/ui/battle.ts.
 import { createBattleUI, evacConfirmText, type BattleUIState } from './ui/battle';
-import { createLoadout } from './ui/loadout';
+import { createLoadout, type BriefTarget } from './ui/loadout';
 // П13.2 (ADR-0066): вертикальний тулбар бойових дій збоку — модуль src/ui/toolbar.ts.
 import { createToolbar } from './ui/toolbar';
 import { cellFromPoint, createInput } from './ui/input';
@@ -640,10 +640,10 @@ const loadout = createLoadout({
     if (loadoutOpener !== null) document.getElementById(loadoutOpener)?.focus();
   },
 });
-function openLoadout(go: () => void): void {
+function openLoadout(go: () => void, target: BriefTarget): void {
   if (ui.mission !== null) return;
   loadoutOpener = document.activeElement?.id || null;
-  loadout.open(go);
+  loadout.open(go, target); // п35.3 (Т.360): смуга брифінгу — сцена типу місії
 }
 
 const panels = createPanels({
@@ -652,13 +652,13 @@ const panels = createPanels({
   isGameOver: () => gameOver,
   journal,
   renderAll,
-  launchMission: (probeId) => openLoadout(() => battle.launch(probeId)), // п20.4: спершу вікно спорядження
-  launchGate: () => openLoadout(battle.launchGate), // п18.4: фінал «Брама Розриву»; п20.4 — через вікно спорядження
-  launchIncident: (id, reward) => openLoadout(() => battle.launchIncident(id, reward)), // п23.6 (ADR-0197): місія інциденту — теж через вікно
-  launchSeal: (region) => openLoadout(() => battle.launchSeal(region)), // п27.4 (ADR-0223): друга мета — теж через вікно
-  launchHeart: () => openLoadout(battle.launchHeart),
-  launchSortie: () => openLoadout(battle.launchSortie), // п30.7 (ADR-0252)
-  launchFinale: () => openLoadout(battle.launchFinale), // п30.8 (ADR-0253)
+  launchMission: (probeId) => openLoadout(() => battle.launch(probeId), { kind: 'probe', probeId }), // п20.4: спершу вікно спорядження
+  launchGate: () => openLoadout(battle.launchGate, { kind: 'gate' }), // п18.4: фінал «Брама Розриву»; п20.4 — через вікно спорядження
+  launchIncident: (id, reward) => openLoadout(() => battle.launchIncident(id, reward), { kind: 'incident', incidentId: id }), // п23.6 (ADR-0197): місія інциденту — теж через вікно
+  launchSeal: (region) => openLoadout(() => battle.launchSeal(region), { kind: 'seal', region }), // п27.4 (ADR-0223): друга мета — теж через вікно
+  launchHeart: () => openLoadout(battle.launchHeart, { kind: 'heart' }),
+  launchSortie: () => openLoadout(battle.launchSortie, { kind: 'sortie' }), // п30.7 (ADR-0252)
+  launchFinale: () => openLoadout(battle.launchFinale, { kind: 'finale' }), // п30.8 (ADR-0253)
   drainGeo: () => journalUI.drainGeo(),
   drainEcon: () => journalUI.drainEcon(),
   activeGeoAnim: () => geoAnim.active(),

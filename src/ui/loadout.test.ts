@@ -6,7 +6,20 @@ import { itemName } from '../core/workshop';
 import { missionSquad } from '../core/squad';
 import { RIFLE } from '../core/combat';
 import { SHOTGUN, SNIPER_RIFLE, WEAPONS } from '../core/weapons';
-import { createLoadout, loadoutHtml, weaponChoices, weaponPicks, type LoadoutDeps } from './loadout';
+import { INCIDENT_TYPES } from '../core/incidents';
+import { REGION_NAMES, regionOf } from '../core/regions';
+import {
+  INCIDENT_SCENE,
+  MISSION_SCENE_IDS,
+  briefHtml,
+  createLoadout,
+  loadoutHtml,
+  missionBrief,
+  missionSceneUrl,
+  weaponChoices,
+  weaponPicks,
+  type LoadoutDeps,
+} from './loadout';
 
 let party: Party;
 let deps: LoadoutDeps;
@@ -257,5 +270,65 @@ describe('п29.10: модуль, броня, шашка й глушник у в�
     btn('btn-lo-i-' + s.id + '-jammer').click();
     expect(party.workshop.equipped[s.id]).toMatchObject({ smoke: true, jammer: true });
     expect(btn('btn-lo-i-' + s.id + '-smoke').textContent).toBe('− зняти: шашка');
+  });
+});
+
+// п35.3 (Т.360, ADR-0268 п. 3; рішення власника «А · схвалюю»): смуга брифінгу — сцена типу місії, назва й район
+describe('смуга брифінгу (п35.3)', () => {
+  it('у кожного з 13 типів місій є файл сцени; кожен тип інциденту має свою сцену', () => {
+    expect(MISSION_SCENE_IDS).toHaveLength(13);
+    for (const id of MISSION_SCENE_IDS) expect(missionSceneUrl(id), id).not.toBeNull();
+    expect(new Set(INCIDENT_TYPES.map((t) => INCIDENT_SCENE[t])).size).toBe(INCIDENT_TYPES.length);
+  });
+
+  it('назва й район: зонд за видом і клітинкою, інцидент за типом, печать за районом, фінали без району', () => {
+    const pos = { x: 3, y: 3 };
+    party.geo.probes.push({ id: 'p9', kind: 'збирач', pos, target: pos, detected: true, status: 'приземлився', landedTicksLeft: 4 });
+    expect(missionBrief(party, { kind: 'probe', probeId: 'p9' })).toEqual({
+      scene: 'probe-harvester',
+      title: 'Зонд-збирач',
+      region: regionOf(pos),
+    });
+    party.geo.probes[party.geo.probes.length - 1].kind = 'розвідник';
+    expect(missionBrief(party, { kind: 'probe', probeId: 'p9' })?.title).toBe('Зонд-розвідник');
+    expect(missionBrief(party, { kind: 'probe', probeId: 'нема' })).toBeNull();
+    party.campaign.incidents.list.push({ id: 'incident9', type: 'оборона', region: 'east', pos, spawnedAt: 0, expiresAt: 600 });
+    expect(missionBrief(party, { kind: 'incident', incidentId: 'incident9' })).toEqual({
+      scene: 'inc-defense',
+      title: 'Оборона генератора',
+      region: 'east',
+    });
+    expect(missionBrief(party, { kind: 'incident', incidentId: 'нема' })).toBeNull();
+    expect(missionBrief(party, { kind: 'seal', region: 'south' })).toEqual({ scene: 'seal', title: 'Печать', region: 'south' });
+    expect(missionBrief(party, { kind: 'gate' })).toEqual({ scene: 'gate', title: 'Брама Розриву' });
+    expect(missionBrief(party, { kind: 'heart' })).toEqual({ scene: 'heart', title: 'Серце Розриву' });
+    expect(missionBrief(party, { kind: 'sortie' })).toEqual({ scene: 'sortie', title: 'Вилазка 1 по той бік' });
+    expect(missionBrief(party, { kind: 'finale' })).toEqual({ scene: 'finale', title: 'Джерело Голосу' });
+  });
+
+  it('розмітка: сцена, назва, «район «…»» — під заголовком, над картками; без брифінгу смуги немає', () => {
+    document.body.innerHTML = briefHtml({ scene: 'inc-nest', title: 'Гніздо Розриву', region: 'west' });
+    const strip = document.querySelector('.lo-brief')!;
+    expect(strip.classList.contains('has-scene')).toBe(true);
+    expect(strip.querySelector('img.lo-scene')!.getAttribute('src')).toBe(missionSceneUrl('inc-nest'));
+    expect(strip.querySelector('.lo-cap b')!.textContent).toBe('Гніздо Розриву');
+    expect(strip.querySelector('.lo-cap span')!.textContent).toBe('район «' + REGION_NAMES.west + '»');
+    document.body.innerHTML = briefHtml({ scene: 'gate', title: 'Брама Розриву' });
+    expect(document.querySelector('.lo-cap span')).toBeNull();
+    expect(briefHtml(null)).toBe('');
+    const squad = missionSquad(party.roster);
+    document.body.innerHTML = loadoutHtml(party, squad, { scene: 'heart', title: 'Серце Розриву' });
+    expect(document.querySelector('#loadout-title + .lo-brief + .lo-cards')).not.toBeNull();
+    document.body.innerHTML = loadoutHtml(party, squad);
+    expect(document.querySelector('.lo-brief')).toBeNull();
+  });
+
+  it('контролер: open з місією — смуга; повторне відкриття без місії — без смуги', () => {
+    const lo = createLoadout(deps);
+    lo.open(vi.fn(), { kind: 'seal', region: 'north' });
+    expect(deps.box.querySelector('.lo-brief .lo-cap b')!.textContent).toBe('Печать');
+    lo.close();
+    lo.open(vi.fn());
+    expect(deps.box.querySelector('.lo-brief')).toBeNull();
   });
 });
