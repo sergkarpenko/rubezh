@@ -124,6 +124,15 @@ export type GeoEvent =
   // п30.8 (ADR-0253): фінал третьої мети «джерело Голосу»
   | { type: 'finale_lost'; over: number; minute: number }
   | { type: 'campaign_victory3'; day: number; score: number; minute: number }
+  // п36.6 (ADR-0270): «Зрада в місті» — вхід, «Обряд», слід, ритуал, звинувачення, фінал (betrayal.ts; загроза — betrayalThreat)
+  | { type: 'betrayal_start'; threat: number; minute: number }
+  | { type: 'rite_spawned'; region: RegionId; pos: Vec2; minute: number }
+  | { type: 'rite_won' | 'rite_lost' | 'rite_missed'; region: RegionId; minute: number }
+  | { type: 'betrayal_clue'; region: RegionId; minute: number } // region — голову знято з підозри
+  | { type: 'betrayal_ritual'; minute: number }
+  | { type: 'betrayal_accused'; region: RegionId; right: boolean; minute: number }
+  | { type: 'betrayal_finale_lost'; minute: number }
+  | { type: 'betrayal_victory'; day: number; score: number; minute: number }
   // п19.2 (ADR-0159 п. 11): зміна довіри регіону і вихід регіону (записує regions.ts з campaignTick).
   | {
       type: 'region_trust';

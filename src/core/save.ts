@@ -20,6 +20,7 @@
 
 import { copySecond, validSecond } from './second-goal';
 import { copyThird, validThird } from './third-goal';
+import { copyBetrayal, validBetrayal, type BetrayalState } from './betrayal';
 import { mulberry32, type StatefulRng, type Unit, type Vec2 } from './combat';
 import { isForgeWeapon, isWeaponMod, moduleFits, weaponWith, type ForgeWeaponId, type WeaponModId } from './weapons';
 import { WORLD_H, WORLD_W, createGeoGame, geoDay, type GeoEvent, type GeoState, type Probe } from './geo';
@@ -404,6 +405,8 @@ interface CampaignSave {
   // п33.2 (ADR-0265): щабель «Нової гри+» і дробова частка загрози щабля — лише у v8, необов'язкові
   ngPlus?: number;
   threatCarry?: number;
+  // п36.6 (ADR-0270): «Зрада в місті» — лише у v8, необов'язкове
+  betrayal?: BetrayalState;
 }
 
 // Загроза кампанії — у сейвах з v3 (п18.3).
@@ -691,6 +694,7 @@ export function serializeParty(party: Party, savedAt: string = ''): string {
         ...(party.campaign.allies?.length ? { allies: party.campaign.allies.slice() } : {}), // п30.2 (ADR-0247)
         ...(party.campaign.doctrine !== undefined ? { doctrine: party.campaign.doctrine } : {}), // п30.3 (ADR-0248)
         ...(party.campaign.third ? { third: copyThird(party.campaign.third) } : {}), // п30.7 (ADR-0252)
+        ...(party.campaign.betrayal ? { betrayal: copyBetrayal(party.campaign.betrayal) } : {}), // п36.6 (ADR-0270)
         ...ngFields(party.campaign), // п33.2 (ADR-0265): щабель «Нової гри+» — лише заданий
       },
       hints: { ...party.hints },
@@ -922,6 +926,10 @@ function parseSave(json: string): SaveData {
   // п30.7 (ADR-0252): третя мета — лише у v8, лише після перемоги над «Серцем» і лише коректна (validThird)
   if (ccsv?.third !== undefined && (data.version !== SAVE_VERSION || !validThird(ccsv.third, ccsv))) {
     fail('Пошкоджені дані збереження: третя мета');
+  }
+  // п36.6 (ADR-0270): «Зрада в місті» — лише у v8, лише після третьої перемоги і лише коректна (validBetrayal)
+  if (ccsv?.betrayal !== undefined && (data.version !== SAVE_VERSION || !validBetrayal(ccsv.betrayal, ccsv))) {
+    fail('Пошкоджені дані збереження: «Зрада в місті»');
   }
   // п33.2 (ADR-0265): щабель «Нової гри+» — лише у v8, ціле 1..NG_PLUS_MAX; дробова частка загрози — лише зі щаблем,
   // ціле 0 < x < 100^щабель (ngThreatDelta)
@@ -1293,6 +1301,7 @@ export function deserializeParty(json: string): Party {
       ...('allies' in cc && cc.allies !== undefined ? { allies: cc.allies.slice() } : {}), // п30.2 (ADR-0247)
       ...('doctrine' in cc && cc.doctrine !== undefined ? { doctrine: cc.doctrine } : {}), // п30.3 (ADR-0248)
       ...('third' in cc && cc.third !== undefined ? { third: copyThird(cc.third) } : {}), // п30.7 (ADR-0252)
+      ...('betrayal' in cc && cc.betrayal !== undefined ? { betrayal: copyBetrayal(cc.betrayal) } : {}), // п36.6 (ADR-0270)
       ...ngFields(cc), // п33.2 (ADR-0265)
     },
     // П9.2: відсутнє поле hints (старі сейви) = усі підказки ще не показано.

@@ -12,6 +12,7 @@
 
 import type { Vec2 } from './combat';
 import { probeLeftKind, type GeoEvent } from './geo';
+import { ACCUSE_TRUST } from './betrayal';
 
 export type RegionId = 'west' | 'north' | 'east' | 'south';
 export const REGION_IDS: readonly RegionId[] = ['west', 'north', 'east', 'south'];
@@ -145,6 +146,8 @@ export function trustDelta(log: GeoEvent[], i: number): TrustChange | null {
   if (e.type === 'incident_lost' || e.type === 'incident_missed') return { region: e.region, delta: TRUST_INCIDENT_LOST, reason: e.type };
   // п27.2 (ADR-0221): вибір на сюжетній картці району — довіра цього району
   if (e.type === 'story_choice') return e.trust && e.region ? { region: e.region, delta: e.trust, reason: 'story_choice' } : null;
+  // п36.6 (ADR-0270 п. 5): хибне звинувачення — вибір на картці «Зради», довіра району звинуваченого
+  if (e.type === 'betrayal_accused') return e.right ? null : { region: e.region, delta: ACCUSE_TRUST, reason: 'story_choice' };
   if (e.type !== 'probe_left' && e.type !== 'mission_won') return null;
   const pos = probeLastPos(log, i, e.probeId);
   if (pos === null) return null;

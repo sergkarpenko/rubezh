@@ -28,6 +28,7 @@ import type { Roster } from './squad';
 import type { EconomyState } from './economy';
 import { createIncidents, incidentsTick, type IncidentsState } from './incidents';
 import type { DoctrineId } from './doctrine';
+import { betrayalThreat, betrayalTick, type BetrayalState } from './betrayal';
 
 // п18.3 (ADR-0153 п. 13): числа шкали загрози — перемір probe п18.6 без змін (ADR-0158).
 export const THREAT_MAX = 100; // загроза 100 — поразка партії
@@ -138,6 +139,8 @@ export interface CampaignState {
   ngPlus?: number;
   // п33.2: накопичена дробова частка загрози щабля — ціле 0 ≤ x < 100^ngPlus (ngThreatDelta); без поля — 0.
   threatCarry?: number;
+  // п36.6 (ADR-0270): «Зрада в місті» — після третьої перемоги; без поля — режиму не було.
+  betrayal?: BetrayalState;
 }
 
 // п30.2 (ADR-0247; ADR-0246 п. 11, рішення власника «Три, як в ADR»): союзник розвилки діє до кінця партії.
@@ -227,7 +230,7 @@ export function threatDelta(log: GeoEvent[], i: number): number {
   // п30.8 (ADR-0253, рішення власника: поразка — як «Серце»): програний фінал — +20 і ходи понад ліміт
   if (e.type === 'finale_lost') return THREAT_HEART_LOST + e.over * THREAT_PER_EXTRA_TURN;
   if (e.type === 'story_choice') return e.threat ?? 0; // п27.2 (ADR-0221): вибір на сюжетній картці
-  return 0;
+  return betrayalThreat(e); // п36.6 (ADR-0270)
 }
 
 function countEvents(log: GeoEvent[], type: GeoEvent['type']): number {
@@ -347,6 +350,8 @@ export function campaignTick(ctx: CampaignContext, campaign: CampaignState): voi
   // п23.4: інциденти — до довіри, тож пропущений інцидент знімає довіру тим самим тіком.
   incidentsTick(campaign.incidents, log, campaign.regions, ctx.seed, ctx.geo.minute, geoDay(ctx.geo), campaign.threat); // п29.5
   // п19.2 (ADR-0159 п. 11): довіра — до загрози; її події ('region_trust', 'region_out') загрози не змінюють.
+  // п36.6 (ADR-0270): «Обряд» і ритуал — до довіри й загрози, тож їхні події рахує той самий тік.
+  if (campaign.betrayal) betrayalTick(campaign.betrayal, log, campaign.regions, ctx.seed, ctx.geo.minute, geoDay(ctx.geo));
   campaign.trustCursor = regionsTick(campaign.regions, log, campaign.trustCursor, ctx.geo.minute);
   while (campaign.threatCursor < log.length) {
     const i = campaign.threatCursor;
