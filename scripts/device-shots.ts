@@ -20,6 +20,9 @@
 // Т.269 (кандидат 255 (д)): з --windows картки навчання вимкнено тумблером у localStorage до завантаження сторінки
 // (на 1133 × 744 картка tut-geo накривала «+1 тік», і скрипт падав на тапі; з п28.2 — під шапкою, e2e п24.5 на цьому вікні, #644); --tutorial — увімкнути, --no-tutorial —
 // вимкнути й на шести вікнах (тоді знімка battle-clean немає).
+// п36.2 (Т.368, беклог 240 (а)): ще вікна «Збереження» (save), підвищення — роль (role) і спеціалізація (branch) зі
+// сейву слоту 2, екрани перемоги (victory) і поразки (defeat) зі сейву слоту 3; слоти 1–3 браузера знімків
+// перезаписуються.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
@@ -66,7 +69,18 @@ interface Shot {
 }
 
 // відкритий оверлей — перший видимий із переліку; верх — прямокутник першого дочірнього вікна
-const DIALOGS = ['help-screen', 'settings-dialog', 'new-game-dialog', 'game-menu', 'loadout-dialog', 'save-dialog', 'tut-card'];
+const DIALOGS = [
+  'help-screen',
+  'settings-dialog',
+  'new-game-dialog',
+  'game-menu',
+  'loadout-dialog',
+  'save-dialog',
+  'role-dialog', // п36.2 (Т.368)
+  'campaign-victory',
+  'campaign-defeat',
+  'tut-card',
+];
 const measure = (p: Page, state: string): Promise<Shot> =>
   p.evaluate(
     ({ state, ids }) => {
@@ -207,7 +221,37 @@ for (const win of windows) {
   } else problems.push(`${key}: ні вкладки «Вузол», ні перемикача «Місто · База» — знімків бази немає`);
   await p.locator('#btn-menu').click();
   await snap('menu');
-  await p.locator('#btn-menu-close').click();
+  // п36.2 (Т.368, беклог 240 (а)): вікно «Збереження» з меню; партію сіду 42 — у слот 1, з нього — слот 2 для вікна
+  // підвищення (сейв правиться в localStorage, як у e2e п16.4)
+  await p.locator('#btn-menu-save').click();
+  await snap('save');
+  await p.locator('#btn-save-1').click();
+  await p.locator('#btn-save-close').click();
+  await p.evaluate(() => {
+    const base = localStorage.getItem('rubezh.save.1')!;
+    // сейв v1 (кар'єр немає, досвід — з kills, міграція п16.2): перший оперативник — «Сержант» без ролі й гілки
+    const role = JSON.parse(base) as { version: number; state: { roster: { soldiers: { kills: number }[]; careers?: unknown } } };
+    role.version = 1;
+    delete role.state.roster.careers;
+    role.state.roster.soldiers[0]!.kills = 5;
+    localStorage.setItem('rubezh.save.2', JSON.stringify(role));
+  });
+  // вікно підвищення: спершу роль, потім спеціалізація (п22.3); далі — назад до партії слоту 1
+  const load = async (slot: number): Promise<void> => {
+    await p.locator('#btn-menu').click();
+    await p.locator('#btn-menu-save').click();
+    await p.locator('#btn-load-' + slot).click();
+  };
+  await load(2);
+  if (await p.locator('#role-dialog').isVisible()) {
+    await snap('role');
+    await p.locator('#role-dialog .role-pick').first().click();
+    if (await p.locator('#role-dialog').isVisible()) {
+      await snap('branch');
+      await p.locator('#role-dialog .role-pick').first().click();
+    } else problems.push(`${key}: після вибору ролі вікна спеціалізації немає — знімка branch немає`);
+  } else problems.push(`${key}: вікна підвищення немає — знімків role і branch немає`);
+  await load(1);
   // перша місія сіду: тіки до кнопки місії, вікно спорядження, бій
   await clickIfVisible(p, '#geo-tab-map'); // п28.2: старти — панель «Операції» під мапою (на смузі — вкладка «Мапа»)
   const m = p.locator('#ops button.mission').first();
@@ -220,6 +264,30 @@ for (const win of windows) {
     await snap('battle'); // з першою карткою навчання «Вибір бійця» (ADR-0204), якщо навчання увімкнено
     if (await clickIfVisible(p, '#btn-tut-skip')) await snap('battle-clean'); // «Пропустити навчання» — поле без картки
   } else problems.push(`${key}: за 200 тіків (сід 42) кнопки місії немає — знімків бою немає`);
+  // п36.2 (Т.368, беклог 240 (а)): екрани перемоги й поразки — сейвом зі слоту 3 у новій партії (поверх екрана
+  // меню вже не відкрити, тож кожен — зі свіжого завантаження сторінки)
+  for (const [status, state] of [
+    ['перемога', 'victory'],
+    ['поразка', 'defeat'],
+  ] as const) {
+    await p.evaluate((st) => {
+      const d = JSON.parse(localStorage.getItem('rubezh.save.1')!) as {
+        state: { campaign: { status: string; threat: number; defeatDay: number | null } };
+      };
+      d.state.campaign.status = st;
+      // поразка в сейві — узгоджено (валідатор save.ts): загроза 100 і доба поразки
+      if (st === 'поразка') Object.assign(d.state.campaign, { threat: 100, defeatDay: 1 });
+      localStorage.setItem('rubezh.save.3', JSON.stringify(d));
+    }, status);
+    await p.goto(url);
+    await clickIfVisible(p, '#btn-help-close');
+    await p.locator('#btn-start-new').click();
+    await p.locator('#btn-new-game-start').click();
+    await load(3);
+    const screen = p.locator(state === 'victory' ? '#campaign-victory' : '#campaign-defeat');
+    if (await screen.isVisible()) await snap(state);
+    else problems.push(`${key}: після завантаження сейву «${status}» екрана немає — знімка ${state} немає`);
+  }
   for (const e of errors) problems.push(`${key}: помилка сторінки — ${e}`);
   report[key] = shots;
   await ctx.close();
