@@ -275,7 +275,8 @@ export const MUZZLE_AIM: Readonly<Partial<Record<keyof typeof MUZZLE_ANCHOR, Rea
   caster: { up: { x: 20, y: 17 }, down: { x: 17, y: 91 } },
   queen: { up: { x: 44, y: 41 }, down: { x: 28, y: 91 } },
   warden: { up: { x: 12, y: 7 }, down: { x: 13, y: 91 } },
-  avatar: { up: { x: 18, y: 8 }, down: { x: 22, y: 90 } }, // п30.9 (ADR-0254): поле aim звіту `p30-t308-report.json`
+  // п34.3 (Т.352, ADR-0267 В1): кадри з аркуша Gemini в одному чаті з кадрами ходу Т.330 — поле avatarAim звіту `p34-t352-report.json`
+  avatar: { up: { x: 17, y: 12 }, down: { x: 13, y: 91 } },
 };
 
 // п17.5: ряд атласа за типом ворога (ряд 0 — оперативник); без типу — демон.

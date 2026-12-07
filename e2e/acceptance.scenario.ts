@@ -4224,5 +4224,19 @@ test('п28.4: теми кольору — перемикач у «Налашту
     return { inside: bs.every((b) => b.left >= d.left && b.right <= d.right), wide: document.documentElement.scrollWidth <= innerWidth };
   });
   expect(fit).toEqual({ inside: true, wide: true });
+  // п34.3 (Т.352, ADR-0267 П6): вікна поверх гри — непрозора панель «Нової партії», текст гри під ними не просвічує
+  const panels = await page.evaluate(() =>
+    [...document.querySelectorAll('.screen-dialog:not(.story-box)')].map((d) => {
+      const cs = getComputedStyle(d);
+      const alpha = Number(/rgba?\([^)]*?([\d.]+)\)$/.exec(cs.backgroundColor)?.[1] ?? 0);
+      return {
+        id: d.parentElement!.id,
+        opaque: cs.backgroundColor.startsWith('rgb(') || alpha >= 0.9,
+        cut: cs.clipPath.startsWith('polygon'),
+      };
+    })
+  );
+  expect(panels.map((p) => p.id)).toEqual(expect.arrayContaining(['settings-dialog', 'game-menu', 'save-dialog']));
+  expect(panels.filter((p) => !p.opaque || !p.cut)).toEqual([]);
   expect(errors).toEqual([]);
 });
