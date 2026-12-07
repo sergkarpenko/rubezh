@@ -121,7 +121,7 @@ async function turnsUntil(
   throw new Error('За ' + turn + ' ходів подія не сталася');
 }
 
-test('п36.3: трутні — зграя з трьох, жалять щоходу, загін — як у дзеркалі', async ({ page }) => {
+test('п36.3: трутні — зграя з трьох, жало з першого ходу, загін — як у дзеркалі', async ({ page }) => {
   const { mirror, errors } = await launch(page, 'swarm');
   const drones = aliensOf(mirror, 'swarm');
   // зграя — підряд за id (ADR-0236 п. 2: одне місце складу — три трутні)
@@ -173,7 +173,8 @@ test('п36.3: привид — брифінг, невидимий до пост�
   // до пострілу: тап по його клітинці — не рядок ворога (ADR-0237 п. 4: поза вводом)
   expect(ghost.revealed, 'на старті привид не розкритий').not.toBe(true);
   await tap(page, ghost.pos);
-  await expect(page.locator('#binfo')).not.toContainText(ghost.name);
+  // без вибраного бійця тап по ворогу дав би його рядок; по невидимому привиду — як по порожній клітинці (аудит PR #720)
+  await expect(page.locator('#binfo')).toHaveText('Спершу виберіть свого оперативника — на полі або карткою загону.');
   await page.keyboard.press('Escape');
   const isUnveil = (e: CoreMirror['state']['log'][number]): boolean => e.type === 'unveil' && e.unitId === ghost.id;
   await turnsUntil(page, mirror, CREATURES.shadow.turn, isUnveil);
@@ -200,8 +201,7 @@ test('п36.3: заклинач — «Оберіг» своєму поглина�
   // журнал: заклинач і ціль — іменем, якщо їх видно, інакше «ворог» (обох не видно — рядка немає)
   const nm = (u: Unit): string => (mirror.sees(u) ? u.name : 'ворог');
   expect([mirror.sees(caster), mirror.sees(target)], 'видимість заклинача й цілі — як у скані').toEqual([false, true]);
-  if (mirror.sees(caster) || mirror.sees(target))
-    await expect(page.locator('#log')).toContainText('◈ ' + nm(caster) + ' ставить «Оберіг» на ' + nm(target) + ' (' + WARD_AMOUNT + ')');
+  await expect(page.locator('#log')).toContainText('◈ ' + nm(caster) + ' ставить «Оберіг» на ' + nm(target) + ' (' + WARD_AMOUNT + ')');
   // заклинач ховається поза оглядом бійців (ADR-0237 п. 2), тож його меню тут не відкрити (рядок меню — vitest
   // enemy-menu.test.ts); зате ціль «Оберегу» видно — постріли загону по ній: перше влучання поглинає «Оберіг»
   let absorbed: Extract<CoreMirror['state']['log'][number], { type: 'ward_hit' }> | undefined;
