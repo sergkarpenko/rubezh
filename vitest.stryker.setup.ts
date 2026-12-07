@@ -8,11 +8,11 @@ import { beforeEach } from 'vitest';
 /** Підрядки повних назв (describe › it) тестів, які мутаційний прогін пропускає. */
 export const SLOW_TESTS: readonly string[] = [
   'голі бої з новим ШІ', // ai-enemy26: 600 сідів × три загрози
-  'simulateParty', // second-goal, ai-bot-evac та інші: партія до кінця мети
+  'simulateParty з second', // second-goal: партія до кінця другої мети
   'золотий сейв', // save: еталон сейва партії бота
   'у журналах партії бота', // interceptors: повна партія
   'голі бої з новими ситуаціями', // situations: гейт тупиків на сотнях боїв
-  'бот партії з політикою евакуації', // ai-bot-evac: повні партії
+  'бот партії з політикою евакуації', // ai-bot-evac: повні партії (simulateParty)
   'зіграної партії', // career-tree: сейв v4 після повної партії
   'масивні симуляції', // intercept-bot: 128 сідів × 10 діб
 ];

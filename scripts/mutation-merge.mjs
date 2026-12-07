@@ -27,6 +27,9 @@ for (const report of reports) {
   Object.assign(merged.testFiles, report.testFiles ?? {});
 }
 
+// Конфіг у звіті — з першої частини; `mutate` — файли всіх частин
+if (merged.config) merged.config = { ...merged.config, mutate: Object.keys(merged.files).sort() };
+
 mkdirSync(outDir, { recursive: true });
 const json = JSON.stringify(merged);
 writeFileSync(join(outDir, 'mutation.json'), json);
