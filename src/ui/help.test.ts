@@ -570,7 +570,8 @@ describe('п24.7: «Як грати» з верху і з липкими вкл�
     expect(rule('      #help-screen .help-box')).toContain('margin: 0 auto');
     const head = rule('      #help-screen .help-head');
     expect(head).toContain('position: sticky');
-    expect(head).toContain('top: -16px');
+    // п34.4 (Т.353, П7): над полем екрана — 16 px чи виріз, що більше
+    expect(head).toContain('top: calc(-1 * max(16px, env(safe-area-inset-top, 0px)))');
     // п28.4 (ADR-0231): тло рядка — та сама змінна палітри, що й тло екрана (у кожній темі)
     expect(head).toContain('background: rgb(var(--nk-17))');
     expect(rule('      #help-screen')).toContain('background: rgb(var(--nk-17) / 0.95)');

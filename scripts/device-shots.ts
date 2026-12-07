@@ -168,9 +168,10 @@ for (const win of windows) {
   await p.locator('#settings-close').click();
   // нова партія сідом 42 (сід — у «Додатково», Т.218)
   await p.locator('#btn-start-new').click();
+  // п34.4 (Т.353): знімок — до сіду: fill фокусує поле внизу і прокручує вікно (П4 ADR-0267 — хибна вада скрипта)
+  await snap('new-game');
   await p.locator('#new-game-more').evaluate((d) => ((d as HTMLDetailsElement).open = true));
   await p.locator('#new-game-seed').fill('42');
-  await snap('new-game');
   await p.locator('#btn-new-game-start').click();
   await snap('geo');
   // Т.268 (ADR-0219): дотик без смуги вкладок (iPad в альбомі) — журнал значком у заголовку «Геосцени»; п28.3 — і на
