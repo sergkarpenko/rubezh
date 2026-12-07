@@ -211,6 +211,8 @@ test('п36.1: тумблер «Звук» вимкнено — жодного к
   await page.addInitScript(() => localStorage.setItem('rubezh.settings.sound', '0'));
   await openScenario(page);
   await page.locator('#btn-start-scenarios').click();
+  await page.locator('.scenario-item[data-scenario="kinds"]').click();
+  await expect(page.locator('#geo-panel')).toBeVisible();
   await page.waitForTimeout(800);
   expect((await audio(page)).contexts).toBe(0);
 });
@@ -222,6 +224,7 @@ const BEDS: readonly (readonly ['kinds' | 'edge', number])[] = [
   ['edge', 1],
   ['edge', 2],
 ];
+const regionsSeen = new Set<string>();
 for (const [scenario, index] of BEDS) {
   test(`п36.1: фон району в бою — сценарій «${scenario}», ціль ${index + 1}: район брифінгу`, async ({ page }) => {
     const errors: string[] = [];
@@ -233,7 +236,7 @@ for (const [scenario, index] of BEDS) {
     await page.locator(`.scenario-item[data-scenario="${scenario}"]`).click();
     await expect(page.locator('#geo-panel')).toBeVisible();
     const targets = mirror.targets();
-    test.skip(targets.length <= index, 'у сценарії менше цілей');
+    expect(targets.length, 'у сценарії достатньо цілей').toBeGreaterThan(index);
     await expect(page.locator('#ops button.mission')).toHaveCount(targets.length);
     // до бою фон району не грає (геосцена — без фону)
     expect(bedView(await audio(page))).toBeNull();
@@ -242,7 +245,10 @@ for (const [scenario, index] of BEDS) {
     const mission = mirror.launch(targets[index]!.id);
     await expect(page.locator('#battle-panel')).toBeVisible();
     const region = mission.briefing.region;
+    expect(region, 'ціль сценарію на мапі району').toBeDefined();
+    regionsSeen.add(region!);
     if (region === undefined) {
+      await expect.poll(async () => musicCutoff(await audio(page)), { timeout: 15_000 }).not.toBeNull(); // гру чути — фону все одно нема
       await page.waitForTimeout(1500);
       expect(bedView(await audio(page)), 'штурм бази і Брама — без фону району').toBeNull();
     } else {
@@ -256,3 +262,7 @@ for (const [scenario, index] of BEDS) {
     expect(errors).toEqual([]);
   });
 }
+
+test('п36.1: гейти фону покривають усі чотири райони', () => {
+  expect(regionsSeen.size).toBe(4);
+});
