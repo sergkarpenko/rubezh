@@ -93,7 +93,7 @@ describe('п36.7: «Операції» — «Обряд» і фінал', () => 
     expect(document.getElementById('op-rite')).toBeNull();
     const btn = document.getElementById('btn-ritual') as HTMLButtonElement;
     expect(btn.textContent).toBe('▶ Зірвати ритуал');
-    expect(btn.parentElement!.textContent).toContain('Зірвати ритуал · «Нетрі» · 3 кола за 10 ходів · без евакуації');
+    expect(btn.parentElement!.textContent).toContain('Зірвати ритуал · «Нетрі» · 3 кола за 5 ходів · без евакуації');
     btn.click();
     expect(d.launchRitual).toHaveBeenCalledTimes(1);
   });

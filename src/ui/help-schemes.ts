@@ -7,7 +7,7 @@ import { ASSAULT_THRESHOLDS, THREAT_MAX } from '../core/campaign';
 import { KEY_PROJECTS } from '../core/research';
 import { SORTIES } from '../core/third-goal';
 import { makeSoldier } from '../core/mission';
-import { BETRAYAL_FINALE_TURNS, BETRAYAL_FINALE_TURNS_HARD, RITUAL_CIRCLES } from '../core/betrayal';
+import { BETRAYAL_FINALE_TURNS, BETRAYAL_FINALE_TURNS_EASY, RITUAL_CIRCLES } from '../core/betrayal';
 import { ACCUSE_WAIT } from './story-texts';
 
 const mult = (k: number): string => '×' + String(k).replace('.', ',');
@@ -160,7 +160,8 @@ export function goalsScheme(): string {
 
 // 6. «Зрада в місті» (п36.8, Т.374, ADR-0270 п. 8; рішення власника «Як радиш · схвалюю»): вузли й підпис — дослівно з
 // переліку: «Обряд» → «Слід» → «Звинуватити» / «Чекати слідів» → «Зірвати ритуал»; кола й ходи — з констант ядра.
-// п36.10 (Т.376, беклог 375 (а); рішення власника «Дописати · схвалюю»): ходи «складного» — у дужках (ADR-0272).
+// п36.10 (Т.376, беклог 375 (а); рішення власника «Дописати · схвалюю»): ходи «складного» — у дужках (ADR-0272);
+// п37.5 (Т.382): у дужках — «легкий» (10), «норма» й «складний» — 5.
 // Фіолет культу — як кільце «Культиста».
 // Множина: 1 коло / ходу (не вживається), 2–4 кола / ходи, 5+ кіл / ходів (11–14 — кіл / ходів).
 function plural(n: number, one: string, few: string, many: string): string {
@@ -177,8 +178,8 @@ export function betrayalScheme(): string {
       plural(RITUAL_CIRCLES, 'коло', 'кола', 'кіл') +
       ' за ' +
       plural(BETRAYAL_FINALE_TURNS, 'хід', 'ходи', 'ходів') +
-      ' (на «складному» — ' +
-      BETRAYAL_FINALE_TURNS_HARD +
+      ' (на «легкому» — ' + // п37.5 (Т.382): «норма» — як «складний»
+      BETRAYAL_FINALE_TURNS_EASY +
       ').',
     '<div class="hs-chain">' +
       '<i>«Зрада в місті»:</i>' +

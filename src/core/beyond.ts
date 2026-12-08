@@ -29,7 +29,7 @@ import { AVATAR_ID, ENEMY_ORDER, VOICE_DAMAGE, VOICE_EVERY, makeEnemies, makeEne
 import { applyBroods } from './broods';
 import { gateMix, type CampaignBattleOptions } from './assault';
 import { bonusEnemies } from './campaign';
-import { FINALE_ESCORT, SORTIE_ENEMIES, finaleOpen, sortieOpen } from './third-goal';
+import { SORTIE_ENEMIES, finaleEscort, finaleOpen, sortieOpen } from './third-goal';
 import type { Party } from './save';
 
 export const BEYOND_SIZE = 20;
@@ -156,11 +156,11 @@ export function createFinaleMission(party: Party, opts: CampaignBattleOptions): 
   const seed = textSeed('джерело:' + party.geo.minute);
   const map = beyondMap(seed);
   placeSquad(opts.squad);
-  const count = FINALE_ESCORT + extraEnemies(opts.squad.length) + bonusEnemies(party);
+  const count = finaleEscort(party.campaign.preset) + extraEnemies(opts.squad.length) + bonusEnemies(party); // п37.5: за пресетом
   const bossCell = BEYOND_SPAWN[0];
   const aliens = makeEnemies(
     gateMix(ENEMY_ORDER, seed, count),
-    // FINALE_ESCORT (+1 за п'ятого) — на клітинках зони, крім центру (до восьми); п33.2: понад вісім — кільця
+    // finaleEscort (+1 за п'ятого) — на клітинках зони, крім центру (до восьми); п33.2: понад вісім — кільця
     withOverflow(map, BEYOND_SPAWN.slice(1), count, bossCell, opts.squad[0].pos, [...opts.squad.map((u) => u.pos), bossCell]),
     seed,
     map,

@@ -7,6 +7,7 @@ import { completeGate } from './assault';
 import { canEnterSecondGoal, completeHeart, completeSeal, enterSecondGoal, heartOpen } from './second-goal';
 import {
   FINALE_ESCORT,
+  FINALE_ESCORT_BY_PRESET,
   SORTIES,
   SORTIE_OVER_CAP,
   SORTIE_RETRY_MINUTES,
@@ -16,6 +17,7 @@ import {
   completeSortie,
   copyThird,
   enterThirdGoal,
+  finaleEscort,
   finaleOpen,
   sortieOpen,
   validThird,
@@ -147,6 +149,23 @@ describe('п30.8: бій фіналу — Аватар Голосу і супр�
       u.filter((x) => x.side === 'alien' && !isBoss(x) && x.kind !== 'swarm').length +
       Math.min(1, u.filter((x) => x.kind === 'swarm').length);
     expect(places(five.state.units)).toBe(FINALE_ESCORT + 1);
+  });
+
+  // п37.5 (Т.382; рішення власника «Пакет · схвалюю»): супровід Аватара за пресетом партії — 5 / 6 / 7
+  it('п37.5: супровід Аватара за пресетом — finaleEscort 5 / 6 / 7 (+1 з пʼятим бійцем), детерміновано', () => {
+    expect(FINALE_ESCORT_BY_PRESET).toEqual({ легкий: 5, норма: FINALE_ESCORT, складний: 7 });
+    expect(finaleEscort()).toBe(FINALE_ESCORT); // без пресета — «норма»
+    const places = (u: Unit[]) =>
+      u.filter((x) => x.side === 'alien' && !isBoss(x) && x.kind !== 'swarm').length +
+      Math.min(1, u.filter((x) => x.kind === 'swarm').length);
+    for (const preset of ['легкий', 'норма', 'складний'] as const) {
+      const p = sortiesWon();
+      p.campaign.preset = preset;
+      const m = createFinaleMission(p, { squad: squad() });
+      expect(places(m.state.units)).toBe(finaleEscort(preset));
+      expect(places(createFinaleMission(p, { squad: squad(5) }).state.units)).toBe(finaleEscort(preset) + 1);
+      expect(JSON.stringify(createFinaleMission(p, { squad: squad() }).state.units)).toBe(JSON.stringify(m.state.units));
+    }
   });
 
   it('загін загинув — поразка; Аватар і супровід мертві — перемога', () => {

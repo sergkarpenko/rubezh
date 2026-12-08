@@ -12,7 +12,7 @@ import { hireCutPct } from '../core/base';
 import { gateOpen, heartEscort } from '../core/assault';
 import { bonusEnemies } from '../core/campaign';
 import { heartOpen, sealOpen } from '../core/second-goal';
-import { FINALE_ESCORT, SORTIES, SORTIE_ENEMIES, SORTIE_TURN_LIMIT, finaleOpen, sortieOpen } from '../core/third-goal';
+import { SORTIES, SORTIE_ENEMIES, SORTIE_TURN_LIMIT, finaleEscort, finaleOpen, sortieOpen } from '../core/third-goal';
 import { TICK_MINUTES, chebyshevWrap, detectedProbes, missionTargets, type Probe } from '../core/geo';
 import { FIGHTER_MAX_HP, hangarPos, startIntercept, type Fighter } from '../core/intercept';
 import { REGION_IDS, REGION_NAMES, type RegionId } from '../core/regions';
@@ -217,7 +217,7 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
   // п30.8 (ADR-0253): фінал третьої мети — Аватар Голосу і супровід (з надбавкою за п'ятого бійця)
   if (finaleOpen(party)) {
     const btn = startButton('btn-finale', '▶ Фінал: джерело Голосу', ready === 0 ? NO_READY : null, busy, () => deps.launchFinale());
-    const enemies = FINALE_ESCORT + extraEnemies(Math.min(ready, squadSize(party.research))) + bonusEnemies(party); // п33.2
+    const enemies = finaleEscort(party.campaign.preset) + extraEnemies(Math.min(ready, squadSize(party.research))) + bonusEnemies(party); // п33.2
     const meta = 'фінал третьої мети · Аватар Голосу і ' + enemies + ' ворогів · без евакуації · ліміт ' + SORTIE_TURN_LIMIT + ' ходів';
     append(row('op-final', '◎', 'Джерело Голосу', meta), btn);
   }

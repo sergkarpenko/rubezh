@@ -6,6 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import readmeRaw from '../README.md?raw';
 import { NODE_HP, NODE_WANT, HEART_ENEMIES, HEART_ESCORT } from './core/assault';
+import { BETRAYAL_FINALE_TURNS, BETRAYAL_FINALE_TURNS_EASY } from './core/betrayal';
+import { FINALE_ESCORT, FINALE_ESCORT_BY_PRESET } from './core/third-goal';
 import { CAST_RANGE, MEND_AMOUNT, WARD_AMOUNT } from './core/combat';
 import { ENEMY_KINDS, ENEMY_ORDER, GOLEM_LIMIT, SOLO_KINDS, SWARM_LIMIT, SWARM_SIZE } from './core/enemies';
 import type { EnemyKind } from './core/enemies';
@@ -28,7 +30,8 @@ const dec = (n: number): string => String(n).replace('.', ','); // «0,5» — �
 // Числа, які README пише словом.
 const WORDS: Readonly<Record<number, string>> = { 2: 'двох', 3: 'трьох', 8: 'вісім' };
 // Орудний відмінок — склад «Серця» (п32.5, ADR-0264: «із вісьмома ворогами (на «легкому» — шістьма; …)»).
-const WITH: Readonly<Record<number, string>> = { 6: 'шістьма', 7: 'сімома', 8: 'вісьмома' };
+// п37.5 (Т.382): «із дев'ятьма ворогами (на «легкому» — шістьма, на «складному» — десятьма; …)».
+const WITH: Readonly<Record<number, string>> = { 6: 'шістьма', 7: 'сімома', 8: 'вісьмома', 9: "дев'ятьма", 10: 'десятьма' };
 const withWord = (n: number): string => {
   const w = WITH[n];
   if (w === undefined) throw new Error(`Немає слова для ${n}: додайте його в WITH разом зі зміною README`);
@@ -147,9 +150,14 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
   it('«Серце Розриву»: склад, «Вартовий Серця» і вузли щита', () => {
     const w = ENEMY_KINDS.warden;
     expect(readme).toContain(
-      'із ' + withWord(HEART_ENEMIES) + ' ворогами (на «легкому» — ' + withWord(HEART_ESCORT.легкий) + '; плюс один, коли бійців п'
+      'із ' +
+        withWord(HEART_ENEMIES) +
+        ' ворогами (на «легкому» — ' +
+        withWord(HEART_ESCORT.легкий) +
+        ', на «складному» — ' +
+        withWord(HEART_ESCORT.складний) +
+        '; плюс один, коли бійців п'
     );
-    expect(HEART_ESCORT.складний).toBe(HEART_ENEMIES); // README називає лише «легкий»: «складний» — як «норма»
     expect(readme).toContain(
       'босом «Вартовий Серця» (HP ' +
         w.hp +
@@ -162,5 +170,19 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
         ' клітинок'
     );
     expect(readme).toContain('поки живий хоч один із ' + word(NODE_WANT.length) + ' вузлів щита, HP ' + NODE_HP + ')');
+  });
+
+  // п37.5 (Т.382; аудит PR #734): супровід Аватара й ходи фіналу «Зради» за пресетом — літерали README = ядро
+  it('«Джерело Голосу» й «Зірвати ритуал»: числа за пресетом', () => {
+    expect(readme).toContain(
+      ' і ' +
+        FINALE_ESCORT +
+        ' ворогів (на «легкому» — ' +
+        FINALE_ESCORT_BY_PRESET.легкий +
+        ', на «складному» — ' +
+        FINALE_ESCORT_BY_PRESET.складний +
+        '; плюс один, коли бійців п'
+    );
+    expect(readme).toContain('за ' + BETRAYAL_FINALE_TURNS + ' ходів (на «легкому» — ' + BETRAYAL_FINALE_TURNS_EASY + ')');
   });
 });

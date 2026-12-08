@@ -804,9 +804,15 @@ export function createRiteMission(geo: GeoState, region: RegionId, opts: CreateM
 // три ритуальні кола — точки зарядів «Диверсії» (sabotageCharges: центри кутів, крім кута загону; без кидків RNG).
 // Боєць руйнує коло дією на його клітинці (plantCharge); евакуації немає (зони евакуації немає); ліміт —
 // betrayalFinaleTurns(пресет) ходів загону (betrayal.ts; передає виклик). Склад — культ, як в «Обряді».
+// п37.5 (Т.382; рішення власника «Пакет · схвалюю»): культистів фіналу — INCIDENT_ALIENS + RITUAL_EXTRA за пресетом
+// (+1 на «нормі» й «складному»); без пресета — без надбавки, як flankCoverFor.
+export const RITUAL_EXTRA: Readonly<Record<DifficultyPreset, number>> = { легкий: 0, норма: 1, складний: 1 };
+export function ritualEnemies(preset?: DifficultyPreset): number {
+  return INCIDENT_ALIENS + (preset === undefined ? 0 : RITUAL_EXTRA[preset]);
+}
 export function createRitualMission(geo: GeoState, region: RegionId, turns: number, opts: CreateMissionOptions = {}): Mission {
   const seed = textSeed('ритуал:' + region + ':' + geo.minute);
-  const { state, aliens } = districtBattle(region, seed, INCIDENT_ALIENS, opts, false, true, true);
+  const { state, aliens } = districtBattle(region, seed, ritualEnemies(opts.preset), opts, false, true, true);
   const circles = sabotageCharges();
   state.sabotage = { charges: circles, planted: circles.map(() => false), fuse: 0, ritual: turns };
   delete state.evacZone;

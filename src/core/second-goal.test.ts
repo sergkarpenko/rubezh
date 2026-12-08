@@ -177,7 +177,7 @@ describe('п27.4: «Серце Розриву»', () => {
     expect(p.geo.log.filter((e) => e.type === 'heart_open')).toHaveLength(1);
   });
 
-  it('бій — за правилами Брами, HEART_ENEMIES (8 з п32.5) ворогів у зоні 3 × 3; з пʼятим бійцем — девʼятий поза зоною (heartOverflowCells)', () => {
+  it('бій — за правилами Брами, HEART_ENEMIES (9 з п37.5) ворогів: вісім у зоні 3 × 3, девʼятий поза нею (heartOverflowCells); з пʼятим бійцем — і десятий', () => {
     const p = sealedAll();
     tick(p);
     p.campaign.threat = 11; // п29.2: нижче порога рою — склад без зграї (зграя в «Серці» — enemies-p29.test.ts)
@@ -188,7 +188,11 @@ describe('п27.4: «Серце Розриву»', () => {
     expect(cells.size).toBe(8);
     // п29.5 (ADR-0239): склад — без Вартового й вузлів (вони — у bosses-p29-5.test.ts)
     const crew = (st: typeof m.state) => st.units.filter((x) => x.side === 'alien' && x.kind !== 'warden' && !x.node);
-    for (const u of crew(m.state)) expect(cells.has(u.pos.x + ',' + u.pos.y)).toBe(true);
+    // п37.5 (Т.382): девʼятий — уже з трьома бійцями поза зоною, на першій клітинці кільця 5 × 5
+    const near = heartOverflowCells(m.state.map, 1, [...GATE_SPAWN, ...GATE_EXTRA_CELLS, WARDEN_CELL, ...squad3().map((u) => u.pos)]);
+    const small = crew(m.state).map((u) => u.pos.x + ',' + u.pos.y);
+    expect(small.filter((c) => cells.has(c))).toHaveLength(8);
+    expect(small).toContain(near[0].x + ',' + near[0].y);
     const five = [...squad3(), makeSoldier('s4', 'Ліна'), makeSoldier('s5', 'Ігор')];
     const big = createHeartMission(p, { squad: five });
     const aliens = crew(big.state);
@@ -196,13 +200,15 @@ describe('п27.4: «Серце Розриву»', () => {
     const taken = new Set(aliens.map((u) => u.pos.x + ',' + u.pos.y));
     expect(taken.size).toBe(HEART_ENEMIES + 1);
     expect([...taken].filter((c) => cells.has(c))).toHaveLength(8); // зона — уся
-    const over = heartOverflowCells(big.state.map, 1, [...GATE_SPAWN, ...GATE_EXTRA_CELLS, WARDEN_CELL, ...five.map((u) => u.pos)]);
-    expect(taken.has(over[0].x + ',' + over[0].y)).toBe(true); // девʼятий — перша клітинка кільця 5 × 5
-    expect(Math.max(Math.abs(over[0].x - GATE_ZONE_CENTER.x), Math.abs(over[0].y - GATE_ZONE_CENTER.y))).toBe(2);
+    const over = heartOverflowCells(big.state.map, 2, [...GATE_SPAWN, ...GATE_EXTRA_CELLS, WARDEN_CELL, ...five.map((u) => u.pos)]);
+    for (const c of over) {
+      expect(taken.has(c.x + ',' + c.y)).toBe(true); // девʼятий і десятий — перші клітинки кільця 5 × 5
+      expect(Math.max(Math.abs(c.x - GATE_ZONE_CENTER.x), Math.abs(c.y - GATE_ZONE_CENTER.y))).toBe(2);
+    }
   });
 
-  it('п32.5 (ADR-0264): супровід «Серця» за пресетом — 6 / 8 / 8 (+1 з пʼятим бійцем); клітинки понад зону — досяжні, детерміновані', () => {
-    expect(HEART_ESCORT).toEqual({ легкий: 6, норма: 8, складний: 8 });
+  it('п32.5 (ADR-0264), п37.5 (Т.382): супровід «Серця» за пресетом — 6 / 9 / 10 (+1 з пʼятим бійцем); клітинки понад зону — досяжні, детерміновані', () => {
+    expect(HEART_ESCORT).toEqual({ легкий: 6, норма: 9, складний: 10 });
     expect(heartEscort()).toBe(HEART_ENEMIES); // без пресета — «норма»
     const five = (): Unit[] => [...squad3(), makeSoldier('s4', 'Ліна'), makeSoldier('s5', 'Ігор')];
     for (const preset of ['легкий', 'норма', 'складний'] as const) {

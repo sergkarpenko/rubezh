@@ -7,7 +7,15 @@ import { completeHeart, completeSeal, enterSecondGoal } from './second-goal';
 import { SORTIES, completeFinale, completeSortie, enterThirdGoal } from './third-goal';
 import { BETRAYAL_FINALE_TURNS, RITUAL_CIRCLES, completeRite, enterBetrayal } from './betrayal';
 import { CULT_BEASTS, ENEMY_KINDS, cultMix } from './enemies';
-import { createRiteMission, createRitualMission, missionOutcome, sabotageCharges } from './mission';
+import {
+  INCIDENT_ALIENS,
+  RITUAL_EXTRA,
+  createRiteMission,
+  createRitualMission,
+  missionOutcome,
+  ritualEnemies,
+  sabotageCharges,
+} from './mission';
 import { endTurn, plantBlock, plantCharge } from './combat';
 import { geoDay } from './geo';
 import { REGION_IDS } from './regions';
@@ -102,6 +110,23 @@ describe('п36.7: місії «Обряду» й фіналу (ADR-0270 п. 3, 6
     expect(s.blastTurn).toBeUndefined();
     expect(m.state.log.filter((e) => e.type === 'charge_planted').every((e) => e.type === 'charge_planted' && e.ritual)).toBe(true);
     expect(missionOutcome(m.state)).toBe('перемога');
+  });
+
+  // п37.5 (Т.382; рішення власника «Пакет · схвалюю»): +1 культист у фіналі на «нормі» й «складному»
+  it('фінал: культистів INCIDENT_ALIENS + RITUAL_EXTRA за пресетом (0 / 1 / 1), без пресета — без надбавки; детерміновано', () => {
+    expect(RITUAL_EXTRA).toEqual({ легкий: 0, норма: 1, складний: 1 });
+    expect([ritualEnemies(), ritualEnemies('легкий'), ritualEnemies('норма'), ritualEnemies('складний')]).toEqual([
+      INCIDENT_ALIENS,
+      INCIDENT_ALIENS,
+      INCIDENT_ALIENS + 1,
+      INCIDENT_ALIENS + 1,
+    ]);
+    const geo = createParty(3).geo;
+    const foes = (preset?: 'легкий' | 'норма' | 'складний') =>
+      createRitualMission(geo, 'east', BETRAYAL_FINALE_TURNS, { preset }).state.units.filter((u) => u.side === 'alien');
+    expect(foes('легкий').map((u) => [u.id, u.kind, u.pos])).toEqual(foes().map((u) => [u.id, u.kind, u.pos]));
+    expect(foes('норма')).toHaveLength(foes().length + 1);
+    expect(foes('складний').map((u) => [u.id, u.kind, u.pos])).toEqual(foes('норма').map((u) => [u.id, u.kind, u.pos]));
   });
 
   it('фінал: понад ліміт ходів загону чи загін загинув — поразка', () => {
