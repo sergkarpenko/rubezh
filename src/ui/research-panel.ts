@@ -148,7 +148,13 @@ function staffHtml(party: Party, st: LabCardState, busy: boolean): string {
   const preset = party.campaign.preset;
   const hirePrice = sciencePrice(HIRE_SCIENTIST_PRICE, preset);
   const salary = scientistSalary(preset, salaryPct(party.campaign)); // п30.2: союзниця-техномантка
-  let html = '<div class="rc-lbl">Штат · ' + r.scientists.length + ' · утримання ' + salary + ' кр./добу</div><div class="rc-staff">';
+  // п38.4 (ADR-0275 п. 4): секції бічної колонки — обгортки .rc-sec, щоб альбом телефона розклав їх рядками (index.html)
+  let html =
+    '<div class="rc-sec rc-sec-staff"><div class="rc-lbl">Штат · ' +
+    r.scientists.length +
+    ' · утримання ' +
+    salary +
+    ' кр./добу</div><div class="rc-staff">';
   for (const s of r.scientists) {
     html +=
       '<button type="button" class="rc-bust' +
@@ -192,7 +198,7 @@ function staffHtml(party: Party, st: LabCardState, busy: boolean): string {
   }
   // п22.7: найм — кнопка на спеціалізацію; «Дослідник» лишає id btn-hire-scientist
   const poor = party.econ.money < hirePrice;
-  html += '<div class="rc-lbl">Вербувати · ' + hirePrice + ' кр.</div><div class="rc-hire">';
+  html += '</div><div class="rc-sec rc-hire-box"><div class="rc-lbl">Вербувати · ' + hirePrice + ' кр.</div><div class="rc-hire">';
   for (const spec of SCIENTIST_SPECS) {
     html +=
       '<button type="button" id="' +
@@ -208,13 +214,20 @@ function staffHtml(party: Party, st: LabCardState, busy: boolean): string {
   }
   html += '</div>';
   if (poor && !busy) html += '<div class="btn-why">Бракує кредитів</div>';
-  return html;
+  return html + '</div>';
 }
 
 function activeHtml(party: Party): string {
   const r = party.research;
   const flow = r.scientists.reduce((sum, s) => sum + scientistPoints(s), 0);
-  let html = '<div class="rc-lbl">У роботі ' + r.active.length + ' з ' + r.slots + ' · потік ' + flow + ' за добу</div>';
+  let html =
+    '<div class="rc-sec rc-sec-run"><div class="rc-lbl">У роботі ' +
+    r.active.length +
+    ' з ' +
+    r.slots +
+    ' · потік ' +
+    flow +
+    ' за добу</div>';
   for (const a of r.active) {
     const points = PROJECT_CATALOG[a.id].points;
     // D = ⌈(P − X) · A / K⌉ діб, A — протоколів у роботі (поділ потоку)
@@ -234,7 +247,7 @@ function activeHtml(party: Party): string {
       Math.min(100, (a.invested / points) * 100) +
       '%"></i></div></div>';
   }
-  return html;
+  return html + '</div>';
 }
 
 function detailHtml(party: Party, def: ProjectDef, busy: boolean): string {

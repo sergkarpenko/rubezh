@@ -9,7 +9,7 @@
 // Шар відображення (ADR-0037): умови й дії — ті самі виклики ядра, що й до п28.2; id кнопок старту — ті самі.
 
 import { hireCutPct } from '../core/base';
-import { gateOpen, heartEscort } from '../core/assault';
+import { gateEnemyCount, gateOpen, heartEnemyCount } from '../core/assault';
 import { bonusEnemies } from '../core/campaign';
 import { heartOpen, sealOpen } from '../core/second-goal';
 import { SORTIES, SORTIE_ENEMIES, SORTIE_TURN_LIMIT, finaleEscort, finaleOpen, sortieOpen } from '../core/third-goal';
@@ -184,7 +184,9 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
   // фінали: Брама (п18.4), печаті й «Серце» другої мети (п27.4)
   if (gateOpen(party)) {
     const btn = startButton('btn-gate', '▶ Атакувати Браму Розриву', ready === 0 ? NO_READY : null, busy, () => deps.launchGate());
-    append(row('op-final', '◎', 'Брама Розриву', 'фінальна місія · 6 ворогів'), btn);
+    // п38.4 (ADR-0275 п. 5): число — як у бою (з надбавкою за п'ятого бійця і «Новою грою+»), а не стала 6
+    const enemies = gateEnemyCount(party, Math.min(ready, squadSize(party.research)));
+    append(row('op-final', '◎', 'Брама Розриву', 'фінальна місія · ' + enemies + ' ворогів'), btn);
   }
   for (const t of secondTargets(party)) {
     const heart = t === 'серце';
@@ -197,8 +199,8 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
           'op-final',
           '◎',
           'Серце Розриву',
-          'фінал другої мети · ' + (heartEscort(party.campaign.preset) + bonusEnemies(party)) + ' ворогів'
-        ) // п32.5: за пресетом
+          'фінал другої мети · ' + heartEnemyCount(party, Math.min(ready, squadSize(party.research))) + ' ворогів'
+        ) // п32.5: за пресетом; п38.4 (ADR-0275 п. 5): і з надбавкою за п'ятого бійця, як у бою
       : row('op-final', '◎', 'Печать Розриву · ' + REGION_NAMES[t], 'друга мета · знищіть якір');
     append(div, btn);
   }

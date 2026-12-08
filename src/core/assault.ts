@@ -264,13 +264,22 @@ export function gateMix(avail: readonly EnemyKind[], seed: number, n = GATE_ENEM
   return kinds;
 }
 
+// п38.4 (Т.388, ADR-0275 п. 5; беклог 382 (а)): число ворогів Брами й «Серця» — одна функція для бою й рядка
+// «Операцій» (рядок не додавав надбавку за п'ятого бійця, у Брами — й «Нову гру+»). squad — бійців у загоні.
+export function gateEnemyCount(party: Party, squad: number): number {
+  return GATE_ENEMIES + extraEnemies(squad) + bonusEnemies(party); // п22.4, п22.8: +1 лише за п'ятого
+}
+export function heartEnemyCount(party: Party, squad: number): number {
+  return heartEscort(party.campaign.preset) + extraEnemies(squad) + bonusEnemies(party); // п32.5: за пресетом
+}
+
 // Бій фіналу: мапа 24 × 24 із зоною ворогів у протилежному куті, евакуація — як у місії.
 export function createGateMission(party: Party, opts: CampaignBattleOptions): Mission {
   if (!gateOpen(party)) throw new Error('Брама Розриву зараз недоступна');
   const seed = textSeed('брама:' + party.geo.minute);
   const map = connectedMap(seed, GATE_MAP, GATE_MAP, GATE_SPAWN, GATE_ZONE_CENTER);
   placeSquad(opts.squad);
-  const n = GATE_ENEMIES + extraEnemies(opts.squad.length) + bonusEnemies(party); // п22.4, п22.8: +1 лише за п'ятого
+  const n = gateEnemyCount(party, opts.squad.length);
   const aliens = makeEnemies(
     gateMix(kindsForThreat(party.campaign.threat), seed, n),
     withOverflow(
@@ -327,7 +336,7 @@ export function createHeartMission(party: Party, opts: CampaignBattleOptions): M
   const seed = textSeed('серце:' + party.geo.minute);
   const map = connectedMap(seed, GATE_MAP, GATE_MAP, GATE_SPAWN, GATE_ZONE_CENTER);
   placeSquad(opts.squad);
-  const n = heartEscort(party.campaign.preset) + extraEnemies(opts.squad.length) + bonusEnemies(party); // п32.5: за пресетом
+  const n = heartEnemyCount(party, opts.squad.length);
   const zone = [...GATE_SPAWN, ...GATE_EXTRA_CELLS];
   const over = heartOverflowCells(map, n - zone.length, [...zone, WARDEN_CELL, ...opts.squad.map((u) => u.pos)]);
   const aliens = makeEnemies(

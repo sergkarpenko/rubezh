@@ -9,6 +9,8 @@ import { addFighter } from '../core/intercept';
 import { createParty, type Party } from '../core/save';
 import { incidentBlockReason, incidentBtnId } from './incidents-panel';
 import { incidentOrder, probeOrder, renderOperations, type OperationsDeps } from './operations-panel';
+import { gateEnemyCount, heartEnemyCount } from '../core/assault';
+import { bonusEnemies } from '../core/campaign';
 
 function incident(over: Partial<Incident> = {}): Incident {
   return {
@@ -288,5 +290,55 @@ describe('п32.5: «Серце Розриву» в «Операціях»', () =
       expect(rows()[0]).toBe('◎Серце Розриву · фінал другої мети · ' + n + ' ворогів▶ Атакувати Серце Розриву');
       expect(document.getElementById('btn-heart')).not.toBeNull();
     }
+  });
+});
+
+// п38.4 (Т.388, ADR-0275 п. 5; беклог 382 (а)): рядки «Брами» й «Серця» — число ворогів, яке рахує ядро для бою:
+// з надбавкою за п'ятого бійця (extraEnemies) і «Новою грою+» (bonusEnemies); до п38.4 «Брама» — стала 6, «Серце» — без
+// надбавки за п'ятого. Рядок і бій — одна функція (gateEnemyCount / heartEnemyCount у src/core/assault.ts).
+describe('п38.4: число ворогів «Брами» й «Серця» в «Операціях» — як у ядрі', () => {
+  // загін 5: «Тактична мережа I / II» і п'ятеро боєготових
+  function fivePack(party: Party): void {
+    party.research.completed.push('tac-net-1', 'tac-net-2');
+    const s0 = party.roster.soldiers[0]!;
+    for (let i = party.roster.soldiers.length; i < 5; i++) party.roster.soldiers.push({ ...s0, id: 's9' + i, name: 'Боєць ' + i });
+  }
+
+  it('Брама: 6 із загоном 4, 7 із загоном 5, 8 із загоном 5 на «Новій грі+ 2»', () => {
+    const party = createParty(42);
+    party.research.completed.push('gate-key');
+    renderOperations(party, deps());
+    expect(rows()[0]).toBe('◎Брама Розриву · фінальна місія · 6 ворогів▶ Атакувати Браму Розриву');
+    fivePack(party);
+    renderOperations(party, deps());
+    expect(rows()[0]).toBe('◎Брама Розриву · фінальна місія · 7 ворогів▶ Атакувати Браму Розриву');
+    expect(gateEnemyCount(party, 5)).toBe(7);
+    party.campaign.ngPlus = 2;
+    renderOperations(party, deps());
+    expect(bonusEnemies(party)).toBe(1);
+    expect(rows()[0]).toBe('◎Брама Розриву · фінальна місія · 8 ворогів▶ Атакувати Браму Розриву');
+  });
+
+  it('Серце: супровід пресету + 1 за п’ятого бійця (норма — 10), як у бою', () => {
+    for (const [preset, n] of [
+      ['легкий', 7],
+      ['норма', 10],
+      ['складний', 11],
+    ] as const) {
+      const party = createParty(42, preset);
+      fivePack(party);
+      party.campaign.second = { sealed: [], heartReadyAt: party.geo.minute, victoryDay: null, score: null };
+      renderOperations(party, deps());
+      expect(rows()[0]).toBe('◎Серце Розриву · фінал другої мети · ' + n + ' ворогів▶ Атакувати Серце Розриву');
+      expect(heartEnemyCount(party, 5)).toBe(n);
+    }
+  });
+
+  it('боєготових менше за місця загону — надбавки немає (рядок рахує тих, хто полетить)', () => {
+    const party = createParty(42);
+    party.research.completed.push('gate-key', 'tac-net-1', 'tac-net-2');
+    party.roster.soldiers = party.roster.soldiers.slice(0, 4);
+    renderOperations(party, deps());
+    expect(rows()[0]).toContain('· 6 ворогів');
   });
 });

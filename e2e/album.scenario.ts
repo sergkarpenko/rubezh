@@ -1,0 +1,215 @@
+// e2e/album.scenario.ts
+// п38.4 (Т.388, ADR-0275 п. 4; рішення власника «Як радиш · схвалюю» — альбом А): телефон в альбомі 568 × 320 —
+// усе в висоті вікна без прокрутки:
+// - бій «Диверсії» з 15 плитками дій і загоном 5 — тулбар і всі картки загону у вікні (плитки без підписів: значок,
+//   AP і клавіша лишаються), сторінка не гортається (беклог 234 (д));
+// - картки «Лабораторії» й «Кузні» без прокрутки всередині (рядок штату вгорі, проєкти в 3 стовпчики; 236 (з));
+// - вікно «Збереження» відкривається з верху (було прокручене на 74 px), верх екрана перемоги досяжний (зрізано на 26 px).
+// Ширші альбоми (667 × 375, 844 × 390) — ті самі гейти: правило діє до 500 px заввишки.
+import { expect, test, type Page } from '@playwright/test';
+import { REGION_GRID_H, REGION_GRID_W, regionOf } from '../src/core/regions';
+import { INCIDENT_WINDOW_MINUTES } from '../src/core/incidents';
+
+const ALBUMS = [
+  { width: 568, height: 320 },
+  { width: 667, height: 375 },
+  { width: 844, height: 390 },
+] as const;
+
+function watchErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(String(error)));
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.location().url.endsWith('/favicon.ico')) errors.push(message.text());
+  });
+  return errors;
+}
+
+async function newGame(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    localStorage.setItem('rubezh.settings.story', 'off');
+    localStorage.setItem('rubezh.settings.tutorial', 'off');
+  });
+  await page.goto('./');
+  const helpClose = page.locator('#btn-help-close');
+  if (await helpClose.isVisible()) await helpClose.tap();
+  await page.locator('#btn-start-new').tap();
+  await page.locator('#btn-new-game-start').tap();
+  await expect(page.locator('#geo-panel')).toBeVisible();
+}
+
+// Сейв правиться між «Зберегти» і «Завантажити» (як у e2e п27.7): меню й слоти — кліком зі сторінки, правка — у Node
+type Raw = { state: Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
+async function editSave(page: Page, edit: (raw: Raw) => void): Promise<void> {
+  const text = await page.evaluate(() => {
+    (document.getElementById('btn-menu') as HTMLButtonElement).click();
+    (document.getElementById('btn-menu-save') as HTMLButtonElement).click();
+    (document.getElementById('btn-save-1') as HTMLButtonElement).click();
+    return localStorage.getItem('rubezh.save.1')!;
+  });
+  const raw = JSON.parse(text) as Raw;
+  edit(raw);
+  await page.evaluate((data) => {
+    localStorage.setItem('rubezh.save.1', data);
+    (document.getElementById('btn-load-1') as HTMLButtonElement).click();
+    document.getElementById('btn-save-close')?.click();
+  }, JSON.stringify(raw));
+  await expect(page.locator('#save-dialog')).toBeHidden();
+}
+
+for (const win of ALBUMS) {
+  const label = `${win.width} × ${win.height}`;
+  test.describe(`п38.4: альбом ${label}`, () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: win.width, height: win.height } });
+
+    test(`п38.4: «Диверсія» — 15 плиток і загін 5 у вікні — ${label}`, async ({ page }) => {
+      const errors = watchErrors(page);
+      await newGame(page);
+      let west = { x: 0, y: 0 };
+      for (let y = 0; y < REGION_GRID_H; y++)
+        for (let x = REGION_GRID_W - 1; x >= 0; x--) if (regionOf({ x, y }) === 'west') west = { x, y };
+      // загін 5: ще два бійці й «Тактична мережа I / II»; спорядження на 15 плиток; «Диверсія» в районі «Порт»
+      await editSave(page, (raw) => {
+        const s = raw.state;
+        const s0 = s.roster.soldiers[0];
+        ['Кремінь', 'Сокира'].forEach((n, i) => {
+          const id = 's' + (90 + i);
+          s.roster.soldiers.push({ ...s0, id, name: n });
+          s.roster.careers[id] = { ...s.roster.careers[s0.id], callsign: n };
+        });
+        s.research.completed.push('tac-net-1', 'tac-net-2');
+        Object.assign(s.workshop.store, { launcher: 1, smoke: 1, jammer: 1, stim: 1 });
+        const inc = s.campaign.incidents;
+        const m = s.geo.minute;
+        inc.list = [
+          {
+            id: 'incident' + inc.nextId,
+            type: 'диверсія',
+            region: 'west',
+            pos: west,
+            spawnedAt: m,
+            expiresAt: m + INCIDENT_WINDOW_MINUTES,
+          },
+        ];
+        inc.nextId += 1;
+      });
+      const map = page.locator('#geo-tab-map');
+      if (await map.isVisible()) await map.tap();
+      await page.locator('#ops button[id^="btn-incident-"]').first().tap();
+      const id = await page.locator('#loadout-dialog .lo-card').first().getAttribute('data-unit');
+      await page.locator(`#btn-lo-w-${id}-launcher`).tap();
+      for (const item of ['smoke', 'jammer', 'stim']) await page.locator(`#btn-lo-i-${id}-${item}`).tap();
+      await page.locator('#btn-deploy').tap();
+      await expect(page.locator('#btn-plant')).toBeVisible();
+      await expect(page.locator('#btoolbar > button:not([hidden])'), `${label}: 15 плиток`).toHaveCount(15);
+      await expect(page.locator('#bsquad .sq-card'), `${label}: загін 5`).toHaveCount(5);
+      const m = await page.evaluate(() => {
+        const tiles = [...document.querySelectorAll<HTMLElement>('#btoolbar > button:not([hidden])')];
+        const tb = tiles.map((t) => t.getBoundingClientRect());
+        const cards = [...document.querySelectorAll<HTMLElement>('#bsquad .sq-card')].map((c) => c.getBoundingClientRect());
+        const visible = (sel: string): number =>
+          tiles.filter((t) => {
+            const e = t.querySelector<HTMLElement>(sel);
+            return e !== null && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0;
+          }).length;
+        const caps = [...document.querySelectorAll<HTMLElement>('#btoolbar > button:not([hidden]) .tb-cap:not(.tb-why)')];
+        return {
+          tbBottom: Math.max(...tb.map((b) => b.bottom)),
+          tbRight: Math.max(...tb.map((b) => b.right)),
+          tileH: Math.min(...tb.map((b) => b.height)),
+          tileW: Math.min(...tb.map((b) => b.width)),
+          icons: visible('svg.tb-icon'),
+          keys: visible('.tb-key'),
+          keysAll: tiles.filter((t) => t.querySelector('.tb-key') !== null).length,
+          capsShown: caps.filter((c) => getComputedStyle(c).display !== 'none').length,
+          sqBottom: Math.max(...cards.map((b) => b.bottom)),
+          sqH: Math.min(...cards.map((b) => b.height)),
+          field: document.getElementById('battle')!.getBoundingClientRect().bottom,
+          xOver: document.documentElement.scrollWidth - innerWidth,
+          vh: innerHeight,
+          vw: innerWidth,
+        };
+      });
+      expect(m.tbBottom, `${label}: тулбар з 15 плитками нижче вікна`).toBeLessThanOrEqual(m.vh);
+      expect(m.tbRight, `${label}: тулбар за правим краєм`).toBeLessThanOrEqual(m.vw);
+      expect(m.sqBottom, `${label}: картки загону 5 нижче вікна`).toBeLessThanOrEqual(m.vh);
+      expect(m.field, `${label}: поле нижче вікна`).toBeLessThanOrEqual(m.vh);
+      expect(m.xOver, `${label}: прокрутка вбік`).toBeLessThanOrEqual(0);
+      // плитка без підпису — значок, AP і клавіша лишаються; висота — 36 px (макет t385/album-battle), картка загону — 34
+      expect(m.icons, `${label}: значки плиток`).toBe(15);
+      expect(m.keys, `${label}: клавіші плиток`).toBe(m.keysAll);
+      expect(m.keysAll, `${label}: плиток з клавішею`).toBeGreaterThanOrEqual(13);
+      expect(m.tileH, `${label}: висота плитки`).toBeGreaterThanOrEqual(36);
+      expect(m.tileW, `${label}: ширина плитки`).toBeGreaterThanOrEqual(44);
+      expect(m.sqH, `${label}: висота картки загону`).toBeGreaterThanOrEqual(34);
+      if (win.width === 568) expect(m.capsShown, `${label}: підписи плиток`).toBe(0);
+      expect(errors, `${label}: помилки сторінки: ${errors.join(' | ')}`).toEqual([]);
+    });
+
+    test(`п38.4: «Лабораторія» й «Кузня» без прокрутки в картці — ${label}`, async ({ page }) => {
+      const errors = watchErrors(page);
+      await newGame(page);
+      await page.locator('#geo-tab-base').tap();
+      for (const [place, room] of [
+        [0, 'Лабораторія'],
+        [1, 'Кузня'],
+      ] as const) {
+        await page.locator('#bv-place-' + place).tap();
+        const card = page.locator('#bv-card');
+        await expect(card).toContainText(room);
+        const m = await card.evaluate((c) => {
+          const r = c.getBoundingClientRect();
+          const tiles = [...c.querySelectorAll<HTMLElement>('.rc-tiles > .rc-tile')].map((t) => Math.round(t.getBoundingClientRect().top));
+          const inner = [...c.querySelectorAll<HTMLElement>('button')].map((b) => b.getBoundingClientRect());
+          return {
+            over: c.scrollHeight - c.clientHeight,
+            top: r.top,
+            bottom: r.bottom,
+            cols: tiles.filter((t) => t === tiles[0]).length,
+            maxBottom: Math.max(...inner.map((b) => b.bottom)),
+            maxRight: Math.max(...inner.map((b) => b.right)),
+            minH: Math.min(...inner.map((b) => b.height)),
+            vh: innerHeight,
+            vw: innerWidth,
+          };
+        });
+        expect(m.over, `${label}, «${room}»: прокрутка всередині картки`).toBeLessThanOrEqual(0);
+        expect(m.cols, `${label}, «${room}»: проєкти в 3 стовпчики`).toBe(3);
+        expect(m.top, `${label}, «${room}»: картка на весь екран`).toBeCloseTo(0, 0);
+        expect(m.maxBottom, `${label}, «${room}»: кнопка нижче вікна`).toBeLessThanOrEqual(m.vh);
+        expect(m.maxRight, `${label}, «${room}»: кнопка за правим краєм`).toBeLessThanOrEqual(m.vw);
+        expect(m.minH, `${label}, «${room}»: ціль дотику`).toBeGreaterThanOrEqual(44);
+        await page.locator('#bv-close').tap();
+        await expect(card).toBeHidden();
+      }
+      expect(errors, `${label}: помилки сторінки: ${errors.join(' | ')}`).toEqual([]);
+    });
+
+    test(`п38.4: «Збереження» з верху, верх перемоги досяжний — ${label}`, async ({ page }) => {
+      const errors = watchErrors(page);
+      await newGame(page);
+      await page.locator('#btn-menu').tap();
+      await page.locator('#btn-menu-save').tap();
+      const save = page.locator('#save-dialog');
+      await expect(save).toBeVisible();
+      expect(await save.evaluate((d) => d.scrollTop), `${label}: «Збереження» відкрито прокрученим`).toBe(0);
+      await expect(page.locator('#btn-save-close'), `${label}: фокус — на «Закрити»`).toBeFocused();
+      await page.locator('#btn-save-close').tap();
+      await editSave(page, (raw) => {
+        raw.state.campaign.status = 'перемога';
+      });
+      const win = page.locator('#campaign-victory');
+      await expect(win).toBeVisible();
+      const m = await win.evaluate((d) => {
+        d.scrollTop = 0;
+        const h = d.querySelector('h2')!.getBoundingClientRect();
+        const last = d.querySelector('#btn-victory-exit')!;
+        d.scrollTop = d.scrollHeight;
+        return { top: h.top, bottom: last.getBoundingClientRect().bottom, vh: innerHeight };
+      });
+      expect(m.top, `${label}: верх екрана перемоги зрізано`).toBeGreaterThanOrEqual(0);
+      expect(m.bottom, `${label}: низ екрана перемоги недосяжний`).toBeLessThanOrEqual(m.vh);
+      expect(errors, `${label}: помилки сторінки: ${errors.join(' | ')}`).toEqual([]);
+    });
+  });
+}

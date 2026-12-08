@@ -147,8 +147,9 @@ function pickItem(party: Party, st: ForgeCardState): ItemId {
 function queueHtml(party: Party): string {
   const w = party.workshop;
   const a = w.queue[0];
+  // п38.4 (ADR-0275 п. 4): обгортка .rc-sec — альбом телефона ставить чергу й склад поруч із вкладками (index.html)
   let html =
-    '<div class="rc-lbl">Черга</div><div class="rc-row" id="forge-queue">' +
+    '<div class="rc-sec rc-sec-queue"><div class="rc-lbl">Черга</div><div class="rc-row" id="forge-queue">' +
     (a ? '<b>' + esc(orderName(a)) + '</b> — ' + ticksText(a.ticksLeft) : 'порожня — «Кузня» стоїть') +
     (w.queue.length > 1
       ? ' · далі: ' +
@@ -168,7 +169,7 @@ function queueHtml(party: Party): string {
     '<div class="rc-lbl">Склад</div><div class="rc-row" id="forge-store">' +
     (have.length === 0 ? 'порожній' : have.join(' · ')) +
     (have.length > 0 ? '<div class="meta">видача — перед вильотом і в ростері «Загону»</div>' : '') +
-    '</div>';
+    '</div></div>';
   return html;
 }
 
