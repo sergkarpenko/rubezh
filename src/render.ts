@@ -95,6 +95,8 @@ import metroTilesUrl from '../assets/metro-tiles.png';
 import geoMapUrl from '../assets/geo-map.webp';
 import radarTowerUrl from '../assets/radar-tower.png';
 import geoIconsUrl from '../assets/geo-icons.png';
+import geoNodeDawnUrl from '../assets/geo-node-dawn.png';
+import geoNodeBrassUrl from '../assets/geo-node-brass.png';
 import lowCoverUrl from '../assets/low-cover.png';
 import missionObjectsUrl from '../assets/mission-objects.png';
 import incidentIconsUrl from '../assets/incident-icons.png';
@@ -125,6 +127,9 @@ export function setCanvasTheme(id: ThemeId): void {
 }
 export function canvasPalette(): CanvasPalette {
   return pal;
+}
+function themeOf(p: CanvasPalette): ThemeId {
+  return p === CANVAS_PALETTES.dawn ? 'dawn' : p === CANVAS_PALETTES.brass ? 'brass' : 'neon';
 }
 
 // --- П6.12 (ADR-0031): піксель-арт — offscreen-канваси ---
@@ -738,11 +743,22 @@ export function isGeoTowerReady(): boolean {
 // зонд-розвідник, зонд-збирач, перехоплювач, вузол, ангар, Брама) — ліниве завантаження, як карта;
 // без аркуша — чинні значки кодом (ADR-0072).
 let geoIconsImg: CanvasImageSource | null = null;
+// п38.3 (ADR-0275): значок вузла тем «Світанок» і «Латунь і пара» — кільце вежі в акценті теми
+// (assets/geo-node-{dawn,brass}.png 96 × 96, scripts/assets/theme_node_icon_t387.py); поки не завантажено — з аркуша
+const geoNodeImgs: Partial<Record<ThemeId, CanvasImageSource>> = {};
 
 export function initGeoIcons(load: LoadGeoAsset): void {
   geoIconsImg = null;
+  delete geoNodeImgs.dawn;
+  delete geoNodeImgs.brass;
   load(geoIconsUrl, (img) => {
     geoIconsImg = img;
+  });
+  load(geoNodeDawnUrl, (img) => {
+    geoNodeImgs.dawn = img;
+  });
+  load(geoNodeBrassUrl, (img) => {
+    geoNodeImgs.brass = img;
   });
 }
 
@@ -753,8 +769,13 @@ export function isGeoIconsReady(): boolean {
 // Значок аркуша по центру (cx, cy), сторона side (типово — GEO_ICON_PX); false — аркуша немає.
 function drawGeoIcon(ctx: CanvasRenderingContext2D, icon: GeoIcon, cx: number, cy: number, side: number = GEO_ICON_PX[icon]): boolean {
   if (geoIconsImg === null) return false;
-  const sx = GEO_ICON_ORDER.indexOf(icon) * GEO_ICON_CELL;
   ctx.imageSmoothingEnabled = true; // мальований значок, масштаб 96 → 34–48 не цілий
+  const node = icon === 'node' ? geoNodeImgs[themeOf(pal)] : undefined;
+  if (node !== undefined) {
+    ctx.drawImage(node, 0, 0, GEO_ICON_CELL, GEO_ICON_CELL, Math.round(cx - side / 2), Math.round(cy - side / 2), side, side);
+    return true;
+  }
+  const sx = GEO_ICON_ORDER.indexOf(icon) * GEO_ICON_CELL;
   ctx.drawImage(geoIconsImg, sx, 0, GEO_ICON_CELL, GEO_ICON_CELL, Math.round(cx - side / 2), Math.round(cy - side / 2), side, side);
   return true;
 }
@@ -910,7 +931,7 @@ function drawSelectionBrackets(ctx: CanvasRenderingContext2D, cx: number, cy: nu
 export { HP_BAR_H, HP_BAR_W, HP_BAR_Y };
 const HP_BACKING = 'rgba(5,8,15,0.75)'; // підкладка смуги
 const HP_PLATE_BG = 'rgba(5,8,15,0.8)'; // плашка числа HP
-const HP_NUM_PLAYER = '#9adfff'; // ціан «Рубіжу» (ADR-0064)
+// число свого — pal.hpNum (п38.3, ADR-0275: акцент теми; неон — ціан «Рубіжу» #9adfff, ADR-0064)
 const HP_NUM_ALIEN = '#ff9ecb'; // світлий пурпур Розриву (ADR-0064)
 
 // Колір заповнення смуги HP за часткою (детерміновано, без RNG).
@@ -936,7 +957,7 @@ function drawHpBadge(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
   const px = u.cx + 24 - w - 1;
   ctx.fillStyle = HP_PLATE_BG;
   ctx.fillRect(px, u.cy - 23, w, 11);
-  ctx.fillStyle = u.side === 'player' ? HP_NUM_PLAYER : HP_NUM_ALIEN;
+  ctx.fillStyle = u.side === 'player' ? pal.hpNum : HP_NUM_ALIEN;
   ctx.font = '10px monospace';
   ctx.textBaseline = 'top';
   ctx.fillText(text, px + 1, u.cy - 21);
@@ -1036,7 +1057,7 @@ export function drawTurretSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteVie
   ctx.arc(hx, hy, 9, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = '#00e5ff'; // сенсор башти — ціан «Рубіжу»
+  ctx.fillStyle = pal.turretSensor; // сенсор башти — акцент теми (п38.3; неон — ціан «Рубіжу»)
   ctx.beginPath();
   ctx.arc(hx + (flip ? -3 : 3), hy - 1, 2, 0, Math.PI * 2);
   ctx.fill();
@@ -1678,7 +1699,19 @@ function drawVoiceFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: 
 export function drawBaseSprite(ctx: CanvasRenderingContext2D, b: BaseSprite): void {
   // спрайт — трохи вище центру клітинки; підпис «ВУЗОЛ» прибрано (фідбек
   // власника 2026-10-23: текст на геосцені зайвий)
-  drawPixelSprite(ctx, BASE_SPRITE, b.cx, b.cy - 6, SPRITE_SCALE);
+  drawPixelSprite(ctx, themedBaseSprite(), b.cx, b.cy - 6, SPRITE_SCALE);
+}
+
+// п38.3 (ADR-0275): вежа вузла в кольорах теми — свій спрайт на палітру (кеш растру — за об'єктом спрайта)
+const themedBaseSprites = new Map<CanvasPalette, PixelSprite>();
+function themedBaseSprite(): PixelSprite {
+  if (pal === CANVAS_PALETTES.neon) return BASE_SPRITE;
+  let def = themedBaseSprites.get(pal);
+  if (def === undefined) {
+    def = { rows: BASE_SPRITE.rows, palette: { P: pal.nodeBeacon, O: pal.nodeEdge, F: pal.nodeFill, D: pal.nodeWall } };
+    themedBaseSprites.set(pal, def);
+  }
+  return def;
 }
 
 // Позафазна лінія «візуальні порівняння» (кандидат А): позначка бази геосцени —
@@ -1932,9 +1965,8 @@ export function drawProbeSprite(ctx: CanvasRenderingContext2D, u: ProbeSprite): 
 }
 
 // п19.5 (ADR-0163): ангар регіону, де стоїть перехоплювач, — значок з аркуша; без аркуша — кодом:
-// темне півкругле склепіння з ціановою смугою над воротами.
+// темне півкругле склепіння зі смугою над воротами в акценті теми (п38.3, ADR-0275; неон — ціан).
 export const HANGAR_FILL = '#1c2633';
-const HANGAR_LIGHT = '#00e5ff';
 export function drawHangarSprite(ctx: CanvasRenderingContext2D, h: { cx: number; cy: number }): void {
   if (drawGeoIcon(ctx, 'hangar', h.cx, h.cy)) return;
   ctx.fillStyle = HANGAR_FILL;
@@ -1942,10 +1974,10 @@ export function drawHangarSprite(ctx: CanvasRenderingContext2D, h: { cx: number;
   ctx.arc(h.cx, h.cy + 8, 15, Math.PI, 0);
   ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = 'rgba(154,223,255,0.55)';
+  ctx.strokeStyle = pal.hangarEdge;
   ctx.lineWidth = 1;
   ctx.stroke();
-  ctx.fillStyle = HANGAR_LIGHT;
+  ctx.fillStyle = pal.hangarLight;
   ctx.fillRect(Math.round(h.cx - 7), Math.round(h.cy + 1), 14, 2);
 }
 
@@ -2462,6 +2494,7 @@ export function drawPathPreview(ctx: CanvasRenderingContext2D, p: PathPreview): 
 // п20.5 (ADR-0169; рішення власника п20.1 «А. Щиток у прев'ю ходу»): щиток на місці кола цілі ходу —
 // повне укриття — залитий, пів — залита ліва половина, порожня — темна; контур кольору щитка.
 // k — масштаб, як у кола цілі: на зменшеній канві (телефон) щиток не дрібніший за 3,5 CSS px радіуса кола.
+// п38.3 (ADR-0275): колір щитка — pal.coverShield (акцент теми); стала — колір неону, як до п38.3
 export const COVER_SHIELD_COLOR = '#7fd8ff';
 export const COVER_SHIELD_H = 24;
 export function drawCoverShield(ctx: CanvasRenderingContext2D, cx: number, cy: number, level: 'half' | 'full', k = 1): void {
@@ -2488,12 +2521,12 @@ export function drawCoverShield(ctx: CanvasRenderingContext2D, cx: number, cy: n
     ctx.clip();
   }
   shield();
-  ctx.fillStyle = COVER_SHIELD_COLOR;
+  ctx.fillStyle = pal.coverShield;
   ctx.fill();
   ctx.restore();
   shield();
   ctx.lineWidth = Math.max(1.5, 1.5 * k);
-  ctx.strokeStyle = COVER_SHIELD_COLOR;
+  ctx.strokeStyle = pal.coverShield;
   ctx.stroke();
   ctx.restore();
 }
@@ -2551,7 +2584,7 @@ export function drawChanceLabel(ctx: CanvasRenderingContext2D, l: ChanceLabel): 
 // і маркери дозору — бурштин; свічення — shadowBlur навколо лінії/кільця
 // (обов'язково скидається). Глітч-акценти — лише в подієвих кадрах нижче,
 // статичний шар не зашумлюється (читабельність пріоритет, ADR-0064).
-const TRACER_PLAYER = '#00e5ff';
+// трасер своїх — pal.tracer (п38.3, ADR-0275: акцент теми; неон — ціан #00e5ff)
 const TRACER_RIFT = '#ff2e88';
 const IMPACT = '#ffb347';
 const TRACER_GLOW = 6; // радіус свічення трасера
@@ -2610,10 +2643,9 @@ export interface MuzzleHint {
   turret?: boolean; // п18.5 (ADR-0157): стрілець — турель, дуло — кінчик ствола (turretMuzzle)
 }
 
-// п27.6 (ADR-0225): кадр дії ролі — кольори наявних констант: зелений числа зцілення, ціан трасера своїх,
+// п27.6 (ADR-0225): кадр дії ролі — кольори наявних констант: зелений числа зцілення, колір трасера своїх (pal.tracer),
 // бурштин головної дії (ADR-0115).
 const ROLE_AID = HEAL_NUM;
-const ROLE_DASH = TRACER_PLAYER;
 const ROLE_AIM = '#FFB454';
 export function drawRoleFrame(ctx: CanvasRenderingContext2D, a: RoleAnim, t: number, cell: number): void {
   const cx = a.at.x * cell + cell / 2;
@@ -2635,7 +2667,7 @@ export function drawRoleFrame(ctx: CanvasRenderingContext2D, a: RoleAnim, t: num
       ctx.stroke();
     }
   } else if (a.act === 'dash') {
-    ctx.strokeStyle = ROLE_DASH;
+    ctx.strokeStyle = pal.tracer;
     for (let k = 0; k < 3; k++) {
       const y = cy - cell * 0.25 + k * cell * 0.25;
       const off = calm ? cell * 0.15 : cell * (0.1 + 0.45 * t);
@@ -2763,9 +2795,9 @@ export function drawAnimFrame(
   if (a.kind === 'gtrail') {
     if (a.points.length < 2) return;
     ctx.globalAlpha = 1 - t;
-    ctx.strokeStyle = TRACER_PLAYER;
+    ctx.strokeStyle = pal.tracer;
     ctx.lineWidth = 2;
-    ctx.shadowColor = TRACER_PLAYER; // П6.13: неонове свічення хвоста
+    ctx.shadowColor = pal.tracer; // П6.13: неонове свічення хвоста
     ctx.shadowBlur = TRACER_GLOW;
     ctx.beginPath();
     for (let i = 0; i < a.points.length; i++) {
@@ -2948,7 +2980,7 @@ export function drawAnimFrame(
       x0 = m.x;
       y0 = m.y;
     }
-    const color = a.side === 'player' ? TRACER_PLAYER : TRACER_RIFT;
+    const color = a.side === 'player' ? pal.tracer : TRACER_RIFT;
     if (t < share) {
       // фаза 1: куля летить — відрізок від стрільця до поточного «заголовка»
       const f = t / share;
@@ -3065,7 +3097,7 @@ export function drawAnimFrame(
     ctx.restore();
     if (t > 0) {
       ctx.globalAlpha = 1 - t;
-      ctx.fillStyle = a.side === 'player' ? TRACER_PLAYER : TRACER_RIFT;
+      ctx.fillStyle = a.side === 'player' ? pal.tracer : TRACER_RIFT;
       for (let i = 0; i < DUST; i++) {
         const dx = -20 + i * 5;
         const dy = 10 - Math.round((30 * t * ((i % 3) + 1)) / 3);

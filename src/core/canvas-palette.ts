@@ -7,6 +7,8 @@
 // чи тла повертається в OKLCH на відтінок теми): тло кадру дорівнює змінній --bg теми (CSS-тло канви — rgb(var(--bg)),
 // край у кадрі тряски не видно). Відступ від генератора — зона висадки й зона ходу: колір акценту теми (--accent),
 // бо синій і зелений неону генератор повертає в рожевий і зелений (макет Б — підсвітки в акценті).
+// п38.3 (ADR-0275, рішення 3): у палітрі й знаки бою й мапи — трасер і пунктир ролі, число HP бійця, щит укриття, сенсор
+// турелі, вогні ангара, вежа вузла (неон — як до п38.3; теми — генератор п28.4, родина ціану; стовп і брама вежі — тла).
 // Не змінюються темою: картина підлоги й тайли, кадри фігур, портрети, кольори бійців, кільця ворогів і боса, шкала HP.
 
 /** Тема кольору (п28.4, ADR-0231); тип живе в ядрі, бо за нею обирається палітра канви. */
@@ -45,6 +47,17 @@ export interface CanvasPalette {
   regionLabelBg: string; // плашка назви району
   regionOutFill: string; // заливка району, що вийшов
   regionBorder: string; // межі районів
+  // п38.3 (ADR-0275, рішення 3): знаки бою й мапи в акценті теми — неон байт у байт як до п38.3, теми — генератор п28.4
+  tracer: string; // трасер своїх, пунктир ролі, хвіст перехоплювача, пил смерті свого
+  hpNum: string; // число HP бійця
+  coverShield: string; // щит укриття в прев'ю ходу
+  turretSensor: string; // сенсор башти турелі
+  hangarLight: string; // вогні ангара (фолбек без аркуша значків)
+  hangarEdge: string; // кант склепіння ангара (фолбек)
+  nodeBeacon: string; // вежа вузла (піксельний фолбек): маяк
+  nodeEdge: string; // ребра-канти
+  nodeFill: string; // стовп
+  nodeWall: string; // брама
 }
 
 export const CANVAS_PALETTES: Readonly<Record<ThemeId, CanvasPalette>> = {
@@ -81,6 +94,16 @@ export const CANVAS_PALETTES: Readonly<Record<ThemeId, CanvasPalette>> = {
     reachFill: 'rgba(127,226,160,0.09)',
     reachOutline: 'rgba(127,226,160,0.75)',
     fogTint: null,
+    tracer: '#00e5ff',
+    hpNum: '#9adfff',
+    coverShield: '#7fd8ff',
+    turretSensor: '#00e5ff',
+    hangarLight: '#00e5ff',
+    hangarEdge: 'rgba(154,223,255,0.55)',
+    nodeBeacon: '#00e5ff',
+    nodeEdge: '#66d9ff',
+    nodeFill: '#123c5e',
+    nodeWall: '#0a1a2e',
   },
   dawn: {
     bg: '#110613',
@@ -115,6 +138,16 @@ export const CANVAS_PALETTES: Readonly<Record<ThemeId, CanvasPalette>> = {
     reachFill: 'rgba(209,179,253,0.09)',
     reachOutline: 'rgba(209,179,253,0.75)',
     fogTint: 'rgba(150,90,160,0.45)',
+    tracer: '#d1b3fd',
+    hpNum: '#e9b7f1',
+    coverShield: '#e5a9f0',
+    turretSensor: '#d1b3fd',
+    hangarLight: '#d1b3fd',
+    hangarEdge: 'rgba(233,183,241,0.55)',
+    nodeBeacon: '#d1b3fd',
+    nodeEdge: '#e2a5fb',
+    nodeFill: '#462668',
+    nodeWall: '#230e30',
   },
   brass: {
     bg: '#110802',
@@ -149,5 +182,15 @@ export const CANVAS_PALETTES: Readonly<Record<ThemeId, CanvasPalette>> = {
     reachFill: 'rgba(225,177,63,0.09)',
     reachOutline: 'rgba(225,177,63,0.75)',
     fogTint: 'rgba(160,110,60,0.45)',
+    tracer: '#e1b13f',
+    hpNum: '#c8c488',
+    coverShield: '#c2bb71',
+    turretSensor: '#e1b13f',
+    hangarLight: '#e1b13f',
+    hangarEdge: 'rgba(200,196,136,0.55)',
+    nodeBeacon: '#e1b13f',
+    nodeEdge: '#c9b860',
+    nodeFill: '#5a2a10',
+    nodeWall: '#2a1303',
   },
 };
