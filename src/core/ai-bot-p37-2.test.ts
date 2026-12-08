@@ -60,6 +60,22 @@ describe('п37.2 (251 (б)): «Порятунок» — бійці не займ
     expect(c1.pos.x + c1.pos.y).toBeLessThan(22); // цивільний пішов своїм шляхом
   });
 
+  it('аудит PR #731: двоє бійців разом замикають прохід шириною 2 (кожен окремо — ні) — обидва сходять', () => {
+    // стіна y = 5 з проходом (6, 5)–(7, 5); бійці — в обох клітинках проходу, цивільний — за стіною
+    const wall = Array.from({ length: 40 }, (_, x) => x + ',5').filter((k) => k !== '6,5' && k !== '7,5');
+    const st = rescue([soldier('s1', 6, 5), soldier('s2', 7, 5), civ('c1', 6, 8)], wall);
+    botTurn(st, undefined, 'cover', true);
+    expect(st.units.find((u) => u.id === 'c1')!.pos.y).toBeLessThan(8); // пройшов прохід
+  });
+
+  it('аудит PR #731: боєць ближче за RESCUE_STANDOFF до точки, поза шляхом цивільного і біля нього — дозор на місці', () => {
+    const st = rescue([soldier('s1', 4, 4), civ('c1', 2, 7)]);
+    botTurn(st, undefined, false, true);
+    const s1 = st.units.find((u) => u.id === 's1')!;
+    expect(s1.pos).toEqual({ x: 4, y: 4 });
+    expect(s1.overwatch).toBe(true);
+  });
+
   // голий бій, що на main стояв до межі 240 півходів і з «Позицією», і без неї (бійці замикали прохід до точки)
   it('сід 412, «Схід»: результат до межі і з «Позицією», і без неї; DemoSteps = autoBattle', () => {
     const naked = () => {
@@ -118,17 +134,30 @@ describe('п37.2 (251 (в)): постріл у хід ворогів — кон�
     expect(moved(st, s0)).toBe(false);
   });
 
-  it('`lastSeen` — клітинка ворога після його ходу: патруль іде першою ланкою до неї', () => {
+  const patrolFrom = (place: (st: GameState) => void) => {
     const st = game();
-    st.units[1].pos = { x: 19, y: 5 }; // ворог, що стріляв, пішов сюди (поза оглядом)
+    place(st);
     const from = st.log.length;
     st.log.push({ type: 'shot', shooterId: 'a1', targetId: 's1', mode: 'snap', hit: false, damage: 0 });
     scoutEnemyTurn(st, from);
     quiet(st); // перший кінець ходу лише гасить контакт: тихих ходів після нього — PATROL_QUIET_TURNS - 1
     quiet(st);
-    const s1 = st.units[0];
-    expect(s1.pos.x).toBe(19); // до (19, 5), а не до зони ворогів (0, 0)
-    expect(s1.pos.y).toBeLessThan(19);
+    return st.units[0].pos;
+  };
+
+  it('`lastSeen` — клітинка, де ворог упав після обміну вогнем: патруль іде першою ланкою до неї', () => {
+    const s1 = patrolFrom((st) => {
+      st.units[1].pos = { x: 19, y: 5 };
+      st.units[1].alive = false; // убитий дозором у свій хід
+    });
+    expect(19 - s1.y).toBeGreaterThan(2 * (19 - s1.x)); // до (19, 5) — угору, а не по діагоналі до зони ворогів (0, 0)
+  });
+
+  it('аудит PR #731: ворог стріляв і пішов поза огляд — його клітинки бот не знає (до зони ворогів, не до (19, 5))', () => {
+    const s1 = patrolFrom((st) => {
+      st.units[1].pos = { x: 19, y: 5 };
+    });
+    expect(19 - s1.x).toBeGreaterThan(2); // по діагоналі до (0, 0)
   });
 });
 

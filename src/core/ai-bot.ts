@@ -21,6 +21,7 @@
 
 import {
   endTurn,
+  hiddenFrom,
   moveUnit,
   resolveAttack,
   throwGrenade,
@@ -317,7 +318,7 @@ function rescueStandoff(state: GameState, u: Unit): boolean | null {
   const fighters = new Set(
     state.units.filter((x) => x.alive && x.side === 'player' && !x.civilian && !x.objective && !x.turret).map((x) => key(x.pos))
   );
-  const mask = { has: (k: string) => !fighters.has(k) && (seen === undefined || seen.has(k)) };
+  const mask = { has: (k: string) => !fighters.has(k) && seen.has(k) };
   const lane = new Set<string>();
   for (const c of civ) {
     if (inZone(c.pos)) continue;
@@ -430,7 +431,7 @@ function scoutTurnEnd(state: GameState): void {
 
 // п37.2 (ADR-0273, 251 (в)): хід ворогів теж контакт — обмін вогнем дозору чи постріл ворога по загону (події
 // `shot` з `from` у журналі бою) скидає тихі ходи й маршрут, а `lastSeen` — клітинка того ворога після його ходу
-// (де стоїть чи де впав), а не клітинка цілі до пострілу в свій хід. Лише читає стан бою (детермінізм).
+// (де стоїть, якщо загін її бачить, чи де впав), інакше — клітинка свого бійця з обміну вогнем. Лише читає стан бою.
 export function scoutEnemyTurn(state: GameState, from: number): void {
   const m = scoutMemo(state);
   for (let i = from; i < state.log.length; i++) {
@@ -438,11 +439,15 @@ export function scoutEnemyTurn(state: GameState, from: number): void {
     if (e.type !== 'shot') continue;
     const pair = [state.units.find((x) => x.id === e.shooterId), state.units.find((x) => x.id === e.targetId)];
     const enemy = pair.find((x) => x?.side === 'alien');
-    if (!enemy || !pair.some((x) => x?.side === 'player')) continue;
+    const own = pair.find((x) => x?.side === 'player');
+    if (!enemy || !own) continue;
     m.contact = true;
     m.quiet = 0;
     m.leg = 0;
-    m.lastSeen = { ...enemy.pos };
+    // аудит PR #731: клітинка ворога — лише якщо загін її бачить (бот шукає лише за видимим, ADR-0263 п. 7); ворог
+    // поза оглядом чи прихований — клітинка свого бійця з обміну вогнем (там був бій)
+    const seen = enemy.alive && sideSees(state, 'player', enemy.pos) && !hiddenFrom(state, enemy, 'player');
+    m.lastSeen = { ...(seen || !enemy.alive ? enemy.pos : own.pos) };
   }
 }
 

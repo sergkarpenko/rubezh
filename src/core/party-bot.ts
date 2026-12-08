@@ -1109,7 +1109,8 @@ export function partyBotIncidentStep(party: Party, policy: PartyBotPolicy): Miss
   });
   startIncident(party.campaign.incidents, party.geo.log, target.id, party.geo.minute); // п30.4: пара — другий пропущено
   // без дозору: тримаючи позицію, загін не йде ні до якоря, ні назустріч цивільним — бій без кінця (поразка);
-  // виміри ADR-0199 — з дозором ≈ 20 % перемог, без нього ≈ 93 %
+  // виміри ADR-0199 — з дозором ≈ 20 % перемог, без нього ≈ 93 % (до п37.2: з п37.2 «Порятунок» з дозором без тупиків —
+  // голі бої 69,1 % проти 78,8 % без дозору, docs/reports/p37.2-bot.md)
   const battle = autoBattle(mission.state, undefined, policy.evac, false, policy.scout === true);
   const outcome: 'перемога' | 'поразка' | 'евакуйовано' =
     battle.outcome === 'перемога' ? 'перемога' : battle.outcome === 'евакуйовано' ? 'евакуйовано' : 'поразка';
