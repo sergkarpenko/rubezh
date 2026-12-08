@@ -803,7 +803,7 @@ export function createRiteMission(geo: GeoState, region: RegionId, opts: CreateM
 // п36.7 (ADR-0270 п. 6): фінал «Зірвати ритуал» — у районі зрадника, мапа з чотирма чистими кутами (як «Диверсія»),
 // три ритуальні кола — точки зарядів «Диверсії» (sabotageCharges: центри кутів, крім кута загону; без кидків RNG).
 // Боєць руйнує коло дією на його клітинці (plantCharge); евакуації немає (зони евакуації немає); ліміт —
-// BETRAYAL_FINALE_TURNS ходів загону (betrayal.ts; передає виклик). Склад — культ, як в «Обряді».
+// betrayalFinaleTurns(пресет) ходів загону (betrayal.ts; передає виклик). Склад — культ, як в «Обряді».
 export function createRitualMission(geo: GeoState, region: RegionId, turns: number, opts: CreateMissionOptions = {}): Mission {
   const seed = textSeed('ритуал:' + region + ':' + geo.minute);
   const { state, aliens } = districtBattle(region, seed, INCIDENT_ALIENS, opts, false, true, true);

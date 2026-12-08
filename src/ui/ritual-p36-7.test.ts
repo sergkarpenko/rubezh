@@ -106,7 +106,7 @@ function fixture(party: Party) {
     confirmLastEvac: vi.fn(),
     overlayOpen: () => false,
   });
-  return { ui, battle, input, binfo: () => document.getElementById('binfo')!.textContent ?? '' };
+  return { ui, battle, input, deps, binfo: () => document.getElementById('binfo')!.textContent ?? '' };
 }
 
 const btn = (id: string): HTMLButtonElement => document.getElementById(id) as HTMLButtonElement;
@@ -139,6 +139,30 @@ describe('п36.7: бій «Обряду»', () => {
 });
 
 describe('п36.7: фінал «Зірвати ритуал»', () => {
+  // п36.9 (ADR-0272; рішення власника «Складному 5 · схвалюю»): ліміт ходів і рядок брифінгу — за пресетом
+  it('на «складному» — 5 ходів (ліміт ядра й рядок висадки), на «нормі» — 10', () => {
+    for (const [preset, turns] of [
+      ['складний', 5],
+      ['норма', 10],
+    ] as const) {
+      const p = inBetrayal();
+      p.campaign.preset = preset;
+      const b = p.campaign.betrayal!;
+      b.suspects = [b.traitor];
+      b.clues = 3;
+      delete b.rite;
+      b.finaleReadyAt = p.geo.minute;
+      const f = fixture(p);
+      f.battle.launchRitual();
+      expect(f.ui.mission!.state.sabotage!.ritual, preset).toBe(turns);
+      expect(f.deps.journal).toHaveBeenCalledWith(
+        '▶ Зірвати ритуал: евакуації немає; ' + turns + ' ходів, щоб зруйнувати 3 кола',
+        '',
+        'battle'
+      );
+    }
+  });
+
   it('плитка «Коло», причина «не на колі», рядок «Коло зруйновано», рамок немає; усі кола — перемога', () => {
     const p = inBetrayal();
     const b = p.campaign.betrayal!;

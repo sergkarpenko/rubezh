@@ -10,7 +10,7 @@
 // Місії «Обряду» й фіналу, «Культист», картки й тексти — п36.7; тут — стан, правила й події журналу.
 // ADR-0002: чисте ядро; ADR-0003: кидки — власний генератор від сіду партії (як incidentSeed), geo.rng не витягається.
 
-import { campaignScore, type CampaignScore, type CampaignState } from './campaign';
+import { campaignScore, type CampaignScore, type CampaignState, type DifficultyPreset } from './campaign';
 import { mulberry32, type Vec2 } from './combat';
 import { geoDay, type GeoEvent } from './geo';
 import { INCIDENT_WINDOW_MINUTES, fnv, regionCells } from './incidents';
@@ -25,7 +25,15 @@ export const ACCUSE_TRUST = -20; // хибне звинувачення — до
 export const ACCUSE_THREAT = 10;
 export const BETRAYAL_CLUES = 3; // після трьох слідів зрадник відомий і так
 export const RITUAL_CIRCLES = 3; // фінал: три ритуальні кола (місія — п36.7)
-export const BETRAYAL_FINALE_TURNS = 10; // фінал: ходів загону, щоб зруйнувати кола
+export const BETRAYAL_FINALE_TURNS = 10; // фінал: ходів загону, щоб зруйнувати кола («легкий» і «норма»)
+// п36.9 (ADR-0272; рішення власника): на «складному» фінал коротший — до «Зради» там доходять лише сильні партії, і з
+// 10 ходами бот вигравав 97,5 % замість цілі ≈ 70 % (ADR-0270 п. 10); 5 ходів — 72,5 % (docs/reports/p36.9-balance.md).
+export const BETRAYAL_FINALE_TURNS_HARD = 5;
+
+/** Ходів загону на фінал «Зірвати ритуал» за пресетом партії. */
+export function betrayalFinaleTurns(preset: DifficultyPreset): number {
+  return preset === 'складний' ? BETRAYAL_FINALE_TURNS_HARD : BETRAYAL_FINALE_TURNS;
+}
 export const BETRAYAL_FINALE_LOST = 20;
 export const BETRAYAL_RETRY_MINUTES = 1440; // повтор фіналу через добу (як SEAL_RETRY_MINUTES)
 
