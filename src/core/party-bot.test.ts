@@ -625,6 +625,8 @@ describe('п18.6: політика кампанії (CAMPAIGN_POLICY)', () => {
         'mg',
         'optics',
         'sniper',
+        'weapon-mods', // п37.3 (ADR-0273, 285 (в), (г))
+        'jet',
       ],
       scientistSpecs: ['researcher', 'researcher', 'researcher', 'researcher', 'alchemist'],
       base: [
@@ -638,7 +640,9 @@ describe('п18.6: політика кампанії (CAMPAIGN_POLICY)', () => {
       weapons: true,
       workshopOrders: ['armor', 'light-armor', 'breach-charge', 'jammer'],
       lightArmor: ['assault', 'sniper', 'medic', 'none'], // п29.11: легка броня всім, «Грім» — медикам і бійцям без ролі
-      weaponRoles: { medic: 'launcher', none: 'launcher' },
+      weaponRoles: { medic: 'launcher', none: 'launcher', assault: 'jet' }, // п37.3: «Гейзер» штурмовику
+      weaponMods: { sniper: 'scope', mg: 'mag', launcher: 'mag' },
+      tactics: { smokeAllies: true, jetLine: true },
       equip: true,
       fireScientistsWhenDone: true,
       reserveTrophies: true,
@@ -670,7 +674,9 @@ describe('п18.6: політика кампанії (CAMPAIGN_POLICY)', () => {
   // п29.11 (бот з новим спорядженням, ADR-0245): «Гель», «Граната», «Грім», «Глушник» перед зброєю — ланцюжок 16 / 35 / 38-ма,
   // перемога на 38-й у першому фіналі (п29.9 — 44-та, у четвертому), загиблих 40 → 10.
   // п37.2 (розвідка «Авто» в бою бота партії, «Порятунок» без тупиків; ADR-0273): ланцюжок той самий, загиблих 10 → 5.
-  it('повна партія, сід 7 «норма»: ланцюжок 16 / 35 / 38-ма доба, зброя й «Тактична мережа» до «Пеленгу», перемога на 38-й у першому фіналі (п29.11); байт-у-байт', () => {
+  // п37.3 (модулі, «Гейзер», шашка бота; ADR-0273): «Збройові модулі» і «Гейзер» — у вільному слоті до ключових, ланцюжок
+  // 16 / 38 / 42-га (було 16 / 35 / 38-ма), перемога на 42-й у першому фіналі, загиблих 5 → 13.
+  it('повна партія, сід 7 «норма»: ланцюжок 16 / 38 / 42-га доба, зброя й «Тактична мережа» до «Пеленгу», перемога на 42-й у першому фіналі (п37.3); байт-у-байт', () => {
     const days: Record<string, number> = {};
     const r = simulateParty(7, 'норма', {
       policy: CAMPAIGN_POLICY,
@@ -678,7 +684,7 @@ describe('п18.6: політика кампанії (CAMPAIGN_POLICY)', () => {
         for (const id of p.research.completed) days[id] ??= Math.floor(p.geo.minute / 1440) + 1;
       },
     });
-    expect([r.outcome, r.endDay, r.gateAttempts, r.assaults, r.soldiersLost]).toEqual(['перемога', 38, 1, 0, 5]); // п37.2 — 38-ма, 1 спроба, 5; п29.11 — 38-ма, 1 спроба, 10; п29.9 (важка броня замість «Композитної») — 44-та, 4 спроби, 40; п29.2 — 37-ма, 1 спроба, 14; п27.2 — 33-тя, 1 спроба, 16; п26.4 — 31-ша, 1 спроба, 9; п26.2 (ШІ ворога) — загиблих 24 → 33; п25.6 — 36-та, 2 спроби, 24; п22.5 (ADR-0187): 41-ша → 31-ша; п22.8 — 30-та; п23.2 — загиблих 9 → 3; п23.3 (мапи районів) — 3 → 9
+    expect([r.outcome, r.endDay, r.gateAttempts, r.assaults, r.soldiersLost]).toEqual(['перемога', 42, 1, 0, 13]); // п37.3 — 42-га, 1 спроба, 13; п37.2 — 38-ма, 1 спроба, 5; п29.11 — 38-ма, 1 спроба, 10; п29.9 (важка броня замість «Композитної») — 44-та, 4 спроби, 40; п29.2 — 37-ма, 1 спроба, 14; п27.2 — 33-тя, 1 спроба, 16; п26.4 — 31-ша, 1 спроба, 9; п26.2 (ШІ ворога) — загиблих 24 → 33; п25.6 — 36-та, 2 спроби, 24; п22.5 (ADR-0187): 41-ша → 31-ша; п22.8 — 30-та; п23.2 — загиблих 9 → 3; п23.3 (мапи районів) — 3 → 9
     expect(r.completedProjects).toEqual([
       'optics',
       'medkit',
@@ -692,11 +698,13 @@ describe('п18.6: політика кампанії (CAMPAIGN_POLICY)', () => {
       'shotgun',
       'mg',
       'sniper',
+      'weapon-mods',
       'gate-bearing',
+      'jet',
       'gate-key',
     ]);
     expect([days['rift-anatomy'], days['tac-net-1'], days['tac-net-2'], days['gate-bearing'], days['gate-key']]).toEqual([
-      16, 19, 24, 35, 38,
+      16, 19, 24, 38, 42,
     ]);
     expect(simulateParty(7, 'норма', { policy: CAMPAIGN_POLICY })).toEqual(r);
   }, 30_000);

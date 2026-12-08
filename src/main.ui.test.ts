@@ -4143,8 +4143,9 @@ describePage('Т.218: сценарій для перевірки зі старт
     expect($('start-screen').classList.contains('hidden')).toBe(true);
     // п26.6 (ADR-0218): тести сторінки підміняють missionLanding класичними кутами (vi.mock('./core/landing')) — партія
     // сценарію тут інша, ніж у грі: до п27.2 — доба 31 (у грі — 30-та); п27.2 (ADR-0221, вибір бота в сюжетних картках) —
-    // 32-га і тут, і в грі (src/core/scenarios.test.ts, як в описі); п29.2 (ADR-0236) — сід 25, 34-та і тут, і в грі; п29.11 (ADR-0245) — 39-та
-    expect($('journal').textContent).toContain('Сценарій «Перед Брамою» (сід 25, складність «норма», доба 39)');
+    // 32-га і тут, і в грі (src/core/scenarios.test.ts, як в описі); п29.2 (ADR-0236) — сід 25, 34-та і тут, і в грі; п29.11 (ADR-0245) — 39-та;
+    // п37.3 (ADR-0273, модулі, «Гейзер», шашка бота) — 42-га
+    expect($('journal').textContent).toContain('Сценарій «Перед Брамою» (сід 25, складність «норма», доба 42)');
     expect(document.body.textContent).toContain('Атакувати Браму Розриву');
     btn('btn-menu').click();
     btn('btn-menu-exit').click();

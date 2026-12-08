@@ -32,12 +32,12 @@ beforeEach(() => {
   battles.length = 0;
 });
 
-// Партія після третьої перемоги (сід 9, «легкий»; до п37.2 — сід 2, як party-bot-third.test.ts: після розвідки бота партії
-// в ростері сіду 2 троє — на «Обряд» загону бракує; сіди 3, 4, 7 — загону фіналу без звань); копія — через сейв.
+// Партія після третьої перемоги (сід 2, «легкий»; на п37.2 — сід 9: після розвідки бота партії в ростері сіду 2 було троє —
+// на «Обряд» загону бракувало; п37.3 (модулі, «Гейзер», шашка бота) — на сіді 9 поразка, сід 2 знову годиться); копія — через сейв.
 let won = '';
 beforeAll(() => {
-  const p = createParty(9, 'легкий');
-  const r = simulateParty(9, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, second: true, third: true, start: p });
+  const p = createParty(2, 'легкий');
+  const r = simulateParty(2, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, second: true, third: true, start: p });
   expect(r.outcome).toBe('перемога');
   won = serializeParty(p);
 }, 120_000);

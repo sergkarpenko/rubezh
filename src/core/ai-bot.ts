@@ -48,6 +48,10 @@ import {
   JAM_KINDS,
   JAM_RADIUS,
   SMOKE_AP_COST,
+  SMOKE_RANGE,
+  grenadeZone,
+  isBlocked,
+  isInside,
   wardenShielded,
   OVERWATCH_AP_COST,
   MOVE_AP_PER_CELL,
@@ -468,7 +472,25 @@ function scoutTarget(state: GameState, u: Unit, m: ScoutMemo, patrol: boolean): 
   return route[m.leg % route.length];
 }
 
-function soldierStep(state: GameState, u: Unit, evac?: EvacPolicy, hold: HoldMode = false, scout = false): boolean {
+// п37.3 (ADR-0273, 285 (г), (е)): тактика бота партії понад «Авто» гравця — поля політики `tactics` (`CAMPAIGN_POLICY`).
+// «Авто» гравця (`DemoSteps`) їх не передає: бій гравця байт-у-байт як до п37.3. Немає поля — як до п37.3.
+export interface BotTactics {
+  // Шашка не лише собі під ноги: хмара на клітинку, що вкриває найбільше поранених своїх під обстрілом (`smokeCenter`);
+  // поранений у хмарі своєї сторони з неї не виходить (`hunkered`), хоч би й шашку кинув напарник.
+  smokeAllies?: boolean;
+  // «Гейзер»: ворога видно, а на лінії струменя нікого — хід у досяжну клітинку, з якої струмінь накриє найбільше
+  // ворогів, лишивши AP на струмінь (`jetSpot`).
+  jetLine?: boolean;
+}
+
+function soldierStep(
+  state: GameState,
+  u: Unit,
+  evac?: EvacPolicy,
+  hold: HoldMode = false,
+  scout = false,
+  tactics: BotTactics = {}
+): boolean {
   if (!u.alive || u.ap <= 0) return false;
   if (u.objective) return false; // п29.4 (ADR-0238): генератор не діє
   if (u.civilian) return civilianStep(state, u);
@@ -513,9 +535,12 @@ function soldierStep(state: GameState, u: Unit, evac?: EvacPolicy, hold: HoldMod
     useJammer(state, u.id);
     return true;
   }
-  if (items?.smoke && u.ap >= SMOKE_AP_COST && smokeWanted(state, u, enemies)) {
-    throwSmoke(state, u.id, u.pos);
-    return true;
+  if (items?.smoke && u.ap >= SMOKE_AP_COST) {
+    const center = tactics.smokeAllies ? smokeCenter(state, u, enemies) : smokeWanted(state, u, enemies) ? u.pos : null;
+    if (center) {
+      throwSmoke(state, u.id, center);
+      return true;
+    }
   }
   if (u.weapon.launcher && shellsLeft(u) > 0 && u.ap >= u.weapon.launcher.apCost && enemies.length > 0) {
     const center = shellTarget(state, u, enemies);
@@ -526,7 +551,7 @@ function soldierStep(state: GameState, u: Unit, evac?: EvacPolicy, hold: HoldMod
   }
   if (enemies.length === 0) {
     // п29.11: поранений у своїй хмарі шашки лишається в ній (дозор, коли є з чого), а не йде шукати ворога
-    if (hunkered(state, u)) return holdStep(state, u);
+    if (hunkered(state, u, tactics)) return holdStep(state, u);
     if (u.turret) return false; // п18.4 (ADR-0156): турель нерухома — чекає ворога
     const standoff = rescueStandoff(state, u); // п37.2 (251 (б)): клітинки евакуації — цивільним
     if (standoff !== null) return standoff;
@@ -567,7 +592,7 @@ function soldierStep(state: GameState, u: Unit, evac?: EvacPolicy, hold: HoldMod
     if (step && botMove(state, u, step)) return true;
     return u.turret ? false : holdStep(state, u);
   }
-  if (u.weapon.jet) return jetStep(state, u, target, enemies, hold);
+  if (u.weapon.jet) return jetStep(state, u, target, enemies, hold, tactics);
   const mode = bestShootMode(state, u, target);
   if (mode && roleActionBlock(state, u.id, 'sniper') === null) {
     preciseShot(state, u.id, target.id); // дальність і лінія — ті самі, що в bestShootMode
@@ -597,7 +622,7 @@ function soldierStep(state: GameState, u: Unit, evac?: EvacPolicy, hold: HoldMod
     return true;
   }
   if (u.turret) return false; // п18.4: турель не підходить до цілі
-  if (hunkered(state, u)) return holdStep(state, u); // п29.11 (аудит PR): і коли ворога бачить напарник — з хмари не виходить
+  if (hunkered(state, u, tactics)) return holdStep(state, u); // п29.11 (аудит PR): і коли ворога бачить напарник — з хмари не виходить
   if (hold) return holdWithCover(state, u, enemies, hold);
   // п20.3 (ADR-0167 п. 5): авто-бій і бот загону — хід з укриттям, як у ШІ ворогів.
   const seen = fog(state);
@@ -647,12 +672,62 @@ function jamTargets(u: Unit, enemies: Unit[]): number {
 }
 
 // Поранений, що вже кинув свою шашку (`smoke === false`) і стоїть у хмарі, — з неї не виходить (стріляє, коли є постріл).
-function hunkered(state: GameState, u: Unit): boolean {
-  return state.items?.[u.id]?.smoke === false && u.hp * 2 <= u.maxHp && inSmoke(state, u.pos);
+// п37.3 (`tactics.smokeAllies`): і в хмарі шашки своєї сторони, хоч би хто її кинув.
+function hunkered(state: GameState, u: Unit, tactics: BotTactics = {}): boolean {
+  if (!(u.hp * 2 <= u.maxHp)) return false;
+  if (tactics.smokeAllies) return inSmoke(state, u.pos, u.side);
+  return state.items?.[u.id]?.smoke === false && inSmoke(state, u.pos);
 }
 
-function inSmoke(state: GameState, pos: Vec2): boolean {
-  return (state.smoke ?? []).some((c) => c.cells.some((p) => p.x === pos.x && p.y === pos.y));
+function inSmoke(state: GameState, pos: Vec2, side?: Unit['side']): boolean {
+  return (state.smoke ?? []).some((c) => (side === undefined || c.side === side) && c.cells.some((p) => p.x === pos.x && p.y === pos.y));
+}
+
+// п37.3 (ADR-0273, 285 (е)): епіцентр шашки бота партії — клітинка в дальності кидка з лінією рельєфу (як `throwSmoke`),
+// чий хрест вкриває найбільше своїх поранених (HP ≤ половини) поза хмарою, від яких видимий ворог не впритул (лінію огляду не
+// перевіряємо, як `smokeWanted`);
+// рівність — хмара й на кидачеві, далі менше ворогів у хмарі (огляд у хмарі — лише впритул і для них), далі порядок
+// перебору (поранені в порядку масиву, їхня клітинка, потім +x, -x, +y, -y). null — вкривати нікого.
+function smokeCenter(state: GameState, u: Unit, enemies: Unit[]): Vec2 | null {
+  const exposed = state.units.filter(
+    (a) =>
+      a.alive &&
+      a.side === u.side &&
+      !a.objective &&
+      a.hp * 2 <= a.maxHp &&
+      !inSmoke(state, a.pos) &&
+      enemies.some((e) => distance(a.pos, e.pos) > 1)
+  );
+  if (exposed.length === 0) return null;
+  let best: Vec2 | null = null;
+  let bestKey: number[] = [];
+  for (const a of exposed) {
+    for (const c of [a.pos, ...neighbors4(a.pos)]) {
+      if (!isInside(state.map, c) || isBlocked(state.map, c)) continue;
+      if (distance(u.pos, c) > SMOKE_RANGE || !hasTerrainLine(state, u.pos, c)) continue;
+      const zone = grenadeZone(c);
+      const inZone = (p: Vec2) => zone.some((z) => z.x === p.x && z.y === p.y);
+      const key = [
+        exposed.filter((x) => inZone(x.pos)).length,
+        exposed.includes(u) && inZone(u.pos) ? 1 : 0,
+        -enemies.filter((e) => inZone(e.pos)).length,
+      ];
+      if (best === null || better(key, bestKey)) {
+        best = { ...c };
+        bestKey = key;
+      }
+    }
+  }
+  return best;
+}
+
+function neighbors4(p: Vec2): Vec2[] {
+  return [
+    { x: p.x + 1, y: p.y },
+    { x: p.x - 1, y: p.y },
+    { x: p.x, y: p.y + 1 },
+    { x: p.x, y: p.y - 1 },
+  ];
 }
 
 // Шашка: поранений (HP ≤ половини), ворога видно не впритул, а сам ще не в хмарі — хмара на власну клітинку
@@ -696,10 +771,14 @@ const JET_DIRS: readonly Vec2[] = [
 
 // Напрямок струменя «Гейзера»: найбільше видимих ворогів на клітинках струменя і жодного свого; null — нікого.
 export function jetDirection(state: GameState, u: Unit, enemies: Unit[]): Vec2 | null {
+  return jetAim(state, u, enemies, u.pos).dir;
+}
+
+function jetAim(state: GameState, u: Unit, enemies: Unit[], from: Vec2): { dir: Vec2 | null; foes: number } {
   let best: Vec2 | null = null;
   let bestFoes = 0;
   for (const d of JET_DIRS) {
-    const cells = jetCells(state, u.pos, d, u.weapon.range);
+    const cells = jetCells(state, from, d, u.weapon.range);
     const on = (p: Vec2) => cells.some((c) => c.x === p.x && c.y === p.y);
     if (state.units.some((x) => x.alive && x.side === u.side && x.id !== u.id && on(x.pos))) continue;
     const foes = enemies.filter((x) => x.alive && on(x.pos)).length;
@@ -708,13 +787,29 @@ export function jetDirection(state: GameState, u: Unit, enemies: Unit[]): Vec2 |
       bestFoes = foes;
     }
   }
+  return { dir: best, foes: bestFoes };
+}
+
+// п37.3 (ADR-0273, 285 (г)): клітинка під лінію струменя — досяжна з AP на струмінь, звідки він накриє найбільше
+// видимих ворогів і жодного свого; рівність — коротший шлях, далі порядок обходу. null — такої немає.
+function jetSpot(state: GameState, u: Unit, enemies: Unit[], apCost: number): Vec2[] | null {
+  const budget = Math.floor((u.ap - apCost) / MOVE_AP_PER_CELL);
+  let best: Vec2[] | null = null;
+  let bestKey = [0, 0];
+  for (const r of reachable(state, u.pos, budget, undefined, fog(state))) {
+    const key = [jetAim(state, u, enemies, r.pos).foes, -r.path.length];
+    if (key[0] > 0 && better(key, bestKey)) {
+      best = r.path;
+      bestKey = key;
+    }
+  }
   return best;
 }
 
 // Боєць із «Гейзером» (пострілу й дозору немає): струмінь, коли ворог на лінії; «Ривок» і «Стимулятор» — лише щоб
 // його дати (282 (б): раніше витрачались без пострілу); інакше — хід з укриттям до цілі, а з дозором бота (`hold`) —
 // перехід в укриття на місці (дозору в паромета немає; ворог іде до загону сам).
-function jetStep(state: GameState, u: Unit, target: Unit, enemies: Unit[], hold: HoldMode): boolean {
+function jetStep(state: GameState, u: Unit, target: Unit, enemies: Unit[], hold: HoldMode, tactics: BotTactics = {}): boolean {
   const jet = u.weapon.jet;
   if (!jet) return false;
   const dir = jetDirection(state, u, enemies);
@@ -724,7 +819,8 @@ function jetStep(state: GameState, u: Unit, target: Unit, enemies: Unit[], hold:
   }
   // аудит PR: глушник і шашка беруть AP раніше за струмінь — тоді «Ривок» і «Стимулятор» дали б AP не струменю
   const items = state.items?.[u.id];
-  const before = (!!items?.jammer && jamTargets(u, enemies) > 0) || (!!items?.smoke && smokeWanted(state, u, enemies));
+  const smoke = tactics.smokeAllies ? smokeCenter(state, u, enemies) !== null : smokeWanted(state, u, enemies); // аудит PR п37.3
+  const before = (!!items?.jammer && jamTargets(u, enemies) > 0) || (!!items?.smoke && smoke);
   if (dir && !before && roleActionBlock(state, u.id, 'assault') === null) {
     useDash(state, u.id);
     return true;
@@ -733,7 +829,12 @@ function jetStep(state: GameState, u: Unit, target: Unit, enemies: Unit[], hold:
     useStim(state, u.id);
     return true;
   }
-  if (u.turret || hunkered(state, u)) return false;
+  if (u.turret || hunkered(state, u, tactics)) return false;
+  // п37.3 (285 (г)): лінії немає — під лінію струменя (і з дозором бота: дозору в паромета немає)
+  if (!dir && tactics.jetLine && !before) {
+    const path = jetSpot(state, u, enemies, jet.apCost);
+    if (path && botMove(state, u, path)) return true;
+  }
   if (hold) return holdWithCover(state, u, enemies, hold);
   const seen = fog(state);
   const step = coverStep(state, u, target, enemies, pathToward(state, u, target, seen), u.ap, undefined, undefined, seen);
@@ -748,12 +849,12 @@ function jetStep(state: GameState, u: Unit, target: Unit, enemies: Unit[], hold:
 // знімає лише 2) — повторну дію зупиняє перевірка state.units.includes(u).
 // п18.6: hold — тримати позицію в дозорі (holdStep), для бота партії.
 // п26.3: scout — розвідка «Авто» (вихід з тупика, патруль «Позиції»); без неї — як до п26.3.
-export function botTurn(state: GameState, evac?: EvacPolicy, hold: HoldMode = false, scout = false): number {
+export function botTurn(state: GameState, evac?: EvacPolicy, hold: HoldMode = false, scout = false, tactics: BotTactics = {}): number {
   if (state.activeSide !== 'player') throw new Error('botTurn: зараз не хід гравця');
   let actions = 0;
   for (const u of state.units.filter((x) => x.side === 'player' && x.alive)) {
     let guard = 0;
-    while (u.alive && u.ap > 0 && guard++ < 60 && state.units.includes(u) && soldierStep(state, u, evac, hold, scout)) actions++;
+    while (u.alive && u.ap > 0 && guard++ < 60 && state.units.includes(u) && soldierStep(state, u, evac, hold, scout, tactics)) actions++;
   }
   if (scout) scoutTurnEnd(state);
   endTurn(state);
@@ -789,11 +890,12 @@ export function autoBattle(
   maxHalfTurns = 240,
   evac?: EvacPolicy,
   hold: HoldMode = false,
-  scout = false
+  scout = false,
+  tactics: BotTactics = {} // п37.3: тактика бота партії
 ): { outcome: ReturnType<typeof missionOutcome>; halfTurns: number } {
   let halfTurns = 0;
   while (missionOutcome(state) === 'триває' && halfTurns < maxHalfTurns) {
-    if (state.activeSide === 'player') botTurn(state, evac, hold, scout);
+    if (state.activeSide === 'player') botTurn(state, evac, hold, scout, tactics);
     else {
       const from = state.log.length;
       aliensTurn(state);
