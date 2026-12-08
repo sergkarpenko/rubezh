@@ -6,6 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import readmeRaw from '../README.md?raw';
 import { NODE_HP, NODE_WANT, HEART_ENEMIES, HEART_ESCORT } from './core/assault';
+import { BETRAYAL_FINALE_TURNS, BETRAYAL_FINALE_TURNS_EASY } from './core/betrayal';
+import { FINALE_ESCORT, FINALE_ESCORT_BY_PRESET } from './core/third-goal';
 import { CAST_RANGE, MEND_AMOUNT, WARD_AMOUNT } from './core/combat';
 import { ENEMY_KINDS, ENEMY_ORDER, GOLEM_LIMIT, SOLO_KINDS, SWARM_LIMIT, SWARM_SIZE } from './core/enemies';
 import type { EnemyKind } from './core/enemies';
@@ -168,5 +170,19 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
         ' клітинок'
     );
     expect(readme).toContain('поки живий хоч один із ' + word(NODE_WANT.length) + ' вузлів щита, HP ' + NODE_HP + ')');
+  });
+
+  // п37.5 (Т.382; аудит PR #734): супровід Аватара й ходи фіналу «Зради» за пресетом — літерали README = ядро
+  it('«Джерело Голосу» й «Зірвати ритуал»: числа за пресетом', () => {
+    expect(readme).toContain(
+      ' і ' +
+        FINALE_ESCORT +
+        ' ворогів (на «легкому» — ' +
+        FINALE_ESCORT_BY_PRESET.легкий +
+        ', на «складному» — ' +
+        FINALE_ESCORT_BY_PRESET.складний +
+        '; плюс один, коли бійців п'
+    );
+    expect(readme).toContain('за ' + BETRAYAL_FINALE_TURNS + ' ходів (на «легкому» — ' + BETRAYAL_FINALE_TURNS_EASY + ')');
   });
 });
