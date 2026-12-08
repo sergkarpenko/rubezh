@@ -80,17 +80,9 @@ for (const win of ALBUMS) {
         s.research.completed.push('tac-net-1', 'tac-net-2');
         Object.assign(s.workshop.store, { launcher: 1, smoke: 1, jammer: 1, stim: 1 });
         const inc = s.campaign.incidents;
-        const m = s.geo.minute;
-        inc.list = [
-          {
-            id: 'incident' + inc.nextId,
-            type: 'диверсія',
-            region: 'west',
-            pos: west,
-            spawnedAt: m,
-            expiresAt: m + INCIDENT_WINDOW_MINUTES,
-          },
-        ];
+        const at = s.geo.minute;
+        const until = at + INCIDENT_WINDOW_MINUTES;
+        inc.list = [{ id: 'incident' + inc.nextId, type: 'диверсія', region: 'west', pos: west, spawnedAt: at, expiresAt: until }];
         inc.nextId += 1;
       });
       const map = page.locator('#geo-tab-map');
