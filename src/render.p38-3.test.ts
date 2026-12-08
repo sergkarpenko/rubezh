@@ -3,7 +3,7 @@
 // п38.3; «Світанок» і «Латунь і пара» — кольори генератора тем п28.4 (родина ціану), ті самі, що рамка вибору й радар п31.2.
 import { afterEach, describe, expect, it } from 'vitest';
 import { CANVAS_PALETTES, type ThemeId } from './core/canvas-palette';
-import { GEO_ICON_CELL, TRACER_MS, makeRoleAnim, makeTracerAnim } from './core/render-core';
+import { GEO_ICON_CELL, GEO_TRAIL_MS, TRACER_MS, makeDeathAnim, makeGeoTrailAnim, makeRoleAnim, makeTracerAnim } from './core/render-core';
 import {
   COVER_SHIELD_COLOR,
   drawAnimFrame,
@@ -75,7 +75,7 @@ describe('п38.3: знаки бою й мапи в акценті теми', () 
     }
   });
 
-  it('трасер своїх, хвіст перехоплювача й пунктир ролі — колір трасера теми; ворожий трасер — як був', () => {
+  it('трасер своїх і пунктир ролі — колір трасера теми; ворожий трасер — як був', () => {
     for (const id of THEMES) {
       setCanvasTheme(id);
       const t = CANVAS_PALETTES[id].tracer;
@@ -93,6 +93,27 @@ describe('п38.3: знаки бою й мапи в акценті теми', () 
       const d = rec();
       drawRoleFrame(d.ctx, makeRoleAnim('dash', { x: 2, y: 2 }), 0.5, 48);
       expect(styles(d.ops), id).toContain(t);
+    }
+  });
+
+  it('поза рішенням: хвіст перехоплювача й пил смерті свого — ціан «Рубіжу» в усіх темах (аудит PR #742)', () => {
+    initPixelSprites((width, height) => ({ width, height, getContext: () => rec().ctx }));
+    for (const id of THEMES) {
+      setCanvasTheme(id);
+      const g = makeGeoTrailAnim([
+        { x: 0, y: 2 },
+        { x: 1, y: 2 },
+      ]);
+      g.start = 0;
+      const s = rec();
+      drawAnimFrame(s.ctx, g, GEO_TRAIL_MS / 2, 48, 0, 768, 384);
+      expect(styles(s.ops), id).toContain('#00e5ff');
+      const d = makeDeathAnim({ id: 'a', side: 'player', pos: { x: 2, y: 2 }, maxHp: 10 } as Parameters<typeof makeDeathAnim>[0]);
+      d.start = 0;
+      const sd = rec();
+      drawAnimFrame(sd.ctx, d, d.dur / 2, 48, 0, 480, 480);
+      expect(styles(sd.ops), id).toContain('#00e5ff');
+      if (id !== 'neon') expect([...styles(s.ops), ...styles(sd.ops)], id).not.toContain(CANVAS_PALETTES[id].tracer);
     }
   });
 

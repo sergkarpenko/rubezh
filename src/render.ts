@@ -2584,7 +2584,9 @@ export function drawChanceLabel(ctx: CanvasRenderingContext2D, l: ChanceLabel): 
 // і маркери дозору — бурштин; свічення — shadowBlur навколо лінії/кільця
 // (обов'язково скидається). Глітч-акценти — лише в подієвих кадрах нижче,
 // статичний шар не зашумлюється (читабельність пріоритет, ADR-0064).
-// трасер своїх — pal.tracer (п38.3, ADR-0275: акцент теми; неон — ціан #00e5ff)
+// трасер своїх — pal.tracer (п38.3, ADR-0275: акцент теми; неон — ціан #00e5ff); хвіст перехоплювача й пил смерті
+// свого — поза шістьма знаками рішення 3 ADR-0275, лишаються ціаном «Рубіжу» в усіх темах (аудит PR #742)
+const TRACER_PLAYER = '#00e5ff';
 const TRACER_RIFT = '#ff2e88';
 const IMPACT = '#ffb347';
 const TRACER_GLOW = 6; // радіус свічення трасера
@@ -2795,9 +2797,9 @@ export function drawAnimFrame(
   if (a.kind === 'gtrail') {
     if (a.points.length < 2) return;
     ctx.globalAlpha = 1 - t;
-    ctx.strokeStyle = pal.tracer;
+    ctx.strokeStyle = TRACER_PLAYER;
     ctx.lineWidth = 2;
-    ctx.shadowColor = pal.tracer; // П6.13: неонове свічення хвоста
+    ctx.shadowColor = TRACER_PLAYER; // П6.13: неонове свічення хвоста
     ctx.shadowBlur = TRACER_GLOW;
     ctx.beginPath();
     for (let i = 0; i < a.points.length; i++) {
@@ -3097,7 +3099,7 @@ export function drawAnimFrame(
     ctx.restore();
     if (t > 0) {
       ctx.globalAlpha = 1 - t;
-      ctx.fillStyle = a.side === 'player' ? pal.tracer : TRACER_RIFT;
+      ctx.fillStyle = a.side === 'player' ? TRACER_PLAYER : TRACER_RIFT;
       for (let i = 0; i < DUST; i++) {
         const dx = -20 + i * 5;
         const dy = 10 - Math.round((30 * t * ((i % 3) + 1)) / 3);
