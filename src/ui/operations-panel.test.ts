@@ -260,7 +260,7 @@ describe('п30.8: фінал «джерело Голосу»', () => {
     const d = deps();
     renderOperations(party, d);
     expect(rows()[0]).toBe(
-      '◎Джерело Голосу · фінал третьої мети · Аватар Голосу і 5 ворогів · без евакуації · ліміт 12 ходів▶ Фінал: джерело Голосу'
+      '◎Джерело Голосу · фінал третьої мети · Аватар Голосу і 6 ворогів · без евакуації · ліміт 12 ходів▶ Фінал: джерело Голосу'
     );
     expect(document.getElementById('btn-sortie')).toBeNull();
     (document.getElementById('btn-finale') as HTMLButtonElement).click();
@@ -274,13 +274,13 @@ describe('п30.8: фінал «джерело Голосу»', () => {
   });
 });
 
-// п32.5 (ADR-0264): число супроводу «Серця» — за пресетом партії (HEART_ESCORT 6 / 8 / 8)
+// п32.5 (ADR-0264): число супроводу «Серця» — за пресетом партії (HEART_ESCORT; п37.5 — 6 / 9 / 10)
 describe('п32.5: «Серце Розриву» в «Операціях»', () => {
   it('рядок фіналу другої мети — супровід рівня партії', () => {
     for (const [preset, n] of [
       ['легкий', 6],
-      ['норма', 8],
-      ['складний', 8],
+      ['норма', 9],
+      ['складний', 10],
     ] as const) {
       const party = createParty(42, preset);
       party.campaign.second = { sealed: [], heartReadyAt: party.geo.minute, victoryDay: null, score: null };

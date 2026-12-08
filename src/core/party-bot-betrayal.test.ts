@@ -5,7 +5,7 @@ import type { GameState } from './combat';
 import { CAMPAIGN_POLICY, partyBotRiteStep, partyBotRitualStep, simulateParty } from './party-bot';
 import {
   BETRAYAL_FINALE_TURNS,
-  BETRAYAL_FINALE_TURNS_HARD,
+  BETRAYAL_FINALE_TURNS_EASY,
   betrayalFinaleTurns,
   canEnterBetrayal,
   enterBetrayal,
@@ -56,10 +56,10 @@ function inBetrayal(): Party {
 const betrayal = (p: Party): BetrayalState => p.campaign.betrayal as BetrayalState;
 
 describe('п36.9: бот партії в «Зраді в місті»', () => {
-  it('ходи фіналу за пресетом (ADR-0272): «складний» — 5, інші — 10', () => {
-    expect([BETRAYAL_FINALE_TURNS, BETRAYAL_FINALE_TURNS_HARD]).toEqual([10, 5]);
+  it('ходи фіналу за пресетом (ADR-0272; п37.5, Т.382): «легкий» — 10, «норма» і «складний» — 5', () => {
+    expect([BETRAYAL_FINALE_TURNS, BETRAYAL_FINALE_TURNS_EASY]).toEqual([5, 10]);
     expect(betrayalFinaleTurns('легкий')).toBe(10);
-    expect(betrayalFinaleTurns('норма')).toBe(10);
+    expect(betrayalFinaleTurns('норма')).toBe(5);
     expect(betrayalFinaleTurns('складний')).toBe(5);
   });
 

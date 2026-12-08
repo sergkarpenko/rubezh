@@ -28,7 +28,8 @@ const dec = (n: number): string => String(n).replace('.', ','); // «0,5» — �
 // Числа, які README пише словом.
 const WORDS: Readonly<Record<number, string>> = { 2: 'двох', 3: 'трьох', 8: 'вісім' };
 // Орудний відмінок — склад «Серця» (п32.5, ADR-0264: «із вісьмома ворогами (на «легкому» — шістьма; …)»).
-const WITH: Readonly<Record<number, string>> = { 6: 'шістьма', 7: 'сімома', 8: 'вісьмома' };
+// п37.5 (Т.382): «із дев'ятьма ворогами (на «легкому» — шістьма, на «складному» — десятьма; …)».
+const WITH: Readonly<Record<number, string>> = { 6: 'шістьма', 7: 'сімома', 8: 'вісьмома', 9: "дев'ятьма", 10: 'десятьма' };
 const withWord = (n: number): string => {
   const w = WITH[n];
   if (w === undefined) throw new Error(`Немає слова для ${n}: додайте його в WITH разом зі зміною README`);
@@ -147,9 +148,14 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
   it('«Серце Розриву»: склад, «Вартовий Серця» і вузли щита', () => {
     const w = ENEMY_KINDS.warden;
     expect(readme).toContain(
-      'із ' + withWord(HEART_ENEMIES) + ' ворогами (на «легкому» — ' + withWord(HEART_ESCORT.легкий) + '; плюс один, коли бійців п'
+      'із ' +
+        withWord(HEART_ENEMIES) +
+        ' ворогами (на «легкому» — ' +
+        withWord(HEART_ESCORT.легкий) +
+        ', на «складному» — ' +
+        withWord(HEART_ESCORT.складний) +
+        '; плюс один, коли бійців п'
     );
-    expect(HEART_ESCORT.складний).toBe(HEART_ENEMIES); // README називає лише «легкий»: «складний» — як «норма»
     expect(readme).toContain(
       'босом «Вартовий Серця» (HP ' +
         w.hp +

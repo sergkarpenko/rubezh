@@ -42,8 +42,8 @@ import { DOCTRINE_ACCURACY, DOCTRINE_AID_BONUS, DOCTRINE_ASSAULT_AP, DOCTRINE_OV
 import { SEAL_RETRY_MINUTES, SEAL_RETURN_TRUST } from '../core/second-goal';
 import { HEART_ENEMIES, HEART_ESCORT, NODE_HP } from '../core/assault';
 import { ENEMY_KINDS, VOICE_DAMAGE, VOICE_EVERY } from '../core/enemies';
-import { FINALE_ESCORT, SORTIES, SORTIE_ENEMIES, SORTIE_TURN_LIMIT } from '../core/third-goal';
-import { BETRAYAL_FINALE_TURNS, BETRAYAL_FINALE_TURNS_HARD, RITUAL_CIRCLES } from '../core/betrayal';
+import { FINALE_ESCORT, FINALE_ESCORT_BY_PRESET, SORTIES, SORTIE_ENEMIES, SORTIE_TURN_LIMIT } from '../core/third-goal';
+import { BETRAYAL_FINALE_TURNS, BETRAYAL_FINALE_TURNS_EASY, RITUAL_CIRCLES } from '../core/betrayal';
 import { BEYOND_SIZE } from '../core/beyond';
 import {
   ALLY_ALLOWANCE_PCT,
@@ -435,8 +435,10 @@ describe('п27.8: вкладка «Сюжет»', () => {
         HEART_ENEMIES +
         ' ворогів (на «легкому» — ' +
         HEART_ESCORT.легкий +
+        ', на «складному» — ' +
+        HEART_ESCORT.складний +
         '; +1 з 5-м бійцем)'
-    ); // п32.5
+    ); // п32.5; п37.5 (Т.382): і «складний»
     expect(t).toContain('і бос «Вартовий» (вкладка «Вороги й спорядження»)'); // п29.7 (ADR-0241)
     expect(t).toContain('другий рядок рахунку; поразка чи евакуація — +' + THREAT_HEART_LOST + ' загрози і повтор через добу'); // п30.6
     expect(t).toContain('+' + THREAT_PER_DAY + ' за добу');
@@ -444,7 +446,7 @@ describe('п27.8: вкладка «Сюжет»', () => {
 
   it('аудит PR #597: літерали README про сюжет і другу мету — числа ядра (README будується не з констант)', () => {
     expect(STORY_THREATS).toEqual([20, 40, 60, 75, 90]);
-    expect([SEAL_RETURN_TRUST, HEART_ENEMIES, THREAT_BATTLE_LOST, THREAT_HEART_LOST, THREAT_PER_DAY]).toEqual([25, 8, 10, 20, 2]); // п30.6; п32.5: супровід «Серця» «норми» — 8
+    expect([SEAL_RETURN_TRUST, HEART_ENEMIES, THREAT_BATTLE_LOST, THREAT_HEART_LOST, THREAT_PER_DAY]).toEqual([25, 9, 10, 20, 2]); // п37.5: 9; п30.6; п32.5: супровід «Серця» «норми» — 8
     expect([CHAMPION_THREAT, CHAMPION_CHANCE]).toEqual([40, 0.5]);
     // п36.7: 6 карток «Зради в місті» README опише з релізом ч.2 (п36.10)
     expect(STORY_CARDS.filter((c) => !BETRAYAL_STORY.includes(c.id)).length).toBe(55); // README: «55 сюжетних карток (39 у першій меті, вісім у другій і вісім у третій)» (п30.9)
@@ -499,7 +501,11 @@ describe('п27.8: вкладка «Сюжет»', () => {
         a.armor +
         ', промінь) і ' +
         FINALE_ESCORT +
-        ' ворогів (+1 з 5-м бійцем), той самий ліміт'
+        ' ворогів (на «легкому» — ' +
+        FINALE_ESCORT_BY_PRESET.легкий +
+        ', на «складному» — ' +
+        FINALE_ESCORT_BY_PRESET.складний +
+        '; +1 з 5-м бійцем), той самий ліміт' // п37.5 (Т.382)
     );
     expect(t).toContain('кожен ' + VOICE_EVERY + '-й хід ворогів −' + VOICE_DAMAGE + ' HP кожному, кого Аватар бачить');
     expect(t).toContain('третій рядок рахунку і кінець кампанії; поразка — +' + THREAT_HEART_LOST + ' загрози і повтор через добу');
@@ -509,7 +515,8 @@ describe('п27.8: вкладка «Сюжет»', () => {
       'Диверсія — із загрози 20: три заряди в кутах, кожен коштує 2 AP на його клітинці. Після третього лишається 5 ходів до вибуху, і хто поза зоною висадки, гине. Перемога — евакуюватись після третього заряду.'
     );
     // README будується не з констант — його літерали третьої мети
-    expect([BEYOND_SIZE, ...SORTIE_ENEMIES, SORTIE_TURN_LIMIT, THREAT_PER_EXTRA_TURN, FINALE_ESCORT]).toEqual([20, 5, 6, 7, 12, 1, 5]);
+    expect([BEYOND_SIZE, ...SORTIE_ENEMIES, SORTIE_TURN_LIMIT, THREAT_PER_EXTRA_TURN, FINALE_ESCORT]).toEqual([20, 5, 6, 7, 12, 1, 6]);
+    expect(FINALE_ESCORT_BY_PRESET).toEqual({ легкий: 5, норма: 6, складний: 7 }); // п37.5: README — «6 ворогів (на «легкому» — 5, на «складному» — 7; …)»
     expect([a.hp, a.armor, VOICE_EVERY, VOICE_DAMAGE, THREAT_HEART_LOST, THREAT_BATTLE_LOST]).toEqual([60, 2, 3, 2, 20, 10]);
     help.close();
   });
@@ -517,9 +524,9 @@ describe('п27.8: вкладка «Сюжет»', () => {
   // п36.8 (Т.374, ADR-0270 п. 8; рішення власника «Як радиш · схвалюю»): «Зрада в місті» — схемою під третьою метою
   it('«Зрада в місті»: схема в колонці «Третя мета» — «Обряд», слід, звинувачення, «Зірвати ритуал»; числа ядра', () => {
     freshHelp();
-    expect([RITUAL_CIRCLES, BETRAYAL_FINALE_TURNS, BETRAYAL_FINALE_TURNS_HARD]).toEqual([3, 10, 5]);
+    expect([RITUAL_CIRCLES, BETRAYAL_FINALE_TURNS, BETRAYAL_FINALE_TURNS_EASY]).toEqual([3, 5, 10]); // п37.5 (Т.382)
     expect(scheme('hs-betrayal')).toBe(
-      'Зрада в місті: кожен виграний «Обряд» дає слід, і з одного голови знято підозру. Влучне звинувачення відкриває «Зірвати ритуал»: 3 кола за 10 ходів (на «складному» — 5).'
+      'Зрада в місті: кожен виграний «Обряд» дає слід, і з одного голови знято підозру. Влучне звинувачення відкриває «Зірвати ритуал»: 3 кола за 5 ходів (на «легкому» — 10).'
     );
     const col = document.querySelector('#help-story .hs-betrayal')!.parentElement!;
     expect(col.querySelector('h3')!.textContent).toBe('Третя мета');

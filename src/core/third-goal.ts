@@ -15,7 +15,7 @@
 // від неї — надбавка ворогів (holdEnemies, campaign.ts) і рядок «Протримались N діб». Кінець — як поразка в кампанії.
 // ADR-0002: чисте ядро; ADR-0003: RNG не викликається.
 
-import { campaignScore, type CampaignState, type ThirdGoalState } from './campaign';
+import { DEFAULT_PRESET, campaignScore, type CampaignState, type DifficultyPreset, type ThirdGoalState } from './campaign';
 import type { GameState } from './combat';
 import { geoDay } from './geo';
 import { SEAL_RETRY_MINUTES, settleTail, validScore } from './second-goal';
@@ -29,7 +29,13 @@ export const SORTIE_TURN_LIMIT = 12;
 export const SORTIE_OVER_CAP = 10;
 export const SORTIE_RETRY_MINUTES = SEAL_RETRY_MINUTES; // повтор програної вилазки через добу
 // п30.8: супровідників Аватара (+ надбавка за п'ятого бійця); п30.10 (ADR-0255; рішення власника «Супровід 5»): 7 → 5
-export const FINALE_ESCORT = 5;
+// п37.5 (Т.382; рішення власника «Пакет · схвалюю»): супровід за пресетом — FINALE_ESCORT_BY_PRESET 5 / 6 / 7; «норма» — 6.
+export const FINALE_ESCORT = 6;
+export const FINALE_ESCORT_BY_PRESET: Readonly<Record<DifficultyPreset, number>> = { легкий: 5, норма: FINALE_ESCORT, складний: 7 };
+/** Супровідників Аватара за пресетом партії (без надбавки за п'ятого й щабля НГ+). */
+export function finaleEscort(preset: DifficultyPreset = DEFAULT_PRESET): number {
+  return FINALE_ESCORT_BY_PRESET[preset];
+}
 
 /** Після «Серця» можна перейти в третю мету: друга перемога є, третьої мети ще не було. */
 export function canEnterThirdGoal(c: CampaignState): boolean {

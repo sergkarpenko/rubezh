@@ -87,7 +87,7 @@ import {
   SQUAD_PROJECTS,
 } from '../core/research';
 import { ENEMY_KINDS, ENEMY_NAMES, SWARM_SIZE, VOICE_DAMAGE, VOICE_EVERY } from '../core/enemies';
-import { FINALE_ESCORT, SORTIES, SORTIE_ENEMIES, SORTIE_OVER_CAP, SORTIE_TURN_LIMIT } from '../core/third-goal';
+import { FINALE_ESCORT, FINALE_ESCORT_BY_PRESET, SORTIES, SORTIE_ENEMIES, SORTIE_OVER_CAP, SORTIE_TURN_LIMIT } from '../core/third-goal';
 import { BEYOND_SIZE } from '../core/beyond';
 import { SCENARIOS } from '../core/scenarios';
 import { RANK_NAMES } from '../core/career';
@@ -699,6 +699,8 @@ function storyHtml(): string {
     HEART_ENEMIES +
     ' ворогів (на «легкому» — ' + // п32.5 (ADR-0264): супровід за пресетом, текст власника
     HEART_ESCORT.легкий +
+    ', на «складному» — ' + // п37.5 (Т.382): «складний» — свій супровід
+    HEART_ESCORT.складний +
     '; +1 з ' +
     EXTRA_ENEMY_FROM +
     '-м бійцем), чемпіон — як у місії, і бос «Вартовий» (вкладка «Вороги й спорядження»). Перемога — другий рядок рахунку; поразка чи евакуація — +' +
@@ -763,7 +765,11 @@ function thirdGoalHtml(retry: string): string {
     av.armor +
     ', промінь) і ' +
     FINALE_ESCORT +
-    ' ворогів (+1 з ' +
+    ' ворогів (на «легкому» — ' + // п37.5 (Т.382): супровід Аватара за пресетом
+    FINALE_ESCORT_BY_PRESET.легкий +
+    ', на «складному» — ' +
+    FINALE_ESCORT_BY_PRESET.складний +
+    '; +1 з ' +
     EXTRA_ENEMY_FROM +
     '-м бійцем), той самий ліміт. «Хвиля Голосу» — кожен ' +
     VOICE_EVERY +
