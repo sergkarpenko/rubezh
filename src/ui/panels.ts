@@ -9,7 +9,17 @@ import { dayLevel, paintDaylight } from './daylight';
 import { hireCutPct, sensorRadar } from '../core/base';
 import { gateKeyDone, gateOpen } from '../core/assault';
 import { heartOpen } from '../core/second-goal';
-import { SENSOR_RANGE, WORLD_W, chebyshevWrap, detectedProbes, geoClock, geoDay, missionTargets, type Probe } from '../core/geo';
+import {
+  SENSOR_RANGE,
+  TICK_MINUTES,
+  WORLD_W,
+  chebyshevWrap,
+  detectedProbes,
+  geoClock,
+  geoDay,
+  missionTargets,
+  type Probe,
+} from '../core/geo';
 import {
   FIGHTER_MAX_HP,
   FIGHTER_REPAIR_COST,
@@ -77,7 +87,7 @@ import { careerPathHtml, chevronHtml, roleLabel } from './roles';
 import { GCELL } from './grid';
 import { geoEventText, type LogCat } from './journal';
 import { renderEndScreens, renderGoalPanel, renderThreatChip } from './campaign-panel';
-import { probeNo, ticksText } from './text';
+import { hoursText, probeNo, ticksText } from './text';
 import type { AmbientGeoScene } from './ambient';
 
 // п20.5: ширина іконки зброї в ростері, CSS px (42 × 14)
@@ -477,7 +487,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     state.className = 'meta fc-state';
     state.textContent =
       (f.status === 'ремонт'
-        ? 'ремонт: ' + ticksText(f.repairTicksLeft ?? 0)
+        ? 'ремонт: ' + hoursText(((f.repairTicksLeft ?? 0) * TICK_MINUTES) / 60) // рішення власника: «ремонт: 2 год»
         : f.status === 'на базі'
           ? hurt
             ? 'пошкоджений'
@@ -521,7 +531,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     b.className = 'intercept';
     b.id = 'btn-hangar-chase-' + f.id;
     b.textContent = '✦ Перехопити';
-    b.disabled = deps.inBattle() || deps.isGameOver() || inAirCombat(party);
+    b.disabled = deps.inBattle() || deps.isGameOver(); // як «✦ N» в «Операціях»: ядро пускає погоню й під час чужого бою
     b.title =
       'Підняти перехоплювач ' + f.id + ' з ангара «' + REGION_NAMES[f.region] + '» — до зонда ' + probeNo(u.id) + ', ' + best + ' кл.';
     b.onclick = () => {

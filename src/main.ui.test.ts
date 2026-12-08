@@ -1558,7 +1558,7 @@ describePage('П7.4: винищувач — запуск → бій → пошк
       const repairBtn = document.getElementById('btn-repair') as HTMLButtonElement | null;
       if (repairBtn && !repairBtn.disabled) repairBtn.click();
       expect(battleMoney).toBeGreaterThan(0);
-      expect(fighterText()).toMatch(/ремонт: \d+ тік/);
+      expect(fighterText()).toMatch(/ремонт: [\d,]+ год/); // п39.2 (рішення «Як на макеті»): години
       // критерій: ремонт оплачено — запис у журналі про списання
       expect($('log').textContent).toContain('оплачено');
       // під час ремонту нове перехоплення недоступне; тікаємо ремонт до кінця
@@ -2159,12 +2159,20 @@ describePage('п28.2: права колонка без вкладок, «Опе�
   it('п39.2: смуга «Мети» розгортається тапом; посилання «Ангара» відкриває «Кузню» на картині бази', () => {
     startParty('42');
     const strip = $('goal-panel');
-    expect(strip.getAttribute('aria-expanded')).toBe('false');
+    const lines = $('campaign-goal'); // перемикач для клавіатури; h2 лишається заголовком
+    expect(lines.getAttribute('role')).toBe('button');
+    expect(strip.hasAttribute('role')).toBe(false);
+    expect(lines.getAttribute('aria-expanded')).toBe('false');
     expect(strip.classList.contains('open')).toBe(false);
     strip.click();
-    expect(strip.getAttribute('aria-expanded')).toBe('true');
-    strip.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(lines.getAttribute('aria-expanded')).toBe('true');
+    lines.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     expect(strip.classList.contains('open')).toBe(false);
+    // аудит PR #748: пробіл на смузі не доходить до клавіші «До події» (час не рушить)
+    const clock = $('clock').textContent;
+    lines.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    expect(strip.classList.contains('open')).toBe(true);
+    expect($('clock').textContent).toBe(clock);
     // тексти рядків — без змін (renderGoalPanel), згорнута смуга лише ховає частину CSS-ом
     expect($('campaign-goal').querySelector('.goal-chain')!.textContent).toMatch(/^Ланцюжок: /);
     btn('btn-hangar-forge').click();

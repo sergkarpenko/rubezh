@@ -1206,7 +1206,7 @@ if (typeof document !== 'undefined') {
   // з тулбаром; svg перед текстом, контракти кнопок не змінюються.
   decorateTabButtons();
   decorateIcons(); // Т.128 (ADR-0117): заголовки панелей і вікна «Збереження» (data-icon)
-  initGoalStrip(el('goal-panel')); // п39.2 (ADR-0276 п. 1): «Мета кампанії» смугою над мапою, тап — усі рядки
+  initGoalStrip(el('goal-panel'), el('campaign-goal')); // п39.2 (ADR-0276 п. 1): «Мета кампанії» смугою над мапою, тап — усі рядки
   // П13.2 (ADR-0066): бойові дії — з вертикального тулбара збоку (плитки і
   // іконки будує src/ui/toolbar.ts; стани/причини блокування — renderBattle).
   createToolbar(el('btoolbar'), {

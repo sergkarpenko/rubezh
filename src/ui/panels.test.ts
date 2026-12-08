@@ -625,7 +625,7 @@ describe('renderFighter: панель винищувача (П7.4)', () => {
     f.party.intercept.fighters[0].status = 'ремонт';
     f.party.intercept.fighters[0].repairTicksLeft = 2;
     f.panels.renderFighter();
-    expect(document.getElementById('fighter')!.textContent).toContain('ремонт: 2 тіки');
+    expect(document.querySelector('#fighter .fc-state')!.textContent).toBe('ремонт: 1 год'); // п39.2: 2 тіки × 30 хв
     expect(document.querySelectorAll('#fighter .fighter-card button').length).toBe(0); // п39.2: поза карткою — посилання в «Кузню»
   });
 
