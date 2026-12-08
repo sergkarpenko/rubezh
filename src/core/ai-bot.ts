@@ -53,6 +53,7 @@ import {
   isBlocked,
   isInside,
   wardenShielded,
+  beamCells,
   OVERWATCH_AP_COST,
   MOVE_AP_PER_CELL,
   EVAC_AP_COST,
@@ -179,13 +180,16 @@ function holdStep(state: GameState, u: Unit): boolean {
 // Режим 'cover' — для бота партії; true — дозор з місця, як до п20.6.
 export type HoldMode = boolean | 'cover';
 
-function holdCoverStep(state: GameState, u: Unit, enemies: Unit[]): Vec2[] | null {
+function holdCoverStep(state: GameState, u: Unit, enemies: Unit[], tactics: BotTactics = {}): Vec2[] | null {
   if (!state.cover || u.overwatch || movedThisTurn(state, u)) return null;
   const budget = Math.floor((u.ap - OVERWATCH_AP_COST) / MOVE_AP_PER_CELL); // ≤ 0 — reachable порожній
+  // п37.4 (`tactics.beamDodge`): спершу клітинка поза спільним променем боса з напарником, далі — укриття
+  const safe = beamSafety(state, u, enemies, tactics);
+  const lead = (c: Vec2): number[] => (safe ? [safe(c) ? 1 : 0] : []);
   let best: Vec2[] | null = null;
-  let bestKey = [coverRank(state, u, u.pos, enemies), 0];
+  let bestKey = [...lead(u.pos), coverRank(state, u, u.pos, enemies), 0];
   for (const r of reachable(state, u.pos, budget, undefined, fog(state))) {
-    const k = [coverRank(state, u, r.pos, enemies), -r.path.length];
+    const k = [...lead(r.pos), coverRank(state, u, r.pos, enemies), -r.path.length];
     if (better(k, bestKey)) {
       best = r.path;
       bestKey = k;
@@ -194,9 +198,9 @@ function holdCoverStep(state: GameState, u: Unit, enemies: Unit[]): Vec2[] | nul
   return best;
 }
 
-function holdWithCover(state: GameState, u: Unit, enemies: Unit[], hold: HoldMode): boolean {
+function holdWithCover(state: GameState, u: Unit, enemies: Unit[], hold: HoldMode, tactics: BotTactics = {}): boolean {
   if (hold === 'cover') {
-    const path = holdCoverStep(state, u, enemies);
+    const path = holdCoverStep(state, u, enemies, tactics);
     if (path && botMove(state, u, path)) return true;
   }
   return holdStep(state, u);
@@ -266,11 +270,16 @@ function sabotageStep(state: GameState, u: Unit, contact: boolean): boolean | nu
 // п23.5: ціль бійця — у «Якорі» якір першим, якщо його видно і є постріл; інакше найближчий видимий.
 // п29.5 (ADR-0239): у «Гнізді» так само матка першою; Вартовий під щитом — спершу вузол щита з пострілом, а сам
 // Вартовий ціллю не стає, поки видно іншого ворога.
-function pickTarget(state: GameState, u: Unit, enemies: Unit[]): Unit {
+// п37.4 (`tactics.bomberFirst`): після якоря й матки — найближчий підривник із пострілом (рівність — порядок юнітів).
+function pickTarget(state: GameState, u: Unit, enemies: Unit[], tactics: BotTactics = {}): Unit {
   const a = state.anchor ? enemies.find((e) => e.id === state.anchor?.id) : undefined;
   if (a && bestShootMode(state, u, a)) return a;
   const q = state.nest ? enemies.find((e) => e.id === state.nest?.id) : undefined;
   if (q && bestShootMode(state, u, q)) return q;
+  if (tactics.bomberFirst) {
+    const bombers = enemies.filter((e) => e.kind === 'bomber' && bestShootMode(state, u, e));
+    if (bombers.length > 0) return nearestEnemy(u, bombers);
+  }
   if (enemies.some((e) => wardenShielded(state, e))) {
     const node = enemies.find((e) => e.node && bestShootMode(state, u, e));
     if (node) return node;
@@ -481,6 +490,41 @@ export interface BotTactics {
   // «Гейзер»: ворога видно, а на лінії струменя нікого — хід у досяжну клітинку, з якої струмінь накриє найбільше
   // ворогів, лишивши AP на струмінь (`jetSpot`).
   jetLine?: boolean;
+  // п37.4 (281 (а)): видно боса з променем (Вартовий, Аватар) — хід і дозор з укриттям обирають клітинку, де боєць не
+  // стоїть на одній лінії променя з напарником (`beamSafety`); безпечної немає — вибір як без прапора.
+  beamDodge?: boolean;
+  // п37.4 (281 (а)): підривник із пострілом — ціль першою (після якоря й матки), поки не дійшов до загону.
+  bomberFirst?: boolean;
+}
+
+// п37.4 (281 (а), `tactics.beamDodge`): чи клітинка c безпечна від променя для бійця u — жоден видимий бос із променем
+// не зачепить на c когось зі своїх, стріляючи в c, і не зачепить c, стріляючи в напарника (`beamCells` — від боса через
+// ціль до дальності його зброї). null — прапора немає або боса з променем не видно (вибір як до п37.4).
+const BEAM_KINDS: readonly string[] = ['warden', 'avatar'];
+function beamSafety(state: GameState, u: Unit, enemies: Unit[], tactics: BotTactics): ((c: Vec2) => boolean) | null {
+  if (!tactics.beamDodge) return null;
+  const bosses = enemies.filter((e) => e.kind !== undefined && BEAM_KINDS.includes(e.kind) && e.alive);
+  if (bosses.length === 0) return null;
+  const mates = state.units.filter((x) => x !== u && x.alive && x.side === u.side && !x.objective);
+  const onLine = (cells: Vec2[], c: Vec2) => cells.some((q) => q.x === c.x && q.y === c.y);
+  return (c) =>
+    bosses.every((b) => {
+      if (distance(b.pos, c) > b.weapon.range) return true;
+      const mine = beamCells(state, b.pos, c, b.weapon.range);
+      if (mates.some((m) => onLine(mine, m.pos))) return false;
+      return !mates.some((m) => distance(b.pos, m.pos) <= b.weapon.range && onLine(beamCells(state, b.pos, m.pos, b.weapon.range), c));
+    });
+}
+
+// п37.4 (281 (а), ADR-0273: «Авто» гравця): «Ескорт» з «Позицією» — дозор лише бійцеві попереду техноманта (ближче до
+// точки евакуації і не далі ESCORT_RANGE від нього); решта йде з укриттям, як без «Позиції»: раніше загін стояв, а
+// техномант без бійця поруч далі не йшов (голі бої 31,3 % перемог проти 67,5 % без «Позиції»). Не «Ескорт» — true.
+function escortHold(state: GameState, u: Unit): boolean {
+  const e = state.escort;
+  const t = e ? state.units.find((x) => x.id === e.id && x.alive) : undefined;
+  if (!e || !t) return true;
+  const toZone = (c: Vec2) => Math.min(...e.zone.map((z) => distance(c, z)));
+  return distance(u.pos, t.pos) <= ESCORT_RANGE && toZone(u.pos) < toZone(t.pos);
 }
 
 function soldierStep(
@@ -515,7 +559,7 @@ function soldierStep(
     memo.contact = true;
     memo.quiet = 0;
     memo.leg = 0;
-    memo.lastSeen = { ...pickTarget(state, u, enemies).pos };
+    memo.lastSeen = { ...pickTarget(state, u, enemies, tactics).pos };
   }
   // п33.4 (ADR-0265 п. 5): «Диверсія» — закласти заряд, на якому стоїш; після останнього — до зони висадки й евакуація
   // (і з ворогом у полі зору: відлік іде); до того без видимого ворога — до найближчого незакладеного заряду.
@@ -585,7 +629,7 @@ function soldierStep(
     if (step === null) return false;
     return botMove(state, u, step) || holdStep(state, u);
   }
-  const target = pickTarget(state, u, enemies);
+  const target = pickTarget(state, u, enemies, tactics);
   // п29.5 (ADR-0239): ціль — лише Вартовий під щитом (вузла з пострілом немає): не стріляти даремно — до вузла
   if (wardenShielded(state, target)) {
     const step = bestPathToNeighbors(state, u, shieldNodes(state), u.ap, fog(state));
@@ -623,10 +667,11 @@ function soldierStep(
   }
   if (u.turret) return false; // п18.4: турель не підходить до цілі
   if (hunkered(state, u, tactics)) return holdStep(state, u); // п29.11 (аудит PR): і коли ворога бачить напарник — з хмари не виходить
-  if (hold) return holdWithCover(state, u, enemies, hold);
+  if (hold && escortHold(state, u)) return holdWithCover(state, u, enemies, hold, tactics);
   // п20.3 (ADR-0167 п. 5): авто-бій і бот загону — хід з укриттям, як у ШІ ворогів.
   const seen = fog(state);
-  const step = coverStep(state, u, target, enemies, pathToward(state, u, target, seen), u.ap, undefined, undefined, seen);
+  const safe = beamSafety(state, u, enemies, tactics) ?? undefined; // п37.4: без прапора — як до п37.4
+  const step = coverStep(state, u, target, enemies, pathToward(state, u, target, seen), u.ap, safe, undefined, seen);
   if (step === null) return false;
   return botMove(state, u, step) || holdStep(state, u);
 }
@@ -671,11 +716,21 @@ function jamTargets(u: Unit, enemies: Unit[]): number {
     .length;
 }
 
+// п37.4 (380 (д)): з хмари своєї сторони поранений таки виходить — у «Порятунку» з клітинки точки евакуації, поки на
+// полі є цивільні (клітинка — їм), і в «Ескорті», коли техномант відійшов на ESCORT_RANGE і далі (інакше той без
+// бійця поруч не йде до точки).
+function smokeLeave(state: GameState, u: Unit): boolean {
+  const zone = state.evacZone;
+  if (state.rescue && zone?.some((z) => z.x === u.pos.x && z.y === u.pos.y) && state.units.some((x) => x.civilian && x.alive)) return true;
+  const t = state.escort ? state.units.find((x) => x.id === state.escort?.id && x.alive) : undefined;
+  return t !== undefined && distance(u.pos, t.pos) >= ESCORT_RANGE;
+}
+
 // Поранений, що вже кинув свою шашку (`smoke === false`) і стоїть у хмарі, — з неї не виходить (стріляє, коли є постріл).
 // п37.3 (`tactics.smokeAllies`): і в хмарі шашки своєї сторони, хоч би хто її кинув.
 function hunkered(state: GameState, u: Unit, tactics: BotTactics = {}): boolean {
   if (!(u.hp * 2 <= u.maxHp)) return false;
-  if (tactics.smokeAllies) return inSmoke(state, u.pos, u.side);
+  if (tactics.smokeAllies) return inSmoke(state, u.pos, u.side) && !smokeLeave(state, u);
   return state.items?.[u.id]?.smoke === false && inSmoke(state, u.pos);
 }
 
@@ -835,9 +890,10 @@ function jetStep(state: GameState, u: Unit, target: Unit, enemies: Unit[], hold:
     const path = jetSpot(state, u, enemies, jet.apCost);
     if (path && botMove(state, u, path)) return true;
   }
-  if (hold) return holdWithCover(state, u, enemies, hold);
+  if (hold && escortHold(state, u)) return holdWithCover(state, u, enemies, hold, tactics);
   const seen = fog(state);
-  const step = coverStep(state, u, target, enemies, pathToward(state, u, target, seen), u.ap, undefined, undefined, seen);
+  const safe = beamSafety(state, u, enemies, tactics) ?? undefined; // п37.4: без прапора — як до п37.4
+  const step = coverStep(state, u, target, enemies, pathToward(state, u, target, seen), u.ap, safe, undefined, seen);
   if (step === null) return false;
   return botMove(state, u, step) || holdStep(state, u);
 }
