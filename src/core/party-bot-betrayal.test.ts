@@ -1,6 +1,5 @@
-// п36.9 (Т.375; ADR-0270 «Бот», ADR-0272): бот партії в «Зраді в місті» — «Обряд», картка звинувачення («Чекати
-// слідів»), фінал «Зірвати ритуал» (кроки partyBotRiteStep / partyBotRitualStep, опція simulateParty `betrayal`).
-// Повні партії — у файлі party-bot*.test.ts, тож мутаційний прогін їх не ганяє (ADR-0271).
+// п36.9 (Т.375; ADR-0270 «Бот», ADR-0272): бот партії в «Зраді» — «Обряд», картка сліду («Чекати слідів»), фінал
+// «Зірвати ритуал» (partyBotRiteStep / partyBotRitualStep, опція `betrayal`). Поза мутаційним прогоном (ADR-0271).
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameState } from './combat';
 import { CAMPAIGN_POLICY, partyBotRiteStep, partyBotRitualStep, simulateParty } from './party-bot';
