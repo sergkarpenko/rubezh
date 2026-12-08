@@ -246,7 +246,7 @@ describe('п37.3: політика кампанії', () => {
   it('CAMPAIGN_POLICY — модулі, «Гейзер» штурмовику, тактика шашки й струменя; протоколи — наприкінці переліку', () => {
     expect(CAMPAIGN_POLICY.weaponMods).toEqual({ sniper: 'scope', mg: 'mag', launcher: 'mag' });
     expect(CAMPAIGN_POLICY.weaponRoles?.assault).toBe('jet');
-    expect(CAMPAIGN_POLICY.tactics).toEqual(ALL);
+    expect(CAMPAIGN_POLICY.tactics).toEqual({ ...ALL, beamDodge: true, bomberFirst: true }); // п37.4: промінь і підривник
     expect(CAMPAIGN_POLICY.projects.slice(-2)).toEqual(['weapon-mods', 'jet']);
   });
 });

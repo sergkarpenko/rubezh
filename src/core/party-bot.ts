@@ -28,7 +28,7 @@ import { ALL_FORGE_WEAPONS, WEAPON_MOD_IDS, moduleFits, type ForgeWeaponId, type
 import type { Unit } from './combat';
 import { SENSOR_RANGE, TICK_MINUTES, advanceTime, chebyshevWrap, geoDay, missionTargets, type GeoState, type Probe } from './geo';
 import { creditIncidentBonus, creditMissionBonus, economyTick, hirePrice } from './economy';
-import { completeIncident, rewardPremium, rewardTrophyMult, startIncident, type IncidentReward } from './incidents';
+import { completeIncident, rewardPremium, rewardTrophyMult, startIncident, type IncidentReward, type IncidentType } from './incidents';
 import {
   bonusActive,
   REGION_GRID_H,
@@ -214,6 +214,9 @@ export interface PartyBotPolicy {
   // п37.2 (ADR-0273, 252 (а)): розвідка «Авто» у бою партії (`autoBattle(…, scout)`: вихід з тупика «розминулись»,
   // патруль «Позиції») — як у «Авто» гравця. Немає — бій без розвідки, як до п37.2.
   scout?: boolean;
+  // п37.4 (ADR-0273, 231 (а)): типи інцидентів, у бою яких бот тримає позицію (`holdMode` з `holdCover`) — як «Авто»
+  // гравця з «Позицією». Немає — інциденти без дозору, як до п37.4.
+  incidentHold?: readonly IncidentType[];
   // п20.6 (ADR-0170; ADR-0165 п. 14): зброя «Кузні» за роллю — снайперові «Голка», штурмовикові «Шквал»,
   // решті «Град» (зброя, чий протокол завершено); виріб — за дефіцитом після предметів workshopOrders,
   // видача — зі складу. Протоколи зброї — у `projects` політики. Немає — без зброї, як до п20.6.
@@ -369,7 +372,10 @@ export const CAMPAIGN_POLICY: PartyBotPolicy = {
   // приціл «Голці», магазин «Граду» й «Грому»; шашка — на поранених своїх. Важку броню перед боями з босами (285 (д))
   // переміряно й не взято: «Серце» на «нормі» 90,6 → 70,9 %, третя мета 95,8 → 78,4 % (-2 AP, docs/reports/p37.3-bot.md).
   weaponMods: { sniper: 'scope', mg: 'mag', launcher: 'mag' },
-  tactics: { smokeAllies: true, jetLine: true },
+  tactics: { smokeAllies: true, jetLine: true, beamDodge: true, bomberFirst: true },
+  // п37.4 (ADR-0273, 281 (а), 231 (а)): промінь боса й підривник — прапорами тактики; дозор з укриттям в «Якорі» й «Ескорті»
+  // (партії на «складному»: загиблих 51,5 → 47,4 за партію, docs/reports/p37.4-bot.md).
+  incidentHold: ['якір', 'ескорт'],
 };
 
 export type PartyOutcome = 'триває' | 'перемога' | 'банкрутство' | 'поразка'; // п18.3: «поразка» — загроза 100
@@ -1168,10 +1174,12 @@ export function partyBotIncidentStep(party: Party, policy: PartyBotPolicy): Miss
     ngEnemies: bonusEnemies(party), // п33.2: щабель НГ+; п33.3: «Тримати місто»
   });
   startIncident(party.campaign.incidents, party.geo.log, target.id, party.geo.minute); // п30.4: пара — другий пропущено
-  // без дозору: тримаючи позицію, загін не йде ні до якоря, ні назустріч цивільним — бій без кінця (поразка);
+  // до п37.4 — без дозору в усіх інцидентах: тримаючи позицію, загін не йшов ні до якоря, ні назустріч цивільним (поразка);
+  // з п37.4 дозор — лише в типах `incidentHold` («Якір», «Ескорт» — голі бої й загиблі, docs/reports/p37.4-bot.md);
   // виміри ADR-0199 — з дозором ≈ 20 % перемог, без нього ≈ 93 % (до п37.2: з п37.2 «Порятунок» з дозором без тупиків —
   // голі бої 69,1 % проти 78,8 % без дозору, docs/reports/p37.2-bot.md)
-  const battle = autoBattle(mission.state, undefined, policy.evac, false, policy.scout === true, policy.tactics);
+  const hold = holdMode(policy, policy.incidentHold?.includes(target.type) === true); // п37.4 (231 (а))
+  const battle = autoBattle(mission.state, undefined, policy.evac, hold, policy.scout === true, policy.tactics);
   const outcome: 'перемога' | 'поразка' | 'евакуйовано' =
     battle.outcome === 'перемога' ? 'перемога' : battle.outcome === 'евакуйовано' ? 'евакуйовано' : 'поразка';
   completeIncident(party.campaign.incidents, party.geo.log, target.id, outcome, party.geo.minute, reward);
