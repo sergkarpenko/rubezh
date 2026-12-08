@@ -2,6 +2,7 @@
 
 - Статус: accepted (мерж PR = «схвалюю» — конвенція ADR-0052; умовне «схвалюю» в картці кроку — ADR-0259)
 - Дата: 2026-12-08
+- Частково Supersedes: ADR-0270 п. 6 (10 ходів фіналу → 5 на «складному»)
 - Доповнює: ADR-0270 (п. 6 «Фінал», п. 10 «Баланс», «Бот»), ADR-0263 (допуск балансу ±5 пп)
 - Автор: Claude Code (п36.9, Т.375; рішення власника 08.12.2026 карткою)
 - Файли: `src/core/betrayal.ts`, `src/core/party-bot.ts`, `src/ui/battle.ts`, `src/ui/operations-panel.ts`, `scripts/probe-betrayal.ts`, `docs/reports/p36.9-balance.md`

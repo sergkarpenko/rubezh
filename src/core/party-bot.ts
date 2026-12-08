@@ -1284,8 +1284,8 @@ export function partyBotFinaleStep(party: Party, policy: PartyBotPolicy): Campai
   return { fought: true, outcome: b.outcome, lost: b.lost, wounded: b.wounded, over };
 }
 
-// п36.9 (ADR-0270 «Бот»): «Обряд» «Зради в місті» — бере, як інцидент: щойно є і загін повний (запобіжник останнього
-// загону, як у місії інциденту). Бій — зачистка, як місія зонда: дозор — за політикою (`hold`). Склад — культ (місія).
+// п36.9 (ADR-0270 «Бот»): «Обряд» «Зради в місті» — щойно є і загін повний (без перевірки банкрутства інциденту: премії
+// немає). Бій — зачистка, як місія зонда: дозор — за політикою (`hold`). Склад — культ (місія).
 export function partyBotRiteStep(party: Party, policy: PartyBotPolicy): CampaignBattleInfo {
   const info: CampaignBattleInfo = { fought: false, outcome: null, lost: 0, wounded: 0 };
   const rite = party.campaign.betrayal?.rite;

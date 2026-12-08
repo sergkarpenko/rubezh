@@ -1,10 +1,5 @@
-// e2e/betrayal.scenario.ts
-// п36.9 (Т.375; ADR-0270, ADR-0272): гейти «Зради в місті» в браузері. Партія — бот у Node (simulateParty, сід 2,
-// «легкий») до третьої перемоги; далі стан готує ядро (enterBetrayal, campaignTick, storyTick) і кладе в слот 1, сторінка
-// завантажує його «Продовжити». Гейти: кнопка «Зрада в місті» на екрані третьої перемоги; «Обряд» в «Операціях» і бій
-// культу; картка сліду з «Чекати слідів» і підозрюваними; фінал «Зірвати ритуал» на «складному» — 5 ходів (рішення власника
-// «Складному 5 · схвалюю»). Числа й тексти — літералами: зміна правил мусить валити гейт (як creatures.scenario.ts).
-// Гру не змінює.
+// e2e/betrayal.scenario.ts — п36.9 (Т.375; ADR-0270, ADR-0272): гейти «Зради в місті». Партія — бот у Node до третьої
+// перемоги, стан готує ядро і кладе в слот 1; сторінка — «Продовжити». Числа й тексти — літералами (зміна правил валить гейт).
 import { expect, test, type Page } from '@playwright/test';
 import { canEnterBetrayal, enterBetrayal, type BetrayalState } from '../src/core/betrayal';
 import { campaignTick } from '../src/core/campaign';
@@ -21,14 +16,11 @@ test.beforeAll(() => {
   won = serializeParty(p);
 });
 
-function healed(p: Party): Party {
-  for (const u of p.roster.soldiers) u.hp = u.maxHp;
-  p.roster.hospital = {};
-  return p;
-}
 // Партія «Зради»: вхід, картка входу показана (бот), загін у строю.
 function inBetrayal(): Party {
-  const p = healed(deserializeParty(won));
+  const p = deserializeParty(won);
+  for (const u of p.roster.soldiers) u.hp = u.maxHp;
+  p.roster.hospital = {};
   enterBetrayal(p);
   storyTick(p, p.story);
   botStoryStep(p, p.story);
@@ -113,7 +105,7 @@ test('п36.9: картка сліду — «Чекати слідів» і тр�
   await expect(picks.first()).toHaveText('Чекати слідів');
   await picks.first().click();
   await expect(page.locator('#story-card')).toBeHidden();
-  await expect(page.locator('#log')).not.toContainText('Звинувачення');
+  await expect(page.locator('#log')).not.toContainText(/звинувачення/i); // аудит: і «✗ Хибне звинувачення»
   expect(errors).toEqual([]);
 });
 

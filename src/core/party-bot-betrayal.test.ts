@@ -132,8 +132,12 @@ describe('п36.9: бот партії в «Зраді в місті»', () => {
   }, 60_000);
 
   it('simulateParty з betrayal: після Аватара — «Обряди», сліди й фінал до «Зраду викрито», детерміновано', () => {
-    const run = () => simulateParty(2, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, second: true, third: true, betrayal: true });
+    const log: string[] = [];
+    const opts = { policy: CAMPAIGN_POLICY, incidents: true, second: true, third: true, betrayal: true };
+    const run = () => simulateParty(2, 'легкий', { ...opts, onTick: (p) => log.push(...p.geo.log.slice(log.length).map((e) => e.type)) });
     const a = run();
+    expect(log).toContain('betrayal_clue');
+    expect(log).not.toContain('betrayal_accused'); // бот не звинувачує (ADR-0270 п. 10)
     expect(a.outcome).toBe('перемога');
     expect(a.thirdVictoryDay).toBeGreaterThan(a.secondVictoryDay as number);
     expect(a.ritesFought).toBeGreaterThanOrEqual(1);

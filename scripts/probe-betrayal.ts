@@ -1,10 +1,7 @@
-// scripts/probe-betrayal.ts — probe «Зради в місті» (п36.9, ADR-0270 п. 10): партія бот-гравцем CAMPAIGN_POLICY з
-// інцидентами проходить першу, другу й третю мету і після перемоги над Аватаром іде в «Зраду в місті» (опції second,
-// third і betrayal): «Обряди», сліди, звинувачення (правило бота — «Чекати слідів»), фінал «Зірвати ритуал».
-// Поза CI, як probe-third.ts; детерміновано (сіди from..from+N-1).
-//   node scripts/run-ts.mjs scripts/probe-betrayal.ts -- --seeds 60 --presets легкий,норма,складний [--from 1]
-// Вивід — markdown-таблиця: партій з третьою перемогою; серед них частки четвертої перемоги / поразки / банкрутства /
-// горизонту, загроза на вході (медіана), медіана діб «Зради», «Обрядів» (бої / виграні / пропущені) і фіналів на партію.
+// scripts/probe-betrayal.ts — probe «Зради в місті» (п36.9, ADR-0270 п. 10, ADR-0272): партія бот-гравцем CAMPAIGN_POLICY
+// з інцидентами до третьої перемоги, далі «Зрада» (опції second, third, betrayal). Поза CI, як probe-third.ts; детерміновано.
+//   node scripts/run-ts.mjs scripts/probe-betrayal.ts -- --seeds 100 --presets легкий,норма,складний [--from 1]
+// Вивід — markdown-таблиця (частки — серед партій з третьою перемогою), звіт — docs/reports/p36.9-balance.md.
 import type { DifficultyPreset } from '../src/core/campaign';
 import { CAMPAIGN_POLICY, simulateParty } from '../src/core/party-bot';
 import type { Party } from '../src/core/save';
