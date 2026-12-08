@@ -138,12 +138,12 @@ test('п36.2: день на мапі міста — шар за годиною �
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await installCanvasLog(page);
-  await openScenario(page, 'kinds'); // 23:30 — ніч
+  await openScenario(page, 'kinds'); // 19:00 — день (п37.2: сід 87; до того — 23:30, ніч)
   const mirror = new CoreMirror(0, 'норма', scenarioParty('kinds'));
   await expect(page.locator('#clock')).toHaveText(mirror.clock());
   expectDay(await canvasLog(page, 'geo'), dayLevel(mirror.party.geo.minute), 'мапа о ' + mirror.clock());
   const seen = new Set<number>();
-  for (const n of [13, 1, 1]) {
+  for (const n of [22, 1, 1]) {
     // 06:00 (світанок, сила 0), 06:30 (0,5), 07:00 (1)
     await tick(page, mirror, n);
     await resetLog(page); // кадри після тіку — ambient-цикл мапи (≥ 100 мс) перемальовує її за годиною на годиннику
@@ -161,10 +161,11 @@ test('п36.2: день на мапі міста — шар за годиною �
 // погоди, «Нетрі» (частка дня 0,6) і решта районів. Перепіновано сід сценарію «kinds» чи «edge» — перепідібрати
 // рядки (погода й година — `skyOf` і `battleDayLevel` дзеркала по `mirror.launch`).
 const BATTLES: readonly { scenario: ScenarioId; ticks: number; index: number; sky: MirrorSky; k: number }[] = [
-  { scenario: 'kinds', ticks: 0, index: 0, sky: 'fog', k: 0 }, // Нетрі, 23:30 — ніч
-  { scenario: 'kinds', ticks: 1, index: 0, sky: 'downpour', k: 0 }, // Нетрі, 00:00 — ніч
-  { scenario: 'kinds', ticks: 14, index: 0, sky: 'clear', k: 0.3 }, // Нетрі, 06:30 — світанок 0,5 × 0,6
-  { scenario: 'kinds', ticks: 21, index: 0, sky: 'downpour', k: 0.6 }, // Нетрі, 10:00 — день × 0,6
+  // п37.2: сід «kinds» 87 — сценарій о 19:00 (з 1-го по 8-й тік перша ціль — у Промзоні, тож рядки з 0 і з 12+ тіків)
+  { scenario: 'kinds', ticks: 0, index: 0, sky: 'rain', k: 0.6 }, // Нетрі, 19:00 — день × 0,6
+  { scenario: 'kinds', ticks: 12, index: 0, sky: 'fog', k: 0 }, // Нетрі, 01:00 — ніч
+  { scenario: 'kinds', ticks: 23, index: 0, sky: 'downpour', k: 0.3 }, // Нетрі, 06:30 — світанок 0,5 × 0,6
+  { scenario: 'kinds', ticks: 24, index: 0, sky: 'clear', k: 0.6 }, // Нетрі, 07:00 — день × 0,6
   { scenario: 'edge', ticks: 0, index: 0, sky: 'fog', k: 1 }, // Порт, 19:00 — день
   { scenario: 'edge', ticks: 0, index: 1, sky: 'rain', k: 1 }, // Шпилі
   { scenario: 'edge', ticks: 0, index: 4, sky: 'clear', k: 1 }, // Шпилі
