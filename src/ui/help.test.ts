@@ -43,7 +43,7 @@ import { SEAL_RETRY_MINUTES, SEAL_RETURN_TRUST } from '../core/second-goal';
 import { HEART_ENEMIES, HEART_ESCORT, NODE_HP } from '../core/assault';
 import { ENEMY_KINDS, VOICE_DAMAGE, VOICE_EVERY } from '../core/enemies';
 import { FINALE_ESCORT, SORTIES, SORTIE_ENEMIES, SORTIE_TURN_LIMIT } from '../core/third-goal';
-import { BETRAYAL_FINALE_TURNS, RITUAL_CIRCLES } from '../core/betrayal';
+import { BETRAYAL_FINALE_TURNS, BETRAYAL_FINALE_TURNS_HARD, RITUAL_CIRCLES } from '../core/betrayal';
 import { BEYOND_SIZE } from '../core/beyond';
 import {
   ALLY_ALLOWANCE_PCT,
@@ -517,9 +517,9 @@ describe('п27.8: вкладка «Сюжет»', () => {
   // п36.8 (Т.374, ADR-0270 п. 8; рішення власника «Як радиш · схвалюю»): «Зрада в місті» — схемою під третьою метою
   it('«Зрада в місті»: схема в колонці «Третя мета» — «Обряд», слід, звинувачення, «Зірвати ритуал»; числа ядра', () => {
     freshHelp();
-    expect([RITUAL_CIRCLES, BETRAYAL_FINALE_TURNS]).toEqual([3, 10]);
+    expect([RITUAL_CIRCLES, BETRAYAL_FINALE_TURNS, BETRAYAL_FINALE_TURNS_HARD]).toEqual([3, 10, 5]);
     expect(scheme('hs-betrayal')).toBe(
-      'Зрада в місті: кожен виграний «Обряд» дає слід, і з одного голови знято підозру. Влучне звинувачення відкриває «Зірвати ритуал»: 3 кола за 10 ходів.'
+      'Зрада в місті: кожен виграний «Обряд» дає слід, і з одного голови знято підозру. Влучне звинувачення відкриває «Зірвати ритуал»: 3 кола за 10 ходів (на «складному» — 5).'
     );
     const col = document.querySelector('#help-story .hs-betrayal')!.parentElement!;
     expect(col.querySelector('h3')!.textContent).toBe('Третя мета');
