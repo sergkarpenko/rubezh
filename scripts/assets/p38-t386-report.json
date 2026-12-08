@@ -1,0 +1,134 @@
+{
+  "reference_mean": 64.95,
+  "target": 68.2,
+  "scenes": {
+    "gate-bearing": {
+      "folder": "scenes",
+      "size": [
+        1344,
+        756
+      ],
+      "crop": [
+        16,
+        24,
+        1328,
+        756
+      ],
+      "lum": 51.6,
+      "gamma": 1.0
+    },
+    "inc-escort": {
+      "folder": "missions",
+      "size": [
+        1344,
+        756
+      ],
+      "crop": [
+        0,
+        3,
+        1344,
+        753
+      ],
+      "lum": 41.5,
+      "gamma": 1.0
+    },
+    "probe-scout": {
+      "folder": "missions",
+      "size": [
+        1344,
+        756
+      ],
+      "crop": [
+        0,
+        3,
+        1344,
+        753
+      ],
+      "lum": 66.7,
+      "gamma": 1.0
+    },
+    "rite": {
+      "folder": "missions",
+      "size": [
+        1344,
+        756
+      ],
+      "crop": [
+        0,
+        3,
+        1344,
+        753
+      ],
+      "lum": 66.3,
+      "gamma": 1.0
+    },
+    "ritual": {
+      "folder": "missions",
+      "size": [
+        1344,
+        756
+      ],
+      "crop": [
+        0,
+        3,
+        1344,
+        753
+      ],
+      "lum": 69.6,
+      "gamma": 1.019
+    },
+    "betrayal": {
+      "folder": "scenes",
+      "size": [
+        1344,
+        756
+      ],
+      "crop": [
+        0,
+        3,
+        1344,
+        753
+      ],
+      "lum": 49.4,
+      "gamma": 1.0
+    },
+    "betrayal-finale-lost": {
+      "folder": "scenes",
+      "size": [
+        1344,
+        756
+      ],
+      "crop": [
+        0,
+        3,
+        1344,
+        753
+      ],
+      "lum": 68.1,
+      "gamma": 1.0
+    }
+  },
+  "avatarDown": {
+    "row": 11,
+    "col": 6,
+    "scale": 0.1496,
+    "anchorX": 47.6,
+    "idleBox": [
+      29,
+      7,
+      70,
+      93
+    ],
+    "bbox": [
+      25,
+      11,
+      71,
+      93
+    ],
+    "muzzle": {
+      "x": 36,
+      "y": 84
+    },
+    "greenMax": 0
+  }
+}

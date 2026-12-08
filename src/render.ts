@@ -277,8 +277,9 @@ export const MUZZLE_AIM: Readonly<Partial<Record<keyof typeof MUZZLE_ANCHOR, Rea
   caster: { up: { x: 20, y: 17 }, down: { x: 17, y: 91 } },
   queen: { up: { x: 44, y: 41 }, down: { x: 28, y: 91 } },
   warden: { up: { x: 12, y: 7 }, down: { x: 13, y: 91 } },
-  // п34.3 (Т.352, ADR-0267 В1): кадри з аркуша Gemini в одному чаті з кадрами ходу Т.330 — поле avatarAim звіту `p34-t352-report.json`
-  avatar: { up: { x: 17, y: 12 }, down: { x: 13, y: 91 } },
+  // п34.3 (Т.352, ADR-0267 В1): кадри з аркуша Gemini в одному чаті з кадрами ходу Т.330 — поле avatarAim звіту `p34-t352-report.json`;
+  // «униз» — п38.2 (Т.386, ADR-0275 п. 2): промінь майже вертикально, поле avatarDown звіту `p38-t386-report.json`
+  avatar: { up: { x: 17, y: 12 }, down: { x: 36, y: 84 } },
   // п36.8 (Т.374, ADR-0270 п. 7): кристал жезла культиста — поле cultist.aim звіту `p36-t374-report.json`
   cultist: { up: { x: 15, y: 22 }, down: { x: 15, y: 74 } },
 };
