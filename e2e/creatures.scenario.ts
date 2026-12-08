@@ -75,11 +75,13 @@ const aliensOf = (mirror: CoreMirror, kind: EnemyKind): Unit[] => mirror.state.u
 // Бій для кожної істоти: сценарій, тіків до вильоту, номер цілі; склад місії і хід першої події — літералом.
 // Перепіновано сід сценарію чи змінено склад місій / ШІ — перепідібрати рядок (скан: склад `mirror.launch`, події
 // `mirror.endPlayerTurn` по ціля сценаріїв «kinds», «edge», «gate-retry»).
+// п37.2: сід «kinds» 87, «gate-retry» 30 (розвідка бота партії, ADR-0273) — рядки трутня, підривника й заклинача перепідібрано
+// (до того — «kinds» 1/0, «kinds» 3/0, «gate-retry» 23/0).
 const CREATURES = {
-  swarm: { scenario: 'kinds', ticks: 1, index: 0, kinds: ['demon', 'eye', 'swarm', 'swarm', 'swarm'], turn: 1 },
-  bomber: { scenario: 'kinds', ticks: 3, index: 0, kinds: ['bomber', 'bomber', 'demon'], turn: 2 },
+  swarm: { scenario: 'kinds', ticks: 6, index: 1, kinds: ['demon', 'golem', 'swarm', 'swarm', 'swarm'], turn: 1 },
+  bomber: { scenario: 'kinds', ticks: 3, index: 1, kinds: ['bomber', 'bomber', 'demon'], turn: 2 },
   shadow: { scenario: 'edge', ticks: 0, index: 1, kinds: ['demon', 'shadow'], turn: 2 },
-  caster: { scenario: 'gate-retry', ticks: 23, index: 0, kinds: ['caster', 'demon', 'eye'], turn: 2 },
+  caster: { scenario: 'kinds', ticks: 27, index: 0, kinds: ['caster', 'demon', 'demon'], turn: 2 },
 } as const satisfies Record<string, { scenario: ScenarioId; ticks: number; index: number; kinds: readonly EnemyKind[]; turn: number }>;
 
 async function launch(page: Page, kind: keyof typeof CREATURES): Promise<{ mirror: CoreMirror; errors: string[] }> {

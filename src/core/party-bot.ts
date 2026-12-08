@@ -209,6 +209,9 @@ export interface PartyBotPolicy {
   // дозором перейти в досяжну клітинку з кращим укриттям від видимих ворогів (ai-bot.ts, режим 'cover').
   // Немає — дозор з місця, як до п20.6.
   holdCover?: boolean;
+  // п37.2 (ADR-0273, 252 (а)): розвідка «Авто» у бою партії (`autoBattle(…, scout)`: вихід з тупика «розминулись»,
+  // патруль «Позиції») — як у «Авто» гравця. Немає — бій без розвідки, як до п37.2.
+  scout?: boolean;
   // п20.6 (ADR-0170; ADR-0165 п. 14): зброя «Кузні» за роллю — снайперові «Голка», штурмовикові «Шквал»,
   // решті «Град» (зброя, чий протокол завершено); виріб — за дефіцитом після предметів workshopOrders,
   // видача — зі складу. Протоколи зброї — у `projects` політики. Немає — без зброї, як до п20.6.
@@ -325,6 +328,7 @@ export const CAMPAIGN_POLICY: PartyBotPolicy = {
   reserveTrophies: true,
   hold: 'all',
   holdCover: true,
+  scout: true,
   gateMinRanked: MISSION_SQUAD_SIZE,
   interceptorsUpTo: CAMPAIGN_INTERCEPTORS,
   weapons: true,
@@ -1049,7 +1053,7 @@ export function partyBotMissionStep(party: Party, policy: PartyBotPolicy): Missi
     preset: party.campaign.preset, // п26.6 (ADR-0218): фланг ворога за пресетом
     ngEnemies: bonusEnemies(party), // п33.2: щабель НГ+; п33.3: «Тримати місто»
   });
-  const battle = autoBattle(mission.state, undefined, policy.evac, holdMode(policy, policy.hold === 'all')); // ліміт півходів — рідкісний тупик
+  const battle = autoBattle(mission.state, undefined, policy.evac, holdMode(policy, policy.hold === 'all'), policy.scout === true); // ліміт півходів — рідкісний тупик
   // Т.76: «евакуйовано» — НЛО лишається, премії немає (completeMission); тупик — поразка, як і раніше.
   const outcome: 'перемога' | 'поразка' | 'евакуйовано' =
     battle.outcome === 'перемога' ? 'перемога' : battle.outcome === 'евакуйовано' ? 'евакуйовано' : 'поразка';
@@ -1105,8 +1109,9 @@ export function partyBotIncidentStep(party: Party, policy: PartyBotPolicy): Miss
   });
   startIncident(party.campaign.incidents, party.geo.log, target.id, party.geo.minute); // п30.4: пара — другий пропущено
   // без дозору: тримаючи позицію, загін не йде ні до якоря, ні назустріч цивільним — бій без кінця (поразка);
-  // виміри ADR-0199 — з дозором ≈ 20 % перемог, без нього ≈ 93 %
-  const battle = autoBattle(mission.state, undefined, policy.evac, false);
+  // виміри ADR-0199 — з дозором ≈ 20 % перемог, без нього ≈ 93 % (до п37.2: з п37.2 «Порятунок» з дозором без тупиків —
+  // голі бої 69,1 % проти 78,8 % без дозору, docs/reports/p37.2-bot.md)
+  const battle = autoBattle(mission.state, undefined, policy.evac, false, policy.scout === true);
   const outcome: 'перемога' | 'поразка' | 'евакуйовано' =
     battle.outcome === 'перемога' ? 'перемога' : battle.outcome === 'евакуйовано' ? 'евакуйовано' : 'поразка';
   completeIncident(party.campaign.incidents, party.geo.log, target.id, outcome, party.geo.minute, reward);
@@ -1169,8 +1174,8 @@ function botCampaignBattle(
   });
   const hold = !anchor && (policy.hold === 'all' || (policy.hold === 'gate' && final));
   const battle = anchor
-    ? autoBattle(mission.state, undefined, policy.evac, false)
-    : autoBattle(mission.state, undefined, policy.evac, holdMode(policy, hold));
+    ? autoBattle(mission.state, undefined, policy.evac, false, policy.scout === true)
+    : autoBattle(mission.state, undefined, policy.evac, holdMode(policy, hold), policy.scout === true);
   const outcome: 'перемога' | 'поразка' | 'евакуйовано' =
     battle.outcome === 'перемога' ? 'перемога' : battle.outcome === 'евакуйовано' ? 'евакуйовано' : 'поразка';
   awardTrophies(party.research, mission.state, outcome, trophyMult(party.campaign));
