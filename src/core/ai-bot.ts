@@ -507,18 +507,34 @@ function beamSafety(state: GameState, u: Unit, enemies: Unit[], tactics: BotTact
   if (bosses.length === 0) return null;
   const mates = state.units.filter((x) => x !== u && x.alive && x.side === u.side && !x.objective);
   const onLine = (cells: Vec2[], c: Vec2) => cells.some((q) => q.x === c.x && q.y === c.y);
+  // лінії променя в напарників від кожного боса — від клітинки-кандидата не залежать (аудит PR п37.4, Д4)
+  const lines = bosses.map((b) =>
+    mates.filter((m) => distance(b.pos, m.pos) <= b.weapon.range).map((m) => beamCells(state, b.pos, m.pos, b.weapon.range))
+  );
   return (c) =>
-    bosses.every((b) => {
+    bosses.every((b, i) => {
       if (distance(b.pos, c) > b.weapon.range) return true;
       const mine = beamCells(state, b.pos, c, b.weapon.range);
       if (mates.some((m) => onLine(mine, m.pos))) return false;
-      return !mates.some((m) => distance(b.pos, m.pos) <= b.weapon.range && onLine(beamCells(state, b.pos, m.pos, b.weapon.range), c));
+      return !lines[i].some((cells) => onLine(cells, c));
     });
+}
+
+// Хід з укриттям до цілі (`coverStep`); з `beamDodge` — лише клітинки поза спільним променем, а немає жодної такої —
+// той самий вибір без прапора (аудит PR п37.4, С1: `coverStep` з `keep` без кандидатів віддає жадібний шлях без укриття).
+function beamCoverStep(state: GameState, u: Unit, target: Unit, enemies: Unit[], seen: SeenCells, tactics: BotTactics): Vec2[] | null {
+  const greedy = pathToward(state, u, target, seen);
+  const safe = beamSafety(state, u, enemies, tactics);
+  if (safe) {
+    const step = coverStep(state, u, target, enemies, greedy, u.ap, safe, undefined, seen);
+    if (step !== greedy) return step; // знайдено безпечну клітинку з укриттям (чи null — ходити не можна)
+  }
+  return coverStep(state, u, target, enemies, greedy, u.ap, undefined, undefined, seen);
 }
 
 // п37.4 (281 (а), ADR-0273: «Авто» гравця): «Ескорт» з «Позицією» — дозор лише бійцеві попереду техноманта (ближче до
 // точки евакуації і не далі ESCORT_RANGE від нього); решта йде з укриттям, як без «Позиції»: раніше загін стояв, а
-// техномант без бійця поруч далі не йшов (голі бої 31,3 % перемог проти 67,5 % без «Позиції»). Не «Ескорт» — true.
+// техномант без бійця поруч далі не йшов (голі бої 24,5 % перемог проти 56,0 % без «Позиції», docs/reports/p37.4-bot.md). Не «Ескорт» — true.
 function escortHold(state: GameState, u: Unit): boolean {
   const e = state.escort;
   const t = e ? state.units.find((x) => x.id === e.id && x.alive) : undefined;
@@ -670,8 +686,7 @@ function soldierStep(
   if (hold && escortHold(state, u)) return holdWithCover(state, u, enemies, hold, tactics);
   // п20.3 (ADR-0167 п. 5): авто-бій і бот загону — хід з укриттям, як у ШІ ворогів.
   const seen = fog(state);
-  const safe = beamSafety(state, u, enemies, tactics) ?? undefined; // п37.4: без прапора — як до п37.4
-  const step = coverStep(state, u, target, enemies, pathToward(state, u, target, seen), u.ap, safe, undefined, seen);
+  const step = beamCoverStep(state, u, target, enemies, seen, tactics);
   if (step === null) return false;
   return botMove(state, u, step) || holdStep(state, u);
 }
@@ -717,13 +732,13 @@ function jamTargets(u: Unit, enemies: Unit[]): number {
 }
 
 // п37.4 (380 (д)): з хмари своєї сторони поранений таки виходить — у «Порятунку» з клітинки точки евакуації, поки на
-// полі є цивільні (клітинка — їм), і в «Ескорті», коли техномант відійшов на ESCORT_RANGE і далі (інакше той без
-// бійця поруч не йде до точки).
+// полі є цивільні (клітинка — їм), і в «Ескорті», коли техномант далі ESCORT_RANGE (без видимого ворога `seekZone` веде
+// до нього; інакше той без бійця поруч не йде до точки).
 function smokeLeave(state: GameState, u: Unit): boolean {
   const zone = state.evacZone;
   if (state.rescue && zone?.some((z) => z.x === u.pos.x && z.y === u.pos.y) && state.units.some((x) => x.civilian && x.alive)) return true;
   const t = state.escort ? state.units.find((x) => x.id === state.escort?.id && x.alive) : undefined;
-  return t !== undefined && distance(u.pos, t.pos) >= ESCORT_RANGE;
+  return t !== undefined && distance(u.pos, t.pos) > ESCORT_RANGE; // як seekZone: далі ESCORT_RANGE — до техноманта (аудит, С2)
 }
 
 // Поранений, що вже кинув свою шашку (`smoke === false`) і стоїть у хмарі, — з неї не виходить (стріляє, коли є постріл).
@@ -892,8 +907,7 @@ function jetStep(state: GameState, u: Unit, target: Unit, enemies: Unit[], hold:
   }
   if (hold && escortHold(state, u)) return holdWithCover(state, u, enemies, hold, tactics);
   const seen = fog(state);
-  const safe = beamSafety(state, u, enemies, tactics) ?? undefined; // п37.4: без прапора — як до п37.4
-  const step = coverStep(state, u, target, enemies, pathToward(state, u, target, seen), u.ap, safe, undefined, seen);
+  const step = beamCoverStep(state, u, target, enemies, seen, tactics);
   if (step === null) return false;
   return botMove(state, u, step) || holdStep(state, u);
 }

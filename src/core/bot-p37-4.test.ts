@@ -40,7 +40,7 @@ describe('п37.4 (281 (а)): промінь боса — дозор бота н�
     expect(b.u.pos.y).toBe(10); // промінь у напарника (9, 10) зачепив би й його
   });
 
-  it('боса з променем не видно — вибір як без прапора', () => {
+  it('боса з променем серед ворогів немає — вибір як без прапора', () => {
     const end = (t: BotTactics) => {
       const u = op('u', at(6, 10), { weapon: { ...RIFLE, range: 1 } });
       const st = battle([u, op('m', at(9, 10), { ap: 0 }), makeEnemy('golem', 'g', 0, at(2, 10))], true);
@@ -48,6 +48,30 @@ describe('п37.4 (281 (а)): промінь боса — дозор бота н�
       return u.pos;
     };
     expect(end(BEAM)).toEqual(end({}));
+  });
+
+  it('аудит PR п37.4 (С1): хід з укриттям без «Позиції» — і безпечної клітинки немає — той самий шлях, що без прапора', () => {
+    // коридор y = 10 між стінами: кожна досяжна клітинка — на лінії променя Вартового в напарника (14, 10)
+    const end = (t: BotTactics) => {
+      const blocked = new Set<string>();
+      for (let x = 0; x < 20; x++) for (const y of [9, 11]) blocked.add(x + ',' + y);
+      const u = op('u', at(8, 10), { weapon: { ...RIFLE, range: 1 } });
+      const units = [u, op('m', at(14, 10), { ap: 0 }), makeEnemy('warden', 'w', 0, at(2, 10))];
+      const st = createGame({ map: { width: 20, height: 20, blocked }, units, rng: minRoll, startingSide: 'player', cover: true });
+      botTurn(st, undefined, false, false, t);
+      return st.log.filter((e) => e.type === 'move' && e.unitId === 'u').map((e) => (e.type === 'move' ? e.to : null));
+    };
+    const plain = end({});
+    expect(plain.length).toBeGreaterThan(0);
+    expect(end(BEAM)).toEqual(plain);
+  });
+
+  it('аудит PR п37.4 (С1): хід з укриттям без «Позиції» — з прапором не на лінії напарника', () => {
+    const u = op('u', at(6, 10), { weapon: { ...RIFLE, range: 1 } });
+    const st = battle([u, op('m', at(12, 10), { ap: 0 }), makeEnemy('warden', 'w', 0, at(2, 10))], true);
+    botTurn(st, undefined, false, false, BEAM);
+    expect(moved(st, 'u')).toBe(true);
+    expect(u.pos.y).not.toBe(10);
   });
 });
 
@@ -110,17 +134,18 @@ describe('п37.4 (281 (а), ADR-0273): «Ескорт» з «Позицією» 
 describe('п37.4 (380 (д)): поранений у хмарі своєї сторони таки виходить', () => {
   const cloud = (c: Vec2) => ({ cells: [c], left: 3, side: 'player' as const });
 
-  it('«Ескорт»: техномант за ESCORT_RANGE і далі — поранений іде за ним; поруч — лишається в хмарі', () => {
-    const run = (tech: Vec2) => {
+  it('«Ескорт»: техномант далі ESCORT_RANGE — поранений іде до нього; на ESCORT_RANGE і ближче — лишається в хмарі', () => {
+    const run = (tech: Vec2): Vec2 => {
       const w = op('w', at(5, 5), { hp: 4 });
       const st = battle([w, op('tech', tech, { civilian: true, ap: 0 })]);
       st.escort = { id: 'tech', zone: [at(17, 17)] };
       st.smoke = [cloud(at(5, 5))];
       botTurn(st, undefined, false, false, { smokeAllies: true });
-      return moved(st, 'w');
+      return w.pos;
     };
-    expect(run(at(9, 5))).toBe(true);
-    expect(run(at(6, 5))).toBe(false);
+    const far = run(at(11, 5));
+    expect(Math.max(Math.abs(far.x - 11), Math.abs(far.y - 5))).toBeLessThan(6); // ближче до техноманта
+    expect(run(at(9, 5))).toEqual(at(5, 5)); // рівно ESCORT_RANGE — у хмарі (аудит, С2)
   });
 
   it('«Порятунок»: з клітинки точки евакуації сходить, поки на полі цивільні', () => {

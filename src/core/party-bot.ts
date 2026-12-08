@@ -374,7 +374,7 @@ export const CAMPAIGN_POLICY: PartyBotPolicy = {
   weaponMods: { sniper: 'scope', mg: 'mag', launcher: 'mag' },
   tactics: { smokeAllies: true, jetLine: true, beamDodge: true, bomberFirst: true },
   // п37.4 (ADR-0273, 281 (а), 231 (а)): промінь боса й підривник — прапорами тактики; дозор з укриттям в «Якорі» й «Ескорті»
-  // (партії на «складному»: загиблих 50,8 → 46,6 за партію, docs/reports/p37.4-bot.md).
+  // (партії на «складному»: загиблих 51,5 → 47,4 за партію, docs/reports/p37.4-bot.md).
   incidentHold: ['якір', 'ескорт'],
 };
 
@@ -1174,7 +1174,8 @@ export function partyBotIncidentStep(party: Party, policy: PartyBotPolicy): Miss
     ngEnemies: bonusEnemies(party), // п33.2: щабель НГ+; п33.3: «Тримати місто»
   });
   startIncident(party.campaign.incidents, party.geo.log, target.id, party.geo.minute); // п30.4: пара — другий пропущено
-  // без дозору: тримаючи позицію, загін не йде ні до якоря, ні назустріч цивільним — бій без кінця (поразка);
+  // до п37.4 — без дозору в усіх інцидентах: тримаючи позицію, загін не йшов ні до якоря, ні назустріч цивільним (поразка);
+  // з п37.4 дозор — лише в типах `incidentHold` («Якір», «Ескорт» — голі бої й загиблі, docs/reports/p37.4-bot.md);
   // виміри ADR-0199 — з дозором ≈ 20 % перемог, без нього ≈ 93 % (до п37.2: з п37.2 «Порятунок» з дозором без тупиків —
   // голі бої 69,1 % проти 78,8 % без дозору, docs/reports/p37.2-bot.md)
   const hold = holdMode(policy, policy.incidentHold?.includes(target.type) === true); // п37.4 (231 (а))
