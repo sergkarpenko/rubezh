@@ -1463,7 +1463,8 @@ if (typeof document !== 'undefined') {
     onSave: () => {
       savePanel.render();
       el('save-dialog').classList.remove('hidden');
-      el<HTMLButtonElement>('btn-save-close').focus();
+      // п38.4 (ADR-0275 п. 4): «Закрити» внизу — фокус без прокрутки (568 × 320 відкривало вікно прокрученим на 74 px)
+      el<HTMLButtonElement>('btn-save-close').focus({ preventScroll: true });
     },
     hasUnsavedChanges,
     onExitToStart: exitToStart,
