@@ -367,7 +367,7 @@ export const CAMPAIGN_POLICY: PartyBotPolicy = {
   weaponRoles: { medic: 'launcher', none: 'launcher', assault: 'jet' },
   // п37.3 (ADR-0273, 285 (в)–(е)): «Гейзер» штурмовику (поки протоколу немає — «Шквал») з ходом під лінію струменя;
   // приціл «Голці», магазин «Граду» й «Грому»; шашка — на поранених своїх. Важку броню перед боями з босами (285 (д))
-  // переміряно й не взято: «Серце» на «нормі» 89,1 → 70,9 %, третя мета 95,8 → 78,4 % (-2 AP, docs/reports/p37.3-bot.md).
+  // переміряно й не взято: «Серце» на «нормі» 90,6 → 70,9 %, третя мета 95,8 → 78,4 % (-2 AP, docs/reports/p37.3-bot.md).
   weaponMods: { sniper: 'scope', mg: 'mag', launcher: 'mag' },
   tactics: { smokeAllies: true, jetLine: true },
 };
@@ -661,7 +661,7 @@ function weaponDeficit(party: Party, policy: PartyBotPolicy, id: ForgeWeaponId):
   const lacking = readySoldiers(party.roster).filter(
     (s) => botWeapon(party, s, policy.weaponRoles) === id && (party.workshop.equipped[s.id]?.weapon ?? 'rifle') !== id
   ).length;
-  const mod = policy.weaponMods?.[id];
+  const mod = botWeaponMod(party, policy, id);
   const modded = mod !== undefined ? stockOf(party.workshop, id, mod) : 0; // п37.3: зброя з модулем на складі — теж запас
   const supply = party.workshop.store[id] + modded + party.workshop.queue.filter((o) => o.id === id).length;
   return Math.max(0, lacking - supply);

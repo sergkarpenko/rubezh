@@ -684,7 +684,8 @@ function inSmoke(state: GameState, pos: Vec2, side?: Unit['side']): boolean {
 }
 
 // п37.3 (ADR-0273, 285 (е)): епіцентр шашки бота партії — клітинка в дальності кидка з лінією рельєфу (як `throwSmoke`),
-// чий хрест вкриває найбільше своїх поранених (HP ≤ половини) поза хмарою, яких видимий ворог бачить не впритул;
+// чий хрест вкриває найбільше своїх поранених (HP ≤ половини) поза хмарою, від яких видимий ворог не впритул (лінію огляду не
+// перевіряємо, як `smokeWanted`);
 // рівність — хмара й на кидачеві, далі менше ворогів у хмарі (огляд у хмарі — лише впритул і для них), далі порядок
 // перебору (поранені в порядку масиву, їхня клітинка, потім +x, -x, +y, -y). null — вкривати нікого.
 function smokeCenter(state: GameState, u: Unit, enemies: Unit[]): Vec2 | null {
@@ -769,9 +770,8 @@ const JET_DIRS: readonly Vec2[] = [
 ];
 
 // Напрямок струменя «Гейзера»: найбільше видимих ворогів на клітинках струменя і жодного свого; null — нікого.
-// п37.3: `from` — клітинка, з якої бити (типово — де стоїть боєць).
-export function jetDirection(state: GameState, u: Unit, enemies: Unit[], from: Vec2 = u.pos): Vec2 | null {
-  return jetAim(state, u, enemies, from).dir;
+export function jetDirection(state: GameState, u: Unit, enemies: Unit[]): Vec2 | null {
+  return jetAim(state, u, enemies, u.pos).dir;
 }
 
 function jetAim(state: GameState, u: Unit, enemies: Unit[], from: Vec2): { dir: Vec2 | null; foes: number } {
@@ -819,7 +819,8 @@ function jetStep(state: GameState, u: Unit, target: Unit, enemies: Unit[], hold:
   }
   // аудит PR: глушник і шашка беруть AP раніше за струмінь — тоді «Ривок» і «Стимулятор» дали б AP не струменю
   const items = state.items?.[u.id];
-  const before = (!!items?.jammer && jamTargets(u, enemies) > 0) || (!!items?.smoke && smokeWanted(state, u, enemies));
+  const smoke = tactics.smokeAllies ? smokeCenter(state, u, enemies) !== null : smokeWanted(state, u, enemies); // аудит PR п37.3
+  const before = (!!items?.jammer && jamTargets(u, enemies) > 0) || (!!items?.smoke && smoke);
   if (dir && !before && roleActionBlock(state, u.id, 'assault') === null) {
     useDash(state, u.id);
     return true;

@@ -10,6 +10,7 @@ import { makeEnemy } from './enemies';
 import { STEAM_GUN, WEAPONS, weaponWith } from './weapons';
 import { CAMPAIGN_POLICY, DEFAULT_PARTY_POLICY, partyBotScienceStep, type PartyBotPolicy } from './party-bot';
 import { createParty, type Party } from './save';
+import { equipWeapon } from './workshop';
 
 const minRoll: RNG = () => 0;
 const openMap = (w = 20, h = 20): GameMap => ({ width: w, height: h, blocked: new Set<string>() });
@@ -48,12 +49,42 @@ describe('п37.3 (285 (е)): шашка бота партії — на пора�
     const ev = st.log.find((e) => e.type === 'smoke');
     expect(ev && ev.type === 'smoke' ? ev.center : null).toEqual(at(5, 6)); // хрест (5,6) вкриває обох
 
+    // аудит PR п37.3: по одному пораненому в будь-якому хресті — той, що вкриває й кидача (перший — w2)
+    const a2 = op('w2', at(5, 8), { hp: 4 });
+    const st3 = battle([a2, op('w1', at(5, 5), { hp: 4 }), makeEnemy('demon', 'x', 0, at(12, 6))]);
+    a2.ap = 0;
+    st3.items = { w1: { medkit: false, grenade: false, smoke: true } };
+    botTurn(st3, undefined, false, false, ALL);
+    const ev3 = st3.log.find((e) => e.type === 'smoke');
+    expect(ev3 && ev3.type === 'smoke' ? ev3.center : null).toEqual(at(5, 5));
+
     const s = op('s', at(5, 5), { hp: 4 });
     const st2 = battle([s, makeEnemy('demon', 'x', 0, at(10, 5))]);
     st2.items = { s: { medkit: false, grenade: false, smoke: true } };
     botTurn(st2, undefined, false, false, ALL);
     const ev2 = st2.log.find((e) => e.type === 'smoke');
     expect(ev2 && ev2.type === 'smoke' ? ev2.center : null).toEqual(at(5, 5));
+  });
+
+  it('аудит PR п37.3: рівність — менше ворогів у хмарі; у хмарі, без ворога не впритул чи поза дальністю — не кидає', () => {
+    const throwAt = (units: Unit[]): Vec2 | null => {
+      const st = battle([op('h', at(5, 5)), ...units]);
+      st.items = { h: { medkit: false, grenade: false, smoke: true } };
+      botTurn(st, undefined, false, false, ALL);
+      const ev = st.log.find((e) => e.type === 'smoke');
+      return ev && ev.type === 'smoke' ? ev.center : null;
+    };
+    const far = () => makeEnemy('demon', 'f', 1, at(5, 15));
+    // ворог упритул до пораненого — у хресті його клітинки; (4,8) вкриває пораненого без ворога
+    expect(throwAt([op('w', at(5, 8), { hp: 4 }), makeEnemy('demon', 'e', 0, at(6, 8)), far()])).toEqual(at(4, 8));
+    expect(throwAt([op('w', at(5, 8), { hp: 4 }), makeEnemy('demon', 'e', 0, at(5, 9))])).toBeNull(); // лише впритул
+    expect(throwAt([op('w', at(5, 13), { hp: 4 }), far()])).toBeNull(); // поза дальністю кидка (6)
+    const inCloud = [op('w', at(5, 8), { hp: 4 }), far()];
+    const st = battle([op('h', at(5, 5)), ...inCloud]);
+    st.items = { h: { medkit: false, grenade: false, smoke: true } };
+    st.smoke = [{ cells: [at(5, 8)], left: 3, side: 'player' }];
+    botTurn(st, undefined, false, false, ALL);
+    expect(st.log.some((e) => e.type === 'smoke')).toBe(false); // уже в хмарі
   });
 
   it('поранений у хмарі своєї сторони (кинув напарник) з неї не виходить — лише з тактикою', () => {
@@ -70,6 +101,10 @@ describe('п37.3 (285 (е)): шашка бота партії — на пора�
     const b = mk2();
     botTurn(b.st);
     expect(types(b.st, 'w')).toContain('move');
+    const c = mk2(); // хмара ворогів — виходить
+    c.st.smoke![0].side = 'alien';
+    botTurn(c.st, undefined, false, false, ALL);
+    expect(types(c.st, 'w')).toContain('move');
   });
 });
 
@@ -85,7 +120,7 @@ describe('п37.3 (285 (г)): «Гейзер» — хід під лінію ст�
     botTurn(st, undefined, false, false, ALL);
     const t = types(st, 'j');
     const k = t.indexOf('jet');
-    expect(k).toBeGreaterThan(0);
+    expect(k).toBe(3); // найкоротший шлях під лінію — 3 клітинки, (3,4)
     expect(t.slice(0, k).every((x) => x === 'move')).toBe(true); // спершу хід (по клітинці), далі струмінь
     const jet = st.log.find((e) => e.type === 'jet');
     expect(jet && jet.type === 'jet' ? jet.hits.map((h) => h.unitId) : null).toEqual(['a']);
@@ -98,6 +133,15 @@ describe('п37.3 (285 (г)): «Гейзер» — хід під лінію ст�
     const b = mk();
     botTurn(b.st, undefined, true);
     expect(types(b.st, 'j')).toEqual([]);
+  });
+
+  it('аудит PR п37.3: AP «Стимулятора» не йде на шашку для пораненого напарника замість струменя (282 (б))', () => {
+    const j = op('j', at(5, 5), { weapon: STEAM_GUN });
+    const st = battle([j, op('w', at(5, 9), { hp: 4 }), makeEnemy('demon', 'a', 0, at(7, 5))]);
+    j.ap = 2;
+    st.items = { j: { medkit: false, grenade: false, stim: true, smoke: true } };
+    botTurn(st, undefined, false, false, ALL);
+    expect(types(st, 'j')).not.toContain('stim');
   });
 
   it('«Авто» гравця (DemoSteps) тактики не має — той самий журнал, що й бій без неї', () => {
@@ -152,6 +196,30 @@ describe('п37.3 (285 (в)): модулі зброї в боті партії', 
     expect(p.roster.soldiers[0].weapon).toEqual(weaponWith('sniper', 'scope'));
     expect(p.roster.soldiers[1].weapon.modes.auto.shots).toBe(WEAPONS.mg.modes.auto.shots + 1);
     expect([p.workshop.store.scope, p.workshop.store.mag]).toEqual([0, 0]);
+  });
+
+  it('аудит PR п37.3: модуль уже є, на складі, черга зайнята, грошей замало чи модуль не пасує — не замовляє', () => {
+    const run = (prep: (p: Party) => void, policy = MODS): string[] => {
+      const p = armed();
+      p.roster.soldiers = p.roster.soldiers.slice(0, 1);
+      p.workshop.store.sniper = 1;
+      partyBotScienceStep(p, policy); // видача
+      prep(p);
+      partyBotScienceStep(p, policy);
+      return p.workshop.queue.map((o) => o.id);
+    };
+    expect(run(() => {})).toEqual(['scope']);
+    expect(run((p) => (p.workshop.equipped[p.roster.soldiers[0].id]!.mod = 'scope'))).toEqual([]);
+    expect(run((p) => (p.workshop.store.scope = 1))).toEqual([]);
+    expect(run((p) => p.workshop.queue.push({ ...p.workshop.queue[0], id: 'mg' } as never)).filter((id) => id === 'scope')).toEqual([]);
+    expect(run((p) => (p.econ.money = 10))).toEqual([]);
+    expect(run(() => {}, { ...ISO, weaponMods: { sniper: 'mag' } })).toEqual([]);
+    // без `weapons` у політиці (зброю видав гравець) — модуль однаково замовляється (ранній вихід кроку науки)
+    const q = armed();
+    q.workshop.store.sniper = 1;
+    equipWeapon(q.workshop, q.roster.soldiers[0], 'sniper');
+    partyBotScienceStep(q, { ...DEFAULT_PARTY_POLICY, name: 'm', weaponMods: { sniper: 'scope' } });
+    expect(q.workshop.queue.map((o) => o.id)).toEqual(['scope']);
   });
 
   it('протокол «Збройові модулі» не завершено — ні замовлення, ні модуля', () => {
