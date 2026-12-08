@@ -97,6 +97,15 @@ describe('п36.7: «Операції» — «Обряд» і фінал', () => 
     btn.click();
     expect(d.launchRitual).toHaveBeenCalledTimes(1);
   });
+
+  // п36.9 (ADR-0272; рішення власника «Складному 5 · схвалюю»): на «складному» фінал — 5 ходів
+  it('рядок фіналу на «складному» — «3 кола за 5 ходів»', () => {
+    const p = inBetrayal();
+    p.campaign.preset = 'складний';
+    exposedTo(p, 'south');
+    renderOperations(p, deps());
+    expect(document.getElementById('btn-ritual')!.parentElement!.textContent).toContain('3 кола за 5 ходів · без евакуації');
+  });
 });
 
 describe('п36.7: «Мета кампанії» й екран перемоги', () => {

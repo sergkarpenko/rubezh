@@ -26,7 +26,7 @@ import type { Party } from '../core/save';
 import { el, setWhy } from './dom';
 import { INCIDENT_TITLE, incidentBlockReason, incidentBtnId, incidentHoursLeft } from './incidents-panel';
 import { hoursText, probeNo } from './text';
-import { BETRAYAL_FINALE_TURNS, RITUAL_CIRCLES, betrayalFinaleOpen } from '../core/betrayal';
+import { RITUAL_CIRCLES, betrayalFinaleOpen, betrayalFinaleTurns } from '../core/betrayal';
 
 export interface OperationsDeps {
   inBattle(): boolean;
@@ -226,7 +226,7 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
   const b = party.campaign.betrayal;
   if (b !== undefined && betrayalFinaleOpen(party)) {
     const btn = startButton('btn-ritual', '▶ Зірвати ритуал', ready === 0 ? NO_READY : null, busy, () => deps.launchRitual());
-    const meta = RITUAL_CIRCLES + ' кола за ' + BETRAYAL_FINALE_TURNS + ' ходів · без евакуації';
+    const meta = RITUAL_CIRCLES + ' кола за ' + betrayalFinaleTurns(party.campaign.preset) + ' ходів · без евакуації';
     append(row('op-final ritual', '◎', 'Зірвати ритуал · «' + REGION_NAMES[b.traitor] + '»', meta), btn);
   }
   if (b?.rite !== undefined && party.campaign.status === 'триває') {

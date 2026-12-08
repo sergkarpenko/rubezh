@@ -67,7 +67,16 @@ import {
 } from './intercept';
 import { BALANCED_POLICY, type InterceptPolicy } from './intercept-bot';
 import { autoBattle, type EvacPolicy, type HoldMode } from './ai-bot';
-import { completeMission, createIncidentMission, createMission, createSealMission, type Mission } from './mission';
+import {
+  completeMission,
+  createIncidentMission,
+  createMission,
+  createRiteMission,
+  createRitualMission,
+  createSealMission,
+  type Mission,
+} from './mission';
+import { betrayalFinaleOpen, betrayalFinaleTurns, canEnterBetrayal, completeBetrayalFinale, completeRite, enterBetrayal } from './betrayal';
 import { completeAssault, completeGate, createAssault, createGateMission, createHeartMission, gateOpen } from './assault';
 import { canEnterSecondGoal, completeHeart, completeSeal, enterSecondGoal, heartOpen, sealOpen } from './second-goal';
 import {
@@ -359,6 +368,7 @@ export interface PartySimResult {
   endDay: number; // перемога, поразка, банкрутство — доба настання; «триває» = завершені доби
   firstVictoryDay?: number; // п27.4: доба переходу в другу мету (опція second) — перемога над Брамою
   secondVictoryDay?: number; // п30.10: доба переходу в третю мету (опція third) — перемога над «Серцем»
+  thirdVictoryDay?: number; // п36.9: доба входу в «Зраду в місті» (опція betrayal) — перемога над Аватаром
   ticks: number; // виконаних тіків геосцени
   score: CampaignScore; // підсумковий рахунок (похідні метрики, campaign.ts)
   missionsLaunched: number;
@@ -404,6 +414,11 @@ export interface PartySimResult {
   sortiesFought: number; // боїв вилазок (виграні й програні)
   sortiesOver: number; // ходів понад ліміт вилазок і фіналу (загроза +1 за кожен)
   finaleAttempts: number; // боїв фіналу «джерело Голосу»
+  // п36.9 (ADR-0270): «Зрада в місті» (опція betrayal)
+  ritesFought: number; // боїв «Обряду»
+  ritesWon: number;
+  ritesMissed: number; // вікно «Обряду» минуло без бою
+  ritualAttempts: number; // боїв фіналу «Зірвати ритуал»
 }
 
 export interface SimulatePartyOptions {
@@ -423,6 +438,8 @@ export interface SimulatePartyOptions {
   second?: boolean;
   // п30.10 (ADR-0255): після перемоги над «Серцем» — третя мета (вилазки, фінал); лише разом із second.
   third?: boolean;
+  // п36.9 (ADR-0270): після третьої перемоги (над Аватаром) — «Зрада в місті» («Обряди», сліди, фінал); лише разом із third.
+  betrayal?: boolean;
   // п33.6 (ADR-0265 п. 8): партія, з якої почати замість createParty(seed, preset) — «Нова гра+» (createNewGamePlus)
   // чи кампанія після входу в «Тримати місто» (enterHoldCity); симуляція її змінює. Сід інцидентів — seed.
   start?: Party;
@@ -1267,6 +1284,44 @@ export function partyBotFinaleStep(party: Party, policy: PartyBotPolicy): Campai
   return { fought: true, outcome: b.outcome, lost: b.lost, wounded: b.wounded, over };
 }
 
+// п36.9 (ADR-0270 «Бот»): «Обряд» «Зради в місті» — щойно є і загін повний (без перевірки банкрутства інциденту: премії
+// немає). Бій — зачистка, як місія зонда: дозор — за політикою (`hold`). Склад — культ (місія).
+export function partyBotRiteStep(party: Party, policy: PartyBotPolicy): CampaignBattleInfo {
+  const info: CampaignBattleInfo = { fought: false, outcome: null, lost: 0, wounded: 0 };
+  const rite = party.campaign.betrayal?.rite;
+  if (!policy.missions || party.campaign.status !== 'триває' || rite === undefined) return info;
+  const size = botSquadSize(party, policy);
+  if (readySoldiers(party.roster).length < size) return info;
+  const b = botCampaignBattle(party, policy, (p, o) =>
+    createRiteMission(p.geo, rite.region, { ...o, threat: p.campaign.threat, preset: p.campaign.preset, ngEnemies: bonusEnemies(p) })
+  );
+  completeRite(party, b.outcome);
+  return { fought: true, outcome: b.outcome, lost: b.lost, wounded: b.wounded };
+}
+
+// п36.9 (ADR-0270 «Бот»): фінал «Зірвати ритуал» — щойно відкритий і загін готовий (умови Брами). Без дозору: тримаючи
+// позицію, загін до кіл не йде; до кола боєць іде сам (sabotageStep у ai-bot.ts — найближче незруйноване коло).
+export function partyBotRitualStep(party: Party, policy: PartyBotPolicy): CampaignBattleInfo {
+  const info: CampaignBattleInfo = { fought: false, outcome: null, lost: 0, wounded: 0 };
+  const traitor = party.campaign.betrayal?.traitor;
+  if (!policy.missions || traitor === undefined || !betrayalFinaleOpen(party) || !finalSquadReady(party, policy)) return info;
+  const b = botCampaignBattle(
+    party,
+    policy,
+    (p, o) =>
+      createRitualMission(p.geo, traitor, betrayalFinaleTurns(p.campaign.preset), {
+        ...o,
+        threat: p.campaign.threat,
+        preset: p.campaign.preset,
+        ngEnemies: bonusEnemies(p),
+      }),
+    false,
+    true
+  );
+  completeBetrayalFinale(party, b.outcome);
+  return { fought: true, outcome: b.outcome, lost: b.lost, wounded: b.wounded };
+}
+
 // П8.5: зіграти повну партію бот-гравцем і зібрати метрики. Порядок фаз тіка —
 // partyTick (main.ts) + рішення гравця між тіками; перехоплення — порядок
 // simulateInterceptCampaign (intercept-bot.ts). Завершення (п18.3): поразка за загрозою
@@ -1320,6 +1375,10 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
     sortiesFought: 0,
     sortiesOver: 0,
     finaleAttempts: 0,
+    ritesFought: 0,
+    ritesWon: 0,
+    ritesMissed: 0,
+    ritualAttempts: 0,
     incidentsSpawned: 0,
     incidentsLaunched: 0,
     incidentsWon: 0,
@@ -1422,6 +1481,19 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
       res.soldiersLost += b.lost;
       res.soldiersWounded += b.wounded;
     }
+    // Фаза 3.97 (п36.9, ADR-0270): «Зрада в місті» — фінал «Зірвати ритуал», інакше «Обряд» (один бій за тік).
+    const ritual = partyBotRitualStep(party, policy);
+    const rite = ritual.fought ? null : partyBotRiteStep(party, policy);
+    if (ritual.fought) res.ritualAttempts += 1;
+    if (rite?.fought) {
+      res.ritesFought += 1;
+      if (rite.outcome === 'перемога') res.ritesWon += 1;
+    }
+    for (const b of [ritual, rite]) {
+      if (!b?.fought) continue;
+      res.soldiersLost += b.lost;
+      res.soldiersWounded += b.wounded;
+    }
 
     // Фаза 4: тактична місія (час геосцени заморожено — синхронний бій).
     const m = partyBotMissionStep(party, policy);
@@ -1447,6 +1519,7 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
     for (const e of party.geo.log.slice(geoCursor)) {
       if (e.type === 'incident_spawned') res.incidentsSpawned += 1;
       if (e.type === 'incident_missed') res.incidentsMissed += 1;
+      if (e.type === 'rite_missed') res.ritesMissed += 1;
     }
     geoCursor = party.geo.log.length;
 
@@ -1516,6 +1589,11 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
     if (opts.third === true && canEnterThirdGoal(party.campaign)) {
       res.secondVictoryDay = geoDay(party.geo);
       enterThirdGoal(party);
+    }
+    // п36.9 (ADR-0270): з опцією betrayal третя перемога — «Зрада в місті» тим самим тіком.
+    if (opts.betrayal === true && canEnterBetrayal(party.campaign)) {
+      res.thirdVictoryDay = geoDay(party.geo);
+      enterBetrayal(party);
     }
     if (party.campaign.status !== 'триває') {
       res.outcome = party.campaign.status;

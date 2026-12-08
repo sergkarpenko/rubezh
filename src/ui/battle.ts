@@ -58,7 +58,7 @@ import { SORTIE_OVER_CAP, SORTIE_TURN_LIMIT, completeFinale, completeSortie, sor
 import { createFinaleMission, createSortieMission } from '../core/beyond';
 import {
   BETRAYAL_FINALE_LOST,
-  BETRAYAL_FINALE_TURNS,
+  betrayalFinaleTurns,
   RITE_THREAT,
   RITUAL_CIRCLES,
   completeBetrayalFinale,
@@ -1456,13 +1456,17 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     if (b === undefined) return;
     start(
       (party, opts) =>
-        createRitualMission(party.geo, b.traitor, BETRAYAL_FINALE_TURNS, {
+        createRitualMission(party.geo, b.traitor, betrayalFinaleTurns(party.campaign.preset), {
           ...opts,
           threat: party.campaign.threat,
           preset: party.campaign.preset,
           ngEnemies: bonusEnemies(party),
         }),
-      '▶ Зірвати ритуал: евакуації немає; ' + BETRAYAL_FINALE_TURNS + ' ходів, щоб зруйнувати ' + RITUAL_CIRCLES + ' кола'
+      '▶ Зірвати ритуал: евакуації немає; ' +
+        betrayalFinaleTurns(deps.getParty().campaign.preset) +
+        ' ходів, щоб зруйнувати ' +
+        RITUAL_CIRCLES +
+        ' кола'
     );
   }
   // п23.6 (ADR-0197): місія інциденту — з активного інциденту; склад ворогів — за загрозою, як у зонда
