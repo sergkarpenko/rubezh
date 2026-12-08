@@ -24,7 +24,7 @@
 // (критерій П11.8.2). Політика SCIENCE_POLICY — базова для probe-симуляцій
 // П11.8 (scripts/sim-p11.8.ts).
 
-import { ALL_FORGE_WEAPONS, type ForgeWeaponId, type WeaponModId } from './weapons';
+import { ALL_FORGE_WEAPONS, WEAPON_MOD_IDS, moduleFits, type ForgeWeaponId, type WeaponModId } from './weapons';
 import type { Unit } from './combat';
 import { SENSOR_RANGE, TICK_MINUTES, advanceTime, chebyshevWrap, geoDay, missionTargets, type GeoState, type Probe } from './geo';
 import { creditIncidentBonus, creditMissionBonus, economyTick, hirePrice } from './economy';
@@ -66,7 +66,7 @@ import {
   type Fighter,
 } from './intercept';
 import { BALANCED_POLICY, type InterceptPolicy } from './intercept-bot';
-import { autoBattle, type EvacPolicy, type HoldMode } from './ai-bot';
+import { autoBattle, type BotTactics, type EvacPolicy, type HoldMode } from './ai-bot';
 import {
   completeMission,
   createIncidentMission,
@@ -154,6 +154,7 @@ import {
   deployConsumables,
   equipItem,
   equipWeapon,
+  fitWeaponMod,
   installGunModule,
   interceptorCount,
   itemUnlocked,
@@ -161,6 +162,7 @@ import {
   orderItem,
   removeLostEquipment,
   settleConsumables,
+  stockOf,
   unequipItem,
   workshopTick,
   type BrewItemId,
@@ -173,7 +175,7 @@ export const MISSION_SQUAD_SIZE = 3; // повний загін (SQUAD_SPAWN.len
 
 // Політика бот-гравця партії: детерміновані рішення лише за станом (ADR-0003).
 // п20.4 (ADR-0168): предмети, які бот замовляє й видає, — без зброї «Кузні» (зброя бота — п20.6)
-export type BotItemId = Exclude<ItemId, ForgeWeaponId | WeaponModId>; // п29.8: модулі бот не замовляє (п29.11 — кандидат)
+export type BotItemId = Exclude<ItemId, ForgeWeaponId | WeaponModId>; // п29.8: модулі — окремо (п37.3, `weaponMods`)
 
 export interface PartyBotPolicy {
   name: string;
@@ -245,6 +247,12 @@ export interface PartyBotPolicy {
   weaponRoles?: Partial<Record<BotRole, ForgeWeaponId>>;
   // п29.11: ролі, яким броня — легка («Легка броня» у `workshopOrders`), решті — важка (`armor`). Немає — лише важка.
   lightArmor?: readonly BotRole[];
+  // п37.3 (ADR-0273, 285 (в)): модуль на зброю «Кузні» — зброя → модуль, що їй пасує (`moduleFits`); протокол «Збройові
+  // модулі» — у `projects`. Модуль замовляється за дефіцитом, коли черга порожня (після зброї), і ставиться на зброю
+  // бійця; зброя з модулем на складі видається першою. Немає — без модулів, як до п37.3.
+  weaponMods?: Partial<Record<ForgeWeaponId, WeaponModId>>;
+  // п37.3 (285 (г), (е)): тактика бою бота партії понад «Авто» гравця (`BotTactics`, ai-bot.ts). Немає — як до п37.3.
+  tactics?: BotTactics;
 }
 
 // п29.11: роль бійця для правил бота — роль кар'єри або `none` (звання без ролі).
@@ -321,6 +329,10 @@ export const CAMPAIGN_POLICY: PartyBotPolicy = {
     'mg',
     'optics',
     'sniper',
+    // п37.3 (ADR-0273, 285 (в), (г)): «Збройові модулі» і «Гейзер» — наприкінці: до Брами бот їх майже не встигає,
+    // далі — у другій і третій меті (probe п37.3, docs/reports/p37.3-bot.md)
+    'weapon-mods',
+    'jet',
   ],
   workshopOrders: ['armor', 'light-armor', 'breach-charge', 'jammer'],
   equip: true,
@@ -349,10 +361,15 @@ export const CAMPAIGN_POLICY: PartyBotPolicy = {
   incidents: true, // п23.8 (ADR-0199)
   story: 'rule', // п27.2 (ADR-0221)
   // п29.11 (ADR-0245): легка броня всім (важка −2 AP коштувала боту ≈ 5–12 п. п. перемог), «Грім» медикам і бійцям
-  // без ролі; «Гейзер» бот не бере (сам по собі — 81,7 → 65,0 % на «нормі»: без дозору й дальнього пострілу). Глушник — один
+  // без ролі; «Гейзер» до п37.3 бот не брав (сам по собі — 81,7 → 65,0 % на «нормі»: без дозору й дальнього пострілу). Глушник — один
   // на загін. Виміри — ADR-0245.
   lightArmor: ['assault', 'sniper', 'medic', 'none'],
-  weaponRoles: { medic: 'launcher', none: 'launcher' },
+  weaponRoles: { medic: 'launcher', none: 'launcher', assault: 'jet' },
+  // п37.3 (ADR-0273, 285 (в)–(е)): «Гейзер» штурмовику (поки протоколу немає — «Шквал») з ходом під лінію струменя;
+  // приціл «Голці», магазин «Граду» й «Грому»; шашка — на поранених своїх. Важку броню перед боями з босами (285 (д))
+  // переміряно й не взято: «Серце» на «нормі» 89,1 → 70,9 %, третя мета 95,8 → 78,4 % (-2 AP, docs/reports/p37.3-bot.md).
+  weaponMods: { sniper: 'scope', mg: 'mag', launcher: 'mag' },
+  tactics: { smokeAllies: true, jetLine: true },
 };
 
 export type PartyOutcome = 'триває' | 'перемога' | 'банкрутство' | 'поразка'; // п18.3: «поразка» — загроза 100
@@ -644,7 +661,26 @@ function weaponDeficit(party: Party, policy: PartyBotPolicy, id: ForgeWeaponId):
   const lacking = readySoldiers(party.roster).filter(
     (s) => botWeapon(party, s, policy.weaponRoles) === id && (party.workshop.equipped[s.id]?.weapon ?? 'rifle') !== id
   ).length;
-  const supply = party.workshop.store[id] + party.workshop.queue.filter((o) => o.id === id).length;
+  const mod = policy.weaponMods?.[id];
+  const modded = mod !== undefined ? stockOf(party.workshop, id, mod) : 0; // п37.3: зброя з модулем на складі — теж запас
+  const supply = party.workshop.store[id] + modded + party.workshop.queue.filter((o) => o.id === id).length;
+  return Math.max(0, lacking - supply);
+}
+
+// п37.3 (ADR-0273, 285 (в)): модуль за політикою для зброї бійця — пасує й протокол завершено; інакше undefined.
+function botWeaponMod(party: Party, policy: PartyBotPolicy, weapon: ForgeWeaponId | undefined): WeaponModId | undefined {
+  if (weapon === undefined) return undefined;
+  const mod = policy.weaponMods?.[weapon];
+  return mod !== undefined && moduleFits(weapon, mod) && itemUnlocked(party.research, mod) ? mod : undefined;
+}
+
+// п37.3: дефіцит модуля — боєготові, чия зброя «Кузні» без модуля, а політика дає їй цей, мінус склад і черга.
+function modDeficit(party: Party, policy: PartyBotPolicy, mod: WeaponModId): number {
+  const lacking = readySoldiers(party.roster).filter((s) => {
+    const eq = party.workshop.equipped[s.id];
+    return eq?.mod === undefined && botWeaponMod(party, policy, eq?.weapon) === mod;
+  }).length;
+  const supply = party.workshop.store[mod] + party.workshop.queue.filter((o) => o.id === mod).length;
   return Math.max(0, lacking - supply);
 }
 
@@ -694,6 +730,7 @@ export function partyBotScienceStep(party: Party, policy: PartyBotPolicy): void 
     !policy.equip &&
     !policy.interceptorsUpTo &&
     !policy.weapons &&
+    !policy.weaponMods &&
     !policy.modules &&
     !policy.base &&
     !policy.brew
@@ -749,6 +786,15 @@ export function partyBotScienceStep(party: Party, policy: PartyBotPolicy): void 
       break;
     }
   }
+  // 3.3) п37.3 (ADR-0273, 285 (в)): модулі зброї за дефіцитом — коли черга й далі порожня (зброя першою).
+  if (policy.weaponMods && party.workshop.queue.length === 0) {
+    for (const id of WEAPON_MOD_IDS) {
+      if (!itemUnlocked(party.research, id) || modDeficit(party, policy, id) <= 0) continue;
+      if (party.econ.money - forgeCost(party, WORKSHOP_CATALOG[id].cost) < reserve) continue;
+      orderItem(party.econ, party.workshop, party.research, id, preset, party.base, party.campaign.regions);
+      break;
+    }
+  }
   // 3.5) п19.6 (ADR-0159 п. 17): перехоплювач — коли черга й далі порожня (предмети цеху першими).
   partyBotFleetStep(party, policy);
   // 3.6) п22.8 (ADR-0190): модулі бази і варіння казана.
@@ -760,8 +806,15 @@ export function partyBotScienceStep(party: Party, policy: PartyBotPolicy): void 
     for (const soldier of readySoldiers(party.roster)) {
       const want = botWeapon(party, soldier, policy.weaponRoles);
       if (want === null || (party.workshop.equipped[soldier.id]?.weapon ?? 'rifle') === want) continue;
-      if (party.workshop.store[want] <= 0) continue;
-      equipWeapon(party.workshop, soldier, want);
+      const mod = botWeaponMod(party, policy, want); // п37.3: зброя з модулем зі складу — першою
+      if (mod !== undefined && stockOf(party.workshop, want, mod) > 0) equipWeapon(party.workshop, soldier, want, mod);
+      else if (party.workshop.store[want] > 0) equipWeapon(party.workshop, soldier, want);
+    }
+    // 3.75) п37.3 (285 (в)): модуль зі складу — на зброю бійця без модуля
+    for (const soldier of readySoldiers(party.roster)) {
+      const eq = party.workshop.equipped[soldier.id];
+      const mod = eq?.mod === undefined ? botWeaponMod(party, policy, eq?.weapon) : undefined;
+      if (mod !== undefined && party.workshop.store[mod] > 0) fitWeaponMod(party.workshop, soldier, mod);
     }
   }
   // 3.8) п22.8 (поза `equip`, урок Т.217): витратники казана — першим бійцям загону (missionSquad бере перших боєготових);
@@ -1053,7 +1106,14 @@ export function partyBotMissionStep(party: Party, policy: PartyBotPolicy): Missi
     preset: party.campaign.preset, // п26.6 (ADR-0218): фланг ворога за пресетом
     ngEnemies: bonusEnemies(party), // п33.2: щабель НГ+; п33.3: «Тримати місто»
   });
-  const battle = autoBattle(mission.state, undefined, policy.evac, holdMode(policy, policy.hold === 'all'), policy.scout === true); // ліміт півходів — рідкісний тупик
+  const battle = autoBattle(
+    mission.state,
+    undefined,
+    policy.evac,
+    holdMode(policy, policy.hold === 'all'),
+    policy.scout === true,
+    policy.tactics
+  ); // ліміт півходів — рідкісний тупик
   // Т.76: «евакуйовано» — НЛО лишається, премії немає (completeMission); тупик — поразка, як і раніше.
   const outcome: 'перемога' | 'поразка' | 'евакуйовано' =
     battle.outcome === 'перемога' ? 'перемога' : battle.outcome === 'евакуйовано' ? 'евакуйовано' : 'поразка';
@@ -1111,7 +1171,7 @@ export function partyBotIncidentStep(party: Party, policy: PartyBotPolicy): Miss
   // без дозору: тримаючи позицію, загін не йде ні до якоря, ні назустріч цивільним — бій без кінця (поразка);
   // виміри ADR-0199 — з дозором ≈ 20 % перемог, без нього ≈ 93 % (до п37.2: з п37.2 «Порятунок» з дозором без тупиків —
   // голі бої 69,1 % проти 78,8 % без дозору, docs/reports/p37.2-bot.md)
-  const battle = autoBattle(mission.state, undefined, policy.evac, false, policy.scout === true);
+  const battle = autoBattle(mission.state, undefined, policy.evac, false, policy.scout === true, policy.tactics);
   const outcome: 'перемога' | 'поразка' | 'евакуйовано' =
     battle.outcome === 'перемога' ? 'перемога' : battle.outcome === 'евакуйовано' ? 'евакуйовано' : 'поразка';
   completeIncident(party.campaign.incidents, party.geo.log, target.id, outcome, party.geo.minute, reward);
@@ -1174,8 +1234,8 @@ function botCampaignBattle(
   });
   const hold = !anchor && (policy.hold === 'all' || (policy.hold === 'gate' && final));
   const battle = anchor
-    ? autoBattle(mission.state, undefined, policy.evac, false, policy.scout === true)
-    : autoBattle(mission.state, undefined, policy.evac, holdMode(policy, hold), policy.scout === true);
+    ? autoBattle(mission.state, undefined, policy.evac, false, policy.scout === true, policy.tactics)
+    : autoBattle(mission.state, undefined, policy.evac, holdMode(policy, hold), policy.scout === true, policy.tactics);
   const outcome: 'перемога' | 'поразка' | 'евакуйовано' =
     battle.outcome === 'перемога' ? 'перемога' : battle.outcome === 'евакуйовано' ? 'евакуйовано' : 'поразка';
   awardTrophies(party.research, mission.state, outcome, trophyMult(party.campaign));
