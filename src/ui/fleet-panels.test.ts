@@ -23,6 +23,7 @@ import {
   trustCss,
 } from './regions-panel';
 import { NEXT_STEP, nextStep } from './next-step';
+import { probeNo } from './text';
 
 const ops: string[] = [];
 const recCtx = new Proxy(
@@ -106,16 +107,21 @@ beforeEach(() => {
 });
 
 describe('п19.4: «Перехоплювачі» — картки', () => {
-  it('один перехоплювач: картка без номера, ангар «Шпилі», id кнопок без суфікса', () => {
+  it('один перехоплювач: картка «№1 · Шпилі» (п39.2, рішення «Як на макеті»), id кнопок без суфікса', () => {
     const { party } = flyingParty();
     const f = makeFixture(party);
     f.panels.renderFighter();
     const cards = document.querySelectorAll('#fighter .fighter-card');
     expect(cards).toHaveLength(1);
-    expect(cards[0]!.querySelector('.fc-title')!.textContent).toBe('ангар «Шпилі»');
-    expect($text()).toContain('Статус: боєготовий');
-    // п28.2 (рішення власника Т.281): погоня обраним — лише в «Операціях» і лише з двома й більше перехоплювачами
+    expect(cards[0]!.querySelector('.fc-title')!.textContent).toBe('№1 · Шпилі');
+    expect(cards[0]!.querySelector('.fc-state')!.textContent).toBe('боєготовий');
+    expect(cards[0]!.querySelector('.fc-hp')!.getAttribute('aria-label')).toBe('HP ' + FIGHTER_MAX_HP + '/' + FIGHTER_MAX_HP);
+    expect(cards[0]!.querySelectorAll('.fc-hp s.on')).toHaveLength(FIGHTER_MAX_HP);
+    // п28.2 (рішення власника Т.281): погоня обраним «✦ N» — лише в «Операціях» і лише з двома й більше перехоплювачами;
+    // п39.2 (ADR-0276 п. 2): у картці «Ангара» — «✦ Перехопити» до найближчого зонда
     expect(document.querySelector('#fighter [id^="btn-chase-"]')).toBeNull();
+    expect(btn('btn-hangar-chase-1').textContent).toBe('✦ Перехопити');
+    expect(btn('btn-hangar-forge').textContent).toBe('+ новий перехоплювач — у «Кузні» (є 1 з 3)');
     f.panels.renderOperations();
     expect(document.querySelector('[id^="btn-chase-"]')).toBeNull();
     expect(document.querySelectorAll('#ops button.intercept')).toHaveLength(1);
@@ -124,13 +130,35 @@ describe('п19.4: «Перехоплювачі» — картки', () => {
     expect(fighterBtnId('btn-repair', { id: 3 })).toBe('btn-repair-3');
   });
 
+  it('п39.2: «✦ Перехопити» в картці «Ангара» — startIntercept цього перехоплювача; посилання — openForge', () => {
+    const { party, probe } = flyingParty();
+    addFighter(party.intercept, party.geo, 'east');
+    const openForge = vi.fn();
+    const f = makeFixture(party, { openForge });
+    f.panels.renderFighter();
+    btn('btn-hangar-forge').click();
+    expect(openForge).toHaveBeenCalledTimes(1);
+    expect(btn('btn-hangar-chase-2').title).toContain('ангара «Промзона»');
+    btn('btn-hangar-chase-2').click();
+    expect(party.intercept.fighters[1]!.status).toBe('погоня');
+    expect(party.intercept.fighters[1]!.targetId).toBe(probe.id);
+    expect(party.intercept.fighters[0]!.status).toBe('на базі');
+    f.panels.renderFighter();
+    // на зонд — один перехоплювач: інший кнопки не має
+    expect(document.getElementById('btn-hangar-chase-1')).toBeNull();
+    expect(document.querySelector('#fighter-card-2 .fc-state')!.textContent).toBe('погоня: ' + probeNo(probe.id));
+    // у погоні картина бази схована — посилання вимкнене
+    expect(btn('btn-hangar-forge').disabled).toBe(true);
+    expect(btn('btn-hangar-forge').title).toBe('Під час перехоплення картина бази схована');
+  });
+
   it('два: номер і ангар у заголовку; «✦ 2» в «Операціях» — startIntercept з його id, рядок зонда — без кнопок', () => {
     const { party, probe } = flyingParty();
     addFighter(party.intercept, party.geo, 'east');
     const f = makeFixture(party);
     f.panels.renderFighter();
     const titles = [...document.querySelectorAll('#fighter .fc-title')].map((e) => e.textContent);
-    expect(titles).toEqual(['Перехоплювач 1 · ангар «Шпилі»', 'Перехоплювач 2 · ангар «Промзона»']);
+    expect(titles).toEqual(['№1 · Шпилі', '№2 · Промзона']);
     f.panels.renderOperations();
     expect([...document.querySelectorAll('#ops button.intercept')].map((b) => b.textContent)).toEqual(['✦ Перехопити', '✦ 1', '✦ 2']);
     expect(btn('btn-chase-2-' + probe.id).title).toContain('ангара «Промзона»');
@@ -212,7 +240,7 @@ describe('п19.4: «Перехоплювачі» — картки', () => {
     expect(party.intercept.fighters[1]!.region).toBe('south');
     f.panels.renderFighter();
     expect(document.querySelector('#fighter-card-2 .assign-row')).toBeNull();
-    expect(document.querySelector('#fighter-card-2 .fc-title')!.textContent).toBe('Перехоплювач 2 · ангар «Нетрі»');
+    expect(document.querySelector('#fighter-card-2 .fc-title')!.textContent).toBe('№2 · Нетрі');
   });
 
   it('у погоні «Призначити» немає; у тактичному бою кнопки вимкнені', () => {

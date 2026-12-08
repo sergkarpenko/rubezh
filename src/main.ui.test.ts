@@ -1511,7 +1511,11 @@ describe('Т.159: меню на ворогові з клавіатури — «�
 // пошкодження → ремонт → знову готовий». Ремонт — гроші + тіки (патерн лікарні);
 // під час ремонту запуск перехоплення заблокований; банкрутство не змінюється.
 describePage('П7.4: винищувач — запуск → бій → пошкодження → ремонт → знову готовий', () => {
-  const fighterText = (): string => $('fighter').textContent ?? '';
+  // п39.2 (ADR-0276 п. 2): HP картки «Ангара» — смуга з підписом aria-label «HP N/4»
+  const fighterText = (): string =>
+    ($('fighter').textContent ?? '') +
+    ' ' +
+    [...$('fighter').querySelectorAll('.fc-hp')].map((e) => e.getAttribute('aria-label')).join(' ');
   const interceptBtn = (): HTMLButtonElement | null => {
     for (const b of document.querySelectorAll<HTMLButtonElement>('button.intercept')) {
       if (!b.disabled) return b;
@@ -1581,7 +1585,11 @@ describePage('П7.4: винищувач — запуск → бій → пошк
 // П7.5 (ADR-0026/0032): прев'ю UI повітряного бою — контекст-стрічка у фокусній зоні
 // (видима лише під час погоні/бою), збереження вимкнене в повітряному бою.
 describePage('П7.5: повітряний бій — контекст-стрічка і збереження', () => {
-  const fighterText = (): string => $('fighter').textContent ?? '';
+  // п39.2 (ADR-0276 п. 2): HP картки «Ангара» — смуга з підписом aria-label «HP N/4»
+  const fighterText = (): string =>
+    ($('fighter').textContent ?? '') +
+    ' ' +
+    [...$('fighter').querySelectorAll('.fc-hp')].map((e) => e.getAttribute('aria-label')).join(' ');
   const interceptBtn = (): HTMLButtonElement | null => {
     for (const b of document.querySelectorAll<HTMLButtonElement>('button.intercept')) {
       if (!b.disabled) return b;
@@ -2133,10 +2141,14 @@ describePage('п28.2: права колонка без вкладок, «Опе�
     expect(col).not.toContain('status-tabs');
     expect(col).not.toContain('data-tab');
     expect(col).not.toContain('id="probes"');
-    // п19.4 (ADR-0159 п. 15): середня колонка — три панелі; п28.2: «Інциденти» — рядки «Операцій»
+    // п19.4 (ADR-0159 п. 15): середня колонка — три панелі; п28.2: «Інциденти» — рядки «Операцій»; п39.2 (ADR-0276 п. 1) —
+    // лише «Ангар», «Мета кампанії» — смугою над мапою (#focus), «Райони» — під «Фінансами»
     const mid = htmlRaw.match(/<aside id="mid">[\s\S]*?<\/aside>/)![0];
-    expect((mid.match(/<section class="panel" data-gt="map">/g) ?? []).length).toBe(3); // п24.4: вкладка «Мапа» смуги
-    for (const id of ['campaign-goal', 'regions', 'fighter']) expect(mid).toContain('<div id="' + id + '"></div>');
+    expect((mid.match(/<section class="panel"[^>]*data-gt="map">/g) ?? []).length).toBe(1); // п24.4: вкладка «Мапа» смуги
+    expect(mid).toContain('<div id="fighter"></div>');
+    expect(col).toContain('<div id="regions"></div>');
+    expect($('campaign-goal').closest('#focus')).not.toBeNull();
+    expect($('goal-panel').nextElementSibling!.id).toBe('geo-panel');
     expect(mid).not.toContain('incidents');
     expect(col).not.toContain('save-panel');
     expect($('save-dialog').contains($('save-panel'))).toBe(true);
@@ -2144,12 +2156,28 @@ describePage('п28.2: права колонка без вкладок, «Опе�
     expect($('ops-panel').dataset.gt).toBe('map');
   });
 
+  it('п39.2: смуга «Мети» розгортається тапом; посилання «Ангара» відкриває «Кузню» на картині бази', () => {
+    startParty('42');
+    const strip = $('goal-panel');
+    expect(strip.getAttribute('aria-expanded')).toBe('false');
+    expect(strip.classList.contains('open')).toBe(false);
+    strip.click();
+    expect(strip.getAttribute('aria-expanded')).toBe('true');
+    strip.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(strip.classList.contains('open')).toBe(false);
+    // тексти рядків — без змін (renderGoalPanel), згорнута смуга лише ховає частину CSS-ом
+    expect($('campaign-goal').querySelector('.goal-chain')!.textContent).toMatch(/^Ланцюжок: /);
+    btn('btn-hangar-forge').click();
+    expect($('geo-view-base').getAttribute('aria-pressed')).toBe('true');
+    expect(document.querySelector('[id^="btn-order-interceptor-"]')).not.toBeNull();
+  });
+
   it('флоу: «Фінанси» й «Ростер загону» видно завжди; ключ вкладки колонки не читається і не пишеться', () => {
     localStorage.setItem('rubezh.settings.status-tab', 'base');
     startParty();
     expect(
       titles('#status').filter((_, k) => !document.querySelectorAll('#status > section.panel')[k]!.classList.contains('hidden'))
-    ).toEqual(['Фінанси', 'Ростер загону']);
+    ).toEqual(['Фінанси', 'Райони', 'Ростер загону']); // п39.2: «Райони» — під «Фінансами»
     expect($('roster').textContent).toContain('оперативник');
     expect($('money-card').textContent).not.toBe('');
     expect(document.getElementById('status-tabs')).toBeNull();
@@ -2187,7 +2215,7 @@ describePage('Т.78: гарматний модуль вручну — панел
     localStorage.setItem('rubezh.save.1', JSON.stringify(raw));
     btn('btn-load-1').click();
     btn('btn-gun-install').click();
-    expect($('gun-module-state').textContent).toBe('Гарматний модуль: встановлено');
+    expect($('gun-module-state').textContent).toBe('боєготовий · модуль ✓'); // п39.2: рядок стану картки «Ангара»
     expect(document.getElementById('btn-gun-install')).toBeNull();
     const texts = (): string[] => Array.from(document.querySelectorAll('#log li[data-cat="base"]')).map((li) => li.textContent ?? '');
     expect(texts().some((t) => t === '⚑ Кузня: гарматний модуль встановлено на перехоплювач')).toBe(true);
@@ -3820,11 +3848,10 @@ describePage('Т.128: «Збереження» — вікно з «Меню» (A
     startParty('42');
     const heads = [...document.querySelectorAll('#mid section.panel h2, #status section.panel h2, #save-dialog h2')];
     expect(heads.map((h) => h.textContent)).toEqual([
-      'Мета кампанії', // п28.2: «Інциденти» — рядки «Операцій»
-      'Райони', // п19.4: середня колонка; п21.2 — «Райони»
-      'Перехоплювачі',
+      'Ангар', // п39.2 (ADR-0276 п. 1): середня колонка — «Ангар»; «Мета кампанії» — смугою над мапою
       'База', // п25.3 (ADR-0209): картина бази у вкладці «Вузол» смуги на дотику (поза смугою схована)
       'Фінанси', // п28.2: «Сенсорна сітка» — панель «Операції» під мапою // п25.4: «Дослідження» і «Кузня» — картки на картині бази
+      'Райони', // п39.2: під «Фінансами»
       'Ростер загону',
       'Збереження',
     ]);

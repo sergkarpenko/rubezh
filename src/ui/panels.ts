@@ -9,14 +9,16 @@ import { dayLevel, paintDaylight } from './daylight';
 import { hireCutPct, sensorRadar } from '../core/base';
 import { gateKeyDone, gateOpen } from '../core/assault';
 import { heartOpen } from '../core/second-goal';
-import { SENSOR_RANGE, WORLD_W, detectedProbes, geoClock, geoDay, missionTargets } from '../core/geo';
+import { SENSOR_RANGE, WORLD_W, chebyshevWrap, detectedProbes, geoClock, geoDay, missionTargets, type Probe } from '../core/geo';
 import {
   FIGHTER_MAX_HP,
   FIGHTER_REPAIR_COST,
   GUN_MODULE_DAMAGE,
+  MAX_FIGHTERS,
   RANGE_PROFILES,
   assignFighter,
   baseWhere,
+  startIntercept,
   hangarPos,
   fighterInBattle,
   interceptRound,
@@ -30,7 +32,8 @@ import { drawRegionsLayer, renderRegions } from './regions-panel';
 import { drawIncidentsLayer, incidentBlockReason } from './incidents-panel';
 import { armorShieldHtml } from './squad-strip';
 import type { IncidentReward } from '../core/incidents';
-import { canIntercept, renderOperations, secondTargets } from './operations-panel';
+import { canIntercept, fighterReady, renderOperations, secondTargets } from './operations-panel';
+import geoIconsUrl from '../../assets/geo-icons.png'; // п39.2: картинка перехоплювача в «Ангарі» (до п39.5)
 // п28.2: умови перехоплення й цілей — у модулі панелі «Операції»; тут — для чинних імпортів
 export { fighterReady, nearestReady, secondTargets } from './operations-panel';
 import { dailyAllowance, hirePrice, missionBonus } from '../core/economy';
@@ -45,6 +48,7 @@ import {
   installGunModule,
   removeGunModule,
   itemName,
+  interceptorCount,
   type SoldierEquipment,
   type SoldierItemId,
 } from '../core/workshop';
@@ -184,6 +188,7 @@ export interface PanelsDeps {
   victoryDismissed(): boolean; // П8.3a: гравець закрив екран перемоги і продовжує гру (endless)
   partyOnScreen?(): boolean; // п18.5 (аудит PR #516): партія на екрані — інакше екран поразки не показується (без поля — так)
   ambient: GeoAmbient; // П14.8: ефекти поверх кадру геосцени (ADR-0073)
+  openForge?(): void; // п39.2 (ADR-0276 п. 2): посилання «Ангара» — картка «Кузні» на картині бази
 }
 
 // П14.8 (ADR-0073): ambient-шар геосцени — малювальник «живих» ефектів
@@ -413,6 +418,20 @@ export function createPanels(deps: PanelsDeps): Panels {
       box.appendChild(note);
     }
     for (const f of party.intercept.fighters) box.appendChild(fighterCard(party, f));
+    // п39.2 (ADR-0276 п. 2): замовлення нового перехоплювача — у «Кузні»; з «Ангару» туди веде посилання (лічильник — разом
+    // із замовленими, як у «Кузні»)
+    const forge = document.createElement('button');
+    forge.type = 'button';
+    forge.id = 'btn-hangar-forge';
+    forge.className = 'fc-forge';
+    forge.textContent =
+      '+ новий перехоплювач — у «Кузні» (є ' + interceptorCount(party.workshop, party.intercept) + ' з ' + MAX_FIGHTERS + ')';
+    // під час погоні й повітряного бою картина бази схована (контекст-стрічка #ictx, аудит PR #577) — посилання вимкнене
+    const air = activeFighter(party) !== null;
+    forge.disabled = deps.inBattle() || air;
+    if (air) forge.title = 'Під час перехоплення картина бази схована';
+    forge.onclick = () => deps.openForge?.();
+    box.appendChild(forge);
     // аудит PR #523: сигналу вкладки на повітряний бій немає (дистанції — у середній колонці) — на початку
     // бою картку того, хто б'ється, прокручено у видиму частину колонки (раз на бій)
     const fighting = fighterInBattle(party.intercept);
@@ -422,44 +441,99 @@ export function createPanels(deps: PanelsDeps): Panels {
     shownBattle = key;
   }
 
+  // п39.2 (ADR-0276 п. 2; рішення власника «Як на макеті · схвалюю»): картка «Ангара» — картинка перехоплювача
+  // (до п39.5 — гравідирижабль з аркуша мапи geo-icons), заголовок «№N · район», смуга HP по поділці на одиницю,
+  // стан одним рядком і всі дії: «✦ Перехопити» (до найближчого зонда, якого можна перехопити), дистанції бою, ремонт,
+  // модуль, «⇄» (повний опис — у підказці). id кнопок ремонту, модуля й призначення — ті самі, що до п39.2.
   function fighterCard(party: Party, f: Fighter): HTMLElement {
-    const many = party.intercept.fighters.length > 1;
     const card = document.createElement('div');
     card.className = 'fighter-card';
     card.id = 'fighter-card-' + f.id;
+    const hurt = f.hp < FIGHTER_MAX_HP;
+    const pic = document.createElement('i');
+    pic.className = 'fc-pic' + (hurt ? ' hurt' : '');
+    pic.setAttribute('aria-hidden', 'true');
+    pic.style.backgroundImage = 'url("' + geoIconsUrl + '")';
+    card.appendChild(pic);
+    const body = document.createElement('div');
+    body.className = 'fc-body';
     const title = document.createElement('div');
     title.className = 'fc-title';
-    title.textContent = (many ? 'Перехоплювач ' + f.id + ' · ' : '') + 'ангар «' + REGION_NAMES[f.region] + '»';
-    card.appendChild(title);
-    const statusText =
-      f.status === 'ремонт'
+    title.textContent = '№' + f.id + ' · ' + REGION_NAMES[f.region];
+    body.appendChild(title);
+    const hp = document.createElement('div');
+    hp.className = 'fc-hp';
+    hp.setAttribute('role', 'img');
+    hp.setAttribute('aria-label', 'HP ' + f.hp + '/' + FIGHTER_MAX_HP);
+    hp.title = 'HP ' + f.hp + '/' + FIGHTER_MAX_HP;
+    hp.style.color = hpColor(f.hp, FIGHTER_MAX_HP);
+    for (let i = 0; i < FIGHTER_MAX_HP; i++) {
+      const s = document.createElement('s');
+      if (i < f.hp) s.className = 'on';
+      hp.appendChild(s);
+    }
+    body.appendChild(hp);
+    const state = document.createElement('div');
+    state.className = 'meta fc-state';
+    state.textContent =
+      (f.status === 'ремонт'
         ? 'ремонт: ' + ticksText(f.repairTicksLeft ?? 0)
         : f.status === 'на базі'
-          ? f.hp < FIGHTER_MAX_HP
-            ? 'на базі · пошкоджений'
+          ? hurt
+            ? 'пошкоджений'
             : 'боєготовий'
           : f.status === 'погоня'
             ? 'погоня: ' + (f.targetId ? probeNo(f.targetId) : '?')
-            : f.status;
-    const head = document.createElement('div');
-    head.className = 'meta';
-    head.style.marginBottom = '4px';
-    head.innerHTML =
-      'Статус: <b>' +
-      statusText +
-      '</b> · HP <span style="color:' +
-      hpColor(f.hp, FIGHTER_MAX_HP) +
-      '">' +
-      f.hp +
-      '/' +
-      FIGHTER_MAX_HP +
-      '</span>';
-    card.appendChild(head);
-    if (f.status === 'бій') renderRanges(party, card);
-    if (f.status === 'на базі' && f.hp < FIGHTER_MAX_HP) renderRepair(party, f, card);
-    renderGunModule(party, f, card);
-    if (f.status === 'на базі') renderAssign(party, f, card);
+            : f.status) + (f.gunModule ? ' · модуль ✓' : '');
+    if (f.gunModule) state.id = fighterBtnId('gun-module-state', f);
+    body.appendChild(state);
+    card.appendChild(body);
+    const acts = document.createElement('div');
+    acts.className = 'fc-actions';
+    if (f.status === 'бій') renderRanges(party, acts);
+    renderChase(party, f, acts);
+    if (f.status === 'на базі' && hurt) renderRepair(party, f, acts);
+    renderGunModule(party, f, acts);
+    if (f.status === 'на базі') renderAssign(party, f, acts);
+    if (acts.childElementCount > 0) card.appendChild(acts);
     return card;
+  }
+
+  // п39.2 (ADR-0276 п. 2): «✦ Перехопити» в картці — боєготовий перехоплювач піднімається до найближчого до його ангара
+  // зонда в повітрі, якого ще ніхто не переслідує (умова — та сама canIntercept, що в «Операціях»; рівні — перший у
+  // порядку виявлення). Рядок зонда з «Перехопити» в «Операціях» лишається.
+  function renderChase(party: Party, f: Fighter, box: HTMLElement): void {
+    if (!fighterReady(f)) return;
+    let target: Probe | null = null;
+    let best = Infinity;
+    for (const u of detectedProbes(party.geo)) {
+      if (!canIntercept(party, u)) continue;
+      const d = chebyshevWrap(hangarPos(f.region, party.geo), u.pos);
+      if (d < best) {
+        best = d;
+        target = u;
+      }
+    }
+    if (target === null) return;
+    const u = target;
+    const many = party.intercept.fighters.length > 1;
+    const b = document.createElement('button');
+    b.className = 'intercept';
+    b.id = 'btn-hangar-chase-' + f.id;
+    b.textContent = '✦ Перехопити';
+    b.disabled = deps.inBattle() || deps.isGameOver() || inAirCombat(party);
+    b.title =
+      'Підняти перехоплювач ' + f.id + ' з ангара «' + REGION_NAMES[f.region] + '» — до зонда ' + probeNo(u.id) + ', ' + best + ' кл.';
+    b.onclick = () => {
+      if (deps.inBattle()) return;
+      try {
+        startIntercept(party.intercept, party.geo, u.id, many ? f.id : undefined);
+      } catch (e) {
+        deps.journal('✗ ' + (e as Error).message, 'lose');
+      }
+      deps.renderAll();
+    };
+    box.appendChild(b);
   }
 
   // П7.4: дистанції повітряного бою — у картці того, хто в бою (бій одночасно — один, ADR-0161).
@@ -557,18 +631,17 @@ export function createPanels(deps: PanelsDeps): Panels {
         : atBase
           ? null
           : 'Лише ' + baseWhere(f) + ': перехоплювач зараз — ' + f.status;
-    if (f.gunModule) {
-      const note = document.createElement('div');
-      note.id = fighterBtnId('gun-module-state', f);
-      note.className = 'meta';
-      note.textContent = 'Гарматний модуль: встановлено';
-      box.appendChild(note);
-    }
+    // п39.2 (рішення власника «Як на макеті»): стан модуля — «· модуль ✓» у рядку стану, кнопка — «Модуль» / «Зняти модуль»
     const b = document.createElement('button');
     b.id = fighterBtnId(f.gunModule ? 'btn-gun-remove' : 'btn-gun-install', f);
-    b.textContent = f.gunModule ? 'Зняти модуль' : 'Встановити модуль (+' + GUN_MODULE_DAMAGE + ' пошк.)';
+    b.textContent = f.gunModule ? 'Зняти модуль' : 'Модуль';
     b.disabled = why !== null;
-    b.title = why ?? (f.gunModule ? 'Модуль повертається на склад' : gunModuleEffect() + ' · зі складу: ' + onStore);
+    b.title =
+      why ??
+      (f.gunModule
+        ? 'Модуль повертається на склад'
+        : 'Встановити модуль (+' + GUN_MODULE_DAMAGE + ' пошк.): ' + gunModuleEffect() + ' · зі складу: ' + onStore);
+    b.setAttribute('aria-label', f.gunModule ? 'Зняти модуль' : 'Встановити модуль (+' + GUN_MODULE_DAMAGE + ' пошк.)');
     b.onclick = () => {
       try {
         if (f.gunModule) removeGunModule(party.workshop, party.intercept, many ? f.id : undefined);
@@ -590,10 +663,11 @@ export function createPanels(deps: PanelsDeps): Panels {
     const b = document.createElement('button');
     b.id = 'btn-assign-' + f.id;
     b.className = 'assign';
-    b.textContent = '⇄ Призначити';
+    b.textContent = '⇄'; // п39.2 (рішення власника «Як на макеті»): повний опис — у підказці
     b.setAttribute('aria-expanded', String(open));
     b.disabled = deps.inBattle() || deps.isGameOver();
-    b.title = 'Перебазувати перехоплювач' + (many ? ' ' + f.id : '') + ' в ангар іншого району — одразу і безкоштовно';
+    b.title = 'Призначити: перебазувати перехоплювач' + (many ? ' ' + f.id : '') + ' в ангар іншого району — одразу і безкоштовно';
+    b.setAttribute('aria-label', b.title);
     b.onclick = () => {
       if (open) assignOpen.delete(f.id);
       else assignOpen.add(f.id);

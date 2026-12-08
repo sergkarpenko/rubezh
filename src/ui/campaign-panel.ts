@@ -393,10 +393,12 @@ export function renderGoalPanel(party: Party): void {
     return d;
   };
   // аудит PR #516: порядок і вигляд — як у превʼю власника «А. Шапка + панель»
-  line(goalNextText(party));
+  // п39.2 (ADR-0276 п. 1): панель — смуга над мапою; класи рядків — для згорнутої смуги (видно ланцюжок і «Бракує»,
+  // решта — тапом по смузі, src/ui/goal-strip.ts); тексти рядків — без змін
+  line(goalNextText(party), 'goal-next');
   const lack = goalLackText(party);
-  if (lack !== null) line(lack);
-  line('Трофеї: ' + trophiesText(party));
+  if (lack !== null) line(lack, 'goal-lack').title = lack; // згорнута смуга обрізає рядок трьома крапками
+  line('Трофеї: ' + trophiesText(party), 'goal-trophies');
   const chain = line('Ланцюжок: ', 'goal-chain');
   goalChain(party).forEach((step, i) => {
     if (i > 0) chain.append(' → ');
@@ -405,7 +407,7 @@ export function renderGoalPanel(party: Party): void {
     s.textContent = step.text;
     chain.appendChild(s);
   });
-  line(assaultsText(party), 'meta');
+  line(assaultsText(party), 'meta goal-assaults');
 }
 
 // Екрани кінця партії. victoryShown — екран перемоги видимий (не закрито «Грати далі»);

@@ -530,11 +530,13 @@ test('сценарій приймання ADR-0030: партія → місія 
     await expect(page.locator('#ops button.mission').first()).toBeVisible();
     await expect(page.locator('#status-tabs, [data-tab]')).toHaveCount(0);
     // Т.128 (ADR-0117): іконки заголовків панелей колонки і кнопки вербування — у рядку перед текстом
-    await expectIcons(page, '#status section.panel:not(.hidden) h2 svg.h-icon', 16, 2, 'y'); // «Фінанси» й «Ростер загону»
+    await expectIcons(page, '#status section.panel:not(.hidden) h2 svg.h-icon', 16, 3, 'y'); // «Фінанси», «Райони» (п39.2) і «Ростер»
     await expectIcons(page, '#btn-hire svg.btn-icon', 16, 1, 'y');
     await expectIcons(page, '#ops-panel h2 svg.h-icon', 16, 1, 'y');
-    // п19.4: середня колонка — три панелі (п28.2: інциденти — рядки «Операцій»)
-    await expectIcons(page, '#mid section.panel:not(.hidden) h2 svg.h-icon', 16, 3, 'y');
+    // п19.4: середня колонка — три панелі (п28.2: інциденти — рядки «Операцій»); п39.2 (ADR-0276 п. 1) — лише «Ангар»,
+    // «Мета кампанії» — смугою над мапою, «Райони» — у правій колонці
+    await expectIcons(page, '#mid section.panel:not(.hidden) h2 svg.h-icon', 16, 1, 'y');
+    await expectIcons(page, '#goal-panel h2 svg.h-icon', 16, 1, 'y');
     // заголовок «Операції» з іконкою — в один рядок
     expect(await page.locator('#ops-panel h2').evaluate((h) => h.getBoundingClientRect().height)).toBeLessThan(24);
     await expectLook(page); // Т.124: вигляд набору інтерфейсу
@@ -2594,8 +2596,10 @@ async function openProbes(page: Page): Promise<void> {
 // його тап відкриває «Мапу» і кнопку місії між шапкою і смугою. Ширше (iPad в альбомі) — смуги немає, «Наступний крок» у
 // заголовку «Геосцени»; п28.2 — і вкладок колонки немає. Стан — геосцена з приземленим зондом.
 const GEO_TAB_PANELS: Readonly<Record<string, readonly string[]>> = {
-  map: ['Геосцена', 'Операції', 'Перехоплювачі', 'Мета кампанії', 'Райони'], // п28.2: «Операції» — одразу під мапою
-  squad: ['Фінанси', 'Ростер загону'],
+  // п28.2: «Операції» — одразу під мапою; п39.2 (ADR-0276 п. 1): «Мета кампанії» — смугою над мапою, середня колонка —
+  // «Ангар», «Райони» — у «Загоні» під «Фінансами»
+  map: ['Мета кампанії', 'Геосцена', 'Операції', 'Ангар'],
+  squad: ['Фінанси', 'Райони', 'Ростер загону'],
   base: ['База'], // п25.3 (ADR-0209): картина бази; п25.4 (ADR-0210) — «Дослідження» і «Кузня» стали картками на ній
   // п28.3 (ADR-0230): вкладки «Журнал» немає — журнал значком у шапці (expectGeoTabs нижче)
 };
@@ -2645,7 +2649,11 @@ async function expectGeoTabs(page: Page, label: string, tabbed: boolean): Promis
         hscroll: document.documentElement.scrollWidth > window.innerWidth,
       };
     });
-    expect(st.titles, `${label}: панелі вкладки «${tab}» (згори вниз)`).toEqual(want);
+    // п39.2: в альбомі до 500 px заввишки «Мета кампанії» — під мапою (index.html, @media (max-height: 500px))
+    const album = tab === 'map' && page.viewportSize()!.height <= 500;
+    expect(st.titles, `${label}: панелі вкладки «${tab}» (згори вниз)`).toEqual(
+      album ? ['Геосцена', 'Мета кампанії', 'Операції', 'Ангар'] : want
+    );
     // п28.3 (рішення власника «А. У шапці»: «видно на всіх вкладках»; аудит PR #604)
     await expect(page.locator('#log-badge'), `${label}, «${tab}»: значок журналу`).toBeVisible();
     expect(st.small, `${label}: кнопки смуги менші за 44 × 44`).toEqual([]);
@@ -3484,7 +3492,12 @@ test('п28.2: «Операції» під мапою — усі старти, п
   await expect(page.locator('#ops .op-air')).toHaveCount(1);
   const starts = 'button.mission, button.intercept, [id^="btn-chase-"], [id^="btn-incident-"]';
   expect(
-    await page.locator(starts).evaluateAll((bs) => bs.filter((b) => b.closest('#ops') === null).map((b) => b.id || b.textContent)),
+    // п39.2 (ADR-0276 п. 2): виняток — «✦ Перехопити» в картці «Ангара»
+    await page
+      .locator(starts)
+      .evaluateAll((bs) =>
+        bs.filter((b) => b.closest('#ops') === null && !b.id.startsWith('btn-hangar-chase-')).map((b) => b.id || b.textContent)
+      ),
     'старти поза «Операціями»'
   ).toEqual([]);
   const rows = await page.locator('#ops > .op').evaluateAll((rs) => rs.map((r) => r.className));

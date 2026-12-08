@@ -65,8 +65,9 @@ describe('п24.4: розмітка — панелі геосцени розпо�
     const untagged = all.filter((p) => p.dataset.gt === undefined).map((p) => p.id);
     expect(untagged).toEqual(['battle-panel']); // у бою смуги немає
     // п28.2 (ADR-0228 п. 7): «Інциденти» і «Сенсорна сітка» стали панеллю «Операції» під мапою
-    expect(panelsOf('map')).toEqual(['Геосцена', 'Операції', 'Мета кампанії', 'Райони', 'Перехоплювачі']);
-    expect(panelsOf('squad')).toEqual(['Фінанси', 'Ростер загону']);
+    // п39.2 (ADR-0276 п. 1): «Мета кампанії» — смугою над мапою, середня колонка — «Ангар», «Райони» — у «Загоні»
+    expect(panelsOf('map')).toEqual(['Мета кампанії', 'Геосцена', 'Операції', 'Ангар']);
+    expect(panelsOf('squad')).toEqual(['Фінанси', 'Райони', 'Ростер загону']);
     expect(panelsOf('base')).toEqual(['База']); // п25.3: картина бази; п25.4 — «Дослідження» і «Кузня» стали картками на ній
     expect(panelsOf('log')).toEqual(['Журнал']);
     // кнопки дії «Наступного кроку» — у своїх вкладках
@@ -93,20 +94,15 @@ describe('п24.4: правила CSS смуги вкладок (index.html)', ()
       expect(CSS).toContain(`body.geo-tabbed[data-geo-tab='${t.id}'] #status .panel[data-gt='${t.id}'].hidden`);
     }
   });
-  it('порядок «Мапи»: мапа → «Операції» → «Перехоплювачі» → «Мета кампанії» → «Райони»', () => {
+  it('порядок «Мапи» (п39.2): «Мета» → мапа → «Операції» → «Ангар»; в альбомі до 500 px — «Мета» під мапою', () => {
     const order = (sel: string): number => {
       const esc = sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const m = new RegExp('body\\.geo-tabbed ' + esc + ' \\{\\s*order: (\\d+);').exec(CSS);
       return m === null ? NaN : Number(m[1]);
     };
-    const seq = [
-      '#geo-panel',
-      '#ops-panel',
-      'section.panel:has(> #fighter)',
-      'section.panel:has(> #campaign-goal)',
-      'section.panel:has(> #regions)',
-    ].map(order);
-    expect(seq).toEqual([1, 2, 4, 5, 6]);
+    const seq = ['#goal-panel', '#geo-panel', '#ops-panel', 'section.panel:has(> #fighter)'].map(order);
+    expect(seq).toEqual([0, 1, 2, 4]);
+    expect(CSS).toMatch(/@media \(max-height: 500px\) \{\s*body\.geo-tabbed #goal-panel \{\s*order: 2;/);
   });
   it('усе під класом body.geo-tabbed: без класу смуги й слоту не видно (з мишею — як на `main`)', () => {
     expect(CSS).toMatch(/#next-step-slot,\s*#geo-tabs \{\s*display: none;/);
