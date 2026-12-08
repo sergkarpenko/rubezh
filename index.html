@@ -4084,10 +4084,10 @@
         }
       }
       /* п38.4 (Т.388, ADR-0275 п. 4; рішення власника «альбом А», беклог 234 (д)): низький альбом телефона (568 × 320,
-         667 × 375) — 13–15 плиток (tb-many) і загін до 5 у висоті вікна. Плитки без підписів (значок, AP і клавіша
+         667 × 375; дотик — аудит PR #743: вікно з мишею — як було) — 13–15 плиток (tb-many) і загін до 5 у висоті вікна. Плитки без підписів (значок, AP і клавіша
          лишаються; назва — у підказці й aria-label): 8 рядів по 36 px з проміжком 2 — 302 px. Чипи стрічки бою дрібніші
          (два рядки), картки загону стисло — 34 px: стрічка ≈ 100 px і 5 карток ≈ 182 px під нею (макет t385/album-battle) */
-      @media (max-height: 380px) and (orientation: landscape) and (min-width: 560px) {
+      @media (pointer: coarse) and (max-height: 380px) and (orientation: landscape) and (min-width: 560px) {
         #layout.in-battle #btoolbar.tb-many {
           gap: 2px 6px;
         }
@@ -5176,7 +5176,8 @@
          568 × 320 прокручувались усередині на 111 і 96 px. Картка — одна сітка (заголовок, колонки й секції — display:
          contents): найм / замовлення перехоплювача — у рядку заголовка, штат і «У роботі» / черга, склад і перехоплювач —
          рядком під ним (у «Кузні» — поруч із вкладками), проєкти — у 3 стовпчики, обране — текст ліворуч, кнопка праворуч.
-         Рядки «Покращити» і «Будується» — під обраним (рідкісний стан: там прокрутка лишається) */
+         Аудит PR #743: і з найнятим штатом (бюсти — праворуч від рядка «Штат»), без кредитів (причини — поруч із кнопками)
+         і з «Покращити» / «Будується» (під «У роботі», поруч зі штатом) — без прокрутки */
       @media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
         body.geo-tabbed #base-view .bv-card.wide:has(> .rc-lab, > .rc-forge) {
           display: grid;
@@ -5218,26 +5219,64 @@
           align-self: start;
         }
         body.geo-tabbed #base-view .bv-card.wide :is(.rc-sec-staff, .rc-sec-run, .rc-sec-queue) {
-          margin-top: 4px;
+          margin-top: 2px;
         }
         body.geo-tabbed #base-view .bv-card.wide :is(.rc-sec-staff, .rc-sec-run, .rc-sec-queue, #interceptor-order) > .rc-lbl {
           margin: 0;
         }
+        /* штат: підпис ліворуч (переноситься), бюсти чи «немає — …» праворуч; обраний техномант — рядком під ними */
         body.geo-tabbed #base-view .bv-card.wide .rc-sec-staff {
-          grid-area: 3 / 1 / auto / span 2;
+          grid-area: 3 / 1 / span 2 / span 2;
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto;
+          column-gap: 6px;
+          align-items: center;
+          align-content: start;
+        }
+        body.geo-tabbed #base-view .bv-card.wide .rc-sec-staff > .rc-row {
+          grid-column: 1 / -1;
+        }
+        body.geo-tabbed #base-view .bv-card.wide .rc-sec-staff > .rc-staff {
+          flex-wrap: nowrap;
         }
         body.geo-tabbed #base-view .bv-card.wide :is(.rc-sec-run, .rc-sec-queue) {
           grid-area: 3 / 3 / auto / span 2;
         }
+        /* «Покращити» і «Будується» — під «У роботі», причина — праворуч від кнопки */
+        body.geo-tabbed #base-view .bv-card.wide :is(.bv-card-head > #bv-upgrade, #bv-upgrading) {
+          grid-area: 4 / 3 / auto / span 2;
+          justify-self: start;
+          align-self: start;
+          margin: 2px 0 0;
+        }
+        /* кнопка «Покращити» — нижча (32 px) і в два рядки, щоб поруч вмістилась причина */
+        body.geo-tabbed #base-view .bv-card.wide .bv-card-head > #bv-upgrade {
+          min-height: 32px;
+          max-width: 150px;
+          padding: 2px 8px;
+          font-size: 12px;
+          line-height: 13px;
+          white-space: normal;
+        }
+        body.geo-tabbed #base-view .bv-card.wide:has(.rc-lab) .bv-card-head ~ .btn-why {
+          grid-area: 4 / 3 / auto / span 2;
+          justify-self: end;
+          align-self: center;
+          max-width: 84px;
+          margin: 0;
+          font-size: 10px;
+          line-height: 12px;
+          text-align: right;
+        }
         body.geo-tabbed #base-view .bv-card.wide .rc-lab .rc-tabs {
-          grid-area: 4 / 1 / auto / -1;
-          margin: 4px 0;
+          grid-area: 5 / 1 / auto / -1;
+          margin: 2px 0;
         }
         body.geo-tabbed #base-view .bv-card.wide .rc-lab .rc-tiles {
-          grid-area: 5 / 1 / auto / -1;
+          grid-area: 6 / 1 / auto / -1;
         }
         body.geo-tabbed #base-view .bv-card.wide .rc-lab .rc-detail {
-          grid-area: 6 / 1 / auto / -1;
+          grid-area: 7 / 1 / auto / -1;
         }
         /* «Кузня»: вкладки ліворуч на два рядки — праворуч черга зі складом і рядок перехоплювача */
         body.geo-tabbed #base-view .bv-card.wide .rc-forge .rc-tabs {
@@ -5285,16 +5324,31 @@
           grid-template-columns: minmax(0, 1fr) auto;
           column-gap: 10px;
           align-items: center;
-          margin-top: 4px;
+          margin-top: 2px;
+          padding-top: 2px;
         }
         body.geo-tabbed #base-view .bv-card.wide .rc-detail > :not(button) {
           grid-column: 1;
         }
+        body.geo-tabbed #base-view .bv-card.wide .rc-detail .sci-eff {
+          font-size: 11px;
+          line-height: 13px;
+        }
+        /* кнопка — праворуч від назви й ефекту, причина — під нею, у рядку часу */
         body.geo-tabbed #base-view .bv-card.wide .rc-detail > button {
-          grid-area: 1 / 2 / span 3;
+          grid-area: 1 / 2 / span 2;
           margin: 0;
         }
-        body.geo-tabbed #base-view .bv-card.wide :is(.bv-card-head > #bv-upgrade, .bv-card-head ~ .btn-why, #bv-upgrading, .bv-actions) {
+        body.geo-tabbed #base-view .bv-card.wide .rc-detail > .btn-why {
+          grid-area: 3 / 2;
+          margin: 0;
+          text-align: right;
+        }
+        body.geo-tabbed #base-view .bv-card.wide .rc-detail > :is(.meta, .btn-why) {
+          font-size: 11px;
+          line-height: 14px;
+        }
+        body.geo-tabbed #base-view .bv-card.wide .bv-actions {
           grid-column: 1 / -1;
           justify-self: start;
         }

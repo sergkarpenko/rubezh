@@ -5,7 +5,8 @@
 //   AP і клавіша лишаються), сторінка не гортається (беклог 234 (д));
 // - картки «Лабораторії» й «Кузні» без прокрутки всередині (рядок штату вгорі, проєкти в 3 стовпчики; 236 (з));
 // - вікно «Збереження» відкривається з верху (було прокручене на 74 px), верх екрана перемоги досяжний (зрізано на 26 px).
-// Ширші альбоми (667 × 375, 844 × 390) — ті самі гейти: правило діє до 500 px заввишки.
+// Ширші альбоми (667 × 375, 844 × 390) — ті самі гейти: правило карток діє до 500 px заввишки, бою — до 380 px (844 × 390 —
+// розкладка бою як до п38.4).
 import { expect, test, type Page } from '@playwright/test';
 import { REGION_GRID_H, REGION_GRID_W, regionOf } from '../src/core/regions';
 import { INCIDENT_WINDOW_MINUTES } from '../src/core/incidents';
@@ -138,41 +139,57 @@ for (const win of ALBUMS) {
       expect(errors, `${label}: помилки сторінки: ${errors.join(' | ')}`).toEqual([]);
     });
 
+    // аудит PR #743: і в станах, що бувають майже в кожній партії, — штат, кредитів 0, «Покращити», «Будується»
     test(`п38.4: «Лабораторія» й «Кузня» без прокрутки в картці — ${label}`, async ({ page }) => {
       const errors = watchErrors(page);
       await newGame(page);
-      await page.locator('#geo-tab-base').tap();
-      for (const [place, room] of [
-        [0, 'Лабораторія'],
-        [1, 'Кузня'],
-      ] as const) {
-        await page.locator('#bv-place-' + place).tap();
-        const card = page.locator('#bv-card');
-        await expect(card).toContainText(room);
-        const m = await card.evaluate((c) => {
-          const r = c.getBoundingClientRect();
-          const tiles = [...c.querySelectorAll<HTMLElement>('.rc-tiles > .rc-tile')].map((t) => Math.round(t.getBoundingClientRect().top));
-          const inner = [...c.querySelectorAll<HTMLElement>('button')].map((b) => b.getBoundingClientRect());
-          return {
-            over: c.scrollHeight - c.clientHeight,
-            top: r.top,
-            bottom: r.bottom,
-            cols: tiles.filter((t) => t === tiles[0]).length,
-            maxBottom: Math.max(...inner.map((b) => b.bottom)),
-            maxRight: Math.max(...inner.map((b) => b.right)),
-            minH: Math.min(...inner.map((b) => b.height)),
-            vh: innerHeight,
-            vw: innerWidth,
-          };
-        });
-        expect(m.over, `${label}, «${room}»: прокрутка всередині картки`).toBeLessThanOrEqual(0);
-        expect(m.cols, `${label}, «${room}»: проєкти в 3 стовпчики`).toBe(3);
-        expect(m.top, `${label}, «${room}»: картка на весь екран`).toBeCloseTo(0, 0);
-        expect(m.maxBottom, `${label}, «${room}»: кнопка нижче вікна`).toBeLessThanOrEqual(m.vh);
-        expect(m.maxRight, `${label}, «${room}»: кнопка за правим краєм`).toBeLessThanOrEqual(m.vw);
-        expect(m.minH, `${label}, «${room}»: ціль дотику`).toBeGreaterThanOrEqual(44);
-        await page.locator('#bv-close').tap();
-        await expect(card).toBeHidden();
+      const states: [string, (s: Raw['state']) => void, number][] = [
+        ['нова партія', () => {}, 0],
+        ['кредитів 0', (s) => (s.econ.money = 0), 0],
+        ['штат 3, кредитів 0', (s) => (s.econ.money = 300), 3],
+        ['«Покращити» без кредитів', (s) => (s.research.completed.push('lab-extension'), (s.econ.money = 0)), 0],
+        ['«Будується»', (s) => (s.base.build = { place: 0, kind: 'lab', level: 2, ticksLeft: 40 }), 0],
+      ];
+      for (const [state, edit, hire] of states) {
+        await editSave(page, (raw) => edit(raw.state));
+        await page.locator('#geo-tab-base').tap();
+        for (const [place, room] of [
+          [0, 'Лабораторія'],
+          [1, 'Кузня'],
+        ] as const) {
+          const what = `${label}, ${state}, «${room}»`;
+          await page.locator('#bv-place-' + place).tap();
+          const card = page.locator('#bv-card');
+          await expect(card).toContainText(room);
+          if (place === 0)
+            for (const id of ['scientist', 'mechanic', 'alchemist'].slice(0, hire)) await page.locator('#btn-hire-' + id).tap();
+          const m = await card.evaluate((c) => {
+            const tiles = [...c.querySelectorAll<HTMLElement>('.rc-tiles > .rc-tile')].map((t) =>
+              Math.round(t.getBoundingClientRect().top)
+            );
+            const inner = [...c.querySelectorAll<HTMLElement>('button')].map((b) => b.getBoundingClientRect());
+            return {
+              over: c.scrollHeight - c.clientHeight,
+              top: c.getBoundingClientRect().top,
+              cols: tiles.filter((t) => t === tiles[0]).length,
+              maxBottom: Math.max(...inner.map((b) => b.bottom)),
+              maxRight: Math.max(...inner.map((b) => b.right)),
+              minH: Math.min(...inner.map((b) => b.height)),
+              busts: c.querySelectorAll('.rc-bust').length,
+              vh: innerHeight,
+              vw: innerWidth,
+            };
+          });
+          if (place === 0 && hire > 0) expect(m.busts, `${what}: бюсти штату`).toBe(hire);
+          expect(m.over, `${what}: прокрутка всередині картки`).toBeLessThanOrEqual(0);
+          expect(m.cols, `${what}: проєкти в 3 стовпчики`).toBe(3);
+          expect(m.top, `${what}: картка на весь екран`).toBeCloseTo(0, 0);
+          expect(m.maxBottom, `${what}: кнопка нижче вікна`).toBeLessThanOrEqual(m.vh);
+          expect(m.maxRight, `${what}: кнопка за правим краєм`).toBeLessThanOrEqual(m.vw);
+          expect(m.minH, `${what}: ціль дотику («Покращити» — 32 px)`).toBeGreaterThanOrEqual(32);
+          await page.locator('#bv-close').tap();
+          await expect(card).toBeHidden();
+        }
       }
       expect(errors, `${label}: помилки сторінки: ${errors.join(' | ')}`).toEqual([]);
     });
