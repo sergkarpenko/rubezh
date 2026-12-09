@@ -3,8 +3,8 @@
 // e2e/betrayal.scenario.ts.
 import { expect, test, type Page } from '@playwright/test';
 import { campaignTick } from '../src/core/campaign';
-import { CAMPAIGN_POLICY, simulateParty } from '../src/core/party-bot';
 import { geoClock } from '../src/core/geo';
+import { CAMPAIGN_POLICY, simulateParty } from '../src/core/party-bot';
 import { REGION_NAMES } from '../src/core/regions';
 import { createParty, deserializeParty, serializeParty, type Party } from '../src/core/save';
 import { canEnterSiege, enterSiege, type SiegeState } from '../src/core/siege';
@@ -100,8 +100,8 @@ test('п40.5: «Штурм району» в «Операціях» — «Обо
 });
 
 // #778: «Штурм району» зупиняє «+1 доба» (як «Обряд» «Зради»): інакше прогін на добу проскакує вікно штурму (12 год).
-// Хвилину появи штурму знаходить копія партії в Node; сторінка стартує за тік до неї. Інша подія може зупинити
-// раніше — тоді ще клік; без зупинки на штурмі годинник пройшов би далі, а штурм — пропущено.
+// Хвилину появи штурму знаходить копія партії в Node; сторінка стартує за тік до неї, тож один клік «+1 доба» (48 тіків)
+// без зупинки на штурмі пройшов би і появу, і кінець вікна (12 год): штурму в «Операціях» не буде, годинник — далі.
 test('#778: «+1 доба» зупиняється на появі «Штурму району»', async ({ page }) => {
   const errors = watchErrors(page);
   const q = inSiege();
@@ -113,7 +113,7 @@ test('#778: «+1 доба» зупиняється на появі «Штурм�
   p.campaign.incidents.list = [];
   await open(page, serializeParty(p));
   await expect(page.locator('#op-storm')).toHaveCount(0);
-  for (let i = 0; i < 5 && (await page.locator('#op-storm').count()) === 0; i++) await page.locator('#btn-day').click();
+  await page.locator('#btn-day').click();
   await expect(page.locator('#op-storm')).toContainText('Штурм району');
   await expect(page.locator('#clock')).toHaveText(geoClock({ ...p.geo, minute: at }));
   expect(errors).toEqual([]);
