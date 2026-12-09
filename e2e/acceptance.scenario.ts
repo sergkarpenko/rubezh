@@ -3022,6 +3022,9 @@ for (const win of TOUCH_WINDOWS) {
       await page.locator(`input[name="new-game-preset"][value="${PRESET}"]`).check();
       await page.locator('#btn-new-game-start').tap();
       await check('геосцена');
+      // п41.3 (ADR-0279): на старті — порада Яреми 4; в альбомі телефона накриває картину бази — закриваємо, як «Кузню»
+      await expect(page.locator('#tut-card')).toHaveAttribute('data-tut', 'tut-adv-lab');
+      await page.locator('#btn-tut-ok').tap();
       // п25.3 (ADR-0209): картина бази — вкладка «Вузол» (до 1100 px) чи перемикач «Місто · База»; місця, док і
       // картка вільного місця — цілі 44 (iPad в альбомі — кадр поверхів, телефон — гортання вбік), без прокрутки вбік
       const tabbedWin = win.width <= 1100;
@@ -3118,6 +3121,9 @@ for (const win of SMALL_PHONE_WINDOWS) {
       await page.locator(`input[name="new-game-preset"][value="${PRESET}"]`).check();
       await page.locator('#btn-new-game-start').tap();
       await expect(page.locator('#geo-tabs'), `${label}: смуга вкладок`).toBeVisible();
+      // п41.3 (ADR-0279): на старті — порада Яреми 4; на малому екрані накриває картину бази — закриваємо, як «Кузню»
+      await expect(page.locator('#tut-card')).toHaveAttribute('data-tut', 'tut-adv-lab');
+      await page.locator('#btn-tut-ok').tap();
       if (win.portrait) {
         // п34.5 (Т.354, П2): портрет до 479 px — «Меню» і «?» у рядку поради, дубль доби схований, шапка стиснута
         const h = await page.evaluate(() => {
@@ -4052,6 +4058,14 @@ for (const win of [
       await openProbes(page);
       const card = page.locator('#tut-card');
       const shown = async (): Promise<string | null> => ((await card.isVisible()) ? ((await card.getAttribute('data-tut')) ?? null) : null);
+      // п41.3 (ADR-0279): перша картка партії — порада Яреми 4 з портретом Куратора; лічильник — лише пройдені картки
+      await expect(card).toBeVisible();
+      expect(await shown()).toBe('tut-adv-lab');
+      await expect(page.locator('#tut-title')).toHaveText('Порада');
+      await expect(page.locator('#tut-card .story-face')).toBeVisible();
+      await expect(page.locator('#tut-count')).toHaveText('Навчання · 1 з 16');
+      await page.locator('#btn-tut-ok').tap();
+      expect(await shown()).toBeNull();
       if (win.journal === true) {
         await openJournalFromMenu(page, true); // п39.3: журнал — з «Меню»
       }
@@ -4120,12 +4134,21 @@ for (const win of [
       };
       expect(await shown()).toBe('tut-geo');
       await expect(page.locator('#tut-title')).toHaveText('Зонд');
-      await expect(page.locator('#tut-count')).toHaveText('Навчання · 8 з 9');
+      await expect(page.locator('#tut-count')).toHaveText('Навчання · 2 з 16');
+      await expectPlaced(true);
+      await page.locator('#btn-tut-ok').tap();
+      // п41.3: за «Зондом» — порада 1, та сама підсвітка «Операцій» і те саме місце картки
+      expect(await shown()).toBe('tut-adv-probe');
+      await expect(page.locator('#tut-count')).toHaveText('Навчання · 3 з 16');
       await expectPlaced(true);
       await page.locator('#btn-tut-ok').tap();
       expect(await shown()).toBeNull();
       for (let i = 0; i < MAX_TICKS_TO_MISSION && !(await page.locator('#ops button.mission').first().isVisible()); i++)
         await page.locator('#btn-tick').tap();
+      // п41.3: посадка — порада 2 (підсвітка «Операцій», картка повз неї)
+      expect(await shown()).toBe('tut-adv-landing');
+      await expectPlaced(true);
+      await page.locator('#btn-tut-ok').tap();
       await page.locator('#ops button.mission').first().tap();
       await page.locator('#btn-deploy').tap();
       await expect(page.locator('#bctx-turn')).toHaveText('хід 1 · загін');
@@ -4158,6 +4181,10 @@ test('п24.5: картки навчання з мишею — «Кузня» і 
   await page.locator('#new-game-seed').fill(String(SEED));
   await page.locator('#btn-new-game-start').click();
   const card = page.locator('#tut-card');
+  // п41.3 (ADR-0279): перша картка партії — порада Яреми 4
+  await expect(card).toHaveAttribute('data-tut', 'tut-adv-lab');
+  await expect(page.locator('#tut-count')).toHaveText('Навчання · 1 з 15');
+  await page.locator('#btn-tut-ok').click();
   const overlaps = (a: string, b: string): Promise<boolean> =>
     page.evaluate(
       ([a, b]) => {
@@ -4181,7 +4208,7 @@ test('п24.5: картки навчання з мишею — «Кузня» і 
   await page.locator('#geo-view-city').click();
   for (let i = 0; i < MAX_TICKS_TO_MISSION && !(await card.isVisible()); i++) await page.locator('#btn-tick').click();
   await expect(card).toHaveAttribute('data-tut', 'tut-geo');
-  await expect(page.locator('#tut-count')).toHaveText('Навчання · 7 з 8');
+  await expect(page.locator('#tut-count')).toHaveText('Навчання · 3 з 15'); // п41.3: «Порада», «Кузня» і «Зонд»
   expect(await overlaps('#tut-card', '.tut-hl')).toBe(false);
   // п28.2: на 1024 × 768 «Операції» під мапою — картка «Зонд» у правому куті над правою колонкою: ні «Операцій», ні
   // кнопок часу, ні «Місто · База» не накриває

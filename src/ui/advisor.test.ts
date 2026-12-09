@@ -9,7 +9,17 @@ import { TRUST_MISSION_WON, TRUST_PROBE_LEFT_DETECTED } from '../core/regions';
 import { hireScientist, KEY_PROJECTS, SCIENTIST_SALARY } from '../core/research';
 import { createParty, deserializeParty, hintsWithoutTutorial, serializeParty, TUT_KEYS, type Party } from '../core/save';
 import { ADVISOR_TEXTS, advisorFacts, advisorSignal, type AdvisorFacts, type AdvisorKey } from './advisor';
-import { createTutorial, TUT_CARDS, tutorialComplete, tutorialSignals, type TutorialFacts, type TutorialStore } from './tutorial';
+import {
+  ADVISOR_FACE,
+  createTutorial,
+  TUT_CARDS,
+  tutorialComplete,
+  tutorialCount,
+  tutorialSignals,
+  type TutorialFacts,
+  type TutorialStore,
+} from './tutorial';
+import { STORY_SPEAKERS } from './story-texts';
 
 const ADV: AdvisorKey[] = [
   'tut-adv-probe',
@@ -206,6 +216,12 @@ describe('п41.2: поради в черзі навчання — одна ка�
     expect(card()).toBe('tut-adv-lab');
     expect(document.getElementById('tut-text')!.textContent).toBe(ADVISOR_TEXTS['tut-adv-lab']);
     expect(document.getElementById('tut-title')!.textContent).toBe('Порада');
+    // п41.3 (ADR-0279, «Вигляд»): портрет Куратора — кадр сюжетної картки (стовпець 0 assets/speakers.png), 48 px
+    const face = document.querySelector<HTMLElement>('#tut-card .tut-advice .story-face')!;
+    expect(face.dataset.speaker).toBe(String(STORY_SPEAKERS.curator.col));
+    expect(face.style.width).toBe(ADVISOR_FACE + 'px');
+    // аудит PR #784 (низька): лічильник поради — не «0 з 8», а показані з поточною; з мишею «Масштабу» немає
+    expect(document.getElementById('tut-count')!.textContent).toBe('Навчання · 1 з 15');
     click('btn-tut-ok');
     expect(card()).toBeNull();
     t.observe(geoFacts(quiet({ labEmpty: true })));
@@ -217,7 +233,7 @@ describe('п41.2: поради в черзі навчання — одна ка�
     const t = make();
     t.observe(geoFacts(quiet({ missionDone: true, wounded: true, day: 4, spent: true })));
     expect(card()).toBeNull();
-    for (const k of ['tut-adv-trophy', 'tut-adv-wounded', 'tut-adv-day', 'tut-adv-credits'] as const) expect(hints[k]).toBe(true);
+    for (const k of ['tut-adv-trophy', 'tut-adv-wounded', 'tut-adv-day', 'tut-adv-credits'] as const) expect(hints[k]).toBe(false); // п41.3: пройдено без показу
     t.observe(geoFacts(quiet({ missionDone: true, wounded: true, day: 4, spent: true, probeFlying: true })));
     expect(card()).toBe('tut-adv-probe');
     t.reset(); // нова партія: знову перший знімок
@@ -228,6 +244,42 @@ describe('п41.2: поради в черзі навчання — одна ка�
     expect(t.queued()).toEqual(['tut-adv-day']); // друга доба настала на очах — порада в черзі
   });
 
+  it('п41.3: лічильник «N з M» — лише показані картки з поточною; «Масштаб» лише на дотику; картки бою — без портрета', () => {
+    const h = createParty(42).hints;
+    expect(tutorialCount(h, 'tut-adv-lab', false)).toEqual({ shown: 1, total: 15 });
+    expect(tutorialCount(h, 'tut-adv-lab', true)).toEqual({ shown: 1, total: 16 });
+    h['tut-adv-lab'] = true;
+    h['tut-geo'] = false; // закрито дією до показу — у N не йде
+    expect(tutorialCount(h, 'tut-adv-probe', false)).toEqual({ shown: 2, total: 15 });
+    h['tut-forge'] = true;
+    h['tut-zoom'] = true; // з мишею «Масштаб» не рахується ні в N, ні в M
+    expect(tutorialCount(h, 'tut-adv-probe', false)).toEqual({ shown: 3, total: 15 });
+    const t = make();
+    t.observe(geoFacts(quiet({ probeFlying: true, labEmpty: true }), { probeDetected: true }));
+    expect(card()).toBe('tut-geo');
+    expect(document.querySelector('#tut-card .story-face')).toBeNull(); // картка «Зонд» — без портрета
+    click('btn-tut-ok');
+    expect(card()).toBe('tut-adv-probe'); // спершу «де кнопки», потім «чому»
+    expect(document.getElementById('tut-count')!.textContent).toBe('Навчання · 2 з 15');
+  });
+
+  it('аудит PR #785: порада з черги не виринає на екрані результату бою (без фактів порад); на геосцені — нова подія', () => {
+    const t = make();
+    t.observe(geoFacts(quiet({ probeFlying: true }), { probeDetected: true }));
+    expect(card()).toBe('tut-geo');
+    t.observe(geoFacts(quiet({ probeLanded: true }), { probeDetected: true }));
+    expect(t.queued()).toEqual(['tut-adv-landing']);
+    t.observe(geoFacts(undefined, { inBattle: true })); // місію запущено, не закривши «Зонд»
+    expect(card()).toBeNull();
+    t.observe(geoFacts(undefined)); // екран результату: не бій, але факти порад не передаються
+    expect(card()).toBeNull();
+    expect(hints['tut-adv-landing']).toBeUndefined();
+    t.observe(geoFacts(quiet({ missionDone: true }))); // геосцена: зонд уже не на землі — порада 2 зникає з черги
+    expect(card()).toBe('tut-adv-trophy');
+    expect(t.queued()).toEqual([]);
+    expect(hints['tut-adv-landing']).toBeUndefined(); // покажеться на наступній посадці
+  });
+
   it('порада 5 підсвічує панель «Фінанси» цілком (за заголовком, без нового id)', () => {
     const t = make();
     t.observe(geoFacts(quiet()));
@@ -236,11 +288,11 @@ describe('п41.2: поради в черзі навчання — одна ка�
     expect(document.querySelector('h2[data-icon="finance"]')!.closest('section')!.classList.contains('tut-hl')).toBe(true);
   });
 
-  it('техноманта найнято до показу — порада «Лабораторії» не з’являється, ключ — показано', () => {
+  it('техноманта найнято до показу — порада «Лабораторії» не з’являється, ключ — пройдено без показу (false)', () => {
     const t = make();
     t.observe(geoFacts(quiet()));
     expect(card()).toBeNull();
-    expect(hints['tut-adv-lab']).toBe(true);
+    expect(hints['tut-adv-lab']).toBe(false); // п41.3: пройдено без показу — у лічильник не йде
   });
 
   it('перший зонд: спершу «Зонд», потім порада 1 з підсвіткою «Операцій»; зонд сів, поки порада чекала, — її прибрано, далі порада 2', () => {
@@ -271,7 +323,8 @@ describe('п41.2: поради в черзі навчання — одна ка�
     t.observe(geoFacts(quiet({ labEmpty: true, day: 2 })));
     expect(card()).toBe('tut-adv-lab');
     click('btn-tut-skip');
-    for (const k of ADV) expect(hints[k]).toBe(true);
+    // п41.3: показана порада — true, пропущені — false (лічильник рахує лише показані)
+    for (const k of ADV) expect(hints[k]).toBe(k === 'tut-adv-lab');
     t.observe(geoFacts(quiet({ spent: true, wounded: true })));
     expect(card()).toBeNull();
 

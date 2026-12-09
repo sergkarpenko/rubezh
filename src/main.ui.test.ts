@@ -857,6 +857,10 @@ describePage('панель збереження: 3 слоти, лише на г�
     const probesBefore = $('ops').textContent;
     const rosterBefore = $('roster').textContent;
     expect($('clock').textContent).toBe('Д1 03:30'); // 7-й тік (детерміновано, сід 27; п23.2: радар 5 — бонус «Шпилі»)
+    // п41.3: картки навчання й поради Яреми, що чекають у черзі, — закрити до сейва: інакше перша з них покажеться
+    // після завантаження й допише свій ключ у hints (показ — не зміна гри, але сейви тоді різняться)
+    for (let i = 0; i < 20 && !$('tut-card').classList.contains('hidden'); i++) btn('btn-tut-ok').click();
+    expect($('tut-card').classList.contains('hidden')).toBe(true); // аудит PR #785: черга порожня
 
     btn('btn-save-1').click();
     expect($('log').textContent).toContain('Збережено: слот 1');
@@ -4539,15 +4543,28 @@ describeScenario('п24.5: картки навчання — геосцена, б
 
   step('виявлений зонд — картка «Зонд» з підсвіткою «Операцій»; «Зрозуміло» закриває; вихід — без підтвердження', () => {
     startParty('42');
-    expect(tut()).toBeNull(); // старт партії — карток немає (зонда ще не видно, «Кузня» поза вікном у jsdom)
+    // п41.3 (ADR-0279): старт партії — порада Яреми 4 («Лабораторія» порожня) з портретом Куратора; зонда ще не видно,
+    // «Кузня» поза вікном у jsdom
+    expect(tut()).toBe('tut-adv-lab');
+    expect($('tut-title').textContent).toBe('Порада');
+    expect($('tut-text').textContent).toBe('Протоколи ведуть до Брами. Найміть техноманта в «Лабораторії» (10 кр. за добу).');
+    expect(document.querySelector('#tut-card .story-face')).not.toBeNull();
+    expect($('tut-count').textContent).toBe('Навчання · 1 з 15'); // з мишею «Масштабу» немає
+    btn('btn-tut-ok').click();
+    expect(tut()).toBeNull();
     for (let i = 0; i < 200 && tut() === null; i++) btn('btn-tick').click();
     expect(tut()).toBe('tut-geo');
     expect($('tut-title').textContent).toBe('Зонд');
     expect($('tut-text').textContent).toBe(
       'Рядок зонда — в «Операціях»: поки летить — «✦ Перехопити», після посадки — «▶ Запустити місію».'
     );
-    expect($('tut-count').textContent).toBe('Навчання · 7 з 8'); // з мишею «Масштабу» немає
+    expect($('tut-count').textContent).toBe('Навчання · 2 з 15'); // п41.3: лише пройдені картки — «Порада» і «Зонд»
     expect($('ops-panel').classList.contains('tut-hl')).toBe(true); // п28.2: панель «Операції»
+    btn('btn-tut-ok').click();
+    // п41.3 (ADR-0279): за «Зондом» («де кнопки») — порада 1 («чому»), та сама підсвітка «Операцій»
+    expect(tut()).toBe('tut-adv-probe');
+    expect($('tut-count').textContent).toBe('Навчання · 3 з 15');
+    expect($('ops-panel').classList.contains('tut-hl')).toBe(true);
     btn('btn-tut-ok').click();
     expect(tut()).toBeNull();
     expect(document.querySelector('.tut-hl')).toBeNull();
@@ -4773,6 +4790,9 @@ describe('п27.3: сюжетна картка на сторінці', () => {
     expect($('tut-card').classList.contains('hidden')).toBe(true);
     card().querySelector<HTMLButtonElement>('.story-pick')!.click();
     expect(card().classList.contains('hidden')).toBe(true);
+    // п41.3 (ADR-0279): порада 4 з'явилась після стартової картки й чекала під «Першим зондом» — одна картка за раз
+    expect($('tut-card').dataset.tut).toBe('tut-adv-lab');
+    btn('btn-tut-ok').click();
     expect($('tut-card').dataset.tut).toBe('tut-geo'); // навчання — після сюжетної картки
     expect($('tut-card').classList.contains('hidden')).toBe(false);
   });

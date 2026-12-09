@@ -85,6 +85,7 @@ import { AnimEngine, calmAnim, geoTrailPoints, makeGeoScanAnim, makeGeoTrailAnim
 // змін» для підтвердження виходу (той самий детермінований стан, без дублів).
 import { createParty, progressSnapshot, type Party } from './core/save';
 import { hiddenFrom, seenEnemies } from './core/combat';
+import { advisorFacts } from './ui/advisor';
 import { createTutorial, tutorialComplete, type TutorialFacts } from './ui/tutorial';
 import { allowancePct, campaignTick, ngTier, salaryPct, type DifficultyPreset } from './core/campaign';
 import { chooseStory, dismissStory, storyTick } from './core/story';
@@ -529,7 +530,7 @@ function tutorialObserve(): void {
   const geoNew = p.geo.log.slice(tutGeoSeen);
   tutGeoSeen = p.geo.log.length;
   // аудит PR #569: навчання вимкнено чи все показано — курсори зсунуто, решту фактів кадр за кадром не рахуємо
-  if (!tutorial.enabled() || (tutorial.current() === null && tutorialComplete(p.hints))) {
+  if (!tutorial.enabled() || (tutorial.current() === null && tutorialComplete(p.hints, true))) {
     tutorial.observe(null);
     return;
   }
@@ -553,6 +554,8 @@ function tutorialObserve(): void {
     interceptStarted: geoNew.some((e) => e.type === 'intercept_start'),
     forgeShown: m === null && fr !== undefined && fr.height > 0 && fr.top < window.innerHeight && fr.bottom > 0,
     forgeOrdered: p.workshop.queue.length > 0,
+    // п41.3 (ADR-0279): поради Яреми — лише на геосцені (у бою й на екрані результату факти не рахуємо)
+    ...(m === null ? { advisor: advisorFacts(p) } : {}),
   });
 }
 
