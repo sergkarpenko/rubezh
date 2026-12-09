@@ -99,6 +99,8 @@ import geoNodeDawnUrl from '../assets/geo-node-dawn.png';
 import geoNodeBrassUrl from '../assets/geo-node-brass.png';
 import lowCoverUrl from '../assets/low-cover.png';
 import missionObjectsUrl from '../assets/mission-objects.png';
+import turretDawnUrl from '../assets/turret-dawn.png';
+import turretBrassUrl from '../assets/turret-brass.png';
 import incidentIconsUrl from '../assets/incident-icons.png';
 import districtTilesUrl from '../assets/district-tiles.png';
 import floorWestUrl from '../assets/district-floor-west.webp';
@@ -511,13 +513,35 @@ export function lowCoverCol(x: number, y: number): number {
 // кадри 96 × 96 як в атласі бійців; конвертер scripts/assets/convert_p29_t293.py) — генератор «Оборони», вузол щита
 // Вартового, лігво матки, техномант «Ескорту». Без аркуша, а також знищений чи загиблий — кодом, як на п29.4–п29.5.
 // п31.5 (Т.330, ADR-0261 п. 6; 230 (а)): 576 × 96 — якір Розриву і зруйнований якір (`convert_p31_t330.py`).
-export const MISSION_OBJECT_COL = { generator: 0, node: 1, lair: 2, technomancer: 3, anchor: 4, anchorBroken: 5 } as const;
+// п39.5 (Т.395, ADR-0276 п. 6): 768 × 96 — стовпці 6–7: турель штурму і знищена турель (`convert_p39_t395.py`).
+export const MISSION_OBJECT_COL = {
+  generator: 0,
+  node: 1,
+  lair: 2,
+  technomancer: 3,
+  anchor: 4,
+  anchorBroken: 5,
+  turret: 6,
+  turretDead: 7,
+} as const;
 export type MissionObject = keyof typeof MISSION_OBJECT_COL;
 let missionObjectsImg: CanvasImageSource | null = null;
+// п39.5 (Т.395; ADR-0275 п. 3 — сенсор турелі в акценті теми): жива турель тем «Світанок» і «Латунь і пара» — кадр
+// з перефарбованими вогнями (assets/turret-{dawn,brass}.png 96 × 96, scripts/assets/theme_turret_t395.py); поки не
+// завантажено — кадр неону з аркуша
+const turretThemeImgs: Partial<Record<ThemeId, CanvasImageSource>> = {};
 export function initMissionObjects(load: LoadMetroAsset): void {
   missionObjectsImg = null;
+  delete turretThemeImgs.dawn;
+  delete turretThemeImgs.brass;
   load(missionObjectsUrl, (img) => {
     missionObjectsImg = img;
+  });
+  load(turretDawnUrl, (img) => {
+    turretThemeImgs.dawn = img;
+  });
+  load(turretBrassUrl, (img) => {
+    turretThemeImgs.brass = img;
   });
 }
 // кадр фігури — та сама геометрія, що в бійця (unitFrameOrigin: ноги на UNIT_FEET_DY нижче центру клітинки)
@@ -1011,8 +1035,12 @@ function drawFootRing(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
 // п18.5 (ADR-0157; рішення власника «А. Кодом»): турель бази — шестикутна основа, башта і ствол
 // у бік погляду (flip) на висоті башти — нижче плашки HP у куті клітинки; трасер пострілу турелі
 // стартує з кінчика ствола (turretMuzzle; підказку MuzzleHint.turret дає battle.ts).
-const TURRET_HEAD_DY = -4; // центр башти — 4 px вище центру клітинки
-const TURRET_BARREL = 21; // кінчик ствола — 21 px від центру по горизонталі
+// п39.5 (Т.395, ADR-0276 п. 6; рішення власника «Як радиш · схвалюю»): кадр Gemini з аркуша mission-objects
+// (стовпці turret / turretDead, натив — праворуч, як оперативник); без аркуша — кодом, як було.
+// Кінчик ствола кадру — (85, 58) у кадрі 96 (scripts/assets/p39-t395-report.json, «muzzle»): на полі
+// unitFrameOrigin + 85 × 68/96 = cx + 26, cy − 47 + 58 × 68/96 = cy − 6 (кодом — та сама точка).
+const TURRET_HEAD_DY = -6; // висота ствола — 6 px вище центру клітинки
+const TURRET_BARREL = 26; // кінчик ствола — 26 px від центру по горизонталі
 export function turretMuzzle(flip: boolean, cx: number, cy: number, recoil = 0): { x: number; y: number } {
   const dir = flip ? -1 : 1;
   return { x: cx + dir * (TURRET_BARREL - recoil), y: cy + TURRET_HEAD_DY };
@@ -1023,6 +1051,33 @@ const TURRET_EDGE = '#c9ced6';
 export function drawTurretSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
   const flip = u.flip === true;
   const recoil = u.recoil ?? 0;
+  if (missionObjectsImg !== null) {
+    // кадр аркуша: віддача — назад від погляду (як у бійця), загибла — основа без башти; дзеркало — навколо cx
+    const o = unitFrameOrigin(u.cx, u.cy);
+    const themed = u.hp > 0 ? turretThemeImgs[themeOf(pal)] : undefined; // вогні — в акценті теми (ADR-0275 п. 3)
+    const col = themed !== undefined ? 0 : MISSION_OBJECT_COL[u.hp > 0 ? 'turret' : 'turretDead'];
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    if (flip) {
+      ctx.translate(u.cx, 0);
+      ctx.scale(-1, 1);
+      ctx.translate(-u.cx, 0);
+    }
+    ctx.drawImage(
+      themed ?? missionObjectsImg,
+      col * ATLAS_FRAME,
+      0,
+      ATLAS_FRAME,
+      ATLAS_FRAME,
+      o.x - (u.hp > 0 ? recoil : 0),
+      o.y,
+      UNIT_DRAW,
+      UNIT_DRAW
+    );
+    ctx.restore();
+    return;
+  }
   const by = u.cy + 9; // центр основи — над кільцем (нижня дуга кільця лишається видимою)
   ctx.fillStyle = u.hp > 0 ? TURRET_BODY : '#3a3f47';
   ctx.strokeStyle = TURRET_EDGE;

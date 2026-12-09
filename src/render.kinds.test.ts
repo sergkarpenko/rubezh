@@ -174,7 +174,7 @@ describe('п18.5: турель і портал Брами', () => {
       drawUnitSprite(r.ctx, view({ flip }));
       expect(atlasRows(r.calls)).toEqual([]);
       const m = turretMuzzle(flip, 100, 100, 0);
-      expect(m).toEqual({ x: flip ? 79 : 121, y: 96 });
+      expect(m).toEqual({ x: flip ? 74 : 126, y: 94 }); // п39.5: кінчик ствола кадру Gemini (p39-t395-report.json)
       expect(m.y).toBeGreaterThan(100 - 12); // плашка HP — до cy − 12
       expect(r.calls.some((c) => c.m === 'lineTo' && c.args[0] === m.x && c.args[1] === m.y)).toBe(true);
       expect(r.calls.filter((c) => c.m === 'arc').length).toBe(2); // башта і сенсор
@@ -194,7 +194,7 @@ describe('п18.5: турель і портал Брами', () => {
     const tr = makeTracerAnim('player', { x: 2, y: 2 }, { x: 8, y: 2 }, true);
     const r = frame(tr, 1, { side: 'player', flip: false, turret: true });
     const start = r.calls.find((c) => c.m === 'moveTo')!;
-    expect(start.args[1]).toBe(2 * 48 + 24 - 4);
+    expect(start.args[1]).toBe(2 * 48 + 24 - 6); // п39.5: ствол кадру Gemini — 6 px вище центру
     expect(start.args[0] as number).toBeGreaterThan(2 * 48 + 24 + 15);
   });
 

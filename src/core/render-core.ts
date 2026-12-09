@@ -89,7 +89,7 @@ export const GEO_ICON_PX: Readonly<Record<GeoIcon, number>> = {
   harvester: 40,
   interceptor: 34,
   node: 48,
-  hangar: 36,
+  hangar: 42, // п39.5: значок Gemini по діагоналі з тінню — 36 px читався дрібно
   gate: 46,
 };
 
@@ -1282,7 +1282,7 @@ export interface FighterLook {
 }
 
 // п18.4 (ADR-0156): турель бази (id 't1', 't2'; п25.5 — до 't4' з турелями постів) — сіре кільце; сірий не збігається з кольорами
-// бійців і типів ворогів. п18.5 (ADR-0157): силует турелі — кодом (drawTurretSprite у render.ts).
+// бійців і типів ворогів. п18.5 (ADR-0157): силует турелі — кодом (drawTurretSprite у render.ts); п39.5 (ADR-0276) — кадр Gemini.
 export const TURRET_RING = '#9aa1ab';
 
 // п22.6 (ADR-0188): колір виводку — аура під ворогом, кільце бюста в меню і вінець чемпіона;
