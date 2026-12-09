@@ -40,9 +40,15 @@ async function newParty(page: Page, tutorial: 'on' | 'off', touch: boolean): Pro
     const log: string[] = [];
     (window as unknown as { __tutLog: string[] }).__tutLog = log;
     const card = document.getElementById('tut-card')!;
+    let last: string | null = null;
     const push = (): void => {
       const k = card.dataset.tut;
-      if (k !== undefined && !card.classList.contains('hidden') && log[log.length - 1] !== k) log.push(k);
+      if (k === undefined || card.classList.contains('hidden')) {
+        last = null; // картку сховано — повторний показ того самого ключа теж запишеться
+        return;
+      }
+      if (last !== k) log.push(k);
+      last = k;
     };
     new MutationObserver(push).observe(card, { attributes: true, childList: true });
     push();
@@ -96,17 +102,18 @@ test('п41.7: кожна порада Яреми — один раз, і піс�
   expect(await cardKey(page)).toBeNull();
   expect(await tickUntilCard(page), 'зонд летить — картка «Зонд»').toBe('tut-geo');
   await closeCard(page);
-  expect((await tickUntilCard(page, 60)) ?? (await cardKey(page)), 'за «Зондом» — порада 1').toBe('tut-adv-probe');
+  expect(await tickUntilCard(page, 60), 'за «Зондом» — порада 1').toBe('tut-adv-probe');
   await closeCard(page);
   await saveSlot1(page);
   // повторне завантаження того самого збереження: показані ключі — у `Party.hints`, порад 4 і 1 вдруге немає
   await loadSlot1(page);
-  await page.waitForTimeout(300);
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); // кадри без тіків
   expect(await cardKey(page), 'після завантаження показані поради не повертаються').toBeNull();
   expect(await tickUntilCard(page), 'далі — порада 2 (зонд сів)').toBe('tut-adv-landing');
   await closeCard(page);
   // ще кілька тіків: жодна з показаних порад не з'являється вдруге
   for (let i = 0; i < 30; i++) await page.evaluate(() => (document.getElementById('btn-tick') as HTMLButtonElement).click());
+  expect([null, 'tut-adv-day'], 'порада 2 не повернулась').toContain(await cardKey(page));
   const log = await tutLog(page);
   expect(log.slice(0, 4), 'порядок карток').toEqual(['tut-adv-lab', 'tut-geo', 'tut-adv-probe', 'tut-adv-landing']);
   expect(new Set(log).size, 'кожна картка — один раз: ' + log.join(', ')).toBe(log.length); // далі може бути порада 5 (доба 2)
@@ -153,7 +160,6 @@ test('п41.7: «Пропустити навчання» на пораді — к
   expect(await tickUntilCard(page), 'після «Пропустити» поради 1 і 2 не показують').toBeNull();
   await saveSlot1(page);
   await loadSlot1(page);
-  await page.waitForTimeout(300);
   expect(await tickUntilCard(page, 60), 'після завантаження пропущені поради не повертаються').toBeNull();
   expect(await tutLog(page)).toEqual(['tut-adv-lab']);
   expect(errors).toEqual([]);
@@ -194,6 +200,7 @@ for (const win of [
         });
       const expectPlaced = async (label: string): Promise<void> => {
         const g = await geometry();
+        expect(g.time.length, `${label}: кнопки часу й «Меню» у вікні`).toBeGreaterThanOrEqual(3);
         const [l, t, r, b] = g.card;
         expect(l, `${label}: картка не лівіше за вікно`).toBeGreaterThanOrEqual(0);
         expect(t, `${label}: картка не вище за вікно`).toBeGreaterThanOrEqual(0);
