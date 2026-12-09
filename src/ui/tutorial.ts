@@ -40,7 +40,7 @@ const ADVICE_TARGETS: Record<AdvisorKey, string | undefined> = {
   'tut-adv-landing': '#ops-panel',
   'tut-adv-trophy': undefined,
   'tut-adv-lab': undefined,
-  'tut-adv-wounded': '#finance-panel',
+  'tut-adv-wounded': 'h2[data-icon="finance"]', // заголовок «Фінансів» — підсвічується вся панель (target)
   'tut-adv-day': '#threat',
   'tut-adv-credits': '#regions-panel',
 };

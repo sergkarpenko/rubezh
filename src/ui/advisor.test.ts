@@ -190,7 +190,7 @@ describe('п41.2: поради в черзі навчання — одна ка�
   beforeEach(() => {
     document.body.innerHTML =
       '<section class="panel" id="ops-panel"><h2>Операції</h2><div id="ops"></div></section>' +
-      '<section class="panel" id="finance-panel"><h2>Фінанси</h2></section><span class="chip" id="threat"></span><div class="hidden" id="tut-card" role="status" aria-live="polite"></div>';
+      '<section class="panel"><h2 data-icon="finance">Фінанси</h2></section><span class="chip" id="threat"></span><div class="hidden" id="tut-card" role="status" aria-live="polite"></div>';
     hints = createParty(42).hints;
     overlay = false;
     mem = new Map();
@@ -226,6 +226,14 @@ describe('п41.2: поради в черзі навчання — одна ка�
     expect(card()).toBe('tut-adv-lab');
     t.observe(geoFacts(quiet({ labEmpty: true, day: 2 })));
     expect(t.queued()).toEqual(['tut-adv-day']); // друга доба настала на очах — порада в черзі
+  });
+
+  it('порада 5 підсвічує панель «Фінанси» цілком (за заголовком, без нового id)', () => {
+    const t = make();
+    t.observe(geoFacts(quiet()));
+    t.observe(geoFacts(quiet({ wounded: true })));
+    expect(card()).toBe('tut-adv-wounded');
+    expect(document.querySelector('h2[data-icon="finance"]')!.closest('section')!.classList.contains('tut-hl')).toBe(true);
   });
 
   it('техноманта найнято до показу — порада «Лабораторії» не з’являється, ключ — показано', () => {
