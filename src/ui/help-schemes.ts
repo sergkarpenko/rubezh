@@ -222,7 +222,7 @@ export function siegeScheme(): string {
     const l = SIEGE_ASSAULT_DAYS.map((d) => dayOrd(d, acc));
     return l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' і ' + l[l.length - 1];
   };
-  const every = SIEGE_ENEMY_DAYS === 1 ? 'щодоби' : 'кожні ' + plural(SIEGE_ENEMY_DAYS, 'доба', 'доби', 'діб');
+  const every = (SIEGE_ENEMY_DAYS as number) === 1 ? 'щодоби' : 'кожні ' + plural(SIEGE_ENEMY_DAYS, 'доба', 'доби', 'діб');
   return scheme(
     'hs-siege',
     'Облога міста: ' +
