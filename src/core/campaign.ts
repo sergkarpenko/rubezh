@@ -29,6 +29,7 @@ import type { EconomyState } from './economy';
 import { createIncidents, incidentsTick, type IncidentsState } from './incidents';
 import type { DoctrineId } from './doctrine';
 import { betrayalThreat, betrayalTick, type BetrayalState } from './betrayal';
+import { siegeActive, siegeAssaultTick, siegeThreat, siegeTick, type SiegeState } from './siege';
 
 // п18.3 (ADR-0153 п. 13): числа шкали загрози — перемір probe п18.6 без змін (ADR-0158).
 export const THREAT_MAX = 100; // загроза 100 — поразка партії
@@ -141,6 +142,8 @@ export interface CampaignState {
   threatCarry?: number;
   // п36.6 (ADR-0270): «Зрада в місті» — після третьої перемоги; без поля — режиму не було.
   betrayal?: BetrayalState;
+  // п40.2 (ADR-0277): «Облога міста» — після третьої перемоги; без поля — облоги не було.
+  siege?: SiegeState;
 }
 
 // п30.2 (ADR-0247; ADR-0246 п. 11, рішення власника «Три, як в ADR»): союзник розвилки діє до кінця партії.
@@ -230,7 +233,7 @@ export function threatDelta(log: GeoEvent[], i: number): number {
   // п30.8 (ADR-0253, рішення власника: поразка — як «Серце»): програний фінал — +20 і ходи понад ліміт
   if (e.type === 'finale_lost') return THREAT_HEART_LOST + e.over * THREAT_PER_EXTRA_TURN;
   if (e.type === 'story_choice') return e.threat ?? 0; // п27.2 (ADR-0221): вибір на сюжетній картці
-  return betrayalThreat(e); // п36.6 (ADR-0270)
+  return betrayalThreat(e) + siegeThreat(e); // п36.6 (ADR-0270), п40.2 (ADR-0277)
 }
 
 function countEvents(log: GeoEvent[], type: GeoEvent['type']): number {
@@ -348,10 +351,13 @@ export function campaignTick(ctx: CampaignContext, campaign: CampaignState): voi
   if (campaign.status !== 'триває') return;
   const log = ctx.geo.log;
   // п23.4: інциденти — до довіри, тож пропущений інцидент знімає довіру тим самим тіком.
-  incidentsTick(campaign.incidents, log, campaign.regions, ctx.seed, ctx.geo.minute, geoDay(ctx.geo), campaign.threat); // п29.5
+  // п40.2 (ADR-0277 п. 3): під час облоги «Штурм району» замість звичайних інцидентів — доби минають без появи
+  const incidentSeed = siegeActive(campaign) ? undefined : ctx.seed;
+  incidentsTick(campaign.incidents, log, campaign.regions, incidentSeed, ctx.geo.minute, geoDay(ctx.geo), campaign.threat); // п29.5
   // п19.2 (ADR-0159 п. 11): довіра — до загрози; її події ('region_trust', 'region_out') загрози не змінюють.
   // п36.6 (ADR-0270): «Обряд» і ритуал — до довіри й загрози, тож їхні події рахує той самий тік.
   if (campaign.betrayal) betrayalTick(campaign.betrayal, log, campaign.regions, ctx.seed, ctx.geo.minute, geoDay(ctx.geo));
+  if (campaign.siege) siegeTick(campaign.siege, log, campaign.regions, ctx.seed, ctx.geo.minute, geoDay(ctx.geo)); // п40.2
   campaign.trustCursor = regionsTick(campaign.regions, log, campaign.trustCursor, ctx.geo.minute);
   while (campaign.threatCursor < log.length) {
     const i = campaign.threatCursor;
@@ -382,6 +388,11 @@ export function campaignTick(ctx: CampaignContext, campaign: CampaignState): voi
     campaign.assaults = done + 1;
     campaign.assaultPending = true;
     log.push({ type: 'base_assault', threshold: ASSAULT_THRESHOLDS[done], minute: ctx.geo.minute });
+    campaign.threatCursor = log.length;
+  }
+  // п40.2 (ADR-0277 п. 4): штурм бази облоги на 4-ту і 8-му добу — після порогу (збіглися — один бій)
+  if (campaign.siege) {
+    siegeAssaultTick(campaign, log, ctx.geo.minute, geoDay(ctx.geo));
     campaign.threatCursor = log.length;
   }
 }
