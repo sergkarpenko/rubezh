@@ -190,7 +190,8 @@ for (const win of windows) {
   await snap('geo');
   // Т.268 (ADR-0219): дотик без смуги вкладок (iPad в альбомі) — журнал значком у заголовку «Геосцени»; п28.3 — і на
   // смузі вкладок (значок у шапці, журнал на весь екран); розгорнутий
-  if (await clickIfVisible(p, '#log-badge')) {
+  // п39.3 (ADR-0276 п. 3): журнал — пункт «Журнал» у «Меню»
+  if ((await clickIfVisible(p, '#btn-menu')) && (await clickIfVisible(p, '#btn-menu-log'))) {
     await snap('log-open');
     await p.locator('#btn-log-expand').click();
   }

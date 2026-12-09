@@ -237,7 +237,8 @@ describe('П12.2: «Продовжити» і вікно «Меню» гри (AD
     screens.showGame();
     screens.openMenu();
     const items = [...$('game-menu').querySelectorAll('button')].map((b) => b.id);
-    expect(items).toEqual(['btn-menu-save', 'btn-menu-settings', 'btn-menu-help', 'btn-menu-exit', 'btn-menu-close']);
+    // п39.3 (ADR-0276 п. 3): «Журнал» — під «Як грати»
+    expect(items).toEqual(['btn-menu-save', 'btn-menu-settings', 'btn-menu-help', 'btn-menu-log', 'btn-menu-exit', 'btn-menu-close']);
     expect(btn('btn-menu-save').textContent).toBe('Збереження');
     expect(btn('btn-menu-save').dataset.icon).toBe('save'); // іконку ставить decorateIcons (main.ts)
     btn('btn-menu-save').click();

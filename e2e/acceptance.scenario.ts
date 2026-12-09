@@ -189,6 +189,18 @@ async function openSave(page: Page): Promise<void> {
   await expect(page.locator('#save-dialog')).toBeVisible();
 }
 
+// п39.3 (ADR-0276 п. 3): журнал — пункт «Журнал» у «Меню» під «Як грати»; вікно меню закривається, журнал розгорнуто
+// (поза боєм — «✕»), фокус — на кнопці закриття журналу. touch — тапи (контекст із дотиком)
+async function openJournalFromMenu(page: Page, touch = false): Promise<void> {
+  const press = (sel: string): Promise<void> => (touch ? page.locator(sel).tap() : page.locator(sel).click());
+  await press('#btn-menu');
+  await expect(page.locator('#btn-menu-help + #btn-menu-log'), '«Журнал» — під «Як грати»').toBeVisible();
+  await press('#btn-menu-log');
+  await expect(page.locator('#game-menu'), '«Журнал» закриває вікно меню').toBeHidden();
+  await expect(page.locator('#journal')).toHaveClass(/expanded/);
+  await expect(page.locator('#btn-log-expand')).toBeFocused();
+}
+
 // Т.123 (ADR-0114): векторні іконки — svg заданого розміру в межах своєї кнопки і по її центру (іконка
 // над підписом, як канва на main: у рядку з підписом кнопка вкладки ширшає на 16 px); малюнок у сітці
 // 24 × 24 з запасом на половину лінії (getBBox — справжні межі з дугами й відносними відрізками).
@@ -656,7 +668,7 @@ test('сценарій приймання ADR-0030: партія → місія 
       });
     await expect(page.locator('body')).toHaveClass(/log-badged/);
     await expect(page.locator('#journal'), 'смуги журналу під мапою немає').toBeHidden();
-    await expect(page.locator('#log-badge')).toBeVisible();
+    await expect(page.locator('#log-badge'), 'п39.3: значка журналу в заголовку немає').toHaveCount(0);
     const m = await fits();
     expect(m.page, 'сторінка вища за вікно').toBeLessThanOrEqual(m.win);
     expect(m.opsBottom, '«Операції» нижче вікна').toBeLessThanOrEqual(m.win);
@@ -664,7 +676,7 @@ test('сценарій приймання ADR-0030: партія → місія 
     expect(m.map, 'карта нижча за 0,45 вікна').toBeGreaterThanOrEqual(m.win * 0.45);
     expect(m.gap, 'порожнеча між картою і «Операціями»').toBeLessThanOrEqual(16);
     expect(m.status, 'права колонка порожня більш як наполовину').toBeGreaterThanOrEqual(0.5);
-    await page.locator('#log-badge').click();
+    await openJournalFromMenu(page); // п39.3 (ADR-0276 п. 3): журнал — пункт «Журнал» у «Меню»
     await expect(page.locator('#log-tab-econ')).toBeVisible();
     await expectIcons(page, '#log-tabs button svg.tab-icon', 16, 5); // Т.123: іконки фільтрів журналу
     await expect(page.locator('#btn-log-expand')).toHaveText('✕');
@@ -677,7 +689,7 @@ test('сценарій приймання ADR-0030: партія → місія 
     expect(open.log).toBeGreaterThanOrEqual(200);
     await page.locator('#btn-log-expand').click();
     await expect(page.locator('#journal')).toBeHidden();
-    await expect(page.locator('#log-badge')).toBeFocused();
+    await expect(page.locator('#btn-menu'), 'п39.3: фокус — на «Меню», звідки відкривали').toBeFocused();
   });
 
   // п25.4 (ADR-0210; рішення власника «А. Вкладки груп і плитки»): «Дослідження» і «Кузня» — картки «Лабораторії» й «Кузні»
@@ -865,7 +877,6 @@ test('сценарій приймання ADR-0030: партія → місія 
         row: r.top < h2.bottom && r.bottom > h2.top && r.left >= h2.right,
         fits: s.scrollWidth <= s.clientWidth,
         headTail: document.getElementById('geo-head')!.getBoundingClientRect().bottom - h2.bottom,
-        badge: document.getElementById('log-badge')!.getBoundingClientRect().height,
       };
       rest.textContent = was;
       return out;
@@ -875,9 +886,9 @@ test('сценарій приймання ADR-0030: партія → місія 
     expect(narrow.label, 'aria-label — не повний текст поради з префіксом').toBe(true);
     expect(narrow.row, 'найдовша порада на 920 px — не в одному ряду з «Геосцена»').toBe(true);
     expect(narrow.fits, 'найдовшу пораду обрізано на 920 px').toBe(true);
-    // п28.2 (ADR-0229 п. 4): з найдовшою порадою на 920 px значок журналу (24 px) переходить другим рядом праворуч —
-    // поради це не зсуває; на 1024 × 768 вище — заголовок в один ряд разом зі значком
-    expect(narrow.headTail, 'заголовок «Геосцени» вищий за назву і ряд значка на 920 px').toBeLessThanOrEqual(9 + narrow.badge + 4);
+    // п28.2 (ADR-0229 п. 4): з найдовшою порадою на 920 px значок журналу (24 px) переходив другим рядом праворуч;
+    // п39.3 (ADR-0276 п. 3): значка немає — заголовок в один ряд (поле 9 px під назвою, як на 1024 × 768)
+    expect(narrow.headTail, 'заголовок «Геосцени» вищий за назву на 920 px').toBeLessThanOrEqual(9 + 4);
     // межа @media: 940 px — префікс сховано, 941 px — видно (аудит Vibe PR #412)
     const prefixAt = async (width: number): Promise<string> => {
       await page.setViewportSize({ width, height: 800 });
@@ -2654,8 +2665,9 @@ async function expectGeoTabs(page: Page, label: string, tabbed: boolean): Promis
     expect(st.titles, `${label}: панелі вкладки «${tab}» (згори вниз)`).toEqual(
       album ? ['Геосцена', 'Мета кампанії', 'Операції', 'Ангар'] : want
     );
-    // п28.3 (рішення власника «А. У шапці»: «видно на всіх вкладках»; аудит PR #604)
-    await expect(page.locator('#log-badge'), `${label}, «${tab}»: значок журналу`).toBeVisible();
+    // п28.3 (аудит PR #604), п39.3 (ADR-0276 п. 3): журнал — з «Меню», видного на всіх вкладках; значка в шапці немає
+    await expect(page.locator('#btn-menu'), `${label}, «${tab}»: «Меню»`).toBeVisible();
+    await expect(page.locator('#log-badge'), `${label}, «${tab}»: значка журналу немає`).toHaveCount(0);
     expect(st.small, `${label}: кнопки смуги менші за 44 × 44`).toEqual([]);
     expect(st.barBottom, `${label}: смуга внизу вікна`).toBeCloseTo(st.vh, 0);
     expect(st.hscroll, `${label}, «${tab}»: прокрутка вбік`).toBe(false);
@@ -2671,21 +2683,10 @@ async function expectGeoTabs(page: Page, label: string, tabbed: boolean): Promis
       expect(st.geo.bottom, `${label}: мапа під смугою вкладок`).toBeLessThanOrEqual(st.barTop);
     }
   }
-  // п28.3 (ADR-0228 EARS 2, 5; рішення власника Т.282 «А. У шапці»): три вкладки; значок журналу — у шапці праворуч від
-  // «Наступного кроку» (44 px, у межах шапки); тап — журнал замість панелей вкладки під шапкою, над смугою
+  // п28.3 (ADR-0228 EARS 2, 5): три вкладки; п39.3 (ADR-0276 п. 3): журнал — пункт «Журнал» у «Меню» (до п39.3 — значок у
+  // шапці); журнал замість панелей вкладки під шапкою, над смугою
   expect(await nav.locator('button').count(), `${label}: вкладки «Мапа · Загін · Вузол»`).toBe(3);
-  const badge = page.locator('#log-badge');
-  await expect(badge, `${label}: значок журналу`).toBeVisible();
-  const b = await page.evaluate(() => {
-    const r = document.getElementById('log-badge')!.getBoundingClientRect();
-    const s = document.getElementById('next-step')!.getBoundingClientRect();
-    const head = document.getElementById('topbar')!.getBoundingClientRect();
-    return { w: r.width, h: r.height, top: r.top, bottom: r.bottom, right: r.right, stepRight: s.right, headBottom: head.bottom };
-  });
-  expect(Math.min(b.w, b.h), `${label}: значок — ціль 44 px`).toBeGreaterThanOrEqual(44);
-  expect(b.bottom, `${label}: значок у шапці`).toBeLessThanOrEqual(b.headBottom);
-  expect(b.right, `${label}: значок праворуч від «Наступного кроку»`).toBeGreaterThan(b.stepRight);
-  await badge.tap();
+  await openJournalFromMenu(page, true);
   const j = await page.evaluate(() => {
     const vis = (e: Element): boolean => (e as HTMLElement).checkVisibility({ checkVisibilityCSS: true });
     const r = document.getElementById('journal')!.getBoundingClientRect();
@@ -2701,7 +2702,7 @@ async function expectGeoTabs(page: Page, label: string, tabbed: boolean): Promis
   expect(j.x, `${label}: «✕» журналу`).toBe('✕');
   await page.locator('#btn-log-expand').tap();
   await expect(page.locator('#journal'), `${label}: «✕» — назад до вкладки`).toBeHidden();
-  await badge.tap(); // «Наступний крок» з розгорнутого журналу — журнал згорнуто
+  await openJournalFromMenu(page, true); // «Наступний крок» з розгорнутого журналу — журнал згорнуто
   // «Наступний крок» (зонд приземлився) з вкладки «Вузол» і розгорнутого журналу — «Мапа» і кнопка місії між шапкою і смугою
   await page.locator('#next-step').tap();
   await expect(page.locator('#journal'), `${label}: «Наступний крок» згортає журнал`).toBeHidden();
@@ -3194,6 +3195,95 @@ for (const win of SMALL_PHONE_WINDOWS) {
   });
 }
 
+// п39.3 (Т.393, ADR-0276 п. 3; макет t391/journal-menu.jpg): журнал — пункт «Журнал» у «Меню» під «Як грати» з числом
+// нових записів, на кнопці «Меню» — крапка, поки є нові; значка в заголовку «Геосцени» і в шапці немає. Вікно меню — без
+// прокрутки й у межах вікна (568 × 320 — двома стовпчиками), пункт — ціль 44 px на дотику; «Журнал» закриває меню й
+// розгортає журнал (на смузі вкладок — на весь екран під шапкою), число й крапка гаснуть, «✕» — фокус на «Меню»
+for (const win of [
+  { width: 1366, height: 768, touch: false },
+  { width: 1024, height: 768, touch: false },
+  { width: 375, height: 667, touch: true },
+  { width: 568, height: 320, touch: true },
+]) {
+  test.describe(`п39.3: журнал у «Меню» — ${win.width} × ${win.height}`, () => {
+    test.use({ hasTouch: win.touch, isMobile: win.touch, viewport: { width: win.width, height: win.height } });
+    test(`п39.3: пункт «Журнал», крапка на «Меню», відкриття журналу — ${win.width} × ${win.height}`, async ({ page }) => {
+      const label = `${win.width} × ${win.height}`;
+      const errors = watchErrors(page);
+      await page.addInitScript(() => localStorage.setItem('rubezh.settings.tutorial', 'off'));
+      await page.goto('./');
+      const helpClose = page.locator('#btn-help-close');
+      if (await helpClose.isVisible()) await helpClose.click();
+      await page.locator('#btn-start-new').click();
+      await page.locator('#btn-new-game-start').click();
+      await expect(page.locator('#log-badge'), `${label}: значка журналу немає`).toHaveCount(0);
+      const menu = page.locator('#btn-menu');
+      await expect(menu, `${label}: крапка на «Меню» — запис «Нова партія» новий`).toHaveClass(/menu-news/);
+      await expect(menu).toHaveText('Меню');
+      const dot = await menu.evaluate((b) => {
+        const a = getComputedStyle(b, '::after');
+        const r = b.getBoundingClientRect();
+        return { content: a.content, w: parseFloat(a.width), h: parseFloat(a.height), fits: b.scrollWidth <= b.clientWidth, w0: r.width };
+      });
+      expect(dot.content, `${label}: крапка — псевдоелемент`).toBe('""');
+      expect([dot.w, dot.h], `${label}: крапка 8 × 8 px`).toEqual([8, 8]);
+      expect(dot.fits, `${label}: крапка в межах кнопки «Меню»`).toBe(true);
+      await menu.click();
+      const m = await page.evaluate(() => {
+        const d = document.getElementById('game-menu')!;
+        const box = (d.firstElementChild as HTMLElement).getBoundingClientRect();
+        const ids = [...d.querySelectorAll('button')].map((b) => b.id);
+        const item = document.getElementById('btn-menu-log')!.getBoundingClientRect();
+        return {
+          ids,
+          scroll: d.scrollHeight - d.clientHeight,
+          top: box.top,
+          bottom: box.bottom,
+          vh: innerHeight,
+          item: [item.width, item.height],
+          count: document.getElementById('btn-menu-log-count')!.textContent,
+        };
+      });
+      expect(m.ids, `${label}: «Журнал» — під «Як грати»`).toEqual([
+        'btn-menu-save',
+        'btn-menu-settings',
+        'btn-menu-help',
+        'btn-menu-log',
+        'btn-menu-exit',
+        'btn-menu-close',
+      ]);
+      expect(m.count, `${label}: число нових на пункті`).toBe('1');
+      await expect(page.locator('#btn-menu-log-count')).toBeVisible();
+      expect(m.scroll, `${label}: вікно меню без прокрутки`).toBeLessThanOrEqual(0);
+      expect(m.top, `${label}: верх меню у вікні`).toBeGreaterThanOrEqual(0);
+      expect(m.bottom, `${label}: низ меню у вікні`).toBeLessThanOrEqual(m.vh);
+      expect(Math.min(...m.item), `${label}: пункт «Журнал» — ціль 44 px`).toBeGreaterThanOrEqual(44);
+      await page.locator('#btn-menu-close').click();
+      await openJournalFromMenu(page, win.touch);
+      await expect(page.locator('#log-tabs'), `${label}: фільтри журналу`).toBeVisible();
+      await expect(page.locator('#btn-log-expand')).toHaveText('✕');
+      await expect(menu, `${label}: журнал прочитано — крапка гасне`).not.toHaveClass(/menu-news/);
+      const j = await page.evaluate(() => {
+        const r = document.getElementById('journal')!.getBoundingClientRect();
+        return {
+          top: r.top,
+          bottom: r.bottom,
+          h: document.getElementById('log')!.clientHeight,
+          head: document.getElementById('topbar')!.getBoundingClientRect().bottom,
+        };
+      });
+      expect(j.top, `${label}: журнал під шапкою`).toBeGreaterThanOrEqual(j.head - 1);
+      expect(j.h, `${label}: стрічка журналу видна`).toBeGreaterThan(0);
+      await page.locator('#btn-log-expand').click();
+      await expect(page.locator('#journal'), `${label}: «✕» ховає журнал`).toBeHidden();
+      await expect(menu, `${label}: фокус — на «Меню»`).toBeFocused();
+      await page.locator('#btn-day').click();
+      await expect(menu, `${label}: нові записи — крапка знову`).toHaveClass(/menu-news/);
+      expect(errors).toEqual([]);
+    });
+  });
+}
+
 // п34.6 (Т.355, ADR-0267 П7, беклог 236 (б)): виріз і риску «додому» Chromium не показує — гейт на CSS: кожне вікно
 // поверх гри (перелік п34.4) має в правилі поля `env(safe-area-inset-*)`; без цього вміст в альбомі iPhone під вирізом
 test('п34.6: вікна поверх гри мають поля env(safe-area-inset-*) (П7)', async ({ page }) => {
@@ -3541,8 +3631,8 @@ test('п28.2: «Операції» під мапою — усі старти, п
     expect(m.tabs, w + ' × ' + h + ': вкладок колонки немає').toBe(0);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
-  // журнал — значок з мишею; відкритий — на місці «Операцій»
-  await page.locator('#log-badge').click();
+  // журнал — з «Меню» (п39.3; до п39.3 — значок з мишею); відкритий — на місці «Операцій»
+  await openJournalFromMenu(page);
   const j = await page.evaluate(() => {
     const a = document.getElementById('journal')!.getBoundingClientRect();
     const b = document.getElementById('ops-panel')!.getBoundingClientRect();
@@ -3574,8 +3664,10 @@ test.describe('Т.268: iPad в альбомі пальцем — значок ж
     await page.locator('#btn-new-game-start').tap();
     await expect(page.locator('body')).toHaveClass(/log-badged/);
     await expect(page.locator('#journal'), 'смуги журналу під мапою немає').toBeHidden();
-    await expect(page.locator('#log-badge')).toBeVisible();
-    await expect(page.locator('#log-badge-count'), 'запис «Нова партія» — новий').toHaveText('1');
+    // п39.3 (ADR-0276 п. 3): значка немає — крапка на «Меню», число нових — на пункті «Журнал»
+    await expect(page.locator('#log-badge')).toHaveCount(0);
+    await expect(page.locator('#btn-menu')).toHaveClass(/menu-news/);
+    await expect(page.locator('#btn-menu-log-count'), 'запис «Нова партія» — новий').toHaveText('1');
     expect(await page.locator('#geo-view').evaluate((e) => e.parentElement!.id), '«Місто · База» у заголовку').toBe('geo-head');
     const city = (await page.locator('#geo-view').boundingBox())!;
     await page.locator('#geo-view-base').tap();
@@ -3604,14 +3696,15 @@ test.describe('Т.268: iPad в альбомі пальцем — значок ж
     expect(pic.h, 'висота цілі місця ≥ 44 px (ADR-0201)').toBeGreaterThanOrEqual(44);
     expect(pic.under, 'перемикач не накриває картину').toBe(true);
     await page.locator('#geo-view-city').tap();
-    // журнал: тап по значку — під мапою, лічильник гасне, «✕» ховає
-    await page.locator('#log-badge').tap();
+    // журнал: «Журнал» у «Меню» — під мапою, число й крапка гаснуть, «✕» ховає
+    await openJournalFromMenu(page, true);
     await expect(page.locator('#journal')).toBeVisible();
     await expect(page.locator('#log-tabs')).toBeVisible();
     await expect(page.locator('#btn-log-expand')).toHaveText('✕');
-    await expect(page.locator('#log-badge-count')).toBeHidden();
+    await expect(page.locator('#btn-menu-log-count')).toBeHidden();
+    await expect(page.locator('#btn-menu')).not.toHaveClass(/menu-news/);
     const read = (await page.locator('#geo-view').boundingBox())!;
-    expect([read.x, read.y], '«Місто · База» не зсувається, коли лічильник гасне (аудит PR #587)').toEqual([city.x, city.y]);
+    expect([read.x, read.y], '«Місто · База» не зсувається, коли журнал відкрито (аудит PR #587)').toEqual([city.x, city.y]);
     const under = await page.evaluate(
       () =>
         document.getElementById('journal')!.getBoundingClientRect().top -
@@ -3619,11 +3712,12 @@ test.describe('Т.268: iPad в альбомі пальцем — значок ж
     );
     expect(under, 'розгорнутий журнал не накриває мапу').toBeGreaterThanOrEqual(-0.5);
     await page.locator('#btn-day').tap(); // з відкритим журналом нові записи прочитані
-    await expect(page.locator('#log-badge-count')).toBeHidden();
+    await expect(page.locator('#btn-menu')).not.toHaveClass(/menu-news/);
     await page.locator('#btn-log-expand').tap();
     await expect(page.locator('#journal')).toBeHidden();
     await page.locator('#btn-day').tap();
-    await expect(page.locator('#log-badge-count'), 'нові записи — на значку').toBeVisible();
+    await expect(page.locator('#btn-menu'), 'нові записи — крапка на «Меню»').toHaveClass(/menu-news/);
+    await expect(page.locator('#btn-menu-log-count')).not.toHaveText('0');
     // п28.3 (кандидат 268 (г)): мірило п28.2 «без порожніх місць» і пальцем — заголовок Т.268 (log-head), «Операції» під
     // мапою впритул, колонки заповнені більш як наполовину, сторінка не вища за вікно
     await expect(page.locator('body')).toHaveClass(/log-head/);
@@ -3662,7 +3756,7 @@ test.describe('Т.268: iPad mini в альбомі — висота розгор
     if (await helpClose.isVisible()) await helpClose.tap();
     await page.locator('#btn-start-new').tap();
     await page.locator('#btn-new-game-start').tap();
-    await page.locator('#log-badge').tap();
+    await openJournalFromMenu(page, true); // п39.3: журнал — з «Меню»
     await expect(page.locator('#journal')).toBeVisible();
     const m = await page.evaluate(() => ({
       log: document.getElementById('log')!.clientHeight,
@@ -3689,9 +3783,12 @@ test.describe('Т.268: телефон 844 × 390 — значок журналу
     await page.locator('#btn-start-new').tap();
     await page.locator('#btn-new-game-start').tap();
     await page.locator('#geo-tab-map').tap();
-    await expect(page.locator('#log-badge-count'), 'лічильник нових записів на значку').toHaveText('1');
-    await page.locator('#log-badge').tap();
-    await expect(page.locator('#log-badge-count'), 'журнал відкрито — записи прочитані').toBeHidden();
+    // п39.3 (ADR-0276 п. 3): число нових — на пункті «Журнал» у «Меню», крапка — на «Меню»
+    await expect(page.locator('#btn-menu-log-count'), 'число нових записів на пункті «Журнал»').toHaveText('1');
+    await expect(page.locator('#btn-menu')).toHaveClass(/menu-news/);
+    await openJournalFromMenu(page, true);
+    await expect(page.locator('#btn-menu-log-count'), 'журнал відкрито — записи прочитані').toBeHidden();
+    await expect(page.locator('#btn-menu')).not.toHaveClass(/menu-news/);
     await page.locator('#geo-tab-base').tap(); // вкладка згортає журнал
     await expect(page.locator('#journal')).toBeHidden();
     await page.locator('#bv-place-0').tap();
@@ -3917,7 +4014,7 @@ for (const win of [
   { name: 'телефон 390 × 844', width: 390, height: 844, isMobile: true },
   { name: 'iPhone 17 Pro Max альбом', width: 956, height: 440, isMobile: true },
   { name: 'iPad Pro 11″ портрет', width: 834, height: 1194, isMobile: false },
-  // #644: iPad mini в альбомі — «Зонд» угорі (клас top) під шапкою, не на «+1 тік»; #646: журнал, розгорнутий значком
+  // #644: iPad mini в альбомі — «Зонд» угорі (клас top) під шапкою, не на «+1 тік»; #646: журнал, розгорнутий (з п39.3 — з «Меню»)
   // на місці «Операцій», картка «Зонд» згортає — підсвітка «Операцій» не під журналом
   { name: 'iPad mini альбом', width: 1133, height: 744, isMobile: false, journal: true },
 ] as { name: string; width: number; height: number; isMobile: boolean; journal?: true }[]) {
@@ -3937,8 +4034,7 @@ for (const win of [
       const card = page.locator('#tut-card');
       const shown = async (): Promise<string | null> => ((await card.isVisible()) ? ((await card.getAttribute('data-tut')) ?? null) : null);
       if (win.journal === true) {
-        await page.locator('#log-badge').tap();
-        await expect(page.locator('#journal')).toHaveClass(/expanded/);
+        await openJournalFromMenu(page, true); // п39.3: журнал — з «Меню»
       }
       for (let i = 0; i < MAX_TICKS_TO_MISSION && (await shown()) === null; i++) await page.locator('#btn-tick').tap();
       if (win.journal === true) await expect(page.locator('#journal')).not.toHaveClass(/expanded/); // #646
