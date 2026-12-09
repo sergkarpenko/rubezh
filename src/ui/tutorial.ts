@@ -5,9 +5,12 @@
 // «Пропустити навчання» позначає показаними всі ключі навчання партії. Показано — ключ `tut-*` у `Party.hints`
 // (сейв v6, необов'язкові ключі); тумблер «Навчання» — localStorage поза сейвом (як звук, ADR-0059).
 // Чиста частина — `tutorialSignals` (факти → показати / закрито); DOM — `createTutorial`.
+// п41.2 (ADR-0279): поради Куратора Яреми — ті самі картки геосцени з ключами `tut-adv-*` (правило — src/ui/advisor.ts);
+// показ порад вмикає п41.3, коли застосунок передасть `TutorialFacts.advisor`.
 
 import { OVERWATCH_AP_COST, type GameEvent } from '../core/combat';
 import { TUT_KEYS, type HintFlags, type TutKey } from '../core/save';
+import { ADVISOR_TEXTS, advisorSignal, type AdvisorFacts, type AdvisorKey } from './advisor';
 import { tabsBottom } from './geo-tabs';
 
 export { TUT_KEYS, type TutKey };
@@ -19,10 +22,28 @@ export interface TutCard {
   title: string;
   touch: string; // текст на дотику (рішення власника «А. Коротко»)
   mouse: string; // з мишею: «тап» → «клік»
-  target: string; // селектор підсвітки
+  target?: string; // селектор підсвітки (п41.2: порада без свого елемента — без підсвітки)
   battle: boolean; // картка бою (інакше — геосцени)
   touchOnly?: boolean;
+  advisor?: boolean; // п41.2 (ADR-0279): порада Куратора Яреми
 }
+
+/** п41.2: картка поради — заголовок «Порада» (ADR-0279, «Вигляд»), текст власника, на дотику й з мишею однаковий. */
+function advice(text: string, target?: string): TutCard {
+  return { title: 'Порада', touch: text, mouse: text, target, battle: false, advisor: true };
+}
+
+// п41.2: підсвітка порад — елемент, про який порада (зонд — «Операції», загроза — чип шапки, вербування — «Фінанси»,
+// дотація — «Райони»); «Лабораторія» й трофеї — на картині бази, яка на ширших вікнах не завжди відкрита, — без підсвітки
+const ADVICE_TARGETS: Record<AdvisorKey, string | undefined> = {
+  'tut-adv-probe': '#ops-panel',
+  'tut-adv-landing': '#ops-panel',
+  'tut-adv-trophy': undefined,
+  'tut-adv-lab': undefined,
+  'tut-adv-wounded': 'section[data-gt="squad"]',
+  'tut-adv-day': '#threat',
+  'tut-adv-credits': '#regions-panel',
+};
 
 /** Тексти карток — рішення власника «А. Коротко» (аркуш Т.250); з мишею «тап» стає «клік». */
 export const TUT_CARDS: Record<TutKey, TutCard> = {
@@ -91,7 +112,19 @@ export const TUT_CARDS: Record<TutKey, TutCard> = {
     target: '#bv-card[data-room="forge"]', // п25.4: картка «Кузні» на картині бази (підсвітка — сама картка)
     battle: false,
   },
+  'tut-adv-probe': advice(ADVISOR_TEXTS['tut-adv-probe'], ADVICE_TARGETS['tut-adv-probe']),
+  'tut-adv-landing': advice(ADVISOR_TEXTS['tut-adv-landing'], ADVICE_TARGETS['tut-adv-landing']),
+  'tut-adv-trophy': advice(ADVISOR_TEXTS['tut-adv-trophy'], ADVICE_TARGETS['tut-adv-trophy']),
+  'tut-adv-lab': advice(ADVISOR_TEXTS['tut-adv-lab'], ADVICE_TARGETS['tut-adv-lab']),
+  'tut-adv-wounded': advice(ADVISOR_TEXTS['tut-adv-wounded'], ADVICE_TARGETS['tut-adv-wounded']),
+  'tut-adv-day': advice(ADVISOR_TEXTS['tut-adv-day'], ADVICE_TARGETS['tut-adv-day']),
+  'tut-adv-credits': advice(ADVISOR_TEXTS['tut-adv-credits'], ADVICE_TARGETS['tut-adv-credits']),
 };
+
+/** п41.2: чи все навчання вже показано. Поради враховуються, лише коли застосунок їх показує (`advisor`, п41.3). */
+export function tutorialComplete(h: HintFlags, advisor = false): boolean {
+  return TUT_KEYS.every((k) => h[k] === true || (!advisor && TUT_CARDS[k].advisor === true));
+}
 
 /** Факти для правил карток — знімок стану бою й геосцени на момент перемальовки (збирає src/main.ts). */
 export interface TutorialFacts {
@@ -110,12 +143,14 @@ export interface TutorialFacts {
   interceptStarted: boolean; // нова погоня перехоплювача з минулого знімка
   forgeShown: boolean; // панель «Кузня» у вікні
   forgeOrdered: boolean; // у черзі «Кузні» є замовлення
+  advisor?: AdvisorFacts; // п41.2: факти порад Яреми (немає — порад не показуємо)
 }
 
 export interface TutorialSignals {
   show: TutKey[]; // подія сталась — картка в чергу (якщо не показано)
   done: TutKey[]; // дія, що стосується картки, — закрити або позначити показаною
   close: TutKey[]; // аудит PR #569: закрити, якщо на екрані чи в черзі, але не позначати (хід ще не вчить укриття)
+  drop: TutKey[]; // п41.2: прибрати з черги, не позначаючи; на екрані — лишити (порада, чия подія минула)
 }
 
 /** Правила карток (таблиця аркуша Т.250): коли з'являється і що закриває, крім кнопки. */
@@ -123,6 +158,7 @@ export function tutorialSignals(f: TutorialFacts): TutorialSignals {
   const show: TutKey[] = [];
   const done: TutKey[] = [];
   const close: TutKey[] = [];
+  const drop: TutKey[] = [];
   if (f.inBattle) {
     done.push('tut-geo'); // зонд → місія: бій почався
     if (!f.autoBusy) {
@@ -158,8 +194,14 @@ export function tutorialSignals(f: TutorialFacts): TutorialSignals {
     if (f.forgeOrdered) done.push('tut-forge');
     if (f.probeDetected) show.push('tut-geo');
     if (f.forgeShown) show.push('tut-forge');
+    if (f.advisor !== undefined) {
+      const a = advisorSignal(f.advisor);
+      show.push(...a.show);
+      done.push(...a.done);
+      drop.push(...a.close);
+    }
   }
-  return { show, done, close };
+  return { show, done, close, drop };
 }
 
 /** Сховище тумблера (тести підставляють своє; помилки сховища — тихо, як у звуку). */
@@ -222,7 +264,9 @@ export function createTutorial(deps: TutorialDeps): Tutorial {
   }
 
   function target(k: TutKey): HTMLElement | null {
-    const t = document.querySelector<HTMLElement>(TUT_CARDS[k].target);
+    const sel = TUT_CARDS[k].target;
+    if (sel === undefined) return null;
+    const t = document.querySelector<HTMLElement>(sel);
     // панель геосцени підсвічується цілком (заголовок і вміст)
     // п25.4 (аудит PR #577): картка приміщення на картині — сама, а не вся панель «Геосцена»
     return t !== null && !TUT_CARDS[k].battle && t.id !== 'bv-card' ? (t.closest<HTMLElement>('section.panel') ?? t) : t;
@@ -265,7 +309,8 @@ export function createTutorial(deps: TutorialDeps): Tutorial {
       return;
     }
     const c = TUT_CARDS[cur];
-    const keys = TUT_KEYS.filter((k) => TUT_CARDS[k].touchOnly !== true || touch);
+    // п41.2: поради поки поза лічильником — лічильник «лише показані картки» робить п41.3 (ADR-0279)
+    const keys = TUT_KEYS.filter((k) => (TUT_CARDS[k].touchOnly !== true || touch) && TUT_CARDS[k].advisor !== true);
     box.innerHTML =
       '<h4><span id="tut-title"></span><small id="tut-count"></small></h4><p id="tut-text"></p>' +
       '<div class="tut-actions"><button type="button" id="btn-tut-skip">Пропустити навчання</button>' +
@@ -322,6 +367,10 @@ export function createTutorial(deps: TutorialDeps): Tutorial {
       if (cur === k) cur = null; // показано — ключ уже записано
       const i = queue.indexOf(k);
       if (i >= 0) queue.splice(i, 1); // ще не показано — ключ не пишемо: наступний щиток покаже картку
+    }
+    for (const k of sig.drop) {
+      const i = queue.indexOf(k);
+      if (i >= 0) queue.splice(i, 1);
     }
     for (const k of sig.show) if (!shown(h, k) && cur !== k && !queue.includes(k)) queue.push(k);
     if (cur !== null && !fits(cur)) cur = null; // фокусна зона змінилась (кінець бою, висадка) — картку показано, закрито
