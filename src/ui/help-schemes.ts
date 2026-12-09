@@ -8,6 +8,7 @@ import { KEY_PROJECTS } from '../core/research';
 import { SORTIES } from '../core/third-goal';
 import { makeSoldier } from '../core/mission';
 import { BETRAYAL_FINALE_TURNS, BETRAYAL_FINALE_TURNS_EASY, RITUAL_CIRCLES } from '../core/betrayal';
+import { LAST_STAND_TURNS, LAST_STAND_WAVES, SIEGE_ASSAULT_DAYS, SIEGE_DAYS, SIEGE_ENEMY_DAYS } from '../core/siege';
 import { ACCUSE_WAIT } from './story-texts';
 
 const mult = (k: number): string => '×' + String(k).replace('.', ',');
@@ -192,6 +193,55 @@ export function betrayalScheme(): string {
       node('«' + ACCUSE_WAIT + '»') +
       arrow +
       node('«Зірвати ритуал»', 'hs-good') +
+      '</div>'
+  );
+}
+
+// 7. «Облога міста» (п40.4, Т.403, ADR-0277 п. 7; рішення власника «Як у переліку · схвалюю»): вузли й підпис — дослівно
+// з переліку потоку; доби, хвилі й ходи — з констант ядра (п40.5 може їх змінити, ADR-0277 п. 10).
+// Порядковий жіночого роду «доба»: називний (4-та, 8-ма) і знахідний (4-ту, 8-му); 11–14 — як 5–9 (-та / -ту).
+function dayOrd(n: number, acc: boolean): string {
+  const d = n % 10;
+  const teen = n % 100 >= 11 && n % 100 <= 14;
+  const [nom, a] = teen
+    ? ['та', 'ту']
+    : d === 1
+      ? ['ша', 'шу']
+      : d === 2
+        ? ['га', 'гу']
+        : d === 3
+          ? ['тя', 'тю']
+          : d === 7 || d === 8
+            ? ['ма', 'му']
+            : ['та', 'ту'];
+  return n + '-' + (acc ? a : nom);
+}
+export function siegeScheme(): string {
+  const days = (acc: boolean): string => SIEGE_ASSAULT_DAYS.map((d) => dayOrd(d, acc)).join(' і ');
+  return scheme(
+    'hs-siege',
+    'Облога міста: ' +
+      plural(SIEGE_DAYS, 'доба', 'доби', 'діб') +
+      ' щодоби «Штурм району» в одному з районів, кожні ' +
+      plural(SIEGE_ENEMY_DAYS, 'доба', 'доби', 'діб') +
+      ' +1 ворог. На ' +
+      days(true) +
+      ' добу — штурм бази. На ' +
+      dayOrd(SIEGE_DAYS, true) +
+      ' — «Остання оборона»: ' +
+      plural(LAST_STAND_WAVES, 'хвиля', 'хвилі', 'хвиль') +
+      ', тримати ' +
+      plural(LAST_STAND_TURNS, 'хід', 'ходи', 'ходів') +
+      ' ворогів. Виграв — «Місто втримано».',
+    '<div class="hs-chain">' +
+      '<i>«Облога міста»:</i>' +
+      node('«Штурм району» щодоби', 'hs-rift') +
+      arrow +
+      node('штурм бази: ' + days(false) + ' доба', 'hs-amber') +
+      arrow +
+      node('«Остання оборона»: ' + dayOrd(SIEGE_DAYS, false) + ' доба', 'hs-rift') +
+      arrow +
+      node('«Місто втримано»', 'hs-good') +
       '</div>'
   );
 }

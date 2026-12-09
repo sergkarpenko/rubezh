@@ -38,7 +38,7 @@ import speakersUrl from '../../assets/speakers.png';
 // (лениво). Решта карток — без сцени.
 const SCENE_FILES = import.meta.glob<string>('../../assets/scenes/*.webp', { eager: true, query: '?url', import: 'default' });
 
-/** Картки віх зі сценою: 14 першої й другої мети, 8 третьої (ADR-0268 п. 1) і 6 «Зради в місті» (п36.8). */
+/** Картки віх зі сценою: 14 першої й другої мети, 8 третьої (ADR-0268 п. 1), 6 «Зради в місті» (п36.8) і 5 «Облоги міста» (п40.4). */
 export const STORY_SCENE_CARDS: readonly string[] = [
   'start',
   'first-probe',
@@ -70,6 +70,13 @@ export const STORY_SCENE_CARDS: readonly string[] = [
   'betrayal-exposed',
   'betrayal-finale-lost',
   'victory-4',
+  // п40.4 (Т.403, ADR-0277 п. 7; рішення власника «Як у переліку · схвалюю»): п'ять сцен «Облоги міста» — вхід, штурм
+  // бази, «Остання оборона» відкрита й програна, перемога
+  'siege',
+  'siege-assault',
+  'last-stand',
+  'last-stand-lost',
+  'victory-5',
 ];
 /** Розмір файла сцени, px (16:9; на телефоні 343 CSS px × 2). */
 export const SCENE_W = 688;

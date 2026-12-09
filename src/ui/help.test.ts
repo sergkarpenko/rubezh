@@ -44,6 +44,7 @@ import { HEART_ENEMIES, HEART_ESCORT, NODE_HP } from '../core/assault';
 import { ENEMY_KINDS, VOICE_DAMAGE, VOICE_EVERY } from '../core/enemies';
 import { FINALE_ESCORT, FINALE_ESCORT_BY_PRESET, SORTIES, SORTIE_ENEMIES, SORTIE_TURN_LIMIT } from '../core/third-goal';
 import { BETRAYAL_FINALE_TURNS, BETRAYAL_FINALE_TURNS_EASY, RITUAL_CIRCLES } from '../core/betrayal';
+import { LAST_STAND_TURNS, LAST_STAND_WAVES, SIEGE_ASSAULT_DAYS, SIEGE_DAYS, SIEGE_ENEMY_DAYS } from '../core/siege';
 import { BEYOND_SIZE } from '../core/beyond';
 import {
   ALLY_ALLOWANCE_PCT,
@@ -534,6 +535,22 @@ describe('п27.8: вкладка «Сюжет»', () => {
     expect(col.querySelector('h3')!.textContent).toBe('Третя мета');
     expect(col.querySelector('.hs-betrayal')!.textContent).toBe(
       '«Зрада в місті»:«Обряд»→«Слід»→«Звинуватити»/«Чекати слідів»→«Зірвати ритуал»'
+    );
+  });
+
+  // п40.4 (Т.403, ADR-0277 п. 7; рішення власника «Як у переліку · схвалюю»): «Облога міста» — схемою; у «Сюжеті» не
+  // вміщалась гейтом висоти (782 px на 1366 × 768) — під «Після кампанії» вкладки «Рішення» (картка власникові)
+  it('«Облога міста»: схема в «Рішеннях» під «Після кампанії» — штурм району, штурм бази, «Остання оборона», «Місто втримано»', () => {
+    freshHelp();
+    expect([SIEGE_DAYS, SIEGE_ENEMY_DAYS, [...SIEGE_ASSAULT_DAYS], LAST_STAND_WAVES, LAST_STAND_TURNS]).toEqual([10, 2, [4, 8], 2, 8]);
+    expect(scheme('hs-siege')).toBe(
+      'Облога міста: 10 діб щодоби «Штурм району» в одному з районів, кожні 2 доби +1 ворог. На 4-ту і 8-му добу — штурм бази. На 10-ту — «Остання оборона»: 2 хвилі, тримати 8 ходів ворогів. Виграв — «Місто втримано».'
+    );
+    const col = document.querySelector('#help-decisions .hs-siege')!.parentElement!;
+    expect(col.querySelector('h3')!.textContent).toBe('Після кампанії');
+    expect(document.querySelector('#help-story .hs-siege')).toBeNull();
+    expect(col.querySelector('.hs-siege')!.textContent).toBe(
+      '«Облога міста»:«Штурм району» щодоби→штурм бази: 4-та і 8-ма доба→«Остання оборона»: 10-та доба→«Місто втримано»'
     );
   });
 

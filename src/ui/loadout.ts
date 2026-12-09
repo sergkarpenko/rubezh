@@ -57,6 +57,8 @@ export const MISSION_SCENE_IDS = [
   'finale',
   'rite', // п36.8 (Т.374, ADR-0270 п. 8): «Обряд» і «Зірвати ритуал»
   'ritual',
+  'storm', // п40.4 (Т.403, ADR-0277 п. 7): «Штурм району» і «Остання оборона»
+  'last-stand',
 ] as const;
 export type MissionSceneId = (typeof MISSION_SCENE_IDS)[number];
 
@@ -113,13 +115,13 @@ export function missionBrief(party: Party, t: BriefTarget): MissionBrief | null 
       const b = party.campaign.betrayal;
       return { scene: 'ritual', title: 'Зірвати ритуал', ...(b === undefined ? {} : { region: b.traitor }) };
     }
-    // п40.3 (ADR-0277 п. 3, 6): до сцен п40.4 — сцена «Оборони» (обидва бої — оборона генератора чи вузла)
+    // п40.3 (ADR-0277 п. 3, 6); сцени — п40.4 (Т.403): барикада на вулиці району і зала ядра вузла
     case 'storm': {
       const storm = party.campaign.siege?.storm;
-      return { scene: 'inc-defense', title: 'Штурм району', ...(storm === undefined ? {} : { region: storm.region }) };
+      return { scene: 'storm', title: 'Штурм району', ...(storm === undefined ? {} : { region: storm.region }) };
     }
     case 'last-stand':
-      return { scene: 'inc-defense', title: 'Остання оборона' };
+      return { scene: 'last-stand', title: 'Остання оборона' };
   }
 }
 
