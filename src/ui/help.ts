@@ -143,7 +143,16 @@ import { NEST_GAP_DAYS, NEST_THREAT, SABOTAGE_THREAT } from '../core/incidents';
 import { DOCTRINE_NAMES, DOCTRINE_TIER1, DOCTRINE_TIER2, PATRON_LOSS_LABEL, STORY_SPEAKERS } from './story-texts';
 import { DOCTRINE_IDS, DOCTRINE_WINS } from '../core/doctrine';
 import { el } from './dom';
-import { apScheme, betrayalScheme, coverScheme, gateChainScheme, goalsScheme, probeCycleScheme, siegeScheme } from './help-schemes';
+import {
+  apScheme,
+  betrayalScheme,
+  coverScheme,
+  firstDayScheme,
+  gateChainScheme,
+  goalsScheme,
+  probeCycleScheme,
+  siegeScheme,
+} from './help-schemes';
 
 // Залежності від шару застосунку (main.ts): стан слотів і сховища від панелі
 // збереження (ADR-0026). Екран не знає, як саме зберігаються сейви.
@@ -289,7 +298,10 @@ function helpHtml(): string {
     // п20.5 (рішення власника «А. Як на аркуші»): «Кузня» і «Видача» коротші — місце для «Укриття» (гейт 736 px)
     // п24.6 (173): гарматний модуль ставиться в картці перехоплювача (панель «Перехоплювачі»)
     '<li><b>Видача</b>: зброя й предмети — у вікні перед вильотом, гарматний модуль — у картці перехоплювача; гель, граната й заряд витрачаються в бою.</li>' +
-    '</ul></div>' +
+    '</ul>' +
+    // п41.4 (Т.410, ADR-0279): схема «Перша доба» — поради Яреми ланцюжком, під «Наукою і спорядженням»
+    firstDayScheme() +
+    '</div>' +
     '</div>' +
     battleHtml() +
     growthHtml() +

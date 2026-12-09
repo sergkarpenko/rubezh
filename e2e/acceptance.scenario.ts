@@ -2939,12 +2939,13 @@ test('#654: «Як грати» на 320 × 568 — вкладки не біль
 // місті» (рішення власника «Як радиш · схвалюю») — виміряне + 2 px. п37.5 (Т.382; рішення власника «Пакет · схвалюю»):
 // «Сюжет» — числа «Серця» й Аватара за пресетом, «за 5 ходів (на «легкому» — 10)» — виміряне + 2 px (1810 / 2128).
 // п40.4 (Т.403, ADR-0277 п. 7): «Рішення» + схема «Облоги міста» під «Після кампанії» — виміряне + 2 px (1419 / 1600)
+// п41.4 (Т.410, ADR-0279): «Основи» + схема «Перша доба» під «Наукою і спорядженням» — виміряне + 2 px (1667 / 1952)
 const HELP_MAIN_HEIGHTS: Record<string, Record<string, number>> = {
-  '375x667': { basics: 1597, battle: 1742, growth: 1545, city: 1338, story: 1812, decisions: 1421, foes: 1607 },
-  '320x568': { basics: 1882, battle: 2039, growth: 1827, city: 1580, story: 2130, decisions: 1602, foes: 1869 },
+  '375x667': { basics: 1667, battle: 1742, growth: 1545, city: 1338, story: 1812, decisions: 1421, foes: 1607 },
+  '320x568': { basics: 1952, battle: 2039, growth: 1827, city: 1580, story: 2130, decisions: 1602, foes: 1869 },
 };
 const HELP_SCHEMES: Record<string, string[]> = {
-  basics: ['hs-probe', 'hs-gate'],
+  basics: ['hs-probe', 'hs-gate', 'hs-firstday'], // п41.4 (Т.410): «Перша доба»
   battle: ['hs-ap', 'hs-cover'],
   story: ['hs-goals', 'hs-betrayal'], // п36.8 (Т.374): «Зрада в місті»
   decisions: ['hs-siege'], // п40.4 (Т.403): «Облога міста»
