@@ -490,6 +490,22 @@ describe('п41.5: перетягування мишею у збільшеном�
     cv.dispatchEvent(ptrEv('pointerdown', 250, 260, { type: 'touch' }));
     cv.dispatchEvent(ptrEv('pointermove', 150, 160, { type: 'touch' }));
     expect(view()).toBe(v0); // дотик веде touch*
+    // права кнопка — без перетягування
+    cv.dispatchEvent(ptrEv('pointerdown', 250, 260, { button: 2, buttons: 2 }));
+    cv.dispatchEvent(ptrEv('pointermove', 150, 160, { buttons: 2 }));
+    expect(view()).toBe(v0);
+    // кнопку відпущено поза канвою (buttons: 0) — перетягування скінчено, вид без змін
+    cv.dispatchEvent(ptrEv('pointerdown', 250, 260));
+    cv.dispatchEvent(ptrEv('pointermove', 250, 260 + TAP_SLOP + 5));
+    const v1 = view();
+    expect(v1).not.toBe(v0);
+    cv.dispatchEvent(ptrEv('pointermove', 100, 100, { buttons: 0 }));
+    cv.dispatchEvent(ptrEv('pointermove', 50, 50));
+    expect(view()).toBe(v1);
+    // pointercancel після перетягування — наступний клік не поглинається
+    cv.dispatchEvent(ptrEv('pointerdown', 250, 260));
+    cv.dispatchEvent(ptrEv('pointermove', 250, 260 + TAP_SLOP + 5));
+    cv.dispatchEvent(ptrEv('pointercancel', 250, 260 + TAP_SLOP + 5, { buttons: 0 }));
     const clicks: number[] = [];
     cv.addEventListener('click', () => clicks.push(1));
     cv.dispatchEvent(new MouseEvent('click'));

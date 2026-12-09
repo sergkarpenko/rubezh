@@ -2652,7 +2652,11 @@ export interface ChanceLabel {
 export function drawChanceLabel(ctx: CanvasRenderingContext2D, l: ChanceLabel): void {
   const w = l.text.length * 6 + 4;
   const h = 13;
-  const a = l.area ?? { x: 0, y: 0, w: l.cw, h: Infinity };
+  const v = l.area;
+  // ціль за краєм виду — межі канви, як без збільшення (плашка лишається біля цілі)
+  const inView =
+    v !== undefined && (l.gx + 1) * l.cell > v.x && l.gx * l.cell < v.x + v.w && (l.gy + 1) * l.cell > v.y && l.gy * l.cell < v.y + v.h;
+  const a = inView ? v : { x: 0, y: 0, w: l.cw, h: Infinity };
   let x = l.gx * l.cell + 1;
   if (x + w > a.x + a.w) x = a.x + a.w - w - 1;
   if (x < a.x + 1) x = a.x + 1;

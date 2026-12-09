@@ -882,6 +882,10 @@ describe('П6.14: шанс попадання біля клітинки (drawCha
     const b = seqCtx();
     drawChanceLabel(b.ctx, { gx: 8, gy: 5, cell: 26, cw: 520, text: '~62%', area: { x: 130, y: 130, w: 260, h: 30 } });
     expect(b.ops).toContainEqual({ m: 'fillRect', args: [8 * 26 + 1, 160 - 13 - 1, w, 13] });
+    // ціль за краєм виду — як без area (над клітинкою, межі канви)
+    const o = seqCtx();
+    drawChanceLabel(o.ctx, { gx: 2, gy: 2, cell: 26, cw: 520, text: '~62%', area });
+    expect(o.ops).toContainEqual({ m: 'fillRect', args: [2 * 26 + 1, 2 * 26 - 14, w, 13] });
   });
 });
 

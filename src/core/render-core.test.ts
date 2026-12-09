@@ -902,6 +902,9 @@ describe('п41.5 (235 (а)): pathLabelBox у межах збільшеного �
     const b = pathLabelBox({ x: 10, y: 3 }, 48, 36, 960, 1, true, area);
     expect(b.x).toBe(11 * 48 + 2); // ліворуч 480 − 2 − 46 < 482
   });
+  it('ціль за краєм виду — межі канви, як без area (плашка біля цілі)', () => {
+    expect(pathLabelBox({ x: 3, y: 12 }, 48, 36, 960, 1, false, area)).toEqual(pathLabelBox({ x: 3, y: 12 }, 48, 36, 960));
+  });
   it('ціль біля нижнього краю виду — плашку притиснуто в межах виду', () => {
     const b = pathLabelBox({ x: 12, y: 9 }, 48, 36, 960, 4, false, area);
     expect(b.y + b.h).toBeLessThanOrEqual(478);

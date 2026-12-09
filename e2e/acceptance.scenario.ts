@@ -3972,6 +3972,9 @@ test.describe('п24.3: масштаб поля пальцем — 390 × 844', (
       return Math.abs(kept.ox - zv.ox) + Math.abs(kept.oy - zv.oy);
     };
     await expect.poll(lag, { message: 'боєць після ходу — з запасом у полі зору' }).toBeLessThan(0.02);
+    // якщо клітинка ходу була ближче запасу до краю виду (і поле ще мало куди йти) — вид мусив зсунутись
+    const need = followPoint(z, (option.cell.x + 0.5) * 48, (option.cell.y + 0.5) * 48, FOLLOW_MARGIN_CELLS * 48, fw, MISSION_MAP_H * 48);
+    if (Math.abs(need.ox - z.ox) + Math.abs(need.oy - z.oy) > 1) expect(await view(), 'хід за край — камера йде за бійцем').not.toEqual(z);
     expect((await view()).s, 'хід не міняє масштаб').toBe(z.s);
 
     // перетягування одним пальцем: поле йде за пальцем

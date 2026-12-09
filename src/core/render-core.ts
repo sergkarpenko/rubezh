@@ -279,8 +279,12 @@ export function pathLabelBox(
   cw: number,
   k = 1,
   fromRight = false,
-  area: LabelArea = { x: 0, y: 0, w: cw, h: cw }
+  view: LabelArea = { x: 0, y: 0, w: cw, h: cw }
 ): LabelBox {
+  // ціль за краєм виду (поле відсунуто після прев'ю) — плашка біля цілі в межах канви, а не відірвана біля краю виду
+  const inView =
+    (goal.x + 1) * cell > view.x && goal.x * cell < view.x + view.w && (goal.y + 1) * cell > view.y && goal.y * cell < view.y + view.h;
+  const area = inView ? view : { x: 0, y: 0, w: cw, h: cw };
   const cy = goal.y * cell + cell / 2;
   const w = Math.ceil(textW + PATH_LABEL_PAD * k);
   const h = Math.round(PATH_LABEL_H * k);
