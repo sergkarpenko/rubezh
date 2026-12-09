@@ -18,7 +18,8 @@ convert_aim_t224.py на тій самій теці, ПІСЛЯ цього ко�
                                 у «стій» (280 (в));
   assets/enemy-portraits.png  — ряди 8–9 стовпець 0: бюсти матки й Вартового;
   assets/weapon-icons.png     — клітинки 4–5: «Грім», «Гейзер»;
-  assets/mission-objects.png  — 576 × 96: стовпці 4–5 — якір і зруйнований якір (MISSION_OBJECT_COL);
+  assets/mission-objects.png  — 576 × 96: стовпці 4–5 — якір і зруйнований якір (MISSION_OBJECT_COL); на ширшому
+                                аркуші (з п39.5 — 768 × 96) стовпці понад 6 — без змін, байт у байт (перевірка, #760);
   assets/incident-icons.png   — 320 × 64: значки інцидентів, клітинка INCIDENT_ICON, порядок INCIDENT_TYPES;
   assets/beyond-tiles.png     — 384 × 48: стовпці 5–7 — варіанти стіни (BEYOND_WALL_COLS);
   scripts/assets/p31-t330-report.json.
@@ -236,10 +237,14 @@ def objects(report):
     # якір: кільце енергії навколо кристала — окремі шматки; розширена маска тримає фігуру разом
     figs = split_figures(top, parts=2, grow=25)
     old = np.asarray(Image.open(OBJECTS).convert('RGBA'))
-    if old.shape[0] != FR or old.shape[1] not in (FR * 4, FR * OBJ_COLS):
+    # #760 (395 (а), Т.404): з п39.5 аркуш ширший (турелі, стовпці 6–7) — стовпці понад OBJ_COLS лишаються байт у байт,
+    # а не обрізаються; чужий розмір — стоп
+    if old.shape[0] != FR or old.shape[1] % FR != 0 or (old.shape[1] != FR * 4 and old.shape[1] < FR * OBJ_COLS):
         raise SystemExit(f'атлас фігур місій {old.shape}')
-    atlas = np.zeros((FR, FR * OBJ_COLS, 4), np.uint8)
+    cols = max(OBJ_COLS, old.shape[1] // FR)
+    atlas = np.zeros((FR, FR * cols, 4), np.uint8)
     atlas[:, : FR * 4] = old[:, : FR * 4]
+    atlas[:, FR * OBJ_COLS :] = old[:, FR * OBJ_COLS :]
     scale = min(ANCHOR_H / figs[0].shape[0], MAX_W / figs[0].shape[1])
     rep = {}
     for name, fig in zip(('anchor', 'anchorBroken'), figs):
@@ -251,7 +256,9 @@ def objects(report):
         atlas[BOTTOM - s.shape[0] : BOTTOM, x : x + s.shape[1]] = s
         rep[name] = {'size': [int(s.shape[1]), int(s.shape[0])], 'greenMax': g}
     atlas[atlas[..., 3] == 0] = 0
-    if not np.array_equal(atlas[:, : FR * 4], old[:, : FR * 4]):
+    if not np.array_equal(atlas[:, : FR * 4], old[:, : FR * 4]) or not np.array_equal(
+        atlas[:, FR * OBJ_COLS :], old[:, FR * OBJ_COLS :]
+    ):
         raise SystemExit('змінились чинні фігури місій')
     Image.fromarray(atlas, 'RGBA').save(OBJECTS, optimize=True)
     report['objects'] = rep

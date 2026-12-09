@@ -72,12 +72,14 @@ import {
   createIncidentMission,
   createMission,
   createRiteMission,
+  createStormMission,
   createRitualMission,
   createSealMission,
   type Mission,
 } from './mission';
 import { betrayalFinaleOpen, betrayalFinaleTurns, canEnterBetrayal, completeBetrayalFinale, completeRite, enterBetrayal } from './betrayal';
-import { completeAssault, completeGate, createAssault, createGateMission, createHeartMission, gateOpen } from './assault';
+import { completeAssault, completeGate, createAssault, createGateMission, createHeartMission, createLastStand, gateOpen } from './assault';
+import { canEnterSiege, completeLastStand, completeStorm, enterSiege, lastStandOpen, siegeActive, siegeEnemies } from './siege';
 import { canEnterSecondGoal, completeHeart, completeSeal, enterSecondGoal, heartOpen, sealOpen } from './second-goal';
 import {
   canEnterThirdGoal,
@@ -396,6 +398,7 @@ export interface PartySimResult {
   firstVictoryDay?: number; // п27.4: доба переходу в другу мету (опція second) — перемога над Брамою
   secondVictoryDay?: number; // п30.10: доба переходу в третю мету (опція third) — перемога над «Серцем»
   thirdVictoryDay?: number; // п36.9: доба входу в «Зраду в місті» (опція betrayal) — перемога над Аватаром
+  siegeDay?: number; // п40.5: доба входу в «Облогу міста» (опція siege)
   ticks: number; // виконаних тіків геосцени
   score: CampaignScore; // підсумковий рахунок (похідні метрики, campaign.ts)
   missionsLaunched: number;
@@ -446,6 +449,11 @@ export interface PartySimResult {
   ritesWon: number;
   ritesMissed: number; // вікно «Обряду» минуло без бою
   ritualAttempts: number; // боїв фіналу «Зірвати ритуал»
+  // п40.5 (ADR-0277): «Облога міста» (опція siege)
+  stormsFought: number; // боїв «Штурму району»
+  stormsWon: number;
+  stormsMissed: number; // вікно «Штурму району» минуло без бою
+  lastStandAttempts: number; // боїв «Останньої оборони»
 }
 
 export interface SimulatePartyOptions {
@@ -467,6 +475,9 @@ export interface SimulatePartyOptions {
   third?: boolean;
   // п36.9 (ADR-0270): після третьої перемоги (над Аватаром) — «Зрада в місті» («Обряди», сліди, фінал); лише разом із third.
   betrayal?: boolean;
+  // п40.5 (ADR-0277): після третьої перемоги (над Аватаром) — «Облога міста» (штурми районів і бази, «Остання оборона»);
+  // лише разом із third. З betrayal — спершу «Зрада», після перемоги в ній — облога (ADR-0277 п. 1).
+  siege?: boolean;
   // п33.6 (ADR-0265 п. 8): партія, з якої почати замість createParty(seed, preset) — «Нова гра+» (createNewGamePlus)
   // чи кампанія після входу в «Тримати місто» (enterHoldCity); симуляція її змінює. Сід інцидентів — seed.
   start?: Party;
@@ -1395,6 +1406,42 @@ export function partyBotRitualStep(party: Party, policy: PartyBotPolicy): Campai
   return { fought: true, outcome: b.outcome, lost: b.lost, wounded: b.wounded };
 }
 
+// п40.5 (ADR-0277 «Бот»): «Штурм району» — щойно є і загін повний, як інцидент: «Оборона» без дозору (тримаючи позицію,
+// загін генератор не прикриває; `incidentHold` політики «Оборони» не має). Надбавки — НГ+ і облоги, як launchStorm.
+export function partyBotStormStep(party: Party, policy: PartyBotPolicy): CampaignBattleInfo {
+  const info: CampaignBattleInfo = { fought: false, outcome: null, lost: 0, wounded: 0 };
+  const storm = party.campaign.siege?.storm;
+  if (!policy.missions || !siegeActive(party.campaign) || storm === undefined) return info;
+  const size = botSquadSize(party, policy);
+  if (readySoldiers(party.roster).length < size) return info;
+  const b = botCampaignBattle(
+    party,
+    policy,
+    (p, o) =>
+      createStormMission(p.geo, storm.region, {
+        ...o,
+        threat: p.campaign.threat,
+        preset: p.campaign.preset,
+        ngEnemies: bonusEnemies(p) + siegeEnemies(p.campaign, geoDay(p.geo)),
+      }),
+    false,
+    policy.incidentHold?.includes('оборона') !== true
+  );
+  completeStorm(party, b.outcome);
+  return { fought: true, outcome: b.outcome, lost: b.lost, wounded: b.wounded };
+}
+
+// п40.5 (ADR-0277 «Бот»): «Остання оборона» — щойно відкрита, штурм бази не чекає і загін готовий (умови Брами); бій —
+// як штурм бази (дозор за політикою). Евакуації немає: не перемога — поразка.
+export function partyBotLastStandStep(party: Party, policy: PartyBotPolicy): CampaignBattleInfo {
+  const info: CampaignBattleInfo = { fought: false, outcome: null, lost: 0, wounded: 0 };
+  if (!policy.missions || party.campaign.assaultPending === true || !lastStandOpen(party) || !finalSquadReady(party, policy)) return info;
+  const b = botCampaignBattle(party, policy, createLastStand);
+  const outcome = b.outcome === 'перемога' ? 'перемога' : 'поразка';
+  completeLastStand(party, outcome);
+  return { fought: true, outcome, lost: b.lost, wounded: b.wounded };
+}
+
 // П8.5: зіграти повну партію бот-гравцем і зібрати метрики. Порядок фаз тіка —
 // partyTick (main.ts) + рішення гравця між тіками; перехоплення — порядок
 // simulateInterceptCampaign (intercept-bot.ts). Завершення (п18.3): поразка за загрозою
@@ -1452,6 +1499,10 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
     ritesWon: 0,
     ritesMissed: 0,
     ritualAttempts: 0,
+    stormsFought: 0,
+    stormsWon: 0,
+    stormsMissed: 0,
+    lastStandAttempts: 0,
     incidentsSpawned: 0,
     incidentsLaunched: 0,
     incidentsWon: 0,
@@ -1567,6 +1618,19 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
       res.soldiersLost += b.lost;
       res.soldiersWounded += b.wounded;
     }
+    // Фаза 3.98 (п40.5, ADR-0277): «Облога міста» — «Остання оборона», інакше «Штурм району» (один бій за тік).
+    const stand = partyBotLastStandStep(party, policy);
+    const storm = stand.fought ? null : partyBotStormStep(party, policy);
+    if (stand.fought) res.lastStandAttempts += 1;
+    if (storm?.fought) {
+      res.stormsFought += 1;
+      if (storm.outcome === 'перемога') res.stormsWon += 1;
+    }
+    for (const b of [stand, storm]) {
+      if (!b?.fought) continue;
+      res.soldiersLost += b.lost;
+      res.soldiersWounded += b.wounded;
+    }
 
     // Фаза 4: тактична місія (час геосцени заморожено — синхронний бій).
     const m = partyBotMissionStep(party, policy);
@@ -1593,6 +1657,7 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
       if (e.type === 'incident_spawned') res.incidentsSpawned += 1;
       if (e.type === 'incident_missed') res.incidentsMissed += 1;
       if (e.type === 'rite_missed') res.ritesMissed += 1;
+      if (e.type === 'storm_missed') res.stormsMissed += 1;
     }
     geoCursor = party.geo.log.length;
 
@@ -1667,6 +1732,12 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
     if (opts.betrayal === true && canEnterBetrayal(party.campaign)) {
       res.thirdVictoryDay = geoDay(party.geo);
       enterBetrayal(party);
+    }
+    // п40.5 (ADR-0277): з опцією siege третя перемога (чи перемога в «Зраді») — «Облога міста» тим самим тіком.
+    if (opts.siege === true && canEnterSiege(party.campaign)) {
+      if (res.thirdVictoryDay === undefined) res.thirdVictoryDay = geoDay(party.geo);
+      res.siegeDay = geoDay(party.geo);
+      enterSiege(party);
     }
     if (party.campaign.status !== 'триває') {
       res.outcome = party.campaign.status;
