@@ -22,6 +22,7 @@ export interface StopBannerDeps {
 export interface StopBanner {
   show(clock: string, lines: readonly string[]): void; // порожні lines — плашки немає
   hide(): void;
+  place(): void; // після renderAll і зміни вікна: під шапкою і під карткою навчання вгорі (аудит PR #790)
   visible(): boolean;
 }
 
@@ -30,7 +31,11 @@ export function createStopBanner(deps: StopBannerDeps): StopBanner {
   const head = el('stop-banner-head');
   const list = el('stop-banner-lines');
   const hide = (): void => box.classList.add('hidden');
-  el<HTMLButtonElement>('stop-banner-close').onclick = hide;
+  el<HTMLButtonElement>('stop-banner-close').onclick = () => {
+    hide();
+    // фокус був на схованій «✕» — на «До події», з якої прогін почався (як «✕» журналу повертає на «Меню»)
+    el<HTMLButtonElement>('btn-event').focus({ preventScroll: true });
+  };
   el<HTMLButtonElement>('stop-banner-log').onclick = () => {
     hide();
     deps.openJournal();
@@ -49,10 +54,27 @@ export function createStopBanner(deps: StopBannerDeps): StopBanner {
         return li;
       })
     );
-    // під шапкою: на телефоні шапка липка і вища (порада, кнопки часу), на десктопі — один рядок
-    box.style.top = Math.round(el('topbar').getBoundingClientRect().bottom + 6) + 'px';
     box.classList.remove('hidden');
+    place();
   }
 
-  return { show, hide, visible: () => !box.classList.contains('hidden') };
+  // під шапкою (на телефоні шапка липка і вища — порада, кнопки часу; висота змінюється з поворотом і порадою) і під
+  // карткою навчання, коли вона вгорі (клас `top`): інакше «Зонд» першої зупинки накривав плашку (аудит PR #790)
+  function place(): void {
+    if (box.classList.contains('hidden')) return;
+    let top = el('topbar').getBoundingClientRect().bottom;
+    const tut = document.getElementById('tut-card');
+    if (tut !== null && tut.classList.contains('top') && !tut.classList.contains('hidden')) {
+      top = Math.max(top, tut.getBoundingClientRect().bottom);
+    }
+    box.style.top = Math.round(top + 6) + 'px';
+  }
+  if (typeof window !== 'undefined') window.addEventListener('resize', place);
+  // картка навчання з'являється, ховається чи переходить униз — плашка за нею
+  const tut = document.getElementById('tut-card');
+  if (tut !== null && typeof MutationObserver !== 'undefined') {
+    new MutationObserver(place).observe(tut, { attributes: true, attributeFilter: ['class', 'style'] });
+  }
+
+  return { show, hide, place, visible: () => !box.classList.contains('hidden') };
 }

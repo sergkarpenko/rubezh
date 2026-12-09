@@ -3,6 +3,8 @@
 // у шапці — крапка (клас `menu-news`), поки є нові. Значка в заголовку «Геосцени» (Т.268) і в шапці смуги вкладок (п28.3)
 // більше немає. Що лишилось від значка: компоновки (класи body.log-badged, body.log-head), розгорнутий журнал з фільтрами
 // на місці «Операцій» (на смузі вкладок — на весь екран) і «✕», що його закриває; у бою пункт розгортає журнал-смугу.
+// Т.414 (ADR-0280): розгорнутий журнал поза боєм — модальне вікно поверх гри (body.log-modal, тло #log-backdrop) за будь-якої
+// компоновки; «на місці «Операцій»» і «на весь екран між шапкою і смугою» нижче — історія до Т.414.
 // Історія до п39.3:
 // Т.268 (ADR-0219; зауваження власника з iPad 01.12.2026, рішення «Т.268 — iPad, значок на дотику»): журнал на дотику
 // без смуги вкладок (iPad в альбомі — компоновка десктопа) — значок із лічильником нових записів у заголовку
@@ -31,7 +33,7 @@ export function badgeText(n: number): string {
 export interface LogBadgeDeps {
   unread(): number; // записи після останнього прочитання (Journal.unread)
   markRead(): void;
-  tabbed(): boolean; // діє смуга вкладок (GeoTabs.on): розгорнутий журнал — на весь екран (п28.3)
+  tabbed(): boolean; // діє смуга вкладок (GeoTabs.on): «Місто · База» не в заголовку (до Т.414 — і журнал на весь екран, п28.3)
   // п28.2: дотик — заголовок Т.268 («Місто · База» у заголовку «Геосцени»); миша — перемикач у куті сцени;
   // тести підставляють своє, без matchMedia (jsdom) — миша
   coarse?: () => boolean;
@@ -128,7 +130,18 @@ export function createLogBadge(deps: LogBadgeDeps): LogBadge {
     // Т.414: вікно журналу поверх гри однакове на смузі вкладок і без неї — поворот його вже не згортає
     if (isOpen() && was !== badged) journal.classList.remove('expanded');
     // Т.414 (ADR-0280): поза боєм розгорнутий журнал — модальне вікно поверх гри (тло — #log-backdrop)
-    document.body.classList.toggle('log-modal', badged && isOpen());
+    const modal = badged && isOpen();
+    document.body.classList.toggle('log-modal', modal);
+    // аудит PR #790: вікно журналу — діалог для зчитувача, як сюжетна картка; поза вікном (смуга бою, схований) — ні
+    if (modal) {
+      journal.setAttribute('role', 'dialog');
+      journal.setAttribute('aria-modal', 'true');
+      journal.setAttribute('aria-labelledby', 'journal-title');
+    } else {
+      journal.removeAttribute('role');
+      journal.removeAttribute('aria-modal');
+      journal.removeAttribute('aria-labelledby');
+    }
     placeView();
     if (visible()) deps.markRead();
     count(deps.unread());

@@ -2722,7 +2722,6 @@ async function expectGeoTabs(page: Page, label: string, tabbed: boolean): Promis
   // «Наступний крок» (зонд приземлився) з вкладки «Вузол» — «Мапа» і кнопка місії між шапкою і смугою (Т.414: під вікном
   // журналу «Наступного кроку» не видно — його натискають після «✕»)
   await page.locator('#next-step').tap();
-  await expect(page.locator('#journal'), `${label}: «Наступний крок» згортає журнал`).toBeHidden();
   await expect(page.locator('#geo-tab-map'), `${label}: «Наступний крок» відкриває «Мапу»`).toHaveClass(/active/);
   const m = await page.evaluate(() => {
     const r = document.activeElement!.getBoundingClientRect();
@@ -4126,7 +4125,6 @@ for (const win of [
         await page.locator('#btn-log-expand').tap();
       }
       for (let i = 0; i < MAX_TICKS_TO_MISSION && (await shown()) === null; i++) await page.locator('#btn-tick').tap();
-      if (win.journal === true) await expect(page.locator('#journal')).not.toHaveClass(/expanded/); // #646
       // геометрія: картка у вікні, над смугою вкладок (якщо є), без перекриття підсвіченого; кнопки ≥ 44
       const geometry = (): Promise<{
         card: number[];

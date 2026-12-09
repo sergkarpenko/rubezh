@@ -4835,11 +4835,38 @@ describePage('Т.414: плашка зупинки, журнал вікном, к
     expect(modal()).toBe(false);
   });
 
-  it('«✕» плашки ховає її', () => {
+  it('«✕» плашки ховає її, фокус — на «До події»', () => {
     startParty();
     btn('btn-event').click();
+    btn('stop-banner-close').focus();
     btn('stop-banner-close').click();
     expect(banner().classList.contains('hidden')).toBe(true);
+    expect(document.activeElement?.id).toBe('btn-event');
+  });
+
+  it('аудит PR #790: плашку ховають завантаження партії і старт бою', () => {
+    startParty();
+    btn('btn-save-1').click();
+    btn('btn-event').click();
+    expect(banner().classList.contains('hidden')).toBe(false);
+    btn('btn-load-1').click();
+    expect(banner().classList.contains('hidden')).toBe(true);
+    for (let i = 0; i < 20 && document.querySelector('button.mission') === null; i++) btn('btn-event').click();
+    expect(document.querySelector('button.mission')).not.toBeNull();
+    expect(banner().classList.contains('hidden')).toBe(false); // приземлення — зупинка «До події»
+    (document.querySelector('button.mission') as HTMLButtonElement).click();
+    deploy();
+    expect($('battle-panel').classList.contains('hidden')).toBe(false);
+    expect(banner().classList.contains('hidden')).toBe(true);
+  });
+
+  it('аудит PR #790: вікно журналу — діалог для зчитувача; закрите — ні', () => {
+    startParty();
+    key('KeyL');
+    expect([$('journal').getAttribute('role'), $('journal').getAttribute('aria-modal')]).toEqual(['dialog', 'true']);
+    expect($('journal').getAttribute('aria-labelledby')).toBe('journal-title');
+    key('KeyL');
+    expect($('journal').getAttribute('role')).toBeNull();
   });
 
   it('L відкриває і закриває журнал; Esc і тап по тлу закривають; під вікном пробіл час не рухає', () => {

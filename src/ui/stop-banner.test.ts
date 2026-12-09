@@ -6,7 +6,7 @@ import { bannerLines, createStopBanner, STOP_BANNER_LINES } from './stop-banner'
 
 beforeEach(() => {
   document.body.innerHTML =
-    '<header id="topbar"></header><div id="stop-banner" class="hidden"><b id="stop-banner-head"></b><ul id="stop-banner-lines"></ul>' +
+    '<header id="topbar"><button id="btn-event"></button></header><div id="stop-banner" class="hidden"><b id="stop-banner-head"></b><ul id="stop-banner-lines"></ul>' +
     '<button id="stop-banner-log"></button><button id="stop-banner-close"></button></div>';
 });
 
@@ -31,6 +31,7 @@ describe('Т.414: плашка зупинки часу', () => {
     expect(box.style.top).toBe('6px'); // під шапкою (jsdom: шапка нульової висоти)
     (document.getElementById('stop-banner-close') as HTMLButtonElement).click();
     expect(b.visible()).toBe(false);
+    expect(document.activeElement?.id).toBe('btn-event'); // аудит PR #790: фокус — на «До події»
     b.show('Д2 10:00', ['x']);
     (document.getElementById('stop-banner-log') as HTMLButtonElement).click();
     expect(b.visible()).toBe(false);

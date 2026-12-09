@@ -489,13 +489,6 @@
       .op-air .op-ico {
         color: rgb(var(--accent));
       }
-      /* рішення власника Т.281 «А. Рядок + «До події»» */
-      .op-empty {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 8px 12px;
-      }
       aside#status,
       aside#mid {
         grid-area: status;
@@ -4561,18 +4554,6 @@
           order: 4;
         }
       }
-      @media (max-width: 599px) {
-        /* розгорнутий журнал на телефоні в портреті: фільтри — окремим рядком на всю ширину, а не стовпчиком між
-           заголовком і «✕» (`html` — сильніше за body.log-badged #journal.expanded нижче) */
-        html body.geo-tabbed #journal.expanded {
-          grid-template-columns: minmax(0, 1fr) auto;
-          grid-template-areas:
-            'title expand'
-            'tabs tabs'
-            'log log';
-          grid-template-rows: auto auto minmax(0, 1fr);
-        }
-      }
       /* смуга вкладок — над рискою «додому» (env(safe-area-inset-bottom)); нижче за шапку (10) і вікна (90+) */
       body.geo-tabbed #geo-tabs {
         display: grid;
@@ -4808,20 +4789,11 @@
       body.log-badged:has(#bv-card:not(.hidden)) main#layout {
         grid-template-rows: minmax(0, auto) minmax(0, 1fr);
       }
+      /* місце, розмір, сітку й тло вікна задає html body.log-modal #journal.expanded нижче (Т.414) */
       body.log-badged #journal.expanded {
-        grid-area: journal;
-        align-self: stretch;
-        height: auto;
-        z-index: 3;
         display: grid;
-        grid-template-columns: auto minmax(0, 1fr) auto;
-        grid-template-rows: auto minmax(0, 1fr);
-        grid-template-areas:
-          'title tabs expand'
-          'log log log';
         column-gap: 12px;
         row-gap: 6px;
-        background: linear-gradient(180deg, rgb(var(--nk-26) / 0.97), rgb(var(--nk-18) / 0.97));
       }
       body.log-badged #journal.expanded h2 {
         grid-area: title;
@@ -5796,7 +5768,7 @@
         <div id="ops"></div>
       </section>
       <section class="panel" id="journal" data-gt="log">
-        <h2>Журнал</h2>
+        <h2 id="journal-title">Журнал</h2>
         <!-- Т.31: розгорнути журнал поверх карти (обробник — src/main.ts) -->
         <button id="btn-log-expand" aria-expanded="false" title="Розгорнути журнал: усі записи і фільтри">Розгорнути</button>
         <div id="log-tabs">

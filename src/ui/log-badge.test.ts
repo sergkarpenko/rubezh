@@ -202,9 +202,7 @@ describe('п39.3: журнал у «Меню» (ADR-0276 п. 3; до п39.3 — 
     expect(CSS).toMatch(/#btn-menu-log-count \{[^}]*background: rgb\(var\(--action\)\);/);
     expect(CSS).toMatch(/#btn-menu\.menu-news::after \{[^}]*border-radius: 50%;[^}]*background: rgb\(var\(--action\)\);/);
     expect(CSS).toMatch(/body\.log-badged #journal:not\(\.expanded\) \{\s*display: none;/);
-    expect(CSS).toMatch(
-      /body\.log-badged #journal\.expanded \{\s*grid-area: journal;\s*align-self: stretch;\s*height: auto;\s*z-index: 3;/
-    );
+    expect(CSS).toMatch(/body\.log-badged #journal\.expanded \{\s*display: grid;\s*column-gap: 12px;/); // Т.414: решта — у вікні
     expect(CSS).toMatch(/#ops-panel \{\s*grid-area: journal;/);
     expect(CSS).toMatch(/#layout\.in-battle #ops-panel \{\s*display: none;/);
     expect($('ops-panel').nextElementSibling!.id).toBe('journal');
