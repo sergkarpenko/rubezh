@@ -216,6 +216,10 @@ describe('п41.2: поради в черзі навчання — одна ка�
     t.observe(geoFacts(quiet({ labEmpty: true })));
     expect(card()).toBe('tut-adv-lab');
     expect([...document.querySelectorAll('.tut-hl')].map((e) => e.getAttribute('data-kind'))).toEqual(['lab']);
+    // аудит PR #788: картину бази перемальовано — нова кнопка «Лабораторії» знову підсвічена
+    document.getElementById('base-view')!.innerHTML = '<button class="bv-place" data-kind="lab" id="lab2"></button>';
+    t.observe(geoFacts(quiet({ labEmpty: true })));
+    expect([...document.querySelectorAll('.tut-hl')].map((e) => e.id)).toEqual(['lab2']);
     click('btn-tut-ok');
     expect(document.querySelectorAll('.tut-hl')).toHaveLength(0);
   });

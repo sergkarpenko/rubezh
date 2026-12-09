@@ -410,6 +410,16 @@ export function createTutorial(deps: TutorialDeps): Tutorial {
     if (cur !== null && !fits(cur)) cur = null; // фокусна зона змінилась (кінець бою, висадка) — картку показано, закрито
     if (cur === null) next();
     else if (cur !== prev || wasHidden !== deps.overlayOpen()) render();
+    else if (box !== null && !box.classList.contains('hidden')) {
+      // п41.6 (аудит PR #788): картину бази перемальовано (вибір місця, година будівництва) — кнопки місць нові, і
+      // підсвітку «Лабораторії» ставимо знову; вкладку відкрив «Наступний крок» — картка стає повз неї
+      const t = target(cur);
+      if (t !== null && !t.classList.contains('tut-hl')) {
+        unhighlight();
+        t.classList.add('tut-hl');
+        place();
+      }
+    }
   }
 
   function skip(): void {
