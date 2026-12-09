@@ -194,6 +194,8 @@ function placesHtml(plan: BasePlan, selected: number | 'dock' | null): string {
       p +
       '" data-place="' +
       p +
+      // п41.6 (Т.412): вид приміщення — підсвітка поради Яреми про «Лабораторію» (src/ui/tutorial.ts)
+      (b === null && r !== null ? '" data-kind="' + r.kind : '') +
       '" aria-label="Місце ' +
       (p + 1) +
       ': ' +

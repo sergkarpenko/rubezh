@@ -41,12 +41,14 @@ function advice(text: string, target?: string): TutCard {
 }
 
 // п41.2: підсвітка порад — елемент, про який порада (зонд — «Операції», загроза — чип шапки, вербування — «Фінанси»,
-// дотація — «Райони»); «Лабораторія» й трофеї — на картині бази, яка на ширших вікнах не завжди відкрита, — без підсвітки
+// дотація — «Райони»); трофеї — без підсвітки. п41.6 (Т.412, аудит PR #785): «Лабораторія» — її приміщення на картині
+// бази, коли картину видно (вкладка «Вузол», «Місто · База»): картка стає повз нього, а не на нього; картину не видно —
+// розміру немає, і картка стоїть, як без підсвітки
 const ADVICE_TARGETS: Record<AdvisorKey, string | undefined> = {
   'tut-adv-probe': '#ops-panel',
   'tut-adv-landing': '#ops-panel',
   'tut-adv-trophy': undefined,
-  'tut-adv-lab': undefined,
+  'tut-adv-lab': '#base-view .bv-place[data-kind="lab"]',
   'tut-adv-wounded': 'h2[data-icon="finance"]', // заголовок «Фінансів» — підсвічується вся панель (target)
   'tut-adv-day': '#threat',
   'tut-adv-credits': '#regions-panel',
@@ -294,7 +296,9 @@ export function createTutorial(deps: TutorialDeps): Tutorial {
     const t = document.querySelector<HTMLElement>(sel);
     // панель геосцени підсвічується цілком (заголовок і вміст)
     // п25.4 (аудит PR #577): картка приміщення на картині — сама, а не вся панель «Геосцена»
-    return t !== null && !TUT_CARDS[k].battle && t.id !== 'bv-card' ? (t.closest<HTMLElement>('section.panel') ?? t) : t;
+    // п41.6: приміщення на картині бази — теж саме (вся панель «База» накрила б картку будь-де)
+    const own = t !== null && (t.id === 'bv-card' || t.classList.contains('bv-place'));
+    return t !== null && !TUT_CARDS[k].battle && !own ? (t.closest<HTMLElement>('section.panel') ?? t) : t;
   }
 
   function place(): void {
