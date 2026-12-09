@@ -230,11 +230,11 @@ describe('п40.3: журнал, банери, брифінг і підсвітк
     const p = inSiege();
     toSiegeDay(p, 3);
     expect(missionBrief(p, { kind: 'storm' })).toEqual({
-      scene: 'inc-defense',
+      scene: 'storm', // п40.4 (Т.403): своя сцена замість «Оборони»
       title: 'Штурм району',
       region: p.campaign.siege!.storm!.region,
     });
-    expect(missionBrief(p, { kind: 'last-stand' })).toEqual({ scene: 'inc-defense', title: 'Остання оборона' });
+    expect(missionBrief(p, { kind: 'last-stand' })).toEqual({ scene: 'last-stand', title: 'Остання оборона' });
     expect([0, 30, 60, 90].map(stormAlpha)).toEqual([0.3, 0.14, 0.3, 0.14]); // пульс — через тік
   });
 });

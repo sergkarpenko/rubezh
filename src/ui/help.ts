@@ -143,7 +143,7 @@ import { NEST_GAP_DAYS, NEST_THREAT, SABOTAGE_THREAT } from '../core/incidents';
 import { DOCTRINE_NAMES, DOCTRINE_TIER1, DOCTRINE_TIER2, PATRON_LOSS_LABEL, STORY_SPEAKERS } from './story-texts';
 import { DOCTRINE_IDS, DOCTRINE_WINS } from '../core/doctrine';
 import { el } from './dom';
-import { apScheme, betrayalScheme, coverScheme, gateChainScheme, goalsScheme, probeCycleScheme } from './help-schemes';
+import { apScheme, betrayalScheme, coverScheme, gateChainScheme, goalsScheme, probeCycleScheme, siegeScheme } from './help-schemes';
 
 // Залежності від шару застосунку (main.ts): стан слотів і сховища від панелі
 // збереження (ADR-0026). Екран не знає, як саме зберігаються сейви.
@@ -898,7 +898,11 @@ function afterCampaignHtml(): string {
     ' ворог (до +' +
     HOLD_ENEMIES_MAX +
     '), рахунок — «Протримались N діб».</li>' +
-    '</ul></div>'
+    '</ul>' +
+    // п40.4 (Т.403, ADR-0277 п. 7): «Облога міста» — схемою під режимами після кампанії; у «Третій меті» «Сюжету»
+    // вкладка ставала 782 px на 1366 × 768 (гейт 736, урок Т.348) — місце погоджено з власником карткою
+    siegeScheme() +
+    '</div>'
   );
 }
 

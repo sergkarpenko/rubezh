@@ -275,8 +275,8 @@ describe('п29.10: модуль, броня, шашка й глушник у в�
 
 // п35.3 (Т.360, ADR-0268 п. 3; рішення власника «А · схвалюю»): смуга брифінгу — сцена типу місії, назва й район
 describe('смуга брифінгу (п35.3)', () => {
-  it('у кожного з 15 типів місій є файл сцени; кожен тип інциденту має свою сцену', () => {
-    expect(MISSION_SCENE_IDS).toHaveLength(15); // п36.8 (Т.374): «Обряд» і «Зірвати ритуал»
+  it('у кожного з 17 типів місій є файл сцени; кожен тип інциденту має свою сцену', () => {
+    expect(MISSION_SCENE_IDS).toHaveLength(17); // п36.8 (Т.374): «Обряд» і «Зірвати ритуал»; п40.4 (Т.403): облога
     for (const id of MISSION_SCENE_IDS) expect(missionSceneUrl(id), id).not.toBeNull();
     expect(new Set(INCIDENT_TYPES.map((t) => INCIDENT_SCENE[t])).size).toBe(INCIDENT_TYPES.length);
   });
