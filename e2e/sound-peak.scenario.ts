@@ -28,6 +28,7 @@ test('#768: пік кожного звуку — не вищий за shot-snap'
     type Sound = { play(name: string): void };
     const aud = (window as unknown as { Aud: { SOUND_NAMES: string[]; createSound(d: unknown): Sound } }).Aud;
     const out: Record<string, number> = {};
+    out['#count'] = aud.SOUND_NAMES.length;
     for (const name of aud.SOUND_NAMES) {
       const rate = 44100;
       const ctx = new OfflineAudioContext(1, rate * 3, rate);
@@ -41,9 +42,11 @@ test('#768: пік кожного звуку — не вищий за shot-snap'
     }
     return out;
   });
+  const count = peaks['#count'];
+  delete peaks['#count'];
+  expect(Object.keys(peaks).length, 'кожен звук SOUND_NAMES відрендерено').toBe(count);
   const snap = peaks['shot-snap'];
   expect(snap).toBeGreaterThan(0.1); // рендер справжній, не тиша
   const louder = Object.entries(peaks).filter(([, p]) => p > snap + 1e-6);
   expect(louder, JSON.stringify(peaks)).toEqual([]);
-  expect(Object.keys(peaks).length).toBeGreaterThanOrEqual(32);
 });

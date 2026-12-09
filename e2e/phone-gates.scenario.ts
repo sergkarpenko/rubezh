@@ -14,7 +14,7 @@ function watchErrors(page: Page): string[] {
   return errors;
 }
 
-// Шапка портрета: рамки «Меню», «?», кнопок часу й шапки; advice=false — рядок поради схований (повітряний бій,
+// Шапка портрета (виміри й перевірки — як у п34.6, e2e/acceptance.scenario.ts, SMALL_PHONE_WINDOWS): рамки «Меню», «?», кнопок часу й шапки; advice=false — рядок поради схований (повітряний бій,
 // кінець кампанії), як його ховає гра (#next-step.hidden).
 async function header(page: Page, advice: boolean) {
   return page.evaluate((advice) => {
@@ -107,7 +107,12 @@ for (const win of HELP_WINDOWS) {
       const tops: number[] = [];
       for (const id of ids) {
         await page.locator('#' + id).tap();
-        tops.push(await page.evaluate(() => Math.round(document.querySelector('#help-screen .help-tabs')!.getBoundingClientRect().top)));
+        tops.push(
+          await page.evaluate(() => {
+            document.getElementById('help-screen')!.scrollTop = 0; // аудит: прокрутка від tap не зсуває вимір
+            return Math.round(document.querySelector('#help-screen .help-tabs')!.getBoundingClientRect().top);
+          })
+        );
       }
       expect(new Set(tops).size, `смуга вкладок «Як грати» стрибає: ${tops.join(' / ')} px`).toBe(1);
       expect(errors, 'помилки сторінки: ' + errors.join(' | ')).toEqual([]);
