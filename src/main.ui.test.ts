@@ -4800,3 +4800,85 @@ describe('п27.3: сюжетна картка на сторінці', () => {
     expect($('tut-card').classList.contains('hidden')).toBe(false);
   });
 });
+
+// Т.414 (ADR-0280; рішення власника «Як радиш» 09.12.2026): плашка зупинки часу, журнал вікном і клавіша L.
+describePage('Т.414: плашка зупинки, журнал вікном, клавіша L', () => {
+  const key = (code: string, init: KeyboardEventInit = {}, target: EventTarget = document): boolean => {
+    const ev = new KeyboardEvent('keydown', { code, key: code.slice(3).toLowerCase(), bubbles: true, cancelable: true, ...init });
+    target.dispatchEvent(ev);
+    return ev.defaultPrevented;
+  };
+  const modal = (): boolean => document.body.classList.contains('log-modal');
+  const banner = (): HTMLElement => $('stop-banner');
+
+  it('«До події» стає на виявленні зонда — плашка «Зупинка · Д1 09:30» з рядком журналу; «+1 тік» її ховає', () => {
+    startParty();
+    expect(banner().classList.contains('hidden')).toBe(true);
+    btn('btn-event').click();
+    expect(banner().classList.contains('hidden')).toBe(false);
+    expect($('stop-banner-head').textContent).toBe('Зупинка · Д1 09:30');
+    const lines = [...$('stop-banner-lines').querySelectorAll('li')].map((li) => li.textContent);
+    expect(lines).toEqual(['Виявлено зонд Розриву №1']);
+    expect([...$('log').querySelectorAll('li')].map((li) => li.textContent)).toContain(lines[0]); // той самий рядок, що в журналі
+    btn('btn-tick').click();
+    expect(banner().classList.contains('hidden')).toBe(true);
+  });
+
+  it('«Журнал (L)» на плашці — журнал вікном, плашка зникає; «✕» журналу закриває вікно', () => {
+    startParty();
+    btn('btn-event').click();
+    btn('stop-banner-log').click();
+    expect(banner().classList.contains('hidden')).toBe(true);
+    expect(modal()).toBe(true);
+    expect($('journal').classList.contains('expanded')).toBe(true);
+    btn('btn-log-expand').click();
+    expect(modal()).toBe(false);
+  });
+
+  it('«✕» плашки ховає її', () => {
+    startParty();
+    btn('btn-event').click();
+    btn('stop-banner-close').click();
+    expect(banner().classList.contains('hidden')).toBe(true);
+  });
+
+  it('L відкриває і закриває журнал; Esc і тап по тлу закривають; під вікном пробіл час не рухає', () => {
+    startParty();
+    expect(key('KeyL')).toBe(true);
+    expect(modal()).toBe(true);
+    const before = $('clock').textContent;
+    expect(key('Space', { key: ' ' })).toBe(false);
+    expect($('clock').textContent).toBe(before);
+    expect(key('KeyD')).toBe(false); // «+1 доба» під вікном журналу не діє
+    expect($('clock').textContent).toBe(before);
+    expect(key('KeyL')).toBe(true);
+    expect(modal()).toBe(false);
+    key('KeyL');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(modal()).toBe(false);
+    key('KeyL');
+    $('log-backdrop').click();
+    expect(modal()).toBe(false);
+  });
+
+  it('L з модифікатором, утримана чи з поля вводу журнал не відкриває; під вікном меню — теж', () => {
+    startParty();
+    expect(key('KeyL', { ctrlKey: true })).toBe(false);
+    expect(key('KeyL', { repeat: true })).toBe(false);
+    expect(key('KeyL', {}, $('new-game-seed'))).toBe(false);
+    expect(modal()).toBe(false);
+    btn('btn-menu').click();
+    expect(key('KeyL')).toBe(false);
+    expect(modal()).toBe(false);
+    btn('btn-menu-close').click();
+  });
+
+  it('у «Операціях» без операцій — лише рядок, «До події» — одна, у шапці', () => {
+    startParty();
+    expect($('ops').textContent).toBe('Операцій немає — сенсорна сітка стежить за небом. Рухайте час.');
+    expect(document.querySelectorAll('button').length).toBeGreaterThan(0);
+    expect([...document.querySelectorAll('button')].filter((b) => /До події/.test(b.textContent ?? '')).map((b) => b.id)).toEqual([
+      'btn-event',
+    ]);
+  });
+});

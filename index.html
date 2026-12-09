@@ -638,8 +638,7 @@
       }
       /* розгорнутий значком журнал з мишею (на місці «Операцій») — без смуги: стрічці журналу ≥ 200 px на 1440 × 900, як до
          п39.2; на iPad в альбомі (log-head) смуга лишається — «Місто · База» не зсувається (аудит PR #587) */
-      #layout.in-battle #goal-panel,
-      body:not(.log-head) #layout:has(#journal.expanded) #goal-panel {
+      #layout.in-battle #goal-panel {
         display: none;
       }
       /* Т.124: активна вкладка — бірюзове скло з рискою знизу і світінням */
@@ -4455,10 +4454,7 @@
       body.geo-tabbed[data-geo-tab='base'] #layout [data-gt]:not([data-gt='base']) {
         display: none !important;
       }
-      /* п28.3: розгорнутий значком журнал — замість панелей вкладки (вигляд — правила body.log-badged #journal.expanded) */
-      body.geo-tabbed:has(#journal.expanded) #layout [data-gt]:not(#journal) {
-        display: none !important;
-      }
+      /* Т.414 (ADR-0280): розгорнутий журнал — вікно поверх вкладки (правила body.log-modal), панелі вкладки під ним лишаються */
       body.geo-tabbed #layout #journal.expanded {
         display: grid !important;
       }
@@ -4805,14 +4801,11 @@
       body.log-badged #journal:not(.expanded) {
         display: none;
       }
-      /* розгорнутий — у другому ряду сітки під мапою, мапу й картину бази не накриває; п28.2 (рішення
-         власника Т.281 «А. На місці «Операцій»»): вікно з фільтрами й «✕» поверх панелі «Операції» — за будь-якої ширини */
-      body.log-badged:has(#journal.expanded) main#layout {
-        grid-template-rows: minmax(0, auto) minmax(260px, 1fr);
-      }
+      /* Т.414 (ADR-0280; рішення власника «Як радиш» 09.12.2026): розгорнутий журнал — модальне вікно поверх гри (було — на
+         місці «Операцій», п28.2, і на весь екран між шапкою і смугою вкладок, п28.3); сітка сторінки під ним не змінюється */
       /* п28.2: картка приміщення на картині бази росте вниз — «Операції» поступаються їй місцем (як журнал-смуга до п28.2,
          коли фокусна колонка займала обидва ряди): інакше місця бази на iPad в альбомі менші за 44 px (ADR-0201) */
-      body.log-badged:has(#bv-card:not(.hidden)):not(:has(#journal.expanded)) main#layout {
+      body.log-badged:has(#bv-card:not(.hidden)) main#layout {
         grid-template-rows: minmax(0, auto) minmax(0, 1fr);
       }
       body.log-badged #journal.expanded {
@@ -4847,6 +4840,107 @@
       body.log-badged #journal.expanded #log {
         grid-area: log;
         min-height: 0;
+      }
+      /* Т.414 (ADR-0280): вікно журналу — над шапкою (10) і смугою вкладок (9), під вікнами гри (90+); тло — #log-backdrop
+         (тап повз вікно закриває журнал). На телефоні в портреті — на весь екран з полями env(). */
+      #log-backdrop {
+        display: none;
+      }
+      body.log-modal #log-backdrop {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 80;
+        background: rgb(0 0 0 / 0.65);
+      }
+      body.log-modal {
+        overflow: hidden;
+      }
+      html body.log-modal #journal.expanded {
+        position: fixed;
+        z-index: 81;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        width: min(760px, calc(100vw - 24px));
+        height: min(640px, calc(100dvh - 24px));
+        max-height: none;
+        margin: 0;
+        box-sizing: border-box;
+        grid-area: auto;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-rows: auto minmax(0, 1fr);
+        grid-template-areas:
+          'title tabs expand'
+          'log log log';
+        background: linear-gradient(180deg, rgb(var(--nk-26)), rgb(var(--nk-18)));
+        box-shadow: 0 12px 40px rgb(0 0 0 / 0.6);
+      }
+      /* Т.414: плашка зупинки часу — під шапкою по центру (top ставить src/ui/stop-banner.ts), над панелями, під вікнами */
+      #stop-banner {
+        position: fixed;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 12;
+        box-sizing: border-box;
+        width: max-content;
+        max-width: min(640px, calc(100vw - 16px));
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        grid-template-areas:
+          'head log close'
+          'lines lines lines';
+        align-items: center;
+        gap: 4px 10px;
+        padding: 8px 10px 8px 14px;
+        border: 1px solid rgb(var(--am-82));
+        border-radius: 8px;
+        background: linear-gradient(180deg, rgb(var(--nk-26) / 0.97), rgb(var(--nk-18) / 0.97));
+        box-shadow: 0 0 16px rgb(var(--am-82) / 0.45);
+        font-size: 14px;
+      }
+      #stop-banner.hidden {
+        display: none;
+      }
+      #stop-banner-head {
+        grid-area: head;
+        color: rgb(var(--am-86));
+        white-space: nowrap;
+      }
+      #stop-banner-lines {
+        grid-area: lines;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      #stop-banner-log {
+        grid-area: log;
+      }
+      #stop-banner-close {
+        grid-area: close;
+      }
+      html body.log-modal #journal.expanded #log {
+        overflow-y: auto;
+        max-height: none;
+        min-height: 0;
+      }
+      @media (max-width: 599px) {
+        html body.log-modal #journal.expanded {
+          left: 0;
+          top: 0;
+          transform: none;
+          width: 100vw;
+          height: 100dvh;
+          border-radius: 0;
+          padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px))
+            max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+          grid-template-columns: minmax(0, 1fr) auto;
+          grid-template-areas:
+            'title expand'
+            'tabs tabs'
+            'log log';
+          grid-template-rows: auto auto minmax(0, 1fr);
+        }
       }
       #geo.bv-off {
         display: none;
@@ -5811,6 +5905,15 @@
     <section class="hidden" id="new-game-dialog"></section>
     <section class="hidden" id="scenario-dialog"></section>
     <section class="hidden" id="game-menu"></section>
+    <!-- Т.414 (ADR-0280): тло вікна журналу поза боєм; тап по ньому закриває журнал (src/ui/log-badge.ts) -->
+    <div id="log-backdrop"></div>
+    <!-- Т.414 (ADR-0280): плашка зупинки часу — яка подія зупинила «До події» чи «+1 доба» (src/ui/stop-banner.ts) -->
+    <div id="stop-banner" class="hidden" role="status" aria-live="polite">
+      <b id="stop-banner-head"></b>
+      <ul id="stop-banner-lines"></ul>
+      <button id="stop-banner-log" title="Відкрити журнал (L)">Журнал (L)</button>
+      <button id="stop-banner-close" aria-label="Закрити плашку" title="Закрити плашку">✕</button>
+    </div>
     <section class="hidden" id="exit-confirm"></section>
     <!-- Т.71 (ADR-0075): підтвердження евакуації останнього оперативника — контент генерує src/main.ts -->
     <section class="hidden" id="evac-confirm"></section>

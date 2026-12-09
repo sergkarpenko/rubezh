@@ -174,24 +174,30 @@ describe('п39.3: журнал у «Меню» (ADR-0276 п. 3; до п39.3 — 
     expect($('btn-log-expand').textContent).toBe('Згорнути');
   });
 
-  it('зміна компоновки згортає розгорнутий журнал: поворот (смуга), бій і кінець бою', () => {
+  it('бій і кінець бою згортають розгорнутий журнал; Т.414: поворот (смуга) — ні, вікно журналу те саме', () => {
     const { st, badge } = setup();
     badge.setOpen(true);
+    expect(document.body.classList.contains('log-modal')).toBe(true); // Т.414 (ADR-0280): вікно поверх гри
     st.tabbed = true; // поворот iPad у портрет — смуга вкладок (onChange смуги викликає sync)
     badge.sync();
-    expect($('journal').classList.contains('expanded')).toBe(false);
+    expect($('journal').classList.contains('expanded')).toBe(true);
+    expect(document.body.classList.contains('log-modal')).toBe(true);
     expect($('geo-view').parentElement!.id).toBe('geo-stage');
+    badge.setOpen(false);
+    expect(document.body.classList.contains('log-modal')).toBe(false);
     badge.setOpen(true);
     badge.sync(true); // бій — журнал-смуга
     expect($('journal').classList.contains('expanded')).toBe(false);
     expect(document.body.classList.contains('log-badged')).toBe(false);
+    expect(document.body.classList.contains('log-modal')).toBe(false); // у бою вікна журналу немає
     badge.setOpen(true); // «Журнал» з «Меню» в бою — розгорнута смуга
     expect($('journal').classList.contains('expanded')).toBe(true);
+    expect(document.body.classList.contains('log-modal')).toBe(false);
     badge.sync(false); // кінець бою — геосцена не успадковує розгорнутий журнал
     expect($('journal').classList.contains('expanded')).toBe(false);
   });
 
-  it('CSS: число на пункті, крапка на «Меню»; журнал без класу схований, розгорнутий — на місці «Операцій»', () => {
+  it('CSS: число на пункті, крапка на «Меню»; журнал без класу схований, розгорнутий — Т.414: вікном поверх гри', () => {
     expect(CSS).not.toMatch(/#log-badge/);
     expect(CSS).toMatch(/#btn-menu-log-count \{[^}]*background: rgb\(var\(--action\)\);/);
     expect(CSS).toMatch(/#btn-menu\.menu-news::after \{[^}]*border-radius: 50%;[^}]*background: rgb\(var\(--action\)\);/);
@@ -205,7 +211,10 @@ describe('п39.3: журнал у «Меню» (ADR-0276 п. 3; до п39.3 — 
     expect(CSS).not.toMatch(/:not\(\.log-badged\)/);
     expect(CSS).not.toMatch(/aspect-ratio: 1050 \/ 500/);
     expect(CSS).toMatch(/body\.geo-tabbed #geo-tabs \{\s*display: grid;\s*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/);
-    expect(CSS).toMatch(/body\.geo-tabbed:has\(#journal\.expanded\) #layout \[data-gt\]:not\(#journal\) \{\s*display: none !important;/);
+    // Т.414 (ADR-0280): панелі вкладки під вікном журналу не ховаються; вікно — fixed над шапкою, тло — #log-backdrop
+    expect(CSS).not.toMatch(/:has\(#journal\.expanded\)/);
+    expect(CSS).toMatch(/html body\.log-modal #journal\.expanded \{\s*position: fixed;\s*z-index: 81;/);
+    expect(CSS).toMatch(/body\.log-modal #log-backdrop \{\s*display: block;\s*position: fixed;\s*inset: 0;\s*z-index: 80;/);
     expect(CSS).toMatch(/body\.geo-tabbed #layout #journal\.expanded \{\s*display: grid !important;/);
     expect(CSS).not.toMatch(/data-geo-tab='log'/);
     expect(CSS).toMatch(/body\.log-badged:not\(\.geo-tabbed\) #base-view \.bv-place \{\s*box-sizing: content-box;\s*padding: 1\.3cqh 0;/);

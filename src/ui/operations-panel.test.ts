@@ -58,18 +58,10 @@ beforeEach(() => {
 });
 
 describe('п28.2: панель «Операції» — порожній стан', () => {
-  it('стартувати нічого — рядок і «До події», та сама дія й та сама недоступність, що в шапці', () => {
-    const party = createParty(42);
-    renderOperations(party, deps());
-    expect(rows()).toEqual(['Операцій немає — сенсорна сітка стежить за небом. Рухайте час.⏭ До події']);
-    const ev = document.getElementById('btn-event') as HTMLButtonElement;
-    const click = vi.fn();
-    ev.addEventListener('click', click);
-    (document.getElementById('btn-ops-event') as HTMLButtonElement).click();
-    expect(click).toHaveBeenCalledTimes(1);
-    ev.disabled = true;
-    renderOperations(party, deps());
-    expect((document.getElementById('btn-ops-event') as HTMLButtonElement).disabled).toBe(true);
+  it('стартувати нічого — лише рядок; Т.414 (ADR-0280): «До події» — одна, у шапці, у рядку кнопки немає', () => {
+    renderOperations(createParty(42), deps());
+    expect(rows()).toEqual(['Операцій немає — сенсорна сітка стежить за небом. Рухайте час.']);
+    expect(document.querySelector('#ops button')).toBeNull();
   });
 });
 

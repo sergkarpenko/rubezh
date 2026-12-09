@@ -56,7 +56,7 @@ export function createLogBadge(deps: LogBadgeDeps): LogBadge {
   let inBattle = false;
   let badged = false;
   let inHead = false; // badged && дотик поза смугою: «Місто · База» — у заголовку «Геосцени» (Т.268)
-  let inSlot = false; // п28.3: смуга вкладок — розгорнутий журнал на весь екран
+  let inSlot = false; // п28.3: смуга вкладок (Т.414: журнал — вікно поверх гри, як і без смуги)
 
   const isOpen = (): boolean => journal.classList.contains('expanded');
 
@@ -117,7 +117,6 @@ export function createLogBadge(deps: LogBadgeDeps): LogBadge {
   function sync(battle: boolean = inBattle): void {
     inBattle = battle;
     const was = badged;
-    const wasSlot = inSlot;
     badged = !inBattle; // п28.3: і на смузі вкладок (до п28.3 — вкладка «Журнал»)
     document.body.classList.toggle('log-badged', badged);
     inSlot = badged && deps.tabbed(); // зміну смуги (поворот, ширина) приносить onChange смуги вкладок
@@ -126,7 +125,10 @@ export function createLogBadge(deps: LogBadgeDeps): LogBadge {
     // зміна компоновки (поворот, бій) — розгорнутий журнал згортається: у бою він — смуга; п28.3 — і перехід
     // між смугою вкладок і компоновкою десктопа (на весь екран ↔ на місці «Операцій»); п39.3 — і кінець бою: журнал-смугу,
     // розгорнуту з «Меню» в бою, геосцена не успадковує
-    if (isOpen() && (was !== badged || (was && wasSlot !== inSlot))) journal.classList.remove('expanded');
+    // Т.414: вікно журналу поверх гри однакове на смузі вкладок і без неї — поворот його вже не згортає
+    if (isOpen() && was !== badged) journal.classList.remove('expanded');
+    // Т.414 (ADR-0280): поза боєм розгорнутий журнал — модальне вікно поверх гри (тло — #log-backdrop)
+    document.body.classList.toggle('log-modal', badged && isOpen());
     placeView();
     if (visible()) deps.markRead();
     count(deps.unread());
@@ -137,8 +139,6 @@ export function createLogBadge(deps: LogBadgeDeps): LogBadge {
     const fromJournal = journal.contains(document.activeElement);
     journal.classList.toggle('expanded', open);
     sync();
-    // п28.3: на смузі вкладок журнал — на весь екран під шапкою: з початку стрічки (як тап по вкладці)
-    if (inSlot) window.scrollTo?.({ top: 0, behavior: 'instant' });
     // п39.3: відкрито з «Меню» — фокус на «✕» (вікно меню вже закрите); закрито «✕» — на «Меню», звідки відкривали,
     // а не на сховану кнопку (аудит PR #587)
     if (open) expand.focus({ preventScroll: true });
@@ -147,6 +147,9 @@ export function createLogBadge(deps: LogBadgeDeps): LogBadge {
 
   coarseMedia?.addEventListener?.('change', () => sync());
   expand.onclick = () => setOpen(!isOpen()); // «Розгорнути» / «Згорнути» (Т.31) і «✕» — одна кнопка
+  // Т.414: тап по тлу повз вікно журналу закриває його, як «✕»
+  const backdrop = document.getElementById('log-backdrop');
+  if (backdrop !== null) backdrop.onclick = () => setOpen(false);
   sync(false);
   return { on: () => badged, open: isOpen, setOpen, toggle: () => setOpen(!isOpen()), sync };
 }
