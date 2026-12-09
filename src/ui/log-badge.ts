@@ -109,6 +109,9 @@ export function createLogBadge(deps: LogBadgeDeps): LogBadge {
       item.setAttribute('aria-label', item.title);
     }
     menu.classList.toggle('menu-news', n > 0);
+    // п40.3 (ADR-0277 п. 9, хвіст 393 (а)): крапку на «Меню» чує й зчитувач
+    if (n > 0) menu.setAttribute('aria-label', 'Меню: є нові записи журналу');
+    else menu.removeAttribute('aria-label');
   }
 
   function sync(battle: boolean = inBattle): void {

@@ -5,7 +5,7 @@
 // перелік — party.campaign.incidents, премія — incidentBonus за пресетом.
 
 import type { Incident, IncidentType } from '../core/incidents';
-import { INCIDENT_WINDOW_MINUTES } from '../core/incidents';
+import { INCIDENT_WINDOW_MINUTES, regionCells } from '../core/incidents';
 import { readySoldiers } from '../core/squad';
 import type { Party } from '../core/save';
 import { drawIncidentSprite, drawRiteSprite } from '../render';
@@ -37,6 +37,11 @@ export function incidentHoursLeft(inc: Pick<Incident, 'expiresAt'>, minute: numb
 // Частка вікна, що лишилась (дуга значка на мапі).
 export function incidentShare(inc: Pick<Incident, 'expiresAt'>, minute: number): number {
   return Math.max(0, Math.min(1, (inc.expiresAt - minute) / INCIDENT_WINDOW_MINUTES));
+}
+
+// п40.3: прозорість підсвітки району під штурмом — 0,14 і 0,30 через тік (30 хв): пульс з плином часу, на паузі — нерухомо
+export function stormAlpha(minute: number): number {
+  return Math.floor(minute / 30) % 2 === 0 ? 0.3 : 0.14;
 }
 
 export function incidentBtnId(inc: Pick<Incident, 'id'>): string {
@@ -77,6 +82,22 @@ export function drawIncidentsLayer(ctx: CanvasRenderingContext2D, party: Party, 
   // п36.7 (ADR-0270 п. 8): «Обряд» «Зради в місті» — знак кола в клітинці обряду, дуга — залишок вікна
   const rite = party.campaign.betrayal?.rite;
   if (rite !== undefined) drawRiteSprite(ctx, c(rite.pos.x), c(rite.pos.y), cell, incidentShare(rite, party.geo.minute));
+  // п40.3 (ADR-0277 п. 7): «Штурм району» облоги — клітинки району під штурмом червоним (пульс — з плином часу геосцени,
+  // без власного циклу кадрів: idle — 0 перерисовок, ADR-0029), у клітинці штурму — значок «Оборони» з дугою вікна
+  const storm = party.campaign.siege?.storm;
+  if (storm !== undefined) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,70,60,' + stormAlpha(party.geo.minute).toFixed(3) + ')';
+    for (const p of regionCells(storm.region)) ctx.fillRect(p.x * cell, p.y * cell, cell, cell);
+    ctx.restore();
+    drawIncidentSprite(ctx, {
+      cx: c(storm.pos.x),
+      cy: c(storm.pos.y),
+      size: cell,
+      type: 'оборона',
+      share: incidentShare(storm, party.geo.minute),
+    });
+  }
   for (const inc of list) {
     drawIncidentSprite(ctx, {
       cx: inc.pos.x * cell + cell / 2,

@@ -51,6 +51,13 @@ export function siegeActive(c: Pick<CampaignState, 'status' | 'siege'>): boolean
   return c.status === 'триває' && c.siege !== undefined && c.siege.score === undefined;
 }
 
+/** п40.3: облога — останній режим партії (є, «Тримати місто» не почато, «Зрада» — раніше або її не було): тексти
+ *  «Мети», рахунок і екрани кінця партії — за облогою. */
+export function siegeLatest(c: Pick<CampaignState, 'siege' | 'third' | 'betrayal'>): boolean {
+  const s = c.siege;
+  return s !== undefined && c.third?.holdDay === undefined && (c.betrayal === undefined || c.betrayal.day <= s.day);
+}
+
 /** Номер доби облоги (доба входу — 1-ша). */
 export function siegeDay(s: Pick<SiegeState, 'day'>, day: number): number {
   return day - s.day + 1;

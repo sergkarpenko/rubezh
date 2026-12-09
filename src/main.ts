@@ -41,6 +41,7 @@ import { createAmbient } from './ui/ambient';
 import { canEnterSecondGoal, enterSecondGoal } from './core/second-goal';
 import { canEnterThirdGoal, canHoldCity, enterHoldCity, enterThirdGoal } from './core/third-goal';
 import { canEnterBetrayal, enterBetrayal } from './core/betrayal';
+import { canEnterSiege, enterSiege } from './core/siege';
 import { canStartNewGamePlus, createNewGamePlus } from './core/new-game-plus';
 import { victoryScore } from './ui/campaign-panel';
 import { createPanels, gateCell, inAirCombat, readyToIssue } from './ui/panels';
@@ -667,6 +668,8 @@ const panels = createPanels({
   launchFinale: () => openLoadout(battle.launchFinale, { kind: 'finale' }), // п30.8 (ADR-0253)
   launchRite: () => openLoadout(battle.launchRite, { kind: 'rite' }), // п36.7 (ADR-0270 п. 3)
   launchRitual: () => openLoadout(battle.launchRitual, { kind: 'ritual' }), // п36.7 (ADR-0270 п. 6)
+  launchStorm: () => openLoadout(battle.launchStorm, { kind: 'storm' }), // п40.3 (ADR-0277 п. 3)
+  launchLastStand: () => openLoadout(battle.launchLastStand, { kind: 'last-stand' }), // п40.3 (ADR-0277 п. 6)
   drainGeo: () => journalUI.drainGeo(),
   drainEcon: () => journalUI.drainEcon(),
   activeGeoAnim: () => geoAnim.active(),
@@ -1110,6 +1113,16 @@ if (typeof document !== 'undefined') {
     if (party === null || !canEnterBetrayal(party.campaign)) return;
     const score = victoryScore(party).total; // рахунок третьої перемоги — до входу (як «Тримати місто»)
     enterBetrayal(party);
+    victoryDismissed = false;
+    journal('Перемогу зафіксовано (рахунок ' + score + '). Партію продовжено.', 'win');
+    afterCampaign(party); // подія входу — у журнал, картка входу — у чергу
+    renderAll();
+  };
+  // п40.3 (ADR-0277 п. 1): «Облога міста» після третьої перемоги (і після «Зради») — та сама партія, 10 діб облоги
+  el('btn-siege').onclick = () => {
+    if (party === null || !canEnterSiege(party.campaign)) return;
+    const score = victoryScore(party).total; // рахунок останньої перемоги — до входу (як «Зрада в місті»)
+    enterSiege(party);
     victoryDismissed = false;
     journal('Перемогу зафіксовано (рахунок ' + score + '). Партію продовжено.', 'win');
     afterCampaign(party); // подія входу — у журнал, картка входу — у чергу

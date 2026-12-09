@@ -190,6 +190,8 @@ export interface PanelsDeps {
   launchFinale(): void; // п30.8 (ADR-0253): фінал «джерело Голосу»
   launchRite(): void; // п36.7 (ADR-0270 п. 3): «Обряд» «Зради в місті»
   launchRitual(): void; // п36.7 (ADR-0270 п. 6): фінал «Зірвати ритуал»
+  launchStorm(): void; // п40.3 (ADR-0277 п. 3): «Штурм району» облоги
+  launchLastStand(): void; // п40.3 (ADR-0277 п. 6): «Остання оборона»
   launchIncident(incidentId: string, reward?: IncidentReward): void; // п23.6 (ADR-0197); п30.4: нагорода
   drainGeo(): void; // нові geo-події → журнал (seen-трекінг у src/ui/journal.ts)
   drainEcon(): void; // нові події економіки → журнал

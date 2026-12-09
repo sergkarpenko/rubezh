@@ -13,7 +13,7 @@ import { gateEnemyCount, gateOpen, heartEnemyCount } from '../core/assault';
 import { bonusEnemies } from '../core/campaign';
 import { heartOpen, sealOpen } from '../core/second-goal';
 import { SORTIES, SORTIE_ENEMIES, SORTIE_TURN_LIMIT, finaleEscort, finaleOpen, sortieOpen } from '../core/third-goal';
-import { TICK_MINUTES, chebyshevWrap, detectedProbes, missionTargets, type Probe } from '../core/geo';
+import { TICK_MINUTES, chebyshevWrap, detectedProbes, geoDay, missionTargets, type Probe } from '../core/geo';
 import { FIGHTER_MAX_HP, hangarPos, startIntercept, type Fighter } from '../core/intercept';
 import { REGION_IDS, REGION_NAMES, type RegionId } from '../core/regions';
 import { hirePrice, incidentBonus } from '../core/economy';
@@ -21,7 +21,8 @@ import { squadSize } from '../core/research';
 import { missionRisksBankruptcy, readySoldiers } from '../core/squad';
 import { REWARD_TROPHY_MULT, type Incident, type IncidentReward, type IncidentType } from '../core/incidents';
 import { TRUST_INCIDENT_REWARD, TRUST_INCIDENT_WON } from '../core/regions';
-import { DEFENSE_TURNS, extraEnemies, sabotageCharges } from '../core/mission';
+import { DEFENSE_TURNS, INCIDENT_ALIENS, extraEnemies, sabotageCharges } from '../core/mission';
+import { LAST_STAND_TURNS, LAST_STAND_WAVES, lastStandOpen, siegeActive, siegeEnemies } from '../core/siege';
 import type { Party } from '../core/save';
 import { el, setWhy } from './dom';
 import { INCIDENT_TITLE, incidentBlockReason, incidentBtnId, incidentHoursLeft } from './incidents-panel';
@@ -42,6 +43,8 @@ export interface OperationsDeps {
   launchIncident(incidentId: string, reward?: IncidentReward): void; // п30.4: нагорода — кнопкою
   launchRite(): void; // п36.7 (ADR-0270 п. 3): «Обряд» «Зради в місті»
   launchRitual(): void; // п36.7 (ADR-0270 п. 6): фінал «Зірвати ритуал»
+  launchStorm(): void; // п40.3 (ADR-0277 п. 3): «Штурм району» облоги
+  launchLastStand(): void; // п40.3 (ADR-0277 п. 6): «Остання оборона»
 }
 
 // п27.4 (ADR-0223): цілі другої мети на зараз — «Серце», коли відкрите, інакше печаті доступних районів.
@@ -241,6 +244,39 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
     div.id = 'op-rite';
     const btn = startButton('btn-rite', '▶ Запустити місію', incidentBlockReason(party, deps.isGameOver()), deps.inBattle(), () =>
       deps.launchRite()
+    );
+    append(div, btn, true);
+  }
+
+  // п40.3 (ADR-0277 п. 3, 6; рішення власника на картці п40.3): «Остання оборона» і «Штурм району» облоги
+  const sg = party.campaign.siege;
+  if (lastStandOpen(party)) {
+    const why = ready === 0 ? NO_READY : party.campaign.assaultPending ? 'Спершу — штурм бази' : null;
+    const btn = startButton('btn-last-stand', '▶ Остання оборона', why, busy, () => deps.launchLastStand());
+    const meta = 'штурм і ' + LAST_STAND_WAVES + ' хвилі · тримайте ' + LAST_STAND_TURNS + ' ходів · без евакуації';
+    append(row('op-final last-stand', '◎', 'Остання оборона · вузол «Рубіж»', meta), btn);
+  }
+  if (sg?.storm !== undefined && siegeActive(party.campaign)) {
+    const enemies =
+      INCIDENT_ALIENS +
+      extraEnemies(Math.min(ready, squadSize(party.research))) +
+      bonusEnemies(party) +
+      siegeEnemies(party.campaign, geoDay(party.geo));
+    const div = row(
+      'op-incident defense storm',
+      '⚠',
+      'Штурм району · «' + REGION_NAMES[sg.storm.region] + '»',
+      'вікно ' +
+        hoursText(incidentHoursLeft(sg.storm, party.geo.minute)) +
+        ' · втримайте генератор ' +
+        DEFENSE_TURNS +
+        ' ходів · ' +
+        enemies +
+        ' ворогів'
+    );
+    div.id = 'op-storm';
+    const btn = startButton('btn-storm', '▶ Запустити місію', incidentBlockReason(party, deps.isGameOver()), deps.inBattle(), () =>
+      deps.launchStorm()
     );
     append(div, btn, true);
   }

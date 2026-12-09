@@ -3525,6 +3525,7 @@ describePage('Т.75: пастка фокусу у вікнах поверх гр
         'btn-ng-plus',
         'btn-hold-city',
         'btn-betrayal',
+        'btn-siege',
         'btn-play-again',
         'btn-victory-exit',
       ]); // п36.7: «Зрада в місті»
@@ -3574,6 +3575,13 @@ describePage('Т.75: пастка фокусу у вікнах поверх гр
       expect($('campaign-victory').classList.contains('hidden')).toBe(true);
       expect($('campaign-goal').textContent).toContain('Зрада в місті: слідів 0 з 3. Підозрювані: Гнат, Ілона, Остап, Ганна.');
       expect($('journal').textContent).toContain('⚠ Зрада в місті: культ веде хтось із голів районів');
+      // п40.3 (ADR-0277 п. 1): «Облога міста» — та сама партія, шкала облоги в смузі «Мети», рядок журналу входу
+      btn('btn-load-1').click();
+      btn('btn-siege').click();
+      expect($('campaign-victory').classList.contains('hidden')).toBe(true);
+      expect($('campaign-goal').textContent).toContain('Облога: доба 1 з 10');
+      expect($('campaign-goal').querySelectorAll('.siege-bar i')).toHaveLength(10);
+      expect($('journal').textContent).toContain('⚑ Облога міста: втримати 10 діб');
       btn('btn-load-1').click();
       btn('btn-hold-city').click();
       expect($('campaign-victory').classList.contains('hidden')).toBe(true);
