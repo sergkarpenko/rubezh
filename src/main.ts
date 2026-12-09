@@ -317,7 +317,7 @@ const journalUI = createJournal({
     if (m === null || m.state.evacZone === undefined || m.state.evacZone.length === 0) return false;
     return m.state.units.some((u) => u.id === id && u.side === 'player' && u.objective !== true); // п29.4: не генератор
   },
-  onAdd: () => logBadge?.sync(), // Т.268 (ADR-0219): лічильник значка журналу — одразу з новим записом
+  onAdd: () => logBadge?.sync(), // Т.268 (ADR-0219), п39.3: число нових на пункті «Журнал» і крапка «Меню» — одразу
 });
 const journal = journalUI.add; // виклики journal(text, cls, cat) у шарі застосунку без змін
 
@@ -393,7 +393,7 @@ function focusTopbarOpener(): void {
 // Смуга вкладок і значок журналу — посилання для renderAll; null до ініціалізації DOM (node-середовище тестів модулів).
 // п28.2: вкладок статус-колонки «Загін · Вузол» немає (ADR-0229).
 let geoTabs: GeoTabs | null = null; // п24.4 (ADR-0203): смуга вкладок геосцени на дотику
-let logBadge: LogBadge | null = null; // Т.268 (ADR-0219), п28.2 (ADR-0229): значок журналу поза смугою вкладок
+let logBadge: LogBadge | null = null; // Т.268 (ADR-0219), п28.2 (ADR-0229), п39.3: журнал поза боєм — з «Меню»
 let baseView: BaseView | null = null; // п25.3 (ADR-0209): картина бази «Місто · База» і вкладка «Вузол»
 let stepTarget: StepTarget | null = null; // Т.79: ціль рядка «Наступний крок» з останнього renderAll
 // пR.2 (ADR-0037): стан бою — явний об'єкт замість модульних let (мітигація
@@ -895,7 +895,7 @@ function renderAll(): void {
   // банкрутства, як кнопки видачі в renderRoster). п28.2 (ADR-0228 п. 9): вкладок колонки «Загін · Вузол» немає
   geoTabs?.setAttention('map', panels.nodeActions());
   geoTabs?.setAttention('squad', ui.mission !== null || gameOver ? 0 : readyToIssue(party));
-  logBadge?.sync(ui.mission !== null); // Т.268: значок журналу — після записів цього renderAll; у бою значка немає
+  logBadge?.sync(ui.mission !== null); // Т.268, п39.3: число нових і крапка «Меню» — після записів цього renderAll
   if (ui.mission) battle.renderBattle();
   else {
     promptRole();
@@ -1161,14 +1161,14 @@ if (typeof document !== 'undefined') {
   geoTabs = createGeoTabs({
     onChange: () => {
       baseView?.place(geoTabs?.on() ?? false);
-      logBadge?.sync(); // п28.3: значок — у шапці (смуга) чи в заголовку «Геосцени»
+      logBadge?.sync(); // п28.3: смуга вкладок — розгорнутий журнал на весь екран, поза нею — на місці «Операцій»
     },
     onTab: () => {
       if (logBadge?.open() === true && logBadge.on()) logBadge.setOpen(false); // п28.3: вкладка закриває журнал
     },
   });
-  // Т.268 (ADR-0219): значок журналу з лічильником нових записів (iPad в альбомі), «Місто · База» поруч у заголовку;
-  // п28.3 (ADR-0230) — і на смузі вкладок дотику: у шапці поруч із «Наступним кроком»
+  // Т.268 (ADR-0219), п28.3 (ADR-0230): компоновка журналу поза боєм, «Місто · База» у заголовку на дотику; п39.3
+  // (ADR-0276 п. 3): журнал відкривається пунктом «Журнал» у «Меню», число нових — на пункті, крапка — на «Меню»
   logBadge = createLogBadge({
     unread: () => journalUI.unread(),
     markRead: () => journalUI.markRead(),
@@ -1248,7 +1248,7 @@ if (typeof document !== 'undefined') {
     b.onclick = () => journalUI.setFilter(b.dataset.filter as LogFilter);
   }
   // Т.31: журнал-смуга розгортається поверх карти і згортається тією ж кнопкою; Т.268 (ADR-0219): обробник, підпис
-  // («Згорнути» чи «✕» на значку) і лічильник — у src/ui/log-badge.ts (createLogBadge вище)
+  // («Згорнути» чи «✕») і лічильник (п39.3 — на пункті «Журнал» у «Меню») — у src/ui/log-badge.ts (createLogBadge вище)
   const bc = el<HTMLCanvasElement>('battle');
   // Т.33: до обробника кліку; Т.116: під час авто-бою клік підсумок не прибирає
   bc.addEventListener('click', (ev) => {
@@ -1482,6 +1482,18 @@ if (typeof document !== 'undefined') {
     topbarOpener = el<HTMLButtonElement>('btn-menu'); // Т.73: запам'ятати кнопку топбара, що відкрила вікно
     stopAutoForWindow();
     screens?.openMenu();
+  };
+  // п39.3 (ADR-0276 п. 3): пункт «Журнал» — вікно меню закривається, журнал розгортається (поза боєм — з фільтрами на
+  // місці «Операцій», на смузі вкладок — на весь екран; у бою — журнал-смуга поверх карти); фокус — на «✕» / «Згорнути»
+  el('btn-menu-log').onclick = () => {
+    screens?.closeMenu();
+    // у бою журнал без «Розгорнути» (стовпчик поруч із полем на широкому вікні, смуга під полем на телефоні) — лише
+    // показати його; фокус — на «Меню», звідки відкривали, а не на схований пункт (аудит PR #749)
+    if (logBadge?.on() === true || getComputedStyle(el('btn-log-expand')).display !== 'none') logBadge?.setOpen(true);
+    else {
+      el('journal').scrollIntoView({ block: 'nearest' });
+      el<HTMLButtonElement>('btn-menu').focus({ preventScroll: true });
+    }
   };
   // Т.73: після закриття вікна кнопками «Закрити»/«Скасувати» (Esc натискає ті самі кнопки через .click()) —
   // фокус на кнопку топбара, що відкрила вікно. addEventListener — після створення модулів: їхні onclick

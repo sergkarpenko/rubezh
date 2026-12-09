@@ -144,7 +144,8 @@ function scenarioDialogHtml(): string {
   );
 }
 
-// Вікно «Меню» у грі (ADR-0065): Т.128 — «Збереження» (ADR-0117), налаштування (п12.3), «Як грати», вихід.
+// Вікно «Меню» у грі (ADR-0065): Т.128 — «Збереження» (ADR-0117), налаштування (п12.3), «Як грати», вихід;
+// п39.3 (ADR-0276 п. 3) — «Журнал» під «Як грати» з числом нових записів (число й підказку ставить src/ui/log-badge.ts)
 function gameMenuHtml(): string {
   return (
     '<div class="panel screen-dialog">' +
@@ -153,6 +154,7 @@ function gameMenuHtml(): string {
     '<button id="btn-menu-save" data-icon="save" title="Зберегти, завантажити або видалити партію">Збереження</button>' +
     '<button id="btn-menu-settings" title="Налаштування гри — зберігаються у браузері">Налаштування</button>' +
     '<button id="btn-menu-help">Як грати</button>' +
+    '<button id="btn-menu-log" title="Журнал">Журнал<span id="btn-menu-log-count" class="hidden">0</span></button>' +
     '<button id="btn-menu-exit">На стартовий екран</button>' +
     '<button id="btn-menu-close">Закрити</button>' +
     '</div>' +

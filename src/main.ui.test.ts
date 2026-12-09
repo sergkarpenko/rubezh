@@ -800,12 +800,19 @@ describePage('журнал з фільтрами-вкладками (П6.2, ADR-
     expect(geoLi.style.display).toBe('');
   });
 
-  it('Т.31, п28.2: значок «Журнал» відкриває журнал на місці «Операцій», «✕» закриває', () => {
+  it('Т.31, п28.2, п39.3: пункт «Журнал» у «Меню» відкриває журнал на місці «Операцій», «✕» закриває', () => {
     const journal = document.getElementById('journal') as HTMLElement;
     const expand = btn('btn-log-expand');
     expect(journal.classList.contains('expanded')).toBe(false);
-    btn('log-badge').click();
+    expect($('btn-menu').classList.contains('menu-news')).toBe(true); // запис «Нова партія» — новий
+    expect($('btn-menu-log-count').classList.contains('hidden')).toBe(false);
+    btn('btn-menu').click();
+    btn('btn-menu-log').click();
+    expect($('game-menu').classList.contains('hidden')).toBe(true); // вікно меню закрито
     expect(journal.classList.contains('expanded')).toBe(true);
+    expect(document.activeElement).toBe(expand);
+    expect($('btn-menu').classList.contains('menu-news')).toBe(false); // прочитано — крапка гасне
+    expect($('btn-menu-log-count').classList.contains('hidden')).toBe(true);
     expect(expand.textContent).toBe('✕');
     expect(expand.getAttribute('aria-expanded')).toBe('true');
     expand.click();
@@ -2398,7 +2405,8 @@ describePage('Т.43: «До події», зупинки «+1 доба» і пр
   it('аудит PR #602: «Наступний крок» з відкритим журналом — журнал закривається, кнопка дії в «Операціях» у фокусі', () => {
     startParty();
     btn('btn-event').click(); // зонд у повітрі
-    btn('log-badge').click();
+    btn('btn-menu').click();
+    btn('btn-menu-log').click();
     expect($('journal').classList.contains('expanded')).toBe(true);
     btn('next-step').click();
     expect($('journal').classList.contains('expanded')).toBe(false);
@@ -2491,9 +2499,9 @@ describePage('Т.43: «До події», зупинки «+1 доба» і пр
     expect($('next-step').parentElement?.id).toBe('geo-head');
     expect($('next-step').previousElementSibling?.textContent).toBe('Геосцена');
     // п25.3 (ADR-0209): перемикач «Місто · База» — у куті сцени панелі мапи, не в заголовку (рядок лишається поруч із назвою);
-    // п28.2 (ADR-0228 п. 8): з мишею значок журналу — у тому ж ряду, після рядка
+    // п39.3 (ADR-0276 п. 3): значка журналу в заголовку немає — журнал у «Меню»
     expect($('geo-view').parentElement?.id).toBe('geo-stage');
-    expect($('next-step').nextElementSibling?.id).toBe('log-badge');
+    expect(document.getElementById('log-badge')).toBeNull();
   });
 
   it('у бою «До події» неактивна, пробіл і клік в обхід disabled часу не рухають', () => {
@@ -4449,15 +4457,17 @@ describe('п24.4: смуга вкладок геосцени на дотику �
       'Загін',
       'Вузол',
     ]);
-    // п28.3 (ADR-0230; до п28.3 — вкладка «Журнал»): значок журналу в шапці після «Наступного кроку», лічильник — запис
-    // «Нова партія»; тап — журнал замість панелей вкладки (прочитано), тап по вкладці — назад і журнал згорнуто
+    // п28.3 (ADR-0230), п39.3 (ADR-0276 п. 3): журнал — пункт «Журнал» у «Меню» з числом нових (запис «Нова партія»),
+    // крапка на «Меню»; журнал замість панелей вкладки (прочитано), тап по вкладці — назад і журнал згорнуто
     expect(document.body.classList.contains('log-badged')).toBe(true);
-    expect($('log-badge').parentElement!.id).toBe('next-step-slot');
-    expect($('log-badge').previousElementSibling!.id).toBe('next-step');
-    expect($('log-badge-count').textContent).toBe('1');
-    btn('log-badge').click();
+    expect($('next-step-slot').querySelector('#log-badge')).toBeNull();
+    expect($('btn-menu-log-count').textContent).toBe('1');
+    expect($('btn-menu').classList.contains('menu-news')).toBe(true);
+    btn('btn-menu').click();
+    btn('btn-menu-log').click();
     expect($('journal').classList.contains('expanded')).toBe(true);
-    expect($('log-badge-count').classList.contains('hidden')).toBe(true);
+    expect($('btn-menu-log-count').classList.contains('hidden')).toBe(true);
+    expect($('btn-menu').classList.contains('menu-news')).toBe(false);
     $('geo-tab-squad').click();
     expect($('journal').classList.contains('expanded')).toBe(false);
     expect(document.body.dataset.geoTab).toBe('squad');
@@ -4475,7 +4485,8 @@ describe('п24.4: смуга вкладок геосцени на дотику �
     expect((document.activeElement as HTMLElement).classList.contains('intercept')).toBe(true);
     expect($('geo-tab-map').querySelector('.tab-badge')!.textContent).toBe('1'); // nodeActions: один зонд у повітрі
     btn('btn-event').click(); // приземлився
-    btn('log-badge').click(); // п28.3: «Наступний крок» з розгорнутого журналу — журнал згорнуто, «Мапа»
+    btn('btn-menu').click(); // п28.3, п39.3: «Наступний крок» з розгорнутого журналу — журнал згорнуто, «Мапа»
+    btn('btn-menu-log').click();
     step.click();
     expect($('journal').classList.contains('expanded')).toBe(false);
     expect(document.body.dataset.geoTab).toBe('map');
@@ -4495,14 +4506,14 @@ describe('п24.4: смуга вкладок геосцени на дотику �
 // без смуги). Обидва записи тесту йдуть після останнього renderAll: «Нова партія» (startNewParty — renderAll, потім запис)
 // і «Збережено: слот 1.» (сейв оновлює лише вікно «Збереження»); без onAdd лічильник схований чи старий до наступного
 // renderAll (перевірено: з прибраним onAdd тест червоний на першому твердженні про лічильник).
-describe('Т.269: значок журналу — новий запис без renderAll (onAdd у main.ts)', { shuffle: false }, () => {
+describe('Т.269, п39.3: число нових у «Меню» — новий запис без renderAll (onAdd у main.ts)', { shuffle: false }, () => {
   beforeAll(async () => {
     await mountPage();
   });
-  it('«Нова партія» і сейв «Збережено: слот 1.» — лічильник значка одразу, без renderAll', () => {
+  it('«Нова партія» і сейв «Збережено: слот 1.» — число на пункті «Журнал» одразу, без renderAll', () => {
     startParty();
     expect(document.body.classList.contains('log-badged')).toBe(true);
-    const count = $('log-badge-count');
+    const count = $('btn-menu-log-count'); // п39.3 (ADR-0276 п. 3): до п39.3 — лічильник значка
     expect(count.classList.contains('hidden')).toBe(false); // запис «Нова партія» — новий
     const before = Number(count.textContent);
     btn('btn-save-1').click();
