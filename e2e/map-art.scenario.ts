@@ -3,7 +3,7 @@
 // турелі (mission-objects, turret-dawn, turret-brass), ангара й вузла (geo-icons, geo-node-*), перехоплювача
 // «Ангара» (fighter-cards) віддаються сервером як зображення (200, image/*),
 // декодуються (naturalWidth > 0) у кожній з трьох тем, а плитки перехоплювачів показують свій кадр
-// (не порожній фон). Покриття решти п39.2–п39.5 — у hangar.scenario.ts, panel-frame.scenario.ts
+// (аркуш декодується, кадр 48 × 48; вміст пікселів не перевіряється). Покриття решти п39.2–п39.5 — у hangar.scenario.ts, panel-frame.scenario.ts
 // і acceptance.scenario.ts (меню з «Журналом», два стовпчики ≤ 420 px).
 import { expect, test, type Page } from '@playwright/test';
 
@@ -38,7 +38,7 @@ test.describe('п39.6: мальована графіка п39.5 завантаж
   for (const theme of ['neon', 'dawn', 'brass']) {
     test(`тема ${theme}`, async ({ page }) => {
       const { bad, seen } = await startParty(page, theme);
-      await page.waitForLoadState('networkidle');
+      await expect.poll(() => seen.size, 'усі п’ять аркушів завантажено').toBeGreaterThanOrEqual(5);
       expect(bad, 'ресурси — лише 200 image/*').toEqual([]);
       for (const name of ['mission-objects', 'geo-icons', 'fighter-cards'])
         expect(
@@ -59,18 +59,11 @@ test.describe('п39.6: мальована графіка п39.5 завантаж
         });
       expect(pic.w, 'fighter-cards: ширина аркуша').toBeGreaterThan(0);
       expect(pic.h).toBeGreaterThan(0);
-      expect(pic.box).toEqual([48, 48]);
+      expect(pic.box.map(Math.round)).toEqual([48, 48]);
       // тематичні кадри турелі й вузла
-      const themed = await page.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name));
       if (theme !== 'neon') {
-        expect(
-          themed.some((n) => n.includes('turret-' + theme)),
-          `turret-${theme}`
-        ).toBe(true);
-        expect(
-          themed.some((n) => n.includes('geo-node-' + theme)),
-          `geo-node-${theme}`
-        ).toBe(true);
+        expect(seen.has('turret-' + theme), `turret-${theme}`).toBe(true);
+        expect(seen.has('geo-node-' + theme), `geo-node-${theme}`).toBe(true);
       }
     });
   }
