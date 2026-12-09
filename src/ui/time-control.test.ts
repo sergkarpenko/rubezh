@@ -113,6 +113,19 @@ describe('Т.43: події зупинки (stopEvents)', () => {
     expect(stopEvents(p, before)).toEqual([]);
   });
 
+  it('#778: «Обряд» і «Штурм району» облоги — подія «incident» обох кнопок; пропущений штурм — ні', () => {
+    for (const type of ['rite_spawned', 'storm_spawned'] as const) {
+      const p = createParty(42);
+      const before = takeSnapshot(p);
+      p.geo.log.push({ type, region: 'west', pos: { x: 1, y: 1 }, minute: 0 });
+      expect(stopEvents(p, before)).toEqual(['incident']);
+    }
+    const p = createParty(42);
+    const before = takeSnapshot(p);
+    p.geo.log.push({ type: 'storm_missed', region: 'west', minute: 0 });
+    expect(stopEvents(p, before)).toEqual([]);
+  });
+
   it('приземлення невиявленого зонда — не подія (туман)', () => {
     expect(eventsAfter('landed_hidden')).toEqual([]);
   });
