@@ -87,7 +87,7 @@ function freshHelp(storageOk = true, slotsEmpty = true): Help {
 }
 
 const BETRAYAL_STORY = ['betrayal', 'betrayal-clue', 'accuse-wrong', 'betrayal-exposed', 'betrayal-finale-lost', 'victory-4'];
-// п40.3 (ADR-0277): 5 карток «Облоги міста» README опише з релізом Фази 40 (п40.6)
+// п40.3 (ADR-0277): 5 карток «Облоги міста»; README описує їх з п40.6 (Т.405): «66 сюжетних карток … і п'ять в «Облозі міста»»
 const SIEGE_STORY = ['siege', 'siege-assault', 'last-stand', 'last-stand-lost', 'victory-5'];
 
 describe('П9.1: логіка показу isFirstVisit (EARS Фази 9)', () => {
