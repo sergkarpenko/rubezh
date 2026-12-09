@@ -18,6 +18,8 @@ import {
   createRiteMission,
   createRitualMission,
   createSealMission,
+  createStormMission,
+  DEFENSE_TURNS,
   missionOutcome,
   squadZone,
   type Mission,
@@ -51,8 +53,18 @@ import {
   createAssault,
   createGateMission,
   createHeartMission,
+  createLastStand,
   type CampaignBattleOptions,
 } from '../core/assault';
+import {
+  LAST_STAND_LOST,
+  LAST_STAND_TURNS,
+  SIEGE_STORM_THREAT,
+  SIEGE_STORM_TRUST,
+  completeLastStand,
+  completeStorm,
+  siegeEnemies,
+} from '../core/siege';
 import { completeHeart, completeSeal } from '../core/second-goal';
 import { SORTIE_OVER_CAP, SORTIE_TURN_LIMIT, completeFinale, completeSortie, sortieTurns } from '../core/third-goal';
 import { createFinaleMission, createSortieMission } from '../core/beyond';
@@ -106,7 +118,7 @@ import {
 } from '../core/combat';
 import { PLANT_HINT, TILE_KEY, fireModeHint } from './toolbar';
 import { reachableCells, sideVisibleCells } from '../core/map';
-import { geoClock } from '../core/geo';
+import { geoClock, geoDay } from '../core/geo';
 import type { Party } from '../core/save';
 import {
   drawAnimFrame,
@@ -310,6 +322,8 @@ export interface BattleUI {
   launchFinale(): void; // п30.8 (ADR-0253): фінал третьої мети «джерело Голосу»
   launchRite(): void; // п36.7 (ADR-0270 п. 3): «Обряд» «Зради в місті»
   launchRitual(): void; // п36.7 (ADR-0270 п. 6): фінал «Зірвати ритуал»
+  launchStorm(): void; // п40.3 (ADR-0277 п. 3): «Штурм району» облоги
+  launchLastStand(): void; // п40.3 (ADR-0277 п. 6): «Остання оборона» облоги
   close(): void;
   finish(outcome: BattleOutcome): void;
   checkOutcome(): boolean;
@@ -346,6 +360,15 @@ export function campaignBanner(op: MissionOp, outcome: BattleOutcome, ng: Pick<C
     return outcome === 'перемога'
       ? 'РИТУАЛ ЗІРВАНО ✓ — ЗРАДУ ВИКРИТО'
       : 'РИТУАЛ НЕ ЗІРВАНО ✗ — повтор через добу, загроза +' + ngThreatShown(ng, BETRAYAL_FINALE_LOST);
+  // п40.3 (ADR-0277 п. 3, 6; рішення власника на картці п40.3): «Штурм району» й «Остання оборона» облоги
+  if (op === 'штурм району')
+    return outcome === 'перемога'
+      ? 'ШТУРМ ВІДБИТО ✓'
+      : 'РАЙОН НЕ ВТРИМАНО ✗ — загроза +' + ngThreatShown(ng, SIEGE_STORM_THREAT) + ', довіра −' + -SIEGE_STORM_TRUST;
+  if (op === 'остання оборона')
+    return outcome === 'перемога'
+      ? 'МІСТО ВТРИМАНО ✓'
+      : 'ОБОРОНУ ПРОРВАНО ✗ — повтор через добу, загроза +' + ngThreatShown(ng, LAST_STAND_LOST);
   if (outcome === 'перемога') return 'БРАМУ РОЗРИВУ ЗАКРИТО ✓ — ПЕРЕМОГА';
   return 'БРАМА РОЗРИВУ ВСТОЯЛА ✗ — повтор через добу';
 }
@@ -379,6 +402,15 @@ export function evacConfirmText(
 ): string {
   const head = name + ' — останній оперативник на полі. ';
   if (op === 'обряд') return head + 'Місію буде завершено: обряд не зірвано — загроза +' + ngThreatShown(ng, RITE_THREAT) + '.'; // п36.7
+  if (op === 'штурм району')
+    return (
+      head +
+      'Місію буде завершено: штурм не відбито — загроза +' +
+      ngThreatShown(ng, SIEGE_STORM_THREAT) +
+      ', довіра району −' +
+      -SIEGE_STORM_TRUST +
+      '.'
+    ); // п40.3 (ADR-0277 п. 3)
   if (op === 'печать') return head + 'Місію буде завершено: печать не закрито — загроза +' + ngThreatShown(ng, 10) + ', повтор через добу.';
   // п30.6 (ADR-0251, аудит PR #627): «Серце» — THREAT_HEART_LOST (+20)
   if (op === 'серце')
@@ -783,9 +815,13 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
                     ? 'Обряд' // п36.7 (ADR-0270 п. 9; аудит PR #724)
                     : mission.briefing.op === 'ритуал'
                       ? 'Зірвати ритуал'
-                      : mission.briefing.incident !== undefined
-                        ? INCIDENT_WORD[mission.briefing.incident] // п23.6: місія інциденту
-                        : mission.briefing.kind;
+                      : mission.briefing.op === 'штурм району'
+                        ? 'Штурм району' // п40.3 (ADR-0277 п. 8)
+                        : mission.briefing.op === 'остання оборона'
+                          ? 'Остання оборона'
+                          : mission.briefing.incident !== undefined
+                            ? INCIDENT_WORD[mission.briefing.incident] // п23.6: місія інциденту
+                            : mission.briefing.kind;
     el('bctx-time').textContent = geoClock(deps.getParty().geo) + ' · заморожено';
     // Т.33: поки плашка ходу демонів на екрані — хід ще їхній (стан ядра вже передав хід загону)
     el('bctx-turn').textContent =
@@ -900,7 +936,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       px,
       mission.briefing.region ?? (mission.briefing.op === 'вилазка' || mission.briefing.op === 'джерело' ? 'beyond' : undefined), // п30.9
       st.map.vision !== undefined,
-      mission.briefing.op === 'штурм',
+      mission.briefing.op === 'штурм' || mission.briefing.op === 'остання оборона', // п40.3: «Остання оборона» — мапа бази
       battleDayLevel(mission.briefing) // п28.6 (ADR-0233): день — за годиною старту місії, до кінця бою
     );
     // п26.5: ⚑ розриву — клітинки підкріплення наступного ходу (видно й у тумані: про розрив сказано);
@@ -1469,6 +1505,28 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         ' кола'
     );
   }
+  // п40.3 (ADR-0277 п. 3, 6): «Штурм району» — «Оборона» в районі штурму (надбавки НГ+ і облоги); «Остання оборона» —
+  // мапа бази, турелі й дві хвилі, без евакуації
+  function launchStorm(): void {
+    const storm = deps.getParty().campaign.siege?.storm;
+    if (storm === undefined) return;
+    start(
+      (party, opts) =>
+        createStormMission(party.geo, storm.region, {
+          ...opts,
+          threat: party.campaign.threat,
+          preset: party.campaign.preset,
+          ngEnemies: bonusEnemies(party) + siegeEnemies(party.campaign, geoDay(party.geo)),
+        }),
+      '▶ Штурм району: загін висаджено в районі «' + REGION_NAMES[storm.region] + '» — втримайте генератор ' + DEFENSE_TURNS + ' ходів'
+    );
+  }
+  function launchLastStand(): void {
+    start(
+      createLastStand,
+      '▶ Остання оборона: евакуації немає — тримайте вузол «Рубіж» ' + LAST_STAND_TURNS + ' ходів, поки живий хоч один боєць чи турель'
+    );
+  }
   // п23.6 (ADR-0197): місія інциденту — з активного інциденту; склад ворогів — за загрозою, як у зонда
   // п30.4 (ADR-0249): reward — нагорода, обрана кнопкою старту; пара — другий інцидент пропущено, коли місію створено
   function launchIncident(incidentId: string, reward: IncidentReward = 'премія'): void {
@@ -1571,6 +1629,10 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       completeRite(party, outcome); // п36.7 (ADR-0270 п. 3)
     else if (op === 'ритуал')
       completeBetrayalFinale(party, outcome); // п36.7 (ADR-0270 п. 6)
+    else if (op === 'штурм району')
+      completeStorm(party, outcome); // п40.3 (ADR-0277 п. 3)
+    else if (op === 'остання оборона')
+      completeLastStand(party, outcome); // п40.3 (ADR-0277 п. 6)
     else if (incident !== undefined)
       completeIncident(
         party.campaign.incidents,
@@ -1604,7 +1666,11 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const card = resultCardHtml({
       // п29.4 (аудит PR #613): «Оборона», виграна за часом, — 9-й хід загону не зіграно;
       // п32.2 (ADR-0263, рішення власника, правило 3 «Б»): хід, у якому бій скінчився (sortieTurns), а не наступний
-      turns: mission.state.defense ? Math.min(sortieTurns(mission.state), mission.state.defense.turns) : sortieTurns(mission.state),
+      // п40.3: «Остання оборона», виграна за часом, — так само
+      turns:
+        mission.state.defense || mission.state.hold
+          ? Math.min(sortieTurns(mission.state), (mission.state.defense ?? mission.state.hold)!.turns)
+          : sortieTurns(mission.state),
       killed: aliens.filter((u) => !u.alive).length,
       aliens: aliens.length,
       bonus: !won
@@ -1686,6 +1752,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     launchFinale,
     launchRite,
     launchRitual,
+    launchStorm,
+    launchLastStand,
     close,
     finish,
     checkOutcome,

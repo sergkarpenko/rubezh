@@ -70,7 +70,8 @@ export type BriefTarget =
   | { kind: 'incident'; incidentId: string }
   | { kind: 'seal'; region: RegionId }
   | { kind: 'gate' | 'heart' | 'sortie' | 'finale' }
-  | { kind: 'rite' | 'ritual' }; // п36.7 (ADR-0270): «Обряд» і «Зірвати ритуал»; смуга зі сценою — п36.8
+  | { kind: 'rite' | 'ritual' } // п36.7 (ADR-0270): «Обряд» і «Зірвати ритуал»; смуга зі сценою — п36.8
+  | { kind: 'storm' | 'last-stand' }; // п40.3 (ADR-0277): «Штурм району» й «Остання оборона» облоги
 
 // Смуга брифінгу: сцена, назва місії й район (якщо є).
 export interface MissionBrief {
@@ -112,6 +113,13 @@ export function missionBrief(party: Party, t: BriefTarget): MissionBrief | null 
       const b = party.campaign.betrayal;
       return { scene: 'ritual', title: 'Зірвати ритуал', ...(b === undefined ? {} : { region: b.traitor }) };
     }
+    // п40.3 (ADR-0277 п. 3, 6): до сцен п40.4 — сцена «Оборони» (обидва бої — оборона генератора чи вузла)
+    case 'storm': {
+      const storm = party.campaign.siege?.storm;
+      return { scene: 'inc-defense', title: 'Штурм району', ...(storm === undefined ? {} : { region: storm.region }) };
+    }
+    case 'last-stand':
+      return { scene: 'inc-defense', title: 'Остання оборона' };
   }
 }
 

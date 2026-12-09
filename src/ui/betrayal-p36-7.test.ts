@@ -61,6 +61,8 @@ function deps(): OperationsDeps {
     launchIncident: vi.fn(),
     launchRite: vi.fn(),
     launchRitual: vi.fn(),
+    launchStorm: vi.fn(),
+    launchLastStand: vi.fn(),
   };
 }
 const exposedTo = (p: Party, traitor: BetrayalState['traitor']): void => {

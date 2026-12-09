@@ -539,8 +539,54 @@
         gap: 2px 14px;
         font-size: 14px;
       }
-      #goal-panel:not(.open) #campaign-goal > :not(.goal-chain, .goal-lack) {
+      #goal-panel:not(.open) #campaign-goal > :not(.goal-chain, .goal-lack, .goal-siege) {
         display: none;
+      }
+      /* п40.3 (ADR-0277 п. 7): в облозі згорнута смуга — шкала облоги замість ланцюжка (він уже весь пройдений) */
+      #goal-panel:not(.open) #campaign-goal.sieging > .goal-chain {
+        display: none;
+      }
+      .goal-siege {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 2px 8px;
+        flex: none;
+      }
+      .goal-siege .siege-bar {
+        display: inline-flex;
+        gap: 2px;
+      }
+      .goal-siege .siege-bar i {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 14px;
+        height: 14px;
+        font-size: 10px;
+        font-style: normal;
+        line-height: 1;
+        border: 1px solid rgb(var(--nk-63));
+        border-radius: 2px;
+        color: rgb(var(--nk-63));
+      }
+      .goal-siege .siege-bar i.done {
+        background: #7fe2a0;
+        border-color: #7fe2a0;
+        color: #10241a;
+      }
+      .goal-siege .siege-bar i.now {
+        border-color: rgb(var(--am-83));
+        color: rgb(var(--am-83));
+        box-shadow: 0 0 4px rgb(var(--am-83) / 0.7);
+      }
+      .goal-siege .siege-storm {
+        color: #ff8a7a;
+        font-size: 13px;
+      }
+      #campaign-victory .goal-siege {
+        justify-content: center;
+        margin: 6px 0;
       }
       /* згорнута смуга — один рядок: ланцюжок, за ним «Бракує» (не вміщається — три крапки, повністю — тапом) */
       #goal-panel:not(.open) #campaign-goal {
@@ -5561,7 +5607,7 @@
         </button>
         <!-- П12.2 (ADR-0065): кнопка «Меню» у топбарі — «Налаштування» (П12.3,
              вікно settings.ts), «Як грати», «На стартовий екран» -->
-        <button id="btn-menu" title="Меню: збереження, налаштування, «Як грати», вихід на стартовий екран">Меню</button>
+        <button id="btn-menu" title="Меню: збереження, налаштування, «Як грати», журнал, вихід на стартовий екран">Меню</button>
         <button id="btn-help" title="Як грати: легенда, мета кампанії, керування">?</button>
       </div>
       <!-- п24.4 (ADR-0203; рішення власника «А. Компактна липка»): «Наступний крок» у шапці, поки діє смуга вкладок
@@ -5703,6 +5749,8 @@
       <h2>Перемога в кампанії!</h2>
       <!-- п18.5 (ADR-0157): доба перемоги і розклад рахунку — src/ui/panels.ts renderCampaign -->
       <p class="end-text" id="campaign-victory-text"></p>
+      <!-- п40.3 (поліпшення 2 на картці п40.3): перемога в облозі — шкала облоги над рахунком (src/ui/campaign-panel.ts) -->
+      <div class="goal-siege hidden" id="campaign-siege-bar"></div>
       <div class="score">Рахунок <span id="campaign-score">—</span></div>
       <div class="score-lines" id="campaign-score-lines"></div>
       <!-- п27.4 (ADR-0223): після «Серця Розриву» — рядок першої перемоги -->
@@ -5713,6 +5761,8 @@
       <button id="btn-hold-city" class="btn-play-again hidden" disabled>Тримати місто</button>
       <!-- п36.7 (ADR-0270 п. 1): після третьої перемоги — «Зрада в місті», раз за партію (src/ui/campaign-panel.ts) -->
       <button id="btn-betrayal" class="btn-play-again hidden" disabled>Зрада в місті</button>
+      <!-- п40.3 (ADR-0277 п. 1): після третьої перемоги — «Облога міста», раз за партію (src/ui/campaign-panel.ts) -->
+      <button id="btn-siege" class="btn-play-again hidden" disabled>Облога міста</button>
       <button id="btn-continue" class="btn-play-again">Грати далі</button>
       <button id="btn-play-again" class="btn-play-again">Грати знов</button>
       <button id="btn-victory-exit" class="btn-play-again">На стартовий екран</button>

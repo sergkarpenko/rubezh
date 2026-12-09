@@ -135,6 +135,13 @@ export const STORY_CARDS: readonly StoryCard[] = [
   { id: 'betrayal-exposed', speaker: 'district' },
   { id: 'betrayal-finale-lost', speaker: 'district' },
   { id: 'victory-4', speaker: 'curator' },
+  // п40.3 (ADR-0277 п. 8; рішення власника на картці п40.3): «Облога міста» — вхід, перший штурм бази облоги, «Остання
+  // оборона» відкрита й програна (мовець — Голос Розриву), перемога
+  { id: 'siege', speaker: 'rift' },
+  { id: 'siege-assault', speaker: 'curator' },
+  { id: 'last-stand', speaker: 'rift' },
+  { id: 'last-stand-lost', speaker: 'rift' },
+  { id: 'victory-5', speaker: 'curator' },
   ...STORY_THREATS.map((t) => ({ id: 'threat-' + t, speaker: 'rift' as const, ...(t === 40 ? { choice: THREAT_TRADE } : {}) })),
   { id: 'ally-pact', speaker: 'rift', choice: ALLY_PACT }, // п30.2: розвилка — на загрозі ALLY_PACT_THREAT
   { id: 'ally-district', speaker: 'district', districtAlly: true }, // п30.2: розвилка — район уперше без бонусу
@@ -205,6 +212,12 @@ function logTriggers(party: StoryParty, from: number): Set<string> {
     else if (e.type === 'betrayal_start') hit.add('betrayal');
     else if (e.type === 'betrayal_finale_lost') hit.add('betrayal-finale-lost');
     else if (e.type === 'betrayal_victory') hit.add('victory-4');
+    // п40.3 (ADR-0277): «Облога міста» — разові картки
+    else if (e.type === 'siege_start') hit.add('siege');
+    else if (e.type === 'siege_assault') hit.add('siege-assault');
+    else if (e.type === 'last_stand_open') hit.add('last-stand');
+    else if (e.type === 'last_stand_lost') hit.add('last-stand-lost');
+    else if (e.type === 'siege_victory') hit.add('victory-5');
     else if (e.type === 'region_trust' && party.campaign.regions[e.region].ally !== true) {
       // п30.2 (аудит PR #623): у району-союзника бонус не зникає — картки втрати й повернення бонусу не для нього
       const before = e.trust - e.delta;

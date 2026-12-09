@@ -85,6 +85,8 @@ function freshHelp(storageOk = true, slotsEmpty = true): Help {
 }
 
 const BETRAYAL_STORY = ['betrayal', 'betrayal-clue', 'accuse-wrong', 'betrayal-exposed', 'betrayal-finale-lost', 'victory-4'];
+// п40.3 (ADR-0277): 5 карток «Облоги міста» README опише з релізом Фази 40 (п40.6)
+const SIEGE_STORY = ['siege', 'siege-assault', 'last-stand', 'last-stand-lost', 'victory-5'];
 
 describe('П9.1: логіка показу isFirstVisit (EARS Фази 9)', () => {
   it('перший візит: сховище доступне, усі слоти порожні', () => {
@@ -449,7 +451,7 @@ describe('п27.8: вкладка «Сюжет»', () => {
     expect([SEAL_RETURN_TRUST, HEART_ENEMIES, THREAT_BATTLE_LOST, THREAT_HEART_LOST, THREAT_PER_DAY]).toEqual([25, 9, 10, 20, 2]); // п37.5: 9; п30.6; п32.5: супровід «Серця» «норми» — 8
     expect([CHAMPION_THREAT, CHAMPION_CHANCE]).toEqual([40, 0.5]);
     // п36.7: 6 карток «Зради в місті» README опише з релізом ч.2 (п36.10)
-    expect(STORY_CARDS.filter((c) => !BETRAYAL_STORY.includes(c.id)).length).toBe(55); // README: «55 сюжетних карток (39 у першій меті, вісім у другій і вісім у третій)» (п30.9)
+    expect(STORY_CARDS.filter((c) => !BETRAYAL_STORY.includes(c.id) && !SIEGE_STORY.includes(c.id)).length).toBe(55); // README: «55 сюжетних карток (39 у першій меті, вісім у другій і вісім у третій)» (п30.9)
     // п30.3 (ADR-0248): README — доктрина, покровитель, угоди — числа ядра
     expect([DOCTRINE_WINS, DOCTRINE_ASSAULT_AP, DOCTRINE_ACCURACY, DOCTRINE_AID_BONUS, DOCTRINE_OVERWATCH]).toEqual([3, 2, 0.1, 2, 0.85]);
     expect([PATRON_DAY, ...DEAL_DAYS, PATRON_LOSS_PCT]).toEqual([8, 12, 24, 150]);
@@ -558,6 +560,7 @@ describe('п27.8: вкладка «Сюжет»', () => {
     freshHelp();
     const t = pane('help-city');
     expect(t).toContain('«Операції» під мапою — усі старти');
+    expect(t).toContain('«✦ Перехопити» є й у картці «Ангара»'); // п40.3 (ADR-0277 п. 9, хвіст 392 (а))
     expect(t).toContain('Журнал — пункт «Журнал» у «Меню» з числом нових записів; крапка на «Меню» — є нові; «✕» — назад.'); // п39.3
     expect(t).not.toContain('значок із лічильником');
     expect(t).toContain('удень гри (06:00–20:00)');

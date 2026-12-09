@@ -7,6 +7,10 @@
 
 import { ACCUSE_THREAT, ACCUSE_TRUST, BETRAYAL_FINALE_LOST, RITE_THREAT, RITUAL_THREAT } from '../core/betrayal';
 import { HEAD_FROM, HEAD_NOM, traitorWord } from './betrayal-texts';
+import { LAST_STAND_LOST, SIEGE_ASSAULT_DAYS, SIEGE_DAYS, SIEGE_STORM_THREAT, SIEGE_STORM_TRUST } from '../core/siege';
+
+// п40.3: «у «Порту»» — місцевий відмінок назв районів у лапках (рядки штурму району)
+const REGION_IN_Q: Record<RegionId, string> = { west: 'Порту', north: 'Шпилях', east: 'Промзоні', south: 'Нетрях' };
 import { ALLY_DISTRICT_GEN } from './story-texts';
 import { REGION_NAMES, type RegionId, type TrustChange } from '../core/regions';
 import { INCIDENT_WINDOW_MINUTES } from '../core/incidents';
@@ -584,6 +588,28 @@ export function geoEventText(
       return { text: '✗ Ритуал не зірвано — загроза +' + th(BETRAYAL_FINALE_LOST) + ', повтор через добу', cls: 'lose' };
     case 'betrayal_victory':
       return { text: '★ Зраду викрито на ' + e.day + '-й добі', cls: 'win' };
+    // п40.3 (ADR-0277; рішення власника на картці п40.3): «Облога міста»
+    case 'siege_start':
+      return { text: '⚑ Облога міста: втримати ' + SIEGE_DAYS + ' діб', cls: 'lose' };
+    case 'storm_spawned':
+      return { text: '⚠ Штурм району «' + REGION_NAMES[e.region] + '» — вікно ' + INCIDENT_WINDOW_MINUTES / 60 + ' год', cls: '' };
+    case 'storm_won':
+      return { text: '✓ Штурм у «' + REGION_IN_Q[e.region] + '» відбито', cls: 'win' };
+    case 'storm_lost':
+    case 'storm_missed':
+      return {
+        text:
+          '✗ Штурм у «' + REGION_IN_Q[e.region] + '» не відбито — загроза +' + th(SIEGE_STORM_THREAT) + ', довіра −' + -SIEGE_STORM_TRUST,
+        cls: 'lose',
+      };
+    case 'siege_assault':
+      return { text: '⚔ Облога: штурм бази, доба ' + SIEGE_ASSAULT_DAYS[e.n - 1], cls: 'lose' };
+    case 'last_stand_open':
+      return { text: '◎ Остання оборона відкрита', cls: '' };
+    case 'last_stand_lost':
+      return { text: '✗ Остання оборона програна — загроза +' + th(LAST_STAND_LOST) + ', повтор через добу', cls: 'lose' };
+    case 'siege_victory':
+      return { text: '★ Місто втримано на ' + e.day + '-й добі', cls: 'win' };
     // п19.2 (ADR-0159 п. 11; рішення власника «А. Обидва напрями, і невиявлені», «А. …вийшов…»)
     // п23.6 (ADR-0197; рішення власника «Так, ці тексти»): причина з подій інциденту — свої слова
     case 'region_trust':

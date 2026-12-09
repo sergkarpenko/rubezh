@@ -30,6 +30,7 @@ import {
   type UnitItems,
   type UnitRole,
   type BattleDoctrine,
+  type GameState,
   type Vec2,
 } from './combat';
 import {
@@ -44,13 +45,16 @@ import {
   textSeed,
   withOverflow,
   overflowCells,
+  waveRule,
+  DEFENSE_WAVE,
+  DEFENSE_WAVES_AFTER,
   type Mission,
 } from './mission';
 import { ASSAULT_BROOD, applyBroods, broodOfRule } from './broods';
 import { BASE_KINDS, ENEMY_MIX_SALT, enemyMix, kindsForThreat, limitPool, makeEnemies, makeEnemy, type EnemyKind } from './enemies';
 import { DEFAULT_PRESET, campaignScore, bonusEnemies, type DifficultyPreset } from './campaign';
 import { heartOpen } from './second-goal';
-import { siegeEnemies } from './siege';
+import { LAST_STAND_TURNS, LAST_STAND_WAVES, lastStandOpen, siegeEnemies } from './siege';
 import { geoDay } from './geo';
 import { addStock, type ItemId } from './workshop';
 import type { ForgeWeaponId, WeaponModId } from './weapons';
@@ -179,6 +183,31 @@ export function makeTurret(i: number, pos: Vec2, hp = TURRET_HP): Unit {
 export function createAssault(party: Party, opts: CampaignBattleOptions): Mission {
   if (!party.campaign.assaultPending) throw new Error('Штурму бази зараз немає');
   const seed = textSeed('штурм:' + (party.campaign.assaults ?? 0) + ':' + party.geo.minute);
+  const state = baseBattle(party, opts, seed);
+  const aliens = state.units.filter((u) => u.side === 'alien').length;
+  return { briefing: { probeId: 'база', kind: 'збирач', aliens, minute: party.geo.minute, op: 'штурм' }, state };
+}
+
+// п40.3 (ADR-0277 п. 6; рішення власника «Як радиш · схвалюю»): «Остання оборона» облоги — бій штурму бази (та сама
+// мапа, турелі й склад з надбавками) і LAST_STAND_WAVES хвилі по DEFENSE_WAVE ворогів після DEFENSE_WAVES_AFTER ходів
+// ворогів (механізм хвиль «Оборони»; розрив — на краю мапи бази, досяжний із шахти); тримати LAST_STAND_TURNS ходів
+// ворогів, поки живий хоч один боєць чи турель (state.hold, missionOutcome). Без евакуації. Наслідки — completeLastStand.
+export function createLastStand(party: Party, opts: CampaignBattleOptions): Mission {
+  if (!lastStandOpen(party)) throw new Error('«Остання оборона» зараз недоступна');
+  const seed = textSeed('остання оборона:' + party.geo.minute);
+  const state = baseBattle(party, opts, seed);
+  const aliens = state.units.filter((u) => u.side === 'alien').length;
+  const brood = broodOfRule(ASSAULT_BROOD, seed);
+  state.waves = DEFENSE_WAVES_AFTER.slice(0, LAST_STAND_WAVES).map((after, i) =>
+    waveRule(state, seed, brood, party.campaign.threat, DEFENSE_WAVE, aliens + i * DEFENSE_WAVE, after, (LAST_STAND_SALT + i) >>> 0)
+  );
+  state.hold = { turns: LAST_STAND_TURNS };
+  return { briefing: { probeId: 'база', kind: 'збирач', aliens, minute: party.geo.minute, op: 'остання оборона' }, state };
+}
+const LAST_STAND_SALT = 0x5a17_e0d3;
+
+// Спільне тіло штурму бази й «Останньої оборони»: загін — у зоні найглибшого поверху, турелі, вороги з шахти.
+function baseBattle(party: Party, opts: CampaignBattleOptions, seed: number): GameState {
   const layout = baseAssaultMap(party.base, seed);
   placeSquad(opts.squad); // перевірки складу загону — спільні
   opts.squad.forEach((u, i) => {
@@ -193,7 +222,7 @@ export function createAssault(party: Party, opts: CampaignBattleOptions): Missio
   const entry = withOverflow(layout.map, layout.entry, n, layout.entry[0], layout.squad[0], avoid); // п33.2: понад вхід
   const aliens = makeEnemies(enemyMix(kindsForThreat(party.campaign.threat), n, seed), entry, seed, layout.map, avoid); // п29.2: зграя — поруч зі своїм місцем
   applyBroods(aliens, seed, { brood: broodOfRule(ASSAULT_BROOD, seed), threat: party.campaign.threat, champion: false }); // п22.6 (ADR-0188)
-  const state = createGame({
+  return createGame({
     map: layout.map,
     units: [...opts.squad, ...turrets, ...aliens],
     rng: mulberry32(seed),
@@ -205,7 +234,6 @@ export function createAssault(party: Party, opts: CampaignBattleOptions): Missio
     cover: true, // п20.2 (ADR-0165 п. 10)
     flankCover: flankCoverFor(party.campaign.preset), // п26.6 (ADR-0218)
   });
-  return { briefing: { probeId: 'база', kind: 'збирач', aliens: aliens.length, minute: party.geo.minute, op: 'штурм' }, state };
 }
 
 // Наслідки штурму. Перемога — подія assault_won; поразка — assault_lost з утраченими

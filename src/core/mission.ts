@@ -58,7 +58,7 @@ import {
 import { findPath, makeTestMap } from './map';
 import { missionTargets, type GeoState, type Probe, type ProbeKind } from './geo';
 import { GOLEM_LIMIT, SWARM_SIZE, cultMix, enemyMix, kindsForThreat, makeEnemies, makeEnemy, swarmCells } from './enemies';
-import { applyBroods, missionBrood } from './broods';
+import { applyBroods, missionBrood, type BroodId } from './broods';
 import { regionOf, type RegionId } from './regions';
 import type { IncidentReward, IncidentsState, IncidentType } from './incidents';
 import { districtRelief, zoneCells } from './district-map';
@@ -397,13 +397,14 @@ export function reinforceCount(threat: number): number {
 // п29.4 (ADR-0238): тіло правила хвилі — спільне для підкріплення зонда і хвиль «Оборони» (свій `warnAfter`,
 // своя сіль генератора, `aliens` — номер першого id хвилі мінус 1).
 function reinforceRule(state: GameState, seed: number, region: RegionId, threat: number, count: number, aliens: number): void {
-  state.reinforce = waveRule(state, seed, region, threat, count, aliens, REINFORCE_WARN_AFTER, REINFORCE_SALT);
+  state.reinforce = waveRule(state, seed, missionBrood(region, seed), threat, count, aliens, REINFORCE_WARN_AFTER, REINFORCE_SALT);
 }
 
-function waveRule(
+// п40.3 (ADR-0277 п. 6): виводок — параметром (на мапі бази району немає: «Остання оборона», assault.ts)
+export function waveRule(
   state: GameState,
   seed: number,
-  region: RegionId,
+  brood: BroodId,
   threat: number,
   count: number,
   aliens: number,
@@ -411,7 +412,6 @@ function waveRule(
   salt: number
 ): ReinforceRule {
   const rng = mulberry32((seed ^ salt) >>> 0);
-  const brood = missionBrood(region, seed);
   const from = state.enemyZone?.[0] ?? ALIEN_SPAWN[0];
   return {
     count,
@@ -458,7 +458,9 @@ export function makeSoldier(id: string, name: string): Unit {
 // п30.7 (ADR-0252): 'вилазка' — бій третьої мети «по той бік» (beyond.ts).
 // п30.8 (ADR-0253): 'джерело' — фінал третьої мети «джерело Голосу» (beyond.ts).
 // п36.7 (ADR-0270 п. 3, 6): 'обряд' — місія «Обряду» «Зради в місті», 'ритуал' — її фінал «Зірвати ритуал».
-export type MissionOp = 'штурм' | 'брама' | 'печать' | 'серце' | 'вилазка' | 'джерело' | 'обряд' | 'ритуал';
+// п40.3 (ADR-0277 п. 3, 6): 'штурм району' — «Оборона» облоги в районі, 'остання оборона' — фінал облоги на мапі бази.
+export type MissionOp =
+  'штурм' | 'брама' | 'печать' | 'серце' | 'вилазка' | 'джерело' | 'обряд' | 'ритуал' | 'штурм району' | 'остання оборона';
 
 export interface MissionBriefing {
   probeId: string; // п18.4: у штурмі й брамі — 'база' / 'брама' (зонда немає)
@@ -668,7 +670,7 @@ function addDefense(state: GameState, region: RegionId, seed: number, aliens: nu
   state.units.push(gen);
   state.defense = { id: gen.id, turns: DEFENSE_TURNS };
   state.waves = DEFENSE_WAVES_AFTER.map((after, i) =>
-    waveRule(state, seed, region, threat, DEFENSE_WAVE, aliens + i * DEFENSE_WAVE, after, (DEFENSE_SALT + i) >>> 0)
+    waveRule(state, seed, missionBrood(region, seed), threat, DEFENSE_WAVE, aliens + i * DEFENSE_WAVE, after, (DEFENSE_SALT + i) >>> 0)
   );
 }
 
@@ -800,6 +802,19 @@ export function createRiteMission(geo: GeoState, region: RegionId, opts: CreateM
   return { briefing: { probeId: 'обряд', kind: 'збирач', op: 'обряд', region, aliens, minute: geo.minute }, state };
 }
 
+// п40.3 (ADR-0277 п. 3): «Штурм району» облоги — місія «Оборона» в районі штурму (генератор, дві хвилі, DEFENSE_TURNS
+// ходів); склад — як в інциденту, надбавки (щабель НГ+ і облога) — opts.ngEnemies від викликача. Брифінг несе
+// incident 'оборона' (погода, сцена, рядки «Оборони»), наслідки — за op (siege.ts completeStorm).
+export function createStormMission(geo: GeoState, region: RegionId, opts: CreateMissionOptions = {}): Mission {
+  const seed = textSeed('штурм району:' + region + ':' + geo.minute);
+  const { state, aliens } = districtBattle(region, seed, INCIDENT_ALIENS, opts);
+  addDefense(state, region, seed, aliens, opts.threat ?? 0);
+  return {
+    briefing: { probeId: 'штурм району', kind: 'збирач', op: 'штурм району', incident: 'оборона', region, aliens, minute: geo.minute },
+    state,
+  };
+}
+
 // п36.7 (ADR-0270 п. 6): фінал «Зірвати ритуал» — у районі зрадника, мапа з чотирма чистими кутами (як «Диверсія»),
 // три ритуальні кола — точки зарядів «Диверсії» (sabotageCharges: центри кутів, крім кута загону; без кидків RNG).
 // Боєць руйнує коло дією на його клітинці (plantCharge); евакуації немає (зони евакуації немає); ліміт —
@@ -901,6 +916,7 @@ export type MissionOutcome = 'триває' | 'перемога' | 'поразк
 export function missionOutcome(state: GameState): MissionOutcome {
   if (state.rescue) return rescueOutcome(state, state.rescue.need);
   if (state.defense) return defenseOutcome(state, state.defense);
+  if (state.hold) return holdOutcome(state, state.hold.turns);
   if (state.escort) return escortOutcome(state, state.escort);
   if (state.sabotage) return sabotageOutcome(state, state.sabotage);
   if (state.anchor) {
@@ -928,6 +944,16 @@ function defenseOutcome(state: GameState, d: { id: string; turns: number }): Mis
   if (!getUnit(state, d.id).alive) return 'поразка';
   if (fightersOnField(state) === 0) return squadGone(state);
   if (state.turn > d.turns) return 'перемога';
+  const wavesDone = (state.waves ?? []).every((w) => w.done);
+  if (wavesDone && !state.units.some((u) => u.side === 'alien' && u.alive)) return 'перемога';
+  return 'триває';
+}
+
+// п40.3 (ADR-0277 п. 6): «Остання оборона» — на полі немає ні бійців, ні турелей → поразка (евакуації немає); минуло
+// `turns` ходів ворогів (state.turn — номер ходу загону) або всі хвилі з'явились і ворогів на полі немає → перемога.
+function holdOutcome(state: GameState, turns: number): MissionOutcome {
+  if (!state.units.some((u) => u.side === 'player' && u.alive)) return 'поразка';
+  if (state.turn > turns) return 'перемога';
   const wavesDone = (state.waves ?? []).every((w) => w.done);
   if (wavesDone && !state.units.some((u) => u.side === 'alien' && u.alive)) return 'перемога';
   return 'триває';

@@ -82,6 +82,11 @@ describe('п39.3: журнал у «Меню» (ADR-0276 п. 3; до п39.3 — 
     expect($('btn-menu-log').title).toBe('Журнал: нових записів — 3');
     expect($('btn-menu-log').getAttribute('aria-label')).toBe('Журнал: нових записів — 3');
     expect($('btn-menu').textContent).toBe('Меню'); // крапка — псевдоелемент CSS, підпис не змінюється
+    // п40.3 (ADR-0277 п. 9, хвіст 393 (а)): крапку чує й зчитувач
+    expect($('btn-menu').getAttribute('aria-label')).toBe('Меню: є нові записи журналу');
+    st.unread = 0;
+    badge.sync();
+    expect($('btn-menu').hasAttribute('aria-label')).toBe(false);
     st.unread = 120;
     badge.sync();
     expect($('btn-menu-log-count').textContent).toBe('99+');

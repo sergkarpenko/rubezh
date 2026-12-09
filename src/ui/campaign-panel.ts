@@ -19,13 +19,14 @@ import { heartOpen, sealOpen, sealsDone } from '../core/second-goal';
 import { SORTIES, SORTIE_OVER_CAP, SORTIE_TURN_LIMIT, canHoldCity, finaleOpen, sortieOpen } from '../core/third-goal';
 import { REGION_IDS, REGION_NAMES } from '../core/regions';
 import { BETRAYAL_CLUES, betrayalFinaleOpen, canEnterBetrayal, traitorExposed } from '../core/betrayal';
+import { SIEGE_ASSAULT_DAYS, SIEGE_DAYS, canEnterSiege, lastStandOpen, siegeDay, siegeLatest } from '../core/siege';
 import { HEAD_ACC, HEAD_NOM, HEAD_SHORT, cap, traitorAcc, traitorWord } from './betrayal-texts';
 import { BASE_KINDS, ENEMY_KINDS } from '../core/enemies';
 import { TICK_MINUTES, geoDay } from '../core/geo';
 import { CHAMPION_TROPHY_NAME, KEY_PROJECTS, missingTrophies, type ProjectDef } from '../core/research';
 import type { Party } from '../core/save';
 import { el } from './dom';
-import { plural, ticksText } from './text';
+import { hoursText, plural, ticksText } from './text';
 
 export type ThreatLevel = '' | 'warn' | 'crit';
 
@@ -68,6 +69,7 @@ export function nextKeyProject(party: Party): ProjectDef | null {
 // Рядок «що далі» панелі: протокол і чого бракує, або стан Брами.
 export function goalNextText(party: Party): string {
   const c = party.campaign;
+  if (siegeLatest(c)) return siegeNextText(party); // п40.3 (ADR-0277)
   if (c.betrayal && c.third?.holdDay === undefined) return betrayalNextText(party); // п36.7 (ADR-0270)
   if (c.status === 'перемога' && c.third) return thirdNextText(party); // п30.8 (ADR-0253): третя перемога
   if (c.status === 'перемога') return c.second ? 'Серце Розриву знищено — місто вільне.' : 'Браму Розриву зачинено — кампанію виграно.';
@@ -111,6 +113,62 @@ export function betrayalNextText(party: Party): string {
     '.'
   );
 }
+// п40.3 (ADR-0277; рішення власника на картці п40.3): «що далі» облоги — доба й район штурму, «Остання оборона»
+export function siegeNextText(party: Party): string {
+  const s = party.campaign.siege;
+  if (!s) return '';
+  if (s.score !== undefined) return 'Місто втримано.';
+  if (lastStandOpen(party) || (party.campaign.status !== 'триває' && s.finaleReadyAt !== undefined))
+    return 'Остання оборона відкрита — бій в «Операціях».';
+  if (s.finaleReadyAt !== undefined) {
+    const left = Math.max(1, Math.ceil((s.finaleReadyAt - party.geo.minute) / TICK_MINUTES));
+    return 'Остання оборона — нова спроба через ' + ticksText(left) + '.';
+  }
+  const head = 'Облога: доба ' + siegeDayShown(party) + ' з ' + SIEGE_DAYS + '.';
+  return s.storm === undefined ? head : head + ' Штурм району — у «' + REGION_IN_SIEGE[s.storm.region] + '».';
+}
+// доба облоги для показу: 1..SIEGE_DAYS (після 10-ї — 10, поки «Остання оборона» не виграна)
+export function siegeDayShown(party: Party): number {
+  const s = party.campaign.siege;
+  if (!s) return 0;
+  return Math.min(SIEGE_DAYS, Math.max(1, siegeDay(s, s.victoryDay ?? geoDay(party.geo))));
+}
+// «у «Порту»» — місцевий відмінок назв районів у лапках
+const REGION_IN_SIEGE: Record<(typeof REGION_IDS)[number], string> = { west: 'Порту', north: 'Шпилях', east: 'Промзоні', south: 'Нетрях' };
+
+// п40.3 (ADR-0277 п. 7; рішення власника на картці п40.3): шкала облоги — SIEGE_DAYS клітинок, прожиті заповнені,
+// ⚔ на добах штурму бази, ◎ на останній; з `storm` — район і вікно штурму поруч (згорнута смуга «Мети»).
+export function siegeBarHtml(party: Party, storm: boolean): string {
+  const s = party.campaign.siege;
+  if (!s) return '';
+  const now = siegeDayShown(party);
+  const won = s.score !== undefined;
+  let cells = '';
+  for (let d = 1; d <= SIEGE_DAYS; d++) {
+    const cls = won || d < now ? 'done' : d === now ? 'now' : 'later';
+    const mark = d === SIEGE_DAYS ? '◎' : SIEGE_ASSAULT_DAYS.includes(d) ? '⚔' : '';
+    cells += '<i class="' + cls + (mark === '' ? '' : ' mark') + '">' + mark + '</i>';
+  }
+  const left =
+    storm && s.storm !== undefined && !won
+      ? '<span class="siege-storm">⚠ ' +
+        REGION_NAMES[s.storm.region] +
+        ' · ' +
+        hoursText(Math.max(0, s.storm.expiresAt - party.geo.minute) / 60) +
+        '</span>'
+      : '';
+  return (
+    '<span class="siege-label">Облога: доба ' +
+    now +
+    ' з ' +
+    SIEGE_DAYS +
+    '</span><span class="siege-bar" aria-hidden="true">' +
+    cells +
+    '</span>' +
+    left
+  );
+}
+
 // «у Промзоні» — місцевий відмінок районів
 const REGION_IN: Record<(typeof REGION_IDS)[number], string> = { west: 'Порту', north: 'Шпилях', east: 'Промзоні', south: 'Нетрях' };
 
@@ -240,6 +298,8 @@ export function assaultsText(party: Party): string {
 // перемога над «Серцем» — second.score, поразка й банкрутство — поточний.
 export function endScore(party: Party): CampaignScore {
   const c = party.campaign;
+  // п40.3 (ADR-0277 п. 6): облога — рядок рахунку «Місто втримано» (siege.score), поразка — поточний
+  if (siegeLatest(c)) return c.siege?.score ?? campaignScore(party.geo, party.roster, party.econ);
   // п36.7 (ADR-0270 п. 6): «Зрада в місті» — четвертий рядок рахунку (betrayal.score), поразка — поточний
   if (c.betrayal && c.third?.holdDay === undefined) return c.betrayal.score ?? campaignScore(party.geo, party.roster, party.econ);
   // п33.3 (ADR-0265 п. 4): «Тримати місто» закінчується як поразка в кампанії — рахунок поточний
@@ -252,6 +312,8 @@ export function endScore(party: Party): CampaignScore {
 // Рахунок екрана перемоги і рядка журналу «Перемогу зафіксовано»: третя перемога — third.score (п30.8), друга —
 // second.score, перша — score.
 export function victoryScore(party: Party): CampaignScore {
+  const c = party.campaign;
+  if (siegeLatest(c) && c.siege?.score !== undefined) return c.siege.score; // п40.3 (ADR-0277 п. 6)
   return party.campaign.betrayal?.score ?? party.campaign.third?.score ?? party.campaign.second?.score ?? endScore(party);
 }
 
@@ -265,16 +327,21 @@ export function firstVictoryText(party: Party): string | null {
   if (c.third?.score === undefined || s.score === null || s.victoryDay === null) return first;
   const second = first + ' · Серце Розриву — ' + s.victoryDay + '-а доба, рахунок ' + scoreNumber(s.score.total);
   // п36.7 (ADR-0270 п. 6): після «Зради» — і рядок третьої перемоги, і четвертий «Зраду викрито»
+  // п40.3 (ADR-0277 п. 6): після облоги — і «Місто втримано»; режими — у порядку перемог
   const b = c.betrayal;
-  if (b?.score === undefined || c.third.victoryDay === undefined) return second;
+  const sg = c.siege;
+  const later: { day: number; text: string }[] = [];
+  if (b?.score !== undefined) later.push({ day: b.victoryDay ?? 0, text: 'Зраду викрито: ' + scoreNumber(b.score.total) });
+  if (sg?.score !== undefined) later.push({ day: sg.victoryDay ?? 0, text: 'Місто втримано: ' + scoreNumber(sg.score.total) });
+  if (later.length === 0 || c.third.victoryDay === undefined) return second;
+  later.sort((x, y) => x.day - y.day);
   return (
     second +
     ' · Аватар Голосу — ' +
     c.third.victoryDay +
     '-а доба, рахунок ' +
     scoreNumber(c.third.score.total) +
-    ' · Зраду викрито: ' +
-    scoreNumber(b.score.total)
+    later.map((x) => ' · ' + x.text).join('')
   );
 }
 
@@ -325,7 +392,7 @@ function defeatCause(party: Party): string {
     // п27.4 (ADR-0223): поразка в другій меті — перша перемога лишається в рахунку
     // п30.7 (аудит PR #628): поразка в третій меті — вилазки
     // п30.8 (аудит PR #629): після всіх вилазок — і фінал
-    if (c.third?.holdDay !== undefined || c.betrayal) return head; // п33.3: «Тримати місто» — вилазки вже позаду; п36.7 — і в «Зраді»
+    if (c.third?.holdDay !== undefined || c.betrayal || c.siege) return head; // п40.3: і в облозі; п33.3: «Тримати місто» — вилазки вже позаду; п36.7 — і в «Зраді»
     if (c.third)
       return (
         head +
@@ -342,6 +409,10 @@ function defeatCause(party: Party): string {
 
 export function victoryText(party: Party): string {
   // п30.8 (ADR-0253; рішення власника «Кінець кампанії»): третя перемога — кінець, п33.3 — «Нова гра+» чи «Тримати місто»
+  // п40.3 (ADR-0277; рішення власника на картці п40.3): перемога в облозі — «Місто втримано»
+  const sg = party.campaign.siege;
+  if (siegeLatest(party.campaign) && sg?.victoryDay !== undefined)
+    return 'Місто втримано: десять діб облоги, остання оборона виграна на ' + sg.victoryDay + '-й добі.';
   const b = party.campaign.betrayal;
   // п36.7 (ADR-0270; рішення власника «Тексти як є · схвалюю»): четверта перемога — «Зраду викрито»
   if (b?.victoryDay !== undefined)
@@ -395,6 +466,15 @@ export function renderGoalPanel(party: Party): void {
   // аудит PR #516: порядок і вигляд — як у превʼю власника «А. Шапка + панель»
   // п39.2 (ADR-0276 п. 1): панель — смуга над мапою; класи рядків — для згорнутої смуги (видно ланцюжок і «Бракує»,
   // решта — тапом по смузі, src/ui/goal-strip.ts); тексти рядків — без змін
+  // п40.3 (ADR-0277 п. 7): облога — шкала першим рядком; у згорнутій смузі — замість ланцюжка (він уже весь пройдений)
+  const sieging = siegeLatest(party.campaign) && party.campaign.siege?.score === undefined;
+  box.classList.toggle('sieging', sieging);
+  if (sieging) {
+    const bar = document.createElement('div');
+    bar.className = 'goal-siege';
+    bar.innerHTML = siegeBarHtml(party, true);
+    box.appendChild(bar);
+  }
   line(goalNextText(party), 'goal-next');
   const lack = goalLackText(party);
   if (lack !== null) line(lack, 'goal-lack').title = lack; // згорнута смуга обрізає рядок трьома крапками
@@ -427,6 +507,10 @@ export function renderEndScreens(party: Party, victoryShown: boolean, defeatShow
   const betray = el<HTMLButtonElement>('btn-betrayal');
   betray.disabled = !canEnterBetrayal(party.campaign);
   betray.classList.toggle('hidden', betray.disabled);
+  // п40.3 (ADR-0277 п. 1): «Облога міста» — четверта кнопка після третьої перемоги, раз за партію
+  const siege = el<HTMLButtonElement>('btn-siege');
+  siege.disabled = !canEnterSiege(party.campaign);
+  siege.classList.toggle('hidden', siege.disabled);
   const cont = el<HTMLButtonElement>('btn-continue');
   cont.disabled = !hold.disabled;
   cont.classList.toggle('hidden', cont.disabled);
@@ -439,6 +523,11 @@ export function renderEndScreens(party: Party, victoryShown: boolean, defeatShow
     el('campaign-first-score').classList.toggle('hidden', first === null);
     el('campaign-score').textContent = scoreNumber(s.total);
     el('campaign-score-lines').textContent = scoreLinesText(s);
+    // п40.3 (поліпшення 2 на картці п40.3): перемога в облозі — шкала з 10 заповнених клітинок над рахунком
+    const bar = el('campaign-siege-bar');
+    const siegeWon = siegeLatest(party.campaign) && party.campaign.siege?.score !== undefined;
+    bar.innerHTML = siegeWon ? siegeBarHtml(party, false) : '';
+    bar.classList.toggle('hidden', !siegeWon);
   }
   if (defeatShown) {
     const s = endScore(party);
