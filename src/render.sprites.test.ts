@@ -866,6 +866,27 @@ describe('П6.14: шанс попадання біля клітинки (drawCha
     expect(s.ops).toContainEqual({ m: 'fillRect', args: [x, 26 + 1, w, 13] }); // під клітинкою (y=0)
     expect(x + w).toBeLessThanOrEqual(520);
   });
+
+  it('п41.5 (235 (а)): у збільшеному виді — межі за видимою частиною світу', () => {
+    const w = 4 * 6 + 4;
+    const area = { x: 130, y: 130, w: 260, h: 260 }; // клітинки 5…14
+    // ціль у верхньому рядку виду — плашка під клітинкою, а не над краєм виду
+    const s = seqCtx();
+    drawChanceLabel(s.ctx, { gx: 8, gy: 5, cell: 26, cw: 520, text: '~62%', area });
+    expect(s.ops).toContainEqual({ m: 'fillRect', args: [8 * 26 + 1, 6 * 26 + 1, w, 13] });
+    // ціль біля правого краю виду — плашка не виходить за вид
+    const r = seqCtx();
+    drawChanceLabel(r.ctx, { gx: 14, gy: 9, cell: 26, cw: 520, text: '~62%', area });
+    expect(r.ops).toContainEqual({ m: 'fillRect', args: [390 - w - 1, 9 * 26 - 14, w, 13] });
+    // вид у 1 рядок заввишки: під клітинкою не вміщується — притиснуто до низу виду
+    const b = seqCtx();
+    drawChanceLabel(b.ctx, { gx: 8, gy: 5, cell: 26, cw: 520, text: '~62%', area: { x: 130, y: 130, w: 260, h: 30 } });
+    expect(b.ops).toContainEqual({ m: 'fillRect', args: [8 * 26 + 1, 160 - 13 - 1, w, 13] });
+    // ціль за краєм виду — як без area (над клітинкою, межі канви)
+    const o = seqCtx();
+    drawChanceLabel(o.ctx, { gx: 2, gy: 2, cell: 26, cw: 520, text: '~62%', area });
+    expect(o.ops).toContainEqual({ m: 'fillRect', args: [2 * 26 + 1, 2 * 26 - 14, w, 13] });
+  });
 });
 
 describe('П14.2/П14.3 (ADR-0072): атлас спрайтів юнітів — кадри за станом, фолбек', () => {

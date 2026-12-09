@@ -39,6 +39,7 @@ import { REGION_GRID_H, REGION_GRID_W, REGION_IDS, regionOf } from '../src/core/
 import { INCIDENT_WINDOW_MINUTES } from '../src/core/incidents';
 import { deserializeParty } from '../src/core/save';
 import { CoreMirror, enemyLine, unitLine } from './mirror';
+import { FOLLOW_MARGIN_CELLS, followPoint } from '../src/ui/field-zoom';
 
 const SEED = 42;
 const PRESET = 'норма';
@@ -3955,7 +3956,27 @@ test.describe('п24.3: масштаб поля пальцем — 390 × 844', (
     mirror.move(soldier!, option);
     await expect(info, "подвійний тап у клітинку прев'ю — хід").toHaveText(/: рух\. AP \d+\/\d+\.$/);
     await expect(unit, 'AP після ходу — як у дзеркалі').toHaveAttribute('aria-label', unitLine(soldier!));
-    expect(await view(), 'хід не міняє вид').toEqual(z);
+    // п41.5 (ADR-0279, UX 2; 235 (д)): камера за бійцем — після ходу він не ближче FOLLOW_MARGIN_CELLS клітинок
+    // до краю збільшеного виду (або вид уже біля краю поля); масштаб — той самий
+    // (вид читається з data-view, поки анімація ходу йде — чекаємо кінця)
+    const fw = MISSION_MAP_W * 48;
+    const lag = async (): Promise<number> => {
+      const zv = await view();
+      const kept = followPoint(
+        zv,
+        (soldier!.pos.x + 0.5) * 48,
+        (soldier!.pos.y + 0.5) * 48,
+        FOLLOW_MARGIN_CELLS * 48,
+        fw,
+        MISSION_MAP_H * 48
+      );
+      return Math.abs(kept.ox - zv.ox) + Math.abs(kept.oy - zv.oy);
+    };
+    await expect.poll(lag, { message: 'боєць після ходу — з запасом у полі зору' }).toBeLessThan(0.02);
+    // якщо клітинка ходу була ближче запасу до краю виду (і поле ще мало куди йти) — вид мусив зсунутись
+    const need = followPoint(z, (option.cell.x + 0.5) * 48, (option.cell.y + 0.5) * 48, FOLLOW_MARGIN_CELLS * 48, fw, MISSION_MAP_H * 48);
+    if (Math.abs(need.ox - z.ox) + Math.abs(need.oy - z.oy) > 1) expect(await view(), 'хід за край — камера йде за бійцем').not.toEqual(z);
+    expect((await view()).s, 'хід не міняє масштаб').toBe(z.s);
 
     // перетягування одним пальцем: поле йде за пальцем
     const s0 = await point(soldier!.pos);
@@ -4010,6 +4031,19 @@ test.describe('п24.3: масштаб поля пальцем — 390 × 844', (
     await page.keyboard.up('Control');
     await expect(fit, 'щипок трекпада (Ctrl + колесо) — збільшення').toBeVisible();
     expect((await view()).s).toBeCloseTo(Math.exp(0.5));
+    // п41.5 (ADR-0279, UX 1; 235 (б)): у збільшеному полі перетягування мишею зсуває вид і не є кліком
+    const mv0 = await view();
+    const infoDrag = await info.textContent();
+    const dx = mv0.ox > 1 ? 60 : -60; // у бік, куди вид ще може йти
+    const m0 = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await page.mouse.move(m0.x, m0.y);
+    await page.mouse.down();
+    for (let i = 1; i <= 6; i++) await page.mouse.move(m0.x + (dx * i) / 6, m0.y);
+    await page.mouse.up();
+    const mv1 = await view();
+    expect(mv1.s, 'перетягування мишею не міняє масштаб').toBeCloseTo(mv0.s);
+    expect(Math.sign(mv0.ox - mv1.ox), 'перетягування мишею зсуває поле за курсором').toBe(Math.sign(dx));
+    await expect(info, 'перетягування мишею — не клік').toHaveText(infoDrag ?? '');
     await fit.tap();
     await expect(fit).toBeHidden();
     expect(await pageZoom(), 'браузер сторінку не масштабує').toBe(1);

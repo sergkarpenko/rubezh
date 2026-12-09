@@ -108,6 +108,28 @@ export function revealCell(v: FieldView, at: Vec2, cell: number, w: number, h: n
   return clampView({ s: v.s, ox: fit(v.ox, at.x, w), oy: fit(v.oy, at.y, h) }, w, h);
 }
 
+// п41.5 (ADR-0279, UX 2; 235 (д)): камера за своїм бійцем — точка світу (wx, wy; px буфера при масштабі 1,
+// напр. центр бійця в кадрі анімації ходу) тримається в полі зору не ближче margin px світу до краю;
+// зсув мінімальний, без збільшення вид не змінюється
+export const FOLLOW_MARGIN_CELLS = 2; // запас у клітинках світу від краю виду: видно, куди йти далі
+export function followPoint(v: FieldView, wx: number, wy: number, margin: number, w: number, h: number): FieldView {
+  if (!isZoomed(v) || !Number.isFinite(wx) || !Number.isFinite(wy)) return v;
+  const fit = (o: number, a: number, size: number): number => {
+    const m = Math.min(margin * v.s, size / 2); // запас не більший за пів виду: точка завжди в полі зору
+    const lo = a * v.s - m;
+    const hi = a * v.s + m;
+    if (lo < o) return lo;
+    if (hi > o + size) return hi - size;
+    return o;
+  };
+  return clampView({ s: v.s, ox: fit(v.ox, wx, w), oy: fit(v.oy, wy, h) }, w, h);
+}
+
+// п41.5 (ADR-0279, UX 3; 235 (а)): видима частина світу (px буфера при масштабі 1) — межі для плашок «N AP» і шансу
+export function visibleWorld(v: FieldView, w: number, h: number): Rect {
+  return { left: v.ox / v.s, top: v.oy / v.s, width: w / v.s, height: h / v.s };
+}
+
 // прямокутник клітинки в CSS px відносно лівого верхнього кута канви (k — CSS px на px буфера)
 export function cellRectCss(v: FieldView, at: Vec2, cell: number, k: number): Rect {
   return {
@@ -253,6 +275,58 @@ export function attachFieldZoom(cv: HTMLCanvasElement, deps: FieldZoomDeps): voi
   // п32.3 (ADR-0263, правило 12): колесо миші й трекпад — та сама функція, що й щипок (pinchView),
   // навколо курсора. Без ctrlKey і без збільшення прокрутка, що не міняє вид (на себе на ×1), гортає сторінку;
   // з ctrlKey (щипок трекпада) браузер сторінку не масштабує.
+  // п41.5 (ADR-0279, UX 1; 235 (б)): мишею і трекпадом (pointerType 'mouse') у збільшеному полі — перетягування
+  // лівою кнопкою зсуває вид, як палець; рух до TAP_SLOP — звичайний клік, після перетягування клік скасовано
+  let drag: { id: number; x: number; y: number; moved: boolean } | null = null;
+  let swallowClick = false;
+  cv.addEventListener('pointerdown', (ev) => {
+    swallowClick = false; // клік завжди після свого pointerdown: прапор від перетягування без кліку не живе далі
+    if (ev.pointerType !== 'mouse' || ev.button !== 0 || !deps.active() || !isZoomed(deps.view())) return;
+    drag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, moved: false };
+  });
+  cv.addEventListener('pointermove', (ev) => {
+    if (drag === null || ev.pointerId !== drag.id) return;
+    if ((ev.buttons & 1) === 0 || !deps.active()) {
+      drag = null; // кнопку відпущено поза канвою чи бій закрито
+      cv.style.cursor = '';
+      return;
+    }
+    if (!drag.moved && Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) <= TAP_SLOP) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      cv.style.cursor = 'grabbing';
+      try {
+        cv.setPointerCapture(ev.pointerId);
+      } catch {
+        // без захоплення — перетягування до краю канви
+      }
+    }
+    const r = cv.getBoundingClientRect();
+    const k = r.width > 0 ? cv.width / r.width : 1;
+    deps.setView(panView(deps.view(), (ev.clientX - drag.x) * k, (ev.clientY - drag.y) * k, cv.width, cv.height));
+    drag.x = ev.clientX;
+    drag.y = ev.clientY;
+  });
+  const dragEnd = (ev: PointerEvent): void => {
+    if (drag === null || ev.pointerId !== drag.id) return;
+    swallowClick = drag.moved && ev.type === 'pointerup';
+    drag = null;
+    cv.style.cursor = '';
+  };
+  cv.addEventListener('pointerup', dragEnd);
+  cv.addEventListener('pointercancel', dragEnd);
+  // фаза захоплення: клік після перетягування не доходить до вибору, ходу й пострілу
+  cv.addEventListener(
+    'click',
+    (ev) => {
+      if (!swallowClick) return;
+      swallowClick = false;
+      ev.stopImmediatePropagation();
+      ev.preventDefault();
+    },
+    true
+  );
+
   cv.addEventListener(
     'wheel',
     (ev) => {

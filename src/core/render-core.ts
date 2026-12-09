@@ -264,15 +264,37 @@ export function pathLabelScale(px: number): number {
 // (fromRight; аудит PR #434: інакше плашка лягала на кінець шляху і клітинку оперативника) — ліворуч;
 // якщо обраний бік не вміщується (ближче 2 px до краю канви) — інший. По вертикалі — по центру
 // клітинки, притиснута в межі квадратної канви з відступом 2 px. Клітинку над ціллю не закриває.
-export function pathLabelBox(goal: { x: number; y: number }, cell: number, textW: number, cw: number, k = 1, fromRight = false): LabelBox {
+// п41.5 (ADR-0279, UX 3; 235 (а)): area — видима частина світу (збільшене поле бою); без неї — уся квадратна канва cw × cw.
+// Краї й притискання — за area: плашка біля краю збільшеного виду не обрізається.
+export interface LabelArea {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+export function pathLabelBox(
+  goal: { x: number; y: number },
+  cell: number,
+  textW: number,
+  cw: number,
+  k = 1,
+  fromRight = false,
+  view: LabelArea = { x: 0, y: 0, w: cw, h: cw }
+): LabelBox {
+  // ціль за краєм виду (поле відсунуто після прев'ю) — плашка біля цілі в межах канви, а не відірвана біля краю виду
+  const inView =
+    (goal.x + 1) * cell > view.x && goal.x * cell < view.x + view.w && (goal.y + 1) * cell > view.y && goal.y * cell < view.y + view.h;
+  const area = inView ? view : { x: 0, y: 0, w: cw, h: cw };
   const cy = goal.y * cell + cell / 2;
   const w = Math.ceil(textW + PATH_LABEL_PAD * k);
   const h = Math.round(PATH_LABEL_H * k);
   const m = Math.round(2 * k);
   const right = goal.x * cell + cell + m;
   const left = goal.x * cell - m - w;
-  const x = fromRight ? (left >= 2 ? left : right) : right + w <= cw - 2 ? right : Math.max(2, left);
-  return { x, y: Math.round(Math.min(Math.max(cy - h / 2, 2), cw - h - 2)), w, h };
+  const x0 = area.x + 2;
+  const x1 = area.x + area.w - 2;
+  const x = fromRight ? (left >= x0 ? left : Math.min(right, x1 - w)) : right + w <= x1 ? right : Math.max(x0, left);
+  return { x, y: Math.round(Math.min(Math.max(cy - h / 2, area.y + 2), area.y + area.h - h - 2)), w, h };
 }
 
 // --- П6.8 (ADR-0029): анімаційний рушій — черга + rAF лише під час активних анімацій ---
