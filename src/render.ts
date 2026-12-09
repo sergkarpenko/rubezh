@@ -99,6 +99,8 @@ import geoNodeDawnUrl from '../assets/geo-node-dawn.png';
 import geoNodeBrassUrl from '../assets/geo-node-brass.png';
 import lowCoverUrl from '../assets/low-cover.png';
 import missionObjectsUrl from '../assets/mission-objects.png';
+import turretDawnUrl from '../assets/turret-dawn.png';
+import turretBrassUrl from '../assets/turret-brass.png';
 import incidentIconsUrl from '../assets/incident-icons.png';
 import districtTilesUrl from '../assets/district-tiles.png';
 import floorWestUrl from '../assets/district-floor-west.webp';
@@ -524,10 +526,22 @@ export const MISSION_OBJECT_COL = {
 } as const;
 export type MissionObject = keyof typeof MISSION_OBJECT_COL;
 let missionObjectsImg: CanvasImageSource | null = null;
+// п39.5 (Т.395; ADR-0275 п. 3 — сенсор турелі в акценті теми): жива турель тем «Світанок» і «Латунь і пара» — кадр
+// з перефарбованими вогнями (assets/turret-{dawn,brass}.png 96 × 96, scripts/assets/theme_turret_t395.py); поки не
+// завантажено — кадр неону з аркуша
+const turretThemeImgs: Partial<Record<ThemeId, CanvasImageSource>> = {};
 export function initMissionObjects(load: LoadMetroAsset): void {
   missionObjectsImg = null;
+  delete turretThemeImgs.dawn;
+  delete turretThemeImgs.brass;
   load(missionObjectsUrl, (img) => {
     missionObjectsImg = img;
+  });
+  load(turretDawnUrl, (img) => {
+    turretThemeImgs.dawn = img;
+  });
+  load(turretBrassUrl, (img) => {
+    turretThemeImgs.brass = img;
   });
 }
 // кадр фігури — та сама геометрія, що в бійця (unitFrameOrigin: ноги на UNIT_FEET_DY нижче центру клітинки)
@@ -1040,7 +1054,8 @@ export function drawTurretSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteVie
   if (missionObjectsImg !== null) {
     // кадр аркуша: віддача — назад від погляду (як у бійця), загибла — основа без башти; дзеркало — навколо cx
     const o = unitFrameOrigin(u.cx, u.cy);
-    const col = MISSION_OBJECT_COL[u.hp > 0 ? 'turret' : 'turretDead'];
+    const themed = u.hp > 0 ? turretThemeImgs[themeOf(pal)] : undefined; // вогні — в акценті теми (ADR-0275 п. 3)
+    const col = themed !== undefined ? 0 : MISSION_OBJECT_COL[u.hp > 0 ? 'turret' : 'turretDead'];
     ctx.save();
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
@@ -1050,7 +1065,7 @@ export function drawTurretSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteVie
       ctx.translate(-u.cx, 0);
     }
     ctx.drawImage(
-      missionObjectsImg,
+      themed ?? missionObjectsImg,
       col * ATLAS_FRAME,
       0,
       ATLAS_FRAME,

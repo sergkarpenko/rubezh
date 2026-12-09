@@ -10,7 +10,9 @@
                                низ фігури на рядку BOTTOM, як у бійця; обидві — одним масштабом (основа однакова);
   assets/geo-icons.png       — клітинка 4 (ангар, GEO_ICON_ORDER) — новий значок з напівпрозорою тінню;
   assets/fighter-cards.png   — 192 × 96: готовий і пошкоджений перехоплювач для картки «Ангара» (носом праворуч);
-  scripts/assets/p39-t395-report.json — масштаби, рамки і кінчик ствола турелі (TURRET_MUZZLE у src/render.ts).
+  scripts/assets/p39-t395-report.json — масштаби, розміри і кінчик ствола турелі «muzzle» (TURRET_BARREL і
+                               TURRET_HEAD_DY у src/render.ts через unitFrameOrigin; тест — src/render.p39-5.test.ts).
+Кадри живої турелі тем «Світанок» і «Латунь» — після цього конвертера: python3 scripts/assets/theme_turret_t395.py.
 Запуск з кореня репозиторію: python3 scripts/assets/convert_p39_t395.py [тека сирців]
 """
 
