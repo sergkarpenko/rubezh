@@ -6,7 +6,10 @@ import {
   FULL_VIEW,
   TAP_SLOP,
   ZOOM_MAX,
+  FOLLOW_MARGIN_CELLS,
   attachFieldZoom,
+  followPoint,
+  visibleWorld,
   cellAt,
   cellRectCss,
   clampView,
@@ -413,5 +416,83 @@ describe('п32.3: масштаб колесом і трекпадом', () => {
     expect(w.defaultPrevented).toBe(false);
     expect(g.defaultPrevented).toBe(false);
     expect(views).toEqual([]);
+  });
+});
+
+// п41.5 (ADR-0279, UX 1–3; 235 (а), (б), (д))
+describe('п41.5: камера за бійцем і видима частина світу', () => {
+  const z: FieldView = { s: 2, ox: 0, oy: 0 }; // видно світ 0…480 × 0…480
+  it('followPoint: без збільшення — вид без змін; у межах запасу — без змін', () => {
+    expect(followPoint(FULL_VIEW, 900, 900, 96, W, W)).toBe(FULL_VIEW);
+    expect(followPoint(z, 240, 240, 96, W, W)).toEqual(z);
+    expect(FOLLOW_MARGIN_CELLS).toBe(2);
+  });
+  it('followPoint: точка ближче за запас до краю — мінімальний зсув, не далі меж поля', () => {
+    // точка 450 світу: 450·2 + 96·2 = 1092 > 960 — зсув 132
+    expect(followPoint(z, 450, 100, 96, W, W)).toEqual({ s: 2, ox: 132, oy: 0 });
+    // ліворуч і вгору від виду
+    expect(followPoint({ s: 2, ox: 600, oy: 600 }, 300, 310, 96, W, W)).toEqual({ s: 2, ox: 408, oy: 428 });
+    // біля краю поля — зсув притиснуто clampView
+    expect(followPoint(z, 955, 5, 96, W, W)).toEqual({ s: 2, ox: 960, oy: 0 });
+    // запас понад пів виду — точка в центрі виду
+    expect(followPoint(z, 400, 0, 1000, W, W).ox).toBe(320);
+    expect(followPoint(z, Number.NaN, 0, 96, W, W)).toBe(z);
+  });
+  it('visibleWorld: зсув і розмір виду в px світу', () => {
+    expect(visibleWorld(FULL_VIEW, W, W)).toEqual({ left: 0, top: 0, width: W, height: W });
+    expect(visibleWorld({ s: 2.5, ox: 300, oy: 150 }, W, W)).toEqual({ left: 120, top: 60, width: 384, height: 384 });
+  });
+});
+
+function ptrEv(type: string, x: number, y: number, o: { type?: string; buttons?: number; button?: number } = {}): MouseEvent {
+  const e = new MouseEvent(type, { clientX: x, clientY: y, buttons: o.buttons ?? 1, button: o.button ?? 0, cancelable: true });
+  Object.defineProperty(e, 'pointerType', { value: o.type ?? 'mouse' });
+  Object.defineProperty(e, 'pointerId', { value: 1 });
+  return e;
+}
+
+describe('п41.5: перетягування мишею у збільшеному полі', () => {
+  const zoomIn = (cv: HTMLCanvasElement): void => {
+    for (let i = 0; i < 20; i++) cv.dispatchEvent(new WheelEvent('wheel', { deltaY: -300, clientX: 250, clientY: 260, cancelable: true }));
+  };
+  it('лівою кнопкою — зсув виду (як палець), клік після перетягування скасовано', () => {
+    const { cv, view } = setup();
+    zoomIn(cv);
+    const v0 = view();
+    const clicks: number[] = [];
+    cv.addEventListener('click', () => clicks.push(1));
+    cv.dispatchEvent(ptrEv('pointerdown', 250, 260));
+    cv.dispatchEvent(ptrEv('pointermove', 230, 250));
+    // CSS px → px буфера ×2: палець ліворуч на 20 — поле ліворуч, зсув +40
+    expect(view()).toEqual(panView(v0, -40, -20, W, W));
+    cv.dispatchEvent(ptrEv('pointerup', 230, 250, { buttons: 0 }));
+    const c = new MouseEvent('click', { cancelable: true });
+    cv.dispatchEvent(c);
+    expect(clicks).toEqual([]);
+    expect(c.defaultPrevented).toBe(true);
+    // наступний клік без перетягування — доходить
+    cv.dispatchEvent(ptrEv('pointerdown', 230, 250));
+    cv.dispatchEvent(ptrEv('pointerup', 230, 250, { buttons: 0 }));
+    cv.dispatchEvent(new MouseEvent('click'));
+    expect(clicks).toEqual([1]);
+  });
+  it('рух до TAP_SLOP — клік, без зсуву; без збільшення і дотиком — нічого', () => {
+    const { cv, view, views } = setup();
+    cv.dispatchEvent(ptrEv('pointerdown', 250, 260));
+    cv.dispatchEvent(ptrEv('pointermove', 200, 200));
+    expect(views).toEqual([]); // ×1: перетягування мишею немає
+    zoomIn(cv);
+    const v0 = view();
+    cv.dispatchEvent(ptrEv('pointerdown', 250, 260));
+    cv.dispatchEvent(ptrEv('pointermove', 250 + TAP_SLOP - 1, 260));
+    expect(view()).toBe(v0);
+    cv.dispatchEvent(ptrEv('pointerup', 250 + TAP_SLOP - 1, 260, { buttons: 0 }));
+    cv.dispatchEvent(ptrEv('pointerdown', 250, 260, { type: 'touch' }));
+    cv.dispatchEvent(ptrEv('pointermove', 150, 160, { type: 'touch' }));
+    expect(view()).toBe(v0); // дотик веде touch*
+    const clicks: number[] = [];
+    cv.addEventListener('click', () => clicks.push(1));
+    cv.dispatchEvent(new MouseEvent('click'));
+    expect(clicks).toEqual([1]);
   });
 });

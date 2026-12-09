@@ -44,6 +44,7 @@ import {
   fogHatchStep,
   PATH_LABEL_CHAR_W,
   pathLabelBox,
+  type LabelArea,
   pathLabelScale,
   zoneOutlineSegments,
   GEO_ICON_CELL,
@@ -2528,6 +2529,7 @@ export interface PathPreview {
   cell: number;
   cw: number; // ширина buffer'а канви, px
   px?: number; // px buffer'а на CSS px (> 1 — канву показано зменшеною); 1 — без масштабу
+  area?: LabelArea; // п41.5 (ADR-0279; 235 (а)): видима частина світу збільшеного поля — плашка «N AP» у її межах
   cover?: 'half' | 'full' | null; // п20.5: щиток укриття на клітинці цілі (previewCover); без поля — без щитка
 }
 export function drawPathPreview(ctx: CanvasRenderingContext2D, p: PathPreview): void {
@@ -2559,7 +2561,7 @@ export function drawPathPreview(ctx: CanvasRenderingContext2D, p: PathPreview): 
   }
   const text = p.ap + ' AP';
   const prev = p.path.length > 1 ? p.path[p.path.length - 2]! : p.from; // клітинка перед ціллю
-  const box = pathLabelBox(goal, p.cell, text.length * PATH_LABEL_CHAR_W * k, p.cw, k, prev.x > goal.x);
+  const box = pathLabelBox(goal, p.cell, text.length * PATH_LABEL_CHAR_W * k, p.cw, k, prev.x > goal.x, p.area);
   ctx.fillStyle = PATH_LABEL_BG;
   ctx.fillRect(box.x, box.y, box.w, box.h);
   ctx.lineWidth = Math.max(1, Math.round(k));
@@ -2640,6 +2642,7 @@ export interface ChanceLabel {
   cell: number;
   cw: number; // ширина buffer'а канви (px) — clamp правого краю
   text: string; // наприклад '~62%'
+  area?: LabelArea; // п41.5 (ADR-0279; 235 (а)): видима частина світу збільшеного поля — краї плашки за нею
 }
 
 // Шанс попадання біля клітинки цілі: темна плашка з неоновим текстом над
@@ -2649,9 +2652,12 @@ export interface ChanceLabel {
 export function drawChanceLabel(ctx: CanvasRenderingContext2D, l: ChanceLabel): void {
   const w = l.text.length * 6 + 4;
   const h = 13;
+  const a = l.area ?? { x: 0, y: 0, w: l.cw, h: Infinity };
   let x = l.gx * l.cell + 1;
-  if (x + w > l.cw) x = l.cw - w - 1;
-  const y = l.gy * l.cell >= h + 1 ? l.gy * l.cell - (h + 1) : (l.gy + 1) * l.cell + 1;
+  if (x + w > a.x + a.w) x = a.x + a.w - w - 1;
+  if (x < a.x + 1) x = a.x + 1;
+  let y = l.gy * l.cell >= a.y + h + 1 ? l.gy * l.cell - (h + 1) : (l.gy + 1) * l.cell + 1;
+  if (y + h > a.y + a.h) y = a.y + a.h - h - 1; // ціль біля нижнього краю видимого — плашка в межах
   ctx.fillStyle = CHANCE_LABEL_BG;
   ctx.fillRect(x, y, w, h);
   ctx.fillStyle = CHANCE_LABEL_TEXT;

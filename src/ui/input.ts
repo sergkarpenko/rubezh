@@ -672,6 +672,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       // ADR-0081: на шляху виявився юніт із туману — рух закінчується перед ним
       const blocker = moveUnit(st, sel.id, path, true);
       battle.enqueueAnims(prevLen); // П6.8: хід по шляху (кроки логу об'єднуються)
+      ui.follow = sel.id; // п41.5 (ADR-0279; 235 (д)): збільшене поле — камера за бійцем до кінця ходу
       ui.hoverPath = null;
       if (!battle.checkOutcome()) {
         battle.binfo(sel.name + (blocker ? ': шлях перекрито — ' + blocker.name + '. AP ' : ': рух. AP ') + sel.ap + '/' + sel.maxAp + '.');

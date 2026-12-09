@@ -1337,6 +1337,7 @@ if (typeof document !== 'undefined') {
     view: () => ui.view,
     setView: (v) => {
       ui.view = v;
+      ui.follow = null; // п41.5: жест гравця — камера вже не веде бійця
       battle.renderBattle();
     },
     // подвійний тап у клітинку з прев'ю ходу (у межах AP), ціллю чи зоною гранати першого тапу — дія тап-тапу, а не масштаб
@@ -1345,6 +1346,7 @@ if (typeof document !== 'undefined') {
   });
   el('bfit').addEventListener('click', () => {
     ui.view = FULL_VIEW;
+    ui.follow = null;
     battle.renderBattle();
   });
   bc.addEventListener('mousemove', input.battleCanvasHover);
