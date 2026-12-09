@@ -1487,9 +1487,13 @@ if (typeof document !== 'undefined') {
   // місці «Операцій», на смузі вкладок — на весь екран; у бою — журнал-смуга поверх карти); фокус — на «✕» / «Згорнути»
   el('btn-menu-log').onclick = () => {
     screens?.closeMenu();
-    // у бою на широкому вікні журнал — уже стовпчик поруч із полем, без «Розгорнути»: лише показати його
+    // у бою журнал без «Розгорнути» (стовпчик поруч із полем на широкому вікні, смуга під полем на телефоні) — лише
+    // показати його; фокус — на «Меню», звідки відкривали, а не на схований пункт (аудит PR #749)
     if (logBadge?.on() === true || getComputedStyle(el('btn-log-expand')).display !== 'none') logBadge?.setOpen(true);
-    else el('journal').scrollIntoView({ block: 'nearest' });
+    else {
+      el('journal').scrollIntoView({ block: 'nearest' });
+      el<HTMLButtonElement>('btn-menu').focus({ preventScroll: true });
+    }
   };
   // Т.73: після закриття вікна кнопками «Закрити»/«Скасувати» (Esc натискає ті самі кнопки через .click()) —
   // фокус на кнопку топбара, що відкрила вікно. addEventListener — після створення модулів: їхні onclick

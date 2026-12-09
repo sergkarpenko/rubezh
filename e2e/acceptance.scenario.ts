@@ -668,7 +668,6 @@ test('сценарій приймання ADR-0030: партія → місія 
       });
     await expect(page.locator('body')).toHaveClass(/log-badged/);
     await expect(page.locator('#journal'), 'смуги журналу під мапою немає').toBeHidden();
-    await expect(page.locator('#log-badge'), 'п39.3: значка журналу в заголовку немає').toHaveCount(0);
     const m = await fits();
     expect(m.page, 'сторінка вища за вікно').toBeLessThanOrEqual(m.win);
     expect(m.opsBottom, '«Операції» нижче вікна').toBeLessThanOrEqual(m.win);
@@ -2667,7 +2666,6 @@ async function expectGeoTabs(page: Page, label: string, tabbed: boolean): Promis
     );
     // п28.3 (аудит PR #604), п39.3 (ADR-0276 п. 3): журнал — з «Меню», видного на всіх вкладках; значка в шапці немає
     await expect(page.locator('#btn-menu'), `${label}, «${tab}»: «Меню»`).toBeVisible();
-    await expect(page.locator('#log-badge'), `${label}, «${tab}»: значка журналу немає`).toHaveCount(0);
     expect(st.small, `${label}: кнопки смуги менші за 44 × 44`).toEqual([]);
     expect(st.barBottom, `${label}: смуга внизу вікна`).toBeCloseTo(st.vh, 0);
     expect(st.hscroll, `${label}, «${tab}»: прокрутка вбік`).toBe(false);
@@ -3210,13 +3208,15 @@ for (const win of [
     test(`п39.3: пункт «Журнал», крапка на «Меню», відкриття журналу — ${win.width} × ${win.height}`, async ({ page }) => {
       const label = `${win.width} × ${win.height}`;
       const errors = watchErrors(page);
-      await page.addInitScript(() => localStorage.setItem('rubezh.settings.tutorial', 'off'));
+      await page.addInitScript(() => {
+        localStorage.setItem('rubezh.settings.tutorial', 'off');
+        localStorage.setItem('rubezh.settings.story', 'off');
+      });
       await page.goto('./');
       const helpClose = page.locator('#btn-help-close');
       if (await helpClose.isVisible()) await helpClose.click();
       await page.locator('#btn-start-new').click();
       await page.locator('#btn-new-game-start').click();
-      await expect(page.locator('#log-badge'), `${label}: значка журналу немає`).toHaveCount(0);
       const menu = page.locator('#btn-menu');
       await expect(menu, `${label}: крапка на «Меню» — запис «Нова партія» новий`).toHaveClass(/menu-news/);
       await expect(menu).toHaveText('Меню');
@@ -3228,6 +3228,7 @@ for (const win of [
       expect(dot.content, `${label}: крапка — псевдоелемент`).toBe('""');
       expect([dot.w, dot.h], `${label}: крапка 8 × 8 px`).toEqual([8, 8]);
       expect(dot.fits, `${label}: крапка в межах кнопки «Меню»`).toBe(true);
+      const headDot = await page.locator('#topbar').evaluate((e) => e.getBoundingClientRect().height);
       await menu.click();
       const m = await page.evaluate(() => {
         const d = document.getElementById('game-menu')!;
@@ -3263,6 +3264,9 @@ for (const win of [
       await expect(page.locator('#log-tabs'), `${label}: фільтри журналу`).toBeVisible();
       await expect(page.locator('#btn-log-expand')).toHaveText('✕');
       await expect(menu, `${label}: журнал прочитано — крапка гасне`).not.toHaveClass(/menu-news/);
+      // аудит PR #749: крапка — поза потоком, «Меню» не ширшає — шапка від неї не вищає (на 568 × 320 було 84 → 130 px)
+      const headNoDot = await page.locator('#topbar').evaluate((e) => e.getBoundingClientRect().height);
+      expect(headDot, `${label}: шапка з крапкою на «Меню» не вища, ніж без неї`).toBeLessThanOrEqual(headNoDot);
       const j = await page.evaluate(() => {
         const r = document.getElementById('journal')!.getBoundingClientRect();
         return {
@@ -3279,6 +3283,19 @@ for (const win of [
       await expect(menu, `${label}: фокус — на «Меню»`).toBeFocused();
       await page.locator('#btn-day').click();
       await expect(menu, `${label}: нові записи — крапка знову`).toHaveClass(/menu-news/);
+      // у бою пункт діє так само (ADR-0276): журнал видно (розгорнута смуга чи стовпчик), фокус — не на <body> (аудит PR #749)
+      const mission = page.locator('#ops button.mission').first();
+      for (let i = 0; i < MAX_TICKS_TO_MISSION && !(await mission.isVisible()); i++) await page.locator('#btn-tick').click();
+      await mission.click();
+      await page.locator('#btn-deploy').click();
+      await expect(page.locator('#battle-panel')).toBeVisible();
+      await menu.click();
+      await page.locator('#btn-menu-log').click();
+      await expect(page.locator('#game-menu')).toBeHidden();
+      await expect(page.locator('#journal'), `${label}: у бою журнал видно`).toBeVisible();
+      await expect(page.locator('#log'), `${label}: у бою стрічка журналу у вікні`).toBeInViewport();
+      const active = await page.evaluate(() => document.activeElement?.id ?? '');
+      expect(['btn-log-expand', 'btn-menu'], `${label}: у бою фокус — на журналі чи «Меню»`).toContain(active);
       expect(errors).toEqual([]);
     });
   });

@@ -191,9 +191,11 @@ for (const win of windows) {
   // Т.268 (ADR-0219): дотик без смуги вкладок (iPad в альбомі) — журнал значком у заголовку «Геосцени»; п28.3 — і на
   // смузі вкладок (значок у шапці, журнал на весь екран); розгорнутий
   // п39.3 (ADR-0276 п. 3): журнал — пункт «Журнал» у «Меню»
-  if ((await clickIfVisible(p, '#btn-menu')) && (await clickIfVisible(p, '#btn-menu-log'))) {
-    await snap('log-open');
-    await p.locator('#btn-log-expand').click();
+  if (await clickIfVisible(p, '#btn-menu')) {
+    if (await clickIfVisible(p, '#btn-menu-log')) {
+      await snap('log-open');
+      await p.locator('#btn-log-expand').click();
+    } else await clickIfVisible(p, '#btn-menu-close'); // аудит PR #749: меню не лишається відкритим під наступними знімками
   }
   // геосцена на дотику до 1100 px — вкладки смуги (ADR-0203); ширше — одна сторінка
   for (const tab of ['squad', 'base', 'map']) if (await clickIfVisible(p, '#geo-tab-' + tab)) await snap('geo-' + tab); // п28.3: без «Журналу»

@@ -100,11 +100,12 @@ describe('п39.3: журнал у «Меню» (ADR-0276 п. 3; до п39.3 — 
   });
 
   it('з мишею — «Наступний крок» після «Геосцена», «Місто · База» у куті сцени; поворот повертає на місця', () => {
-    const { badge } = setup({ coarse: () => false });
+    setup({ coarse: () => false });
     expect(document.body.classList.contains('log-head')).toBe(false);
     expect($('geo-view').parentElement!.id).toBe('geo-stage');
     expect($('next-step').previousElementSibling!.tagName).toBe('H2');
-    void badge;
+    document.body.innerHTML = BODY; // поворот: дотик → миша на тій самій розмітці
+    buildMenu();
     const t = setup();
     expect($('geo-view').parentElement!.id).toBe('geo-head');
     t.st.coarse = false;
