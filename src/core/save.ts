@@ -63,7 +63,7 @@ import {
 } from './campaign';
 import { BASE_KINDS } from './enemies';
 import { DOCTRINE_IDS, type DoctrineId } from './doctrine';
-import { createRegions, regionOf, REGION_IDS, TRUST_MAX, type RegionId, type Regions } from './regions';
+import { createRegions, patronOf, regionOf, REGION_IDS, TRUST_MAX, type RegionId, type Regions } from './regions';
 import {
   copyIncidents,
   INCIDENT_MAX_ACTIVE,
@@ -1382,10 +1382,28 @@ export function deserializeParty(json: string): Party {
   };
   // п27.2 (ADR-0220 п. 9, EARS 3): v8 — копія; v1–v7 — пройдені віхи показані без черги (migratedStory)
   party.story = data.version === SAVE_VERSION ? copyStory(data.state.story!) : migratedStory(party);
+  reconcileLastingChoices(party); // #762: доктрина й покровитель — звірка з показаними картками
   // п29.9 (ADR-0243): надіта «Композитна броня» сейву до п29.9 стає важкою (броня «Панцира» — з кар'єри)
   const careers = party.roster.careers;
   migrateCompositeArmor(party.workshop, party.roster.soldiers, (id) => (careers[id]?.branches?.sergeant === 'plating' ? PLATING_ARMOR : 0));
   return party;
+}
+
+// #762: доктрина й покровитель — тривалі рішення сюжетних карток (chooseStory ставить рішення й знімає картку
+// одним кроком). Рішення є, а картки в seen немає (сейв, зібраний поза грою) — картка вважається показаною, як
+// самоузгоджує storyTick; картка цього рішення ще чекає вибору в черзі — сейв пошкоджено (вибір удруге переписав би
+// рішення).
+function reconcileLastingChoices(party: Party): void {
+  const story = party.story;
+  const chosen: readonly (readonly [string, boolean])[] = [
+    ['doctrine', party.campaign.doctrine !== undefined],
+    ['patron', patronOf(party.campaign.regions) !== null],
+  ];
+  for (const [card, done] of chosen) {
+    if (!done) continue;
+    if (story.queue.some((e) => e.card === card)) fail('Пошкоджені дані збереження: сюжетні картки');
+    if (!story.seen.includes(card)) story.seen.push(card);
+  }
 }
 
 // Абстракція слоту (ADR-0026): ядро бачить лише рядок-значення за номером;
