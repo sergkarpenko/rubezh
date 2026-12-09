@@ -504,7 +504,9 @@ describe('renderFighter: панель винищувача (П7.4)', () => {
     const money = f.party.econ.money;
     f.panels.renderFighter();
     const b = document.getElementById('btn-gun-install') as HTMLButtonElement;
-    expect(b.textContent).toBe('Встановити модуль (+2 пошк.)');
+    // п39.2 (рішення власника «Як на макеті»): підпис — «Модуль», повний — у aria-label і підказці
+    expect(b.textContent).toBe('Модуль');
+    expect(b.getAttribute('aria-label')).toBe('Встановити модуль (+2 пошк.)');
     expect(b.disabled).toBe(false);
     b.click();
     expect(f.party.intercept.fighters[0].gunModule).toBe(true);
@@ -514,7 +516,7 @@ describe('renderFighter: панель винищувача (П7.4)', () => {
     expect(f.deps.journal).not.toHaveBeenCalled();
     expect(f.deps.renderAll).toHaveBeenCalled();
     f.panels.renderFighter();
-    expect(document.getElementById('gun-module-state')!.textContent).toBe('Гарматний модуль: встановлено');
+    expect(document.getElementById('gun-module-state')!.textContent).toBe('боєготовий · модуль ✓'); // п39.2: рядок стану
     expect(document.getElementById('btn-gun-install')).toBeNull();
   });
 
@@ -541,7 +543,7 @@ describe('renderFighter: панель винищувача (П7.4)', () => {
       const b = document.getElementById('btn-gun-remove') as HTMLButtonElement;
       expect(b.disabled).toBe(true);
       expect(b.nextElementSibling?.textContent).toBe('Лише у вузлі «Рубіж»: перехоплювач зараз — ' + status);
-      expect(document.getElementById('gun-module-state')!.textContent).toBe('Гарматний модуль: встановлено');
+      expect(document.getElementById('gun-module-state')!.textContent).toContain(' · модуль ✓'); // п39.2: у рядку стану
     }
   });
 
@@ -554,7 +556,7 @@ describe('renderFighter: панель винищувача (П7.4)', () => {
     g.party.workshop.store['gun-module'] = 2;
     g.panels.renderFighter();
     expect((document.getElementById('btn-gun-install') as HTMLButtonElement).title).toBe(
-      '+2 пошкодження за раунд повітряного бою · зі складу: 2'
+      'Встановити модуль (+2 пошк.): +2 пошкодження за раунд повітряного бою · зі складу: 2'
     );
   });
 
@@ -575,8 +577,8 @@ describe('renderFighter: панель винищувача (П7.4)', () => {
   it('боєготовий на базі — статус і повний HP', () => {
     const f = makeFixture();
     f.panels.renderFighter();
-    expect(document.getElementById('fighter')!.textContent).toContain('боєготовий');
-    expect(document.getElementById('fighter')!.textContent).toContain('HP');
+    expect(document.querySelector('#fighter .fc-state')!.textContent).toBe('боєготовий');
+    expect(document.querySelector('#fighter .fc-hp')!.getAttribute('aria-label')).toBe('HP 4/4'); // п39.2: смуга HP
     expect(document.getElementById('btn-repair')).toBeNull();
   });
 
@@ -623,8 +625,8 @@ describe('renderFighter: панель винищувача (П7.4)', () => {
     f.party.intercept.fighters[0].status = 'ремонт';
     f.party.intercept.fighters[0].repairTicksLeft = 2;
     f.panels.renderFighter();
-    expect(document.getElementById('fighter')!.textContent).toContain('ремонт: 2 тіки');
-    expect(document.getElementById('fighter')!.querySelectorAll('button').length).toBe(0);
+    expect(document.querySelector('#fighter .fc-state')!.textContent).toBe('ремонт: 1 год'); // п39.2: 2 тіки × 30 хв
+    expect(document.querySelectorAll('#fighter .fighter-card button').length).toBe(0); // п39.2: поза карткою — посилання в «Кузню»
   });
 
   it('стан «бій» — рядок дистанцій (вимкнений у тактичній місії), клік рішення — ядро', () => {

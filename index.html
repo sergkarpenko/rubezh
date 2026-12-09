@@ -510,6 +510,78 @@
       #layout.in-battle #mid {
         display: none;
       }
+      /* п39.2 (ADR-0276 п. 1): «Мета кампанії» — смугою над мапою: заголовок і рядки в один потік; згорнута — ланцюжок і
+         «Бракує», розгорнута тапом — усі рядки (src/ui/goal-strip.ts); у бою схована, як середня колонка */
+      #goal-panel {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 2px 14px;
+        flex: none;
+        padding: 2px 8px;
+        margin-bottom: -8px; /* до мапи — 8 px, а не 16: смуга вужча за панелі, висота — мапі й журналу */
+        cursor: pointer;
+      }
+      /* тонша рамка: смуга в один рядок (≈ 44 px) — розгорнутому журналу з мишею лишається ≥ 200 px стрічки на
+         1440 × 900, місцям картини бази — ≥ 44 px на 1194 × 834 (ADR-0201) */
+      body.panel-frame section.panel#goal-panel {
+        border-width: 8px 12px;
+        border-image-width: 8px 12px;
+      }
+      #goal-panel h2 {
+        margin: 0;
+      }
+      #campaign-goal {
+        flex: 1 1 260px;
+        min-width: 0;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 14px;
+        font-size: 14px;
+      }
+      #goal-panel:not(.open) #campaign-goal > :not(.goal-chain, .goal-lack) {
+        display: none;
+      }
+      /* згорнута смуга — один рядок: ланцюжок, за ним «Бракує» (не вміщається — три крапки, повністю — тапом) */
+      #goal-panel:not(.open) #campaign-goal {
+        flex-wrap: nowrap;
+        align-items: baseline;
+        white-space: nowrap;
+      }
+      #goal-panel:not(.open) .goal-chain {
+        order: -1;
+        flex: none;
+      }
+      #goal-panel:not(.open) .goal-lack {
+        flex: 1 1 0;
+        min-width: 80px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        color: rgb(var(--nk-62));
+        font-size: 13px;
+      }
+      /* телефон у портреті: ланцюжок переноситься, «Бракує» — рядком нижче */
+      @media (max-width: 600px) {
+        #goal-panel:not(.open) #campaign-goal {
+          flex-wrap: wrap;
+          white-space: normal;
+        }
+        #goal-panel:not(.open) .goal-chain {
+          flex: 0 1 auto;
+        }
+        #goal-panel:not(.open) .goal-lack {
+          flex: 1 1 100%;
+        }
+      }
+      #goal-panel.open #campaign-goal {
+        flex-direction: column;
+      }
+      /* розгорнутий значком журнал з мишею (на місці «Операцій») — без смуги: стрічці журналу ≥ 200 px на 1440 × 900, як до
+         п39.2; на iPad в альбомі (log-head) смуга лишається — «Місто · База» не зсувається (аудит PR #587) */
+      #layout.in-battle #goal-panel,
+      body:not(.log-head) #layout:has(#journal.expanded) #goal-panel {
+        display: none;
+      }
       /* Т.124: активна вкладка — бірюзове скло з рискою знизу і світінням */
       #log-tabs button.active {
         background: linear-gradient(180deg, rgb(var(--cy-41)), rgb(var(--cy-26)));
@@ -1233,19 +1305,69 @@
         color: rgb(var(--nk-62));
         text-decoration: line-through;
       }
-      /* п19.4: «Перехоплювачі» — картка на кожен перехоплювач; кнопки — рядом із відступом */
+      /* п19.4: «Перехоплювачі» — картка на кожен перехоплювач; кнопки — рядом із відступом.
+         п39.2 (ADR-0276 п. 2): картка «Ангара» — картинка 48 px ліворуч, праворуч заголовок, смуга HP і стан; дії — під ними */
       .fighter-card {
+        display: grid;
+        grid-template-columns: 48px minmax(0, 1fr);
+        column-gap: 10px;
+        align-items: center;
         margin: 6px 0;
         padding: 8px;
         border: 1px solid rgb(var(--nk-28));
         border-radius: 6px;
       }
+      .fighter-card .fc-pic {
+        width: 48px;
+        height: 48px;
+        background-repeat: no-repeat;
+        background-size: 288px 48px; /* аркуш geo-icons 576 × 96 — шість клітинок; перехоплювач — третя */
+        background-position: -96px 0;
+        filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.6));
+      }
+      .fighter-card .fc-pic.hurt {
+        filter: grayscale(0.6) brightness(0.8) drop-shadow(0 2px 3px rgb(0 0 0 / 0.6));
+      }
       .fighter-card .fc-title {
         font-weight: 600;
-        margin-bottom: 2px;
+        margin-bottom: 4px;
+      }
+      .fighter-card .fc-hp {
+        display: flex;
+        gap: 3px;
+        margin-bottom: 3px;
+      }
+      .fighter-card .fc-hp s {
+        flex: 1;
+        height: 5px;
+        border-radius: 2px;
+        background: rgb(var(--nk-38a));
+      }
+      .fighter-card .fc-hp s.on {
+        background: currentColor;
+      }
+      .fighter-card .fc-actions {
+        grid-column: 1 / -1;
       }
       .fighter-card button {
-        margin: 4px 6px 0 0;
+        margin: 4px 4px 0 0;
+      }
+      .fighter-card .fc-actions > button:not(.intercept-range) {
+        padding: 4px 8px;
+        font-size: 13px;
+      }
+      #fighter button.fc-forge {
+        display: block;
+        margin: 6px 0 0;
+        padding: 2px 0;
+        background: none;
+        border: none;
+        box-shadow: none;
+        color: rgb(var(--accent));
+        font-size: 13px;
+        text-align: left;
+        text-decoration: underline dotted;
+        cursor: pointer;
       }
       /* дистанції бою — дві в ряд у вузькій колонці (280 px) */
       .fighter-card button.intercept-range {
@@ -3303,6 +3425,11 @@
         #ictx {
           flex: none;
         }
+        /* п39.2 (ADR-0276 п. 1): «Ангар» — уся середня колонка (рамка до низу, як на макеті Б); з одним перехоплювачем
+           колонка не лишається порожньою (мірило ADR-0228 п. 9) */
+        #hangar-panel {
+          flex: 1 0 auto;
+        }
         aside#status,
         aside#mid {
           min-height: 0;
@@ -4184,7 +4311,11 @@
         margin: 0 auto;
       }
       /* порядок «Мапи»: мапа → «Операції» (п28.2; до п28.2 — «Інциденти» і «Сенсорна сітка») → «Перехоплювачі» → «Мета» →
-         «Райони» */
+         «Райони»; п39.2 (ADR-0276 п. 1): «Мета» — смугою над мапою, далі мапа → «Операції» → «Ангар»; «Райони» — у «Загоні»
+         під «Фінансами» (порядок DOM) */
+      body.geo-tabbed #goal-panel {
+        order: 0;
+      }
       body.geo-tabbed #geo-panel {
         order: 1;
       }
@@ -4194,11 +4325,25 @@
       body.geo-tabbed section.panel:has(> #fighter) {
         order: 4;
       }
-      body.geo-tabbed section.panel:has(> #campaign-goal) {
-        order: 5;
+      /* п39.2 (ADR-0276, кандидат «на вузькому — сіткою»): на смузі вкладок картки «Ангара» — сіткою, скільки вміщається
+         (iPad 834 — три в ряд); рядок переривання й посилання в «Кузню» — на всю ширину */
+      body.geo-tabbed #fighter {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+        gap: 8px;
       }
-      body.geo-tabbed section.panel:has(> #regions) {
-        order: 6;
+      body.geo-tabbed #fighter > :not(.fighter-card) {
+        grid-column: 1 / -1;
+      }
+      body.geo-tabbed #fighter .fighter-card {
+        margin: 0;
+        align-content: start;
+      }
+      /* п39.2: в альбомі телефона (до 500 px заввишки) смуга над мапою лишила б мапі ≈ 80 px висоти — «Мета» там під мапою */
+      @media (max-height: 500px) {
+        body.geo-tabbed #goal-panel {
+          order: 2;
+        }
       }
       /* видимі — панелі активної вкладки; панель колонки, сховану класом .hidden (картина бази поза смугою), —
          показати, якщо вона з активної вкладки смуги */
@@ -5410,6 +5555,12 @@
     </header>
     <main class="hidden" id="layout">
       <div id="focus">
+        <!-- п39.2 (ADR-0276 п. 1): «Мета кампанії» — смугою над мапою: ланцюжок і рядок «Бракує» видно, решта рядків —
+             тапом по смузі (src/ui/goal-strip.ts); у бою схована -->
+        <section class="panel" id="goal-panel" data-gt="map">
+          <h2 data-icon="precise">Мета кампанії</h2>
+          <div id="campaign-goal"></div>
+        </section>
         <section class="panel" id="geo-panel" data-gt="map">
           <!-- Т.80 (рішення власника 20.11.2026): рядок «Наступний крок» — у заголовку «Геосцени»,
                не другим рядком шапки (шапка 78 → 58 px); у бою прихований; Т.79 — кнопка: клік показує кнопку дії -->
@@ -5492,17 +5643,11 @@
       <!-- п19.4 (ADR-0159 п. 15): середня колонка геосцени — мета кампанії (з вкладки «Вузол», п18.5),
            регіони з довірою і перехоплювачі; без вкладок, у бою схована -->
       <div id="side">
+        <!-- п39.2 (ADR-0276 п. 1–2; варіант Б): середня колонка — «Ангар»: картка кожного перехоплювача (картинка, смуга HP,
+             стан і всі дії), внизу — посилання в «Кузню»; «Мета кампанії» — смугою над мапою, «Райони» — під «Фінансами» -->
         <aside id="mid">
-          <section class="panel" data-gt="map">
-            <h2 data-icon="precise">Мета кампанії</h2>
-            <div id="campaign-goal"></div>
-          </section>
-          <section class="panel" data-gt="map">
-            <h2 data-icon="geo">Райони</h2>
-            <div id="regions"></div>
-          </section>
-          <section class="panel" data-gt="map">
-            <h2 data-icon="fighter">Перехоплювачі</h2>
+          <section class="panel" id="hangar-panel" data-gt="map">
+            <h2 data-icon="fighter">Ангар</h2>
             <div id="fighter"></div>
           </section>
         </aside>
@@ -5523,6 +5668,11 @@
               <span class="meta" id="econ-rates"></span>
             </div>
             <button id="btn-hire">Вербувати оперативника</button>
+          </section>
+          <!-- п39.2 (ADR-0276 п. 1): «Райони» — під «Фінансами»; на смузі вкладок — у вкладці «Загін» -->
+          <section class="panel" id="regions-panel" data-gt="squad">
+            <h2 data-icon="geo">Райони</h2>
+            <div id="regions"></div>
           </section>
           <!-- п25.4 (ADR-0210): панелі «Дослідження» і «Кузня» стали картками «Лабораторії», «Кузні» й «Алхімічної»
                на картині бази (src/ui/research-panel.ts, src/ui/workshop-panel.ts) -->

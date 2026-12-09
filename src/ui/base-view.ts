@@ -138,7 +138,7 @@ export interface BaseViewDeps {
   busy(): boolean; // бій чи кінець гри — кнопки картки вимкнені
   journal(text: string, cls?: string, cat?: LogCat): void;
   renderAll(): void;
-  showFighters(): void; // док: до панелі «Перехоплювачі» (рішення власника Т.257)
+  showFighters(): void; // док: до панелі «Перехоплювачі» (рішення власника Т.257); з п39.2 — «Ангар» (ADR-0276 п. 2)
   store?: { read(): string | null; write(v: string): void };
 }
 

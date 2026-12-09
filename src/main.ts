@@ -49,6 +49,7 @@ import { BCELL, GCELL } from './ui/grid';
 import { geoHotkey, isSpaceForEvent, runTime, type RunMode } from './ui/time-control';
 // Т.43: рядок «Наступний крок» (Т.80 — у заголовку «Геосцени») — модуль src/ui/next-step.ts.
 import { nextStep, renderNextStep, showStepTarget, type StepTarget } from './ui/next-step';
+import { initGoalStrip } from './ui/goal-strip';
 // пR.2 (ADR-0037): бойовище і флоу бою — модуль src/ui/battle.ts.
 import { createBattleUI, evacConfirmText, type BattleUIState } from './ui/battle';
 import { createLoadout, type BriefTarget } from './ui/loadout';
@@ -674,6 +675,13 @@ const panels = createPanels({
   victoryDismissed: () => victoryDismissed || !partyOnScreen,
   partyOnScreen: () => partyOnScreen, // п18.5 (аудит PR #516): екран поразки — лише над грою, не над стартовим
   ambient, // П14.8: ефекти поверх кадру геосцени (ADR-0073)
+  // п39.2 (ADR-0276 п. 2): посилання «Ангара» — картка «Кузні» на картині бази («База» на десктопі, вкладка «Вузол» на
+  // дотику) і підсвітка кнопок замовлення перехоплювача
+  openForge: () => {
+    if (!(geoTabs?.on() ?? false)) baseView?.setMode('base');
+    baseView?.openRoom('forge');
+    showStepTarget({ selector: '[id^="btn-order-interceptor-"]' }, (t) => geoTabs?.reveal(t));
+  },
 });
 
 const anim = new AnimEngine({
@@ -1175,7 +1183,7 @@ if (typeof document !== 'undefined') {
     renderAll,
     showFighters: () => {
       // аудит PR #576: на дотику вибір «Місто · База» десктопа не чіпаємо (вкладку «Мапа» відкриває reveal);
-      // підсвічується панель «Перехоплювачі», а не її перша кнопка
+      // підсвічується панель «Перехоплювачі» (з п39.2 — «Ангар», ADR-0276 п. 2), а не її перша кнопка
       if (!(geoTabs?.on() ?? false)) baseView?.setMode('city');
       showStepTarget({ selector: 'section.panel:has(> #fighter)' }, (t) => geoTabs?.reveal(t));
     },
@@ -1198,6 +1206,7 @@ if (typeof document !== 'undefined') {
   // з тулбаром; svg перед текстом, контракти кнопок не змінюються.
   decorateTabButtons();
   decorateIcons(); // Т.128 (ADR-0117): заголовки панелей і вікна «Збереження» (data-icon)
+  initGoalStrip(el('goal-panel'), el('campaign-goal')); // п39.2 (ADR-0276 п. 1): «Мета кампанії» смугою над мапою, тап — усі рядки
   // П13.2 (ADR-0066): бойові дії — з вертикального тулбара збоку (плитки і
   // іконки будує src/ui/toolbar.ts; стани/причини блокування — renderBattle).
   createToolbar(el('btoolbar'), {

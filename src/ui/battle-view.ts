@@ -20,7 +20,11 @@ export function keepBattleInView(win: Window, inBattle: boolean): void {
     if (field === null || panel === null) return;
     const top = stickyTop(win);
     const r = field.getBoundingClientRect();
-    if (r.top >= top && r.bottom <= win.innerHeight) return;
+    // п39.2: і тулбар дій — у вікні (в альбомі 568 × 320 він нижче за поле; без прокрутки бій лишався там, куди гравець
+    // прокрутив сторінку до кнопки місії, і з «Мети» над мапою тулбар виходив за низ вікна на 8 px)
+    const tb = doc.getElementById('btoolbar')?.getBoundingClientRect();
+    const bottom = Math.max(r.bottom, tb !== undefined && tb.height > 0 ? tb.bottom : r.bottom);
+    if (r.top >= top && bottom <= win.innerHeight) return;
     win.scrollTo({ top: Math.max(0, win.scrollY + panel.getBoundingClientRect().top - top), behavior: 'instant' });
     return;
   }
@@ -34,5 +38,10 @@ export function keepBattleInView(win: Window, inBattle: boolean): void {
   const top = stickyTop(win);
   const r = head.getBoundingClientRect();
   if (r.top >= top && r.bottom <= win.innerHeight) return;
-  win.scrollTo({ top: Math.max(0, win.scrollY + r.top - top), behavior: 'instant' });
+  // п39.2 (ADR-0276 п. 1): над мапою — смуга «Мети кампанії»; прокрутка — до її верху, щоб видно було і смугу, і заголовок
+  // (вниз до цілого пікселя: дробова прокрутка лишала заголовок на 0,2 px під шапкою)
+  const goal = doc.getElementById('goal-panel');
+  const above = goal !== null && win.getComputedStyle(goal).display !== 'none' && goal.getBoundingClientRect().bottom <= r.top;
+  const y = above ? goal.getBoundingClientRect().top : r.top;
+  win.scrollTo({ top: Math.max(0, Math.floor(win.scrollY + y - top)), behavior: 'instant' });
 }

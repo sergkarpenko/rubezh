@@ -214,7 +214,7 @@ describe('Т.49: слово «перехоплювач» без друкарсь
     expect(text).toContain('ремонт перехоплювача');
     expect(text).not.toContain('ерехоплюач');
     expect(htmlRaw).toContain('Перехоплювач: <b id="ictx-fighter">');
-    expect(htmlRaw).toContain('<h2 data-icon="fighter">Перехоплювачі</h2>'); // Т.128: іконка заголовка
+    expect(htmlRaw).toContain('<h2 data-icon="fighter">Ангар</h2>'); // Т.128: іконка заголовка; п39.2 (ADR-0276) — «Ангар»
     expect(htmlRaw).not.toContain('ерехоплюач');
   });
 });
