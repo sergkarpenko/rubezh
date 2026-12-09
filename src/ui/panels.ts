@@ -43,7 +43,7 @@ import { drawIncidentsLayer, incidentBlockReason } from './incidents-panel';
 import { armorShieldHtml } from './squad-strip';
 import type { IncidentReward } from '../core/incidents';
 import { canIntercept, fighterReady, renderOperations, secondTargets } from './operations-panel';
-import geoIconsUrl from '../../assets/geo-icons.png'; // п39.2: картинка перехоплювача в «Ангарі» (до п39.5)
+import fighterCardsUrl from '../../assets/fighter-cards.png'; // п39.5: перехоплювач «Ангара» — готовий і пошкоджений (Gemini)
 // п28.2: умови перехоплення й цілей — у модулі панелі «Операції»; тут — для чинних імпортів
 export { fighterReady, nearestReady, secondTargets } from './operations-panel';
 import { dailyAllowance, hirePrice, missionBonus } from '../core/economy';
@@ -452,7 +452,7 @@ export function createPanels(deps: PanelsDeps): Panels {
   }
 
   // п39.2 (ADR-0276 п. 2; рішення власника «Як на макеті · схвалюю»): картка «Ангара» — картинка перехоплювача
-  // (до п39.5 — гравідирижабль з аркуша мапи geo-icons), заголовок «№N · район», смуга HP по поділці на одиницю,
+  // (п39.5: кадр Gemini з fighter-cards.png — готовий, а з HP нижче повного — пошкоджений), заголовок «№N · район», смуга HP по поділці на одиницю,
   // стан одним рядком і всі дії: «✦ Перехопити» (до найближчого зонда, якого можна перехопити), дистанції бою, ремонт,
   // модуль, «⇄» (повний опис — у підказці). id кнопок ремонту, модуля й призначення — ті самі, що до п39.2.
   function fighterCard(party: Party, f: Fighter): HTMLElement {
@@ -463,7 +463,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     const pic = document.createElement('i');
     pic.className = 'fc-pic' + (hurt ? ' hurt' : '');
     pic.setAttribute('aria-hidden', 'true');
-    pic.style.backgroundImage = 'url("' + geoIconsUrl + '")';
+    pic.style.backgroundImage = 'url("' + fighterCardsUrl + '")';
     card.appendChild(pic);
     const body = document.createElement('div');
     body.className = 'fc-body';

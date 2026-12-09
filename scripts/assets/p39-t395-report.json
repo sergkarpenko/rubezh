@@ -1,0 +1,42 @@
+{
+  "turret": {
+    "turret": {
+      "scale": 0.141,
+      "size": [
+        76,
+        56
+      ]
+    },
+    "turretDead": {
+      "scale": 0.141,
+      "size": [
+        68,
+        38
+      ]
+    },
+    "muzzle": [
+      85,
+      58
+    ]
+  },
+  "interceptor": {
+    "ready": {
+      "size": [
+        90,
+        65
+      ]
+    },
+    "hurt": {
+      "size": [
+        90,
+        64
+      ]
+    }
+  },
+  "hangar": {
+    "size": [
+      91,
+      92
+    ]
+  }
+}

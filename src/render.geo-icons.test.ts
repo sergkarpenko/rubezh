@@ -79,7 +79,7 @@ describe('п19.5 (ADR-0163): значки геосцени з аркуша Gemin
   it('порядок аркуша і розміри: шість клітинок 96 × 96; вузол — на всю клітинку геосцени (48)', () => {
     expect(GEO_ICON_ORDER).toEqual(['scout', 'harvester', 'interceptor', 'node', 'hangar', 'gate']);
     expect(GEO_ICON_CELL).toBe(96);
-    expect(GEO_ICON_PX).toEqual({ scout: 34, harvester: 40, interceptor: 34, node: 48, hangar: 36, gate: 46 });
+    expect(GEO_ICON_PX).toEqual({ scout: 34, harvester: 40, interceptor: 34, node: 48, hangar: 42, gate: 46 });
   });
 
   it('константи — як у звіті конвертера (розклад і порядок значків перенесено вручну — аудит PR #524; п21.2 — звіт geo-t220-report.json)', () => {
@@ -199,7 +199,7 @@ describe('п19.5 (ADR-0163): значки геосцени з аркуша Gemin
     expect(c.sets.filter((x) => x.p === 'globalAlpha').map((x) => x.v)).toEqual([0.45, 1]);
   });
 
-  it('ангар: значок «hangar» 36 px; без аркуша — склепіння кодом з ціановою смугою над воротами', () => {
+  it('ангар: значок «hangar» 42 px (п39.5); без аркуша — склепіння кодом з ціановою смугою над воротами', () => {
     ready();
     const r = rec();
     drawHangarSprite(r.ctx, { cx: 648, cy: 216 });

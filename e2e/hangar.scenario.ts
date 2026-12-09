@@ -67,17 +67,20 @@ async function expectCards(page: Page): Promise<void> {
   expect(
     await page.locator('#fighter .fc-hp').evaluateAll((hs) => hs.map((h) => h.querySelectorAll('s.on').length + '/' + h.children.length))
   ).toEqual(['4/4', '2/4', '4/4']);
-  // картинка — клітинка перехоплювача з аркуша geo-icons (до кадрів Gemini п39.5), 48 × 48
-  const pic = await page
-    .locator('#fighter .fc-pic')
-    .first()
-    .evaluate((i) => {
+  // п39.5: картинка — кадр Gemini з аркуша fighter-cards, 48 × 48; пошкоджений (№2) — друга клітинка
+  const pics = await page.locator('#fighter .fc-pic').evaluateAll((is) =>
+    is.map((i) => {
       const r = i.getBoundingClientRect();
-      return { w: r.width, h: r.height, bg: getComputedStyle(i).backgroundImage };
-    });
-  expect(pic.w).toBe(48);
-  expect(pic.h).toBe(48);
-  expect(pic.bg).toMatch(/geo-icons/);
+      const cs = getComputedStyle(i);
+      return { w: r.width, h: r.height, bg: cs.backgroundImage, pos: cs.backgroundPosition };
+    })
+  );
+  for (const pic of pics) {
+    expect(pic.w).toBe(48);
+    expect(pic.h).toBe(48);
+    expect(pic.bg).toMatch(/fighter-cards/);
+  }
+  expect(pics.map((p) => p.pos)).toEqual(['0px 0px', '-48px 0px', '0px 0px']);
   await expect(page.locator('#fighter-card-2 #btn-repair-2')).toHaveText('Ремонт (50)');
   await expect(page.locator('#fighter-card-1 #btn-gun-remove')).toHaveText('Зняти модуль');
   await expect(page.locator('#fighter-card-3 #btn-gun-install-3')).toHaveText('Модуль');
