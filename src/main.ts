@@ -608,7 +608,10 @@ const autoBattle = new AutoBattleDriver({
 // тут лише зв'язування зі станом застосунку (party/mission/gameOver) і журналом.
 const savePanel = createSavePanel({
   getParty: () => activeParty(),
+  // #767: картка, умова якої виконана в завантаженому стані, — у черзі одразу, а не наступним тіком (до adoptParty:
+  // контрольна точка незбережених змін — уже з нею)
   adoptLoaded: (p) => {
+    storyTick(p, p.story);
     party = adoptParty(p);
   },
   // П12.2 (ADR-0026): вдалий сейв — нова контрольна точка незбережених змін

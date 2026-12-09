@@ -69,6 +69,7 @@ export const PATRON_DAY = 8;
 export const DEAL_DAYS = [12, 24] as const;
 
 export const STORY_THREATS = [20, 40, 60, 75, 90] as const; // пороги загрози (ADR-0220 п. 10)
+export const THREAT_TRADE_THREAT = 40; // поріг загрози, картка якого — з вибором THREAT_TRADE (#764)
 export const STORY_KEYS = ['rift-anatomy', 'gate-bearing', 'gate-key'] as const; // ключові протоколи (research.ts)
 export const BEYOND_DAY_MIN = 1440; // п30.9: картка «перша доба по той бік» — через добу після входу в третю мету
 
@@ -142,7 +143,11 @@ export const STORY_CARDS: readonly StoryCard[] = [
   { id: 'last-stand', speaker: 'rift' },
   { id: 'last-stand-lost', speaker: 'rift' },
   { id: 'victory-5', speaker: 'curator' },
-  ...STORY_THREATS.map((t) => ({ id: 'threat-' + t, speaker: 'rift' as const, ...(t === 40 ? { choice: THREAT_TRADE } : {}) })),
+  ...STORY_THREATS.map((t) => ({
+    id: 'threat-' + t,
+    speaker: 'rift' as const,
+    ...(t === THREAT_TRADE_THREAT ? { choice: THREAT_TRADE } : {}),
+  })),
   { id: 'ally-pact', speaker: 'rift', choice: ALLY_PACT }, // п30.2: розвилка — на загрозі ALLY_PACT_THREAT
   { id: 'ally-district', speaker: 'district', districtAlly: true }, // п30.2: розвилка — район уперше без бонусу
   { id: 'patron', speaker: 'curator', patron: true }, // п30.3: район-покровитель — на PATRON_DAY-й добі

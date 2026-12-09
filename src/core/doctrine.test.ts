@@ -403,8 +403,9 @@ describe('п30.3: сейв (EARS 10)', () => {
     expect(serializeParty(p, 'T')).not.toMatch(/doctrine|patron/);
     p.campaign.doctrine = 'watch';
     p.campaign.regions.south.patron = true;
-    p.story.seen.push('patron');
-    p.story.queue.push({ card: 'patron', choice: true, regions: ['west', 'north', 'south'] });
+    // #762: рішення — з показаними картками (картка покровителя вже не в черзі); у черзі — угода з парою районів
+    p.story.seen.push('doctrine', 'patron', 'deal-1');
+    p.story.queue.push({ card: 'deal-1', choice: true, regions: ['west', 'north'] });
     const json = serializeParty(p, 'T');
     const back = deserializeParty(json);
     expect(back.campaign.doctrine).toBe('watch');

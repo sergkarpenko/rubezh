@@ -694,10 +694,36 @@ interface BaseArt {
   floor: CanvasImageSource;
   kind: (x: number, y: number) => ReturnType<typeof baseCellKind>;
 }
+// #765: множини ключів «x,y» відкритих і заблокованих клітинок — кеш між кадрами. Клітинки бою будуються щокадру
+// (battle.ts), тож кеш тримає копію x / y / blocked і віддає ті самі множини, поки рельєф не змінився.
+let cellSetsCache: { xyb: Int32Array; open: Set<string>; walls: Set<string> } | null = null;
+export function cellSets(cells: readonly TerrainCell[]): { open: ReadonlySet<string>; walls: ReadonlySet<string> } {
+  const c = cellSetsCache;
+  if (c !== null && c.xyb.length === cells.length * 3) {
+    let same = true;
+    for (let i = 0; i < cells.length && same; i++) {
+      const t = cells[i];
+      same = c.xyb[i * 3] === t.x && c.xyb[i * 3 + 1] === t.y && c.xyb[i * 3 + 2] === (t.blocked ? 1 : 0);
+    }
+    if (same) return c;
+  }
+  const xyb = new Int32Array(cells.length * 3);
+  const open = new Set<string>();
+  const walls = new Set<string>();
+  cells.forEach((t, i) => {
+    xyb[i * 3] = t.x;
+    xyb[i * 3 + 1] = t.y;
+    xyb[i * 3 + 2] = t.blocked ? 1 : 0;
+    (t.blocked ? walls : open).add(t.x + ',' + t.y);
+  });
+  cellSetsCache = { xyb, open, walls };
+  return cellSetsCache;
+}
+
 // Мистецтво штурму бази: null — бій не штурм чи ассети ще не завантажені.
 function baseArt(base: boolean, cells: readonly TerrainCell[]): BaseArt | null {
   if (!base || baseTilesImg === null || baseFloorImg === null) return null;
-  const open = new Set(cells.filter((c) => !c.blocked).map((c) => c.x + ',' + c.y));
+  const { open } = cellSets(cells);
   const isOpen = (x: number, y: number): boolean => open.has(x + ',' + y);
   return { tiles: baseTilesImg, floor: baseFloorImg, kind: (x, y) => baseCellKind(isOpen, x, y) };
 }
@@ -2276,7 +2302,7 @@ export function drawNightTerrain(
       }
     // стіни — на blocked-клітинках (за мапою рельєфу); Т.146 (ADR-0127): сусідні стіни — одна
     // маса з чвертей того самого тайла (wallQuads), одиночна — тайл цілком, як раніше
-    const walls = new Set(cells.filter((c) => c.blocked).map((c) => c.x + ',' + c.y));
+    const { walls } = cellSets(cells); // #765: кеш між кадрами
     const isWall = (x: number, y: number): boolean => walls.has(x + ',' + y);
     // п23.7 (ADR-0198): у бою району — стіна району (кол. 0 його ряду), стик чвертями — той самий
     const da = districtAtlas(district);
