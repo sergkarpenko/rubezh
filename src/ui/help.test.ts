@@ -568,11 +568,11 @@ describe('п27.8: вкладка «Сюжет»', () => {
     expect(scheme('hs-firstday')).toBe(
       'Перша доба: найміть техноманта в «Лабораторії»; зонд у повітрі — перехопіть; зонд сів — запускайте місію; кінець доби — загроза +2.'
     );
-    const col = document.querySelector('#help-basics .hs-firstday')!.parentElement!;
-    expect(col.querySelector('h3')!.textContent).toBe('Наука і спорядження');
-    expect(col.querySelector('.hs-firstday')!.textContent).toBe(
-      'Перша доба:техномант у «Лабораторії»→зонд у повітрі — перехопити→сів — місія→кінець доби: загроза +2'
-    );
+    const fd = document.querySelector('#help-basics .hs-firstday')!;
+    expect(fd.parentElement!.querySelector('h3')!.textContent).toBe('Наука і спорядження');
+    expect(fd.previousElementSibling!.tagName).toBe('UL'); // під переліком «Науки і спорядження», останньою в колонці
+    expect(fd.nextElementSibling).toBeNull();
+    expect(fd.textContent).toBe('Перша доба:техномант у «Лабораторії»→зонд у повітрі — перехопити→сів — місія→кінець доби: загроза +2');
   });
 
   it('звук і погода: теми музики за сценою, тумблери, погода за місією і без неї на штурмі', () => {
