@@ -43,15 +43,17 @@ export function settleFirstGoal(party: Party): boolean {
 // п30.7 (ADR-0252; рішення власника «Дораховувати»): той самий дорахунок до перемоги над «Серцем» ('campaign_victory2') —
 // на вході в третю мету (enterThirdGoal, third-goal.ts).
 // п33.3 (ADR-0265 п. 4): і до третьої перемоги ('campaign_victory3') — на вході в «Тримати місто» (enterHoldCity).
-export function settleTail(
-  party: Party,
-  victory: 'campaign_victory' | 'campaign_victory2' | 'campaign_victory3' | 'betrayal_victory'
-): boolean {
+type VictoryEvent = 'campaign_victory' | 'campaign_victory2' | 'campaign_victory3' | 'betrayal_victory' | 'siege_victory';
+// п40.2 (ADR-0277): вхід у режим після третьої перемоги — дорахунок до останньої з них (третьої, у «Зраді» чи в облозі).
+export const LATE_VICTORIES: readonly VictoryEvent[] = ['campaign_victory3', 'betrayal_victory', 'siege_victory'];
+
+export function settleTail(party: Party, victory: VictoryEvent | readonly VictoryEvent[]): boolean {
   const c = party.campaign;
   const log = party.geo.log;
+  const kinds: readonly string[] = typeof victory === 'string' ? [victory] : victory;
   let end = -1;
   for (let i = log.length - 1; i >= 0; i--) {
-    if (log[i].type === victory) {
+    if (kinds.includes(log[i].type)) {
       end = i;
       break;
     }

@@ -18,7 +18,7 @@
 import { DEFAULT_PRESET, campaignScore, type CampaignState, type DifficultyPreset, type ThirdGoalState } from './campaign';
 import type { GameState } from './combat';
 import { geoDay } from './geo';
-import { SEAL_RETRY_MINUTES, settleTail, validScore } from './second-goal';
+import { LATE_VICTORIES, SEAL_RETRY_MINUTES, settleTail, validScore } from './second-goal';
 import type { Party } from './save';
 
 export const SORTIES = 3;
@@ -144,7 +144,7 @@ export function enterHoldCity(party: Party): void {
   if (!canHoldCity(c)) throw new Error('«Тримати місто» — лише після третьої перемоги');
   const t = c.third as ThirdGoalState;
   const log = party.geo.log;
-  settleTail(party, c.betrayal?.score !== undefined ? 'betrayal_victory' : 'campaign_victory3'); // п36.6: після «Зради» — до четвертої
+  settleTail(party, LATE_VICTORIES); // п36.6, п40.2: після «Зради» чи облоги — до останньої перемоги
   c.status = 'триває';
   t.holdDay = geoDay(party.geo);
   // інциденти — з поточної доби, без старих вікон (як enterThirdGoal)
@@ -170,7 +170,10 @@ export function copyThird(t: ThirdGoalState): ThirdGoalState {
 // ціла хвилина ≥ 0 і лише поки не всі вилазки виграно. п30.8 (ADR-0253): повтор фіналу — ціла хвилина ≥ 0 лише після
 // всіх вилазок і до третьої перемоги; доба (ціла, не раніша за добу «Серця») і рахунок третьої перемоги — разом, лише після всіх вилазок і
 // лише за статусу «перемога», а статус «перемога» в третій меті — лише з ними.
-export function validThird(v: unknown, c: { status: unknown; second?: unknown; defeatDay?: unknown; betrayal?: unknown }): boolean {
+export function validThird(
+  v: unknown,
+  c: { status: unknown; second?: unknown; defeatDay?: unknown; betrayal?: unknown; siege?: unknown }
+): boolean {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
   const s = c.second as { score?: unknown; victoryDay?: unknown } | undefined;
   if (s === undefined || s === null || s.score === null || s.score === undefined) return false;
@@ -196,6 +199,7 @@ export function validThird(v: unknown, c: { status: unknown; second?: unknown; d
       c.status !== 'перемога' &&
       !(typeof c.defeatDay === 'number' && c.defeatDay < (t.holdDay as number))
     );
-  // п36.6 (ADR-0270): у «Зраді в місті» третю перемогу вже здобуто за будь-якого статусу — статус звіряє validBetrayal
-  return c.betrayal !== undefined ? won : won === (c.status === 'перемога');
+  // п36.6 (ADR-0270): у «Зраді в місті» третю перемогу вже здобуто за будь-якого статусу — статус звіряє validBetrayal;
+  // п40.2 (ADR-0277): в «Облозі міста» — так само, статус звіряє validSiege
+  return c.betrayal !== undefined || c.siege !== undefined ? won : won === (c.status === 'перемога');
 }

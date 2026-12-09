@@ -133,6 +133,14 @@ export type GeoEvent =
   | { type: 'betrayal_accused'; region: RegionId; right: boolean; minute: number }
   | { type: 'betrayal_finale_lost'; minute: number }
   | { type: 'betrayal_victory'; day: number; score: number; minute: number }
+  // п40.2 (ADR-0277): «Облога міста» — вхід, «Штурм району», штурм бази облоги (merged — збігся з порогом загрози),
+  // «Остання оборона», перемога (siege.ts; загроза — siegeThreat)
+  | { type: 'siege_start'; threat: number; minute: number }
+  | { type: 'storm_spawned'; region: RegionId; pos: Vec2; minute: number }
+  | { type: 'storm_won' | 'storm_lost' | 'storm_missed'; region: RegionId; minute: number }
+  | { type: 'siege_assault'; n: number; merged: boolean; minute: number }
+  | { type: 'last_stand_open' | 'last_stand_lost'; minute: number }
+  | { type: 'siege_victory'; day: number; score: number; minute: number }
   // п19.2 (ADR-0159 п. 11): зміна довіри регіону і вихід регіону (записує regions.ts з campaignTick).
   | {
       type: 'region_trust';

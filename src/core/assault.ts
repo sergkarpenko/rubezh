@@ -50,6 +50,7 @@ import { ASSAULT_BROOD, applyBroods, broodOfRule } from './broods';
 import { BASE_KINDS, ENEMY_MIX_SALT, enemyMix, kindsForThreat, limitPool, makeEnemies, makeEnemy, type EnemyKind } from './enemies';
 import { DEFAULT_PRESET, campaignScore, bonusEnemies, type DifficultyPreset } from './campaign';
 import { heartOpen } from './second-goal';
+import { siegeEnemies } from './siege';
 import { geoDay } from './geo';
 import { addStock, type ItemId } from './workshop';
 import type { ForgeWeaponId, WeaponModId } from './weapons';
@@ -186,7 +187,8 @@ export function createAssault(party: Party, opts: CampaignBattleOptions): Missio
   const gateTurrets = gateKeyDone(party) ? layout.gateTurrets.map((p, i) => makeTurret(i, p)) : [];
   const postHp = postTurrets(party.base, gateTurrets.length);
   const turrets = [...gateTurrets, ...postHp.map((hp, j) => makeTurret(gateTurrets.length + j, layout.posts[j].pos, hp))];
-  const n = ASSAULT_ENEMIES + extraEnemies(opts.squad.length) + bonusEnemies(party); // п22.4, п22.8: +1 лише за п'ятого
+  // п40.2 (ADR-0277 п. 4): під час облоги — і надбавка облоги (+1 за 2 доби)
+  const n = ASSAULT_ENEMIES + extraEnemies(opts.squad.length) + bonusEnemies(party) + siegeEnemies(party.campaign, geoDay(party.geo)); // п22.4, п22.8
   const avoid = [...layout.squad, ...turrets.map((t) => t.pos)];
   const entry = withOverflow(layout.map, layout.entry, n, layout.entry[0], layout.squad[0], avoid); // п33.2: понад вхід
   const aliens = makeEnemies(enemyMix(kindsForThreat(party.campaign.threat), n, seed), entry, seed, layout.map, avoid); // п29.2: зграя — поруч зі своїм місцем

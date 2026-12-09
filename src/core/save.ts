@@ -21,6 +21,7 @@
 import { copySecond, validSecond } from './second-goal';
 import { copyThird, validThird } from './third-goal';
 import { copyBetrayal, validBetrayal, type BetrayalState } from './betrayal';
+import { copySiege, validSiege, type SiegeState } from './siege';
 import { mulberry32, type StatefulRng, type Unit, type Vec2 } from './combat';
 import { isForgeWeapon, isWeaponMod, moduleFits, weaponWith, type ForgeWeaponId, type WeaponModId } from './weapons';
 import { WORLD_H, WORLD_W, createGeoGame, geoDay, type GeoEvent, type GeoState, type Probe } from './geo';
@@ -407,6 +408,7 @@ interface CampaignSave {
   threatCarry?: number;
   // п36.6 (ADR-0270): «Зрада в місті» — лише у v8, необов'язкове
   betrayal?: BetrayalState;
+  siege?: SiegeState; // п40.2 (ADR-0277): «Облога міста» — лише у v8, необов'язкове
 }
 
 // Загроза кампанії — у сейвах з v3 (п18.3).
@@ -695,6 +697,7 @@ export function serializeParty(party: Party, savedAt: string = ''): string {
         ...(party.campaign.doctrine !== undefined ? { doctrine: party.campaign.doctrine } : {}), // п30.3 (ADR-0248)
         ...(party.campaign.third ? { third: copyThird(party.campaign.third) } : {}), // п30.7 (ADR-0252)
         ...(party.campaign.betrayal ? { betrayal: copyBetrayal(party.campaign.betrayal) } : {}), // п36.6 (ADR-0270)
+        ...(party.campaign.siege ? { siege: copySiege(party.campaign.siege) } : {}), // п40.2 (ADR-0277)
         ...ngFields(party.campaign), // п33.2 (ADR-0265): щабель «Нової гри+» — лише заданий
       },
       hints: { ...party.hints },
@@ -876,7 +879,8 @@ function parseSave(json: string): SaveData {
     ((ccsv.assaults !== undefined &&
       (!Number.isInteger(ccsv.assaults) || ccsv.assaults < 0 || ccsv.assaults > ASSAULT_THRESHOLDS.length)) ||
       (ccsv.assaultPending !== undefined && typeof ccsv.assaultPending !== 'boolean') ||
-      (ccsv.assaultPending === true && (ccsv.assaults ?? 0) === 0) ||
+      // п40.2 (ADR-0277; аудит PR #757): штурм бази облоги чекає бою і без порогу загрози
+      (ccsv.assaultPending === true && (ccsv.assaults ?? 0) === 0 && !((ccsv.siege?.assaults ?? 0) > 0)) ||
       (ccsv.gateReadyAt !== undefined && (!Number.isInteger(ccsv.gateReadyAt) || ccsv.gateReadyAt < 0)) ||
       (!hasThreat(data.version) && (ccsv.assaults !== undefined || ccsv.assaultPending !== undefined || ccsv.gateReadyAt !== undefined)))
   ) {
@@ -930,6 +934,10 @@ function parseSave(json: string): SaveData {
   // п36.6 (ADR-0270): «Зрада в місті» — лише у v8, лише після третьої перемоги і лише коректна (validBetrayal)
   if (ccsv?.betrayal !== undefined && (data.version !== SAVE_VERSION || !validBetrayal(ccsv.betrayal, ccsv))) {
     fail('Пошкоджені дані збереження: «Зрада в місті»');
+  }
+  // п40.2 (ADR-0277): «Облога міста» — лише у v8, лише після третьої перемоги і лише коректна (validSiege)
+  if (ccsv?.siege !== undefined && (data.version !== SAVE_VERSION || !validSiege(ccsv.siege, ccsv))) {
+    fail('Пошкоджені дані збереження: «Облога міста»');
   }
   // п33.2 (ADR-0265): щабель «Нової гри+» — лише у v8, ціле 1..NG_PLUS_MAX; дробова частка загрози — лише зі щаблем,
   // ціле 0 < x < 100^щабель (ngThreatDelta)
@@ -1315,6 +1323,7 @@ export function deserializeParty(json: string): Party {
       ...('doctrine' in cc && cc.doctrine !== undefined ? { doctrine: cc.doctrine } : {}), // п30.3 (ADR-0248)
       ...('third' in cc && cc.third !== undefined ? { third: copyThird(cc.third) } : {}), // п30.7 (ADR-0252)
       ...('betrayal' in cc && cc.betrayal !== undefined ? { betrayal: copyBetrayal(cc.betrayal) } : {}), // п36.6 (ADR-0270)
+      ...('siege' in cc && cc.siege !== undefined ? { siege: copySiege(cc.siege) } : {}), // п40.2 (ADR-0277)
       ...ngFields(cc), // п33.2 (ADR-0265)
     },
     // П9.2: відсутнє поле hints (старі сейви) = усі підказки ще не показано.

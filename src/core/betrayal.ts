@@ -15,7 +15,7 @@ import { mulberry32, type Vec2 } from './combat';
 import { geoDay, type GeoEvent } from './geo';
 import { INCIDENT_WINDOW_MINUTES, fnv, regionCells } from './incidents';
 import { REGION_IDS, REGION_OF, type RegionId, type Regions } from './regions';
-import { settleTail, validScore } from './second-goal';
+import { LATE_VICTORIES, settleTail, validScore } from './second-goal';
 import type { Party } from './save';
 
 export const RITE_THREAT = 5; // програний чи пропущений «Обряд»
@@ -69,7 +69,8 @@ export function traitorExposed(b: Pick<BetrayalState, 'suspects'>): boolean {
   return b.suspects.length === 1;
 }
 
-/** «Зрада в місті» відкрита: третя перемога є, «Тримати місто» й «Зради» в партії ще не було. */
+/** «Зрада в місті» відкрита: третя перемога є, «Тримати місто» й «Зради» в партії ще не було (і після перемоги в
+ *  «Облозі міста» — статус знову «перемога», п40.2). */
 export function canEnterBetrayal(c: Pick<CampaignState, 'status' | 'third' | 'betrayal'>): boolean {
   return c.status === 'перемога' && c.third?.victoryDay !== undefined && c.third.holdDay === undefined && c.betrayal === undefined;
 }
@@ -79,7 +80,7 @@ export function enterBetrayal(party: Party): void {
   const c = party.campaign;
   if (!canEnterBetrayal(c)) throw new Error('«Зрада в місті» — лише раз після третьої перемоги');
   const log = party.geo.log;
-  settleTail(party, 'campaign_victory3');
+  settleTail(party, LATE_VICTORIES); // п40.2: після перемоги в облозі — до неї
   const day = geoDay(party.geo);
   const traitor = REGION_IDS[Math.floor(mulberry32(betrayalSeed(party.seed, day, 'traitor'))() * REGION_IDS.length)];
   c.status = 'триває';
@@ -241,7 +242,7 @@ export function copyBetrayal(b: BetrayalState): BetrayalState {
 
 const int = (v: unknown, min = 0): boolean => Number.isInteger(v) && (v as number) >= min;
 
-function validRite(v: unknown): boolean {
+export function validRite(v: unknown): boolean {
   if (typeof v !== 'object' || v === null) return false;
   const r = v as Record<string, unknown>;
   const pos = r.pos as Record<string, unknown> | null;
@@ -256,7 +257,7 @@ function validRite(v: unknown): boolean {
 // Сейв v8 (п36.6): «Зрада» — лише після третьої перемоги й до «Тримати місто» (вхід раніше); зрадник серед підозрюваних,
 // підозрювані — без повторів у порядку REGION_IDS; доби — цілі, не раніші за входу; викрито — лише з фіналом чи
 // четвертою перемогою; перемога (доба й рахунок разом) — статус «перемога», хіба що після неї вже «Тримати місто».
-export function validBetrayal(v: unknown, c: { status: unknown; third?: unknown; defeatDay?: unknown }): boolean {
+export function validBetrayal(v: unknown, c: { status: unknown; third?: unknown; defeatDay?: unknown; siege?: unknown }): boolean {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
   const t = c.third as { victoryDay?: unknown; holdDay?: unknown } | undefined;
   if (typeof t !== 'object' || t === null || !int(t.victoryDay, 1)) return false;
@@ -279,5 +280,6 @@ export function validBetrayal(v: unknown, c: { status: unknown; third?: unknown;
   if (b.finaleReadyAt !== undefined ? !int(b.finaleReadyAt) || !exposed || won : exposed && !won) return false;
   if (typeof c.defeatDay === 'number' && c.defeatDay < day) return false;
   if (t.holdDay !== undefined) return won && (t.holdDay as number) >= (b.victoryDay as number);
+  if (c.siege !== undefined) return true; // п40.2 (ADR-0277): статус партії з облогою звіряє validSiege
   return won === (c.status === 'перемога');
 }
