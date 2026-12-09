@@ -329,6 +329,14 @@ describe('п24.5: createTutorial — черга, кнопки, тумблер, �
     document.getElementById('battle')!.getBoundingClientRect = rect(-200, 1400);
     t.place();
     expect(document.getElementById('tut-card')!.classList.contains('top')).toBe(false);
+    // п39.4: згори перекриття менше лише трохи (141 проти 142 рядків, картка «Кузні» на 390 × 844) — лишається внизу
+    document.getElementById('battle')!.getBoundingClientRect = rect(17, 815);
+    t.place();
+    expect(document.getElementById('tut-card')!.classList.contains('top')).toBe(false);
+    // згори помітно менше (50 проти 142) — угору
+    document.getElementById('battle')!.getBoundingClientRect = rect(108, 724);
+    t.place();
+    expect(document.getElementById('tut-card')!.classList.contains('top')).toBe(true);
   });
 
   it('CSS: картка вище шапки (10) і смуги вкладок (9), нижче вікон (110); підсвітка без анімації', () => {

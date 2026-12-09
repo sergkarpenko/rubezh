@@ -250,7 +250,9 @@ export function createTutorial(deps: TutorialDeps): Tutorial {
     const down = overlap(box.getBoundingClientRect(), r);
     if (down === 0) return;
     box.classList.add('top');
-    if (overlap(box.getBoundingClientRect(), r) >= down) box.classList.remove('top');
+    // п39.4: угору — лише коли перекриття там помітно менше (≤ 90 %): майже рівні перекриття (картка «Кузні» на 390 × 844 —
+    // 141 проти 142 рядків) ставили навчання на «✕» картки приміщення, і різниця в 1–2 px рамки перемикала місце
+    if (overlap(box.getBoundingClientRect(), r) > down * 0.9) box.classList.remove('top');
   }
 
   function render(): void {
