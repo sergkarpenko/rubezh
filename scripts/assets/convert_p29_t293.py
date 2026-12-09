@@ -11,7 +11,8 @@
                                (ATLAS_ROW у src/render.ts), стовпці 0–4 — пози, 5–6 — постріл угору / униз;
   assets/enemy-portraits.png — 384 × 960: ряди 0–3 без змін (перевірка), ряди 4–9 — TYPES; у босів — лише
                                стовпець 0 (одне обличчя, ENEMY_NAMES боса — одне ім'я);
-  assets/mission-objects.png — 384 × 96, клітинки 96 × 96: OBJECTS (MISSION_OBJECT_COL у src/render.ts);
+  assets/mission-objects.png — 384 × 96, клітинки 96 × 96: OBJECTS (MISSION_OBJECT_COL у src/render.ts); на ширшому аркуші
+                               (з п31.5 і п39.5 — 768 × 96) стовпці понад OBJECTS — без змін, байт у байт (перевірка, #760);
   scripts/assets/p29-t293-report.json — масштаби, рамки, якорі дула (MUZZLE_ANCHOR, MUZZLE_AIM).
 Тип без сирця лишає свої клітинки порожніми — тоді в LOOK_AS (src/core/render-core.ts) його треба спрямувати на чинний
 tип, інакше на полі він невидимий.
@@ -201,7 +202,17 @@ def busts(sheet, parts):
 
 def objects():
     figs = split_figures(matte_clean(SRC / 'objects.jpg'), parts=len(OBJECTS), grow=25)  # кристал над вузлом — окремо від пілона
-    atlas = np.zeros((FR, FR * len(OBJECTS), 4), np.uint8)
+    # #760 (395 (а), Т.404): аркуш з п31.5 і п39.5 ширший (якорі, турелі) — стовпці понад OBJECTS лишаються байт у байт,
+    # а не обрізаються; чужий розмір — стоп
+    cols = len(OBJECTS)
+    old = np.asarray(Image.open(OBJECTS_OUT).convert('RGBA')) if OBJECTS_OUT.exists() else None
+    if old is not None:
+        if old.shape[0] != FR or old.shape[1] % FR != 0 or old.shape[1] < FR * cols:
+            raise SystemExit(f'несподіваний розмір mission-objects: {old.shape}')
+        cols = old.shape[1] // FR
+    atlas = np.zeros((FR, FR * cols, 4), np.uint8)
+    if old is not None:
+        atlas[:, FR * len(OBJECTS) :] = old[:, FR * len(OBJECTS) :]
     report = {}
     for i, (name, fig) in enumerate(zip(OBJECTS, figs)):
         scale = min(OBJECT_H[name] / fig.shape[0], MAX_W / fig.shape[1])
@@ -210,6 +221,8 @@ def objects():
         atlas[BOTTOM - s.shape[0] : BOTTOM, x : x + s.shape[1]] = s
         report[name] = {'scale': round(scale, 4), 'size': [int(s.shape[1]), int(s.shape[0])]}
     atlas[atlas[..., 3] == 0] = 0
+    if old is not None and not np.array_equal(atlas[:, FR * len(OBJECTS) :], old[:, FR * len(OBJECTS) :]):
+        raise SystemExit('змінились клітинки mission-objects понад OBJECTS')
     Image.fromarray(atlas, 'RGBA').save(OBJECTS_OUT, optimize=True)
     return report
 
