@@ -34,7 +34,7 @@ import {
 import speakersUrl from '../../assets/speakers.png';
 
 // п35.2 (Т.359, ADR-0268 п. 1–2): сцени 16:9 карток віх — assets/scenes/<id>.webp (Gemini, стиль «Б. Темний
-// мальований»); з п36.8 — 28 (STORY_SCENE_CARDS). Glob дає лише адреси: файл вантажиться, коли картка з'являється
+// мальований»); з п40.4 — 33 (STORY_SCENE_CARDS). Glob дає лише адреси: файл вантажиться, коли картка з'являється
 // (лениво). Решта карток — без сцени.
 const SCENE_FILES = import.meta.glob<string>('../../assets/scenes/*.webp', { eager: true, query: '?url', import: 'default' });
 

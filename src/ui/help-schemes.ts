@@ -199,10 +199,10 @@ export function betrayalScheme(): string {
 
 // 7. «Облога міста» (п40.4, Т.403, ADR-0277 п. 7; рішення власника «Як у переліку · схвалюю»): вузли й підпис — дослівно
 // з переліку потоку; доби, хвилі й ходи — з констант ядра (п40.5 може їх змінити, ADR-0277 п. 10).
-// Порядковий жіночого роду «доба»: називний (4-та, 8-ма) і знахідний (4-ту, 8-му); 11–14 — як 5–9 (-та / -ту).
-function dayOrd(n: number, acc: boolean): string {
+// Порядковий жіночого роду «доба»: називний (4-та, 8-ма) і знахідний (4-ту, 8-му); 11–19 — -та / -ту (аудит PR #773).
+export function dayOrd(n: number, acc: boolean): string {
   const d = n % 10;
-  const teen = n % 100 >= 11 && n % 100 <= 14;
+  const teen = n % 100 >= 11 && n % 100 <= 19;
   const [nom, a] = teen
     ? ['та', 'ту']
     : d === 1
@@ -217,13 +217,18 @@ function dayOrd(n: number, acc: boolean): string {
   return n + '-' + (acc ? a : nom);
 }
 export function siegeScheme(): string {
-  const days = (acc: boolean): string => SIEGE_ASSAULT_DAYS.map((d) => dayOrd(d, acc)).join(' і ');
+  // аудит PR #773: перелік діб — комами, «і» лише перед останньою; +1 ворог щодоби, якщо SIEGE_ENEMY_DAYS = 1
+  const days = (acc: boolean): string => {
+    const l = SIEGE_ASSAULT_DAYS.map((d) => dayOrd(d, acc));
+    return l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' і ' + l[l.length - 1];
+  };
+  const every = SIEGE_ENEMY_DAYS === 1 ? 'щодоби' : 'кожні ' + plural(SIEGE_ENEMY_DAYS, 'доба', 'доби', 'діб');
   return scheme(
     'hs-siege',
     'Облога міста: ' +
       plural(SIEGE_DAYS, 'доба', 'доби', 'діб') +
-      ' щодоби «Штурм району» в одному з районів, кожні ' +
-      plural(SIEGE_ENEMY_DAYS, 'доба', 'доби', 'діб') +
+      ' щодоби «Штурм району» в одному з районів, ' +
+      every +
       ' +1 ворог. На ' +
       days(true) +
       ' добу — штурм бази. На ' +

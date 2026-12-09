@@ -518,13 +518,15 @@ Seamless top-down ground texture for a tactical game battle map of a dark otherw
 
 ## Т.403 — сцени «Облоги міста» (п40.4, ADR-0277 п. 7)
 
-Перевірено 09.12.2026 сесією Claude у Chrome власника (вікно 1316 × 913), модель «Hydrogen»: промпт вставкою (`execCommand('insertText')`) з першими словами «Generate an image (not text).», без меню «Створити зображення»; кожна картинка ≈ 30 с, без лімітів і збоїв. Сирці — 1344 × 756 JPEG поза репозиторієм (`scenes-1.jpg`, `scenes-2.jpg`, `victory.jpg`, `storm.jpg`); конвертер — `python3 scripts/assets/convert_p40_t403.py <тека>` → `assets/scenes/<id>.webp`, `assets/missions/storm.webp` і `last-stand.webp`, звіт `scripts/assets/p40-t403-report.json`.
+Перевірено 09.12.2026 сесією Claude у Chrome власника (вікно 1316 × 913), модель «Hydrogen»: промпт вставкою (`execCommand('insertText')`) з першими словами «Generate an image (not text).», без меню «Створити зображення»; кожна картинка ≈ 30 с, без лімітів і збоїв. Сирці — 1344 × 756 JPEG поза репозиторієм (`scenes-1.jpg`, `scenes-2.jpg`, `victory.jpg`, `storm.jpg`, `last-stand.jpg`); конвертер — `python3 scripts/assets/convert_p40_t403.py <тека>` → `assets/scenes/<id>.webp`, `assets/missions/storm.webp` і `last-stand.webp`, звіт `scripts/assets/p40-t403-report.json`.
 
 **Аркуші** — каркас «Т.359» з базою: «The squad's base is the Node: a squat fortified tower of concrete and brass with a glowing cyan core, ringed by brass auto-turrets on walls.» і кінцем «No text, no letters, no numbers, no signs, no billboards with writing, no captions, no UI, no watermark.»
-1. `siege` — величезний розрив над містом, колони демонів до районів, пожежі; `siege-assault` — орда біжить на вузол, турелі б'ють ціаном; `last-stand` — злива фіолетової енергії на вузол, загін у коридорі воріт; `last-stand-lost` — тріснутий вузол, розбиті турелі, загін відходить.
+1. `siege` — величезний розрив над містом, колони демонів до районів, пожежі; `siege-assault` — орда біжить на вузол, турелі б'ють ціаном; `last-stand` — з аркуша не береться (аудит: бійці в центрі цілили один в одного); `last-stand-lost` — тріснутий вузол, розбиті турелі, загін відходить.
 2. Продовженням чату; береться лише `last-stand` брифінгу (зліва внизу) — зала ядра вузла, турелі, пролом у стіні. Святкова панель вийшла зі стріляниною, вулична — з псевдолітерами на вивісках: обидві — окремими сценами.
 
 **victory-5** (новий чат, одна сцена 16:9): світанок, слабкий фіолетовий шрам над затокою, побитий вузол, «the tired squad stands at ease, rifles slung … No combat, no enemies, no weapon fire, no glowing muzzles, nobody aims»; вивіски з псевдолітерами прибрано правкою в тому самому чаті «Edit this image. Keep EVERYTHING exactly the same … The ONLY changes: …».
+
+**last-stand** (новий чат, одна сцена 16:9): злива фіолетових блискавок на вузол, вигляд з-за спин: загін у вузькому коридорі на стіні вузла «in one line … ALL of them facing away from the viewer and aiming their rifles in the SAME direction … nobody aims at each other», турелі б'ють туди ж.
 
 **storm** (новий чат, одна сцена 16:9): вузька цегляна вулиця, барикада з перекинутого латунного трамвая й мішків, хвиля демонів з магентового сяйва; «Buildings have only plain dark windows, pipes, fire escapes and simple glowing light strips; there are NO signs, NO shop signs, NO neon lettering, NO billboards, NO symbols anywhere.»
 

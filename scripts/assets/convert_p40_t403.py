@@ -2,11 +2,13 @@
 """п40.4 (Т.403, ADR-0277 п. 7): «Облога міста» — сцени сюжетних карток і брифінгу з аркушів Gemini.
 
 Сирці — у теці (аргумент; типово assets-src/, поза git), рішення власника 09.12.2026 «Як у переліку · схвалюю»:
-  scenes-1.jpg — 2 × 2: siege, siege-assault, last-stand, last-stand-lost (сцени карток);
+  scenes-1.jpg — 2 × 2: siege, siege-assault, last-stand-lost (сцени карток); панель зліва внизу (last-stand) не
+                 береться — аудит PR #773: бійці в центрі цілили один в одного, ворогів у кадрі немає;
   scenes-2.jpg — 2 × 2: з аркуша береться лише панель зліва внизу — last-stand (сцена брифінгу «Останньої оборони»);
                  перемога (стрільба на святі) і вулиця (псевдолітери на вивісках) — окремими сирцями нижче;
   victory.jpg  — одна сцена 16:9: victory-5 (правка в тому самому чаті: вивіски без літер, слід Розриву в небі);
-  storm.jpg    — одна сцена 16:9: storm (сцена брифінгу «Штурму району», вивісок немає).
+  storm.jpg    — одна сцена 16:9: storm (сцена брифінгу «Штурму району», вивісок немає);
+  last-stand.jpg — одна сцена 16:9: last-stand (картка; загін у коридорі на стіні вузла цілить в один бік).
 Результат: assets/scenes/<id>.webp, assets/missions/<id>.webp — 688 × 384 (поділ, обрізка — convert_scenes_t359.py;
 яскравість не вища за середню сцен віх × 1,05 — darken_to з convert_missions_t360.py); звіт scripts/assets/p40-t403-report.json.
 Запуск з кореня репозиторію: python3 scripts/assets/convert_p40_t403.py [тека сирців]
@@ -29,11 +31,11 @@ REPORT = Path(__file__).resolve().parent / 'p40-t403-report.json'
 NEW = ('siege', 'last-stand', 'victory-5')  # префікси нових сцен — поза еталоном яскравості
 # аркуші 2 × 2: (файл, теки, id панелей зліва вгорі, справа вгорі, зліва внизу, справа внизу; None — не береться)
 SHEETS = [
-    ('scenes-1.jpg', ['scenes'] * 4, ['siege', 'siege-assault', 'last-stand', 'last-stand-lost']),
+    ('scenes-1.jpg', ['scenes'] * 4, ['siege', 'siege-assault', None, 'last-stand-lost']),
     ('scenes-2.jpg', [None, None, 'missions', None], [None, None, 'last-stand', None]),
 ]
 # одна сцена на файл — без поділу
-SINGLE = [('victory.jpg', 'scenes', 'victory-5'), ('storm.jpg', 'missions', 'storm')]
+SINGLE = [('victory.jpg', 'scenes', 'victory-5'), ('storm.jpg', 'missions', 'storm'), ('last-stand.jpg', 'scenes', 'last-stand')]
 
 
 def save(pic, d, scene, target):

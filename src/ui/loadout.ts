@@ -29,7 +29,7 @@ import { weaponIconHtml } from './weapon-icon';
 
 const esc = (t: string): string => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
-// п35.3 (Т.360, ADR-0268 п. 3): сцени 16:9 13 типів місій — assets/missions/<id>.webp (Gemini, стиль «Б. Темний
+// п35.3 (Т.360, ADR-0268 п. 3): сцени 16:9 типів місій (з п40.4 — 17, MISSION_SCENE_IDS) — assets/missions/<id>.webp (Gemini, стиль «Б. Темний
 // мальований»); смуга над картками бійців. Штурм бази вікна не має — сцени теж.
 const MISSION_SCENE_FILES = import.meta.glob<string>('../../assets/missions/*.webp', { eager: true, query: '?url', import: 'default' });
 

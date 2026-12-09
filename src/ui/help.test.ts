@@ -44,6 +44,7 @@ import { HEART_ENEMIES, HEART_ESCORT, NODE_HP } from '../core/assault';
 import { ENEMY_KINDS, VOICE_DAMAGE, VOICE_EVERY } from '../core/enemies';
 import { FINALE_ESCORT, FINALE_ESCORT_BY_PRESET, SORTIES, SORTIE_ENEMIES, SORTIE_TURN_LIMIT } from '../core/third-goal';
 import { BETRAYAL_FINALE_TURNS, BETRAYAL_FINALE_TURNS_EASY, RITUAL_CIRCLES } from '../core/betrayal';
+import { dayOrd } from './help-schemes';
 import { LAST_STAND_TURNS, LAST_STAND_WAVES, SIEGE_ASSAULT_DAYS, SIEGE_DAYS, SIEGE_ENEMY_DAYS } from '../core/siege';
 import { BEYOND_SIZE } from '../core/beyond';
 import {
@@ -549,6 +550,11 @@ describe('п27.8: вкладка «Сюжет»', () => {
     const col = document.querySelector('#help-decisions .hs-siege')!.parentElement!;
     expect(col.querySelector('h3')!.textContent).toBe('Після кампанії');
     expect(document.querySelector('#help-story .hs-siege')).toBeNull();
+    // аудит PR #773: порядкові «доби» для інших значень констант
+    expect([1, 2, 3, 4, 7, 8, 10, 11, 13, 17, 18, 21, 23].map((n) => dayOrd(n, false)).join(' ')).toBe(
+      '1-ша 2-га 3-тя 4-та 7-ма 8-ма 10-та 11-та 13-та 17-та 18-та 21-ша 23-тя'
+    );
+    expect([1, 3, 8, 12].map((n) => dayOrd(n, true)).join(' ')).toBe('1-шу 3-тю 8-му 12-ту');
     expect(col.querySelector('.hs-siege')!.textContent).toBe(
       '«Облога міста»:«Штурм району» щодоби→штурм бази: 4-та і 8-ма доба→«Остання оборона»: 10-та доба→«Місто втримано»'
     );

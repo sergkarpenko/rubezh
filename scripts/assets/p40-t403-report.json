@@ -1,7 +1,8 @@
 {
  "target": 67.24,
- "scenes-1.jpg": {"size": [1344, 756], "split": [670, 376], "scenes/siege": {"crop": [0, 0, 670, 374], "lum": 66.2, "gamma": 1.0}, "scenes/siege-assault": {"crop": [674, 1, 1344, 375], "lum": 71.7, "gamma": 1.056}, "scenes/last-stand": {"crop": [0, 381, 670, 755], "lum": 79.1, "gamma": 1.159}, "scenes/last-stand-lost": {"crop": [674, 381, 1344, 755], "lum": 64.7, "gamma": 1.0}},
+ "scenes-1.jpg": {"size": [1344, 756], "split": [670, 376], "scenes/siege": {"crop": [0, 0, 670, 374], "lum": 66.2, "gamma": 1.0}, "scenes/siege-assault": {"crop": [674, 1, 1344, 375], "lum": 71.7, "gamma": 1.056}, "scenes/last-stand-lost": {"crop": [674, 381, 1344, 755], "lum": 64.7, "gamma": 1.0}},
  "scenes-2.jpg": {"size": [1344, 756], "split": [670, 376], "missions/last-stand": {"crop": [0, 381, 670, 755], "lum": 68.9, "gamma": 1.021}},
  "victory.jpg": {"size": [1344, 756], "scenes/victory-5": {"crop": [0, 3, 1344, 753], "lum": 95.4, "gamma": 1.444}},
- "storm.jpg": {"size": [1344, 756], "missions/storm": {"crop": [0, 3, 1344, 753], "lum": 57.8, "gamma": 1.0}}
+ "storm.jpg": {"size": [1344, 756], "missions/storm": {"crop": [0, 3, 1344, 753], "lum": 57.8, "gamma": 1.0}},
+ "last-stand.jpg": {"size": [1344, 756], "scenes/last-stand": {"crop": [0, 3, 1344, 753], "lum": 65.1, "gamma": 1.0}}
 }
