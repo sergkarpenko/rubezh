@@ -18,6 +18,7 @@ import {
   SIEGE_STORM_THREAT,
   SIEGE_STORM_TRUST,
 } from './core/siege';
+import { STORY_CARDS } from './core/story';
 import { FINALE_ESCORT, FINALE_ESCORT_BY_PRESET } from './core/third-goal';
 import { CAST_RANGE, MEND_AMOUNT, WARD_AMOUNT } from './core/combat';
 import { ENEMY_KINDS, ENEMY_ORDER, GOLEM_LIMIT, SOLO_KINDS, SWARM_LIMIT, SWARM_SIZE } from './core/enemies';
@@ -224,6 +225,7 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
         ' ходів ворогів, без евакуації'
     );
     expect(readme).toContain('програна — +' + LAST_STAND_LOST + ' загрози і повтор через добу');
+    expect(readme).toContain(STORY_CARDS.length + ' сюжетних карток (');
     expect(readme).toContain('«Облога: доба N з ' + SIEGE_DAYS + '» і шкала з ' + SIEGE_DAYS + ' клітинок');
   });
 });
