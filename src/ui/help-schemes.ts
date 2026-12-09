@@ -3,7 +3,7 @@
 // Числа й назви — з констант ядра (урок П9.1); схема — role="img" з підписом aria-label тими самими словами,
 // тож екранний диктор і тести читають її як текст. Стилі — index.html (`.hs-*`).
 import { COVER_MULT, EVAC_AP_COST, GRENADE_AP_COST, HEAL_AP_COST, MOVE_AP_PER_CELL, OVERWATCH_AP_COST, RIFLE } from '../core/combat';
-import { ASSAULT_THRESHOLDS, THREAT_MAX } from '../core/campaign';
+import { ASSAULT_THRESHOLDS, THREAT_MAX, THREAT_PER_DAY } from '../core/campaign';
 import { KEY_PROJECTS } from '../core/research';
 import { SORTIES } from '../core/third-goal';
 import { makeSoldier } from '../core/mission';
@@ -247,6 +247,27 @@ export function siegeScheme(): string {
       node('«Остання оборона»: ' + dayOrd(SIEGE_DAYS, false) + ' доба', 'hs-rift') +
       arrow +
       node('«Місто втримано»', 'hs-good') +
+      '</div>'
+  );
+}
+
+// 8. «Перша доба» (п41.4, Т.410, ADR-0279: «Схема «Перша доба» в «Як грати» — кодом»): поради Яреми 4, 1, 2 і 6
+// ланцюжком — техномант у «Лабораторії», перехоплення зонда, місія після посадки, загроза за добу (з ядра).
+export function firstDayScheme(): string {
+  return scheme(
+    'hs-firstday',
+    'Перша доба: найміть техноманта в «Лабораторії»; зонд у повітрі — перехопіть; зонд сів — запускайте місію; кінець доби — загроза +' +
+      THREAT_PER_DAY +
+      '.',
+    '<div class="hs-chain">' +
+      '<i>Перша доба:</i>' +
+      node('техномант у «Лабораторії»', 'hs-amber') +
+      arrow +
+      node('зонд у повітрі — перехопити', 'hs-teal') +
+      arrow +
+      node('сів — місія', 'hs-good') +
+      arrow +
+      node('кінець доби: загроза +' + THREAT_PER_DAY, 'hs-rift') +
       '</div>'
   );
 }
