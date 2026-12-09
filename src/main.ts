@@ -85,7 +85,7 @@ import { AnimEngine, calmAnim, geoTrailPoints, makeGeoScanAnim, makeGeoTrailAnim
 // змін» для підтвердження виходу (той самий детермінований стан, без дублів).
 import { createParty, progressSnapshot, type Party } from './core/save';
 import { hiddenFrom, seenEnemies } from './core/combat';
-import { createTutorial, TUT_KEYS, type TutorialFacts } from './ui/tutorial';
+import { createTutorial, tutorialComplete, type TutorialFacts } from './ui/tutorial';
 import { allowancePct, campaignTick, ngTier, salaryPct, type DifficultyPreset } from './core/campaign';
 import { chooseStory, dismissStory, storyTick } from './core/story';
 import { createStoryCard } from './ui/story-card';
@@ -529,7 +529,7 @@ function tutorialObserve(): void {
   const geoNew = p.geo.log.slice(tutGeoSeen);
   tutGeoSeen = p.geo.log.length;
   // аудит PR #569: навчання вимкнено чи все показано — курсори зсунуто, решту фактів кадр за кадром не рахуємо
-  if (!tutorial.enabled() || (tutorial.current() === null && TUT_KEYS.every((k) => p.hints[k] === true))) {
+  if (!tutorial.enabled() || (tutorial.current() === null && tutorialComplete(p.hints))) {
     tutorial.observe(null);
     return;
   }

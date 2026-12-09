@@ -187,6 +187,14 @@ export interface HintFlags {
   'tut-evac'?: boolean;
   'tut-geo'?: boolean;
   'tut-forge'?: boolean;
+  // п41.2 (ADR-0279): поради Куратора Яреми 1–7 — ті самі необов'язкові ключі навчання (сейв без нової версії)
+  'tut-adv-probe'?: boolean;
+  'tut-adv-landing'?: boolean;
+  'tut-adv-trophy'?: boolean;
+  'tut-adv-lab'?: boolean;
+  'tut-adv-wounded'?: boolean;
+  'tut-adv-day'?: boolean;
+  'tut-adv-credits'?: boolean;
 }
 
 export type HintKey = keyof HintFlags;
@@ -201,6 +209,14 @@ export const TUT_KEYS = [
   'tut-evac',
   'tut-geo',
   'tut-forge',
+  // п41.2 (ADR-0279): поради Яреми в порядку переліку власника (1–7)
+  'tut-adv-probe',
+  'tut-adv-landing',
+  'tut-adv-trophy',
+  'tut-adv-lab',
+  'tut-adv-wounded',
+  'tut-adv-day',
+  'tut-adv-credits',
 ] as const;
 export type TutKey = (typeof TUT_KEYS)[number];
 
