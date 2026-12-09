@@ -18,6 +18,7 @@ import {
   siegeLatest,
 } from './siege';
 import { geoDay } from './geo';
+import { endTurn } from './combat';
 import { REGION_IDS } from './regions';
 import { readySoldiers } from './squad';
 import { createParty, type Party } from './save';
@@ -130,6 +131,23 @@ describe('п40.3: «Остання оборона» (ADR-0277 п. 6)', () => {
     for (const u of m.state.units) if (u.side === 'alien') u.alive = false;
     expect(missionOutcome(m.state)).toBe('триває');
     for (const w of m.state.waves ?? []) w.done = true;
+    expect(missionOutcome(m.state)).toBe('перемога');
+  });
+});
+
+describe("п40.3: хвилі «Останньої оборони» з'являються на мапі бази (аудит PR #772)", () => {
+  it.each([1, 2, 3, 42, 77])('сід %i: без дій — 2 ⚑, 4 вороги хвиль, перемога після LAST_STAND_TURNS ходів', (seed) => {
+    const p = thirdVictory(seed);
+    enterSiege(p);
+    p.campaign.threat = 85;
+    toSiegeDay(p, 10);
+    if (p.campaign.siege?.storm) completeStorm(p, 'перемога');
+    if (p.campaign.assaultPending) completeAssault(p, 'перемога');
+    const m = createLastStand(p, { squad: readySoldiers(p.roster).slice(0, 3) });
+    while (missionOutcome(m.state) === 'триває' && m.state.turn <= LAST_STAND_TURNS) endTurn(m.state);
+    expect(m.state.log.filter((e) => e.type === 'reinforce_warn')).toHaveLength(LAST_STAND_WAVES);
+    expect(m.state.log.filter((e) => e.type === 'reinforce')).toHaveLength(LAST_STAND_WAVES * DEFENSE_WAVE);
+    expect(m.state.waves!.every((w) => w.done)).toBe(true);
     expect(missionOutcome(m.state)).toBe('перемога');
   });
 });

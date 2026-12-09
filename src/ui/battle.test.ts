@@ -3,17 +3,19 @@
 // validFireTargets перенесено з main.test.ts без ослаблення тверджень;
 // тут же — гілки флоу (запуск/закриття/завершення, перевірка результату) на
 // детермінованій партії (сід 42). DOM-флоу застосунку — у main.ui.test.ts.
-import { SORTIE_TURN_LIMIT, enterThirdGoal } from '../core/third-goal';
+import { SORTIES, SORTIE_TURN_LIMIT, completeFinale, completeSortie, enterThirdGoal } from '../core/third-goal';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { advanceTime, missionTargets } from '../core/geo';
+import { advanceTime, geoDay, missionTargets } from '../core/geo';
 import { createGame, endTurn, makeUnit, moveUnit, type GameState, type Unit } from '../core/combat';
 import { enemyKind, enemyMix, kindsForThreat, makeEnemy } from '../core/enemies';
 import { missionSeed } from '../core/mission';
 import { createParty, type Party } from '../core/save';
 import { awaitingBranch, rankOf, SERGEANT_RANK } from '../core/career';
 import { campaignTick } from '../core/campaign';
-import { completeGate } from '../core/assault';
-import { enterSecondGoal } from '../core/second-goal';
+import { completeAssault, completeGate } from '../core/assault';
+import { completeStorm, enterSiege, siegeDay } from '../core/siege';
+import { REGION_IDS } from '../core/regions';
+import { completeHeart, completeSeal, enterSecondGoal } from '../core/second-goal';
 import { COVER_SHIELD_COLOR, LAIR_COLOR, initBeyondTiles, initMetroMap, initMetroTiles, initPixelSprites, initUnitAtlas } from '../render';
 import { SKY_NAMES, missionSky } from './ambient';
 import { ALIEN_RING, RING_DY, RING_RX, fighterLook, makeDeathAnim, makeMoveAnim, makeTracerAnim } from '../core/render-core';
@@ -1982,5 +1984,75 @@ describe('Т.310: вигляд «того боку» в бою вилазки й
       initMetroMap(() => undefined);
       initMetroTiles(() => undefined);
     }
+  });
+});
+
+// п40.3 (ADR-0277 п. 3, 6; аудит PR #772): бої облоги через шлях UI — запуск, банер, наслідки ядра, без премії
+describe('п40.3: «Штурм району» й «Остання оборона» — запуск і кінець бою', () => {
+  function sieged(f: Fixture): void {
+    const p = f.party;
+    p.research.completed.push('gate-key');
+    p.geo.minute = 600;
+    p.campaign.threat = 30;
+    completeGate(p, 'перемога');
+    enterSecondGoal(p);
+    for (const id of REGION_IDS) completeSeal(p, id, 'перемога');
+    campaignTick({ geo: p.geo, roster: p.roster, econ: p.econ, seed: p.seed }, p.campaign);
+    p.geo.minute = 6000;
+    completeHeart(p, 'перемога');
+    enterThirdGoal(p);
+    for (let i = 0; i < SORTIES; i++) completeSortie(p, 'перемога', 5);
+    p.geo.minute = 9000;
+    completeFinale(p, 'перемога', 5);
+    enterSiege(p);
+    p.campaign.threat = 10;
+  }
+  function toDay(p: Party, n: number, keepStorm = false): void {
+    while (siegeDay(p.campaign.siege!, geoDay(p.geo)) < n) {
+      if (p.campaign.siege?.storm) completeStorm(p, 'перемога');
+      p.geo.minute = geoDay(p.geo) * 1440;
+      campaignTick({ geo: p.geo, roster: p.roster, econ: p.econ, seed: p.seed }, p.campaign);
+      if (p.campaign.assaultPending) completeAssault(p, 'перемога');
+    }
+    if (!keepStorm && p.campaign.siege?.storm) completeStorm(p, 'перемога');
+  }
+
+  it('«Штурм району»: перемога — storm_won без премії; евакуація — storm_lost і банер з наслідком', () => {
+    const f = makeFixture();
+    sieged(f);
+    toDay(f.party, 3, true);
+    f.battle.launchStorm();
+    expect(f.ui.mission!.briefing.op).toBe('штурм району');
+    f.battle.renderBattle();
+    expect(document.getElementById('bctx-kind')!.textContent).toBe('Штурм району');
+    const money = f.party.econ.money;
+    f.battle.finish('перемога');
+    expect(f.party.geo.log.at(-1)!.type).toBe('storm_won');
+    expect(f.party.econ.money).toBe(money);
+    expect(document.getElementById('bresult')!.textContent).toContain('ШТУРМ ВІДБИТО ✓');
+    f.battle.close();
+    toDay(f.party, 5, true);
+    f.battle.launchStorm();
+    f.battle.finish('евакуйовано');
+    expect(f.party.geo.log.at(-1)!.type).toBe('storm_lost');
+    expect(document.getElementById('bresult')!.textContent).toContain('РАЙОН НЕ ВТРИМАНО ✗ — загроза +10, довіра −15');
+  });
+
+  it('«Остання оборона»: поразка — повтор; перемога — «Місто втримано», статус «перемога»', () => {
+    const f = makeFixture();
+    sieged(f);
+    toDay(f.party, 10);
+    f.battle.launchLastStand();
+    expect(f.ui.mission!.briefing.op).toBe('остання оборона');
+    f.battle.finish('поразка');
+    expect(f.party.geo.log.at(-1)!.type).toBe('last_stand_lost');
+    expect(document.getElementById('bresult')!.textContent).toContain('ОБОРОНУ ПРОРВАНО ✗');
+    f.battle.close();
+    f.party.geo.minute = f.party.campaign.siege!.finaleReadyAt!;
+    f.battle.launchLastStand();
+    f.battle.finish('перемога');
+    expect(f.party.geo.log.at(-1)!.type).toBe('siege_victory');
+    expect(f.party.campaign.status).toBe('перемога');
+    expect(document.getElementById('bresult')!.textContent).toContain('МІСТО ВТРИМАНО ✓');
   });
 });

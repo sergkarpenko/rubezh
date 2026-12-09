@@ -26,7 +26,7 @@ import { TICK_MINUTES, geoDay } from '../core/geo';
 import { CHAMPION_TROPHY_NAME, KEY_PROJECTS, missingTrophies, type ProjectDef } from '../core/research';
 import type { Party } from '../core/save';
 import { el } from './dom';
-import { hoursText, plural, ticksText } from './text';
+import { REGION_IN, hoursText, plural, ticksText } from './text';
 
 export type ThreatLevel = '' | 'warn' | 'crit';
 
@@ -118,14 +118,14 @@ export function siegeNextText(party: Party): string {
   const s = party.campaign.siege;
   if (!s) return '';
   if (s.score !== undefined) return 'Місто втримано.';
-  if (lastStandOpen(party) || (party.campaign.status !== 'триває' && s.finaleReadyAt !== undefined))
-    return 'Остання оборона відкрита — бій в «Операціях».';
-  if (s.finaleReadyAt !== undefined) {
-    const left = Math.max(1, Math.ceil((s.finaleReadyAt - party.geo.minute) / TICK_MINUTES));
-    return 'Остання оборона — нова спроба через ' + ticksText(left) + '.';
+  if (lastStandOpen(party)) return 'Остання оборона відкрита — бій в «Операціях».';
+  // аудит PR #772: поразка партії (загроза 100) — «Остання оборона» вже не відкрита
+  if (s.finaleReadyAt !== undefined && party.campaign.status === 'триває') {
+    const left = Math.max(0.5, Math.ceil((s.finaleReadyAt - party.geo.minute) / TICK_MINUTES) / 2); // години, крок — тік (30 хв)
+    return 'Остання оборона — нова спроба через ' + hoursText(left) + '.';
   }
   const head = 'Облога: доба ' + siegeDayShown(party) + ' з ' + SIEGE_DAYS + '.';
-  return s.storm === undefined ? head : head + ' Штурм району — у «' + REGION_IN_SIEGE[s.storm.region] + '».';
+  return s.storm === undefined ? head : head + ' Штурм району — у «' + REGION_IN[s.storm.region] + '».';
 }
 // доба облоги для показу: 1..SIEGE_DAYS (після 10-ї — 10, поки «Остання оборона» не виграна)
 export function siegeDayShown(party: Party): number {
@@ -133,8 +133,6 @@ export function siegeDayShown(party: Party): number {
   if (!s) return 0;
   return Math.min(SIEGE_DAYS, Math.max(1, siegeDay(s, s.victoryDay ?? geoDay(party.geo))));
 }
-// «у «Порту»» — місцевий відмінок назв районів у лапках
-const REGION_IN_SIEGE: Record<(typeof REGION_IDS)[number], string> = { west: 'Порту', north: 'Шпилях', east: 'Промзоні', south: 'Нетрях' };
 
 // п40.3 (ADR-0277 п. 7; рішення власника на картці п40.3): шкала облоги — SIEGE_DAYS клітинок, прожиті заповнені,
 // ⚔ на добах штурму бази, ◎ на останній; з `storm` — район і вікно штурму поруч (згорнута смуга «Мети»).
@@ -157,20 +155,10 @@ export function siegeBarHtml(party: Party, storm: boolean): string {
         hoursText(Math.max(0, s.storm.expiresAt - party.geo.minute) / 60) +
         '</span>'
       : '';
-  return (
-    '<span class="siege-label">Облога: доба ' +
-    now +
-    ' з ' +
-    SIEGE_DAYS +
-    '</span><span class="siege-bar" aria-hidden="true">' +
-    cells +
-    '</span>' +
-    left
-  );
+  // екран перемоги (без `storm`) — лише шкала, без підпису (поліпшення 2 на картці п40.3; аудит PR #772)
+  const label = storm ? '<span class="siege-label">Облога: доба ' + now + ' з ' + SIEGE_DAYS + '</span>' : '';
+  return label + '<span class="siege-bar" aria-hidden="true">' + cells + '</span>' + left;
 }
-
-// «у Промзоні» — місцевий відмінок районів
-const REGION_IN: Record<(typeof REGION_IDS)[number], string> = { west: 'Порту', north: 'Шпилях', east: 'Промзоні', south: 'Нетрях' };
 
 // п27.4 (ADR-0223): «що далі» другої мети — печаті, повтор після поразки, «Серце».
 export function secondNextText(party: Party): string {

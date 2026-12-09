@@ -9,8 +9,6 @@ import { ACCUSE_THREAT, ACCUSE_TRUST, BETRAYAL_FINALE_LOST, RITE_THREAT, RITUAL_
 import { HEAD_FROM, HEAD_NOM, traitorWord } from './betrayal-texts';
 import { LAST_STAND_LOST, SIEGE_ASSAULT_DAYS, SIEGE_DAYS, SIEGE_STORM_THREAT, SIEGE_STORM_TRUST } from '../core/siege';
 
-// п40.3: «у «Порту»» — місцевий відмінок назв районів у лапках (рядки штурму району)
-const REGION_IN_Q: Record<RegionId, string> = { west: 'Порту', north: 'Шпилях', east: 'Промзоні', south: 'Нетрях' };
 import { ALLY_DISTRICT_GEN } from './story-texts';
 import { REGION_NAMES, type RegionId, type TrustChange } from '../core/regions';
 import { INCIDENT_WINDOW_MINUTES } from '../core/incidents';
@@ -32,7 +30,7 @@ import { BROOD_IDS, ENEMY_BROODS, broodCarrier, broodEffect, broodEffectOf, broo
 import { BASE_KINDS, ENEMY_KINDS } from '../core/enemies';
 import { claimHint, type Party } from '../core/save';
 import { el } from './dom';
-import { byGender, plural, probeNo, ticksText } from './text';
+import { REGION_IN, byGender, plural, probeNo, ticksText } from './text';
 
 // Підписи режимів пострілу (спільні для журналу і панелі керування боєм).
 export const MODE_LABEL: Record<ShotMode, string> = { snap: 'швидкий', aimed: 'прицільний', auto: 'черга' };
@@ -594,12 +592,11 @@ export function geoEventText(
     case 'storm_spawned':
       return { text: '⚠ Штурм району «' + REGION_NAMES[e.region] + '» — вікно ' + INCIDENT_WINDOW_MINUTES / 60 + ' год', cls: '' };
     case 'storm_won':
-      return { text: '✓ Штурм у «' + REGION_IN_Q[e.region] + '» відбито', cls: 'win' };
+      return { text: '✓ Штурм у «' + REGION_IN[e.region] + '» відбито', cls: 'win' };
     case 'storm_lost':
     case 'storm_missed':
       return {
-        text:
-          '✗ Штурм у «' + REGION_IN_Q[e.region] + '» не відбито — загроза +' + th(SIEGE_STORM_THREAT) + ', довіра −' + -SIEGE_STORM_TRUST,
+        text: '✗ Штурм у «' + REGION_IN[e.region] + '» не відбито — загроза +' + th(SIEGE_STORM_THREAT) + ', довіра −' + -SIEGE_STORM_TRUST,
         cls: 'lose',
       };
     case 'siege_assault':

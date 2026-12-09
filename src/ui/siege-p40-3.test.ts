@@ -13,7 +13,17 @@ import { storyTick } from '../core/story';
 import { createStormMission } from '../core/mission';
 import { createParty, type Party } from '../core/save';
 import { renderOperations, type OperationsDeps } from './operations-panel';
-import { endScore, firstVictoryText, goalNextText, renderGoalPanel, siegeBarHtml, victoryScore, victoryText } from './campaign-panel';
+import {
+  endScore,
+  firstVictoryText,
+  goalNextText,
+  renderEndScreens,
+  renderGoalPanel,
+  siegeBarHtml,
+  victoryScore,
+  victoryText,
+} from './campaign-panel';
+import { completeBetrayalFinale, enterBetrayal } from '../core/betrayal';
 import { geoEventText } from './journal';
 import { campaignBanner, evacConfirmText } from './battle';
 import { STORY_TEXTS } from './story-texts';
@@ -129,6 +139,9 @@ describe('п40.3: «Мета кампанії» — шкала облоги', ()
     expect(cells[7].textContent).toBe('⚔');
     expect(cells.map((c) => c.className.split(' ')[0])).toEqual(['done', 'done', 'now', ...Array(7).fill('later')]);
     expect(bar.querySelector('.siege-storm')!.textContent).toMatch(new RegExp('^⚠ ' + REGION_NAMES[storm.region] + ' · [\\d,]+ год$'));
+    completeStorm(p, 'перемога');
+    renderGoalPanel(p);
+    expect(document.querySelector('#campaign-goal .siege-storm')).toBeNull(); // штурму немає — і району поруч
   });
   it('«Остання оборона» відкрита, програна — нова спроба; виграна — «Місто втримано.»', () => {
     const p = inSiege();
@@ -136,7 +149,10 @@ describe('п40.3: «Мета кампанії» — шкала облоги', ()
     if (p.campaign.siege?.storm) completeStorm(p, 'перемога');
     expect(goalNextText(p)).toBe('Остання оборона відкрита — бій в «Операціях».');
     completeLastStand(p, 'поразка');
-    expect(goalNextText(p)).toMatch(/^Остання оборона — нова спроба через /);
+    expect(goalNextText(p)).toBe('Остання оборона — нова спроба через 24 год.');
+    p.geo.minute += 30;
+    expect(goalNextText(p)).toBe('Остання оборона — нова спроба через 23,5 год.');
+    p.geo.minute -= 30;
     p.geo.minute = p.campaign.siege!.finaleReadyAt!;
     completeLastStand(p, 'перемога');
     expect(goalNextText(p)).toBe('Місто втримано.');
@@ -160,6 +176,31 @@ describe('п40.3: екран перемоги й рахунок', () => {
     div.innerHTML = siegeBarHtml(p, false);
     expect([...div.querySelectorAll('.siege-bar i')].every((c) => c.classList.contains('done'))).toBe(true);
     expect(div.querySelector('.siege-storm')).toBeNull();
+    expect(div.querySelector('.siege-label')).toBeNull(); // на екрані перемоги — лише шкала
+  });
+  it('після перемоги в облозі — «Тримати місто» і «Зрада в місті», «Облоги» немає; після «Зради» — «Облога» є', () => {
+    document.body.innerHTML =
+      '<section id="campaign-victory"><p id="campaign-victory-text"></p><span id="campaign-score"></span><div id="campaign-score-lines"></div><p id="campaign-first-score"></p><button id="btn-ng-plus"></button><button id="btn-hold-city"></button><button id="btn-betrayal"></button><button id="btn-siege"></button><div id="campaign-siege-bar"></div><button id="btn-continue"></button></section><section id="campaign-defeat"></section>';
+    const p = inSiege();
+    toSiegeDay(p, 10);
+    if (p.campaign.siege?.storm) completeStorm(p, 'перемога');
+    completeLastStand(p, 'перемога');
+    renderEndScreens(p, true, false);
+    const shown = (id: string): boolean => !document.getElementById(id)!.classList.contains('hidden');
+    expect(shown('btn-hold-city')).toBe(true);
+    expect(shown('btn-betrayal')).toBe(true);
+    expect(shown('btn-siege')).toBe(false);
+    expect(document.querySelectorAll('#campaign-siege-bar .siege-bar i.done')).toHaveLength(10);
+    // «Зрада» після облоги виграна — екран без шкали облоги
+    p.geo.minute += DAY;
+    enterBetrayal(p);
+    const b = p.campaign.betrayal!;
+    b.suspects = [b.traitor];
+    b.finaleReadyAt = p.geo.minute;
+    completeBetrayalFinale(p, 'перемога');
+    renderEndScreens(p, true, false);
+    expect(shown('campaign-siege-bar')).toBe(false);
+    expect(shown('btn-siege')).toBe(false);
   });
 });
 
@@ -185,7 +226,7 @@ describe('п40.3: журнал, банери, брифінг і підсвітк
       'Іван — останній оперативник на полі. Місію буде завершено: штурм не відбито — загроза +10, довіра району −15.'
     );
   });
-  it('брифінг: «Штурм району» з районом, «Остання оборона»; підсвітка району — 0,14…0,30', () => {
+  it('брифінг: «Штурм району» з районом, «Остання оборона»; підсвітка району — 0,30 і 0,14 через тік', () => {
     const p = inSiege();
     toSiegeDay(p, 3);
     expect(missionBrief(p, { kind: 'storm' })).toEqual({
@@ -194,10 +235,7 @@ describe('п40.3: журнал, банери, брифінг і підсвітк
       region: p.campaign.siege!.storm!.region,
     });
     expect(missionBrief(p, { kind: 'last-stand' })).toEqual({ scene: 'inc-defense', title: 'Остання оборона' });
-    for (let m = 0; m < 240; m += 10) {
-      expect(stormAlpha(m)).toBeGreaterThanOrEqual(0.14 - 1e-9);
-      expect(stormAlpha(m)).toBeLessThanOrEqual(0.3 + 1e-9);
-    }
+    expect([0, 30, 60, 90].map(stormAlpha)).toEqual([0.3, 0.14, 0.3, 0.14]); // пульс — через тік
   });
 });
 

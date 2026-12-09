@@ -39,9 +39,9 @@ export function incidentShare(inc: Pick<Incident, 'expiresAt'>, minute: number):
   return Math.max(0, Math.min(1, (inc.expiresAt - minute) / INCIDENT_WINDOW_MINUTES));
 }
 
-// п40.3: прозорість підсвітки району під штурмом — 0,14…0,30, період — дві години геосцени
+// п40.3: прозорість підсвітки району під штурмом — 0,14 і 0,30 через тік (30 хв): пульс з плином часу, на паузі — нерухомо
 export function stormAlpha(minute: number): number {
-  return 0.22 + 0.08 * Math.sin((minute / 120) * 2 * Math.PI);
+  return Math.floor(minute / 30) % 2 === 0 ? 0.3 : 0.14;
 }
 
 export function incidentBtnId(inc: Pick<Incident, 'id'>): string {
