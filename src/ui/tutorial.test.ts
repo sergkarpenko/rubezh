@@ -155,13 +155,14 @@ describe('п24.5: createTutorial — черга, кнопки, тумблер, �
     expect(hints['tut-select']).toBe(true);
     expect(hints['tut-zoom']).toBeUndefined(); // у черзі — ще не показано
     expect(t.queued()).toEqual(['tut-zoom']);
-    // п41.3 (ADR-0279): лічильник — ключі, вже позначені в партії, з поточною; M — усі на дотику, з порадами Яреми.
-    // Бій позначив «Зонд» без показу (місія вже йде) — він теж пройдений: 2, а не 1
-    expect(document.getElementById('tut-count')!.textContent).toBe('Навчання · 2 з 16');
+    // п41.3 (ADR-0279): лічильник — лише показані картки з поточною; M — усі на дотику, з порадами Яреми.
+    // Бій закрив «Зонд» без показу (false) — у N не йде
+    expect(hints['tut-geo']).toBe(false);
+    expect(document.getElementById('tut-count')!.textContent).toBe('Навчання · 1 з 16');
     expect(document.getElementById('bsquad')!.classList.contains('tut-hl')).toBe(true);
     click('btn-tut-ok');
     expect(card()).toBe('tut-zoom');
-    expect(document.getElementById('tut-count')!.textContent).toBe('Навчання · 3 з 16');
+    expect(document.getElementById('tut-count')!.textContent).toBe('Навчання · 2 з 16');
     expect(document.getElementById('bsquad')!.classList.contains('tut-hl')).toBe(false);
     expect(document.getElementById('battle')!.classList.contains('tut-hl')).toBe(true);
     expect(document.getElementById('tut-text')!.textContent).toBe(TUT_CARDS['tut-zoom'].touch);
@@ -185,7 +186,7 @@ describe('п24.5: createTutorial — черга, кнопки, тумблер, �
     t.observe(battle());
     expect(card()).toBe('tut-select');
     t.observe(battle({ selected: { ap: 10, overwatch: true }, battleEvents: [move] }));
-    expect(hints['tut-move']).toBe(true); // хід уже зроблено — «Хід» не потрібен
+    expect(hints['tut-move']).toBe(false); // хід уже зроблено — «Хід» не потрібен (п41.3: false — не показано)
     expect(card()).toBeNull();
     expect(document.getElementById('tut-count')).not.toBeNull(); // розмітку лишаємо, картку сховано
     t.observe(battle({ selected: { ap: 10, overwatch: true } }));
@@ -197,7 +198,7 @@ describe('п24.5: createTutorial — черга, кнопки, тумблер, �
     t.observe(battle({ probeDetected: true, playerTurn: false }));
     expect(card()).toBeNull(); // зонд виявлено, але бій — «Зонд» не з'являється і не стоїть у черзі
     expect(t.queued()).toEqual([]);
-    expect(hints['tut-geo']).toBe(true); // бій закриває «Зонд» (місія вже йде)
+    expect(hints['tut-geo']).toBe(false); // бій закриває «Зонд» (місія вже йде; п41.3: без показу — false)
     hints = defaultHints();
     const u = make();
     u.observe(facts({ probeDetected: true }));
@@ -243,7 +244,7 @@ describe('п24.5: createTutorial — черга, кнопки, тумблер, �
     expect(t.queued()).toEqual([]);
   });
 
-  it('«Пропустити навчання» — усі ключі показано, черга порожня; reset — без змін у hints', () => {
+  it('«Пропустити навчання» — усі ключі пройдено (непоказані — false), черга порожня; reset — без змін у hints', () => {
     const t = make();
     t.observe(battle({ touch: true }));
     t.reset();
@@ -254,7 +255,8 @@ describe('п24.5: createTutorial — черга, кнопки, тумблер, �
     expect(card()).toBe('tut-zoom');
     click('btn-tut-skip');
     expect(card()).toBeNull();
-    for (const k of TUT_KEYS) expect(hints[k]).toBe(true);
+    // п41.3: показані — true, пропущені — false; пройдено все
+    for (const k of TUT_KEYS) expect(hints[k]).toBe(k === 'tut-select' || k === 'tut-zoom');
     t.observe(battle({ enemySeen: true, coverPreview: true }));
     expect(card()).toBeNull();
   });

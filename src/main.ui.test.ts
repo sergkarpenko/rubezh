@@ -860,6 +860,7 @@ describePage('панель збереження: 3 слоти, лише на г�
     // п41.3: картки навчання й поради Яреми, що чекають у черзі, — закрити до сейва: інакше перша з них покажеться
     // після завантаження й допише свій ключ у hints (показ — не зміна гри, але сейви тоді різняться)
     for (let i = 0; i < 20 && !$('tut-card').classList.contains('hidden'); i++) btn('btn-tut-ok').click();
+    expect($('tut-card').classList.contains('hidden')).toBe(true); // аудит PR #785: черга порожня
 
     btn('btn-save-1').click();
     expect($('log').textContent).toContain('Збережено: слот 1');

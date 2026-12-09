@@ -128,15 +128,15 @@ export const TUT_CARDS: Record<TutKey, TutCard> = {
   'tut-adv-credits': advice(ADVISOR_TEXTS['tut-adv-credits'], ADVICE_TARGETS['tut-adv-credits']),
 };
 
-/** п41.2: чи все навчання вже показано. Поради враховуються, лише коли застосунок їх показує (`advisor`, п41.3). */
+/** п41.2: чи все навчання вже пройдено (показано — true, закрито без показу — false, п41.3). Поради враховуються, лише коли застосунок їх показує (`advisor`, п41.3). */
 export function tutorialComplete(h: HintFlags, advisor = false): boolean {
-  return TUT_KEYS.every((k) => h[k] === true || (!advisor && TUT_CARDS[k].advisor === true));
+  return TUT_KEYS.every((k) => h[k] !== undefined || (!advisor && TUT_CARDS[k].advisor === true));
 }
 
 /**
- * п41.3 (ADR-0279, «лише показані картки»; аудит PR #784): лічильник «N з M» — N — скільки карток навчання партія
- * вже пройшла разом з поточною (ключ у `Party.hints`: показана або закрита дією до показу — сейв інакше їх не
- * розрізняє), M — скільки їх доступно на цьому вказівнику («Масштаб» — лише дотик). До п41.3 N був позицією в
+ * п41.3 (ADR-0279, «лише показані картки»; аудит PR #784): лічильник «N з M» — N — скільки карток навчання вже
+ * показано в партії разом з поточною (ключ `true` у `Party.hints`; закрита дією до показу чи «Пропустити» — `false`,
+ * у N не йде), M — скільки їх доступно на цьому вказівнику («Масштаб» — лише дотик). До п41.3 N був позицією в
  * переліку — перша картка геосцени підписувалась «7 з 8», ніби попередні пропущено.
  */
 export function tutorialCount(h: HintFlags, cur: TutKey, touch: boolean): { shown: number; total: number } {
@@ -244,7 +244,7 @@ export interface Tutorial {
   queued(): readonly TutKey[];
   enabled(): boolean;
   toggle(): boolean; // тумблер «Навчання»; вимкнено — картку сховано, черга порожня
-  skip(): void; // «Пропустити навчання»: усі ключі навчання партії — показано
+  skip(): void; // «Пропустити навчання»: усі ключі навчання партії — пройдено (непоказані — false, п41.3)
   reset(): void; // нова чи завантажена партія, вихід: черга і картка — порожні
   place(): void; // розмістити картку повз підсвічений елемент (resize)
 }
@@ -276,8 +276,13 @@ export function createTutorial(deps: TutorialDeps): Tutorial {
   let advisorFresh = true; // п41.2: перший знімок порад партії — минулі події без карток (advisorSignal, first)
   const box = typeof document === 'undefined' ? null : document.getElementById('tut-card'); // node-тести main.ts — без DOM
 
-  const shown = (h: HintFlags, k: TutKey): boolean => h[k] === true;
-  const fits = (k: TutKey): boolean => TUT_CARDS[k].battle === inBattle && (TUT_CARDS[k].touchOnly !== true || touch);
+  // п41.3: ключ є — картку пройдено (true — показано, false — закрито дією до показу чи «Пропустити»)
+  const shown = (h: HintFlags, k: TutKey): boolean => h[k] !== undefined;
+  // аудит PR #785: порада — лише коли застосунок передав факти порад (геосцена); на екрані результату бою (не бій, але
+  // без фактів) порада з черги не виринає — подія могла минути, а `drop` без фактів не приходить
+  let advisorLive = false;
+  const fits = (k: TutKey): boolean =>
+    TUT_CARDS[k].battle === inBattle && (TUT_CARDS[k].touchOnly !== true || touch) && (TUT_CARDS[k].advisor !== true || advisorLive);
 
   function unhighlight(): void {
     for (const e of document.querySelectorAll('.tut-hl')) e.classList.remove('tut-hl');
@@ -379,13 +384,14 @@ export function createTutorial(deps: TutorialDeps): Tutorial {
     if (!on || h === null) return;
     const prev = cur;
     inBattle = f.inBattle;
+    advisorLive = f.advisor !== undefined;
     const sig = tutorialSignals(f, advisorFresh && !f.inBattle && f.advisor !== undefined);
     if (!f.inBattle && f.advisor !== undefined) advisorFresh = false;
     for (const k of sig.done) {
       if (cur === k) cur = null;
       const i = queue.indexOf(k);
       if (i >= 0) queue.splice(i, 1);
-      h[k] = true; // дію вже зроблено — картка не потрібна
+      h[k] ??= false; // дію вже зроблено — картка не потрібна (п41.3: false — не показано, лічильник її не рахує)
     }
     for (const k of sig.close) {
       if (cur === k) cur = null; // показано — ключ уже записано
@@ -404,7 +410,7 @@ export function createTutorial(deps: TutorialDeps): Tutorial {
 
   function skip(): void {
     const h = deps.hints();
-    if (h !== null) for (const k of TUT_KEYS) h[k] = true;
+    if (h !== null) for (const k of TUT_KEYS) h[k] ??= false; // п41.3: пропущені — false, показані лишаються true
     queue.length = 0;
     cur = null;
     render();
