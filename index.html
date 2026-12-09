@@ -3067,11 +3067,19 @@
       #settings-dialog > * {
         margin: auto 0;
       }
-      /* п28.4 (ADR-0231): перемикач теми — три кнопки в ряд (на вузькому — переносяться), обрана — як «Місто · База» */
+      /* п28.4 (ADR-0231): перемикач теми — три кнопки в ряд, обрана — як «Місто · База». п41.6 (Т.412, ADR-0279 UX 5,
+         270 (д)): компактніший ряд — завжди один ряд трьох рівних кнопок (на телефоні раніше переносився у два ряди, і вікно
+         «Налаштування» на 375 × 667 виходило за висоту); вузька кнопка переносить назву у два рядки, а не весь ряд */
       #settings-theme {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 4px;
+      }
+      #settings-theme button {
+        padding-left: 4px;
+        padding-right: 4px;
+        line-height: 1.15;
+        text-wrap: balance;
       }
       #settings-theme button[aria-pressed='true'] {
         background: rgb(var(--action));

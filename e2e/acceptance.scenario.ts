@@ -2526,6 +2526,9 @@ test('п29.10: «Грім», модуль, броня, шашка й глушн�
     expect(m.field, w + '×' + h + ': поле бою не зникло').toBeGreaterThan(300);
   }
   await page.setViewportSize({ width: 1366, height: 768 });
+  // п41.6 (Т.412, ADR-0279 UX 4, 284 (ж)): на 1366 × 768 14 плиток — у два стовпчики (64 + 6 + 64 = 134 px)
+  const cols = await page.evaluate(() => getComputedStyle(document.getElementById('btoolbar')!).gridTemplateColumns);
+  expect(cols, '1366 × 768: тулбар із 14 плитками — два стовпчики').toBe('64px 64px');
   await page.locator('#bsquad .sq-card:has([data-weapon="launcher"])').click();
   await page.locator('#btn-heavy').click(); // плитка — гілка heavy в onAction (main.ts)
   await expect(page.locator('#binfo')).toContainText('снаряд: тапніть видиму клітинку');
@@ -4099,6 +4102,23 @@ for (const win of [
       await expect(page.locator('#tut-title')).toHaveText('Порада');
       await expect(page.locator('#tut-card .story-face')).toBeVisible();
       await expect(page.locator('#tut-count')).toHaveText('Навчання · 1 з 16');
+      // п41.6 (Т.412, аудит PR #785): на вкладці «Вузол» порада 4 підсвічує «Лабораторію» на картині бази й не накриває її
+      const baseTab = page.locator('#geo-tab-base');
+      if (await baseTab.isVisible()) {
+        await baseTab.tap();
+        const lab = page.locator('#base-view .bv-place[data-kind="lab"]');
+        await expect(lab).toHaveClass(/tut-hl/);
+        const g = await page.evaluate(() => {
+          const r = (s: string): number[] => {
+            const b = document.querySelector(s)!.getBoundingClientRect();
+            return [b.left, b.top, b.right, b.bottom];
+          };
+          return { card: r('#tut-card'), lab: r('#base-view .bv-place[data-kind="lab"]') };
+        });
+        const crosses = g.card[0] < g.lab[2] && g.lab[0] < g.card[2] && g.card[1] < g.lab[3] && g.lab[1] < g.card[3];
+        expect(crosses, 'порада 4 накриває «Лабораторію» на картині бази: ' + JSON.stringify(g)).toBe(false);
+        await openProbes(page);
+      }
       await page.locator('#btn-tut-ok').tap();
       expect(await shown()).toBeNull();
       if (win.journal === true) {
@@ -4743,6 +4763,21 @@ test('п28.4: теми кольору — перемикач у «Налашту
     return { inside: bs.every((b) => b.left >= d.left && b.right <= d.right), wide: document.documentElement.scrollWidth <= innerWidth };
   });
   expect(fit).toEqual({ inside: true, wide: true });
+  // п41.6 (Т.412, ADR-0279 UX 5, 270 (д)): компактніший ряд тем — три кнопки одним рядом і на 320 px; на 375 × 667
+  // «Налаштування» без прокрутки (до кроку ряд переносився у два, і вікно було на 16 px вищим за вікно браузера)
+  for (const [w, h] of [
+    [375, 667],
+    [320, 568],
+  ] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    const row = await page.evaluate(() => {
+      const d = document.getElementById('settings-dialog')!;
+      const tops = [...document.querySelectorAll('#settings-theme button')].map((b) => Math.round(b.getBoundingClientRect().top));
+      return { rows: new Set(tops).size, scroll: d.scrollHeight - d.clientHeight };
+    });
+    expect(row.rows, `${w} × ${h}: кнопки теми — не одним рядом`).toBe(1);
+    if (w === 375) expect(row.scroll, '375 × 667: «Налаштування» прокручуються').toBeLessThanOrEqual(0);
+  }
   // п34.3 (Т.352, ADR-0267 П6): вікна поверх гри — непрозора панель «Нової партії», текст гри під ними не просвічує
   const panels = await page.evaluate(() =>
     [...document.querySelectorAll('.screen-dialog:not(.story-box)')].map((d) => {

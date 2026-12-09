@@ -1323,6 +1323,8 @@ if (typeof document !== 'undefined') {
   );
   document.addEventListener('click', (e) => {
     if (ui.mission === null && (e.target as Element | null)?.closest?.('#geo-tabs') != null) tutorialObserve();
+    // п41.6 (Т.412): вкладка «Вузол» чи «Місто · База» відкрили картину бази — картка поради стає повз підсвічене приміщення
+    if (ui.mission === null && (e.target as Element | null)?.closest?.('#geo-tabs, #geo-view') != null) tutorial.place();
   });
   // аудит PR #569: вікно відкрилось чи закрилось без renderAll («Меню», «Налаштування») — картку сховати чи повернути
   const overlayWatch = new MutationObserver(() => tutorialObserve());

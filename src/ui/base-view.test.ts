@@ -91,6 +91,10 @@ describe('п25.3: картина — місця й картки', () => {
     expect(document.querySelectorAll('#base-view .bv-place')).toHaveLength(12);
     expect(q('#bv-place-0').getAttribute('aria-label')).toBe('Місце 1: Лабораторія I');
     expect(q('#bv-place-1').getAttribute('aria-label')).toBe('Місце 2: Кузня');
+    // п41.6 (Т.412): вид приміщення — для підсвітки поради «Лабораторії»; порожнє місце — без нього
+    expect(q('#bv-place-0').dataset.kind).toBe('lab');
+    expect(q('#bv-place-1').dataset.kind).toBe('forge');
+    expect(q('#bv-place-11').dataset.kind).toBeUndefined();
     expect(document.querySelectorAll('#base-view .bv-place.empty')).toHaveLength(10);
     expect(q('#bv-dock')).not.toBeNull();
   });
