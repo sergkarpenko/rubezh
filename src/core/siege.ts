@@ -77,7 +77,7 @@ export function enterSiege(party: Party): void {
   settleTail(party, LATE_VICTORIES); // до останньої перемоги: третьої чи в «Зраді»
   const day = geoDay(party.geo);
   c.status = 'триває';
-  c.siege = { day, stormDay: day, assaults: 0 };
+  c.siege = { day, stormDay: day, assaults: 0 }; // 1-ша доба минає без штурму району (як «Обряд» «Зради»)
   c.incidents.list = []; // інциденти — без старих вікон; під час облоги нових немає (campaignTick)
   c.incidents.day = day;
   log.push({ type: 'siege_start', threat: c.threat, minute: party.geo.minute });
@@ -157,6 +157,8 @@ export function lastStandOpen(party: Pick<Party, 'campaign' | 'geo'>): boolean {
 export function completeLastStand(party: Party, outcome: 'перемога' | 'поразка' | 'евакуйовано'): void {
   if (!lastStandOpen(party)) throw new Error('«Остання оборона» зараз недоступна');
   const c = party.campaign;
+  // аудит PR #757: штурм бази, що чекає бою, — спершу він (інакше лишився б після перемоги)
+  if (c.assaultPending) throw new Error('Спершу — штурм бази');
   const s = c.siege as SiegeState;
   const minute = party.geo.minute;
   if (outcome !== 'перемога') {
@@ -213,6 +215,8 @@ export function validSiege(v: unknown, c: { status: unknown; third?: unknown; de
   if (!int(s.assaults) || (s.assaults as number) > SIEGE_ASSAULT_DAYS.filter((d) => d <= reached).length) return false;
   const won = s.victoryDay !== undefined || s.score !== undefined;
   if (won && (!int(s.victoryDay, day + SIEGE_DAYS - 1) || !validScore(s.score) || s.storm !== undefined)) return false;
+  // аудит PR #757: до перемоги тік уже дійшов до її доби й зарахував обидва штурми бази
+  if (won && ((s.stormDay as number) < (s.victoryDay as number) || s.assaults !== SIEGE_ASSAULT_DAYS.length)) return false;
   if (s.finaleReadyAt !== undefined && (!int(s.finaleReadyAt) || won || reached < SIEGE_DAYS)) return false;
   if (s.finaleReadyAt === undefined && !won && reached >= SIEGE_DAYS) return false; // тік відкриває бій тієї ж доби
   if (typeof c.defeatDay === 'number' && c.defeatDay < day) return false;

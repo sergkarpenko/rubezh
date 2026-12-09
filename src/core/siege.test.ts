@@ -192,6 +192,9 @@ describe('п40.2: штурми бази й «Остання оборона» (AD
     expect(siegeDay(p.campaign.siege!, geoDay(p.geo))).toBe(4);
     expect(p.campaign.assaultPending).toBe(true);
     expect(p.geo.log.filter((e) => e.type === 'siege_assault')).toMatchObject([{ n: 1, merged: false }]);
+    expect(p.campaign.assaults ?? 0).toBe(0); // порогу загрози не було — сейв однаково читається (аудит PR #757)
+    const json = serializeParty(p);
+    expect(serializeParty(deserializeParty(json))).toBe(json);
     completeAssault(p, 'перемога');
     toSiegeDay(p, 7);
     p.campaign.threat = 60; // поріг 60 — штурм тим самим тіком, що й 8-ма доба
@@ -213,6 +216,9 @@ describe('п40.2: штурми бази й «Остання оборона» (AD
     expect(() => completeLastStand(p, 'перемога')).toThrow();
     toSiegeDay(p, SIEGE_DAYS);
     expect(lastStandOpen(p)).toBe(true);
+    p.campaign.assaultPending = true;
+    expect(() => completeLastStand(p, 'перемога')).toThrow('Спершу — штурм бази');
+    p.campaign.assaultPending = false;
     expect(count(p, 'last_stand_open')).toBe(1);
     completeLastStand(p, 'поразка');
     tick(p);
@@ -232,6 +238,9 @@ describe('п40.2: штурми бази й «Остання оборона» (AD
     expect(siegeEnemies(p.campaign, geoDay(p.geo))).toBe(0);
     const json = serializeParty(p);
     expect(serializeParty(deserializeParty(json))).toBe(json);
+    const won = JSON.parse(json);
+    won.state.campaign.siege.assaults = 1; // перемога без другого штурму бази — неможлива
+    expect(() => deserializeParty(JSON.stringify(won))).toThrow('«Облога міста»');
   });
 
   it('після перемоги — «Нова гра+», «Тримати місто» і «Зрада», якщо її не було; облоги вдруге немає', () => {

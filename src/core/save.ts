@@ -879,7 +879,8 @@ function parseSave(json: string): SaveData {
     ((ccsv.assaults !== undefined &&
       (!Number.isInteger(ccsv.assaults) || ccsv.assaults < 0 || ccsv.assaults > ASSAULT_THRESHOLDS.length)) ||
       (ccsv.assaultPending !== undefined && typeof ccsv.assaultPending !== 'boolean') ||
-      (ccsv.assaultPending === true && (ccsv.assaults ?? 0) === 0) ||
+      // п40.2 (ADR-0277; аудит PR #757): штурм бази облоги чекає бою і без порогу загрози
+      (ccsv.assaultPending === true && (ccsv.assaults ?? 0) === 0 && !((ccsv.siege?.assaults ?? 0) > 0)) ||
       (ccsv.gateReadyAt !== undefined && (!Number.isInteger(ccsv.gateReadyAt) || ccsv.gateReadyAt < 0)) ||
       (!hasThreat(data.version) && (ccsv.assaults !== undefined || ccsv.assaultPending !== undefined || ccsv.gateReadyAt !== undefined)))
   ) {
