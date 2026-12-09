@@ -5,18 +5,26 @@ import type { GameState } from './combat';
 import { geoDay } from './geo';
 import { CAMPAIGN_POLICY, partyBotLastStandStep, partyBotStormStep, simulateParty } from './party-bot';
 import { INCIDENT_WINDOW_MINUTES } from './incidents';
-import { INCIDENT_ALIENS } from './mission';
+import { createStormMission } from './mission';
+import { bonusEnemies } from './campaign';
 import { canEnterSiege, enterSiege, rollStorm, siegeEnemies, type SiegeState } from './siege';
 import { createParty, deserializeParty, serializeParty, type Party } from './save';
 
-// стан бою кожного autoBattle — щоб звірити склад і дозор
-const battles = vi.hoisted(() => [] as { state: unknown; hold: unknown }[]);
+// стан бою кожного autoBattle — щоб звірити склад (на старті бою, до хвиль) і дозор
+const battles = vi.hoisted(() => [] as { state: unknown; hold: unknown; aliens: number; squad: number }[]);
 vi.mock('./ai-bot', async (orig) => {
   const m = await orig<typeof import('./ai-bot')>();
   return {
     ...m,
     autoBattle: (...args: Parameters<typeof m.autoBattle>) => {
-      battles.push({ state: args[0], hold: args[3] });
+      const st = args[0] as GameState;
+      const units = st.units;
+      battles.push({
+        state: args[0],
+        hold: args[3],
+        aliens: units.filter((u) => u.side === 'alien').length,
+        squad: units.filter((u) => u.side === 'player' && u.turret !== true && u.id !== st.defense?.id).length, // без генератора
+      });
       return m.autoBattle(...args);
     },
   };
@@ -43,7 +51,6 @@ function inSiege(): Party {
   return p;
 }
 const siege = (p: Party): SiegeState => p.campaign.siege as SiegeState;
-const aliens = (st: GameState): number => st.units.filter((u) => u.side === 'alien').length;
 
 describe('п40.5: бот партії в «Облозі міста»', () => {
   it('кроки штурму району й «Останньої оборони» — no-op поза облогою, без штурму і до 10-ї доби', () => {
@@ -66,22 +73,34 @@ describe('п40.5: бот партії в «Облозі міста»', () => {
     expect(siegeEnemies(p.campaign, geoDay(p.geo))).toBe(2);
     const missionless = partyBotStormStep(p, { ...CAMPAIGN_POLICY, missions: false });
     expect(missionless.fought).toBe(false);
+    const q = serializeParty(p); // копія до бою — еталон складу
     const r = partyBotStormStep(p, CAMPAIGN_POLICY);
     expect(r.fought).toBe(true);
     expect(battles).toHaveLength(1);
     expect(battles[0].hold).toBe(false); // як інцидент «Оборона»: incidentHold політики — лише «Якір» і «Ескорт»
     const st = battles[0].state as GameState;
     expect(st.defense).toBeDefined();
-    // склад на старті: INCIDENT_ALIENS + надбавки (НГ+ — 0, загін ≤ 3 — без extraEnemies) + облога; хвилі — пізніше
+    // аудит PR #774: склад на старті (до хвиль) — як той самий бій з надбавкою облоги (+2) і не як без неї
     expect(st.waves?.length).toBeGreaterThan(0);
-    expect(aliens(st)).toBeGreaterThanOrEqual(INCIDENT_ALIENS + 2);
+    const ref = (extra: number): number => {
+      const c = deserializeParty(q);
+      const m = createStormMission(c.geo, roll.region, {
+        squad: c.roster.soldiers.slice(0, battles[0].squad),
+        threat: c.campaign.threat,
+        preset: c.campaign.preset,
+        ngEnemies: bonusEnemies(c) + extra,
+      });
+      return m.state.units.filter((u) => u.side === 'alien').length;
+    };
+    expect(battles[0].aliens).toBe(ref(2));
+    expect(battles[0].aliens).toBeGreaterThan(ref(0));
     expect(s.storm).toBeUndefined();
     const last = p.geo.log.filter((e) => e.type === 'storm_won' || e.type === 'storm_lost');
     expect(last).toHaveLength(1);
     expect(last[0].type).toBe(r.outcome === 'перемога' ? 'storm_won' : 'storm_lost');
   }, 30_000);
 
-  it('«Остання оборона»: спершу штурм бази; бій на мапі бази з турелями й хвилями; поразка — повтор через добу', () => {
+  it('«Остання оборона»: спершу штурм бази; бій на мапі бази з турелями й хвилями; наслідки — completeLastStand', () => {
     const p = inSiege();
     const s = siege(p);
     s.finaleReadyAt = p.geo.minute;
@@ -115,5 +134,22 @@ describe('п40.5: бот партії в «Облозі міста»', () => {
     const c = simulateParty(2, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, second: true, third: true });
     expect(c.siegeDay).toBeUndefined();
     expect([c.stormsFought, c.lastStandAttempts]).toEqual([0, 0]);
+  }, 180_000);
+
+  it('simulateParty з betrayal і siege: спершу «Зрада», після перемоги в ній — облога (ADR-0277 п. 1)', () => {
+    const log: string[] = [];
+    const r = simulateParty(2, 'легкий', {
+      policy: CAMPAIGN_POLICY,
+      incidents: true,
+      second: true,
+      third: true,
+      betrayal: true,
+      siege: true,
+      onTick: (p) => log.push(...p.geo.log.slice(log.length).map((e) => e.type)),
+    });
+    expect(log).toContain('betrayal_victory');
+    expect(r.siegeDay).toBeGreaterThan(r.thirdVictoryDay as number);
+    expect(log.indexOf('siege_start')).toBeGreaterThan(log.indexOf('betrayal_victory'));
+    expect(r.stormsFought).toBeGreaterThanOrEqual(1);
   }, 180_000);
 });

@@ -1406,8 +1406,9 @@ export function partyBotRitualStep(party: Party, policy: PartyBotPolicy): Campai
   return { fought: true, outcome: b.outcome, lost: b.lost, wounded: b.wounded };
 }
 
-// п40.5 (ADR-0277 «Бот»): «Штурм району» — щойно є і загін повний, як інцидент: «Оборона» без дозору (тримаючи позицію,
-// загін генератор не прикриває; `incidentHold` політики «Оборони» не має). Надбавки — НГ+ і облоги, як launchStorm.
+// п40.5 (ADR-0277 «Бот»): «Штурм району» — щойно є і загін повний, як інцидент. Дозор: «оборона» є в `incidentHold`
+// політики — за `policy.hold` (botCampaignBattle), інакше без дозору; у CAMPAIGN_POLICY «Оборони» там немає — без дозору,
+// як інцидент «Оборона» (тримаючи позицію, загін генератор не прикриває). Надбавки — НГ+ і облоги, як launchStorm.
 export function partyBotStormStep(party: Party, policy: PartyBotPolicy): CampaignBattleInfo {
   const info: CampaignBattleInfo = { fought: false, outcome: null, lost: 0, wounded: 0 };
   const storm = party.campaign.siege?.storm;
@@ -1432,7 +1433,9 @@ export function partyBotStormStep(party: Party, policy: PartyBotPolicy): Campaig
 }
 
 // п40.5 (ADR-0277 «Бот»): «Остання оборона» — щойно відкрита, штурм бази не чекає і загін готовий (умови Брами); бій —
-// як штурм бази (дозор за політикою). Евакуації немає: не перемога — поразка.
+// як штурм бази (дозор за політикою). Евакуації немає: не перемога — поразка. На відміну від штурму бази (б'ється одразу
+// будь-яким складом) бот чекає повного загону: «Останню оборону» гравець запускає сам, як фінали; зависнути не може —
+// пропущені штурми районів (+10 загрози щодоби) ведуть до поразки (probe: горизонт 0 %).
 export function partyBotLastStandStep(party: Party, policy: PartyBotPolicy): CampaignBattleInfo {
   const info: CampaignBattleInfo = { fought: false, outcome: null, lost: 0, wounded: 0 };
   if (!policy.missions || party.campaign.assaultPending === true || !lastStandOpen(party) || !finalSquadReady(party, policy)) return info;
