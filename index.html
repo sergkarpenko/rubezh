@@ -525,8 +525,8 @@
       /* тонша рамка: смуга в один рядок (≈ 44 px) — розгорнутому журналу з мишею лишається ≥ 200 px стрічки на
          1440 × 900, місцям картини бази — ≥ 44 px на 1194 × 834 (ADR-0201) */
       body.panel-frame section.panel#goal-panel {
-        border-width: 8px 12px;
-        border-image-width: 8px 12px;
+        border-width: 8px;
+        border-image-width: 8px;
       }
       #goal-panel h2 {
         margin: 0;
@@ -547,10 +547,23 @@
         flex-wrap: nowrap;
         align-items: baseline;
         white-space: nowrap;
+        overflow: hidden; /* п39.4: рядок не виходить за смугу — інакше на 667 × 375 сторінка ширша за вікно на 40 px */
       }
       #goal-panel:not(.open) .goal-chain {
         order: -1;
         flex: none;
+      }
+      /* п39.4 (аудит PR #750): де рядок не вміщається (на main він виходив за смугу: 1024 × 768 — на 45 px, iPad в альбомі —
+         на 163 px поверх «Ангара»), ланцюжок стискається в один рядок з трьома крапками (рядком тексту, а не сіткою, —
+         інакше переноситься й смуга вища на 24 px), «Бракує» лишає собі 80 px, як на main; повністю — тапом */
+      @media (min-width: 701px) {
+        #goal-panel:not(.open) .goal-chain {
+          display: block;
+          flex: 0 1 auto;
+          min-width: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
       }
       #goal-panel:not(.open) .goal-lack {
         flex: 1 1 0;
@@ -560,8 +573,9 @@
         color: rgb(var(--nk-62));
         font-size: 13px;
       }
-      /* телефон у портреті: ланцюжок переноситься, «Бракує» — рядком нижче */
-      @media (max-width: 600px) {
+      /* телефон у портреті: ланцюжок переноситься, «Бракує» — рядком нижче; п39.4 (аудит PR #750) — і в альбомі телефона
+         до 700 px (667 × 375: до п39.4 «Бракує» виходило за вікно на 40 px) */
+      @media (max-width: 700px) {
         #goal-panel:not(.open) #campaign-goal {
           flex-wrap: wrap;
           white-space: normal;
@@ -652,27 +666,30 @@
           0 12px 32px rgba(0, 0, 0, 0.4);
       }
       /* П14.6 (ADR-0072): рамка панелей 9-slice — CSS border-image з ассета
-         assets/panel-frame.webp (1298×684; джерело — успішна генерація Gemini, обрана власником):
-         slice-лінії — за межі орнаментальних «кап» кутів (top 265 / right 345 /
-         bottom 265 / left 345; фідбек П14.6: орнаментальні «капи» кутів ~345x265 — тонкі slice-лінії різали їх, рештки розтягувалися на довгих панелях), repeat: stretch, БЕЗ fill — центральна зона
+         assets/panel-frame.webp (ассет і slice — з п39.4, див. нижче; до п39.4 — 1298×684 і slice 265 / 345 за
+         орнаментальними «капами» кутів), repeat: stretch, БЕЗ fill — центральна зона
          відкидається, фон панелей лишається кодовим (рішення власника:
          рамка — не фон панелі). Застосовується ЛИШЕ після успішного
          завантаження ассета: клас .panel-frame і --panel-frame-url ставить
          src/ui/panel-frame.ts; при !loaded (headless/офлайн/без файла)
          панелі лишаються з чинною кодовою рамкою вище — фолбек ADR-0072
          (прецедент лого П13.4), тести від ассета не залежать */
+      /* п39.4 (ADR-0276 п. 4): рамка — тонка мальована з Gemini (assets/panel-frame*.webp 1298 × 710,
+         scripts/assets/convert_frame_t394.py): кутові скоби ≈ 110 px джерела → slice 112 з усіх боків,
+         смуга 14 px (шапка 12 px) замість 26 × 33; товщини медіазапитів нижче — квадратні
+         й не більші за чинні до п39.4 — вміст ширший на 4–12 px (гейт e2e/panel-frame.scenario.ts) */
       body.panel-frame section.panel {
-        border-width: 26px 33px;
+        border-width: 14px;
         border-style: solid;
         border-color: transparent;
-        border-image: var(--panel-frame-url) 265 345 265 345 / 26px 33px stretch;
+        border-image: var(--panel-frame-url) 112 / 14px stretch;
         border-radius: 0;
       }
       body.panel-frame header#topbar {
-        border-width: 20px 26px;
+        border-width: 12px;
         border-style: solid;
         border-color: transparent;
-        border-image: var(--panel-frame-url) 265 345 265 345 / 20px 26px stretch;
+        border-image: var(--panel-frame-url) 112 / 12px stretch;
         border-radius: 0;
       }
       /* Т.123 (ADR-0114): іконки вкладок — векторні (src/ui/icons.ts), svg перед
@@ -3022,8 +3039,20 @@
         margin-right: 4px;
         vertical-align: -3px;
       }
+      /* п39.4 (ADR-0276 п. 5): значок заголовка — у плитці з підсвіткою акценту теми (малюнок той самий, 16 px;
+         плитка 22 × 22 — поле 2 px і обвідка 1 px; кольори — змінні теми, тож плитка перефарбовується з темою) */
       h2 svg.h-icon {
-        filter: drop-shadow(0 0 3px rgb(var(--accent) / 0.5));
+        box-sizing: content-box;
+        padding: 2px;
+        border: 1px solid rgb(var(--accent) / 0.55);
+        border-radius: 5px;
+        margin-right: 7px;
+        vertical-align: -6px;
+        background: linear-gradient(160deg, rgb(var(--accent) / 0.3), rgb(var(--accent) / 0.06) 70%);
+        box-shadow:
+          0 0 6px rgb(var(--accent) / 0.35),
+          inset 0 1px 0 rgb(255 255 255 / 0.14);
+        filter: none;
       }
       /* Т.128: кнопка з іконкою — щільніше, щоб «Вербувати …» лишались в один рядок (рішення власника) */
       #btn-hire,
@@ -3389,12 +3418,12 @@
           font-size: 16px;
         }
         body.panel-frame header#topbar {
-          border-width: 8px 14px;
-          border-image-width: 8px 14px;
+          border-width: 8px;
+          border-image-width: 8px;
         }
         body.panel-frame section.panel {
-          border-width: 14px 18px;
-          border-image-width: 14px 18px;
+          border-width: 12px;
+          border-image-width: 12px;
           padding: 6px;
         }
         main#layout {
@@ -3830,8 +3859,8 @@
           padding: 4px;
         }
         body.panel-frame #layout.in-battle #battle-panel {
-          border-width: 10px 12px;
-          border-image-width: 10px 12px;
+          border-width: 10px;
+          border-image-width: 10px;
         }
         #layout.in-battle #battle-stage {
           flex-direction: column;
@@ -4309,8 +4338,8 @@
         padding: 8px;
       }
       body.geo-tabbed.panel-frame section.panel {
-        border-width: 14px 18px;
-        border-image-width: 14px 18px;
+        border-width: 12px;
+        border-image-width: 12px;
       }
       /* мапа вся між липкою шапкою і смугою (аудит PR #568): ширина — не більша за ту, що дає висоту --gt-map-h
          (src/ui/geo-tabs.ts міряє, скільки лишається від верху канви до смуги), висота — за пропорціями канви 768 × 432;
@@ -4393,8 +4422,8 @@
         gap: 4px 6px;
       }
       body.geo-tabbed.panel-frame header#topbar {
-        border-width: 6px 8px;
-        border-image-width: 6px 8px;
+        border-width: 6px;
+        border-image-width: 6px;
       }
       body.geo-tabbed #topbar > div:first-child {
         display: none;
@@ -4593,8 +4622,8 @@
           row-gap: 4px;
         }
         body.geo-tabbed.panel-frame header#topbar {
-          border-width: 4px 8px;
-          border-image-width: 4px 8px;
+          border-width: 4px;
+          border-image-width: 4px;
         }
         body.geo-tabbed #topbar .chips {
           flex: 1 1 100%;
@@ -4615,8 +4644,8 @@
           padding: 4px;
         }
         body.geo-tabbed.panel-frame #layout section.panel {
-          border-width: 8px 10px;
-          border-image-width: 8px 10px;
+          border-width: 8px;
+          border-image-width: 8px;
         }
         /* картка навчання — по центру вмісту, лівіше за стовпчик смуги (аудит PR: на 568 × 320 накривала «Мапу») */
         body.geo-tabbed #tut-card {

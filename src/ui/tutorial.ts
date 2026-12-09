@@ -242,7 +242,7 @@ export function createTutorial(deps: TutorialDeps): Tutorial {
     box.classList.remove('top');
     const full = t?.getBoundingClientRect();
     if (full === undefined || (full.width === 0 && full.height === 0)) return;
-    // аудит PR #569: підсвітка, вища за вікно, — лише її видима частина; угору — лише коли там перекриття строго менше
+    // аудит PR #569: підсвітка, вища за вікно, — лише її видима частина; угору — лише коли там перекриття менше (п39.4 — помітно, ≤ 90 %)
     // (інакше картка на 1366 × 768 ставала на кнопки часу в шапці)
     const top = Math.max(full.top, 0);
     const bottom = Math.min(full.bottom, window.innerHeight);
@@ -250,7 +250,9 @@ export function createTutorial(deps: TutorialDeps): Tutorial {
     const down = overlap(box.getBoundingClientRect(), r);
     if (down === 0) return;
     box.classList.add('top');
-    if (overlap(box.getBoundingClientRect(), r) >= down) box.classList.remove('top');
+    // п39.4: угору — лише коли перекриття там помітно менше (≤ 90 %): майже рівні перекриття (картка «Кузні» на 390 × 844 —
+    // 141 проти 142 рядків) ставили навчання на «✕» картки приміщення, і різниця в 1–2 px рамки перемикала місце
+    if (overlap(box.getBoundingClientRect(), r) > down * 0.9) box.classList.remove('top');
   }
 
   function render(): void {

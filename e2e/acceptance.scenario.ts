@@ -542,13 +542,13 @@ test('сценарій приймання ADR-0030: партія → місія 
     await expect(page.locator('#ops button.mission').first()).toBeVisible();
     await expect(page.locator('#status-tabs, [data-tab]')).toHaveCount(0);
     // Т.128 (ADR-0117): іконки заголовків панелей колонки і кнопки вербування — у рядку перед текстом
-    await expectIcons(page, '#status section.panel:not(.hidden) h2 svg.h-icon', 16, 3, 'y'); // «Фінанси», «Райони» (п39.2) і «Ростер»
+    await expectIcons(page, '#status section.panel:not(.hidden) h2 svg.h-icon', 22, 3, 'y'); // «Фінанси», «Райони» (п39.2) і «Ростер»
     await expectIcons(page, '#btn-hire svg.btn-icon', 16, 1, 'y');
-    await expectIcons(page, '#ops-panel h2 svg.h-icon', 16, 1, 'y');
+    await expectIcons(page, '#ops-panel h2 svg.h-icon', 22, 1, 'y');
     // п19.4: середня колонка — три панелі (п28.2: інциденти — рядки «Операцій»); п39.2 (ADR-0276 п. 1) — лише «Ангар»,
     // «Мета кампанії» — смугою над мапою, «Райони» — у правій колонці
-    await expectIcons(page, '#mid section.panel:not(.hidden) h2 svg.h-icon', 16, 1, 'y');
-    await expectIcons(page, '#goal-panel h2 svg.h-icon', 16, 1, 'y');
+    await expectIcons(page, '#mid section.panel:not(.hidden) h2 svg.h-icon', 22, 1, 'y');
+    await expectIcons(page, '#goal-panel h2 svg.h-icon', 22, 1, 'y');
     // заголовок «Операції» з іконкою — в один рядок
     expect(await page.locator('#ops-panel h2').evaluate((h) => h.getBoundingClientRect().height)).toBeLessThan(24);
     await expectLook(page); // Т.124: вигляд набору інтерфейсу
@@ -1675,7 +1675,7 @@ test('сценарій приймання ADR-0030: партія → місія 
     const saved = mirror.clock();
     await openSave(page); // Т.128: «Збереження» — вікно з «Меню»; фокус на «Закрити»
     await expect(page.locator('#btn-save-close')).toBeFocused();
-    await expectIcons(page, '#save-dialog h2 svg.h-icon', 16, 1, 'y'); // Т.128: іконка заголовка вікна
+    await expectIcons(page, '#save-dialog h2 svg.h-icon', 22, 1, 'y'); // Т.128: іконка заголовка вікна
     await page.locator('#btn-save-1').click();
     await expect(page.locator('#log')).toContainText('Збережено: слот 1.');
     await expect(page.locator('#save-dialog')).toBeVisible(); // «Зберегти» вікно не закриває
