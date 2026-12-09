@@ -7,6 +7,18 @@ import { describe, expect, it } from 'vitest';
 import readmeRaw from '../README.md?raw';
 import { NODE_HP, NODE_WANT, HEART_ENEMIES, HEART_ESCORT } from './core/assault';
 import { BETRAYAL_FINALE_TURNS, BETRAYAL_FINALE_TURNS_EASY } from './core/betrayal';
+import {
+  LAST_STAND_LOST,
+  LAST_STAND_RETRY_MINUTES,
+  LAST_STAND_TURNS,
+  LAST_STAND_WAVES,
+  SIEGE_ASSAULT_DAYS,
+  SIEGE_DAYS,
+  SIEGE_ENEMY_DAYS,
+  SIEGE_STORM_THREAT,
+  SIEGE_STORM_TRUST,
+} from './core/siege';
+import { STORY_CARDS } from './core/story';
 import { FINALE_ESCORT, FINALE_ESCORT_BY_PRESET } from './core/third-goal';
 import { CAST_RANGE, MEND_AMOUNT, WARD_AMOUNT } from './core/combat';
 import { ENEMY_KINDS, ENEMY_ORDER, GOLEM_LIMIT, SOLO_KINDS, SWARM_LIMIT, SWARM_SIZE } from './core/enemies';
@@ -184,5 +196,36 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
         '; плюс один, коли бійців п'
     );
     expect(readme).toContain('за ' + BETRAYAL_FINALE_TURNS + ' ходів (на «легкому» — ' + BETRAYAL_FINALE_TURNS_EASY + ')');
+  });
+
+  // п40.6 (Т.405, ADR-0277): «Облога міста» в README — числа ядра
+  it('«Облога міста»: доби, штурми районів і бази, «Остання оборона»', () => {
+    expect(readme).toContain('місто треба втримати ' + SIEGE_DAYS + ' діб');
+    expect(readme).toContain('«Штурм району» (місія «Оборона», вікно ' + INCIDENT_WINDOW_MINUTES / 60 + ' годин;');
+    expect(readme).toContain(
+      'кожні ' +
+        SIEGE_ENEMY_DAYS +
+        ' доби облоги у штурмах +1 ворог; програний, пропущений чи покинутий евакуацією — +' +
+        SIEGE_STORM_THREAT +
+        ' загрози і −' +
+        -SIEGE_STORM_TRUST +
+        ' довіри району'
+    );
+    expect(SIEGE_ASSAULT_DAYS).toEqual([4, 8]); // «На 4-ту і 8-му добу облоги» — з відмінками
+    expect(readme).toContain('На 4-ту і 8-му добу облоги — штурм бази');
+    expect(LAST_STAND_WAVES).toBe(2); // «дві хвилі» — словом
+    expect(LAST_STAND_RETRY_MINUTES).toBe(24 * 60); // «повтор через добу»
+    expect(readme).toContain(
+      'На ' +
+        SIEGE_DAYS +
+        '-ту добу в «Операціях» відкривається «Остання оборона» на мапі бази: склад штурму бази з турелями й дві хвилі по ' +
+        DEFENSE_WAVE +
+        ' ворогів, тримати ' +
+        LAST_STAND_TURNS +
+        ' ходів ворогів, без евакуації'
+    );
+    expect(readme).toContain('програна — +' + LAST_STAND_LOST + ' загрози і повтор через добу');
+    expect(readme).toContain(STORY_CARDS.length + ' сюжетних карток (');
+    expect(readme).toContain('«Облога: доба N з ' + SIEGE_DAYS + '» і шкала з ' + SIEGE_DAYS + ' клітинок');
   });
 });
