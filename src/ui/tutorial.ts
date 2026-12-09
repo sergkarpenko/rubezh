@@ -242,7 +242,7 @@ export function createTutorial(deps: TutorialDeps): Tutorial {
     box.classList.remove('top');
     const full = t?.getBoundingClientRect();
     if (full === undefined || (full.width === 0 && full.height === 0)) return;
-    // аудит PR #569: підсвітка, вища за вікно, — лише її видима частина; угору — лише коли там перекриття строго менше
+    // аудит PR #569: підсвітка, вища за вікно, — лише її видима частина; угору — лише коли там перекриття менше (п39.4 — помітно, ≤ 90 %)
     // (інакше картка на 1366 × 768 ставала на кнопки часу в шапці)
     const top = Math.max(full.top, 0);
     const bottom = Math.min(full.bottom, window.innerHeight);

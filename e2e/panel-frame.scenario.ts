@@ -4,7 +4,8 @@
 // - рамка-картинка завантажена (body.panel-frame) у кожній з трьох тем, смуга не товща за 14 px;
 // - ширина вмісту кожної видимої панелі й шапки (clientWidth без полів) не менша, ніж на main `c6f130b` до п39.4
 //   (числа — замір proto-скриптом кроку на тій збірці, літералами); рамка тонша — вміст ширший на 4–12 px;
-// - сторінка не ширша за вікно (667 × 375 — лише цей гейт: до п39.4 рядок «Бракує» смуги «Мети» виходив за вікно);
+// - сторінка не ширша за вікно (667 × 375: до п39.4 рядок «Бракує» смуги «Мети» виходив за вікно); у смузі «Мети»
+//   «Бракує» не вужче за 80 px, ширше за 700 px смуга в один рядок, до 700 px ланцюжок не обрізано (аудит PR #750);
 // - значок заголовка — плитка 22 × 22 з тлом-градієнтом і обвідкою кольору акценту теми.
 import { expect, test, type Page } from '@playwright/test';
 
@@ -40,8 +41,12 @@ const MAIN: Record<string, Widths[]> = {
     { topbar: 343, Фінанси: 307, 'regions-panel': 307, 'Ростер загону': 307 },
     { topbar: 343, 'base-panel': 307 },
   ],
-  // 667 × 375: до п39.4 «Бракує» смуги «Мети» виходило за вікно на 40 px — тут лише гейт «не ширша за вікно»
-  '667x375': [{}, {}, {}],
+  // 667 × 375: до п39.4 «Бракує» смуги «Мети» виходило за вікно на 40 px
+  '667x375': [
+    { topbar: 635, 'goal-panel': 539, 'geo-panel': 539, 'ops-panel': 539, 'hangar-panel': 539 },
+    { topbar: 635, Фінанси: 539, 'regions-panel': 539, 'Ростер загону': 539 },
+    { topbar: 635, 'base-panel': 539 },
+  ],
   '568x320': [
     { topbar: 536, 'goal-panel': 440, 'geo-panel': 440, 'ops-panel': 440, 'hangar-panel': 440 },
     { topbar: 536, Фінанси: 440, 'regions-panel': 440, 'Ростер загону': 440 },
@@ -104,7 +109,21 @@ for (const size of Object.keys(MAIN)) {
         if (tabbed) await tabs.nth(i).click();
         const { widths, border } = await measure(page);
         expectNotNarrower(`${size} вкладка ${i}`, widths, mains[i]!);
-        expect(border, `${size}: смуга рамки не товща за 14 px (до п39.4 — 26 × 33)`).toBeLessThanOrEqual(14);
+        expect(border, `${size}: смуга рамки не товща за 14 px (до п39.4 на цих вікнах — до 18 px)`).toBeLessThanOrEqual(14);
+        if (i === 0) {
+          // аудит PR #750: смуга «Мети» — «Бракує» не ховається (≥ 80 px, як на main), до 700 px завширшки ланцюжок
+          // переноситься й не обрізається
+          const goal = await page.evaluate(() => {
+            const lack = document.querySelector<HTMLElement>('#goal-panel .goal-lack')!;
+            const chain = document.querySelector<HTMLElement>('#goal-panel .goal-chain')!;
+            const strip = document.getElementById('goal-panel')!.getBoundingClientRect().height;
+            return { lack: lack.getBoundingClientRect().width, clipped: chain.scrollWidth - chain.clientWidth, strip };
+          });
+          // ланцюжок не переноситься — смуга в один рядок (main — 44 px; плитка значка — +1)
+          if (w > 700) expect(goal.strip, `${size}: висота смуги «Мети»`).toBeLessThanOrEqual(46);
+          expect(goal.lack, `${size}: ширина «Бракує» у смузі «Мети»`).toBeGreaterThanOrEqual(80);
+          if (w <= 700) expect(goal.clipped, `${size}: ланцюжок смуги «Мети» обрізано`).toBeLessThanOrEqual(0);
+        }
         const sw = await page.evaluate(() => document.documentElement.scrollWidth);
         expect(sw, `${size} вкладка ${i}: сторінка не ширша за вікно`).toBeLessThanOrEqual(w);
       }
@@ -118,7 +137,10 @@ test.describe('п39.4 рамка в трьох темах і значки в п�
     test(`тема ${theme}`, async ({ page }) => {
       await startParty(page, theme);
       const frame = await page.evaluate(() => document.body.style.getPropertyValue('--panel-frame-url'));
-      expect(frame).toContain(theme === 'neon' ? 'panel-frame' : 'panel-frame-' + theme);
+      if (theme === 'neon') {
+        expect(frame).toContain('panel-frame');
+        expect(frame).not.toMatch(/panel-frame-(dawn|brass)/);
+      } else expect(frame).toContain('panel-frame-' + theme);
       const tiles = await page.evaluate(() =>
         [...document.querySelectorAll<SVGSVGElement>('section.panel:not(.hidden) h2 svg.h-icon')]
           .filter((i) => i.getBoundingClientRect().width > 0)
