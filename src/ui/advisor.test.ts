@@ -9,7 +9,17 @@ import { TRUST_MISSION_WON, TRUST_PROBE_LEFT_DETECTED } from '../core/regions';
 import { hireScientist, KEY_PROJECTS, SCIENTIST_SALARY } from '../core/research';
 import { createParty, deserializeParty, hintsWithoutTutorial, serializeParty, TUT_KEYS, type Party } from '../core/save';
 import { ADVISOR_TEXTS, advisorFacts, advisorSignal, type AdvisorFacts, type AdvisorKey } from './advisor';
-import { createTutorial, TUT_CARDS, tutorialComplete, tutorialSignals, type TutorialFacts, type TutorialStore } from './tutorial';
+import {
+  ADVISOR_FACE,
+  createTutorial,
+  TUT_CARDS,
+  tutorialComplete,
+  tutorialCount,
+  tutorialSignals,
+  type TutorialFacts,
+  type TutorialStore,
+} from './tutorial';
+import { STORY_SPEAKERS } from './story-texts';
 
 const ADV: AdvisorKey[] = [
   'tut-adv-probe',
@@ -206,6 +216,12 @@ describe('п41.2: поради в черзі навчання — одна ка�
     expect(card()).toBe('tut-adv-lab');
     expect(document.getElementById('tut-text')!.textContent).toBe(ADVISOR_TEXTS['tut-adv-lab']);
     expect(document.getElementById('tut-title')!.textContent).toBe('Порада');
+    // п41.3 (ADR-0279, «Вигляд»): портрет Куратора — кадр сюжетної картки (стовпець 0 assets/speakers.png), 48 px
+    const face = document.querySelector<HTMLElement>('#tut-card .tut-advice .story-face')!;
+    expect(face.dataset.speaker).toBe(String(STORY_SPEAKERS.curator.col));
+    expect(face.style.width).toBe(ADVISOR_FACE + 'px');
+    // аудит PR #784 (низька): лічильник поради — не «0 з 8», а показані з поточною; з мишею «Масштабу» немає
+    expect(document.getElementById('tut-count')!.textContent).toBe('Навчання · 1 з 15');
     click('btn-tut-ok');
     expect(card()).toBeNull();
     t.observe(geoFacts(quiet({ labEmpty: true })));
@@ -226,6 +242,24 @@ describe('п41.2: поради в черзі навчання — одна ка�
     expect(card()).toBe('tut-adv-lab');
     t.observe(geoFacts(quiet({ labEmpty: true, day: 2 })));
     expect(t.queued()).toEqual(['tut-adv-day']); // друга доба настала на очах — порада в черзі
+  });
+
+  it('п41.3: лічильник «N з M» — пройдені картки партії з поточною; «Масштаб» лише на дотику; картки бою — без портрета', () => {
+    const h = createParty(42).hints;
+    expect(tutorialCount(h, 'tut-adv-lab', false)).toEqual({ shown: 1, total: 15 });
+    expect(tutorialCount(h, 'tut-adv-lab', true)).toEqual({ shown: 1, total: 16 });
+    h['tut-adv-lab'] = true;
+    h['tut-geo'] = true; // позначено без показу (дія до картки) — теж пройдено
+    expect(tutorialCount(h, 'tut-adv-probe', false)).toEqual({ shown: 3, total: 15 });
+    h['tut-zoom'] = true; // з мишею «Масштаб» не рахується ні в N, ні в M
+    expect(tutorialCount(h, 'tut-adv-probe', false)).toEqual({ shown: 3, total: 15 });
+    const t = make();
+    t.observe(geoFacts(quiet({ probeFlying: true, labEmpty: true }), { probeDetected: true }));
+    expect(card()).toBe('tut-geo');
+    expect(document.querySelector('#tut-card .story-face')).toBeNull(); // картка «Зонд» — без портрета
+    click('btn-tut-ok');
+    expect(card()).toBe('tut-adv-probe'); // спершу «де кнопки», потім «чому»
+    expect(document.getElementById('tut-count')!.textContent).toBe('Навчання · 2 з 15');
   });
 
   it('порада 5 підсвічує панель «Фінанси» цілком (за заголовком, без нового id)', () => {

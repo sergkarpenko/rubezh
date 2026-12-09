@@ -155,10 +155,13 @@ describe('п24.5: createTutorial — черга, кнопки, тумблер, �
     expect(hints['tut-select']).toBe(true);
     expect(hints['tut-zoom']).toBeUndefined(); // у черзі — ще не показано
     expect(t.queued()).toEqual(['tut-zoom']);
-    expect(document.getElementById('tut-count')!.textContent).toBe('Навчання · 1 з 9');
+    // п41.3 (ADR-0279): лічильник — ключі, вже позначені в партії, з поточною; M — усі на дотику, з порадами Яреми.
+    // Бій позначив «Зонд» без показу (місія вже йде) — він теж пройдений: 2, а не 1
+    expect(document.getElementById('tut-count')!.textContent).toBe('Навчання · 2 з 16');
     expect(document.getElementById('bsquad')!.classList.contains('tut-hl')).toBe(true);
     click('btn-tut-ok');
     expect(card()).toBe('tut-zoom');
+    expect(document.getElementById('tut-count')!.textContent).toBe('Навчання · 3 з 16');
     expect(document.getElementById('bsquad')!.classList.contains('tut-hl')).toBe(false);
     expect(document.getElementById('battle')!.classList.contains('tut-hl')).toBe(true);
     expect(document.getElementById('tut-text')!.textContent).toBe(TUT_CARDS['tut-zoom'].touch);
@@ -199,7 +202,7 @@ describe('п24.5: createTutorial — черга, кнопки, тумблер, �
     const u = make();
     u.observe(facts({ probeDetected: true }));
     expect(card()).toBe('tut-geo');
-    expect(document.getElementById('tut-count')!.textContent).toBe('Навчання · 7 з 8');
+    expect(document.getElementById('tut-count')!.textContent).toBe('Навчання · 1 з 15'); // п41.3: не «7 з 8»
     expect(document.querySelector('section.tut-hl')!.id).toBe('ops-panel'); // п28.2: панель «Операції» цілком
     click('btn-tut-ok');
     u.observe(battle({ selected: { ap: 10, overwatch: false } }));

@@ -6,12 +6,19 @@
 // (сейв v6, необов'язкові ключі); тумблер «Навчання» — localStorage поза сейвом (як звук, ADR-0059).
 // Чиста частина — `tutorialSignals` (факти → показати / закрито); DOM — `createTutorial`.
 // п41.2 (ADR-0279): поради Куратора Яреми — ті самі картки геосцени з ключами `tut-adv-*` (правило — src/ui/advisor.ts);
-// показ порад вмикає п41.3, коли застосунок передасть `TutorialFacts.advisor`.
+// п41.3 (ADR-0279, «Вигляд»): застосунок передає `TutorialFacts.advisor` — поради видно гравцеві; картка поради — з портретом
+// Куратора (assets/speakers.png) і підписом «Порада»; лічильник «N з M» — лише показані картки (`tutorialCount`).
 
 import { OVERWATCH_AP_COST, type GameEvent } from '../core/combat';
 import { TUT_KEYS, type HintFlags, type TutKey } from '../core/save';
 import { ADVISOR_TEXTS, advisorSignal, type AdvisorFacts, type AdvisorKey } from './advisor';
 import { tabsBottom } from './geo-tabs';
+import { speakerHtml } from './story-card';
+import { STORY_SPEAKERS } from './story-texts';
+
+/** п41.3 (ADR-0279, «Вигляд»): портрет Куратора Яреми на картці поради — той самий кадр, що в сюжетній картці. */
+const CURATOR_COL = STORY_SPEAKERS.curator.col;
+export const ADVISOR_FACE = 48;
 
 export { TUT_KEYS, type TutKey };
 
@@ -124,6 +131,18 @@ export const TUT_CARDS: Record<TutKey, TutCard> = {
 /** п41.2: чи все навчання вже показано. Поради враховуються, лише коли застосунок їх показує (`advisor`, п41.3). */
 export function tutorialComplete(h: HintFlags, advisor = false): boolean {
   return TUT_KEYS.every((k) => h[k] === true || (!advisor && TUT_CARDS[k].advisor === true));
+}
+
+/**
+ * п41.3 (ADR-0279, «лише показані картки»; аудит PR #784): лічильник «N з M» — N — скільки карток навчання партія
+ * вже пройшла разом з поточною (ключ у `Party.hints`: показана або закрита дією до показу — сейв інакше їх не
+ * розрізняє), M — скільки їх доступно на цьому вказівнику («Масштаб» — лише дотик). До п41.3 N був позицією в
+ * переліку — перша картка геосцени підписувалась «7 з 8», ніби попередні пропущено.
+ */
+export function tutorialCount(h: HintFlags, cur: TutKey, touch: boolean): { shown: number; total: number } {
+  const keys = TUT_KEYS.filter((k) => TUT_CARDS[k].touchOnly !== true || touch);
+  const shown = keys.filter((k) => h[k] === true || k === cur).length;
+  return { shown, total: keys.length };
 }
 
 /** Факти для правил карток — знімок стану бою й геосцени на момент перемальовки (збирає src/main.ts). */
@@ -310,14 +329,17 @@ export function createTutorial(deps: TutorialDeps): Tutorial {
       return;
     }
     const c = TUT_CARDS[cur];
-    // п41.2: поради поки поза лічильником — лічильник «лише показані картки» робить п41.3 (ADR-0279)
-    const keys = TUT_KEYS.filter((k) => (TUT_CARDS[k].touchOnly !== true || touch) && TUT_CARDS[k].advisor !== true);
     box.innerHTML =
-      '<h4><span id="tut-title"></span><small id="tut-count"></small></h4><p id="tut-text"></p>' +
+      '<h4><span id="tut-title"></span><small id="tut-count"></small></h4>' +
+      (c.advisor === true
+        ? '<div class="tut-advice">' + speakerHtml(CURATOR_COL, ADVISOR_FACE) + '<p id="tut-text"></p></div>'
+        : '<p id="tut-text"></p>') +
       '<div class="tut-actions"><button type="button" id="btn-tut-skip">Пропустити навчання</button>' +
       '<button type="button" id="btn-tut-ok">Зрозуміло</button></div>';
     box.querySelector('#tut-title')!.textContent = c.title;
-    box.querySelector('#tut-count')!.textContent = `Навчання · ${keys.indexOf(cur) + 1} з ${keys.length}`;
+    const h = deps.hints();
+    const n = h === null ? { shown: 1, total: 1 } : tutorialCount(h, cur, touch);
+    box.querySelector('#tut-count')!.textContent = `Навчання · ${n.shown} з ${n.total}`;
     box.querySelector('#tut-text')!.textContent = touch ? c.touch : c.mouse;
     box.dataset.tut = cur;
     box.querySelector<HTMLButtonElement>('#btn-tut-ok')!.onclick = () => {
