@@ -40,7 +40,7 @@ const ADVICE_TARGETS: Record<AdvisorKey, string | undefined> = {
   'tut-adv-landing': '#ops-panel',
   'tut-adv-trophy': undefined,
   'tut-adv-lab': undefined,
-  'tut-adv-wounded': 'section[data-gt="squad"]',
+  'tut-adv-wounded': '#finance-panel',
   'tut-adv-day': '#threat',
   'tut-adv-credits': '#regions-panel',
 };
@@ -154,7 +154,7 @@ export interface TutorialSignals {
 }
 
 /** Правила карток (таблиця аркуша Т.250): коли з'являється і що закриває, крім кнопки. */
-export function tutorialSignals(f: TutorialFacts): TutorialSignals {
+export function tutorialSignals(f: TutorialFacts, advisorFirst = false): TutorialSignals {
   const show: TutKey[] = [];
   const done: TutKey[] = [];
   const close: TutKey[] = [];
@@ -195,10 +195,10 @@ export function tutorialSignals(f: TutorialFacts): TutorialSignals {
     if (f.probeDetected) show.push('tut-geo');
     if (f.forgeShown) show.push('tut-forge');
     if (f.advisor !== undefined) {
-      const a = advisorSignal(f.advisor);
+      const a = advisorSignal(f.advisor, advisorFirst);
       show.push(...a.show);
       done.push(...a.done);
-      drop.push(...a.close);
+      drop.push(...a.drop);
     }
   }
   return { show, done, close, drop };
@@ -254,6 +254,7 @@ export function createTutorial(deps: TutorialDeps): Tutorial {
   let cur: TutKey | null = null;
   let touch = false;
   let inBattle = false;
+  let advisorFresh = true; // п41.2: перший знімок порад партії — минулі події без карток (advisorSignal, first)
   const box = typeof document === 'undefined' ? null : document.getElementById('tut-card'); // node-тести main.ts — без DOM
 
   const shown = (h: HintFlags, k: TutKey): boolean => h[k] === true;
@@ -356,7 +357,8 @@ export function createTutorial(deps: TutorialDeps): Tutorial {
     if (!on || h === null) return;
     const prev = cur;
     inBattle = f.inBattle;
-    const sig = tutorialSignals(f);
+    const sig = tutorialSignals(f, advisorFresh && !f.inBattle && f.advisor !== undefined);
+    if (!f.inBattle && f.advisor !== undefined) advisorFresh = false;
     for (const k of sig.done) {
       if (cur === k) cur = null;
       const i = queue.indexOf(k);
@@ -387,6 +389,7 @@ export function createTutorial(deps: TutorialDeps): Tutorial {
   }
 
   function reset(): void {
+    advisorFresh = true; // нова чи завантажена партія
     queue.length = 0;
     cur = null;
     render();

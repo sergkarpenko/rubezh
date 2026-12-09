@@ -140,7 +140,14 @@ describe('п41.2: advisorFacts — факти зі стану партії, па
 
 describe('п41.2: advisorSignal — перша подія кожної поради', () => {
   it('тиша — лише «Лабораторія» закрита (техномант уже є), зонди прибрано з черги', () => {
-    expect(advisorSignal(quiet())).toEqual({ show: [], done: ['tut-adv-lab'], close: ['tut-adv-probe', 'tut-adv-landing'] });
+    expect(advisorSignal(quiet())).toEqual({ show: [], done: ['tut-adv-lab'], drop: ['tut-adv-probe', 'tut-adv-landing'] });
+  });
+
+  it('аудит PR #784: перший знімок партії — минулі події 3, 5–7 позначено без карток; зонд і порожня «Лабораторія» — показати', () => {
+    const all = quiet({ probeFlying: true, missionDone: true, labEmpty: true, wounded: true, day: 5, spent: true });
+    const s = advisorSignal(all, true);
+    expect(s.show).toEqual(['tut-adv-probe', 'tut-adv-lab']);
+    expect(s.done).toEqual(['tut-adv-trophy', 'tut-adv-wounded', 'tut-adv-day', 'tut-adv-credits']);
   });
 
   it('кожна подія — своя порада', () => {
@@ -183,7 +190,7 @@ describe('п41.2: поради в черзі навчання — одна ка�
   beforeEach(() => {
     document.body.innerHTML =
       '<section class="panel" id="ops-panel"><h2>Операції</h2><div id="ops"></div></section>' +
-      '<span class="chip" id="threat"></span><div class="hidden" id="tut-card" role="status" aria-live="polite"></div>';
+      '<section class="panel" id="finance-panel"><h2>Фінанси</h2></section><span class="chip" id="threat"></span><div class="hidden" id="tut-card" role="status" aria-live="polite"></div>';
     hints = createParty(42).hints;
     overlay = false;
     mem = new Map();
@@ -204,6 +211,21 @@ describe('п41.2: поради в черзі навчання — одна ка�
     t.observe(geoFacts(quiet({ labEmpty: true })));
     expect(card()).toBeNull(); // показано — більше не з'являється
     expect(hints['tut-adv-lab']).toBe(true);
+  });
+
+  it('аудит PR #784: завантажена партія в розпалі — поради про минулі події не сиплються; нова подія — порада', () => {
+    const t = make();
+    t.observe(geoFacts(quiet({ missionDone: true, wounded: true, day: 4, spent: true })));
+    expect(card()).toBeNull();
+    for (const k of ['tut-adv-trophy', 'tut-adv-wounded', 'tut-adv-day', 'tut-adv-credits'] as const) expect(hints[k]).toBe(true);
+    t.observe(geoFacts(quiet({ missionDone: true, wounded: true, day: 4, spent: true, probeFlying: true })));
+    expect(card()).toBe('tut-adv-probe');
+    t.reset(); // нова партія: знову перший знімок
+    hints = createParty(42).hints;
+    t.observe(geoFacts(quiet({ labEmpty: true })));
+    expect(card()).toBe('tut-adv-lab');
+    t.observe(geoFacts(quiet({ labEmpty: true, day: 2 })));
+    expect(t.queued()).toEqual(['tut-adv-day']); // друга доба настала на очах — порада в черзі
   });
 
   it('техноманта найнято до показу — порада «Лабораторії» не з’являється, ключ — показано', () => {

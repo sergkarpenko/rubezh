@@ -5,6 +5,9 @@
 // `hintsWithoutTutorial` охоплюють їх без окремого коду. Ядро про поради не знає (ADR-0002): факти збирає
 // `advisorFacts` зі стану партії лише читанням, правило — чиста `advisorSignal`. Черга й «одна картка за раз» —
 // спільні з навчанням (`createTutorial`), вигляд картки (портрет, підпис «Порада», лічильник) — п41.3.
+// «Перша подія» (аудит PR #784): факти накопичувальні (журнали, доба), тож на першому знімку партії — нової чи
+// завантаженої — те, що вже сталося (місія, поранений, друга доба, витрата), позначаємо показаним без картки; інакше
+// партія в розпалі, завантажена після оновлення, дала б кілька порад поспіль про події, що були давно.
 
 import { geoDay } from '../core/geo';
 import type { Party, TutKey } from '../core/save';
@@ -31,7 +34,7 @@ export interface AdvisorFacts {
   labEmpty: boolean; // у «Лабораторії» немає жодного техноманта (порада 4)
   wounded: boolean; // хтось із загону одужує на базі (порада 5)
   day: number; // доба геосцени, 1.. (порада 6 — з другої доби)
-  spent: boolean; // у журналі фінансів є витрата (порада 7)
+  spent: boolean; // у журналі фінансів є витрата (порада 7): і наймання, і платня техномантам, штраф, втрата при штурмі
 }
 
 const MISSION_RESULTS: ReadonlySet<string> = new Set(['mission_won', 'mission_lost', 'mission_evacuated', 'incident_won', 'incident_lost']);
@@ -52,21 +55,25 @@ export function advisorFacts(p: Party): AdvisorFacts {
 export interface AdvisorSignals {
   show: AdvisorKey[]; // подія сталась — порада в чергу (якщо ще не показано)
   done: AdvisorKey[]; // порада вже не потрібна — позначити показаною, не показуючи
-  close: AdvisorKey[]; // подія минула, поки порада чекала в черзі, — прибрати, не позначаючи (покажеться на наступній)
+  drop: AdvisorKey[]; // подія минула, поки порада чекала в черзі, — прибрати, не позначаючи (покажеться на наступній)
 }
 
-/** Правило порад: перша подія кожної — показати (порядок — перелік власника 1–7). */
-export function advisorSignal(f: AdvisorFacts): AdvisorSignals {
+/**
+ * Правило порад: перша подія кожної — показати (порядок — перелік власника 1–7).
+ * `first` — перший знімок партії (нової чи завантаженої): накопичені події 3, 5–7 сталися раніше — `done` без картки.
+ */
+export function advisorSignal(f: AdvisorFacts, first = false): AdvisorSignals {
   const show: AdvisorKey[] = [];
   const done: AdvisorKey[] = [];
-  const close: AdvisorKey[] = [];
-  (f.probeFlying ? show : close).push('tut-adv-probe');
-  (f.probeLanded ? show : close).push('tut-adv-landing');
-  if (f.missionDone) show.push('tut-adv-trophy');
+  const drop: AdvisorKey[] = [];
+  const past = first ? done : show;
+  (f.probeFlying ? show : drop).push('tut-adv-probe');
+  (f.probeLanded ? show : drop).push('tut-adv-landing');
+  if (f.missionDone) past.push('tut-adv-trophy');
   // порада 4 — лише поки «Лабораторія» порожня: техноманта вже найнято — радити нема чого
   (f.labEmpty ? show : done).push('tut-adv-lab');
-  if (f.wounded) show.push('tut-adv-wounded');
-  if (f.day >= 2) show.push('tut-adv-day');
-  if (f.spent) show.push('tut-adv-credits');
-  return { show, done, close };
+  if (f.wounded) past.push('tut-adv-wounded');
+  if (f.day >= 2) past.push('tut-adv-day');
+  if (f.spent) past.push('tut-adv-credits');
+  return { show, done, drop };
 }
