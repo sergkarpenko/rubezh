@@ -433,6 +433,7 @@ describe('renderFinances: чип балансу і кнопка найму', () 
     f.panels.renderFinances();
     expect(document.getElementById('money-chip')!.title).toBe('Дотація 75/добу · премії за місію 110/170');
     expect(document.getElementById('btn-hire')!.textContent).toBe('＋ Вербувати · 80'); // п23.2: бонус «Нетрі» ×0,8
+    expect(document.querySelector('#btn-hire > span[aria-hidden="true"]')!.textContent).toBe('＋ '); // аудит PR #796
     f.party.campaign.preset = 'легкий';
     f.panels.renderFinances();
     expect(document.getElementById('money-rate')!.textContent).toBe('+90/д');

@@ -355,7 +355,11 @@ export function createPanels(deps: PanelsDeps): Panels {
     el('money-rate').textContent = over ? '' : '+' + allowance + '/д';
     el('money-chip').title =
       'Дотація ' + allowance + '/добу · премії за місію ' + missionBonus('розвідник', preset) + '/' + missionBonus('збирач', preset);
-    hire.textContent = '＋ Вербувати · ' + hireCost;
+    // аудит PR #796: «＋» — знак без назви для скрінрідера; видимий текст той самий
+    const plus = document.createElement('span');
+    plus.setAttribute('aria-hidden', 'true');
+    plus.textContent = '＋ ';
+    hire.replaceChildren(plus, 'Вербувати · ' + hireCost);
     hire.disabled = over || party.econ.money < hireCost;
     hire.title = hire.disabled
       ? 'Недостатньо кредитів (ціна вербування ' + hireCost + ')'

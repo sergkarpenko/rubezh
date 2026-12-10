@@ -2155,7 +2155,7 @@ describePage('п28.2: права колонка без вкладок, «Опе�
     expect(col).not.toContain('data-tab');
     expect(col).not.toContain('id="probes"');
     // п19.4 (ADR-0159 п. 15): середня колонка — три панелі; п28.2: «Інциденти» — рядки «Операцій»; п39.2 (ADR-0276 п. 1) —
-    // лише «Ангар», «Мета кампанії» — смугою над мапою (#focus), «Райони» — під «Фінансами»
+    // лише «Ангар», «Мета кампанії» — смугою над мапою (#focus), «Райони» — під «Фінансами» (п42.2: «Фінанси» прибрано)
     const mid = htmlRaw.match(/<aside id="mid">[\s\S]*?<\/aside>/)![0];
     expect((mid.match(/<section class="panel"[^>]*data-gt="map">/g) ?? []).length).toBe(1); // п24.4: вкладка «Мапа» смуги
     expect(mid).toContain('<div id="fighter"></div>');
