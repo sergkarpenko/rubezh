@@ -32,6 +32,8 @@ import type { Party } from '../core/save';
 import { itemEffect } from './effects';
 import { ticksText } from './text';
 import { weaponIconHtml } from './weapon-icon';
+import { hasItemIcon, itemIconHtml } from './item-icon';
+import fighterCardsUrl from '../../assets/fighter-cards.png';
 
 // п18.5 (ADR-0157): «Пробивний заряд» (після «Анатомії Розриву») — поруч із чинними предметами
 // (ITEM_IDS ядра лишається п'ятьма предметами: на нього спираються бот і скрипти вимірів).
@@ -126,6 +128,19 @@ export const newForgeCardState = (): ForgeCardState => ({ group: 0, pick: null }
 
 const btnId = (id: ItemId): string => 'btn-order-' + id.replace(/ /g, '-'); // id без пробілів (HTML)
 
+// п44.2 (ADR-0284): картинка виробу — мальований предмет (item-icons) чи іконка зброї (3 : 1, та сама ширина).
+function itemPicHtml(id: ItemId, size: number, decorative: boolean): string {
+  if (isForgeWeapon(id)) return weaponIconHtml(id, size, 'wpn-icon', decorative);
+  return hasItemIcon(id) ? itemIconHtml(id, size, 'itm-icon', decorative) : '';
+}
+
+// п44.2 (ADR-0284, плитка Б): рядок стану під картинкою — ціна і «×N» на складі, замок — не досліджено.
+export function itemTileText(party: Party, id: ItemId): string {
+  if (!itemUnlocked(party.research, id)) return '🔒';
+  const n = party.workshop.store[id];
+  return forgePrice(WORKSHOP_CATALOG[id].cost, party.campaign.preset, party.campaign.regions) + ' кр.' + (n > 0 ? ' · ×' + n : '');
+}
+
 // Стан виробу для плитки: «не досліджено», «на складі 2», ціна.
 export function itemState(party: Party, id: ItemId): { text: string; cls: string } {
   if (!itemUnlocked(party.research, id)) return { text: 'не досліджено', cls: 'lock' };
@@ -144,6 +159,15 @@ function pickItem(party: Party, st: ForgeCardState): ItemId {
   );
 }
 
+// п44.2 (ADR-0284): значок складу — картинка і число; повна назва з числом — у title і aria-label.
+function storeChip(name: string, pic: string, n: number): string {
+  const label = esc(name + ' ' + n);
+  return '<span class="rc-chip" role="img" title="' + label + '" aria-label="' + label + '">' + pic + '<b>' + n + '</b></span>';
+}
+
+// картинка складу: предмет 24 px, зброя (3 : 1) — 36 px завширшки, щоб не стала рискою
+const storePic = (id: ItemId): string => itemPicHtml(id, isForgeWeapon(id) ? 36 : 24, true);
+
 function queueHtml(party: Party): string {
   const w = party.workshop;
   const a = w.queue[0];
@@ -161,13 +185,14 @@ function queueHtml(party: Party): string {
     '</div>';
   // склад: лише те, що є (аудит PR #516: заряд — коли досліджено чи є на складі)
   // п29.10: і зброя з модулем (`modded`) — «Грім + Приціл 1»
-  const have = WORKSHOP_UI_ITEMS.filter((id) => w.store[id] > 0).map((id) => esc(itemName(id)) + ' ' + w.store[id]);
+  // п44.2 (ADR-0284): склад — значками з числом; назва — у підказці й aria-label значка
+  const have = WORKSHOP_UI_ITEMS.filter((id) => w.store[id] > 0).map((id) => storeChip(itemName(id), storePic(id), w.store[id]));
   for (const [wid, per] of Object.entries(w.modded ?? {}) as [ForgeWeaponId, Partial<Record<WeaponModId, number>>][])
     for (const [mod, n] of Object.entries(per) as [WeaponModId, number][])
-      have.push(esc(itemName(wid)) + ' + ' + esc(itemName(mod)) + ' ' + n);
+      have.push(storeChip(itemName(wid) + ' + ' + itemName(mod), storePic(wid) + storePic(mod), n));
   html +=
     '<div class="rc-lbl">Склад</div><div class="rc-row" id="forge-store">' +
-    (have.length === 0 ? 'порожній' : have.join(' · ')) +
+    (have.length === 0 ? 'порожній' : '<span class="rc-store">' + have.join('') + '</span>') +
     (have.length > 0 ? '<div class="meta">видача — перед вильотом і в ростері «Загону»</div>' : '') +
     '</div></div>';
   return html;
@@ -186,7 +211,9 @@ function interceptorHtml(party: Party, busy: boolean): string {
         ? 'Недостатньо кредитів (ціна ' + price + ')'
         : null;
   let html =
-    '<div id="interceptor-order"><div class="rc-lbl">Перехоплювач · ' +
+    '<div id="interceptor-order"><div class="rc-lbl"><i class="rc-fighter" aria-hidden="true" style="background-image:url(' +
+    fighterCardsUrl +
+    ')"></i>Перехоплювач · ' +
     price +
     ' кр. · ' +
     ticksText(ticks) +
@@ -260,23 +287,25 @@ export function forgeCardHtml(party: Party, st: ForgeCardState, busy: boolean, a
       g.name +
       '</button>';
   });
-  main += '</div><div class="rc-tiles">';
+  main += '</div><div class="rc-tiles pics">';
   for (const id of FORGE_GROUPS[st.group].ids) {
     const s = itemState(party, id);
     main +=
-      '<button type="button" class="rc-tile' +
+      '<button type="button" class="rc-tile pic' +
       (id === pick ? ' sel' : '') +
       (s.cls === '' ? '' : ' ' + s.cls) +
       '" id="rc-itm-' +
       id +
       '" aria-pressed="' +
       (id === pick) +
-      '">' +
-      (isForgeWeapon(id) ? weaponIconHtml(id, 48, 'wpn-icon', true) : '') +
-      '<span class="rc-t">' +
+      '" title="' +
       esc(itemName(id)) +
-      '</span><span class="rc-s">' +
-      esc(s.text) +
+      '" aria-label="' +
+      esc(itemName(id) + ', ' + s.text) +
+      '">' +
+      itemPicHtml(id, isForgeWeapon(id) ? 64 : 52, true) + // зброя 3 : 1 — ширша, щоб не була рискою
+      '<span class="rc-s">' +
+      esc(itemTileText(party, id)) +
       '</span></button>';
   }
   main += '</div>' + itemDetailHtml(party, pick, busy);
@@ -310,7 +339,9 @@ export function alchemyCardHtml(party: Party, busy: boolean, actions: string, ef
   if (w.brew.length > lines) side += '<div class="meta">чекають ще ' + (w.brew.length - lines) + '</div>';
   side +=
     '<div class="rc-lbl">На складі</div><div class="rc-row" id="brew-store">' +
-    BREW_UI_IDS.map((id) => esc(itemName(id)) + ' ' + w.store[id]).join(' · ') +
+    '<span class="rc-store">' +
+    BREW_UI_IDS.map((id) => storeChip(itemName(id), itemIconHtml(id, 24, 'itm-icon', true), w.store[id])).join('') +
+    '</span>' +
     '</div>' +
     actions;
   let main = '<div class="rc-lbl">Рецепти' + (double ? ' · дві порції за раз' : '') + '</div>';
@@ -320,7 +351,9 @@ export function alchemyCardHtml(party: Party, busy: boolean, actions: string, ef
     // п29.10 (ADR-0244): четвертий рецепт («Димова шашка») — рядок щільніший: «Зварити» праворуч від назви, ефект — під ними
     // (у наповненій картці чотири рецепти з кнопкою під ефектом прокручувались, гейт e2e «п25.4»)
     main +=
-      '<div class="rc-recipe"><div class="rc-recipe-t"><div><b>' +
+      '<div class="rc-recipe"><div class="rc-recipe-t">' +
+      itemIconHtml(id, 28, 'itm-icon', true) +
+      '<div><b>' +
       esc(def.name) +
       '</b> <span class="meta">' +
       ticksText(brewTicksFor(party, id)) +

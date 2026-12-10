@@ -2790,6 +2790,11 @@ async function expectRoomCards(page: Page, label: string, touch = false, allowSc
     } else if (m.static) expect(m.pic, `${label}, картка ${room}: картина не схована під карткою на її місці`).toBe(0);
     else expect(m.bottom, `${label}, картка ${room}: картка нижче за сцену панелі мапи`).toBeLessThanOrEqual(0.5);
     const close = page.locator('#bv-close');
+    // п44.2 (ADR-0284): з плитками-картинками картка «Кузні» на 390 × 844 нижча й не прокручує панель під шапку —
+    // навчання «Кузня» (зверху) накриває її «✕»: спершу «Зрозуміло», як зробив би гравець
+    const tutOk = page.locator('#btn-tut-ok');
+    if (touch && room === 'forge') await tutOk.waitFor({ state: 'visible', timeout: 2000 }).catch(() => undefined);
+    if (touch && (await tutOk.isVisible())) await tutOk.tap();
     await (touch ? close.tap() : close.click());
     await expect(page.locator('#bv-card')).toBeHidden();
     // Т.268: картка на весь екран (альбом телефона) сторінку не гортає — навчання «Кузня» лишається над місцями

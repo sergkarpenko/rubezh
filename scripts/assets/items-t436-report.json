@@ -1,0 +1,122 @@
+{
+  "medkit": {
+    "sheet": 1,
+    "quadrant": 0,
+    "size": [
+      85,
+      88
+    ]
+  },
+  "grenade": {
+    "sheet": 1,
+    "quadrant": 1,
+    "size": [
+      79,
+      88
+    ]
+  },
+  "optics": {
+    "sheet": 1,
+    "quadrant": 2,
+    "size": [
+      88,
+      81
+    ]
+  },
+  "armor": {
+    "sheet": 1,
+    "quadrant": 3,
+    "size": [
+      88,
+      83
+    ]
+  },
+  "light-armor": {
+    "sheet": 4,
+    "quadrant": 3,
+    "size": [
+      66,
+      88
+    ]
+  },
+  "gun-module": {
+    "sheet": 2,
+    "quadrant": 1,
+    "size": [
+      88,
+      72
+    ]
+  },
+  "breach-charge": {
+    "sheet": 2,
+    "quadrant": 2,
+    "size": [
+      88,
+      72
+    ]
+  },
+  "jammer": {
+    "sheet": 2,
+    "quadrant": 3,
+    "size": [
+      67,
+      88
+    ]
+  },
+  "scope": {
+    "sheet": 3,
+    "quadrant": 0,
+    "size": [
+      88,
+      64
+    ]
+  },
+  "mag": {
+    "sheet": 3,
+    "quadrant": 1,
+    "size": [
+      58,
+      88
+    ]
+  },
+  "long-barrel": {
+    "sheet": 3,
+    "quadrant": 2,
+    "size": [
+      88,
+      86
+    ]
+  },
+  "stim": {
+    "sheet": 4,
+    "quadrant": 0,
+    "size": [
+      84,
+      88
+    ]
+  },
+  "shield": {
+    "sheet": 4,
+    "quadrant": 1,
+    "size": [
+      72,
+      88
+    ]
+  },
+  "elixir": {
+    "sheet": 4,
+    "quadrant": 2,
+    "size": [
+      47,
+      88
+    ]
+  },
+  "smoke": {
+    "sheet": 3,
+    "quadrant": 3,
+    "size": [
+      57,
+      88
+    ]
+  }
+}
