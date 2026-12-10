@@ -151,6 +151,9 @@ import {
   veiledSeen,
   recoilPx,
   shakeOffset,
+  shakeCoverScale,
+  moveFacing,
+  faceNearest,
   tracerShare,
   BROOD_COLORS,
   type Anim,
@@ -538,6 +541,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   // Розрив справа). Ядро і розкладка кадрів не зачіпаються — фліп
   // (scale(-1,1)) робить drawAtlasUnit у render.ts.
   const facing = new Map<string, 1 | -1>();
+  // п43.5 (Т.430, ADR-0282): хто закінчив хід і ще не повернувся до ворога (видимого ще немає — чекає на нього)
+  const turnAfterMove = new Set<string>();
 
   function binfo(text: string): void {
     el('binfo').textContent = text;
@@ -1023,6 +1028,13 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const shake = shakeOffset(activeAnim, deps.anim.now);
     ctx.save();
     ctx.translate(shake.dx, shake.dy);
+    // п43.5 (Т.430, 272 (б)): кадр тряски трохи збільшено від центру — оголений край канви лишається під сценою
+    const cover = shakeCoverScale(shake, cv.width, cv.height);
+    if (cover !== 1) {
+      ctx.translate(cv.width / 2, cv.height / 2);
+      ctx.scale(cover, cover);
+      ctx.translate(-cv.width / 2, -cv.height / 2);
+    }
     // п24.3 (ADR-0202): вид поля — масштаб і зсув усього кадру (терен, туман, юніти, прев'ю, анімації, ambient)
     const view = ui.view;
     ctx.translate(-view.ox, -view.oy);
@@ -1155,6 +1167,22 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // П14.8: намальовані юніти — сцена ambient-шару (туман врахований:
     // невидимі прибульці сюди не потрапляють — ADR-0006).
     const ambUnits: AmbientUnitView[] = [];
+    // п43.5 (Т.430): вороги, до яких повертається боєць після ходу, — у клітинках, де їх видно на полі: гравцеві —
+    // лише видимі демони (туман і невидимість привида, ADR-0006), демонові — бійці загону
+    const shownAt = (f: Unit): Vec2 => (f.side === 'alien' ? pendingMove.get(f.id) : undefined) ?? f.pos;
+    // демон намальований на полі — ті самі умови, що пропускають його в статичному проході нижче (аудит PR #813:
+    // поворот бійця не видає привида, якого гравець не бачить)
+    const alienShown = (f: Unit): boolean => {
+      const at = shownAt(f);
+      if (!vis.has(at.x + ',' + at.y) || hiddenFrom(st, f, 'player')) return false;
+      if (pendingMove.has(f.id) && veiledStart.has(f.id) && !veiledSeen(at, st.units)) return false;
+      return !(activeAnim?.kind === 'move' && activeAnim.veiled === true && activeAnim.unitId === f.id);
+    };
+    const foesOf = (u: Unit): Vec2[] =>
+      st.units
+        .filter((f) => f.alive && f.side !== u.side && !appearing.has(f.id))
+        .filter((f) => u.side === 'alien' || alienShown(f))
+        .map(shownAt);
     for (const u of st.units) {
       if (!u.alive) {
         // Фікс фідбеку валідації П14.8: смерть у черзі ще не відтворена —
@@ -1186,16 +1214,26 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       // П14.3: напрямок погляду — детерміновано за останнім рухом/ціллю:
       // активний рух юніта — за шляхом анімації, постріл — за ціллю трасера,
       // вибраний солдат — за клітинкою прицілювання (aimCell/tapCell).
+      // п43.5 (Т.430, ADR-0282; фідбек власника 10.12.2026): у ході — за відрізком шляху, яким іде зараз (moveFacing);
+      // по завершенні ходу — до найближчого видимого ворога (faceNearest), щойно такий є (і в «Авто», де
+      // прицілювання немає); вибраний солдат з клітинкою прицілювання збоку — за нею, як було.
       let dir: 1 | -1 | 0 = 0;
+      const aim = u.id === ui.selectedId ? (ui.aimCell ?? ui.tapCell) : null;
       if (activeAnim !== null && activeAnim.kind === 'move' && activeAnim.unitId === u.id) {
-        const p0 = activeAnim.path[0] ?? u.pos;
-        const p1 = activeAnim.path[activeAnim.path.length - 1] ?? p0;
-        if (p1.x !== p0.x) dir = p1.x > p0.x ? 1 : -1;
+        dir = moveFacing(activeAnim.path, animT(activeAnim, deps.anim.now));
+        turnAfterMove.add(u.id);
       } else if (activeAnim !== null && activeAnim.kind === 'tracer' && u.id === firingId) {
         if (activeAnim.to.x !== activeAnim.from.x) dir = activeAnim.to.x > activeAnim.from.x ? 1 : -1;
-      } else if (u.id === ui.selectedId) {
-        const aim = ui.aimCell ?? ui.tapCell;
-        if (aim !== null && aim.x !== u.pos.x) dir = aim.x > u.pos.x ? 1 : -1;
+        turnAfterMove.delete(u.id); // постріл уже повернув до цілі
+      } else if (aim !== null && aim.x !== u.pos.x) {
+        dir = aim.x > u.pos.x ? 1 : -1;
+        turnAfterMove.delete(u.id);
+      } else if (turnAfterMove.has(u.id)) {
+        const foes = foesOf(u);
+        if (foes.length > 0) {
+          dir = faceNearest(pendingMove.get(u.id) ?? u.pos, foes);
+          turnAfterMove.delete(u.id);
+        }
       }
       if (dir !== 0) facing.set(u.id, dir);
       if (u.id === movingId) continue; // П6.8: його малює анімаційний шар у проміжній позиції
@@ -1531,6 +1569,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     deps.resetBattleLog();
     el('bresult').innerHTML = '';
     facing.clear(); // П14.3: бій закрито — напрямки погляду не переносяться
+    turnAfterMove.clear(); // п43.5
     deps.renderAll();
   }
 
@@ -1697,6 +1736,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const all = party.roster.careers;
     squadCareers.set(ui.mission, Object.fromEntries(Object.keys(all).map((id) => [id, { ...all[id] }])));
     facing.clear(); // П14.3: новий бій — напрямки погляду з нуля (дефолти кадрів)
+    turnAfterMove.clear(); // п43.5
     dropPlate(); // Т.33
     ui.battleResult = null;
     ui.selectedId = null;

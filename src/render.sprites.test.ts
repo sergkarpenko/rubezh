@@ -108,6 +108,8 @@ import {
   fogBorderSegments,
   zoneOutlineSegments,
   wallQuads,
+  WALL_VARY_SX,
+  WALL_VARY_SY,
 } from './core/render-core';
 import {
   ALIEN_STAND,
@@ -2050,6 +2052,50 @@ describe('п23.7: тайли й підлога району (assets/district-til
     const quads = draws(s.ops, atlas);
     expect(quads).toHaveLength(8);
     for (const q of quads) expect((q[2] as number) >= 144 && (q[2] as number) + (q[4] as number) <= 192).toBe(true);
+  });
+
+  // п43.5 (Т.430, ADR-0282; 230 (в)): дах «Нетрів» — вирізи чвертей за хешем (wallQuads з vary), інші райони — як Т.146
+  it('п43.5: середина маси стін «Нетрів» — вирізи чвертей різні, «Шпилі» — один виріз (12, 8)', () => {
+    ready();
+    const block: TerrainCell[] = [];
+    for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) block.push({ x, y, blocked: true, visible: true });
+    const inner = (r: 'south' | 'north'): Set<string> => {
+      const s = seqCtx();
+      drawNightTerrain(s.ctx, 48 * 5, 48 * 5, block, 48, 1, r);
+      const row = DISTRICT_ROW[r] * 48;
+      return new Set(
+        draws(s.ops, atlas)
+          .filter((q) => (q[5] as number) >= 48 && (q[5] as number) < 192 && (q[6] as number) >= 48 && (q[6] as number) < 192)
+          .map((q) => (q[1] as number) + ',' + ((q[2] as number) - row))
+      );
+    };
+    expect([...inner('north')]).toEqual(['12,8']);
+    const south = inner('south');
+    expect(south.size).toBeGreaterThanOrEqual(4);
+    for (const k of south) {
+      const [sx, sy] = k.split(',').map(Number);
+      expect(WALL_VARY_SX).toContain(sx);
+      expect(WALL_VARY_SY).toContain(sy);
+    }
+  });
+
+  // п43.5 (Т.430, ADR-0282; 230 (б)): уламки авто (кол. 3 атласа метро) — лише на підлозі метро
+  it('п43.5: на підлозі району декору «уламки» немає, світло й решітка — є; без району — уламки є', () => {
+    let metro: CanvasImageSource | null = null;
+    ready();
+    initMetroTiles((_url, onLoad) => {
+      metro = { width: 192, height: 48 } as unknown as CanvasImageSource;
+      onLoad(metro);
+    });
+    const open: TerrainCell[] = [];
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) open.push({ x, y, blocked: false, visible: true });
+    const cols = (r?: 'south'): Set<number> => {
+      const s = seqCtx();
+      drawNightTerrain(s.ctx, 960, 960, open, 48, 1, r);
+      return new Set(draws(s.ops, metro).map((q) => (q[1] as number) / 48));
+    };
+    expect(cols()).toEqual(new Set([1, 2, 3]));
+    expect(cols('south')).toEqual(new Set([METRO_DECOR_COL['світло'], METRO_DECOR_COL['решітка']]));
   });
 
   it('підлога району без атласа — підлога району, тайли — чинні', () => {

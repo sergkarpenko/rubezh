@@ -18,7 +18,17 @@ import { REGION_IDS } from '../core/regions';
 import { completeHeart, completeSeal, enterSecondGoal } from '../core/second-goal';
 import { COVER_SHIELD_COLOR, LAIR_COLOR, initBeyondTiles, initMetroMap, initMetroTiles, initPixelSprites, initUnitAtlas } from '../render';
 import { SKY_NAMES, missionSky } from './ambient';
-import { ALIEN_RING, RING_DY, RING_RX, fighterLook, makeDeathAnim, makeMoveAnim, makeTracerAnim } from '../core/render-core';
+import {
+  ALIEN_RING,
+  RING_DY,
+  RING_RX,
+  fighterLook,
+  makeDeathAnim,
+  makeMoveAnim,
+  makeTracerAnim,
+  shakeCoverScale,
+  shakeOffset,
+} from '../core/render-core';
 import { BCELL } from './grid';
 import {
   battleDemons,
@@ -1155,6 +1165,125 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     const ops2 = withRecCtx(() => f.battle.renderBattle());
     // віддзеркалене дуло: (264 − 34) + round((96 − 4) · 68 / 96) = 295
     expect(ops2).toContain('moveTo(295,252)');
+  });
+
+  // п43.5 (Т.430, ADR-0282; 272 (б)): кадр тряски влучання трохи збільшено від центру канви — край не оголюється
+  it('п43.5: кадр тряски — зсув і масштаб shakeCoverScale від центру; без тряски — без масштабу', () => {
+    const f = makeFixture();
+    f.battle.launch(firstTarget(f));
+    const g = createGame({
+      map: { width: 20, height: 20, blocked: new Set<string>() },
+      units: [
+        makeUnit({ id: 's1', side: 'player', name: 'Гарт', pos: { x: 2, y: 2 }, hp: 10, maxHp: 10 }),
+        makeUnit({ id: 'a1', side: 'alien', name: 'Морок', pos: { x: 6, y: 2 }, hp: 10, maxHp: 10 }),
+      ],
+    });
+    f.ui.mission!.state = g;
+    const hit = makeTracerAnim('player', { x: 2, y: 2 }, { x: 6, y: 2 }, true);
+    hit.start = 0;
+    f.deps.anim.active = () => hit;
+    f.deps.anim.queued = () => [hit];
+    let now = 0;
+    for (let t = 0; t < hit.dur && shakeOffset(hit, t).dx === 0 && shakeOffset(hit, t).dy === 0; t++) now = t + 1;
+    f.deps.anim.now = now;
+    const sh = shakeOffset(hit, now);
+    expect(sh).not.toEqual({ dx: 0, dy: 0 });
+    const ops = withRecCtx(() => f.battle.renderBattle());
+    const k = shakeCoverScale(sh, 960, 960);
+    expect(k).toBeGreaterThan(1);
+    expect(ops).toContain('scale(' + k + ',' + k + ')');
+    f.deps.anim.now = 0; // до влучання — без тряски
+    const calm = withRecCtx(() => f.battle.renderBattle());
+    expect(calm.some((o) => o.startsWith('scale(') && o !== 'scale(1,1)')).toBe(false);
+  });
+
+  // п43.5 (Т.430, ADR-0282; фідбек власника 10.12.2026): по завершенні ходу боєць повертається до найближчого
+  // видимого ворога (і в «Авто», без клітинки прицілювання). Напрям видно з дула наступного крутого пострілу:
+  // кадр «угору» напряму не змінює (facing попередній), дуло оперативника «угору» — праворуч від центру (76 з 96).
+  it('п43.5: після ходу ліворуч боєць дивиться на ворога праворуч — крутий постріл з дула неповерненого кадру', () => {
+    const f = makeFixture();
+    f.battle.launch(firstTarget(f));
+    const g = createGame({
+      map: { width: 20, height: 20, blocked: new Set<string>() },
+      units: [
+        makeUnit({ id: 's1', side: 'player', name: 'Гарт', pos: { x: 5, y: 5 }, hp: 10, maxHp: 10 }),
+        makeUnit({ id: 'a1', side: 'alien', name: 'Морок', pos: { x: 7, y: 5 }, hp: 10, maxHp: 10 }),
+      ],
+    });
+    f.ui.mission!.state = g;
+    f.ui.selectedId = null; // «Авто»: вибраного бійця й прицілювання немає
+    const move = makeMoveAnim(
+      g.units[0]!,
+      [
+        { x: 6, y: 5 },
+        { x: 5, y: 5 },
+      ],
+      false
+    );
+    move.start = 0;
+    f.deps.anim.active = () => move;
+    f.deps.anim.queued = () => [move];
+    withRecCtx(() => f.battle.renderBattle()); // у ході — ліворуч
+    f.deps.anim.active = () => null;
+    f.deps.anim.queued = () => [];
+    withRecCtx(() => f.battle.renderBattle()); // хід скінчено — до демона праворуч
+    const up = makeTracerAnim('player', { x: 5, y: 5 }, { x: 5, y: 1 }, false);
+    up.start = 0;
+    f.deps.anim.active = () => up;
+    f.deps.anim.queued = () => [up];
+    const ops = withRecCtx(() => f.battle.renderBattle());
+    // дуло кадру «угору» (76, 26 з 96) клітинки (5,5): (264 − 34) + 54 = 284, (264 − 47) + 18 = 235 (+ віддача вниз);
+    // дзеркало (без п43.5 — хід ліворуч) дало б 230 + 14 = 244
+    const muzzle = (x: number): boolean => ops.some((o) => /^moveTo\(\d+,\d+\)$/.test(o) && o.startsWith('moveTo(' + x + ',23'));
+    expect(muzzle(284)).toBe(true);
+    expect(muzzle(244)).toBe(false);
+  });
+
+  // аудит PR #813: привид, чий хід у черзі прихований (видно лише впритул), не намальований — і боєць до нього не
+  // повертається (поворот не видає, з якого боку привид, ADR-0006)
+  it('п43.5: після ходу боєць не повертається до непоказаного привида (прихований хід у черзі)', () => {
+    const f = makeFixture();
+    f.battle.launch(firstTarget(f));
+    const g = createGame({
+      map: { width: 20, height: 20, blocked: new Set<string>() },
+      units: [
+        makeUnit({ id: 's1', side: 'player', name: 'Гарт', pos: { x: 5, y: 5 }, hp: 10, maxHp: 10 }),
+        makeUnit({ id: 'a1', side: 'alien', name: 'Морок', pos: { x: 8, y: 5 }, hp: 10, maxHp: 10 }),
+      ],
+    });
+    f.ui.mission!.state = g;
+    f.ui.selectedId = null;
+    const move = makeMoveAnim(
+      g.units[0]!,
+      [
+        { x: 6, y: 5 },
+        { x: 5, y: 5 },
+      ],
+      false
+    );
+    move.start = 0;
+    f.deps.anim.active = () => move;
+    f.deps.anim.queued = () => [move];
+    withRecCtx(() => f.battle.renderBattle()); // у ході — ліворуч
+    const ghost = makeMoveAnim(
+      g.units[1]!,
+      [
+        { x: 7, y: 5 },
+        { x: 8, y: 5 },
+      ],
+      false
+    );
+    ghost.veiled = true; // перший хід привида в черзі — прихований, на початку шляху (7,5) не стоїть
+    f.deps.anim.active = () => null;
+    f.deps.anim.queued = () => [ghost];
+    withRecCtx(() => f.battle.renderBattle()); // хід скінчено — видимого демона немає, поворот чекає
+    const up = makeTracerAnim('player', { x: 5, y: 5 }, { x: 5, y: 1 }, false);
+    up.start = 0;
+    f.deps.anim.active = () => up;
+    f.deps.anim.queued = () => [up];
+    const ops = withRecCtx(() => f.battle.renderBattle());
+    const muzzle = (x: number): boolean => ops.some((o) => /^moveTo\(\d+,\d+\)$/.test(o) && o.startsWith('moveTo(' + x + ',23'));
+    expect(muzzle(244)).toBe(true); // досі ліворуч (дзеркало), як після ходу
   });
 
   // п17.3 (ADR-0150, аудит PR #508): трасер з туману (`fog`) починається в першій видимій клітинці —
