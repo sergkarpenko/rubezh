@@ -6,6 +6,8 @@ import { makeUnit, type GameEvent, type Unit } from './core/combat';
 import { makeEnemy } from './core/enemies';
 import {
   APPEAR_MS,
+  APPEAR_SPARKS,
+  appearSparkOffset,
   animsFromEvents,
   appearReveal,
   appearRift,
@@ -97,6 +99,21 @@ describe('п43.4: поява покликаного ворога — кадр з
     expect(pendingAppear([]).size).toBe(0);
   });
 
+  it('іскри розриву детерміновані, на старті — в центрі, далі не ширше ½ клітинки', () => {
+    expect(appearSparkOffset({ x: 3, y: 4 }, 2, 0)).toEqual({ dx: 0, dy: 0 });
+    for (let i = 0; i < APPEAR_SPARKS; i++) {
+      const o = appearSparkOffset({ x: 3, y: 4 }, i, 0.7);
+      expect(o).toEqual(appearSparkOffset({ x: 3, y: 4 }, i, 0.7));
+      expect(Math.abs(o.dx)).toBeLessThanOrEqual(0.45);
+      expect(Math.abs(o.dy)).toBeLessThanOrEqual(0.5);
+    }
+  });
+
+  it('кадр появи несе виводок і вінець чемпіона', () => {
+    const u = { ...demon('c1', 1, 1), brood: 'ash' as const, champion: true };
+    expect(makeAppearAnim(u, { x: 1, y: 1 }, 6)).toMatchObject({ brood: 'ash', champion: true });
+  });
+
   it('розрив розкривається за першу половину, фігура проступає з чверті до кінця', () => {
     expect(appearRift(0)).toBe(0);
     expect(appearRift(0.25)).toBeCloseTo(0.5);
@@ -121,7 +138,8 @@ describe('п43.4: кадр появи', () => {
   it('«менше руху» (calm) — без розриву, іскор і кліпу: фігура проявляється', () => {
     const c = calmAnim(a());
     const calls = frame(c, c.dur / 2);
-    expect(calls.some((x) => x.m === 'ellipse' && x.args[2] === undefined)).toBe(false);
+    // без розриву й іскор: світле ядро розриву (#ffb8e0) — ні штрихом, ні заливкою (еліпс кільця під ногами — свій)
+    expect(calls.some((x) => (x.m === 'set:strokeStyle' || x.m === 'set:fillStyle') && x.args[0] === '#ffb8e0')).toBe(false);
     expect(calls.some((x) => x.m === 'clip')).toBe(false);
     expect(atlasDraws(calls)).toBe(1);
     expect(calls.find((x) => x.m === 'set:globalAlpha')?.args[0]).toBeCloseTo(0.5);
@@ -131,8 +149,9 @@ describe('п43.4: кадр появи', () => {
     expect(quietFx(a()).calm).toBe(true);
     const tr: TracerAnim = { kind: 'tracer', side: 'player', from: { x: 0, y: 0 }, to: { x: 2, y: 0 }, hit: true, dur: 350, start: null };
     expect((quietFx(tr) as TracerAnim).still).toBe(true);
-    const miss = makeMissAnim({ x: 1, y: 1 });
-    expect(quietFx(miss)).toBe(miss);
+    expect(quietFx(makeMissAnim({ x: 1, y: 1 })).calm).toBe(true); // «промах» — без підйому
+    const boom: Anim = { kind: 'boom', at: { x: 1, y: 1 }, dur: 430, start: null };
+    expect(quietFx(boom)).toBe(boom);
   });
 });
 
@@ -148,6 +167,20 @@ describe('п43.4: влучання й промах', () => {
     expect((anims[0] as TracerAnim).targetId).toBe('d1');
     expect(anims[1]).toMatchObject({ miss: true, at: { x: 4, y: 1 } });
     expect((anims[3] as DNumAnim).miss).toBeUndefined();
+  });
+
+  it('реакційний промах посеред ходу — слово й трасер у клітинці цілі в мить пострілу, не у фінальній', () => {
+    const units = [soldier('s1', 1, 1), demon('d1', 6, 1)];
+    const ev: GameEvent[] = [
+      { type: 'move', unitId: 'd1', from: { x: 3, y: 1 }, to: { x: 4, y: 1 } } as GameEvent,
+      { type: 'shot', shooterId: 's1', targetId: 'd1', hit: false, damage: 0, mode: 'snap' } as GameEvent,
+      { type: 'move', unitId: 'd1', from: { x: 4, y: 1 }, to: { x: 5, y: 1 } } as GameEvent,
+      { type: 'move', unitId: 'd1', from: { x: 5, y: 1 }, to: { x: 6, y: 1 } } as GameEvent,
+    ];
+    const anims = animsFromEvents(ev, units, new Set(['1,1', '3,1', '4,1']));
+    const tr = anims.find((x) => x.kind === 'tracer') as TracerAnim;
+    expect(tr.to).toEqual({ x: 4, y: 1 });
+    expect(anims.find((x) => x.kind === 'dnum')).toMatchObject({ miss: true, at: { x: 4, y: 1 } });
   });
 
   it('промах по цілі в тумані — без слова', () => {

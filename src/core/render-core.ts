@@ -404,12 +404,16 @@ export interface AppearAnim extends CalmFlag {
   hpMax: number;
   enemyKind?: EnemyKind;
   figure?: UnitFigure;
+  brood?: BroodId; // аудит PR #810: аура виводку і вінець чемпіона — уже в кадрі появи, без стрибка після нього
+  champion?: true;
   dur: number;
   start: number | null;
 }
 export function makeAppearAnim(u: Unit, at: Vec2, hp: number): AppearAnim {
   const a: AppearAnim = { kind: 'appear', unitId: u.id, side: u.side, at: { ...at }, hp, hpMax: u.maxHp, dur: APPEAR_MS, start: null };
   if (u.kind !== undefined) a.enemyKind = u.kind;
+  if (u.brood !== undefined) a.brood = u.brood;
+  if (u.champion === true) a.champion = true;
   const fig = unitFigure(u);
   if (fig !== undefined) a.figure = fig;
   return a;
@@ -427,13 +431,15 @@ export function appearSparkOffset(at: Vec2, i: number, t: number): { dx: number;
   if (t <= 0) return { dx: 0, dy: 0 };
   const ang = (i / APPEAR_SPARKS) * Math.PI * 2 + (cellHash(at.x, at.y) % 50) / 100;
   const reach = 0.45 * (1 - (1 - t) * (1 - t));
+  // + 0 нормалізує -0 (той самий прийом, що boomParticleOffset)
   return { dx: Math.cos(ang) * reach + 0, dy: Math.sin(ang) * reach * 0.35 - 0.4 * t + 0 };
 }
 // п43.4: тумблер «Анімація» вимкнено (а системного «менше руху» немає) — нові ефекти без руху: поява — спокійна,
-// трасер — без підсвічування силуета; решта кадрів як була (тумблер досі гасив лише ambient, ADR-0073)
+// трасер — без підсвічування силуета, «промах» — без підйому; решта кадрів як була (тумблер досі гасив лише ambient, ADR-0073)
 export function quietFx(a: Anim): Anim {
   if (a.kind === 'appear') return calmAnim(a);
   if (a.kind === 'tracer') return { ...a, still: true };
+  if (a.kind === 'dnum' && a.miss === true) return calmAnim(a); // аудит PR #810: «промах» — на місці
   return a;
 }
 export interface DeathAnim extends CalmFlag {
@@ -1171,16 +1177,18 @@ export function animsFromEvents(
       const target = byId.get(e.targetId);
       if (shooter !== undefined && target !== undefined) {
         const ti = anims.length;
-        tracer(shooter, target.pos, e.hit, i);
+        // п43.4 (аудит PR #810): клітинка цілі в мить пострілу (реакційний вогонь посеред ходу) — фінальна не споїлиться
+        const tp = posAt(target, i);
+        tracer(shooter, tp, e.hit, i);
         const ta = anims[ti];
         if (ta !== undefined && ta.kind === 'tracer') ta.targetId = target.id; // п43.4: підсвічування силуета цілі
         if (e.hit) fx(ti, target.id, -e.damage);
         // п43.4 (ADR-0282): промах — слово «промах» біля видимої цілі (туман не розкривається)
-        else if (seenUnit(target)) anims.push(makeMissAnim(target.pos));
+        else if (seenUnit(target, tp)) anims.push(makeMissAnim(tp));
         // П14.4: число пошкодження над ціллю — лише при влучанні з реальною
         // шкодою і лише для видимих цілей (туман не розкривається, ADR-0006)
         // п22.7 (ADR-0189): влучання з шкодою 0 — лише «Щит» (броня лишає ≥ 1) — число «щит» замість «−0»
-        if (e.hit && seen(target.pos)) anims.push(dmgNum(target.pos, target.id, e.damage, i));
+        if (e.hit && seen(tp)) anims.push(dmgNum(tp, target.id, e.damage, i));
       }
       i++;
       continue;

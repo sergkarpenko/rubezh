@@ -64,6 +64,7 @@ import {
   type RoleAnim,
   type WardAnim,
   type AppearAnim,
+  BROOD_COLORS,
   APPEAR_SPARKS,
   appearRift,
   appearReveal,
@@ -925,7 +926,7 @@ function drawAtlasUnit(ctx: CanvasRenderingContext2D, u: UnitSpriteView, row: nu
   ctx.restore();
 }
 // п43.4: ореол підсвічування силуета — світло-рожевий, як спалах на макеті `t426/`
-export const HIT_GLOW = '#ffd0ec';
+const HIT_GLOW = '#ffd0ec';
 const HIT_GLOW_BLUR = 14;
 
 // п26.5 (ADR-0217; ADR-0213 п. 19): значок наміру ворога кодом (лінії ADR-0114, без тексту) — темний кружок
@@ -2874,6 +2875,8 @@ function drawAppearFrame(ctx: CanvasRenderingContext2D, a: AppearAnim, t: number
     kind: a.enemyKind,
     figure: a.figure,
     ring: unitRing(a.side, a.unitId, a.enemyKind),
+    ...(a.brood !== undefined ? { aura: BROOD_COLORS[a.brood] } : {}),
+    ...(a.champion === true ? { crown: true } : {}),
   };
   if (a.calm === true) {
     ctx.globalAlpha = t;
