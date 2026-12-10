@@ -1495,6 +1495,9 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
       expect(box.textContent).toMatch(/^ЗАЧИЩЕНО ✓/); // наслідки застосовано, вікно зібране
       expect(box.classList.contains('r-wait')).toBe(true); // але ще не показане
       expect(document.getElementById('bturn')!.classList.contains('hidden')).toBe(true); // дія гравця — без смуги
+      expect(f.battle.skipAlienTurn()).toBe(false); // аудит PR #814: останню дію гравця випадковий клік не обриває
+      expect(f.battle.resultPending()).toBe(true);
+      expect(document.getElementById('binfo')!.textContent).not.toBe('Бій завершено.');
       vi.advanceTimersByTime(3000);
       expect(box.classList.contains('r-wait')).toBe(true);
       queue = [];
@@ -1503,6 +1506,8 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
       vi.advanceTimersByTime(60);
       expect(box.classList.contains('r-wait')).toBe(false);
       expect(vi.getTimerCount()).toBe(0);
+      expect(f.battle.resultPending()).toBe(false);
+      expect(document.getElementById('binfo')!.textContent).toBe('Бій завершено.');
 
       // поразка ходом демонів: смуга «ХІД ДЕМОНІВ» з пропуском, пропуск — черга скидається, вікно одразу
       queue = [{}];

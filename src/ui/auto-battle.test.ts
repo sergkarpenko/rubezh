@@ -193,7 +193,7 @@ describe('AutoBattleDriver: покроковий цикл', () => {
     expect(mission.state.log.length).toBeGreaterThan(0); // перша дія — не миттєвий прогін
     expect(deps.renderBattle).toHaveBeenCalled(); // стрічка/тулбар актуальні після кожної дії
     await driveToEnd(d);
-    expect(deps.finishBattle).toHaveBeenCalledWith('перемога'); // hp 1 у демона — перше влучання вирішує
+    expect(deps.finishBattle).toHaveBeenCalledWith('перемога', false); // hp 1 у демона — перше влучання вирішує
     expect(d.busy).toBe(false); // авто-бій зупинено
   });
 
@@ -214,7 +214,7 @@ describe('AutoBattleDriver: покроковий цикл', () => {
     const d = new AutoBattleDriver(deps);
     d.start();
     await driveToEnd(d);
-    expect(deps.finishBattle).toHaveBeenCalledWith('поразка');
+    expect(deps.finishBattle).toHaveBeenCalledWith('поразка', true); // Т.432: вирішила дія демона — смуга до вікна
   });
 
   it('фідбек власника (П13.3): останній демон вбитий посеред півходу — зупинка одразу, без добігання AP', async () => {
@@ -237,7 +237,7 @@ describe('AutoBattleDriver: покроковий цикл', () => {
     const d = new AutoBattleDriver(deps);
     d.start();
     await driveToEnd(d);
-    expect(deps.finishBattle).toHaveBeenCalledWith('перемога');
+    expect(deps.finishBattle).toHaveBeenCalledWith('перемога', false);
     expect(d.busy).toBe(false);
     expect(mission.state.log.some((e) => e.type === 'death')).toBe(true); // демон вбитий
     expect(mission.state.log.filter((e) => e.type === 'move')).toEqual([]); // AP не добігаються

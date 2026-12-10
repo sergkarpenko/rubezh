@@ -725,7 +725,8 @@ const panels = createPanels({
   activeGeoAnim: () => geoAnim.active(),
   geoAnimNow: () => geoAnim.now,
   // Т.58: на стартовому екрані екран перемоги не показуємо — і коли невдале «Продовжити» перемальовує панелі
-  victoryDismissed: () => victoryDismissed || !partyOnScreen,
+  // Т.432 (аудит PR #814): екран перемоги кампанії — після вікна результату фінального бою, не поверх його анімацій
+  victoryDismissed: () => victoryDismissed || !partyOnScreen || battle.resultPending(),
   partyOnScreen: () => partyOnScreen, // п18.5 (аудит PR #516): екран поразки — лише над грою, не над стартовим
   ambient, // П14.8: ефекти поверх кадру геосцени (ADR-0073)
   // п39.2 (ADR-0276 п. 2): посилання «Ангара» — картка «Кузні» на картині бази («База» на десктопі, вкладка «Вузол» на
