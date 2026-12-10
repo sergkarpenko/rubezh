@@ -326,6 +326,11 @@ export function createTutorial(deps: TutorialDeps): Tutorial {
     // п39.4: угору — лише коли перекриття там помітно менше (≤ 90 %): майже рівні перекриття (картка «Кузні» на 390 × 844 —
     // 141 проти 142 рядків) ставили навчання на «✕» картки приміщення, і різниця в 1–2 px рамки перемикала місце
     if (overlap(box.getBoundingClientRect(), r) > down * 0.9) box.classList.remove('top');
+    // п44.2 (аудит PR #822): нижча картка «Кузні» з плитками-картинками на 390 × 844 — угорі навчання накривало «✕»
+    // картки приміщення; «✕» має лишатись досяжним — тоді картка навчання внизу
+    const close = t?.querySelector<HTMLElement>('#bv-close')?.getBoundingClientRect();
+    if (close !== undefined && box.classList.contains('top') && overlap(box.getBoundingClientRect(), close) > 0)
+      box.classList.remove('top');
   }
 
   function render(): void {

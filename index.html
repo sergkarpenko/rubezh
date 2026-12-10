@@ -5843,10 +5843,20 @@
         margin: -4px -2px;
       }
       /* картка поверх сцени у вузькому (до 1100 px) чи низькому (до 680 px) вікні з мишею: чотири рецепти вміщались
-         впритул (гейт e2e «п25.4: картки в наповненому стані»), картинка звужувала рядок — назва з тиками переносилась
-         (+6 px на 1024 × 768, +24 на 1280 × 600); там рецепт — без картинки, склад — значками, як скрізь */
+         впритул (гейт e2e «п25.4: картки в наповненому стані»), картинка 28 px звужувала рядок — назва з тиками
+         переносилась (+6 px на 1024 × 768, +24 на 1280 × 600); там картинка менша (21 px) і проміжок вужчий */
       @media (pointer: fine) and (min-width: 700px) and (max-width: 1100px),
         (pointer: fine) and (min-width: 700px) and (max-height: 680px) {
+        body:not(.geo-tabbed) #base-view .rc-recipe-t {
+          gap: 4px;
+        }
+        body:not(.geo-tabbed) #base-view .rc-recipe-t > .itm-icon {
+          zoom: 0.75;
+          margin: -4px 0;
+        }
+      }
+      /* дуже низьке вікно з мишею (до 620 px, 1280 × 600): і картинка 21 px переносить назву (+24 px прокрутки) — без неї */
+      @media (pointer: fine) and (min-width: 700px) and (max-height: 620px) {
         body:not(.geo-tabbed) #base-view .rc-recipe-t > .itm-icon {
           display: none;
         }
@@ -6062,6 +6072,14 @@
         /* п44.2 (ADR-0284): плитки-картинки «Кузні» — в один ряд (8 спорядження), а не 3 стовпчики проєктів */
         body.geo-tabbed #base-view .bv-card.wide .rc-tiles.pics {
           grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
+        }
+        /* аудит PR #822: іконка зброї 64 px — ширша за плитку 62 px; тут ≈ 54 px, у ту саму висоту 52 px */
+        body.geo-tabbed #base-view .bv-card.wide .rc-tile.pic .wpn-icon {
+          zoom: 0.85;
+          margin: 20px 0;
+        }
+        body.geo-tabbed #base-view .bv-card.wide .rc-tile.pic .rc-s {
+          font-size: 10px; /* «48 кр. · ×2» — без трикрапки у вузькій плитці */
         }
         body.geo-tabbed #base-view .bv-card.wide .rc-detail {
           display: grid;

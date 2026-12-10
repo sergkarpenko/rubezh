@@ -2790,11 +2790,6 @@ async function expectRoomCards(page: Page, label: string, touch = false, allowSc
     } else if (m.static) expect(m.pic, `${label}, картка ${room}: картина не схована під карткою на її місці`).toBe(0);
     else expect(m.bottom, `${label}, картка ${room}: картка нижче за сцену панелі мапи`).toBeLessThanOrEqual(0.5);
     const close = page.locator('#bv-close');
-    // п44.2 (ADR-0284): з плитками-картинками картка «Кузні» на 390 × 844 нижча й не прокручує панель під шапку —
-    // навчання «Кузня» (зверху) накриває її «✕»: спершу «Зрозуміло», як зробив би гравець
-    const tutOk = page.locator('#btn-tut-ok');
-    if (touch && room === 'forge') await tutOk.waitFor({ state: 'visible', timeout: 2000 }).catch(() => undefined);
-    if (touch && (await tutOk.isVisible())) await tutOk.tap();
     await (touch ? close.tap() : close.click());
     await expect(page.locator('#bv-card')).toBeHidden();
     // Т.268: картка на весь екран (альбом телефона) сторінку не гортає — навчання «Кузня» лишається над місцями
@@ -4356,6 +4351,8 @@ for (const win of [
   { width: 1024, height: 768, touch: false },
   { width: 1194, height: 834, touch: true },
   { width: 1280, height: 600, touch: false }, // п27.7 (ADR-0226, 245 (а)): на `main` — до 19 px прокрутки
+  { width: 1366, height: 657, touch: false }, // п44.2 (аудит PR #822): ноутбук 1366 × 768 у браузері — картинки рецептів 21 px
+  { width: 1440, height: 760, touch: false },
 ]) {
   test.describe(`п25.4: картки в наповненому стані — ${win.width} × ${win.height}`, () => {
     test.use({ hasTouch: win.touch, viewport: { width: win.width, height: win.height } });

@@ -135,10 +135,10 @@ function itemPicHtml(id: ItemId, size: number, decorative: boolean): string {
 }
 
 // п44.2 (ADR-0284, плитка Б): рядок стану під картинкою — ціна і «×N» на складі, замок — не досліджено.
+// Аудит PR #822: виводиться з itemState (одна гілка «замок / ціна / склад»), «є N» → «×N».
 export function itemTileText(party: Party, id: ItemId): string {
-  if (!itemUnlocked(party.research, id)) return '🔒';
-  const n = party.workshop.store[id];
-  return forgePrice(WORKSHOP_CATALOG[id].cost, party.campaign.preset, party.campaign.regions) + ' кр.' + (n > 0 ? ' · ×' + n : '');
+  const s = itemState(party, id);
+  return s.cls === 'lock' ? '🔒' : s.text.replace(' · є ', ' · ×');
 }
 
 // Стан виробу для плитки: «не досліджено», «на складі 2», ціна.
