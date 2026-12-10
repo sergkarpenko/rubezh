@@ -38,7 +38,7 @@ import {
   type InterceptChoice,
 } from '../core/intercept';
 import { REGION_IDS, REGION_NAMES, totalTrust, type RegionId } from '../core/regions';
-import { drawRegionsLayer } from './regions-panel';
+import { drawRegionsLayer, regionRect, trustColor } from './regions-panel';
 import { renderRegionCard } from './region-card';
 import { drawIncidentsLayer, incidentBlockReason } from './incidents-panel';
 import { armorShieldHtml } from './squad-strip';
@@ -88,7 +88,7 @@ import { GCELL } from './grid';
 import { geoEventText, type LogCat } from './journal';
 import { renderEndScreens, renderGoalPanel, renderThreatChip } from './campaign-panel';
 import { hoursText, probeNo, ticksText } from './text';
-import type { AmbientGeoScene } from './ambient';
+import { REGION_BREATH_TRUST, type AmbientGeoLights, type AmbientGeoScene, type AmbientRegionEdge } from './ambient';
 
 // п20.5: ширина іконки зброї в ростері, CSS px (42 × 14)
 export const ROSTER_WEAPON_W = 42;
@@ -208,6 +208,9 @@ export interface PanelsDeps {
 // ambient-модулі (тумблер, typeof-rAF): вимкнено/jsdom — 0 Canvas-викликів.
 export interface GeoAmbient {
   paintGeo(ctx: CanvasRenderingContext2D, scene: AmbientGeoScene): void;
+  // п42.5 (Т.421, ADR-0281): вогні нічного міста й межі районів, що «дихають» (необов'язкові — моки тестів)
+  paintGeoLights?(ctx: CanvasRenderingContext2D, scene: AmbientGeoLights): void;
+  paintRegionBreath?(ctx: CanvasRenderingContext2D, cell: number, edges: readonly AmbientRegionEdge[]): void;
 }
 
 export interface Panels {
@@ -234,10 +237,22 @@ export function createPanels(deps: PanelsDeps): Panels {
     // П12.7 (ADR-0064): терен геосцени — двотоновий синьо-чорний з неоновою
     // сіткою (ціан «Рубіжу»); кадр малюється з нуля (урок П6.6).
     drawGeoTerrain(ctx, cv.width, cv.height, GCELL);
+    const day = dayLevel(party.geo.minute);
+    // п42.5 (Т.421, ADR-0281): вогні нічного міста — кадри Gemini, що проступають (ambient; удень гаснуть)
+    deps.ambient.paintGeoLights?.(ctx, { cw: cv.width, ch: cv.height, day });
     // п28.6 (ADR-0233): удень мапа міста світліша — відтінок за хвилиною гри під межами районів, значками й радаром
-    paintDaylight(ctx, 0, 0, cv.width, cv.height, dayLevel(party.geo.minute));
+    paintDaylight(ctx, 0, 0, cv.width, cv.height, day);
     // п19.4 (ADR-0159 п. 15): межі регіонів пунктиром і підписи з довірою — під радаром і спрайтами
     drawRegionsLayer(ctx, party, GCELL);
+    // п42.5: межа району з довірою нижче за 70 «дихає» (район, що вийшов, — ні)
+    deps.ambient.paintRegionBreath?.(
+      ctx,
+      GCELL,
+      REGION_IDS.filter((id) => {
+        const st = party.campaign.regions[id];
+        return !st.out && st.trust < REGION_BREATH_TRUST;
+      }).map((id) => ({ ...regionRect(id), color: trustColor(party.campaign.regions[id].trust, canvasPalette()) }))
+    );
 
     const b = party.geo.base;
     ctx.setLineDash([5, 4]);

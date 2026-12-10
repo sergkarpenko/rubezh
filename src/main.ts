@@ -70,6 +70,7 @@ import {
   initGeoIcons,
   initGeoMap,
   initGeoTower,
+  initGeoLights,
   initDistrictFloors,
   initDistrictTiles,
   initBeyondTiles,
@@ -184,6 +185,14 @@ initBaseTiles(loadImage); // п27.7 (ADR-0226): тайли й підлога ш�
 // той самий патерн лінивого завантаження; фолбек — розклад GEO_LAYOUT
 // двома тонами (тести від ассета не залежать, сейви не зачіпаються — ADR-0026).
 initGeoMap((url, onLoad) => {
+  const probe = new Image();
+  probe.onload = () => {
+    onLoad(probe);
+  };
+  probe.src = url;
+});
+// п42.5 (Т.421, ADR-0281): кадри вогнів нічного міста — той самий патерн лінивого завантаження
+initGeoLights((url, onLoad) => {
   const probe = new Image();
   probe.onload = () => {
     onLoad(probe);

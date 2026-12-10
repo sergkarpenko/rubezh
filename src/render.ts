@@ -94,6 +94,9 @@ import unitAtlasUrl from '../assets/units-atlas.png';
 import metroBgUrl from '../assets/metro-bg.webp';
 import metroTilesUrl from '../assets/metro-tiles.png';
 import geoMapUrl from '../assets/geo-map.webp';
+import geoLights1Url from '../assets/geo-lights-1.webp';
+import geoLights2Url from '../assets/geo-lights-2.webp';
+import geoLights3Url from '../assets/geo-lights-3.webp';
 import radarTowerUrl from '../assets/radar-tower.png';
 import geoIconsUrl from '../assets/geo-icons.png';
 import geoNodeDawnUrl from '../assets/geo-node-dawn.png';
@@ -762,6 +765,44 @@ export function initGeoMap(load: LoadGeoAsset): void {
   load(geoMapUrl, (img) => {
     geoMapImg = img;
   });
+}
+
+// п42.5 (Т.421, ADR-0281 — «Анімації Gemini»): вогні нічного міста — три кадри світла тієї самої картини
+// (assets/geo-lights-{1,2,3}.webp: 1 — вогні всього міста, 2 і 3 — інші набори вікон і ліхтарів; 1120×630, конвертер scripts/assets/convert_geo_lights_t421.py): кадр Gemini
+// «вогні ввімкнено», вирівняний по geo-map.webp, мінус сама картина — лише світло на чорному. Малюються
+// поверх картини накладанням «lighter» (чорне нічого не додає), тож вогні лягають на свої вікна й дороги.
+// Рівні кадрів (0..1) дає ambient-цикл; без «Анімації», за «менше руху» чи без ассета — картина як є.
+const geoLightsImg: (CanvasImageSource | null)[] = [null, null, null];
+
+export function initGeoLights(load: LoadGeoAsset): void {
+  [geoLights1Url, geoLights2Url, geoLights3Url].forEach((url, i) => {
+    geoLightsImg[i] = null;
+    load(url, (img) => {
+      geoLightsImg[i] = img;
+    });
+  });
+}
+
+export function isGeoLightsReady(): boolean {
+  return geoLightsImg.every((img) => img !== null);
+}
+
+// Кадри світла cover на всю канву — той самий вписаний прямокутник, що й картина (drawGeoTerrain).
+export function drawGeoLights(ctx: CanvasRenderingContext2D, w: number, h: number, levels: readonly number[]): void {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.imageSmoothingEnabled = true;
+  geoLightsImg.forEach((img, i) => {
+    const a = levels[i] ?? 0;
+    if (img === null || a <= 0) return;
+    const { w: iw, h: ih } = imgSize(img);
+    const scale = Math.max(w / iw, h / ih);
+    const dw = iw * scale;
+    const dh = ih * scale;
+    ctx.globalAlpha = Math.min(1, a);
+    ctx.drawImage(img, Math.round((w - dw) / 2), Math.round((h - dh) / 2), Math.round(dw), Math.round(dh));
+  });
+  ctx.restore();
 }
 
 export function initGeoTower(load: LoadGeoAsset): void {
