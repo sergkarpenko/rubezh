@@ -5470,8 +5470,17 @@
           top: 6px;
           max-height: calc(100% - 14px);
         }
-        body:not(.geo-tabbed) #base-view .bv-card.wide .bv-card-head {
-          margin-right: 124px;
+        /* #811 (зауваження власника 10.12.2026: «ховати місто база під цим модальним вікном»; варіант А): широка картка
+           накриває перемикач «Місто · База» — його сховано, поки вона відкрита; «✕» — у правому верхньому куті картки,
+           28 × 28 (до #811 — заголовок відсунуто на 124 px, а дрібна «✕» 24 × 18 стояла впритул ліворуч від перемикача) */
+        body:not(.geo-tabbed) #geo-stage:has(#base-view:not(.hidden) .bv-card.wide:not(.hidden)) #geo-view {
+          display: none;
+        }
+        body:not(.geo-tabbed) #base-view .bv-card.wide .bv-close {
+          margin-left: auto;
+          min-width: 28px;
+          min-height: 28px;
+          font-size: 14px;
         }
         /* п29.10 (ADR-0244): чотири рецепти «Алхімічної» (з шашкою) без прокрутки на 1024 × 768 — щільніші роздільник і ефект */
         body:not(.geo-tabbed) #base-view .rc-recipe + .rc-recipe {
