@@ -2,7 +2,7 @@
 // Т.33: підсумок ходу демонів Розриву і картка результату бою (src/ui/battle-feedback.ts).
 import { describe, expect, it } from 'vitest';
 import { makeUnit, type GameEvent } from '../core/combat';
-import { alienTurnSummary, resultCardHtml, summarizeAlienTurn, turnStripHtml } from './battle-feedback';
+import { alienTurnSummary, bannerParts, resultBannerHtml, resultCardHtml, summarizeAlienTurn, turnStripHtml } from './battle-feedback';
 import { makeGenerator } from '../core/mission';
 
 const ivan = makeUnit({ id: 'p1', name: 'Іван', side: 'player', pos: { x: 1, y: 1 } });
@@ -85,8 +85,49 @@ describe('resultCardHtml: картка результату бою', () => {
     expect(html).toContain('<span>Ходів</span><b>7</b>');
     expect(html).toContain('<span>Демонів знищено</span><b>4 з 4</b>');
     expect(html).toContain('<span>Премія</span><b>+300 кр.</b>');
-    expect(html).toContain('<div class="rwound">✚ Іван — лікарня: 8 тіків</div>');
-    expect(html).toContain('<div class="lose">✝ Олена — загинула</div>');
+    expect(html).toContain('<div class="rwound r-sr">✚ Іван — лікарня: 8 тіків</div>');
+    expect(html).toContain('<div class="lose r-sr">✝ Олена — загинула</div>');
+  });
+
+  // п43.3 (Т.428, ADR-0282, варіант А): плитки ⧗ ✝ ¤ і бюсти загону
+  it('плитки: гліф і число — з data-атрибутів, рядок — підказкою', () => {
+    const html = resultCardHtml({ turns: 4, killed: 3, aliens: 3, bonus: 170, wounded: [], lost: [] });
+    expect(html).toContain('data-g="⧗" data-v="4" title="Ходів: 4"');
+    expect(html).toContain('data-g="✝" data-v="3/3" title="Демонів знищено: 3 з 3"');
+    expect(html).toContain('data-g="¤" data-v="+170" title="Премія: +170 кр."');
+    expect(resultCardHtml({ turns: 4, killed: 0, aliens: 3, bonus: null, wounded: [], lost: [] })).toContain(
+      'data-v="—" title="Премія: немає"'
+    );
+    expect(html).not.toContain('rbusts'); // без загону — без рядка бюстів
+  });
+
+  it('бюсти: цілий — позивний, поранений — «✚ N т», загиблий — ✝; видимі знаки не в textContent', () => {
+    const html = resultCardHtml(
+      {
+        turns: 4,
+        killed: 3,
+        aliens: 3,
+        bonus: 170,
+        wounded: ['Іван — лікарня: 16 тіків'],
+        lost: ['Втрата: рекрут «Крук»'],
+        squad: [
+          { id: 'p1', callsign: 'Шрам', ticks: 16, dead: false, title: '✚ Іван — лікарня: 16 тіків' },
+          { id: 'p2', callsign: 'Крук', ticks: null, dead: true, title: '✝ Втрата: рекрут «Крук»' },
+          { id: 'p3', callsign: 'Мла', ticks: null, dead: false, title: 'Ліна «Мла»' },
+        ],
+      },
+      (id) => '<i data-id="' + id + '"></i>'
+    );
+    expect(html).toContain('<div class="rbusts" aria-hidden="true">');
+    expect(html).toContain(
+      'class="rb-bust rb-hurt" title="✚ Іван — лікарня: 16 тіків" data-c="✚ 16 т"><span class="rb-pt"><i data-id="p1">'
+    );
+    expect(html).toContain('class="rb-bust rb-dead" title="✝ Втрата: рекрут «Крук»" data-c="Крук" data-m="✝">');
+    expect(html).toContain('class="rb-bust rb-ok" title="Ліна «Мла»" data-c="Мла">');
+    const box = document.createElement('div');
+    box.innerHTML = html;
+    expect(box.querySelector('.rbusts')!.textContent).toBe('');
+    expect(box.textContent).toBe('Ходів4Демонів знищено3 з 3Премія+170 кр.✚ Іван — лікарня: 16 тіків✝ Втрата: рекрут «Крук»');
   });
 
   it('без премії — «немає»', () => {
@@ -182,5 +223,41 @@ describe('п43.2 (Т.427, ADR-0282): смуга «ХІД ДЕМОНІВ» — з
     expect(strip.querySelector('.ts-bust')).toBeNull();
     const obj = strip.querySelector<HTMLElement>('.ts-obj')!;
     expect([obj.dataset.v, obj.title]).toEqual(['✝', s.dead[0]!.line]);
+  });
+});
+
+describe('bannerParts і resultBannerHtml: заголовок вікна результату (п43.3)', () => {
+  it('до « — » — заголовок; наслідки (загроза, довіра, повтор, кредити) — видимим рядком', () => {
+    expect(bannerParts('ЗАЧИЩЕНО ✓ — загін повернувся на базу (4 уцілілих)')).toEqual({
+      head: 'ЗАЧИЩЕНО ✓',
+      rest: 'загін повернувся на базу (4 уцілілих)',
+      shown: false,
+    });
+    expect(bannerParts('ШТУРМ ВІДБИТО ✓')).toEqual({ head: 'ШТУРМ ВІДБИТО ✓', rest: '', shown: false });
+    expect(bannerParts('РАЙОН НЕ ВТРИМАНО ✗ — загроза +10, довіра −15').shown).toBe(true);
+    expect(bannerParts('ІНЦИДЕНТ ПРОВАЛЕНО ✗ — довіра району −15').shown).toBe(true);
+    expect(bannerParts('БРАМА РОЗРИВУ ВСТОЯЛА ✗ — повтор через добу').shown).toBe(true);
+    expect(bannerParts('ШТУРМ НЕ ВІДБИТО ✗ — втрачено 30 % кредитів і половину складу').shown).toBe(true);
+    expect(bannerParts('ЗАГІН ВТРАЧЕНО ✗ — зонд Розриву лишається активним')).toMatchObject({ head: 'ЗАГІН ВТРАЧЕНО ✗', shown: false });
+  });
+
+  it('textContent банера — повний текст, як до п43.3; підказка — теж повний текст', () => {
+    for (const b of [
+      'ЗАЧИЩЕНО ✓ — загін повернувся на базу (4 уцілілих)',
+      'РАЙОН НЕ ВТРИМАНО ✗ — загроза +10, довіра −15',
+      'МІСТО ВТРИМАНО ✓',
+    ]) {
+      const box = document.createElement('div');
+      box.innerHTML = resultBannerHtml(true, b);
+      expect(box.textContent).toBe(b);
+      expect(box.querySelector('.banner')!.getAttribute('title')).toBe(b);
+    }
+    const lose = document.createElement('div');
+    lose.innerHTML = resultBannerHtml(false, 'РАЙОН НЕ ВТРИМАНО ✗ — загроза +10, довіра −15');
+    expect(lose.querySelector('.banner.lose .rb-head')!.textContent).toBe('РАЙОН НЕ ВТРИМАНО ✗');
+    expect(lose.querySelector('.rb-rest.rb-line')!.textContent).toBe(' — загроза +10, довіра −15');
+    const win = document.createElement('div');
+    win.innerHTML = resultBannerHtml(true, 'ЗАЧИЩЕНО ✓ — загін повернувся на базу (4 уцілілих)');
+    expect(win.querySelector('.rb-rest.r-sr')).not.toBeNull();
   });
 });

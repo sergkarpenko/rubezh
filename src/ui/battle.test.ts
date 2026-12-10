@@ -530,6 +530,32 @@ describe('battle: флоу місії (запуск/закриття/завер�
     expect(lostCard).toContain('Демонів знищено0 з ' + g.ui.mission!.state.units.filter((u) => u.side === 'alien').length);
   });
 
+  it('п43.3 (ADR-0282, варіант А): вікно результату — бюсти загону з позивними, «✚ N т» і ✝; заголовок до « — »', () => {
+    const f = makeFixture();
+    f.battle.launch(firstTarget(f));
+    const st = f.ui.mission!.state;
+    for (const u of st.units) if (u.side === 'alien') u.alive = false;
+    const byName = (n: string) => st.units.find((u) => u.name === n)!;
+    byName('Олена').alive = false;
+    byName('Іван').hp = byName('Іван').maxHp - 4;
+    const squad = st.units.filter((u) => u.side === 'player' && !u.turret && !u.civilian && !u.objective);
+    f.battle.finish('перемога');
+    const busts = [...document.querySelectorAll<HTMLElement>('#bresult .rb-bust')];
+    expect(busts.map((b) => b.className.replace('rb-bust ', ''))).toEqual(
+      squad.map((u) => (u.name === 'Олена' ? 'rb-dead' : u.name === 'Іван' ? 'rb-hurt' : 'rb-ok'))
+    );
+    const ivan = busts[squad.findIndex((u) => u.name === 'Іван')];
+    expect(ivan.dataset.c).toBe('✚ 8 т');
+    expect(ivan.title).toBe('✚ Іван — лікарня: 8 тіків');
+    const olena = busts[squad.findIndex((u) => u.name === 'Олена')];
+    expect(olena.dataset.c).toBe('Шрам'); // позивний загиблої — з кар'єри до наслідків бою
+    expect(olena.title).toBe('✝ Втрата: рекрут «Шрам» — 1 місія, 0 вбивств');
+    expect(document.querySelector('#bresult .rbusts')!.getAttribute('aria-hidden')).toBe('true');
+    expect(document.querySelector('#bresult .rb-head')!.textContent).toBe('ЗАЧИЩЕНО ✓');
+    expect(document.querySelector('#bresult .banner')!.textContent).toMatch(/^ЗАЧИЩЕНО ✓ — загін повернувся на базу \(/);
+    expect(document.getElementById('btn-close')!.textContent).toBe('← Повернутись на геосцену');
+  });
+
   it('Т.33: плашка ходу демонів — поки грають анімації і не менше секунди; далі підсумок до першої дії', () => {
     vi.useFakeTimers();
     try {

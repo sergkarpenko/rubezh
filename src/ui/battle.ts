@@ -168,8 +168,12 @@ import { FOLLOW_MARGIN_CELLS, FULL_VIEW, cellRectCss, followPoint, isZoomed, vis
 import { previewCover } from './cover-ui';
 import {
   alienTurnSummary,
+  resultBannerHtml,
   resultCardHtml,
+  RESULT_BUST,
+  RESULT_W,
   turnStripHtml,
+  type ResultBust,
   type AlienTurnSummary,
   TURN_PLATE_ACTING,
   TURN_PLATE_DONE,
@@ -659,6 +663,24 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
 
   // Смуга — у лівому верхньому куті поля (ADR-0282: «угорі канви»; висоти сторінки не додає); праворуч — місце
   // кнопки «Усе поле». Стиль пишеться лише за зміни місця (аудит PR #806): перемальовка кадру не перераховує розмітку.
+  // п43.3 (Т.428, ADR-0282, варіант А): вікно результату — над полем (#bresult у #battle-stage), посередині канви
+  // завширшки до RESULT_W; висоти сторінки не додає. Стиль пишеться лише за зміни місця, як у смуги.
+  let resultPlace = '';
+  function placeResult(): void {
+    const box = document.getElementById('bresult');
+    const cv = document.getElementById('battle');
+    if (box === null || cv === null || box.parentElement !== cv.parentElement || box.childElementCount === 0) return;
+    const stageW = cv.parentElement!.clientWidth;
+    const w = Math.max(0, Math.min(RESULT_W, stageW - 16));
+    const left = Math.round(Math.max(8, Math.min(cv.offsetLeft + cv.clientWidth / 2 - w / 2, stageW - w - 8)));
+    const place = left + ' ' + (cv.offsetTop + 8) + ' ' + w;
+    if (place === resultPlace) return;
+    resultPlace = place;
+    box.style.left = left + 'px';
+    box.style.top = cv.offsetTop + 8 + 'px';
+    box.style.width = w + 'px';
+  }
+
   let turnStripPlace = '';
   function placeTurnStrip(box: HTMLElement): void {
     const cv = document.getElementById('battle');
@@ -911,6 +933,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     followMover(mission.state);
     renderFitButton();
     if (plate !== null) placeTurnStrip(el('bturn')); // п43.2: після кнопки «Усе поле» — її місце відоме
+    if (ui.battleResult !== null) placeResult(); // п43.3: вікно результату — за розміром канви
     const cv = el<HTMLCanvasElement>('battle');
     const ctx = cv.getContext('2d');
     if (!ctx) return;
@@ -1694,6 +1717,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     ui.battleResult = outcome;
     dropPlate(); // Т.33: бій скінчився — замість плашки ходу картка результату
     const party = deps.getParty();
+    // п43.3: позивні — до наслідків бою (кар'єра загиблого зникає з ростеру разом із ним)
+    const callsigns = new Map(Object.entries(party.roster.careers).map(([id, c]) => [id, c.callsign]));
     const aftermath = applyMissionResult(party.roster, mission.state, healPct(party.base));
     // п22.3 (ADR-0185): гілки «Сержанта» і «Ветерана» обирає гравець у вікні після бою (promptRole у main.ts)
     // Т.28 (ADR-0091): броня й око загиблих повертаються на склад, витратники зникають.
@@ -1750,70 +1775,66 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // Т.33: картка результату під банером — хід, демони, премія, поранені й загиблі поіменно
     const aliens = battleDemons(mission.state);
     const won = outcome === 'перемога' && op === undefined && (incident === undefined || rewardPremium(mission.briefing.reward));
-    const card = resultCardHtml({
-      // п29.4 (аудит PR #613): «Оборона», виграна за часом, — 9-й хід загону не зіграно;
-      // п32.2 (ADR-0263, рішення власника, правило 3 «Б»): хід, у якому бій скінчився (sortieTurns), а не наступний
-      // п40.3: «Остання оборона», виграна за часом, — так само
-      turns:
-        mission.state.defense || mission.state.hold
-          ? Math.min(sortieTurns(mission.state), (mission.state.defense ?? mission.state.hold)!.turns)
-          : sortieTurns(mission.state),
-      killed: aliens.filter((u) => !u.alive).length,
-      aliens: aliens.length,
-      bonus: !won
-        ? null
-        : incident !== undefined
-          ? incidentBonus(party.campaign.preset)
-          : missionBonus(mission.briefing.kind, party.campaign.preset),
-      wounded: aftermath.wounded.map((s) => s.name + ' — лікарня: ' + ticksText(party.roster.hospital[s.id])),
-      lost: aftermath.lossLines.map((line) => line.replace(/^✝ /, '')), // п16.4: «✝ » додає сама картка
-    });
+    let bustNo = 0;
+    const card = resultCardHtml(
+      {
+        // п29.4 (аудит PR #613): «Оборона», виграна за часом, — 9-й хід загону не зіграно;
+        // п32.2 (ADR-0263, рішення власника, правило 3 «Б»): хід, у якому бій скінчився (sortieTurns), а не наступний
+        // п40.3: «Остання оборона», виграна за часом, — так само
+        turns:
+          mission.state.defense || mission.state.hold
+            ? Math.min(sortieTurns(mission.state), (mission.state.defense ?? mission.state.hold)!.turns)
+            : sortieTurns(mission.state),
+        killed: aliens.filter((u) => !u.alive).length,
+        aliens: aliens.length,
+        bonus: !won
+          ? null
+          : incident !== undefined
+            ? incidentBonus(party.campaign.preset)
+            : missionBonus(mission.briefing.kind, party.campaign.preset),
+        wounded: aftermath.wounded.map((s) => s.name + ' — лікарня: ' + ticksText(party.roster.hospital[s.id])),
+        lost: aftermath.lossLines.map((line) => line.replace(/^✝ /, '')), // п16.4: «✝ » додає сама картка
+        // п43.3 (ADR-0282): бюсти загону в порядку висадки (як смуга загону); підказка — рядок картки Т.33
+        squad: squadOrder(mission.state).flatMap((id): ResultBust[] => {
+          const li = aftermath.lost.findIndex((u) => u.id === id);
+          const s = li >= 0 ? aftermath.lost[li] : aftermath.survivors.find((u) => u.id === id);
+          if (s === undefined) return []; // турель, цивільний, генератор — поза ростером
+          const callsign = callsigns.get(id) ?? s.name;
+          const ticks = li < 0 && aftermath.wounded.includes(s) ? (party.roster.hospital[id] ?? null) : null;
+          const title =
+            li >= 0
+              ? aftermath.lossLines[li]
+              : ticks !== null
+                ? '✚ ' + s.name + ' — лікарня: ' + ticksText(ticks)
+                : s.name + ' «' + callsign + '»';
+          return [{ id, callsign, ticks, dead: li >= 0, title }];
+        }),
+      },
+      (id) => portraitHtml(id, RESULT_BUST, 'rb' + bustNo++ + '-')
+    );
+    let banner: string;
     if (op !== undefined) {
       // п18.4 (рішення власника «А. Мінімум»): підсумок штурму чи брами — у журналі геоцени
       // (рядки geoEventText); перемога в брамі відкриває чинний екран перемоги.
-      el('bresult').innerHTML =
-        '<div class="banner ' +
-        (outcome === 'перемога' ? 'win' : 'lose') +
-        '">' +
-        campaignBanner(op, outcome, party.campaign) +
-        '</div>' +
-        card +
-        '<button id="btn-close">← Повернутись на геосцену</button>';
+      banner = campaignBanner(op, outcome, party.campaign);
     } else if (incident !== undefined) {
       // п23.6 (ADR-0197): перемога — премія за інцидент (ADR-0195 п. 9); довіру району змінює campaignTick
       if (outcome === 'перемога' && rewardPremium(mission.briefing.reward)) creditIncidentBonus(party.econ, party.campaign.preset);
-      el('bresult').innerHTML =
-        '<div class="banner ' +
-        (outcome === 'перемога' ? 'win' : 'lose') +
-        '">' +
-        incidentBanner(incident, outcome) +
-        '</div>' +
-        card +
-        '<button id="btn-close">← Повернутись на геосцену</button>';
+      banner = incidentBanner(incident, outcome);
     } else if (outcome === 'перемога') {
       // П4.5 (ADR-0021): премія за перемогу за тип НЛО; надходження — у журнал
       creditMissionBonus(party.econ, mission.briefing.kind, party.campaign.preset);
       const woundedNote = aftermath.wounded.length > 0 ? ' · поранених: ' + aftermath.wounded.length : '';
-      el('bresult').innerHTML =
-        '<div class="banner win">ЗАЧИЩЕНО ✓ — загін повернувся на базу (' +
-        aftermath.survivors.length +
-        ' уцілілих' +
-        woundedNote +
-        ')</div>' +
-        card +
-        '<button id="btn-close">← Повернутись на геосцену</button>';
+      banner = 'ЗАЧИЩЕНО ✓ — загін повернувся на базу (' + aftermath.survivors.length + ' уцілілих' + woundedNote + ')';
     } else if (outcome === 'евакуйовано') {
       // П15.2 (ADR-0075): без премії (гілка перемоги вище), НЛО лишається активним
-      el('bresult').innerHTML =
-        '<div class="banner lose">ЗАГІН ЕВАКУЙОВАНО — врятовані на базі, зонд Розриву лишається активним</div>' +
-        card +
-        '<button id="btn-close">← Повернутись на геосцену</button>';
-    } else {
-      el('bresult').innerHTML =
-        '<div class="banner lose">ЗАГІН ВТРАЧЕНО ✗ — зонд Розриву лишається активним</div>' +
-        card +
-        '<button id="btn-close">← Повернутись на геосцену</button>';
-    }
+      banner = 'ЗАГІН ЕВАКУЙОВАНО — врятовані на базі, зонд Розриву лишається активним';
+    } else banner = 'ЗАГІН ВТРАЧЕНО ✗ — зонд Розриву лишається активним';
+    // п43.3 (Т.428, ADR-0282, варіант А): вікно результату над полем — заголовок, плитки, бюсти, кнопка
+    el('bresult').innerHTML =
+      resultBannerHtml(outcome === 'перемога', banner) + card + '<button id="btn-close">← Повернутись на геосцену</button>';
+    resultPlace = '';
+    placeResult();
     (document.getElementById('btn-close') as HTMLButtonElement).onclick = close;
     binfo('Бій завершено.');
     deps.afterFinish?.();
