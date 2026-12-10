@@ -48,13 +48,12 @@ function setupDom(): void {
     <span id="threat">—</span>
     <div id="campaign-goal"></div>
     <span id="campaign-progress">—</span><span id="ng-plus" class="hidden"></span>
-    <span id="money">—</span>
+    <span id="money-chip"><span id="money">—</span> <span id="money-rate"></span></span>
     <span id="ready">—</span>
     <button id="btn-tick">+1 тік</button>
     <button id="btn-day">+1 доба</button>
     <button id="btn-event">До події</button>
-    <span id="econ-rates"></span>
-    <button id="btn-hire">Вербувати оперативника</button>
+    <button id="btn-hire">＋ Вербувати</button>
     <section id="geo-panel"><canvas id="geo" width="768" height="432"></canvas></section>
     <div id="ictx" class="hidden">
       <span><b id="ictx-target">—</b></span>
@@ -65,7 +64,6 @@ function setupDom(): void {
     </div>
     <div id="ops"></div>
     <div id="fighter"></div>
-    <span id="money-card">—</span>
     <div id="roster"></div>
     <section id="campaign-victory" class="hidden"><p id="campaign-victory-text"></p><span id="campaign-score">—</span><div id="campaign-score-lines"></div><p id="campaign-first-score" class="hidden"></p><button id="btn-ng-plus" class="hidden" disabled></button><button id="btn-hold-city" class="hidden" disabled></button><button id="btn-betrayal" class="hidden" disabled></button><button id="btn-siege" class="hidden" disabled></button><div id="campaign-siege-bar" class="hidden"></div><button id="btn-continue"></button></section>
     <section id="campaign-defeat" class="hidden"><p id="campaign-defeat-text"></p><span id="campaign-defeat-score">—</span><div id="campaign-defeat-lines"></div><p id="campaign-defeat-held" class="hidden"></p></section>`;
@@ -420,27 +418,29 @@ describe('Т.80: гарматний модуль на складі — gunModule
 });
 
 describe('renderFinances: чип балансу і кнопка найму', () => {
-  it('баланс у чипі і картці (дублювання свідоме, ADR-0027); найм доступний', () => {
+  it('п42.2 (ADR-0281, Ф-А): баланс і «+N/д» у чипі шапки, премії — у підказці чипа; найм доступний', () => {
     const f = makeFixture();
     f.party.econ.money = 300;
     f.panels.renderFinances();
     expect(document.getElementById('money')!.textContent).toBe('300');
-    expect(document.getElementById('money-card')!.textContent).toBe('300');
+    expect(document.getElementById('money-rate')!.textContent).toBe('+75/д');
+    expect(document.getElementById('money-chip')!.title).toBe('Дотація 75/добу · премії за місію 110/170');
     expect((document.getElementById('btn-hire') as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('Т.7: ставки і ціна вербування — з ядра за пресетом партії, не з розмітки', () => {
     const f = makeFixture();
     f.panels.renderFinances();
-    expect(document.getElementById('econ-rates')!.textContent).toBe('· дотація 75/добу · премії за місію 110/170');
-    expect(document.getElementById('btn-hire')!.textContent).toBe('Вербувати оперативника (80)'); // п23.2: бонус «Нетрі» ×0,8
+    expect(document.getElementById('money-chip')!.title).toBe('Дотація 75/добу · премії за місію 110/170');
+    expect(document.getElementById('btn-hire')!.textContent).toBe('＋ Вербувати · 80'); // п23.2: бонус «Нетрі» ×0,8
     f.party.campaign.preset = 'легкий';
     f.panels.renderFinances();
-    expect(document.getElementById('econ-rates')!.textContent).toBe('· дотація 90/добу · премії за місію 132/204');
-    expect(document.getElementById('btn-hire')!.textContent).toBe('Вербувати оперативника (96)');
+    expect(document.getElementById('money-rate')!.textContent).toBe('+90/д');
+    expect(document.getElementById('money-chip')!.title).toBe('Дотація 90/добу · премії за місію 132/204');
+    expect(document.getElementById('btn-hire')!.textContent).toBe('＋ Вербувати · 96');
     f.party.campaign.regions.south.trust = 74; // нижче порога бонусу — ціна пресета
     f.panels.renderFinances();
-    expect(document.getElementById('btn-hire')!.textContent).toBe('Вербувати оперативника (120)');
+    expect(document.getElementById('btn-hire')!.textContent).toBe('＋ Вербувати · 120');
   });
 
   // п20.3: гейт аудиту PR #521 (ставка — з поточної Σ довір) раніше тримав флоу економіки `main.ui.test.ts`
@@ -449,7 +449,7 @@ describe('renderFinances: чип балансу і кнопка найму', () 
     const f = makeFixture();
     f.party.campaign.regions.east.trust = 70;
     f.panels.renderFinances();
-    expect(document.getElementById('econ-rates')!.textContent).toBe('· дотація 69/добу · премії за місію 110/170');
+    expect(document.getElementById('money-rate')!.textContent).toBe('+69/д');
   });
 
   it('мало грошей — найм вимкнений з причиною; банкрутство — БАНКРУТ', () => {
@@ -458,7 +458,7 @@ describe('renderFinances: чип балансу і кнопка найму', () 
     f.panels.renderFinances();
     expect((document.getElementById('btn-hire') as HTMLButtonElement).disabled).toBe(true);
     expect(document.getElementById('money')!.textContent).toBe('БАНКРУТ');
-    expect(document.getElementById('money-card')!.textContent).toBe('БАНКРУТ');
+    expect(document.getElementById('money-rate')!.textContent).toBe(''); // банкрут — без «+N/д»
   });
 });
 
@@ -928,7 +928,7 @@ describe('Т.43: причини під неактивними кнопками �
   }
   const woundAll = (p: Party): void => p.roster.soldiers.forEach((s) => (p.roster.hospital[s.id] = 10));
 
-  it('«Вербувати оперативника»: рядок = title без кредитів; з кредитами рядка немає; повторний рендер не дублює', () => {
+  it('«＋ Вербувати»: рядок = title без кредитів; з кредитами рядка немає; повторний рендер не дублює', () => {
     const f = easy();
     const b = document.getElementById('btn-hire') as HTMLButtonElement;
     f.party.econ.money = 119;
@@ -1183,8 +1183,8 @@ describe('issue #385: hirePrice(preset) у попередженнях — пре
     { preset: 'легкий', money: 95, expected: 'Кредитів на вербування немає.' },
     { preset: 'легкий', money: 110, expected: 'Кредитів на вербування немає.' },
     { preset: 'складний', money: 80, expected: 'Кредитів на вербування немає.' },
-    { preset: 'складний', money: 95, expected: 'Вербування доступне — кнопка «Вербувати оперативника».' },
-    { preset: 'складний', money: 110, expected: 'Вербування доступне — кнопка «Вербувати оперативника».' },
+    { preset: 'складний', money: 95, expected: 'Вербування доступне — кнопка «＋ Вербувати».' },
+    { preset: 'складний', money: 110, expected: 'Вербування доступне — кнопка «＋ Вербувати».' },
   ];
   it.each(roster)('порожній ростер — пресет "$preset", грошей $money', ({ preset, money, expected }) => {
     const f = withPreset(preset);

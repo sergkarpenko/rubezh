@@ -87,7 +87,7 @@ describe('п41.2: тексти порад — рішення власника д
       'Трофей — за кожного ворога, вбитого у виграній місії. «Анатомії Розриву» треба 6 демонів і 3 гончаки.'
     );
     expect(ADVISOR_TEXTS['tut-adv-lab']).toBe('Протоколи ведуть до Брами. Найміть техноманта в «Лабораторії» (10 кр. за добу).');
-    expect(ADVISOR_TEXTS['tut-adv-wounded']).toBe('Поранені одужують на базі. Коли боєготових мало, вербуйте у «Фінансах».');
+    expect(ADVISOR_TEXTS['tut-adv-wounded']).toBe('Поранені одужують на базі. Коли боєготових мало, вербуйте в «Ростері».');
     expect(ADVISOR_TEXTS['tut-adv-day']).toBe(
       'Загроза росте щодоби. На 60, 75 і 90 — штурм бази, на 100 — поразка. Стримують її місії й перехоплення.'
     );
@@ -200,7 +200,7 @@ describe('п41.2: поради в черзі навчання — одна ка�
   beforeEach(() => {
     document.body.innerHTML =
       '<section class="panel" id="ops-panel"><h2>Операції</h2><div id="ops"></div></section>' +
-      '<section class="panel"><h2 data-icon="finance">Фінанси</h2></section><span class="chip" id="threat"></span><div class="hidden" id="tut-card" role="status" aria-live="polite"></div>';
+      '<aside id="status"><section class="panel"><div class="panel-head"><h2 data-icon="roster">Ростер загону</h2><button id="btn-hire"></button></div></section></aside><span class="chip" id="threat"></span><div class="hidden" id="tut-card" role="status" aria-live="polite"></div>';
     hints = createParty(42).hints;
     overlay = false;
     mem = new Map();
@@ -298,12 +298,12 @@ describe('п41.2: поради в черзі навчання — одна ка�
     expect(hints['tut-adv-landing']).toBeUndefined(); // покажеться на наступній посадці
   });
 
-  it('порада 5 підсвічує панель «Фінанси» цілком (за заголовком, без нового id)', () => {
+  it('порада 5 підсвічує панель «Ростер» цілком (заголовок з кнопкою вербування, п42.2)', () => {
     const t = make();
     t.observe(geoFacts(quiet()));
     t.observe(geoFacts(quiet({ wounded: true })));
     expect(card()).toBe('tut-adv-wounded');
-    expect(document.querySelector('h2[data-icon="finance"]')!.closest('section')!.classList.contains('tut-hl')).toBe(true);
+    expect(document.getElementById('btn-hire')!.closest('section')!.classList.contains('tut-hl')).toBe(true);
   });
 
   it('техноманта найнято до показу — порада «Лабораторії» не з’являється, ключ — пройдено без показу (false)', () => {

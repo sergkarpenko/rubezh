@@ -796,6 +796,7 @@
       /* Т.124: головна дія — бурштинова кнопка зі світінням: «До події» (Space), запуск місії,
          дослідження; темний текст на світлому тлі */
       #btn-event,
+      #btn-hire,
       button.mission,
       button.research {
         background: linear-gradient(180deg, rgb(var(--am-86)) 0%, rgb(var(--am-71)) 100%);
@@ -807,6 +808,7 @@
       }
       @media (hover: hover) {
         #btn-event:hover:not(:disabled),
+        #btn-hire:hover:not(:disabled),
         button.mission:hover:not(:disabled),
         button.research:hover:not(:disabled) {
           border-color: rgb(var(--am-97));
@@ -818,6 +820,7 @@
       }
       /* Т.124 (аудит): вимкнена головна дія — без світіння (інакше виглядає приглушеною, але живою) */
       #btn-event:disabled,
+      #btn-hire:disabled,
       button.mission:disabled,
       button.research:disabled,
       button.armed:disabled {
@@ -3110,9 +3113,35 @@
         filter: none;
       }
       /* Т.128: кнопка з іконкою — щільніше, щоб «Вербувати …» лишались в один рядок (рішення власника) */
-      #btn-hire,
       #btn-hire-scientist {
         padding: 6px 8px 6px 6px;
+      }
+      /* п42.2 (ADR-0281, Ф-А): заголовок «Ростера» з кнопкою «＋ Вербувати · ціна» праворуч; «чому» кнопки (setWhy) —
+         рядком під заголовком; «+N/д» у чипі «Баланс» — тьмяніше за число */
+      .panel-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 4px 8px;
+        margin-bottom: 8px;
+      }
+      /* основа 0: вузька колонка (1366 × 768, ≈ 272 px) переносить назву, а не кнопку (макет Ф-А) */
+      .panel-head > h2 {
+        flex: 1 1 0;
+        min-width: 0;
+        margin: 0;
+      }
+      .panel-head > .btn-why {
+        flex-basis: 100%;
+        margin-top: 0;
+      }
+      #btn-hire {
+        padding: 4px 10px;
+        white-space: nowrap;
+      }
+      #money-rate:empty {
+        display: none;
       }
       .dialog-field {
         display: block;
@@ -5679,7 +5708,8 @@
         <span class="chip" id="campaign-progress" title="День кампанії">Д0</span>
         <!-- п33.2 (ADR-0265 п. 7): щабель «Нової гри+» — лише в НГ+ (src/ui/panels.ts renderCampaign) -->
         <span class="chip hidden" id="ng-plus" title="Нова гра+">НГ+1</span>
-        <span class="chip">Баланс: <b id="money">—</b></span>
+        <!-- п42.2 (ADR-0281, Ф-А): «+N/д» — дотація разом; премії за місію — у підказці чипа (src/ui/panels.ts renderFinances) -->
+        <span class="chip" id="money-chip">Баланс: <b id="money">—</b> <span class="meta" id="money-rate"></span></span>
         <span class="chip">Боєготові: <b id="ready">—</b></span>
       </div>
       <div class="actions">
@@ -5801,16 +5831,8 @@
             <h2 data-icon="base">База</h2>
             <div id="base-slot"></div>
           </section>
-          <section class="panel" data-gt="squad">
-            <h2 data-icon="finance">Фінанси</h2>
-            <div style="margin-bottom: 8px">
-              Баланс: <b id="money-card">—</b>
-              <!-- Т.7: числа — з ядра за пресетом партії (panels.ts renderFinances; урок П9.1) -->
-              <span class="meta" id="econ-rates"></span>
-            </div>
-            <button id="btn-hire">Вербувати оперативника</button>
-          </section>
-          <!-- п39.2 (ADR-0276 п. 1): «Райони» — під «Фінансами»; на смузі вкладок — у вкладці «Загін» -->
+          <!-- п39.2 (ADR-0276 п. 1): «Райони» — під «Фінансами»; на смузі вкладок — у вкладці «Загін»; п42.2 (ADR-0281): панель
+               «Фінанси» прибрано — «Райони» першими -->
           <section class="panel" id="regions-panel" data-gt="squad">
             <h2 data-icon="geo">Райони</h2>
             <div id="regions"></div>
@@ -5818,7 +5840,11 @@
           <!-- п25.4 (ADR-0210): панелі «Дослідження» і «Кузня» стали картками «Лабораторії», «Кузні» й «Алхімічної»
                на картині бази (src/ui/research-panel.ts, src/ui/workshop-panel.ts) -->
           <section class="panel" data-gt="squad">
-            <h2 data-icon="roster">Ростер загону</h2>
+            <!-- п42.2 (ADR-0281, Ф-А): кнопка вербування — у заголовку «Ростера» (підпис і «чому» — renderFinances) -->
+            <div class="panel-head">
+              <h2 data-icon="roster">Ростер загону</h2>
+              <button id="btn-hire">＋ Вербувати</button>
+            </div>
             <div id="roster"></div>
           </section>
         </aside>

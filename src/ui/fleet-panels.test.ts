@@ -46,13 +46,13 @@ const recCtx = new Proxy(
 function setupDom(): void {
   document.body.innerHTML = `
     <span id="clock">—</span><span id="threat">—</span><div id="campaign-goal"></div><span id="campaign-progress">—</span><span id="ng-plus" class="hidden"></span>
-    <span id="money">—</span><span id="ready">—</span>
+    <span id="money-chip"><span id="money">—</span><span id="money-rate"></span></span><span id="ready">—</span>
     <button id="btn-tick"></button><button id="btn-day"></button><button id="btn-event"></button>
-    <span id="econ-rates"></span><button id="btn-hire"></button>
+    <button id="btn-hire"></button>
     <section id="geo-panel"><canvas id="geo" width="768" height="432"></canvas></section>
     <div id="ictx" class="hidden"><b id="ictx-target"></b><b id="ictx-status"></b><b id="ictx-round"></b><b id="ictx-fighter"></b><b id="ictx-probe"></b></div>
     <div id="ops"></div><div id="fighter"></div><div id="regions"></div><div id="workshop"></div>
-    <span id="money-card">—</span><div id="roster"></div>
+    <div id="roster"></div>
     <section id="campaign-victory" class="hidden"><p id="campaign-victory-text"></p><span id="campaign-score"></span><div id="campaign-score-lines"></div><p id="campaign-first-score" class="hidden"></p><button id="btn-ng-plus" class="hidden" disabled></button><button id="btn-hold-city" class="hidden" disabled></button><button id="btn-continue"></button></section>
     <section id="campaign-defeat" class="hidden"><p id="campaign-defeat-text"></p><span id="campaign-defeat-score"></span><div id="campaign-defeat-lines"></div><p id="campaign-defeat-held" class="hidden"></p></section>`;
   (HTMLCanvasElement.prototype as unknown as { getContext: () => CanvasRenderingContext2D }).getContext = () => recCtx;

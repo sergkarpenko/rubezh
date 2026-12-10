@@ -462,7 +462,8 @@ describeScenario('UI-флоу прев’ю: геосцена → місія →
     expect($('roster').textContent).toContain('6 оперативників (6 боєготових)');
     expect($('money').textContent).toBe('300');
     expect($('ready').textContent).toBe('6/6'); // П6.2: чип боєготових у топбарі
-    expect($('money-card').textContent).toBe('300'); // П6.2: дублювання балансу чипом і карткою (ADR-0027)
+    expect($('money-rate').textContent).toBe('+75/д'); // п42.2 (ADR-0281, Ф-А): панель «Фінанси» прибрано — дотація в чипі
+    expect(document.getElementById('money-card')).toBeNull();
     expect($('battle-panel').classList.contains('hidden')).toBe(true);
     expect($('geo-panel').classList.contains('hidden')).toBe(false);
     expect(btn('btn-tick').disabled).toBe(false);
@@ -512,9 +513,10 @@ describeScenario('UI-флоу прев’ю: геосцена → місія →
     expect($('log').textContent).toContain('складність «складний»');
     // економіка ×0.9 (П10.4): стартові кошти 300 → 270
     expect($('money').textContent).toBe('270');
-    // Т.7: ставки в картці «Фінанси» — фактичні за пресетом (з ядра, не з розмітки)
-    expect($('econ-rates').textContent).toBe('· дотація 68/добу · премії за місію 99/153');
-    expect($('btn-hire').textContent).toBe('Вербувати оперативника (72)'); // п23.2: 90 × 0,8 — бонус «Нетрі» (довіра 100)
+    // Т.7: ставки — фактичні за пресетом (з ядра, не з розмітки); п42.2: у чипі «Баланс» і його підказці
+    expect($('money-rate').textContent).toBe('+68/д');
+    expect($('money-chip').title).toBe('Дотація 68/добу · премії за місію 99/153');
+    expect($('btn-hire').textContent).toBe('＋ Вербувати · 72'); // п23.2: 90 × 0,8 — бонус «Нетрі» (довіра 100)
     // повертаємо «норму»: наступні тести очікують дефолтний баланс
     startParty();
     expect($('money').textContent).toBe('300');
@@ -535,7 +537,7 @@ describeScenario('UI-флоу прев’ю: геосцена → місія →
     const doc = new DOMParser().parseFromString(htmlRaw, 'text/html');
     expect(doc.querySelector('#topbar > div')!.textContent!.trim()).toBe('РУБІЖ');
     expect(htmlRaw).not.toContain("прев'ю · фаза");
-    expect(doc.getElementById('econ-rates')!.textContent).toBe('');
+    expect(doc.getElementById('money-rate')!.textContent).toBe('');
     expect(doc.getElementById('btn-hire')!.textContent).not.toMatch(/\d/);
   });
 
@@ -775,7 +777,7 @@ describeScenario('критичний флоу економіки: найм → �
     expect($('money').textContent).toBe('399'); // 330 + 69
     expect($('log').textContent).toContain('Дотація за добу 1: +69');
     expect($('log').textContent).toContain('Довіра «Порт» −30 → 70: зонд відлетів без бою');
-    expect($('econ-rates').textContent).toContain('· дотація 69/добу'); // рядок ставок — з поточної Σ довір (аудит PR #521)
+    expect($('money-rate').textContent).toBe('+69/д'); // ставка в чипі — з поточної Σ довір (аудит PR #521)
   });
 });
 
@@ -2147,7 +2149,7 @@ describePage('п28.2: права колонка без вкладок, «Опе�
   const titles = (sel: string): string[] =>
     Array.from(document.querySelectorAll(sel + ' > section.panel')).map((p) => p.querySelector('h2')!.textContent ?? '');
 
-  it('розмітка: у колонці — «Фінанси» й «Ростер загону» без вкладок; «Операції» — у зоні під мапою; «Збереження» — вікно поза колонкою (Т.128)', () => {
+  it('розмітка: у колонці — «Райони» й «Ростер загону» (п42.2) без вкладок; «Операції» — у зоні під мапою; «Збереження» — вікно поза колонкою (Т.128)', () => {
     const col = htmlRaw.match(/<aside id="status">[\s\S]*?<\/aside>/)![0];
     expect(col).not.toContain('status-tabs');
     expect(col).not.toContain('data-tab');
@@ -2191,14 +2193,14 @@ describePage('п28.2: права колонка без вкладок, «Опе�
     expect(document.querySelector('[id^="btn-order-interceptor-"]')).not.toBeNull();
   });
 
-  it('флоу: «Фінанси» й «Ростер загону» видно завжди; ключ вкладки колонки не читається і не пишеться', () => {
+  it('флоу: «Райони» й «Ростер загону» видно завжди; ключ вкладки колонки не читається і не пишеться', () => {
     localStorage.setItem('rubezh.settings.status-tab', 'base');
     startParty();
     expect(
       titles('#status').filter((_, k) => !document.querySelectorAll('#status > section.panel')[k]!.classList.contains('hidden'))
-    ).toEqual(['Фінанси', 'Райони', 'Ростер загону']); // п39.2: «Райони» — під «Фінансами»
+    ).toEqual(['Райони', 'Ростер загону']); // п39.2: «Райони» — під «Фінансами»; п42.2 (ADR-0281): «Фінанси» прибрано
     expect($('roster').textContent).toContain('оперативник');
-    expect($('money-card').textContent).not.toBe('');
+    expect($('money').textContent).not.toBe('');
     expect(document.getElementById('status-tabs')).toBeNull();
     localStorage.removeItem('rubezh.settings.status-tab');
     btn('btn-tick').click();
@@ -3878,19 +3880,18 @@ describePage('Т.128: «Збереження» — вікно з «Меню» (A
     expect(heads.map((h) => h.textContent)).toEqual([
       'Ангар', // п39.2 (ADR-0276 п. 1): середня колонка — «Ангар»; «Мета кампанії» — смугою над мапою
       'База', // п25.3 (ADR-0209): картина бази у вкладці «Вузол» смуги на дотику (поза смугою схована)
-      'Фінанси', // п28.2: «Сенсорна сітка» — панель «Операції» під мапою // п25.4: «Дослідження» і «Кузня» — картки на картині бази
-      'Райони', // п39.2: під «Фінансами»
+      'Райони', // п39.2: під «Фінансами»; п42.2 (ADR-0281): «Фінанси» прибрано — «Райони» першими
       'Ростер загону',
       'Збереження',
     ]);
     for (const h of heads) expect(h.firstElementChild?.getAttribute('class'), h.textContent ?? '').toBe('h-icon');
-    for (const id of ['btn-menu-save', 'btn-hire']) {
-      expect(btn(id).firstElementChild?.getAttribute('class'), id).toBe('btn-icon');
-      expect(btn(id).querySelectorAll('svg').length, id).toBe(1);
-    }
-    expect(btn('btn-hire').textContent).toBe('Вербувати оперативника (80)'); // п23.2: бонус «Нетрі» ×0,8
-    btn('btn-tick').click(); // перемальовка панелей не дублює іконок
-    expect(btn('btn-hire').querySelectorAll('svg').length).toBe(1);
+    expect(btn('btn-menu-save').firstElementChild?.getAttribute('class')).toBe('btn-icon');
+    expect(btn('btn-menu-save').querySelectorAll('svg').length).toBe(1);
+    // п42.2 (ADR-0281, Ф-А): «＋ Вербувати · ціна» у заголовку «Ростера» — знак «＋» замість значка
+    expect(btn('btn-hire').textContent).toBe('＋ Вербувати · 80'); // п23.2: бонус «Нетрі» ×0,8
+    expect(btn('btn-hire').closest('.panel-head')!.querySelector('h2')!.textContent).toBe('Ростер загону');
+    btn('btn-tick').click(); // перемальовка панелей не дублює значків
+    expect(btn('btn-hire').querySelectorAll('svg').length).toBe(0);
   });
 });
 

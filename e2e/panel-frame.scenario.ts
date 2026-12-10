@@ -10,7 +10,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
 type Widths = Record<string, number>;
-// main `c6f130b`, тема «Неон» (у «Світанку» й «Латуні» — ті самі: рамки тем однакові за розміром)
+// main `c6f130b`, тема «Неон» (у «Світанку» й «Латуні» — ті самі: рамки тем однакові за розміром); п42.2 (ADR-0281):
+// панель «Фінанси» прибрано — її рядків немає
 const MAIN: Record<string, Widths[]> = {
   '1366x768': [
     {
@@ -19,7 +20,6 @@ const MAIN: Record<string, Widths[]> = {
       'geo-panel': 686,
       'ops-panel': 686,
       'hangar-panel': 232,
-      Фінанси: 272,
       'regions-panel': 272,
       'Ростер загону': 272,
     },
@@ -31,25 +31,24 @@ const MAIN: Record<string, Widths[]> = {
       'geo-panel': 632,
       'ops-panel': 632,
       'hangar-panel': 272,
-      Фінанси: 272,
       'regions-panel': 272,
       'Ростер загону': 272,
     },
   ],
   '375x667': [
     { topbar: 343, 'goal-panel': 319, 'geo-panel': 307, 'ops-panel': 307, 'hangar-panel': 307 },
-    { topbar: 343, Фінанси: 307, 'regions-panel': 307, 'Ростер загону': 307 },
+    { topbar: 343, 'regions-panel': 307, 'Ростер загону': 307 },
     { topbar: 343, 'base-panel': 307 },
   ],
   // 667 × 375: до п39.4 «Бракує» смуги «Мети» виходило за вікно на 40 px
   '667x375': [
     { topbar: 635, 'goal-panel': 539, 'geo-panel': 539, 'ops-panel': 539, 'hangar-panel': 539 },
-    { topbar: 635, Фінанси: 539, 'regions-panel': 539, 'Ростер загону': 539 },
+    { topbar: 635, 'regions-panel': 539, 'Ростер загону': 539 },
     { topbar: 635, 'base-panel': 539 },
   ],
   '568x320': [
     { topbar: 536, 'goal-panel': 440, 'geo-panel': 440, 'ops-panel': 440, 'hangar-panel': 440 },
-    { topbar: 536, Фінанси: 440, 'regions-panel': 440, 'Ростер загону': 440 },
+    { topbar: 536, 'regions-panel': 440, 'Ростер загону': 440 },
     { topbar: 536, 'base-panel': 440 },
   ],
 };
