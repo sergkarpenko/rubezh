@@ -304,7 +304,7 @@ describe('перетворювач подій логу → анімації (к�
       { type: 'move', unitId: 'a1', from: { x: 4, y: 2 }, to: { x: 5, y: 2 } },
     ];
     const anims = animsFromEvents(events, [s1, a1]);
-    expect(anims.map((x) => x.kind)).toEqual(['move', 'tracer', 'move']);
+    expect(anims.map((x) => x.kind)).toEqual(['move', 'tracer', 'dnum', 'move'] /* п43.4: промах — «промах» біля цілі */);
     expect(anims[1].kind === 'tracer' && anims[1].hit).toBe(false);
   });
 
@@ -387,7 +387,7 @@ describe('П14.4: подієві ефекти 2.0 — тригери подій 
     expect(animsFromEvents(events, [s1]).map((x) => x.kind)).toEqual(['boom']);
   });
 
-  it('shot: влучання → трасер + число; промах (damage 0) — лише трасер; невидима ціль — числа немає', () => {
+  it('shot: влучання → трасер + число; промах — трасер і «промах» (п43.4); невидима ціль — числа немає', () => {
     const s1 = unit('s1', 'player', 2, 2);
     const a1 = unit('a1', 'alien', 5, 2);
     const hit: GameEvent[] = [{ type: 'shot', shooterId: 's1', targetId: 'a1', mode: 'snap', hit: true, damage: 4 }];
@@ -396,7 +396,7 @@ describe('П14.4: подієві ефекти 2.0 — тригери подій 
     expect(anims[1].kind === 'dnum' && anims[1].at).toEqual({ x: 5, y: 2 });
     expect(anims[1].kind === 'dnum' && anims[1].dur).toBe(DNUM_MS);
     const miss: GameEvent[] = [{ type: 'shot', shooterId: 's1', targetId: 'a1', mode: 'snap', hit: false, damage: 0 }];
-    expect(animsFromEvents(miss, [s1, a1], new Set(['5,2'])).map((x) => x.kind)).toEqual(['tracer']);
+    expect(animsFromEvents(miss, [s1, a1], new Set(['5,2'])).map((x) => x.kind)).toEqual(['tracer', 'dnum']); // п43.4 (ADR-0282): промах — слово «промах»;
     const fog: GameEvent[] = [{ type: 'shot', shooterId: 's1', targetId: 'a1', mode: 'snap', hit: true, damage: 4 }];
     expect(animsFromEvents(fog, [s1, a1], new Set()).map((x) => x.kind)).toEqual(['tracer']); // туман
   });
@@ -1353,7 +1353,7 @@ describe('Т.160: старий код render-core (живі мутанти до 
       { type: 'shot', shooterId: 's1', targetId: 'a2', mode: 'snap', hit: false, damage: 0 },
     ];
     const anims = animsFromEvents(shotOther, [s1, a1, a2]);
-    expect(kinds(anims)).toEqual(['death', 'tracer']);
+    expect(kinds(anims)).toEqual(['death', 'tracer', 'dnum'] /* п43.4: промах по a2 — «промах» */);
     expect(anims[1].kind === 'tracer' && anims[1].to).toEqual({ x: 6, y: 2 });
     // подія з targetId, але не постріл, — не «постріл, що вбив»
     const healNext: GameEvent[] = [
@@ -1416,7 +1416,7 @@ describe('Т.160: старий код render-core (живі мутанти до 
     const shielded = animsFromEvents(shot(true, 0), [s1, a1]);
     expect(kinds(shielded)).toEqual(['tracer', 'dnum']);
     expect(shielded[1].kind === 'dnum' && shielded[1].amount).toBe(0);
-    expect(kinds(animsFromEvents(shot(false, 3), [s1, a1]))).toEqual(['tracer']);
+    expect(kinds(animsFromEvents(shot(false, 3), [s1, a1]))).toEqual(['tracer', 'dnum']); // п43.4: промах — «промах»;
     expect(animsFromEvents(shot(true, 3), [a1])).toEqual([]);
     expect(animsFromEvents(shot(true, 3), [s1])).toEqual([]);
   });

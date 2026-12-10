@@ -83,7 +83,16 @@ import {
   initUnitAtlas,
   setCanvasTheme,
 } from './render';
-import { AnimEngine, calmAnim, geoTrailPoints, makeGeoScanAnim, makeGeoTrailAnim, makeTracerAnim, type Anim } from './core/render-core';
+import {
+  AnimEngine,
+  calmAnim,
+  geoTrailPoints,
+  makeGeoScanAnim,
+  makeGeoTrailAnim,
+  makeTracerAnim,
+  quietFx,
+  type Anim,
+} from './core/render-core';
 // П5.3 (ADR-0026): партія і слоти збереження — із чистого ядра save.ts.
 // П12.2 (ADR-0065): serializeParty — ще й контрольна точка «незбережених
 // змін» для підтвердження виходу (той самий детермінований стан, без дублів).
@@ -282,8 +291,10 @@ const ambient = createAmbient({
 });
 // Т.144 (ADR-0125, рішення власника «А. Спокійно»): за «менше руху» подієві анімації бою і геосцени
 // стають спокійними копіями (без руху, тривалість ≈ ½); медіазапит читається на кожній постановці в чергу
+// п43.4 (ADR-0282): вимкнений тумблер «Анімація» — нові ефекти (поява, підсвічування силуета) без руху (`quietFx`)
 function motion(anims: readonly Anim[]): Anim[] {
-  return reducedMotionQuery?.matches === true ? anims.map(calmAnim) : [...anims];
+  if (reducedMotionQuery?.matches === true) return anims.map(calmAnim);
+  return ambient.enabled() ? [...anims] : anims.map(quietFx);
 }
 // Перемальовка активної сцени — кадр ambient-циклу і зміна «менше руху» (Т.143, ADR-0124)
 function repaintScene(): void {

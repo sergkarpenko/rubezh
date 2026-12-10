@@ -63,6 +63,12 @@ import {
   type Anim,
   type RoleAnim,
   type WardAnim,
+  type AppearAnim,
+  BROOD_COLORS,
+  APPEAR_SPARKS,
+  appearRift,
+  appearReveal,
+  appearSparkOffset,
   type GeoIcon,
   type TerrainCell,
   type UnitFigure,
@@ -398,6 +404,7 @@ export interface UnitSpriteView extends UnitSprite {
   boss?: boolean; // п29.5 (ADR-0239): бос — подвійна золота рамка під ногами
   shielded?: boolean; // п29.5: Вартовий під щитом вузлів — золота бульбашка
   jammed?: boolean; // п29.10 (ADR-0244): голем чи трутень під «Глушником» — значок перешкод над клітинкою
+  flash?: number; // п43.4 (ADR-0282): підсвічування силуета при влучанні, 0..1 — той самий кадр ще раз, «lighter»
 }
 
 // Поза за станом юніта — чиста функція, детермінована (без RNG, ADR-0003):
@@ -907,8 +914,20 @@ function drawAtlasUnit(ctx: CanvasRenderingContext2D, u: UnitSpriteView, row: nu
     ctx.translate(0, -feet);
   }
   ctx.drawImage(img, col * ATLAS_FRAME, row * ATLAS_FRAME, ATLAS_FRAME, ATLAS_FRAME, x, y, UNIT_DRAW, UNIT_DRAW);
+  // п43.4 (ADR-0282): спалах на силуеті цілі — кадр поверх себе в режимі «lighter» (світлішає лише фігура) з ореолом
+  const flash = u.flash ?? 0;
+  if (flash > 0) {
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = alphaOf(ctx) * Math.min(1, flash);
+    ctx.shadowColor = HIT_GLOW;
+    ctx.shadowBlur = HIT_GLOW_BLUR;
+    ctx.drawImage(img, col * ATLAS_FRAME, row * ATLAS_FRAME, ATLAS_FRAME, ATLAS_FRAME, x, y, UNIT_DRAW, UNIT_DRAW);
+  }
   ctx.restore();
 }
+// п43.4: ореол підсвічування силуета — світло-рожевий, як спалах на макеті `t426/`
+const HIT_GLOW = '#ffd0ec';
+const HIT_GLOW_BLUR = 14;
 
 // п26.5 (ADR-0217; ADR-0213 п. 19): значок наміру ворога кодом (лінії ADR-0114, без тексту) — темний кружок
 // у верхньому лівому куті клітинки (місце знака дозору): око — у дозорі, стрілка — відступає.
@@ -2732,6 +2751,7 @@ const BOOM_ZONE = 'rgba(255,159,64,0.8)';
 const BOOM_SPARK_ALT = '#ff7b2e';
 const DMG_NUM = '#ffb347';
 const HEAL_NUM = '#7fe2a0';
+const MISS_WORD = '#e6edf7'; // п43.4: «промах» — світле слово, не колір шкоди
 const DNUM_RISE = 16; // підйом числа за тривалість анімації, px
 const BOOM_CALM_R = 14; // Т.144 (ADR-0125): нерухоме кільце вибуху за «менше руху», px
 const IMPACT_CALM_R = 6; // Т.144: нерухоме кільце влучання, px
@@ -2832,6 +2852,80 @@ export function drawRoleFrame(ctx: CanvasRenderingContext2D, a: RoleAnim, t: num
     }
   }
   ctx.lineWidth = 1;
+  ctx.globalAlpha = 1;
+}
+
+// п43.4 (ADR-0282; 229 (г)): поява покликаного ворога. Розрив — еліпс пурпуру Розриву під ногами: розкривається
+// (перша половина кадру) з іскрами, наприкінці гасне; фігура проступає знизу вгору (кліп від ніг) і проявляється.
+// «Менше руху» чи вимкнений тумблер «Анімація» (calm) — без розриву й іскор: фігура лише проявляється на місці.
+const APPEAR_RIFT = '#ff2e88';
+const APPEAR_CORE = '#ffb8e0';
+function drawAppearFrame(ctx: CanvasRenderingContext2D, a: AppearAnim, t: number, cell: number, r: number, cw: number): void {
+  const cx = a.at.x * cell + cell / 2;
+  const cy = a.at.y * cell + cell / 2;
+  const view: UnitSpriteView = {
+    side: a.side,
+    cx,
+    cy,
+    r,
+    hp: a.hp,
+    maxHp: a.hpMax,
+    selected: false,
+    overwatch: false,
+    kind: a.enemyKind,
+    figure: a.figure,
+    ring: unitRing(a.side, a.unitId, a.enemyKind),
+    ...(a.brood !== undefined ? { aura: BROOD_COLORS[a.brood] } : {}),
+    ...(a.champion === true ? { crown: true } : {}),
+  };
+  if (a.calm === true) {
+    ctx.globalAlpha = t;
+    drawUnitSprite(ctx, view);
+    ctx.globalAlpha = 1;
+    return;
+  }
+  const ry0 = cy + RING_DY; // центр розриву — під ногами, як кільце
+  const open = appearRift(t);
+  const fade = t < 0.75 ? 1 : 1 - (t - 0.75) / 0.25; // розрив гасне в останній чверті
+  const rx = 4 + (cell * 0.42 - 4) * open;
+  const ry = 2 + (cell * 0.14 - 2) * open;
+  ctx.save();
+  ctx.globalAlpha = 0.35 * fade;
+  ctx.fillStyle = APPEAR_RIFT;
+  ctx.beginPath();
+  ctx.ellipse(cx, ry0, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = fade;
+  ctx.strokeStyle = APPEAR_CORE;
+  ctx.lineWidth = 2;
+  ctx.shadowColor = APPEAR_RIFT;
+  ctx.shadowBlur = IMPACT_GLOW;
+  ctx.beginPath();
+  ctx.ellipse(cx, ry0, rx, ry, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+  // фігура: кліп від низу клітинки вгору — проступає знизу; прозорість росте разом із кліпом
+  const k = appearReveal(t);
+  if (k > 0) {
+    const bottom = a.at.y * cell + cell;
+    const top = unitFrameOrigin(cx, cy).y; // верх кадру фігури
+    const edge = bottom - (bottom - top) * k;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(cx - cell / 2, edge, cell, bottom - edge);
+    ctx.clip();
+    ctx.globalAlpha = 0.4 + 0.6 * k;
+    drawUnitSprite(ctx, view);
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+  // іскри розриву — поверх фігури, гаснуть разом із розривом
+  ctx.globalAlpha = fade;
+  for (let i = 0; i < APPEAR_SPARKS; i++) {
+    const o = appearSparkOffset(a.at, i, t);
+    ctx.fillStyle = i % 2 === 0 ? APPEAR_CORE : APPEAR_RIFT;
+    ctx.fillRect(Math.min(Math.max(Math.round(cx + o.dx * cell) - 1, 0), cw - 3), Math.max(Math.round(ry0 + o.dy * cell) - 1, 0), 3, 3);
+  }
   ctx.globalAlpha = 1;
 }
 
@@ -3009,13 +3103,19 @@ export function drawAnimFrame(
     drawWardFrame(ctx, a, t, cell);
     return;
   }
+  if (a.kind === 'appear') {
+    drawAppearFrame(ctx, a, t, cell, r, cw);
+    return;
+  }
   // П14.4: плаваюче число над ціллю — підйом (y спадає) і згасання (alpha) за
   // прогресом кадру; ширина — оцінка N×6px без measureText (урок П6.14 —
   // мок-контексти jsdom його не реалізують), клімп правого краю як
   // drawChanceLabel; текст у межах канви.
   if (a.kind === 'dnum') {
     // п22.7: 0 — поглинув «Щит»; п29.10 (280 (а)): поглинув «Оберіг» заклинача — «оберіг»
-    const text = !a.heal && a.amount === 0 ? (a.ward === true ? 'оберіг' : 'щит') : (a.heal ? '+' : '-') + a.amount;
+    // п43.4 (ADR-0282): промах — «промах» світлим
+    const text =
+      a.miss === true ? 'промах' : !a.heal && a.amount === 0 ? (a.ward === true ? 'оберіг' : 'щит') : (a.heal ? '+' : '-') + a.amount;
     const w = text.length * 6 + 4;
     const h = 13;
     let x = a.at.x * cell + (cell - w) / 2;
@@ -3025,7 +3125,7 @@ export function drawAnimFrame(
     ctx.globalAlpha = 1 - t; // згасання до кінця кадру
     ctx.fillStyle = CHANCE_LABEL_BG;
     ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = a.heal ? HEAL_NUM : DMG_NUM;
+    ctx.fillStyle = a.miss === true ? MISS_WORD : a.heal ? HEAL_NUM : DMG_NUM;
     ctx.font = '11px monospace';
     ctx.textBaseline = 'top';
     ctx.fillText(text, x + 2, y + 2);

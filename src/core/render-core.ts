@@ -316,6 +316,9 @@ export const SHELL_MS = 380; // снаряд «Грому»: дуга від с�
 export const JET_MS = 560; // струмінь пари «Гейзера»: клуби біжать клітинками струменя і розсіюються
 export const SMOKE_MS = 620; // шашка: хмара наростає на своїх клітинках (далі — статична хмара зі стану)
 export const JAM_MS = 560; // глушник: хвиля перешкод до радіуса глушника й іскри на заглушених
+// п43.4 (ADR-0282; 229 (г)): поява покликаного демона — розрив розкривається, демон проступає знизу вгору
+export const APPEAR_MS = 600;
+export const APPEAR_SPARKS = 8; // іскор розриву (≤ 12, як частинок вибуху — П14.4)
 export const BOOM_PARTICLES = 12; // ≤ 12 одночасних частинок на вибух (П14.4)
 export const BOOM_SHAKE_PX = 4; // тряска вибуху — ×2 від пострілу (SHAKE_PX 2)
 // П14.5 (ADR-0072/0064): скан-радар і хвіст перехоплення — тривалості у
@@ -386,6 +389,58 @@ export interface TracerAnim extends CalmFlag, HpFxFlag {
   fog?: true; // п17.3: стрілець у тумані — from = перша видима клітинка лінії, пози «вогонь» і спалаху дула немає
   enemyKind?: EnemyKind; // п17.5: тип стрільця-ворога — ряд атласа і якір дула (без поля — демон)
   melee?: true; // п17.5 (рішення власника «А. Удар без трасера»): удар гончака — риски кігтів на цілі, без кулі
+  targetId?: string; // п43.4 (ADR-0282): ціль пострілу — підсвічування її силуета у фазі влучання
+  still?: true; // п43.4: тумблер «Анімація» вимкнено — без підсвічування силуета (трасер і кільце — як були)
+}
+// п43.4 (ADR-0282; 229 (г)): поява покликаного ворога (підкріплення, якір, матка) — розрив-еліпс під ногами
+// розкривається з іскрами, фігура проступає знизу вгору. Поки кадр у черзі, статичний прохід юніта не малює
+// (`pendingAppear`). За «менше руху» чи вимкненого тумблера «Анімація» — фігура лише проявляється, без розриву.
+export interface AppearAnim extends CalmFlag {
+  kind: 'appear';
+  unitId: string;
+  side: Side;
+  at: Vec2;
+  hp: number;
+  hpMax: number;
+  enemyKind?: EnemyKind;
+  figure?: UnitFigure;
+  brood?: BroodId; // аудит PR #810: аура виводку і вінець чемпіона — уже в кадрі появи, без стрибка після нього
+  champion?: true;
+  dur: number;
+  start: number | null;
+}
+export function makeAppearAnim(u: Unit, at: Vec2, hp: number): AppearAnim {
+  const a: AppearAnim = { kind: 'appear', unitId: u.id, side: u.side, at: { ...at }, hp, hpMax: u.maxHp, dur: APPEAR_MS, start: null };
+  if (u.kind !== undefined) a.enemyKind = u.kind;
+  if (u.brood !== undefined) a.brood = u.brood;
+  if (u.champion === true) a.champion = true;
+  const fig = unitFigure(u);
+  if (fig !== undefined) a.figure = fig;
+  return a;
+}
+// п43.4: прогрес розкриття розриву (перша половина кадру) і частка фігури, що вже проступила (з ¼ до кінця)
+export function appearRift(t: number): number {
+  return Math.min(1, Math.max(0, t / 0.5));
+}
+export function appearReveal(t: number): number {
+  return Math.min(1, Math.max(0, (t - 0.25) / 0.75));
+}
+// п43.4: іскра розриву i з APPEAR_SPARKS — кут рівномірно по колу зі зсувом за клітинкою (без RNG, ADR-0003);
+// злітає вгору і в боки до ≈ ½ клітинки, у клітинках
+export function appearSparkOffset(at: Vec2, i: number, t: number): { dx: number; dy: number } {
+  if (t <= 0) return { dx: 0, dy: 0 };
+  const ang = (i / APPEAR_SPARKS) * Math.PI * 2 + (cellHash(at.x, at.y) % 50) / 100;
+  const reach = 0.45 * (1 - (1 - t) * (1 - t));
+  // + 0 нормалізує -0 (той самий прийом, що boomParticleOffset)
+  return { dx: Math.cos(ang) * reach + 0, dy: Math.sin(ang) * reach * 0.35 - 0.4 * t + 0 };
+}
+// п43.4: тумблер «Анімація» вимкнено (а системного «менше руху» немає) — нові ефекти без руху: поява — спокійна,
+// трасер — без підсвічування силуета, «промах» — без підйому; решта кадрів як була (тумблер досі гасив лише ambient, ADR-0073)
+export function quietFx(a: Anim): Anim {
+  if (a.kind === 'appear') return calmAnim(a);
+  if (a.kind === 'tracer') return { ...a, still: true };
+  if (a.kind === 'dnum' && a.miss === true) return calmAnim(a); // аудит PR #810: «промах» — на місці
+  return a;
 }
 export interface DeathAnim extends CalmFlag {
   kind: 'death';
@@ -433,7 +488,8 @@ export type Anim =
   | SmokeAnim
   | JamAnim
   | VoiceAnim // п30.9 (ADR-0254)
-  | WardAnim; // п31.6 (Т.331)
+  | WardAnim // п31.6 (Т.331)
+  | AppearAnim; // п43.4 (ADR-0282)
 
 // п31.6 (Т.331, ADR-0261 п. 6; 284 (а)): «Оберіг» заклинача — бульбашка виростає на цілі в черзі анімацій (після ходу
 // заклинача), а не з'являється з поточного стану на початку пачки. Несе `wardFx` (0 → WARD_AMOUNT), як влучання — HpFx.
@@ -570,6 +626,7 @@ export interface DNumAnim extends CalmFlag, HpFxFlag {
   amount: number; // N пошкодження або зцілення; п22.7: пошкодження 0 — напис «щит» (поглинув «Щит»)
   heal: boolean; // true — «+N» зцілення, false — «-N» пошкодження
   ward?: true; // п29.10 (280 (а), 277 (б)): шкоду 0 поглинув «Оберіг» заклинача — напис «оберіг», а не «щит»
+  miss?: true; // п43.4 (ADR-0282): промах — слово «промах» біля цілі (amount 0)
   dur: number;
   start: number | null;
 }
@@ -638,6 +695,9 @@ export function makeGeoPulseAnim(cx: number, cy: number, maxR: number): GeoPulse
 // над ціллю (знімок позиції ПІСЛЯ застосування дії ядром, патерн П6.8).
 export function makeBoomAnim(at: Vec2): BoomAnim {
   return { kind: 'boom', at: { ...at }, dur: BOOM_MS, start: null };
+}
+export function makeMissAnim(at: Vec2): DNumAnim {
+  return { kind: 'dnum', at: { ...at }, amount: 0, heal: false, miss: true, dur: DNUM_MS, start: null };
 }
 export function makeDNumAnim(at: Vec2, amount: number, heal: boolean): DNumAnim {
   return { kind: 'dnum', at: { ...at }, amount, heal, dur: DNUM_MS, start: null };
@@ -851,6 +911,14 @@ export function pendingDeathStarts(queue: readonly Anim[]): Map<string, Vec2> {
   return out;
 }
 
+// п43.4 (ADR-0282): покликані юніти, чия поява ще в черзі (зокрема активна), — статичний прохід їх не малює:
+// до кадру появи юніта на полі ще немає, під час кадру його малює анімаційний шар (без подвійного силуету)
+export function pendingAppear(queue: readonly Anim[]): Set<string> {
+  const out = new Set<string>();
+  for (const a of queue) if (a.kind === 'appear') out.add(a.unitId);
+  return out;
+}
+
 // Т.218: HP, яке показати на полі, поки черга не відіграла кадр зі зміною: `before` першого
 // кадру черги (зокрема активного) з HpFx юніта. Юніта без такого кадру в мапі немає — стан ядра.
 export function pendingHp(queue: readonly Anim[]): Map<string, number> {
@@ -1018,6 +1086,21 @@ export function animsFromEvents(
       i = j;
       continue;
     }
+    // п43.4 (ADR-0282; 229 (г)): поява покликаного ворога — підкріплення й хвилі (видно в мить появи — `seen`),
+    // виклик якоря, зграя матки; лише видимі клітинки й не невидимі юніти (туман, ADR-0006)
+    if (e.type === 'reinforce' || e.type === 'anchor_call' || e.type === 'nest_call') {
+      const ids = e.type === 'nest_call' ? e.spawned : [e.unitId];
+      for (const id of ids) {
+        const u = byId.get(id);
+        if (u === undefined) continue;
+        const at = e.type === 'nest_call' ? posAt(u, i) : e.pos;
+        const shown = e.type === 'reinforce' && e.seen !== undefined ? e.seen : seen(at);
+        if (!shown || hidden?.has(u.id) === true || veiledAt(u, i)) continue;
+        anims.push(makeAppearAnim(u, at, cur.get(u.id) ?? u.hp));
+      }
+      i++;
+      continue;
+    }
     if (e.type === 'ward_hit') {
       wardPend.set(e.unitId, { unitId: e.unitId, before: e.left + e.absorbed, after: e.left }); // п31.6 (284 (а))
       i++;
@@ -1094,12 +1177,18 @@ export function animsFromEvents(
       const target = byId.get(e.targetId);
       if (shooter !== undefined && target !== undefined) {
         const ti = anims.length;
-        tracer(shooter, target.pos, e.hit, i);
+        // п43.4 (аудит PR #810): клітинка цілі в мить пострілу (реакційний вогонь посеред ходу) — фінальна не споїлиться
+        const tp = posAt(target, i);
+        tracer(shooter, tp, e.hit, i);
+        const ta = anims[ti];
+        if (ta !== undefined && ta.kind === 'tracer') ta.targetId = target.id; // п43.4: підсвічування силуета цілі
         if (e.hit) fx(ti, target.id, -e.damage);
+        // п43.4 (ADR-0282): промах — слово «промах» біля видимої цілі (туман не розкривається)
+        else if (seenUnit(target, tp)) anims.push(makeMissAnim(tp));
         // П14.4: число пошкодження над ціллю — лише при влучанні з реальною
         // шкодою і лише для видимих цілей (туман не розкривається, ADR-0006)
         // п22.7 (ADR-0189): влучання з шкодою 0 — лише «Щит» (броня лишає ≥ 1) — число «щит» замість «−0»
-        if (e.hit && seen(target.pos)) anims.push(dmgNum(target.pos, target.id, e.damage, i));
+        if (e.hit && seen(tp)) anims.push(dmgNum(tp, target.id, e.damage, i));
       }
       i++;
       continue;
