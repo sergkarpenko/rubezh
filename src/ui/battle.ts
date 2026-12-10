@@ -1170,10 +1170,18 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // п43.5 (Т.430): вороги, до яких повертається боєць після ходу, — у клітинках, де їх видно на полі: гравцеві —
     // лише видимі демони (туман і невидимість привида, ADR-0006), демонові — бійці загону
     const shownAt = (f: Unit): Vec2 => (f.side === 'alien' ? pendingMove.get(f.id) : undefined) ?? f.pos;
+    // демон намальований на полі — ті самі умови, що пропускають його в статичному проході нижче (аудит PR #813:
+    // поворот бійця не видає привида, якого гравець не бачить)
+    const alienShown = (f: Unit): boolean => {
+      const at = shownAt(f);
+      if (!vis.has(at.x + ',' + at.y) || hiddenFrom(st, f, 'player')) return false;
+      if (pendingMove.has(f.id) && veiledStart.has(f.id) && !veiledSeen(at, st.units)) return false;
+      return !(activeAnim?.kind === 'move' && activeAnim.veiled === true && activeAnim.unitId === f.id);
+    };
     const foesOf = (u: Unit): Vec2[] =>
       st.units
         .filter((f) => f.alive && f.side !== u.side && !appearing.has(f.id))
-        .filter((f) => u.side === 'alien' || (vis.has(shownAt(f).x + ',' + shownAt(f).y) && !hiddenFrom(st, f, 'player')))
+        .filter((f) => u.side === 'alien' || alienShown(f))
         .map(shownAt);
     for (const u of st.units) {
       if (!u.alive) {

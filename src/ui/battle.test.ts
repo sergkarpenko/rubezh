@@ -1239,6 +1239,53 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     expect(muzzle(244)).toBe(false);
   });
 
+  // аудит PR #813: привид, чий хід у черзі прихований (видно лише впритул), не намальований — і боєць до нього не
+  // повертається (поворот не видає, з якого боку привид, ADR-0006)
+  it('п43.5: після ходу боєць не повертається до непоказаного привида (прихований хід у черзі)', () => {
+    const f = makeFixture();
+    f.battle.launch(firstTarget(f));
+    const g = createGame({
+      map: { width: 20, height: 20, blocked: new Set<string>() },
+      units: [
+        makeUnit({ id: 's1', side: 'player', name: 'Гарт', pos: { x: 5, y: 5 }, hp: 10, maxHp: 10 }),
+        makeUnit({ id: 'a1', side: 'alien', name: 'Морок', pos: { x: 8, y: 5 }, hp: 10, maxHp: 10 }),
+      ],
+    });
+    f.ui.mission!.state = g;
+    f.ui.selectedId = null;
+    const move = makeMoveAnim(
+      g.units[0]!,
+      [
+        { x: 6, y: 5 },
+        { x: 5, y: 5 },
+      ],
+      false
+    );
+    move.start = 0;
+    f.deps.anim.active = () => move;
+    f.deps.anim.queued = () => [move];
+    withRecCtx(() => f.battle.renderBattle()); // у ході — ліворуч
+    const ghost = makeMoveAnim(
+      g.units[1]!,
+      [
+        { x: 7, y: 5 },
+        { x: 8, y: 5 },
+      ],
+      false
+    );
+    ghost.veiled = true; // перший хід привида в черзі — прихований, на початку шляху (7,5) не стоїть
+    f.deps.anim.active = () => null;
+    f.deps.anim.queued = () => [ghost];
+    withRecCtx(() => f.battle.renderBattle()); // хід скінчено — видимого демона немає, поворот чекає
+    const up = makeTracerAnim('player', { x: 5, y: 5 }, { x: 5, y: 1 }, false);
+    up.start = 0;
+    f.deps.anim.active = () => up;
+    f.deps.anim.queued = () => [up];
+    const ops = withRecCtx(() => f.battle.renderBattle());
+    const muzzle = (x: number): boolean => ops.some((o) => /^moveTo\(\d+,\d+\)$/.test(o) && o.startsWith('moveTo(' + x + ',23'));
+    expect(muzzle(244)).toBe(true); // досі ліворуч (дзеркало), як після ходу
+  });
+
   // п17.3 (ADR-0150, аудит PR #508): трасер з туману (`fog`) починається в першій видимій клітинці —
   // демон, що там стоїть, не стрілець: без пози «вогонь» і дула, лінія — від центру клітинки
   // п17.5 (ADR-0152; аудит PR #510): тип ворога доходить до атласа зі сторінки бою — статичний

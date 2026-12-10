@@ -27,12 +27,13 @@ def fix_abyss(path: str) -> None:
     Image.fromarray(a.round().clip(0, 255).astype(np.uint8), 'RGBA').save(path, optimize=True)
 
 
-# (x0, y0, x1, y1) коробки й зсув джерела (dx, dy)
+# (x0, y0, x1, y1) коробки й зсуви джерел (dx, dy) — латка = середнє джерел (аудит PR #813: на бордюрі й тротуарі
+# підсвітка міняється вздовж краю — одне джерело збоку давало пляму іншого відтінку, а зліва внизу — дугу люка)
 BOXES = [
-    ((96, 66, 174, 144), (0, 84)),  # над бордюром угорі ліворуч — джерело нижче, асфальт
-    ((68, 358, 150, 442), (0, 110)),  # на краю плити ліворуч — уздовж вертикального стику
-    ((314, 908, 436, 1016), (-136, 0)),  # на бордюрі внизу — уздовж горизонтального бордюру
-    ((496, 0, 566, 34), (-100, 0)),  # на тротуарі вгорі
+    ((96, 66, 174, 144), [(0, 84)]),  # над бордюром угорі ліворуч — джерело нижче, асфальт
+    ((68, 358, 150, 442), [(0, 110)]),  # на краю плити ліворуч — уздовж вертикального стику
+    ((314, 908, 436, 1016), [(-110, 0), (120, 0)]),  # на бордюрі внизу — уздовж бордюру, обабіч (люк лівіше x 198)
+    ((496, 0, 566, 34), [(-75, 0), (75, 0)]),  # на тротуарі вгорі — уздовж тротуару, обабіч (ціан ліворуч, рожеве праворуч)
 ]
 FEATHER = 10
 
@@ -41,14 +42,23 @@ def fix_floor(path: str) -> None:
     im = Image.open(path).convert('RGB')
     a = np.asarray(im).astype(np.float32)
     out = a.copy()
-    for (x0, y0, x1, y1), (dx, dy) in BOXES:
+    for (x0, y0, x1, y1), shifts in BOXES:
         h, w = y1 - y0, x1 - x0
         yy, xx = np.mgrid[0:h, 0:w]
         edge = np.minimum.reduce([xx + 1, yy + 1, w - xx, h - yy]).astype(np.float32)
         m = np.clip(edge / FEATHER, 0, 1)[..., None]
         if y0 == 0:  # латка біля краю картини — край без пом'якшення зверху
             m = np.clip(np.minimum.reduce([xx + 1, h - yy, w - xx]).astype(np.float32) / FEATHER, 0, 1)[..., None]
-        src = a[y0 + dy:y1 + dy, x0 + dx:x1 + dx]
+        def take(xa: int, xb: int) -> np.ndarray:
+            return sum(a[y0 + dy:y1 + dy, xa + dx:xb + dx] for dx, dy in shifts) / len(shifts)
+
+        src = take(x0, x1)
+        # тон латки підтягнуто до сусідніх стовпців картини ліворуч і праворуч — лінійно по X (підсвітка не дає шва)
+        ring = 4
+        left = (a[y0:y1, x0 - ring:x0] - take(x0 - ring, x0)).mean(axis=(0, 1)) if x0 >= ring else 0
+        right = (a[y0:y1, x1:x1 + ring] - take(x1, x1 + ring)).mean(axis=(0, 1)) if x1 + ring <= a.shape[1] else 0
+        k = (np.arange(w, dtype=np.float32) / max(1, w - 1))[None, :, None]
+        src = src + left * (1 - k) + right * k
         out[y0:y1, x0:x1] = out[y0:y1, x0:x1] * (1 - m) + src * m
     Image.fromarray(out.round().clip(0, 255).astype(np.uint8), 'RGB').save(path, quality=86, method=6)
 
