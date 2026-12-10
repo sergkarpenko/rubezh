@@ -3131,6 +3131,11 @@
         flex: 1 1 0;
         min-width: 0;
         margin: 0;
+        display: flex;
+        align-items: center; /* значок — по центру назви і в два рядки (гейт Т.128) */
+      }
+      .panel-head > h2 > svg {
+        flex: none; /* плитка 22 × 22 не стискається, коли назва переноситься */
       }
       .panel-head > .btn-why {
         flex-basis: 100%;
