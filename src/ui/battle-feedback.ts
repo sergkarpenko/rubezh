@@ -132,6 +132,15 @@ export function turnStripHtml(s: AlienTurnSummary, portrait: (id: string) => str
   return parts.join('');
 }
 
+// п43.3 (Т.428, ADR-0282, варіант А): бюст бійця у вікні результату — позивний, поранений (тіки лікарні), загиблий.
+export interface ResultBust {
+  id: string;
+  callsign: string; // підпис під бюстом (позивний; без кар'єри — ім'я)
+  ticks: number | null; // поранений — тіки лікарні («✚ N т»); null — цілий
+  dead: boolean;
+  title: string; // підказка — рядок, що до п43.3 був видимий (поранення, втрата) або «Ім'я «Позивний»»
+}
+
 export interface ResultCard {
   turns: number;
   killed: number;
@@ -139,17 +148,59 @@ export interface ResultCard {
   bonus: number | null; // null — премії немає (поразка, евакуація)
   wounded: readonly string[]; // «Ім'я — лікарня: 8 тіків»
   lost: readonly string[]; // п16.4: «Втрата: рекрут «Крук» — 1 місія, 0 вбивств» (рядок втрати без «✝ »)
+  squad?: readonly ResultBust[]; // п43.3: бюсти загону в порядку висадки
 }
 
-export function resultCardHtml(c: ResultCard): string {
-  const row = (k: string, v: string): string => '<div class="rrow"><span>' + k + '</span><b>' + v + '</b></div>';
+export const RESULT_BUST = 36; // px: бюст у вікні результату (п43.3)
+export const RESULT_W = 360; // px: найбільша ширина вікна результату над полем (п43.3)
+
+// п43.3: плитка — гліф і число з CSS (`data-g`, `data-v`); підпис і значення Т.33 лишаються в DOM
+// прихованими (textContent, читач екрана), рядок — підказкою.
+function tile(kind: string, glyph: string, shown: string, k: string, v: string): string {
+  const attrs = `data-g="${glyph}" data-v="${esc(shown)}" title="${esc(k + ': ' + v)}"`;
+  return `<div class="rrow rt-${kind}" ${attrs}><span>${k}</span><b>${v}</b></div>`;
+}
+
+function resultBust(b: ResultBust, portrait: (id: string) => string): string {
+  const kind = b.dead ? 'rb-dead' : b.ticks !== null ? 'rb-hurt' : 'rb-ok';
+  const cap = b.ticks !== null && !b.dead ? '✚ ' + b.ticks + ' т' : b.callsign;
+  const attrs = `title="${esc(b.title)}" data-c="${esc(cap)}"`; // ✝ загиблого — з CSS (.rb-dead .rb-pt::after)
+  return `<span class="rb-bust ${kind}" ${attrs}><span class="rb-pt">${portrait(b.id)}</span></span>`;
+}
+
+// Т.33 — картка рядками; п43.3 — три плитки (⧗ ходів, ✝ демонів N/M, ¤ премія) і бюсти загону.
+// Рядки поранених і втрат — прихованим текстом (.r-sr) і підказками на бюстах.
+export function resultCardHtml(c: ResultCard, portrait: (id: string) => string = () => ''): string {
+  const bonus = c.bonus === null ? 'немає' : '+' + c.bonus + ' кр.';
+  const squad = c.squad ?? [];
   return (
     '<div class="rcard">' +
-    row('Ходів', String(c.turns)) +
-    row('Демонів знищено', c.killed + ' з ' + c.aliens) +
-    row('Премія', c.bonus === null ? 'немає' : '+' + c.bonus + ' кр.') +
-    c.wounded.map((t) => '<div class="rwound">✚ ' + t + '</div>').join('') +
-    c.lost.map((t) => '<div class="lose">✝ ' + t + '</div>').join('') +
+    '<div class="rtiles">' +
+    tile('turns', '⧗', String(c.turns), 'Ходів', String(c.turns)) +
+    tile('kills', '✝', c.killed + '/' + c.aliens, 'Демонів знищено', c.killed + ' з ' + c.aliens) +
+    tile('bonus', '¤', c.bonus === null ? '—' : '+' + c.bonus, 'Премія', bonus) +
+    '</div>' +
+    (squad.length > 0 ? '<div class="rbusts" aria-hidden="true">' + squad.map((b) => resultBust(b, portrait)).join('') + '</div>' : '') +
+    c.wounded.map((t) => '<div class="rwound r-sr">✚ ' + t + '</div>').join('') +
+    c.lost.map((t) => '<div class="lose r-sr">✝ ' + t + '</div>').join('') +
     '</div>'
   );
+}
+
+// п43.3 (ADR-0282, кандидатне рішення «Заголовок вікна результату»): над вікном — частина банера до « — »
+// («ЗАЧИЩЕНО ✓»); решта — підказкою, а наслідки (загроза, довіра, повтор, втрата кредитів) — видимим рядком
+// під плитками тими самими словами. textContent банера не змінюється.
+const CONSEQUENCE = /загроза|довіра|повтор|кредит/;
+export function bannerParts(banner: string): { head: string; rest: string; shown: boolean } {
+  const i = banner.indexOf(' — ');
+  if (i < 0) return { head: banner, rest: '', shown: false };
+  const rest = banner.slice(i + 3);
+  return { head: banner.slice(0, i), rest, shown: CONSEQUENCE.test(rest) };
+}
+
+export function resultBannerHtml(win: boolean, banner: string): string {
+  const p = bannerParts(banner);
+  const rest =
+    p.rest === '' ? '' : `<span class="rb-rest ${p.shown ? 'rb-line' : 'r-sr'}"><span class="r-sr"> — </span>${esc(p.rest)}</span>`;
+  return `<div class="banner ${win ? 'win' : 'lose'}" title="${esc(banner)}"><span class="rb-head">${esc(p.head)}</span>${rest}</div>`;
 }
