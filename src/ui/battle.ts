@@ -145,6 +145,7 @@ import {
   moveAnimPos,
   pendingAlienMoveStarts,
   pendingDeathStarts,
+  pendingAppear,
   pendingHp,
   pendingWard,
   veiledSeen,
@@ -1001,6 +1002,19 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const pendingDeath = pendingDeathStarts(deps.anim.queued());
     // Т.218: HP, яке черга ще не відіграла (влучання летить) — смуга й число до свого кадру
     const shownHp = pendingHp(deps.anim.queued());
+    // п43.4 (ADR-0282): покликаний ворог до кадру своєї появи (і під час нього) — не в статичному проході
+    const appearing = pendingAppear(deps.anim.queued());
+    // п43.4: підсвічування силуета цілі у фазі влучання — спадає з кільцем; «менше руху» і тумблер «Анімація» — без нього
+    const hitFlash =
+      activeAnim !== null && activeAnim.kind === 'tracer' && activeAnim.hit && activeAnim.calm !== true && activeAnim.still !== true
+        ? (() => {
+            const t = animT(activeAnim, deps.anim.now);
+            const share = tracerShare(activeAnim);
+            return t > share && t < 1 ? 1 - (t - share) / (1 - share) : 0;
+          })()
+        : 0;
+    const flashOf = (u: Unit): { flash: number } | Record<string, never> =>
+      hitFlash > 0 && activeAnim?.kind === 'tracer' && activeAnim.targetId === u.id ? { flash: hitFlash } : {};
 
     // П6.13: нічна палітра. Легка тряска канвасу при влучанні — зсув усього кадру
     // на фазі спалаху трасера (через AnimEngine — лише в кадрах анімації); фон
@@ -1148,7 +1162,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         // відтворить смерть); позиція — з кадру смерті (стан вже фінальний).
         // #638: загиблий посеред свого ходу (реакційний вогонь) — під час кадру руху його малює анімаційний шар,
         // а не ще й клітинка смерті (подвійний силует); хід демона ще в черзі — стоїть на початку шляху, як живий
-        if (u.id === movingId) continue;
+        if (u.id === movingId || appearing.has(u.id)) continue;
         const death = pendingDeath.get(u.id);
         if (death === undefined) continue;
         const at = (u.side === 'alien' ? pendingMove.get(u.id) : undefined) ?? death;
@@ -1165,6 +1179,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
           kind: u.kind, // п17.5: ряд атласа за типом
           turret: u.turret === true, // п18.5: турель — силует кодом
           figure: unitFigure(u), // п23.6: цивільний і якір — силуети кодом
+          ...flashOf(u), // п43.4: смертельне влучання — спалах на силуеті до кадру згасання
         });
         continue;
       }
@@ -1184,6 +1199,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       }
       if (dir !== 0) facing.set(u.id, dir);
       if (u.id === movingId) continue; // П6.8: його малює анімаційний шар у проміжній позиції
+      if (appearing.has(u.id)) continue; // п43.4: поява ще в черзі — фігуру малює кадр появи
       // П14.4 (фідбек прев'ю): хід демона ще не відтворено (чергу/туманна
       // ділянка активного ходу) — стоїть на початку свого шляху, не у цілі;
       // початок у тумані — не малюється зовсім (до ходу з туману).
@@ -1221,6 +1237,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         turret: u.turret === true, // п18.5 (ADR-0157): турель бази — силует кодом
         figure: unitFigure(u), // п23.6 (ADR-0197): цивільний «Порятунку» і якір Розриву — силуети кодом
         flip: (facing.get(u.id) ?? native) !== native, // П14.3: дзеркало за напрямком
+        ...flashOf(u), // п43.4 (ADR-0282): спалах на силуеті при влучанні
       });
     }
     // п29.10 (ADR-0244): хмари «Димової шашки» — поверх юнітів (хто в хмарі — за серпанком); хмару бачать обидві сторони
