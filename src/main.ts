@@ -1536,6 +1536,7 @@ if (typeof document !== 'undefined') {
       toggle: () => {
         const on = ambient.toggle();
         syncStartAnim();
+        repaintScene(); // п42.5 (ADR-0281): вимкнено — одразу картина без вогнів і «дихання» межі, а не завмерлий кадр
         return on;
       },
     },

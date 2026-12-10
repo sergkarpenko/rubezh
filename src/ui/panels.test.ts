@@ -27,6 +27,7 @@ import {
 } from './panels';
 import { portraitCell } from './portrait';
 import { regionRect } from './regions-panel';
+import { DAY_FROM, TWILIGHT } from './daylight';
 import { SNIPER_RIFLE } from '../core/weapons';
 
 // Піксельний рушій (ADR-0031): тестовий мок фабрики offscreen-канвасів —
@@ -174,6 +175,35 @@ describe('п42.5 (Т.421, ADR-0281): вогні міста й межі райо�
     expect(edges[0]).toMatchObject(regionRect('west'));
     // порядок: вогні — до межі (під пунктиром і значками)
     expect(paintGeoLights.mock.invocationCallOrder[0]!).toBeLessThan(paintRegionBreath.mock.invocationCallOrder[0]!);
+  });
+
+  it('удень: сила дня передається, і вогні малюються до відтінку дня (той гасить і їх)', () => {
+    const log: string[] = [];
+    const rec = new Proxy(
+      {},
+      {
+        get: (_t, p) => (p === 'canvas' ? undefined : () => ''),
+        set: (_t, p, v) => {
+          log.push(String(p) + '=' + String(v));
+          return true;
+        },
+      }
+    ) as unknown as CanvasRenderingContext2D;
+    const proto = HTMLCanvasElement.prototype as unknown as { getContext: () => CanvasRenderingContext2D };
+    proto.getContext = () => rec;
+    try {
+      const paintGeoLights = vi.fn(() => log.push('lights'));
+      const f = makeFixture({ ambient: { paintGeo: vi.fn(), paintGeoLights } });
+      f.party.geo.minute = DAY_FROM + TWILIGHT / 2; // світанок: сила дня 0,5
+      f.panels.renderGeo();
+      expect((paintGeoLights.mock.calls[0] as unknown[])[1]).toMatchObject({ day: 0.5 });
+      const lights = log.indexOf('lights');
+      const screen = log.indexOf('globalCompositeOperation=screen');
+      expect(lights).toBeGreaterThanOrEqual(0);
+      expect(screen).toBeGreaterThan(lights);
+    } finally {
+      proto.getContext = () => noopCtx;
+    }
   });
 
   it('довіра всіх районів ≥ 70 — порожній перелік; моки без нових методів не падають', () => {

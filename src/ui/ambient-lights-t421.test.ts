@@ -14,7 +14,7 @@ import {
   regionBreathAlpha,
   type AmbientStore,
 } from './ambient';
-import { initGeoLights, isGeoLightsReady } from '../render';
+import { initGeoLights, initGeoMap, isGeoLightsReady } from '../render';
 
 function mockCtx(): { ctx: CanvasRenderingContext2D; ops: string[] } {
   const ops: string[] = [];
@@ -55,9 +55,12 @@ const deps = (over: { hasRaf?: boolean; reduced?: boolean; store?: AmbientStore 
 
 const draws = (ops: string[]): string[] => ops.filter((o) => o.startsWith('drawImage('));
 
+const stub = { width: 1120, height: 630 } as unknown as CanvasImageSource;
+
 beforeAll(() => {
+  initGeoMap((_url, onLoad) => onLoad(stub));
   // кадри «завантажено» (у jsdom картинки не декодуються — заглушка з розмірами ассета)
-  initGeoLights((_url, onLoad) => onLoad({ width: 1120, height: 630 } as unknown as CanvasImageSource));
+  initGeoLights((_url, onLoad) => onLoad(stub));
 });
 
 describe('п42.5: рівні кадрів вогнів і «дихання» межі', () => {
@@ -117,6 +120,17 @@ describe('п42.5: малювання вогнів і межі', () => {
     paintGeoLightsAmbient(dusk.ctx, { cw: 768, ch: 432, day: 0.5 }, t);
     const alphas = dusk.ops.filter((o) => o.startsWith('set:globalAlpha=')).map((o) => Number(o.split('=')[1]));
     expect(alphas[1]).toBeCloseTo(0.5, 9);
+  });
+
+  it('без картини мапи (фолбек двома тонами) вогні не малюються — лягли б не на свої місця', () => {
+    initGeoMap(() => undefined); // картина «не завантажилась»
+    try {
+      const m = mockCtx();
+      paintGeoLightsAmbient(m.ctx, { cw: 768, ch: 432, day: 0 }, 1000);
+      expect(draws(m.ops)).toEqual([]);
+    } finally {
+      initGeoMap((_url, onLoad) => onLoad(stub));
+    }
   });
 
   it('межа: прямокутник району на 2 px усередині, колір довіри; порожній перелік — 0 викликів', () => {

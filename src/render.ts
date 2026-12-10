@@ -771,7 +771,7 @@ export function initGeoMap(load: LoadGeoAsset): void {
 // (assets/geo-lights-{1,2,3}.webp: 1 — вогні всього міста, 2 і 3 — інші набори вікон і ліхтарів; 1120×630, конвертер scripts/assets/convert_geo_lights_t421.py): кадр Gemini
 // «вогні ввімкнено», вирівняний по geo-map.webp, мінус сама картина — лише світло на чорному. Малюються
 // поверх картини накладанням «lighter» (чорне нічого не додає), тож вогні лягають на свої вікна й дороги.
-// Рівні кадрів (0..1) дає ambient-цикл; без «Анімації», за «менше руху» чи без ассета — картина як є.
+// Рівні кадрів (0..1) дає ambient-цикл; без «Анімації», за «менше руху», без кадрів чи без самої картини — картина як є.
 const geoLightsImg: (CanvasImageSource | null)[] = [null, null, null];
 
 export function initGeoLights(load: LoadGeoAsset): void {
@@ -789,6 +789,7 @@ export function isGeoLightsReady(): boolean {
 
 // Кадри світла cover на всю канву — той самий вписаний прямокутник, що й картина (drawGeoTerrain).
 export function drawGeoLights(ctx: CanvasRenderingContext2D, w: number, h: number, levels: readonly number[]): void {
+  if (geoMapImg === null) return; // фолбек двома тонами — вогні картини лягли б не на свої місця
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.imageSmoothingEnabled = true;
