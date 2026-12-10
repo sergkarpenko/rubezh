@@ -37,6 +37,9 @@ export interface LogBadgeDeps {
   // п28.2: дотик — заголовок Т.268 («Місто · База» у заголовку «Геосцени»); миша — перемикач у куті сцени;
   // тести підставляють своє, без matchMedia (jsdom) — миша
   coarse?: () => boolean;
+  // Т.422 (#792): журнал відкрито будь-яким шляхом (клавіша L, пункт «Журнал» у «Меню», «Журнал (L)» плашки) — main
+  // ховає плашку зупинки (src/ui/stop-banner.ts), щоб вона не лишалась під вікном журналу
+  onOpen?: () => void;
 }
 
 export interface LogBadge {
@@ -152,6 +155,7 @@ export function createLogBadge(deps: LogBadgeDeps): LogBadge {
     const fromJournal = journal.contains(document.activeElement);
     journal.classList.toggle('expanded', open);
     sync();
+    if (open) deps.onOpen?.();
     // п39.3: відкрито з «Меню» — фокус на «✕» (вікно меню вже закрите); закрито «✕» — на «Меню», звідки відкривали,
     // а не на сховану кнопку (аудит PR #587)
     if (open) expand.focus({ preventScroll: true });
