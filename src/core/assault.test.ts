@@ -109,10 +109,10 @@ describe('п18.4: пороги штурму в campaignTick (ADR-0153 п. 16)', 
 function expectNamesBySeed(aliens: readonly Unit[], seed: number): void {
   const seen = new Map<string, number>();
   const want = aliens.map((u) => {
-    const k = enemyKind(u);
-    const i = seen.get(k) ?? 0;
-    seen.set(k, i + 1);
-    return enemyName(k, i, seed);
+    const kind = enemyKind(u);
+    const i = seen.get(kind) ?? 0;
+    seen.set(kind, i + 1);
+    return enemyName(kind, i, seed);
   });
   expect(aliens.map((u) => u.name)).toEqual(want);
   expect(new Set(want).size).toBe(want.length);
@@ -310,13 +310,13 @@ describe('п18.4: фінал «Брама Розриву» (ADR-0153 п. 17)', (
       const kinds = gateMix(kindsForThreat(100), seed);
       expect(kinds).toHaveLength(GATE_ENEMIES);
       expect(kinds.slice(0, 4)).toEqual(BASE_KINDS); // п29.2 (ADR-0236 п. 6): по одному — чотири типи Фази 17
-      expect(kinds.filter((k) => k === 'golem').length).toBeLessThanOrEqual(2);
-      expect(kinds.filter((k) => k === 'swarm').length).toBeLessThanOrEqual(1); // п29.2: одна зграя на бій
+      expect(kinds.filter((kd) => kd === 'golem').length).toBeLessThanOrEqual(2);
+      expect(kinds.filter((kd) => kd === 'swarm').length).toBeLessThanOrEqual(1); // п29.2: одна зграя на бій
     }
     expect(gateMix(['demon'], 7)).toEqual([...BASE_KINDS, 'demon', 'demon']);
     expect(gateMix(kindsForThreat(100), 7)).toEqual(gateMix(kindsForThreat(100), 7));
     // пул без голема, коли два вже є: перебором сідів знаходимо склад із двома големами
-    expect([...Array(200).keys()].some((s) => gateMix(kindsForThreat(100), s).filter((k) => k === 'golem').length === 2)).toBe(true);
+    expect([...Array(200).keys()].some((s) => gateMix(kindsForThreat(100), s).filter((kd) => kd === 'golem').length === 2)).toBe(true);
   });
 
   it('бій фіналу: мапа 24 × 24, 6 ворогів у протилежному куті, евакуація — із зони висадки, зона ворогів для бота', () => {
@@ -450,7 +450,7 @@ describe('п18.4: сейв v3 — штурми і брама необов’яз
   it('міграція v2: пороги, які загроза вже перейшла, — минулі (штурмів заднім числом немає)', () => {
     const raw = JSON.parse(serializeParty(createParty(42)));
     raw.version = 2;
-    for (const k of ['threat', 'threatCursor', 'defeatDay']) delete raw.state.campaign[k];
+    for (const field of ['threat', 'threatCursor', 'defeatDay']) delete raw.state.campaign[field];
     expect('assaults' in deserializeParty(JSON.stringify(raw)).campaign).toBe(false); // доба 1 — загроза 0
     raw.state.geo.minute = 1440 * 39; // доба 40: 2 × 39 = 78 — пороги 60 і 75 минули
     const p = deserializeParty(JSON.stringify(raw));

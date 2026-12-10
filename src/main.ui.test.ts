@@ -4325,9 +4325,9 @@ describeScenario('п24.3: масштаб поля пальцем', (step) => {
   };
   // вид останнього кадру — з журналу операцій канви: translate(-ox,-oy), потім scale(s,s)
   const lastView = (): { s: number; ox: number; oy: number } => {
-    const at = canvasOps.map((o) => o.startsWith('scale(')).lastIndexOf(true);
-    const [s] = canvasOps[at].slice(6, -1).split(',').map(Number);
-    const [tx, ty] = canvasOps[at - 1].slice(10, -1).split(',').map(Number);
+    const i = canvasOps.map((o) => o.startsWith('scale(')).lastIndexOf(true);
+    const [s] = canvasOps[i].slice(6, -1).split(',').map(Number);
+    const [tx, ty] = canvasOps[i - 1].slice(10, -1).split(',').map(Number);
     return { s, ox: 0 - tx, oy: 0 - ty };
   };
   // точка вікна центру клітинки (x, y) за видом (канва в тестах — 1:1 від (0, 0))

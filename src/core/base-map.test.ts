@@ -242,11 +242,11 @@ describe('п27.7 (ADR-0226): baseCellKind — вид клітинки мапи �
       });
       for (let y = 0; y < map.height; y++)
         for (let x = 0; x < map.width; x++) {
-          const k = baseCellKind(open, x, y);
+          const kind = baseCellKind(open, x, y);
           const key = x + ',' + y;
-          expect(k === 'room', key).toBe(room.has(key));
-          if (open(x, y)) expect(k === 'shaft', key).toBe(x < SHAFT_W);
-          else expect(k, key).toBe(near.has(key) ? 'wall' : 'rock');
+          expect(kind === 'room', key).toBe(room.has(key));
+          if (open(x, y)) expect(kind === 'shaft', key).toBe(x < SHAFT_W);
+          else expect(kind, key).toBe(near.has(key) ? 'wall' : 'rock');
         }
     }
   });

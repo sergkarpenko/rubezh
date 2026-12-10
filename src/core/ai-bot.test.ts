@@ -609,18 +609,18 @@ describe('п18.6: дозор бота (hold)', () => {
 });
 
 describe('п25.5 (ADR-0211): патруль демонів — alienPatrol', () => {
-  const open = { width: 20, height: 20, blocked: new Set<string>() };
+  const openMap = { width: 20, height: 20, blocked: new Set<string>() };
   const units = (): Unit[] => [
     makeUnit({ id: 's1', side: 'player', pos: { x: 18, y: 15 } }),
     makeUnit({ id: 't1', side: 'player', pos: { x: 17, y: 2 }, turret: true }),
     makeUnit({ id: 'a1', side: 'alien', pos: { x: 1, y: 0 } }),
   ];
   it('місія (без homeZone) — зона висадки, як досі', () => {
-    expect(alienPatrol(createGame({ map: open, units: units() }))).toBe(SQUAD_SPAWN);
+    expect(alienPatrol(createGame({ map: openMap, units: units() }))).toBe(SQUAD_SPAWN);
   });
   it('штурм на мапі бази — живі захисники (бійці й турелі); нікого — зона загону', () => {
     const home = [{ x: 19, y: 15 }];
-    const st = createGame({ map: open, units: units(), homeZone: home });
+    const st = createGame({ map: openMap, units: units(), homeZone: home });
     expect(st.homeZone).toEqual(home);
     expect(st.homeZone).not.toBe(home); // копія — бій зону не мутує
     expect(alienPatrol(st)).toEqual([
@@ -635,17 +635,17 @@ describe('п25.5 (ADR-0211): патруль демонів — alienPatrol', () 
 });
 
 describe('п25.6 (ADR-0212): «Авто» у штурмі бази — тримати позицію в дозорі', () => {
-  const open = { width: 20, height: 20, blocked: new Set<string>() };
+  const openMap = { width: 20, height: 20, blocked: new Set<string>() };
   // ворог далеко за оглядом (12): бійця не видно — без homeZone боєць іде до зони ворогів, у штурмі — дозор на місці
   const units = (): Unit[] => [
     makeUnit({ id: 's1', side: 'player', pos: { x: 19, y: 19 } }),
     makeUnit({ id: 'a1', side: 'alien', pos: { x: 0, y: 0 } }),
   ];
   it('без видимого ворога: місія — хід до зони ворогів; штурм (homeZone) — дозор, без ходу', () => {
-    const m = createGame({ map: open, units: units(), enemyZone: [{ x: 0, y: 0 }] });
+    const m = createGame({ map: openMap, units: units(), enemyZone: [{ x: 0, y: 0 }] });
     botTurn(m);
     expect(m.log.some((e) => e.type === 'move' && e.unitId === 's1')).toBe(true);
-    const a = createGame({ map: open, units: units(), enemyZone: [{ x: 0, y: 0 }], homeZone: [{ x: 19, y: 19 }] });
+    const a = createGame({ map: openMap, units: units(), enemyZone: [{ x: 0, y: 0 }], homeZone: [{ x: 19, y: 19 }] });
     botTurn(a);
     expect(a.log.some((e) => e.type === 'move')).toBe(false);
     expect(a.units[0].overwatch).toBe(true);
@@ -656,8 +656,8 @@ describe('п25.6 (ADR-0212): «Авто» у штурмі бази — трим�
       makeUnit({ id: 's1', side: 'player', pos: { x: 10, y: 10 } }),
       makeUnit({ id: 'a1', side: 'alien', pos: { x: 13, y: 10 } }),
     ];
-    const m = createGame({ map: open, units: near(), rng: () => 0 });
-    const a = createGame({ map: open, units: near(), rng: () => 0, homeZone: [{ x: 10, y: 10 }] });
+    const m = createGame({ map: openMap, units: near(), rng: () => 0 });
+    const a = createGame({ map: openMap, units: near(), rng: () => 0, homeZone: [{ x: 10, y: 10 }] });
     botTurn(m);
     botTurn(a);
     // до загибелі ворога — ті самі постріли; далі ворога не видно: у місії — хід до зони ворогів, у штурмі — ні

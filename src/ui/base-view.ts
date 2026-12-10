@@ -426,7 +426,7 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
     const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('button');
     const party = deps.getParty();
     if (btn === null || btn.disabled || typeof selected !== 'number' || party === null) return;
-    const place = selected;
+    const placeIdx = selected;
     const act = (f: () => void): void => {
       try {
         f();
@@ -439,11 +439,11 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
       select(null);
       // #811 (аудит PR #812): «✕» зникає з картою — фокус клавіатури на закрите місце, а не на body (на десктопі з
       // мишею широка картка ховає «Місто · База», тож шлях назад до перемикача — через картину)
-      document.getElementById('bv-place-' + place)?.focus({ preventScroll: true });
+      document.getElementById('bv-place-' + placeIdx)?.focus({ preventScroll: true });
     } else if (btn.id.startsWith('bv-build-'))
-      act(() => startBuild(party.econ, party.research, party.base, place, btn.id.slice(9) as RoomKind, party.campaign.preset));
+      act(() => startBuild(party.econ, party.research, party.base, placeIdx, btn.id.slice(9) as RoomKind, party.campaign.preset));
     else if (btn.id === 'bv-upgrade')
-      act(() => startBuild(party.econ, party.research, party.base, place, party.base.places[place]!.kind, party.campaign.preset));
+      act(() => startBuild(party.econ, party.research, party.base, placeIdx, party.base.places[placeIdx]!.kind, party.campaign.preset));
     else if (btn.id === 'bv-demolish') {
       confirm = true;
       render();
@@ -452,10 +452,10 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
       render();
     } else if (btn.id === 'bv-demolish-yes') {
       confirm = false;
-      act(() => demolishRoom(party.base, party.research, place));
+      act(() => demolishRoom(party.base, party.research, placeIdx));
     } else {
       // п25.4: кнопки широких карток — research-panel.ts / workshop-panel.ts
-      const kind = party.base.places[place]?.kind;
+      const kind = party.base.places[placeIdx]?.kind;
       const fail = (e: Error): void => deps.journal('✗ ' + e.message, 'lose', 'base');
       const done =
         kind === 'lab'
