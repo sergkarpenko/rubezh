@@ -20,6 +20,7 @@ import {
 } from '../core/workshop';
 import { ALL_FORGE_WEAPONS, WEAPONS, WEAPON_MOD_IDS, moduleFits, type WeaponId, type WeaponModId } from '../core/weapons';
 import type { Party } from '../core/save';
+import { missionBonus } from '../core/economy';
 import type { IncidentType } from '../core/incidents';
 import { REGION_NAMES, regionOf, type RegionId } from '../core/regions';
 import { WEAPON_MOD_EFFECTS, armorEffect, bareMaxAp, lightArmorEffect, weaponEffect } from './effects';
@@ -80,6 +81,7 @@ export interface MissionBrief {
   scene: MissionSceneId;
   title: string;
   region?: RegionId;
+  bonus?: number; // п42.7 (Т.423; рішення власника «У «Спорядженні»»): премія за перемогу — лише місія зонда
 }
 
 export function missionBrief(party: Party, t: BriefTarget): MissionBrief | null {
@@ -87,9 +89,11 @@ export function missionBrief(party: Party, t: BriefTarget): MissionBrief | null 
     case 'probe': {
       const p = party.geo.probes.find((u) => u.id === t.probeId);
       if (p === undefined) return null;
+      // п42.7 (Т.423): премія — та сама, що зарахує перемога (missionBonus за типом зонда й пресетом, battle.ts)
+      const bonus = missionBonus(p.kind, party.campaign.preset);
       return p.kind === 'збирач'
-        ? { scene: 'probe-harvester', title: 'Зонд-збирач', region: regionOf(p.pos) }
-        : { scene: 'probe-scout', title: 'Зонд-розвідник', region: regionOf(p.pos) };
+        ? { scene: 'probe-harvester', title: 'Зонд-збирач', region: regionOf(p.pos), bonus }
+        : { scene: 'probe-scout', title: 'Зонд-розвідник', region: regionOf(p.pos), bonus };
     }
     case 'incident': {
       const inc = party.campaign.incidents.list.find((i) => i.id === t.incidentId);
@@ -139,6 +143,11 @@ export function briefHtml(b: MissionBrief | null): string {
     esc(b.title) +
     '</b>' +
     (b.region === undefined ? '' : '<span>район «' + esc(REGION_NAMES[b.region]) + '»</span>') +
+    // п42.7 (Т.423; рішення власника «У «Спорядженні»» 10.12.2026): після п42.2 премії видно лише в підказці
+    // чипа «Баланс» — на дотику її немає; рядок перед вильотом
+    (b.bonus === undefined
+      ? ''
+      : '<span id="lo-bonus">' + (b.region === undefined ? '' : ' · ') + 'Премія за перемогу: ' + b.bonus + '</span>') +
     '</div></div>'
   );
 }

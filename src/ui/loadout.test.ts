@@ -8,6 +8,7 @@ import { RIFLE } from '../core/combat';
 import { SHOTGUN, SNIPER_RIFLE, WEAPONS } from '../core/weapons';
 import { INCIDENT_TYPES } from '../core/incidents';
 import { REGION_NAMES, regionOf } from '../core/regions';
+import { missionBonus } from '../core/economy';
 import {
   INCIDENT_SCENE,
   MISSION_SCENE_IDS,
@@ -281,6 +282,15 @@ describe('смуга брифінгу (п35.3)', () => {
     expect(new Set(INCIDENT_TYPES.map((t) => INCIDENT_SCENE[t])).size).toBe(INCIDENT_TYPES.length);
   });
 
+  it('п42.7 (Т.423): премія зонда — за типом і пресетом, як missionBonus; в інших місій премії в смузі немає', () => {
+    const pos = { x: 3, y: 3 };
+    party.geo.probes.push({ id: 'p8', kind: 'розвідник', pos, target: pos, detected: true, status: 'приземлився', landedTicksLeft: 4 });
+    expect(missionBrief(party, { kind: 'probe', probeId: 'p8' })?.bonus).toBe(missionBonus('розвідник', party.campaign.preset));
+    const hard = { ...party, campaign: { ...party.campaign, preset: 'складний' as const } };
+    expect(missionBrief(hard, { kind: 'probe', probeId: 'p8' })?.bonus).toBe(99); // 110 × 0,9 (economy.test.ts)
+    expect(missionBrief(party, { kind: 'gate' })?.bonus).toBeUndefined();
+  });
+
   it('назва й район: зонд за видом і клітинкою, інцидент за типом, печать за районом, фінали без району', () => {
     const pos = { x: 3, y: 3 };
     party.geo.probes.push({ id: 'p9', kind: 'збирач', pos, target: pos, detected: true, status: 'приземлився', landedTicksLeft: 4 });
@@ -288,6 +298,7 @@ describe('смуга брифінгу (п35.3)', () => {
       scene: 'probe-harvester',
       title: 'Зонд-збирач',
       region: regionOf(pos),
+      bonus: missionBonus('збирач', party.campaign.preset), // п42.7 (Т.423): премія за перемогу
     });
     party.geo.probes[party.geo.probes.length - 1].kind = 'розвідник';
     expect(missionBrief(party, { kind: 'probe', probeId: 'p9' })?.title).toBe('Зонд-розвідник');
@@ -330,6 +341,12 @@ describe('смуга брифінгу (п35.3)', () => {
     document.body.innerHTML = briefHtml({ scene: 'gate', title: 'Брама Розриву' });
     expect(document.querySelector('.lo-cap span')).toBeNull();
     expect(briefHtml(null)).toBe('');
+    // п42.7 (Т.423; рішення власника «У «Спорядженні»»): премія за перемогу — рядком після району
+    document.body.innerHTML = briefHtml({ scene: 'probe-scout', title: 'Зонд-розвідник', region: 'west', bonus: 110 });
+    expect(document.querySelector('.lo-cap')!.textContent).toBe(
+      'Зонд-розвідник' + 'район «' + REGION_NAMES.west + '»' + ' · Премія за перемогу: 110'
+    );
+    expect(document.getElementById('lo-bonus')!.textContent).toBe(' · Премія за перемогу: 110');
     const squad = missionSquad(party.roster);
     document.body.innerHTML = loadoutHtml(party, squad, { scene: 'heart', title: 'Серце Розриву' });
     expect(document.querySelector('#loadout-title + .lo-brief + .lo-cards')).not.toBeNull();
