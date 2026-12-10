@@ -136,6 +136,10 @@ describe('п27.6: подія → звук за стрільцем, дією й �
     expect(geoSounds({ type: 'intercept_start' } as GeoEvent)).toEqual(['launch']);
     expect(geoSounds({ type: 'incident_spawned' } as GeoEvent)).toEqual(['incident']);
     expect(geoSounds({ type: 'incident_won' } as GeoEvent)).toEqual([]);
+    // Т.422 (#783): «Обряд» і «Штурм району» — той самий звук інциденту; пропущений штурм — без звуку
+    expect(geoSounds({ type: 'rite_spawned' } as GeoEvent)).toEqual(['incident']);
+    expect(geoSounds({ type: 'storm_spawned' } as GeoEvent)).toEqual(['incident']);
+    expect(geoSounds({ type: 'storm_missed' } as GeoEvent)).toEqual([]);
     expect(researchSounds({ type: 'built' } as ResearchEvent)).toEqual(['built']);
     expect(researchSounds({ type: 'project_completed' } as ResearchEvent)).toEqual(['protocol']);
     expect(researchSounds({ type: 'build' } as ResearchEvent)).toEqual([]);

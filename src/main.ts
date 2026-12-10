@@ -1270,6 +1270,7 @@ if (typeof document !== 'undefined') {
     unread: () => journalUI.unread(),
     markRead: () => journalUI.markRead(),
     tabbed: () => geoTabs?.on() ?? false,
+    onOpen: () => stopBanner?.hide(), // Т.422 (#792): і клавіша L, і пункт «Журнал» у «Меню» ховають плашку зупинки
   });
   stopBanner = createStopBanner({ openJournal: () => logBadge?.setOpen(true) });
   // п25.3 (ADR-0209): картина бази; док — до «Перехоплювачів» (рішення власника Т.257), «Лабораторія» / «Кузня» —

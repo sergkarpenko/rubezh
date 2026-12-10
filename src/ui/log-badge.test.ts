@@ -218,3 +218,19 @@ describe('п39.3: журнал у «Меню» (ADR-0276 п. 3; до п39.3 — 
     expect(CSS).toMatch(/body\.log-badged:not\(\.geo-tabbed\) #base-view \.bv-place \{\s*box-sizing: content-box;\s*padding: 1\.3cqh 0;/);
   });
 });
+
+describe('Т.422 (#792): відкриття журналу кличе onOpen (main ховає плашку зупинки)', () => {
+  it('toggle і setOpen(true) — onOpen раз на відкриття; закриття — ні', () => {
+    let opened = 0;
+    const { badge } = setup({ onOpen: () => (opened += 1) });
+    badge.sync(false);
+    badge.toggle(); // клавіша L
+    expect(badge.open()).toBe(true);
+    expect(opened).toBe(1);
+    badge.toggle(); // L вдруге — закрити
+    expect(badge.open()).toBe(false);
+    expect(opened).toBe(1);
+    badge.setOpen(true); // пункт «Журнал» у «Меню» чи «Журнал (L)» плашки
+    expect(opened).toBe(2);
+  });
+});
