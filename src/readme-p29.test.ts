@@ -22,6 +22,8 @@ import { STORY_CARDS } from './core/story';
 import { THREAT_PER_DAY } from './core/campaign';
 import { ADVISOR_TEXTS } from './ui/advisor';
 import { STOP_BANNER_LINES } from './ui/stop-banner';
+import { FOLLOW_MARGIN_CELLS } from './ui/field-zoom';
+import * as schemes from './ui/help-schemes';
 import { FINALE_ESCORT, FINALE_ESCORT_BY_PRESET } from './core/third-goal';
 import { CAST_RANGE, MEND_AMOUNT, WARD_AMOUNT } from './core/combat';
 import { ENEMY_KINDS, ENEMY_ORDER, GOLEM_LIMIT, SOLO_KINDS, SWARM_LIMIT, SWARM_SIZE } from './core/enemies';
@@ -239,5 +241,10 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
     expect(readme).toContain('кінець доби: загроза +' + THREAT_PER_DAY + ');');
     expect(STOP_BANNER_LINES).toBe(3); // «до трьох» — словом
     expect(readme).toContain('(до трьох, далі «ще N — у журналі»;');
+    expect(readme).toContain('тримаючи не ближче ' + FOLLOW_MARGIN_CELLS + ' клітинок до краю виду');
+    // «вісім схем» — словом: кількість функцій схем «Як грати» (`…Scheme`) у help-schemes.ts
+    expect(Object.keys(schemes).filter((k) => k.endsWith('Scheme'))).toHaveLength(8);
+    expect(readme).toContain('(вісім схем замість абзаців');
+    expect(readme).toContain('**L** журнал (відкрити й закрити)');
   });
 });
