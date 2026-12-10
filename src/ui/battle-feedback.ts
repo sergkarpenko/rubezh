@@ -17,8 +17,8 @@ export interface AlienTurnSummary {
   hits: number;
   blasts: number; // вибухи підривників
   unveiled: readonly string[]; // імена привидів, що вистрілили з невидимості
-  wounded: readonly { id: string; hp: number; line: string }[]; // живі, у порядку влучань
-  dead: readonly { id: string; line: string }[];
+  wounded: readonly { id: string; hp: number; line: string; objective: boolean }[]; // живі, у порядку влучань
+  dead: readonly { id: string; line: string; objective: boolean }[]; // objective — генератор «Оборони», не боєць
   watch: readonly { id: string; hit: boolean; line: string }[]; // реакційний вогонь дозору
   seen: number; // демонів у полі зору
   lines: readonly string[];
@@ -71,14 +71,15 @@ export function alienTurnSummary(events: readonly GameEvent[], units: readonly U
       });
     }
   }
-  const wounded: { id: string; hp: number; line: string }[] = [];
+  const wounded: { id: string; hp: number; line: string; objective: boolean }[] = [];
   for (const [id, hp] of damage) {
     const u = byId.get(id) as Unit;
-    if (u.alive) wounded.push({ id, hp, line: u.name + ': −' + hp + ' HP' });
+    if (u.alive) wounded.push({ id, hp, line: u.name + ': −' + hp + ' HP', objective: u.objective === true });
   }
   // п29.4 (аудит PR #613): генератор «Оборони» — «знищено»
   const dead = deadUnits.map((u) => ({
     id: u.id,
+    objective: u.objective === true,
     line: '✝ ' + u.name + ' ' + (u.objective === true ? 'знищено' : byGender(u.name, 'загинув', 'загинула')),
   }));
   // п29.3 (ADR-0237 п. 4): невидимий привид у рахунок не йде
@@ -122,8 +123,10 @@ export function turnStripHtml(s: AlienTurnSummary, portrait: (id: string) => str
   if (s.blasts > 0) parts.push(chip('blasts', '✹', String(s.blasts), 'Вибухів підривників: ' + s.blasts));
   if (s.unveiled.length > 0)
     parts.push(chip('unveil', '◌', String(s.unveiled.length), s.unveiled.map((n) => '◌ ' + n + ' вистрілив із невидимості').join('\n')));
-  for (const w of s.wounded) parts.push(bust('hurt', w.id, '−' + w.hp, w.line, portrait));
-  for (const d of s.dead) parts.push(bust('dead', d.id, '✝', d.line, portrait));
+  // аудит PR #806: генератор «Оборони» — значок без бюста (шолом бійця йому не пасує)
+  for (const w of s.wounded)
+    parts.push(w.objective ? chip('obj', '', '−' + w.hp, w.line) : bust('hurt', w.id, '−' + w.hp, w.line, portrait));
+  for (const d of s.dead) parts.push(d.objective ? chip('obj', '', '✝', d.line) : bust('dead', d.id, '✝', d.line, portrait));
   for (const w of s.watch) parts.push(bust(w.hit ? 'whit' : 'wmiss', w.id, w.hit ? '✓' : '✗', w.line, portrait));
   parts.push(chip('seen', '◉', String(s.seen), 'Демонів у полі зору: ' + s.seen));
   return parts.join('');

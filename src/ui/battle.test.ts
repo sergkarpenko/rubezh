@@ -565,6 +565,10 @@ describe('battle: флоу місії (запуск/закриття/завер�
         '◉0',
       ]);
       expect(plate.querySelector('.ts-row')!.getAttribute('aria-hidden')).toBe('true');
+      expect(plate.querySelector<HTMLElement>('.ts-title')!.title).toBe('ХІД ДЕМОНІВ РОЗРИВУ — ПІДСУМОК');
+      const row = plate.querySelector('.ts-row');
+      f.battle.renderBattle(); // той самий підсумок — DOM не перебудовується (підказка під курсором не губиться)
+      expect(plate.querySelector('.ts-row')).toBe(row);
       f.battle.dismissTurnPlate();
       expect(plate.classList.contains('hidden')).toBe(true);
       f.battle.alienTurnDone(f.ui.mission!.state.log.length, '');

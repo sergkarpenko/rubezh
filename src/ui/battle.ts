@@ -640,6 +640,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     title.className = 'ts-title';
     title.setAttribute('aria-hidden', 'true');
     title.dataset.t = TURN_STRIP_TITLE;
+    // аудит PR #806: рядки плашки й заголовок підсумку, що були видні до п43.2, — підказкою на написі
+    title.title = plate.acting || plate.summary === null ? TURN_PLATE_ACTING.join('\n') : TURN_PLATE_DONE;
     const kids: HTMLElement[] = [title];
     if (plate.acting || plate.summary === null) {
       kids.push(line('b', TURN_PLATE_ACTING[0], 'bturn-sr'), line('div', TURN_PLATE_ACTING[1], 'bturn-sr'));
@@ -655,25 +657,23 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     box.replaceChildren(...kids);
   }
 
-  // Смуга — у лівому куті поля (висоти сторінки не додає); праворуч угорі — місце кнопки «Усе поле».
-  // Угорі, а якщо там смуга накрила б більше живих бійців загону, ніж унизу, — унизу (технічний спосіб, ADR-0282).
+  // Смуга — у лівому верхньому куті поля (ADR-0282: «угорі канви»; висоти сторінки не додає); праворуч — місце
+  // кнопки «Усе поле». Стиль пишеться лише за зміни місця (аудит PR #806): перемальовка кадру не перераховує розмітку.
+  let turnStripPlace = '';
   function placeTurnStrip(box: HTMLElement): void {
-    const cv = document.getElementById('battle') as HTMLCanvasElement | null;
+    const cv = document.getElementById('battle');
     if (cv === null) return;
     const fit = document.getElementById('bfit');
     const reserve = fit !== null && !fit.hidden ? fit.offsetWidth + 12 : 0;
-    box.style.left = cv.offsetLeft + 8 + 'px';
-    box.style.maxWidth = Math.max(120, cv.clientWidth - 16 - reserve) + 'px';
-    const top = 8;
-    const bottom = Math.max(top, cv.clientHeight - box.offsetHeight - 8);
-    const k = cv.width > 0 ? cv.clientWidth / cv.width : 0;
-    const squad = (ui.mission?.state.units ?? []).filter((u) => u.side === 'player' && u.alive);
-    const covered = (y: number): number =>
-      squad.filter((u) => {
-        const r = cellRectCss(ui.view, u.pos, BCELL, k);
-        return r.left < 8 + box.offsetWidth && r.left + r.width > 8 && r.top < y + box.offsetHeight && r.top + r.height > y;
-      }).length;
-    box.style.top = cv.offsetTop + (covered(top) > covered(bottom) ? bottom : top) + 'px';
+    const left = cv.offsetLeft + 8 + 'px';
+    const top = cv.offsetTop + 8 + 'px';
+    const max = Math.max(120, cv.clientWidth - 16 - reserve) + 'px';
+    const place = left + ' ' + top + ' ' + max;
+    if (place === turnStripPlace && box.style.left === left) return;
+    turnStripPlace = place;
+    box.style.left = left;
+    box.style.top = top;
+    box.style.maxWidth = max;
   }
 
   // Т.33: причина під неактивною плиткою — замість підпису (підпис — aria-label)

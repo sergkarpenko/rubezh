@@ -1939,9 +1939,13 @@
         box-shadow: none;
         pointer-events: none;
       }
-      #bturn.done .ts-chip,
-      #bturn.done .ts-bust {
-        pointer-events: auto;
+      /* аудит PR #806: підказки — лише з мишею; на тач-екрані тап під смугою йде в поле */
+      @media (hover: hover) {
+        #bturn.done .ts-title,
+        #bturn.done .ts-chip,
+        #bturn.done .ts-bust {
+          pointer-events: auto;
+        }
       }
       #bturn .ts-title::before {
         content: attr(data-t);
@@ -1997,6 +2001,9 @@
       }
       #bturn .ts-chip::after {
         content: attr(data-v);
+      }
+      #bturn .ts-obj {
+        color: #ff4d6d;
       }
       #bturn .ts-blasts::before,
       #bturn .ts-unveil::before {

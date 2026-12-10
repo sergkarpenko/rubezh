@@ -136,8 +136,8 @@ describe('п43.2 (Т.427, ADR-0282): смуга «ХІД ДЕМОНІВ» — з
     ];
     const s = alienTurnSummary(events, units, new Set(['5,1']));
     expect(s).toMatchObject({ shots: 2, hits: 2, blasts: 1, seen: 1, unveiled: [] });
-    expect(s.wounded).toEqual([{ id: 'p1', hp: 5, line: 'Іван: −5 HP' }]);
-    expect(s.dead).toEqual([{ id: 'p2', line: '✝ Олена загинула' }]);
+    expect(s.wounded).toEqual([{ id: 'p1', hp: 5, line: 'Іван: −5 HP', objective: false }]);
+    expect(s.dead).toEqual([{ id: 'p2', line: '✝ Олена загинула', objective: false }]);
     expect(s.watch).toEqual([{ id: 'p1', hit: false, line: 'Дозор: Іван — промах' }]);
     expect(s.lines).toEqual(summarizeAlienTurn(events, units, new Set(['5,1'])));
     const strip = dom(turnStripHtml(s, portrait));
@@ -173,5 +173,14 @@ describe('п43.2 (Т.427, ADR-0282): смуга «ХІД ДЕМОНІВ» — з
       ['◉', '0', 'Демонів у полі зору: 0'],
     ]);
     expect(strip.querySelector<HTMLElement>('.ts-whit')!.dataset.m).toBe('✓');
+  });
+
+  it('аудит PR #806: генератор «Оборони» — значок «✝» без бюста', () => {
+    const gen = makeGenerator({ x: 3, y: 3 });
+    const s = alienTurnSummary([{ type: 'death', unitId: gen.id, killerId: 'a1' }], [...units, gen], new Set());
+    const strip = dom(turnStripHtml(s, portrait));
+    expect(strip.querySelector('.ts-bust')).toBeNull();
+    const obj = strip.querySelector<HTMLElement>('.ts-obj')!;
+    expect([obj.dataset.v, obj.title]).toEqual(['✝', s.dead[0]!.line]);
   });
 });
