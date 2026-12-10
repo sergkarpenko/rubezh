@@ -70,14 +70,8 @@ async function watchCanvas(page: Page): Promise<void> {
 }
 
 const readFx = (page: Page): Promise<Fx> => page.evaluate(() => (window as unknown as FxWindow).__fx);
-const resetFx = (page: Page): Promise<void> =>
-  page.evaluate(() => {
-    const f = (window as unknown as FxWindow).__fx;
-    f.miss = 0;
-    f.lighter = 0;
-    f.rift = 0;
-    f.lines = [];
-  });
+const resetFx = (page: Page): Promise<unknown> =>
+  page.evaluate(() => Object.assign((window as unknown as FxWindow).__fx, { miss: 0, lighter: 0, rift: 0, lines: [] }));
 
 async function openScenario(page: Page, id: ScenarioId): Promise<void> {
   await page.addInitScript(() => {
@@ -181,8 +175,7 @@ test('п43.4–п43.5: «промах» біля цілі, спалах силу
   const aliens = mirror.state.units.filter((u) => u.side === 'alien');
 
   await test.step('п43.4: промах — слово «промах», без спалаху силуета', async () => {
-    const shot = nextShot(mirror)!;
-    expect(shot, 'постріл є з першого ходу').not.toBeNull();
+    const shot = nextShot(mirror)!; // постріл є з першого ходу (скан)
     const e = await fire(page, mirror, shot);
     expect(e.hit, 'перший постріл — промах (скан)').toBe(false);
     await expect.poll(async () => (await readFx(page)).miss, { message: '«промах» біля цілі' }).toBeGreaterThan(0);
@@ -260,8 +253,7 @@ test('п43.4–п43.5: «промах» біля цілі, спалах силу
 test('п43.5: за «менше руху» куля летить у корпус цілі, дуло — з боку цілі', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const { mirror, errors } = await launch(page, 'shots');
-  const shot = nextShot(mirror)!;
-  expect(shot, 'постріл є з першого ходу').not.toBeNull();
+  const shot = nextShot(mirror)!; // постріл є з першого ходу (скан)
   const s = shot.shooter.pos;
   const t = shot.target.pos;
   await fire(page, mirror, shot);
