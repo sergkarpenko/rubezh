@@ -122,7 +122,7 @@ describe('resultCardHtml: картка результату бою', () => {
     expect(html).toContain(
       'class="rb-bust rb-hurt" title="✚ Іван — лікарня: 16 тіків" data-c="✚ 16 т"><span class="rb-pt"><i data-id="p1">'
     );
-    expect(html).toContain('class="rb-bust rb-dead" title="✝ Втрата: рекрут «Крук»" data-c="Крук" data-m="✝">');
+    expect(html).toContain('class="rb-bust rb-dead" title="✝ Втрата: рекрут «Крук»" data-c="Крук">');
     expect(html).toContain('class="rb-bust rb-ok" title="Ліна «Мла»" data-c="Мла">');
     const box = document.createElement('div');
     box.innerHTML = html;

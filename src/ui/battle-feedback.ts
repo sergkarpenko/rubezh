@@ -164,7 +164,7 @@ function tile(kind: string, glyph: string, shown: string, k: string, v: string):
 function resultBust(b: ResultBust, portrait: (id: string) => string): string {
   const kind = b.dead ? 'rb-dead' : b.ticks !== null ? 'rb-hurt' : 'rb-ok';
   const cap = b.ticks !== null && !b.dead ? '✚ ' + b.ticks + ' т' : b.callsign;
-  const attrs = `title="${esc(b.title)}" data-c="${esc(cap)}"` + (b.dead ? ' data-m="✝"' : '');
+  const attrs = `title="${esc(b.title)}" data-c="${esc(cap)}"`; // ✝ загиблого — з CSS (.rb-dead .rb-pt::after)
   return `<span class="rb-bust ${kind}" ${attrs}><span class="rb-pt">${portrait(b.id)}</span></span>`;
 }
 
