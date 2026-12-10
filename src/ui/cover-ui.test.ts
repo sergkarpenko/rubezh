@@ -76,8 +76,6 @@ describe('coverMenuLine і рядок укриття в меню на ворог
 
 describe("п29.3 (аудит PR #612): прев'ю укриття без невидимого привида", () => {
   it('невидимий привид на видимій клітинці не дає «фланг»; розкритий — дає', async () => {
-    const { createGame, makeUnit } = await import('../core/combat');
-    const { makeEnemy } = await import('../core/enemies');
     const sel = makeUnit({ id: 's', side: 'player', pos: { x: 5, y: 12 } });
     const d = makeEnemy('demon', 'a1', 0, { x: 5, y: 3 });
     const sh = makeEnemy('shadow', 'a2', 0, { x: 12, y: 10 });

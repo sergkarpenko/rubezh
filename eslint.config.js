@@ -2,11 +2,18 @@
 // Суворі типи: жодних any (AGENTS.md)
 import tseslint from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
+import localRules from './scripts/eslint-no-shadow-fn.mjs';
 
 export default tseslint.config(
   { ignores: ['dist/', 'docs/prototypes/', 'node_modules/'] },
   ...tseslint.configs.recommended,
   prettier,
+  {
+    // Т.431 (п43.6, урок Т.420): локальне ім'я не затінює функцію зовнішньої області — tsc такого не ловить.
+    files: ['src/**/*.ts', 'scripts/**/*.{ts,mjs}', 'e2e/**/*.ts'],
+    plugins: { local: localRules },
+    rules: { 'local/no-shadow-fn': 'error' },
+  },
   {
     files: ['src/**/*.ts'],
     rules: {

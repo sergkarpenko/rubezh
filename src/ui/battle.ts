@@ -577,7 +577,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       summary: alienTurnSummary(mission.state.log.slice(prevLen), mission.state.units, visibleCells()),
     };
     plate = p;
-    const finish = (): void => {
+    const finishPlate = (): void => {
       if (plateTimer !== null) clearTimeout(plateTimer);
       plateTimer = null;
       p.acting = false;
@@ -590,7 +590,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         plateTimer = setTimeout(settle, 100);
         return;
       }
-      finish();
+      finishPlate();
     };
     binfo(p.acting ? '' : info);
     if (!p.acting) return;
@@ -598,7 +598,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // Т.117: пропуск — черга анімацій скидається, стан ядра вже застосовано, підсумок той самий
     p.skip = () => {
       deps.anim.cancel();
-      finish();
+      finishPlate();
     };
   }
 

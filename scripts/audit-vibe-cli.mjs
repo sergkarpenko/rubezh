@@ -175,11 +175,11 @@ export function verifyFindings(findings, { readFile, diff }) {
 
 export function renderComment(r) {
   const head = `${MARKER}\n### Аудит Vibe (Mistral Vibe CLI${r.model ? `, ${safe(r.model)}` : ''}) — ADR-0102, ADR-0104\n\n`;
-  const probe = r.probe ? `Прямий виклик API ключем Vibe: ${safe(cut(r.probe, 400))}\n\n` : '';
+  const probeLine = r.probe ? `Прямий виклик API ключем Vibe: ${safe(cut(r.probe, 400))}\n\n` : '';
   const usage = r.usage
     ? `\n\n<sub>${safe(r.usage)}. Знахідки — пропозиції: перевірити, підтверджені виправити, відхилені перелічити з причиною в описі PR.</sub>`
     : '';
-  if (!r.ok) return `${head}${probe}**Аудиту не було:** ${safe(cut(r.reason, 600))}.${usage}`;
+  if (!r.ok) return `${head}${probeLine}**Аудиту не було:** ${safe(cut(r.reason, 600))}.${usage}`;
   const list = r.kept.length
     ? r.kept
         .map((f, i) => {
@@ -195,7 +195,7 @@ export function renderComment(r) {
     : '';
   const summary = r.summary ? `${safe(cut(r.summary, MAX_FIELD))}\n\n` : '';
   const retried = r.retried ? '\n\nБлок JSON — з повтору «лише блок JSON» у тій самій сесії (ADR-0105).' : '';
-  return `${head}${probe}${summary}${list}${drop}${retried}${usage}`;
+  return `${head}${probeLine}${summary}${list}${drop}${retried}${usage}`;
 }
 
 /** Рядок про прогін з export.json Vibe. */

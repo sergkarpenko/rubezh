@@ -182,7 +182,7 @@ describe('п22.5 (ADR-0187): ефекти витратників казана', 
 // п29.8 (ADR-0242): «Грім», «Гейзер», протокол і модулі — тексти з констант ядра (показ — п29.10)
 describe('п29.8: ефекти нової зброї й модулів', () => {
   it('«Грім» — снаряд по площі й постріл «Гарта»; «Гейзер» — струмінь; протокол і модулі', async () => {
-    const { weaponEffect, projectEffect, WEAPON_MODS_EFFECT } = await import('./effects');
+    const { weaponEffect, WEAPON_MODS_EFFECT } = await import('./effects');
     const { WEAPONS, SCOPE_ACCURACY, BARREL_RANGE } = await import('../core/weapons');
     const l = WEAPONS.launcher.launcher!;
     expect(weaponEffect('launcher')).toBe(

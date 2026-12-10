@@ -430,7 +430,7 @@ export function storyChoices(story: StoryState): readonly StoryEffect[] | null {
   const e = currentStory(story);
   if (!e?.choice) return null;
   const card = storyCard(e.card);
-  if (e.regions && card.accuse) return [{ accuse: null }, ...e.regions.map((accuse) => ({ accuse }))]; // п36.7
+  if (e.regions && card.accuse) return [{ accuse: null }, ...e.regions.map((region) => ({ accuse: region }))]; // п36.7
   if (e.regions && card.patron) return e.regions.map((patron) => ({ patron })); // п30.3: покровитель
   if (e.regions && card.deal) return [{ deal: { gain: e.regions[0], loss: e.regions[1] } }, {}]; // п30.3: угода чи відмова
   if (e.regions) return e.regions.map((ally) => ({ ally })); // п30.2: розвилка голів районів
