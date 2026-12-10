@@ -40,7 +40,7 @@ function advice(text: string, target?: string): TutCard {
   return { title: 'Порада', touch: text, mouse: text, target, battle: false, advisor: true };
 }
 
-// п41.2: підсвітка порад — елемент, про який порада (зонд — «Операції», загроза — чип шапки, вербування — «Фінанси»,
+// п41.2: підсвітка порад — елемент, про який порада (зонд — «Операції», загроза — чип шапки, вербування — заголовок «Ростера» з кнопкою, п42.2;
 // дотація — «Райони»); трофеї — без підсвітки. п41.6 (Т.412, аудит PR #785): «Лабораторія» — її приміщення на картині
 // бази, коли картину видно (вкладка «Вузол», «Місто · База»): картка стає повз нього, а не на нього; картину не видно —
 // розміру немає, і картка стоїть, як без підсвітки
@@ -49,7 +49,7 @@ const ADVICE_TARGETS: Record<AdvisorKey, string | undefined> = {
   'tut-adv-landing': '#ops-panel',
   'tut-adv-trophy': undefined,
   'tut-adv-lab': '#base-view .bv-place[data-kind="lab"]',
-  'tut-adv-wounded': 'h2[data-icon="finance"]', // заголовок «Фінансів» — підсвічується вся панель (target)
+  'tut-adv-wounded': '#status .panel-head', // п42.2 (ADR-0281): заголовок «Ростера» з кнопкою «＋ Вербувати» — підсвічується вся панель «Ростер»
   'tut-adv-day': '#threat',
   'tut-adv-credits': '#regions-panel',
 };

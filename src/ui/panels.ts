@@ -79,7 +79,6 @@ import {
 import type { Anim } from '../core/render-core';
 import { el, setWhy } from './dom';
 import { squadDecisionLine } from './decisions';
-import { setIconText } from './icons';
 import { portraitCell, portraitHtml } from './portrait';
 import { weaponIconHtml, weaponIdOf } from './weapon-icon';
 import { RANK_NAMES, rankOf } from '../core/career';
@@ -340,28 +339,28 @@ export function createPanels(deps: PanelsDeps): Panels {
     return n;
   }
 
-  // П4.5 (ADR-0021): панель фінансів — баланс, кнопка найму, надходження в журнал.
+  // П4.5 (ADR-0021): баланс і найм; п42.2 (ADR-0281, Ф-А): панель «Фінанси» прибрано — дотація разом «+N/д» і премії
+  // за місію (підказка) — у чипі «Баланс» шапки, кнопка «＋ Вербувати · ціна» з «чому» — у заголовку «Ростера».
   function renderFinances(): void {
     const party = deps.getParty();
     deps.drainEcon();
-    // ADR-0027: баланс у двох місцях — чип топбару і картка «Фінанси» (дублювання свідоме)
-    const moneyText = deps.isGameOver() ? 'БАНКРУТ' : String(party.econ.money);
-    el('money').textContent = moneyText;
-    el('money-card').textContent = moneyText;
+    const over = deps.isGameOver();
+    el('money').textContent = over ? 'БАНКРУТ' : String(party.econ.money);
     const hire = el<HTMLButtonElement>('btn-hire');
     // П11.8: ціна найму за пресетом (ADR-0058 — «легкий» 120, «норма» 100, «складний» 90).
     const preset = party.campaign.preset;
     const hireCost = hirePrice(preset, party.campaign.regions, hireCutPct(party.base)); // п23.2: бонус «Нетрі»
     // Т.7: ставки і ціна — з ядра за пресетом (урок П9.1: числа в розмітці дрейфують)
-    el('econ-rates').textContent =
-      '· дотація ' +
-      dailyAllowance(preset, totalTrust(party.campaign.regions), allowancePct(party.campaign)) + // п19.2: поточна дотація з довір; п30.2
-      '/добу · премії за місію ' +
-      missionBonus('розвідник', preset) +
-      '/' +
-      missionBonus('збирач', preset);
-    setIconText(hire, 'roster', 'Вербувати оперативника (' + hireCost + ')'); // Т.128: іконка перед підписом
-    hire.disabled = deps.isGameOver() || party.econ.money < hireCost;
+    const allowance = dailyAllowance(preset, totalTrust(party.campaign.regions), allowancePct(party.campaign)); // п19.2; п30.2
+    el('money-rate').textContent = over ? '' : '+' + allowance + '/д';
+    el('money-chip').title =
+      'Дотація ' + allowance + '/добу · премії за місію ' + missionBonus('розвідник', preset) + '/' + missionBonus('збирач', preset);
+    // аудит PR #796: «＋» — знак без назви для скрінрідера; видимий текст той самий
+    const plus = document.createElement('span');
+    plus.setAttribute('aria-hidden', 'true');
+    plus.textContent = '＋ ';
+    hire.replaceChildren(plus, 'Вербувати · ' + hireCost);
+    hire.disabled = over || party.econ.money < hireCost;
     hire.title = hire.disabled
       ? 'Недостатньо кредитів (ціна вербування ' + hireCost + ')'
       : 'Новий оперативник у кінець ростеру (−' + hireCost + ')';
@@ -722,7 +721,7 @@ export function createPanels(deps: PanelsDeps): Panels {
       box.innerHTML =
         '<div style="color:#ff9c9c">Загін втрачено.</div>' +
         (party.econ.money >= hirePrice(party.campaign.preset, party.campaign.regions, hireCutPct(party.base))
-          ? '<div class="meta">Вербування доступне — кнопка «Вербувати оперативника».</div>'
+          ? '<div class="meta">Вербування доступне — кнопка «＋ Вербувати».</div>' // п42.2: підпис кнопки — ADR-0281
           : '<div class="meta">Кредитів на вербування немає.</div>');
       return;
     }
