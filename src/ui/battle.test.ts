@@ -45,6 +45,7 @@ import {
   validBarrelTargets,
 } from './battle';
 import { createToolbar } from './toolbar';
+import { FIRE_HOLD_MS, RESULT_HOLD_MS } from './battle-feedback';
 import { MACHINE_GUN, SHOTGUN, SNIPER_RIFLE } from '../core/weapons';
 
 // Піксельний рушій (ADR-0031): тестовий мок фабрики offscreen-канвасів —
@@ -1365,7 +1366,8 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
       expect(sx(ops.find((o) => sy(o) === 0)!)).toBe(5 * 96);
       const down = makeTracerAnim('alien', { x: 2, y: 2 }, { x: 2, y: 6 }, false);
       down.enemyKind = 'golem';
-      down.start = 0;
+      (f.deps.anim as { now: number }).now = 10_000; // Т.432: постріл угору давно відіграв — тримання пози минуло
+      down.start = 10_000;
       f.deps.anim.active = () => down;
       f.deps.anim.queued = () => [down];
       const ops2 = atlasOps(withRecCtx(() => f.battle.renderBattle()));
@@ -1422,6 +1424,122 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     const asked2 = breath.mock.calls.map((c) => (c as unknown as [{ x: number; y: number }])[0]);
     expect(asked2).not.toContainEqual({ x: 3, y: 5 }); // стрілець у позі «вогонь» не дихає
     expect(asked2).toContainEqual({ x: 3, y: 7 });
+  });
+
+  it('Т.432: кадр «вогонь» тримається FIRE_HOLD_MS після трасера; потім — стійка (таймером, коли черга порожня); хід знімає тримання', () => {
+    vi.useFakeTimers();
+    try {
+      let now = 0;
+      const f = makeFixture({ hasRaf: () => true, clock: () => now });
+      f.battle.launch(firstTarget(f));
+      const g = createGame({
+        map: { width: 20, height: 20, blocked: new Set<string>() },
+        units: [
+          makeUnit({ id: 's1', side: 'player', name: 'Гарт', pos: { x: 2, y: 2 }, hp: 10, maxHp: 10 }),
+          makeUnit({ id: 'a1', side: 'alien', name: 'Морок', pos: { x: 6, y: 2 }, hp: 4, maxHp: 10 }),
+        ],
+      });
+      f.ui.mission!.state = g;
+      // у позі «вогонь» число HP стрільця не малюється (render.ts, аудит PR #445) — за ним і видно позу
+      const firing = (): boolean => !withRecCtx(() => f.battle.renderBattle()).some((o) => o.startsWith('fillText(10,'));
+      const tracer = makeTracerAnim('player', { x: 2, y: 2 }, { x: 6, y: 2 }, false);
+      tracer.start = 0;
+      f.deps.anim.active = () => tracer;
+      f.deps.anim.queued = () => [tracer];
+      expect(firing()).toBe(true);
+      f.deps.anim.active = () => null;
+      f.deps.anim.queued = () => [];
+      now = tracer.dur + 1; // трасер відіграв — раніше тут уже була стійка
+      expect(firing()).toBe(true);
+      expect(vi.getTimerCount()).toBe(1); // черга порожня — кадр стійки таймером
+      now = tracer.dur + FIRE_HOLD_MS + 1;
+      vi.advanceTimersByTime(FIRE_HOLD_MS + 20);
+      expect(firing()).toBe(false);
+      expect(vi.getTimerCount()).toBe(0);
+      // новий постріл і одразу хід того самого бійця — тримання знімається
+      const again = makeTracerAnim('player', { x: 2, y: 2 }, { x: 6, y: 2 }, true);
+      again.start = now;
+      f.deps.anim.active = () => again;
+      expect(firing()).toBe(true);
+      const move = makeMoveAnim(
+        g.units[0]!,
+        [
+          { x: 2, y: 2 },
+          { x: 2, y: 3 },
+        ],
+        false
+      );
+      move.start = now + again.dur;
+      f.deps.anim.active = () => move;
+      now += again.dur + 10;
+      f.battle.renderBattle();
+      f.deps.anim.active = () => null;
+      expect(firing()).toBe(false);
+      f.battle.close();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('Т.432: вікно результату — коли черга анімацій відіграла, і ще RESULT_HOLD_MS; хід демонів — під смугою з пропуском', () => {
+    vi.useFakeTimers();
+    try {
+      let queue: unknown[] = [{}];
+      const f = makeFixture({ hasRaf: () => true });
+      f.deps.anim.queued = () => queue as never;
+      f.battle.launch(firstTarget(f));
+      const box = document.getElementById('bresult')!;
+      for (const u of f.ui.mission!.state.units) if (u.side === 'alien') u.alive = false;
+      expect(f.battle.checkOutcome()).toBe(true);
+      expect(box.textContent).toMatch(/^ЗАЧИЩЕНО ✓/); // наслідки застосовано, вікно зібране
+      expect(box.classList.contains('r-wait')).toBe(true); // але ще не показане
+      expect(document.getElementById('bturn')!.classList.contains('hidden')).toBe(true); // дія гравця — без смуги
+      expect(f.battle.skipAlienTurn()).toBe(false); // аудит PR #814: останню дію гравця випадковий клік не обриває
+      expect(f.battle.resultPending()).toBe(true);
+      expect(document.getElementById('binfo')!.textContent).not.toBe('Бій завершено.');
+      vi.advanceTimersByTime(3000);
+      expect(box.classList.contains('r-wait')).toBe(true);
+      queue = [];
+      vi.advanceTimersByTime(100 + RESULT_HOLD_MS - 50);
+      expect(box.classList.contains('r-wait')).toBe(true);
+      vi.advanceTimersByTime(60);
+      expect(box.classList.contains('r-wait')).toBe(false);
+      expect(vi.getTimerCount()).toBe(0);
+      expect(f.battle.resultPending()).toBe(false);
+      expect(document.getElementById('binfo')!.textContent).toBe('Бій завершено.');
+
+      // поразка ходом демонів: смуга «ХІД ДЕМОНІВ» з пропуском, пропуск — черга скидається, вікно одразу
+      queue = [{}];
+      const cancel = vi.fn();
+      f.deps.anim.cancel = cancel;
+      f.battle.close();
+      f.battle.launch(firstTarget(f));
+      cancel.mockClear();
+      for (const u of f.ui.mission!.state.units) if (u.side === 'player') u.alive = false;
+      expect(f.battle.checkOutcome(true)).toBe(true);
+      f.battle.renderBattle();
+      const strip = document.getElementById('bturn')!;
+      expect(strip.classList.contains('hidden')).toBe(false);
+      expect(strip.querySelector('.bturn-skip')!.textContent).toBe('Клік / пробіл / Esc — пропустити');
+      expect(box.classList.contains('r-wait')).toBe(true);
+      expect(f.battle.skipAlienTurn()).toBe(true);
+      f.battle.renderBattle();
+      expect(cancel).toHaveBeenCalledTimes(1);
+      expect(box.classList.contains('r-wait')).toBe(false);
+      expect(strip.classList.contains('hidden')).toBe(true);
+      expect(f.battle.skipAlienTurn()).toBe(false);
+      // закриття посеред очікування — таймерів не лишається
+      f.battle.close();
+      f.battle.launch(firstTarget(f));
+      for (const u of f.ui.mission!.state.units) if (u.side === 'alien') u.alive = false;
+      f.battle.checkOutcome();
+      f.battle.close();
+      expect(vi.getTimerCount()).toBe(0);
+      expect(box.classList.contains('r-wait')).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

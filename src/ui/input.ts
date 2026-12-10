@@ -1020,7 +1020,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       endTurn(ui.mission.state); // передати хід прибульцям (aliensTurn очікує їхній хід)
       const actions = aliensTurn(ui.mission.state); // синхронно, одним кліком (5.1.4)
       battle.enqueueAnims(prevLen); // П6.8: відтворення ходу прибульців поверх фінального стану
-      if (!battle.checkOutcome()) {
+      if (!battle.checkOutcome(true)) {
         // Т.33: плашка ходу демонів, потім підсумок і ця підказка
         battle.alienTurnDone(
           prevLen,

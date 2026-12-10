@@ -27,7 +27,7 @@ export interface AutoBattleDeps {
   renderBattle(): void;
   renderAll(): void;
   binfo(text: string): void;
-  finishBattle(outcome: 'перемога' | 'поразка'): void;
+  finishBattle(outcome: 'перемога' | 'поразка', alienTurn?: boolean): void; // Т.432: alienTurn — вирішила дія демонів
   pushAnims(anims: readonly Anim[]): void; // ставимо анімації дії в чергу AnimEngine
   onStart?: () => void; // Т.46: авто-бій справді стартує (гейти пройдено) — зняти зведений режим вводу
   hasRaf: boolean; // без rAF (тестове середовище) анімації не ставляться (П6.8)
@@ -166,7 +166,7 @@ export class AutoBattleDriver {
             veiled // п31.6 (284 (а)): нерозкриті привиди до пачки
           )
         );
-      this.deps.finishBattle(mid);
+      this.deps.finishBattle(mid, sideBefore === 'alien'); // Т.432: хід демонів — смуга «ХІД ДЕМОНІВ» до вікна результату
       return;
     }
     if (r.over) {

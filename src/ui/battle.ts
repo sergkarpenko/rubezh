@@ -183,6 +183,8 @@ import {
   TURN_PLATE_DONE,
   TURN_PLATE_MIN_MS,
   TURN_PLATE_SKIP,
+  FIRE_HOLD_MS,
+  RESULT_HOLD_MS,
   TURN_STRIP_BUST,
   TURN_STRIP_TITLE,
 } from './battle-feedback';
@@ -317,6 +319,7 @@ export interface BattleDeps {
   ambient: BattleAmbient; // П14.8: ефекти поверх кадру (без впливу на клік-математику)
   afterRender?(): void; // п24.5 (ADR-0204): після кадру бою — правила карток навчання (src/ui/tutorial.ts)
   afterFinish?(): void; // п27.3 (аудит PR #591): результат бою застосовано — тригери сюжетних карток бою без тіку часу
+  clock?(): number; // Т.432: час кадру (performance.now — та сама шкала, що мітки rAF); без нього — мітка останнього кадру черги
 }
 
 export interface BattleUI {
@@ -341,8 +344,9 @@ export interface BattleUI {
   launchStorm(): void; // п40.3 (ADR-0277 п. 3): «Штурм району» облоги
   launchLastStand(): void; // п40.3 (ADR-0277 п. 6): «Остання оборона» облоги
   close(): void;
-  finish(outcome: BattleOutcome): void;
-  checkOutcome(): boolean;
+  finish(outcome: BattleOutcome, alienTurn?: boolean): void;
+  checkOutcome(alienTurn?: boolean): boolean; // Т.432: alienTurn — результат вирішив хід демонів (смуга «ХІД ДЕМОНІВ» до вікна)
+  resultPending(): boolean; // Т.432: вікно результату зібране, але ще чекає кінця анімацій
   enqueueAnims(prevLen: number): void; // П6.8: нові події логу бою → анімації
   alienTurnDone(prevLen: number, info: string): void; // Т.33: плашка ходу демонів, потім підсумок і підказка info
   dismissTurnPlate(force?: boolean): void; // Т.33: перша дія гравця прибирає підсумок
@@ -543,6 +547,66 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   const facing = new Map<string, 1 | -1>();
   // п43.5 (Т.430, ADR-0282): хто закінчив хід і ще не повернувся до ворога (видимого ще немає — чекає на нього)
   const turnAfterMove = new Set<string>();
+  // Т.432: стрілець, чий трасер відіграв, — кадр «вогонь» і кут пострілу до `until` (час clock), FIRE_HOLD_MS
+  const fireHold = new Map<string, { aim: ReturnType<typeof shotAim>; until: number }>();
+  let fireHoldTimer: ReturnType<typeof setTimeout> | null = null;
+  // Т.432: вікно результату вже зібране, але черга анімацій останньої дії ще грає — показ після неї (RESULT_HOLD_MS)
+  let resultPending = false;
+  let resultTimer: ReturnType<typeof setTimeout> | null = null;
+  const clock = (): number => deps.clock?.() ?? deps.anim.now;
+  const animBusy = (): boolean => deps.anim.active() !== null || deps.anim.queued().length > 0;
+
+  function clearHolds(): void {
+    fireHold.clear();
+    if (fireHoldTimer !== null) clearTimeout(fireHoldTimer);
+    fireHoldTimer = null;
+    if (resultTimer !== null) clearTimeout(resultTimer);
+    resultTimer = null;
+    resultPending = false;
+    document.getElementById('bresult')?.classList.remove('r-wait');
+  }
+
+  // Т.432: черга спорожніла, а поза «вогонь» ще тримається — rAF уже не крутиться, тож кадр стійки — таймером
+  function scheduleHoldEnd(): void {
+    // без deps.clock (тести) час після черги не росте — таймер крутився б безкінечно (аудит PR #814)
+    if (deps.clock === undefined || fireHoldTimer !== null || fireHold.size === 0 || deps.anim.active() !== null) return;
+    const now = clock();
+    let next = Infinity;
+    for (const [id, h] of fireHold) {
+      if (h.until <= now) fireHold.delete(id);
+      else next = Math.min(next, h.until);
+    }
+    if (next === Infinity) return;
+    fireHoldTimer = setTimeout(
+      () => {
+        fireHoldTimer = null;
+        renderBattle();
+      },
+      next - now + 16
+    );
+  }
+
+  // Т.432: показ відкладеного вікна результату (і пропуск — клік, пробіл, Esc: черга скидається, стан уже фінальний)
+  function revealResult(): void {
+    if (resultTimer !== null) clearTimeout(resultTimer);
+    resultTimer = null;
+    if (!resultPending) return;
+    resultPending = false;
+    if (plate?.acting === true) dropPlate();
+    binfo('Бій завершено.'); // аудит PR #814: рядок не випереджає вікно
+    document.getElementById('bresult')?.classList.remove('r-wait');
+    resultPlace = '';
+    deps.renderAll();
+  }
+
+  function waitResult(): void {
+    if (!resultPending) return;
+    if (animBusy()) {
+      resultTimer = setTimeout(waitResult, 100);
+      return;
+    }
+    resultTimer = setTimeout(revealResult, RESULT_HOLD_MS);
+  }
 
   function binfo(text: string): void {
     el('binfo').textContent = text;
@@ -603,6 +667,12 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   }
 
   function skipAlienTurn(): boolean {
+    // аудит PR #814: пропуск — лише під смугою «ХІД ДЕМОНІВ» з підписом; останню дію гравця випадковий клік не обриває
+    if (resultPending && plate?.acting === true) {
+      deps.anim.cancel();
+      revealResult();
+      return true;
+    }
     if (plate?.skip == null) return false;
     plate.skip();
     return true;
@@ -893,6 +963,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   function renderBattle(): void {
     shield = false;
     drawBattle();
+    if (ui.mission !== null && deps.hasRaf()) scheduleHoldEnd(); // Т.432
     deps.afterRender?.();
   }
 
@@ -980,6 +1051,20 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       );
       if (shooter !== undefined) firingId = shooter.id;
     }
+    // Т.432 (фідбек власника 10.12.2026): після трасера кадр «вогонь» ще FIRE_HOLD_MS — стрілець «досиджує» постріл,
+    // поки грають смерть цілі, число чи «промах»; хід цього юніта чи його новий постріл тримання знімають
+    const frameNow = clock();
+    if (firingId !== null && activeAnim !== null && activeAnim.kind === 'tracer')
+      fireHold.set(firingId, {
+        aim: shotAim(activeAnim.from, activeAnim.to),
+        until: (activeAnim.start ?? frameNow) + activeAnim.dur + FIRE_HOLD_MS,
+      });
+    const heldFire = (id: string): boolean => {
+      if (id === firingId) return false;
+      if (id === ui.selectedId && (ui.aimCell ?? ui.tapCell) !== null) return false; // аудит PR #814: прицілювання — його кадр
+      const h = fireHold.get(id);
+      return h !== undefined && frameNow < h.until;
+    };
     // Т.132 (ADR-0121): віддача стрільця — перші кадри польоту кулі; Т.144 (ADR-0125): «менше руху» — без віддачі
     const recoil =
       activeAnim !== null && activeAnim.kind === 'tracer' && activeAnim.calm !== true && activeAnim.melee !== true // п17.5: удар кігтями — без віддачі
@@ -1236,7 +1321,10 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         }
       }
       if (dir !== 0) facing.set(u.id, dir);
-      if (u.id === movingId) continue; // П6.8: його малює анімаційний шар у проміжній позиції
+      if (u.id === movingId) {
+        fireHold.delete(u.id); // Т.432: пішов — тримання пострілу скінчилось
+        continue; // П6.8: його малює анімаційний шар у проміжній позиції
+      }
       if (appearing.has(u.id)) continue; // п43.4: поява ще в черзі — фігуру малює кадр появи
       // П14.4 (фідбек прев'ю): хід демона ще не відтворено (чергу/туманна
       // ділянка активного ходу) — стоїть на початку свого шляху, не у цілі;
@@ -1264,10 +1352,15 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         ...(isBoss(u) ? { boss: true } : {}), // п29.5 (ADR-0239): рамка боса; п30.8 (аудит PR #629): і Аватара
         ...(wardenShielded(st, u) ? { shielded: true } : {}), // п29.5: щит Вартового
         ...(u.jammed === true ? { jammed: true } : {}), // п29.10 (ADR-0244): заглушений «Глушником» — значок перешкод
-        pose: u.id === firingId ? 'fire' : undefined, // П14.2 (ADR-0072)
-        aim: u.id === firingId && activeAnim?.kind === 'tracer' ? shotAim(activeAnim.from, activeAnim.to) : undefined, // п21.6: кадр угору / вниз
+        pose: u.id === firingId || heldFire(u.id) ? 'fire' : undefined, // П14.2 (ADR-0072); Т.432: і тримання після трасера
+        aim:
+          u.id === firingId && activeAnim?.kind === 'tracer'
+            ? shotAim(activeAnim.from, activeAnim.to)
+            : heldFire(u.id)
+              ? fireHold.get(u.id)?.aim
+              : undefined, // п21.6: кадр угору / вниз
         recoil: u.id === firingId ? recoil : 0, // Т.132: віддача пострілу
-        breath: u.id === firingId ? 0 : (deps.ambient.breath?.(at) ?? 0), // Т.132: дихання у спокої
+        breath: u.id === firingId || heldFire(u.id) ? 0 : (deps.ambient.breath?.(at) ?? 0), // Т.132: дихання у спокої
         ring: unitRing(u.side, u.id, u.kind), // Т.129: кільце кольору бійця; п17.2: ворог — колір типу
         ...(u.brood !== undefined ? { aura: BROOD_COLORS[u.brood] } : {}), // п22.6 (ADR-0188): аура виводку
         ...(u.champion ? { crown: true } : {}), // п22.6: вінець чемпіона
@@ -1570,6 +1663,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     el('bresult').innerHTML = '';
     facing.clear(); // П14.3: бій закрито — напрямки погляду не переносяться
     turnAfterMove.clear(); // п43.5
+    clearHolds(); // Т.432
     deps.renderAll();
   }
 
@@ -1737,6 +1831,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     squadCareers.set(ui.mission, Object.fromEntries(Object.keys(all).map((id) => [id, { ...all[id] }])));
     facing.clear(); // П14.3: новий бій — напрямки погляду з нуля (дефолти кадрів)
     turnAfterMove.clear(); // п43.5
+    clearHolds(); // Т.432
     dropPlate(); // Т.33
     ui.battleResult = null;
     ui.selectedId = null;
@@ -1757,22 +1852,29 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   }
 
   // Перевірка завершення після кожної дії; true — бій скінчився.
-  function checkOutcome(): boolean {
+  function checkOutcome(alienTurn = false): boolean {
     const mission = ui.mission;
     if (!mission) return true;
     const outcome = missionOutcome(mission.state);
     if (outcome !== 'триває') {
-      finish(outcome);
+      finish(outcome, alienTurn);
       return true;
     }
     return false;
   }
 
-  function finish(outcome: BattleOutcome): void {
+  function finish(outcome: BattleOutcome, alienTurn = false): void {
     const mission = ui.mission;
     if (!mission) return;
     ui.battleResult = outcome;
-    dropPlate(); // Т.33: бій скінчився — замість плашки ходу картка результату
+    // Т.432 (фідбек власника 10.12.2026): черга анімацій останньої дії ще грає — вікно результату після неї; хід
+    // демонів, що вирішив бій, до того — під смугою «ХІД ДЕМОНІВ» (пропуск — клік, пробіл, Esc, як у Т.117)
+    const defer = deps.hasRaf() && animBusy();
+    if (defer && (alienTurn || plate?.acting === true)) {
+      if (plateTimer !== null) clearTimeout(plateTimer);
+      plateTimer = null;
+      plate = { acting: true, skip: null, summary: null };
+    } else dropPlate(); // Т.33: бій скінчився — замість плашки ходу картка результату
     const party = deps.getParty();
     // п43.3: позивні — до наслідків бою (кар'єра загиблого зникає з ростеру разом із ним)
     const callsigns = new Map(Object.entries(party.roster.careers).map(([id, c]) => [id, c.callsign]));
@@ -1893,7 +1995,13 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     resultPlace = '';
     placeResult();
     (document.getElementById('btn-close') as HTMLButtonElement).onclick = close;
-    binfo('Бій завершено.');
+    if (defer) {
+      resultPending = true;
+      el('bresult').classList.add('r-wait');
+      if (plate !== null) plate.skip = skipAlienTurn; // підпис «Клік / пробіл / Esc — пропустити» на смузі
+      waitResult();
+    }
+    if (!defer) binfo('Бій завершено.'); // відкладене вікно — рядок разом із ним (revealResult)
     deps.afterFinish?.();
     deps.renderAll();
   }
@@ -1922,6 +2030,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     close,
     finish,
     checkOutcome,
+    resultPending: () => resultPending,
     enqueueAnims: enqueueBattleAnims,
     alienTurnDone,
     dismissTurnPlate,
