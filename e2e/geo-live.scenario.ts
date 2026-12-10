@@ -7,6 +7,7 @@
 // - п42.5: вогні нічного міста (три кадри Gemini, накладання «lighter») і «дихання» межі району (довіра < 70);
 //   удень вогнів немає; тумблер «Анімація» і «менше руху» гасять обидва ефекти.
 // - п42.6 (#792): журнал, відкритий клавішею L чи пунктом «Журнал» у «Меню», ховає плашку зупинки.
+// Критерій плану «шапка на телефоні не вища, ніж зараз» гейтить e2e/phone-gates.scenario.ts (≤ 180 px).
 import { expect, test, type Page } from '@playwright/test';
 import { allowancePct } from '../src/core/campaign';
 import { dailyAllowance, hirePrice, missionBonus } from '../src/core/economy';
@@ -162,17 +163,19 @@ for (const win of WINDOWS) {
 
 // --- п42.5: вогні й «дихання» межі — журнал викликів канви геосцени ---
 
-type LiveLog = { lights: [string, number][]; breath: number[] };
+type LiveLog = { frames: number; lights: [string, number][]; breath: number[] };
 
 async function installLiveLog(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    const log: LiveLog = { lights: [], breath: [] };
+    const log: LiveLog = { frames: 0, lights: [], breath: [] };
     (window as unknown as { __live: LiveLog }).__live = log;
     const P = CanvasRenderingContext2D.prototype;
     const drawImage = P.drawImage;
     P.drawImage = function (this: CanvasRenderingContext2D, ...a: Parameters<CanvasRenderingContext2D['drawImage']>) {
       const img = a[0] as HTMLImageElement;
       // кадри світла — лише на канві мапи й лише накладанням «lighter» (render.ts drawGeoLights)
+      // кадр мапи — картина малюється звичайним накладанням (аудит PR #801: «вимкнено» без жодного кадру — порожній гейт)
+      if (this.canvas.id === 'geo' && this.globalCompositeOperation === 'source-over') log.frames++;
       if (this.canvas.id === 'geo' && this.globalCompositeOperation === 'lighter')
         log.lights.push([/geo-lights-\d/.exec(img.src ?? '')?.[0] ?? 'інше', this.globalAlpha]);
       return drawImage.apply(this, a);
@@ -186,12 +189,15 @@ async function installLiveLog(page: Page): Promise<void> {
   });
 }
 
-async function sample(page: Page, ms: number): Promise<LiveLog> {
+// repaint: тік після очищення — мапа перемальовується й тоді, коли ambient-цикл стоїть (тумблер, «менше руху»)
+async function sample(page: Page, ms: number, repaint = false): Promise<LiveLog> {
   await page.evaluate(() => {
     const l = (window as unknown as { __live: LiveLog }).__live;
+    l.frames = 0;
     l.lights.length = 0;
     l.breath.length = 0;
   });
+  if (repaint) await page.locator('#btn-tick').click();
   await page.waitForTimeout(ms);
   return page.evaluate(() => structuredClone((window as unknown as { __live: LiveLog }).__live));
 }
@@ -212,9 +218,10 @@ test.describe('п42.5: 1366 × 768', () => {
   test('п42.5: вогні вночі, межа «дихає», удень вогнів немає, тумблер «Анімація» гасить обидва', async ({ page }) => {
     const errors = watchErrors(page);
     await installLiveLog(page);
-    await openScenario(page, 'kinds'); // 19:00 — день (e2e/sky.scenario.ts)
+    // 19:00 — остання хвилина повного дня (dayLevel = 1; з 19:01 смеркає й вогні проступають), e2e/sky.scenario.ts
+    await openScenario(page, 'kinds');
     const mirror = new CoreMirror(0, 'норма', scenarioParty('kinds'));
-    const weak = Object.values(mirror.party.campaign.regions).filter((r) => r.trust < 70).length;
+    const weak = Object.values(mirror.party.campaign.regions).filter((r) => !r.out && r.trust < 70).length; // panels.ts: межа «дихає» лише в району, що не вийшов
     expect(weak, '«kinds»: є район з довірою нижче 70').toBeGreaterThan(0);
     await expect(page.locator('#clock')).toHaveText(mirror.clock());
     let log = await sample(page, 1500);
@@ -233,13 +240,17 @@ test.describe('п42.5: 1366 × 768', () => {
       expect(Math.min(...a), f + ': непрозорість ≥ 0').toBeGreaterThanOrEqual(0);
       expect(Math.max(...a), f + ': непрозорість ≤ 1').toBeLessThanOrEqual(1);
     }
-    expect(spread(log.lights.map(([, a]) => a)), 'вогні змінюються в часі').toBeGreaterThan(0.01);
+    // кожен кадр окремо (аудит PR #801: кадри 2 і 3 у протифазі — розкид разом є й у застиглій анімації); за 2,6 с
+    // кадр 2 (період 9 с) і 3 (11 с) міняються на десяті
+    for (const f of ['geo-lights-2', 'geo-lights-3'])
+      expect(spread(log.lights.filter(([g]) => g === f).map(([, a]) => a)), f + ': змінюється в часі').toBeGreaterThan(0.01);
     expect(Math.min(...log.breath), 'межа: непрозорість ≥ 0,2').toBeGreaterThanOrEqual(0.2 - 1e-6);
     expect(Math.max(...log.breath), 'межа: непрозорість ≤ 0,75').toBeLessThanOrEqual(0.75 + 1e-6);
     expect(spread(log.breath), 'межа «дихає» — непрозорість змінюється').toBeGreaterThan(0.2);
     // тумблер «Анімація: вимк» — картина як є: ні вогнів, ні «дихання»
     await toggleAmbient(page, 'Анімація: вимк');
-    log = await sample(page, 1500);
+    log = await sample(page, 1500, true);
+    expect(log.frames, 'вимк: мапу перемальовано').toBeGreaterThan(0);
     expect(log.lights, 'вимк: вогнів немає').toEqual([]);
     expect(log.breath, 'вимк: межа не «дихає»').toEqual([]);
     await toggleAmbient(page, 'Анімація: увімк');
@@ -254,8 +265,14 @@ test.describe('п42.5: 1366 × 768', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await installLiveLog(page);
     await openScenario(page, 'kinds');
-    for (let i = 0; i < 12; i++) await page.locator('#btn-tick').click(); // ніч
-    const log = await sample(page, 1500);
+    const mirror = new CoreMirror(0, 'норма', scenarioParty('kinds'));
+    for (let i = 0; i < 12; i++) {
+      await page.locator('#btn-tick').click();
+      mirror.tick();
+    }
+    await expect(page.locator('#clock')).toHaveText(mirror.clock()); // ніч, 01:00
+    const log = await sample(page, 1500, true);
+    expect(log.frames, 'мапу перемальовано').toBeGreaterThan(0);
     expect(log.lights).toEqual([]);
     expect(log.breath).toEqual([]);
     expect(errors).toEqual([]);
