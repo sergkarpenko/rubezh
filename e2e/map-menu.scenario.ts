@@ -1,0 +1,188 @@
+// e2e/map-menu.scenario.ts — п42.4 (Т.420; ADR-0281, рішення власника Д-Б): тап по зонду, інциденту чи ангару на
+// геосцені відкриває меню з тими самими кнопками, що в рядку «Операцій»; рядок «Операцій» лишається. На 1366 × 768 і
+// 834 × 1194 меню — біля точки тапу, у межах сцени мапи; на 390 × 844 і 568 × 320 — знизу, у межах вікна; кнопки — не
+// менші за 44 px на дотику (ADR-0200). Кнопка меню запускає ту саму дію: «✦ Перехопити» — погоня, «▶ Премія» —
+// вікно «Спорядження». Ангар без дій — картка району (п42.3). Партія — нова, сід 42, «норма»; зонд у повітрі — тіками,
+// інцидент — у сейві (як e2e/hangar.scenario.ts).
+import { expect, test, type Page } from '@playwright/test';
+
+const WINDOWS = [
+  { label: '1366 × 768', width: 1366, height: 768, touch: false, sheet: false },
+  { label: '834 × 1194', width: 834, height: 1194, touch: true, sheet: false },
+  { label: '390 × 844', width: 390, height: 844, touch: true, sheet: true },
+  { label: '568 × 320', width: 568, height: 320, touch: true, sheet: true },
+];
+
+const GCELL = 48; // src/ui/grid.ts
+
+async function newParty(page: Page): Promise<string[]> {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !m.location().url.endsWith('/favicon.ico')) errors.push(m.text());
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem('rubezh.settings.tutorial', 'off');
+    localStorage.setItem('rubezh.settings.story', 'off');
+  });
+  await page.goto('./');
+  const helpClose = page.locator('#btn-help-close');
+  if (await helpClose.isVisible()) await helpClose.click();
+  await page.locator('#btn-start-new').click();
+  await page.locator('#btn-new-game-start').click();
+  await expect(page.locator('#geo')).toBeVisible();
+  return errors;
+}
+
+// Сейв партії зі сторінки (слот 1; ключі зонда на диску — `ufo`, Т.218) — стан ядра для клітинок об'єктів; edit — змінити й завантажити назад
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Raw = { state: Record<string, any> };
+async function viaSave(page: Page, edit?: (raw: Raw) => void): Promise<Raw> {
+  const text = await page.evaluate(() => {
+    (document.getElementById('btn-menu') as HTMLButtonElement).click();
+    (document.getElementById('btn-menu-save') as HTMLButtonElement).click();
+    (document.getElementById('btn-save-1') as HTMLButtonElement).click();
+    return localStorage.getItem('rubezh.save.1')!;
+  });
+  const raw = JSON.parse(text) as Raw;
+  if (edit !== undefined) edit(raw);
+  await page.evaluate(
+    ([data, load]) => {
+      if (load) {
+        localStorage.setItem('rubezh.save.1', data);
+        (document.getElementById('btn-load-1') as HTMLButtonElement).click();
+      }
+      document.getElementById('btn-save-close')?.click();
+    },
+    [JSON.stringify(raw), edit !== undefined] as const
+  );
+  await expect(page.locator('#save-dialog')).toBeHidden();
+  return raw;
+}
+
+// Тап по центру клітинки мапи (x, y — клітинка світу)
+async function tapCell(page: Page, cell: { x: number; y: number }, touch: boolean): Promise<void> {
+  const point = async (): Promise<{ x: number; y: number }> => {
+    const r = (await page.locator('#geo').boundingBox())!;
+    return { x: r.x + ((cell.x + 0.5) * GCELL * r.width) / 768, y: r.y + ((cell.y + 0.5) * GCELL * r.height) / 432 };
+  };
+  let p = await point();
+  // альбом 568 × 320: низ мапи може бути нижче вікна — прокрутити точку до середини вікна
+  const h = page.viewportSize()!.height;
+  if (p.y < 8 || p.y > h - 8) {
+    await page.evaluate((dy) => scrollBy(0, dy), p.y - h / 2);
+    p = await point();
+  }
+  if (touch) await page.touchscreen.tap(p.x, p.y);
+  else await page.mouse.click(p.x, p.y);
+}
+
+async function expectPlaced(page: Page, sheet: boolean): Promise<void> {
+  const g = await page.evaluate(() => {
+    const r = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
+    const m = r('#map-menu');
+    const s = r('#geo-stage');
+    const btns = [...document.querySelectorAll('#map-menu button')].map((b) => b.getBoundingClientRect().height);
+    return {
+      m: { l: m.left, t: m.top, r: m.right, b: m.bottom },
+      s: { l: s.left, t: s.top, r: s.right, b: s.bottom },
+      w: innerWidth,
+      h: innerHeight,
+      btns,
+    };
+  });
+  expect(g.m.l).toBeGreaterThanOrEqual(0);
+  expect(g.m.t).toBeGreaterThanOrEqual(0);
+  expect(g.m.r).toBeLessThanOrEqual(g.w);
+  expect(g.m.b).toBeLessThanOrEqual(g.h);
+  if (sheet) expect(g.m.b, 'меню знизу вікна').toBeGreaterThan(g.h / 2);
+  else {
+    expect(g.m.l, 'меню в межах сцени').toBeGreaterThanOrEqual(g.s.l);
+    expect(g.m.r).toBeLessThanOrEqual(g.s.r);
+    expect(g.m.t).toBeGreaterThanOrEqual(g.s.t);
+    expect(g.m.b).toBeLessThanOrEqual(g.s.b);
+  }
+  for (const h of g.btns) expect(h, 'кнопка меню ≥ 44 px на дотику — як у «Операціях»').toBeGreaterThanOrEqual(sheet ? 44 : 30);
+}
+
+for (const win of WINDOWS) {
+  test.describe(`п42.4: ${win.label}`, () => {
+    test.use({ viewport: { width: win.width, height: win.height }, hasTouch: win.touch });
+
+    test(`п42.4: меню дій тапом по зонду й ангару — ${win.label}`, async ({ page }) => {
+      const errors = await newParty(page);
+      const menu = page.locator('#map-menu');
+      await expect(menu).toBeHidden();
+      // ангар без дій (зонда в повітрі немає) — картка району «Шпилі», меню немає
+      const raw0 = await viaSave(page);
+      const base = raw0.state.geo.base as { x: number; y: number };
+      await tapCell(page, base, win.touch);
+      await expect(page.locator('#region-card .rc-name')).toHaveText('Шпилі');
+      await expect(menu).toBeHidden();
+      await page.locator('#ops-panel h2').click();
+      await expect(page.locator('#region-card')).toBeHidden();
+      for (let i = 0; i < 200 && (await page.locator('#ops .op-air').count()) === 0; i++)
+        await page.evaluate(() => (document.getElementById('btn-tick') as HTMLButtonElement).click());
+      await expect(page.locator('#ops .op-air'), 'зонд у повітрі за 200 тіків').toHaveCount(1);
+      const raw = await viaSave(page);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const u = (raw.state.geo.ufos as any[]).find((p) => p.detected && p.status === 'летить') as {
+        id: string;
+        pos: { x: number; y: number };
+      };
+      await tapCell(page, u.pos, win.touch);
+      await expect(menu).toBeVisible();
+      await expect(menu.locator('button')).toHaveText(['✦ Перехопити']);
+      await expect(page.locator('#ops .op-air button'), 'рядок «Операцій» лишається').toHaveText(['✦ Перехопити']);
+      await expect(page.locator('#region-card')).toBeHidden();
+      await expectPlaced(page, win.sheet);
+      // той самий зонд — закрити; ангар («Шпилі» — вузол) — та сама кнопка
+      await tapCell(page, u.pos, win.touch);
+      await expect(menu).toBeHidden();
+      await tapCell(page, base, win.touch);
+      await expect(menu.locator('button')).toHaveText(['✦ Перехопити']);
+      await expect(page.locator('#region-card')).toBeHidden();
+      await menu.locator('button').click();
+      await expect(menu).toBeHidden();
+      await expect(page.locator('#ops .op-air'), 'погоня — та сама дія, що в рядку').toContainText('погоня');
+      expect(errors).toEqual([]);
+    });
+
+    test(`п42.4: меню інциденту — три нагороди, «▶ Премія» — «Спорядження» — ${win.label}`, async ({ page }) => {
+      const errors = await newParty(page);
+      const pos = { x: 2, y: 4 }; // «Порт» (x 0–4)
+      await viaSave(page, (raw) => {
+        const minute = raw.state.geo.minute as number;
+        raw.state.campaign.incidents.list = [
+          { id: 'incident1', type: 'ескорт', region: 'west', pos, spawnedAt: minute, expiresAt: minute + 720 },
+        ];
+        raw.state.campaign.incidents.nextId = 2; // сейв: id інциденту — менший за лічильник
+      });
+      await expect(page.locator('#ops .op-incident')).toHaveCount(1);
+      const menu = page.locator('#map-menu');
+      await tapCell(page, pos, win.touch);
+      await expect(menu).toBeVisible();
+      await expect(menu).toContainText('Ескорт техноманта · «Порт»');
+      await expect(menu.locator('button')).toHaveText([/^▶ Премія \d+$/, '▶ Довіра +20', '▶ Трофеї ×2']);
+      await expectPlaced(page, win.sheet);
+      if (win.height === 320) {
+        // альбом: тап ліворуч — меню праворуч, інцидент видно (аудит PR #798)
+        await expect(menu).toHaveClass(/mm-right/);
+        const r = (await page.locator('#geo').boundingBox())!;
+        const left = (await menu.boundingBox())!.x;
+        expect(left, 'меню правіше за значок інциденту').toBeGreaterThan(r.x + ((pos.x + 1) * GCELL * r.width) / 768);
+      }
+      // Escape — закрити (лише ПК), тап поза меню й мапою — закрити
+      if (!win.touch) {
+        await page.keyboard.press('Escape');
+        await expect(menu).toBeHidden();
+        await tapCell(page, pos, win.touch);
+        await expect(menu).toBeVisible();
+      }
+      await menu.locator('button').first().click();
+      await expect(menu).toBeHidden();
+      await expect(page.locator('#btn-deploy'), 'вікно «Спорядження» — як з рядка «Операцій»').toBeVisible();
+      expect(errors).toEqual([]);
+    });
+  });
+}
