@@ -24,6 +24,8 @@ import { ADVISOR_TEXTS } from './ui/advisor';
 import { STOP_BANNER_LINES } from './ui/stop-banner';
 import { FOLLOW_MARGIN_CELLS } from './ui/field-zoom';
 import * as schemes from './ui/help-schemes';
+import { REGION_BREATH_TRUST } from './ui/ambient';
+import { MISSION_BONUS } from './core/economy';
 import { FINALE_ESCORT, FINALE_ESCORT_BY_PRESET } from './core/third-goal';
 import { CAST_RANGE, MEND_AMOUNT, WARD_AMOUNT } from './core/combat';
 import { ENEMY_KINDS, ENEMY_ORDER, GOLEM_LIMIT, SOLO_KINDS, SWARM_LIMIT, SWARM_SIZE } from './core/enemies';
@@ -246,5 +248,23 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
     expect(Object.keys(schemes).filter((k) => k.endsWith('Scheme'))).toHaveLength(8);
     expect(readme).toContain('(вісім схем замість абзаців');
     expect(readme).toContain('**L** журнал (відкрити й закрити)');
+  });
+
+  // п42.8 (Т.424, ADR-0281): жива геосцена — числа коду
+  it('Фаза 42: картка району, межа, що «дихає», премія в «Спорядженні»', () => {
+    expect(readme).not.toContain('права — «Фінанси», «Райони»');
+    expect(readme).not.toContain('«Загін» — «Фінанси»');
+    expect(readme).toContain('«Загін» — ростер;');
+    expect(readme).not.toContain('★ у панелі');
+    expect(readme).not.toContain('Панель «Райони» показує');
+    expect(readme).toContain('межа району з довірою нижче за ' + REGION_BREATH_TRUST + ' «дихає»');
+    expect(readme).toContain('межа району з довірою нижче за ' + REGION_BREATH_TRUST + ', що «дихає»');
+    expect(readme).toContain(
+      'премії за місію ' +
+        MISSION_BONUS['розвідник'] +
+        ' (розвідник) / ' +
+        MISSION_BONUS['збирач'] +
+        ' (збирач; перед вильотом — рядком «Премія за перемогу: N»'
+    );
   });
 });
