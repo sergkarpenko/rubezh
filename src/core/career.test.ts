@@ -17,6 +17,7 @@ import {
   settleCareer,
   xpToNextRank,
 } from './career';
+import { CHAMPION_NAMES } from './broods';
 import { ENEMY_NAMES } from './enemies';
 import { makeSoldier } from './mission';
 import { SOLDIER_NAMES } from './squad';
@@ -40,8 +41,8 @@ describe('career: пули позивних і біографій (EARS 1)', () 
       'Вольт',
       'Оса',
     ]);
-    // позивний не збігається з ім'ям ворога (лог бою «Дим: …») і з ім'ям оперативника (Issue #807)
-    const enemy = new Set(Object.values(ENEMY_NAMES).flat());
+    // позивний не збігається з ім'ям ворога чи чемпіона (лог бою «Дим: …») і з ім'ям оперативника (Issue #807)
+    const enemy = new Set([...Object.values(ENEMY_NAMES).flat(), ...CHAMPION_NAMES]);
     expect(CALLSIGNS.filter((c) => enemy.has(c) || SOLDIER_NAMES.includes(c))).toEqual([]);
     expect(new Set(BIOGRAPHIES).size).toBe(12);
   });
