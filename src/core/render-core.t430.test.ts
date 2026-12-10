@@ -16,77 +16,41 @@ import {
   wallQuads,
 } from './render-core';
 
+// шлях «x,y x,y …» — коротко, щоб тест читався рядком
+const path = (s: string): { x: number; y: number }[] =>
+  s.split(' ').map((c) => ({ x: Number(c.split(',')[0]), y: Number(c.split(',')[1]) }));
+
 describe('п43.5: moveFacing — напрям за відрізком шляху, яким боєць іде зараз', () => {
-  const zig = [
-    { x: 2, y: 5 },
-    { x: 3, y: 5 },
-    { x: 4, y: 5 },
-    { x: 3, y: 5 },
-  ];
+  const zig = path('2,5 3,5 4,5 3,5');
   it('шлях «праворуч, потім ліворуч»: спершу праворуч, на останньому відрізку — ліворуч (кінці шляху дали б 1)', () => {
-    expect(moveFacing(zig, 0)).toBe(1);
-    expect(moveFacing(zig, 0.5)).toBe(1);
-    expect(moveFacing(zig, 0.7)).toBe(-1);
-    expect(moveFacing(zig, 1)).toBe(-1);
+    expect([0, 0.5, 0.7, 1].map((t) => moveFacing(zig, t))).toEqual([1, 1, -1, -1]);
   });
   it('шлях без зсуву кінців по X (раніше 0 — нативний напрям) — за відрізком', () => {
-    expect(moveFacing(zig.slice(0, 2).concat([{ x: 2, y: 5 }]), 1)).toBe(-1);
+    expect(moveFacing(path('2,5 3,5 2,5'), 1)).toBe(-1);
   });
   it('вертикальний відрізок — останній горизонтальний напрям перед ним, на початку — перший після', () => {
-    const p = [
-      { x: 5, y: 5 },
-      { x: 5, y: 6 },
-      { x: 4, y: 6 },
-      { x: 4, y: 7 },
-    ];
+    const p = path('5,5 5,6 4,6 4,7');
     expect(moveFacing(p, 0)).toBe(-1); // перший відрізок униз — напрям наступного
     expect(moveFacing(p, 0.99)).toBe(-1); // останній униз — напрям попереднього
   });
   it('шлях без горизонталі і порожній — 0 (напрям не змінюється); t поза 0..1 — у межах шляху', () => {
-    expect(
-      moveFacing(
-        [
-          { x: 1, y: 1 },
-          { x: 1, y: 2 },
-        ],
-        0.5
-      )
-    ).toBe(0);
-    expect(moveFacing([{ x: 1, y: 1 }], 0.5)).toBe(0);
+    expect(moveFacing(path('1,1 1,2'), 0.5)).toBe(0);
+    expect(moveFacing(path('1,1'), 0.5)).toBe(0);
     expect(moveFacing(zig, -1)).toBe(1);
     expect(moveFacing(zig, 2)).toBe(-1);
   });
 });
 
 describe('п43.5: faceNearest — після ходу до найближчого ворога', () => {
+  const at = { x: 5, y: 5 };
   it('найближчий за евклідовою відстанню, рівні — перший у переліку', () => {
-    expect(
-      faceNearest({ x: 5, y: 5 }, [
-        { x: 9, y: 5 },
-        { x: 3, y: 6 },
-      ])
-    ).toBe(-1);
-    expect(
-      faceNearest({ x: 5, y: 5 }, [
-        { x: 7, y: 5 },
-        { x: 3, y: 5 },
-      ])
-    ).toBe(1);
-    expect(
-      faceNearest({ x: 5, y: 5 }, [
-        { x: 3, y: 5 },
-        { x: 7, y: 5 },
-      ])
-    ).toBe(-1);
+    expect(faceNearest(at, path('9,5 3,6'))).toBe(-1);
+    expect(faceNearest(at, path('7,5 3,5'))).toBe(1);
+    expect(faceNearest(at, path('3,5 7,5'))).toBe(-1);
   });
   it('ворог рівно над бійцем або ворогів немає — 0', () => {
-    expect(
-      faceNearest({ x: 5, y: 5 }, [
-        { x: 5, y: 2 },
-        { x: 9, y: 9 },
-      ])
-    ).toBe(0);
-    expect(faceNearest({ x: 5, y: 5 }, [])).toBe(0);
+    expect(faceNearest(at, path('5,2 9,9'))).toBe(0);
+    expect(faceNearest(at, [])).toBe(0);
   });
 });
 
