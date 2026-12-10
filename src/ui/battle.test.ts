@@ -558,6 +558,13 @@ describe('battle: флоу місії (запуск/закриття/завер�
       expect(document.getElementById('binfo')!.textContent).toBe('Ваш хід.');
       expect(document.getElementById('bctx-turn')!.textContent).toMatch(/^хід \d+ · загін$/);
       expect(plate.textContent).toBe('ХІД ДЕМОНІВ РОЗРИВУ — ПІДСУМОКДемони не атакували.Демонів у полі зору: 0');
+      // п43.2 (ADR-0282): смуга над полем — напис і значки (aria-hidden), рядки — прихованим підписом
+      expect(plate.querySelector<HTMLElement>('.ts-title')!.dataset.t).toBe('ХІД ДЕМОНІВ');
+      expect([...plate.querySelectorAll<HTMLElement>('.ts-chip')].map((c) => String(c.dataset.g) + String(c.dataset.v))).toEqual([
+        '⌖0',
+        '◉0',
+      ]);
+      expect(plate.querySelector('.ts-row')!.getAttribute('aria-hidden')).toBe('true');
       f.battle.dismissTurnPlate();
       expect(plate.classList.contains('hidden')).toBe(true);
       f.battle.alienTurnDone(f.ui.mission!.state.log.length, '');

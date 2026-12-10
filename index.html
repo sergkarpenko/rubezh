@@ -1910,32 +1910,130 @@
       .rwound {
         color: rgb(var(--am-89));
       }
+      /* п43.2 (Т.427, ADR-0282, варіант А): смуга «ХІД ДЕМОНІВ» над полем, у лівому верхньому куті канви
+         (left / top / max-width — src/ui/battle.ts); значки й бюсти — aria-hidden, рядки підсумку — .bturn-sr */
       #bturn {
-        margin: 8px 0;
-        padding: 8px 10px;
+        position: absolute;
+        z-index: 2;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 6px;
+        box-sizing: border-box;
+        padding: 4px 8px;
         border: 1px solid #ff2e88;
-        border-radius: 6px;
-        background: #2a1020;
-        color: #ffb3d1;
+        border-radius: 8px;
+        background: rgb(var(--nk-19) / 0.9);
+        box-shadow: 0 0 12px rgba(255, 46, 136, 0.35);
+        color: rgb(var(--nk-95));
         font-size: 13px;
-        line-height: 1.35;
+        line-height: 1.2;
+        cursor: default;
       }
-      #bturn b {
-        display: block;
-        color: #ff2e88;
+      #bturn.hidden {
+        display: none;
       }
-      #bturn .bturn-skip {
-        margin-top: 2px;
-        font-size: 11px;
-        color: #c98aa8;
-      }
+      /* підсумок тримається до першої дії загону: поле під смугою клікається, підказки — на значках і бюстах */
       #bturn.done {
         border-color: rgb(var(--nk-38));
-        background: rgb(var(--nk-22));
-        color: rgb(var(--nk-87a));
+        box-shadow: none;
+        pointer-events: none;
       }
-      #bturn.done b {
-        color: rgb(var(--nk-75));
+      #bturn.done .ts-chip,
+      #bturn.done .ts-bust {
+        pointer-events: auto;
+      }
+      #bturn .ts-title::before {
+        content: attr(data-t);
+        color: #ff2e88;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+      }
+      #bturn:not(.done) .ts-title::after {
+        content: '…';
+        color: #ff2e88;
+        animation: bturn-pulse 1s ease-in-out infinite alternate;
+      }
+      @keyframes bturn-pulse {
+        to {
+          opacity: 0.25;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #bturn:not(.done) .ts-title::after {
+          animation: none;
+        }
+      }
+      #bturn .bturn-skip {
+        font-size: 11px;
+        color: #c98aa8;
+        cursor: pointer;
+      }
+      #bturn .bturn-sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      #bturn .ts-row {
+        display: contents;
+      }
+      #bturn .ts-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        padding: 1px 6px;
+        border-radius: 6px;
+        background: rgb(var(--nk-22));
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      #bturn .ts-chip::before {
+        content: attr(data-g);
+        color: #35e0ff;
+      }
+      #bturn .ts-chip::after {
+        content: attr(data-v);
+      }
+      #bturn .ts-blasts::before,
+      #bturn .ts-unveil::before {
+        color: #ff4d6d;
+      }
+      #bturn .ts-bust {
+        position: relative;
+        display: inline-flex;
+        border-radius: 50%;
+      }
+      #bturn .ts-hurt {
+        box-shadow: 0 0 0 2px #ff4d6d;
+      }
+      #bturn .ts-dead {
+        filter: grayscale(1) brightness(0.7);
+      }
+      #bturn .ts-bust::after {
+        content: attr(data-m);
+        position: absolute;
+        right: -6px;
+        bottom: -4px;
+        padding: 0 3px;
+        border-radius: 6px;
+        background: #ff4d6d;
+        color: #fff;
+        font-size: 10px;
+        font-weight: 700;
+        line-height: 13px;
+      }
+      #bturn .ts-dead::after {
+        background: rgb(var(--nk-38));
+      }
+      #bturn .ts-whit::after {
+        background: #2fbf71;
+      }
+      #bturn .ts-wmiss::after {
+        background: rgb(var(--nk-38));
       }
       /* П8.3: Кампанія перемоги — екран з центром */
       #campaign-victory {
@@ -3956,11 +4054,6 @@
           grid-column: 2;
           grid-row: 3;
         }
-        #layout.in-battle #bturn {
-          grid-column: 2;
-          grid-row: 4; /* над підказкою: поява плашки поле не зсуває */
-          margin: 0 0 8px;
-        }
         #layout.in-battle #binfo {
           grid-column: 2;
           grid-row: 5;
@@ -4405,10 +4498,6 @@
         }
         #layout.in-battle #bsquad {
           grid-row: 3;
-        }
-        #layout.in-battle #bturn {
-          grid-column: 2;
-          grid-row: 4;
         }
         /* підказка панель не розтягує — прокручується сама (як у сітці бою, аудит PR #443) */
         #layout.in-battle #binfo {
@@ -5892,10 +5981,10 @@
             <!-- п24.3 (ADR-0202): масштаб поля пальцем — повернення до всього поля (src/ui/battle.ts) -->
             <button id="bfit" type="button" hidden>Усе поле</button>
             <div id="btoolbar"></div>
+            <!-- Т.33: плашка ходу демонів Розриву і підсумок ходу; п43.2 (ADR-0282) — смуга над полем (src/ui/battle.ts) -->
+            <div id="bturn" class="hidden" role="status"></div>
           </div>
           <div id="binfo">—</div>
-          <!-- Т.33: плашка ходу демонів Розриву і підсумок ходу (src/ui/battle.ts) -->
-          <div id="bturn" class="hidden" role="status"></div>
         </section>
       </div>
       <!-- п28.2 (ADR-0228 п. 7): «Операції» — усі старти під мапою (src/ui/operations-panel.ts); журнал — значок -->

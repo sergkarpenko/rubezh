@@ -1,7 +1,8 @@
+// @vitest-environment jsdom
 // Т.33: підсумок ходу демонів Розриву і картка результату бою (src/ui/battle-feedback.ts).
 import { describe, expect, it } from 'vitest';
 import { makeUnit, type GameEvent } from '../core/combat';
-import { resultCardHtml, summarizeAlienTurn } from './battle-feedback';
+import { alienTurnSummary, resultCardHtml, summarizeAlienTurn, turnStripHtml } from './battle-feedback';
 import { makeGenerator } from '../core/mission';
 
 const ivan = makeUnit({ id: 'p1', name: 'Іван', side: 'player', pos: { x: 1, y: 1 } });
@@ -114,5 +115,63 @@ describe('п29.4 (аудит PR #613): генератор у підсумку х
     gen.hp = 0;
     const lines = summarizeAlienTurn([{ type: 'death', unitId: 'gen', killerId: 'a1' }], [gen], new Set());
     expect(lines).toContain('✝ Генератор знищено');
+  });
+});
+
+describe('п43.2 (Т.427, ADR-0282): смуга «ХІД ДЕМОНІВ» — значки з числами й бюсти', () => {
+  const dom = (html: string): HTMLElement => {
+    const d = document.createElement('div');
+    d.innerHTML = html;
+    return d;
+  };
+  const portrait = (id: string): string => '<i data-id="' + id + '"></i>';
+
+  it('структура — ті самі числа, що й рядки; бюсти поранених, загиблих і дозорних за id', () => {
+    const events: GameEvent[] = [
+      shot('p1', 'a1', false),
+      shot('a1', 'p1', true, 3),
+      shot('a2', 'p2', true, 9),
+      { type: 'death', unitId: 'p2', killerId: 'a2' },
+      { type: 'grenade', unitId: 'a3', center: { x: 1, y: 1 }, hits: [{ unitId: 'p1', damage: 2 }], bomb: true },
+    ];
+    const s = alienTurnSummary(events, units, new Set(['5,1']));
+    expect(s).toMatchObject({ shots: 2, hits: 2, blasts: 1, seen: 1, unveiled: [] });
+    expect(s.wounded).toEqual([{ id: 'p1', hp: 5, line: 'Іван: −5 HP' }]);
+    expect(s.dead).toEqual([{ id: 'p2', line: '✝ Олена загинула' }]);
+    expect(s.watch).toEqual([{ id: 'p1', hit: false, line: 'Дозор: Іван — промах' }]);
+    expect(s.lines).toEqual(summarizeAlienTurn(events, units, new Set(['5,1'])));
+    const strip = dom(turnStripHtml(s, portrait));
+    const chips = [...strip.querySelectorAll<HTMLElement>('.ts-chip')].map((c) => [c.dataset.g, c.dataset.v, c.title]);
+    expect(chips).toEqual([
+      ['⌖', '2/2', 'Пострілів по загону: 2, влучань: 2'],
+      ['✹', '1', 'Вибухів підривників: 1'],
+      ['◉', '1', 'Демонів у полі зору: 1'],
+    ]);
+    const busts = [...strip.querySelectorAll<HTMLElement>('.ts-bust')].map((b) => [
+      b.className,
+      b.dataset.m,
+      b.title,
+      b.querySelector('i')!.dataset.id,
+    ]);
+    expect(busts).toEqual([
+      ['ts-bust ts-hurt', '−5', 'Іван: −5 HP', 'p1'],
+      ['ts-bust ts-dead', '✝', '✝ Олена загинула', 'p2'],
+      ['ts-bust ts-wmiss', '✗', 'Дозор: Іван — промах', 'p1'],
+    ]);
+    expect(strip.textContent).toBe(''); // видимі знаки — з CSS: textContent смуги — лише рядки підсумку
+  });
+
+  it('без пострілів — «⌖ 0»; привиди з невидимості — значок ◌ з числом, імена — підказкою; дозор з влучанням — ✓', () => {
+    const ghost = makeUnit({ id: 'a9', name: 'Привид <1>', side: 'alien', pos: { x: 9, y: 9 } });
+    const events: GameEvent[] = [{ type: 'unveil', unitId: 'a9' } as GameEvent, shot('p1', 'a1', true, 2)];
+    const s = alienTurnSummary(events, [...units, ghost], new Set());
+    const strip = dom(turnStripHtml(s, portrait));
+    const chips = [...strip.querySelectorAll<HTMLElement>('.ts-chip')].map((c) => [c.dataset.g, c.dataset.v, c.title]);
+    expect(chips).toEqual([
+      ['⌖', '0', 'Демони не атакували.'],
+      ['◌', '1', '◌ Привид <1> вистрілив із невидимості'],
+      ['◉', '0', 'Демонів у полі зору: 0'],
+    ]);
+    expect(strip.querySelector<HTMLElement>('.ts-whit')!.dataset.m).toBe('✓');
   });
 });

@@ -167,13 +167,18 @@ import { enemyMenuHtml, enemyMenuPlace, enemyMenuView } from './enemy-menu';
 import { FOLLOW_MARGIN_CELLS, FULL_VIEW, cellRectCss, followPoint, isZoomed, visibleWorld, type FieldView } from './field-zoom';
 import { previewCover } from './cover-ui';
 import {
+  alienTurnSummary,
   resultCardHtml,
-  summarizeAlienTurn,
+  turnStripHtml,
+  type AlienTurnSummary,
   TURN_PLATE_ACTING,
   TURN_PLATE_DONE,
   TURN_PLATE_MIN_MS,
   TURN_PLATE_SKIP,
+  TURN_STRIP_BUST,
+  TURN_STRIP_TITLE,
 } from './battle-feedback';
+import { portraitHtml } from './portrait';
 import { SKY_NAMES, districtFeature, missionSky, type AmbientBattleScene, type AmbientUnitView } from './ambient';
 import { battleDayLevel } from './daylight';
 
@@ -535,7 +540,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
 
   // Т.33: плашка ходу демонів. acting — анімації ще грають, хід гравця не починається; далі — підсумок до першої дії.
   // skip — пропуск плашки «діють» (Т.117), лише в ручному бою
-  type TurnPlate = { acting: boolean; skip: (() => void) | null; lines: string[] };
+  type TurnPlate = { acting: boolean; skip: (() => void) | null; summary: AlienTurnSummary | null };
   let plate: TurnPlate | null = null;
   let plateTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -559,7 +564,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const p: TurnPlate = {
       acting: deps.hasRaf(),
       skip: null,
-      lines: summarizeAlienTurn(mission.state.log.slice(prevLen), mission.state.units, visibleCells()),
+      summary: alienTurnSummary(mission.state.log.slice(prevLen), mission.state.units, visibleCells()),
     };
     plate = p;
     const finish = (): void => {
@@ -602,28 +607,73 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     dropPlate();
     plate =
       from === null
-        ? { acting: true, skip: null, lines: [] }
-        : { acting: false, skip: null, lines: summarizeAlienTurn(mission.state.log.slice(from), mission.state.units, visibleCells()) };
+        ? { acting: true, skip: null, summary: null }
+        : { acting: false, skip: null, summary: alienTurnSummary(mission.state.log.slice(from), mission.state.units, visibleCells()) };
   }
 
   function autoStopped(): void {
     if (plate?.acting === true) dropPlate();
   }
 
+  // п43.2 (Т.427, ADR-0282, варіант А): смуга «ХІД ДЕМОНІВ» над полем — значки з числами й бюсти загону.
+  // Видимі знаки — aria-hidden; рядки Т.33 лишаються прихованим підписом (читач екрана, textContent) і підказками.
+  let turnStripKey = '';
   function renderTurnPlate(): void {
     const box = el('bturn');
     box.classList.toggle('hidden', plate === null);
     box.classList.toggle('done', plate !== null && !plate.acting);
-    const acting = plate?.skip != null ? [...TURN_PLATE_ACTING, TURN_PLATE_SKIP] : [...TURN_PLATE_ACTING]; // в авто-бої пропуску немає
-    const lines = plate === null ? [] : plate.acting ? acting : [TURN_PLATE_DONE, ...plate.lines];
-    box.replaceChildren(
-      ...lines.map((t, i) => {
-        const d = document.createElement(i === 0 ? 'b' : 'div');
-        d.textContent = t;
-        if (t === TURN_PLATE_SKIP) d.className = 'bturn-skip';
-        return d;
-      })
-    );
+    // DOM — лише за зміни (як смуга загону): перемальовка кадру не губить підказку під курсором
+    const key = plate === null ? '' : [plate.acting, plate.skip !== null, ...(plate.summary?.lines ?? [])].join('\n');
+    if (key === turnStripKey && (plate === null || box.childElementCount > 0)) return;
+    turnStripKey = key;
+    if (plate === null) {
+      box.replaceChildren();
+      return;
+    }
+    const line = (tag: 'b' | 'div', t: string, cls: string): HTMLElement => {
+      const d = document.createElement(tag);
+      d.textContent = t;
+      d.className = cls;
+      return d;
+    };
+    const title = document.createElement('span');
+    title.className = 'ts-title';
+    title.setAttribute('aria-hidden', 'true');
+    title.dataset.t = TURN_STRIP_TITLE;
+    const kids: HTMLElement[] = [title];
+    if (plate.acting || plate.summary === null) {
+      kids.push(line('b', TURN_PLATE_ACTING[0], 'bturn-sr'), line('div', TURN_PLATE_ACTING[1], 'bturn-sr'));
+      if (plate.skip != null) kids.push(line('div', TURN_PLATE_SKIP, 'bturn-skip')); // в авто-бої пропуску немає
+    } else {
+      let n = 0;
+      const row = document.createElement('span');
+      row.className = 'ts-row';
+      row.setAttribute('aria-hidden', 'true');
+      row.innerHTML = turnStripHtml(plate.summary, (id) => portraitHtml(id, TURN_STRIP_BUST, 'ts' + n++ + '-'));
+      kids.push(row, line('b', TURN_PLATE_DONE, 'bturn-sr'), ...plate.summary.lines.map((t) => line('div', t, 'bturn-sr')));
+    }
+    box.replaceChildren(...kids);
+  }
+
+  // Смуга — у лівому куті поля (висоти сторінки не додає); праворуч угорі — місце кнопки «Усе поле».
+  // Угорі, а якщо там смуга накрила б більше живих бійців загону, ніж унизу, — унизу (технічний спосіб, ADR-0282).
+  function placeTurnStrip(box: HTMLElement): void {
+    const cv = document.getElementById('battle') as HTMLCanvasElement | null;
+    if (cv === null) return;
+    const fit = document.getElementById('bfit');
+    const reserve = fit !== null && !fit.hidden ? fit.offsetWidth + 12 : 0;
+    box.style.left = cv.offsetLeft + 8 + 'px';
+    box.style.maxWidth = Math.max(120, cv.clientWidth - 16 - reserve) + 'px';
+    const top = 8;
+    const bottom = Math.max(top, cv.clientHeight - box.offsetHeight - 8);
+    const k = cv.width > 0 ? cv.clientWidth / cv.width : 0;
+    const squad = (ui.mission?.state.units ?? []).filter((u) => u.side === 'player' && u.alive);
+    const covered = (y: number): number =>
+      squad.filter((u) => {
+        const r = cellRectCss(ui.view, u.pos, BCELL, k);
+        return r.left < 8 + box.offsetWidth && r.left + r.width > 8 && r.top < y + box.offsetHeight && r.top + r.height > y;
+      }).length;
+    box.style.top = cv.offsetTop + (covered(top) > covered(bottom) ? bottom : top) + 'px';
   }
 
   // Т.33: причина під неактивною плиткою — замість підпису (підпис — aria-label)
@@ -860,6 +910,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     renderEnemyMenu(mission);
     followMover(mission.state);
     renderFitButton();
+    if (plate !== null) placeTurnStrip(el('bturn')); // п43.2: після кнопки «Усе поле» — її місце відоме
     const cv = el<HTMLCanvasElement>('battle');
     const ctx = cv.getContext('2d');
     if (!ctx) return;
