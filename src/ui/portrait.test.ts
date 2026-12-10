@@ -26,7 +26,8 @@ describe('portraitCell', () => {
     });
     expect(['s1', 's3', 's5', 's7', 's9'].map((id) => portraitCell(id)!.col)).toEqual([0, 1, 2, 3, 0]);
     expect(['s2', 's4', 's6', 's8', 's10'].map((id) => portraitCell(id)!.col)).toEqual([4, 5, 6, 7, 4]);
-    expect(portraitCell('s13')).toEqual(portraitCell('s5')); // друге коло пулу імен (Іван 2) — те саме правило
+    expect(portraitCell('s13')).toEqual(portraitCell('s5')); // 13-й найм (Максим) — те саме правило
+    expect(portraitCell('s61')).toEqual(portraitCell('s5')); // друге коло пулу імен (Іван 2)
   });
 
   it('техномант в<N>: ряд 1, стать — за іменем штату (Зінаїда, Ярослав, …; «Микола» і «Любов» — явним переліком)', () => {

@@ -19,6 +19,8 @@ import {
   missionSquad,
   readySoldiers,
   type Roster,
+  SOLDIER_NAMES,
+  soldierName,
 } from './squad';
 import { createEconomy, HIRE_PRICE, hirePrice, spend } from './economy';
 import { createWorkshop, deployConsumables, equipItem, settleConsumables } from './workshop';
@@ -60,9 +62,10 @@ describe('squad: стартовий ростер', () => {
   it('валідація розміру: 0 і неціле → помилка; імена циклічні з номером', () => {
     expect(() => createRoster(0)).toThrow();
     expect(() => createRoster(2.5)).toThrow();
-    const r13 = createRoster(13);
-    expect(r13.soldiers.length).toBe(13);
-    expect(r13.soldiers[12].name).toBe('Іван 2');
+    const r61 = createRoster(61);
+    expect(r61.soldiers.length).toBe(61);
+    expect(r61.soldiers[12].name).toBe('Максим');
+    expect(r61.soldiers[60].name).toBe('Іван 2');
   });
 
   it('стартовий ростер детермінований', () => {
@@ -235,12 +238,12 @@ describe('squad: кадрування (П4.3, ADR-0021)', () => {
 
   it('імена циклічні: після вичерпання пулу — ім’я з номером, id унікальний', () => {
     const econ = createEconomy();
-    const r = createRoster(12); // увесь пул імен
+    const r = createRoster(SOLDIER_NAMES.length); // увесь пул імен
     const first = hireSoldier(econ, r);
-    expect(first.id).toBe('s13');
+    expect(first.id).toBe('s61');
     expect(first.name).toBe('Іван 2');
     const second = hireSoldier(econ, r);
-    expect(second.id).toBe('s14');
+    expect(second.id).toBe('s62');
     expect(second.name).toBe('Олена 2');
   });
 
@@ -512,9 +515,15 @@ describe('squad: П15.3 — витратники евакуйованого у �
 // --- Т.14: прогалини за мутаційним прогоном ---
 
 describe('squad: Т.14 — пул імен, межі розміру, причини відмов', () => {
-  it('пул імен: 12 імен за порядком, 13-й солдат — перше ім’я з номером', () => {
-    const pool = ['Іван', 'Олена', 'Тарас', 'Марія', 'Богдан', 'Софія', 'Дмитро', 'Ярина', 'Орест', 'Наталія', 'Андрій', 'Віра'];
-    expect(createRoster(13).soldiers.map((s) => s.name)).toEqual([...pool, 'Іван 2']);
+  it('пул імен: 60 унікальних за порядком (перші 12 — як до Issue #807), 61-й солдат — перше ім’я з номером', () => {
+    const first12 = ['Іван', 'Олена', 'Тарас', 'Марія', 'Богдан', 'Софія', 'Дмитро', 'Ярина', 'Орест', 'Наталія', 'Андрій', 'Віра'];
+    expect(SOLDIER_NAMES).toHaveLength(60);
+    expect(new Set(SOLDIER_NAMES).size).toBe(60);
+    expect(SOLDIER_NAMES.slice(0, 12)).toEqual(first12);
+    const names = createRoster(61).soldiers.map((s) => s.name);
+    expect(names.slice(0, 60)).toEqual(SOLDIER_NAMES);
+    expect(names[60]).toBe('Іван 2');
+    expect([soldierName(12), soldierName(59), soldierName(61), soldierName(120)]).toEqual(['Максим', 'Ада', 'Олена 2', 'Іван 3']);
   });
 
   it('розмір ростеру і загону: відмова називає причину; загін з одного — припустимий', () => {
@@ -537,16 +546,16 @@ describe('squad: Т.14 — пул імен, межі розміру, причи�
 });
 
 describe("squad: п16.2 — кар'єра в ростері (ADR-0147, EARS 1–3, 7)", () => {
-  it('стартовий ростер і найм: позивний і біографія за номером найму; з 13-го — з номером', () => {
-    const r = createRoster(12);
+  it('стартовий ростер і найм: позивний і біографія за номером найму; з 61-го — з номером', () => {
+    const r = createRoster(60);
     expect(r.soldiers.map((s) => r.careers[s.id].callsign)).toEqual(CALLSIGNS);
     expect(r.careers.s1).toEqual({ callsign: 'Крук', bio: BIOGRAPHIES[0], xp: 0, missions: 0, killsCounted: 0, role: null });
     const econ = createEconomy();
     econ.money = 1000;
-    const s13 = hireSoldier(econ, r);
-    expect(s13.id).toBe('s13');
-    expect(r.careers.s13.callsign).toBe('Крук 2');
-    expect(r.careers.s13.bio).toBe(BIOGRAPHIES[0]);
+    const s61 = hireSoldier(econ, r);
+    expect(s61.id).toBe('s61');
+    expect(r.careers.s61.callsign).toBe('Крук 2');
+    expect(r.careers.s61.bio).toBe(BIOGRAPHIES[0]);
   });
 
   it("звільнення прибирає кар'єру", () => {

@@ -17,23 +17,44 @@ import {
   settleCareer,
   xpToNextRank,
 } from './career';
+import { ENEMY_NAMES } from './enemies';
 import { makeSoldier } from './mission';
+import { SOLDIER_NAMES } from './squad';
 
 describe('career: пули позивних і біографій (EARS 1)', () => {
-  it('12 позивних і 12 біографій, без повторів', () => {
-    expect(CALLSIGNS).toHaveLength(12);
+  it('60 позивних (перші 12 — як до Issue #807) і 12 біографій, без повторів', () => {
+    expect(CALLSIGNS).toHaveLength(60);
     expect(BIOGRAPHIES).toHaveLength(12);
-    expect(new Set(CALLSIGNS).size).toBe(12);
+    expect(new Set(CALLSIGNS).size).toBe(60);
+    expect(CALLSIGNS.slice(0, 12)).toEqual([
+      'Крук',
+      'Шрам',
+      'Іскра',
+      'Тінь',
+      'Сокіл',
+      'Байт',
+      'Грім',
+      'Рись',
+      'Кремінь',
+      'Мла',
+      'Вольт',
+      'Оса',
+    ]);
+    // позивний не збігається з ім'ям ворога (лог бою «Дим: …») і з ім'ям оперативника (Issue #807)
+    const enemy = new Set(Object.values(ENEMY_NAMES).flat());
+    expect(CALLSIGNS.filter((c) => enemy.has(c) || SOLDIER_NAMES.includes(c))).toEqual([]);
     expect(new Set(BIOGRAPHIES).size).toBe(12);
   });
 
-  it('за порядковим номером; з 13-го — позивний з номером кола, біографія по колу', () => {
+  it('за порядковим номером; з 61-го — позивний з номером кола, біографія по колу (12)', () => {
     expect(newCareer(0)).toEqual({ callsign: 'Крук', bio: BIOGRAPHIES[0], xp: 0, missions: 0, killsCounted: 0, role: null });
     expect(newCareer(11).callsign).toBe('Оса');
-    expect(newCareer(12).callsign).toBe('Крук 2');
+    expect(newCareer(12).callsign).toBe('Пульс');
     expect(newCareer(12).bio).toBe(BIOGRAPHIES[0]);
-    expect(newCareer(25).callsign).toBe('Шрам 3');
-    expect(newCareer(25).bio).toBe(BIOGRAPHIES[1]);
+    expect(newCareer(59).callsign).toBe('Ґрафіт');
+    expect(newCareer(60).callsign).toBe('Крук 2');
+    expect(newCareer(121).callsign).toBe('Шрам 3');
+    expect(newCareer(121).bio).toBe(BIOGRAPHIES[1]);
   });
 });
 
@@ -123,7 +144,7 @@ describe('career: рядок втрати (EARS 7)', () => {
     c.missions = 3;
     s.kills = 4;
     expect(lossLine(s, c)).toBe('✝ Втрата: сержант «Крук» — 4 місії, 4 вбивства');
-    const r = newCareer(12);
+    const r = newCareer(60);
     s.kills = 1;
     expect(lossLine(s, r)).toBe('✝ Втрата: рекрут «Крук 2» — 1 місія, 1 вбивство');
     s.kills = 0;

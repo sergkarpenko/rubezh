@@ -141,7 +141,8 @@ describe('п27.3: вигляд голови черги', () => {
     expect(storyView(p)!.text).toBe(
       'Ми втратили «' + want.callsign + '» (' + want.name + '). Перша втрата «Рубежу» — позивний лишиться на стіні вузла.'
     );
-    expect(soldierLabel(p, 's14')).toEqual({ name: 'Олена 2', callsign: 'Шрам 2' });
+    expect(soldierLabel(p, 's14')).toEqual({ name: 'Злата', callsign: 'Ґлітч' });
+    expect(soldierLabel(p, 's62')).toEqual({ name: 'Олена 2', callsign: 'Шрам 2' });
   });
   it('усі 61 картка будує вигляд (і жодна не лишає {плейсхолдер})', () => {
     for (const c of STORY_CARDS) {

@@ -46,7 +46,9 @@ import {
 export const STARTING_ROSTER_SIZE = 6; // два повні загони + запас
 export const HEAL_TICKS_PER_HP = 2; // ADR-0021: 1 HP = 2 тики геосцени
 
-// Стартовий пул імен — фіксований, без RNG (детермінізм). Циклічно: «Іван», …, «Віра», «Іван 2»…
+// Стартовий пул імен — фіксований, без RNG (детермінізм). Чоловіче й жіноче чергуються (рід «-а/-я»
+// у text.ts і стать бюста за парністю id у portrait.ts); жіночі — на «-а/-я», чоловічі — ні.
+// Issue #807: 60 імен — без повторів і в найдовшій партії бота; понад пул — з номером кола («Іван 2»).
 export const SOLDIER_NAMES = [
   'Іван',
   'Олена',
@@ -60,7 +62,61 @@ export const SOLDIER_NAMES = [
   'Наталія',
   'Андрій',
   'Віра',
+  'Максим',
+  'Злата',
+  'Марек',
+  'Агата',
+  'Назар',
+  'Ельза',
+  'Томаш',
+  'Леся',
+  'Роман',
+  'Інга',
+  'Лукас',
+  'Уляна',
+  'Степан',
+  'Клара',
+  'Ян',
+  'Дана',
+  'Олег',
+  'Магда',
+  'Матео',
+  'Соломія',
+  'Юрій',
+  'Нора',
+  'Ларс',
+  'Тетяна',
+  'Захар',
+  'Хельга',
+  'Мілош',
+  'Аліна',
+  'Кирило',
+  'Лідія',
+  'Еміль',
+  'Марта',
+  'Віктор',
+  'Ніна',
+  'Нільс',
+  'Петра',
+  'Устим',
+  'Галина',
+  'Каспер',
+  'Ірма',
+  'Северин',
+  'Христя',
+  'Франц',
+  'Фрея',
+  'Данило',
+  'Ева',
+  'Хуго',
+  'Ада',
 ];
+
+// Ім'я оперативника за порядковим номером найму (0-based): «Іван», …, «Ада», «Іван 2»…
+export function soldierName(index: number): string {
+  const base = SOLDIER_NAMES[index % SOLDIER_NAMES.length];
+  return index < SOLDIER_NAMES.length ? base : base + ' ' + (Math.floor(index / SOLDIER_NAMES.length) + 1);
+}
 
 export interface Roster {
   soldiers: Unit[]; // живі солдати; загиблі вилучаються (перма-смерть)
@@ -85,9 +141,7 @@ export interface MissionAftermath {
 // id — порядковий номер. Спільне для старту партії і найму: лічильник hired
 // робить id/імена унікальними без RNG (детермінізм, ADR-0021).
 function rosterSoldier(index: number, preset: DifficultyPreset = DEFAULT_PRESET): Unit {
-  const base = SOLDIER_NAMES[index % SOLDIER_NAMES.length];
-  const name = index < SOLDIER_NAMES.length ? base : base + ' ' + (Math.floor(index / SOLDIER_NAMES.length) + 1);
-  const soldier = makeSoldier('s' + (index + 1), name);
+  const soldier = makeSoldier('s' + (index + 1), soldierName(index));
   const multipliers = DIFFICULTY_MULTIPLIERS[preset];
   // Apply HP bonus multiplier
   soldier.maxHp = Math.round(soldier.maxHp * multipliers.hpBonusMultiplier);
