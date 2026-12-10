@@ -733,6 +733,18 @@ test('сценарій приймання ADR-0030: партія → місія 
     }
     // плитка → обраний протокол: ефект, «Час ≈», «Дослідити»; причина — рядком (на дотику title не видно)
     await page.locator('#bv-place-0').click();
+    // #811 (зауваження власника 10.12.2026, варіант А): широка картка накриває «Місто · База» — перемикач схований,
+    // «✕» 28 × 28 у правому верхньому куті картки
+    await expect(page.locator('#geo-view')).toBeHidden();
+    const corner = await page.evaluate(() => {
+      const c = document.getElementById('bv-close')!.getBoundingClientRect();
+      const k = document.getElementById('bv-card')!.getBoundingClientRect();
+      return { w: c.width, h: c.height, right: k.right - c.right, top: c.top - k.top };
+    });
+    expect(corner.w, '«✕» 28 px').toBeGreaterThanOrEqual(28);
+    expect(corner.h, '«✕» 28 px').toBeGreaterThanOrEqual(28);
+    expect(corner.right, '«✕» біля правого краю картки').toBeLessThanOrEqual(12);
+    expect(corner.top, '«✕» біля верху картки').toBeLessThanOrEqual(12);
     await page.locator('#rc-prj-grenade').click();
     await expect(page.locator('#bv-card .rc-detail')).toContainText('зачіпає і своїх');
     await expect(page.locator('#bv-card .rc-detail .btn-why')).toHaveText('спершу «Регенеративний гель»');
@@ -740,6 +752,7 @@ test('сценарій приймання ADR-0030: партія → місія 
     await expect(page.locator('#btn-start-0')).toHaveText('Дослідити — 96 кр.');
     await expect(page.locator('#bv-card .rc-detail')).toContainText('Час ≈ 14 діб, з двома — 7');
     await page.locator('#bv-close').click();
+    await expect(page.locator('#geo-view'), '#811: картку закрито — перемикач знову видно').toBeVisible();
     await page.locator('#geo-view-city').click();
     await page.setViewportSize({ width: 1440, height: 900 });
     // «Як грати» на 1366 × 768: блок «Наука і спорядження» вміщується без прокрутки

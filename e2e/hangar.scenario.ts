@@ -142,6 +142,7 @@ test.describe('п39.2: «Ангар» з мишею', () => {
     await page.locator('#btn-hangar-forge').click();
     await expect(page.locator('#geo-view-base')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('[id^="btn-order-interceptor-"]').first()).toBeVisible();
+    await page.locator('#bv-close').click(); // #811: широка картка накриває «Місто · База»
     await page.locator('#geo-view-city').click();
     // «✦ Перехопити» з картки №3 — погоня саме №3; у погоні картина бази схована — посилання вимкнене
     await page.locator('#btn-hangar-chase-3').click();

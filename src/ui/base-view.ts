@@ -435,8 +435,12 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
       }
       deps.renderAll();
     };
-    if (btn.id === 'bv-close') select(null);
-    else if (btn.id.startsWith('bv-build-'))
+    if (btn.id === 'bv-close') {
+      select(null);
+      // #811 (аудит PR #812): «✕» зникає з картою — фокус клавіатури на закрите місце, а не на body (на десктопі з
+      // мишею широка картка ховає «Місто · База», тож шлях назад до перемикача — через картину)
+      document.getElementById('bv-place-' + place)?.focus({ preventScroll: true });
+    } else if (btn.id.startsWith('bv-build-'))
       act(() => startBuild(party.econ, party.research, party.base, place, btn.id.slice(9) as RoomKind, party.campaign.preset));
     else if (btn.id === 'bv-upgrade')
       act(() => startBuild(party.econ, party.research, party.base, place, party.base.places[place]!.kind, party.campaign.preset));

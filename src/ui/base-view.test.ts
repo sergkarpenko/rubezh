@@ -185,6 +185,7 @@ describe('п25.3: картина — місця й картки', () => {
     expect(q('#bv-card').classList.contains('left')).toBe(false);
     q('#bv-close').click();
     expect(q('#bv-card').classList.contains('hidden')).toBe(true);
+    expect(document.activeElement?.id, '#811: фокус — на закрите місце').toBe('bv-place-1');
   });
 
   it('підпис місця в будівництві покращення — новий рівень і години', () => {
