@@ -1904,6 +1904,10 @@
       #bresult:empty {
         display: none;
       }
+      /* Т.432: вікно зібране, але анімації останньої дії ще грають — показ після них (src/ui/battle.ts) */
+      #bresult.r-wait {
+        display: none;
+      }
       #bresult:has(.banner.lose) {
         border-color: #ff4d6d;
         box-shadow: 0 0 18px rgba(255, 77, 109, 0.3);

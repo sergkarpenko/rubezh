@@ -488,6 +488,7 @@ const battle = createBattleUI(ui, {
   afterFinish: () => {
     if (party !== null) storyTick(party, party.story);
   },
+  clock: () => performance.now(), // Т.432: тримання пози пострілу й пауза перед вікном результату — шкала міток rAF
 });
 
 // пR.2 (ADR-0037): ввід тактичного бою (клік/hover/клавіші, зведення режимів,
