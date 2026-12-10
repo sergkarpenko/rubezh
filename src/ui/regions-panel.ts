@@ -1,26 +1,13 @@
-// п19.4 (ADR-0159 п. 5, 15; EARS 8): регіони в UI — панель «Регіони» середньої колонки
-// (довіра смугою, частка дотації, ангари, «вийшов») і шар мапи геосцени (межі регіонів пунктиром,
-// підпис з довірою). Ядро не змінюється (ADR-0002): розклад — REGION_OF / regionOf, довіра —
+// п19.4 (ADR-0159 п. 5, 15; EARS 8): регіони в UI — дані району (довіра смугою, частка дотації, ангари, «вийшов»)
+// і шар мапи геосцени (межі регіонів пунктиром, підпис з довірою). п42.3 (ADR-0281, Р-А): панель «Райони» прибрано —
+// дані району показує картка тапом по мапі (src/ui/region-card.ts). Ядро не змінюється (ADR-0002): розклад — REGION_OF / regionOf, довіра —
 // party.campaign.regions, частка дотації — dailyAllowance з довірою одного регіону.
 // Тексти — рішення власника п19.4 (Т.207, кнопками).
 
-import {
-  REGION_GRID_H,
-  REGION_GRID_W,
-  REGION_IDS,
-  REGION_NAMES,
-  REGION_OF,
-  PATRON_LOSS_PCT,
-  TRUST_BONUS_MIN,
-  bonusActive,
-  totalTrust,
-  type RegionId,
-} from '../core/regions';
+import { REGION_GRID_H, REGION_GRID_W, REGION_IDS, REGION_NAMES, REGION_OF, type RegionId } from '../core/regions';
 import { dailyAllowance } from '../core/economy';
 import { allowancePct } from '../core/campaign';
 import type { Party } from '../core/save';
-import { el } from './dom';
-import { cityAlliesLine } from './decisions';
 import { CANVAS_PALETTES, type CanvasPalette } from '../core/canvas-palette';
 import { canvasPalette } from '../render';
 
@@ -29,7 +16,7 @@ import { canvasPalette } from '../render';
 export const OUT_WORD: Record<RegionId, string> = { west: 'вийшов', north: 'вийшли', east: 'вийшла', south: 'вийшли' };
 
 // Колір довіри: висока — ціан «Рубіжу», середня — бурштин, низька — червоний (межі — третини шкали).
-// п28.4 (ADR-0231): смуга довіри в панелі «Райони» — кольори теми (змінні index.html); мапа (канва) — trustColor
+// п28.4 (ADR-0231): смуга довіри в картці району (п42.3; була панель «Райони») — кольори теми (змінні index.html); мапа (канва) — trustColor
 export function trustCss(trust: number): string {
   return trust >= 70 ? 'rgb(var(--accent))' : trust >= 40 ? 'rgb(var(--action))' : '#ff6b6b';
 }
@@ -65,7 +52,6 @@ export const PATRON_BONUS_TEXT: Record<RegionId, string> = {
   east: 'черга «Кузні» −50 % часу (покровитель)',
   south: 'вербування −40 % (покровитель)',
 };
-const bonusText = (r: { patron?: true }, id: RegionId): string => (r.patron ? PATRON_BONUS_TEXT : BONUS_TEXT)[id];
 
 // п31.3 (ADR-0261 п. 3, макет набору 1): значок союзу — два кільця кольорів теми (акцент і дія), 16 px, біля назви
 // району з головою-союзником; підказка — слово чинного рядка («союз»), рядок «Союзники» лишається
@@ -73,67 +59,6 @@ export const ALLY_ICON =
   '<svg class="rg-ally" width="16" height="16" viewBox="0 0 16 16" role="img" aria-label="союз"><title>союз</title>' +
   '<circle cx="5.6" cy="8" r="4.2" fill="none" stroke="rgb(var(--action))" stroke-width="1.8"/>' +
   '<circle cx="10.4" cy="8" r="4.2" fill="none" stroke="rgb(var(--accent))" stroke-width="1.8"/></svg>';
-
-export function renderRegions(party: Party): void {
-  const box = el('regions');
-  box.innerHTML = '';
-  for (const id of REGION_IDS) {
-    const r = party.campaign.regions[id];
-    const row = document.createElement('div');
-    row.className = 'region' + (r.out ? ' out' : '');
-    row.id = 'region-' + id;
-    const trust = r.out ? 0 : r.trust;
-    const hangar = fightersIn(party, id);
-    const bonus = bonusActive(party.campaign.regions, id);
-    // один рядок на регіон: назва (з ангаром — «✈» і число), смуга довіри, довіра, частка дотації
-    row.innerHTML =
-      '<span class="rg-name">' +
-      REGION_NAMES[id] +
-      (bonus ? ' <span class="rg-bonus" title="Бонус: ' + bonusText(r, id) + '">' + (r.patron ? '★★' : '★') + '</span>' : '') +
-      (r.ally === true ? ' ' + ALLY_ICON : '') +
-      (hangar > 0
-        ? ' <span class="rg-hangar" title="Перехоплювачів в ангарі: ' + hangar + '">✈' + (hangar > 1 ? hangar : '') + '</span>'
-        : '') +
-      '</span><span class="rg-bar"><i style="width:' +
-      trust +
-      '%;background:' +
-      trustCss(trust) +
-      '"></i></span><span class="rg-trust">' +
-      (r.out ? '✗' : trust) +
-      '</span><span class="meta rg-share">' +
-      (r.out ? OUT_WORD[id] : regionShare(party, id) + '/добу') +
-      '</span>';
-    row.title = r.out
-      ? REGION_NAMES[id] + ': район вийшов — дотації немає'
-      : REGION_NAMES[id] +
-        ': довіра ' +
-        trust +
-        ' з 100 · частка дотації ' +
-        regionShare(party, id) +
-        '/добу · ' +
-        (bonus ? 'бонус: ' + bonusText(r, id) : 'бонус з довіри ' + TRUST_BONUS_MIN) +
-        (r.ally ? ' · союз' : '') +
-        (r.patron ? ' · покровитель: втрати довіри інших районів ×' + String(PATRON_LOSS_PCT / 100).replace('.', ',') : '');
-    box.appendChild(row);
-  }
-  const sum = document.createElement('div');
-  sum.className = 'meta';
-  sum.id = 'regions-total';
-  sum.textContent =
-    'Дотація разом: ' + dailyAllowance(party.campaign.preset, totalTrust(party.campaign.regions), allowancePct(party.campaign)) + '/добу';
-  box.appendChild(sum);
-  // п30.5 (ADR-0250; рішення власника «Як в ADR»): союзники з розвилок — міста й голова району (стовпчик назви
-  // району — 72 px, слово «союз» поруч із ★★ і ✈ не влазить, тож голова — у цьому рядку)
-  const allies = cityAlliesLine(party.campaign, party.campaign.regions);
-  if (allies !== null) {
-    const line = document.createElement('div');
-    line.className = 'meta decision';
-    line.id = 'regions-allies';
-    line.textContent = allies.text;
-    line.title = allies.title;
-    box.appendChild(line);
-  }
-}
 
 // Прямокутник регіону в клітинках (розклад REGION_OF — прямокутники; перевіряє тест).
 export function regionRect(id: RegionId): { x0: number; y0: number; x1: number; y1: number } {

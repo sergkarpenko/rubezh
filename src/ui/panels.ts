@@ -38,7 +38,8 @@ import {
   type InterceptChoice,
 } from '../core/intercept';
 import { REGION_IDS, REGION_NAMES, totalTrust, type RegionId } from '../core/regions';
-import { drawRegionsLayer, renderRegions } from './regions-panel';
+import { drawRegionsLayer } from './regions-panel';
+import { renderRegionCard } from './region-card';
 import { drawIncidentsLayer, incidentBlockReason } from './incidents-panel';
 import { armorShieldHtml } from './squad-strip';
 import type { IncidentReward } from '../core/incidents';
@@ -216,7 +217,7 @@ export interface Panels {
   renderFinances(): void;
   renderRoster(): void;
   renderInterceptCtx(): void;
-  renderRegions(): void; // п19.4: панель «Регіони» середньої колонки
+  renderRegions(): void; // п19.4; п42.3 (ADR-0281): панелі «Райони» немає — відкрита картка району тапом
   renderCampaign(): void; // П8.3: чипи кампанії + екран перемоги; п18.5 — загроза, мета, поразка
   nodeActions(): number; // Т.7: дії, що чекають гравця в «Операціях» (сигнал вкладки «Мапа» смуги на дотику)
 }
@@ -849,7 +850,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     renderFinances,
     renderRoster,
     renderInterceptCtx,
-    renderRegions: () => renderRegions(deps.getParty()),
+    renderRegions: () => renderRegionCard(deps.getParty()),
     renderCampaign,
     nodeActions,
   };

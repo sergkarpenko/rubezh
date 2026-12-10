@@ -572,7 +572,7 @@ test('сценарій приймання ADR-0030: партія → місія 
     await expect(page.locator('#ops button.mission').first()).toBeVisible();
     await expect(page.locator('#status-tabs, [data-tab]')).toHaveCount(0);
     // Т.128 (ADR-0117): іконки заголовків панелей колонки і кнопки вербування — у рядку перед текстом
-    await expectIcons(page, '#status section.panel:not(.hidden) h2 svg.h-icon', 22, 2, 'y'); // «Райони» (п39.2) і «Ростер» (п42.2: «Фінанси» прибрано)
+    await expectIcons(page, '#status section.panel:not(.hidden) h2 svg.h-icon', 22, 1, 'y'); // «Ростер» (п42.2: «Фінанси» прибрано; п42.3: «Райони» — картка на мапі)
     await expectIcons(page, '#ops-panel h2 svg.h-icon', 22, 1, 'y');
     // п19.4: середня колонка — три панелі (п28.2: інциденти — рядки «Операцій»); п39.2 (ADR-0276 п. 1) — лише «Ангар»,
     // «Мета кампанії» — смугою над мапою, «Райони» — у правій колонці
@@ -626,12 +626,12 @@ test('сценарій приймання ADR-0030: партія → місія 
           ops: r('ops-panel'),
           mid: r('mid'),
           status: r('status'),
-          regions: document.querySelectorAll('#regions .region').length,
+          regions: document.getElementById('regions-panel') === null,
         };
       });
     await page.setViewportSize({ width: 1366, height: 768 });
     const g = await geom();
-    expect(g.regions, 'рядків «Райони»').toBe(4);
+    expect(g.regions, 'панелі «Райони» немає (п42.3: картка тапом по мапі)').toBe(true);
     expect(g.map.width / 1366, 'частка ширини мапи на 1366 × 768').toBeGreaterThan(0.45);
     expect(g.map.width / 1366, 'частка ширини мапи на 1366 × 768').toBeLessThan(0.6);
     expect(g.ops.top, '«Операції» — під мапою (п28.2)').toBeGreaterThanOrEqual(g.map.bottom);
@@ -2638,7 +2638,7 @@ const GEO_TAB_PANELS: Readonly<Record<string, readonly string[]>> = {
   // п28.2: «Операції» — одразу під мапою; п39.2 (ADR-0276 п. 1): «Мета кампанії» — смугою над мапою, середня колонка —
   // «Ангар», «Райони» — у «Загоні» під «Фінансами» (п42.2, ADR-0281: «Фінанси» прибрано)
   map: ['Мета кампанії', 'Геосцена', 'Операції', 'Ангар'],
-  squad: ['Райони', 'Ростер загону'], // п42.2 (ADR-0281): «Фінанси» прибрано
+  squad: ['Ростер загону'], // п42.2 (ADR-0281): «Фінанси» прибрано; п42.3: «Райони» — картка тапом по мапі
   base: ['База'], // п25.3 (ADR-0209): картина бази; п25.4 (ADR-0210) — «Дослідження» і «Кузня» стали картками на ній
   // п28.3 (ADR-0230): вкладки «Журнал» немає — журнал значком у шапці (expectGeoTabs нижче)
 };
@@ -4741,7 +4741,9 @@ test('п28.4: теми кольору — перемикач у «Налашту
   await page.locator('#btn-new-game-start').click();
   const chip = () => page.evaluate(() => getComputedStyle(document.querySelector('#topbar .chip')!).boxShadow);
   expect(await chip(), 'чип шапки — акцент «Світанку»').toContain('rgb(209, 179, 253) 3px 0px 0px 0px inset');
-  const bar = page.locator('#regions .rg-bar i').first();
+  // п42.3 (ADR-0281, Р-А): смуга довіри — у картці району, що відкривається тапом по району на мапі («Порт», лівий верхній кут)
+  await page.locator('#geo').click({ position: { x: 40, y: 40 } });
+  const bar = page.locator('#region-card .rg-bar i');
   expect(await bar.evaluate((e) => getComputedStyle(e).backgroundColor), 'смуга довіри — акцент теми').toBe('rgb(209, 179, 253)');
   const icon = page.locator('svg [stroke="rgb(var(--accent))"]').first();
   expect(await icon.evaluate((e) => getComputedStyle(e).stroke), 'значок — акцент теми').toBe('rgb(209, 179, 253)');

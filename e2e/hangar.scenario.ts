@@ -98,7 +98,7 @@ const rect = (page: Page, sel: string) =>
   });
 
 test.describe('п39.2: «Ангар» з мишею', () => {
-  test('п39.2: 1366 × 768 і 1024 × 768 — смуга «Мети», «Ангар», «Райони» над «Ростером», без прокрутки', async ({ page }) => {
+  test('п39.2: 1366 × 768 і 1024 × 768 — смуга «Мети», «Ангар», «Ростер» (п42.3: без «Районів»), без прокрутки', async ({ page }) => {
     const errors = watchErrors(page);
     await page.setViewportSize({ width: 1366, height: 768 });
     await hangarParty(page);
@@ -112,22 +112,20 @@ test.describe('п39.2: «Ангар» з мишею', () => {
       const goal = await rect(page, '#goal-panel');
       const geo = await rect(page, '#geo-panel');
       const hangar = await rect(page, '#hangar-panel');
-      // п42.2 (ADR-0281): панель «Фінанси» прибрано — права колонка починається з «Районів», під ними «Ростер»
-      const regions = await rect(page, '#regions-panel');
+      // п42.2 (ADR-0281): панель «Фінанси» прибрано; п42.3 — «Райони» теж (картка тапом по мапі): права колонка — «Ростер»
       const roster = await rect(page, 'section.panel:has(#roster)');
       expect(goal.bottom, label + ': «Мета» — над мапою').toBeLessThanOrEqual(geo.top);
       expect(goal.height, label + ': смуга «Мети» — не вища за 100 px').toBeLessThanOrEqual(100);
-      expect(roster.top, label + ': «Ростер» — під «Районами»').toBeGreaterThanOrEqual(regions.bottom);
-      expect(Math.abs(regions.left - roster.left), label + ': «Райони» — у колонці «Ростера»').toBeLessThanOrEqual(1);
       expect(hangar.left, label + ': «Ангар» — праворуч від мапи').toBeGreaterThanOrEqual(geo.right);
+      expect(await page.locator('#regions-panel').count(), label + ': панелі «Райони» немає').toBe(0);
       if (w === 1366) {
-        expect(regions.left, label + ': права колонка — праворуч від «Ангара»').toBeGreaterThanOrEqual(hangar.right);
+        expect(roster.left, label + ': права колонка — праворуч від «Ангара»').toBeGreaterThanOrEqual(hangar.right);
         // усі картки й посилання — у виді без прокрутки колонки
         const last = await rect(page, '#btn-hangar-forge');
         expect(last.bottom, label + ': посилання в «Кузню» у виді').toBeLessThanOrEqual(h);
         expect(await page.locator('#mid').evaluate((m) => m.scrollHeight - m.clientHeight), label + ': колонка без прокрутки').toBe(0);
       } else {
-        expect(regions.top, label + ': «Ангар» — над «Районами» (одна колонка)').toBeGreaterThanOrEqual(hangar.bottom);
+        expect(roster.top, label + ': «Ангар» — над «Ростером» (одна колонка)').toBeGreaterThanOrEqual(hangar.bottom);
       }
       expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), label + ': сторінка не гортається').toBe(0);
     }
@@ -193,7 +191,7 @@ for (const win of [
           .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
           .map((p) => (p.querySelector('h2')?.textContent ?? '').trim())
       );
-      expect(vis, label + ': «Загін»').toEqual(['Райони', 'Ростер загону']); // п42.2: «Фінанси» прибрано
+      expect(vis, label + ': «Загін»').toEqual(['Ростер загону']); // п42.2: «Фінанси» прибрано; п42.3: «Райони» — картка на мапі
       // посилання в «Кузню» — вкладка «Вузол» з карткою «Кузні»
       await page.locator('#geo-tab-map').tap();
       await page.locator('#btn-hangar-forge').tap();

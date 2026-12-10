@@ -2149,7 +2149,7 @@ describePage('п28.2: права колонка без вкладок, «Опе�
   const titles = (sel: string): string[] =>
     Array.from(document.querySelectorAll(sel + ' > section.panel')).map((p) => p.querySelector('h2')!.textContent ?? '');
 
-  it('розмітка: у колонці — «Райони» й «Ростер загону» (п42.2) без вкладок; «Операції» — у зоні під мапою; «Збереження» — вікно поза колонкою (Т.128)', () => {
+  it('розмітка: у колонці — «Ростер загону» (п42.2; п42.3 — «Райони» карткою на мапі) без вкладок; «Операції» — у зоні під мапою; «Збереження» — вікно поза колонкою (Т.128)', () => {
     const col = htmlRaw.match(/<aside id="status">[\s\S]*?<\/aside>/)![0];
     expect(col).not.toContain('status-tabs');
     expect(col).not.toContain('data-tab');
@@ -2159,7 +2159,8 @@ describePage('п28.2: права колонка без вкладок, «Опе�
     const mid = htmlRaw.match(/<aside id="mid">[\s\S]*?<\/aside>/)![0];
     expect((mid.match(/<section class="panel"[^>]*data-gt="map">/g) ?? []).length).toBe(1); // п24.4: вкладка «Мапа» смуги
     expect(mid).toContain('<div id="fighter"></div>');
-    expect(col).toContain('<div id="regions"></div>');
+    expect(htmlRaw).not.toContain('id="regions"'); // п42.3 (ADR-0281, Р-А): панель «Райони» прибрано
+    expect($('region-card').parentElement!.id).toBe('geo-stage');
     expect($('campaign-goal').closest('#focus')).not.toBeNull();
     expect($('goal-panel').nextElementSibling!.id).toBe('geo-panel');
     expect(mid).not.toContain('incidents');
@@ -2193,12 +2194,12 @@ describePage('п28.2: права колонка без вкладок, «Опе�
     expect(document.querySelector('[id^="btn-order-interceptor-"]')).not.toBeNull();
   });
 
-  it('флоу: «Райони» й «Ростер загону» видно завжди; ключ вкладки колонки не читається і не пишеться', () => {
+  it('флоу: «Ростер загону» видно завжди; ключ вкладки колонки не читається і не пишеться', () => {
     localStorage.setItem('rubezh.settings.status-tab', 'base');
     startParty();
     expect(
       titles('#status').filter((_, k) => !document.querySelectorAll('#status > section.panel')[k]!.classList.contains('hidden'))
-    ).toEqual(['Райони', 'Ростер загону']); // п39.2: «Райони» — під «Фінансами»; п42.2 (ADR-0281): «Фінанси» прибрано
+    ).toEqual(['Ростер загону']); // п42.2 (ADR-0281): «Фінанси» прибрано; п42.3: «Райони» — картка тапом по мапі
     expect($('roster').textContent).toContain('оперативник');
     expect($('money').textContent).not.toBe('');
     expect(document.getElementById('status-tabs')).toBeNull();
@@ -3880,7 +3881,6 @@ describePage('Т.128: «Збереження» — вікно з «Меню» (A
     expect(heads.map((h) => h.textContent)).toEqual([
       'Ангар', // п39.2 (ADR-0276 п. 1): середня колонка — «Ангар»; «Мета кампанії» — смугою над мапою
       'База', // п25.3 (ADR-0209): картина бази у вкладці «Вузол» смуги на дотику (поза смугою схована)
-      'Райони', // п39.2: під «Фінансами»; п42.2 (ADR-0281): «Фінанси» прибрано — «Райони» першими
       'Ростер загону',
       'Збереження',
     ]);

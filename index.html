@@ -1316,52 +1316,118 @@
         color: rgb(var(--nk-62));
         font-size: 12px;
       }
-      /* п19.4 (ADR-0159 п. 15): «Регіони» — рядок регіону: назва, смуга довіри, число; під ними — частка дотації */
-      .region {
-        display: grid;
-        grid-template-columns: 72px minmax(0, 1fr) 28px 54px;
-        align-items: center;
-        column-gap: 8px;
-        margin: 0 0 6px;
+      /* п42.3 (Т.419; ADR-0281, Р-А): картка району тапом по мапі — біля точки тапу (--rc-x / --rc-y ставить
+         src/ui/region-card.ts); на телефоні — знизу над смугою вкладок (нижче, @media). Панель «Райони» прибрано */
+      #region-card {
+        position: absolute;
+        left: var(--rc-x, 8px);
+        top: var(--rc-y, 8px);
+        z-index: 4;
+        width: 230px;
+        box-sizing: border-box;
+        padding: 8px 12px 10px;
+        background: rgb(var(--nk-18a) / 0.95);
+        border: 1px solid rgb(var(--accent) / 0.7);
+        border-radius: 8px;
+        box-shadow:
+          0 6px 24px rgba(0, 0, 0, 0.6),
+          0 0 12px rgb(var(--accent) / 0.2);
+        font-size: 13px;
       }
-      .region .rg-share {
-        text-align: right;
+      #region-card .rc-head {
+        margin: 0 0 6px;
+        font-size: 15px;
+        color: rgb(var(--accent));
+      }
+      #region-card .rc-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        margin: 2px 0;
+      }
+      #region-card .rc-row b {
+        font-variant-numeric: tabular-nums;
         white-space: nowrap;
       }
-      .region .rg-hangar {
-        color: rgb(var(--accent));
-        font-size: 12px;
+      #region-card .meta {
+        margin-top: 4px;
       }
       /* п23.2 (ADR-0193): бонус високої довіри району — бурштинова зірка (палітра setting.md) */
-      .region .rg-bonus {
+      #region-card .rg-bonus {
         color: rgb(var(--action));
-        font-size: 12px;
       }
-      .region .rg-bar {
+      #region-card .rg-bar {
+        display: block;
         height: 6px;
+        margin: 2px 0 6px;
         border-radius: 3px;
         background: rgb(var(--nk-26b));
         overflow: hidden;
       }
-      .region .rg-bar i {
+      #region-card .rg-bar i {
         display: block;
         height: 100%;
       }
-      .region .rg-trust {
-        text-align: right;
-        font-variant-numeric: tabular-nums;
-      }
       /* п31.3 (ADR-0261 п. 3): значок союзу — два кільця 16 px біля назви району */
-      .region .rg-ally {
+      #region-card .rg-ally {
         vertical-align: -3px;
       }
       /* район вийшов — союз не діє (decisions.ts): значок приглушено, як і назву */
-      .region.out .rg-ally {
+      #region-card[data-out] .rg-ally {
         opacity: 0.45;
       }
-      .region.out .rg-name {
+      #region-card[data-out] .rc-name {
         color: rgb(var(--nk-62));
-        text-decoration: line-through;
+      }
+      /* мапа сховано (картина бази на місці мапи) — картки району немає */
+      #geo.bv-off ~ #region-card {
+        display: none;
+      }
+      @media (max-width: 599px), (max-height: 500px) {
+        #region-card {
+          position: fixed;
+          left: calc(8px + env(safe-area-inset-left, 0px));
+          right: calc(8px + var(--rc-right, env(safe-area-inset-right, 0px)));
+          top: auto;
+          bottom: calc(8px + var(--rc-bottom, env(safe-area-inset-bottom, 0px)));
+          width: auto;
+          z-index: 8;
+          font-size: 14px;
+        }
+      }
+      /* альбом телефона: мапа низька (568 × 320 — 320 × 180) — картка вужча й дрібніша, знизу ліворуч; праворуч від неї
+         мапу видно і тап по іншому району працює */
+      @media (max-height: 500px) and (orientation: landscape) {
+        #region-card {
+          right: auto;
+          width: 230px;
+          padding: 6px 10px 8px;
+          font-size: 12px;
+        }
+        #region-card .rc-head {
+          margin-bottom: 2px;
+          font-size: 13px;
+        }
+      }
+      /* шлях без миші й дотику: кнопки районів у порядку Tab — сховані, з фокусом стають рамкою на підпис району */
+      .region-key {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .region-key:focus-visible {
+        z-index: 5;
+        width: auto;
+        height: auto;
+        min-height: 30px;
+        padding: 2px 8px;
+        clip-path: none;
+        background: rgb(var(--bg) / 0.8);
+        color: rgb(var(--accent));
+        outline: 2px solid rgb(var(--accent));
       }
       /* п19.4: «Перехоплювачі» — картка на кожен перехоплювач; кнопки — рядом із відступом.
          п39.2 (ADR-0276 п. 2): картка «Ангара» — картинка 48 px ліворуч, праворуч заголовок, смуга HP і стан; дії — під ними */
@@ -5762,6 +5828,9 @@
             <!-- п25.3 (ADR-0209): картина бази — тло розрізу, місця й картка (src/ui/base-view.ts переносить у #base-slot
                  у смузі вкладок) -->
             <div id="base-view" class="hidden"></div>
+            <!-- п42.3 (ADR-0281, Р-А): картка району тапом по мапі і кнопки районів для клавіатури (src/ui/region-card.ts) -->
+            <div id="region-card" class="hidden" role="dialog" aria-labelledby="region-card-name"></div>
+            <div id="region-keys" role="group" aria-label="Райони"></div>
           </div>
           <!-- П7.5 (ADR-0027/0032): контекст-стрічка повітряного бою — ціль, статус, раунд, HP обох сторін -->
           <div id="ictx" class="hidden">
@@ -5837,12 +5906,7 @@
             <h2 data-icon="base">База</h2>
             <div id="base-slot"></div>
           </section>
-          <!-- п39.2 (ADR-0276 п. 1): «Райони» — під «Фінансами»; на смузі вкладок — у вкладці «Загін»; п42.2 (ADR-0281): панель
-               «Фінанси» прибрано — «Райони» першими -->
-          <section class="panel" id="regions-panel" data-gt="squad">
-            <h2 data-icon="geo">Райони</h2>
-            <div id="regions"></div>
-          </section>
+          <!-- п42.3 (ADR-0281, Р-А): панель «Райони» прибрано — дані району показує картка тапом по мапі (#region-card) -->
           <!-- п25.4 (ADR-0210): панелі «Дослідження» і «Кузня» стали картками «Лабораторії», «Кузні» й «Алхімічної»
                на картині бази (src/ui/research-panel.ts, src/ui/workshop-panel.ts) -->
           <section class="panel" data-gt="squad">
