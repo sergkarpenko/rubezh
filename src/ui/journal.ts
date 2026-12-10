@@ -186,7 +186,8 @@ export function createJournal(deps: JournalDeps): Journal {
       }
       if (e.type === 'shot' || e.type === 'grenade' || e.type === 'jet') warded.clear(); // п29.8: і струмінь
       if (msg) journal(msg.text, msg.cls, 'battle');
-      // П11.7 (ADR-0059): постріл/влучання/смерть → звук (drain-контур журналу); п27.6 — пачкою в порядку `soundOrder`
+      // П11.7 (ADR-0059): постріл/влучання/смерть → звук (drain-контур журналу); п27.6 — пачкою в порядку `soundOrder`;
+      // #816: подію з кадром черги анімацій озвучує кадр у мить старту (main.ts), журнал — лише решту
       batch.push(e);
       // Т.72: перше поранення чи смерть оперативника в бою з клітинками висадки — підказка «Можна евакуюватись», один раз за партію.
       const op = deps.isEvacOperative ?? (() => false);

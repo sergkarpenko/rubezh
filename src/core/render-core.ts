@@ -479,7 +479,13 @@ export interface GeoPulseAnim extends CalmFlag {
   dur: number;
   start: number | null;
 }
-export type Anim =
+// #816: події бою, чиї звуки грають на старті кадру (AnimEngine → onStart). Лише відображення: лог не змінюється
+export interface SfxFlag {
+  sfx?: GameEvent[];
+}
+// #816: ці події ядро пише раніше за постріл чи вибух, що їх спричинив (як `soundOrder`) — без свого кадру звучать з наступним
+const SFX_BEFORE_CAUSE: ReadonlySet<GameEvent['type']> = new Set<GameEvent['type']>(['death', 'shield', 'ward_hit', 'boss_shield']);
+export type Anim = (
   | MoveAnim
   | TracerAnim
   | DeathAnim
@@ -496,7 +502,9 @@ export type Anim =
   | JamAnim
   | VoiceAnim // п30.9 (ADR-0254)
   | WardAnim // п31.6 (Т.331)
-  | AppearAnim; // п43.4 (ADR-0282)
+  | AppearAnim // п43.4 (ADR-0282)
+) &
+  SfxFlag;
 
 // п31.6 (Т.331, ADR-0261 п. 6; 284 (а)): «Оберіг» заклинача — бульбашка виростає на цілі в черзі анімацій (після ходу
 // заклинача), а не з'являється з поточного стану на початку пачки. Несе `wardFx` (0 → WARD_AMOUNT), як влучання — HpFx.
@@ -868,6 +876,7 @@ export interface AnimEngineDeps {
   cancel: (handle: unknown) => void;
   draw: () => void; // повний кадр: clearRect + статика + анімаційний шар (урок П6.6)
   onIdle?: () => void; // П6.16: черга спорожніла після відтворення — рушій пішов у idle
+  onStart?: (a: Anim) => void; // #816: кадр став активним — звуки його подій (`sfx`)
 }
 export class AnimEngine {
   private queue: Anim[] = [];
@@ -889,7 +898,13 @@ export class AnimEngine {
   get now(): number {
     return this.lastNow;
   }
+  // #816: подія, чий звук гратиме кадр (поставлений у чергу), — журнал її не озвучує
+  private readonly voiced = new WeakSet<GameEvent>();
+  voices(e: GameEvent): boolean {
+    return this.voiced.has(e);
+  }
   push(...anims: Anim[]): void {
+    for (const a of anims) for (const e of a.sfx ?? []) this.voiced.add(e);
     this.queue.push(...anims);
     if (this.handle === null) this.handle = this.deps.schedule(this.frame);
   }
@@ -904,11 +919,17 @@ export class AnimEngine {
     this.lastNow = now;
     const a = this.queue[0];
     if (a !== undefined) {
-      if (a.start === null) a.start = now;
+      if (a.start === null) {
+        a.start = now;
+        this.deps.onStart?.(a);
+      }
       if (now - a.start >= a.dur) {
         this.queue.shift();
         const n = this.queue[0];
-        if (n !== undefined) n.start = now;
+        if (n !== undefined) {
+          n.start = now;
+          this.deps.onStart?.(n);
+        }
       }
     }
     this.deps.draw();
@@ -1111,8 +1132,35 @@ export function animsFromEvents(
     a.fog = true;
     anims.push(a);
   };
+  // #816: звук події — на старті її кадру (`sfx` кадру; AnimEngine кличе onStart). Подія без свого кадру звучить
+  // з попереднім кадром; «Щит», «Оберіг», щит боса й смерть без кадру — з наступним (ядро пише їх раніше за причину)
+  const sfxAt = new Map<number, number>(); // подія → кадр, заданий гілкою (смерть і її постріл чи вибух)
+  let carry: GameEvent[] = [];
+  const tagSfx = (from: number, to: number, a0: number): void => {
+    if (carry.length > 0 && a0 < anims.length) {
+      const a = anims[a0]; // перенесені — на перший кадр причини (трасер, вибух), а не на смерть після нього
+      a.sfx = [...carry, ...(a.sfx ?? [])];
+      carry = [];
+    }
+    for (let k = from; k < to; k++) {
+      const ev = events[k];
+      const own = sfxAt.get(k);
+      const at = own ?? (a0 < anims.length ? a0 : undefined);
+      if (at !== undefined) {
+        const a = anims[at];
+        (a.sfx ??= []).push(ev);
+      } else if (SFX_BEFORE_CAUSE.has(ev.type) || anims.length === 0) carry.push(ev);
+      else (anims[anims.length - 1].sfx ??= []).push(ev);
+    }
+  };
   let i = 0;
-  while (i < events.length) {
+  let si0 = 0;
+  let sa0 = 0;
+  for (;;) {
+    tagSfx(si0, i, sa0);
+    si0 = i;
+    sa0 = anims.length;
+    if (i >= events.length) break;
     const e = events[i];
     if (e.type === 'move') {
       const path: Vec2[] = [{ ...e.from }, { ...e.to }];
@@ -1171,6 +1219,8 @@ export function animsFromEvents(
           const ti = anims.length;
           tracer(shooter, victim.pos, next.hit, i + 1);
           if (next.hit) fx(ti, victim.id, -next.damage);
+          sfxAt.set(i + 1, ti); // #816: постріл — на трасер, смерть — на згасання силуета
+          sfxAt.set(i, anims.length);
           anims.push(makeDeathAnim(victim));
           // П14.4: число фатального пошкодження — після згасання силуета
           if (next.hit && next.damage > 0 && seen(victim.pos)) anims.push(makeDNumAnim(victim.pos, next.damage, false));
@@ -1183,13 +1233,10 @@ export function animsFromEvents(
       // Т.160: граната може вбити кількох — гранату шукаємо за всією серією
       // смертей від того самого кидача (раніше — лише за наступною подією, і
       // перший загиблий згасав до вибуху).
-      const series: Unit[] = [];
       let g = i;
       for (; g < events.length; g++) {
         const d = events[g];
         if (d.type !== 'death' || d.killerId !== e.killerId) break;
-        const v = byId.get(d.unitId);
-        if (v !== undefined) series.push(v);
       }
       const gr = events[g];
       if (gr !== undefined && (gr.type === 'grenade' || gr.type === 'jet') && gr.unitId === e.killerId) {
@@ -1206,7 +1253,13 @@ export function animsFromEvents(
           anims.push(makeBoomAnim(gr.center));
         }
         for (const h of gr.hits) fx(bi, h.unitId, -h.damage);
-        for (const v of series) anims.push(makeDeathAnim(v));
+        // #816: смерть серії — на згасання свого силуета (вибух — на перший кадр пари, як без смертей)
+        for (let k = i; k < g; k++) {
+          const v = byId.get((events[k] as Extract<GameEvent, { type: 'death' }>).unitId);
+          if (v === undefined) continue;
+          sfxAt.set(k, anims.length);
+          anims.push(makeDeathAnim(v));
+        }
         for (const h of gr.hits) {
           const t = byId.get(h.unitId);
           if (t !== undefined && seenUnit(t)) anims.push(dmgNum(t.pos, t.id, h.damage, g));
@@ -1372,6 +1425,7 @@ export function animsFromEvents(
     }
     i++; // turn — не анімується; overwatch(armed:false) ядра не логує
   }
+  if (carry.length > 0 && anims.length > 0) (anims[anims.length - 1].sfx ??= []).push(...carry);
   return anims;
 }
 
