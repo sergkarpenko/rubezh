@@ -2065,8 +2065,10 @@ describePage('П11.6: критичний флоу «дослідити → ви�
     btn('rc-itm-grenade').click();
     btn('btn-order-grenade').click();
     passDay();
-    expect($('forge-store').textContent).toContain('Регенеративний гель 1');
-    expect($('forge-store').textContent).toContain('Імпульсна граната 1');
+    // п44.2 (ADR-0284): склад — значками з числом, назва — в aria-label значка
+    const store = [...$('forge-store').querySelectorAll('.rc-chip')].map((c) => c.getAttribute('aria-label'));
+    expect(store).toContain('Регенеративний гель 1');
+    expect(store).toContain('Імпульсна граната 1');
     btn('bv-close').click();
 
     // 3. ЕКІПІРУВАТИ: s1 — граната, s2 — аптечка (перші дві картки ростеру)

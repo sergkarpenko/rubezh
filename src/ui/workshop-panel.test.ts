@@ -23,6 +23,8 @@ let party: Party;
 let busy: boolean;
 let journal: ReturnType<typeof vi.fn>;
 const q = (sel: string): HTMLElement => document.querySelector<HTMLElement>(sel)!;
+// п44.2 (ADR-0284): склад — значки з числом; назва з числом — у aria-label значка
+const chips = (sel: string): (string | null)[] => [...q(sel).querySelectorAll('.rc-chip')].map((c) => c.getAttribute('aria-label'));
 const b = (id: string): HTMLButtonElement => document.getElementById(id) as HTMLButtonElement;
 const sci = (spec: 'researcher' | 'alchemist' | 'mechanic', done: number, id = 'в1') => ({ id, name: 'Зінаїда', spec, done });
 
@@ -66,7 +68,11 @@ describe('п25.4: картка «Кузні» — вкладки, плитки, 
     expect([...document.querySelectorAll('.rc-tabs button')].map((x) => x.textContent)).toEqual(['Спорядження', 'Зброя', 'Модулі']);
     expect(FORGE_GROUPS[0].ids).toEqual(['medkit', 'grenade', 'optics', 'armor', 'gun-module', 'light-armor', 'breach-charge', 'jammer']);
     expect([...document.querySelectorAll('.rc-tile')].map((x) => x.id)).toEqual(FORGE_GROUPS[0].ids.map((id) => 'rc-itm-' + id));
-    expect(q('#rc-itm-medkit').textContent).toContain('не досліджено');
+    // п44.2 (ADR-0284, плитка Б): картинка й рядок стану — замок; назва й «не досліджено» — у підказці й aria-label
+    expect(q('#rc-itm-medkit').textContent).toBe('🔒');
+    expect(q('#rc-itm-medkit').getAttribute('aria-label')).toBe('Регенеративний гель, не досліджено');
+    expect(q('#rc-itm-medkit').title).toBe('Регенеративний гель');
+    expect(document.querySelectorAll('.rc-tile .itm-icon[aria-hidden="true"]')).toHaveLength(FORGE_GROUPS[0].ids.length);
     b('rc-fgrp-1').click();
     expect(document.querySelectorAll('.rc-tile')).toHaveLength(ALL_FORGE_WEAPONS.length);
     expect(document.querySelectorAll('.rc-tile .wpn-icon')).toHaveLength(ALL_FORGE_WEAPONS.length);
@@ -74,7 +80,7 @@ describe('п25.4: картка «Кузні» — вкладки, плитки, 
     party.workshop.store.launcher = 1;
     party.workshop.modded = { jet: { scope: 2 } };
     b('rc-fgrp-0').click();
-    expect(q('#forge-store').textContent).toContain('Гранатомет «Грім» 1 · Паромет «Гейзер» + Приціл 2');
+    expect(chips('#forge-store')).toEqual(['Гранатомет «Грім» 1', 'Паромет «Гейзер» + Приціл 2']);
     b('rc-fgrp-2').click();
     expect([...document.querySelectorAll('.rc-tile')].map((x) => x.id)).toEqual(['rc-itm-scope', 'rc-itm-mag', 'rc-itm-long-barrel']);
     expect(document.getElementById('workshop')).toBeNull();
@@ -108,8 +114,8 @@ describe('п25.4: картка «Кузні» — вкладки, плитки, 
     for (let i = 0; i < WORKSHOP_CATALOG.medkit.ticks; i++) workshopTick(party.workshop);
     b('rc-itm-medkit').click();
     expect(q('#forge-queue').textContent).toBe('порожня — «Кузня» стоїть');
-    expect(q('#forge-store').textContent).toContain('Регенеративний гель 1');
-    expect(q('#rc-itm-medkit').textContent).toContain('є 1');
+    expect(chips('#forge-store')).toEqual(['Регенеративний гель 1']);
+    expect(q('#rc-itm-medkit').textContent).toBe(WORKSHOP_CATALOG.medkit.cost + ' кр. · ×1');
   });
 
   it('склад на старті — «порожній»; у бою «Замовити» вимкнено; помилка ядра — у журнал без кидка', () => {
@@ -162,6 +168,9 @@ describe('п25.4: картка «Кузні» — вкладки, плитки, 
     b('btn-order-armor').click();
     expect(party.workshop.queue[0]).toMatchObject({ id: 'armor', ticksLeft: 18 });
     expect(q('#interceptor-order').textContent).toContain('Перехоплювач · 160 кр. · 36 тіків');
+    // п44.2 (ADR-0284): у рядку перехоплювача — його готова картинка з «Ангара» (fighter-cards, перша клітинка)
+    expect(q('#interceptor-order .rc-fighter').getAttribute('aria-hidden')).toBe('true');
+    expect(q('#interceptor-order .rc-fighter').style.backgroundImage).toContain('fighter-cards');
   });
 
   it('itemState і forgeGroupOf — плашка й вкладка виробу', () => {
@@ -225,7 +234,8 @@ describe('п25.4: картка «Алхімічної» — черги, скла
     b('btn-brew-stim').click();
     expect(party.workshop.brew).toEqual([{ id: 'stim', ticksLeft: 12 }]);
     expect(q('#brew-line-0').textContent).toBe('Стимулятор — ' + ticksText(12));
-    expect(q('#brew-store').textContent).toBe('Стимулятор 0 · Щит 0 · Еліксир чемпіона 0 · Димова шашка 0'); // п29.10: і шашка
+    expect(chips('#brew-store')).toEqual(['Стимулятор 0', 'Щит 0', 'Еліксир чемпіона 0', 'Димова шашка 0']); // п29.10: і шашка
+    expect(document.querySelectorAll('#brew-store .itm-icon, .rc-recipe .itm-icon')).toHaveLength(8); // п44.2: картинки рецептів
     expect(document.getElementById('bv-demolish')).not.toBeNull(); // «Алхімічну» зносять
     expect(trophyListText({ champion: 1, demon: 2 })).toBe('демон 2, чемпіон 1');
   });

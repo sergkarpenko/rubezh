@@ -4351,6 +4351,8 @@ for (const win of [
   { width: 1024, height: 768, touch: false },
   { width: 1194, height: 834, touch: true },
   { width: 1280, height: 600, touch: false }, // п27.7 (ADR-0226, 245 (а)): на `main` — до 19 px прокрутки
+  { width: 1366, height: 657, touch: false }, // п44.2 (аудит PR #822): ноутбук 1366 × 768 у браузері — картинки рецептів 21 px
+  { width: 1440, height: 760, touch: false },
 ]) {
   test.describe(`п25.4: картки в наповненому стані — ${win.width} × ${win.height}`, () => {
     test.use({ hasTouch: win.touch, viewport: { width: win.width, height: win.height } });

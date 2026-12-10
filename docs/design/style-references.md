@@ -530,3 +530,13 @@ Seamless top-down ground texture for a tactical game battle map of a dark otherw
 
 **storm** (новий чат, одна сцена 16:9): вузька цегляна вулиця, барикада з перекинутого латунного трамвая й мішків, хвиля демонів з магентового сяйва; «Buildings have only plain dark windows, pipes, fire escapes and simple glowing light strips; there are NO signs, NO shop signs, NO neon lettering, NO billboards, NO symbols anywhere.»
 
+
+## Т.436 — картинки предметів «Кузні» й рецептів казана (п44.2, ADR-0284)
+
+Перевірено 10.12.2026 сесією Claude у Chrome власника, модель «Hydrogen», один чат, чотири аркуші 2 × 2 (1024 × 1024) ≈ 6 хв. Перше повідомлення з «Generate an image (not text).» дало текст-переписаний промпт; спрацювало меню «+» → «Створити зображення» (поле «Опишіть зображення») і повний промпт там. Сирці й атлас — файли проєкту `t436/`; конвертер — `scripts/assets/convert_items_t436.py`.
+
+**Аркуш 1** (база для решти): «Game item icon sheet: a 2x2 grid of FOUR separate objects, each centered in its own quadrant with wide empty margins, objects never touch or overlap. Painted semi-realistic mobile strategy game art: 3/4 view from slightly above, dark gunmetal and polished brass metal with glowing cyan accents and small amber lights, cyberpunk + technomagic + steampunk setting, soft light from top-left, crisp clean silhouettes, readable at 52 pixels. No text, no letters, no numbers, no labels, no frames, no grid lines. Background: flat pure chroma green #00FF00 everywhere, no shadows on the background, NO green color on the objects.» + чверті: регенеративний гель (латунний інжектор з ціановим гелем), імпульсна граната, кібернетичне око, важка броня (кіраса з наплічниками).
+
+**Аркуші 2–3** — продовженням: «Another sheet in EXACTLY the same style, scale, lighting and flat pure chroma green #00FF00 background …»: легка броня (вийшла важкою — запасна), гарматний модуль перехоплювача, пробивний заряд, глушник; приціл, магазин, ствол, димова шашка («no digits, no screens with numbers»).
+
+**Аркуш 4** — довгий промпт дав «I encountered an error»; короткий (≈ 400 знаків) «Same style and green #00FF00 background, 2x2 grid …» пройшов: стимулятор (шприц-флакон з бурштиновою рідиною), щит (колба в латунній клітці, ціан), еліксир чемпіона (кришталева пляшка, фіолетовий), легка броня (тонкий жилет без наплічників).
