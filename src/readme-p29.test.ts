@@ -19,6 +19,9 @@ import {
   SIEGE_STORM_TRUST,
 } from './core/siege';
 import { STORY_CARDS } from './core/story';
+import { THREAT_PER_DAY } from './core/campaign';
+import { ADVISOR_TEXTS } from './ui/advisor';
+import { STOP_BANNER_LINES } from './ui/stop-banner';
 import { FINALE_ESCORT, FINALE_ESCORT_BY_PRESET } from './core/third-goal';
 import { CAST_RANGE, MEND_AMOUNT, WARD_AMOUNT } from './core/combat';
 import { ENEMY_KINDS, ENEMY_ORDER, GOLEM_LIMIT, SOLO_KINDS, SWARM_LIMIT, SWARM_SIZE } from './core/enemies';
@@ -227,5 +230,14 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
     expect(readme).toContain('програна — +' + LAST_STAND_LOST + ' загрози і повтор через добу');
     expect(readme).toContain(STORY_CARDS.length + ' сюжетних карток (');
     expect(readme).toContain('«Облога: доба N з ' + SIEGE_DAYS + '» і шкала з ' + SIEGE_DAYS + ' клітинок');
+  });
+
+  // п41.8 (Т.415, ADR-0279, ADR-0280): поради Яреми, схема «Перша доба», плашка зупинки — числа коду
+  it('Фаза 41: поради Яреми, «Перша доба», плашка зупинки', () => {
+    expect(Object.keys(ADVISOR_TEXTS)).toHaveLength(7); // «ще сім карток навчання» — словом
+    expect(readme).toContain('Поради Куратора Яреми для новачка — ще сім карток навчання');
+    expect(readme).toContain('кінець доби: загроза +' + THREAT_PER_DAY + ');');
+    expect(STOP_BANNER_LINES).toBe(3); // «до трьох» — словом
+    expect(readme).toContain('(до трьох, далі «ще N — у журналі»;');
   });
 });
