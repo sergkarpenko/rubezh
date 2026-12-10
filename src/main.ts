@@ -9,7 +9,7 @@
 
 import { baseTick, hireCutPct, sensorRadar } from './core/base';
 import { tabStop } from './ui/tab-stop';
-import { advanceTime, geoDay } from './core/geo';
+import { advanceTime, geoClock, geoDay } from './core/geo';
 import { SCENARIOS, scenarioParty, type ScenarioId } from './core/scenarios';
 import { chooseBranch, chooseRole, hireSoldier, hospitalTick, isBankrupt, readySoldiers } from './core/squad';
 import { completeAssault } from './core/assault';
@@ -47,7 +47,8 @@ import { victoryScore } from './ui/campaign-panel';
 import { createPanels, gateCell, inAirCombat, readyToIssue } from './ui/panels';
 import { BCELL, GCELL } from './ui/grid';
 // Т.43: зупинки кнопок часу («До події», «+1 доба») — модуль src/ui/time-control.ts.
-import { geoHotkey, isSpaceForEvent, runTime, type RunMode } from './ui/time-control';
+import { geoHotkey, isLogHotkey, isSpaceForEvent, runTime, type RunMode, type StopFacts } from './ui/time-control';
+import { createStopBanner, type StopBanner } from './ui/stop-banner';
 // Т.43: рядок «Наступний крок» (Т.80 — у заголовку «Геосцени») — модуль src/ui/next-step.ts.
 import { nextStep, renderNextStep, showStepTarget, type StepTarget } from './ui/next-step';
 import { initGoalStrip } from './ui/goal-strip';
@@ -344,6 +345,25 @@ const OVERLAY_IDS = [
 function overlayOpen(): boolean {
   return OVERLAY_IDS.some((id) => !el(id).classList.contains('hidden'));
 }
+// Т.414 (ADR-0280): рядки плашки зупинки — ті самі, що журнал написав про події тіку зупинки; одужання (рядка журналу
+// немає) — «У строю: ім'я «позивний»»
+function stopLines(p: Party, stop: StopFacts): string[] {
+  const out: string[] = [];
+  for (const e of stop.sources) {
+    const t = journalUI.lineOf(e);
+    if (t !== undefined) out.push(t);
+  }
+  for (const id of stop.recovered) {
+    const s = p.roster.soldiers.find((u) => u.id === id);
+    const c = p.roster.careers[id];
+    if (s !== undefined) out.push('У строю: ' + s.name + (c ? ' «' + c.callsign + '»' : ''));
+  }
+  return out;
+}
+// Т.414 (ADR-0280): журнал поза боєм — вікно поверх гри (клас ставить src/ui/log-badge.ts)
+function logModalOpen(): boolean {
+  return document.body.classList.contains('log-modal');
+}
 // Т.73: безпечна кнопка кожного вікна для Esc — у порядку, в якому Esc перебирає вікна (таблиця плану);
 // екрана перемоги кампанії (campaign-victory) тут немає — Esc його не закриває
 const OVERLAY_ESC_CLOSE: Record<string, string> = {
@@ -395,6 +415,7 @@ function focusTopbarOpener(): void {
 // Смуга вкладок і значок журналу — посилання для renderAll; null до ініціалізації DOM (node-середовище тестів модулів).
 // п28.2: вкладок статус-колонки «Загін · Вузол» немає (ADR-0229).
 let geoTabs: GeoTabs | null = null; // п24.4 (ADR-0203): смуга вкладок геосцени на дотику
+let stopBanner: StopBanner | null = null; // Т.414 (ADR-0280): плашка зупинки часу під шапкою
 let logBadge: LogBadge | null = null; // Т.268 (ADR-0219), п28.2 (ADR-0229), п39.3: журнал поза боєм — з «Меню»
 let baseView: BaseView | null = null; // п25.3 (ADR-0209): картина бази «Місто · База» і вкладка «Вузол»
 let stepTarget: StepTarget | null = null; // Т.79: ціль рядка «Наступний крок» з останнього renderAll
@@ -717,6 +738,7 @@ const geoAnim = new AnimEngine({
 function adoptParty(p: Party): Party {
   fromScenario = false; // Т.361: нова чи завантажена партія — слот «Авто» знову пишеться (сценарій ставить true після)
   journalUI.adopt(p);
+  stopBanner?.hide(); // Т.414: плашка — про зупинку цієї партії
   // п18.3: поразка за загрозою (сейв) — гру закінчено, як банкрутство
   gameOver = isBankrupt(p.econ, p.roster, p.campaign.preset, p.campaign.regions, hireCutPct(p.base)) || p.campaign.status === 'поразка';
   victoryDismissed = false; // П8.3a: нова/завантажена партія — екран перемоги показується знову
@@ -905,11 +927,13 @@ function renderAll(): void {
   geoTabs?.setAttention('map', panels.nodeActions());
   geoTabs?.setAttention('squad', ui.mission !== null || gameOver ? 0 : readyToIssue(party));
   logBadge?.sync(ui.mission !== null); // Т.268, п39.3: число нових і крапка «Меню» — після записів цього renderAll
+  if (ui.mission !== null || gameOver) stopBanner?.hide(); // Т.414: у бою й після кінця гри плашки зупинки немає
   if (ui.mission) battle.renderBattle();
   else {
     promptRole();
     story.sync(); // п27.3: сюжетна картка — після вікна ролі; до навчання, щоб картка навчання сховалась під нею
     tutorialObserve(); // п24.5: картки геосцени (у бою — після кадру, afterRender)
+    stopBanner?.place(); // Т.414 (аудит PR #790): шапка й картка навчання могли змінити висоту
   }
   // п24.2 (ADR-0201; 185 (в)): після перемикання геосцена ↔ бій — поле бою чи «Наступний крок» у полі зору;
   // наприкінці renderAll — шапка бою і смуга загону вже на місці, поле там, де його побачить гравець
@@ -1039,6 +1063,7 @@ function exitToStart(): void {
 if (typeof document !== 'undefined') {
   el('btn-tick').onclick = () => {
     if (!ui.mission && !story.pending()) {
+      stopBanner?.hide(); // Т.414: час рушив — плашка попередньої зупинки зникає
       partyTick();
       renderAll();
     }
@@ -1048,9 +1073,18 @@ if (typeof document !== 'undefined') {
   const runClock = (mode: RunMode): void => {
     if (ui.mission || party === null) return;
     const p = party;
+    stopBanner?.hide(); // Т.414: час рушив — плашка попередньої зупинки зникає
+    let stop = null as StopFacts | null; // задає onStop у прогоні
     // п27.3 (рішення власника «Стоїть»): поки в черзі сюжетна картка, час геосцени стоїть
-    runTime(mode, p, partyTick, () => ui.mission !== null || gameOver || inAirCombat(p) || story.pending());
-    renderAll();
+    runTime(
+      mode,
+      p,
+      partyTick,
+      () => ui.mission !== null || gameOver || inAirCombat(p) || story.pending(),
+      (f) => (stop = f)
+    );
+    renderAll(); // журнал пише рядки подій прогону — плашка бере ті самі
+    if (stop !== null && ui.mission === null && !gameOver) stopBanner?.show(geoClock(p.geo), stopLines(p, stop));
   };
   el('btn-day').onclick = () => runClock('day');
   el('btn-event').onclick = () => runClock('event');
@@ -1061,10 +1095,18 @@ if (typeof document !== 'undefined') {
   document.addEventListener('pointerdown', () => (keyboardFocus = false), true);
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Tab') keyboardFocus = true;
+    // Т.414 (ADR-0280): L — журнал поза боєм (вікно поверх гри); вдруге — закрити. Під іншим вікном не діє.
+    if (isLogHotkey(ev)) {
+      if (party === null || screens?.current() !== 'гра' || ui.mission || overlayOpen() || logBadge?.on() !== true) return;
+      ev.preventDefault();
+      logBadge.toggle();
+      return;
+    }
     const hotkey = geoHotkey(ev);
     if (hotkey === null && !isSpaceForEvent(ev, keyboardFocus)) return;
     if (party === null || screens?.current() !== 'гра') return;
     if (overlayOpen()) return; // Т.43; Т.73: та сама перевірка overlayOpen()
+    if (logModalOpen()) return; // Т.414: під вікном журналу час не рушить
     if (hotkey !== null) {
       if (ui.mission) return;
       const target = el<HTMLButtonElement>(hotkey === 'day' ? 'btn-day' : hotkey === 'tick' ? 'btn-tick' : 'next-step');
@@ -1193,6 +1235,7 @@ if (typeof document !== 'undefined') {
     markRead: () => journalUI.markRead(),
     tabbed: () => geoTabs?.on() ?? false,
   });
+  stopBanner = createStopBanner({ openJournal: () => logBadge?.setOpen(true) });
   // п25.3 (ADR-0209): картина бази; док — до «Перехоплювачів» (рішення власника Т.257), «Лабораторія» / «Кузня» —
   // до своїх панелей колонки «Вузол» (до п25.4); тут лише зв'язування зі станом і журналом
   baseView = createBaseView({
@@ -1365,15 +1408,17 @@ if (typeof document !== 'undefined') {
         return;
       }
     }
+    if (logModalOpen()) logBadge?.setOpen(false); // Т.414: Esc закриває вікно журналу, як «✕»
   });
   // Т.75: пастка фокусу — Tab і Shift+Tab ходять по колу всередині відкритого вікна (вікно — за порядком Esc)
   document.addEventListener('keydown', (ev) => {
     if (ev.key !== 'Tab') return;
     // п16.4: вікно вибору ролі — поверх інших, першим
     // п27.3 (аудит PR #591): сюжетна картка — модальна, як вікно ролі
-    const box = ['role-dialog', 'story-card', ...Object.keys(OVERLAY_ESC_CLOSE), 'campaign-victory', 'campaign-defeat']
-      .map((id) => el(id))
-      .find((o) => !o.classList.contains('hidden'));
+    const box =
+      ['role-dialog', 'story-card', ...Object.keys(OVERLAY_ESC_CLOSE), 'campaign-victory', 'campaign-defeat']
+        .map((id) => el(id))
+        .find((o) => !o.classList.contains('hidden')) ?? (logModalOpen() ? el('journal') : undefined); // Т.414
     if (box === undefined) return;
     const items = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
       (e) => !(e as HTMLButtonElement).disabled && !e.hidden && e.closest('.hidden') === null && tabStop(e)

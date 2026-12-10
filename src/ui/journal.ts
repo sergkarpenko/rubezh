@@ -75,6 +75,8 @@ export interface Journal {
   // Т.268 (ADR-0219): лічильник записів, доданих після останнього прочитання (значок журналу на дотику)
   unread(): number;
   markRead(): void;
+  // Т.414 (ADR-0280): рядок журналу, написаний про цю подію геосцени, науки чи цеху (плашка зупинки часу); немає — undefined
+  lineOf(e: object): string | undefined;
 }
 
 export function createJournal(deps: JournalDeps): Journal {
@@ -87,6 +89,7 @@ export function createJournal(deps: JournalDeps): Journal {
   let seenRecruited = 0; // п25.3: новобранці «Казарм», про яких журнал уже написав (лічильник base.recruited)
   let seenWorkshopLog = 0; // П11.6: seen-трекінг подій цеху
   let unread = 0; // Т.268: нові записи, яких гравець ще не бачив
+  const lines = new WeakMap<object, string>(); // Т.414: подія → її рядок (плашка зупинки часу)
 
   function journal(text: string, cls = '', cat: LogCat = 'geo'): void {
     const li = document.createElement('li');
@@ -123,7 +126,10 @@ export function createJournal(deps: JournalDeps): Journal {
       const e = log[seenGeoLog];
       if (e.type === 'probe_detected') knownDetected.add(e.probeId);
       const msg = geoEventText(e, knownDetected, log, p.campaign); // п33.6: загроза — з множником щабля НГ+
-      if (msg) journal(msg.text, msg.cls);
+      if (msg) {
+        journal(msg.text, msg.cls);
+        lines.set(e, msg.text);
+      }
       // П9.2: «Ремонт завершено» — подія ядра; підказка один раз за партію.
       if (e.type === 'fighter_repair_done' && claimHint(p.hints, 'repair')) {
         journal('Підказка: перехоплювач відремонтований і знову боєготовий — можна перехоплювати.');
@@ -222,7 +228,10 @@ export function createJournal(deps: JournalDeps): Journal {
         recruit = true;
       }
       const msg = researchEventText(e, recruit);
-      if (msg) journal(msg.text, msg.cls, 'base');
+      if (msg) {
+        journal(msg.text, msg.cls, 'base');
+        lines.set(e, msg.text); // Т.414
+      }
       deps.onResearchSound?.(e); // п27.6 (ADR-0225)
     }
   }
@@ -232,8 +241,12 @@ export function createJournal(deps: JournalDeps): Journal {
   function drainWorkshopLog(): void {
     const log = deps.workshopLog();
     for (; seenWorkshopLog < log.length; seenWorkshopLog++) {
-      const msg = workshopEventText(log[seenWorkshopLog]);
-      if (msg) journal(msg.text, msg.cls, 'base');
+      const e = log[seenWorkshopLog];
+      const msg = workshopEventText(e);
+      if (msg) {
+        journal(msg.text, msg.cls, 'base');
+        lines.set(e, msg.text); // Т.414
+      }
     }
   }
 
@@ -266,6 +279,7 @@ export function createJournal(deps: JournalDeps): Journal {
     markRead: () => {
       unread = 0;
     },
+    lineOf: (e) => lines.get(e),
   };
 }
 

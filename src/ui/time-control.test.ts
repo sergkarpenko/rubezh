@@ -7,7 +7,19 @@
 import { describe, expect, it } from 'vitest';
 import type { Probe } from '../core/geo';
 import { createParty, type Party } from '../core/save';
-import { geoHotkey, isSpaceForEvent, runTime, shouldStop, stopEvents, takeSnapshot, type RunMode, type StopEvent } from './time-control';
+import {
+  geoHotkey,
+  isLogHotkey,
+  isSpaceForEvent,
+  runTime,
+  shouldStop,
+  stopEvents,
+  stopFacts,
+  takeSnapshot,
+  type RunMode,
+  type StopEvent,
+  type StopFacts,
+} from './time-control';
 
 function probe(id: string, detected: boolean): Probe {
   return {
@@ -295,5 +307,72 @@ describe('Т.98: гарячі клавіші геосцени (geoHotkey)', () =
     document.body.appendChild(t);
     expect(geoHotkey(ev({ code: 'KeyD', key: 'd' }, t))).toBeNull();
     t.remove();
+  });
+});
+
+// Т.414 (ADR-0280): плашка зупинки — події тіку зупинки з їхніми записами журналів і id тих, хто одужав
+describe('Т.414: факти зупинки (stopFacts) і onStop прогону', () => {
+  it('джерела — самі записи журналів ядра; одужання — id оперативника; прихований зонд і «доба» — не джерела', () => {
+    const p = createParty(42);
+    const id = p.roster.soldiers[0].id;
+    p.roster.hospital[id] = 5;
+    const before = takeSnapshot(p);
+    TICKS.probe_detected(p);
+    TICKS.landed_hidden(p);
+    TICKS.nothing(p);
+    TICKS.produced(p);
+    TICKS.recovered(p);
+    const f = stopFacts(p, before);
+    expect(f.events).toEqual(['probe_detected', 'produced', 'recovered']);
+    expect(f.sources).toEqual([p.geo.log[p.geo.log.length - 3], p.workshop.log[p.workshop.log.length - 1]]);
+    expect(f.sources[0]).toBe(p.geo.log[p.geo.log.length - 3]); // той самий об'єкт — журнал знає його рядок
+    expect(f.recovered).toEqual([id]);
+  });
+
+  it('onStop — лише на зупинці подією режиму, з фактами тіку зупинки', () => {
+    const p = createParty(42);
+    let n = 0;
+    const got: StopFacts[] = [];
+    const ticks = runTime(
+      'event',
+      p,
+      () => {
+        n++;
+        if (n === 2) TICKS.nothing(p);
+        if (n === 4) TICKS.project_completed(p);
+      },
+      () => false,
+      (f) => got.push(f)
+    );
+    expect(ticks).toBe(4);
+    expect(got.map((f) => f.events)).toEqual([['project_completed']]);
+    const q = createParty(42);
+    const none: StopFacts[] = [];
+    expect(
+      runTime(
+        'day',
+        q,
+        () => TICKS.project_completed(q),
+        () => false,
+        (f) => none.push(f)
+      )
+    ).toBe(48);
+    expect(none).toEqual([]); // «+1 доба» на протоколі не стає — плашки немає
+  });
+});
+
+describe('Т.414: клавіша L — журнал', () => {
+  const ev = (init: KeyboardEventInit, target?: EventTarget): KeyboardEvent => {
+    const e = new KeyboardEvent('keydown', { code: 'KeyL', key: 'l', bubbles: true, ...init });
+    if (target) Object.defineProperty(e, 'target', { value: target });
+    return e;
+  };
+  it('фізична L без модифікаторів і утримання; з поля вводу — ні', () => {
+    expect(isLogHotkey(ev({}))).toBe(true);
+    expect(isLogHotkey(ev({ key: 'д' }))).toBe(true); // українська розкладка — та сама клавіша
+    expect(isLogHotkey(ev({ code: 'KeyJ', key: 'j' }))).toBe(false);
+    for (const m of ['ctrlKey', 'metaKey', 'altKey', 'shiftKey', 'repeat'] as const) expect(isLogHotkey(ev({ [m]: true }))).toBe(false);
+    expect(isLogHotkey(ev({}, document.createElement('input')))).toBe(false);
+    expect(isLogHotkey(ev({}, document.createElement('button')))).toBe(true);
   });
 });

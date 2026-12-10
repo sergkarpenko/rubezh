@@ -40,29 +40,49 @@ export function takeSnapshot(party: Party): TickSnapshot {
   };
 }
 
+// Т.414 (ADR-0280): події зупинки разом з їхніми джерелами — записами журналів ядра (рядок про кожен пише журнал
+// застосунку) і id оперативників, що одужали (рядка журналу про одужання немає); з них — плашка зупинки часу.
+export interface StopFacts {
+  events: StopEvent[];
+  sources: object[]; // записи geo / research / workshop log у порядку журналів
+  recovered: string[]; // id оперативників, що повернулися зі шпиталю в загін
+}
+
+export function stopFacts(party: Party, before: TickSnapshot): StopFacts {
+  const events: StopEvent[] = [];
+  const sources: object[] = [];
+  const add = (ev: StopEvent, src: object): void => {
+    if (!events.includes(ev)) events.push(ev);
+    sources.push(src);
+  };
+  for (const e of party.geo.log.slice(before.geoLog)) {
+    if (e.type === 'probe_detected') add('probe_detected', e);
+    else if (e.type === 'probe_landed') {
+      if (party.geo.probes.some((u) => u.id === e.probeId && u.detected)) add('probe_landed', e);
+    } else if (e.type === 'fighter_repair_done') add('repair_done', e);
+    else if (e.type === 'base_assault' || e.type === 'assault_lost') add('assault', e);
+    // п36.7: «Обряд» — як інцидент; #778: «Штурм району» облоги — так само (інакше «+1 доба» проскакує вікно 12 год)
+    else if (e.type === 'incident_spawned' || e.type === 'rite_spawned' || e.type === 'storm_spawned') add('incident', e);
+  }
+  // порядок подій — як до Т.414: наука (протокол, приміщення), цех, одужання
+  const sci = party.research.log.slice(before.researchLog);
+  for (const e of sci) if (e.type === 'project_completed') add('project_completed', e);
+  // п25.3 (рішення власника Т.257 «Зупиняти + рядок «Казарми»»): готове приміщення бази — лише «До події», як виріб «Кузні»
+  for (const e of sci) if (e.type === 'built') add('built', e);
+  // п19.6 (рішення власника «А. Додати тут»): готовий перехоплювач — та сама зупинка «Кузні», що й предмет
+  for (const e of party.workshop.log.slice(before.workshopLog)) {
+    if (e.type === 'produced' || e.type === 'interceptor_produced') add('produced', e);
+  }
+  const inRoster = new Set(party.roster.soldiers.map((s) => s.id));
+  const recovered = before.hospital.filter((id) => party.roster.hospital[id] === undefined && inRoster.has(id));
+  if (recovered.length > 0) events.push('recovered');
+  return { events, sources, recovered };
+}
+
 // Події зупинки, що сталися після відбитка `before`.
 // Приземлення невиявленого зонда подією не є (туман: гравець про нього не знає).
 export function stopEvents(party: Party, before: TickSnapshot): StopEvent[] {
-  const out: StopEvent[] = [];
-  for (const e of party.geo.log.slice(before.geoLog)) {
-    if (e.type === 'probe_detected') out.push('probe_detected');
-    else if (e.type === 'probe_landed') {
-      if (party.geo.probes.some((u) => u.id === e.probeId && u.detected)) out.push('probe_landed');
-    } else if (e.type === 'fighter_repair_done') out.push('repair_done');
-    else if (e.type === 'base_assault' || e.type === 'assault_lost') out.push('assault');
-    // п36.7: «Обряд» — як інцидент; #778: «Штурм району» облоги — так само (інакше «+1 доба» проскакує вікно 12 год)
-    else if (e.type === 'incident_spawned' || e.type === 'rite_spawned' || e.type === 'storm_spawned') out.push('incident');
-  }
-  const sci = party.research.log.slice(before.researchLog);
-  if (sci.some((e) => e.type === 'project_completed')) out.push('project_completed');
-  // п25.3 (рішення власника Т.257 «Зупиняти + рядок «Казарми»»): готове приміщення бази — лише «До події», як виріб «Кузні»
-  if (sci.some((e) => e.type === 'built')) out.push('built');
-  // п19.6 (рішення власника «А. Додати тут»): готовий перехоплювач — та сама зупинка «Кузні», що й предмет
-  const forge = party.workshop.log.slice(before.workshopLog);
-  if (forge.some((e) => e.type === 'produced' || e.type === 'interceptor_produced')) out.push('produced');
-  const inRoster = new Set(party.roster.soldiers.map((s) => s.id));
-  if (before.hospital.some((id) => party.roster.hospital[id] === undefined && inRoster.has(id))) out.push('recovered');
-  return out;
+  return stopFacts(party, before).events;
 }
 
 export function shouldStop(mode: RunMode, events: StopEvent[]): boolean {
@@ -72,14 +92,19 @@ export function shouldStop(mode: RunMode, events: StopEvent[]): boolean {
 // Прогін часу: до MAX_RUN_TICKS тіків, зупинка після тіку з подією режиму або
 // коли час далі не йде (`halted`: бій, повітряний бій, банкрутство) чи кампанію
 // щойно завершено. Повертає число зроблених тіків.
-export function runTime(mode: RunMode, party: Party, tick: () => void, halted: () => boolean): number {
+// Т.414: `onStop` — зупинка на події режиму; отримує факти тіку, що зупинив прогін (плашка зупинки).
+export function runTime(mode: RunMode, party: Party, tick: () => void, halted: () => boolean, onStop?: (facts: StopFacts) => void): number {
   let done = 0;
   while (done < MAX_RUN_TICKS && !halted()) {
     const before = takeSnapshot(party);
     tick();
     done++;
     if (party.campaign.status !== before.campaignStatus) break;
-    if (shouldStop(mode, stopEvents(party, before))) break;
+    const facts = stopFacts(party, before);
+    if (shouldStop(mode, facts.events)) {
+      onStop?.(facts);
+      break;
+    }
   }
   return done;
 }
@@ -121,4 +146,13 @@ export function geoHotkey(ev: KeyboardEvent): GeoHotkey | null {
   const t = ev.target;
   if (t instanceof HTMLElement && isTypingElement(t)) return null;
   return key;
+}
+
+// Т.414 (ADR-0280; рішення власника): L — журнал поза боєм, за фізичною клавішею, як D / T / N. Без утримання і
+// модифікаторів (Ctrl+L — рядок адреси браузера); з поля вводу не діє.
+export function isLogHotkey(ev: KeyboardEvent): boolean {
+  if (ev.code !== 'KeyL') return false;
+  if (ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey) return false;
+  const t = ev.target;
+  return !(t instanceof HTMLElement && isTypingElement(t));
 }

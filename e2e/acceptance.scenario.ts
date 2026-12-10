@@ -202,6 +202,35 @@ async function openJournalFromMenu(page: Page, touch = false): Promise<void> {
   await expect(page.locator('#btn-log-expand')).toBeFocused();
 }
 
+// Т.414 (ADR-0280): розгорнутий журнал поза боєм — модальне вікно поверх гри: у межах вікна браузера, над шапкою
+// (центр шапки накрито тлом чи вікном), «✕» зверху; стрічка — не менше `minLog` px
+async function expectJournalWindow(page: Page, label: string, minLog = 120): Promise<void> {
+  await expect(page.locator('body'), `${label}: журнал — вікно поверх гри`).toHaveClass(/log-modal/);
+  const m = await page.evaluate(() => {
+    const r = document.getElementById('journal')!.getBoundingClientRect();
+    const x = document.getElementById('btn-log-expand')!.getBoundingClientRect();
+    const head = document.getElementById('topbar')!.getBoundingClientRect();
+    return {
+      top: r.top,
+      bottom: r.bottom,
+      left: r.left,
+      right: r.right,
+      vw: window.innerWidth,
+      vh: window.innerHeight,
+      log: document.getElementById('log')!.clientHeight,
+      close: document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2)?.id,
+      head: document.elementFromPoint(head.left + head.width / 2, head.top + head.height / 2)?.closest('#topbar') === null,
+    };
+  });
+  expect(m.top, `${label}: вікно журналу у вікні`).toBeGreaterThanOrEqual(0);
+  expect(m.left).toBeGreaterThanOrEqual(0);
+  expect(m.right).toBeLessThanOrEqual(m.vw);
+  expect(m.bottom).toBeLessThanOrEqual(m.vh);
+  expect(m.log, `${label}: стрічка журналу`).toBeGreaterThanOrEqual(minLog);
+  expect(m.close, `${label}: «✕» журналу зверху`).toBe('btn-log-expand');
+  expect(m.head, `${label}: шапка — під вікном журналу`).toBe(true);
+}
+
 // Т.123 (ADR-0114): векторні іконки — svg заданого розміру в межах своєї кнопки і по її центру (іконка
 // над підписом, як канва на main: у рядку з підписом кнопка вкладки ширшає на 16 px); малюнок у сітці
 // 24 × 24 з запасом на половину лінії (getBBox — справжні межі з дугами й відносними відрізками).
@@ -682,11 +711,8 @@ test('сценарій приймання ADR-0030: партія → місія 
     await expect(page.locator('#btn-log-expand')).toHaveText('✕');
     const open = await fits();
     expect(open.page).toBeLessThanOrEqual(open.win);
-    expect(open.journal.bottom).toBeLessThanOrEqual(open.win);
-    // на місці «Операцій»: та сама зона, мапу не накриває
-    expect(Math.abs(open.journal.top - open.ops.top), 'журнал — на місці «Операцій»').toBeLessThanOrEqual(1);
-    expect(open.journal.top).toBeGreaterThanOrEqual(open.ops.top - 1);
-    expect(open.log).toBeGreaterThanOrEqual(200);
+    // Т.414 (ADR-0280): вікном поверх гри (до Т.414 — на місці «Операцій»)
+    await expectJournalWindow(page, '1440 × 900', 200);
     await page.locator('#btn-log-expand').click();
     await expect(page.locator('#journal')).toBeHidden();
     await expect(page.locator('#btn-menu'), 'п39.3: фокус — на «Меню», звідки відкривали').toBeFocused();
@@ -2686,28 +2712,16 @@ async function expectGeoTabs(page: Page, label: string, tabbed: boolean): Promis
     }
   }
   // п28.3 (ADR-0228 EARS 2, 5): три вкладки; п39.3 (ADR-0276 п. 3): журнал — пункт «Журнал» у «Меню» (до п39.3 — значок у
-  // шапці); журнал замість панелей вкладки під шапкою, над смугою
+  // шапці); Т.414 (ADR-0280): журнал — вікно поверх гри (до Т.414 — замість панелей вкладки під шапкою, над смугою)
   expect(await nav.locator('button').count(), `${label}: вкладки «Мапа · Загін · Вузол»`).toBe(3);
   await openJournalFromMenu(page, true);
-  const j = await page.evaluate(() => {
-    const vis = (e: Element): boolean => (e as HTMLElement).checkVisibility({ checkVisibilityCSS: true });
-    const r = document.getElementById('journal')!.getBoundingClientRect();
-    return {
-      panels: [...document.querySelectorAll('#layout section.panel')].filter(vis).map((p) => p.id),
-      top: r.top,
-      head: document.getElementById('topbar')!.getBoundingClientRect().bottom,
-      x: document.getElementById('btn-log-expand')!.textContent,
-    };
-  });
-  expect(j.panels, `${label}: розгорнутий журнал — замість панелей вкладки`).toEqual(['journal']);
-  expect(j.top, `${label}: журнал під шапкою`).toBeGreaterThanOrEqual(j.head);
-  expect(j.x, `${label}: «✕» журналу`).toBe('✕');
+  await expectJournalWindow(page, label);
+  await expect(page.locator('#btn-log-expand'), `${label}: «✕» журналу`).toHaveText('✕');
   await page.locator('#btn-log-expand').tap();
   await expect(page.locator('#journal'), `${label}: «✕» — назад до вкладки`).toBeHidden();
-  await openJournalFromMenu(page, true); // «Наступний крок» з розгорнутого журналу — журнал згорнуто
-  // «Наступний крок» (зонд приземлився) з вкладки «Вузол» і розгорнутого журналу — «Мапа» і кнопка місії між шапкою і смугою
+  // «Наступний крок» (зонд приземлився) з вкладки «Вузол» — «Мапа» і кнопка місії між шапкою і смугою (Т.414: під вікном
+  // журналу «Наступного кроку» не видно — його натискають після «✕»)
   await page.locator('#next-step').tap();
-  await expect(page.locator('#journal'), `${label}: «Наступний крок» згортає журнал`).toBeHidden();
   await expect(page.locator('#geo-tab-map'), `${label}: «Наступний крок» відкриває «Мапу»`).toHaveClass(/active/);
   const m = await page.evaluate(() => {
     const r = document.activeElement!.getBoundingClientRect();
@@ -3280,17 +3294,7 @@ for (const win of [
       // аудит PR #749: крапка — поза потоком, «Меню» не ширшає — шапка від неї не вищає (на 568 × 320 було 84 → 130 px)
       const headNoDot = await page.locator('#topbar').evaluate((e) => e.getBoundingClientRect().height);
       expect(headDot, `${label}: шапка з крапкою на «Меню» не вища, ніж без неї`).toBeLessThanOrEqual(headNoDot);
-      const j = await page.evaluate(() => {
-        const r = document.getElementById('journal')!.getBoundingClientRect();
-        return {
-          top: r.top,
-          bottom: r.bottom,
-          h: document.getElementById('log')!.clientHeight,
-          head: document.getElementById('topbar')!.getBoundingClientRect().bottom,
-        };
-      });
-      expect(j.top, `${label}: журнал під шапкою`).toBeGreaterThanOrEqual(j.head - 1);
-      expect(j.h, `${label}: стрічка журналу видна`).toBeGreaterThan(0);
+      await expectJournalWindow(page, label, 1); // Т.414 (ADR-0280): вікно поверх гри (до Т.414 — під шапкою)
       await page.locator('#btn-log-expand').click();
       await expect(page.locator('#journal'), `${label}: «✕» ховає журнал`).toBeHidden();
       await expect(menu, `${label}: фокус — на «Меню»`).toBeFocused();
@@ -3661,14 +3665,10 @@ test('п28.2: «Операції» під мапою — усі старти, п
     expect(m.tabs, w + ' × ' + h + ': вкладок колонки немає').toBe(0);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
-  // журнал — з «Меню» (п39.3; до п39.3 — значок з мишею); відкритий — на місці «Операцій»
+  // журнал — з «Меню» (п39.3; до п39.3 — значок з мишею); Т.414 (ADR-0280): відкритий — вікном поверх гри (до Т.414 — на
+  // місці «Операцій»)
   await openJournalFromMenu(page);
-  const j = await page.evaluate(() => {
-    const a = document.getElementById('journal')!.getBoundingClientRect();
-    const b = document.getElementById('ops-panel')!.getBoundingClientRect();
-    return [Math.round(a.top - b.top), Math.round(a.height - b.height)];
-  });
-  expect(j, 'журнал — на місці «Операцій»').toEqual([0, 0]);
+  await expectJournalWindow(page, '1440 × 900', 200);
   await page.locator('#btn-log-expand').click();
   await expect(page.locator('#journal')).toBeHidden();
   // старт з «Операцій»: «✦ 2» — погоня другим перехоплювачем; рядок зонда — без кнопок
@@ -3735,14 +3735,8 @@ test.describe('Т.268: iPad в альбомі пальцем — значок ж
     await expect(page.locator('#btn-menu')).not.toHaveClass(/menu-news/);
     const read = (await page.locator('#geo-view').boundingBox())!;
     expect([read.x, read.y], '«Місто · База» не зсувається, коли журнал відкрито (аудит PR #587)').toEqual([city.x, city.y]);
-    const under = await page.evaluate(
-      () =>
-        document.getElementById('journal')!.getBoundingClientRect().top -
-        document.getElementById('geo-panel')!.getBoundingClientRect().bottom
-    );
-    expect(under, 'розгорнутий журнал не накриває мапу').toBeGreaterThanOrEqual(-0.5);
-    await page.locator('#btn-day').tap(); // з відкритим журналом нові записи прочитані
-    await expect(page.locator('#btn-menu')).not.toHaveClass(/menu-news/);
+    // Т.414 (ADR-0280): журнал — вікно поверх гри (до Т.414 — на місці «Операцій», мапу не накривав; під вікном час не рушить)
+    await expectJournalWindow(page, 'iPad в альбомі');
     await page.locator('#btn-log-expand').tap();
     await expect(page.locator('#journal')).toBeHidden();
     await page.locator('#btn-day').tap();
@@ -3819,8 +3813,10 @@ test.describe('Т.268: телефон 844 × 390 — значок журналу
     await openJournalFromMenu(page, true);
     await expect(page.locator('#btn-menu-log-count'), 'журнал відкрито — записи прочитані').toBeHidden();
     await expect(page.locator('#btn-menu')).not.toHaveClass(/menu-news/);
-    await page.locator('#geo-tab-base').tap(); // вкладка згортає журнал
+    await expectJournalWindow(page, '844 × 390'); // Т.414 (ADR-0280): вікно поверх гри — смугу вкладок накрито
+    await page.locator('#btn-log-expand').tap(); // до Т.414 журнал згортала й вкладка
     await expect(page.locator('#journal')).toBeHidden();
+    await page.locator('#geo-tab-base').tap();
     await page.locator('#bv-place-0').tap();
     await expect(page.locator('#bv-card')).toHaveAttribute('data-room', 'lab');
     const card = await page.evaluate(() => {
@@ -4123,9 +4119,12 @@ for (const win of [
       expect(await shown()).toBeNull();
       if (win.journal === true) {
         await openJournalFromMenu(page, true); // п39.3: журнал — з «Меню»
+        // Т.414 (ADR-0280): журнал — вікно поверх гри, під ним час не рушить: «✕» — і далі тіки (до Т.414 тікали з
+        // відкритим журналом, і картку навчання показувало поверх нього — #646)
+        await expectJournalWindow(page, win.name);
+        await page.locator('#btn-log-expand').tap();
       }
       for (let i = 0; i < MAX_TICKS_TO_MISSION && (await shown()) === null; i++) await page.locator('#btn-tick').tap();
-      if (win.journal === true) await expect(page.locator('#journal')).not.toHaveClass(/expanded/); // #646
       // геометрія: картка у вікні, над смугою вкладок (якщо є), без перекриття підсвіченого; кнопки ≥ 44
       const geometry = (): Promise<{
         card: number[];
