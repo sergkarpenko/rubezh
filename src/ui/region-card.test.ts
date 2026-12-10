@@ -43,7 +43,8 @@ describe('п42.3: картка району', () => {
     expect(regionShare(party, 'north')).toBe(10); // 75 × 55 / 400 = 10,3
     expect(card().querySelector<HTMLElement>('.rg-bar i')!.style.width).toBe('55%');
     expect(text('.rg-bonus')).toBeUndefined();
-    expect(text('.rc-bonus')).toBe('бонус з довіри 75');
+    expect(text('.rc-bonus')).toBeUndefined(); // поріг — у підказці (аудит PR #797: без нових рядків)
+    expect(card().title).toBe('Шпилі: довіра 55 з 100 · частка дотації 10/добу · бонус з довіри 75');
     expect(text('.rc-hangar')).toBe('Ангар✈ 1'); // перший перехоплювач — у «Шпилях»
   });
 
@@ -53,7 +54,7 @@ describe('п42.3: картка району', () => {
     party.campaign.regions.south.out = true;
     openRegionCard(party, 'south', { x: 0, y: 0 });
     expect(text('.rc-name')).toBe('Нетрі вийшли');
-    expect(text('.rc-out')).toBe('район вийшов — дотації немає');
+    expect(card().title).toBe('Нетрі: район вийшов — дотації немає');
     expect(text('.rc-trust')).toBeUndefined();
     expect(text('.rc-bonus')).toBeUndefined();
     expect(card().hasAttribute('data-out')).toBe(true);
@@ -64,7 +65,7 @@ describe('п42.3: картка району', () => {
     expect(card().hasAttribute('data-out')).toBe(false);
     expect(text('.rg-bonus')).toBe('★★');
     expect(text('.rc-bonus')).toBe('★★ Бонус: черга «Кузні» −50 % часу (покровитель)');
-    expect(text('.rc-patron')).toBe('покровитель: втрати довіри інших районів ×1,5');
+    expect(card().title).toMatch(/ · покровитель: втрати довіри інших районів ×1,5$/);
     expect(text('.rc-allies')).toBe('Союзники: Ярема · голова Шпилів');
     openRegionCard(party, 'north', { x: 0, y: 0 });
     const icon = card().querySelector('.rc-head .rg-ally')!;
@@ -99,13 +100,19 @@ describe('п42.3: картка району', () => {
   it('клавіатура: кнопка на район відкриває картку; Escape і тап поза карткою закривають', () => {
     const party = createParty(42);
     let onMap = true;
-    initRegionCard({ getParty: () => party, onMap: () => onMap });
+    let overlay = false;
+    initRegionCard({ getParty: () => party, onMap: () => onMap, overlayOpen: () => overlay });
     const keys = [...document.querySelectorAll<HTMLButtonElement>('#region-keys button')];
     expect(keys.map((b) => b.textContent)).toEqual(['Порт', 'Шпилі', 'Промзона', 'Нетрі']);
     expect(keys.map((b) => b.dataset.region)).toEqual([...REGION_IDS]);
     keys[1]!.focus();
     keys[1]!.click();
     expect(regionCardOpen()).toBe('north');
+    expect(keys.map((b) => b.getAttribute('aria-expanded'))).toEqual(['false', 'true', 'false', 'false']);
+    overlay = true; // Escape відкритого вікна — його, не картки
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(regionCardOpen()).toBe('north');
+    overlay = false;
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     expect(regionCardOpen()).toBeNull();
     expect(document.activeElement).toBe(keys[1]);

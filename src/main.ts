@@ -1218,7 +1218,11 @@ if (typeof document !== 'undefined') {
     const s = el('geo-stage').getBoundingClientRect();
     openRegionCard(party, id, { x: ev.clientX - s.left, y: ev.clientY - s.top });
   });
-  initRegionCard({ getParty: () => party, onMap: () => party !== null && ui.mission === null });
+  initRegionCard({
+    getParty: () => party,
+    onMap: () => party !== null && ui.mission === null,
+    overlayOpen: () => logModalOpen() || Object.keys(OVERLAY_ESC_CLOSE).some((id) => !el(id).classList.contains('hidden')),
+  });
   // П4.5 (ADR-0021): найм солдата — списання грошей, новобранець у кінець ростеру
   el('btn-hire').onclick = () => {
     try {

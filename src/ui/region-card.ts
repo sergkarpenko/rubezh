@@ -1,9 +1,11 @@
 // п42.3 (Т.419; ADR-0281, рішення власника Р-А): район — тапом по геосцені. Тап по району відкриває картку району
-// (довіра, дотація, ангар, бонус; союз, «вийшов», покровитель і союзники — тими самими словами, що були в панелі
-// «Райони»); панель «Райони» прибрано. На ПК і iPad картка стоїть біля точки тапу, на телефоні (до 599 px завширшки
+// — рядки з переліку ADR-0281 («Довіра N з 100», «Дотація N/добу», «Ангар ✈ N» — без перехоплювачів «—», як на
+// макеті Р-А, «★ Бонус: …»), значок союзу, «вийшов», ★★ і союзники — словами панелі «Райони»; решта колишньої підказки
+// рядка панелі («бонус з довіри 75», «район вийшов — дотації немає», покровитель) — підказкою картки (title), не
+// окремими рядками (аудит PR #797: новий рядок — лише карткою власникові); панель «Райони» прибрано. На ПК і iPad картка стоїть біля точки тапу, на телефоні (до 599 px завширшки
 // або до 500 px заввишки) — знизу над смугою вкладок (CSS `#region-card`, index.html). Шлях без миші й дотику
 // (критерій 6 плану): кнопки районів `#region-keys` у порядку Tab — візуально сховані, з фокусом стають на підпис
-// району на мапі; `Escape` закриває картку й повертає фокус. Лише відображення: ядро не змінюється.
+// району на мапі; Enter — картка (оголошує aria-live), `Escape` закриває її. Лише відображення: ядро не змінюється.
 
 import {
   REGION_GRID_H,
@@ -25,7 +27,6 @@ import { ALLY_ICON, BONUS_TEXT, OUT_WORD, PATRON_BONUS_TEXT, fightersIn, regionR
 // Відкрита картка: район і точка прив'язки (px CSS від лівого верхнього кута #geo-stage)
 let openId: RegionId | null = null;
 let anchor = { x: 0, y: 0 };
-let returnFocus: HTMLElement | null = null;
 
 /** Район під точкою вікна на канві мапи (клітинка — та сама, що для порталу Брами); поза канвою — null. */
 export function regionAtPoint(
@@ -36,6 +37,24 @@ export function regionAtPoint(
 ): RegionId | null {
   const c = cellFromPoint(cx, cy, rect, canvas);
   return REGION_OF[c.y]?.[c.x] ?? null;
+}
+
+/** Підказка картки — текст колишньої підказки рядка панелі «Райони» (п23.2, п30.3, п30.5), без змін. */
+export function regionTitle(party: Party, id: RegionId): string {
+  const r = party.campaign.regions[id];
+  if (r.out) return REGION_NAMES[id] + ': район вийшов — дотації немає';
+  const bonus = bonusActive(party.campaign.regions, id);
+  return (
+    REGION_NAMES[id] +
+    ': довіра ' +
+    r.trust +
+    ' з 100 · частка дотації ' +
+    regionShare(party, id) +
+    '/добу · ' +
+    (bonus ? 'бонус: ' + (r.patron ? PATRON_BONUS_TEXT : BONUS_TEXT)[id] : 'бонус з довіри ' + TRUST_BONUS_MIN) +
+    (r.ally ? ' · союз' : '') +
+    (r.patron ? ' · покровитель: втрати довіри інших районів ×' + String(PATRON_LOSS_PCT / 100).replace('.', ',') : '')
+  );
 }
 
 /** Розмітка картки району: числа — з ядра на момент показу (ADR-0281, «Перелік»). */
@@ -53,9 +72,7 @@ export function regionCardHtml(party: Party, id: RegionId): string {
     (bonus ? ' <span class="rg-bonus">' + stars + '</span>' : '') +
     (r.ally === true ? ' ' + ALLY_ICON : '') +
     '</div>';
-  if (r.out) {
-    html += '<div class="meta rc-out">район вийшов — дотації немає</div>';
-  } else {
+  if (!r.out) {
     html +=
       row('Довіра', 'rc-trust', r.trust + ' з ' + TRUST_MAX) +
       '<span class="rg-bar"><i style="width:' +
@@ -67,10 +84,6 @@ export function regionCardHtml(party: Party, id: RegionId): string {
   }
   html += row('Ангар', 'rc-hangar', hangar > 0 ? '✈ ' + hangar : '—');
   if (bonus) html += '<div class="meta rc-bonus">' + stars + ' Бонус: ' + (r.patron ? PATRON_BONUS_TEXT : BONUS_TEXT)[id] + '</div>';
-  else if (!r.out) html += '<div class="meta rc-bonus">бонус з довіри ' + TRUST_BONUS_MIN + '</div>';
-  if (r.patron)
-    html +=
-      '<div class="meta rc-patron">покровитель: втрати довіри інших районів ×' + String(PATRON_LOSS_PCT / 100).replace('.', ',') + '</div>';
   const allies = cityAlliesLine(party.campaign, party.campaign.regions);
   if (allies !== null) html += '<div class="meta decision rc-allies" title="' + allies.title + '">' + allies.text + '</div>';
   return html;
@@ -95,9 +108,13 @@ export function closeRegionCard(): void {
   openId = null;
   const card = document.getElementById('region-card');
   card?.classList.add('hidden');
-  const f = returnFocus;
-  returnFocus = null;
-  if (f !== null && card?.contains(document.activeElement) !== false) f.focus();
+  syncKeys();
+}
+
+// aria-expanded кнопок районів — чия картка відкрита
+function syncKeys(): void {
+  for (const b of document.querySelectorAll<HTMLElement>('#region-keys .region-key'))
+    b.setAttribute('aria-expanded', String(b.dataset.region === openId));
 }
 
 /** Перемалювати відкриту картку (після кожної зміни партії — renderAll) або сховати її. */
@@ -115,9 +132,11 @@ export function renderRegionCard(party: Party | null): void {
     return;
   }
   card.innerHTML = regionCardHtml(party, openId);
+  card.title = regionTitle(party, openId);
   card.dataset.region = openId;
   card.toggleAttribute('data-out', party.campaign.regions[openId].out === true);
   card.classList.remove('hidden');
+  syncKeys();
   place(card);
 }
 
@@ -162,6 +181,8 @@ export interface RegionCardDeps {
   getParty(): Party | null;
   /** Геосцена поза боєм (тап по мапі діє). */
   onMap(): boolean;
+  /** Відкрите вікно поверх гри (Т.73): його Escape — його, картку району не закриває. */
+  overlayOpen?(): boolean;
 }
 
 /** Слухачі: кнопки районів для клавіатури, Escape, тап поза карткою й мапою — закрити. Тап по мапі — main.ts. */
@@ -188,21 +209,31 @@ export function initRegionCard(deps: RegionCardDeps): void {
       b.onclick = () => {
         const party = deps.getParty();
         if (party === null || !deps.onMap()) return;
-        returnFocus = b;
         openRegionCard(party, id, { x: b.offsetLeft + 8, y: b.offsetTop + b.offsetHeight + 24 });
       };
       keys.appendChild(b);
     }
   }
   document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape' && openId !== null) closeRegionCard();
+    if (ev.key === 'Escape' && openId !== null && deps.overlayOpen?.() !== true) closeRegionCard();
   });
+  // аудит PR #797: «Місто · База» з клавіатури і перехід телефон ↔ ПК чи поворот — закрити картку
+  document.addEventListener('click', (ev) => {
+    if (openId !== null && (ev.target as Element | null)?.closest?.('#geo-view') != null) closeRegionCard();
+  });
+  // не resize: на iOS його дає й прокрутка (панель адреси) — лише перехід телефон ↔ ПК і поворот
+  const close = (): void => {
+    if (openId !== null) closeRegionCard();
+  };
+  if (typeof matchMedia === 'function') {
+    matchMedia(SHEET).addEventListener?.('change', close);
+    matchMedia('(orientation: portrait)').addEventListener?.('change', close);
+  }
   // тап поза карткою й канвою мапи — закрити (тап по канві розбирає main.ts: інший район — інша картка)
   document.addEventListener('pointerdown', (ev) => {
     if (openId === null) return;
     const t = ev.target as Element | null;
     if (t?.closest?.('#region-card, #geo, #region-keys') != null) return;
-    returnFocus = null;
     closeRegionCard();
   });
 }

@@ -75,7 +75,9 @@ for (const win of WINDOWS) {
         expect(g.card.left, 'картка — у сцені мапи').toBeGreaterThanOrEqual(g.stage.left);
         expect(g.card.right).toBeLessThanOrEqual(g.stage.right);
         expect(g.card.left, 'картка — праворуч від точки тапу').toBeGreaterThan(at.x);
-        expect(Math.abs(g.card.top - (at.y - 24)), 'картка — біля точки тапу').toBeLessThanOrEqual(g.stage.height);
+        expect(Math.abs(g.card.top - (at.y - 24)), 'картка — біля точки тапу (top = тап − 24 у межах сцени)').toBeLessThanOrEqual(
+          g.card.height
+        );
       }
       // інший район — його картка; той самий — закрити
       await tapMap(page, 0.9, 0.3, win.touch);

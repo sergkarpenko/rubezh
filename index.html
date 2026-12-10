@@ -1380,7 +1380,8 @@
         color: rgb(var(--nk-62));
       }
       /* мапа сховано (картина бази на місці мапи) — картки району немає */
-      #geo.bv-off ~ #region-card {
+      #geo.bv-off ~ #region-card,
+      #geo.bv-off ~ #region-keys {
         display: none;
       }
       @media (max-width: 599px), (max-height: 500px) {
@@ -5829,7 +5830,7 @@
                  у смузі вкладок) -->
             <div id="base-view" class="hidden"></div>
             <!-- п42.3 (ADR-0281, Р-А): картка району тапом по мапі і кнопки районів для клавіатури (src/ui/region-card.ts) -->
-            <div id="region-card" class="hidden" role="dialog" aria-labelledby="region-card-name"></div>
+            <div id="region-card" class="hidden" role="region" aria-live="polite" aria-labelledby="region-card-name"></div>
             <div id="region-keys" role="group" aria-label="Райони"></div>
           </div>
           <!-- П7.5 (ADR-0027/0032): контекст-стрічка повітряного бою — ціль, статус, раунд, HP обох сторін -->
