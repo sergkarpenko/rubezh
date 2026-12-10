@@ -31,8 +31,10 @@ describe('ticksText: узгодження числівника з «тік»', (
 
 describe('рід за іменем: пул імен ядра (SOLDIER_NAMES)', () => {
   it('розбиття пулу на жіночі й чоловічі імена — повне і явне', () => {
-    expect(SOLDIER_NAMES.filter(isFeminineName)).toEqual(['Олена', 'Марія', 'Софія', 'Ярина', 'Наталія', 'Віра']);
-    expect(SOLDIER_NAMES.filter((n) => !isFeminineName(n))).toEqual(['Іван', 'Тарас', 'Богдан', 'Дмитро', 'Орест', 'Андрій']);
+    // Issue #807: чоловіче й жіноче чергуються — рід за «-а/-я» збігається зі статтю бюста (парність id, portrait.ts)
+    expect(SOLDIER_NAMES.every((n, i) => isFeminineName(n) === (i % 2 === 1))).toBe(true);
+    expect(SOLDIER_NAMES.filter(isFeminineName).slice(0, 6)).toEqual(['Олена', 'Марія', 'Софія', 'Ярина', 'Наталія', 'Віра']);
+    expect(SOLDIER_NAMES.filter((n) => !isFeminineName(n)).slice(0, 6)).toEqual(['Іван', 'Тарас', 'Богдан', 'Дмитро', 'Орест', 'Андрій']);
     expect([isFeminineName('Турель 1'), isFeminineName('Демон 1')]).toEqual([true, false]); // п18.4: «Турель 1 загинула»
   });
 

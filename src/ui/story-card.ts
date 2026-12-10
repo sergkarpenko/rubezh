@@ -11,7 +11,7 @@
 import { ALLY_THREAT_PER_DAY, THREAT_PER_DAY, ngThreatShown, ngTier, type CampaignState } from '../core/campaign';
 import { newCareer } from '../core/career';
 import type { Party } from '../core/save';
-import { SOLDIER_NAMES } from '../core/squad';
+import { soldierName } from '../core/squad';
 import { STORY_TRUST, canChoose, currentStory, storyCard, storyChoices, type StoryEffect } from '../core/story';
 import { PATRON_LOSS_PCT, patronOf, REGION_IDS, REGION_NAMES, type RegionId } from '../core/regions';
 import { portraitHtml } from './portrait';
@@ -118,8 +118,7 @@ export function soldierLabel(party: Pick<Party, 'roster'>, id: string): { name: 
   const unit = party.roster.soldiers.find((s) => s.id === id);
   const career = party.roster.careers[id];
   const index = Math.max(0, Number(/^s(\d+)$/.exec(id)?.[1] ?? '1') - 1);
-  const base = SOLDIER_NAMES[index % SOLDIER_NAMES.length];
-  const name = unit?.name ?? (index < SOLDIER_NAMES.length ? base : base + ' ' + (Math.floor(index / SOLDIER_NAMES.length) + 1));
+  const name = unit?.name ?? soldierName(index);
   return { name, callsign: career?.callsign ?? newCareer(index).callsign };
 }
 
