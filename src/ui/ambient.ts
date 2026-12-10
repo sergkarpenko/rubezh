@@ -22,9 +22,13 @@
 //                  (Промзона), мерехтіння неону (Шпилі); декор поза лічильником AMBIENT_MAX_EFFECTS (власний бюджет —
 //                  краплі й джерела); частинки — чисті функції від t і номера частинки; іскри й неон — сталий набір
 //                  стін мапи, малюються лише видимі (туман не розкривається).
+//   geo-lights   — п42.5 (Т.421, ADR-0281): вогні нічного міста — три кадри Gemini тієї самої картини
+//                  геосцени, що по черзі проступають (накладання «lighter» під відтінком дня); один ефект.
+//   region-breath — п42.5 (ADR-0281): межа району з довірою < 70 «дихає» (альфа рамки району); один ефект.
 // city-flicker (мерехтіння вогнів міст) вимкнено у позафазній лінії
 // «візуальні порівняння» (кандидат А «нічний супутник», 2026-10-22):
 // вогні міст намальовані на картині геосцени (з п21.2 — мегаполіс) — рендер-хеш дублював би їх.
+// З п42.5 вогні живуть кадрами Gemini тієї самої картини (geo-lights вище) — на своїх вікнах і дорогах.
 // Стартовий екран цей шар не малює: його анімація — лише CSS (Т.126, ADR-0116), той самий тумблер.
 // Тумблер — патерн звуку (ADR-0059; персист поза сейвом ADR-0026): ключ
 // rubezh.settings.ambient у локальному сховищі, дефолт — увімкнено;
@@ -34,7 +38,7 @@
 import { cellHash, type TerrainCell, zoneOutlineSegments } from '../core/render-core';
 import type { RegionId } from '../core/regions';
 import { textSeed } from '../core/mission';
-import { canvasPalette } from '../render';
+import { canvasPalette, drawGeoLights } from '../render';
 import { RADAR_RANGE } from '../core/geo';
 import { HP_BAR_H, HP_BAR_W, HP_BAR_Y } from '../core/render-core';
 import type { Vec2 } from '../core/combat';
@@ -418,6 +422,71 @@ export function paintGeoAmbient(ctx: CanvasRenderingContext2D, s: AmbientGeoScen
   // намальовані на самій карті — рендер-хеш дублював би їх не на своїх місцях
 }
 
+// п42.5 (Т.421, ADR-0281 — «Анімації Gemini»): шари під значками геосцени — вогні нічного міста (кадри
+// Gemini тієї самої картини, що плавно проступають) і «дихання» межі району з довірою нижче за 70.
+// Вогні — між картиною і відтінком дня (удень гаснуть: рівень × (1 − сила дня)); межа — над пунктиром
+// районів. Обидва — по одному ефекту: разом з розгорткою радара й пульсом Брами (paintGeoAmbient) — 4 ефекти
+// = AMBIENT_MAX_EFFECTS; окремого лічильника в цих малювальників немає (кожен — рівно один ефект).
+export const GEO_LIGHTS_PERIODS_MS = [14000, 9000, 11000] as const; // різні періоди — візерунок не повторюється щоциклу
+export const REGION_BREATH_MS = 2400; // період «дихання» межі району
+export const REGION_BREATH_TRUST = 70; // межа дихає, коли довіра нижча (як «жовта» довіра trustColor)
+
+// Рівні трьох кадрів світла 0..1: кадр усього міста повільно проступає й гасне до 0,2, два набори вікон —
+// у протифазі з іншими періодами (одні вікна гаснуть, інші запалюються).
+export function geoLightsLevels(t: number): [number, number, number] {
+  const [p0, p1, p2] = GEO_LIGHTS_PERIODS_MS;
+  const w = (p: number, ph: number): number => 0.5 + 0.5 * Math.sin((2 * Math.PI * t) / p + ph);
+  return [0.2 + 0.8 * w(p0, 0), w(p1, 0), w(p2, Math.PI)];
+}
+
+// Непрозорість межі, що «дихає»: 0,2…0,75.
+export function regionBreathAlpha(t: number): number {
+  return 0.2 + 0.55 * (0.5 + 0.5 * Math.sin((2 * Math.PI * t) / REGION_BREATH_MS));
+}
+
+export interface AmbientGeoLights {
+  cw: number;
+  ch: number;
+  day: number; // сила дня 0..1 (dayLevel): удень вогні гаснуть
+}
+
+export interface AmbientRegionEdge {
+  x0: number; // прямокутник району в клітинках (regionRect)
+  y0: number;
+  x1: number;
+  y1: number;
+  color: string; // колір довіри (trustColor)
+}
+
+export function paintGeoLightsAmbient(ctx: CanvasRenderingContext2D, s: AmbientGeoLights, t: number): void {
+  const k = 1 - Math.min(1, Math.max(0, s.day));
+  if (k <= 0) return;
+  drawGeoLights(
+    ctx,
+    s.cw,
+    s.ch,
+    geoLightsLevels(t).map((a) => a * k)
+  );
+}
+
+export function paintRegionBreathAmbient(
+  ctx: CanvasRenderingContext2D,
+  cell: number,
+  edges: readonly AmbientRegionEdge[],
+  t: number
+): void {
+  if (edges.length === 0) return;
+  ctx.save();
+  ctx.globalAlpha = regionBreathAlpha(t);
+  ctx.lineWidth = 2;
+  for (const e of edges) {
+    ctx.strokeStyle = e.color;
+    // 2 px усередині межі — не перекриває пунктир сусіда
+    ctx.strokeRect(e.x0 * cell + 2, e.y0 * cell + 2, (e.x1 - e.x0 + 1) * cell - 4, (e.y1 - e.y0 + 1) * cell - 4);
+  }
+  ctx.restore();
+}
+
 // --- Рушій ambient-шару: гейти + тротлер + тумблер (ADR-0073 п.2–4) ---
 
 export interface AmbientDeps {
@@ -445,6 +514,9 @@ export interface Ambient {
   // гейти тумблера, «менше руху» (ADR-0124) і typeof-rAF усередині — jsdom (стаб П6.16) — 0 викликів.
   paintBattle(ctx: CanvasRenderingContext2D, scene: AmbientBattleScene): void;
   paintGeo(ctx: CanvasRenderingContext2D, scene: AmbientGeoScene): void;
+  // п42.5 (Т.421): вогні міста під значками і межі районів, що «дихають» (ті самі гейти)
+  paintGeoLights(ctx: CanvasRenderingContext2D, scene: AmbientGeoLights): void;
+  paintRegionBreath(ctx: CanvasRenderingContext2D, cell: number, edges: readonly AmbientRegionEdge[]): void;
   breath(at: Vec2): number; // Т.132: дихання бійця 0..1; вимкнено, «менше руху» (ADR-0124) чи jsdom — 0
   // Т.143 (ADR-0124): «менше руху» змінилось — увімкнулось: зупинити цикл; вимкнулось: поновити
   // (ті самі гейти, що й старт). Перемальовку сцени без ефектів робить викликач.
@@ -522,6 +594,14 @@ export function createAmbient(deps: AmbientDeps): Ambient {
     paintGeo: (ctx, scene) => {
       if (!live() || !deps.hasRaf()) return;
       paintGeoAmbient(ctx, scene, deps.now());
+    },
+    paintGeoLights: (ctx, scene) => {
+      if (!live() || !deps.hasRaf()) return;
+      paintGeoLightsAmbient(ctx, scene, deps.now());
+    },
+    paintRegionBreath: (ctx, cell, edges) => {
+      if (!live() || !deps.hasRaf()) return;
+      paintRegionBreathAmbient(ctx, cell, edges, deps.now());
     },
     breath: (at) => (live() && deps.hasRaf() ? breathAmount(deps.now(), at) : 0),
     motionChanged: () => {

@@ -1,0 +1,41 @@
+[
+  {
+    "scale": 1.0,
+    "dx": 0,
+    "dy": 0,
+    "peak": 0.3294,
+    "edgeCorr": 0.7104,
+    "src": "lit2.jpeg",
+    "threshold": 18.0,
+    "gain": 1.3,
+    "lightFraction": 0.0515,
+    "bytes": 29806,
+    "out": "geo-lights-1.webp"
+  },
+  {
+    "scale": 1.0,
+    "dx": 0,
+    "dy": -1,
+    "peak": 0.3715,
+    "edgeCorr": 0.7647,
+    "src": "lit1.jpeg",
+    "threshold": 18.0,
+    "gain": 1.8,
+    "lightFraction": 0.0146,
+    "bytes": 15076,
+    "out": "geo-lights-2.webp"
+  },
+  {
+    "scale": 1.0,
+    "dx": 0,
+    "dy": -1,
+    "peak": 0.3626,
+    "edgeCorr": 0.7702,
+    "src": "lit3.jpeg",
+    "threshold": 18.0,
+    "gain": 1.8,
+    "lightFraction": 0.0161,
+    "bytes": 13224,
+    "out": "geo-lights-3.webp"
+  }
+]
