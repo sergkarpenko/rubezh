@@ -354,6 +354,7 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
     const pick = nearestReady(party, u);
     const ib = document.createElement('button');
     ib.className = 'intercept';
+    ib.id = 'btn-intercept-' + u.id; // п42.4 (Т.420): меню дій тапом по ангару натискає цю кнопку (src/ui/map-menu.ts)
     ib.textContent = '✦ Перехопити';
     ib.disabled = busy || pick === null;
     ib.title =

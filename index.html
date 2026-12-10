@@ -1318,7 +1318,8 @@
       }
       /* п42.3 (Т.419; ADR-0281, Р-А): картка району тапом по мапі — біля точки тапу (--rc-x / --rc-y ставить
          src/ui/region-card.ts); на телефоні — знизу над смугою вкладок (нижче, @media). Панель «Райони» прибрано */
-      #region-card {
+      #region-card,
+      #map-menu {
         position: absolute;
         left: var(--rc-x, 8px);
         top: var(--rc-y, 8px);
@@ -1333,6 +1334,21 @@
           0 6px 24px rgba(0, 0, 0, 0.6),
           0 0 12px rgb(var(--accent) / 0.2);
         font-size: 13px;
+      }
+      /* п42.4 (Т.420; ADR-0281, Д-Б): меню дій тапом по зонду, інциденту, ангару — копія рядка «Операцій», ширше за
+         картку району: три кнопки нагород інциденту — у два рядки, не в три */
+      #map-menu {
+        width: 300px;
+        padding: 6px;
+      }
+      #map-menu .op {
+        margin: 0;
+        border-top: 0;
+        border-right: 0;
+        border-bottom: 0;
+      }
+      #map-menu .op + .op {
+        margin-top: 6px;
       }
       #region-card .rc-head {
         margin: 0 0 6px;
@@ -1381,11 +1397,13 @@
       }
       /* мапа сховано (картина бази на місці мапи) — картки району немає */
       #geo.bv-off ~ #region-card,
-      #geo.bv-off ~ #region-keys {
+      #geo.bv-off ~ #region-keys,
+      #geo.bv-off ~ #map-menu {
         display: none;
       }
       @media (max-width: 599px), (max-height: 500px) {
-        #region-card {
+        #region-card,
+        #map-menu {
           position: fixed;
           left: calc(8px + env(safe-area-inset-left, 0px));
           right: calc(8px + var(--rc-right, env(safe-area-inset-right, 0px)));
@@ -1404,6 +1422,17 @@
           width: 230px;
           padding: 6px 10px 8px;
           font-size: 12px;
+        }
+        #map-menu {
+          right: auto;
+          width: 300px;
+          padding: 4px;
+          font-size: 12px;
+        }
+        /* п42.4: тап у лівій половині — меню праворуч (перед стовпчиком вкладок), об'єкт лишається видно */
+        #map-menu.mm-right {
+          left: auto;
+          right: calc(8px + var(--rc-right, env(safe-area-inset-right, 0px)));
         }
         #region-card .rc-head {
           margin-bottom: 2px;
@@ -5832,6 +5861,8 @@
             <!-- п42.3 (ADR-0281, Р-А): картка району тапом по мапі і кнопки районів для клавіатури (src/ui/region-card.ts) -->
             <div id="region-card" class="hidden" role="region" aria-live="polite" aria-labelledby="region-card-name"></div>
             <div id="region-keys" role="group" aria-label="Райони"></div>
+            <!-- п42.4 (ADR-0281, Д-Б): меню дій тапом по зонду, інциденту чи ангару — кнопки рядка «Операцій» (src/ui/map-menu.ts) -->
+            <div id="map-menu" class="hidden" role="region" aria-live="polite" aria-labelledby="map-menu-name"></div>
           </div>
           <!-- П7.5 (ADR-0027/0032): контекст-стрічка повітряного бою — ціль, статус, раунд, HP обох сторін -->
           <div id="ictx" class="hidden">

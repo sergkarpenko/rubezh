@@ -59,6 +59,7 @@ import { createLoadout, type BriefTarget } from './ui/loadout';
 import { createToolbar } from './ui/toolbar';
 import { cellFromPoint, createInput } from './ui/input';
 import { closeRegionCard, initRegionCard, openRegionCard, regionAtPoint } from './ui/region-card';
+import { closeMapMenu, initMapMenu, objectAtPoint, openMapMenu, renderMapMenu } from './ui/map-menu';
 import { FULL_VIEW, attachFieldZoom, cellAt } from './ui/field-zoom';
 // П6.7 (ADR-0029): векторні спрайти — чисті функції малювання шару відображення.
 // П6.8 (ADR-0029): анімаційний рушій — черга + rAF лише під час активних анімацій.
@@ -917,8 +918,12 @@ function renderAll(): void {
   // місце картини (панель мапи чи «Вузол») — у sync смуги вкладок вище (onChange); п25.4 — і картки лабораторії,
   // «Кузні» й «Алхімічної»
   baseView?.render();
-  if (ui.mission !== null) closeRegionCard(); // бій — картка району не повертається після нього
+  if (ui.mission !== null) {
+    closeRegionCard(); // бій — картка району не повертається після нього
+    closeMapMenu(); // п42.4: і меню дій тапом
+  }
   panels.renderRegions(); // п42.3 (ADR-0281, Р-А): картка району тапом по мапі (панель «Райони» прибрано)
+  renderMapMenu(party); // п42.4 (ADR-0281, Д-Б): меню дій тапом — з рядків «Операцій», що вже перемальовано вище
   panels.renderFinances();
   panels.renderRoster();
   savePanel.autosave(); // Т.361: слот «Авто» — після кожної зміни партії на мапі (у бою і перехопленні — ні)
@@ -1209,20 +1214,26 @@ if (typeof document !== 'undefined') {
     const g = gateCell(party);
     if (btn !== null && !btn.disabled && c.x === g.x && c.y === g.y) {
       closeRegionCard();
+      closeMapMenu();
       btn.click();
       return;
     }
+    const s = el('geo-stage').getBoundingClientRect();
+    const at = { x: ev.clientX - s.left, y: ev.clientY - s.top };
+    // п42.4 (ADR-0281, Д-Б): тап по зонду, інциденту чи ангару — меню з кнопками його рядка «Операцій» біля об'єкта
+    // (на телефоні — знизу); ангар без дій — далі, картка району
+    const o = objectAtPoint(party, ev.clientX, ev.clientY, r, cv);
+    if (o !== null && openMapMenu(party, o, at)) return;
+    closeMapMenu();
     // п42.3 (ADR-0281, Р-А): тап по району — картка району біля точки (на телефоні — знизу); той самий район — закрити
     const id = regionAtPoint(ev.clientX, ev.clientY, r, cv);
     if (id === null) return;
-    const s = el('geo-stage').getBoundingClientRect();
-    openRegionCard(party, id, { x: ev.clientX - s.left, y: ev.clientY - s.top });
+    openRegionCard(party, id, at);
   });
-  initRegionCard({
-    getParty: () => party,
-    onMap: () => party !== null && ui.mission === null,
-    overlayOpen: () => logModalOpen() || Object.keys(OVERLAY_ESC_CLOSE).some((id) => !el(id).classList.contains('hidden')),
-  });
+  // Escape відкритого вікна (Т.73) — його: картку району й меню дій він не закриває
+  const escOwned = (): boolean => logModalOpen() || Object.keys(OVERLAY_ESC_CLOSE).some((id) => !el(id).classList.contains('hidden'));
+  initRegionCard({ getParty: () => party, onMap: () => party !== null && ui.mission === null, overlayOpen: escOwned });
+  initMapMenu({ overlayOpen: escOwned });
   // П4.5 (ADR-0021): найм солдата — списання грошей, новобранець у кінець ростеру
   el('btn-hire').onclick = () => {
     try {

@@ -224,7 +224,8 @@ describe('п28.2: порядок рядків — фінали, інцидент
     party.intercept.fighters[1]!.hp = 1;
     renderOperations(party, deps());
     const ids = [...document.querySelectorAll('#op-probe-' + u.id + ' button')].map((b) => b.id || b.textContent);
-    expect(ids).toEqual(['✦ Перехопити', 'btn-chase-1-' + u.id, 'btn-chase-3-' + u.id]);
+    // п42.4 (Т.420): «✦ Перехопити» — з id (меню дій тапом по ангару натискає її)
+    expect(ids).toEqual(['btn-intercept-' + u.id, 'btn-chase-1-' + u.id, 'btn-chase-3-' + u.id]);
   });
 });
 

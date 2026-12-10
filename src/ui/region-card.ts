@@ -137,16 +137,17 @@ export function renderRegionCard(party: Party | null): void {
   card.toggleAttribute('data-out', party.campaign.regions[openId].out === true);
   card.classList.remove('hidden');
   syncKeys();
-  place(card);
+  placeFloat(card, anchor);
 }
 
 // Біля точки тапу: праворуч і трохи вище, в межах сцени; не влазить праворуч — ліворуч від точки. На телефоні CSS
 // ставить картку знизу (position: fixed) і --rc-x / --rc-y не читає.
 // Телефон (як @media у index.html): картка — дитина body, бо панель мапи з backdrop-filter стає контейнером для
 // position: fixed і «знизу вікна» було б «знизу панелі»; ПК і iPad — у #geo-stage, біля точки тапу
-const SHEET = '(max-width: 599px), (max-height: 500px)';
+export const SHEET = '(max-width: 599px), (max-height: 500px)';
 
-function place(card: HTMLElement): void {
+// п42.4 (Т.420): те саме місце й для меню дій тапом (src/ui/map-menu.ts) — anchor — точка тапу, px CSS від #geo-stage
+export function placeFloat(card: HTMLElement, at: { x: number; y: number }): void {
   const sheet = typeof matchMedia === 'function' && matchMedia(SHEET).matches;
   const home = document.getElementById('geo-stage');
   const parent = sheet || home === null ? document.body : home;
@@ -169,10 +170,10 @@ function place(card: HTMLElement): void {
   const sh = stage.clientHeight;
   const w = card.offsetWidth;
   const h = card.offsetHeight;
-  let x = anchor.x + 14;
-  if (x + w > sw - 4) x = anchor.x - 14 - w;
+  let x = at.x + 14;
+  if (x + w > sw - 4) x = at.x - 14 - w;
   x = Math.max(4, Math.min(x, sw - w - 4));
-  const y = Math.max(4, Math.min(anchor.y - 24, sh - h - 4));
+  const y = Math.max(4, Math.min(at.y - 24, sh - h - 4));
   card.style.setProperty('--rc-x', Math.round(x) + 'px');
   card.style.setProperty('--rc-y', Math.round(y) + 'px');
 }
