@@ -21,7 +21,7 @@ import {
   type MakeOffscreen,
   type UnitSpriteView,
 } from './render';
-import { TRACER_MS, UNIT_DRAW, animT, makeTracerAnim, recoilPx, tracerShare, unitFrameOrigin } from './core/render-core';
+import { TRACER_MS, UNIT_DRAW, UNIT_TORSO_DY, animT, makeTracerAnim, recoilPx, tracerShare, unitFrameOrigin } from './core/render-core';
 import report from '../scripts/assets/aim-t224-report.json';
 
 type Call = { m: string; args: unknown[] };
@@ -207,7 +207,8 @@ describe('п21.6: точка дула і трасер на крутому кут
     a.start = 0;
     const c = ctxRec();
     drawAnimFrame(c.ctx, a, TRACER_MS * 0.05, 48, 8, 480, 480, { side: 'alien', flip: false, kind: 'hound' });
-    expect(c.calls.find((x) => x.m === 'moveTo')!.args).toEqual([2 * 48 + 24, 5 * 48 + 24]);
+    // п43.5 (Т.430): з корпусу стрільця — UNIT_TORSO_DY над центром клітинки
+    expect(c.calls.find((x) => x.m === 'moveTo')!.args).toEqual([2 * 48 + 24, 5 * 48 + 24 - UNIT_TORSO_DY]);
     expect(c.calls.filter((x) => x.m === 'arc')).toHaveLength(0);
   });
 });

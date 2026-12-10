@@ -4188,6 +4188,33 @@
         #layout.in-battle #bsquad .sq-wpn {
           display: inline-block; /* п20.5: у стовпчику сітки бою — іконка зброї перед числом HP */
         }
+        /* п43.5 (Т.430, 263 (в)): у стовпчику сітки бою позивний ділив рядок з іконкою зброї й числом HP — на 1366 × 768
+           на ім'я лишалось 51 px («◎Ше…»); число HP — праворуч від своєї смуги, рядок імені — позивний і зброя
+           (DOM і textContent ті самі: рядок .sq-head розпадається в сітку картки, display: contents) */
+        #layout.in-battle #bsquad .sq-card:not(.sq-turret) .sq-body {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto;
+          column-gap: 6px;
+          row-gap: 3px;
+          align-items: center;
+        }
+        #layout.in-battle #bsquad .sq-card:not(.sq-turret) .sq-head {
+          display: contents;
+        }
+        #layout.in-battle #bsquad .sq-card:not(.sq-turret) .sq-hpn {
+          grid-column: 2;
+          grid-row: 2;
+          font-size: 11px;
+          line-height: 11px;
+        }
+        #layout.in-battle #bsquad .sq-card:not(.sq-turret) .sq-hp {
+          grid-column: 1;
+          grid-row: 2;
+        }
+        #layout.in-battle #bsquad .sq-card:not(.sq-turret) .sq-ap,
+        #layout.in-battle #bsquad .sq-card:not(.sq-turret) .sq-state {
+          grid-column: 1 / -1;
+        }
         #layout.in-battle #binfo {
           grid-column: 2;
           grid-row: 5;
@@ -4498,6 +4525,18 @@
       @container sqcard (min-width: 152px) {
         #bsquad .sq-wpn {
           display: inline-block;
+        }
+      }
+      /* п43.5 (Т.430, 263 (в)): п'ять карток у ряду над полем (телефон, 568 × 320) — вміст картки 90–95 px, і найдовший
+         позивний зі значком ролі («◎Шершень») обрізався на 4–9 px; на вузькій картці позивний — 11 px, на 568 × 320 — 10 px */
+      @container sqcard (max-width: 110px) {
+        #bsquad .sq-name {
+          font-size: 11px;
+        }
+      }
+      @container sqcard (max-width: 92px) {
+        #bsquad .sq-name {
+          font-size: 10px; /* 568 × 320: вміст картки 91 px */
         }
       }
       /* п27.7 (ADR-0226, 246 (в)): смуга штурму на вузькому вікні й низькому альбомі — сітка стовпців від 44 px (ціль дотику):

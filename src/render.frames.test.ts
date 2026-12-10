@@ -39,6 +39,7 @@ import {
   calmAnim,
   makeRoleAnim,
   ROLE_MS,
+  UNIT_TORSO_DY,
 } from './core/render-core';
 import { makeUnit, type Unit } from './core/combat';
 
@@ -386,8 +387,8 @@ describe('фідбек власника 2026-10-22: якір дула — тра
     const moves = calls.filter((c) => c.m === 'moveTo').map((c) => c.args as number[]);
     expect(moves).toHaveLength(3);
     for (const [x, y] of moves) {
-      expect(Math.abs(x! - 216)).toBeLessThanOrEqual(14); // біля центру цілі (4,5): 216, 264
-      expect(Math.abs(y! - 264)).toBeLessThanOrEqual(14);
+      expect(Math.abs(x! - 216)).toBeLessThanOrEqual(14); // біля корпусу цілі (4,5): 216, 264 − UNIT_TORSO_DY (п43.5)
+      expect(Math.abs(y! - (264 - UNIT_TORSO_DY))).toBeLessThanOrEqual(14);
     }
     expect(calls.some((c) => c.m === 'arc')).toBe(false); // спалаху дула немає
   });
@@ -804,7 +805,7 @@ describe('спокійні кадри за «менше руху» (Т.144)', ()
     const fly = animCtx();
     drawAnimFrame(fly.ctx, a, 1, 48, 8, 480, 480, { side: 'player', flip: false });
     const line = fly.calls.find((c) => c.m === 'lineTo');
-    expect(line?.args).toEqual([3 * 48 + 24, 24]);
+    expect(line?.args).toEqual([3 * 48 + 24, 24 - UNIT_TORSO_DY]); // п43.5 (Т.430): у корпус цілі
     // аудит PR #457: дуло без віддачі (повний трасер на тому кадрі віддає RECOIL_PX)
     const m0 = muzzlePoint('player', false, 24, 24, 0);
     expect(fly.calls.find((c) => c.m === 'moveTo')?.args).toEqual([m0.x, m0.y]);
@@ -900,7 +901,7 @@ describe('Т.218: промінь на крутих кутах — з центр�
     up.start = 0;
     const f = animCtx();
     drawAnimFrame(f.ctx, up, up.dur * 0.1, 48, 8, 480, 480, { side: 'alien', flip: false, kind: 'hound' });
-    expect(f.calls.find((c) => c.m === 'moveTo')?.args).toEqual([2 * 48 + 24, 5 * 48 + 24]);
+    expect(f.calls.find((c) => c.m === 'moveTo')?.args).toEqual([2 * 48 + 24, 5 * 48 + 24 - UNIT_TORSO_DY]); // п43.5: з корпусу
     expect(f.calls.filter((c) => c.m === 'arc')).toHaveLength(0); // спалаху дула немає
     const side = makeTracerAnim('player', { x: 2, y: 5 }, { x: 6, y: 4 }, false);
     side.start = 0;

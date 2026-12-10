@@ -57,6 +57,8 @@ import {
   GEO_LAND_ROWS,
   hasVisibleNeighbor,
   moveAnimPos,
+  moveFacing,
+  UNIT_TORSO_DY,
   terrainShade,
   visibleKeys,
   wallQuads,
@@ -2377,7 +2379,8 @@ export function drawNightTerrain(
       // п27.7: у штурмі — скеля чи стіна приміщення (baseCellKind); стик чвертями — у межах свого тайла
       const k = art?.kind(c.x, c.y);
       const wx = (k === 'rock' || k === 'wall' ? BASE_TILE_COL[k] : (mass?.get(c.x + ',' + c.y) ?? METRO_WALL_COL)) * METRO_TILE;
-      const quads = wallQuads(isWall, c.x, c.y, METRO_TILE);
+      // п43.5 (Т.430, 230 (в)): дах «Нетрів» — вирізи чвертей за хешем, без сітки одного візерунка
+      const quads = wallQuads(isWall, c.x, c.y, METRO_TILE, art === null && district === 'south' && da !== null);
       if (quads === null) {
         ctx.drawImage(wallImg, wx, wy, METRO_TILE, METRO_TILE, c.x * cell, c.y * cell, cell, cell);
         continue;
@@ -2392,6 +2395,9 @@ export function drawNightTerrain(
       if (c.blocked || c.low === true || c.water === true || c.feature !== undefined) continue; // п26.5: не під особливістю
       const dcol = decorCol(c.x, c.y);
       if (dcol === null) continue;
+      // п43.5 (Т.430, ADR-0282; 230 (б)): уламки авто з атласа метро — лише на підлозі метро; на підлогах районів вони
+      // читались як перешкода (клітинка прохідна)
+      if (district !== undefined && district !== 'beyond' && dcol === METRO_DECOR_COL['уламки']) continue; // «той бік» без ассетів — як метро
       ctx.drawImage(metroTilesImg, dcol * METRO_TILE, 0, METRO_TILE, METRO_TILE, c.x * cell, c.y * cell, cell, cell);
     }
     drawFeatures(ctx, cells, cell, district); // п26.5: балкони й ліхтарі — під бійцями й туманом
@@ -3136,9 +3142,7 @@ export function drawAnimFrame(
     const p = moveAnimPos(a, t, cell);
     // Т.144 (ADR-0125): «менше руху» — без ходьби по клітинках: боєць проявляється в цілі
     if (a.calm === true) {
-      const first = a.path[0] ?? { x: 0, y: 0 };
-      const last = a.path[a.path.length - 1] ?? first;
-      const dir = Math.sign(last.x - first.x);
+      const dir = moveFacing(a.path, 1); // п43.5 (Т.430): у ціль — за останнім горизонтальним відрізком шляху
       ctx.globalAlpha = t;
       drawUnitSprite(ctx, {
         side: a.side,
@@ -3163,9 +3167,8 @@ export function drawAnimFrame(
     // П14.3 (фідбек П14.2): фліп за напрямком руху — дзеркало кодом у шарі
     // відображення (детерміновано, без RNG; ядро і розкладка кадрів без змін);
     // нативні напрямки кадрів: оперативник — вправо, демон Розриву — вліво.
-    const first = a.path[0] ?? { x: 0, y: 0 };
-    const last = a.path[a.path.length - 1] ?? first;
-    const dir = Math.sign(last.x - first.x);
+    // п43.5 (Т.430, ADR-0282): напрям — за відрізком шляху, яким боєць іде зараз (moveFacing), а не за кінцями шляху
+    const dir = moveFacing(a.path, t);
     const native = a.side === 'player' ? 1 : -1;
     drawUnitSprite(ctx, {
       side: a.side,
@@ -3186,10 +3189,14 @@ export function drawAnimFrame(
     return;
   }
   if (a.kind === 'tracer') {
+    // п43.5 (Т.430, ADR-0282; фідбек власника 10.12.2026): у бою (є підказка дула) куля летить у корпус цілі
+    // (UNIT_TORSO_DY над центром клітинки), а не в ноги — дуло теж на висоті корпусу, лінія пострілу не косить униз;
+    // геосцена (без підказки) — як була, центр у центр
+    const torso = muzzle !== undefined ? UNIT_TORSO_DY : 0;
     let x0 = a.from.x * cell + cell / 2;
     let y0 = a.from.y * cell + cell / 2;
     const x1 = a.to.x * cell + cell / 2;
-    const y1 = a.to.y * cell + cell / 2;
+    const y1 = a.to.y * cell + cell / 2 - torso;
     // Фідбек власника 2026-10-22: куля стартує з дулового спалаху кадру fire
     // (якір — MUZZLE_ANCHOR, геометрія та ж, що drawAtlasUnit, з віддачею кадру)
     // — лише з підказкою бойовища; без неї (геосцена) — від центру клітинки.
@@ -3214,7 +3221,7 @@ export function drawAnimFrame(
           : muzzlePoint(muzzle.side, muzzle.flip, x0, y0, calm ? 0 : recoilPx(t, share), muzzle.kind, aim);
       x0 = m.x;
       y0 = m.y;
-    }
+    } else y0 -= torso; // з центру (крутий кут без своїх кадрів) — з корпусу стрільця
     const color = a.side === 'player' ? pal.tracer : TRACER_RIFT;
     if (t < share) {
       // фаза 1: куля летить — відрізок від стрільця до поточного «заголовка»

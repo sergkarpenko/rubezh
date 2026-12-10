@@ -220,7 +220,13 @@ export interface WallQuad {
   dx: number;
   dy: number;
 }
-export function wallQuads(blocked: (x: number, y: number) => boolean, x: number, y: number, tile: number): WallQuad[] | null {
+// п43.5 (Т.430, ADR-0282; беклог 230 (в)): строкатий дах «Нетрів» (латки бляхи) чвертями з одного вирізу тайла давав
+// сітку того самого візерунка через 24 px. З vary чверть біля сусідки-стіни бере виріз зі зсувом за хешем своєї
+// чверті (ADR-0003, без RNG): по горизонталі — WALL_VARY_SX (у межах без бічної рамки), по вертикалі — WALL_VARY_SY
+// (у межах верхньої грані без канта, рядки 6–33). Без vary і на краю маси — як Т.146.
+export const WALL_VARY_SX = [6, 12, 18] as const; // px тайла 48 (× tile / 48)
+export const WALL_VARY_SY = [8, 12, 16] as const;
+export function wallQuads(blocked: (x: number, y: number) => boolean, x: number, y: number, tile: number, vary = false): WallQuad[] | null {
   const l = blocked(x - 1, y);
   const r = blocked(x + 1, y);
   const u = blocked(x, y - 1);
@@ -232,8 +238,9 @@ export function wallQuads(blocked: (x: number, y: number) => boolean, x: number,
     for (const qx of [0, 1]) {
       const h = qx === 0 ? l : r;
       const v = qy === 0 ? u : d;
-      const sx = h ? tile / 4 : qx * half;
-      const sy = v ? tile * WALL_FACE_Y0 : qy * half;
+      const hq = vary ? cellHash(2 * x + qx, 2 * y + qy) : 0;
+      const sx = h ? (vary ? (WALL_VARY_SX[hq % 3] * tile) / 48 : tile / 4) : qx * half;
+      const sy = v ? (vary ? (WALL_VARY_SY[Math.floor(hq / 3) % 3] * tile) / 48 : tile * WALL_FACE_Y0) : qy * half;
       const sh = v ? tile * (WALL_FACE_Y1 - WALL_FACE_Y0) : half;
       out.push({ sx, sy, sw: half, sh, dx: qx / 2, dy: qy / 2 });
     }
@@ -768,6 +775,35 @@ export function moveAnimPos(a: MoveAnim, t: number, cell: number): { cx: number;
   return { cx: x * cell + cell / 2, cy: y * cell + cell / 2 };
 }
 
+// п43.5 (Т.430, ADR-0282; фідбек власника 10.12.2026): напрям погляду бійця в ході — за відрізком шляху, яким він
+// іде зараз (t — прогрес 0..1, як moveAnimPos), а не за різницею початку й кінця шляху: шлях «праворуч, потім
+// ліворуч» ішов задом наперед. Відрізок по вертикалі — останній горизонтальний напрям перед ним (а на початку шляху —
+// перший після); шлях без горизонталі — 0 (напрям не змінюється). +1 — праворуч, −1 — ліворуч.
+export function moveFacing(path: readonly Vec2[], t: number): 1 | -1 | 0 {
+  if (path.length < 2) return 0;
+  const seg = Math.min(Math.max(Math.floor(Math.max(0, Math.min(1, t)) * (path.length - 1)), 0), path.length - 2);
+  const dirOf = (i: number): 1 | -1 | 0 => Math.sign(path[i + 1].x - path[i].x) as 1 | -1 | 0;
+  for (let i = seg; i >= 0; i--) if (dirOf(i) !== 0) return dirOf(i);
+  for (let i = seg + 1; i < path.length - 1; i++) if (dirOf(i) !== 0) return dirOf(i);
+  return 0;
+}
+
+// п43.5 (Т.430, ADR-0282; фідбек власника 10.12.2026 «не завжди по завершенні переміщення повертається до ворогів
+// в авто режимі»): по завершенні ходу боєць дивиться на найближчого ворога (квадрат евклідової відстані; рівні —
+// перший у переліку, ADR-0003). Ворог рівно над чи під ним або ворогів немає — 0 (напрям не змінюється).
+export function faceNearest(from: Vec2, foes: readonly Vec2[]): 1 | -1 | 0 {
+  let best: Vec2 | null = null;
+  let bestD = Infinity;
+  for (const f of foes) {
+    const d = (f.x - from.x) ** 2 + (f.y - from.y) ** 2;
+    if (d < bestD) {
+      bestD = d;
+      best = f;
+    }
+  }
+  return best === null ? 0 : (Math.sign(best.x - from.x) as 1 | -1 | 0);
+}
+
 // П6.13: легка тряска канвасу при влучанні — зсув кадру на фазі спалаху
 // трасера (той самий AnimEngine: тряска живе лише в кадрах анімації, idle →
 // 0 перерисовок не порушується). Детерміновано, без RNG (ADR-0003): амплітуда
@@ -794,6 +830,16 @@ export function shakeOffset(a: Anim | null, now: number): { dx: number; dy: numb
   // + 0 нормалізує -0 від Math.round малих від'ємних значень (0 === -0, але
   // зсув кадру лишається «строго нульовим» і детермінованим у тестах)
   return { dx: Math.round(amp * Math.sin(f * Math.PI * 4)) + 0, dy: Math.round(amp * Math.cos(f * Math.PI * 4)) + 0 };
+}
+
+// п43.5 (Т.430, ADR-0282; беклог 272 (б)): зсув тряски оголював край канви тлом теми (#060a14 у «Неоні») — уночі
+// непомітно, вдень на висвітленій підлозі смуга контрастна. Кадр тряски ще й трохи збільшується від центру канви
+// (w × h — buffer), щоб край лишався під сценою: масштаб 1 + 2·m / min(w, h), m — більший зі зсувів (≤ BOOM_SHAKE_PX,
+// на 960 px — до 0,9 %); без тряски — 1 (кадр як був).
+export function shakeCoverScale(shake: { dx: number; dy: number }, w: number, h: number): number {
+  const m = Math.max(Math.abs(shake.dx), Math.abs(shake.dy));
+  if (m === 0 || w <= 0 || h <= 0) return 1;
+  return 1 + (2 * m) / Math.min(w, h);
 }
 
 // П14.4: детерміновані частинки вибуху (ADR-0003) — без Math.random і без
@@ -1422,6 +1468,10 @@ export function fighterLook(id: string): FighterLook {
 export const UNIT_DRAW = 68; // сторона кадру на полі, px (було 44)
 export const ATLAS_FEET_ROW = 93; // рядок кадру 96 px, де стоять ноги
 export const UNIT_FEET_DY = 19; // низ фігури — на 19 px нижче центру клітинки
+// п43.5 (Т.430, ADR-0282; фідбек власника 10.12.2026 «напрям пострілу має трохи некоректний вигляд»): корпус фігури —
+// на 13 px вище центру клітинки (кадр 96 px від рядка ≈ 6 до ніг 93, середина ≈ 49 → 68 px кадру). Дуло бічного кадру —
+// на 12–15 px вище центру (MUZZLE_ANCHOR у src/render.ts), тож куля в центр клітинки летіла косо в ноги цілі.
+export const UNIT_TORSO_DY = 13;
 export const HP_BAR_W = 34; // смуга HP під ногами — ширина кільця
 export const HP_BAR_H = 3;
 export const HP_BAR_Y = 20; // верх смуги — 20 px нижче центру; з підкладкою 19..24 — у межах клітинки
