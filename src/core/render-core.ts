@@ -483,8 +483,9 @@ export interface GeoPulseAnim extends CalmFlag {
 export interface SfxFlag {
   sfx?: GameEvent[];
 }
-// #816: ці події ядро пише раніше за постріл чи вибух, що їх спричинив (як `soundOrder`) — без свого кадру звучать з наступним
-const SFX_BEFORE_CAUSE: ReadonlySet<GameEvent['type']> = new Set<GameEvent['type']>(['death', 'shield', 'ward_hit', 'boss_shield']);
+// #816: ці події ядро пише раніше за постріл чи вибух, що їх спричинив (і `soundOrder` ставить їх після причини) —
+// без свого кадру звучать з наступним
+export const SFX_BEFORE_CAUSE: ReadonlySet<GameEvent['type']> = new Set<GameEvent['type']>(['death', 'shield', 'ward_hit', 'boss_shield']);
 export type Anim = (
   | MoveAnim
   | TracerAnim

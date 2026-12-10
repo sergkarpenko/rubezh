@@ -107,6 +107,49 @@ describe('#816: звук події — на кадрі, що її показу�
     expect(new Set(tagged(anims))).toEqual(new Set(events));
   });
 
+  it('«Оберіг» і щит боса — на трасер наступного пострілу; хвіст без причини — на останній кадр пачки', () => {
+    const s1 = unit('s1', 'player', 2, 2);
+    const a1 = unit('a1', 'alien', 5, 2);
+    const events: GameEvent[] = [
+      { type: 'ward_hit', unitId: 's1', absorbed: 2, left: 0 },
+      { type: 'shot', shooterId: 'a1', targetId: 's1', mode: 'snap', hit: true, damage: 0 },
+      { type: 'boss_shield', unitId: 'a1', absorbed: 3 },
+    ];
+    expect(sfx(animsFromEvents(events, [s1, a1]))).toEqual([
+      ['tracer', ['ward_hit', 'shot']],
+      ['dnum', ['boss_shield']], // причини в пачці немає — з останнім кадром, а не без звуку
+    ]);
+  });
+
+  it('снаряд «Грому»: подія — на дугу (звук вибуху audio відкладає на SHELL_MS), смерть — на свій кадр', () => {
+    const s1 = unit('s1', 'player', 2, 2);
+    const a1 = unit('a1', 'alien', 5, 2);
+    const events: GameEvent[] = [
+      { type: 'death', unitId: 'a1', killerId: 's1' },
+      { type: 'grenade', unitId: 's1', center: { x: 5, y: 2 }, hits: [{ unitId: 'a1', damage: 9 }], shell: true },
+    ];
+    expect(sfx(animsFromEvents(events, [s1, a1]))).toEqual([
+      ['shell', ['grenade']],
+      ['boom', []],
+      ['death', ['death']],
+      ['dnum', []],
+    ]);
+  });
+
+  it('подія без кадру на початку пачки — з першим кадром після неї', () => {
+    const s1 = unit('s1', 'player', 2, 2);
+    const a1 = unit('a1', 'alien', 5, 2);
+    const events: GameEvent[] = [
+      { type: 'shield', unitId: 's1' },
+      { type: 'turn', turn: 2, side: 'alien' },
+      { type: 'shot', shooterId: 'a1', targetId: 's1', mode: 'snap', hit: false, damage: 0 },
+    ];
+    const anims = animsFromEvents(events, [s1, a1]);
+    expect(tagged(anims)).toHaveLength(3);
+    expect(anims[0].sfx?.map((e) => e.type)).toContain('shield');
+    expect(anims[0].sfx?.map((e) => e.type)).toContain('shot');
+  });
+
   it('пачка без кадрів — нічого не позначено (журнал озвучує сам)', () => {
     const events: GameEvent[] = [{ type: 'turn', turn: 2, side: 'alien' }];
     expect(animsFromEvents(events, [])).toEqual([]);

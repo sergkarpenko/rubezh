@@ -32,7 +32,7 @@ import { createHelp } from './ui/help';
 import { createJournal, type LogFilter } from './ui/journal';
 import { createLogBadge, type LogBadge } from './ui/log-badge';
 // П11.7 (ADR-0059): звуковий шар — WebAudio синтезом кодом, модуль src/ui/audio.ts.
-import { createSound, soundOrder, unitLookup } from './ui/audio';
+import { createBattleVoice, createSound, unitLookup } from './ui/audio';
 import { createMusic, musicScene, musicVariant } from './ui/music';
 import { battleBed, createDistrictSound } from './ui/district-sound';
 // П14.8 (ADR-0073): ambient-шар — модуль src/ui/ambient.ts.
@@ -97,7 +97,7 @@ import {
 // П12.2 (ADR-0065): serializeParty — ще й контрольна точка «незбережених
 // змін» для підтвердження виходу (той самий детермінований стан, без дублів).
 import { createParty, progressSnapshot, type Party } from './core/save';
-import { hiddenFrom, seenEnemies, type GameEvent } from './core/combat';
+import { hiddenFrom, seenEnemies } from './core/combat';
 import { advisorFacts } from './ui/advisor';
 import { createTutorial, tutorialComplete, type TutorialFacts } from './ui/tutorial';
 import { allowancePct, campaignTick, ngTier, salaryPct, type DifficultyPreset } from './core/campaign';
@@ -332,14 +332,10 @@ const journalUI = createJournal({
   },
   // П11.7 (ADR-0059): звуки подій бою і геосцени — через drain-контур журналу.
   // п27.6 (ADR-0225): звук пострілу — за стрільцем (тип ворога, турель, зброя)
-  // #816: подію, яку озвучить кадр черги (`sfx`, AnimEngine.onStart), журнал не озвучує; решту — одразу після
-  // синхронного коду дії (мікрозадача: кадри дії ставляться в чергу в тому самому виклику, до чи після дрену)
-  onBattleSound: (e) => {
-    if (unvoiced.length === 0) queueMicrotask(flushUnvoiced);
-    unvoiced.push(e);
-  },
+  // #816: звук події — у мить старту її кадру (createBattleVoice): журнал озвучує лише події без кадру
+  onBattleSound: (e) => voice.drained(e),
   onResearchSound: (e) => sound.researchEvent(e),
-  onGeoSound: (e) => sound.geoEvent(e),
+  onGeoSound: (e) => voice.geo(e), // #816: перемога чи поразка — після кадрів останньої дії
   party: () => activeParty(), // П9.2: прапорці підказок журналу — у Party (сейв-сумісні)
   // Т.72: оперативник — юніт гравця (side === 'player') у бою місії, де є хоча б одна клітинка висадки (evacZone)
   isEvacOperative: (id) => {
@@ -479,7 +475,10 @@ const battle = createBattleUI(ui, {
       return anim.now;
     },
     push: (a) => anim.push(...motion(a)),
-    cancel: () => anim.cancel(),
+    cancel: () => {
+      anim.cancel();
+      voice.idle(); // #816: пропуск — звук результату не губиться
+    },
     queued: () => anim.queued(), // П14.4: хід ШІ відтворюється поверх фінального стану
   },
   hasRaf: () => hasRaf,
@@ -744,21 +743,22 @@ const panels = createPanels({
 });
 
 // #816: звуки бою — у мить старту свого кадру (постріл — з трасером, смерть — із згасанням, вибух — з вибухом)
-const unvoiced: GameEvent[] = [];
-function flushUnvoiced(): void {
-  const look = unitLookup(ui.mission?.state.units);
-  for (const e of unvoiced.splice(0)) if (!anim.voices(e)) sound.battleEvent(e, look);
-}
+const voice = createBattleVoice({
+  voices: (e) => anim.voices(e),
+  busy: () => anim.busy,
+  defer: (cb) => queueMicrotask(cb),
+  battle: (e) => sound.battleEvent(e, unitLookup(ui.mission?.state.units)),
+  geo: (e) => sound.geoEvent(e),
+});
 const anim = new AnimEngine({
   schedule: (cb) => requestAnimationFrame(cb),
   cancel: (h) => cancelAnimationFrame(h as number),
   draw: () => battle.renderBattle(),
-  onStart: (a) => {
-    if (a.sfx === undefined) return;
-    const look = unitLookup(ui.mission?.state.units);
-    for (const e of soundOrder(a.sfx)) sound.battleEvent(e, look);
+  onStart: (a) => voice.started(a),
+  onIdle: () => {
+    voice.idle(); // #816: відкладений звук результату місії
+    autoBattle.onAnimIdle(); // П13.3: анімації дії відтворені — пауза і наступна дія авто-бою
   },
-  onIdle: () => autoBattle.onAnimIdle(), // П13.3: анімації дії відтворені — пауза і наступна дія авто-бою
 });
 // П6.9 (ADR-0029): пульс радара геосцени — той самий рушій (черга + rAF лише
 // під час активних анімацій, idle → 0 перерисовок), окремий інстанс зі своєю

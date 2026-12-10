@@ -8,6 +8,7 @@
 
 import type { GameEvent, ShotMode, Unit } from '../core/combat';
 import type { GeoEvent } from '../core/geo';
+import { SFX_BEFORE_CAUSE, SHELL_MS, type Anim } from '../core/render-core';
 import type { ResearchEvent } from '../core/research';
 import { MACHINE_GUN, SHOTGUN, SNIPER_RIFLE } from '../core/weapons';
 
@@ -212,15 +213,15 @@ export function soundOrder(events: readonly GameEvent[]): GameEvent[] {
   let i = 0;
   while (i < events.length) {
     const e = events[i];
-    if (e.type !== 'death' && e.type !== 'shield' && e.type !== 'ward_hit' && e.type !== 'boss_shield') {
+    if (!SFX_BEFORE_CAUSE.has(e.type)) {
       out.push(e);
       i++;
       continue;
     }
     let j = i;
     // п29.3 (аудит PR #612): «Оберіг» — у серії, як «Щит»: звук після пострілу
-    // п29.5: щит Вартового — так само
-    const series = (t: GameEvent['type']): boolean => t === 'death' || t === 'shield' || t === 'ward_hit' || t === 'boss_shield';
+    // п29.5: щит Вартового — так само; #816: перелік серії — спільний з кадрами (`SFX_BEFORE_CAUSE`)
+    const series = (t: GameEvent['type']): boolean => SFX_BEFORE_CAUSE.has(t);
     while (j < events.length && series(events[j].type)) j++;
     const cause = events[j];
     // п29.10: і струмінь «Гейзера» (смерті від нього ядро пише раніше за подію jet)
@@ -640,8 +641,8 @@ export function createSound(deps: Partial<SoundDeps> = {}): Sound {
   let on = readState() !== '0'; // дефолт — увімкнено (ADR-0059)
   let ctx: SoundContext | null = null;
   let noApi = false; // WebAudio відсутній — далі не пробуємо (один гейт)
-  // Серія дрену (фікс фідбеку валідації П14.8 — «звуки накладаються»): усі
-  // події одного батчу журалу мають той самий currentTime — без розводки
+  // Серія (фікс фідбеку валідації П14.8 — «звуки накладаються»; #816 — звуки одного кадру черги анімацій або
+  // подій без кадру з одного дрену журналу): усі вони мають той самий currentTime — без розводки
   // постріли кількох стрільців, смерті і кроки зливаються в одночасну купу.
   // Кожен звук бою резервує слот серії (постріл/смерть/крок 0.12с; кулі
   // черги — щільніше, 0.09с, темп «тр-р-р»); влучання — в парі з пострілом,
@@ -654,6 +655,7 @@ export function createSound(deps: Partial<SoundDeps> = {}): Sound {
   const AUTO_SLOT = 0.09; // кулі черги — щільніший темп «тр-р-р»
   const SERIES_CAP = 64; // довгі серії — без нескінченного дрейфу зсуву
   const LONG_SLOT = 0.3; // п27.6: вибух, бочка, поява з розриву
+  const SHELL_SLOT = SHELL_MS / 1000; // #816
 
   function context(): SoundContext | null {
     if (ctx) return ctx;
@@ -685,7 +687,7 @@ export function createSound(deps: Partial<SoundDeps> = {}): Sound {
       return;
     }
     if (batchAt !== c.currentTime) {
-      batchAt = c.currentTime; // новий дрен — нова серія
+      batchAt = c.currentTime; // новий кадр чи дрен — нова серія
       batchNext = 0;
     }
     let base = batchNext;
@@ -697,7 +699,9 @@ export function createSound(deps: Partial<SoundDeps> = {}): Sound {
     playRecipe(c, name, c.currentTime + base);
     if (name === 'hit') return; // пара постріл→влучання — один слот серії
     // п27.6: кулі «Града» — щільно, як черга; вибухи й поява з розриву — довший слот
-    const stride = name === 'shot-auto' || name === 'shot-mg' ? AUTO_SLOT : LONG.has(name) ? LONG_SLOT : SHOT_SLOT;
+    // #816: снаряд «Грому» — вибух звучить, коли дуга (SHELL_MS) долітає і починається кадр вибуху
+    const stride =
+      name === 'shot-auto' || name === 'shot-mg' ? AUTO_SLOT : name === 'shell' ? SHELL_SLOT : LONG.has(name) ? LONG_SLOT : SHOT_SLOT;
     batchNext = Math.min(SERIES_CAP, base + stride);
   }
 
@@ -718,6 +722,47 @@ export function createSound(deps: Partial<SoundDeps> = {}): Sound {
       on = !on;
       writeState(on ? '1' : '0');
       return on;
+    },
+  };
+}
+
+// #816 (фідбек власника 10.12.2026: «звук пострілу один, а промені йдуть і після»): звуки бою — у мить старту кадру.
+// Кадр черги несе події свого `sfx` (animsFromEvents) і озвучує їх на старті (`started`); подію, яку не взяв жоден
+// кадр (без rAF, пачка без кадрів), журнал озвучує сам — після синхронного коду дії (`defer`: кадри дії стають
+// у чергу в тому самому виклику, до чи після дрену). Звук результату місії, поки черга грає, — після неї (`idle`).
+export interface BattleVoiceDeps {
+  voices(e: GameEvent): boolean; // подію озвучить кадр черги (AnimEngine.voices)
+  busy(): boolean; // черга анімацій бою ще грає
+  defer(cb: () => void): void; // браузер — queueMicrotask
+  battle(e: GameEvent): void;
+  geo(e: GeoEvent): void;
+}
+export interface BattleVoice {
+  drained(e: GameEvent): void; // подія бою з дрену журналу
+  started(a: Anim): void; // кадр став активним
+  geo(e: GeoEvent): void; // подія геосцени з дрену журналу
+  idle(): void; // черга спорожніла чи скинута
+}
+export function createBattleVoice(deps: BattleVoiceDeps): BattleVoice {
+  const unvoiced: GameEvent[] = [];
+  const held: GeoEvent[] = [];
+  const flush = (): void => {
+    for (const e of unvoiced.splice(0)) if (!deps.voices(e)) deps.battle(e);
+  };
+  return {
+    drained: (e) => {
+      if (unvoiced.length === 0) deps.defer(flush);
+      unvoiced.push(e);
+    },
+    started: (a) => {
+      for (const e of soundOrder(a.sfx ?? [])) deps.battle(e);
+    },
+    geo: (e) => {
+      if ((e.type === 'mission_won' || e.type === 'mission_lost') && deps.busy()) held.push(e);
+      else deps.geo(e);
+    },
+    idle: () => {
+      for (const e of held.splice(0)) deps.geo(e);
     },
   };
 }
