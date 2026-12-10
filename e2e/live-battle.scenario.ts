@@ -233,6 +233,9 @@ test('п43.4–п43.5: «промах» біля цілі, спалах силу
     const banner = mirror.finish();
     const res = page.locator('#bresult');
     await expect(res.locator('.banner')).toHaveText(banner, { timeout: 60_000 });
+    // Т.432: вікно зібране одразу, але показується після черги анімацій (`r-wait` — display: none);
+    // текст банера є й у схованому вікні — без цього очікування вимір нижче бере нульовий прямокутник
+    await expect(res, 'вікно результату показано після анімацій').toBeVisible({ timeout: 60_000 });
     expect(banner, 'банер перемоги — з « — »').toContain(' — ');
     await expect(res.locator('.rb-head')).toHaveText(banner.slice(0, banner.indexOf(' — ')));
     await expect(res.locator('.rt-turns')).toHaveAttribute('data-v', String(turns));

@@ -26,6 +26,10 @@ import { FOLLOW_MARGIN_CELLS } from './ui/field-zoom';
 import * as schemes from './ui/help-schemes';
 import { REGION_BREATH_TRUST } from './ui/ambient';
 import { MISSION_BONUS } from './core/economy';
+import { APPEAR_MS } from './core/render-core';
+import { FIRE_HOLD_MS, TURN_STRIP_TITLE } from './ui/battle-feedback';
+import { CALLSIGNS } from './core/career';
+import { SOLDIER_NAMES } from './core/squad';
 import { FINALE_ESCORT, FINALE_ESCORT_BY_PRESET } from './core/third-goal';
 import { CAST_RANGE, MEND_AMOUNT, WARD_AMOUNT } from './core/combat';
 import { ENEMY_KINDS, ENEMY_ORDER, GOLEM_LIMIT, SOLO_KINDS, SWARM_LIMIT, SWARM_SIZE } from './core/enemies';
@@ -266,5 +270,17 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
         MISSION_BONUS['збирач'] +
         ' (збирач; перед вильотом — рядком «Премія за перемогу: N»'
     );
+  });
+
+  // п43.7 (Т.433, ADR-0282): живий бій — числа й напис з коду
+  it('Фаза 43: смуга «ХІД ДЕМОНІВ», вікно результату, поява демона, пули імен', () => {
+    expect(readme).not.toContain('плашку ходу демонів');
+    expect(readme).not.toContain('картка результату пишуть');
+    expect(readme).toContain('пропустити смугу «' + TURN_STRIP_TITLE + '»');
+    expect(readme).toContain('підсумовує смуга «' + TURN_STRIP_TITLE + '» над полем');
+    expect(readme).toContain("з'являється з розриву за " + dec(APPEAR_MS / 1000) + ' с');
+    expect(readme).toContain('кадр пострілу тримається ' + dec(FIRE_HOLD_MS / 1000) + ' с');
+    expect(SOLDIER_NAMES).toHaveLength(CALLSIGNS.length);
+    expect(readme).toContain('Імена й позивні — з пулів по ' + CALLSIGNS.length + ' без повторів');
   });
 });
