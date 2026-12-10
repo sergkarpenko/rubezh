@@ -65,14 +65,16 @@ const menu = (): HTMLElement => document.getElementById('map-menu')!;
 const menuButtons = (): string[] => [...menu().querySelectorAll('button')].map((b) => b.textContent ?? '');
 
 let initDone = false;
+let overlay = false; // відкрите вікно поверх гри (Т.73)
 beforeEach(() => {
+  overlay = false;
   closeMapMenu();
   closeRegionCard();
   document.body.innerHTML =
     '<div id="geo-stage"><canvas id="geo" width="768" height="432"></canvas><div id="region-card" class="hidden"></div>' +
     '<div id="map-menu" class="hidden"></div></div><div id="ops"></div><button id="outside"></button>';
   if (!initDone) {
-    initMapMenu({});
+    initMapMenu({ overlayOpen: () => overlay });
     initDone = true;
   }
 });
@@ -151,8 +153,70 @@ describe('п42.4: меню інциденту', () => {
     document.getElementById('outside')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
     expect(mapMenuOpen()).toBeNull();
     openMapMenu(party, o, { x: 0, y: 0 });
+    overlay = true; // Escape відкритого вікна — його, меню лишається
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(mapMenuOpen()).not.toBeNull();
+    overlay = false;
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     expect(mapMenuOpen()).toBeNull();
+  });
+
+  it('«Місто · База» і кнопки районів — закрити', () => {
+    const party = withIncident();
+    renderOperations(party, deps());
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div id="geo-view"><button id="gv">База</button></div><div id="region-keys"><button id="rk">Порт</button></div>'
+    );
+    const o = { kind: 'incident' as const, key: 'incident1', pos: { x: 2, y: 3 } };
+    for (const id of ['gv', 'rk']) {
+      openMapMenu(party, o, { x: 0, y: 0 });
+      document.getElementById(id)!.click();
+      expect(mapMenuOpen(), id).toBeNull();
+    }
+  });
+
+  it('та сама розмітка після перемальовки — вузли меню ті самі (aria-live не перечитує, фокус лишається)', () => {
+    const party = withIncident();
+    renderOperations(party, deps());
+    openMapMenu(party, { kind: 'incident', key: 'incident1', pos: { x: 2, y: 3 } }, { x: 0, y: 0 });
+    const b = menu().querySelector('button');
+    renderOperations(party, deps());
+    renderMapMenu(party);
+    expect(menu().querySelector('button')).toBe(b);
+    renderOperations(party, deps({ inBattle: true })); // стан кнопок змінився — меню нове
+    renderMapMenu(party);
+    expect(menu().querySelector<HTMLButtonElement>('button')!.disabled).toBe(true);
+  });
+});
+
+describe('п42.4: «Обряд» і «Штурм району»', () => {
+  it('тап по клітинці обряду чи штурму — меню з кнопкою їхнього рядка «Операцій»', () => {
+    const party = createParty(42);
+    party.campaign.betrayal = { rite: { pos: { x: 6, y: 2 } } } as never;
+    party.campaign.siege = { storm: { pos: { x: 13, y: 6 } } } as never;
+    document.getElementById('ops')!.innerHTML =
+      '<div class="op" id="op-rite"><span class="op-text"><b>Обряд · «Шпилі»</b></span><button class="mission" id="btn-rite">▶ Запустити місію</button></div>' +
+      '<div class="op" id="op-storm"><span class="op-text"><b>Штурм району · «Промзона»</b></span><button class="mission" id="btn-storm">▶ Запустити місію</button></div>';
+    const rite = vi.fn();
+    document.getElementById('btn-rite')!.onclick = rite;
+    const o = objectAtPoint(party, ...center(6, 2), RECT, CANVAS)!;
+    expect(o).toMatchObject({ kind: 'rite' });
+    openMapMenu(party, o, { x: 0, y: 0 });
+    expect(menu().textContent).toContain('Обряд · «Шпилі»');
+    menu().querySelector<HTMLButtonElement>('#mm-btn-rite')!.click();
+    expect(rite).toHaveBeenCalledOnce();
+    const s = objectAtPoint(party, ...center(13, 6), RECT, CANVAS)!;
+    expect(s).toMatchObject({ kind: 'storm' });
+    openMapMenu(party, s, { x: 0, y: 0 });
+    expect(menu().querySelector('#mm-btn-storm')).not.toBeNull();
+  });
+
+  it('зонд на клітинці інциденту — зонд (його видно згори; аудит PR #798)', () => {
+    const party = withIncident();
+    const u = detectedProbes(withAirProbe().geo)[0];
+    party.geo.probes = [{ ...u, pos: { x: 2, y: 3 } }];
+    expect(objectAtPoint(party, ...center(2, 3), RECT, CANVAS)).toMatchObject({ kind: 'probe' });
   });
 });
 

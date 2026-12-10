@@ -24,15 +24,18 @@ export interface MapObject {
   pos: Vec2;
 }
 
-/** Об'єкти геосцени, що мають рядок «Операцій», у порядку переваги на рівній відстані. */
+/**
+ * Об'єкти геосцени, що мають рядок «Операцій», у порядку переваги на рівній відстані — верхній шар малювання першим
+ * (аудит PR #798): зонди поверх інцидентів (panels.ts — шар інцидентів під зондами), ангар — найнижче.
+ */
 export function mapObjects(party: Party): MapObject[] {
   const out: MapObject[] = [];
+  for (const u of detectedProbes(party.geo)) out.push({ kind: 'probe', key: u.id, pos: u.pos });
   for (const inc of party.campaign.incidents.list) out.push({ kind: 'incident', key: inc.id, pos: inc.pos });
   const rite = party.campaign.betrayal?.rite;
   if (rite !== undefined) out.push({ kind: 'rite', key: 'rite', pos: rite.pos });
   const storm = party.campaign.siege?.storm;
   if (storm !== undefined) out.push({ kind: 'storm', key: 'storm', pos: storm.pos });
-  for (const u of detectedProbes(party.geo)) out.push({ kind: 'probe', key: u.id, pos: u.pos });
   const seen = new Set<RegionId>();
   for (const f of party.intercept.fighters) {
     if (seen.has(f.region)) continue;
@@ -141,6 +144,7 @@ export function closeMapMenu(): void {
   if (m === null) return;
   m.classList.add('hidden');
   m.replaceChildren();
+  delete m.dataset.html;
 }
 
 /**
@@ -171,9 +175,15 @@ export function renderMapMenu(party: Party | null): void {
     closeMapMenu();
     return;
   }
-  m.replaceChildren(...rows);
   const name = rows[0].querySelector('.op-text b');
   if (name !== null) name.id = 'map-menu-name';
+  // аудит PR #798: та сама розмітка — не міняти вузли (aria-live не перечитує меню на кожен тік, фокус кнопки лишається);
+  // обробники кнопок шукають кнопку рядка за id під час натискання — старі вузли так само чинні
+  const html = rows.map((r) => r.outerHTML).join('');
+  if (m.dataset.html !== html || m.childElementCount === 0) {
+    m.replaceChildren(...rows);
+    m.dataset.html = html;
+  }
   m.classList.remove('hidden');
   placeFloat(m, anchor);
   // альбом телефона: меню знизу збоку — на протилежному від точки тапу боці, щоб не закривати сам об'єкт

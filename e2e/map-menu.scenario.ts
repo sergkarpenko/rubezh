@@ -165,6 +165,13 @@ for (const win of WINDOWS) {
       await expect(menu).toContainText('Ескорт техноманта · «Порт»');
       await expect(menu.locator('button')).toHaveText([/^▶ Премія \d+$/, '▶ Довіра +20', '▶ Трофеї ×2']);
       await expectPlaced(page, win.sheet);
+      if (win.height === 320) {
+        // альбом: тап ліворуч — меню праворуч, інцидент видно (аудит PR #798)
+        await expect(menu).toHaveClass(/mm-right/);
+        const r = (await page.locator('#geo').boundingBox())!;
+        const left = (await menu.boundingBox())!.x;
+        expect(left, 'меню правіше за значок інциденту').toBeGreaterThan(r.x + ((pos.x + 1) * GCELL * r.width) / 768);
+      }
       // Escape — закрити (лише ПК), тап поза меню й мапою — закрити
       if (!win.touch) {
         await page.keyboard.press('Escape');
