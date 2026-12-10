@@ -157,39 +157,15 @@ export const RESULT_W = 360; // px: найбільша ширина вікна �
 // п43.3: плитка — гліф і число з CSS (`data-g`, `data-v`); підпис і значення Т.33 лишаються в DOM
 // прихованими (textContent, читач екрана), рядок — підказкою.
 function tile(kind: string, glyph: string, shown: string, k: string, v: string): string {
-  return (
-    '<div class="rrow rt-' +
-    kind +
-    '" data-g="' +
-    glyph +
-    '" data-v="' +
-    esc(shown) +
-    '" title="' +
-    esc(k + ': ' + v) +
-    '"><span>' +
-    k +
-    '</span><b>' +
-    v +
-    '</b></div>'
-  );
+  const attrs = `data-g="${glyph}" data-v="${esc(shown)}" title="${esc(k + ': ' + v)}"`;
+  return `<div class="rrow rt-${kind}" ${attrs}><span>${k}</span><b>${v}</b></div>`;
 }
 
 function resultBust(b: ResultBust, portrait: (id: string) => string): string {
   const kind = b.dead ? 'rb-dead' : b.ticks !== null ? 'rb-hurt' : 'rb-ok';
   const cap = b.ticks !== null && !b.dead ? '✚ ' + b.ticks + ' т' : b.callsign;
-  return (
-    '<span class="rb-bust ' +
-    kind +
-    '" title="' +
-    esc(b.title) +
-    '" data-c="' +
-    esc(cap) +
-    '"' +
-    (b.dead ? ' data-m="✝"' : '') +
-    '><span class="rb-pt">' +
-    portrait(b.id) +
-    '</span></span>'
-  );
+  const attrs = `title="${esc(b.title)}" data-c="${esc(cap)}"` + (b.dead ? ' data-m="✝"' : '');
+  return `<span class="rb-bust ${kind}" ${attrs}><span class="rb-pt">${portrait(b.id)}</span></span>`;
 }
 
 // Т.33 — картка рядками; п43.3 — три плитки (⧗ ходів, ✝ демонів N/M, ¤ премія) і бюсти загону.
@@ -224,17 +200,7 @@ export function bannerParts(banner: string): { head: string; rest: string; shown
 
 export function resultBannerHtml(win: boolean, banner: string): string {
   const p = bannerParts(banner);
-  return (
-    '<div class="banner ' +
-    (win ? 'win' : 'lose') +
-    '" title="' +
-    esc(banner) +
-    '"><span class="rb-head">' +
-    esc(p.head) +
-    '</span>' +
-    (p.rest === ''
-      ? ''
-      : '<span class="rb-rest' + (p.shown ? ' rb-line' : ' r-sr') + '"><span class="r-sr"> — </span>' + esc(p.rest) + '</span>') +
-    '</div>'
-  );
+  const rest =
+    p.rest === '' ? '' : `<span class="rb-rest ${p.shown ? 'rb-line' : 'r-sr'}"><span class="r-sr"> — </span>${esc(p.rest)}</span>`;
+  return `<div class="banner ${win ? 'win' : 'lose'}" title="${esc(banner)}"><span class="rb-head">${esc(p.head)}</span>${rest}</div>`;
 }
