@@ -4,8 +4,8 @@
 // й поява покликаного ворога (п43.4), куля в корпус і дуло з боку цілі (п43.5). Партія — сценарій перевірки
 // (ADR-0172), дзеркало ядра (`CoreMirror`, ADR-0080) веде ту саму партію в Node. Ефекти канви видно лише в пікселях,
 // тож сторінка до старту гри обгортає кілька методів `CanvasRenderingContext2D` і рахує те, що малюють лише ці кадри:
-// текст «промах» (`fillText`), кадр атласа в режимі `lighter` (спалах силуета; ще — вогні геосцени, тому лічильник
-// скидається вже в бою), обвід розриву появи кольором `APPEAR_CORE` і відрізки ліній (трасер за «менше руху» —
+// лише на канві бою (`#battle`; геосцена малює вогні в режимі `lighter` і в бою): текст «промах» (`fillText`),
+// кадр атласа в режимі `lighter` (спалах силуета), обвід розриву появи кольором `APPEAR_CORE` і відрізки ліній (трасер за «менше руху» —
 // повна лінія від дула до цілі). Бій і ходи — літералами (скан `proto/`: склад місії, хто й коли влучає) — зміна
 // правил чи ШІ валить гейт, а не тягне очікування за собою. Гру не змінює.
 import { expect, test, type Page } from '@playwright/test';
@@ -36,12 +36,12 @@ async function watchCanvas(page: Page): Promise<void> {
     const path = new WeakMap<CanvasRenderingContext2D, number[]>();
     const fillText = P.fillText;
     P.fillText = function (this: CanvasRenderingContext2D, text: string, x: number, y: number, w?: number) {
-      if (text === 'промах') fx.miss++;
+      if (this.canvas.id === 'battle' && text === 'промах') fx.miss++;
       return w === undefined ? fillText.call(this, text, x, y) : fillText.call(this, text, x, y, w);
     };
     const drawImage = P.drawImage as (this: CanvasRenderingContext2D, ...a: unknown[]) => void;
     P.drawImage = function (this: CanvasRenderingContext2D, ...a: unknown[]) {
-      if (this.globalCompositeOperation === 'lighter') fx.lighter++;
+      if (this.canvas.id === 'battle' && this.globalCompositeOperation === 'lighter') fx.lighter++;
       return drawImage.apply(this, a);
     } as typeof P.drawImage;
     const beginPath = P.beginPath;
@@ -61,6 +61,7 @@ async function watchCanvas(page: Page): Promise<void> {
     };
     const stroke = P.stroke as (this: CanvasRenderingContext2D, ...a: unknown[]) => void;
     P.stroke = function (this: CanvasRenderingContext2D, ...a: unknown[]) {
+      if (this.canvas.id !== 'battle') return stroke.apply(this, a);
       if (this.strokeStyle === riftColor) fx.rift++;
       const p = path.get(this);
       if (p !== undefined && p.length === 4 && fx.lines.length < 20000) fx.lines.push([p[0]!, p[1]!, p[2]!, p[3]!]);
@@ -99,6 +100,8 @@ const BATTLES = {
   shots: { scenario: 'source', ticks: 27 },
   // підкріплення з'являється на видимій клітинці на початку 4-го ходу загону (постріли — як у скані)
   appear: { scenario: 'gate-retry', ticks: 15, appearTurn: 4 },
+  // перший постріл — на 2-му ході, ціль ліворуч від бійця (типово боєць дивиться праворуч — гейт повороту)
+  left: { scenario: 'kinds', ticks: 9 },
 } as const satisfies Record<string, { scenario: ScenarioId; ticks: number; appearTurn?: number }>;
 
 async function launch(page: Page, battle: keyof typeof BATTLES) {
@@ -230,6 +233,7 @@ test('п43.4–п43.5: «промах» біля цілі, спалах силу
     const banner = mirror.finish();
     const res = page.locator('#bresult');
     await expect(res.locator('.banner')).toHaveText(banner, { timeout: 60_000 });
+    expect(banner, 'банер перемоги — з « — »').toContain(' — ');
     await expect(res.locator('.rb-head')).toHaveText(banner.slice(0, banner.indexOf(' — ')));
     await expect(res.locator('.rt-turns')).toHaveAttribute('data-v', String(turns));
     await expect(res.locator('.rt-kills')).toHaveAttribute('data-v', killed + '/' + aliens.length);
@@ -250,12 +254,18 @@ test('п43.4–п43.5: «промах» біля цілі, спалах силу
   expect(errors).toEqual([]);
 });
 
-test('п43.5: за «менше руху» куля летить у корпус цілі, дуло — з боку цілі', async ({ page }) => {
+test('п43.5: за «менше руху» куля летить у корпус цілі, дуло — з боку цілі ліворуч', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const { mirror, errors } = await launch(page, 'shots');
-  const shot = nextShot(mirror)!; // постріл є з першого ходу (скан)
+  const { mirror, errors } = await launch(page, 'left');
+  expect(nextShot(mirror), 'на 1-му ході пострілу немає (скан)').toBeNull();
+  await endTurn(page, mirror, true);
+  await resetFx(page);
+  const shot = nextShot(mirror)!;
   const s = shot.shooter.pos;
   const t = shot.target.pos;
+  // пологий постріл ліворуч: боєць загону типово дивиться праворуч — дуло ліворуч лише після повороту до цілі
+  expect(t.x - s.x, 'ціль ліворуч (скан)').toBeLessThanOrEqual(-2);
+  expect(Math.abs(t.x - s.x), 'постріл пологий (скан)').toBeGreaterThanOrEqual(1.5 * Math.abs(t.y - s.y));
   await fire(page, mirror, shot);
   const x1 = t.x * BCELL + BCELL / 2;
   const yTorso = t.y * BCELL + BCELL / 2 - UNIT_TORSO_DY;
@@ -268,9 +278,8 @@ test('п43.5: за «менше руху» куля летить у корпус
     (await readFx(page)).lines.some((l) => at(l, yFeet)),
     'не в центр клітинки (ноги)'
   ).toBe(false);
-  // пологий постріл (скан): дуло — з боку цілі, тобто стрілець повернувся до неї
   const sx = s.x * BCELL + BCELL / 2;
-  for (const l of lines) expect(Math.sign(l[0] - sx), 'дуло з боку цілі').toBe(Math.sign(t.x - s.x));
+  for (const l of lines) expect(l[0], 'дуло ліворуч від центру стрільця').toBeLessThan(sx);
   expect(errors).toEqual([]);
 });
 

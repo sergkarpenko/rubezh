@@ -19,7 +19,7 @@ function isCalled(variable) {
 /** Ім'я області — функція (для імпорту — та, яку модуль викликає)? */
 function isFunctionBinding(variable) {
   return variable.defs.some((def) => {
-    if (def.type === 'FunctionName') return def.node.type === 'FunctionDeclaration';
+    if (def.type === 'FunctionName') return def.node.type === 'FunctionDeclaration' || def.node.type === 'TSDeclareFunction';
     if (def.type === 'Variable') return def.node.init != null && FN_INIT.has(def.node.init.type);
     if (def.type === 'ImportBinding') return isCalled(variable);
     return false;
@@ -43,9 +43,10 @@ export const noShadowFn = {
         const visit = (scope, outer) => {
           const inner = new Map(outer);
           for (const v of scope.variables) {
-            // `arguments` і ім'я самого виразу функції — без визначень у коді або не затінення.
-            if (v.defs.length === 0) continue;
+            // `arguments` — без визначень у коді; лише типи (`<T>`, `type`, `interface`) значення не затінюють.
+            if (v.defs.length === 0 || v.isValueVariable === false) continue;
             const def = v.defs[0];
+            // ім'я самого виразу функції — не затінення
             const self = def.type === 'FunctionName' && def.node.type === 'FunctionExpression';
             const fn = outer.get(v.name);
             if (fn !== undefined && !self) {

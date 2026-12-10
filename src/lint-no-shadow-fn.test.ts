@@ -33,8 +33,10 @@ export function outer(): void {
   place();
 }
 export function f(rs: string[]): unknown { accuse(rs[0]); return rs.map((accuse) => ({ accuse })); }
+declare function q(): void;
+export function r(): void { const q = 1; void q; }
 `;
-    expect(await shadows(code)).toEqual(['k', 'place', 'accuse']);
+    expect(await shadows(code)).toEqual(['k', 'place', 'accuse', 'q']);
   });
 
   it('не чіпає: змінну, не функцію; невикликаний імпорт; ім’я виразу функції; сусідні області', async () => {
@@ -44,6 +46,7 @@ export const g = function g(): number { return b; };
 export function h(): number { const b = 2; const CELL = 3; return b + CELL; }
 export function u(): void { const v = (): void => {}; v(); }
 export function w(): void { const v = 1; void v; }
+export function y<h>(x: h): h { type u = number; interface g { a: u } const z: g = { a: 1 }; void z; return x; }
 void CELL;
 `;
     expect(await shadows(code)).toEqual([]);
