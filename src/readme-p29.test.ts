@@ -253,6 +253,10 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
   // п42.8 (Т.424, ADR-0281): жива геосцена — числа коду
   it('Фаза 42: картка району, межа, що «дихає», премія в «Спорядженні»', () => {
     expect(readme).not.toContain('права — «Фінанси», «Райони»');
+    expect(readme).not.toContain('«Загін» — «Фінанси»');
+    expect(readme).toContain('«Загін» — ростер;');
+    expect(readme).not.toContain('★ у панелі');
+    expect(readme).not.toContain('Панель «Райони» показує');
     expect(readme).toContain('межа району з довірою нижче за ' + REGION_BREATH_TRUST + ' «дихає»');
     expect(readme).toContain('межа району з довірою нижче за ' + REGION_BREATH_TRUST + ', що «дихає»');
     expect(readme).toContain(
