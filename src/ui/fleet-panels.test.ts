@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // п19.4 (ADR-0159 п. 15; аудит PR #522): панелі середньої колонки з кількома перехоплювачами —
 // картки «Перехоплювачі» (погоня, дистанції бою у того, хто в бою, ремонт і модуль за id,
-// «Призначити»), «Перехопити» в «Сенсорній сітці» найближчим, контекст-стрічка, «Регіони»
+// «Призначити»), «Перехопити» в «Сенсорній сітці» найближчим, контекст-стрічка, регіони (п42.3: картка району — region-card.test.ts)
 // і шар мапи, рядок купівлі в «Кузні», порада «Наступний крок». Один перехоплювач — як до п19.4.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { advanceTime, detectedProbes, type Probe } from '../core/geo';
@@ -10,18 +10,7 @@ import { REGION_IDS, REGION_NAMES, REGION_OF, type RegionId } from '../core/regi
 import { createParty, type Party } from '../core/save';
 import { INCIDENT_COLORS, SENSOR_FRAME, initPixelSprites } from '../render';
 import { activeFighter, createPanels, fighterBtnId, gunModuleReady, nearestReady, type PanelsDeps } from './panels';
-import {
-  BONUS_TEXT,
-  PATRON_BONUS_TEXT,
-  drawRegionsLayer,
-  fightersIn,
-  OUT_WORD,
-  regionRect,
-  regionShare,
-  renderRegions,
-  trustColor,
-  trustCss,
-} from './regions-panel';
+import { drawRegionsLayer, OUT_WORD, regionRect, trustColor, trustCss } from './regions-panel';
 import { NEXT_STEP, nextStep } from './next-step';
 import { probeNo } from './text';
 
@@ -51,7 +40,7 @@ function setupDom(): void {
     <button id="btn-hire"></button>
     <section id="geo-panel"><canvas id="geo" width="768" height="432"></canvas></section>
     <div id="ictx" class="hidden"><b id="ictx-target"></b><b id="ictx-status"></b><b id="ictx-round"></b><b id="ictx-fighter"></b><b id="ictx-probe"></b></div>
-    <div id="ops"></div><div id="fighter"></div><div id="regions"></div><div id="workshop"></div>
+    <div id="ops"></div><div id="fighter"></div><div id="workshop"></div>
     <div id="roster"></div>
     <section id="campaign-victory" class="hidden"><p id="campaign-victory-text"></p><span id="campaign-score"></span><div id="campaign-score-lines"></div><p id="campaign-first-score" class="hidden"></p><button id="btn-ng-plus" class="hidden" disabled></button><button id="btn-hold-city" class="hidden" disabled></button><button id="btn-continue"></button></section>
     <section id="campaign-defeat" class="hidden"><p id="campaign-defeat-text"></p><span id="campaign-defeat-score"></span><div id="campaign-defeat-lines"></div><p id="campaign-defeat-held" class="hidden"></p></section>`;
@@ -379,117 +368,8 @@ describe('п19.4: «Перехопити» в «Операціях» (п28.2; д
   });
 });
 
-describe('п19.4: «Регіони» і шар мапи', () => {
-  // п30.5 (ADR-0250; рішення власника «Як в ADR»): союзники рядком під дотацією; покровитель — у підказці району
-  it('п30.5: «Союзники: …» під дотацією; покровитель і союз — у підказці рядка району', () => {
-    const party = createParty(42);
-    setupDom();
-    renderRegions(party);
-    expect(document.getElementById('regions-allies')).toBeNull();
-    party.campaign.allies = ['curator'];
-    party.campaign.regions.north.ally = true;
-    party.campaign.regions.west.patron = true;
-    renderRegions(party);
-    expect(document.getElementById('regions-allies')!.textContent).toBe('Союзники: Ярема · голова Шпилів');
-    expect(document.getElementById('regions-total')!.nextElementSibling!.id).toBe('regions-allies');
-    expect(document.getElementById('region-north')!.title).toMatch(/ · союз$/);
-    expect(document.getElementById('region-west')!.title).toMatch(/ · покровитель: втрати довіри інших районів ×1,5$/);
-    expect(document.querySelector('#region-west .rg-bonus')!.textContent).toBe('★★');
-  });
-
-  // п31.3 (ADR-0261 п. 3, набір 1; EARS 3): значок союзу — два кільця біля назви району з головою-союзником
-  it('п31.3: значок союзу біля назви лише в району-союзника; підказка «союз»; рядок «Союзники» лишається', () => {
-    const party = createParty(42);
-    setupDom();
-    renderRegions(party);
-    expect(document.querySelectorAll('#regions .rg-ally')).toHaveLength(0);
-    party.campaign.regions.north.ally = true;
-    renderRegions(party);
-    const icons = [...document.querySelectorAll('#regions .rg-ally')];
-    expect(icons).toHaveLength(1);
-    const icon = document.querySelector('#region-north .rg-name .rg-ally')!;
-    expect(icon.getAttribute('aria-label')).toBe('союз');
-    expect(icon.querySelector('title')!.textContent).toBe('союз');
-    expect(icon.querySelectorAll('circle')).toHaveLength(2);
-    expect(icon.getAttribute('width')).toBe('16');
-    expect(document.getElementById('regions-allies')!.textContent).toContain('голова Шпилів');
-    // порядок: назва, ★ бонусу (союзник має бонус за будь-якої довіри), значок союзу
-    const kids = [...document.querySelector('#region-north .rg-name')!.children].map((e) => e.getAttribute('class'));
-    expect(kids.slice(0, 2)).toEqual(['rg-bonus', 'rg-ally']);
-    // район вийшов — значок лишається (союзник є, EARS 3), CSS приглушує його разом із назвою
-    party.campaign.regions.north.out = true;
-    renderRegions(party);
-    expect(document.getElementById('region-north')!.classList.contains('out')).toBe(true);
-    expect(document.querySelectorAll('#region-north .rg-ally')).toHaveLength(1);
-  });
-
-  it('рядок на регіон: смуга, довіра, частка дотації, ангар; вийшов — «✗» і «вийшов»; сума — дотація ядра', () => {
-    const party = createParty(42);
-    addFighter(party.intercept, party.geo, 'east');
-    addFighter(party.intercept, party.geo, 'east');
-    party.campaign.regions.north.trust = 55;
-    party.campaign.regions.south.trust = 0;
-    party.campaign.regions.south.out = true;
-    renderRegions(party);
-    const rows = [...document.querySelectorAll('#regions .region')];
-    expect(rows.map((r) => r.id)).toEqual(REGION_IDS.map((id) => 'region-' + id));
-    expect(document.querySelector('#region-north .rg-trust')!.textContent).toBe('55');
-    expect(document.querySelector('#region-north .rg-share')!.textContent).toBe(regionShare(party, 'north') + '/добу');
-    expect(regionShare(party, 'north')).toBe(10); // 75 × 55 / 400 = 10,3
-    expect(document.querySelector<HTMLElement>('#region-north .rg-bar i')!.style.width).toBe('55%');
-    expect(document.querySelector('#region-east .rg-hangar')!.textContent).toBe('✈2');
-    expect(document.querySelector('#region-north .rg-hangar')!.textContent).toBe('✈');
-    expect(document.querySelector('#region-west .rg-hangar')).toBeNull();
-    expect(fightersIn(party, 'east')).toBe(2);
-    expect(document.getElementById('region-south')!.classList.contains('out')).toBe(true);
-    expect(document.querySelector('#region-south .rg-trust')!.textContent).toBe('✗');
-    expect(document.querySelector('#region-south .rg-share')!.textContent).toBe('вийшли'); // «Нетрі» — множина (п21.7)
-    expect(regionShare(party, 'south')).toBe(0);
-    expect(document.getElementById('regions-total')!.textContent).toBe('Дотація разом: 48/добу'); // 75 × 255 / 400 = 47,8
-  });
-
-  // п23.2 (ADR-0193, рішення власника «Значок ★ і підказка»): ★ біля назви, поки бонус діє; підказка рядка — слова бонусу
-  // або поріг; район, що вийшов, — без ★ і без бонусу в підказці.
-  it('п23.2: бонус довіри — ★ і підказка; нижче порога 75 — «бонус з довіри 75»; вийшов — без ★', () => {
-    const party = createParty(42);
-    party.campaign.regions.east.trust = 75;
-    party.campaign.regions.north.trust = 74;
-    party.campaign.regions.south.trust = 0;
-    party.campaign.regions.south.out = true;
-    setupDom();
-    renderRegions(party);
-    const star = (id: string): Element | null => document.querySelector('#region-' + id + ' .rg-bonus');
-    expect(star('west')!.textContent).toBe('★');
-    expect(star('west')!.getAttribute('title')).toBe('Бонус: вироби «Кузні» −20 %');
-    expect(star('east')!.getAttribute('title')).toBe('Бонус: черга «Кузні» −25 % часу');
-    expect(star('north')).toBeNull();
-    expect(star('south')).toBeNull();
-    const title = (id: string): string => document.getElementById('region-' + id)!.title;
-    expect(title('west')).toBe(
-      'Порт: довіра 100 з 100 · частка дотації ' + regionShare(party, 'west') + '/добу · бонус: вироби «Кузні» −20 %'
-    );
-    expect(title('north')).toBe('Шпилі: довіра 74 з 100 · частка дотації ' + regionShare(party, 'north') + '/добу · бонус з довіри 75');
-    expect(title('south')).toBe('Нетрі: район вийшов — дотації немає');
-    expect(BONUS_TEXT).toEqual({
-      west: 'вироби «Кузні» −20 %',
-      north: 'радар вузла +1',
-      east: 'черга «Кузні» −25 % часу',
-      south: 'вербування −20 %',
-    });
-  });
-
-  it('п30.3 (ADR-0248): район-покровитель — ★★ і подвоєний бонус у підказці', () => {
-    const party = createParty(42);
-    party.campaign.regions.east.patron = true;
-    setupDom();
-    renderRegions(party);
-    const star = document.querySelector('#region-east .rg-bonus')!;
-    expect(star.textContent).toBe('★★');
-    expect(star.getAttribute('title')).toBe('Бонус: черга «Кузні» −50 % часу (покровитель)');
-    expect(document.querySelector('#region-west .rg-bonus')!.textContent).toBe('★');
-    expect(Object.values(PATRON_BONUS_TEXT)).toHaveLength(4);
-  });
-
+describe('п19.4: регіони і шар мапи', () => {
+  // п42.3 (ADR-0281, Р-А): панель «Райони» прибрано — її дані в картці району тапом (src/ui/region-card.test.ts)
   it('п21.7: статус району, що вийшов, — у роді й числі назви', () => {
     expect(REGION_IDS.map((id) => REGION_NAMES[id] + ' ' + OUT_WORD[id])).toEqual([
       'Порт вийшов',

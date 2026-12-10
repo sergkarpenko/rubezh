@@ -1,4 +1,4 @@
-// п30.5 (ADR-0250; рішення власника «Як в ADR»): рядки рішень у «Ростері загону» і «Районах»
+// п30.5 (ADR-0250; рішення власника «Як в ADR»): рядки рішень у «Ростері загону» і картці району (п42.3)
 import { describe, expect, it } from 'vitest';
 import { createCampaign } from '../core/campaign';
 import { cityAlliesLine, squadDecisionLine } from './decisions';

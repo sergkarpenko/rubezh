@@ -58,6 +58,7 @@ import { createLoadout, type BriefTarget } from './ui/loadout';
 // П13.2 (ADR-0066): вертикальний тулбар бойових дій збоку — модуль src/ui/toolbar.ts.
 import { createToolbar } from './ui/toolbar';
 import { cellFromPoint, createInput } from './ui/input';
+import { closeRegionCard, initRegionCard, openRegionCard, regionAtPoint } from './ui/region-card';
 import { FULL_VIEW, attachFieldZoom, cellAt } from './ui/field-zoom';
 // П6.7 (ADR-0029): векторні спрайти — чисті функції малювання шару відображення.
 // П6.8 (ADR-0029): анімаційний рушій — черга + rAF лише під час активних анімацій.
@@ -916,7 +917,8 @@ function renderAll(): void {
   // місце картини (панель мапи чи «Вузол») — у sync смуги вкладок вище (onChange); п25.4 — і картки лабораторії,
   // «Кузні» й «Алхімічної»
   baseView?.render();
-  panels.renderRegions(); // п19.4: панель «Регіони» середньої колонки
+  if (ui.mission !== null) closeRegionCard(); // бій — картка району не повертається після нього
+  panels.renderRegions(); // п42.3 (ADR-0281, Р-А): картка району тапом по мапі (панель «Райони» прибрано)
   panels.renderFinances();
   panels.renderRoster();
   savePanel.autosave(); // Т.361: слот «Авто» — після кожної зміни партії на мапі (у бою і перехопленні — ні)
@@ -1194,18 +1196,32 @@ if (typeof document !== 'undefined') {
   // п18.5 (ADR-0157; рішення власника «А. Два вікна + зупинка»): екран поразки — ті самі дві дії
   el('btn-defeat-again').onclick = () => startNewParty(42);
   el('btn-defeat-exit').onclick = () => screens?.requestExit();
-  // п18.5 (рішення власника «А. Кодом»): тап по порталу Брами на геосцені = «▶ Атакувати Браму Розриву»
+  // п18.5 (рішення власника «А. Кодом»): тап по порталу Брами на геосцені = «▶ Атакувати Браму Розриву»; п42.3 — інший тап
+  // по мапі відкриває картку району (src/ui/region-card.ts)
   el('geo').addEventListener('click', (ev) => {
     if (party === null || ui.mission !== null) return;
     // п27.4 (ADR-0223): той самий портал у другій меті — «▶ Атакувати Серце Розриву»
     const btn = (document.getElementById('btn-gate') ?? document.getElementById('btn-heart')) as HTMLButtonElement | null;
-    if (btn === null || btn.disabled) return;
     const cv = el<HTMLCanvasElement>('geo');
     const r = cv.getBoundingClientRect();
     if (r.width === 0 || r.height === 0) return;
     const c = cellFromPoint(ev.clientX, ev.clientY, r, cv); // GCELL = BCELL (src/ui/grid.ts)
     const g = gateCell(party);
-    if (c.x === g.x && c.y === g.y) btn.click();
+    if (btn !== null && !btn.disabled && c.x === g.x && c.y === g.y) {
+      closeRegionCard();
+      btn.click();
+      return;
+    }
+    // п42.3 (ADR-0281, Р-А): тап по району — картка району біля точки (на телефоні — знизу); той самий район — закрити
+    const id = regionAtPoint(ev.clientX, ev.clientY, r, cv);
+    if (id === null) return;
+    const s = el('geo-stage').getBoundingClientRect();
+    openRegionCard(party, id, { x: ev.clientX - s.left, y: ev.clientY - s.top });
+  });
+  initRegionCard({
+    getParty: () => party,
+    onMap: () => party !== null && ui.mission === null,
+    overlayOpen: () => logModalOpen() || Object.keys(OVERLAY_ESC_CLOSE).some((id) => !el(id).classList.contains('hidden')),
   });
   // П4.5 (ADR-0021): найм солдата — списання грошей, новобранець у кінець ростеру
   el('btn-hire').onclick = () => {
