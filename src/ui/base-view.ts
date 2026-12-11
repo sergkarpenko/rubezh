@@ -345,9 +345,7 @@ export function cardHtml(party: Party, place: number, busy: boolean, confirm: bo
   // «Лабораторія» II без протоколу «Розширення лабораторії» — кнопки немає (ефект протоколу — у його плитці, п25.4)
   if (room.level < max && !(room.kind === 'lab' && !party.research.completed.includes(LAB_EXTENSION_PROJECT))) {
     const price = buildPrice(plan, party.research, place, room.kind, preset);
-    const why =
-      buildBlocker(plan, party.research, place, room.kind) ??
-      (price !== undefined && money < price ? 'Недостатньо кредитів (ціна ' + price + ')' : null);
+    const why = buildBlocker(plan, party.research, place, room.kind) ?? (price !== undefined && money < price ? 'Бракує кредитів' : null);
     const b: CardButton = {
       id: 'bv-upgrade',
       text: 'Покращити до ' + ROMAN[room.level + 1] + (price !== undefined ? ' — ' + price + ' кр.' : ''),

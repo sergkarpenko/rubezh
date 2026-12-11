@@ -6184,6 +6184,35 @@
           grid-area: 5 / 1 / auto / -1;
           margin: 2px 0;
         }
+        /* п46.4 (ADR-0286, 236 (з)): обраний техномант і «Покращити» з причиною, вкладки без чисел (кредитів не вистачає
+           ні на що) — кнопка з причиною праворуч від вкладок, а не рядком під штатом (картка на 568 × 320 прокручувалась
+           на 14 px) */
+        body.geo-tabbed
+          #base-view
+          #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why):has(.rc-sec-staff > .rc-row):not(:has(.rc-n))
+          .bv-card-head
+          > #bv-upgrade {
+          grid-area: 5 / 3 / auto / span 2;
+          justify-self: end;
+          align-self: center;
+          max-width: 116px;
+          margin: 0 90px 0 0;
+        }
+        body.geo-tabbed
+          #base-view
+          #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why):has(.rc-sec-staff > .rc-row):not(:has(.rc-n))
+          .bv-card-head
+          ~ .btn-why {
+          grid-area: 5 / 3 / auto / span 2;
+        }
+        /* рядок обраного — і далі праворуч під «У роботі», а не на ньому (рядок 4 тепер порожній) */
+        body.geo-tabbed
+          #base-view
+          #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why):has(.rc-sec-staff > .rc-row):not(:has(.rc-n))
+          .rc-sec-staff
+          > .rc-row {
+          margin-top: 16px;
+        }
         body.geo-tabbed #base-view .bv-card.wide .rc-lab .rc-tiles {
           grid-area: 6 / 1 / auto / -1;
         }

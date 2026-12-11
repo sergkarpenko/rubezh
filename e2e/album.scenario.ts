@@ -18,11 +18,6 @@ const ALBUMS = [
   { width: 844, height: 390 },
 ] as const;
 
-// п45.4 (Т.445): відома прокрутка картки «Лабораторії», px — стеля гейта; решта станів — 0
-const KNOWN_OVER: Record<string, number> = {
-  '568 × 320, штат 2, обрано першого, «Покращити» без кредитів, «Лабораторія»': 16,
-};
-
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(String(error)));
@@ -197,7 +192,14 @@ for (const win of ALBUMS) {
                 return [
                   ...['.rc-sec-run', '.rc-staff', '.rc-hire', '.rc-sec-staff > .rc-lbl'].filter((q) => hit(sel, box(q))),
                   ...up.flatMap(([q, e]) =>
-                    ['[id^="sci-spec-"]', '.rc-staff', '.rc-sec-staff > .rc-lbl', ...up.map((u) => u[0]).filter((u) => u !== q)]
+                    // п46.4: без кредитів «Покращити» — праворуч від вкладок, не на них
+                    [
+                      '[id^="sci-spec-"]',
+                      '.rc-staff',
+                      '.rc-sec-staff > .rc-lbl',
+                      '.rc-tabs > :last-child',
+                      ...up.map((u) => u[0]).filter((u) => u !== q),
+                    ]
                       .filter((o) => hit(e.getBoundingClientRect(), box(o)))
                       .map((o) => q + ' × ' + o)
                   ),
@@ -224,10 +226,9 @@ for (const win of ALBUMS) {
             };
           });
           if (place === 0 && hire > 0) expect(m.busts, `${what}: бюсти штату`).toBe(hire);
-          // п45.4: обраний техномант і «Покращити» без кредитів на 568 × 320 — три причини («Бракує кредитів», «Недостатньо
-          // кредитів» у «Покращити» і «Дослідити») шрифт e2e (DejaVu Sans) переносить у кілька рядків — 16 px прокрутки
-          // лишається (на шрифтах пристроїв — SF, Roboto — не виміряно); стеля, щоб не росло, і рядок у беклозі
-          expect(m.over, `${what}: прокрутка всередині картки`).toBeLessThanOrEqual(KNOWN_OVER[what] ?? 0);
+          // п46.4 (ADR-0286, 236 (з)): причини під «Покращити» і «Дослідити» — «Бракує кредитів» (ціна на кнопці);
+          // з обраним техномантом без кредитів «Покращити» — праворуч від вкладок; прокрутки немає у жодному стані (було 16 px)
+          expect(m.over, `${what}: прокрутка всередині картки`).toBe(0);
           // п44.2–п44.3 (ADR-0284): плитки-картинки в один ряд — 6 протоколів «Лабораторії», 8 виробів «Кузні»
           if (place === 1) {
             // п45.3 (ADR-0285, #826): кнопки районів перехоплювача — в один ряд
