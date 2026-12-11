@@ -1812,10 +1812,9 @@
         border-color: rgb(var(--action));
         color: rgb(var(--action));
       }
-      /* п44.4 (Т.438, ADR-0284): картинка предмета, модуля чи броні замість слова — на кнопках вікна перед вильотом
-         і ростера «Загону». Від'ємне поле — кнопка не вища, ніж зі словом (картинка 28 px у рядку тексту) */
-      .lo-row .itm-icon,
-      #roster .eq-row .itm-icon {
+      /* п44.4 (Т.438, ADR-0284): картинка модуля чи броні замість слова — на кнопках вікна перед вильотом.
+         Від'ємне поле — кнопка не вища, ніж зі словом (картинка 28 px у рядку тексту) */
+      .lo-row .itm-icon {
         display: inline-block;
         background-repeat: no-repeat;
         vertical-align: middle;
@@ -1824,9 +1823,65 @@
       .lo-row button.lo-pic {
         padding-inline: 6px;
       }
-      /* сім кнопок ростера — в один ряд колонки 284 px (ноутбук; зі словами було два ряди) */
-      #roster .eq-row button {
-        padding-inline: 4px;
+      /* п45.2 (Т.443, ADR-0285 М1): «видати/зняти» — плитка-перемикач у вікні перед вильотом і ростері «Загону»:
+         лише картинка; видано — рамка кольору дії і «✓» у куті, на складі — «×N» у куті */
+      button.itm-tile {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        vertical-align: middle;
+        padding: 3px;
+        line-height: 0;
+      }
+      /* стоїть після «.lo-row .itm-icon» (та сама специфічність) — скасовує його від'ємне поле */
+      .itm-tile .itm-icon {
+        display: block;
+        background-repeat: no-repeat;
+        margin: 0;
+      }
+      .itm-tile[aria-pressed='true'] {
+        border-color: rgb(var(--action));
+        box-shadow:
+          inset 0 0 0 1px rgb(var(--action)),
+          0 2px 4px rgba(0, 0, 0, 0.45);
+      }
+      /* аудит PR #831: наведення (button:hover, специфічність вища) не гасить ознаку «видано» */
+      @media (hover: hover) {
+        .itm-tile[aria-pressed='true']:hover:not(:disabled) {
+          border-color: rgb(var(--action));
+          box-shadow:
+            inset 0 0 0 1px rgb(var(--action)),
+            0 0 14px rgb(var(--accent) / 0.4);
+        }
+      }
+      .itm-mark,
+      .itm-n {
+        position: absolute;
+        right: 1px;
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1;
+        pointer-events: none;
+      }
+      .itm-mark {
+        top: 1px;
+        color: rgb(var(--action));
+        text-shadow:
+          0 0 2px #000,
+          0 0 2px #000;
+      }
+      .itm-n {
+        bottom: 1px;
+        padding: 1px 3px;
+        border-radius: 6px;
+        background: rgba(0, 0, 0, 0.75);
+        color: #fff;
+      }
+      /* сім плиток ростера — в один ряд колонки 284 px (ноутбук) і 319 px (телефон 375 px, плитка 44 px) */
+      #roster .eq-row button.itm-tile {
+        padding: 2px;
+        margin: 0 1px 2px 0;
       }
       .lo-actions {
         display: flex;

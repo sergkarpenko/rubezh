@@ -13,6 +13,7 @@ import {
   INCIDENT_SCENE,
   MISSION_SCENE_IDS,
   briefHtml,
+  LOADOUT_TILE_PX,
   createLoadout,
   loadoutHtml,
   missionBrief,
@@ -61,7 +62,7 @@ describe('вміст вікна (рішення власника п20.4 «А. Я
     expect(btn('btn-deploy').closest('.lo-actions')!.parentElement!.classList.contains('screen-dialog')).toBe(true);
   });
 
-  it('зброя на вибір — «Гарт» і наявна на складі або при бійцеві; предмети — «+ видати» / «− зняти»', () => {
+  it('зброя на вибір — «Гарт» і наявна на складі або при бійцеві; предмети — плитка-перемикач М1 (п45.2)', () => {
     const s = missionSquad(party.roster)[0];
     expect(weaponChoices(party, s)).toEqual(['rifle']);
     party.workshop.store.sniper = 2;
@@ -69,15 +70,16 @@ describe('вміст вікна (рішення власника п20.4 «А. Я
     expect(weaponChoices(party, s)).toEqual(['rifle', 'sniper']);
     document.body.innerHTML = loadoutHtml(party, [s]);
     expect(btn('btn-lo-w-' + s.id + '-sniper').title).toBe('Шкода 4–7, дальність 18; лише «Прицільний» — 6 AP, ×1,3 · на складі 2');
-    expect(btn('btn-lo-i-' + s.id + '-medkit').textContent).toBe('+ видати: '); // п44.4: картинка замість слова «гель»
-    const pic = btn('btn-lo-i-' + s.id + '-medkit').querySelector('.itm-icon')!;
-    expect([pic.getAttribute('data-item'), pic.getAttribute('role'), pic.getAttribute('aria-label')]).toEqual([
-      'medkit',
-      'img',
-      'Регенеративний гель',
-    ]);
-    expect(pic.getAttribute('title')).toBeNull(); // підказка — кнопки (назва й склад), не картинки
-    expect(btn('btn-lo-i-' + s.id + '-medkit').title).toBe('Регенеративний гель · на складі 1');
+    // п45.2 (Т.443, ADR-0285 М1): лише картинка і «×N» на складі; назва, дія і склад — у aria-label і підказці
+    const tile = btn('btn-lo-i-' + s.id + '-medkit');
+    expect(tile.textContent).toBe('×1');
+    expect(tile.className).toBe('itm-tile');
+    expect(tile.getAttribute('aria-pressed')).toBe('false');
+    expect(tile.getAttribute('aria-label')).toBe('Регенеративний гель — видати, на складі 1');
+    const pic = tile.querySelector('.itm-icon')!;
+    expect([pic.getAttribute('data-item'), pic.getAttribute('aria-hidden'), pic.getAttribute('title')]).toEqual(['medkit', 'true', null]);
+    expect(pic.getAttribute('style')).toContain('width:' + LOADOUT_TILE_PX + 'px');
+    expect(tile.title).toBe('Регенеративний гель · видати · на складі 1');
     expect(document.getElementById('btn-lo-i-' + s.id + '-armor')).toBeNull(); // немає на складі і не при бійцеві
   });
 });
@@ -105,7 +107,10 @@ describe('контролер вікна', () => {
     expect(deps.journal).not.toHaveBeenCalled();
     btn('btn-lo-i-' + s.id + '-grenade').click();
     expect(party.workshop.equipped[s.id]?.grenade).toBe(true);
-    expect(btn('btn-lo-i-' + s.id + '-grenade').textContent).toBe('− зняти: ');
+    expect(btn('btn-lo-i-' + s.id + '-grenade').textContent).toBe('✓'); // п45.2: видано — «✓» і рамка (aria-pressed)
+    expect(btn('btn-lo-i-' + s.id + '-grenade').getAttribute('aria-pressed')).toBe('true');
+    expect(btn('btn-lo-i-' + s.id + '-grenade').getAttribute('aria-label')).toBe('Імпульсна граната — при бійцеві, зняти на склад');
+    expect(btn('btn-lo-i-' + s.id + '-grenade').title).toBe('Імпульсна граната · зняти — на склад');
     expect(
       btn('btn-lo-i-' + s.id + '-grenade')
         .querySelector('.itm-icon')!
@@ -292,7 +297,7 @@ describe('п29.10: модуль, броня, шашка й глушник у в�
     expect(document.querySelector('.lo-card')!.textContent).not.toContain('Броня:');
   });
 
-  it('шашка казана і глушник «Кузні» — «+ видати» / «− зняти», як стимулятор', () => {
+  it('шашка казана і глушник «Кузні» — плитка-перемикач, як стимулятор', () => {
     const s = missionSquad(party.roster)[0];
     party.workshop.store.smoke = 1;
     party.workshop.store.jammer = 1;
@@ -300,7 +305,7 @@ describe('п29.10: модуль, броня, шашка й глушник у в�
     lo.open(vi.fn());
     // п44.4: картинка замість слова («шашка», «глушник»)
     for (const id of ['smoke', 'jammer']) {
-      expect(btn('btn-lo-i-' + s.id + '-' + id).textContent).toBe('+ видати: ');
+      expect(btn('btn-lo-i-' + s.id + '-' + id).textContent).toBe('×1'); // п45.2: «×N» на складі
       expect(
         btn('btn-lo-i-' + s.id + '-' + id)
           .querySelector('.itm-icon')!
@@ -310,7 +315,8 @@ describe('п29.10: модуль, броня, шашка й глушник у в�
     btn('btn-lo-i-' + s.id + '-smoke').click();
     btn('btn-lo-i-' + s.id + '-jammer').click();
     expect(party.workshop.equipped[s.id]).toMatchObject({ smoke: true, jammer: true });
-    expect(btn('btn-lo-i-' + s.id + '-smoke').textContent).toBe('− зняти: ');
+    expect(btn('btn-lo-i-' + s.id + '-smoke').textContent).toBe('✓');
+    expect(btn('btn-lo-i-' + s.id + '-smoke').getAttribute('aria-pressed')).toBe('true');
   });
 });
 

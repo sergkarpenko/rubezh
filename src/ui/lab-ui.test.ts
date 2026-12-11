@@ -35,7 +35,7 @@ describe('п22.7: тексти штату — з констант ядра', () 
 });
 
 describe('п22.7: вікно спорядження — витратники казана', () => {
-  it('«+ видати: стимулятор / щит / еліксир»; з еліксиром стимулятора і щита не видати', () => {
+  it('плитки «стимулятор / щит / еліксир» (п45.2 М1); з еліксиром стимулятора і щита не видати', () => {
     const squad = missionSquad(party.roster);
     const s = squad[0];
     party.workshop.store.stim = 1;
@@ -43,7 +43,7 @@ describe('п22.7: вікно спорядження — витратники к�
     party.workshop.store.elixir = 1;
     document.body.innerHTML = loadoutHtml(party, squad);
     for (const id of ['stim', 'shield', 'elixir']) {
-      expect(btn('btn-lo-i-' + s.id + '-' + id).textContent).toBe('+ видати: '); // п44.4: картинка замість слова
+      expect(btn('btn-lo-i-' + s.id + '-' + id).textContent).toBe('×1'); // п45.2 (ADR-0285 М1): картинка і «×N»
       expect(
         btn('btn-lo-i-' + s.id + '-' + id)
           .querySelector('.itm-icon')!
@@ -53,12 +53,8 @@ describe('п22.7: вікно спорядження — витратники к�
     party.workshop.equipped[s.id] = { armor: false, optics: false, medkit: false, grenade: false, elixir: true };
     party.workshop.store.elixir = 0;
     document.body.innerHTML = loadoutHtml(party, squad);
-    expect(btn('btn-lo-i-' + s.id + '-elixir').textContent).toBe('− зняти: ');
-    expect(
-      btn('btn-lo-i-' + s.id + '-elixir')
-        .querySelector('.itm-icon')!
-        .getAttribute('aria-label')
-    ).toBe('Еліксир чемпіона');
+    expect(btn('btn-lo-i-' + s.id + '-elixir').textContent).toBe('✓'); // п45.2: видано — «✓» і рамка
+    expect(btn('btn-lo-i-' + s.id + '-elixir').getAttribute('aria-label')).toBe('Еліксир чемпіона — при бійцеві, зняти на склад');
     expect(btn('btn-lo-i-' + s.id + '-stim')).toBeNull();
     expect(btn('btn-lo-i-' + s.id + '-shield')).toBeNull();
   });

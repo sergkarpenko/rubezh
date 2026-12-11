@@ -2445,10 +2445,13 @@ test('п22.7: «Стимулятор» — вікно спорядження, с
   for (let i = 0; i < 200 && !(await mission.isVisible()); i++) await page.locator('#btn-tick').click();
   await mission.click();
   const give = page.locator('#loadout-dialog button[id$="-stim"]').first();
-  await expect(give).toHaveText('+ видати:'); // п44.4: картинка «Стимулятора» замість слова
+  // п45.2 (Т.443, ADR-0285 М1): плитка-перемикач — картинка, «×N» на складі, видано — «✓» і aria-pressed
+  await expect(give).toHaveText('×1');
+  await expect(give).toHaveAttribute('aria-pressed', 'false');
   await expect(give.locator('.itm-icon[data-item="stim"]')).toBeVisible();
   await give.click();
-  await expect(page.locator('#loadout-dialog button[id$="-stim"]').first()).toHaveText('− зняти:');
+  await expect(page.locator('#loadout-dialog button[id$="-stim"]').first()).toHaveText('✓');
+  await expect(page.locator('#loadout-dialog button[id$="-stim"]').first()).toHaveAttribute('aria-pressed', 'true');
   await page.locator('#btn-deploy').click();
   await expect(page.locator('#btn-stim')).toBeVisible();
   // п29.10: лише плитки тулбара (кнопки картки «Тактика» — у прихованій картці)
@@ -2524,7 +2527,7 @@ test('п29.10: «Грім», модуль, броня, шашка й глушн�
   await expect(page.locator(`#btn-lo-a-${id}-light`)).toHaveAttribute('aria-pressed', 'true');
   await page.locator(`#btn-lo-i-${id}-smoke`).click();
   await page.locator(`#btn-lo-i-${id}-jammer`).click();
-  await expect(page.locator(`#btn-lo-i-${id}-jammer`)).toHaveText('− зняти:'); // п44.4: картинка замість слова
+  await expect(page.locator(`#btn-lo-i-${id}-jammer`)).toHaveAttribute('aria-pressed', 'true'); // п45.2: плитка М1
   await page.locator(`#btn-lo-i-${id}-stim`).click(); // аудит PR #619: і «Стимул» — 14 плиток
   await page.locator('#btn-deploy').click();
   await expect(page.locator('#btn-heavy')).toBeVisible();
