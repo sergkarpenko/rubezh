@@ -30,6 +30,8 @@ import { APPEAR_MS } from './core/render-core';
 import { FIRE_HOLD_MS, TURN_STRIP_TITLE } from './ui/battle-feedback';
 import { CALLSIGNS } from './core/career';
 import { SOLDIER_NAMES } from './core/squad';
+import { ITEM_ICON_IDS } from './ui/item-icon';
+import { PROJECT_ICON_IDS } from './ui/project-icon';
 import { FINALE_ESCORT, FINALE_ESCORT_BY_PRESET } from './core/third-goal';
 import { CAST_RANGE, MEND_AMOUNT, WARD_AMOUNT } from './core/combat';
 import { ENEMY_KINDS, ENEMY_ORDER, GOLEM_LIMIT, SOLO_KINDS, SWARM_LIMIT, SWARM_SIZE } from './core/enemies';
@@ -282,5 +284,11 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
     expect(readme).toContain('кадр пострілу тримається ' + dec(FIRE_HOLD_MS / 1000) + ' с');
     expect(SOLDIER_NAMES).toHaveLength(CALLSIGNS.length);
     expect(readme).toContain('Імена й позивні — з пулів по ' + CALLSIGNS.length + ' без повторів');
+  });
+  // п44.6 (Т.440, ADR-0284): картинки предметів — число картинок з коду
+  it('Фаза 44: картинки предметів у «Кузні», «Лабораторії», спорядженні й ростері', () => {
+    expect(readme).toContain('мальованими картинками (' + (ITEM_ICON_IDS.length + PROJECT_ICON_IDS.length) + ' своя картинка;');
+    expect(readme).toContain('плитка «Кузні» й «Лабораторії» — картинка й ціна чи стан');
+    expect(readme).toContain('кнопки предметів, модуля й броні — з картинкою предмета замість слова');
   });
 });
