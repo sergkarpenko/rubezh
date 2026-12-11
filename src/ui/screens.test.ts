@@ -5,7 +5,15 @@
 // rAF-анімацій (idle → 0 перерисовок, ADR-0029). Повний флоу із сейвами —
 // у src/main.ui.test.ts (там живе панель збереження).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CONTINUE_FAILED_TEXT, PRESET_TEXT, SCENARIO_FAILED_TEXT, createScreens, keepMultiplier, type ScreensDeps } from './screens';
+import {
+  CONTINUE_FAILED_TEXT,
+  PRESET_TEXT,
+  SCENARIO_BUSY_TEXT,
+  SCENARIO_FAILED_TEXT,
+  createScreens,
+  keepMultiplier,
+  type ScreensDeps,
+} from './screens';
 
 // Т.218: складність у «Новій партії» — радіогрупа карток (обрана / вибрати)
 function presetOf(): string | undefined {
@@ -432,19 +440,45 @@ describe('Т.218: «Сценарії для перевірки» — посил�
   });
 
   it('вибір віхи — onScenario з id і перехід у гру; невдача — банер на стартовому екрані', () => {
-    const deps = makeDeps();
-    createScreens(deps).showStart();
-    btn('btn-start-scenarios').click();
-    document.querySelector<HTMLButtonElement>('[data-scenario="gate"]')!.click();
-    expect(deps.onScenario).toHaveBeenCalledWith('gate');
-    expect(visible('scenario-dialog')).toBe(false);
-    expect(visible('layout')).toBe(true);
-    const bad = makeDeps({ onScenario: vi.fn(() => false) });
-    document.body.innerHTML = SKELETON;
-    createScreens(bad).showStart();
-    btn('btn-start-scenarios').click();
-    document.querySelector<HTMLButtonElement>('[data-scenario="edge"]')!.click();
-    expect(visible('start-screen')).toBe(true);
-    expect($('start-note').textContent).toBe(SCENARIO_FAILED_TEXT);
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => setTimeout(() => cb(0), 16));
+      const deps = makeDeps();
+      createScreens(deps).showStart();
+      btn('btn-start-scenarios').click();
+      const gate = document.querySelector<HTMLButtonElement>('[data-scenario="gate"]')!;
+      const desc = gate.querySelector('.scenario-desc')!.textContent;
+      gate.click();
+      // п46.5 (ADR-0286): до кадру — напис «Бот веде партію…», кнопки вікна вимкнено, бот ще не почав
+      expect(gate.querySelector('.scenario-desc')!.textContent).toBe(SCENARIO_BUSY_TEXT);
+      expect(gate.classList.contains('busy')).toBe(true);
+      expect([...document.querySelectorAll<HTMLButtonElement>('#scenario-dialog button')].every((b) => b.disabled)).toBe(true);
+      expect(deps.onScenario).not.toHaveBeenCalled();
+      expect(visible('scenario-dialog')).toBe(true);
+      btn('btn-scenario-cancel').click(); // вимкнена «Скасувати» (і Esc через неї) збірку не перериває
+      gate.click(); // повторне натискання — ні
+      vi.runAllTimers();
+      expect(deps.onScenario).toHaveBeenCalledTimes(1);
+      expect(deps.onScenario).toHaveBeenCalledWith('gate');
+      expect(visible('scenario-dialog')).toBe(false);
+      expect(visible('layout')).toBe(true);
+      expect(gate.querySelector('.scenario-desc')!.textContent).toBe(desc);
+      const bad = makeDeps({ onScenario: vi.fn(() => false) });
+      document.body.innerHTML = SKELETON;
+      createScreens(bad).showStart();
+      btn('btn-start-scenarios').click();
+      const edge = document.querySelector<HTMLButtonElement>('[data-scenario="edge"]')!;
+      const edgeDesc = edge.querySelector('.scenario-desc')!.textContent;
+      edge.click();
+      vi.runAllTimers();
+      expect(visible('start-screen')).toBe(true);
+      expect($('start-note').textContent).toBe(SCENARIO_FAILED_TEXT);
+      // невдача повертає опис пункту й кнопки — вікно можна відкрити знову
+      expect(edge.querySelector('.scenario-desc')!.textContent).toBe(edgeDesc);
+      expect(edge.classList.contains('busy')).toBe(false);
+      expect(edge.disabled).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
