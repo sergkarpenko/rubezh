@@ -5816,13 +5816,26 @@
         zoom: 0.85;
         margin: 20px 0;
       }
-      @media (max-width: 599px) {
-        /* телефон: стовпчик ≈ 49 px — картинка 42 px */
+      @media (max-width: 719px) {
+        /* телефон: стовпчик ≈ 46–49 px — картинка 42 px, ціна дрібніше («120 кр.» без трикрапки) */
         #base-view .rc-lab .rc-tile.pic .itm-icon {
           zoom: 0.8;
         }
-        #base-view .rc-lab .rc-tile.pic .wpn-icon {
-          zoom: 0.68;
+        body #base-view .bv-card .rc-lab .rc-tiles.pics .rc-tile.pic .wpn-icon {
+          zoom: 0.68; /* і в альбомі (правило альбому 0.85 — специфічніше; аудит PR #823) */
+        }
+        #base-view .rc-lab .rc-tile.pic .rc-s {
+          font-size: 10px;
+        }
+      }
+      @media (min-width: 600px) and (max-width: 719px) {
+        /* аудит PR #823: з бічною колонкою картки плитка тут лише 44–52 px — картинка 36 px, зброя 38 px (не в альбомі:
+           там плитки від 62 px) */
+        body:not(.geo-tabbed) #base-view .rc-lab .rc-tile.pic .itm-icon {
+          zoom: 0.7;
+        }
+        body:not(.geo-tabbed) #base-view .bv-card .rc-lab .rc-tiles.pics .rc-tile.pic .wpn-icon {
+          zoom: 0.6;
         }
       }
       /* п44.3 (ADR-0284): «Тактична мережа» I і II — одна картинка, ступінь — знаком у куті плитки */
