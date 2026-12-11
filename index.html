@@ -1834,8 +1834,8 @@
         padding: 3px;
         line-height: 0;
       }
-      .itm-tile .itm-icon,
-      .lo-row .itm-tile .itm-icon {
+      /* стоїть після «.lo-row .itm-icon» (та сама специфічність) — скасовує його від'ємне поле */
+      .itm-tile .itm-icon {
         display: block;
         background-repeat: no-repeat;
         margin: 0;
@@ -1845,6 +1845,15 @@
         box-shadow:
           inset 0 0 0 1px rgb(var(--action)),
           0 2px 4px rgba(0, 0, 0, 0.45);
+      }
+      /* аудит PR #831: наведення (button:hover, специфічність вища) не гасить ознаку «видано» */
+      @media (hover: hover) {
+        .itm-tile[aria-pressed='true']:hover:not(:disabled) {
+          border-color: rgb(var(--action));
+          box-shadow:
+            inset 0 0 0 1px rgb(var(--action)),
+            0 0 14px rgb(var(--accent) / 0.4);
+        }
       }
       .itm-mark,
       .itm-n {

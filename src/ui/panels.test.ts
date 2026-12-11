@@ -1350,6 +1350,21 @@ describe('п18.5: радар 6, Брама на геосцені, заряд у 
     expect(document.getElementById('campaign-defeat')!.classList.contains('hidden')).toBe(true);
   });
 
+  it('п45.2 (аудит PR #831): плитка ростера без запасу — без «×0», вимкнена, причина в aria-label', () => {
+    const f = makeFixture();
+    const s = f.party.roster.soldiers[0]!;
+    f.party.workshop.store.grenade = 0;
+    f.party.workshop.store.armor = 1;
+    f.party.workshop.equipped[s.id] = { armor: false, optics: false, medkit: false, grenade: false, light: true };
+    f.panels.renderRoster();
+    const g = document.getElementById('btn-equip-' + s.id + '-grenade') as HTMLButtonElement;
+    expect([g.textContent, g.disabled, g.getAttribute('aria-pressed')]).toEqual(['', true, 'false']);
+    expect(g.getAttribute('aria-label')).toBe('Імпульсна граната — немає на складі, замовте в «Кузні»');
+    const a = document.getElementById('btn-equip-' + s.id + '-armor') as HTMLButtonElement;
+    expect([a.textContent, a.disabled]).toEqual(['×1', true]);
+    expect(a.getAttribute('aria-label')).toBe('Важка броня — оперативник уже в броні, спершу зніміть її');
+  });
+
   it('ростер: кнопка «заряд» — видати зі складу і зняти назад', () => {
     const f = makeFixture();
     const s = f.party.roster.soldiers[0]!;

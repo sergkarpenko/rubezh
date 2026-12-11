@@ -818,10 +818,18 @@ export function createPanels(deps: PanelsDeps): Panels {
         const tile = { item: itemId, on, stock: party.workshop.store[itemId], px: ROSTER_ITEM_PX };
         b.className = 'itm-tile';
         b.setAttribute('aria-pressed', String(on));
-        b.setAttribute('aria-label', itemTileLabel(tile));
         b.innerHTML = itemTileInner(tile);
         // аудит PR #619: у бійця вже інша броня — кнопка другої вимкнена з причиною (ядро однаково відмовить)
         const otherArmor = !on && (slot === 'armor' || slot === 'light') && wearsArmor(party, s.id);
+        // аудит PR #831: вимкнена плитка — причина і в aria-label (він перекриває назву для читача екрана)
+        b.setAttribute(
+          'aria-label',
+          otherArmor
+            ? itemName(itemId) + ' — оперативник уже в броні, спершу зніміть її'
+            : !on && tile.stock <= 0
+              ? itemName(itemId) + ' — немає на складі, замовте в «Кузні»'
+              : itemTileLabel(tile)
+        );
         b.disabled = busy || otherArmor || (!on && party.workshop.store[itemId] <= 0);
         b.title = on
           ? 'Зняти «' + itemName(itemId) + '» — назад на склад'

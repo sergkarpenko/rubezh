@@ -31,7 +31,8 @@ export function hasItemIcon(id: string): id is ItemIconId {
   return (ITEM_ICON_IDS as readonly string[]).includes(id);
 }
 
-const attr = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+// п45.2 (аудит PR #831): спільне екранування атрибута — і для плитки «видати/зняти» (item-toggle.ts)
+export const attr = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
 // Картинка size × size CSS px. decorative — поруч уже є назва: без підпису, aria-hidden;
 // 'label' (п44.4) — картинка замість слова на кнопці зі своєю підказкою: назва лише в aria-label, без title,

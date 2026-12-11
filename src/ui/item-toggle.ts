@@ -4,7 +4,7 @@
 // у aria-label (слова «+ видати» / «− зняти» з кнопки п44.4 переходять сюди); підказку (title) задає місце виклику.
 // Чисті функції розмітки: правила видачі (equipItem / unequipItem ядра) — у місці виклику.
 import { itemName } from '../core/workshop';
-import { itemIconHtml, type ItemIconId } from './item-icon';
+import { attr, itemIconHtml, type ItemIconId } from './item-icon';
 
 export interface ItemTile {
   item: ItemIconId;
@@ -29,8 +29,6 @@ export function itemTileInner(t: ItemTile): string {
         : '')
   );
 }
-
-const attr = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
 // Кнопка-плитка цілком (вікно перед вильотом будує розмітку рядком)
 export function itemTileHtml(id: string, t: ItemTile, title: string): string {
