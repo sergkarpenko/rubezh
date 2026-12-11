@@ -37,7 +37,7 @@ for (const win of WINDOWS) {
         w.__busy = [];
         const it = document.querySelector<HTMLElement>('.scenario-item[data-scenario="kinds"]')!;
         const desc = it.querySelector<HTMLElement>('.scenario-desc')!;
-        const dlg = it.closest('.dialog, [role="dialog"], div')!.parentElement ?? document.body;
+        const dlg = it.closest('.screen-dialog') ?? document.body;
         new MutationObserver(() => {
           if (desc.textContent !== busy) return;
           const bs = [...document.querySelectorAll<HTMLButtonElement>('.scenario-item, #btn-scenario-cancel')];
