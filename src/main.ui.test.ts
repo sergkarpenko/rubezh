@@ -2005,7 +2005,10 @@ describePage('П11.6: критичний флоу «дослідити → ви�
     $('battle').dispatchEvent(new MouseEvent('click', { clientX: x * 48 + 24, clientY: y * 48 + 24 }));
   };
   // п25.4 (ADR-0210): протоколи — у картці «Лабораторії» на картині бази, плитка показує стан
-  const researchDone = (id: string): boolean => $('rc-prj-' + id).textContent!.includes('завершено');
+  const researchDone = (id: string): boolean =>
+    $('rc-prj-' + id)
+      .getAttribute('aria-label')!
+      .includes('завершено');
   const openRoom = (place: number): void => {
     document.getElementById('bv-close')?.click();
     btn('bv-place-' + place).click();

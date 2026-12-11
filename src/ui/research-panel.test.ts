@@ -72,8 +72,12 @@ describe('п25.4: картка «Лабораторії» — широка, вк
       'Арсенал', // п29.10 (ADR-0244): «Грім», «Гейзер», модулі, «Глушник»
     ]);
     expect(document.querySelectorAll('.rc-tile')).toHaveLength(PROJECTS.length);
-    expect(tile('armor').textContent).toBe('Композитна броня' + sciencePrice(96, party.campaign.preset) + ' кр.');
-    expect(tile('grenade').textContent).toContain('після «Регенеративний гель»');
+    // п44.3 (ADR-0284, плитка Б): на плитці — картинка й ціна, назва й повний стан — у aria-label і підказці
+    expect(tile('armor').textContent).toBe(sciencePrice(96, party.campaign.preset) + ' кр.');
+    expect(tile('armor').getAttribute('aria-label')).toBe('Композитна броня, ' + sciencePrice(96, party.campaign.preset) + ' кр.');
+    expect(tile('armor').querySelector('.itm-icon')?.getAttribute('data-item')).toBe('armor');
+    expect(tile('grenade').getAttribute('aria-label')).toContain('після «Регенеративний гель»');
+    expect(tile('grenade').textContent).toBe('🔒');
     expect(tile('grenade').classList.contains('lock')).toBe(true);
     b('rc-grp-2').click();
     expect(document.querySelectorAll('.rc-tile')).toHaveLength(WEAPON_PROJECTS.length);
@@ -81,8 +85,8 @@ describe('п25.4: картка «Лабораторії» — широка, вк
     b('rc-grp-4').click(); // п29.10: «Арсенал»
     expect([...document.querySelectorAll('.rc-tile')].map((x) => x.id)).toEqual(HEAVY_PROJECTS.map((p) => 'rc-prj-' + p.id));
     b('rc-grp-1').click();
-    expect([...document.querySelectorAll('.rc-tile .rc-t')].map((x) => x.textContent)).toEqual(KEY_PROJECTS.map((d) => d.name));
-    expect(tile('rift-anatomy').textContent).toContain('бракує трофеїв');
+    expect([...document.querySelectorAll<HTMLElement>('.rc-tile')].map((x) => x.title)).toEqual(KEY_PROJECTS.map((d) => d.name));
+    expect(tile('rift-anatomy').getAttribute('aria-label')).toContain('бракує трофеїв');
     expect(document.getElementById('research')).toBeNull();
   });
 
@@ -124,7 +128,8 @@ describe('п25.4: картка «Лабораторії» — широка, вк
     expect(q('.rc-run').textContent).toContain('Композитна броня');
     expect(q('.rc-run').textContent).toContain('0 з 14 · зупинено: немає техномантів');
     expect(q('.rc-run .sci-bar')).not.toBeNull();
-    expect(tile('armor').textContent).toContain('у роботі 0 %');
+    expect(tile('armor').getAttribute('aria-label')).toContain('у роботі 0 %');
+    expect(tile('armor').textContent).toBe('0 %');
     tile('optics').click();
     b('btn-start-1').click();
     expect(cardText()).toContain('У роботі 2 з ' + BASE_LAB_SLOTS);
@@ -154,7 +159,8 @@ describe('п25.4: картка «Лабораторії» — широка, вк
     party.research.completed.push('medkit');
     openLab();
     tile('medkit').click();
-    expect(tile('medkit').textContent).toContain('✓ завершено');
+    expect(tile('medkit').getAttribute('aria-label')).toContain('✓ завершено');
+    expect(tile('medkit').textContent).toBe('✓');
     expect(q('.rc-detail').textContent).toContain('Лікує');
     expect(q('.rc-detail button')).toBeNull();
   });

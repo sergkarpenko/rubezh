@@ -42,6 +42,7 @@ import { iconSvgHtml } from './icons';
 import { trophyListText } from './workshop-panel';
 import { daysText, plural } from './text';
 import { portraitHtml } from './portrait';
+import { projectPicHtml } from './project-icon';
 
 // п21.4 (ADR-0178): сторона бюста техноманта, CSS px — рішення власника «Б. Більші»
 export const STAFF_AVATAR = 32;
@@ -128,6 +129,17 @@ export function projectState(party: Party, def: ProjectDef): { text: string; cls
   if (missingTrophies(r.trophies, def.trophies) !== undefined) return { text: 'бракує трофеїв', cls: 'lock' };
   return { text: sciencePrice(def.cost, party.campaign.preset) + ' кр.', cls: '' };
 }
+
+// п44.3 (ADR-0284, плитка Б): рядок стану під картинкою — ціна, «✓», відсоток у роботі, замок; повний стан — у aria-label.
+export function projectTileText(s: { text: string; cls: string }): string {
+  if (s.cls === 'ok') return '✓';
+  if (s.cls === 'lock') return '🔒';
+  if (s.cls === 'run') return s.text.replace('у роботі ', '');
+  return s.text;
+}
+
+// «Тактична мережа I» і «II» — одна картинка (ADR-0284); ступінь — знаком у куті плитки.
+const TIER_MARK: Partial<Record<ProjectId, string>> = { 'tac-net-1': 'I', 'tac-net-2': 'II' };
 
 // Чи можна почати протокол зараз — лічильник у вкладці групи.
 const startable = (party: Party, def: ProjectDef): boolean => startBlockReason(party, def) === null;
@@ -307,21 +319,28 @@ export function labCardHtml(party: Party, st: LabCardState, busy: boolean, actio
       (n > 0 ? ' <span class="rc-n">' + n + '</span>' : '') +
       '</button>';
   });
-  tabs += '</div><div class="rc-tiles">';
+  // п44.3 (ADR-0284, плитка Б): картинка й рядок стану без назви — назва в обраному, підказці й aria-label
+  tabs += '</div><div class="rc-tiles pics">';
   for (const def of group.defs) {
     const s = projectState(party, def);
+    const tier = TIER_MARK[def.id];
     tabs +=
-      '<button type="button" class="rc-tile' +
+      '<button type="button" class="rc-tile pic' +
       (def === pick ? ' sel' : '') +
       (s.cls === '' ? '' : ' ' + s.cls) +
       '" id="rc-prj-' +
       def.id +
       '" aria-pressed="' +
       (def === pick) +
-      '"><span class="rc-t">' +
+      '" title="' +
       esc(def.name) +
-      '</span><span class="rc-s">' +
-      esc(s.text) +
+      '" aria-label="' +
+      esc(def.name + ', ' + s.text) +
+      '">' +
+      projectPicHtml(def.id, 52) +
+      (tier === undefined ? '' : '<span class="rc-tier" aria-hidden="true">' + tier + '</span>') +
+      '<span class="rc-s">' +
+      esc(projectTileText(s)) +
       '</span></button>';
   }
   tabs += '</div>';
