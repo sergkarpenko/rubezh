@@ -82,6 +82,7 @@ import { el, setWhy } from './dom';
 import { squadDecisionLine } from './decisions';
 import { portraitCell, portraitHtml } from './portrait';
 import { weaponIconHtml, weaponIdOf } from './weapon-icon';
+import { itemIconHtml } from './item-icon';
 import { RANK_NAMES, rankOf } from '../core/career';
 import { careerPathHtml, chevronHtml, roleLabel } from './roles';
 import { GCELL } from './grid';
@@ -92,6 +93,8 @@ import { REGION_BREATH_TRUST, type AmbientGeoLights, type AmbientGeoScene, type 
 
 // п20.5: ширина іконки зброї в ростері, CSS px (42 × 14)
 export const ROSTER_WEAPON_W = 42;
+// п44.4 (Т.438, ADR-0284): картинка предмета на кнопці спорядження ростера, CSS px (аркуш item-icons.png)
+export const ROSTER_ITEM_PX = 28;
 // п21.4 (ADR-0178): сторона аватара (бюст у кільці) в рядку ростера, CSS px — рішення власника «Б. Більші» (40 / 32 / 32)
 export const ROSTER_AVATAR = 40;
 
@@ -804,13 +807,15 @@ export function createPanels(deps: PanelsDeps): Panels {
       // П12.6: назви предметів — з каталогу (ідентифікатор — не відображення).
       const eq = party.workshop.equipped[s.id];
       const eqRow = document.createElement('div');
-      eqRow.className = 'meta';
+      eqRow.className = 'meta eq-row';
       eqRow.style.marginBottom = '4px';
-      for (const [itemId, slot, label] of EQUIP_ITEMS) {
+      for (const [itemId, slot] of EQUIP_ITEMS) {
         const on = eq?.[slot] === true;
         const b = document.createElement('button');
         b.id = 'btn-equip-' + s.id + '-' + slot;
-        b.textContent = on ? label + ' ✓' : label;
+        // п44.4 (Т.438, ADR-0284): мальована картинка предмета замість слова; назва — в aria-label картинки,
+        // ефект — у підказці кнопки; при бійцеві — та сама позначка ✓
+        b.innerHTML = itemIconHtml(itemId, ROSTER_ITEM_PX, 'itm-icon', 'label') + (on ? ' ✓' : '');
         // аудит PR #619: у бійця вже інша броня — кнопка другої вимкнена з причиною (ядро однаково відмовить)
         const otherArmor = !on && (slot === 'armor' || slot === 'light') && wearsArmor(party, s.id);
         b.disabled = busy || otherArmor || (!on && party.workshop.store[itemId] <= 0);

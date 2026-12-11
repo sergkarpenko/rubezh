@@ -2077,8 +2077,8 @@ describePage('П11.6: критичний флоу «дослідити → ви�
     // 3. ЕКІПІРУВАТИ: s1 — граната, s2 — аптечка (перші дві картки ростеру)
     btn('btn-equip-s1-grenade').click();
     btn('btn-equip-s2-medkit').click();
-    expect($('roster').textContent).toContain('граната ✓');
-    expect($('roster').textContent).toContain('гель ✓');
+    expect(btn('btn-equip-s1-grenade').textContent).toBe(' ✓'); // п44.4: картинка предмета замість слова
+    expect(btn('btn-equip-s2-medkit').textContent).toBe(' ✓');
 
     // п33.3: бій — після «Тримати місто» (екран перемоги закрито; доба входу — сьогодні, надбавки ворогів ще немає)
     btn('btn-hold-city').click();
