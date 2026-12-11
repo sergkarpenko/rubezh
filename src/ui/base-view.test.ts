@@ -158,12 +158,14 @@ describe('п25.3: картина — місця й картки', () => {
     view().select(0);
     expect(q('#bv-upgrade').disabled).toBe(true);
     expect(q('#bv-card .btn-why').textContent).toBe('Уже йде будівництво «Оборонний пост» — одне за раз');
+    expect(q('#bv-card .btn-why').classList.contains('poor')).toBe(false); // п46.4: poor — лише причина в кредитах
     // п46.4 (ADR-0286, 236 (з)): без кредитів — коротко, ціна лишається на кнопці
     party.base.build = null;
     party.econ.money = 0;
     view().select(0);
     expect(q('#bv-upgrade').disabled).toBe(true);
     expect(q('#bv-card .bv-card-head ~ .btn-why').textContent).toBe('Бракує кредитів');
+    expect(q('#bv-card .bv-card-head ~ .btn-why').classList.contains('poor')).toBe(true);
     expect(q('#bv-upgrade .bv-btn-t').textContent).toMatch(/^Покращити до II — \d+ кр\.$/);
     view().select(1);
     expect(q('#bv-card').dataset.room).toBe('forge');

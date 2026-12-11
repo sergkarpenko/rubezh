@@ -6184,12 +6184,11 @@
           grid-area: 5 / 1 / auto / -1;
           margin: 2px 0;
         }
-        /* п46.4 (ADR-0286, 236 (з)): обраний техномант і «Покращити» з причиною, вкладки без чисел (кредитів не вистачає
-           ні на що) — кнопка з причиною праворуч від вкладок, а не рядком під штатом (картка на 568 × 320 прокручувалась
-           на 14 px) */
+        /* п46.4 (ADR-0286, 236 (з)): обраний техномант і «Покращити» без кредитів (клас poor), вкладки без чисел —
+           кнопка з причиною праворуч від вкладок, а не рядком під штатом (картка на 568 × 320 прокручувалась на 14 px) */
         body.geo-tabbed
           #base-view
-          #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why):has(.rc-sec-staff > .rc-row):not(:has(.rc-n))
+          #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why.poor):has(.rc-sec-staff > .rc-row):not(:has(.rc-n))
           .bv-card-head
           > #bv-upgrade {
           grid-area: 5 / 3 / auto / span 2;
@@ -6200,18 +6199,34 @@
         }
         body.geo-tabbed
           #base-view
-          #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why):has(.rc-sec-staff > .rc-row):not(:has(.rc-n))
+          #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why.poor):has(.rc-sec-staff > .rc-row):not(:has(.rc-n))
           .bv-card-head
           ~ .btn-why {
           grid-area: 5 / 3 / auto / span 2;
         }
-        /* рядок обраного — і далі праворуч під «У роботі», а не на ньому (рядок 4 тепер порожній) */
+        /* рядок 4 тепер порожній: штат — на рядки 3–4, «У роботі» — рядок 3, рядок обраного — рядок 4 під ним
+           (з протоколами в роботі «У роботі» вищає — рядок обраного зсувається, а не налазить; аудит PR #841) */
         body.geo-tabbed
           #base-view
-          #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why):has(.rc-sec-staff > .rc-row):not(:has(.rc-n))
+          #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why.poor):has(.rc-sec-staff > .rc-row):not(:has(.rc-n))
+          .rc-sec-staff
+          > .rc-lbl {
+          grid-area: 3 / 1 / span 2;
+        }
+        body.geo-tabbed
+          #base-view
+          #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why.poor):has(.rc-sec-staff > .rc-row):not(:has(.rc-n))
+          .rc-sec-staff
+          > .rc-staff {
+          grid-area: 3 / 2 / span 2;
+        }
+        body.geo-tabbed
+          #base-view
+          #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why.poor):has(.rc-sec-staff > .rc-row):not(:has(.rc-n))
           .rc-sec-staff
           > .rc-row {
-          margin-top: 16px;
+          grid-area: 4 / 3 / auto / span 2;
+          align-self: start;
         }
         body.geo-tabbed #base-view .bv-card.wide .rc-lab .rc-tiles {
           grid-area: 6 / 1 / auto / -1;
