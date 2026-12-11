@@ -5,6 +5,7 @@
 // «Порт» і «Промзона»): ті самі правила, тепер — у картках. Справжнє ядро і справжня картина (createBaseView).
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createParty, type Party } from '../core/save';
+import { sciencePrice } from '../core/campaign';
 import { HEAVY_ARMOR_AP_PENALTY, INTERCEPTOR_COST, WORKSHOP_CATALOG, workshopTick } from '../core/workshop';
 import { HEAL_AMOUNT } from '../core/combat';
 import { REGION_IDS } from '../core/regions';
@@ -81,6 +82,9 @@ describe('п25.4: картка «Кузні» — вкладки, плитки, 
     party.workshop.modded = { jet: { scope: 2 } };
     b('rc-fgrp-0').click();
     expect(chips('#forge-store')).toEqual(['Гранатомет «Грім» 1', 'Паромет «Гейзер» + Приціл 2']);
+    // п45.3 (ADR-0285, #826): де видати — підказкою рядка «Склад», не рядком під значками
+    expect(q('#forge-store').title).toBe('Видача — перед вильотом і в ростері «Загону»');
+    expect(q('#forge-store').textContent).not.toContain('видача');
     b('rc-fgrp-2').click();
     expect([...document.querySelectorAll('.rc-tile')].map((x) => x.id)).toEqual(['rc-itm-scope', 'rc-itm-mag', 'rc-itm-long-barrel']);
     expect(document.getElementById('workshop')).toBeNull();
@@ -122,6 +126,7 @@ describe('п25.4: картка «Кузні» — вкладки, плитки, 
     party.research.completed.push('medkit');
     openForge();
     expect(q('#forge-store').textContent).toBe('порожній');
+    expect(q('#forge-store').hasAttribute('title')).toBe(false);
     const order = b('btn-order-medkit');
     party.econ.money = 0;
     order.click();
@@ -225,7 +230,7 @@ describe('п25.4: картка «Алхімічної» — черги, скла
     expect(q('#bv-card').dataset.room).toBe('alchemy');
     expect(q('#bv-card').textContent).toContain('Варіння · черг 1');
     expect(b('btn-brew-stim').disabled).toBe(true);
-    expect(q('.rc-recipe .btn-why').textContent).toBe('Немає алхіміка в штаті');
+    expect(q('#brew-detail .btn-why').textContent).toBe('Немає алхіміка в штаті');
     party.research.scientists.push(sci('alchemist', 0));
     expect(brewBlockReason(party, 'shield')).toBe('«Щит» варить алхімік рівня 2');
     expect(brewBlockReason(party, 'stim')).toBe('Бракує трофеїв: демон 0 з 1');
@@ -235,9 +240,38 @@ describe('п25.4: картка «Алхімічної» — черги, скла
     expect(party.workshop.brew).toEqual([{ id: 'stim', ticksLeft: 12 }]);
     expect(q('#brew-line-0').textContent).toBe('Стимулятор — ' + ticksText(12));
     expect(chips('#brew-store')).toEqual(['Стимулятор 0', 'Щит 0', 'Еліксир чемпіона 0', 'Димова шашка 0']); // п29.10: і шашка
-    expect(document.querySelectorAll('#brew-store .itm-icon, .rc-recipe .itm-icon')).toHaveLength(8); // п44.2: картинки рецептів
+    expect(document.querySelectorAll('#brew-store .itm-icon, .rc-tile .itm-icon')).toHaveLength(8); // п44.2: картинки рецептів
     expect(document.getElementById('bv-demolish')).not.toBeNull(); // «Алхімічну» зносять
     expect(trophyListText({ champion: 1, demon: 2 })).toBe('демон 2, чемпіон 1');
+  });
+
+  it('п45.3 (ADR-0285, #826): рецепти — плитками (картинка й ціна), опис і «Зварити» — лише обраного', () => {
+    openAlchemy();
+    const tiles = [...document.querySelectorAll<HTMLButtonElement>('.rc-alchemy .rc-tile')];
+    expect(tiles.map((t) => t.id)).toEqual(['rc-brw-stim', 'rc-brw-shield', 'rc-brw-elixir', 'rc-brw-smoke']);
+    expect(tiles.map((t) => t.querySelector('.rc-s')!.textContent)).toEqual(
+      ['stim', 'shield', 'elixir', 'smoke'].map((id) => sciencePrice(WORKSHOP_CATALOG[id as 'stim'].cost, party.campaign.preset) + ' кр.')
+    );
+    expect(tiles[0].getAttribute('aria-label')).toBe('Стимулятор, ' + tiles[0].querySelector('.rc-s')!.textContent);
+    // без алхіміка нічого не зварити — обрано перший; одна кнопка «Зварити»
+    expect(tiles.map((t) => t.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false']);
+    expect(document.querySelectorAll('[id^="btn-brew-"]')).toHaveLength(1);
+    expect(q('#brew-detail').textContent).toContain('Стимулятор');
+    b('rc-brw-shield').click();
+    expect(b('rc-brw-shield').getAttribute('aria-pressed')).toBe('true');
+    expect(q('#brew-detail b').textContent).toBe('Щит');
+    expect(q('#brew-detail .meta').textContent).toBe(
+      ticksText(brewTicksFor(party, 'shield')) + ' · трофеї: ' + trophyListText(WORKSHOP_CATALOG.shield.trophies) + ' · алхімік 2'
+    );
+    expect(b('btn-brew-shield').disabled).toBe(true);
+    // з алхіміком і трофеєм перший, який можна зварити, обирається сам (обране користувачем — лишається)
+    party.research.scientists.push(sci('alchemist', 0));
+    party.research.trophies.demon = 1;
+    view().select(2);
+    expect(b('rc-brw-stim').getAttribute('aria-pressed')).toBe('true');
+    b('btn-brew-stim').click();
+    expect(party.workshop.brew).toEqual([{ id: 'stim', ticksLeft: 12 }]);
+    expect(b('rc-brw-stim').getAttribute('aria-pressed')).toBe('true');
   });
 
   it('243 (б): дві «Алхімічні» — дві черги варіння окремими рядками; рівень II — «дві порції за раз»', () => {

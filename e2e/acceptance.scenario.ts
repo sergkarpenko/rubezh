@@ -2758,7 +2758,7 @@ async function expectGeoTabs(page: Page, label: string, tabbed: boolean): Promis
 // п25.4 (ADR-0210, ADR-0207 п. 16, EARS 6): картки «Лабораторії» (місце 1) і «Кузні» (місце 2) — широкі, без прокрутки
 // всередині; поверх картини (десктоп) — у межах сцени панелі мапи; на місці картини (дотик, вузьке вікно) — картина
 // схована, верх картки — не під шапкою. Вкладки й плитки — усі в картці (нічого за правим краєм).
-async function expectRoomCards(page: Page, label: string, touch = false, allowScroll = false, requireFixed = false): Promise<void> {
+async function expectRoomCards(page: Page, label: string, touch = false, requireFixed = false): Promise<void> {
   for (const [place, room] of [
     [0, 'lab'],
     [1, 'forge'],
@@ -2783,8 +2783,8 @@ async function expectRoomCards(page: Page, label: string, touch = false, allowSc
         pic: document.querySelector<HTMLElement>('#base-view .bv-scroll')!.getBoundingClientRect().height,
       };
     });
-    // allowScroll: 568 × 320 — прокрутка всередині картки ≈ 100 px відома (беклог 236 (з)), тут не закріплюється
-    if (!allowScroll) expect(m.over, `${label}, картка ${room}: прокрутка всередині картки`).toBeLessThanOrEqual(1);
+    // п45.3 (Т.444, 236 (з)): і в альбомі 568 × 320 — без прокрутки (до п38.4 тут була відома прокрутка ≈ 100 px)
+    expect(m.over, `${label}, картка ${room}: прокрутка всередині картки`).toBeLessThanOrEqual(1);
     expect(m.right, `${label}, картка ${room}: вміст за правим краєм картки`).toBeLessThanOrEqual(0.5);
     // Т.268 (248 (а)): альбом телефона — картка на весь екран поверх шапки й смуги вкладок
     if (requireFixed) expect(m.fixed, `${label}, картка ${room}: на весь екран (position: fixed)`).toBe(true);
@@ -3194,7 +3194,7 @@ for (const win of SMALL_PHONE_WINDOWS) {
       // П5: картки «Лабораторії» й «Кузні» — без прокрутки всередині, на весь екран у малих вікнах
       await page.locator('#geo-tab-base').tap();
       await expect(page.locator('#base-view')).toBeVisible();
-      await expectRoomCards(page, label, true, !win.portrait, true); // 568 × 320: прокрутка в картці — беклог 236 (з)
+      await expectRoomCards(page, label, true, true);
       await page.locator('#geo-tab-map').tap();
       // зонд приземляється — «Наступний крок» веде до місії (потрібен expectGeoTabs, як у п24.2)
       const mirror = new CoreMirror(SEED, PRESET);

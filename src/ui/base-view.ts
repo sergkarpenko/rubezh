@@ -289,7 +289,7 @@ export function cardHtml(party: Party, place: number, busy: boolean, confirm: bo
       '</div>';
     if (upRoom.kind === 'lab') return h + labCardHtml(party, rc.lab, busy, '');
     if (upRoom.kind === 'forge') return h + forgeCardHtml(party, rc.forge, busy, '');
-    return h + alchemyCardHtml(party, busy, '', roomEffectText(upRoom.kind, upRoom.level));
+    return h + alchemyCardHtml(party, rc.forge, busy, '', roomEffectText(upRoom.kind, upRoom.level));
   }
   if (b !== null && b.place === place) {
     return (
@@ -384,7 +384,7 @@ export function cardHtml(party: Party, place: number, busy: boolean, confirm: bo
   const act = actions === '' ? '' : '<div class="bv-actions">' + actions + '</div>';
   if (room.kind === 'lab') return h + labCardHtml(party, rc.lab, busy, act);
   if (room.kind === 'forge') return h + forgeCardHtml(party, rc.forge, busy, act);
-  return h + alchemyCardHtml(party, busy, act, roomEffectText(room.kind, room.level));
+  return h + alchemyCardHtml(party, rc.forge, busy, act, roomEffectText(room.kind, room.level));
 }
 
 export function createBaseView(deps: BaseViewDeps): BaseView {

@@ -119,12 +119,13 @@ export const FORGE_GROUPS: readonly { name: string; ids: readonly ItemId[] }[] =
   { name: 'Модулі', ids: WEAPON_MOD_IDS },
 ];
 
-// Стан картки «Кузні» поза сейвом: вкладка і обраний виріб.
+// Стан картки «Кузні» поза сейвом: вкладка і обраний виріб; п45.3 (ADR-0285, #826) — і обраний рецепт «Алхімічної».
 export interface ForgeCardState {
   group: number;
   pick: ItemId | null;
+  brew: BrewItemId | null;
 }
-export const newForgeCardState = (): ForgeCardState => ({ group: 0, pick: null });
+export const newForgeCardState = (): ForgeCardState => ({ group: 0, pick: null, brew: null });
 
 const btnId = (id: ItemId): string => 'btn-order-' + id.replace(/ /g, '-'); // id без пробілів (HTML)
 
@@ -165,8 +166,12 @@ function storeChip(name: string, pic: string, n: number): string {
   return '<span class="rc-chip" role="img" title="' + label + '" aria-label="' + label + '">' + pic + '<b>' + n + '</b></span>';
 }
 
-// картинка складу: предмет 24 px, зброя (3 : 1) — 36 px завширшки, щоб не стала рискою
-const storePic = (id: ItemId): string => itemPicHtml(id, isForgeWeapon(id) ? 36 : 24, true);
+// картинка складу: предмет 20 px, зброя (3 : 1) — 30 px завширшки, щоб не стала рискою
+// (п45.3, ADR-0285: склад дрібніше — з повним складом картка «Кузні» прокручувалась на 568 × 320 і 320 × 568)
+const storePic = (id: ItemId): string => itemPicHtml(id, isForgeWeapon(id) ? 30 : 20, true);
+
+// п45.3 (ADR-0285): де видати склад — підказкою рядка «Склад» (був рядок під значками)
+const STORE_HINT = 'Видача — перед вильотом і в ростері «Загону»';
 
 function queueHtml(party: Party): string {
   const w = party.workshop;
@@ -191,9 +196,10 @@ function queueHtml(party: Party): string {
     for (const [mod, n] of Object.entries(per) as [WeaponModId, number][])
       have.push(storeChip(itemName(wid) + ' + ' + itemName(mod), storePic(wid) + storePic(mod), n));
   html +=
-    '<div class="rc-lbl">Склад</div><div class="rc-row" id="forge-store">' +
-    (have.length === 0 ? 'порожній' : '<span class="rc-store">' + have.join('') + '</span>') +
-    (have.length > 0 ? '<div class="meta">видача — перед вильотом і в ростері «Загону»</div>' : '') +
+    '<div class="rc-lbl">Склад</div><div class="rc-row" id="forge-store"' +
+    (have.length > 0 ? ' title="' + esc(STORE_HINT) + '"' : '') +
+    '>' +
+    (have.length === 0 ? 'порожній' : '<span class="rc-store sm">' + have.join('') + '</span>') +
     '</div></div>';
   return html;
 }
@@ -320,8 +326,41 @@ export function forgeCardHtml(party: Party, st: ForgeCardState, busy: boolean, a
   );
 }
 
+// Обраний рецепт: збережений, інакше перший, який можна зварити, інакше перший.
+function pickBrew(party: Party, st: ForgeCardState): BrewItemId {
+  return BREW_UI_IDS.find((id) => id === st.brew) ?? BREW_UI_IDS.find((id) => brewBlockReason(party, id) === null) ?? BREW_UI_IDS[0];
+}
+
+// Обраний рецепт «Алхімічної»: назва, тики, трофеї, рівень алхіміка, ефект, «Зварити» і причина.
+function brewDetailHtml(party: Party, id: BrewItemId, busy: boolean): string {
+  const def = WORKSHOP_CATALOG[id];
+  const why = brewBlockReason(party, id);
+  return (
+    '<div class="rc-detail" id="brew-detail"><div><b>' +
+    esc(def.name) +
+    '</b></div><div class="sci-eff">' +
+    esc(itemEffect(id)) +
+    '</div><div class="meta">' +
+    ticksText(brewTicksFor(party, id)) +
+    ' · трофеї: ' +
+    trophyListText(def.trophies) +
+    ' · алхімік ' +
+    BREW_LEVEL[id] +
+    '</div><button type="button" class="research" id="btn-brew-' +
+    id +
+    '"' +
+    (busy || why !== null ? ' disabled' : '') +
+    '>Зварити — ' +
+    sciencePrice(def.cost, party.campaign.preset) +
+    ' кр.</button>' +
+    (why !== null && !busy ? '<div class="btn-why">' + esc(why) + '</div>' : '') +
+    '</div>'
+  );
+}
+
 // Тіло картки «Алхімічної»: черги варіння (243 (б): кожна черга — окремим рядком), склад витратників, рецепти.
-export function alchemyCardHtml(party: Party, busy: boolean, actions: string, effect: string): string {
+// п45.3 (ADR-0285, #826): рецепти — плитками (картинка й ціна, як у «Кузні»), опис і «Зварити» — лише обраного.
+export function alchemyCardHtml(party: Party, st: ForgeCardState, busy: boolean, actions: string, effect: string): string {
   const w = party.workshop;
   const lines = brewLines(party.base);
   const double = alchemyLevel(party.base) >= CAULDRON_DOUBLE_LEVEL;
@@ -344,35 +383,28 @@ export function alchemyCardHtml(party: Party, busy: boolean, actions: string, ef
     '</span>' +
     '</div>' +
     actions;
-  let main = '<div class="rc-lbl">Рецепти' + (double ? ' · дві порції за раз' : '') + '</div>';
+  const pick = pickBrew(party, st);
+  let main = '<div class="rc-lbl">Рецепти' + (double ? ' · дві порції за раз' : '') + '</div><div class="rc-tiles pics">';
   for (const id of BREW_UI_IDS) {
-    const def = WORKSHOP_CATALOG[id];
-    const why = brewBlockReason(party, id);
-    // п29.10 (ADR-0244): четвертий рецепт («Димова шашка») — рядок щільніший: «Зварити» праворуч від назви, ефект — під ними
-    // (у наповненій картці чотири рецепти з кнопкою під ефектом прокручувались, гейт e2e «п25.4»)
+    const price = sciencePrice(WORKSHOP_CATALOG[id].cost, party.campaign.preset) + ' кр.';
     main +=
-      '<div class="rc-recipe"><div class="rc-recipe-t">' +
-      itemIconHtml(id, 28, 'itm-icon', true) +
-      '<div><b>' +
-      esc(def.name) +
-      '</b> <span class="meta">' +
-      ticksText(brewTicksFor(party, id)) +
-      ' · трофеї: ' +
-      trophyListText(def.trophies) +
-      ' · алхімік ' +
-      BREW_LEVEL[id] +
-      '</span></div><button type="button" class="research" id="btn-brew-' +
+      '<button type="button" class="rc-tile pic' +
+      (id === pick ? ' sel' : '') +
+      '" id="rc-brw-' +
       id +
-      '"' +
-      (busy || why !== null ? ' disabled' : '') +
-      '>Зварити — ' +
-      sciencePrice(def.cost, party.campaign.preset) +
-      ' кр.</button></div><div class="sci-eff">' +
-      esc(itemEffect(id)) +
-      '</div>' +
-      (why !== null && !busy ? '<div class="btn-why">' + esc(why) + '</div>' : '') +
-      '</div>';
+      '" aria-pressed="' +
+      (id === pick) +
+      '" title="' +
+      esc(itemName(id)) +
+      '" aria-label="' +
+      esc(itemName(id) + ', ' + price) +
+      '">' +
+      itemIconHtml(id, 52, 'itm-icon', true) +
+      '<span class="rc-s">' +
+      price +
+      '</span></button>';
   }
+  main += '</div>' + brewDetailHtml(party, pick, busy);
   return '<div class="rc rc-alchemy"><div class="rc-side">' + side + '</div><div class="rc-main">' + main + '</div></div>';
 }
 
@@ -392,6 +424,10 @@ export function forgeCardClick(party: Party, id: string, st: ForgeCardState, fai
     st.pick = null;
     return true;
   }
+  if (id.startsWith('rc-brw-')) {
+    st.brew = id.slice(7) as BrewItemId;
+    return true;
+  }
   if (id.startsWith('rc-itm-')) {
     st.pick = id.slice(7) as ItemId;
     return true;
@@ -404,6 +440,7 @@ export function forgeCardClick(party: Party, id: string, st: ForgeCardState, fai
   }
   if (id.startsWith('btn-brew-')) {
     const b = id.slice(9) as BrewItemId;
+    st.brew = b;
     return run(() => brewItem(party.econ, party.workshop, party.research, party.base, b, preset));
   }
   if (id.startsWith('btn-order-')) {

@@ -3,7 +3,8 @@
 // усе в висоті вікна без прокрутки:
 // - бій «Диверсії» з 15 плитками дій і загоном 5 — тулбар і всі картки загону у вікні (плитки без підписів: значок,
 //   AP і клавіша лишаються), сторінка не гортається (беклог 234 (д));
-// - картки «Лабораторії» й «Кузні» без прокрутки всередині (рядок штату вгорі; 236 (з)); з п44.3 — протоколи «Лабораторії» картинками в один ряд (6);
+// - картки «Лабораторії» й «Кузні» без прокрутки всередині (рядок штату вгорі); з п44.3 — протоколи «Лабораторії» картинками в один ряд (6);
+//   з п45.3 (Т.444, ADR-0285, 236 (з)) — і з обраним техномантом (рядок обраного — праворуч під «У роботі»);
 // - вікно «Збереження» відкривається з верху (було прокручене на 74 px), верх екрана перемоги досяжний (зрізано на 26 px).
 // Ширші альбоми (667 × 375, 844 × 390) — ті самі гейти: правило карток діє до 500 px заввишки, бою — до 380 px (844 × 390 —
 // розкладка бою як до п38.4).
@@ -147,6 +148,7 @@ for (const win of ALBUMS) {
         ['нова партія', () => {}, 0],
         ['кредитів 0', (s) => (s.econ.money = 0), 0],
         ['штат 3, кредитів 0', (s) => (s.econ.money = 300), 3],
+        ['штат 2, обрано першого', (s) => ((s.research.scientists = []), (s.econ.money = 5000)), 2],
         ['«Покращити» без кредитів', (s) => (s.research.completed.push('lab-extension'), (s.econ.money = 0)), 0],
         ['«Будується»', (s) => (s.base.build = { place: 0, kind: 'lab', level: 2, ticksLeft: 40 }), 0],
       ];
@@ -161,8 +163,14 @@ for (const win of ALBUMS) {
           await page.locator('#bv-place-' + place).tap();
           const card = page.locator('#bv-card');
           await expect(card).toContainText(room);
-          if (place === 0)
+          if (place === 0) {
             for (const id of ['scientist', 'mechanic', 'alchemist'].slice(0, hire)) await page.locator('#btn-hire-' + id).tap();
+            // п45.3 (236 (з)): обраний техномант — рядок з «Звільнити»; на 568 × 320 картка прокручувалась на 26 px
+            if (state === 'штат 2, обрано першого') {
+              await page.locator('#bv-card .rc-bust').first().tap();
+              await expect(page.locator('#bv-card [id^="btn-fire-"]')).toBeVisible();
+            }
+          }
           const m = await card.evaluate((c) => {
             const tiles = [...c.querySelectorAll<HTMLElement>('.rc-tiles > .rc-tile')].map((t) =>
               Math.round(t.getBoundingClientRect().top)
