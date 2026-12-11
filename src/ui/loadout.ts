@@ -214,16 +214,16 @@ const pic = (id: SoldierItemId | WeaponModId): string => itemIconHtml(id, LOADOU
 
 // п22.7 (ADR-0189, рішення власника «А. Плитка «Стимул»»): витратники казана — лише у вікні перед вильотом
 // (картка ростера їх не показує — висота картки без змін). Еліксир уже містить стимулятор і щит.
-export const BREW_EQUIP: [SoldierItemId, ItemSlot, string][] = [
-  ['stim', 'stim', 'стимулятор'],
-  ['shield', 'shield', 'щит'],
-  ['elixir', 'elixir', 'еліксир'],
+export const BREW_EQUIP: [SoldierItemId, ItemSlot][] = [
+  ['stim', 'stim'],
+  ['shield', 'shield'],
+  ['elixir', 'elixir'],
 ];
 // п29.10: броня — свій рядок перемикачем; «Димова шашка» казана — поруч зі стимулятором
 const LOADOUT_ITEMS = [
   ...EQUIP_ITEMS.filter(([, slot]) => slot !== 'armor' && slot !== 'light'),
   ...BREW_EQUIP,
-  ['smoke', 'smoke', 'шашка'] as [SoldierItemId, ItemSlot, string],
+  ['smoke', 'smoke'] as [SoldierItemId, ItemSlot],
 ];
 
 // Видати зараз не можна: еліксир разом зі стимулятором чи щитом (equipItem ядра — той самий throw).
