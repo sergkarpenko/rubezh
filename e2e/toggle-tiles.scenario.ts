@@ -60,8 +60,9 @@ test('п45.2: плитка ростера видає й знімає предм�
   });
   const row = page.locator('#roster .eq-row').first();
   // вимкнена плитка — причина і в підписі для читача екрана, і в підказці
-  const empty = row.locator('button.itm-tile[disabled][aria-label*="немає на складі"]');
+  const empty = row.locator('button.itm-tile[id$="-jammer"][disabled][aria-label*="немає на складі"]');
   await expect(empty).toHaveCount(1);
+  await expect(empty).toHaveText('');
   await expect(empty).toHaveAttribute('title', /немає на складі/);
   await expect(empty).toHaveAttribute('aria-pressed', 'false');
   // доступна плитка: «×3» → «✓» (видано) → «×3» (знято)
@@ -76,6 +77,13 @@ test('п45.2: плитка ростера видає й знімає предм�
   await expect(one).toHaveAttribute('aria-pressed', 'true');
   await expect(one).toHaveAttribute('aria-label', /при бійцеві, зняти на склад$/);
   await expect(one).toHaveAttribute('title', /^Зняти/);
+  // склад зменшився: та сама плитка в другого бійця показує «×2»
+  const other = page
+    .locator('#roster .eq-row')
+    .nth(1)
+    .locator('button.itm-tile')
+    .nth(await row.locator('button.itm-tile').evaluateAll((l, x) => l.findIndex((b) => b.id === x), id));
+  await expect(other).toHaveText('×2');
   await one.click();
   await expect(one).toHaveText('×3');
   await expect(one).toHaveAttribute('aria-pressed', 'false');
@@ -88,6 +96,10 @@ test('п45.3: рецепти «Алхімічної» — обрання пер�
   await editSave(page, (raw) => {
     raw.state.econ.money = 5000;
     raw.state.base.places[2] = { kind: 'alchemy', level: 2 };
+    // алхімік і трофеї — щоб без кредитів «Зварити» блокували саме кредити (brewBlockReason перевіряє їх останніми)
+    raw.state.research.scientists = [{ id: 'в2', name: 'Остап', spec: 'alchemist', done: 5 }];
+    raw.state.research.hired = 1;
+    raw.state.research.trophies = { demon: 9, hound: 4, golem: 2, eye: 2, champion: 1 };
   });
   await page.locator('#geo-view-base').click();
   await page.locator('#bv-place-2').click();
@@ -107,6 +119,10 @@ test('п45.3: рецепти «Алхімічної» — обрання пер�
     await expect(page.locator('#brew-detail b').first()).toHaveText((await t.getAttribute('title'))!);
     await expect(page.locator('#brew-detail button.research')).toHaveCount(1);
   }
+  // контроль: з кредитами «Стимулятор» вариться — без причини в підписі
+  await expect(page.locator('#rc-brw-stim')).not.toHaveAttribute('aria-label', / — /);
+  await page.locator('#rc-brw-stim').click();
+  await expect(page.locator('#btn-brew-stim')).toBeEnabled();
   // без кредитів: причина — в aria-label кожної плитки й під «Зварити»
   await page.locator('#bv-close').click();
   await editSave(page, (raw) => {
@@ -116,8 +132,8 @@ test('п45.3: рецепти «Алхімічної» — обрання пер�
   await page.locator('#bv-place-2').click();
   const poor = page.locator('#bv-card [id^="rc-brw-"]');
   await expect(poor.first()).toBeVisible();
-  for (let i = 0; i < (await poor.count()); i++) await expect(poor.nth(i)).toHaveAttribute('aria-label', / кр\. — /);
+  for (let i = 0; i < (await poor.count()); i++) await expect(poor.nth(i)).toHaveAttribute('aria-label', / кр\. — Недостатньо кредитів/);
   await expect(page.locator('#brew-detail button.research')).toBeDisabled();
-  await expect(page.locator('#brew-detail .btn-why')).toBeVisible();
+  await expect(page.locator('#brew-detail .btn-why')).toHaveText(/^Недостатньо кредитів \(ціна \d+\)$/);
   expect(errors, 'помилки сторінки: ' + errors.join(' | ')).toEqual([]);
 });
