@@ -114,7 +114,7 @@ export function startBlockReason(party: Party, def: ProjectDef): string | null {
   const lack = missingTrophies(r.trophies, def.trophies); // п18.5: ключові протоколи — трофеї на вході
   if (lack !== undefined) return lack;
   const price = sciencePrice(def.cost, party.campaign.preset);
-  if (party.econ.money < price) return 'недостатньо кредитів (ціна ' + price + ')';
+  if (party.econ.money < price) return 'Бракує кредитів';
   return null;
 }
 

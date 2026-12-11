@@ -186,7 +186,7 @@ describe('п25.4: картка «Лабораторії» — широка, вк
     const armor = PROJECTS[0];
     expect(projectState(party, armor)).toEqual({ text: '96 кр.', cls: '' });
     party.econ.money = 10;
-    expect(startBlockReason(party, armor)).toBe('недостатньо кредитів (ціна 96)');
+    expect(startBlockReason(party, armor)).toBe('Бракує кредитів');
     party.research.active.push({ id: 'optics', invested: 7 });
     expect(projectState(party, PROJECTS[1])).toEqual({ text: 'у роботі 30 %', cls: 'run' });
     expect(startBlockReason(party, PROJECTS[1])).toBe('у роботі');

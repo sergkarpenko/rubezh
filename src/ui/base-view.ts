@@ -345,9 +345,9 @@ export function cardHtml(party: Party, place: number, busy: boolean, confirm: bo
   // «Лабораторія» II без протоколу «Розширення лабораторії» — кнопки немає (ефект протоколу — у його плитці, п25.4)
   if (room.level < max && !(room.kind === 'lab' && !party.research.completed.includes(LAB_EXTENSION_PROJECT))) {
     const price = buildPrice(plan, party.research, place, room.kind, preset);
-    const why =
-      buildBlocker(plan, party.research, place, room.kind) ??
-      (price !== undefined && money < price ? 'Недостатньо кредитів (ціна ' + price + ')' : null);
+    const blocker = buildBlocker(plan, party.research, place, room.kind);
+    const poor = blocker === undefined && price !== undefined && money < price;
+    const why = blocker ?? (poor ? 'Бракує кредитів' : null);
     const b: CardButton = {
       id: 'bv-upgrade',
       text: 'Покращити до ' + ROMAN[room.level + 1] + (price !== undefined ? ' — ' + price + ' кр.' : ''),
@@ -359,7 +359,8 @@ export function cardHtml(party: Party, place: number, busy: boolean, confirm: bo
       // ефект рівня — у підказці, коли причини немає (title причини — у buttonHtml; два title — невалідний HTML)
       up = buttonHtml(b, busy, false);
       if (why === null) up = up.replace('<button ', '<button title="' + esc(roomEffectText(room.kind, room.level + 1)) + '" ');
-      if (why !== null && !busy) upWhy = '<div class="btn-why">' + esc(why) + '</div>';
+      // п46.4: клас poor — причина в кредитах (альбомна розкладка «Лабораторії» ставить її праворуч від вкладок)
+      if (why !== null && !busy) upWhy = '<div class="btn-why' + (poor ? ' poor' : '') + '">' + esc(why) + '</div>';
     } else up = buttonHtml({ ...b, sub: roomEffectText(room.kind, room.level + 1) }, busy);
   }
   let actions = '';
