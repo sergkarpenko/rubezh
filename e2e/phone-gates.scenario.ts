@@ -127,6 +127,7 @@ for (const win of HELP_WINDOWS) {
 const BASE_PIC_WINDOWS = [
   { width: 956, height: 440, pans: false },
   { width: 915, height: 412, pans: false },
+  { width: 1100, height: 500, pans: false }, // найширша сцена з дотиком і смугою вкладок (аудит PR #833)
   { width: 844, height: 390, pans: true },
   { width: 568, height: 320, pans: true },
 ] as const;

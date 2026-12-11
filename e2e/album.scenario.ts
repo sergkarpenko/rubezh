@@ -180,6 +180,10 @@ for (const win of ALBUMS) {
             if (state.startsWith('штат 2, обрано першого')) {
               await page.locator('#bv-card .rc-bust').first().tap();
               await expect(page.locator('#bv-card [id^="btn-fire-"]')).toBeVisible();
+              // аудит PR #833: стан справді той — інакше нова розкладка лишилась би неперевіреною
+              if (state.endsWith('«Будується»')) await expect(card.locator('#bv-upgrading')).toBeVisible();
+              if (state.includes('«Покращити»')) await expect(card.locator('#bv-upgrade')).toBeVisible();
+              if (state.endsWith('без кредитів')) await expect(card.locator('.bv-card-head ~ .btn-why')).toBeVisible();
               // аудит PR #832: рядок обраного (праворуч під «У роботі») не налазить на «У роботі», бюсти і найм
               const hits = await card.evaluate((c) => {
                 const sel = c.querySelector('[id^="sci-spec-"]')!.getBoundingClientRect();
@@ -222,7 +226,7 @@ for (const win of ALBUMS) {
           if (place === 0 && hire > 0) expect(m.busts, `${what}: бюсти штату`).toBe(hire);
           // п45.4: обраний техномант і «Покращити» без кредитів на 568 × 320 — три причини («Бракує кредитів», «Недостатньо
           // кредитів» у «Покращити» і «Дослідити») шрифт e2e (DejaVu Sans) переносить у кілька рядків — 16 px прокрутки
-          // лишається; стеля, щоб не росло, і рядок у беклозі
+          // лишається (на шрифтах пристроїв — SF, Roboto — не виміряно); стеля, щоб не росло, і рядок у беклозі
           expect(m.over, `${what}: прокрутка всередині картки`).toBeLessThanOrEqual(KNOWN_OVER[what] ?? 0);
           // п44.2–п44.3 (ADR-0284): плитки-картинки в один ряд — 6 протоколів «Лабораторії», 8 виробів «Кузні»
           if (place === 1) {

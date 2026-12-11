@@ -6152,7 +6152,7 @@
           .bv-card.wide:has(.rc-lab):has(#bv-upgrade, #bv-upgrading):has(.rc-sec-staff > .rc-row)
           .bv-card-head
           > #bv-upgrade {
-          max-width: calc(100% - 90px);
+          max-width: min(150px, calc(100% - 90px)); /* і не ширша за 150 px, як без обраного (аудит PR #833) */
         }
         /* «Покращити» і «Будується» — під «У роботі», причина — праворуч від кнопки */
         body.geo-tabbed #base-view .bv-card.wide :is(.bv-card-head > #bv-upgrade, #bv-upgrading) {
@@ -6296,12 +6296,13 @@
           overscroll-behavior-x: contain;
         }
         /* п45.4 (ADR-0285, 244 (в)): сцена ширша за 771 px (956 × 440, 915 × 412) — тло на всю її ширину, без смуги
-           праворуч: масштаб 100cqw / 1376, смуга поверхів 250–750 px тла — посередині тих самих 280 px */
+           праворуч: масштаб 100cqw / 1376, середина смуги 250–750 px тла — посередині тих самих 280 px; на ширшій сцені
+           (дотик до 1100 px) зсув не більший, ніж тримає низ нижнього поверху (702 px тла) за 4 px від краю (аудит PR #833) */
         body.geo-tabbed #base-view .bv-pic {
           --bv-w: max(771px, 100cqw);
           transform: none;
           left: 0;
-          top: calc(140px - var(--bv-w) * 500 / 1376);
+          top: min(calc(140px - var(--bv-w) * 500 / 1376), calc(276px - var(--bv-w) * 702 / 1376));
           width: var(--bv-w);
           height: calc(var(--bv-w) * 768 / 1376);
         }
