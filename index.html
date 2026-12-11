@@ -6081,6 +6081,79 @@
         body.geo-tabbed #base-view .bv-card.wide :is(.rc-sec-run, .rc-sec-queue) {
           grid-area: 3 / 3 / auto / span 2;
         }
+        /* п45.4 (ADR-0285, 236 (з), аудит PR #832): обраний техномант і «Покращити» чи «Будується» — штат одним рядком
+           ліворуч, «Покращити» («Будується») під ним; рядок обраного — праворуч від «У роботі» до низу, «Звільнити» — праворуч
+           від тексту (рядком під штатом картка на 568 × 320 прокручувалась на 23 px) */
+        body.geo-tabbed #base-view .bv-card.wide:has(.rc-lab):has(#bv-upgrade, #bv-upgrading):has(.rc-sec-staff > .rc-row) .rc-sec-staff {
+          display: contents;
+        }
+        body.geo-tabbed
+          #base-view
+          .bv-card.wide:has(.rc-lab):has(#bv-upgrade, #bv-upgrading):has(.rc-sec-staff > .rc-row)
+          .rc-sec-staff
+          > .rc-lbl {
+          grid-area: 3 / 1;
+          align-self: center;
+          width: 0; /* як вище: не розширює стовпчик заголовка */
+          min-width: 100%;
+        }
+        body.geo-tabbed
+          #base-view
+          .bv-card.wide:has(.rc-lab):has(#bv-upgrade, #bv-upgrading):has(.rc-sec-staff > .rc-row)
+          .rc-sec-staff
+          > .rc-staff {
+          grid-area: 3 / 2;
+          justify-self: end;
+          align-self: center;
+        }
+        body.geo-tabbed #base-view .bv-card.wide:has(.rc-lab):has(#bv-upgrade, #bv-upgrading):has(.rc-sec-staff > .rc-row) .rc-sec-run {
+          align-self: start;
+        }
+        body.geo-tabbed
+          #base-view
+          .bv-card.wide:has(.rc-lab):has(#bv-upgrade, #bv-upgrading):has(.rc-sec-staff > .rc-row)
+          .rc-sec-staff
+          > .rc-row {
+          grid-area: 3 / 3 / span 2 / span 2;
+          align-self: end;
+          position: relative;
+          box-sizing: border-box;
+          min-height: 44px;
+          padding-right: 84px;
+          font-size: 12px;
+          line-height: 15px;
+        }
+        body.geo-tabbed
+          #base-view
+          .bv-card.wide:has(.rc-lab):has(#bv-upgrade, #bv-upgrading):has(.rc-sec-staff > .rc-row)
+          .rc-sec-staff
+          > .rc-row
+          > .rc-mini {
+          position: absolute;
+          top: 50%;
+          right: 0;
+          margin: 0;
+          translate: 0 -50%;
+        }
+        body.geo-tabbed
+          #base-view
+          .bv-card.wide:has(.rc-lab):has(#bv-upgrade, #bv-upgrading):has(.rc-sec-staff > .rc-row)
+          :is(.bv-card-head > #bv-upgrade, #bv-upgrading),
+        body.geo-tabbed
+          #base-view
+          .bv-card.wide:has(.rc-lab):has(#bv-upgrade, #bv-upgrading):has(.rc-sec-staff > .rc-row)
+          .bv-card-head
+          ~ .btn-why {
+          grid-area: 4 / 1 / auto / span 2;
+        }
+        /* причина «Покращити» (84 px) — праворуч від кнопки в тих самих двох стовпчиках */
+        body.geo-tabbed
+          #base-view
+          .bv-card.wide:has(.rc-lab):has(#bv-upgrade, #bv-upgrading):has(.rc-sec-staff > .rc-row)
+          .bv-card-head
+          > #bv-upgrade {
+          max-width: calc(100% - 90px);
+        }
         /* «Покращити» і «Будується» — під «У роботі», причина — праворуч від кнопки */
         body.geo-tabbed #base-view .bv-card.wide :is(.bv-card-head > #bv-upgrade, #bv-upgrading) {
           grid-area: 4 / 3 / auto / span 2;
@@ -6222,12 +6295,15 @@
           overflow-y: hidden;
           overscroll-behavior-x: contain;
         }
+        /* п45.4 (ADR-0285, 244 (в)): сцена ширша за 771 px (956 × 440, 915 × 412) — тло на всю її ширину, без смуги
+           праворуч: масштаб 100cqw / 1376, смуга поверхів 250–750 px тла — посередині тих самих 280 px */
         body.geo-tabbed #base-view .bv-pic {
+          --bv-w: max(771px, 100cqw);
           transform: none;
           left: 0;
-          top: -140px;
-          width: 771px;
-          height: 430px;
+          top: calc(140px - var(--bv-w) * 500 / 1376);
+          width: var(--bv-w);
+          height: calc(var(--bv-w) * 768 / 1376);
         }
       }
       .hidden {

@@ -3,6 +3,7 @@
 // завширшки: «Меню» і «?» під кнопками часу в межах шапки, ціль дотику 44 px, чип доби схований, шапка не вища за 180 px.
 // #769 (беклог 239 (в)): смуга вкладок «Як грати» на тій самій висоті на кожній вкладці (п24.7, ADR-0206) — і на вікнах
 // телефона й iPad (досі — лише 1366 × 768 у acceptance). Гру не змінює.
+// п45.4 (Т.445, ADR-0285, 244 (в)): картина бази на низькому телефоні в альбомі — на всю ширину сцени, без смуги праворуч.
 import { expect, test, type Page } from '@playwright/test';
 
 function watchErrors(page: Page): string[] {
@@ -115,6 +116,58 @@ for (const win of HELP_WINDOWS) {
         );
       }
       expect(new Set(tops).size, `смуга вкладок «Як грати» стрибає: ${tops.join(' / ')} px`).toBe(1);
+      expect(errors, 'помилки сторінки: ' + errors.join(' | ')).toEqual([]);
+    });
+  });
+}
+
+// п45.4 (Т.445, ADR-0285, 244 (в)): на низькому вікні (≤ 500 px) картина бази — смуга поверхів 280 px заввишки; до п45.4 тло
+// стале 771 × 430, і на сцені ширшій за 771 px праворуч лишалась порожня смуга (956 × 440 — 61 px, 915 × 412 — 20). Тепер тло —
+// на всю ширину сцени (вужча — гортання вбік, як і було); 12 місць — у кадрі, ціль ≥ 44 px (ADR-0201)
+const BASE_PIC_WINDOWS = [
+  { width: 956, height: 440, pans: false },
+  { width: 915, height: 412, pans: false },
+  { width: 844, height: 390, pans: true },
+  { width: 568, height: 320, pans: true },
+] as const;
+for (const win of BASE_PIC_WINDOWS) {
+  const label = `${win.width} × ${win.height}`;
+  test.describe(`244 (в): картина бази на всю ширину — ${label}`, () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: win.width, height: win.height } });
+
+    test(`244 (в): без смуги праворуч від картини бази — ${label}`, async ({ page }) => {
+      const errors = watchErrors(page);
+      await page.addInitScript(() => {
+        localStorage.setItem('rubezh.settings.story', 'off');
+        localStorage.setItem('rubezh.settings.tutorial', 'off');
+      });
+      await page.goto('./');
+      const helpClose = page.locator('#btn-help-close');
+      if (await helpClose.isVisible()) await helpClose.tap();
+      await page.locator('#btn-start-new').tap();
+      await page.locator('#btn-new-game-start').tap();
+      await page.locator('#geo-tab-base').tap();
+      await expect(page.locator('#base-view .bv-place')).toHaveCount(12);
+      const m = await page.evaluate(() => {
+        const sc = document.querySelector<HTMLElement>('#base-view .bv-scroll')!;
+        const s = sc.getBoundingClientRect();
+        const p = document.querySelector('#base-view .bv-pic')!.getBoundingClientRect();
+        const places = [...document.querySelectorAll('#base-view .bv-place')].map((e) => e.getBoundingClientRect());
+        return {
+          gap: s.left + sc.scrollWidth - sc.scrollLeft - p.right, // праворуч від тла в межах гортання
+          ratio: p.width / p.height,
+          pans: sc.scrollWidth > sc.clientWidth,
+          top: Math.min(...places.map((r) => r.top)) - s.top,
+          bottom: s.bottom - Math.max(...places.map((r) => r.bottom)),
+          minH: Math.min(...places.map((r) => r.height)),
+        };
+      });
+      expect(m.gap, `${label}: порожня смуга праворуч від картини бази`).toBeLessThanOrEqual(0.5);
+      expect(m.ratio, `${label}: пропорція тла 1376 × 768`).toBeCloseTo(1376 / 768, 1);
+      expect(m.pans, `${label}: гортання вбік`).toBe(win.pans);
+      expect(m.top, `${label}: верхній поверх — у кадрі`).toBeGreaterThanOrEqual(0);
+      expect(m.bottom, `${label}: нижній поверх — у кадрі`).toBeGreaterThanOrEqual(0);
+      expect(m.minH, `${label}: ціль місця ≥ 44 px (ADR-0201)`).toBeGreaterThanOrEqual(44);
       expect(errors, 'помилки сторінки: ' + errors.join(' | ')).toEqual([]);
     });
   });
