@@ -344,12 +344,17 @@ export function createScreens(deps: ScreensDeps): Screens {
       b.setAttribute('aria-busy', 'true');
       for (const x of buttons) x.disabled = true;
       const run = (): void => {
-        const ok = deps.onScenario(b.dataset.scenario as ScenarioId);
-        if (desc !== null) desc.textContent = before;
-        b.classList.remove('busy');
-        b.removeAttribute('aria-busy');
-        for (const x of buttons) x.disabled = false;
-        hideDialogs();
+        let ok = false;
+        try {
+          ok = deps.onScenario(b.dataset.scenario as ScenarioId);
+        } finally {
+          // аудит PR #842: і після винятку вікно не лишається з вимкненими кнопками — старт робочий, як до п46.5
+          if (desc !== null) desc.textContent = before;
+          b.classList.remove('busy');
+          b.removeAttribute('aria-busy');
+          for (const x of buttons) x.disabled = false;
+          hideDialogs();
+        }
         if (ok) showGame();
         else showNote(SCENARIO_FAILED_TEXT);
       };
