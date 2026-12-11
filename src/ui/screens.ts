@@ -179,6 +179,8 @@ function exitConfirmHtml(): string {
 
 // Т.58 (рішення власника 17.11.2026): текст на стартовому екрані після невдалого «Продовжити»
 export const CONTINUE_FAILED_TEXT = 'Не вдалося завантажити збереження. Почніть нову гру.';
+// п46.5 (ADR-0286): напис натиснутого пункту «Сценаріїв», поки бот збирає партію
+export const SCENARIO_BUSY_TEXT = 'Бот веде партію…';
 export const SCENARIO_FAILED_TEXT = 'Сценарій не зібрано — віхи не досягнуто. Повідомте про це в репозиторії.';
 
 export function createScreens(deps: ScreensDeps): Screens {
@@ -329,11 +331,32 @@ export function createScreens(deps: ScreensDeps): Screens {
     scenarioDialog.classList.add('hidden');
     el<HTMLButtonElement>('btn-start-scenarios').focus(); // фокус — туди, звідки відкрили (аудит PR #535)
   };
+  // п46.5 (ADR-0286, 209 (д), рішення власника «А»): бот збирає партію ≈ 0,6–1,3 с і тримає головний потік —
+  // натиснутий пункт спершу показує SCENARIO_BUSY_TEXT (кадр малюється), кнопки вікна вимкнено (повторне
+  // натискання й Esc нічого не роблять), потім — збірка; невдача повертає опис пункту
   for (const b of scenarioDialog.querySelectorAll<HTMLButtonElement>('.scenario-item')) {
     b.onclick = () => {
-      hideDialogs();
-      if (deps.onScenario(b.dataset.scenario as ScenarioId)) showGame();
-      else showNote(SCENARIO_FAILED_TEXT);
+      const desc = b.querySelector<HTMLElement>('.scenario-desc');
+      const before = desc?.textContent ?? '';
+      const buttons = [...scenarioDialog.querySelectorAll<HTMLButtonElement>('button')];
+      if (desc !== null) desc.textContent = SCENARIO_BUSY_TEXT;
+      b.classList.add('busy');
+      b.setAttribute('aria-busy', 'true');
+      for (const x of buttons) x.disabled = true;
+      const run = (): void => {
+        const ok = deps.onScenario(b.dataset.scenario as ScenarioId);
+        if (desc !== null) desc.textContent = before;
+        b.classList.remove('busy');
+        b.removeAttribute('aria-busy');
+        for (const x of buttons) x.disabled = false;
+        hideDialogs();
+        if (ok) showGame();
+        else showNote(SCENARIO_FAILED_TEXT);
+      };
+      // rAF — перед малюванням кадру, setTimeout у ньому — після: збірка не затримує кадр з написом.
+      // Без rAF (тести сторінки, П6.8) — одразу, як до п46.5
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(run, 0));
+      else run();
     };
   }
   el('btn-start-settings').onclick = () => deps.onSettings(); // п12.3: вікно налаштувань
