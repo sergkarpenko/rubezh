@@ -165,9 +165,22 @@ for (const win of SIZES) {
           pics: pics.length,
           empty: pics.filter((p) => p.getBoundingClientRect().width < 8 || getComputedStyle(p).backgroundImage === 'none').length,
           docX: document.documentElement.scrollWidth - innerWidth,
+          // п45.2 (Т.443, ADR-0285 М1): плитки «видати/зняти» першого бійця — розміри й ряди
+          tiles: [...(document.querySelector('#roster .eq-row')?.querySelectorAll('button.itm-tile') ?? [])].map((b) => {
+            const r = b.getBoundingClientRect();
+            return { width: r.width, height: r.height, top: r.top };
+          }),
         };
       });
       expect(roster.row, `${label}: ростер`).toBe(true);
+      expect(roster.tiles.length, `${label}: сім плиток у ростері`).toBe(7);
+      for (const t of roster.tiles) {
+        expect(t.width, `${label}: плитка ростера не ширша за 56 px`).toBeLessThanOrEqual(56);
+        if (win.touch) expect(Math.min(t.width, t.height), `${label}: ціль дотику плитки ростера`).toBeGreaterThanOrEqual(44);
+      }
+      // один ряд — скрізь, крім 320 px завширшки (сім плиток по 44 px не вміщаються)
+      if (win.width !== 320)
+        expect(new Set(roster.tiles.map((t) => Math.round(t.top))).size, `${label}: плитки ростера в один ряд`).toBe(1);
       expect(roster.pics, `${label}: картинки в ростері`).toBeGreaterThan(0);
       expect(roster.empty, `${label}: порожні картинки в ростері`).toBe(0);
       expect(roster.docX, `${label}: прокрутка вбік у ростері`).toBeLessThanOrEqual(0);
@@ -191,8 +204,18 @@ for (const win of SIZES) {
           maxRight: Math.max(...btns.map((b) => b.right)),
           xOver: d.scrollWidth - d.clientWidth,
           vw: innerWidth,
+          tiles: [...d.querySelectorAll('button.itm-tile')].map((b) => {
+            const r = b.getBoundingClientRect();
+            return { width: r.width, height: r.height };
+          }),
         };
       });
+      // п45.2 (Т.443, ADR-0285 М1): предмети — плитки 44 px (ціль дотику), не ширші за 56 px
+      expect(m.tiles.length, `${label}: плитки предметів у вікні`).toBeGreaterThan(0);
+      for (const t of m.tiles) {
+        expect(t.width, `${label}: плитка вікна не ширша за 56 px`).toBeLessThanOrEqual(56);
+        expect(Math.min(t.width, t.height), `${label}: плитка вікна 44 px`).toBeGreaterThanOrEqual(44);
+      }
       expect(m.pics, `${label}: картинки у вікні спорядження`).toBeGreaterThan(0);
       expect(m.empty, `${label}: порожні картинки у вікні спорядження`).toBe(0);
       expect(m.maxRight, `${label}: кнопка вікна за правим краєм`).toBeLessThanOrEqual(m.vw);

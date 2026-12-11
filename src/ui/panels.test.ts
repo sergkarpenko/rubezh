@@ -889,8 +889,9 @@ describe('renderRoster: екіпірування (П11.6, ADR-0058)', () => {
     expect([s.armor, s.maxAp]).toEqual([1, 8]);
     f.panels.renderRoster();
     const armorBtn = document.getElementById('btn-equip-' + s.id + '-armor') as HTMLButtonElement;
-    expect(armorBtn.textContent).toBe(' ✓'); // п44.4: картинка замість слова
-    expect(armorBtn.querySelector('.itm-icon')!.getAttribute('aria-label')).toBe('Важка броня');
+    expect(armorBtn.textContent).toBe('✓'); // п45.2 (ADR-0285 М1): плитка — картинка і «✓»
+    expect(armorBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(armorBtn.getAttribute('aria-label')).toBe('Важка броня — при бійцеві, зняти на склад');
     expect(armorBtn.disabled).toBe(false); // тепер це кнопка «зняти»
   });
 
@@ -921,7 +922,7 @@ describe('renderRoster: екіпірування (П11.6, ADR-0058)', () => {
     expect(s.firingAccuracy).toBeCloseTo(accBefore + 0.05, 10);
     f.panels.renderRoster();
     const medkitBtn = document.getElementById('btn-equip-' + s.id + '-medkit') as HTMLButtonElement;
-    expect(medkitBtn.textContent).toBe(' ✓'); // уже при оперативникові
+    expect(medkitBtn.textContent).toBe('✓'); // уже при оперативникові (п45.2: «×N» складу на виданому не показано)
     expect(medkitBtn.querySelector('.itm-icon')!.getAttribute('data-item')).toBe('medkit');
     expect(medkitBtn.disabled).toBe(false); // зняти можна
     (document.getElementById('btn-equip-' + s.id + '-medkit') as HTMLButtonElement).click();
@@ -1355,8 +1356,11 @@ describe('п18.5: радар 6, Брама на геосцені, заряд у 
     f.party.workshop.store['breach-charge'] = 1;
     f.panels.renderRoster();
     const b = document.getElementById('btn-equip-' + s.id + '-charge') as HTMLButtonElement;
-    expect(b.textContent).toBe(''); // п44.4: картинка замість слова «заряд»
-    expect(b.querySelector('.itm-icon')!.getAttribute('aria-label')).toBe('Пробивний заряд');
+    expect(b.textContent).toBe('×1'); // п45.2 (ADR-0285 М1): картинка і «×N» на складі
+    expect(b.className).toBe('itm-tile');
+    expect(b.getAttribute('aria-pressed')).toBe('false');
+    expect(b.getAttribute('aria-label')).toBe('Пробивний заряд — видати, на складі 1');
+    expect(b.querySelector('.itm-icon')!.getAttribute('aria-hidden')).toBe('true');
     expect(b.title).toBe('Спорядити «Пробивний заряд» зі складу — Атака по броньованій цілі — без броні (один раз)');
     expect(readyToIssue(f.party)).toBeGreaterThan(0);
     b.click();
@@ -1364,7 +1368,8 @@ describe('п18.5: радар 6, Брама на геосцені, заряд у 
     expect(f.party.workshop.store['breach-charge']).toBe(0);
     f.panels.renderRoster();
     const on = document.getElementById('btn-equip-' + s.id + '-charge') as HTMLButtonElement;
-    expect(on.textContent).toBe(' ✓');
+    expect(on.textContent).toBe('✓');
+    expect(on.getAttribute('aria-pressed')).toBe('true');
     on.click();
     expect(f.party.workshop.equipped[s.id]?.charge).toBeUndefined();
     expect(f.party.workshop.store['breach-charge']).toBe(1);

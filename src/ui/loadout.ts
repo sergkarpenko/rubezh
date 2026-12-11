@@ -1,6 +1,6 @@
 // п20.4 (ADR-0165 п. 7, EARS 7; ADR-0168): вікно «Спорядження перед вильотом» — між «Запустити місію»
 // (і «Атакувати Браму Розриву») та боєм. Картка на бійця загону: зброя — «Гарт» і наявна на складі
-// «Кузні», предмети — «+ видати» / «− зняти»; «Висадити загін» запускає бій, «Скасувати» і Esc
+// «Кузні», предмети — плитки-перемикачі (п45.2, item-toggle.ts); «Висадити загін» запускає бій, «Скасувати» і Esc
 // закривають вікно без бою (рішення власника п20.4 «А. Як запропоновано»). Штурм бази вікна не має.
 // Без графіки (іконки зброї — п20.5). Дані ядра → HTML; DOM чіпає лише контролер нижче.
 import type { Unit } from '../core/combat';
@@ -28,6 +28,7 @@ import { EQUIP_ITEMS } from './panels';
 import { INCIDENT_TITLE } from './incidents-panel';
 import { weaponIconHtml } from './weapon-icon';
 import { itemIconHtml } from './item-icon';
+import { itemTileHtml } from './item-toggle';
 
 const esc = (t: string): string => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
@@ -210,6 +211,8 @@ function button(id: string, text: string, title: string, extra = '', icon = '', 
 // п44.4 (Т.438, ADR-0284: «картинку замість слова»): предмет, модуль і броня на кнопці — мальована картинка
 // аркуша item-icons.png (назва — в aria-label картинки, ефект — у підказці кнопки), а не коротке слово.
 export const LOADOUT_ITEM_PX = 28;
+// п45.2 (Т.443, ADR-0285 М1): картинка на плитці предмета «видати/зняти» — плитка 44 px з рамкою
+export const LOADOUT_TILE_PX = 36;
 const pic = (id: SoldierItemId | WeaponModId): string => itemIconHtml(id, LOADOUT_ITEM_PX, 'itm-icon', 'label');
 
 // п22.7 (ADR-0189, рішення власника «А. Плитка «Стимул»»): витратники казана — лише у вікні перед вильотом
@@ -287,21 +290,19 @@ export function loadoutHtml(party: Party, squad: readonly Unit[], brief: Mission
           a === 'none' ? '' : pic(a === 'light' ? 'light-armor' : 'armor')
         )
       );
+    // п45.2 (Т.443, ADR-0285 М1): предмет — плитка-перемикач (картинка, «✓» видано / «×N» на складі); предмет, якого
+    // немає ні при бійцеві, ні на складі, чи еліксир разом зі стимулятором — без плитки, як до п45.2
     const items = LOADOUT_ITEMS.flatMap(([item, slot]) => {
-      if (eq?.[slot] === true)
-        return [button('btn-lo-i-' + s.id + '-' + item, '− зняти:', itemName(item) + ' → склад', ' class="lo-pic"', '', ' ' + pic(item))];
-      if (party.workshop.store[item] > 0 && !clashes(eq, slot))
-        return [
-          button(
-            'btn-lo-i-' + s.id + '-' + item,
-            '+ видати:',
-            itemName(item) + ' · на складі ' + party.workshop.store[item],
-            ' class="lo-pic"',
-            '',
-            ' ' + pic(item)
-          ),
-        ];
-      return [];
+      const on = eq?.[slot] === true;
+      const stock = party.workshop.store[item];
+      if (!on && (stock <= 0 || clashes(eq, slot))) return [];
+      return [
+        itemTileHtml(
+          'btn-lo-i-' + s.id + '-' + item,
+          { item, on, stock, px: LOADOUT_TILE_PX },
+          itemName(item) + (on ? ' · зняти — на склад' : ' · видати · на складі ' + stock)
+        ),
+      ];
     });
     return (
       '<div class="lo-card" data-unit="' +

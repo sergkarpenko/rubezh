@@ -82,7 +82,7 @@ import { el, setWhy } from './dom';
 import { squadDecisionLine } from './decisions';
 import { portraitCell, portraitHtml } from './portrait';
 import { weaponIconHtml, weaponIdOf } from './weapon-icon';
-import { itemIconHtml } from './item-icon';
+import { itemTileInner, itemTileLabel } from './item-toggle';
 import { RANK_NAMES, rankOf } from '../core/career';
 import { careerPathHtml, chevronHtml, roleLabel } from './roles';
 import { GCELL } from './grid';
@@ -94,7 +94,7 @@ import { REGION_BREATH_TRUST, type AmbientGeoLights, type AmbientGeoScene, type 
 // п20.5: ширина іконки зброї в ростері, CSS px (42 × 14)
 export const ROSTER_WEAPON_W = 42;
 // п44.4 (Т.438, ADR-0284): картинка предмета на кнопці спорядження ростера, CSS px (аркуш item-icons.png)
-export const ROSTER_ITEM_PX = 28;
+export const ROSTER_ITEM_PX = 32; // п45.2 (Т.443): плитка М1 — сім в один ряд колонки 284 px
 // п21.4 (ADR-0178): сторона аватара (бюст у кільці) в рядку ростера, CSS px — рішення власника «Б. Більші» (40 / 32 / 32)
 export const ROSTER_AVATAR = 40;
 
@@ -813,9 +813,13 @@ export function createPanels(deps: PanelsDeps): Panels {
         const on = eq?.[slot] === true;
         const b = document.createElement('button');
         b.id = 'btn-equip-' + s.id + '-' + slot;
-        // п44.4 (Т.438, ADR-0284): мальована картинка предмета замість слова; назва — в aria-label картинки,
-        // ефект — у підказці кнопки; при бійцеві — та сама позначка ✓
-        b.innerHTML = itemIconHtml(itemId, ROSTER_ITEM_PX, 'itm-icon', 'label') + (on ? ' ✓' : '');
+        // п45.2 (Т.443, ADR-0285 М1): плитка-перемикач, як у вікні перед вильотом (item-toggle.ts) — картинка,
+        // видано — рамка і «✓», на складі — «×N»; назва, стан і дія — в aria-label, ефект — у підказці кнопки
+        const tile = { item: itemId, on, stock: party.workshop.store[itemId], px: ROSTER_ITEM_PX };
+        b.className = 'itm-tile';
+        b.setAttribute('aria-pressed', String(on));
+        b.setAttribute('aria-label', itemTileLabel(tile));
+        b.innerHTML = itemTileInner(tile);
         // аудит PR #619: у бійця вже інша броня — кнопка другої вимкнена з причиною (ядро однаково відмовить)
         const otherArmor = !on && (slot === 'armor' || slot === 'light') && wearsArmor(party, s.id);
         b.disabled = busy || otherArmor || (!on && party.workshop.store[itemId] <= 0);
