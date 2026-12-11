@@ -182,8 +182,8 @@ for (const win of ALBUMS) {
           });
           if (place === 0 && hire > 0) expect(m.busts, `${what}: бюсти штату`).toBe(hire);
           expect(m.over, `${what}: прокрутка всередині картки`).toBeLessThanOrEqual(0);
-          // п44.2 (ADR-0284): плитки-картинки «Кузні» — в один ряд (8 спорядження), проєкти «Лабораторії» — у 3 стовпчики
-          if (place === 0) expect(m.cols, `${what}: проєкти в 3 стовпчики`).toBe(3);
+          // п44.2–п44.3 (ADR-0284): плитки-картинки в один ряд — 6 протоколів «Лабораторії», 8 виробів «Кузні»
+          if (place === 0) expect(m.cols, `${what}: протоколи в один ряд`).toBe(6);
           else expect(m.cols, `${what}: вироби «Кузні» в один ряд`).toBe(8);
           expect(m.top, `${what}: картка на весь екран`).toBeCloseTo(0, 0);
           expect(m.maxBottom, `${what}: кнопка нижче вікна`).toBeLessThanOrEqual(m.vh);

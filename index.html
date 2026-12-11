@@ -5797,14 +5797,43 @@
       #base-view .rc-tile .wpn-icon {
         display: block;
       }
-      /* п44.2 (ADR-0284, плитка Б): «Кузня» — картинка ≈ 52 px і рядок стану без назви (назва — в обраному й підказці) */
+      /* п44.2–п44.3 (ADR-0284, плитка Б): «Кузня» й «Лабораторія» — картинка ≈ 52 px і рядок стану без назви (назва — в обраному й підказці) */
       #base-view .rc-tiles.pics {
         grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
       }
       #base-view .rc-tile.pic {
+        position: relative;
         align-items: center;
         padding: 3px 2px 2px;
         text-align: center;
+      }
+      /* п44.3 (ADR-0284): «Лабораторія» — шість стовпчиків (найбільша вкладка — 6 протоколів) в один ряд: картка не вища,
+         ніж з текстовими плитками; іконка зброї 64 × 21 — 54 px у ту саму висоту 52 px, як в альбомі (аудит PR #822) */
+      #base-view .rc-lab .rc-tiles.pics {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+      }
+      #base-view .rc-lab .rc-tile.pic .wpn-icon {
+        zoom: 0.85;
+        margin: 20px 0;
+      }
+      @media (max-width: 599px) {
+        /* телефон: стовпчик ≈ 49 px — картинка 42 px */
+        #base-view .rc-lab .rc-tile.pic .itm-icon {
+          zoom: 0.8;
+        }
+        #base-view .rc-lab .rc-tile.pic .wpn-icon {
+          zoom: 0.68;
+        }
+      }
+      /* п44.3 (ADR-0284): «Тактична мережа» I і II — одна картинка, ступінь — знаком у куті плитки */
+      #base-view .rc-tile.pic .rc-tier {
+        position: absolute;
+        top: 2px;
+        right: 4px;
+        color: rgb(var(--am-76));
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 13px;
       }
       #base-view .rc-tile.pic .itm-icon {
         display: block;
@@ -6069,7 +6098,7 @@
         body.geo-tabbed #base-view .bv-card.wide .rc-tiles {
           grid-template-columns: repeat(3, minmax(0, 1fr));
         }
-        /* п44.2 (ADR-0284): плитки-картинки «Кузні» — в один ряд (8 спорядження), а не 3 стовпчики проєктів */
+        /* п44.2–п44.3 (ADR-0284): плитки-картинки «Кузні» й «Лабораторії» — в один ряд (8 спорядження, 6 протоколів) */
         body.geo-tabbed #base-view .bv-card.wide .rc-tiles.pics {
           grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
         }

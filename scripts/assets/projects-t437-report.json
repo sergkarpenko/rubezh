@@ -1,0 +1,50 @@
+{
+  "lab-extension": {
+    "sheet": 1,
+    "quadrant": 0,
+    "size": [
+      77,
+      88
+    ]
+  },
+  "tac-net": {
+    "sheet": 1,
+    "quadrant": 1,
+    "size": [
+      87,
+      88
+    ]
+  },
+  "rift-anatomy": {
+    "sheet": 1,
+    "quadrant": 2,
+    "size": [
+      54,
+      88
+    ]
+  },
+  "gate-bearing": {
+    "sheet": 1,
+    "quadrant": 3,
+    "size": [
+      57,
+      88
+    ]
+  },
+  "gate-key": {
+    "sheet": 2,
+    "quadrant": 0,
+    "size": [
+      85,
+      88
+    ]
+  },
+  "weapon-mods": {
+    "sheet": 2,
+    "quadrant": 1,
+    "size": [
+      86,
+      88
+    ]
+  }
+}
