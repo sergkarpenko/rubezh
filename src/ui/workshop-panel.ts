@@ -387,6 +387,7 @@ export function alchemyCardHtml(party: Party, st: ForgeCardState, busy: boolean,
   let main = '<div class="rc-lbl">Рецепти' + (double ? ' · дві порції за раз' : '') + '</div><div class="rc-tiles pics">';
   for (const id of BREW_UI_IDS) {
     const price = sciencePrice(WORKSHOP_CATALOG[id].cost, party.campaign.preset) + ' кр.';
+    const why = busy ? null : brewBlockReason(party, id); // аудит PR #832: причина — і для читача екрана (урок Т.443)
     main +=
       '<button type="button" class="rc-tile pic' +
       (id === pick ? ' sel' : '') +
@@ -397,7 +398,7 @@ export function alchemyCardHtml(party: Party, st: ForgeCardState, busy: boolean,
       '" title="' +
       esc(itemName(id)) +
       '" aria-label="' +
-      esc(itemName(id) + ', ' + price) +
+      esc(itemName(id) + ', ' + price + (why === null ? '' : ' — ' + why)) +
       '">' +
       itemIconHtml(id, 52, 'itm-icon', true) +
       '<span class="rc-s">' +

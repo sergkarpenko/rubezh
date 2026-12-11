@@ -252,7 +252,9 @@ describe('п25.4: картка «Алхімічної» — черги, скла
     expect(tiles.map((t) => t.querySelector('.rc-s')!.textContent)).toEqual(
       ['stim', 'shield', 'elixir', 'smoke'].map((id) => sciencePrice(WORKSHOP_CATALOG[id as 'stim'].cost, party.campaign.preset) + ' кр.')
     );
-    expect(tiles[0].getAttribute('aria-label')).toBe('Стимулятор, ' + tiles[0].querySelector('.rc-s')!.textContent);
+    expect(tiles[0].getAttribute('aria-label')).toBe(
+      'Стимулятор, ' + tiles[0].querySelector('.rc-s')!.textContent + ' — Немає алхіміка в штаті'
+    );
     // без алхіміка нічого не зварити — обрано перший; одна кнопка «Зварити»
     expect(tiles.map((t) => t.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false']);
     expect(document.querySelectorAll('[id^="btn-brew-"]')).toHaveLength(1);
@@ -264,9 +266,13 @@ describe('п25.4: картка «Алхімічної» — черги, скла
       ticksText(brewTicksFor(party, 'shield')) + ' · трофеї: ' + trophyListText(WORKSHOP_CATALOG.shield.trophies) + ' · алхімік 2'
     );
     expect(b('btn-brew-shield').disabled).toBe(true);
-    // з алхіміком і трофеєм перший, який можна зварити, обирається сам (обране користувачем — лишається)
+    // з алхіміком і трофеєм: обране гравцем лишається після перемальовки (аудит PR #832); у новому виді — перший,
+    // який можна зварити
     party.research.scientists.push(sci('alchemist', 0));
     party.research.trophies.demon = 1;
+    b('rc-brw-shield').click();
+    expect(b('rc-brw-shield').getAttribute('aria-pressed')).toBe('true');
+    expect(b('rc-brw-stim').getAttribute('aria-label')).not.toContain(' — ');
     view().select(2);
     expect(b('rc-brw-stim').getAttribute('aria-pressed')).toBe('true');
     b('btn-brew-stim').click();

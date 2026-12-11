@@ -169,6 +169,15 @@ for (const win of ALBUMS) {
             if (state === 'штат 2, обрано першого') {
               await page.locator('#bv-card .rc-bust').first().tap();
               await expect(page.locator('#bv-card [id^="btn-fire-"]')).toBeVisible();
+              // аудит PR #832: рядок обраного (праворуч під «У роботі») не налазить на «У роботі», бюсти і найм
+              const hits = await card.evaluate((c) => {
+                const sel = c.querySelector('[id^="sci-spec-"]')!.getBoundingClientRect();
+                return ['.rc-sec-run', '.rc-staff', '.rc-hire', '.rc-sec-staff > .rc-lbl'].filter((q) => {
+                  const r = c.querySelector(q)!.getBoundingClientRect();
+                  return sel.left < r.right - 0.5 && r.left < sel.right - 0.5 && sel.top < r.bottom - 0.5 && r.top < sel.bottom - 0.5;
+                });
+              });
+              expect(hits, `${what}: рядок обраного техноманта налазить на`).toEqual([]);
             }
           }
           const m = await card.evaluate((c) => {
@@ -191,6 +200,14 @@ for (const win of ALBUMS) {
           if (place === 0 && hire > 0) expect(m.busts, `${what}: бюсти штату`).toBe(hire);
           expect(m.over, `${what}: прокрутка всередині картки`).toBeLessThanOrEqual(0);
           // п44.2–п44.3 (ADR-0284): плитки-картинки в один ряд — 6 протоколів «Лабораторії», 8 виробів «Кузні»
+          if (place === 1) {
+            // п45.3 (ADR-0285, #826): кнопки районів перехоплювача — в один ряд
+            const tops = await card.evaluate((c) =>
+              [...c.querySelectorAll('#interceptor-order button')].map((b) => Math.round(b.getBoundingClientRect().top))
+            );
+            expect(tops.length, `${what}: кнопки районів перехоплювача`).toBe(4);
+            expect(new Set(tops).size, `${what}: кнопки районів в один ряд`).toBe(1);
+          }
           if (place === 0) expect(m.cols, `${what}: протоколи в один ряд`).toBe(6);
           else expect(m.cols, `${what}: вироби «Кузні» в один ряд`).toBe(8);
           expect(m.top, `${what}: картка на весь екран`).toBeCloseTo(0, 0);
