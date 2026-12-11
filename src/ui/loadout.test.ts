@@ -69,7 +69,14 @@ describe('вміст вікна (рішення власника п20.4 «А. Я
     expect(weaponChoices(party, s)).toEqual(['rifle', 'sniper']);
     document.body.innerHTML = loadoutHtml(party, [s]);
     expect(btn('btn-lo-w-' + s.id + '-sniper').title).toBe('Шкода 4–7, дальність 18; лише «Прицільний» — 6 AP, ×1,3 · на складі 2');
-    expect(btn('btn-lo-i-' + s.id + '-medkit').textContent).toBe('+ видати: гель');
+    expect(btn('btn-lo-i-' + s.id + '-medkit').textContent).toBe('+ видати: '); // п44.4: картинка замість слова «гель»
+    const pic = btn('btn-lo-i-' + s.id + '-medkit').querySelector('.itm-icon')!;
+    expect([pic.getAttribute('data-item'), pic.getAttribute('role'), pic.getAttribute('aria-label')]).toEqual([
+      'medkit',
+      'img',
+      'Регенеративний гель',
+    ]);
+    expect(pic.getAttribute('title')).toBeNull(); // підказка — кнопки (назва й склад), не картинки
     expect(btn('btn-lo-i-' + s.id + '-medkit').title).toBe('Регенеративний гель · на складі 1');
     expect(document.getElementById('btn-lo-i-' + s.id + '-armor')).toBeNull(); // немає на складі і не при бійцеві
   });
@@ -98,7 +105,12 @@ describe('контролер вікна', () => {
     expect(deps.journal).not.toHaveBeenCalled();
     btn('btn-lo-i-' + s.id + '-grenade').click();
     expect(party.workshop.equipped[s.id]?.grenade).toBe(true);
-    expect(btn('btn-lo-i-' + s.id + '-grenade').textContent).toBe('− зняти: граната');
+    expect(btn('btn-lo-i-' + s.id + '-grenade').textContent).toBe('− зняти: ');
+    expect(
+      btn('btn-lo-i-' + s.id + '-grenade')
+        .querySelector('.itm-icon')!
+        .getAttribute('data-item')
+    ).toBe('grenade');
     btn('btn-lo-i-' + s.id + '-grenade').click();
     expect(party.workshop.equipped[s.id]?.grenade).toBe(false);
     btn('btn-lo-w-' + s.id + '-rifle').click();
@@ -161,6 +173,14 @@ describe('п29.10: модуль, броня, шашка й глушник у в�
     btn('btn-lo-m-' + s.id + '-mag').click();
     expect(party.workshop.equipped[s.id]?.mod).toBe('mag');
     expect(btn('btn-lo-m-' + s.id + '-mag').getAttribute('aria-pressed')).toBe('true');
+    // п44.4 (Т.438): картинка модуля замість назви; назва — у підказці кнопки й aria-label картинки
+    expect(btn('btn-lo-m-' + s.id + '-mag').textContent).toBe('');
+    expect(
+      btn('btn-lo-m-' + s.id + '-mag')
+        .querySelector('.itm-icon')!
+        .getAttribute('aria-label')
+    ).toBe(itemName('mag'));
+    expect(btn('btn-lo-m-' + s.id + '-mag').title.startsWith(itemName('mag') + ': ')).toBe(true);
     btn('btn-lo-m-' + s.id + '-scope').click(); // інший — міняє, магазин — на склад
     expect(party.workshop.equipped[s.id]?.mod).toBe('scope');
     expect(party.workshop.store.mag).toBe(1);
@@ -235,6 +255,19 @@ describe('п29.10: модуль, броня, шашка й глушник у в�
     const lo = createLoadout(deps);
     lo.open(vi.fn());
     expect(btn('btn-lo-a-' + s.id + '-none').getAttribute('aria-pressed')).toBe('true');
+    expect(btn('btn-lo-a-' + s.id + '-none').textContent).toBe('без');
+    // п44.4 (Т.438): легка й важка — картинки замість слів; назва — на початку підказки
+    expect(
+      btn('btn-lo-a-' + s.id + '-light')
+        .querySelector('.itm-icon')!
+        .getAttribute('data-item')
+    ).toBe('light-armor');
+    expect(
+      btn('btn-lo-a-' + s.id + '-heavy')
+        .querySelector('.itm-icon')!
+        .getAttribute('data-item')
+    ).toBe('armor');
+    expect(btn('btn-lo-a-' + s.id + '-heavy').title.startsWith('Важка броня: ')).toBe(true);
     expect(btn('btn-lo-a-' + s.id + '-light').title).toContain('(AP ' + bare + ' → ' + (bare + 2) + ')');
     btn('btn-lo-a-' + s.id + '-light').click();
     expect(party.workshop.equipped[s.id]?.light).toBe(true);
@@ -265,12 +298,19 @@ describe('п29.10: модуль, броня, шашка й глушник у в�
     party.workshop.store.jammer = 1;
     const lo = createLoadout(deps);
     lo.open(vi.fn());
-    expect(btn('btn-lo-i-' + s.id + '-smoke').textContent).toBe('+ видати: шашка');
-    expect(btn('btn-lo-i-' + s.id + '-jammer').textContent).toBe('+ видати: глушник');
+    // п44.4: картинка замість слова («шашка», «глушник»)
+    for (const id of ['smoke', 'jammer']) {
+      expect(btn('btn-lo-i-' + s.id + '-' + id).textContent).toBe('+ видати: ');
+      expect(
+        btn('btn-lo-i-' + s.id + '-' + id)
+          .querySelector('.itm-icon')!
+          .getAttribute('data-item')
+      ).toBe(id);
+    }
     btn('btn-lo-i-' + s.id + '-smoke').click();
     btn('btn-lo-i-' + s.id + '-jammer').click();
     expect(party.workshop.equipped[s.id]).toMatchObject({ smoke: true, jammer: true });
-    expect(btn('btn-lo-i-' + s.id + '-smoke').textContent).toBe('− зняти: шашка');
+    expect(btn('btn-lo-i-' + s.id + '-smoke').textContent).toBe('− зняти: ');
   });
 });
 

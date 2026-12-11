@@ -42,11 +42,23 @@ describe('п22.7: вікно спорядження — витратники к�
     party.workshop.store.shield = 1;
     party.workshop.store.elixir = 1;
     document.body.innerHTML = loadoutHtml(party, squad);
-    for (const id of ['stim', 'shield', 'elixir']) expect(btn('btn-lo-i-' + s.id + '-' + id).textContent).toMatch(/^\+ видати: /);
+    for (const id of ['stim', 'shield', 'elixir']) {
+      expect(btn('btn-lo-i-' + s.id + '-' + id).textContent).toBe('+ видати: '); // п44.4: картинка замість слова
+      expect(
+        btn('btn-lo-i-' + s.id + '-' + id)
+          .querySelector('.itm-icon')!
+          .getAttribute('data-item')
+      ).toBe(id);
+    }
     party.workshop.equipped[s.id] = { armor: false, optics: false, medkit: false, grenade: false, elixir: true };
     party.workshop.store.elixir = 0;
     document.body.innerHTML = loadoutHtml(party, squad);
-    expect(btn('btn-lo-i-' + s.id + '-elixir').textContent).toBe('− зняти: еліксир');
+    expect(btn('btn-lo-i-' + s.id + '-elixir').textContent).toBe('− зняти: ');
+    expect(
+      btn('btn-lo-i-' + s.id + '-elixir')
+        .querySelector('.itm-icon')!
+        .getAttribute('aria-label')
+    ).toBe('Еліксир чемпіона');
     expect(btn('btn-lo-i-' + s.id + '-stim')).toBeNull();
     expect(btn('btn-lo-i-' + s.id + '-shield')).toBeNull();
   });

@@ -1812,6 +1812,22 @@
         border-color: rgb(var(--action));
         color: rgb(var(--action));
       }
+      /* п44.4 (Т.438, ADR-0284): картинка предмета, модуля чи броні замість слова — на кнопках вікна перед вильотом
+         і ростера «Загону». Від'ємне поле — кнопка не вища, ніж зі словом (картинка 28 px у рядку тексту) */
+      .lo-row .itm-icon,
+      #roster .eq-row .itm-icon {
+        display: inline-block;
+        background-repeat: no-repeat;
+        vertical-align: middle;
+        margin: -8px 0;
+      }
+      .lo-row button.lo-pic {
+        padding-inline: 6px;
+      }
+      /* сім кнопок ростера — в один ряд колонки 284 px (ноутбук; зі словами було два ряди) */
+      #roster .eq-row button {
+        padding-inline: 4px;
+      }
       .lo-actions {
         display: flex;
         gap: 8px;

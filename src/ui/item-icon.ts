@@ -33,15 +33,19 @@ export function hasItemIcon(id: string): id is ItemIconId {
 
 const attr = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
-// Картинка size × size CSS px. decorative — поруч уже є назва: без підпису, aria-hidden.
-export function itemIconHtml(id: ItemIconId, size: number, cls = 'itm-icon', decorative = false): string {
+// Картинка size × size CSS px. decorative — поруч уже є назва: без підпису, aria-hidden;
+// 'label' (п44.4) — картинка замість слова на кнопці зі своєю підказкою: назва лише в aria-label, без title,
+// щоб наведення на картинку показувало підказку кнопки (ефект предмета), а не саму назву.
+export function itemIconHtml(id: ItemIconId, size: number, cls = 'itm-icon', decorative: boolean | 'label' = false): string {
   const name = attr(itemName(id));
   return (
     '<span class="' +
     cls +
     '" data-item="' +
     id +
-    (decorative ? '" aria-hidden="true' : '" role="img" aria-label="' + name + '" title="' + name) +
+    (decorative === true
+      ? '" aria-hidden="true'
+      : '" role="img" aria-label="' + name + (decorative === 'label' ? '' : '" title="' + name)) +
     '" style="width:' +
     size +
     'px;height:' +

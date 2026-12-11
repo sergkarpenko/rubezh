@@ -36,5 +36,8 @@ describe('п44.2: картинки предметів', () => {
     expect(d.getAttribute('aria-label')).toBeNull();
     expect(d.title).toBe('');
     expect(d.dataset.item).toBe('elixir');
+    // п44.4 (Т.438): 'label' — картинка замість слова на кнопці зі своєю підказкою: назва в aria-label, без title
+    const l = el(itemIconHtml('medkit', 28, 'itm-icon', 'label'));
+    expect([l.getAttribute('role'), l.getAttribute('aria-label'), l.getAttribute('title')]).toEqual(['img', itemName('medkit'), null]);
   });
 });

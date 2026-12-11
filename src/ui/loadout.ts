@@ -27,6 +27,7 @@ import { WEAPON_MOD_EFFECTS, armorEffect, bareMaxAp, lightArmorEffect, weaponEff
 import { EQUIP_ITEMS } from './panels';
 import { INCIDENT_TITLE } from './incidents-panel';
 import { weaponIconHtml } from './weapon-icon';
+import { itemIconHtml } from './item-icon';
 
 const esc = (t: string): string => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
@@ -202,22 +203,27 @@ export function armorOf(eq: SoldierEquipment | undefined): ArmorPick {
   return eq?.armor === true ? 'heavy' : eq?.light === true ? 'light' : 'none';
 }
 
-function button(id: string, text: string, title: string, extra = '', icon = ''): string {
-  return '<button type="button" id="' + id + '" title="' + esc(title) + '"' + extra + '>' + icon + esc(text) + '</button>';
+function button(id: string, text: string, title: string, extra = '', icon = '', after = ''): string {
+  return '<button type="button" id="' + id + '" title="' + esc(title) + '"' + extra + '>' + icon + esc(text) + after + '</button>';
 }
+
+// п44.4 (Т.438, ADR-0284: «картинку замість слова»): предмет, модуль і броня на кнопці — мальована картинка
+// аркуша item-icons.png (назва — в aria-label картинки, ефект — у підказці кнопки), а не коротке слово.
+export const LOADOUT_ITEM_PX = 28;
+const pic = (id: SoldierItemId | WeaponModId): string => itemIconHtml(id, LOADOUT_ITEM_PX, 'itm-icon', 'label');
 
 // п22.7 (ADR-0189, рішення власника «А. Плитка «Стимул»»): витратники казана — лише у вікні перед вильотом
 // (картка ростера їх не показує — висота картки без змін). Еліксир уже містить стимулятор і щит.
-export const BREW_EQUIP: [SoldierItemId, ItemSlot, string][] = [
-  ['stim', 'stim', 'стимулятор'],
-  ['shield', 'shield', 'щит'],
-  ['elixir', 'elixir', 'еліксир'],
+export const BREW_EQUIP: [SoldierItemId, ItemSlot][] = [
+  ['stim', 'stim'],
+  ['shield', 'shield'],
+  ['elixir', 'elixir'],
 ];
 // п29.10: броня — свій рядок перемикачем; «Димова шашка» казана — поруч зі стимулятором
 const LOADOUT_ITEMS = [
   ...EQUIP_ITEMS.filter(([, slot]) => slot !== 'armor' && slot !== 'light'),
   ...BREW_EQUIP,
-  ['smoke', 'smoke', 'шашка'] as [SoldierItemId, ItemSlot, string],
+  ['smoke', 'smoke'] as [SoldierItemId, ItemSlot],
 ];
 
 // Видати зараз не можна: еліксир разом зі стимулятором чи щитом (equipItem ядра — той самий throw).
@@ -256,9 +262,10 @@ export function loadoutHtml(party: Party, squad: readonly Unit[], brief: Mission
       .map((m) =>
         button(
           'btn-lo-m-' + s.id + '-' + m,
-          itemName(m),
-          WEAPON_MOD_EFFECTS[m] + (eq?.mod === m ? ' · зняти — на склад' : ' · на складі ' + party.workshop.store[m]),
-          ' class="lo-weapon" aria-pressed="' + (eq?.mod === m) + '"'
+          '',
+          itemName(m) + ': ' + WEAPON_MOD_EFFECTS[m] + (eq?.mod === m ? ' · зняти — на склад' : ' · на складі ' + party.workshop.store[m]),
+          ' class="lo-weapon lo-pic" aria-pressed="' + (eq?.mod === m) + '"',
+          pic(m)
         )
       )
       .join('');
@@ -269,19 +276,30 @@ export function loadoutHtml(party: Party, squad: readonly Unit[], brief: Mission
       .map((a) =>
         button(
           'btn-lo-a-' + s.id + '-' + a,
-          a === 'none' ? 'без' : a === 'light' ? 'легка' : 'важка',
+          a === 'none' ? 'без' : '',
           a === 'none'
             ? 'Без броні (AP ' + bare + ')'
-            : (a === 'light' ? lightArmorEffect(bare) : armorEffect(bare)) +
+            : itemName(a === 'light' ? 'light-armor' : 'armor') +
+                ': ' +
+                (a === 'light' ? lightArmorEffect(bare) : armorEffect(bare)) +
                 (a === armor ? '' : ' · на складі ' + party.workshop.store[a === 'light' ? 'light-armor' : 'armor']),
-          ' class="lo-weapon" aria-pressed="' + (a === armor) + '"'
+          ' class="lo-weapon' + (a === 'none' ? '' : ' lo-pic') + '" aria-pressed="' + (a === armor) + '"',
+          a === 'none' ? '' : pic(a === 'light' ? 'light-armor' : 'armor')
         )
       );
-    const items = LOADOUT_ITEMS.flatMap(([item, slot, short]) => {
-      if (eq?.[slot] === true) return [button('btn-lo-i-' + s.id + '-' + item, '− зняти: ' + short, itemName(item) + ' → склад')];
+    const items = LOADOUT_ITEMS.flatMap(([item, slot]) => {
+      if (eq?.[slot] === true)
+        return [button('btn-lo-i-' + s.id + '-' + item, '− зняти:', itemName(item) + ' → склад', ' class="lo-pic"', '', ' ' + pic(item))];
       if (party.workshop.store[item] > 0 && !clashes(eq, slot))
         return [
-          button('btn-lo-i-' + s.id + '-' + item, '+ видати: ' + short, itemName(item) + ' · на складі ' + party.workshop.store[item]),
+          button(
+            'btn-lo-i-' + s.id + '-' + item,
+            '+ видати:',
+            itemName(item) + ' · на складі ' + party.workshop.store[item],
+            ' class="lo-pic"',
+            '',
+            ' ' + pic(item)
+          ),
         ];
       return [];
     });

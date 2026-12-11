@@ -82,6 +82,7 @@ import { el, setWhy } from './dom';
 import { squadDecisionLine } from './decisions';
 import { portraitCell, portraitHtml } from './portrait';
 import { weaponIconHtml, weaponIdOf } from './weapon-icon';
+import { itemIconHtml } from './item-icon';
 import { RANK_NAMES, rankOf } from '../core/career';
 import { careerPathHtml, chevronHtml, roleLabel } from './roles';
 import { GCELL } from './grid';
@@ -92,6 +93,8 @@ import { REGION_BREATH_TRUST, type AmbientGeoLights, type AmbientGeoScene, type 
 
 // п20.5: ширина іконки зброї в ростері, CSS px (42 × 14)
 export const ROSTER_WEAPON_W = 42;
+// п44.4 (Т.438, ADR-0284): картинка предмета на кнопці спорядження ростера, CSS px (аркуш item-icons.png)
+export const ROSTER_ITEM_PX = 28;
 // п21.4 (ADR-0178): сторона аватара (бюст у кільці) в рядку ростера, CSS px — рішення власника «Б. Більші» (40 / 32 / 32)
 export const ROSTER_AVATAR = 40;
 
@@ -100,18 +103,18 @@ export function hpColor(hp: number, maxHp: number): string {
   return hp >= maxHp ? '#7fbf7f' : hp > maxHp / 2 ? '#d8b25a' : '#ff9c9c';
 }
 
-// П11.6 (ADR-0058): предмети спорядження у картці оперативника — коротка мітка,
-// ключ екіпірування і предмет каталогу «Кузні». Порядок фіксований (детермінізм).
+// П11.6 (ADR-0058): предмети спорядження у картці оперативника — предмет каталогу «Кузні»
+// і ключ екіпірування (п44.4: коротку мітку замінила картинка). Порядок фіксований (детермінізм).
 // П12.6 (ADR-0064): ключі каталогу англійські; назви — з каталогу (WORKSHOP_CATALOG).
-export const EQUIP_ITEMS: [SoldierItemId, keyof SoldierEquipment, string][] = [
+export const EQUIP_ITEMS: [SoldierItemId, keyof SoldierEquipment][] = [
   // п29.10 (ADR-0244): два види броні (одна на бійця, equipItem ядра) і «Глушник» «Кузні»
-  ['armor', 'armor', 'важка броня'],
-  ['light-armor', 'light', 'легка броня'],
-  ['optics', 'optics', 'око'],
-  ['medkit', 'medkit', 'гель'],
-  ['grenade', 'grenade', 'граната'],
-  ['breach-charge', 'charge', 'заряд'], // п18.5 (ADR-0157): «Пробивний заряд» (до п18.5 панель його не видавала)
-  ['jammer', 'jammer', 'глушник'],
+  ['armor', 'armor'],
+  ['light-armor', 'light'],
+  ['optics', 'optics'],
+  ['medkit', 'medkit'],
+  ['grenade', 'grenade'],
+  ['breach-charge', 'charge'], // п18.5 (ADR-0157): «Пробивний заряд» (до п18.5 панель його не видавала)
+  ['jammer', 'jammer'],
 ];
 
 // п18.5 (ADR-0157): клітинка Брами Розриву на геосцені — праворуч від вузла (горизонталь замкнена).
@@ -804,13 +807,15 @@ export function createPanels(deps: PanelsDeps): Panels {
       // П12.6: назви предметів — з каталогу (ідентифікатор — не відображення).
       const eq = party.workshop.equipped[s.id];
       const eqRow = document.createElement('div');
-      eqRow.className = 'meta';
+      eqRow.className = 'meta eq-row';
       eqRow.style.marginBottom = '4px';
-      for (const [itemId, slot, label] of EQUIP_ITEMS) {
+      for (const [itemId, slot] of EQUIP_ITEMS) {
         const on = eq?.[slot] === true;
         const b = document.createElement('button');
         b.id = 'btn-equip-' + s.id + '-' + slot;
-        b.textContent = on ? label + ' ✓' : label;
+        // п44.4 (Т.438, ADR-0284): мальована картинка предмета замість слова; назва — в aria-label картинки,
+        // ефект — у підказці кнопки; при бійцеві — та сама позначка ✓
+        b.innerHTML = itemIconHtml(itemId, ROSTER_ITEM_PX, 'itm-icon', 'label') + (on ? ' ✓' : '');
         // аудит PR #619: у бійця вже інша броня — кнопка другої вимкнена з причиною (ядро однаково відмовить)
         const otherArmor = !on && (slot === 'armor' || slot === 'light') && wearsArmor(party, s.id);
         b.disabled = busy || otherArmor || (!on && party.workshop.store[itemId] <= 0);

@@ -889,7 +889,8 @@ describe('renderRoster: екіпірування (П11.6, ADR-0058)', () => {
     expect([s.armor, s.maxAp]).toEqual([1, 8]);
     f.panels.renderRoster();
     const armorBtn = document.getElementById('btn-equip-' + s.id + '-armor') as HTMLButtonElement;
-    expect(armorBtn.textContent).toContain('броня ✓');
+    expect(armorBtn.textContent).toBe(' ✓'); // п44.4: картинка замість слова
+    expect(armorBtn.querySelector('.itm-icon')!.getAttribute('aria-label')).toBe('Важка броня');
     expect(armorBtn.disabled).toBe(false); // тепер це кнопка «зняти»
   });
 
@@ -920,7 +921,8 @@ describe('renderRoster: екіпірування (П11.6, ADR-0058)', () => {
     expect(s.firingAccuracy).toBeCloseTo(accBefore + 0.05, 10);
     f.panels.renderRoster();
     const medkitBtn = document.getElementById('btn-equip-' + s.id + '-medkit') as HTMLButtonElement;
-    expect(medkitBtn.textContent).toContain('гель ✓'); // уже при оперативникові
+    expect(medkitBtn.textContent).toBe(' ✓'); // уже при оперативникові
+    expect(medkitBtn.querySelector('.itm-icon')!.getAttribute('data-item')).toBe('medkit');
     expect(medkitBtn.disabled).toBe(false); // зняти можна
     (document.getElementById('btn-equip-' + s.id + '-medkit') as HTMLButtonElement).click();
     expect(f.party.workshop.store['medkit']).toBe(2); // 1 + повернуто
@@ -1353,7 +1355,8 @@ describe('п18.5: радар 6, Брама на геосцені, заряд у 
     f.party.workshop.store['breach-charge'] = 1;
     f.panels.renderRoster();
     const b = document.getElementById('btn-equip-' + s.id + '-charge') as HTMLButtonElement;
-    expect(b.textContent).toBe('заряд');
+    expect(b.textContent).toBe(''); // п44.4: картинка замість слова «заряд»
+    expect(b.querySelector('.itm-icon')!.getAttribute('aria-label')).toBe('Пробивний заряд');
     expect(b.title).toBe('Спорядити «Пробивний заряд» зі складу — Атака по броньованій цілі — без броні (один раз)');
     expect(readyToIssue(f.party)).toBeGreaterThan(0);
     b.click();
@@ -1361,7 +1364,7 @@ describe('п18.5: радар 6, Брама на геосцені, заряд у 
     expect(f.party.workshop.store['breach-charge']).toBe(0);
     f.panels.renderRoster();
     const on = document.getElementById('btn-equip-' + s.id + '-charge') as HTMLButtonElement;
-    expect(on.textContent).toBe('заряд ✓');
+    expect(on.textContent).toBe(' ✓');
     on.click();
     expect(f.party.workshop.equipped[s.id]?.charge).toBeUndefined();
     expect(f.party.workshop.store['breach-charge']).toBe(1);
