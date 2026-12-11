@@ -141,7 +141,9 @@ const SOURCES: [string, Make][] = [
 ];
 
 const ALL_TACTICS: BotTactics = { smokeAllies: true, jetLine: true, beamDodge: true, bomberFirst: true };
-// Голий загін — без політики (бій «Авто» гравця без розвідки); повний — три політики бота партії.
+// Голий загін — без політики (бій «Авто» гравця без розвідки); повний — три політики бота партії. Таблиця спільна для
+// всіх джерел: на «Обороні» й «Ескорті» частина політик дає той самий журнал (дозор і тактика там нічого не міняють) —
+// дублі відбитків там очікувані, а варіанти потрібні іншим джерелам.
 const RUNS: [boolean, EvacPolicy | undefined, HoldMode, boolean, BotTactics][] = [
   [false, undefined, false, false, {}],
   [true, { woundedAtOrBelow: 0.5 }, true, false, {}],

@@ -116,7 +116,7 @@ describe('Т.451: validSiege — облога триває', () => {
     expect(validSiege(live(), camp({ third: { victoryDay: 19, holdDay: 25 } }))).toBe(false);
   });
 
-  it('«Зрада» триває разом з облогою — ні; завершена раніше за вхід — так, пізніше — ні', () => {
+  it('«Зрада» триває разом з облогою — ні; завершена не пізніше входу — так, пізніше — ні', () => {
     expect(validSiege(live(), camp({ betrayal: { day: 21 } }))).toBe(false);
     expect(validSiege(live(), camp({ betrayal: null }))).toBe(true);
     expect(validSiege(live(), camp({ betrayal: { day: 19, victoryDay: 20, score: { ...SCORE } } }))).toBe(true);
