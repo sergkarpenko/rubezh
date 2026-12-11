@@ -1,9 +1,9 @@
 // e2e/item-pics.scenario.ts
 // п44.5 (Т.439, ADR-0284): гейти на картинки предметів фази 44 у справжньому браузері —
 // - аркуші assets/item-icons.png і project-icons.png віддаються як image/* (200) і декодуються; картинка на плитках «Кузні»,
-//   «Лабораторії», на кнопках «Спорядження перед вильотом» і ростера «Загону» справді показує аркуш (не порожня клітинка);
+//   «Лабораторії», на кнопках «Спорядження перед вильотом» і ростера «Загону» має розмір і фон-аркуш (не `none`);
 // - картки «Лабораторії», «Кузні», «Алхімічної» з ЗАПОВНЕНИМ складом (усе по 3, зброя з модулями) — не ширші за вікно, кнопки
-//   у вікні вшир, вироби «Кузні» в один ряд; висота картки — стеля поточного виміру (знахідка п44.1: на 568 × 320 «Кузня»
+//   у вікні вшир, плитки «Лабораторії» (і «Кузні» в альбомі 568 × 320) в один ряд; висота картки — стеля поточного виміру (знахідка п44.1: на 568 × 320 «Кузня»
 //   з повним складом і «Алхімічна» уже прокручуються — це вада, а не норма, стеля лише не дає їй рости);
 // - ширина 320 px (порада аудиту п44.4): без прокрутки вбік у картках, вікні спорядження й ростері;
 // - вага assets: аркуші предметів і сума теки assets не ростуть непомітно.
@@ -19,6 +19,19 @@ function watchErrors(page: Page): string[] {
     if (message.type() === 'error' && !message.location().url.endsWith('/favicon.ico')) errors.push(message.text());
   });
   return errors;
+}
+
+// аркуші предметів — лише 200 image/* (список порушень ведеться на сторінку)
+function watchSheets(page: Page): string[] {
+  const bad: string[] = [];
+  page.on('response', (r) => {
+    if (
+      /(item-icons|project-icons)[\w.-]*\.png/.test(r.url()) &&
+      (r.status() !== 200 || !(r.headers()['content-type'] ?? '').startsWith('image/'))
+    )
+      bad.push(`${r.url()} → ${r.status()}`);
+  });
+  return bad;
 }
 
 async function newGame(page: Page): Promise<void> {
@@ -60,6 +73,15 @@ const fillParty = (raw: Raw): void => {
   for (const id of Object.keys(s.workshop.store)) s.workshop.store[id] = 3; // лише ключі склад-каталогу сейва
 };
 
+// Стеля прокрутки всередині картки з повним складом (px) на вікно й приміщення: вимір + 2 px; прокручена картка — відома вада п44.1
+// (виміряно 11.12.2026 на збірці п44.4 + 2 px запасу: «Алхімічна» 17 на 1366 × 768; «Кузня» 55 і «Алхімічна» 183 на 568 × 320;
+// «Кузня» 40 і «Алхімічна» 115 на 320 × 568; на 375 × 667 і в «Лабораторії» — 0)
+const KNOWN_OVER: Record<string, Partial<Record<string, number>>> = {
+  '1366 × 768': { Алхімічна: 19 },
+  '568 × 320': { Кузня: 57, Алхімічна: 185 },
+  '320 × 568': { Кузня: 42, Алхімічна: 117 },
+};
+
 const SIZES = [
   { width: 1366, height: 768, touch: false },
   { width: 568, height: 320, touch: true },
@@ -67,7 +89,6 @@ const SIZES = [
   { width: 320, height: 568, touch: true },
 ] as const;
 
-// Стеля висоти картки (px) на вікно й приміщення: поточний вимір + запас 2 px; прокручена картка (> вікна) — відома вада п44.1
 const ROOMS = [
   [0, 'Лабораторія', 'lab'],
   [1, 'Кузня', 'forge'],
@@ -81,14 +102,7 @@ for (const win of SIZES) {
 
     test(`картки з повним складом: ширина, картинки, висота — ${label}`, async ({ page }) => {
       const errors = watchErrors(page);
-      const bad: string[] = [];
-      page.on('response', (r) => {
-        if (
-          /(item-icons|project-icons)[\w.-]*\.png/.test(r.url()) &&
-          (r.status() !== 200 || !(r.headers()['content-type'] ?? '').startsWith('image/'))
-        )
-          bad.push(`${r.url()} → ${r.status()}`);
-      });
+      const bad = watchSheets(page);
       await newGame(page);
       await editSave(page, fillParty);
       await page.locator(win.touch ? '#geo-tab-base' : '#geo-view-base').click();
@@ -101,24 +115,25 @@ for (const win of SIZES) {
         const m = await card.evaluate((c) => {
           const pics = [...c.querySelectorAll<HTMLElement>('.itm-icon, .wpn-icon')];
           const boxes = [...c.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
-          const rect = c.getBoundingClientRect();
+          const tops = [...c.querySelectorAll<HTMLElement>('.rc-tiles > .rc-tile')].map((x) => Math.round(x.getBoundingClientRect().top));
           return {
             pics: pics.length,
             empty: pics.filter((p) => {
               const r = p.getBoundingClientRect();
               return r.width < 8 || r.height < 8 || getComputedStyle(p).backgroundImage === 'none';
             }).length,
+            rows: new Set(tops).size,
             maxRight: Math.max(...boxes.map((b) => b.right)),
             xOver: c.scrollWidth - c.clientWidth,
             docX: document.documentElement.scrollWidth - innerWidth,
-            h: rect.height,
             over: c.scrollHeight - c.clientHeight,
-            vh: innerHeight,
             vw: innerWidth,
           };
         });
         expect(m.pics, `${what}: картинки предметів`).toBeGreaterThanOrEqual(room === 'Лабораторія' ? 6 : 8);
         expect(m.empty, `${what}: порожні картинки`).toBe(0);
+        // «Лабораторія» — один ряд скрізь; «Кузня» — в альбомі телефона (на інших вікнах вироби розкладено вкладками груп)
+        if (kind === 'lab' || (kind === 'forge' && win.width === 568)) expect(m.rows, `${what}: плитки в один ряд`).toBe(1);
         expect(m.maxRight, `${what}: кнопка за правим краєм`).toBeLessThanOrEqual(m.vw);
         expect(m.xOver, `${what}: прокрутка вбік у картці`).toBeLessThanOrEqual(0);
         expect(m.docX, `${what}: прокрутка вбік на сторінці`).toBeLessThanOrEqual(0);
@@ -133,6 +148,7 @@ for (const win of SIZES) {
 
     test(`спорядження перед вильотом і ростер: картинки, без прокрутки вбік — ${label}`, async ({ page }) => {
       const errors = watchErrors(page);
+      const bad = watchSheets(page);
       await newGame(page);
       await editSave(page, (raw) => {
         fillParty(raw);
@@ -162,6 +178,7 @@ for (const win of SIZES) {
       const mission = page.locator('#ops button.mission').first();
       for (let i = 0; i < 200 && (await mission.count()) === 0; i++)
         await page.evaluate(() => (document.getElementById('btn-tick') as HTMLButtonElement).click());
+      await expect(mission, 'місія за 200 тіків').toHaveCount(1);
       await page.evaluate(() => (document.querySelector('#ops button.mission') as HTMLButtonElement).click());
       const dlg = page.locator('#loadout-dialog');
       await expect(dlg).toBeVisible();
@@ -180,22 +197,19 @@ for (const win of SIZES) {
       expect(m.empty, `${label}: порожні картинки у вікні спорядження`).toBe(0);
       expect(m.maxRight, `${label}: кнопка вікна за правим краєм`).toBeLessThanOrEqual(m.vw);
       expect(m.xOver, `${label}: прокрутка вбік у вікні спорядження`).toBeLessThanOrEqual(0);
+      expect(bad, 'аркуші — лише 200 image/*').toEqual([]);
       expect(errors, `${label}: помилки сторінки: ${errors.join(' | ')}`).toEqual([]);
     });
   });
 }
 
-// Відомі прокрутки карток із повним складом (px): див. шапку; заповнюється за виміром
-// (виміряно 11.12.2026 на збірці п44.4 + 2 px запасу: «Алхімічна» 17 на 1366 × 768; «Кузня» 55 і «Алхімічна» 183 на 568 × 320;
-// «Кузня» 40 і «Алхімічна» 115 на 320 × 568; на 375 × 667 і в «Лабораторії» — 0)
-const KNOWN_OVER: Record<string, Partial<Record<string, number>>> = {
-  '1366 × 768': { Алхімічна: 19 },
-  '568 × 320': { Кузня: 57, Алхімічна: 185 },
-  '320 × 568': { Кузня: 42, Алхімічна: 117 },
-};
-
-test('п44.5: аркуші предметів декодуються й мають розмір клітинок', async ({ page }) => {
+test('п44.5: аркуші предметів завантажуються, декодуються й кратні клітинці 96 px', async ({ page }) => {
+  const bad = watchSheets(page);
   await newGame(page);
+  await editSave(page, fillParty);
+  await page.locator('#geo-view-base').click();
+  await page.locator('#bv-place-0').click(); // «Лабораторія»: картинки проєктів і предметів
+  await expect(page.locator('#bv-card')).toHaveAttribute('data-room', 'lab');
   const sheets = await page.evaluate(async () => {
     const out: Record<string, number[]> = {};
     for (const name of ['item-icons', 'project-icons']) {
@@ -203,10 +217,7 @@ test('п44.5: аркуші предметів декодуються й мают
         .getEntriesByType('resource')
         .map((e) => e.name)
         .find((n) => n.includes(name));
-      if (src === undefined) {
-        out[name] = [];
-        continue;
-      }
+      if (src === undefined) continue;
       const img = new Image();
       img.src = src;
       await img.decode();
@@ -214,12 +225,12 @@ test('п44.5: аркуші предметів декодуються й мают
     }
     return out;
   });
-  // клітинка 96 × 96 (ITEM_ICON_CELL): аркуш кратний клітинці
+  expect(Object.keys(sheets).sort(), 'обидва аркуші завантажено з «Лабораторією»').toEqual(['item-icons', 'project-icons']);
   for (const [name, wh] of Object.entries(sheets)) {
-    if (wh.length === 0) continue; // аркуш завантажується з першою плиткою — окремо в тестах вище
     expect(wh[0]! % 96, `${name}: ширина кратна клітинці`).toBe(0);
     expect(wh[1]! % 96, `${name}: висота кратна клітинці`).toBe(0);
   }
+  expect(bad, 'аркуші — лише 200 image/*').toEqual([]);
 });
 
 test('п44.5: вага assets — аркуші предметів і вся тека не ростуть непомітно', () => {
