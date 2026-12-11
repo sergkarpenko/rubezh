@@ -422,7 +422,7 @@ describe('Т.450: validBetrayal — по одній ознаці', () => {
   it('викриття, звинувачення, перемога, фінал', () => {
     const p = withRite();
     const t = p.campaign.betrayal!.traitor;
-    // викрито з «Обрядом» — ні; три сліди без викриття — ні; слідів більше, ніж знятих — ні
+    // викрито з «Обрядом» — ні; три сліди при двох підозрюваних — ні (відкидає сума слідів і підозрюваних > 4); слід без знятого — ні
     expect(check(p, (b) => ((b.suspects = [t]), (b.finaleReadyAt = 1)))).toBe(false);
     expect(
       check(p, (b) => ((b.clues = 1), (b.suspects = REGION_IDS.filter((id) => id === t || id !== REGION_IDS.find((x) => x !== t)))))
