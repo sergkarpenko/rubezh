@@ -8,7 +8,8 @@
 // елементів — з префіксами start-/new-game-/menu-/exit- без колізій з
 // контрактами DOM-тестів (урок П11.6). Ядро src/core не змінюється (ADR-0002).
 
-import type { DifficultyPreset } from '../core/campaign';
+import { DIFFICULTY_MULTIPLIERS, type DifficultyPreset } from '../core/campaign';
+import { iconSvgHtml, type IconName } from './icons';
 import { SCENARIOS, type ScenarioId } from '../core/scenarios';
 import { el } from './dom';
 import logoUrl from '../../assets/logo.webp';
@@ -93,7 +94,7 @@ function newGameDialogHtml(): string {
   const card = (value: DifficultyPreset, name: string, desc: string): string =>
     '<label class="preset-card">' +
     `<input type="radio" name="new-game-preset" value="${value}"${value === 'норма' ? ' checked' : ''} />` +
-    `<span class="preset-name">${name}</span><span class="preset-desc">${keepMultiplier(desc)}</span></label>`;
+    `<span class="preset-name">${name}</span>${presetDescHtml(value, desc)}</label>`;
   return (
     '<div class="panel screen-dialog">' +
     '<h2>Нова партія</h2>' +
@@ -114,9 +115,25 @@ function newGameDialogHtml(): string {
   );
 }
 
-// Т.221 (кандидат 209 (ж)): множник «×1,2» / «×0,9» не переноситься окремим рядком на телефоні —
-// нерозривний пробіл перед «×» (текст власника той самий, змінюється лише перенос).
-export const keepMultiplier = (text: string): string => text.replace(/ ×/g, '\u00a0×');
+// п47.4 (Т.460, ADR-0287 п. 2): описи «Легкий» і «Складний» — значки з числами (множники пресету з ядра,
+// DIFFICULTY_MULTIPLIERS; множник 1 — не показується), «Норма» — текстом як є. Слово кожного значка — у title
+// і aria-label; опис власника дослівно (PRESET_TEXT) — aria-label рядка значків для екранного диктора.
+// Множник не переноситься (Т.221, 209 (ж)): кожен значок — white-space: nowrap (index.html).
+export const PRESET_CHIPS: readonly (readonly [key: keyof (typeof DIFFICULTY_MULTIPLIERS)['норма'], icon: IconName, word: string])[] = [
+  ['probeSpawnMultiplier', 'probe', 'зонди'],
+  ['hpBonusMultiplier', 'aid', 'HP бійців'],
+  ['scienceMultiplier', 'research', 'ціни науки'],
+  ['economyMultiplier', 'finance', 'дотація, премії й найм'],
+];
+export const multiplierText = (m: number): string => '×' + String(m).replace('.', ',');
+function presetDescHtml(preset: DifficultyPreset, desc: string): string {
+  const m = DIFFICULTY_MULTIPLIERS[preset];
+  const chips = PRESET_CHIPS.filter(([k]) => m[k] !== 1);
+  if (chips.length === 0) return `<span class="preset-desc">${desc}</span>`;
+  const chip = ([k, icon, word]: (typeof PRESET_CHIPS)[number]): string =>
+    `<span class="preset-chip" title="${word} ${multiplierText(m[k])}">${iconSvgHtml(icon, 'preset-chip-icon')}${multiplierText(m[k])}</span>`;
+  return `<span class="preset-desc preset-chips" role="img" aria-label="${desc}">${chips.map(chip).join('')}</span>`;
+}
 
 // Т.218: описи карток складності (тексти власника дослівно).
 // п34.2 (Т.351, ADR-0267 Т7; 209 (г)): «Складний» — і ціни науки ×0,9 (scienceMultiplier).

@@ -2324,6 +2324,37 @@
         font-size: 13px;
         margin: -8px 0 8px;
       }
+      /* п47.4 (Т.460, ADR-0287 п. 3): розклад рахунку — чотири плитки: значок, число, множник (слово — title і aria-label) */
+      #campaign-score-lines,
+      #campaign-defeat-lines {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 6px;
+      }
+      .score-tile {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 8px;
+        border: 1px solid rgb(var(--accent) / 0.45);
+        border-radius: 5px;
+        background: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(0 0 0 / 0.25));
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+      }
+      .score-tile b {
+        color: rgb(var(--nk-94));
+        font-size: 15px;
+      }
+      .score-tile i {
+        font-style: normal;
+        font-size: 12px;
+      }
+      .score-tile-icon {
+        width: 18px;
+        height: 18px;
+      }
       #campaign-defeat {
         position: fixed;
         top: 0;
@@ -2525,6 +2556,35 @@
       }
       .help-cols li {
         margin: 3px 0; /* п18.5: 4 → 3 px — запас висоти 1366 × 768 (вимір у ADR-0157) */
+      }
+      /* п47.4 (Т.460, ADR-0287 п. 1): «Клавіші» — клавіша і значок без слова (слово — title і aria-label); на дотику рядок схований */
+      .help-key {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        margin-right: 3px;
+        white-space: nowrap;
+        vertical-align: middle;
+      }
+      .help-key kbd {
+        min-width: 14px;
+        padding: 0 3px;
+        border: 1px solid rgb(var(--accent) / 0.55);
+        border-radius: 3px;
+        font: inherit;
+        font-size: 11px;
+        line-height: 14px;
+        text-align: center;
+        color: rgb(var(--nk-94));
+      }
+      .help-key-icon {
+        width: 15px;
+        height: 15px;
+      }
+      @media (pointer: coarse) {
+        .help-keys {
+          display: none;
+        }
       }
       /* п35.4 (Т.362, ADR-0268 п. 4): схеми «Як грати» замість абзаців — малює код (src/ui/help-schemes.ts);
          «Б. Темний мальований»: темні плашки з неоновою рамкою, бірюза — сітка й загін, бурштин — протоколи,
@@ -3612,6 +3672,23 @@
         color: rgb(var(--nk-75));
         font-size: 12px;
         line-height: 1.35;
+      }
+      /* п47.4 (Т.460, ADR-0287 п. 2): опис складності значками з числами; множник з числом не розривається */
+      .preset-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 3px 10px;
+      }
+      .preset-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+      }
+      .preset-chip-icon {
+        width: 16px;
+        height: 16px;
       }
       .dialog-more {
         margin: 6px 0 0;

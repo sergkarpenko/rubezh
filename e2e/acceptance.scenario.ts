@@ -1949,7 +1949,13 @@ test('Т.61: екран перемоги і рядок-пояснення ста
           card: [card.clipPath.startsWith('polygon'), card.borderRadius],
           start: [start.backgroundImage.includes('linear-gradient'), start.color, start.textTransform],
           cancel: [cancel.clipPath.startsWith('polygon'), cancel.textTransform],
-          nbsp: [...document.querySelectorAll('#new-game-preset .preset-desc')].map((d) => /\u00a0×/.test(d.textContent ?? '')),
+          // п47.4 (Т.460, ADR-0287 п. 2): множник — у значку з числом, значок не розривається (nowrap, один рядок)
+          nbsp: [...document.querySelectorAll('#new-game-preset .preset-card')].map((c) => {
+            const chips = [...c.querySelectorAll<HTMLElement>('.preset-chip')];
+            return (
+              chips.length > 0 && chips.every((x) => getComputedStyle(x).whiteSpace === 'nowrap' && x.getBoundingClientRect().height < 24)
+            );
+          }),
         };
       });
     // аудит PR #540: і низ вікна досяжний прокруткою — «Стартувати» видно повністю після прокрутки до кінця
@@ -1971,7 +1977,7 @@ test('Т.61: екран перемоги і рядок-пояснення ста
       card: [true, '0px'],
       start: [true, 'rgb(26, 18, 4)', 'uppercase'],
       cancel: [true, 'uppercase'],
-      nbsp: [true, false, true], // «Норма» — без множника
+      nbsp: [true, false, true], // «Норма» — без множника (текстом)
     });
     // вимір Т.221: вікно в межах і без прокрутки вбік, на 568 × 320 — від верху (на main верх обрізався б на -11 px
     // з полем панелі); телефон портрет і альбом — як на main
@@ -2975,8 +2981,8 @@ test('#654: «Як грати» на 320 × 568 — вкладки не біль
 // п40.4 (Т.403, ADR-0277 п. 7): «Рішення» + схема «Облоги міста» під «Після кампанії» — виміряне + 2 px (1419 / 1600)
 // п41.4 (Т.410, ADR-0279): «Основи» + схема «Перша доба» під «Наукою і спорядженням» — виміряне + 2 px (1667 / 1952)
 const HELP_MAIN_HEIGHTS: Record<string, Record<string, number>> = {
-  '375x667': { basics: 1667, battle: 1742, growth: 1545, city: 1338, story: 1812, decisions: 1421, foes: 1607 },
-  '320x568': { basics: 1952, battle: 2039, growth: 1827, city: 1580, story: 2130, decisions: 1602, foes: 1869 },
+  '375x667': { basics: 1667, battle: 1681, growth: 1545, city: 1338, story: 1812, decisions: 1421, foes: 1607 },
+  '320x568': { basics: 1952, battle: 1978, growth: 1827, city: 1580, story: 2130, decisions: 1602, foes: 1869 },
 };
 const HELP_SCHEMES: Record<string, string[]> = {
   basics: ['hs-probe', 'hs-gate', 'hs-firstday'], // п41.4 (Т.410): «Перша доба»

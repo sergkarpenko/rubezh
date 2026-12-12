@@ -103,6 +103,8 @@ export const ICONS = {
   roster: ring(12, 7.5, 3.5, W) + line('M5 20c0-4 3-6.5 7-6.5s7 2.5 7 6.5', W) + line('M8.5 7h7', C, 2.5),
   tech: ring(11, 8.5, 3.5, W) + line('M4 20c0-4 3-6 7-6s7 2 7 6', W) + line('M19 3v4M17 5h4', C) + dot(19, 11, 1, C),
   save: line('M5 4h11l3 3v13H5z', W) + line('M8 4v5h7V4M8 20v-6h8v6', C),
+  // п47.4 (Т.460): «скасувати» (Esc) у рядку «Клавіші» «Як грати»
+  cancel: ring(12, 12, 9, W) + line('M8.5 8.5l7 7M15.5 8.5l-7 7', P),
 } as const;
 
 export type IconName = keyof typeof ICONS;
