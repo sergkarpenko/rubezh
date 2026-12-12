@@ -28,6 +28,7 @@ import { REGION_BREATH_TRUST } from './ui/ambient';
 import { MISSION_BONUS } from './core/economy';
 import { APPEAR_MS } from './core/render-core';
 import { FIRE_HOLD_MS, TURN_STRIP_TITLE } from './ui/battle-feedback';
+import { SCENARIO_BUSY_TEXT } from './ui/screens';
 import { CALLSIGNS } from './core/career';
 import { SOLDIER_NAMES } from './core/squad';
 import { ITEM_ICON_IDS } from './ui/item-icon';
@@ -295,5 +296,9 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
   it('Фаза 45: плитки-перемикачі спорядження й рецепти плитками', () => {
     expect(readme).toContain('предмети — плитки-перемикачі з картинкою (тап видає чи знімає; видано — рамка і «✓», на складі — «×N»');
     expect(readme).toContain('Рецепти — плитками, «Зварити» — під описом обраного рецепта');
+  });
+  // п46.7 (Т.455, ADR-0286): напис натиснутого пункту «Сценаріїв», поки бот збирає партію
+  it('Фаза 46: «Бот веде партію…» у «Сценаріях» — текст з коду', () => {
+    expect(readme).toContain('натиснутий пункт пише «' + SCENARIO_BUSY_TEXT + '»');
   });
 });
