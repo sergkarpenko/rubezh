@@ -184,7 +184,9 @@ for (const win of ALBUMS) {
               // аудит PR #833: стан справді той — інакше нова розкладка лишилась би неперевіреною
               if (state.endsWith('«Будується»')) await expect(card.locator('#bv-upgrading')).toBeVisible();
               if (state.includes('«Покращити»')) await expect(card.locator('#bv-upgrade')).toBeVisible();
-              if (state.endsWith('без кредитів')) await expect(card.locator('.bv-card-head ~ .btn-why')).toBeVisible();
+              if (state.endsWith('без кредитів')) await expect(card.locator('.bv-card-head ~ .btn-why.poor')).toBeVisible();
+              // аудит PR #849: протокол справді в роботі — інакше розкладка п47.2 лишилась би неперевіреною
+              if (state.includes('протокол у роботі')) await expect(card.locator('.rc-run .sci-bar')).toBeVisible();
               // аудит PR #832: рядок обраного (праворуч під «У роботі») не налазить на «У роботі», бюсти і найм
               const hits = await card.evaluate((c) => {
                 const sel = c.querySelector('[id^="sci-spec-"]')!.getBoundingClientRect();
@@ -234,10 +236,9 @@ for (const win of ALBUMS) {
           if (place === 0 && hire > 0) expect(m.busts, `${what}: бюсти штату`).toBe(hire);
           // п46.4 (ADR-0286, 236 (з)): причини під «Покращити» і «Дослідити» — «Бракує кредитів» (ціна на кнопці);
           // з обраним техномантом без кредитів «Покращити» — праворуч від вкладок; прокрутки немає (було 16 px).
-          // Виняток — стан аудиту PR #841 з протоколом у роботі на 568 × 320: рядок обраного вже не налазить на «У роботі»
-          // (на main `baa66c6` налазив), а стає під ним — 21 px прокрутки; стеля, щоб не росло
-          const known = what === '568 × 320, штат 2, обрано першого, протокол у роботі, «Покращити» без кредитів, «Лабораторія»' ? 21 : 0;
-          expect(m.over, `${what}: прокрутка всередині картки`).toBeLessThanOrEqual(known);
+          // п47.2 (ADR-0287, 236 (з)): і з протоколом у роботі (стан аудиту PR #841) — рядок обраного під «У роботі»
+          // нижчий («Звільнити» — 32 px), прокрутки немає (було 21 px)
+          expect(m.over, `${what}: прокрутка всередині картки`).toBeLessThanOrEqual(0);
           // п44.2–п44.3 (ADR-0284): плитки-картинки в один ряд — 6 протоколів «Лабораторії», 8 виробів «Кузні»
           if (place === 1) {
             // п45.3 (ADR-0285, #826): кнопки районів перехоплювача — в один ряд
