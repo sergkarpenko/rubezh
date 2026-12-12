@@ -5,7 +5,17 @@
 // rAF-анімацій (idle → 0 перерисовок, ADR-0029). Повний флоу із сейвами —
 // у src/main.ui.test.ts (там живе панель збереження).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CONTINUE_FAILED_TEXT, PRESET_TEXT, SCENARIO_BUSY_TEXT, SCENARIO_FAILED_TEXT, createScreens, type ScreensDeps } from './screens';
+import {
+  CONTINUE_FAILED_TEXT,
+  PRESET_TEXT,
+  SCENARIO_BUSY_TEXT,
+  SCENARIO_FAILED_TEXT,
+  SCENARIO_SCENES,
+  createScreens,
+  scenarioShortDesc,
+  type ScreensDeps,
+} from './screens';
+import { SCENARIOS } from '../core/scenarios';
 
 // Т.218: складність у «Новій партії» — радіогрупа карток (обрана / вибрати)
 function presetOf(): string | undefined {
@@ -429,6 +439,27 @@ describe('Т.218: «Сценарії для перевірки» — посил�
     expect(visible('scenario-dialog')).toBe(false);
     expect(document.activeElement).toBe(btn('btn-start-scenarios'));
     expect(deps.onScenario).not.toHaveBeenCalled();
+  });
+
+  it('п48.4: мініатюра сцени віхи над назвою, опис — перша частина; повний — у підказці й aria-label', () => {
+    createScreens(makeDeps()).showStart();
+    btn('btn-start-scenarios').click();
+    const items = [...document.querySelectorAll<HTMLButtonElement>('#scenario-dialog .scenario-item')];
+    for (const b of items) {
+      const s = SCENARIOS.find((x) => x.id === b.dataset.scenario)!;
+      const img = b.querySelector<HTMLImageElement>('img.scenario-scene');
+      expect(img, s.id).not.toBeNull();
+      expect(img!.getAttribute('src'), s.id).toContain(SCENARIO_SCENES[s.id]);
+      expect(img!.getAttribute('alt')).toBe('');
+      expect(b.firstElementChild).toBe(img);
+      expect(b.title).toBe(s.desc);
+      expect(b.getAttribute('aria-label')).toBe(s.title + '. ' + s.desc);
+      const short = b.querySelector('.scenario-desc')!.textContent!;
+      expect(short).toBe(scenarioShortDesc(s.desc));
+      expect(short).not.toMatch(/ — |доба\)/);
+      expect(s.desc.startsWith(short)).toBe(true);
+    }
+    expect(items.find((b) => b.dataset.scenario === 'gate')!.querySelector('.scenario-desc')!.textContent).toBe('«Ключ брами» завершено');
   });
 
   it('вибір віхи — onScenario з id і перехід у гру; невдача — банер на стартовому екрані', () => {
