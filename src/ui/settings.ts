@@ -77,6 +77,7 @@ export interface Settings {
 function settingsHtml(tutorial: boolean, music: boolean, theme: boolean): string {
   // п48.3 (Т.467, ADR-0288 C; рішення власника «Усі 3 · місц. час · фаза»): описи під розділами прибрано — опис
   // лишається підказкою заголовка (title), а внизу вікна — один рядок SETTINGS_NOTE
+  // note — сталі модуля без лапок і «<», тож в атрибут — без екранування
   const h3 = (text: string, note: string): string => '<h3 title="' + note + '">' + text + '</h3>';
   return (
     '<div class="panel screen-dialog">' +
@@ -91,9 +92,7 @@ function settingsHtml(tutorial: boolean, music: boolean, theme: boolean): string
     '</p>' +
     (theme
       ? h3('Тема', THEME_NOTE) +
-        '<div id="settings-theme" role="group" aria-label="Тема" title="' +
-        THEME_NOTE +
-        '">' +
+        '<div id="settings-theme" role="group" aria-label="Тема">' +
         THEMES.map(
           (t) =>
             '<button type="button" id="settings-theme-' +
@@ -118,10 +117,10 @@ function settingsHtml(tutorial: boolean, music: boolean, theme: boolean): string
 }
 
 /** п48.3 (ADR-0288 C): смужка кольорів теми на її кнопці — з полів палітри канви теми (CANVAS_PALETTES), не літерали:
- *  акцент (назва району з високою довірою), дія (середня довіра), рамка вибраного бійця. */
+ *  акцент (назва району з високою довірою), дія (середня довіра), тло кадру (як темна третя частка смужки на макеті п48.1). */
 export function themeSwatchColors(id: ThemeId): readonly string[] {
   const p = CANVAS_PALETTES[id];
-  return [p.trustHigh, p.trustMid, p.selectRing];
+  return [p.trustHigh, p.trustMid, p.bg];
 }
 
 function themeSwatchStyle(id: ThemeId): string {

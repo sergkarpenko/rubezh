@@ -14,6 +14,8 @@ import {
   createSettings,
   MOTION_NOTE,
   SETTINGS_NOTE,
+  SOUND_NOTE,
+  AMBIENT_NOTE,
   THEME_NOTE,
   TUTORIAL_NOTE,
   themeSwatchColors,
@@ -419,7 +421,13 @@ describe('п48.3: «Налаштування» без описів, смужки
     expect(SETTINGS_NOTE).toBe('Зберігається в браузері, поза сейвом.');
     expect($('settings-dialog').textContent?.match(/поза сейвом/g)).toHaveLength(1);
     expect($('settings-note').nextElementSibling?.querySelector('#settings-close')).not.toBeNull();
-    for (const h of document.querySelectorAll('#settings-dialog h3')) expect(h.getAttribute('title')).toBeTruthy();
+    expect([...document.querySelectorAll('#settings-dialog h3')].map((h) => h.getAttribute('title'))).toEqual([
+      SOUND_NOTE,
+      AMBIENT_NOTE,
+      THEME_NOTE,
+      TUTORIAL_NOTE,
+    ]);
+    expect($('settings-theme').hasAttribute('title')).toBe(false); // опис — лише на заголовку, не над кожною кнопкою
   });
 
   it('кожна кнопка теми — смужка трьох кольорів своєї палітри (aria-hidden), назва — текстом', () => {

@@ -88,7 +88,7 @@ import {
   SQUAD_PROJECTS,
 } from '../core/research';
 import { ENEMY_KINDS, ENEMY_NAMES, SWARM_SIZE, VOICE_DAMAGE, VOICE_EVERY, type EnemyKind } from '../core/enemies';
-import { enemyFaceStyle } from './enemy-menu';
+import { enemyFaceStyle, esc } from './enemy-menu';
 import { FINALE_ESCORT, FINALE_ESCORT_BY_PRESET, SORTIES, SORTIE_ENEMIES, SORTIE_OVER_CAP, SORTIE_TURN_LIMIT } from '../core/third-goal';
 import { BEYOND_SIZE } from '../core/beyond';
 import { SCENARIOS } from '../core/scenarios';
@@ -949,7 +949,7 @@ function afterCampaignHtml(): string {
 // п48.3 (Т.467, ADR-0288 A; рішення власника «Усі 3 · місц. час · фаза»): мальований бюст типу з атласу бюстів —
 // тим самим способом, що меню ворога (enemyFaceStyle, обличчя 0); назва — поруч текстом, тож бюст aria-hidden, підпис — у title
 function foeFace(kind: EnemyKind, label: string): string {
-  return '<span class="help-face" aria-hidden="true" title="' + label + '" style="' + enemyFaceStyle(kind, '') + '"></span>';
+  return '<span class="help-face" aria-hidden="true" title="' + esc(label) + '" style="' + enemyFaceStyle(kind, '') + '"></span>';
 }
 
 // п29.6 (ADR-0240 п. 4; рішення власника «Шоста вкладка»): вкладка «Вороги й місії» — істоти Фази 29 за порогами загрози
@@ -1024,7 +1024,7 @@ function foesHtml(): string {
     '<div><h3>Боси</h3><ul class="help-faces">' +
     // п48.3: «Друга стадія» — бюстом Аватара, як на макеті п48.1 (t465/A-foes-1366.jpg)
     '<li>' +
-    foeFace('avatar', 'Друга стадія боса') +
+    foeFace('avatar', 'Друга стадія') +
     '<b>Друга стадія</b>: на половині HP бос лютішає, лікування її не знімає.</li>' +
     '<li>' +
     foeFace('queen', q.name) +

@@ -735,11 +735,13 @@ describe('п48.3: бюсти у «Ворогах і спорядженні»', (
     const rows = lists.flatMap((u) => [...u.querySelectorAll<HTMLElement>(':scope > li')]);
     expect(rows).toHaveLength(8);
     const kinds: EnemyKind[] = ['swarm', 'bomber', 'shadow', 'caster', 'avatar', 'queen', 'warden', 'avatar'];
+    const k = ENEMY_KINDS;
+    const titles = ['Трутні', 'Підривник', 'Привид', 'Заклинач', 'Друга стадія', k.queen.name, k.warden.name, k.avatar.name];
     rows.forEach((li, i) => {
       const face = li.firstElementChild as HTMLElement;
       expect(face.classList.contains('help-face')).toBe(true);
       expect(face.getAttribute('aria-hidden')).toBe('true');
-      expect(face.getAttribute('title')).toBeTruthy();
+      expect(face.getAttribute('title')).toBe(titles[i]);
       expect(face.nextElementSibling?.tagName).toBe('B');
       expect(face.getAttribute('style')).toBe(
         new DOMParser()
