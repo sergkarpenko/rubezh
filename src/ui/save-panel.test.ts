@@ -109,6 +109,16 @@ describe('SavePanel: слоти', () => {
     panel.save(1);
     expect(localStorage.getItem('rubezh.save.1')).not.toBeNull();
     expect(deps.journal).toHaveBeenCalledWith('Збережено: слот 1.');
+    // п47.5 (Т.461, ADR-0287 п. 6): ручний слот — без префікса, п'ять значків з числами (дата — без значка)
+    panel.render();
+    const slot = el('slot-1');
+    expect(slot.getAttribute('role')).toBe('img');
+    expect(slot.title).toBe(slot.getAttribute('aria-label'));
+    expect(slot.getAttribute('aria-label')).toMatch(/^Д1 00:00 · сід 7 · \d+ · \d+ опер\. · /);
+    expect(slot.firstChild).toBe(slot.querySelector('.slot-chip')); // без провідного тексту
+    expect(slot.querySelectorAll('.slot-chip')).toHaveLength(5);
+    expect(slot.querySelectorAll('.slot-chip svg')).toHaveLength(4);
+    expect(slot.querySelectorAll('.slot-chip')[1].textContent).toBe('7');
     panel.load(1);
     expect(adoptLoaded).toHaveBeenCalledTimes(1);
     expect(deps.renderAll).toHaveBeenCalledTimes(1);

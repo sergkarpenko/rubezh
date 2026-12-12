@@ -12,11 +12,12 @@ import {
   KEY_PROJECTS,
   PROJECTS,
   SCIENTIST_SALARY,
+  scientistSalary,
   WEAPON_PROJECTS,
 } from '../core/research';
 import { GRENADE_DAMAGE, GRENADE_RANGE, HIT_CHANCE_CAP } from '../core/combat';
 import { OPTICS_ACCURACY_BONUS } from '../core/workshop';
-import { sciencePrice } from '../core/campaign';
+import { ALLY_SALARY_PCT, sciencePrice } from '../core/campaign';
 import { createBaseView, type BaseViewDeps } from './base-view';
 import { PROJECT_GROUPS, STAFF_AVATAR, projectState, startBlockReason } from './research-panel';
 import { TECHNOMANCER_RING } from './portrait';
@@ -278,6 +279,14 @@ describe('п25.4: бій, кінець гри, помилки ядра, прес
     ]);
     expect(cardText()).not.toContain('утримання');
     expect(b('btn-start-0').textContent).toBe('Дослідити — ' + sciencePrice(96, 'легкий') + ' кр.');
+  });
+
+  it('п47.5 (Т.461): союзниця-техномантка — утримання в чипі й підписі за її відсотком', () => {
+    party.campaign.allies = ['technomancer'];
+    openLab();
+    const salary = scientistSalary('норма', ALLY_SALARY_PCT);
+    expect(document.querySelectorAll('#bv-card .rc-chip')[1].textContent).toBe('−' + salary + '/доба');
+    expect(cardLabels()).toContain('Штат · 0 · утримання ' + salary + ' кр./добу');
   });
 
   it('«Покращити» «Лабораторії»: без «Розширення лабораторії» кнопки немає; після — у рядку заголовка з ціною', () => {

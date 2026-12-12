@@ -113,7 +113,7 @@ function chosenBranch(career: SoldierCareer, rank: number): string | null {
 // Варіанти розвилки звання з ефектом: «Прорив — «Ривок» +6 AP замість +4 · Панцир — броня 1».
 // п47.5 (Т.461, ADR-0287 п. 4): розвилка ролі — три значки дій ролей; рядок «роль — » штурмовик · …» дослівно —
 // aria-label і title групи, слово ролі — title значка.
-export const roleForkText = (): string => 'роль — ' + ROLE_ORDER.map(roleShort).join(' · ');
+const roleForkText = (): string => 'роль — ' + ROLE_ORDER.map(roleShort).join(' · ');
 
 function forkText(career: SoldierCareer, rank: number): string {
   if (rank === ROLE_RANK)
@@ -150,7 +150,7 @@ export function careerPathHtml(career: SoldierCareer): string {
 
 // п47.5 (Т.461, ADR-0287 п. 4): досвід — смужка до наступного звання і «досвід/поріг» («0/2»); найвище звання —
 // повна смужка й число досвіду. Рядок `xpLine` дослівно — aria-label і title.
-export function xpBarHtml(career: SoldierCareer): string {
+function xpBarHtml(career: SoldierCareer): string {
   const left = xpToNextRank(career.xp);
   const goal = left === null ? career.xp : career.xp + left;
   const pct = goal === 0 ? 100 : Math.round((100 * career.xp) / goal);
