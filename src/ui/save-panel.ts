@@ -85,7 +85,8 @@ function readAuto(): string | null {
 
 // п48.5 (Т.469, #857): savedAt — ISO з «Z» (toISOString, UTC); на екрані — «РРРР-ММ-ДД гг:хв» за часом пристрою.
 // Зсув — getTimezoneOffset самої мітки (літній/зимовий час тієї дати). Мітка без поясу (Date читає її як місцеву)
-// лишається як є; нерозібрана — перші 16 знаків, як до п48.5.
+// лишається як є (крім пропущеної години переходу на літній час; гра таких міток не пише — завжди toISOString);
+// нерозібрана — перші 16 знаків, як до п48.5.
 export function localStamp(savedAt: string): string {
   const d = new Date(savedAt);
   const t = d.getTime();
