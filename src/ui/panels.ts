@@ -726,10 +726,35 @@ export function createPanels(deps: PanelsDeps): Panels {
     box.appendChild(row);
   }
 
+  // Т.466 (#856): ростер — найбільша панель (≈ 36 КБ розмітки на 6 бійців), а renderAll кличуть після кожного тіку й
+  // доби. Спершу рахуємо, що панель покаже, і перебудовуємо DOM лише коли щось змінилось. У ключі — і самі об'єкти
+  // партії, складу й бійців (номером): обробники кліків тримають їх у замиканнях, тож нова партія чи сейв з тим самим
+  // виглядом теж перебудовує панель.
+  const objIds = new WeakMap<object, number>();
+  let objNext = 0;
+  const objId = (o: object): number => {
+    let n = objIds.get(o);
+    if (n === undefined) {
+      n = ++objNext;
+      objIds.set(o, n);
+    }
+    return n;
+  };
+  let rosterKey: string | null = null;
+
+  interface EquipTileView {
+    itemId: (typeof EQUIP_ITEMS)[number][0];
+    on: boolean;
+    id: string;
+    inner: string;
+    label: string;
+    disabled: boolean;
+    title: string;
+  }
+
   function renderRoster(): void {
     const party = deps.getParty();
     const box = el('roster');
-    box.innerHTML = '';
     const soldiers = party.roster.soldiers;
     // П11.6: екіпірування — лише на геосцені; у бою/банкрутстві кнопки вимкнені
     const busy = deps.inBattle() || deps.isGameOver();
@@ -737,6 +762,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     const readyN = readySoldiers(party.roster).length;
     el('ready').textContent = readyN + '/' + soldiers.length;
     if (soldiers.length === 0) {
+      rosterKey = null;
       box.innerHTML =
         '<div style="color:#ff9c9c">Загін втрачено.</div>' +
         (party.econ.money >= hirePrice(party.campaign.preset, party.campaign.regions, hireCutPct(party.base))
@@ -744,32 +770,19 @@ export function createPanels(deps: PanelsDeps): Panels {
           : '<div class="meta">Кредитів на вербування немає.</div>');
       return;
     }
-    const head = document.createElement('div');
-    head.className = 'meta';
-    head.style.marginBottom = '4px';
-    head.textContent = soldiers.length + ' оперативників (' + readyN + ' боєготових)';
-    box.appendChild(head);
+    const headText = soldiers.length + ' оперативників (' + readyN + ' боєготових)';
     // п30.5 (ADR-0250; рішення власника «Як в ADR»): доктрина зі щаблем і клятва загону
     const dec = squadDecisionLine(party.campaign);
-    if (dec !== null) {
-      const line = document.createElement('div');
-      line.className = 'meta decision';
-      line.id = 'roster-decisions';
-      line.textContent = dec.text;
-      line.title = dec.title;
-      box.appendChild(line);
-    }
-    for (const s of soldiers) {
+    const rows = soldiers.map((s) => {
       const heal = party.roster.hospital[s.id];
-      const row = document.createElement('div');
       // п21.4 (ADR-0178): клас рядка з бюстом — відступ під бюст 40 px без `:has()` (аудит PR #541)
-      row.className = portraitCell(s.id) !== null ? 'soldier with-pt' : 'soldier';
+      const className = portraitCell(s.id) !== null ? 'soldier with-pt' : 'soldier';
       // п16.4 (ADR-0147 п. 6, EARS 8; рішення власника «А. Три рядки»): ім'я «позивний», шеврон, звання,
       // роль, HP, вбивства; під ними — біографія і досвід до наступного звання
       const career = party.roster.careers[s.id];
       const rank = career ? rankOf(career.xp) : 0;
       const role = career ? roleLabel(career) : '';
-      row.innerHTML =
+      const html =
         portraitHtml(s.id, ROSTER_AVATAR) + // п21.4 (ADR-0178): мальований бюст у кільці кольору бійця; шолом — запасний
         '<span class="s-name">' +
         s.name +
@@ -798,7 +811,6 @@ export function createPanels(deps: PanelsDeps): Panels {
         '</span>' +
         // п22.3 (ADR-0185; рішення власника «А. Сходинки»): під рядком HP — смуга шляху, рядок досвіду в ній
         (career ? '</div>' + careerPathHtml(career) : '');
-      box.appendChild(row);
       // П11.6 (ADR-0058): екіпірування в картці оперативника — кнопки
       // «спорядити» зі складу / «зняти» назад на склад; лише на геосцені
       // (прецедент збереження). Предмет на оперативникові — мітка ✓.
@@ -806,42 +818,80 @@ export function createPanels(deps: PanelsDeps): Panels {
       // «зараз → стане» цього оперативника, числа з констант (effects.ts).
       // П12.6: назви предметів — з каталогу (ідентифікатор — не відображення).
       const eq = party.workshop.equipped[s.id];
-      const eqRow = document.createElement('div');
-      eqRow.className = 'meta eq-row';
-      eqRow.style.marginBottom = '4px';
-      for (const [itemId, slot] of EQUIP_ITEMS) {
+      const tiles = EQUIP_ITEMS.map(([itemId, slot]): EquipTileView => {
         const on = eq?.[slot] === true;
-        const b = document.createElement('button');
-        b.id = 'btn-equip-' + s.id + '-' + slot;
         // п45.2 (Т.443, ADR-0285 М1): плитка-перемикач, як у вікні перед вильотом (item-toggle.ts) — картинка,
         // видано — рамка і «✓», на складі — «×N»; назва, стан і дія — в aria-label, ефект — у підказці кнопки
         const tile = { item: itemId, on, stock: party.workshop.store[itemId], px: ROSTER_ITEM_PX };
-        b.className = 'itm-tile';
-        b.setAttribute('aria-pressed', String(on));
-        b.innerHTML = itemTileInner(tile);
         // аудит PR #619: у бійця вже інша броня — кнопка другої вимкнена з причиною (ядро однаково відмовить)
         const otherArmor = !on && (slot === 'armor' || slot === 'light') && wearsArmor(party, s.id);
-        // аудит PR #831: вимкнена плитка — причина і в aria-label (він перекриває назву для читача екрана)
-        b.setAttribute(
-          'aria-label',
-          otherArmor
+        return {
+          itemId,
+          on,
+          id: 'btn-equip-' + s.id + '-' + slot,
+          inner: itemTileInner(tile),
+          // аудит PR #831: вимкнена плитка — причина і в aria-label (він перекриває назву для читача екрана)
+          label: otherArmor
             ? itemName(itemId) + ' — оперативник уже в броні, спершу зніміть її'
             : !on && tile.stock <= 0
               ? itemName(itemId) + ' — немає на складі, замовте в «Кузні»'
-              : itemTileLabel(tile)
-        );
-        b.disabled = busy || otherArmor || (!on && party.workshop.store[itemId] <= 0);
-        b.title = on
-          ? 'Зняти «' + itemName(itemId) + '» — назад на склад'
-          : otherArmor
-            ? 'Оперативник уже в броні — спершу зніміть її'
-            : party.workshop.store[itemId] > 0
-              ? 'Спорядити «' + itemName(itemId) + '» зі складу — ' + itemEffect(itemId, s, eq)
-              : '«' + itemName(itemId) + '» немає на складі — замовте в «Кузні»';
+              : itemTileLabel(tile),
+          disabled: busy || otherArmor || (!on && party.workshop.store[itemId] <= 0),
+          title: on
+            ? 'Зняти «' + itemName(itemId) + '» — назад на склад'
+            : otherArmor
+              ? 'Оперативник уже в броні — спершу зніміть її'
+              : party.workshop.store[itemId] > 0
+                ? 'Спорядити «' + itemName(itemId) + '» зі складу — ' + itemEffect(itemId, s, eq)
+                : '«' + itemName(itemId) + '» немає на складі — замовте в «Кузні»',
+        };
+      });
+      return { s, className, html, tiles };
+    });
+    const key = JSON.stringify([
+      objId(party),
+      objId(party.workshop),
+      headText,
+      dec,
+      rows.map((r) => [objId(r.s), r.className, r.html, r.tiles]),
+    ]);
+    if (key === rosterKey && box.firstChild !== null) return;
+    rosterKey = key;
+    box.innerHTML = '';
+    const head = document.createElement('div');
+    head.className = 'meta';
+    head.style.marginBottom = '4px';
+    head.textContent = headText;
+    box.appendChild(head);
+    if (dec !== null) {
+      const line = document.createElement('div');
+      line.className = 'meta decision';
+      line.id = 'roster-decisions';
+      line.textContent = dec.text;
+      line.title = dec.title;
+      box.appendChild(line);
+    }
+    for (const { s, className, html, tiles } of rows) {
+      const row = document.createElement('div');
+      row.className = className;
+      row.innerHTML = html;
+      box.appendChild(row);
+      const eqRow = document.createElement('div');
+      eqRow.className = 'meta eq-row';
+      eqRow.style.marginBottom = '4px';
+      for (const t of tiles) {
+        const b = document.createElement('button');
+        b.id = t.id;
+        b.className = 'itm-tile';
+        b.setAttribute('aria-pressed', String(t.on));
+        b.innerHTML = t.inner;
+        b.setAttribute('aria-label', t.label);
+        b.disabled = t.disabled;
+        b.title = t.title;
         b.onclick = () => {
           try {
-            if (on) unequipItem(party.workshop, s, itemId);
-            else equipItem(party.workshop, s, itemId);
+            if (t.on) unequipItem(party.workshop, s, t.itemId);
+            else equipItem(party.workshop, s, t.itemId);
           } catch (e) {
             deps.journal('✗ ' + (e as Error).message, 'lose', 'base');
           }
