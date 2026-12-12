@@ -18,6 +18,7 @@ import {
 } from '../core/save';
 import { geoClock } from '../core/geo';
 import { el } from './dom';
+import { createIcon, type IconName } from './icons';
 
 // Залежності від шару застосунку (main.ts): читання стану і дії при збереженні/
 // завантаженні. Панель не знає, як саме стан зберігається в застосунку.
@@ -82,26 +83,43 @@ function readAuto(): string | null {
   }
 }
 
-// Т.361: рядок метаданих слоту для панелі (той самий для ручних і «Авто»)
-function metaText(json: string): string {
+// Т.361: рядок метаданих слоту (той самий для ручних і «Авто»). п47.5 (Т.461, ADR-0287 п. 6): на екрані — значки
+// доби, сіду, балансу й загону і дата «ДД.ММ гг:хв»; рядок Т.361 дослівно — aria-label і title мітки.
+function metaParts(json: string): { text: string; chips: readonly (readonly [IconName | null, string])[] } {
   const m = slotMeta(json);
   const mnt = m.minute % 1440;
-  return (
-    'Д' +
-    m.day +
-    ' ' +
-    String(Math.floor(mnt / 60)).padStart(2, '0') +
-    ':' +
-    String(mnt % 60).padStart(2, '0') +
-    ' · сід ' +
-    m.seed +
-    ' · ' +
-    m.money +
-    ' · ' +
-    m.aliveSoldiers +
-    ' опер. · ' +
-    m.savedAt.slice(0, 16).replace('T', ' ')
-  );
+  const clock = 'Д' + m.day + ' ' + String(Math.floor(mnt / 60)).padStart(2, '0') + ':' + String(mnt % 60).padStart(2, '0');
+  const stamp = m.savedAt.slice(0, 16).replace('T', ' ');
+  const text = clock + ' · сід ' + m.seed + ' · ' + m.money + ' · ' + m.aliveSoldiers + ' опер. · ' + stamp;
+  const date = stamp.length === 16 ? stamp.slice(8, 10) + '.' + stamp.slice(5, 7) + ' ' + stamp.slice(11) : stamp;
+  return {
+    text,
+    chips: [
+      ['end', clock],
+      ['seed', String(m.seed)],
+      ['finance', String(m.money)],
+      ['squad', String(m.aliveSoldiers)],
+      [null, date],
+    ],
+  };
+}
+
+// п47.5: вміст мітки слоту — префікс і значки з числами; підпис «Авто» — «Авто · <рядок>», як Т.361.
+function fillMeta(meta: HTMLElement, json: string, prefix: string): void {
+  const p = metaParts(json); // пошкоджений сейв — виняток тут, до зміни мітки
+  const label = (prefix === '' ? '' : prefix + ' · ') + p.text;
+  meta.textContent = prefix;
+  meta.setAttribute('role', 'img');
+  meta.setAttribute('aria-label', label);
+  meta.title = label;
+  meta.classList.add('slot-chips');
+  for (const [icon, text] of p.chips) {
+    const chip = document.createElement('span');
+    chip.className = 'slot-chip';
+    if (icon !== null) chip.appendChild(createIcon(icon, 'slot-chip-icon'));
+    chip.append(text);
+    meta.appendChild(chip);
+  }
 }
 
 export function createSavePanel(deps: SavePanelDeps): SavePanel {
@@ -148,7 +166,7 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
       if (json === null) meta.textContent = '—';
       else {
         try {
-          meta.textContent = metaText(json);
+          fillMeta(meta, json, '');
         } catch {
           meta.textContent = 'пошкоджений слот';
         }
@@ -186,15 +204,14 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
     meta.id = 'slot-' + AUTO_SLOT;
     meta.className = 'meta';
     const json = readAuto();
-    let text = '—';
-    if (json !== null) {
+    if (json === null) meta.textContent = 'Авто · —';
+    else {
       try {
-        text = metaText(json);
+        fillMeta(meta, json, 'Авто');
       } catch {
-        text = 'пошкоджений слот';
+        meta.textContent = 'Авто · пошкоджений слот';
       }
     }
-    meta.textContent = 'Авто · ' + text;
     const bLoad = document.createElement('button');
     bLoad.id = 'btn-load-' + AUTO_SLOT;
     bLoad.textContent = 'Завантажити';

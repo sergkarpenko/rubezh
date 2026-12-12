@@ -38,7 +38,7 @@ import { MECHANIC_TICKS_CUT, alchemyLevel } from '../core/base';
 import { salaryPct, sciencePrice } from '../core/campaign';
 import type { Party } from '../core/save';
 import { plainProjectEffect } from './effects';
-import { iconSvgHtml } from './icons';
+import { iconSvgHtml, type IconName } from './icons';
 import { trophyListText } from './workshop-panel';
 import { daysText, plural } from './text';
 import { portraitHtml } from './portrait';
@@ -155,18 +155,28 @@ function pickOf(party: Party, st: LabCardState): ProjectDef {
   );
 }
 
+// п47.5 (Т.461, ADR-0287 п. 5): значок з числом у рядку штату й найму (слово — aria-label рядка)
+const chipHtml = (icon: IconName, text: string): string => '<span class="rc-chip">' + iconSvgHtml(icon, 'rc-chip-icon') + text + '</span>';
+
+const NO_STAFF_TEXT = 'немає — протоколи стоять';
+
 function staffHtml(party: Party, st: LabCardState, busy: boolean): string {
   const r = party.research;
   const preset = party.campaign.preset;
   const hirePrice = sciencePrice(HIRE_SCIENTIST_PRICE, preset);
   const salary = scientistSalary(preset, salaryPct(party.campaign)); // п30.2: союзниця-техномантка
   // п38.4 (ADR-0275 п. 4): секції бічної колонки — обгортки .rc-sec, щоб альбом телефона розклав їх рядками (index.html)
+  // п47.5 (Т.461, ADR-0287 п. 5): штат і утримання — значки з числами; рядок дослівно — aria-label і title
+  const staffLbl = 'Штат · ' + r.scientists.length + ' · утримання ' + salary + ' кр./добу';
   let html =
-    '<div class="rc-sec rc-sec-staff"><div class="rc-lbl">Штат · ' +
-    r.scientists.length +
-    ' · утримання ' +
-    salary +
-    ' кр./добу</div><div class="rc-staff">';
+    '<div class="rc-sec rc-sec-staff"><div class="rc-lbl rc-chips" role="img" aria-label="' +
+    staffLbl +
+    '" title="' +
+    staffLbl +
+    '">' +
+    chipHtml('tech', String(r.scientists.length)) +
+    chipHtml('finance', '−' + salary + '/доба') +
+    '</div><div class="rc-staff">';
   for (const s of r.scientists) {
     html +=
       '<button type="button" class="rc-bust' +
@@ -184,7 +194,15 @@ function staffHtml(party: Party, st: LabCardState, busy: boolean): string {
       scientistLevel(s) +
       '</span></button>';
   }
-  if (r.scientists.length === 0) html += '<span class="meta">немає — протоколи стоять</span>';
+  if (r.scientists.length === 0)
+    html +=
+      '<span class="meta rc-chips" role="img" aria-label="' +
+      NO_STAFF_TEXT +
+      '" title="' +
+      NO_STAFF_TEXT +
+      '">' +
+      chipHtml('pause', 'протоколи') +
+      '</span>';
   html += '</div>';
   const sel = r.scientists.find((s) => s.id === st.staff);
   if (sel !== undefined) {
@@ -210,7 +228,15 @@ function staffHtml(party: Party, st: LabCardState, busy: boolean): string {
   }
   // п22.7: найм — кнопка на спеціалізацію; «Дослідник» лишає id btn-hire-scientist
   const poor = party.econ.money < hirePrice;
-  html += '</div><div class="rc-sec rc-hire-box"><div class="rc-lbl">Вербувати · ' + hirePrice + ' кр.</div><div class="rc-hire">';
+  const hireLbl = 'Вербувати · ' + hirePrice + ' кр.';
+  html +=
+    '</div><div class="rc-sec rc-hire-box"><div class="rc-lbl rc-chips" role="img" aria-label="' +
+    hireLbl +
+    '" title="' +
+    hireLbl +
+    '">' +
+    chipHtml('finance', String(hirePrice)) +
+    '</div><div class="rc-hire">';
   for (const spec of SCIENTIST_SPECS) {
     html +=
       '<button type="button" id="' +

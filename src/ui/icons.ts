@@ -105,6 +105,9 @@ export const ICONS = {
   save: line('M5 4h11l3 3v13H5z', W) + line('M8 4v5h7V4M8 20v-6h8v6', C),
   // п47.4 (Т.460): «скасувати» (Esc) у рядку «Клавіші» «Як грати»
   cancel: ring(12, 12, 9, W) + line('M8.5 8.5l7 7M15.5 8.5l-7 7', P),
+  // п47.5 (Т.461): «протоколи стоять» у «Лабораторії» (пауза) і сід партії в рядку слоту «Збереження» (зерно)
+  pause: ring(12, 12, 9, W) + line('M9.5 8.5v7M14.5 8.5v7', A, 2.5),
+  seed: shape('M12 3c4.5 3 6 6.5 6 10a6 6 0 0 1-12 0c0-3.5 1.5-7 6-10z', C, 0.2) + line('M12 9v10', W, 1.5),
 } as const;
 
 export type IconName = keyof typeof ICONS;

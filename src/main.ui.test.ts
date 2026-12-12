@@ -870,7 +870,7 @@ describePage('панель збереження: 3 слоти, лише на г�
 
     btn('btn-save-1').click();
     expect($('log').textContent).toContain('Збережено: слот 1');
-    expect($('slot-1').textContent).toContain('сід 27');
+    expect($('slot-1').getAttribute('aria-label')).toContain('сід 27'); // п47.5: рядок слоту — aria-label значків
     expect(btn('btn-load-1').disabled).toBe(false);
     expect(localStorage.getItem('rubezh.save.1')).not.toBeNull();
 
@@ -1066,7 +1066,7 @@ describePage('панель збереження: 3 слоти, лише на г�
     expect(localStorage.getItem('rubezh.save.auto')).toBe(before); // бій — без записів
     btn('btn-menu').click();
     btn('btn-menu-save').click();
-    expect($('slot-auto').textContent).toMatch(/^Авто · Д1 /);
+    expect($('slot-auto').getAttribute('aria-label')).toMatch(/^Авто · Д1 /);
     expect(btn('btn-load-auto').disabled).toBe(true); // у бою вікно — лише перегляд
     btn('btn-save-close').click();
     btn('btn-menu').click();
@@ -3835,7 +3835,7 @@ describePage('Т.128: «Збереження» — вікно з «Меню» (A
     btn('btn-save-1').focus();
     btn('btn-save-1').click();
     expect(open('save-dialog')).toBe(true);
-    expect($('slot-1').textContent).toContain('сід 42');
+    expect($('slot-1').getAttribute('aria-label')).toContain('сід 42');
     expect(document.activeElement?.id).toBe('btn-save-1'); // перемальовка слотів фокус не губить
     btn('btn-save-close').focus();
     const ev = new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', bubbles: true, cancelable: true });
@@ -4096,7 +4096,13 @@ describePage('п16.4: вікно вибору ролі і ростер', () => {
     expect(dialog.classList.contains('hidden')).toBe(false); // вибір обов'язковий, як роль
     btn('btn-branch-surgeon').click();
     expect(dialog.classList.contains('hidden')).toBe(true);
-    const rows = [...document.querySelectorAll<HTMLElement>('#roster .soldier')].map((r) => r.textContent);
+    // п47.5 (Т.461, ADR-0287 п. 4): значки розвилки ролі й смужка досвіду — рядок дослівно в aria-label
+    const rows = [...document.querySelectorAll<HTMLElement>('#roster .soldier')].map((r) => {
+      const c = r.cloneNode(true) as HTMLElement;
+      for (const img of c.querySelectorAll('.p-roles')) img.replaceWith(img.getAttribute('aria-label')!);
+      for (const xp of c.querySelectorAll('.s-xp')) xp.textContent = xp.getAttribute('aria-label');
+      return c.textContent;
+    });
     expect(rows[0]).toContain('Іван «Крук»Боєць◎ снайпер');
     expect(rows[0]).toContain('досвід 2 · до «Сержант» 3');
     expect(rows[1]).toContain('Олена «Шрам»Сержант✚ медик');

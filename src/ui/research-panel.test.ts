@@ -12,11 +12,12 @@ import {
   KEY_PROJECTS,
   PROJECTS,
   SCIENTIST_SALARY,
+  scientistSalary,
   WEAPON_PROJECTS,
 } from '../core/research';
 import { GRENADE_DAMAGE, GRENADE_RANGE, HIT_CHANCE_CAP } from '../core/combat';
 import { OPTICS_ACCURACY_BONUS } from '../core/workshop';
-import { sciencePrice } from '../core/campaign';
+import { ALLY_SALARY_PCT, sciencePrice } from '../core/campaign';
 import { createBaseView, type BaseViewDeps } from './base-view';
 import { PROJECT_GROUPS, STAFF_AVATAR, projectState, startBlockReason } from './research-panel';
 import { TECHNOMANCER_RING } from './portrait';
@@ -33,6 +34,8 @@ let journal: ReturnType<typeof vi.fn>;
 const q = (sel: string): HTMLElement => document.querySelector<HTMLElement>(sel)!;
 const b = (id: string): HTMLButtonElement => document.getElementById(id) as HTMLButtonElement;
 const cardText = (): string => q('#bv-card').textContent!;
+// п47.5 (Т.461, ADR-0287 п. 5): рядки штату й найму — значки з числами; рядок дослівно — aria-label значків
+const cardLabels = (): string => [...q('#bv-card').querySelectorAll('[role="img"]')].map((e) => e.getAttribute('aria-label')).join('\n');
 const tile = (id: string): HTMLButtonElement => b('rc-prj-' + id);
 
 // Картина з відкритою карткою «Лабораторії» (місце 1).
@@ -200,7 +203,7 @@ describe('п25.4: картка «Лабораторії» — широка, вк
 describe('п25.4: штат бюстами і найм', () => {
   it('три кнопки найму; клік наймає свою спеціалізацію — бюст з літерою й рівнем; «Бракує кредитів» без грошей', () => {
     openLab();
-    expect(cardText()).toContain('Вербувати · ' + HIRE_SCIENTIST_PRICE + ' кр.');
+    expect(cardLabels()).toContain('Вербувати · ' + HIRE_SCIENTIST_PRICE + ' кр.');
     expect(['btn-hire-scientist', 'btn-hire-alchemist', 'btn-hire-mechanic'].map((id) => b(id).textContent)).toEqual([
       'Дослідник',
       'Алхімік',
@@ -218,7 +221,7 @@ describe('п25.4: штат бюстами і найм', () => {
     expect(bust.querySelector('.rc-lvl')!.textContent).toBe('А1');
     expect(bust.querySelector<HTMLElement>('.pt')!.style.width).toBe(STAFF_AVATAR + 'px');
     expect(bust.innerHTML).toContain(TECHNOMANCER_RING);
-    expect(cardText()).toContain('Штат · 1 · утримання ' + SCIENTIST_SALARY + ' кр./добу');
+    expect(cardLabels()).toContain('Штат · 1 · утримання ' + SCIENTIST_SALARY + ' кр./добу');
     party.econ.money = 10;
     b('rc-grp-0').click();
     expect(b('btn-hire-scientist').disabled).toBe(true);
@@ -237,7 +240,7 @@ describe('п25.4: штат бюстами і найм', () => {
     b('btn-fire-в1').click();
     expect(party.research.scientists).toHaveLength(0);
     expect(party.econ.money).toBe(money);
-    expect(cardText()).toContain('немає — протоколи стоять');
+    expect(cardLabels()).toContain('немає — протоколи стоять');
   });
 });
 
@@ -265,9 +268,25 @@ describe('п25.4: бій, кінець гри, помилки ядра, прес
   it('«легкий»: найм, утримання і протокол — за множником науки', () => {
     party.campaign.preset = 'легкий';
     openLab();
-    expect(cardText()).toContain('Вербувати · ' + sciencePrice(HIRE_SCIENTIST_PRICE, 'легкий') + ' кр.');
-    expect(cardText()).toContain('утримання ' + sciencePrice(SCIENTIST_SALARY, 'легкий') + ' кр./добу');
+    expect(cardLabels()).toContain('Вербувати · ' + sciencePrice(HIRE_SCIENTIST_PRICE, 'легкий') + ' кр.');
+    expect(cardLabels()).toContain('утримання ' + sciencePrice(SCIENTIST_SALARY, 'легкий') + ' кр./добу');
+    // на екрані — числа біля значків: штат, утримання за добу, ціна найму
+    expect([...document.querySelectorAll('#bv-card .rc-chip')].map((c) => c.textContent)).toEqual([
+      '0',
+      '−' + sciencePrice(SCIENTIST_SALARY, 'легкий') + '/доба',
+      'протоколи',
+      String(sciencePrice(HIRE_SCIENTIST_PRICE, 'легкий')),
+    ]);
+    expect(cardText()).not.toContain('утримання');
     expect(b('btn-start-0').textContent).toBe('Дослідити — ' + sciencePrice(96, 'легкий') + ' кр.');
+  });
+
+  it('п47.5 (Т.461): союзниця-техномантка — утримання в чипі й підписі за її відсотком', () => {
+    party.campaign.allies = ['technomancer'];
+    openLab();
+    const salary = scientistSalary('норма', ALLY_SALARY_PCT);
+    expect(document.querySelectorAll('#bv-card .rc-chip')[1].textContent).toBe('−' + salary + '/доба');
+    expect(cardLabels()).toContain('Штат · 0 · утримання ' + salary + ' кр./добу');
   });
 
   it('«Покращити» «Лабораторії»: без «Розширення лабораторії» кнопки немає; після — у рядку заголовка з ціною', () => {
