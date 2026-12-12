@@ -3005,6 +3005,10 @@ for (const [w, h] of [
     await page.goto('./');
     await expect(page.locator('#help-screen .help-box')).toBeVisible();
     const gate = HELP_MAIN_HEIGHTS[`${w}x${h}`];
+    // п47.4 (Т.460): без дотику рядок «Клавіші» видно (на дотику схований — e2e/album.scenario.ts)
+    await page.locator('#btn-help-tab-battle').click();
+    await expect(page.locator('#help-battle .help-keys .help-key')).toHaveCount(16);
+    await expect(page.locator('#help-battle .help-keys')).toBeVisible();
     for (const id of Object.keys(gate)) {
       await page.locator(`#btn-help-tab-${id}`).click();
       const m = await page.evaluate((id) => {

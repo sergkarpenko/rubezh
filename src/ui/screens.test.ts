@@ -150,11 +150,12 @@ describe('П12.2: діалог «Нова партія» — сід і скла�
     // п47.4 (Т.460, ADR-0287 п. 2): «Легкий» і «Складний» — значки з числами з DIFFICULTY_MULTIPLIERS (множник 1 не показано),
     // слово — у title; опис власника дослівно — aria-label рядка значків; «Норма» — текстом
     const chips = (c: HTMLElement): string[] => [...c.querySelectorAll('.preset-chip')].map((x) => x.textContent ?? '');
+    // порядок — як у переліку ADR-0287 п. 2
     expect(cards.map(chips)).toEqual([['×0,7', '×1,2', '×0,5', '×1,2'], [], ['×0,9', '×0,9', '×0,9']]);
     expect(cards.map((c) => [...c.querySelectorAll('.preset-chip')].map((x) => x.getAttribute('title')))).toEqual([
       ['зонди ×0,7', 'HP бійців ×1,2', 'ціни науки ×0,5', 'дотація, премії й найм ×1,2'],
       [],
-      ['HP бійців ×0,9', 'ціни науки ×0,9', 'дотація, премії й найм ×0,9'],
+      ['HP бійців ×0,9', 'дотація, премії й найм ×0,9', 'ціни науки ×0,9'],
     ]);
     expect(cards.map((c) => c.querySelectorAll('.preset-chip svg').length)).toEqual([4, 0, 3]);
     expect(

@@ -119,19 +119,28 @@ function newGameDialogHtml(): string {
 // DIFFICULTY_MULTIPLIERS; множник 1 — не показується), «Норма» — текстом як є. Слово кожного значка — у title
 // і aria-label; опис власника дослівно (PRESET_TEXT) — aria-label рядка значків для екранного диктора.
 // Множник не переноситься (Т.221, 209 (ж)): кожен значок — white-space: nowrap (index.html).
-export const PRESET_CHIPS: readonly (readonly [key: keyof (typeof DIFFICULTY_MULTIPLIERS)['норма'], icon: IconName, word: string])[] = [
-  ['probeSpawnMultiplier', 'probe', 'зонди'],
-  ['hpBonusMultiplier', 'aid', 'HP бійців'],
-  ['scienceMultiplier', 'research', 'ціни науки'],
-  ['economyMultiplier', 'finance', 'дотація, премії й найм'],
-];
-export const multiplierText = (m: number): string => '×' + String(m).replace('.', ',');
+// Порядок значків — як у переліку власника (ADR-0287 п. 2): «Легкий» — зонди, HP, наука, дотація; «Складний» — HP, дотація, наука.
+type ChipKey = keyof (typeof DIFFICULTY_MULTIPLIERS)['норма'];
+const PRESET_CHIPS: Readonly<Record<ChipKey, readonly [icon: IconName, word: string]>> = {
+  probeSpawnMultiplier: ['probe', 'зонди'],
+  hpBonusMultiplier: ['aid', 'HP бійців'],
+  scienceMultiplier: ['research', 'ціни науки'],
+  economyMultiplier: ['finance', 'дотація, премії й найм'],
+};
+const CHIP_ORDER: Readonly<Record<DifficultyPreset, readonly ChipKey[]>> = {
+  легкий: ['probeSpawnMultiplier', 'hpBonusMultiplier', 'scienceMultiplier', 'economyMultiplier'],
+  норма: [],
+  складний: ['probeSpawnMultiplier', 'hpBonusMultiplier', 'economyMultiplier', 'scienceMultiplier'],
+};
+const multiplierText = (m: number): string => '×' + String(m).replace('.', ',');
 function presetDescHtml(preset: DifficultyPreset, desc: string): string {
   const m = DIFFICULTY_MULTIPLIERS[preset];
-  const chips = PRESET_CHIPS.filter(([k]) => m[k] !== 1);
+  const chips = CHIP_ORDER[preset].filter((k) => m[k] !== 1);
   if (chips.length === 0) return `<span class="preset-desc">${desc}</span>`;
-  const chip = ([k, icon, word]: (typeof PRESET_CHIPS)[number]): string =>
-    `<span class="preset-chip" title="${word} ${multiplierText(m[k])}">${iconSvgHtml(icon, 'preset-chip-icon')}${multiplierText(m[k])}</span>`;
+  const chip = (k: ChipKey): string => {
+    const [icon, word] = PRESET_CHIPS[k];
+    return `<span class="preset-chip" title="${word} ${multiplierText(m[k])}">${iconSvgHtml(icon, 'preset-chip-icon')}${multiplierText(m[k])}</span>`;
+  };
   return `<span class="preset-desc preset-chips" role="img" aria-label="${desc}">${chips.map(chip).join('')}</span>`;
 }
 

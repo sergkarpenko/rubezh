@@ -338,7 +338,7 @@ export function firstVictoryText(party: Party): string | null {
 // п47.4 (Т.460, ADR-0287 п. 3): на екрані — чотири плитки (значок, число, множник); слово кожної — у title
 // й aria-label плитки (частина рядка дослівно), сам рядок — scoreLinesText (тести, диктор — через плитки).
 type ScorePart = { icon: IconName; count: string; mult: string; label: string };
-export function scoreParts(s: CampaignScore): ScorePart[] {
+function scoreParts(s: CampaignScore): ScorePart[] {
   const money = String(SCORE_PER_MONEY).replace('.', ',');
   return [
     {

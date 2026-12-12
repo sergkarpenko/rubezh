@@ -284,12 +284,12 @@ function describeScenario(name: string, fn: (step: Step) => void): void {
   describePage(name, () => fn(scenarioSteps((n, f, t) => it(n, f, t))));
 }
 
-// Т.107: механізм повтору — окремо від сторінки. У повному прогоні (CI) кроки не повторюються, тож поломку
-// повтору ловить лише цей тест: кроки реєструються у фейковий `register`, і тест запускає їх як поодинці.
-
 // п47.4 (Т.460, ADR-0287 п. 3): розклад рахунку — плитки; рядок дослівно — з їхніх aria-label
 const scoreTilesLabel = (id: string): string =>
   [...document.getElementById(id)!.querySelectorAll('.score-tile')].map((t) => t.getAttribute('aria-label')).join(' · ');
+
+// Т.107: механізм повтору — окремо від сторінки. У повному прогоні (CI) кроки не повторюються, тож поломку
+// повтору ловить лише цей тест: кроки реєструються у фейковий `register`, і тест запускає їх як поодинці.
 describe('Т.107: scenarioSteps — крок поодинці проганяє попередні', () => {
   const build = (): { runs: Array<() => Promise<void>>; timeouts: number[]; log: number[] } => {
     const runs: Array<() => Promise<void>> = [];
