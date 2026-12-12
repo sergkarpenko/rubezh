@@ -83,13 +83,23 @@ function readAuto(): string | null {
   }
 }
 
+// п48.5 (Т.469, #857): savedAt — ISO з «Z» (toISOString, UTC); на екрані — «РРРР-ММ-ДД гг:хв» за часом пристрою.
+// Зсув — getTimezoneOffset самої мітки (літній/зимовий час тієї дати). Мітка без поясу (Date читає її як місцеву)
+// лишається як є; нерозібрана — перші 16 знаків, як до п48.5.
+export function localStamp(savedAt: string): string {
+  const d = new Date(savedAt);
+  const t = d.getTime();
+  if (Number.isNaN(t)) return savedAt.slice(0, 16).replace('T', ' ');
+  return new Date(t - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16).replace('T', ' ');
+}
+
 // Т.361: рядок метаданих слоту (той самий для ручних і «Авто»). п47.5 (Т.461, ADR-0287 п. 6): на екрані — значки
 // доби, сіду, балансу й загону і дата «ДД.ММ гг:хв»; рядок Т.361 дослівно — aria-label і title мітки.
 function metaParts(json: string): { text: string; chips: readonly (readonly [IconName | null, string])[] } {
   const m = slotMeta(json);
   const mnt = m.minute % 1440;
   const clock = 'Д' + m.day + ' ' + String(Math.floor(mnt / 60)).padStart(2, '0') + ':' + String(mnt % 60).padStart(2, '0');
-  const stamp = m.savedAt.slice(0, 16).replace('T', ' ');
+  const stamp = localStamp(m.savedAt);
   const text = clock + ' · сід ' + m.seed + ' · ' + m.money + ' · ' + m.aliveSoldiers + ' опер. · ' + stamp;
   const date = stamp.length === 16 ? stamp.slice(8, 10) + '.' + stamp.slice(5, 7) + ' ' + stamp.slice(11) : stamp;
   return {

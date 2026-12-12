@@ -6,7 +6,7 @@
 // як у main.ui.test.ts: jsdom у цьому середовищі не створює Storage.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createParty } from '../core/save';
-import { createSavePanel, type SavePanelDeps } from './save-panel';
+import { createSavePanel, localStamp, type SavePanelDeps } from './save-panel';
 import { el } from './dom';
 
 class MemoryStorage implements Storage {
@@ -352,5 +352,46 @@ describe('слот «Авто» (Т.361, рішення власника «Пі�
     expect(panel.latestSlot()).toBe('auto');
     setAutoAt('2026-01-01T00:00:00');
     expect(panel.latestSlot()).toBe(1);
+  });
+});
+
+// п48.5 (Т.469, #857): дата слоту — за часом пристрою. Пояс підміняємо шпигуном getTimezoneOffset, тож тест
+// не залежить від поясу раннера (localStamp зсуває мітку саме на getTimezoneOffset).
+describe('SavePanel: дата слоту за місцевим часом', () => {
+  const tz = (offset: number) => vi.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(offset);
+
+  it('localStamp: UTC-мітка старого сейву — у місцевий час, зокрема через межу доби', () => {
+    tz(-120); // UTC+2
+    expect(localStamp('2026-12-12T16:51:30.123Z')).toBe('2026-12-12 18:51');
+    tz(0);
+    expect(localStamp('2026-12-12T16:51:30.123Z')).toBe('2026-12-12 16:51');
+    tz(300); // UTC−5
+    expect(localStamp('2026-01-01T02:05:00.000Z')).toBe('2025-12-31 21:05');
+    tz(-330); // UTC+5:30
+    expect(localStamp('2026-12-12T23:45:00.000Z')).toBe('2026-12-13 05:15');
+  });
+
+  it('localStamp: нерозібрана мітка — перші 16 знаків, як до п48.5; порожня — порожньо', () => {
+    expect(localStamp('битий-рядок-мітки-xyz')).toBe('битий-рядок-мітк');
+    expect(localStamp('')).toBe('');
+  });
+
+  it('localStamp: мітка без поясу — як записана (Date читає її як місцеву)', () => {
+    expect(localStamp('2026-01-01T00:00:00')).toBe('2026-01-01 00:00');
+  });
+
+  it('значок дати й aria-label слоту — місцевий час, формат «ДД.ММ гг:хв» з п47.5', () => {
+    const json = JSON.parse(
+      (() => {
+        createSavePanel(makeDeps({ getParty: () => createParty(7) })).save(1);
+        return localStorage.getItem('rubezh.save.1')!;
+      })()
+    ) as { savedAt: string };
+    localStorage.setItem('rubezh.save.1', JSON.stringify({ ...json, savedAt: '2026-12-12T16:51:00.000Z' }));
+    tz(-120);
+    createSavePanel(makeDeps()).render();
+    const slot = el('slot-1');
+    expect(slot.querySelectorAll('.slot-chip')[4].textContent).toBe('12.12 18:51');
+    expect(slot.getAttribute('aria-label')).toMatch(/ · 2026-12-12 18:51$/);
   });
 });
