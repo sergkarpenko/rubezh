@@ -87,7 +87,8 @@ import {
   SCIENTIST_SALARY,
   SQUAD_PROJECTS,
 } from '../core/research';
-import { ENEMY_KINDS, ENEMY_NAMES, SWARM_SIZE, VOICE_DAMAGE, VOICE_EVERY } from '../core/enemies';
+import { ENEMY_KINDS, ENEMY_NAMES, SWARM_SIZE, VOICE_DAMAGE, VOICE_EVERY, type EnemyKind } from '../core/enemies';
+import { enemyFaceStyle, esc } from './enemy-menu';
 import { FINALE_ESCORT, FINALE_ESCORT_BY_PRESET, SORTIES, SORTIE_ENEMIES, SORTIE_OVER_CAP, SORTIE_TURN_LIMIT } from '../core/third-goal';
 import { BEYOND_SIZE } from '../core/beyond';
 import { SCENARIOS } from '../core/scenarios';
@@ -945,6 +946,12 @@ function afterCampaignHtml(): string {
   );
 }
 
+// п48.3 (Т.467, ADR-0288 A; рішення власника «Усі 3 · місц. час · фаза»): мальований бюст типу з атласу бюстів —
+// тим самим способом, що меню ворога (enemyFaceStyle, обличчя 0); назва — поруч текстом, тож бюст aria-hidden, підпис — у title
+function foeFace(kind: EnemyKind, label: string): string {
+  return '<span class="help-face" aria-hidden="true" title="' + esc(label) + '" style="' + enemyFaceStyle(kind, '') + '"></span>';
+}
+
 // п29.6 (ADR-0240 п. 4; рішення власника «Шоста вкладка»): вкладка «Вороги й місії» — істоти Фази 29 за порогами загрози
 // (ADR-0236, ADR-0237), місії «Оборона», «Ескорт», «Гніздо» (ADR-0238, ADR-0239) і боси. Числа — з констант ядра.
 function foesHtml(): string {
@@ -953,21 +960,29 @@ function foesHtml(): string {
   const w = k.warden;
   return (
     '<div class="help-cols hidden" id="help-foes" role="tabpanel">' +
-    '<div><h3>Нові істоти</h3><ul>' +
-    '<li><b>Трутні</b> — із загрози ' +
+    '<div><h3>Нові істоти</h3><ul class="help-faces">' +
+    '<li>' +
+    foeFace('swarm', 'Трутні') +
+    '<b>Трутні</b> — із загрози ' +
     k.swarm.fromThreat +
     ': зграя з ' +
     SWARM_SIZE +
     ' дрібних дронів (HP ' +
     k.swarm.hp +
     ') на одне місце складу, жалять здалеку.</li>' +
-    '<li><b>Підривник</b> — з ' +
+    '<li>' +
+    foeFace('bomber', 'Підривник') +
+    '<b>Підривник</b> — з ' +
     k.bomber.fromThreat +
     ': біжить, як гончак, і вибухає хрестом поруч із бійцем; вибухає і загиблий — бочки й інші підривники ланцюгом.</li>' +
-    '<li><b>Привид</b> — з ' +
+    '<li>' +
+    foeFace('shadow', 'Привид') +
+    '<b>Привид</b> — з ' +
     k.shadow.fromThreat +
     ': снайпер, невидимий, доки не вистрілить (далі видно до кінця бою); боєць упритул бачить його, поки стоїть поруч.</li>' +
-    '<li><b>Заклинач</b> — з ' +
+    '<li>' +
+    foeFace('caster', 'Заклинач') +
+    '<b>Заклинач</b> — з ' +
     k.caster.fromThreat +
     ': не стріляє — ставить «Оберіг» ' +
     WARD_AMOUNT +
@@ -1006,9 +1021,14 @@ function foesHtml(): string {
     SABOTAGE_FUSE +
     ' ходів до вибуху, і хто поза зоною висадки, гине. Перемога — евакуюватись після третього заряду.</li>' +
     '</ul></div>' +
-    '<div><h3>Боси</h3><ul>' +
-    '<li><b>Друга стадія</b>: на половині HP бос лютішає, лікування її не знімає.</li>' +
-    '<li><b>' +
+    '<div><h3>Боси</h3><ul class="help-faces">' +
+    // п48.3: «Друга стадія» — бюстом Аватара, як на макеті п48.1 (t465/A-foes-1366.jpg)
+    '<li>' +
+    foeFace('avatar', 'Друга стадія') +
+    '<b>Друга стадія</b>: на половині HP бос лютішає, лікування її не знімає.</li>' +
+    '<li>' +
+    foeFace('queen', q.name) +
+    '<b>' +
     q.name +
     ' ' +
     ENEMY_NAMES.queen[0] +
@@ -1023,7 +1043,9 @@ function foesHtml(): string {
     ' трутнів, на другій стадії — щоходу, живих до ' +
     NEST_CAP +
     '.</li>' +
-    '<li><b>' +
+    '<li>' +
+    foeFace('warden', w.name) +
+    '<b>' +
     w.name +
     ' ' +
     ENEMY_NAMES.warden[0] +
@@ -1039,7 +1061,9 @@ function foesHtml(): string {
     NODE_HP +
     ').</li>' +
     // п30.10 (ADR-0255): третій бос — у фіналі третьої мети (вкладка «Сюжет»)
-    '<li><b>' +
+    '<li>' +
+    foeFace('avatar', ENEMY_KINDS.avatar.name) +
+    '<b>' +
     ENEMY_KINDS.avatar.name +
     ' ' +
     ENEMY_NAMES.avatar[0] +

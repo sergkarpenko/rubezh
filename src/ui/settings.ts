@@ -13,6 +13,7 @@
 
 import { el } from './dom';
 import { THEMES, type ThemeId } from './theme';
+import { CANVAS_PALETTES } from '../core/canvas-palette';
 
 // Мінімальний інтерфейс тумблера звуку: стан і персист живуть в аудіо-модулі
 // (ADR-0059) — вікно лише читає/перемикає, не дублюючи сховище.
@@ -51,8 +52,14 @@ export interface SettingsTheme {
   set(id: ThemeId): void;
 }
 
-/** п28.4: рядок під заголовком «Тема»; п31.2 (ADR-0261 п. 2) — текст власника «2». */
-export const THEME_NOTE = 'Кольори інтерфейсу, ліній і підсвіток поля бою, назв на мапі. Зберігається у браузері, поза сейвом.';
+/** п28.4: рядок під заголовком «Тема»; п31.2 (ADR-0261 п. 2) — текст власника «2». п48.3 (Т.467, ADR-0288 C): описи розділів —
+ *  підказка заголовка (title) без «зберігається…», яке тепер одним рядком SETTINGS_NOTE внизу вікна. */
+export const THEME_NOTE = 'Кольори інтерфейсу, ліній і підсвіток поля бою, назв на мапі.';
+export const SOUND_NOTE = 'Синтезовані звукові ефекти.';
+export const AMBIENT_NOTE = 'Живі ефекти: стартовий екран, свічення стін, радар.';
+export const TUTORIAL_NOTE = 'Картки-підказки за першими подіями партії.';
+/** п48.3 (ADR-0288 C): єдиний рядок вікна — текст з переліку п48.1, погоджений власником. */
+export const SETTINGS_NOTE = 'Зберігається в браузері, поза сейвом.';
 
 /** Т.145: рядок під тумблером «Анімація» за системного «менше руху» (текст — рішення власника). */
 export const MOTION_NOTE = 'Увімкнено системне «менше руху»: живі ефекти вимкнено, анімації бою — спокійні.';
@@ -68,38 +75,58 @@ export interface Settings {
 // screens.ts). Формат розширювальний (ADR-0065): нові опції — нові секції
 // з id префіксу settings-, без змін каркасу вікна.
 function settingsHtml(tutorial: boolean, music: boolean, theme: boolean): string {
+  // п48.3 (Т.467, ADR-0288 C; рішення власника «Усі 3 · місц. час · фаза»): описи під розділами прибрано — опис
+  // лишається підказкою заголовка (title), а внизу вікна — один рядок SETTINGS_NOTE
+  // note — сталі модуля без лапок і «<», тож в атрибут — без екранування
+  const h3 = (text: string, note: string): string => '<h3 title="' + note + '">' + text + '</h3>';
   return (
     '<div class="panel screen-dialog">' +
     '<h2>Налаштування</h2>' +
-    '<h3>Звук</h3>' +
-    '<p>Синтезовані звукові ефекти. Зміни зберігаються у браузері одразу, поза сейвом.</p>' +
+    h3('Звук', SOUND_NOTE) +
     '<button id="settings-sound">Звук: увімк</button>' +
     (music ? '<button id="settings-music">Музика: увімк</button>' : '') +
-    '<h3>Анімація</h3>' +
-    '<p>Живі ефекти: стартовий екран, свічення стін, радар. Зміни зберігаються у браузері одразу, поза сейвом.</p>' +
+    h3('Анімація', AMBIENT_NOTE) +
     '<button id="settings-ambient">Анімація: увімк</button>' +
     '<p id="settings-motion-note" class="hidden">' +
     MOTION_NOTE +
     '</p>' +
     (theme
-      ? '<h3>Тема</h3>' +
-        '<p>' +
-        THEME_NOTE +
-        '</p>' +
+      ? h3('Тема', THEME_NOTE) +
         '<div id="settings-theme" role="group" aria-label="Тема">' +
-        THEMES.map((t) => '<button type="button" id="settings-theme-' + t.id + '" aria-pressed="false">' + t.name + '</button>').join('') +
+        THEMES.map(
+          (t) =>
+            '<button type="button" id="settings-theme-' +
+            t.id +
+            '" aria-pressed="false"><span class="theme-swatch" aria-hidden="true" style="' +
+            themeSwatchStyle(t.id) +
+            '"></span>' +
+            t.name +
+            '</button>'
+        ).join('') +
         '</div>'
       : '') +
-    (tutorial
-      ? '<h3>Навчання</h3>' +
-        '<p>Картки-підказки за першими подіями партії. Зміни зберігаються у браузері одразу, поза сейвом.</p>' +
-        '<button id="settings-tutorial">Навчання: увімк</button>'
-      : '') +
+    (tutorial ? h3('Навчання', TUTORIAL_NOTE) + '<button id="settings-tutorial">Навчання: увімк</button>' : '') +
+    '<p id="settings-note">' +
+    SETTINGS_NOTE +
+    '</p>' +
     '<div class="dialog-actions">' +
     '<button id="settings-close">Закрити</button>' +
     '</div>' +
     '</div>'
   );
+}
+
+/** п48.3 (ADR-0288 C): смужка кольорів теми на її кнопці — з полів палітри канви теми (CANVAS_PALETTES), не літерали:
+ *  акцент (назва району з високою довірою), дія (середня довіра), тло кадру (як темна третя частка смужки на макеті п48.1). */
+export function themeSwatchColors(id: ThemeId): readonly string[] {
+  const p = CANVAS_PALETTES[id];
+  return [p.trustHigh, p.trustMid, p.bg];
+}
+
+function themeSwatchStyle(id: ThemeId): string {
+  const c = themeSwatchColors(id);
+  const stops = c.map((col, i) => col + ' ' + Math.round((i * 100) / c.length) + '% ' + Math.round(((i + 1) * 100) / c.length) + '%');
+  return 'background:linear-gradient(90deg,' + stops.join(',') + ')';
 }
 
 export function createSettings(deps: SettingsDeps): Settings {

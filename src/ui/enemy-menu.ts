@@ -155,7 +155,7 @@ export function enemyMenuView(state: GameState, target: Unit, shooter: Unit | un
   return view;
 }
 
-function esc(s: string): string {
+export function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
