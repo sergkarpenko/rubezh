@@ -167,12 +167,30 @@ describe('п22.2 (ADR-0183): опис дії ролі за спеціаліза�
 describe('п22.3 (ADR-0185): смуга шляху в ростері і вікно гілки', () => {
   const lines = (c: SoldierCareer): string[] => {
     document.body.innerHTML = careerPathHtml(c);
+    // п47.5 (Т.461, ADR-0287 п. 4): значки розвилки ролі й смужка досвіду — рядок дослівно в aria-label
+    for (const img of document.querySelectorAll('.p-roles')) img.replaceWith(img.getAttribute('aria-label')!);
+    for (const xp of document.querySelectorAll('.s-xp')) xp.textContent = xp.getAttribute('aria-label');
     return [...document.querySelectorAll('.s-path > div')].map((d) => d.textContent ?? '');
   };
   const xpOf = (r: number, plus = 0) => RANK_THRESHOLDS[r] + plus;
 
   it('«Рекрут» — лише наступна розвилка (роль) і досвід', () => {
     expect(lines(career(0))).toEqual(['○ Боєць: роль — » штурмовик · ◎ снайпер · ✚ медик', 'досвід 0 · до «Боєць» ' + RANK_THRESHOLDS[1]]);
+  });
+
+  it('п47.5 (Т.461): на екрані — значки трьох ролей і смужка досвіду «досвід/поріг»; слова — у title', () => {
+    document.body.innerHTML = careerPathHtml(career(1));
+    expect(document.querySelector('.p-next')!.textContent).toBe('○ Боєць: ');
+    const roles = [...document.querySelectorAll('.p-roles > span')];
+    expect(roles.map((r) => r.getAttribute('title'))).toEqual(['» штурмовик', '◎ снайпер', '✚ медик']);
+    expect(roles.every((r) => r.querySelector('svg.p-role-icon') !== null)).toBe(true);
+    const xp = document.querySelector<HTMLElement>('.s-xp')!;
+    expect(xp.textContent).toBe('1/' + RANK_THRESHOLDS[1]);
+    expect(xp.title).toBe(xpLine(career(1)));
+    expect(xp.querySelector<HTMLElement>('.xp-bar i')!.style.width).toBe(Math.round(100 / RANK_THRESHOLDS[1]) + '%');
+    document.body.innerHTML = careerPathHtml(career(xpOf(3, 2)));
+    expect(document.querySelector('.s-xp')!.textContent).toBe(String(xpOf(3, 2))); // найвище звання — лише число
+    expect(document.querySelector<HTMLElement>('.xp-bar i')!.style.width).toBe('100%');
   });
 
   it('«Боєць» з роллю — поточне з роллю, далі спеціалізації своєї ролі з ефектом', () => {

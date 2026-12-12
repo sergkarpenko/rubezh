@@ -26,7 +26,7 @@ import {
   type CareerBranch,
   type SoldierCareer,
 } from '../core/career';
-import type { IconName } from './icons';
+import { iconSvgHtml, type IconName } from './icons';
 
 export interface RoleInfo {
   name: string; // «Штурмовик»
@@ -111,8 +111,21 @@ function chosenBranch(career: SoldierCareer, rank: number): string | null {
 }
 
 // Варіанти розвилки звання з ефектом: «Прорив — «Ривок» +6 AP замість +4 · Панцир — броня 1».
+// п47.5 (Т.461, ADR-0287 п. 4): розвилка ролі — три значки дій ролей; рядок «роль — » штурмовик · …» дослівно —
+// aria-label і title групи, слово ролі — title значка.
+export const roleForkText = (): string => 'роль — ' + ROLE_ORDER.map(roleShort).join(' · ');
+
 function forkText(career: SoldierCareer, rank: number): string {
-  if (rank === ROLE_RANK) return 'роль — ' + ROLE_ORDER.map(roleShort).join(' · ');
+  if (rank === ROLE_RANK)
+    return (
+      '<span class="p-roles" role="img" aria-label="' +
+      roleForkText() +
+      '" title="' +
+      roleForkText() +
+      '">' +
+      ROLE_ORDER.map((r) => '<span title="' + roleShort(r) + '">' + iconSvgHtml(ROLE_INFO[r].icon, 'p-role-icon') + '</span>').join('') +
+      '</span>'
+    );
   const opts = branchOptions(career, rank === VETERAN_RANK ? 'veteran' : 'sergeant');
   if (opts.length === 0) return 'спеціалізація ролі';
   return opts.map((b) => '<b>' + BRANCH_NAMES[b] + '</b> — ' + BRANCH_EFFECTS[b]).join(' · ');
@@ -132,7 +145,27 @@ export function careerPathHtml(career: SoldierCareer): string {
         (chosenBranch(career, r) ?? 'чекає вибору') +
         '</div>';
   }
-  return html + '<div class="meta">' + xpLine(career) + '</div></div>';
+  return html + xpBarHtml(career) + '</div>';
+}
+
+// п47.5 (Т.461, ADR-0287 п. 4): досвід — смужка до наступного звання і «досвід/поріг» («0/2»); найвище звання —
+// повна смужка й число досвіду. Рядок `xpLine` дослівно — aria-label і title.
+export function xpBarHtml(career: SoldierCareer): string {
+  const left = xpToNextRank(career.xp);
+  const goal = left === null ? career.xp : career.xp + left;
+  const pct = goal === 0 ? 100 : Math.round((100 * career.xp) / goal);
+  const label = xpLine(career);
+  return (
+    '<div class="meta s-xp" role="img" aria-label="' +
+    label +
+    '" title="' +
+    label +
+    '"><span class="xp-bar"><i style="width:' +
+    pct +
+    '%"></i></span><span class="xp-num">' +
+    (left === null ? String(career.xp) : career.xp + '/' + goal) +
+    '</span></div>'
+  );
 }
 
 // Роль у ростері: «◎ снайпер»; «Боєць» і вище без ролі — «роль не обрано»; «Рекрут» — нічого.

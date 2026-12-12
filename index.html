@@ -1629,6 +1629,34 @@
       #roster .s-path .meta {
         margin-top: 1px;
       }
+      /* п47.5 (Т.461, ADR-0287 п. 4): розвилка ролі — значки дій ролей; досвід — смужка і «досвід/поріг» (рядок — aria-label) */
+      #roster .p-roles {
+        display: inline-flex;
+        gap: 4px;
+        vertical-align: middle;
+      }
+      #roster .p-role-icon {
+        width: 15px;
+        height: 15px;
+      }
+      #roster .s-xp {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-variant-numeric: tabular-nums;
+      }
+      #roster .xp-bar {
+        flex: 0 1 120px;
+        height: 4px;
+        border-radius: 2px;
+        background: rgb(255 255 255 / 0.12);
+        overflow: hidden;
+      }
+      #roster .xp-bar i {
+        display: block;
+        height: 100%;
+        background: rgb(var(--am-82));
+      }
       #roster .s-stats {
         display: flex;
         flex-wrap: wrap;
@@ -1945,6 +1973,24 @@
       }
       .save-row .meta {
         flex: 1 1 100%;
+      }
+      /* п47.5 (Т.461, ADR-0287 п. 6): рядок слоту — значки з числами (рядок дослівно — aria-label і title) */
+      .save-row .slot-chips {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 2px 10px;
+      }
+      .slot-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+      }
+      .slot-chip-icon {
+        width: 14px;
+        height: 14px;
       }
       .save-row button {
         padding: 4px 8px;
@@ -5723,6 +5769,20 @@
         color: rgb(var(--nk-67));
         font-size: 11px;
         line-height: 14px;
+      }
+      /* п47.5 (Т.461, ADR-0287 п. 5): штат, утримання й ціна найму — значки з числами (рядок — aria-label і title) */
+      #base-view .rc-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        margin-right: 10px;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+        vertical-align: top;
+      }
+      #base-view .rc-chip-icon {
+        width: 13px;
+        height: 13px;
       }
       #base-view .rc-side > .rc-lbl:first-child,
       #base-view .rc-side > .rc-sec:first-child > .rc-lbl:first-child,

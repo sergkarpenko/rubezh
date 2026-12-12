@@ -2215,19 +2215,20 @@ test('п16.4: вікно ролі після сейву v1, ростер, кар
   await expect(first).toContainText('Іван «Крук»');
   await expect(first).toContainText('» штурмовик');
   await expect(first).toContainText('Роки в диспетчерській метро');
-  await expect(first).toContainText('досвід 2 · до «Сержант» 3');
+  // п47.5 (Т.461, ADR-0287 п. 4): досвід — смужка і «досвід/поріг», рядок дослівно — aria-label
+  await expect(first.locator('.s-xp')).toHaveAttribute('aria-label', 'досвід 2 · до «Сержант» 3');
   await expect(first.locator('.chev i')).toHaveCount(2);
   // п22.3 (ADR-0185; «А. Сходинки»): смуга шляху — поточне з гілкою і наступна розвилка з ефектом обох гілок
   await expect(first.locator('.s-path > div')).toHaveText([
     '● Боєць · » штурмовик',
     '○ Сержант: Прорив — «Ривок» +6 AP замість +4 · Панцир — броня 1',
-    'досвід 2 · до «Сержант» 3',
+    '2/5',
   ]);
   await expect(page.locator('#roster .soldier').nth(1).locator('.s-path > div')).toHaveText([
     '✓ Боєць · ✚ медик',
     '● Сержант · Рятівник',
     '○ Ветеран: Загартований — +2 HP · Тактик — +1 AP щоходу',
-    'досвід 5 · до «Ветеран» 4',
+    '5/9',
   ]);
 
   const mission = page.locator('#ops button.mission').first();

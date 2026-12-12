@@ -292,7 +292,19 @@ describe('слот «Авто» (Т.361, рішення власника «Пі�
     expect(document.getElementById('btn-save-auto')).toBeNull();
     panel.autosave();
     panel.render();
-    expect(el('slot-auto').textContent).toMatch(/^Авто · Д\d+ /);
+    // п47.5 (Т.461, ADR-0287 п. 6): на екрані — «Авто» і значки з числами; рядок Т.361 — aria-label і title
+    expect(el('slot-auto').getAttribute('aria-label')).toMatch(
+      /^Авто · Д\d+ \d\d:\d\d · сід \d+ · \d+ · \d+ опер\. · \d{4}-\d\d-\d\d \d\d:\d\d$/
+    );
+    expect(el('slot-auto').title).toBe(el('slot-auto').getAttribute('aria-label'));
+    expect([...el('slot-auto').querySelectorAll('.slot-chip')].map((c) => c.textContent)).toEqual([
+      expect.stringMatching(/^Д\d+ \d\d:\d\d$/),
+      expect.stringMatching(/^\d+$/),
+      expect.stringMatching(/^\d+$/),
+      expect.stringMatching(/^\d+$/),
+      expect.stringMatching(/^\d\d\.\d\d \d\d:\d\d$/),
+    ]);
+    expect(el('slot-auto').querySelectorAll('.slot-chip svg')).toHaveLength(4);
     (el('btn-load-auto') as HTMLButtonElement).click();
     expect(adoptLoaded).toHaveBeenCalledTimes(1);
     expect(deps.journal).toHaveBeenCalledWith(expect.stringMatching(/^Завантажено: слот Авто — /));
