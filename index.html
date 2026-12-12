@@ -6232,14 +6232,21 @@
           > .rc-row {
           grid-area: 4 / 3 / auto / span 2;
           align-self: start;
-          min-height: 32px;
         }
-        /* п47.2 (ADR-0287, 236 (з)): з протоколом у роботі «У роботі» вищає на рядок назви зі смугою — рядок обраного
-           під ним нижчий (32 px, «Звільнити» — 32 px, як «Покращити»), смуга без нижнього відступу, вкладки без верхнього:
-           картка на 568 × 320 прокручувалась на 21 px */
+        /* п47.2 (ADR-0287, 236 (з)): з протоколом у роботі (.rc-run) «У роботі» вищає на рядок назви зі смугою — рядок
+           обраного під ним нижчий (32 px, «Звільнити» — 32 px: виняток з 44 px, як «Покращити» з п45.4), смуга без нижнього
+           відступу, вкладки без верхнього, нижнє поле 2 px (не менше за риску «додому»): картка на 568 × 320 прокручувалась
+           на 21 px. Без протоколу в роботі — як у п46.4. Запас — 0 px: довший текст у цьому стані поверне прокрутку */
         body.geo-tabbed
           #base-view
-          #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why.poor):has(.rc-sec-staff > .rc-row):not(:has(.rc-n))
+          #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why.poor):has(.rc-sec-staff > .rc-row):not(:has(.rc-n)):has(.rc-run)
+          .rc-sec-staff
+          > .rc-row {
+          min-height: 32px;
+        }
+        body.geo-tabbed
+          #base-view
+          #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why.poor):has(.rc-sec-staff > .rc-row):not(:has(.rc-n)):has(.rc-run)
           .rc-sec-staff
           > .rc-row
           > .rc-mini {
@@ -6247,28 +6254,28 @@
         }
         body.geo-tabbed
           #base-view
-          #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why.poor):has(.rc-sec-staff > .rc-row):not(:has(.rc-n))
+          #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why.poor):has(.rc-sec-staff > .rc-row):not(:has(.rc-n)):has(.rc-run)
           .rc-sec-run {
           margin-top: 0;
         }
         body.geo-tabbed
           #base-view
-          #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why.poor):has(.rc-sec-staff > .rc-row):not(:has(.rc-n))
+          #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why.poor):has(.rc-sec-staff > .rc-row):not(:has(.rc-n)):has(.rc-run)
           .rc-run
           .sci-bar {
           margin-bottom: 0;
         }
         body.geo-tabbed
           #base-view
-          #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why.poor):has(.rc-sec-staff > .rc-row):not(:has(.rc-n))
+          #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why.poor):has(.rc-sec-staff > .rc-row):not(:has(.rc-n)):has(.rc-run)
           .rc-lab
           .rc-tabs {
           margin: 0 0 2px;
         }
         body.geo-tabbed
           #base-view
-          #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why.poor):has(.rc-sec-staff > .rc-row):not(:has(.rc-n)) {
-          padding-bottom: 2px;
+          #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why.poor):has(.rc-sec-staff > .rc-row):not(:has(.rc-n)):has(.rc-run) {
+          padding-bottom: max(2px, env(safe-area-inset-bottom, 0px));
         }
         body.geo-tabbed #base-view .bv-card.wide .rc-lab .rc-tiles {
           grid-area: 6 / 1 / auto / -1;

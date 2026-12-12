@@ -184,7 +184,9 @@ for (const win of ALBUMS) {
               // аудит PR #833: стан справді той — інакше нова розкладка лишилась би неперевіреною
               if (state.endsWith('«Будується»')) await expect(card.locator('#bv-upgrading')).toBeVisible();
               if (state.includes('«Покращити»')) await expect(card.locator('#bv-upgrade')).toBeVisible();
-              if (state.endsWith('без кредитів')) await expect(card.locator('.bv-card-head ~ .btn-why')).toBeVisible();
+              if (state.endsWith('без кредитів')) await expect(card.locator('.bv-card-head ~ .btn-why.poor')).toBeVisible();
+              // аудит PR #849: протокол справді в роботі — інакше розкладка п47.2 лишилась би неперевіреною
+              if (state.includes('протокол у роботі')) await expect(card.locator('.rc-run .sci-bar')).toBeVisible();
               // аудит PR #832: рядок обраного (праворуч під «У роботі») не налазить на «У роботі», бюсти і найм
               const hits = await card.evaluate((c) => {
                 const sel = c.querySelector('[id^="sci-spec-"]')!.getBoundingClientRect();
