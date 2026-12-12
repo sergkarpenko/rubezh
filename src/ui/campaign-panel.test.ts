@@ -161,7 +161,17 @@ describe('п18.5: екрани кінця партії (рішення влас�
     expect($('campaign-score').textContent).toBe('1\u00a0350'); // «1 350», як у превʼю
     expect(scoreNumber(375)).toBe('375');
     expect(scoreNumber(1234567)).toBe('1\u00a0234\u00a0567');
-    expect($('campaign-score-lines').textContent).toBe(scoreLinesText(score));
+    // п47.4 (Т.460, ADR-0287 п. 3): чотири плитки — значок, число, множник; частина рядка — aria-label і title
+    const tiles = [...$('campaign-score-lines').querySelectorAll('.score-tile')];
+    expect(tiles.map((t) => [t.querySelector('b')?.textContent, t.querySelector('i')?.textContent])).toEqual([
+      ['3', '×100'],
+      ['5', '×150'],
+      ['4', '×50'],
+      ['400', '×0,25'],
+    ]);
+    expect(tiles.map((t) => t.getAttribute('aria-label')).join(' · ')).toBe(scoreLinesText(score));
+    expect(tiles.every((t) => t.getAttribute('role') === 'img' && t.getAttribute('title') === t.getAttribute('aria-label'))).toBe(true);
+    expect(tiles.map((t) => t.querySelectorAll('svg').length)).toEqual([1, 1, 1, 1]);
     // П8.3a: «Грати далі» сховало екран — рахунок лишається
     renderEndScreens(p, false, false);
     expect($('campaign-victory').classList.contains('hidden')).toBe(true);
@@ -184,7 +194,9 @@ describe('п18.5: екрани кінця партії (рішення влас�
     expect(b.campaign.score).toBeNull();
     expect(endScore(b).total).toBeGreaterThan(0); // ядро рахунку банкрутства не фіксує — рахуємо зараз
     renderEndScreens(b, false, true);
-    expect($('campaign-defeat-lines').textContent).toBe(scoreLinesText(endScore(b)));
+    expect([...$('campaign-defeat-lines').querySelectorAll('.score-tile')].map((t) => t.getAttribute('aria-label')).join(' · ')).toBe(
+      scoreLinesText(endScore(b))
+    );
   });
 });
 

@@ -261,6 +261,19 @@ for (const win of ALBUMS) {
       expect(errors, `${label}: помилки сторінки: ${errors.join(' | ')}`).toEqual([]);
     });
 
+    // п47.4 (Т.460, ADR-0287 п. 1): на дотику рядок «Клавіші» «Як грати» схований (pointer: coarse)
+    test(`п47.4: «Клавіші» схований на дотику — ${label}`, async ({ page }) => {
+      await page.addInitScript(() => {
+        localStorage.setItem('rubezh.settings.story', 'off');
+        localStorage.setItem('rubezh.settings.tutorial', 'off');
+      });
+      await page.goto('./');
+      await expect(page.locator('#help-screen .help-box')).toBeVisible();
+      await page.locator('#btn-help-tab-battle').tap();
+      await expect(page.locator('#help-battle')).toBeVisible();
+      await expect(page.locator('#help-battle .help-keys')).toBeHidden();
+    });
+
     test(`п38.4: «Збереження» з верху, верх перемоги досяжний — ${label}`, async ({ page }) => {
       const errors = watchErrors(page);
       await newGame(page);

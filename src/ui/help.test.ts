@@ -63,7 +63,7 @@ import { GEO_TABS_QUERY } from './geo-tabs';
 import { geoThemeIndex } from './music';
 import { DAY_FROM, DAY_TO } from './daylight';
 import { SKY_WEIGHTS } from './ambient';
-import { createHelp, isFirstVisit, type Help } from './help';
+import { HELP_KEYS, createHelp, isFirstVisit, type Help } from './help';
 
 const $ = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
 // п35.4 (Т.362): схема «Як грати» — role="img", її текст для диктора — aria-label
@@ -179,7 +179,8 @@ describe('П9.1: екран «Як грати» — контент з конст
     expect(text).toContain('O');
     expect(text).toContain('гель');
     expect(text).toContain('граната');
-    expect(text).toContain('V евакуація'); // П15.6: клавіша евакуації (Т.71) у довідці
+    // П15.6: клавіша евакуації (Т.71) у довідці; п47.4 (Т.460): слово — в aria-label значка клавіші
+    expect(document.querySelector('#help-battle .help-key[aria-label="V — евакуація"]')).not.toBeNull();
     expect(text).toContain('E');
     expect(text).toContain('Esc');
   });
@@ -371,9 +372,18 @@ describe('п24.6: вкладка «Бій» і «Час і старт»', () => 
       'розведіть два пальці або двічі тапніть поза зоною ходу — поле до ×2,5, тягніть пальцем — зсув, «Усе поле» — назад'
     );
     expect(t).toContain('без збільшення палець на полі гортає сторінку');
-    expect(t).toContain(
-      'S стимулятор · H снаряд / струмінь · D шашка · J глушник · R дія ролі · P «Позиція» · V евакуація · C заряд · E кінець ходу'
-    ); // п26.6: P (ADR-0215); п29.11: H, D, J (ADR-0245); п33.6: C (Т.348)
+    // п26.6: P (ADR-0215); п29.11: H, D, J (ADR-0245); п33.6: C (Т.348); п47.4 (Т.460, ADR-0287 п. 1): клавіша і значок,
+    // слово — у title і aria-label, на дотику рядок схований (CSS)
+    const keys = [...document.querySelectorAll<HTMLElement>('#help-battle .help-keys .help-key')];
+    expect(keys.map((k) => k.getAttribute('aria-label')).join(' · ')).toBe(
+      '1 — швидкий · 2 — прицільний · 3 — черга · O — дозор · M — гель · G — граната · S — стимулятор · H — снаряд / струмінь · ' +
+        'D — шашка · J — глушник · R — дія ролі · P — «Позиція» · V — евакуація · C — заряд · E — кінець ходу · Esc — скасувати'
+    );
+    expect(keys.every((k) => k.getAttribute('role') === 'img' && k.querySelector('kbd') && k.querySelector('svg.help-key-icon'))).toBe(
+      true
+    );
+    expect(keys.map((k) => k.title)).toEqual(HELP_KEYS.map(([, , w]) => w));
+    expect(keys.map((k) => k.textContent).join(' ')).toBe(HELP_KEYS.map(([k]) => k).join(' ')); // без слова — лише клавіша
     expect(t).toContain('«Авто» — авто-бій (з «Позицією» — у дозорі)');
     expect(t).toContain('Загін вибув (живих бійців на полі немає і жодного бійця не евакуйовано) — поразка');
     expect(t).toContain('у «Порятунку» — евакуйовано половину цивільних');

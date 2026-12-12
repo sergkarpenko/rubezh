@@ -284,6 +284,10 @@ function describeScenario(name: string, fn: (step: Step) => void): void {
   describePage(name, () => fn(scenarioSteps((n, f, t) => it(n, f, t))));
 }
 
+// п47.4 (Т.460, ADR-0287 п. 3): розклад рахунку — плитки; рядок дослівно — з їхніх aria-label
+const scoreTilesLabel = (id: string): string =>
+  [...document.getElementById(id)!.querySelectorAll('.score-tile')].map((t) => t.getAttribute('aria-label')).join(' · ');
+
 // Т.107: механізм повтору — окремо від сторінки. У повному прогоні (CI) кроки не повторюються, тож поломку
 // повтору ловить лише цей тест: кроки реєструються у фейковий `register`, і тест запускає їх як поодинці.
 describe('Т.107: scenarioSteps — крок поодинці проганяє попередні', () => {
@@ -1725,7 +1729,7 @@ describeScenario('п18.3: загроза 100 — поразка; перемог�
     expect($('campaign-victory').classList.contains('hidden')).toBe(true);
     expect($('campaign-defeat').classList.contains('hidden')).toBe(false);
     expect($('campaign-defeat-text').textContent).toMatch(/^Загроза Розриву досягла 100 на \d+-й добі\.$/);
-    expect($('campaign-defeat-lines').textContent).toMatch(/^зонди \d+ × 100 · місії \d+ × 150 · живі \d+ × 50 · кредити 0,25 × \d+$/);
+    expect(scoreTilesLabel('campaign-defeat-lines')).toMatch(/^зонди \d+ × 100 · місії \d+ × 150 · живі \d+ × 50 · кредити 0,25 × \d+$/);
     expect($('log').textContent).toContain('✗ Загроза Розриву досягла 100 — партію програно.');
     const clock = $('clock').textContent;
     passDay();
@@ -1770,7 +1774,7 @@ describeScenario('п18.3: загроза 100 — поразка; перемог�
       'Брама Розриву зачинена на 1-й добі. «Грати далі» — друга мета: закрити Розрив у районах і знищити його Серце.'
     );
     expect($('campaign-score').textContent).toBe('375');
-    expect($('campaign-score-lines').textContent).toBe('зонди 0 × 100 · місії 0 × 150 · живі 6 × 50 · кредити 0,25 × 300');
+    expect(scoreTilesLabel('campaign-score-lines')).toBe('зонди 0 × 100 · місії 0 × 150 · живі 6 × 50 · кредити 0,25 × 300');
     btn('btn-continue').click();
     expect($('campaign-victory').classList.contains('hidden')).toBe(true);
     expect($('log').textContent).toContain('Партію продовжено');
@@ -1843,7 +1847,7 @@ describeScenario('п18.3: загроза 100 — поразка; перемог�
     expect($('campaign-first-score').textContent).toBe(
       'Брама Розриву — 1-а доба, рахунок 375 · Серце Розриву — 1-а доба, рахунок 1\u00a0125'
     );
-    expect($('campaign-score-lines').textContent).toBe('зонди 0 × 100 · місії 8 × 150 · живі 6 × 50 · кредити 0,25 × 400');
+    expect(scoreTilesLabel('campaign-score-lines')).toBe('зонди 0 × 100 · місії 8 × 150 · живі 6 × 50 · кредити 0,25 × 400');
     expect($('campaign-goal').textContent).toContain('Аватара Голосу знищено — кампанію завершено.');
     // п33.3 (ADR-0265 п. 1, 4): «Грати далі» немає — «Тримати місто»: місто живе далі, рахунок третьої перемоги лишається
     expect($('btn-continue').classList.contains('hidden')).toBe(true);
@@ -2579,7 +2583,7 @@ describePage('Т.98: гарячі клавіші геосцени D / T / N', ()
     expect($('help-screen').textContent).toContain('T — «+1 тік (30 хв)»');
     expect($('help-screen').textContent).toContain('D — «+1 доба»');
     expect($('help-screen').textContent).toContain('«Наступний крок» (N)');
-    expect($('help-screen').textContent).toContain('Esc скасувати');
+    expect(document.querySelector('#help-battle .help-key[aria-label="Esc — скасувати"]')).not.toBeNull(); // п47.4: слово — в aria-label
     btn('btn-help-close').click();
   });
 

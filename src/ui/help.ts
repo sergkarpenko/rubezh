@@ -21,6 +21,7 @@ import {
 } from '../core/combat';
 import { WEAPONS, WEAPON_IDS } from '../core/weapons';
 import { ZOOM_MAX } from './field-zoom';
+import { iconSvgHtml, type IconName } from './icons';
 import { FIGHTER_REPAIR_COST, MAX_FIGHTERS } from '../core/intercept';
 import {
   REGION_NAMES,
@@ -328,6 +329,31 @@ function weaponText(id: (typeof WEAPON_IDS)[number]): string {
   const name = w.name.slice(w.name.indexOf('«')); // «Гарт», «Шквал» … — назва без типу
   return '<b>' + name + '</b> ' + range(w.damage) + ' / ' + w.range;
 }
+// п47.4 (Т.460, ADR-0287 п. 1): рядок «Клавіші» — клавіша і значок дії (той самий, що на кнопці тулбара), без слова:
+// слово — у підказці (title) і aria-label; на дотику рядок схований (CSS, pointer: coarse). Висота вкладки не росте (гейт висоти).
+export const HELP_KEYS: readonly (readonly [key: string, icon: IconName, word: string])[] = [
+  ['1', 'snap', 'швидкий'],
+  ['2', 'aimed', 'прицільний'],
+  ['3', 'auto', 'черга'],
+  ['O', 'ow', 'дозор'],
+  ['M', 'medkit', 'гель'],
+  ['G', 'grenade', 'граната'],
+  ['S', 'stim', 'стимулятор'],
+  ['H', 'shell', 'снаряд / струмінь'],
+  ['D', 'smoke', 'шашка'],
+  ['J', 'jammer', 'глушник'],
+  ['R', 'dash', 'дія ролі'],
+  ['P', 'position', '«Позиція»'],
+  ['V', 'evac', 'евакуація'],
+  ['C', 'charge', 'заряд'],
+  ['E', 'end', 'кінець ходу'],
+  ['Esc', 'cancel', 'скасувати'],
+];
+function keysHtml(): string {
+  const key = ([k, icon, word]: (typeof HELP_KEYS)[number]): string =>
+    `<span class="help-key" role="img" aria-label="${k} — ${word}" title="${word}"><kbd>${k}</kbd>${iconSvgHtml(icon, 'help-key-icon')}</span>`;
+  return '<li class="help-keys"><b>Клавіші</b>: ' + HELP_KEYS.map(key).join(' ') + '</li>';
+}
 function battleHtml(): string {
   const k = ENEMY_KINDS;
   return (
@@ -336,7 +362,7 @@ function battleHtml(): string {
     '<li><b>Мишею</b>: клік по бійцю чи його картці в смузі загону — вибір (Q — наступний); клік по клітинці — шлях і ціна в AP, повторний — хід; клік по демону — меню пострілів; «Авто» — авто-бій (з «Позицією» — у дозорі), «Стоп» — вручну; колесо чи щипок трекпада — масштаб до ×' +
     String(ZOOM_MAX).replace('.', ',') +
     '.</li>' +
-    '<li><b>Клавіші</b>: <b>1</b> швидкий · <b>2</b> прицільний · <b>3</b> черга · <b>O</b> дозор · <b>M</b> гель · <b>G</b> граната · <b>S</b> стимулятор · <b>H</b> снаряд / струмінь · <b>D</b> шашка · <b>J</b> глушник · <b>R</b> дія ролі · <b>P</b> «Позиція» · <b>V</b> евакуація · <b>C</b> заряд · <b>E</b> кінець ходу · <b>Esc</b> скасувати.</li>' +
+    keysHtml() +
     // field-zoom.ts: подвійний тап у клітинку з прев’ю (зона ходу, ціль) — тап-тап дії, а не масштаб (аудит PR #570)
     '<li><b>Дотиком</b>: те саме тапом (тап — прев’ю, повторний тап — дія); розведіть два пальці або двічі тапніть поза зоною ходу — поле до ×' +
     String(ZOOM_MAX).replace('.', ',') +

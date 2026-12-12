@@ -26,6 +26,7 @@ import { TICK_MINUTES, geoDay } from '../core/geo';
 import { CHAMPION_TROPHY_NAME, KEY_PROJECTS, missingTrophies, type ProjectDef } from '../core/research';
 import type { Party } from '../core/save';
 import { el } from './dom';
+import { iconSvgHtml, type IconName } from './icons';
 import { REGION_IN, hoursText, plural, ticksText } from './text';
 
 export type ThreatLevel = '' | 'warn' | 'crit';
@@ -334,25 +335,46 @@ export function firstVictoryText(party: Party): string | null {
 }
 
 // Розклад рахунку: «зонди 3 × 100 · місії 5 × 150 · живі 4 × 50 · кредити 0,25 × 400».
+// п47.4 (Т.460, ADR-0287 п. 3): на екрані — чотири плитки (значок, число, множник); слово кожної — у title
+// й aria-label плитки (частина рядка дослівно), сам рядок — scoreLinesText (тести, диктор — через плитки).
+type ScorePart = { icon: IconName; count: string; mult: string; label: string };
+function scoreParts(s: CampaignScore): ScorePart[] {
+  const money = String(SCORE_PER_MONEY).replace('.', ',');
+  return [
+    {
+      icon: 'probe',
+      count: String(s.probesShotDown),
+      mult: String(SCORE_PER_PROBE_SHOT_DOWN),
+      label: 'зонди ' + s.probesShotDown + ' × ' + SCORE_PER_PROBE_SHOT_DOWN,
+    },
+    {
+      icon: 'battle',
+      count: String(s.missionsWon),
+      mult: String(SCORE_PER_MISSION_WON),
+      label: 'місії ' + s.missionsWon + ' × ' + SCORE_PER_MISSION_WON,
+    },
+    {
+      icon: 'squad',
+      count: String(s.veteransAlive),
+      mult: String(SCORE_PER_VETERAN_ALIVE),
+      label: 'живі ' + s.veteransAlive + ' × ' + SCORE_PER_VETERAN_ALIVE,
+    },
+    { icon: 'finance', count: scoreNumber(s.moneyLeft), mult: money, label: 'кредити ' + money + ' × ' + s.moneyLeft },
+  ];
+}
 export function scoreLinesText(s: CampaignScore): string {
-  return (
-    'зонди ' +
-    s.probesShotDown +
-    ' × ' +
-    SCORE_PER_PROBE_SHOT_DOWN +
-    ' · місії ' +
-    s.missionsWon +
-    ' × ' +
-    SCORE_PER_MISSION_WON +
-    ' · живі ' +
-    s.veteransAlive +
-    ' × ' +
-    SCORE_PER_VETERAN_ALIVE +
-    ' · кредити ' +
-    String(SCORE_PER_MONEY).replace('.', ',') +
-    ' × ' +
-    s.moneyLeft
-  );
+  return scoreParts(s)
+    .map((x) => x.label)
+    .join(' · ');
+}
+export function scoreTilesHtml(s: CampaignScore): string {
+  return scoreParts(s)
+    .map(
+      (x) =>
+        `<span class="score-tile" role="img" aria-label="${x.label}" title="${x.label}">${iconSvgHtml(x.icon, 'score-tile-icon')}` +
+        `<b>${x.count}</b><i>×${x.mult}</i></span>`
+    )
+    .join('');
 }
 
 // Число рахунку з пробілом розрядів, як у превʼю («1 250»; нерозривний вузький пробіл не потрібен — звичайний нерозривний).
@@ -510,7 +532,7 @@ export function renderEndScreens(party: Party, victoryShown: boolean, defeatShow
     el('campaign-first-score').textContent = first ?? '';
     el('campaign-first-score').classList.toggle('hidden', first === null);
     el('campaign-score').textContent = scoreNumber(s.total);
-    el('campaign-score-lines').textContent = scoreLinesText(s);
+    el('campaign-score-lines').innerHTML = scoreTilesHtml(s);
     // п40.3 (поліпшення 2 на картці п40.3): перемога в облозі — шкала з 10 заповнених клітинок над рахунком
     const bar = el('campaign-siege-bar');
     const siegeWon = siegeLatest(party.campaign) && party.campaign.siege?.score !== undefined;
@@ -521,7 +543,7 @@ export function renderEndScreens(party: Party, victoryShown: boolean, defeatShow
     const s = endScore(party);
     el('campaign-defeat-text').textContent = defeatText(party);
     el('campaign-defeat-score').textContent = scoreNumber(s.total);
-    el('campaign-defeat-lines').textContent = scoreLinesText(s);
+    el('campaign-defeat-lines').innerHTML = scoreTilesHtml(s);
     // п33.6 (ADR-0265 п. 4, 7; Т.348): «Тримати місто» — рядок «Протримались N діб» під рахунком
     const held = party.campaign.third?.holdDay !== undefined;
     el('campaign-defeat-held').textContent = held ? heldText(party) + '.' : '';
