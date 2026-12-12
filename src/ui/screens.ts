@@ -181,7 +181,7 @@ function scenarioDialogHtml(): string {
     '<div class="scenario-list">' +
     SCENARIOS.map((s) => {
       const url = storySceneUrl(SCENARIO_SCENES[s.id]);
-      const img = url === null ? '' : `<img class="scenario-scene" src="${url}" alt="" aria-hidden="true" loading="lazy" decoding="async">`;
+      const img = url === null ? '' : `<img class="scenario-scene" src="${esc(url)}" alt="" loading="lazy" decoding="async">`;
       return (
         `<button class="scenario-item" data-scenario="${s.id}" title="${esc(s.desc)}" aria-label="${esc(s.title + '. ' + s.desc)}">` +
         img +
@@ -389,8 +389,11 @@ export function createScreens(deps: ScreensDeps): Screens {
     b.onclick = () => {
       const desc = b.querySelector<HTMLElement>('.scenario-desc');
       const before = desc?.textContent ?? '';
+      const label = b.getAttribute('aria-label'); // п48.4 (аудит PR #862): мітка перекриває вміст — стан «зайнято» і в ній
+      const title = b.querySelector<HTMLElement>('.scenario-title')?.textContent ?? '';
       const buttons = [...scenarioDialog.querySelectorAll<HTMLButtonElement>('button')];
       if (desc !== null) desc.textContent = SCENARIO_BUSY_TEXT;
+      b.setAttribute('aria-label', title + '. ' + SCENARIO_BUSY_TEXT);
       b.classList.add('busy');
       b.setAttribute('aria-busy', 'true');
       for (const x of buttons) x.disabled = true;
@@ -401,6 +404,7 @@ export function createScreens(deps: ScreensDeps): Screens {
         } finally {
           // аудит PR #842: і після винятку вікно не лишається з вимкненими кнопками — старт робочий, як до п46.5
           if (desc !== null) desc.textContent = before;
+          if (label !== null) b.setAttribute('aria-label', label);
           b.classList.remove('busy');
           b.removeAttribute('aria-busy');
           for (const x of buttons) x.disabled = false;

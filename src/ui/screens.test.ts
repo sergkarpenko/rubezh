@@ -474,6 +474,7 @@ describe('Т.218: «Сценарії для перевірки» — посил�
       gate.click();
       // п46.5 (ADR-0286): до кадру — напис «Бот веде партію…», кнопки вікна вимкнено, бот ще не почав
       expect(gate.querySelector('.scenario-desc')!.textContent).toBe(SCENARIO_BUSY_TEXT);
+      expect(gate.getAttribute('aria-label')).toBe('Перед Брамою. ' + SCENARIO_BUSY_TEXT); // п48.4: і для скрінрідера
       expect(gate.classList.contains('busy')).toBe(true);
       expect([...document.querySelectorAll<HTMLButtonElement>('#scenario-dialog button')].every((b) => b.disabled)).toBe(true);
       expect(deps.onScenario).not.toHaveBeenCalled();
@@ -498,6 +499,7 @@ describe('Т.218: «Сценарії для перевірки» — посил�
       expect($('start-note').textContent).toBe(SCENARIO_FAILED_TEXT);
       // невдача повертає опис пункту й кнопки — вікно можна відкрити знову
       expect(edge.querySelector('.scenario-desc')!.textContent).toBe(edgeDesc);
+      expect(edge.getAttribute('aria-label')).toContain(' — '); // п48.4: повна мітка повернулась
       expect(edge.classList.contains('busy')).toBe(false);
       expect(edge.disabled).toBe(false);
     } finally {
