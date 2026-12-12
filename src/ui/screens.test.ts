@@ -5,7 +5,17 @@
 // rAF-анімацій (idle → 0 перерисовок, ADR-0029). Повний флоу із сейвами —
 // у src/main.ui.test.ts (там живе панель збереження).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CONTINUE_FAILED_TEXT, PRESET_TEXT, SCENARIO_BUSY_TEXT, SCENARIO_FAILED_TEXT, createScreens, type ScreensDeps } from './screens';
+import {
+  CONTINUE_FAILED_TEXT,
+  PRESET_TEXT,
+  SCENARIO_BUSY_TEXT,
+  SCENARIO_FAILED_TEXT,
+  SCENARIO_SCENES,
+  createScreens,
+  scenarioShortDesc,
+  type ScreensDeps,
+} from './screens';
+import { SCENARIOS } from '../core/scenarios';
 
 // Т.218: складність у «Новій партії» — радіогрупа карток (обрана / вибрати)
 function presetOf(): string | undefined {
@@ -431,6 +441,27 @@ describe('Т.218: «Сценарії для перевірки» — посил�
     expect(deps.onScenario).not.toHaveBeenCalled();
   });
 
+  it('п48.4: мініатюра сцени віхи над назвою, опис — перша частина; повний — у підказці й aria-label', () => {
+    createScreens(makeDeps()).showStart();
+    btn('btn-start-scenarios').click();
+    const items = [...document.querySelectorAll<HTMLButtonElement>('#scenario-dialog .scenario-item')];
+    for (const b of items) {
+      const s = SCENARIOS.find((x) => x.id === b.dataset.scenario)!;
+      const img = b.querySelector<HTMLImageElement>('img.scenario-scene');
+      expect(img, s.id).not.toBeNull();
+      expect(img!.getAttribute('src'), s.id).toContain(SCENARIO_SCENES[s.id]);
+      expect(img!.getAttribute('alt')).toBe('');
+      expect(b.firstElementChild).toBe(img);
+      expect(b.title).toBe(s.desc);
+      expect(b.getAttribute('aria-label')).toBe(s.title + '. ' + s.desc);
+      const short = b.querySelector('.scenario-desc')!.textContent!;
+      expect(short).toBe(scenarioShortDesc(s.desc));
+      expect(short).not.toMatch(/ — |доба\)/);
+      expect(s.desc.startsWith(short)).toBe(true);
+    }
+    expect(items.find((b) => b.dataset.scenario === 'gate')!.querySelector('.scenario-desc')!.textContent).toBe('«Ключ брами» завершено');
+  });
+
   it('вибір віхи — onScenario з id і перехід у гру; невдача — банер на стартовому екрані', () => {
     vi.useFakeTimers();
     try {
@@ -443,6 +474,7 @@ describe('Т.218: «Сценарії для перевірки» — посил�
       gate.click();
       // п46.5 (ADR-0286): до кадру — напис «Бот веде партію…», кнопки вікна вимкнено, бот ще не почав
       expect(gate.querySelector('.scenario-desc')!.textContent).toBe(SCENARIO_BUSY_TEXT);
+      expect(gate.getAttribute('aria-label')).toBe('Перед Брамою. ' + SCENARIO_BUSY_TEXT); // п48.4: і для скрінрідера
       expect(gate.classList.contains('busy')).toBe(true);
       expect([...document.querySelectorAll<HTMLButtonElement>('#scenario-dialog button')].every((b) => b.disabled)).toBe(true);
       expect(deps.onScenario).not.toHaveBeenCalled();
@@ -467,6 +499,7 @@ describe('Т.218: «Сценарії для перевірки» — посил�
       expect($('start-note').textContent).toBe(SCENARIO_FAILED_TEXT);
       // невдача повертає опис пункту й кнопки — вікно можна відкрити знову
       expect(edge.querySelector('.scenario-desc')!.textContent).toBe(edgeDesc);
+      expect(edge.getAttribute('aria-label')).toContain(' — '); // п48.4: повна мітка повернулась
       expect(edge.classList.contains('busy')).toBe(false);
       expect(edge.disabled).toBe(false);
     } finally {

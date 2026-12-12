@@ -12,6 +12,8 @@ import { DIFFICULTY_MULTIPLIERS, type DifficultyPreset } from '../core/campaign'
 import { iconSvgHtml, type IconName } from './icons';
 import { SCENARIOS, type ScenarioId } from '../core/scenarios';
 import { el } from './dom';
+import { esc } from './enemy-menu';
+import { storySceneUrl } from './story-card';
 import logoUrl from '../../assets/logo.webp';
 import startBgUrl from '../../assets/start-bg.webp';
 
@@ -152,6 +154,24 @@ export const PRESET_TEXT: Readonly<Record<DifficultyPreset, string>> = {
   складний: 'Бійці слабші (HP ×0,9), дотація, премії, найм і ціни науки ×0,9',
 };
 
+// п48.4 (Т.468, ADR-0288 п. B; макет п48.1 `t465/`): мініатюра наявної сцени віхи (assets/scenes/, ядро не змінюється)
+export const SCENARIO_SCENES: Record<ScenarioId, string> = {
+  kinds: 'first-probe',
+  arsenal: 'rift-anatomy',
+  assault: 'siege-assault',
+  gate: 'gate-key',
+  'gate-retry': 'gate-bearing',
+  edge: 'finale-lost',
+  fleet: 'second-goal',
+  heart: 'heart-open',
+  source: 'sortie-3',
+};
+
+/** п48.4: опис пункту у вікні — перша частина `desc` (до « — », без доби в дужках); повний — у підказці й aria-label. */
+export function scenarioShortDesc(desc: string): string {
+  return desc.split(' — ')[0];
+}
+
 // Т.218: вікно «Сценарії для перевірки» — віхи `SCENARIOS` (src/core/scenarios.ts; з п30.10 — дев'ять).
 function scenarioDialogHtml(): string {
   return (
@@ -159,11 +179,16 @@ function scenarioDialogHtml(): string {
     '<h2>Сценарії для перевірки</h2>' +
     '<p class="dialog-hint">Партію з фіксованого сіду до віхи доводить бот; ваші збереження не змінюються.</p>' +
     '<div class="scenario-list">' +
-    SCENARIOS.map(
-      (s) =>
-        `<button class="scenario-item" data-scenario="${s.id}"><span class="scenario-title">${s.title}</span>` +
-        `<span class="scenario-desc">${s.desc}</span></button>`
-    ).join('') +
+    SCENARIOS.map((s) => {
+      const url = storySceneUrl(SCENARIO_SCENES[s.id]);
+      const img = url === null ? '' : `<img class="scenario-scene" src="${esc(url)}" alt="" loading="lazy" decoding="async">`;
+      return (
+        `<button class="scenario-item" data-scenario="${s.id}" title="${esc(s.desc)}" aria-label="${esc(s.title + '. ' + s.desc)}">` +
+        img +
+        `<span class="scenario-title">${s.title}</span>` +
+        `<span class="scenario-desc">${esc(scenarioShortDesc(s.desc))}</span></button>`
+      );
+    }).join('') +
     '</div>' +
     '<div class="dialog-actions"><button id="btn-scenario-cancel">Скасувати</button></div>' +
     '</div>'
@@ -364,8 +389,11 @@ export function createScreens(deps: ScreensDeps): Screens {
     b.onclick = () => {
       const desc = b.querySelector<HTMLElement>('.scenario-desc');
       const before = desc?.textContent ?? '';
+      const label = b.getAttribute('aria-label'); // п48.4 (аудит PR #862): мітка перекриває вміст — стан «зайнято» і в ній
+      const title = b.querySelector<HTMLElement>('.scenario-title')?.textContent ?? '';
       const buttons = [...scenarioDialog.querySelectorAll<HTMLButtonElement>('button')];
       if (desc !== null) desc.textContent = SCENARIO_BUSY_TEXT;
+      b.setAttribute('aria-label', title + '. ' + SCENARIO_BUSY_TEXT);
       b.classList.add('busy');
       b.setAttribute('aria-busy', 'true');
       for (const x of buttons) x.disabled = true;
@@ -376,6 +404,7 @@ export function createScreens(deps: ScreensDeps): Screens {
         } finally {
           // аудит PR #842: і після винятку вікно не лишається з вимкненими кнопками — старт робочий, як до п46.5
           if (desc !== null) desc.textContent = before;
+          if (label !== null) b.setAttribute('aria-label', label);
           b.classList.remove('busy');
           b.removeAttribute('aria-busy');
           for (const x of buttons) x.disabled = false;
