@@ -6,6 +6,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { AI_WAIT_LIMIT, RETREAT_HP } from '../core/ai';
 import { AMBUSH_CHANCE } from '../core/landing';
+import { enemyFaceStyle } from './enemy-menu';
 import htmlRaw from '../../index.html?raw';
 // П10.2: version з package.json — єдине джерело числа (урок П9.1); тест
 // звіряє показ екрана з ним, дублювати версію в твердженні не можна.
@@ -41,7 +42,7 @@ import { ALLY_PACT_THREAT, DEAL_DAYS, PATRON_DAY, STORY_CARDS, STORY_MONEY, STOR
 import { DOCTRINE_ACCURACY, DOCTRINE_AID_BONUS, DOCTRINE_ASSAULT_AP, DOCTRINE_OVERWATCH, DOCTRINE_WINS } from '../core/doctrine';
 import { SEAL_RETRY_MINUTES, SEAL_RETURN_TRUST } from '../core/second-goal';
 import { HEART_ENEMIES, HEART_ESCORT, NODE_HP } from '../core/assault';
-import { ENEMY_KINDS, VOICE_DAMAGE, VOICE_EVERY } from '../core/enemies';
+import { ENEMY_KINDS, ENEMY_NAMES, VOICE_DAMAGE, VOICE_EVERY, type EnemyKind } from '../core/enemies';
 import { FINALE_ESCORT, FINALE_ESCORT_BY_PRESET, SORTIES, SORTIE_ENEMIES, SORTIE_TURN_LIMIT } from '../core/third-goal';
 import { BETRAYAL_FINALE_TURNS, BETRAYAL_FINALE_TURNS_EASY, RITUAL_CIRCLES } from '../core/betrayal';
 import { dayOrd } from './help-schemes';
@@ -721,6 +722,46 @@ describe('п29.10: «Спорядження» у вкладці «Вороги �
     expect(t).toContain('Броня — одна на бійця: легка +1 HP і +2 AP, важка −1 від влучання і −2 AP.');
     expect(t).toContain('шашка казана (D) — хмара хрестом на 3 ходи');
     expect(t).toContain('глушник «Кузні» (J) — голем і трутні в радіусі 3');
+  });
+});
+
+// п48.3 (Т.467, ADR-0288 A; рішення власника «Усі 3 · місц. час · фаза»): бюст кожного ворога й боса з атласу бюстів
+// поруч із назвою; бюст — aria-hidden з підписом у title, ряд атласу — як у меню ворога (enemyFaceStyle)
+describe('п48.3: бюсти у «Ворогах і спорядженні»', () => {
+  it('чотири істоти й чотири пункти босів — з бюстом перед назвою, без маркера', () => {
+    freshHelp();
+    const lists = [...$('help-foes').querySelectorAll<HTMLElement>('ul.help-faces')];
+    expect(lists.map((u) => u.previousElementSibling?.textContent)).toEqual(['Нові істоти', 'Боси']);
+    const rows = lists.flatMap((u) => [...u.querySelectorAll<HTMLElement>(':scope > li')]);
+    expect(rows).toHaveLength(8);
+    const kinds: EnemyKind[] = ['swarm', 'bomber', 'shadow', 'caster', 'avatar', 'queen', 'warden', 'avatar'];
+    rows.forEach((li, i) => {
+      const face = li.firstElementChild as HTMLElement;
+      expect(face.classList.contains('help-face')).toBe(true);
+      expect(face.getAttribute('aria-hidden')).toBe('true');
+      expect(face.getAttribute('title')).toBeTruthy();
+      expect(face.nextElementSibling?.tagName).toBe('B');
+      expect(face.getAttribute('style')).toBe(
+        new DOMParser()
+          .parseFromString('<i style="' + enemyFaceStyle(kinds[i], '') + '"></i>', 'text/html')
+          .body.firstElementChild!.getAttribute('style')
+      );
+    });
+    expect(rows.map((li) => li.querySelector('b')?.textContent)).toEqual([
+      'Трутні',
+      'Підривник',
+      'Привид',
+      'Заклинач',
+      'Друга стадія',
+      ENEMY_KINDS.queen.name + ' ' + ENEMY_NAMES.queen[0],
+      ENEMY_KINDS.warden.name + ' ' + ENEMY_NAMES.warden[0],
+      ENEMY_KINDS.avatar.name + ' ' + ENEMY_NAMES.avatar[0],
+    ]);
+  });
+
+  it('CSS: бюст 40 px обтікається текстом, список без маркерів', () => {
+    expect(htmlRaw).toMatch(/\.help-cols ul\.help-faces \{[^}]*list-style: none/);
+    expect(htmlRaw).toMatch(/\.help-face \{[^}]*float: left;[^}]*width: 40px;[^}]*height: 40px/);
   });
 });
 

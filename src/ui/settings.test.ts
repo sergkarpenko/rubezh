@@ -10,7 +10,17 @@ import { createSound, SOUND_KEY, type SoundStore } from './audio';
 // П14.8 (ADR-0073): тумблер «Анімація» — справжній ambient-модуль (єдине
 // джерело стану, патерн звуку); jsdom без rAF — typeof-гейт no-op.
 import { AMBIENT_KEY, createAmbient, type AmbientStore } from './ambient';
-import { createSettings, MOTION_NOTE, THEME_NOTE, type SettingsAmbient, type SettingsSound, type SettingsTheme } from './settings';
+import {
+  createSettings,
+  MOTION_NOTE,
+  SETTINGS_NOTE,
+  THEME_NOTE,
+  TUTORIAL_NOTE,
+  themeSwatchColors,
+  type SettingsAmbient,
+  type SettingsSound,
+  type SettingsTheme,
+} from './settings';
 
 // Скелет — той самий id, що й в index.html (контент генерує модуль).
 const SKELETON = '<section id="settings-dialog" class="hidden"></section>';
@@ -313,7 +323,11 @@ describe('п24.5: тумблер «Навчання» у «Налаштуван�
     const tut = stub();
     const st = createSettings({ sound: stub(), ambient: stub(), tutorial: tut });
     st.open();
-    expect($('settings-dialog').textContent).toContain('Картки-підказки за першими подіями партії.');
+    // п48.3 (ADR-0288 C): опис розділу — підказка заголовка, не рядок у вікні
+    expect($('settings-dialog').textContent).not.toContain('Картки-підказки за першими подіями партії.');
+    expect([...document.querySelectorAll('#settings-dialog h3')].find((h) => h.textContent === 'Навчання')?.getAttribute('title')).toBe(
+      TUTORIAL_NOTE
+    );
     expect(btn('settings-tutorial').textContent).toBe('Навчання: увімк');
     btn('settings-tutorial').click();
     expect(tut.on).toBe(false);
@@ -365,7 +379,7 @@ describe('п28.4: перемикач теми у «Налаштуваннях»'
       'Тема',
       'Навчання',
     ]);
-    expect($('settings-theme').previousElementSibling?.textContent).toBe(THEME_NOTE);
+    expect($('settings-theme').previousElementSibling?.getAttribute('title')).toBe(THEME_NOTE); // п48.3: опис — у підказці
     expect([...$('settings-theme').querySelectorAll('button')].map((b) => b.textContent)).toEqual([
       'Неон + латунь',
       'Світанок',
@@ -387,5 +401,39 @@ describe('п28.4: перемикач теми у «Налаштуваннях»'
     cur = 'dawn';
     s.open(); // відкриття синхронізує позначку зі станом модуля тем
     expect(pressed()).toEqual(['false', 'true', 'false']);
+  });
+});
+
+// п48.3 (Т.467, ADR-0288 C; рішення власника «Усі 3 · місц. час · фаза»): описи під розділами прибрано, один рядок
+// «Зберігається в браузері, поза сейвом.»; кнопки теми — зі смужкою кольорів своєї теми з палітри канви
+describe('п48.3: «Налаштування» без описів, смужки тем', () => {
+  beforeEach(() => {
+    document.body.innerHTML = SKELETON;
+  });
+
+  it('під розділами немає абзаців-описів; рядок про збереження — один, перед «Закрити»', () => {
+    const themeDep: SettingsTheme = { current: () => 'neon', set: vi.fn() };
+    createSettings({ sound: mockSound(true), ambient: mockAmbient(true), theme: themeDep, tutorial: mockSound(true) });
+    const ps = [...document.querySelectorAll<HTMLElement>('#settings-dialog p')].filter((p) => !p.classList.contains('hidden'));
+    expect(ps.map((p) => p.textContent)).toEqual([SETTINGS_NOTE]);
+    expect(SETTINGS_NOTE).toBe('Зберігається в браузері, поза сейвом.');
+    expect($('settings-dialog').textContent?.match(/поза сейвом/g)).toHaveLength(1);
+    expect($('settings-note').nextElementSibling?.querySelector('#settings-close')).not.toBeNull();
+    for (const h of document.querySelectorAll('#settings-dialog h3')) expect(h.getAttribute('title')).toBeTruthy();
+  });
+
+  it('кожна кнопка теми — смужка трьох кольорів своєї палітри (aria-hidden), назва — текстом', () => {
+    const themeDep: SettingsTheme = { current: () => 'dawn', set: vi.fn() };
+    createSettings({ sound: mockSound(true), ambient: mockAmbient(true), theme: themeDep });
+    const ids = ['neon', 'dawn', 'brass'] as const;
+    for (const id of ids) {
+      const sw = $('settings-theme-' + id).querySelector<HTMLElement>('.theme-swatch')!;
+      expect(sw.getAttribute('aria-hidden')).toBe('true');
+      const style = sw.getAttribute('style') ?? '';
+      const colors = themeSwatchColors(id);
+      expect(colors).toHaveLength(3);
+      for (const c of colors) expect(style).toContain(c);
+    }
+    expect(new Set(ids.map((id) => themeSwatchColors(id).join()))).toHaveProperty('size', 3); // у кожної теми своя смужка
   });
 });
