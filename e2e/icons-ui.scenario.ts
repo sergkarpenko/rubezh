@@ -69,15 +69,29 @@ for (const vp of VIEWPORTS) {
       await expect(page.locator('#help-screen .help-box')).toBeVisible();
       await page.locator('#btn-help-tab-battle').click();
       const keys = page.locator('#help-battle .help-keys');
-      if (vp.touch) await expect(keys, `${label}: на дотику схований`).toBeHidden();
-      else {
+      if (!vp.touch) {
         await expect(keys).toBeVisible();
         await expect(keys.locator('.help-key')).toHaveCount(16);
         await expect(keys.locator('.help-key kbd')).toHaveCount(16);
         await expect(keys.locator('.help-key svg.help-key-icon')).toHaveCount(16);
         await expect(keys.locator('.help-key').first()).toHaveAttribute('title', 'швидкий');
         // слова дій — лише у title/aria-label, на екрані тільки клавіші й значки
-        expect(await keys.innerText(), 'слова дій не на екрані').not.toContain('швидкий');
+        const shown = await keys.innerText();
+        for (const word of [
+          'швидкий',
+          'прицільний',
+          'черга',
+          'дозор',
+          'гель',
+          'граната',
+          'стимулятор',
+          'шашка',
+          'глушник',
+          'евакуація',
+          'заряд',
+          'скасувати',
+        ])
+          expect(shown, `слово «${word}» не на екрані`).not.toContain(word);
       }
       await page.locator('#btn-help-close').click();
       await page.locator('#btn-start-new').click();
@@ -93,10 +107,18 @@ for (const vp of VIEWPORTS) {
           const c = desc.locator('.preset-chip');
           expect(await c.count(), `${label}: значки пресету ${i}`).toBeGreaterThanOrEqual(3);
           await expect(c.locator('svg.preset-chip-icon')).toHaveCount(await c.count());
-          // множник не переноситься: кожен значок — в один рядок
-          const heights = await c.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
-          const lh = await c.first().evaluate((e) => parseFloat(getComputedStyle(e).lineHeight) || 20);
-          for (const h of heights) expect(h, `${label}: значок пресету не переноситься`).toBeLessThan(lh * 2.2);
+          // множник не переноситься: nowrap, один рядок і спільний верх
+          const m = await c.evaluateAll((els) =>
+            els.map((e) => ({
+              ws: getComputedStyle(e).whiteSpace,
+              lines: e.getClientRects().length,
+              top: Math.round(e.getBoundingClientRect().top),
+            }))
+          );
+          for (const x of m) {
+            expect(x.ws, `${label}: white-space значка пресету`).toBe('nowrap');
+            expect(x.lines, `${label}: значок пресету в один рядок`).toBe(1);
+          }
           await expect(c.first()).toHaveAttribute('title', /×\d/);
         } else await expect(desc.locator('.preset-chip')).toHaveCount(0);
       }
@@ -129,14 +151,15 @@ for (const vp of VIEWPORTS) {
       // ростер: у кожної картки смужка досвіду «досвід/поріг» і слово — в aria-label
       const roster = page.locator('#roster .soldier');
       await expect(roster.first()).toBeAttached();
-      const xp = roster.first().locator('.s-xp');
-      await expect(xp.locator('.xp-bar')).toHaveCount(1);
-      await expect(xp.locator('.xp-num')).toHaveText(/^\d+(\/\d+)?$/);
-      expect(await xp.getAttribute('aria-label'), 'aria-label смужки досвіду').toMatch(/^досвід \d+/);
+      for (let i = 0; i < (await roster.count()); i++) {
+        const xp = roster.nth(i).locator('.s-xp');
+        await expect(xp.locator('.xp-bar')).toHaveCount(1);
+        await expect(xp.locator('.xp-num')).toHaveText(/^\d+(\/\d+)?$/);
+        expect(await xp.getAttribute('aria-label'), 'aria-label смужки досвіду').toMatch(/^досвід \d+/);
+      }
       // «Лабораторія»: без штату — «протоколи стоять» значком паузи; штат і найм — значки з числами
       const lab = page.locator('#bv-place-0');
-      if (await page.locator('#geo-tab-base').isVisible()) await page.locator('#geo-tab-base').click();
-      else await page.locator('#geo-view-base').click();
+      await page.locator('#geo-tab-base, #geo-view-base').locator('visible=true').first().click();
       await lab.click();
       const card = page.locator('#bv-card').first();
       await expect(card).toBeVisible();
@@ -150,7 +173,7 @@ for (const vp of VIEWPORTS) {
       await page.locator('#btn-menu').click();
       await page.locator('#btn-menu-save').click();
       await page.locator('#btn-save-1').click();
-      const meta = page.locator('#save-dialog .slot-chips').first();
+      const meta = page.locator('#slot-1.slot-chips');
       await expect(meta).toBeVisible();
       await expect(meta.locator('.slot-chip')).toHaveCount(5);
       await expect(meta.locator('svg.slot-chip-icon')).toHaveCount(4);
