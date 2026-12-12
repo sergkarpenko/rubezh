@@ -733,8 +733,8 @@ describeScenario('критичний флоу економіки: найм → �
 
   step('місія: тіки до вікна, запуск, час заблоковано', () => {
     let found = false;
-    for (let i = 0; i < 1500 && !found; i++) {
-      btn('btn-tick').click();
+    for (let i = 0; i < 100 && !found; i++) {
+      btn('btn-event').click(); // Т.466: прогін до події (зупинка на приземленні виявленого зонда)
       found = document.querySelector('button.mission') !== null;
     }
     expect(found).toBe(true);
@@ -2000,7 +2000,7 @@ describeScenario('п18.4: штурм бази і «Брама Розриву»',
 // П11.6 (Фаза 11, ADR-0058/0013): критичний флоу «дослідити → виробити →
 // екіпірувати → бойова дія» — суто через DOM реального застосунку (кнопки
 // панелей, гарячі клавіші M/G, тап-тап бойовища). Детермінізм — сід 42,
-// «норма»; час ганяємо кнопками доби/тіків, бій — фіксованими кліками.
+// «норма»; час ганяємо кнопками доби й «До події» (Т.466), бій — фіксованими кліками.
 describePage('П11.6: критичний флоу «дослідити → виробити → екіпірувати → бойова дія» (ADR-0013)', () => {
   const key = (code: string): void => {
     document.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }));
@@ -2018,7 +2018,7 @@ describePage('П11.6: критичний флоу «дослідити → ви�
     btn('bv-place-' + place).click();
   };
 
-  // Т.463: повний флоу на раннері CI — 3,4–6,1 с (PR #851–#854) при типовій межі 5 с; власна межа 15 с
+  // Т.463: на раннері CI флоу ріс 3,4 → 6,1 с; Т.466 (#856): ростер не перебудовується без змін, час — «До події»; межа типова
   it('дослідити → виробити → екіпірувати → граната і лікування в бою', () => {
     // чиста партія: сід 42, «норма» (баланс 300, ростер 6)
     startParty();
@@ -2066,15 +2066,19 @@ describePage('П11.6: критичний флоу «дослідити → ви�
     }
     expect(done).toBe(true);
 
-    // 2. ВИРОБИТИ: картка «Кузні»; замовлення обох предметів; одна доба (48 тіків) покриває 12+16
+    // 2. ВИРОБИТИ: картка «Кузні»; замовлення обох предметів (12 і 16 тіків) — «До події» до обох на складі
     openRoom(1);
     btn('rc-itm-medkit').click();
     btn('btn-order-medkit').click();
     btn('rc-itm-grenade').click();
     btn('btn-order-grenade').click();
-    passDay();
     // п44.2 (ADR-0284): склад — значками з числом, назва — в aria-label значка
-    const store = [...$('forge-store').querySelectorAll('.rc-chip')].map((c) => c.getAttribute('aria-label'));
+    const stock = (): (string | null)[] => [...$('forge-store').querySelectorAll('.rc-chip')].map((c) => c.getAttribute('aria-label'));
+    // Т.466 (#856): «До події» (зупинка на готовому предметі), а не 48 кліків «+1 тік» — кожен клік перемальовує весь інтерфейс
+    for (let i = 0; i < 10 && !(stock().includes('Регенеративний гель 1') && stock().includes('Імпульсна граната 1')); i++) {
+      btn('btn-event').click();
+    }
+    const store = stock();
     expect(store).toContain('Регенеративний гель 1');
     expect(store).toContain('Імпульсна граната 1');
     btn('bv-close').click();
@@ -2152,7 +2156,25 @@ describePage('П11.6: критичний флоу «дослідити → ви�
     expect(healed).toBe(true);
     expect($('binfo').textContent).toContain('лікує');
     expect($('log').textContent).toContain('лікує');
-  }, 15_000);
+  });
+
+  // Т.466 (#856): ростер перебудовується лише коли змінився вигляд чи партія — тік без змін лишає ті самі вузли
+  it('ростер: тік без змін — ті самі вузли; вербування і нова партія — перебудова', () => {
+    startParty();
+    const first = $('roster').firstElementChild;
+    const tile = $('roster').querySelector('.itm-tile');
+    btn('btn-tick').click();
+    expect($('roster').firstElementChild).toBe(first);
+    expect($('roster').querySelector('.itm-tile')).toBe(tile);
+    const rows = $('roster').querySelectorAll('.soldier').length;
+    btn('btn-hire').click();
+    expect($('roster').querySelectorAll('.soldier').length).toBe(rows + 1);
+    expect($('roster').firstElementChild).not.toBe(first);
+    // та сама розкладка в новій партії з тим самим сідом — нові вузли (замикання кнопок тримають нову партію)
+    const before = $('roster').firstElementChild;
+    startParty();
+    expect($('roster').firstElementChild).not.toBe(before);
+  });
 });
 
 describePage('п28.2: права колонка без вкладок, «Операції» під мапою (ADR-0228 п. 7, п. 9; було — П12.4, ADR-0065)', () => {
