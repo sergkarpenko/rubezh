@@ -37,7 +37,7 @@ import {
 import { hirePrice } from '../core/economy';
 import { PATRON_LOSS_PCT, REGION_IDS, REGION_NAMES, createRegions, type RegionId } from '../core/regions';
 import { ROOMS, type RoomKind } from '../core/base';
-import { INTERCEPTOR_COST, WORKSHOP_CATALOG } from '../core/workshop';
+import { INTERCEPTOR_COST, WORKSHOP_CATALOG, itemName } from '../core/workshop';
 import { SCENARIOS } from '../core/scenarios';
 import { ALLY_PACT_THREAT, DEAL_DAYS, PATRON_DAY, STORY_CARDS, STORY_MONEY, STORY_THREAT, STORY_THREATS, STORY_TRUST } from '../core/story';
 import { DOCTRINE_ACCURACY, DOCTRINE_AID_BONUS, DOCTRINE_ASSAULT_AP, DOCTRINE_OVERWATCH, DOCTRINE_WINS } from '../core/doctrine';
@@ -65,7 +65,7 @@ import { GEO_TABS_QUERY } from './geo-tabs';
 import { geoThemeIndex } from './music';
 import { DAY_FROM, DAY_TO } from './daylight';
 import { SKY_WEIGHTS } from './ambient';
-import { HELP_KEYS, createHelp, isFirstVisit, type Help } from './help';
+import { HELP_KEYS, HELP_SPEAKER_PX, createHelp, isFirstVisit, type Help } from './help';
 
 const $ = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
 // п35.4 (Т.362): схема «Як грати» — role="img", її текст для диктора — aria-label
@@ -822,6 +822,74 @@ describe('п49.3: картинки в «Розвитку» й «Місті»', (
     expect(htmlRaw).toMatch(/\.help-cols li\.help-pics \{[^}]*list-style: none;[^}]*display: flex/);
     expect(htmlRaw).toMatch(/\.help-scene \{[^}]*float: left/);
     expect(htmlRaw).toMatch(/\.help-room \{[^}]*aspect-ratio: 214 \/ 99/);
+  });
+});
+
+// п49.4 (Т.476, ADR-0289 C, D): сцени місій і значки спорядження у «Ворогах і спорядженні», обличчя мовців у «Сюжеті»
+describe('п49.4: картинки у «Ворогах і спорядженні» й «Сюжеті»', () => {
+  it('«Нові місії»: сцени «Оборони», «Ескорту», «Гнізда», «Диверсії» перед назвами', () => {
+    freshHelp();
+    const scenes = [...$('help-foes').querySelectorAll<HTMLElement>('.help-scene')];
+    expect(scenes.map((s) => [s.dataset.scene, s.title, s.nextElementSibling?.textContent])).toEqual([
+      ['inc-defense', 'Оборона', 'Оборона'],
+      ['inc-escort', 'Ескорт', 'Ескорт'],
+      ['inc-nest', 'Гніздо', 'Гніздо'],
+      ['inc-sabotage', 'Диверсія', 'Диверсія'],
+    ]);
+    scenes.forEach((s) => {
+      expect(s.getAttribute('aria-hidden')).toBe('true');
+      expect(s.style.backgroundImage).toMatch(/missions\/inc-/);
+    });
+  });
+
+  it('«Спорядження»: значки «Грому», «Гейзера», модулів, броні, шашки й глушника перед назвою рядка, назва — у підказці', () => {
+    freshHelp();
+    const gear = [...$('help-foes').querySelectorAll<HTMLElement>('.help-gear-ul > li')];
+    const pics = gear.map((li) =>
+      [...li.querySelectorAll<HTMLElement>('.help-gear')].map((g) => {
+        const ico = g.firstElementChild as HTMLElement;
+        expect(ico.getAttribute('aria-hidden')).toBe('true');
+        return [ico.dataset.weapon ?? ico.dataset.item, g.title];
+      })
+    );
+    expect(pics).toEqual([
+      [['launcher', WEAPONS.launcher.name]],
+      [['jet', WEAPONS.jet.name]],
+      [
+        ['scope', itemName('scope')],
+        ['mag', itemName('mag')],
+        ['long-barrel', itemName('long-barrel')],
+      ],
+      [
+        ['light-armor', itemName('light-armor')],
+        ['armor', itemName('armor')],
+      ],
+      [
+        ['smoke', itemName('smoke')],
+        ['jammer', itemName('jammer')],
+      ],
+    ]);
+    // значки — перед назвою рядка (жирним)
+    gear.forEach((li) => expect(li.querySelector('.help-gear:last-of-type')?.nextElementSibling?.tagName).toBe('B'));
+  });
+
+  it('«Сюжет»: вісім облич мовців у рядку заголовка, ім’я й роль — у підказці', () => {
+    freshHelp();
+    const h3 = $('help-story').querySelector('h3')!;
+    expect(h3.firstChild?.textContent).toBe('Сюжет');
+    const row = h3.querySelector<HTMLElement>('.help-speakers')!;
+    expect(row.getAttribute('aria-hidden')).toBe('true');
+    const faces = [...row.children] as HTMLElement[];
+    const speakers = Object.values(STORY_SPEAKERS);
+    expect(faces.map((f) => f.title)).toEqual(speakers.map((s) => s.name + ' — ' + s.role));
+    expect(faces.map((f) => (f.firstElementChild as HTMLElement).dataset.speaker)).toEqual(speakers.map((s) => String(s.col)));
+    expect((faces[0].firstElementChild as HTMLElement).style.width).toBe(HELP_SPEAKER_PX + 'px');
+    expect(row.closest('div')?.querySelector('li b')?.textContent).toBe('Сюжетні картки');
+  });
+
+  it('CSS: картинка рядка замість маркера, обличчя — колом', () => {
+    expect(htmlRaw).toMatch(/#help-foes \.help-scenes-ul,\s*#help-foes \.help-gear-ul \{[^}]*padding-left: 0;[^}]*list-style: none/);
+    expect(htmlRaw).toMatch(/\.help-speakers \.story-face \{[^}]*border-radius: 50%/);
   });
 });
 

@@ -50,6 +50,7 @@ import {
   LIGHT_ARMOR_AP_BONUS,
   LIGHT_ARMOR_HP_BONUS,
   WORKSHOP_CATALOG,
+  itemName,
 } from '../core/workshop';
 import {
   forgePrice,
@@ -146,9 +147,11 @@ import { NEST_GAP_DAYS, NEST_THREAT, SABOTAGE_THREAT } from '../core/incidents';
 import { DOCTRINE_NAMES, DOCTRINE_TIER1, DOCTRINE_TIER2, PATRON_LOSS_LABEL, STORY_SPEAKERS } from './story-texts';
 import { DOCTRINE_IDS, DOCTRINE_WINS } from '../core/doctrine';
 import { el } from './dom';
-import { itemIconHtml } from './item-icon';
+import { itemIconHtml, type ItemIconId } from './item-icon';
 import { ROOM_CELLS } from './base-view';
-import { missionSceneUrl } from './loadout';
+import { missionSceneUrl, type MissionSceneId } from './loadout';
+import { weaponIconHtml } from './weapon-icon';
+import { speakerHtml } from './story-card';
 import { INCIDENT_TITLE } from './incidents-panel';
 import roomsUrl from '../../assets/base-rooms.webp';
 import floorWestUrl from '../../assets/district-floor-west.webp';
@@ -675,7 +678,7 @@ function districtsRowHtml(): string {
 }
 // п49.3 (Т.475, ADR-0289 B): сцена інциденту (assets/missions/<id>.webp, як у вікні спорядження) ліворуч від рядка;
 // назва — у підказці, aria-hidden — назва вже є жирним у рядку.
-function sceneHtml(id: 'inc-rescue' | 'inc-anchor', title: string): string {
+function sceneHtml(id: MissionSceneId, title: string): string {
   const url = missionSceneUrl(id);
   return url === null
     ? ''
@@ -774,12 +777,28 @@ function cityHtml(): string {
 // п27.8 (ADR-0227; ADR-0220 п. 19, EARS 11): вкладка «Сюжет» — сюжетні картки й вибір (ADR-0221, ADR-0222), друга мета
 // (ADR-0223), музика (ADR-0224), звуки, фон району й погода (ADR-0225). Числа — з констант ядра (урок П9.1).
 const signed = (n: number): string => (n > 0 ? '+' : '−') + Math.abs(n);
+// п49.4 (Т.476, ADR-0289 D): вісім облич мовців сюжетних карток (speakers.png, speakerHtml — як на картці), ім'я й роль —
+// у підказці (title); ряд aria-hidden — мовців названо в рядку «Сюжетні картки».
+export const HELP_SPEAKER_PX = 22;
+function speakersRowHtml(): string {
+  return (
+    '<span class="help-speakers" aria-hidden="true">' +
+    Object.values(STORY_SPEAKERS)
+      .map((s) => '<span title="' + esc(s.name + ' — ' + s.role) + '">' + speakerHtml(s.col, HELP_SPEAKER_PX) + '</span>')
+      .join('') +
+    '</span>'
+  );
+}
 function storyHtml(): string {
   const sp = STORY_SPEAKERS;
   const retry = SEAL_RETRY_MINUTES === 1440 ? 'через добу' : 'через ' + hoursText(SEAL_RETRY_MINUTES / 60);
   return (
     '<div class="help-cols hidden" id="help-story" role="tabpanel">' +
-    '<div><h3>Сюжет</h3><ul>' +
+    // п49.4 (Т.476, ADR-0289 D): обличчя мовців — у рядку заголовка «Сюжет» (над «Сюжетними картками»), не окремим рядом:
+    // запас гейта висоти на 1024 × 768 — 4 px
+    '<div><h3>Сюжет' +
+    speakersRowHtml() +
+    '</h3><ul>' +
     '<li><b>Сюжетні картки</b>: говорять Куратор ' +
     sp.curator.name +
     ', техномантка ' +
@@ -1085,8 +1104,11 @@ function foesHtml(): string {
     CAST_RANGE +
     '. Бийте його першим.</li>' +
     '</ul></div>' +
-    '<div><h3>Нові місії</h3><ul>' +
-    '<li><b>Оборона</b>: генератор (HP ' +
+    // п49.4 (Т.476, ADR-0289 C): сцена місії (assets/missions/inc-*.webp, як у вікні спорядження) ліворуч від рядка
+    '<div><h3>Нові місії</h3><ul class="help-scenes-ul">' +
+    '<li class="help-scene-li">' +
+    sceneHtml('inc-defense', 'Оборона') +
+    '<b>Оборона</b>: генератор (HP ' +
     GENERATOR_HP +
     ', броня ' +
     GENERATOR_ARMOR +
@@ -1097,16 +1119,22 @@ function foesHtml(): string {
     '-го ходу ворогів. Перемога — генератор цілий після ' +
     DEFENSE_TURNS +
     '-го ходу ворогів або коли хвилі скінчились і ворогів не лишилось.</li>' +
-    '<li><b>Ескорт</b>: беззбройний техномант (HP ' +
+    '<li class="help-scene-li">' +
+    sceneHtml('inc-escort', 'Ескорт') +
+    '<b>Ескорт</b>: беззбройний техномант (HP ' +
     CIVILIAN_HP +
     ') має дійти до точки в дальньому куті живим.</li>' +
-    '<li><b>Гніздо</b> — із загрози ' +
+    '<li class="help-scene-li">' +
+    sceneHtml('inc-nest', 'Гніздо') +
+    '<b>Гніздо</b> — із загрози ' +
     NEST_THREAT +
     ', не частіше раз на ' +
     NEST_GAP_DAYS +
     ' доби: матка в лігві. Убито матку — перемога, хоч би охорона лишилась.</li>' +
     // п33.5 (Т.347; рішення власника «Як радиш, схвалюю»): «Диверсія»
-    '<li><b>Диверсія</b> — із загрози ' +
+    '<li class="help-scene-li">' +
+    sceneHtml('inc-sabotage', 'Диверсія') +
+    '<b>Диверсія</b> — із загрози ' +
     SABOTAGE_THREAT +
     ': три заряди в кутах, кожен коштує ' +
     PLANT_AP_COST +
@@ -1173,12 +1201,20 @@ function foesHtml(): string {
 
 // п29.10 (ADR-0244; рішення власника «У вкладку «Вороги й місії»»): стислий блок «Спорядження» — нова зброя, модулі,
 // броня, шашка й глушник (ADR-0242, ADR-0243); вкладка зветься «Вороги й спорядження». Числа — з констант ядра.
+// п49.4 (Т.476, ADR-0289 C): значки «Грому», «Гейзера» (weapon-icons.png) і предметів (item-icons.png) перед назвою —
+// aria-hidden, бо назва поруч текстом; назва — у підказці (title обгортки).
+const gearPic = (title: string, html: string): string => '<span class="help-gear" title="' + esc(title) + '">' + html + '</span>';
+const gearWeapon = (id: 'launcher' | 'jet'): string => gearPic(WEAPONS[id].name, weaponIconHtml(id, 42, 'wpn-icon help-ico', true));
+const gearItems = (...ids: ItemIconId[]): string =>
+  ids.map((id) => gearPic(itemName(id), itemIconHtml(id, 16, 'itm-icon help-ico', true))).join('');
 function gearHtml(): string {
   const l = WEAPONS.launcher;
   const j = WEAPONS.jet;
   return (
-    '<div><h3>Спорядження</h3><ul>' +
-    '<li><b>' +
+    '<div><h3>Спорядження</h3><ul class="help-gear-ul">' +
+    '<li>' +
+    gearWeapon('launcher') +
+    '<b>' +
     l.name +
     '</b> (вкладка «Арсенал» «Лабораторії»): плитка «Снаряд» чи H — снаряд по площі хрестом, ' +
     (l.launcher?.ammo ?? 0) +
@@ -1187,7 +1223,9 @@ function gearHtml(): string {
     ' клітинок у видиму, ' +
     (l.launcher?.apCost ?? 0) +
     ' AP; б’є і своїх.</li>' +
-    '<li><b>' +
+    '<li>' +
+    gearWeapon('jet') +
+    '<b>' +
     j.name +
     '</b>: плитка «Струмінь» чи H — пара на ' +
     j.range +
@@ -1196,8 +1234,12 @@ function gearHtml(): string {
     ', ' +
     (j.jet?.apCost ?? 0) +
     ' AP; стріляти інакше не вміє.</li>' +
-    '<li><b>Модулі</b> «Кузні» — приціл, магазин, ствол: один на зброю «Кузні», ставиться у вікні перед вильотом.</li>' +
-    '<li><b>Броня</b> — одна на бійця: легка +' +
+    '<li>' +
+    gearItems('scope', 'mag', 'long-barrel') +
+    '<b>Модулі</b> «Кузні» — приціл, магазин, ствол: один на зброю «Кузні», ставиться у вікні перед вильотом.</li>' +
+    '<li>' +
+    gearItems('light-armor', 'armor') +
+    '<b>Броня</b> — одна на бійця: легка +' +
     LIGHT_ARMOR_HP_BONUS +
     ' HP і +' +
     LIGHT_ARMOR_AP_BONUS +
@@ -1206,7 +1248,9 @@ function gearHtml(): string {
     ' від влучання і −' +
     HEAVY_ARMOR_AP_PENALTY +
     ' AP. На портреті картки загону — щит із числом броні.</li>' +
-    '<li><b>Тактика</b>: шашка казана (D) — хмара хрестом на ' +
+    '<li>' +
+    gearItems('smoke', 'jammer') +
+    '<b>Тактика</b>: шашка казана (D) — хмара хрестом на ' +
     SMOKE_TURNS +
     ' ходи, крізь неї не видно нікому; глушник «Кузні» (J) — голем і трутні в радіусі ' +
     JAM_RADIUS +

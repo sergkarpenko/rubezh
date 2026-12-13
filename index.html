@@ -2661,6 +2661,37 @@
         background-size: cover;
         background-position: center;
       }
+      /* п49.4 (Т.476, ADR-0289 C, D): значки спорядження перед назвою в рядку; обличчя мовців — у рядку заголовка «Сюжет» */
+      .help-gear .wpn-icon {
+        display: inline-block;
+        vertical-align: -1px;
+        margin-right: 3px;
+      }
+      #help-foes .help-scene {
+        width: 48px;
+        height: 27px;
+        margin-right: 5px;
+      }
+      /* картинка рядка — замість маркера списку (як бюсти «Нових істот»): ширина тексту +18 px, гейт висоти */
+      #help-foes .help-scenes-ul,
+      #help-foes .help-gear-ul {
+        padding-left: 0;
+        list-style: none;
+      }
+      #help-foes .help-scenes-ul > li,
+      #help-foes .help-gear-ul > li {
+        margin: 2px 0; /* 3 → 2 px: значки й сцени забирають ширину рядка — гейт висоти 736 px */
+      }
+      .help-speakers {
+        display: inline-flex;
+        gap: 3px;
+        margin-left: 8px;
+        vertical-align: -4px;
+      }
+      .help-speakers .story-face {
+        display: block;
+        border-radius: 50%;
+      }
       /* п48.3 (Т.467, ADR-0288 A): «Вороги й спорядження» — бюст ворога чи боса (enemyFaceStyle, коло 40 px) замість маркера;
          текст обтікає бюст, наступний пункт — під ним */
       .help-cols ul.help-faces {
