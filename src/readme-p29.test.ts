@@ -33,6 +33,7 @@ import { CALLSIGNS } from './core/career';
 import { SOLDIER_NAMES } from './core/squad';
 import { ITEM_ICON_IDS } from './ui/item-icon';
 import { PROJECT_ICON_IDS } from './ui/project-icon';
+import { SETTINGS_NOTE } from './ui/settings';
 import { FINALE_ESCORT, FINALE_ESCORT_BY_PRESET } from './core/third-goal';
 import { CAST_RANGE, MEND_AMOUNT, WARD_AMOUNT } from './core/combat';
 import { ENEMY_KINDS, ENEMY_ORDER, GOLEM_LIMIT, SOLO_KINDS, SWARM_LIMIT, SWARM_SIZE } from './core/enemies';
@@ -309,5 +310,13 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
     expect(readme).toContain('чотирма плитками (значок, число, множник');
     expect(readme).toContain('слот — значки доби, сіду, балансу й загону і дата');
     expect(readme).toContain('рядок «Клавіші»: клавіша і значок кнопки');
+  });
+  // п48.7 (Т.471, ADR-0288): бюсти, «Налаштування», мініатюри «Сценаріїв» і дата слоту
+  it('Фаза 48: бюсти ворогів, «Налаштування», мініатюри «Сценаріїв» і дата слоту за часом пристрою', () => {
+    expect(readme).toContain('«Вороги й спорядження» — бюст кожного ворога й боса поруч із назвою');
+    expect(readme).toContain('один рядок «' + SETTINGS_NOTE + '»');
+    expect(readme).toContain('кнопка кожної — зі смужкою кольорів своєї теми');
+    expect(readme).toContain('над назвою — мініатюра сцени віхи, опис стислий, повний — у підказці');
+    expect(readme).toContain('і дата за часом пристрою');
   });
 });
