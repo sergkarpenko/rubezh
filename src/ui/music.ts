@@ -7,7 +7,7 @@
 // згасанням; зміна сцени — на межі такту, тема починається з першого такту.
 
 import { textSeed } from '../core/mission';
-import { isDay } from './daylight';
+import { DAY_FROM, isDay } from './daylight';
 import { noiseBuffer, type SoundContext, type SoundGain, type SoundNode, type SoundParam } from './audio';
 
 export type MusicScene = 'start' | 'geo' | 'battle';
@@ -44,13 +44,15 @@ export { DAY_FROM, DAY_TO } from './daylight';
 
 /**
  * Тема геосцени за хвилиною гри `geo.minute` (п28.5): удень — «Ранок над затокою» (1), уночі — «Місто під дощем» (0)
- * і «Пара над Промзоною» (2) по черзі за добою (рішення власника дослівно): непарна доба (`geoDay`) — дощ, парна — пара;
- * опівночі ніч може змінити тему — на межі петлі.
+ * і «Пара над Промзоною» (2) по черзі за добою (рішення власника дослівно): непарна доба (`geoDay`) — дощ, парна — пара.
+ * п50.3 (ADR-0290, 271 (д)): одна тема всю ніч — ніч бере тему доби, коли почалась (20:00), і не змінює її опівночі;
+ * перша ніч партії (00:00–06:00 доби 1) — тема доби 1.
  */
 export function geoThemeIndex(minute: number): number {
   if (isDay(minute)) return 1;
   const day = Math.floor(minute / 1440) + 1; // як `geoDay`
-  return day % 2 === 1 ? 0 : 2;
+  const night = minute % 1440 < DAY_FROM && day > 1 ? day - 1 : day; // після півночі — ніч учорашньої доби
+  return night % 2 === 1 ? 0 : 2;
 }
 
 /** Тема бою за сідом місії (п28.5): рядок брифінгу — зонд чи операція і хвилина старту, як у сіду бойовища. */

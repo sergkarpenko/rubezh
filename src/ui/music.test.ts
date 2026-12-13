@@ -359,18 +359,28 @@ describe('кілька тем на сцену (п28.5, ADR-0232; рішення 
     expect(pad.map((m) => (m - root + 120) % 12).sort((a, b) => a - b)).toEqual([0, 4, 7]);
     expect(THEMES.battle[1].bpm).toBeGreaterThan(THEMES.battle[0].bpm);
   });
-  it('тема геосцени за годиною: 06:00–20:00 — «Ранок», уночі — дощ і пара по черзі за добою', () => {
+  it('тема геосцени за годиною: 06:00–20:00 — «Ранок», уночі — дощ і пара по черзі за добою, коли ніч почалась', () => {
     expect([DAY_FROM, DAY_TO]).toEqual([360, 1200]);
     const name = (m: number) => THEMES.geo[geoThemeIndex(m)].name;
-    expect(name(0)).toBe('Місто під дощем'); // 00:00 доби 1 — непарна доба
+    expect(name(0)).toBe('Місто під дощем'); // 00:00 доби 1 — перша ніч партії, тема доби 1
     expect(name(359)).toBe('Місто під дощем');
     expect(name(360)).toBe('Ранок над затокою');
     expect(name(1199)).toBe('Ранок над затокою');
-    expect(name(1200)).toBe('Місто під дощем'); // 20:00 доби 1
-    expect(name(1440 + 300)).toBe('Пара над Промзоною'); // 05:00 доби 2 — парна доба
-    expect(name(1440 + 1200)).toBe('Пара над Промзоною'); // 20:00 доби 2
-    expect(name(2 * 1440 + 60)).toBe('Місто під дощем'); // 01:00 доби 3
+    expect(name(1200)).toBe('Місто під дощем'); // 20:00 доби 1 — непарна доба
+    expect(name(1440 + 300)).toBe('Місто під дощем'); // 05:00 доби 2 — та сама ніч доби 1
+    expect(name(1440 + 1200)).toBe('Пара над Промзоною'); // 20:00 доби 2 — парна доба
+    expect(name(2 * 1440 + 60)).toBe('Пара над Промзоною'); // 01:00 доби 3 — ніч доби 2
     expect(name(2 * 1440 + 720)).toBe('Ранок над затокою');
+    expect(name(2 * 1440 + 1200)).toBe('Місто під дощем'); // 20:00 доби 3
+  });
+  it('271 (д): одна тема всю ніч — від 20:00 до 06:00 тема не змінюється, зокрема опівночі', () => {
+    for (let d = 0; d < 6; d++) {
+      const dusk = d * 1440 + DAY_TO;
+      const theme = geoThemeIndex(dusk);
+      for (let m = dusk; m < dusk + 1440 - DAY_TO + DAY_FROM; m++) expect(geoThemeIndex(m), String(m)).toBe(theme);
+      expect(geoThemeIndex(dusk + 1440 - DAY_TO + DAY_FROM)).toBe(1); // 06:00 — ранок
+      expect(geoThemeIndex(dusk + 1440)).not.toBe(theme); // наступна ніч — інша тема
+    }
   });
   it('тема бою — за сідом місії: той самий брифінг — та сама тема, обидві теми трапляються', () => {
     const b = (probeId: string, minute: number) => battleThemeIndex({ probeId, minute });
