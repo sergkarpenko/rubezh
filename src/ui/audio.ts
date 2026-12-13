@@ -51,6 +51,7 @@ export type SoundName =
   | 'launch'
   // п29.10 (ADR-0244): «Грім», «Гейзер», шашка, глушник; 280 (а): трутень, привид, «Оберіг» заклинача
   | 'shell'
+  | 'fuse' // п50.2: вибух «Диверсії» — колишній звук снаряда (пуск «Грому» став гучнішим лише в «Громі», ADR-0290)
   | 'jet'
   | 'smoke'
   | 'jam'
@@ -88,6 +89,7 @@ const SOUND_SET = {
   stim: true,
   shield: true,
   shell: true,
+  fuse: true,
   jet: true,
   smoke: true,
   jam: true,
@@ -279,7 +281,7 @@ export function battleSounds(e: GameEvent, look: UnitLookup = () => undefined): 
   if (e.type === 'death') return ['death'];
   if (e.type === 'move') return ['move'];
   if (e.type === 'evac_unit') return ['evac']; // Т.72: звук евакуації
-  if (e.type === 'blast') return ['shell', 'grenade']; // п33.5 (Т.347): вибух «Диверсії» — чинні звуки снаряда й вибуху
+  if (e.type === 'blast') return ['fuse', 'grenade']; // п33.5 (Т.347): вибух «Диверсії»; п50.2 — колишній звук снаряда й вибух
   if (e.type === 'heal' || e.type === 'field_aid') return ['field-aid'];
   if (e.type === 'dash') return ['dash'];
   if (e.type === 'precise_shot') return ['precise']; // далі — звичайна подія shot
@@ -315,7 +317,8 @@ export function researchSounds(e: ResearchEvent): SoundName[] {
 // --- Синтез (детерміновані параметри; ADR-0003 — без Math.random) ---
 
 // Осцилятор з огинаючою гучності; from→to — експоненційне ковзання частоти.
-function note(c: SoundContext, t0: number, type: string, from: number, to: number | undefined, dur: number, vol: number): void {
+// hold (п50.2) — гучність тримається рівною до t0 + hold, далі спадає до кінця dur (довгий чутний хвіст).
+function note(c: SoundContext, t0: number, type: string, from: number, to: number | undefined, dur: number, vol: number, hold = 0): void {
   const osc = c.createOscillator();
   const g = c.createGain();
   osc.type = type;
@@ -323,6 +326,7 @@ function note(c: SoundContext, t0: number, type: string, from: number, to: numbe
   if (to !== undefined) osc.frequency.exponentialRampToValueAtTime(to, t0 + dur);
   g.gain.value = 0; // п27.6: до t0 — тиша (типова гучність 1 давала клацання на межі старту звуку зі зсувом серії)
   g.gain.setValueAtTime(vol, t0);
+  if (hold > 0) g.gain.setValueAtTime(vol, t0 + hold);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   osc.connect(g);
   g.connect(c.destination);
@@ -540,11 +544,16 @@ function playRecipe29(c: SoundContext, name: SoundName, t: number): void {
     case 'shell': // «Грім» (п50.2, ADR-0290): гучний «туп» пуску з гуркотом і довгий свист снаряда вниз — увесь у
       // слоті серії SHELL_MS (0,38 с), щоб вибух (звук гранати) звучав, як і раніше, коли дуга долітає
       noise(c, t, 0.14, 0.32);
-      note(c, t, 'sine', 120, 40, 0.32, 0.3);
+      note(c, t, 'sine', 120, 40, 0.32, 0.3, 0.1); // гуркіт тримається 0,1 с
       note(c, t, 'square', 70, 35, 0.22, 0.1);
       noise(c, t + 0.06, 0.3, 0.08);
-      note(c, t + 0.04, 'sine', 1800, 420, 0.34, 0.12);
-      note(c, t + 0.04, 'triangle', 900, 210, 0.34, 0.05);
+      note(c, t + 0.04, 'sine', 1800, 420, 0.34, 0.12, 0.2); // свист рівно до 0,24 с, далі стихає до кінця слота
+      note(c, t + 0.04, 'triangle', 900, 210, 0.34, 0.05, 0.2);
+      break;
+    case 'fuse': // вибух «Диверсії» (п33.5): колишній звук снаряда «Грому» до п50.2 — гру поза рішенням не змінює
+      note(c, t, 'sine', 110, 45, 0.18, 0.24);
+      noise(c, t, 0.08, 0.2);
+      note(c, t + 0.06, 'sine', 1400, 500, 0.3, 0.06);
       break;
     case 'jet': // «Гейзер»: шипіння пари з низьким рокотом котла
       noise(c, t, 0.55, 0.22);
@@ -705,7 +714,13 @@ export function createSound(deps: Partial<SoundDeps> = {}): Sound {
     // п27.6: кулі «Града» — щільно, як черга; вибухи й поява з розриву — довший слот
     // #816: снаряд «Грому» — вибух звучить, коли дуга (SHELL_MS) долітає і починається кадр вибуху
     const stride =
-      name === 'shot-auto' || name === 'shot-mg' ? AUTO_SLOT : name === 'shell' ? SHELL_SLOT : LONG.has(name) ? LONG_SLOT : SHOT_SLOT;
+      name === 'shot-auto' || name === 'shot-mg'
+        ? AUTO_SLOT
+        : name === 'shell' || name === 'fuse'
+          ? SHELL_SLOT
+          : LONG.has(name)
+            ? LONG_SLOT
+            : SHOT_SLOT;
     batchNext = Math.min(SERIES_CAP, base + stride);
   }
 
