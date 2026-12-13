@@ -21,7 +21,7 @@ const PHONE_H: Record<string, number> = { growth: 1568, city: 1410, story: 1820,
 const WINDOWS = [
   { width: 1366, height: 768, touch: false },
   { width: 1024, height: 768, touch: false },
-  { width: 375, height: 667, touch: false }, // без дотику — як гейт п35.4 (з дотиком розкладка інша),
+  { width: 375, height: 667, touch: false }, // без дотику — як гейт п35.4 (з дотиком розкладка інша)
 ];
 
 interface Pic {
@@ -42,14 +42,15 @@ async function checkPics(page: Page, tab: string, pics: Pic[]): Promise<void> {
       for (const p of pics) {
         const els = [...document.querySelectorAll<HTMLElement>(`#help-${tab} ${p.sel}`)];
         const urls = new Set<string>();
-        for (const e of els) {
-          const m = /url\("?([^")]+)"?\)/.exec(getComputedStyle(e).backgroundImage);
-          if (m) urls.add(m[1]);
-          e.querySelectorAll<HTMLElement>('*').forEach((c) => {
-            const mm = /url\("?([^")]+)"?\)/.exec(getComputedStyle(c).backgroundImage);
-            if (mm) urls.add(mm[1]);
-          });
-        }
+        const urlOf = (e: HTMLElement): string | null => {
+          for (const x of [e, ...e.querySelectorAll<HTMLElement>('*')]) {
+            const m = /url\("?([^")]+)"?\)/.exec(getComputedStyle(x).backgroundImage);
+            if (m) return m[1];
+          }
+          return null;
+        };
+        const each = els.map(urlOf);
+        for (const u of each) if (u) urls.add(u);
         const loaded = await Promise.all(
           [...urls].map(
             (u) =>
@@ -70,7 +71,7 @@ async function checkPics(page: Page, tab: string, pics: Pic[]): Promise<void> {
           }),
           hidden: els.every((e) => e.closest('[aria-hidden="true"]') !== null || e.getAttribute('aria-hidden') === 'true'),
           titled: els.every((e) => (e.getAttribute('title') ?? e.closest('[title]')?.getAttribute('title') ?? '').length > 0),
-          loaded: urls.size > 0 && loaded.every(Boolean),
+          loaded: each.length > 0 && each.every((u) => u !== null) && loaded.every(Boolean),
         });
       }
       return out;
@@ -116,13 +117,16 @@ for (const w of WINDOWS) {
           { sel: '.help-district', count: 4 },
           { sel: '.help-scene', count: 2 },
         ],
-        // 4 сцени місій; значки: «Грім», «Гейзер» (42 px) + 8 предметів (16 px)
+        // 4 сцени місій; значки: «Грім», «Гейзер» (42 px) + 7 предметів (16 px)
         foes: [
           { sel: '.help-scene', count: 4 },
           { sel: '.help-gear', count: 2 + 3 + 2 + 2 },
         ],
-        // 8 облич мовців (22 px)
-        story: [{ sel: '.help-speakers > span', count: 8 }],
+        // 8 облич мовців (22 px + рамка 1 px з боків = 24)
+        story: [
+          { sel: '.help-speakers > span', count: 8 },
+          { sel: '.help-speakers .story-face', count: 8, w: 24, h: 24, untitled: true },
+        ],
       };
       for (const [tab, pics] of Object.entries(tabs)) {
         await checkPics(page, tab, pics);
