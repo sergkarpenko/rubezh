@@ -2646,8 +2646,10 @@
         white-space: nowrap;
         overflow: hidden;
       }
-      .help-scene-li {
-        display: flow-root;
+      .help-scene-li::after {
+        content: '';
+        display: block;
+        clear: both; /* обтікання закрито, а рядок лишається пунктом списку з маркером */
       }
       .help-scene {
         float: left;

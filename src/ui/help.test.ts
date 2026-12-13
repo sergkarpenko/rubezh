@@ -778,8 +778,17 @@ describe('п49.3: картинки в «Розвитку» й «Місті»', (
     const rooms = [...row.querySelectorAll<HTMLElement>('.help-room')];
     expect(rooms.map((r) => r.dataset.room)).toEqual(['lab', 'forge', 'boiler', 'alchemy', 'infirmary', 'barracks', 'sensor', 'post']);
     expect(rooms.map((r) => r.title)).toEqual(rooms.map((r) => ROOMS[r.dataset.room as RoomKind].name));
-    // клітинка атласа 3 × 3 — та сама, що на картині бази (ROOM_CELLS)
-    expect(rooms[4].style.backgroundPosition).toBe('50% 50%');
+    // клітинка атласа 3 × 3 — та сама, що на картині бази (ROOM_CELLS 0–7)
+    expect(rooms.map((r) => r.style.backgroundPosition)).toEqual([
+      '0% 0%',
+      '50% 0%',
+      '100% 0%',
+      '0% 50%',
+      '50% 50%',
+      '100% 50%',
+      '0% 100%',
+      '50% 100%',
+    ]);
     const brew = [...$('help-growth').querySelectorAll('li')].find((li) => li.querySelector('b')?.textContent === 'Варіння')!;
     const icons = [...brew.querySelectorAll<HTMLElement>('.help-ico')];
     expect(icons.map((i) => i.dataset.item)).toEqual(['stim', 'shield', 'elixir']);
