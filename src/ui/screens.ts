@@ -167,9 +167,20 @@ export const SCENARIO_SCENES: Record<ScenarioId, string> = {
   source: 'sortie-3',
 };
 
+/** п49.2 (ADR-0289, #867): стислі описи, що інакше обриваються на півфразі, — дослівно з рішення власника. */
+const SCENARIO_SHORT_DESC: Readonly<Record<string, string>> = {
+  kinds: 'Зонд приземлився: у місії три різні типи, серед них голем і око',
+  edge: 'Пресет «складний». Загроза 90+: третій штурм бази — з першим рухом часу',
+};
+
 /** п48.4: опис пункту у вікні — перша частина `desc` (до « — », без доби в дужках); повний — у підказці й aria-label. */
 export function scenarioShortDesc(desc: string): string {
   return desc.split(' — ')[0];
+}
+
+/** п49.2: стислий опис віхи — з таблиці рішення ADR-0289, для решти — `scenarioShortDesc`. */
+export function scenarioShortText(s: { id: string; desc: string }): string {
+  return SCENARIO_SHORT_DESC[s.id] ?? scenarioShortDesc(s.desc);
 }
 
 // Т.218: вікно «Сценарії для перевірки» — віхи `SCENARIOS` (src/core/scenarios.ts; з п30.10 — дев'ять).
@@ -186,7 +197,7 @@ function scenarioDialogHtml(): string {
         `<button class="scenario-item" data-scenario="${s.id}" title="${esc(s.desc)}" aria-label="${esc(s.title + '. ' + s.desc)}">` +
         img +
         `<span class="scenario-title">${s.title}</span>` +
-        `<span class="scenario-desc">${esc(scenarioShortDesc(s.desc))}</span></button>`
+        `<span class="scenario-desc">${esc(scenarioShortText(s))}</span></button>`
       );
     }).join('') +
     '</div>' +

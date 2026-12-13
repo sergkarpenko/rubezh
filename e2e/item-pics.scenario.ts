@@ -230,6 +230,16 @@ test('п44.5: аркуші предметів завантажуються, де
   await page.locator('#geo-view-base').click();
   await page.locator('#bv-place-0').click(); // «Лабораторія»: картинки проєктів і предметів
   await expect(page.locator('#bv-card')).toHaveAttribute('data-room', 'lab');
+  // п49.2 (#869): запис ресурсу з'являється лише після завантаження аркуша — дочекатися обох, а не читати один раз
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() =>
+          ['item-icons', 'project-icons'].filter((name) => performance.getEntriesByType('resource').some((e) => e.name.includes(name)))
+        ),
+      { timeout: 15_000 }
+    )
+    .toEqual(['item-icons', 'project-icons']);
   const sheets = await page.evaluate(async () => {
     const out: Record<string, number[]> = {};
     for (const name of ['item-icons', 'project-icons']) {
