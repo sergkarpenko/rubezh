@@ -168,7 +168,7 @@ export const SCENARIO_SCENES: Record<ScenarioId, string> = {
 };
 
 /** п49.2 (ADR-0289, #867): стислі описи, що інакше обриваються на півфразі, — дослівно з рішення власника. */
-const SCENARIO_SHORT_DESC: Readonly<Record<string, string>> = {
+export const SCENARIO_SHORT_DESC: Readonly<Partial<Record<ScenarioId, string>>> = {
   kinds: 'Зонд приземлився: у місії три різні типи, серед них голем і око',
   edge: 'Пресет «складний». Загроза 90+: третій штурм бази — з першим рухом часу',
 };
@@ -179,7 +179,7 @@ export function scenarioShortDesc(desc: string): string {
 }
 
 /** п49.2: стислий опис віхи — з таблиці рішення ADR-0289, для решти — `scenarioShortDesc`. */
-export function scenarioShortText(s: { id: string; desc: string }): string {
+export function scenarioShortText(s: { id: ScenarioId; desc: string }): string {
   return SCENARIO_SHORT_DESC[s.id] ?? scenarioShortDesc(s.desc);
 }
 
