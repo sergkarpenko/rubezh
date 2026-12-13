@@ -3,7 +3,7 @@
 // зі смужками кольорів тем і висотою вікна не вище за виміряну. п48.4 (Т.468): мініатюри сцен у «Сценаріях» —
 // висота вікна на 375 × 667 не вища за виміряну, на 1366 і 1024 × 768 — без прокрутки. п48.5 (Т.469): дата слота
 // «Збереження» — за часом пристрою (зона браузера), а не UTC. Висоти «Як грати» — уже в acceptance.scenario.ts
-// (HELP_MAIN_HEIGHTS), «Сценарії» без прокрутки на ноутбуках — там само (п31.4); тут — решта.
+// (HELP_MAIN_HEIGHTS), «Сценарії» без прокрутки на 1366 × 768 — там само (п31.4, EARS 5; тут — і на 1024 × 768 з мініатюрами).
 import { expect, test, type Page } from '@playwright/test';
 
 const SEED = 42;
@@ -42,37 +42,39 @@ for (const w of WINDOWS) {
   test.describe(`п48.6: ${w.width} × ${w.height}`, () => {
     test.use({ viewport: { width: w.width, height: w.height }, hasTouch: w.touch });
 
-    test('«Як грати» → «Вороги й спорядження»: бюст при кожному ворогові й босі', async ({ page }) => {
-      const errors = watchErrors(page);
-      await page.goto('./');
-      await expect(page.locator('#help-screen .help-box')).toBeVisible();
-      await page.locator('#btn-help-tab-foes').click();
-      const faces = await page.evaluate(() =>
-        [...document.querySelectorAll<HTMLElement>('#help-foes .help-faces li')].map((li) => {
-          const f = li.querySelector<HTMLElement>('.help-face');
-          const r = f?.getBoundingClientRect();
-          return {
-            has: f !== null,
-            url: f ? getComputedStyle(f).backgroundImage : '',
-            size: r ? [Math.round(r.width), Math.round(r.height)] : [0, 0],
-            hidden: f?.getAttribute('aria-hidden'),
-            title: f?.getAttribute('title') ?? '',
-            text: li.textContent ?? '',
-          };
-        })
-      );
-      // 4 нові істоти + 4 пункти «Босів» (друга стадія, Королева, Наглядач, Аватар)
-      expect(faces.length, 'пунктів з бюстом').toBe(8);
-      for (const f of faces) {
-        expect(f.has, 'бюст є').toBe(true);
-        expect(f.url, 'бюст — з атласу').toContain('enemy-portraits');
-        expect(f.size, 'бюст 40 × 40').toEqual([40, 40]);
-        expect(f.hidden).toBe('true');
-        expect(f.title.length, 'підказка бюста').toBeGreaterThan(0);
-        expect(f.text, 'назва — поруч текстом').toContain(f.title);
-      }
-      expect(errors).toEqual([]);
-    });
+    // бюсти від вікна не залежать — один прогін, на телефоні (найтісніше)
+    if (key === '375x667')
+      test('«Як грати» → «Вороги й спорядження»: бюст при кожному ворогові й босі', async ({ page }) => {
+        const errors = watchErrors(page);
+        await page.goto('./');
+        await expect(page.locator('#help-screen .help-box')).toBeVisible();
+        await page.locator('#btn-help-tab-foes').click();
+        const faces = await page.evaluate(() =>
+          [...document.querySelectorAll<HTMLElement>('#help-foes .help-faces li')].map((li) => {
+            const f = li.querySelector<HTMLElement>('.help-face');
+            const r = f?.getBoundingClientRect();
+            return {
+              has: f !== null,
+              url: f ? getComputedStyle(f).backgroundImage : '',
+              size: r ? [Math.round(r.width), Math.round(r.height)] : [0, 0],
+              hidden: f?.getAttribute('aria-hidden'),
+              title: f?.getAttribute('title') ?? '',
+              text: li.textContent ?? '',
+            };
+          })
+        );
+        // 4 нові істоти + 4 пункти «Босів» (друга стадія, Королева, Наглядач, Аватар)
+        expect(faces.length, 'пунктів з бюстом').toBe(8);
+        for (const f of faces) {
+          expect(f.has, 'бюст є').toBe(true);
+          expect(f.url, 'бюст — з атласу').toContain('enemy-portraits');
+          expect(f.size, 'бюст 40 × 40').toEqual([40, 40]);
+          expect(f.hidden).toBe('true');
+          expect(f.title.length, 'підказка бюста').toBeGreaterThan(0);
+          expect(f.text, 'назва — поруч текстом').toContain(f.title);
+        }
+        expect(errors).toEqual([]);
+      });
 
     if (key in SETTINGS_H) {
       test('«Налаштування»: без описів під розділами, смужки тем, висота не вища за виміряну', async ({ page }) => {
@@ -91,13 +93,14 @@ for (const w of WINDOWS) {
             scroll: d.scrollHeight - d.clientHeight,
             // видимі абзаци — лише єдиний рядок «Зберігається…» (прихована примітка про рух не рахується)
             paras: [...d.querySelectorAll<HTMLElement>('p')].filter((p) => p.getBoundingClientRect().height > 0).map((p) => p.textContent),
+            h3s: d.querySelectorAll('h3').length,
             titled: [...d.querySelectorAll<HTMLElement>('h3')].filter((h) => (h.getAttribute('title') ?? '').length > 0).length,
             themes: d.querySelectorAll('#settings-theme button').length,
             swatches,
           };
         });
         expect(m.paras, 'описи розділів прибрано, лишився один рядок').toEqual(['Зберігається в браузері, поза сейвом.']);
-        expect(m.titled, 'опис розділу — у підказці заголовка').toBeGreaterThan(0);
+        expect(m.titled, 'опис кожного розділу — у підказці заголовка').toBe(m.h3s);
         expect(m.themes).toBe(3);
         expect(m.swatches.length, 'смужка на кожній кнопці теми').toBe(m.themes);
         for (const s of m.swatches) {
@@ -188,7 +191,9 @@ for (const s of STAMPS) {
       const chips = await page.locator('#slot-1 .slot-chip').allTextContents();
       expect(chips.at(-1), 'остання мітка слота — дата за часом пристрою').toBe(s.want);
       const full = (await page.locator('#slot-1').getAttribute('title')) ?? '';
-      expect(full, 'повний рядок слота (підказка) — з тією самою датою').toContain(s.iso.slice(0, 4));
+      expect(full, 'повний рядок слота (підказка) — з тією самою датою').toContain(
+        '2026-' + s.want.slice(3, 5) + '-' + s.want.slice(0, 2) + ' ' + s.want.slice(6)
+      );
       expect(errors).toEqual([]);
     });
   });
