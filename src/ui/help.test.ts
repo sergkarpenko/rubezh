@@ -35,7 +35,8 @@ import {
   forgePrice,
 } from '../core/campaign';
 import { hirePrice } from '../core/economy';
-import { PATRON_LOSS_PCT, REGION_IDS, createRegions } from '../core/regions';
+import { PATRON_LOSS_PCT, REGION_IDS, REGION_NAMES, createRegions, type RegionId } from '../core/regions';
+import { ROOMS, type RoomKind } from '../core/base';
 import { INTERCEPTOR_COST, WORKSHOP_CATALOG } from '../core/workshop';
 import { SCENARIOS } from '../core/scenarios';
 import { ALLY_PACT_THREAT, DEAL_DAYS, PATRON_DAY, STORY_CARDS, STORY_MONEY, STORY_THREAT, STORY_THREATS, STORY_TRUST } from '../core/story';
@@ -764,6 +765,63 @@ describe('п48.3: бюсти у «Ворогах і спорядженні»', (
   it('CSS: бюст 40 px обтікається текстом, список без маркерів', () => {
     expect(htmlRaw).toMatch(/\.help-cols ul\.help-faces \{[^}]*list-style: none/);
     expect(htmlRaw).toMatch(/\.help-face \{[^}]*float: left;[^}]*width: 40px;[^}]*height: 40px/);
+  });
+});
+
+// п49.3 (Т.475, ADR-0289 A, B): картинки «Розвитку» й «Міста» з аркушів гри — назви в підказці, поруч із текстом aria-hidden
+describe('п49.3: картинки в «Розвитку» й «Місті»', () => {
+  it('«Розвиток»: ряд восьми приміщень над «Приміщеннями» і значки рецептів перед назвами «Варіння»', () => {
+    freshHelp();
+    const row = $('help-growth').querySelector<HTMLElement>('li.help-rooms')!;
+    expect(row.getAttribute('aria-hidden')).toBe('true');
+    expect(row.nextElementSibling?.querySelector('b')?.textContent).toBe('Приміщення');
+    const rooms = [...row.querySelectorAll<HTMLElement>('.help-room')];
+    expect(rooms.map((r) => r.dataset.room)).toEqual(['lab', 'forge', 'boiler', 'alchemy', 'infirmary', 'barracks', 'sensor', 'post']);
+    expect(rooms.map((r) => r.title)).toEqual(rooms.map((r) => ROOMS[r.dataset.room as RoomKind].name));
+    // клітинка атласа 3 × 3 — та сама, що на картині бази (ROOM_CELLS 0–7)
+    expect(rooms.map((r) => r.style.backgroundPosition)).toEqual([
+      '0% 0%',
+      '50% 0%',
+      '100% 0%',
+      '0% 50%',
+      '50% 50%',
+      '100% 50%',
+      '0% 100%',
+      '50% 100%',
+    ]);
+    const brew = [...$('help-growth').querySelectorAll('li')].find((li) => li.querySelector('b')?.textContent === 'Варіння')!;
+    const icons = [...brew.querySelectorAll<HTMLElement>('.help-ico')];
+    expect(icons.map((i) => i.dataset.item)).toEqual(['stim', 'shield', 'elixir']);
+    icons.forEach((i) => expect(i.getAttribute('aria-hidden')).toBe('true'));
+    expect(icons.map((i) => i.nextSibling?.textContent?.slice(0, 5))).toEqual(['«Стим', '«Щит»', '«Елік']);
+  });
+
+  it('«Місто»: чотири плитки районів над «Районами» і сцени «Порятунку» й «Якоря» перед рядками', () => {
+    freshHelp();
+    const row = $('help-city').querySelector<HTMLElement>('li.help-districts')!;
+    expect(row.getAttribute('aria-hidden')).toBe('true');
+    expect(row.closest('div')?.querySelector('h3')?.textContent).toBe('Райони');
+    expect(row.nextElementSibling?.querySelector('b')?.textContent).toBe('Довіра');
+    const tiles = [...row.querySelectorAll<HTMLElement>('.help-district')];
+    expect(tiles.map((t) => t.dataset.region)).toEqual(['west', 'north', 'east', 'south']);
+    expect(tiles.map((t) => t.textContent)).toEqual(tiles.map((t) => REGION_NAMES[t.dataset.region as RegionId]));
+    expect(tiles.map((t) => t.title)).toEqual(tiles.map((t) => t.textContent));
+    tiles.forEach((t) => expect(t.style.backgroundImage).toMatch(/district-floor-/));
+    const scenes = [...$('help-city').querySelectorAll<HTMLElement>('.help-scene')];
+    expect(scenes.map((s) => [s.dataset.scene, s.title, s.nextElementSibling?.textContent])).toEqual([
+      ['inc-rescue', 'Порятунок цивільних', 'Порятунок цивільних'],
+      ['inc-anchor', 'Якір Розриву', 'Якір Розриву'],
+    ]);
+    scenes.forEach((s) => {
+      expect(s.getAttribute('aria-hidden')).toBe('true');
+      expect(s.style.backgroundImage).toMatch(/missions\/inc-/);
+    });
+  });
+
+  it('CSS: сцена обтікається текстом, плитки й мініатюри — в один рядок без маркера', () => {
+    expect(htmlRaw).toMatch(/\.help-cols li\.help-pics \{[^}]*list-style: none;[^}]*display: flex/);
+    expect(htmlRaw).toMatch(/\.help-scene \{[^}]*float: left/);
+    expect(htmlRaw).toMatch(/\.help-room \{[^}]*aspect-ratio: 214 \/ 99/);
   });
 });
 

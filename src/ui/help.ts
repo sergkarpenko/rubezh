@@ -34,6 +34,7 @@ import {
   TRUST_PROBE_LEFT_DETECTED,
   TRUST_PROBE_LEFT_UNDETECTED,
   createRegions,
+  type RegionId,
 } from '../core/regions';
 import { INCIDENT_WINDOW_MINUTES, PAIR_CHANCE, REWARD_TROPHY_MULT } from '../core/incidents';
 import { SENSOR_RANGE, TICK_MINUTES } from '../core/geo';
@@ -145,6 +146,15 @@ import { NEST_GAP_DAYS, NEST_THREAT, SABOTAGE_THREAT } from '../core/incidents';
 import { DOCTRINE_NAMES, DOCTRINE_TIER1, DOCTRINE_TIER2, PATRON_LOSS_LABEL, STORY_SPEAKERS } from './story-texts';
 import { DOCTRINE_IDS, DOCTRINE_WINS } from '../core/doctrine';
 import { el } from './dom';
+import { itemIconHtml } from './item-icon';
+import { ROOM_CELLS } from './base-view';
+import { missionSceneUrl } from './loadout';
+import { INCIDENT_TITLE } from './incidents-panel';
+import roomsUrl from '../../assets/base-rooms.webp';
+import floorWestUrl from '../../assets/district-floor-west.webp';
+import floorNorthUrl from '../../assets/district-floor-north.webp';
+import floorEastUrl from '../../assets/district-floor-east.webp';
+import floorSouthUrl from '../../assets/district-floor-south.webp';
 import {
   apScheme,
   betrayalScheme,
@@ -530,11 +540,18 @@ function growthHtml(): string {
     ' — після ' +
     LEVEL_THRESHOLDS.slice(1).join(' і ') +
     ' протоколів у штаті.</li>' +
-    '<li><b>Варіння</b> («Алхімічна»): «Стимулятор» (+' +
+    // п49.3 (Т.475, ADR-0289 A): значок рецепта (item-icons.png) перед назвою — aria-hidden, назва поруч
+    '<li><b>Варіння</b> («Алхімічна»): ' +
+    brewIcon('stim') +
+    '«Стимулятор» (+' +
     STIM_AP_BONUS +
-    ' AP за 0 AP, клавіша S; «Авто» вживає сам), «Щит» (поглинає перше влучання; алхімік ' + // п34.2 (Т.351, ADR-0267 Т4): рівні рецептів
+    ' AP за 0 AP, клавіша S; «Авто» вживає сам), ' +
+    brewIcon('shield') +
+    '«Щит» (поглинає перше влучання; алхімік ' + // п34.2 (Т.351, ADR-0267 Т4): рівні рецептів
     BREW_LEVEL.shield +
-    '), «' +
+    '), ' +
+    brewIcon('elixir') +
+    '«' +
     WORKSHOP_CATALOG.elixir.name +
     '» (обидва; алхімік ' +
     BREW_LEVEL.elixir +
@@ -548,6 +565,34 @@ function growthHtml(): string {
 // п25.6 (ADR-0212; ADR-0207 п. 19, 244 (б), 245 (б)): стовпчик «База» вкладки «Розвиток» — план, будівництво,
 // приміщення з ефектами, сусідство, штурм на мапі бази; числа — з констант ядра (урок П9.1).
 const roomName = (k: RoomKind): string => '«' + ROOMS[k].name + '»';
+// п49.3 (Т.475, ADR-0289 A): значок рецепта «Варіння» — спрайт item-icons.png, поруч із назвою (aria-hidden)
+const brewIcon = (id: 'stim' | 'shield' | 'elixir'): string => itemIconHtml(id, 16, 'itm-icon help-ico', true);
+// п49.3 (Т.475, ADR-0289 A): ряд мініатюр восьми приміщень над «Приміщеннями» — клітинки атласа base-rooms.webp
+// (ROOM_CELLS, як на картині бази); назва — у підказці (title), ряд — aria-hidden: назви вже є в тексті рядка.
+// Фон — background-image, а не <img>: прихована вкладка не вантажить картинку до відкриття.
+function roomsRowHtml(): string {
+  const kinds = Object.keys(ROOM_CELLS).filter((k): k is RoomKind => k !== 'scaffold');
+  return (
+    '<li class="help-pics help-rooms" aria-hidden="true">' +
+    kinds
+      .map(
+        (k) =>
+          '<span class="help-room" data-room="' +
+          k +
+          '" title="' +
+          esc(ROOMS[k].name) +
+          '" style="background-image:url(' +
+          roomsUrl +
+          ');background-position:' +
+          (ROOM_CELLS[k] % 3) * 50 +
+          '% ' +
+          Math.floor(ROOM_CELLS[k] / 3) * 50 +
+          '%"></span>'
+      )
+      .join('') +
+    '</li>'
+  );
+}
 function baseColHtml(): string {
   return (
     '<div class="help-base"><h3>База</h3><ul>' + // п27.7: праворуч на всю висоту вкладки (index.html)
@@ -558,6 +603,7 @@ function baseColHtml(): string {
     ' поверхах — «Місто · База» на панелі мапи (на дотику — вкладка «Вузол»). Тап по вільному місцю — будівництво: кредити одразу, готове за ' +
     (BUILD_TICKS * TICK_MINUTES === 1440 ? 'добу' : hoursText((BUILD_TICKS * TICK_MINUTES) / 60)) +
     ', одне за раз; «Знести» — без повернення.</li>' +
+    roomsRowHtml() +
     '<li><b>Приміщення</b> (I і II, дублі складаються; дубль «Алхімічної» — ще одна черга): ' + // п27.7 (ADR-0226, 247 (б))
     roomName('boiler') +
     ' — «Кузня» −' +
@@ -599,6 +645,48 @@ function baseColHtml(): string {
   );
 }
 
+// п49.3 (Т.475, ADR-0289 B): чотири плитки районів — картина підлоги (district-floor-<район>.webp, як на полі бою)
+// з назвою району (таблиця URL — як DISTRICT_FLOOR_URL у src/render.ts: його імпорт для «Як грати» важкий); ряд aria-hidden — назви вже є в рядках «Бонус довіри» і «Мапи місій».
+const FLOOR_URL: Readonly<Record<RegionId, string>> = {
+  west: floorWestUrl,
+  north: floorNorthUrl,
+  east: floorEastUrl,
+  south: floorSouthUrl,
+};
+function districtsRowHtml(): string {
+  return (
+    '<li class="help-pics help-districts" aria-hidden="true">' +
+    (Object.keys(FLOOR_URL) as RegionId[])
+      .map(
+        (r) =>
+          '<span class="help-district" data-region="' +
+          r +
+          '" title="' +
+          esc(REGION_NAMES[r]) +
+          '" style="background-image:url(' +
+          FLOOR_URL[r] +
+          ')">' +
+          esc(REGION_NAMES[r]) +
+          '</span>'
+      )
+      .join('') +
+    '</li>'
+  );
+}
+// п49.3 (Т.475, ADR-0289 B): сцена інциденту (assets/missions/<id>.webp, як у вікні спорядження) ліворуч від рядка;
+// назва — у підказці, aria-hidden — назва вже є жирним у рядку.
+function sceneHtml(id: 'inc-rescue' | 'inc-anchor', title: string): string {
+  const url = missionSceneUrl(id);
+  return url === null
+    ? ''
+    : '<span class="help-scene" data-scene="' +
+        id +
+        '" aria-hidden="true" title="' +
+        esc(title) +
+        '" style="background-image:url(' +
+        url +
+        ')"></span>';
+}
 // п23.6 (ADR-0197): вкладка «Місто» — рядки Фази 23 (інциденти, «Порятунок», «Якір», бонуси районів, сенсор
 // ангара, мапи районів і вода); окремою вкладкою — «Основи» і «Розвиток» уже на межі гейта висоти 1024 × 768.
 // Числа — з констант ядра (урок П9.1).
@@ -617,12 +705,16 @@ function cityHtml(): string {
     ' кр. (інша нагорода й пари — вкладка «Рішення»); провалений, пропущений чи покинутий евакуацією — −' +
     -TRUST_INCIDENT_LOST +
     '.</li>' +
-    '<li><b>Порятунок цивільних</b>: ' +
+    '<li class="help-scene-li">' +
+    sceneHtml('inc-rescue', INCIDENT_TITLE.порятунок) +
+    '<b>Порятунок цивільних</b>: ' +
     CIVILIANS +
     ' цивільних без зброї в дальньому куті — ведіть їх, як бійців, до синьої клітинки висадки і евакуюйте (V); врятуйте хоча б ' +
     RESCUE_NEED +
     '.</li>' +
-    '<li><b>Якір Розриву</b>: нерухомий, не стріляє, HP ' +
+    '<li class="help-scene-li">' +
+    sceneHtml('inc-anchor', INCIDENT_TITLE.якір) +
+    '<b>Якір Розриву</b>: нерухомий, не стріляє, HP ' +
     ANCHOR_HP +
     ', броня ' +
     ANCHOR_ARMOR +
@@ -633,6 +725,7 @@ function cityHtml(): string {
     ' за бій). Знищено якір — перемога, навіть якщо демони лишились.</li>' +
     '</ul></div>' +
     '<div><h3>Райони</h3><ul>' +
+    districtsRowHtml() +
     // п24.6: рядок довіри районів — з «Основ» (гейт висоти 736 px), поруч із бонусом довіри
     '<li><b>Довіра</b>: −' +
     -TRUST_PROBE_LEFT_DETECTED +
