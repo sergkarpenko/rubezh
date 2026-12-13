@@ -39,6 +39,7 @@ test('п50.2: пуск «Грому» гучний (≤ shot-snap), «Дивер
   });
   expect(r.names).toContain('shell');
   expect(r.names).toContain('fuse');
+  // 0,5 — нижня межа «гучного» пуску: рецепт до п50.2 (нині `fuse`) давав ≈ 0,3
   expect(r.shell, 'пуск «Грому» не тихий').toBeGreaterThan(0.5);
   expect(r.shell, 'пуск «Грому» не вищий за shot-snap').toBeLessThanOrEqual(r.snap + 1e-6);
   expect(r.fuse).toBeGreaterThan(0.1);
@@ -59,6 +60,7 @@ test('п50.3: тема ночі не змінюється опівночі (ге
       for (let t = dusk; t < dusk + 1440 - m.DAY_TO + m.DAY_FROM; t++) if (m.geoThemeIndex(t) !== theme) bad.push(String(t));
       if (m.geoThemeIndex(dusk + 1440 - m.DAY_TO + m.DAY_FROM) !== 1) bad.push('ranok' + day);
     }
+    if (m.geoThemeIndex(0) !== m.geoThemeIndex(m.DAY_TO)) bad.push('first-night'); // перша ніч партії — тема доби 1
     return { bad, nights };
   });
   expect(r.bad).toEqual([]);
