@@ -12,7 +12,8 @@ import {
   SCENARIO_FAILED_TEXT,
   SCENARIO_SCENES,
   createScreens,
-  scenarioShortDesc,
+  scenarioShortText,
+  SCENARIO_SHORT_DESC,
   type ScreensDeps,
 } from './screens';
 import { SCENARIOS } from '../core/scenarios';
@@ -455,11 +456,15 @@ describe('Т.218: «Сценарії для перевірки» — посил�
       expect(b.title).toBe(s.desc);
       expect(b.getAttribute('aria-label')).toBe(s.title + '. ' + s.desc);
       const short = b.querySelector('.scenario-desc')!.textContent!;
-      expect(short).toBe(scenarioShortDesc(s.desc));
-      expect(short).not.toMatch(/ — |доба\)/);
-      expect(s.desc.startsWith(short)).toBe(true);
+      expect(short).toBe(scenarioShortText(s));
+      expect(short).not.toMatch(/доба\)|[;,:]$/);
+      if (SCENARIO_SHORT_DESC[s.id] === undefined) expect(s.desc.startsWith(short)).toBe(true); // таблиця ADR-0289 — свої тексти
     }
-    expect(items.find((b) => b.dataset.scenario === 'gate')!.querySelector('.scenario-desc')!.textContent).toBe('«Ключ брами» завершено');
+    const shortOf = (id: string): string => items.find((b) => b.dataset.scenario === id)!.querySelector('.scenario-desc')!.textContent!;
+    expect(shortOf('gate')).toBe('«Ключ брами» завершено');
+    // п49.2 (ADR-0289, #867): дослівно з рішення власника — не обриваються на півфразі
+    expect(shortOf('kinds')).toBe('Зонд приземлився: у місії три різні типи, серед них голем і око');
+    expect(shortOf('edge')).toBe('Пресет «складний». Загроза 90+: третій штурм бази — з першим рухом часу');
   });
 
   it('вибір віхи — onScenario з id і перехід у гру; невдача — банер на стартовому екрані', () => {

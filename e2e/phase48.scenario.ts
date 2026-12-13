@@ -136,7 +136,11 @@ for (const w of WINDOWS) {
             w: Math.round(i.getBoundingClientRect().width),
             h: Math.round(i.getBoundingClientRect().height),
           })),
-          short: items.every((it) => !(it.querySelector('.scenario-desc')?.textContent ?? '').includes(' — ')),
+          // п49.2 (ADR-0289, #867): стислий опис «На межі поразки» має « — » за рішенням власника — гейт: коротший за повний, без доби
+          short: items.every((it) => {
+            const t = it.querySelector('.scenario-desc')?.textContent ?? '';
+            return t.length > 0 && t.length < (it.title || '').length && !/доба\)|[;,:]$/.test(t);
+          }),
           full: items.every((it) => (it.title || '').length > 0 && (it.getAttribute('aria-label') ?? '').includes(it.title)),
         };
       });
@@ -147,7 +151,7 @@ for (const w of WINDOWS) {
         expect(i.alt, 'мініатюра декоративна').toBe('');
         expect([i.w, i.h], 'мініатюра 86 × 48').toEqual([86, 48]);
       }
-      expect(m.short, 'опис пункту стислий — без « — »').toBe(true);
+      expect(m.short, 'опис пункту стислий — коротший за повний, без доби, не обривається на ; , :').toBe(true);
       expect(m.full, 'повний опис — у title й aria-label').toBe(true);
       expect(m.h, `вікно «Сценаріїв» на ${key} вище за виміряне після п48.4`).toBeLessThanOrEqual(SCENARIOS_H[key]);
       if (!w.touch) expect(m.scroll, '«Сценарії» прокручуються').toBeLessThanOrEqual(0);
