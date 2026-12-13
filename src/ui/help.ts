@@ -1203,7 +1203,8 @@ function foesHtml(): string {
 // броня, шашка й глушник (ADR-0242, ADR-0243); вкладка зветься «Вороги й спорядження». Числа — з констант ядра.
 // п49.4 (Т.476, ADR-0289 C): значки «Грому», «Гейзера» (weapon-icons.png) і предметів (item-icons.png) перед назвою —
 // aria-hidden, бо назва поруч текстом; назва — у підказці (title обгортки).
-const gearPic = (title: string, html: string): string => '<span class="help-gear" title="' + esc(title) + '">' + html + '</span>';
+const gearPic = (title: string, html: string): string =>
+  '<span class="help-gear" aria-hidden="true" title="' + esc(title) + '">' + html + '</span>';
 const gearWeapon = (id: 'launcher' | 'jet'): string => gearPic(WEAPONS[id].name, weaponIconHtml(id, 42, 'wpn-icon help-ico', true));
 const gearItems = (...ids: ItemIconId[]): string =>
   ids.map((id) => gearPic(itemName(id), itemIconHtml(id, 16, 'itm-icon help-ico', true))).join('');

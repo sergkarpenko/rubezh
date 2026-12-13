@@ -870,15 +870,24 @@ describe('п49.4: картинки у «Ворогах і спорядженні
       ],
     ]);
     // значки — перед назвою рядка (жирним)
-    gear.forEach((li) => expect(li.querySelector('.help-gear:last-of-type')?.nextElementSibling?.tagName).toBe('B'));
+    gear.forEach((li) => {
+      const last = [...li.querySelectorAll('.help-gear')].at(-1);
+      expect(last?.nextElementSibling?.tagName).toBe('B');
+      expect(last?.getAttribute('aria-hidden')).toBe('true');
+    });
+    // картинки не додають тексту
+    $('help-foes')
+      .querySelectorAll('.help-gear, .help-scene')
+      .forEach((e) => expect(e.textContent).toBe(''));
   });
 
   it('«Сюжет»: вісім облич мовців у рядку заголовка, ім’я й роль — у підказці', () => {
     freshHelp();
     const h3 = $('help-story').querySelector('h3')!;
-    expect(h3.firstChild?.textContent).toBe('Сюжет');
+    expect(h3.textContent).toBe('Сюжет');
     const row = h3.querySelector<HTMLElement>('.help-speakers')!;
     expect(row.getAttribute('aria-hidden')).toBe('true');
+    expect(row.textContent).toBe('');
     const faces = [...row.children] as HTMLElement[];
     const speakers = Object.values(STORY_SPEAKERS);
     expect(faces.map((f) => f.title)).toEqual(speakers.map((s) => s.name + ' — ' + s.role));
@@ -889,7 +898,7 @@ describe('п49.4: картинки у «Ворогах і спорядженні
 
   it('CSS: картинка рядка замість маркера, обличчя — колом', () => {
     expect(htmlRaw).toMatch(/#help-foes \.help-scenes-ul,\s*#help-foes \.help-gear-ul \{[^}]*padding-left: 0;[^}]*list-style: none/);
-    expect(htmlRaw).toMatch(/\.help-speakers \.story-face \{[^}]*border-radius: 50%/);
+    expect(htmlRaw).toMatch(/\.help-speakers \.story-face \{[^}]*border-radius: 50%;[^}]*zoom: 1;/);
   });
 });
 
