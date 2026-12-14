@@ -406,6 +406,7 @@ export interface UnitSpriteView extends UnitSprite {
   boss?: boolean; // п29.5 (ADR-0239): бос — подвійна золота рамка під ногами
   shielded?: boolean; // п29.5: Вартовий під щитом вузлів — золота бульбашка
   jammed?: boolean; // п29.10 (ADR-0244): голем чи трутень під «Глушником» — значок перешкод над клітинкою
+  rune?: boolean; // п51.3 (ADR-0291): кур'єр «Кур'єра Розриву» — фіолетова руна над головою
   flash?: number; // п43.4 (ADR-0282): підсвічування силуета при влучанні, 0..1 — той самий кадр ще раз, «lighter»
 }
 
@@ -1632,6 +1633,57 @@ export function drawUnitSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteView)
   if (u.side === 'player') drawSoldierSprite(ctx, u);
   else drawAlienSprite(ctx, u);
   if (u.jammed === true) drawJammedMark(ctx, u.cx, u.cy);
+  if (u.rune === true && u.hp > 0) drawCourierRune(ctx, u.cx, u.cy - CROWN_DY);
+}
+
+// п51.3 (ADR-0291; рішення власника карткою п51.3): «Кур'єр Розриву» — колір інциденту (рядок «Операцій», значок на
+// мапі міста, розлом на полі); руна над кур'єром — ромб з рискою кодом; розлом — пунктирні рамки зони 3 × 3 і вир
+// у центральній клітинці (видно й у тумані, як точку евакуації «Ескорту»).
+export const COURIER_COLOR = '#B36BFF';
+export const RUNE_R = 7;
+export function drawCourierRune(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  ctx.save();
+  ctx.fillStyle = 'rgba(10,10,18,0.85)';
+  ctx.strokeStyle = COURIER_COLOR;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x, y - RUNE_R);
+  ctx.lineTo(x + RUNE_R * 0.75, y);
+  ctx.lineTo(x, y + RUNE_R);
+  ctx.lineTo(x - RUNE_R * 0.75, y);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x, y - RUNE_R * 0.5);
+  ctx.lineTo(x, y + RUNE_R * 0.5);
+  ctx.moveTo(x - RUNE_R * 0.3, y - RUNE_R * 0.15);
+  ctx.lineTo(x + RUNE_R * 0.3, y + RUNE_R * 0.15);
+  ctx.stroke();
+  ctx.restore();
+}
+export function drawCourierRift(ctx: CanvasRenderingContext2D, cells: readonly { x: number; y: number }[], cell: number): void {
+  if (cells.length === 0) return;
+  ctx.save();
+  ctx.setLineDash([6, 4]);
+  ctx.strokeStyle = COURIER_COLOR;
+  ctx.lineWidth = 2;
+  for (const p of cells) ctx.strokeRect(p.x * cell + 3, p.y * cell + 3, cell - 7, cell - 7);
+  ctx.setLineDash([]);
+  const xs = cells.map((p) => p.x);
+  const ys = cells.map((p) => p.y);
+  const cx = ((Math.min(...xs) + Math.max(...xs) + 1) / 2) * cell;
+  const cy = ((Math.min(...ys) + Math.max(...ys) + 1) / 2) * cell;
+  ctx.fillStyle = 'rgba(179,107,255,0.22)';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, cell * 0.42, cell * 0.3, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, cell * 0.2, cell * 0.14, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
 }
 
 // --- п29.10 (ADR-0244; рішення власника «Ефекти кодом, зброя — Gemini»): ефекти другої половини Фази 29 ---
@@ -1923,7 +1975,7 @@ export const INCIDENT_COLORS = {
   ескорт: '#B8F36B',
   гніздо: '#FFD23F',
   диверсія: SABOTAGE_COLOR, // п33.5 (Т.347; рішення власника): помаранчевий
-  "кур'єр": '#B36BFF', // п51.2: чернетка до п51.3 (тип вимкнено COURIER_IN_PLAY; тексти й вигляд — карткою п51.3)
+  "кур'єр": '#B36BFF', // п51.3 (ADR-0291; рішення власника карткою п51.3): фіолетовий Розриву, як COURIER_COLOR
 } as const;
 export interface IncidentSprite {
   cx: number;
@@ -2010,6 +2062,15 @@ export function drawIncidentSprite(ctx: CanvasRenderingContext2D, g: IncidentSpr
     ctx.beginPath();
     ctx.arc(g.cx + d * 0.36, g.cy - d * 0.34, d * 0.08, 0, Math.PI * 2);
     ctx.fill();
+  } else if (g.type === "кур'єр") {
+    ctx.strokeStyle = col; // п51.3 (ADR-0291): руна кур'єра — риска з навскісною
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(g.cx, g.cy - d * 0.42);
+    ctx.lineTo(g.cx, g.cy + d * 0.42);
+    ctx.moveTo(g.cx - d * 0.24, g.cy - d * 0.12);
+    ctx.lineTo(g.cx + d * 0.24, g.cy + d * 0.12);
+    ctx.stroke();
   } else if (g.type === 'гніздо') {
     for (const [ox, oy] of [
       [0, -0.2],
