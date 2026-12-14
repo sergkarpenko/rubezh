@@ -827,7 +827,7 @@ describe('п49.3: картинки в «Розвитку» й «Місті»', (
 
 // п49.4 (Т.476, ADR-0289 C, D): сцени місій і значки спорядження у «Ворогах і спорядженні», обличчя мовців у «Сюжеті»
 describe('п49.4: картинки у «Ворогах і спорядженні» й «Сюжеті»', () => {
-  it('«Нові місії»: сцени «Оборони», «Ескорту», «Гнізда», «Диверсії» перед назвами', () => {
+  it("«Нові місії»: сцени «Оборони», «Ескорту», «Гнізда», «Диверсії», «Кур'єра Розриву» (п51.4) перед назвами", () => {
     freshHelp();
     const scenes = [...$('help-foes').querySelectorAll<HTMLElement>('.help-scene')];
     expect(scenes.map((s) => [s.dataset.scene, s.title, s.nextElementSibling?.textContent])).toEqual([
@@ -835,6 +835,7 @@ describe('п49.4: картинки у «Ворогах і спорядженні
       ['inc-escort', 'Ескорт', 'Ескорт'],
       ['inc-nest', 'Гніздо', 'Гніздо'],
       ['inc-sabotage', 'Диверсія', 'Диверсія'],
+      ['inc-courier', "Кур'єр Розриву", "Кур'єр Розриву"],
     ]);
     scenes.forEach((s) => {
       expect(s.getAttribute('aria-hidden')).toBe('true');
@@ -898,6 +899,9 @@ describe('п49.4: картинки у «Ворогах і спорядженні
 
   it('CSS: картинка рядка замість маркера, обличчя — колом', () => {
     expect(htmlRaw).toMatch(/#help-foes \.help-scenes-ul,\s*#help-foes \.help-gear-ul \{[^}]*padding-left: 0;[^}]*list-style: none/);
+    // п51.4 (Т.489): стовпчики «Ворогів» складаються незалежно (колонки CSS), блок не рветься між колонками
+    expect(htmlRaw).toMatch(/#help-foes:not\(\.hidden\) \{[^}]*column-count: 2;/);
+    expect(htmlRaw).toMatch(/#help-foes > div \{[^}]*break-inside: avoid;/);
     expect(htmlRaw).toMatch(/\.help-speakers \.story-face \{[^}]*border-radius: 50%;[^}]*zoom: 1;/);
   });
 });

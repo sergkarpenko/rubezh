@@ -2596,6 +2596,19 @@
           grid-row: 1 / span 3;
         }
       }
+      /* п51.4 (Т.489, ADR-0291): «Кур'єр Розриву» подовжив «Нові місії» — на «Ворогах» стовпчики складаються незалежно
+         (колонки CSS: ліворуч «Нові істоти» й «Нові місії», праворуч «Боси» й «Спорядження»): гейт висоти 736 px */
+      @media (min-width: 761px) {
+        #help-foes:not(.hidden) {
+          display: block;
+          column-count: 2;
+          column-gap: 28px;
+        }
+        #help-foes > div {
+          break-inside: avoid;
+          margin-bottom: 4px;
+        }
+      }
       .help-cols h3 {
         font-size: 12px;
         margin: 0 0 6px;
