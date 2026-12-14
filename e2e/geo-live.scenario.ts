@@ -142,7 +142,8 @@ for (const win of WINDOWS) {
         await page.evaluate((id) => (document.querySelector(`#op-probe-${id} button.mission`) as HTMLButtonElement).click(), probe!.id);
         await expect(page.locator('#loadout-dialog .lo-brief')).toBeVisible();
         const bonus = page.locator('#lo-bonus');
-        await expect(bonus).toHaveText(' · Премія за перемогу: ' + missionBonus(kind, mirror.party.campaign.preset)); // «edge» — «складний»;
+        // п52.3 (Т.497, ADR-0293 п. 4): значком «¤ +N», слова — для зчитувача й у підказці
+        await expect(bonus).toHaveText('¤ Премія за перемогу: +' + missionBonus(kind, mirror.party.campaign.preset)); // «edge» — «складний»;
         // рядок у смузі брифінгу, у вікні, не обрізаний смугою
         const g = await page.evaluate(() => {
           const b = document.getElementById('lo-bonus')!.getBoundingClientRect();
