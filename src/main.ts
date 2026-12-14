@@ -87,6 +87,7 @@ import {
 } from './render';
 import {
   AnimEngine,
+  ANIM_MAX_FRAME_STEP_MS,
   calmAnim,
   geoTrailPoints,
   makeGeoScanAnim,
@@ -289,7 +290,11 @@ const ambient = createAmbient({
   now: () => performance.now(),
   visible: () => (typeof document === 'undefined' ? false : document.visibilityState === 'visible'),
   active: () => partyOnScreen,
-  repaint: () => repaintScene(),
+  // вада «стрибок демона»: поки грає черга анімацій сцени, кадр малює її рушій — ambient не дублює перемальовку
+  repaint: () => {
+    if (ui.mission !== null ? anim.busy : geoAnim.busy) return;
+    repaintScene();
+  },
 });
 // Т.144 (ADR-0125, рішення власника «А. Спокійно»): за «менше руху» подієві анімації бою і геосцени
 // стають спокійними копіями (без руху, тривалість ≈ ½); медіазапит читається на кожній постановці в чергу
@@ -764,6 +769,7 @@ const voice = createBattleVoice({
   geo: (e) => sound.geoEvent(e),
 });
 const anim = new AnimEngine({
+  maxFrameStep: ANIM_MAX_FRAME_STEP_MS, // важкий кадр не проскакує хід демона (стрибок без анімації)
   schedule: (cb) => requestAnimationFrame(cb),
   cancel: (h) => cancelAnimationFrame(h as number),
   draw: () => battle.renderBattle(),
@@ -778,6 +784,7 @@ const anim = new AnimEngine({
 // перемальовкою renderGeo. Суто візуальний: geo.rng не чіпається, траєкторія
 // геосцени незмінна; туман — невиявлені НЛО у кадр не потрапляють (ADR-0006).
 const geoAnim = new AnimEngine({
+  maxFrameStep: ANIM_MAX_FRAME_STEP_MS,
   schedule: (cb) => requestAnimationFrame(cb),
   cancel: (h) => cancelAnimationFrame(h as number),
   draw: () => panels.renderGeo(),

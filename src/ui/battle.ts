@@ -145,6 +145,7 @@ import {
   animsFromEvents,
   moveAnimPos,
   pendingAlienMoveStarts,
+  pendingMoveStarts,
   pendingDeathStarts,
   pendingAppear,
   pendingHp,
@@ -1098,7 +1099,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // «з'являється» одразу у цілі і хід не анімується). До відтворення
     // свого ходу демон стоїть на початку шляху; туманна ділянка не
     // показується (туман не розкривається, ADR-0006).
-    const pendingMove = pendingAlienMoveStarts(deps.anim.queued());
+    // вада «боєць смикається»: і бійці загону — їхній хід, поділений реакційним вогнем, теж чекає в черзі
+    const pendingMove = pendingMoveStarts(deps.anim.queued());
     // п31.6 (284 (а)): привид, чий перший хід у черзі ще невидимий, на початку шляху не стоїть (видно лише впритул)
     const veiledStart = new Set(
       deps.anim
@@ -1276,7 +1278,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const ambUnits: AmbientUnitView[] = [];
     // п43.5 (Т.430): вороги, до яких повертається боєць після ходу, — у клітинках, де їх видно на полі: гравцеві —
     // лише видимі демони (туман і невидимість привида, ADR-0006), демонові — бійці загону
-    const shownAt = (f: Unit): Vec2 => (f.side === 'alien' ? pendingMove.get(f.id) : undefined) ?? f.pos;
+    const shownAt = (f: Unit): Vec2 => pendingMove.get(f.id) ?? f.pos;
     // демон намальований на полі — ті самі умови, що пропускають його в статичному проході нижче (аудит PR #813:
     // поворот бійця не видає привида, якого гравець не бачить)
     const alienShown = (f: Unit): boolean => {
@@ -1300,7 +1302,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         if (u.id === movingId || appearing.has(u.id)) continue;
         const death = pendingDeath.get(u.id);
         if (death === undefined) continue;
-        const at = (u.side === 'alien' ? pendingMove.get(u.id) : undefined) ?? death;
+        const at = pendingMove.get(u.id) ?? death;
         if (u.side === 'alien' && !vis.has(at.x + ',' + at.y)) continue; // туман не розкривається
         drawUnitSprite(ctx, {
           side: u.side,
@@ -1351,7 +1353,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       // П14.4 (фідбек прев'ю): хід демона ще не відтворено (чергу/туманна
       // ділянка активного ходу) — стоїть на початку свого шляху, не у цілі;
       // початок у тумані — не малюється зовсім (до ходу з туману).
-      const pend = u.side === 'alien' ? pendingMove.get(u.id) : undefined;
+      const pend = pendingMove.get(u.id);
       const at = pend ?? u.pos;
       const visible = vis.has(at.x + ',' + at.y);
       if (u.side === 'alien' && (!visible || hiddenFrom(st, u, 'player'))) continue; // п29.3: невидимий привид

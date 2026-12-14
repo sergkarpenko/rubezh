@@ -1078,6 +1078,44 @@ describe('Фікс П14.8 (фідбек валідації): смерть у ч�
     expect(cellsOf0(withRecCtx(() => f.battle.renderBattle()))).toEqual(['6,2']);
   });
 
+  it('вада «боєць смикається»: хід бійця, поділений пострілом з дозору, — під час трасера боєць у клітинці влучання, не в кінцевій', () => {
+    const f = makeFixture();
+    f.battle.launch(firstTarget(f));
+    const g = createGame({
+      map: { width: 20, height: 20, blocked: new Set<string>() },
+      units: [
+        makeUnit({ id: 's1', side: 'player', name: 'Гарт', pos: { x: 7, y: 2 }, hp: 7, maxHp: 10 }),
+        makeUnit({ id: 'a1', side: 'alien', name: 'Морок', pos: { x: 9, y: 2 }, hp: 10, maxHp: 10 }),
+      ],
+    });
+    f.ui.mission!.state = g;
+    const soldier = g.units[0]!;
+    const tracer = makeTracerAnim('alien', { x: 9, y: 2 }, { x: 4, y: 2 }, true); // дозор влучив на (4,2)
+    const rest = makeMoveAnim(
+      soldier,
+      [
+        { x: 4, y: 2 },
+        { x: 5, y: 2 },
+        { x: 6, y: 2 },
+        { x: 7, y: 2 },
+      ],
+      false
+    );
+    f.deps.anim.active = () => tracer;
+    f.deps.anim.queued = () => [tracer, rest];
+    // клітинка силуету бійця — за числом HP 7 на його плашці
+    const cellsOf7 = (ops: string[]): string[] =>
+      ops
+        .filter((o) => o.startsWith('fillText(7,'))
+        .map((o) => o.slice('fillText(7,'.length, -1).split(',').map(Number))
+        .map(([x, y]) => Math.floor(x! / BCELL) + ',' + Math.floor(y! / BCELL));
+    expect(cellsOf7(withRecCtx(() => f.battle.renderBattle()))).toEqual(['4,2']);
+    // решту шляху відіграно — боєць у кінцевій клітинці
+    f.deps.anim.active = () => null;
+    f.deps.anim.queued = () => [];
+    expect(cellsOf7(withRecCtx(() => f.battle.renderBattle()))).toEqual(['7,2']);
+  });
+
   it('Т.218: HP за чергою — влучання ще летить: живий демон з HP 4 і загиблий показують HP до свого кадру', () => {
     const f = makeFixture();
     f.battle.launch(firstTarget(f));
