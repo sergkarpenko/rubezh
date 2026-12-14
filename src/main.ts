@@ -347,6 +347,7 @@ const journalUI = createJournal({
     return m.state.units.some((u) => u.id === id && u.side === 'player' && u.objective !== true); // п29.4: не генератор
   },
   onAdd: () => logBadge?.sync(), // Т.268 (ADR-0219), п39.3: число нових на пункті «Журнал» і крапка «Меню» — одразу
+  minute: () => party?.geo.minute ?? null, // п52.2 (аудит): стартовий екран без партії — запис без групи
   // п52.2 (ADR-0293): бюсти рядка пострілу — оперативник ростеру (portraitHtml), ворог — обличчя атласу; решта — рядок текстом
   unitFace: (id) => {
     const u = ui.mission?.state.units.find((x) => x.id === id);

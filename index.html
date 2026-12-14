@@ -4309,8 +4309,9 @@
       #log li.j-live .j-shots > summary {
         display: none;
       }
+      /* аудит: у бою найновіший рядок — першим видимим, без роздільника доби над живою плиткою */
       #log li.j-live[data-head]::before {
-        margin-left: 0;
+        display: none;
       }
       #log .j-pre {
         margin-top: 6px;
@@ -4340,7 +4341,7 @@
         min-height: 26px;
       }
       #log .j-shot::after {
-        content: attr(data-v);
+        content: attr(data-v) / '';
         color: #ff6b8a;
         font-weight: 600;
       }

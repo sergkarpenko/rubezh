@@ -65,6 +65,8 @@ export interface JournalDeps {
   onAdd?(): void; // Т.268 (ADR-0219): новий запис — значок журналу оновлює лічильник
   // п52.2 (ADR-0293): бюст юніта бою рядком HTML (оперативник — portraitHtml, ворог — обличчя атласу); null — без бюста (рядок текстом)
   unitFace?(id: string): string | null;
+  // п52.2 (аудит): хвилина гри для роздільників — без партії (стартовий екран) null; без залежності — party().geo.minute
+  minute?(): number | null;
 }
 
 // п52.2 (ADR-0293): бюст оперативника в плитці бою журналу
@@ -124,8 +126,9 @@ export function createJournal(deps: JournalDeps): Journal {
   // (атрибут data-sep, малює CSS: у textContent його немає). Нова група — нова доба або JOURNAL_GROUP_GAP хвилин гри без записів.
   let group: { id: number; day: number; last: number; label: string } | null = null;
   let groupNo = 0;
-  function stamp(li: HTMLLIElement): void {
-    const m = deps.party().geo.minute;
+  function stamp(li: HTMLLIElement, at?: number): void {
+    const m = at ?? (deps.minute ? deps.minute() : deps.party().geo.minute);
+    if (m === null) return; // партії ще немає — запис без групи
     const day = Math.floor(m / 1440) + 1;
     if (group === null || group.day !== day || m - group.last >= JOURNAL_GROUP_GAP) {
       const hm = m % 1440;
@@ -150,7 +153,7 @@ export function createJournal(deps: JournalDeps): Journal {
     }
   }
   // Запис: кольоровий значок категорії (svg без тексту — textContent запису лишається рядком) і текст.
-  function entry(cat: LogCat, cls: string): HTMLLIElement {
+  function entry(cat: LogCat, cls: string, at?: number): HTMLLIElement {
     const li = document.createElement('li');
     if (cls) li.className = cls;
     li.dataset.cat = cat; // ADR-0027: категорія для фільтрів-вкладок журналу
@@ -159,19 +162,24 @@ export function createJournal(deps: JournalDeps): Journal {
     ic.setAttribute('aria-hidden', 'true');
     ic.append(createIcon(TAB_ICONS[cat], 'j-ic-svg'));
     li.append(ic);
-    stamp(li);
+    stamp(li, at);
     return li;
   }
+  // Видимість запису за фільтром; поглинений плиткою бою (data-absorbed) — лише у своїй вкладці, не в «Усе»
+  function shown(li: HTMLLIElement, f: LogFilter): boolean {
+    return f === 'all' ? li.dataset.absorbed === undefined : li.dataset.cat === f;
+  }
   function put(li: HTMLLIElement): void {
-    if (logFilter !== 'all' && li.dataset.cat !== logFilter) li.style.display = 'none';
+    if (!shown(li, logFilter)) li.style.display = 'none';
     const log = el('log');
     log.prepend(li);
     while (log.childElementCount > 80) log.removeChild(log.lastChild!);
     markHeads();
   }
 
-  function journal(text: string, cls = '', cat: LogCat = 'geo', face?: string): void {
-    const li = entry(cat, cls);
+  function journal(text: string, cls = '', cat: LogCat = 'geo', face?: string, at?: number, absorbedBy = false): void {
+    const li = entry(cat, cls, at);
+    if (absorbedBy) li.dataset.absorbed = '1';
     if (face !== undefined) {
       const f = document.createElement('span');
       f.className = 'j-face';
@@ -251,7 +259,7 @@ export function createJournal(deps: JournalDeps): Journal {
       t.turn = null;
       t.miss = null;
     }
-    const key = e.type === 'shot' ? e.shooterId + '>' + e.targetId : '';
+    const key = e.type === 'shot' ? e.shooterId + '>' + e.targetId + ':' + e.mode : '';
     if (e.type === 'shot' && !e.hit && t.miss !== null && t.miss.key === key) {
       // промахи одного стрільця по одній цілі поспіль — один рядок «промах ×N»
       t.miss.n += 1;
@@ -332,7 +340,7 @@ export function createJournal(deps: JournalDeps): Journal {
       '<span class="j-sr">' +
       t.sr.map(esc).join(' · ') +
       '</span>';
-    t.li.className = 'j-battle' + (s.cls ? ' ' + s.cls : '');
+    t.li.className = 'j-battle'; // колір — лише заголовок (.j-btitle), не вміст плитки
     if (t.rows.childElementCount === 0) t.shots.hidden = true;
     lastTile = t;
     absorb = { geo: s.absorbResult, econ: s.absorbResult && s.bonus !== null };
@@ -369,7 +377,7 @@ export function createJournal(deps: JournalDeps): Journal {
       b.classList.toggle('active', b.dataset.filter === f);
     }
     for (const li of el('log').children as HTMLCollectionOf<HTMLLIElement>) {
-      li.style.display = f === 'all' || li.dataset.cat === f ? '' : 'none';
+      li.style.display = shown(li, f) ? '' : 'none';
     }
     // п52.2 (ADR-0293): у вкладці «Бій» постріли розгорнуто; плитка бою, що йде, — розгорнута завжди
     for (const d of el('log').querySelectorAll<HTMLDetailsElement>('li.j-battle > .j-bt > .j-shots')) {
@@ -391,7 +399,8 @@ export function createJournal(deps: JournalDeps): Journal {
       if (msg) {
         // п52.2 (ADR-0293): підсумок місії зонда — у плитці бою, не окремим записом
         const result = e.type === 'mission_won' || e.type === 'mission_evacuated' || e.type === 'mission_lost';
-        if (!(result && absorbed('geo', msg.text))) journal(msg.text, msg.cls);
+        // у «Усе» — лише в плитці; у вкладці «Геосцена» — окремим записом, як досі (ADR-0027)
+        journal(msg.text, msg.cls, 'geo', undefined, e.minute, result && absorbed('geo', msg.text));
         lines.set(e, msg.text);
       }
       // П9.2: «Ремонт завершено» — подія ядра; підказка один раз за партію.
@@ -481,8 +490,8 @@ export function createJournal(deps: JournalDeps): Journal {
       const e = log[seenEconLog];
       const msg = economyEventText(e);
       // п52.2 (ADR-0293): премія за бій — у плитці бою
-      if ((e.type === 'mission_bonus' || e.type === 'incident_bonus') && absorbed('econ', msg.text)) continue;
-      journal(msg.text, msg.cls, 'econ');
+      const inTile = (e.type === 'mission_bonus' || e.type === 'incident_bonus') && absorbed('econ', msg.text);
+      journal(msg.text, msg.cls, 'econ', undefined, e.type === 'allowance' ? (e.day - 1) * 1440 : undefined, inTile);
     }
   }
 

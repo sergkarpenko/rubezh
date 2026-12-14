@@ -450,10 +450,10 @@ export function evacConfirmText(
   return head + 'Місію буде завершено: інцидент пропущено, довіра району −' + -TRUST_INCIDENT_LOST + '.';
 }
 
-// п23.6 (аудит PR #560): «демонів» у картці результату — без якоря Розриву (покликані — демони, рахуються)
 // п52.2 (ADR-0293): бюст у журналі (плитка бою, рядок підвищення), px
 export const JOURNAL_BUST = 30;
 
+// п23.6 (аудит PR #560): «демонів» у картці результату — без якоря Розриву (покликані — демони, рахуються)
 export function battleDemons(state: GameState): Unit[] {
   return state.units.filter((u) => u.side === 'alien' && u.anchor !== true);
 }

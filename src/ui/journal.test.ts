@@ -1406,10 +1406,34 @@ describe('п52.2: групи записів, плитка бою', () => {
     econ.push({ type: 'mission_bonus', kind: 'розвідник', amount: 110, minute: 0 } as EconomyEvent);
     j.drainGeo();
     j.drainEcon();
-    expect(document.querySelectorAll('#log > li')).toHaveLength(1);
-    expect(document.querySelector('#log > li')!.textContent).toContain('Місію зачищено ✓');
+    const visible = (): HTMLLIElement[] =>
+      [...document.querySelectorAll<HTMLLIElement>('#log > li')].filter((li) => li.style.display !== 'none');
+    expect(visible()).toHaveLength(1); // у «Усе» — лише плитка
+    expect(visible()[0].textContent).toContain('Місію зачищено ✓');
+    j.setFilter('econ'); // у своїй вкладці — окремим записом (ADR-0027)
+    expect(visible().map((li) => li.textContent)).toEqual(['Премія за місію (розвідник): +110']);
+    j.setFilter('all');
     geo.push({ type: 'mission_won', probeId: 'u2', minute: 0 } as GeoEvent);
     j.drainGeo();
-    expect(document.querySelectorAll('#log > li')).toHaveLength(2);
+    expect(visible()).toHaveLength(2);
+  });
+
+  it('аудит: без партії (стартовий екран) запис — без групи, без винятку; час групи — з події', () => {
+    const geo: GeoEvent[] = [];
+    const j = createJournal(
+      makeDeps({
+        geoLog: () => geo,
+        minute: () => null,
+        party: () => {
+          throw new Error('немає партії');
+        },
+      })
+    );
+    j.add('✗ Сховище недоступне');
+    expect(document.querySelector<HTMLLIElement>('#log > li')!.dataset.sep).toBeUndefined();
+    const j2 = createJournal(makeDeps({ geoLog: () => geo, minute: () => 2000 }));
+    geo.push({ type: 'probe_detected', probeId: 'u1', pos: { x: 0, y: 0 }, minute: 1380 } as GeoEvent);
+    j2.drainGeo();
+    expect(document.querySelector<HTMLLIElement>('#log > li')!.dataset.sep).toBe('Д1 · 23:00');
   });
 });
