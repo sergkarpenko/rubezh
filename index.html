@@ -490,6 +490,78 @@
       .op-incident.courier .op-ico {
         color: #b36bff;
       }
+      /* п52.3 (Т.497, ADR-0293 п. 3; макет t495/ops-1366): мініатюра сцени місії ліворуч замість значка, значки
+         району, премії й вікна, смужка часу вікна під ними */
+      .op-thumb {
+        flex: none;
+        width: 96px;
+        height: 54px;
+        margin: 4px 0;
+        object-fit: cover;
+        border: 1px solid rgb(var(--nk-28));
+        border-radius: 4px;
+        background: #05080d;
+      }
+      .op.has-thumb .op-ico {
+        display: none;
+      }
+      .op-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 12px;
+        margin-top: 3px;
+        font-size: 12px;
+        color: rgb(var(--nk-62));
+      }
+      .op-chip > [aria-hidden] {
+        margin-right: 2px;
+        color: rgb(var(--accent));
+      }
+      .op-chip.bonus {
+        color: rgb(var(--action));
+      }
+      .op-chip.bonus > [aria-hidden] {
+        color: inherit;
+      }
+      .op-bar {
+        display: block;
+        height: 4px;
+        margin-top: 5px;
+        border-radius: 2px;
+        background: rgb(var(--nk-28));
+        overflow: hidden;
+      }
+      .op-bar > i {
+        display: block;
+        height: 100%;
+        border-radius: 2px;
+        background: rgb(var(--action));
+      }
+      @media (max-width: 479px) {
+        .op-thumb {
+          width: 72px;
+          height: 40px;
+        }
+      }
+      /* у меню дій на мапі — рядок без мініатюри, зі значком (меню вузьке, сцену видно у «Спорядженні») */
+      #map-menu .op-thumb {
+        display: none;
+      }
+      #map-menu .op.has-thumb .op-ico {
+        display: inline;
+      }
+      /* п52.3 (ADR-0293): слово для зчитувача — у тексті, не на екрані */
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        padding: 0;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+        border: 0;
+      }
       .op.op-air {
         border-left-color: rgb(var(--accent));
       }
@@ -1815,14 +1887,93 @@
           font-size: 14px;
         }
       }
+      /* п52.3 (Т.497, ADR-0293 п. 4; макет t495/briefing): загін — плитки в 3 стовпці на всіх вікнах: бюст, ім'я,
+         смужка HP, зброя, гнізда предметів */
+      #loadout-dialog .lo-cards {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        align-content: start;
+        gap: 6px;
+        margin-top: 6px;
+      }
       .lo-card {
-        margin: 8px 0;
-        padding: 6px 8px;
+        min-width: 0;
+        padding: 6px;
+        text-align: center;
         border: 1px solid rgb(var(--nk-32a));
         border-radius: 4px;
+        background: rgb(0 0 0 / 0.2);
+      }
+      .lo-head {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 3px;
+      }
+      .lo-name {
+        font-size: 12px;
+        line-height: 1.25;
+        overflow-wrap: anywhere;
+      }
+      .lo-hp {
+        display: block;
+        align-self: stretch;
+        height: 4px;
+        border-radius: 2px;
+        background: rgb(var(--nk-28));
+        overflow: hidden;
+      }
+      .lo-hp > i {
+        display: block;
+        height: 100%;
+        background: #5fd38a;
+      }
+      .lo-hp.low > i {
+        background: #ff6b35;
       }
       .lo-row {
         margin-top: 4px;
+      }
+      .lo-wpn button.lo-weapon {
+        width: 100%;
+        margin: 2px 0;
+        line-height: 1.2;
+        white-space: normal;
+      }
+      .lo-wpn .lo-weapon .wpn-icon {
+        display: block;
+        margin: 0 auto 2px;
+      }
+      .lo-items {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 4px;
+      }
+      .lo-items button.itm-tile {
+        margin: 0;
+      }
+      .lo-slot {
+        width: 44px;
+        height: 44px;
+        box-sizing: border-box;
+        border: 1px dashed rgb(var(--nk-32a));
+        border-radius: 4px;
+      }
+      /* на телефоні плитка ≈ 100 px — два гнізда в ряд */
+      @media (max-width: 479px) {
+        .lo-slot {
+          width: 40px;
+          height: 40px;
+        }
+      }
+      #lo-bonus {
+        margin-left: 8px;
+        color: rgb(var(--action));
+      }
+      /* аудит PR #899: значок «¤» — того ж кольору, що й число (не #cfe підпису смуги) */
+      .lo-brief .lo-cap #lo-bonus span {
+        color: inherit;
       }
       .lo-row button {
         margin: 2px 4px 2px 0;

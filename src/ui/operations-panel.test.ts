@@ -4,10 +4,14 @@
 // «Інциденти» середньої колонки — ті самі тексти, кнопки й умови.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { INCIDENT_WINDOW_MINUTES, type Incident } from '../core/incidents';
-import { advanceTime, detectedProbes, type Probe } from '../core/geo';
+import { PROBE_KINDS, TICK_MINUTES, advanceTime, detectedProbes, type Probe } from '../core/geo';
 import { addFighter } from '../core/intercept';
 import { createParty, type Party } from '../core/save';
-import { incidentBlockReason, incidentBtnId } from './incidents-panel';
+import { incidentBlockReason, incidentBtnId, incidentShare } from './incidents-panel';
+import { INCIDENT_SCENE, missionSceneUrl } from './mission-scene';
+import { hoursText, probeNo } from './text';
+import { REGION_NAMES, regionOf } from '../core/regions';
+import { missionBonus } from '../core/economy';
 import { incidentOrder, probeOrder, renderOperations, type OperationsDeps } from './operations-panel';
 import { gateEnemyCount, heartEnemyCount } from '../core/assault';
 import { bonusEnemies } from '../core/campaign';
@@ -185,7 +189,7 @@ describe('п28.2: порядок рядків — фінали, інцидент
     party.campaign.incidents.list = [incident({ spawnedAt: party.geo.minute, expiresAt: party.geo.minute + 600 })];
     renderOperations(party, deps());
     const kinds = [...document.querySelectorAll('#ops > .op')].map((r) => r.className);
-    expect(kinds[0]).toBe('op op-incident rescue');
+    expect(kinds[0]).toBe('op op-incident rescue has-thumb');
     expect(kinds.at(-1)).toBe('op op-air');
     expect(document.querySelector('#ops .op-air .op-ico')!.textContent).toBe('✈');
     expect(document.querySelector('#ops .op-air button.intercept')!.textContent).toBe('✦ Перехопити');
@@ -195,7 +199,10 @@ describe('п28.2: порядок рядків — фінали, інцидент
     const party = withIncidents([incident()]);
     party.research.completed.push('gate-key');
     renderOperations(party, deps());
-    expect([...document.querySelectorAll('#ops > .op')].map((r) => r.className)).toEqual(['op op-final', 'op op-incident rescue']);
+    expect([...document.querySelectorAll('#ops > .op')].map((r) => r.className)).toEqual([
+      'op op-final has-thumb',
+      'op op-incident rescue has-thumb',
+    ]);
     expect(document.querySelector('#ops > .op button')!.id).toBe('btn-gate');
   });
 
@@ -335,5 +342,62 @@ describe('п38.4: число ворогів «Брами» й «Серця» в 
     party.roster.soldiers = party.roster.soldiers.slice(0, 4);
     renderOperations(party, deps());
     expect(rows()[0]).toContain('· 6 ворогів');
+  });
+});
+
+// п52.3 (Т.497, ADR-0293 п. 3; рішення власника «Макети + Gemini · фаза»; макет t495/ops-1366)
+describe('п52.3: мініатюра сцени, значки району, премії й вікна, смужка часу вікна', () => {
+  const landed = (party: Party): Probe => {
+    for (let i = 0; i < 3000 && !detectedProbes(party.geo).some((u) => u.status === 'приземлився'); i++) advanceTime(party.geo, 1);
+    return detectedProbes(party.geo).find((u) => u.status === 'приземлився')!;
+  };
+
+  it('зонд на землі: «Зонд-<тип> №N», ⌖ район, ¤ +премія, ⧗ вікно, смужка — частка вікна; сцена — як у брифінгу', () => {
+    const party = createParty(42);
+    const u = landed(party);
+    renderOperations(party, deps());
+    const row = document.getElementById('op-probe-' + u.id)!;
+    expect(row.classList.contains('has-thumb')).toBe(true);
+    const scene = u.kind === 'збирач' ? 'probe-harvester' : 'probe-scout';
+    expect(row.dataset.scene).toBe(scene);
+    expect(row.querySelector('img.op-thumb')!.getAttribute('src')).toBe(missionSceneUrl(scene));
+    expect(row.querySelector('.op-text b')!.textContent).toBe('Зонд-' + u.kind + ' ' + probeNo(u.id));
+    const chips = [...row.querySelectorAll('.op-chip')].map((c) => c.textContent);
+    expect(chips).toEqual([
+      '⌖ район ' + REGION_NAMES[regionOf(u.pos)],
+      '¤ премія +' + missionBonus(u.kind, party.campaign.preset),
+      '⧗ вікно ' + hoursText((u.landedTicksLeft * TICK_MINUTES) / 60),
+    ]);
+    // слова — для зчитувача; на екрані — значок і число
+    expect([...row.querySelectorAll('.op-chip .sr-only')].map((c) => c.textContent)).toEqual([' район', ' премія', ' вікно']);
+    const pct = Math.round((u.landedTicksLeft / PROBE_KINDS[u.kind].landingTicks) * 100);
+    expect((row.querySelector('.op-bar > i') as HTMLElement).style.width).toBe(pct + '%');
+    expect(row.querySelector('button.mission')!.id).toBe('btn-mission-' + u.id);
+  });
+
+  it('збитий зонд — «· збитий», «⧗ місія без строку», без смужки', () => {
+    const party = createParty(42);
+    const u = landed(party);
+    u.status = 'збитий';
+    renderOperations(party, deps());
+    const row = document.getElementById('op-probe-' + u.id)!;
+    expect(row.querySelector('.op-text b')!.textContent).toBe('Зонд-' + u.kind + ' ' + probeNo(u.id) + ' · збитий');
+    expect(row.querySelector('.op-chip.win')!.textContent).toBe('⧗ місія без строку');
+    expect(row.querySelector('.op-bar')).toBeNull();
+  });
+
+  it('інцидент — мініатюра його сцени і смужка вікна; фінал — мініатюра без смужки', () => {
+    const party = withIncidents([incident({ type: 'якір', spawnedAt: 0, expiresAt: INCIDENT_WINDOW_MINUTES / 4 })]);
+    party.research.completed.push('gate-key');
+    renderOperations(party, deps());
+    const inc = document.getElementById('incident-incident1')!;
+    expect(inc.dataset.scene).toBe(INCIDENT_SCENE['якір']);
+    const share = Math.round(incidentShare(party.campaign.incidents.list[0]!, party.geo.minute) * 100);
+    expect((inc.querySelector('.op-bar > i') as HTMLElement).style.width).toBe(share + '%');
+    const gate = document.querySelector<HTMLElement>('#ops .op-final')!;
+    expect(gate.dataset.scene).toBe('gate');
+    expect(gate.querySelector('.op-bar')).toBeNull();
+    // текст рядка — як до п52.3 (значок лишається в тексті, CSS ховає його поруч із мініатюрою)
+    expect(rows()[0]).toMatch(/^◎Брама Розриву · фінальна місія/);
   });
 });

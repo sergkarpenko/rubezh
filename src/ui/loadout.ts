@@ -21,7 +21,6 @@ import {
 import { ALL_FORGE_WEAPONS, WEAPONS, WEAPON_MOD_IDS, moduleFits, type WeaponId, type WeaponModId } from '../core/weapons';
 import type { Party } from '../core/save';
 import { missionBonus } from '../core/economy';
-import type { IncidentType } from '../core/incidents';
 import { REGION_NAMES, regionOf, type RegionId } from '../core/regions';
 import { WEAPON_MOD_EFFECTS, armorEffect, bareMaxAp, lightArmorEffect, weaponEffect } from './effects';
 import { EQUIP_ITEMS } from './panels';
@@ -29,47 +28,13 @@ import { INCIDENT_TITLE } from './incidents-panel';
 import { weaponIconHtml } from './weapon-icon';
 import { itemIconHtml } from './item-icon';
 import { itemTileHtml } from './item-toggle';
+import { portraitHtml } from './portrait';
 
 const esc = (t: string): string => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
-// п35.3 (Т.360, ADR-0268 п. 3): сцени 16:9 типів місій (з п40.4 — 17, MISSION_SCENE_IDS) — assets/missions/<id>.webp (Gemini, стиль «Б. Темний
-// мальований»); смуга над картками бійців. Штурм бази вікна не має — сцени теж.
-const MISSION_SCENE_FILES = import.meta.glob<string>('../../assets/missions/*.webp', { eager: true, query: '?url', import: 'default' });
-
-export const INCIDENT_SCENE: Record<IncidentType, MissionSceneId> = {
-  порятунок: 'inc-rescue',
-  якір: 'inc-anchor',
-  оборона: 'inc-defense',
-  ескорт: 'inc-escort',
-  гніздо: 'inc-nest',
-  диверсія: 'inc-sabotage',
-  "кур'єр": 'inc-courier', // п51.4 (Т.489, ADR-0291): сцена Gemini
-};
-export const MISSION_SCENE_IDS = [
-  'probe-scout',
-  'probe-harvester',
-  'inc-rescue',
-  'inc-anchor',
-  'inc-defense',
-  'inc-escort',
-  'inc-nest',
-  'inc-sabotage',
-  'inc-courier', // п51.4 (Т.489, ADR-0291): «Кур'єр Розриву»
-  'gate',
-  'seal',
-  'heart',
-  'sortie',
-  'finale',
-  'rite', // п36.8 (Т.374, ADR-0270 п. 8): «Обряд» і «Зірвати ритуал»
-  'ritual',
-  'storm', // п40.4 (Т.403, ADR-0277 п. 7): «Штурм району» і «Остання оборона»
-  'last-stand',
-] as const;
-export type MissionSceneId = (typeof MISSION_SCENE_IDS)[number];
-
-export function missionSceneUrl(id: MissionSceneId): string | null {
-  return MISSION_SCENE_FILES['../../assets/missions/' + id + '.webp'] ?? null;
-}
+// п52.3 (Т.497, ADR-0293): сцени місій — у mission-scene.ts (їх бере й мініатюра «Операцій»); тут — реекспорт
+export { INCIDENT_SCENE, MISSION_SCENE_IDS, missionSceneUrl, type MissionSceneId } from './mission-scene';
+import { INCIDENT_SCENE, missionSceneUrl, type MissionSceneId } from './mission-scene';
 
 // Що відкрило вікно: місія зонда, інциденту, печать, фінали трьох мет і вилазка.
 export type BriefTarget =
@@ -149,9 +114,14 @@ export function briefHtml(b: MissionBrief | null): string {
     (b.region === undefined ? '' : '<span>район «' + esc(REGION_NAMES[b.region]) + '»</span>') +
     // п42.7 (Т.423; рішення власника «У «Спорядженні»» 10.12.2026): після п42.2 премії видно лише в підказці
     // чипа «Баланс» — на дотику її немає; рядок перед вильотом
+    // п52.3 (Т.497, ADR-0293 п. 4): премія — значком «¤ +N» (слова — для зчитувача і в підказці)
     (b.bonus === undefined
       ? ''
-      : '<span id="lo-bonus">' + (b.region === undefined ? '' : ' · ') + 'Премія за перемогу: ' + b.bonus + '</span>') +
+      : '<span id="lo-bonus" title="Премія за перемогу: ' +
+        b.bonus +
+        '"><span aria-hidden="true">¤</span><span class="sr-only"> Премія за перемогу:</span> +' +
+        b.bonus +
+        '</span>') +
     '</div></div>'
   );
 }
@@ -240,6 +210,9 @@ function clashes(eq: SoldierEquipment | undefined, slot: keyof SoldierEquipment)
 
 // п20.5: ширина іконки зброї на кнопці вікна, CSS px (48 × 16)
 export const LOADOUT_WEAPON_W = 48;
+// п52.3 (Т.497, ADR-0293 п. 4): бюст на плитці бійця і число гнізд предметів (порожні — рамкою, як на макеті)
+export const LOADOUT_BUST = 36;
+export const LOADOUT_SLOTS = 2;
 
 // Вміст вікна для загону squad (ті самі бійці, що підуть у бій, — missionSquad).
 export function loadoutHtml(party: Party, squad: readonly Unit[], brief: MissionBrief | null = null): string {
@@ -307,23 +280,39 @@ export function loadoutHtml(party: Party, squad: readonly Unit[], brief: Mission
       ];
     });
     return (
+      // п52.3 (Т.497, ADR-0293 п. 4; макет t495/briefing): плитка бійця — бюст, ім'я з позивним, смужка HP, зброя
+      // плитками; підписи рядків («Зброя:», «HP», «на складі нічого») — для зчитувача, приховані; гнізда предметів
+      // без предмета — порожні рамки (до LOADOUT_SLOTS)
       '<div class="lo-card" data-unit="' +
       s.id +
-      '"><div class="lo-head"><b>' +
+      '"><div class="lo-head">' +
+      portraitHtml(s.id, LOADOUT_BUST, 'lo' + s.id + '-') +
+      '<span class="lo-name"><b>' +
       esc(s.name) +
       '</b>' +
       (career ? ' <span class="meta">«' + esc(career.callsign) + '»</span>' : '') +
-      ' <span class="meta">HP ' +
+      '</span><span class="lo-hp' +
+      (s.hp * 2 < s.maxHp ? ' low' : '') +
+      '" title="HP ' +
       s.hp +
       '/' +
       s.maxHp +
-      '</span></div><div class="lo-row"><span class="meta">Зброя:</span> ' +
+      '"><i style="width:' +
+      Math.round((100 * s.hp) / s.maxHp) +
+      '%"></i></span><span class="sr-only">HP ' +
+      s.hp +
+      '/' +
+      s.maxHp +
+      '</span></div><div class="lo-row lo-wpn"><span class="sr-only">Зброя:</span> ' +
       weapons +
       '</div>' +
-      (mods === '' ? '' : '<div class="lo-row"><span class="meta">Модуль:</span> ' + mods + '</div>') +
-      (armors.length > 1 ? '<div class="lo-row"><span class="meta">Броня:</span> ' + armors.join('') + '</div>' : '') +
-      '<div class="lo-row"><span class="meta">Предмети:</span> ' +
-      (items.length > 0 ? items.join('') : '<span class="meta">на складі нічого</span>') +
+      (mods === '' ? '' : '<div class="lo-row"><span class="sr-only">Модуль:</span> ' + mods + '</div>') +
+      (armors.length > 1 ? '<div class="lo-row"><span class="sr-only">Броня:</span> ' + armors.join('') + '</div>' : '') +
+      '<div class="lo-row lo-items"><span class="sr-only">Предмети:' +
+      (items.length > 0 ? '' : ' на складі нічого') +
+      '</span> ' +
+      items.join('') +
+      '<span class="lo-slot" aria-hidden="true"></span>'.repeat(Math.max(0, LOADOUT_SLOTS - items.length)) +
       '</div></div>'
     );
   });

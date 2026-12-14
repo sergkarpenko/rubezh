@@ -13,6 +13,7 @@ import {
   INCIDENT_SCENE,
   MISSION_SCENE_IDS,
   briefHtml,
+  LOADOUT_SLOTS,
   LOADOUT_TILE_PX,
   createLoadout,
   loadoutHtml,
@@ -53,6 +54,16 @@ describe('вміст вікна (рішення власника п20.4 «А. Я
     }
     expect(document.querySelector('.lo-card')!.textContent).toContain('Зброя:');
     expect(document.querySelector('.lo-card')!.textContent).toContain('на складі нічого');
+    // п52.3 (Т.497, ADR-0293 п. 4; макет t495/briefing): плитка — бюст, ім'я, смужка HP; підписи — лише для зчитувача;
+    // склад порожній — два порожні гнізда замість рядка «на складі нічого»
+    for (const s of squad) {
+      const card = document.querySelector('.lo-card[data-unit="' + s.id + '"]')!;
+      expect(card.querySelector('.lo-head .pt, .lo-head svg')).not.toBeNull();
+      expect(card.querySelector('.lo-name b')!.textContent).toBe(s.name);
+      expect((card.querySelector('.lo-hp > i') as HTMLElement).style.width).toBe('100%');
+      expect(card.querySelectorAll('.lo-items .lo-slot')).toHaveLength(LOADOUT_SLOTS);
+      expect([...card.querySelectorAll('.lo-row > .meta')]).toEqual([]);
+    }
     expect(btn('btn-deploy').textContent).toBe('Висадити загін');
     expect(btn('btn-deploy-cancel').textContent).toBe('Скасувати');
     // п24.2 (ADR-0201; 220 (г)): картки — у смузі, що прокручується; кнопки — поза нею, закріплені внизу вікна
@@ -389,12 +400,18 @@ describe('смуга брифінгу (п35.3)', () => {
     document.body.innerHTML = briefHtml({ scene: 'gate', title: 'Брама Розриву' });
     expect(document.querySelector('.lo-cap span')).toBeNull();
     expect(briefHtml(null)).toBe('');
-    // п42.7 (Т.423; рішення власника «У «Спорядженні»»): премія за перемогу — рядком після району
+    // п42.7 (Т.423; рішення власника «У «Спорядженні»»): премія за перемогу — після району; п52.3 (Т.497, ADR-0293 п. 4):
+    // значком «¤ +110», слова — для зчитувача (приховані) і в підказці
     document.body.innerHTML = briefHtml({ scene: 'probe-scout', title: 'Зонд-розвідник', region: 'west', bonus: 110 });
+    // аудит PR #899: порядок у смузі — назва, район, премія
     expect(document.querySelector('.lo-cap')!.textContent).toBe(
-      'Зонд-розвідник' + 'район «' + REGION_NAMES.west + '»' + ' · Премія за перемогу: 110'
+      'Зонд-розвідник' + 'район «' + REGION_NAMES.west + '»' + '¤ Премія за перемогу: +110'
     );
-    expect(document.getElementById('lo-bonus')!.textContent).toBe(' · Премія за перемогу: 110');
+    const bonus = document.getElementById('lo-bonus')!;
+    expect(bonus.textContent).toBe('¤ Премія за перемогу: +110');
+    expect(bonus.title).toBe('Премія за перемогу: 110');
+    expect(bonus.querySelector('[aria-hidden]')!.textContent).toBe('¤');
+    expect(bonus.querySelector('.sr-only')!.textContent).toBe(' Премія за перемогу:');
     const squad = missionSquad(party.roster);
     document.body.innerHTML = loadoutHtml(party, squad, { scene: 'heart', title: 'Серце Розриву' });
     expect(document.querySelector('#loadout-title + .lo-brief + .lo-cards')).not.toBeNull();

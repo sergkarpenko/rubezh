@@ -13,10 +13,10 @@ import { gateEnemyCount, gateOpen, heartEnemyCount } from '../core/assault';
 import { bonusEnemies } from '../core/campaign';
 import { heartOpen, sealOpen } from '../core/second-goal';
 import { SORTIES, SORTIE_ENEMIES, SORTIE_TURN_LIMIT, finaleEscort, finaleOpen, sortieOpen } from '../core/third-goal';
-import { TICK_MINUTES, chebyshevWrap, detectedProbes, geoDay, missionTargets, type Probe } from '../core/geo';
+import { PROBE_KINDS, TICK_MINUTES, chebyshevWrap, detectedProbes, geoDay, missionTargets, type Probe } from '../core/geo';
 import { FIGHTER_MAX_HP, hangarPos, startIntercept, type Fighter } from '../core/intercept';
-import { REGION_IDS, REGION_NAMES, type RegionId } from '../core/regions';
-import { hirePrice, incidentBonus } from '../core/economy';
+import { REGION_IDS, REGION_NAMES, regionOf, type RegionId } from '../core/regions';
+import { hirePrice, incidentBonus, missionBonus } from '../core/economy';
 import { squadSize } from '../core/research';
 import { missionRisksBankruptcy, readySoldiers } from '../core/squad';
 import { REWARD_TROPHY_MULT, type Incident, type IncidentReward, type IncidentType } from '../core/incidents';
@@ -25,7 +25,8 @@ import { DEFENSE_TURNS, INCIDENT_ALIENS, extraEnemies, sabotageCharges } from '.
 import { LAST_STAND_TURNS, LAST_STAND_WAVES, lastStandOpen, siegeActive, siegeEnemies } from '../core/siege';
 import type { Party } from '../core/save';
 import { el, setWhy } from './dom';
-import { INCIDENT_TITLE, incidentBlockReason, incidentBtnId, incidentHoursLeft } from './incidents-panel';
+import { INCIDENT_TITLE, incidentBlockReason, incidentBtnId, incidentHoursLeft, incidentShare } from './incidents-panel';
+import { INCIDENT_SCENE, missionSceneUrl, type MissionSceneId } from './mission-scene';
 import { hoursText, plural, probeNo } from './text';
 import { RITUAL_CIRCLES, betrayalFinaleOpen, betrayalFinaleTurns } from '../core/betrayal';
 
@@ -134,6 +135,57 @@ function row(kind: string, icon: string, title: string, meta: string): HTMLEleme
   return div;
 }
 
+// п52.3 (Т.497, ADR-0293 п. 3; рішення власника «Макети + Gemini · фаза»): мініатюра сцени місії — та сама сцена, що в
+// смузі брифінгу (assets/missions); з нею значок рядка ховає CSS (лишається в тексті рядка й у меню мапи)
+function withThumb(div: HTMLElement, scene: MissionSceneId): HTMLElement {
+  const url = missionSceneUrl(scene);
+  if (url === null) return div;
+  div.classList.add('has-thumb');
+  div.dataset.scene = scene;
+  div.insertAdjacentHTML('afterbegin', '<img class="op-thumb" src="' + url + '" alt="" width="96" height="54" decoding="async">');
+  return div;
+}
+
+// п52.3 (ADR-0293 п. 3): смужка часу вікна — частка, що лишилась, від початкової довжини вікна
+function withBar(div: HTMLElement, share: number): HTMLElement {
+  const pct = Math.round(Math.max(0, Math.min(1, share)) * 100);
+  div
+    .querySelector('.op-text')!
+    .insertAdjacentHTML('beforeend', '<span class="op-bar" aria-hidden="true"><i style="width:' + pct + '%"></i></span>');
+  return div;
+}
+
+// п52.3 (ADR-0293 п. 3; макет t495/ops-1366): рядок зонда-цілі — назва місії, значки району, премії й вікна (слова
+// «район», «премія», «вікно» — для зчитувача, приховані); збитий — «без строку» і без смужки
+function probeRow(party: Party, u: Probe): HTMLElement {
+  const chip = (cls: string, icon: string, sr: string, text: string): string =>
+    '<span class="op-chip ' +
+    cls +
+    '"><span aria-hidden="true">' +
+    icon +
+    '</span><span class="sr-only"> ' +
+    sr +
+    '</span> ' +
+    text +
+    '</span>';
+  const landed = u.status === 'приземлився';
+  const div = document.createElement('div');
+  div.className = 'op op-ground';
+  div.innerHTML =
+    '<span class="op-ico" aria-hidden="true">▼</span><span class="op-text"><b>Зонд-' +
+    u.kind +
+    ' ' +
+    probeNo(u.id) +
+    (landed ? '' : ' · збитий') +
+    '</b><span class="op-chips">' +
+    chip('region', '⌖', 'район', REGION_NAMES[regionOf(u.pos)]) +
+    chip('bonus', '¤', 'премія', '+' + missionBonus(u.kind, party.campaign.preset)) +
+    (landed ? chip('win', '⧗', 'вікно', hoursText((u.landedTicksLeft * TICK_MINUTES) / 60)) : chip('win', '⧗', 'місія', 'без строку')) +
+    '</span></span>';
+  withThumb(div, u.kind === 'збирач' ? 'probe-harvester' : 'probe-scout');
+  return landed ? withBar(div, u.landedTicksLeft / PROBE_KINDS[u.kind].landingTicks) : div;
+}
+
 // Т.24: останній загін, а на вербування бракує — попередження під рядком (місія зонда й інцидент).
 function riskWarn(party: Party): HTMLElement | null {
   const preset = party.campaign.preset;
@@ -191,7 +243,7 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
     const btn = startButton('btn-gate', '▶ Атакувати Браму Розриву', ready === 0 ? NO_READY : null, busy, () => deps.launchGate());
     // п38.4 (ADR-0275 п. 5): число — як у бою (з надбавкою за п'ятого бійця і «Новою грою+»), а не стала 6
     const enemies = gateEnemyCount(party, Math.min(ready, squadSize(party.research)));
-    append(row('op-final', '◎', 'Брама Розриву', 'фінальна місія · ' + enemies + ' ворогів'), btn);
+    append(withThumb(row('op-final', '◎', 'Брама Розриву', 'фінальна місія · ' + enemies + ' ворогів'), 'gate'), btn);
   }
   for (const t of secondTargets(party)) {
     const heart = t === 'серце';
@@ -207,7 +259,7 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
           'фінал другої мети · ' + heartEnemyCount(party, Math.min(ready, squadSize(party.research))) + ' ворогів'
         ) // п32.5: за пресетом; п38.4 (ADR-0275 п. 5): і з надбавкою за п'ятого бійця, як у бою
       : row('op-final', '◎', 'Печать Розриву · ' + REGION_NAMES[t], 'друга мета · знищіть якір');
-    append(div, btn);
+    append(withThumb(div, heart ? 'heart' : 'seal'), btn);
   }
 
   // п30.7 (ADR-0252; мінімальний UI): наступна вилазка третьої мети «по той бік»
@@ -219,14 +271,14 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
     // аудит PR #628: з надбавкою за п'ятого бійця (зграя трутнів — на одне місце складу)
     const enemies = SORTIE_ENEMIES[n - 1] + extraEnemies(Math.min(ready, squadSize(party.research))) + bonusEnemies(party); // п33.2
     const meta = 'третя мета · ' + enemies + ' ворогів · без евакуації · ліміт ' + SORTIE_TURN_LIMIT + ' ходів';
-    append(row('op-final', '◎', 'По той бік · вилазка ' + n, meta), btn);
+    append(withThumb(row('op-final', '◎', 'По той бік · вилазка ' + n, meta), 'sortie'), btn);
   }
   // п30.8 (ADR-0253): фінал третьої мети — Аватар Голосу і супровід (з надбавкою за п'ятого бійця)
   if (finaleOpen(party)) {
     const btn = startButton('btn-finale', '▶ Фінал: джерело Голосу', ready === 0 ? NO_READY : null, busy, () => deps.launchFinale());
     const enemies = finaleEscort(party.campaign.preset) + extraEnemies(Math.min(ready, squadSize(party.research))) + bonusEnemies(party); // п33.2
     const meta = 'фінал третьої мети · Аватар Голосу і ' + enemies + ' ворогів · без евакуації · ліміт ' + SORTIE_TURN_LIMIT + ' ходів';
-    append(row('op-final', '◎', 'Джерело Голосу', meta), btn);
+    append(withThumb(row('op-final', '◎', 'Джерело Голосу', meta), 'finale'), btn);
   }
 
   // п36.7 (ADR-0270 п. 3, 6; рішення власника «Тексти як є · схвалюю»): фінал «Зірвати ритуал» і «Обряд»
@@ -235,7 +287,7 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
     const btn = startButton('btn-ritual', '▶ Зірвати ритуал', ready === 0 ? NO_READY : null, busy, () => deps.launchRitual());
     const meta =
       RITUAL_CIRCLES + ' кола за ' + plural(betrayalFinaleTurns(party.campaign.preset), 'хід', 'ходи', 'ходів') + ' · без евакуації'; // Т.493: «4 ходи»
-    append(row('op-final ritual', '◎', 'Зірвати ритуал · «' + REGION_NAMES[b.traitor] + '»', meta), btn);
+    append(withThumb(row('op-final ritual', '◎', 'Зірвати ритуал · «' + REGION_NAMES[b.traitor] + '»', meta), 'ritual'), btn);
   }
   if (b?.rite !== undefined && party.campaign.status === 'триває') {
     const div = row(
@@ -244,6 +296,7 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
       'Обряд · «' + REGION_NAMES[b.rite.region] + '»',
       'вікно ' + hoursText(incidentHoursLeft(b.rite, party.geo.minute)) + ' · культисти · перемога — слід'
     );
+    withBar(withThumb(div, 'rite'), incidentShare(b.rite, party.geo.minute));
     div.id = 'op-rite';
     const btn = startButton('btn-rite', '▶ Запустити місію', incidentBlockReason(party, deps.isGameOver()), deps.inBattle(), () =>
       deps.launchRite()
@@ -257,7 +310,7 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
     const why = ready === 0 ? NO_READY : party.campaign.assaultPending ? 'Спершу — штурм бази' : null;
     const btn = startButton('btn-last-stand', '▶ Остання оборона', why, busy, () => deps.launchLastStand());
     const meta = 'штурм і ' + LAST_STAND_WAVES + ' хвилі · тримайте ' + LAST_STAND_TURNS + ' ходів · без евакуації';
-    append(row('op-final last-stand', '◎', 'Остання оборона · вузол «Рубіж»', meta), btn);
+    append(withThumb(row('op-final last-stand', '◎', 'Остання оборона · вузол «Рубіж»', meta), 'last-stand'), btn);
   }
   if (sg?.storm !== undefined && siegeActive(party.campaign)) {
     const enemies =
@@ -277,6 +330,7 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
         enemies +
         ' ворогів'
     );
+    withBar(withThumb(div, 'storm'), incidentShare(sg.storm, party.geo.minute));
     div.id = 'op-storm';
     const btn = startButton('btn-storm', '▶ Запустити місію', incidentBlockReason(party, deps.isGameOver()), deps.inBattle(), () =>
       deps.launchStorm()
@@ -295,6 +349,7 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
         (INCIDENT_GOAL[inc.type] !== '' ? ' · ' + INCIDENT_GOAL[inc.type] : '') +
         pairText(party, inc) // п30.5 (ADR-0250): пара — з назвою району другого
     );
+    withBar(withThumb(div, INCIDENT_SCENE[inc.type]), incidentShare(inc, party.geo.minute));
     div.id = 'incident-' + inc.id;
     const why = incidentBlockReason(party, deps.isGameOver());
     // п30.4 (ADR-0249; рішення власника «Перед боєм»): нагорода — кнопкою старту; перша — премія, як досі.
@@ -322,8 +377,7 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
   const many = party.intercept.fighters.length > 1;
   for (const u of probeOrder(detectedProbes(party.geo))) {
     if (targets.has(u.id)) {
-      const meta = u.status === 'приземлився' ? 'вікно ' + hoursText((u.landedTicksLeft * TICK_MINUTES) / 60) : 'місія без строку';
-      const div = row('op-ground', '▼', u.kind + ' ' + probeNo(u.id) + ' · ' + u.status, meta);
+      const div = probeRow(party, u);
       div.id = 'op-probe-' + u.id;
       const why = deps.isGameOver()
         ? 'Партію програно — банкрутство'

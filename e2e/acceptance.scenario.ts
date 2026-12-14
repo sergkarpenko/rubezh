@@ -3659,7 +3659,7 @@ test('п28.2: «Операції» під мапою — усі старти, п
     'старти поза «Операціями»'
   ).toEqual([]);
   const rows = await page.locator('#ops > .op').evaluateAll((rs) => rs.map((r) => r.className));
-  expect(rows[0], 'фінал — першим').toBe('op op-final');
+  expect(rows[0], 'фінал — першим').toBe('op op-final has-thumb'); // п52.3 (Т.497, ADR-0293): мініатюра сцени
   expect(rows.at(-1), 'зонд у повітрі — останнім').toBe('op op-air');
   await expect(page.locator('#btn-gate')).toBeVisible();
   await expect(page.locator('#ops .op-air button')).toHaveText(['✦ Перехопити', '✦ 1', '✦ 2']);
