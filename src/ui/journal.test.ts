@@ -1337,10 +1337,12 @@ describe('п52.2: групи записів, плитка бою', () => {
     p.geo.minute = 1440 + 30;
     j.add('d');
     const lis = [...document.querySelectorAll<HTMLLIElement>('#log > li')];
-    expect(lis.map((li) => li.textContent)).toEqual(['d', 'c', 'b', 'a']); // значок — svg без тексту
+    expect(lis.map((li) => li.textContent)).toEqual(['d', 'c', 'b', 'a']); // значок — span атласу без тексту
     expect(lis.map((li) => li.dataset.head ?? '')).toEqual(['1', '1', '1', '']);
     expect(lis.map((li) => li.dataset.sep)).toEqual(['Д2 · 00:30', 'Д1 · 08:00', 'Д1 · 06:00', 'Д1 · 06:00']);
-    expect(lis[0].querySelector('.j-ic svg')).not.toBeNull();
+    const ic = lis[0].querySelector<HTMLElement>('.j-ic .j-ic-img'); // п52.4: клітинка атласу Gemini своєї категорії
+    expect(ic?.dataset.cell).toBe('geo');
+    expect(ic?.style.backgroundImage).toContain('journal-icons');
     // фільтр: голова — перший видимий запис групи
     j.add('e', '', 'econ');
     j.setFilter('geo');

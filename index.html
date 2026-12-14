@@ -722,7 +722,7 @@
           inset 0 -2px 0 rgb(var(--accent)),
           0 0 14px rgb(var(--accent) / 0.35);
       }
-      #log-tabs button.active svg.tab-icon {
+      #log-tabs button.active .tab-ic {
         filter: drop-shadow(0 0 3px rgb(var(--accent) / 0.8));
       }
       /* ADR-0027: двоколонковий каркас до ~900px (iPad Pro 1024/1366), нижче — складання */
@@ -814,11 +814,12 @@
          загальне правило canvas { display: block }); малюнок 16 px у рядку 12 px
          колишньої канви — від'ємні поля лишають кнопці ті самі розміри; контракти
          кнопок (id, класи, dataset, текст) не змінюються (урок П11.6) */
-      #log-tabs button svg.tab-icon {
+      /* п52.4 (Т.498): значок — клітинка атласу Gemini 18 px (span з фоном), поля −3 px лишають кнопці ті самі розміри */
+      #log-tabs button .tab-ic {
         display: block;
-        width: 16px;
-        height: 16px;
-        margin: -2px auto;
+        margin: -3px auto;
+        border-radius: 50%;
+        background-repeat: no-repeat;
       }
       h2 {
         font-size: 12px;
@@ -4322,6 +4323,8 @@
           linear-gradient(rgb(var(--cy-41)), rgb(var(--cy-41))) right 50% / calc(50% - 34px) 1px no-repeat;
         justify-content: center;
       }
+      /* п52.4 (Т.498, ADR-0293): значок категорії — клітинка атласу Gemini (assets/journal-icons.png), колір
+         категорії — кільцем кодом (той самий атлас у всіх темах) */
       #log .j-ic {
         position: absolute;
         left: 2px;
@@ -4331,37 +4334,24 @@
         border-radius: 50%;
         display: grid;
         place-items: center;
-        background: rgb(var(--cy-26));
-        box-shadow: inset 0 0 0 1px rgb(var(--cy-41));
+        box-shadow: 0 0 0 1px rgb(var(--cy-41));
       }
       #log > li[data-head] .j-ic {
         top: 28px;
       }
-      #log .j-ic-svg {
-        width: 12px;
-        height: 12px;
-        color: rgb(var(--cy-86));
+      #log .j-ic-img {
+        display: block;
+        border-radius: 50%;
+        background-repeat: no-repeat;
       }
       #log li[data-cat='econ'] .j-ic {
-        background: #2e2409;
-        box-shadow: inset 0 0 0 1px #8a6a1f;
-      }
-      #log li[data-cat='econ'] .j-ic-svg {
-        color: #ffd166;
+        box-shadow: 0 0 0 1px #8a6a1f;
       }
       #log li[data-cat='battle'] .j-ic {
-        background: #33101a;
-        box-shadow: inset 0 0 0 1px #8c2a40;
-      }
-      #log li[data-cat='battle'] .j-ic-svg {
-        color: #ff6b8a;
+        box-shadow: 0 0 0 1px #8c2a40;
       }
       #log li[data-cat='base'] .j-ic {
-        background: #0f2a1a;
-        box-shadow: inset 0 0 0 1px #2f7a4c;
-      }
-      #log li[data-cat='base'] .j-ic-svg {
-        color: #7fe2a0;
+        box-shadow: 0 0 0 1px #2f7a4c;
       }
       #log .j-face {
         display: inline-block;
