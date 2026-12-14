@@ -1,11 +1,12 @@
-// П14.6 (ADR-0072), Т.123 (ADR-0114): тести іконок вкладок — векторні іконки,
-// контракти DOM. Перевіряється: decorateTabButtons ставить svg.tab-icon першою
+// П14.6 (ADR-0072), Т.123 (ADR-0114), п52.4 (Т.498, ADR-0293): тести іконок вкладок — значки атласу Gemini,
+// контракти DOM. Перевіряється: decorateTabButtons ставить span.tab-ic першою
 // дитиною кожної кнопки #log-tabs, текст кнопок (контракт
 // textContent уроку П11.6) не змінюється, виклик idempotent, невідомі ключі
 // пропускаються.
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { TAB_ICONS, decorateIcons, decorateTabButtons } from './tab-icons';
+import { decorateIcons, decorateTabButtons } from './tab-icons';
+import { JOURNAL_ICON_IDS } from './journal-icon';
 import { setIconText } from './icons';
 
 const STRIP = `
@@ -23,25 +24,34 @@ describe('П14.6, Т.123 tab-icons: векторні іконки вкладок
     document.body.innerHTML = STRIP;
   });
 
-  it('усі фільтри журналу мають іконки', () => {
-    expect(Object.keys(TAB_ICONS).sort()).toEqual(['all', 'base', 'battle', 'econ', 'geo']); // п28.2: без вкладок колонки
-    expect(new Set(Object.values(TAB_ICONS)).size).toBe(5); // кожній вкладці — своя іконка
+  it('порядок клітинок атласу journal-icons.png — як у конвертері (зліва направо)', () => {
+    expect(JOURNAL_ICON_IDS).toEqual(['all', 'geo', 'econ', 'battle', 'base']); // п28.2: без вкладок колонки
   });
 
-  it('decorate: svg.tab-icon першою дитиною кожної відомої кнопки, textContent не змінюється', () => {
+  it('decorate: span.tab-ic (клітинка атласу) першою дитиною кожної відомої кнопки, textContent не змінюється', () => {
     const before = Array.from(document.querySelectorAll('#log-tabs button')).map((b) => b.textContent);
     decorateTabButtons();
+    decorateIcons(); // main.ts кличе обидва: data-icon на значку додав би svg поверх клітинки атласу
     const known = Array.from(document.querySelectorAll<HTMLButtonElement>('#log-tabs button')).filter(
       (b) => b.dataset.filter !== 'unknown'
     );
     expect(known.length).toBe(5);
+    const cells = new Set<string>();
     for (const b of known) {
-      const cv = b.querySelector('svg.tab-icon');
+      const cv = b.querySelector<HTMLElement>('span.tab-ic');
       expect(cv).not.toBeNull();
       expect(b.firstChild).toBe(cv);
-      expect(cv?.childElementCount).toBeGreaterThan(0);
+      expect(cv?.dataset.cell).toBe(b.dataset.filter);
+      expect(cv?.style.backgroundImage).toContain('journal-icons');
+      expect(cv?.style.width).toBe('18px');
+      expect(cv?.style.backgroundSize).toBe('90px 18px'); // атлас 5 клітинок
+      const idx = JOURNAL_ICON_IDS.indexOf(b.dataset.filter as (typeof JOURNAL_ICON_IDS)[number]);
+      expect(cv?.style.backgroundPosition).toBe(`${-idx * 18}px 0px`); // клітинка — за порядком атласу
       expect(cv?.getAttribute('aria-hidden')).toBe('true');
+      expect(cv?.querySelector('svg')).toBeNull();
+      cells.add(cv?.style.backgroundPosition ?? '');
     }
+    expect(cells.size).toBe(5); // кожній вкладці — своя клітинка
     const after = Array.from(document.querySelectorAll('#log-tabs button')).map((b) => b.textContent);
     expect(after).toEqual(before); // DOM-контракти П11.6: текст недоторканий
   });
@@ -50,9 +60,9 @@ describe('П14.6, Т.123 tab-icons: векторні іконки вкладок
     decorateTabButtons();
     decorateTabButtons();
     const unknown = document.getElementById('log-tab-x') as HTMLButtonElement;
-    expect(unknown.querySelector('svg')).toBeNull();
+    expect(unknown.querySelector('.tab-ic')).toBeNull();
     const geo = document.getElementById('log-tab-geo') as HTMLButtonElement;
-    expect(geo.querySelectorAll('svg.tab-icon').length).toBe(1);
+    expect(geo.querySelectorAll('.tab-ic').length).toBe(1);
   });
 });
 

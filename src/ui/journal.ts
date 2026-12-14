@@ -31,8 +31,7 @@ import { BASE_KINDS, ENEMY_KINDS } from '../core/enemies';
 import { claimHint, type Party } from '../core/save';
 import { el } from './dom';
 import { REGION_IN, byGender, plural, probeNo, ticksText } from './text';
-import { createIcon } from './icons';
-import { TAB_ICONS } from './tab-icons';
+import { journalIcon } from './journal-icon';
 import { esc } from './enemy-menu';
 
 // Підписи режимів пострілу (спільні для журналу і панелі керування боєм).
@@ -152,7 +151,7 @@ export function createJournal(deps: JournalDeps): Journal {
       prev = li.dataset.g;
     }
   }
-  // Запис: кольоровий значок категорії (svg без тексту — textContent запису лишається рядком) і текст.
+  // Запис: значок категорії з атласу Gemini (п52.4; span без тексту — textContent запису лишається рядком) і текст.
   function entry(cat: LogCat, cls: string, at?: number): HTMLLIElement {
     const li = document.createElement('li');
     if (cls) li.className = cls;
@@ -160,7 +159,7 @@ export function createJournal(deps: JournalDeps): Journal {
     const ic = document.createElement('span');
     ic.className = 'j-ic';
     ic.setAttribute('aria-hidden', 'true');
-    ic.append(createIcon(TAB_ICONS[cat], 'j-ic-svg'));
+    ic.append(journalIcon(cat, 20, 'j-ic-img'));
     li.append(ic);
     stamp(li, at);
     return li;

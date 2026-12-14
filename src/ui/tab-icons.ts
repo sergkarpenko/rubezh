@@ -5,24 +5,16 @@
 // створенні (idle → 0 перерисовок, ADR-0029), без RNG (ADR-0003).
 
 import { ICONS, createIcon, setIconText, type IconName } from './icons';
-
-// Іконки за ключами фільтрів журналу (data-filter); «Вузол» — база = вузол «Рубіж» (термінологія ADR-0064).
-export const TAB_ICONS: Readonly<Record<string, IconName>> = {
-  base: 'base',
-  all: 'all',
-  geo: 'geo',
-  econ: 'econ',
-  battle: 'battle',
-};
+import { isJournalIconId, journalIcon } from './journal-icon';
 
 // Оформити кнопки вкладок (idempotent: повторний виклик не дублює іконки).
-// #log-tabs — статична розмітка index.html.
+// #log-tabs — статична розмітка index.html; п52.4 (Т.498, ADR-0293): значок — клітинка атласу Gemini за data-filter
+// («Вузол» — база = вузол «Рубіж», термінологія ADR-0064), до п52.4 — векторна іконка.
 export function decorateTabButtons(): void {
   for (const btn of Array.from(document.querySelectorAll<HTMLButtonElement>('#log-tabs button'))) {
     const key = btn.dataset.filter ?? '';
-    const icon = TAB_ICONS[key];
-    if (icon === undefined || btn.querySelector('svg.tab-icon') !== null) continue;
-    btn.insertBefore(createIcon(icon, 'tab-icon'), btn.firstChild); // текст лишається після іконки
+    if (!isJournalIconId(key) || btn.querySelector('.tab-ic') !== null) continue;
+    btn.insertBefore(journalIcon(key, 18, 'tab-ic'), btn.firstChild); // текст лишається після іконки
   }
 }
 

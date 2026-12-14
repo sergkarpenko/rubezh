@@ -706,7 +706,27 @@ test('сценарій приймання ADR-0030: партія → місія 
     expect(m.status, 'права колонка порожня більш як наполовину').toBeGreaterThanOrEqual(0.5);
     await openJournalFromMenu(page); // п39.3 (ADR-0276 п. 3): журнал — пункт «Журнал» у «Меню»
     await expect(page.locator('#log-tab-econ')).toBeVisible();
-    await expectIcons(page, '#log-tabs button svg.tab-icon', 16, 5); // Т.123: іконки фільтрів журналу
+    // Т.123: іконки фільтрів журналу; п52.4 (Т.498, ADR-0293): значки атласу Gemini 18 px усередині кнопки, по центру
+    const tabIcons = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('#log-tabs button .tab-ic')].map((i) => {
+        const r = i.getBoundingClientRect();
+        const b = i.parentElement!.getBoundingClientRect();
+        return {
+          w: r.width,
+          h: r.height,
+          inside: r.left >= b.left && r.right <= b.right && r.top >= b.top && r.bottom <= b.bottom,
+          offCentre: Math.abs(r.left + r.width / 2 - (b.left + b.width / 2)),
+          img: getComputedStyle(i).backgroundImage,
+        };
+      })
+    );
+    expect(tabIcons.length, 'значки вкладок журналу').toBe(5);
+    for (const t of tabIcons) {
+      expect([t.w, t.h]).toEqual([18, 18]);
+      expect(t.inside, 'значок у межах кнопки').toBe(true);
+      expect(t.offCentre).toBeLessThanOrEqual(1);
+      expect(t.img).toContain('journal-icons');
+    }
     await expect(page.locator('#btn-log-expand')).toHaveText('✕');
     const open = await fits();
     expect(open.page).toBeLessThanOrEqual(open.win);
