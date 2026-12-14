@@ -28,6 +28,8 @@ import { REGION_BREATH_TRUST } from './ui/ambient';
 import { MISSION_BONUS } from './core/economy';
 import { APPEAR_MS } from './core/render-core';
 import { FIRE_HOLD_MS, TURN_STRIP_TITLE } from './ui/battle-feedback';
+import { COURIER_ESCAPED } from './ui/battle';
+import { MISSION_SCENE_IDS } from './ui/loadout';
 import { SCENARIO_BUSY_TEXT } from './ui/screens';
 import { CALLSIGNS } from './core/career';
 import { SOLDIER_NAMES } from './core/squad';
@@ -38,9 +40,20 @@ import { FINALE_ESCORT, FINALE_ESCORT_BY_PRESET } from './core/third-goal';
 import { CAST_RANGE, MEND_AMOUNT, WARD_AMOUNT } from './core/combat';
 import { ENEMY_KINDS, ENEMY_ORDER, GOLEM_LIMIT, SOLO_KINDS, SWARM_LIMIT, SWARM_SIZE } from './core/enemies';
 import type { EnemyKind } from './core/enemies';
-import { INCIDENT_CHANCE, INCIDENT_TYPES, INCIDENT_WINDOW_MINUTES, NEST_GAP_DAYS, NEST_THREAT, PAIR_CHANCE } from './core/incidents';
+import {
+  COURIER_THREAT,
+  INCIDENT_CHANCE,
+  INCIDENT_TYPES,
+  INCIDENT_WINDOW_MINUTES,
+  NEST_GAP_DAYS,
+  NEST_THREAT,
+  PAIR_CHANCE,
+} from './core/incidents';
 import {
   CIVILIAN_HP,
+  COURIER_ARMOR,
+  COURIER_HP,
+  COURIER_TURNS,
   DEFENSE_TURNS,
   DEFENSE_WAVE,
   DEFENSE_WAVES_AFTER,
@@ -333,5 +346,13 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
   it('Фаза 50: гучний пуск «Грому» і одна тема на всю ніч', () => {
     expect(readme).toContain('снаряд «Грому» — гучний пуск зі свистом і гуркотом');
     expect(readme).toContain('по черзі, одна тема на всю ніч (опівночі не міняється)');
+  });
+  // п51.7 (Т.492, ADR-0291): «Кур'єр Розриву» — числа з ядра
+  it("Фаза 51: «Кур'єр Розриву» — поріг загрози, HP, броня, ходи, сцени", () => {
+    expect(readme).toContain('а з загрози ' + COURIER_THREAT + " — ще й «Кур'єр Розриву»");
+    expect(readme).toContain('(HP ' + COURIER_HP + ', броня ' + COURIER_ARMOR + ', не стріляє)');
+    expect(readme).toContain('за ≈ ' + COURIER_TURNS + ' ходів');
+    expect(readme).toContain(COURIER_ESCAPED);
+    expect(readme).toContain('типу місії (' + MISSION_SCENE_IDS.length + ' сцен)');
   });
 });
