@@ -55,6 +55,7 @@ import {
   distance,
   hasLineOfSight,
   inView,
+  MOVE_AP_PER_CELL,
   moveUnit,
   resolveAttack,
   setOverwatch,
@@ -454,7 +455,7 @@ export function courierStep(state: GameState, u: Unit): boolean {
     if (p !== null && p.length > 0 && (best === null || p.length < best.length)) best = p;
   }
   if (best === null) return false;
-  moveUnit(state, u.id, best.slice(0, u.ap));
+  moveUnit(state, u.id, best.slice(0, Math.floor(u.ap / MOVE_AP_PER_CELL)));
   return true;
 }
 

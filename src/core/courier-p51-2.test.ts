@@ -3,7 +3,7 @@
 // розлому — зони 3 × 3 протилежного кута; AP — за довжиною шляху (≈ 6 ходів). Убили — перемога, дійшов — поразка.
 // У кампанії інцидент вимкнено прапорцем COURIER_IN_PLAY до п51.3 (назва, брифінг, розлом і руна на полі).
 import { describe, expect, it } from 'vitest';
-import { endTurn, evacuate, type GameState, type Unit } from './combat';
+import { endTurn, evacuate, setOverwatch, type GameState, type Unit } from './combat';
 import { aiStep } from './ai';
 import { createGeoGame, type GeoEvent } from './geo';
 import {
@@ -68,15 +68,24 @@ describe("п51.2: поява «Кур'єра Розриву» — сьомий �
     expect(courierAllowed(25, true)).toBe(true);
   });
 
-  it("без дозволу «Кур'єра» розіграш той самий, що й до п51.2 (ті самі кидки й типи)", () => {
+  it("дозвіл «Кур'єра» не зсуває кидків: поява, район, клітинка й парний — ті самі, міняється лише тип першого", () => {
     const regions = createRegions();
+    let changed = 0;
     for (let day = 2; day < 200; day++)
       for (const nest of [false, true])
         for (const sab of [false, true]) {
           const a = rollIncident(31, day, regions, nest, true, sab);
-          expect(rollIncident(31, day, regions, nest, true, sab, false)).toEqual(a);
+          const b = rollIncident(31, day, regions, nest, true, sab, true);
           expect(a?.type).not.toBe("кур'єр");
+          if (a === null) {
+            expect(b).toBeNull();
+            continue;
+          }
+          expect(b).toMatchObject({ region: a.region, pos: a.pos });
+          expect(b?.second).toEqual(a.second);
+          if (b?.type !== a.type) changed++;
         }
+    expect(changed).toBeGreaterThan(0);
   });
 
   it("з дозволом — рівною часткою (1/7 з «Гніздом» і «Диверсією»); парний — ніколи не «Кур'єр»", () => {
@@ -191,6 +200,38 @@ describe("п51.2: бій «Кур'єра Розриву» — кур'єр, ро�
     expect(c.overwatch).toBe(false);
     const own = s.log.filter((e) => 'unitId' in e && e.unitId === COURIER_ID).map((e) => e.type);
     expect(new Set(own)).toEqual(new Set(['move']));
+  });
+
+  it("розлом зайнято юнітами — кур'єр стоїть, бій триває", () => {
+    const s = courierMission().state;
+    kill(s.units.filter((u) => u.side === 'alien' && !u.courier));
+    // бійці загону (на ході ворогів не діють) — на всіх клітинках розлому
+    riftZone().forEach((c, i) => s.units.push({ ...makeSoldier('x' + i, 'Х'), pos: { ...c } }));
+    const c = courierOf(s);
+    const at = { ...c.pos };
+    enemyRound(s);
+    expect(c.pos).toEqual(at);
+    expect(missionOutcome(s)).toBe('триває');
+  });
+
+  it("дозор убиває кур'єра посеред руху — рух перервано, перемога", () => {
+    const s = courierMission(7, 'north').state;
+    kill(s.units.filter((u) => u.side === 'alien' && !u.courier));
+    const c = courierOf(s);
+    c.hp = 1;
+    c.armor = 0;
+    const f = fighters(s)[0];
+    f.firingAccuracy = 1;
+    f.pos = { x: c.pos.x - 1, y: c.pos.y + 2 };
+    if (s.units.some((u) => u !== f && u.alive && u.pos.x === f.pos.x && u.pos.y === f.pos.y)) throw new Error('клітинка зайнята');
+    f.ap = f.maxAp;
+    setOverwatch(s, f.id);
+    s.rng = () => 0; // кидок влучності — завжди влучання
+    endTurn(s);
+    for (let k = 0; k < 50 && aiStep(s); k++);
+    expect(c.alive).toBe(false);
+    expect(s.log.some((e) => e.type === 'move' && e.unitId === COURIER_ID)).toBe(true);
+    expect(missionOutcome(s)).toBe('перемога');
   });
 
   it("кур'єра вбито — перемога, навіть коли охорона жива", () => {
