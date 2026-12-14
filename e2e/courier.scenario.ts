@@ -78,18 +78,20 @@ for (const win of WINDOWS) {
     await expect(page.locator('#battle-panel')).toBeVisible();
     await expect(page.locator('#log')).toContainText('Гончак несе руну до розлому. Наздоженіть і вбийте, поки не втік.');
     // розлом: фіолетовий пунктир #B36BFF (179,107,255) навколо клітинок riftZone на полі 20×20 × 48 px
-    const found = await page.evaluate((cells) => {
-      const cv = document.getElementById('battle') as HTMLCanvasElement;
-      const ctx = cv.getContext('2d')!;
-      let hits = 0;
-      for (const c of cells) {
-        const d = ctx.getImageData(c.x * 48, c.y * 48, 48, 48).data;
-        for (let i = 0; i < d.length; i += 4)
-          if (Math.abs(d[i] - 179) < 40 && Math.abs(d[i + 1] - 107) < 40 && Math.abs(d[i + 2] - 255) < 40) hits++;
-      }
-      return hits;
-    }, riftZone());
-    expect(found, 'розлом: фіолетові пікселі на клітинках зони').toBeGreaterThan(40);
+    const purple = (cells: { x: number; y: number }[]): Promise<number> =>
+      page.evaluate((cs) => {
+        const ctx = (document.getElementById('battle') as HTMLCanvasElement).getContext('2d')!;
+        let hits = 0;
+        for (const c of cs) {
+          const d = ctx.getImageData(c.x * 48, c.y * 48, 48, 48).data;
+          for (let i = 0; i < d.length; i += 4)
+            if (Math.abs(d[i] - 179) < 40 && Math.abs(d[i + 1] - 107) < 40 && Math.abs(d[i + 2] - 255) < 40) hits++;
+        }
+        return hits;
+      }, cells);
+    await expect.poll(() => purple(riftZone()), { message: 'розлом: фіолетові пікселі на клітинках зони' }).toBeGreaterThan(40);
+    // контроль: у протилежному куті поля (поза зоною розлому) фіолетового немає
+    expect(await purple(riftZone().map((c) => ({ x: 19 - c.x, y: c.y === 0 ? 10 : 0 })))).toBe(0);
     expect(errors, `помилки сторінки: ${errors.join(' | ')}`).toEqual([]);
     await context.close();
   });
