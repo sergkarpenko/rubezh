@@ -245,7 +245,8 @@ function escortStep(state: GameState, u: Unit, zone: Vec2[]): boolean {
 
 // п33.4 (ADR-0265 п. 5): крок бійця в «Диверсії». true/false — як у soldierStep; null — звичайна логіка бою
 // (ворог у полі зору до останнього заряду; до зони висадки чи до вільного заряду шляху немає).
-// Т.493 (`tactics.ritualRush`): у фіналі «Зірвати ритуал» ворог у полі зору не зупиняє шлях до кола.
+// Т.493 (`tactics.ritualRush`): у фіналі «Зірвати ритуал» ворог у полі зору не зупиняє шлях до кола; хід до кола не
+// вдався (botMove — false) — боєць цей крок не стріляє (рідко; probe ADR-0292 виміряно з такою поведінкою).
 function sabotageStep(state: GameState, u: Unit, contact: boolean, tactics: BotTactics = {}): boolean | null {
   const s = state.sabotage;
   if (!s) return null;

@@ -45,7 +45,7 @@ describe('Т.493: бот партії у фіналі «Зірвати риту�
         if (fight(ritual(region, seed), false).outcome === 'перемога') off++;
         if (fight(ritual(region, seed), true).outcome === 'перемога') on++;
       }
-    expect(on).toBeGreaterThan(off);
+    expect(on).toBeGreaterThanOrEqual(off + 3); // виміряно 5 проти 0
   }, 60_000);
 
   it('у «Диверсії» прапор нічого не змінює — журнал бою той самий', () => {

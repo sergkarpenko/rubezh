@@ -109,7 +109,7 @@ test('п36.9: картка сліду — «Чекати слідів» і тр�
   expect(errors).toEqual([]);
 });
 
-test('п36.9: фінал «Зірвати ритуал» на «складному» — 3 кола за 5 ходів (ADR-0272)', async ({ page }) => {
+test('п36.9: фінал «Зірвати ритуал» на «складному» — 3 кола за 4 ходи (ADR-0272, Т.493)', async ({ page }) => {
   const errors = watchErrors(page);
   const p = inBetrayal();
   p.campaign.preset = 'складний';
@@ -121,11 +121,11 @@ test('п36.9: фінал «Зірвати ритуал» на «складном
   b.finaleReadyAt = p.geo.minute;
   await open(page, serializeParty(p), false);
   const row = page.locator('#btn-ritual').locator('..');
-  await expect(row).toContainText('Зірвати ритуал · «' + REGION_NAMES[b.traitor] + '» · 3 кола за 5 ходів · без евакуації');
+  await expect(row).toContainText('Зірвати ритуал · «' + REGION_NAMES[b.traitor] + '» · 3 кола за 4 ходи · без евакуації');
   await page.locator('#btn-ritual').click();
   await page.locator('#btn-deploy').click();
   await expect(page.locator('#battle-panel')).toBeVisible();
   await expect(page.locator('#bctx-kind')).toHaveText('Зірвати ритуал');
-  await expect(page.locator('#log')).toContainText('▶ Зірвати ритуал: евакуації немає; 5 ходів, щоб зруйнувати 3 кола');
+  await expect(page.locator('#log')).toContainText('▶ Зірвати ритуал: евакуації немає; 4 ходи, щоб зруйнувати 3 кола');
   expect(errors).toEqual([]);
 });
