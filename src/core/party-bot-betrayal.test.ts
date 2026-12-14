@@ -56,11 +56,11 @@ function inBetrayal(): Party {
 const betrayal = (p: Party): BetrayalState => p.campaign.betrayal as BetrayalState;
 
 describe('п36.9: бот партії в «Зраді в місті»', () => {
-  it('ходи фіналу за пресетом (ADR-0272; п37.5, Т.382): «легкий» — 10, «норма» і «складний» — 5', () => {
-    expect([BETRAYAL_FINALE_TURNS, BETRAYAL_FINALE_TURNS_EASY]).toEqual([5, 10]);
+  it('ходи фіналу за пресетом (ADR-0272; п37.5, Т.382): «легкий» — 10, «норма» і «складний» — 4 (Т.493)', () => {
+    expect([BETRAYAL_FINALE_TURNS, BETRAYAL_FINALE_TURNS_EASY]).toEqual([4, 10]);
     expect(betrayalFinaleTurns('легкий')).toBe(10);
-    expect(betrayalFinaleTurns('норма')).toBe(5);
-    expect(betrayalFinaleTurns('складний')).toBe(5);
+    expect(betrayalFinaleTurns('норма')).toBe(4);
+    expect(betrayalFinaleTurns('складний')).toBe(4);
   });
 
   it('кроки «Обряду» й фіналу — no-op поза «Зрадою», без «Обряду» й до викриття', () => {

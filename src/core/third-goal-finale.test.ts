@@ -152,8 +152,9 @@ describe('п30.8: бій фіналу — Аватар Голосу і супр�
   });
 
   // п37.5 (Т.382; рішення власника «Пакет · схвалюю»): супровід Аватара за пресетом партії — 5 / 6 / 7
-  it('п37.5: супровід Аватара за пресетом — finaleEscort 5 / 6 / 7 (+1 з пʼятим бійцем), детерміновано', () => {
-    expect(FINALE_ESCORT_BY_PRESET).toEqual({ легкий: 5, норма: FINALE_ESCORT, складний: 7 });
+  // Т.493 (ADR-0292): «складний» 7 → 6
+  it('п37.5: супровід Аватара за пресетом — finaleEscort 5 / 6 / 6 (+1 з пʼятим бійцем), детерміновано', () => {
+    expect(FINALE_ESCORT_BY_PRESET).toEqual({ легкий: 5, норма: FINALE_ESCORT, складний: 6 });
     expect(finaleEscort()).toBe(FINALE_ESCORT); // без пресета — «норма»
     const places = (u: Unit[]) =>
       u.filter((x) => x.side === 'alien' && !isBoss(x) && x.kind !== 'swarm').length +

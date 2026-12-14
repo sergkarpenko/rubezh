@@ -893,7 +893,8 @@ export function createStormMission(geo: GeoState, region: RegionId, opts: Create
 // betrayalFinaleTurns(пресет) ходів загону (betrayal.ts; передає виклик). Склад — культ, як в «Обряді».
 // п37.5 (Т.382; рішення власника «Пакет · схвалюю»): культистів фіналу — INCIDENT_ALIENS + RITUAL_EXTRA за пресетом
 // (+1 на «нормі» й «складному»); без пресета — без надбавки, як flankCoverFor.
-export const RITUAL_EXTRA: Readonly<Record<DifficultyPreset, number>> = { легкий: 0, норма: 1, складний: 1 };
+// Т.493 (ADR-0292; «Пакет · схвалюю»): на «складному» +2 (з 4 ходами — 67,9 %).
+export const RITUAL_EXTRA: Readonly<Record<DifficultyPreset, number>> = { легкий: 0, норма: 1, складний: 2 };
 export function ritualEnemies(preset?: DifficultyPreset): number {
   return INCIDENT_ALIENS + (preset === undefined ? 0 : RITUAL_EXTRA[preset]);
 }

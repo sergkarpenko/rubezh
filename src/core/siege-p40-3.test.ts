@@ -67,6 +67,7 @@ function inSiege(): Party {
 describe('п40.3: «Штурм району» — «Оборона» облоги (ADR-0277 п. 3)', () => {
   it('генератор, дві хвилі і DEFENSE_TURNS ходів у районі штурму; надбавка облоги — через ngEnemies', () => {
     const p = inSiege();
+    p.campaign.preset = 'складний'; // Т.493 (ADR-0292): +1 кожні 2 доби — на «складному»
     toSiegeDay(p, 3);
     const storm = p.campaign.siege!.storm!;
     expect(storm).toBeDefined();

@@ -31,7 +31,8 @@ export const SORTIE_RETRY_MINUTES = SEAL_RETRY_MINUTES; // повтор прог
 // п30.8: супровідників Аватара (+ надбавка за п'ятого бійця); п30.10 (ADR-0255; рішення власника «Супровід 5»): 7 → 5
 // п37.5 (Т.382; рішення власника «Пакет · схвалюю»): супровід за пресетом — FINALE_ESCORT_BY_PRESET 5 / 6 / 7; «норма» — 6.
 export const FINALE_ESCORT = 6;
-export const FINALE_ESCORT_BY_PRESET: Readonly<Record<DifficultyPreset, number>> = { легкий: 5, норма: FINALE_ESCORT, складний: 7 };
+// Т.493 (ADR-0292; «Пакет · схвалюю»): «складний» 7 → 6 — третя мета на «складному» 65,9 → 75,0 %.
+export const FINALE_ESCORT_BY_PRESET: Readonly<Record<DifficultyPreset, number>> = { легкий: 5, норма: FINALE_ESCORT, складний: 6 };
 /** Супровідників Аватара за пресетом партії (без надбавки за п'ятого й щабля НГ+). */
 export function finaleEscort(preset: DifficultyPreset = DEFAULT_PRESET): number {
   return FINALE_ESCORT_BY_PRESET[preset];

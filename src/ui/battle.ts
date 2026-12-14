@@ -166,7 +166,7 @@ import { BCELL } from './grid';
 import { broodLines, type LogCat } from './journal';
 import { ICONS } from './icons';
 import { ROLE_INFO, roleTileView } from './roles';
-import { byGender, probeNo, ticksText } from './text';
+import { byGender, plural, probeNo, ticksText } from './text';
 import { squadCards, squadOrder, squadStripHtml } from './squad-strip';
 import { enemyMenuHtml, enemyMenuPlace, enemyMenuView } from './enemy-menu';
 import { FOLLOW_MARGIN_CELLS, FULL_VIEW, cellRectCss, followPoint, isZoomed, visibleWorld, type FieldView } from './field-zoom';
@@ -1776,8 +1776,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
           ngEnemies: bonusEnemies(party),
         }),
       '▶ Зірвати ритуал: евакуації немає; ' +
-        betrayalFinaleTurns(deps.getParty().campaign.preset) +
-        ' ходів, щоб зруйнувати ' +
+        plural(betrayalFinaleTurns(deps.getParty().campaign.preset), 'хід', 'ходи', 'ходів') + // Т.493: «4 ходи»
+        ', щоб зруйнувати ' +
         RITUAL_CIRCLES +
         ' кола'
     );

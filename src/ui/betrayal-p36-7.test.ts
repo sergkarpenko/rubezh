@@ -95,18 +95,19 @@ describe('п36.7: «Операції» — «Обряд» і фінал', () => 
     expect(document.getElementById('op-rite')).toBeNull();
     const btn = document.getElementById('btn-ritual') as HTMLButtonElement;
     expect(btn.textContent).toBe('▶ Зірвати ритуал');
-    expect(btn.parentElement!.textContent).toContain('Зірвати ритуал · «Нетрі» · 3 кола за 5 ходів · без евакуації');
+    expect(btn.parentElement!.textContent).toContain('Зірвати ритуал · «Нетрі» · 3 кола за 4 ходи · без евакуації');
     btn.click();
     expect(d.launchRitual).toHaveBeenCalledTimes(1);
   });
 
   // п36.9 (ADR-0272; рішення власника «Складному 5 · схвалюю»): на «складному» фінал — 5 ходів
-  it('рядок фіналу на «складному» — «3 кола за 5 ходів»', () => {
+  // Т.493 (ADR-0292): 5 → 4 ходи
+  it('рядок фіналу на «складному» — «3 кола за 4 ходи»', () => {
     const p = inBetrayal();
     p.campaign.preset = 'складний';
     exposedTo(p, 'south');
     renderOperations(p, deps());
-    expect(document.getElementById('btn-ritual')!.parentElement!.textContent).toContain('3 кола за 5 ходів · без евакуації');
+    expect(document.getElementById('btn-ritual')!.parentElement!.textContent).toContain('3 кола за 4 ходи · без евакуації');
   });
 });
 

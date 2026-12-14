@@ -66,6 +66,7 @@ describe('п40.5: бот партії в «Облозі міста»', () => {
 
   it('«Штурм району»: «Оборона» в районі штурму без дозору, надбавка облоги у складі; наслідки — completeStorm', () => {
     const p = inSiege();
+    p.campaign.preset = 'складний'; // Т.493 (ADR-0292): +1 кожні 2 доби — на «складному»
     const s = siege(p);
     p.geo.minute += 4 * 1440; // 5-та доба облоги: надбавка +2
     const roll = rollStorm(p.seed, s.day + 4, p.campaign.regions)!;
