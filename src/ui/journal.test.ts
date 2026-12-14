@@ -15,6 +15,7 @@ import { baseTick, demolishRoom, startBuild } from '../core/base';
 import {
   battleEventText,
   createJournal,
+  JOURNAL_GROUP_GAP,
   economyEventText,
   geoEventText,
   researchEventText,
@@ -728,7 +729,7 @@ describe('Journal: drain* — seen-трекінг подій', () => {
       makeDeps({ battleLog: () => battleLog, unitName: (id) => (id === 's1' ? 'Гарт' : 'Гончак Скрегіт'), isMelee: (id) => id === 'a1' })
     );
     j.drainBattle();
-    const texts = [...document.querySelectorAll<HTMLLIElement>('#log li')].map((li) => li.textContent);
+    const texts = [...document.querySelectorAll<HTMLElement>('#log .j-row')].map((li) => li.textContent); // п52.2: рядки плитки бою
     expect(texts).toEqual(['Гарт → Гончак Скрегіт (швидкий): промах', 'Гончак Скрегіт → Гарт (кігті): −5']);
   });
 
@@ -1229,7 +1230,7 @@ describe('п29.3 (аудит PR #612): шкода 0 після «Оберегу�
     ];
     const j = createJournal(makeDeps({ battleLog: () => battleLog }));
     j.drainBattle();
-    const texts = [...document.querySelectorAll<HTMLLIElement>('#log li')].map((li) => li.textContent ?? '');
+    const texts = [...document.querySelectorAll<HTMLElement>('#log .j-row')].map((li) => li.textContent ?? ''); // п52.2: рядки плитки бою
     expect(texts.filter((t) => t.includes('оберіг'))).toHaveLength(2);
     expect(texts.filter((t) => t.includes(': щит'))).toHaveLength(1); // постріл по бійцю зі «Щитом»
   });
@@ -1317,5 +1318,122 @@ describe('п30.8: рядок «Хвилі Голосу»', () => {
     expect(battleEventText(e, nm, undefined, undefined, (id) => id !== 'avatar')?.text).toBe(
       '◉ Голос із туману: «Хвиля Голосу» — −2 Олена, щит Іван'
     );
+  });
+});
+
+// п52.2 (ADR-0293): журнал за макетом — групи за добою, плитка бою, «промах ×N», роздільники ходів
+describe('п52.2: групи записів, плитка бою', () => {
+  const shot = (shooterId: string, targetId: string, damage: number | null): GameEvent =>
+    evBattle({ type: 'shot', shooterId, targetId, mode: 'auto', hit: damage !== null, damage: damage ?? 0 });
+
+  it('роздільник «Д1 · 06:00» — над першим записом групи; нова доба чи 2 год без записів — нова група', () => {
+    const p = createParty(42);
+    const j = createJournal(makeDeps({ party: () => p }));
+    p.geo.minute = 360;
+    j.add('a');
+    j.add('b');
+    p.geo.minute = 360 + JOURNAL_GROUP_GAP;
+    j.add('c');
+    p.geo.minute = 1440 + 30;
+    j.add('d');
+    const lis = [...document.querySelectorAll<HTMLLIElement>('#log > li')];
+    expect(lis.map((li) => li.textContent)).toEqual(['d', 'c', 'b', 'a']); // значок — svg без тексту
+    expect(lis.map((li) => li.dataset.head ?? '')).toEqual(['1', '1', '1', '']);
+    expect(lis.map((li) => li.dataset.sep)).toEqual(['Д2 · 00:30', 'Д1 · 08:00', 'Д1 · 06:00', 'Д1 · 06:00']);
+    expect(lis[0].querySelector('.j-ic svg')).not.toBeNull();
+    // фільтр: голова — перший видимий запис групи
+    j.add('e', '', 'econ');
+    j.setFilter('geo');
+    expect(lis[0].dataset.head).toBe('1');
+  });
+
+  it('бій — один запис: рядки висадки, роздільники ходів, «промах ×N», бюст ➜ ворог; кінець — підсумок і згортання', () => {
+    const log: GameEvent[] = [];
+    const j = createJournal(
+      makeDeps({ battleLog: () => log, unitName: (id) => id, unitFace: (id) => '<span class="pt" data-id="' + id + '"></span>' })
+    );
+    j.battleLine('▶ Місія: висадка');
+    log.push(shot('s1', 'a1', null), shot('s1', 'a1', null), shot('s1', 'a1', null), shot('s1', 'a1', 4));
+    log.push(evBattle({ type: 'turn', turn: 1, side: 'alien' }), shot('a1', 's1', 2));
+    j.drainBattle();
+    expect(document.querySelectorAll('#log > li')).toHaveLength(1);
+    const tile = document.querySelector<HTMLLIElement>('#log > li')!;
+    expect(tile.classList.contains('j-live')).toBe(true);
+    expect([...tile.querySelectorAll('.j-turn')].map((d) => d.textContent)).toEqual(['Хід 1 · демони', 'Хід 1 · загін']);
+    const rows = [...tile.querySelectorAll<HTMLElement>('.j-row')];
+    expect(rows.map((r) => r.textContent)).toEqual([
+      'a1 → s1 (черга): −2',
+      's1 → a1 (черга): −4',
+      's1 → a1 (черга): промах ×3',
+      '▶ Місія: висадка',
+    ]);
+    expect(rows.map((r) => r.dataset.v ?? '')).toEqual(['−2', '−4', 'промах ×3', '']);
+    expect(rows[0].querySelectorAll('.pt')).toHaveLength(2); // бюст ➜ ворог
+    expect(tile.querySelector('details')!.open).toBe(true);
+    j.endBattle({
+      title: 'Розвідник у «Шпилях» — зачищено ✓',
+      cls: 'win',
+      turns: 2,
+      killed: 1,
+      aliens: 1,
+      bonus: 110,
+      squad: [{ name: 'Олена', face: '<span class="pt"></span>', ticks: null, dead: false, promoted: true }],
+      lines: ['✚ Іван поранений — лікарня: 6 тіків'],
+      absorbResult: true,
+    });
+    expect(tile.classList.contains('j-live')).toBe(false);
+    expect(tile.querySelector('details')!.open).toBe(false);
+    expect(tile.querySelector('summary')!.textContent).toBe('▸ 5 пострілів покроково');
+    expect([...tile.querySelectorAll('.j-stats > span')].map((s) => s.textContent)).toEqual([
+      '2ходи',
+      '1/1демони ✝',
+      '2/5влучань',
+      '+110премія',
+    ]);
+    expect(tile.querySelector('.j-bust small')!.textContent).toBe('ціла · ▲');
+    expect(tile.textContent).toContain('Іван поранений — лікарня: 6 тіків'); // прихованим текстом
+    j.setFilter('battle');
+    expect(tile.querySelector('details')!.open).toBe(true); // у вкладці «Бій» — розгорнуто
+  });
+
+  it('підсумок місії зонда і премія — у плитці, не окремими записами; наступні — як досі', () => {
+    const geo: GeoEvent[] = [];
+    const econ: EconomyEvent[] = [];
+    const j = createJournal(makeDeps({ geoLog: () => geo, econLog: () => econ, battleLog: () => [] }));
+    j.battleLine('▶ Місія');
+    j.endBattle({ title: 'т', cls: '', turns: 1, killed: 0, aliens: 1, bonus: 110, squad: [], lines: [], absorbResult: true });
+    geo.push({ type: 'mission_won', probeId: 'u1', minute: 0 } as GeoEvent);
+    econ.push({ type: 'mission_bonus', kind: 'розвідник', amount: 110, minute: 0 } as EconomyEvent);
+    j.drainGeo();
+    j.drainEcon();
+    const visible = (): HTMLLIElement[] =>
+      [...document.querySelectorAll<HTMLLIElement>('#log > li')].filter((li) => li.style.display !== 'none');
+    expect(visible()).toHaveLength(1); // у «Усе» — лише плитка
+    expect(visible()[0].textContent).toContain('Місію зачищено ✓');
+    j.setFilter('econ'); // у своїй вкладці — окремим записом (ADR-0027)
+    expect(visible().map((li) => li.textContent)).toEqual(['Премія за місію (розвідник): +110']);
+    j.setFilter('all');
+    geo.push({ type: 'mission_won', probeId: 'u2', minute: 0 } as GeoEvent);
+    j.drainGeo();
+    expect(visible()).toHaveLength(2);
+  });
+
+  it('аудит: без партії (стартовий екран) запис — без групи, без винятку; час групи — з події', () => {
+    const geo: GeoEvent[] = [];
+    const j = createJournal(
+      makeDeps({
+        geoLog: () => geo,
+        minute: () => null,
+        party: () => {
+          throw new Error('немає партії');
+        },
+      })
+    );
+    j.add('✗ Сховище недоступне');
+    expect(document.querySelector<HTMLLIElement>('#log > li')!.dataset.sep).toBeUndefined();
+    const j2 = createJournal(makeDeps({ geoLog: () => geo, minute: () => 2000 }));
+    geo.push({ type: 'probe_detected', probeId: 'u1', pos: { x: 0, y: 0 }, minute: 1380 } as GeoEvent);
+    j2.drainGeo();
+    expect(document.querySelector<HTMLLIElement>('#log > li')!.dataset.sep).toBe('Д1 · 23:00');
   });
 });
