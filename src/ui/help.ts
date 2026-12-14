@@ -124,6 +124,9 @@ import {
   CIVILIANS,
   CIVILIAN_HP,
   DARK_VISION,
+  COURIER_ARMOR,
+  COURIER_HP,
+  COURIER_TURNS,
   DEFENSE_TURNS,
   SABOTAGE_FUSE,
   DEFENSE_WAVE,
@@ -143,7 +146,7 @@ import { ALLY_PACT_THREAT, DEAL_DAYS, PATRON_DAY, STORY_MONEY, STORY_THREAT, STO
 import { SEAL_RETRY_MINUTES, SEAL_RETURN_TRUST } from '../core/second-goal';
 import { HEART_ENEMIES, HEART_ESCORT, NODE_HP } from '../core/assault';
 import { CAST_RANGE, MEND_AMOUNT, PLANT_AP_COST, WARD_AMOUNT } from '../core/combat';
-import { NEST_GAP_DAYS, NEST_THREAT, SABOTAGE_THREAT } from '../core/incidents';
+import { COURIER_THREAT, NEST_GAP_DAYS, NEST_THREAT, SABOTAGE_THREAT } from '../core/incidents';
 import { DOCTRINE_NAMES, DOCTRINE_TIER1, DOCTRINE_TIER2, PATRON_LOSS_LABEL, STORY_SPEAKERS } from './story-texts';
 import { DOCTRINE_IDS, DOCTRINE_WINS } from '../core/doctrine';
 import { el } from './dom';
@@ -1141,6 +1144,18 @@ function foesHtml(): string {
     ' AP на його клітинці. Після третього лишається ' +
     SABOTAGE_FUSE +
     ' ходів до вибуху, і хто поза зоною висадки, гине. Перемога — евакуюватись після третього заряду.</li>' +
+    // п51.4 (Т.489, ADR-0291): «Кур'єр Розриву» — сцена inc-courier (Gemini), числа з ядра
+    '<li class="help-scene-li">' +
+    sceneHtml('inc-courier', "Кур'єр Розриву") +
+    "<b>Кур'єр Розриву</b> — із загрози " +
+    COURIER_THREAT +
+    ': гончак з руною (HP ' +
+    COURIER_HP +
+    ', броня ' +
+    COURIER_ARMOR +
+    ') не стріляє, біжить до розлому ≈ ' +
+    COURIER_TURNS +
+    ' ходів. Убито — перемога, утік — поразка.</li>' +
     '</ul></div>' +
     '<div><h3>Боси</h3><ul class="help-faces">' +
     // п48.3: «Друга стадія» — бюстом Аватара, як на макеті п48.1 (t465/A-foes-1366.jpg)

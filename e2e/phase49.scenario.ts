@@ -16,7 +16,7 @@ function watchErrors(page: Page): string[] {
 }
 
 const DESKTOP_GATE = 736;
-const PHONE_H: Record<string, number> = { growth: 1568, city: 1410, story: 1820, foes: 1660 };
+const PHONE_H: Record<string, number> = { growth: 1568, city: 1410, story: 1820, foes: 1743 }; // п51.4 (Т.489): + рядок «Кур'єра Розриву» — виміряне + 2 px
 
 const WINDOWS = [
   { width: 1366, height: 768, touch: false },
@@ -117,9 +117,9 @@ for (const w of WINDOWS) {
           { sel: '.help-district', count: 4 },
           { sel: '.help-scene', count: 2 },
         ],
-        // 4 сцени місій; значки: «Грім», «Гейзер» (42 px) + 7 предметів (16 px)
+        // 5 сцен місій (п51.4 — «Кур'єр Розриву»); значки: «Грім», «Гейзер» (42 px) + 7 предметів (16 px)
         foes: [
-          { sel: '.help-scene', count: 4 },
+          { sel: '.help-scene', count: 5 },
           { sel: '.help-gear', count: 2 + 3 + 2 + 2 },
         ],
         // 8 облич мовців (22 px + рамка 1 px з боків = 24)
