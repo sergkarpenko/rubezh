@@ -374,6 +374,7 @@ export interface MoveAnim extends CalmFlag {
   side: Side;
   enemyKind?: EnemyKind; // п17.2: тип ворога — кільце й літера їдуть разом із ним (без поля — демон)
   figure?: UnitFigure; // п23.6 (ADR-0197): цивільний «Порятунку» — силует кодом і в русі
+  rune?: boolean; // п51.3 (ADR-0291): кур'єр «Кур'єра Розриву» — руна над головою і в русі
   path: Vec2[]; // [from, to1, ...] — клітинкові координати
   hp: number; // знімок стану на момент постановки в чергу
   hpMax: number; // П14.4: показник життя — частка hp/maxHp у смузі HP
@@ -688,6 +689,7 @@ export function makeMoveAnim(u: Unit, path: Vec2[], selected: boolean): MoveAnim
   if (u.kind !== undefined) anim.enemyKind = u.kind; // п17.2: демон — без поля, як раніше
   const fig = unitFigure(u);
   if (fig !== undefined) anim.figure = fig; // п23.6: поле лише для фігур місій (UnitFigure)
+  if (u.courier === true) anim.rune = true; // п51.3 (аудит PR #887): руна кур'єра — і на кадрах руху
   return anim;
 }
 export function makeTracerAnim(side: Side, from: Vec2, to: Vec2, hit: boolean): TracerAnim {

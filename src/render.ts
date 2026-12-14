@@ -3218,6 +3218,7 @@ export function drawAnimFrame(
         ring: unitRing(a.side, a.unitId, a.enemyKind),
         kind: a.enemyKind, // п17.5: ряд атласа за типом
         figure: a.figure, // п23.6: цивільний — свій силует і в русі
+        ...(a.rune === true ? { rune: true } : {}), // п51.3 (аудит PR #887): руна кур'єра і в русі
         flip: dir !== 0 && dir !== (a.side === 'player' ? 1 : -1),
       });
       ctx.globalAlpha = 1;
@@ -3244,6 +3245,7 @@ export function drawAnimFrame(
       ring: unitRing(a.side, a.unitId, a.enemyKind), // Т.129: кільце їде разом із бійцем
       kind: a.enemyKind, // п17.5: ряд атласа за типом
       figure: a.figure, // п23.6: цивільний — свій силует і в русі
+      ...(a.rune === true ? { rune: true } : {}), // п51.3 (аудит PR #887): руна кур'єра і в русі
       frame,
       step: frame === 1 ? 2 : 1, // П14.3: двокадрова ходьба — walk1/walk2 (фолбек — frame)
       flip: dir !== 0 && dir !== native,

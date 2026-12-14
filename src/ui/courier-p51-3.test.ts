@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { createGeoGame } from '../core/geo';
 import { COURIER_IN_PLAY, type IncidentsState } from '../core/incidents';
 import { COURIER_ID, createIncidentMission, makeSoldier, riftZone, type Mission } from '../core/mission';
+import { makeMoveAnim } from '../core/render-core';
 import { COURIER_COLOR, INCIDENT_COLORS } from '../render';
 import { COURIER_BRIEF, COURIER_ESCAPED, INCIDENT_WIN, briefingLines, courierEscapeLine, incidentBanner } from './battle';
 import { COURIER_MENU_LINE, enemyMenuHtml, enemyMenuView } from './enemy-menu';
@@ -21,6 +22,14 @@ function courierMission(seed = 5): Mission {
 }
 
 describe("п51.3: тексти й колір «Кур'єра Розриву»", () => {
+  it('руна кур’єра — і на кадрах руху (аудит PR #887); в інших юнітів поля немає', () => {
+    const m = courierMission();
+    const c = m.state.units.find((u) => u.id === COURIER_ID)!;
+    expect(makeMoveAnim(c, [c.pos, c.pos], false).rune).toBe(true);
+    const guard = m.state.units.find((u) => u.side === 'alien' && u.courier !== true)!;
+    expect(makeMoveAnim(guard, [guard.pos, guard.pos], false).rune).toBeUndefined();
+  });
+
   it('інцидент у кампанії увімкнено; назва, слово журналу, банер, колір — як погоджено', () => {
     expect(COURIER_IN_PLAY).toBe(true);
     expect(INCIDENT_TITLE["кур'єр"]).toBe("Кур'єр Розриву");
@@ -35,8 +44,13 @@ describe("п51.3: тексти й колір «Кур'єра Розриву»", 
     const m = courierMission();
     expect(briefingLines(m).at(-1)).toBe(COURIER_BRIEF);
     expect(COURIER_BRIEF).toBe('Гончак несе руну до розлому. Наздоженіть і вбийте, поки не втік.');
-    const other = courierMission();
-    delete other.state.courier;
+    const geo = createGeoGame({ seed: 5 });
+    const incidents: IncidentsState = {
+      list: [{ id: 'incident9', type: 'ескорт', region: 'west', pos: { x: 0, y: 0 }, spawnedAt: 0, expiresAt: 720 }],
+      nextId: 10,
+      day: 1,
+    };
+    const other = createIncidentMission(geo, incidents, 'incident9', { squad: [makeSoldier('s1', 'Іван')], threat: 25 });
     expect(briefingLines(other)).not.toContain(COURIER_BRIEF);
   });
 
