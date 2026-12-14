@@ -30,7 +30,7 @@ describe("п51.5: бот партії в «Кур'єрі Розриву»", () =
   });
 
   // Перемога «Кур'єра» — лише вбитий кур'єр (п51.2), тож рахуємо перемоги; сіди 1–12 на всіх районах (≈ 4 с).
-  it('з courierHunt голий загін убиває кур’єра частіше (4 райони × 12 сідів)', () => {
+  it('з courierHunt загін з політикою кампанії (4 солдати) убиває кур’єра частіше (4 райони × 12 сідів)', () => {
     let off = 0;
     let on = 0;
     for (const region of REGION_IDS)
@@ -42,7 +42,11 @@ describe("п51.5: бот партії в «Кур'єрі Розриву»", () =
   }, 30_000);
 
   it('приклад: без прапора загін б’ється з охороною й кур’єр утікає, з прапором — кур’єра вбито', () => {
-    expect(fight(mission("кур'єр", 'east', 5), false).outcome).toBe('поразка');
+    const off = mission("кур'єр", 'east', 5);
+    expect(fight(off, false).outcome).toBe('поразка');
+    const k = off.state.units.find((u) => u.courier)!;
+    expect(k.alive).toBe(true); // поразка — не загибель загону: кур'єр живий на клітинці розлому
+    expect(off.state.courier?.zone.some((c) => c.x === k.pos.x && c.y === k.pos.y)).toBe(true);
     expect(fight(mission("кур'єр", 'east', 5), true).outcome).toBe('перемога');
   }, 30_000);
 
