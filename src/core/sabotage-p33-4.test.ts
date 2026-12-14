@@ -67,7 +67,7 @@ const plantAll = (s: GameState): void => {
 
 describe('п33.4: поява «Диверсії» — шостий тип від загрози 20', () => {
   it('тип — шостий у переліку, поріг — 20; у кампанії з п33.5 увімкнено', () => {
-    expect(INCIDENT_TYPES).toEqual(['порятунок', 'якір', 'оборона', 'ескорт', 'гніздо', 'диверсія']);
+    expect(INCIDENT_TYPES.slice(0, 6)).toEqual(['порятунок', 'якір', 'оборона', 'ескорт', 'гніздо', 'диверсія']); // п51.2: сьомий — «Кур'єр»
     expect(SABOTAGE_THREAT).toBe(20);
     expect(SABOTAGE_IN_PLAY).toBe(true);
     expect(sabotageAllowed(30)).toBe(true);

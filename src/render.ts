@@ -1923,6 +1923,7 @@ export const INCIDENT_COLORS = {
   ескорт: '#B8F36B',
   гніздо: '#FFD23F',
   диверсія: SABOTAGE_COLOR, // п33.5 (Т.347; рішення власника): помаранчевий
+  "кур'єр": '#B36BFF', // п51.2: чернетка до п51.3 (тип вимкнено COURIER_IN_PLAY; тексти й вигляд — карткою п51.3)
 } as const;
 export interface IncidentSprite {
   cx: number;

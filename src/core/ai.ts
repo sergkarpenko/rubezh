@@ -55,6 +55,7 @@ import {
   distance,
   hasLineOfSight,
   inView,
+  MOVE_AP_PER_CELL,
   moveUnit,
   resolveAttack,
   setOverwatch,
@@ -102,6 +103,10 @@ export function aiStep(state: GameState, patrol?: Vec2[]): boolean {
   const enemies = visibleEnemies(state, 'alien');
   for (const u of state.units) {
     if (!u.alive || u.side !== 'alien' || u.ap <= 0 || u.anchor) continue; // п23.5: якір не діє
+    if (u.courier) {
+      if (courierStep(state, u)) return true; // п51.2 (ADR-0291): кур'єр лише біжить до розлому
+      continue;
+    }
     // п26.4 (ADR-0216; ADR-0213 п. 15): засідник до контакту тримає дозор на місці (гончак — стоїть)
     if (u.ambush) {
       if (enemies.length > 0) u.ambush = false;
@@ -436,6 +441,22 @@ function houndStep(state: GameState, u: Unit, enemies: Unit[], patrol?: Vec2[]):
     return true;
   }
   return false;
+}
+
+// п51.2 (ADR-0291): кур'єр «Кур'єра Розриву» — не атакує, не стає в дозор, не відступає; щохід ворогів іде на всі AP
+// найкоротшим шляхом до найближчої вільної клітинки розлому (рівність — порядок клітинок зони). Уже в зоні чи шляху
+// немає (усі клітинки зайняті чи відрізані) — стоїть. Шлях знає всі юніти (як шлях гончака до цілі).
+export function courierStep(state: GameState, u: Unit): boolean {
+  const zone = state.courier?.zone ?? [];
+  if (zone.some((c) => c.x === u.pos.x && c.y === u.pos.y)) return false;
+  let best: Vec2[] | null = null;
+  for (const c of zone) {
+    const p = findPath(state, u.pos, c);
+    if (p !== null && p.length > 0 && (best === null || p.length < best.length)) best = p;
+  }
+  if (best === null) return false;
+  moveUnit(state, u.id, best.slice(0, Math.floor(u.ap / MOVE_AP_PER_CELL)));
+  return true;
 }
 
 // --- п29.2 (ADR-0236 п. 2–3): рій і підривник ---
