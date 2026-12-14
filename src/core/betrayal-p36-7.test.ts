@@ -113,20 +113,21 @@ describe('п36.7: місії «Обряду» й фіналу (ADR-0270 п. 3, 6
   });
 
   // п37.5 (Т.382; рішення власника «Пакет · схвалюю»): +1 культист у фіналі на «нормі» й «складному»
-  it('фінал: культистів INCIDENT_ALIENS + RITUAL_EXTRA за пресетом (0 / 1 / 1), без пресета — без надбавки; детерміновано', () => {
-    expect(RITUAL_EXTRA).toEqual({ легкий: 0, норма: 1, складний: 1 });
+  it('фінал: культистів INCIDENT_ALIENS + RITUAL_EXTRA за пресетом (0 / 1 / 2; Т.493), без пресета — без надбавки; детерміновано', () => {
+    expect(RITUAL_EXTRA).toEqual({ легкий: 0, норма: 1, складний: 2 });
     expect([ritualEnemies(), ritualEnemies('легкий'), ritualEnemies('норма'), ritualEnemies('складний')]).toEqual([
       INCIDENT_ALIENS,
       INCIDENT_ALIENS,
       INCIDENT_ALIENS + 1,
-      INCIDENT_ALIENS + 1,
+      INCIDENT_ALIENS + 2,
     ]);
     const geo = createParty(3).geo;
     const foes = (preset?: 'легкий' | 'норма' | 'складний') =>
       createRitualMission(geo, 'east', BETRAYAL_FINALE_TURNS, { preset }).state.units.filter((u) => u.side === 'alien');
     expect(foes('легкий').map((u) => [u.id, u.kind, u.pos])).toEqual(foes().map((u) => [u.id, u.kind, u.pos]));
     expect(foes('норма')).toHaveLength(foes().length + 1);
-    expect(foes('складний').map((u) => [u.id, u.kind, u.pos])).toEqual(foes('норма').map((u) => [u.id, u.kind, u.pos]));
+    expect(foes('складний')).toHaveLength(foes().length + 2);
+    expect(JSON.stringify(foes('складний'))).toBe(JSON.stringify(foes('складний')));
   });
 
   it('фінал: понад ліміт ходів загону чи загін загинув — поразка', () => {

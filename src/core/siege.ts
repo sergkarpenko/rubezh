@@ -9,7 +9,7 @@
 // Бої «Штурму району» й «Останньої оборони», картки й тексти — п40.3; тут — стан, правила й події журналу.
 // ADR-0002: чисте ядро; ADR-0003: район штурму — власний генератор від сіду партії й доби, geo.rng не витягається.
 
-import { campaignScore, type CampaignScore, type CampaignState } from './campaign';
+import { campaignScore, type CampaignScore, type CampaignState, type DifficultyPreset } from './campaign';
 import { mulberry32 } from './combat';
 import { geoDay, type GeoEvent } from './geo';
 import { INCIDENT_WINDOW_MINUTES, fnv, regionCells } from './incidents';
@@ -19,7 +19,14 @@ import { LATE_VICTORIES, settleTail, validScore } from './second-goal';
 import type { Party } from './save';
 
 export const SIEGE_DAYS = 10; // втримати місто 10 діб; на 10-ту — «Остання оборона»
-export const SIEGE_ENEMY_DAYS = 2; // кожні 2 доби облоги у штурмах +1 ворог
+// Т.493 (ADR-0292; рішення власника «Пакет · схвалюю»): на «легкому» й «нормі» +1 ворог кожні 3 доби (норма 78,5 → 85,5 %),
+// на «складному» — як було, кожні 2 (docs/reports/t493-balance.md).
+export const SIEGE_ENEMY_DAYS = 3; // кожні 3 доби облоги у штурмах +1 ворог («легкий» і «норма»)
+export const SIEGE_ENEMY_DAYS_HARD = 2;
+/** Діб облоги на +1 ворога у штурмах за пресетом партії. */
+export function siegeEnemyDays(preset: DifficultyPreset): number {
+  return preset === 'складний' ? SIEGE_ENEMY_DAYS_HARD : SIEGE_ENEMY_DAYS;
+}
 export const SIEGE_STORM_THREAT = 10; // програний чи пропущений «Штурм району»
 export const SIEGE_STORM_TRUST = -15;
 export const SIEGE_ASSAULT_DAYS: readonly number[] = [4, 8]; // доби облоги зі штурмом бази
@@ -63,11 +70,11 @@ export function siegeDay(s: Pick<SiegeState, 'day'>, day: number): number {
   return day - s.day + 1;
 }
 
-/** Надбавка ворогів облоги на добі `day`: +1 кожні SIEGE_ENEMY_DAYS діб від входу; без облоги чи після перемоги — 0. */
-export function siegeEnemies(c: Pick<CampaignState, 'siege'>, day: number): number {
+/** Надбавка ворогів облоги на добі `day`: +1 кожні siegeEnemyDays(пресет) діб від входу; без облоги чи після перемоги — 0. */
+export function siegeEnemies(c: Pick<CampaignState, 'siege' | 'preset'>, day: number): number {
   const s = c.siege;
   if (s === undefined || s.score !== undefined) return 0;
-  return Math.floor(Math.max(0, day - s.day) / SIEGE_ENEMY_DAYS);
+  return Math.floor(Math.max(0, day - s.day) / siegeEnemyDays(c.preset));
 }
 
 /** «Облога міста» відкрита: третя перемога є, «Тримати місто» й облоги в партії ще не було, жоден режим не триває

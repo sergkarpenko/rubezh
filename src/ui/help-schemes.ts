@@ -8,7 +8,7 @@ import { KEY_PROJECTS } from '../core/research';
 import { SORTIES } from '../core/third-goal';
 import { makeSoldier } from '../core/mission';
 import { BETRAYAL_FINALE_TURNS, BETRAYAL_FINALE_TURNS_EASY, RITUAL_CIRCLES } from '../core/betrayal';
-import { LAST_STAND_TURNS, LAST_STAND_WAVES, SIEGE_ASSAULT_DAYS, SIEGE_DAYS, SIEGE_ENEMY_DAYS } from '../core/siege';
+import { LAST_STAND_TURNS, LAST_STAND_WAVES, SIEGE_ASSAULT_DAYS, SIEGE_DAYS, SIEGE_ENEMY_DAYS, SIEGE_ENEMY_DAYS_HARD } from '../core/siege';
 import { ACCUSE_WAIT } from './story-texts';
 
 const mult = (k: number): string => '×' + String(k).replace('.', ',');
@@ -223,12 +223,15 @@ export function siegeScheme(): string {
     return l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' і ' + l[l.length - 1];
   };
   const every = (SIEGE_ENEMY_DAYS as number) === 1 ? 'щодоби' : 'кожні ' + plural(SIEGE_ENEMY_DAYS, 'доба', 'доби', 'діб');
+  // Т.493 (ADR-0292): на «складному» — своє число діб
+  const hard = (SIEGE_ENEMY_DAYS_HARD as number) === SIEGE_ENEMY_DAYS ? '' : ' (на «складному» — ' + SIEGE_ENEMY_DAYS_HARD + ')';
   return scheme(
     'hs-siege',
     'Облога міста: ' +
       plural(SIEGE_DAYS, 'доба', 'доби', 'діб') +
       ' щодоби «Штурм району» в одному з районів, ' +
       every +
+      hard +
       ' +1 ворог. На ' +
       days(true) +
       ' добу — штурм бази. На ' +

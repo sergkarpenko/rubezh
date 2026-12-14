@@ -245,7 +245,8 @@ function escortStep(state: GameState, u: Unit, zone: Vec2[]): boolean {
 
 // п33.4 (ADR-0265 п. 5): крок бійця в «Диверсії». true/false — як у soldierStep; null — звичайна логіка бою
 // (ворог у полі зору до останнього заряду; до зони висадки чи до вільного заряду шляху немає).
-function sabotageStep(state: GameState, u: Unit, contact: boolean): boolean | null {
+// Т.493 (`tactics.ritualRush`): у фіналі «Зірвати ритуал» ворог у полі зору не зупиняє шлях до кола.
+function sabotageStep(state: GameState, u: Unit, contact: boolean, tactics: BotTactics = {}): boolean | null {
   const s = state.sabotage;
   if (!s) return null;
   const why = plantBlock(state, u);
@@ -255,7 +256,7 @@ function sabotageStep(state: GameState, u: Unit, contact: boolean): boolean | nu
   }
   if (s.blastTurn !== undefined) return retreatStep(state, u);
   if (why === 'ap') return false; // на заряді, AP замало — закладе наступного ходу
-  if (contact) return null;
+  if (contact && !(tactics.ritualRush && s.ritual !== undefined)) return null;
   const seen = fog(state);
   let best: Vec2[] | null = null;
   s.charges.forEach((c, i) => {
@@ -503,6 +504,9 @@ export interface BotTactics {
   bomberFirst?: boolean;
   // п51.5 (ADR-0291): «Кур'єр Розриву» — видимий кур'єр ціль першою (і без пострілу — до нього), інакше як без прапора.
   courierHunt?: boolean;
+  // Т.493 (ADR-0292): фінал «Зірвати ритуал» (`sabotage.ritual`) — боєць іде до незруйнованого кола й з ворогом у полі
+  // зору (вороги на перемогу не впливають, ліміт — ходи); шляху до кола немає — бій як без прапора. «Диверсія» — як була.
+  ritualRush?: boolean;
 }
 
 // п37.4 (281 (а), `tactics.beamDodge`): чи клітинка c безпечна від променя для бійця u — жоден видимий бос із променем
@@ -588,7 +592,7 @@ function soldierStep(
   // п33.4 (ADR-0265 п. 5): «Диверсія» — закласти заряд, на якому стоїш; після останнього — до зони висадки й евакуація
   // (і з ворогом у полі зору: відлік іде); до того без видимого ворога — до найближчого незакладеного заряду.
   if (state.sabotage && !u.turret) {
-    const r = sabotageStep(state, u, enemies.length > 0);
+    const r = sabotageStep(state, u, enemies.length > 0, tactics);
     if (r !== null) return r;
   }
   if (items?.grenade && u.ap >= GRENADE_AP_COST && enemies.length > 0) {

@@ -519,9 +519,7 @@ describe('п27.8: вкладка «Сюжет»', () => {
         FINALE_ESCORT +
         ' ворогів (на «легкому» — ' +
         FINALE_ESCORT_BY_PRESET.легкий +
-        ', на «складному» — ' +
-        FINALE_ESCORT_BY_PRESET.складний +
-        '; +1 з 5-м бійцем), той самий ліміт' // п37.5 (Т.382)
+        '; +1 з 5-м бійцем), той самий ліміт' // п37.5 (Т.382); Т.493 — «складний» = «норма», без окремого числа
     );
     expect(t).toContain('кожен ' + VOICE_EVERY + '-й хід ворогів −' + VOICE_DAMAGE + ' HP кожному, кого Аватар бачить');
     expect(t).toContain('третій рядок рахунку і кінець кампанії; поразка — +' + THREAT_HEART_LOST + ' загрози і повтор через добу');
@@ -532,7 +530,7 @@ describe('п27.8: вкладка «Сюжет»', () => {
     );
     // README будується не з констант — його літерали третьої мети
     expect([BEYOND_SIZE, ...SORTIE_ENEMIES, SORTIE_TURN_LIMIT, THREAT_PER_EXTRA_TURN, FINALE_ESCORT]).toEqual([20, 5, 6, 7, 12, 1, 6]);
-    expect(FINALE_ESCORT_BY_PRESET).toEqual({ легкий: 5, норма: 6, складний: 7 }); // п37.5: README — «6 ворогів (на «легкому» — 5, на «складному» — 7; …)»
+    expect(FINALE_ESCORT_BY_PRESET).toEqual({ легкий: 5, норма: 6, складний: 6 }); // Т.493: README — «6 ворогів (на «легкому» — 5; …)»
     expect([a.hp, a.armor, VOICE_EVERY, VOICE_DAMAGE, THREAT_HEART_LOST, THREAT_BATTLE_LOST]).toEqual([60, 2, 3, 2, 20, 10]);
     help.close();
   });
@@ -540,9 +538,9 @@ describe('п27.8: вкладка «Сюжет»', () => {
   // п36.8 (Т.374, ADR-0270 п. 8; рішення власника «Як радиш · схвалюю»): «Зрада в місті» — схемою під третьою метою
   it('«Зрада в місті»: схема в колонці «Третя мета» — «Обряд», слід, звинувачення, «Зірвати ритуал»; числа ядра', () => {
     freshHelp();
-    expect([RITUAL_CIRCLES, BETRAYAL_FINALE_TURNS, BETRAYAL_FINALE_TURNS_EASY]).toEqual([3, 5, 10]); // п37.5 (Т.382)
+    expect([RITUAL_CIRCLES, BETRAYAL_FINALE_TURNS, BETRAYAL_FINALE_TURNS_EASY]).toEqual([3, 4, 10]); // п37.5 (Т.382)
     expect(scheme('hs-betrayal')).toBe(
-      'Зрада в місті: кожен виграний «Обряд» дає слід, і з одного голови знято підозру. Влучне звинувачення відкриває «Зірвати ритуал»: 3 кола за 5 ходів (на «легкому» — 10).'
+      'Зрада в місті: кожен виграний «Обряд» дає слід, і з одного голови знято підозру. Влучне звинувачення відкриває «Зірвати ритуал»: 3 кола за 4 ходи (на «легкому» — 10).'
     );
     const col = document.querySelector('#help-story .hs-betrayal')!.parentElement!;
     expect(col.querySelector('h3')!.textContent).toBe('Третя мета');
@@ -555,9 +553,9 @@ describe('п27.8: вкладка «Сюжет»', () => {
   // вміщалась гейтом висоти (782 px на 1366 × 768) — під «Після кампанії» вкладки «Рішення» (картка власникові)
   it('«Облога міста»: схема в «Рішеннях» під «Після кампанії» — штурм району, штурм бази, «Остання оборона», «Місто втримано»', () => {
     freshHelp();
-    expect([SIEGE_DAYS, SIEGE_ENEMY_DAYS, [...SIEGE_ASSAULT_DAYS], LAST_STAND_WAVES, LAST_STAND_TURNS]).toEqual([10, 2, [4, 8], 2, 8]);
+    expect([SIEGE_DAYS, SIEGE_ENEMY_DAYS, [...SIEGE_ASSAULT_DAYS], LAST_STAND_WAVES, LAST_STAND_TURNS]).toEqual([10, 3, [4, 8], 2, 8]);
     expect(scheme('hs-siege')).toBe(
-      'Облога міста: 10 діб щодоби «Штурм району» в одному з районів, кожні 2 доби +1 ворог. На 4-ту і 8-му добу — штурм бази. На 10-ту — «Остання оборона»: 2 хвилі, тримати 8 ходів ворогів. Виграв — «Місто втримано».'
+      'Облога міста: 10 діб щодоби «Штурм району» в одному з районів, кожні 3 доби (на «складному» — 2) +1 ворог. На 4-ту і 8-му добу — штурм бази. На 10-ту — «Остання оборона»: 2 хвилі, тримати 8 ходів ворогів. Виграв — «Місто втримано».'
     );
     const col = document.querySelector('#help-decisions .hs-siege')!.parentElement!;
     expect(col.querySelector('h3')!.textContent).toBe('Після кампанії');

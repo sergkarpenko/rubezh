@@ -20,6 +20,9 @@ import {
   lastStandOpen,
   siegeDay,
   siegeEnemies,
+  siegeEnemyDays,
+  SIEGE_ENEMY_DAYS,
+  SIEGE_ENEMY_DAYS_HARD,
 } from './siege';
 import { geoDay } from './geo';
 import { INCIDENT_WINDOW_MINUTES } from './incidents';
@@ -172,10 +175,19 @@ describe('п40.2: «Штурм району» (ADR-0277 п. 3)', () => {
     expect(new Set(Array.from({ length: 10 }, (_, s) => regions(s + 1)).flat()).size).toBe(4);
   });
 
-  it('кожні 2 доби облоги +1 ворог; у штурмі бази — теж', () => {
+  // Т.493 (ADR-0292): «легкий» і «норма» — кожні 3 доби, «складний» — кожні 2
+  it('кожні 3 доби облоги +1 ворог (на «складному» — 2); у штурмі бази — теж', () => {
     const p = inSiege();
     const d0 = p.campaign.siege!.day;
-    expect([0, 1, 2, 3, 4, 9].map((k) => siegeEnemies(p.campaign, d0 + k))).toEqual([0, 0, 1, 1, 2, 4]);
+    const days = [0, 1, 2, 3, 4, 9];
+    for (const preset of ['легкий', 'норма'] as const) {
+      p.campaign.preset = preset;
+      expect(days.map((k) => siegeEnemies(p.campaign, d0 + k))).toEqual([0, 0, 0, 1, 1, 3]);
+      expect(siegeEnemyDays(preset)).toBe(SIEGE_ENEMY_DAYS);
+    }
+    p.campaign.preset = 'складний';
+    expect(days.map((k) => siegeEnemies(p.campaign, d0 + k))).toEqual([0, 0, 1, 1, 2, 4]);
+    expect([SIEGE_ENEMY_DAYS, SIEGE_ENEMY_DAYS_HARD]).toEqual([3, 2]);
     toSiegeDay(p, 3);
     p.campaign.assaultPending = true;
     const squad = readySoldiers(p.roster).slice(0, 3);

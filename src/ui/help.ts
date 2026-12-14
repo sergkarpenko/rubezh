@@ -923,8 +923,8 @@ function thirdGoalHtml(retry: string): string {
     FINALE_ESCORT +
     ' ворогів (на «легкому» — ' + // п37.5 (Т.382): супровід Аватара за пресетом
     FINALE_ESCORT_BY_PRESET.легкий +
-    ', на «складному» — ' +
-    FINALE_ESCORT_BY_PRESET.складний +
+    // Т.493 (ADR-0292): «складний» = «норма» — без окремого числа
+    (FINALE_ESCORT_BY_PRESET.складний === FINALE_ESCORT ? '' : ', на «складному» — ' + FINALE_ESCORT_BY_PRESET.складний) +
     '; +1 з ' +
     EXTRA_ENEMY_FROM +
     '-м бійцем), той самий ліміт. «Хвиля Голосу» — кожен ' +
