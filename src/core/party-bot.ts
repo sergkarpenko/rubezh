@@ -374,7 +374,7 @@ export const CAMPAIGN_POLICY: PartyBotPolicy = {
   // приціл «Голці», магазин «Граду» й «Грому»; шашка — на поранених своїх. Важку броню перед боями з босами (285 (д))
   // переміряно й не взято: «Серце» на «нормі» 90,6 → 70,9 %, третя мета 95,8 → 78,4 % (-2 AP, docs/reports/p37.3-bot.md).
   weaponMods: { sniper: 'scope', mg: 'mag', launcher: 'mag' },
-  tactics: { smokeAllies: true, jetLine: true, beamDodge: true, bomberFirst: true },
+  tactics: { smokeAllies: true, jetLine: true, beamDodge: true, bomberFirst: true, courierHunt: true },
   // п37.4 (ADR-0273, 281 (а), 231 (а)): промінь боса й підривник — прапорами тактики; дозор з укриттям в «Якорі» й «Ескорті»
   // (партії на «складному»: загиблих 51,5 → 47,4 за партію, docs/reports/p37.4-bot.md).
   incidentHold: ['якір', 'ескорт'],

@@ -271,11 +271,17 @@ function sabotageStep(state: GameState, u: Unit, contact: boolean): boolean | nu
 // п29.5 (ADR-0239): у «Гнізді» так само матка першою; Вартовий під щитом — спершу вузол щита з пострілом, а сам
 // Вартовий ціллю не стає, поки видно іншого ворога.
 // п37.4 (`tactics.bomberFirst`): після якоря й матки — найближчий підривник із пострілом (рівність — порядок юнітів).
+// п51.5 (`tactics.courierHunt`, ADR-0291): після якоря й матки, перед підривником — видимий кур'єр, і без пострілу
+// (боєць іде до нього; підійти нікуди — `courierFallback`).
 function pickTarget(state: GameState, u: Unit, enemies: Unit[], tactics: BotTactics = {}): Unit {
   const a = state.anchor ? enemies.find((e) => e.id === state.anchor?.id) : undefined;
   if (a && bestShootMode(state, u, a)) return a;
   const q = state.nest ? enemies.find((e) => e.id === state.nest?.id) : undefined;
   if (q && bestShootMode(state, u, q)) return q;
+  if (tactics.courierHunt && state.courier) {
+    const k = enemies.find((e) => e.id === state.courier?.id);
+    if (k) return k;
+  }
   if (tactics.bomberFirst) {
     const bombers = enemies.filter((e) => e.kind === 'bomber' && bestShootMode(state, u, e));
     if (bombers.length > 0) return nearestEnemy(u, bombers);
@@ -495,6 +501,8 @@ export interface BotTactics {
   beamDodge?: boolean;
   // п37.4 (281 (а)): підривник із пострілом — ціль першою (після якоря й матки), поки не дійшов до загону.
   bomberFirst?: boolean;
+  // п51.5 (ADR-0291): «Кур'єр Розриву» — видимий кур'єр ціль першою (і без пострілу — до нього), інакше як без прапора.
+  courierHunt?: boolean;
 }
 
 // п37.4 (281 (а), `tactics.beamDodge`): чи клітинка c безпечна від променя для бійця u — жоден видимий бос із променем
@@ -687,8 +695,21 @@ function soldierStep(
   // п20.3 (ADR-0167 п. 5): авто-бій і бот загону — хід з укриттям, як у ШІ ворогів.
   const seen = fog(state);
   const step = beamCoverStep(state, u, target, enemies, seen, tactics);
-  if (step === null) return false;
+  if (step === null) return courierFallback(state, u, target, enemies, tactics);
   return botMove(state, u, step) || holdStep(state, u);
+}
+
+// п51.5 (аудит PR #889): ціль — кур'єр без пострілу (`courierHunt`), а підійти до нього цього ходу нікуди — вогонь по
+// іншому видимому ворогу з пострілом (вибір — як без кур'єра), а не кінець ходу. Інакше — false, як до п51.5.
+function courierFallback(state: GameState, u: Unit, target: Unit, enemies: Unit[], tactics: BotTactics): boolean {
+  if (!tactics.courierHunt || target.id !== state.courier?.id) return false;
+  const rest = enemies.filter((e) => e.id !== target.id);
+  if (rest.length === 0) return false;
+  const alt = pickTarget(state, u, rest, tactics);
+  const mode = bestShootMode(state, u, alt);
+  if (!mode) return false;
+  resolveAttack(state, u.id, alt.id, mode);
+  return true;
 }
 
 // п16.3: ціль «Польової допомоги» для бота — медик із невикористаною дією,
