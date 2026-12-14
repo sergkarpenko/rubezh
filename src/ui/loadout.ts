@@ -43,6 +43,7 @@ export const INCIDENT_SCENE: Record<IncidentType, MissionSceneId> = {
   ескорт: 'inc-escort',
   гніздо: 'inc-nest',
   диверсія: 'inc-sabotage',
+  "кур'єр": 'inc-escort', // п51.2: чернетка до п51.4 (сцена inc-courier — Gemini)
 };
 export const MISSION_SCENE_IDS = [
   'probe-scout',

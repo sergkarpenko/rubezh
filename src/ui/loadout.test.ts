@@ -325,7 +325,9 @@ describe('смуга брифінгу (п35.3)', () => {
   it('у кожного з 17 типів місій є файл сцени; кожен тип інциденту має свою сцену', () => {
     expect(MISSION_SCENE_IDS).toHaveLength(17); // п36.8 (Т.374): «Обряд» і «Зірвати ритуал»; п40.4 (Т.403): облога
     for (const id of MISSION_SCENE_IDS) expect(missionSceneUrl(id), id).not.toBeNull();
-    expect(new Set(INCIDENT_TYPES.map((t) => INCIDENT_SCENE[t])).size).toBe(INCIDENT_TYPES.length);
+    // п51.2: «Кур'єр Розриву» до своєї сцени (п51.4) — на сцені «Ескорту»; тип у кампанії вимкнено (COURIER_IN_PLAY)
+    const own = INCIDENT_TYPES.filter((t) => t !== "кур'єр");
+    expect(new Set(own.map((t) => INCIDENT_SCENE[t])).size).toBe(own.length);
   });
 
   it('п42.7 (Т.423): премія зонда — за типом і пресетом, як missionBonus; в інших місій премії в смузі немає', () => {

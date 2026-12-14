@@ -611,8 +611,10 @@ export function createIncidentMission(
   else if (inc.type === 'ескорт') addEscort(state);
   else if (inc.type === 'гніздо') addNest(state, inc.region, seed, aliens);
   else if (inc.type === 'диверсія') addSabotage(state);
+  else if (inc.type === "кур'єр") addCourier(state, seed);
   else addAnchor(state, inc.region, seed, aliens);
-  const shown = inc.type === 'гніздо' ? aliens + 1 : aliens; // п29.5: матка — понад склад місії
+  // п29.5: матка — понад склад місії; п51.2: кур'єр теж
+  const shown = inc.type === 'гніздо' || inc.type === "кур'єр" ? aliens + 1 : aliens;
   return {
     briefing: { probeId: inc.id, kind: 'збирач', incident: inc.type, region: inc.region, aliens: shown, minute: geo.minute },
     state,
@@ -761,6 +763,76 @@ export function sabotageCharges(): Vec2[] {
 function addSabotage(state: GameState): void {
   const charges = sabotageCharges();
   state.sabotage = { charges, planted: charges.map(() => false), fuse: SABOTAGE_FUSE };
+}
+
+// п51.2 (ADR-0291; рішення власника «Кур'єр Розриву · фаза»): «Кур'єр Розриву» — гончак-кур'єр стартує на дальньому
+// (верхньому) краї чистої зони ворогів (COURIER_STARTS, перша вільна; без кидків RNG) і щохід ворогів біжить найкоротшим
+// шляхом до розлому — чистої зони 3 × 3 протилежного кута (CIVILIAN_CENTER, досяжна з висадки, як точка «Ескорту»).
+// Профіль гончака перекрито: HP, броня, без зброї; AP — за довжиною найкоротшого шляху до розлому на цій мапі (без
+// юнітів): round(довжина / COURIER_TURNS), тож без перешкод-юнітів кур'єр доходить за ≈ COURIER_TURNS ходів ворогів (5–7;
+// шлях на мапах районів — від 15 до ≈ 50 клітинок, сталі 3 AP дали б 5–16 ходів). Охорона — звичайний склад інциденту.
+// Числа — кандидати ADR-0291 («≈ 6 ходів»), підбирає probe п51.5.
+export const COURIER_HP = 12;
+export const COURIER_ARMOR = 1;
+export const COURIER_TURNS = 6;
+export const COURIER_ID = 'courier';
+export const COURIER_STARTS: readonly Vec2[] = [
+  { x: 17, y: 1 },
+  { x: 18, y: 1 },
+  { x: 16, y: 1 },
+];
+export function riftZone(): Vec2[] {
+  return escortZone();
+}
+
+export function makeCourier(pos: Vec2, index: number, seed: number, ap: number): Unit {
+  const u = makeEnemy('hound', COURIER_ID, index, pos, seed);
+  u.hp = COURIER_HP;
+  u.maxHp = COURIER_HP;
+  u.ap = ap;
+  u.maxAp = ap;
+  u.armor = COURIER_ARMOR;
+  u.firingAccuracy = 0;
+  u.weapon = NO_WEAPON;
+  u.courier = true;
+  return u;
+}
+
+// AP кур'єра: найкоротший шлях від pos до клітинки зони на мапі без юнітів (обхід у ширину, як reachable), поділений на
+// COURIER_TURNS (з округленням, не менше 1). Зона розлому й кут ворогів досяжні з висадки (districtMap) — шлях є завжди.
+export function courierAp(map: GameMap, pos: Vec2, zone: readonly Vec2[]): number {
+  const goal = new Set(zone.map((c) => c.x + ',' + c.y));
+  const dist = new Map<string, number>([[pos.x + ',' + pos.y, 0]]);
+  const queue: Vec2[] = [pos];
+  while (queue.length > 0) {
+    const p = queue.shift()!;
+    const d = dist.get(p.x + ',' + p.y)!;
+    if (goal.has(p.x + ',' + p.y)) return Math.max(1, Math.round(d / COURIER_TURNS));
+    for (const n of [
+      { x: p.x + 1, y: p.y },
+      { x: p.x - 1, y: p.y },
+      { x: p.x, y: p.y + 1 },
+      { x: p.x, y: p.y - 1 },
+    ]) {
+      const k2 = n.x + ',' + n.y;
+      if (!isInside(map, n) || isImpassable(map, n) || dist.has(k2)) continue;
+      dist.set(k2, d + 1);
+      queue.push(n);
+    }
+  }
+  throw new Error("Розлом недосяжний для кур'єра");
+}
+
+function addCourier(state: GameState, seed: number): void {
+  const taken = state.units.filter((u) => u.alive).map((u) => u.pos);
+  const free = COURIER_STARTS.find((c) => !taken.some((t) => t.x === c.x && t.y === c.y));
+  const pos = free ?? swarmCells(state.map, ALIEN_SPAWN[0], taken, 1)[0];
+  if (pos === undefined) throw new Error("Немає клітинки для кур'єра");
+  const hounds = state.units.filter((u) => u.side === 'alien' && u.kind === 'hound').length;
+  const zone = riftZone();
+  state.units.push(makeCourier(pos, hounds, seed, courierAp(state.map, pos, zone)));
+  state.courier = { id: COURIER_ID, zone };
+  state.enemyZone = zone.map((c) => ({ ...c })); // бот загону, поки ворога не видно, іде до розлому (політика — п51.5)
 }
 
 // п27.4 (ADR-0223): якір у бою — спільний для інциденту «Якір» і печаті другої мети (той самий бій «Якоря»).
@@ -919,6 +991,7 @@ export function missionOutcome(state: GameState): MissionOutcome {
   if (state.hold) return holdOutcome(state, state.hold.turns);
   if (state.escort) return escortOutcome(state, state.escort);
   if (state.sabotage) return sabotageOutcome(state, state.sabotage);
+  if (state.courier) return courierOutcome(state, state.courier);
   if (state.anchor) {
     if (!getUnit(state, state.anchor.id).alive) return 'перемога';
   } else if (state.nest) {
@@ -965,6 +1038,16 @@ function escortOutcome(state: GameState, e: { id: string; zone: Vec2[] }): Missi
   const t = getUnit(state, e.id);
   if (!t.alive) return 'поразка';
   if (e.zone.some((c) => c.x === t.pos.x && c.y === t.pos.y)) return 'перемога';
+  if (fightersOnField(state) === 0) return squadGone(state);
+  return 'триває';
+}
+
+// п51.2 (ADR-0291): «Кур'єр Розриву» — кур'єра вбито → перемога (охорона не важлива); стоїть на клітинці розлому живим →
+// поразка (утік); бійців на полі немає → «евакуйовано» чи поразка, як в «Ескорті».
+function courierOutcome(state: GameState, c: { id: string; zone: Vec2[] }): MissionOutcome {
+  const k = getUnit(state, c.id);
+  if (!k.alive) return 'перемога';
+  if (c.zone.some((z) => z.x === k.pos.x && z.y === k.pos.y)) return 'поразка';
   if (fightersOnField(state) === 0) return squadGone(state);
   return 'триває';
 }
