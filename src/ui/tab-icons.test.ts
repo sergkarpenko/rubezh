@@ -24,8 +24,8 @@ describe('П14.6, Т.123 tab-icons: векторні іконки вкладок
     document.body.innerHTML = STRIP;
   });
 
-  it('усі фільтри журналу мають значки', () => {
-    expect([...JOURNAL_ICON_IDS].sort()).toEqual(['all', 'base', 'battle', 'econ', 'geo']); // п28.2: без вкладок колонки
+  it('порядок клітинок атласу journal-icons.png — як у конвертері (зліва направо)', () => {
+    expect(JOURNAL_ICON_IDS).toEqual(['all', 'geo', 'econ', 'battle', 'base']); // п28.2: без вкладок колонки
   });
 
   it('decorate: span.tab-ic (клітинка атласу) першою дитиною кожної відомої кнопки, textContent не змінюється', () => {
@@ -44,6 +44,9 @@ describe('П14.6, Т.123 tab-icons: векторні іконки вкладок
       expect(cv?.dataset.cell).toBe(b.dataset.filter);
       expect(cv?.style.backgroundImage).toContain('journal-icons');
       expect(cv?.style.width).toBe('18px');
+      expect(cv?.style.backgroundSize).toBe('90px 18px'); // атлас 5 клітинок
+      const idx = JOURNAL_ICON_IDS.indexOf(b.dataset.filter as (typeof JOURNAL_ICON_IDS)[number]);
+      expect(cv?.style.backgroundPosition).toBe(`${-idx * 18}px 0px`); // клітинка — за порядком атласу
       expect(cv?.getAttribute('aria-hidden')).toBe('true');
       expect(cv?.querySelector('svg')).toBeNull();
       cells.add(cv?.style.backgroundPosition ?? '');

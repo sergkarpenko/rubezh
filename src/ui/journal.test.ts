@@ -1343,8 +1343,12 @@ describe('п52.2: групи записів, плитка бою', () => {
     const ic = lis[0].querySelector<HTMLElement>('.j-ic .j-ic-img'); // п52.4: клітинка атласу Gemini своєї категорії
     expect(ic?.dataset.cell).toBe('geo');
     expect(ic?.style.backgroundImage).toContain('journal-icons');
+    expect(ic?.style.backgroundPosition).toBe('-20px 0px'); // «Геосцена» — друга клітинка
     // фільтр: голова — перший видимий запис групи
     j.add('e', '', 'econ');
+    const econ = document.querySelector<HTMLElement>('#log > li[data-cat="econ"] .j-ic-img');
+    expect(econ?.dataset.cell).toBe('econ'); // запис — значок своєї категорії
+    expect(econ?.style.backgroundPosition).toBe('-40px 0px');
     j.setFilter('geo');
     expect(lis[0].dataset.head).toBe('1');
   });
