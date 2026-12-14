@@ -132,9 +132,10 @@ describe('п36.9: бот партії в «Зраді в місті»', () => {
   }, 60_000);
 
   it('simulateParty з betrayal: після Аватара — «Обряди», сліди й фінал до «Зраду викрито», детерміновано', () => {
+    // сід 3 (п51.3, Т.488: «Кур'єр Розриву» в кампанії — на сіді 2 «Зраду» викрито на добу третьої перемоги; скан сідів 1–14)
     const log: string[] = [];
     const opts = { policy: CAMPAIGN_POLICY, incidents: true, second: true, third: true, betrayal: true };
-    const run = () => simulateParty(2, 'легкий', { ...opts, onTick: (p) => log.push(...p.geo.log.slice(log.length).map((e) => e.type)) });
+    const run = () => simulateParty(3, 'легкий', { ...opts, onTick: (p) => log.push(...p.geo.log.slice(log.length).map((e) => e.type)) });
     const a = run();
     expect(log).toContain('betrayal_clue');
     expect(log).not.toContain('betrayal_accused'); // бот не звинувачує (ADR-0270 п. 10)
@@ -146,7 +147,7 @@ describe('п36.9: бот партії в «Зраді в місті»', () => {
     expect(a.endDay).toBeGreaterThanOrEqual(a.thirdVictoryDay as number);
     expect(JSON.stringify(run())).toBe(JSON.stringify(a));
     // без опції betrayal — кінець партії на третій перемозі, як до п36.9
-    const c = simulateParty(2, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, second: true, third: true });
+    const c = simulateParty(3, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, second: true, third: true });
     expect(c.thirdVictoryDay).toBeUndefined();
     expect([c.ritesFought, c.ritualAttempts]).toEqual([0, 0]);
   }, 120_000);

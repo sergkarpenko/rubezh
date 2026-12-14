@@ -131,6 +131,7 @@ import {
   drawReachZone,
   drawRiftMarker,
   drawEscortZone,
+  drawCourierRift,
   drawLair,
   drawTargetFrame,
   drawUnitSprite,
@@ -402,7 +403,7 @@ export const INCIDENT_WIN: Record<IncidentType, string> = {
   ескорт: 'ТЕХНОМАНТА ВИВЕДЕНО ✓',
   гніздо: 'ГНІЗДО ЗНИЩЕНО ✓', // п29.5 (ADR-0239; рішення власника «Матка і Вартовий»)
   диверсія: 'ДИВЕРСІЮ ВИКОНАНО ✓', // п33.5 (Т.347; рішення власника)
-  "кур'єр": "КУР'ЄРА ЗНИЩЕНО ✓", // п51.2: чернетка до п51.3 (тип вимкнено COURIER_IN_PLAY; тексти й вигляд — карткою п51.3)
+  "кур'єр": "КУР'ЄРА ЗНИЩЕНО ✓", // п51.3 (ADR-0291; рішення власника карткою п51.3)
 };
 export function incidentBanner(type: IncidentType, outcome: BattleOutcome): string {
   if (outcome === 'перемога') return INCIDENT_WIN[type];
@@ -476,7 +477,21 @@ export function briefingLines(mission: Mission): string[] {
   if (mission.state.units.some((u) => u.alive && u.side === 'alien' && u.kind === 'shadow'))
     // Т.319 (#647; рішення власника «А»): як у «Як грати»
     out.push('◌ Можливий привид — невидимий, доки не вистрілить (далі видно до кінця бою); боєць упритул бачить його, поки стоїть поруч');
+  // п51.3 (ADR-0291; текст брифінгу з переліку, рішення власника «Кур'єр Розриву · фаза»)
+  if (mission.state.courier !== undefined) out.push(COURIER_BRIEF);
   return out;
+}
+
+// п51.3 (ADR-0291): «Кур'єр Розриву» — брифінг (з переліку ADR-0291) і рядок журналу бою, коли кур'єр утік у розлом
+// (рішення власника карткою п51.3). Кур'єр живий на клітинці розлому — утік; інакше рядка немає.
+export const COURIER_BRIEF = 'Гончак несе руну до розлому. Наздоженіть і вбийте, поки не втік.';
+export const COURIER_ESCAPED = "✗ Кур'єр пірнув у розлом — руну втрачено";
+export function courierEscapeLine(state: GameState): string | null {
+  const c = state.courier;
+  if (c === undefined) return null;
+  const k = state.units.find((u) => u.id === c.id);
+  if (k === undefined || !k.alive) return null;
+  return c.zone.some((z) => z.x === k.pos.x && z.y === k.pos.y) ? COURIER_ESCAPED : null;
 }
 
 // п26.5 (ADR-0217; ADR-0213 п. 19): наміри ворога для значків на полі — відступ (стрілка) і дозор (око); той, що
@@ -1164,6 +1179,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     for (const c of pendingRiftSpots(st, 'player')) drawRiftMarker(ctx, c.x, c.y, BCELL);
     // точка евакуації «Ескорту» — рамкою
     if (st.escort) drawEscortZone(ctx, st.escort.zone, BCELL);
+    if (st.courier) drawCourierRift(ctx, st.courier.zone, BCELL); // п51.3 (ADR-0291): розлом «Кур'єра Розриву»
     if (st.nest) drawLair(ctx, LAIR_POS, BCELL); // п29.6 (ADR-0240): лігво матки «Гнізда» — під маткою
     // п33.5 (Т.347; рішення власника): заряди «Диверсії» — під юнітами, видно й у тумані; після останнього — число ходів
     const blast = blastIn(st);
@@ -1353,6 +1369,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         ...(isBoss(u) ? { boss: true } : {}), // п29.5 (ADR-0239): рамка боса; п30.8 (аудит PR #629): і Аватара
         ...(wardenShielded(st, u) ? { shielded: true } : {}), // п29.5: щит Вартового
         ...(u.jammed === true ? { jammed: true } : {}), // п29.10 (ADR-0244): заглушений «Глушником» — значок перешкод
+        ...(u.courier === true ? { rune: true } : {}), // п51.3 (ADR-0291): руна над кур'єром
         pose: u.id === firingId || heldFire(u.id) ? 'fire' : undefined, // П14.2 (ADR-0072); Т.432: і тримання після трасера
         aim:
           u.id === firingId && activeAnim?.kind === 'tracer'
@@ -1920,6 +1937,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     awardTrophies(party.research, mission.state, outcome, trophyMult(party.campaign) * trophyX); // п18.2 (ADR-0153 п. 9): трофеї лише за перемогу; показ — п18.5
     // п16.4 (ADR-0147 п. 7, 14; EARS 7): рядок втрати зі статистикою — у журнал і в картку результату.
     // Журнал історії після завантаження не відтворює (adoptParty у main.ts) — подія ядра для нього не потрібна.
+    const escaped = courierEscapeLine(mission.state); // п51.3 (ADR-0291): кур'єр утік — причина поразки рядком
+    if (escaped !== null) deps.journal(escaped, 'lose', 'battle');
     for (const line of aftermath.lossLines) deps.journal(line, 'lose', 'battle');
     // п16.4 (рішення власника «А»): рядок підвищення для кожного нового звання
     for (const s of aftermath.promoted) {

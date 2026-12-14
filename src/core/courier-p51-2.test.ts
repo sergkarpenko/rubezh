@@ -1,7 +1,7 @@
 // п51.2 (Т.487; ADR-0291, рішення власника «Кур'єр Розриву · фаза»): інцидент «Кур'єр Розриву» — ядро.
 // Сьомий тип від загрози 25; гончак-кур'єр (HP 12, броня 1, без атаки) з верхнього краю зони ворогів щохід біжить до
 // розлому — зони 3 × 3 протилежного кута; AP — за довжиною шляху (≈ 6 ходів). Убили — перемога, дійшов — поразка.
-// У кампанії інцидент вимкнено прапорцем COURIER_IN_PLAY до п51.3 (назва, брифінг, розлом і руна на полі).
+// У кампанії інцидент вимкнено прапорцем COURIER_IN_PLAY до п51.3; п51.3 (Т.488) увімкнув.
 import { describe, expect, it } from 'vitest';
 import { endTurn, evacuate, setOverwatch, type GameState, type Unit } from './combat';
 import { aiStep } from './ai';
@@ -59,11 +59,12 @@ function enemyRound(s: GameState): void {
 }
 
 describe("п51.2: поява «Кур'єра Розриву» — сьомий тип від загрози 25", () => {
-  it('тип — сьомий у переліку, поріг — 25; у кампанії до п51.3 вимкнено', () => {
+  it('тип — сьомий у переліку, поріг — 25; у кампанії з п51.3 (Т.488) увімкнено', () => {
     expect(INCIDENT_TYPES).toEqual(['порятунок', 'якір', 'оборона', 'ескорт', 'гніздо', 'диверсія', "кур'єр"]);
     expect(COURIER_THREAT).toBe(25);
-    expect(COURIER_IN_PLAY).toBe(false);
-    expect(courierAllowed(40)).toBe(false);
+    expect(COURIER_IN_PLAY).toBe(true);
+    expect(courierAllowed(40)).toBe(true);
+    expect(courierAllowed(40, false)).toBe(false);
     expect(courierAllowed(24, true)).toBe(false);
     expect(courierAllowed(25, true)).toBe(true);
   });
@@ -103,7 +104,7 @@ describe("п51.2: поява «Кур'єра Розриву» — сьомий �
     expect(hits / n).toBeLessThan(1 / 7 + 0.04);
   });
 
-  it('incidentsTick: лише з прапорцем і загрозою від 25; без прапорця (типово) — ніколи', () => {
+  it('incidentsTick: лише з прапорцем і загрозою від 25; з п51.3 прапорець типово увімкнено', () => {
     const run = (threat: number, on?: boolean): string[] => {
       const st: IncidentsState = { list: [], nextId: 1, day: 1 };
       const log: GeoEvent[] = [];
@@ -117,7 +118,8 @@ describe("п51.2: поява «Кур'єра Розриву» — сьомий �
     };
     expect(run(24, true)).not.toContain("кур'єр");
     expect(run(25, true)).toContain("кур'єр");
-    expect(run(60)).not.toContain("кур'єр");
+    expect(run(60, false)).not.toContain("кур'єр");
+    expect(run(60)).toContain("кур'єр");
   });
 
   it("сейв з інцидентом «Кур'єра» читається, тип зберігається", () => {

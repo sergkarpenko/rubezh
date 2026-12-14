@@ -71,6 +71,7 @@ export interface EnemyMenuView {
   // п29.5 (ADR-0239): вузол щита «Серця»; Вартовий під щитом
   node: boolean;
   shielded: boolean;
+  courier: boolean; // п51.3 (ADR-0291): кур'єр «Кур'єра Розриву» — без зброї, біжить до розлому
   // null — бійця не вибрано: картка лише з інформацією
   // п20.5: cover — укриття цілі від стрільця (undefined — укриття не діє: бій без `cover`, удар впритул)
   shooter: { dist: number; cover: CoverLevel | undefined; shots: EnemyMenuShot[]; grenade: MenuBlock } | null;
@@ -114,6 +115,7 @@ export function enemyMenuView(state: GameState, target: Unit, shooter: Unit | un
     ward: target.ward ?? 0,
     node: target.node === true,
     shielded: wardenShielded(state, target),
+    courier: target.courier === true,
     shooter: null,
   };
   if (shooter === undefined) return view;
@@ -244,12 +246,16 @@ function broodLine(v: EnemyMenuView): string {
   );
 }
 
+// п51.3 (ADR-0291; рішення власника карткою п51.3): рядок картки кур'єра замість шкоди
+export const COURIER_MENU_LINE = 'Не атакує · біжить до розлому';
+
 // п23.6 (ADR-0197): обличчя якоря — вир кодом (CSS), без бюста з атласа
 export const ANCHOR_FACE_STYLE =
   'background:radial-gradient(circle,#ffd1e6 0 18%,#ff2e88 19% 34%,#2a1030 35% 52%,#c45cff 53% 60%,#14141e 61%)';
 function weaponLine(v: EnemyMenuView): string {
   // п29.5 (ADR-0239): вузол щита — без зброї; матка — нерухома, кличе зграю; Вартовий — промінь по лінії
   if (v.node) return '<div class="em-line em-anchor">Нерухомий, не стріляє · тримає щит Вартового Серця</div>';
+  if (v.courier) return '<div class="em-line em-anchor">' + COURIER_MENU_LINE + '</div>'; // п51.3 (ADR-0291)
   const boss =
     v.kind === 'queen'
       ? '<div class="em-line">Нерухома · кличе зграю кожні ' + NEST_EVERY + ' ходи, лютуючи — щоходу</div>'
