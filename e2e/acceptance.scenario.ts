@@ -1618,7 +1618,8 @@ test('сценарій приймання ADR-0030: партія → місія 
     // Т.144 (ADR-0125, рішення власника «А. Спокійно»): за «менше руху» скан-радар тіку — спокійна копія
     // ≈ ½ тривалості (ambient за «менше руху» кадрів не планує, Т.143); кадри є (анімація не вимкнена зовсім).
     // п52.5 (Т.499): міряємо не настінним часом (раніше `last < 900` мс падало на перевантаженому CI), а відношенням —
-    // повна розгортка того самого тіку в тому самому прогоні мусить бути довшою за спокійну
+    // повна розгортка наступного тіку в тому самому прогоні мусить бути помітно довшою за спокійну;
+    // тумблер «Анімація» на час виміру вимкнено — цикл ambient не планує кадрів, і останній кадр — це саме розгортка
     const scanTick = (): Promise<{ n: number; last: number }> =>
       page.evaluate(
         () =>
@@ -1639,6 +1640,9 @@ test('сценарій приймання ADR-0030: партія → місія 
             }, 2200);
           })
       );
+    const ambientBtn = page.locator('#settings-ambient');
+    if ((await ambientBtn.textContent()) === 'Анімація: увімк') await ambientBtn.evaluate((b) => (b as HTMLButtonElement).click());
+    await expect(ambientBtn).toHaveText('Анімація: вимк');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const scan = await scanTick();
     await page.emulateMedia({ reducedMotion: null });
@@ -1647,8 +1651,10 @@ test('сценарій приймання ADR-0030: партія → місія 
     const full = await scanTick();
     mirror.tick();
     await expect(clock).toHaveText(mirror.clock());
+    await ambientBtn.evaluate((b) => (b as HTMLButtonElement).click()); // тумблер — як був
+    await expect(ambientBtn).toHaveText('Анімація: увімк');
     expect(scan.n, 'Т.144: спокійний скан-радар грає ' + JSON.stringify(scan)).toBeGreaterThan(3);
-    expect(scan.last, 'Т.144: спокійний скан-радар коротший за повний ' + JSON.stringify({ scan, full })).toBeLessThan(full.last);
+    expect(scan.last, 'Т.144: спокійний скан-радар коротший за повний ' + JSON.stringify({ scan, full })).toBeLessThan(full.last * 0.8);
     // Т.43: «+1 доба» зупиняється на виявленні й приземленні зонда, «До події» —
     // на першій події; дзеркало рухається за тим самим правилом (mirror.ts).
     // Т.43: рядок «Наступний крок» — текст за станом дзеркала (цілі місії, зонди в повітрі)

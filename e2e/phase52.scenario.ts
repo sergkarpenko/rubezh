@@ -103,7 +103,7 @@ test.describe('п52.4: журнал — значки Gemini', () => {
     for (const t of m.tabs) expect([t.sheet, t.w, t.h], 'значок вкладки: атлас, 18 px').toEqual([true, 18, 18]);
     expect(m.entries.length, 'записи журналу є').toBeGreaterThan(0);
     for (const e of m.entries) expect([e.sheet, e.w, e.h], 'значок запису: атлас, 20 px').toEqual([true, 20, 20]);
-    expect(m.heads, 'є голови груп за добою').toBeGreaterThanOrEqual(1);
+    expect(m.heads, 'записи двох діб — щонайменше дві групи').toBeGreaterThanOrEqual(2);
     expect(m.heads, 'груп не більше, ніж записів').toBeLessThanOrEqual(m.total);
     expect(m.docX, 'прокрутка вбік').toBeLessThanOrEqual(0);
     expect(bad, 'ресурси — лише 200 image/*').toEqual([]);
@@ -113,8 +113,8 @@ test.describe('п52.4: журнал — значки Gemini', () => {
 
 const BRIEFING_WINDOWS = [
   { width: 1366, height: 768, touch: false, maxScroll: 0 },
-  { width: 375, height: 667, touch: true, maxScroll: 70 },
-  { width: 320, height: 568, touch: true, maxScroll: 200 },
+  { width: 375, height: 667, touch: true, maxScroll: 200 },
+  { width: 320, height: 568, touch: true, maxScroll: 380 },
 ] as const;
 
 for (const win of BRIEFING_WINDOWS) {
@@ -185,7 +185,7 @@ for (const win of BRIEFING_WINDOWS) {
         const box = d.querySelector('.screen-dialog')!.getBoundingClientRect();
         const btns = [...d.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
         const cards = [...d.querySelectorAll('.lo-card')].map((c) => c.getBoundingClientRect());
-        const sc = d.querySelector('.screen-dialog') as HTMLElement;
+        const lc = d.querySelector('.lo-cards') as HTMLElement;
         return {
           scene: scene === null ? null : scene.naturalWidth,
           boxTop: box.top,
@@ -196,19 +196,18 @@ for (const win of BRIEFING_WINDOWS) {
           xOver: d.scrollWidth - d.clientWidth,
           cardRight: Math.max(...cards.map((c) => c.right)),
           cardH: cards.map((c) => Math.round(c.height)),
-          over: sc.scrollHeight - sc.clientHeight,
-          dOver: d.scrollHeight - d.clientHeight,
+          cOver: lc.scrollHeight - lc.clientHeight,
         };
       });
       expect(m.scene, `${label}: сцена брифінгу декодується`).toBeGreaterThan(0);
       expect(m.maxRight, `${label}: кнопка за правим краєм`).toBeLessThanOrEqual(m.vw);
       expect(m.cardRight, `${label}: плитка бійця за правим краєм`).toBeLessThanOrEqual(m.vw);
       expect(m.xOver, `${label}: прокрутка вбік у брифінгу`).toBeLessThanOrEqual(0);
-      // висота (виміри п52.5): вікно — в межах екрана; на 1366 × 768 загін 5 без прокрутки, на телефонах вікно прокручується
-      // вертикально, але не більше виміру + запас (375 × 667: 49 px, 320 × 568: 181 px)
+      // висота (виміри п52.5): вікно — в межах екрана; на 1366 × 768 картки загону 5 без прокрутки, на телефонах прокручуються
+      // `.lo-cards` (заголовок і кнопки на місці), не більше виміру + запас (375 × 667: 178 px, 320 × 568: 354 px)
       expect(m.boxTop, `${label}: вікно брифінгу не вище за екран`).toBeGreaterThanOrEqual(0);
       expect(m.boxBottom, `${label}: вікно брифінгу не нижче за екран`).toBeLessThanOrEqual(m.vh);
-      expect(m.dOver, `${label}: прокрутка брифінгу за виміром (${win.maxScroll} px)`).toBeLessThanOrEqual(win.maxScroll);
+      expect(m.cOver, `${label}: прокрутка карток брифінгу за виміром (${win.maxScroll} px)`).toBeLessThanOrEqual(win.maxScroll);
       expect(bad, 'ресурси — лише 200 image/*').toEqual([]);
       expect(errors, `${label}: помилки сторінки: ${errors.join(' | ')}`).toEqual([]);
     });
