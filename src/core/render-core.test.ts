@@ -28,6 +28,7 @@ import {
   WALL_FACE_Y1,
   type TerrainCell,
   AnimEngine,
+  ANIM_MAX_FRAME_STEP_MS,
   BOOM_MS,
   BOOM_PARTICLES,
   BOOM_SHAKE_PX,
@@ -64,6 +65,7 @@ import {
   makeTracerAnim,
   moveAnimPos,
   pendingAlienMoveStarts,
+  pendingMoveStarts,
   pendingDeathStarts,
   shakeOffset,
   calmAnim,
@@ -255,6 +257,69 @@ describe('черга анімацій: rAF лише під час активни
     run(1000);
     run(1350);
     expect(st.idles).toBe(2); // друга серія — ще один виклик
+  });
+
+  it('вада «стрибок демона»: maxFrameStep — важкий кадр не проскакує хід, надлишок проміжку зсуває старт', () => {
+    const { run, deps } = fakeDeps();
+    const eng = new AnimEngine({ ...deps, maxFrameStep: ANIM_MAX_FRAME_STEP_MS }); // 50 мс
+    const a = makeMoveAnim(
+      unit('a1', 'alien', 0, 0),
+      [
+        { x: 0, y: 0 },
+        { x: 1, y: 0 },
+        { x: 2, y: 0 },
+      ],
+      false
+    ); // 180 мс
+    const b = makeDeathAnim(unit('a2', 'alien', 1, 1)); // 350 мс
+    eng.push(a, b);
+    run(1000); // перший кадр: хід почався
+    expect(a.start).toBe(1000);
+    run(1600); // важкий перший кадр — 600 мс до наступного: хід просунувся лише на 50 мс, а не закінчився
+    expect(eng.active()).toBe(a);
+    expect(a.start).toBe(1550);
+    expect(animT(a, eng.now)).toBeCloseTo(50 / 180, 5);
+    run(1616); // звичайний кадр — без зсуву
+    expect(a.start).toBe(1550);
+    expect(animT(a, eng.now)).toBeCloseTo(66 / 180, 5);
+    run(1666);
+    run(1700); // кадри по 34–50 мс — без зсуву
+    expect(a.start).toBe(1550);
+    run(1730); // 180 мс від зсунутого старту — хід завершено, далі смерть
+    expect(eng.active()).toBe(b);
+    expect(b.start).toBe(1730);
+    for (let t = 1780; t <= 1730 + 350; t += 50) run(t); // кадри по 50 мс — смерть без зсуву
+    expect(eng.busy).toBe(false);
+    // нова серія після idle: проміжок від останнього кадру попередньої серії не рахується
+    const c = makeDeathAnim(unit('a3', 'alien', 2, 2));
+    eng.push(c);
+    run(9000);
+    expect(c.start).toBe(9000);
+    run(9100); // проміжок 100 > 50 — зсув на 50
+    expect(c.start).toBe(9050);
+    eng.cancel(); // cancel теж скидає серію
+    const d = makeDeathAnim(unit('a4', 'alien', 3, 3));
+    eng.push(d);
+    run(20000);
+    expect(d.start).toBe(20000);
+  });
+
+  it('вада «стрибок демона»: без maxFrameStep — час кадру без обмеження, як раніше', () => {
+    const { run, deps } = fakeDeps();
+    const eng = new AnimEngine(deps);
+    const a = makeMoveAnim(
+      unit('a1', 'alien', 0, 0),
+      [
+        { x: 0, y: 0 },
+        { x: 1, y: 0 },
+      ],
+      false
+    );
+    eng.push(a);
+    run(0);
+    run(600);
+    expect(a.start).toBe(0);
+    expect(eng.busy).toBe(false);
   });
 });
 
@@ -507,6 +572,41 @@ describe('П14.4: стартові клітинки невідтворених �
     expect(map.has('s1')).toBe(false); // солдати рухаються в реальному часі — не приховується
     expect(map.has('a2')).toBe(false); // owflash — не хід
     expect(pendingAlienMoveStarts([])).toEqual(new Map()); // порожня черга
+  });
+
+  it('вада «боєць смикається»: pendingMoveStarts — і хід бійця, поділений реакційним вогнем, стоїть на початку наступного кадру', () => {
+    // хід бійця (5,5)→(7,5): після першої клітинки — постріл з дозору (трасер), далі решта шляху
+    const s1a = makeMoveAnim(
+      unit('s1', 'player', 7, 5),
+      [
+        { x: 5, y: 5 },
+        { x: 6, y: 5 },
+      ],
+      false
+    );
+    const shot = makeTracerAnim('alien', { x: 9, y: 5 }, { x: 6, y: 5 }, true);
+    const s1b = makeMoveAnim(
+      unit('s1', 'player', 7, 5),
+      [
+        { x: 6, y: 5 },
+        { x: 7, y: 5 },
+      ],
+      false
+    );
+    const d1 = makeMoveAnim(
+      unit('a1', 'alien', 1, 0),
+      [
+        { x: 0, y: 0 },
+        { x: 1, y: 0 },
+      ],
+      false
+    );
+    // перший відрізок уже відіграно (активний — трасер): боєць — у клітинці влучання, не в кінцевій (7,5)
+    const map = pendingMoveStarts([shot, s1b, d1]);
+    expect(map.get('s1')).toEqual({ x: 6, y: 5 });
+    expect(map.get('a1')).toEqual({ x: 0, y: 0 }); // без сторони — обидві
+    expect(pendingMoveStarts([s1a, shot, s1b]).get('s1')).toEqual({ x: 5, y: 5 }); // перший невідтворений
+    expect(pendingMoveStarts([shot, s1b, d1], 'alien').has('s1')).toBe(false); // зі стороною — лише вона
   });
 
   it('pendingDeathStarts (фікс П14.8): перша смерть юніта в черзі — його позиція; активний кадр ігнорується', () => {
