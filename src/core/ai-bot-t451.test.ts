@@ -140,7 +140,7 @@ const SOURCES: [string, Make][] = [
   ['фінал', (o) => createFinaleMission(beyondParty(3), o)],
 ];
 
-const ALL_TACTICS: BotTactics = { smokeAllies: true, jetLine: true, beamDodge: true, bomberFirst: true };
+const ALL_TACTICS: BotTactics = { smokeAllies: true, jetLine: true, beamDodge: true, bomberFirst: true, courierHunt: true };
 // Голий загін — без політики (бій «Авто» гравця без розвідки); повний — три політики бота партії. Таблиця спільна для
 // всіх джерел: на «Обороні» й «Ескорті» частина політик дає той самий журнал (дозор і тактика там нічого не міняють) —
 // дублі відбитків там очікувані, а варіанти потрібні іншим джерелам.
@@ -148,7 +148,7 @@ const RUNS: [boolean, EvacPolicy | undefined, HoldMode, boolean, BotTactics][] =
   [false, undefined, false, false, {}],
   [true, { woundedAtOrBelow: 0.5 }, true, false, {}],
   [true, undefined, 'cover', true, ALL_TACTICS],
-  [true, { lastStanding: 2, outnumbered: true }, false, true, { smokeAllies: true, jetLine: true }],
+  [true, { lastStanding: 2, outnumbered: true }, false, true, { smokeAllies: true, jetLine: true, courierHunt: true }],
 ];
 const MAX_HALF_TURNS = 80;
 
@@ -228,8 +228,9 @@ const GOLDEN: Record<string, string[]> = {
   ескорт: ['перемога 5 6796d090', 'поразка 2 8ec8445c', 'перемога 5 2d5f2cfb', 'перемога 5 2d5f2cfb'],
   гніздо: ['поразка 16 65add2d7', 'евакуйовано 19 00c23b5d', 'триває 80 80b11bfa', 'перемога 15 65199be5'],
   диверсія: ['перемога 23 fde39d83', 'перемога 31 7b7f6438', 'перемога 31 3e2a8cd2', 'евакуйовано 4 2814edf6'],
-  // п51.2 (Т.487): новий інцидент — бот ще без політики для кур'єра (п51.5), тож кур'єр утікає
-  "кур'єр": ['поразка 12 d8fa5e57', 'евакуйовано 10 7ec962e3', 'поразка 12 ec526b4b', 'поразка 12 5c28393f'],
+  // п51.2 (Т.487): новий інцидент; п51.5 (Т.490): `courierHunt` — без дозору (четверта політика, як бот партії) кур'єра
+  // вбито; з дозором («Позиція») загін тримає позицію й кур'єр утікає — бот партії в «Кур'єрі» дозор не тримає
+  "кур'єр": ['поразка 12 d8fa5e57', 'евакуйовано 10 7ec962e3', 'поразка 12 ec526b4b', 'перемога 3 45fc015a'],
   печать: ['перемога 17 04d5ca31', 'триває 80 612db4e6', 'перемога 45 7c2bec2e', 'перемога 15 8b334b59'],
   'штурм району': ['поразка 12 49ef9a2b', 'поразка 10 3f46d81b', 'перемога 15 e5a9815d', 'поразка 12 73909488'],
   ритуал: ['поразка 12 06ed7680', 'поразка 12 4be32a81', 'поразка 12 72733aae', 'перемога 11 10aa6eef'],

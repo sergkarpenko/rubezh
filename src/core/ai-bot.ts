@@ -276,6 +276,10 @@ function pickTarget(state: GameState, u: Unit, enemies: Unit[], tactics: BotTact
   if (a && bestShootMode(state, u, a)) return a;
   const q = state.nest ? enemies.find((e) => e.id === state.nest?.id) : undefined;
   if (q && bestShootMode(state, u, q)) return q;
+  if (tactics.courierHunt && state.courier) {
+    const k = enemies.find((e) => e.id === state.courier?.id);
+    if (k) return k;
+  }
   if (tactics.bomberFirst) {
     const bombers = enemies.filter((e) => e.kind === 'bomber' && bestShootMode(state, u, e));
     if (bombers.length > 0) return nearestEnemy(u, bombers);
@@ -495,6 +499,8 @@ export interface BotTactics {
   beamDodge?: boolean;
   // п37.4 (281 (а)): підривник із пострілом — ціль першою (після якоря й матки), поки не дійшов до загону.
   bomberFirst?: boolean;
+  // п51.5 (ADR-0291): «Кур'єр Розриву» — видимий кур'єр ціль першою (і без пострілу — до нього), інакше як без прапора.
+  courierHunt?: boolean;
 }
 
 // п37.4 (281 (а), `tactics.beamDodge`): чи клітинка c безпечна від променя для бійця u — жоден видимий бос із променем
