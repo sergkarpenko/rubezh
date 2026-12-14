@@ -30,6 +30,8 @@ import { createSavePanel } from './ui/save-panel';
 // П9.1 (Фаза 9): екран «Як грати» — модуль src/ui/help.ts (перший візит + кнопка «?»).
 import { createHelp } from './ui/help';
 import { createJournal, type LogFilter } from './ui/journal';
+import { portraitHtml } from './ui/portrait';
+import { enemyFaceStyle } from './ui/enemy-menu';
 import { createLogBadge, type LogBadge } from './ui/log-badge';
 // П11.7 (ADR-0059): звуковий шар — WebAudio синтезом кодом, модуль src/ui/audio.ts.
 import { createBattleVoice, createSound, unitLookup } from './ui/audio';
@@ -311,6 +313,7 @@ function repaintScene(): void {
 // тут — лише зв'язування зі станом застосунку (party/mission) і анімаціями
 // перехоплення (П7.5). Створюється ДО newParty(42): adoptParty звідти
 // використовує journal.adopt (урок TDZ — див. docs/workflow.md).
+let faceNo = 0; // п52.2: префікси clipPath бюстів журналу — унікальні
 const journalUI = createJournal({
   geoLog: () => activeParty().geo.log,
   econLog: () => activeParty().econ.log,
@@ -344,6 +347,13 @@ const journalUI = createJournal({
     return m.state.units.some((u) => u.id === id && u.side === 'player' && u.objective !== true); // п29.4: не генератор
   },
   onAdd: () => logBadge?.sync(), // Т.268 (ADR-0219), п39.3: число нових на пункті «Журнал» і крапка «Меню» — одразу
+  // п52.2 (ADR-0293): бюсти рядка пострілу — оперативник ростеру (portraitHtml), ворог — обличчя атласу; решта — рядок текстом
+  unitFace: (id) => {
+    const u = ui.mission?.state.units.find((x) => x.id === id);
+    if (u === undefined || u.objective === true || id === 'anchor' || id === 'gen') return null;
+    if (u.side === 'player') return activeParty().roster.careers[id] === undefined ? null : portraitHtml(id, 24, 'jf' + faceNo++ + '-');
+    return '<span class="j-ef" style="' + enemyFaceStyle(u.kind ?? 'demon', u.name) + '"></span>';
+  },
 });
 const journal = journalUI.add; // виклики journal(text, cls, cat) у шарі застосунку без змін
 
@@ -466,6 +476,8 @@ const ui: BattleUIState = {
 const battle = createBattleUI(ui, {
   getParty: () => activeParty(),
   journal,
+  journalBattleLine: (text, cls) => journalUI.battleLine(text, cls), // п52.2 (ADR-0293)
+  journalBattleEnd: (s) => journalUI.endBattle(s), // п52.2 (ADR-0293)
   drainBattle: () => journalUI.drainBattle(),
   resetBattleLog: () => journalUI.resetBattle(),
   renderAll,

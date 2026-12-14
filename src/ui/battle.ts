@@ -163,10 +163,10 @@ import {
 import { noteVeiledStart, takeHpBefore, takeVeiledBefore } from './hp-track';
 import { el } from './dom';
 import { BCELL } from './grid';
-import { broodLines, type LogCat } from './journal';
+import { broodLines, type BattleSummary, type LogCat } from './journal';
 import { ICONS } from './icons';
 import { ROLE_INFO, roleTileView } from './roles';
-import { byGender, plural, probeNo, ticksText } from './text';
+import { REGION_IN, byGender, plural, probeNo, ticksText } from './text';
 import { squadCards, squadOrder, squadStripHtml } from './squad-strip';
 import { enemyMenuHtml, enemyMenuPlace, enemyMenuView } from './enemy-menu';
 import { FOLLOW_MARGIN_CELLS, FULL_VIEW, cellRectCss, followPoint, isZoomed, visibleWorld, type FieldView } from './field-zoom';
@@ -307,7 +307,9 @@ export interface BattleAmbient {
 // Залежності від шару застосунку (main.ts).
 export interface BattleDeps {
   getParty(): Party;
-  journal(text: string, cls?: string, cat?: LogCat): void;
+  journal(text: string, cls?: string, cat?: LogCat, face?: string): void;
+  journalBattleLine?(text: string, cls?: string): void; // п52.2: рядок початку бою — у плитку бою журналу
+  journalBattleEnd?(s: BattleSummary): void; // п52.2 (ADR-0293): підсумок бою — плитка журналу
   drainBattle(): void; // нові події бою → журнал (seen-трекінг у src/ui/journal.ts)
   resetBattleLog(): void; // новий бій: seenBattleLog = 0
   renderAll(): void;
@@ -449,6 +451,9 @@ export function evacConfirmText(
 }
 
 // п23.6 (аудит PR #560): «демонів» у картці результату — без якоря Розриву (покликані — демони, рахуються)
+// п52.2 (ADR-0293): бюст у журналі (плитка бою, рядок підвищення), px
+export const JOURNAL_BUST = 30;
+
 export function battleDemons(state: GameState): Unit[] {
   return state.units.filter((u) => u.side === 'alien' && u.anchor !== true);
 }
@@ -1862,9 +1867,11 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     ui.view = FULL_VIEW; // п24.3 (ADR-0202): новий бій — «усе поле»
     ui.follow = null; // п41.5
     deps.resetBattleLog();
-    deps.journal(line, '', 'battle');
-    for (const b of broodLines(ui.mission.state.units)) deps.journal(b, '', 'battle'); // п22.6 (ADR-0188)
-    for (const b of briefingLines(ui.mission)) deps.journal(b, '', 'battle'); // п26.5 (ADR-0217)
+    // п52.2 (ADR-0293): рядки висадки — у плитці бою журналу
+    const bl = deps.journalBattleLine ?? ((text: string, cls?: string) => deps.journal(text, cls, 'battle'));
+    bl(line, '');
+    for (const b of broodLines(ui.mission.state.units)) bl(b, ''); // п22.6 (ADR-0188)
+    for (const b of briefingLines(ui.mission)) bl(b, ''); // п26.5 (ADR-0217)
     binfo('Ваш хід: виберіть бійця — на полі або карткою загону, потім клітинку — прев’ю шляху; повторний клік у ту саму клітинку — хід.');
     deps.renderAll();
   }
@@ -1935,22 +1942,10 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // п30.4 (ADR-0249): нагорода «трофеї» — трофеї бою інциденту ×2
     const trophyX = incident !== undefined ? rewardTrophyMult(mission.briefing.reward) : 1;
     awardTrophies(party.research, mission.state, outcome, trophyMult(party.campaign) * trophyX); // п18.2 (ADR-0153 п. 9): трофеї лише за перемогу; показ — п18.5
-    // п16.4 (ADR-0147 п. 7, 14; EARS 7): рядок втрати зі статистикою — у журнал і в картку результату.
-    // Журнал історії після завантаження не відтворює (adoptParty у main.ts) — подія ядра для нього не потрібна.
-    const escaped = courierEscapeLine(mission.state); // п51.3 (ADR-0291): кур'єр утік — причина поразки рядком
-    if (escaped !== null) deps.journal(escaped, 'lose', 'battle');
-    for (const line of aftermath.lossLines) deps.journal(line, 'lose', 'battle');
-    // п16.4 (рішення власника «А»): рядок підвищення для кожного нового звання
-    for (const s of aftermath.promoted) {
-      const c = party.roster.careers[s.id];
-      if (c) deps.journal('▲ Підвищення: «' + c.callsign + '» — ' + RANK_NAMES[rankOf(c.xp)].toLowerCase(), 'win', 'battle');
-    }
-    for (const s of aftermath.wounded)
-      deps.journal(
-        '✚ ' + s.name + ' ' + byGender(s.name, 'поранений', 'поранена') + ' — лікарня: ' + ticksText(party.roster.hospital[s.id]),
-        '',
-        'battle'
-      );
+    // п52.2 (ADR-0293): поранені — бюстами плитки бою журналу (рядок — прихованим текстом плитки)
+    const woundedLines = aftermath.wounded.map(
+      (s) => '✚ ' + s.name + ' ' + byGender(s.name, 'поранений', 'поранена') + ' — лікарня: ' + ticksText(party.roster.hospital[s.id])
+    );
     // Т.33: картка результату під банером — хід, демони, премія, поранені й загиблі поіменно
     const aliens = battleDemons(mission.state);
     const won = outcome === 'перемога' && op === undefined && (incident === undefined || rewardPremium(mission.briefing.reward));
@@ -1991,6 +1986,69 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       },
       (id) => portraitHtml(id, RESULT_BUST, 'rb' + bustNo++ + '-')
     );
+    // п52.2 (ADR-0293): плитка бою в журналі — назва й результат, ходи, демони ✝, влучання, премія, бюсти
+    deps.drainBattle(); // останні події бою — у плитку до її закриття
+    const region = mission.briefing.region;
+    const what = op ?? (incident !== undefined ? INCIDENT_WORD[incident] : mission.briefing.kind);
+    const promoted = new Set(aftermath.promoted.map((s) => s.id));
+    let jBust = 0;
+    if (deps.journalBattleEnd === undefined)
+      for (const l of woundedLines) deps.journal(l, '', 'battle'); // без плитки — рядками, як до п52.2
+    else
+      deps.journalBattleEnd({
+        title:
+          what.charAt(0).toUpperCase() +
+          what.slice(1) +
+          (region !== undefined && op !== 'штурм' && op !== 'брама' ? ' у «' + REGION_IN[region] + '»' : '') +
+          ' — ' +
+          (outcome === 'перемога' ? 'зачищено ✓' : outcome === 'евакуйовано' ? 'евакуйовано ⇧' : 'втрачено ✗'),
+        cls: outcome === 'перемога' ? 'win' : outcome === 'евакуйовано' ? '' : 'lose',
+        turns:
+          mission.state.defense || mission.state.hold
+            ? Math.min(sortieTurns(mission.state), (mission.state.defense ?? mission.state.hold)!.turns)
+            : sortieTurns(mission.state),
+        killed: aliens.filter((u) => !u.alive).length,
+        aliens: aliens.length,
+        bonus: !won
+          ? null
+          : incident !== undefined
+            ? incidentBonus(party.campaign.preset)
+            : missionBonus(mission.briefing.kind, party.campaign.preset),
+        squad: squadOrder(mission.state).flatMap((id) => {
+          const dead = aftermath.lost.find((u) => u.id === id);
+          const s = dead ?? aftermath.survivors.find((u) => u.id === id);
+          if (s === undefined) return [];
+          const ticks = dead === undefined && aftermath.wounded.includes(s) ? (party.roster.hospital[id] ?? null) : null;
+          return [
+            {
+              name: s.name,
+              face: portraitHtml(id, JOURNAL_BUST, 'jb' + jBust++ + '-'),
+              ticks,
+              dead: dead !== undefined,
+              promoted: promoted.has(id),
+            },
+          ];
+        }),
+        lines: woundedLines,
+        absorbResult: op === undefined && incident === undefined,
+      });
+    // п16.4 (ADR-0147 п. 7, 14; EARS 7): рядок втрати зі статистикою — у журнал і в картку результату.
+    // Журнал історії після завантаження не відтворює (adoptParty у main.ts) — подія ядра для нього не потрібна.
+    // п52.2: рядки втрат і підвищень — окремими записами над плиткою бою
+    const escaped = courierEscapeLine(mission.state); // п51.3 (ADR-0291): кур'єр утік — причина поразки рядком
+    if (escaped !== null) deps.journal(escaped, 'lose', 'battle');
+    for (const line of aftermath.lossLines) deps.journal(line, 'lose', 'battle');
+    // п16.4 (рішення власника «А»): рядок підвищення для кожного нового звання
+    for (const s of aftermath.promoted) {
+      const c = party.roster.careers[s.id];
+      if (c)
+        deps.journal(
+          '▲ Підвищення: «' + c.callsign + '» — ' + RANK_NAMES[rankOf(c.xp)].toLowerCase(),
+          'win',
+          'battle',
+          portraitHtml(s.id, JOURNAL_BUST, 'jp' + s.id + '-') // п52.2 (ADR-0293): бюст підвищеного
+        );
+    }
     let banner: string;
     if (op !== undefined) {
       // п18.4 (рішення власника «А. Мінімум»): підсумок штурму чи брами — у журналі геоцени

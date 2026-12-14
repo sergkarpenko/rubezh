@@ -31,6 +31,9 @@ import { BASE_KINDS, ENEMY_KINDS } from '../core/enemies';
 import { claimHint, type Party } from '../core/save';
 import { el } from './dom';
 import { REGION_IN, byGender, plural, probeNo, ticksText } from './text';
+import { createIcon } from './icons';
+import { TAB_ICONS } from './tab-icons';
+import { esc } from './enemy-menu';
 
 // Підписи режимів пострілу (спільні для журналу і панелі керування боєм).
 export const MODE_LABEL: Record<ShotMode, string> = { snap: 'швидкий', aimed: 'прицільний', auto: 'черга' };
@@ -60,10 +63,36 @@ export interface JournalDeps {
   party(): Party; // П9.2: прапорці підказок живуть у Party (сейв-сумісні, ADR-0026)
   isEvacOperative?(id: string): boolean; // Т.72: юніт із цим id — оперативник гравця в бою з клітинками висадки; без цієї залежності підказки немає
   onAdd?(): void; // Т.268 (ADR-0219): новий запис — значок журналу оновлює лічильник
+  // п52.2 (ADR-0293): бюст юніта бою рядком HTML (оперативник — portraitHtml, ворог — обличчя атласу); null — без бюста (рядок текстом)
+  unitFace?(id: string): string | null;
+}
+
+// п52.2 (ADR-0293): бюст оперативника в плитці бою журналу
+export interface JournalBust {
+  name: string; // ім'я — рід підпису «цілий / ціла»
+  face: string; // бюст рядком HTML (portraitHtml)
+  ticks: number | null; // поранений — тіки лікарні; null — цілий
+  dead: boolean;
+  promoted: boolean; // нове звання в цьому бою
+}
+
+// п52.2 (ADR-0293): підсумок бою — плитка журналу (ходи, демони ✝, влучання, премія, бюсти)
+export interface BattleSummary {
+  title: string; // «Розвідник у «Шпилях» — зачищено ✓»
+  cls: string; // win / lose / ''
+  turns: number;
+  killed: number;
+  aliens: number;
+  bonus: number | null; // премія; null — без премії
+  squad: readonly JournalBust[];
+  lines: readonly string[]; // повні рядки (поранені) — прихованим текстом плитки
+  absorbResult: boolean; // рядки «Місію зачищено ✓» і «Премія за місію» геосцени й економіки — у плитку, не окремими записами
 }
 
 export interface Journal {
-  add(text: string, cls?: string, cat?: LogCat): void; // запис у журнал
+  add(text: string, cls?: string, cat?: LogCat, face?: string): void; // запис у журнал; face — бюст рядком HTML (п52.2)
+  battleLine(text: string, cls?: string): void; // п52.2: рядок початку бою (висадка, виводки, погода) — у плитку бою
+  endBattle(s: BattleSummary): void; // п52.2: бій скінчився — плитка бою з підсумком, постріли згорнуто
   setFilter(f: LogFilter): void; // перемикання вкладки-фільтра
   drainGeo(): void; // нові geo-події → журнал (+ анімації перехоплення)
   drainEcon(): void; // нові події економіки → журнал
@@ -91,17 +120,245 @@ export function createJournal(deps: JournalDeps): Journal {
   let unread = 0; // Т.268: нові записи, яких гравець ще не бачив
   const lines = new WeakMap<object, string>(); // Т.414: подія → її рядок (плашка зупинки часу)
 
-  function journal(text: string, cls = '', cat: LogCat = 'geo'): void {
+  // п52.2 (ADR-0293): записи згруповано за добою — роздільник «Д1 · 11:00» над першим видимим записом групи
+  // (атрибут data-sep, малює CSS: у textContent його немає). Нова група — нова доба або JOURNAL_GROUP_GAP хвилин гри без записів.
+  let group: { id: number; day: number; last: number; label: string } | null = null;
+  let groupNo = 0;
+  function stamp(li: HTMLLIElement): void {
+    const m = deps.party().geo.minute;
+    const day = Math.floor(m / 1440) + 1;
+    if (group === null || group.day !== day || m - group.last >= JOURNAL_GROUP_GAP) {
+      const hm = m % 1440;
+      const label = 'Д' + day + ' · ' + String(Math.floor(hm / 60)).padStart(2, '0') + ':' + String(hm % 60).padStart(2, '0');
+      group = { id: ++groupNo, day, last: m, label };
+    }
+    group.last = m;
+    li.dataset.g = String(group.id);
+    li.dataset.sep = group.label;
+  }
+  // Голова групи — перший видимий запис групи (над ним роздільник); після кожної зміни списку чи фільтра.
+  function markHeads(): void {
+    let prev: string | undefined;
+    for (const li of el('log').children as HTMLCollectionOf<HTMLLIElement>) {
+      if (li.style.display === 'none') {
+        delete li.dataset.head;
+        continue;
+      }
+      if (li.dataset.g !== prev) li.dataset.head = '1';
+      else delete li.dataset.head;
+      prev = li.dataset.g;
+    }
+  }
+  // Запис: кольоровий значок категорії (svg без тексту — textContent запису лишається рядком) і текст.
+  function entry(cat: LogCat, cls: string): HTMLLIElement {
     const li = document.createElement('li');
-    li.textContent = text;
     if (cls) li.className = cls;
     li.dataset.cat = cat; // ADR-0027: категорія для фільтрів-вкладок журналу
-    if (logFilter !== 'all' && cat !== logFilter) li.style.display = 'none';
+    const ic = document.createElement('span');
+    ic.className = 'j-ic';
+    ic.setAttribute('aria-hidden', 'true');
+    ic.append(createIcon(TAB_ICONS[cat], 'j-ic-svg'));
+    li.append(ic);
+    stamp(li);
+    return li;
+  }
+  function put(li: HTMLLIElement): void {
+    if (logFilter !== 'all' && li.dataset.cat !== logFilter) li.style.display = 'none';
     const log = el('log');
     log.prepend(li);
     while (log.childElementCount > 80) log.removeChild(log.lastChild!);
+    markHeads();
+  }
+
+  function journal(text: string, cls = '', cat: LogCat = 'geo', face?: string): void {
+    const li = entry(cat, cls);
+    if (face !== undefined) {
+      const f = document.createElement('span');
+      f.className = 'j-face';
+      f.setAttribute('aria-hidden', 'true');
+      f.innerHTML = face;
+      li.append(f);
+    }
+    li.append(document.createTextNode(text));
+    put(li);
     unread = Math.min(unread + 1, 80); // не більше, ніж журнал тримає записів (кеп 80; аудит PR #587)
     deps.onAdd?.();
+  }
+
+  // п52.2 (ADR-0293): плитка бою — один запис журналу; рядки бою (бюст ➜ ворог, «промах ×N», роздільники ходів) — всередині.
+  interface Tile {
+    li: HTMLLIElement;
+    head: HTMLElement;
+    shots: HTMLDetailsElement;
+    rows: HTMLElement;
+    cur: HTMLElement | null; // рядки поточного ходу (група під роздільником «Хід N · …»)
+    sr: string[]; // повні рядки, поглинуті плиткою (прихований текст)
+    nShots: number;
+    nHits: number;
+    miss: { key: string; n: number; row: HTMLElement; text: string } | null; // останній рядок — промахи поспіль
+    turn: string | null; // роздільник ходу, ще не поставлений (ставиться з першим рядком ходу)
+  }
+  let tile: Tile | null = null;
+  let absorb = { geo: false, econ: false }; // наступні «Місію зачищено ✓» і «Премія за місію» — у щойно закриту плитку
+  let lastTile: Tile | null = null;
+  function openTile(): Tile {
+    if (tile !== null) return tile;
+    const li = entry('battle', 'j-battle j-live');
+    const box = document.createElement('div');
+    box.className = 'j-bt';
+    const head = document.createElement('div');
+    head.className = 'j-bh';
+    const shots = document.createElement('details');
+    shots.className = 'j-shots';
+    shots.open = true;
+    const sum = document.createElement('summary');
+    const rows = document.createElement('div');
+    rows.className = 'j-rows';
+    shots.append(sum, rows);
+    box.append(head, shots);
+    li.append(box);
+    tile = { li, head, shots, rows, cur: null, sr: [], nShots: 0, nHits: 0, miss: null, turn: null };
+    // хід, з якого бій пішов у журнал: останній «turn» до цього місця логу; немає — перший хід загону
+    const log = deps.battleLog() ?? [];
+    let t: string | null = null;
+    for (let i = Math.min(seenBattleLog, log.length) - 1; i >= 0 && t === null; i--) {
+      const e = log[i];
+      if (e.type === 'turn') t = turnLabel(e.turn, e.side);
+    }
+    tile.turn = t ?? turnLabel(1, 'player');
+    put(li);
+    unread = Math.min(unread + 1, 80);
+    deps.onAdd?.();
+    return tile;
+  }
+  function battleRow(e: GameEvent, msg: { text: string; cls: string }): void {
+    const t = openTile();
+    if (e.type === 'shot') {
+      t.nShots += 1;
+      if (e.hit) t.nHits += 1;
+    }
+    if (t.turn !== null) {
+      // група ходу: роздільник згори, рядки ходу під ним (новіші — вище), групи — новіші вище
+      const g = document.createElement('div');
+      g.className = 'j-tg';
+      const sep = document.createElement('div');
+      sep.className = 'j-turn';
+      sep.textContent = t.turn;
+      const rows = document.createElement('div');
+      g.append(sep, rows);
+      t.rows.prepend(g);
+      t.cur = rows;
+      t.turn = null;
+      t.miss = null;
+    }
+    const key = e.type === 'shot' ? e.shooterId + '>' + e.targetId : '';
+    if (e.type === 'shot' && !e.hit && t.miss !== null && t.miss.key === key) {
+      // промахи одного стрільця по одній цілі поспіль — один рядок «промах ×N»
+      t.miss.n += 1;
+      const sr = t.miss.row.querySelector('.j-sr');
+      if (sr !== null) sr.textContent = t.miss.text + ' ×' + t.miss.n;
+      else t.miss.row.textContent = t.miss.text + ' ×' + t.miss.n;
+      t.miss.row.dataset.v = 'промах ×' + t.miss.n;
+      summarize(t);
+      return;
+    }
+    const row = document.createElement('div');
+    row.className = 'j-row' + (msg.cls ? ' ' + msg.cls : '');
+    const a = e.type === 'shot' ? (deps.unitFace?.(e.shooterId) ?? null) : null;
+    const b = e.type === 'shot' ? (deps.unitFace?.(e.targetId) ?? null) : null;
+    if (e.type === 'shot' && a !== null && b !== null) {
+      // бюст ➜ ворог −4: повний рядок — прихованим текстом (textContent рядка — як досі), видно — бюсти й шкоду
+      row.classList.add('j-shot');
+      if (!e.hit) row.classList.add('j-miss');
+      row.dataset.v = msg.text.slice(msg.text.lastIndexOf(': ') + 2); // −4 / щит / оберіг / промах
+      row.innerHTML =
+        '<span class="j-sr">' +
+        esc(msg.text) +
+        '</span><span class="j-f" aria-hidden="true">' +
+        a +
+        '</span><i class="j-ar" aria-hidden="true"></i><span class="j-f" aria-hidden="true">' +
+        b +
+        '</span>';
+    } else row.textContent = msg.text;
+    (t.cur ?? t.rows).prepend(row);
+    summarize(t);
+    t.miss = e.type === 'shot' && !e.hit ? { key, n: 1, row, text: msg.text } : null;
+  }
+  // Підпис згорнутих рядків — «▸ N пострілів покроково» (без пострілів — подій); живою плиткою прихований,
+  // але ведеться з кожним рядком: закриття плитки (вихід з бою) не міняє тексту журналу
+  function summarize(t: Tile): void {
+    const n =
+      t.nShots > 0
+        ? plural(t.nShots, 'постріл', 'постріли', 'пострілів')
+        : plural(t.rows.querySelectorAll('.j-row').length, 'подія', 'події', 'подій');
+    t.shots.querySelector('summary')!.textContent = '▸ ' + n + ' покроково';
+  }
+  // Плитку закрито: постріли згорнуто під «▸ N пострілів покроково» (у вкладці «Бій» — розгорнуто).
+  function closeTile(): Tile | null {
+    const t = tile;
+    if (t === null) return null;
+    tile = null;
+    t.li.classList.remove('j-live');
+    summarize(t);
+    t.shots.open = logFilter === 'battle';
+    return t;
+  }
+  function endBattle(s: BattleSummary): void {
+    const t = tile ?? openTile();
+    closeTile();
+    const stat = (v: string, label: string, cls = ''): string =>
+      '<span' + (cls ? ' class="' + cls + '"' : '') + '><b>' + v + '</b>' + label + '</span>';
+    const bust = (u: JournalBust): string =>
+      '<span class="j-bust' +
+      (u.dead ? ' dead' : u.ticks !== null ? ' hurt' : '') +
+      '">' +
+      u.face +
+      '<small>' +
+      (u.dead ? '✝' : (u.ticks !== null ? '✚ ' + u.ticks + ' т' : byGender(u.name, 'цілий', 'ціла')) + (u.promoted ? ' · ▲' : '')) +
+      '</small></span>';
+    t.sr.push(...s.lines);
+    t.head.innerHTML =
+      '<div class="j-btitle' +
+      (s.cls ? ' ' + s.cls : '') +
+      '">' +
+      esc(s.title) +
+      '</div><div class="j-stats">' +
+      stat(String(s.turns), 'ходи') +
+      stat(s.killed + '/' + s.aliens, 'демони ✝') +
+      stat(t.nHits + '/' + t.nShots, 'влучань') +
+      (s.bonus === null ? '' : stat('+' + s.bonus, 'премія', 'j-prem')) +
+      '</div>' +
+      (s.squad.length > 0 ? '<div class="j-busts" aria-hidden="true">' + s.squad.map(bust).join('') + '</div>' : '') +
+      '<span class="j-sr">' +
+      t.sr.map(esc).join(' · ') +
+      '</span>';
+    t.li.className = 'j-battle' + (s.cls ? ' ' + s.cls : '');
+    if (t.rows.childElementCount === 0) t.shots.hidden = true;
+    lastTile = t;
+    absorb = { geo: s.absorbResult, econ: s.absorbResult && s.bonus !== null };
+  }
+  // Рядок початку бою — у плитку, під роздільниками ходів (окрема група без підпису, найнижча)
+  function battleLine(text: string, cls = ''): void {
+    const t = openTile();
+    if (t.cur === null) {
+      t.cur = document.createElement('div');
+      t.cur.className = 'j-tg j-pre';
+      t.rows.prepend(t.cur);
+    }
+    const row = document.createElement('div');
+    row.className = 'j-row' + (cls ? ' ' + cls : '');
+    row.textContent = text;
+    t.cur.prepend(row);
+    summarize(t);
+  }
+  // Поглинути рядок у щойно закриту плитку (прихований текст): true — окремого запису не треба.
+  function absorbed(kind: 'geo' | 'econ', text: string): boolean {
+    if (!absorb[kind] || lastTile === null) return false;
+    absorb[kind] = false;
+    lastTile.sr.push(text);
+    const sr = lastTile.head.querySelector(':scope > .j-sr');
+    if (sr !== null) sr.textContent = lastTile.sr.join(' · ');
+    return true;
   }
 
   // ADR-0027: перемикання фільтра журналу — активна вкладка підсвічується,
@@ -111,9 +368,14 @@ export function createJournal(deps: JournalDeps): Journal {
     for (const b of document.querySelectorAll<HTMLButtonElement>('#log-tabs button')) {
       b.classList.toggle('active', b.dataset.filter === f);
     }
-    for (const li of document.querySelectorAll<HTMLLIElement>('#log li')) {
+    for (const li of el('log').children as HTMLCollectionOf<HTMLLIElement>) {
       li.style.display = f === 'all' || li.dataset.cat === f ? '' : 'none';
     }
+    // п52.2 (ADR-0293): у вкладці «Бій» постріли розгорнуто; плитка бою, що йде, — розгорнута завжди
+    for (const d of el('log').querySelectorAll<HTMLDetailsElement>('li.j-battle > .j-bt > .j-shots')) {
+      d.open = f === 'battle' || d.closest('li')!.classList.contains('j-live');
+    }
+    markHeads();
   }
 
   // Geo-події → журнал (туман стратегічного шару: лише виявлені НЛО, як у 4.2).
@@ -127,7 +389,9 @@ export function createJournal(deps: JournalDeps): Journal {
       if (e.type === 'probe_detected') knownDetected.add(e.probeId);
       const msg = geoEventText(e, knownDetected, log, p.campaign); // п33.6: загроза — з множником щабля НГ+
       if (msg) {
-        journal(msg.text, msg.cls);
+        // п52.2 (ADR-0293): підсумок місії зонда — у плитці бою, не окремим записом
+        const result = e.type === 'mission_won' || e.type === 'mission_evacuated' || e.type === 'mission_lost';
+        if (!(result && absorbed('geo', msg.text))) journal(msg.text, msg.cls);
         lines.set(e, msg.text);
       }
       // П9.2: «Ремонт завершено» — подія ядра; підказка один раз за партію.
@@ -185,7 +449,11 @@ export function createJournal(deps: JournalDeps): Journal {
         if (zero) msg = { ...msg, text: msg.text.replace(/щит/g, 'оберіг') };
       }
       if (e.type === 'shot' || e.type === 'grenade' || e.type === 'jet') warded.clear(); // п29.8: і струмінь
-      if (msg) journal(msg.text, msg.cls, 'battle');
+      if (e.type === 'turn' && tile !== null) {
+        tile.turn = turnLabel(e.turn, e.side); // п52.2: роздільник «Хід N · загін / демони» — з першим рядком ходу
+        tile.miss = null;
+      }
+      if (msg) battleRow(e, msg); // п52.2 (ADR-0293): рядки бою — у плитці бою
       // П11.7 (ADR-0059): постріл/влучання/смерть → звук (drain-контур журналу); п27.6 — пачкою в порядку `soundOrder`;
       // #816: подію з кадром черги анімацій озвучує кадр у мить старту (main.ts), журнал — лише решту
       batch.push(e);
@@ -210,7 +478,10 @@ export function createJournal(deps: JournalDeps): Journal {
   function drainEconLog(): void {
     const log = deps.econLog();
     for (; seenEconLog < log.length; seenEconLog++) {
-      const msg = economyEventText(log[seenEconLog]);
+      const e = log[seenEconLog];
+      const msg = economyEventText(e);
+      // п52.2 (ADR-0293): премія за бій — у плитці бою
+      if ((e.type === 'mission_bonus' || e.type === 'incident_bonus') && absorbed('econ', msg.text)) continue;
       journal(msg.text, msg.cls, 'econ');
     }
   }
@@ -262,10 +533,16 @@ export function createJournal(deps: JournalDeps): Journal {
     seenResearchLog = p.research.log.length; // П11.6
     seenRecruited = p.base.recruited; // п25.3
     seenWorkshopLog = p.workshop.log.length; // П11.6
+    group = null; // п52.2: нова чи завантажена партія — нова група записів
+    tile = null;
+    lastTile = null;
+    absorb = { geo: false, econ: false };
   }
 
   return {
     add: journal,
+    battleLine,
+    endBattle,
     setFilter: setLogFilter,
     drainGeo: drainGeoLog,
     drainBattle: drainBattleLog,
@@ -274,7 +551,10 @@ export function createJournal(deps: JournalDeps): Journal {
     drainWorkshop: drainWorkshopLog, // П11.6
     adopt,
     resetBattle: () => {
+      closeTile(); // п52.2: бій без підсумку (вихід) — плитку згорнуто як є
       seenBattleLog = 0;
+      lastTile = null;
+      absorb = { geo: false, econ: false };
     },
     unread: () => unread,
     markRead: () => {
@@ -282,6 +562,14 @@ export function createJournal(deps: JournalDeps): Journal {
     },
     lineOf: (e) => lines.get(e),
   };
+}
+
+// п52.2 (ADR-0293): групи журналу — нова доба або 2 години гри без записів
+export const JOURNAL_GROUP_GAP = 120;
+
+// п52.2 (ADR-0293): роздільник ходу в плитці бою
+export function turnLabel(turn: number, side: 'player' | 'alien'): string {
+  return 'Хід ' + turn + ' · ' + (side === 'player' ? 'загін' : 'демони');
 }
 
 // П7: чистий перетворювач події бою → рядок журналу; null — не для гравця.

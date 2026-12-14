@@ -3455,7 +3455,7 @@ describePage('Т.75: пастка фокусу у вікнах поверх гр
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', code: 'KeyV', bubbles: true }));
     const name = /^Евакуйовано: (.+?)\./.exec($('binfo').textContent ?? '')?.[1];
     expect(name).toBeTruthy();
-    const lines = [...document.querySelectorAll('#log li')].map((li) => li.textContent);
+    const lines = [...document.querySelectorAll('#log .j-row')].map((li) => li.textContent); // п52.2: рядки плитки бою
     expect(lines).toContain('⇧ Евакуйовано: ' + name);
   });
 
@@ -4319,6 +4319,13 @@ describePage('п23.6: інцидент району — від появи до �
     for (let i = 0; i < 6 && !$('clock').textContent!.startsWith('Д2'); i++) btn('btn-event').click();
     expect(inc()).toContain('Оборона генератора · «Шпилі»');
     btn('btn-incident-incident1').click();
+    // п52.2: журнал між тестами не чиститься, а бій тепер — один запис (кеп 80 не витісняє старих) — лише нові записи
+    const mark = $('log').firstElementChild;
+    const fresh = (): string => {
+      const out: string[] = [];
+      for (let li = $('log').firstElementChild; li !== null && li !== mark; li = li.nextElementSibling) out.push(li.textContent ?? '');
+      return out.join('\n');
+    };
     deploy();
     const money = $('money').textContent;
     await runAutoBattle();
@@ -4327,8 +4334,8 @@ describePage('п23.6: інцидент району — від появи до �
     expect($('bresult').textContent).not.toContain('Премія+');
     closeBattle();
     expect(inc()).toBe('');
-    expect($('log').textContent).toContain('Інцидент у «Шпилі» провалено ✗');
-    expect($('log').textContent).not.toContain('Премія за інцидент');
+    expect(fresh()).toContain('Інцидент у «Шпилі» провалено ✗');
+    expect(fresh()).not.toContain('Премія за інцидент');
     expect($('money').textContent).toBe(money);
   });
 
