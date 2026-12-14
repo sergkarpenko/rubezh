@@ -308,6 +308,9 @@ export function pathLabelBox(
 
 // Тривалості фаз (мс): стримана анімація, без поспіху (дизайн-сесія 6b).
 export const MOVE_MS_PER_CELL = 90; // хід: 90 мс на клітинку шляху
+// Найбільший крок часу анімації за кадр (AnimEngine.maxFrameStep): нижче 20 кадрів/с анімація сповільнюється, а не
+// проскакує — хід на клітинку (90 мс) завжди має проміжний кадр
+export const ANIM_MAX_FRAME_STEP_MS = 50;
 export const TRACER_MS = 150; // трасер кулі від стрільця до цілі
 export const IMPACT_MS = 200; // спалах влучання (лише при попаданні)
 export const DEATH_MS = 350; // згасання силуета загиблого
@@ -880,11 +883,16 @@ export interface AnimEngineDeps {
   draw: () => void; // повний кадр: clearRect + статика + анімаційний шар (урок П6.6)
   onIdle?: () => void; // П6.16: черга спорожніла після відтворення — рушій пішов у idle
   onStart?: (a: Anim) => void; // #816: кадр став активним — звуки його подій (`sfx`)
+  // Найбільший крок часу анімації за один кадр (мс). Довший проміжок між кадрами (важкий кадр, пауза браузера)
+  // не «з'їдає» анімацію: старт активної зсувається вперед на надлишок — хід демона на 1–2 клітинки (90 мс на
+  // клітинку) більше не проскакує за один кадр. Без поля — як раніше (час кадру rAF без обмеження).
+  maxFrameStep?: number;
 }
 export class AnimEngine {
   private queue: Anim[] = [];
   private handle: unknown = null;
   private lastNow = 0;
+  private prevFrame: number | null = null; // мітка попереднього кадру цієї серії (null — серія щойно почалась)
   constructor(private readonly deps: AnimEngineDeps) {}
   get busy(): boolean {
     return this.queue.length > 0;
@@ -913,6 +921,7 @@ export class AnimEngine {
   }
   cancel(): void {
     this.queue = [];
+    this.prevFrame = null;
     if (this.handle !== null) {
       this.deps.cancel(this.handle);
       this.handle = null;
@@ -921,7 +930,11 @@ export class AnimEngine {
   private readonly frame = (now: number): void => {
     this.lastNow = now;
     const a = this.queue[0];
+    const step = this.deps.maxFrameStep;
+    const gap = this.prevFrame === null ? 0 : now - this.prevFrame;
+    this.prevFrame = now;
     if (a !== undefined) {
+      if (a.start !== null && step !== undefined && gap > step) a.start += gap - step; // надлишок важкого кадру — пауза
       if (a.start === null) {
         a.start = now;
         this.deps.onStart?.(a);
@@ -938,6 +951,7 @@ export class AnimEngine {
     this.deps.draw();
     if (this.queue.length === 0) {
       this.handle = null; // idle: наступних кадрів не плануємо
+      this.prevFrame = null;
       this.deps.onIdle?.(); // П6.16: серія анімацій відтворена (без push не викликається)
       return;
     }
@@ -954,9 +968,16 @@ export class AnimEngine {
 // наступні — заміщаються відтвореними); туман не розкривається (ADR-0006).
 // Чиста функція без RNG: перший хід юніта в черзі — його «теперішня» позиція.
 export function pendingAlienMoveStarts(queue: readonly Anim[]): Map<string, Vec2> {
+  return pendingMoveStarts(queue, 'alien');
+}
+// Вада «боєць смикається, коли в нього влучають»: реакційний вогонь посеред ходу ділить шлях бійця на кілька кадрів
+// руху (трасер між ними), і між ними статичний прохід малював бійця вже в кінцевій клітинці — «зник і з'явився».
+// Те саме правило, що для демонів: до відтворення свого (наступного) кадру руху юніт стоїть на початку його шляху.
+// Без side — юніти обох сторін.
+export function pendingMoveStarts(queue: readonly Anim[], side?: Side): Map<string, Vec2> {
   const out = new Map<string, Vec2>();
   for (const a of queue) {
-    if (a.kind !== 'move' || a.side !== 'alien') continue;
+    if (a.kind !== 'move' || (side !== undefined && a.side !== side)) continue;
     const p0 = a.path[0];
     if (p0 !== undefined && !out.has(a.unitId)) out.set(a.unitId, p0);
   }
