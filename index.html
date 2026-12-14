@@ -1936,6 +1936,7 @@
       }
       .lo-wpn button.lo-weapon {
         width: 100%;
+        margin: 2px 0;
         line-height: 1.2;
         white-space: normal;
       }
@@ -1969,6 +1970,10 @@
       #lo-bonus {
         margin-left: 8px;
         color: rgb(var(--action));
+      }
+      /* аудит PR #899: значок «¤» — того ж кольору, що й число (не #cfe підпису смуги) */
+      .lo-brief .lo-cap #lo-bonus span {
+        color: inherit;
       }
       .lo-row button {
         margin: 2px 4px 2px 0;

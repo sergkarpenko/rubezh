@@ -403,6 +403,10 @@ describe('смуга брифінгу (п35.3)', () => {
     // п42.7 (Т.423; рішення власника «У «Спорядженні»»): премія за перемогу — після району; п52.3 (Т.497, ADR-0293 п. 4):
     // значком «¤ +110», слова — для зчитувача (приховані) і в підказці
     document.body.innerHTML = briefHtml({ scene: 'probe-scout', title: 'Зонд-розвідник', region: 'west', bonus: 110 });
+    // аудит PR #899: порядок у смузі — назва, район, премія
+    expect(document.querySelector('.lo-cap')!.textContent).toBe(
+      'Зонд-розвідник' + 'район «' + REGION_NAMES.west + '»' + '¤ Премія за перемогу: +110'
+    );
     const bonus = document.getElementById('lo-bonus')!;
     expect(bonus.textContent).toBe('¤ Премія за перемогу: +110');
     expect(bonus.title).toBe('Премія за перемогу: 110');
