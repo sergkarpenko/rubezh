@@ -14,6 +14,8 @@
 import { el } from './dom';
 import { THEMES, type ThemeId } from './theme';
 import { CANVAS_PALETTES } from '../core/canvas-palette';
+import { t, type Key } from './i18n';
+import { START_UK } from './i18n/uk/start';
 
 // Мінімальний інтерфейс тумблера звуку: стан і персист живуть в аудіо-модулі
 // (ADR-0059) — вікно лише читає/перемикає, не дублюючи сховище.
@@ -54,15 +56,19 @@ export interface SettingsTheme {
 
 /** п28.4: рядок під заголовком «Тема»; п31.2 (ADR-0261 п. 2) — текст власника «2». п48.3 (Т.467, ADR-0288 C): описи розділів —
  *  підказка заголовка (title) без «зберігається…», яке тепер одним рядком SETTINGS_NOTE внизу вікна. */
-export const THEME_NOTE = 'Кольори інтерфейсу, ліній і підсвіток поля бою, назв на мапі.';
-export const SOUND_NOTE = 'Синтезовані звукові ефекти.';
-export const AMBIENT_NOTE = 'Живі ефекти: стартовий екран, свічення стін, радар.';
-export const TUTORIAL_NOTE = 'Картки-підказки за першими подіями партії.';
+/** п55.2 (Т.527): тексти — у словнику (на екрані — t()); сталі — українські рядки словника для тестів і README. */
+export const THEME_NOTE = START_UK['settings.themeNote'];
+export const SOUND_NOTE = START_UK['settings.soundNote'];
+export const AMBIENT_NOTE = START_UK['settings.ambientNote'];
+export const TUTORIAL_NOTE = START_UK['settings.tutorialNote'];
 /** п48.3 (ADR-0288 C): єдиний рядок вікна — текст з переліку п48.1, погоджений власником. */
-export const SETTINGS_NOTE = 'Зберігається в браузері, поза сейвом.';
+export const SETTINGS_NOTE = START_UK['settings.note'];
 
 /** Т.145: рядок під тумблером «Анімація» за системного «менше руху» (текст — рішення власника). */
-export const MOTION_NOTE = 'Увімкнено системне «менше руху»: живі ефекти вимкнено, анімації бою — спокійні.';
+export const MOTION_NOTE = START_UK['settings.motionNote'];
+
+/** п55.2: підпис тумблера — «Звук: увімк» / «Звук: вимк» мовою інтерфейсу. */
+const toggleText = (name: Key, on: boolean): string => t(on ? 'settings.on' : 'settings.off', { name: t(name) });
 
 export interface Settings {
   open(): void; // показати (синхронізує секції з актуальним станом)
@@ -77,40 +83,55 @@ export interface Settings {
 function settingsHtml(tutorial: boolean, music: boolean, theme: boolean): string {
   // п48.3 (Т.467, ADR-0288 C; рішення власника «Усі 3 · місц. час · фаза»): описи під розділами прибрано — опис
   // лишається підказкою заголовка (title), а внизу вікна — один рядок SETTINGS_NOTE
-  // note — сталі модуля без лапок і «<», тож в атрибут — без екранування
-  const h3 = (text: string, note: string): string => '<h3 title="' + note + '">' + text + '</h3>';
+  // note — рядки словника без лапок і «<», тож в атрибут — без екранування
+  const h3 = (text: Key, note: Key): string => '<h3 title="' + t(note) + '">' + t(text) + '</h3>';
   return (
     '<div class="panel screen-dialog">' +
-    '<h2>Налаштування</h2>' +
-    h3('Звук', SOUND_NOTE) +
-    '<button id="settings-sound">Звук: увімк</button>' +
-    (music ? '<button id="settings-music">Музика: увімк</button>' : '') +
-    h3('Анімація', AMBIENT_NOTE) +
-    '<button id="settings-ambient">Анімація: увімк</button>' +
+    '<h2>' +
+    t('start.settings') +
+    '</h2>' +
+    h3('settings.sound', 'settings.soundNote') +
+    '<button id="settings-sound">' +
+    toggleText('settings.sound', true) +
+    '</button>' +
+    (music ? '<button id="settings-music">' + toggleText('settings.music', true) + '</button>' : '') +
+    h3('settings.ambient', 'settings.ambientNote') +
+    '<button id="settings-ambient">' +
+    toggleText('settings.ambient', true) +
+    '</button>' +
     '<p id="settings-motion-note" class="hidden">' +
-    MOTION_NOTE +
+    t('settings.motionNote') +
     '</p>' +
     (theme
-      ? h3('Тема', THEME_NOTE) +
-        '<div id="settings-theme" role="group" aria-label="Тема">' +
+      ? h3('settings.theme', 'settings.themeNote') +
+        '<div id="settings-theme" role="group" aria-label="' +
+        t('settings.theme') +
+        '">' +
         THEMES.map(
-          (t) =>
+          (th) =>
             '<button type="button" id="settings-theme-' +
-            t.id +
+            th.id +
             '" aria-pressed="false"><span class="theme-swatch" aria-hidden="true" style="' +
-            themeSwatchStyle(t.id) +
+            themeSwatchStyle(th.id) +
             '"></span>' +
-            t.name +
+            t(`settings.theme.${th.id}`) +
             '</button>'
         ).join('') +
         '</div>'
       : '') +
-    (tutorial ? h3('Навчання', TUTORIAL_NOTE) + '<button id="settings-tutorial">Навчання: увімк</button>' : '') +
+    (tutorial
+      ? h3('settings.tutorial', 'settings.tutorialNote') +
+        '<button id="settings-tutorial">' +
+        toggleText('settings.tutorial', true) +
+        '</button>'
+      : '') +
     '<p id="settings-note">' +
-    SETTINGS_NOTE +
+    t('settings.note') +
     '</p>' +
     '<div class="dialog-actions">' +
-    '<button id="settings-close">Закрити</button>' +
+    '<button id="settings-close">' +
+    t('common.close') +
+    '</button>' +
     '</div>' +
     '</div>'
   );
@@ -139,13 +160,13 @@ export function createSettings(deps: SettingsDeps): Settings {
   const musicBtn = document.getElementById('settings-music'); // п27.5
 
   function render(): void {
-    soundBtn.textContent = deps.sound.enabled() ? 'Звук: увімк' : 'Звук: вимк';
-    if (musicBtn !== null && deps.music) musicBtn.textContent = deps.music.enabled() ? 'Музика: увімк' : 'Музика: вимк';
-    ambientBtn.textContent = deps.ambient.enabled() ? 'Анімація: увімк' : 'Анімація: вимк';
+    soundBtn.textContent = toggleText('settings.sound', deps.sound.enabled());
+    if (musicBtn !== null && deps.music) musicBtn.textContent = toggleText('settings.music', deps.music.enabled());
+    ambientBtn.textContent = toggleText('settings.ambient', deps.ambient.enabled());
     motionNote.classList.toggle('hidden', deps.reducedMotion?.() !== true); // Т.145
-    if (tutorialBtn !== null && deps.tutorial) tutorialBtn.textContent = deps.tutorial.enabled() ? 'Навчання: увімк' : 'Навчання: вимк';
+    if (tutorialBtn !== null && deps.tutorial) tutorialBtn.textContent = toggleText('settings.tutorial', deps.tutorial.enabled());
     const cur = deps.theme?.current();
-    for (const t of THEMES) document.getElementById('settings-theme-' + t.id)?.setAttribute('aria-pressed', String(t.id === cur));
+    for (const th of THEMES) document.getElementById('settings-theme-' + th.id)?.setAttribute('aria-pressed', String(th.id === cur));
   }
 
   function open(): void {
@@ -181,18 +202,18 @@ export function createSettings(deps: SettingsDeps): Settings {
   }
   // п24.5 (ADR-0204): тумблер «Навчання» — вимкнено: карток немає ні в нових, ні в чинних партіях
   if (tutorialBtn !== null && deps.tutorial) {
-    const t = deps.tutorial;
+    const tut = deps.tutorial;
     tutorialBtn.onclick = () => {
-      t.toggle();
+      tut.toggle();
       render();
     };
   }
   // п28.4 (ADR-0231): кнопка теми — перефарбування одразу, вікно лишається відкритим
   const themeDep = deps.theme;
   if (themeDep)
-    for (const t of THEMES) {
-      el<HTMLButtonElement>('settings-theme-' + t.id).onclick = () => {
-        themeDep.set(t.id);
+    for (const th of THEMES) {
+      el<HTMLButtonElement>('settings-theme-' + th.id).onclick = () => {
+        themeDep.set(th.id);
         render();
       };
     }

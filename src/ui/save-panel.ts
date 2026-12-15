@@ -19,6 +19,7 @@ import {
 import { geoClock } from '../core/geo';
 import { el } from './dom';
 import { createIcon, type IconName } from './icons';
+import { t } from './i18n';
 
 // Залежності від шару застосунку (main.ts): читання стану і дії при збереженні/
 // завантаженні. Панель не знає, як саме стан зберігається в застосунку.
@@ -45,8 +46,6 @@ export type SlotId = number | typeof AUTO_SLOT;
 const AUTO_KEY = 'rubezh.save.' + AUTO_SLOT;
 
 // Т.128 (ADR-0117, рішення власника — дослівно): рядок причини у вікні під час бою чи перехоплення
-const SAVE_BUSY_TEXT = 'Під час бою збереження недоступне';
-
 export interface SavePanel {
   render(): void;
   save(slot: number): void;
@@ -89,9 +88,9 @@ function readAuto(): string | null {
 // нерозібрана — перші 16 знаків, як до п48.5.
 export function localStamp(savedAt: string): string {
   const d = new Date(savedAt);
-  const t = d.getTime();
-  if (Number.isNaN(t)) return savedAt.slice(0, 16).replace('T', ' ');
-  return new Date(t - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16).replace('T', ' ');
+  const ms = d.getTime();
+  if (Number.isNaN(ms)) return savedAt.slice(0, 16).replace('T', ' ');
+  return new Date(ms - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16).replace('T', ' ');
 }
 
 // Т.361: рядок метаданих слоту (той самий для ручних і «Авто»). п47.5 (Т.461, ADR-0287 п. 6): на екрані — значки
@@ -99,9 +98,10 @@ export function localStamp(savedAt: string): string {
 function metaParts(json: string): { text: string; chips: readonly (readonly [IconName | null, string])[] } {
   const m = slotMeta(json);
   const mnt = m.minute % 1440;
-  const clock = 'Д' + m.day + ' ' + String(Math.floor(mnt / 60)).padStart(2, '0') + ':' + String(mnt % 60).padStart(2, '0');
+  const clock =
+    t('save.day', { day: m.day }) + ' ' + String(Math.floor(mnt / 60)).padStart(2, '0') + ':' + String(mnt % 60).padStart(2, '0');
   const stamp = localStamp(m.savedAt);
-  const text = clock + ' · сід ' + m.seed + ' · ' + m.money + ' · ' + m.aliveSoldiers + ' опер. · ' + stamp;
+  const text = t('save.meta', { clock, seed: m.seed, money: m.money, soldiers: m.aliveSoldiers, stamp });
   const date = stamp.length === 16 ? stamp.slice(8, 10) + '.' + stamp.slice(5, 7) + ' ' + stamp.slice(11) : stamp;
   return {
     text,
@@ -133,7 +133,16 @@ function fillMeta(meta: HTMLElement, json: string, prefix: string): void {
   }
 }
 
+// п55.2 (Т.527): назва слоту в журналі — номер або «Авто» мовою інтерфейсу
+const slotName = (slot: SlotId): string | number => (slot === AUTO_SLOT ? t('save.auto') : slot);
+
 export function createSavePanel(deps: SavePanelDeps): SavePanel {
+  // п55.2: заголовок і «Закрити» вікна — у скелеті index.html (п55.7); мовою інтерфейсу — звідси, якщо вікно є
+  const dialog = document.getElementById('save-dialog');
+  const head = dialog?.querySelector('h2');
+  if (head) head.textContent = t('menu.save');
+  const close = dialog?.querySelector('#btn-save-close');
+  if (close) close.textContent = t('common.close');
   // Недоступний localStorage (приватний режим тощо) — повідомлення в UI (ADR-0026).
   let storageOk = true;
 
@@ -153,7 +162,7 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
     const had = box.contains(document.activeElement) ? document.activeElement!.id : null;
     box.innerHTML = '';
     if (!storageOk) {
-      box.innerHTML = '<div class="meta">Сховище недоступне (приватний режим?) — збереження вимкнено.</div>';
+      box.innerHTML = '<div class="meta">' + t('save.noStorage') + '</div>';
       return;
     }
     // П7.5 (ADR-0026): збереження вимкнене і в повітряному бою — погоня/бій не переривається
@@ -163,7 +172,7 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
       const why = document.createElement('div');
       why.id = 'save-busy';
       why.className = 'meta';
-      why.textContent = SAVE_BUSY_TEXT;
+      why.textContent = t('save.busy');
       box.appendChild(why);
     }
     for (let slot = 1; slot <= SAVE_SLOTS; slot++) {
@@ -179,22 +188,22 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
         try {
           fillMeta(meta, json, '');
         } catch {
-          meta.textContent = 'пошкоджений слот';
+          meta.textContent = t('save.broken');
         }
       }
       const bSave = document.createElement('button');
       bSave.id = 'btn-save-' + slot;
-      bSave.textContent = 'Зберегти';
+      bSave.textContent = t('save.save');
       bSave.disabled = busy || deps.isGameOver();
       bSave.onclick = () => saveSlot(slot);
       const bLoad = document.createElement('button');
       bLoad.id = 'btn-load-' + slot;
-      bLoad.textContent = 'Завантажити';
+      bLoad.textContent = t('save.load');
       bLoad.disabled = busy || empty;
       bLoad.onclick = () => loadSlot(slot);
       const bDel = document.createElement('button');
       bDel.id = 'btn-del-' + slot;
-      bDel.textContent = 'Видалити';
+      bDel.textContent = t('save.delete');
       bDel.disabled = busy || empty;
       bDel.onclick = () => deleteSlot(slot);
       row.append(meta, bSave, bLoad, bDel);
@@ -215,22 +224,22 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
     meta.id = 'slot-' + AUTO_SLOT;
     meta.className = 'meta';
     const json = readAuto();
-    if (json === null) meta.textContent = 'Авто · —';
+    if (json === null) meta.textContent = t('save.auto') + ' · —';
     else {
       try {
-        fillMeta(meta, json, 'Авто');
+        fillMeta(meta, json, t('save.auto'));
       } catch {
-        meta.textContent = 'Авто · пошкоджений слот';
+        meta.textContent = t('save.auto') + ' · ' + t('save.broken');
       }
     }
     const bLoad = document.createElement('button');
     bLoad.id = 'btn-load-' + AUTO_SLOT;
-    bLoad.textContent = 'Завантажити';
+    bLoad.textContent = t('save.load');
     bLoad.disabled = busy || json === null;
     bLoad.onclick = () => loadSlot(AUTO_SLOT);
     const bDel = document.createElement('button');
     bDel.id = 'btn-del-' + AUTO_SLOT;
-    bDel.textContent = 'Видалити';
+    bDel.textContent = t('save.delete');
     bDel.disabled = busy || json === null;
     bDel.onclick = () => deleteSlot(AUTO_SLOT);
     row.append(meta, bLoad, bDel);
@@ -261,10 +270,10 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
     if (deps.inBattle() || deps.isGameOver() || deps.interceptBusy()) return;
     try {
       saveToSlot(store, slot, deps.getParty(), new Date().toISOString());
-      deps.journal('Збережено: слот ' + slot + '.');
+      deps.journal(t('save.saved', { slot }));
       deps.onSaved?.(slot); // П12.2: точка «незбережених змін немає» (ADR-0026)
     } catch (e) {
-      deps.journal('✗ Збереження не вдалось: ' + (e as Error).message, 'lose');
+      deps.journal(t('save.saveFailed', { error: (e as Error).message }), 'lose');
     }
     renderSavePanel();
   }
@@ -274,15 +283,13 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
     try {
       if (slot === AUTO_SLOT) {
         const json = readAuto();
-        if (json === null) throw new Error('Слот Авто порожній');
+        if (json === null) throw new Error(t('save.autoEmpty'));
         deps.adoptLoaded(deserializeParty(json));
       } else deps.adoptLoaded(loadFromSlot(store, slot));
       const party = deps.getParty();
-      deps.journal(
-        'Завантажено: слот ' + (slot === AUTO_SLOT ? 'Авто' : slot) + ' — ' + geoClock(party.geo) + ', баланс ' + party.econ.money + '.'
-      );
+      deps.journal(t('save.loaded', { slot: slotName(slot), clock: geoClock(party.geo), money: party.econ.money }));
     } catch (e) {
-      deps.journal('✗ Завантаження не вдалось: ' + (e as Error).message, 'lose');
+      deps.journal(t('save.loadFailed', { error: (e as Error).message }), 'lose');
       deps.renderAll();
       return; // невдача — вікно лишається, рядок помилки — у журналі
     }
@@ -298,7 +305,7 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
         // аудит PR #709: видалений слот з'являється знову лише після наступної зміни партії
         autoSnapshot = deps.canAutosave?.() === true ? progressSnapshot(deps.getParty()) : null;
       } else eraseSlot(store, slot);
-      deps.journal('Слот ' + (slot === AUTO_SLOT ? 'Авто' : slot) + ' видалено.');
+      deps.journal(t('save.deleted', { slot: slotName(slot) }));
     } catch (e) {
       deps.journal('✗ ' + (e as Error).message, 'lose');
     }

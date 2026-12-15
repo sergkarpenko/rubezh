@@ -1,0 +1,68 @@
+// п55.2 (Т.527, ADR-0301 п. 7–8, 11): модуль перекладу без бібліотеки — `t(ключ, параметри)`, `{назва}` у рядку
+// замінює параметр, множина — `Intl.PluralRules` мови. Словники — за ділянками (`./i18n/<мова>/<ділянка>.ts`):
+// тип ключів задає `uk`, `en` оголошено як `Dict<…>` — пропущений чи зайвий ключ ловить tsc. Мова — не в сейві;
+// до п55.7 гравцеві перемикача немає: англійська — лише параметром адреси `?lang=en` (перевірки й прев'ю).
+
+import { START_UK } from './i18n/uk/start';
+import { START_EN } from './i18n/en/start';
+
+export type Lang = 'uk' | 'en';
+
+/** Форми множини за `Intl.PluralRules`: українська — one / few / many (+ other для дробів), англійська — one / other. */
+export interface Plural {
+  readonly one: string;
+  readonly few?: string;
+  readonly many?: string;
+  readonly other: string;
+}
+
+export type Entry = string | Plural;
+
+/** Словник іншої мови — ті самі ключі, що в `uk`; рядок лишається рядком, множина — множиною. */
+export type Dict<T extends Readonly<Record<string, Entry>>> = { readonly [K in keyof T]: T[K] extends string ? string : Plural };
+
+const UK = { ...START_UK };
+const DICTS: Readonly<Record<Lang, Dict<typeof UK>>> = { uk: UK, en: { ...START_EN } };
+
+export type Key = keyof typeof UK;
+export type Params = Readonly<Record<string, string | number>>;
+
+let current: Lang = 'uk';
+
+export function lang(): Lang {
+  return current;
+}
+
+/** Мова інтерфейсу й `<html lang>`; у п55.2 її ставить лише `initLang` (перемикач гравцеві — п55.7). */
+export function setLang(next: Lang): void {
+  current = next;
+  if (typeof document !== 'undefined') document.documentElement.lang = next;
+}
+
+/** `?lang=en` / `?lang=uk` у рядку адреси; інше — null (мова за замовчуванням). */
+export function langFromSearch(search: string): Lang | null {
+  const v = new URLSearchParams(search).get('lang');
+  return v === 'en' || v === 'uk' ? v : null;
+}
+
+/** Мова на старті застосунку: до п55.7 — лише параметр адреси, інакше українська (ADR-0301 п. 2). */
+export function initLang(search: string): Lang {
+  setLang(langFromSearch(search) ?? 'uk');
+  return current;
+}
+
+const fill = (s: string, params: Params | undefined): string =>
+  params === undefined ? s : s.replace(/\{(\w+)\}/g, (m, name: string) => (name in params ? String(params[name]) : m));
+
+/** Текст за ключем мовою інтерфейсу; для множини — форма за `params.n`. */
+export function t(key: Key, params?: Params): string {
+  const e: Entry = DICTS[current][key];
+  if (typeof e === 'string') return fill(e, params);
+  return fill(plural(e, Number(params?.n ?? 0)), params);
+}
+
+/** Форма множини для числа мовою інтерфейсу; бракує форми (few / many) — `other`. */
+export function plural(p: Plural, n: number): string {
+  const form = new Intl.PluralRules(current).select(n);
+  return (form === 'one' || form === 'few' || form === 'many' ? p[form] : undefined) ?? p.other;
+}
