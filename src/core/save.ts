@@ -129,7 +129,6 @@ export const SAVE_VERSION_V4 = 4;
 const SAVE_VERSION_V3 = 3;
 // п18.3 (ADR-0153 п. 18): сейв v2 (Фази 16–17) вантажиться з міграцією загрози.
 const SAVE_VERSION_V2 = 2;
-// п16.2 (ADR-0147 п. 15): сейв v1 (до Фази 16) вантажиться з міграцією кар'єр.
 export const SAVE_SLOTS = 3; // ADR-0026: три слоти, ключі rubezh.save.1..3 у main.ts
 
 // П12.6 (ADR-0064/0026): міграція ключів каталогів при завантаженні сейвів
@@ -932,9 +931,13 @@ function checkSource(version: number, st: Rec): void {
   checkSourceCurrentOnly(cc);
   // п25.2 (ADR-0208): у v1–v6 модулі необов'язкові, рівні 0..найвищий; «Стенд» — слот понад «Розширення лабораторії»
   // (аудит PR #551); поле `base` не читається (basePlanV7)
+  // (у v7 поле `modules` — помилка «план бази», як у чинному форматі; наука — до слотів, як у чинному форматі)
   const modules = st.modules;
-  if (modules !== undefined && !validModules(modules)) fail('Пошкоджені дані збереження: модулі бази');
-  checkLabSlots((at(modules, 'stand') as number | undefined) ?? 0, st.research, 'модулі бази');
+  if (version < SINCE.basePlan) {
+    if (modules !== undefined && !validModules(modules)) fail('Пошкоджені дані збереження: модулі бази');
+    checkResearch(st.research);
+    checkLabSlots((at(modules, 'stand') as number | undefined) ?? 0, st.research, 'модулі бази');
+  }
   // п19.3: замовлення перехоплювача в черзі «Кузні» — лише з v4
   const queue = at(st.workshop, 'queue');
   if (version < SINCE.regions && Array.isArray(queue) && queue.some((o) => at(o, 'id') === 'interceptor')) {
@@ -1126,7 +1129,7 @@ function checkWorkshop(ws: unknown, fighters: number): void {
 // Розбір JSON-рядка сейва будь-якої відомої версії у перевірені дані чинного формату (крім `story` старших — storyV8).
 function loadSave(json: string): SaveData {
   const { version, st, data } = readSave(json);
-  if (version < SAVE_VERSION) checkSource(version, st);
+  if (version < SINCE.current) checkSource(version, st);
   const current = migrateSave(data);
   checkCurrent(current.state, version === SAVE_VERSION);
   return current;
@@ -1190,7 +1193,7 @@ function validFighters(list: unknown): boolean {
   return (list as Fighter[]).filter((f) => f.status === 'бій').length <= 1 && new Set(chased).size === chased.length;
 }
 
-// п19.3: замовлення перехоплювача в черзі «Кузні» — з відомим регіоном (лише v4), а перехоплювачів
+// п19.3: замовлення перехоплювача в черзі «Кузні» — з відомим регіоном (у сейвах v1–v3 їх немає — checkSource), а перехоплювачів
 // разом із замовленими — не більше MAX_FIGHTERS.
 function validInterceptorOrders(queue: readonly unknown[], fighters: number): boolean {
   const orders = queue.filter((o): o is { id: string; region?: unknown } => at(o, 'id') === 'interceptor');

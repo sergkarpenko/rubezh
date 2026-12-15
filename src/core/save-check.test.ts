@@ -1,7 +1,8 @@
 // п53.8 (Т.509): перевірка сейва — поля старих форматів до міграцій (checkSource) на межах таблиці версій і одна
 // перевірка чинного формату після міграцій (checkCurrent). Кожен випадок — сейв, що завантажується, і одне псування.
 import { describe, expect, it } from 'vitest';
-import { createRegions } from './regions';
+import { INCIDENT_WINDOW_MINUTES } from './incidents';
+import { createRegions, REGION_OF, type RegionId } from './regions';
 import { createParty, deserializeParty, SAVE_VERSION, serializeParty, slotMeta } from './save';
 
 type J = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- сирий JSON сейва
@@ -36,6 +37,11 @@ function save(v: number): J {
 const load = (d: J): unknown => deserializeParty(JSON.stringify(d));
 const ERR = 'Пошкоджені дані збереження: ';
 const REGIONS = createRegions();
+// Перша клітинка району на мапі районів.
+function cellOf(id: RegionId): { x: number; y: number } {
+  const y = REGION_OF.findIndex((row) => row.includes(id));
+  return { x: REGION_OF[y]!.indexOf(id), y };
+}
 
 describe('п53.8: сейв кожної версії без псування завантажується', () => {
   for (let v = 1; v <= SAVE_VERSION; v++)
@@ -108,6 +114,17 @@ describe('п53.8: поле новішого формату у старшій в�
       expect(() => load(before)).toThrow(ERR + msg);
     });
 
+  it("гілки кар'єри у v2–v4 — відмова; у v1 кар'єри не читаються (careersV2)", () => {
+    const [, , spoil] = SINCE_CASES[0]!;
+    for (const v of [1, 2, 3, 4]) {
+      const d = save(v);
+      if (v === 1) d.state.roster.careers = {};
+      spoil(d);
+      if (v === 1) expect(() => load(d)).not.toThrow();
+      else expect(() => load(d), `v${v}`).toThrow(ERR + "кар'єри оперативників");
+    }
+  });
+
   it('у своїй версії ті самі поля не відмовляють з цієї причини (гілки, «поразка», штурми, замовлення)', () => {
     for (const [, since, spoil] of SINCE_CASES.slice(0, 6)) {
       const d = save(since);
@@ -116,15 +133,31 @@ describe('п53.8: поле новішого формату у старшій в�
     }
   });
 
-  it('пара інцидентів — лише у v8; у v6–v7 відмова «інциденти»', () => {
-    for (const v of [6, 7, 8]) {
+  it('пара інцидентів — лише у v8; у v6–v7 відмова «інциденти», у v5 поле не читається', () => {
+    const pair = (d: J): void => {
+      const minute = d.state.geo.minute;
+      const one = {
+        type: 'оборона',
+        region: 'north',
+        pos: cellOf('north'),
+        spawnedAt: minute,
+        expiresAt: minute + INCIDENT_WINDOW_MINUTES,
+      };
+      d.state.campaign.incidents = {
+        nextId: 3,
+        day: 3,
+        list: [
+          { ...one, id: 'incident1', pair: 'incident2' },
+          { ...one, id: 'incident2', pair: 'incident1', region: 'south', pos: cellOf('south') },
+        ],
+      };
+    };
+    for (const v of [5, 6, 7, 8]) {
       const d = save(v);
-      d.state.campaign.incidents.list = [{ pair: 'incident2' }];
-      expect(() => load(d)).toThrow(ERR + 'інциденти');
+      pair(d);
+      if (v === 6 || v === 7) expect(() => load(d), `v${v}`).toThrow(ERR + 'інциденти');
+      else expect(() => load(d), `v${v}`).not.toThrow();
     }
-    const d = save(7);
-    d.state.campaign.incidents.list = 'сміття'; // не перелік — відмова перевірки чинного формату
-    expect(() => load(d)).toThrow(ERR + 'інциденти');
   });
 });
 
@@ -158,7 +191,7 @@ describe('п53.8: поля старих форматів, які читають 
       expect(() => load(stand)).not.toThrow();
     }
     const v7 = save(7);
-    v7.state.modules = {};
+    v7.state.modules = { stand: 9 }; // у v7 — поле чинного формату «план бази», не перевірка модулів
     expect(() => load(v7)).toThrow(ERR + 'план бази');
   });
 
