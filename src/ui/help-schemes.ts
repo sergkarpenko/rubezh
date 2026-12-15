@@ -1,7 +1,7 @@
 // п35.4 (Т.362, ADR-0268 п. 4): п'ять схем «Як грати», які малює код (HTML і SVG, без зображень), замість абзаців:
 // цикл зонда і ланцюжок до Брами зі шкалою загрози («Основи»), укриття і ціна AP («Бій»), три мети («Сюжет»).
 // Числа й назви — з констант ядра (урок П9.1); схема — role="img" з підписом aria-label тими самими словами,
-// тож екранний диктор і тести читають її як текст. Стилі — index.html (`.hs-*`).
+// тож екранний диктор і тести читають її як текст. Стилі — src/styles/help.css (`.hs-*`).
 import { COVER_MULT, EVAC_AP_COST, GRENADE_AP_COST, HEAL_AP_COST, MOVE_AP_PER_CELL, OVERWATCH_AP_COST, RIFLE } from '../core/combat';
 import { ASSAULT_THRESHOLDS, THREAT_MAX, THREAT_PER_DAY } from '../core/campaign';
 import { KEY_PROJECTS } from '../core/research';

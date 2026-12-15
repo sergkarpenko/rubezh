@@ -3,6 +3,7 @@
 // рівно ті змінні, що й чинна; правило контрасту генератора (scripts/assets/theme_palette_t283.py) виконано.
 import { describe, expect, it, vi } from 'vitest';
 import htmlRaw from '../../index.html?raw';
+import { CSS } from '../styles/styles';
 import { THEMES, THEME_KEY, createTheme, type ThemeStore } from './theme';
 
 const memStore = (init: Record<string, string> = {}): ThemeStore & { data: Record<string, string> } => {
@@ -70,8 +71,8 @@ describe('п28.4 theme: вибір теми', () => {
   });
 });
 
-// — палітри index.html —
-const HTML = htmlRaw;
+// — палітри src/styles/theme.css —
+const HTML = CSS;
 type RGB = [number, number, number];
 function block(sel: string): Map<string, RGB> {
   const at = HTML.indexOf(sel + ' {');
@@ -103,8 +104,8 @@ const FLOOR = 7 * (0.025 + 0.05) - 0.05; // яскравість кольору 
 // контрольна сума значень :root чинної теми (main e59421e); нова змінна чи інше значення — оновити свідомо
 const NEON_SUM = 424521930;
 
-describe('п28.4 index.html: палітри тем', () => {
-  const neon = block('      :root');
+describe('п28.4 src/styles/theme.css: палітри тем', () => {
+  const neon = block('\n:root');
   const themes = { dawn: block(":root[data-theme='dawn']"), brass: block(":root[data-theme='brass']") };
 
   it('чинна тема — 88 змінних трьох родин; кожна тема перевизначає рівно їх', () => {
@@ -142,7 +143,7 @@ describe('п28.4 index.html: палітри тем', () => {
 
   // аудит PR #605: пари «колір і тло» одного правила CSS — не нижче, ніж у чинній, або не нижче 7 : 1
   it('текст на тлі в одному правилі CSS — контраст не нижчий за min(чинна, 7 : 1)', () => {
-    const style = HTML.slice(HTML.indexOf('<style>'), HTML.indexOf('</style>')).replace(/\/\*[\s\S]*?\*\//g, '');
+    const style = CSS.replace(/\/\*[\s\S]*?\*\//g, '');
     let pairs = 0;
     for (const m of style.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       const fg = /(?<![-\w])color:\s*rgb\(var\((--[\w-]+)\)\)\s*;/.exec(m[2]!)?.[1];
@@ -163,7 +164,7 @@ describe('п28.4 index.html: палітри тем', () => {
   });
 
   it('скрипт у <head> знає всі теми, крім чинної', () => {
-    const head = HTML.slice(0, HTML.indexOf('<style>'));
+    const head = htmlRaw.slice(0, htmlRaw.indexOf('</head>'));
     const ids = [...head.matchAll(/t === '([a-z]+)'/g)].map((m) => m[1]);
     expect(ids).toEqual(THEMES.filter((t) => t.id !== 'neon').map((t) => t.id));
   });

@@ -2741,7 +2741,7 @@ async function expectGeoTabs(page: Page, label: string, tabbed: boolean): Promis
         hscroll: document.documentElement.scrollWidth > window.innerWidth,
       };
     });
-    // п39.2: в альбомі до 500 px заввишки «Мета кампанії» — під мапою (index.html, @media (max-height: 500px))
+    // п39.2: в альбомі до 500 px заввишки «Мета кампанії» — під мапою (src/styles/, @media (max-height: 500px))
     const album = tab === 'map' && page.viewportSize()!.height <= 500;
     expect(st.titles, `${label}: панелі вкладки «${tab}» (згори вниз)`).toEqual(
       album ? ['Геосцена', 'Мета кампанії', 'Операції', 'Ангар'] : want

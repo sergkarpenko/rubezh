@@ -6,6 +6,7 @@
 // index.html (дрейф ловиться тут); CSS jsdom не розкладає, тож правила звіряються текстом.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import htmlRaw from '../../index.html?raw';
+import { CSS } from '../styles/styles';
 import {
   createGeoTabs,
   DEFAULT_GEO_TAB,
@@ -19,7 +20,6 @@ import {
 } from './geo-tabs';
 
 const BODY = htmlRaw.match(/<body[^>]*>([\s\S]*)<\/body>/)![1];
-const CSS = htmlRaw.match(/<style>([\s\S]*?)<\/style>/)![1];
 const $ = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
 
 // керований медіазапит: matches і слухачі change
@@ -87,7 +87,7 @@ describe('п24.4: розмітка — панелі геосцени розпо�
   });
 });
 
-describe('п24.4: правила CSS смуги вкладок (index.html)', () => {
+describe('п24.4: правила CSS смуги вкладок (src/styles/)', () => {
   it('для кожної вкладки — правило «сховати панелі інших вкладок» і «показати сховану вкладкою колонки»', () => {
     for (const t of GEO_TABS) {
       expect(CSS).toContain(`body.geo-tabbed[data-geo-tab='${t.id}'] #layout [data-gt]:not([data-gt='${t.id}'])`);

@@ -8,6 +8,7 @@ import { AI_WAIT_LIMIT, RETREAT_HP } from '../core/ai';
 import { AMBUSH_CHANCE } from '../core/landing';
 import { enemyFaceStyle } from './enemy-menu';
 import htmlRaw from '../../index.html?raw';
+import { CSS } from '../styles/styles';
 // П10.2: version з package.json — єдине джерело числа (урок П9.1); тест
 // звіряє показ екрана з ним, дублювати версію в твердженні не можна.
 import pkg from '../../package.json';
@@ -663,17 +664,17 @@ describe('п24.7: «Як грати» з верху і з липкими вкл�
   });
 
   it('п24.7: CSS — бокс догори, рядок заголовка з вкладками липкий з тлом екрана', () => {
-    const css = htmlRaw;
+    const css = CSS;
     const rule = (sel: string): string => css.slice(css.indexOf(sel + ' {'), css.indexOf('}', css.indexOf(sel + ' {')));
-    expect(rule('      #help-screen')).toContain('align-items: flex-start');
-    expect(rule('      #help-screen .help-box')).toContain('margin: 0 auto');
-    const head = rule('      #help-screen .help-head');
+    expect(rule('\n#help-screen')).toContain('align-items: flex-start');
+    expect(rule('\n#help-screen .help-box')).toContain('margin: 0 auto');
+    const head = rule('\n#help-screen .help-head');
     expect(head).toContain('position: sticky');
     // п34.4 (Т.353, П7): над полем екрана — 16 px чи виріз, що більше
     expect(head).toContain('top: calc(-1 * max(16px, env(safe-area-inset-top, 0px)))');
     // п28.4 (ADR-0231): тло рядка — та сама змінна палітри, що й тло екрана (у кожній темі)
     expect(head).toContain('background: rgb(var(--nk-17))');
-    expect(rule('      #help-screen')).toContain('background: rgb(var(--nk-17) / 0.95)');
+    expect(rule('\n#help-screen')).toContain('background: rgb(var(--nk-17) / 0.95)');
   });
 });
 
@@ -761,8 +762,8 @@ describe('п48.3: бюсти у «Ворогах і спорядженні»', (
   });
 
   it('CSS: бюст 40 px обтікається текстом, список без маркерів', () => {
-    expect(htmlRaw).toMatch(/\.help-cols ul\.help-faces \{[^}]*list-style: none/);
-    expect(htmlRaw).toMatch(/\.help-face \{[^}]*float: left;[^}]*width: 40px;[^}]*height: 40px/);
+    expect(CSS).toMatch(/\.help-cols ul\.help-faces \{[^}]*list-style: none/);
+    expect(CSS).toMatch(/\.help-face \{[^}]*float: left;[^}]*width: 40px;[^}]*height: 40px/);
   });
 });
 
@@ -817,9 +818,9 @@ describe('п49.3: картинки в «Розвитку» й «Місті»', (
   });
 
   it('CSS: сцена обтікається текстом, плитки й мініатюри — в один рядок без маркера', () => {
-    expect(htmlRaw).toMatch(/\.help-cols li\.help-pics \{[^}]*list-style: none;[^}]*display: flex/);
-    expect(htmlRaw).toMatch(/\.help-scene \{[^}]*float: left/);
-    expect(htmlRaw).toMatch(/\.help-room \{[^}]*aspect-ratio: 214 \/ 99/);
+    expect(CSS).toMatch(/\.help-cols li\.help-pics \{[^}]*list-style: none;[^}]*display: flex/);
+    expect(CSS).toMatch(/\.help-scene \{[^}]*float: left/);
+    expect(CSS).toMatch(/\.help-room \{[^}]*aspect-ratio: 214 \/ 99/);
   });
 });
 
@@ -896,11 +897,11 @@ describe('п49.4: картинки у «Ворогах і спорядженні
   });
 
   it('CSS: картинка рядка замість маркера, обличчя — колом', () => {
-    expect(htmlRaw).toMatch(/#help-foes \.help-scenes-ul,\s*#help-foes \.help-gear-ul \{[^}]*padding-left: 0;[^}]*list-style: none/);
+    expect(CSS).toMatch(/#help-foes \.help-scenes-ul,\s*#help-foes \.help-gear-ul \{[^}]*padding-left: 0;[^}]*list-style: none/);
     // п51.4 (Т.489): стовпчики «Ворогів» складаються незалежно (колонки CSS), блок не рветься між колонками
-    expect(htmlRaw).toMatch(/#help-foes:not\(\.hidden\) \{[^}]*column-count: 2;/);
-    expect(htmlRaw).toMatch(/#help-foes > div \{[^}]*break-inside: avoid;/);
-    expect(htmlRaw).toMatch(/\.help-speakers \.story-face \{[^}]*border-radius: 50%;[^}]*zoom: 1;/);
+    expect(CSS).toMatch(/#help-foes:not\(\.hidden\) \{[^}]*column-count: 2;/);
+    expect(CSS).toMatch(/#help-foes > div \{[^}]*break-inside: avoid;/);
+    expect(CSS).toMatch(/\.help-speakers \.story-face \{[^}]*border-radius: 50%;[^}]*zoom: 1;/);
   });
 });
 

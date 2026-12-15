@@ -19,7 +19,7 @@
 // Кадри анімаційного шару (drawAnimFrame) — у src/render.frames.test.ts;
 // чиста логіка рушія — у src/core/render-core.test.ts (ADR-0038).
 
-import htmlRaw from '../index.html?raw';
+import { CSS } from './styles/styles';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CANVAS_PALETTES } from './core/canvas-palette';
 import {
@@ -680,14 +680,14 @@ describe('П6.13: нічна палітра — терен і фон', () => {
   });
 
   it('Т.161, п31.2: CSS-тло канви — --bg теми, і --bg кожної теми = тло кадру її палітри (тряска оголяє край)', () => {
-    expect(/canvas \{[^}]*background: rgb\(var\(--bg\)\);/.test(htmlRaw)).toBe(true);
+    expect(/canvas \{[^}]*background: rgb\(var\(--bg\)\);/.test(CSS)).toBe(true);
     const hex = (rgb: string): string =>
       '#' +
       rgb
         .split(' ')
         .map((v) => Number(v).toString(16).padStart(2, '0'))
         .join('');
-    const bgOf = (sel: string): string => hex(new RegExp(sel + ' \\{[^}]*?--bg: (\\d+ \\d+ \\d+);').exec(htmlRaw)?.[1] ?? '');
+    const bgOf = (sel: string): string => hex(new RegExp(sel + ' \\{[^}]*?--bg: (\\d+ \\d+ \\d+);').exec(CSS)?.[1] ?? '');
     expect(bgOf(':root')).toBe(NIGHT_BG);
     for (const id of ['neon', 'dawn', 'brass'] as const)
       expect(bgOf(id === 'neon' ? ':root' : ":root\\[data-theme='" + id + "'\\]")).toBe(CANVAS_PALETTES[id].bg);

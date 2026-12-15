@@ -1,0 +1,242 @@
+/* п25.3 (ADR-0209): картина бази (src/ui/base-view.ts) — тло 1376 × 768, місця й док у відсотках тла */
+#geo-stage {
+  position: relative;
+}
+#geo-view {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 3;
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 6px;
+  background: rgb(var(--bg) / 0.72);
+}
+/* повітряний бій — на мапі (#ictx), перемикач тоді не потрібен */
+#geo-panel:has(#ictx:not(.hidden)) #geo-view {
+  display: none;
+}
+#geo-view button {
+  padding: 2px 10px;
+  font-size: 12px;
+  line-height: 16px;
+}
+#geo-view button.active {
+  background: rgb(var(--action));
+  color: rgb(var(--nk-20));
+}
+body.geo-tabbed #geo-view {
+  display: none;
+}
+/* Т.268 (ADR-0219; зауваження власника з iPad 01.12.2026): дотик без смуги вкладок і без прокрутки сторінки
+   (до п28.2 — LOG_BADGE_QUERY; з п28.2 — поза смугою вкладок за будь-якого вказівника, з п28.3 — і на смузі, у шапці; src/ui/log-badge.ts; клас body.log-badged — поза боєм). Журнал — значок із лічильником
+   у заголовку «Геосцени» (з п39.3 — пункт «Журнал» у «Меню»), тап розгортає панель з фільтрами (п28.2 — на місці «Операцій»), «✕» згортає; «Місто · База» —
+   у тому ж рядку після значка (з п39.3 — після назви), притиснутий до правого краю (не стрибає між кутами, з лічильником чи без, і не
+   накриває картину); «Наступний крок» — рядком нижче. Фокусна колонка займає обидва ряди сітки — смуги журналу
+   під мапою немає; розгорнутому журналу — щонайменше 260 px (аудит PR #587: на 1133 × 744 лишалось 13 px стрічки) */
+body.log-badged #geo-head {
+  align-items: center;
+  gap: 4px 8px;
+}
+/* п28.2: компоновка заголовка Т.268 (перемикач після значка — з п39.3 після назви, «Наступний крок» рядком нижче) — лише на дотику (клас
+   body.log-head, src/ui/log-badge.ts); з мишею — як до п28.2: «Наступний крок» праворуч від «Геосцена» в одному ряду
+   (рішення власника Т.80, Т.97), «Місто · База» — у куті сцени, значок — іконка з лічильником у кінці ряду (до п39.3; тепер — пункт «Меню») */
+body.log-head #geo-head h2 {
+  margin-right: auto;
+}
+body.log-head #next-step {
+  order: 3;
+  flex-basis: 100%;
+}
+body.log-head #geo-head #geo-view {
+  position: static;
+  padding: 0;
+  background: none;
+}
+/* п39.3 (ADR-0276 п. 3; макет t391/journal-menu.jpg): число нових записів — на пункті «Журнал» у «Меню» (жовта
+   пігулка, як був лічильник значка), крапка — на кнопці «Меню» в шапці, поки є нові (клас menu-news,
+   src/ui/log-badge.ts) */
+#btn-menu-log-count {
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: rgb(var(--action));
+  color: rgb(var(--nk-17));
+  font-weight: 700;
+  font-size: 12px;
+  line-height: 18px;
+  box-shadow: 0 0 8px rgb(var(--action) / 0.8);
+}
+/* крапка — у правому верхньому куті кнопки, поза потоком: «Меню» не ширшає, і рядок поради в шапці не
+   переноситься (аудит PR #749: на 568 × 320 крапка в рядку піднімала шапку 84 → 130 px) */
+#btn-menu.menu-news {
+  position: relative;
+}
+#btn-menu.menu-news::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgb(var(--action));
+  box-shadow: 0 0 6px rgb(var(--action) / 0.8);
+}
+body.log-badged #journal:not(.expanded) {
+  display: none;
+}
+/* Т.414 (ADR-0280; рішення власника «Як радиш» 09.12.2026): розгорнутий журнал — модальне вікно поверх гри (було — на
+   місці «Операцій», п28.2, і на весь екран між шапкою і смугою вкладок, п28.3); сітка сторінки під ним не змінюється */
+/* п28.2: картка приміщення на картині бази росте вниз — «Операції» поступаються їй місцем (як журнал-смуга до п28.2,
+   коли фокусна колонка займала обидва ряди): інакше місця бази на iPad в альбомі менші за 44 px (ADR-0201) */
+body.log-badged:has(#bv-card:not(.hidden)) main#layout {
+  grid-template-rows: minmax(0, auto) minmax(0, 1fr);
+}
+/* місце, розмір, сітку й тло вікна задає html body.log-modal #journal.expanded нижче (Т.414) */
+body.log-badged #journal.expanded {
+  display: grid;
+  column-gap: 12px;
+  row-gap: 6px;
+}
+body.log-badged #journal.expanded h2 {
+  grid-area: title;
+  margin: 0;
+}
+body.log-badged #journal.expanded #log-tabs {
+  display: flex;
+  grid-area: tabs;
+  margin: 0;
+}
+body.log-badged #journal.expanded #btn-log-expand {
+  display: block;
+  grid-area: expand;
+  align-self: start;
+}
+body.log-badged #journal.expanded #log {
+  grid-area: log;
+  min-height: 0;
+}
+/* Т.414 (ADR-0280): вікно журналу — над шапкою (10) і смугою вкладок (9), під вікнами гри (90+); тло — #log-backdrop
+   (тап повз вікно закриває журнал). На телефоні в портреті — на весь екран з полями env(). */
+#log-backdrop {
+  display: none;
+}
+body.log-modal #log-backdrop {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgb(0 0 0 / 0.65);
+}
+body.log-modal {
+  overflow: hidden;
+}
+html body.log-modal #journal.expanded {
+  position: fixed;
+  z-index: 81;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(760px, calc(100vw - 24px));
+  height: min(640px, calc(100dvh - 24px));
+  max-height: none;
+  margin: 0;
+  box-sizing: border-box;
+  grid-area: auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas:
+    'title tabs expand'
+    'log log log';
+  background: linear-gradient(180deg, rgb(var(--nk-26)), rgb(var(--nk-18)));
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.6);
+}
+/* Т.414: плашка зупинки часу — під шапкою по центру (top ставить src/ui/stop-banner.ts), над панелями, під вікнами */
+#stop-banner {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(640px, calc(100vw - 16px));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'head log close'
+    'lines lines lines';
+  align-items: center;
+  gap: 4px 10px;
+  padding: 8px 10px 8px 14px;
+  border: 1px solid rgb(var(--am-82));
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgb(var(--nk-26) / 0.97), rgb(var(--nk-18) / 0.97));
+  box-shadow: 0 0 16px rgb(var(--am-82) / 0.45);
+  font-size: 14px;
+}
+#stop-banner.hidden {
+  display: none;
+}
+#stop-banner-head {
+  grid-area: head;
+  color: rgb(var(--am-86));
+  white-space: nowrap;
+}
+#stop-banner-lines {
+  grid-area: lines;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#stop-banner-log {
+  grid-area: log;
+}
+#stop-banner-close {
+  grid-area: close;
+}
+html body.log-modal #journal.expanded #log {
+  overflow-y: auto;
+  max-height: none;
+  min-height: 0;
+}
+@media (max-width: 599px) {
+  html body.log-modal #journal.expanded {
+    left: 0;
+    top: 0;
+    transform: none;
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+    padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px))
+      max(12px, env(safe-area-inset-left, 0px));
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'title expand'
+      'tabs tabs'
+      'log log';
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+}
+#geo.bv-off {
+  display: none;
+}
+#base-view {
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+#base-view .bv-scroll {
+  position: relative;
+  container-type: size; /* cqw / cqh для .bv-pic: тло з пропорцією, коли колонка стискає висоту */
+  width: 100%;
+  aspect-ratio: 1376 / 768;
+  flex: 0 1 auto;
+  min-height: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  background: rgb(var(--bg));
+}

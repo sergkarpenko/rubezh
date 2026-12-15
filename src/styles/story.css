@@ -1,0 +1,182 @@
+/* п24.5 (ADR-0204; рішення власника «А. Картка з підсвіткою»): картка навчання поверх гри, гра не стоїть —
+   внизу, над смугою вкладок геосцени і рискою «додому»; клас top — угорі, коли знизу закрила б підсвічений
+   елемент (src/ui/tutorial.ts); вище шапки (10) і смуги (9), нижче вікон (110) — під вікном картку сховано */
+#tut-card {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(calc(8px + env(safe-area-inset-bottom, 0px)), calc(8px + var(--tut-bar, 0px)));
+  width: min(440px, calc(100vw - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  box-sizing: border-box;
+  z-index: 50;
+  padding: 10px 14px 12px;
+  background: rgb(var(--nk-18a) / 0.95);
+  border: 1px solid rgb(var(--action));
+  border-radius: 10px;
+  box-shadow:
+    0 6px 24px rgba(0, 0, 0, 0.6),
+    0 0 12px rgb(var(--action) / 0.25);
+}
+/* п28.2: угорі — під шапкою (--tut-head — її низ, src/ui/tutorial.ts), а не на кнопках часу */
+#tut-card.top {
+  bottom: auto;
+  top: max(calc(8px + env(safe-area-inset-top, 0px)), calc(8px + var(--tut-head, 0px)));
+}
+/* на широкому вікні — у правому куті (на комп'ютері поле бою й мапа — ліворуч) */
+@media (min-width: 1100px) {
+  #tut-card {
+    left: auto;
+    right: calc(16px + env(safe-area-inset-right, 0px));
+    transform: none;
+  }
+}
+/* п28.2: 900–1099 px без смуги вкладок — у правому куті шириною правої колонки (320 px): «Операції» під мапою
+   ліворуч, картка «Зонд» лишається внизу й не йде на шапку чи «Місто · База» */
+@media (min-width: 900px) and (max-width: 1099px) {
+  body:not(.geo-tabbed) #tut-card {
+    left: auto;
+    right: calc(16px + env(safe-area-inset-right, 0px));
+    transform: none;
+    width: 320px;
+  }
+}
+#tut-card h4 {
+  margin: 0 0 4px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: rgb(var(--action));
+}
+#tut-card h4 small {
+  font-weight: 400;
+  color: rgb(var(--nk-71));
+  white-space: nowrap;
+}
+#tut-card p {
+  margin: 0 0 10px;
+}
+/* п41.3 (ADR-0279, «Вигляд»): порада Яреми — портрет Куратора 48 px ліворуч від тексту (кадр сюжетної картки) */
+#tut-card .tut-advice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+#tut-card .tut-advice .story-face {
+  margin-bottom: 10px;
+}
+.tut-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+/* підсвітка елемента картки — рамка без зміни розмірів і без пульсу (і за «менше руху», ADR-0125) */
+.tut-hl {
+  outline: 3px solid rgb(var(--action)) !important;
+  outline-offset: 2px;
+}
+/* п27.3 (ADR-0222): сюжетна картка — портрет мовця 88 px, ім'я й роль, текст до 200 символів, кнопки під
+   текстом (варіанти вибору — на всю ширину, «Далі» — праворуч); без прокрутки на шести вікнах гейтів дотику */
+#story-card .story-box {
+  max-width: 460px;
+  width: 100%;
+  box-sizing: border-box;
+  border-color: rgb(var(--action));
+  /* тло панелі явно: на телефоні в альбомі рамка панелі без тла (вікно поверх мапи читалося б крізь текст) */
+  background: rgb(var(--nk-18a) / 0.97);
+  padding: 12px 14px;
+  border: 1px solid rgb(var(--action));
+  border-radius: 10px;
+}
+.story-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.story-head h2 {
+  margin: 0;
+  color: rgb(var(--action));
+}
+.story-face,
+.story-head .pt {
+  flex: none;
+  display: inline-block;
+  border-radius: 8px;
+  border: 1px solid rgb(var(--am-66));
+  background-repeat: no-repeat;
+  overflow: hidden;
+}
+#story-text {
+  margin: 10px 0 12px;
+  line-height: 1.45;
+}
+.story-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+.story-actions .story-pick {
+  text-align: left;
+  padding: 8px 10px;
+}
+.story-actions .story-pick.primary {
+  align-self: flex-end;
+  min-width: 120px;
+  text-align: center;
+}
+/* п35.2 (Т.359, ADR-0268 п. 2; рішення власника «А1»): сцена віхи 16:9 над портретом і текстом; рамка — як у
+   портрета, тло — поки файл вантажиться (розмір задано width / height — картка не стрибає) */
+.story-scene {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  box-sizing: border-box;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  border: 1px solid rgb(var(--am-66));
+  background: rgb(var(--nk-14));
+}
+/* вікна до 500 px заввишки (телефон в альбомі): сцена ліворуч від імені й тексту, кнопки — на всю ширину під
+   ними; картка ширша (600 px), щоб текст праворуч не став вужчим */
+@media (max-height: 500px) {
+  #story-card .story-box.has-scene {
+    max-width: 600px;
+    display: grid;
+    grid-template-columns: 44% minmax(0, 1fr);
+    column-gap: 12px;
+    align-items: start;
+  }
+  .story-box.has-scene .story-scene {
+    grid-row: 1 / span 2;
+    margin: 0;
+  }
+  .story-box.has-scene .story-head,
+  .story-box.has-scene #story-text {
+    grid-column: 2;
+  }
+  .story-box.has-scene .story-actions {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-height: 420px) {
+  .story-face,
+  .story-head .pt {
+    zoom: 0.73;
+  }
+  /* п35.2: поле картки зі сценою й вікна під нею менше — віха з трьома варіантами вміщується в 568 × 320;
+     картки без сцени — як є (ADR-0268 п. 1) */
+  #story-card .story-box.has-scene {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  #story-card:has(.has-scene) {
+    padding-top: max(8px, env(safe-area-inset-top, 0px));
+    padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  }
+  #story-text {
+    margin: 6px 0 8px;
+  }
+}

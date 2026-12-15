@@ -92,7 +92,7 @@ function startScreenHtml(version: string): string {
 function newGameDialogHtml(): string {
   // Т.218 (відгук власника 27.11.2026: «сід та дропдаун, не зручно, не зрозуміло»; рішення —
   // картки складності): радіогрупа карток з описом, що змінює пресет (числа — DIFFICULTY_MULTIPLIERS);
-  // сід — у «Додатково» з кнопкою «Випадковий». Т.221 (ADR-0177): вигляд — у стилі старту (index.html).
+  // сід — у «Додатково» з кнопкою «Випадковий». Т.221 (ADR-0177): вигляд — у стилі старту (src/styles/dialogs.css).
   const card = (value: DifficultyPreset, name: string, desc: string): string =>
     '<label class="preset-card">' +
     `<input type="radio" name="new-game-preset" value="${value}"${value === 'норма' ? ' checked' : ''} />` +

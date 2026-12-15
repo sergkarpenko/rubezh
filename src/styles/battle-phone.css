@@ -1,0 +1,446 @@
+/* Т.120 (кандидат 115, рішення власника): бій на телефоні. Вертикально (до 599 px) — варіант Б:
+   плитки дій під полем сіткою (по 5 у ряд на 390 px, плитка ≥ 60 px — вміщує найдовшу причину «поза зоною»), вужчі рамки панелі бою — поле 194 → 342 px на 390 × 844;
+   горизонтально (до 480 px заввишки) — варіант Г: поле у висоту вікна, плитки у два стовпчики поруч
+   (поле 648 → 366 px на 844 × 390, видно цілим). Шапка в бою на телефоні не липне: час заморожено,
+   а липка шапка (255 px вертикально) накривала верх поля */
+@media (max-width: 599px) {
+  main#layout.in-battle {
+    padding: 8px;
+    gap: 8px;
+  }
+  #layout.in-battle #battle-panel {
+    padding: 4px;
+  }
+  body.panel-frame #layout.in-battle #battle-panel {
+    border-width: 10px;
+    border-image-width: 10px;
+  }
+  #layout.in-battle #battle-stage {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  #layout.in-battle #battle {
+    flex: none;
+    width: 100%;
+  }
+  #layout.in-battle #btoolbar {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+  }
+  #layout.in-battle #btoolbar button {
+    width: auto;
+    padding: 4px 0 3px;
+  }
+  /* Т.130: вибулий на вузькій картці — лише значок ✝ / ⇧ (повний підпис не вміщується) */
+  #bsquad .sq-st-txt {
+    display: none;
+  }
+  /* п21.4 (ADR-0178): на вузькій картці телефона бюст — 24 px, як шолом (32 px обрізав позивний на 320 px) */
+  #bsquad .pt {
+    zoom: 0.75;
+  }
+  body:has(#layout.in-battle) header#topbar {
+    position: static;
+  }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  /* вузький альбом (568 × 320) потрапляє і в блок до 599 px — плитки повертаємо збоку (аудит PR #435) */
+  #layout.in-battle #battle-stage {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+  #layout.in-battle #battle {
+    flex: none;
+    width: min(100% - 144px, 100svh - 24px);
+  }
+  #layout.in-battle #btoolbar {
+    display: grid;
+    grid-template-columns: repeat(2, 64px);
+    align-content: start;
+    gap: 3px 6px; /* п26.3 (ADR-0215): 11 плиток — 6 рядів щільних (6 × 48 + 5 × 3 = 303 px ≤ 304 px смуги на 568 × 320) */
+  }
+  #layout.in-battle #btoolbar button svg.tb-icon {
+    height: 24px;
+    padding: 2px 4px 0;
+  }
+  /* п33.5 (Т.347, аудит): 15 плиток («Заряд» «Диверсії») — 8 рядів; плитка 42 px, іконка 18, проміжок 2:
+     8 × 42 + 7 × 2 = 350 px ≤ 360 px смуги на 844 × 390 */
+  #layout.in-battle #btoolbar.tb-15 {
+    gap: 2px 6px;
+  }
+  #layout.in-battle #btoolbar.tb-15 button {
+    min-height: 42px;
+  }
+  #layout.in-battle #btoolbar.tb-15 button svg.tb-icon {
+    height: 18px;
+    padding: 1px 4px 0;
+  }
+  /* Т.130 (аудит PR #443): альбомний телефон — теж лише значок вибулого, як до 599 px */
+  #bsquad .sq-st-txt {
+    display: none;
+  }
+  /* п21.4 (ADR-0178): на вузькій картці телефона бюст — 24 px, як шолом (32 px обрізав позивний на 320 px) */
+  #bsquad .pt {
+    zoom: 0.75;
+  }
+  body:has(#layout.in-battle) header#topbar {
+    position: static;
+  }
+}
+/* Т.80: заголовок «Геосцени» і рядок «Наступний крок» — один ряд (висота заголовка не росте);
+   якщо порада не вміщується поруч із назвою (телефон; до Т.97 — і вікна ≈ 900–940 px), вона цілим
+   рядком переходить під назву, а не обрізається трикрапкою (аудит PR #394) */
+#geo-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+  min-width: 0;
+}
+#geo-head h2 {
+  flex: none;
+}
+#next-step {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: rgb(var(--nk-72a));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* Т.79: рядок — кнопка (клік показує, де діяти), без вигляду кнопки */
+  background: none;
+  box-shadow: none; /* Т.124: без тіні, переходу і зсуву кнопки */
+  transition: none;
+  transform: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  text-align: left;
+}
+#next-step:hover,
+#next-step:focus-visible {
+  color: rgb(var(--nk-91a));
+  text-decoration: underline;
+}
+/* Т.79: кнопка, до якої веде «Наступний крок», — два спалахи рамки */
+.step-target {
+  animation: step-flash 0.9s ease-out 2;
+}
+@keyframes step-flash {
+  from {
+    box-shadow: 0 0 0 3px rgb(var(--am-88));
+  }
+  to {
+    box-shadow: 0 0 0 3px rgb(var(--am-88) / 0);
+  }
+}
+/* Т.124 (аудит): на бурштиновій головній дії жовте кільце зливається з кнопкою — бірюзове з відступом */
+#btn-event.step-target,
+button.mission.step-target,
+button.research.step-target {
+  animation-name: step-flash-cyan;
+}
+@keyframes step-flash-cyan {
+  from {
+    box-shadow:
+      0 0 0 2px rgb(var(--nk-16)),
+      0 0 0 5px rgb(var(--accent));
+  }
+  to {
+    box-shadow:
+      0 0 0 2px rgb(var(--nk-16) / 0),
+      0 0 0 5px rgb(var(--accent) / 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .step-target {
+    animation: none;
+    outline: 2px solid rgb(var(--am-88));
+  }
+  #btn-event.step-target,
+  button.mission.step-target,
+  button.research.step-target {
+    outline-color: rgb(var(--accent));
+    outline-offset: 2px;
+  }
+}
+/* Т.97 (варіант В власника 21.11.2026): до 940 px префікс «Наступний крок:» заміняє стрілка —
+   на 900–940 px найдовша порада вміщується поруч із «Геосцена», на телефоні — до двох рядків */
+@media (max-width: 940px) {
+  #next-step .ns-prefix {
+    display: none;
+  }
+  #next-step .ns-rest::before {
+    content: '→ ';
+  }
+}
+/* вузьке вікно (телефон): сторінка і так прокручується — порада переноситься, а не обрізається */
+@media (max-width: 899px) {
+  #next-step {
+    white-space: normal;
+  }
+}
+/* Т.43: третя кнопка часу («До події») — на вікні завширшки з iPad (1024 px)
+   шапка лишається в один рядок: щільніші проміжки чипів і кнопок */
+@media (min-width: 900px) and (max-width: 1180px) {
+  header#topbar {
+    gap: 4px 8px;
+  }
+  #topbar .chips,
+  #topbar .actions {
+    gap: 4px;
+  }
+  #topbar .chip {
+    padding: 4px 8px;
+  }
+  #topbar .actions button {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+}
+/* п24.2 (ADR-0201, ADR-0200 п. 9; рішення власника «А. 44 px лише на дотику»): грубий вказівник (iPad,
+   телефон) — кожна ціль дотику не менша за 44 × 44 CSS px; з мишею (pointer: fine) правило не діє.
+   Перемикач — уся картка-підпис; посилання — блок 44 px. Текст і відступи кнопок без змін — росте лише
+   рамка (вміст по центру висоти) */
+@media (pointer: coarse) {
+  button,
+  summary,
+  select,
+  [role='tab'],
+  a[href],
+  label:has(> input[type='radio']),
+  label:has(> input[type='checkbox']) {
+    min-height: 44px;
+    min-width: 44px;
+    box-sizing: border-box;
+  }
+  /* вміст — по центру висоти; summary лишається list-item — трикутник ▶ «Додатково» видно (аудит PR #566) */
+  summary {
+    align-content: center;
+  }
+  a[href] {
+    display: flex;
+    align-items: center;
+  }
+  input[type='text'],
+  input[type='number'] {
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+}
+/* п24.2 (ADR-0201; 207 (а)): іконка зброї в смузі загону над полем — коли поруч вміщається найдовший
+   позивний зі значком ролі («◎Кремінь», DejaVu Sans): вміст картки не вужчий за 152 px — картка з відступами
+   й рамкою ≥ 166 px (стовпчик бою в альбомі телефона, iPad у портреті, 568 × 320; запит міряє вміст) */
+#bsquad .sq-card {
+  container: sqcard / inline-size;
+}
+@container sqcard (min-width: 152px) {
+  #bsquad .sq-wpn {
+    display: inline-block;
+  }
+}
+/* п43.5 (Т.430, 263 (в)): п'ять карток у ряду над полем (телефон, 568 × 320) — вміст картки 90–95 px, і найдовший
+   позивний зі значком ролі («◎Шершень») обрізався на 4–9 px; на вузькій картці позивний — 11 px, на 568 × 320 — 10 px */
+@container sqcard (max-width: 110px) {
+  #bsquad .sq-name {
+    font-size: 11px;
+  }
+}
+@container sqcard (max-width: 92px) {
+  #bsquad .sq-name {
+    font-size: 10px; /* 568 × 320: вміст картки 91 px */
+  }
+}
+/* п27.7 (ADR-0226, 246 (в)): смуга штурму на вузькому вікні й низькому альбомі — сітка стовпців від 44 px (ціль дотику):
+   картка бійця — 2 стовпці, турель — 1, компактна (аватар над смугою HP; назва — у підказці й aria-label), турелі
+   заповнюють прогалини рядів (dense): 5 бійців і 4 турелі на 440 × 956 — два ряди замість трьох з обрізаними позивними.
+   #645: і низьке вікно сітки бою (від 900 × 520, до 700 px заввишки; 1280 × 600) — у стовпчику дев'ять повних карток
+   (≈ 460 px) виходили за вікно разом з низом поля */
+@media (max-width: 599px),
+  (max-height: 480px) and (orientation: landscape),
+  (min-width: 900px) and (min-height: 520px) and (max-height: 700px) {
+  #bsquad:has(.sq-turret) {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+    grid-auto-flow: row dense;
+  }
+  #bsquad:has(.sq-turret) .sq-card {
+    grid-column: span 2;
+    min-width: 0;
+  }
+  #bsquad .sq-card.sq-turret {
+    grid-column: span 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    padding: 4px 3px;
+  }
+  #bsquad .sq-turret .sq-head,
+  #bsquad .sq-turret .sq-ap {
+    display: none;
+  }
+  #bsquad .sq-turret .sq-body {
+    flex: none;
+    width: 100%;
+  }
+  /* п31.3 (ADR-0261 п. 3): номер турелі на компактній картці — у правому верхньому куті портрета */
+  #bsquad .sq-turret .sq-tnum {
+    display: block;
+    position: absolute;
+    right: -6px;
+    top: -4px;
+    min-width: 14px;
+    padding: 0 2px;
+    border-radius: 7px;
+    background: rgb(var(--nk-16c));
+    border: 1px solid rgb(var(--accent));
+    color: rgb(var(--accent));
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 12px;
+    text-align: center;
+  }
+}
+/* #645: у стовпчику сітки бою (від 900 × 520) картка бійця — на весь ряд, як без турелей; компактні лише турелі —
+   рядом під бійцями: 5 бійців і 4 турелі на 1280 × 600 — до низу поля */
+@media (min-width: 900px) and (min-height: 520px) and (max-height: 700px) {
+  #layout.in-battle #bsquad:has(.sq-turret) .sq-card:not(.sq-turret) {
+    grid-column: 1 / -1;
+  }
+}
+/* п24.2 (ADR-0201; рішення власника «Б. Поле на всю висоту»): бій в альбомі телефона (до 480 px заввишки,
+   від 700 px завширшки, ширина не менша за дві висоти — 844 × 390, 956 × 440) — поле ліворуч на всю висоту вікна, плитки дій двома
+   стовпчиками поруч, праворуч — шапка бою, картки загону стовпчиком і підказка; заголовка «Тактичний бій»
+   немає. Вужчий альбом (568 × 320) і ближчий до квадрата (800 × 480: права колонка вужча за чипи шапки) — як до
+   п24.2 (поле і плитки, шапка й смуга над ними)
+   п34.4 (Т.353, ADR-0267 П3; рішення власника «бій — поле на всю висоту, як 844×390»): і вужчий альбом від 560 px
+   завширшки (568 × 320, 667 × 375, 800 × 480) — поле на висоту вікна, права колонка вужча, чипи переносяться */
+@media (max-height: 480px) and (orientation: landscape) and (min-width: 560px) {
+  /* одна колонка: на вікнах до 900 px #side — display: contents, колонка стану (у бою приглушена) —
+     своя область під журналом, інакше неявний трек стискав фокусну зону до 0 (аудит PR #566) */
+  main#layout.in-battle {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'focus'
+      'journal'
+      'status';
+    padding: 4px 8px;
+  }
+  #layout.in-battle #battle-panel {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
+    column-gap: 10px;
+    padding: 4px;
+  }
+  #layout.in-battle #battle-panel h2 {
+    display: none;
+  }
+  #layout.in-battle #battle-stage {
+    grid-column: 1;
+    grid-row: 1 / -1;
+  }
+  #layout.in-battle #battle {
+    width: calc(100svh - 44px);
+  }
+  #layout.in-battle #bctx {
+    grid-column: 2;
+    grid-row: 1;
+    gap: 4px;
+    margin: 0 0 6px;
+  }
+  #layout.in-battle #bctx .chip {
+    padding: 2px 8px;
+    font-size: 12px;
+    line-height: 18px;
+    /* п34.4 (Т.353, П3): права колонка вужча за чип на 568 × 320 і 800 × 480 — рядок переноситься, а не виходить
+       за вікно (прокрутка вбік зменшує вид телефона) */
+    white-space: normal;
+    min-width: 0;
+  }
+  #layout.in-battle #bsquad {
+    grid-column: 2;
+    grid-row: 2;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 4px;
+    margin: 0 0 6px;
+  }
+  #layout.in-battle #bsquad .sq-card {
+    flex: none;
+  }
+  /* п27.7 (ADR-0226, 246 (в)): у штурмі — сітка з чотирьох стовпців не вужчих за 44 px: бійці по двоє в ряд, турелі
+     заповнюють прогалини (dense) — 5 бійців і 4 турелі в чотири ряди замість дев'яти, стовпчик у межах висоти
+     956 × 440 і 844 × 390 (аудит PR #596: бійці на весь ряд — шість рядів, на 844 × 390 нижче вікна на 16 px) */
+  #layout.in-battle #bsquad:has(.sq-turret) {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(44px, 1fr));
+  }
+  /* підказка панель не розтягує — прокручується сама (як у сітці бою, аудит PR #443) */
+  #layout.in-battle #binfo {
+    grid-column: 2;
+    grid-row: 5;
+    margin: 0;
+    font-size: 12px;
+    min-height: 0;
+    contain: size;
+    overflow-y: auto;
+  }
+}
+/* п34.4 (Т.353, аудит PR): вужче за 2 : 1 права колонка бою — 100–190 px, а чотири стовпчики штурму — від 188 px:
+   стовпчиків скільки вміщується (від 44 px) — без прокрутки вбік; загін 4–5 з турелями — беклог 234 (д) */
+@media (max-height: 480px) and (orientation: landscape) and (min-width: 560px) and (max-aspect-ratio: 1999/1000) {
+  #layout.in-battle #bsquad:has(.sq-turret) {
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  }
+  /* поля сітки й проміжок вужчі — права колонка на 568 × 320 від 100 px (гейт підказки бою) */
+  main#layout.in-battle {
+    padding: 4px;
+  }
+  #layout.in-battle #battle-panel {
+    column-gap: 6px;
+  }
+}
+/* п38.4 (Т.388, ADR-0275 п. 4; рішення власника «альбом А», беклог 234 (д)): низький альбом телефона (568 × 320,
+   667 × 375; дотик — аудит PR #743: вікно з мишею — як було) — 13–15 плиток (tb-many) і загін до 5 у висоті вікна. Плитки без підписів (значок, AP і клавіша
+   лишаються; назва — у підказці й aria-label): 8 рядів по 36 px з проміжком 2 — 302 px. Чипи стрічки бою дрібніші
+   (два рядки), картки загону стисло — 34 px: стрічка ≈ 100 px і 5 карток ≈ 182 px під нею (макет t385/album-battle) */
+@media (pointer: coarse) and (max-height: 380px) and (orientation: landscape) and (min-width: 560px) {
+  #layout.in-battle #btoolbar.tb-many {
+    gap: 2px 6px;
+  }
+  #layout.in-battle #btoolbar.tb-many button {
+    min-height: 36px;
+    justify-content: flex-end;
+    padding: 0 2px 2px;
+  }
+  #layout.in-battle #btoolbar.tb-many button .tb-cap {
+    display: none;
+  }
+  #layout.in-battle #btoolbar.tb-many button svg.tb-icon {
+    height: 22px;
+    padding: 0 4px;
+  }
+  #layout.in-battle #bctx {
+    gap: 3px;
+    margin: 0 0 4px;
+  }
+  #layout.in-battle #bctx .chip {
+    padding: 1px 5px;
+    font-size: 11px;
+    line-height: 13px;
+  }
+  #layout.in-battle #bsquad {
+    gap: 3px;
+  }
+  #layout.in-battle #bsquad .sq-card {
+    min-height: 34px;
+    padding: 2px 6px 2px 5px;
+    gap: 4px;
+  }
+  #layout.in-battle #bsquad .sq-av .chev {
+    display: none;
+  }
+}

@@ -1,0 +1,456 @@
+/* ADR-0027: геосцена тягнеться на ширину фокусної колонки */
+#geo {
+  width: 100%;
+  height: auto;
+}
+/* ADR-0027 (П6.3): бойовище — квадрат на ширину фокусної колонки;
+   П13.2 (ADR-0066): бойовище і тулбар — у спільному гнучкому рядку;
+   П14.3 (ADR-0068): кап 960px — 1:1 buffer 960×960 при контейнері 960
+   (замість розтяжки ×1.22; рішення власника по фідбеку П14.2) */
+#battle-stage {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  position: relative; /* Т.131: якір меню на ворогові */
+}
+/* п24.3 (ADR-0202): масштаб поля пальцем — без збільшення палець на полі гортає сторінку (як на main),
+   зі збільшенням жести бере гра; «Усе поле» — поверх правого верхнього кута поля */
+#battle.zoomed {
+  touch-action: none;
+}
+#bfit {
+  position: absolute;
+  z-index: 2;
+  padding: 6px 12px;
+}
+#bfit[hidden] {
+  display: none;
+}
+/* Т.131 (кандидат 128, прототип дизайн-сесії Т.125): меню на ворогові — пурпурова рамка,
+   скляне тло, кнопки набору Т.124 рядками; тач — кнопка ≥ 40 px заввишки */
+#benemy {
+  position: absolute;
+  z-index: 3;
+  width: 224px;
+  box-sizing: border-box;
+  padding: 8px;
+  border: 1px solid #ff2e88;
+  border-radius: 10px;
+  background: rgb(var(--nk-19) / 0.94);
+  box-shadow: 0 0 14px rgba(255, 46, 136, 0.45);
+  color: rgb(var(--nk-95));
+  font-size: 12px;
+  line-height: 15px;
+}
+#benemy.hidden {
+  display: none;
+}
+/* аудит PR #444: мале поле, демон у центрі — без рядків характеристик (вони в #binfo) */
+#benemy.compact .em-hp,
+#benemy.compact .em-line {
+  display: none;
+}
+#benemy.compact .em-acts {
+  margin-top: 4px;
+}
+#benemy .em-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+/* п17.5 (ADR-0152): мініатюра типу ворога — кадр «стій» з атласа бійців (enemyFaceStyle);
+   п21.5 (ADR-0179): поверх неї — бюст у колі 40 px з пурпуровим кільцем Розриву */
+#benemy .em-face {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: #1e0f24;
+  background-repeat: no-repeat;
+  box-shadow: inset 0 0 0 2px #ff2e88;
+}
+#benemy.compact .em-face {
+  display: none;
+}
+/* п22.6 (ADR-0188): кільце бюста — кольором виводку (BROOD_COLORS, render-core.ts); чемпіон — вінець «♛» над бюстом */
+#benemy .em-face[data-brood='ash'] {
+  box-shadow: inset 0 0 0 2px rgb(var(--action));
+}
+#benemy .em-face[data-brood='rust'] {
+  box-shadow: inset 0 0 0 2px rgb(var(--am-62));
+}
+#benemy .em-face[data-brood='shadow'] {
+  box-shadow: inset 0 0 0 2px #8a2be2;
+}
+#benemy .em-face[data-champion] {
+  position: relative;
+}
+#benemy .em-face[data-champion]::after {
+  content: '♛';
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 13px;
+  line-height: 1;
+  color: rgb(var(--action));
+  text-shadow: 0 0 2px rgb(var(--nk-15));
+}
+/* п21.5 (ADR-0179): «Голем Поршень» поруч із «HP 16/16» не вміщується в рядок (DejaVu Sans) —
+   ім'я переноситься на другий рядок, два рядки по 15 px — у висоті бюста 40 px */
+#benemy .em-name {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: #ff8cc0;
+}
+#benemy .em-hpn {
+  flex: none;
+  margin-left: auto; /* п17.5: справа, як і до мініатюри (була space-between) */
+}
+#benemy .em-hp {
+  height: 5px;
+  margin: 4px 0 5px;
+  border-radius: 3px;
+  background: rgb(var(--nk-32));
+  overflow: hidden;
+}
+#benemy .em-hp i {
+  display: block;
+  height: 100%;
+}
+#benemy .em-line {
+  color: rgb(var(--nk-82));
+}
+/* п20.5: рядок укриття цілі — колір щитка прев'ю ходу (COVER_SHIELD_COLOR) */
+#benemy .em-cover {
+  color: rgb(var(--cy-84));
+}
+/* п26.5 (ADR-0217): рядок наміру — відтінок кольору значка (дозор — світліший пурпур INTENT_WATCH для читання на склі, відступ — INTENT_RETREAT) */
+#benemy .em-intent[data-intent='watch'] {
+  color: #ff7ab4;
+}
+#benemy .em-intent[data-intent='retreat'] {
+  color: rgb(var(--am-82));
+}
+#benemy .em-hint {
+  margin-top: 4px;
+  color: rgb(var(--nk-95));
+}
+#benemy .em-acts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-top: 6px;
+}
+#benemy .em-acts button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
+  min-height: 40px;
+  padding: 3px 7px;
+  text-align: left;
+  line-height: 15px;
+}
+#benemy .em-meta {
+  font-size: 11px;
+  color: rgb(var(--cy-89));
+  white-space: nowrap;
+}
+#benemy button:disabled .em-meta {
+  color: #ffb3b3;
+}
+#battle {
+  width: 100%;
+  max-width: 960px;
+  aspect-ratio: 1;
+  height: auto;
+  flex: 1 1 auto;
+  min-width: 0;
+  touch-action: pan-x pan-y; /* п24.3 (ADR-0202): без збільшення свайп гортає сторінку, щипок бере гра */
+}
+/* П13.2 (ADR-0066): вертикальний тулбар дій збоку — темно-сірі квадратні
+   плитки, заокруглені кути, неонові акценти, білі силуети; тач-цілі ≥ 44px */
+#btoolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+/* п22.7 (ADR-0189): з плиткою «Стимул» (11 плиток) — щільніший стовпчик: на 1366 × 768 з gap 6 px
+   тулбар виходив за вікно на 16 px (вимір макета); на телефоні плитки рядами — gap без змін */
+@media (min-width: 900px) {
+  #btoolbar:has(#btn-stim:not([hidden]), #btn-plant:not([hidden])) {
+    gap: 3px;
+  }
+}
+#btoolbar button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 64px; /* П13.5: іконка 36px + відступи (з Т.123 — svg, ADR-0114) */
+  min-height: 48px;
+  padding: 4px 2px 3px;
+  box-sizing: border-box;
+  /* Т.124: плитка — об'ємна, з бірюзовим світлом зверху і тінню всередині знизу */
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgb(var(--accent) / 0.18), transparent 62%),
+    linear-gradient(180deg, rgb(var(--nk-30)) 0%, rgb(var(--nk-22b)) 100%);
+  border: 1px solid rgb(var(--nk-43));
+  border-radius: 10px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -8px 12px rgba(0, 0, 0, 0.28),
+    0 2px 5px rgba(0, 0, 0, 0.5);
+}
+@media (hover: hover) {
+  #btoolbar button:not(.armed):hover:not(:disabled) {
+    border-color: rgb(var(--accent));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.16),
+      inset 0 -8px 12px rgba(0, 0, 0, 0.28),
+      0 0 14px rgb(var(--accent) / 0.45);
+  }
+}
+#btoolbar button:disabled,
+#btoolbar button.armed:disabled {
+  box-shadow: none; /* .armed нижче в каскаді — без другого селектора вимкнена зведена світилась (аудит Vibe) */
+}
+#btoolbar button:disabled svg.tb-icon {
+  filter: grayscale(1);
+}
+#btoolbar button[hidden] {
+  display: none; /* Т.71 (аудит): display: flex вище перекриває атрибут hidden */
+}
+/* п29.10 (ADR-0244): картка «Тактика» — дві плитки поруч із тулбаром, поверх поля */
+#btoolbar {
+  position: relative;
+}
+#btoolbar .tb-card {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  left: calc(100% + 6px); /* місце біля плитки «Тактика» ставить renderBattle (стовпчик — праворуч, ряд — під нею) */
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  background: rgb(var(--nk-16c) / 0.94);
+  border: 1px solid rgb(var(--accent) / 0.6);
+  border-radius: 12px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+#btoolbar .tb-card[hidden] {
+  display: none;
+}
+/* Т.123 (ADR-0114): векторна іконка в коробці 36 px колишньої канви — плитка
+   тих самих розмірів; малюнок 28 px зсунуто вниз, під ціну в AP і клавішу */
+#btoolbar button svg.tb-icon {
+  flex: none;
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  padding: 7px 4px 0;
+  filter: drop-shadow(0 0 3px rgb(var(--accent) / 0.5));
+}
+#btoolbar button .tb-cap {
+  font-size: 10px; /* П13.5: підпис під більшою іконкою */
+  line-height: 1.1;
+  color: rgb(var(--nk-87));
+  white-space: nowrap;
+}
+/* Т.33: ціна в AP і клавіша — у кутках плитки; причина неактивності — замість підпису */
+#btoolbar button {
+  position: relative;
+}
+#btoolbar .tb-ap,
+#btoolbar .tb-key {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  font: 700 10px/1 monospace; /* Т.117: 9 → 10 px */
+  color: rgb(var(--accent));
+  text-shadow: 0 0 6px rgb(var(--accent) / 0.7); /* Т.124 */
+}
+#btoolbar .tb-key {
+  left: auto;
+  right: 3px;
+  padding: 1px 3px;
+  border-radius: 3px;
+  /* Т.124: клавіша — «клавіша»: світлий градієнт і темніший низ тінню (рамки немає — розмір той самий) */
+  background: linear-gradient(180deg, rgb(var(--nk-91)), rgb(var(--nk-72)));
+  color: rgb(var(--nk-16c));
+  text-shadow: none;
+  box-shadow: inset 0 -2px 0 rgb(var(--nk-16c) / 0.35);
+}
+#btoolbar button .tb-cap.tb-why {
+  color: #ff9c9c;
+  /* Т.117: 10 px, як підпис дії; короткі причини (найдовша — «поза зоною», 56,5 px) вміщуються в 58 px плитки */
+  line-height: 1.1; /* як у підпису: плитка не міняє висоту */
+}
+#btoolbar button.armed {
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgb(var(--accent) / 0.45), transparent 65%),
+    linear-gradient(180deg, rgb(var(--cy-37)), rgb(var(--cy-26)));
+  border-color: rgb(var(--accent));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 0 16px rgb(var(--accent) / 0.55);
+}
+#btoolbar button.armed .tb-cap {
+  color: rgb(var(--accent));
+}
+/* ADR-0027 (П6.3): контекст-стрічка бою — тип місії, заморожений час, чий хід, активний юніт */
+#bctx {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 10px;
+}
+/* Т.130 (кандидат 127): смуга загону — ряд компактних карток над полем (вікна без сітки бою:
+   телефон, вужче за 900 px; загін до п'яти — SPAWN_CELLS, п22.4), у сітці бою — стовпчик праворуч від поля.
+   Риска кольору бійця — внутрішня тінь (рамка міняє розмір, Т.124) */
+#bsquad {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+#bsquad:empty {
+  display: none;
+}
+/* п22.4 (ADR-0186): загін до п'яти — у ряду над полем картка не вужча за 84 px, п'ять карток
+   на телефоні переносяться 3 + 2 (до трьох карток — ширші за 84 px, ряд як до п22.4) */
+#bsquad .sq-card {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 84px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  border: 1px solid rgb(var(--nk-38c));
+  background: linear-gradient(180deg, rgb(var(--nk-27)), rgb(var(--nk-22a)));
+  box-shadow: inset 3px 0 0 var(--c);
+  color: rgb(var(--nk-95));
+  font-size: 12px;
+  line-height: 14px;
+  text-align: left;
+}
+#bsquad .sq-card.sel {
+  border-color: var(--c);
+  box-shadow:
+    inset 3px 0 0 var(--c),
+    0 0 12px var(--g);
+}
+@media (hover: hover) {
+  #bsquad .sq-card:hover:not(:disabled):not(.sel) {
+    border-color: rgb(var(--accent));
+    box-shadow:
+      inset 3px 0 0 var(--c),
+      0 0 10px rgb(var(--accent) / 0.35);
+  }
+}
+#bsquad .sq-card:disabled {
+  opacity: 0.5;
+  filter: grayscale(0.8);
+}
+#bsquad .avatar {
+  flex: none;
+}
+#bsquad .sq-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+#bsquad .sq-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+#bsquad .sq-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#bsquad .sq-hpn {
+  display: none; /* у ряду над полем — лише смуга; число HP — у стовпчику сітки бою */
+  flex: none;
+  color: rgb(var(--nk-75));
+  font-size: 12px;
+}
+#bsquad .sq-hp {
+  display: block;
+  height: 5px;
+  border-radius: 3px;
+  background: rgb(var(--nk-32));
+  overflow: hidden;
+}
+#bsquad .sq-hp i {
+  display: block;
+  height: 100%;
+}
+#bsquad .sq-ap {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+}
+#bsquad .sq-ap i {
+  flex: 0 1 6px;
+  min-width: 2px;
+  border-radius: 1px;
+  background: rgb(var(--nk-35));
+}
+#bsquad .sq-ap i.on {
+  background: rgb(var(--accent));
+}
+/* п22.7 (ADR-0189): значки витратників казана — у правому нижньому куті картки, поверх рядка AP
+   (висота картки без змін); витрачений — приглушений */
+#bsquad .sq-card {
+  position: relative;
+}
+#bsquad .sq-items {
+  position: absolute;
+  right: 5px;
+  bottom: 2px;
+  display: flex;
+  gap: 2px;
+  font-size: 10px;
+  line-height: 10px;
+  font-style: normal;
+}
+#bsquad .sq-it {
+  font-style: normal;
+  color: rgb(var(--nk-46));
+}
+#bsquad .sq-it.stim.on {
+  color: rgb(var(--action));
+}
+#bsquad .sq-it.shield.on {
+  color: rgb(var(--accent));
+}
+#bsquad .sq-state {
+  font-size: 11px;
+  line-height: 6px;
+  color: rgb(var(--nk-75));
+  white-space: nowrap;
+}
+/* ADR-0027 (П6.3): у бою колонка стану приглушена й неактивна
+   (збереження лише на геосцені — ADR-0026) */
+#status.dimmed {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.clock {
+  font-size: 14px;
+  font-weight: 600;
+}
+.meta {
+  color: rgb(var(--nk-62));
+  font-size: 12px;
+}

@@ -16,7 +16,7 @@ import { canvasPalette } from '../render';
 export const OUT_WORD: Record<RegionId, string> = { west: 'вийшов', north: 'вийшли', east: 'вийшла', south: 'вийшли' };
 
 // Колір довіри: висока — ціан «Рубіжу», середня — бурштин, низька — червоний (межі — третини шкали).
-// п28.4 (ADR-0231): смуга довіри в картці району (п42.3; була панель «Райони») — кольори теми (змінні index.html); мапа (канва) — trustColor
+// п28.4 (ADR-0231): смуга довіри в картці району (п42.3; була панель «Райони») — кольори теми (змінні src/styles/theme.css); мапа (канва) — trustColor
 export function trustCss(trust: number): string {
   return trust >= 70 ? 'rgb(var(--accent))' : trust >= 40 ? 'rgb(var(--action))' : '#ff6b6b';
 }

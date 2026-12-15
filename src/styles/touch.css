@@ -1,0 +1,347 @@
+/* п24.4 (ADR-0203, ADR-0200 п. 13; EARS 5 Фази 24): геосцена на дотику — смуга вкладок унизу «Мапа · Загін ·
+   Вузол» (до п28.3 — ще «Журнал»). Клас body.geo-tabbed ставить src/ui/geo-tabs.ts: грубий вказівник, вікно до 1100 px («А. До
+   1100 px»), не бій; з мишею і на ширших вікнах жодне правило нижче не діє. Колонки сітки #layout розпадаються
+   (display: contents) на одну стрічку панелей; видимі лише панелі з data-gt активної вкладки (body[data-geo-tab]).
+   «Мапа» — мапа, «Операції» (п28.2; до п28.2 — «Інциденти», «Сенсорна сітка» — «А. Сенсорна сітка на «Мапі»»),
+   «Перехоплювачі», «Мета кампанії», «Райони»; «Загін» — «Фінанси», «Ростер» (п42.2, ADR-0281: «Фінанси» прибрано); «Вузол» — картина бази (до п25.4 — «Дослідження», «Кузня»); до п28.3 — «Журнал». Шапка — компактна
+   липка («А. Компактна липка»): без назви, тонша рамка, щільніші чипи, «Наступний крок» рядком під кнопками.
+   п28.3 (ADR-0228 п. 10, ADR-0230; рішення власника Т.280 «Значок скрізь», Т.282 «А. У шапці»): смуга — «Мапа · Загін ·
+   Вузол»; журнал — з «Меню» (п39.3; до п39.3 — значок у шапці; src/ui/log-badge.ts), розгорнутий — на весь екран
+   між шапкою і смугою замість панелей вкладки; «✕» чи тап по вкладці — назад */
+#next-step-slot,
+#geo-tabs {
+  display: none;
+}
+/* безпечна зона (viewport-fit=cover): виріз iPhone в альбомі — поля сторінки; з мишею env() = 0 */
+body {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+/* вікна 900–1100 px від 520 px заввишки (iPad в альбомі до 1100 px) — без розкладки «все в одному екрані» */
+html:has(> body.geo-tabbed),
+body.geo-tabbed {
+  height: auto;
+}
+body.geo-tabbed {
+  display: block;
+  overflow: visible;
+}
+body.geo-tabbed main#layout {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  min-height: 0;
+  padding: 8px 8px calc(72px + env(safe-area-inset-bottom, 0px));
+}
+body.geo-tabbed #focus,
+body.geo-tabbed #side,
+body.geo-tabbed #mid,
+body.geo-tabbed #status {
+  display: contents;
+}
+/* тонша рамка панелей — мапа на 390 px 268 → 322 px завширшки */
+body.geo-tabbed section.panel {
+  padding: 8px;
+}
+body.geo-tabbed.panel-frame section.panel {
+  border-width: 12px;
+  border-image-width: 12px;
+}
+/* мапа вся між липкою шапкою і смугою (аудит PR #568): ширина — не більша за ту, що дає висоту --gt-map-h
+   (src/ui/geo-tabs.ts міряє, скільки лишається від верху канви до смуги), висота — за пропорціями канви 768 × 432;
+   без смуг object-fit — тап по Брамі рахує клітинку з рамки канви */
+body.geo-tabbed #geo {
+  width: min(100%, calc(var(--gt-map-h, 9999px) * 768 / 432));
+  height: auto;
+  object-fit: fill;
+  margin: 0 auto;
+}
+/* порядок «Мапи»: мапа → «Операції» (п28.2; до п28.2 — «Інциденти» і «Сенсорна сітка») → «Перехоплювачі» → «Мета» →
+   «Райони»; п39.2 (ADR-0276 п. 1): «Мета» — смугою над мапою, далі мапа → «Операції» → «Ангар»; «Райони» — у «Загоні»
+   під «Фінансами» (порядок DOM; п42.2, ADR-0281: «Фінанси» прибрано — «Райони» першими) */
+body.geo-tabbed #goal-panel {
+  order: 0;
+}
+body.geo-tabbed #geo-panel {
+  order: 1;
+}
+body.geo-tabbed #ops-panel {
+  order: 2;
+}
+body.geo-tabbed section.panel:has(> #fighter) {
+  order: 4;
+}
+/* п39.2 (ADR-0276, кандидат «на вузькому — сіткою»): на смузі вкладок картки «Ангара» — сіткою, скільки вміщається
+   (iPad 834 — три в ряд); рядок переривання й посилання в «Кузню» — на всю ширину */
+body.geo-tabbed #fighter {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 8px;
+}
+body.geo-tabbed #fighter > :not(.fighter-card) {
+  grid-column: 1 / -1;
+}
+body.geo-tabbed #fighter .fighter-card {
+  margin: 0;
+  align-content: start;
+}
+/* п39.2: в альбомі телефона (до 500 px заввишки) смуга над мапою лишила б мапі ≈ 80 px висоти — «Мета» там під мапою */
+@media (max-height: 500px) {
+  body.geo-tabbed #goal-panel {
+    order: 2;
+  }
+}
+/* видимі — панелі активної вкладки; панель колонки, сховану класом .hidden (картина бази поза смугою), —
+   показати, якщо вона з активної вкладки смуги */
+body.geo-tabbed[data-geo-tab='map'] #layout [data-gt]:not([data-gt='map']),
+body.geo-tabbed[data-geo-tab='squad'] #layout [data-gt]:not([data-gt='squad']),
+body.geo-tabbed[data-geo-tab='base'] #layout [data-gt]:not([data-gt='base']) {
+  display: none !important;
+}
+/* Т.414 (ADR-0280): розгорнутий журнал — вікно поверх вкладки (правила body.log-modal), панелі вкладки під ним лишаються */
+body.geo-tabbed #layout #journal.expanded {
+  display: grid !important;
+}
+body.geo-tabbed[data-geo-tab='map'] #status .panel[data-gt='map'].hidden,
+body.geo-tabbed[data-geo-tab='squad'] #status .panel[data-gt='squad'].hidden,
+body.geo-tabbed[data-geo-tab='base'] #status .panel[data-gt='base'].hidden {
+  display: block !important;
+}
+/* журнал — уся стрічка з фільтрами, без внутрішньої межі висоти; «✕» — з правил значка (п28.3) */
+body.geo-tabbed #journal {
+  height: auto;
+  min-height: 0;
+}
+body.geo-tabbed #log-tabs {
+  display: flex;
+  margin: 0 0 8px;
+}
+body.geo-tabbed #log {
+  max-height: none;
+}
+/* компактна липка шапка */
+body.geo-tabbed header#topbar {
+  padding: 4px 8px;
+  gap: 4px 6px;
+}
+body.geo-tabbed.panel-frame header#topbar {
+  border-width: 6px;
+  border-image-width: 6px;
+}
+body.geo-tabbed #topbar > div:first-child {
+  display: none;
+}
+body.geo-tabbed #topbar .chips {
+  gap: 4px;
+}
+body.geo-tabbed #topbar .chip {
+  padding: 2px 8px;
+}
+body.geo-tabbed #topbar .actions {
+  gap: 4px;
+  margin-left: 0;
+}
+body.geo-tabbed #topbar .actions button {
+  padding-left: 7px;
+  padding-right: 7px;
+}
+body.geo-tabbed #next-step-slot {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  flex: 1 1 100%;
+  min-width: 0;
+}
+body.geo-tabbed #next-step {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: normal;
+}
+/* п34.5 (Т.354, П2 ADR-0267): портрет телефона до 479 px — «Меню» і «?» у рядку поради поруч із журналом, кнопки
+   часу — окремим рядком (від 312 px — одним), дубль доби (чип «Д1»; доба є в годиннику) схований: шапка
+   218 → 174 px на 320 × 568. .actions — display: contents, тож кнопки стають пунктами шапки; порядок — order,
+   перенос після кнопок часу — ::before на всю ширину. Порядок Tab лишається за DOM (час → «Меню», «?» → порада) —
+   прийнято для дотику (аудит PR #702). Без поради (повітряний бій, кінець кампанії) порожній рядок поради схований; п39.3 — значка
+   журналу в шапці немає (журнал — пункт «Меню», ADR-0276 п. 3) */
+@media (max-width: 479px) {
+  body.geo-tabbed #campaign-progress {
+    display: none;
+  }
+  body.geo-tabbed #topbar .actions {
+    display: contents;
+  }
+  body.geo-tabbed #topbar .chips {
+    flex: 1 1 100%;
+  }
+  body.geo-tabbed #btn-tick,
+  body.geo-tabbed #btn-event,
+  body.geo-tabbed #btn-day {
+    order: 1;
+    flex: 1 1 auto;
+    white-space: nowrap;
+  }
+  body.geo-tabbed header#topbar::before {
+    content: '';
+    order: 2;
+    flex: 0 0 100%;
+    height: 0;
+  }
+  body.geo-tabbed #next-step-slot {
+    order: 3;
+    flex: 1 1 0;
+  }
+  /* рядок переносу — 0 px, але з проміжком 4 px: наступний ряд піднято на нього */
+  body.geo-tabbed #next-step-slot,
+  body.geo-tabbed #btn-menu,
+  body.geo-tabbed #btn-help {
+    margin-top: -4px;
+  }
+  body.geo-tabbed #next-step-slot:has(> #next-step.hidden) {
+    display: none;
+  }
+  body.geo-tabbed #btn-menu,
+  body.geo-tabbed #btn-help {
+    order: 4;
+  }
+}
+/* смуга вкладок — над рискою «додому» (env(safe-area-inset-bottom)); нижче за шапку (10) і вікна (90+) */
+body.geo-tabbed #geo-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 9;
+  padding: 6px max(8px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px))
+    max(8px, env(safe-area-inset-left, 0px));
+  background: linear-gradient(180deg, rgb(var(--nk-19) / 0.94), rgb(var(--nk-16a) / 0.97));
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border-top: 1px solid rgb(var(--accent) / 0.3);
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.45);
+}
+#geo-tabs button {
+  position: relative;
+  min-height: 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px;
+  font-size: 12px;
+}
+#geo-tabs button svg.tab-icon {
+  display: block;
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+#geo-tabs button.active svg.tab-icon {
+  filter: drop-shadow(0 0 3px rgb(var(--accent) / 0.8));
+}
+#geo-tabs button.active {
+  background: linear-gradient(180deg, rgb(var(--cy-41)), rgb(var(--cy-26)));
+  border-color: rgb(var(--accent));
+  color: #fff;
+  box-shadow:
+    inset 0 -2px 0 rgb(var(--accent)),
+    0 0 14px rgb(var(--accent) / 0.35);
+}
+#geo-tabs button.attention {
+  border-color: rgb(var(--action));
+}
+#geo-tabs .tab-badge {
+  position: absolute;
+  top: 3px;
+  right: 6px;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: rgb(var(--action));
+  color: rgb(var(--nk-17));
+  font-weight: 700;
+  font-size: 11px;
+  line-height: 16px;
+  box-shadow: 0 0 8px rgb(var(--action) / 0.8);
+}
+/* альбом телефона (до 500 px заввишки): кнопки смуги — іконка поруч із підписом, 46 px; заголовка «Геосцена» над
+   мапою немає — 26 px висоти мапі (вкладку «Мапа» підписано смугою; аудит PR #568: на 844 × 390 мапа 226 × 127 → 270 × 152 px) */
+@media (max-height: 500px) {
+  body.geo-tabbed #geo-head {
+    display: none;
+  }
+  #geo-tabs button {
+    min-height: 46px; /* запас над 44: локальний прогін e2e раз дав кнопку, меншу за 44 (не відтворилось) */
+    flex-direction: row;
+    gap: 6px;
+  }
+  body.geo-tabbed main#layout {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  }
+}
+/* п34.4 (Т.353, ADR-0267 П1; рішення власника «Б»): альбом телефона — шапка й смуга забирали 201 px із 320
+   (568 × 320: мапа 142 × 80). Смуга — стовпчик праворуч від низу липкої шапки до низу вікна (--gt-top ставить
+   src/ui/geo-tabs.ts), кнопки — іконка над підписом; шапка — тонша: чипи нижчі, «Наступний крок» — у ряду кнопок
+   (усі цілі — від 44 px); рамки панелей тонші. 568 × 320: мапа 320 × 180 */
+@media (max-height: 500px) and (orientation: landscape) {
+  body.geo-tabbed #geo-tabs {
+    top: var(--gt-top, 0px);
+    left: auto;
+    width: calc(84px + env(safe-area-inset-right, 0px));
+    box-sizing: border-box;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: minmax(46px, 64px);
+    align-content: start;
+    padding: 6px max(6px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) 6px;
+    border-top: 0;
+    border-left: 1px solid rgb(var(--accent) / 0.3);
+    box-shadow: -8px 0 24px rgba(0, 0, 0, 0.45);
+  }
+  #geo-tabs button {
+    flex-direction: column;
+    gap: 2px;
+  }
+  body.geo-tabbed main#layout {
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    padding-right: 92px;
+  }
+  body.geo-tabbed header#topbar {
+    padding: 2px 8px;
+    row-gap: 4px;
+  }
+  body.geo-tabbed.panel-frame header#topbar {
+    border-width: 4px;
+    border-image-width: 4px;
+  }
+  body.geo-tabbed #topbar .chips {
+    flex: 1 1 100%;
+  }
+  body.geo-tabbed #topbar .chip {
+    padding: 1px 7px;
+    line-height: 18px;
+  }
+  body.geo-tabbed #next-step-slot {
+    flex: 1 1 140px;
+  }
+  body.geo-tabbed #next-step {
+    font-size: 12px;
+    line-height: 14px;
+    padding: 2px 8px;
+  }
+  body.geo-tabbed #layout section.panel {
+    padding: 4px;
+  }
+  body.geo-tabbed.panel-frame #layout section.panel {
+    border-width: 8px;
+    border-image-width: 8px;
+  }
+  /* картка навчання — по центру вмісту, лівіше за стовпчик смуги (аудит PR: на 568 × 320 накривала «Мапу») */
+  body.geo-tabbed #tut-card {
+    left: calc(50% - 46px - env(safe-area-inset-right, 0px) / 2);
+    width: min(440px, calc(100vw - 108px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  }
+}

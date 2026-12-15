@@ -21,6 +21,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 // index.html — через ?raw-імпорт (vitest/vite): без node:fs і process.cwd(), тож
 // @types/node не потрібен (ADR-0012 — нових залежностей немає; tsconfig.json не чіпаємо).
 import htmlRaw from '../index.html?raw';
+import { CSS } from './styles/styles';
 // П12.5 (ADR-0065): числа тверджень — з констант каталогів ядра (одне місце
 // правди), не дублі руками.
 import { HEAVY_ARMOR_AP_PENALTY, OPTICS_ACCURACY_BONUS } from './core/workshop';
@@ -1133,14 +1134,14 @@ describeScenario('бойова фокусна зона (П6.3, ADR-0027)', (step
     expect(panel).not.toContain('id="bcontrols"'); // нижня смуга кнопок вилучена (ADR-0066)
     expect(panel.indexOf('id="bctx"')).toBeLessThan(panel.indexOf('id="battle"')); // контекст-стрічка — над бойовищем
     expect(panel.indexOf('id="battle"')).toBeLessThan(panel.indexOf('id="btoolbar"')); // тулбар — збоку бойовища
-    const css = htmlRaw.match(/#battle \{[^}]*\}/)![0];
+    const css = CSS.match(/#battle \{[^}]*\}/)![0];
     expect(css).toContain('width: 100%'); // на ширину фокусної колонки
     expect(css).toContain('max-width: 960px'); // кап 960px — 1:1 buffer 960×960 (П14.3, ADR-0068)
     expect(css).toContain('aspect-ratio: 1'); // квадрат
     // П13.2 (ADR-0066): тулбар вертикальний, плитки — тач-цілі ≥ 44px
-    const tb = htmlRaw.match(/#btoolbar \{[^}]*\}/)![0];
+    const tb = CSS.match(/#btoolbar \{[^}]*\}/)![0];
     expect(tb).toContain('flex-direction: column');
-    const tbBtn = htmlRaw.match(/#btoolbar button \{[^}]*\}/)![0];
+    const tbBtn = CSS.match(/#btoolbar button \{[^}]*\}/)![0];
     expect(tbBtn).toContain('min-height: 48px');
     const cv = $('battle') as HTMLCanvasElement;
     expect(cv.width).toBe(960); // buffer 960×960: BCELL 48 × 20 клітинок (П14.3, ADR-0068)
