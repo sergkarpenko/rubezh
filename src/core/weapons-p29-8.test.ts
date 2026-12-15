@@ -204,7 +204,7 @@ describe('п29.8: струмінь «Гейзера»', () => {
     expect(st.log).toEqual([]);
   });
 
-  it('бот загону з «Гейзером» не стає в дозор і не падає (з п29.11 — `jetStep`, тести — bot-p29-11.test.ts)', () => {
+  it('бот загону з «Гейзером» не стає в дозор і не падає (з п29.11 — `jetStep`, тести — ai-bot.test.ts)', () => {
     const st = battle([op('p0', at(0, 0), STEAM_GUN), foe('a0', at(19, 19))]);
     expect(() => botTurn(st, undefined, true)).not.toThrow();
     expect(st.units[0].overwatch).toBe(false);
