@@ -6,6 +6,7 @@
 // (кожна друга «Алхімічна» — ще одна, brewLines), склад витратників і три рецепти з «Зварити».
 // Логіка — виклики src/core/workshop (ADR-0002); HTML — рядком, дії — делегуванням за id кнопки (base-view.ts).
 
+import { itemAt } from '../core/lookup';
 import { alchemyLevel, brewLines, brewTicks as planBrewTicks, forgeTicks } from '../core/base';
 import { ALL_FORGE_WEAPONS, WEAPON_MOD_IDS, isForgeWeapon, type ForgeWeaponId, type WeaponModId } from '../core/weapons';
 import {
@@ -175,7 +176,7 @@ const STORE_HINT = 'Видача — перед вильотом і в рост�
 
 function queueHtml(party: Party): string {
   const w = party.workshop;
-  const a = w.queue[0];
+  const a = w.queue.at(0);
   // п38.4 (ADR-0275 п. 4): обгортка .rc-sec — альбом телефона ставить чергу й склад поруч із вкладками (index.html)
   let html =
     '<div class="rc-sec rc-sec-queue"><div class="rc-lbl">Черга</div><div class="rc-row" id="forge-queue">' +
@@ -366,7 +367,7 @@ export function alchemyCardHtml(party: Party, st: ForgeCardState, busy: boolean,
   const double = alchemyLevel(party.base) >= CAULDRON_DOUBLE_LEVEL;
   let side = '<div class="meta">' + esc(effect) + '</div><div class="rc-lbl">Варіння · черг ' + lines + '</div>';
   for (let i = 0; i < lines; i++) {
-    const o = w.brew[i];
+    const o = itemAt(w.brew, i); // п53.3: ліній варіння може бути більше, ніж замовлень
     side +=
       '<div class="rc-row" id="brew-line-' +
       i +

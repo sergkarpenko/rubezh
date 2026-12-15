@@ -5,6 +5,7 @@
 // застосунку (party/mission/gameOver) модуль знає лише через Deps-інтерфейс;
 // логіка ядра — виклики src/core, DOM — через хелпер el (src/ui/dom.ts).
 
+import { itemAt } from '../core/lookup';
 import { dayLevel, paintDaylight } from './daylight';
 import { hireCutPct, sensorRadar } from '../core/base';
 import { gateKeyDone, gateOpen } from '../core/assault';
@@ -61,8 +62,9 @@ import {
   interceptorCount,
   type SoldierEquipment,
   type SoldierItemId,
+  equipmentOf,
 } from '../core/workshop';
-import { readySoldiers } from '../core/squad';
+import { readySoldiers, careerOf, hospitalTicks } from '../core/squad';
 import type { Party } from '../core/save';
 import { gunModuleEffect, itemEffect } from './effects';
 import {
@@ -133,7 +135,7 @@ export function gateCell(party: Pick<Party, 'geo'>): Vec2 {
 // видається (встановлюється на перехоплювач). У бою/банкрутстві — 0 (main.ts).
 // п29.10 (ADR-0244): боєць у броні — легкій чи важкій (друга не видається, equipItem ядра)
 export function wearsArmor(party: Party, id: string): boolean {
-  const eq = party.workshop.equipped[id];
+  const eq = equipmentOf(party.workshop, id);
   return eq?.armor === true || eq?.light === true;
 }
 
@@ -141,7 +143,7 @@ export function readyToIssue(party: Party): number {
   let n = 0;
   for (const [itemId, slot] of EQUIP_ITEMS) {
     if (slot === 'armor' || slot === 'light') continue;
-    const without = party.roster.soldiers.filter((soldier) => party.workshop.equipped[soldier.id]?.[slot] !== true).length;
+    const without = party.roster.soldiers.filter((soldier) => equipmentOf(party.workshop, soldier.id)?.[slot] !== true).length;
     n += Math.min(party.workshop.store[itemId], without);
   }
   // п29.10 (аудит PR #619): броня одна на бійця — легка й важка разом, лише тим, хто без жодної
@@ -392,7 +394,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     const f = activeFighter(party); // п19.4: той, хто в бою, інакше перший у погоні
     el('ictx').classList.toggle('hidden', f === null);
     if (f === null) return;
-    el('ictx-target').textContent = f.targetId === null || f.targetId === undefined ? '—' : probeNo(f.targetId); // Т.218: «№N»
+    el('ictx-target').textContent = f.targetId == null ? '—' : probeNo(f.targetId); // Т.218: «№N»
     el('ictx-status').textContent = f.status;
     el('ictx-round').textContent = f.status === 'бій' ? String(party.intercept.round) : '—';
     el('ictx-fighter').textContent = (party.intercept.fighters.length > 1 ? f.id + ' · ' : '') + 'HP ' + f.hp + '/' + FIGHTER_MAX_HP;
@@ -426,7 +428,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     const log = party.geo.log;
     let i = log.length - 1;
     while (i >= 0 && !['intercept_start', 'intercept_aborted', 'intercept_break_off'].includes(log[i].type)) i--;
-    const last = log[i];
+    const last = itemAt(log, i); // п53.3: i = −1, коли перехоплень у журналі не було
     // Не показуємо пошкодження, яке вже відремонтовано (аудит PR #340). Т.51: для причин probe_landed/probe_lost
     // рядок показуємо лише поки зонд із події ще в geo.probes. п19.4: «відремонтовано» — у перехоплювача з події.
     const owner =
@@ -466,7 +468,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     const fighting = fighterInBattle(party.intercept);
     const key = fighting === null ? null : fighting.id + ':' + String(party.intercept.activeProbeId);
     if (key !== null && key !== shownBattle)
-      document.getElementById('fighter-card-' + fighting!.id)?.scrollIntoView?.({ block: 'nearest' });
+      document.getElementById('fighter-card-' + fighting!.id)?.scrollIntoView?.({ block: 'nearest' }); // eslint-disable-line @typescript-eslint/no-unnecessary-condition -- п53.3: jsdom тестів не має scrollIntoView
     shownBattle = key;
   }
 
@@ -765,12 +767,12 @@ export function createPanels(deps: PanelsDeps): Panels {
     // п30.5 (ADR-0250; рішення власника «Як в ADR»): доктрина зі щаблем і клятва загону
     const dec = squadDecisionLine(party.campaign);
     const rows = soldiers.map((s) => {
-      const heal = party.roster.hospital[s.id];
+      const heal = hospitalTicks(party.roster, s.id);
       // п21.4 (ADR-0178): клас рядка з бюстом — відступ під бюст 40 px без `:has()` (аудит PR #541)
       const className = portraitCell(s.id) !== null ? 'soldier with-pt' : 'soldier';
       // п16.4 (ADR-0147 п. 6, EARS 8; рішення власника «А. Три рядки»): ім'я «позивний», шеврон, звання,
       // роль, HP, вбивства; під ними — біографія і досвід до наступного звання
-      const career = party.roster.careers[s.id];
+      const career = careerOf(party.roster, s.id);
       const rank = career ? rankOf(career.xp) : 0;
       const role = career ? roleLabel(career) : '';
       const html =
@@ -808,7 +810,7 @@ export function createPanels(deps: PanelsDeps): Panels {
       // П12.5 (ADR-0065): підказка спорядження несе числовий ефект ДО дії —
       // «зараз → стане» цього оперативника, числа з констант (effects.ts).
       // П12.6: назви предметів — з каталогу (ідентифікатор — не відображення).
-      const eq = party.workshop.equipped[s.id];
+      const eq = equipmentOf(party.workshop, s.id);
       const tiles = EQUIP_ITEMS.map(([itemId, slot]): EquipTileView => {
         const on = eq?.[slot] === true;
         // п45.2 (Т.443, ADR-0285 М1): плитка-перемикач, як у вікні перед вильотом (item-toggle.ts) — картинка,

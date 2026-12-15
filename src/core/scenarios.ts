@@ -230,7 +230,7 @@ export function scenarioSave(id: ScenarioId): string {
 
 // Збірка сейва за описом сценарію (окремо — для тесту віхи, якої немає).
 export function buildScenarioSave(sc: Scenario): string {
-  let found: Readonly<Party> | null = null;
+  const found: Readonly<Party>[] = []; // п53.3: масив, бо присвоєння в колбеку until tsc не бачить
   simulateParty(sc.seed, sc.preset, {
     policy: CAMPAIGN_POLICY,
     maxDays: SCENARIO_MAX_DAYS,
@@ -238,12 +238,13 @@ export function buildScenarioSave(sc: Scenario): string {
     ...(sc.third ? { third: true } : {}),
     until: (p) => {
       if (!sc.until(p)) return false;
-      found = p;
+      found.push(p);
       return true;
     },
   });
-  if (found === null) throw new Error(`Сценарій «${sc.title}»: віхи не досягнуто за ${SCENARIO_MAX_DAYS} діб`);
-  return serializeParty(found);
+  const party = found.at(0);
+  if (party === undefined) throw new Error(`Сценарій «${sc.title}»: віхи не досягнуто за ${SCENARIO_MAX_DAYS} діб`);
+  return serializeParty(party);
 }
 
 // Партія сценарію — через сейв: стан той самий, що після «Завантажити».

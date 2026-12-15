@@ -15,6 +15,7 @@
 // від неї — надбавка ворогів (holdEnemies, campaign.ts) і рядок «Протримались N діб». Кінець — як поразка в кампанії.
 // ADR-0002: чисте ядро; ADR-0003: RNG не викликається.
 
+import { itemAt } from './lookup';
 import { DEFAULT_PRESET, campaignScore, type CampaignState, type DifficultyPreset, type ThirdGoalState } from './campaign';
 import type { GameState } from './combat';
 import { geoDay } from './geo';
@@ -91,7 +92,7 @@ export function finaleOpen(party: Pick<Party, 'campaign' | 'geo'>): boolean {
 export function sortieTurns(state: Pick<GameState, 'turn' | 'log'>): number {
   let i = state.log.length - 1;
   while (i >= 0 && state.log[i].type === 'jammed') i--;
-  const e = state.log[i];
+  const e = itemAt(state.log, i); // п53.3: i = −1, коли журнал порожній або весь із «jammed»
   return e !== undefined && e.type === 'turn' && e.side === 'player' && state.turn > 1 ? state.turn - 1 : state.turn;
 }
 
@@ -176,7 +177,7 @@ export function validThird(
   c: { status: unknown; second?: unknown; defeatDay?: unknown; betrayal?: unknown; siege?: unknown }
 ): boolean {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
-  const s = c.second as { score?: unknown; victoryDay?: unknown } | undefined;
+  const s = c.second as { score?: unknown; victoryDay?: unknown } | null | undefined;
   if (s === undefined || s === null || s.score === null || s.score === undefined) return false;
   const t = v as Record<string, unknown>;
   const n = t.sorties;

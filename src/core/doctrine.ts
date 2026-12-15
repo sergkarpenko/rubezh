@@ -9,10 +9,11 @@
 // Ядро бою знає лише числа (BattleDoctrine, combat.ts): їх готує deployDoctrine з ролей і зброї загону.
 // ADR-0002: чисте ядро; ADR-0003: RNG не викликається.
 
+import { entryOf } from './lookup';
 import type { BattleDoctrine, Unit, UnitItems, UnitRole } from './combat';
 import { SOLDIER_ROLES, type SoldierRole } from './career';
 import { SHOTGUN, SNIPER_RIFLE } from './weapons';
-import type { Roster } from './squad';
+import { careerOf, type Roster } from './squad';
 
 export const DOCTRINE_IDS = ['assault', 'watch', 'techno'] as const;
 export type DoctrineId = (typeof DOCTRINE_IDS)[number];
@@ -54,8 +55,9 @@ export function deployDoctrine(
       if (tier === 2 && u.weapon.name === SHOTGUN.name) acc[u.id] = DOCTRINE_ACCURACY;
     } else if (c.doctrine === 'watch') {
       if (role(u) === 'sniper' || u.weapon.name === SNIPER_RIFLE.name) acc[u.id] = DOCTRINE_ACCURACY;
-    } else if (tier === 2 && items !== undefined && role(u) === 'medic' && !items[u.id]?.medkit) {
-      items[u.id] = { ...(items[u.id] ?? { grenade: false }), medkit: true, gift: true };
+    } else if (tier === 2 && items !== undefined && role(u) === 'medic') {
+      const own = entryOf(items, u.id); // п53.3: боєць без витратників запису не має
+      if (!own?.medkit) items[u.id] = { ...(own ?? { grenade: false }), medkit: true, gift: true };
     }
   }
   if (Object.keys(ap).length > 0) d.ap = ap;
@@ -69,7 +71,7 @@ export function deployDoctrine(
 export function botDoctrine(roster: Pick<Roster, 'soldiers' | 'careers'>): DoctrineId {
   const count: Record<SoldierRole, number> = { assault: 0, sniper: 0, medic: 0 };
   for (const s of roster.soldiers) {
-    const r = roster.careers[s.id]?.role;
+    const r = careerOf(roster, s.id)?.role;
     if (r) count[r] += 1;
   }
   const best = SOLDIER_ROLES.reduce((a, r) => (count[r] > count[a] ? r : a), SOLDIER_ROLES[0]);

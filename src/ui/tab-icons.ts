@@ -24,7 +24,7 @@ export function decorateIcons(root: ParentNode = document): void {
   for (const node of Array.from(root.querySelectorAll<HTMLElement>('[data-icon]'))) {
     const name = node.dataset.icon as IconName;
     if (!(name in ICONS) || node.querySelector(':scope > svg') !== null) continue;
-    if (node.tagName === 'BUTTON') setIconText(node, name, node.textContent ?? '');
+    if (node.tagName === 'BUTTON') setIconText(node, name, node.textContent);
     else node.insertBefore(createIcon(name, 'h-icon'), node.firstChild);
   }
 }

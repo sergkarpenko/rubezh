@@ -322,7 +322,7 @@ export function moduleMaxLevel(id: ModuleId): number {
 // Місце модуля: перше приміщення виду (за номером), інакше типове місце, якщо вільне, інакше перше вільне.
 export function modulePlace(plan: BasePlan, id: ModuleId): number | undefined {
   const kind = MODULE_KIND[id];
-  const own = roomsOf(plan, kind)[0];
+  const own = roomsOf(plan, kind).at(0);
   if (own) return own.place;
   if (plan.build !== null && plan.build.kind === kind && plan.places[plan.build.place] === null) return plan.build.place;
   const free = (p: number): boolean => plan.places[p] === null && plan.build?.place !== p;

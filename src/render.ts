@@ -14,6 +14,7 @@
 // анімація лише відтворює результат поверх фактичного стану: лог бою
 // байт-у-байт незмінний, RNG не викликається, туман (видимість) вирішує викликаюч.
 
+import { entryOf } from './core/lookup';
 import {
   ENEMY_LOOK,
   BOSS_FRAME,
@@ -187,7 +188,7 @@ function rasterSprite(def: PixelSprite): { img: CanvasImageSource; w: number; h:
   for (let y = 0; y < h; y++) {
     const row = def.rows[y] ?? '';
     for (let x = 0; x < row.length; x++) {
-      const color = def.palette[row.charAt(x)];
+      const color = entryOf(def.palette, row.charAt(x)); // п53.3: символ поза палітрою — прозора клітинка
       if (color !== undefined) {
         g.fillStyle = color;
         g.fillRect(x, y, 1, 1); // один піксель матриці
@@ -2663,7 +2664,7 @@ export interface PathPreview {
   cover?: 'half' | 'full' | null; // п20.5: щиток укриття на клітинці цілі (previewCover); без поля — без щитка
 }
 export function drawPathPreview(ctx: CanvasRenderingContext2D, p: PathPreview): void {
-  const goal = p.path[p.path.length - 1];
+  const goal = p.path.at(-1);
   if (!goal) return;
   const mid = (c: { x: number; y: number }): [number, number] => [c.x * p.cell + p.cell / 2, c.y * p.cell + p.cell / 2];
   const color = p.affordable ? PATH_OK : PATH_SHORT;

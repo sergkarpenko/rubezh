@@ -303,13 +303,13 @@ export function cardHtml(party: Party, place: number, busy: boolean, confirm: bo
   }
   const room = plan.places[place];
   if (room === null) {
-    let poor = false;
-    const tiles = BUILD_KINDS.map((kind) => {
-      const price = buildPrice(plan, party.research, place, kind, preset);
+    const prices = BUILD_KINDS.map((kind) => buildPrice(plan, party.research, place, kind, preset));
+    const poor = prices.some((price) => price !== undefined && money < price); // п53.3: не присвоєнням у колбеку — tsc його не бачить
+    const tiles = BUILD_KINDS.map((kind, i) => {
+      const price = prices[i];
       const why =
         buildBlocker(plan, party.research, place, kind) ??
         (price !== undefined && money < price ? 'Недостатньо кредитів (ціна ' + price + ')' : null);
-      if (price !== undefined && money < price) poor = true;
       return buttonHtml(
         {
           id: 'bv-build-' + kind,

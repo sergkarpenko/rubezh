@@ -21,7 +21,7 @@ export default tseslint.config(
     },
   },
   {
-    // Т.503 (п53.2, ADR-0294): лінт з типами для src — вичерпність switch і зайві приведення типів;
+    // Т.503 (п53.2, ADR-0294): лінт з типами для src — вичерпність switch, зайві приведення типів і (Т.504) зайві умови;
     // complexity 40 — нова функція понад поріг є помилкою, наявні 17 — точкові винятки (5 — з кроком, що їх зніме, 12 — виняток ADR-0294).
     // Тип береться з наявного tsconfig.json (projectService), сам tsconfig.json не змінюється.
     // Тести поза блоком: у них 410 зайвих приведень і дві «broken» складністю > 40 (вимір Т.503) — окремим кроком.
@@ -34,6 +34,10 @@ export default tseslint.config(
       '@typescript-eslint/switch-exhaustiveness-check': 'error',
       '@typescript-eslint/no-unnecessary-type-assertion': 'error',
       complexity: ['error', 40],
+      // Т.504 (п53.3): зайва умова — помилка. Доступ за id чи індексом, якого може не бути, — через entryOf / itemAt
+      // (src/core/lookup.ts), careerOf, hospitalTicks, equipmentOf або .at(); потрібну перевірку, якої типи не бачать
+      // (старий Safari, jsdom, зміна стану у виклику), — точковий виняток із причиною.
+      '@typescript-eslint/no-unnecessary-condition': 'error',
     },
   },
   {

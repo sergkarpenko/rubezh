@@ -11,7 +11,7 @@ import { baseTick, hireCutPct, sensorRadar } from './core/base';
 import { tabStop } from './ui/tab-stop';
 import { advanceTime, geoClock, geoDay } from './core/geo';
 import { SCENARIOS, scenarioParty, type ScenarioId } from './core/scenarios';
-import { chooseBranch, chooseRole, hireSoldier, hospitalTick, isBankrupt, readySoldiers } from './core/squad';
+import { chooseBranch, chooseRole, hireSoldier, hospitalTick, isBankrupt, readySoldiers, careerOf } from './core/squad';
 import { completeAssault } from './core/assault';
 import { awaitingBranch, awaitingRole, type CareerBranch, type SoldierRole } from './core/career';
 import { branchDialogHtml, roleDialogHtml } from './ui/roles';
@@ -357,7 +357,7 @@ const journalUI = createJournal({
   unitFace: (id) => {
     const u = ui.mission?.state.units.find((x) => x.id === id);
     if (u === undefined || u.objective === true || id === 'anchor' || id === 'gen') return null;
-    if (u.side === 'player') return activeParty().roster.careers[id] === undefined ? null : portraitHtml(id, 24, 'jf' + faceNo++ + '-');
+    if (u.side === 'player') return careerOf(activeParty().roster, id) === undefined ? null : portraitHtml(id, 24, 'jf' + faceNo++ + '-');
     return '<span class="j-ef" style="' + enemyFaceStyle(u.kind ?? 'demon', u.name) + '"></span>';
   },
 });
@@ -394,7 +394,7 @@ function stopLines(p: Party, stop: StopFacts): string[] {
   }
   for (const id of stop.recovered) {
     const s = p.roster.soldiers.find((u) => u.id === id);
-    const c = p.roster.careers[id];
+    const c = careerOf(p.roster, id);
     if (s !== undefined) out.push('У строю: ' + s.name + (c ? ' «' + c.callsign + '»' : ''));
   }
   return out;
@@ -836,7 +836,7 @@ function interceptAnims(e: InterceptEvent): Anim[] {
   if (e.type === 'intercept_move') {
     const points = geoTrailPoints(party.geo.log);
     const queued = geoAnim.queued();
-    const last = queued[queued.length - 1];
+    const last = queued.at(-1);
     const same =
       last !== undefined &&
       last.kind === 'gtrail' &&
@@ -935,6 +935,7 @@ function startPendingAssault(p: Party): boolean {
     return false;
   }
   battle.launchAssault();
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- п53.3: launchAssault() відкриває бій (ui.mission), звуження tsc після виклику не скидає
   return ui.mission !== null;
 }
 
@@ -1019,7 +1020,7 @@ function promptRole(): void {
   if (party === null || ui.mission !== null || !partyOnScreen || !box.classList.contains('hidden')) return;
   const p = party;
   const pending = (id: string): boolean => {
-    const c = p.roster.careers[id];
+    const c = careerOf(p.roster, id);
     return c !== undefined && (awaitingRole(c) || awaitingBranch(c) !== null);
   };
   const s = p.roster.soldiers.find((x) => pending(x.id));
@@ -1149,6 +1150,7 @@ if (typeof document !== 'undefined') {
       (f) => (stop = f)
     );
     renderAll(); // журнал пише рядки подій прогону — плашка бере ті самі
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- п53.3: прогін міг відкрити бій (ui.mission) — звуження tsc після виклику не скидає
     if (stop !== null && ui.mission === null && !gameOver) stopBanner?.show(geoClock(p.geo), stopLines(p, stop));
   };
   el('btn-day').onclick = () => runClock('day');
@@ -1385,6 +1387,7 @@ if (typeof document !== 'undefined') {
       else if (id === 'end') input.endPlayerTurn();
       // П13.3 (ADR-0067): «Авто»/«Стоп» — після зупинки драйвера плитка
       // оновлює підпис («Стоп» → «Авто») одразу; старт оновлює сам (крок).
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- п53.3: перелік кнопок вичерпано, але явна перевірка не пустить сюди мовчки нову кнопку
       else if (id === 'auto-battle') {
         autoBattle.toggle();
         battle.renderBattle();
@@ -1451,9 +1454,9 @@ if (typeof document !== 'undefined') {
     { capture: true, passive: true }
   );
   document.addEventListener('click', (e) => {
-    if (ui.mission === null && (e.target as Element | null)?.closest?.('#geo-tabs') != null) tutorialObserve();
+    if (ui.mission === null && e.target instanceof Element && e.target.closest('#geo-tabs') !== null) tutorialObserve();
     // п41.6 (Т.412): вкладка «Вузол» чи «Місто · База» відкрили картину бази — картка поради стає повз підсвічене приміщення
-    if (ui.mission === null && (e.target as Element | null)?.closest?.('#geo-tabs, #geo-view') != null) tutorial.place();
+    if (ui.mission === null && e.target instanceof Element && e.target.closest('#geo-tabs, #geo-view') !== null) tutorial.place();
   });
   // аудит PR #569: вікно відкрилось чи закрилось без renderAll («Меню», «Налаштування») — картку сховати чи повернути
   const overlayWatch = new MutationObserver(() => tutorialObserve());

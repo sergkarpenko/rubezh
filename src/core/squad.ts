@@ -221,10 +221,20 @@ export function missionSquad(roster: Roster, size: number = SQUAD_SPAWN.length):
   return squad;
 }
 
+// п53.3: кар'єра оперативника за id — запису може не бути (прибулець, загиблий, чужий id), тип це каже.
+export function careerOf(roster: Pick<Roster, 'careers'>, id: string): SoldierCareer | undefined {
+  return roster.careers[id];
+}
+
+// п53.3: тики лікарні оперативника за id; поза лікарнею — undefined.
+export function hospitalTicks(roster: Pick<Roster, 'hospital'>, id: string): number | undefined {
+  return roster.hospital[id];
+}
+
 // Боєготові солдати: живі, поза лікарнею (ADR-0021). Порядок — як у ростері
 // (ветерани перші, новобранці останніми).
 export function readySoldiers(roster: Roster): Unit[] {
-  return roster.soldiers.filter((s) => roster.hospital[s.id] === undefined);
+  return roster.soldiers.filter((s) => hospitalTicks(roster, s.id) === undefined);
 }
 
 // Тік лікарні разом із геосценою (ADR-0021): відлік одужання поранених.
@@ -232,7 +242,7 @@ export function readySoldiers(roster: Roster): Unit[] {
 // Детермінізм: порядок фіксований за ростером, жодного RNG.
 export function hospitalTick(roster: Roster): void {
   for (const s of roster.soldiers) {
-    const left = roster.hospital[s.id];
+    const left = hospitalTicks(roster, s.id);
     if (left === undefined) continue;
     if (left <= 1) {
       delete roster.hospital[s.id];
@@ -308,7 +318,7 @@ export function applyMissionResult(roster: Roster, state: GameState, healPct = 1
   for (const u of deployed) {
     const rec = roster.soldiers.find((s) => s.id === u.id);
     if (!rec) throw new Error('Оперативник не з цього ростеру: ' + u.id);
-    const career = roster.careers[rec.id];
+    const career = careerOf(roster, rec.id);
     if (!career) throw new Error("Немає кар'єри оперативника: " + rec.id);
     if (!u.alive) {
       roster.soldiers = roster.soldiers.filter((s) => s.id !== u.id);
@@ -341,7 +351,7 @@ export function applyMissionResult(roster: Roster, state: GameState, healPct = 1
 export function deployRoles(roster: Roster, squad: Unit[]): Record<string, UnitRole> | null {
   const roles: Record<string, UnitRole> = {};
   for (const u of squad) {
-    const career = roster.careers[u.id];
+    const career = careerOf(roster, u.id);
     const role = career?.role;
     if (!role) continue;
     // п22.2: спеціалізація «Сержанта» — лише за наявності (без неї запис як до п22.2)
@@ -355,7 +365,7 @@ export function deployRoles(roster: Roster, squad: Unit[]): Record<string, UnitR
 // Вибір ролі (ADR-0147 п. 5, 13): лише оперативник ростеру, що чекає вибору
 // (звання «Боєць» і вище без ролі); роль назавжди.
 export function chooseRole(roster: Roster, id: string, role: SoldierRole): void {
-  const career = roster.careers[id];
+  const career = careerOf(roster, id);
   if (!career || !roster.soldiers.some((s) => s.id === id)) throw new Error('Оперативника немає в ростері: ' + id);
   if (!SOLDIER_ROLES.includes(role)) throw new Error('Невідома роль: ' + String(role));
   if (career.role !== null) throw new Error('Роль уже обрано: ' + id);
@@ -369,7 +379,7 @@ export function chooseRole(roster: Roster, id: string, role: SoldierRole): void 
 export function botRole(roster: Roster): SoldierRole {
   const count: Record<SoldierRole, number> = { assault: 0, sniper: 0, medic: 0 };
   for (const s of roster.soldiers) {
-    const c = roster.careers[s.id];
+    const c = careerOf(roster, s.id);
     if (c && c.role !== null && rankOf(c.xp) >= ROLE_RANK) count[c.role] += 1;
   }
   let best = SOLDIER_ROLES[0];
@@ -382,7 +392,7 @@ export function botRole(roster: Roster): SoldierRole {
 export function assignBotRoles(roster: Roster): string[] {
   const assigned: string[] = [];
   for (const s of roster.soldiers) {
-    const c = roster.careers[s.id];
+    const c = careerOf(roster, s.id);
     if (!c || !awaitingRole(c)) continue;
     chooseRole(roster, s.id, botRole(roster));
     assigned.push(s.id);
@@ -395,7 +405,7 @@ export function assignBotRoles(roster: Roster): string[] {
 // Вибір гілки: лише розвилка, що чекає (`awaitingBranch`), і лише її варіант;
 // гілка назавжди, прирости — у запис юніта ростеру (`applyBranchBonus`).
 export function chooseBranch(roster: Roster, id: string, branch: CareerBranch): void {
-  const career = roster.careers[id];
+  const career = careerOf(roster, id);
   const soldier = roster.soldiers.find((s) => s.id === id);
   if (!career || !soldier) throw new Error('Оперативника немає в ростері: ' + id);
   const tier = awaitingBranch(career);
@@ -410,7 +420,7 @@ export function chooseBranch(roster: Roster, id: string, branch: CareerBranch): 
 // порядок каталогу `CAREER_TREE`. Без RNG (ADR-0003).
 export function botBranch(roster: Roster, career: SoldierCareer, tier: BranchTier): CareerBranch {
   const options = branchOptions(career, tier);
-  const count = (b: CareerBranch) => roster.soldiers.filter((s) => roster.careers[s.id]?.branches?.[tier] === b).length;
+  const count = (b: CareerBranch) => roster.soldiers.filter((s) => careerOf(roster, s.id)?.branches?.[tier] === b).length;
   let best = options[0];
   for (const b of options) if (count(b) < count(best)) best = b;
   return best;
@@ -421,7 +431,7 @@ export function botBranch(roster: Roster, career: SoldierCareer, tier: BranchTie
 export function assignBotBranches(roster: Roster): string[] {
   const assigned: string[] = [];
   for (const s of roster.soldiers) {
-    const c = roster.careers[s.id];
+    const c = careerOf(roster, s.id);
     if (!c) continue;
     for (let tier = awaitingBranch(c); tier !== null; tier = awaitingBranch(c)) {
       chooseBranch(roster, s.id, botBranch(roster, c, tier));

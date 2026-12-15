@@ -10,6 +10,8 @@
 // дії дають ті самі картки й наслідки. Звільнення оперативника гравцем у грі немає (fireSoldier без виклику),
 // тож «hired більше за живих» — загибель.
 
+import { itemAt } from './lookup';
+import { careerOf } from './squad';
 import { rankOf, VETERAN_RANK } from './career';
 import { spend } from './economy';
 import { PATRON_LOSS_PCT, REGION_IDS, TRUST_BONUS_MIN, bonusActive, patronOf, type RegionId } from './regions';
@@ -236,7 +238,7 @@ function logTriggers(party: StoryParty, from: number): Set<string> {
 // Перший оперативник ростеру (за порядком) зі званням не нижче rank — або null.
 function soldierWithRank(party: StoryParty, rank: number): string | null {
   for (const s of party.roster.soldiers) {
-    const c = party.roster.careers[s.id];
+    const c = careerOf(party.roster, s.id);
     if (c && rankOf(c.xp) >= rank) return s.id;
   }
   return null;
@@ -465,7 +467,7 @@ export function chooseStory(party: Pick<Party, 'econ' | 'geo' | 'campaign'>, sto
   const e = currentStory(story);
   const options = storyChoices(story);
   if (e === null || options === null) throw new Error('Поточна картка без вибору');
-  const fx = options[option];
+  const fx = itemAt(options, option); // п53.3: номер варіанта — з кнопки чи тесту, може бути поза переліком
   if (fx === undefined) throw new Error('Невідомий варіант вибору: ' + String(option));
   if (!canChoose(party, fx)) throw new Error('Недостатньо кредитів для цього вибору');
   // п36.7 (ADR-0270 п. 5): звинувачення — наслідки й подія журналу в ядрі «Зради»; вибору вже немає — лише знято

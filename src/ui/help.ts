@@ -794,6 +794,7 @@ function speakersRowHtml(): string {
 }
 function storyHtml(): string {
   const sp = STORY_SPEAKERS;
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- п53.3: текст під чинне значення сталої; зміниться стала — спрацює загальна гілка
   const retry = SEAL_RETRY_MINUTES === 1440 ? 'через добу' : 'через ' + hoursText(SEAL_RETRY_MINUTES / 60);
   return (
     '<div class="help-cols hidden" id="help-story" role="tabpanel">' +
@@ -914,6 +915,7 @@ function thirdGoalHtml(retry: string): string {
     retry +
     '.</li>' +
     '<li><b>Джерело Голосу</b> — після ' +
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- п53.3: текст під чинне значення сталої; зміниться стала — спрацює загальна гілка
     (SORTIES === 3 ? 'трьох' : String(SORTIES)) +
     ' вилазок: Аватар Голосу (HP ' +
     av.hp +
@@ -1036,6 +1038,7 @@ function afterCampaignHtml(): string {
   return (
     '<div><h3>Після кампанії</h3><ul>' +
     '<li><b>«Нова гра+»</b> після третьої перемоги: нова партія з ' +
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- п53.3: текст під чинне значення сталої; зміниться стала — спрацює загальна гілка
     (NG_PLUS_VETERANS === 3 ? 'трьома' : String(NG_PLUS_VETERANS)) +
     ' ветеранами й протоколами, щабель до НГ+' +
     NG_PLUS_MAX +

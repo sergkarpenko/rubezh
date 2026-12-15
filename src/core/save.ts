@@ -25,7 +25,8 @@ import { copySiege, validSiege, type SiegeState } from './siege';
 import { mulberry32, type StatefulRng, type Unit, type Vec2 } from './combat';
 import { isForgeWeapon, isWeaponMod, moduleFits, weaponWith, type ForgeWeaponId, type WeaponModId } from './weapons';
 import { WORLD_H, WORLD_W, createGeoGame, geoDay, type GeoEvent, type GeoState, type Probe } from './geo';
-import { createRoster, type Roster } from './squad';
+import { careerOf, createRoster, type Roster } from './squad';
+import { entryOf } from './lookup';
 import {
   applyRankBonus,
   CAREER_TREE,
@@ -480,10 +481,12 @@ function validIncidents(v: unknown, geo: GeoSave, pairOk: boolean): boolean {
     if (m === null || Number(m[1]) >= (s.nextId as number) || ids.has(i.id as string)) return false;
     ids.add(i.id as string);
     if (i.pair !== undefined) {
-      const mate = (s.list as Partial<Incident>[]).find((o) => o !== i && o !== null && typeof o === 'object' && o.id === i.pair);
+      const mate = (s.list as (Partial<Incident> | null)[]).find(
+        (o): o is Partial<Incident> => o !== i && o !== null && typeof o === 'object' && o.id === i.pair
+      );
       if (!pairOk || mate === undefined || mate.pair !== i.id || mate.region === i.region || mate.spawnedAt !== i.spawnedAt) return false;
     }
-    const p = i.pos;
+    const p = i.pos as Vec2 | null | undefined; // п53.3: з диска — і null
     return (
       INCIDENT_TYPES.includes(i.type as IncidentType) &&
       REGION_IDS.includes(i.region as RegionId) &&
@@ -778,6 +781,10 @@ function fail(msg: string): never {
   throw new Error(msg);
 }
 
+/* eslint-disable @typescript-eslint/no-unnecessary-condition --
+   п53.3: розбір недовіреного JSON — дані з диска приведені до SaveData, тож перевірки null, відсутніх полів і чужих
+   значень лінт вважає зайвими, хоча вони ловлять пошкоджений сейв. Знімає п53.8 (#895): parseSave — міграції кроками,
+   потім одна перевірка чинного формату з типом `unknown`. */
 // Розбір JSON-рядка у валідований SaveData. Будь-яка проблема — throw
 // з українським текстом; частковий стан не виникає (валідація до конструювання).
 // eslint-disable-next-line complexity -- Т.503 (п53.2): знімає п53.8 (міграції кроками)
@@ -1022,6 +1029,7 @@ function parseSave(json: string): SaveData {
   if (data.version === SAVE_VERSION && !validStory(st.story, st.geo.log.length)) fail('Пошкоджені дані збереження: сюжетні картки');
   return data;
 }
+/* eslint-enable @typescript-eslint/no-unnecessary-condition */
 
 // п29.8 (ADR-0242): зброя з модулем на складі — зброя «Кузні» → модуль, що пасує, → ціле число > 0; хоч один запис.
 function validModded(m: unknown): boolean {
@@ -1040,12 +1048,12 @@ function validModded(m: unknown): boolean {
 }
 
 // п29.9 (ADR-0243): боєць носить одну броню — легку або важку.
-function validArmor(equipped: Record<string, SoldierEquipment> | undefined): boolean {
-  return Object.values(equipped ?? {}).every((eq) => !(eq?.armor && eq?.light));
+function validArmor(equipped: Readonly<Record<string, SoldierEquipment | null>> | undefined): boolean {
+  return Object.values(equipped ?? {}).every((eq) => !(eq?.armor && eq.light));
 }
 
 // п29.8: модуль у записі екіпірування — лише на зброї «Кузні», якій пасує.
-function validWeaponMods(equipped: Record<string, SoldierEquipment> | undefined): boolean {
+function validWeaponMods(equipped: Readonly<Record<string, SoldierEquipment | null>> | undefined): boolean {
   return Object.values(equipped ?? {}).every(
     (eq) =>
       eq?.mod === undefined || (isWeaponMod(eq.mod) && eq.weapon !== undefined && isForgeWeapon(eq.weapon) && moduleFits(eq.weapon, eq.mod))
@@ -1064,12 +1072,13 @@ const FIGHTER_STATUSES: readonly string[] = ['на базі', 'погоня', '�
 function validFighters(list: unknown): boolean {
   if (!Array.isArray(list) || list.length < 1 || list.length > MAX_FIGHTERS) return false;
   let prev = 0;
-  for (const f of list as Fighter[]) {
+  for (const f of list as (Fighter | null)[]) {
     if (f === null || typeof f !== 'object' || !Number.isInteger(f.id) || f.id <= prev || f.id > MAX_FIGHTERS) return false;
     if (!(REGION_IDS as readonly string[]).includes(f.region) || !FIGHTER_STATUSES.includes(f.status)) return false;
-    if (!Number.isInteger(f.hp) || f.hp < 0 || f.hp > FIGHTER_MAX_HP || f.pos === null || typeof f.pos !== 'object') return false;
+    const pos = f.pos as Vec2 | null; // п53.3: з диска — і null
+    if (!Number.isInteger(f.hp) || f.hp < 0 || f.hp > FIGHTER_MAX_HP || pos === null || typeof pos !== 'object') return false;
     // аудит Vibe PR #522: клітинка — цілі в межах світу; лічильник ремонту — лише в ремонті, 1..16
-    if (!Number.isInteger(f.pos.x) || !Number.isInteger(f.pos.y) || f.pos.x < 0 || f.pos.y < 0 || f.pos.x >= WORLD_W || f.pos.y >= WORLD_H)
+    if (!Number.isInteger(pos.x) || !Number.isInteger(pos.y) || pos.x < 0 || pos.y < 0 || pos.x >= WORLD_W || pos.y >= WORLD_H)
       return false;
     const left = f.repairTicksLeft;
     if (f.status === 'ремонт' ? !Number.isInteger(left) || left! < 1 || left! > FIGHTER_REPAIR_TICKS : left !== undefined) return false;
@@ -1082,8 +1091,8 @@ function validFighters(list: unknown): boolean {
 
 // п19.3: замовлення перехоплювача в черзі «Кузні» — з відомим регіоном (лише v4), а перехоплювачів
 // разом із замовленими — не більше MAX_FIGHTERS.
-function validInterceptorOrders(queue: { id: string; region?: unknown }[], fighters: number, version: number): boolean {
-  const orders = queue.filter((o) => o?.id === 'interceptor');
+function validInterceptorOrders(queue: readonly ({ id: string; region?: unknown } | null)[], fighters: number, version: number): boolean {
+  const orders = queue.filter((o): o is { id: string; region?: unknown } => o?.id === 'interceptor');
   if (orders.length > 0 && !hasRegions(version)) return false;
   return orders.every((o) => (REGION_IDS as readonly string[]).includes(o.region as string)) && fighters + orders.length <= MAX_FIGHTERS;
 }
@@ -1296,8 +1305,8 @@ export function deserializeParty(json: string): Party {
   // зброї (тут — «Град» ×0,6) діє і на вже видану в старих сейвах. «Гарт» — як у сейві (RIFLE не змінювався).
   const weaponOfSv = data.state.workshop?.equipped ?? {};
   for (const s of soldiers) {
-    const w = weaponOfSv[s.id]?.weapon;
-    if (w !== undefined && isForgeWeapon(w)) s.weapon = weaponWith(w, weaponOfSv[s.id]?.mod); // п29.8: з модулем
+    const w = entryOf(weaponOfSv, s.id)?.weapon;
+    if (w !== undefined && isForgeWeapon(w)) s.weapon = weaponWith(w, entryOf(weaponOfSv, s.id)?.mod); // п29.8: з модулем
   }
   // п16.2 (ADR-0147 п. 15): v1 — міграція кар'єр, v2 — копія (parseSave перевірив).
   const careersSv = data.version !== SAVE_VERSION_V1 ? data.state.roster.careers : undefined;
@@ -1403,8 +1412,9 @@ export function deserializeParty(json: string): Party {
   party.story = data.version === SAVE_VERSION ? copyStory(data.state.story!) : migratedStory(party);
   reconcileLastingChoices(party); // #762: доктрина й покровитель — звірка з показаними картками
   // п29.9 (ADR-0243): надіта «Композитна броня» сейву до п29.9 стає важкою (броня «Панцира» — з кар'єри)
-  const careers = party.roster.careers;
-  migrateCompositeArmor(party.workshop, party.roster.soldiers, (id) => (careers[id]?.branches?.sergeant === 'plating' ? PLATING_ARMOR : 0));
+  migrateCompositeArmor(party.workshop, party.roster.soldiers, (id) =>
+    careerOf(party.roster, id)?.branches?.sergeant === 'plating' ? PLATING_ARMOR : 0
+  );
   return party;
 }
 

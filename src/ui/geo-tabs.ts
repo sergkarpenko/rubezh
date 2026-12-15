@@ -122,6 +122,7 @@ export function createGeoTabs(deps: GeoTabsDeps = {}): GeoTabs {
   let inBattle = false;
 
   function toTop(): void {
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- п53.3: jsdom тестів реалізує scrollTo лише заглушкою з помилкою в консолі; тести підміняють його
     window.scrollTo?.({ top: 0, behavior: 'instant' });
   }
 

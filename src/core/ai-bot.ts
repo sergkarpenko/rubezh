@@ -260,13 +260,14 @@ function sabotageStep(state: GameState, u: Unit, contact: boolean, tactics: BotT
   if (contact && !(tactics.ritualRush && s.ritual !== undefined)) return null;
   const seen = fog(state);
   let best: Vec2[] | null = null;
-  s.charges.forEach((c, i) => {
-    if (s.planted[i] || knownUnitAt(state, u.pos, c, seen)) return;
+  // п53.3: цикл, а не forEach — присвоєння в колбеку tsc не бачить, і `best` для нього лишався б null
+  for (const [i, c] of s.charges.entries()) {
+    if (s.planted[i] || knownUnitAt(state, u.pos, c, seen)) continue;
     const p = findPath(state, u.pos, c, undefined, seen);
     if (p && p.length > 0 && (best === null || p.length < best.length)) best = p;
-  });
+  }
   if (best === null) return null;
-  return botMove(state, u, (best as Vec2[]).slice(0, u.ap));
+  return botMove(state, u, best.slice(0, u.ap));
 }
 
 // п23.5: ціль бійця — у «Якорі» якір першим, якщо його видно і є постріл; інакше найближчий видимий.

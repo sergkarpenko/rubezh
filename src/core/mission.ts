@@ -826,7 +826,7 @@ export function courierAp(map: GameMap, pos: Vec2, zone: readonly Vec2[]): numbe
 function addCourier(state: GameState, seed: number): void {
   const taken = state.units.filter((u) => u.alive).map((u) => u.pos);
   const free = COURIER_STARTS.find((c) => !taken.some((t) => t.x === c.x && t.y === c.y));
-  const pos = free ?? overflowCells(state.map, ALIEN_SPAWN[0], SQUAD_SPAWN[0], 1, taken)[0]; // аудит: досяжна з висадки
+  const pos = free ?? overflowCells(state.map, ALIEN_SPAWN[0], SQUAD_SPAWN[0], 1, taken).at(0); // аудит: досяжна з висадки
   if (pos === undefined) throw new Error("Немає клітинки для кур'єра");
   const hounds = state.units.filter((u) => u.side === 'alien' && u.kind === 'hound').length;
   const zone = riftZone();

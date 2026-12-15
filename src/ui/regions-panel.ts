@@ -117,7 +117,8 @@ export function drawRegionsLayer(ctx: CanvasRenderingContext2D, party: Party, ce
     const text = REGION_NAMES[id] + ' ' + (st.out ? '✗' : st.trust);
     const x = r.x0 * cell + 6;
     const y = r.y0 * cell + 6;
-    const w = ctx.measureText(text)?.width ?? text.length * 10; // мок-контексти тестів measureText не мають (jsdom)
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- мок-контексти тестів measureText не мають (jsdom)
+    const w = ctx.measureText(text)?.width ?? text.length * 10;
     ctx.fillStyle = pal.regionLabelBg;
     ctx.fillRect(x - 3, y - 2, w + 6, 23);
     ctx.fillStyle = st.out ? pal.regionOut : trustColor(st.trust, pal);
