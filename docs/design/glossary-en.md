@@ -46,7 +46,8 @@
 | Українською | English |
 | --- | --- |
 | «Порятунок цивільних» | Civilian Rescue |
-| «Ескорт» · «Позиція» | Escort · Hold Position |
+| «Оборона» · «Ескорт» | Defense · Escort |
+| «Вилазка по той бік» · «Джерело Голосу» | Sortie Beyond · Source of the Voice |
 | штурм бази | base assault |
 | «Обряд» · «Зірвати ритуал» | the Rite · Stop the Ritual |
 | «Зрада в місті» · «Слід» · «Звинуватити» | Treachery in the City · Trail · Accuse |
@@ -61,6 +62,7 @@
 | «Ривок» · «Точний постріл» · «Польова допомога» | Dash · Precise Shot · Field Aid |
 | «Швидкий» · «Прицільний» · «Черга» | Snap · Aimed · Burst |
 | дозор | overwatch |
+| «Авто» · «Позиція» (плитки автобою) | Auto · Hold Position |
 | укриття | cover |
 
 ## Зброя
@@ -84,20 +86,32 @@
 | Матка гнізда · Вартовий Серця · Аватар Голосу | Brood Queen · Heart Warden · Avatar of the Voice |
 | Культист | Cultist |
 
-Імена (пули `ENEMY_NAMES`, `src/core/enemies.ts`):
+Зброя ворогів (`src/core/enemies.ts`): Кігті — Claws, Гармата — Cannon, Промінь — Beam, Жало — Sting, Заряд — Charge, Тихий ствол — Silent Barrel, Чари — Hex Bolt, Жало матки — Queen's Sting, Промінь Серця — Heart Beam, Промінь Голосу — Voice Beam, Жезл — Rod.
 
-- Демони — трансліт: Virh, Khrozz, Karkh, Hrumkh, Trakz, Mokhr, Zharr, Khash.
-- Гончаки — переклад: Screech, Snarl, Wheeze, Scrape, Bark, Snap, Shriek, Crunch.
-- Големи — переклад: Riveter, Piston, Bolt, Crank, Valve, Boiler, Screw, Clank.
+Імена (пули `ENEMY_NAMES`, `src/core/enemies.ts`). Правило (як ADR-0283): англійські імена пулів і позивні не збігаються між собою, з типами ворогів і назвами режимів:
+
+- Демони — трансліт: Vyrh, Khrozz, Karkh, Hrumkh, Trakz, Mokhr, Zgharr, Khash.
+- Гончаки — переклад: Screech, Snarl, Wheeze, Scrape, Bark, Clack, Shriek, Crunch.
+- Големи — переклад: Riveter, Piston, Bolt, Crank, Valve, Boiler, Screw, Jangle.
 - Очі — переклад: Gaze, Glint, Flash, Flicker, Gleam, Ember, Glow, Sheen.
-- Трутні — переклад: Bzz, Zoom, Buzz, Whirr, Hum, Ding, Rustle, Drone.
-- Підривники — переклад: Fuse, Spark, Rumble, Crackle, Sizzle, Puff, Cinder, Thud.
-- Привиди — переклад: Rustle, Murk, Whisper, Hush, Dusk, Haze, Breath, Echo.
-- Заклиначі — переклад: Arcane, Mutter, Hex, Runer, Seer, Sigil, Rite, Charm.
+- Трутні — переклад: Zizz, Zoom, Buzz, Whirr, Hum, Ding, Flutter, Whine.
+- Підривники — переклад: Fuse, Primer, Rumble, Crackle, Sizzle, Puff, Cinder, Thud.
+- Привиди — переклад: Rustle, Murk, Whisper, Hush, Dusk, Haze, Breath, Reverb.
+- Заклиначі — переклад: Arcane, Mutter, Hex, Runer, Seer, Sigil, Chant, Charm.
 - Культисти — переклад: Ash, Smoke, Fume, Char, Rot, Gloom, Dust, Smog.
 
 ## Люди
 
 Трансліт: оперативники (`SOLDIER_NAMES`, `src/core/squad.ts`) — Ivan, Olena, Taras, Mariia, Bohdan, Sofiia …; техноманти (`SCIENTIST_NAMES`, `src/core/research.ts`) — Zinaida, Yaroslav, Melaniia …; мовці сюжетних карток — Yarema (Curator of Rubizh), Zoriana (Chief Technomancer), Boatswain Hnat (head of the Port), Councillor Ilona (head of the Spires), Foreman Ostap (head of the Industrial Zone), Old Hanna (head of the Slums). Цивільні — Civilian 1, Civilian 2.
 
-Логотип «РУБІЖ» на стартовому екрані — малюнок, лишається як є; `alt` англійською — «Rubizh».
+## Позивні, звання, біографії
+
+- Позивні (`CALLSIGNS`, `src/core/career.ts`; лежать у сейві рядками) — **перекладом змісту**, як інші змістові назви (п. 4 ADR-0301); слова-запозичення й власні — як є чи транслітом: Raven, Scar, Spark, Shade, Falcon, Byte, Thunder, Lynx, Flint, Mist, Volt, Wasp, Pulse, Glitch, Chrome, Rune, Wolf, Cipher, Cobra, Impulse, Owl, Chip, Fox, Quartz, Berkut, Binary, Magma, Eagle, Mercury, Phantom, Tesla, Storm, Sigma, Whirlwind, Plasma, Zero, Mantra, Comet, Hedgehog, Echo, Torch, Strix, Skif, Titan, Phoenix, Sonar, Steel, Zinc, Quantum, Talon, Typhoon, Bison, Diesel, Hornet, Oracle, Mongoose, Vector, Peregrine, Shaman, Graphite.
+- Звання (`RANK_NAMES`): Рекрут · Боєць · Сержант · Ветеран — Recruit · Fighter · Sergeant · Veteran.
+- Біографії (`BIOGRAPHIES`; у сейві рядком) — текст, перекладає п55.3 за індексом пулу.
+- Спеціалізації техномантів (`SPEC_NAMES`): Дослідник · Алхімік · Механік — Researcher · Alchemist · Mechanic.
+- Модулі зброї (`WEAPON_MOD_NAMES`): Приціл · Магазин · Ствол — Scope · Magazine · Long Barrel.
+
+## Логотип
+
+Логотип «РУБІЖ» на стартовому екрані — малюнок, лишається як є; `alt` і текстовий запасний `<h1>` (`src/ui/screens.ts`) англійською — «RUBIZH».
