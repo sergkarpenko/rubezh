@@ -3,7 +3,7 @@
 # Викликається з .husky/pre-commit (Husky, ADR-0014)
 #
 # Перевіряє:
-# 1. Тести проходять (npm test)
+# 1. Тести проходять (npm test без групи «повні партії» — їх жене CI, ADR-0294)
 # 2. Exact-байти збережено
 # 3. AGENTS.md дотримується
 
@@ -87,8 +87,17 @@ scope="${scope#level=}"
 if [ "$scope" = docs ] || [ "$scope" = tools ]; then
     echo "--- Тести пропущено: рівень зміни «$scope» (ADR-0146) ---"
 else
-    echo "--- Запуск тестів (npm test) ---"
-    if npm test > /tmp/rubezh-test-output.txt 2>&1; then
+    # Група «повні партії» (ADR-0294, п53.5): повні партії бота й property-тести партії —
+    # ≈ половина часу прогону; хук їх пропускає, чеки `test` і `shuffle` у CI женуть усе.
+    # RUBEZH_HOOK_ALL=1 — повний прогін і в хуку.
+    if [ "${RUBEZH_HOOK_ALL:-}" = 1 ]; then
+        echo "--- Запуск тестів (npm test, усі — RUBEZH_HOOK_ALL=1) ---"
+        set --
+    else
+        echo "--- Запуск тестів (npm test без повних партій — їх жене CI, ADR-0294) ---"
+        set -- --exclude 'src/core/party-bot*.test.ts' --exclude 'src/party.property.test.ts'
+    fi
+    if npm test -- "$@" > /tmp/rubezh-test-output.txt 2>&1; then
         echo "[OK] Тести пройшли успішно"
     else
         echo "[FAIL] Тести не пройшли!"
