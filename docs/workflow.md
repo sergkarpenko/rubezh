@@ -172,6 +172,7 @@ See `docs/plans/refactoring.md` and `docs/workflow-archive/linia-pr.md` (арх�
 - п53.7 — `save.ts`: міграції кроками v1→v8 — чисті функції з тестами.
     - Зроблено (Т.508): `SAVE_MIGRATIONS` — сім чистих кроків v1→v8 і `migrateSave`; `deserializeParty` читає лише формат v8 (предикати `hasX` у ньому прибрано, виняток `complexity` знято); `parseSave` з `hasX` і виняток `no-unnecessary-condition` — п53.8 (#895).
 - п53.8 — `save.ts`: `parseSave` — міграції, потім одна перевірка чинного формату; прибрати предикати `hasX` і розкидані порівняння версії (#895).
+    - Зроблено (Т.509): `parseSave` і `hasX` прибрано — `loadSave` = `readSave` (обгортка, геостан, ростер) → `checkSource` (старі версії: поля, які читають кроки міграції, і поля новіших форматів; версії — таблиця `SINCE`) → `migrateSave` → `checkCurrent` (одна перевірка формату v8; `story` — лише сейва v8); розбір на `unknown`, блок-виняток `no-unnecessary-condition` і виняток `complexity` знято; `slotMeta` — той самий розбір.
 - п53.9 — мета бою: розмічене об'єднання `objective` у ядрі замість необов'язкових полів режимів у `GameState`.
 - п53.10 — мета бою в боті й інтерфейсі: таблиці `Record<Op, …>` для назв і сцен замість тернарника в `drawBattle`.
 - п53.11 — поділ `drawBattle`, `clickCell`, `drawAnimFrame` за наявними швами.

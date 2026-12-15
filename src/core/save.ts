@@ -129,8 +129,6 @@ export const SAVE_VERSION_V4 = 4;
 const SAVE_VERSION_V3 = 3;
 // п18.3 (ADR-0153 п. 18): сейв v2 (Фази 16–17) вантажиться з міграцією загрози.
 const SAVE_VERSION_V2 = 2;
-// п16.2 (ADR-0147 п. 15): сейв v1 (до Фази 16) вантажиться з міграцією кар'єр.
-const SAVE_VERSION_V1 = 1;
 export const SAVE_SLOTS = 3; // ADR-0026: три слоти, ключі rubezh.save.1..3 у main.ts
 
 // П12.6 (ADR-0064/0026): міграція ключів каталогів при завантаженні сейвів
@@ -427,38 +425,6 @@ interface CampaignSave {
   // п36.6 (ADR-0270): «Зрада в місті» — лише у v8, необов'язкове
   betrayal?: BetrayalState;
   siege?: SiegeState; // п40.2 (ADR-0277): «Облога міста» — лише у v8, необов'язкове
-}
-
-// Загроза кампанії — у сейвах з v3 (п18.3).
-function hasThreat(version: number): boolean {
-  return (
-    version === SAVE_VERSION ||
-    version === SAVE_VERSION_V7 ||
-    version === SAVE_VERSION_V6 ||
-    version === SAVE_VERSION_V5 ||
-    version === SAVE_VERSION_V4 ||
-    version === SAVE_VERSION_V3
-  );
-}
-
-// Довіра регіонів і перелік перехоплювачів — у сейвах з v4 (п19.2–п19.3).
-function hasRegions(version: number): boolean {
-  return hasBranches(version) || version === SAVE_VERSION_V4;
-}
-
-// Гілки кар'єри — у сейвах з v5 (п22.2); інциденти — лише у v6 (п23.4).
-function hasBranches(version: number): boolean {
-  return hasIncidents(version) || version === SAVE_VERSION_V5;
-}
-
-// п25.2: інциденти — у сейвах v6–v8 (п23.4).
-function hasIncidents(version: number): boolean {
-  return hasBasePlan(version) || version === SAVE_VERSION_V6;
-}
-
-// п27.2: план бази — у сейвах v7 і v8 (п25.2); сюжетні картки — лише у v8.
-function hasBasePlan(version: number): boolean {
-  return version === SAVE_VERSION || version === SAVE_VERSION_V7;
 }
 
 // п23.4: інциденти сейва v6 — до двох, id `incidentN` з N < nextId без повторів, тип і район з каталогу,
@@ -779,7 +745,7 @@ export function fromDisk(v: unknown): unknown {
   return translate(v, MEM, 'ufo', 'probe');
 }
 
-// п53.7 (Т.508): міграції сейва кроками. Крок N бере дані версії N (уже перевірені parseSave) і повертає нові дані
+// п53.7 (Т.508): міграції сейва кроками. Крок N бере дані версії N (уже перевірені checkSource) і повертає нові дані
 // версії N + 1: поля, яких у N ще не було, — з міграції, вхід не змінюється. deserializeParty читає лише формат v8;
 // нова версія формату — ще одна функція в кінці SAVE_MIGRATIONS (індекс — версія мінус 1).
 type Migration = (data: SaveData) => SaveData;
@@ -860,255 +826,314 @@ function fail(msg: string): never {
   throw new Error(msg);
 }
 
-/* eslint-disable @typescript-eslint/no-unnecessary-condition --
-   п53.3: розбір недовіреного JSON — дані з диска приведені до SaveData, тож перевірки null, відсутніх полів і чужих
-   значень лінт вважає зайвими, хоча вони ловлять пошкоджений сейв. Знімає п53.8 (#895): parseSave — міграції кроками,
-   потім одна перевірка чинного формату з типом `unknown`. */
-// Розбір JSON-рядка у валідований SaveData. Будь-яка проблема — throw
-// з українським текстом; частковий стан не виникає (валідація до конструювання).
-// eslint-disable-next-line complexity -- Т.503 (п53.2): знімає п53.8 (міграції кроками)
-function parseSave(json: string): SaveData {
-  let data: SaveData;
+// п53.8 (Т.509): розбір сейва з диска. Дані невідомого вигляду (`unknown`) звужуються перевірками: обгортка й поля,
+// які читають усі версії (readSave), — поля, що відрізняють старі версії формату (checkSource), — міграції кроками
+// (migrateSave) — одна перевірка чинного формату (checkCurrent). Будь-яка проблема — throw з українським текстом;
+// частковий стан не виникає (перевірка до конструювання партії).
+type Rec = Record<string, unknown>;
+// Об'єкт з диска; масив — теж (як у розборі до п53.8: «typeof … === 'object'»).
+function isObj(v: unknown): v is Rec {
+  return v !== null && typeof v === 'object';
+}
+function isInt(v: unknown): v is number {
+  return Number.isInteger(v);
+}
+// Поле значення з диска; у null, числа чи рядка — undefined.
+function at(v: unknown, key: string): unknown {
+  return isObj(v) ? v[key] : undefined;
+}
+
+// Версія формату, з якої поле є в сейві (SAVE_MIGRATIONS доповнюють його старшим версіям); у старших сейвах поле або
+// не читається (крок міграції його замінює), або його бути не може — це звіряє checkSource.
+const SINCE = {
+  careers: SAVE_VERSION_V2, // п16.2: кар'єри
+  threat: SAVE_VERSION_V3, // п18.3: загроза, «поразка», штурми і брама; кампанія обов'язкова
+  regions: SAVE_VERSION_V4, // п19.2–п19.3: райони, перелік перехоплювачів, замовлення перехоплювача
+  branches: SAVE_VERSION_V5, // п22.2: гілки кар'єри
+  incidents: SAVE_VERSION_V6, // п23.4: інциденти
+  basePlan: SAVE_VERSION_V7, // п25.2: план бази замість модулів
+  current: SAVE_VERSION, // п27.2 і далі: сюжетні картки, друга й третя мета, союзники, доктрина, «Зрада», облога, НГ+, пари інцидентів
+} as const;
+
+// Обгортка (версія, сід, мітка часу) і поля, які читають і кроки міграції, і чинний формат: геостан, ростер, кампанія.
+function readSave(json: string): { version: number; st: Rec; data: SaveData } {
+  let raw: unknown;
   try {
-    data = fromDisk(JSON.parse(json)) as SaveData; // Т.218: ключі `ufo` з диска — у `probe`
+    raw = fromDisk(JSON.parse(json)); // Т.218: ключі `ufo` з диска — у `probe`
   } catch {
     fail('Пошкоджені дані збереження: некоректний JSON');
   }
-  if (data === null || typeof data !== 'object' || Array.isArray(data)) {
-    fail('Пошкоджені дані збереження: очікувався об’єкт');
+  if (!isObj(raw) || Array.isArray(raw)) fail('Пошкоджені дані збереження: очікувався об’єкт');
+  const version = raw.version;
+  if (!isInt(version) || version < 1 || version > SAVE_VERSION) {
+    fail('Невідома версія збереження: ' + String(version) + ' (очікується ' + SAVE_VERSION + ')');
   }
+  if (!isInt(raw.seed)) fail('Пошкоджені дані збереження: seed');
+  if (typeof raw.savedAt !== 'string') fail('Пошкоджені дані збереження: savedAt');
+  const st = raw.state;
+  if (!isObj(st)) fail('Пошкоджені дані збереження: state');
+  const geo = st.geo;
   if (
-    data.version !== SAVE_VERSION &&
-    data.version !== SAVE_VERSION_V7 &&
-    data.version !== SAVE_VERSION_V6 &&
-    data.version !== SAVE_VERSION_V5 &&
-    data.version !== SAVE_VERSION_V4 &&
-    data.version !== SAVE_VERSION_V3 &&
-    data.version !== SAVE_VERSION_V2 &&
-    data.version !== SAVE_VERSION_V1
-  ) {
-    fail('Невідома версія збереження: ' + String(data.version) + ' (очікується ' + SAVE_VERSION + ')');
-  }
-  if (!Number.isInteger(data.seed)) {
-    fail('Пошкоджені дані збереження: seed');
-  }
-  if (typeof data.savedAt !== 'string') {
-    fail('Пошкоджені дані збереження: savedAt');
-  }
-  const st = data.state;
-  if (st === null || typeof st !== 'object') {
-    fail('Пошкоджені дані збереження: state');
-  }
-  if (
-    !Number.isInteger(st.geo?.rngState) ||
-    !Number.isInteger(st.geo?.minute) ||
-    !Number.isInteger(st.geo?.nextId) ||
-    typeof st.geo?.spawnChance !== 'number' ||
-    !Number.isInteger(st.geo?.maxProbes) ||
-    !Array.isArray(st.geo?.probes) ||
-    !Array.isArray(st.geo?.log) ||
-    typeof st.geo?.base?.x !== 'number' ||
-    typeof st.geo?.base?.y !== 'number'
+    !isInt(at(geo, 'rngState')) ||
+    !isInt(at(geo, 'minute')) ||
+    !isInt(at(geo, 'nextId')) ||
+    typeof at(geo, 'spawnChance') !== 'number' ||
+    !isInt(at(geo, 'maxProbes')) ||
+    !Array.isArray(at(geo, 'probes')) ||
+    !Array.isArray(at(geo, 'log')) ||
+    typeof at(at(geo, 'base'), 'x') !== 'number' ||
+    typeof at(at(geo, 'base'), 'y') !== 'number'
   ) {
     fail('Пошкоджені дані збереження: гео-стан');
   }
-  if (
-    !Array.isArray(st.roster?.soldiers) ||
-    !Number.isInteger(st.roster?.hired) ||
-    st.roster?.hospital === null ||
-    typeof st.roster?.hospital !== 'object'
-  ) {
+  const roster = st.roster;
+  if (!Array.isArray(at(roster, 'soldiers')) || !isInt(at(roster, 'hired')) || !isObj(at(roster, 'hospital'))) {
     fail('Пошкоджені дані збереження: ростер');
   }
-  // п16.2 (ADR-0147): з v2 кар'єра — у кожного оперативника ростеру.
-  if (data.version !== SAVE_VERSION_V1) {
-    const cs = st.roster.careers;
-    if (
-      cs === null ||
-      typeof cs !== 'object' ||
-      !st.roster.soldiers.every((s) => s !== null && typeof s === 'object' && validCareer(cs[s.id], s.kills, hasBranches(data.version)))
-    ) {
-      fail("Пошкоджені дані збереження: кар'єри оперативників");
+  // П8.2 (ADR-0033): поле campaign опційне у v1–v2 — але якщо є, має бути об'єктом (аудит PR #514); п18.3: з v3 — обов'язкове
+  if (st.campaign !== undefined && !isObj(st.campaign)) fail('Пошкоджені дані збереження: кампанія');
+  if (version >= SINCE.threat && st.campaign === undefined) fail('Пошкоджені дані збереження: загроза кампанії');
+  return { version, st, data: raw as unknown as SaveData };
+}
+
+// Старий сейв (до чинної версії) — до міграцій: поля, які кроки міграції читають, і поля новіших форматів, яких у
+// версії сейва бути не може (крок міграції їх не перевірив би — переписав би чи пропустив).
+function checkSource(version: number, st: Rec): void {
+  const cc = st.campaign;
+  const soldiers = at(st.roster, 'soldiers') as unknown[];
+  const careers = at(st.roster, 'careers');
+  // п22.2: гілки кар'єри — лише з v5 (v1 кар'єр не має — careersV2)
+  if (
+    version >= SINCE.careers &&
+    version < SINCE.branches &&
+    soldiers.some((s) => at(at(careers, at(s, 'id') as string), 'branches') !== undefined)
+  ) {
+    fail("Пошкоджені дані збереження: кар'єри оперативників");
+  }
+  // п19.3: у v1–v3 — один перехоплювач `fighter` (перелік `fighters`, якщо є, лише коректний — regionsV4 бере перший)
+  const ic = st.intercept;
+  if (version < SINCE.regions && ic !== undefined) {
+    const fs = at(ic, 'fighters');
+    if (ic === null || !isInt(at(ic, 'rngState')) || (fs !== undefined ? !validFighters(fs) : !isObj(at(ic, 'fighter')))) {
+      fail('Пошкоджені дані збереження: перехоплення');
     }
   }
-  if (!Number.isInteger(st.econ?.money) || !Number.isInteger(st.econ?.lastAllowanceDay) || !Array.isArray(st.econ?.log)) {
+  // п18.3: у v1–v2 немає «поразки», штурмів і брами (threatV3 бере лише статус і пресет)
+  if (version < SINCE.threat && at(cc, 'status') === 'поразка') fail('Пошкоджені дані збереження: кампанія');
+  if (version < SINCE.threat && ['assaults', 'assaultPending', 'gateReadyAt'].some((k) => at(cc, k) !== undefined)) {
+    fail('Пошкоджені дані збереження: штурми і брама');
+  }
+  // п30.4 (ADR-0249): пари інцидентів — лише у v8
+  const incidents = at(at(cc, 'incidents'), 'list');
+  if (version >= SINCE.incidents && Array.isArray(incidents) && incidents.some((i) => at(i, 'pair') !== undefined)) {
+    fail('Пошкоджені дані збереження: інциденти');
+  }
+  checkSourceCurrentOnly(cc);
+  // п25.2 (ADR-0208): у v1–v6 модулі необов'язкові, рівні 0..найвищий; «Стенд» — слот понад «Розширення лабораторії»
+  // (аудит PR #551); поле `base` не читається (basePlanV7)
+  // (у v7 поле `modules` — помилка «план бази», як у чинному форматі; наука — до слотів, як у чинному форматі)
+  const modules = st.modules;
+  if (version < SINCE.basePlan) {
+    if (modules !== undefined && !validModules(modules)) fail('Пошкоджені дані збереження: модулі бази');
+    checkResearch(st.research);
+    checkLabSlots((at(modules, 'stand') as number | undefined) ?? 0, st.research, 'модулі бази');
+  }
+  // п19.3: замовлення перехоплювача в черзі «Кузні» — лише з v4
+  const queue = at(st.workshop, 'queue');
+  if (version < SINCE.regions && Array.isArray(queue) && queue.some((o) => at(o, 'id') === 'interceptor')) {
+    fail('Пошкоджені дані збереження: Кузня');
+  }
+}
+
+// Поля лише чинного формату (SINCE.current) у старому сейві — помилка.
+function checkSourceCurrentOnly(cc: unknown): void {
+  const only: readonly (readonly [string, string])[] = [
+    ['second', 'друга мета'], // п27.4 (ADR-0223)
+    ['allies', 'союзники'], // п30.2 (ADR-0247)
+    ['doctrine', 'доктрина'], // п30.3 (ADR-0248)
+    ['third', 'третя мета'], // п30.7 (ADR-0252)
+    ['betrayal', '«Зрада в місті»'], // п36.6 (ADR-0270)
+    ['siege', '«Облога міста»'], // п40.2 (ADR-0277)
+    ['ngPlus', '«Нова гра+»'], // п33.2 (ADR-0265)
+    ['threatCarry', '«Нова гра+»'],
+  ];
+  for (const [key, what] of only) if (at(cc, key) !== undefined) fail('Пошкоджені дані збереження: ' + what);
+  // п30.2 (аудит PR #623): голова району-союзник і покровитель (п30.3) — лише у v8
+  const regions = at(cc, 'regions');
+  if (REGION_IDS.some((id) => at(at(regions, id), 'ally') !== undefined || at(at(regions, id), 'patron') !== undefined)) {
+    fail('Пошкоджені дані збереження: союзники');
+  }
+}
+
+// аудит PR #551: «Стенд» («Лабораторія» II) — слот понад «Розширення лабораторії»: слотів не менше 3 + стенд
+function checkLabSlots(lab2: number, research: unknown, what: string): void {
+  if (lab2 > 0 && !((at(research, 'slots') as number) >= BASE_LAB_SLOTS + 1 + lab2)) fail('Пошкоджені дані збереження: ' + what);
+}
+
+// Сейв чинного формату (після міграцій). Сюжетні картки — лише сейва v8: старшим їх доповнює deserializeParty (storyV8).
+function checkCurrent(st: Rec, withStory: boolean): void {
+  const logLength = (at(st.geo, 'log') as unknown[]).length;
+  // п16.2 (ADR-0147): кар'єра — у кожного оперативника ростеру
+  const careers = at(st.roster, 'careers');
+  const soldiers = at(st.roster, 'soldiers') as unknown[];
+  if (!isObj(careers) || !soldiers.every((s) => isObj(s) && validCareer(careers[s.id as string], s.kills as number, true))) {
+    fail("Пошкоджені дані збереження: кар'єри оперативників");
+  }
+  const econ = st.econ;
+  if (!isInt(at(econ, 'money')) || !isInt(at(econ, 'lastAllowanceDay')) || !Array.isArray(at(econ, 'log'))) {
     fail('Пошкоджені дані збереження: економіка');
   }
   // П7.4 (ADR-0032): поле intercept опційне (старі сейви) — але якщо є, мусить бути цілим
-  const icsv = st.intercept;
+  const ic = st.intercept;
+  const fighters = at(ic, 'fighters');
   if (
-    icsv !== undefined &&
-    (icsv === null ||
-      !Number.isInteger(icsv.rngState) ||
-      (icsv.fighters !== undefined
-        ? !validFighters(icsv.fighters) ||
+    ic !== undefined &&
+    (ic === null ||
+      !isInt(at(ic, 'rngState')) ||
+      (fighters !== undefined
+        ? !validFighters(fighters) ||
           // аудит PR #522: «бій» у переліку ⇔ активний зонд бою
-          (hasRegions(data.version) && icsv.fighters.some((f) => f.status === 'бій') !== (icsv.activeProbeId != null))
-        : icsv.fighter === null || typeof icsv.fighter !== 'object'))
+          (fighters as Fighter[]).some((f) => f.status === 'бій') !== (at(ic, 'activeProbeId') != null)
+        : !isObj(at(ic, 'fighter'))))
   ) {
     fail('Пошкоджені дані збереження: перехоплення');
   }
-  // П8.2 (ADR-0033): поле campaign опційне (старі сейви) — але якщо є, має бути коректним.
-  // П10.3: третій пресет «складний»; старі сейви без поля — «норма» (deserialize нижче).
-  const ccsv = st.campaign;
-  if (ccsv === null || (ccsv !== undefined && typeof ccsv !== 'object')) fail('Пошкоджені дані збереження: кампанія'); // аудит PR #514
+  checkCampaign(st.campaign as Rec, st.geo as GeoSave, logLength);
+  // П9.2: поле hints опційне (старі сейви) — але якщо є, має бути об'єктом.
+  if (st.hints !== undefined && !isObj(st.hints)) fail('Пошкоджені дані збереження: підказки');
+  checkResearch(st.research);
+  // п25.2 (ADR-0208): план бази обов'язковий, поля `modules` немає
+  const completed = (at(st.research, 'completed') as string[] | undefined) ?? [];
+  if (st.modules !== undefined || !validBasePlan(st.base, completed)) fail('Пошкоджені дані збереження: план бази');
+  checkLabSlots(st.base.places[LAB_PLACE]!.level - 1, st.research, 'план бази');
+  checkWorkshop(st.workshop, Array.isArray(fighters) ? fighters.length : 1);
+  // п27.2 (ADR-0221): сюжетні картки обов'язкові
+  if (withStory && !validStory(st.story, logLength)) fail('Пошкоджені дані збереження: сюжетні картки');
+}
+
+// П8.2 (ADR-0033), п18.3 (ADR-0153 п. 18), п18.4 (ADR-0156), п19.2 (ADR-0159 п. 14), п23.4 (ADR-0192 п. 19): кампанія
+// чинного формату; друга й третя мета, союзники, доктрина, «Зрада», облога й «Нова гра+» — необов'язкові.
+function checkCampaign(cc: Rec, geo: GeoSave, logLength: number): void {
+  // П10.3: третій пресет «складний»
+  const status = cc.status;
   if (
-    ccsv !== undefined &&
-    ((ccsv.status !== 'триває' && ccsv.status !== 'перемога' && (ccsv.status !== 'поразка' || !hasThreat(data.version))) ||
-      (ccsv.preset !== 'легкий' && ccsv.preset !== 'норма' && ccsv.preset !== 'складний'))
+    (status !== 'триває' && status !== 'перемога' && status !== 'поразка') ||
+    (cc.preset !== 'легкий' && cc.preset !== 'норма' && cc.preset !== 'складний')
   ) {
     fail('Пошкоджені дані збереження: кампанія');
   }
-  // п18.3 (ADR-0153 п. 18): з v3 кампанія обов'язкова, загроза 0–100, курсор — у межах журналу геоцени.
+  // загроза 0–100, курсор — у межах журналу геоцени; узгодженість (аудит PR #514): «поразка» — рівно на 100 з добою
+  // поразки; «триває» — нижче 100
+  const { threat, threatCursor: cursor, defeatDay: defeat } = cc;
   if (
-    hasThreat(data.version) &&
-    (ccsv === undefined ||
-      !Number.isInteger(ccsv.threat) ||
-      (ccsv.threat as number) < 0 ||
-      (ccsv.threat as number) > THREAT_MAX ||
-      !Number.isInteger(ccsv.threatCursor) ||
-      (ccsv.threatCursor as number) < 0 ||
-      (ccsv.threatCursor as number) > st.geo.log.length ||
-      (ccsv.defeatDay !== null && (!Number.isInteger(ccsv.defeatDay) || (ccsv.defeatDay as number) < 1)) ||
-      // узгодженість (аудит PR #514): «поразка» — рівно на 100 з добою поразки; «триває» — нижче 100
-      (ccsv.status === 'поразка') !== (ccsv.threat === THREAT_MAX && ccsv.defeatDay !== null) ||
-      (ccsv.status !== 'поразка' && ccsv.defeatDay !== null) ||
-      (ccsv.status === 'триває' && ccsv.threat === THREAT_MAX))
+    !isInt(threat) ||
+    threat < 0 ||
+    threat > THREAT_MAX ||
+    !isInt(cursor) ||
+    cursor < 0 ||
+    cursor > logLength ||
+    (defeat !== null && (!isInt(defeat) || defeat < 1)) ||
+    (status === 'поразка') !== (threat === THREAT_MAX && defeat !== null) ||
+    (status !== 'поразка' && defeat !== null) ||
+    (status === 'триває' && threat === THREAT_MAX)
   ) {
     fail('Пошкоджені дані збереження: загроза кампанії');
   }
-  // п18.4 (ADR-0156): штурми і брама — лише у v3, кожне поле необов'язкове.
+  checkAssaults(cc);
+  const trust = cc.trustCursor;
+  if (!validRegions(cc.regions) || !isInt(trust) || trust < 0 || trust > logLength) fail('Пошкоджені дані збереження: райони');
+  if (!validIncidents(cc.incidents, geo, true)) fail('Пошкоджені дані збереження: інциденти');
+  checkGoals(cc, status);
+}
+
+// п18.4 (ADR-0155 п. 9, ADR-0156): штурми і брама — кожне поле необов'язкове; п40.2 (ADR-0277; аудит PR #757): штурм бази облоги чекає бою і без
+// порогу загрози
+function checkAssaults(cc: Rec): void {
+  const { assaults, assaultPending: pending, gateReadyAt: gate } = cc;
   if (
-    ccsv !== undefined &&
-    ((ccsv.assaults !== undefined &&
-      (!Number.isInteger(ccsv.assaults) || ccsv.assaults < 0 || ccsv.assaults > ASSAULT_THRESHOLDS.length)) ||
-      (ccsv.assaultPending !== undefined && typeof ccsv.assaultPending !== 'boolean') ||
-      // п40.2 (ADR-0277; аудит PR #757): штурм бази облоги чекає бою і без порогу загрози
-      (ccsv.assaultPending === true && (ccsv.assaults ?? 0) === 0 && !((ccsv.siege?.assaults ?? 0) > 0)) ||
-      (ccsv.gateReadyAt !== undefined && (!Number.isInteger(ccsv.gateReadyAt) || ccsv.gateReadyAt < 0)) ||
-      (!hasThreat(data.version) && (ccsv.assaults !== undefined || ccsv.assaultPending !== undefined || ccsv.gateReadyAt !== undefined)))
+    (assaults !== undefined && (!isInt(assaults) || assaults < 0 || assaults > ASSAULT_THRESHOLDS.length)) ||
+    (pending !== undefined && typeof pending !== 'boolean') ||
+    (pending === true && (assaults ?? 0) === 0 && !(((at(cc.siege, 'assaults') as number | undefined) ?? 0) > 0)) ||
+    (gate !== undefined && (!isInt(gate) || gate < 0))
   ) {
     fail('Пошкоджені дані збереження: штурми і брама');
   }
-  // п19.2 (ADR-0159 п. 14): у v4 — регіони і курсор довіри в межах журналу; у v1–v3 поля
-  // не читаються (міграція — довіра 100), як поля загрози у v1 / v2 (прецедент п18.3).
-  if (
-    hasRegions(data.version) &&
-    ccsv !== undefined &&
-    (!validRegions(ccsv.regions) ||
-      !Number.isInteger(ccsv.trustCursor) ||
-      (ccsv.trustCursor as number) < 0 ||
-      (ccsv.trustCursor as number) > st.geo.log.length)
-  ) {
-    fail('Пошкоджені дані збереження: райони');
-  }
-  // п23.4 (ADR-0192 п. 19): у v6 — інциденти обов'язкові; у v1–v5 поле не читається (міграція — без інцидентів).
-  if (hasIncidents(data.version) && ccsv !== undefined && !validIncidents(ccsv.incidents, st.geo, data.version === SAVE_VERSION)) {
-    fail('Пошкоджені дані збереження: інциденти');
-  }
-  // п27.4 (ADR-0223): друга мета — лише у v8 і лише коректна (validSecond).
-  // п30.7 (ADR-0252): у третій меті «Серце» переможене за будь-якого статусу — друга мета звіряється як «перемога».
-  const secondStatus = ccsv?.third !== undefined ? 'перемога' : ccsv?.status;
-  if (ccsv?.second !== undefined && (data.version !== SAVE_VERSION || !validSecond(ccsv.second, secondStatus as CampaignState['status']))) {
-    fail('Пошкоджені дані збереження: друга мета');
-  }
-  // п30.2 (ADR-0247): союзники — лише у v8 і лише коректні (validAllies).
-  if (ccsv?.allies !== undefined && (data.version !== SAVE_VERSION || !validAllies(ccsv.allies))) {
-    fail('Пошкоджені дані збереження: союзники');
-  }
-  // п30.2 (аудит PR #623): голова району-союзник — лише у v8, як allies; п30.3 — так само покровитель
-  if (
-    data.version !== SAVE_VERSION &&
-    ccsv?.regions !== undefined &&
-    REGION_IDS.some((id) => {
-      const x = (ccsv.regions as Record<string, { ally?: unknown; patron?: unknown }>)[id];
-      return x?.ally !== undefined || x?.patron !== undefined;
-    })
-  ) {
-    fail('Пошкоджені дані збереження: союзники');
-  }
-  // п30.3 (ADR-0248): доктрина — лише у v8 і лише відома
-  if (ccsv?.doctrine !== undefined && (data.version !== SAVE_VERSION || !(DOCTRINE_IDS as readonly unknown[]).includes(ccsv.doctrine))) {
+}
+
+// Друга й третя мета, союзники, доктрина, «Зрада», облога й «Нова гра+» — необов'язкові, якщо є — коректні.
+function checkGoals(cc: Rec, status: CampaignState['status']): void {
+  // п30.7 (ADR-0252): у третій меті «Серце» переможене за будь-якого статусу — друга мета звіряється як «перемога»
+  const secondStatus = cc.third !== undefined ? 'перемога' : status;
+  if (cc.second !== undefined && !validSecond(cc.second, secondStatus)) fail('Пошкоджені дані збереження: друга мета');
+  if (cc.allies !== undefined && !validAllies(cc.allies)) fail('Пошкоджені дані збереження: союзники');
+  if (cc.doctrine !== undefined && !(DOCTRINE_IDS as readonly unknown[]).includes(cc.doctrine))
     fail('Пошкоджені дані збереження: доктрина');
-  }
-  // п30.7 (ADR-0252): третя мета — лише у v8, лише після перемоги над «Серцем» і лише коректна (validThird)
-  if (ccsv?.third !== undefined && (data.version !== SAVE_VERSION || !validThird(ccsv.third, ccsv))) {
-    fail('Пошкоджені дані збереження: третя мета');
-  }
-  // п36.6 (ADR-0270): «Зрада в місті» — лише у v8, лише після третьої перемоги і лише коректна (validBetrayal)
-  if (ccsv?.betrayal !== undefined && (data.version !== SAVE_VERSION || !validBetrayal(ccsv.betrayal, ccsv))) {
-    fail('Пошкоджені дані збереження: «Зрада в місті»');
-  }
-  // п40.2 (ADR-0277): «Облога міста» — лише у v8, лише після третьої перемоги і лише коректна (validSiege)
-  if (ccsv?.siege !== undefined && (data.version !== SAVE_VERSION || !validSiege(ccsv.siege, ccsv))) {
-    fail('Пошкоджені дані збереження: «Облога міста»');
-  }
-  // п33.2 (ADR-0265): щабель «Нової гри+» — лише у v8, ціле 1..NG_PLUS_MAX; дробова частка загрози — лише зі щаблем,
+  const c = cc as unknown as CampaignSave;
+  if (cc.third !== undefined && !validThird(cc.third, c)) fail('Пошкоджені дані збереження: третя мета');
+  if (cc.betrayal !== undefined && !validBetrayal(cc.betrayal, c)) fail('Пошкоджені дані збереження: «Зрада в місті»');
+  if (cc.siege !== undefined && !validSiege(cc.siege, c)) fail('Пошкоджені дані збереження: «Облога міста»');
+  // п33.2 (ADR-0265): щабель «Нової гри+» — ціле 1..NG_PLUS_MAX; дробова частка загрози — лише зі щаблем,
   // ціле 0 < x < 100^щабель (ngThreatDelta)
+  const { ngPlus: ng, threatCarry: carry } = cc;
   if (
-    ccsv !== undefined &&
-    ((ccsv.ngPlus !== undefined &&
-      (data.version !== SAVE_VERSION || !Number.isInteger(ccsv.ngPlus) || ccsv.ngPlus < 1 || ccsv.ngPlus > NG_PLUS_MAX)) ||
-      (ccsv.threatCarry !== undefined &&
-        (ccsv.ngPlus === undefined ||
-          !Number.isInteger(ccsv.threatCarry) ||
-          ccsv.threatCarry <= 0 ||
-          ccsv.threatCarry >= 100 ** ccsv.ngPlus)))
+    (ng !== undefined && (!isInt(ng) || ng < 1 || ng > NG_PLUS_MAX)) ||
+    (carry !== undefined && (ng === undefined || !isInt(carry) || carry <= 0 || carry >= 100 ** ng))
   ) {
     fail('Пошкоджені дані збереження: «Нова гра+»');
   }
-  // П9.2: поле hints опційне (старі сейви) — але якщо є, має бути об'єктом.
-  if (data.state.hints !== undefined && (typeof data.state.hints !== 'object' || data.state.hints === null)) {
-    fail('Пошкоджені дані збереження: підказки');
-  }
-  // П11.2: поле research опційне (сейви до Фази 11) — але якщо є, має бути коректним.
-  const rsv = st.research;
+}
+
+// П11.2: поле research опційне (сейви до Фази 11) — але якщо є, має бути коректним.
+function checkResearch(rs: unknown): void {
+  if (rs === undefined) return;
+  const scientists = at(rs, 'scientists');
+  const trophies = at(rs, 'trophies');
   if (
-    rsv !== undefined &&
-    (!Array.isArray(rsv.scientists) ||
-      !Number.isInteger(rsv.hired) ||
-      !Number.isInteger(rsv.slots) ||
-      !Array.isArray(rsv.active) ||
-      !Array.isArray(rsv.completed) ||
-      !Number.isInteger(rsv.pool) ||
-      !Number.isInteger(rsv.lastSalaryDay) ||
-      !Array.isArray(rsv.log) ||
-      (rsv.trophies !== undefined && !validTrophies(rsv.trophies)) ||
-      !rsv.scientists.every(validScientist))
+    !Array.isArray(scientists) ||
+    !isInt(at(rs, 'hired')) ||
+    !isInt(at(rs, 'slots')) ||
+    !Array.isArray(at(rs, 'active')) ||
+    !Array.isArray(at(rs, 'completed')) ||
+    !isInt(at(rs, 'pool')) ||
+    !isInt(at(rs, 'lastSalaryDay')) ||
+    !Array.isArray(at(rs, 'log')) ||
+    (trophies !== undefined && !validTrophies(trophies)) ||
+    !scientists.every(validScientist)
   ) {
     fail('Пошкоджені дані збереження: наука');
   }
-  // п25.2 (ADR-0208): v7–v8 — план бази обов'язковий, поля `modules` немає; v1–v6 — модулі необов'язкові, рівні 0..найвищий,
-  // поле `base` не читається (як поля регіонів у v3 і інцидентів у v5)
-  if (hasBasePlan(data.version)) {
-    if (st.modules !== undefined || !validBasePlan(st.base, rsv?.completed ?? [])) fail('Пошкоджені дані збереження: план бази');
-  } else if (st.modules !== undefined && !validModules(st.modules)) fail('Пошкоджені дані збереження: модулі бази'); // поле `base` у v1–v6 не читається
-  // аудит PR #551: «Стенд» («Лабораторія» II) — слот понад «Розширення лабораторії»: слотів не менше 3 + стенд
-  const lab2 = hasBasePlan(data.version) ? st.base!.places[LAB_PLACE]!.level - 1 : (st.modules?.stand ?? 0);
-  if (lab2 > 0 && (rsv === undefined || rsv.slots < BASE_LAB_SLOTS + 1 + lab2))
-    fail('Пошкоджені дані збереження: ' + (hasBasePlan(data.version) ? 'план бази' : 'модулі бази'));
-  // П11.3: поле workshop опційне (сейви до П11.3) — але якщо є, має бути коректним.
-  const wsv = st.workshop;
+}
+
+// П11.3: поле workshop опційне (сейви до П11.3) — але якщо є, має бути коректним.
+function checkWorkshop(ws: unknown, fighters: number): void {
+  if (ws === undefined) return;
+  const queue = at(ws, 'queue');
+  const equipped = at(ws, 'equipped') as Record<string, SoldierEquipment | null> | undefined;
+  const brew = at(ws, 'brew');
+  const modded = at(ws, 'modded');
   if (
-    wsv !== undefined &&
-    (!Array.isArray(wsv.queue) ||
-      wsv.store === null ||
-      typeof wsv.store !== 'object' ||
-      !Array.isArray(wsv.log) ||
-      (wsv.equipped !== undefined && (typeof wsv.equipped !== 'object' || wsv.equipped === null)) ||
-      (wsv.brew !== undefined && !validBrew(wsv.brew)) ||
-      (wsv.modded !== undefined && !validModded(wsv.modded)) ||
-      !validWeaponMods(wsv.equipped) ||
-      !validArmor(wsv.equipped) ||
-      !validInterceptorOrders(wsv.queue, savedFighters(icsv, data.version), data.version))
+    !Array.isArray(queue) ||
+    !isObj(at(ws, 'store')) ||
+    !Array.isArray(at(ws, 'log')) ||
+    (equipped !== undefined && !isObj(equipped)) ||
+    (brew !== undefined && !validBrew(brew)) ||
+    (modded !== undefined && !validModded(modded)) ||
+    !validWeaponMods(equipped) ||
+    !validArmor(equipped) ||
+    !validInterceptorOrders(queue, fighters)
   ) {
     fail('Пошкоджені дані збереження: Кузня');
   }
-  // п27.2 (ADR-0221): v8 — сюжетні картки обов'язкові; у v1–v7 поле не читається (як план бази у v1–v6)
-  if (data.version === SAVE_VERSION && !validStory(st.story, st.geo.log.length)) fail('Пошкоджені дані збереження: сюжетні картки');
-  return data;
 }
-/* eslint-enable @typescript-eslint/no-unnecessary-condition */
+
+// Розбір JSON-рядка сейва будь-якої відомої версії у перевірені дані чинного формату (крім `story` старших — storyV8).
+function loadSave(json: string): SaveData {
+  const { version, st, data } = readSave(json);
+  if (version < SINCE.current) checkSource(version, st);
+  const current = migrateSave(data);
+  checkCurrent(current.state, version === SAVE_VERSION);
+  return current;
+}
 
 // п29.8 (ADR-0242): зброя з модулем на складі — зброя «Кузні» → модуль, що пасує, → ціле число > 0; хоч один запис.
 function validModded(m: unknown): boolean {
@@ -1168,18 +1193,12 @@ function validFighters(list: unknown): boolean {
   return (list as Fighter[]).filter((f) => f.status === 'бій').length <= 1 && new Set(chased).size === chased.length;
 }
 
-// п19.3: замовлення перехоплювача в черзі «Кузні» — з відомим регіоном (лише v4), а перехоплювачів
+// п19.3: замовлення перехоплювача в черзі «Кузні» — з відомим регіоном (у сейвах v1–v3 їх немає — checkSource), а перехоплювачів
 // разом із замовленими — не більше MAX_FIGHTERS.
-function validInterceptorOrders(queue: readonly ({ id: string; region?: unknown } | null)[], fighters: number, version: number): boolean {
-  const orders = queue.filter((o): o is { id: string; region?: unknown } => o?.id === 'interceptor');
-  if (orders.length > 0 && !hasRegions(version)) return false;
+function validInterceptorOrders(queue: readonly unknown[], fighters: number): boolean {
+  const orders = queue.filter((o): o is { id: string; region?: unknown } => at(o, 'id') === 'interceptor');
   return orders.every((o) => (REGION_IDS as readonly string[]).includes(o.region as string)) && fighters + orders.length <= MAX_FIGHTERS;
 }
-// (поле fighters у v1–v3 не читається — для ліміту там рахується один перехоплювач)
-function savedFighters(icsv: InterceptSave | undefined, version: number): number {
-  return hasRegions(version) && icsv?.fighters ? icsv.fighters.length : 1;
-}
-
 // п18.2: трофеї в сейві — об'єкт лише з відомими типами і цілими ≥ 0.
 // п22.5 (ADR-0187): техномант — id і ім'я; spec і done необов'язкові (v4), якщо є — відомі.
 function validScientist(s: unknown): boolean {
@@ -1342,7 +1361,7 @@ function copyStory(s: StoryState): StoryState {
 // тики/дії дають лог байт-у-байт оригіналу (ADR-0026, критерій П5.2).
 // п53.7 (Т.508): старі версії — спершу міграції кроками (migrateSave), далі читається лише формат v8.
 export function deserializeParty(json: string): Party {
-  const data = migrateSave(parseSave(json));
+  const data = loadSave(json);
   const g = data.state.geo;
   // П11.2: блок науки зі сейву (може бути відсутнім — сейви до Фази 11)
   const rsv = data.state.research;
@@ -1546,7 +1565,7 @@ export interface SlotMeta {
 }
 
 export function slotMeta(json: string): SlotMeta {
-  const data = parseSave(json);
+  const data = loadSave(json);
   return {
     savedAt: data.savedAt,
     seed: data.seed,
