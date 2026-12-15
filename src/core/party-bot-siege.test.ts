@@ -9,6 +9,7 @@ import { createStormMission } from './mission';
 import { bonusEnemies } from './campaign';
 import { canEnterSiege, enterSiege, rollStorm, siegeEnemies, type SiegeState } from './siege';
 import { createParty, deserializeParty, serializeParty, type Party } from './save';
+import { objectiveOf, objectiveWaves } from './objective';
 
 // стан бою кожного autoBattle — щоб звірити склад (на старті бою, до хвиль) і дозор
 const battles = vi.hoisted(() => [] as { state: unknown; hold: unknown; aliens: number; squad: number }[]);
@@ -23,7 +24,7 @@ vi.mock('./ai-bot', async (orig) => {
         state: args[0],
         hold: args[3],
         aliens: units.filter((u) => u.side === 'alien').length,
-        squad: units.filter((u) => u.side === 'player' && u.turret !== true && u.id !== st.defense?.id).length, // без генератора
+        squad: units.filter((u) => u.side === 'player' && u.turret !== true && u.id !== objectiveOf(st, 'defense')?.id).length, // без генератора
       });
       return m.autoBattle(...args);
     },
@@ -80,9 +81,9 @@ describe('п40.5: бот партії в «Облозі міста»', () => {
     expect(battles).toHaveLength(1);
     expect(battles[0].hold).toBe(false); // як інцидент «Оборона»: incidentHold політики — лише «Якір» і «Ескорт»
     const st = battles[0].state as GameState;
-    expect(st.defense).toBeDefined();
+    expect(objectiveOf(st, 'defense')).toBeDefined();
     // аудит PR #774: склад на старті (до хвиль) — як той самий бій з надбавкою облоги (+2) і не як без неї
-    expect(st.waves?.length).toBeGreaterThan(0);
+    expect(objectiveWaves(st).length).toBeGreaterThan(0);
     const ref = (extra: number): number => {
       const c = deserializeParty(q);
       const m = createStormMission(c.geo, roll.region, {
@@ -113,8 +114,8 @@ describe('п40.5: бот партії в «Облозі міста»', () => {
     expect(r.outcome).not.toBe('евакуйовано');
     expect(battles).toHaveLength(1);
     const st = battles[0].state as GameState;
-    expect(st.hold).toBeDefined();
-    expect(st.waves).toHaveLength(2);
+    expect(objectiveOf(st, 'hold')).toBeDefined();
+    expect(objectiveWaves(st)).toHaveLength(2);
     if (r.outcome === 'перемога') {
       expect(p.campaign.status).toBe('перемога');
       expect(s.victoryDay).toBe(geoDay(p.geo));

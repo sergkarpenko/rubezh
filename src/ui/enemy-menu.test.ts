@@ -19,6 +19,7 @@ import { FACE_ORDER, LOOK_AS } from '../core/render-core';
 import { MACHINE_GUN, SHOTGUN } from '../core/weapons';
 import { createIncidentMission } from '../core/mission';
 import { createParty } from '../core/save';
+import { objectiveOf } from '../core/objective';
 
 function game(shooterAt: { x: number; y: number }, alienAt: { x: number; y: number }, blocked: string[] = []): GameState {
   const map = { width: 20, height: 20, blocked: new Set(blocked) };
@@ -255,7 +256,7 @@ describe('п23.6: меню на якорі Розриву', () => {
     expect(html).toContain('Броня 1: −1 від влучання');
     expect(html).not.toContain('Шкода');
     expect(html).toContain(ANCHOR_FACE_STYLE);
-    m.state.anchor!.called = 1;
+    objectiveOf(m.state, 'anchor')!.called = 1;
     expect(enemyMenuHtml(enemyMenuView(m.state, a, undefined))).toContain('(1 з 2)');
   });
   it('демон місії інциденту — звичайна картка (anchor: null)', () => {

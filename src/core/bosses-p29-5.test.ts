@@ -268,7 +268,7 @@ describe('п29.5 (EARS 9): «Гніздо» — лігво, матка, охор
     const q = makeEnemy('queen', 'queen', 0, at(10, 10));
     const d = makeEnemy('demon', 'a1', 0, at(12, 13)); // ближчий за матку, лінію до неї не закриває
     const s = createGame({ map: openMap(), units: [op('s1', at(10, 14)), d, q], rng: alwaysMiss });
-    s.nest = { id: 'queen', every: 3, size: 3, cap: 6, turns: 0, called: 0, pick: () => [], make: () => d };
+    s.objective = { kind: 'nest', id: 'queen', every: 3, size: 3, cap: 6, turns: 0, called: 0, pick: () => [], make: () => d };
     botTurn(s);
     const shots = events(s, 'shot');
     expect(shots.length).toBeGreaterThan(0);

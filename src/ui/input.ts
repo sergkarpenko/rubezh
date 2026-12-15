@@ -65,6 +65,7 @@ import { sniperDesc } from './roles';
 import { byGender, plural } from './text';
 import { evacBlockReason, jetDir, type BattleUI, type BattleUIState } from './battle';
 import { SABOTAGE_FUSE } from '../core/mission'; // п33.5 (Т.347)
+import { objectiveOf } from '../core/objective';
 
 // П7: чиста частина cellFromEvent — координати вікна (CSS) → клітинка бойовища
 // (buffer-розмір канви / BCELL); rect — getBoundingClientRect канви.
@@ -229,7 +230,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
         u.maxAp +
         // п23.6 (аудит PR #561): цивільний без зброї — до синьої клітинки висадки і евакуація
         // п29.4 (ADR-0238): техномант «Ескорту» — до салатової рамки точки евакуації, без «Евакуації»
-        (ui.mission?.state.escort?.id === u.id
+        (objectiveOf(ui.mission?.state ?? {}, 'escort')?.id === u.id
           ? '. Без зброї: доведіть до салатової рамки точки евакуації.'
           : u.civilian === true
             ? '. Без зброї: ведіть до синьої клітинки висадки й евакуюйте (V).'
@@ -271,7 +272,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     // п16.4: «Польова допомога» медика зведена — так само (ціль за правилом гелю)
     // п29.4 (ADR-0238): генератор «Оборони» не вибирається — лише його стан
     if (u && u.objective === true && ui.itemMode !== 'medkit' && ui.itemMode !== 'aid') {
-      const turns = st.defense?.turns ?? 0;
+      const turns = objectiveOf(st, 'defense')?.turns ?? 0;
       battle.binfo(
         u.name + ': HP ' + u.hp + '/' + u.maxHp + '. Втримайте до кінця ' + turns + '-го ходу ворогів (зараз — ' + st.turn + '-й).'
       );
@@ -948,7 +949,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
   // Рядок у #binfo — той самий, що в журналі (рядки charge_planted), без значка; відмова — назва плитки й погоджена
   // причина під нею (аудит PR: без нових речень). Поза «Диверсією» клавіша C нічого не робить.
   function plantSelected(): void {
-    if (!battle.playerTurnActive() || !ui.mission || ui.mission.state.sabotage === undefined) return;
+    if (!battle.playerTurnActive() || !ui.mission || objectiveOf(ui.mission.state, 'sabotage') === undefined) return;
     if (deps.autoBusy()) return; // П13.3: триває авто-бій — керування заблоковано
     if (battle.animating()) return;
     closeMenu();
@@ -960,7 +961,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     }
     const why = plantBlock(st, sel);
     if (why !== null) {
-      const ritual = st.sabotage?.ritual !== undefined; // п36.7: фінал «Зірвати ритуал»
+      const ritual = objectiveOf(st, 'sabotage')?.ritual !== undefined; // п36.7: фінал «Зірвати ритуал»
       if (why !== 'none')
         battle.binfo((ritual ? 'Коло — ' : 'Заряд — ') + (why === 'ap' ? 'мало AP' : ritual ? 'не на колі' : 'не на заряді'));
       return;
@@ -969,9 +970,10 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     const prevLen = st.log.length;
     plantCharge(st, sel.id);
     battle.enqueueAnims(prevLen);
-    const left = st.sabotage?.planted.filter((p) => !p).length ?? 0;
+    const sab = objectiveOf(st, 'sabotage');
+    const left = sab?.planted.filter((p) => !p).length ?? 0;
     battle.binfo(
-      st.sabotage?.ritual !== undefined
+      sab?.ritual !== undefined
         ? 'Коло зруйновано — лишилось ' + left // п36.7 (рішення власника на картці п36.7)
         : left > 0
           ? sel.name + ' закладає заряд — лишилось ' + left

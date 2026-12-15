@@ -83,6 +83,7 @@ import {
   reachable,
 } from './ai-utils';
 import { aiStep } from './ai';
+import { objectiveOf } from './objective';
 import { ALIEN_SPAWN, SQUAD_SPAWN, missionOutcome } from './mission';
 
 // п32.4 (ADR-0263, 277 (д)): шлях бота загону — з туманом, як у гравця (ADR-0081): юніт поза видимими клітинками
@@ -216,7 +217,8 @@ export function bestModeAp(w: Weapon): number {
 // (до найближчої вільної клітинки зони; рівна довжина — порядок зони) і евакуація в зоні; шляху
 // немає — чекає. Укриття на шляху — кандидат п23.8.
 function civilianStep(state: GameState, u: Unit): boolean {
-  if (state.escort?.id === u.id) return escortStep(state, u, state.escort.zone);
+  const escort = objectiveOf(state, 'escort');
+  if (escort?.id === u.id) return escortStep(state, u, escort.zone);
   const r = retreatStep(state, u);
   return r === true;
 }
@@ -248,7 +250,7 @@ function escortStep(state: GameState, u: Unit, zone: Vec2[]): boolean {
 // Т.493 (`tactics.ritualRush`): у фіналі «Зірвати ритуал» ворог у полі зору не зупиняє шлях до кола; хід до кола не
 // вдався (botMove — false) — боєць цей крок не стріляє (рідко; probe ADR-0292 виміряно з такою поведінкою).
 function sabotageStep(state: GameState, u: Unit, contact: boolean, tactics: BotTactics = {}): boolean | null {
-  const s = state.sabotage;
+  const s = objectiveOf(state, 'sabotage');
   if (!s) return null;
   const why = plantBlock(state, u);
   if (why === null) {
@@ -277,12 +279,15 @@ function sabotageStep(state: GameState, u: Unit, contact: boolean, tactics: BotT
 // п51.5 (`tactics.courierHunt`, ADR-0291): після якоря й матки, перед підривником — видимий кур'єр, і без пострілу
 // (боєць іде до нього; підійти нікуди — `courierFallback`).
 function pickTarget(state: GameState, u: Unit, enemies: Unit[], tactics: BotTactics = {}): Unit {
-  const a = state.anchor ? enemies.find((e) => e.id === state.anchor?.id) : undefined;
+  const anchor = objectiveOf(state, 'anchor');
+  const a = anchor ? enemies.find((e) => e.id === anchor.id) : undefined;
   if (a && bestShootMode(state, u, a)) return a;
-  const q = state.nest ? enemies.find((e) => e.id === state.nest?.id) : undefined;
+  const nest = objectiveOf(state, 'nest');
+  const q = nest ? enemies.find((e) => e.id === nest.id) : undefined;
   if (q && bestShootMode(state, u, q)) return q;
-  if (tactics.courierHunt && state.courier) {
-    const k = enemies.find((e) => e.id === state.courier?.id);
+  const courier = objectiveOf(state, 'courier');
+  if (tactics.courierHunt && courier) {
+    const k = enemies.find((e) => e.id === courier.id);
     if (k) return k;
   }
   if (tactics.bomberFirst) {
@@ -307,9 +312,10 @@ function seekZone(state: GameState, u: Unit): Vec2[] {
   const hunt = bossHunt(state); // п29.5 (ADR-0239): Вартовий на другій стадії — до вузлів щита чи до нього
   if (hunt.length > 0) return hunt;
   // п29.4 (ADR-0238): «Ескорт» — до техноманта, далі ніж ESCORT_RANGE, поруч із ним — попереду, до точки евакуації
-  const t = state.escort ? state.units.find((x) => x.id === state.escort?.id && x.alive) : undefined;
+  const esc = objectiveOf(state, 'escort');
+  const t = esc ? state.units.find((x) => x.id === esc.id && x.alive) : undefined;
   if (t && distance(u.pos, t.pos) > ESCORT_RANGE) return [t.pos];
-  if (state.rescue) {
+  if (objectiveOf(state, 'rescue')) {
     const civ = state.units.filter((x) => x.civilian && x.alive);
     if (civ.length > 0) {
       if (distance(u.pos, nearestEnemy(u, civ).pos) > ESCORT_RANGE) return civ.map((x) => x.pos);
@@ -331,7 +337,7 @@ function seekZone(state: GameState, u: Unit): Vec2[] {
 export const RESCUE_STANDOFF = 2; // п37.2: ближче до точки евакуації боєць у «Порятунку» без ворога не підходить
 function rescueStandoff(state: GameState, u: Unit): boolean | null {
   const zone = state.evacZone;
-  if (!state.rescue || !zone || zone.length === 0) return null;
+  if (!objectiveOf(state, 'rescue') || !zone || zone.length === 0) return null;
   const civ = state.units.filter((x) => x.civilian && x.alive);
   if (civ.length === 0) return null;
   const seen = fog(state);
@@ -550,7 +556,7 @@ function beamCoverStep(state: GameState, u: Unit, target: Unit, enemies: Unit[],
 // точки евакуації і не далі ESCORT_RANGE від нього); решта йде з укриттям, як без «Позиції»: раніше загін стояв, а
 // техномант без бійця поруч далі не йшов (голі бої 24,5 % перемог проти 56,0 % без «Позиції», docs/reports/p37.4-bot.md). Не «Ескорт» — true.
 function escortHold(state: GameState, u: Unit): boolean {
-  const e = state.escort;
+  const e = objectiveOf(state, 'escort');
   const t = e ? state.units.find((x) => x.id === e.id && x.alive) : undefined;
   if (!e || !t) return true;
   const toZone = (c: Vec2) => Math.min(...e.zone.map((z) => distance(c, z)));
@@ -594,7 +600,7 @@ function soldierStep(
   }
   // п33.4 (ADR-0265 п. 5): «Диверсія» — закласти заряд, на якому стоїш; після останнього — до зони висадки й евакуація
   // (і з ворогом у полі зору: відлік іде); до того без видимого ворога — до найближчого незакладеного заряду.
-  if (state.sabotage && !u.turret) {
+  if (objectiveOf(state, 'sabotage') && !u.turret) {
     const r = sabotageStep(state, u, enemies.length > 0, tactics);
     if (r !== null) return r;
   }
@@ -641,10 +647,11 @@ function soldierStep(
     // п32.4 (правило 7; аудит PR #684): Вартовий на другій стадії (подію видно гравцеві), а де він — загін не знає:
     // не дозор, а пошук маршрутом розвідки (зона ворогів → зона висадки → по колу) — і з «Позицією», і без розвідки.
     const blind = !hunt && state.units.some((w) => w.kind === 'warden' && w.alive && w.raged === true);
-    if (!hunt && !blind && (state.defense || (memo ? hold && !state.rescue && !state.escort : hold || state.homeZone))) {
+    const kind = state.objective?.kind;
+    if (!hunt && !blind && (kind === 'defense' || (memo ? hold && kind !== 'rescue' && kind !== 'escort' : hold || state.homeZone))) {
       // Патруль «Позиції»: у місії (не в штурмі) після PATROL_QUIET_TURNS своїх ходів без контакту — хід
       // маршрутом, лишивши AP на дозор; далі — дозор (holdStep).
-      if (memo && !state.homeZone && !state.defense && memo.quiet >= PATROL_QUIET_TURNS && !u.overwatch) {
+      if (memo && !state.homeZone && kind !== 'defense' && memo.quiet >= PATROL_QUIET_TURNS && !u.overwatch) {
         const budget = Math.floor((u.ap - OVERWATCH_AP_COST) / MOVE_AP_PER_CELL);
         const step = bestPathToNeighbors(state, u, scoutTarget(state, u, memo, true), budget, fog(state));
         if (step && botMove(state, u, step)) return true;
@@ -655,7 +662,7 @@ function soldierStep(
     // демо має досягти швидкого контакту). п18.4: у брамі зона ворогів — своя (state.enemyZone).
     // п26.3: з розвідкою (крім «Порятунку») — маршрут виходу з тупика (scoutTarget); перша ланка — та сама зона.
     const route = memo ?? (blind ? scoutMemo(state) : null);
-    const zone = route && !state.rescue && !state.escort && !hunt ? scoutTarget(state, u, route, false) : seekZone(state, u);
+    const zone = route && kind !== 'rescue' && kind !== 'escort' && !hunt ? scoutTarget(state, u, route, false) : seekZone(state, u);
     const step = bestPathToNeighbors(state, u, zone, u.ap, fog(state));
     if (step === null) return false;
     return botMove(state, u, step) || holdStep(state, u);
@@ -709,7 +716,7 @@ function soldierStep(
 // п51.5 (аудит PR #889): ціль — кур'єр без пострілу (`courierHunt`), а підійти до нього цього ходу нікуди — вогонь по
 // іншому видимому ворогу з пострілом (вибір — як без кур'єра), а не кінець ходу. Інакше — false, як до п51.5.
 function courierFallback(state: GameState, u: Unit, target: Unit, enemies: Unit[], tactics: BotTactics): boolean {
-  if (!tactics.courierHunt || target.id !== state.courier?.id) return false;
+  if (!tactics.courierHunt || target.id !== objectiveOf(state, 'courier')?.id) return false;
   const rest = enemies.filter((e) => e.id !== target.id);
   if (rest.length === 0) return false;
   const alt = pickTarget(state, u, rest, tactics);
@@ -764,8 +771,14 @@ function jamTargets(u: Unit, enemies: Unit[]): number {
 // до нього; інакше той без бійця поруч не йде до точки).
 function smokeLeave(state: GameState, u: Unit): boolean {
   const zone = state.evacZone;
-  if (state.rescue && zone?.some((z) => z.x === u.pos.x && z.y === u.pos.y) && state.units.some((x) => x.civilian && x.alive)) return true;
-  const t = state.escort ? state.units.find((x) => x.id === state.escort?.id && x.alive) : undefined;
+  if (
+    objectiveOf(state, 'rescue') &&
+    zone?.some((z) => z.x === u.pos.x && z.y === u.pos.y) &&
+    state.units.some((x) => x.civilian && x.alive)
+  )
+    return true;
+  const esc = objectiveOf(state, 'escort');
+  const t = esc ? state.units.find((x) => x.id === esc.id && x.alive) : undefined;
   return t !== undefined && distance(u.pos, t.pos) > ESCORT_RANGE; // як seekZone: далі ESCORT_RANGE — до техноманта (аудит, С2)
 }
 
@@ -964,7 +977,8 @@ export function botTurn(state: GameState, evac?: EvacPolicy, hold: HoldMode = fa
 // «Оборонного поста» далеко від загону інакше лишала б бій без кінця.
 export function alienPatrol(state: GameState): Vec2[] {
   // п29.4 (ADR-0238): в «Обороні» вороги, поки нікого не видно, ідуть до генератора
-  const gen = state.defense ? state.units.find((u) => u.id === state.defense?.id && u.alive) : undefined;
+  const defense = objectiveOf(state, 'defense');
+  const gen = defense ? state.units.find((u) => u.id === defense.id && u.alive) : undefined;
   if (gen) return [gen.pos];
   if (!state.homeZone) return state.landing ?? SQUAD_SPAWN; // п26.4: місія зонда — кут висадки за сідом
   const defenders = state.units.filter((u) => u.alive && u.side === 'player').map((u) => u.pos);

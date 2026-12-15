@@ -39,6 +39,7 @@ import { createRegions, REGION_IDS, type RegionId } from './regions';
 import { applyMissionResult, createRoster, missionSquad } from './squad';
 import { unitFigure } from './render-core';
 import { createParty, deserializeParty, SAVE_VERSION, serializeParty } from './save';
+import { objectiveOf, objectiveWaves } from './objective';
 
 function incidentMission(type: IncidentType, seed = 5, region: RegionId = 'west', squad?: Unit[], threat = 30): Mission {
   const geo = createGeoGame({ seed });
@@ -91,8 +92,13 @@ describe('п29.4 (EARS 7): «Оборона» — генератор, хвилі
       expect(GENERATOR_CELLS.some((c) => c.x === g.pos.x && c.y === g.pos.y)).toBe(true);
       expect(SPAWN_CELLS.some((c) => c.x === g.pos.x && c.y === g.pos.y)).toBe(false);
       expect(unitFigure(g)).toBe('generator');
-      expect(m.state.defense).toEqual({ id: 'gen', turns: DEFENSE_TURNS });
-      expect(m.state.waves?.map((w) => [w.warnAfter, w.count])).toEqual(DEFENSE_WAVES_AFTER.map((a) => [a, DEFENSE_WAVE]));
+      expect({ ...objectiveOf(m.state, 'defense'), waves: undefined }).toEqual({
+        kind: 'defense',
+        id: 'gen',
+        turns: DEFENSE_TURNS,
+        waves: undefined,
+      });
+      expect(objectiveWaves(m.state).map((w) => [w.warnAfter, w.count])).toEqual(DEFENSE_WAVES_AFTER.map((a) => [a, DEFENSE_WAVE]));
       expect(m.briefing.incident).toBe('оборона');
     }
   });
@@ -140,7 +146,7 @@ describe('п29.4 (EARS 7): «Оборона» — генератор, хвилі
     expect(s.log.filter((e) => e.type === 'reinforce_warn').length).toBe(2);
     const ids = s.units.map((u) => u.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(s.waves?.every((w) => w.done)).toBe(true);
+    expect(objectiveWaves(s).every((w) => w.done)).toBe(true);
   });
 
   it('перемога — генератор цілий після 8-го ходу ворогів (ворогів може й лишатись)', () => {
@@ -163,7 +169,7 @@ describe('п29.4 (EARS 7): «Оборона» — генератор, хвилі
       endTurn(s);
       endTurn(s);
     }
-    expect(s.waves?.every((w) => w.done)).toBe(true);
+    expect(objectiveWaves(s).every((w) => w.done)).toBe(true);
     expect(missionOutcome(s)).toBe('триває');
     killAliens(s);
     expect(missionOutcome(s)).toBe('перемога');
@@ -226,7 +232,7 @@ describe('п29.4 (EARS 8): «Ескорт» — техномант і точка
       const t = unit(s, 'tech');
       expect([t.side, t.civilian, t.hp, t.maxHp, t.name]).toEqual(['player', true, CIVILIAN_HP, CIVILIAN_HP, 'Техномант']);
       expect(t.pos).toEqual(ESCORT_START);
-      expect(s.escort).toEqual({ id: 'tech', zone: escortZone() });
+      expect(objectiveOf(s, 'escort')).toEqual({ kind: 'escort', id: 'tech', zone: escortZone() });
       expect(escortZone()).toHaveLength(9);
       for (const c of escortZone()) expect(s.map.blocked.has(c.x + ',' + c.y) || s.map.low?.has(c.x + ',' + c.y)).toBeFalsy();
       expect(unitFigure(t)).toBe('technomancer'); // п29.6 (ADR-0240): своя фігура з аркуша місій
@@ -305,7 +311,7 @@ describe('п29.4: місії інших типів — без полів «Об�
   it('«Порятунок» і «Якір» — без defense, waves, escort, генератора й техноманта', () => {
     for (const type of ['порятунок', 'якір'] as const) {
       const s = incidentMission(type, 39).state;
-      expect([s.defense, s.waves, s.escort]).toEqual([undefined, undefined, undefined]);
+      expect([objectiveOf(s, 'defense'), objectiveWaves(s), objectiveOf(s, 'escort')]).toEqual([undefined, [], undefined]);
       expect(s.units.some((u) => u.objective || u.id === 'tech')).toBe(false);
     }
   });

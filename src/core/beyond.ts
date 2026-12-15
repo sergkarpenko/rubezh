@@ -180,7 +180,7 @@ export function createFinaleMission(party: Party, opts: CampaignBattleOptions): 
     cover: true,
     flankCover: flankCoverFor(party.campaign.preset),
   });
-  state.voice = { id: AVATAR_ID, every: VOICE_EVERY, damage: VOICE_DAMAGE, turns: 0 };
+  state.objective = { kind: 'voice', id: AVATAR_ID, every: VOICE_EVERY, damage: VOICE_DAMAGE, turns: 0 };
   return {
     briefing: { probeId: 'джерело', kind: 'збирач', op: 'джерело', aliens: aliens.length + 1, minute: party.geo.minute },
     state,

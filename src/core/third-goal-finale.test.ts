@@ -28,6 +28,7 @@ import { createGame, endTurn, makeUnit, resolveAttack, type GameMap, type Unit, 
 import { makeSoldier, missionOutcome } from './mission';
 import { REGION_IDS } from './regions';
 import { createParty, deserializeParty, serializeParty, type Party } from './save';
+import { objectiveOf } from './objective';
 
 function tick(p: Party): void {
   campaignTick({ geo: p.geo, roster: p.roster, econ: p.econ }, p.campaign);
@@ -140,7 +141,7 @@ describe('п30.8: бій фіналу — Аватар Голосу і супр�
       aliens.filter((u) => !isBoss(u) && u.kind !== 'swarm').length + Math.min(1, aliens.filter((u) => u.kind === 'swarm').length)
     ).toBe(FINALE_ESCORT);
     expect(m.state.evacZone).toBeUndefined();
-    expect(m.state.voice).toEqual({ id: AVATAR_ID, every: VOICE_EVERY, damage: VOICE_DAMAGE, turns: 0 });
+    expect(m.state.objective).toEqual({ kind: 'voice', id: AVATAR_ID, every: VOICE_EVERY, damage: VOICE_DAMAGE, turns: 0 });
     expect(m.briefing).toMatchObject({ op: 'джерело', probeId: 'джерело', aliens: aliens.length });
     // детермінізм; із п'ятим бійцем — на одного супровідника більше
     expect(JSON.stringify(createFinaleMission(p, { squad: squad() }).state.units)).toBe(JSON.stringify(m.state.units));
@@ -188,7 +189,7 @@ const op = (id: string, pos: Vec2, hp = 10): Unit => makeUnit({ id, side: 'playe
 
 function voiceGame(units: Unit[], items?: Record<string, { shield?: boolean }>) {
   const s = createGame({ map: openMap(['10,8']), units, rng: () => 0.99, items: items as never });
-  s.voice = { id: AVATAR_ID, every: VOICE_EVERY, damage: VOICE_DAMAGE, turns: 0 };
+  s.objective = { kind: 'voice', id: AVATAR_ID, every: VOICE_EVERY, damage: VOICE_DAMAGE, turns: 0 };
   return s;
 }
 // Хід загону і хід ворогів без дій — кінець ходу ворогів кличе хвилю.
@@ -261,8 +262,8 @@ describe('п30.8: «Хвиля Голосу» (рішення власника �
     expect(a.ap).toBe(0);
     endTurn(s); // кінець ходу ворогів — хвилі немає
     expect(s.log.some((e) => e.type === 'voice_wave')).toBe(false);
-    expect(s.voice?.turns).toBe(1);
-    expect(s.voice?.jammed).toBeUndefined();
+    expect(objectiveOf(s, 'voice')?.turns).toBe(1);
+    expect(objectiveOf(s, 'voice')?.jammed).toBeUndefined();
     round(s); // наступний хід ворогів — хвиля, як і раніше
     expect(s.log.filter((e) => e.type === 'voice_wave')).toHaveLength(1);
   });

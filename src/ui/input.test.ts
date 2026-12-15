@@ -16,6 +16,7 @@ import { createParty, type Party } from '../core/save';
 import { initPixelSprites } from '../render';
 import { createBattleUI, evacBlockReason, evacConfirmText, validHealTargets, type BattleDeps, type BattleUIState } from './battle';
 import { cellFromPoint, createInput, sameCell, samePath, type InputDeps } from './input';
+import { objectiveOf } from '../core/objective';
 
 // Піксельний рушій (ADR-0031): тестовий мок фабрики offscreen-канвасів —
 // той самий патерн, що й у main.ui.test.ts (jsdom без пакета canvas).
@@ -1138,7 +1139,7 @@ describe('Т.71: евакуація (плитка і клавіша V)', () => {
     expect(f.ui.mission!.briefing.incident).toBe('гніздо');
     const q = st.units.find((u) => u.kind === 'queen')!;
     expect([q.name, q.pos]).toEqual(['Матка гнізда', { x: 17, y: 17 }]);
-    expect(st.nest?.id).toBe(q.id);
+    expect(objectiveOf(st, 'nest')?.id).toBe(q.id);
     q.alive = false;
     expect(missionOutcome(st)).toBe('перемога');
   });

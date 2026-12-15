@@ -20,6 +20,7 @@ import {
 import { makeSoldier } from './mission';
 import { REGION_IDS } from './regions';
 import { createParty, type Party } from './save';
+import { objectiveOf } from './objective';
 
 function heartWon(minute = 6000): Party {
   const p = createParty(42);
@@ -99,6 +100,14 @@ describe('Т.450: мапа «того боку» за сідом', () => {
 });
 
 describe('Т.450: бої вилазки й фіналу — еталон складу', () => {
+  // п53.9 (Т.511): усе правило Голосу без поля `kind` (порядок ключів той самий) — еталон той самий, що до мети бою одним типом
+  const voiceOf = (m: ReturnType<typeof createSortieMission>) => {
+    const v = objectiveOf(m.state, 'voice');
+    if (!v) return null;
+    const rule: Partial<typeof v> = { ...v };
+    delete rule.kind;
+    return rule;
+  };
   const battle = (m: ReturnType<typeof createSortieMission>): string =>
     fnv(
       JSON.stringify({
@@ -107,7 +116,7 @@ describe('Т.450: бої вилазки й фіналу — еталон скл�
         zone: m.state.enemyZone,
         cover: m.state.cover,
         flank: m.state.flankCover ?? false,
-        voice: m.state.voice ?? null,
+        voice: voiceOf(m),
         briefing: m.briefing,
       })
     );

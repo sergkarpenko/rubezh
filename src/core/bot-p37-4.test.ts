@@ -98,7 +98,7 @@ describe('п37.4 (281 (а), ADR-0273): «Ескорт» з «Позицією» 
     const s = op('s', fighter);
     const t = op('tech', at(3, 3), { civilian: true, ap: 0 });
     const st = battle([s, t, makeEnemy('golem', 'g', 0, at(3, 15))]);
-    st.escort = { id: 'tech', zone };
+    st.objective = { kind: 'escort', id: 'tech', zone };
     return { st, s };
   };
 
@@ -138,7 +138,7 @@ describe('п37.4 (380 (д)): поранений у хмарі своєї сто�
     const run = (tech: Vec2): Vec2 => {
       const w = op('w', at(5, 5), { hp: 4 });
       const st = battle([w, op('tech', tech, { civilian: true, ap: 0 })]);
-      st.escort = { id: 'tech', zone: [at(17, 17)] };
+      st.objective = { kind: 'escort', id: 'tech', zone: [at(17, 17)] };
       st.smoke = [cloud(at(5, 5))];
       botTurn(st, undefined, false, false, { smokeAllies: true });
       return w.pos;
@@ -151,7 +151,7 @@ describe('п37.4 (380 (д)): поранений у хмарі своєї сто�
   it('«Порятунок»: з клітинки точки евакуації сходить, поки на полі цивільні', () => {
     const w = op('w', at(2, 2), { hp: 4 });
     const st = battle([w, op('c', at(10, 10), { civilian: true, ap: 0 })]);
-    st.rescue = { need: 1 } as GameState['rescue'];
+    st.objective = { kind: 'rescue', need: 1 };
     st.evacZone = [at(2, 2), at(3, 2)];
     st.smoke = [cloud(at(2, 2))];
     botTurn(st, undefined, false, false, { smokeAllies: true });

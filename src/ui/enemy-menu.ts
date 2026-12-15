@@ -31,6 +31,7 @@ import { UNIT_ATLAS_H, UNIT_ATLAS_W, atlasRowOf } from '../render';
 import { FACE_ORDER, LOOK_AS } from '../core/render-core';
 import { coverMenuLine } from './cover-ui';
 import { NEST_EVERY } from '../core/mission';
+import { objectiveOf } from '../core/objective';
 import { broodEffect, broodName, type BroodId } from '../core/broods';
 import unitAtlasUrl from '../../assets/units-atlas.png';
 import enemyPortraitsUrl from '../../assets/enemy-portraits.png';
@@ -88,6 +89,12 @@ const BLOCK_TEXT: Record<Exclude<MenuBlock, null>, string> = {
   none: 'без гранат', // той самий підпис, що на плитці гранати
 };
 
+// п23.5: лічильник покликаних якорем — з мети бою «Якір»; в іншому бою — null
+function anchorView(state: GameState): EnemyMenuView['anchor'] {
+  const a = objectiveOf(state, 'anchor');
+  return a === undefined ? null : { every: a.every, max: a.max, called: a.called };
+}
+
 export function enemyMenuView(state: GameState, target: Unit, shooter: Unit | undefined): EnemyMenuView {
   const w = target.weapon;
   const view: EnemyMenuView = {
@@ -104,10 +111,7 @@ export function enemyMenuView(state: GameState, target: Unit, shooter: Unit | un
     brood: target.brood === undefined ? null : { id: target.brood, name: broodName(target) ?? '', effect: broodEffect(target) ?? '' },
     champion: target.champion === true,
     dmgBonus: target.dmgBonus ?? 0,
-    anchor:
-      target.anchor === true && state.anchor !== undefined
-        ? { every: state.anchor.every, max: state.anchor.max, called: state.anchor.called }
-        : null,
+    anchor: target.anchor === true ? anchorView(state) : null,
     intent:
       target.anchor === true
         ? []

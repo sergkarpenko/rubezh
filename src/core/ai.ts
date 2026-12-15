@@ -69,6 +69,7 @@ import {
 } from './combat';
 import { findPath, visibleEnemies } from './map';
 import { isBoss } from './enemies';
+import { objectiveOf } from './objective';
 import {
   COVER_SCORE,
   bestPathToNeighbors,
@@ -447,7 +448,7 @@ function houndStep(state: GameState, u: Unit, enemies: Unit[], patrol?: Vec2[]):
 // найкоротшим шляхом до найближчої вільної клітинки розлому (рівність — порядок клітинок зони). Уже в зоні чи шляху
 // немає (усі клітинки зайняті чи відрізані) — стоїть. Шлях знає всі юніти (як шлях гончака до цілі).
 function courierStep(state: GameState, u: Unit): boolean {
-  const zone = state.courier?.zone ?? [];
+  const zone = objectiveOf(state, 'courier')?.zone ?? [];
   if (zone.some((c) => c.x === u.pos.x && c.y === u.pos.y)) return false;
   let best: Vec2[] | null = null;
   for (const c of zone) {

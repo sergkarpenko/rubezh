@@ -98,7 +98,7 @@ describe('Т.319 (#642): підкріплення', () => {
   it('аудит PR #663: ⚑ двох хвиль на одній клітинці — спільні зайняті клітинки, як у появі', () => {
     const st = game();
     st.reinforce = { ...rule([]), cells: [{ x: 0, y: 5 }] };
-    st.waves = [{ ...rule([], 1), cells: [{ x: 0, y: 5 }] }];
+    st.objective = { kind: 'hold', turns: 9, waves: [{ ...rule([], 1), cells: [{ x: 0, y: 5 }] }] };
     expect(pendingRiftSpots(st)).toEqual([
       { x: 0, y: 5 },
       { x: 0, y: 4 },

@@ -21,6 +21,7 @@ import { geoDay } from './geo';
 import { REGION_IDS } from './regions';
 import { botStoryStep, chooseStory, currentStory, storyChoices, storyTick } from './story';
 import { createParty, deserializeParty, serializeParty, type Party } from './save';
+import { objectiveOf } from './objective';
 
 const DAY = 1440;
 const tick = (p: Party): void => {
@@ -94,7 +95,7 @@ describe('п36.7: місії «Обряду» й фіналу (ADR-0270 п. 3, 6
 
   it('фінал: три кола, без евакуації; руйнування кіл — перемога, без відліку вибуху', () => {
     const m = createRitualMission(createParty(3).geo, 'east', BETRAYAL_FINALE_TURNS);
-    const s = m.state.sabotage!;
+    const s = objectiveOf(m.state, 'sabotage')!;
     expect(m.briefing.op).toBe('ритуал');
     expect(s.charges).toHaveLength(RITUAL_CIRCLES);
     expect(s.charges).toEqual(sabotageCharges());

@@ -103,7 +103,7 @@ function naked(seed: number, kind: 'зачистка' | 'порятунок' = '
   const m = createIncidentMission(geo, incidents, 'i' + seed, { squad, threat: 0 });
   if (kind === 'зачистка') {
     m.state.units = m.state.units.filter((u) => !u.anchor);
-    delete m.state.anchor;
+    delete m.state.objective;
     delete m.state.enemyZone;
   }
   return m.state;

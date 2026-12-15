@@ -17,6 +17,7 @@ import {
 import { SABOTAGE_FUSE, SQUAD_SPAWN, createIncidentMission, makeSoldier, missionOutcome, sabotageCharges, type Mission } from './mission';
 import { DemoSteps, autoBattle } from './ai-bot';
 import { createRegions, REGION_IDS, type RegionId } from './regions';
+import { objectiveOf } from './objective';
 
 function sabotageMission(seed = 5, region: RegionId = 'west', threat = SABOTAGE_THREAT): Mission {
   const geo = createGeoGame({ seed });
@@ -58,7 +59,7 @@ const outOfZone = (s: GameState, us: Unit[]): void => {
 };
 const plantAll = (s: GameState): void => {
   const f = fighters(s)[0];
-  for (const c of s.sabotage!.charges) {
+  for (const c of objectiveOf(s, 'sabotage')!.charges) {
     place(s, f, c.x, c.y);
     f.ap = PLANT_AP_COST;
     plantCharge(s, f.id);
@@ -135,8 +136,13 @@ describe('п33.4: місія «Диверсії» — заряди, дія, ві
     for (const region of REGION_IDS)
       for (let seed = 1; seed <= 6; seed++) {
         const s = sabotageMission(seed, region).state;
-        expect(s.sabotage).toEqual({ charges: sabotageCharges(), planted: [false, false, false], fuse: SABOTAGE_FUSE });
-        for (const c of s.sabotage!.charges) expect(isImpassable(s.map, c)).toBe(false);
+        expect(objectiveOf(s, 'sabotage')).toEqual({
+          kind: 'sabotage',
+          charges: sabotageCharges(),
+          planted: [false, false, false],
+          fuse: SABOTAGE_FUSE,
+        });
+        for (const c of objectiveOf(s, 'sabotage')!.charges) expect(isImpassable(s.map, c)).toBe(false);
       }
   });
 
@@ -155,7 +161,7 @@ describe('п33.4: місія «Диверсії» — заряди, дія, ві
     plantCharge(s, f.id);
     expect(s.rng()).toBe(twin.rng());
     expect(f.ap).toBe(3);
-    expect(s.sabotage!.planted).toEqual([false, true, false]);
+    expect(objectiveOf(s, 'sabotage')!.planted).toEqual([false, true, false]);
     expect(s.log.at(-1)).toEqual({ type: 'charge_planted', unitId: f.id, pos: { x: 2, y: 17 }, left: 2 });
     expect(plantBlock(s, f)).toBe('cell'); // уже закладено
     expect(blastIn(s)).toBeUndefined();
@@ -168,7 +174,7 @@ describe('п33.4: місія «Диверсії» — заряди, дія, ві
     killAliens(s);
     plantAll(s);
     const turn = s.turn;
-    expect(s.sabotage!.blastTurn).toBe(turn + 5);
+    expect(objectiveOf(s, 'sabotage')!.blastTurn).toBe(turn + 5);
     const [a, b, ...others] = fighters(s);
     place(s, b, SQUAD_SPAWN[0].x, SQUAD_SPAWN[0].y);
     outOfZone(s, [a, ...others]);
@@ -244,7 +250,7 @@ describe('п33.4: бот грає «Диверсію»', () => {
     place(s, f, 17, 17);
     f.ap = PLANT_AP_COST - 1;
     autoBattle(s, 1);
-    expect(s.sabotage!.planted).toEqual([false, false, false]);
+    expect(objectiveOf(s, 'sabotage')!.planted).toEqual([false, false, false]);
     expect(f.pos).toEqual({ x: 17, y: 17 });
   });
 
@@ -256,7 +262,7 @@ describe('п33.4: бот грає «Диверсію»', () => {
       expect(outcome).not.toBe('триває');
       if (outcome === 'перемога') {
         won++;
-        expect(m.state.sabotage!.planted).toEqual([true, true, true]);
+        expect(objectiveOf(m.state, 'sabotage')!.planted).toEqual([true, true, true]);
         expect(m.state.evacuated!.length).toBeGreaterThan(0);
       }
     }

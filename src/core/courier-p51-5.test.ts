@@ -7,6 +7,7 @@ import { INCIDENT_TYPES, type IncidentType } from './incidents';
 import { createIncidentMission, makeSoldier, type Mission } from './mission';
 import { CAMPAIGN_POLICY } from './party-bot';
 import { REGION_IDS, type RegionId } from './regions';
+import { objectiveOf } from './objective';
 
 function mission(type: IncidentType, region: RegionId, seed: number): Mission {
   const geo = createGeoGame({ seed });
@@ -46,7 +47,7 @@ describe("п51.5: бот партії в «Кур'єрі Розриву»", () =
     expect(fight(off, false).outcome).toBe('поразка');
     const k = off.state.units.find((u) => u.courier)!;
     expect(k.alive).toBe(true); // поразка — не загибель загону: кур'єр живий на клітинці розлому
-    expect(off.state.courier?.zone.some((c) => c.x === k.pos.x && c.y === k.pos.y)).toBe(true);
+    expect(objectiveOf(off.state, 'courier')?.zone.some((c) => c.x === k.pos.x && c.y === k.pos.y)).toBe(true);
     expect(fight(mission("кур'єр", 'east', 5), true).outcome).toBe('перемога');
   }, 30_000);
 
