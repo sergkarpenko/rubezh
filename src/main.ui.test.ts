@@ -70,7 +70,7 @@ const PAGE_FAKE_TIMERS = {
 const AUTO_STEP_MS = 200;
 // jsdom ≥ 31.1: зміна стилю (classList) ставить кадр рендерингу — setTimeout(1000 / 60) з RenderingScheduler,
 // який фейк-таймери теж рахують, а виключити його окремо не можна. Перед перевіркою «таймерів гри немає»
-// прокручуємо один кадр (17 мс < AUTO_STEP_MS): кадр jsdom минає, таймер гри (пауза авто-бою) лишився б.
+// прокручуємо один кадр (17 мс < AUTO_PAUSE_MS 160 мс у src/ui/auto-battle.ts): кадр jsdom минає, пауза авто-бою лишилась би.
 function gameTimerCount(): number {
   vi.advanceTimersByTime(17);
   return vi.getTimerCount();
