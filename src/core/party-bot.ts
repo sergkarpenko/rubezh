@@ -661,7 +661,7 @@ export function botWeapon(
   return itemUnlocked(party.research, want) ? want : null;
 }
 
-export function botRole(party: Pick<Party, 'roster'>, soldier: Unit): BotRole {
+function botRole(party: Pick<Party, 'roster'>, soldier: Unit): BotRole {
   return careerOf(party.roster, soldier.id)?.role ?? 'none';
 }
 

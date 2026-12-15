@@ -23,7 +23,7 @@ export const ADVISOR_FACE = 48;
 export { TUT_KEYS, type TutKey };
 
 /** Ключ тумблера «Навчання» у localStorage (поза сейвом, ADR-0026). */
-export const TUTORIAL_STORE_KEY = 'rubezh.settings.tutorial';
+const TUTORIAL_STORE_KEY = 'rubezh.settings.tutorial';
 
 export interface TutCard {
   title: string;

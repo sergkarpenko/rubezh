@@ -576,7 +576,7 @@ export function createJournal(deps: JournalDeps): Journal {
 export const JOURNAL_GROUP_GAP = 120;
 
 // п52.2 (ADR-0293): роздільник ходу в плитці бою
-export function turnLabel(turn: number, side: 'player' | 'alien'): string {
+function turnLabel(turn: number, side: 'player' | 'alien'): string {
   return 'Хід ' + turn + ' · ' + (side === 'player' ? 'загін' : 'демони');
 }
 
@@ -721,7 +721,7 @@ function hangarName(e: { region?: RegionId }): string {
 }
 
 // п23.6: причина зміни довіри району — слова рядка журналу (зонди — як з п19.2)
-export const TRUST_REASON: Record<TrustChange['reason'], string> = {
+const TRUST_REASON: Record<TrustChange['reason'], string> = {
   probe_left: 'зонд відлетів без бою',
   mission_won: 'місію зачищено',
   incident_won: 'інцидент розв’язано',

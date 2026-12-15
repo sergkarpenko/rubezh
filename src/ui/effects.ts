@@ -84,9 +84,9 @@ export const ARMOR_PROJECT_EFFECT =
   ' AP) і «Легку броню» (' +
   lightArmorEffect() +
   ')';
-export const SMOKE_EFFECT = 'Хмара хрестом на ' + SMOKE_TURNS + ' ходи закриває огляд обом сторонам; одна на бій';
-export const JAMMER_EFFECT = 'Голем і трутні в радіусі ' + JAM_RADIUS + ' пропускають хід; один на бій';
-export const JAMMER_PROJECT_EFFECT = 'Відкриває «Глушник» у «Кузні»';
+const SMOKE_EFFECT = 'Хмара хрестом на ' + SMOKE_TURNS + ' ходи закриває огляд обом сторонам; одна на бій';
+const JAMMER_EFFECT = 'Голем і трутні в радіусі ' + JAM_RADIUS + ' пропускають хід; один на бій';
+const JAMMER_PROJECT_EFFECT = 'Відкриває «Глушник» у «Кузні»';
 
 // «Кібернетичне око»: +5% точності з капом; з поточною точністю — «(60% → 65%)».
 export function opticsEffect(currentAccuracy?: number): string {
@@ -172,7 +172,7 @@ export function projectEffect(id: ProjectId, soldier?: Unit): string {
 
 // п18.2 (рішення власника «А. Повні», ADR-0154): ефекти ключових протоколів і заряду.
 // Показ у панелях — UI п18.5 (до нього ключові протоколи й заряд у панелях сховано).
-export const KEY_PROJECT_EFFECTS: Record<KeyProjectId, string> = {
+const KEY_PROJECT_EFFECTS: Record<KeyProjectId, string> = {
   'rift-anatomy': 'Відкриває «Пробивний заряд» у «Кузні»',
   // п23.6 (кандидат 225 б): з бонусом «Шпилів» (ADR-0193) обидва числа на SPIRES_RADAR_BONUS більші
   'gate-bearing':
@@ -192,7 +192,7 @@ export const KEY_PROJECT_EFFECTS: Record<KeyProjectId, string> = {
     ')',
   'gate-key': 'Відкриває «Браму Розриву» і дві турелі бази',
 };
-export const BREACH_CHARGE_EFFECT = 'Атака по броньованій цілі — без броні (один раз)';
+const BREACH_CHARGE_EFFECT = 'Атака по броньованій цілі — без броні (один раз)';
 
 // п20.4 (ADR-0168): ефект протоколу й виробу зброї — числа з каталогу WEAPONS (weapons.ts); режим — єдиний (`only`).
 const WEAPON_MODE_NAMES: Record<ShotMode, string> = { snap: '«Швидкий»', aimed: '«Прицільний»', auto: '«Черга»' };
@@ -255,10 +255,10 @@ function keyProjectEffect(id: KeyProjectId | ForgeWeaponId | 'weapon-mods' | 'ja
 
 // Ефект предмета «Кузні» ДО замовлення (механіка витратників — у підказках).
 // п22.5 (ADR-0187): витратники казана — тексти до UI п22.7 (числа з констант ядра).
-export const STIM_EFFECT = 'Дія без AP: +' + STIM_AP_BONUS + ' AP цього ходу; один на бій';
-export const SHIELD_EFFECT = 'Сам поглинає перше влучання будь-якої шкоди; один на бій';
+const STIM_EFFECT = 'Дія без AP: +' + STIM_AP_BONUS + ' AP цього ходу; один на бій';
+const SHIELD_EFFECT = 'Сам поглинає перше влучання будь-якої шкоди; один на бій';
 // п22.7 (ADR-0189, рішення власника «А. «Еліксир чемпіона»»): обидва ефекти в одному витратнику
-export const ELIXIR_EFFECT = '«Стимулятор» (+' + STIM_AP_BONUS + ' AP за 0 AP) і «Щит» разом; один на бій';
+const ELIXIR_EFFECT = '«Стимулятор» (+' + STIM_AP_BONUS + ' AP за 0 AP) і «Щит» разом; один на бій';
 // п29.10 (283 (а)): eq — екіпірування soldier: броня — «AP X → Y» від AP без броні (bareMaxAp)
 export function itemEffect(id: ItemId, soldier?: Unit, eq?: SoldierEquipment): string {
   if (id === 'stim') return STIM_EFFECT;

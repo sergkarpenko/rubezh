@@ -143,7 +143,7 @@ export function aiStep(state: GameState, patrol?: Vec2[]): boolean {
 // п26.4 (ADR-0216; ADR-0213 п. 16): бочка «Промзони» в межах дальності, огляду й лінії вогню, у хресті вибуху якої
 // не менше BARREL_MIN_FOES видимих бійців і жодного свого живого юніта; режим — з найбільшим шансом серії
 // (1 − (1 − p)^постріли) серед доступних за AP; рівність — порядок snap, aimed, auto. Найкраща бочка — більше бійців.
-export const BARREL_MIN_FOES = 2;
+const BARREL_MIN_FOES = 2;
 function barrelStep(state: GameState, u: Unit, enemies: Unit[]): boolean {
   const barrels = state.map.barrels;
   if (!barrels || barrels.size === 0 || enemies.length < BARREL_MIN_FOES) return false;
@@ -446,7 +446,7 @@ function houndStep(state: GameState, u: Unit, enemies: Unit[], patrol?: Vec2[]):
 // п51.2 (ADR-0291): кур'єр «Кур'єра Розриву» — не атакує, не стає в дозор, не відступає; щохід ворогів іде на всі AP
 // найкоротшим шляхом до найближчої вільної клітинки розлому (рівність — порядок клітинок зони). Уже в зоні чи шляху
 // немає (усі клітинки зайняті чи відрізані) — стоїть. Шлях знає всі юніти (як шлях гончака до цілі).
-export function courierStep(state: GameState, u: Unit): boolean {
+function courierStep(state: GameState, u: Unit): boolean {
   const zone = state.courier?.zone ?? [];
   if (zone.some((c) => c.x === u.pos.x && c.y === u.pos.y)) return false;
   let best: Vec2[] | null = null;

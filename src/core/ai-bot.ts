@@ -302,7 +302,7 @@ function pickTarget(state: GameState, u: Unit, enemies: Unit[], tactics: BotTact
 // ESCORT_RANGE, а поруч з ними — попереду, до зони висадки (прикриття шляху; стояти біля цивільного —
 // закрити йому прохід у тісному провулку); «Якір» — до якоря (state.enemyZone), брама — свій кут,
 // інакше — зона ворогів.
-export const ESCORT_RANGE = 4;
+const ESCORT_RANGE = 4;
 function seekZone(state: GameState, u: Unit): Vec2[] {
   const hunt = bossHunt(state); // п29.5 (ADR-0239): Вартовий на другій стадії — до вузлів щита чи до нього
   if (hunt.length > 0) return hunt;
@@ -426,7 +426,7 @@ function bossHunt(state: GameState): Vec2[] {
 // (драйвер «Авто» `DemoSteps`); п37.2 (ADR-0273, 252 (а)): і бот партії з полем політики `scout` (CAMPAIGN_POLICY);
 // без нього — байт-у-байт як до п26.3.
 export const PATROL_QUIET_TURNS = 3; // кандидат ADR-0213 п. 12: патруль «Позиції» після 3 своїх ходів без контакту
-export const ARRIVE_DIST = 2; // ланку маршруту пройдено — боєць не далі 2 клітинок від її клітинки
+const ARRIVE_DIST = 2; // ланку маршруту пройдено — боєць не далі 2 клітинок від її клітинки
 interface ScoutMemo {
   lastSeen: Vec2 | null;
   quiet: number;

@@ -76,7 +76,7 @@ export function nearestReady(party: Party, u: Probe): Fighter | null {
 }
 
 // п19.4: перехоплювач, що веде погоню чи бій за зондом (на один зонд — один, ADR-0161).
-export function chaserOf(party: Party, probeId: string): Fighter | null {
+function chaserOf(party: Party, probeId: string): Fighter | null {
   return party.intercept.fighters.find((f) => (f.status === 'погоня' || f.status === 'бій') && f.targetId === probeId) ?? null;
 }
 

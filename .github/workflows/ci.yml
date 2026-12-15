@@ -74,6 +74,9 @@ jobs:
         if: steps.scope.outputs.level != 'docs'
       - run: npm run format:check
         if: steps.scope.outputs.level != 'docs'
+      # ADR-0295 (п53.4): нічиї експорти, файли й залежності — knip (конфіг knip.jsonc)
+      - run: npm run knip
+        if: steps.scope.outputs.level != 'docs'
       # Усі тести з покриттям ядра + поріг 80% (ADR-0017); звіт — dist/coverage.
       # Окремого кроку npm test немає (ADR-0146): це той самий прогін без покриття.
       - run: npm run test:coverage

@@ -82,7 +82,7 @@ export function sniperDesc(spec?: RoleSpec): string {
   return 'прицільний постріл, шкода ×' + num(preciseMult(spec)) + ' — ' + PRECISE_AP_COST + ' AP';
 }
 
-export const ROLE_ORDER: readonly BattleRole[] = ['assault', 'sniper', 'medic'];
+const ROLE_ORDER: readonly BattleRole[] = ['assault', 'sniper', 'medic'];
 
 // Шеврон звання кодом (ADR-0147 п. 6): 1–4 смужки за званням 0–3; підпис — aria-label.
 export function chevronHtml(rank: number): string {

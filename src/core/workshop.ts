@@ -166,7 +166,7 @@ export const LIGHT_ARMOR_AP_BONUS = 2;
 export const HEAVY_ARMOR = 1;
 export const HEAVY_ARMOR_AP_PENALTY = 2;
 // До п29.9 «Композитна броня» додавала бійцеві +2 maxHp (міграція сейву — migrateCompositeArmor)
-export const COMPOSITE_HP_BONUS = 2;
+const COMPOSITE_HP_BONUS = 2;
 export const OPTICS_ACCURACY_BONUS = 0.05; // «Кібернетичне око»: +0.05 точності (кап 0.95, ADR-0004)
 
 export type WorkshopEvent =

@@ -72,7 +72,7 @@ export const DEAL_DAYS = [12, 24] as const;
 
 export const STORY_THREATS = [20, 40, 60, 75, 90] as const; // пороги загрози (ADR-0220 п. 10)
 export const THREAT_TRADE_THREAT = 40; // поріг загрози, картка якого — з вибором THREAT_TRADE (#764)
-export const STORY_KEYS = ['rift-anatomy', 'gate-bearing', 'gate-key'] as const; // ключові протоколи (research.ts)
+const STORY_KEYS = ['rift-anatomy', 'gate-bearing', 'gate-key'] as const; // ключові протоколи (research.ts)
 export const BEYOND_DAY_MIN = 1440; // п30.9: картка «перша доба по той бік» — через добу після входу в третю мету
 
 export interface StoryCard {
@@ -413,7 +413,7 @@ export function migratedStory(party: StoryParty): StoryState {
 }
 
 /** п30.2: розвилка із союзником (картка, чий вибір дає союзника). */
-export function isAllyFork(card: StoryCard): boolean {
+function isAllyFork(card: StoryCard): boolean {
   return card.districtAlly === true || (card.choice?.some((fx) => fx.ally !== undefined) ?? false);
 }
 

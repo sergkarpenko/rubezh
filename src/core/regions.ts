@@ -168,7 +168,7 @@ export function trustDelta(log: GeoEvent[], i: number): TrustChange | null {
 
 // п30.3 (ADR-0248): друга зміна довіри тієї самої події — угода голови району: район loss втрачає стільки, скільки
 // дістає region; решта подій — null.
-export function trustLoss(log: GeoEvent[], i: number): TrustChange | null {
+function trustLoss(log: GeoEvent[], i: number): TrustChange | null {
   const e = log[i];
   return e.type === 'story_choice' && e.loss !== undefined && e.trust ? { region: e.loss, delta: -e.trust, reason: 'story_choice' } : null;
 }

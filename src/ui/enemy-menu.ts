@@ -188,7 +188,7 @@ function button(action: string, label: string, ap: number, chance: string, block
 // п21.5 (ADR-0179): це запасний шар під бюстом — видно, якщо атлас бюстів не завантажився;
 // у колі 40 px фігуру зсунуто на FACE_SHIFT, щоб тулуб був по центру.
 export const FACE_SCALE = 2 / 3;
-export const FACE_SHIFT = -6;
+const FACE_SHIFT = -6;
 // п21.5 (ADR-0179; рішення власника «А. 4 на тип»): мальований бюст ворога з атласа
 // assets/enemy-portraits.png (клітинки 96 × 96): ряд — тип (ENEMY_ORDER), стовпець —
 // обличчя 0–3 за місцем імені в пулі типу (ENEMY_NAMES) по колу; ім'я поза пулом — обличчя 0.

@@ -29,7 +29,7 @@
 
 ```bash
 npx tsc --noEmit && npx tsc --noEmit -p tsconfig.core.json && npx tsc --noEmit -p tsconfig.scripts.json && npx tsc --noEmit -p tsconfig.e2e.json
-npm run lint && npm run format:check
+npm run lint && npm run format:check && npm run knip   # knip — нічиї експорти (ADR-0295)
 npm run test:e2e                      # зміни UI і вводу; не паралельно з vitest
 sh scripts/pr-size.sh origin/main HEAD
 node scripts/agents-docs-check.mjs    # після правки docs/agents/

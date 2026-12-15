@@ -17,7 +17,7 @@ import { reachable } from './mission';
 export const BASE_MAP_W = 20;
 export const BASE_MAP_H = 20;
 export const SHAFT_W = 3; // шахта ліфта — x 0..2
-export const FLOOR_ROWS = 7; // смуга поверху: коридор 2, стіна з дверима 1, кімнати 3, скеля 1
+const FLOOR_ROWS = 7; // смуга поверху: коридор 2, стіна з дверима 1, кімнати 3, скеля 1
 export const ROOM_W = 3;
 export const ROOM_H = 3;
 

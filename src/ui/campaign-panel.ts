@@ -94,7 +94,7 @@ export function goalNextText(party: Party): string {
 
 // п36.7 (ADR-0270; рішення власника «Тексти як є · схвалюю»): «що далі» «Зради в місті» — сліди й підозрювані, після
 // викриття — зрадник і ритуал у його районі.
-export function betrayalNextText(party: Party): string {
+function betrayalNextText(party: Party): string {
   const b = party.campaign.betrayal;
   if (!b) return '';
   if (b.score !== undefined) return 'Зраду викрито.';
@@ -115,7 +115,7 @@ export function betrayalNextText(party: Party): string {
   );
 }
 // п40.3 (ADR-0277; рішення власника на картці п40.3): «що далі» облоги — доба й район штурму, «Остання оборона»
-export function siegeNextText(party: Party): string {
+function siegeNextText(party: Party): string {
   const s = party.campaign.siege;
   if (!s) return '';
   if (s.score !== undefined) return 'Місто втримано.';
@@ -129,7 +129,7 @@ export function siegeNextText(party: Party): string {
   return s.storm === undefined ? head : head + ' Штурм району — у «' + REGION_IN[s.storm.region] + '».';
 }
 // доба облоги для показу: 1..SIEGE_DAYS (після 10-ї — 10, поки «Остання оборона» не виграна)
-export function siegeDayShown(party: Party): number {
+function siegeDayShown(party: Party): number {
   const s = party.campaign.siege;
   if (!s) return 0;
   return Math.min(SIEGE_DAYS, Math.max(1, siegeDay(s, s.victoryDay ?? geoDay(party.geo))));
@@ -162,7 +162,7 @@ export function siegeBarHtml(party: Party, storm: boolean): string {
 }
 
 // п27.4 (ADR-0223): «що далі» другої мети — печаті, повтор після поразки, «Серце».
-export function secondNextText(party: Party): string {
+function secondNextText(party: Party): string {
   const c = party.campaign;
   const s = c.second;
   if (!s) return '';
@@ -367,7 +367,7 @@ export function scoreLinesText(s: CampaignScore): string {
     .map((x) => x.label)
     .join(' · ');
 }
-export function scoreTilesHtml(s: CampaignScore): string {
+function scoreTilesHtml(s: CampaignScore): string {
   return scoreParts(s)
     .map(
       (x) =>
@@ -389,7 +389,7 @@ export function defeatText(party: Party): string {
 }
 
 // п33.3 (ADR-0265 п. 7): «Протримались N діб» — від доби входу в «Тримати місто» до поразки (чи поточної доби).
-export function heldText(party: Party): string {
+function heldText(party: Party): string {
   const c = party.campaign;
   // аудит п33.3: після «протримались» — знахідний відмінок («1 добу», «2 доби», «5 діб»)
   return 'Протримались ' + plural(heldDays(c, c.defeatDay ?? geoDay(party.geo)), 'добу', 'доби', 'діб');

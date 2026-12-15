@@ -28,7 +28,7 @@ export interface MapObject {
  * Об'єкти геосцени, що мають рядок «Операцій», у порядку переваги на рівній відстані — верхній шар малювання першим
  * (аудит PR #798): зонди поверх інцидентів (panels.ts — шар інцидентів під зондами), ангар — найнижче.
  */
-export function mapObjects(party: Party): MapObject[] {
+function mapObjects(party: Party): MapObject[] {
   const out: MapObject[] = [];
   for (const u of detectedProbes(party.geo)) out.push({ kind: 'probe', key: u.id, pos: u.pos });
   for (const inc of party.campaign.incidents.list) out.push({ kind: 'incident', key: inc.id, pos: inc.pos });
@@ -117,7 +117,7 @@ function cloneRow(row: HTMLElement, keep: string[] | null, onAct: () => void): H
 }
 
 /** Рядки меню об'єкта з поточної панелі «Операції»; дій і рядка немає — порожньо. */
-export function menuRows(party: Party, o: MapObject, onAct: () => void): HTMLElement[] {
+function menuRows(party: Party, o: MapObject, onAct: () => void): HTMLElement[] {
   const id = rowId(o);
   if (id !== null) {
     const row = document.getElementById(id);

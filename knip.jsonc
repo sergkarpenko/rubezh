@@ -1,0 +1,26 @@
+// knip (п53.4, ADR-0295): пошук нічиїх експортів, файлів і залежностей; перевірка — у чеку test CI.
+// Режим типовий: тести — точки входу, експорт, який читає лише тест, вважається вжитим.
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/main.ts",
+    // гейт ADR-0107: файл лише з типами, його читає tsc, а не імпорт
+    "src/no-node-types.ts",
+    // плагін vitest бере include з vitest.stryker.config.ts (лише ядро), тож тести — явно
+    "src/**/*.test.ts",
+    "e2e/*.scenario.ts",
+    "e2e/*.e2e.ts",
+    "scripts/*.{ts,mjs}",
+    "playwright*.config.ts",
+    "vitest.stryker.{config,setup}.ts"
+  ],
+  // docs/ (архів звітів і прототипів) — поза project
+  "project": ["src/**/*.ts", "e2e/**/*.ts", "scripts/**/*.{ts,mjs}"],
+  // тип, що стоїть у сигнатурі експорту свого модуля, лишається експортом: довідка typedoc ядра (ADR-0019) його показує
+  "ignoreExportsUsedInFile": { "interface": true, "type": true },
+  // FIELD_AID_AMOUNT = HEAL_AMOUNT — окрема назва для ясності правила «Польова допомога»
+  "ignoreIssues": { "src/core/combat.ts": ["duplicates"] },
+  // приходять разом зі Stryker (транзитивні): лише тип у JSDoc конфігу і готовий звіт у mutation-merge.mjs;
+  // окремий запис у package.json — зміна залежностей (ADR-0012), не потрібна
+  "ignoreDependencies": ["@stryker-mutator/api", "mutation-testing-elements"]
+}

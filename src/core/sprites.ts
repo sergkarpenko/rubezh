@@ -14,30 +14,30 @@ import type { ProbeKind } from './geo';
 
 // Палітра (П12.7, ADR-0064): неонові акценти на синьо-чорній основі —
 // ціан «Рубіжу», пурпур Розриву, бурштин спалахів.
-export const PLAYER_BODY = '#175d8a'; // бронекостюм оперативника
-export const PLAYER_OUTLINE = '#0a1826'; // темний кант силуета
-export const PLAYER_GEAR = '#0d3a5f'; // плащ і спорядження
-export const PLAYER_HELMET = '#9fd8f2'; // капюшон-шолом
-export const PLAYER_VISOR = '#00e5ff'; // неоновий візор — цяність «Рубіжу»
-export const PLAYER_WEAPON = '#e6f7ff'; // кінематична зброя «АР-14 Гарт»
-export const ALIEN_BODY = '#a32eff'; // пурпурне тіло демона Розриву
-export const ALIEN_OUTLINE = '#2a0a3d'; // темний кант глітч-силуета
-export const ALIEN_CRACKS = '#ffd9f2'; // «тріщини світла» в тілі демона
-export const ALIEN_LIMBS = '#6f1d9e'; // щупальця-відростки
-export const ALIEN_WEAPON = '#ff2e88'; // «Фазовий різак» — неоновий пурпур
-export const OW_MARKER = '#ffb347'; // бурштин знака дозору (спалахова гама)
-export const OW_OUTLINE = '#0b0e15'; // П6.12b: темний кант знака дозору — контраст на будь-якому тлі
-export const BASE_FILL = '#123c5e'; // стовп вежі-вузла «Рубіж»
-export const BASE_OUTLINE = '#66d9ff'; // світлі ребра-канти вежі
-export const BASE_BEACON = '#00e5ff'; // неоновий маяк-вогонь вузла
-export const BASE_WALL = '#0a1a2e'; // темний осередок/брама вежі
+const PLAYER_BODY = '#175d8a'; // бронекостюм оперативника
+const PLAYER_OUTLINE = '#0a1826'; // темний кант силуета
+const PLAYER_GEAR = '#0d3a5f'; // плащ і спорядження
+const PLAYER_HELMET = '#9fd8f2'; // капюшон-шолом
+const PLAYER_VISOR = '#00e5ff'; // неоновий візор — цяність «Рубіжу»
+const PLAYER_WEAPON = '#e6f7ff'; // кінематична зброя «АР-14 Гарт»
+const ALIEN_BODY = '#a32eff'; // пурпурне тіло демона Розриву
+const ALIEN_OUTLINE = '#2a0a3d'; // темний кант глітч-силуета
+const ALIEN_CRACKS = '#ffd9f2'; // «тріщини світла» в тілі демона
+const ALIEN_LIMBS = '#6f1d9e'; // щупальця-відростки
+const ALIEN_WEAPON = '#ff2e88'; // «Фазовий різак» — неоновий пурпур
+const OW_MARKER = '#ffb347'; // бурштин знака дозору (спалахова гама)
+const OW_OUTLINE = '#0b0e15'; // П6.12b: темний кант знака дозору — контраст на будь-якому тлі
+const BASE_FILL = '#123c5e'; // стовп вежі-вузла «Рубіж»
+const BASE_OUTLINE = '#66d9ff'; // світлі ребра-канти вежі
+const BASE_BEACON = '#00e5ff'; // неоновий маяк-вогонь вузла
+const BASE_WALL = '#0a1a2e'; // темний осередок/брама вежі
 // П6.9 (ADR-0029): м'якші позначки зондів — приглушені кольори і прозорість
 // 0.85 з обов'язковим відновленням alpha.
-export const PROBE_LANDED_FILL = '#7a1fd9'; // пурпурний осередок приземленого зонда
-export const PROBE_LANDED_EDGE = '#e3b8ff'; // світлі «тріщини» глітч-осередку
-export const PROBE_AIR = '#c45cff'; // контур зонда в повітрі
-export const PROBE_CORE = '#ff2e88'; // ядро-пульс зонда-«збирача»
-export const PROBE_LEG = '#4a1580'; // опори приземленого зонда
+const PROBE_LANDED_FILL = '#7a1fd9'; // пурпурний осередок приземленого зонда
+const PROBE_LANDED_EDGE = '#e3b8ff'; // світлі «тріщини» глітч-осередку
+const PROBE_AIR = '#c45cff'; // контур зонда в повітрі
+const PROBE_CORE = '#ff2e88'; // ядро-пульс зонда-«збирача»
+const PROBE_LEG = '#4a1580'; // опори приземленого зонда
 
 // Дані для малювання юніта бойовища: cx/cy — центр клітинки в пікселях buffer'а,
 // r — радіус маркерів (рамка вибору, дозор; у прев'ю 8 при клітинці 36 — П13.5).
@@ -103,7 +103,7 @@ export const OW_BOLT: PixelSprite = {
 // неоновим візором: капюшон, суцільна смуга візора (циан), плащ ліворуч,
 // «АР-14 Гарт» вправо (дуло — крайній правий піксель матриці, за межами
 // тіла), темний магазин під стволом.
-export const SOLDIER_PALETTE: Readonly<Record<string, string>> = {
+const SOLDIER_PALETTE: Readonly<Record<string, string>> = {
   H: PLAYER_HELMET,
   V: PLAYER_VISOR,
   O: PLAYER_OUTLINE,
@@ -162,7 +162,7 @@ export const SOLDIER_STEP: PixelSprite = {
 // щупальця знизу; над головою — дві піки «Фазового різака» (неоновий пурпур).
 // Силует і зброя свідомо відмінні від оперативника (критерій П6.12: зброя
 // відрізняється — колір, форма і розташування пікселів).
-export const ALIEN_PALETTE: Readonly<Record<string, string>> = {
+const ALIEN_PALETTE: Readonly<Record<string, string>> = {
   A: ALIEN_BODY,
   C: ALIEN_CRACKS,
   L: ALIEN_LIMBS,

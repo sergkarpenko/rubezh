@@ -25,7 +25,7 @@ export const DOCTRINE_OVERWATCH = 0.85; // «Дозор» II: штраф доз�
 export const DOCTRINE_AID_BONUS = 2; // «Техномагія»: «Польова допомога» +2 HP
 
 /** Роль, якій служить доктрина (правило бота — доктрина найчисленнішої ролі загону). */
-export const DOCTRINE_ROLE: Record<DoctrineId, SoldierRole> = { assault: 'assault', watch: 'sniper', techno: 'medic' };
+const DOCTRINE_ROLE: Record<DoctrineId, SoldierRole> = { assault: 'assault', watch: 'sniper', techno: 'medic' };
 
 /** Щабель доктрини: 0 — не обрано; 1 — обрано; 2 — партія вже в другій меті. */
 export function doctrineTier(c: { doctrine?: DoctrineId; second?: unknown }): 0 | 1 | 2 {

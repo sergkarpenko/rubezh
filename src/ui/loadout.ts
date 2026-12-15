@@ -158,13 +158,13 @@ function storedMod(party: Party, id: Exclude<WeaponId, 'rifle'>): WeaponModId | 
 }
 
 // Т.319 (#648): id кнопки копії — зброя, а з модулем — ще й модуль
-export function weaponPickId(soldier: Unit, p: WeaponPick): string {
+function weaponPickId(soldier: Unit, p: WeaponPick): string {
   return 'btn-lo-w-' + soldier.id + '-' + p.id + (p.mod !== undefined ? '-' + p.mod : '');
 }
 
 // п29.10 (рішення власника «Рядки в картці бійця»): модулі на вибір для зброї бійця — що пасують і є на складі (чи вже
 // стоять); без зброї «Кузні» — порожньо.
-export function modChoices(party: Party, soldier: Unit): WeaponModId[] {
+function modChoices(party: Party, soldier: Unit): WeaponModId[] {
   const eq = equipmentOf(party.workshop, soldier.id);
   const w = eq?.weapon;
   if (w === undefined) return [];
@@ -173,7 +173,7 @@ export function modChoices(party: Party, soldier: Unit): WeaponModId[] {
 
 // Броня бійця: без, легка чи важка (одна на бійця, equipItem ядра).
 export type ArmorPick = 'none' | 'light' | 'heavy';
-export function armorOf(eq: SoldierEquipment | undefined): ArmorPick {
+function armorOf(eq: SoldierEquipment | undefined): ArmorPick {
   return eq?.armor === true ? 'heavy' : eq?.light === true ? 'light' : 'none';
 }
 
@@ -183,14 +183,14 @@ function button(id: string, text: string, title: string, extra = '', icon = '', 
 
 // п44.4 (Т.438, ADR-0284: «картинку замість слова»): предмет, модуль і броня на кнопці — мальована картинка
 // аркуша item-icons.png (назва — в aria-label картинки, ефект — у підказці кнопки), а не коротке слово.
-export const LOADOUT_ITEM_PX = 28;
+const LOADOUT_ITEM_PX = 28;
 // п45.2 (Т.443, ADR-0285 М1): картинка на плитці предмета «видати/зняти» — плитка 44 px з рамкою
 export const LOADOUT_TILE_PX = 36;
 const pic = (id: SoldierItemId | WeaponModId): string => itemIconHtml(id, LOADOUT_ITEM_PX, 'itm-icon', 'label');
 
 // п22.7 (ADR-0189, рішення власника «А. Плитка «Стимул»»): витратники казана — лише у вікні перед вильотом
 // (картка ростера їх не показує — висота картки без змін). Еліксир уже містить стимулятор і щит.
-export const BREW_EQUIP: [SoldierItemId, ItemSlot][] = [
+const BREW_EQUIP: [SoldierItemId, ItemSlot][] = [
   ['stim', 'stim'],
   ['shield', 'shield'],
   ['elixir', 'elixir'],
@@ -212,7 +212,7 @@ function clashes(eq: SoldierEquipment | undefined, slot: keyof SoldierEquipment)
 // п20.5: ширина іконки зброї на кнопці вікна, CSS px (48 × 16)
 export const LOADOUT_WEAPON_W = 48;
 // п52.3 (Т.497, ADR-0293 п. 4): бюст на плитці бійця і число гнізд предметів (порожні — рамкою, як на макеті)
-export const LOADOUT_BUST = 36;
+const LOADOUT_BUST = 36;
 export const LOADOUT_SLOTS = 2;
 
 // Вміст вікна для загону squad (ті самі бійці, що підуть у бій, — missionSquad).

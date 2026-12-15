@@ -16,7 +16,7 @@ export const TAP_SLOP = 8; // CSS px: зсув пальця, після яког
 export const DOUBLE_TAP_MS = 300; // два тапи до 300 мс і до TAP_SLOP один від одного — подвійний тап
 // п32.3 (ADR-0263, правило 12): колесо миші й трекпад — множник масштабу exp(−deltaY · крок)
 export const WHEEL_STEP = 0.002; // прокрутка колесом чи двома пальцями трекпада: 100 px — ×≈ 1,22
-export const WHEEL_PINCH_STEP = 0.01; // щипок трекпада (wheel з ctrlKey — Chrome, Firefox, Edge): дрібні deltaY
+const WHEEL_PINCH_STEP = 0.01; // щипок трекпада (wheel з ctrlKey — Chrome, Firefox, Edge): дрібні deltaY
 
 interface Size {
   width: number;
@@ -39,7 +39,7 @@ export function clampView(v: FieldView, w: number, h: number): FieldView {
 }
 
 // точка вікна (CSS px) → точка буфера канви (без виду)
-export function bufferPoint(cx: number, cy: number, rect: Rect, canvas: Size): { x: number; y: number } {
+function bufferPoint(cx: number, cy: number, rect: Rect, canvas: Size): { x: number; y: number } {
   return {
     x: ((cx - rect.left) / rect.width) * canvas.width,
     y: ((cy - rect.top) / rect.height) * canvas.height,

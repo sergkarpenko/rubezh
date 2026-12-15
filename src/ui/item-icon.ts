@@ -5,8 +5,6 @@
 import { itemName, type ItemId } from '../core/workshop';
 import itemIconsUrl from '../../assets/item-icons.png';
 
-export const ITEM_ICON_CELL = 96;
-
 // Предмети з власною картинкою: 8 спорядження, 3 модулі, 4 рецепти (зброя — weapon-icon.ts).
 export const ITEM_ICON_IDS = [
   'medkit',

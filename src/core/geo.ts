@@ -32,8 +32,8 @@ export const WORLD_W = 16;
 // (позиції НЛО y≤7 валідні, формат — ADR-0026).
 export const WORLD_H = 9;
 export const RADAR_RANGE = 4; // Чебишев, із замиканням по X
-export const DEFAULT_SPAWN_CHANCE = 0.03; // за тік ≈ 1.5 НЛО/добу (за симуляціями 20 сідів × 10 днів)
-export const DEFAULT_MAX_PROBES = 3;
+const DEFAULT_SPAWN_CHANCE = 0.03; // за тік ≈ 1.5 НЛО/добу (за симуляціями 20 сідів × 10 днів)
+const DEFAULT_MAX_PROBES = 3;
 
 export type ProbeKind = 'розвідник' | 'збирач';
 

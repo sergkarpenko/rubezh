@@ -330,7 +330,7 @@ export function playStep(c: SoundContext, bus: Bus, th: MusicTheme, bar: number,
 
 // Тумблер «Музика» (рішення власника п27.5 «Так, окремий «Музика»»): '1' — увімкнено, '0' — вимкнено, відсутній —
 // типово увімкнено; localStorage поза сейвом (ADR-0026), помилки сховища — тихо (контракт аудіо-модуля, ADR-0059)
-export const MUSIC_KEY = 'rubezh.settings.music';
+const MUSIC_KEY = 'rubezh.settings.music';
 
 export interface MusicStore {
   read(): string | null;
