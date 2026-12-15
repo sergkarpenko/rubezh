@@ -1,10 +1,15 @@
 // @vitest-environment jsdom
+// src/ui/toolbar.test.ts
+// Тести модуля (ADR-0299): злито з toolbar, gear-p29-10, ritual-p36-7.
+
+// Шапка колишнього toolbar:
 // П13.2 (ADR-0066): юніт-тести вертикального тулбара (src/ui/toolbar.ts).
 // Критерій П13.2 (1): перелік дій — усі чинні дії бою у плитках (id, підписи,
 // векторні іконки — Т.123, ADR-0114), клік → onAction з id дії. Причини блокування
 // та «renderBattle не чіпає іконки» (idle → 0 перерисовок) — у src/ui/battle.test.ts
 // (там готова фікстура бою); іконки ставляться один раз при створенні.
 // П13.3 (ADR-0067): остання плитка — перемикач авто-бою «Авто»/«Стоп».
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   EVAC_AP_COST,
@@ -18,164 +23,787 @@ import {
   PLANT_AP_COST,
   RIFLE,
   SMOKE_AP_COST,
+  distance,
+  hasTerrainLine,
+  isBlocked,
+  isLow,
+  jetCells,
+  sideSees,
+  type Unit,
+  type GameState,
 } from '../core/combat';
 import { TACTICS_ACTIONS, TOOLBAR_ACTIONS, createToolbar, type ToolbarActionId } from './toolbar';
+import { advanceTime, missionTargets, geoDay } from '../core/geo';
+import { WEAPONS } from '../core/weapons';
+import { makeEnemy } from '../core/enemies';
+import type { Anim } from '../core/render-core';
+import { createParty, type Party } from '../core/save';
+import { initPixelSprites } from '../render';
+import { createBattleUI, heavyTileView, jetDir, tacticReason, type BattleDeps, type BattleUIState } from './battle';
+import { createInput } from './input';
+import { campaignTick } from '../core/campaign';
+import { completeGate } from '../core/assault';
+import { completeHeart, completeSeal, enterSecondGoal } from '../core/second-goal';
+import { SORTIES, completeFinale, completeSortie, enterThirdGoal } from '../core/third-goal';
+import { enterBetrayal } from '../core/betrayal';
+import { REGION_IDS } from '../core/regions';
+import { BCELL } from './grid';
+import { objectiveOf } from '../core/objective';
 
-// No-op контекст малювання — той самий патерн, що й у battle.test.ts (jsdom
-// без пакета canvas); журнал операцій ловить малювання іконок.
-const canvasOps: string[] = [];
-const noopCtx = new Proxy(
-  {},
-  {
-    get: (_t, p) => {
-      if (p === 'canvas') return undefined;
-      return (...args: unknown[]) => {
-        canvasOps.push(String(p) + '(' + args.map((a) => String(a)).join(',') + ')');
-        return undefined;
-      };
-    },
-    set: (_t, p, v) => {
-      canvasOps.push('set:' + String(p) + '=' + String(v));
-      return true;
-    },
-  }
-) as unknown as CanvasRenderingContext2D;
+describe('toolbar: toolbar', () => {
+  // No-op контекст малювання — той самий патерн, що й у battle.test.ts (jsdom
+  // без пакета canvas); журнал операцій ловить малювання іконок.
+  const canvasOps: string[] = [];
+  const noopCtx = new Proxy(
+    {},
+    {
+      get: (_t, p) => {
+        if (p === 'canvas') return undefined;
+        return (...args: unknown[]) => {
+          canvasOps.push(String(p) + '(' + args.map((a) => String(a)).join(',') + ')');
+          return undefined;
+        };
+      },
+      set: (_t, p, v) => {
+        canvasOps.push('set:' + String(p) + '=' + String(v));
+        return true;
+      },
+    }
+  ) as unknown as CanvasRenderingContext2D;
 
-beforeEach(() => {
-  // Плитки генерує createToolbar — як і в застосунку (контейнер #btoolbar).
-  document.body.innerHTML = '<div id="btoolbar"></div>';
-  canvasOps.length = 0;
-  const proto = HTMLCanvasElement.prototype as unknown as { getContext: () => CanvasRenderingContext2D };
-  proto.getContext = () => noopCtx;
+  beforeEach(() => {
+    // Плитки генерує createToolbar — як і в застосунку (контейнер #btoolbar).
+    document.body.innerHTML = '<div id="btoolbar"></div>';
+    canvasOps.length = 0;
+    const proto = HTMLCanvasElement.prototype as unknown as { getContext: () => CanvasRenderingContext2D };
+    proto.getContext = () => noopCtx;
+  });
+
+  describe('Т.33: ціна в AP і клавіша в кутках плитки', () => {
+    it('ціна — з констант ядра, клавіша — як у обробнику клавіш; «Кінець» без ціни, «Авто» без обох', () => {
+      createToolbar(document.getElementById('btoolbar')!, { onAction: () => {} });
+      const corner = (id: string, cls: string): string | null => document.querySelector('#' + id + ' .' + cls)?.textContent ?? null;
+      const got = TOOLBAR_ACTIONS.map((a) => [a.btnId, corner(a.btnId, 'tb-ap'), corner(a.btnId, 'tb-key')]);
+      expect(got).toEqual([
+        ['btn-snap', RIFLE.modes.snap.apCost + ' AP', '1'],
+        ['btn-aimed', RIFLE.modes.aimed.apCost + ' AP', '2'],
+        ['btn-auto', RIFLE.modes.auto.apCost + ' AP', '3'],
+        ['btn-ow', OVERWATCH_AP_COST + ' AP', 'O'],
+        ['btn-medkit', HEAL_AP_COST + ' AP', 'M'],
+        ['btn-grenade', GRENADE_AP_COST + ' AP', 'G'],
+        ['btn-stim', '0 AP', 'S'], // п22.7 (ADR-0189): «Стимулятор» — 0 AP
+        ['btn-heavy', '', 'H'], // п29.10 (ADR-0244): ціну ставить renderBattle за зброєю вибраного
+        ['btn-tactics', null, null], // картка — без ціни й клавіші (клавіші — у її кнопок)
+        ['btn-role', '', 'R'], // п16.4: ціну ставить renderBattle за роллю вибраного
+        ['btn-plant', PLANT_AP_COST + ' AP', 'C'], // п33.5 (Т.347): «Заряд» «Диверсії»
+        ['btn-evac', EVAC_AP_COST + ' AP', 'V'],
+        ['btn-end', null, 'E'],
+        ['btn-auto-battle', null, null],
+        ['btn-position', null, 'P'], // п26.3 (ADR-0215): рішення власника «P»
+      ]);
+      // п29.10: кнопки картки «Тактика» — ціна й клавіша з констант
+      const card = TACTICS_ACTIONS.map((a) => [a.btnId, corner(a.btnId, 'tb-ap'), corner(a.btnId, 'tb-key')]);
+      expect(card).toEqual([
+        ['btn-smoke', SMOKE_AP_COST + ' AP', 'D'],
+        ['btn-jammer', JAM_AP_COST + ' AP', 'J'],
+      ]);
+    });
+  });
+
+  describe('тулбар: перелік дій (П13.2, ADR-0066)', () => {
+    it('плитки — усі чинні дії бою (id, підписи, іконки); клік → onAction; «Авто»/«Стоп» — перемикач авто-бою (П13.3)', () => {
+      const onAction = vi.fn();
+      createToolbar(document.getElementById('btoolbar')!, { onAction });
+      const buttons = [...document.querySelectorAll<HTMLButtonElement>('#btoolbar button')];
+      // той самий порядок; п29.10 — далі кнопки картки «Тактика» (#btactics, прихована)
+      expect(buttons.map((b) => b.id)).toEqual([...TOOLBAR_ACTIONS, ...TACTICS_ACTIONS].map((a) => a.btnId));
+      expect(document.querySelector('#btactics')?.hasAttribute('hidden')).toBe(true);
+      expect([...document.querySelectorAll('#btactics button')].map((b) => b.id)).toEqual(['btn-smoke', 'btn-jammer']);
+      expect(TOOLBAR_ACTIONS.map((a) => a.id)).toEqual([
+        'snap',
+        'aimed',
+        'auto',
+        'ow',
+        'medkit',
+        'grenade',
+        'stim',
+        'heavy',
+        'tactics',
+        'role',
+        'plant',
+        'evac',
+        'end',
+        'auto-battle',
+        'position',
+      ]);
+      expect(TOOLBAR_ACTIONS.map((a) => a.label)).toEqual([
+        'Швидкий',
+        'Прицільний',
+        'Черга',
+        'Дозор',
+        'Лікування',
+        'Граната',
+        'Стимул',
+        'Снаряд',
+        'Тактика',
+        'Роль',
+        'Заряд',
+        'Евакуація',
+        'Кінець',
+        'Авто',
+        'Позиція',
+      ]);
+      for (const b of buttons) {
+        const icon = b.querySelector('svg.tb-icon'); // Т.123 (ADR-0114): векторна іконка замість канви
+        expect(icon?.getAttribute('aria-hidden')).toBe('true'); // підпис читає диктор, іконка — прикраса
+        expect(icon?.childElementCount).toBeGreaterThan(0);
+        expect(b.firstElementChild).toBe(icon); // іконка над підписом
+        expect(b.querySelector('canvas')).toBeNull();
+        expect((b.querySelector('.tb-cap') as HTMLElement).textContent).toBe(b.getAttribute('aria-label')); // підпис = aria-label
+        expect(b.dataset.action).toBe(b.id.replace('btn-', '')); // семантичний ід дії
+      }
+      for (const b of document.querySelectorAll<HTMLButtonElement>('#btoolbar button')) b.click();
+      expect(onAction.mock.calls.map((c) => c[0] as ToolbarActionId)).toEqual([...TOOLBAR_ACTIONS, ...TACTICS_ACTIONS].map((a) => a.id));
+    });
+
+    it('Т.123: іконка кожної дії своя, канва при створенні тулбара не малюється', () => {
+      createToolbar(document.getElementById('btoolbar')!, { onAction: vi.fn() });
+      const drawn = [...document.querySelectorAll('#btoolbar svg.tb-icon')].map((i) => i.innerHTML);
+      expect(new Set(drawn).size).toBe(TOOLBAR_ACTIONS.length + TACTICS_ACTIONS.length); // п29.10: і кнопки «Тактики»
+      expect(canvasOps).toEqual([]);
+    });
+  });
+
+  // П12.5 (ADR-0065): числові підписи механіки на плитках — числа ТІЛЬКИ з
+  // констант каталогу combat.ts (одне місце правди, не дублі руками).
+  describe('тулбар: числові підказки механіки з констант (П12.5, ADR-0065)', () => {
+    const hint = (id: ToolbarActionId): string => TOOLBAR_ACTIONS.find((a) => a.id === id)!.hint;
+
+    it('режими пострілу: AP, множник, кулі — з RIFLE.modes', () => {
+      for (const mode of ['snap', 'aimed', 'auto'] as const) {
+        const m = RIFLE.modes[mode];
+        expect(hint(mode)).toContain(m.apCost + ' AP');
+        expect(hint(mode)).toContain('×' + String(m.accuracyMod).replace('.', ',')); // п20.5: кома
+        expect(hint(mode)).toContain(m.shots + (m.shots === 1 ? ' куля' : ' кулі'));
+      }
+    });
+
+    it('дозор і лікування: AP з констант, +N HP лікування', () => {
+      expect(hint('ow')).toContain(OVERWATCH_AP_COST + ' AP');
+      expect(hint('medkit')).toContain(HEAL_AP_COST + ' AP');
+      expect(hint('medkit')).toContain('+' + HEAL_AMOUNT + ' HP');
+    });
+
+    it('граната: AP, пошкодження 3–5, дальність, уражає і своїх — з констант', () => {
+      const g = hint('grenade');
+      expect(g).toContain(GRENADE_AP_COST + ' AP');
+      expect(g).toContain('пошкодження ' + GRENADE_DAMAGE[0] + '–' + GRENADE_DAMAGE[1]);
+      expect(g).toContain('≤' + GRENADE_RANGE);
+      expect(g).toContain('уражає і своїх');
+    });
+
+    it('Т.71/Т.91: евакуація — AP з константи, синя клітинка висадки, без премії лише без бійців на полі, клавіша V', () => {
+      expect(hint('evac')).toBe(
+        EVAC_AP_COST +
+          ' AP · оперативник на синій клітинці висадки покидає бій; якщо евакуювати всіх, хто лишився на полі, премії за місію немає · клавіша V'
+      );
+    });
+  });
 });
 
-describe('Т.33: ціна в AP і клавіша в кутках плитки', () => {
-  it('ціна — з констант ядра, клавіша — як у обробнику клавіш; «Кінець» без ціни, «Авто» без обох', () => {
+// п29.10 (ADR-0244; рішення власника «Плитка зброї + «Тактика»»): дії бою другої половини Фази 29 на сторінці —
+// плитка важкої зброї («Снаряд N» / «Струмінь»), картка «Тактика» («Шашка», «Глушник»), клавіші H / D / J,
+// тап-тап епіцентру снаряда й шашки, напрямок струменя, хмара й значок заглушеного на канві, щаблі тулбара.
+describe('toolbar: gear-p29-10', () => {
+  const ops: string[] = [];
+  const ctx = new Proxy(
+    {},
+    {
+      get: (_t, p) => {
+        if (p === 'canvas') return undefined;
+        return (...args: unknown[]) => {
+          ops.push(String(p) + '(' + args.map((a) => String(a)).join(',') + ')');
+        };
+      },
+      set: (_t, p, v) => {
+        ops.push(String(p) + '=' + String(v));
+        return true;
+      },
+    }
+  ) as unknown as CanvasRenderingContext2D;
+
+  function setupDom(): void {
+    document.body.innerHTML = `
+    <div id="bctx"><b id="bctx-kind">—</b><b id="bctx-time">—</b><b id="bctx-turn">—</b></div>
+    <div id="bsquad"></div><div id="benemy" class="hidden"></div><div id="bresult"></div>
+    <canvas id="battle" width="960" height="960"></canvas>
+    <div id="binfo">—</div><div id="bturn" class="hidden"></div>
+    <div id="btoolbar"></div>`;
     createToolbar(document.getElementById('btoolbar')!, { onAction: () => {} });
-    const corner = (id: string, cls: string): string | null => document.querySelector('#' + id + ' .' + cls)?.textContent ?? null;
-    const got = TOOLBAR_ACTIONS.map((a) => [a.btnId, corner(a.btnId, 'tb-ap'), corner(a.btnId, 'tb-key')]);
-    expect(got).toEqual([
-      ['btn-snap', RIFLE.modes.snap.apCost + ' AP', '1'],
-      ['btn-aimed', RIFLE.modes.aimed.apCost + ' AP', '2'],
-      ['btn-auto', RIFLE.modes.auto.apCost + ' AP', '3'],
-      ['btn-ow', OVERWATCH_AP_COST + ' AP', 'O'],
-      ['btn-medkit', HEAL_AP_COST + ' AP', 'M'],
-      ['btn-grenade', GRENADE_AP_COST + ' AP', 'G'],
-      ['btn-stim', '0 AP', 'S'], // п22.7 (ADR-0189): «Стимулятор» — 0 AP
-      ['btn-heavy', '', 'H'], // п29.10 (ADR-0244): ціну ставить renderBattle за зброєю вибраного
-      ['btn-tactics', null, null], // картка — без ціни й клавіші (клавіші — у її кнопок)
-      ['btn-role', '', 'R'], // п16.4: ціну ставить renderBattle за роллю вибраного
-      ['btn-plant', PLANT_AP_COST + ' AP', 'C'], // п33.5 (Т.347): «Заряд» «Диверсії»
-      ['btn-evac', EVAC_AP_COST + ' AP', 'V'],
-      ['btn-end', null, 'E'],
-      ['btn-auto-battle', null, null],
-      ['btn-position', null, 'P'], // п26.3 (ADR-0215): рішення власника «P»
-    ]);
-    // п29.10: кнопки картки «Тактика» — ціна й клавіша з констант
-    const card = TACTICS_ACTIONS.map((a) => [a.btnId, corner(a.btnId, 'tb-ap'), corner(a.btnId, 'tb-key')]);
-    expect(card).toEqual([
-      ['btn-smoke', SMOKE_AP_COST + ' AP', 'D'],
-      ['btn-jammer', JAM_AP_COST + ' AP', 'J'],
-    ]);
+    const proto = HTMLCanvasElement.prototype as unknown as {
+      getContext: () => CanvasRenderingContext2D;
+      getBoundingClientRect: (this: HTMLCanvasElement) => DOMRect;
+    };
+    proto.getContext = () => ctx;
+    proto.getBoundingClientRect = function (this: HTMLCanvasElement): DOMRect {
+      return {
+        x: 0,
+        y: 0,
+        left: 0,
+        top: 0,
+        width: this.width,
+        height: this.height,
+        right: this.width,
+        bottom: this.height,
+        toJSON: () => '',
+      } as DOMRect;
+    };
+  }
+
+  interface Fixture {
+    party: Party;
+    ui: BattleUIState;
+    battle: ReturnType<typeof createBattleUI>;
+    input: ReturnType<typeof createInput>;
+    pushed: Anim[];
+    binfo(): string;
+  }
+
+  function makeFixture(): Fixture {
+    const party = createParty(42);
+    const ui: BattleUIState = {
+      mission: null,
+      battleResult: null,
+      selectedId: null,
+      fireMode: null,
+      hoverPath: null,
+      hoverAp: 0,
+      tapCell: null,
+      aimCell: null,
+      menuId: null,
+      view: { s: 1, ox: 0, oy: 0 },
+      itemMode: null,
+    };
+    const pushed: Anim[] = [];
+    const deps: BattleDeps = {
+      getParty: () => party,
+      journal: vi.fn(),
+      drainBattle: vi.fn(),
+      resetBattleLog: vi.fn(),
+      renderAll: vi.fn(),
+      anim: { active: () => null, now: 0, push: (a: Anim[]) => void pushed.push(...a), cancel: vi.fn(), queued: () => [] },
+      hasRaf: () => true, // черга анімацій пишеться (push) — кадри нових дій видно в тестах
+      stopAuto: vi.fn(),
+      autoBusy: () => false,
+      cancelGeoAnim: vi.fn(),
+      ambient: { paintBattle: vi.fn() },
+    };
+    const battle = createBattleUI(ui, deps);
+    const input = createInput(ui, battle, {
+      renderAll: () => battle.renderBattle(),
+      autoBusy: () => false,
+      confirmLastEvac: vi.fn(),
+      overlayOpen: () => false,
+    });
+    for (let i = 0; i < 3000 && missionTargets(party.geo).length === 0; i++) advanceTime(party.geo, 1);
+    battle.launch(missionTargets(party.geo)[0]!.id);
+    return { party, ui, battle, input, pushed, binfo: () => document.getElementById('binfo')!.textContent ?? '' };
+  }
+
+  const click = (f: Fixture, c: { x: number; y: number }): void =>
+    f.input.battleCanvasClick({ clientX: c.x * 48 + 24, clientY: c.y * 48 + 24 } as MouseEvent);
+  const btn = (id: string): HTMLButtonElement => document.getElementById(id) as HTMLButtonElement;
+  const key = (f: Fixture, code: string): void => f.input.onKeyDown({ code, key: code } as KeyboardEvent);
+
+  // Порожня клітинка з лінією рельєфу в межах range від бійця (і видима стороні, якщо see)
+  function freeCell(f: Fixture, u: Unit, range: number, see = false): { x: number; y: number } {
+    const st = f.ui.mission!.state;
+    for (let r = 2; r <= range; r++)
+      for (let dx = -r; dx <= r; dx++)
+        for (let dy = -r; dy <= r; dy++) {
+          const c = { x: u.pos.x + dx, y: u.pos.y + dy };
+          if (c.x < 0 || c.y < 0 || c.x >= st.map.width || c.y >= st.map.height) continue;
+          if (distance(u.pos, c) !== r || st.units.some((x) => x.alive && x.pos.x === c.x && x.pos.y === c.y)) continue;
+          if (isBlocked(st.map, c) || isLow(st.map, c) || !hasTerrainLine(st, u.pos, c)) continue;
+          if (see && !sideSees(st, 'player', c)) continue;
+          return c;
+        }
+    throw new Error('немає вільної клітинки');
+  }
+
+  beforeEach(() => {
+    setupDom();
+    ops.length = 0;
+    initPixelSprites((w, h) => ({ width: w, height: h, getContext: () => ctx }));
+  });
+
+  describe('п29.10: вигляд плитки важкої зброї й причини «Тактики» (чисті функції)', () => {
+    it('heavyTileView: «Грім» — «Снаряд N» і ціна, скінчились / мало AP; «Гейзер» — «Струмінь»; інша зброя — «немає в зброї»', () => {
+      const f = makeFixture();
+      const u = f.ui.mission!.state.units.find((x) => x.side === 'player')!;
+      expect(heavyTileView(undefined)).toMatchObject({ label: 'Снаряд', icon: 'shell', ap: null, reason: null });
+      expect(heavyTileView(u).reason).toBe('немає в зброї');
+      u.weapon = { ...WEAPONS.launcher };
+      const l = WEAPONS.launcher.launcher!;
+      expect(heavyTileView(u)).toMatchObject({ label: 'Снаряд ' + l.ammo, icon: 'shell', ap: l.apCost, reason: null });
+      expect(heavyTileView(u).hint).toContain('лишилось ' + l.ammo);
+      u.shells = l.ammo;
+      expect(heavyTileView(u)).toMatchObject({ label: 'Снаряд 0', reason: 'скінчились' });
+      u.shells = 0;
+      u.ap = l.apCost - 1;
+      expect(heavyTileView(u).reason).toBe('мало AP');
+      u.weapon = { ...WEAPONS.jet };
+      u.ap = 10;
+      expect(heavyTileView(u)).toMatchObject({ label: 'Струмінь', icon: 'jet', ap: WEAPONS.jet.jet!.apCost, reason: null });
+      expect(heavyTileView(u).hint).toContain(WEAPONS.jet.damage.join('–'));
+      u.ap = 0;
+      expect(heavyTileView(u).reason).toBe('мало AP');
+    });
+
+    it('tacticReason: без предмета, витрачено, мало AP; jetDir — знак різниці, та сама клітинка — null', () => {
+      const f = makeFixture();
+      const st = f.ui.mission!.state;
+      const u = st.units.find((x) => x.side === 'player')!;
+      expect(tacticReason(st, undefined, 'smoke')).toBeNull();
+      expect(tacticReason(st, u, 'smoke')).toBe('без шашки');
+      expect(tacticReason(st, u, 'jammer')).toBe('без глушника');
+      st.items = { [u.id]: { medkit: false, grenade: false, smoke: true, jammer: false } };
+      expect(tacticReason(st, u, 'smoke')).toBeNull();
+      expect(tacticReason(st, u, 'jammer')).toBe('витрачено');
+      u.ap = SMOKE_AP_COST - 1;
+      expect(tacticReason(st, u, 'smoke')).toBe('мало AP');
+      expect(jetDir({ x: 3, y: 3 }, { x: 7, y: 1 })).toEqual({ x: 1, y: -1 });
+      expect(jetDir({ x: 3, y: 3 }, { x: 3, y: 3 })).toBeNull();
+    });
+  });
+
+  describe('п29.10: плитки «Снаряд» / «Тактика» і картка на сторінці бою', () => {
+    it('без важкої зброї й тактичних витратників плиток не видно; з ними — видно, підпис і ціна за вибраним', () => {
+      const f = makeFixture();
+      f.battle.renderBattle();
+      expect(btn('btn-heavy').hidden).toBe(true);
+      expect(btn('btn-tactics').hidden).toBe(true);
+      expect(document.getElementById('btoolbar')!.classList.contains('tb-many')).toBe(false);
+      const st = f.ui.mission!.state;
+      const [a, b] = st.units.filter((x) => x.side === 'player');
+      a.weapon = { ...WEAPONS.launcher };
+      b.weapon = { ...WEAPONS.jet };
+      st.items = { [a.id]: { medkit: false, grenade: false, smoke: true }, [b.id]: { medkit: false, grenade: false, jammer: true } };
+      f.ui.selectedId = a.id;
+      f.battle.renderBattle();
+      expect(btn('btn-heavy').hidden).toBe(false);
+      expect(btn('btn-heavy').getAttribute('aria-label')).toBe('Снаряд 3');
+      expect(btn('btn-heavy').querySelector('.tb-ap')!.textContent).toBe(WEAPONS.launcher.launcher!.apCost + ' AP');
+      expect(btn('btn-tactics').hidden).toBe(false);
+      expect(document.getElementById('btoolbar')!.classList.contains('tb-many')).toBe(true); // 13 видимих
+      expect(document.getElementById('btoolbar')!.classList.contains('tb-14')).toBe(false); // п31.4: щабель планшета — лише 14
+      st.items[a.id].stim = true; // + «Стимул» — 14 видимих
+      f.battle.renderBattle();
+      expect(document.getElementById('btoolbar')!.classList.contains('tb-14')).toBe(true);
+      delete st.items[a.id].stim;
+      f.battle.renderBattle();
+      expect(document.getElementById('btoolbar')!.classList.contains('tb-14')).toBe(false);
+      f.ui.selectedId = b.id;
+      f.battle.renderBattle();
+      expect(btn('btn-heavy').getAttribute('aria-label')).toBe('Струмінь');
+      expect(btn('btn-heavy').querySelector('svg')!.dataset.icon).toBe('jet');
+      // картка «Тактика»: відкрита — видно; шашки в цього бійця немає — причина під кнопкою
+      expect(document.getElementById('btactics')!.hidden).toBe(true);
+      f.input.toggleTactics();
+      expect(document.getElementById('btactics')!.hidden).toBe(false);
+      expect(btn('btn-tactics').getAttribute('aria-expanded')).toBe('true');
+      expect(btn('btn-smoke').disabled).toBe(true);
+      expect(btn('btn-smoke').querySelector('.tb-cap')!.textContent).toBe('без шашки');
+      expect(btn('btn-jammer').disabled).toBe(false);
+      key(f, 'Escape'); // Esc спершу закриває картку
+      expect(document.getElementById('btactics')!.hidden).toBe(true);
+      expect(f.ui.selectedId).toBe(b.id);
+      // аудит PR #619: інша дія тулбара чи клавіша теж закриває картку
+      f.input.toggleTactics();
+      expect(document.getElementById('btactics')!.hidden).toBe(false);
+      f.input.armFire('snap');
+      expect(document.getElementById('btactics')!.hidden).toBe(true);
+      // загиблий носій важкої зброї плитку не тримає
+      a.alive = false;
+      b.alive = false;
+      f.battle.renderBattle();
+      expect(btn('btn-heavy').hidden).toBe(true);
+    });
+  });
+
+  describe('п29.10: дії снаряда, струменя, шашки й глушника', () => {
+    it('H — снаряд «Грому»: перший тап — прев’ю зони, повторний — постріл, лічильник снарядів, кадр дуги перед вибухом', () => {
+      const f = makeFixture();
+      const st = f.ui.mission!.state;
+      const u = st.units.find((x) => x.side === 'player')!;
+      u.weapon = { ...WEAPONS.launcher };
+      f.ui.selectedId = u.id;
+      f.input.onKeyDown({ code: 'KeyH', key: 'h', ctrlKey: true } as KeyboardEvent); // Ctrl+H — історія браузера, не снаряд
+      expect(f.ui.itemMode).toBeNull();
+      key(f, 'KeyH');
+      expect(f.ui.itemMode).toBe('shell');
+      expect(f.binfo()).toContain('снаряд: тапніть видиму клітинку');
+      const c = freeCell(f, u, 6, true);
+      click(f, c);
+      expect(f.binfo()).toContain('Зона вибуху снаряда');
+      ops.length = 0;
+      f.battle.renderBattle();
+      expect(ops).toContain('strokeStyle=rgba(255,159,64,0.8)'); // прев’ю зони — пунктир гранати
+      click(f, c);
+      expect(u.shells).toBe(1);
+      expect(f.ui.itemMode).toBeNull();
+      expect(f.binfo()).toContain('Снарядів лишилось 2');
+      const kinds = f.pushed.map((a) => a.kind);
+      expect(kinds.indexOf('shell')).toBeGreaterThanOrEqual(0);
+      expect(kinds.indexOf('shell')).toBeLessThan(kinds.indexOf('boom'));
+    });
+
+    it('снаряд: поза дальністю, без лінії й невидимий епіцентр — відмова; без снарядів і AP — не зводиться', () => {
+      const f = makeFixture();
+      const st = f.ui.mission!.state;
+      const u = st.units.find((x) => x.side === 'player')!;
+      u.weapon = { ...WEAPONS.launcher };
+      f.ui.selectedId = u.id;
+      f.input.armHeavy();
+      const far = { x: Math.min(st.map.width - 1, u.pos.x + 11), y: u.pos.y };
+      if (distance(u.pos, far) > WEAPONS.launcher.launcher!.range) {
+        click(f, far);
+        expect(f.binfo()).toContain('поза дальністю снаряда');
+      }
+      // невидима клітинка в дальності з лінією рельєфу (якщо є) — відмова
+      const hidden = (() => {
+        for (let x = 0; x < st.map.width; x++)
+          for (let y = 0; y < st.map.height; y++) {
+            const c = { x, y };
+            if (distance(u.pos, c) <= 10 && hasTerrainLine(st, u.pos, c) && !sideSees(st, 'player', c)) return c;
+          }
+        return null;
+      })();
+      if (hidden !== null) {
+        click(f, hidden);
+        expect(f.binfo()).toContain('Епіцентра не видно');
+      }
+      expect(u.shells ?? 0).toBe(0);
+      f.input.disarm();
+      u.shells = WEAPONS.launcher.launcher!.ammo;
+      f.input.armHeavy();
+      expect(f.ui.itemMode).toBeNull();
+      expect(f.binfo()).toContain('скінчились');
+      u.shells = 0;
+      u.ap = 1;
+      f.input.armHeavy();
+      expect(f.binfo()).toContain('Не вистачає AP: снаряд');
+      u.weapon = { ...WEAPONS.rifle };
+      u.ap = 10;
+      f.input.armHeavy();
+      expect(f.binfo()).toContain('важкої зброї немає');
+    });
+
+    it('H — струмінь «Гейзера»: тап задає напрямок і прев’ю, тап в інший бік — новий напрямок, у той самий — постріл', () => {
+      const f = makeFixture();
+      const st = f.ui.mission!.state;
+      const u = st.units.find((x) => x.side === 'player')!;
+      u.weapon = { ...WEAPONS.jet };
+      f.ui.selectedId = u.id;
+      key(f, 'KeyH');
+      expect(f.ui.itemMode).toBe('jet');
+      const dirs = [
+        { x: 1, y: 0 },
+        { x: -1, y: 0 },
+        { x: 0, y: 1 },
+        { x: 0, y: -1 },
+        { x: 1, y: 1 },
+        { x: -1, y: -1 },
+        { x: 1, y: -1 },
+        { x: -1, y: 1 },
+      ].filter(
+        (d) =>
+          jetCells(st, u.pos, d, u.weapon.range).length > 0 &&
+          !st.units.some((x) => x.alive && x.pos.x === u.pos.x + d.x && x.pos.y === u.pos.y + d.y)
+      );
+      expect(dirs.length).toBeGreaterThan(1);
+      const at = (d: { x: number; y: number }) => ({ x: u.pos.x + d.x, y: u.pos.y + d.y });
+      click(f, at(dirs[0]));
+      expect(f.binfo()).toContain('Струмінь — ');
+      ops.length = 0;
+      f.battle.renderBattle();
+      expect(ops).toContain('strokeStyle=rgba(125,249,255,0.85)');
+      click(f, at(dirs[1])); // інший бік — новий напрямок, пострілу немає
+      expect(st.log.some((e) => e.type === 'jet')).toBe(false);
+      click(f, at(dirs[1]));
+      expect(st.log.some((e) => e.type === 'jet')).toBe(true);
+      expect(f.binfo()).toContain('струмінь пари');
+      expect(f.pushed.some((a) => a.kind === 'jet')).toBe(true);
+      u.ap = 0;
+      f.input.armHeavy();
+      expect(f.binfo()).toContain('Не вистачає AP: струмінь');
+    });
+
+    it('D — шашка: тап-тап епіцентру — хмара в стані й на канві, кадр появи; без шашки і повторно — причина', () => {
+      const f = makeFixture();
+      const st = f.ui.mission!.state;
+      const u = st.units.find((x) => x.side === 'player')!;
+      f.ui.selectedId = u.id;
+      key(f, 'KeyD');
+      expect(f.binfo()).toContain('шашки немає');
+      st.items = { [u.id]: { medkit: false, grenade: false, smoke: true } };
+      f.input.armSmoke();
+      expect(f.ui.itemMode).toBe('smoke');
+      const c = freeCell(f, u, 4);
+      click(f, c);
+      expect(f.binfo()).toContain('Хмара — епіцентр + хрест');
+      click(f, c);
+      expect(st.smoke?.length).toBe(1);
+      expect(f.binfo()).toContain('димову шашку');
+      expect(f.pushed.some((a) => a.kind === 'smoke')).toBe(true);
+      ops.length = 0;
+      f.battle.renderBattle();
+      expect(ops).toContain('fillStyle=#c3ccd8'); // хмара шашки — сизим поверх поля (без проводки — немає)
+      f.input.armSmoke();
+      expect(f.binfo()).toContain('шашку вже кинуто');
+    });
+
+    it('J — глушник: голем поруч заглушено, значок над ним; без глушника і повторно — причина; утримана J — нічого', () => {
+      const f = makeFixture();
+      const st = f.ui.mission!.state;
+      const u = st.units.find((x) => x.side === 'player')!;
+      f.ui.selectedId = u.id;
+      f.input.useJammerSelected();
+      expect(f.binfo()).toContain('глушника немає');
+      st.items = { [u.id]: { medkit: false, grenade: false, jammer: true } };
+      // видимий голем — впритул; другий — у тумані (у #binfo не лічиться, аудит PR #619)
+      const near = [
+        { x: 1, y: 0 },
+        { x: -1, y: 0 },
+        { x: 0, y: 1 },
+        { x: 0, y: -1 },
+        { x: 1, y: 1 },
+        { x: -1, y: -1 },
+        { x: 1, y: -1 },
+        { x: -1, y: 1 },
+      ]
+        .map((d) => ({ x: u.pos.x + d.x, y: u.pos.y + d.y }))
+        .find(
+          (c) =>
+            c.x >= 0 &&
+            c.y >= 0 &&
+            c.x < st.map.width &&
+            c.y < st.map.height &&
+            !isBlocked(st.map, c) &&
+            !st.units.some((x) => x.alive && x.pos.x === c.x && x.pos.y === c.y)
+        )!;
+      const g = makeEnemy('golem', 'g9', 0, near);
+      st.units.push(g);
+      const hid = makeEnemy('golem', 'g8', 0, { x: u.pos.x, y: u.pos.y });
+      hid.pos = (() => {
+        for (let dx = -3; dx <= 3; dx++)
+          for (let dy = -3; dy <= 3; dy++) {
+            const c = { x: u.pos.x + dx, y: u.pos.y + dy };
+            if (c.x < 0 || c.y < 0 || c.x >= st.map.width || c.y >= st.map.height || isBlocked(st.map, c)) continue;
+            if (st.units.some((x) => x.alive && x.pos.x === c.x && x.pos.y === c.y)) continue;
+            if (!sideSees(st, 'player', c)) return c;
+          }
+        return null;
+      })() ?? { x: -100, y: -100 };
+      if (hid.pos.x >= 0) st.units.push(hid);
+      f.input.onKeyDown({ code: 'KeyJ', key: 'j', repeat: true } as KeyboardEvent);
+      expect(st.items[u.id]!.jammer).toBe(true);
+      key(f, 'KeyJ');
+      expect(st.items[u.id]!.jammer).toBe(false);
+      expect(g.jammed).toBe(true);
+      if (hid.pos.x >= 0) expect(hid.jammed).toBe(true); // ядро глушить і невидимого
+      expect(u.ap).toBe(u.maxAp - JAM_AP_COST);
+      expect(f.binfo()).toContain('заглушено 1:'); // лише видимий
+      expect(f.pushed.some((a) => a.kind === 'jam')).toBe(true);
+      ops.length = 0;
+      f.battle.renderBattle();
+      expect(ops).toContain('strokeStyle=#7df9ff'); // значок перешкод над видимим (без проводки jammed — немає)
+      f.input.useJammerSelected();
+      expect(f.binfo()).toContain('глушник уже спрацював');
+    });
   });
 });
 
-describe('тулбар: перелік дій (П13.2, ADR-0066)', () => {
-  it('плитки — усі чинні дії бою (id, підписи, іконки); клік → onAction; «Авто»/«Стоп» — перемикач авто-бою (П13.3)', () => {
-    const onAction = vi.fn();
-    createToolbar(document.getElementById('btoolbar')!, { onAction });
-    const buttons = [...document.querySelectorAll<HTMLButtonElement>('#btoolbar button')];
-    // той самий порядок; п29.10 — далі кнопки картки «Тактика» (#btactics, прихована)
-    expect(buttons.map((b) => b.id)).toEqual([...TOOLBAR_ACTIONS, ...TACTICS_ACTIONS].map((a) => a.btnId));
-    expect(document.querySelector('#btactics')?.hasAttribute('hidden')).toBe(true);
-    expect([...document.querySelectorAll('#btactics button')].map((b) => b.id)).toEqual(['btn-smoke', 'btn-jammer']);
-    expect(TOOLBAR_ACTIONS.map((a) => a.id)).toEqual([
-      'snap',
-      'aimed',
-      'auto',
-      'ow',
-      'medkit',
-      'grenade',
-      'stim',
-      'heavy',
-      'tactics',
-      'role',
-      'plant',
-      'evac',
-      'end',
-      'auto-battle',
-      'position',
-    ]);
-    expect(TOOLBAR_ACTIONS.map((a) => a.label)).toEqual([
-      'Швидкий',
-      'Прицільний',
-      'Черга',
-      'Дозор',
-      'Лікування',
-      'Граната',
-      'Стимул',
-      'Снаряд',
-      'Тактика',
-      'Роль',
-      'Заряд',
-      'Евакуація',
-      'Кінець',
-      'Авто',
-      'Позиція',
-    ]);
-    for (const b of buttons) {
-      const icon = b.querySelector('svg.tb-icon'); // Т.123 (ADR-0114): векторна іконка замість канви
-      expect(icon?.getAttribute('aria-hidden')).toBe('true'); // підпис читає диктор, іконка — прикраса
-      expect(icon?.childElementCount).toBeGreaterThan(0);
-      expect(b.firstElementChild).toBe(icon); // іконка над підписом
-      expect(b.querySelector('canvas')).toBeNull();
-      expect((b.querySelector('.tb-cap') as HTMLElement).textContent).toBe(b.getAttribute('aria-label')); // підпис = aria-label
-      expect(b.dataset.action).toBe(b.id.replace('btn-', '')); // семантичний ід дії
+// src/ui/ritual-p36-7.test.ts — п36.7 (ADR-0270; аудит PR #724): бій «Обряду» й фіналу «Зірвати ритуал» на сторінці —
+// смуга контексту, плитка «Коло» з причиною, рядок «Коло зруйновано», рамок зони немає, наслідки бою й банер.
+describe('toolbar: ritual-p36-7', () => {
+  const ops: string[] = [];
+  const ctx = new Proxy(
+    {},
+    {
+      get: (_t, p) => {
+        if (p === 'canvas') return { width: 960, height: 960 };
+        if (p === 'measureText') return () => ({ width: 100 });
+        return (...args: unknown[]) => {
+          ops.push(String(p) + '(' + args.map((a) => String(a)).join(',') + ')');
+        };
+      },
+      set: (_t, p, v) => {
+        ops.push(String(p) + '=' + String(v));
+        return true;
+      },
     }
-    for (const b of document.querySelectorAll<HTMLButtonElement>('#btoolbar button')) b.click();
-    expect(onAction.mock.calls.map((c) => c[0] as ToolbarActionId)).toEqual([...TOOLBAR_ACTIONS, ...TACTICS_ACTIONS].map((a) => a.id));
-  });
+  ) as unknown as CanvasRenderingContext2D;
 
-  it('Т.123: іконка кожної дії своя, канва при створенні тулбара не малюється', () => {
-    createToolbar(document.getElementById('btoolbar')!, { onAction: vi.fn() });
-    const drawn = [...document.querySelectorAll('#btoolbar svg.tb-icon')].map((i) => i.innerHTML);
-    expect(new Set(drawn).size).toBe(TOOLBAR_ACTIONS.length + TACTICS_ACTIONS.length); // п29.10: і кнопки «Тактики»
-    expect(canvasOps).toEqual([]);
-  });
-});
+  function setupDom(): void {
+    document.body.innerHTML = `
+    <div id="bctx"><b id="bctx-kind">—</b><b id="bctx-time">—</b><b id="bctx-turn">—</b></div>
+    <div id="bsquad"></div><div id="benemy" class="hidden"></div><div id="bresult"></div>
+    <canvas id="battle" width="960" height="960"></canvas>
+    <div id="binfo">—</div><div id="bturn" class="hidden"></div>
+    <div id="btoolbar"></div>`;
+    createToolbar(document.getElementById('btoolbar')!, { onAction: () => {} });
+    const proto = HTMLCanvasElement.prototype as unknown as { getContext: () => CanvasRenderingContext2D };
+    proto.getContext = () => ctx;
+  }
 
-// П12.5 (ADR-0065): числові підписи механіки на плитках — числа ТІЛЬКИ з
-// констант каталогу combat.ts (одне місце правди, не дублі руками).
-describe('тулбар: числові підказки механіки з констант (П12.5, ADR-0065)', () => {
-  const hint = (id: ToolbarActionId): string => TOOLBAR_ACTIONS.find((a) => a.id === id)!.hint;
-
-  it('режими пострілу: AP, множник, кулі — з RIFLE.modes', () => {
-    for (const mode of ['snap', 'aimed', 'auto'] as const) {
-      const m = RIFLE.modes[mode];
-      expect(hint(mode)).toContain(m.apCost + ' AP');
-      expect(hint(mode)).toContain('×' + String(m.accuracyMod).replace('.', ',')); // п20.5: кома
-      expect(hint(mode)).toContain(m.shots + (m.shots === 1 ? ' куля' : ' кулі'));
+  function inBetrayal(): Party {
+    const p = createParty(42);
+    const tick = (): void => campaignTick({ geo: p.geo, roster: p.roster, econ: p.econ, seed: p.seed }, p.campaign);
+    p.research.completed.push('gate-key');
+    p.geo.minute = 600;
+    p.campaign.threat = 30;
+    completeGate(p, 'перемога');
+    enterSecondGoal(p);
+    for (const id of REGION_IDS) completeSeal(p, id, 'перемога');
+    tick();
+    p.geo.minute = 6000;
+    completeHeart(p, 'перемога');
+    enterThirdGoal(p);
+    for (let i = 0; i < SORTIES; i++) completeSortie(p, 'перемога', 5);
+    p.geo.minute = 9000;
+    completeFinale(p, 'перемога', 5);
+    enterBetrayal(p);
+    p.campaign.threat = 10;
+    while (p.campaign.betrayal!.rite === undefined) {
+      p.geo.minute = geoDay(p.geo) * 1440;
+      tick();
     }
+    return p;
+  }
+
+  function fixture(party: Party) {
+    const ui: BattleUIState = {
+      mission: null,
+      battleResult: null,
+      selectedId: null,
+      fireMode: null,
+      hoverPath: null,
+      hoverAp: 0,
+      tapCell: null,
+      aimCell: null,
+      menuId: null,
+      view: { s: 1, ox: 0, oy: 0 },
+      itemMode: null,
+    };
+    const deps: BattleDeps = {
+      getParty: () => party,
+      journal: vi.fn(),
+      drainBattle: vi.fn(),
+      resetBattleLog: vi.fn(),
+      renderAll: vi.fn(),
+      anim: { active: () => null, now: 0, push: vi.fn(), cancel: vi.fn(), queued: () => [] },
+      hasRaf: () => false,
+      stopAuto: vi.fn(),
+      autoBusy: () => false,
+      cancelGeoAnim: vi.fn(),
+      ambient: { paintBattle: vi.fn() },
+    };
+    const battle = createBattleUI(ui, deps);
+    const input = createInput(ui, battle, {
+      renderAll: () => battle.renderBattle(),
+      autoBusy: () => false,
+      confirmLastEvac: vi.fn(),
+      overlayOpen: () => false,
+    });
+    return { ui, battle, input, deps, binfo: () => document.getElementById('binfo')!.textContent ?? '' };
+  }
+
+  const btn = (id: string): HTMLButtonElement => document.getElementById(id) as HTMLButtonElement;
+  const fighters = (st: GameState) => st.units.filter((u) => u.side === 'player' && u.alive);
+
+  beforeEach(() => {
+    setupDom();
+    ops.length = 0;
+    initPixelSprites((w, h) => ({ width: w, height: h, getContext: () => ctx }));
   });
 
-  it('дозор і лікування: AP з констант, +N HP лікування', () => {
-    expect(hint('ow')).toContain(OVERWATCH_AP_COST + ' AP');
-    expect(hint('medkit')).toContain(HEAL_AP_COST + ' AP');
-    expect(hint('medkit')).toContain('+' + HEAL_AMOUNT + ' HP');
+  describe('п36.7: бій «Обряду»', () => {
+    it('смуга — «Обряд»; перемога — слід і банер', () => {
+      const p = inBetrayal();
+      const f = fixture(p);
+      f.battle.launchRite();
+      f.battle.renderBattle();
+      expect(document.getElementById('bctx-kind')!.textContent).toBe('Обряд');
+      // в «Обряді» евакуація є — рамки зони висадки на канві (той самий детектор, що у фіналі)
+      expect(
+        ops.filter((o) => o.startsWith('strokeRect(') && o.endsWith(',' + (BCELL - 5) + ',' + (BCELL - 5) + ')')).length
+      ).toBeGreaterThan(0);
+      expect(btn('btn-plant').hidden).toBe(true);
+      for (const u of f.ui.mission!.state.units) if (u.side === 'alien') u.alive = false;
+      f.battle.checkOutcome();
+      expect(document.getElementById('bresult')!.textContent).toContain('ОБРЯД ЗІРВАНО ✓ — ЗНАЙДЕНО СЛІД');
+      expect(p.campaign.betrayal!.clues).toBe(1);
+      expect(p.campaign.betrayal!.rite).toBeUndefined();
+    });
   });
 
-  it('граната: AP, пошкодження 3–5, дальність, уражає і своїх — з констант', () => {
-    const g = hint('grenade');
-    expect(g).toContain(GRENADE_AP_COST + ' AP');
-    expect(g).toContain('пошкодження ' + GRENADE_DAMAGE[0] + '–' + GRENADE_DAMAGE[1]);
-    expect(g).toContain('≤' + GRENADE_RANGE);
-    expect(g).toContain('уражає і своїх');
-  });
+  describe('п36.7: фінал «Зірвати ритуал»', () => {
+    // п36.9 (ADR-0272; рішення власника «Складному 5 · схвалюю»): ліміт ходів і рядок брифінгу — за пресетом
+    // п37.5 (Т.382; рішення власника «Пакет · схвалюю»): «норма» — теж 5, 10 — лише «легкий»
+    // Т.493 (ADR-0292; «Пакет · схвалюю»): «норма» й «складний» — 4 ходи
+    it('на «складному» й «нормі» — 4 ходи (ліміт ядра й рядок висадки), на «легкому» — 10', () => {
+      for (const [preset, turns, text] of [
+        ['складний', 4, '4 ходи'],
+        ['норма', 4, '4 ходи'],
+        ['легкий', 10, '10 ходів'],
+      ] as const) {
+        const p = inBetrayal();
+        p.campaign.preset = preset;
+        const b = p.campaign.betrayal!;
+        b.suspects = [b.traitor];
+        b.clues = 3;
+        delete b.rite;
+        b.finaleReadyAt = p.geo.minute;
+        const f = fixture(p);
+        f.battle.launchRitual();
+        expect(objectiveOf(f.ui.mission!.state, 'sabotage')!.ritual, preset).toBe(turns);
+        expect(f.deps.journal).toHaveBeenCalledWith('▶ Зірвати ритуал: евакуації немає; ' + text + ', щоб зруйнувати 3 кола', '', 'battle');
+      }
+    });
 
-  it('Т.71/Т.91: евакуація — AP з константи, синя клітинка висадки, без премії лише без бійців на полі, клавіша V', () => {
-    expect(hint('evac')).toBe(
-      EVAC_AP_COST +
-        ' AP · оперативник на синій клітинці висадки покидає бій; якщо евакуювати всіх, хто лишився на полі, премії за місію немає · клавіша V'
-    );
+    it('плитка «Коло», причина «не на колі», рядок «Коло зруйновано», рамок немає; усі кола — перемога', () => {
+      const p = inBetrayal();
+      const b = p.campaign.betrayal!;
+      b.suspects = [b.traitor];
+      b.clues = 3;
+      delete b.rite;
+      b.finaleReadyAt = p.geo.minute;
+      const f = fixture(p);
+      f.battle.launchRitual();
+      const st = f.ui.mission!.state;
+      const u = fighters(st)[0]!;
+      f.ui.selectedId = u.id;
+      ops.length = 0;
+      f.battle.renderBattle();
+      expect(document.getElementById('bctx-kind')!.textContent).toBe('Зірвати ритуал');
+      // без зони висадки й евакуації: рамок клітинки (BCELL − 5) немає
+      expect(ops.filter((o) => o.startsWith('strokeRect(') && o.endsWith(',' + (BCELL - 5) + ',' + (BCELL - 5) + ')'))).toEqual([]);
+      expect(btn('btn-plant').hidden).toBe(false);
+      expect(btn('btn-plant').getAttribute('aria-label')).toBe('Коло');
+      expect(btn('btn-plant').querySelector('.tb-cap')!.textContent).toBe('не на колі');
+      f.input.onKeyDown({ code: 'KeyC', key: 'KeyC' } as KeyboardEvent);
+      expect(f.binfo()).toBe('Коло — не на колі');
+      for (const [i, c] of objectiveOf(st, 'sabotage')!.charges.entries()) {
+        u.pos = { ...c };
+        u.ap = PLANT_AP_COST;
+        f.battle.renderBattle();
+        f.input.onKeyDown({ code: 'KeyC', key: 'KeyC' } as KeyboardEvent);
+        if (i < 2) expect(f.binfo()).toBe('Коло зруйновано — лишилось ' + (2 - i));
+      }
+      expect(document.getElementById('bresult')!.textContent).toContain('РИТУАЛ ЗІРВАНО ✓ — ЗРАДУ ВИКРИТО');
+      expect(p.campaign.status).toBe('перемога');
+      expect(b.score).toBeDefined();
+    });
   });
 });

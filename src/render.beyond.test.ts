@@ -1,4 +1,4 @@
-// src/render.p30-9.test.ts — п30.9 (ADR-0254): вигляд третьої мети — кільце «Хвилі Голосу», тайли й підлога «того боку»,
+// src/render.beyond.test.ts (раніше render.p30-9; ADR-0299) — п30.9 (ADR-0254): вигляд третьої мети — кільце «Хвилі Голосу», тайли й підлога «того боку»,
 // тексти й мовниця сюжетних карток третьої мети.
 import { describe, expect, it } from 'vitest';
 import { VOICE_MS, animsFromEvents, calmAnim, carriesHp, makeVoiceAnim, pendingHp, type Anim } from './core/render-core';
