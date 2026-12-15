@@ -5,6 +5,7 @@
 // Чисті функції розмітки: правила видачі (equipItem / unequipItem ядра) — у місці виклику.
 import { itemName } from '../core/workshop';
 import { attr, itemIconHtml, type ItemIconId } from './item-icon';
+import { t } from './i18n';
 
 export interface ItemTile {
   item: ItemIconId;
@@ -14,35 +15,35 @@ export interface ItemTile {
 }
 
 // Підпис для читача екрана: назва, стан і дія — «Граната — при бійцеві, зняти на склад» / «Граната — видати, на складі 2»
-export function itemTileLabel(t: Pick<ItemTile, 'item' | 'on' | 'stock'>): string {
-  return itemName(t.item) + (t.on ? ' — при бійцеві, зняти на склад' : ' — видати, на складі ' + t.stock);
+export function itemTileLabel(tile: Pick<ItemTile, 'item' | 'on' | 'stock'>): string {
+  return itemName(tile.item) + (tile.on ? t('tile.on') : t('tile.off', { n: tile.stock }));
 }
 
 // Вміст плитки: картинка (без власного підпису — підпис у aria-label кнопки), «✓» видано чи «×N» на складі
-export function itemTileInner(t: ItemTile): string {
+export function itemTileInner(tile: ItemTile): string {
   return (
-    itemIconHtml(t.item, t.px, 'itm-icon', true) +
-    (t.on
+    itemIconHtml(tile.item, tile.px, 'itm-icon', true) +
+    (tile.on
       ? '<span class="itm-mark" aria-hidden="true">✓</span>'
-      : t.stock > 0
-        ? '<span class="itm-n" aria-hidden="true">×' + t.stock + '</span>'
+      : tile.stock > 0
+        ? '<span class="itm-n" aria-hidden="true">×' + tile.stock + '</span>'
         : '')
   );
 }
 
 // Кнопка-плитка цілком (вікно перед вильотом будує розмітку рядком)
-export function itemTileHtml(id: string, t: ItemTile, title: string): string {
+export function itemTileHtml(id: string, tile: ItemTile, title: string): string {
   return (
     '<button type="button" id="' +
     id +
     '" class="itm-tile" aria-pressed="' +
-    t.on +
+    tile.on +
     '" aria-label="' +
-    attr(itemTileLabel(t)) +
+    attr(itemTileLabel(tile)) +
     '" title="' +
     attr(title) +
     '">' +
-    itemTileInner(t) +
+    itemTileInner(tile) +
     '</button>'
   );
 }

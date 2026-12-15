@@ -130,6 +130,20 @@
 | «Перехопити» · «Запустити місію» | Intercept · Launch Mission |
 | інциденти: «Порятунок цивільних», «Якір Розриву», «Оборона генератора», «Ескорт техноманта», «Гніздо Розриву», «Диверсія», «Кур'єр Розриву» | Civilian Rescue, Rift Anchor, Generator Defense, Technomancer Escort, Rift Nest, Sabotage, Rift Courier |
 
+## Панелі бази (п55.3б)
+
+| Українською | English |
+| --- | --- |
+| приміщення: «Лабораторія» · «Кузня» · «Котельня» · «Алхімічна» · «Лазарет» · «Казарма» · «Радарна» · «Оборонний пост» | Lab · Forge · Boiler Room · Alchemy Room · Infirmary · Barracks · Radar Room · Defense Post |
+| протоколи · потік (очки) · штат · утримання | protocols · flow (points) · staff · upkeep |
+| вкладки «Лабораторії»: Протоколи · Ключові · Зброя · Загін · Арсенал | Protocols · Key · Weapons · Squad · Arsenal |
+| вкладки «Кузні»: Спорядження · Зброя · Модулі | Gear · Weapons · Mods |
+| черга · склад · варіння · рецепти | queue · storage · brewing · recipes |
+| «Замовити» · «Зварити» · «Дослідити» · «Вербувати» · «Звільнити» | Order · Brew · Research · Recruit · Dismiss |
+| «Покращити» · «Знести» | Upgrade · Demolish |
+| «Спорядження перед вильотом» · «Висадити загін» | Loadout before the sortie · Deploy squad |
+| видати · зняти на склад | issue · remove to storage |
+
 ## Логотип
 
 Логотип «РУБІЖ» на стартовому екрані — малюнок, лишається як є; `alt` і текстовий запасний `<h1>` (`src/ui/screens.ts`) англійською — «RUBIZH».

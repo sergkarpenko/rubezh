@@ -23,15 +23,16 @@ import {
   type ItemId,
 } from '../core/workshop';
 import { MAX_FIGHTERS } from '../core/intercept';
-import { REGION_IDS, REGION_NAMES, type RegionId } from '../core/regions';
+import { REGION_IDS, type RegionId } from '../core/regions';
 import { forgePrice, sciencePrice } from '../core/campaign';
-import { CHAMPION_TROPHY_NAME, bestLevel, missingTrophies, type TrophyCost } from '../core/research';
+import { bestLevel, missingTrophies, type TrophyCost } from '../core/research';
 import { ALL_BREW_IDS, BREW_LEVEL, FAST_BREW_LEVEL, CAULDRON_DOUBLE_LEVEL, brewItem, type BrewItemId } from '../core/workshop';
-import { BASE_KINDS, ENEMY_KINDS } from '../core/enemies';
+import { BASE_KINDS } from '../core/enemies';
 import type { WorkshopOrder } from '../core/workshop';
 import type { Party } from '../core/save';
 import { itemEffect } from './effects';
-import { ticksText } from './text';
+import { regionName, ticksText } from './text';
+import { t } from './i18n';
 import { weaponIconHtml } from './weapon-icon';
 import { hasItemIcon, itemIconHtml } from './item-icon';
 import fighterCardsUrl from '../../assets/fighter-cards.png';
@@ -56,30 +57,30 @@ const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;'
 
 // п18.5, п22.7 (ADR-0189): ціна в трофеях — «демон 6, гончак 3», трофей «чемпіон» — останнім.
 export function trophyListText(cost: TrophyCost | undefined): string {
-  const parts = BASE_KINDS.filter((k) => (cost?.[k] ?? 0) > 0).map((k) => ENEMY_KINDS[k].name.toLowerCase() + ' ' + cost?.[k]);
-  if ((cost?.champion ?? 0) > 0) parts.push(CHAMPION_TROPHY_NAME + ' ' + cost?.champion);
+  const parts = BASE_KINDS.filter((k) => (cost?.[k] ?? 0) > 0).map((k) => t(`enemy.${k}`).toLowerCase() + ' ' + cost?.[k]);
+  if ((cost?.champion ?? 0) > 0) parts.push(t('trophy.champion') + ' ' + cost?.champion);
   return parts.join(', ');
 }
 
 // п22.7 (ADR-0189): причина, з якої рецепт зараз не зварити (порядок перевірок — як у brewItem ядра), або null.
 export function brewBlockReason(party: Party, id: BrewItemId): string | null {
   const def = WORKSHOP_CATALOG[id];
-  if (alchemyLevel(party.base) < 1) return 'Немає «Алхімічної» — збудуйте на вільному місці бази';
+  if (alchemyLevel(party.base) < 1) return t('forge.noAlchemy');
   const level = bestLevel(party.research, 'alchemist');
-  if (level === 0) return 'Немає алхіміка в штаті';
-  if (level < BREW_LEVEL[id]) return '«' + def.name + '» варить алхімік рівня ' + BREW_LEVEL[id];
+  if (level === 0) return t('forge.noAlchemist');
+  if (level < BREW_LEVEL[id]) return t('forge.brewLevel', { name: def.name, n: BREW_LEVEL[id] });
   const lack = missingTrophies(party.research.trophies, def.trophies);
   if (lack !== undefined) return lack;
   const price = sciencePrice(def.cost, party.campaign.preset);
-  if (party.econ.money < price) return 'Недостатньо кредитів (ціна ' + price + ')';
+  if (party.econ.money < price) return t('base.noMoney', { n: price });
   return null;
 }
 
 // Тики варіння з найкращим алхіміком штату (рівень 3 — удвічі менше, вгору) і сусідством «Алхімічної» з
 // «Лабораторією» (п25.2) — та сама формула, що в brewItem ядра.
 export function brewTicksFor(party: Party, id: BrewItemId): number {
-  const t = WORKSHOP_CATALOG[id].ticks;
-  return planBrewTicks(bestLevel(party.research, 'alchemist') >= FAST_BREW_LEVEL ? Math.ceil(t / 2) : t, party.base);
+  const ticks = WORKSHOP_CATALOG[id].ticks;
+  return planBrewTicks(bestLevel(party.research, 'alchemist') >= FAST_BREW_LEVEL ? Math.ceil(ticks / 2) : ticks, party.base);
 }
 
 const portion = (o: WorkshopOrder): string => ((o.count ?? 1) > 1 ? ' ×' + o.count : '');
@@ -97,16 +98,12 @@ function orderButtonState(party: Party, id: ItemId, busy: boolean): OrderButtonS
   const notResearched = !itemUnlocked(party.research, id);
   const lack = missingTrophies(party.research.trophies, def.trophies); // п18.5: заряд — трофей гончака
   const title = notResearched
-    ? 'Ще не досліджено'
+    ? t('forge.notResearchedTitle')
     : lack !== undefined
       ? lack
       : party.econ.money < price
-        ? 'Недостатньо кредитів (ціна ' + price + ')'
-        : 'Замовити в «Кузні» (−' +
-          price +
-          ', готовність через ' +
-          ticksText(forgeTicks(def.ticks, party.research, party.base, party.campaign.regions)) +
-          ')';
+        ? t('base.noMoney', { n: price })
+        : t('forge.orderTitle', { n: price, ticks: ticksText(forgeTicks(def.ticks, party.research, party.base, party.campaign.regions)) });
   const blocked = notResearched || lack !== undefined || party.econ.money < price;
   return { disabled: busy || blocked, title, why: blocked ? title : null };
 }
@@ -114,10 +111,10 @@ function orderButtonState(party: Party, id: ItemId, busy: boolean): OrderButtonS
 // Вкладки картки «Кузні»: спорядження (предмети протоколів і заряд) і зброя.
 // п29.10 (ADR-0244): третя вкладка — «Модулі» (приціл, магазин, ствол)
 const isMod = (id: ItemId): boolean => (WEAPON_MOD_IDS as readonly string[]).includes(id);
-export const FORGE_GROUPS: readonly { name: string; ids: readonly ItemId[] }[] = [
-  { name: 'Спорядження', ids: WORKSHOP_UI_ITEMS.filter((id) => !isForgeWeapon(id) && !isMod(id)) },
-  { name: 'Зброя', ids: ALL_FORGE_WEAPONS },
-  { name: 'Модулі', ids: WEAPON_MOD_IDS },
+export const FORGE_GROUPS: readonly { key: 'gear' | 'weapons' | 'mods'; ids: readonly ItemId[] }[] = [
+  { key: 'gear', ids: WORKSHOP_UI_ITEMS.filter((id) => !isForgeWeapon(id) && !isMod(id)) },
+  { key: 'weapons', ids: ALL_FORGE_WEAPONS },
+  { key: 'mods', ids: WEAPON_MOD_IDS },
 ];
 
 // Стан картки «Кузні» поза сейвом: вкладка і обраний виріб; п45.3 (ADR-0285, #826) — і обраний рецепт «Алхімічної».
@@ -137,18 +134,23 @@ function itemPicHtml(id: ItemId, size: number, decorative: boolean): string {
 }
 
 // п44.2 (ADR-0284, плитка Б): рядок стану під картинкою — ціна і «×N» на складі, замок — не досліджено.
-// Аудит PR #822: виводиться з itemState (одна гілка «замок / ціна / склад»), «є N» → «×N».
+// Аудит PR #822: та сама гілка «замок / ціна / склад», що itemState, «є N» → «×N».
 function itemTileText(party: Party, id: ItemId): string {
-  const s = itemState(party, id);
-  return s.cls === 'lock' ? '🔒' : s.text.replace(' · є ', ' · ×');
+  return itemState(party, id, 'forge.stockShort').text;
 }
 
 // Стан виробу для плитки: «не досліджено», «на складі 2», ціна.
-export function itemState(party: Party, id: ItemId): { text: string; cls: string } {
-  if (!itemUnlocked(party.research, id)) return { text: 'не досліджено', cls: 'lock' };
+// stock — повний рядок (« · є N», замок «не досліджено») чи стислий для плитки «Кузні» (« · ×N», замок «🔒»).
+export function itemState(
+  party: Party,
+  id: ItemId,
+  stock: 'forge.stock' | 'forge.stockShort' = 'forge.stock'
+): { text: string; cls: string } {
+  const locked = !itemUnlocked(party.research, id);
+  if (locked) return { text: stock === 'forge.stock' ? t('forge.notResearched') : '🔒', cls: 'lock' };
   const n = party.workshop.store[id];
   const price = forgePrice(WORKSHOP_CATALOG[id].cost, party.campaign.preset, party.campaign.regions);
-  return { text: price + ' кр.' + (n > 0 ? ' · є ' + n : ''), cls: n > 0 ? 'ok' : '' };
+  return { text: t('lab.cr', { n: price }) + (n > 0 ? t(stock, { n }) : ''), cls: n > 0 ? 'ok' : '' };
 }
 
 function pickItem(party: Party, st: ForgeCardState): ItemId {
@@ -172,17 +174,19 @@ function storeChip(name: string, pic: string, n: number): string {
 const storePic = (id: ItemId): string => itemPicHtml(id, isForgeWeapon(id) ? 30 : 20, true);
 
 // п45.3 (ADR-0285): де видати склад — підказкою рядка «Склад» (був рядок під значками)
-const STORE_HINT = 'Видача — перед вильотом і в ростері «Загону»';
+const storeHint = (): string => t('forge.storeHint');
 
 function queueHtml(party: Party): string {
   const w = party.workshop;
   const a = w.queue.at(0);
   // п38.4 (ADR-0275 п. 4): обгортка .rc-sec — альбом телефона ставить чергу й склад поруч із вкладками (index.html)
   let html =
-    '<div class="rc-sec rc-sec-queue"><div class="rc-lbl">Черга</div><div class="rc-row" id="forge-queue">' +
-    (a ? '<b>' + esc(orderName(a)) + '</b> — ' + ticksText(a.ticksLeft) : 'порожня — «Кузня» стоїть') +
+    '<div class="rc-sec rc-sec-queue"><div class="rc-lbl">' +
+    t('forge.queue') +
+    '</div><div class="rc-row" id="forge-queue">' +
+    (a ? '<b>' + esc(orderName(a)) + '</b> — ' + ticksText(a.ticksLeft) : t('forge.queueEmpty')) +
     (w.queue.length > 1
-      ? ' · далі: ' +
+      ? t('forge.next') +
         w.queue
           .slice(1)
           .map((o) => esc(orderName(o)))
@@ -197,10 +201,12 @@ function queueHtml(party: Party): string {
     for (const [mod, n] of Object.entries(per) as [WeaponModId, number][])
       have.push(storeChip(itemName(wid) + ' + ' + itemName(mod), storePic(wid) + storePic(mod), n));
   html +=
-    '<div class="rc-lbl">Склад</div><div class="rc-row" id="forge-store"' +
-    (have.length > 0 ? ' title="' + esc(STORE_HINT) + '"' : '') +
+    '<div class="rc-lbl">' +
+    t('forge.store') +
+    '</div><div class="rc-row" id="forge-store"' +
+    (have.length > 0 ? ' title="' + esc(storeHint()) + '"' : '') +
     '>' +
-    (have.length === 0 ? 'порожній' : '<span class="rc-store sm">' + have.join('') + '</span>') +
+    (have.length === 0 ? t('forge.storeEmpty') : '<span class="rc-store sm">' + have.join('') + '</span>') +
     '</div></div>';
   return html;
 }
@@ -212,22 +218,12 @@ function interceptorHtml(party: Party, busy: boolean): string {
   const count = interceptorCount(party.workshop, party.intercept);
   const ticks = forgeTicks(INTERCEPTOR_TICKS, party.research, party.base, party.campaign.regions);
   const why =
-    count >= MAX_FIGHTERS
-      ? 'Перехоплювачів уже ' + MAX_FIGHTERS + ' разом із замовленими'
-      : party.econ.money < price
-        ? 'Недостатньо кредитів (ціна ' + price + ')'
-        : null;
+    count >= MAX_FIGHTERS ? t('forge.fightersMax', { n: MAX_FIGHTERS }) : party.econ.money < price ? t('base.noMoney', { n: price }) : null;
   let html =
     '<div id="interceptor-order"><div class="rc-lbl"><i class="rc-fighter" aria-hidden="true" style="background-image:url(' +
     fighterCardsUrl +
-    ')"></i>Перехоплювач · ' +
-    price +
-    ' кр. · ' +
-    ticksText(ticks) +
-    ' · є ' +
-    count +
-    ' з ' +
-    MAX_FIGHTERS +
+    ')"></i>' +
+    t('forge.interceptor', { price, ticks: ticksText(ticks), n: count, max: MAX_FIGHTERS }) +
     '</div><div class="rc-hire">';
   for (const r of REGION_IDS) {
     html +=
@@ -235,10 +231,10 @@ function interceptorHtml(party: Party, busy: boolean): string {
       r +
       '"' +
       (busy || why !== null ? ' disabled' : '') +
-      ' title="Ангар «' +
-      REGION_NAMES[r] +
-      '»">' +
-      REGION_NAMES[r] +
+      ' title="' +
+      t('forge.hangarTitle', { region: regionName(r) }) +
+      '">' +
+      regionName(r) +
       (party.campaign.regions[r].out ? ' ✗' : '') +
       '</button>';
   }
@@ -262,16 +258,16 @@ function itemDetailHtml(party: Party, id: ItemId, busy: boolean): string {
     esc(s.text) +
     '</span></div><div class="sci-eff">' +
     esc(itemEffect(id, party.roster.soldiers[0], party.workshop.equipped[party.roster.soldiers[0]?.id ?? ''])) + // 283 (а)
-    '</div><div class="meta">Готовність через ' +
-    ticksText(ticks) +
-    (def.trophies !== undefined ? ' · трофеї: ' + trophyListText(def.trophies) : '') +
+    '</div><div class="meta">' +
+    t('forge.readyIn', { ticks: ticksText(ticks) }) +
+    (def.trophies !== undefined ? t('lab.trophyCost', { list: trophyListText(def.trophies) }) : '') +
     '</div><button type="button" class="research" id="' +
     btnId(id) +
     '"' +
     (st.disabled ? ' disabled' : '') +
-    '>Замовити — ' +
-    price +
-    ' кр.</button>' +
+    '>' +
+    t('forge.order', { n: price }) +
+    '</button>' +
     // «не досліджено» вже в плашці — причину рядком не повторюємо
     (st.why !== null && !busy && itemUnlocked(party.research, id) ? '<div class="btn-why">' + esc(st.why) + '</div>' : '') +
     '</div>'
@@ -291,7 +287,7 @@ export function forgeCardHtml(party: Party, st: ForgeCardState, busy: boolean, a
       '" class="' +
       (gi === st.group ? 'active' : '') +
       '">' +
-      g.name +
+      t(`forge.group.${g.key}`) +
       '</button>';
   });
   main += '</div><div class="rc-tiles pics">';
@@ -343,17 +339,15 @@ function brewDetailHtml(party: Party, id: BrewItemId, busy: boolean): string {
     esc(itemEffect(id)) +
     '</div><div class="meta">' +
     ticksText(brewTicksFor(party, id)) +
-    ' · трофеї: ' +
-    trophyListText(def.trophies) +
-    ' · алхімік ' +
-    BREW_LEVEL[id] +
+    t('lab.trophyCost', { list: trophyListText(def.trophies) }) +
+    t('forge.alchemistLevel', { n: BREW_LEVEL[id] }) +
     '</div><button type="button" class="research" id="btn-brew-' +
     id +
     '"' +
     (busy || why !== null ? ' disabled' : '') +
-    '>Зварити — ' +
-    sciencePrice(def.cost, party.campaign.preset) +
-    ' кр.</button>' +
+    '>' +
+    t('forge.brew', { n: sciencePrice(def.cost, party.campaign.preset) }) +
+    '</button>' +
     (why !== null && !busy ? '<div class="btn-why">' + esc(why) + '</div>' : '') +
     '</div>'
   );
@@ -365,7 +359,7 @@ export function alchemyCardHtml(party: Party, st: ForgeCardState, busy: boolean,
   const w = party.workshop;
   const lines = brewLines(party.base);
   const double = alchemyLevel(party.base) >= CAULDRON_DOUBLE_LEVEL;
-  let side = '<div class="meta">' + esc(effect) + '</div><div class="rc-lbl">Варіння · черг ' + lines + '</div>';
+  let side = '<div class="meta">' + esc(effect) + '</div><div class="rc-lbl">' + t('forge.brewLines', { n: lines }) + '</div>';
   for (let i = 0; i < lines; i++) {
     const o = itemAt(w.brew, i); // п53.3: ліній варіння може бути більше, ніж замовлень
     side +=
@@ -376,18 +370,20 @@ export function alchemyCardHtml(party: Party, st: ForgeCardState, busy: boolean,
       (o ? '<b>' + esc(orderName(o)) + portion(o) + '</b> — ' + ticksText(o.ticksLeft) : '—') +
       '</div>';
   }
-  if (w.brew.length > lines) side += '<div class="meta">чекають ще ' + (w.brew.length - lines) + '</div>';
+  if (w.brew.length > lines) side += '<div class="meta">' + t('forge.waiting', { n: w.brew.length - lines }) + '</div>';
   side +=
-    '<div class="rc-lbl">На складі</div><div class="rc-row" id="brew-store">' +
+    '<div class="rc-lbl">' +
+    t('forge.inStore') +
+    '</div><div class="rc-row" id="brew-store">' +
     '<span class="rc-store">' +
     BREW_UI_IDS.map((id) => storeChip(itemName(id), itemIconHtml(id, 24, 'itm-icon', true), w.store[id])).join('') +
     '</span>' +
     '</div>' +
     actions;
   const pick = pickBrew(party, st);
-  let main = '<div class="rc-lbl">Рецепти' + (double ? ' · дві порції за раз' : '') + '</div><div class="rc-tiles pics">';
+  let main = '<div class="rc-lbl">' + t('forge.recipes') + (double ? t('forge.double') : '') + '</div><div class="rc-tiles pics">';
   for (const id of BREW_UI_IDS) {
-    const price = sciencePrice(WORKSHOP_CATALOG[id].cost, party.campaign.preset) + ' кр.';
+    const price = t('lab.cr', { n: sciencePrice(WORKSHOP_CATALOG[id].cost, party.campaign.preset) });
     const why = busy ? null : brewBlockReason(party, id); // аудит PR #832: причина — і для читача екрана (урок Т.443)
     main +=
       '<button type="button" class="rc-tile pic' +
