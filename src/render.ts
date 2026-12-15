@@ -2997,6 +2997,415 @@ function drawAppearFrame(ctx: CanvasRenderingContext2D, a: AppearAnim, t: number
   ctx.globalAlpha = 1;
 }
 
+// П6.9: пульс радара геосцени — кільце від бази до maxR, що гасне.
+// Клітинка і радіус силуету не потрібні (cell/r — параметри бойовища).
+function drawGeoPulseFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: 'gpulse' }>, t: number): void {
+  ctx.globalAlpha = 0.6 * (1 - t);
+  ctx.strokeStyle = pal.radar;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(a.cx, a.cy, a.calm === true ? a.maxR : 2 + (a.maxR - 2) * t, 0, Math.PI * 2); // Т.144: спокійно — кільце на місці
+  ctx.stroke();
+  ctx.lineWidth = 1;
+  ctx.globalAlpha = 1;
+}
+
+// П14.5 (ADR-0072/0064): скан-радар 2.0 — розвиток пульсу П6.9. У зоні
+// виявлення (замикання по X — світ циліндричний): сектор-розгортка робить
+// повний оберт за тривалість і гасне; два кільця розходяться від бази до
+// краю зони і гаснуть. Свічення скидається; невиявлені НЛО не підсвічуються
+// (туман — ADR-0006/0032). Копії зони за межами канви з'являються з краю
+// (куля по X): малюємо зсунуті копії, що перетинають канву (cw — ширина).
+function drawGeoScanFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: 'gscan' }>, t: number, cell: number, cw: number): void {
+  const fade = 1 - t;
+  const offsets = [0, -WORLD_W * cell, WORLD_W * cell].filter(
+    (o) => o === 0 || (cw !== Number.POSITIVE_INFINITY && a.cx + o - a.maxR < cw && a.cx + o + a.maxR > 0)
+  );
+  for (const o of offsets) {
+    const cx = a.cx + o;
+    // Т.144 (ADR-0125): «менше руху» — нерухоме кільце-спалах на краю зони, без розгортки
+    if (a.calm === true) {
+      ctx.globalAlpha = 0.6 * fade;
+      ctx.strokeStyle = pal.radar;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, a.cy, a.maxR, 0, Math.PI * 2);
+      ctx.stroke();
+      continue;
+    }
+    // кільце, що розходиться (спадкоємець пульсу П6.9)
+    ctx.globalAlpha = 0.6 * fade;
+    ctx.strokeStyle = pal.radar;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, a.cy, 2 + (a.maxR - 2) * t, 0, Math.PI * 2);
+    ctx.stroke();
+    // друге кільце — ближче до бази, слабше (глибина розгортки)
+    ctx.globalAlpha = 0.35 * fade;
+    ctx.beginPath();
+    ctx.arc(cx, a.cy, 2 + (a.maxR - 2) * t * 0.55, 0, Math.PI * 2);
+    ctx.stroke();
+    // сектор-розгортка: клин ~30°, що обертається на повний оберт за тривалість
+    const ang = -Math.PI / 2 + t * Math.PI * 2;
+    ctx.globalAlpha = 0.12 * fade;
+    ctx.fillStyle = pal.radar;
+    ctx.beginPath();
+    ctx.moveTo(cx, a.cy);
+    ctx.arc(cx, a.cy, a.maxR, ang - Math.PI / 6, ang);
+    ctx.closePath();
+    ctx.fill();
+    // передній край розгортки — неоновий промінь (циан «Рубіжу», ADR-0064)
+    ctx.globalAlpha = 0.5 * fade;
+    ctx.beginPath();
+    ctx.moveTo(cx, a.cy);
+    ctx.lineTo(cx + Math.cos(ang) * a.maxR, a.cy + Math.sin(ang) * a.maxR);
+    ctx.stroke();
+  }
+  ctx.lineWidth = 1;
+  ctx.globalAlpha = 1;
+}
+
+// П14.5: хвіст траєкторії перехоплення — лінія останніх позицій винищувача
+// (клітинки → px), згасає за прогресом; ціан «Рубіжу» з неоновим свіченням
+// (свічення скидається); точки клімпляться у межі канви. Лише ≥ 2 точки.
+function drawGeoTrailFrame(
+  ctx: CanvasRenderingContext2D,
+  a: Extract<Anim, { kind: 'gtrail' }>,
+  t: number,
+  cell: number,
+  cw: number,
+  ch: number
+): void {
+  if (a.points.length < 2) return;
+  ctx.globalAlpha = 1 - t;
+  ctx.strokeStyle = TRACER_PLAYER;
+  ctx.lineWidth = 2;
+  ctx.shadowColor = TRACER_PLAYER; // П6.13: неонове свічення хвоста
+  ctx.shadowBlur = TRACER_GLOW;
+  ctx.beginPath();
+  for (let i = 0; i < a.points.length; i++) {
+    const p = a.points[i];
+    const px = Math.min(Math.max(p.x * cell + cell / 2, 0), cw - 1);
+    const py = Math.min(Math.max(p.y * cell + cell / 2, 0), ch - 1);
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.lineWidth = 1;
+  ctx.globalAlpha = 1;
+}
+
+// П14.4 (ADR-0072/0064): вибух гранати — зона «епіцентр + хрест»
+// (дзеркало прев'ю гранати у battle.ts), спалах-кільце з епіцентру і
+// розліт детермінованих частинок (≤ 12, без RNG — ADR-0003) з клімпом
+// у межі канви.
+function drawBoomFrame(
+  ctx: CanvasRenderingContext2D,
+  a: Extract<Anim, { kind: 'boom' }>,
+  t: number,
+  cell: number,
+  cw: number,
+  ch: number
+): void {
+  const cx = a.at.x * cell + cell / 2;
+  const cy = a.at.y * cell + cell / 2;
+  ctx.setLineDash([3, 3]);
+  ctx.strokeStyle = BOOM_ZONE;
+  for (const c of grenadeZone(a.at)) ctx.strokeRect(c.x * cell + 2, c.y * cell + 2, cell - 5, cell - 5);
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 1 - t;
+  ctx.strokeStyle = IMPACT;
+  ctx.lineWidth = 3;
+  ctx.shadowColor = IMPACT; // П6.13: свічення спалаху вибуху
+  ctx.shadowBlur = IMPACT_GLOW;
+  ctx.beginPath();
+  ctx.arc(cx, cy, a.calm === true ? BOOM_CALM_R : 4 + 20 * t, 0, Math.PI * 2); // Т.144: спокійно — кільце на місці
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.lineWidth = 1;
+  for (let i = 0; a.calm !== true && i < BOOM_PARTICLES; i++) {
+    const o = boomParticleOffset(a.at, i, t);
+    const px = Math.min(Math.max(cx + o.dx * cell, 0), cw - 2);
+    const py = Math.min(Math.max(cy + o.dy * cell, 0), ch - 2);
+    ctx.fillStyle = i % 2 === 0 ? IMPACT : BOOM_SPARK_ALT;
+    ctx.fillRect(Math.round(px), Math.round(py), 2, 2);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// П14.4: плаваюче число над ціллю — підйом (y спадає) і згасання (alpha) за
+// прогресом кадру; ширина — оцінка N×6px без measureText (урок П6.14 —
+// мок-контексти jsdom його не реалізують), клімп правого краю як
+// drawChanceLabel; текст у межах канви.
+function drawDamageNumberFrame(
+  ctx: CanvasRenderingContext2D,
+  a: Extract<Anim, { kind: 'dnum' }>,
+  t: number,
+  cell: number,
+  cw: number
+): void {
+  // п22.7: 0 — поглинув «Щит»; п29.10 (280 (а)): поглинув «Оберіг» заклинача — «оберіг»
+  // п43.4 (ADR-0282): промах — «промах» світлим
+  const text =
+    a.miss === true ? 'промах' : !a.heal && a.amount === 0 ? (a.ward === true ? 'оберіг' : 'щит') : (a.heal ? '+' : '-') + a.amount;
+  const w = text.length * 6 + 4;
+  const h = 13;
+  let x = a.at.x * cell + (cell - w) / 2;
+  if (x + w > cw) x = cw - w - 1;
+  const base = a.at.y * cell >= h + 1 ? a.at.y * cell - (h + 1) : (a.at.y + 1) * cell + 1;
+  const y = Math.round(base - (a.calm === true ? 0 : DNUM_RISE * t)); // підйом над ціллю; Т.144: спокійно — на місці
+  ctx.globalAlpha = 1 - t; // згасання до кінця кадру
+  ctx.fillStyle = CHANCE_LABEL_BG;
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = a.miss === true ? MISS_WORD : a.heal ? HEAL_NUM : DMG_NUM;
+  ctx.font = '11px monospace';
+  ctx.textBaseline = 'top';
+  ctx.fillText(text, x + 2, y + 2);
+  ctx.globalAlpha = 1;
+}
+
+function drawMoveFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: 'move' }>, t: number, cell: number, r: number): void {
+  const p = moveAnimPos(a, t, cell);
+  // Т.144 (ADR-0125): «менше руху» — без ходьби по клітинках: боєць проявляється в цілі
+  if (a.calm === true) {
+    const dir = moveFacing(a.path, 1); // п43.5 (Т.430): у ціль — за останнім горизонтальним відрізком шляху
+    ctx.globalAlpha = t;
+    drawUnitSprite(ctx, {
+      side: a.side,
+      cx: p.cx,
+      cy: p.cy,
+      r,
+      hp: a.hp,
+      maxHp: a.hpMax,
+      selected: a.selected,
+      overwatch: a.overwatch,
+      ring: unitRing(a.side, a.unitId, a.enemyKind),
+      kind: a.enemyKind, // п17.5: ряд атласа за типом
+      figure: a.figure, // п23.6: цивільний — свій силует і в русі
+      ...(a.rune === true ? { rune: true } : {}), // п51.3 (аудит PR #887): руна кур'єра і в русі
+      flip: dir !== 0 && dir !== (a.side === 'player' ? 1 : -1),
+    });
+    ctx.globalAlpha = 1;
+    return;
+  }
+  // П6.12 (ADR-0031): кадри ходьби — з прогресу шляху, детерміновано
+  // (2 кадри на клітинку, без RNG); у статиці малюється кадр «стій».
+  const frame = Math.floor(t * Math.max(1, a.path.length - 1) * 2) % 2;
+  // П14.3 (фідбек П14.2): фліп за напрямком руху — дзеркало кодом у шарі
+  // відображення (детерміновано, без RNG; ядро і розкладка кадрів без змін);
+  // нативні напрямки кадрів: оперативник — вправо, демон Розриву — вліво.
+  // п43.5 (Т.430, ADR-0282): напрям — за відрізком шляху, яким боєць іде зараз (moveFacing), а не за кінцями шляху
+  const dir = moveFacing(a.path, t);
+  const native = a.side === 'player' ? 1 : -1;
+  drawUnitSprite(ctx, {
+    side: a.side,
+    cx: p.cx,
+    cy: p.cy,
+    r,
+    hp: a.hp,
+    maxHp: a.hpMax, // П14.4: смуга HP під час руху
+    selected: a.selected,
+    overwatch: a.overwatch,
+    ring: unitRing(a.side, a.unitId, a.enemyKind), // Т.129: кільце їде разом із бійцем
+    kind: a.enemyKind, // п17.5: ряд атласа за типом
+    figure: a.figure, // п23.6: цивільний — свій силует і в русі
+    ...(a.rune === true ? { rune: true } : {}), // п51.3 (аудит PR #887): руна кур'єра і в русі
+    frame,
+    step: frame === 1 ? 2 : 1, // П14.3: двокадрова ходьба — walk1/walk2 (фолбек — frame)
+    flip: dir !== 0 && dir !== native,
+  });
+}
+
+function drawTracerFrame(
+  ctx: CanvasRenderingContext2D,
+  a: Extract<Anim, { kind: 'tracer' }>,
+  t: number,
+  cell: number,
+  cw: number,
+  ch: number,
+  muzzle: MuzzleHint | undefined
+): void {
+  // п43.5 (Т.430, ADR-0282; фідбек власника 10.12.2026): у бою (є підказка дула) куля летить у корпус цілі
+  // (UNIT_TORSO_DY над центром клітинки), а не в ноги — дуло теж на висоті корпусу, лінія пострілу не косить униз;
+  // геосцена (без підказки) — як була, центр у центр; трасер бою з туману (стрілець не на полі, підказки немає) —
+  // теж центр у центр (аудит PR #813: свідомий виняток, лінія з туману починається в першій видимій клітинці)
+  const torso = muzzle !== undefined ? UNIT_TORSO_DY : 0;
+  let x0 = a.from.x * cell + cell / 2;
+  let y0 = a.from.y * cell + cell / 2;
+  const x1 = a.to.x * cell + cell / 2;
+  const y1 = a.to.y * cell + cell / 2 - torso;
+  // Фідбек власника 2026-10-22: куля стартує з дулового спалаху кадру fire
+  // (якір — MUZZLE_ANCHOR, геометрія та ж, що drawAtlasUnit, з віддачею кадру)
+  // — лише з підказкою бойовища; без неї (геосцена) — від центру клітинки.
+  const share = tracerShare(a);
+  const calm = a.calm === true; // Т.144 (ADR-0125): «менше руху» — лінія пострілу на місці, без віддачі, спалаху дула й іскор
+  if (a.melee === true) {
+    // промах — бліді риски (удар повз), влучання — яскраві і гаснуть у фазі влучання
+    const fade = calm || t < share ? 1 : 1 - (t - share) / (1 - share);
+    drawClawSlash(ctx, x1, y1, calm ? 1 : Math.min(1, t / share), fade * (a.hit ? 1 : 0.45));
+    return;
+  }
+  // Т.218 (відгук власника 27.11.2026; рішення «Центр корпусу на крутих»): бічний кадр пострілу на
+  // цілі круто вгорі / внизу (понад 60° від горизонталі) дав би промінь перпендикулярно стволу — з
+  // центру бійця. п21.6 (ADR-0180): вигляд з кадрами «угору» / «униз» стріляє з дула свого кадру;
+  // з центру — лише вигляди без них (гончак; голем і око — з Т.226, ADR-0184).
+  const aim = shotAim(a.from, a.to);
+  const fromCentre = muzzle !== undefined && muzzle.turret !== true && aim !== undefined && !hasAimFrames(muzzle.side, muzzle.kind);
+  if (muzzle !== undefined && !fromCentre) {
+    const m =
+      muzzle.turret === true
+        ? turretMuzzle(muzzle.flip, x0, y0, calm ? 0 : recoilPx(t, share))
+        : muzzlePoint(muzzle.side, muzzle.flip, x0, y0, calm ? 0 : recoilPx(t, share), muzzle.kind, aim);
+    x0 = m.x;
+    y0 = m.y;
+  } else y0 -= torso; // з центру (крутий кут без своїх кадрів) — з корпусу стрільця
+  const color = a.side === 'player' ? pal.tracer : TRACER_RIFT;
+  if (t < share) {
+    // фаза 1: куля летить — відрізок від стрільця до поточного «заголовка»
+    const f = t / share;
+    if (calm) {
+      ctx.globalAlpha = 1 - 0.5 * f;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.stroke();
+      ctx.lineWidth = 1;
+      ctx.globalAlpha = 1;
+      return;
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.shadowColor = color; // П6.13: неонове свічення трасера
+    ctx.shadowBlur = TRACER_GLOW;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f);
+    ctx.stroke();
+    // Т.132 (ADR-0121): спалах дула — перша третина польоту кулі, гасне;
+    // два кола: світле ядро і ореол кольору сторони
+    if (muzzle !== undefined && !fromCentre && f < MUZZLE_FLASH_SHARE) {
+      // Т.218: з центру — без спалаху дула
+      const k = 1 - f / MUZZLE_FLASH_SHARE;
+      ctx.shadowBlur = IMPACT_GLOW;
+      ctx.globalAlpha = 0.55 * k;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x0, y0, 5 + 5 * k, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = k;
+      ctx.fillStyle = FLASH_CORE;
+      ctx.beginPath();
+      ctx.arc(x0, y0, 2 + 2 * k, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 1;
+  } else if (a.hit) {
+    // фаза 2: спалах у цілі — кільце, що росте і гасне, і іскри (Т.132, ADR-0121):
+    // SPARKS квадратиків 3 px розлітаються й падають, у межах канви
+    const f = (t - share) / (1 - share);
+    ctx.globalAlpha = 1 - f;
+    ctx.strokeStyle = IMPACT;
+    ctx.lineWidth = 2;
+    ctx.shadowColor = IMPACT; // П6.13: свічення спалаху
+    ctx.shadowBlur = IMPACT_GLOW;
+    ctx.beginPath();
+    ctx.arc(x1, y1, calm ? IMPACT_CALM_R : 3 + 5 * f, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 1;
+    for (let i = 0; !calm && i < SPARKS; i++) {
+      const o = sparkOffset(a.to, i, f);
+      ctx.fillStyle = i % 2 === 0 ? SPARK_HOT : IMPACT;
+      ctx.fillRect(Math.min(Math.max(x1 + o.dx - 1, 0), cw - 3), Math.min(Math.max(y1 + o.dy - 1, 0), ch - 3), 3, 3);
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+// Т.144 (ADR-0125): «менше руху» — загиблий просто згасає, без смуг і частинок
+function drawCalmDeathFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: 'death' }>, t: number, cell: number, r: number): void {
+  ctx.globalAlpha = 1 - t;
+  drawUnitSprite(ctx, {
+    side: a.side,
+    cx: a.at.x * cell + cell / 2,
+    cy: a.at.y * cell + cell / 2,
+    r,
+    hp: 0,
+    maxHp: a.hpMax,
+    selected: false,
+    overwatch: false,
+    pose: 'death',
+    kind: a.enemyKind, // п17.5: кадр смерті свого типу
+    turret: a.turret, // п18.5 (аудит PR #516): турель розчиняється своїм силуетом
+    figure: a.figure, // п23.6: цивільний і якір — своїм силуетом
+  });
+  ctx.globalAlpha = 1;
+}
+
+function drawDeathFrame(
+  ctx: CanvasRenderingContext2D,
+  a: Extract<Anim, { kind: 'death' }>,
+  t: number,
+  cell: number,
+  r: number,
+  cw: number
+): void {
+  // Т.132 (ADR-0121): розчинення — кадр смерті розсипається смугами DISSOLVE_STRIP px
+  // (поріг смуги — dissolveKept, без RNG) і блідне; угору летять частинки кольору сторони.
+  const cx = a.at.x * cell + cell / 2;
+  const cy = a.at.y * cell + cell / 2;
+  const top = a.at.y * cell;
+  ctx.save();
+  ctx.beginPath();
+  for (let k = 0; k * DISSOLVE_STRIP < cell; k++) {
+    if (dissolveKept(k, t)) ctx.rect(cx - UNIT_DRAW / 2, top + k * DISSOLVE_STRIP, UNIT_DRAW, DISSOLVE_STRIP);
+  }
+  ctx.clip();
+  ctx.globalAlpha = 1 - 0.6 * t;
+  drawUnitSprite(ctx, {
+    side: a.side,
+    cx,
+    cy,
+    r,
+    hp: 0,
+    maxHp: a.hpMax, // П14.4: порожня смуга HP загиблого
+    selected: false,
+    overwatch: false,
+    pose: 'death', // П14.2 (ADR-0072): кадр смерті з атласа; фолбек — матриця
+    kind: a.enemyKind, // п17.5: кадр смерті свого типу
+    turret: a.turret, // п18.5 (аудит PR #516): турель розчиняється своїм силуетом
+    figure: a.figure, // п23.6: цивільний і якір — своїм силуетом
+  });
+  ctx.restore();
+  if (t > 0) {
+    ctx.globalAlpha = 1 - t;
+    ctx.fillStyle = a.side === 'player' ? TRACER_PLAYER : TRACER_RIFT;
+    for (let i = 0; i < DUST; i++) {
+      const dx = -20 + i * 5;
+      const dy = 10 - Math.round((30 * t * ((i % 3) + 1)) / 3);
+      ctx.fillRect(Math.min(Math.max(cx + dx, 0), cw - 2), Math.max(cy + dy, 0), 2, 2);
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+// owflash: кільце дозору, що росте і гасне (неон — колір маркера дозору; п31.2 — колір дозору теми pal.owFlash)
+function drawOwFlashFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: 'owflash' }>, t: number, cell: number): void {
+  ctx.globalAlpha = 1 - t;
+  ctx.strokeStyle = pal.owFlash;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(a.at.x * cell + cell / 2, a.at.y * cell + cell / 2, a.calm === true ? OW_CALM_R : 4 + 6 * t, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.lineWidth = 1;
+  ctx.globalAlpha = 1;
+}
+
 // Один кадр анімаційного шару (малюється поверх статичного стану).
 // move — силует у проміжній позиції; tracer — куля летить від стрільця до цілі,
 // при влучанні друга фаза — спалах-кільце; death — згасання силуета; owflash —
@@ -3007,7 +3416,6 @@ function drawAppearFrame(ctx: CanvasRenderingContext2D, a: AppearAnim, t: number
 // хвіст перехоплення, що згасає. Усі
 // координати — у межах клітинок (урок П6.6); cw/ch — розміри buffer'а канви
 // (клімп частинок і тексту у межі; за замовчуванням — без обмеження).
-// eslint-disable-next-line complexity -- Т.503 (п53.2): знімає п53.11 (поділ за швами)
 export function drawAnimFrame(
   ctx: CanvasRenderingContext2D,
   a: Anim,
@@ -3019,409 +3427,60 @@ export function drawAnimFrame(
   muzzle?: MuzzleHint
 ): void {
   const t = animT(a, now);
-  // П6.9: пульс радара геосцени — кільце від бази до maxR, що гасне.
-  // Клітинка і радіус силуету не потрібні (cell/r — параметри бойовища).
-  if (a.kind === 'gpulse') {
-    ctx.globalAlpha = 0.6 * (1 - t);
-    ctx.strokeStyle = pal.radar;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(a.cx, a.cy, a.calm === true ? a.maxR : 2 + (a.maxR - 2) * t, 0, Math.PI * 2); // Т.144: спокійно — кільце на місці
-    ctx.stroke();
-    ctx.lineWidth = 1;
-    ctx.globalAlpha = 1;
-    return;
-  }
-  // П14.5 (ADR-0072/0064): скан-радар 2.0 — розвиток пульсу П6.9. У зоні
-  // виявлення (замикання по X — світ циліндричний): сектор-розгортка робить
-  // повний оберт за тривалість і гасне; два кільця розходяться від бази до
-  // краю зони і гаснуть. Свічення скидається; невиявлені НЛО не підсвічуються
-  // (туман — ADR-0006/0032). Копії зони за межами канви з'являються з краю
-  // (куля по X): малюємо зсунуті копії, що перетинають канву (cw — ширина).
-  if (a.kind === 'gscan') {
-    const fade = 1 - t;
-    const offsets = [0, -WORLD_W * cell, WORLD_W * cell].filter(
-      (o) => o === 0 || (cw !== Number.POSITIVE_INFINITY && a.cx + o - a.maxR < cw && a.cx + o + a.maxR > 0)
-    );
-    for (const o of offsets) {
-      const cx = a.cx + o;
-      // Т.144 (ADR-0125): «менше руху» — нерухоме кільце-спалах на краю зони, без розгортки
-      if (a.calm === true) {
-        ctx.globalAlpha = 0.6 * fade;
-        ctx.strokeStyle = pal.radar;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(cx, a.cy, a.maxR, 0, Math.PI * 2);
-        ctx.stroke();
-        continue;
-      }
-      // кільце, що розходиться (спадкоємець пульсу П6.9)
-      ctx.globalAlpha = 0.6 * fade;
-      ctx.strokeStyle = pal.radar;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(cx, a.cy, 2 + (a.maxR - 2) * t, 0, Math.PI * 2);
-      ctx.stroke();
-      // друге кільце — ближче до бази, слабше (глибина розгортки)
-      ctx.globalAlpha = 0.35 * fade;
-      ctx.beginPath();
-      ctx.arc(cx, a.cy, 2 + (a.maxR - 2) * t * 0.55, 0, Math.PI * 2);
-      ctx.stroke();
-      // сектор-розгортка: клин ~30°, що обертається на повний оберт за тривалість
-      const ang = -Math.PI / 2 + t * Math.PI * 2;
-      ctx.globalAlpha = 0.12 * fade;
-      ctx.fillStyle = pal.radar;
-      ctx.beginPath();
-      ctx.moveTo(cx, a.cy);
-      ctx.arc(cx, a.cy, a.maxR, ang - Math.PI / 6, ang);
-      ctx.closePath();
-      ctx.fill();
-      // передній край розгортки — неоновий промінь (циан «Рубіжу», ADR-0064)
-      ctx.globalAlpha = 0.5 * fade;
-      ctx.beginPath();
-      ctx.moveTo(cx, a.cy);
-      ctx.lineTo(cx + Math.cos(ang) * a.maxR, a.cy + Math.sin(ang) * a.maxR);
-      ctx.stroke();
-    }
-    ctx.lineWidth = 1;
-    ctx.globalAlpha = 1;
-    return;
-  }
-  // П14.5: хвіст траєкторії перехоплення — лінія останніх позицій винищувача
-  // (клітинки → px), згасає за прогресом; ціан «Рубіжу» з неоновим свіченням
-  // (свічення скидається); точки клімпляться у межі канви. Лише ≥ 2 точки.
-  if (a.kind === 'gtrail') {
-    if (a.points.length < 2) return;
-    ctx.globalAlpha = 1 - t;
-    ctx.strokeStyle = TRACER_PLAYER;
-    ctx.lineWidth = 2;
-    ctx.shadowColor = TRACER_PLAYER; // П6.13: неонове свічення хвоста
-    ctx.shadowBlur = TRACER_GLOW;
-    ctx.beginPath();
-    for (let i = 0; i < a.points.length; i++) {
-      const p = a.points[i];
-      const px = Math.min(Math.max(p.x * cell + cell / 2, 0), cw - 1);
-      const py = Math.min(Math.max(p.y * cell + cell / 2, 0), ch - 1);
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-    ctx.lineWidth = 1;
-    ctx.globalAlpha = 1;
-    return;
-  }
-  // П14.4 (ADR-0072/0064): вибух гранати — зона «епіцентр + хрест»
-  // (дзеркало прев'ю гранати у battle.ts), спалах-кільце з епіцентру і
-  // розліт детермінованих частинок (≤ 12, без RNG — ADR-0003) з клімпом
-  // у межі канви.
-  if (a.kind === 'boom') {
-    const cx = a.at.x * cell + cell / 2;
-    const cy = a.at.y * cell + cell / 2;
-    ctx.setLineDash([3, 3]);
-    ctx.strokeStyle = BOOM_ZONE;
-    for (const c of grenadeZone(a.at)) ctx.strokeRect(c.x * cell + 2, c.y * cell + 2, cell - 5, cell - 5);
-    ctx.setLineDash([]);
-    ctx.globalAlpha = 1 - t;
-    ctx.strokeStyle = IMPACT;
-    ctx.lineWidth = 3;
-    ctx.shadowColor = IMPACT; // П6.13: свічення спалаху вибуху
-    ctx.shadowBlur = IMPACT_GLOW;
-    ctx.beginPath();
-    ctx.arc(cx, cy, a.calm === true ? BOOM_CALM_R : 4 + 20 * t, 0, Math.PI * 2); // Т.144: спокійно — кільце на місці
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-    ctx.lineWidth = 1;
-    for (let i = 0; a.calm !== true && i < BOOM_PARTICLES; i++) {
-      const o = boomParticleOffset(a.at, i, t);
-      const px = Math.min(Math.max(cx + o.dx * cell, 0), cw - 2);
-      const py = Math.min(Math.max(cy + o.dy * cell, 0), ch - 2);
-      ctx.fillStyle = i % 2 === 0 ? IMPACT : BOOM_SPARK_ALT;
-      ctx.fillRect(Math.round(px), Math.round(py), 2, 2);
-    }
-    ctx.globalAlpha = 1;
-    return;
-  }
-  // п29.10 (ADR-0244): снаряд «Грому», струмінь «Гейзера», поява хмари шашки, хвиля глушника
-  if (a.kind === 'shell') {
-    drawShellFrame(ctx, a, t, cell);
-    return;
-  }
-  if (a.kind === 'jet') {
-    drawJetFrame(ctx, a, t, cell);
-    return;
-  }
-  if (a.kind === 'smoke') {
-    drawSmokePuffFrame(ctx, a, t, cell);
-    return;
-  }
-  if (a.kind === 'jam') {
-    drawJamFrame(ctx, a, t, cell);
-    return;
-  }
-  if (a.kind === 'voice') {
-    drawVoiceFrame(ctx, a, t, cell);
-    return;
-  }
-  // п27.6 (ADR-0225; 168 (а)): дії ролей — кадр поверх клітинки; «менше руху» — нерухомий знак, що згасає
-  if (a.kind === 'role') {
-    drawRoleFrame(ctx, a, t, cell);
-    return;
-  }
-  if (a.kind === 'ward') {
-    drawWardFrame(ctx, a, t, cell);
-    return;
-  }
-  if (a.kind === 'appear') {
-    drawAppearFrame(ctx, a, t, cell, r, cw);
-    return;
-  }
-  // П14.4: плаваюче число над ціллю — підйом (y спадає) і згасання (alpha) за
-  // прогресом кадру; ширина — оцінка N×6px без measureText (урок П6.14 —
-  // мок-контексти jsdom його не реалізують), клімп правого краю як
-  // drawChanceLabel; текст у межах канви.
-  if (a.kind === 'dnum') {
-    // п22.7: 0 — поглинув «Щит»; п29.10 (280 (а)): поглинув «Оберіг» заклинача — «оберіг»
-    // п43.4 (ADR-0282): промах — «промах» світлим
-    const text =
-      a.miss === true ? 'промах' : !a.heal && a.amount === 0 ? (a.ward === true ? 'оберіг' : 'щит') : (a.heal ? '+' : '-') + a.amount;
-    const w = text.length * 6 + 4;
-    const h = 13;
-    let x = a.at.x * cell + (cell - w) / 2;
-    if (x + w > cw) x = cw - w - 1;
-    const base = a.at.y * cell >= h + 1 ? a.at.y * cell - (h + 1) : (a.at.y + 1) * cell + 1;
-    const y = Math.round(base - (a.calm === true ? 0 : DNUM_RISE * t)); // підйом над ціллю; Т.144: спокійно — на місці
-    ctx.globalAlpha = 1 - t; // згасання до кінця кадру
-    ctx.fillStyle = CHANCE_LABEL_BG;
-    ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = a.miss === true ? MISS_WORD : a.heal ? HEAL_NUM : DMG_NUM;
-    ctx.font = '11px monospace';
-    ctx.textBaseline = 'top';
-    ctx.fillText(text, x + 2, y + 2);
-    ctx.globalAlpha = 1;
-    return;
-  }
-  if (a.kind === 'move') {
-    const p = moveAnimPos(a, t, cell);
-    // Т.144 (ADR-0125): «менше руху» — без ходьби по клітинках: боєць проявляється в цілі
-    if (a.calm === true) {
-      const dir = moveFacing(a.path, 1); // п43.5 (Т.430): у ціль — за останнім горизонтальним відрізком шляху
-      ctx.globalAlpha = t;
-      drawUnitSprite(ctx, {
-        side: a.side,
-        cx: p.cx,
-        cy: p.cy,
-        r,
-        hp: a.hp,
-        maxHp: a.hpMax,
-        selected: a.selected,
-        overwatch: a.overwatch,
-        ring: unitRing(a.side, a.unitId, a.enemyKind),
-        kind: a.enemyKind, // п17.5: ряд атласа за типом
-        figure: a.figure, // п23.6: цивільний — свій силует і в русі
-        ...(a.rune === true ? { rune: true } : {}), // п51.3 (аудит PR #887): руна кур'єра і в русі
-        flip: dir !== 0 && dir !== (a.side === 'player' ? 1 : -1),
-      });
-      ctx.globalAlpha = 1;
+  switch (a.kind) {
+    case 'gpulse':
+      drawGeoPulseFrame(ctx, a, t);
       return;
-    }
-    // П6.12 (ADR-0031): кадри ходьби — з прогресу шляху, детерміновано
-    // (2 кадри на клітинку, без RNG); у статиці малюється кадр «стій».
-    const frame = Math.floor(t * Math.max(1, a.path.length - 1) * 2) % 2;
-    // П14.3 (фідбек П14.2): фліп за напрямком руху — дзеркало кодом у шарі
-    // відображення (детерміновано, без RNG; ядро і розкладка кадрів без змін);
-    // нативні напрямки кадрів: оперативник — вправо, демон Розриву — вліво.
-    // п43.5 (Т.430, ADR-0282): напрям — за відрізком шляху, яким боєць іде зараз (moveFacing), а не за кінцями шляху
-    const dir = moveFacing(a.path, t);
-    const native = a.side === 'player' ? 1 : -1;
-    drawUnitSprite(ctx, {
-      side: a.side,
-      cx: p.cx,
-      cy: p.cy,
-      r,
-      hp: a.hp,
-      maxHp: a.hpMax, // П14.4: смуга HP під час руху
-      selected: a.selected,
-      overwatch: a.overwatch,
-      ring: unitRing(a.side, a.unitId, a.enemyKind), // Т.129: кільце їде разом із бійцем
-      kind: a.enemyKind, // п17.5: ряд атласа за типом
-      figure: a.figure, // п23.6: цивільний — свій силует і в русі
-      ...(a.rune === true ? { rune: true } : {}), // п51.3 (аудит PR #887): руна кур'єра і в русі
-      frame,
-      step: frame === 1 ? 2 : 1, // П14.3: двокадрова ходьба — walk1/walk2 (фолбек — frame)
-      flip: dir !== 0 && dir !== native,
-    });
-    return;
-  }
-  if (a.kind === 'tracer') {
-    // п43.5 (Т.430, ADR-0282; фідбек власника 10.12.2026): у бою (є підказка дула) куля летить у корпус цілі
-    // (UNIT_TORSO_DY над центром клітинки), а не в ноги — дуло теж на висоті корпусу, лінія пострілу не косить униз;
-    // геосцена (без підказки) — як була, центр у центр; трасер бою з туману (стрілець не на полі, підказки немає) —
-    // теж центр у центр (аудит PR #813: свідомий виняток, лінія з туману починається в першій видимій клітинці)
-    const torso = muzzle !== undefined ? UNIT_TORSO_DY : 0;
-    let x0 = a.from.x * cell + cell / 2;
-    let y0 = a.from.y * cell + cell / 2;
-    const x1 = a.to.x * cell + cell / 2;
-    const y1 = a.to.y * cell + cell / 2 - torso;
-    // Фідбек власника 2026-10-22: куля стартує з дулового спалаху кадру fire
-    // (якір — MUZZLE_ANCHOR, геометрія та ж, що drawAtlasUnit, з віддачею кадру)
-    // — лише з підказкою бойовища; без неї (геосцена) — від центру клітинки.
-    const share = tracerShare(a);
-    const calm = a.calm === true; // Т.144 (ADR-0125): «менше руху» — лінія пострілу на місці, без віддачі, спалаху дула й іскор
-    if (a.melee === true) {
-      // промах — бліді риски (удар повз), влучання — яскраві і гаснуть у фазі влучання
-      const fade = calm || t < share ? 1 : 1 - (t - share) / (1 - share);
-      drawClawSlash(ctx, x1, y1, calm ? 1 : Math.min(1, t / share), fade * (a.hit ? 1 : 0.45));
+    case 'gscan':
+      drawGeoScanFrame(ctx, a, t, cell, cw);
       return;
-    }
-    // Т.218 (відгук власника 27.11.2026; рішення «Центр корпусу на крутих»): бічний кадр пострілу на
-    // цілі круто вгорі / внизу (понад 60° від горизонталі) дав би промінь перпендикулярно стволу — з
-    // центру бійця. п21.6 (ADR-0180): вигляд з кадрами «угору» / «униз» стріляє з дула свого кадру;
-    // з центру — лише вигляди без них (гончак; голем і око — з Т.226, ADR-0184).
-    const aim = shotAim(a.from, a.to);
-    const fromCentre = muzzle !== undefined && muzzle.turret !== true && aim !== undefined && !hasAimFrames(muzzle.side, muzzle.kind);
-    if (muzzle !== undefined && !fromCentre) {
-      const m =
-        muzzle.turret === true
-          ? turretMuzzle(muzzle.flip, x0, y0, calm ? 0 : recoilPx(t, share))
-          : muzzlePoint(muzzle.side, muzzle.flip, x0, y0, calm ? 0 : recoilPx(t, share), muzzle.kind, aim);
-      x0 = m.x;
-      y0 = m.y;
-    } else y0 -= torso; // з центру (крутий кут без своїх кадрів) — з корпусу стрільця
-    const color = a.side === 'player' ? pal.tracer : TRACER_RIFT;
-    if (t < share) {
-      // фаза 1: куля летить — відрізок від стрільця до поточного «заголовка»
-      const f = t / share;
-      if (calm) {
-        ctx.globalAlpha = 1 - 0.5 * f;
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(x0, y0);
-        ctx.lineTo(x1, y1);
-        ctx.stroke();
-        ctx.lineWidth = 1;
-        ctx.globalAlpha = 1;
-        return;
-      }
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 2;
-      ctx.shadowColor = color; // П6.13: неонове свічення трасера
-      ctx.shadowBlur = TRACER_GLOW;
-      ctx.beginPath();
-      ctx.moveTo(x0, y0);
-      ctx.lineTo(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f);
-      ctx.stroke();
-      // Т.132 (ADR-0121): спалах дула — перша третина польоту кулі, гасне;
-      // два кола: світле ядро і ореол кольору сторони
-      if (muzzle !== undefined && !fromCentre && f < MUZZLE_FLASH_SHARE) {
-        // Т.218: з центру — без спалаху дула
-        const k = 1 - f / MUZZLE_FLASH_SHARE;
-        ctx.shadowBlur = IMPACT_GLOW;
-        ctx.globalAlpha = 0.55 * k;
-        ctx.fillStyle = color;
-        ctx.beginPath();
-        ctx.arc(x0, y0, 5 + 5 * k, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.globalAlpha = k;
-        ctx.fillStyle = FLASH_CORE;
-        ctx.beginPath();
-        ctx.arc(x0, y0, 2 + 2 * k, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.globalAlpha = 1;
-      }
-      ctx.shadowBlur = 0;
-      ctx.lineWidth = 1;
-    } else if (a.hit) {
-      // фаза 2: спалах у цілі — кільце, що росте і гасне, і іскри (Т.132, ADR-0121):
-      // SPARKS квадратиків 3 px розлітаються й падають, у межах канви
-      const f = (t - share) / (1 - share);
-      ctx.globalAlpha = 1 - f;
-      ctx.strokeStyle = IMPACT;
-      ctx.lineWidth = 2;
-      ctx.shadowColor = IMPACT; // П6.13: свічення спалаху
-      ctx.shadowBlur = IMPACT_GLOW;
-      ctx.beginPath();
-      ctx.arc(x1, y1, calm ? IMPACT_CALM_R : 3 + 5 * f, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-      ctx.lineWidth = 1;
-      for (let i = 0; !calm && i < SPARKS; i++) {
-        const o = sparkOffset(a.to, i, f);
-        ctx.fillStyle = i % 2 === 0 ? SPARK_HOT : IMPACT;
-        ctx.fillRect(Math.min(Math.max(x1 + o.dx - 1, 0), cw - 3), Math.min(Math.max(y1 + o.dy - 1, 0), ch - 3), 3, 3);
-      }
-      ctx.globalAlpha = 1;
-    }
-    return;
+    case 'gtrail':
+      drawGeoTrailFrame(ctx, a, t, cell, cw, ch);
+      return;
+    case 'boom':
+      drawBoomFrame(ctx, a, t, cell, cw, ch);
+      return;
+    // п29.10 (ADR-0244): снаряд «Грому», струмінь «Гейзера», поява хмари шашки, хвиля глушника
+    case 'shell':
+      drawShellFrame(ctx, a, t, cell);
+      return;
+    case 'jet':
+      drawJetFrame(ctx, a, t, cell);
+      return;
+    case 'smoke':
+      drawSmokePuffFrame(ctx, a, t, cell);
+      return;
+    case 'jam':
+      drawJamFrame(ctx, a, t, cell);
+      return;
+    case 'voice':
+      drawVoiceFrame(ctx, a, t, cell);
+      return;
+    // п27.6 (ADR-0225; 168 (а)): дії ролей — кадр поверх клітинки; «менше руху» — нерухомий знак, що згасає
+    case 'role':
+      drawRoleFrame(ctx, a, t, cell);
+      return;
+    case 'ward':
+      drawWardFrame(ctx, a, t, cell);
+      return;
+    case 'appear':
+      drawAppearFrame(ctx, a, t, cell, r, cw);
+      return;
+    case 'dnum':
+      drawDamageNumberFrame(ctx, a, t, cell, cw);
+      return;
+    case 'move':
+      drawMoveFrame(ctx, a, t, cell, r);
+      return;
+    case 'tracer':
+      drawTracerFrame(ctx, a, t, cell, cw, ch, muzzle);
+      return;
+    case 'death':
+      if (a.calm === true) drawCalmDeathFrame(ctx, a, t, cell, r);
+      else drawDeathFrame(ctx, a, t, cell, r, cw);
+      return;
+    case 'owflash':
+      drawOwFlashFrame(ctx, a, t, cell);
+      return;
   }
-  if (a.kind === 'death' && a.calm === true) {
-    // Т.144 (ADR-0125): «менше руху» — загиблий просто згасає, без смуг і частинок
-    ctx.globalAlpha = 1 - t;
-    drawUnitSprite(ctx, {
-      side: a.side,
-      cx: a.at.x * cell + cell / 2,
-      cy: a.at.y * cell + cell / 2,
-      r,
-      hp: 0,
-      maxHp: a.hpMax,
-      selected: false,
-      overwatch: false,
-      pose: 'death',
-      kind: a.enemyKind, // п17.5: кадр смерті свого типу
-      turret: a.turret, // п18.5 (аудит PR #516): турель розчиняється своїм силуетом
-      figure: a.figure, // п23.6: цивільний і якір — своїм силуетом
-    });
-    ctx.globalAlpha = 1;
-    return;
-  }
-  if (a.kind === 'death') {
-    // Т.132 (ADR-0121): розчинення — кадр смерті розсипається смугами DISSOLVE_STRIP px
-    // (поріг смуги — dissolveKept, без RNG) і блідне; угору летять частинки кольору сторони.
-    const cx = a.at.x * cell + cell / 2;
-    const cy = a.at.y * cell + cell / 2;
-    const top = a.at.y * cell;
-    ctx.save();
-    ctx.beginPath();
-    for (let k = 0; k * DISSOLVE_STRIP < cell; k++) {
-      if (dissolveKept(k, t)) ctx.rect(cx - UNIT_DRAW / 2, top + k * DISSOLVE_STRIP, UNIT_DRAW, DISSOLVE_STRIP);
-    }
-    ctx.clip();
-    ctx.globalAlpha = 1 - 0.6 * t;
-    drawUnitSprite(ctx, {
-      side: a.side,
-      cx,
-      cy,
-      r,
-      hp: 0,
-      maxHp: a.hpMax, // П14.4: порожня смуга HP загиблого
-      selected: false,
-      overwatch: false,
-      pose: 'death', // П14.2 (ADR-0072): кадр смерті з атласа; фолбек — матриця
-      kind: a.enemyKind, // п17.5: кадр смерті свого типу
-      turret: a.turret, // п18.5 (аудит PR #516): турель розчиняється своїм силуетом
-      figure: a.figure, // п23.6: цивільний і якір — своїм силуетом
-    });
-    ctx.restore();
-    if (t > 0) {
-      ctx.globalAlpha = 1 - t;
-      ctx.fillStyle = a.side === 'player' ? TRACER_PLAYER : TRACER_RIFT;
-      for (let i = 0; i < DUST; i++) {
-        const dx = -20 + i * 5;
-        const dy = 10 - Math.round((30 * t * ((i % 3) + 1)) / 3);
-        ctx.fillRect(Math.min(Math.max(cx + dx, 0), cw - 2), Math.max(cy + dy, 0), 2, 2);
-      }
-      ctx.globalAlpha = 1;
-    }
-    return;
-  }
-  // owflash: кільце дозору, що росте і гасне (неон — колір маркера дозору; п31.2 — колір дозору теми pal.owFlash)
-  ctx.globalAlpha = 1 - t;
-  ctx.strokeStyle = pal.owFlash;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(a.at.x * cell + cell / 2, a.at.y * cell + cell / 2, a.calm === true ? OW_CALM_R : 4 + 6 * t, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.lineWidth = 1;
-  ctx.globalAlpha = 1;
 }
