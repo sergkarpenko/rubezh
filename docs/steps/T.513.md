@@ -4,8 +4,8 @@
 - Мета: `drawBattle` (≈ 650 рядків), `clickCell` (≈ 420) і `drawAnimFrame` (≈ 415) — менші функції за наявними швами (звіт архітектури 14.12, п. 6); гра для гравця не змінюється.
 - Зроблено: `drawBattle` (`src/ui/battle.ts`) — шари кадру по черзі: `renderBattleChrome` (DOM навколо поля), `frameAnims` (стан черги анімацій на кадр — тип `FrameAnims`), `drawField` (терен, мітки мети, рамки — `FieldFrame`), `drawOrders` і `drawItemZones` (підказки наказу), `drawUnits` з `drawFallen` і `faceUnit`, `drawAnimLayer`, `drawChance`, `renderTiles` (чотири групи плиток тулбара). `clickCell` (`src/ui/input.ts`) — диспетчер за режимом: `clickEnemyMenu`, `clickHeal`, `clickGrenade`, `clickShellOrSmoke`, `clickJet`, `clickBarrel`, `clickAlien`, `clickMove`. `drawAnimFrame` (`src/render.ts`) — вичерпний `switch` за `kind`, кадр кожного виду — своя функція. Порядок малювання й перевірок той самий; три винятки `complexity` з позначкою «знімає п53.11» знято. `render.ts` і `main.ts` загалом — п53.12.
 - Рішення власника: «схвалюю фазу» на картці п53.1 (ADR-0294, ADR-0298) — крок плану, нового рішення про гру немає.
-- PR: #—, клас `approve`; тег `iter-T.513`; `size-deviation` — переміщення коду зі зсувом відступу (git `--numstat` рахує кожен зсунутий рядок).
-- Аудит: —
+- PR: #920, клас `approve`; тег `iter-T.513`; `size-deviation` — переміщення коду зі зсувом відступу (git `--numstat` рахує кожен зсунутий рядок).
+- Аудит: Opus, 0 / 0 / 1 — виправлено (номер PR і рядок аудиту у файлі кроку). Vibe (`mistral-large-4-0`, vibe 3.1.3, ≈ 8 хв): знахідок 0, підтверджених 0, унікальних підтверджених 0.
 
 ## Уроки
 
