@@ -258,6 +258,7 @@ export function validRite(v: unknown): boolean {
 // Сейв v8 (п36.6): «Зрада» — лише після третьої перемоги й до «Тримати місто» (вхід раніше); зрадник серед підозрюваних,
 // підозрювані — без повторів у порядку REGION_IDS; доби — цілі, не раніші за входу; викрито — лише з фіналом чи
 // четвертою перемогою; перемога (доба й рахунок разом) — статус «перемога», хіба що після неї вже «Тримати місто».
+// eslint-disable-next-line complexity -- Т.503 (п53.2): наявна функція, виняток ADR-0294
 export function validBetrayal(v: unknown, c: { status: unknown; third?: unknown; defeatDay?: unknown; siege?: unknown }): boolean {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
   const t = c.third as { victoryDay?: unknown; holdDay?: unknown } | undefined;

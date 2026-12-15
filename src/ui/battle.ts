@@ -989,6 +989,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     deps.afterRender?.();
   }
 
+  // eslint-disable-next-line complexity -- Т.503 (п53.2): знімає п53.11 (поділ за швами)
   function drawBattle(): void {
     const mission = ui.mission;
     if (!mission) return;
@@ -1445,8 +1446,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       // п26.5 (аудит PR #585): бочка в дальності на лінії — теж ціль для мітки шансу (без укриття)
       const barrels = ui.itemMode === 'precise' ? [] : validBarrelTargets(st, sel, vis);
       const focus = [ui.aimCell, ui.tapCell].find(
-        (c) =>
-          c !== null && (targets.some((t) => t.pos.x === c!.x && t.pos.y === c!.y) || barrels.some((b) => b.x === c!.x && b.y === c!.y))
+        (c) => c !== null && (targets.some((t) => t.pos.x === c.x && t.pos.y === c.y) || barrels.some((b) => b.x === c.x && b.y === c.y))
       );
       if (focus) {
         // п20.2 (ADR-0166): шанс з укриттям цілі — той самий, що кидає ядро (`shotCover`)
@@ -1468,7 +1468,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
 
     // стан кнопок керування
     const busy = !playerTurnActive();
-    (el('btn-end') as HTMLButtonElement).disabled = busy;
+    el<HTMLButtonElement>('btn-end').disabled = busy;
     // П13.3 (ADR-0067): плитка «Авто»/«Стоп» — перемикач авто-бою. Доступна
     // весь бій без результату (в т.ч. в хід демонів Розриву — «Стоп» має
     // працювати будь-коли); підпис і підсвітка — за станом драйвера.
@@ -1890,6 +1890,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     return false;
   }
 
+  // eslint-disable-next-line complexity -- Т.503 (п53.2): наявна функція, виняток ADR-0294
   function finish(outcome: BattleOutcome, alienTurn = false): void {
     const mission = ui.mission;
     if (!mission) return;

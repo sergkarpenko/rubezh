@@ -739,6 +739,7 @@ function soldierEquipKey(id: BotItemId): 'armor' | 'light' | 'optics' | 'medkit'
 // встановлення гарматного модуля. Резерв грошей — спільний hireReserve
 // (ремонт винищувача лишають на кращі часи). Уся політика вимкнена — no-op
 // (партії без науки байт-у-байт незмінні, критерій П11.8.2).
+// eslint-disable-next-line complexity -- Т.503 (п53.2): наявна функція, виняток ADR-0294
 export function partyBotScienceStep(party: Party, policy: PartyBotPolicy): void {
   if (
     policy.scientistsUpTo <= 0 &&
@@ -986,8 +987,9 @@ export function botPlaceBonus(plan: BasePlan, place: number, kind: RoomKind): bo
       return placeFloor(place) === 0;
     case 'post':
       return place % BASE_COLS === 0 && placeFloor(place) > 0;
-    default:
-      return false;
+    case 'forge':
+    case 'lab':
+      return false; // без бонусу сусідства
   }
 }
 
@@ -1451,6 +1453,7 @@ export function partyBotLastStandStep(party: Party, policy: PartyBotPolicy): Cam
 // чи перемога (campaignTick), банкрутство (isBankrupt) або горизонт maxDays
 // (для коротких смоук-симуляцій). Детермінізм (ADR-0003): без власного RNG,
 // сід + пресет + політика = байт-у-байт той самий результат.
+// eslint-disable-next-line complexity -- Т.503 (п53.2): наявна функція, виняток ADR-0294
 export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_PRESET, opts: SimulatePartyOptions = {}): PartySimResult {
   const policy = opts.policy ?? DEFAULT_PARTY_POLICY;
   const maxDays = opts.maxDays ?? PARTY_HORIZON_DAYS;

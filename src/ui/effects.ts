@@ -156,7 +156,16 @@ export function projectEffect(id: ProjectId, soldier?: Unit): string {
     case 'tac-net-1':
     case 'tac-net-2':
       return squadProjectEffect(id);
-    default:
+    case 'rift-anatomy':
+    case 'gate-bearing':
+    case 'gate-key':
+    case 'shotgun':
+    case 'sniper':
+    case 'mg':
+    case 'launcher':
+    case 'jet':
+    case 'weapon-mods':
+    case 'jammer':
       return keyProjectEffect(id);
   }
 }
@@ -306,7 +315,16 @@ export function plainProjectEffect(id: ProjectId, soldier?: Unit): string {
     case 'tac-net-1':
     case 'tac-net-2':
       return squadProjectEffect(id);
-    default:
+    case 'rift-anatomy':
+    case 'gate-bearing':
+    case 'gate-key':
+    case 'shotgun':
+    case 'sniper':
+    case 'mg':
+    case 'launcher':
+    case 'jet':
+    case 'weapon-mods':
+    case 'jammer':
       return keyProjectEffect(id);
   }
 }

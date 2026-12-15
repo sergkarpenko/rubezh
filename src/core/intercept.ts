@@ -18,7 +18,7 @@
 
 import { mulberry32, type RNG, type StatefulRng, type Vec2 } from './combat';
 import { creditShotDownBonus, hirePrice, spend, type EconomyState } from './economy';
-import { WORLD_W, chebyshevWrap, type GeoEvent, type GeoState } from './geo';
+import { WORLD_W, chebyshevWrap, type GeoState } from './geo';
 import { DEFAULT_PRESET, type DifficultyPreset } from './campaign';
 import { readySoldiers, type Roster } from './squad';
 import { REGION_NAMES, type RegionId, type Regions } from './regions';
@@ -163,7 +163,7 @@ export function createIntercept(seedOrOpts: number | { seed?: number; rng?: RNG 
 // шар застосунку фільтрує журнал як завжди (невиявлені НЛО у подіях не трапляються).
 function geoLog(state: InterceptState, geo: GeoState, e: InterceptEvent): void {
   state.log.push(e);
-  geo.log.push(e as GeoEvent);
+  geo.log.push(e);
 }
 
 // п19.3: позначка перехоплювача в події — лише коли їх два і більше (з одним — байт-у-байт).

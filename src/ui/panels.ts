@@ -35,7 +35,6 @@ import {
   repairRisksBankruptcy,
   startRepair,
   type Fighter,
-  type InterceptChoice,
 } from '../core/intercept';
 import { REGION_IDS, REGION_NAMES, totalTrust, type RegionId } from '../core/regions';
 import { drawRegionsLayer, regionRect, trustColor } from './regions-panel';
@@ -333,9 +332,9 @@ export function createPanels(deps: PanelsDeps): Panels {
 
     el('clock').textContent = geoClock(party.geo);
     const busy = deps.inBattle() || inAirCombat(party);
-    (el('btn-tick') as HTMLButtonElement).disabled = busy || deps.isGameOver();
-    (el('btn-day') as HTMLButtonElement).disabled = busy || deps.isGameOver();
-    (el('btn-event') as HTMLButtonElement).disabled = busy || deps.isGameOver(); // Т.43
+    el<HTMLButtonElement>('btn-tick').disabled = busy || deps.isGameOver();
+    el<HTMLButtonElement>('btn-day').disabled = busy || deps.isGameOver();
+    el<HTMLButtonElement>('btn-event').disabled = busy || deps.isGameOver(); // Т.43
   }
 
   // Т.7: дії гравця, що чекають у панелі «Операції» (п28.2; до п28.2 — вкладка «Вузол»), — ті самі умови, що показують
@@ -590,15 +589,7 @@ export function createPanels(deps: PanelsDeps): Panels {
       b.disabled = deps.inBattle();
       b.onclick = () => {
         try {
-          interceptRound(
-            party.intercept,
-            party.geo,
-            c as InterceptChoice,
-            party.econ,
-            party.campaign.preset,
-            party.roster,
-            party.campaign.regions
-          );
+          interceptRound(party.intercept, party.geo, c, party.econ, party.campaign.preset, party.roster, party.campaign.regions);
         } catch (e) {
           deps.journal('✗ ' + (e as Error).message, 'lose');
         }

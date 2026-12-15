@@ -68,7 +68,7 @@ export function regionRect(id: RegionId): { x0: number; y0: number; x1: number; 
   let y1 = -1;
   for (let y = 0; y < REGION_GRID_H; y++) {
     for (let x = 0; x < REGION_GRID_W; x++) {
-      if (REGION_OF[y]![x] !== id) continue;
+      if (REGION_OF[y][x] !== id) continue;
       x0 = Math.min(x0, x);
       y0 = Math.min(y0, y);
       x1 = Math.max(x1, x);
@@ -96,12 +96,12 @@ export function drawRegionsLayer(ctx: CanvasRenderingContext2D, party: Party, ce
   ctx.beginPath();
   for (let y = 0; y < REGION_GRID_H; y++) {
     for (let x = 0; x < REGION_GRID_W; x++) {
-      const id = REGION_OF[y]![x];
-      if (x + 1 < REGION_GRID_W && REGION_OF[y]![x + 1] !== id) {
+      const id = REGION_OF[y][x];
+      if (x + 1 < REGION_GRID_W && REGION_OF[y][x + 1] !== id) {
         ctx.moveTo((x + 1) * cell, y * cell);
         ctx.lineTo((x + 1) * cell, (y + 1) * cell);
       }
-      if (y + 1 < REGION_GRID_H && REGION_OF[y + 1]![x] !== id) {
+      if (y + 1 < REGION_GRID_H && REGION_OF[y + 1][x] !== id) {
         ctx.moveTo(x * cell, (y + 1) * cell);
         ctx.lineTo((x + 1) * cell, (y + 1) * cell);
       }

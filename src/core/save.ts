@@ -780,6 +780,7 @@ function fail(msg: string): never {
 
 // Розбір JSON-рядка у валідований SaveData. Будь-яка проблема — throw
 // з українським текстом; частковий стан не виникає (валідація до конструювання).
+// eslint-disable-next-line complexity -- Т.503 (п53.2): знімає п53.8 (міграції кроками)
 function parseSave(json: string): SaveData {
   let data: SaveData;
   try {
@@ -966,7 +967,7 @@ function parseSave(json: string): SaveData {
         (ccsv.ngPlus === undefined ||
           !Number.isInteger(ccsv.threatCarry) ||
           ccsv.threatCarry <= 0 ||
-          ccsv.threatCarry >= 100 ** (ccsv.ngPlus as number))))
+          ccsv.threatCarry >= 100 ** ccsv.ngPlus)))
   ) {
     fail('Пошкоджені дані збереження: «Нова гра+»');
   }
@@ -1236,8 +1237,8 @@ function validStory(v: unknown, logLength: number): v is StoryState {
   const queue = o.queue as unknown[];
   if (!queue.every((e) => validStoryEntry(e, seen as string[]))) return false;
   // аудит PR #590: вибір групи (інциденти районів) — не більше ніж на одній картці черги
-  const groups = (queue as StoryEntry[]).flatMap((e) => (e.choice ? [storyCard(e.card).choiceGroup ?? e.card] : []));
-  return new Set(queue.map((e) => (e as StoryEntry).card)).size === queue.length && new Set(groups).size === groups.length;
+  const groups = queue.flatMap((e) => (e.choice ? [storyCard(e.card).choiceGroup ?? e.card] : []));
+  return new Set(queue.map((e) => e.card)).size === queue.length && new Set(groups).size === groups.length;
 }
 
 function copyStory(s: StoryState): StoryState {
@@ -1251,6 +1252,7 @@ function copyStory(s: StoryState): StoryState {
 // Відновлює партію з JSON-рядка. rng відновлюється з позиції потоку
 // (mulberry32(rngState) продовжує з того самого місця), тож подальші
 // тики/дії дають лог байт-у-байт оригіналу (ADR-0026, критерій П5.2).
+// eslint-disable-next-line complexity -- Т.503 (п53.2): наявна функція, виняток ADR-0294
 export function deserializeParty(json: string): Party {
   const data = parseSave(json);
   const g = data.state.geo;
@@ -1383,10 +1385,10 @@ export function deserializeParty(json: string): Party {
             },
             equipped: Object.fromEntries(Object.entries(wsv.equipped ?? {}).map(([id, eq]) => [id, { ...eq }])),
             log: wsv.log.map((e) => {
-              if (e.type === 'order' || e.type === 'produced') return { ...e, id: migrateItemKey(e.id as string) };
+              if (e.type === 'order' || e.type === 'produced') return { ...e, id: migrateItemKey(e.id) };
               // equip/unequip — предмети оперативників (gun-module сюди не
               // потрапляє за конструкцією ядра — guard у equipItem/unequipItem)
-              if (e.type === 'equip' || e.type === 'unequip') return { ...e, id: migrateItemKey(e.id as string) as SoldierItemId };
+              if (e.type === 'equip' || e.type === 'unequip') return { ...e, id: migrateItemKey(e.id) as SoldierItemId };
               return e;
             }),
             brew: (wsv.brew ?? []).map((o) => ({ ...o, id: o.id as ItemId })),

@@ -582,6 +582,7 @@ export function turnLabel(turn: number, side: 'player' | 'alien'): string {
 
 // П7: чистий перетворювач події бою → рядок журналу; null — не для гравця.
 // п17.5 (рішення власника «А. Удар без трасера, «(кігті)»»): удар гончака — «(кігті)» замість режиму.
+// eslint-disable-next-line complexity -- Т.503 (п53.2): наявна функція, виняток ADR-0294
 export function battleEventText(
   e: GameEvent,
   name: (id: string) => string,
@@ -733,6 +734,7 @@ export const TRUST_REASON: Record<TrustChange['reason'], string> = {
 // П7: чистий фільтр туману; knownDetected веде викликаючий (probe_detected
 // додається до набору ДО перевірки probe_landed/probe_left у тому ж batch).
 // п30.5 (ADR-0250): log — для парного інциденту (п30.4): обидві появи йдуть у журнал одним рядком на першій.
+// eslint-disable-next-line complexity -- Т.503 (п53.2): наявна функція, виняток ADR-0294
 export function geoEventText(
   e: GeoEvent,
   knownDetected: ReadonlySet<string>,
@@ -969,8 +971,14 @@ export function geoEventText(
       };
     case 'region_out':
       return { text: '✗ Район «' + REGION_NAMES[e.region] + '» вийшов — його частки дотації більше немає', cls: 'lose' };
-    default:
-      return null; // probe_spawned / probe_move — приховано туманом
+    case 'probe_spawned':
+    case 'probe_move':
+      return null; // приховано туманом
+    case 'intercept_move':
+    case 'intercept_round':
+    case 'campaign_defeat':
+    case 'story_choice':
+      return null; // у журнал міста не пишуться (до Т.503 — гілкою default)
   }
 }
 

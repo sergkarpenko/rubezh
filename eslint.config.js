@@ -21,6 +21,22 @@ export default tseslint.config(
     },
   },
   {
+    // Т.503 (п53.2, ADR-0294): лінт з типами для src — вичерпність switch і зайві приведення типів;
+    // complexity 40 — нова функція понад поріг є помилкою, наявні 17 — точкові винятки (5 — з кроком, що їх зніме, 12 — виняток ADR-0294).
+    // Тип береться з наявного tsconfig.json (projectService), сам tsconfig.json не змінюється.
+    // Тести поза блоком: у них 410 зайвих приведень і дві «broken» складністю > 40 (вимір Т.503) — окремим кроком.
+    files: ['src/**/*.ts'],
+    ignores: ['src/**/*.test.ts'],
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+    rules: {
+      '@typescript-eslint/switch-exhaustiveness-check': 'error',
+      '@typescript-eslint/no-unnecessary-type-assertion': 'error',
+      complexity: ['error', 40],
+    },
+  },
+  {
     // ADR-0079: правила ядра з AGENTS.md — у лінті, а не в увазі агента.
     // Діють і на тести ядра: тести — на фіксованому RNG і фіксованих мітках часу.
     // «Ядро без DOM» (ADR-0002) перевіряє компіляція: tsconfig.core.json без lib.dom.

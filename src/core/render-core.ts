@@ -132,7 +132,7 @@ export function cellHash(x: number, y: number): number {
 // п31.2 (ADR-0261 п. 2): відтінки — з палітри теми; типово — неон
 export function terrainShade(x: number, y: number, blocked: boolean, visible: boolean, pal: CanvasPalette = CANVAS_PALETTES.neon): string {
   const shades = blocked ? (visible ? pal.terrainBlocked : pal.terrainBlockedFog) : visible ? pal.terrainOpen : pal.terrainOpenFog;
-  return shades[cellHash(x, y) % shades.length] ?? shades[0]!;
+  return shades[cellHash(x, y) % shades.length] ?? shades[0];
 }
 
 // Ключі видимих клітинок — для м'якого краю туману (сусідство за 4 напрямками).
@@ -741,17 +741,17 @@ export function makeGeoTrailAnim(points: Vec2[]): GeoTrailAnim {
 export function geoTrailPoints(log: readonly GeoEvent[], max = GEO_TRAIL_POINTS): Vec2[] {
   const moves: { from: Vec2; to: Vec2 }[] = [];
   let i = log.length - 1;
-  while (i >= 0 && log[i]!.type !== 'intercept_move') i--; // хвіст не-рухів пропускаємо
+  while (i >= 0 && log[i].type !== 'intercept_move') i--; // хвіст не-рухів пропускаємо
   // п19.4 (аудит PR #522): з двома і більше перехоплювачами рухи в тіку чергуються — хвіст лише того,
   // чий рух останній (поле fighter; з одним його немає — як до п19.4); рухи інших пропускаються
   const who = i >= 0 ? (log[i] as { fighter?: number }).fighter : undefined;
-  while (i >= 0 && log[i]!.type === 'intercept_move') {
-    const m = log[i]! as { type: 'intercept_move'; from: Vec2; to: Vec2; fighter?: number };
+  while (i >= 0 && log[i].type === 'intercept_move') {
+    const m = log[i] as { type: 'intercept_move'; from: Vec2; to: Vec2; fighter?: number };
     if (m.fighter === who) moves.unshift({ from: { ...m.from }, to: { ...m.to } });
     i--;
   }
   if (moves.length === 0) return [];
-  const pts: Vec2[] = [{ ...moves[0]!.from }];
+  const pts: Vec2[] = [{ ...moves[0].from }];
   for (const m of moves) pts.push({ ...m.to });
   return pts.slice(-max);
 }
@@ -1063,6 +1063,7 @@ function batchStartHp(events: readonly GameEvent[], units: readonly Unit[], hpBe
 // викликаюч (патерн П14.2), без набору — фільтрації нема (усе видиме).
 // Т.218: четвертий параметр — HP юнітів до пачки (знімок після попередньої, `hpSnapshot`); без
 // нього (перша пачка бою) — відновлення назад від стану після пачки, межа — maxHp.
+// eslint-disable-next-line complexity -- Т.503 (п53.2): наявна функція, виняток ADR-0294
 export function animsFromEvents(
   events: readonly GameEvent[],
   units: readonly Unit[],

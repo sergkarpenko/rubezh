@@ -335,7 +335,7 @@ export function modulePlace(plan: BasePlan, id: ModuleId): number | undefined {
 export function moduleLevel(plan: BasePlan, id: ModuleId): number {
   if (id === 'stand') return (plan.places[LAB_PLACE]?.level ?? 1) - 1;
   const p = modulePlace(plan, id);
-  return p === undefined ? 0 : plan.places[p]?.kind === MODULE_KIND[id] ? plan.places[p]!.level : 0;
+  return p === undefined ? 0 : plan.places[p]?.kind === MODULE_KIND[id] ? plan.places[p].level : 0;
 }
 
 // Чи модуль зараз будується (на його місці).

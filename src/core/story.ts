@@ -325,7 +325,7 @@ function beyondDay(party: StoryParty): boolean {
 function stateTrigger(party: StoryParty, id: string, migrate: boolean): boolean | string {
   if (id === 'start') return true;
   if ((STORY_KEYS as readonly string[]).includes(id)) return party.research.completed.includes(id as never);
-  if (id === 'ally-science') return party.research.completed.includes('rift-anatomy' as never); // п30.2
+  if (id === 'ally-science') return party.research.completed.includes('rift-anatomy'); // п30.2
   if (id === 'ally-pact') return (migrate ? peakThreat(party) : party.campaign.threat) >= ALLY_PACT_THREAT; // п30.2
   if (id === 'doctrine') return winsCount(party) >= DOCTRINE_WINS; // п30.3
   if (id === 'doctrine-2') return party.campaign.doctrine !== undefined && party.campaign.second !== undefined; // п30.3

@@ -59,51 +59,59 @@ export type SoundName =
   | 'ghost'
   | 'ward';
 
-// п27.6: перелік усіх звуків прив'язано до типу — нова назва без рецепта в переліку не компілюється (аудит PR #595)
-const SOUND_SET = {
-  click: true,
-  move: true,
-  'shot-snap': true,
-  'shot-aimed': true,
-  'shot-auto': true,
-  hit: true,
-  death: true,
-  detect: true,
-  win: true,
-  lose: true,
-  evac: true,
-  'shot-shotgun': true,
-  'shot-sniper': true,
-  'shot-mg': true,
-  turret: true,
-  grenade: true,
-  barrel: true,
-  claws: true,
-  golem: true,
-  eye: true,
-  demon: true,
-  rift: true,
-  'field-aid': true,
-  dash: true,
-  precise: true,
-  stim: true,
-  shield: true,
-  shell: true,
-  fuse: true,
-  jet: true,
-  smoke: true,
-  jam: true,
-  drone: true,
-  ghost: true,
-  ward: true,
-  built: true,
-  protocol: true,
-  incident: true,
-  story: true,
-  launch: true,
-} satisfies Record<SoundName, true>;
+// п27.6: перелік усіх звуків прив'язано до типу — нова назва без рецепта в переліку не компілюється (аудит PR #595);
+// Т.503 (п53.2): значення — функція рецепта (base — playRecipeBase, p27 — playRecipe27, p29 — playRecipe29).
+type SoundGroup = 'base' | 'p27' | 'p29';
+const SOUND_GROUP = {
+  click: 'base',
+  move: 'base',
+  'shot-snap': 'base',
+  'shot-aimed': 'base',
+  'shot-auto': 'base',
+  hit: 'base',
+  death: 'base',
+  detect: 'base',
+  win: 'base',
+  lose: 'base',
+  evac: 'base',
+  'shot-shotgun': 'p27',
+  'shot-sniper': 'p27',
+  'shot-mg': 'p27',
+  turret: 'p27',
+  grenade: 'p27',
+  barrel: 'p27',
+  claws: 'p27',
+  golem: 'p27',
+  eye: 'p27',
+  demon: 'p27',
+  rift: 'p27',
+  'field-aid': 'p27',
+  dash: 'p27',
+  precise: 'p27',
+  stim: 'p27',
+  shield: 'p27',
+  shell: 'p29',
+  fuse: 'p29',
+  jet: 'p29',
+  smoke: 'p29',
+  jam: 'p29',
+  drone: 'p29',
+  ghost: 'p29',
+  ward: 'p29',
+  built: 'p27',
+  protocol: 'p27',
+  incident: 'p27',
+  story: 'p27',
+  launch: 'p27',
+} as const satisfies Record<SoundName, SoundGroup>;
+// Т.503 (п53.2): звуки групи — тип з того самого переліку, тож switch кожної групи вичерпний без default
+// (лінт switch-exhaustiveness-check): нова назва без рецепта в своїй функції не проходить лінт.
+type SoundOf<G extends SoundGroup> = { [K in SoundName]: (typeof SOUND_GROUP)[K] extends G ? K : never }[SoundName];
+function inGroup<G extends SoundGroup>(name: SoundName, g: G): name is SoundOf<G> {
+  return SOUND_GROUP[name] === g;
+}
 /** п27.6: усі звуки — для сторінки прослуховування і тестів (порядок — як у типі). */
-export const SOUND_NAMES: readonly SoundName[] = Object.keys(SOUND_SET) as SoundName[];
+export const SOUND_NAMES: readonly SoundName[] = Object.keys(SOUND_GROUP) as SoundName[];
 
 // --- Мінімальні структурні інтерфейси WebAudio (для моків у тестах) ---
 
@@ -339,7 +347,7 @@ function note(c: SoundContext, t0: number, type: string, from: number, to: numbe
 const noiseByCtx = new WeakMap<object, SoundBuffer>();
 
 export function noiseBuffer(c: SoundContext): SoundBuffer {
-  const cached = noiseByCtx.get(c as object);
+  const cached = noiseByCtx.get(c);
   if (cached) return cached;
   const len = Math.floor(c.sampleRate * 0.25);
   const buf = c.createBuffer(1, len, c.sampleRate);
@@ -349,7 +357,7 @@ export function noiseBuffer(c: SoundContext): SoundBuffer {
     s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
     data[i] = ((s / 0x3fffffff) * 2 - 1) * 0.6;
   }
-  noiseByCtx.set(c as object, buf);
+  noiseByCtx.set(c, buf);
   return buf;
 }
 
@@ -372,6 +380,12 @@ function noise(c: SoundContext, t0: number, dur: number, vol: number): void {
 // Фікс фідбеку валідації П14.8 («звука не чутно»): гучності підняті —
 // колишні 0.04–0.18 були нижче порогу чутності на колонках/iPad.
 function playRecipe(c: SoundContext, name: SoundName, t: number): void {
+  if (inGroup(name, 'p27')) playRecipe27(c, name, t);
+  else if (inGroup(name, 'p29')) playRecipe29(c, name, t);
+  else playRecipeBase(c, name, t);
+}
+
+function playRecipeBase(c: SoundContext, name: SoundOf<'base'>, t: number): void {
   switch (name) {
     case 'click':
       note(c, t, 'square', 660, 440, 0.05, 0.1);
@@ -415,14 +429,12 @@ function playRecipe(c: SoundContext, name: SoundName, t: number): void {
       note(c, t, 'sine', 220, 880, 0.3, 0.2);
       noise(c, t, 0.3, 0.06);
       break;
-    default:
-      playRecipe27(c, name, t);
   }
 }
 
 // п27.6 (ADR-0225): рецепти нових звуків — ті самі примітиви (осцилятор з ковзанням, шумовий буфер); пік кожного
 // в офлайн-рендері не вищий за `shot-snap` (≈ 0,75).
-function playRecipe27(c: SoundContext, name: SoundName, t: number): void {
+function playRecipe27(c: SoundContext, name: SoundOf<'p27'>, t: number): void {
   switch (name) {
     case 'shot-shotgun': // «Шквал»: важкий глухий бах — довгий шум і низьке падіння
       noise(c, t, 0.22, 0.24);
@@ -533,13 +545,11 @@ function playRecipe27(c: SoundContext, name: SoundName, t: number): void {
       noise(c, t, 0.7, 0.1);
       note(c, t, 'sine', 140, 400, 0.7, 0.08);
       break;
-    default:
-      playRecipe29(c, name, t);
   }
 }
 
 // п29.10 (ADR-0244; 280 (а)): звуки другої половини Фази 29 — ті самі примітиви; піки не вищі за `shot-snap`.
-function playRecipe29(c: SoundContext, name: SoundName, t: number): void {
+function playRecipe29(c: SoundContext, name: SoundOf<'p29'>, t: number): void {
   switch (name) {
     case 'shell': // «Грім» (п50.2, ADR-0290): гучний «туп» пуску з гуркотом і довгий свист снаряда вниз — увесь у
       // слоті серії SHELL_MS (0,38 с), щоб вибух (звук гранати) звучав, як і раніше, коли дуга долітає

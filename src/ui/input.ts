@@ -258,6 +258,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     return true;
   }
 
+  // eslint-disable-next-line complexity -- Т.503 (п53.2): знімає п53.11 (поділ за швами)
   function clickCell(cell: Vec2): void {
     if (!battle.playerTurnActive() || !ui.mission) return;
     if (deps.autoBusy()) return; // П13.3: триває авто-бій — бойовище не клікається
@@ -1309,6 +1310,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     return t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
   }
 
+  // eslint-disable-next-line complexity -- Т.503 (п53.2): наявна функція, виняток ADR-0294
   function onKeyDown(ev: KeyboardEvent): void {
     if (isTypingTarget(ev.target)) return;
     if (deps.overlayOpen()) return; // Т.73: під відкритим вікном клавіші бою не діють
