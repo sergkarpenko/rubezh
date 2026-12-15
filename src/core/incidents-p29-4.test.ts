@@ -92,7 +92,12 @@ describe('п29.4 (EARS 7): «Оборона» — генератор, хвилі
       expect(GENERATOR_CELLS.some((c) => c.x === g.pos.x && c.y === g.pos.y)).toBe(true);
       expect(SPAWN_CELLS.some((c) => c.x === g.pos.x && c.y === g.pos.y)).toBe(false);
       expect(unitFigure(g)).toBe('generator');
-      expect(objectiveOf(m.state, 'defense')).toMatchObject({ kind: 'defense', id: 'gen', turns: DEFENSE_TURNS });
+      expect({ ...objectiveOf(m.state, 'defense'), waves: undefined }).toEqual({
+        kind: 'defense',
+        id: 'gen',
+        turns: DEFENSE_TURNS,
+        waves: undefined,
+      });
       expect(objectiveWaves(m.state).map((w) => [w.warnAfter, w.count])).toEqual(DEFENSE_WAVES_AFTER.map((a) => [a, DEFENSE_WAVE]));
       expect(m.briefing.incident).toBe('оборона');
     }

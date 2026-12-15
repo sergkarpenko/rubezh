@@ -489,14 +489,15 @@ export function briefingLines(mission: Mission): string[] {
   return out;
 }
 
-// п51.3 (ADR-0291): «Кур'єр Розриву» — брифінг (з переліку ADR-0291) і рядок журналу бою, коли кур'єр утік у розлом
-// (рішення власника карткою п51.3). Кур'єр живий на клітинці розлому — утік; інакше рядка немає.
-export const COURIER_BRIEF = 'Гончак несе руну до розлому. Наздоженіть і вбийте, поки не втік.';
 // п29.4 (аудит PR #613), п40.3: ходів бою для звіту — «Оборона» й «Остання оборона», виграні за часом, без незіграного ходу
 function heldTurns(state: GameState): number {
   const o = state.objective;
   return o?.kind === 'defense' || o?.kind === 'hold' ? Math.min(sortieTurns(state), o.turns) : sortieTurns(state);
 }
+
+// п51.3 (ADR-0291): «Кур'єр Розриву» — брифінг (з переліку ADR-0291) і рядок журналу бою, коли кур'єр утік у розлом
+// (рішення власника карткою п51.3). Кур'єр живий на клітинці розлому — утік; інакше рядка немає.
+export const COURIER_BRIEF = 'Гончак несе руну до розлому. Наздоженіть і вбийте, поки не втік.';
 
 export const COURIER_ESCAPED = "✗ Кур'єр пірнув у розлом — руну втрачено";
 export function courierEscapeLine(state: GameState): string | null {

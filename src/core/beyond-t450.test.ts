@@ -100,10 +100,13 @@ describe('Т.450: мапа «того боку» за сідом', () => {
 });
 
 describe('Т.450: бої вилазки й фіналу — еталон складу', () => {
-  // п53.9 (Т.511): правило Голосу без поля `kind` — еталон той самий, що до мети бою одним типом
+  // п53.9 (Т.511): усе правило Голосу без поля `kind` (порядок ключів той самий) — еталон той самий, що до мети бою одним типом
   const voiceOf = (m: ReturnType<typeof createSortieMission>) => {
     const v = objectiveOf(m.state, 'voice');
-    return v ? { id: v.id, every: v.every, damage: v.damage, turns: v.turns } : null;
+    if (!v) return null;
+    const rule: Partial<typeof v> = { ...v };
+    delete rule.kind;
+    return rule;
   };
   const battle = (m: ReturnType<typeof createSortieMission>): string =>
     fnv(

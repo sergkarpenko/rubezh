@@ -3,6 +3,7 @@
 // одну мету або жодної (`objective` немає — зачистка, як у місії зонда, «Обряді», штурмі бази, «Брамі» й «Серці»);
 // стан «і ескорт, і гніздо водночас» тип не дозволяє. Правила режимів — ті самі інтерфейси з combat.ts; сейв бою не
 // зберігається (ADR-0026), тож формат сейва не змінюється.
+// Не плутати з `Unit.objective` — прапорцем юніта-генератора «Оборони».
 import type { AnchorRule, GameState, NestRule, ReinforceRule, SabotageRule, Vec2, VoiceRule } from './combat';
 
 export type BattleObjective =
