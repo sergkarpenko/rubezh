@@ -9,9 +9,12 @@ import {
   SORTIE_RETRY_MINUTES,
   SORTIE_TURN_LIMIT,
   canEnterThirdGoal,
+  canHoldCity,
   completeSortie,
   copyThird,
+  enterHoldCity,
   enterThirdGoal,
+  finaleOpen,
   sortieOpen,
   SORTIE_OVER_CAP,
   sortieOver,
@@ -276,5 +279,190 @@ describe('п30.7: сейв v8 з третьою метою (EARS 10)', () => {
     expect(copyThird({ sorties: 2, extra: 1 } as never)).toEqual({ sorties: 2 });
     const p = createParty(3);
     expect(JSON.parse(serializeParty(p)).state.campaign.third).toBeUndefined();
+  });
+});
+
+// #918: точкові тести мутантів third-goal.ts — гейти, журнал ходу, копія й перевірка сейва.
+describe('гейти третьої мети: окремі поля', () => {
+  const won = (extra: Record<string, unknown> = {}) => {
+    const p = heartWon();
+    return Object.assign(p.campaign, extra) as typeof p.campaign;
+  };
+
+  it('canEnterThirdGoal: кожна умова окремо', () => {
+    expect(canEnterThirdGoal(won())).toBe(true);
+    expect(canEnterThirdGoal(won({ status: 'триває' }))).toBe(false);
+    expect(canEnterThirdGoal(won({ third: { sorties: 0 } }))).toBe(false);
+    expect(canEnterThirdGoal(won({ second: undefined }))).toBe(false);
+    const noScore = won();
+    noScore.second = { ...noScore.second!, score: undefined as never };
+    expect(canEnterThirdGoal(noScore)).toBe(false);
+    const nullScore = won();
+    (nullScore.second as { score: unknown }).score = null;
+    expect(canEnterThirdGoal(nullScore)).toBe(false);
+  });
+
+  it('enterThirdGoal: текст порушення', () => {
+    const p = heartWon();
+    p.campaign.status = 'триває';
+    expect(() => enterThirdGoal(p)).toThrow('Третя мета — лише після перемоги над «Серцем Розриву»');
+  });
+
+  it('sortiesDone: без третьої мети — ні; рівно SORTIES — так; менше — ні', () => {
+    expect(sortiesDone({})).toBe(false);
+    expect(sortiesDone({ third: { sorties: SORTIES - 1 } })).toBe(false);
+    expect(sortiesDone({ third: { sorties: SORTIES } })).toBe(true);
+  });
+
+  const inThird = (): Party => {
+    const p = heartWon();
+    enterThirdGoal(p);
+    return p;
+  };
+
+  it('sortieOpen: статус, лічильник, пауза — кожне окремо; completeSortie без дозволу — throw із текстом', () => {
+    const p = inThird();
+    expect(sortieOpen(p)).toBe(true);
+    p.campaign.third!.sortieReadyAt = p.geo.minute;
+    expect(sortieOpen(p)).toBe(true); // пауза скінчилась рівно зараз
+    p.campaign.third!.sortieReadyAt = p.geo.minute + 1;
+    expect(sortieOpen(p)).toBe(false);
+    expect(() => completeSortie(p, 'перемога', 3)).toThrow('Вилазка «по той бік» зараз недоступна');
+    delete p.campaign.third!.sortieReadyAt;
+    p.campaign.third!.sorties = SORTIES;
+    expect(sortieOpen(p)).toBe(false);
+    p.campaign.third!.sorties = 0;
+    p.campaign.status = 'поразка';
+    expect(sortieOpen(p)).toBe(false);
+    p.campaign.status = 'триває';
+    delete (p.campaign as { third?: unknown }).third;
+    expect(sortieOpen(p)).toBe(false);
+  });
+
+  it('finaleOpen: усі вилазки, нема перемоги, пауза фіналу — кожне окремо', () => {
+    const p = inThird();
+    expect(finaleOpen(p)).toBe(false); // вилазок ще нема
+    p.campaign.third!.sorties = SORTIES;
+    expect(finaleOpen(p)).toBe(true);
+    p.campaign.third!.finaleReadyAt = p.geo.minute;
+    expect(finaleOpen(p)).toBe(true);
+    p.campaign.third!.finaleReadyAt = p.geo.minute + 1;
+    expect(finaleOpen(p)).toBe(false);
+    delete p.campaign.third!.finaleReadyAt;
+    p.campaign.third!.score = { ...(p.campaign.second!.score as object) } as never;
+    expect(finaleOpen(p)).toBe(false); // третю перемогу вже здобуто
+    delete p.campaign.third!.score;
+    p.campaign.status = 'поразка';
+    expect(finaleOpen(p)).toBe(false);
+    p.campaign.status = 'триває';
+    delete (p.campaign as { third?: unknown }).third;
+    expect(finaleOpen(p)).toBe(false);
+  });
+});
+
+describe('sortieTurns: журнал бою', () => {
+  const turn = (side: 'player' | 'alien') => ({ type: 'turn', side, turn: 1 }) as never;
+  const jam = { type: 'jammed' } as never;
+  const other = { type: 'move' } as never;
+
+  it('кінець ходу ворога чи дії після початку ходу загону — turn як є; одразу після початку — turn − 1', () => {
+    expect(sortieTurns({ turn: 5, log: [turn('player')] })).toBe(4);
+    expect(sortieTurns({ turn: 5, log: [turn('player'), jam, jam] })).toBe(4); // «jammed» — частина початку ходу
+    expect(sortieTurns({ turn: 5, log: [turn('player'), other] })).toBe(5);
+    expect(sortieTurns({ turn: 5, log: [turn('alien')] })).toBe(5);
+    expect(sortieTurns({ turn: 5, log: [other, jam] })).toBe(5);
+    expect(sortieTurns({ turn: 5, log: [jam] })).toBe(5);
+    expect(sortieTurns({ turn: 5, log: [] })).toBe(5);
+    expect(sortieTurns({ turn: 1, log: [turn('player')] })).toBe(1); // перший хід — не від'ємляється
+  });
+});
+
+describe('«Тримати місто»: гейт і вхід', () => {
+  it('canHoldCity: статус, доба перемоги, ще не входили — кожне окремо', () => {
+    const base = { status: 'перемога', third: { sorties: SORTIES, victoryDay: 9 } } as never;
+    expect(canHoldCity(base)).toBe(true);
+    expect(canHoldCity({ status: 'триває', third: { sorties: SORTIES, victoryDay: 9 } } as never)).toBe(false);
+    expect(canHoldCity({ status: 'перемога', third: { sorties: SORTIES } } as never)).toBe(false);
+    expect(canHoldCity({ status: 'перемога', third: { sorties: SORTIES, victoryDay: 9, holdDay: 9 } } as never)).toBe(false);
+    expect(canHoldCity({ status: 'перемога' } as never)).toBe(false);
+  });
+
+  it('enterHoldCity без третьої перемоги — throw із текстом', () => {
+    const p = heartWon();
+    expect(() => enterHoldCity(p)).toThrow('«Тримати місто» — лише після третьої перемоги');
+  });
+});
+
+describe('copyThird: лише наявні поля', () => {
+  it('порожні необов’язкові поля не з’являються ключами; наявні — копіюються (score — глибока копія)', () => {
+    expect(Object.keys(copyThird({ sorties: 1 }))).toEqual(['sorties']);
+    const score = { ...(heartWon().campaign.second!.score as object) } as never;
+    const full = { sorties: 3, sortieReadyAt: 0, finaleReadyAt: 0, victoryDay: 5, score, holdDay: 6 };
+    const c = copyThird(full);
+    expect(c).toEqual(full);
+    expect(c.score).not.toBe(full.score);
+    expect(Object.keys(copyThird({ sorties: 3, holdDay: 0 } as never))).toEqual(['sorties', 'holdDay']);
+  });
+});
+
+describe('validThird: межі й зв’язки полів', () => {
+  const second = () => heartWon().campaign.second!;
+  const sc = () => ({ ...(second().score as object) });
+  const camp = (extra: Record<string, unknown> = {}) => ({ status: 'триває', second: second(), ...extra });
+  const wonThird = (extra: Record<string, unknown> = {}) => ({ sorties: SORTIES, victoryDay: 20, score: sc(), ...extra });
+
+  it('не об’єкт, масив, null; немає рахунку «Серця»; sorties — ціле 0..SORTIES', () => {
+    expect(validThird(null, camp())).toBe(false);
+    expect(validThird([], camp())).toBe(false);
+    expect(validThird('x', camp())).toBe(false);
+    expect(validThird({ sorties: 0 }, camp({ second: undefined }))).toBe(false);
+    expect(validThird({ sorties: 0 }, camp({ second: null }))).toBe(false);
+    expect(validThird({ sorties: 0 }, camp({ second: { score: null } }))).toBe(false);
+    expect(validThird({ sorties: 0 }, camp({ second: {} }))).toBe(false);
+    expect(validThird({ sorties: 0 }, camp())).toBe(true);
+    expect(validThird({ sorties: -1 }, camp())).toBe(false);
+    expect(validThird({ sorties: SORTIES + 1 }, camp())).toBe(false);
+    expect(validThird({ sorties: 1.5 }, camp())).toBe(false);
+  });
+
+  it('повтор вилазки і фіналу — цілі хвилини ≥ 0, лише у своїй стадії', () => {
+    expect(validThird({ sorties: 1, sortieReadyAt: 0 }, camp())).toBe(true);
+    expect(validThird({ sorties: 1, sortieReadyAt: -1 }, camp())).toBe(false);
+    expect(validThird({ sorties: SORTIES, sortieReadyAt: 5 }, camp())).toBe(false);
+    expect(validThird({ sorties: SORTIES, finaleReadyAt: 0 }, camp())).toBe(true);
+    expect(validThird({ sorties: SORTIES, finaleReadyAt: -1 }, camp())).toBe(false);
+    expect(validThird({ sorties: 1, finaleReadyAt: 5 }, camp())).toBe(false);
+    expect(validThird(wonThird({ finaleReadyAt: 5 }), camp({ status: 'перемога' }))).toBe(false);
+  });
+
+  it('третя перемога: доба ≥ доби «Серця», рахунок і всі вилазки — разом', () => {
+    const c = camp({ status: 'перемога' });
+    const d2 = (c.second as { victoryDay?: number }).victoryDay ?? 1;
+    expect(validThird(wonThird({ victoryDay: d2 }), c)).toBe(true);
+    expect(validThird(wonThird({ victoryDay: d2 - 1 }), c)).toBe(false);
+    expect(validThird(wonThird({ victoryDay: 1.5 }), c)).toBe(false);
+    expect(validThird(wonThird({ victoryDay: undefined }), c)).toBe(false);
+    expect(validThird(wonThird({ score: undefined }), c)).toBe(false);
+    expect(validThird(wonThird({ sorties: SORTIES - 1 }), c)).toBe(false);
+    expect(validThird(wonThird(), camp())).toBe(false); // перемога без статусу «перемога»
+    expect(validThird({ sorties: 0 }, c)).toBe(false); // статус «перемога» без третьої перемоги
+  });
+
+  it('«Тримати місто»: доба входу ≥ доби перемоги, статус не «перемога», поразка не раніше входу', () => {
+    const hold = (holdDay: unknown) => wonThird({ victoryDay: 20, holdDay });
+    expect(validThird(hold(20), camp())).toBe(true);
+    expect(validThird(hold(19), camp())).toBe(false);
+    expect(validThird(hold(20.5), camp())).toBe(false);
+    expect(validThird(hold(20), camp({ status: 'перемога' }))).toBe(false);
+    expect(validThird(hold(25), camp({ status: 'поразка', defeatDay: 25 }))).toBe(true);
+    expect(validThird(hold(25), camp({ status: 'поразка', defeatDay: 24 }))).toBe(false);
+    expect(validThird(hold(25), camp({ status: 'поразка', defeatDay: 'x' }))).toBe(true);
+    expect(validThird({ sorties: 1, holdDay: 3 }, camp())).toBe(false); // без третьої перемоги
+  });
+
+  it('«Зрада» й «Облога»: перемога допустима за будь-якого статусу; без них — лише зі статусом «перемога»', () => {
+    expect(validThird(wonThird(), camp({ betrayal: {} }))).toBe(true);
+    expect(validThird(wonThird(), camp({ siege: {} }))).toBe(true);
+    expect(validThird({ sorties: 0 }, camp({ betrayal: {} }))).toBe(false); // без третьої перемоги — ні
   });
 });
