@@ -121,7 +121,7 @@ export function drawRegionsLayer(ctx: CanvasRenderingContext2D, party: Party, ce
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- мок-контексти тестів measureText не мають (jsdom)
     const w = ctx.measureText(text)?.width ?? text.length * 10;
     // п55.3а (Т.528): довша англійська назва («Industrial Zone 100») не виходить за правий край мапи — підпис зсувається
-    // ліворуч; українські підписи вміщаються, x той самий (`(r.x1 + 1) * cell` — правий край району, він і край мапи)
+    // ліворуч; українські підписи вміщаються, x той самий (`(r.x1 + 1) * cell` — правий край району; у Промзони — і край мапи)
     const x = Math.min(r.x0 * cell + 6, (r.x1 + 1) * cell - w - 6);
     ctx.fillStyle = pal.regionLabelBg;
     ctx.fillRect(x - 3, y - 2, w + 6, 23);

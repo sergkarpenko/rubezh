@@ -2,7 +2,7 @@
 // п55.3а (Т.528, ADR-0301): словники `names` і `geo` — ті самі ключі й параметри в обох мовах; геосцена англійською
 // («Операції», смуга «Мети», чип загрози, картка району, вкладки) — без кирилиці поза назвами з ядра (протоколи — п55.3б).
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { setLang, type Entry } from './i18n';
+import { setLang, t, type Entry } from './i18n';
 import { NAMES_UK } from './i18n/uk/names';
 import { NAMES_EN } from './i18n/en/names';
 import { GEO_UK } from './i18n/uk/geo';
@@ -14,7 +14,18 @@ import { createParty } from '../core/save';
 import { enterSecondGoal } from '../core/second-goal';
 import { completeGate } from '../core/assault';
 import { renderOperations, type OperationsDeps } from './operations-panel';
-import { assaultsText, defeatText, goalChain, renderThreatChip, threatTitle, trophiesText } from './campaign-panel';
+import {
+  assaultsText,
+  defeatText,
+  endScore,
+  goalChain,
+  goalNextText,
+  renderThreatChip,
+  scoreLinesText,
+  threatTitle,
+  trophiesText,
+  victoryText,
+} from './campaign-panel';
 import { openRegionCard } from './region-card';
 import { createGeoTabs } from './geo-tabs';
 import { ticksText, daysText, hoursText } from './text';
@@ -49,7 +60,19 @@ describe('п55.3а: словники names і geo', () => {
   }
 
   it('одиниці часу: українська — ті самі форми, що до п55.3а; англійська — one / other', () => {
-    expect([1, 2, 5, 11, 21, 22].map(ticksText)).toEqual(['1 тік', '2 тіки', '5 тіків', '11 тіків', '21 тік', '22 тіки']);
+    expect([1, 2, 5, 11, 12, 14, 21, 22, 111].map(ticksText)).toEqual([
+      '1 тік',
+      '2 тіки',
+      '5 тіків',
+      '11 тіків',
+      '12 тіків',
+      '14 тіків',
+      '21 тік',
+      '22 тіки',
+      '111 тіків',
+    ]);
+    expect([1, 2, 5, 12].map((n) => t('unit.turns', { n }))).toEqual(['1 хід', '2 ходи', '5 ходів', '12 ходів']);
+    expect([1, 2, 5].map((n) => t('end.held', { n }))).toEqual(['Протримались 1 добу', 'Протримались 2 доби', 'Протримались 5 діб']);
     expect([1, 3, 12].map(daysText)).toEqual(['1 доба', '3 доби', '12 діб']);
     expect(hoursText(4.5)).toBe('4,5 год');
     setLang('en');
@@ -100,6 +123,34 @@ describe('п55.3а: геосцена англійською (?lang=en)', () => {
     expect(html).toContain('Rift Courier · Port');
     expect(html).toContain('✦ Intercept');
     expect(html).not.toMatch(CYR);
+    // зонд на землі й збитий; Брама відкрита — рядок фіналу
+    const landed = detectedProbes(party.geo).find((u) => u.status === 'летить')!;
+    landed.status = 'приземлився';
+    landed.landedTicksLeft = 4;
+    party.research.completed.push('gate-key');
+    renderOperations(party, deps());
+    const html2 = document.getElementById('ops')!.innerHTML;
+    expect(html2).toContain('Probe-scout');
+    expect(html2).toContain('▶ Attack the Rift Gate');
+    expect(html2).not.toMatch(CYR);
+    // друга мета: печаті й «Серце»
+    completeGate(party, 'перемога');
+    enterSecondGoal(party);
+    renderOperations(party, deps());
+    expect(document.getElementById('ops')!.innerHTML).toContain('Rift Seal · Port');
+    expect(document.getElementById('ops')!.innerHTML).not.toMatch(CYR);
+  });
+
+  it('рядки кінця партії й рахунку — англійською', () => {
+    setLang('en');
+    const party = createParty(42);
+    party.research.completed.push('gate-key');
+    completeGate(party, 'перемога');
+    expect(victoryText(party)).toMatch(/^The Rift Gate was closed on day \d+\. “Play On” — second goal/);
+    expect(scoreLinesText(endScore(party))).toMatch(/^probes \d+ × \d+ · missions \d+ × \d+ · alive \d+ × \d+ · credits 0\.\d+ × \d+$/);
+    enterSecondGoal(party);
+    expect(goalNextText(party)).toMatch(/^Second goal: close the Rift in the districts — seals 0 of 4\./);
+    expect(goalNextText(party)).not.toMatch(CYR);
   });
 
   it('смуга «Мети», чип загрози, трофеї, ланцюжок і штурми — англійською', () => {

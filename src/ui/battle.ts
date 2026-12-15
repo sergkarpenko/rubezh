@@ -35,6 +35,7 @@ import {
 } from '../core/incidents';
 import { REGION_NAMES, TRUST_INCIDENT_LOST, type RegionId } from '../core/regions';
 import { INCIDENT_WORD } from './incidents-panel';
+import { NAMES_UK } from './i18n/uk/names';
 import { OP_VIEW, battleKindLabel } from './battle-op';
 import { pathLabelScale, unitFigure, type LabelArea } from '../core/render-core';
 import { squadSize } from '../core/research';
@@ -169,7 +170,7 @@ import { BCELL } from './grid';
 import { broodLines, type BattleSummary, type LogCat } from './journal';
 import { ICONS } from './icons';
 import { ROLE_INFO, roleTileView } from './roles';
-import { regionIn, byGender, plural, probeNo, ticksText } from './text';
+import { byGender, plural, probeNo, ticksText } from './text';
 import { squadCards, squadOrder, squadStripHtml } from './squad-strip';
 import { enemyMenuHtml, enemyMenuPlace, enemyMenuView } from './enemy-menu';
 import { FOLLOW_MARGIN_CELLS, FULL_VIEW, cellRectCss, followPoint, isZoomed, visibleWorld, type FieldView } from './field-zoom';
@@ -2111,7 +2112,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         title:
           what.charAt(0).toUpperCase() +
           what.slice(1) +
-          (region !== undefined && op !== 'штурм' && op !== 'брама' ? ' у «' + regionIn(region) + '»' : '') +
+          (region !== undefined && op !== 'штурм' && op !== 'брама' ? ' у «' + NAMES_UK[`regionIn.${region}`] + '»' : '') +
           ' — ' +
           (outcome === 'перемога' ? 'зачищено ✓' : outcome === 'евакуйовано' ? 'евакуйовано ⇧' : 'втрачено ✗'),
         cls: outcome === 'перемога' ? 'win' : outcome === 'евакуйовано' ? '' : 'lose',

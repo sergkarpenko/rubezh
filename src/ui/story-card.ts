@@ -17,7 +17,7 @@ import { STORY_TRUST, canChoose, currentStory, storyCard, storyChoices, type Sto
 import { PATRON_LOSS_PCT, patronOf, REGION_IDS, REGION_NAMES, type RegionId } from '../core/regions';
 import { portraitHtml } from './portrait';
 import { ACCUSE_THREAT, ACCUSE_TRUST } from '../core/betrayal';
-import { headFrom, headShort } from './betrayal-texts';
+import { NAMES_UK } from './i18n/uk/names';
 import {
   ALLY_DISTRICT_GEN,
   ACCUSE_WAIT,
@@ -176,9 +176,11 @@ export function storyView(party: Pick<Party, 'roster' | 'econ' | 'story'> & Part
       text = text
         .replace(
           '{from}',
-          clue?.type === 'betrayal_clue' ? headFrom(clue.region) : headFrom(REGION_IDS.find((id) => !entry.regions!.includes(id)) ?? 'west')
+          clue?.type === 'betrayal_clue'
+            ? NAMES_UK[`headFrom.${clue.region}`]
+            : NAMES_UK[`headFrom.${REGION_IDS.find((id) => !entry.regions!.includes(id)) ?? 'west'}`]
         )
-        .replace('{list}', entry.regions.map((id) => headShort(id)).join(', '));
+        .replace('{list}', entry.regions.map((id) => NAMES_UK[`headShort.${id}`]).join(', '));
     }
     if (entry.regions && entry.regions.length === 2) {
       text = text
@@ -200,7 +202,9 @@ export function storyView(party: Pick<Party, 'roster' | 'econ' | 'story'> & Part
           let label: string;
           if (rg && card.accuse)
             label =
-              i === 0 ? ACCUSE_WAIT : accuseLabel(headShort(rg[i - 1]), -ACCUSE_TRUST, ngThreatShown(party.campaign ?? {}, ACCUSE_THREAT)); // п36.7
+              i === 0
+                ? ACCUSE_WAIT
+                : accuseLabel(NAMES_UK[`headShort.${rg[i - 1]}`], -ACCUSE_TRUST, ngThreatShown(party.campaign ?? {}, ACCUSE_THREAT)); // п36.7
           else if (rg && card.patron)
             label = PATRON_LABELS[rg[i]]; // п30.3
           else if (rg && card.deal)
