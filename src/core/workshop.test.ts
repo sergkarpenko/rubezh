@@ -10,7 +10,21 @@ import { describe, expect, it } from 'vitest';
 import { advanceTime, createGeoGame, geoTick, type GeoState } from './geo';
 import type { StatefulRng } from './combat';
 import { createResearch, type ResearchState } from './research';
-import { createWorkshop, emptyStore, itemName, orderItem, WORKSHOP_CATALOG, workshopTick } from './workshop';
+import {
+  createWorkshop,
+  emptyStore,
+  equipKeyItem,
+  equipWeapon,
+  fitWeaponMod,
+  itemName,
+  orderItem,
+  removeWeaponMod,
+  swapArmor,
+  swapWeaponMod,
+  WORKSHOP_CATALOG,
+  workshopTick,
+} from './workshop';
+import { WEAPONS } from './weapons';
 import {
   HEAVY_ARMOR,
   HEAVY_ARMOR_AP_PENALTY,
@@ -28,7 +42,8 @@ import {
 import type { EconomyState } from './economy';
 import { makeSoldier } from './mission';
 import { createRoster, missionSquad, type Roster } from './squad';
-import { createIntercept } from './intercept';
+import { createIntercept, MAX_FIGHTERS } from './intercept';
+import type { Unit } from './combat';
 
 // Геосцена без НЛО, щоб тести не залежали від спавну (прецедент research.test.ts).
 function geoNoProbe(seed = 7): GeoState {
@@ -552,5 +567,184 @@ describe('цех: Т.12 — зняття саме того предмета, щ�
       'long-barrel': { name: 'Ствол', cost: 40, ticks: 16, unlockedBy: 'weapon-mods' },
     });
     expect(itemName('гаубиця' as ItemId)).toBe('гаубиця');
+  });
+});
+
+// #918: точкові тести мутантів workshop.ts — заміна модуля й броні одним кроком, ключі предметів,
+// межі перехоплювачів, тексти порушень equipWeapon, залишок еліксиру/стимулятора/щита після бою.
+describe('swapWeaponMod: заміна модуля одним кроком (Т.319)', () => {
+  const armed = (): { w: WorkshopState; s: Unit } => {
+    const w = createWorkshop();
+    const s = makeSoldier('s1', 'Тест');
+    w.store.mg = 1;
+    w.store.mag = 1;
+    w.store['long-barrel'] = 1;
+    w.store.scope = 1;
+    equipWeapon(w, s, 'mg');
+    return { w, s };
+  };
+
+  it('без модуля — ставить; той самий — знімає; інший — старий на склад, новий зі складу', () => {
+    const { w, s } = armed();
+    swapWeaponMod(w, s, 'mag');
+    expect(w.equipped.s1.mod).toBe('mag');
+    expect(w.store.mag).toBe(0);
+    swapWeaponMod(w, s, 'long-barrel');
+    expect(w.equipped.s1.mod).toBe('long-barrel');
+    expect(w.store.mag).toBe(1);
+    expect(w.store['long-barrel']).toBe(0);
+    swapWeaponMod(w, s, 'long-barrel');
+    expect(w.equipped.s1.mod).toBeUndefined();
+    expect(w.store['long-barrel']).toBe(1);
+    expect(s.weapon).toBe(WEAPONS.mg);
+  });
+
+  it('порушення — throw без змін: немає зброї «Кузні», не пасує, немає на складі', () => {
+    const w = createWorkshop();
+    const bare = makeSoldier('s0', 'Без');
+    w.store.mag = 1;
+    expect(() => swapWeaponMod(w, bare, 'mag')).toThrow('лише на зброю з «Кузні»');
+    const { w: w2, s } = armed();
+    w2.store.jet = 1;
+    expect(() => swapWeaponMod(w2, s, 'scope')).not.toThrow(); // «Кулемету» приціл пасує
+    removeWeaponMod(w2, s);
+    equipWeapon(w2, s, 'jet');
+    expect(() => swapWeaponMod(w2, s, 'scope')).toThrow('не ставиться на «Паромет «Гейзер»»');
+    const { w: w3, s: s3 } = armed();
+    w3.store.mag = 0;
+    expect(() => swapWeaponMod(w3, s3, 'mag')).toThrow('Модуля немає на складі: ' + itemName('mag'));
+    expect(w3.equipped.s1.mod).toBeUndefined();
+  });
+
+  it('склад порожній для нового модуля — старий лишається на зброї', () => {
+    const { w, s } = armed();
+    swapWeaponMod(w, s, 'mag');
+    w.store['long-barrel'] = 0;
+    expect(() => swapWeaponMod(w, s, 'long-barrel')).toThrow('Модуля немає на складі');
+    expect(w.equipped.s1.mod).toBe('mag');
+    expect(w.store.mag).toBe(0);
+  });
+});
+
+describe('swapArmor: заміна броні одним кроком (Т.319)', () => {
+  const kit = (): { w: WorkshopState; s: Unit } => {
+    const w = createWorkshop();
+    w.store.armor = 1;
+    w.store['light-armor'] = 1;
+    return { w, s: makeSoldier('s1', 'Тест') };
+  };
+
+  it('з нічого — у легку, у важку; між ними — чинна на склад, обрана зі складу', () => {
+    const { w, s } = kit();
+    const base = s.armor ?? 0;
+    swapArmor(w, s, 'light-armor');
+    expect(w.equipped.s1.light).toBe(true);
+    expect(w.store['light-armor']).toBe(0);
+    swapArmor(w, s, 'armor');
+    expect(w.equipped.s1.armor).toBe(true);
+    expect(w.equipped.s1.light).toBeFalsy();
+    expect(w.store['light-armor']).toBe(1);
+    expect(w.store.armor).toBe(0);
+    swapArmor(w, s, 'none');
+    expect(w.store.armor).toBe(1);
+    expect(s.armor ?? 0).toBe(base);
+  });
+
+  it('та сама броня й «none» без броні — нічого не змінюють', () => {
+    const { w, s } = kit();
+    swapArmor(w, s, 'none');
+    expect(w.log).toEqual([]);
+    swapArmor(w, s, 'armor');
+    const n = w.log.length;
+    swapArmor(w, s, 'armor');
+    expect(w.log.length).toBe(n);
+  });
+
+  it('обраної немає на складі — throw, чинна броня лишається', () => {
+    const { w, s } = kit();
+    swapArmor(w, s, 'light-armor');
+    w.store.armor = 0;
+    expect(() => swapArmor(w, s, 'armor')).toThrow('Предмета немає на складі: ' + itemName('armor'));
+    expect(w.equipped.s1.light).toBe(true);
+  });
+});
+
+describe('equipKeyItem: ключ запису → предмет', () => {
+  it('«charge» і «light» мають інші назви предмета, решта — як є', () => {
+    expect(equipKeyItem('charge')).toBe('breach-charge');
+    expect(equipKeyItem('light')).toBe('light-armor');
+    expect(equipKeyItem('armor')).toBe('armor');
+    expect(equipKeyItem('medkit')).toBe('medkit');
+  });
+});
+
+describe('equipWeapon: тексти порушень', () => {
+  it('невідома зброя, модуль не на ту зброю, «Гарт» з модулем, та сама зброя, немає на складі', () => {
+    const w = createWorkshop();
+    const s = makeSoldier('s1', 'Тест');
+    expect(() => equipWeapon(w, s, 'бластер' as never)).toThrow('Невідома зброя: бластер');
+    expect(() => equipWeapon(w, s, 'rifle', 'mag')).toThrow('Модуль не ставиться на цю зброю: rifle');
+    expect(() => equipWeapon(w, s, 'shotgun', 'mag')).toThrow('Модуль не ставиться на цю зброю: shotgun');
+    expect(() => equipWeapon(w, s, 'rifle')).toThrow('Ця зброя вже в оперативника');
+    expect(() => equipWeapon(w, s, 'mg')).toThrow('Зброї немає на складі: ' + WEAPONS.mg.name);
+    w.store.mg = 1;
+    equipWeapon(w, s, 'mg');
+    w.store.mg = 1;
+    w.store.mag = 1;
+    expect(() => equipWeapon(w, s, 'mg', 'mag')).toThrow(
+      'Зброї немає на складі: ' + WEAPONS.mg.name + ' з модулем «' + itemName('mag') + '»'
+    );
+    expect(() => equipWeapon(w, s, 'mg')).toThrow('Ця зброя вже в оперативника');
+    fitWeaponMod(w, s, 'mag');
+    w.store.mg = 0;
+    expect(() => equipWeapon(w, s, 'mg')).toThrow('Зброї немає на складі: ' + WEAPONS.mg.name + ' без модуля');
+  });
+});
+
+describe('workshopTick: ліміт перехоплювачів', () => {
+  it('готовий перехоплювач при повному ангарі — throw до зміни стану, замовлення не губиться', () => {
+    const geo = geoNoProbe();
+    const intercept = createIntercept();
+    const workshop = createWorkshop();
+    workshop.queue.push({ id: 'interceptor', ticksLeft: 1, region: intercept.fighters[0]?.region ?? 'spires' } as never);
+    while (intercept.fighters.length < MAX_FIGHTERS)
+      intercept.fighters.push({ ...intercept.fighters[0], id: intercept.fighters.length + 10 });
+    expect(() => workshopTick(workshop, intercept, geo)).toThrow('Перехоплювачів уже ' + MAX_FIGHTERS);
+    expect(workshop.queue[0].ticksLeft).toBe(1);
+    expect(workshop.queue).toHaveLength(1);
+  });
+});
+
+describe('settleConsumables: стимулятор, щит, еліксир після бою', () => {
+  const geared = (...ids: ItemId[]) => {
+    const workshop = stockedWorkshop();
+    const s = createRoster(1).soldiers[0];
+    for (const id of ids) {
+      workshop.store[id] = 2;
+      equipItem(workshop, s, id);
+    }
+    return { workshop, s };
+  };
+
+  it('стимулятор і щит: використаний зникає, невикористаний лишається', () => {
+    const { workshop, s } = geared('stim', 'shield');
+    settleConsumables(workshop, [s], { [s.id]: { stim: true, shield: false, medkit: false, grenade: false } });
+    expect(workshop.equipped[s.id]?.stim).toBe(true);
+    expect(workshop.equipped[s.id]?.shield).toBeFalsy();
+    settleConsumables(workshop, [s], { [s.id]: { stim: false, shield: true, medkit: false, grenade: false } });
+    expect(workshop.equipped[s.id]?.stim).toBeFalsy();
+  });
+
+  it('еліксир лишається лише коли обидві його частини не витрачено', () => {
+    const full = geared('elixir');
+    full.workshop.equipped[full.s.id].elixir = true;
+    settleConsumables(full.workshop, [full.s], { [full.s.id]: { elixir: true, stim: true, shield: true, medkit: false, grenade: false } });
+    expect(full.workshop.equipped[full.s.id]?.elixir).toBe(true);
+    const spent = geared('elixir');
+    spent.workshop.equipped[spent.s.id].elixir = true;
+    settleConsumables(spent.workshop, [spent.s], {
+      [spent.s.id]: { elixir: true, stim: true, shield: false, medkit: false, grenade: false },
+    });
+    expect(spent.workshop.equipped[spent.s.id]?.elixir).toBeFalsy();
   });
 });

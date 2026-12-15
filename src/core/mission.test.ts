@@ -12,6 +12,8 @@ import {
   SQUAD_SPAWN,
   completeMission,
   connectedMap,
+  COURIER_TURNS,
+  courierAp,
   createMission,
   districtMap,
   makeSoldier,
@@ -481,5 +483,107 @@ describe('mission: Т.14 — сід, склад бою, причини відм�
     expect(g.log).toHaveLength(logged);
     completeMission(g, 'uK', 'перемога');
     expect(g.probes.map((u) => u.id)).toEqual(['uZ']);
+  });
+});
+
+// #918: точкові тести мутантів mission.ts — виходи «Остання оборона» («hold») й «Ескорт», AP кур'єра.
+describe('missionOutcome: мета «hold» («Остання оборона»)', () => {
+  const geo = (): GeoState => {
+    const g = createGeoGame({ seed: 3, spawnChance: 0 });
+    g.probes.push({
+      id: 'p',
+      kind: 'розвідник',
+      pos: { ...g.base },
+      target: { ...g.base },
+      detected: true,
+      status: 'приземлився',
+      landedTicksLeft: 16,
+    });
+    return g;
+  };
+  const mk = (turns: number, waves: { done: boolean }[]) => {
+    const m = createMission(geo(), 'p');
+    m.state.objective = { kind: 'hold', turns, waves: waves as never };
+    return m.state;
+  };
+
+  it('нікого з гравця немає — поразка; хід рівно `turns` — триває, наступний — перемога', () => {
+    const st = mk(4, [{ done: false }]);
+    expect(missionOutcome(st)).toBe('триває');
+    st.turn = 4;
+    expect(missionOutcome(st)).toBe('триває');
+    st.turn = 5;
+    expect(missionOutcome(st)).toBe('перемога');
+    for (const u of st.units) if (u.side === 'player') u.alive = false;
+    expect(missionOutcome(st)).toBe('поразка');
+  });
+
+  it('усі хвилі з’явились і ворогів на полі немає — перемога; одна хвиля попереду чи живий ворог — триває', () => {
+    const st = mk(9, [{ done: true }, { done: false }]);
+    for (const u of st.units) if (u.side === 'alien') u.alive = false;
+    expect(missionOutcome(st)).toBe('триває'); // друга хвиля ще не з’явилась
+    const done = mk(9, [{ done: true }, { done: true }]);
+    expect(missionOutcome(done)).toBe('триває'); // хвилі скінчились, але вороги живі
+    for (const u of done.units) if (u.side === 'alien') u.alive = false;
+    expect(missionOutcome(done)).toBe('перемога');
+  });
+});
+
+describe('missionOutcome: мета «Ескорт»', () => {
+  it('техномант у зоні евакуації — перемога лише на клітинці зони (x і y разом)', () => {
+    const g = createGeoGame({ seed: 3, spawnChance: 0 });
+    g.probes.push({
+      id: 'p',
+      kind: 'розвідник',
+      pos: { ...g.base },
+      target: { ...g.base },
+      detected: true,
+      status: 'приземлився',
+      landedTicksLeft: 16,
+    });
+    const m = createMission(g, 'p');
+    const t = m.state.units.find((u) => u.side === 'player')!;
+    const aliens = m.state.units.filter((u) => u.side === 'alien');
+    t.pos = { x: 5, y: 5 };
+    m.state.objective = { kind: 'escort', id: t.id, zone: [{ x: 5, y: 5 }] };
+    expect(missionOutcome(m.state)).toBe('перемога');
+    m.state.objective = { kind: 'escort', id: t.id, zone: [{ x: 5, y: 6 }] };
+    expect(missionOutcome(m.state)).not.toBe('перемога');
+    m.state.objective = {
+      kind: 'escort',
+      id: t.id,
+      zone: [
+        { x: 6, y: 5 },
+        { x: 4, y: 4 },
+      ],
+    };
+    expect(missionOutcome(m.state)).not.toBe('перемога');
+    t.alive = false;
+    expect(missionOutcome(m.state)).toBe('поразка');
+    expect(aliens.length).toBeGreaterThan(0);
+  });
+});
+
+describe('courierAp: шлях кур’єра до розлому', () => {
+  const flat = (w: number, h: number, blocked: string[] = []): GameMap => ({ width: w, height: h, blocked: new Set(blocked) });
+
+  it('AP = відстань / COURIER_TURNS, округлено, не менше 1; вгору й вниз по мапі', () => {
+    const m = flat(30, 30);
+    expect(courierAp(m, { x: 0, y: 0 }, [{ x: 0, y: 0 }])).toBe(1); // відстань 0 → мінімум 1
+    expect(courierAp(m, { x: 0, y: 12 }, [{ x: 0, y: 0 }])).toBe(Math.round(12 / COURIER_TURNS)); // вгору (y − 1)
+    expect(courierAp(m, { x: 0, y: 0 }, [{ x: 0, y: 12 }])).toBe(Math.round(12 / COURIER_TURNS)); // вниз
+    expect(courierAp(m, { x: 3, y: 3 }, [{ x: 9, y: 9 }])).toBe(Math.round(12 / COURIER_TURNS));
+  });
+
+  it('обхід перешкод довший за пряму; недосяжний розлом — throw', () => {
+    const wall = Array.from({ length: 4 }, (_, y) => '2,' + y); // стіна x=2, y 0..3 на мапі 5×5: обхід через y=4
+    const m = flat(5, 5, wall);
+    expect(courierAp(m, { x: 0, y: 0 }, [{ x: 4, y: 0 }])).toBe(Math.round(12 / COURIER_TURNS));
+    const closed = flat(
+      5,
+      5,
+      Array.from({ length: 5 }, (_, y) => '2,' + y)
+    );
+    expect(() => courierAp(closed, { x: 0, y: 0 }, [{ x: 4, y: 0 }])).toThrow("Розлом недосяжний для кур'єра");
   });
 });
