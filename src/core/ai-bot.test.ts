@@ -3,27 +3,72 @@
 // src/bot.test.ts без зміни тверджень (логіка попередньо перевірена в пісочниці).
 // Покроковий драйвер: лог DemoSteps байт-у-байт ідентичний миттєвому autoBattle.
 
+// Геопартія з вручну «посадженим» НЛО (спавн вимкнено) — для точкових сценаріїв.
 import { describe, expect, it } from 'vitest';
 import {
+  blastChainZone,
   createGame,
+  endTurn,
   evacuate,
-  makeUnit,
-  mulberry32,
+  type GameEvent,
+  type GameMap,
+  type GameState,
   GRENADE_AP_COST,
   GRENADE_RANGE,
   HEAL_AP_COST,
+  hiddenFrom,
+  makeUnit,
+  mulberry32,
   OVERWATCH_AP_COST,
-  type GameEvent,
-  type GameState,
+  RIFLE,
+  type RNG,
   type Unit,
   type UnitItems,
+  type UnitRole,
+  type Vec2,
 } from './combat';
 import { advanceTime, createGeoGame, type GeoState } from './geo';
-import { alienPatrol, aliensTurn, autoBattle, botTurn, DemoSteps } from './ai-bot';
-import { SQUAD_SPAWN, createMission, missionOutcome, type Mission } from './mission';
-import { createRoster, missionSquad } from './squad';
-
-// Геопартія з вручну «посадженим» НЛО (спавн вимкнено) — для точкових сценаріїв.
+import {
+  alienPatrol,
+  aliensTurn,
+  autoBattle,
+  type BotTactics,
+  botTurn,
+  DemoSteps,
+  type EvacPolicy,
+  type HoldMode,
+  jetDirection,
+  PATROL_QUIET_TURNS,
+  RESCUE_STANDOFF,
+  scoutEnemyTurn,
+} from './ai-bot';
+import {
+  createIncidentMission,
+  createMission,
+  type CreateMissionOptions,
+  createRitualMission,
+  createSealMission,
+  createStormMission,
+  makeSoldier,
+  type Mission,
+  missionOutcome,
+  SQUAD_SPAWN,
+} from './mission';
+import { createRoster, missionSquad, readySoldiers } from './squad';
+import { REGION_IDS, type RegionId } from './regions';
+import { botArmor, botWeapon, CAMPAIGN_POLICY, DEFAULT_PARTY_POLICY, type PartyBotPolicy, partyBotScienceStep } from './party-bot';
+import { LAUNCHER, SHOTGUN, SNIPER_RIFLE, STEAM_GUN, WEAPONS, weaponWith } from './weapons';
+import { INCIDENT_TYPES } from './incidents';
+import { campaignTick } from './campaign';
+import { completeGate, createAssault, createGateMission, createHeartMission } from './assault';
+import { completeHeart, completeSeal, enterSecondGoal } from './second-goal';
+import { completeSortie, enterThirdGoal } from './third-goal';
+import { createFinaleMission, createSortieMission } from './beyond';
+import { createParty, type Party } from './save';
+import { makeEnemy } from './enemies';
+import { sideVisibleCells } from './map';
+import { bestPathToNeighbors, reachable } from './ai-utils';
+import { equipWeapon } from './workshop';
 function mkGeo(probeId: string, kind: 'розвідник' | 'збирач' = 'розвідник', ticks = 0): GeoState {
   const g = createGeoGame({ seed: 9, spawnChance: 0 });
   if (ticks > 0) advanceTime(g, ticks);
@@ -666,5 +711,1177 @@ describe('п25.6 (ADR-0212): «Авто» у штурмі бази — трим�
     expect(a.log.some((e) => e.type === 'shot')).toBe(true);
     expect(m.log.some((e) => e.type === 'move')).toBe(true);
     expect(a.log.some((e) => e.type === 'move')).toBe(false);
+  });
+});
+
+// ворогів (251 (в)), бот партії з розвідкою (252 (а), поле політики `scout`).
+describe('Розвідка бота «Авто» і порятунок без тупиків', () => {
+  const zone = [
+    { x: 2, y: 2 },
+    { x: 3, y: 2 },
+    { x: 2, y: 3 },
+  ];
+  const inZone = (u: Unit) => zone.some((z) => z.x === u.pos.x && z.y === u.pos.y);
+  // бій «Порятунку» без видимого ворога: ворог за оглядом у дальньому куті
+  function rescue(units: Unit[], blocked: string[] = []): GameState {
+    const st = createGame({
+      map: { width: 40, height: 40, blocked: new Set(blocked) },
+      units: [...units, makeUnit({ id: 'a1', side: 'alien', pos: { x: 39, y: 39 } })],
+      evacZone: zone,
+    });
+    st.objective = { kind: 'rescue', need: 1 };
+    return st;
+  }
+  const civ = (id: string, x: number, y: number) => makeUnit({ id, side: 'player', pos: { x, y }, civilian: true });
+  const soldier = (id: string, x: number, y: number) => makeUnit({ id, side: 'player', pos: { x, y } });
+
+  describe('п37.2 (251 (б)): «Порятунок» — бійці не займають точку евакуації і шлях цивільного до неї', () => {
+    it('троє бійців на всіх клітинках точки — сходять з неї, цивільний евакуюється (на main — тупик)', () => {
+      const st = rescue([soldier('s1', 2, 2), soldier('s2', 3, 2), soldier('s3', 2, 3), civ('c1', 4, 5)]);
+      botTurn(st, undefined, false, true);
+      expect(st.units.filter((u) => u.side === 'player' && !u.civilian && inZone(u))).toHaveLength(0);
+      endTurn(st);
+      botTurn(st, undefined, false, true);
+      expect((st.evacuated ?? []).map((u) => u.id)).toContain('c1');
+    });
+
+    it('боєць у єдиному проході стіни — переходить з нього, і цивільний іде до точки', () => {
+      // стіна y = 5 на всю ширину з проходом у (6, 5); боєць стоїть у проході, цивільний — за стіною
+      const wall = Array.from({ length: 40 }, (_, x) => x + ',5').filter((k) => k !== '6,5');
+      const st = rescue([soldier('s1', 6, 5), civ('c1', 6, 8)], wall);
+      botTurn(st, undefined, 'cover', true);
+      const s1 = st.units.find((u) => u.id === 's1')!;
+      expect(s1.pos).not.toEqual({ x: 6, y: 5 });
+      expect(st.units.find((u) => u.id === 'c1')!.pos.y).toBeLessThan(8); // пройшов прохід
+    });
+
+    it('біля цивільного — попереду до точки, але не ближче за RESCUE_STANDOFF і не на шляху цивільного; далі дозор', () => {
+      const st = rescue([soldier('s1', 10, 10), civ('c1', 11, 11)]);
+      botTurn(st, undefined, false, true);
+      const s1 = st.units.find((u) => u.id === 's1')!;
+      const toZone = Math.min(...zone.map((z) => Math.max(Math.abs(z.x - s1.pos.x), Math.abs(z.y - s1.pos.y))));
+      expect(toZone).toBeLessThan(7); // з (10, 10) — ближче до точки
+      expect(toZone).toBeGreaterThanOrEqual(RESCUE_STANDOFF);
+      expect(s1.overwatch).toBe(true);
+      const c1 = st.units.find((u) => u.id === 'c1')!;
+      expect(c1.pos.x + c1.pos.y).toBeLessThan(22); // цивільний пішов своїм шляхом
+    });
+
+    it('аудит PR #731: двоє бійців разом замикають прохід шириною 2 (кожен окремо — ні) — обидва сходять', () => {
+      // стіна y = 5 з проходом (6, 5)–(7, 5); бійці — в обох клітинках проходу, цивільний — за стіною
+      const wall = Array.from({ length: 40 }, (_, x) => x + ',5').filter((k) => k !== '6,5' && k !== '7,5');
+      const st = rescue([soldier('s1', 6, 5), soldier('s2', 7, 5), civ('c1', 6, 8)], wall);
+      botTurn(st, undefined, 'cover', true);
+      expect(st.units.find((u) => u.id === 'c1')!.pos.y).toBeLessThan(8); // пройшов прохід
+    });
+
+    it('аудит PR #731: боєць ближче за RESCUE_STANDOFF до точки, поза шляхом цивільного і біля нього — дозор на місці', () => {
+      const st = rescue([soldier('s1', 4, 4), civ('c1', 2, 7)]);
+      botTurn(st, undefined, false, true);
+      const s1 = st.units.find((u) => u.id === 's1')!;
+      expect(s1.pos).toEqual({ x: 4, y: 4 });
+      expect(s1.overwatch).toBe(true);
+    });
+
+    // голий бій, що на main стояв до межі 240 півходів і з «Позицією», і без неї (бійці замикали прохід до точки)
+    it('сід 412, «Схід»: результат до межі і з «Позицією», і без неї; DemoSteps = autoBattle', () => {
+      const naked = () => {
+        const geo = createGeoGame({ seed: 412 });
+        geo.minute = 412 * 30;
+        const region: RegionId = 'east';
+        const incidents = {
+          list: [{ id: 'i412', type: 'порятунок' as const, region, pos: { x: 0, y: 0 }, spawnedAt: 0, expiresAt: 720 }],
+          nextId: 413,
+          day: 1,
+        };
+        const squad = [1, 2, 3].map((i) => makeSoldier('s' + i, 'Боєць ' + i));
+        return createIncidentMission(geo, incidents, 'i412', { squad, threat: 0 }).state;
+      };
+      for (const hold of [false, 'cover'] as const) expect(autoBattle(naked(), 240, undefined, hold, true).halfTurns).toBeLessThan(240);
+      const a = naked();
+      const b = naked();
+      autoBattle(a, 240, undefined, 'cover', true);
+      const drv = new DemoSteps(240, 'cover');
+      for (let r = drv.step(b); !r.over; r = drv.step(b));
+      expect(JSON.stringify(b.log)).toBe(JSON.stringify(a.log));
+    });
+  });
+
+  describe('п37.2 (251 (в)): постріл у хід ворогів — контакт розвідки «Авто»', () => {
+    const openField = { width: 20, height: 20, blocked: new Set<string>() };
+    const game = () =>
+      createGame({
+        map: openField,
+        units: [makeUnit({ id: 's1', side: 'player', pos: { x: 19, y: 19 } }), makeUnit({ id: 'a1', side: 'alien', pos: { x: 0, y: 0 } })],
+        enemyZone: [{ x: 0, y: 0 }],
+        evacZone: [{ x: 19, y: 19 }],
+      });
+    const quiet = (st: GameState) => {
+      for (let i = 0; i < PATROL_QUIET_TURNS; i++) {
+        botTurn(st, undefined, 'cover', true);
+        endTurn(st);
+      }
+    };
+    const moved = (st: GameState, from: number) => st.log.slice(from).some((e) => e.type === 'move' && e.unitId === 's1');
+
+    it('без пострілу — після тихих ходів патруль; постріл ворога в його хід скидає тихі ходи — дозор на місці', () => {
+      const calm = game();
+      quiet(calm);
+      const c0 = calm.log.length;
+      botTurn(calm, undefined, 'cover', true);
+      expect(moved(calm, c0)).toBe(true);
+
+      const st = game();
+      quiet(st);
+      const from = st.log.length;
+      st.log.push({ type: 'shot', shooterId: 'a1', targetId: 's1', mode: 'snap', hit: false, damage: 0 });
+      scoutEnemyTurn(st, from);
+      const s0 = st.log.length;
+      botTurn(st, undefined, 'cover', true);
+      expect(moved(st, s0)).toBe(false);
+    });
+
+    const patrolFrom = (place: (st: GameState) => void) => {
+      const st = game();
+      place(st);
+      const from = st.log.length;
+      st.log.push({ type: 'shot', shooterId: 'a1', targetId: 's1', mode: 'snap', hit: false, damage: 0 });
+      scoutEnemyTurn(st, from);
+      quiet(st); // перший кінець ходу лише гасить контакт: тихих ходів після нього — PATROL_QUIET_TURNS - 1
+      quiet(st);
+      return st.units[0].pos;
+    };
+
+    it('`lastSeen` — клітинка, де ворог упав після обміну вогнем: патруль іде першою ланкою до неї', () => {
+      const s1 = patrolFrom((st) => {
+        st.units[1].pos = { x: 19, y: 5 };
+        st.units[1].alive = false; // убитий дозором у свій хід
+      });
+      expect(19 - s1.y).toBeGreaterThan(2 * (19 - s1.x)); // до (19, 5) — угору, а не по діагоналі до зони ворогів (0, 0)
+    });
+
+    it('аудит PR #731: ворог стріляв і пішов поза огляд — його клітинки бот не знає (до зони ворогів, не до (19, 5))', () => {
+      const s1 = patrolFrom((st) => {
+        st.units[1].pos = { x: 19, y: 5 };
+      });
+      expect(19 - s1.x).toBeGreaterThan(2); // по діагоналі до (0, 0)
+    });
+  });
+
+  describe('п37.2 (252 (а)): бот партії з розвідкою — полем політики', () => {
+    it('CAMPAIGN_POLICY — з розвідкою; DEFAULT_PARTY_POLICY — без неї (як до п37.2)', () => {
+      expect(CAMPAIGN_POLICY.scout).toBe(true);
+      expect(DEFAULT_PARTY_POLICY.scout).toBeUndefined();
+    });
+  });
+});
+
+// Характеризаційний еталон бота загону: відбиток журналу авто-бою (autoBattle) за сідом на всіх джерелах бою — місії
+// зондів за загрозою, сім інцидентів (п51.2: «Кур'єр»), печать, штурм району, ритуал, штурм бази, Брама, «Серце» з Вартовим,
+// вилазка й фінал з Аватаром — голим загоном і повним (п'ять зброй, ролі зі спеціалізаціями, усі витратники),
+// за різних політик: евакуація, дозор («Позиція» і з укриттям), розвідка, тактика бота партії (BotTactics).
+// Журнал бою відтворний (ADR-0003); відбиток — еталон main `ceb182c`. Навмисна зміна поведінки бота чи ворогів оновлює
+// еталон тим самим PR з поясненням; невмисна — ловиться тут. Плюс: покроковий драйвер «Авто» (DemoSteps) дає той самий
+// журнал, що й autoBattle з розвідкою.
+describe('Еталон боїв бота: відбитки журналу', () => {
+  function fnv(s: string): string {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+    return h.toString(16).padStart(8, '0');
+  }
+
+  function geo(kind: 'розвідник' | 'збирач'): GeoState {
+    const g = createGeoGame({ seed: 9, spawnChance: 0 });
+    g.probes.push({
+      id: 'u1',
+      kind,
+      pos: { ...g.base },
+      target: { ...g.base },
+      detected: true,
+      status: 'приземлився',
+      landedTicksLeft: 16,
+    });
+    return g;
+  }
+
+  function gateParty(): Party {
+    const p = createParty(42);
+    p.research.completed.push('gate-key');
+    p.geo.minute = 600;
+    p.campaign.threat = 30;
+    return p;
+  }
+  function heartParty(): Party {
+    const p = gateParty();
+    completeGate(p, 'перемога');
+    enterSecondGoal(p);
+    for (const id of REGION_IDS) completeSeal(p, id, 'перемога');
+    campaignTick({ geo: p.geo, roster: p.roster, econ: p.econ }, p.campaign);
+    p.geo.minute = 6000;
+    return p;
+  }
+  function beyondParty(sorties: number): Party {
+    const p = heartParty();
+    completeHeart(p, 'перемога');
+    enterThirdGoal(p);
+    for (let i = 0; i < sorties; i++) completeSortie(p, 'перемога', 3);
+    p.geo.minute += 300;
+    return p;
+  }
+
+  const NAMES = ['Іван', 'Олена', 'Тарас', 'Марко', 'Ліна'];
+  type Opts = CreateMissionOptions & { squad: Unit[] };
+  // Голий загін — чотири стрільці; повний — п'ять зброй (і «Грім», і «Гейзер»), ролі зі спеціалізаціями, усі витратники,
+  // штурмовик поранений (аптечка, «Польова допомога», відступ за політикою).
+  function loadout(full: boolean): Opts {
+    const squad = NAMES.slice(0, full ? 5 : 4).map((nm, i) => makeSoldier('s' + (i + 1), nm));
+    if (!full) return { squad };
+    [RIFLE, SNIPER_RIFLE, SHOTGUN, LAUNCHER, STEAM_GUN].forEach((w, i) => (squad[i].weapon = w));
+    squad[0].hp = 5;
+    const items: Record<string, UnitItems> = {
+      s1: { medkit: true, grenade: true, stim: true },
+      s2: { medkit: false, grenade: false, jammer: true, shield: true },
+      s3: { medkit: true, grenade: false, smoke: true, charge: true },
+      s4: { medkit: false, grenade: true, smoke: true },
+      s5: { medkit: true, grenade: true, jammer: true },
+    };
+    const roles: Record<string, UnitRole> = {
+      s1: { role: 'assault', used: false, spec: 'breakthrough' },
+      s2: { role: 'sniper', used: false, spec: 'hunter' },
+      s3: { role: 'medic', used: false, spec: 'rescuer', extraUses: 1 },
+    };
+    return { squad, items, roles };
+  }
+
+  // Ветерани: повний загін із запасом HP і точності — бої доходять до другої стадії Вартового, вузлів щита, Аватара й
+  // супроводу цивільних без видимого ворога (короткі бої голого загону туди не доходять).
+  function veterans(): Opts {
+    const o = loadout(true);
+    for (const u of o.squad) Object.assign(u, { hp: 30, maxHp: 30, firingAccuracy: 0.9 });
+    return o;
+  }
+
+  type Make = (o: Opts) => Mission;
+  const SOURCES: [string, Make][] = [
+    ['зонд-розвідник', (o) => createMission(geo('розвідник'), 'u1', o)],
+    ['зонд-збирач-60', (o) => createMission(geo('збирач'), 'u1', { ...o, threat: 60 })],
+    ['зонд-90-норма', (o) => createMission(geo('розвідник'), 'u1', { ...o, threat: 90, preset: 'норма' })],
+    ...INCIDENT_TYPES.map((type, i): [string, Make] => [
+      type,
+      (o) => {
+        const id = 'incident' + (i + 1);
+        const list = [{ id, type, region: REGION_IDS[i % 4], pos: { x: 1, y: 1 }, spawnedAt: 0, expiresAt: 720 }];
+        return createIncidentMission(geo('збирач'), { list, nextId: i + 2, day: 0 }, id, { ...o, threat: 30 + i * 10 });
+      },
+    ]),
+    ...[0, 1, 2, 3].map((k): [string, Make] => [
+      'порятунок@' + k,
+      (o) => {
+        const g = geo('збирач');
+        g.minute = 37 * (k + 1); // сід мапи інциденту — від id і хвилини
+        const list = [
+          { id: 'incident9', type: 'порятунок' as const, region: REGION_IDS[k], pos: { x: 1, y: 1 }, spawnedAt: 0, expiresAt: 720 },
+        ];
+        return createIncidentMission(g, { list, nextId: 10, day: 0 }, 'incident9', { ...o, threat: 20 });
+      },
+    ]),
+    ['печать', (o) => createSealMission(geo('збирач'), 'east', { ...o, threat: 50 })],
+    ['штурм району', (o) => createStormMission(geo('збирач'), 'south', { ...o, threat: 70 })],
+    ['ритуал', (o) => createRitualMission(geo('збирач'), 'west', 6, { ...o, threat: 40 })],
+    [
+      'штурм бази',
+      (o) => {
+        const p = createParty(7);
+        p.campaign.assaultPending = true;
+        return createAssault(p, o);
+      },
+    ],
+    ['Брама', (o) => createGateMission(gateParty(), o)],
+    ['Серце', (o) => createHeartMission(heartParty(), o)],
+    ['вилазка', (o) => createSortieMission(beyondParty(1), o)],
+    ['фінал', (o) => createFinaleMission(beyondParty(3), o)],
+  ];
+
+  const ALL_TACTICS: BotTactics = { smokeAllies: true, jetLine: true, beamDodge: true, bomberFirst: true, courierHunt: true };
+  // Голий загін — без політики (бій «Авто» гравця без розвідки); повний — три політики бота партії. Таблиця спільна для
+  // всіх джерел: на «Обороні» й «Ескорті» частина політик дає той самий журнал (дозор і тактика там нічого не міняють) —
+  // дублі відбитків там очікувані, а варіанти потрібні іншим джерелам.
+  const RUNS: [boolean, EvacPolicy | undefined, HoldMode, boolean, BotTactics][] = [
+    [false, undefined, false, false, {}],
+    [true, { woundedAtOrBelow: 0.5 }, true, false, {}],
+    [true, undefined, 'cover', true, ALL_TACTICS],
+    [true, { lastStanding: 2, outnumbered: true }, false, true, { smokeAllies: true, jetLine: true, courierHunt: true }],
+  ];
+  const MAX_HALF_TURNS = 80;
+
+  function fight(make: Make, [full, evac, hold, scout, tactics]: (typeof RUNS)[number]): string {
+    const m = make(loadout(full));
+    const r = autoBattle(m.state, MAX_HALF_TURNS, evac, hold, scout, tactics);
+    return `${r.outcome} ${r.halfTurns} ${fnv(JSON.stringify(m.state.log))}`;
+  }
+
+  describe('Т.451: бот загону — еталон журналу авто-боїв', () => {
+    it.each(SOURCES.map(([name, make]) => [name, make] as const))('%s', (name, make) => {
+      expect(RUNS.map((run) => fight(make, run))).toEqual(GOLDEN[name]);
+    });
+  });
+
+  // Ветерани — за двох політик: розвідка з дозором з укриттям і всією тактикою; розвідка без дозору й тактики.
+  const VETERAN_SOURCES = ['порятунок@0', 'порятунок@1', 'порятунок@2', 'порятунок@3', 'ескорт', 'диверсія', 'Брама', 'Серце', 'фінал'];
+
+  describe('Т.451: бот загону — еталон довгих боїв ветеранів', () => {
+    it.each(VETERAN_SOURCES)('%s', (name) => {
+      const make = SOURCES.find(([n]) => n === name)![1];
+      const out = (
+        [
+          ['cover', ALL_TACTICS],
+          [false, {}],
+        ] as const
+      ).map(([hold, tactics]) => {
+        const m = make(veterans());
+        const r = autoBattle(m.state, MAX_HALF_TURNS, undefined, hold, true, tactics);
+        return `${r.outcome} ${r.halfTurns} ${fnv(JSON.stringify(m.state.log))}`;
+      });
+      expect(out).toEqual(VETERAN_GOLDEN[name]);
+    });
+  });
+
+  describe('Т.451: покроковий драйвер «Авто»', () => {
+    it.each(['зонд-збирач-60', 'порятунок', 'Серце'])('%s — DemoSteps дає той самий журнал, що autoBattle з розвідкою', (name) => {
+      const make = SOURCES.find(([n]) => n === name)![1];
+      for (const hold of [false, 'cover'] as const) {
+        const a = make(loadout(true));
+        const ra = autoBattle(a.state, 40, undefined, hold, true);
+        const b = make(loadout(true));
+        const demo = new DemoSteps(40, hold);
+        let steps = 0;
+        while (!demo.step(b.state).over) steps++;
+        expect(steps).toBeGreaterThan(0);
+        expect(demo.halfTurnsDone).toBe(ra.halfTurns);
+        expect(fnv(JSON.stringify(b.state.log))).toBe(fnv(JSON.stringify(a.state.log)));
+        expect(demo.step(b.state)).toEqual({ acted: false, over: true });
+      }
+    });
+  });
+
+  const VETERAN_GOLDEN: Record<string, string[]> = {
+    'порятунок@0': ['перемога 7 ab3ae29f', 'перемога 7 2361a531'],
+    'порятунок@1': ['перемога 6 5ae5a43a', 'перемога 7 89c38c96'],
+    'порятунок@2': ['перемога 7 12b153fa', 'перемога 9 40bff21e'],
+    'порятунок@3': ['перемога 7 3fca2b73', 'перемога 7 523deb15'],
+    ескорт: ['перемога 5 14252750', 'перемога 5 ca2b4b46'],
+    диверсія: ['перемога 29 c0e24130', 'перемога 19 39bc14c9'],
+    Брама: ['перемога 19 30c8062b', 'перемога 11 a80da78c'],
+    Серце: ['перемога 33 7c5bd901', 'перемога 23 70f674f8'],
+    фінал: ['перемога 27 4fed6ce8', 'поразка 14 9dd029e1'],
+  };
+
+  const GOLDEN: Record<string, string[]> = {
+    'порятунок@0': ['перемога 7 4838c05f', 'перемога 7 d3e761f3', 'перемога 7 c07b3c7b', 'перемога 7 2b8c4c07'],
+    'порятунок@1': ['перемога 7 e183e9e1', 'перемога 5 cb3354cf', 'поразка 4 3278edc2', 'евакуйовано 5 a249af53'],
+    'порятунок@2': ['перемога 7 30c2e315', 'перемога 7 1d7834f5', 'перемога 7 4178507d', 'перемога 7 2816c683'],
+    'порятунок@3': ['перемога 7 6230724f', 'перемога 7 2a11adbe', 'перемога 7 ecdc45e0', 'перемога 7 914afbc6'],
+    'зонд-розвідник': ['перемога 9 76c4fc22', 'перемога 7 e5011e68', 'перемога 5 222d8e19', 'евакуйовано 9 b6940722'],
+    'зонд-збирач-60': ['поразка 4 afba3202', 'перемога 13 f1452dd2', 'перемога 18 fba76798', 'евакуйовано 13 278c0664'],
+    'зонд-90-норма': ['перемога 3 d52402a1', 'перемога 15 cd93261e', 'перемога 21 067a0a14', 'евакуйовано 13 3476e866'],
+    порятунок: ['перемога 7 a5d31e71', 'перемога 5 ed10ee15', 'перемога 7 2f4b1c0c', 'перемога 6 c993df52'],
+    якір: ['поразка 8 3d483960', 'евакуйовано 24 68993d77', 'поразка 22 ce235e27', 'евакуйовано 5 8ac6524a'],
+    оборона: ['перемога 16 4f08ec0d', 'перемога 16 1d3fb449', 'перемога 16 1d3fb449', 'перемога 16 1d3fb449'],
+    ескорт: ['перемога 5 6796d090', 'поразка 2 8ec8445c', 'перемога 5 2d5f2cfb', 'перемога 5 2d5f2cfb'],
+    гніздо: ['поразка 16 65add2d7', 'евакуйовано 19 00c23b5d', 'триває 80 80b11bfa', 'перемога 15 65199be5'],
+    диверсія: ['перемога 23 fde39d83', 'перемога 31 7b7f6438', 'перемога 31 3e2a8cd2', 'евакуйовано 4 2814edf6'],
+    // п51.2 (Т.487): новий інцидент; п51.5 (Т.490): `courierHunt` — без дозору (четверта політика, як бот партії) кур'єра
+    // вбито; з дозором («Позиція») загін тримає позицію й кур'єр утікає — бот партії в «Кур'єрі» дозор не тримає
+    "кур'єр": ['поразка 12 d8fa5e57', 'евакуйовано 10 7ec962e3', 'поразка 12 ec526b4b', 'перемога 3 45fc015a'],
+    печать: ['перемога 17 04d5ca31', 'триває 80 612db4e6', 'перемога 45 7c2bec2e', 'перемога 15 8b334b59'],
+    'штурм району': ['поразка 12 49ef9a2b', 'поразка 10 3f46d81b', 'перемога 15 e5a9815d', 'поразка 12 73909488'],
+    ритуал: ['поразка 12 06ed7680', 'поразка 12 4be32a81', 'поразка 12 72733aae', 'перемога 11 10aa6eef'],
+    'штурм бази': ['перемога 17 33aeaeba', 'перемога 29 bdad6bdd', 'перемога 29 8f455eeb', 'перемога 19 9d5905cd'],
+    Брама: ['поразка 8 ded0bad9', 'евакуйовано 10 7e815e4f', 'перемога 29 2bafb5d8', 'поразка 11 d91bc728'],
+    Серце: ['поразка 8 48c0ca9a', 'евакуйовано 19 bfb0df4a', 'поразка 20 7997c308', 'евакуйовано 5 92dc520d'],
+    вилазка: ['поразка 8 cf2ec94d', 'перемога 25 58023121', 'перемога 28 ed5c244f', 'перемога 17 b45c6661'],
+    фінал: ['поразка 6 abb4ae20', 'поразка 8 c596e44e', 'поразка 14 a6eb6b60', 'поразка 6 c3c6f6e1'],
+  };
+});
+
+// Т.319 (#643; аудит PR #586 А9, PR #620): граната і снаряд «Грому» бота загону зважають на ланцюг бочок —
+// свій у хресті бочки, яку зачепить вибух, забороняє цей епіцентр (як постріл по бочці, barrelStep).
+describe('Бот і ланцюг бочок', () => {
+  const minRoll: RNG = () => 0;
+  const at = (x: number, y: number): Vec2 => ({ x, y });
+  const op = (id: string, pos: Vec2, extra: Partial<Unit> = {}): Unit => makeUnit({ id, side: 'player', pos, ...extra });
+  // бочка — і в `low` (пів-укриття, не проходиться), як на мапі «Промзони»
+  const barrelMap = (cells: string[]): GameMap => ({
+    width: 20,
+    height: 20,
+    blocked: new Set(),
+    barrels: new Set(cells),
+    low: new Set(cells),
+  });
+  const battle = (units: Unit[], map: GameMap): GameState => createGame({ map, units, rng: minRoll, startingSide: 'player' });
+  const center = (st: GameState, id: string): Vec2 | null => {
+    const ev = st.log.find((e) => e.type === 'grenade' && e.unitId === id);
+    return ev && ev.type === 'grenade' ? ev.center : null;
+  };
+  const k = (p: Vec2): string => p.x + ',' + p.y;
+
+  describe('Т.319 (#643): граната і снаряд бота з ланцюгом бочок', () => {
+    it('blastChainZone — хрест епіцентра і хрести всіх бочок ланцюга', () => {
+      const zone = new Set(blastChainZone(barrelMap(['8,4', '8,3']), at(8, 5)).map(k));
+      for (const c of ['8,5', '8,4', '7,5', '9,5', '8,6', '7,4', '9,4', '8,3', '7,3', '9,3', '8,2']) expect(zone.has(c)).toBe(true);
+      expect(zone.size).toBe(11);
+      expect(blastChainZone(barrelMap([]), at(8, 5))).toHaveLength(5);
+    });
+
+    it('граната: свій у хресті бочки, яку зачепить вибух, — інший епіцентр', () => {
+      const s = op('s', at(2, 5));
+      const st = battle(
+        [s, op('mate', at(5, 4)), makeEnemy('demon', 'a', 0, at(6, 5)), makeEnemy('demon', 'b', 1, at(7, 5))],
+        barrelMap(['6,4'])
+      );
+      st.items = { s: { medkit: false, grenade: true }, mate: { medkit: false, grenade: false } };
+      botTurn(st);
+      expect(center(st, 's')).toEqual(at(7, 5)); // (6, 5) зачепив би бочку (6, 4), а її хрест — свого (5, 4)
+    });
+
+    it('снаряд «Грому»: свій у хресті бочки — снаряд туди, де ланцюг своїх не дістане', () => {
+      const g = op('g', at(2, 5), { weapon: LAUNCHER });
+      const st = battle(
+        [
+          g,
+          op('mate', at(7, 4)),
+          makeEnemy('demon', 'a', 0, at(8, 5)),
+          makeEnemy('demon', 'b', 1, at(9, 5)),
+          makeEnemy('demon', 'c', 2, at(8, 9)),
+        ],
+        barrelMap(['8,4'])
+      );
+      st.items = { g: { medkit: false, grenade: false }, mate: { medkit: false, grenade: false } };
+      botTurn(st);
+      expect(center(st, 'g')).toEqual(at(9, 5)); // (8, 5) зачепив би бочку (8, 4) зі своїм (7, 4); у хресті (9, 5) — та сама пара
+    });
+  });
+});
+
+// п29.11 (ADR-0245; ADR-0235 п. 23, EARS 16): бот загону («Авто» і бот партії) з новим спорядженням — глушник, шашка,
+// снаряд «Грому», струмінь «Гейзера» (без марного «Ривка» і «Стимулятора», 282 (б)); політика бота партії — зброя за
+// роллю (`weaponRoles`), легка чи важка броня (`lightArmor`), глушник на загін.
+describe('Бот зі спорядженням: глушник, шашка, снаряд «Грому», «Гейзер»', () => {
+  const minRoll: RNG = () => 0;
+  const openMap = (w = 20, h = 20, blocked: string[] = []): GameMap => ({ width: w, height: h, blocked: new Set(blocked) });
+  const at = (x: number, y: number): Vec2 => ({ x, y });
+  const op = (id: string, pos: Vec2, extra: Partial<Unit> = {}): Unit => makeUnit({ id, side: 'player', pos, ...extra });
+  const battle = (units: Unit[], map = openMap()): GameState => createGame({ map, units, rng: minRoll, startingSide: 'player' });
+  const types = (st: GameState, unitId: string): string[] => st.log.filter((e) => 'unitId' in e && e.unitId === unitId).map((e) => e.type);
+
+  describe('п29.11: бот загону з тактичним спорядженням', () => {
+    it('глушник — коли видно голема чи рій у радіусі 3; без них — не витрачає', () => {
+      const s = op('s', at(5, 5));
+      const st = battle([s, makeEnemy('golem', 'g', 0, at(7, 5))]);
+      st.items = { s: { medkit: false, grenade: false, jammer: true } };
+      botTurn(st);
+      const jam = st.log.find((e) => e.type === 'jam');
+      expect(jam && jam.type === 'jam' ? jam.targets : null).toEqual(['g']);
+      expect(types(st, 's')[0]).toBe('jam'); // першою дією, до пострілів
+
+      const d = op('d', at(5, 5));
+      const st2 = battle([d, makeEnemy('demon', 'x', 0, at(7, 5))]);
+      st2.items = { d: { medkit: false, grenade: false, jammer: true } };
+      botTurn(st2);
+      expect(types(st2, 'd')).not.toContain('jam');
+      expect(st2.items.d.jammer).toBe(true);
+    });
+
+    it('шашка — поранений (HP ≤ половини) при ворогові не впритул кидає хмару на себе; здоровий — ні', () => {
+      const w = op('w', at(5, 5), { hp: 4 });
+      const st = battle([w, makeEnemy('demon', 'x', 0, at(10, 5))]);
+      st.items = { w: { medkit: false, grenade: false, smoke: true } };
+      botTurn(st);
+      const ev = st.log.find((e) => e.type === 'smoke');
+      expect(ev && ev.type === 'smoke' ? ev.center : null).toEqual(at(5, 5));
+
+      const h = op('h', at(5, 5));
+      const st2 = battle([h, makeEnemy('demon', 'x', 0, at(10, 5))]);
+      st2.items = { h: { medkit: false, grenade: false, smoke: true } };
+      botTurn(st2);
+      expect(types(st2, 'h')).not.toContain('smoke');
+    });
+
+    it('поранений у своїй хмарі без видимого ворога лишається на місці (не йде шукати ворога)', () => {
+      const w = op('w', at(5, 5), { hp: 4 });
+      const st = battle([w, makeEnemy('demon', 'x', 0, at(15, 15))]);
+      st.items = { w: { medkit: false, grenade: false, smoke: false } };
+      st.smoke = [{ cells: [at(5, 5), at(4, 5), at(6, 5), at(5, 4), at(5, 6)], left: 3, side: 'player' }];
+      botTurn(st);
+      expect(types(st, 'w')).not.toContain('move');
+      expect(w.overwatch).toBe(true);
+    });
+
+    it('аудит PR: поранений у своїй хмарі не виходить з неї, і коли ворога бачить напарник', () => {
+      const w = op('w', at(5, 5), { hp: 4 });
+      const st = battle([w, op('mate', at(5, 12)), makeEnemy('demon', 'x', 0, at(13, 9))]);
+      st.items = { w: { medkit: false, grenade: false, smoke: true } };
+      botTurn(st);
+      expect(types(st, 'w')).toContain('smoke');
+      expect(types(st, 'w')).not.toContain('move');
+      expect(w.pos).toEqual(at(5, 5));
+    });
+
+    it('аудит PR: «Гейзер» без AP на струмінь не вживає «Стимулятор», коли першим спрацює глушник', () => {
+      const j = op('j', at(5, 5), { weapon: STEAM_GUN });
+      const st = battle([j, makeEnemy('golem', 'g', 0, at(7, 5))]);
+      j.ap = 2;
+      st.items = { j: { medkit: false, grenade: false, stim: true, jammer: true } };
+      botTurn(st);
+      expect(types(st, 'j')).not.toContain('stim');
+    });
+
+    it('«Грім»: снаряд у хрест, де найбільше ворогів і жодного свого; свій у зоні — інша клітинка', () => {
+      const g = op('g', at(2, 5), { weapon: LAUNCHER });
+      const st = battle([
+        g,
+        makeEnemy('demon', 'a', 0, at(8, 5)),
+        makeEnemy('demon', 'b', 1, at(9, 5)),
+        makeEnemy('demon', 'c', 2, at(8, 9)),
+      ]);
+      botTurn(st);
+      const ev = st.log.find((e) => e.type === 'grenade' && e.unitId === 'g');
+      expect(ev && ev.type === 'grenade' ? [ev.center, ev.shell] : null).toEqual([at(8, 5), true]);
+
+      // свій поруч з першою парою — снаряд лише туди, де своїх немає
+      const g2 = op('g2', at(2, 5), { weapon: LAUNCHER });
+      const st2 = battle([
+        g2,
+        op('mate', at(7, 5)),
+        makeEnemy('demon', 'a', 0, at(8, 5)),
+        makeEnemy('demon', 'b', 1, at(9, 5)),
+        makeEnemy('demon', 'c', 2, at(8, 9)),
+      ]);
+      botTurn(st2);
+      const ev2 = st2.log.find((e) => e.type === 'grenade' && e.unitId === 'g2');
+      expect(ev2 && ev2.type === 'grenade' ? ev2.center : null).toEqual(at(8, 9));
+    });
+
+    it('«Гейзер»: струмінь у напрямку з ворогом і без своїх', () => {
+      const j = op('j', at(5, 5), { weapon: STEAM_GUN });
+      const st = battle([j, op('mate', at(6, 5)), makeEnemy('demon', 'a', 0, at(7, 5)), makeEnemy('demon', 'b', 1, at(5, 7))]);
+      expect(
+        jetDirection(
+          st,
+          j,
+          st.units.filter((u) => u.side === 'alien')
+        )
+      ).toEqual(at(0, 1));
+      botTurn(st);
+      const ev = st.log.find((e) => e.type === 'jet');
+      expect(ev && ev.type === 'jet' ? ev.cells[0] : null).toEqual(at(5, 6));
+    });
+
+    it('«Гейзер» без ворога на лінії — без «Ривка» і «Стимулятора», хід до цілі (282 (б)); з дозором — на місці', () => {
+      const mk = () => {
+        const j = op('j', at(2, 2), { weapon: STEAM_GUN });
+        const st = battle([j, makeEnemy('demon', 'a', 0, at(9, 6))]);
+        j.ap = 3; // createGame дає повні AP — менше за струмінь
+        st.roles = { j: { role: 'assault', used: false } };
+        st.items = { j: { medkit: false, grenade: false, stim: true } };
+        return { j, st };
+      };
+      const a = mk();
+      botTurn(a.st);
+      expect(types(a.st, 'j')).not.toContain('dash');
+      expect(types(a.st, 'j')).not.toContain('stim');
+      expect(types(a.st, 'j')).toContain('move');
+
+      const b = mk();
+      botTurn(b.st, undefined, true);
+      expect(types(b.st, 'j')).toEqual([]);
+      expect(b.j.pos).toEqual(at(2, 2));
+    });
+
+    it('«Гейзер» з ворогом на лінії, але без AP — «Ривок» штурмовика дає струмінь', () => {
+      const j = op('j', at(5, 5), { weapon: STEAM_GUN });
+      const st = battle([j, makeEnemy('demon', 'a', 0, at(7, 5))]);
+      j.ap = 2;
+      st.roles = { j: { role: 'assault', used: false } };
+      botTurn(st);
+      expect(types(st, 'j').slice(0, 2)).toEqual(['dash', 'jet']);
+    });
+  });
+
+  describe('п29.11: політика бота партії — зброя за роллю, броня, глушник', () => {
+    const ready = (seed = 7) => {
+      const party = createParty(seed, 'норма');
+      party.econ.money = 5000;
+      return party;
+    };
+
+    it('weaponRoles замінює типову зброю ролі лише з завершеним протоколом', () => {
+      const party = ready();
+      const s = readySoldiers(party.roster)[0];
+      party.roster.careers[s.id] = { ...(party.roster.careers[s.id] ?? { xp: 0, missions: 0 }), role: 'medic' } as never;
+      party.research.completed.push('mg');
+      expect(botWeapon(party, s, { medic: 'launcher' })).toBe('mg');
+      party.research.completed.push('launcher');
+      expect(botWeapon(party, s, { medic: 'launcher' })).toBe('launcher');
+      expect(botWeapon(party, s)).toBe('mg');
+    });
+
+    it('lightArmor: легка за роллю, бот надіває її зі складу і міняє важку на легку', () => {
+      const policy: PartyBotPolicy = {
+        ...CAMPAIGN_POLICY,
+        lightArmor: ['none'],
+        workshopOrders: [],
+        weapons: false,
+        brew: undefined,
+        base: undefined,
+      };
+      const heavy: PartyBotPolicy = { ...CAMPAIGN_POLICY, lightArmor: undefined };
+      const party = ready();
+      const [a] = readySoldiers(party.roster);
+      expect(botArmor(party, policy, a)).toBe('light-armor');
+      expect(botArmor(party, heavy, a)).toBe('armor');
+      party.workshop.store.armor = 1;
+      party.workshop.store['light-armor'] = 0;
+      partyBotScienceStep(party, { ...heavy, workshopOrders: [], scientistsUpTo: 0, projects: [] });
+      expect(party.workshop.equipped[a.id]?.armor).toBe(true);
+      party.workshop.store['light-armor'] = 1;
+      const ap = a.maxAp;
+      partyBotScienceStep(party, { ...policy, scientistsUpTo: 0, projects: [] });
+      expect(party.workshop.equipped[a.id]?.light).toBe(true);
+      expect(party.workshop.equipped[a.id]?.armor).toBeFalsy();
+      expect(party.workshop.store.armor).toBeGreaterThanOrEqual(1);
+      expect(a.maxAp).toBeGreaterThan(ap);
+      // політика без легкої — назад у важку (вона є на складі), легка — на склад
+      partyBotScienceStep(party, { ...heavy, workshopOrders: [], scientistsUpTo: 0, projects: [] });
+      expect(party.workshop.equipped[a.id]?.armor).toBe(true);
+      expect(party.workshop.equipped[a.id]?.light).toBeFalsy();
+      expect(party.workshop.store['light-armor']).toBe(1);
+    });
+
+    it('глушник: один на загін — замовлення за дефіцитом і видача першому бійцю загону', () => {
+      const policy: PartyBotPolicy = {
+        ...CAMPAIGN_POLICY,
+        workshopOrders: ['jammer'],
+        interceptorsUpTo: 0,
+        scientistsUpTo: 0,
+        projects: [],
+        weapons: false,
+        brew: undefined,
+        base: undefined,
+      };
+      const party = ready();
+      party.research.completed.push('jammer');
+      partyBotScienceStep(party, policy);
+      expect(party.workshop.queue.map((o) => o.id)).toEqual(['jammer']);
+      party.workshop.queue = [];
+      party.workshop.store.jammer = 2;
+      partyBotScienceStep(party, policy);
+      const squad = readySoldiers(party.roster);
+      expect(squad.filter((s) => party.workshop.equipped[s.id]?.jammer).map((s) => s.id)).toEqual([squad[0].id]);
+      expect(party.workshop.store.jammer).toBe(1);
+      partyBotScienceStep(party, policy); // у загоні вже є — ні замовлення, ні другої видачі
+      expect(party.workshop.queue).toEqual([]);
+      expect(party.workshop.store.jammer).toBe(1);
+    });
+  });
+});
+
+// п32.4 (Т.338, ADR-0263): бот загону за правилом 7 — Вартового шукає лише за видимим (279 (г)), і шлях бота — з
+// туманом, як у гравця (277 (д), ADR-0081): невидимий юніт шляху не закриває, рух зупиняється перед ним.
+describe('Бот: рух і дозор', () => {
+  const alwaysMiss: RNG = () => 0.99;
+  const openMap = (w = 20, h = 20, blocked: string[] = []): GameMap => ({ width: w, height: h, blocked: new Set(blocked) });
+  const op = (id: string, pos: Vec2, hp = 40): Unit => makeUnit({ id, side: 'player', pos, hp, maxHp: hp, firingAccuracy: 0.7 });
+  const at = (x: number, y: number): Vec2 => ({ x, y });
+  const moves = (s: GameState, id: string): Extract<GameEvent, { type: 'move' }>[] =>
+    s.log.filter((e): e is Extract<GameEvent, { type: 'move' }> => e.type === 'move' && e.unitId === id);
+  const dist = (a: Vec2, b: Vec2): number => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+
+  // Вартовий на другій стадії (вузлів немає) у кутку висадки; загін — далі за огляд.
+  function rage(): Unit {
+    const w = makeEnemy('warden', 'warden', 0, at(2, 2));
+    w.hp = 20;
+    w.raged = true;
+    return w;
+  }
+
+  describe('п32.4: правило 7 — бот шукає Вартового лише за видимим', () => {
+    it('Вартового в тумані загін не бачив — не йде до нього, а шукає: з «Позицією» — не дозор, а до зони ворогів', () => {
+      const w = rage();
+      const s1 = op('s1', at(15, 15));
+      const s = createGame({ map: openMap(), units: [s1, op('s2', at(16, 16)), w], rng: alwaysMiss, enemyZone: [at(18, 18)] });
+      const before = dist(s1.pos, w.pos);
+      botTurn(s, undefined, true);
+      expect(moves(s, 's1').length).toBeGreaterThan(0);
+      // перший хід — до зони ворогів (18, 18), а не до Вартового (2, 2); далі — наступна ланка маршруту
+      expect(dist(moves(s, 's1')[0].to, w.pos)).toBeGreaterThan(before);
+    });
+
+    it('загін бачив Вартового — іде до клітинки, де бачив, і коли той уже поза оглядом', () => {
+      const w = rage();
+      const s1 = op('s1', at(2, 9));
+      const s2 = op('s2', at(16, 16));
+      const s = createGame({ map: openMap(), units: [s1, s2, w], rng: alwaysMiss });
+      botTurn(s, undefined, true); // s1 бачить Вартового — бот запам'ятовує клітинку
+      endTurn(s); // хід ворогів — без дій
+      s1.pos = at(15, 15); // Вартового більше ніхто не бачить
+      const before = dist(s2.pos, w.pos);
+      const moved = moves(s, 's2').length;
+      botTurn(s, undefined, true);
+      expect(moves(s, 's2').length).toBeGreaterThan(moved);
+      expect(dist(s2.pos, w.pos)).toBeLessThan(before);
+    });
+
+    it('клітинку, де бачили Вартового, видно, а його там немає — бот забуває її', () => {
+      const w = rage();
+      const s1 = op('s1', at(2, 9));
+      const s2 = op('s2', at(16, 16));
+      const s = createGame({ map: openMap(), units: [s1, s2, w], rng: alwaysMiss });
+      botTurn(s, undefined, true);
+      endTurn(s);
+      w.pos = at(19, 0); // пішов за огляд загону
+      s2.pos = at(10, 10);
+      s1.pos = at(3, 3); // клітинку (2, 2) видно, Вартового на ній немає
+      const before = dist(s2.pos, at(2, 2));
+      botTurn(s, undefined, true);
+      expect(dist(s2.pos, at(2, 2))).toBeGreaterThanOrEqual(before); // не до забутої клітинки, а маршрутом пошуку
+    });
+  });
+
+  describe('п32.4: 277 (д) — шлях бота з туманом', () => {
+    // Коридор y = 1 на мапі 20 × 3: обходу немає.
+    const corridor = (): GameMap => {
+      const blocked: string[] = [];
+      for (let x = 0; x < 20; x++) blocked.push(x + ',0', x + ',2');
+      return openMap(20, 3, blocked);
+    };
+
+    it('невидимий привид у коридорі: шлях з туманом іде крізь нього, без туману — шляху немає', () => {
+      const p = op('s1', at(0, 1));
+      const ghost = makeEnemy('shadow', 'g1', 0, at(8, 1));
+      const s = createGame({ map: corridor(), units: [p, ghost], rng: alwaysMiss });
+      expect(hiddenFrom(s, ghost, 'player')).toBe(true);
+      const seen = sideVisibleCells(s, 'player');
+      expect(bestPathToNeighbors(s, p, [at(15, 1)], 20)).toBeNull();
+      expect(bestPathToNeighbors(s, p, [at(15, 1)], 20, seen)?.some((c) => c.x === 8)).toBe(true);
+      expect(reachable(s, p.pos, 10).some((r) => r.pos.x === 9)).toBe(false);
+      expect(reachable(s, p.pos, 10, undefined, seen).some((r) => r.pos.x === 9)).toBe(true);
+    });
+
+    it('бот іде коридором і зупиняється перед невидимим привидом — той розкритий, помилки ходу немає', () => {
+      const p = op('s1', at(4, 1));
+      const ghost = makeEnemy('shadow', 'g1', 0, at(8, 1));
+      const s = createGame({ map: corridor(), units: [p, ghost], rng: alwaysMiss, enemyZone: [at(15, 1)] });
+      expect(() => botTurn(s)).not.toThrow();
+      expect(moves(s, 's1').length).toBeGreaterThan(0);
+      expect(p.pos.x).toBeLessThan(8);
+      expect(hiddenFrom(s, ghost, 'player')).toBe(false);
+    });
+  });
+});
+
+// п37.3 (ADR-0273; 285 (в)–(е)): бот партії бере модулі зброї (`weaponMods`), «Гейзер» з ходом під лінію струменя
+// (`tactics.jetLine`) і кидає шашку не лише собі під ноги (`tactics.smokeAllies`); важку броню перед боями з босами
+// (285 (д)) переміряно й не взято (docs/reports/p37.3-bot.md). «Авто» гравця (`DemoSteps`) тактики не передає — бій гравця як до п37.3.
+describe('Бот: модулі зброї, «Гейзер», броня, шашка', () => {
+  const minRoll: RNG = () => 0;
+  const openMap = (w = 20, h = 20): GameMap => ({ width: w, height: h, blocked: new Set<string>() });
+  const at = (x: number, y: number): Vec2 => ({ x, y });
+  const op = (id: string, pos: Vec2, extra: Partial<Unit> = {}): Unit => makeUnit({ id, side: 'player', pos, ...extra });
+  const battle = (units: Unit[]): GameState => createGame({ map: openMap(), units, rng: minRoll, startingSide: 'player' });
+  const types = (st: GameState, unitId: string): string[] => st.log.filter((e) => 'unitId' in e && e.unitId === unitId).map((e) => e.type);
+  const ALL: BotTactics = { smokeAllies: true, jetLine: true };
+
+  describe('п37.3 (285 (е)): шашка бота партії — на поранених своїх', () => {
+    const mk = () => {
+      const h = op('h', at(5, 5));
+      const w = op('w', at(5, 8), { hp: 4 });
+      const st = battle([h, w, makeEnemy('demon', 'x', 0, at(11, 8))]);
+      st.items = { h: { medkit: false, grenade: false, smoke: true } };
+      return st;
+    };
+
+    it('здоровий кидає хмару на пораненого напарника під обстрілом; без тактики — ні (як до п37.3)', () => {
+      const st = mk();
+      botTurn(st, undefined, false, false, ALL);
+      const ev = st.log.find((e) => e.type === 'smoke');
+      expect(ev && ev.type === 'smoke' ? [ev.unitId, ev.center] : null).toEqual(['h', at(5, 8)]);
+
+      const st2 = mk();
+      botTurn(st2);
+      expect(st2.log.some((e) => e.type === 'smoke')).toBe(false);
+    });
+
+    it('рівність поранених у хмарі — та, що вкриває й кидача; поранений кидач без інших — собі під ноги', () => {
+      const w1 = op('w1', at(5, 5), { hp: 4 });
+      const w2 = op('w2', at(5, 7), { hp: 4 });
+      const st = battle([w1, w2, makeEnemy('demon', 'x', 0, at(12, 6))]);
+      st.items = { w1: { medkit: false, grenade: false, smoke: true } };
+      botTurn(st, undefined, false, false, ALL);
+      const ev = st.log.find((e) => e.type === 'smoke');
+      expect(ev && ev.type === 'smoke' ? ev.center : null).toEqual(at(5, 6)); // хрест (5,6) вкриває обох
+
+      // аудит PR п37.3: по одному пораненому в будь-якому хресті — той, що вкриває й кидача (перший — w2)
+      const a2 = op('w2', at(5, 8), { hp: 4 });
+      const st3 = battle([a2, op('w1', at(5, 5), { hp: 4 }), makeEnemy('demon', 'x', 0, at(12, 6))]);
+      a2.ap = 0;
+      st3.items = { w1: { medkit: false, grenade: false, smoke: true } };
+      botTurn(st3, undefined, false, false, ALL);
+      const ev3 = st3.log.find((e) => e.type === 'smoke');
+      expect(ev3 && ev3.type === 'smoke' ? ev3.center : null).toEqual(at(5, 5));
+
+      const s = op('s', at(5, 5), { hp: 4 });
+      const st2 = battle([s, makeEnemy('demon', 'x', 0, at(10, 5))]);
+      st2.items = { s: { medkit: false, grenade: false, smoke: true } };
+      botTurn(st2, undefined, false, false, ALL);
+      const ev2 = st2.log.find((e) => e.type === 'smoke');
+      expect(ev2 && ev2.type === 'smoke' ? ev2.center : null).toEqual(at(5, 5));
+    });
+
+    it('аудит PR п37.3: рівність — менше ворогів у хмарі; у хмарі, без ворога не впритул чи поза дальністю — не кидає', () => {
+      const throwAt = (units: Unit[]): Vec2 | null => {
+        const st = battle([op('h', at(5, 5)), ...units]);
+        st.items = { h: { medkit: false, grenade: false, smoke: true } };
+        botTurn(st, undefined, false, false, ALL);
+        const ev = st.log.find((e) => e.type === 'smoke');
+        return ev && ev.type === 'smoke' ? ev.center : null;
+      };
+      const far = () => makeEnemy('demon', 'f', 1, at(5, 15));
+      // ворог упритул до пораненого — у хресті його клітинки; (4,8) вкриває пораненого без ворога
+      expect(throwAt([op('w', at(5, 8), { hp: 4 }), makeEnemy('demon', 'e', 0, at(6, 8)), far()])).toEqual(at(4, 8));
+      expect(throwAt([op('w', at(5, 8), { hp: 4 }), makeEnemy('demon', 'e', 0, at(5, 9))])).toBeNull(); // лише впритул
+      expect(throwAt([op('w', at(5, 13), { hp: 4 }), far()])).toBeNull(); // поза дальністю кидка (6)
+      const inCloud = [op('w', at(5, 8), { hp: 4 }), far()];
+      const st = battle([op('h', at(5, 5)), ...inCloud]);
+      st.items = { h: { medkit: false, grenade: false, smoke: true } };
+      st.smoke = [{ cells: [at(5, 8)], left: 3, side: 'player' }];
+      botTurn(st, undefined, false, false, ALL);
+      expect(st.log.some((e) => e.type === 'smoke')).toBe(false); // уже в хмарі
+    });
+
+    it('поранений у хмарі своєї сторони (кинув напарник) з неї не виходить — лише з тактикою', () => {
+      const mk2 = () => {
+        const w = op('w', at(5, 5), { hp: 4 });
+        const st = battle([w, makeEnemy('demon', 'x', 0, at(17, 17))]);
+        st.smoke = [{ cells: [at(5, 5), at(4, 5), at(6, 5), at(5, 4), at(5, 6)], left: 3, side: 'player' }];
+        return { w, st };
+      };
+      const a = mk2();
+      botTurn(a.st, undefined, false, false, ALL);
+      expect(types(a.st, 'w')).not.toContain('move');
+      expect(a.w.pos).toEqual(at(5, 5));
+      const b = mk2();
+      botTurn(b.st);
+      expect(types(b.st, 'w')).toContain('move');
+      const c = mk2(); // хмара ворогів — виходить
+      c.st.smoke![0].side = 'alien';
+      botTurn(c.st, undefined, false, false, ALL);
+      expect(types(c.st, 'w')).toContain('move');
+    });
+  });
+
+  describe('п37.3 (285 (г)): «Гейзер» — хід під лінію струменя', () => {
+    const mk = () => {
+      const j = op('j', at(2, 2), { weapon: STEAM_GUN });
+      const st = battle([j, makeEnemy('demon', 'a', 0, at(6, 7))]);
+      return { j, st };
+    };
+
+    it('ворог не на лінії — хід у клітинку, звідки струмінь його накриє, і струмінь того ж півходу', () => {
+      const { st } = mk();
+      botTurn(st, undefined, false, false, ALL);
+      const t = types(st, 'j');
+      const k = t.indexOf('jet');
+      expect(k).toBe(3); // найкоротший шлях під лінію — 3 клітинки, (3,4)
+      expect(t.slice(0, k).every((x) => x === 'move')).toBe(true); // спершу хід (по клітинці), далі струмінь
+      const jet = st.log.find((e) => e.type === 'jet');
+      expect(jet && jet.type === 'jet' ? jet.hits.map((h) => h.unitId) : null).toEqual(['a']);
+    });
+
+    it('з дозором бота (`hold`) — теж під лінію (дозору в паромета немає); без тактики — на місці, як до п37.3', () => {
+      const a = mk();
+      botTurn(a.st, undefined, true, false, ALL);
+      expect(types(a.st, 'j')).toContain('jet');
+      const b = mk();
+      botTurn(b.st, undefined, true);
+      expect(types(b.st, 'j')).toEqual([]);
+    });
+
+    it('аудит PR п37.3: AP «Стимулятора» не йде на шашку для пораненого напарника замість струменя (282 (б))', () => {
+      const j = op('j', at(5, 5), { weapon: STEAM_GUN });
+      const st = battle([j, op('w', at(5, 9), { hp: 4 }), makeEnemy('demon', 'a', 0, at(7, 5))]);
+      j.ap = 2;
+      st.items = { j: { medkit: false, grenade: false, stim: true, smoke: true } };
+      botTurn(st, undefined, false, false, ALL);
+      expect(types(st, 'j')).not.toContain('stim');
+    });
+
+    it('«Авто» гравця (DemoSteps) тактики не має — той самий журнал, що й бій без неї', () => {
+      const a = mk();
+      const demo = new DemoSteps(1);
+      while (!demo.step(a.st).over);
+      const b = mk();
+      botTurn(b.st, undefined, false, true); // «Авто» = з розвідкою, без тактики
+      expect(a.st.log.filter((e) => 'unitId' in e && e.unitId === 'j')).toEqual(b.st.log.filter((e) => 'unitId' in e && e.unitId === 'j'));
+    });
+  });
+
+  // Лише наука-цех: без найму вчених, протоколів, предметів, перехоплювачів і бази.
+  const ISO: PartyBotPolicy = { ...DEFAULT_PARTY_POLICY, name: 'iso', weapons: true };
+
+  function armed(): Party {
+    const p = createParty(42, 'норма');
+    p.econ.money = 5000;
+    p.roster.soldiers = p.roster.soldiers.slice(0, 3);
+    p.research.completed.push('sniper', 'mg', 'weapon-mods');
+    p.roster.soldiers.forEach((s, i) => (p.roster.careers[s.id].role = i === 0 ? 'sniper' : null));
+    return p;
+  }
+
+  describe('п37.3 (285 (в)): модулі зброї в боті партії', () => {
+    const MODS: PartyBotPolicy = { ...ISO, weaponMods: { sniper: 'scope', mg: 'mag' } };
+
+    it('зброя без модуля — замовлення модуля за дефіцитом після зброї; без `weaponMods` — ні', () => {
+      const p = armed();
+      p.workshop.store.sniper = 1;
+      p.workshop.store.mg = 2;
+      partyBotScienceStep(p, MODS); // видача зброї
+      partyBotScienceStep(p, MODS);
+      expect(p.workshop.queue.map((o) => o.id)).toEqual(['scope']);
+      const q = armed();
+      q.workshop.store.sniper = 1;
+      q.workshop.store.mg = 2;
+      partyBotScienceStep(q, ISO);
+      partyBotScienceStep(q, ISO);
+      expect(q.workshop.queue).toEqual([]);
+    });
+
+    it('модуль на складі — на зброю бійця: приціл снайперу, магазин «Граду»', () => {
+      const p = armed();
+      p.workshop.store.sniper = 1;
+      p.workshop.store.mg = 2;
+      p.workshop.store.scope = 1;
+      p.workshop.store.mag = 2;
+      partyBotScienceStep(p, MODS);
+      const eq = p.roster.soldiers.map((s) => p.workshop.equipped[s.id]?.mod);
+      expect(eq).toEqual(['scope', 'mag', 'mag']);
+      expect(p.roster.soldiers[0].weapon).toEqual(weaponWith('sniper', 'scope'));
+      expect(p.roster.soldiers[1].weapon.modes.auto.shots).toBe(WEAPONS.mg.modes.auto.shots + 1);
+      expect([p.workshop.store.scope, p.workshop.store.mag]).toEqual([0, 0]);
+    });
+
+    it('аудит PR п37.3: модуль уже є, на складі, черга зайнята, грошей замало чи модуль не пасує — не замовляє', () => {
+      const run = (prep: (p: Party) => void, policy = MODS): string[] => {
+        const p = armed();
+        p.roster.soldiers = p.roster.soldiers.slice(0, 1);
+        p.workshop.store.sniper = 1;
+        partyBotScienceStep(p, policy); // видача
+        prep(p);
+        partyBotScienceStep(p, policy);
+        return p.workshop.queue.map((o) => o.id);
+      };
+      expect(run(() => {})).toEqual(['scope']);
+      expect(run((p) => (p.workshop.equipped[p.roster.soldiers[0].id]!.mod = 'scope'))).toEqual([]);
+      expect(run((p) => (p.workshop.store.scope = 1))).toEqual([]);
+      expect(run((p) => p.workshop.queue.push({ ...p.workshop.queue[0], id: 'mg' } as never)).filter((id) => id === 'scope')).toEqual([]);
+      expect(run((p) => (p.econ.money = 10))).toEqual([]);
+      expect(run(() => {}, { ...ISO, weaponMods: { sniper: 'mag' } })).toEqual([]);
+      // без `weapons` у політиці (зброю видав гравець) — модуль однаково замовляється (ранній вихід кроку науки)
+      const q = armed();
+      q.workshop.store.sniper = 1;
+      equipWeapon(q.workshop, q.roster.soldiers[0], 'sniper');
+      partyBotScienceStep(q, { ...DEFAULT_PARTY_POLICY, name: 'm', weaponMods: { sniper: 'scope' } });
+      expect(q.workshop.queue.map((o) => o.id)).toEqual(['scope']);
+    });
+
+    it('протокол «Збройові модулі» не завершено — ні замовлення, ні модуля', () => {
+      const p = armed();
+      p.research.completed = p.research.completed.filter((id) => id !== 'weapon-mods');
+      p.workshop.store.sniper = 1;
+      p.workshop.store.mg = 2;
+      partyBotScienceStep(p, MODS);
+      partyBotScienceStep(p, MODS);
+      expect(p.workshop.queue).toEqual([]);
+    });
+
+    it('зброя з модулем на складі видається першою і покриває дефіцит зброї', () => {
+      const p = armed();
+      p.workshop.modded = { sniper: { scope: 1 } };
+      p.workshop.store.mg = 2;
+      partyBotScienceStep(p, MODS);
+      expect(p.workshop.equipped[p.roster.soldiers[0].id]).toMatchObject({ weapon: 'sniper', mod: 'scope' });
+      expect(p.workshop.queue.map((o) => o.id)).not.toContain('sniper');
+    });
+  });
+
+  describe('п37.3: політика кампанії', () => {
+    it('CAMPAIGN_POLICY — модулі, «Гейзер» штурмовику, тактика шашки й струменя; протоколи — наприкінці переліку', () => {
+      expect(CAMPAIGN_POLICY.weaponMods).toEqual({ sniper: 'scope', mg: 'mag', launcher: 'mag' });
+      expect(CAMPAIGN_POLICY.weaponRoles?.assault).toBe('jet');
+      expect(CAMPAIGN_POLICY.tactics).toEqual({ ...ALL, beamDodge: true, bomberFirst: true, courierHunt: true, ritualRush: true }); // п37.4: промінь і підривник; п51.5: кур'єр; Т.493: кола ритуалу
+      expect(CAMPAIGN_POLICY.projects.slice(-2)).toEqual(['weapon-mods', 'jet']);
+    });
+  });
+});
+
+// п37.4 (ADR-0273; 281 (а), 231 (а), 380 (д)): бот у фіналах та інцидентах — промінь боса (`tactics.beamDodge`),
+// підривник першою ціллю (`tactics.bomberFirst`), «Ескорт» з «Позицією» (і «Авто» гравця: дозор лише бійцеві попереду
+// техноманта), поранений виходить з хмари шашки в «Порятунку» й «Ескорті», дозор бота в «Якорі» й «Ескорті» (`incidentHold`).
+describe('Бот: промінь боса й підривник', () => {
+  const minRoll: RNG = () => 0;
+  const openMap = (w = 20, h = 20): GameMap => ({ width: w, height: h, blocked: new Set<string>() });
+  const at = (x: number, y: number): Vec2 => ({ x, y });
+  const op = (id: string, pos: Vec2, extra: Partial<Unit> = {}): Unit => makeUnit({ id, side: 'player', pos, ...extra });
+  const battle = (units: Unit[], cover = false): GameState =>
+    createGame({ map: openMap(), units, rng: minRoll, startingSide: 'player', ...(cover ? { cover: true } : {}) });
+  const moved = (st: GameState, id: string): boolean => st.log.some((e) => e.type === 'move' && e.unitId === id);
+  const BEAM: BotTactics = { beamDodge: true };
+  const BOMB: BotTactics = { bomberFirst: true };
+
+  describe('п37.4 (281 (а)): промінь боса — дозор бота не на одній лінії з напарником', () => {
+    // боєць зі зброєю на 1 клітинку (пострілу немає) стоїть між Вартовим і напарником — на лінії променя
+    const mk = () => {
+      const u = op('u', at(6, 10), { weapon: { ...RIFLE, range: 1 } });
+      const m = op('m', at(9, 10), { ap: 0 });
+      const st = battle([u, m, makeEnemy('warden', 'w', 0, at(2, 10))], true);
+      return { st, u };
+    };
+
+    it('з прапором сходить з лінії, лишивши AP на дозор; без прапора — укриття на тій самій лінії (як до п37.4)', () => {
+      const a = mk();
+      botTurn(a.st, undefined, 'cover', false, BEAM);
+      expect(moved(a.st, 'u')).toBe(true);
+      expect(a.u.pos.y).not.toBe(10);
+      expect(a.u.overwatch).toBe(true);
+
+      const b = mk();
+      botTurn(b.st, undefined, 'cover');
+      expect(b.u.pos.y).toBe(10); // промінь у напарника (9, 10) зачепив би й його
+    });
+
+    it('боса з променем серед ворогів немає — вибір як без прапора', () => {
+      const end = (t: BotTactics) => {
+        const u = op('u', at(6, 10), { weapon: { ...RIFLE, range: 1 } });
+        const st = battle([u, op('m', at(9, 10), { ap: 0 }), makeEnemy('golem', 'g', 0, at(2, 10))], true);
+        botTurn(st, undefined, 'cover', false, t);
+        return u.pos;
+      };
+      expect(end(BEAM)).toEqual(end({}));
+    });
+
+    it('аудит PR п37.4 (С1): хід з укриттям без «Позиції» — і безпечної клітинки немає — той самий шлях, що без прапора', () => {
+      // коридор y = 10 між стінами: кожна досяжна клітинка — на лінії променя Вартового в напарника (14, 10)
+      const end = (t: BotTactics) => {
+        const blocked = new Set<string>();
+        for (let x = 0; x < 20; x++) for (const y of [9, 11]) blocked.add(x + ',' + y);
+        const u = op('u', at(8, 10), { weapon: { ...RIFLE, range: 1 } });
+        const units = [u, op('m', at(14, 10), { ap: 0 }), makeEnemy('warden', 'w', 0, at(2, 10))];
+        const st = createGame({ map: { width: 20, height: 20, blocked }, units, rng: minRoll, startingSide: 'player', cover: true });
+        botTurn(st, undefined, false, false, t);
+        return st.log.filter((e) => e.type === 'move' && e.unitId === 'u').map((e) => (e.type === 'move' ? e.to : null));
+      };
+      const plain = end({});
+      expect(plain.length).toBeGreaterThan(0);
+      expect(end(BEAM)).toEqual(plain);
+    });
+
+    it('аудит PR п37.4 (С1): хід з укриттям без «Позиції» — з прапором не на лінії напарника', () => {
+      const u = op('u', at(6, 10), { weapon: { ...RIFLE, range: 1 } });
+      const st = battle([u, op('m', at(12, 10), { ap: 0 }), makeEnemy('warden', 'w', 0, at(2, 10))], true);
+      botTurn(st, undefined, false, false, BEAM);
+      expect(moved(st, 'u')).toBe(true);
+      expect(u.pos.y).not.toBe(10);
+    });
+  });
+
+  describe('п37.4 (281 (а)): підривник — перша ціль бота партії', () => {
+    const mk = () => battle([op('s', at(5, 5)), makeEnemy('demon', 'd', 0, at(8, 5)), makeEnemy('bomber', 'b', 1, at(5, 12))]);
+    const firstTarget = (st: GameState): string | undefined => {
+      const e = st.log.find((x) => x.type === 'shot');
+      return e && e.type === 'shot' ? e.targetId : undefined;
+    };
+
+    it('з прапором стріляє в дальшого підривника, без прапора — в найближчого (як до п37.4)', () => {
+      const a = mk();
+      botTurn(a, undefined, false, false, BOMB);
+      expect(firstTarget(a)).toBe('b');
+      const b = mk();
+      botTurn(b);
+      expect(firstTarget(b)).toBe('d');
+    });
+  });
+
+  describe('п37.4 (281 (а), ADR-0273): «Ескорт» з «Позицією» — дозор лише бійцеві попереду техноманта', () => {
+    const zone = [at(16, 16), at(17, 16), at(16, 17), at(17, 17)];
+    const mk = (fighter: Vec2) => {
+      const s = op('s', fighter);
+      const t = op('tech', at(3, 3), { civilian: true, ap: 0 });
+      const st = battle([s, t, makeEnemy('golem', 'g', 0, at(3, 15))]);
+      st.objective = { kind: 'escort', id: 'tech', zone };
+      return { st, s };
+    };
+
+    it('боєць позаду техноманта йде, а не стоїть у дозорі; попереду (не далі ESCORT_RANGE) — дозор', () => {
+      const behind = mk(at(2, 2));
+      behind.s.weapon = { ...RIFLE, range: 1 };
+      botTurn(behind.st, undefined, 'cover', true);
+      expect(moved(behind.st, 's')).toBe(true);
+
+      const ahead = mk(at(5, 5));
+      ahead.s.weapon = { ...RIFLE, range: 1 };
+      botTurn(ahead.st, undefined, 'cover', true);
+      expect(moved(ahead.st, 's')).toBe(false);
+      expect(ahead.s.overwatch).toBe(true);
+    });
+
+    it('«Авто» гравця (DemoSteps) з «Позицією» — те саме, що бот загону', () => {
+      const a = mk(at(2, 2));
+      a.s.weapon = { ...RIFLE, range: 1 };
+      const demo = new DemoSteps(240, 'cover');
+      for (let i = 0; i < 10 && a.st.activeSide === 'player'; i++) demo.step(a.st);
+      expect(moved(a.st, 's')).toBe(true);
+    });
+
+    it('без «Ескорту» з «Позицією» — дозор на місці (як до п37.4)', () => {
+      const s = op('s', at(2, 2), { weapon: { ...RIFLE, range: 1 } });
+      const st = battle([s, makeEnemy('golem', 'g', 0, at(3, 12))]);
+      botTurn(st, undefined, 'cover', true);
+      expect(moved(st, 's')).toBe(false);
+    });
+  });
+
+  describe('п37.4 (380 (д)): поранений у хмарі своєї сторони таки виходить', () => {
+    const cloud = (c: Vec2) => ({ cells: [c], left: 3, side: 'player' as const });
+
+    it('«Ескорт»: техномант далі ESCORT_RANGE — поранений іде до нього; на ESCORT_RANGE і ближче — лишається в хмарі', () => {
+      const run = (tech: Vec2): Vec2 => {
+        const w = op('w', at(5, 5), { hp: 4 });
+        const st = battle([w, op('tech', tech, { civilian: true, ap: 0 })]);
+        st.objective = { kind: 'escort', id: 'tech', zone: [at(17, 17)] };
+        st.smoke = [cloud(at(5, 5))];
+        botTurn(st, undefined, false, false, { smokeAllies: true });
+        return w.pos;
+      };
+      const far = run(at(11, 5));
+      expect(Math.max(Math.abs(far.x - 11), Math.abs(far.y - 5))).toBeLessThan(6); // ближче до техноманта
+      expect(run(at(9, 5))).toEqual(at(5, 5)); // рівно ESCORT_RANGE — у хмарі (аудит, С2)
+    });
+
+    it('«Порятунок»: з клітинки точки евакуації сходить, поки на полі цивільні', () => {
+      const w = op('w', at(2, 2), { hp: 4 });
+      const st = battle([w, op('c', at(10, 10), { civilian: true, ap: 0 })]);
+      st.objective = { kind: 'rescue', need: 1 };
+      st.evacZone = [at(2, 2), at(3, 2)];
+      st.smoke = [cloud(at(2, 2))];
+      botTurn(st, undefined, false, false, { smokeAllies: true });
+      expect(moved(st, 'w')).toBe(true);
+    });
+  });
+
+  describe('п37.4 (231 (а)): політика бота партії', () => {
+    it('прапори тактики й дозор в «Якорі» та «Ескорті»', () => {
+      expect(CAMPAIGN_POLICY.tactics).toMatchObject({ beamDodge: true, bomberFirst: true });
+      expect(CAMPAIGN_POLICY.incidentHold).toEqual(['якір', 'ескорт']);
+    });
   });
 });
