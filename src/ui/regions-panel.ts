@@ -4,16 +4,23 @@
 // party.campaign.regions, частка дотації — dailyAllowance з довірою одного регіону.
 // Тексти — рішення власника п19.4 (Т.207, кнопками).
 
-import { REGION_GRID_H, REGION_GRID_W, REGION_IDS, REGION_NAMES, REGION_OF, type RegionId } from '../core/regions';
+import { REGION_GRID_H, REGION_GRID_W, REGION_IDS, REGION_OF, type RegionId } from '../core/regions';
 import { dailyAllowance } from '../core/economy';
 import { allowancePct } from '../core/campaign';
 import type { Party } from '../core/save';
 import { CANVAS_PALETTES, type CanvasPalette } from '../core/canvas-palette';
 import { canvasPalette } from '../render';
+import { t } from './i18n';
+import { GEO_UK } from './i18n/uk/geo';
+import { regionName } from './text';
 
 // п21.7 (кандидат 210 б, рішення власника «вийшов» за родом району): статус району, що вийшов, —
 // у роді й числі назви поряд («Порт вийшов», «Промзона вийшла», «Шпилі вийшли», «Нетрі вийшли»).
-export const OUT_WORD: Record<RegionId, string> = { west: 'вийшов', north: 'вийшли', east: 'вийшла', south: 'вийшли' };
+// п55.3а (Т.528): рядки — словник `geo` (`region.out.<id>`); стала — українські рядки (тести), на екрані — outWord.
+const ukById = (prefix: 'region.out' | 'region.bonus'): Record<RegionId, string> =>
+  Object.fromEntries(REGION_IDS.map((id) => [id, GEO_UK[`${prefix}.${id}`]])) as Record<RegionId, string>;
+export const OUT_WORD: Record<RegionId, string> = ukById('region.out');
+export const outWord = (id: RegionId): string => t(`region.out.${id}`);
 
 // Колір довіри: висока — ціан «Рубіжу», середня — бурштин, низька — червоний (межі — третини шкали).
 // п28.4 (ADR-0231): смуга довіри в картці району (п42.3; була панель «Райони») — кольори теми (змінні src/styles/theme.css); мапа (канва) — trustColor
@@ -39,24 +46,19 @@ export function fightersIn(party: Party, id: RegionId): number {
 }
 
 // п23.2 (ADR-0193, рішення власника «Значок ★ і підказка»): слова бонусу району для підказки рядка.
-export const BONUS_TEXT: Record<RegionId, string> = {
-  west: 'вироби «Кузні» −20 %',
-  north: 'радар вузла +1',
-  east: 'черга «Кузні» −25 % часу',
-  south: 'вербування −20 %',
-};
+// п55.3а (Т.528): стала — українські рядки («Як грати» до п55.6), на екрані — bonusText мовою інтерфейсу.
+export const BONUS_TEXT: Record<RegionId, string> = ukById('region.bonus');
 // п30.3 (ADR-0248): у району-покровителя бонус подвоєний (п30.5, ADR-0250: тексти остаточні)
-export const PATRON_BONUS_TEXT: Record<RegionId, string> = {
-  west: 'вироби «Кузні» −40 % (покровитель)',
-  north: 'радар вузла +2 (покровитель)',
-  east: 'черга «Кузні» −50 % часу (покровитель)',
-  south: 'вербування −40 % (покровитель)',
-};
+export const bonusText = (id: RegionId, patron: boolean): string => t(patron ? `region.patronBonus.${id}` : `region.bonus.${id}`);
 
 // п31.3 (ADR-0261 п. 3, макет набору 1): значок союзу — два кільця кольорів теми (акцент і дія), 16 px, біля назви
 // району з головою-союзником; підказка — слово чинного рядка («союз»), рядок «Союзники» лишається
-export const ALLY_ICON =
-  '<svg class="rg-ally" width="16" height="16" viewBox="0 0 16 16" role="img" aria-label="союз"><title>союз</title>' +
+export const allyIcon = (): string =>
+  '<svg class="rg-ally" width="16" height="16" viewBox="0 0 16 16" role="img" aria-label="' +
+  t('region.ally') +
+  '"><title>' +
+  t('region.ally') +
+  '</title>' +
   '<circle cx="5.6" cy="8" r="4.2" fill="none" stroke="rgb(var(--action))" stroke-width="1.8"/>' +
   '<circle cx="10.4" cy="8" r="4.2" fill="none" stroke="rgb(var(--accent))" stroke-width="1.8"/></svg>';
 
@@ -114,11 +116,13 @@ export function drawRegionsLayer(ctx: CanvasRenderingContext2D, party: Party, ce
   for (const id of REGION_IDS) {
     const st = party.campaign.regions[id];
     const r = regionRect(id);
-    const text = REGION_NAMES[id] + ' ' + (st.out ? '✗' : st.trust);
-    const x = r.x0 * cell + 6;
+    const text = regionName(id) + ' ' + (st.out ? '✗' : st.trust);
     const y = r.y0 * cell + 6;
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- мок-контексти тестів measureText не мають (jsdom)
     const w = ctx.measureText(text)?.width ?? text.length * 10;
+    // п55.3а (Т.528): довша англійська назва («Industrial Zone 100») не виходить за правий край мапи — підпис зсувається
+    // ліворуч; українські підписи вміщаються, x той самий (`(r.x1 + 1) * cell` — правий край району; у Промзони — і край мапи)
+    const x = Math.min(r.x0 * cell + 6, (r.x1 + 1) * cell - w - 6);
     ctx.fillStyle = pal.regionLabelBg;
     ctx.fillRect(x - 3, y - 2, w + 6, 23);
     ctx.fillStyle = st.out ? pal.regionOut : trustColor(st.trust, pal);

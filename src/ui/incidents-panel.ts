@@ -9,27 +9,30 @@ import { INCIDENT_WINDOW_MINUTES, regionCells } from '../core/incidents';
 import { readySoldiers } from '../core/squad';
 import type { Party } from '../core/save';
 import { drawIncidentSprite, drawRiteSprite } from '../render';
+import { t } from './i18n';
+import { GEO_UK } from './i18n/uk/geo';
+
+// п55.3а (Т.528): латинська частина ключа словника за типом інциденту (тип ядра — кириличний ідентифікатор сейва)
+export const INCIDENT_SLUG = {
+  порятунок: 'rescue',
+  якір: 'anchor',
+  оборона: 'defense',
+  ескорт: 'escort',
+  гніздо: 'nest',
+  диверсія: 'sabotage',
+  "кур'єр": 'courier',
+} as const satisfies Record<IncidentType, string>;
 
 // Назва типу в картці й підписі бою; слово типу в рядку журналу.
 // п29.4 (ADR-0238; рішення власника «Генератор і техномант»): назви «Оборони» й «Ескорту».
-export const INCIDENT_TITLE: Record<IncidentType, string> = {
-  порятунок: 'Порятунок цивільних',
-  якір: 'Якір Розриву',
-  оборона: 'Оборона генератора',
-  ескорт: 'Ескорт техноманта',
-  гніздо: 'Гніздо Розриву', // п29.5 (ADR-0239; рішення власника «Матка і Вартовий»)
-  диверсія: 'Диверсія', // п33.4 (ADR-0265 п. 7)
-  "кур'єр": "Кур'єр Розриву", // п51.2: назва — рішення власника (ADR-0291)
-};
-export const INCIDENT_WORD: Record<IncidentType, string> = {
-  порятунок: 'порятунок цивільних',
-  якір: 'якір Розриву',
-  оборона: 'оборона генератора',
-  ескорт: 'ескорт техноманта',
-  гніздо: 'гніздо Розриву',
-  диверсія: 'диверсія',
-  "кур'єр": "кур'єр Розриву", // п51.3 (ADR-0291; рішення власника карткою п51.3)
-};
+// п29.5 (ADR-0239): «Гніздо»; п33.4 (ADR-0265 п. 7): «Диверсія»; п51.2–п51.3 (ADR-0291): «Кур'єр Розриву».
+// п55.3а (Т.528): рядки — словник `geo` (`incident.<slug>`, `incidentWord.<slug>`); сталі — українські рядки для тестів,
+// на екрані — incidentTitle мовою інтерфейсу (INCIDENT_WORD у бою й журналі — до п55.4).
+const ukByType = (prefix: 'incident' | 'incidentWord'): Record<IncidentType, string> =>
+  Object.fromEntries(Object.entries(INCIDENT_SLUG).map(([k, slug]) => [k, GEO_UK[`${prefix}.${slug}`]])) as Record<IncidentType, string>;
+export const INCIDENT_TITLE: Record<IncidentType, string> = ukByType('incident');
+export const INCIDENT_WORD: Record<IncidentType, string> = ukByType('incidentWord');
+export const incidentTitle = (type: IncidentType): string => t(`incident.${INCIDENT_SLUG[type]}`);
 
 // Залишок вікна, години (крок — пів години, як у рядку зонда «вікно N год»).
 export function incidentHoursLeft(inc: Pick<Incident, 'expiresAt'>, minute: number): number {
@@ -52,11 +55,9 @@ export function incidentBtnId(inc: Pick<Incident, 'id'>): string {
 
 // Причина вимкненої кнопки запуску (null — можна): ті самі умови, що в «Запустити місію» зонда.
 export function incidentBlockReason(party: Party, gameOver: boolean): string | null {
-  if (gameOver) return 'Партію програно';
+  if (gameOver) return t('ops.lost');
   if (readySoldiers(party.roster).length > 0) return null;
-  return party.roster.soldiers.length === 0
-    ? 'Ростер порожній — вербування оперативника за кредити'
-    : 'Усі оперативники поранені — чекайте одужання або вербуйте';
+  return party.roster.soldiers.length === 0 ? t('ops.rosterEmpty') : t('ops.allWounded');
 }
 
 // п28.2 (ADR-0228 п. 7): рядки інцидентів — у панелі «Операції» під мапою (src/ui/operations-panel.ts); панелі

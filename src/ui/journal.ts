@@ -6,7 +6,8 @@
 // застосунку (party/mission) модуль знає лише через Deps-інтерфейс.
 
 import { ACCUSE_THREAT, ACCUSE_TRUST, BETRAYAL_FINALE_LOST, RITE_THREAT, RITUAL_THREAT } from '../core/betrayal';
-import { HEAD_FROM, HEAD_NOM, traitorWord } from './betrayal-texts';
+import { traitorWordUk } from './betrayal-texts';
+import { NAMES_UK } from './i18n/uk/names';
 import { LAST_STAND_LOST, SIEGE_ASSAULT_DAYS, SIEGE_DAYS, SIEGE_STORM_THREAT, SIEGE_STORM_TRUST } from '../core/siege';
 
 import { ALLY_DISTRICT_GEN } from './story-texts';
@@ -30,7 +31,7 @@ import { BROOD_IDS, ENEMY_BROODS, broodCarrier, broodEffect, broodEffectOf, broo
 import { BASE_KINDS, ENEMY_KINDS } from '../core/enemies';
 import { claimHint, type Party } from '../core/save';
 import { el } from './dom';
-import { REGION_IN, byGender, plural, probeNo, ticksText } from './text';
+import { byGender, plural, probeNo, ticksText } from './text';
 import { journalIcon } from './journal-icon';
 import { esc } from './enemy-menu';
 
@@ -874,7 +875,7 @@ export function geoEventText(
     case 'rite_won':
       return { text: '✓ Обряд у «' + REGION_NAMES[e.region] + '» зірвано', cls: 'win' };
     case 'betrayal_clue':
-      return { text: '✓ Слід знімає підозру ' + HEAD_FROM[e.region], cls: 'win' };
+      return { text: '✓ Слід знімає підозру ' + NAMES_UK[`headFrom.${e.region}`], cls: 'win' };
     case 'rite_lost':
     case 'rite_missed':
       return { text: '✗ Обряд у «' + REGION_NAMES[e.region] + '» не зірвано — загроза +' + th(RITE_THREAT), cls: 'lose' };
@@ -882,11 +883,11 @@ export function geoEventText(
       return { text: '✗ Ритуал культу — загроза +' + th(RITUAL_THREAT), cls: 'lose' };
     case 'betrayal_accused':
       return e.right
-        ? { text: '✓ Звинувачення влучне: ' + traitorWord(e.region) + ' — ' + HEAD_NOM[e.region], cls: 'win' }
+        ? { text: '✓ Звинувачення влучне: ' + traitorWordUk(e.region) + ' — ' + NAMES_UK[`head.${e.region}`], cls: 'win' }
         : {
             text:
               '✗ Хибне звинувачення: ' +
-              HEAD_NOM[e.region] +
+              NAMES_UK[`head.${e.region}`] +
               ' — довіра ' +
               ALLY_DISTRICT_GEN[e.region] +
               ' −' +
@@ -905,11 +906,17 @@ export function geoEventText(
     case 'storm_spawned':
       return { text: '⚠ Штурм району «' + REGION_NAMES[e.region] + '» — вікно ' + INCIDENT_WINDOW_MINUTES / 60 + ' год', cls: '' };
     case 'storm_won':
-      return { text: '✓ Штурм у «' + REGION_IN[e.region] + '» відбито', cls: 'win' };
+      return { text: '✓ Штурм у «' + NAMES_UK[`regionIn.${e.region}`] + '» відбито', cls: 'win' };
     case 'storm_lost':
     case 'storm_missed':
       return {
-        text: '✗ Штурм у «' + REGION_IN[e.region] + '» не відбито — загроза +' + th(SIEGE_STORM_THREAT) + ', довіра −' + -SIEGE_STORM_TRUST,
+        text:
+          '✗ Штурм у «' +
+          NAMES_UK[`regionIn.${e.region}`] +
+          '» не відбито — загроза +' +
+          th(SIEGE_STORM_THREAT) +
+          ', довіра −' +
+          -SIEGE_STORM_TRUST,
         cls: 'lose',
       };
     case 'siege_assault':

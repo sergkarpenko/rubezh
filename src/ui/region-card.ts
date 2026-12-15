@@ -11,7 +11,6 @@ import {
   REGION_GRID_H,
   REGION_GRID_W,
   REGION_IDS,
-  REGION_NAMES,
   REGION_OF,
   TRUST_BONUS_MIN,
   TRUST_MAX,
@@ -22,7 +21,9 @@ import {
 import type { Party } from '../core/save';
 import { cityAlliesLine } from './decisions';
 import { cellFromPoint } from './input';
-import { ALLY_ICON, BONUS_TEXT, OUT_WORD, PATRON_BONUS_TEXT, fightersIn, regionRect, regionShare, trustCss } from './regions-panel';
+import { allyIcon, bonusText, outWord, fightersIn, regionRect, regionShare, trustCss } from './regions-panel';
+import { t } from './i18n';
+import { regionName } from './text';
 
 // Відкрита картка: район і точка прив'язки (px CSS від лівого верхнього кута #geo-stage)
 let openId: RegionId | null = null;
@@ -42,18 +43,13 @@ export function regionAtPoint(
 /** Підказка картки — текст колишньої підказки рядка панелі «Райони» (п23.2, п30.3, п30.5), без змін. */
 function regionTitle(party: Party, id: RegionId): string {
   const r = party.campaign.regions[id];
-  if (r.out) return REGION_NAMES[id] + ': район вийшов — дотації немає';
+  if (r.out) return t('region.title.out', { name: regionName(id) });
   const bonus = bonusActive(party.campaign.regions, id);
   return (
-    REGION_NAMES[id] +
-    ': довіра ' +
-    r.trust +
-    ' з 100 · частка дотації ' +
-    regionShare(party, id) +
-    '/добу · ' +
-    (bonus ? 'бонус: ' + (r.patron ? PATRON_BONUS_TEXT : BONUS_TEXT)[id] : 'бонус з довіри ' + TRUST_BONUS_MIN) +
-    (r.ally ? ' · союз' : '') +
-    (r.patron ? ' · покровитель: втрати довіри інших районів ×' + String(PATRON_LOSS_PCT / 100).replace('.', ',') : '')
+    t('region.title', { name: regionName(id), trust: r.trust, share: regionShare(party, id) }) +
+    (bonus ? t('region.title.bonus', { text: bonusText(id, r.patron === true) }) : t('region.title.bonusAt', { n: TRUST_BONUS_MIN })) +
+    (r.ally ? t('region.title.ally') : '') +
+    (r.patron ? t('region.title.patron', { k: String(PATRON_LOSS_PCT / 100).replace('.', t('newGame.decimal')) }) : '')
   );
 }
 
@@ -66,24 +62,24 @@ function regionCardHtml(party: Party, id: RegionId): string {
   const row = (k: string, cls: string, v: string): string => '<div class="rc-row ' + cls + '"><span>' + k + '</span><b>' + v + '</b></div>';
   let html =
     '<div class="rc-head"><b class="rc-name" id="region-card-name">' +
-    REGION_NAMES[id] +
-    (r.out ? ' ' + OUT_WORD[id] : '') +
+    regionName(id) +
+    (r.out ? ' ' + outWord(id) : '') +
     '</b>' +
     (bonus ? ' <span class="rg-bonus">' + stars + '</span>' : '') +
-    (r.ally === true ? ' ' + ALLY_ICON : '') +
+    (r.ally === true ? ' ' + allyIcon() : '') +
     '</div>';
   if (!r.out) {
     html +=
-      row('Довіра', 'rc-trust', r.trust + ' з ' + TRUST_MAX) +
+      row(t('region.trust'), 'rc-trust', t('region.trustOf', { n: r.trust, max: TRUST_MAX })) +
       '<span class="rg-bar"><i style="width:' +
       r.trust +
       '%;background:' +
       trustCss(r.trust) +
       '"></i></span>' +
-      row('Дотація', 'rc-share', regionShare(party, id) + '/добу');
+      row(t('region.allowance'), 'rc-share', t('region.perDay', { n: regionShare(party, id) }));
   }
-  html += row('Ангар', 'rc-hangar', hangar > 0 ? '✈ ' + hangar : '—');
-  if (bonus) html += '<div class="meta rc-bonus">' + stars + ' Бонус: ' + (r.patron ? PATRON_BONUS_TEXT : BONUS_TEXT)[id] + '</div>';
+  html += row(t('region.hangar'), 'rc-hangar', hangar > 0 ? '✈ ' + hangar : '—');
+  if (bonus) html += '<div class="meta rc-bonus">' + t('region.bonusLine', { stars, text: bonusText(id, r.patron === true) }) + '</div>';
   const allies = cityAlliesLine(party.campaign, party.campaign.regions);
   if (allies !== null) html += '<div class="meta decision rc-allies" title="' + allies.title + '">' + allies.text + '</div>';
   return html;
@@ -197,7 +193,7 @@ export function initRegionCard(deps: RegionCardDeps): void {
       b.type = 'button';
       b.className = 'region-key';
       b.dataset.region = id;
-      b.textContent = REGION_NAMES[id];
+      b.textContent = regionName(id);
       b.setAttribute('aria-controls', 'region-card');
       // фокус — рамкою на підписі району на мапі (лівий верхній кут району, drawRegionsLayer)
       b.onfocus = () => {

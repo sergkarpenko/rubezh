@@ -14,6 +14,7 @@
 
 import { el } from './dom';
 import { createIcon, type IconName } from './icons';
+import { t } from './i18n';
 
 export type GeoTabId = 'map' | 'squad' | 'base';
 
@@ -24,10 +25,11 @@ export const GEO_TABS_QUERY = '(pointer: coarse) and (max-width: 1100px)';
 export const GEO_TAB_KEY = 'rubezh.settings.geo-tab';
 
 // Вкладки в порядку смуги (рішення власника п. 5 ADR-0200; п28.3 — без «Журналу»); іконки — з набору вкладок (tab-icons.ts).
-export const GEO_TABS: ReadonlyArray<{ id: GeoTabId; label: string; icon: IconName }> = [
-  { id: 'map', label: 'Мапа', icon: 'geo' },
-  { id: 'squad', label: 'Загін', icon: 'squad' },
-  { id: 'base', label: 'Вузол', icon: 'base' },
+// п55.3а (Т.528): підпис — словник `geo` (`geoTab.<id>`), мовою інтерфейсу на момент створення смуги.
+export const GEO_TABS: ReadonlyArray<{ id: GeoTabId; icon: IconName }> = [
+  { id: 'map', icon: 'geo' },
+  { id: 'squad', icon: 'squad' },
+  { id: 'base', icon: 'base' },
 ];
 
 export const DEFAULT_GEO_TAB: GeoTabId = 'map';
@@ -89,7 +91,7 @@ function readStored(store: GeoTabStore): GeoTabId | null {
   } catch {
     return null;
   }
-  return GEO_TABS.some((t) => t.id === v) ? (v as GeoTabId) : null;
+  return GEO_TABS.some((tab) => tab.id === v) ? (v as GeoTabId) : null;
 }
 
 export function createGeoTabs(deps: GeoTabsDeps = {}): GeoTabs {
@@ -98,23 +100,23 @@ export function createGeoTabs(deps: GeoTabsDeps = {}): GeoTabs {
   const nav = el('geo-tabs');
   nav.replaceChildren();
   const buttons = new Map<GeoTabId, HTMLButtonElement>();
-  for (const t of GEO_TABS) {
+  for (const tab of GEO_TABS) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.id = 'geo-tab-' + t.id;
-    b.dataset.gt = t.id;
-    b.appendChild(createIcon(t.icon, 'tab-icon'));
+    b.id = 'geo-tab-' + tab.id;
+    b.dataset.gt = tab.id;
+    b.appendChild(createIcon(tab.icon, 'tab-icon'));
     const label = document.createElement('span');
-    label.textContent = t.label;
+    label.textContent = t(`geoTab.${tab.id}`);
     b.appendChild(label);
     // перемикання пальцем — новий екран з початку (вкладка коротка, шапка липка)
     b.onclick = () => {
       deps.onTab?.();
-      set(t.id);
+      set(tab.id);
       if (tabbed) toTop();
     };
     nav.appendChild(b);
-    buttons.set(t.id, b);
+    buttons.set(tab.id, b);
   }
 
   let current = readStored(store) ?? DEFAULT_GEO_TAB;
@@ -179,13 +181,13 @@ export function createGeoTabs(deps: GeoTabsDeps = {}): GeoTabs {
   function reveal(node: Element | null): void {
     if (!tabbed || node === null) return;
     const id = node.closest<HTMLElement>('[data-gt]')?.dataset.gt;
-    if (id === undefined || !GEO_TABS.some((t) => t.id === id) || id === current) return;
+    if (id === undefined || !GEO_TABS.some((tab) => tab.id === id) || id === current) return;
     set(id as GeoTabId);
     toTop(); // як тап по кнопці смуги: нова вкладка з початку (далі виклик сам прокручує до кнопки)
   }
 
   const attention = new Map<GeoTabId, number>();
-  function setAttention(id: GeoTabId, count: number, title = 'Доступні дії: '): void {
+  function setAttention(id: GeoTabId, count: number, title = t('geoTab.attention')): void {
     if ((attention.get(id) ?? 0) === count) return;
     attention.set(id, count);
     const b = buttons.get(id)!;
