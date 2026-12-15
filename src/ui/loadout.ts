@@ -22,16 +22,18 @@ import {
 import { ALL_FORGE_WEAPONS, WEAPONS, WEAPON_MOD_IDS, moduleFits, type WeaponId, type WeaponModId } from '../core/weapons';
 import type { Party } from '../core/save';
 import { missionBonus } from '../core/economy';
-import { REGION_NAMES, regionOf, type RegionId } from '../core/regions';
+import { regionOf, type RegionId } from '../core/regions';
 import { WEAPON_MOD_EFFECTS, armorEffect, bareMaxAp, lightArmorEffect, weaponEffect } from './effects';
 import { EQUIP_ITEMS } from './panels';
-import { INCIDENT_TITLE } from './incidents-panel';
+import { incidentTitle } from './incidents-panel';
+import { regionName } from './text';
+import { t } from './i18n';
 import { weaponIconHtml } from './weapon-icon';
 import { itemIconHtml } from './item-icon';
 import { itemTileHtml } from './item-toggle';
 import { portraitHtml } from './portrait';
 
-const esc = (t: string): string => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
 // п52.3 (Т.497, ADR-0293): сцени місій — у mission-scene.ts (їх бере й мініатюра «Операцій»); тут — реекспорт
 export { INCIDENT_SCENE, MISSION_SCENE_IDS, missionSceneUrl, type MissionSceneId } from './mission-scene';
@@ -54,48 +56,48 @@ export interface MissionBrief {
   bonus?: number; // п42.7 (Т.423; рішення власника «У «Спорядженні»»): премія за перемогу — лише місія зонда
 }
 
-export function missionBrief(party: Party, t: BriefTarget): MissionBrief | null {
-  switch (t.kind) {
+export function missionBrief(party: Party, target: BriefTarget): MissionBrief | null {
+  switch (target.kind) {
     case 'probe': {
-      const p = party.geo.probes.find((u) => u.id === t.probeId);
+      const p = party.geo.probes.find((u) => u.id === target.probeId);
       if (p === undefined) return null;
       // п42.7 (Т.423): премія — та сама, що зарахує перемога (missionBonus за типом зонда й пресетом, battle.ts)
       const bonus = missionBonus(p.kind, party.campaign.preset);
       return p.kind === 'збирач'
-        ? { scene: 'probe-harvester', title: 'Зонд-збирач', region: regionOf(p.pos), bonus }
-        : { scene: 'probe-scout', title: 'Зонд-розвідник', region: regionOf(p.pos), bonus };
+        ? { scene: 'probe-harvester', title: t('brief.harvester'), region: regionOf(p.pos), bonus }
+        : { scene: 'probe-scout', title: t('brief.scout'), region: regionOf(p.pos), bonus };
     }
     case 'incident': {
-      const inc = party.campaign.incidents.list.find((i) => i.id === t.incidentId);
+      const inc = party.campaign.incidents.list.find((i) => i.id === target.incidentId);
       if (inc === undefined) return null;
-      return { scene: INCIDENT_SCENE[inc.type], title: INCIDENT_TITLE[inc.type], region: inc.region };
+      return { scene: INCIDENT_SCENE[inc.type], title: incidentTitle(inc.type), region: inc.region };
     }
     case 'seal':
-      return { scene: 'seal', title: 'Печать', region: t.region };
+      return { scene: 'seal', title: t('brief.seal'), region: target.region };
     case 'gate':
-      return { scene: 'gate', title: 'Брама Розриву' };
+      return { scene: 'gate', title: t('ops.gate.title') };
     case 'heart':
-      return { scene: 'heart', title: 'Серце Розриву' };
+      return { scene: 'heart', title: t('ops.heart.title') };
     case 'sortie':
-      return { scene: 'sortie', title: 'Вилазка ' + ((party.campaign.third?.sorties ?? 0) + 1) + ' по той бік' };
+      return { scene: 'sortie', title: t('brief.sortie', { n: (party.campaign.third?.sorties ?? 0) + 1 }) };
     case 'finale':
-      return { scene: 'finale', title: 'Джерело Голосу' };
+      return { scene: 'finale', title: t('ops.finale.title') };
     // п36.8 (Т.374, ADR-0270 п. 8): «Обряд» — у районі активного обряду; фінал — у районі зрадника (ADR-0270 п. 6)
     case 'rite': {
       const rite = party.campaign.betrayal?.rite;
-      return { scene: 'rite', title: 'Обряд', ...(rite === undefined ? {} : { region: rite.region }) };
+      return { scene: 'rite', title: t('brief.rite'), ...(rite === undefined ? {} : { region: rite.region }) };
     }
     case 'ritual': {
       const b = party.campaign.betrayal;
-      return { scene: 'ritual', title: 'Зірвати ритуал', ...(b === undefined ? {} : { region: b.traitor }) };
+      return { scene: 'ritual', title: t('brief.ritual'), ...(b === undefined ? {} : { region: b.traitor }) };
     }
     // п40.3 (ADR-0277 п. 3, 6); сцени — п40.4 (Т.403): барикада на вулиці району і зала ядра вузла
     case 'storm': {
       const storm = party.campaign.siege?.storm;
-      return { scene: 'storm', title: 'Штурм району', ...(storm === undefined ? {} : { region: storm.region }) };
+      return { scene: 'storm', title: t('brief.storm'), ...(storm === undefined ? {} : { region: storm.region }) };
     }
     case 'last-stand':
-      return { scene: 'last-stand', title: 'Остання оборона' };
+      return { scene: 'last-stand', title: t('brief.lastStand') };
   }
 }
 
@@ -112,15 +114,17 @@ export function briefHtml(b: MissionBrief | null): string {
     '<div class="lo-cap"><b>' +
     esc(b.title) +
     '</b>' +
-    (b.region === undefined ? '' : '<span>район «' + esc(REGION_NAMES[b.region]) + '»</span>') +
+    (b.region === undefined ? '' : '<span>' + esc(t('brief.region', { region: regionName(b.region) })) + '</span>') +
     // п42.7 (Т.423; рішення власника «У «Спорядженні»» 10.12.2026): після п42.2 премії видно лише в підказці
     // чипа «Баланс» — на дотику її немає; рядок перед вильотом
     // п52.3 (Т.497, ADR-0293 п. 4): премія — значком «¤ +N» (слова — для зчитувача і в підказці)
     (b.bonus === undefined
       ? ''
-      : '<span id="lo-bonus" title="Премія за перемогу: ' +
-        b.bonus +
-        '"><span aria-hidden="true">¤</span><span class="sr-only"> Премія за перемогу:</span> +' +
+      : '<span id="lo-bonus" title="' +
+        t('brief.bonus', { n: b.bonus }) +
+        '"><span aria-hidden="true">¤</span><span class="sr-only"> ' +
+        t('brief.bonusSr') +
+        '</span> +' +
         b.bonus +
         '</span>') +
     '</div></div>'
@@ -226,7 +230,7 @@ export function loadoutHtml(party: Party, squad: readonly Unit[], brief: Mission
         // Т.319 (#648; рішення власника «А»): кнопка на копію — «Шквал», «Шквал · Приціл»
         const w = p.id;
         const held = w === heldW && p.mod === eq?.mod;
-        const store = w === 'rifle' || held ? '' : ' · на складі ' + stockOf(party.workshop, w, p.mod);
+        const store = w === 'rifle' || held ? '' : t('loadout.inStore', { n: stockOf(party.workshop, w, p.mod) });
         return button(
           weaponPickId(s, p),
           WEAPONS[w].name + (p.mod !== undefined ? ' · ' + itemName(p.mod) : ''),
@@ -242,7 +246,10 @@ export function loadoutHtml(party: Party, squad: readonly Unit[], brief: Mission
         button(
           'btn-lo-m-' + s.id + '-' + m,
           '',
-          itemName(m) + ': ' + WEAPON_MOD_EFFECTS[m] + (eq?.mod === m ? ' · зняти — на склад' : ' · на складі ' + party.workshop.store[m]),
+          itemName(m) +
+            ': ' +
+            WEAPON_MOD_EFFECTS[m] +
+            (eq?.mod === m ? t('loadout.unequip') : t('loadout.inStore', { n: party.workshop.store[m] })),
           ' class="lo-weapon lo-pic" aria-pressed="' + (eq?.mod === m) + '"',
           pic(m)
         )
@@ -255,13 +262,13 @@ export function loadoutHtml(party: Party, squad: readonly Unit[], brief: Mission
       .map((a) =>
         button(
           'btn-lo-a-' + s.id + '-' + a,
-          a === 'none' ? 'без' : '',
+          a === 'none' ? t('loadout.noArmor') : '',
           a === 'none'
-            ? 'Без броні (AP ' + bare + ')'
+            ? t('loadout.noArmorTitle', { ap: bare })
             : itemName(a === 'light' ? 'light-armor' : 'armor') +
                 ': ' +
                 (a === 'light' ? lightArmorEffect(bare) : armorEffect(bare)) +
-                (a === armor ? '' : ' · на складі ' + party.workshop.store[a === 'light' ? 'light-armor' : 'armor']),
+                (a === armor ? '' : t('loadout.inStore', { n: party.workshop.store[a === 'light' ? 'light-armor' : 'armor'] })),
           ' class="lo-weapon' + (a === 'none' ? '' : ' lo-pic') + '" aria-pressed="' + (a === armor) + '"',
           a === 'none' ? '' : pic(a === 'light' ? 'light-armor' : 'armor')
         )
@@ -276,7 +283,7 @@ export function loadoutHtml(party: Party, squad: readonly Unit[], brief: Mission
         itemTileHtml(
           'btn-lo-i-' + s.id + '-' + item,
           { item, on, stock, px: LOADOUT_TILE_PX },
-          itemName(item) + (on ? ' · зняти — на склад' : ' · видати · на складі ' + stock)
+          itemName(item) + (on ? t('loadout.unequip') : t('loadout.issue', { n: stock }))
         ),
       ];
     });
@@ -304,13 +311,18 @@ export function loadoutHtml(party: Party, squad: readonly Unit[], brief: Mission
       s.hp +
       '/' +
       s.maxHp +
-      '</span></div><div class="lo-row lo-wpn"><span class="sr-only">Зброя:</span> ' +
+      '</span></div><div class="lo-row lo-wpn"><span class="sr-only">' +
+      t('loadout.sr.weapon') +
+      '</span> ' +
       weapons +
       '</div>' +
-      (mods === '' ? '' : '<div class="lo-row"><span class="sr-only">Модуль:</span> ' + mods + '</div>') +
-      (armors.length > 1 ? '<div class="lo-row"><span class="sr-only">Броня:</span> ' + armors.join('') + '</div>' : '') +
-      '<div class="lo-row lo-items"><span class="sr-only">Предмети:' +
-      (items.length > 0 ? '' : ' на складі нічого') +
+      (mods === '' ? '' : '<div class="lo-row"><span class="sr-only">' + t('loadout.sr.mod') + '</span> ' + mods + '</div>') +
+      (armors.length > 1
+        ? '<div class="lo-row"><span class="sr-only">' + t('loadout.sr.armor') + '</span> ' + armors.join('') + '</div>'
+        : '') +
+      '<div class="lo-row lo-items"><span class="sr-only">' +
+      t('loadout.sr.items') +
+      (items.length > 0 ? '' : t('loadout.sr.empty')) +
       '</span> ' +
       items.join('') +
       '<span class="lo-slot" aria-hidden="true"></span>'.repeat(Math.max(0, LOADOUT_SLOTS - items.length)) +
@@ -318,14 +330,16 @@ export function loadoutHtml(party: Party, squad: readonly Unit[], brief: Mission
     );
   });
   return (
-    '<div class="panel screen-dialog"><h2 id="loadout-title" tabindex="-1">Спорядження перед вильотом</h2>' +
+    '<div class="panel screen-dialog"><h2 id="loadout-title" tabindex="-1">' +
+    t('loadout.title') +
+    '</h2>' +
     briefHtml(brief) + // п35.3 (Т.360): смуга брифінгу — сцена місії, назва й район
     // п24.2 (ADR-0201; 220 (г)): картки прокручуються, «Висадити загін» і «Скасувати» закріплені внизу вікна
     '<div class="lo-cards">' +
     cards.join('') +
     '</div><div class="lo-actions">' +
-    button('btn-deploy', 'Висадити загін', 'Почати бій цим загоном') +
-    button('btn-deploy-cancel', 'Скасувати', 'Закрити вікно без бою · Esc') +
+    button('btn-deploy', t('loadout.deploy'), t('loadout.deployTitle')) +
+    button('btn-deploy-cancel', t('loadout.cancel'), t('loadout.cancelTitle')) +
     '</div></div>'
   );
 }
@@ -409,9 +423,9 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
     };
   }
 
-  function open(next: () => void, t?: BriefTarget): void {
+  function open(next: () => void, brief?: BriefTarget): void {
     go = next;
-    target = t ?? null;
+    target = brief ?? null;
     deps.box.classList.remove('hidden');
     render();
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- п53.3: render() закриває вікно (go = null), якщо загону не зібрати

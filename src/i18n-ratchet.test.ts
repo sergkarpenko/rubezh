@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import ts from 'typescript';
 
 /** Записане число; змінюється лише вниз (`main` `d7b3f47` — 3 472; п55.2, перші екрани — 3 374; з регулярними виразами — 3 377; п55.3а, геосцена — 3 095). */
-const CYRILLIC_LITERALS = 3095;
+const CYRILLIC_LITERALS = 2848;
 
 const SOURCES = import.meta.glob<string>(['./**/*.ts', '!./**/*.test.ts', '!./ui/i18n/uk/**', '!./**/*.d.ts'], {
   query: '?raw',

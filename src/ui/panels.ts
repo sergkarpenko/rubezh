@@ -28,7 +28,6 @@ import {
   MAX_FIGHTERS,
   RANGE_PROFILES,
   assignFighter,
-  baseWhere,
   startIntercept,
   hangarPos,
   fighterInBattle,
@@ -37,7 +36,7 @@ import {
   startRepair,
   type Fighter,
 } from '../core/intercept';
-import { REGION_IDS, REGION_NAMES, totalTrust, type RegionId } from '../core/regions';
+import { REGION_IDS, totalTrust, type RegionId } from '../core/regions';
 import { drawRegionsLayer, regionRect, trustColor } from './regions-panel';
 import { renderRegionCard } from './region-card';
 import { drawIncidentsLayer, incidentBlockReason } from './incidents-panel';
@@ -89,7 +88,9 @@ import { careerPathHtml, chevronHtml, roleLabel } from './roles';
 import { GCELL } from './grid';
 import { geoEventText, type LogCat } from './journal';
 import { renderEndScreens, renderGoalPanel, renderThreatChip } from './campaign-panel';
-import { hoursText, probeNo, ticksText } from './text';
+import { hoursText, probeNo, regionName, ticksText } from './text';
+import { t } from './i18n';
+import { fighterStatus, fighterWhere, rangeName } from './fighter-texts';
 import { REGION_BREATH_TRUST, type AmbientGeoLights, type AmbientGeoScene, type AmbientRegionEdge } from './ambient';
 
 // п20.5: ширина іконки зброї в ростері, CSS px (42 × 14)
@@ -365,25 +366,26 @@ export function createPanels(deps: PanelsDeps): Panels {
     const party = deps.getParty();
     deps.drainEcon();
     const over = deps.isGameOver();
-    el('money').textContent = over ? 'БАНКРУТ' : String(party.econ.money);
+    el('money').textContent = over ? t('fin.bankrupt') : String(party.econ.money);
     const hire = el<HTMLButtonElement>('btn-hire');
     // П11.8: ціна найму за пресетом (ADR-0058 — «легкий» 120, «норма» 100, «складний» 90).
     const preset = party.campaign.preset;
     const hireCost = hirePrice(preset, party.campaign.regions, hireCutPct(party.base)); // п23.2: бонус «Нетрі»
     // Т.7: ставки і ціна — з ядра за пресетом (урок П9.1: числа в розмітці дрейфують)
     const allowance = dailyAllowance(preset, totalTrust(party.campaign.regions), allowancePct(party.campaign)); // п19.2; п30.2
-    el('money-rate').textContent = over ? '' : '+' + allowance + '/д';
-    el('money-chip').title =
-      'Дотація ' + allowance + '/добу · премії за місію ' + missionBonus('розвідник', preset) + '/' + missionBonus('збирач', preset);
+    el('money-rate').textContent = over ? '' : t('fin.rate', { n: allowance });
+    el('money-chip').title = t('fin.title', {
+      n: allowance,
+      scout: missionBonus('розвідник', preset),
+      harvester: missionBonus('збирач', preset),
+    });
     // аудит PR #796: «＋» — знак без назви для скрінрідера; видимий текст той самий
     const plus = document.createElement('span');
     plus.setAttribute('aria-hidden', 'true');
     plus.textContent = '＋ ';
-    hire.replaceChildren(plus, 'Вербувати · ' + hireCost);
+    hire.replaceChildren(plus, t('hire.btn', { n: hireCost }));
     hire.disabled = over || party.econ.money < hireCost;
-    hire.title = hire.disabled
-      ? 'Недостатньо кредитів (ціна вербування ' + hireCost + ')'
-      : 'Новий оперативник у кінець ростеру (−' + hireCost + ')';
+    hire.title = hire.disabled ? t('hire.noMoney', { n: hireCost }) : t('hire.title', { n: hireCost });
     setWhy(hire, party.econ.money < hireCost ? hire.title : null); // Т.43
   }
 
@@ -395,7 +397,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     el('ictx').classList.toggle('hidden', f === null);
     if (f === null) return;
     el('ictx-target').textContent = f.targetId == null ? '—' : probeNo(f.targetId); // Т.218: «№N»
-    el('ictx-status').textContent = f.status;
+    el('ictx-status').textContent = fighterStatus(f.status);
     el('ictx-round').textContent = f.status === 'бій' ? String(party.intercept.round) : '—';
     el('ictx-fighter').textContent = (party.intercept.fighters.length > 1 ? f.id + ' · ' : '') + 'HP ' + f.hp + '/' + FIGHTER_MAX_HP;
     const probe = f.status === 'бій' ? party.geo.probes.find((u) => u.id === party.intercept.activeProbeId) : undefined;
@@ -455,12 +457,11 @@ export function createPanels(deps: PanelsDeps): Panels {
     forge.type = 'button';
     forge.id = 'btn-hangar-forge';
     forge.className = 'fc-forge';
-    forge.textContent =
-      '+ новий перехоплювач — у «Кузні» (є ' + interceptorCount(party.workshop, party.intercept) + ' з ' + MAX_FIGHTERS + ')';
+    forge.textContent = t('hangar.forge', { n: interceptorCount(party.workshop, party.intercept), max: MAX_FIGHTERS });
     // під час погоні й повітряного бою картина бази схована (контекст-стрічка #ictx, аудит PR #577) — посилання вимкнене
     const air = activeFighter(party) !== null;
     forge.disabled = deps.inBattle() || air;
-    if (air) forge.title = 'Під час перехоплення картина бази схована';
+    if (air) forge.title = t('hangar.airHidden');
     forge.onclick = () => deps.openForge?.();
     box.appendChild(forge);
     // аудит PR #523: сигналу вкладки на повітряний бій немає (дистанції — у середній колонці) — на початку
@@ -490,7 +491,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     body.className = 'fc-body';
     const title = document.createElement('div');
     title.className = 'fc-title';
-    title.textContent = '№' + f.id + ' · ' + REGION_NAMES[f.region];
+    title.textContent = '№' + f.id + ' · ' + regionName(f.region);
     body.appendChild(title);
     const hp = document.createElement('div');
     hp.className = 'fc-hp';
@@ -508,14 +509,14 @@ export function createPanels(deps: PanelsDeps): Panels {
     state.className = 'meta fc-state';
     state.textContent =
       (f.status === 'ремонт'
-        ? 'ремонт: ' + hoursText(((f.repairTicksLeft ?? 0) * TICK_MINUTES) / 60) // рішення власника: «ремонт: 2 год»
+        ? t('fighter.repairing', { hours: hoursText(((f.repairTicksLeft ?? 0) * TICK_MINUTES) / 60) }) // рішення власника: «ремонт: 2 год»
         : f.status === 'на базі'
           ? hurt
-            ? 'пошкоджений'
-            : 'боєготовий'
+            ? t('fighter.damaged')
+            : t('fighter.ready')
           : f.status === 'погоня'
-            ? 'погоня: ' + (f.targetId ? probeNo(f.targetId) : '?')
-            : f.status) + (f.gunModule ? ' · модуль ✓' : '');
+            ? t('fighter.chasing', { no: f.targetId ? probeNo(f.targetId) : '?' })
+            : fighterStatus(f.status)) + (f.gunModule ? t('fighter.module') : '');
     if (f.gunModule) state.id = fighterBtnId('gun-module-state', f);
     body.appendChild(state);
     card.appendChild(body);
@@ -551,10 +552,9 @@ export function createPanels(deps: PanelsDeps): Panels {
     const b = document.createElement('button');
     b.className = 'intercept';
     b.id = 'btn-hangar-chase-' + f.id;
-    b.textContent = '✦ Перехопити';
+    b.textContent = t('ops.intercept');
     b.disabled = deps.inBattle() || deps.isGameOver(); // як «✦ N» в «Операціях»: ядро пускає погоню й під час чужого бою
-    b.title =
-      'Підняти перехоплювач ' + f.id + ' з ангара «' + REGION_NAMES[f.region] + '» — до зонда ' + probeNo(u.id) + ', ' + best + ' кл.';
+    b.title = t('hangar.chase', { id: f.id, region: regionName(f.region), no: probeNo(u.id), d: best });
     b.onclick = () => {
       if (deps.inBattle()) return;
       try {
@@ -573,13 +573,11 @@ export function createPanels(deps: PanelsDeps): Panels {
     const ctx = document.createElement('div');
     ctx.className = 'meta';
     ctx.style.marginBottom = '4px';
-    ctx.textContent =
-      'Бій із зондом ' +
-      (probe ? probeNo(probe.id) : '?') +
-      ' · раунд ' +
-      party.intercept.round +
-      ' · зонд HP ' +
-      (probe ? party.intercept.probeHp[probe.id] : '?');
+    ctx.textContent = t('air.fight', {
+      no: probe ? probeNo(probe.id) : '?',
+      round: party.intercept.round,
+      hp: probe ? party.intercept.probeHp[probe.id] : '?',
+    });
     box.appendChild(ctx);
     const row = document.createElement('div');
     row.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:4px'; // п19.4: дві в ряд
@@ -587,7 +585,7 @@ export function createPanels(deps: PanelsDeps): Panels {
       const b = document.createElement('button');
       b.className = 'intercept-range';
       b.dataset.choice = c;
-      b.textContent = c + (c !== 'відступ' ? ' (~' + Math.round(RANGE_PROFILES[c].fighterHitChance * 100) + '%)' : '');
+      b.textContent = rangeName(c) + (c !== 'відступ' ? ' (~' + Math.round(RANGE_PROFILES[c].fighterHitChance * 100) + '%)' : '');
       b.disabled = deps.inBattle();
       b.onclick = () => {
         try {
@@ -606,11 +604,9 @@ export function createPanels(deps: PanelsDeps): Panels {
     const many = party.intercept.fighters.length > 1;
     const b = document.createElement('button');
     b.id = fighterBtnId('btn-repair', f);
-    b.textContent = 'Ремонт (' + FIGHTER_REPAIR_COST + ')';
+    b.textContent = t('repair.btn', { n: FIGHTER_REPAIR_COST });
     b.disabled = deps.isGameOver() || party.econ.money < FIGHTER_REPAIR_COST;
-    b.title = b.disabled
-      ? 'Недостатньо кредитів (ціна ремонту ' + FIGHTER_REPAIR_COST + ')'
-      : 'Повний HP після ремонту (−' + FIGHTER_REPAIR_COST + ')';
+    b.title = b.disabled ? t('repair.noMoney', { n: FIGHTER_REPAIR_COST }) : t('repair.title', { n: FIGHTER_REPAIR_COST });
     b.onclick = () => {
       try {
         startRepair(party.intercept, party.geo, party.econ, many ? f.id : undefined);
@@ -628,13 +624,11 @@ export function createPanels(deps: PanelsDeps): Panels {
       const warn = document.createElement('div');
       warn.className = 'mission-warn';
       warn.id = fighterBtnId('repair-warn', f);
-      warn.textContent =
-        '⚠ Ремонт не почався сам: боєготових немає, а після ремонту не лишиться на вербування (' +
-        party.econ.money +
-        ' з ' +
+      warn.textContent = t('repair.warn', {
+        money: party.econ.money,
         // аудит PR #575: поріг — той самий, що в repairRisksBankruptcy (ціна найму без знижки «Казарми», ADR-0208 «Наслідки»)
-        (FIGHTER_REPAIR_COST + hirePrice(preset, party.campaign.regions)) +
-        ').';
+        price: FIGHTER_REPAIR_COST + hirePrice(preset, party.campaign.regions),
+      });
       box.appendChild(warn);
     }
   }
@@ -648,23 +642,20 @@ export function createPanels(deps: PanelsDeps): Panels {
     if (!f.gunModule && onStore <= 0) return;
     const atBase = f.status === 'на базі';
     const why = deps.isGameOver()
-      ? 'Партію програно'
+      ? t('ops.lost')
       : deps.inBattle()
-        ? 'Під час бою недоступно'
+        ? t('base.inBattle')
         : atBase
           ? null
-          : 'Лише ' + baseWhere(f) + ': перехоплювач зараз — ' + f.status;
+          : t('module.onlyAt', { where: fighterWhere(f.region), status: fighterStatus(f.status) });
     // п39.2 (рішення власника «Як на макеті»): стан модуля — «· модуль ✓» у рядку стану, кнопка — «Модуль» / «Зняти модуль»
     const b = document.createElement('button');
     b.id = fighterBtnId(f.gunModule ? 'btn-gun-remove' : 'btn-gun-install', f);
-    b.textContent = f.gunModule ? 'Зняти модуль' : 'Модуль';
+    b.textContent = f.gunModule ? t('module.remove') : t('module.btn');
     b.disabled = why !== null;
     b.title =
-      why ??
-      (f.gunModule
-        ? 'Модуль повертається на склад'
-        : 'Встановити модуль (+' + GUN_MODULE_DAMAGE + ' пошк.): ' + gunModuleEffect() + ' · зі складу: ' + onStore);
-    b.setAttribute('aria-label', f.gunModule ? 'Зняти модуль' : 'Встановити модуль (+' + GUN_MODULE_DAMAGE + ' пошк.)');
+      why ?? (f.gunModule ? t('module.back') : t('module.install', { n: GUN_MODULE_DAMAGE, effect: gunModuleEffect(), stock: onStore }));
+    b.setAttribute('aria-label', f.gunModule ? t('module.remove') : t('module.installLabel', { n: GUN_MODULE_DAMAGE }));
     b.onclick = () => {
       try {
         if (f.gunModule) removeGunModule(party.workshop, party.intercept, many ? f.id : undefined);
@@ -689,7 +680,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     b.textContent = '⇄'; // п39.2 (рішення власника «Як на макеті»): повний опис — у підказці
     b.setAttribute('aria-expanded', String(open));
     b.disabled = deps.inBattle() || deps.isGameOver();
-    b.title = 'Призначити: перебазувати перехоплювач' + (many ? ' ' + f.id : '') + ' в ангар іншого району — одразу і безкоштовно';
+    b.title = t('assign.title', { id: many ? ' ' + f.id : '' });
     b.setAttribute('aria-label', b.title);
     b.onclick = () => {
       if (open) assignOpen.delete(f.id);
@@ -704,7 +695,7 @@ export function createPanels(deps: PanelsDeps): Panels {
       if (r === f.region) continue;
       const rb = document.createElement('button');
       rb.id = 'btn-assign-' + f.id + '-' + r;
-      rb.textContent = '→ ' + REGION_NAMES[r] + (party.campaign.regions[r].out ? ' (район вийшов)' : '');
+      rb.textContent = '→ ' + regionName(r) + (party.campaign.regions[r].out ? t('assign.out') : '');
       rb.onclick = () => {
         try {
           assignFighter(party.intercept, party.geo, f.id, r);
@@ -757,13 +748,15 @@ export function createPanels(deps: PanelsDeps): Panels {
     if (soldiers.length === 0) {
       rosterKey = null;
       box.innerHTML =
-        '<div style="color:#ff9c9c">Загін втрачено.</div>' +
+        '<div style="color:#ff9c9c">' +
+        t('roster.lost') +
+        '</div>' +
         (party.econ.money >= hirePrice(party.campaign.preset, party.campaign.regions, hireCutPct(party.base))
-          ? '<div class="meta">Вербування доступне — кнопка «＋ Вербувати».</div>' // п42.2: підпис кнопки — ADR-0281
-          : '<div class="meta">Кредитів на вербування немає.</div>');
+          ? '<div class="meta">' + t('roster.canHire') + '</div>' // п42.2: підпис кнопки — ADR-0281
+          : '<div class="meta">' + t('roster.noMoney') + '</div>');
       return;
     }
-    const headText = soldiers.length + ' оперативників (' + readyN + ' боєготових)';
+    const headText = t('roster.head', { n: soldiers.length, ready: readyN });
     // п30.5 (ADR-0250; рішення власника «Як в ADR»): доктрина зі щаблем і клятва загону
     const dec = squadDecisionLine(party.campaign);
     const rows = soldiers.map((s) => {
@@ -794,9 +787,10 @@ export function createPanels(deps: PanelsDeps): Panels {
         // п34.2 (Т.351, ADR-0267 Т6; 217 (б)): броня («Панцир», важка броня) — той самий щит із числом, що в смузі бою;
         // пробіл перед щитом — textContent «HP 10/10 1», а не «HP 10/101» (rosterRows у e2e/mirror.ts, аудит PR #699)
         (s.armor !== undefined && s.armor > 0
-          ? ' ' + armorShieldHtml(s.armor).replace('aria-hidden="true"', 'role="img" aria-label="броня ' + s.armor + '"')
+          ? ' ' +
+            armorShieldHtml(s.armor).replace('aria-hidden="true"', 'role="img" aria-label="' + t('roster.armor', { n: s.armor }) + '"')
           : '') +
-        (heal !== undefined ? '<span class="meta">лікарня: ' + ticksText(heal) + '</span>' : '') +
+        (heal !== undefined ? '<span class="meta">' + t('roster.hospital', { ticks: ticksText(heal) }) + '</span>' : '') +
         // п20.5 (ADR-0169; рішення власника «Б. + ростер «Загін»»): мальована іконка зброї бійця
         weaponIconHtml(weaponIdOf(s.weapon) ?? 'rifle', ROSTER_WEAPON_W, 'wpn-icon s-wpn') +
         '<span class="kills">⚔ ' +
@@ -825,18 +819,18 @@ export function createPanels(deps: PanelsDeps): Panels {
           inner: itemTileInner(tile),
           // аудит PR #831: вимкнена плитка — причина і в aria-label (він перекриває назву для читача екрана)
           label: otherArmor
-            ? itemName(itemId) + ' — оперативник уже в броні, спершу зніміть її'
+            ? t('equip.otherArmorLabel', { name: itemName(itemId) })
             : !on && tile.stock <= 0
-              ? itemName(itemId) + ' — немає на складі, замовте в «Кузні»'
+              ? t('equip.noStockLabel', { name: itemName(itemId) })
               : itemTileLabel(tile),
           disabled: busy || otherArmor || (!on && party.workshop.store[itemId] <= 0),
           title: on
-            ? 'Зняти «' + itemName(itemId) + '» — назад на склад'
+            ? t('equip.remove', { name: itemName(itemId) })
             : otherArmor
-              ? 'Оперативник уже в броні — спершу зніміть її'
+              ? t('equip.otherArmor')
               : party.workshop.store[itemId] > 0
-                ? 'Спорядити «' + itemName(itemId) + '» зі складу — ' + itemEffect(itemId, s, eq)
-                : '«' + itemName(itemId) + '» немає на складі — замовте в «Кузні»',
+                ? t('equip.put', { name: itemName(itemId), effect: itemEffect(itemId, s, eq) })
+                : t('equip.noStock', { name: itemName(itemId) }),
         };
       });
       return { s, className, html, tiles };
@@ -872,19 +866,19 @@ export function createPanels(deps: PanelsDeps): Panels {
       const eqRow = document.createElement('div');
       eqRow.className = 'meta eq-row';
       eqRow.style.marginBottom = '4px';
-      for (const t of tiles) {
+      for (const tile of tiles) {
         const b = document.createElement('button');
-        b.id = t.id;
+        b.id = tile.id;
         b.className = 'itm-tile';
-        b.setAttribute('aria-pressed', String(t.on));
-        b.innerHTML = t.inner;
-        b.setAttribute('aria-label', t.label);
-        b.disabled = t.disabled;
-        b.title = t.title;
+        b.setAttribute('aria-pressed', String(tile.on));
+        b.innerHTML = tile.inner;
+        b.setAttribute('aria-label', tile.label);
+        b.disabled = tile.disabled;
+        b.title = tile.title;
         b.onclick = () => {
           try {
-            if (t.on) unequipItem(party.workshop, s, t.itemId);
-            else equipItem(party.workshop, s, t.itemId);
+            if (tile.on) unequipItem(party.workshop, s, tile.itemId);
+            else equipItem(party.workshop, s, tile.itemId);
           } catch (e) {
             deps.journal('✗ ' + (e as Error).message, 'lose', 'base');
           }
@@ -901,11 +895,11 @@ export function createPanels(deps: PanelsDeps): Panels {
   function renderCampaign(): void {
     const party = deps.getParty();
     renderThreatChip(party);
-    el('campaign-progress').textContent = 'Д' + geoDay(party.geo); // п18.3: без «/30» — таймера 30 діб немає (рішення власника «А. Мінімум»)
+    el('campaign-progress').textContent = t('save.day', { day: geoDay(party.geo) }); // п18.3: без «/30» — таймера 30 діб немає (рішення власника «А. Мінімум»)
     el('campaign-progress').classList.toggle('hidden', deps.inBattle());
     // п33.2 (ADR-0265 п. 7): чип щабля «Нової гри+» — лише в НГ+ і поза боєм, як чип доби
     const tier = ngTier(party.campaign);
-    el('ng-plus').textContent = 'НГ+' + tier;
+    el('ng-plus').textContent = t('chip.ng', { n: tier });
     el('ng-plus').classList.toggle('hidden', tier === 0 || deps.inBattle());
     renderGoalPanel(party);
     // П8.3a: endless (рішення власника 2026-10-15) — «Грати далі» ховає екран,

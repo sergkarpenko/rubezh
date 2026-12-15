@@ -23,7 +23,6 @@ import {
   INFIRMARY_NEAR_BARRACKS_PCT,
   POST_TURRET_HP,
   SENSOR_BONUS_CAP,
-  ROOMS,
   buildBlocker,
   buildPrice,
   demolishRoom,
@@ -40,6 +39,7 @@ import type { LogCat } from './journal';
 import { labCardClick, labCardHtml, newLabCardState, type LabCardState } from './research-panel';
 import { alchemyCardHtml, forgeCardClick, forgeCardHtml, forgeGroupOf, newForgeCardState, type ForgeCardState } from './workshop-panel';
 import { hoursText } from './text';
+import { t } from './i18n';
 import { tabsBottom } from './geo-tabs';
 import bgUrl from '../../assets/base-bg.webp';
 import roomsUrl from '../../assets/base-rooms.webp';
@@ -80,11 +80,13 @@ const GEO_VIEW_KEY = 'rubezh.settings.geo-view';
 export type GeoView = 'city' | 'base';
 
 const ROMAN = ['', 'I', 'II', 'III'];
-const pct = (k: number): string => Math.round(k * 100) + ' %';
+const pct = (k: number): string => t('base.pct', { n: Math.round(k * 100) });
+/** Назва приміщення мовою інтерфейсу (ядро — `ROOMS[kind].name`, українською). */
+const roomName = (kind: RoomKind): string => t(`room.${kind}`);
 
 // Назва з рівнем: «Котельня II»; приміщення з одним рівнем («Кузня») — без числа.
 export function roomTitle(kind: RoomKind, level: number): string {
-  return ROOMS[kind].name + (roomMaxLevel(kind) > 1 ? ' ' + ROMAN[level] : '');
+  return roomName(kind) + (roomMaxLevel(kind) > 1 ? ' ' + ROMAN[level] : '');
 }
 
 // Ефект одного приміщення виду kind на рівні level (числа — з констант ядра; тексти карток — питання п25.4).
@@ -92,41 +94,42 @@ export function roomEffectText(kind: RoomKind, level: number): string {
   const l = Math.max(1, level);
   switch (kind) {
     case 'lab':
-      return l >= 2 ? '+1 слот лабораторії (четвертий)' : 'протоколи техномантів';
+      return l >= 2 ? t('room.fx.lab2') : t('room.fx.lab');
     case 'forge':
-      return 'вироби, зброя, перехоплювачі';
+      return t('room.fx.forge');
     case 'boiler':
-      return '«Кузня» −' + pct(BOILER_TICKS_CUT * l) + ' часу замовлення; біля «Кузні» — ще −' + pct(BOILER_NEAR_FORGE_CUT);
+      return t('room.fx.boiler', { cut: pct(BOILER_TICKS_CUT * l), near: pct(BOILER_NEAR_FORGE_CUT) });
     case 'alchemy':
-      return (
-        (l >= 2 ? 'дві порції за раз' : 'алхімік варить витратники') +
-        '; біля «Лабораторії» — варіння −' +
-        (100 - ALCHEMY_NEAR_LAB_PCT) +
-        ' %'
-      );
+      return t('room.fx.alchemy', { head: l >= 2 ? t('room.fx.alchemy2') : t('room.fx.alchemy1'), n: 100 - ALCHEMY_NEAR_LAB_PCT });
     case 'infirmary':
-      return 'одужання −' + INFIRMARY_CUT_PCT * l + ' %; біля «Казарми» — ще −' + (100 - INFIRMARY_NEAR_BARRACKS_PCT) + ' %';
+      return t('room.fx.infirmary', { n: INFIRMARY_CUT_PCT * l, near: 100 - INFIRMARY_NEAR_BARRACKS_PCT });
     case 'barracks':
-      return 'найм −' + BARRACKS_HIRE_CUT_PCT * l + ' % (разом до −' + HIRE_CUT_CAP_PCT + ' %), новобранець за рівень';
+      return t('room.fx.barracks', { n: BARRACKS_HIRE_CUT_PCT * l, cap: HIRE_CUT_CAP_PCT });
     case 'sensor':
-      return 'радар бази +1 за рівень; на першому поверсі — ще +1 (разом до +' + SENSOR_BONUS_CAP + ')';
+      return t('room.fx.sensor', { cap: SENSOR_BONUS_CAP });
     case 'post':
-      return 'турель у штурмі вузла, ' + POST_TURRET_HP[l - 1] + ' HP';
+      return t('room.fx.post', { hp: POST_TURRET_HP[l - 1] });
   }
 }
 
 // Ефект у плитці вибору на вільному місці — коротко, щоб картка поверх картини (iPad в альбомі: картина 514 × 287 px)
 // вміщалась без прокрутки (ADR-0207 п. 16); повний текст — у картці збудованого приміщення.
-const TILE_EFFECT: Record<RoomKind, string> = {
-  lab: 'протоколи',
-  forge: 'вироби',
-  boiler: '«Кузня» −' + pct(BOILER_TICKS_CUT) + ' часу',
-  alchemy: 'варить витратники',
-  infirmary: 'одужання −' + INFIRMARY_CUT_PCT + ' %',
-  barracks: 'найм −' + BARRACKS_HIRE_CUT_PCT + ' %, новобранець',
-  sensor: 'радар бази +1',
-  post: 'турель у штурмі',
-};
+function tileEffect(kind: RoomKind): string {
+  switch (kind) {
+    case 'boiler':
+      return t('room.tile.boiler', { cut: pct(BOILER_TICKS_CUT) });
+    case 'infirmary':
+      return t('room.tile.infirmary', { n: INFIRMARY_CUT_PCT });
+    case 'barracks':
+      return t('room.tile.barracks', { n: BARRACKS_HIRE_CUT_PCT });
+    case 'lab':
+    case 'forge':
+    case 'alchemy':
+    case 'sensor':
+    case 'post':
+      return t(`room.tile.${kind}`);
+  }
+}
 
 // Скільки лишилось будувати: «18 год» (тік — 30 хв).
 export function buildLeftText(ticksLeft: number): string {
@@ -173,9 +176,9 @@ function spriteStyle(cell: number): string {
 // Підпис місця (і aria-label): «Котельня I», «Будується: Лазарет I · 18 год», «Вільне місце».
 export function placeLabel(plan: BasePlan, place: number): string {
   const b = plan.build;
-  if (b !== null && b.place === place) return 'Будується: ' + roomTitle(b.kind, b.level) + ' · ' + buildLeftText(b.ticksLeft);
+  if (b !== null && b.place === place) return t('base.building', { name: roomTitle(b.kind, b.level) }) + ' · ' + buildLeftText(b.ticksLeft);
   const r = plan.places[place];
-  return r === null ? 'Вільне місце' : roomTitle(r.kind, r.level);
+  return r === null ? t('base.free') : roomTitle(r.kind, r.level);
 }
 
 function placesHtml(plan: BasePlan, selected: number | 'dock' | null): string {
@@ -196,10 +199,8 @@ function placesHtml(plan: BasePlan, selected: number | 'dock' | null): string {
       p +
       // п41.6 (Т.412): вид приміщення — підсвітка поради Яреми про «Лабораторію» (src/ui/tutorial.ts)
       (r !== null ? '" data-kind="' + r.kind : '') + // і під час покращення (аудит PR #788)
-      '" aria-label="Місце ' +
-      (p + 1) +
-      ': ' +
-      esc(label) +
+      '" aria-label="' +
+      esc(t('base.placeLabel', { n: p + 1, label })) +
       '" style="' +
       rectStyle(BASE_PLACE_RECTS[p]) +
       '">' +
@@ -214,9 +215,13 @@ function placesHtml(plan: BasePlan, selected: number | 'dock' | null): string {
   html +=
     '<button type="button" class="bv-dock' +
     (selected === 'dock' ? ' sel' : '') +
-    '" id="bv-dock" aria-label="Док: перехоплювачі" style="' +
+    '" id="bv-dock" aria-label="' +
+    t('base.dockLabel') +
+    '" style="' +
     rectStyle(BASE_DOCK_RECT) +
-    '"><span class="bv-name">Док · перехоплювачі</span></button>';
+    '"><span class="bv-name">' +
+    t('base.dock') +
+    '</span></button>';
   return html;
 }
 
@@ -265,16 +270,16 @@ function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean, 
   const preset = party.campaign.preset;
   const floor = placeFloor(place) + 1;
   // extra — кнопка в рядку заголовка (широка картка п25.4: «Покращити»)
-  const head = (t: string, extra = ''): string =>
+  const head = (title: string, extra = ''): string =>
     '<div class="bv-card-head"><b>' +
-    esc(t) +
-    '</b><span class="meta">місце ' +
-    (place + 1) +
-    ' · поверх ' +
-    floor +
+    esc(title) +
+    '</b><span class="meta">' +
+    t('base.where', { n: place + 1, floor }) +
     '</span>' +
     extra +
-    '<button type="button" class="bv-close" id="bv-close" aria-label="Закрити картку">✕</button></div>';
+    '<button type="button" class="bv-close" id="bv-close" aria-label="' +
+    t('base.closeCard') +
+    '">✕</button></div>';
   const b = plan.build;
   // аудит PR #577: покращення «Лабораторії» чи «Алхімічної» — доба, а рівень I працює (ADR-0208); широка картка
   // лишається з рядком будівництва над вмістом
@@ -282,10 +287,8 @@ function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean, 
   if (b !== null && upRoom !== null && WIDE_ROOMS.includes(upRoom.kind)) {
     const h =
       head(roomTitle(upRoom.kind, upRoom.level)) +
-      '<div class="meta" id="bv-upgrading">Будується: ' +
-      esc(roomTitle(b.kind, b.level)) +
-      ' · готове через ' +
-      buildLeftText(b.ticksLeft) +
+      '<div class="meta" id="bv-upgrading">' +
+      t('base.upgrading', { name: esc(roomTitle(b.kind, b.level)), left: buildLeftText(b.ticksLeft) }) +
       '</div>';
     if (upRoom.kind === 'lab') return h + labCardHtml(party, rc.lab, busy, '');
     if (upRoom.kind === 'forge') return h + forgeCardHtml(party, rc.forge, busy, '');
@@ -293,10 +296,9 @@ function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean, 
   }
   if (b !== null && b.place === place) {
     return (
-      head('Будується: ' + roomTitle(b.kind, b.level)) +
-      '<div class="meta">Готове через ' +
-      buildLeftText(b.ticksLeft) +
-      ' (будівництво — доба). ' +
+      head(t('base.building', { name: roomTitle(b.kind, b.level) })) +
+      '<div class="meta">' +
+      t('base.readyIn', { left: buildLeftText(b.ticksLeft) }) +
       esc(roomEffectText(b.kind, b.level)) +
       '</div>'
     );
@@ -308,13 +310,12 @@ function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean, 
     const tiles = BUILD_KINDS.map((kind, i) => {
       const price = prices[i];
       const why =
-        buildBlocker(plan, party.research, place, kind) ??
-        (price !== undefined && money < price ? 'Недостатньо кредитів (ціна ' + price + ')' : null);
+        buildBlocker(plan, party.research, place, kind) ?? (price !== undefined && money < price ? t('base.noMoney', { n: price }) : null);
       return buttonHtml(
         {
           id: 'bv-build-' + kind,
-          text: ROOMS[kind].name + (price !== undefined ? ' — ' + price + ' кр.' : ''),
-          sub: TILE_EFFECT[kind],
+          text: roomName(kind) + (price !== undefined ? t('base.price', { n: price }) : ''),
+          sub: tileEffect(kind),
           why,
           cls: 'bv-tile',
         },
@@ -324,14 +325,12 @@ function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean, 
     }).join('');
     // причина — один рядок над плитками (на дотику title не видно, ui.md «Т.100»)
     const why =
-      plan.build !== null
-        ? buildBlocker(plan, party.research, place, BUILD_KINDS[0])!
-        : poor
-          ? 'Недостатньо кредитів на частину приміщень (баланс ' + money + ')'
-          : null;
+      plan.build !== null ? buildBlocker(plan, party.research, place, BUILD_KINDS[0])! : poor ? t('base.noMoneySome', { n: money }) : null;
     return (
-      head('Вільне місце') +
-      '<div class="meta">Будівництво — доба, одне за раз; кредити — одразу.</div>' +
+      head(t('base.free')) +
+      '<div class="meta">' +
+      t('base.buildNote') +
+      '</div>' +
       (why !== null && !busy ? '<div class="btn-why">' + esc(why) + '</div>' : '') +
       '<div class="bv-tiles">' +
       tiles +
@@ -347,10 +346,10 @@ function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean, 
     const price = buildPrice(plan, party.research, place, room.kind, preset);
     const blocker = buildBlocker(plan, party.research, place, room.kind);
     const poor = blocker === undefined && price !== undefined && money < price;
-    const why = blocker ?? (poor ? 'Бракує кредитів' : null);
+    const why = blocker ?? (poor ? t('base.poor') : null);
     const b: CardButton = {
       id: 'bv-upgrade',
-      text: 'Покращити до ' + ROMAN[room.level + 1] + (price !== undefined ? ' — ' + price + ' кр.' : ''),
+      text: t('base.upgrade', { level: ROMAN[room.level + 1] }) + (price !== undefined ? t('base.price', { n: price }) : ''),
       why,
       cls: 'research',
     };
@@ -367,9 +366,9 @@ function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean, 
   // «Лабораторію» і «Кузню» не зносять (ADR-0208)
   if (room.kind !== 'lab' && room.kind !== 'forge') {
     actions = confirm
-      ? buttonHtml({ id: 'bv-demolish-yes', text: 'Знести без повернення кредитів', why: null, cls: 'danger' }, busy) +
-        buttonHtml({ id: 'bv-demolish-no', text: 'Скасувати', why: null }, false)
-      : buttonHtml({ id: 'bv-demolish', text: 'Знести', why: null }, busy);
+      ? buttonHtml({ id: 'bv-demolish-yes', text: t('base.demolishYes'), why: null, cls: 'danger' }, busy) +
+        buttonHtml({ id: 'bv-demolish-no', text: t('common.cancel'), why: null }, false)
+      : buttonHtml({ id: 'bv-demolish', text: t('base.demolish'), why: null }, busy);
   }
   if (!wide) {
     const a = up + actions;
@@ -579,9 +578,9 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
     render();
   }
 
-  function place(t: boolean): void {
-    tabbed = t;
-    const home = t ? document.getElementById('base-slot') : document.getElementById('geo-stage');
+  function place(tab: boolean): void {
+    tabbed = tab;
+    const home = tab ? document.getElementById('base-slot') : document.getElementById('geo-stage');
     if (home !== null && view.parentElement !== home) {
       home.appendChild(view);
       scrolled = false;
