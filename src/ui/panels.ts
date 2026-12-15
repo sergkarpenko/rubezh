@@ -46,7 +46,7 @@ import type { IncidentReward } from '../core/incidents';
 import { canIntercept, fighterReady, renderOperations, secondTargets } from './operations-panel';
 import fighterCardsUrl from '../../assets/fighter-cards.png'; // п39.5: перехоплювач «Ангара» — готовий і пошкоджений (Gemini)
 // п28.2: умови перехоплення й цілей — у модулі панелі «Операції»; тут — для чинних імпортів
-export { fighterReady, nearestReady, secondTargets } from './operations-panel';
+export { fighterReady, nearestReady } from './operations-panel';
 import { dailyAllowance, hirePrice, missionBonus } from '../core/economy';
 import { radarRange } from '../core/research';
 import { allowancePct, ngTier } from '../core/campaign';
@@ -95,7 +95,7 @@ import { REGION_BREATH_TRUST, type AmbientGeoLights, type AmbientGeoScene, type 
 // п20.5: ширина іконки зброї в ростері, CSS px (42 × 14)
 export const ROSTER_WEAPON_W = 42;
 // п44.4 (Т.438, ADR-0284): картинка предмета на кнопці спорядження ростера, CSS px (аркуш item-icons.png)
-export const ROSTER_ITEM_PX = 32; // п45.2 (Т.443): плитка М1 — сім в один ряд колонки 284 px
+const ROSTER_ITEM_PX = 32; // п45.2 (Т.443): плитка М1 — сім в один ряд колонки 284 px
 // п21.4 (ADR-0178): сторона аватара (бюст у кільці) в рядку ростера, CSS px — рішення власника «Б. Більші» (40 / 32 / 32)
 export const ROSTER_AVATAR = 40;
 

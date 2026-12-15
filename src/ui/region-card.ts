@@ -40,7 +40,7 @@ export function regionAtPoint(
 }
 
 /** Підказка картки — текст колишньої підказки рядка панелі «Райони» (п23.2, п30.3, п30.5), без змін. */
-export function regionTitle(party: Party, id: RegionId): string {
+function regionTitle(party: Party, id: RegionId): string {
   const r = party.campaign.regions[id];
   if (r.out) return REGION_NAMES[id] + ': район вийшов — дотації немає';
   const bonus = bonusActive(party.campaign.regions, id);
@@ -58,7 +58,7 @@ export function regionTitle(party: Party, id: RegionId): string {
 }
 
 /** Розмітка картки району: числа — з ядра на момент показу (ADR-0281, «Перелік»). */
-export function regionCardHtml(party: Party, id: RegionId): string {
+function regionCardHtml(party: Party, id: RegionId): string {
   const r = party.campaign.regions[id];
   const bonus = bonusActive(party.campaign.regions, id);
   const stars = r.patron ? '★★' : '★';

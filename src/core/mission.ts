@@ -62,11 +62,11 @@ import { applyBroods, missionBrood, type BroodId } from './broods';
 import { regionOf, type RegionId } from './regions';
 import type { IncidentReward, IncidentsState, IncidentType } from './incidents';
 import { districtRelief, zoneCells } from './district-map';
-import { AMBUSH_CHANCE, AMBUSH_MAX, MISSION_CORNERS, missionLanding, mirrorZone, type Landing } from './landing';
+import { AMBUSH_MAX, MISSION_CORNERS, missionLanding, mirrorZone, type Landing } from './landing';
 import type { DifficultyPreset } from './campaign';
 
 // п26.4: висадка за сідом — модуль landing.ts (його підміняють UI-тести сторінки, main.ui.test.ts)
-export { AMBUSH_CHANCE, AMBUSH_MAX, MISSION_CORNERS, missionLanding, mirrorZone, type Landing };
+export { missionLanding, mirrorZone };
 
 export const MISSION_MAP_W = 20;
 export const MISSION_MAP_H = 20;
@@ -785,7 +785,7 @@ export function riftZone(): Vec2[] {
   return escortZone();
 }
 
-export function makeCourier(pos: Vec2, index: number, seed: number, ap: number): Unit {
+function makeCourier(pos: Vec2, index: number, seed: number, ap: number): Unit {
   const u = makeEnemy('hound', COURIER_ID, index, pos, seed);
   u.hp = COURIER_HP;
   u.maxHp = COURIER_HP;

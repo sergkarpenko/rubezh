@@ -222,7 +222,6 @@ function drawPixelSprite(ctx: CanvasRenderingContext2D, def: PixelSprite, cx: nu
 // ноги — на UNIT_FEET_DY нижче центру клітинки, фігура росте вгору в межах клітинки
 // (було 44 × 44 nearest-neighbor, ADR-0068); геометрія — UNIT_DRAW і unitFrameOrigin у ядрі.
 export const ATLAS_FRAME = 96; // кадр атласу, px
-export const ATLAS_COLS = 5; // кадри пози: idle, walk1, walk2, fire, death (п21.6: атлас — 7 стовпців, ATLAS_AIM_COL)
 export const ATLAS_UNIT = UNIT_DRAW; // сторона кадру на полі (Т.132: 68)
 // п29.6 (ADR-0240): розмір атласа — 7 стовпців × 11 рядів (запасний шар бюста в меню на ворогові); п30.9 (ADR-0254) — 12 рядів;
 // п31.5 (Т.330, ADR-0261 п. 6) — 13: ряд 12 — цивільний (CIVILIAN_ATLAS_ROW); п31.6 (Т.331) — 14: ряд 13 — техномант;
@@ -573,7 +572,7 @@ export function drawMissionObject(ctx: CanvasRenderingContext2D, obj: MissionObj
 // п29.6: лігво матки — під маткою на LAIR_POS «Гнізда» (видно й у тумані, як точку евакуації «Ескорту»): бурштиновий
 // еліпс кодом (і без аркуша) і кадр аркуша в 1,6 раза більший за кадр бійця — щоб виглядав з-під матки (аудит PR #615)
 export const LAIR_COLOR = '#FFB454';
-export const LAIR_SCALE = 1.6;
+const LAIR_SCALE = 1.6;
 export function drawLair(ctx: CanvasRenderingContext2D, pos: { x: number; y: number }, cell: number): void {
   const cx = pos.x * cell + cell / 2;
   const cy = pos.y * cell + cell / 2;
@@ -603,7 +602,7 @@ export function drawLair(ctx: CanvasRenderingContext2D, pos: { x: number; y: num
 // одна картина на район cover, як metro-bg. Бій без району (штурм, Брама) і незавантажені ассети — як до п23.7
 // (metro-bg, metro-tiles, low-cover, вода кодом). Ліниве завантаження — той самий патерн, що initMetroTiles.
 export const DISTRICT_ROW: Readonly<Record<RegionId, number>> = { west: 0, north: 1, east: 2, south: 3 };
-export const DISTRICT_LOW_COL0 = 1;
+const DISTRICT_LOW_COL0 = 1;
 export const DISTRICT_WATER_COL = 4;
 export const DISTRICT_FEATURE_COL = 5;
 const DISTRICT_FLOOR_URL: Readonly<Record<RegionId, string>> = {
@@ -688,7 +687,7 @@ function lookFloor(look: TerrainLook | undefined): CanvasImageSource | undefined
 // Підлога коридорів — base-floor.webp cover, як підлога району. Вид клітинки — baseCellKind ядра. Без ассетів — як до п27.7.
 export const BASE_TILE_COL = { rock: 0, wall: 1, shaft: 2, room: 3 } as const;
 export const BASE_LOW_COL0 = 4;
-export const BASE_LOW_KINDS = 2;
+const BASE_LOW_KINDS = 2;
 let baseTilesImg: CanvasImageSource | null = null;
 let baseFloorImg: CanvasImageSource | null = null;
 export function initBaseTiles(load: LoadMetroAsset): void {
@@ -935,7 +934,7 @@ const HIT_GLOW_BLUR = 14;
 
 // п26.5 (ADR-0217; ADR-0213 п. 19): значок наміру ворога кодом (лінії ADR-0114, без тексту) — темний кружок
 // у верхньому лівому куті клітинки (місце знака дозору): око — у дозорі, стрілка — відступає.
-export const INTENT_R = 8;
+const INTENT_R = 8;
 export const INTENT_STEP = 18; // другий значок (відступ + дозор) — під першим, у лівому краї клітинки
 export const INTENT_BG = 'rgba(8,12,20,0.85)';
 export const INTENT_WATCH = '#ff2e88';
@@ -1044,7 +1043,6 @@ function drawSelectionBrackets(ctx: CanvasRenderingContext2D, cx: number, cy: nu
 // у верхньому правому куті клітинки. Колір смуги за часткою: зелений → бурштин →
 // червоний; число — кольори сторін (ціан «Рубіжу» / світлий пурпур Розриву, ADR-0064).
 // Ширина числа — оцінка 6px на символ (без measureText — мок-контексти jsdom, урок П6.14).
-export { HP_BAR_H, HP_BAR_W, HP_BAR_Y };
 const HP_BACKING = 'rgba(5,8,15,0.75)'; // підкладка смуги
 const HP_PLATE_BG = 'rgba(5,8,15,0.8)'; // плашка числа HP
 // число свого — pal.hpNum (п38.3, ADR-0275: акцент теми; неон — ціан «Рубіжу» #9adfff, ADR-0064)
@@ -1140,7 +1138,7 @@ export function turretMuzzle(flip: boolean, cx: number, cy: number, recoil = 0):
 // Без атласа і без RNG; загибла турель (hp 0) — лише основа, темніша.
 const TURRET_BODY = '#5d6470';
 const TURRET_EDGE = '#c9ced6';
-export function drawTurretSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
+function drawTurretSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
   const flip = u.flip === true;
   const recoil = u.recoil ?? 0;
   if (missionObjectsImg !== null) {
@@ -1214,7 +1212,7 @@ export function drawTurretSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteVie
 // п23.6 (ADR-0197; рішення власника «Кандидати ADR-0192»): цивільний «Порятунку» — силует без зброї
 // кодом до аркуша п23.7: голова, тулуб і ноги в теплому світлі вікон, руки вздовж тіла; без атласа і RNG.
 // Загиблий (hp 0) — сірий, лежить (тулуб поперек клітинки).
-export const CIVILIAN_BODY = '#d8b98a';
+const CIVILIAN_BODY = '#d8b98a';
 export const CIVILIAN_COAT = '#6f5a7a';
 export function drawCivilianSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
   const dead = u.hp <= 0;
@@ -1357,7 +1355,7 @@ export function drawSabotageCharge(
 }
 // п36.7 (ADR-0270 п. 8; кодом до сцен п36.8): ритуальне коло фіналу «Зірвати ритуал» — фіолетове кільце з рунами
 // (шість рисок по колу й трикутник усередині); зруйноване — тьмяне, розірване, без рун.
-export const RITUAL_COLOR = '#b26bff';
+const RITUAL_COLOR = '#b26bff';
 export function drawRitualCircle(ctx: CanvasRenderingContext2D, pos: { x: number; y: number }, cell: number, broken: boolean): void {
   const cx = pos.x * cell + cell / 2;
   const cy = pos.y * cell + cell / 2;
@@ -1609,7 +1607,7 @@ export function drawWard(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void
 
 // п31.6 (Т.331, ADR-0261 п. 6; 284 (а)): «Оберіг» ставиться — бульбашка виростає з третини до WARD_R і спалахує
 // контуром; за «менше руху» (ADR-0125) — на повний радіус одразу, лише проявляється. Число — уже статичним проходом.
-export function drawWardFrame(ctx: CanvasRenderingContext2D, a: WardAnim, t: number, cell: number): void {
+function drawWardFrame(ctx: CanvasRenderingContext2D, a: WardAnim, t: number, cell: number): void {
   const cx = a.at.x * cell + cell / 2;
   const cy = a.at.y * cell + cell / 2 - 4; // як drawWard
   const calm = a.calm === true;
@@ -1641,8 +1639,8 @@ export function drawUnitSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteView)
 // мапі міста, розлом на полі); руна над кур'єром — ромб з рискою кодом; розлом — пунктирні рамки зони 3 × 3 і вир
 // у центральній клітинці (видно й у тумані, як точку евакуації «Ескорту»).
 export const COURIER_COLOR = '#B36BFF';
-export const RUNE_R = 7;
-export function drawCourierRune(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+const RUNE_R = 7;
+function drawCourierRune(ctx: CanvasRenderingContext2D, x: number, y: number): void {
   ctx.save();
   ctx.fillStyle = 'rgba(10,10,18,0.85)';
   ctx.strokeStyle = COURIER_COLOR;
@@ -1689,9 +1687,9 @@ export function drawCourierRift(ctx: CanvasRenderingContext2D, cells: readonly {
 
 // --- п29.10 (ADR-0244; рішення власника «Ефекти кодом, зброя — Gemini»): ефекти другої половини Фази 29 ---
 // Кольори: пара — біло-блакитна, дим шашки — сизий, перешкоди глушника — ціан «Рубежу» з фіолетом Розриву.
-export const STEAM_COLOR = 'rgba(226,240,246,'; // + альфа і ')'
+const STEAM_COLOR = 'rgba(226,240,246,'; // + альфа і ')'
 export const SMOKE_COLOR = '#c3ccd8';
-export const SMOKE_ALPHA = 0.7; // статична хмара: юніт у ній видно крізь серпанок
+const SMOKE_ALPHA = 0.7; // статична хмара: юніт у ній видно крізь серпанок
 export const JAM_COLOR = '#7df9ff';
 export const JAM_ALT = '#b48cff';
 const SHELL_ARC = 0.9; // висота дуги снаряда — частка відстані (у клітинках), не менше клітинки
@@ -1937,7 +1935,7 @@ export function drawGeoBaseSprite(ctx: CanvasRenderingContext2D, b: BaseSprite):
 
 // п18.5 (ADR-0157; рішення власника «А. Кодом»): Брама Розриву на геосцені — пурпуровий портал
 // у клітинці біля вузла: два кільця і шість іскор; `open` false (пауза після поразки) — приглушено.
-export const GATE_COLOR = '#c45cff';
+const GATE_COLOR = '#c45cff';
 export function drawGatePortal(ctx: CanvasRenderingContext2D, g: { cx: number; cy: number; size: number; open: boolean }): void {
   const r = g.size * 0.34;
   ctx.globalAlpha = g.open ? 1 : 0.45;
@@ -1989,7 +1987,7 @@ export interface IncidentSprite {
 // порядок INCIDENT_TYPES; `convert_p31_t330.py`) — ромб із символом типу; дуга вікна — кодом, як раніше. Без аркуша — кодом.
 export const INCIDENT_ICON = 64;
 export const INCIDENT_SHEET_TYPES = 5; // клітинок на аркуші (перші п'ять INCIDENT_TYPES)
-export const INCIDENT_ICON_SCALE = 2.6; // сторона значка — 2,6 × d (ромб кодом — діагональ 2d)
+const INCIDENT_ICON_SCALE = 2.6; // сторона значка — 2,6 × d (ромб кодом — діагональ 2d)
 let incidentIconsImg: CanvasImageSource | null = null;
 export function initIncidentIcons(load: LoadMetroAsset): void {
   incidentIconsImg = null;
@@ -2647,9 +2645,9 @@ export function drawReachZone(
 // Ширина тексту — оцінка 9 px на знак (як у drawChanceLabel: без measureText, якого немає
 // в мок-контексті jsdom); текст вирівняно по центру плашки, тож похибка оцінки симетрична.
 // Порожній шлях — нічого не малюється.
-export const PATH_OK = 'rgba(127,226,160,0.95)';
-export const PATH_SHORT = 'rgba(255,156,156,0.95)';
-export const PATH_LABEL_BG = 'rgba(6,10,20,0.9)';
+const PATH_OK = 'rgba(127,226,160,0.95)';
+const PATH_SHORT = 'rgba(255,156,156,0.95)';
+const PATH_LABEL_BG = 'rgba(6,10,20,0.9)';
 const PATH_W = 4;
 const PATH_END_R = 7;
 export interface PathPreview {
@@ -2832,7 +2830,7 @@ const IMPACT_CALM_R = 6; // Т.144: нерухоме кільце влучанн
 const CLAW = '#ff3b30';
 const CLAW_LEN = 13; // півдовжина риски, px
 const CLAW_GAP = 6; // відстань між рисками, px
-export function drawClawSlash(ctx: CanvasRenderingContext2D, x: number, y: number, grow: number, alpha: number): void {
+function drawClawSlash(ctx: CanvasRenderingContext2D, x: number, y: number, grow: number, alpha: number): void {
   ctx.globalAlpha = alpha;
   ctx.strokeStyle = CLAW;
   ctx.lineWidth = 2;

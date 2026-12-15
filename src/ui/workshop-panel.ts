@@ -50,7 +50,7 @@ export const WORKSHOP_UI_ITEMS: readonly ItemId[] = [
   ...WEAPON_MOD_IDS,
 ];
 // п29.10: рецепти казана в UI — з «Димовою шашкою» (ALL_BREW_IDS ядра)
-export const BREW_UI_IDS: readonly BrewItemId[] = ALL_BREW_IDS;
+const BREW_UI_IDS: readonly BrewItemId[] = ALL_BREW_IDS;
 
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
@@ -91,7 +91,7 @@ export interface OrderButtonState {
   why: string | null; // Т.43: причина неактивності (той самий текст, що title) або null
 }
 
-export function orderButtonState(party: Party, id: ItemId, busy: boolean): OrderButtonState {
+function orderButtonState(party: Party, id: ItemId, busy: boolean): OrderButtonState {
   const def = WORKSHOP_CATALOG[id];
   const price = forgePrice(def.cost, party.campaign.preset, party.campaign.regions); // п23.2: бонус «Порт»
   const notResearched = !itemUnlocked(party.research, id);
@@ -138,7 +138,7 @@ function itemPicHtml(id: ItemId, size: number, decorative: boolean): string {
 
 // п44.2 (ADR-0284, плитка Б): рядок стану під картинкою — ціна і «×N» на складі, замок — не досліджено.
 // Аудит PR #822: виводиться з itemState (одна гілка «замок / ціна / склад»), «є N» → «×N».
-export function itemTileText(party: Party, id: ItemId): string {
+function itemTileText(party: Party, id: ItemId): string {
   const s = itemState(party, id);
   return s.cls === 'lock' ? '🔒' : s.text.replace(' · є ', ' · ×');
 }

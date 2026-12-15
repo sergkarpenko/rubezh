@@ -40,12 +40,12 @@ export interface SavePanelDeps {
 }
 
 // Т.361: слот автозбереження — окремий ключ поза трьома ручними; «Продовжити» бере найсвіжіший з чотирьох
-export const AUTO_SLOT = 'auto';
+const AUTO_SLOT = 'auto';
 export type SlotId = number | typeof AUTO_SLOT;
 const AUTO_KEY = 'rubezh.save.' + AUTO_SLOT;
 
 // Т.128 (ADR-0117, рішення власника — дослівно): рядок причини у вікні під час бою чи перехоплення
-export const SAVE_BUSY_TEXT = 'Під час бою збереження недоступне';
+const SAVE_BUSY_TEXT = 'Під час бою збереження недоступне';
 
 export interface SavePanel {
   render(): void;

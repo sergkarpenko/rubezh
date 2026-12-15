@@ -89,10 +89,10 @@ export function storySceneUrl(card: string): string | null {
   return SCENE_FILES['../../assets/scenes/' + card + '.webp'] ?? null;
 }
 
-export const SPEAKER_CELL = 160;
-export const SPEAKER_COLS = 8;
+const SPEAKER_CELL = 160;
+const SPEAKER_COLS = 8;
 /** Розмір портрета на картці, CSS px (атлас 160 — чіткий на екрані ×2). */
-export const STORY_PORTRAIT = 88;
+const STORY_PORTRAIT = 88;
 
 /** Ключ тумблера сюжетних карток у localStorage (поза сейвом): 'off' — картки не показуються (e2e і тести сторінки). */
 export const STORY_STORE_KEY = 'rubezh.settings.story';
@@ -130,7 +130,7 @@ function whyNot(party: Pick<Party, 'econ'>, fx: StoryEffect): string | undefined
 
 // аудит PR #624: фактична втрата довіри району id від вибору (ядро — patronDelta у regions.ts): ×1,5 вгору, коли
 // покровитель — інший район.
-export function storyLoss(party: Partial<Pick<Party, 'campaign'>>, id: RegionId, base: number = STORY_TRUST): number {
+function storyLoss(party: Partial<Pick<Party, 'campaign'>>, id: RegionId, base: number = STORY_TRUST): number {
   const p = party.campaign ? patronOf(party.campaign.regions) : null;
   return p !== null && p !== id ? Math.ceil((base * PATRON_LOSS_PCT) / 100) : base;
 }

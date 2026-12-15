@@ -19,7 +19,7 @@ import { LATE_VICTORIES, settleTail, validScore } from './second-goal';
 import type { Party } from './save';
 
 export const RITE_THREAT = 5; // програний чи пропущений «Обряд»
-export const RITUAL_DAYS = 2; // ритуал — кожні 2 доби від входу, поки зрадника не викрито
+const RITUAL_DAYS = 2; // ритуал — кожні 2 доби від входу, поки зрадника не викрито
 export const RITUAL_THREAT = 5;
 export const ACCUSE_TRUST = -20; // хибне звинувачення — довіра району звинуваченого
 export const ACCUSE_THREAT = 10;

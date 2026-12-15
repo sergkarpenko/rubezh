@@ -256,7 +256,7 @@ export function brewTicks(ticks: number, plan: BasePlan): number {
 // одне округлення тиків); не швидше 0,5 тіка на HP (25 %).
 export const INFIRMARY_CUT_PCT = 25;
 export const INFIRMARY_NEAR_BARRACKS_PCT = 90;
-export const HEAL_PCT_MIN = 25;
+const HEAL_PCT_MIN = 25;
 
 export function healPct(plan?: BasePlan): number {
   if (!plan) return 100;
@@ -306,7 +306,7 @@ export function postTurrets(plan: BasePlan, gateKeyTurrets: number): number[] {
 
 export type ModuleId = 'stand' | 'boiler' | 'cauldron';
 export const MODULE_IDS: readonly ModuleId[] = ['stand', 'boiler', 'cauldron'];
-export const MODULE_KIND: Record<ModuleId, RoomKind> = { stand: 'lab', boiler: 'boiler', cauldron: 'alchemy' };
+const MODULE_KIND: Record<ModuleId, RoomKind> = { stand: 'lab', boiler: 'boiler', cauldron: 'alchemy' };
 // Назви для рядків блоку і старих подій журналу 'module' (сейви v6): модуль → приміщення
 export const MODULES: Record<ModuleId, { name: string }> = {
   stand: { name: 'Лабораторія II' },
@@ -336,11 +336,6 @@ export function moduleLevel(plan: BasePlan, id: ModuleId): number {
   if (id === 'stand') return (plan.places[LAB_PLACE]?.level ?? 1) - 1;
   const p = modulePlace(plan, id);
   return p === undefined ? 0 : plan.places[p]?.kind === MODULE_KIND[id] ? plan.places[p].level : 0;
-}
-
-// Чи модуль зараз будується (на його місці).
-export function moduleBuilding(plan: BasePlan, id: ModuleId): boolean {
-  return plan.build !== null && plan.build.kind === MODULE_KIND[id] && plan.build.place === modulePlace(plan, id);
 }
 
 // Ціна наступного рівня модуля (undefined — найвищий рівень, немає місця чи йде інше будівництво).

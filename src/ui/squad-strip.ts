@@ -151,8 +151,8 @@ function itemsLabel(c: SquadCardView): string {
 }
 
 // п22.7: значки ⚡ (стимулятор) і ◈ (щит) після поділок AP; витрачений — приглушений
-export const STIM_GLYPH = '⚡';
-export const SHIELD_GLYPH = '◈';
+const STIM_GLYPH = '⚡';
+const SHIELD_GLYPH = '◈';
 function itemsHtml(c: SquadCardView): string {
   const g = (v: boolean | undefined, glyph: string, k: string): string =>
     v === undefined ? '' : '<i class="sq-it ' + k + (v ? ' on' : '') + '" aria-hidden="true">' + glyph + '</i>';

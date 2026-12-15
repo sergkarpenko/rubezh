@@ -142,7 +142,7 @@ export const QUEEN_STING: Weapon = {
 // п29.5 (ADR-0239, рішення власника «Понад сім, вузли»): промінь Вартового на 12 клітинок, лише прицільний;
 // б'є всіх бійців на лінії (`resolveAttack`, combat.ts). п29.7 (ADR-0241, рішення власника «Слабший, супровід 5»):
 // шкода 3–5 (було 4–7), раз за хід — ціна дорівнює AP Вартового (було 5 AP, двічі за хід).
-export const WARDEN_BEAM_AP = 10;
+const WARDEN_BEAM_AP = 10;
 export const WARDEN_BEAM: Weapon = {
   name: 'Промінь Серця',
   damage: [3, 5],
@@ -153,14 +153,14 @@ export const WARDEN_BEAM: Weapon = {
 
 // п30.8 (ADR-0253, рішення власника «Хвиля Голосу»): своя стрільба Аватара — промінь, як у Вартового (12 клітинок,
 // лише прицільний, б'є всіх бійців на лінії, раз за хід); особлива дія — «Хвиля Голосу» (combat.ts, `VoiceRule`).
-export const AVATAR_BEAM: Weapon = { ...WARDEN_BEAM, name: 'Промінь Голосу' };
+const AVATAR_BEAM: Weapon = { ...WARDEN_BEAM, name: 'Промінь Голосу' };
 export const AVATAR_ID = 'avatar';
 export const VOICE_EVERY = 3; // «Хвиля Голосу» — кожен 3-й хід ворогів; на другій стадії — щоходу
 export const VOICE_DAMAGE = 2; // шкоди кожному бійцю, якого бачить Аватар
 
 // п36.7 (ADR-0270 п. 7; рішення власника «Як радиш, схвалюю»): жезл культиста — техномагічний постріл здалеку
 // (не рукопашний): 2–5 на 10 клітинок, швидкий і прицільний постріл (профілі різака демона).
-export const CULTIST_STAFF: Weapon = {
+const CULTIST_STAFF: Weapon = {
   name: 'Жезл',
   damage: [2, 5],
   range: 10,
@@ -280,7 +280,7 @@ export function enemyNameStart(kind: EnemyKind, seed: number): number {
   const h = Math.imul((seed ^ ENEMY_NAME_SALT) >>> 0, 0x85ebca6b) + Math.imul(ENEMY_ORDER.indexOf(kind) + 1, 0x27d4eb2f);
   return ((h ^ (h >>> 15)) >>> 0) % ENEMY_NAMES[kind].length;
 }
-export const ENEMY_NAME_SALT = 0x5bd1e995;
+const ENEMY_NAME_SALT = 0x5bd1e995;
 
 // «<Тип> <ім'я>»: index — порядок серед свого типу від 0; пул вичерпано — ім'я + номер кола
 // («Демон Вирг 2», як `scientistName`, src/core/research.ts).

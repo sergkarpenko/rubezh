@@ -48,14 +48,14 @@ import { projectPicHtml } from './project-icon';
 export const STAFF_AVATAR = 32;
 
 // п18.5 (ADR-0157): ціна ключового протоколу в трофеях — «демон 6, гончак 3» (порядок типів ядра).
-export function trophyCostText(def: ProjectDef): string {
+function trophyCostText(def: ProjectDef): string {
   return trophyListText(def.trophies); // п22.7: спільний текст з «Алхімічною» (і трофей «чемпіон»)
 }
 
 // п22.7 (ADR-0189): тексти спеціалізацій — числа з констант ядра (урок П9.1).
 const pct = (k: number): string => Math.round(k * 100) + ' %';
 
-export const SPEC_HINT: Record<ScientistSpec, string> = {
+const SPEC_HINT: Record<ScientistSpec, string> = {
   researcher: 'очки потоку за рівнем (1 / 2 / 3)',
   alchemist: 'варить витратники в «Алхімічній»',
   mechanic: '«Кузня» швидша на ' + pct(MECHANIC_TICKS_CUT) + ' за рівень найкращого механіка',
@@ -131,7 +131,7 @@ export function projectState(party: Party, def: ProjectDef): { text: string; cls
 }
 
 // п44.3 (ADR-0284, плитка Б): рядок стану під картинкою — ціна, «✓», відсоток у роботі, замок; повний стан — у aria-label.
-export function projectTileText(s: { text: string; cls: string }): string {
+function projectTileText(s: { text: string; cls: string }): string {
   if (s.cls === 'ok') return '✓';
   if (s.cls === 'lock') return '🔒';
   if (s.cls === 'run') return s.text.replace('у роботі ', '');

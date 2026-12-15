@@ -7,9 +7,9 @@
 import { helmetSvg } from './avatar';
 import portraitsUrl from '../../assets/portraits.png';
 
-export const PORTRAIT_CELL = 96;
-export const PORTRAIT_COLS = 8;
-export const PORTRAIT_ROWS = 2;
+const PORTRAIT_CELL = 96;
+const PORTRAIT_COLS = 8;
+const PORTRAIT_ROWS = 2;
 export const PORTRAITS_PER_GENDER = 4;
 export const PORTRAIT_INSET = 2; // кільце кольору шолома (stroke 2) лишається видимим довкола бюста
 // Кільце техноманта — фіолет техномагії (`docs/design/setting.md`, «Палітра»): у штату немає кольору бійця

@@ -415,9 +415,9 @@ export const PRECISE_DAMAGE_MULT = 1.5; // шкода ×1,5 з округлен�
 export const FIELD_AID_AP_COST = 2; // «Польова допомога»: 2 AP
 export const FIELD_AID_AMOUNT = HEAL_AMOUNT; // +3 HP за правилом гелю, без гелю
 // п22.2 (ADR-0183, рішення власника «А. Підсилення дії ролі»): спеціалізації «Сержанта» в бою.
-export const BREAKTHROUGH_DASH_BONUS = 6; // «Прорив»: «Ривок» +6 AP замість +4
-export const HUNTER_DAMAGE_MULT = 2; // «Мисливець»: «Точний постріл» — шкода ×2 замість ×1,5
-export const SURGEON_AID_AMOUNT = 5; // «Хірург»: «Польова допомога» +5 HP замість +3
+const BREAKTHROUGH_DASH_BONUS = 6; // «Прорив»: «Ривок» +6 AP замість +4
+const HUNTER_DAMAGE_MULT = 2; // «Мисливець»: «Точний постріл» — шкода ×2 замість ×1,5
+const SURGEON_AID_AMOUNT = 5; // «Хірург»: «Польова допомога» +5 HP замість +3
 export const RESCUER_EXTRA_USES = 1; // «Рятівник»: «Польова допомога» двічі за бій
 
 export const EVAC_AP_COST = 2; // П15.2 (ADR-0075): «Евакуація» — 2 AP (кандидат, probe П15.5)
@@ -1686,7 +1686,7 @@ function bomberBlasts(state: GameState): void {
 
 // --- п26.4 (ADR-0216; ADR-0213 п. 16): бочки «Промзони» ---
 
-export function isBarrel(map: GameMap, c: Vec2): boolean {
+function isBarrel(map: GameMap, c: Vec2): boolean {
   return map.barrels?.has(key(c)) === true;
 }
 
@@ -1808,7 +1808,7 @@ export function plantBlock(state: GameState, u: Unit): PlantBlock | null {
 }
 
 // Індекс незакладеного заряду на клітинці (−1 — немає).
-export function plantIndex(s: SabotageRule, pos: Vec2): number {
+function plantIndex(s: SabotageRule, pos: Vec2): number {
   return s.charges.findIndex((c, i) => !s.planted[i] && c.x === pos.x && c.y === pos.y);
 }
 

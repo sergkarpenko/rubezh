@@ -76,7 +76,7 @@ export const ROOM_CELLS: Record<RoomKind | 'scaffold', number> = {
   scaffold: 8,
 };
 
-export const GEO_VIEW_KEY = 'rubezh.settings.geo-view';
+const GEO_VIEW_KEY = 'rubezh.settings.geo-view';
 export type GeoView = 'city' | 'base';
 
 const ROMAN = ['', 'I', 'II', 'III'];
@@ -117,7 +117,7 @@ export function roomEffectText(kind: RoomKind, level: number): string {
 
 // Ефект у плитці вибору на вільному місці — коротко, щоб картка поверх картини (iPad в альбомі: картина 514 × 287 px)
 // вміщалась без прокрутки (ADR-0207 п. 16); повний текст — у картці збудованого приміщення.
-export const TILE_EFFECT: Record<RoomKind, string> = {
+const TILE_EFFECT: Record<RoomKind, string> = {
   lab: 'протоколи',
   forge: 'вироби',
   boiler: '«Кузня» −' + pct(BOILER_TICKS_CUT) + ' часу',
@@ -249,17 +249,17 @@ function buttonHtml(b: CardButton, busy: boolean, whyRow = true): string {
 }
 
 // Приміщення з широкою карткою (п25.4): свій вміст замість рядка ефекту.
-export const WIDE_ROOMS: readonly RoomKind[] = ['lab', 'forge', 'alchemy'];
+const WIDE_ROOMS: readonly RoomKind[] = ['lab', 'forge', 'alchemy'];
 
 // Стан широких карток поза сейвом (вкладка, обраний протокол чи виріб, розгорнутий техномант).
 export interface RoomCardsState {
   lab: LabCardState;
   forge: ForgeCardState;
 }
-export const newRoomCardsState = (): RoomCardsState => ({ lab: newLabCardState(), forge: newForgeCardState() });
+const newRoomCardsState = (): RoomCardsState => ({ lab: newLabCardState(), forge: newForgeCardState() });
 
 // Картка місця (HTML): заголовок, рядок ефекту чи стану, кнопки. confirm — «Знести» чекає підтвердження.
-export function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean, rc: RoomCardsState = newRoomCardsState()): string {
+function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean, rc: RoomCardsState = newRoomCardsState()): string {
   const plan = party.base;
   const money = party.econ.money;
   const preset = party.campaign.preset;

@@ -120,17 +120,17 @@ export const SAVE_VERSION = 8;
 // п27.2 (ADR-0220 п. 9, ADR-0221): сейв v7 (Фази 25–26) вантажиться без черги карток — пройдені віхи показані.
 export const SAVE_VERSION_V7 = 7;
 // п25.2 (ADR-0207 п. 14, ADR-0208): сейв v6 (Фази 23–24) вантажиться з модулями на типових місцях плану.
-export const SAVE_VERSION_V6 = 6;
+const SAVE_VERSION_V6 = 6;
 // п23.4 (ADR-0192 п. 19, ADR-0195): сейв v5 (Фаза 22, п23.2–п23.3) вантажиться без інцидентів.
 export const SAVE_VERSION_V5 = 5;
 // п22.2 (ADR-0182 п. 8, ADR-0183): сейв v4 (Фази 19–21) вантажиться без гілок кар'єри.
 export const SAVE_VERSION_V4 = 4;
 // п19.2 (ADR-0159 п. 14): сейв v3 (Фаза 18) вантажиться з довірою 100 в усіх регіонах.
-export const SAVE_VERSION_V3 = 3;
+const SAVE_VERSION_V3 = 3;
 // п18.3 (ADR-0153 п. 18): сейв v2 (Фази 16–17) вантажиться з міграцією загрози.
-export const SAVE_VERSION_V2 = 2;
+const SAVE_VERSION_V2 = 2;
 // п16.2 (ADR-0147 п. 15): сейв v1 (до Фази 16) вантажиться з міграцією кар'єр.
-export const SAVE_VERSION_V1 = 1;
+const SAVE_VERSION_V1 = 1;
 export const SAVE_SLOTS = 3; // ADR-0026: три слоти, ключі rubezh.save.1..3 у main.ts
 
 // П12.6 (ADR-0064/0026): міграція ключів каталогів при завантаженні сейвів

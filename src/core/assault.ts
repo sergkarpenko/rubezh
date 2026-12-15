@@ -63,14 +63,14 @@ import { baseAssaultMap } from './base-map';
 import type { Party } from './save';
 
 export const ASSAULT_ENEMIES = 4; // ворогів у штурмі (ADR-0153 п. 16)
-export const ASSAULT_MONEY_LOSS = 0.3; // частка кредитів, втрачена в програному штурмі
+const ASSAULT_MONEY_LOSS = 0.3; // частка кредитів, втрачена в програному штурмі
 // Турелі (кандидати ADR-0156 п. 3): гвинтівка, 12 HP, 10 AP, точність 0,6. п25.5: місце — з мапи бази
 // (BASE_GATE_TURRETS, двері постів), HP турелі поста — з postTurrets (I — 12, II — 16).
 export const TURRET_HP = 12;
-export const GATE_PROJECT = 'gate-key'; // «Ключ брами» відкриває браму і турелі
+const GATE_PROJECT = 'gate-key'; // «Ключ брами» відкриває браму і турелі
 export const GATE_MAP = 24; // мапа фіналу 24 × 24 (рішення власника «А»)
 export const GATE_ENEMIES = 6;
-export const GATE_GOLEM_LIMIT = 2;
+const GATE_GOLEM_LIMIT = 2;
 export const GATE_RETRY_MINUTES = 1440; // повтор фіналу через добу
 export const GATE_ZONE_CENTER: Vec2 = { x: 21, y: 21 };
 export const GATE_SPAWN: Vec2[] = [

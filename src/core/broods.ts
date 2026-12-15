@@ -40,7 +40,7 @@ export const REGION_BROODS: Readonly<Record<RegionId, BroodRule>> = {
 // Штурм бази — один виводок за сідом; Брама — кожен ворог свого виводку за сідом.
 export const ASSAULT_BROOD: BroodRule = 'seed';
 
-export const BROOD_SALT = 0x2545f491;
+const BROOD_SALT = 0x2545f491;
 
 // Чемпіон (ADR-0182 п. 15): з загрози CHAMPION_THREAT, з імовірністю CHAMPION_CHANCE за сідом.
 export const CHAMPION_THREAT = 40;

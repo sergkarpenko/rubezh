@@ -24,7 +24,7 @@ import { readySoldiers, type Roster } from './squad';
 import { REGION_NAMES, type RegionId, type Regions } from './regions';
 
 export const FIGHTER_MAX_HP = 4; // MVP: один винищувач, без озброєння/досліджень
-export const FIGHTER_STEPS_PER_TICK = 2; // до 2 клітин за тік — швидший за будь-який НЛО (1 кл./тік)
+const FIGHTER_STEPS_PER_TICK = 2; // до 2 клітин за тік — швидший за будь-який НЛО (1 кл./тік)
 export const FIGHTER_REPAIR_TICKS = 16; // ремонт: 16 тіків (8 год) — гроші + тіки (П7.4)
 export const FIGHTER_REPAIR_COST = 50; // MVP-значення; фіналізація — П7.6
 // П11.3 (ADR-0058): гарматний модуль (виробництво цеху, екіпірування на
@@ -146,7 +146,7 @@ export interface InterceptOptions {
   rng?: RNG;
 }
 
-export function createIntercept(seedOrOpts: number | { seed?: number; rng?: RNG } = 4242): InterceptState {
+export function createIntercept(seedOrOpts: number | InterceptOptions = 4242): InterceptState {
   const opts = typeof seedOrOpts === 'number' ? { seed: seedOrOpts } : seedOrOpts;
   return {
     rng: opts.rng ?? mulberry32(opts.seed ?? 4242),

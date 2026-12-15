@@ -124,7 +124,7 @@ export function fnv(s: string): number {
 }
 
 // Сід появи інциденту доби day у партії seed.
-export function incidentSeed(seed: number, day: number): number {
+function incidentSeed(seed: number, day: number): number {
   return fnv(seed + ':incident:' + day);
 }
 

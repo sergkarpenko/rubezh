@@ -47,7 +47,7 @@ export const BEYOND_SPAWN: readonly Vec2[] = [
   { x: 16, y: 18 },
   { x: 18, y: 16 },
 ];
-export const CRYSTALS: readonly [number, number] = [8, 11]; // купок кристалів (від–до), у купці 1–3 клітинки
+const CRYSTALS: readonly [number, number] = [8, 11]; // купок кристалів (від–до), у купці 1–3 клітинки
 
 const int = (rng: RNG, n: number): number => Math.floor(rng() * n);
 const k = (x: number, y: number): string => x + ',' + y;

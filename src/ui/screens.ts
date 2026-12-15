@@ -174,7 +174,7 @@ export const SCENARIO_SHORT_DESC: Readonly<Partial<Record<ScenarioId, string>>> 
 };
 
 /** п48.4: опис пункту у вікні — перша частина `desc` (до « — », без доби в дужках); повний — у підказці й aria-label. */
-export function scenarioShortDesc(desc: string): string {
+function scenarioShortDesc(desc: string): string {
   return desc.split(' — ')[0];
 }
 
