@@ -339,7 +339,7 @@ export function loadoutHtml(party: Party, squad: readonly Unit[], brief: Mission
     cards.join('') +
     '</div><div class="lo-actions">' +
     button('btn-deploy', t('loadout.deploy'), t('loadout.deployTitle')) +
-    button('btn-deploy-cancel', t('loadout.cancel'), t('loadout.cancelTitle')) +
+    button('btn-deploy-cancel', t('common.cancel'), t('loadout.cancelTitle')) +
     '</div></div>'
   );
 }

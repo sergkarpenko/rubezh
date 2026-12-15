@@ -81,8 +81,8 @@ describe('п55.3б: панелі бази англійською', () => {
     const html = textOf(loadoutHtml(party, missionSquad(party.roster), missionBrief(party, { kind: 'seal', region: 'west' })));
     for (const w of ['Loadout before the sortie', 'Deploy squad', 'Cancel', 'Seal', 'Port district', 'Weapon:']) expect(html).toContain(w);
     for (const w of ['Спорядження', 'Висадити', 'Скасувати', 'Печать', 'район']) expect(html).not.toContain(w);
-    expect(missionBrief(party, { kind: 'sortie' })?.title).toBe('Sortie 1 beyond');
-    expect(missionBrief(party, { kind: 'last-stand' })?.title).toBe('Last stand');
+    expect(missionBrief(party, { kind: 'sortie' })?.title).toBe('Sortie 1 Beyond');
+    expect(missionBrief(party, { kind: 'last-stand' })?.title).toBe('Last Stand');
     expect(fighterStatus('ремонт')).toBe('repair');
     expect(rangeName('впритул')).not.toMatch(CYR);
     expect(fighterWhere('east')).toBe('in the Industrial Zone hangar');

@@ -66,7 +66,7 @@ function specHint(spec: ScientistSpec): string {
 export function specEffectText(s: Scientist, cauldron = 1): string {
   const level = scientistLevel(s);
   if (s.spec === 'researcher') return t('lab.pointsPerDay', { n: level });
-  if (s.spec === 'mechanic') return t('room.tile.boiler', { cut: pct(MECHANIC_TICKS_CUT * level) });
+  if (s.spec === 'mechanic') return t('lab.mechanicFx', { cut: pct(MECHANIC_TICKS_CUT * level) });
   const known = ALL_BREW_IDS.filter((id) => BREW_LEVEL[id] <= level);
   // п29.10 (ADR-0244): з «Димовою шашкою» рецептів чотири — усі разом коротко (рядок штату в наповненій картці не росте)
   const recipes =
@@ -203,7 +203,7 @@ function staffHtml(party: Party, st: LabCardState, busy: boolean): string {
       '" title="' +
       t('lab.noStaff') +
       '">' +
-      chipHtml('pause', t('room.tile.lab')) +
+      chipHtml('pause', t('lab.paused')) +
       '</span>';
   html += '</div>';
   const sel = r.scientists.find((s) => s.id === st.staff);

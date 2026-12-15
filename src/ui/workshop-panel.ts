@@ -140,6 +140,7 @@ function itemTileText(party: Party, id: ItemId): string {
 }
 
 // Стан виробу для плитки: «не досліджено», «на складі 2», ціна.
+// stock — повний рядок (« · є N», замок «не досліджено») чи стислий для плитки «Кузні» (« · ×N», замок «🔒»).
 export function itemState(
   party: Party,
   id: ItemId,
