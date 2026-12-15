@@ -1,6 +1,6 @@
 """п28.4 (ADR-0231): палітри тем «Світанок» і «Латунь і пара» з чинної «Неон + латунь» і рамка панелей під них.
 
-Джерело — змінні `:root` у index.html (канали «r g b»: accent / cy-* — ціан, action / am-* — бурштин,
+Джерело — змінні `:root` у src/styles/theme.css (до Т.515 — у <style> index.html; канали «r g b»: accent / cy-* — ціан, action / am-* — бурштин,
 bg / nk-* — тло, рамки й текст). Кожна родина повертається в OKLCH на свій відтінок теми, хрома множиться,
 світлота лишається (множник світлоти — лише для акцентів, THEMES). Правило контрасту: темні змінні (світлота
 OKLCH < 0,5) не світліші за чинні, світлі тла й тексту (nk) — не темніші; світлі акценти (cy, am) — не темніші за
@@ -9,19 +9,20 @@ OKLCH < 0,5) не світліші за чинні, світлі тла й те�
 у чинній, або не нижчий за 7 : 1; пари «колір і тло одного правила CSS» перевіряє src/ui/theme.test.ts.
 
 Запуск із кореня клону (звичайний python3; режим frame — ще numpy і PIL):
-  python3 scripts/assets/theme_palette_t283.py               # переписати блоки тем в index.html
+  python3 scripts/assets/theme_palette_t283.py               # переписати блоки тем у src/styles/theme.css
   python3 scripts/assets/theme_palette_t283.py frame         # ще й assets/panel-frame-{dawn,brass}.webp
   python3 scripts/assets/theme_palette_t283.py check         # код 1, якщо блоки тем не збігаються з генератором
-  python3 scripts/assets/theme_palette_t283.py verify <rev>  # чинна тема (змінні :root) проти index.html ревізії до п28.4; код 1 — різниця, 2 — без <rev>
+  python3 scripts/assets/theme_palette_t283.py verify <rev>  # чинна тема (змінні :root) проти <style> index.html ревізії до п28.4; код 1 — різниця, 2 — без <rev>
 """
 
 import math
 import re
 import sys
 
-INDEX = 'index.html'
-BEGIN = '      /* п28.4: теми — генерує scripts/assets/theme_palette_t283.py, руками не правити */\n'
-END = '      /* п28.4: кінець тем */\n'
+# Т.515 (п53.13): CSS — у src/styles/ за екранами, відступ правил — 0 (у <style> index.html був 6)
+INDEX = 'src/styles/theme.css'
+BEGIN = '/* п28.4: теми — генерує scripts/assets/theme_palette_t283.py, руками не правити */\n'
+END = '/* п28.4: кінець тем */\n'
 
 # центр відтінку OKLCH родини в чинній темі
 CENTER = {'cy': 212, 'am': 75, 'nk': 262}
@@ -100,17 +101,17 @@ def themed(rgb, fam, params):
 
 
 def tokens(html):
-    root = html[html.index('      :root {') : html.index('      }', html.index('      :root {'))]
+    root = html[html.index('\n:root {') : html.index('\n}', html.index('\n:root {'))]
     return [(n, tuple(int(v) for v in rgb.split())) for n, rgb in re.findall(r'(--[a-z0-9-]+): (\d+ \d+ \d+);', root)]
 
 
 def blocks(toks):
     out = BEGIN
     for theme, params in THEMES.items():
-        out += "      :root[data-theme='%s'] {\n" % theme
+        out += ":root[data-theme='%s'] {\n" % theme
         for n, rgb in toks:
-            out += '        %s: %d %d %d;\n' % (n, *themed(rgb, family(n[2:]), params))
-        out += '      }\n'
+            out += '  %s: %d %d %d;\n' % (n, *themed(rgb, family(n[2:]), params))
+        out += '}\n'
     return out + END
 
 
@@ -155,16 +156,19 @@ def canon(css):
 
 
 def verify(rev):
-    """Чинна тема = index.html ревізії (до п28.4 — origin/main e59421e) з точністю до запису кольору."""
+    """Чинна тема = <style> index.html ревізії (до п28.4 — origin/main e59421e) з точністю до запису кольору."""
     import difflib
     import subprocess
 
     old = subprocess.run(['git', 'show', rev + ':index.html'], capture_output=True, text=True, check=True).stdout
-    html = open(INDEX, encoding='utf-8').read()
+    old = old[old.index('<style>') + 7 : old.index('</style>')]
+    # увесь CSS гри в порядку каскаду (src/styles/index.css)
+    order = re.findall(r"@import '\./([\w-]+\.css)';", open('src/styles/index.css', encoding='utf-8').read())
+    html = ''.join(open('src/styles/' + f, encoding='utf-8').read() for f in order)
     toks = dict(tokens(html))
     if BEGIN in html:
         html = html[: html.index(BEGIN)] + html[html.index(END) + len(END) :]
-    html = re.sub(r'\n {8}--[a-z0-9-]+: \d+ \d+ \d+;[^\n]*', '', html)
+    html = re.sub(r'\n {2}--[a-z0-9-]+: \d+ \d+ \d+;[^\n]*', '', html)
     html = re.sub(
         r'rgb\(var\((--[a-z0-9-]+)\)(?: / ([0-9.]+))?\)',
         lambda m: 'rgba(%d, %d, %d, %s)' % (*toks[m.group(1)], m.group(2) or '1'),
@@ -194,7 +198,7 @@ def main():
     if BEGIN in html:
         html = html[: html.index(BEGIN)] + new + html[html.index(END) + len(END) :]
     else:  # перший запуск — одразу після блоку :root
-        at = html.index('      }\n', html.index('      :root {')) + len('      }\n')
+        at = html.index('\n}\n', html.index('\n:root {')) + len('\n}\n')
         html = html[:at] + new + html[at:]
     open(INDEX, 'w', encoding='utf-8').write(html)
     if 'frame' in sys.argv[1:]:

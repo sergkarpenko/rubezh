@@ -1,0 +1,619 @@
+/* п19.4: «Перехоплювачі» — картка на кожен перехоплювач; кнопки — рядом із відступом.
+   п39.2 (ADR-0276 п. 2): картка «Ангара» — картинка 48 px ліворуч, праворуч заголовок, смуга HP і стан; дії — під ними */
+.fighter-card {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: center;
+  margin: 6px 0;
+  padding: 8px;
+  border: 1px solid rgb(var(--nk-28));
+  border-radius: 6px;
+}
+.fighter-card .fc-pic {
+  width: 48px;
+  height: 48px;
+  background-repeat: no-repeat;
+  background-size: 96px 48px; /* п39.5: аркуш fighter-cards 192 × 96 — готовий і пошкоджений */
+  background-position: 0 0;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.6));
+}
+.fighter-card .fc-pic.hurt {
+  background-position: -48px 0;
+}
+.fighter-card .fc-title {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.fighter-card .fc-hp {
+  display: flex;
+  gap: 3px;
+  margin-bottom: 3px;
+}
+.fighter-card .fc-hp s {
+  flex: 1;
+  height: 5px;
+  border-radius: 2px;
+  background: rgb(var(--nk-38a));
+}
+.fighter-card .fc-hp s.on {
+  background: currentColor;
+}
+.fighter-card .fc-actions {
+  grid-column: 1 / -1;
+}
+.fighter-card button {
+  margin: 4px 4px 0 0;
+}
+.fighter-card .fc-actions > button:not(.intercept-range) {
+  padding: 4px 8px;
+  font-size: 13px;
+}
+#fighter button.fc-forge {
+  display: block;
+  margin: 6px 0 0;
+  padding: 2px 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+  color: rgb(var(--accent));
+  font-size: 13px;
+  text-align: left;
+  text-decoration: underline dotted;
+  cursor: pointer;
+}
+/* дистанції бою — дві в ряд у вузькій колонці (280 px) */
+.fighter-card button.intercept-range {
+  margin: 0;
+  padding: 4px 6px;
+  font-size: 13px;
+}
+.fighter-card .assign-row {
+  display: flex;
+  flex-wrap: wrap;
+}
+.soldier {
+  display: flex;
+  gap: 10px;
+  padding: 3px 0;
+  font-variant-numeric: tabular-nums;
+}
+/* Т.129 (ADR-0118): аватар «шолом» у рядку ростера */
+#roster .soldier {
+  align-items: center;
+}
+#roster .soldier > .avatar {
+  flex: none;
+  margin-right: -4px;
+}
+/* п21.4 (ADR-0178; рішення власника «Б. Більші»): бюст 40 px ліворуч від усіх трьох рядків —
+   рядок не вищає, біографія й досвід — від лівого краю тексту, без відступу під аватар */
+#roster .soldier.with-pt {
+  position: relative;
+  padding-left: 48px;
+  min-height: 46px;
+}
+#roster .soldier > .pt {
+  position: absolute;
+  left: 0;
+  top: 4px;
+}
+#roster .soldier.with-pt .s-bio,
+#roster .soldier.with-pt .s-stats {
+  padding-left: 0;
+}
+/* п21.4 (ADR-0178): мальований бюст поверх шолома кодом (шолом — запасний, якщо атлас не завантажився) */
+.pt {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  line-height: 0;
+}
+.pt > i {
+  position: absolute;
+  border-radius: 50%;
+  background-repeat: no-repeat;
+}
+/* п16.4 (ADR-0147, рішення власника «А. Три рядки»): ім'я «позивний», шеврон, звання, роль;
+   біографія і досвід — окремими рядками під ними (з відступом під аватар) */
+#roster .soldier {
+  flex-wrap: wrap;
+  row-gap: 0;
+  column-gap: 8px;
+}
+#roster .s-name {
+  min-width: 64px;
+}
+#roster .s-call {
+  color: rgb(var(--nk-75));
+}
+#roster .s-rank {
+  color: rgb(var(--am-85));
+}
+#roster .s-role {
+  color: rgb(var(--cy-86));
+}
+#roster .s-role.s-norole {
+  color: rgb(var(--nk-62));
+}
+#roster .s-bio,
+#roster .s-stats {
+  flex-basis: 100%;
+  padding-left: 30px;
+}
+/* п22.3 (ADR-0185; рішення власника «А. Сходинки»): смуга шляху — рядок на звання під HP */
+#roster .s-path {
+  flex-basis: 100%;
+  padding-left: 30px;
+  font-size: 12px;
+  line-height: 1.35;
+  margin-top: 2px;
+}
+#roster .soldier.with-pt .s-path {
+  padding-left: 0;
+}
+#roster .s-path .p-done {
+  color: rgb(var(--nk-75));
+}
+#roster .s-path .p-cur {
+  color: rgb(var(--am-85));
+}
+#roster .s-path .p-next {
+  color: rgb(var(--cy-86));
+}
+#roster .s-path .p-next b {
+  font-weight: normal;
+  color: #e6edf3;
+}
+#roster .s-path .meta {
+  margin-top: 1px;
+}
+/* п47.5 (Т.461, ADR-0287 п. 4): розвилка ролі — значки дій ролей; досвід — смужка і «досвід/поріг» (рядок — aria-label) */
+#roster .p-roles {
+  display: inline-flex;
+  gap: 4px;
+  vertical-align: middle;
+}
+#roster .p-role-icon {
+  width: 15px;
+  height: 15px;
+}
+#roster .s-xp {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+#roster .xp-bar {
+  flex: 0 1 120px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.12);
+  overflow: hidden;
+}
+#roster .xp-bar i {
+  display: block;
+  height: 100%;
+  background: rgb(var(--am-82));
+}
+#roster .s-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+}
+/* п34.2 (Т.351, ADR-0267 Т6): щит броні в рядку HP ростеру — по центру рядка, не на базовій лінії */
+#roster .s-stats .sq-armor {
+  align-self: center;
+}
+/* п16.4 (ADR-0147 п. 6): шеврон звання кодом — 1–4 смужки бурштином */
+.chev {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 1px;
+  vertical-align: middle;
+  flex: none;
+}
+.chev i {
+  display: block;
+  width: 10px;
+  height: 2px;
+  background: rgb(var(--am-85));
+}
+/* п16.4: шеврон у правому нижньому куті аватара — позивний на вузькій картці (320 px) не обрізається */
+#bsquad .sq-av {
+  position: relative;
+  flex: none;
+  line-height: 0;
+}
+#bsquad .sq-av .chev {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  padding: 1px;
+  border-radius: 2px;
+  background: rgb(var(--nk-16c));
+}
+#bsquad .chev i {
+  width: 8px;
+}
+/* п31.3 (ADR-0261 п. 3): щит броні 18 × 20 px — у правому куті портрета над шевроном (шеврон «Ветерана» до 13 px
+   заввишки — щит від 10 px над низом його не накриває); не далі −5 px, щоб не заходити на позивний (gap 5 px) */
+#bsquad .sq-av .sq-armor {
+  position: absolute;
+  right: -5px;
+  bottom: 10px;
+}
+/* п31.3: номер турелі — лише на компактній картці (медіазапит п27.7 нижче) */
+#bsquad .sq-tnum {
+  display: none;
+}
+#bsquad .sq-role {
+  color: rgb(var(--cy-86));
+  margin-right: 3px;
+}
+/* п16.4: вікно вибору ролі — три кнопки з описом дії */
+.role-pick {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin: 6px 0;
+  padding: 8px 10px;
+}
+.role-pick .meta {
+  display: block;
+  margin-top: 2px;
+}
+/* п20.4 (ADR-0168): вікно «Спорядження перед вильотом» — картка на бійця, кнопки зброї й предметів */
+#loadout-dialog .screen-dialog {
+  max-width: 556px; /* п34.3: 520 px вмісту + поле 2 × 18 */
+  /* п22.4 (ADR-0186): п'ять карток вищі за низьке вікно — вікно прокручується, заголовок і
+     «Висадити загін» не виходять за край (до п22.4 так обрізалось і три на 568 × 320) */
+  max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+/* п24.2 (ADR-0201, ADR-0200 п. 11; 220 (г)): на 844 × 390 «Висадити загін» виходила за нижній край —
+   вікно вище за видиму висоту на відступ тла (16 px). Тепер вікно — у висоту мінус обидва відступи, а
+   прокручуються лише картки: заголовок і кнопки «Висадити загін» / «Скасувати» завжди видно */
+#loadout-dialog .screen-dialog {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow: hidden;
+}
+#loadout-dialog .lo-cards {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+#loadout-dialog .screen-dialog > h2,
+#loadout-dialog .lo-actions {
+  flex: none;
+}
+/* п35.3 (Т.360, ADR-0268 п. 3): смуга брифінгу — сцена типу місії на всю ширину вікна, назва й район поверх
+   затемнення знизу; не прокручується разом із картками. До 500 px заввишки — 64 px */
+#loadout-dialog .lo-brief {
+  position: relative;
+  flex: none;
+  height: 120px;
+  margin: 4px 0 2px;
+  border: 1px solid rgb(var(--nk-32a));
+  border-radius: 4px;
+  overflow: hidden;
+  background: #05080d;
+}
+.lo-brief .lo-scene {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 40%;
+}
+.lo-brief .lo-cap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 24px 10px 6px;
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.8));
+}
+#loadout-dialog .lo-brief:not(.has-scene) {
+  height: auto;
+}
+.lo-brief:not(.has-scene) .lo-cap {
+  position: static;
+  background: none;
+}
+.lo-brief .lo-cap b {
+  display: block;
+  font-size: 16px;
+  color: #fff;
+}
+.lo-brief .lo-cap span {
+  font-size: 12px;
+  color: #cfe;
+}
+@media (max-height: 500px) {
+  #loadout-dialog .lo-brief.has-scene {
+    height: 64px;
+  }
+  .lo-brief .lo-cap {
+    padding: 14px 8px 4px;
+  }
+  .lo-brief .lo-cap b {
+    font-size: 14px;
+  }
+}
+/* п52.3 (Т.497, ADR-0293 п. 4; макет t495/briefing): загін — плитки в 3 стовпці на всіх вікнах: бюст, ім'я,
+   смужка HP, зброя, гнізда предметів */
+#loadout-dialog .lo-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: start;
+  gap: 6px;
+  margin-top: 6px;
+}
+.lo-card {
+  min-width: 0;
+  padding: 6px;
+  text-align: center;
+  border: 1px solid rgb(var(--nk-32a));
+  border-radius: 4px;
+  background: rgb(0 0 0 / 0.2);
+}
+.lo-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.lo-name {
+  font-size: 12px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.lo-hp {
+  display: block;
+  align-self: stretch;
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(var(--nk-28));
+  overflow: hidden;
+}
+.lo-hp > i {
+  display: block;
+  height: 100%;
+  background: #5fd38a;
+}
+.lo-hp.low > i {
+  background: #ff6b35;
+}
+.lo-row {
+  margin-top: 4px;
+}
+.lo-wpn button.lo-weapon {
+  width: 100%;
+  margin: 2px 0;
+  line-height: 1.2;
+  white-space: normal;
+}
+.lo-wpn .lo-weapon .wpn-icon {
+  display: block;
+  margin: 0 auto 2px;
+}
+.lo-items {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+.lo-items button.itm-tile {
+  margin: 0;
+}
+.lo-slot {
+  width: 44px;
+  height: 44px;
+  box-sizing: border-box;
+  border: 1px dashed rgb(var(--nk-32a));
+  border-radius: 4px;
+}
+/* на телефоні плитка ≈ 100 px — два гнізда в ряд */
+@media (max-width: 479px) {
+  .lo-slot {
+    width: 40px;
+    height: 40px;
+  }
+}
+#lo-bonus {
+  margin-left: 8px;
+  color: rgb(var(--action));
+}
+/* аудит PR #899: значок «¤» — того ж кольору, що й число (не #cfe підпису смуги) */
+.lo-brief .lo-cap #lo-bonus span {
+  color: inherit;
+}
+.lo-row button {
+  margin: 2px 4px 2px 0;
+}
+/* п20.5 (ADR-0169): мальована іконка зброї — спрайт аркуша, розмір і зсув задає weaponIconHtml */
+.wpn-icon {
+  display: inline-block;
+  flex: none;
+  background-repeat: no-repeat;
+  vertical-align: middle;
+}
+.lo-weapon .wpn-icon {
+  margin-right: 6px;
+}
+/* у ряду над полем (телефон, вужче за 900 px) картка вузька — іконка забирала б місце позивного;
+   зброю там видно в ростері й вікні спорядження (e2e: ім'я на картці не обрізане) */
+#bsquad .sq-wpn {
+  display: none;
+  margin-left: auto;
+}
+.lo-weapon[aria-pressed='true'] {
+  border-color: rgb(var(--action));
+  color: rgb(var(--action));
+}
+/* п44.4 (Т.438, ADR-0284): картинка модуля чи броні замість слова — на кнопках вікна перед вильотом.
+   Від'ємне поле — кнопка не вища, ніж зі словом (картинка 28 px у рядку тексту) */
+.lo-row .itm-icon {
+  display: inline-block;
+  background-repeat: no-repeat;
+  vertical-align: middle;
+  margin: -8px 0;
+}
+.lo-row button.lo-pic {
+  padding-inline: 6px;
+}
+/* п45.2 (Т.443, ADR-0285 М1): «видати/зняти» — плитка-перемикач у вікні перед вильотом і ростері «Загону»:
+   лише картинка; видано — рамка кольору дії і «✓» у куті, на складі — «×N» у куті */
+button.itm-tile {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  padding: 3px;
+  line-height: 0;
+}
+/* стоїть після «.lo-row .itm-icon» (та сама специфічність) — скасовує його від'ємне поле */
+.itm-tile .itm-icon {
+  display: block;
+  background-repeat: no-repeat;
+  margin: 0;
+}
+.itm-tile[aria-pressed='true'] {
+  border-color: rgb(var(--action));
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--action)),
+    0 2px 4px rgba(0, 0, 0, 0.45);
+}
+/* аудит PR #831: наведення (button:hover, специфічність вища) не гасить ознаку «видано» */
+@media (hover: hover) {
+  .itm-tile[aria-pressed='true']:hover:not(:disabled) {
+    border-color: rgb(var(--action));
+    box-shadow:
+      inset 0 0 0 1px rgb(var(--action)),
+      0 0 14px rgb(var(--accent) / 0.4);
+  }
+}
+.itm-mark,
+.itm-n {
+  position: absolute;
+  right: 1px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+.itm-mark {
+  top: 1px;
+  color: rgb(var(--action));
+  text-shadow:
+    0 0 2px #000,
+    0 0 2px #000;
+}
+.itm-n {
+  bottom: 1px;
+  padding: 1px 3px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.75);
+  color: #fff;
+}
+/* сім плиток ростера — в один ряд колонки 284 px (ноутбук) і 319 px (телефон 375 px, плитка 44 px) */
+#roster .eq-row button.itm-tile {
+  padding: 2px;
+  margin: 0 1px 2px 0;
+}
+.lo-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.sci-badge {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 9px;
+  white-space: nowrap;
+  border: 1px solid rgb(var(--nk-38b));
+  color: rgb(var(--nk-76));
+}
+.sci-badge.ok {
+  border-color: #2f7d4a;
+  color: #7fd69b;
+  background: #12301d;
+}
+.sci-badge.run {
+  border-color: rgb(var(--am-55));
+  color: rgb(var(--am-76));
+  background: rgb(var(--am-26));
+}
+.sci-badge.lock {
+  border-color: rgb(var(--nk-38b));
+  color: rgb(var(--nk-62));
+}
+.sci-eff {
+  font-size: 13px;
+  color: rgb(var(--nk-85));
+  margin: 4px 0;
+}
+.sci-row {
+  font-size: 12px;
+  color: rgb(var(--nk-76));
+  line-height: 1.5;
+}
+.sci-row b {
+  color: #e6e9ee;
+}
+.sci-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: rgb(var(--nk-24a));
+  border: 1px solid rgb(var(--nk-28));
+  margin: 5px 0 2px;
+  overflow: hidden;
+}
+.sci-bar i {
+  display: block;
+  height: 100%;
+  background: rgb(var(--am-76));
+}
+.save-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 4px 0;
+  flex-wrap: wrap;
+}
+.save-row .meta {
+  flex: 1 1 100%;
+}
+/* п47.5 (Т.461, ADR-0287 п. 6): рядок слоту — значки з числами (рядок дослівно — aria-label і title) */
+.save-row .slot-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+}
+.slot-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.slot-chip-icon {
+  width: 14px;
+  height: 14px;
+}
+.save-row button {
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.kills {
+  color: rgb(var(--am-78));
+}

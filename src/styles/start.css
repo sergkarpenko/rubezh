@@ -1,0 +1,423 @@
+/* П12.2/П14.7 (ADR-0065/0072): стартовий екран — вільна повноекранна
+   компоновка без панелі-коробки; фон — assets/start-bg.webp (з Т.221, ADR-0177 — «Б. Портал над
+   затокою», до того — кадр Б1 «Лінія оборони»; ставить screens.ts з vite-імпорту), cover + center; фолбек без ассета (headless/офлайн)
+   — суцільний колір #060a14, той самий вигляд без зображення */
+#start-screen {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgb(var(--bg));
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 90;
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px))
+    max(16px, env(safe-area-inset-left, 0px));
+  overflow: auto;
+  isolation: isolate;
+}
+/* Т.126 (ADR-0116, рішення власника «Як на відео»): постійна анімація стартового екрана — іскри
+   (16 с), лише CSS: transform і opacity (композитор, без перемальовки сторінки); на прихованому
+   екрані (display: none) не йде. Вимикають тумблер «Анімація» (клас anim-off, src/main.ts) і
+   системне «менше руху». Іскри — шар position: fixed на все вікно (не додає прокрутки), вищий
+   за вікно на період візерунка: зсув на період дає безшовний цикл. п21.7 (ADR-0181, рішення
+   власника «Прибрати CSS-кільце над порталом»): кільце й відблиск Т.126 навколо логотипа
+   прибрано — тло ADR-0177 має свій намальований портал Розриву */
+#start-screen::before {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: calc(100vh + 1320px);
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle, rgb(var(--cy-90) / 0.95) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle, rgb(var(--accent) / 0.8) 0 1px, transparent 2px),
+    radial-gradient(circle, rgba(255, 46, 136, 0.85) 0 1.2px, transparent 2.2px),
+    radial-gradient(circle, rgb(var(--am-86) / 0.8) 0 1px, transparent 2px);
+  background-size:
+    230px 264px,
+    170px 220px,
+    310px 330px,
+    260px 440px;
+  background-position:
+    20px 40px,
+    90px 120px,
+    160px 10px,
+    40px 200px;
+  opacity: 0.7;
+  animation: start-sparks 16s linear infinite;
+}
+/* 1320 — спільне кратне висот плиток візерунка (264, 220, 330, 440): кінець циклу = початок */
+@keyframes start-sparks {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-1320px);
+  }
+}
+/* вимкнено — кадр спокою: іскри на місці */
+#start-screen.anim-off::before {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #start-screen::before {
+    animation: none;
+  }
+}
+/* П14.7: .start-box — не панель, а координатна сітка на весь екран:
+   лого+tagline у центрі, меню —
+   вертикальний стек у lower-center, версія внизу. Позиціонування
+   абсолютне; анімація — лише іскри вище (Т.126, ADR-0116). Клас .start-menu також у
+   діалозі «Меню» гри — скоуп позиціонування тільки через .start-box */
+.start-box {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  text-align: center;
+}
+.start-hero {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(340px, 86vw);
+}
+/* П14.7: невисокі viewport (iPad-ландшафт тощо) — герой трохи вище
+   центру, щоб tagline не торкався верху меню (menu — lower-center) */
+@media (max-height: 800px) {
+  .start-hero {
+    top: 46%;
+  }
+}
+.start-logo {
+  width: min(300px, 62vw, 32vh);
+  margin: 0 auto;
+  font-size: 56px;
+  letter-spacing: 0.18em;
+  color: rgb(var(--accent));
+  text-shadow:
+    0 0 18px rgb(var(--accent) / 0.45),
+    0 2px 12px rgb(var(--bg) / 0.55);
+}
+/* П13.4 (ADR-0068/0071): ассет лого (WebP); фолбек — текст. Текст ховається
+   лише після onload ассета (клас logo-loaded); у headless/офлайн/без
+   файла текстовий логотип лишається — тести від ассета не залежать */
+.start-logo.logo-loaded .start-logo-text {
+  display: none;
+}
+/* Т.164 (кандидат 153, рішення власника «А. По центру»): фолбек-текст ширший за рамку логотипа,
+   розраховану на ассет (на 320 × 568 — 237 px у рамці 136 px), і виступав праворуч: прокрутка вбік
+   стартового екрана, на 568 × 270 — під меню. Flex центрує виступ на обидва боки; від'ємний відступ
+   знімає хвостовий letter-spacing останньої літери — центр по гліфах; розмір шрифту без змін */
+.start-logo {
+  display: flex;
+  justify-content: center;
+}
+.start-logo-text {
+  margin-right: -0.18em;
+}
+/* П14.7: ассет лого з м'яким фейдером країв (альфа → 0 по периметру,
+   рампа 96 px, sstep) — прямокутні рамки розчиняються у темному
+   просвіті кільця; border-radius не потрібен. Т.221 (ADR-0177): новий логотип — RGBA, тло сирця
+   прозоре за яскравістю, рампа по краю вставки (scripts/assets/convert_start_t221.py) */
+.start-logo-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+/* Т.126 (ADR-0116): логотип без прямокутника — маска-еліпс розчиняє темне тло ассета у фоні
+   (маска, а не змішування screen — аудит PR #440);
+   збільшення лише відображення (transform — макет без змін; прозорі краї маски можуть
+   заходити на підпис) */
+.start-box .start-logo-img {
+  -webkit-mask-image: radial-gradient(ellipse 62% 56% at 50% 50%, #000 45%, transparent 100%);
+  mask-image: radial-gradient(ellipse 62% 56% at 50% 50%, #000 45%, transparent 100%);
+  transform: scale(1.35);
+  filter: saturate(1.3) contrast(1.1) drop-shadow(0 0 14px rgb(var(--accent) / 0.5));
+}
+.start-tagline {
+  margin: 14px 0 0;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.25em;
+  color: rgb(var(--cy-91)); /* Т.126: бірюзовий підпис зі світінням (був сірий #7d8794) */
+  text-shadow:
+    0 0 12px rgb(var(--accent) / 0.6),
+    0 2px 8px rgb(var(--bg) / 0.9);
+}
+.start-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+/* П14.7: стек кнопок стартового екрана — lower-center; читабельність
+   на будь-якій ділянці фону — напівпрозора темна підкладка і текстова
+   тінь; тач-цілі ≥44px (прецедент тулбара П13.2) */
+.start-box .start-menu {
+  position: absolute;
+  left: 50%;
+  bottom: 48px;
+  transform: translateX(-50%);
+  width: min(340px, 86vw);
+}
+.start-menu button {
+  padding: 12px 16px;
+  font-size: 15px;
+}
+/* Т.126 (ADR-0116): ігрове меню — скошені кути (clip-path), скло з бірюзово-рожевим
+   градієнтом, бірюзова риска зліва, великі літери. Рамка — тінь усередині (зовнішню тінь
+   clip-path обрізав би), тому наведення — сильніше внутрішнє світіння */
+.start-box .start-menu button {
+  position: relative;
+  min-height: 44px;
+  border-color: transparent; /* рамка лишається (розмір кнопки як на main), видно тінь усередині */
+  border-radius: 0;
+  color: rgb(var(--cy-97));
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 4px rgb(var(--bg) / 0.75);
+  background:
+    linear-gradient(
+      90deg,
+      rgb(var(--accent) / 0.24),
+      rgb(var(--nk-16b) / 0.84) 30%,
+      rgb(var(--nk-16b) / 0.84) 70%,
+      rgba(255, 46, 136, 0.2)
+    ),
+    rgb(var(--bg) / 0.7);
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--accent) / 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  /* без backdrop-filter: тло й так майже непрозоре, а під кнопками рухаються іскри — розмиття
+     перераховувалось би щокадру (аудит PR #440) */
+}
+/* аудит PR #440: фокус з клавіатури — біле кільце всередині (зовнішнє обрізає clip-path) */
+.start-box .start-menu button:focus-visible {
+  outline: none;
+  box-shadow:
+    inset 0 0 0 2px #ffffff,
+    inset 0 0 18px rgb(var(--accent) / 0.4);
+}
+.start-box .start-menu button::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: rgb(var(--accent));
+  box-shadow: 0 0 12px rgb(var(--accent));
+}
+@media (hover: hover) {
+  .start-box .start-menu button:hover:not(:disabled) {
+    color: #fff;
+    box-shadow:
+      inset 0 0 0 1px rgb(var(--cy-90)),
+      inset 0 0 22px rgb(var(--accent) / 0.45);
+  }
+}
+/* аудит PR #440: правило меню сильніше за button:disabled набору Т.124 — вимкнена без бірюзової рамки */
+.start-box .start-menu button:disabled {
+  box-shadow: inset 0 0 0 1px rgb(var(--nk-46) / 0.6);
+}
+.start-box .start-menu button:disabled::before {
+  background: rgb(var(--nk-46));
+  box-shadow: none;
+}
+/* Т.126 (рішення власника «Б. Бурштинова»): «Нова партія» — головна дія, бурштин набору Т.124;
+   зовнішнього світіння немає — clip-path обрізає і тінь, і filter (аудит PR #440) */
+.start-box .start-menu #btn-start-new {
+  background: linear-gradient(90deg, rgb(var(--am-92)), rgb(var(--am-86)) 35%, rgb(var(--am-71)));
+  color: rgb(var(--am-19));
+  text-shadow: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 0 14px rgb(var(--am-97) / 0.35);
+}
+.start-box .start-menu #btn-start-new::before {
+  background: rgb(var(--am-97));
+  box-shadow: 0 0 12px rgb(var(--am-86));
+}
+@media (hover: hover) {
+  .start-box .start-menu #btn-start-new:hover {
+    filter: brightness(1.08);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.55),
+      inset 0 0 18px rgb(var(--am-97) / 0.5);
+  }
+}
+/* Т.58: пояснення невдалого «Продовжити»; Т.93 — банер угорі екрана
+   (над кнопками воно накривало підпис під логотипом), ширина — як у меню */
+.start-note {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(340px, 86vw);
+  box-sizing: border-box;
+  z-index: 1;
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 13px;
+  text-align: center;
+  color: #ff8fa3;
+  background: rgb(var(--bg) / 0.95);
+  border: 1px solid rgba(255, 92, 122, 0.6);
+}
+.start-version {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 12px;
+  margin: 0;
+  font-size: 11px;
+  color: rgb(var(--nk-87)); /* Т.126: на світлому тлі #6d7d92 майже не читався */
+  text-shadow:
+    0 0 3px rgb(var(--bg)),
+    0 1px 6px rgb(var(--bg) / 0.9);
+}
+/* Т.94 (рішення власника 21.11.2026, варіант А): у вікнах до 760 px заввишки абсолютна
+   сітка П14.7 накривала підпис і логотип меню (підпис — аж до 740 px заввишки), а банер
+   Т.93 — «Нову партію». Тут —
+   потік: банер, герой, меню, версія одним стовпчиком; логотип — від висоти вікна.
+   Банер лишається вгорі (Т.93), герой і меню — посередині вільного місця під ним
+   (margin-top: auto), версія — внизу; margin-block: auto замість центрування батька —
+   вищий за вікно стовпчик не ховає верх і там, де немає `safe center` (аудит Т.94) */
+@media (max-height: 760px) {
+  .start-box {
+    margin-block: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    height: auto;
+    min-height: 100%;
+  }
+  .start-box .start-hero,
+  .start-box .start-menu,
+  .start-box .start-note,
+  .start-box .start-version {
+    position: static;
+    transform: none;
+  }
+  .start-box .start-logo {
+    width: min(300px, 62vw, 24vh);
+    width: min(300px, 62vw, 24svh);
+  }
+  .start-box .start-hero,
+  .start-box .start-version {
+    margin-top: auto;
+  }
+  .start-box .start-hero {
+    position: relative;
+    top: auto;
+    left: auto;
+  }
+  .start-box .start-tagline {
+    margin-top: 8px;
+  }
+  .start-box .start-menu {
+    gap: 8px;
+  }
+}
+/* Т.94: альбомні телефони (до 480 px заввишки) — дві колонки: банер і логотип з підписом
+   ліворуч, меню праворуч на всю висоту, версія — на всю ширину. Банер у лівій колонці,
+   а не окремим рядком: так на 568 × 270 з банером немає прокрутки (аудит Т.94).
+   Т.126 (залишок кандидата 102, рішення власника): поріг 480 → 560 px — на альбомних 481–515 px
+   з банером стовпчик був вищий за вікно (до 31 px зі шрифтом CI) */
+@media (max-height: 560px) and (orientation: landscape) {
+  .start-box {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    align-items: center;
+    justify-items: center;
+    column-gap: 24px;
+    row-gap: 4px;
+  }
+  .start-box .start-note {
+    grid-column: 1;
+    grid-row: 1;
+    width: 100%;
+  }
+  .start-box .start-version {
+    grid-column: 1 / -1;
+  }
+  .start-box .start-hero {
+    grid-column: 1;
+    grid-row: 2;
+    width: 100%;
+    margin-top: 0;
+  }
+  .start-box .start-menu {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    width: min(300px, 100%);
+  }
+  .start-box .start-version {
+    grid-row: 3;
+    margin-top: 0;
+  }
+  .start-box .start-logo {
+    width: min(300px, 40vw, 40vh);
+    width: min(300px, 40vw, 40svh);
+  }
+  .start-box .start-tagline {
+    font-size: 11px;
+    letter-spacing: 0.15em;
+  }
+  .start-box .start-menu button {
+    padding: 8px 16px;
+  }
+}
+/* Т.96 (рішення власника 21.11.2026, варіант А): низькі портретні вікна (до 560 px) — на
+   320 × 480 з банером Т.93 стовпчик Т.94 був вищий за вікно на 32 px (прокрутка до 512 px).
+   Ширина логотипа — 18 % висоти вікна замість 24 %, проміжок стовпчика 8 px замість 14, відступ
+   підпису 6 px; текстовий логотип без ассета — 36 px (аудит Т.96); з банером і без — однаково */
+@media (max-height: 560px) and (orientation: portrait) {
+  .start-box {
+    gap: 8px;
+  }
+  .start-box .start-logo {
+    width: min(300px, 62vw, 18vh);
+    width: min(300px, 62vw, 18svh);
+    font-size: 36px;
+  }
+  .start-box .start-tagline {
+    margin-top: 6px;
+  }
+}
+/* Т.126 (залишок кандидата 102, рішення власника): портрет до 480 px заввишки — з банером
+   стовпчик був вищий за вікно (320 × 460 — 7 px, 320 × 420 — 42 px): кнопки 44 px (тач-ціль
+   не менша), логотип — 14 % висоти, підпис 11 px, проміжки 6 px */
+@media (max-height: 480px) and (orientation: portrait) {
+  .start-box {
+    gap: 6px;
+  }
+  .start-box .start-logo {
+    width: min(300px, 62vw, 14vh);
+    width: min(300px, 62vw, 14svh);
+  }
+  .start-box .start-tagline {
+    font-size: 11px;
+    letter-spacing: 0.15em;
+  }
+  .start-box .start-menu {
+    gap: 6px;
+  }
+  .start-box .start-menu button {
+    padding: 8px 16px;
+  }
+}

@@ -4,12 +4,10 @@
 // картки за зоною (бій / геосцена) і пристроєм (тап / клік, «Масштаб» лише на дотику), розміщення повз підсвітку.
 // Тексти — рішення власника «А. Коротко»: звіряються дослівно.
 import { beforeEach, describe, expect, it } from 'vitest';
-import htmlRaw from '../../index.html?raw';
+import { CSS } from '../styles/styles';
 import { OVERWATCH_AP_COST, type GameEvent } from '../core/combat';
 import { defaultHints, type HintFlags } from '../core/save';
 import { createTutorial, TUT_CARDS, TUT_KEYS, tutorialSignals, type TutorialFacts, type TutorialStore } from './tutorial';
-
-const CSS = htmlRaw.match(/<style>([\s\S]*?)<\/style>/)![1];
 
 const facts = (over: Partial<TutorialFacts> = {}): TutorialFacts => ({
   touch: false,

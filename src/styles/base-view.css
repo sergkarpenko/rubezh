@@ -1,0 +1,1021 @@
+/* тло з пропорцією 1376 × 768 у середині сцени: на широкому низькому вікні (1920 × 620) колонка стискає висоту
+   сцени, і без цього картина сплющувалась (аудит PR #576); місця — у відсотках .bv-pic */
+#base-view .bv-pic {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(100cqw, 100cqh * 1376 / 768);
+  height: min(100cqh, 100cqw * 768 / 1376);
+  transform: translate(-50%, -50%);
+  background: var(--bv-bg) 0 0 / 100% 100% no-repeat;
+}
+#base-view .bv-place,
+#base-view .bv-dock {
+  position: absolute;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+  cursor: pointer;
+}
+#base-view .bv-room {
+  position: absolute;
+  inset: 0;
+  background-image: var(--bv-rooms);
+  background-size: 300% 300%;
+}
+#base-view .bv-plus {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 26px;
+  height: 26px;
+  margin: -15px 0 0 -15px;
+  border: 2px solid rgb(var(--action));
+  border-radius: 50%;
+  color: rgb(var(--action));
+  font-size: 20px;
+  line-height: 26px;
+  text-align: center;
+  opacity: 0.85;
+}
+#base-view .bv-name {
+  position: absolute;
+  left: 3px;
+  bottom: 3px;
+  max-width: calc(100% - 6px);
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: rgb(var(--bg) / 0.82);
+  color: #e6eaf2;
+  font-size: 11px;
+  line-height: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+/* дотик без смуги вкладок (iPad в альбомі: панель мапи 514 px). Т.268 (ADR-0219; зауваження власника «картинка
+   обрізана»): на iPad в альбомі (body.log-badged) картина ціла, як з мишею (до Т.268 — кадр тла 1050 × 500); малюнок місця ≈ 80 × 37 px, а кнопка —
+   на висоту поверху: поля по 10 px тла (1,3cqh від висоти тла 768 у контейнері .bv-scroll) згори й знизу, крок
+   місць 117 px тла → кнопка ≈ 80 × 44,0–44,8 (ADR-0201), сусідні поверхи заходять одне на одного на ≈ 0,7 px; приміщення
+   й підпис — у межах малюнка. Перемикач «Місто · База» — у заголовку «Геосцени» (body.log-badged), а не в куті
+   картини; «✕» картки — 44, картка — під картиною */
+@media (pointer: coarse) {
+  body.log-badged:not(.geo-tabbed) #base-view .bv-place {
+    box-sizing: content-box;
+    padding: 1.3cqh 0;
+    margin-top: -1.3cqh;
+  }
+  body.log-badged:not(.geo-tabbed) #base-view .bv-room {
+    inset: 1.3cqh 0;
+  }
+  body.log-badged:not(.geo-tabbed) #base-view .bv-name {
+    bottom: calc(3px + 1.3cqh);
+  }
+  /* п28.3 (кандидат 268 (д)): правила «дотик без вкладок і без значка журналу» (кадр поверхів 1050 × 500, аудит
+     PR #587) прибрано — з п28.2 значок поза боєм є завжди, а картини бази в бою немає */
+  body #base-view .bv-close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  /* картка — під картиною: поверх кадру 514 × 245 вона накрила б місця */
+  body:not(.geo-tabbed) #base-view .bv-card {
+    position: static;
+    width: auto;
+    max-height: none;
+    margin-top: 8px;
+  }
+}
+#base-view .bv-place:hover,
+#base-view .bv-dock:hover,
+#base-view .bv-place:focus-visible,
+#base-view .bv-dock:focus-visible {
+  box-shadow: inset 0 0 0 2px rgb(var(--accent) / 0.6);
+}
+#base-view .bv-place.sel {
+  box-shadow: inset 0 0 0 3px rgb(var(--accent));
+}
+#base-view .bv-card {
+  position: absolute;
+  top: 38px; /* під перемикачем «Місто · База» у куті сцени */
+  right: 8px;
+  z-index: 2;
+  width: min(310px, 48%); /* не накриває обраного місця: стовпці 0–1 і 2–3 — по пів картини */
+  max-height: calc(100% - 46px);
+  box-sizing: border-box;
+  padding: 8px;
+  border: 1px solid rgb(var(--accent) / 0.55);
+  border-radius: 8px;
+  background: rgb(var(--nk-17a) / 0.96);
+  font-size: 12px;
+  line-height: 16px;
+}
+#base-view .bv-card.left {
+  right: auto;
+  left: 8px;
+}
+#base-view .bv-card-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+#base-view .bv-card-head .meta {
+  flex: 1 1 auto;
+}
+#base-view .bv-close {
+  min-width: 0;
+  min-height: 0;
+  padding: 0 6px;
+}
+#base-view .bv-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 6px;
+}
+#base-view .bv-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  padding: 4px 6px;
+  font-size: 12px;
+}
+#base-view .bv-btn-s {
+  font-size: 11px;
+  line-height: 14px;
+  color: rgb(var(--nk-72a));
+  white-space: normal;
+}
+#base-view .bv-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+#base-view .bv-actions button.research .bv-btn-s {
+  color: inherit;
+  opacity: 0.75;
+}
+#base-view .bv-actions button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+}
+/* п25.4 (ADR-0210): широка картка «Лабораторії», «Кузні» й «Алхімічної» — на десктопі поверх усієї картини
+   (з #811 — і поверх перемикача «Місто · База», схованого, поки картка відкрита), дві колонки: ліворуч штат / черга, праворуч вкладки, плитки й обране; вужча за
+   470 px (картка на місці картини на дотику й вузькому вікні) — одна колонка. Прокрутки немає (гейт e2e) */
+#base-view .bv-card.wide {
+  left: 8px;
+  right: 8px;
+  width: auto;
+  overflow: auto;
+  container-type: inline-size;
+  flex: none; /* картка на місці картини — росте, а не стискається у flex-колонці #base-view (аудит PR #577) */
+}
+/* десктоп з мишею: картка від верху сцени — ще 32 px під плитки на 1024 × 768 (сцена 353 px); до #811 заголовок
+   стояв лівіше перемикача «Місто · База» (≈ 120 px), з #811 перемикач схований, поки картка відкрита */
+@media (pointer: fine) and (min-width: 700px) {
+  body:not(.geo-tabbed) #base-view .bv-card.wide {
+    top: 6px;
+    max-height: calc(100% - 14px);
+  }
+  /* #811 (зауваження власника 10.12.2026: «ховати місто база під цим модальним вікном»; варіант А): широка картка
+     накриває перемикач «Місто · База» — його сховано, поки вона відкрита; «✕» — у правому верхньому куті картки,
+     28 × 28 (до #811 — заголовок відсунуто на 124 px, а дрібна «✕» 24 × 18 стояла впритул ліворуч від перемикача) */
+  body:not(.geo-tabbed) #geo-stage:has(#base-view:not(.hidden) .bv-card.wide:not(.hidden)) #geo-view {
+    display: none;
+  }
+  body:not(.geo-tabbed) #base-view .bv-card.wide .bv-close {
+    margin-left: auto;
+    min-width: 28px;
+    min-height: 28px;
+    font-size: 14px;
+  }
+}
+/* п27.7 (ADR-0226, 245 (а)): низьке вікно з мишею (1280 × 600: сцена 335 px проти 383 на 1366 × 768) — наповнені
+   «Лабораторія» й «Алхімічна» давали 7 і 19 px прокрутки; рядки тексту картки щільніші (16 → 14 px), кнопки — нижчі */
+@media (pointer: fine) and (min-width: 700px) and (max-height: 680px) {
+  body:not(.geo-tabbed) #base-view .bv-card.wide {
+    line-height: 14px;
+  }
+  body:not(.geo-tabbed) #base-view .bv-card.wide .rc-row {
+    line-height: 14px;
+  }
+  body:not(.geo-tabbed) #base-view .bv-card.wide .rc-lbl {
+    margin: 2px 0 1px;
+  }
+  /* аудит PR #596: не бюсти штату (лишаються колами), не вкладки й не дрібні кнопки — їм відступ і так менший */
+  body:not(.geo-tabbed) #base-view .bv-card.wide button:not(.bv-close, .rc-bust, .rc-mini, .rc-tabs > button) {
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+  /* кнопки найму — іконка 12 px перед підписом 10 px (іконка над підписом — +13 px висоти картки «Лабораторії») */
+  body:not(.geo-tabbed) #base-view .bv-card.wide .rc-hire button:has(svg.btn-icon) {
+    flex-direction: row;
+    gap: 2px;
+    padding: 2px 4px;
+    font-size: 10px;
+  }
+  body:not(.geo-tabbed) #base-view .bv-card.wide .rc-hire button svg.btn-icon {
+    width: 12px;
+    height: 12px;
+  }
+}
+#base-view .rc {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 4px 12px;
+}
+@container (max-width: 470px) {
+  #base-view .rc {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+#base-view .rc-lbl {
+  margin: 4px 0 2px;
+  color: rgb(var(--nk-67));
+  font-size: 11px;
+  line-height: 14px;
+}
+/* п47.5 (Т.461, ADR-0287 п. 5): штат, утримання й ціна найму — значки з числами (рядок — aria-label і title) */
+#base-view .rc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-right: 10px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  vertical-align: top;
+}
+#base-view .rc-chip:last-child {
+  margin-right: 0; /* аудит PR #852: ціна найму в альбомі вирівняна праворуч — без зайвого відступу */
+}
+#base-view .rc-chip-icon {
+  width: 13px;
+  height: 13px;
+}
+#base-view .rc-side > .rc-lbl:first-child,
+#base-view .rc-side > .rc-sec:first-child > .rc-lbl:first-child,
+#base-view .rc-side > .meta:first-child {
+  margin-top: 0;
+}
+#base-view .rc-row {
+  color: rgb(var(--nk-85));
+  font-size: 12px;
+  line-height: 16px;
+}
+#base-view .rc-staff,
+#base-view .rc-hire,
+#base-view .rc-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#base-view .rc-bust {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: none;
+  box-shadow: none;
+  transform: none;
+}
+@media (pointer: coarse) {
+  #base-view .rc-bust {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+#base-view .rc-bust.sel {
+  border-color: rgb(var(--accent));
+}
+#base-view .rc-lvl {
+  position: absolute;
+  right: -6px;
+  bottom: -4px;
+  padding: 0 2px;
+  border: 1px solid rgb(var(--nk-38b));
+  border-radius: 6px;
+  background: rgb(var(--nk-17a));
+  color: #e6eaf2;
+  font-size: 9px;
+  line-height: 12px;
+}
+#base-view .rc-hire button,
+#base-view .rc-tabs button,
+#base-view .rc-mini {
+  padding: 2px 8px;
+  font-size: 12px;
+}
+/* п29.10 (ADR-0244): п'ять вкладок «Лабораторії» (з «Арсеналом») — в один ряд і на 1024 × 768, 1280 × 600: відступ
+   вкладки 5 px, проміжок 3 px */
+#base-view .rc-tabs button {
+  padding-inline: 5px;
+}
+#base-view .rc-tabs {
+  gap: 3px;
+}
+#base-view .rc-mini {
+  margin-left: 4px;
+}
+/* п27.7 (ADR-0226, 245 (г)): найм техноманта — з іконкою ADR-0117 над дрібнішим підписом: ширина кнопки — за підписом,
+   три кнопки — в один ряд і в колонці 201 px (iPad в альбомі; іконка перед підписом переносила кнопки у два ряди) */
+#base-view .rc-hire button:has(svg.btn-icon) {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 2px 6px;
+  font-size: 11px;
+  line-height: 13px;
+}
+#base-view .rc-hire button svg.btn-icon {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
+#base-view .bv-card.wide .bv-actions {
+  margin-top: 4px;
+}
+#base-view .bv-card.wide .btn-why {
+  margin-top: 2px;
+}
+/* картка на місці картини там, де вона під картиною (дотик, вузьке вікно): картину ховає, ✕ — повертає */
+body.geo-tabbed #base-view.wide-open .bv-scroll {
+  display: none;
+}
+body.geo-tabbed #base-view.wide-open .bv-card {
+  margin-top: 0;
+}
+@media (pointer: coarse), (max-width: 699px) {
+  body #base-view.wide-open .bv-scroll {
+    display: none;
+  }
+  body #base-view.wide-open .bv-card {
+    margin-top: 0;
+  }
+  /* дотик без вкладок і без значка журналу (вікно нижче 520 px): перемикач «Місто · База» (44 px) — у куті сцени,
+     картка — під ним; зі значком (iPad в альбомі, Т.268) перемикач — у заголовку «Геосцени» */
+  body:not(.geo-tabbed):not(.log-head) #base-view.wide-open .bv-card {
+    margin-top: 52px;
+  }
+}
+#base-view .rc-tabs {
+  margin-bottom: 6px;
+}
+#base-view .rc-tabs button.active {
+  background: rgb(var(--action));
+  color: rgb(var(--nk-20));
+}
+#base-view .rc-n {
+  display: inline-block;
+  min-width: 14px;
+  padding: 0 3px;
+  border-radius: 7px;
+  background: rgb(var(--accent));
+  color: rgb(var(--nk-17a));
+  font-size: 10px;
+  line-height: 14px;
+  text-align: center;
+}
+#base-view .rc-run {
+  font-size: 12px;
+  line-height: 15px;
+}
+#base-view .rc-run-t {
+  display: flex;
+  gap: 6px;
+  justify-content: space-between;
+}
+#base-view .rc-run-t > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#base-view .rc-run-t .meta {
+  flex: none;
+}
+#base-view .rc-run .sci-bar {
+  height: 4px;
+  margin: 1px 0 3px;
+}
+#base-view .rc-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 4px;
+}
+#base-view .rc-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 3px 6px;
+  text-align: left;
+  font-size: 12px;
+  line-height: 15px;
+}
+#base-view .rc-tile .rc-t {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#base-view .rc-tile .rc-s {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: rgb(var(--nk-72a));
+  font-size: 11px;
+}
+#base-view .bv-card.wide .bv-card-head {
+  align-items: center;
+}
+#base-view .bv-card-head #bv-upgrade {
+  padding: 2px 8px;
+  font-size: 12px;
+}
+#base-view .rc-tile.ok .rc-s {
+  color: #7fd69b;
+}
+#base-view .rc-tile.run .rc-s {
+  color: rgb(var(--am-76));
+}
+#base-view .rc-tile.lock {
+  opacity: 0.6;
+}
+#base-view .rc-tile.sel {
+  box-shadow: inset 0 0 0 2px rgb(var(--accent));
+  opacity: 1;
+}
+#base-view .rc-tile .wpn-icon {
+  display: block;
+}
+/* п44.2–п44.3 (ADR-0284, плитка Б): «Кузня» й «Лабораторія» — картинка ≈ 52 px і рядок стану без назви (назва — в обраному й підказці) */
+#base-view .rc-tiles.pics {
+  grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+}
+#base-view .rc-tile.pic {
+  position: relative;
+  align-items: center;
+  padding: 3px 2px 2px;
+  text-align: center;
+}
+/* п44.3 (ADR-0284): «Лабораторія» — шість стовпчиків (найбільша вкладка — 6 протоколів) в один ряд: картка не вища,
+   ніж з текстовими плитками; іконка зброї 64 × 21 — 54 px у ту саму висоту 52 px, як в альбомі (аудит PR #822) */
+#base-view .rc-lab .rc-tiles.pics {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+#base-view .rc-lab .rc-tile.pic .wpn-icon {
+  zoom: 0.85;
+  margin: 20px 0;
+}
+@media (max-width: 719px) {
+  /* телефон: стовпчик ≈ 46–49 px — картинка 42 px, ціна дрібніше («120 кр.» без трикрапки) */
+  #base-view .rc-lab .rc-tile.pic .itm-icon {
+    zoom: 0.8;
+  }
+  body #base-view .bv-card .rc-lab .rc-tiles.pics .rc-tile.pic .wpn-icon {
+    zoom: 0.68; /* і в альбомі (правило альбому 0.85 — специфічніше; аудит PR #823) */
+  }
+  #base-view .rc-lab .rc-tile.pic .rc-s {
+    font-size: 10px;
+  }
+}
+@media (min-width: 600px) and (max-width: 719px) {
+  /* аудит PR #823: з бічною колонкою картки плитка тут лише 44–52 px — картинка 36 px, зброя 38 px (не в альбомі:
+     там плитки від 62 px) */
+  body:not(.geo-tabbed) #base-view .rc-lab .rc-tile.pic .itm-icon {
+    zoom: 0.7;
+  }
+  body:not(.geo-tabbed) #base-view .bv-card .rc-lab .rc-tiles.pics .rc-tile.pic .wpn-icon {
+    zoom: 0.6;
+  }
+}
+/* п44.3 (ADR-0284): «Тактична мережа» I і II — одна картинка, ступінь — знаком у куті плитки */
+#base-view .rc-tile.pic .rc-tier {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  color: rgb(var(--am-76));
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 13px;
+}
+#base-view .rc-tile.pic .itm-icon {
+  display: block;
+}
+#base-view .rc-tile.pic .wpn-icon {
+  margin: 15px 0 16px; /* іконка зброї 64 × 21 — у ту саму висоту 52 px, що й предмет */
+}
+#base-view .itm-icon,
+#base-view .rc-fighter {
+  display: inline-block;
+  flex: none;
+  background-repeat: no-repeat;
+}
+#base-view .rc-store {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+#base-view .rc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+#base-view .rc-chip .wpn-icon {
+  display: inline-block;
+}
+/* п45.3 (ADR-0285, #826): склад «Кузні» — дрібніше (картинки 20 і 30 px з workshop-panel.ts, число 11 px, рядки щільніші) */
+#base-view .rc-store.sm {
+  gap: 0 6px;
+  font-size: 11px;
+  line-height: 20px;
+}
+#base-view .rc-fighter {
+  width: 28px;
+  height: 28px;
+  margin: -8px 4px -8px 0;
+  vertical-align: middle;
+  background-size: 56px 28px; /* fighter-cards 192 × 96: перша клітинка — готовий перехоплювач */
+}
+#base-view .rc-detail {
+  margin-top: 6px;
+  padding-top: 4px;
+  border-top: 1px solid rgb(var(--nk-28));
+}
+#base-view .rc-detail .sci-eff {
+  margin: 2px 0;
+  font-size: 12px;
+  line-height: 16px;
+}
+#base-view .rc-detail button {
+  margin-top: 4px;
+}
+/* вузьке вікно з мишею (до 699 px): картка під картиною — поверх картини 380 × 211 вона виходила за неї */
+@media (max-width: 699px) {
+  body #base-view .bv-card {
+    position: static;
+    width: auto;
+    max-height: none;
+    margin-top: 8px;
+  }
+}
+/* дотик до 1100 px — вкладка «Вузол»: картина на ширину, картка під нею */
+body.geo-tabbed #base-view .bv-card {
+  position: static;
+  width: auto;
+  max-height: none;
+  margin-top: 8px;
+}
+/* Т.268 (кандидат 248 (а)): альбом телефона — між липкою шапкою і смугою вкладок лишається 195–260 px, а картки
+   «Лабораторії» й «Кузні» ≈ 320 px: відкрита картка — на весь екран поверх шапки й смуги (вище за них, нижче
+   за картку навчання, 50), «✕» повертає до картини; сторінка під карткою не гортається.
+   п34.5 (Т.354, П5 ADR-0267; рішення власника «Б»): і портрет телефона до 479 × 740 px — картки ≈ 550 px не
+   вміщались між шапкою (174 px) і смугою; на весь екран (ширина 296 px — проєкти у два стовпчики) вміщуються */
+@media (pointer: coarse) and (max-height: 500px), (pointer: coarse) and (max-width: 479px) and (max-height: 740px) {
+  body.geo-tabbed #base-view .bv-card {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    margin: 0;
+    max-height: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 0;
+    background: rgb(var(--nk-17a));
+    padding: max(8px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(8px, env(safe-area-inset-bottom, 0px))
+      max(12px, env(safe-area-inset-left, 0px));
+  }
+  /* скло панелі (backdrop-filter) робить її блоком, що містить fixed-нащадків, — поки картка відкрита, без нього */
+  body.geo-tabbed section.panel:has(#bv-card:not(.hidden)) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+/* п38.4 (Т.388, ADR-0275 п. 4; рішення власника «альбом А»): альбом телефона — картки «Лабораторії» й «Кузні» на
+   568 × 320 прокручувались усередині на 111 і 96 px. Картка — одна сітка (заголовок, колонки й секції — display:
+   contents): найм / замовлення перехоплювача — у рядку заголовка, штат і «У роботі» / черга, склад і перехоплювач —
+   рядком під ним (у «Кузні» — поруч із вкладками), проєкти — у 3 стовпчики, обране — текст ліворуч, кнопка праворуч.
+   Аудит PR #743: і з найнятим штатом (бюсти — праворуч від рядка «Штат»), без кредитів (причини — поруч із кнопками)
+   і з «Покращити» / «Будується» (під «У роботі», поруч зі штатом) — без прокрутки */
+@media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  body.geo-tabbed #base-view .bv-card.wide:has(> .rc-lab, > .rc-forge) {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) auto auto;
+    column-gap: 8px;
+    row-gap: 0;
+    align-content: start;
+  }
+  body.geo-tabbed
+    #base-view
+    .bv-card.wide:has(> .rc-lab, > .rc-forge)
+    :is(.bv-card-head, .rc, .rc-side, .rc-main, .rc-hire-box, #interceptor-order) {
+    display: contents;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .bv-card-head > b {
+    grid-area: 1 / 1;
+    align-self: end;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .bv-card-head > .meta {
+    grid-area: 2 / 1;
+    align-self: start;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .bv-card-head > .bv-close {
+    grid-area: 1 / 4 / span 2;
+    justify-self: end; /* п45.3: у «Кузні» стовпчик ширший (черга й склад) — «✕» лишається 44 px у куті */
+  }
+  body.geo-tabbed #base-view .bv-card.wide :is(.rc-hire-box, #interceptor-order) > .rc-hire {
+    grid-area: 1 / 3 / span 2;
+    align-self: center;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .rc-hire-box > :is(.rc-lbl, .btn-why) {
+    grid-area: 1 / 2;
+    align-self: end;
+    justify-self: end;
+    margin: 0;
+    text-align: right;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .rc-hire-box > .btn-why {
+    grid-row: 2;
+    align-self: start;
+  }
+  body.geo-tabbed #base-view .bv-card.wide :is(.rc-sec-staff, .rc-sec-run, .rc-sec-queue) {
+    margin-top: 2px;
+  }
+  body.geo-tabbed #base-view .bv-card.wide :is(.rc-sec-staff, .rc-sec-run, .rc-sec-queue, #interceptor-order) > .rc-lbl {
+    margin: 0;
+  }
+  /* штат: підпис ліворуч (переноситься), бюсти чи «немає — …» праворуч; обраний техномант — рядком під ними */
+  body.geo-tabbed #base-view .bv-card.wide .rc-sec-staff {
+    grid-area: 3 / 1 / span 2 / span 2;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 6px;
+    align-items: center;
+    align-content: start;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .rc-sec-staff > .rc-row {
+    grid-column: 1 / -1;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .rc-sec-staff > .rc-staff {
+    flex-wrap: nowrap;
+  }
+  /* п45.3 (ADR-0285, 236 (з)): обраний техномант — праворуч під «У роботі», поруч зі штатом (рядком під штатом
+     картка прокручувалась на 26 px); з «Покращити» чи «Будується» (вони там) — як і раніше, під штатом */
+  body.geo-tabbed #base-view .bv-card.wide:not(:has(#bv-upgrade, #bv-upgrading)) .rc-sec-staff {
+    display: contents;
+  }
+  body.geo-tabbed #base-view .bv-card.wide:not(:has(#bv-upgrade, #bv-upgrading)) .rc-sec-staff > .rc-lbl {
+    grid-area: 3 / 1 / span 2;
+    align-self: center;
+    width: 0; /* не розширює стовпчик заголовка (max-content) — переноситься в його ширину */
+    min-width: 100%;
+  }
+  body.geo-tabbed #base-view .bv-card.wide:not(:has(#bv-upgrade, #bv-upgrading)) .rc-sec-staff > .rc-staff {
+    grid-area: 3 / 2 / span 2;
+    justify-self: end;
+    align-self: center;
+  }
+  body.geo-tabbed #base-view .bv-card.wide:not(:has(#bv-upgrade, #bv-upgrading)) .rc-sec-staff > .rc-row {
+    grid-area: 4 / 3 / auto / span 2;
+    font-size: 12px;
+    line-height: 15px;
+  }
+  body.geo-tabbed #base-view .bv-card.wide :is(.rc-sec-run, .rc-sec-queue) {
+    grid-area: 3 / 3 / auto / span 2;
+  }
+  /* п45.4 (ADR-0285, 236 (з), аудит PR #832): обраний техномант і «Покращити» чи «Будується» — штат одним рядком
+     ліворуч, «Покращити» («Будується») під ним; рядок обраного — праворуч від «У роботі» до низу, «Звільнити» — праворуч
+     від тексту (рядком під штатом картка на 568 × 320 прокручувалась на 23 px) */
+  body.geo-tabbed #base-view .bv-card.wide:has(.rc-lab):has(#bv-upgrade, #bv-upgrading):has(.rc-sec-staff > .rc-row) .rc-sec-staff {
+    display: contents;
+  }
+  body.geo-tabbed
+    #base-view
+    .bv-card.wide:has(.rc-lab):has(#bv-upgrade, #bv-upgrading):has(.rc-sec-staff > .rc-row)
+    .rc-sec-staff
+    > .rc-lbl {
+    grid-area: 3 / 1;
+    align-self: center;
+    width: 0; /* як вище: не розширює стовпчик заголовка */
+    min-width: 100%;
+  }
+  body.geo-tabbed
+    #base-view
+    .bv-card.wide:has(.rc-lab):has(#bv-upgrade, #bv-upgrading):has(.rc-sec-staff > .rc-row)
+    .rc-sec-staff
+    > .rc-staff {
+    grid-area: 3 / 2;
+    justify-self: end;
+    align-self: center;
+  }
+  body.geo-tabbed #base-view .bv-card.wide:has(.rc-lab):has(#bv-upgrade, #bv-upgrading):has(.rc-sec-staff > .rc-row) .rc-sec-run {
+    align-self: start;
+  }
+  body.geo-tabbed
+    #base-view
+    .bv-card.wide:has(.rc-lab):has(#bv-upgrade, #bv-upgrading):has(.rc-sec-staff > .rc-row)
+    .rc-sec-staff
+    > .rc-row {
+    grid-area: 3 / 3 / span 2 / span 2;
+    align-self: end;
+    position: relative;
+    box-sizing: border-box;
+    min-height: 44px;
+    padding-right: 84px;
+    font-size: 12px;
+    line-height: 15px;
+  }
+  body.geo-tabbed
+    #base-view
+    .bv-card.wide:has(.rc-lab):has(#bv-upgrade, #bv-upgrading):has(.rc-sec-staff > .rc-row)
+    .rc-sec-staff
+    > .rc-row
+    > .rc-mini {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    margin: 0;
+    translate: 0 -50%;
+  }
+  body.geo-tabbed
+    #base-view
+    .bv-card.wide:has(.rc-lab):has(#bv-upgrade, #bv-upgrading):has(.rc-sec-staff > .rc-row)
+    :is(.bv-card-head > #bv-upgrade, #bv-upgrading),
+  body.geo-tabbed
+    #base-view
+    .bv-card.wide:has(.rc-lab):has(#bv-upgrade, #bv-upgrading):has(.rc-sec-staff > .rc-row)
+    .bv-card-head
+    ~ .btn-why {
+    grid-area: 4 / 1 / auto / span 2;
+  }
+  /* причина «Покращити» (84 px) — праворуч від кнопки в тих самих двох стовпчиках */
+  body.geo-tabbed
+    #base-view
+    .bv-card.wide:has(.rc-lab):has(#bv-upgrade, #bv-upgrading):has(.rc-sec-staff > .rc-row)
+    .bv-card-head
+    > #bv-upgrade {
+    max-width: min(150px, calc(100% - 90px)); /* і не ширша за 150 px, як без обраного (аудит PR #833) */
+  }
+  /* «Покращити» і «Будується» — під «У роботі», причина — праворуч від кнопки */
+  body.geo-tabbed #base-view .bv-card.wide :is(.bv-card-head > #bv-upgrade, #bv-upgrading) {
+    grid-area: 4 / 3 / auto / span 2;
+    justify-self: start;
+    align-self: start;
+    margin: 2px 0 0;
+  }
+  /* кнопка «Покращити» — нижча (32 px) і в два рядки, щоб поруч вмістилась причина */
+  body.geo-tabbed #base-view .bv-card.wide .bv-card-head > #bv-upgrade {
+    min-height: 32px;
+    max-width: 150px;
+    padding: 2px 8px;
+    font-size: 12px;
+    line-height: 13px;
+    white-space: normal;
+  }
+  body.geo-tabbed #base-view .bv-card.wide:has(.rc-lab) .bv-card-head ~ .btn-why {
+    grid-area: 4 / 3 / auto / span 2;
+    justify-self: end;
+    align-self: center;
+    max-width: 84px;
+    margin: 0;
+    font-size: 10px;
+    line-height: 12px;
+    text-align: right;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .rc-lab .rc-tabs {
+    grid-area: 5 / 1 / auto / -1;
+    margin: 2px 0;
+  }
+  /* п46.4 (ADR-0286, 236 (з)): обраний техномант і «Покращити» без кредитів (клас poor), вкладки без чисел —
+     кнопка з причиною праворуч від вкладок, а не рядком під штатом (картка на 568 × 320 прокручувалась на 14 px) */
+  body.geo-tabbed
+    #base-view
+    #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why.poor):has(.rc-sec-staff > .rc-row):not(:has(.rc-n))
+    .bv-card-head
+    > #bv-upgrade {
+    grid-area: 5 / 3 / auto / span 2;
+    justify-self: end;
+    align-self: center;
+    max-width: 116px;
+    margin: 0 90px 0 0;
+  }
+  body.geo-tabbed
+    #base-view
+    #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why.poor):has(.rc-sec-staff > .rc-row):not(:has(.rc-n))
+    .bv-card-head
+    ~ .btn-why {
+    grid-area: 5 / 3 / auto / span 2;
+  }
+  /* рядок 4 тепер порожній: штат — на рядки 3–4, «У роботі» — рядок 3, рядок обраного — рядок 4 під ним
+     (з протоколами в роботі «У роботі» вищає — рядок обраного зсувається, а не налазить; аудит PR #841) */
+  body.geo-tabbed
+    #base-view
+    #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why.poor):has(.rc-sec-staff > .rc-row):not(:has(.rc-n))
+    .rc-sec-staff
+    > .rc-lbl {
+    grid-area: 3 / 1 / span 2;
+  }
+  body.geo-tabbed
+    #base-view
+    #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why.poor):has(.rc-sec-staff > .rc-row):not(:has(.rc-n))
+    .rc-sec-staff
+    > .rc-staff {
+    grid-area: 3 / 2 / span 2;
+  }
+  body.geo-tabbed
+    #base-view
+    #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why.poor):has(.rc-sec-staff > .rc-row):not(:has(.rc-n))
+    .rc-sec-staff
+    > .rc-row {
+    grid-area: 4 / 3 / auto / span 2;
+    align-self: start;
+  }
+  /* п47.2 (ADR-0287, 236 (з)): з протоколом у роботі (.rc-run) «У роботі» вищає на рядок назви зі смугою — рядок
+     обраного під ним нижчий (32 px, «Звільнити» — 32 px: виняток з 44 px, як «Покращити» з п45.4), смуга без нижнього
+     відступу, вкладки без верхнього, нижнє поле 2 px (не менше за риску «додому»): картка на 568 × 320 прокручувалась
+     на 21 px. Без протоколу в роботі — як у п46.4. Запас — 0 px: довший текст у цьому стані поверне прокрутку */
+  body.geo-tabbed
+    #base-view
+    #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why.poor):has(.rc-sec-staff > .rc-row):not(:has(.rc-n)):has(.rc-run)
+    .rc-sec-staff
+    > .rc-row {
+    min-height: 32px;
+  }
+  body.geo-tabbed
+    #base-view
+    #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why.poor):has(.rc-sec-staff > .rc-row):not(:has(.rc-n)):has(.rc-run)
+    .rc-sec-staff
+    > .rc-row
+    > .rc-mini {
+    min-height: 32px;
+  }
+  body.geo-tabbed
+    #base-view
+    #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why.poor):has(.rc-sec-staff > .rc-row):not(:has(.rc-n)):has(.rc-run)
+    .rc-sec-run {
+    margin-top: 0;
+  }
+  body.geo-tabbed
+    #base-view
+    #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why.poor):has(.rc-sec-staff > .rc-row):not(:has(.rc-n)):has(.rc-run)
+    .rc-run
+    .sci-bar {
+    margin-bottom: 0;
+  }
+  body.geo-tabbed
+    #base-view
+    #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why.poor):has(.rc-sec-staff > .rc-row):not(:has(.rc-n)):has(.rc-run)
+    .rc-lab
+    .rc-tabs {
+    margin: 0 0 2px;
+  }
+  body.geo-tabbed
+    #base-view
+    #bv-card.wide:has(.rc-lab):has(.bv-card-head ~ .btn-why.poor):has(.rc-sec-staff > .rc-row):not(:has(.rc-n)):has(.rc-run) {
+    padding-bottom: max(2px, env(safe-area-inset-bottom, 0px));
+  }
+  body.geo-tabbed #base-view .bv-card.wide .rc-lab .rc-tiles {
+    grid-area: 6 / 1 / auto / -1;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .rc-lab .rc-detail {
+    grid-area: 7 / 1 / auto / -1;
+  }
+  /* «Кузня»: вкладки ліворуч на два рядки — праворуч черга зі складом і рядок перехоплювача */
+  body.geo-tabbed #base-view .bv-card.wide .rc-forge .rc-tabs {
+    grid-area: 3 / 1 / span 2 / span 2;
+    align-self: start;
+    margin: 4px 0 0;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .rc-sec-queue {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 6px;
+    align-items: baseline;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .rc-sec-queue > * {
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* п45.3 (ADR-0285, #826): кнопки районів перехоплювача — в один ряд (у два ряди заголовок «Кузні» вищав до 96 px) */
+  body.geo-tabbed #base-view .bv-card.wide #interceptor-order > .rc-hire {
+    flex-wrap: nowrap;
+  }
+  body.geo-tabbed #base-view .bv-card.wide #interceptor-order > .rc-hire > button {
+    padding-inline: 6px;
+  }
+  body.geo-tabbed #base-view .bv-card.wide #interceptor-order > .rc-lbl {
+    grid-area: 4 / 3 / auto / span 2;
+  }
+  /* причина, чому замовити не можна, — у рядку заголовка перед кнопками районів (як «Бракує кредитів» найму) */
+  body.geo-tabbed #base-view .bv-card.wide #interceptor-order > .btn-why {
+    grid-area: 1 / 2 / span 2;
+    align-self: center;
+    justify-self: end;
+    margin: 0;
+    font-size: 11px;
+    line-height: 13px; /* до трьох рядків у 44 px заголовка */
+    text-align: right;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .rc-forge .rc-tiles {
+    grid-area: 6 / 1 / auto / -1;
+    margin-top: 4px;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .rc-forge .rc-detail {
+    grid-area: 7 / 1 / auto / -1;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .rc-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  /* п44.2–п44.3 (ADR-0284): плитки-картинки «Кузні» й «Лабораторії» — в один ряд (8 спорядження, 6 протоколів) */
+  body.geo-tabbed #base-view .bv-card.wide .rc-tiles.pics {
+    grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
+  }
+  /* аудит PR #822: іконка зброї 64 px — ширша за плитку 62 px; тут ≈ 54 px, у ту саму висоту 52 px */
+  body.geo-tabbed #base-view .bv-card.wide .rc-tile.pic .wpn-icon {
+    zoom: 0.85;
+    margin: 20px 0;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .rc-tile.pic .rc-s {
+    font-size: 10px; /* «48 кр. · ×2» — без трикрапки у вузькій плитці */
+  }
+  body.geo-tabbed #base-view .bv-card.wide .rc-detail {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 10px;
+    align-items: center;
+    margin-top: 2px;
+    padding-top: 2px;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .rc-detail > :not(button) {
+    grid-column: 1;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .rc-detail .sci-eff {
+    font-size: 11px;
+    line-height: 13px;
+  }
+  /* кнопка — праворуч від назви й ефекту, причина — під нею, у рядку часу */
+  body.geo-tabbed #base-view .bv-card.wide .rc-detail > button {
+    grid-area: 1 / 2 / span 2;
+    margin: 0;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .rc-detail > .btn-why {
+    grid-area: 3 / 2;
+    margin: 0;
+    text-align: right;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .rc-detail > :is(.meta, .btn-why) {
+    font-size: 11px;
+    line-height: 14px;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .bv-actions {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+/* вузьке чи низьке вікно (рішення власника Т.257 «В. Гортання вбік»; до 699 px — аудит PR #576: на 600–690 px
+   уся картина давала місце нижче за 44 px): поверхи з краєм вулиці на висоту 280 px — тло
+   з 250-го px, масштаб 280 / 500 = 0,56 (тло 771 × 430, місце ≈ 120 × 55 px), гортання пальцем вбік */
+@media (max-width: 699px), (max-height: 500px) {
+  body.geo-tabbed #base-view .bv-scroll {
+    aspect-ratio: auto;
+    height: 280px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+  }
+  /* п45.4 (ADR-0285, 244 (в)): сцена ширша за 771 px (956 × 440, 915 × 412) — тло на всю її ширину, без смуги
+     праворуч: масштаб 100cqw / 1376, середина смуги 250–750 px тла — посередині тих самих 280 px; на ширшій сцені
+     (дотик до 1100 px) зсув не більший, ніж тримає низ нижнього поверху (702 px тла) за 4 px від краю (аудит PR #833) */
+  body.geo-tabbed #base-view .bv-pic {
+    --bv-w: max(771px, 100cqw);
+    transform: none;
+    left: 0;
+    top: min(calc(140px - var(--bv-w) * 500 / 1376), calc(276px - var(--bv-w) * 702 / 1376));
+    width: var(--bv-w);
+    height: calc(var(--bv-w) * 768 / 1376);
+  }
+}
+.hidden {
+  display: none !important;
+}
