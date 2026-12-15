@@ -104,7 +104,7 @@ const FLOOR = 7 * (0.025 + 0.05) - 0.05; // яскравість кольору 
 // контрольна сума значень :root чинної теми (main e59421e); нова змінна чи інше значення — оновити свідомо
 const NEON_SUM = 424521930;
 
-describe('п28.4 index.html: палітри тем', () => {
+describe('п28.4 src/styles/theme.css: палітри тем', () => {
   const neon = block('\n:root');
   const themes = { dawn: block(":root[data-theme='dawn']"), brass: block(":root[data-theme='brass']") };
 

@@ -5,7 +5,7 @@
 // з усіх боків. Раніше: 761×709 (П14.6), потім 1298×684 зі slice 265 / 345. repeat: stretch, БЕЗ fill
 // (центральна зона відкидається — фон панелей лишається кодовим, рішення
 // власника: рамка — не фон панелі). Успіх завантаження → клас .panel-frame
-// на body + CSS-змінна --panel-frame-url; CSS у index.html застосовує рамку
+// на body + CSS-змінна --panel-frame-url; CSS (src/styles/) застосовує рамку
 // ЛИШЕ під цим класом. Фолбек (ADR-0072, прецедент лого П13.4): при
 // !loaded (headless/офлайн/без файла) панелі лишаються з чинною кодовою
 // рамкою — тести від ассета не залежать, прогін без файлу зелений.
@@ -15,7 +15,7 @@
 
 import panelFrameUrl from '../../assets/panel-frame.webp';
 // п28.4 (ADR-0231): та сама рамка, перефарбована під теми «Світанок» і «Латунь і пара»
-// (scripts/assets/theme_palette_t283.py frame — зсув відтінку OKLCH, як у змінних палітри index.html)
+// (scripts/assets/theme_palette_t283.py frame — зсув відтінку OKLCH, як у змінних палітри src/styles/theme.css)
 import panelFrameDawnUrl from '../../assets/panel-frame-dawn.webp';
 import panelFrameBrassUrl from '../../assets/panel-frame-brass.webp';
 import type { ThemeId } from './theme';
@@ -23,7 +23,7 @@ import type { ThemeId } from './theme';
 /** Ассет рамки за темою (п28.4). */
 export const PANEL_FRAME_URLS: Record<ThemeId, string> = { neon: panelFrameUrl, dawn: panelFrameDawnUrl, brass: panelFrameBrassUrl };
 
-// Клас-прапорець готовності (друге джерело правди — CSS-селектори в index.html).
+// Клас-прапорець готовності (друге джерело правди — CSS-селектори в src/styles/).
 export const PANEL_FRAME_CLASS = 'panel-frame';
 
 // CSS-змінна з URL ассета (ставиться на body разом з класом).

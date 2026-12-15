@@ -87,7 +87,7 @@ describe('п24.4: розмітка — панелі геосцени розпо�
   });
 });
 
-describe('п24.4: правила CSS смуги вкладок (index.html)', () => {
+describe('п24.4: правила CSS смуги вкладок (src/styles/)', () => {
   it('для кожної вкладки — правило «сховати панелі інших вкладок» і «показати сховану вкладкою колонки»', () => {
     for (const t of GEO_TABS) {
       expect(CSS).toContain(`body.geo-tabbed[data-geo-tab='${t.id}'] #layout [data-gt]:not([data-gt='${t.id}'])`);

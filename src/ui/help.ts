@@ -193,7 +193,7 @@ export function isFirstVisit(storageOk: boolean, slotsEmpty: boolean): boolean {
 }
 
 // Контент екрана (конкатенація рядків — стиль шару відображення, панель —
-// клас .panel з index.html; клавіші — за ev.code, друковані як латиниця).
+// клас .panel з src/styles/; клавіші — за ev.code, друковані як латиниця).
 // п20.5: множник укриття — «×0,5», з комою, як у меню на ворогові
 const mult = (k: number): string => '×' + String(k).replace('.', ',');
 
