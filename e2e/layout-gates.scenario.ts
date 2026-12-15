@@ -1,15 +1,28 @@
-// e2e/layout-gates.scenario.ts — гейти вигляду на трьох вікнах: 1366 × 768, 375 × 667, 568 × 320 (п53.14, ADR-0298).
+// e2e/layout-gates.scenario.ts — гейти вигляду на трьох вікнах: 1366 × 768, 375 × 667, 568 × 320 (ADR-0298).
 // Закріплюють, що поділ коду (мета бою, drawBattle, render.ts, main.ts) і CSS у src/styles/ не змінили вигляд: на кожному
 // вікні — стартовий екран, геосцена, вікно спорядження і бій без помилок сторінки, без прокрутки вбік, із видимими
 // панелями в межах вікна, з непорожніми полотнами й з усіма правилами CSS (кожен екран — свій файл теки src/styles/).
 // Піксельне порівняння «до/після» — разове (scripts/device-shots.ts: 73 стани × 3 вікна, різниця — лише пульс виділення);
-// тут — стійкі геометричні перевірки без знімків: кожне правило, що зникло б із каскаду, ламає один із них.
+// тут — стійкі перевірки без знімків: сторожове правило кожного файла CSS у каскаді (падіння називає файл) і геометрія
+// ключових панелей екрана (шапка, мапа й «Операції», кнопки, поле бою).
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { TICK_MINUTES } from '../src/core/geo';
 import { CoreMirror } from './mirror';
 
 const SEED = 42;
 const PRESET = 'норма';
+// Сторожові правила: по одному простому селектору (клас чи id) із кожного файла теки src/styles/ (окрім index.css).
+const STYLES_DIR = fileURLToPath(new URL('../src/styles/', import.meta.url));
+const STYLE_GUARDS = readdirSync(STYLES_DIR)
+  .filter((f) => f.endsWith('.css') && f !== 'index.css')
+  .map((file) => {
+    const css = readFileSync(STYLES_DIR + file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const simple = [...css.matchAll(/^\s*([.#][\w-]+)\s*\{/gm)].map((m) => m[1]!);
+    return { file, selector: simple[Math.floor(simple.length / 2)] ?? ':root' };
+  });
+
 const TICKS_PER_DAY = 1440 / TICK_MINUTES;
 
 const WINDOWS = [
@@ -57,38 +70,49 @@ async function expectFits(page: Page, label: string, ids: readonly string[]): Pr
 
 // Полотно не порожнє: у вибірці точок — кілька різних кольорів (а не суцільна заливка чи прозорість).
 async function expectPainted(page: Page, label: string, id: string): Promise<void> {
-  const colors = await page.evaluate((id) => {
-    const c = document.getElementById(id) as HTMLCanvasElement;
-    const ctx = c.getContext('2d')!;
-    const seen = new Set<string>();
-    for (let y = 8; y < c.height; y += Math.max(8, Math.floor(c.height / 24))) {
-      for (let x = 8; x < c.width; x += Math.max(8, Math.floor(c.width / 24))) {
-        seen.add(ctx.getImageData(x, y, 1, 1).data.join(','));
-      }
-    }
-    return seen.size;
-  }, id);
-  expect(colors, `${label}: полотно #${id} намальовано`).toBeGreaterThan(12);
+  await expect
+    .poll(
+      () =>
+        page.evaluate((id) => {
+          const c = document.getElementById(id) as HTMLCanvasElement;
+          const ctx = c.getContext('2d')!;
+          const seen = new Set<string>();
+          for (let y = 8; y < c.height; y += Math.max(8, Math.floor(c.height / 24))) {
+            for (let x = 8; x < c.width; x += Math.max(8, Math.floor(c.width / 24))) {
+              seen.add(ctx.getImageData(x, y, 1, 1).data.join(','));
+            }
+          }
+          return seen.size;
+        }, id),
+      { message: `${label}: полотно #${id} намальовано` }
+    )
+    .toBeGreaterThan(12);
 }
 
 for (const win of WINDOWS) {
-  test.describe(`п53.14: гейти вигляду — ${win.width} × ${win.height}`, () => {
+  test.describe(`гейти вигляду — ${win.width} × ${win.height}`, () => {
     test.use({ hasTouch: win.touch, isMobile: win.touch, viewport: { width: win.width, height: win.height } });
 
-    test(`п53.14: старт, геосцена, спорядження, бій — ${win.width} × ${win.height}`, async ({ page }) => {
+    test(`старт, геосцена, спорядження, бій — ${win.width} × ${win.height}`, async ({ page }) => {
       const errors = watchErrors(page);
       const label = `${win.width} × ${win.height}`;
       const tap = (sel: string) => (win.touch ? page.locator(sel).tap() : page.locator(sel).click());
       await page.addInitScript(() => localStorage.setItem('rubezh.settings.tutorial', 'off'));
       await page.goto('./');
 
-      // правила CSS усіх файлів теки src/styles/ у каскаді (вимір: 1 000+ правил; втрата файла — сотні правил)
-      const rules = await page.evaluate(() => {
-        const count = (list: CSSRuleList): number =>
-          Array.from(list).reduce((n, r) => n + 1 + ('cssRules' in r ? count((r as CSSGroupingRule).cssRules) : 0), 0);
-        return Array.from(document.styleSheets).reduce((n, s) => n + count(s.cssRules), 0);
-      });
-      expect(rules, `${label}: правил CSS у каскаді`).toBeGreaterThan(1000);
+      // кожен файл src/styles/ у каскаді: його сторожове правило (простий селектор із середини файла) є в таблицях стилів
+      const missing = await page.evaluate((guards) => {
+        const sels: string[] = [];
+        const walk = (list: CSSRuleList): void => {
+          for (const r of Array.from(list)) {
+            if ('selectorText' in r) sels.push((r as CSSStyleRule).selectorText);
+            if ('cssRules' in r) walk((r as CSSGroupingRule).cssRules);
+          }
+        };
+        for (const sheet of Array.from(document.styleSheets)) walk(sheet.cssRules);
+        return guards.filter((g) => !sels.some((s) => s.includes(g.selector))).map((g) => g.file);
+      }, STYLE_GUARDS);
+      expect(missing, `${label}: файли CSS без правил у каскаді`).toEqual([]);
 
       await expect(page.locator('#btn-help-close'), '«Як грати» першого запуску').toBeVisible();
       await expectFits(page, `${label}, «Як грати»`, ['btn-help-close']);
@@ -113,9 +137,10 @@ for (const win of WINDOWS) {
         .catch(() => undefined);
       await clearCards(page);
       await expectFits(page, `${label}, геосцена`, ['topbar', 'btn-tick']);
-      await expectPainted(page, label + ', геосцена', 'geo');
       // перша місія сіду: тіки до кнопки місії, спорядження, бій
       if (await page.locator('#geo-tab-map').isVisible()) await tap('#geo-tab-map');
+      await expectFits(page, `${label}, мапа`, ['geo', 'ops']);
+      await expectPainted(page, label + ', геосцена', 'geo');
       const mirror = new CoreMirror(SEED, PRESET);
       for (let i = 0; i < 2 * TICKS_PER_DAY && mirror.targets().length === 0; i++) {
         // картка поради й сюжетна картка накривають кнопки — «Зрозуміло» і «Далі» закривають їх, час не йде
@@ -126,19 +151,20 @@ for (const win of WINDOWS) {
       await clearCards(page);
       const mission = page.locator('#ops button.mission').first();
       await expect(mission, `${label}: кнопка місії`).toBeVisible();
-      await mission.click();
+      await tap('#ops button.mission');
       await expect(page.locator('#btn-deploy')).toBeVisible();
       await expectFits(page, `${label}, спорядження`, ['btn-deploy']);
       await tap('#btn-deploy');
       await expect(page.locator('#battle')).toBeVisible();
-      await page.waitForTimeout(500);
       await expectFits(page, `${label}, бій`, ['battle']);
       await expectPainted(page, label + ', бій', 'battle');
       const field = await page.evaluate(() => {
         const r = document.getElementById('battle')!.getBoundingClientRect();
         return { w: r.width, h: r.height, vw: innerWidth, vh: innerHeight };
       });
-      expect(field.w, `${label}: поле бою не вужче за 160 px`).toBeGreaterThan(160);
+      expect(field.w, `${label}: поле бою займає більшу частину вікна по меншій стороні`).toBeGreaterThan(
+        Math.min(field.vw, field.vh) * 0.5
+      );
       expect(field.h, `${label}: поле бою не вище за вікно`).toBeLessThanOrEqual(field.vh + 1);
 
       expect(errors, `${label}: помилок сторінки немає`).toEqual([]);
