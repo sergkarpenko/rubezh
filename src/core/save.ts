@@ -781,12 +781,12 @@ function fail(msg: string): never {
   throw new Error(msg);
 }
 
-// Розбір JSON-рядка у валідований SaveData. Будь-яка проблема — throw
-// з українським текстом; частковий стан не виникає (валідація до конструювання).
 /* eslint-disable @typescript-eslint/no-unnecessary-condition --
    п53.3: розбір недовіреного JSON — дані з диска приведені до SaveData, тож перевірки null, відсутніх полів і чужих
    значень лінт вважає зайвими, хоча вони ловлять пошкоджений сейв. Знімає п53.8 (#895): parseSave — міграції кроками,
    потім одна перевірка чинного формату з типом `unknown`. */
+// Розбір JSON-рядка у валідований SaveData. Будь-яка проблема — throw
+// з українським текстом; частковий стан не виникає (валідація до конструювання).
 // eslint-disable-next-line complexity -- Т.503 (п53.2): знімає п53.8 (міграції кроками)
 function parseSave(json: string): SaveData {
   let data: SaveData;
