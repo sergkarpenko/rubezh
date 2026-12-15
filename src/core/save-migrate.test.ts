@@ -34,11 +34,12 @@ describe('п53.7: ланцюжок міграцій', () => {
     expect(migrateSave(d)).toBe(d);
   });
 
-  it('сейв v1 проходить усі кроки до v8', () => {
+  it('сейв v1 проходить усі кроки до v8 — по черзі, жодного не пропускає', () => {
     const d = v8();
     d.version = 1;
     delete d.state.roster.careers;
-    expect(migrateSave(d).version).toBe(SAVE_VERSION);
+    expect(migrateSave(d)).toEqual(SAVE_MIGRATIONS.reduce((x, f) => f(x), d));
+    expect(migrateSave(d).state.roster.careers).toBeDefined();
   });
 });
 
@@ -46,7 +47,7 @@ describe('п53.7: кроки міграції', () => {
   it("v1 → v2: кар'єри з вбивств, прирости звань — у копіях оперативників", () => {
     const d = v8();
     d.version = 1;
-    delete d.state.roster.careers;
+    d.state.roster.careers = { junk: {} } as unknown as NonNullable<SaveData['state']['roster']['careers']>; // у v1 не читається
     const s1 = d.state.roster.soldiers[0]!;
     s1.kills = 5;
     const out = step(1, d);
@@ -110,8 +111,8 @@ describe('п53.7: кроки міграції', () => {
     const f = ic.fighters![0]!;
     ic.fighter = { hp: 3, pos: { x: 2, y: 5 }, status: f.status, targetId: null } as NonNullable<typeof ic.fighter>;
     ic.fighters = [{ ...f, id: 7, region: 'south' }];
-    delete d.state.campaign!.regions;
-    delete d.state.campaign!.trustCursor;
+    d.state.campaign!.regions!.west.trust = 7; // у v3 не читається
+    d.state.campaign!.trustCursor = -1;
     const out = step(3, d);
     expect(out.state.campaign!.regions).toEqual(createRegions());
     expect(out.state.campaign!.trustCursor).toBe(d.state.geo.log.length);
@@ -137,14 +138,14 @@ describe('п53.7: кроки міграції', () => {
   it('v5 → v6: інцидентів немає, розіграш — з поточної доби', () => {
     const d = v8();
     d.version = 5;
-    delete d.state.campaign!.incidents;
+    d.state.campaign!.incidents = { list: [], nextId: 9, day: 1 }; // у v5 не читається
     expect(step(5, d).state.campaign!.incidents).toEqual({ list: [], nextId: 1, day: 3 });
   });
 
   it('v6 → v7: план бази з модулів на типових місцях, поля `modules` немає', () => {
     const d = v8();
     d.version = 6;
-    delete d.state.base;
+    d.state.base = planFromModules({ cauldron: 1 }); // у v6 не читається
     d.state.modules = { stand: 1, boiler: 2 };
     const out = step(6, d);
     expect(out.state.base).toEqual(planFromModules({ stand: 1, boiler: 2 }));

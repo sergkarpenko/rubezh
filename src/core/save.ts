@@ -792,7 +792,7 @@ function careersV2(d: SaveData): SaveData {
 }
 
 // v2 → v3 (п18.3, ADR-0153 п. 18): кампанія обов'язкова (без поля — «триває» і «норма», П8.2), загроза — з доби
-// й виграних місій (migratedCampaign). Інших полів кампанії v1–v2 не має (parseSave їх відкидає).
+// й виграних місій (migratedCampaign). Решту полів кампанії v1–v2 не читаємо: крок бере лише status / preset / score / victoryDay.
 function threatV3(d: SaveData): SaveData {
   const cc = d.state.campaign ?? { status: 'триває' as const, preset: DEFAULT_PRESET, score: null, victoryDay: null };
   const campaign: CampaignSave = {
