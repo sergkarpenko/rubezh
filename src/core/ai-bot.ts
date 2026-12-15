@@ -83,8 +83,25 @@ import {
   reachable,
 } from './ai-utils';
 import { aiStep } from './ai';
-import { objectiveOf } from './objective';
+import { objectiveOf, type ObjectiveKind } from './objective';
 import { ALIEN_SPAWN, SQUAD_SPAWN, missionOutcome } from './mission';
+
+// п53.10 (Т.512; звіт архітектури 14.12, п. 5): боєць бота без видимого ворога — за метою бою, таблицею замість
+// розкиданих порівнянь `kind`: 'guard' — дозор на місці і без «Позиції», без патруля («Оборона», п29.4); 'convoy' —
+// супровід цивільних: без маршруту розвідки й дозору «Позиції» в місії («Порятунок», «Ескорт», п26.3, п29.4);
+// 'seek' — як у зачистці. Новий режим без рядка таблиці не компілюється.
+type QuietRole = 'guard' | 'convoy' | 'seek';
+const QUIET_ROLE: Record<ObjectiveKind, QuietRole> = {
+  rescue: 'convoy',
+  escort: 'convoy',
+  defense: 'guard',
+  anchor: 'seek',
+  hold: 'seek',
+  nest: 'seek',
+  sabotage: 'seek',
+  courier: 'seek',
+  voice: 'seek',
+};
 
 // п32.4 (ADR-0263, 277 (д)): шлях бота загону — з туманом, як у гравця (ADR-0081): юніт поза видимими клітинками
 // загону (і невидимий привид) шляху не закриває, а рух зупиняється перед ним (`moveUnit` зі `stopAtUnit`).
@@ -648,10 +665,11 @@ function soldierStep(
     // не дозор, а пошук маршрутом розвідки (зона ворогів → зона висадки → по колу) — і з «Позицією», і без розвідки.
     const blind = !hunt && state.units.some((w) => w.kind === 'warden' && w.alive && w.raged === true);
     const kind = state.objective?.kind;
-    if (!hunt && !blind && (kind === 'defense' || (memo ? hold && kind !== 'rescue' && kind !== 'escort' : hold || state.homeZone))) {
+    const role = kind === undefined ? 'seek' : QUIET_ROLE[kind]; // п53.10 (Т.512)
+    if (!hunt && !blind && (role === 'guard' || (memo ? hold && role !== 'convoy' : hold || state.homeZone))) {
       // Патруль «Позиції»: у місії (не в штурмі) після PATROL_QUIET_TURNS своїх ходів без контакту — хід
       // маршрутом, лишивши AP на дозор; далі — дозор (holdStep).
-      if (memo && !state.homeZone && kind !== 'defense' && memo.quiet >= PATROL_QUIET_TURNS && !u.overwatch) {
+      if (memo && !state.homeZone && role !== 'guard' && memo.quiet >= PATROL_QUIET_TURNS && !u.overwatch) {
         const budget = Math.floor((u.ap - OVERWATCH_AP_COST) / MOVE_AP_PER_CELL);
         const step = bestPathToNeighbors(state, u, scoutTarget(state, u, memo, true), budget, fog(state));
         if (step && botMove(state, u, step)) return true;
@@ -662,7 +680,7 @@ function soldierStep(
     // демо має досягти швидкого контакту). п18.4: у брамі зона ворогів — своя (state.enemyZone).
     // п26.3: з розвідкою (крім «Порятунку») — маршрут виходу з тупика (scoutTarget); перша ланка — та сама зона.
     const route = memo ?? (blind ? scoutMemo(state) : null);
-    const zone = route && kind !== 'rescue' && kind !== 'escort' && !hunt ? scoutTarget(state, u, route, false) : seekZone(state, u);
+    const zone = route && role !== 'convoy' && !hunt ? scoutTarget(state, u, route, false) : seekZone(state, u);
     const step = bestPathToNeighbors(state, u, zone, u.ap, fog(state));
     if (step === null) return false;
     return botMove(state, u, step) || holdStep(state, u);

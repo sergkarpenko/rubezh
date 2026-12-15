@@ -35,6 +35,7 @@ import {
 } from '../core/incidents';
 import { REGION_NAMES, TRUST_INCIDENT_LOST, type RegionId } from '../core/regions';
 import { INCIDENT_WORD } from './incidents-panel';
+import { OP_VIEW, battleKindLabel } from './battle-op';
 import { pathLabelScale, unitFigure } from '../core/render-core';
 import { squadSize } from '../core/research';
 import { awardTrophies } from '../core/research';
@@ -1001,35 +1002,13 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   function drawBattle(): void {
     const mission = ui.mission;
     if (!mission) return;
+    const opView = mission.briefing.op === undefined ? undefined : OP_VIEW[mission.briefing.op]; // п53.10 (Т.512): сцена поля
     deps.drainBattle();
     renderTurnPlate();
     // ADR-0027 (П6.3): контекст-стрічка бою — тип місії, заморожений час,
     // чий хід (активний юніт HP/AP — з Т.130 у картках смуги загону). Час геосцени стоїть (ADR-0026: місія
     // не переривається) — показуємо його як «заморожено».
-    el('bctx-kind').textContent =
-      mission.briefing.op === 'штурм'
-        ? 'штурм бази'
-        : mission.briefing.op === 'брама'
-          ? 'Брама Розриву'
-          : mission.briefing.op === 'серце'
-            ? 'Серце Розриву'
-            : mission.briefing.op === 'печать'
-              ? 'печать Розриву' // п27.4 (ADR-0223)
-              : mission.briefing.op === 'вилазка'
-                ? 'вилазка по той бік' // п30.7 (ADR-0252)
-                : mission.briefing.op === 'джерело'
-                  ? 'джерело Голосу' // п30.8 (ADR-0253)
-                  : mission.briefing.op === 'обряд'
-                    ? 'Обряд' // п36.7 (ADR-0270 п. 9; аудит PR #724)
-                    : mission.briefing.op === 'ритуал'
-                      ? 'Зірвати ритуал'
-                      : mission.briefing.op === 'штурм району'
-                        ? 'Штурм району' // п40.3 (ADR-0277 п. 8)
-                        : mission.briefing.op === 'остання оборона'
-                          ? 'Остання оборона'
-                          : mission.briefing.incident !== undefined
-                            ? INCIDENT_WORD[mission.briefing.incident] // п23.6: місія інциденту
-                            : mission.briefing.kind;
+    el('bctx-kind').textContent = battleKindLabel(mission.briefing); // п53.10 (Т.512): таблиця OP_VIEW
     el('bctx-time').textContent = geoClock(deps.getParty().geo) + ' · заморожено';
     // Т.33: поки плашка ходу демонів на екрані — хід ще їхній (стан ядра вже передав хід загону)
     el('bctx-turn').textContent =
@@ -1183,9 +1162,9 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       cells,
       BCELL,
       px,
-      mission.briefing.region ?? (mission.briefing.op === 'вилазка' || mission.briefing.op === 'джерело' ? 'beyond' : undefined), // п30.9
+      mission.briefing.region ?? (opView?.beyond === true ? 'beyond' : undefined), // п30.9
       st.map.vision !== undefined,
-      mission.briefing.op === 'штурм' || mission.briefing.op === 'остання оборона', // п40.3: «Остання оборона» — мапа бази
+      opView?.baseMap === true, // п40.3: «Остання оборона» — мапа бази
       battleDayLevel(mission.briefing) // п28.6 (ADR-0233): день — за годиною старту місії, до кінця бою
     );
     // п26.5: ⚑ розриву — клітинки підкріплення наступного ходу (видно й у тумані: про розрив сказано);
@@ -1212,7 +1191,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // за числом бійців (турелі не рахуються); п25.5 — штурм на мапі бази: зона загону з плану (homeZone)
     // п30.7 (аудит PR #628): вилазка «по той бік» — без зони висадки, рамок немає
     const zone =
-      mission.briefing.op === 'вилазка' || mission.briefing.op === 'джерело' || mission.briefing.op === 'ритуал' // п30.8; п36.7: без евакуації
+      opView?.noZone === true // п30.8; п36.7: без евакуації
         ? []
         : (st.evacZone ?? st.homeZone ?? squadZone(st.units.filter((u) => u.side === 'player' && u.turret !== true).length));
     for (const p of zone) ctx.strokeRect(p.x * BCELL + 2, p.y * BCELL + 2, BCELL - 5, BCELL - 5);
