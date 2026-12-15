@@ -10,6 +10,7 @@ import { createGeoGame } from '../src/core/geo';
 import { REGION_IDS, type RegionId } from '../src/core/regions';
 import { createIncidentMission, makeSoldier, type Mission } from '../src/core/mission';
 import type { IncidentType, IncidentsState } from '../src/core/incidents';
+import { objectiveOf } from '../src/core/objective';
 
 const args = process.argv.slice(process.argv.indexOf('--') + 1);
 function arg(name: string, def: number): number {
@@ -36,10 +37,11 @@ function mission(seed: number, region: RegionId, kind: Kind): Mission {
   const squad = Array.from({ length: SQUAD }, (_, i) => makeSoldier('s' + (i + 1), 'Боєць ' + (i + 1)));
   // без пресету — фланг ворога «складного» (п26.2); пресет «легкий» / «норма» — фланг лише з укриття (ADR-0218)
   const m = createIncidentMission(geo, incidents, 'incident' + seed, { squad, threat: THREAT });
-  if (NEED > 0 && m.state.rescue) m.state.rescue.need = NEED;
+  const rescue = objectiveOf(m.state, 'rescue');
+  if (NEED > 0 && rescue) rescue.need = NEED;
   if (kind === 'зачистка') {
     m.state.units = m.state.units.filter((u) => !u.anchor);
-    delete m.state.anchor;
+    delete m.state.objective;
     delete m.state.enemyZone;
   }
   return m;
@@ -86,7 +88,7 @@ for (const region of REGION_IDS) {
       r.dead += m.state.units.filter((u) => u.side === 'player' && !u.civilian && !u.alive).length;
       r.saved += (m.state.evacuated ?? []).filter((u) => u.civilian).length;
       r.civDead += m.state.units.filter((u) => u.civilian && !u.alive).length;
-      r.calls += m.state.anchor?.called ?? 0;
+      r.calls += objectiveOf(m.state, 'anchor')?.called ?? 0;
     }
     const t = total[kind];
     for (const k of ['n', 'won', 'lost', 'evac', 'timeout', 'dead', 'saved', 'civDead', 'calls'] as const) t[k] += r[k];

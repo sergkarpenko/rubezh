@@ -22,6 +22,7 @@ import { endTurn } from './combat';
 import { REGION_IDS } from './regions';
 import { readySoldiers } from './squad';
 import { createParty, type Party } from './save';
+import { objectiveOf, objectiveWaves } from './objective';
 
 const DAY = 1440;
 const tick = (p: Party): void => campaignTick({ geo: p.geo, roster: p.roster, econ: p.econ, seed: p.seed }, p.campaign);
@@ -78,9 +79,9 @@ describe('п40.3: «Штурм району» — «Оборона» облог�
     expect(m.briefing.op).toBe('штурм району');
     expect(m.briefing.incident).toBe('оборона');
     expect(m.briefing.region).toBe(storm.region);
-    expect(m.state.defense?.turns).toBe(DEFENSE_TURNS);
-    expect(m.state.waves).toHaveLength(DEFENSE_WAVES_AFTER.length);
-    expect(m.state.waves?.every((w) => w.count === DEFENSE_WAVE)).toBe(true);
+    expect(objectiveOf(m.state, 'defense')?.turns).toBe(DEFENSE_TURNS);
+    expect(objectiveWaves(m.state)).toHaveLength(DEFENSE_WAVES_AFTER.length);
+    expect(objectiveWaves(m.state).every((w) => w.count === DEFENSE_WAVE)).toBe(true);
     expect(m.briefing.aliens).toBe(INCIDENT_ALIENS + extra);
     expect(missionOutcome(m.state)).toBe('триває');
   });
@@ -104,8 +105,8 @@ describe('п40.3: «Остання оборона» (ADR-0277 п. 6)', () => {
     const squad = readySoldiers(p.roster).slice(0, 3);
     const m = createLastStand(p, { squad });
     expect(m.briefing.op).toBe('остання оборона');
-    expect(m.state.hold?.turns).toBe(LAST_STAND_TURNS);
-    expect(m.state.waves).toHaveLength(LAST_STAND_WAVES);
+    expect(objectiveOf(m.state, 'hold')?.turns).toBe(LAST_STAND_TURNS);
+    expect(objectiveWaves(m.state)).toHaveLength(LAST_STAND_WAVES);
     expect(m.state.units.some((u) => u.turret === true)).toBe(true); // «Ключ брами» — турелі
     expect(m.state.evacZone).toBeUndefined(); // без евакуації
     // склад на старті — як у штурмі бази тієї ж доби
@@ -131,7 +132,7 @@ describe('п40.3: «Остання оборона» (ADR-0277 п. 6)', () => {
     const m = createLastStand(p, { squad: readySoldiers(p.roster).slice(0, 3) });
     for (const u of m.state.units) if (u.side === 'alien') u.alive = false;
     expect(missionOutcome(m.state)).toBe('триває');
-    for (const w of m.state.waves ?? []) w.done = true;
+    for (const w of objectiveWaves(m.state)) w.done = true;
     expect(missionOutcome(m.state)).toBe('перемога');
   });
 });
@@ -148,7 +149,7 @@ describe("п40.3: хвилі «Останньої оборони» з'являю
     while (missionOutcome(m.state) === 'триває' && m.state.turn <= LAST_STAND_TURNS) endTurn(m.state);
     expect(m.state.log.filter((e) => e.type === 'reinforce_warn')).toHaveLength(LAST_STAND_WAVES);
     expect(m.state.log.filter((e) => e.type === 'reinforce')).toHaveLength(LAST_STAND_WAVES * DEFENSE_WAVE);
-    expect(m.state.waves!.every((w) => w.done)).toBe(true);
+    expect(objectiveWaves(m.state).every((w) => w.done)).toBe(true);
     expect(missionOutcome(m.state)).toBe('перемога');
   });
 });

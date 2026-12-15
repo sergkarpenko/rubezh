@@ -191,17 +191,17 @@ export function createAssault(party: Party, opts: CampaignBattleOptions): Missio
 // п40.3 (ADR-0277 п. 6; рішення власника «Як радиш · схвалюю»): «Остання оборона» облоги — бій штурму бази (та сама
 // мапа, турелі й склад з надбавками) і LAST_STAND_WAVES хвилі по DEFENSE_WAVE ворогів після DEFENSE_WAVES_AFTER ходів
 // ворогів (механізм хвиль «Оборони»; розрив — на краю мапи бази, досяжний із шахти); тримати LAST_STAND_TURNS ходів
-// ворогів, поки живий хоч один боєць чи турель (state.hold, missionOutcome). Без евакуації. Наслідки — completeLastStand.
+// ворогів, поки живий хоч один боєць чи турель (мета «hold», missionOutcome). Без евакуації. Наслідки — completeLastStand.
 export function createLastStand(party: Party, opts: CampaignBattleOptions): Mission {
   if (!lastStandOpen(party)) throw new Error('«Остання оборона» зараз недоступна');
   const seed = textSeed('остання оборона:' + party.geo.minute);
   const state = baseBattle(party, opts, seed);
   const aliens = state.units.filter((u) => u.side === 'alien').length;
   const brood = broodOfRule(ASSAULT_BROOD, seed);
-  state.waves = DEFENSE_WAVES_AFTER.slice(0, LAST_STAND_WAVES).map((after, i) =>
+  const waves = DEFENSE_WAVES_AFTER.slice(0, LAST_STAND_WAVES).map((after, i) =>
     waveRule(state, seed, brood, party.campaign.threat, DEFENSE_WAVE, aliens + i * DEFENSE_WAVE, after, (LAST_STAND_SALT + i) >>> 0)
   );
-  state.hold = { turns: LAST_STAND_TURNS };
+  state.objective = { kind: 'hold', turns: LAST_STAND_TURNS, waves };
   return { briefing: { probeId: 'база', kind: 'збирач', aliens, minute: party.geo.minute, op: 'остання оборона' }, state };
 }
 const LAST_STAND_SALT = 0x5a17_e0d3;

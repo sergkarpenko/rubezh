@@ -16,6 +16,7 @@ import { createBattleUI, type BattleDeps, type BattleUIState } from './battle';
 import { createInput } from './input';
 import { createToolbar } from './toolbar';
 import { BCELL } from './grid';
+import { objectiveOf } from '../core/objective';
 
 const ops: string[] = [];
 const ctx = new Proxy(
@@ -157,7 +158,7 @@ describe('п36.7: фінал «Зірвати ритуал»', () => {
       b.finaleReadyAt = p.geo.minute;
       const f = fixture(p);
       f.battle.launchRitual();
-      expect(f.ui.mission!.state.sabotage!.ritual, preset).toBe(turns);
+      expect(objectiveOf(f.ui.mission!.state, 'sabotage')!.ritual, preset).toBe(turns);
       expect(f.deps.journal).toHaveBeenCalledWith('▶ Зірвати ритуал: евакуації немає; ' + text + ', щоб зруйнувати 3 кола', '', 'battle');
     }
   });
@@ -184,7 +185,7 @@ describe('п36.7: фінал «Зірвати ритуал»', () => {
     expect(btn('btn-plant').querySelector('.tb-cap')!.textContent).toBe('не на колі');
     f.input.onKeyDown({ code: 'KeyC', key: 'KeyC' } as KeyboardEvent);
     expect(f.binfo()).toBe('Коло — не на колі');
-    for (const [i, c] of st.sabotage!.charges.entries()) {
+    for (const [i, c] of objectiveOf(st, 'sabotage')!.charges.entries()) {
       u.pos = { ...c };
       u.ap = PLANT_AP_COST;
       f.battle.renderBattle();

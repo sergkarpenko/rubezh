@@ -41,6 +41,7 @@ import { applyMissionResult, createRoster, missionSquad } from './squad';
 import { enemyKind, isBaseKind, makeEnemy } from './enemies';
 import type { RegionId } from './regions';
 import { awardTrophies, createResearch } from './research';
+import { objectiveOf } from './objective';
 
 function incidentMission(type: IncidentType, seed = 5, region: RegionId = 'west', squad?: Unit[]): { m: Mission; geo: GeoState } {
   const geo = createGeoGame({ seed });
@@ -70,12 +71,12 @@ describe('п23.5: «Порятунок» — цивільні (ADR-0192 п. 14, 
     const civ = m.state.units.filter((u) => u.civilian);
     expect(CIVILIANS).toBe(2);
     expect(RESCUE_NEED).toBe(1);
-    expect(m.state.rescue).toEqual({ need: 1 });
+    expect(m.state.objective).toEqual({ kind: 'rescue', need: 1 });
     expect(civ.map((u) => [u.id, u.side, u.pos, u.hp, u.maxHp, u.weapon.only])).toEqual([
       ['c1', 'player', CIVILIAN_SPAWN[0], CIVILIAN_HP, 6, []],
       ['c2', 'player', CIVILIAN_SPAWN[1], CIVILIAN_HP, 6, []],
     ]);
-    expect(m.state.anchor).toBeUndefined();
+    expect(objectiveOf(m.state, 'anchor')).toBeUndefined();
     expect(m.state.items?.c1).toBeUndefined();
   });
 
@@ -201,9 +202,9 @@ describe('п23.5: «Якір Розриву» (ADR-0192 п. 15, EARS 7)', () => 
     const a = m.state.units.find((u) => u.anchor) as Unit;
     expect([a.id, a.side, a.pos, a.hp, a.maxHp, a.armor]).toEqual(['anchor', 'alien', ANCHOR_POS, ANCHOR_HP, 12, ANCHOR_ARMOR]);
     expect([ANCHOR_ARMOR, ANCHOR_EVERY, ANCHOR_MAX]).toEqual([1, 3, 2]);
-    expect(m.state.anchor).toMatchObject({ id: 'anchor', every: 3, max: 2, turns: 0, called: 0 });
+    expect(objectiveOf(m.state, 'anchor')).toMatchObject({ id: 'anchor', every: 3, max: 2, turns: 0, called: 0 });
     expect(m.state.enemyZone).toEqual([ANCHOR_POS]);
-    expect(m.state.rescue).toBeUndefined();
+    expect(objectiveOf(m.state, 'rescue')).toBeUndefined();
     expect(m.briefing.aliens).toBe(m.state.units.filter((u) => u.side === 'alien' && !u.anchor).length);
   });
 
@@ -231,7 +232,7 @@ describe('п23.5: «Якір Розриву» (ADR-0192 п. 15, EARS 7)', () => 
       if (s.log.at(-2)?.type === 'anchor_call') calls.push(t);
     }
     expect(calls).toEqual([3, 6]);
-    expect(s.anchor).toMatchObject({ turns: 12, called: 2 });
+    expect(objectiveOf(s, 'anchor')).toMatchObject({ turns: 12, called: 2 });
     const added = s.units.slice(before);
     expect(added.map((u) => [u.id, u.side, u.kind, u.alive])).toEqual([
       ['a4', 'alien', undefined, true], // загін 3 — ворогів 3 (a1–a3), покликані — a4, a5
@@ -252,13 +253,14 @@ describe('п23.5: «Якір Розриву» (ADR-0192 п. 15, EARS 7)', () => 
     const s = incidentMission('якір').m.state;
     (s.units.find((u) => u.anchor) as Unit).alive = false;
     for (let t = 0; t < 12; t++) endTurn(s);
-    expect(s.anchor?.called).toBe(0);
+    expect(objectiveOf(s, 'anchor')?.called).toBe(0);
     const a = makeAnchor();
     a.pos = at(0, 0);
     const walls: GameMap = { width: 5, height: 5, blocked: new Set(['1,0', '0,1']) };
     const p = makeUnit({ id: 'p', side: 'player', pos: at(1, 1) });
     const t = createGame({ map: walls, units: [p, a] });
-    t.anchor = {
+    t.objective = {
+      kind: 'anchor',
       id: 'anchor',
       every: 1,
       max: 2,
@@ -269,7 +271,7 @@ describe('п23.5: «Якір Розриву» (ADR-0192 п. 15, EARS 7)', () => 
     };
     endTurn(t);
     endTurn(t);
-    expect(t.anchor).toMatchObject({ turns: 1, called: 0 });
+    expect(objectiveOf(t, 'anchor')).toMatchObject({ turns: 1, called: 0 });
     expect(t.units).toHaveLength(2);
   });
 
@@ -293,7 +295,7 @@ describe('п23.5: авто-бій і бот загону (ADR-0192 п. 16)', () 
     c.pos = at(8, 2);
     const f = makeUnit({ id: 'f', side: 'player', pos: at(2, 8) });
     const s = createGame({ map: OPEN, units: [f, c], evacZone: squadZone(3) });
-    s.rescue = { need: 1 };
+    s.objective = { kind: 'rescue', need: 1 };
     botTurn(s);
     expect(c.pos).toEqual(at(3, 2)); // 5 кроків до (3, 2) — найближчої клітинки зони
     expect(s.evacuated?.map((u) => u.id)).toEqual(['c1']); // 5 + 2 AP евакуації з 10
@@ -307,7 +309,7 @@ describe('п23.5: авто-бій і бот загону (ADR-0192 п. 16)', () 
     const foe = makeUnit({ id: 'e', side: 'alien', pos: at(19, 0) });
     const walls: GameMap = { width: 20, height: 20, blocked: new Set(['17,0', '17,1', '18,1', '19,1']) };
     const s = createGame({ map: walls, units: [f, c, foe], evacZone: [at(0, 0)] });
-    s.rescue = { need: 1 };
+    s.objective = { kind: 'rescue', need: 1 };
     const fy = f.pos.y;
     botTurn(s);
     expect(f.pos.y).toBeGreaterThan(fy);
@@ -319,7 +321,7 @@ describe('п23.5: авто-бій і бот загону (ADR-0192 п. 16)', () 
     c.pos = at(12, 12);
     const f = makeUnit({ id: 'f', side: 'player', pos: at(12, 10) });
     const s = createGame({ map: OPEN, units: [f, c], evacZone: squadZone(3) });
-    s.rescue = { need: 1 };
+    s.objective = { kind: 'rescue', need: 1 };
     botTurn(s);
     expect(f.pos.x + f.pos.y).toBeLessThan(22); // ближче до (2, 2), а не до цивільного
     expect(Math.max(Math.abs(f.pos.x - 2), Math.abs(f.pos.y - 2))).toBeLessThan(10);
@@ -342,7 +344,8 @@ describe('п23.5: авто-бій і бот загону (ADR-0192 п. 16)', () 
     const a = makeAnchor();
     a.pos = at(5, 9); // лінія вогню не через ближнього ворога
     const s = createGame({ map: OPEN, units: [f, near, a], rng: mulberry32(3) });
-    s.anchor = {
+    s.objective = {
+      kind: 'anchor',
       id: 'anchor',
       every: 3,
       max: 2,

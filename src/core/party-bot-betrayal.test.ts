@@ -15,6 +15,7 @@ import {
 import { INCIDENT_WINDOW_MINUTES } from './incidents';
 import { botStoryStep, storyTick } from './story';
 import { createParty, deserializeParty, serializeParty, type Party } from './save';
+import { objectiveOf } from './objective';
 
 // стан бою кожного autoBattle — щоб звірити ліміт ходів фіналу (sabotage.ritual) і дозор
 const battles = vi.hoisted(() => [] as { state: unknown; hold: unknown }[]);
@@ -124,8 +125,8 @@ describe('п36.9: бот партії в «Зраді в місті»', () => {
       expect(battles).toHaveLength(1);
       expect(battles[0].hold).toBe(false);
       const st = battles[0].state as GameState;
-      expect(st.sabotage?.ritual, preset).toBe(betrayalFinaleTurns(preset));
-      expect(st.sabotage?.charges).toHaveLength(3);
+      expect(objectiveOf(st, 'sabotage')?.ritual, preset).toBe(betrayalFinaleTurns(preset));
+      expect(objectiveOf(st, 'sabotage')?.charges).toHaveLength(3);
       if (r.outcome === 'перемога') expect(p.campaign.status).toBe('перемога');
       else expect(b.finaleReadyAt).toBeGreaterThan(p.geo.minute);
     }

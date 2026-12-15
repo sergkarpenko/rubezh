@@ -64,6 +64,7 @@ import type { IncidentReward, IncidentsState, IncidentType } from './incidents';
 import { districtRelief, zoneCells } from './district-map';
 import { AMBUSH_MAX, MISSION_CORNERS, missionLanding, mirrorZone, type Landing } from './landing';
 import type { DifficultyPreset } from './campaign';
+import type { ObjectiveOf } from './objective';
 
 // п26.4: висадка за сідом — модуль landing.ts (його підміняють UI-тести сторінки, main.ui.test.ts)
 export { missionLanding, mirrorZone };
@@ -606,7 +607,7 @@ export function createIncidentMission(
   const { state, aliens } = districtBattle(inc.region, seed, INCIDENT_ALIENS, opts, false, inc.type === 'диверсія');
   if (inc.type === 'порятунок') {
     state.units.push(...CIVILIAN_SPAWN.map((_, i) => makeCivilian(i)));
-    state.rescue = { need: RESCUE_NEED };
+    state.objective = { kind: 'rescue', need: RESCUE_NEED };
   } else if (inc.type === 'оборона') addDefense(state, inc.region, seed, aliens, opts.threat ?? 0);
   else if (inc.type === 'ескорт') addEscort(state);
   else if (inc.type === 'гніздо') addNest(state, inc.region, seed, aliens);
@@ -670,10 +671,10 @@ export function generatorCell(state: GameState): Vec2 {
 function addDefense(state: GameState, region: RegionId, seed: number, aliens: number, threat: number): void {
   const gen = makeGenerator(generatorCell(state));
   state.units.push(gen);
-  state.defense = { id: gen.id, turns: DEFENSE_TURNS };
-  state.waves = DEFENSE_WAVES_AFTER.map((after, i) =>
+  const waves = DEFENSE_WAVES_AFTER.map((after, i) =>
     waveRule(state, seed, missionBrood(region, seed), threat, DEFENSE_WAVE, aliens + i * DEFENSE_WAVE, after, (DEFENSE_SALT + i) >>> 0)
   );
+  state.objective = { kind: 'defense', id: gen.id, turns: DEFENSE_TURNS, waves };
 }
 
 // п29.4 (ADR-0238; рішення власника «Як цивільний»): «Ескорт» — беззбройний техномант (HP і AP цивільного), стартує
@@ -705,7 +706,7 @@ export function makeTechnomancer(): Unit {
 function addEscort(state: GameState): void {
   const t = makeTechnomancer();
   state.units.push(t);
-  state.escort = { id: t.id, zone: escortZone() };
+  state.objective = { kind: 'escort', id: t.id, zone: escortZone() };
   state.enemyZone = escortZone(); // бот загону, поки ворога не видно й техномант поруч, іде до точки евакуації
 }
 
@@ -728,7 +729,8 @@ function addNest(state: GameState, region: RegionId, seed: number, aliens: numbe
   state.units.push(queen);
   const brood = missionBrood(region, seed);
   const drones = guard.filter((u) => u.kind === 'swarm').length;
-  state.nest = {
+  state.objective = {
+    kind: 'nest',
     id: QUEEN_ID,
     every: NEST_EVERY,
     size: SWARM_SIZE,
@@ -762,7 +764,7 @@ export function sabotageCharges(): Vec2[] {
 
 function addSabotage(state: GameState): void {
   const charges = sabotageCharges();
-  state.sabotage = { charges, planted: charges.map(() => false), fuse: SABOTAGE_FUSE };
+  state.objective = { kind: 'sabotage', charges, planted: charges.map(() => false), fuse: SABOTAGE_FUSE };
 }
 
 // п51.2 (ADR-0291; рішення власника «Кур'єр Розриву · фаза»): «Кур'єр Розриву» — гончак-кур'єр стартує на дальньому
@@ -831,7 +833,7 @@ function addCourier(state: GameState, seed: number): void {
   const hounds = state.units.filter((u) => u.side === 'alien' && u.kind === 'hound').length;
   const zone = riftZone();
   state.units.push(makeCourier(pos, hounds, seed, courierAp(state.map, pos, zone)));
-  state.courier = { id: COURIER_ID, zone };
+  state.objective = { kind: 'courier', id: COURIER_ID, zone };
   state.enemyZone = zone.map((c) => ({ ...c })); // бот загону, поки ворога не видно, іде до розлому (політика — п51.5)
 }
 
@@ -840,7 +842,8 @@ function addAnchor(state: GameState, region: RegionId, seed: number, aliens: num
   state.units.push(makeAnchor());
   const brood = missionBrood(region, seed);
   const demons = state.units.filter((u) => u.side === 'alien' && !u.anchor && u.kind === undefined).length;
-  state.anchor = {
+  state.objective = {
+    kind: 'anchor',
     id: 'anchor',
     every: ANCHOR_EVERY,
     max: ANCHOR_MAX,
@@ -902,7 +905,7 @@ export function createRitualMission(geo: GeoState, region: RegionId, turns: numb
   const seed = textSeed('ритуал:' + region + ':' + geo.minute);
   const { state, aliens } = districtBattle(region, seed, ritualEnemies(opts.preset), opts, false, true, true);
   const circles = sabotageCharges();
-  state.sabotage = { charges: circles, planted: circles.map(() => false), fuse: 0, ritual: turns };
+  state.objective = { kind: 'sabotage', charges: circles, planted: circles.map(() => false), fuse: 0, ritual: turns };
   delete state.evacZone;
   return { briefing: { probeId: 'ритуал', kind: 'збирач', op: 'ритуал', region, aliens, minute: geo.minute }, state };
 }
@@ -981,23 +984,34 @@ export type MissionOutcome = 'триває' | 'перемога' | 'поразк
 //    = «евакуйовано», інакше — чинна «поразка» 5.0 без змін (EARS 3/4).
 // п23.5 (ADR-0196): «Якір» — перемога, коли якір знищено (вороги, що лишились, — не важливі);
 // «Порятунок» — місія триває, поки на полі є живі цивільні і живі бійці; далі: бійців на полі немає і
-// жодного не евакуйовано (загін загинув) — поразка; евакуйовано не менше state.rescue.need цивільних —
+// жодного не евакуйовано (загін загинув) — поразка; евакуйовано не менше need цивільних (мета «rescue») —
 // перемога (бійці на полі евакуюються самі); інакше «евакуйовано», якщо бійців на полі немає, або
 // «поразка» (зокрема з живими бійцями на полі).
 // п29.4 (ADR-0238): «Оборона» і «Ескорт» — свої правила (defenseOutcome, escortOutcome).
 // п29.5 (ADR-0239): «Гніздо» — перемога, коли матку вбито; у решті боїв вузли щита «Серця» живими лишатись можуть.
 export function missionOutcome(state: GameState): MissionOutcome {
-  if (state.rescue) return rescueOutcome(state, state.rescue.need);
-  if (state.defense) return defenseOutcome(state, state.defense);
-  if (state.hold) return holdOutcome(state, state.hold.turns);
-  if (state.escort) return escortOutcome(state, state.escort);
-  if (state.sabotage) return sabotageOutcome(state, state.sabotage);
-  if (state.courier) return courierOutcome(state, state.courier);
-  if (state.anchor) {
-    if (!getUnit(state, state.anchor.id).alive) return 'перемога';
-  } else if (state.nest) {
-    if (!getUnit(state, state.nest.id).alive) return 'перемога'; // п29.5 (ADR-0239): матку вбито — охорона не важлива
-  } else if (!state.units.some((u) => u.side === 'alien' && u.alive && !u.node)) return 'перемога'; // п29.5: вузли не потрібні
+  const o = state.objective;
+  switch (o?.kind) {
+    case 'rescue':
+      return rescueOutcome(state, o.need);
+    case 'defense':
+      return defenseOutcome(state, o);
+    case 'hold':
+      return holdOutcome(state, o);
+    case 'escort':
+      return escortOutcome(state, o);
+    case 'sabotage':
+      return sabotageOutcome(state, o);
+    case 'courier':
+      return courierOutcome(state, o);
+    case 'anchor':
+    case 'nest': // п29.5 (ADR-0239): матку вбито — охорона не важлива
+      if (!getUnit(state, o.id).alive) return 'перемога';
+      break;
+    case 'voice':
+    case undefined:
+      if (!state.units.some((u) => u.side === 'alien' && u.alive && !u.node)) return 'перемога'; // п29.5: вузли не потрібні
+  }
   const aliveSquad = state.units.filter((u) => u.side === 'player' && u.alive).length;
   if (aliveSquad === 0) return (state.evacuated?.length ?? 0) > 0 ? 'евакуйовано' : 'поразка';
   return 'триває';
@@ -1014,21 +1028,21 @@ function squadGone(state: GameState): MissionOutcome {
 // п29.4 (ADR-0238): «Оборона» — генератор знищено → поразка; бійців на полі немає → «евакуйовано», якщо хтось вийшов
 // (для інциденту — як пропущений, −15), інакше поразка; генератор цілий після `turns` ходів ворогів (state.turn —
 // номер ходу загону) або всі хвилі з'явились і ворогів на полі немає → перемога.
-function defenseOutcome(state: GameState, d: { id: string; turns: number }): MissionOutcome {
+function defenseOutcome(state: GameState, d: ObjectiveOf<'defense'>): MissionOutcome {
   if (!getUnit(state, d.id).alive) return 'поразка';
   if (fightersOnField(state) === 0) return squadGone(state);
   if (state.turn > d.turns) return 'перемога';
-  const wavesDone = (state.waves ?? []).every((w) => w.done);
+  const wavesDone = d.waves.every((w) => w.done);
   if (wavesDone && !state.units.some((u) => u.side === 'alien' && u.alive)) return 'перемога';
   return 'триває';
 }
 
 // п40.3 (ADR-0277 п. 6): «Остання оборона» — на полі немає ні бійців, ні турелей → поразка (евакуації немає); минуло
 // `turns` ходів ворогів (state.turn — номер ходу загону) або всі хвилі з'явились і ворогів на полі немає → перемога.
-function holdOutcome(state: GameState, turns: number): MissionOutcome {
+function holdOutcome(state: GameState, h: ObjectiveOf<'hold'>): MissionOutcome {
   if (!state.units.some((u) => u.side === 'player' && u.alive)) return 'поразка';
-  if (state.turn > turns) return 'перемога';
-  const wavesDone = (state.waves ?? []).every((w) => w.done);
+  if (state.turn > h.turns) return 'перемога';
+  const wavesDone = h.waves.every((w) => w.done);
   if (wavesDone && !state.units.some((u) => u.side === 'alien' && u.alive)) return 'перемога';
   return 'триває';
 }

@@ -33,6 +33,7 @@ import { REGION_IDS } from './regions';
 import { createParty, deserializeParty, serializeParty, type Party } from './save';
 import { storyTick } from './story';
 import { CAMPAIGN_POLICY, partyBotHeartStep, partyBotSealStep, simulateParty } from './party-bot';
+import { objectiveOf } from './objective';
 
 function tick(p: Party): void {
   campaignTick({ geo: p.geo, roster: p.roster, econ: p.econ }, p.campaign);
@@ -114,7 +115,7 @@ describe('п27.4: печаті районів (EARS 6)', () => {
     expect(REGION_IDS.every((id) => sealOpen(p, id))).toBe(true);
     const m = createSealMission(p.geo, 'east', { squad: squad3(), threat: 30 });
     expect(m.briefing).toMatchObject({ op: 'печать', incident: 'якір', region: 'east', probeId: 'печать' });
-    expect(m.state.anchor?.id).toBe('anchor');
+    expect(objectiveOf(m.state, 'anchor')?.id).toBe('anchor');
     expect(m.state.units.some((u) => u.anchor === true)).toBe(true);
     const again = createSealMission(p.geo, 'east', { squad: squad3(), threat: 30 });
     expect(again.state.units.map((u) => u.pos)).toEqual(m.state.units.map((u) => u.pos)); // сід — 'печать:' + район + хвилина

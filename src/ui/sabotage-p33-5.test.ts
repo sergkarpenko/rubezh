@@ -13,6 +13,7 @@ import { createBattleUI, evacConfirmText, incidentBanner, type BattleDeps, type 
 import { createInput } from './input';
 import { battleEventText } from './journal';
 import { TILE_KEY, TOOLBAR_ACTIONS, createToolbar } from './toolbar';
+import { objectiveOf } from '../core/objective';
 
 const ops: string[] = [];
 const ctx = new Proxy(
@@ -171,7 +172,7 @@ describe('п33.5: «Диверсія» на сторінці бою', () => {
   it('плитка видна; не на заряді / мало AP — причина; клавіша C закладає; останній заряд — «Вибух через 5» і число на зарядах', () => {
     const f = makeFixture(true);
     const st = f.ui.mission!.state;
-    const s = st.sabotage!;
+    const s = objectiveOf(st, 'sabotage')!;
     const u = fighters(st)[0]!;
     f.ui.selectedId = u.id;
     f.battle.renderBattle();
@@ -212,7 +213,7 @@ describe('п33.5: «Диверсія» на сторінці бою', () => {
     expect(evacConfirmText(st, 'диверсія', 'Гарт')).toBe(
       'Гарт — останній оперативник на полі. Місію буде завершено: інцидент пропущено, довіра району −15.'
     );
-    st.sabotage!.armedAt = 0;
+    objectiveOf(st, 'sabotage')!.armedAt = 0;
     expect(evacConfirmText(st, 'диверсія', 'Гарт')).toBe(
       'Гарт — останній оперативник на полі. Місію буде завершено: заряди закладено — диверсію виконано.'
     );

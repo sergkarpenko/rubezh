@@ -66,6 +66,7 @@ import {
   siegeEnemies,
 } from '../core/siege';
 import { completeHeart, completeSeal } from '../core/second-goal';
+import { objectiveOf } from '../core/objective';
 import { SORTIE_OVER_CAP, SORTIE_TURN_LIMIT, completeFinale, completeSortie, sortieTurns } from '../core/third-goal';
 import { createFinaleMission, createSortieMission } from '../core/beyond';
 import {
@@ -444,10 +445,10 @@ export function evacConfirmText(
     return head + 'Місію буде завершено: Брама Розриву встоїть — загроза +' + ngThreatShown(ng, 10) + ', повтор через добу.';
   if (incident === undefined) return head + 'Місію буде завершено без премії, зонд Розриву лишиться активним.';
   // п33.5 (Т.347; рішення власника): «Диверсія» — після третього заряду евакуація останнього = перемога
-  if (state.sabotage?.armedAt !== undefined) return head + 'Місію буде завершено: заряди закладено — диверсію виконано.';
+  if (objectiveOf(state, 'sabotage')?.armedAt !== undefined) return head + 'Місію буде завершено: заряди закладено — диверсію виконано.';
   const saved = (state.evacuated ?? []).filter((u) => u.civilian === true).length;
-  if (state.rescue !== undefined && saved >= state.rescue.need)
-    return head + 'Місію буде завершено: цивільних врятовано — інцидент розв’язано.';
+  const rescue = objectiveOf(state, 'rescue');
+  if (rescue !== undefined && saved >= rescue.need) return head + 'Місію буде завершено: цивільних врятовано — інцидент розв’язано.';
   return head + 'Місію буде завершено: інцидент пропущено, довіра району −' + -TRUST_INCIDENT_LOST + '.';
 }
 
@@ -484,16 +485,22 @@ export function briefingLines(mission: Mission): string[] {
     // Т.319 (#647; рішення власника «А»): як у «Як грати»
     out.push('◌ Можливий привид — невидимий, доки не вистрілить (далі видно до кінця бою); боєць упритул бачить його, поки стоїть поруч');
   // п51.3 (ADR-0291; текст брифінгу з переліку, рішення власника «Кур'єр Розриву · фаза»)
-  if (mission.state.courier !== undefined) out.push(COURIER_BRIEF);
+  if (objectiveOf(mission.state, 'courier') !== undefined) out.push(COURIER_BRIEF);
   return out;
 }
 
 // п51.3 (ADR-0291): «Кур'єр Розриву» — брифінг (з переліку ADR-0291) і рядок журналу бою, коли кур'єр утік у розлом
 // (рішення власника карткою п51.3). Кур'єр живий на клітинці розлому — утік; інакше рядка немає.
 export const COURIER_BRIEF = 'Гончак несе руну до розлому. Наздоженіть і вбийте, поки не втік.';
+// п29.4 (аудит PR #613), п40.3: ходів бою для звіту — «Оборона» й «Остання оборона», виграні за часом, без незіграного ходу
+function heldTurns(state: GameState): number {
+  const o = state.objective;
+  return o?.kind === 'defense' || o?.kind === 'hold' ? Math.min(sortieTurns(state), o.turns) : sortieTurns(state);
+}
+
 export const COURIER_ESCAPED = "✗ Кур'єр пірнув у розлом — руну втрачено";
 export function courierEscapeLine(state: GameState): string | null {
-  const c = state.courier;
+  const c = objectiveOf(state, 'courier');
   if (c === undefined) return null;
   const k = state.units.find((u) => u.id === c.id);
   if (k === undefined || !k.alive) return null;
@@ -553,7 +560,7 @@ export function validHealTargets(state: GameState, healer: Unit): Unit[] {
 // у ядрі (клітинка висадки, потім AP); null — може. Чиста функція: стан лише читається, без RNG.
 // п29.4 (аудит PR #613): техномант «Ескорту» дією не евакуюється (ядро відхиляє) — своя причина.
 export function evacBlockReason(state: GameState, u: Unit): 'cell' | 'ap' | 'escort' | 'none' | null {
-  if (state.escort?.id === u.id) return 'escort';
+  if (objectiveOf(state, 'escort')?.id === u.id) return 'escort';
   if (state.evacZone === undefined && state.homeZone === undefined) return 'none'; // п30.7 (аудит PR #628): вилазка «по той бік»
   if (!state.evacZone?.some((c) => c.x === u.pos.x && c.y === u.pos.y)) return 'cell';
   return u.ap < EVAC_AP_COST ? 'ap' : null;
@@ -1186,16 +1193,17 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // зі спільними зайнятими клітинками хвиль; ворог у тумані ⚑ не зсуває — не видає себе (аудит PR #663)
     for (const c of pendingRiftSpots(st, 'player')) drawRiftMarker(ctx, c.x, c.y, BCELL);
     // точка евакуації «Ескорту» — рамкою
-    if (st.escort) drawEscortZone(ctx, st.escort.zone, BCELL);
-    if (st.courier) drawCourierRift(ctx, st.courier.zone, BCELL); // п51.3 (ADR-0291): розлом «Кур'єра Розриву»
-    if (st.nest) drawLair(ctx, LAIR_POS, BCELL); // п29.6 (ADR-0240): лігво матки «Гнізда» — під маткою
+    const obj = st.objective;
+    if (obj?.kind === 'escort') drawEscortZone(ctx, obj.zone, BCELL);
+    if (obj?.kind === 'courier') drawCourierRift(ctx, obj.zone, BCELL); // п51.3 (ADR-0291): розлом «Кур'єра Розриву»
+    if (obj?.kind === 'nest') drawLair(ctx, LAIR_POS, BCELL); // п29.6 (ADR-0240): лігво матки «Гнізда» — під маткою
     // п33.5 (Т.347; рішення власника): заряди «Диверсії» — під юнітами, видно й у тумані; після останнього — число ходів
     const blast = blastIn(st);
     // п36.7 (ADR-0270 п. 6, 8): фінал «Зірвати ритуал» — ті самі точки, але ритуальні кола
-    if (st.sabotage?.ritual !== undefined)
-      st.sabotage.charges.forEach((c, i) => drawRitualCircle(ctx, c, BCELL, st.sabotage!.planted[i] === true));
-    else if (st.sabotage)
-      st.sabotage.charges.forEach((c, i) => drawSabotageCharge(ctx, c, BCELL, st.sabotage!.planted[i] === true, blast, pathLabelScale(px)));
+    if (obj?.kind === 'sabotage' && obj.ritual !== undefined)
+      obj.charges.forEach((c, i) => drawRitualCircle(ctx, c, BCELL, obj.planted[i] === true));
+    else if (obj?.kind === 'sabotage')
+      obj.charges.forEach((c, i) => drawSabotageCharge(ctx, c, BCELL, obj.planted[i] === true, blast, pathLabelScale(px)));
 
     ctx.setLineDash([3, 3]);
     ctx.strokeStyle = canvasPalette().zone; // п31.2 (ADR-0261 п. 2): рамки висадки й евакуації — колір теми
@@ -1562,9 +1570,10 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const pb = document.getElementById('btn-plant') as HTMLButtonElement | null;
     if (pb !== null) {
       // після третього заряду закладати нічого — плитку ховаємо (аудит PR: «не на заряді» тоді вводило б в оману)
-      pb.hidden = st.sabotage === undefined || st.sabotage.armedAt !== undefined;
+      const sab = objectiveOf(st, 'sabotage');
+      pb.hidden = sab === undefined || sab.armedAt !== undefined;
       // п36.7 (ADR-0270 п. 6; рішення власника на картці п36.7): у фіналі «Зірвати ритуал» плитка — «Коло»
-      const ritual = st.sabotage?.ritual !== undefined;
+      const ritual = sab?.ritual !== undefined;
       pb.setAttribute('aria-label', ritual ? 'Коло' : 'Заряд');
       pb.title = ritual ? PLANT_AP_COST + ' AP · зруйнувати коло: боєць на клітинці кола · клавіша C' : PLANT_HINT;
       const pWhy = sel === undefined ? null : plantBlock(st, sel);
@@ -1958,10 +1967,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         // п29.4 (аудит PR #613): «Оборона», виграна за часом, — 9-й хід загону не зіграно;
         // п32.2 (ADR-0263, рішення власника, правило 3 «Б»): хід, у якому бій скінчився (sortieTurns), а не наступний
         // п40.3: «Остання оборона», виграна за часом, — так само
-        turns:
-          mission.state.defense || mission.state.hold
-            ? Math.min(sortieTurns(mission.state), (mission.state.defense ?? mission.state.hold)!.turns)
-            : sortieTurns(mission.state),
+        turns: heldTurns(mission.state),
         killed: aliens.filter((u) => !u.alive).length,
         aliens: aliens.length,
         bonus: !won
@@ -2006,10 +2012,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
           ' — ' +
           (outcome === 'перемога' ? 'зачищено ✓' : outcome === 'евакуйовано' ? 'евакуйовано ⇧' : 'втрачено ✗'),
         cls: outcome === 'перемога' ? 'win' : outcome === 'евакуйовано' ? '' : 'lose',
-        turns:
-          mission.state.defense || mission.state.hold
-            ? Math.min(sortieTurns(mission.state), (mission.state.defense ?? mission.state.hold)!.turns)
-            : sortieTurns(mission.state),
+        turns: heldTurns(mission.state),
         killed: aliens.filter((u) => !u.alive).length,
         aliens: aliens.length,
         bonus: !won

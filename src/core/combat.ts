@@ -27,6 +27,7 @@
 import type { EnemyKind } from './enemies';
 import type { BroodId } from './broods';
 import type { WeaponModId } from './weapons';
+import { objectiveOf, objectiveWaves, type BattleObjective } from './objective';
 
 export type RNG = () => number; // [0, 1)
 
@@ -115,7 +116,7 @@ export interface Unit {
   // п29.9 (ADR-0243): заглушений «Глушником» — свій наступний хід пропускає (на його початку AP = 0, позначка знімається)
   jammed?: boolean;
   // п51.2 (ADR-0291): гончак-кур'єр «Кур'єра Розриву» — не атакує й не стає в дозор, щохід ворогів біжить до розлому
-  // (`GameState.courier`, courierStep у ai.ts)
+  // (`GameState.objective` «courier», courierStep у ai.ts)
   courier?: boolean;
 }
 
@@ -342,24 +343,9 @@ export interface GameState {
   // п20.2 (ADR-0165 п. 10): укриття цілі множить шанс пострілу й дозору (бої місій);
   // без поля — шанс і журнал як до п20.2.
   cover?: boolean;
-  // п23.5 (ADR-0196): «Порятунок» — скільки цивільних треба евакуювати для перемоги (missionOutcome).
-  rescue?: { need: number };
-  anchor?: AnchorRule; // п23.5: «Якір Розриву» — перемога, коли якір знищено
-  reinforce?: ReinforceRule; // п26.4 (ADR-0216): підкріплення місії зонда
-  // п29.4 (ADR-0238): «Оборона» — генератор (`id`) треба втримати `turns` ходів ворогів; хвилі — `waves`
-  // (той самий механізм ⚑ і появи, що й підкріплення зонда, кожна хвиля — своє правило).
-  defense?: { id: string; turns: number };
-  waves?: ReinforceRule[];
-  // п40.3 (ADR-0277 п. 6): «Остання оборона» облоги — тримати `turns` ходів ворогів, поки живий хоч один боєць чи турель
-  hold?: { turns: number };
-  // п29.4 (ADR-0238): «Ескорт» — техномант (`id`, цивільний без зброї) має дійти до клітинки `zone` живим.
-  escort?: { id: string; zone: Vec2[] };
-  // п29.5 (ADR-0239): «Гніздо» — перемога, коли матку вбито; правило виклику зграї — `NestRule`
-  nest?: NestRule;
-  sabotage?: SabotageRule; // п33.4 (ADR-0265 п. 5): «Диверсія» — заряди і вибух
-  // п51.2 (ADR-0291): «Кур'єр Розриву» — кур'єр (`id`) біжить до клітинок розлому `zone`: убитий — перемога, дійшов — поразка
-  courier?: { id: string; zone: Vec2[] };
-  voice?: VoiceRule; // п30.8 (ADR-0253): фінал третьої мети — «Хвиля Голосу» Аватара
+  // п53.9 (Т.511): мета бою — одне розмічене об'єднання (objective.ts); без поля — зачистка.
+  objective?: BattleObjective;
+  reinforce?: ReinforceRule; // п26.4 (ADR-0216): підкріплення місії зонда (зачистка)
   // п26.6 (ADR-0218; ADR-0213 п. 21): фланг ворога (ai.ts flankStep) — лише на клітинку з власним укриттям
   // від бійців (пресети «легкий» і «норма», flankCoverFor у mission.ts); без поля — фланг як на п26.2.
   flankCover?: boolean;
@@ -812,12 +798,13 @@ export function createGame(opts: CreateGameOptions): GameState {
 export function endTurn(state: GameState): void {
   const next: Side = state.activeSide === 'player' ? 'alien' : 'player';
   if (next === 'player') state.turn += 1;
-  if (next === 'player' && state.anchor) anchorCall(state, state.anchor); // п23.5: кінець ходу ворогів
+  const obj = state.objective;
+  if (next === 'player' && obj?.kind === 'anchor') anchorCall(state, obj); // п23.5: кінець ходу ворогів
   if (state.reinforce) reinforceStep(state, state.reinforce, next); // п26.4: ⚑ у кінці ходу ворогів, поява — на початку
-  for (const w of state.waves ?? []) reinforceStep(state, w, next); // п29.4: хвилі «Оборони» — той самий крок
-  if (next === 'player' && state.nest) nestCall(state, state.nest); // п29.5: кінець ходу ворогів
-  if (next === 'player' && state.voice) voiceWave(state, state.voice); // п30.8: кінець ходу ворогів
-  if (next === 'player' && state.sabotage) sabotageBlast(state, state.sabotage); // п33.4: вибух — на початку ходу загону
+  for (const w of objectiveWaves(state)) reinforceStep(state, w, next); // п29.4: хвилі «Оборони» — той самий крок
+  if (next === 'player' && obj?.kind === 'nest') nestCall(state, obj); // п29.5: кінець ходу ворогів
+  if (next === 'player' && obj?.kind === 'voice') voiceWave(state, obj); // п30.8: кінець ходу ворогів
+  if (next === 'player' && obj?.kind === 'sabotage') sabotageBlast(state, obj); // п33.4: вибух — на початку ходу загону
   state.activeSide = next;
   if (state.smoke) smokeTick(state, next); // п29.9: хмари рахують початки ходу сторони кидача
   // на початку свого ходу дозор скидається (AP зарезервовані минулого разу)
@@ -833,7 +820,8 @@ export function endTurn(state: GameState): void {
       delete u.jammed;
       if (!u.alive) continue;
       u.ap = 0;
-      if (state.voice?.id === u.id) state.voice.jammed = true; // п32.2 (ADR-0263, правило 2)
+      const voice = objectiveOf(state, 'voice');
+      if (voice?.id === u.id) voice.jammed = true; // п32.2 (ADR-0263, правило 2)
       state.log.push({ type: 'jammed', unitId: u.id });
     }
 }
@@ -855,8 +843,8 @@ function sabotageBlast(state: GameState, s: SabotageRule): void {
 }
 
 // Ходів загону до вибуху (для лічильника «Вибух через N»): undefined — відлік не почався або вибух уже був.
-export function blastIn(state: Pick<GameState, 'sabotage' | 'turn'>): number | undefined {
-  const s = state.sabotage;
+export function blastIn(state: Pick<GameState, 'objective' | 'turn'>): number | undefined {
+  const s = objectiveOf(state, 'sabotage');
   if (!s || s.blown || s.blastTurn === undefined) return undefined;
   return Math.max(0, s.blastTurn - state.turn);
 }
@@ -1000,7 +988,7 @@ export function reinforceSpots(state: GameState, cells: readonly Vec2[], taken: 
 // зі спільними зайнятими клітинками; seenBy — як у reinforceSpots.
 export function pendingRiftSpots(state: GameState, seenBy?: Side): Vec2[] {
   const taken = new Set<string>();
-  return [...(state.reinforce ? [state.reinforce] : []), ...(state.waves ?? [])]
+  return [...(state.reinforce ? [state.reinforce] : []), ...objectiveWaves(state)]
     .filter((w) => w.cells !== undefined && !w.done)
     .flatMap((w) => reinforceSpots(state, w.cells as Vec2[], taken, seenBy))
     .filter((p): p is Vec2 => p !== null);
@@ -1781,7 +1769,7 @@ export function evacuate(state: GameState, unitId: string): EvacuateResult {
   requireActive(state, u);
   if (u.side !== 'player') throw new Error('Евакуюватись можуть лише оперативники гравця');
   if (u.objective) throw new Error('Генератор не евакуюється'); // п29.4 (ADR-0238)
-  if (state.escort?.id === u.id) throw new Error('Техномант виходить лише в точці евакуації'); // п29.4 (ADR-0238)
+  if (objectiveOf(state, 'escort')?.id === u.id) throw new Error('Техномант виходить лише в точці евакуації'); // п29.4 (ADR-0238)
   const zone = state.evacZone;
   if (!zone?.some((c) => c.x === u.pos.x && c.y === u.pos.y)) {
     throw new Error('Евакуація доступна лише з клітинки зони висадки');
@@ -1799,7 +1787,7 @@ export function evacuate(state: GameState, unitId: string): EvacuateResult {
 // загону чи не його хід; 'cell' — не на клітинці незакладеного заряду; 'ap' — бракує PLANT_AP_COST.
 export type PlantBlock = 'none' | 'cell' | 'ap';
 export function plantBlock(state: GameState, u: Unit): PlantBlock | null {
-  const s = state.sabotage;
+  const s = objectiveOf(state, 'sabotage');
   if (!s || u.side !== 'player' || !u.alive || u.civilian || u.objective || state.activeSide !== 'player') return 'none';
   if (!state.units.includes(u)) return 'none';
   if (plantIndex(s, u.pos) < 0) return 'cell';
@@ -1817,7 +1805,7 @@ function plantIndex(s: SabotageRule, pos: Vec2): number {
 export function plantCharge(state: GameState, unitId: string): void {
   const u = getUnit(state, unitId);
   requireActive(state, u);
-  const s = state.sabotage;
+  const s = objectiveOf(state, 'sabotage');
   if (!s) throw new Error('Зарядів у цьому бою немає');
   if (u.side !== 'player' || u.civilian || u.objective) throw new Error('Заряд закладає лише боєць загону');
   const i = plantIndex(s, u.pos);

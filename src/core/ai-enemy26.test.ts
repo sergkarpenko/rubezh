@@ -340,7 +340,7 @@ describe('голі бої з новим ШІ: тупиків до межі 240 �
         const squad = [1, 2, 3].map((i) => makeSoldier('s' + i, 'Боєць ' + i));
         const m = createIncidentMission(geo, incidents, 'i' + seed, { squad, threat });
         m.state.units = m.state.units.filter((u) => !u.anchor); // зачистка: мапа й склад місії району
-        delete m.state.anchor;
+        delete m.state.objective;
         delete m.state.enemyZone;
         if (autoBattle(m.state, 240, undefined, 'cover').outcome === 'триває') stuck.push(threat + '/' + seed);
       }

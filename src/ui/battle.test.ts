@@ -47,6 +47,7 @@ import {
 import { createToolbar } from './toolbar';
 import { FIRE_HOLD_MS, RESULT_HOLD_MS } from './battle-feedback';
 import { MACHINE_GUN, SHOTGUN, SNIPER_RIFLE } from '../core/weapons';
+import { objectiveOf } from '../core/objective';
 
 // Піксельний рушій (ADR-0031): тестовий мок фабрики offscreen-канвасів —
 // той самий патерн, що й у main.ui.test.ts (jsdom без пакета canvas).
@@ -2219,7 +2220,7 @@ describe('п26.5: значки, ⚑, темрява й брифінг на ст�
     ];
     f.party.campaign.incidents.nextId = 2;
     f.battle.launchIncident('incident1');
-    expect(f.ui.mission!.state.nest).toBeDefined();
+    expect(objectiveOf(f.ui.mission!.state, 'nest')).toBeDefined();
     const ops = render(f);
     expect(ops).toContain('set:strokeStyle=' + LAIR_COLOR);
     const g = makeFixture();

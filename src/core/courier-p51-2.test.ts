@@ -34,6 +34,7 @@ import {
 } from './mission';
 import { createRegions, REGION_IDS, type RegionId } from './regions';
 import { deserializeParty, serializeParty, createParty } from './save';
+import { objectiveOf } from './objective';
 
 function courierMission(seed = 5, region: RegionId = 'west', threat = COURIER_THREAT, n = 3): Mission {
   const geo = createGeoGame({ seed });
@@ -144,7 +145,7 @@ describe("п51.2: бій «Кур'єра Розриву» — кур'єр, ро�
     const guard = m.state.units.filter((u) => u.side === 'alien' && !u.courier);
     expect(guard.length).toBe(INCIDENT_ALIENS);
     expect(m.briefing).toMatchObject({ incident: "кур'єр", aliens: INCIDENT_ALIENS + 1 });
-    expect(m.state.courier).toEqual({ id: COURIER_ID, zone: riftZone() });
+    expect(objectiveOf(m.state, 'courier')).toEqual({ kind: 'courier', id: COURIER_ID, zone: riftZone() });
     expect(m.state.enemyZone).toEqual(riftZone());
   });
 

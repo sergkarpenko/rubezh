@@ -22,7 +22,7 @@ function rescue(units: Unit[], blocked: string[] = []): GameState {
     units: [...units, makeUnit({ id: 'a1', side: 'alien', pos: { x: 39, y: 39 } })],
     evacZone: zone,
   });
-  st.rescue = { need: 1 };
+  st.objective = { kind: 'rescue', need: 1 };
   return st;
 }
 const civ = (id: string, x: number, y: number) => makeUnit({ id, side: 'player', pos: { x, y }, civilian: true });
