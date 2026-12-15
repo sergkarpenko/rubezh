@@ -652,7 +652,7 @@ function baseColHtml(): string {
 }
 
 // п49.3 (Т.475, ADR-0289 B): чотири плитки районів — картина підлоги (district-floor-<район>.webp, як на полі бою)
-// з назвою району (таблиця URL — як DISTRICT_FLOOR_URL у src/render.ts: його імпорт для «Як грати» важкий); ряд aria-hidden — назви вже є в рядках «Бонус довіри» і «Мапи місій».
+// з назвою району (таблиця URL — як DISTRICT_FLOOR_URL у src/render-terrain.ts: його імпорт для «Як грати» важкий); ряд aria-hidden — назви вже є в рядках «Бонус довіри» і «Мапи місій».
 const FLOOR_URL: Readonly<Record<RegionId, string>> = {
   west: floorWestUrl,
   north: floorNorthUrl,

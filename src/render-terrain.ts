@@ -469,143 +469,176 @@ function drawWater(
   ctx.restore();
 }
 
-// eslint-disable-next-line complexity -- Т.503 (п53.2): знімає п53.12 (поділ render.ts)
-export function drawNightTerrain(
+// Т.514 (п53.12): шари drawNightTerrain — окремі функції, порядок малювання той самий.
+// Підлога з ассетами: картина cover на весь buffer, у штурмі бази — шахта й кімнати своїми тайлами.
+function drawArtFloor(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
   cells: readonly TerrainCell[],
   cell: number,
-  px = 1, // Т.119: px buffer'а на CSS px — штрих і межа туману тримають товщину в CSS px
-  district?: TerrainLook, // п23.7 (ADR-0198): район бойовища — тайли й підлога району; п30.9 — «той бік»; без нього — як до п23.7
-  dark = false, // п26.5 (ADR-0217): «Нетрі» — туман темніший (DARK_FOG)
-  base = false, // п27.7 (ADR-0226): штурм бази — підлога коридорів, ґрати шахти, підлога кімнат, скеля і стіни з атласа бази
-  day = 0 // п28.6 (ADR-0233): сила дня 0..1 — відтінок поверх терену, під туманом (0 — ніч, як до п28.6)
+  district: TerrainLook | undefined,
+  art: BaseArt | null,
+  metroBg: CanvasImageSource
 ): void {
-  // фон на весь buffer (при трясці translate оголює край — колір збігається з CSS-тлом); п31.2 — тло теми
-  ctx.fillStyle = pal.bg;
-  ctx.fillRect(0, 0, w, h);
-  // мапа видимості для м'якого краю туману (сусідство за 4 напрямками)
-  const vis = visibleKeys(cells);
-  const art = baseArt(base, cells);
-  if (metroBgImg !== null && metroTilesImg !== null) {
-    // цілісна картина підлоги: cover на весь buffer, центр — у центрі канви
-    // (квадратний ассет у квадратну канву 960×960 — рівномірний масштаб)
-    const floor = art?.floor ?? lookFloor(district) ?? metroBgImg;
-    const { w: iw, h: ih } = imgSize(floor);
-    const scale = Math.max(w / iw, h / ih);
-    const dw = iw * scale;
-    const dh = ih * scale;
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(floor, Math.round((w - dw) / 2), Math.round((h - dh) / 2), Math.round(dw), Math.round(dh));
-    // об'єкти поверх підлоги: піксель-арт атлас — nearest-neighbor, 1:1
-    ctx.imageSmoothingEnabled = false;
-    // п27.7: штурм бази — шахта й кімнати своїми тайлами поверх підлоги коридорів
-    if (art !== null)
-      for (const c of cells) {
-        if (c.blocked) continue;
-        const k = art.kind(c.x, c.y);
-        if (k !== 'shaft' && k !== 'room') continue;
-        ctx.drawImage(art.tiles, BASE_TILE_COL[k] * METRO_TILE, 0, METRO_TILE, METRO_TILE, c.x * cell, c.y * cell, cell, cell);
-      }
-    // стіни — на blocked-клітинках (за мапою рельєфу); Т.146 (ADR-0127): сусідні стіни — одна
-    // маса з чвертей того самого тайла (wallQuads), одиночна — тайл цілком, як раніше
-    const { walls } = cellSets(cells); // #765: кеш між кадрами
-    const isWall = (x: number, y: number): boolean => walls.has(x + ',' + y);
-    // п23.7 (ADR-0198): у бою району — стіна району (кол. 0 його ряду), стик чвертями — той самий
-    const da = districtAtlas(district);
-    const wallImg = art?.tiles ?? da?.img ?? metroTilesImg;
-    const wy = art !== null ? 0 : (da?.sy ?? 0);
-    // п31.5: варіант стіни «того боку» — один на суцільну масу
-    const mass = art === null && district === 'beyond' && da !== null ? beyondWallMassCols(walls) : null;
+  // цілісна картина підлоги: cover на весь buffer, центр — у центрі канви
+  // (квадратний ассет у квадратну канву 960×960 — рівномірний масштаб)
+  const floor = art?.floor ?? lookFloor(district) ?? metroBg;
+  const { w: iw, h: ih } = imgSize(floor);
+  const scale = Math.max(w / iw, h / ih);
+  const dw = iw * scale;
+  const dh = ih * scale;
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(floor, Math.round((w - dw) / 2), Math.round((h - dh) / 2), Math.round(dw), Math.round(dh));
+  // об'єкти поверх підлоги: піксель-арт атлас — nearest-neighbor, 1:1
+  ctx.imageSmoothingEnabled = false;
+  // п27.7: штурм бази — шахта й кімнати своїми тайлами поверх підлоги коридорів
+  if (art !== null)
     for (const c of cells) {
-      if (!c.blocked) continue;
-      // п27.7: у штурмі — скеля чи стіна приміщення (baseCellKind); стик чвертями — у межах свого тайла
-      const k = art?.kind(c.x, c.y);
-      const wx = (k === 'rock' || k === 'wall' ? BASE_TILE_COL[k] : (mass?.get(c.x + ',' + c.y) ?? METRO_WALL_COL)) * METRO_TILE;
-      // п43.5 (Т.430, 230 (в)): дах «Нетрів» — вирізи чвертей за хешем, без сітки одного візерунка
-      const quads = wallQuads(isWall, c.x, c.y, METRO_TILE, art === null && district === 'south' && da !== null);
-      if (quads === null) {
-        ctx.drawImage(wallImg, wx, wy, METRO_TILE, METRO_TILE, c.x * cell, c.y * cell, cell, cell);
-        continue;
-      }
-      for (const q of quads) {
-        ctx.drawImage(wallImg, wx + q.sx, wy + q.sy, q.sw, q.sh, (c.x + q.dx) * cell, (c.y + q.dy) * cell, cell / 2, cell / 2);
-      }
+      if (c.blocked) continue;
+      const k = art.kind(c.x, c.y);
+      if (k !== 'shaft' && k !== 'room') continue;
+      ctx.drawImage(art.tiles, BASE_TILE_COL[k] * METRO_TILE, 0, METRO_TILE, METRO_TILE, c.x * cell, c.y * cell, cell, cell);
     }
-    // декори — рідкий детермінований розклад на відкритих (без RNG); п20.2: не під ящиком
-    for (const c of cells) {
-      if (art !== null || (district === 'beyond' && beyondTilesImg !== null)) break; // п27.7: у штурмі бази декору метро (уламки авто, голограми) немає; п30.9 — і «по той бік»
-      if (c.blocked || c.low === true || c.water === true || c.feature !== undefined) continue; // п26.5: не під особливістю
-      const dcol = decorCol(c.x, c.y);
-      if (dcol === null) continue;
-      // п43.5 (Т.430, ADR-0282; 230 (б)): уламки авто з атласа метро — лише на підлозі метро; на підлогах районів вони
-      // читались як перешкода (клітинка прохідна)
-      if (district !== undefined && district !== 'beyond' && dcol === METRO_DECOR_COL['уламки']) continue; // «той бік» без ассетів — як метро
-      ctx.drawImage(metroTilesImg, dcol * METRO_TILE, 0, METRO_TILE, METRO_TILE, c.x * cell, c.y * cell, cell, cell);
+}
+
+// Стіни на blocked-клітинках: тайл цілком або чверті (wallQuads) — район, «той бік», штурм бази.
+function drawArtWalls(
+  ctx: CanvasRenderingContext2D,
+  cells: readonly TerrainCell[],
+  cell: number,
+  district: TerrainLook | undefined,
+  art: BaseArt | null,
+  metroTiles: CanvasImageSource
+): void {
+  // стіни — на blocked-клітинках (за мапою рельєфу); Т.146 (ADR-0127): сусідні стіни — одна
+  // маса з чвертей того самого тайла (wallQuads), одиночна — тайл цілком, як раніше
+  const { walls } = cellSets(cells); // #765: кеш між кадрами
+  const isWall = (x: number, y: number): boolean => walls.has(x + ',' + y);
+  // п23.7 (ADR-0198): у бою району — стіна району (кол. 0 його ряду), стик чвертями — той самий
+  const da = districtAtlas(district);
+  const wallImg = art?.tiles ?? da?.img ?? metroTiles;
+  const wy = art !== null ? 0 : (da?.sy ?? 0);
+  // п31.5: варіант стіни «того боку» — один на суцільну масу
+  const mass = art === null && district === 'beyond' && da !== null ? beyondWallMassCols(walls) : null;
+  for (const c of cells) {
+    if (!c.blocked) continue;
+    // п27.7: у штурмі — скеля чи стіна приміщення (baseCellKind); стик чвертями — у межах свого тайла
+    const k = art?.kind(c.x, c.y);
+    const wx = (k === 'rock' || k === 'wall' ? BASE_TILE_COL[k] : (mass?.get(c.x + ',' + c.y) ?? METRO_WALL_COL)) * METRO_TILE;
+    // п43.5 (Т.430, 230 (в)): дах «Нетрів» — вирізи чвертей за хешем, без сітки одного візерунка
+    const quads = wallQuads(isWall, c.x, c.y, METRO_TILE, art === null && district === 'south' && da !== null);
+    if (quads === null) {
+      ctx.drawImage(wallImg, wx, wy, METRO_TILE, METRO_TILE, c.x * cell, c.y * cell, cell, cell);
+      continue;
     }
-    drawFeatures(ctx, cells, cell, district); // п26.5: балкони й ліхтарі — під бійцями й туманом
-    drawWater(ctx, cells, cell, false, district);
-    drawLowCrates(ctx, cells, cell, false, district, art);
-    // п28.6 (ADR-0233): денне світло — до туману: клітинки поза оглядом знебарвлюються й приглушуються, як уночі
-    paintDaylight(ctx, 0, 0, w, h, day);
-    // Т.44: знебарвлення клітинок туману — до приглушення; режим накладання
-    // повертає restore
-    ctx.save();
-    ctx.globalCompositeOperation = 'saturation';
-    ctx.fillStyle = FOG_GREY;
-    for (const c of cells) {
-      if (!c.visible) ctx.fillRect(c.x * cell, c.y * cell, cell, cell);
+    for (const q of quads) {
+      ctx.drawImage(wallImg, wx + q.sx, wy + q.sy, q.sw, q.sh, (c.x + q.dx) * cell, (c.y + q.dy) * cell, cell / 2, cell / 2);
     }
-    // п31.2 (ADR-0261 п. 2; макет Б): туман у тоні теми — відтінок поверх знебарвлення (неон — без нього)
-    if (pal.fogTint !== null) {
-      ctx.globalCompositeOperation = 'color';
-      ctx.fillStyle = pal.fogTint;
-      for (const c of cells) {
-        if (!c.visible) ctx.fillRect(c.x * cell, c.y * cell, cell, cell);
-      }
-    }
-    ctx.restore();
-    // туман: приглушення клітинок поза зоною видимості (вміст не розкривається)
-    ctx.fillStyle = pal.tileFog;
-    for (const c of cells) {
-      if (!c.visible) ctx.fillRect(c.x * cell, c.y * cell, cell, cell);
-    }
-    // Т.44: штрих — діагоналі в межах кожної клітинки туману
-    ctx.save();
-    ctx.strokeStyle = pal.fogHatch;
-    // Т.119: на зменшеній канві (телефон) штрих 1 px buffer'а ставав 0,2 CSS px — товщина
-    // і крок тримаються в CSS px (як на 1366 × 768: ≈ 0,7 і 5,5 px); на більшій канві — як було
-    ctx.lineWidth = Math.max(1, 0.7 * px);
-    const step = fogHatchStep(px);
-    ctx.beginPath();
-    for (const c of cells) {
-      if (c.visible) continue;
-      const x0 = c.x * cell;
-      const y0 = c.y * cell;
-      for (let d = 0; d < 2 * cell; d += step) {
-        ctx.moveTo(x0 + Math.max(0, d - cell), y0 + Math.min(d, cell));
-        ctx.lineTo(x0 + Math.min(d, cell), y0 + Math.max(0, d - cell));
-      }
-    }
-    ctx.stroke();
-    ctx.restore();
-  } else {
-    // фолбек: два тони (відкритий / завалений) × туман/видимо, відтінок — хеш
-    for (const c of cells) {
-      ctx.fillStyle = terrainShade(c.x, c.y, c.blocked, c.visible, pal);
-      ctx.fillRect(c.x * cell, c.y * cell, cell - 1, cell - 1);
-    }
-    drawFeatures(ctx, cells, cell, district, true);
-    drawWater(ctx, cells, cell, true, district);
-    drawLowCrates(ctx, cells, cell, true, district);
-    // тонка сітка: 1px у проміжках між клітинками (стовпці і рядки)
-    ctx.fillStyle = pal.grid;
-    const cols = Math.floor(w / cell);
-    const rows = Math.floor(h / cell);
-    for (let i = 1; i < cols; i++) ctx.fillRect(i * cell - 1, 0, 1, h);
-    for (let j = 1; j < rows; j++) ctx.fillRect(0, j * cell - 1, w, 1);
   }
+}
+
+// Декори метро на відкритих клітинках (без RNG).
+function drawArtDecor(
+  ctx: CanvasRenderingContext2D,
+  cells: readonly TerrainCell[],
+  cell: number,
+  district: TerrainLook | undefined,
+  art: BaseArt | null,
+  metroTiles: CanvasImageSource
+): void {
+  // декори — рідкий детермінований розклад на відкритих (без RNG); п20.2: не під ящиком
+  for (const c of cells) {
+    if (art !== null || (district === 'beyond' && beyondTilesImg !== null)) break; // п27.7: у штурмі бази декору метро (уламки авто, голограми) немає; п30.9 — і «по той бік»
+    if (c.blocked || c.low === true || c.water === true || c.feature !== undefined) continue; // п26.5: не під особливістю
+    const dcol = decorCol(c.x, c.y);
+    if (dcol === null) continue;
+    // п43.5 (Т.430, ADR-0282; 230 (б)): уламки авто з атласа метро — лише на підлозі метро; на підлогах районів вони
+    // читались як перешкода (клітинка прохідна)
+    if (district !== undefined && district !== 'beyond' && dcol === METRO_DECOR_COL['уламки']) continue; // «той бік» без ассетів — як метро
+    ctx.drawImage(metroTiles, dcol * METRO_TILE, 0, METRO_TILE, METRO_TILE, c.x * cell, c.y * cell, cell, cell);
+  }
+}
+
+// Туман з ассетами: знебарвлення, відтінок теми, приглушення і штрих клітинок поза оглядом.
+function drawArtFog(ctx: CanvasRenderingContext2D, cells: readonly TerrainCell[], cell: number, px: number): void {
+  // Т.44: знебарвлення клітинок туману — до приглушення; режим накладання
+  // повертає restore
+  ctx.save();
+  ctx.globalCompositeOperation = 'saturation';
+  ctx.fillStyle = FOG_GREY;
+  for (const c of cells) {
+    if (!c.visible) ctx.fillRect(c.x * cell, c.y * cell, cell, cell);
+  }
+  // п31.2 (ADR-0261 п. 2; макет Б): туман у тоні теми — відтінок поверх знебарвлення (неон — без нього)
+  if (pal.fogTint !== null) {
+    ctx.globalCompositeOperation = 'color';
+    ctx.fillStyle = pal.fogTint;
+    for (const c of cells) {
+      if (!c.visible) ctx.fillRect(c.x * cell, c.y * cell, cell, cell);
+    }
+  }
+  ctx.restore();
+  // туман: приглушення клітинок поза зоною видимості (вміст не розкривається)
+  ctx.fillStyle = pal.tileFog;
+  for (const c of cells) {
+    if (!c.visible) ctx.fillRect(c.x * cell, c.y * cell, cell, cell);
+  }
+  // Т.44: штрих — діагоналі в межах кожної клітинки туману
+  ctx.save();
+  ctx.strokeStyle = pal.fogHatch;
+  // Т.119: на зменшеній канві (телефон) штрих 1 px buffer'а ставав 0,2 CSS px — товщина
+  // і крок тримаються в CSS px (як на 1366 × 768: ≈ 0,7 і 5,5 px); на більшій канві — як було
+  ctx.lineWidth = Math.max(1, 0.7 * px);
+  const step = fogHatchStep(px);
+  ctx.beginPath();
+  for (const c of cells) {
+    if (c.visible) continue;
+    const x0 = c.x * cell;
+    const y0 = c.y * cell;
+    for (let d = 0; d < 2 * cell; d += step) {
+      ctx.moveTo(x0 + Math.max(0, d - cell), y0 + Math.min(d, cell));
+      ctx.lineTo(x0 + Math.min(d, cell), y0 + Math.max(0, d - cell));
+    }
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Фолбек без ассетів: два тони, особливості, вода, ящики і тонка сітка.
+function drawFallbackTerrain(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  cells: readonly TerrainCell[],
+  cell: number,
+  district: TerrainLook | undefined
+): void {
+  // фолбек: два тони (відкритий / завалений) × туман/видимо, відтінок — хеш
+  for (const c of cells) {
+    ctx.fillStyle = terrainShade(c.x, c.y, c.blocked, c.visible, pal);
+    ctx.fillRect(c.x * cell, c.y * cell, cell - 1, cell - 1);
+  }
+  drawFeatures(ctx, cells, cell, district, true);
+  drawWater(ctx, cells, cell, true, district);
+  drawLowCrates(ctx, cells, cell, true, district);
+  // тонка сітка: 1px у проміжках між клітинками (стовпці і рядки)
+  ctx.fillStyle = pal.grid;
+  const cols = Math.floor(w / cell);
+  const rows = Math.floor(h / cell);
+  for (let i = 1; i < cols; i++) ctx.fillRect(i * cell - 1, 0, 1, h);
+  for (let j = 1; j < rows; j++) ctx.fillRect(0, j * cell - 1, w, 1);
+}
+
+// Над тереном в обох гілках: темніший туман «Нетрів», м'який край і межа зору.
+function drawFogEdges(
+  ctx: CanvasRenderingContext2D,
+  cells: readonly TerrainCell[],
+  cell: number,
+  vis: ReturnType<typeof visibleKeys>,
+  px: number,
+  dark: boolean
+): void {
   if (dark) {
     ctx.fillStyle = pal.darkFog;
     for (const c of cells) if (!c.visible) ctx.fillRect(c.x * cell, c.y * cell, cell, cell);
@@ -630,4 +663,37 @@ export function drawNightTerrain(
     ctx.stroke();
     ctx.restore();
   }
+}
+export function drawNightTerrain(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  cells: readonly TerrainCell[],
+  cell: number,
+  px = 1, // Т.119: px buffer'а на CSS px — штрих і межа туману тримають товщину в CSS px
+  district?: TerrainLook, // п23.7 (ADR-0198): район бойовища — тайли й підлога району; п30.9 — «той бік»; без нього — як до п23.7
+  dark = false, // п26.5 (ADR-0217): «Нетрі» — туман темніший (DARK_FOG)
+  base = false, // п27.7 (ADR-0226): штурм бази — підлога коридорів, ґрати шахти, підлога кімнат, скеля і стіни з атласа бази
+  day = 0 // п28.6 (ADR-0233): сила дня 0..1 — відтінок поверх терену, під туманом (0 — ніч, як до п28.6)
+): void {
+  // фон на весь buffer (при трясці translate оголює край — колір збігається з CSS-тлом); п31.2 — тло теми
+  ctx.fillStyle = pal.bg;
+  ctx.fillRect(0, 0, w, h);
+  // мапа видимості для м'якого краю туману (сусідство за 4 напрямками)
+  const vis = visibleKeys(cells);
+  const art = baseArt(base, cells);
+  if (metroBgImg !== null && metroTilesImg !== null) {
+    drawArtFloor(ctx, w, h, cells, cell, district, art, metroBgImg);
+    drawArtWalls(ctx, cells, cell, district, art, metroTilesImg);
+    drawArtDecor(ctx, cells, cell, district, art, metroTilesImg);
+    drawFeatures(ctx, cells, cell, district); // п26.5: балкони й ліхтарі — під бійцями й туманом
+    drawWater(ctx, cells, cell, false, district);
+    drawLowCrates(ctx, cells, cell, false, district, art);
+    // п28.6 (ADR-0233): денне світло — до туману: клітинки поза оглядом знебарвлюються й приглушуються, як уночі
+    paintDaylight(ctx, 0, 0, w, h, day);
+    drawArtFog(ctx, cells, cell, px);
+  } else {
+    drawFallbackTerrain(ctx, w, h, cells, cell, district);
+  }
+  drawFogEdges(ctx, cells, cell, vis, px, dark);
 }
