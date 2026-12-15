@@ -1,0 +1,117 @@
+# Глосарій англійської версії (п55.1, ADR-0301)
+
+Власні назви й терміни сетингу для англійського словника. Правило (ADR-0301 п. 4): назви світу, місць, ворогів, зброї, ролей і режимів — **перекладом змісту**; імена людей і демонів — **транслітом** (КМУ 2010, без апострофа); «звукові» імена гончаків, големів, очей, трутнів, підривників, привидів, заклиначів і культистів — **перекладом**. Нову назву крок перекладу додає сюди тим самим PR. Українські назви — `docs/design/setting.md`, «Словник назв».
+
+## Світ і база
+
+| Українською | English | Спосіб |
+| --- | --- | --- |
+| «Рубіж» (гра, вузол) | Rubizh | трансліт |
+| Розрив | the Rift | переклад |
+| Брама Розриву | the Rift Gate | переклад |
+| Серце Розриву | the Rift Heart | переклад |
+| печать Розриву | Rift Seal | переклад |
+| Голос Розриву | the Voice of the Rift | переклад |
+| по той бік | Beyond | переклад |
+| зонд Розриву | Rift probe | переклад |
+| якір Розриву | Rift anchor | переклад |
+| техноманти, техномантка | technomancers, technomancer | переклад |
+| «Кузня» | the Forge | переклад |
+| «Лабораторія» | Lab | переклад |
+| «Ангар» | Hangar | переклад |
+| перехоплювач (гравідирижабль) | interceptor (gravi-airship) | переклад |
+| сенсорна сітка | sensor grid | переклад |
+| «Операції» · «Фінанси» · «Райони» | Operations · Finances · Districts | переклад |
+| район | district | переклад |
+| інцидент | incident | переклад |
+| загроза | threat | переклад |
+| довіра (району) | trust | переклад |
+| доба | day | переклад |
+| оперативник, загін | operative, squad | переклад |
+| очки дій (AP) | action points (AP) | переклад |
+| «Як грати» | How to Play | переклад |
+| «Нова гра+» (НГ+) | New Game+ (NG+) | переклад |
+
+## Райони
+
+| Українською | English | Спосіб |
+| --- | --- | --- |
+| Порт | Port | переклад |
+| Шпилі | Spires | переклад |
+| Промзона | Industrial Zone | переклад |
+| Нетрі | Slums | переклад |
+
+## Режими й місії
+
+| Українською | English |
+| --- | --- |
+| «Порятунок цивільних» | Civilian Rescue |
+| «Оборона» · «Ескорт» | Defense · Escort |
+| «Вилазка по той бік» · «Джерело Голосу» | Sortie Beyond · Source of the Voice |
+| штурм бази | base assault |
+| «Обряд» · «Зірвати ритуал» | the Rite · Stop the Ritual |
+| «Зрада в місті» · «Слід» · «Звинуватити» | Treachery in the City · Trail · Accuse |
+| «Облога міста» · «Штурм району» · «Остання оборона» | City Siege · District Assault · Last Stand |
+| «Місто втримано» | The City Holds |
+
+## Ролі, дії, режими вогню
+
+| Українською | English |
+| --- | --- |
+| штурмовик · снайпер · медик | assault · sniper · medic |
+| «Ривок» · «Точний постріл» · «Польова допомога» | Dash · Precise Shot · Field Aid |
+| «Швидкий» · «Прицільний» · «Черга» | Snap · Aimed · Burst |
+| дозор | overwatch |
+| «Авто» · «Позиція» (плитки автобою) | Auto · Hold Position |
+| укриття | cover |
+
+## Зброя
+
+| Українською | English |
+| --- | --- |
+| АР-14 «Гарт» | AR-14 "Temper" |
+| Дробовик «Шквал» | "Squall" shotgun |
+| Гвинтівка «Голка» | "Needle" rifle |
+| Кулемет «Град» | "Hail" machine gun |
+| Гранатомет «Грім» | "Thunder" grenade launcher |
+| Паромет «Гейзер» | "Geyser" steam gun |
+| Фазовий різак | phase cutter |
+
+## Вороги
+
+| Українською | English |
+| --- | --- |
+| Демон · Гончак · Голем · Око | Demon · Hound · Golem · Eye |
+| Трутень · Підривник · Привид · Заклинач | Drone · Bomber · Wraith · Caster |
+| Матка гнізда · Вартовий Серця · Аватар Голосу | Brood Queen · Heart Warden · Avatar of the Voice |
+| Культист | Cultist |
+
+Зброя ворогів (`src/core/enemies.ts`): Кігті — Claws, Гармата — Cannon, Промінь — Beam, Жало — Sting, Заряд — Charge, Тихий ствол — Silent Barrel, Чари — Hex Bolt, Жало матки — Queen's Sting, Промінь Серця — Heart Beam, Промінь Голосу — Voice Beam, Жезл — Rod.
+
+Імена (пули `ENEMY_NAMES`, `src/core/enemies.ts`). Правило (як ADR-0283): англійські імена пулів і позивні не збігаються між собою, з типами ворогів і назвами режимів:
+
+- Демони — трансліт: Vyrh, Khrozz, Karkh, Hrumkh, Trakz, Mokhr, Zgharr, Khash.
+- Гончаки — переклад: Screech, Snarl, Wheeze, Scrape, Bark, Clack, Shriek, Crunch.
+- Големи — переклад: Riveter, Piston, Bolt, Crank, Valve, Boiler, Screw, Jangle.
+- Очі — переклад: Gaze, Glint, Flash, Flicker, Gleam, Ember, Glow, Sheen.
+- Трутні — переклад: Zizz, Zoom, Buzz, Whirr, Hum, Ding, Flutter, Whine.
+- Підривники — переклад: Fuse, Primer, Rumble, Crackle, Sizzle, Puff, Cinder, Thud.
+- Привиди — переклад: Rustle, Murk, Whisper, Hush, Dusk, Haze, Breath, Reverb.
+- Заклиначі — переклад: Arcane, Mutter, Hex, Runer, Seer, Sigil, Chant, Charm.
+- Культисти — переклад: Ash, Smoke, Fume, Char, Rot, Gloom, Dust, Smog.
+
+## Люди
+
+Трансліт: оперативники (`SOLDIER_NAMES`, `src/core/squad.ts`) — Ivan, Olena, Taras, Mariia, Bohdan, Sofiia …; техноманти (`SCIENTIST_NAMES`, `src/core/research.ts`) — Zinaida, Yaroslav, Melaniia …; мовці сюжетних карток — Yarema (Curator of Rubizh), Zoriana (Chief Technomancer), Boatswain Hnat (head of the Port), Councillor Ilona (head of the Spires), Foreman Ostap (head of the Industrial Zone), Old Hanna (head of the Slums). Цивільні — Civilian 1, Civilian 2.
+
+## Позивні, звання, біографії
+
+- Позивні (`CALLSIGNS`, `src/core/career.ts`; лежать у сейві рядками) — **перекладом змісту**, як інші змістові назви (п. 4 ADR-0301); слова-запозичення й власні — як є чи транслітом: Raven, Scar, Spark, Shade, Falcon, Byte, Thunder, Lynx, Flint, Mist, Volt, Wasp, Pulse, Glitch, Chrome, Rune, Wolf, Cipher, Cobra, Impulse, Owl, Chip, Fox, Quartz, Berkut, Binary, Magma, Eagle, Mercury, Phantom, Tesla, Storm, Sigma, Whirlwind, Plasma, Zero, Mantra, Comet, Hedgehog, Echo, Torch, Strix, Skif, Titan, Phoenix, Sonar, Steel, Zinc, Quantum, Talon, Typhoon, Bison, Diesel, Hornet, Oracle, Mongoose, Vector, Peregrine, Shaman, Graphite.
+- Звання (`RANK_NAMES`): Рекрут · Боєць · Сержант · Ветеран — Recruit · Fighter · Sergeant · Veteran.
+- Біографії (`BIOGRAPHIES`; у сейві рядком) — текст, перекладає п55.3 за індексом пулу.
+- Спеціалізації техномантів (`SPEC_NAMES`): Дослідник · Алхімік · Механік — Researcher · Alchemist · Mechanic.
+- Модулі зброї (`WEAPON_MOD_NAMES`): Приціл · Магазин · Ствол — Scope · Magazine · Long Barrel.
+
+## Логотип
+
+Логотип «РУБІЖ» на стартовому екрані — малюнок, лишається як є; `alt` і текстовий запасний `<h1>` (`src/ui/screens.ts`) англійською — «RUBIZH».
