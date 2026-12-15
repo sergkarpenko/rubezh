@@ -181,13 +181,13 @@ describe('п27.4: «Серце Розриву»', () => {
   it('бій — за правилами Брами, HEART_ENEMIES (9 з п37.5) ворогів: вісім у зоні 3 × 3, девʼятий поза нею (heartOverflowCells); з пʼятим бійцем — і десятий', () => {
     const p = sealedAll();
     tick(p);
-    p.campaign.threat = 11; // п29.2: нижче порога рою — склад без зграї (зграя в «Серці» — enemies-p29.test.ts)
+    p.campaign.threat = 11; // п29.2: нижче порога рою — склад без зграї (зграя в «Серці» — enemies.test.ts)
     const m = createHeartMission(p, { squad: squad3() });
     expect(m.briefing).toMatchObject({ op: 'серце', probeId: 'серце', aliens: HEART_ENEMIES + 1 }); // п29.5: + Вартовий
     expect(m.state.enemyZone).toEqual(GATE_SPAWN);
     const cells = new Set([...GATE_SPAWN, ...GATE_EXTRA_CELLS].map((c) => c.x + ',' + c.y));
     expect(cells.size).toBe(8);
-    // п29.5 (ADR-0239): склад — без Вартового й вузлів (вони — у bosses-p29-5.test.ts)
+    // п29.5 (ADR-0239): склад — без Вартового й вузлів (вони — у bosses.test.ts)
     const crew = (st: typeof m.state) => st.units.filter((x) => x.side === 'alien' && x.kind !== 'warden' && !x.node);
     // п37.5 (Т.382): девʼятий — уже з трьома бійцями поза зоною, на першій клітинці кільця 5 × 5
     const near = heartOverflowCells(m.state.map, 1, [...GATE_SPAWN, ...GATE_EXTRA_CELLS, WARDEN_CELL, ...squad3().map((u) => u.pos)]);
