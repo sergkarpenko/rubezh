@@ -22,6 +22,7 @@
 | `docs/adr/NNNN-*.md`                      | 263 файли      | рішення; чинні ADR не редагуються — лише нові з полем «Supersedes»                                                                                       |
 | `docs/backlog.md` і GitHub Issues         |                | беклог (ADR-0257, ADR-0278): хвости — Issues з мітками `гра` / `тести` / `процес` / `лише питанням` (створює координатор); файл — питання, нотатки, ідеї |
 | `docs/design/setting.md`                  |                | сетинг і словник текстів гри                                                                                                                             |
+| `src/styles/*.css`                        | 17 файлів      | CSS гри за екранами; порядок каскаду — `@import` у `src/styles/index.css` (Т.515)                                                                        |
 
 Зміст довідника: `grep -nE '^#+ ' docs/agents/common.md`; пункт за назвою: `grep -nE '^\- \*\*<слово>' docs/agents/common.md`.
 

@@ -1,0 +1,496 @@
+/* П12.2 (ADR-0065): модальні вікна навігації — діалог нової партії,
+   меню гри, підтвердження виходу (без анімацій — перемикання класів);
+   П12.3: вікно «Налаштування» — той самий патерн */
+#new-game-dialog,
+#scenario-dialog,
+#game-menu,
+#exit-confirm,
+#evac-confirm,
+#role-dialog,
+#story-card,
+#loadout-dialog,
+#settings-dialog,
+#save-dialog {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgb(var(--nk-17) / 0.8);
+  display: flex;
+  /* п34.3 (Т.352): поле панелі зробило вікна вищими — меню на 568 × 320 різало верх на 4 px; як «Налаштування»
+     з Т.268: від верху, а автоматичні поля центрують, поки вікно вміщується */
+  align-items: flex-start;
+  justify-content: center;
+  z-index: 110;
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px))
+    max(16px, env(safe-area-inset-left, 0px));
+  overflow: auto;
+}
+/* п34.3 (Т.352, ADR-0267 П6): вікна поверх гри — div.panel, а скло панелей лише в section.panel, тож вікно
+   було без тла, і текст гри просвічував. Тепер — панель «Нової партії» (рішення власника «А»): непрозоре тло,
+   скошені кути й неонова рамка; поле 12 / 18 px — ширина вмісту та сама (380 px + 2 × 18) */
+.screen-dialog {
+  max-width: 416px;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: auto;
+  margin-bottom: auto;
+}
+/* сюжетна картка має своє тло й рамку (#story-card .story-box) */
+.screen-dialog:not(.story-box) {
+  padding: 12px 18px;
+  background:
+    linear-gradient(160deg, rgb(var(--accent) / 0.1), transparent 40%, transparent 65%, rgba(255, 46, 136, 0.12)), rgb(var(--nk-14) / 0.95);
+  clip-path: polygon(18px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%, 0 18px);
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--accent) / 0.55),
+    inset 0 0 28px rgb(var(--accent) / 0.12),
+    inset 0 -1px 0 rgba(255, 46, 136, 0.6);
+}
+/* п34.3: у низькому вікні (568 × 320) поле панелі й тла менше — меню вміщується без прокрутки, як до панелі */
+@media (max-height: 420px) {
+  #scenario-dialog,
+  #game-menu,
+  #exit-confirm,
+  #evac-confirm,
+  #role-dialog,
+  #loadout-dialog,
+  #settings-dialog,
+  #save-dialog {
+    padding-top: max(8px, env(safe-area-inset-top, 0px));
+    padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  }
+  .screen-dialog:not(.story-box) {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  /* п39.3 (ADR-0276 п. 3): шостий пункт «Журнал» — у низькому вікні меню двома стовпчиками (три ряди замість шести),
+     щоб вміщалося без прокрутки, як з п'ятьма пунктами (п34.3); порядок — рядами, цілі ≥ 44 px */
+  #game-menu .start-menu {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  #game-menu .start-menu button {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+}
+/* Т.268 (кандидат 254 (в)): «Налаштування» вищі за вікно (844 × 390) — центрування align-items: center лишало
+   верх над краєм прокрутки (−21 px); автоматичні поля центрують, поки вікно вміщується, і стають 0, коли ні */
+#settings-dialog {
+  align-items: flex-start;
+}
+#settings-dialog > * {
+  margin: auto 0;
+}
+/* п28.4 (ADR-0231): перемикач теми — три кнопки в ряд, обрана — як «Місто · База». п41.6 (Т.412, ADR-0279 UX 5,
+   270 (д)): компактніший ряд — завжди один ряд трьох рівних кнопок (на телефоні раніше переносився у два ряди, і вікно
+   «Налаштування» на 375 × 667 виходило за висоту); вузька кнопка переносить назву у два рядки, а не весь ряд */
+#settings-theme {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+#settings-theme button {
+  padding-left: 4px;
+  padding-right: 4px;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+#settings-theme button[aria-pressed='true'] {
+  background: rgb(var(--action));
+  color: rgb(var(--nk-20));
+}
+/* п48.3 (Т.467, ADR-0288 C): смужка кольорів своєї теми над назвою (кольори — themeSwatchColors, src/ui/settings.ts);
+   тонка рамка — щоб смужку було видно і на бурштиновій обраній кнопці */
+#settings-theme .theme-swatch {
+  display: block;
+  height: 10px;
+  margin: 0 2px 3px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgb(var(--nk-13) / 0.6);
+}
+/* п48.3: єдиний рядок «Зберігається в браузері, поза сейвом.» над «Закрити» — дрібно, як на макеті п48.1 */
+#settings-note {
+  margin-top: 10px;
+  font-size: 11px;
+}
+/* Т.128 (ADR-0117): вікно «Збереження» ширше — рядок слота з трьома кнопками */
+#save-dialog .screen-dialog {
+  max-width: 496px; /* п34.3: 460 px вмісту + поле 2 × 18 */
+}
+#save-busy {
+  margin: 0 0 8px;
+  color: rgb(var(--action));
+}
+/* Т.128 (ADR-0117): іконки заголовків панелей і кнопок (src/ui/icons.ts) — перед текстом, у рядку;
+   заголовок «Сенсорна сітка» скорочено, щоб з іконкою лишався в один рядок (рішення власника Т.128) */
+h2 svg.h-icon,
+button svg.btn-icon {
+  width: 16px;
+  height: 16px;
+  margin-right: 4px;
+  vertical-align: -3px;
+}
+/* п39.4 (ADR-0276 п. 5): значок заголовка — у плитці з підсвіткою акценту теми (малюнок той самий, 16 px;
+   плитка 22 × 22 — поле 2 px і обвідка 1 px; кольори — змінні теми, тож плитка перефарбовується з темою) */
+h2 svg.h-icon {
+  box-sizing: content-box;
+  padding: 2px;
+  border: 1px solid rgb(var(--accent) / 0.55);
+  border-radius: 5px;
+  margin-right: 7px;
+  vertical-align: -6px;
+  background: linear-gradient(160deg, rgb(var(--accent) / 0.3), rgb(var(--accent) / 0.06) 70%);
+  box-shadow:
+    0 0 6px rgb(var(--accent) / 0.35),
+    inset 0 1px 0 rgb(255 255 255 / 0.14);
+  filter: none;
+}
+/* Т.128: кнопка з іконкою — щільніше, щоб «Вербувати …» лишались в один рядок (рішення власника) */
+#btn-hire-scientist {
+  padding: 6px 8px 6px 6px;
+}
+/* п42.2 (ADR-0281, Ф-А): заголовок «Ростера» з кнопкою «＋ Вербувати · ціна» праворуч; «чому» кнопки (setWhy) —
+   рядком під заголовком; «+N/д» у чипі «Баланс» — тьмяніше за число */
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  margin-bottom: 8px;
+}
+/* основа 0: вузька колонка (1366 × 768, ≈ 272 px) переносить назву, а не кнопку (макет Ф-А) */
+.panel-head > h2 {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  align-items: center; /* значок — по центру назви і в два рядки (гейт Т.128) */
+}
+.panel-head > h2 > svg {
+  flex: none; /* плитка 22 × 22 не стискається, коли назва переноситься */
+}
+.panel-head > .btn-why {
+  flex-basis: 100%;
+  margin-top: 0;
+}
+#btn-hire {
+  padding: 4px 10px;
+  white-space: nowrap;
+}
+#money-rate:empty {
+  display: none;
+}
+.dialog-field {
+  display: block;
+  margin: 10px 0;
+  color: rgb(var(--nk-75));
+  font-size: 13px;
+}
+.dialog-field input,
+.dialog-field select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  box-sizing: border-box;
+  background: rgb(var(--nk-17));
+  border: 1px solid rgb(var(--nk-38a));
+  color: inherit;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font: inherit;
+}
+/* Т.218 (рішення власника «Картки складності»): радіогрупа карток у «Новій партії»,
+   сід — у «Додатково» */
+.preset-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0;
+}
+.preset-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  align-items: baseline;
+  padding: 8px 10px;
+  border: 1px solid rgb(var(--nk-38a));
+  border-radius: 6px;
+  background: rgb(var(--nk-17));
+  cursor: pointer;
+}
+.preset-card:has(input:checked) {
+  border-color: rgb(var(--accent));
+  box-shadow: 0 0 10px rgb(var(--accent) / 0.25);
+}
+.preset-card input {
+  grid-row: 1 / span 2;
+  width: auto;
+  margin: 0;
+  accent-color: rgb(var(--accent));
+}
+.preset-name {
+  color: rgb(var(--nk-94));
+  font-size: 14px;
+}
+.preset-desc {
+  grid-column: 2;
+  color: rgb(var(--nk-75));
+  font-size: 12px;
+  line-height: 1.35;
+}
+/* п47.4 (Т.460, ADR-0287 п. 2): опис складності значками з числами; множник з числом не розривається */
+.preset-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 10px;
+}
+.preset-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.preset-chip-icon {
+  width: 16px;
+  height: 16px;
+}
+.dialog-more {
+  margin: 6px 0 0;
+  color: rgb(var(--nk-75));
+  font-size: 13px;
+}
+.dialog-more summary {
+  cursor: pointer;
+  padding: 6px 0; /* ціль пальця на телефоні (аудит PR #534) */
+}
+.dialog-more .dialog-field {
+  margin: 8px 0 6px;
+}
+#btn-new-game-random {
+  border-radius: 6px;
+  padding: 4px 8px;
+  font: inherit;
+}
+/* Т.221 (п21.3, ADR-0177; рішення власника п21.1 «А. Нічний мегаполіс і Розрив» — кнопки й картки
+   «Нової партії» в тому ж стилі): вікно — темне скло зі скошеними кутами і неоновою рамкою всередині,
+   картки складності й кнопки — як меню стартового екрана (скошені кути, бірюзова риска, великі літери),
+   «Стартувати» — бурштинова головна дія, як «Нова партія». На main вікно без тла (div.panel не має
+   стилю панелі) — тепер своє тло і поле 12 / 18 px; картки й кнопки — тих самих розмірів; id і
+   поведінка — без змін */
+#new-game-dialog {
+  background: rgb(var(--nk-13) / 0.78);
+  align-items: flex-start; /* низьке вікно (568 × 320): від верху з прокруткою, а не обрізано згори — як Т.218 */
+}
+#new-game-dialog .screen-dialog {
+  /* поле всередині ширини: вміст — 380 px, як на main (на вузькому вікні — не ширше за вікно);
+     поле 12 px згори й знизу — на 667 × 375 вікно вміщується без прокрутки, як на main */
+  box-sizing: border-box;
+  max-width: 416px;
+  margin: auto;
+  padding: 12px 18px;
+  background:
+    linear-gradient(160deg, rgb(var(--accent) / 0.1), transparent 40%, transparent 65%, rgba(255, 46, 136, 0.12)), rgb(var(--nk-14) / 0.95);
+  clip-path: polygon(18px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%, 0 18px);
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--accent) / 0.55),
+    inset 0 0 28px rgb(var(--accent) / 0.12),
+    inset 0 -1px 0 rgba(255, 46, 136, 0.6);
+}
+#new-game-dialog h2 {
+  color: rgb(var(--cy-90));
+  letter-spacing: 0.18em;
+  text-shadow: 0 0 10px rgb(var(--accent) / 0.6);
+}
+#new-game-dialog .preset-card {
+  position: relative;
+  border: none;
+  border-radius: 0;
+  background:
+    linear-gradient(90deg, rgb(var(--accent) / 0.14), rgb(var(--nk-16b) / 0.9) 30%, rgb(var(--nk-16b) / 0.9) 75%, rgba(255, 46, 136, 0.12)),
+    rgb(var(--bg) / 0.8);
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  box-shadow: inset 0 0 0 1px rgb(var(--accent) / 0.3);
+}
+#new-game-dialog .preset-card:has(input:checked) {
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--cy-90)),
+    inset 0 0 18px rgb(var(--accent) / 0.35);
+}
+#new-game-dialog .preset-card:has(input:checked)::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: rgb(var(--accent));
+  box-shadow: 0 0 12px rgb(var(--accent));
+}
+#new-game-dialog .preset-card:has(input:focus-visible) {
+  box-shadow:
+    inset 0 0 0 2px #ffffff,
+    inset 0 0 18px rgb(var(--accent) / 0.35);
+}
+#new-game-dialog .preset-name {
+  color: rgb(var(--cy-97));
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+#new-game-dialog .preset-desc {
+  color: rgb(var(--nk-79));
+}
+#new-game-dialog .dialog-more summary {
+  color: rgb(var(--cy-85));
+}
+#new-game-dialog .dialog-actions button {
+  position: relative;
+  border-color: transparent;
+  border-radius: 0;
+  color: rgb(var(--cy-97));
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  background:
+    linear-gradient(
+      90deg,
+      rgb(var(--accent) / 0.24),
+      rgb(var(--nk-16b) / 0.84) 35%,
+      rgb(var(--nk-16b) / 0.84) 70%,
+      rgba(255, 46, 136, 0.2)
+    ),
+    rgb(var(--bg) / 0.7);
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  box-shadow: inset 0 0 0 1px rgb(var(--accent) / 0.6);
+}
+#new-game-dialog .dialog-actions #btn-new-game-start {
+  background: linear-gradient(90deg, rgb(var(--am-92)), rgb(var(--am-86)) 35%, rgb(var(--am-71)));
+  color: rgb(var(--am-19));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 0 14px rgb(var(--am-97) / 0.35);
+}
+@media (hover: hover) {
+  #new-game-dialog .dialog-actions button:hover {
+    color: #fff;
+    box-shadow:
+      inset 0 0 0 1px rgb(var(--cy-90)),
+      inset 0 0 22px rgb(var(--accent) / 0.45);
+  }
+  #new-game-dialog .dialog-actions #btn-new-game-start:hover {
+    color: rgb(var(--am-19));
+    filter: brightness(1.08);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.55),
+      inset 0 0 18px rgb(var(--am-97) / 0.5);
+  }
+}
+#new-game-dialog .dialog-actions button:focus-visible {
+  outline: none;
+  box-shadow:
+    inset 0 0 0 2px #ffffff,
+    inset 0 0 18px rgb(var(--accent) / 0.4);
+}
+/* аудит PR #540: правило бурштинової кнопки (#id) сильніше за :focus-visible вище — своє біле кільце;
+   обидва правила фокусу — після наведення: миша над кнопкою не ховає кільце фокусу з клавіатури */
+#new-game-dialog .dialog-actions #btn-new-game-start:focus-visible {
+  box-shadow:
+    inset 0 0 0 2px #ffffff,
+    inset 0 0 14px rgb(var(--am-97) / 0.35);
+}
+/* Т.218: «Сценарії для перевірки» — посилання в рядку версії і список віх */
+.start-link {
+  background: none;
+  border: none;
+  padding: 6px 4px; /* ціль пальця ≈ 28 px заввишки (аудит PR #535) */
+  font: inherit;
+  color: rgb(var(--cy-85));
+  text-decoration: underline;
+  cursor: pointer;
+  box-shadow: none;
+}
+#scenario-dialog .screen-dialog {
+  max-width: 496px; /* п34.3: 460 px вмісту + поле 2 × 18 */
+  margin: auto; /* аудит PR #535: у низькому вікні — від верху з прокруткою, а не обрізано згори */
+}
+#scenario-dialog {
+  align-items: flex-start;
+}
+.dialog-hint {
+  margin: 6px 0 10px;
+  color: rgb(var(--nk-75));
+  font-size: 12px;
+}
+.scenario-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.scenario-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  padding: 7px 10px;
+  border-radius: 6px;
+  font: inherit;
+}
+/* п48.4 (ADR-0288 п. B): мініатюра сцени віхи над назвою, 16:9 */
+.scenario-scene {
+  width: 86px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 4px;
+  margin-bottom: 4px;
+}
+.scenario-title {
+  font-size: 14px;
+}
+.scenario-desc {
+  font-size: 12px;
+  color: rgb(var(--nk-75));
+  line-height: 1.3;
+}
+/* п46.5 (ADR-0286): натиснутий пункт, поки бот збирає партію, — яскравий, решта вимкнених — тьмяні */
+.scenario-item.busy:disabled {
+  opacity: 1;
+  cursor: progress;
+}
+/* п31.4 (ADR-0261 п. 5; рішення власника «А · Дві колонки»): дев'ять віх в одну колонку — 793 px, вікно 1366 × 768
+   прокручувалось; дві колонки карток — ≈ 470 px і на 1024 × 768. Вузький екран (телефон стоячи) — одна колонка */
+@media (min-width: 720px) {
+  #scenario-dialog .screen-dialog {
+    max-width: 956px; /* п34.3: 920 px вмісту + поле 2 × 18 */
+  }
+  #scenario-dialog .scenario-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.dialog-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+.dialog-actions button {
+  flex: 1;
+  padding: 10px;
+}
+.screen-dialog h3 {
+  /* П12.3: заголовок секції вікна налаштувань — стиль панельних h2 */
+  font-size: 12px;
+  margin: 12px 0 0;
+  color: rgb(var(--nk-75));
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.screen-dialog p {
+  margin: 8px 0 0;
+  color: rgb(var(--nk-72a));
+  font-size: 13px;
+}

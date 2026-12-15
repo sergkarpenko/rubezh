@@ -6,6 +6,7 @@
 // index.html (дрейф ловиться тут); CSS jsdom не розкладає, тож правила звіряються текстом.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import htmlRaw from '../../index.html?raw';
+import { CSS } from '../styles/styles';
 import {
   createGeoTabs,
   DEFAULT_GEO_TAB,
@@ -19,7 +20,6 @@ import {
 } from './geo-tabs';
 
 const BODY = htmlRaw.match(/<body[^>]*>([\s\S]*)<\/body>/)![1];
-const CSS = htmlRaw.match(/<style>([\s\S]*?)<\/style>/)![1];
 const $ = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
 
 // керований медіазапит: matches і слухачі change

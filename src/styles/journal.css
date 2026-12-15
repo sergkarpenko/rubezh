@@ -1,0 +1,260 @@
+/* ADR-0027: єдиний журнал подій з фільтрами-вкладками */
+#log-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 8px;
+  flex-wrap: wrap;
+}
+#log-tabs button {
+  padding: 4px 10px;
+  font-size: 12px;
+}
+#log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 420px;
+  overflow: auto;
+  font-size: 12px;
+  color: rgb(var(--nk-72a));
+}
+#log li {
+  padding: 3px 0;
+  border-bottom: 1px solid rgb(var(--nk-25));
+}
+#log li.win {
+  color: #7fe2a0;
+}
+/* п52.2 (ADR-0293): записи — значок категорії в колі, роздільник групи «Д1 · 11:00» (data-sep голови групи),
+   бій — плитка (назва, плитки ходів / демонів / влучань / премії, бюсти), постріли згорнуто в <details> */
+#log > li {
+  position: relative;
+  padding: 4px 4px 4px 30px;
+  min-height: 20px;
+  line-height: 20px;
+}
+#log > li[data-head]::before {
+  content: attr(data-sep);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 6px -30px;
+  color: rgb(var(--cy-86));
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  line-height: 16px;
+  background:
+    linear-gradient(rgb(var(--cy-41)), rgb(var(--cy-41))) left 50% / calc(50% - 34px) 1px no-repeat,
+    linear-gradient(rgb(var(--cy-41)), rgb(var(--cy-41))) right 50% / calc(50% - 34px) 1px no-repeat;
+  justify-content: center;
+}
+/* п52.4 (Т.498, ADR-0293): значок категорії — клітинка атласу Gemini (assets/journal-icons.png), колір
+   категорії — кільцем кодом (той самий атлас у всіх темах) */
+#log .j-ic {
+  position: absolute;
+  left: 2px;
+  top: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 0 0 1px rgb(var(--cy-41));
+}
+#log > li[data-head] .j-ic {
+  top: 28px;
+}
+#log .j-ic-img {
+  display: block;
+  border-radius: 50%;
+  background-repeat: no-repeat;
+}
+#log li[data-cat='econ'] .j-ic {
+  box-shadow: 0 0 0 1px #8a6a1f;
+}
+#log li[data-cat='battle'] .j-ic {
+  box-shadow: 0 0 0 1px #8c2a40;
+}
+#log li[data-cat='base'] .j-ic {
+  box-shadow: 0 0 0 1px #2f7a4c;
+}
+#log .j-face {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+#log .j-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+#log li.j-battle {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+#log li.j-battle:not(.j-live) .j-bt {
+  border: 1px solid rgb(var(--cy-37));
+  border-radius: 6px;
+  padding: 6px 8px;
+  background: rgb(var(--cy-26) / 0.35);
+}
+#log .j-btitle {
+  font-weight: 600;
+  color: rgb(var(--nk-75));
+}
+#log .j-btitle.win {
+  color: #7fe2a0;
+}
+#log .j-btitle.lose {
+  color: #ff9c9c;
+}
+#log .j-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
+  gap: 4px;
+  margin: 4px 0;
+}
+#log .j-stats > span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: rgb(var(--nk-25) / 0.6);
+  font-size: 11px;
+  line-height: 14px;
+}
+#log .j-stats b {
+  font-size: 14px;
+  line-height: 18px;
+  color: rgb(var(--cy-97));
+}
+#log .j-stats .j-prem,
+#log .j-stats .j-prem b {
+  color: #ffd166;
+}
+#log .j-busts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+#log .j-bust {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 10px;
+  line-height: 12px;
+}
+#log .j-bust.hurt small {
+  color: #ffd166;
+}
+#log .j-bust.dead {
+  opacity: 0.5;
+  filter: grayscale(1);
+}
+#log .j-shots > summary {
+  list-style: none;
+  cursor: pointer;
+  color: rgb(var(--cy-86));
+  font-size: 11px;
+}
+#log .j-shots > summary::-webkit-details-marker {
+  display: none;
+}
+#log .j-shots[open] > summary {
+  margin-bottom: 2px;
+}
+#log li.j-live {
+  padding-left: 0;
+}
+#log li.j-live > .j-ic,
+#log li.j-live .j-bh,
+#log li.j-live .j-shots > summary {
+  display: none;
+}
+/* аудит: у бою найновіший рядок — першим видимим, без роздільника доби над живою плиткою */
+#log li.j-live[data-head]::before {
+  display: none;
+}
+#log .j-pre {
+  margin-top: 6px;
+  border-top: 1px dashed rgb(var(--cy-37));
+  padding-top: 2px;
+}
+#log .j-turn {
+  margin: 6px 0 2px;
+  color: rgb(var(--cy-86));
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+#log .j-row {
+  padding: 2px 0;
+}
+#log .j-row.win {
+  color: #7fe2a0;
+}
+#log .j-row.lose {
+  color: #ff9c9c;
+}
+#log .j-shot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+}
+#log .j-shot::after {
+  content: attr(data-v) / '';
+  color: #ff6b8a;
+  font-weight: 600;
+}
+#log .j-shot.j-miss {
+  opacity: 0.6;
+}
+#log .j-shot.j-miss::after {
+  color: rgb(var(--nk-72a));
+  font-weight: 400;
+}
+#log .j-ar::before {
+  content: '➜';
+  color: rgb(var(--nk-72a));
+}
+#log .j-f {
+  display: inline-flex;
+}
+#log .j-ef {
+  display: inline-block;
+  width: 40px;
+  height: 40px;
+  zoom: 0.6;
+  border-radius: 50%;
+  background-color: #1e0f24;
+  background-repeat: no-repeat;
+  box-shadow: inset 0 0 0 2px #ff2e88;
+}
+.rcard .lose,
+#log li.lose {
+  color: #ff9c9c;
+}
+#binfo {
+  color: rgb(var(--nk-75));
+  font-size: 12px;
+  margin: 8px 0 10px;
+  min-height: 18px;
+}
+/* П7.5 (ADR-0027): контекст-стрічка повітряного бою — той самий патерн, що й #bctx */
+#ictx {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 10px 0 0;
+}
+/* Т.31: журнал-смуга — кнопка розгортання потрібна лише в розкладці без прокрутки */
+#btn-log-expand {
+  display: none;
+  padding: 4px 10px;
+  font-size: 12px;
+}

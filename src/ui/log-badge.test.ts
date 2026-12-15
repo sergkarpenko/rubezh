@@ -7,11 +7,11 @@
 // на «Меню»); розмітку меню будує src/ui/screens.ts — тут її вставляє тест.
 import { beforeEach, describe, expect, it } from 'vitest';
 import htmlRaw from '../../index.html?raw';
+import { CSS } from '../styles/styles';
 import { badgeText, createLogBadge, type LogBadgeDeps } from './log-badge';
 import { createScreens } from './screens';
 
 const BODY = htmlRaw.match(/<body[^>]*>([\s\S]*)<\/body>/)![1];
-const CSS = htmlRaw.match(/<style>([\s\S]*?)<\/style>/)![1];
 const $ = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
 
 // журнал-заглушка: unread і markRead, вкладки — змінні тесту

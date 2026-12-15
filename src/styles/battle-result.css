@@ -1,0 +1,295 @@
+/* Т.33: банер і картка результату бою; п43.3 (Т.428, ADR-0282, варіант А) — вікно над полем у #battle-stage
+   (left / top / width — src/ui/battle.ts): заголовок — банер до « — », плитки ⧗ ✝ ¤, бюсти загону, наслідки
+   рядком, кнопка. Рядки Т.33 (підписи плиток, поранені, втрати, решта банера) — прихованим текстом .r-sr */
+#bresult {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  box-sizing: border-box;
+  padding: 10px 12px 12px;
+  border: 1px solid #2fbf71;
+  border-radius: 10px;
+  background: rgb(var(--nk-15) / 0.94);
+  box-shadow: 0 0 18px rgba(47, 191, 113, 0.35);
+  color: rgb(var(--nk-95));
+  text-align: center;
+}
+#bresult:empty {
+  display: none;
+}
+/* Т.432: вікно зібране, але анімації останньої дії ще грають — показ після них (src/ui/battle.ts) */
+#bresult.r-wait {
+  display: none;
+}
+#bresult:has(.banner.lose) {
+  border-color: #ff4d6d;
+  box-shadow: 0 0 18px rgba(255, 77, 109, 0.3);
+}
+#bresult .r-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.banner {
+  display: contents;
+  font-weight: 700;
+}
+.banner .rb-head {
+  order: 0;
+  font-size: 20px;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+}
+.banner.win .rb-head {
+  color: #7fe2a0;
+}
+.banner.lose .rb-head {
+  color: #ff9c9c;
+}
+.banner .rb-line {
+  order: 2;
+  color: #ff9c9c;
+  font-size: 13px;
+  font-weight: 600;
+}
+.rcard {
+  order: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+}
+.rtiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.rrow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 5px 2px 6px;
+  border: 1px solid rgb(var(--nk-30));
+  border-radius: 8px;
+  background: rgb(var(--nk-22));
+  line-height: 1.15;
+}
+.rrow > span,
+.rrow > b {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.rrow::before {
+  content: attr(data-g);
+  color: #35e0ff;
+  font-size: 15px;
+}
+.rrow::after {
+  content: attr(data-v);
+  font-size: 19px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.rrow.rt-bonus::before,
+.rrow.rt-bonus::after {
+  color: rgb(var(--am-89));
+}
+.rbusts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 10px;
+}
+.rb-bust {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 44px;
+}
+.rb-pt {
+  position: relative;
+  display: inline-flex;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #2fbf71;
+}
+.rb-hurt .rb-pt {
+  box-shadow: 0 0 0 2px rgb(var(--am-89));
+}
+.rb-dead .rb-pt {
+  box-shadow: 0 0 0 2px rgb(var(--nk-38));
+  filter: grayscale(1) brightness(0.7);
+}
+.rb-bust::after {
+  content: attr(data-c);
+  max-width: 64px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 700;
+}
+.rb-hurt::after {
+  color: rgb(var(--am-89));
+}
+.rb-dead::after {
+  color: rgb(var(--nk-62));
+}
+.rb-dead .rb-pt::after {
+  content: '✝';
+  position: absolute;
+  right: -5px;
+  bottom: -3px;
+  padding: 0 3px;
+  border-radius: 6px;
+  background: rgb(var(--nk-38));
+  color: #fff;
+  font-size: 10px;
+  line-height: 13px;
+}
+#bresult #btn-close {
+  order: 3;
+  align-self: center;
+}
+/* п43.2 (Т.427, ADR-0282, варіант А): смуга «ХІД ДЕМОНІВ» над полем, у лівому верхньому куті канви
+   (left / top / max-width — src/ui/battle.ts); значки й бюсти — aria-hidden, рядки підсумку — .bturn-sr */
+#bturn {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  box-sizing: border-box;
+  padding: 4px 8px;
+  border: 1px solid #ff2e88;
+  border-radius: 8px;
+  background: rgb(var(--nk-19) / 0.9);
+  box-shadow: 0 0 12px rgba(255, 46, 136, 0.35);
+  color: rgb(var(--nk-95));
+  font-size: 13px;
+  line-height: 1.2;
+  cursor: default;
+}
+#bturn.hidden {
+  display: none;
+}
+/* підсумок тримається до першої дії загону: поле під смугою клікається, підказки — на значках і бюстах */
+#bturn.done {
+  border-color: rgb(var(--nk-38));
+  box-shadow: none;
+  pointer-events: none;
+}
+/* аудит PR #806: підказки — лише з мишею; на тач-екрані тап під смугою йде в поле */
+@media (hover: hover) {
+  #bturn.done .ts-title,
+  #bturn.done .ts-chip,
+  #bturn.done .ts-bust {
+    pointer-events: auto;
+  }
+}
+#bturn .ts-title::before {
+  content: attr(data-t);
+  color: #ff2e88;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+#bturn:not(.done) .ts-title::after {
+  content: '…';
+  color: #ff2e88;
+  animation: bturn-pulse 1s ease-in-out infinite alternate;
+}
+@keyframes bturn-pulse {
+  to {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #bturn:not(.done) .ts-title::after {
+    animation: none;
+  }
+}
+#bturn .bturn-skip {
+  font-size: 11px;
+  color: #c98aa8;
+  cursor: pointer;
+}
+#bturn .bturn-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+#bturn .ts-row {
+  display: contents;
+}
+#bturn .ts-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgb(var(--nk-22));
+  font-weight: 700;
+  white-space: nowrap;
+}
+#bturn .ts-chip::before {
+  content: attr(data-g);
+  color: #35e0ff;
+}
+#bturn .ts-chip::after {
+  content: attr(data-v);
+}
+#bturn .ts-obj {
+  color: #ff4d6d;
+}
+#bturn .ts-blasts::before,
+#bturn .ts-unveil::before {
+  color: #ff4d6d;
+}
+#bturn .ts-bust {
+  position: relative;
+  display: inline-flex;
+  border-radius: 50%;
+}
+#bturn .ts-hurt {
+  box-shadow: 0 0 0 2px #ff4d6d;
+}
+#bturn .ts-dead {
+  filter: grayscale(1) brightness(0.7);
+}
+#bturn .ts-bust::after {
+  content: attr(data-m);
+  position: absolute;
+  right: -6px;
+  bottom: -4px;
+  padding: 0 3px;
+  border-radius: 6px;
+  background: #ff4d6d;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 13px;
+}
+#bturn .ts-dead::after {
+  background: rgb(var(--nk-38));
+}
+#bturn .ts-whit::after {
+  background: #2fbf71;
+}
+#bturn .ts-wmiss::after {
+  background: rgb(var(--nk-38));
+}

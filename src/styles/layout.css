@@ -1,0 +1,648 @@
+/* Т.124 (ADR-0115): серія «Сучасніша графіка», частина 2 — вигляд набору інтерфейсу,
+   напрям власника «Сміливіше» (скло, яскравіші акценти, більше руху). Лише вигляд:
+   кольори, тло, тіні, переходи; поля, рамки і шрифти — ті самі (скрипт вимірів
+   «main проти гілки» — різниця 0). Тло сторінки — світіння кольорів палітри */
+body {
+  margin: 0;
+  background: rgb(var(--nk-16));
+  color: rgb(var(--nk-90));
+  font:
+    14px/1.45 system-ui,
+    sans-serif;
+}
+/* Т.124 (аудит): світіння — окремим шаром position: fixed, а не background-attachment: fixed
+   (той перемальовує вікно на кожному кадрі прокрутки; iOS його ігнорує й розтягує тло на всю сторінку) */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(900px 520px at 8% -10%, rgb(var(--accent) / 0.14), transparent 70%),
+    radial-gradient(760px 560px at 100% 0%, rgba(255, 46, 136, 0.11), transparent 70%),
+    radial-gradient(1100px 700px at 50% 115%, rgba(80, 96, 255, 0.12), transparent 70%);
+}
+/* ADR-0027: топбар — завжди видний; стан партії одним поглядом */
+header#topbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  align-items: center;
+  padding: 10px 16px;
+  border-bottom: 1px solid rgb(var(--nk-28));
+  position: sticky;
+  top: 0;
+  /* Т.124: шапка — скло над світінням тла */
+  background: linear-gradient(180deg, rgb(var(--nk-19) / 0.9), rgb(var(--nk-16a) / 0.8));
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border-bottom-color: rgb(var(--accent) / 0.3);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  z-index: 10;
+}
+h1 {
+  font-size: 20px;
+  margin: 0;
+  letter-spacing: 0.06em;
+  /* Т.124: назва — градієнт бірюза → рожевий зі світінням */
+  background: linear-gradient(90deg, rgb(var(--cy-92)), rgb(var(--accent)) 45%, #ff2e88);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 8px rgb(var(--accent) / 0.45));
+}
+#topbar .chips {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+/* Т.124: плашка — темне скло з бірюзовою рискою зліва (тінь усередині, не рамка — розмір той самий) */
+.chip {
+  background: linear-gradient(180deg, rgb(var(--nk-24) / 0.92), rgb(var(--nk-17b) / 0.92));
+  border: 1px solid rgb(var(--nk-33));
+  border-radius: 6px;
+  box-shadow:
+    inset 3px 0 0 rgb(var(--accent)),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  padding: 4px 12px;
+  font-size: 12px;
+  color: rgb(var(--nk-72a));
+  white-space: nowrap;
+}
+.chip b {
+  color: #f2f7ff;
+  font-variant-numeric: tabular-nums;
+}
+#topbar .actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+/* ADR-0027: сітка «фокусна зона + колонка стану»; журнал — під фокусною.
+   п19.4 (ADR-0159 п. 5, 15; рішення власника «А. Мапа + дві колонки»): між ними — середня колонка #mid
+   («Мета кампанії», «Регіони», «Перехоплювачі»); мапа — решта ширини (≈ половина на 1366 × 768) */
+main#layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px 320px;
+  grid-template-areas:
+    'focus mid status'
+    'journal mid status';
+  gap: 16px;
+  padding: 16px;
+  align-items: start;
+}
+#focus {
+  grid-area: focus;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+#journal {
+  grid-area: journal;
+}
+/* п28.2 (ADR-0228 п. 7; рішення власника Т.280 «А. Операції під мапою»): під мапою — панель «Операції» з усіма
+   стартами (src/ui/operations-panel.ts); журнал на геосцені — з «Меню» (п39.3, ADR-0276 п. 3; src/ui/log-badge.ts),
+   у бою — смуга, як до п28.2 */
+#ops-panel {
+  grid-area: journal;
+}
+#layout.in-battle #ops-panel {
+  display: none;
+}
+#ops-panel h2 {
+  margin: 0 0 6px;
+}
+/* рішення власника Т.281 «А. Рядок»: значок · назва · деталі · кнопки праворуч; риска — колір виду операції */
+.op {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0 0 6px;
+  padding: 6px 8px;
+  min-height: 44px;
+  box-sizing: border-box;
+  border: 1px solid rgb(var(--nk-28));
+  border-left: 3px solid rgb(var(--action));
+  border-radius: 6px;
+}
+/* аудит PR #602: на дотику кнопка — 44 px (ADR-0201), рядок без поля згори й знизу — ≈ 50 px з відступом */
+@media (pointer: coarse) {
+  .op {
+    padding-block: 0;
+    margin-bottom: 4px;
+  }
+}
+.op-ico {
+  width: 18px;
+  text-align: center;
+  font-size: 15px;
+  color: rgb(var(--action));
+}
+.op-text {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.op button {
+  margin: 0;
+}
+.op .btn-why,
+.op .mission-warn {
+  flex-basis: 100%;
+}
+.op.op-final,
+.op.op-incident.anchor {
+  border-left-color: #ff2e88;
+}
+.op-final .op-ico,
+.op-incident.anchor .op-ico {
+  color: #ff2e88;
+}
+/* п29.10 (280 (а), 278 (е), 279 (е)): рядки нових місій — свій колір риски й значка, як «Якір» (кольори поля бою:
+   генератор — латунь, техномант «Ескорту» — зелень лікування, матка — золото боса) */
+.op.op-incident.defense {
+  border-left-color: #c9a24a;
+}
+.op-incident.defense .op-ico {
+  color: #c9a24a;
+}
+.op.op-incident.escort {
+  border-left-color: #7fe2a0;
+}
+.op-incident.escort .op-ico {
+  color: #7fe2a0;
+}
+.op.op-incident.nest {
+  border-left-color: #ffd23f;
+}
+.op-incident.nest .op-ico {
+  color: #ffd23f;
+}
+/* п33.5 (Т.347; рішення власника): «Диверсія» — помаранчевий, як значок і заряди на полі */
+.op.op-incident.sabotage {
+  border-left-color: #ff6b35;
+}
+.op-incident.sabotage .op-ico {
+  color: #ff6b35;
+}
+/* п51.3 (Т.488, ADR-0291; рішення власника): «Кур'єр Розриву» — фіолетовий, як значок і розлом на полі */
+.op.op-incident.courier {
+  border-left-color: #b36bff;
+}
+.op-incident.courier .op-ico {
+  color: #b36bff;
+}
+/* п52.3 (Т.497, ADR-0293 п. 3; макет t495/ops-1366): мініатюра сцени місії ліворуч замість значка, значки
+   району, премії й вікна, смужка часу вікна під ними */
+.op-thumb {
+  flex: none;
+  width: 96px;
+  height: 54px;
+  margin: 4px 0;
+  object-fit: cover;
+  border: 1px solid rgb(var(--nk-28));
+  border-radius: 4px;
+  background: #05080d;
+}
+.op.has-thumb .op-ico {
+  display: none;
+}
+.op-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 3px;
+  font-size: 12px;
+  color: rgb(var(--nk-62));
+}
+.op-chip > [aria-hidden] {
+  margin-right: 2px;
+  color: rgb(var(--accent));
+}
+.op-chip.bonus {
+  color: rgb(var(--action));
+}
+.op-chip.bonus > [aria-hidden] {
+  color: inherit;
+}
+.op-bar {
+  display: block;
+  height: 4px;
+  margin-top: 5px;
+  border-radius: 2px;
+  background: rgb(var(--nk-28));
+  overflow: hidden;
+}
+.op-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: rgb(var(--action));
+}
+@media (max-width: 479px) {
+  .op-thumb {
+    width: 72px;
+    height: 40px;
+  }
+}
+/* у меню дій на мапі — рядок без мініатюри, зі значком (меню вузьке, сцену видно у «Спорядженні») */
+#map-menu .op-thumb {
+  display: none;
+}
+#map-menu .op.has-thumb .op-ico {
+  display: inline;
+}
+/* п52.3 (ADR-0293): слово для зчитувача — у тексті, не на екрані */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+.op.op-air {
+  border-left-color: rgb(var(--accent));
+}
+.op-air .op-ico {
+  color: rgb(var(--accent));
+}
+aside#status,
+aside#mid {
+  grid-area: status;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+aside#mid {
+  grid-area: mid;
+}
+/* п19.4: у бою середньої колонки немає (мапи теж) — її стан у топбарі й контекст-стрічці */
+#layout.in-battle #mid {
+  display: none;
+}
+/* п39.2 (ADR-0276 п. 1): «Мета кампанії» — смугою над мапою: заголовок і рядки в один потік; згорнута — ланцюжок і
+   «Бракує», розгорнута тапом — усі рядки (src/ui/goal-strip.ts); у бою схована, як середня колонка */
+#goal-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  flex: none;
+  padding: 2px 8px;
+  margin-bottom: -8px; /* до мапи — 8 px, а не 16: смуга вужча за панелі, висота — мапі й журналу */
+  cursor: pointer;
+}
+/* тонша рамка: смуга в один рядок (≈ 44 px) — розгорнутому журналу з мишею лишається ≥ 200 px стрічки на
+   1440 × 900, місцям картини бази — ≥ 44 px на 1194 × 834 (ADR-0201) */
+body.panel-frame section.panel#goal-panel {
+  border-width: 8px;
+  border-image-width: 8px;
+}
+#goal-panel h2 {
+  margin: 0;
+}
+#campaign-goal {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-size: 14px;
+}
+#goal-panel:not(.open) #campaign-goal > :not(.goal-chain, .goal-lack, .goal-siege) {
+  display: none;
+}
+/* п40.3 (ADR-0277 п. 7): в облозі згорнута смуга — шкала облоги замість ланцюжка (він уже весь пройдений) */
+#goal-panel:not(.open) #campaign-goal.sieging > .goal-chain {
+  display: none;
+}
+.goal-siege {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  flex: none;
+}
+.goal-siege .siege-bar {
+  display: inline-flex;
+  gap: 2px;
+}
+.goal-siege .siege-bar i {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  font-size: 10px;
+  font-style: normal;
+  line-height: 1;
+  border: 1px solid rgb(var(--nk-63));
+  border-radius: 2px;
+  color: rgb(var(--nk-63));
+}
+.goal-siege .siege-bar i.done {
+  background: #7fe2a0;
+  border-color: #7fe2a0;
+  color: #10241a;
+}
+.goal-siege .siege-bar i.now {
+  border-color: rgb(var(--am-83));
+  color: rgb(var(--am-83));
+  box-shadow: 0 0 4px rgb(var(--am-83) / 0.7);
+}
+.goal-siege .siege-storm {
+  color: #ff8a7a;
+  font-size: 13px;
+}
+#campaign-victory .goal-siege {
+  justify-content: center;
+  margin: 6px 0;
+}
+/* згорнута смуга — один рядок: ланцюжок, за ним «Бракує» (не вміщається — три крапки, повністю — тапом) */
+#goal-panel:not(.open) #campaign-goal {
+  flex-wrap: nowrap;
+  align-items: baseline;
+  white-space: nowrap;
+  overflow: hidden; /* п39.4: рядок не виходить за смугу — інакше на 667 × 375 сторінка ширша за вікно на 40 px */
+}
+#goal-panel:not(.open) .goal-chain {
+  order: -1;
+  flex: none;
+}
+/* п39.4 (аудит PR #750): де рядок не вміщається (на main він виходив за смугу: 1024 × 768 — на 45 px, iPad в альбомі —
+   на 163 px поверх «Ангара»), ланцюжок стискається в один рядок з трьома крапками (рядком тексту, а не сіткою, —
+   інакше переноситься й смуга вища на 24 px), «Бракує» лишає собі 80 px, як на main; повністю — тапом */
+@media (min-width: 701px) {
+  #goal-panel:not(.open) .goal-chain {
+    display: block;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+#goal-panel:not(.open) .goal-lack {
+  flex: 1 1 0;
+  min-width: 80px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: rgb(var(--nk-62));
+  font-size: 13px;
+}
+/* телефон у портреті: ланцюжок переноситься, «Бракує» — рядком нижче; п39.4 (аудит PR #750) — і в альбомі телефона
+   до 700 px (667 × 375: до п39.4 «Бракує» виходило за вікно на 40 px) */
+@media (max-width: 700px) {
+  #goal-panel:not(.open) #campaign-goal {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+  #goal-panel:not(.open) .goal-chain {
+    flex: 0 1 auto;
+  }
+  #goal-panel:not(.open) .goal-lack {
+    flex: 1 1 100%;
+  }
+}
+#goal-panel.open #campaign-goal {
+  flex-direction: column;
+}
+/* розгорнутий значком журнал з мишею (на місці «Операцій») — без смуги: стрічці журналу ≥ 200 px на 1440 × 900, як до
+   п39.2; на iPad в альбомі (log-head) смуга лишається — «Місто · База» не зсувається (аудит PR #587) */
+#layout.in-battle #goal-panel {
+  display: none;
+}
+/* Т.124: активна вкладка — бірюзове скло з рискою знизу і світінням */
+#log-tabs button.active {
+  background: linear-gradient(180deg, rgb(var(--cy-41)), rgb(var(--cy-26)));
+  border-color: rgb(var(--accent));
+  color: #fff;
+  box-shadow:
+    inset 0 -2px 0 rgb(var(--accent)),
+    0 0 14px rgb(var(--accent) / 0.35);
+}
+#log-tabs button.active .tab-ic {
+  filter: drop-shadow(0 0 3px rgb(var(--accent) / 0.8));
+}
+/* ADR-0027: двоколонковий каркас до ~900px (iPad Pro 1024/1366), нижче — складання */
+/* п19.4: на телефоні мапа зверху, під нею — середня колонка, журнал і вкладки; з п28.2 (ADR-0229) з мишею — мапа,
+   «Операції» (розгорнутий журнал — на їхньому місці; до п39.3 — значком), середня й права колонки */
+@media (max-width: 899px) {
+  main#layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'focus'
+      'journal'
+      'mid'
+      'status';
+  }
+}
+/* п19.4: обгортка #side (середня колонка + колонка стану) — без власного блоку: обидві колонки —
+   комірки сітки #layout; на вікні завширшки з iPad (900–1180 px) три колонки лишили б мапі ≈ 350–450 px —
+   там #side стає однією колонкою 320 px (середні панелі над правими, одна прокрутка; до п28.2 права колонка — з вкладками), мапа — як до п19.4 */
+#side {
+  display: contents;
+}
+@media (min-width: 900px) and (max-width: 1180px) {
+  main#layout {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    grid-template-areas:
+      'focus side'
+      'journal side';
+  }
+  #side {
+    grid-area: side;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--nk-38a)) transparent;
+  }
+  main#layout #side > aside {
+    flex: none;
+    min-height: auto;
+    overflow: visible;
+  }
+  #layout.in-battle #side {
+    display: none;
+  }
+}
+/* Т.124: панелі — «скло»: напівпрозорий градієнт над світінням тла, розмиття і глибока тінь */
+section.panel {
+  background: linear-gradient(180deg, rgb(var(--nk-26) / 0.8), rgb(var(--nk-18) / 0.74));
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgb(var(--accent) / 0.18);
+  border-radius: 8px;
+  padding: 12px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 12px 32px rgba(0, 0, 0, 0.4);
+}
+/* П14.6 (ADR-0072): рамка панелей 9-slice — CSS border-image з ассета
+   assets/panel-frame.webp (ассет і slice — з п39.4, див. нижче; до п39.4 — 1298×684 і slice 265 / 345 за
+   орнаментальними «капами» кутів), repeat: stretch, БЕЗ fill — центральна зона
+   відкидається, фон панелей лишається кодовим (рішення власника:
+   рамка — не фон панелі). Застосовується ЛИШЕ після успішного
+   завантаження ассета: клас .panel-frame і --panel-frame-url ставить
+   src/ui/panel-frame.ts; при !loaded (headless/офлайн/без файла)
+   панелі лишаються з чинною кодовою рамкою вище — фолбек ADR-0072
+   (прецедент лого П13.4), тести від ассета не залежать */
+/* п39.4 (ADR-0276 п. 4): рамка — тонка мальована з Gemini (assets/panel-frame*.webp 1298 × 710,
+   scripts/assets/convert_frame_t394.py): кутові скоби ≈ 110 px джерела → slice 112 з усіх боків,
+   смуга 14 px (шапка 12 px) замість 26 × 33; товщини медіазапитів нижче — квадратні
+   й не більші за чинні до п39.4 — вміст ширший на 4–12 px (гейт e2e/panel-frame.scenario.ts) */
+body.panel-frame section.panel {
+  border-width: 14px;
+  border-style: solid;
+  border-color: transparent;
+  border-image: var(--panel-frame-url) 112 / 14px stretch;
+  border-radius: 0;
+}
+body.panel-frame header#topbar {
+  border-width: 12px;
+  border-style: solid;
+  border-color: transparent;
+  border-image: var(--panel-frame-url) 112 / 12px stretch;
+  border-radius: 0;
+}
+/* Т.123 (ADR-0114): іконки вкладок — векторні (src/ui/icons.ts), svg перед
+   текстом, над підписом по центру (канва П14.6 теж стояла окремим рядком —
+   загальне правило canvas { display: block }); малюнок 16 px у рядку 12 px
+   колишньої канви — від'ємні поля лишають кнопці ті самі розміри; контракти
+   кнопок (id, класи, dataset, текст) не змінюються (урок П11.6) */
+/* п52.4 (Т.498): значок — клітинка атласу Gemini 18 px (span з фоном), поля −3 px лишають кнопці ті самі розміри */
+#log-tabs button .tab-ic {
+  display: block;
+  margin: -3px auto;
+  border-radius: 50%;
+  background-repeat: no-repeat;
+}
+h2 {
+  font-size: 12px;
+  margin: 0 0 8px;
+  color: rgb(var(--cy-90)); /* Т.124: бірюзовий заголовок зі світінням */
+  text-shadow: 0 0 10px rgb(var(--accent) / 0.35);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+/* Т.124: об'ємна кнопка — градієнт, відблиск зверху, тінь; наведення — бірюзове світіння,
+   натискання — зсув на 1 px; переходи короткі, без циклів (ADR-0073 п. 5 — про цикли) */
+button {
+  background: linear-gradient(180deg, rgb(var(--nk-34)) 0%, rgb(var(--nk-26a)) 100%);
+  border: 1px solid rgb(var(--nk-47));
+  color: rgb(var(--nk-95));
+  border-radius: 6px;
+  padding: 6px 10px;
+  cursor: pointer;
+  font: inherit;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 2px 4px rgba(0, 0, 0, 0.45);
+  transition:
+    transform 0.08s,
+    box-shadow 0.15s,
+    border-color 0.15s,
+    filter 0.15s;
+}
+/* Т.124 (аудит): наведення — лише там, де є справжній вказівник: на тачі :hover «липне» після тапу */
+@media (hover: hover) {
+  button:hover:not(:disabled) {
+    border-color: rgb(var(--accent));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      0 0 14px rgb(var(--accent) / 0.4);
+  }
+}
+button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  button {
+    transition: none;
+  }
+  button:active:not(:disabled) {
+    transform: none;
+  }
+}
+/* Т.124: головна дія — бурштинова кнопка зі світінням: «До події» (Space), запуск місії,
+   дослідження; темний текст на світлому тлі; п42.2 (ADR-0281, макет Ф-А): «＋ Вербувати» в заголовку «Ростера» */
+#btn-event,
+#btn-hire,
+button.mission,
+button.research {
+  background: linear-gradient(180deg, rgb(var(--am-86)) 0%, rgb(var(--am-71)) 100%);
+  border-color: rgb(var(--am-92));
+  color: rgb(var(--am-19)); /* без жирного: жирний текст ширший — кнопка запуску місії переносилась (виміри Т.124) */
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 0 14px rgb(var(--am-82) / 0.4);
+}
+@media (hover: hover) {
+  #btn-event:hover:not(:disabled),
+  #btn-hire:hover:not(:disabled),
+  button.mission:hover:not(:disabled),
+  button.research:hover:not(:disabled) {
+    border-color: rgb(var(--am-97));
+    filter: brightness(1.08);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.55),
+      0 0 20px rgb(var(--am-82) / 0.65);
+  }
+}
+/* Т.124 (аудит): вимкнена головна дія — без світіння (інакше виглядає приглушеною, але живою) */
+#btn-event:disabled,
+#btn-hire:disabled,
+button.mission:disabled,
+button.research:disabled,
+button.armed:disabled {
+  box-shadow: none;
+  filter: none;
+}
+.mission-warn,
+.btn-why {
+  margin-top: 4px;
+  color: rgb(var(--am-76));
+  font-size: 12px;
+}
+/* П11.6 (ADR-0058): кнопки панелі «Дослідження» — той самий акцент, окремий
+   клас (клас .mission — семантика запуску місії, не плутати у селекторах) */
+button.armed {
+  background: linear-gradient(180deg, rgb(var(--cy-41)), rgb(var(--cy-26)));
+  border-color: rgb(var(--accent));
+  box-shadow: 0 0 14px rgb(var(--accent) / 0.45);
+}
+input {
+  background: rgb(var(--nk-17));
+  border: 1px solid rgb(var(--nk-38a));
+  color: inherit;
+  border-radius: 6px;
+  padding: 4px 8px;
+  width: 72px;
+  font: inherit;
+}
+input:focus,
+.dialog-field input:focus {
+  outline: none;
+  border-color: rgb(var(--accent));
+  box-shadow: 0 0 10px rgb(var(--accent) / 0.4);
+}
+canvas {
+  display: block;
+  background: rgb(var(--bg)); /* П12.7: фон — збігається з тлом кадру (тряска оголяє край); п31.2 — --bg теми = bg палітри канви */
+  border-radius: 6px;
+}
