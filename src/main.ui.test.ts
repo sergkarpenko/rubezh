@@ -69,6 +69,13 @@ const PAGE_FAKE_TIMERS = {
   toNotFake: ['setImmediate', 'clearImmediate', 'setInterval', 'clearInterval'],
 } as Parameters<typeof vi.useFakeTimers>[0];
 const AUTO_STEP_MS = 200;
+// jsdom ≥ 31.1: зміна стилю (classList) ставить кадр рендерингу — setTimeout(1000 / 60) з RenderingScheduler,
+// який фейк-таймери теж рахують, а виключити його окремо не можна. Перед перевіркою «таймерів гри немає»
+// прокручуємо один кадр (17 мс < AUTO_PAUSE_MS 160 мс у src/ui/auto-battle.ts): кадр jsdom минає, пауза авто-бою лишилась би.
+function gameTimerCount(): number {
+  vi.advanceTimersByTime(17);
+  return vi.getTimerCount();
+}
 async function runAutoSteps(): Promise<void> {
   for (let i = 0; i < 6000 && !btn('btn-auto-battle').disabled; i++) {
     await vi.advanceTimersByTimeAsync(AUTO_STEP_MS);
@@ -1115,7 +1122,7 @@ describePage('панель збереження: 3 слоти, лише на г�
       await vi.advanceTimersByTimeAsync(AUTO_STEP_MS * 3); // авто-бій справді йде
       const logBefore = $('log').textContent;
       exitToStart(true);
-      expect(vi.getTimerCount()).toBe(0); // таймер паузи авто-бою знято
+      expect(gameTimerCount()).toBe(0); // таймер паузи авто-бою знято
       await vi.advanceTimersByTimeAsync(AUTO_STEP_MS * 6000);
       expect($('log').textContent).toBe(logBefore); // жодної дії бою після виходу
       expect($('bresult').innerHTML).toBe('');
@@ -2729,7 +2736,7 @@ describePage('Т.53: меню і «Як грати» зупиняють авто
       btn('btn-menu').click();
       expect($('game-menu').classList.contains('hidden')).toBe(false);
       expect(cap()).toBe('Авто');
-      expect(vi.getTimerCount()).toBe(0);
+      expect(gameTimerCount()).toBe(0);
       // 5. журнал не йде далі, поки вікно відкрите
       const logBefore = $('log').textContent;
       await vi.advanceTimersByTimeAsync(AUTO_STEP_MS * 50);
@@ -2749,7 +2756,7 @@ describePage('Т.53: меню і «Як грати» зупиняють авто
       btn('btn-help').click();
       expect($('help-screen').classList.contains('hidden')).toBe(false);
       expect(cap()).toBe('Авто');
-      expect(vi.getTimerCount()).toBe(0);
+      expect(gameTimerCount()).toBe(0);
       btn('btn-help-close').click();
     } finally {
       vi.useRealTimers();
@@ -2804,7 +2811,7 @@ describeScenario('Т.55: тести після Т.53 — меню без авт�
       expect($('settings-dialog').classList.contains('hidden')).toBe(false);
       expect($('game-menu').classList.contains('hidden')).toBe(true);
       expect(cap()).toBe('Авто');
-      expect(vi.getTimerCount()).toBe(0);
+      expect(gameTimerCount()).toBe(0);
       const logSettings = $('log').textContent;
       await vi.advanceTimersByTimeAsync(AUTO_STEP_MS * 50);
       expect($('log').textContent).toBe(logSettings);
@@ -2820,7 +2827,7 @@ describeScenario('Т.55: тести після Т.53 — меню без авт�
       expect($('exit-confirm').classList.contains('hidden')).toBe(false);
       expect($('exit-confirm').querySelector('h2')?.textContent).toBe('Незбережені зміни');
       expect(cap()).toBe('Авто');
-      expect(vi.getTimerCount()).toBe(0);
+      expect(gameTimerCount()).toBe(0);
       const logExit = $('log').textContent;
       await vi.advanceTimersByTimeAsync(AUTO_STEP_MS * 50);
       expect($('log').textContent).toBe(logExit);
@@ -2972,7 +2979,7 @@ describePage('Т.64: зупинка авто-бою в battle.close на сто�
       expect(cap()).toBe('Стоп'); // вікно підтвердження авто-бій не зупиняє
       btn('btn-exit-yes').click(); // exitToStart → battle.close
       expect($('start-screen').classList.contains('hidden')).toBe(false);
-      expect(vi.getTimerCount()).toBe(0); // таймер паузи авто-бою знято
+      expect(gameTimerCount()).toBe(0); // таймер паузи авто-бою знято
       const logBefore = $('log').textContent;
       await vi.advanceTimersByTimeAsync(AUTO_STEP_MS * 6000);
       expect($('log').textContent).toBe(logBefore); // жодної дії бою після виходу
@@ -2989,7 +2996,7 @@ describePage('Т.64: зупинка авто-бою в battle.close на сто�
       startParty('42'); // startNewParty → battle.close
       expect($('battle-panel').classList.contains('hidden')).toBe(true);
       expect($('clock').textContent).toBe('Д1 00:00'); // нова партія з нуля, а не покинута
-      expect(vi.getTimerCount()).toBe(0); // таймер паузи авто-бою знято
+      expect(gameTimerCount()).toBe(0); // таймер паузи авто-бою знято
       const logBefore = $('log').textContent;
       await vi.advanceTimersByTimeAsync(AUTO_STEP_MS * 6000);
       expect($('log').textContent).toBe(logBefore); // жодної дії бою покинутої партії
