@@ -112,6 +112,24 @@
 - Спеціалізації техномантів (`SPEC_NAMES`): Дослідник · Алхімік · Механік — Researcher · Alchemist · Mechanic.
 - Модулі зброї (`WEAPON_MOD_NAMES`): Приціл · Магазин · Ствол — Scope · Magazine · Long Barrel.
 
+## Інтерфейс геосцени (п55.3а)
+
+| Українською | English |
+| --- | --- |
+| «Мета кампанії» · ланцюжок · трофеї | Campaign goal · Chain · Trophies |
+| Анатомія · Пеленг · Ключ · Брама · Серце · Джерело (ланцюжок) | Anatomy · Bearing · Key · Gate · Heart · Source |
+| друга мета · третя мета · вилазка | second goal · third goal · sortie |
+| штурм вузла · штурм бази | node assault · base assault |
+| «Грати далі» · «Тримати місто» | Play On · Hold the City |
+| дотація · премія · вербування · найм | subsidy · bonus · recruiting · hiring |
+| покровитель · союз (району) | patron · alliance |
+| вікно (інциденту, зонда) | window |
+| тік · доба · год | tick · day · h |
+| «Мапа · Загін · Вузол» (вкладки) | Map · Squad · Node |
+| зонд-розвідник · зонд-збирач | Probe-scout · Probe-harvester |
+| «Перехопити» · «Запустити місію» | Intercept · Launch Mission |
+| інциденти: «Порятунок цивільних», «Якір Розриву», «Оборона генератора», «Ескорт техноманта», «Гніздо Розриву», «Диверсія», «Кур'єр Розриву» | Civilian Rescue, Rift Anchor, Generator Defense, Technomancer Escort, Rift Nest, Sabotage, Rift Courier |
+
 ## Логотип
 
 Логотип «РУБІЖ» на стартовому екрані — малюнок, лишається як є; `alt` і текстовий запасний `<h1>` (`src/ui/screens.ts`) англійською — «RUBIZH».

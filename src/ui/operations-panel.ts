@@ -15,7 +15,7 @@ import { heartOpen, sealOpen } from '../core/second-goal';
 import { SORTIES, SORTIE_ENEMIES, SORTIE_TURN_LIMIT, finaleEscort, finaleOpen, sortieOpen } from '../core/third-goal';
 import { PROBE_KINDS, TICK_MINUTES, chebyshevWrap, detectedProbes, geoDay, missionTargets, type Probe } from '../core/geo';
 import { FIGHTER_MAX_HP, hangarPos, startIntercept, type Fighter } from '../core/intercept';
-import { REGION_IDS, REGION_NAMES, regionOf, type RegionId } from '../core/regions';
+import { REGION_IDS, regionOf, type RegionId } from '../core/regions';
 import { hirePrice, incidentBonus, missionBonus } from '../core/economy';
 import { squadSize } from '../core/research';
 import { missionRisksBankruptcy, readySoldiers } from '../core/squad';
@@ -25,9 +25,10 @@ import { DEFENSE_TURNS, INCIDENT_ALIENS, extraEnemies, sabotageCharges } from '.
 import { LAST_STAND_TURNS, LAST_STAND_WAVES, lastStandOpen, siegeActive, siegeEnemies } from '../core/siege';
 import type { Party } from '../core/save';
 import { el, setWhy } from './dom';
-import { INCIDENT_TITLE, incidentBlockReason, incidentBtnId, incidentHoursLeft, incidentShare } from './incidents-panel';
+import { INCIDENT_SLUG, incidentBlockReason, incidentTitle, incidentBtnId, incidentHoursLeft, incidentShare } from './incidents-panel';
 import { INCIDENT_SCENE, missionSceneUrl, type MissionSceneId } from './mission-scene';
-import { hoursText, plural, probeNo } from './text';
+import { hoursText, probeNo, regionName } from './text';
+import { t } from './i18n';
 import { RITUAL_CIRCLES, betrayalFinaleOpen, betrayalFinaleTurns } from '../core/betrayal';
 
 export interface OperationsDeps {
@@ -100,26 +101,18 @@ export function incidentOrder(list: readonly Incident[]): Incident[] {
 
 // п29.4 (ADR-0238; рішення власника «Генератор і техномант»): клас рядка інциденту і мета нових місій у рядку.
 // п29.5 (ADR-0239; рішення власника «Матка і Вартовий»): «Гніздо» — клас nest і мета «вбийте матку в лігві».
-const INCIDENT_CLASS: Record<IncidentType, string> = {
-  порятунок: 'rescue',
-  якір: 'anchor',
-  оборона: 'defense',
-  ескорт: 'escort',
-  гніздо: 'nest',
-  диверсія: 'sabotage', // п33.4
-  "кур'єр": 'courier', // п51.3 (ADR-0291; рішення власника карткою п51.3): фіолетовий
-};
-const INCIDENT_GOAL: Record<IncidentType, string> = {
-  порятунок: '',
-  якір: '',
-  оборона: 'втримайте генератор ' + DEFENSE_TURNS + ' ходів',
-  ескорт: 'доведіть техноманта до точки евакуації',
-  гніздо: 'вбийте матку в лігві',
-  диверсія: 'закладіть ' + sabotageCharges().length + ' заряди й евакуюйтесь', // п33.5 (Т.347; рішення власника)
-  "кур'єр": "наздоженіть і вбийте кур'єра", // п51.3 (ADR-0291; рішення власника карткою п51.3)
-};
+// п33.4 — sabotage; п51.3 (ADR-0291; рішення власника карткою п51.3): courier — фіолетовий. п55.3а: клас — та сама
+// латинська назва, що й частина ключа словника (INCIDENT_SLUG).
+const INCIDENT_CLASS: Record<IncidentType, string> = INCIDENT_SLUG;
+// п33.5 (Т.347): «Диверсія»; п51.3 (ADR-0291): «Кур'єр»; п55.3а (Т.528): рядки — словник `geo`, мовою інтерфейсу
+function incidentGoal(type: IncidentType): string {
+  const slug = INCIDENT_SLUG[type];
+  if (slug === 'defense') return t('ops.goal.defense', { n: DEFENSE_TURNS });
+  if (slug === 'sabotage') return t('ops.goal.sabotage', { n: sabotageCharges().length });
+  return slug === 'escort' || slug === 'nest' || slug === 'courier' ? t(`ops.goal.${slug}`) : '';
+}
 
-const NO_READY = 'Немає боєготових оперативників — чекайте одужання або вербуйте';
+const noReady = (): string => t('ops.noReady');
 
 function row(kind: string, icon: string, title: string, meta: string): HTMLElement {
   const div = document.createElement('div');
@@ -172,19 +165,22 @@ function probeRow(party: Party, u: Probe): HTMLElement {
   const div = document.createElement('div');
   div.className = 'op op-ground';
   div.innerHTML =
-    '<span class="op-ico" aria-hidden="true">▼</span><span class="op-text"><b>Зонд-' +
-    u.kind +
-    ' ' +
-    probeNo(u.id) +
-    (landed ? '' : ' · збитий') +
+    '<span class="op-ico" aria-hidden="true">▼</span><span class="op-text"><b>' +
+    t('ops.probe', { kind: probeKind(u), no: probeNo(u.id) }) +
+    (landed ? '' : t('ops.shotDown')) +
     '</b><span class="op-chips">' +
-    chip('region', '⌖', 'район', REGION_NAMES[regionOf(u.pos)]) +
-    chip('bonus', '¤', 'премія', '+' + missionBonus(u.kind, party.campaign.preset)) +
-    (landed ? chip('win', '⧗', 'вікно', hoursText((u.landedTicksLeft * TICK_MINUTES) / 60)) : chip('win', '⧗', 'місія', 'без строку')) +
+    chip('region', '⌖', t('ops.chip.region'), regionName(regionOf(u.pos))) +
+    chip('bonus', '¤', t('ops.chip.bonus'), '+' + missionBonus(u.kind, party.campaign.preset)) +
+    (landed
+      ? chip('win', '⧗', t('ops.chip.window'), hoursText((u.landedTicksLeft * TICK_MINUTES) / 60))
+      : chip('win', '⧗', t('ops.chip.mission'), t('ops.noDeadline'))) +
     '</span></span>';
   withThumb(div, u.kind === 'збирач' ? 'probe-harvester' : 'probe-scout');
   return landed ? withBar(div, u.landedTicksLeft / PROBE_KINDS[u.kind].landingTicks) : div;
 }
+
+// п55.3а (Т.528): вид зонда словами — словник `geo` (`probe.scout` / `probe.harvester`; вид ядра — кириличний ідентифікатор)
+const probeKind = (u: Probe): string => (u.kind === 'збирач' ? t('probe.harvester') : t('probe.scout'));
 
 // Т.24: останній загін, а на вербування бракує — попередження під рядком (місія зонда й інцидент).
 function riskWarn(party: Party): HTMLElement | null {
@@ -193,12 +189,10 @@ function riskWarn(party: Party): HTMLElement | null {
     return null;
   const warn = document.createElement('div');
   warn.className = 'mission-warn';
-  warn.textContent =
-    '⚠ Останній загін, а на вербування бракує (' +
-    party.econ.money +
-    ' з ' +
-    hirePrice(preset, party.campaign.regions, hireCutPct(party.base)) +
-    '): загине — банкрутство.';
+  warn.textContent = t('ops.riskWarn', {
+    money: party.econ.money,
+    price: hirePrice(preset, party.campaign.regions, hireCutPct(party.base)),
+  });
   return warn;
 }
 
@@ -209,7 +203,7 @@ const REWARD_KEY: Record<IncidentReward, string> = { премія: 'premium', д
 function pairText(party: Party, inc: Incident): string {
   if (inc.pair === undefined) return '';
   const other = party.campaign.incidents.list.find((i) => i.id === inc.pair);
-  return other === undefined ? '' : ' · пара з «' + REGION_NAMES[other.region] + '»: старт закриє її';
+  return other === undefined ? '' : t('ops.pair', { region: regionName(other.region) });
 }
 
 function startButton(id: string, text: string, why: string | null, busy: boolean, onclick: () => void): HTMLButtonElement {
@@ -241,65 +235,65 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
 
   // фінали: Брама (п18.4), печаті й «Серце» другої мети (п27.4)
   if (gateOpen(party)) {
-    const btn = startButton('btn-gate', '▶ Атакувати Браму Розриву', ready === 0 ? NO_READY : null, busy, () => deps.launchGate());
+    const btn = startButton('btn-gate', t('ops.gate.btn'), ready === 0 ? noReady() : null, busy, () => deps.launchGate());
     // п38.4 (ADR-0275 п. 5): число — як у бою (з надбавкою за п'ятого бійця і «Новою грою+»), а не стала 6
     const enemies = gateEnemyCount(party, Math.min(ready, squadSize(party.research)));
-    append(withThumb(row('op-final', '◎', 'Брама Розриву', 'фінальна місія · ' + enemies + ' ворогів'), 'gate'), btn);
+    append(withThumb(row('op-final', '◎', t('ops.gate.title'), t('ops.gate.meta', { n: enemies })), 'gate'), btn);
   }
-  for (const t of secondTargets(party)) {
-    const heart = t === 'серце';
-    const why = ready === 0 ? NO_READY : null;
+  for (const target of secondTargets(party)) {
+    const heart = target === 'серце';
+    const why = ready === 0 ? noReady() : null;
     const btn = heart
-      ? startButton('btn-heart', '▶ Атакувати Серце Розриву', why, busy, () => deps.launchHeart())
-      : startButton('btn-seal-' + t, '▶ Закрити печать: ' + REGION_NAMES[t], why, busy, () => deps.launchSeal(t));
+      ? startButton('btn-heart', t('ops.heart.btn'), why, busy, () => deps.launchHeart())
+      : startButton('btn-seal-' + target, t('ops.seal.btn', { region: regionName(target) }), why, busy, () => deps.launchSeal(target));
     const div = heart
       ? row(
           'op-final',
           '◎',
-          'Серце Розриву',
-          'фінал другої мети · ' + heartEnemyCount(party, Math.min(ready, squadSize(party.research))) + ' ворогів'
+          t('ops.heart.title'),
+          t('ops.heart.meta', { n: heartEnemyCount(party, Math.min(ready, squadSize(party.research))) })
         ) // п32.5: за пресетом; п38.4 (ADR-0275 п. 5): і з надбавкою за п'ятого бійця, як у бою
-      : row('op-final', '◎', 'Печать Розриву · ' + REGION_NAMES[t], 'друга мета · знищіть якір');
+      : row('op-final', '◎', t('ops.seal.title', { region: regionName(target) }), t('ops.seal.meta'));
     append(withThumb(div, heart ? 'heart' : 'seal'), btn);
   }
 
   // п30.7 (ADR-0252; мінімальний UI): наступна вилазка третьої мети «по той бік»
   if (sortieOpen(party)) {
     const n = (party.campaign.third?.sorties ?? 0) + 1;
-    const btn = startButton('btn-sortie', '▶ Вилазка ' + n + ' з ' + SORTIES, ready === 0 ? NO_READY : null, busy, () =>
+    const btn = startButton('btn-sortie', t('ops.sortie.btn', { n, max: SORTIES }), ready === 0 ? noReady() : null, busy, () =>
       deps.launchSortie()
     );
     // аудит PR #628: з надбавкою за п'ятого бійця (зграя трутнів — на одне місце складу)
     const enemies = SORTIE_ENEMIES[n - 1] + extraEnemies(Math.min(ready, squadSize(party.research))) + bonusEnemies(party); // п33.2
-    const meta = 'третя мета · ' + enemies + ' ворогів · без евакуації · ліміт ' + SORTIE_TURN_LIMIT + ' ходів';
-    append(withThumb(row('op-final', '◎', 'По той бік · вилазка ' + n, meta), 'sortie'), btn);
+    const meta = t('ops.sortie.meta', { n: enemies, limit: SORTIE_TURN_LIMIT });
+    append(withThumb(row('op-final', '◎', t('ops.sortie.title', { n }), meta), 'sortie'), btn);
   }
   // п30.8 (ADR-0253): фінал третьої мети — Аватар Голосу і супровід (з надбавкою за п'ятого бійця)
   if (finaleOpen(party)) {
-    const btn = startButton('btn-finale', '▶ Фінал: джерело Голосу', ready === 0 ? NO_READY : null, busy, () => deps.launchFinale());
+    const btn = startButton('btn-finale', t('ops.finale.btn'), ready === 0 ? noReady() : null, busy, () => deps.launchFinale());
     const enemies = finaleEscort(party.campaign.preset) + extraEnemies(Math.min(ready, squadSize(party.research))) + bonusEnemies(party); // п33.2
-    const meta = 'фінал третьої мети · Аватар Голосу і ' + enemies + ' ворогів · без евакуації · ліміт ' + SORTIE_TURN_LIMIT + ' ходів';
-    append(withThumb(row('op-final', '◎', 'Джерело Голосу', meta), 'finale'), btn);
+    const meta = t('ops.finale.meta', { n: enemies, limit: SORTIE_TURN_LIMIT });
+    append(withThumb(row('op-final', '◎', t('ops.finale.title'), meta), 'finale'), btn);
   }
 
   // п36.7 (ADR-0270 п. 3, 6; рішення власника «Тексти як є · схвалюю»): фінал «Зірвати ритуал» і «Обряд»
   const b = party.campaign.betrayal;
   if (b !== undefined && betrayalFinaleOpen(party)) {
-    const btn = startButton('btn-ritual', '▶ Зірвати ритуал', ready === 0 ? NO_READY : null, busy, () => deps.launchRitual());
-    const meta =
-      RITUAL_CIRCLES + ' кола за ' + plural(betrayalFinaleTurns(party.campaign.preset), 'хід', 'ходи', 'ходів') + ' · без евакуації'; // Т.493: «4 ходи»
-    append(withThumb(row('op-final ritual', '◎', 'Зірвати ритуал · «' + REGION_NAMES[b.traitor] + '»', meta), 'ritual'), btn);
+    const btn = startButton('btn-ritual', t('ops.ritual.btn'), ready === 0 ? noReady() : null, busy, () => deps.launchRitual());
+    const turns = t('unit.turns', { n: betrayalFinaleTurns(party.campaign.preset) }); // Т.493: «4 ходи»
+    const meta = t('ops.ritual.meta', { circles: RITUAL_CIRCLES, turns });
+    append(withThumb(row('op-final ritual', '◎', t('ops.ritual.title', { region: regionName(b.traitor) }), meta), 'ritual'), btn);
   }
   if (b?.rite !== undefined && party.campaign.status === 'триває') {
     const div = row(
       'op-incident rite',
       '⚠',
-      'Обряд · «' + REGION_NAMES[b.rite.region] + '»',
-      'вікно ' + hoursText(incidentHoursLeft(b.rite, party.geo.minute)) + ' · культисти · перемога — слід'
+      t('ops.rite.title', { region: regionName(b.rite.region) }),
+      t('ops.rite.meta', { hours: hoursText(incidentHoursLeft(b.rite, party.geo.minute)) })
     );
     withBar(withThumb(div, 'rite'), incidentShare(b.rite, party.geo.minute));
     div.id = 'op-rite';
-    const btn = startButton('btn-rite', '▶ Запустити місію', incidentBlockReason(party, deps.isGameOver()), deps.inBattle(), () =>
+    const btn = startButton('btn-rite', t('ops.launch'), incidentBlockReason(party, deps.isGameOver()), deps.inBattle(), () =>
       deps.launchRite()
     );
     append(div, btn, true);
@@ -308,10 +302,10 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
   // п40.3 (ADR-0277 п. 3, 6; рішення власника на картці п40.3): «Остання оборона» і «Штурм району» облоги
   const sg = party.campaign.siege;
   if (lastStandOpen(party)) {
-    const why = ready === 0 ? NO_READY : party.campaign.assaultPending ? 'Спершу — штурм бази' : null;
-    const btn = startButton('btn-last-stand', '▶ Остання оборона', why, busy, () => deps.launchLastStand());
-    const meta = 'штурм і ' + LAST_STAND_WAVES + ' хвилі · тримайте ' + LAST_STAND_TURNS + ' ходів · без евакуації';
-    append(withThumb(row('op-final last-stand', '◎', 'Остання оборона · вузол «Рубіж»', meta), 'last-stand'), btn);
+    const why = ready === 0 ? noReady() : party.campaign.assaultPending ? t('ops.lastStand.assaultFirst') : null;
+    const btn = startButton('btn-last-stand', t('ops.lastStand.btn'), why, busy, () => deps.launchLastStand());
+    const meta = t('ops.lastStand.meta', { waves: LAST_STAND_WAVES, turns: LAST_STAND_TURNS });
+    append(withThumb(row('op-final last-stand', '◎', t('ops.lastStand.title'), meta), 'last-stand'), btn);
   }
   if (sg?.storm !== undefined && siegeActive(party.campaign)) {
     const enemies =
@@ -322,18 +316,12 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
     const div = row(
       'op-incident defense storm',
       '⚠',
-      'Штурм району · «' + REGION_NAMES[sg.storm.region] + '»',
-      'вікно ' +
-        hoursText(incidentHoursLeft(sg.storm, party.geo.minute)) +
-        ' · втримайте генератор ' +
-        DEFENSE_TURNS +
-        ' ходів · ' +
-        enemies +
-        ' ворогів'
+      t('ops.storm.title', { region: regionName(sg.storm.region) }),
+      t('ops.storm.meta', { hours: hoursText(incidentHoursLeft(sg.storm, party.geo.minute)), turns: DEFENSE_TURNS, n: enemies })
     );
     withBar(withThumb(div, 'storm'), incidentShare(sg.storm, party.geo.minute));
     div.id = 'op-storm';
-    const btn = startButton('btn-storm', '▶ Запустити місію', incidentBlockReason(party, deps.isGameOver()), deps.inBattle(), () =>
+    const btn = startButton('btn-storm', t('ops.launch'), incidentBlockReason(party, deps.isGameOver()), deps.inBattle(), () =>
       deps.launchStorm()
     );
     append(div, btn, true);
@@ -344,10 +332,9 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
     const div = row(
       'op-incident ' + INCIDENT_CLASS[inc.type],
       '⚠',
-      INCIDENT_TITLE[inc.type] + ' · «' + REGION_NAMES[inc.region] + '»',
-      'вікно ' +
-        hoursText(incidentHoursLeft(inc, party.geo.minute)) +
-        (INCIDENT_GOAL[inc.type] !== '' ? ' · ' + INCIDENT_GOAL[inc.type] : '') +
+      t('ops.incident.title', { title: incidentTitle(inc.type), region: regionName(inc.region) }),
+      t('ops.window', { hours: hoursText(incidentHoursLeft(inc, party.geo.minute)) }) +
+        (incidentGoal(inc.type) !== '' ? ' · ' + incidentGoal(inc.type) : '') +
         pairText(party, inc) // п30.5 (ADR-0250): пара — з назвою району другого
     );
     withBar(withThumb(div, INCIDENT_SCENE[inc.type]), incidentShare(inc, party.geo.minute));
@@ -356,19 +343,18 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
     // п30.4 (ADR-0249; рішення власника «Перед боєм»): нагорода — кнопкою старту; перша — премія, як досі.
     // п30.5 (ADR-0250, рішення власника «Мої остаточні»): «▶ Премія 140», «▶ Довіра +20», «▶ Трофеї ×2»; премія —
     // у кнопці, а не в рядку інциденту.
-    const prize = '▶ Премія ' + incidentBonus(party.campaign.preset);
+    const prize = t('ops.prize', { n: incidentBonus(party.campaign.preset) });
     const main = startButton(incidentBtnId(inc), prize, why, deps.inBattle(), () => deps.launchIncident(inc.id));
     append(div, main, true);
     const extra = (reward: IncidentReward, text: string): HTMLButtonElement =>
       startButton(incidentBtnId(inc) + '-' + REWARD_KEY[reward], text, why, deps.inBattle(), () => deps.launchIncident(inc.id, reward));
     // аудит PR #625: районові, що вийшов, довіра не росте — кнопки «довіра» немає; «без премії» — у підказці кнопки
-    const trophy = extra('трофеї', '▶ Трофеї ×' + REWARD_TROPHY_MULT);
-    if (!trophy.disabled) trophy.title = 'Перемога: трофеї ×' + REWARD_TROPHY_MULT + ' за ворогів місії, без премії';
+    const trophy = extra('трофеї', t('ops.trophy.btn', { n: REWARD_TROPHY_MULT }));
+    if (!trophy.disabled) trophy.title = t('ops.trophy.title', { n: REWARD_TROPHY_MULT });
     if (party.campaign.regions[inc.region].out) main.after(trophy);
     else {
-      const trust = extra('довіра', '▶ Довіра +' + TRUST_INCIDENT_REWARD);
-      if (!trust.disabled)
-        trust.title = 'Перемога: довіра району +' + TRUST_INCIDENT_REWARD + ' замість +' + TRUST_INCIDENT_WON + ', без премії';
+      const trust = extra('довіра', t('ops.trust.btn', { n: TRUST_INCIDENT_REWARD }));
+      if (!trust.disabled) trust.title = t('ops.trust.title', { n: TRUST_INCIDENT_REWARD, won: TRUST_INCIDENT_WON });
       main.after(trust, trophy);
     }
   }
@@ -381,16 +367,16 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
       const div = probeRow(party, u);
       div.id = 'op-probe-' + u.id;
       const why = deps.isGameOver()
-        ? 'Партію програно — банкрутство'
+        ? t('ops.lostBankrupt')
         : ready === 0
           ? party.roster.soldiers.length === 0
-            ? 'Ростер порожній — вербування оперативника за кредити'
-            : 'Усі оперативники поранені — чекайте одужання або вербуйте'
+            ? t('ops.rosterEmpty')
+            : t('ops.allWounded')
           : null;
       // Т.97: ціль рядка «Наступний крок» — кнопка цього зонда
       append(
         div,
-        startButton('btn-mission-' + u.id, '▶ Запустити місію', why, deps.inBattle(), () => deps.launchMission(u.id)),
+        startButton('btn-mission-' + u.id, t('ops.launch'), why, deps.inBattle(), () => deps.launchMission(u.id)),
         true
       );
       continue;
@@ -398,13 +384,13 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
     const chaser = chaserOf(party, u.id);
     const meta =
       chaser !== null
-        ? (chaser.status === 'бій' ? 'бій' : 'погоня') + (many ? ': перехоплювач ' + chaser.id : '')
+        ? (chaser.status === 'бій' ? t('ops.air.fight') : t('ops.air.chase')) + (many ? t('ops.air.by', { id: chaser.id }) : '')
         : party.intercept.fighters.some((f) => f.status === 'на базі')
           ? ''
           : party.intercept.fighters.some((f) => f.status === 'ремонт')
-            ? 'перехоплювач у ремонті' // аудит PR #602: «не на базі» — неправда для того, хто в ремонті на базі
-            : 'перехоплювачі в польоті';
-    const div = row('op-air', '✈', u.kind + ' ' + probeNo(u.id) + ' · у повітрі', meta);
+            ? t('ops.air.repair') // аудит PR #602: «не на базі» — неправда для того, хто в ремонті на базі
+            : t('ops.air.flying');
+    const div = row('op-air', '✈', t('ops.air.title', { kind: probeKind(u), no: probeNo(u.id) }), meta);
     div.id = 'op-probe-' + u.id;
     box.appendChild(div);
     if (!canIntercept(party, u)) continue;
@@ -413,14 +399,14 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
     const ib = document.createElement('button');
     ib.className = 'intercept';
     ib.id = 'btn-intercept-' + u.id; // п42.4 (Т.420): меню дій тапом по ангару натискає цю кнопку (src/ui/map-menu.ts)
-    ib.textContent = '✦ Перехопити';
+    ib.textContent = t('ops.intercept');
     ib.disabled = busy || pick === null;
     ib.title =
       pick === null
-        ? 'Перехоплювач пошкоджений — спочатку ремонт'
+        ? t('ops.intercept.damaged')
         : many
-          ? 'Підняти перехоплювач ' + pick.id + ' з ангара «' + REGION_NAMES[pick.region] + '» на перехоплення'
-          : 'Підняти перехоплювач на перехоплення';
+          ? t('ops.intercept.from', { id: pick.id, region: regionName(pick.region) })
+          : t('ops.intercept.title');
     ib.onclick = () => intercept(pick);
     div.appendChild(ib);
     // п19.4 (ADR-0161): погоня обраним — «✦ N» на кожен боєготовий, коли перехоплювачів два й більше
@@ -432,14 +418,7 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
         b.id = 'btn-chase-' + f.id + '-' + u.id;
         b.textContent = '✦ ' + f.id;
         b.disabled = busy;
-        b.title =
-          'Підняти перехоплювач ' +
-          f.id +
-          ' з ангара «' +
-          REGION_NAMES[f.region] +
-          '» — до зонда ' +
-          chebyshevWrap(hangarPos(f.region, party.geo), u.pos) +
-          ' кл.';
+        b.title = t('ops.chase.title', { id: f.id, region: regionName(f.region), d: chebyshevWrap(hangarPos(f.region, party.geo), u.pos) });
         b.setAttribute('aria-label', b.title);
         b.onclick = () => intercept(f);
         div.appendChild(b);
@@ -462,7 +441,7 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
   if (box.childElementCount === 0) {
     const div = document.createElement('div');
     div.className = 'op-empty';
-    div.innerHTML = '<span class="meta">Операцій немає — сенсорна сітка стежить за небом. Рухайте час.</span>';
+    div.innerHTML = '<span class="meta">' + t('ops.empty') + '</span>';
     box.appendChild(div);
   }
 }

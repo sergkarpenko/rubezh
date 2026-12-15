@@ -5,6 +5,10 @@
 
 import { START_UK } from './i18n/uk/start';
 import { START_EN } from './i18n/en/start';
+import { NAMES_UK } from './i18n/uk/names';
+import { NAMES_EN } from './i18n/en/names';
+import { GEO_UK } from './i18n/uk/geo';
+import { GEO_EN } from './i18n/en/geo';
 
 export type Lang = 'uk' | 'en';
 
@@ -21,8 +25,8 @@ export type Entry = string | Plural;
 /** Словник іншої мови — ті самі ключі, що в `uk`; рядок лишається рядком, множина — множиною. */
 export type Dict<T extends Readonly<Record<string, Entry>>> = { readonly [K in keyof T]: T[K] extends string ? string : Plural };
 
-const UK = { ...START_UK };
-const DICTS: Readonly<Record<Lang, Dict<typeof UK>>> = { uk: UK, en: { ...START_EN } };
+const UK = { ...START_UK, ...NAMES_UK, ...GEO_UK };
+const DICTS: Readonly<Record<Lang, Dict<typeof UK>>> = { uk: UK, en: { ...START_EN, ...NAMES_EN, ...GEO_EN } };
 
 export type Key = keyof typeof UK;
 export type Params = Readonly<Record<string, string | number>>;

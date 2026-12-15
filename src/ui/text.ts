@@ -4,16 +4,14 @@
 // DOM; ядро не зачіпається (тексти — відображення, ADR-0064).
 
 import type { RegionId } from '../core/regions';
+import { t } from './i18n';
 
 // «1 тік», «3 тіки», «8 тіків», «21 тік» — замість «тік(и)»/«тик(и)»
 // (глосарій: «тік»). Правило української: 1 → однина; 2–4 → «тіки»;
 // решта і 11–14 → «тіків».
+// п55.3а (Т.528): форма — словником за `Intl.PluralRules` (українська: one / few / many, як правило вище).
 export function ticksText(n: number): string {
-  const d = n % 10;
-  const dd = n % 100;
-  if (d === 1 && dd !== 11) return n + ' тік';
-  if (d >= 2 && d <= 4 && (dd < 12 || dd > 14)) return n + ' тіки';
-  return n + ' тіків';
+  return t('unit.ticks', { n });
 }
 
 // Рід за іменем: перше слово на «-а»/«-я» — жіночий («Олена», «Марія 2»).
@@ -41,11 +39,7 @@ export function byGender(name: string, masc: string, fem: string, neut: string =
 // T.39: «1 доба», «2 доби», «5 діб», «21 доба» — узгодження слова «доба» з
 // числом (те саме українське правило, що й у ticksText для «тик»).
 export function daysText(n: number): string {
-  const d = n % 10;
-  const dd = n % 100;
-  if (d === 1 && dd !== 11) return n + ' доба';
-  if (d >= 2 && d <= 4 && (dd < 12 || dd > 14)) return n + ' доби';
-  return n + ' діб';
+  return t('unit.days', { n });
 }
 
 // T.39: число + іменник у відмінку: plural(2, 'техномант', 'техноманти', 'техномантів').
@@ -67,8 +61,11 @@ export function probeNo(id: string): string {
 // п24.4 (ADR-0203; кандидат 231 (в)): години вікна з кроком 0,5 — з десятковою комою, як пише українська
 // («11,5 год», а не «11.5 год»); цілі — без змін («4 год»).
 export function hoursText(h: number): string {
-  return String(h).replace('.', ',') + ' год';
+  return t('unit.hours', { h: String(h).replace('.', t('newGame.decimal')) });
 }
 
 // «у Промзоні» — місцевий відмінок назв районів («Зрада»: «Зірвіть ритуал у Промзоні»; п40.3: «Штурм у «Порту» відбито»)
-export const REGION_IN: Record<RegionId, string> = { west: 'Порту', north: 'Шпилях', east: 'Промзоні', south: 'Нетрях' };
+// п55.3а (Т.528): рядок — словник `names` (`regionIn.<id>`).
+export const regionIn = (id: RegionId): string => t(`regionIn.${id}`);
+/** Назва району (називний) за ідентифікатором — словник `names` (`region.<id>`; ядро — `REGION_NAMES`). */
+export const regionName = (id: RegionId): string => t(`region.${id}`);

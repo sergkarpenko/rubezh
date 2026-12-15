@@ -17,17 +17,18 @@ import { SCORE_PER_MISSION_WON, SCORE_PER_MONEY, SCORE_PER_PROBE_SHOT_DOWN, SCOR
 import { gateKeyDone, gateOpen } from '../core/assault';
 import { heartOpen, sealOpen, sealsDone } from '../core/second-goal';
 import { SORTIES, SORTIE_OVER_CAP, SORTIE_TURN_LIMIT, canHoldCity, finaleOpen, sortieOpen } from '../core/third-goal';
-import { REGION_IDS, REGION_NAMES } from '../core/regions';
+import { REGION_IDS } from '../core/regions';
 import { BETRAYAL_CLUES, betrayalFinaleOpen, canEnterBetrayal, traitorExposed } from '../core/betrayal';
 import { SIEGE_ASSAULT_DAYS, SIEGE_DAYS, canEnterSiege, lastStandOpen, siegeDay, siegeLatest } from '../core/siege';
-import { HEAD_ACC, HEAD_NOM, HEAD_SHORT, cap, traitorAcc, traitorWord } from './betrayal-texts';
-import { BASE_KINDS, ENEMY_KINDS } from '../core/enemies';
+import { cap, headAcc, headNom, headShort, traitorAcc, traitorWord } from './betrayal-texts';
+import { BASE_KINDS } from '../core/enemies';
 import { TICK_MINUTES, geoDay } from '../core/geo';
-import { CHAMPION_TROPHY_NAME, KEY_PROJECTS, missingTrophies, type ProjectDef } from '../core/research';
+import { KEY_PROJECTS, missingTrophies, type ProjectDef } from '../core/research';
 import type { Party } from '../core/save';
 import { el } from './dom';
 import { iconSvgHtml, type IconName } from './icons';
-import { REGION_IN, hoursText, plural, ticksText } from './text';
+import { hoursText, regionIn, regionName, ticksText } from './text';
+import { t } from './i18n';
 
 export type ThreatLevel = '' | 'warn' | 'crit';
 
@@ -40,25 +41,15 @@ export function threatLevel(threat: number): ThreatLevel {
 
 // Підказка чипа — правило загрози словами (пороги з ядра).
 export function threatTitle(threat: number): string {
-  return (
-    'Загроза Розриву ' +
-    threat +
-    ' з ' +
-    THREAT_MAX +
-    ': на ' +
-    ASSAULT_THRESHOLDS.join(', ') +
-    ' — штурм вузла, на ' +
-    THREAT_MAX +
-    ' — поразка'
-  );
+  return t('goal.threatTitle', { threat, max: THREAT_MAX, list: ASSAULT_THRESHOLDS.join(', ') });
 }
 
 // Трофеї складу порядком типів: «демон 2 · гончак 0 · голем 1 · око 0 · чемпіон 0».
 // п22.7 (ADR-0189): рідкісний трофей «чемпіон» — останнім (рецепт «Еліксиру чемпіона»).
 export function trophiesText(party: Party): string {
   return [
-    ...BASE_KINDS.map((k) => ENEMY_KINDS[k].name.toLowerCase() + ' ' + party.research.trophies[k]),
-    CHAMPION_TROPHY_NAME + ' ' + (party.research.trophies.champion ?? 0),
+    ...BASE_KINDS.map((k) => t(`enemy.${k}`).toLowerCase() + ' ' + party.research.trophies[k]),
+    t('trophy.champion') + ' ' + (party.research.trophies.champion ?? 0),
   ].join(' · ');
 }
 
@@ -73,23 +64,23 @@ export function goalNextText(party: Party): string {
   if (siegeLatest(c)) return siegeNextText(party); // п40.3 (ADR-0277)
   if (c.betrayal && c.third?.holdDay === undefined) return betrayalNextText(party); // п36.7 (ADR-0270)
   if (c.status === 'перемога' && c.third) return thirdNextText(party); // п30.8 (ADR-0253): третя перемога
-  if (c.status === 'перемога') return c.second ? 'Серце Розриву знищено — місто вільне.' : 'Браму Розриву зачинено — кампанію виграно.';
+  if (c.status === 'перемога') return c.second ? t('goal.heartWon') : t('goal.gateWon');
   if (c.third) return thirdNextText(party); // п30.7 (ADR-0252)
   if (c.second) return secondNextText(party); // п27.4 (ADR-0223)
   const next = nextKeyProject(party);
   if (next === null) {
-    if (gateOpen(party)) return 'Брама Розриву відкрита — атакуйте її в «Операціях» або тапом по порталу на геосцені.';
+    if (gateOpen(party)) return t('goal.gateOpen');
     if (gateKeyDone(party) && c.status === 'триває') {
       const left = Math.max(1, Math.ceil(((c.gateReadyAt ?? 0) - party.geo.minute) / TICK_MINUTES));
-      return 'Брама Розриву — нова спроба через ' + ticksText(left) + '.';
+      return t('goal.gateRetry', { ticks: ticksText(left) });
     }
-    return 'Брама Розриву недоступна.';
+    return t('goal.gateClosed');
   }
-  const head = 'Наступний крок до Брами: «' + next.name + '»';
+  const head = t('goal.nextStep', { name: next.name });
   const active = party.research.active.find((p) => p.id === next.id);
-  if (active) return head + ' — у роботі, ' + active.invested + ' з ' + next.points + ' очок потоку.';
+  if (active) return t('goal.nextActive', { head, invested: active.invested, points: next.points });
   if (goalLackText(party) !== null) return head; // аудит PR #516: «Бракує трофеїв» — окремим рядком, як у превʼю
-  return head + ' — трофеїв досить, дослідіть у «Лабораторії» на картині бази.';
+  return t('goal.nextReady', { head });
 }
 
 // п36.7 (ADR-0270; рішення власника «Тексти як є · схвалюю»): «що далі» «Зради в місті» — сліди й підозрювані, після
@@ -97,36 +88,28 @@ export function goalNextText(party: Party): string {
 function betrayalNextText(party: Party): string {
   const b = party.campaign.betrayal;
   if (!b) return '';
-  if (b.score !== undefined) return 'Зраду викрито.';
+  if (b.score !== undefined) return t('goal.betrayalWon');
   if (traitorExposed(b)) {
-    const head = cap(traitorWord(b.traitor)) + ' — ' + HEAD_NOM[b.traitor] + '.';
-    if (party.campaign.status !== 'триває' || betrayalFinaleOpen(party)) return head + ' Зірвіть ритуал у ' + REGION_IN[b.traitor] + '.';
+    const head = cap(traitorWord(b.traitor)) + ' — ' + headNom(b.traitor) + '.';
+    if (party.campaign.status !== 'триває' || betrayalFinaleOpen(party)) return t('goal.ritualStop', { head, region: regionIn(b.traitor) });
     const left = Math.max(1, Math.ceil(((b.finaleReadyAt ?? 0) - party.geo.minute) / TICK_MINUTES));
-    return head + ' Нова спроба ритуалу — через ' + ticksText(left) + '.';
+    return t('goal.ritualRetry', { head, ticks: ticksText(left) });
   }
-  return (
-    'Зрада в місті: слідів ' +
-    b.clues +
-    ' з ' +
-    BETRAYAL_CLUES +
-    '. Підозрювані: ' +
-    b.suspects.map((id) => HEAD_SHORT[id]).join(', ') +
-    '.'
-  );
+  return t('goal.betrayal', { clues: b.clues, max: BETRAYAL_CLUES, list: b.suspects.map((id) => headShort(id)).join(', ') });
 }
 // п40.3 (ADR-0277; рішення власника на картці п40.3): «що далі» облоги — доба й район штурму, «Остання оборона»
 function siegeNextText(party: Party): string {
   const s = party.campaign.siege;
   if (!s) return '';
-  if (s.score !== undefined) return 'Місто втримано.';
-  if (lastStandOpen(party)) return 'Остання оборона відкрита — бій в «Операціях».';
+  if (s.score !== undefined) return t('goal.siegeWon');
+  if (lastStandOpen(party)) return t('goal.lastStandOpen');
   // аудит PR #772: поразка партії (загроза 100) — «Остання оборона» вже не відкрита
   if (s.finaleReadyAt !== undefined && party.campaign.status === 'триває') {
     const left = Math.max(0.5, Math.ceil((s.finaleReadyAt - party.geo.minute) / TICK_MINUTES) / 2); // години, крок — тік (30 хв)
-    return 'Остання оборона — нова спроба через ' + hoursText(left) + '.';
+    return t('goal.lastStandRetry', { hours: hoursText(left) });
   }
-  const head = 'Облога: доба ' + siegeDayShown(party) + ' з ' + SIEGE_DAYS + '.';
-  return s.storm === undefined ? head : head + ' Штурм району — у «' + REGION_IN[s.storm.region] + '».';
+  const head = t('goal.siegeDay', { day: siegeDayShown(party), max: SIEGE_DAYS });
+  return s.storm === undefined ? head : t('goal.siegeStorm', { head, region: regionIn(s.storm.region) });
 }
 // доба облоги для показу: 1..SIEGE_DAYS (після 10-ї — 10, поки «Остання оборона» не виграна)
 function siegeDayShown(party: Party): number {
@@ -151,13 +134,13 @@ export function siegeBarHtml(party: Party, storm: boolean): string {
   const left =
     storm && s.storm !== undefined && !won
       ? '<span class="siege-storm">⚠ ' +
-        REGION_NAMES[s.storm.region] +
+        regionName(s.storm.region) +
         ' · ' +
         hoursText(Math.max(0, s.storm.expiresAt - party.geo.minute) / 60) +
         '</span>'
       : '';
   // екран перемоги (без `storm`) — лише шкала, без підпису (поліпшення 2 на картці п40.3; аудит PR #772)
-  const label = storm ? '<span class="siege-label">Облога: доба ' + now + ' з ' + SIEGE_DAYS + '</span>' : '';
+  const label = storm ? '<span class="siege-label">' + t('goal.siegeLabel', { day: now, max: SIEGE_DAYS }) + '</span>' : '';
   return label + '<span class="siege-bar" aria-hidden="true">' + cells + '</span>' + left;
 }
 
@@ -166,56 +149,41 @@ function secondNextText(party: Party): string {
   const c = party.campaign;
   const s = c.second;
   if (!s) return '';
-  if (heartOpen(party)) return 'Серце Розриву відкрите — атакуйте його в «Операціях».';
+  if (heartOpen(party)) return t('goal.heartOpen');
   if (s.heartReadyAt !== undefined) {
     const left = Math.max(1, Math.ceil((s.heartReadyAt - party.geo.minute) / TICK_MINUTES));
-    return 'Серце Розриву — нова спроба через ' + ticksText(left) + '.';
+    return t('goal.heartRetry', { ticks: ticksText(left) });
   }
   // аудит PR #592: усі печаті закрито, а «Серце» відкриває наступний тік кампанії
-  if (sealsDone(c)) return 'Усі печаті закрито — Серце Розриву відкриється з плином часу.';
+  if (sealsDone(c)) return t('goal.sealsDone');
   const open = REGION_IDS.filter((id) => sealOpen(party, id));
-  const head = 'Друга мета: закрийте Розрив у районах — печатей ' + s.sealed.length + ' з ' + REGION_IDS.length + '.';
-  if (open.length > 0) return head + ' Печать чекає в «Операціях»: ' + open.map((id) => REGION_NAMES[id]).join(', ') + '.';
-  return head + ' Нова спроба печаті — через добу після поразки.';
+  const head = t('goal.second', { n: s.sealed.length, max: REGION_IDS.length });
+  if (open.length > 0) return t('goal.sealWaiting', { head, list: open.map((id) => regionName(id)).join(', ') });
+  return t('goal.sealRetry', { head });
 }
 
 // п30.7 (ADR-0252): «що далі» третьої мети — наступна вилазка «по той бік» чи повтор після поразки.
 export function thirdNextText(party: Party): string {
-  const t = party.campaign.third;
-  if (!t) return '';
-  if (t.holdDay !== undefined) return 'Тримати місто. ' + heldText(party) + '.'; // п33.3 (ADR-0265 п. 4, 7)
-  const head = 'Третя мета: вилазки по той бік — ' + t.sorties + ' з ' + SORTIES + '.';
-  if (t.score !== undefined) return 'Аватара Голосу знищено — кампанію завершено.'; // п30.8 (ADR-0253)
+  const th = party.campaign.third;
+  if (!th) return '';
+  if (th.holdDay !== undefined) return t('goal.hold', { held: heldText(party) }); // п33.3 (ADR-0265 п. 4, 7)
+  const head = t('goal.third', { n: th.sorties, max: SORTIES });
+  if (th.score !== undefined) return t('goal.avatarWon'); // п30.8 (ADR-0253)
   if (party.campaign.status !== 'триває') return head; // аудит PR #628: поразка — без «нової спроби»
+  const tail = t('goal.sortieTail', {
+    limit: SORTIE_TURN_LIMIT,
+    per: ngThreatShown(party.campaign, THREAT_PER_EXTRA_TURN),
+    cap: ngThreatShown(party.campaign, SORTIE_OVER_CAP * THREAT_PER_EXTRA_TURN),
+  });
   // п30.8 (ADR-0253): після вилазок — фінал «джерело Голосу»
-  if (t.sorties >= SORTIES) {
-    const tail =
-      ' понад ' +
-      SORTIE_TURN_LIMIT +
-      ' ходів — загроза +' +
-      ngThreatShown(party.campaign, THREAT_PER_EXTRA_TURN) +
-      ' за хід, до +' +
-      ngThreatShown(party.campaign, SORTIE_OVER_CAP * THREAT_PER_EXTRA_TURN) +
-      '.';
-    if (finaleOpen(party)) return 'Усі вилазки виграно. Фінал «джерело Голосу» чекає в «Операціях»: Аватар Голосу, евакуації немає,' + tail;
-    const wait = Math.max(1, Math.ceil(((t.finaleReadyAt ?? 0) - party.geo.minute) / TICK_MINUTES));
-    return 'Усі вилазки виграно. Нова спроба фіналу — через ' + ticksText(wait) + '.';
+  if (th.sorties >= SORTIES) {
+    if (finaleOpen(party)) return t('goal.finaleOpen', { tail });
+    const wait = Math.max(1, Math.ceil(((th.finaleReadyAt ?? 0) - party.geo.minute) / TICK_MINUTES));
+    return t('goal.finaleRetry', { ticks: ticksText(wait) });
   }
-  if (sortieOpen(party))
-    return (
-      head +
-      ' Вилазка ' +
-      (t.sorties + 1) +
-      ' чекає в «Операціях»: евакуації немає, понад ' +
-      SORTIE_TURN_LIMIT +
-      ' ходів — загроза +' +
-      ngThreatShown(party.campaign, THREAT_PER_EXTRA_TURN) +
-      ' за хід, до +' +
-      ngThreatShown(party.campaign, SORTIE_OVER_CAP * THREAT_PER_EXTRA_TURN) +
-      '.'
-    );
-  const left = Math.max(1, Math.ceil(((t.sortieReadyAt ?? 0) - party.geo.minute) / TICK_MINUTES));
-  return head + ' Нова спроба — через ' + ticksText(left) + '.';
+  if (sortieOpen(party)) return t('goal.sortieOpen', { head, n: th.sorties + 1, tail });
+  const left = Math.max(1, Math.ceil(((th.sortieReadyAt ?? 0) - party.geo.minute) / TICK_MINUTES));
+  return t('goal.sortieRetry', { head, ticks: ticksText(left) });
 }
 
 // Рядок «Бракує трофеїв: …» для наступного ключового протоколу (не в роботі); null — не бракує.
@@ -226,14 +194,18 @@ export function goalLackText(party: Party): string | null {
 }
 
 // Короткі назви ланцюжка (превʼю власника: «◉ Анатомія → ○ Пеленг → ○ Ключ → ○ Брама»).
-const SHORT_NAMES: Readonly<Record<string, string>> = { 'rift-anatomy': 'Анатомія', 'gate-bearing': 'Пеленг', 'gate-key': 'Ключ' };
+const SHORT_NAMES: Readonly<Partial<Record<string, () => string>>> = {
+  'rift-anatomy': () => t('goal.chain.anatomy'),
+  'gate-bearing': () => t('goal.chain.bearing'),
+  'gate-key': () => t('goal.chain.key'),
+};
 
 // Ланцюжок: ✓ завершено, ◉ поточний крок, ○ далі; останній крок — Брама.
 export function goalChain(party: Party): { text: string; cls: 'done' | 'now' | 'later' }[] {
   const out: { text: string; cls: 'done' | 'now' | 'later' }[] = [];
   let current = false;
   for (const p of KEY_PROJECTS) {
-    const name = SHORT_NAMES[p.id] ?? p.name;
+    const name = SHORT_NAMES[p.id]?.() ?? p.name;
     if (party.research.completed.includes(p.id)) out.push({ text: '✓ ' + name, cls: 'done' });
     else if (!current) {
       current = true;
@@ -242,34 +214,43 @@ export function goalChain(party: Party): { text: string; cls: 'done' | 'now' | '
   }
   const c = party.campaign;
   const won = c.status === 'перемога' || c.second !== undefined;
-  out.push(won ? { text: '✓ Брама', cls: 'done' } : current ? { text: '○ Брама', cls: 'later' } : { text: '◉ Брама', cls: 'now' });
+  const gate = t('goal.chain.gate');
+  out.push(won ? { text: '✓ ' + gate, cls: 'done' } : current ? { text: '○ ' + gate, cls: 'later' } : { text: '◉ ' + gate, cls: 'now' });
   // п27.4 (ADR-0223): друга мета — печаті районів і «Серце»
   const s = c.second;
   if (!s) return out;
   for (const id of REGION_IDS)
-    out.push(s.sealed.includes(id) ? { text: '✓ ' + REGION_NAMES[id], cls: 'done' } : { text: '○ ' + REGION_NAMES[id], cls: 'later' });
+    out.push(s.sealed.includes(id) ? { text: '✓ ' + regionName(id), cls: 'done' } : { text: '○ ' + regionName(id), cls: 'later' });
   const heartWon = s.victoryDay !== null;
+  const heart = t('goal.chain.heart');
   out.push(
-    heartWon ? { text: '✓ Серце', cls: 'done' } : sealsDone(c) ? { text: '◉ Серце', cls: 'now' } : { text: '○ Серце', cls: 'later' }
+    heartWon
+      ? { text: '✓ ' + heart, cls: 'done' }
+      : sealsDone(c)
+        ? { text: '◉ ' + heart, cls: 'now' }
+        : { text: '○ ' + heart, cls: 'later' }
   );
   // п30.7 (ADR-0252): третя мета — вилазки «по той бік» по черзі
-  const t = c.third;
-  if (!t) return out;
-  for (let i = 0; i < SORTIES; i++)
+  const th = c.third;
+  if (!th) return out;
+  for (let i = 0; i < SORTIES; i++) {
+    const sortie = t('goal.chain.sortie', { n: i + 1 });
     out.push(
-      i < t.sorties
-        ? { text: '✓ Вилазка ' + (i + 1), cls: 'done' }
-        : i === t.sorties
-          ? { text: '◉ Вилазка ' + (i + 1), cls: 'now' }
-          : { text: '○ Вилазка ' + (i + 1), cls: 'later' }
+      i < th.sorties
+        ? { text: '✓ ' + sortie, cls: 'done' }
+        : i === th.sorties
+          ? { text: '◉ ' + sortie, cls: 'now' }
+          : { text: '○ ' + sortie, cls: 'later' }
     );
+  }
   // п30.8 (ADR-0253): фінал «джерело Голосу»
+  const source = t('goal.chain.source');
   out.push(
-    t.score !== undefined
-      ? { text: '✓ Джерело', cls: 'done' }
-      : t.sorties >= SORTIES
-        ? { text: '◉ Джерело', cls: 'now' }
-        : { text: '○ Джерело', cls: 'later' }
+    th.score !== undefined
+      ? { text: '✓ ' + source, cls: 'done' }
+      : th.sorties >= SORTIES
+        ? { text: '◉ ' + source, cls: 'now' }
+        : { text: '○ ' + source, cls: 'later' }
   );
   return out;
 }
@@ -278,8 +259,8 @@ export function goalChain(party: Party): { text: string; cls: 'done' | 'now' | '
 export function assaultsText(party: Party): string {
   const n = party.campaign.assaults ?? 0;
   const all = ASSAULT_THRESHOLDS.length;
-  const head = 'Штурми вузла: ' + n + ' з ' + all;
-  return n < all ? head + ' (наступний — на загрозі ' + ASSAULT_THRESHOLDS[n] + ')' : head;
+  const head = t('goal.assaults', { n, max: all });
+  return n < all ? t('goal.assaultsNext', { head, at: ASSAULT_THRESHOLDS[n] }) : head;
 }
 
 // Рахунок партії: зафіксований у мить кінця або (банкрутство — рахунку ядро не фіксує) поточний.
@@ -311,25 +292,22 @@ export function victoryScore(party: Party): CampaignScore {
 export function firstVictoryText(party: Party): string | null {
   const c = party.campaign;
   if (!c.second || c.score === null) return null;
-  const first = 'Брама Розриву — ' + (c.victoryDay ?? geoDay(party.geo)) + '-а доба, рахунок ' + scoreNumber(c.score.total);
+  const first = t('end.firstGate', { day: c.victoryDay ?? geoDay(party.geo), score: scoreNumber(c.score.total) });
   const s = c.second;
   if (c.third?.score === undefined || s.score === null || s.victoryDay === null) return first;
-  const second = first + ' · Серце Розриву — ' + s.victoryDay + '-а доба, рахунок ' + scoreNumber(s.score.total);
+  const second = first + t('end.firstHeart', { day: s.victoryDay, score: scoreNumber(s.score.total) });
   // п36.7 (ADR-0270 п. 6): після «Зради» — і рядок третьої перемоги, і четвертий «Зраду викрито»
   // п40.3 (ADR-0277 п. 6): після облоги — і «Місто втримано»; режими — у порядку перемог
   const b = c.betrayal;
   const sg = c.siege;
   const later: { day: number; text: string }[] = [];
-  if (b?.score !== undefined) later.push({ day: b.victoryDay ?? 0, text: 'Зраду викрито: ' + scoreNumber(b.score.total) });
-  if (sg?.score !== undefined) later.push({ day: sg.victoryDay ?? 0, text: 'Місто втримано: ' + scoreNumber(sg.score.total) });
+  if (b?.score !== undefined) later.push({ day: b.victoryDay ?? 0, text: t('end.firstBetrayal', { score: scoreNumber(b.score.total) }) });
+  if (sg?.score !== undefined) later.push({ day: sg.victoryDay ?? 0, text: t('end.firstSiege', { score: scoreNumber(sg.score.total) }) });
   if (later.length === 0 || c.third.victoryDay === undefined) return second;
   later.sort((x, y) => x.day - y.day);
   return (
     second +
-    ' · Аватар Голосу — ' +
-    c.third.victoryDay +
-    '-а доба, рахунок ' +
-    scoreNumber(c.third.score.total) +
+    t('end.firstAvatar', { day: c.third.victoryDay, score: scoreNumber(c.third.score.total) }) +
     later.map((x) => ' · ' + x.text).join('')
   );
 }
@@ -339,27 +317,27 @@ export function firstVictoryText(party: Party): string | null {
 // й aria-label плитки (частина рядка дослівно), сам рядок — scoreLinesText (тести, диктор — через плитки).
 type ScorePart = { icon: IconName; count: string; mult: string; label: string };
 function scoreParts(s: CampaignScore): ScorePart[] {
-  const money = String(SCORE_PER_MONEY).replace('.', ',');
+  const money = String(SCORE_PER_MONEY).replace('.', t('newGame.decimal'));
   return [
     {
       icon: 'probe',
       count: String(s.probesShotDown),
       mult: String(SCORE_PER_PROBE_SHOT_DOWN),
-      label: 'зонди ' + s.probesShotDown + ' × ' + SCORE_PER_PROBE_SHOT_DOWN,
+      label: t('score.probes', { n: s.probesShotDown, k: SCORE_PER_PROBE_SHOT_DOWN }),
     },
     {
       icon: 'battle',
       count: String(s.missionsWon),
       mult: String(SCORE_PER_MISSION_WON),
-      label: 'місії ' + s.missionsWon + ' × ' + SCORE_PER_MISSION_WON,
+      label: t('score.missions', { n: s.missionsWon, k: SCORE_PER_MISSION_WON }),
     },
     {
       icon: 'squad',
       count: String(s.veteransAlive),
       mult: String(SCORE_PER_VETERAN_ALIVE),
-      label: 'живі ' + s.veteransAlive + ' × ' + SCORE_PER_VETERAN_ALIVE,
+      label: t('score.alive', { n: s.veteransAlive, k: SCORE_PER_VETERAN_ALIVE }),
     },
-    { icon: 'finance', count: scoreNumber(s.moneyLeft), mult: money, label: 'кредити ' + money + ' × ' + s.moneyLeft },
+    { icon: 'finance', count: scoreNumber(s.moneyLeft), mult: money, label: t('score.money', { k: money, n: s.moneyLeft }) },
   ];
 }
 export function scoreLinesText(s: CampaignScore): string {
@@ -392,74 +370,62 @@ export function defeatText(party: Party): string {
 function heldText(party: Party): string {
   const c = party.campaign;
   // аудит п33.3: після «протримались» — знахідний відмінок («1 добу», «2 доби», «5 діб»)
-  return 'Протримались ' + plural(heldDays(c, c.defeatDay ?? geoDay(party.geo)), 'добу', 'доби', 'діб');
+  return t('end.held', { n: heldDays(c, c.defeatDay ?? geoDay(party.geo)) });
 }
 
 function defeatCause(party: Party): string {
   const c = party.campaign;
   if (c.status === 'поразка') {
-    const head = 'Загроза Розриву досягла ' + THREAT_MAX + ' на ' + (c.defeatDay ?? geoDay(party.geo)) + '-й добі.';
+    const head = t('end.threat', { max: THREAT_MAX, day: c.defeatDay ?? geoDay(party.geo) });
     // п27.4 (ADR-0223): поразка в другій меті — перша перемога лишається в рахунку
     // п30.7 (аудит PR #628): поразка в третій меті — вилазки
     // п30.8 (аудит PR #629): після всіх вилазок — і фінал
     if (c.third?.holdDay !== undefined || c.betrayal || c.siege) return head; // п40.3: і в облозі; п33.3: «Тримати місто» — вилазки вже позаду; п36.7 — і в «Зраді»
     if (c.third)
-      return (
-        head +
-        ' Третя мета: вилазок ' +
-        c.third.sorties +
-        ' з ' +
-        SORTIES +
-        (c.third.sorties >= SORTIES ? ', фінал «джерело Голосу» не взято.' : '.')
-      );
-    return c.second ? head + ' Друга мета: печатей ' + c.second.sealed.length + ' з ' + REGION_IDS.length + '.' : head;
+      return t('end.third', {
+        head,
+        n: c.third.sorties,
+        max: SORTIES,
+        tail: c.third.sorties >= SORTIES ? t('end.thirdFinale') : '.',
+      });
+    return c.second ? t('end.second', { head, n: c.second.sealed.length, max: REGION_IDS.length }) : head;
   }
-  return 'Банкрутство — немає боєготових і кредитів на вербування.'; // превʼю власника дослівно
+  return t('end.bankrupt'); // превʼю власника дослівно
 }
 
 export function victoryText(party: Party): string {
   // п30.8 (ADR-0253; рішення власника «Кінець кампанії»): третя перемога — кінець, п33.3 — «Нова гра+» чи «Тримати місто»
   // п40.3 (ADR-0277; рішення власника на картці п40.3): перемога в облозі — «Місто втримано»
   const sg = party.campaign.siege;
-  if (siegeLatest(party.campaign) && sg?.victoryDay !== undefined)
-    return 'Місто втримано: десять діб облоги, остання оборона виграна на ' + sg.victoryDay + '-й добі.';
+  if (siegeLatest(party.campaign) && sg?.victoryDay !== undefined) return t('end.siegeWon', { day: sg.victoryDay });
   const b = party.campaign.betrayal;
   // п36.7 (ADR-0270; рішення власника «Тексти як є · схвалюю»): четверта перемога — «Зраду викрито»
-  if (b?.victoryDay !== undefined)
-    return traitorAcc(b.traitor) + ', ' + HEAD_ACC[b.traitor] + ', викрито, ритуал зірвано на ' + b.victoryDay + '-й добі.';
-  const t = party.campaign.third;
-  if (t?.victoryDay !== undefined) return 'Аватара Голосу знищено на ' + t.victoryDay + '-й добі — Розрив замовк, кампанію завершено.';
+  if (b?.victoryDay !== undefined) return t('end.betrayalWon', { who: traitorAcc(b.traitor), head: headAcc(b.traitor), day: b.victoryDay });
+  const th = party.campaign.third;
+  if (th?.victoryDay !== undefined) return t('end.avatarWon', { day: th.victoryDay });
   const s = party.campaign.second;
   // п30.7 (ADR-0252): після «Серця» «Грати далі» — третя мета «По той бік»
-  if (s?.victoryDay != null)
-    return (
-      'Серце Розриву знищено на ' +
-      s.victoryDay +
-      '-й добі — місто вільне. «Грати далі» — третя мета: вилазки по той бік Розриву, до джерела Голосу.'
-    );
+  if (s?.victoryDay != null) return t('end.heartWon', { day: s.victoryDay });
   // п27.4 (ADR-0223): після Брами «Грати далі» — друга мета
-  return (
-    'Брама Розриву зачинена на ' +
-    (party.campaign.victoryDay ?? geoDay(party.geo)) +
-    '-й добі. «Грати далі» — друга мета: закрити Розрив у районах і знищити його Серце.'
-  );
+  return t('end.gateWon', { day: party.campaign.victoryDay ?? geoDay(party.geo) });
 }
 
 // Чип загрози в шапці: число, смужка 0–100 з рисками порогів штурму, колір за рівнем.
 export function renderThreatChip(party: Party): void {
-  const t = party.campaign.threat;
+  const v = party.campaign.threat;
   const chip = el('threat');
-  const ticks = ASSAULT_THRESHOLDS.map((v) => '<s style="left:' + (v / THREAT_MAX) * 100 + '%"></s>').join('');
+  const ticks = ASSAULT_THRESHOLDS.map((x) => '<s style="left:' + (x / THREAT_MAX) * 100 + '%"></s>').join('');
   chip.innerHTML =
-    'Загроза <b id="threat-num">' +
-    t +
+    t('chip.threat') +
+    ' <b id="threat-num">' +
+    v +
     '</b><span class="tbar" aria-hidden="true"><i style="width:' +
-    Math.min(100, (t / THREAT_MAX) * 100) +
+    Math.min(100, (v / THREAT_MAX) * 100) +
     '%"></i>' +
     ticks +
     '</span>';
-  chip.className = 'chip' + (threatLevel(t) === '' ? '' : ' ' + threatLevel(t));
-  chip.title = threatTitle(t);
+  chip.className = 'chip' + (threatLevel(v) === '' ? '' : ' ' + threatLevel(v));
+  chip.title = threatTitle(v);
 }
 
 // Панель «Мета кампанії» (вкладка «Вузол»).
@@ -488,8 +454,8 @@ export function renderGoalPanel(party: Party): void {
   line(goalNextText(party), 'goal-next');
   const lack = goalLackText(party);
   if (lack !== null) line(lack, 'goal-lack').title = lack; // згорнута смуга обрізає рядок трьома крапками
-  line('Трофеї: ' + trophiesText(party), 'goal-trophies');
-  const chain = line('Ланцюжок: ', 'goal-chain');
+  line(t('goal.trophies', { list: trophiesText(party) }), 'goal-trophies');
+  const chain = line(t('goal.chainLabel'), 'goal-chain');
   goalChain(party).forEach((step, i) => {
     if (i > 0) chain.append(' → ');
     const s = document.createElement('span');
