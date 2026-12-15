@@ -229,7 +229,7 @@ export function createGeoGame(opts: GeoOptions = {}): GeoState {
 }
 
 // Номер дня: 1..
-export function geoDay(state: GeoState): number {
+export function geoDay(state: Pick<GeoState, 'minute'>): number {
   return Math.floor(state.minute / 1440) + 1;
 }
 

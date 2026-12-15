@@ -90,7 +90,7 @@ export function createIncidents(): IncidentsState {
 
 // п23.4 (ADR-0192 п. 19): сейв v1–v5 — порожній перелік, лічильник 1, поточна доба
 // (без появи заднім числом за доби, прожиті до міграції).
-export function migratedIncidents(geo: GeoState): IncidentsState {
+export function migratedIncidents(geo: Pick<GeoState, 'minute'>): IncidentsState {
   return { list: [], nextId: 1, day: geoDay(geo) };
 }
 

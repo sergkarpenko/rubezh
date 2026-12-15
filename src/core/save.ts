@@ -355,7 +355,7 @@ function validCareer(c: unknown, kills: number, withBranches: boolean): boolean 
 // ролі; звання з досвіду — прирости в запис юніта (soldiers — уже копії).
 // п18.3 (ADR-0153 п. 18): загроза сейва v1 / v2 — min(99, 2 × (доба − 1)) мінус виграні
 // місії з журналу, не менше 0; події, що вже були, загрозу більше не змінюють (курсор — кінець журналу).
-export function migrateThreat(geo: GeoState): number {
+export function migrateThreat(geo: Pick<GeoState, 'minute' | 'log'>): number {
   const won = geo.log.filter((e) => e.type === 'mission_won').length;
   return Math.max(0, Math.min(THREAT_MAX - 1, 2 * (geoDay(geo) - 1)) - won);
 }
@@ -509,7 +509,7 @@ function validIncidents(v: unknown, geo: GeoSave, pairOk: boolean): boolean {
 
 // п19.2 (ADR-0159 п. 14): довіра сейва v1–v3 — 100 скрізь; курсор — кінець журналу, щоб
 // відльоти зі старого журналу не знімали довіру заднім числом.
-function migratedRegions(geo: GeoState): Pick<CampaignState, 'regions' | 'trustCursor'> {
+function migratedRegions(geo: Pick<GeoState, 'log'>): Pick<CampaignState, 'regions' | 'trustCursor'> {
   return { regions: createRegions(), trustCursor: geo.log.length };
 }
 
@@ -566,7 +566,9 @@ function validAllies(v: unknown): boolean {
 
 // п18.3 (ADR-0153 п. 18): кампанія v1 / v2 → v3. п18.4 (аудит PR #515): пороги штурму, які
 // мігрована загроза вже перейшла, вважаються минулими — старий сейв не отримує штурми заднім числом.
-function migratedCampaign(geo: GeoState): Pick<CampaignState, 'defeatDay' | 'threat' | 'threatCursor' | 'assaults'> {
+function migratedCampaign(
+  geo: Pick<GeoState, 'minute' | 'log'>
+): Pick<CampaignState, 'defeatDay' | 'threat' | 'threatCursor' | 'assaults'> {
   const threat = migrateThreat(geo);
   const assaults = ASSAULT_THRESHOLDS.filter((t) => threat >= t).length;
   return { defeatDay: null, threat, threatCursor: geo.log.length, ...(assaults > 0 ? { assaults } : {}) };
@@ -775,6 +777,83 @@ export function toDisk(v: unknown): unknown {
 }
 export function fromDisk(v: unknown): unknown {
   return translate(v, MEM, 'ufo', 'probe');
+}
+
+// п53.7 (Т.508): міграції сейва кроками. Крок N бере дані версії N (уже перевірені parseSave) і повертає нові дані
+// версії N + 1: поля, яких у N ще не було, — з міграції, вхід не змінюється. deserializeParty читає лише формат v8;
+// нова версія формату — ще одна функція в кінці SAVE_MIGRATIONS (індекс — версія мінус 1).
+type Migration = (data: SaveData) => SaveData;
+
+// v1 → v2 (п16.2, ADR-0147 п. 15): кар'єри з вбивств; прирости звань — у копії оперативників.
+function careersV2(d: SaveData): SaveData {
+  const soldiers = d.state.roster.soldiers.map((s) => ({ ...s, pos: { ...s.pos } }));
+  const roster = { ...d.state.roster, soldiers, careers: migrateCareers(soldiers) };
+  return { ...d, version: SAVE_VERSION_V2, state: { ...d.state, roster } };
+}
+
+// v2 → v3 (п18.3, ADR-0153 п. 18): кампанія обов'язкова (без поля — «триває» і «норма», П8.2), загроза — з доби
+// й виграних місій (migratedCampaign). Решту полів кампанії v1–v2 не читаємо: крок бере лише status / preset / score / victoryDay.
+function threatV3(d: SaveData): SaveData {
+  const cc = d.state.campaign ?? { status: 'триває' as const, preset: DEFAULT_PRESET, score: null, victoryDay: null };
+  const campaign: CampaignSave = {
+    status: cc.status,
+    preset: cc.preset,
+    score: cc.score,
+    victoryDay: cc.victoryDay,
+    ...migratedCampaign(d.state.geo),
+  };
+  return { ...d, version: SAVE_VERSION_V3, state: { ...d.state, campaign } };
+}
+
+// v3 → v4 (п19.2–п19.3, ADR-0159 п. 14, ADR-0161): довіра 100 в усіх регіонах, курсор — кінець журналу; один
+// перехоплювач v1–v3 — перелік з одного (поле `fighters` у v1–v3 не читається, крім першого запису без `fighter`).
+function regionsV4(d: SaveData): SaveData {
+  const campaign = { ...d.state.campaign!, ...migratedRegions(d.state.geo) };
+  const sv = d.state.intercept;
+  const state = { ...d.state, campaign };
+  if (sv !== undefined) {
+    state.intercept = { ...sv, fighters: [oneFighter(sv)] };
+    delete state.intercept.fighter;
+  }
+  return { ...d, version: SAVE_VERSION_V4, state };
+}
+
+// Перехоплювач сейва без переліку (v1–v3 і v4 до п19.3): id 1, регіон north — «Шпилі» (вузол).
+function oneFighter(sv: InterceptSave): Fighter {
+  const one = sv.fighter ?? sv.fighters![0];
+  return { ...one, id: 1, region: 'north', pos: { ...one.pos } };
+}
+
+// v4 → v5 (п22.2, ADR-0182 п. 8): кар'єри без гілок — чинні й у v5, нових полів немає.
+function branchesV5(d: SaveData): SaveData {
+  return { ...d, version: SAVE_VERSION_V5 };
+}
+
+// v5 → v6 (п23.4, ADR-0192 п. 19): без інцидентів, розіграш — з поточної доби (migratedIncidents).
+function incidentsV6(d: SaveData): SaveData {
+  const campaign = { ...d.state.campaign!, incidents: migratedIncidents(d.state.geo) };
+  return { ...d, version: SAVE_VERSION_V6, state: { ...d.state, campaign } };
+}
+
+// v6 → v7 (п25.2, ADR-0207 п. 14): план бази замість `modules` — модулі на типових місцях (без модулів — план нової партії).
+function basePlanV7(d: SaveData): SaveData {
+  const { modules, ...rest } = d.state;
+  return { ...d, version: SAVE_VERSION_V7, state: { ...rest, base: planFromModules(modules) } };
+}
+
+// v7 → v8 (п27.2, ADR-0220 п. 9, EARS 3): сюжетні картки виводить зібрана партія (migratedStory — пройдені віхи
+// показані без черги), тож крок лишає `story` порожнім, а deserializeParty доповнює його після збирання.
+function storyV8(d: SaveData): SaveData {
+  const state = { ...d.state };
+  delete state.story;
+  return { ...d, version: SAVE_VERSION, state };
+}
+
+export const SAVE_MIGRATIONS: readonly Migration[] = [careersV2, threatV3, regionsV4, branchesV5, incidentsV6, basePlanV7, storyV8];
+
+// Дані будь-якої відомої версії — у формат v8 (крім `story` старших сейвів, див. storyV8).
+export function migrateSave(data: SaveData): SaveData {
+  return SAVE_MIGRATIONS.slice(data.version - 1).reduce((d, step) => step(d), data);
 }
 
 function fail(msg: string): never {
@@ -1261,9 +1340,9 @@ function copyStory(s: StoryState): StoryState {
 // Відновлює партію з JSON-рядка. rng відновлюється з позиції потоку
 // (mulberry32(rngState) продовжує з того самого місця), тож подальші
 // тики/дії дають лог байт-у-байт оригіналу (ADR-0026, критерій П5.2).
-// eslint-disable-next-line complexity -- Т.503 (п53.2): наявна функція, виняток ADR-0294
+// п53.7 (Т.508): старі версії — спершу міграції кроками (migrateSave), далі читається лише формат v8.
 export function deserializeParty(json: string): Party {
-  const data = parseSave(json);
+  const data = migrateSave(parseSave(json));
   const g = data.state.geo;
   // П11.2: блок науки зі сейву (може бути відсутнім — сейви до Фази 11)
   const rsv = data.state.research;
@@ -1284,22 +1363,15 @@ export function deserializeParty(json: string): Party {
   const sv = data.state.intercept;
   const ic = sv !== undefined ? createIntercept({ rng: mulberry32(sv.rngState) }) : createIntercept(data.seed);
   if (sv !== undefined) {
-    // п19.3 (ADR-0161): v4 — перелік; один перехоплювач старих сейвів — id 1, регіон north — «Шпилі» (вузол)
-    // (у v1–v3 переліку не буває: поле не читається, крім першого запису за відсутності fighter — урок Т.205)
-    if (sv.fighters && hasRegions(data.version)) {
-      ic.fighters = sv.fighters.map((f) => ({ ...f, pos: { ...f.pos } }));
-    } else {
-      const one = sv.fighter ?? sv.fighters![0];
-      ic.fighters = [{ ...one, id: 1, region: 'north', pos: { ...one.pos } }];
-    }
+    // п19.3 (ADR-0161): перелік; сейв v4 до п19.3 — один перехоплювач (oneFighter; v1–v3 — у regionsV4)
+    ic.fighters = sv.fighters ? sv.fighters.map((f) => ({ ...f, pos: { ...f.pos } })) : [oneFighter(sv)];
     ic.probeHp = { ...sv.probeHp };
     ic.activeProbeId = sv.activeProbeId;
     ic.round = sv.round;
     ic.log = sv.log.slice();
   }
   // П8.2 (ADR-0033): відсутні поля (старі сейви) = «триває» + пресет «норма» (DEFAULT_PRESET).
-  const ccsv = data.state.campaign;
-  const cc = ccsv ?? { status: 'триває' as const, preset: DEFAULT_PRESET, score: null, victoryDay: null };
+  const cc = data.state.campaign!; // з v3 — обов'язкова (v1–v2 — threatV3)
   const soldiers = data.state.roster.soldiers.map((s) => ({ ...s, pos: { ...s.pos } }));
   // п20.6 (ADR-0170, аудит PR #533): профіль зброї «Кузні» — з каталогу за видачею, а не з сейва: зміна чисел
   // зброї (тут — «Град» ×0,6) діє і на вже видану в старих сейвах. «Гарт» — як у сейві (RIFLE не змінювався).
@@ -1308,8 +1380,6 @@ export function deserializeParty(json: string): Party {
     const w = entryOf(weaponOfSv, s.id)?.weapon;
     if (w !== undefined && isForgeWeapon(w)) s.weapon = weaponWith(w, entryOf(weaponOfSv, s.id)?.mod); // п29.8: з модулем
   }
-  // п16.2 (ADR-0147 п. 15): v1 — міграція кар'єр, v2 — копія (parseSave перевірив).
-  const careersSv = data.version !== SAVE_VERSION_V1 ? data.state.roster.careers : undefined;
   const party: Party = {
     seed: data.seed,
     geo,
@@ -1317,7 +1387,7 @@ export function deserializeParty(json: string): Party {
       soldiers,
       hired: data.state.roster.hired,
       hospital: { ...data.state.roster.hospital },
-      careers: careersSv !== undefined ? copyCareers(soldiers, careersSv) : migrateCareers(soldiers),
+      careers: copyCareers(soldiers, data.state.roster.careers!), // п16.2: з v2 — обов'язкові (v1 — careersV2)
     },
     econ: {
       money: data.state.econ.money,
@@ -1325,27 +1395,19 @@ export function deserializeParty(json: string): Party {
       log: data.state.econ.log.slice(),
     },
     intercept: ic,
-    // П8.2 (ADR-0033): відсутнє поле campaign (старі сейви) = «триває» і пресет «норма».
     campaign: {
       status: cc.status,
       preset: cc.preset,
       score: cc.score ? { ...cc.score } : null,
       victoryDay: cc.victoryDay,
-      // п18.3 (ADR-0153 п. 18): v3–v4 — копія; v1 / v2 — загроза з доби й виграних місій
-      ...(hasThreat(data.version)
-        ? {
-            defeatDay: cc.defeatDay ?? null,
-            threat: cc.threat as number,
-            threatCursor: cc.threatCursor as number,
-            ...campaignBattleFields(cc),
-          }
-        : migratedCampaign(geo)),
-      // п19.2 (ADR-0159 п. 14): v4 — копія; v1–v3 — довіра 100, курсор — кінець журналу
-      ...(hasRegions(data.version)
-        ? { regions: copyRegions(cc.regions as Regions), trustCursor: cc.trustCursor as number }
-        : migratedRegions(geo)),
-      // п23.4 (ADR-0192 п. 19): v6 — копія; v1–v5 — без інцидентів, розіграш — з поточної доби
-      incidents: hasIncidents(data.version) && cc.incidents !== undefined ? copyIncidents(cc.incidents) : migratedIncidents(geo),
+      // п18.3 (загроза, v1–v2 — threatV3), п19.2 (райони, v1–v3 — regionsV4), п23.4 (інциденти, v1–v5 — incidentsV6)
+      defeatDay: cc.defeatDay ?? null,
+      threat: cc.threat!,
+      threatCursor: cc.threatCursor!,
+      ...campaignBattleFields(cc),
+      regions: copyRegions(cc.regions!),
+      trustCursor: cc.trustCursor!,
+      incidents: copyIncidents(cc.incidents!),
       ...('second' in cc && cc.second !== undefined ? { second: copySecond(cc.second) } : {}), // п27.4 (ADR-0223)
       ...('allies' in cc && cc.allies !== undefined ? { allies: cc.allies.slice() } : {}), // п30.2 (ADR-0247)
       ...('doctrine' in cc && cc.doctrine !== undefined ? { doctrine: cc.doctrine } : {}), // п30.3 (ADR-0248)
@@ -1404,12 +1466,11 @@ export function deserializeParty(json: string): Party {
             ...(wsv.modded ? { modded: copyModded(wsv.modded) } : {}),
           }
         : createWorkshop(),
-    // п25.2 (ADR-0207 п. 14): v7 — копія плану; v1–v6 — модулі на типових місцях (без модулів — план нової партії)
-    base: hasBasePlan(data.version) ? copyBasePlan(data.state.base!) : planFromModules(data.state.modules),
+    base: copyBasePlan(data.state.base!), // п25.2: з v7 — обов'язковий (v1–v6 — basePlanV7)
     story: { seen: [], queue: [], cursor: 0 }, // нижче: копія v8 чи міграція (потрібна вся партія)
   };
-  // п27.2 (ADR-0220 п. 9, EARS 3): v8 — копія; v1–v7 — пройдені віхи показані без черги (migratedStory)
-  party.story = data.version === SAVE_VERSION ? copyStory(data.state.story!) : migratedStory(party);
+  // п27.2 (ADR-0220 п. 9, EARS 3): v8 — копія; v1–v7 — пройдені віхи показані без черги (storyV8, migratedStory)
+  party.story = data.state.story !== undefined ? copyStory(data.state.story) : migratedStory(party);
   reconcileLastingChoices(party); // #762: доктрина й покровитель — звірка з показаними картками
   // п29.9 (ADR-0243): надіта «Композитна броня» сейву до п29.9 стає важкою (броня «Панцира» — з кар'єри)
   migrateCompositeArmor(party.workshop, party.roster.soldiers, (id) =>
