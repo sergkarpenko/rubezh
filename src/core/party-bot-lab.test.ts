@@ -306,6 +306,7 @@ describe('п25.6 (ADR-0212): план бази бота — partyBotBaseStep, bo
     plan.places.fill({ kind: 'boiler', level: 1 });
     expect(botPlace(plan, 'post')).toBeUndefined();
     expect(botPlaceBonus(createBasePlan(), 0, 'lab')).toBe(false);
+    expect(botPlaceBonus(createBasePlan(), 0, 'forge')).toBe(false); // Т.503: явна гілка замість default
   });
 
   it('без поля — нічого; замовлення по черзі, одне будівництво за раз; «Алхімічна» — лише з алхіміком', () => {
