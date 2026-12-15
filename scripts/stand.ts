@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 // scripts/stand.ts — стенд терену бою (Т.146, кандидат процесу 124, Т.163): `drawNightTerrain` справжніми
 // ассетами (`assets/metro-bg.webp`, `assets/metro-tiles.png`) на мапі `makeTestMap` без решти гри — варіант
-// малювання канви перевіряти тут правкою `src/render.ts` чи `src/core/render-core.ts` у гілці (docs/agents/ui.md).
+// малювання канви перевіряти тут правкою `src/render-*.ts` чи `src/core/render-core.ts` у гілці (docs/agents/ui.md).
 // Поза збіркою гри: `npx vite --port 4180` з кореня клону, сторінка
 //   http://localhost:4180/rubezh/scripts/stand.html?seed=1&density=0.08&fog=0
 // seed і density — аргументи `makeTestMap` (поле 20 × 20); fog — стовпчик, з якого клітинки в тумані (0 — без

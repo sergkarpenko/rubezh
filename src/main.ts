@@ -6,6 +6,8 @@
 // src/core (ADR-0002) та анімаційним рушієм render.ts (ADR-0029). Історія
 // ітерацій — docs/workflow.md. DOM-ініціалізація — лише у браузері
 // (typeof document): node-середовище (vitest) імпортує модуль без побічних ефектів.
+// п53.12: стан шару застосунку — об'єкт app (src/ui/app-state.ts); ассети канви —
+// src/ui/canvas-assets.ts; вікна поверх гри — src/ui/overlays.ts.
 
 import { baseTick, hireCutPct, sensorRadar } from './core/base';
 import { tabStop } from './ui/tab-stop';
@@ -32,7 +34,7 @@ import { createHelp } from './ui/help';
 import { createJournal, type LogFilter } from './ui/journal';
 import { portraitHtml } from './ui/portrait';
 import { enemyFaceStyle } from './ui/enemy-menu';
-import { createLogBadge, type LogBadge } from './ui/log-badge';
+import { createLogBadge } from './ui/log-badge';
 // П11.7 (ADR-0059): звуковий шар — WebAudio синтезом кодом, модуль src/ui/audio.ts.
 import { createBattleVoice, createSound, unitLookup } from './ui/audio';
 import { createMusic, musicScene, musicVariant } from './ui/music';
@@ -50,9 +52,9 @@ import { createPanels, gateCell, inAirCombat, readyToIssue } from './ui/panels';
 import { BCELL, GCELL } from './ui/grid';
 // Т.43: зупинки кнопок часу («До події», «+1 доба») — модуль src/ui/time-control.ts.
 import { geoHotkey, isLogHotkey, isSpaceForEvent, runTime, type RunMode, type StopFacts } from './ui/time-control';
-import { createStopBanner, type StopBanner } from './ui/stop-banner';
+import { createStopBanner } from './ui/stop-banner';
 // Т.43: рядок «Наступний крок» (Т.80 — у заголовку «Геосцени») — модуль src/ui/next-step.ts.
-import { nextStep, renderNextStep, showStepTarget, type StepTarget } from './ui/next-step';
+import { nextStep, renderNextStep, showStepTarget } from './ui/next-step';
 import { initGoalStrip } from './ui/goal-strip';
 // пR.2 (ADR-0037): бойовище і флоу бою — модуль src/ui/battle.ts.
 import { createBattleUI, evacConfirmText, type BattleUIState } from './ui/battle';
@@ -67,24 +69,10 @@ import { FULL_VIEW, attachFieldZoom, cellAt } from './ui/field-zoom';
 // П6.8 (ADR-0029): анімаційний рушій — черга + rAF лише під час активних анімацій.
 // пR.3 (ADR-0038): рушій і фабрики анімацій — чиста логіка src/core/render-core.ts;
 // фабрика offscreen-канвасів — реєструється в шарі відображення (src/render.ts).
-import {
-  initPixelSprites,
-  initGeoIcons,
-  initGeoMap,
-  initGeoTower,
-  initGeoLights,
-  initDistrictFloors,
-  initDistrictTiles,
-  initBeyondTiles,
-  initBaseTiles,
-  initLowCover,
-  initMissionObjects,
-  initIncidentIcons,
-  initMetroMap,
-  initMetroTiles,
-  initUnitAtlas,
-  setCanvasTheme,
-} from './render';
+import { setCanvasTheme } from './render';
+import { createAppState } from './ui/app-state';
+import { loadCanvasAssets } from './ui/canvas-assets';
+import { FOCUSABLE, OVERLAY_ESC_CLOSE, OVERLAY_IDS, logModalOpen, overlayOpen } from './ui/overlays';
 import {
   AnimEngine,
   ANIM_MAX_FRAME_STEP_MS,
@@ -108,10 +96,10 @@ import { chooseStory, dismissStory, storyTick } from './core/story';
 import { createStoryCard } from './ui/story-card';
 // П12.2 (ADR-0065): каркас екранів і навігації — модуль src/ui/screens.ts;
 // тут — лише зв'язування з партією, панеллю збереження і «Як грати».
-import { createScreens, type Screens } from './ui/screens';
+import { createScreens } from './ui/screens';
 import { createSettings } from './ui/settings';
-import { createGeoTabs, type GeoTabs } from './ui/geo-tabs';
-import { createBaseView, type BaseView } from './ui/base-view';
+import { createGeoTabs } from './ui/geo-tabs';
+import { createBaseView } from './ui/base-view';
 import { initPanelFrame, setPanelFrameTheme } from './ui/panel-frame';
 import { createTheme } from './ui/theme';
 import { decorateIcons, decorateTabButtons } from './ui/tab-icons';
@@ -119,113 +107,12 @@ import { keepBattleInView } from './ui/battle-view';
 
 // пR.2 (ADR-0037): масштаб сітки (GCELL/BCELL) — спільний модуль src/ui/grid.ts.
 
-// П6.12 (ADR-0031): піксель-арт спрайти — фабрика offscreen-канвасів для
-// render.ts. Реєструється ДО першого рендера (нижче newParty(42) малює
-// геосцену — TDZ/порядок оголошень, урок у docs/workflow.md).
-initPixelSprites((w: number, h: number) => {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  return c;
-});
+// п53.12: стан шару застосунку — один явний об'єкт (src/ui/app-state.ts) замість змінних модуля.
+const app = createAppState();
 
-// П14.2 (ADR-0072): атлас спрайтів юнітів бою — ліниве завантаження (Image +
-// onload → прапорець завантаженості в render.ts). До завантаження і при
-// недоступності ассета (headless/офлайн) юніти малюються матрицями ADR-0031 —
-// обов'язковий фолбек, тести від ассета не залежать; без rAF-анімацій
-// (idle → 0 перерисовок, ADR-0029): наступний природний рендер підхопить атлас.
-initUnitAtlas((url, onLoad) => {
-  const probe = new Image();
-  probe.onload = () => {
-    onLoad(probe);
-  };
-  probe.src = url;
-});
-
-// Позафазна лінія «візуальні порівняння» (кандидат «Мегаполіс», крок 2,
-// ADR-0072): терен бою — цілісна картина підлоги + згенеровані стіна і
-// декори — той самий патерн лінивого завантаження (два джерела: фон
-// metro-bg.webp і атлас metro-tiles.png); фолбек при !loaded — чинні
-// два тони terrainShade (тести від ассета не залежать, сейви не
-// зачіпаються — ADR-0026).
-initMetroMap((url, onLoad) => {
-  const probe = new Image();
-  probe.onload = () => {
-    onLoad(probe);
-  };
-  probe.src = url;
-});
-initMetroTiles((url, onLoad) => {
-  const probe = new Image();
-  probe.onload = () => {
-    onLoad(probe);
-  };
-  probe.src = url;
-});
-// п29.6 (ADR-0240): фігури місій (генератор, вузол щита, лігво, техномант) — той самий патерн; без них — кодом.
-initMissionObjects((url, onLoad) => {
-  const probe = new Image();
-  probe.onload = () => {
-    onLoad(probe);
-  };
-  probe.src = url;
-});
-// п20.5 (ADR-0169): тайли низьких перешкод — той самий патерн; без них — ящик кодом (п20.2).
-initLowCover((url, onLoad) => {
-  const probe = new Image();
-  probe.onload = () => {
-    onLoad(probe);
-  };
-  probe.src = url;
-});
-// п23.7 (ADR-0198): тайли й підлоги районів — той самий патерн; без них — як до п23.7.
-const loadImage = (url: string, onLoad: (img: CanvasImageSource) => void): void => {
-  const probe = new Image();
-  probe.onload = () => {
-    onLoad(probe);
-  };
-  probe.src = url;
-};
-initDistrictTiles(loadImage);
-initDistrictFloors(loadImage);
-initBeyondTiles(loadImage); // п30.9 (ADR-0254): тайли й підлога «того боку»
-initIncidentIcons(loadImage); // п31.5 (Т.330): значки інцидентів на мапі з аркуша Gemini; без них — кодом
-initBaseTiles(loadImage); // п27.7 (ADR-0226): тайли й підлога штурму бази
-
-// Позафазна лінія «візуальні порівняння» (з п19.5 — картина «Живі береги», ADR-0163; з п21.2 —
-// картина мегаполіса, ADR-0176): фон геосцени — цілісна картина geo-map.webp та спрайт бази-радара (фолбек значка вузла) —
-// той самий патерн лінивого завантаження; фолбек — розклад GEO_LAYOUT
-// двома тонами (тести від ассета не залежать, сейви не зачіпаються — ADR-0026).
-initGeoMap((url, onLoad) => {
-  const probe = new Image();
-  probe.onload = () => {
-    onLoad(probe);
-  };
-  probe.src = url;
-});
-// п42.5 (Т.421, ADR-0281): кадри вогнів нічного міста — той самий патерн лінивого завантаження
-initGeoLights((url, onLoad) => {
-  const probe = new Image();
-  probe.onload = () => {
-    onLoad(probe);
-  };
-  probe.src = url;
-});
-initGeoTower((url, onLoad) => {
-  const probe = new Image();
-  probe.onload = () => {
-    onLoad(probe);
-  };
-  probe.src = url;
-});
-// п19.5 (ADR-0163): аркуш значків геосцени — той самий патерн; без нього — значки кодом.
-initGeoIcons((url, onLoad) => {
-  const probe = new Image();
-  probe.onload = () => {
-    onLoad(probe);
-  };
-  probe.src = url;
-});
+// П6.12 (ADR-0031), П14.2 (ADR-0072) і далі: ассети канви — ліниве завантаження (src/ui/canvas-assets.ts).
+// Реєструється ДО першого рендера (TDZ/порядок оголошень, урок у docs/workflow.md).
+loadCanvasAssets();
 
 // П14.6 (ADR-0072): рамка панелей 9-slice (assets/panel-frame.webp) — ліниве
 // завантаження, той самий патерн; фолбек при !loaded — чинна кодова рамка
@@ -256,9 +143,9 @@ const sound = createSound();
 // Сцену читає лише замиканням (на межі такту), стан гри не чіпає (ADR-0003)
 const music = createMusic({
   context: () => sound.context(),
-  scene: () => musicScene(!el('start-screen').classList.contains('hidden'), party !== null, ui.mission !== null),
+  scene: () => musicScene(!el('start-screen').classList.contains('hidden'), app.party !== null, ui.mission !== null),
   // п28.5 (ADR-0232): тема сцени — геосцена за годиною гри (удень «Ранок над затокою»), бій — за сідом місії
-  variant: (s) => musicVariant(s, party ? party.geo.minute : null, ui.mission),
+  variant: (s) => musicVariant(s, app.party ? app.party.geo.minute : null, ui.mission),
   audible: () => sound.enabled() && typeof document !== 'undefined' && document.visibilityState === 'visible',
   every: (cb, ms) => setInterval(cb, ms),
   cancel: (h) => clearInterval(h as ReturnType<typeof setInterval>),
@@ -289,7 +176,7 @@ const ambient = createAmbient({
   cancel: (h) => cancelAnimationFrame(h as number),
   now: () => performance.now(),
   visible: () => (typeof document === 'undefined' ? false : document.visibilityState === 'visible'),
-  active: () => partyOnScreen,
+  active: () => app.partyOnScreen,
   // вада «стрибок демона»: поки грає черга анімацій сцени, кадр малює її рушій — ambient не дублює перемальовку
   repaint: () => {
     if (ui.mission !== null ? anim.busy : geoAnim.busy) return;
@@ -305,7 +192,7 @@ function motion(anims: readonly Anim[]): Anim[] {
 }
 // Перемальовка активної сцени — кадр ambient-циклу і зміна «менше руху» (Т.143, ADR-0124)
 function repaintScene(): void {
-  if (party === null) return; // партії немає — 0 перерисовок (стартовий екран П12.2)
+  if (app.party === null) return; // партії немає — 0 перерисовок (стартовий екран П12.2)
   if (!el('start-screen').classList.contains('hidden')) return; // П14.7: ambient-цикл стартовий екран не малює (анімація стартового — CSS, ADR-0116)
   if (ui.mission !== null) battle.renderBattle();
   else panels.renderGeo();
@@ -318,7 +205,6 @@ function repaintScene(): void {
 // тут — лише зв'язування зі станом застосунку (party/mission) і анімаціями
 // перехоплення (П7.5). Створюється ДО newParty(42): adoptParty звідти
 // використовує journal.adopt (урок TDZ — див. docs/workflow.md).
-let faceNo = 0; // п52.2: префікси clipPath бюстів журналу — унікальні
 const journalUI = createJournal({
   geoLog: () => activeParty().geo.log,
   econLog: () => activeParty().econ.log,
@@ -351,39 +237,19 @@ const journalUI = createJournal({
     if (m === null || m.state.evacZone === undefined || m.state.evacZone.length === 0) return false;
     return m.state.units.some((u) => u.id === id && u.side === 'player' && u.objective !== true); // п29.4: не генератор
   },
-  onAdd: () => logBadge?.sync(), // Т.268 (ADR-0219), п39.3: число нових на пункті «Журнал» і крапка «Меню» — одразу
-  minute: () => party?.geo.minute ?? null, // п52.2 (аудит): стартовий екран без партії — запис без групи
+  onAdd: () => app.logBadge?.sync(), // Т.268 (ADR-0219), п39.3: число нових на пункті «Журнал» і крапка «Меню» — одразу
+  minute: () => app.party?.geo.minute ?? null, // п52.2 (аудит): стартовий екран без партії — запис без групи
   // п52.2 (ADR-0293): бюсти рядка пострілу — оперативник ростеру (portraitHtml), ворог — обличчя атласу; решта — рядок текстом
   unitFace: (id) => {
     const u = ui.mission?.state.units.find((x) => x.id === id);
     if (u === undefined || u.objective === true || id === 'anchor' || id === 'gen') return null;
-    if (u.side === 'player') return careerOf(activeParty().roster, id) === undefined ? null : portraitHtml(id, 24, 'jf' + faceNo++ + '-');
+    if (u.side === 'player')
+      return careerOf(activeParty().roster, id) === undefined ? null : portraitHtml(id, 24, 'jf' + app.faceNo++ + '-');
     return '<span class="j-ef" style="' + enemyFaceStyle(u.kind ?? 'demon', u.name) + '"></span>';
   },
 });
 const journal = journalUI.add; // виклики journal(text, cls, cat) у шарі застосунку без змін
 
-// Т.43: вікна поверх гри — поки хоч одне відкрите, пробіл час не рухає.
-// Т.128 (ADR-0117): «Збереження» — вікно save-dialog з пункту «Меню» (було вкладкою «Система»)
-const OVERLAY_IDS = [
-  'help-screen',
-  'game-menu',
-  'settings-dialog',
-  'save-dialog',
-  'new-game-dialog',
-  'scenario-dialog', // Т.218: «Сценарії для перевірки»
-  'exit-confirm',
-  'campaign-victory',
-  'campaign-defeat', // п18.5 (ADR-0157): екран поразки
-  'evac-confirm',
-  'role-dialog', // п16.4 (ADR-0147): вікно вибору ролі — Esc і клік поза ним його не закривають
-  'loadout-dialog', // п20.4 (ADR-0168): «Спорядження перед вильотом»
-  'story-card', // п27.3 (ADR-0222): сюжетна картка — Esc і клік поза нею не закривають (вибір чи «Далі»)
-];
-// Т.73: одна перевірка «відкрите вікно» (той самий OVERLAY_IDS, що й в обробнику пробілу нижче)
-function overlayOpen(): boolean {
-  return OVERLAY_IDS.some((id) => !el(id).classList.contains('hidden'));
-}
 // Т.414 (ADR-0280): рядки плашки зупинки — ті самі, що журнал написав про події тіку зупинки; одужання (рядка журналу
 // немає) — «У строю: ім'я «позивний»»
 function stopLines(p: Party, stop: StopFacts): string[] {
@@ -399,65 +265,22 @@ function stopLines(p: Party, stop: StopFacts): string[] {
   }
   return out;
 }
-// Т.414 (ADR-0280): журнал поза боєм — вікно поверх гри (клас ставить src/ui/log-badge.ts)
-function logModalOpen(): boolean {
-  return document.body.classList.contains('log-modal');
-}
-// Т.73: безпечна кнопка кожного вікна для Esc — у порядку, в якому Esc перебирає вікна (таблиця плану);
-// екрана перемоги кампанії (campaign-victory) тут немає — Esc його не закриває
-const OVERLAY_ESC_CLOSE: Record<string, string> = {
-  'loadout-dialog': 'btn-deploy-cancel', // п20.4: Esc — «Скасувати», бій не починається
-  'evac-confirm': 'btn-evac-no',
-  'exit-confirm': 'btn-exit-no',
-  'settings-dialog': 'settings-close',
-  'save-dialog': 'btn-save-close',
-  'help-screen': 'btn-help-close',
-  'game-menu': 'btn-menu-close',
-  'new-game-dialog': 'btn-new-game-cancel',
-  'scenario-dialog': 'btn-scenario-cancel', // Т.218
-};
-// Т.75: елементи, на які Tab ставить фокус (пастка фокусу у вікні)
-// Т.218: і `summary` («Додатково» в «Новій партії»)
-const FOCUSABLE = 'button, input, select, textarea, a[href], summary, [tabindex]:not([tabindex="-1"])';
-let gameOver = false; // банкрутство (ADR-0021): боєготових немає і грошей на найм немає; п18.3 — і поразка за загрозою
-let fromScenario = false; // Т.361 (аудит PR #709): партія з «Сценаріїв» — слот «Авто» не пишеться
-let partyOnScreen = false; // Т.58: партію показано (не стартовий екран) — лише тоді ambient-цикл стартує
-let victoryDismissed = false; // П8.3a: endless — гравець закрив екран перемоги і продовжує гру
-// П12.2 (ADR-0065): партія створюється лише вибором гравця на стартовому
-// екрані — до того її немає (стартовий екран живе без стану партії).
-let party: Party | null = null;
 // Доступ до партії з closures шару відображення: усі виклики відбуваються
 // лише в активній грі (стартовий екран панелі не рендерить); явний захист
 // від розсинхрону — помилка українською, без тихих undefined.
 function activeParty(): Party {
-  if (party === null) throw new Error('Партію не створено — дії доступні лише в активній грі');
-  return party;
+  if (app.party === null) throw new Error('Партію не створено — дії доступні лише в активній грі');
+  return app.party;
 }
-// П12.2 (ADR-0026): контрольна серіалізація на момент останнього створення/
-// збереження/завантаження; розбіжність = незбережені зміни (вихід — з
-// підтвердженням, сейв лише вручну). Детермінований стан (ADR-0003).
-let checkpoint: string | null = null;
 function hasUnsavedChanges(): boolean {
-  if (party === null || checkpoint === null) return false;
+  if (app.party === null || app.checkpoint === null) return false;
   // п24.5 (ADR-0204; кандидат 224 (б)): без ключів навчання — показ картки партію не «бруднить»
-  return progressSnapshot(party) !== checkpoint;
+  return progressSnapshot(app.party) !== app.checkpoint;
 }
-// П12.2 (ADR-0065): каркас екранів — створюється лише у браузері (контент
-// будує DOM); твердження про null страхують шари-зв'язки до ініціалізації.
-let screens: Screens | null = null;
-// Т.73: кнопка топбара («Меню»/«?»), що відкрила вікно; після закриття вікна фокус повертається на неї
-let topbarOpener: HTMLButtonElement | null = null;
 function focusTopbarOpener(): void {
-  if (topbarOpener === null || overlayOpen() || screens?.current() !== 'гра') return;
-  topbarOpener.focus();
+  if (app.topbarOpener === null || overlayOpen() || app.screens?.current() !== 'гра') return;
+  app.topbarOpener.focus();
 }
-// Смуга вкладок і значок журналу — посилання для renderAll; null до ініціалізації DOM (node-середовище тестів модулів).
-// п28.2: вкладок статус-колонки «Загін · Вузол» немає (ADR-0229).
-let geoTabs: GeoTabs | null = null; // п24.4 (ADR-0203): смуга вкладок геосцени на дотику
-let stopBanner: StopBanner | null = null; // Т.414 (ADR-0280): плашка зупинки часу під шапкою
-let logBadge: LogBadge | null = null; // Т.268 (ADR-0219), п28.2 (ADR-0229), п39.3: журнал поза боєм — з «Меню»
-let baseView: BaseView | null = null; // п25.3 (ADR-0209): картина бази «Місто · База» і вкладка «Вузол»
-let stepTarget: StepTarget | null = null; // Т.79: ціль рядка «Наступний крок» з останнього renderAll
 // пR.2 (ADR-0037): стан бою — явний об'єкт замість модульних let (мітигація
 // плану рефакторингу); ним спільно користуються модуль бою (src/ui/battle.ts)
 // і обробники вводу (нижче). Порядок оголошень — TDZ, див. docs/workflow.md.
@@ -508,7 +331,7 @@ const battle = createBattleUI(ui, {
   afterRender: () => tutorialObserve(), // п24.5 (ADR-0204): картки навчання бою — після кадру
   // п27.3 (аудит PR #591): перша перемога, втрата, звання, перемога над Брамою — у черзі одразу після бою, без тіку часу
   afterFinish: () => {
-    if (party !== null) storyTick(party, party.story);
+    if (app.party !== null) storyTick(app.party, app.party.story);
   },
   clock: () => performance.now(), // Т.432: тримання пози пострілу й пауза перед вікном результату — шкала міток rAF
 });
@@ -533,34 +356,34 @@ const input = createInput(ui, battle, {
 // п24.5 (ADR-0204; ADR-0200 п. 15): навчання — картки за першими подіями партії (src/ui/tutorial.ts).
 // Прапорці показу — у Party.hints (сейв v6), тумблер — localStorage; факти правил збирає tutorialObserve.
 const tutorial = createTutorial({
-  hints: () => party?.hints ?? null,
+  hints: () => app.party?.hints ?? null,
   overlayOpen,
   // #646: «Зонд» підсвічує «Операції» — журнал, розгорнутий значком на їхньому місці, згортається (як «Наступний крок»)
   reveal: (k) => {
-    if (k === 'tut-geo' && !overlayOpen() && logBadge?.open() === true && logBadge.on()) logBadge.setOpen(false);
+    if (k === 'tut-geo' && !overlayOpen() && app.logBadge?.open() === true && app.logBadge.on()) app.logBadge.setOpen(false);
   },
 });
 // п27.3 (ADR-0222): сюжетна картка — голова черги ядра на геосцені після інших вікон; картка навчання ховається під нею
 // (як під будь-яким вікном) і повертається після «Далі» — інакше час стояв би під карткою навчання (ADR-0222 п. 6)
 const story = createStoryCard({
-  getParty: () => (partyOnScreen ? party : null),
+  getParty: () => (app.partyOnScreen ? app.party : null),
   onShow: () => sound.play('story'), // п27.6 (ADR-0225)
   // аудит PR #591: і під час повітряного бою (на геосцені — вікно погоні) картка чекає
-  blocked: () => ui.mission !== null || overlayOpen() || (party !== null && inAirCombat(party)),
+  blocked: () => ui.mission !== null || overlayOpen() || (app.party !== null && inAirCombat(app.party)),
   dismiss: () => {
-    if (party === null) return;
+    if (app.party === null) return;
     // аудит PR #591: «Далі» без інших змін партію не «бруднить» (як показ картки навчання, 224 (б))
     const clean = !hasUnsavedChanges();
-    dismissStory(party.story);
-    if (clean) checkpoint = progressSnapshot(party);
+    dismissStory(app.party.story);
+    if (clean) app.checkpoint = progressSnapshot(app.party);
     renderAll();
     focusTopbarOpener();
   },
   choose: (option) => {
-    if (party === null) return;
-    chooseStory(party, party.story, option);
+    if (app.party === null) return;
+    chooseStory(app.party, app.party.story, option);
     // ризик ADR-0221: загроза й довіра вибору — тим самим ходом (campaignTick ідемпотентний у межах хвилини)
-    afterCampaign(party);
+    afterCampaign(app.party);
     renderAll();
     focusTopbarOpener();
   },
@@ -576,25 +399,23 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') 
 }
 const coarseQuery: MediaQueryList | null =
   typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(pointer: coarse)') : null;
-let tutBattle: { state: object; seen: number } | null = null; // курсор подій бою для карток
-let tutGeoSeen = 0; // курсор подій геосцени (погоня перехоплювача)
 function tutorialSeen(p: Party): void {
-  tutBattle = null;
-  tutGeoSeen = p.geo.log.length;
+  app.tutBattle = null;
+  app.tutGeoSeen = p.geo.log.length;
 }
 function tutorialObserve(): void {
-  const p = party;
-  if (p === null || !partyOnScreen) return;
+  const p = app.party;
+  if (p === null || !app.partyOnScreen) return;
   const m = ui.mission;
   const st = m?.state;
   let events: TutorialFacts['battleEvents'] = [];
   if (st !== undefined) {
-    if (tutBattle?.state !== st) tutBattle = { state: st, seen: 0 }; // новий бій — події з початку
-    events = st.log.slice(tutBattle.seen);
-    tutBattle.seen = st.log.length;
+    if (app.tutBattle?.state !== st) app.tutBattle = { state: st, seen: 0 }; // новий бій — події з початку
+    events = st.log.slice(app.tutBattle.seen);
+    app.tutBattle.seen = st.log.length;
   }
-  const geoNew = p.geo.log.slice(tutGeoSeen);
-  tutGeoSeen = p.geo.log.length;
+  const geoNew = p.geo.log.slice(app.tutGeoSeen);
+  app.tutGeoSeen = p.geo.log.length;
   // аудит PR #569: навчання вимкнено чи все показано — курсори зсунуто, решту фактів кадр за кадром не рахуємо
   if (!tutorial.enabled() || (tutorial.current() === null && tutorialComplete(p.hints, true))) {
     tutorial.observe(null);
@@ -635,7 +456,7 @@ function confirmLastEvac(name: string, yes: () => void): void {
     '<div class="dialog-actions"><button id="btn-evac-yes">Евакуювати</button><button id="btn-evac-no">Скасувати</button></div></div>';
   // п23.6 (ADR-0197, аудит PR #561): у місії інциденту — наслідок для інциденту, а не для зонда
   el('evac-confirm-text').textContent =
-    mission === null ? name : evacConfirmText(mission.state, mission.briefing.incident, name, mission.briefing.op, party?.campaign);
+    mission === null ? name : evacConfirmText(mission.state, mission.briefing.incident, name, mission.briefing.op, app.party?.campaign);
   box.classList.remove('hidden');
   el('btn-evac-no').focus(); // Т.71 (аудит): фокус у вікні, а не на плитці під ним
   const close = (go: boolean): void => {
@@ -681,19 +502,19 @@ const savePanel = createSavePanel({
   // контрольна точка незбережених змін — уже з нею)
   adoptLoaded: (p) => {
     storyTick(p, p.story);
-    party = adoptParty(p);
+    app.party = adoptParty(p);
   },
   // П12.2 (ADR-0026): вдалий сейв — нова контрольна точка незбережених змін
   onSaved: () => {
-    checkpoint = party === null ? null : progressSnapshot(party);
+    app.checkpoint = app.party === null ? null : progressSnapshot(app.party);
   },
   inBattle: () => ui.mission !== null,
   // Т.361 (рішення власника «Після кожної зміни»): «Авто» — лише для партії на екрані (не стартовий екран)
   // аудит PR #709: партії «Сценаріїв» — ні (ADR-0172 п. 4: збереження гравця не змінюються)
-  canAutosave: () => party !== null && partyOnScreen && !fromScenario,
+  canAutosave: () => app.party !== null && app.partyOnScreen && !app.fromScenario,
   // п19.4: будь-який перехоплювач у погоні чи бою (аудит PR #522)
   interceptBusy: () => activeParty().intercept.fighters.some((f) => f.status === 'погоня' || f.status === 'бій'),
-  isGameOver: () => gameOver,
+  isGameOver: () => app.gameOver,
   journal,
   renderAll,
   // Т.128 (рішення власника): успішне «Завантажити» закриває вікно — видно завантажену гру
@@ -709,26 +530,25 @@ const savePanel = createSavePanel({
 // журналом (drain*), анімацією геосцени (пульс радара) і запуском місії.
 // п20.4 (ADR-0165 п. 7, EARS 7; ADR-0168): «Запустити місію» і «Атакувати Браму Розриву» відкривають
 // вікно спорядження; бій — кнопкою «Висадити загін». Штурм бази (launchAssault) — бій одразу, як у v0.11.0.
-let loadoutOpener: string | null = null; // id кнопки, що відкрила вікно (фокус після «Скасувати»)
 const loadout = createLoadout({
   box: el('loadout-dialog'),
   getParty: () => activeParty(),
   journal: (text, cls) => journal(text, cls),
   renderAll: () => renderAll(),
   closed: () => {
-    if (loadoutOpener !== null) document.getElementById(loadoutOpener)?.focus();
+    if (app.loadoutOpener !== null) document.getElementById(app.loadoutOpener)?.focus();
   },
 });
 function openLoadout(go: () => void, target: BriefTarget): void {
   if (ui.mission !== null) return;
-  loadoutOpener = document.activeElement?.id || null;
+  app.loadoutOpener = document.activeElement?.id || null;
   loadout.open(go, target); // п35.3 (Т.360): смуга брифінгу — сцена типу місії
 }
 
 const panels = createPanels({
   getParty: () => activeParty(),
   inBattle: () => ui.mission !== null,
-  isGameOver: () => gameOver,
+  isGameOver: () => app.gameOver,
   journal,
   renderAll,
   launchMission: (probeId) => openLoadout(() => battle.launch(probeId), { kind: 'probe', probeId }), // п20.4: спершу вікно спорядження
@@ -748,15 +568,15 @@ const panels = createPanels({
   geoAnimNow: () => geoAnim.now,
   // Т.58: на стартовому екрані екран перемоги не показуємо — і коли невдале «Продовжити» перемальовує панелі
   // Т.432 (аудит PR #814): екран перемоги кампанії — після вікна результату фінального бою, не поверх його анімацій
-  victoryDismissed: () => victoryDismissed || !partyOnScreen || battle.resultPending(),
-  partyOnScreen: () => partyOnScreen, // п18.5 (аудит PR #516): екран поразки — лише над грою, не над стартовим
+  victoryDismissed: () => app.victoryDismissed || !app.partyOnScreen || battle.resultPending(),
+  partyOnScreen: () => app.partyOnScreen, // п18.5 (аудит PR #516): екран поразки — лише над грою, не над стартовим
   ambient, // П14.8: ефекти поверх кадру геосцени (ADR-0073)
   // п39.2 (ADR-0276 п. 2): посилання «Ангара» — картка «Кузні» на картині бази («База» на десктопі, вкладка «Вузол» на
   // дотику) і підсвітка кнопок замовлення перехоплювача
   openForge: () => {
-    if (!(geoTabs?.on() ?? false)) baseView?.setMode('base');
-    baseView?.openRoom('forge');
-    showStepTarget({ selector: '[id^="btn-order-interceptor-"]' }, (t) => geoTabs?.reveal(t));
+    if (!(app.geoTabs?.on() ?? false)) app.baseView?.setMode('base');
+    app.baseView?.openRoom('forge');
+    showStepTarget({ selector: '[id^="btn-order-interceptor-"]' }, (t) => app.geoTabs?.reveal(t));
   },
 });
 
@@ -796,17 +616,17 @@ const geoAnim = new AnimEngine({
 // і завантаженої партії. П12.2 (ADR-0026): точка прийняття — контрольна
 // серіалізація (незбережених змін на цей момент немає).
 function adoptParty(p: Party): Party {
-  fromScenario = false; // Т.361: нова чи завантажена партія — слот «Авто» знову пишеться (сценарій ставить true після)
+  app.fromScenario = false; // Т.361: нова чи завантажена партія — слот «Авто» знову пишеться (сценарій ставить true після)
   journalUI.adopt(p);
-  stopBanner?.hide(); // Т.414: плашка — про зупинку цієї партії
+  app.stopBanner?.hide(); // Т.414: плашка — про зупинку цієї партії
   // п18.3: поразка за загрозою (сейв) — гру закінчено, як банкрутство
-  gameOver = isBankrupt(p.econ, p.roster, p.campaign.preset, p.campaign.regions, hireCutPct(p.base)) || p.campaign.status === 'поразка';
-  victoryDismissed = false; // П8.3a: нова/завантажена партія — екран перемоги показується знову
-  checkpoint = progressSnapshot(p);
+  app.gameOver = isBankrupt(p.econ, p.roster, p.campaign.preset, p.campaign.regions, hireCutPct(p.base)) || p.campaign.status === 'поразка';
+  app.victoryDismissed = false; // П8.3a: нова/завантажена партія — екран перемоги показується знову
+  app.checkpoint = progressSnapshot(p);
   tutorial.reset(); // п24.5: нова чи завантажена партія — черга карток порожня
-  baseView?.reset(); // п25.3 (аудит PR #576): картка й підтвердження «Знести» попередньої партії — геть
+  app.baseView?.reset(); // п25.3 (аудит PR #576): картка й підтвердження «Знести» попередньої партії — геть
   tutorialSeen(p);
-  partyOnScreen = true; // Т.58: до ambient.start — гейт active
+  app.partyOnScreen = true; // Т.58: до ambient.start — гейт active
   ambient.start(); // П14.8: партія активна — ambient-цикл (гейти всередині; стартовий екран репейнт пропускає)
   return p;
 }
@@ -832,9 +652,9 @@ function unitName(id: string): string {
 // з подій intercept_move у логу — лог лише читається, geo.rng не витягується);
 // дублікат хвоста в черзі (кроки одного тіку дають однакові точки) — coalesce.
 function interceptAnims(e: InterceptEvent): Anim[] {
-  if (party === null) return []; // П12.2: події геосцени — лише в активній грі
+  if (app.party === null) return []; // П12.2: події геосцени — лише в активній грі
   if (e.type === 'intercept_move') {
-    const points = geoTrailPoints(party.geo.log);
+    const points = geoTrailPoints(app.party.geo.log);
     const queued = geoAnim.queued();
     const last = queued.at(-1);
     const same =
@@ -846,7 +666,7 @@ function interceptAnims(e: InterceptEvent): Anim[] {
     return [makeGeoTrailAnim(points)];
   }
   if (e.type !== 'intercept_round' || e.choice === 'відступ') return [];
-  const p = party;
+  const p = app.party;
   const probe = p.geo.probes.find((u) => u.id === p.intercept.activeProbeId);
   if (!probe) return [];
   const fpos = (fighterInBattle(p.intercept) ?? p.intercept.fighters[0]).pos; // п19.3: той, хто в бою
@@ -865,8 +685,8 @@ function interceptAnims(e: InterceptEvent): Anim[] {
 // Т.16: у повітряному бою час геосцени теж заморожено — тік нічого не робить
 // (і «+1 доба», що почалась до зустрічі, решту тіків не рахує).
 function partyTick(): void {
-  if (party === null || inAirCombat(party)) return;
-  const p = party;
+  if (app.party === null || inAirCombat(app.party)) return;
+  const p = app.party;
   if (startPendingAssault(p)) return; // п18.4: штурм, що чекає бою (сейв), — бій замість тіку
   // п18.2: радар 6 після «Пеленгу брами»; п23.2 (ADR-0193): бонус «Шпилі» і сенсори ангарів
   // п25.2 (ADR-0208): «Радарна» — радар вузла (sensorRadar)
@@ -900,8 +720,8 @@ function partyTick(): void {
       ])
     );
   }
-  if (!gameOver && isBankrupt(p.econ, p.roster, p.campaign.preset, p.campaign.regions, hireCutPct(p.base))) {
-    gameOver = true;
+  if (!app.gameOver && isBankrupt(p.econ, p.roster, p.campaign.preset, p.campaign.regions, hireCutPct(p.base))) {
+    app.gameOver = true;
     journal('✗ Банкрутство: немає боєготових оперативників і кредитів на вербування — партію програно.', 'lose', 'econ');
   }
 
@@ -916,8 +736,8 @@ function partyTick(): void {
 function afterCampaign(p: Party): void {
   campaignTick({ geo: p.geo, roster: p.roster, econ: p.econ, seed: p.seed }, p.campaign);
   storyTick(p, p.story); // п27.2 (ADR-0221): сюжетні картки — у черзі; показ і вибір — п27.3 (src/ui/story-card.ts)
-  if (!gameOver && p.campaign.status === 'поразка') {
-    gameOver = true;
+  if (!app.gameOver && p.campaign.status === 'поразка') {
+    app.gameOver = true;
     journal('✗ Загроза Розриву досягла 100 — партію програно.', 'lose');
   }
   startPendingAssault(p); // п18.4 (ADR-0156): поріг 60 / 75 / 90 — штурм бази одразу
@@ -929,7 +749,7 @@ function afterCampaign(p: Party): void {
 function startPendingAssault(p: Party): boolean {
   // аудит PR #515: у повітряному бою (interceptTick цього ж тіку) наземний бій не відкриваємо —
   // штурм чекає кінця повітряного і починається на початку наступного partyTick
-  if (gameOver || !p.campaign.assaultPending || ui.mission !== null || inAirCombat(p)) return false;
+  if (app.gameOver || !p.campaign.assaultPending || ui.mission !== null || inAirCombat(p)) return false;
   if (readySoldiers(p.roster).length === 0) {
     completeAssault(p, 'поразка');
     return false;
@@ -949,10 +769,9 @@ function startPendingAssault(p: Party): boolean {
 // і панелі — модуль panels, рендер бойовища — модуль battle (пR.2).
 // П12.2 (ADR-0065): без активної партії не рендеримо — стартовий екран
 // показує каркас екранів (screens.ts), панелі лишаються у початковому стані.
-let shownBattle = false; // п24.2: фокусна зона попереднього renderAll — бій чи геосцена
 function renderAll(): void {
   districtSound.sync(); // п27.6: бій почався чи скінчився — фон району за ним
-  if (party === null) return;
+  if (app.party === null) return;
   el('geo-panel').classList.toggle('hidden', ui.mission !== null);
   el('battle-panel').classList.toggle('hidden', ui.mission === null);
   // ADR-0027 (П6.3): у бою колонка стану приглушена й неактивна —
@@ -961,10 +780,10 @@ function renderAll(): void {
   // Т.32: розкладка бою (index.html) — колонку вузла сховано, поле вписане у вікно
   el('layout').classList.toggle('in-battle', ui.mission !== null);
   // п24.4 (ADR-0203): смуга вкладок геосцени — на дотику до 1100 px і не в бою (переносить і «Наступний крок»)
-  geoTabs?.sync(ui.mission !== null);
+  app.geoTabs?.sync(ui.mission !== null);
   // Т.43: одна порада за станом партії; у бою і після кінця гри рядок прихований
-  const step = nextStep(party, { inBattle: ui.mission !== null, gameOver });
-  stepTarget = step?.target ?? null; // Т.79: куди веде клік по рядку
+  const step = nextStep(app.party, { inBattle: ui.mission !== null, gameOver: app.gameOver });
+  app.stepTarget = step?.target ?? null; // Т.79: куди веде клік по рядку
   renderNextStep(el('next-step'), step?.text ?? null); // Т.97: префікс окремим span
   panels.renderCampaign();
   panels.renderGeo();
@@ -976,13 +795,13 @@ function renderAll(): void {
   // п25.3 (аудит PR #576): картина бази — після «Перехоплювачів» (#ictx повітряного бою вже показано чи сховано);
   // місце картини (панель мапи чи «Вузол») — у sync смуги вкладок вище (onChange); п25.4 — і картки лабораторії,
   // «Кузні» й «Алхімічної»
-  baseView?.render();
+  app.baseView?.render();
   if (ui.mission !== null) {
     closeRegionCard(); // бій — картка району не повертається після нього
     closeMapMenu(); // п42.4: і меню дій тапом
   }
   panels.renderRegions(); // п42.3 (ADR-0281, Р-А): картка району тапом по мапі (панель «Райони» прибрано)
-  renderMapMenu(party); // п42.4 (ADR-0281, Д-Б): меню дій тапом — з рядків «Операцій», що вже перемальовано вище
+  renderMapMenu(app.party); // п42.4 (ADR-0281, Д-Б): меню дій тапом — з рядків «Операцій», що вже перемальовано вище
   panels.renderFinances();
   panels.renderRoster();
   savePanel.autosave(); // Т.361: слот «Авто» — після кожної зміни партії на мапі (у бою і перехопленні — ні)
@@ -990,22 +809,22 @@ function renderAll(): void {
   // п24.4 (рішення власника «А. Сенсорна сітка на «Мапі»»): у смузі вкладок кнопки місії й перехоплення — на «Мапі»
   // (п28.2 — панель «Операції»); T.39: на «Загоні» — скільки предметів зі складу можна видати зараз (0 — у бою й після
   // банкрутства, як кнопки видачі в renderRoster). п28.2 (ADR-0228 п. 9): вкладок колонки «Загін · Вузол» немає
-  geoTabs?.setAttention('map', panels.nodeActions());
-  geoTabs?.setAttention('squad', ui.mission !== null || gameOver ? 0 : readyToIssue(party));
-  logBadge?.sync(ui.mission !== null); // Т.268, п39.3: число нових і крапка «Меню» — після записів цього renderAll
-  if (ui.mission !== null || gameOver) stopBanner?.hide(); // Т.414: у бою й після кінця гри плашки зупинки немає
+  app.geoTabs?.setAttention('map', panels.nodeActions());
+  app.geoTabs?.setAttention('squad', ui.mission !== null || app.gameOver ? 0 : readyToIssue(app.party));
+  app.logBadge?.sync(ui.mission !== null); // Т.268, п39.3: число нових і крапка «Меню» — після записів цього renderAll
+  if (ui.mission !== null || app.gameOver) app.stopBanner?.hide(); // Т.414: у бою й після кінця гри плашки зупинки немає
   if (ui.mission) battle.renderBattle();
   else {
     promptRole();
     story.sync(); // п27.3: сюжетна картка — після вікна ролі; до навчання, щоб картка навчання сховалась під нею
     tutorialObserve(); // п24.5: картки геосцени (у бою — після кадру, afterRender)
-    stopBanner?.place(); // Т.414 (аудит PR #790): шапка й картка навчання могли змінити висоту
+    app.stopBanner?.place(); // Т.414 (аудит PR #790): шапка й картка навчання могли змінити висоту
   }
   // п24.2 (ADR-0201; 185 (в)): після перемикання геосцена ↔ бій — поле бою чи «Наступний крок» у полі зору;
   // наприкінці renderAll — шапка бою і смуга загону вже на місці, поле там, де його побачить гравець
-  if (shownBattle !== (ui.mission !== null)) {
-    shownBattle = ui.mission !== null;
-    keepBattleInView(window, shownBattle);
+  if (app.shownBattle !== (ui.mission !== null)) {
+    app.shownBattle = ui.mission !== null;
+    keepBattleInView(window, app.shownBattle);
   }
 }
 
@@ -1017,8 +836,8 @@ function renderAll(): void {
 // сейв v4 із «Сержантами» без гілок — вікна після завантаження (рішення власника «Гравець у вікні»).
 function promptRole(): void {
   const box = el('role-dialog');
-  if (party === null || ui.mission !== null || !partyOnScreen || !box.classList.contains('hidden')) return;
-  const p = party;
+  if (app.party === null || ui.mission !== null || !app.partyOnScreen || !box.classList.contains('hidden')) return;
+  const p = app.party;
   const pending = (id: string): boolean => {
     const c = careerOf(p.roster, id);
     return c !== undefined && (awaitingRole(c) || awaitingBranch(c) !== null);
@@ -1053,13 +872,15 @@ function startNewParty(seed: number, preset: DifficultyPreset = 'норма'): v
   // аудит PR #603: «Грати знов» з екрана перемоги поверх банера бою (Брама, «Серце») — renderAll у battle.close ще зі
   // старою партією відкривав вікно ролі її підвищеного бійця над новою партією; як у exitToStart — партію знято з екрана
   // до battle.close (adoptParty ставить знову)
-  partyOnScreen = false;
+  app.partyOnScreen = false;
   battle.close();
   geoAnim.cancel(); // П6.9: нова партія — пульс старої бази не відтворюємо
-  party = newParty(seed, preset);
-  screens?.showGame();
+  app.party = newParty(seed, preset);
+  app.screens?.showGame();
   renderAll();
-  journal('Нова партія (сід ' + seed + ', складність «' + party.campaign.preset + '»). Рухайте час — сенсорна сітка шукає зонди Розриву.');
+  journal(
+    'Нова партія (сід ' + seed + ', складність «' + app.party.campaign.preset + '»). Рухайте час — сенсорна сітка шукає зонди Розриву.'
+  );
 }
 
 // Т.218 (рішення власника «7 віх, кнопка на старті»): сценарій для перевірки — партію з фіксованого
@@ -1072,16 +893,16 @@ function startScenario(id: ScenarioId): boolean {
   } catch {
     return false;
   }
-  partyOnScreen = false; // аудит PR #603: як у startNewParty — вікно ролі старої партії не відкривається
+  app.partyOnScreen = false; // аудит PR #603: як у startNewParty — вікно ролі старої партії не відкривається
   battle.close();
   geoAnim.cancel();
-  party = adoptParty(p);
-  fromScenario = true; // Т.361: до renderAll — слот «Авто» гравця сценарій не затирає
+  app.party = adoptParty(p);
+  app.fromScenario = true; // Т.361: до renderAll — слот «Авто» гравця сценарій не затирає
   tutorial.skip(); // п24.5 (ADR-0204): у партіях «Сценаріїв» навчання не показується
   renderAll();
   // п22.8 (ADR-0190): перший показ підказки (hints) на рендері міняє партію — контрольна точка сценарію
   // після рендера, інакше вихід без змін питав би «Незбережені зміни» (віха «Перед Брамою» з погонею)
-  checkpoint = progressSnapshot(party);
+  app.checkpoint = progressSnapshot(app.party);
   const sc = SCENARIOS.find((s) => s.id === id);
   journal(
     `Сценарій «${sc?.title ?? id}» (сід ${sc?.seed ?? '?'}, складність «${p.campaign.preset}», доба ${geoDay(p.geo)}): партію до віхи довів бот.`
@@ -1099,11 +920,11 @@ function continueGame(): boolean {
   // startNewParty: інакше завантаження мовчки не відбувається (панель у бою не вантажить)
   battle.close();
   geoAnim.cancel(); // Т.48: як у startNewParty — анімації покинутої партії поверх завантаженої не відтворюємо
-  const before = party;
+  const before = app.party;
   savePanel.load(slot); // adoptParty + renderAll + журнал «Завантажено: слот N»
   // Т.48: невдале завантаження (слот не розібрано) партії не міняє — лишаємось на
   // стартовому екрані, а не показуємо геосцену покинутої партії
-  return party !== null && party !== before;
+  return app.party !== null && app.party !== before;
 }
 
 // Т.48 (рішення власника 16.11.2026 «Зупиняти все»): вихід на стартовий екран зупиняє
@@ -1114,14 +935,14 @@ function continueGame(): boolean {
 function exitToStart(): void {
   // Т.58: повернення вкладки з фону і тумблер налаштувань ambient на стартовому екрані не будять;
   // п16.4 (аудит PR #501): до battle.close — його renderAll не відкриває вікно ролі над стартовим екраном
-  partyOnScreen = false;
+  app.partyOnScreen = false;
   if (ui.mission !== null) battle.close();
   geoAnim.cancel();
   ambient.pause();
   tutorial.reset(); // п24.5: картку над стартовим екраном не лишаємо
   el('campaign-victory').classList.add('hidden'); // Т.58: вихід з екрана перемоги — екран не лишається поверх стартового
   el('campaign-defeat').classList.add('hidden'); // п18.5: так само екран поразки
-  screens?.showStart();
+  app.screens?.showStart();
 }
 
 // пR.2 (ADR-0037): у node-середовищі (vitest) DOM відсутній — ініціалізацію
@@ -1129,7 +950,7 @@ function exitToStart(): void {
 if (typeof document !== 'undefined') {
   el('btn-tick').onclick = () => {
     if (!ui.mission && !story.pending()) {
-      stopBanner?.hide(); // Т.414: час рушив — плашка попередньої зупинки зникає
+      app.stopBanner?.hide(); // Т.414: час рушив — плашка попередньої зупинки зникає
       partyTick();
       renderAll();
     }
@@ -1137,21 +958,21 @@ if (typeof document !== 'undefined') {
   // Т.43 (рішення власника 15.11.2026): «+1 доба» зупиняється на виявленні й
   // приземленні зонда, «До події» — на всіх шести подіях (src/ui/time-control.ts).
   const runClock = (mode: RunMode): void => {
-    if (ui.mission || party === null) return;
-    const p = party;
-    stopBanner?.hide(); // Т.414: час рушив — плашка попередньої зупинки зникає
+    if (ui.mission || app.party === null) return;
+    const p = app.party;
+    app.stopBanner?.hide(); // Т.414: час рушив — плашка попередньої зупинки зникає
     let stop = null as StopFacts | null; // задає onStop у прогоні
     // п27.3 (рішення власника «Стоїть»): поки в черзі сюжетна картка, час геосцени стоїть
     runTime(
       mode,
       p,
       partyTick,
-      () => ui.mission !== null || gameOver || inAirCombat(p) || story.pending(),
+      () => ui.mission !== null || app.gameOver || inAirCombat(p) || story.pending(),
       (f) => (stop = f)
     );
     renderAll(); // журнал пише рядки подій прогону — плашка бере ті самі
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- п53.3: прогін міг відкрити бій (ui.mission) — звуження tsc після виклику не скидає
-    if (stop !== null && ui.mission === null && !gameOver) stopBanner?.show(geoClock(p.geo), stopLines(p, stop));
+    if (stop !== null && ui.mission === null && !app.gameOver) app.stopBanner?.show(geoClock(p.geo), stopLines(p, stop));
   };
   el('btn-day').onclick = () => runClock('day');
   el('btn-event').onclick = () => runClock('event');
@@ -1164,14 +985,14 @@ if (typeof document !== 'undefined') {
     if (ev.key === 'Tab') keyboardFocus = true;
     // Т.414 (ADR-0280): L — журнал поза боєм (вікно поверх гри); вдруге — закрити. Під іншим вікном не діє.
     if (isLogHotkey(ev)) {
-      if (party === null || screens?.current() !== 'гра' || ui.mission || overlayOpen() || logBadge?.on() !== true) return;
+      if (app.party === null || app.screens?.current() !== 'гра' || ui.mission || overlayOpen() || app.logBadge?.on() !== true) return;
       ev.preventDefault();
-      logBadge.toggle();
+      app.logBadge.toggle();
       return;
     }
     const hotkey = geoHotkey(ev);
     if (hotkey === null && !isSpaceForEvent(ev, keyboardFocus)) return;
-    if (party === null || screens?.current() !== 'гра') return;
+    if (app.party === null || app.screens?.current() !== 'гра') return;
     if (overlayOpen()) return; // Т.43; Т.73: та сама перевірка overlayOpen()
     if (logModalOpen()) return; // Т.414: під вікном журналу час не рушить
     if (hotkey !== null) {
@@ -1204,74 +1025,74 @@ if (typeof document !== 'undefined') {
   // п30.7 (ADR-0252; ADR-0246 EARS 7): після «Серця» «Грати далі» веде в третю мету «По той бік».
   // п33.3 (ADR-0265 п. 1): після третьої перемоги «Грати далі» немає — «Нова гра+» чи «Тримати місто».
   el('btn-continue').onclick = () => {
-    if (party === null) return; // екран перемоги живе лише в активній грі
-    const second = canEnterSecondGoal(party.campaign);
-    const third = !second && canEnterThirdGoal(party.campaign);
-    const score = victoryScore(party).total; // до входу в другу мету — зафіксований рахунок (аудит PR #592)
-    if (second) enterSecondGoal(party);
-    else if (third) enterThirdGoal(party);
-    victoryDismissed = !second && !third; // ранні сейви «перемога» без мети; після третьої перемоги кнопку сховано (п33.3)
+    if (app.party === null) return; // екран перемоги живе лише в активній грі
+    const second = canEnterSecondGoal(app.party.campaign);
+    const third = !second && canEnterThirdGoal(app.party.campaign);
+    const score = victoryScore(app.party).total; // до входу в другу мету — зафіксований рахунок (аудит PR #592)
+    if (second) enterSecondGoal(app.party);
+    else if (third) enterThirdGoal(app.party);
+    app.victoryDismissed = !second && !third; // ранні сейви «перемога» без мети; після третьої перемоги кнопку сховано (п33.3)
     journal('Перемогу зафіксовано (рахунок ' + score + '). Партію продовжено.', 'win');
     renderAll();
   };
   // п33.3 (ADR-0265 п. 1, 4): «Тримати місто» після третьої перемоги — місто живе далі, вороги сильнішають з добами
   el('btn-hold-city').onclick = () => {
-    if (party === null || !canHoldCity(party.campaign)) return;
-    const score = victoryScore(party).total; // рахунок третьої перемоги — до входу (як «Грати далі»)
-    enterHoldCity(party);
-    victoryDismissed = false;
+    if (app.party === null || !canHoldCity(app.party.campaign)) return;
+    const score = victoryScore(app.party).total; // рахунок третьої перемоги — до входу (як «Грати далі»)
+    enterHoldCity(app.party);
+    app.victoryDismissed = false;
     journal('Перемогу зафіксовано (рахунок ' + score + '). Партію продовжено.', 'win');
     renderAll();
   };
   // п36.7 (ADR-0270 п. 1): «Зрада в місті» після третьої перемоги — та сама партія, культ і розслідування
   el('btn-betrayal').onclick = () => {
-    if (party === null || !canEnterBetrayal(party.campaign)) return;
-    const score = victoryScore(party).total; // рахунок третьої перемоги — до входу (як «Тримати місто»)
-    enterBetrayal(party);
-    victoryDismissed = false;
+    if (app.party === null || !canEnterBetrayal(app.party.campaign)) return;
+    const score = victoryScore(app.party).total; // рахунок третьої перемоги — до входу (як «Тримати місто»)
+    enterBetrayal(app.party);
+    app.victoryDismissed = false;
     journal('Перемогу зафіксовано (рахунок ' + score + '). Партію продовжено.', 'win');
-    afterCampaign(party); // подія входу — у журнал, картка входу — у чергу
+    afterCampaign(app.party); // подія входу — у журнал, картка входу — у чергу
     renderAll();
   };
   // п40.3 (ADR-0277 п. 1): «Облога міста» після третьої перемоги (і після «Зради») — та сама партія, 10 діб облоги
   el('btn-siege').onclick = () => {
-    if (party === null || !canEnterSiege(party.campaign)) return;
-    const score = victoryScore(party).total; // рахунок останньої перемоги — до входу (як «Зрада в місті»)
-    enterSiege(party);
-    victoryDismissed = false;
+    if (app.party === null || !canEnterSiege(app.party.campaign)) return;
+    const score = victoryScore(app.party).total; // рахунок останньої перемоги — до входу (як «Зрада в місті»)
+    enterSiege(app.party);
+    app.victoryDismissed = false;
     journal('Перемогу зафіксовано (рахунок ' + score + '). Партію продовжено.', 'win');
-    afterCampaign(party); // подія входу — у журнал, картка входу — у чергу
+    afterCampaign(app.party); // подія входу — у журнал, картка входу — у чергу
     renderAll();
   };
   // п33.2 (ADR-0265 п. 1–3): «Нова гра+» після третьої перемоги — нова партія з ветеранами й протоколами, щабель +1
   el('btn-ng-plus').onclick = () => {
-    if (party === null || !canStartNewGamePlus(party.campaign)) return;
-    const next = createNewGamePlus(party);
-    partyOnScreen = false; // як у startNewParty (аудит PR #603)
+    if (app.party === null || !canStartNewGamePlus(app.party.campaign)) return;
+    const next = createNewGamePlus(app.party);
+    app.partyOnScreen = false; // як у startNewParty (аудит PR #603)
     battle.close();
     geoAnim.cancel();
-    party = adoptParty(next);
-    screens?.showGame();
+    app.party = adoptParty(next);
+    app.screens?.showGame();
     renderAll();
     // аудит п33.2: рядок журналу — наявний текст нової партії (startNewParty) і погоджене «НГ+1» (ADR-0265 п. 7)
     journal('Нова партія (сід ' + next.seed + ', складність «' + next.campaign.preset + '»). НГ+' + ngTier(next.campaign) + '.');
   };
   // Т.58 (рішення власника 17.11.2026 «Третя кнопка»): вихід з екрана перемоги — той самий шлях, що «На стартовий екран» у меню
-  el('btn-victory-exit').onclick = () => screens?.requestExit();
+  el('btn-victory-exit').onclick = () => app.screens?.requestExit();
   // п18.5 (ADR-0157; рішення власника «А. Два вікна + зупинка»): екран поразки — ті самі дві дії
   el('btn-defeat-again').onclick = () => startNewParty(42);
-  el('btn-defeat-exit').onclick = () => screens?.requestExit();
+  el('btn-defeat-exit').onclick = () => app.screens?.requestExit();
   // п18.5 (рішення власника «А. Кодом»): тап по порталу Брами на геосцені = «▶ Атакувати Браму Розриву»; п42.3 — інший тап
   // по мапі відкриває картку району (src/ui/region-card.ts)
   el('geo').addEventListener('click', (ev) => {
-    if (party === null || ui.mission !== null) return;
+    if (app.party === null || ui.mission !== null) return;
     // п27.4 (ADR-0223): той самий портал у другій меті — «▶ Атакувати Серце Розриву»
     const btn = (document.getElementById('btn-gate') ?? document.getElementById('btn-heart')) as HTMLButtonElement | null;
     const cv = el<HTMLCanvasElement>('geo');
     const r = cv.getBoundingClientRect();
     if (r.width === 0 || r.height === 0) return;
     const c = cellFromPoint(ev.clientX, ev.clientY, r, cv); // GCELL = BCELL (src/ui/grid.ts)
-    const g = gateCell(party);
+    const g = gateCell(app.party);
     if (btn !== null && !btn.disabled && c.x === g.x && c.y === g.y) {
       closeRegionCard();
       closeMapMenu();
@@ -1282,17 +1103,17 @@ if (typeof document !== 'undefined') {
     const at = { x: ev.clientX - s.left, y: ev.clientY - s.top };
     // п42.4 (ADR-0281, Д-Б): тап по зонду, інциденту чи ангару — меню з кнопками його рядка «Операцій» біля об'єкта
     // (на телефоні — знизу); ангар без дій — далі, картка району
-    const o = objectAtPoint(party, ev.clientX, ev.clientY, r, cv);
-    if (o !== null && openMapMenu(party, o, at)) return;
+    const o = objectAtPoint(app.party, ev.clientX, ev.clientY, r, cv);
+    if (o !== null && openMapMenu(app.party, o, at)) return;
     closeMapMenu();
     // п42.3 (ADR-0281, Р-А): тап по району — картка району біля точки (на телефоні — знизу); той самий район — закрити
     const id = regionAtPoint(ev.clientX, ev.clientY, r, cv);
     if (id === null) return;
-    openRegionCard(party, id, at);
+    openRegionCard(app.party, id, at);
   });
   // Escape відкритого вікна (Т.73) — його: картку району й меню дій він не закриває
   const escOwned = (): boolean => logModalOpen() || Object.keys(OVERLAY_ESC_CLOSE).some((id) => !el(id).classList.contains('hidden'));
-  initRegionCard({ getParty: () => party, onMap: () => party !== null && ui.mission === null, overlayOpen: escOwned });
+  initRegionCard({ getParty: () => app.party, onMap: () => app.party !== null && ui.mission === null, overlayOpen: escOwned });
   initMapMenu({ overlayOpen: escOwned });
   // П4.5 (ADR-0021): найм солдата — списання грошей, новобранець у кінець ростеру
   el('btn-hire').onclick = () => {
@@ -1306,36 +1127,36 @@ if (typeof document !== 'undefined') {
     }
   };
   // п24.4 (ADR-0203): смуга вкладок геосцени на дотику — кнопки й медіазапит (src/ui/geo-tabs.ts)
-  geoTabs = createGeoTabs({
+  app.geoTabs = createGeoTabs({
     onChange: () => {
-      baseView?.place(geoTabs?.on() ?? false);
-      logBadge?.sync(); // п28.3: смуга вкладок — розгорнутий журнал на весь екран, поза нею — на місці «Операцій»
+      app.baseView?.place(app.geoTabs?.on() ?? false);
+      app.logBadge?.sync(); // п28.3: смуга вкладок — розгорнутий журнал на весь екран, поза нею — на місці «Операцій»
     },
     onTab: () => {
-      if (logBadge?.open() === true && logBadge.on()) logBadge.setOpen(false); // п28.3: вкладка закриває журнал
+      if (app.logBadge?.open() === true && app.logBadge.on()) app.logBadge.setOpen(false); // п28.3: вкладка закриває журнал
     },
   });
   // Т.268 (ADR-0219), п28.3 (ADR-0230): компоновка журналу поза боєм, «Місто · База» у заголовку на дотику; п39.3
   // (ADR-0276 п. 3): журнал відкривається пунктом «Журнал» у «Меню», число нових — на пункті, крапка — на «Меню»
-  logBadge = createLogBadge({
+  app.logBadge = createLogBadge({
     unread: () => journalUI.unread(),
     markRead: () => journalUI.markRead(),
-    tabbed: () => geoTabs?.on() ?? false,
-    onOpen: () => stopBanner?.hide(), // Т.422 (#792): і клавіша L, і пункт «Журнал» у «Меню» ховають плашку зупинки
+    tabbed: () => app.geoTabs?.on() ?? false,
+    onOpen: () => app.stopBanner?.hide(), // Т.422 (#792): і клавіша L, і пункт «Журнал» у «Меню» ховають плашку зупинки
   });
-  stopBanner = createStopBanner({ openJournal: () => logBadge?.setOpen(true) });
+  app.stopBanner = createStopBanner({ openJournal: () => app.logBadge?.setOpen(true) });
   // п25.3 (ADR-0209): картина бази; док — до «Перехоплювачів» (рішення власника Т.257), «Лабораторія» / «Кузня» —
   // до своїх панелей колонки «Вузол» (до п25.4); тут лише зв'язування зі станом і журналом
-  baseView = createBaseView({
-    getParty: () => party, // поза партією (стартовий екран, поворот iPad) картина не малюється
-    busy: () => ui.mission !== null || gameOver,
+  app.baseView = createBaseView({
+    getParty: () => app.party, // поза партією (стартовий екран, поворот iPad) картина не малюється
+    busy: () => ui.mission !== null || app.gameOver,
     journal,
     renderAll,
     showFighters: () => {
       // аудит PR #576: на дотику вибір «Місто · База» десктопа не чіпаємо (вкладку «Мапа» відкриває reveal);
       // підсвічується панель «Перехоплювачі» (з п39.2 — «Ангар», ADR-0276 п. 2), а не її перша кнопка
-      if (!(geoTabs?.on() ?? false)) baseView?.setMode('city');
-      showStepTarget({ selector: 'section.panel:has(> #fighter)' }, (t) => geoTabs?.reveal(t));
+      if (!(app.geoTabs?.on() ?? false)) app.baseView?.setMode('city');
+      showStepTarget({ selector: 'section.panel:has(> #fighter)' }, (t) => app.geoTabs?.reveal(t));
     },
   });
   // Т.79: клік по рядку «Наступний крок» показує кнопку дії (вкладка, прокрутка, підсвітка, фокус);
@@ -1344,13 +1165,13 @@ if (typeof document !== 'undefined') {
     // п25.4 (ADR-0210): замовлення «Кузні» — у картці на картині бази: «База» на десктопі, картка з виробом
     // аудит PR #577: під час повітряного бою (#ictx) картина бази схована — вигляд не чіпаємо
     const air = !el('ictx').classList.contains('hidden');
-    if (stepTarget?.room !== undefined && !air) {
-      if (!(geoTabs?.on() ?? false)) baseView?.setMode('base');
-      baseView?.openRoom(stepTarget.room.kind, stepTarget.room.item);
+    if (app.stepTarget?.room !== undefined && !air) {
+      if (!(app.geoTabs?.on() ?? false)) app.baseView?.setMode('base');
+      app.baseView?.openRoom(app.stepTarget.room.kind, app.stepTarget.room.item);
     }
     // аудит PR #602: журнал, відкритий значком, лежить на місці «Операцій» — кнопку дії під ним не видно; закрити
-    if (stepTarget !== null && logBadge?.open() === true && logBadge.on()) logBadge.setOpen(false);
-    if (stepTarget !== null) showStepTarget(stepTarget, (t) => geoTabs?.reveal(t));
+    if (app.stepTarget !== null && app.logBadge?.open() === true && app.logBadge.on()) app.logBadge.setOpen(false);
+    if (app.stepTarget !== null) showStepTarget(app.stepTarget, (t) => app.geoTabs?.reveal(t));
   };
   // П14.6 (ADR-0072): іконки фільтрів журналу (до п28.2 — і вкладок «Загін»/«Вузол» статус-колонки) — векторні, з src/ui/icons.ts (Т.123, ADR-0114), узгоджені
   // з тулбаром; svg перед текстом, контракти кнопок не змінюються.
@@ -1497,7 +1318,7 @@ if (typeof document !== 'undefined') {
         return;
       }
     }
-    if (logModalOpen()) logBadge?.setOpen(false); // Т.414: Esc закриває вікно журналу, як «✕»
+    if (logModalOpen()) app.logBadge?.setOpen(false); // Т.414: Esc закриває вікно журналу, як «✕»
   });
   // Т.75: пастка фокусу — Tab і Shift+Tab ходять по колу всередині відкритого вікна (вікно — за порядком Esc)
   document.addEventListener('keydown', (ev) => {
@@ -1557,7 +1378,7 @@ if (typeof document !== 'undefined') {
     battle.renderBattle();
   };
   el('btn-help').onclick = () => {
-    topbarOpener = el<HTMLButtonElement>('btn-help'); // Т.73: запам'ятати кнопку топбара, що відкрила вікно
+    app.topbarOpener = el<HTMLButtonElement>('btn-help'); // Т.73: запам'ятати кнопку топбара, що відкрила вікно
     stopAutoForWindow();
     help.open();
   };
@@ -1614,7 +1435,7 @@ if (typeof document !== 'undefined') {
   // П12.2 (ADR-0065): каркас екранів — зв'язування з панеллю збереження
   // («Продовжити» — останній активний слот, ADR-0026), «Як грати» (help.ts
   // без змін) і стартом нової партії (сід + складність з діалогу).
-  screens = createScreens({
+  app.screens = createScreens({
     version: __APP_VERSION__, // ADR-0054: версія — константа зборки (урок П9.1)
     hasSaves: () => savePanel.isStorageOk() && savePanel.latestSlot() !== null,
     continueDisabledReason: () => {
@@ -1637,17 +1458,17 @@ if (typeof document !== 'undefined') {
     onExitToStart: exitToStart,
   });
   el('btn-menu').onclick = () => {
-    topbarOpener = el<HTMLButtonElement>('btn-menu'); // Т.73: запам'ятати кнопку топбара, що відкрила вікно
+    app.topbarOpener = el<HTMLButtonElement>('btn-menu'); // Т.73: запам'ятати кнопку топбара, що відкрила вікно
     stopAutoForWindow();
-    screens?.openMenu();
+    app.screens?.openMenu();
   };
   // п39.3 (ADR-0276 п. 3): пункт «Журнал» — вікно меню закривається, журнал розгортається (поза боєм — з фільтрами на
   // місці «Операцій», на смузі вкладок — на весь екран; у бою — журнал-смуга поверх карти); фокус — на «✕» / «Згорнути»
   el('btn-menu-log').onclick = () => {
-    screens?.closeMenu();
+    app.screens?.closeMenu();
     // у бою журнал без «Розгорнути» (стовпчик поруч із полем на широкому вікні, смуга під полем на телефоні) — лише
     // показати його; фокус — на «Меню», звідки відкривали, а не на схований пункт (аудит PR #749)
-    if (logBadge?.on() === true || getComputedStyle(el('btn-log-expand')).display !== 'none') logBadge?.setOpen(true);
+    if (app.logBadge?.on() === true || getComputedStyle(el('btn-log-expand')).display !== 'none') app.logBadge?.setOpen(true);
     else {
       el('journal').scrollIntoView({ block: 'nearest' });
       el<HTMLButtonElement>('btn-menu').focus({ preventScroll: true });
@@ -1664,6 +1485,6 @@ if (typeof document !== 'undefined') {
   // ADR-0065: сторінка → стартовий екран; партія не створюється до вибору
   // гравця (журнал старту партії — у startNewParty). Перший візит (П9.1)
   // показує «Як грати» поверх стартового екрана.
-  screens.showStart();
+  app.screens.showStart();
   if (!savePanel.isStorageOk()) journal('✗ Сховище недоступне — збереження вимкнено (приватний режим?).', 'lose');
 }
