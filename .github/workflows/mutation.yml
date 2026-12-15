@@ -172,7 +172,7 @@ jobs:
             {
               echo "Частина ${{ matrix.shard }}, incremental:"
               echo '```'
-              grep -A2 'Incremental report:' stryker.log || echo 'рядка «Incremental report» немає'
+              grep -A3 'Incremental report:' stryker.log || echo 'рядка «Incremental report» немає'
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
