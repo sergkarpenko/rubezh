@@ -14,6 +14,8 @@ import { SCENARIOS, type ScenarioId } from '../core/scenarios';
 import { el } from './dom';
 import { esc } from './enemy-menu';
 import { storySceneUrl } from './story-card';
+import { t, type Key } from './i18n';
+import { START_UK } from './i18n/uk/start';
 import logoUrl from '../../assets/logo.webp';
 import startBgUrl from '../../assets/start-bg.webp';
 
@@ -67,21 +69,21 @@ function startScreenHtml(version: string): string {
     // поза стеком меню: над кнопками воно накривало підпис під логотипом (кандидат 63 (а))
     '<p class="start-note hidden" id="start-note" role="status"></p>' +
     '<div class="start-hero">' +
-    '<h1 class="start-logo" id="start-logo"><span class="start-logo-text">РУБІЖ</span></h1>' +
+    `<h1 class="start-logo" id="start-logo"><span class="start-logo-text">${t('start.logo')}</span></h1>` +
     // п21.7 (рішення власника «…міста проти Розриву»): слова словника сетингу, дія — в одному місті
-    '<p class="start-tagline">Остання лінія оборони міста проти Розриву</p>' +
+    `<p class="start-tagline">${t('start.tagline')}</p>` +
     '</div>' +
     '<div class="start-menu">' +
-    '<button id="btn-start-new">Нова партія</button>' +
-    '<button id="btn-start-continue">Продовжити</button>' +
-    '<button id="btn-start-settings" title="Налаштування гри — зберігаються у браузері">Налаштування</button>' +
-    '<button id="btn-start-help">Як грати</button>' +
+    `<button id="btn-start-new">${t('start.new')}</button>` +
+    `<button id="btn-start-continue">${t('start.continue')}</button>` +
+    `<button id="btn-start-settings" title="${t('start.settingsTitle')}">${t('start.settings')}</button>` +
+    `<button id="btn-start-help">${t('start.help')}</button>` +
     '</div>' +
-    '<p class="start-version">Версія ' +
-    version +
+    '<p class="start-version">' +
+    t('start.version', { version }) +
     // Т.218 (рішення власника «7 віх, кнопка на старті»): сценарії для перевірки — посилання в рядку
     // версії, щоб не міняти висоту меню стартового екрана (гейти низьких вікон Т.94, Т.96)
-    ' · <button id="btn-start-scenarios" class="start-link" title="Готові стани партії для перевірки: бот доводить партію до віхи">Сценарії</button>' +
+    ` · <button id="btn-start-scenarios" class="start-link" title="${t('start.scenariosTitle')}">${t('start.scenarios')}</button>` +
     '</p>' +
     '</div>'
   );
@@ -99,19 +101,19 @@ function newGameDialogHtml(): string {
     `<span class="preset-name">${name}</span>${presetDescHtml(value, desc)}</label>`;
   return (
     '<div class="panel screen-dialog">' +
-    '<h2>Нова партія</h2>' +
-    '<div class="preset-cards" id="new-game-preset" role="radiogroup" aria-label="Складність">' +
-    card('легкий', 'Легкий', PRESET_TEXT['легкий']) +
-    card('норма', 'Норма', PRESET_TEXT['норма']) +
-    card('складний', 'Складний', PRESET_TEXT['складний']) +
+    `<h2>${t('newGame.title')}</h2>` +
+    `<div class="preset-cards" id="new-game-preset" role="radiogroup" aria-label="${t('newGame.difficulty')}">` +
+    card('легкий', t('newGame.easy'), t('newGame.easyDesc')) +
+    card('норма', t('newGame.normal'), t('newGame.normalDesc')) +
+    card('складний', t('newGame.hard'), t('newGame.hardDesc')) +
     '</div>' +
-    '<details class="dialog-more" id="new-game-more"><summary>Додатково</summary>' +
-    '<label class="dialog-field">Сід <input id="new-game-seed" type="number" value="42" /></label>' +
-    '<button id="btn-new-game-random" type="button" title="Випадковий сід партії">Випадковий</button>' +
+    `<details class="dialog-more" id="new-game-more"><summary>${t('newGame.more')}</summary>` +
+    `<label class="dialog-field">${t('newGame.seed')} <input id="new-game-seed" type="number" value="42" /></label>` +
+    `<button id="btn-new-game-random" type="button" title="${t('newGame.randomTitle')}">${t('newGame.random')}</button>` +
     '</details>' +
     '<div class="dialog-actions">' +
-    '<button id="btn-new-game-start">Стартувати</button>' +
-    '<button id="btn-new-game-cancel">Скасувати</button>' +
+    `<button id="btn-new-game-start">${t('newGame.start')}</button>` +
+    `<button id="btn-new-game-cancel">${t('common.cancel')}</button>` +
     '</div>' +
     '</div>'
   );
@@ -123,35 +125,36 @@ function newGameDialogHtml(): string {
 // Множник не переноситься (Т.221, 209 (ж)): кожен значок — white-space: nowrap (index.html).
 // Порядок значків — як у переліку власника (ADR-0287 п. 2): «Легкий» — зонди, HP, наука, дотація; «Складний» — HP, дотація, наука.
 type ChipKey = keyof (typeof DIFFICULTY_MULTIPLIERS)['норма'];
-const PRESET_CHIPS: Readonly<Record<ChipKey, readonly [icon: IconName, word: string]>> = {
-  probeSpawnMultiplier: ['probe', 'зонди'],
-  hpBonusMultiplier: ['aid', 'HP бійців'],
-  scienceMultiplier: ['research', 'ціни науки'],
-  economyMultiplier: ['finance', 'дотація, премії й найм'],
+const PRESET_CHIPS: Readonly<Record<ChipKey, readonly [icon: IconName, word: Key]>> = {
+  probeSpawnMultiplier: ['probe', 'newGame.chipProbes'],
+  hpBonusMultiplier: ['aid', 'newGame.chipHp'],
+  scienceMultiplier: ['research', 'newGame.chipScience'],
+  economyMultiplier: ['finance', 'newGame.chipEconomy'],
 };
 const CHIP_ORDER: Readonly<Record<DifficultyPreset, readonly ChipKey[]>> = {
   легкий: ['probeSpawnMultiplier', 'hpBonusMultiplier', 'scienceMultiplier', 'economyMultiplier'],
   норма: [],
   складний: ['probeSpawnMultiplier', 'hpBonusMultiplier', 'economyMultiplier', 'scienceMultiplier'],
 };
-const multiplierText = (m: number): string => '×' + String(m).replace('.', ',');
+const multiplierText = (m: number): string => '×' + String(m).replace('.', t('newGame.decimal'));
 function presetDescHtml(preset: DifficultyPreset, desc: string): string {
   const m = DIFFICULTY_MULTIPLIERS[preset];
   const chips = CHIP_ORDER[preset].filter((k) => m[k] !== 1);
   if (chips.length === 0) return `<span class="preset-desc">${desc}</span>`;
   const chip = (k: ChipKey): string => {
     const [icon, word] = PRESET_CHIPS[k];
-    return `<span class="preset-chip" title="${word} ${multiplierText(m[k])}">${iconSvgHtml(icon, 'preset-chip-icon')}${multiplierText(m[k])}</span>`;
+    return `<span class="preset-chip" title="${t(word)} ${multiplierText(m[k])}">${iconSvgHtml(icon, 'preset-chip-icon')}${multiplierText(m[k])}</span>`;
   };
   return `<span class="preset-desc preset-chips" role="img" aria-label="${desc}">${chips.map(chip).join('')}</span>`;
 }
 
 // Т.218: описи карток складності (тексти власника дослівно).
 // п34.2 (Т.351, ADR-0267 Т7; 209 (г)): «Складний» — і ціни науки ×0,9 (scienceMultiplier).
+// п55.2 (Т.527): текст — у словнику; тут — українські рядки для тестів і README
 export const PRESET_TEXT: Readonly<Record<DifficultyPreset, string>> = {
-  легкий: 'Зондів менше (×0,7), бійці міцніші (HP ×1,2), наука вдвічі дешевша, дотація, премії й найм ×1,2',
-  норма: 'Базові числа гри',
-  складний: 'Бійці слабші (HP ×0,9), дотація, премії, найм і ціни науки ×0,9',
+  легкий: START_UK['newGame.easyDesc'],
+  норма: START_UK['newGame.normalDesc'],
+  складний: START_UK['newGame.hardDesc'],
 };
 
 // п48.4 (Т.468, ADR-0288 п. B; макет п48.1 `t465/`): мініатюра наявної сцени віхи (assets/scenes/, ядро не змінюється)
@@ -187,8 +190,8 @@ export function scenarioShortText(s: { id: ScenarioId; desc: string }): string {
 function scenarioDialogHtml(): string {
   return (
     '<div class="panel screen-dialog">' +
-    '<h2>Сценарії для перевірки</h2>' +
-    '<p class="dialog-hint">Партію з фіксованого сіду до віхи доводить бот; ваші збереження не змінюються.</p>' +
+    `<h2>${t('scenarios.title')}</h2>` +
+    `<p class="dialog-hint">${t('scenarios.hint')}</p>` +
     '<div class="scenario-list">' +
     SCENARIOS.map((s) => {
       const url = storySceneUrl(SCENARIO_SCENES[s.id]);
@@ -201,7 +204,7 @@ function scenarioDialogHtml(): string {
       );
     }).join('') +
     '</div>' +
-    '<div class="dialog-actions"><button id="btn-scenario-cancel">Скасувати</button></div>' +
+    `<div class="dialog-actions"><button id="btn-scenario-cancel">${t('common.cancel')}</button></div>` +
     '</div>'
   );
 }
@@ -211,14 +214,14 @@ function scenarioDialogHtml(): string {
 function gameMenuHtml(): string {
   return (
     '<div class="panel screen-dialog">' +
-    '<h2>Меню</h2>' +
+    `<h2>${t('menu.title')}</h2>` +
     '<div class="start-menu">' +
-    '<button id="btn-menu-save" data-icon="save" title="Зберегти, завантажити або видалити партію">Збереження</button>' +
-    '<button id="btn-menu-settings" title="Налаштування гри — зберігаються у браузері">Налаштування</button>' +
-    '<button id="btn-menu-help">Як грати</button>' +
-    '<button id="btn-menu-log" title="Журнал">Журнал<span id="btn-menu-log-count" class="hidden">0</span></button>' +
-    '<button id="btn-menu-exit">На стартовий екран</button>' +
-    '<button id="btn-menu-close">Закрити</button>' +
+    `<button id="btn-menu-save" data-icon="save" title="${t('menu.saveTitle')}">${t('menu.save')}</button>` +
+    `<button id="btn-menu-settings" title="${t('start.settingsTitle')}">${t('start.settings')}</button>` +
+    `<button id="btn-menu-help">${t('start.help')}</button>` +
+    `<button id="btn-menu-log" title="${t('menu.log')}">${t('menu.log')}<span id="btn-menu-log-count" class="hidden">0</span></button>` +
+    `<button id="btn-menu-exit">${t('menu.exit')}</button>` +
+    `<button id="btn-menu-close">${t('common.close')}</button>` +
     '</div>' +
     '</div>'
   );
@@ -229,21 +232,22 @@ function gameMenuHtml(): string {
 function exitConfirmHtml(): string {
   return (
     '<div class="panel screen-dialog">' +
-    '<h2>Незбережені зміни</h2>' +
-    '<p>Після останнього збереження були дії. Збереження — лише вручну: незбережений прогрес партії буде втрачено.</p>' +
+    `<h2>${t('exit.title')}</h2>` +
+    `<p>${t('exit.text')}</p>` +
     '<div class="dialog-actions">' +
-    '<button id="btn-exit-yes">Вийти без збереження</button>' +
-    '<button id="btn-exit-no">Скасувати</button>' +
+    `<button id="btn-exit-yes">${t('exit.yes')}</button>` +
+    `<button id="btn-exit-no">${t('common.cancel')}</button>` +
     '</div>' +
     '</div>'
   );
 }
 
-// Т.58 (рішення власника 17.11.2026): текст на стартовому екрані після невдалого «Продовжити»
-export const CONTINUE_FAILED_TEXT = 'Не вдалося завантажити збереження. Почніть нову гру.';
+// Т.58 (рішення власника 17.11.2026): текст на стартовому екрані після невдалого «Продовжити»;
+// п55.2 (Т.527): на екрані — t('start.continueFailed'), сталі — українські рядки словника для тестів і README
+export const CONTINUE_FAILED_TEXT = START_UK['start.continueFailed'];
 // п46.5 (ADR-0286): напис натиснутого пункту «Сценаріїв», поки бот збирає партію
-export const SCENARIO_BUSY_TEXT = 'Бот веде партію…';
-export const SCENARIO_FAILED_TEXT = 'Сценарій не зібрано — віхи не досягнуто. Повідомте про це в репозиторії.';
+export const SCENARIO_BUSY_TEXT = START_UK['start.scenarioBusy'];
+export const SCENARIO_FAILED_TEXT = START_UK['start.scenarioFailed'];
 
 export function createScreens(deps: ScreensDeps): Screens {
   // Скелетні секції — у index.html (мінімальні зміни розмітки, патерн
@@ -285,7 +289,7 @@ export function createScreens(deps: ScreensDeps): Screens {
       const logo = document.createElement('img');
       logo.id = 'start-logo-img';
       logo.className = 'start-logo-img';
-      logo.alt = 'РУБІЖ';
+      logo.alt = t('start.logo');
       logo.src = logoUrl;
       el('start-logo').insertBefore(logo, el('start-logo').firstChild);
       el('start-logo').classList.add('logo-loaded');
@@ -299,7 +303,7 @@ export function createScreens(deps: ScreensDeps): Screens {
     const b = el<HTMLButtonElement>('btn-start-continue');
     const reason = deps.continueDisabledReason();
     b.disabled = !deps.hasSaves();
-    b.title = reason === '' ? 'Завантажити останню збережену партію' : reason;
+    b.title = reason === '' ? t('start.continueTitle') : reason;
   }
 
   function showStart(): void {
@@ -382,7 +386,7 @@ export function createScreens(deps: ScreensDeps): Screens {
   el('btn-start-continue').onclick = () => {
     if (!deps.hasSaves()) return; // вимкнений пункт — no-op (страхування від прихованих кліків)
     if (deps.onContinue()) showGame();
-    else showNote(CONTINUE_FAILED_TEXT); // Т.58: слот не розібрано — пояснити, а не мовчати
+    else showNote(t('start.continueFailed')); // Т.58: слот не розібрано — пояснити, а не мовчати
   };
   // Т.218: сценарії для перевірки — вікно зі списком віх; вибір збирає партію і відкриває гру
   el('btn-start-scenarios').onclick = () => {
@@ -403,8 +407,8 @@ export function createScreens(deps: ScreensDeps): Screens {
       const label = b.getAttribute('aria-label'); // п48.4 (аудит PR #862): мітка перекриває вміст — стан «зайнято» і в ній
       const title = b.querySelector<HTMLElement>('.scenario-title')?.textContent ?? '';
       const buttons = [...scenarioDialog.querySelectorAll<HTMLButtonElement>('button')];
-      if (desc !== null) desc.textContent = SCENARIO_BUSY_TEXT;
-      b.setAttribute('aria-label', title + '. ' + SCENARIO_BUSY_TEXT);
+      if (desc !== null) desc.textContent = t('start.scenarioBusy');
+      b.setAttribute('aria-label', title + '. ' + t('start.scenarioBusy'));
       b.classList.add('busy');
       b.setAttribute('aria-busy', 'true');
       for (const x of buttons) x.disabled = true;
@@ -422,7 +426,7 @@ export function createScreens(deps: ScreensDeps): Screens {
           hideDialogs();
         }
         if (ok) showGame();
-        else showNote(SCENARIO_FAILED_TEXT);
+        else showNote(t('start.scenarioFailed'));
       };
       // rAF — перед малюванням кадру, setTimeout у ньому — після: збірка не затримує кадр з написом.
       // Без rAF (тести сторінки, П6.8) — одразу, як до п46.5

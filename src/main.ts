@@ -104,11 +104,15 @@ import { initPanelFrame, setPanelFrameTheme } from './ui/panel-frame';
 import { createTheme } from './ui/theme';
 import { decorateIcons, decorateTabButtons } from './ui/tab-icons';
 import { keepBattleInView } from './ui/battle-view';
+import { initLang, t } from './ui/i18n';
 
 // пR.2 (ADR-0037): масштаб сітки (GCELL/BCELL) — спільний модуль src/ui/grid.ts.
 
 // п53.12: стан шару застосунку — один явний об'єкт (src/ui/app-state.ts) замість змінних модуля.
 const app = createAppState();
+
+// п55.2 (Т.527, ADR-0301 п. 2): мова інтерфейсу — до першого рендера; до п55.7 англійська — лише за `?lang=en`
+initLang(location.search);
 
 // П6.12 (ADR-0031), П14.2 (ADR-0072) і далі: ассети канви — ліниве завантаження (src/ui/canvas-assets.ts).
 // Реєструється ДО першого рендера (TDZ/порядок оголошень, урок у docs/workflow.md).
@@ -255,8 +259,8 @@ const journal = journalUI.add; // виклики journal(text, cls, cat) у ша
 function stopLines(p: Party, stop: StopFacts): string[] {
   const out: string[] = [];
   for (const e of stop.sources) {
-    const t = journalUI.lineOf(e);
-    if (t !== undefined) out.push(t);
+    const line = journalUI.lineOf(e);
+    if (line !== undefined) out.push(line);
   }
   for (const id of stop.recovered) {
     const s = p.roster.soldiers.find((u) => u.id === id);
@@ -576,7 +580,7 @@ const panels = createPanels({
   openForge: () => {
     if (!(app.geoTabs?.on() ?? false)) app.baseView?.setMode('base');
     app.baseView?.openRoom('forge');
-    showStepTarget({ selector: '[id^="btn-order-interceptor-"]' }, (t) => app.geoTabs?.reveal(t));
+    showStepTarget({ selector: '[id^="btn-order-interceptor-"]' }, (target) => app.geoTabs?.reveal(target));
   },
 });
 
@@ -1156,7 +1160,7 @@ if (typeof document !== 'undefined') {
       // аудит PR #576: на дотику вибір «Місто · База» десктопа не чіпаємо (вкладку «Мапа» відкриває reveal);
       // підсвічується панель «Перехоплювачі» (з п39.2 — «Ангар», ADR-0276 п. 2), а не її перша кнопка
       if (!(app.geoTabs?.on() ?? false)) app.baseView?.setMode('city');
-      showStepTarget({ selector: 'section.panel:has(> #fighter)' }, (t) => app.geoTabs?.reveal(t));
+      showStepTarget({ selector: 'section.panel:has(> #fighter)' }, (target) => app.geoTabs?.reveal(target));
     },
   });
   // Т.79: клік по рядку «Наступний крок» показує кнопку дії (вкладка, прокрутка, підсвітка, фокус);
@@ -1171,7 +1175,7 @@ if (typeof document !== 'undefined') {
     }
     // аудит PR #602: журнал, відкритий значком, лежить на місці «Операцій» — кнопку дії під ним не видно; закрити
     if (app.stepTarget !== null && app.logBadge?.open() === true && app.logBadge.on()) app.logBadge.setOpen(false);
-    if (app.stepTarget !== null) showStepTarget(app.stepTarget, (t) => app.geoTabs?.reveal(t));
+    if (app.stepTarget !== null) showStepTarget(app.stepTarget, (target) => app.geoTabs?.reveal(target));
   };
   // П14.6 (ADR-0072): іконки фільтрів журналу (до п28.2 — і вкладок «Загін»/«Вузол» статус-колонки) — векторні, з src/ui/icons.ts (Т.123, ADR-0114), узгоджені
   // з тулбаром; svg перед текстом, контракти кнопок не змінюються.
@@ -1439,8 +1443,8 @@ if (typeof document !== 'undefined') {
     version: __APP_VERSION__, // ADR-0054: версія — константа зборки (урок П9.1)
     hasSaves: () => savePanel.isStorageOk() && savePanel.latestSlot() !== null,
     continueDisabledReason: () => {
-      if (!savePanel.isStorageOk()) return 'Сховище недоступне — збереження вимкнено';
-      return savePanel.latestSlot() === null ? 'Немає збережених партій' : '';
+      if (!savePanel.isStorageOk()) return t('start.noStorage');
+      return savePanel.latestSlot() === null ? t('start.noSaves') : '';
     },
     onNewGame: startNewParty,
     onContinue: continueGame,
