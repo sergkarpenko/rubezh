@@ -13,6 +13,7 @@
 // розподілу з природним капом на потребу проєкту). Числа балансу — КАНДИДАТИ,
 // тунінг probe-симуляціями П11.8 (патерн П10.4), затверджує власник.
 
+import { entryOf } from './lookup';
 import { geoDay, type GeoState } from './geo';
 import { spend, type EconomyState } from './economy';
 import { type DifficultyPreset, DEFAULT_PRESET, sciencePrice } from './campaign';
@@ -214,7 +215,7 @@ export const PROJECT_CATALOG: Record<ProjectId, ProjectDef> = Object.fromEntries
 // Відображувана назва протоколу за ключем (для throw-текстів, журналу і
 // панелей; невідомий ключ — як є, без викиту).
 export function projectName(id: ProjectId): string {
-  return PROJECT_CATALOG[id]?.name ?? id;
+  return entryOf(PROJECT_CATALOG, id)?.name ?? id; // п53.3: ключ поза типом — як є
 }
 
 // Стартовий пул імен вчених — фіксований, без RNG (детермінізм), циклічно
@@ -396,7 +397,7 @@ export function startProject(
   id: ProjectId,
   preset: DifficultyPreset = DEFAULT_PRESET
 ): ActiveProject {
-  const def = PROJECT_CATALOG[id];
+  const def = entryOf(PROJECT_CATALOG, id); // п53.3: ключ поза типом — throw з назвою, не падіння
   if (!def) throw new Error('Невідомий протокол: ' + id);
   if (research.completed.includes(id)) {
     throw new Error('Протокол уже завершено: ' + projectName(id));

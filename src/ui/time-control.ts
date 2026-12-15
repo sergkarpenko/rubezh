@@ -5,6 +5,7 @@
 // main.ts) викликається так само, як від кліку «+1 тік», тож детермінізм
 // (ADR-0003) не зачеплено. Ядро про зупинки не знає (ADR-0002).
 
+import { hospitalTicks } from '../core/squad';
 import type { Party } from '../core/save';
 
 // Найдовший прогін однієї кнопки: 1 доба = 48 тіків по 30 хв.
@@ -74,7 +75,7 @@ export function stopFacts(party: Party, before: TickSnapshot): StopFacts {
     if (e.type === 'produced' || e.type === 'interceptor_produced') add('produced', e);
   }
   const inRoster = new Set(party.roster.soldiers.map((s) => s.id));
-  const recovered = before.hospital.filter((id) => party.roster.hospital[id] === undefined && inRoster.has(id));
+  const recovered = before.hospital.filter((id) => hospitalTicks(party.roster, id) === undefined && inRoster.has(id));
   if (recovered.length > 0) events.push('recovered');
   return { events, sources, recovered };
 }

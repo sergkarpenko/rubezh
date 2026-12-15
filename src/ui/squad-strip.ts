@@ -3,6 +3,7 @@
 // поділками, риска кольору бійця; вибраний — рамка і світіння його кольору.
 // Клік по картці — те саме, що тап по бійцю на полі (src/ui/input.ts).
 // Чисті функції: стан бою → дані карток → HTML; DOM чіпає лише src/ui/battle.ts.
+import { entryOf } from '../core/lookup';
 import { turnAp, type GameState } from '../core/combat';
 import { rankOf, type SoldierCareer } from '../core/career';
 import { fighterLook } from '../core/render-core';
@@ -76,7 +77,7 @@ export function squadCards(
     // #639: смертельне влучання ще летить — картка до його кадру жива, з HP до нього (вибулий — з кадром влучання)
     const shown = core === 'down' ? shownHp.get(id) : undefined;
     const status: SquadCardStatus = shown !== undefined && shown > 0 ? 'ready' : core;
-    const c = careers[id];
+    const c = entryOf(careers, id);
     const role = state.roles?.[id]?.role;
     const weapon = weaponIdOf(u.weapon);
     const it = state.items?.[id];

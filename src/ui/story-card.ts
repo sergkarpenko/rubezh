@@ -8,10 +8,11 @@
 // бюст бійця з assets/portraits.png (`portraitHtml`), ім'я й позивний — з ростеру, загиблого — з пулів за номером.
 // Чиста частина — `storyView`; DOM — `createStoryCard`.
 
+import { entryOf } from '../core/lookup';
 import { ALLY_THREAT_PER_DAY, THREAT_PER_DAY, ngThreatShown, ngTier, type CampaignState } from '../core/campaign';
 import { newCareer } from '../core/career';
 import type { Party } from '../core/save';
-import { soldierName } from '../core/squad';
+import { soldierName, careerOf } from '../core/squad';
 import { STORY_TRUST, canChoose, currentStory, storyCard, storyChoices, type StoryEffect } from '../core/story';
 import { PATRON_LOSS_PCT, patronOf, REGION_IDS, REGION_NAMES, type RegionId } from '../core/regions';
 import { portraitHtml } from './portrait';
@@ -116,7 +117,7 @@ export interface StoryView {
 // і newCareer; кар'єра загиблого видалена, ADR-0221 «Ризик»).
 export function soldierLabel(party: Pick<Party, 'roster'>, id: string): { name: string; callsign: string } {
   const unit = party.roster.soldiers.find((s) => s.id === id);
-  const career = party.roster.careers[id];
+  const career = careerOf(party.roster, id);
   const index = Math.max(0, Number(/^s(\d+)$/.exec(id)?.[1] ?? '1') - 1);
   const name = unit?.name ?? soldierName(index);
   return { name, callsign: career?.callsign ?? newCareer(index).callsign };
@@ -153,7 +154,7 @@ export function storyView(party: Pick<Party, 'roster' | 'econ' | 'story'> & Part
   const entry = currentStory(party.story);
   if (entry === null) return null;
   const card = storyCard(entry.card);
-  const t = STORY_TEXTS[card.id];
+  const t = entryOf(STORY_TEXTS, card.id);
   if (t === undefined) throw new Error('Немає тексту сюжетної картки: ' + card.id);
   const choices = storyChoices(party.story);
   let text = (storyText(card.id, party.campaign) ?? t.text) + (choices !== null && t.offer !== undefined ? ' ' + t.offer : ''); // п30.9: репліка за рішенням

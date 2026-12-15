@@ -220,21 +220,22 @@ export function initRegionCard(deps: RegionCardDeps): void {
   });
   // аудит PR #797: «Місто · База» з клавіатури і перехід телефон ↔ ПК чи поворот — закрити картку
   document.addEventListener('click', (ev) => {
-    if (openId !== null && (ev.target as Element | null)?.closest?.('#geo-view') != null) closeRegionCard();
+    if (openId !== null && ev.target instanceof Element && ev.target.closest('#geo-view') !== null) closeRegionCard();
   });
   // не resize: на iOS його дає й прокрутка (панель адреси) — лише перехід телефон ↔ ПК і поворот
   const close = (): void => {
     if (openId !== null) closeRegionCard();
   };
   if (typeof matchMedia === 'function') {
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- п53.3: старий Safari (iOS < 14) не має addEventListener у MediaQueryList
     matchMedia(SHEET).addEventListener?.('change', close);
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- п53.3: те саме
     matchMedia('(orientation: portrait)').addEventListener?.('change', close);
   }
   // тап поза карткою й канвою мапи — закрити (тап по канві розбирає main.ts: інший район — інша картка)
   document.addEventListener('pointerdown', (ev) => {
     if (openId === null) return;
-    const t = ev.target as Element | null;
-    if (t?.closest?.('#region-card, #geo, #region-keys') != null) return;
+    if (ev.target instanceof Element && ev.target.closest('#region-card, #geo, #region-keys') !== null) return;
     closeRegionCard();
   });
 }

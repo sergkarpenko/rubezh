@@ -139,6 +139,7 @@ export function apScheme(): string {
 
 // 5. Три мети: Брама → «Серце» → «По той бік».
 export function goalsScheme(): string {
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- п53.3: текст під чинне значення сталої; зміниться стала — спрацює загальна гілка
   const sorties = SORTIES === 3 ? 'три' : String(SORTIES);
   const goal = (name: string, sub: string, cls: string): string =>
     '<span class="hs-goal ' + cls + '"><b>' + name + '</b><small>' + sub + '</small></span>';

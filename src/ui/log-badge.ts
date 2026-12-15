@@ -162,6 +162,7 @@ export function createLogBadge(deps: LogBadgeDeps): LogBadge {
     if (!open && badged && fromJournal) menu.focus({ preventScroll: true });
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- п53.3: старий Safari (iOS < 14) не має addEventListener у MediaQueryList
   coarseMedia?.addEventListener?.('change', () => sync());
   expand.onclick = () => setOpen(!isOpen()); // «Розгорнути» / «Згорнути» (Т.31) і «✕» — одна кнопка
   // Т.414: тап по тлу повз вікно журналу закриває його, як «✕»

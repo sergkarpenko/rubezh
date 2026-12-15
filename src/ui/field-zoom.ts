@@ -257,6 +257,7 @@ export function attachFieldZoom(cv: HTMLCanvasElement, deps: FieldZoomDeps): voi
       return;
     }
     if (was !== 'tap' || start === null || ev.type === 'touchcancel') return;
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- п53.3: список дотиків буває порожнім (тип TouchList цього не каже)
     const t = ev.changedTouches[0] ?? { clientX: start.x, clientY: start.y };
     const cur: TapMark = { t: deps.now(), x: t.clientX, y: t.clientY };
     if (isDoubleTap(lastTap, cur)) {

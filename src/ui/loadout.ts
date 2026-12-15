@@ -4,7 +4,7 @@
 // закривають вікно без бою (рішення власника п20.4 «А. Як запропоновано»). Штурм бази вікна не має.
 // Без графіки (іконки зброї — п20.5). Дані ядра → HTML; DOM чіпає лише контролер нижче.
 import type { Unit } from '../core/combat';
-import { missionSquad } from '../core/squad';
+import { missionSquad, careerOf } from '../core/squad';
 import { squadSize } from '../core/research';
 import {
   equipItem,
@@ -17,6 +17,7 @@ import {
   type ItemSlot,
   type SoldierEquipment,
   type SoldierItemId,
+  equipmentOf,
 } from '../core/workshop';
 import { ALL_FORGE_WEAPONS, WEAPONS, WEAPON_MOD_IDS, moduleFits, type WeaponId, type WeaponModId } from '../core/weapons';
 import type { Party } from '../core/save';
@@ -129,7 +130,7 @@ export function briefHtml(b: MissionBrief | null): string {
 // Зброя на вибір бійцеві: «Гарт» завжди, зброя з «Кузні» — що вже при ньому або є на складі.
 // п29.10 (ADR-0244): уся зброя «Кузні» («Грім» і «Гейзер» теж) — і та, що на складі лише з модулем
 export function weaponChoices(party: Party, soldier: Unit): WeaponId[] {
-  const held = party.workshop.equipped[soldier.id]?.weapon;
+  const held = equipmentOf(party.workshop, soldier.id)?.weapon;
   return ['rifle', ...ALL_FORGE_WEAPONS.filter((id) => id === held || party.workshop.store[id] > 0 || storedMod(party, id) !== undefined)];
 }
 
@@ -142,7 +143,7 @@ export interface WeaponPick {
 // Т.319 (#648; рішення власника «А»): окрема кнопка на кожну копію — «Гарт», потім для кожної зброї з weaponChoices
 // копія без модуля і з кожним модулем (порядок WEAPON_MOD_IDS), що є на складі чи вже в бійця.
 export function weaponPicks(party: Party, soldier: Unit): WeaponPick[] {
-  const eq = party.workshop.equipped[soldier.id];
+  const eq = equipmentOf(party.workshop, soldier.id);
   return weaponChoices(party, soldier).flatMap((id): WeaponPick[] => {
     if (id === 'rifle') return [{ id }];
     return [undefined, ...WEAPON_MOD_IDS]
@@ -164,7 +165,7 @@ export function weaponPickId(soldier: Unit, p: WeaponPick): string {
 // п29.10 (рішення власника «Рядки в картці бійця»): модулі на вибір для зброї бійця — що пасують і є на складі (чи вже
 // стоять); без зброї «Кузні» — порожньо.
 export function modChoices(party: Party, soldier: Unit): WeaponModId[] {
-  const eq = party.workshop.equipped[soldier.id];
+  const eq = equipmentOf(party.workshop, soldier.id);
   const w = eq?.weapon;
   if (w === undefined) return [];
   return WEAPON_MOD_IDS.filter((m) => moduleFits(w, m) && (eq?.mod === m || party.workshop.store[m] > 0));
@@ -217,9 +218,9 @@ export const LOADOUT_SLOTS = 2;
 // Вміст вікна для загону squad (ті самі бійці, що підуть у бій, — missionSquad).
 export function loadoutHtml(party: Party, squad: readonly Unit[], brief: MissionBrief | null = null): string {
   const cards = squad.map((s) => {
-    const eq = party.workshop.equipped[s.id];
+    const eq = equipmentOf(party.workshop, s.id);
     const heldW: WeaponId = eq?.weapon ?? 'rifle';
-    const career = party.roster.careers[s.id];
+    const career = careerOf(party.roster, s.id);
     const weapons = weaponPicks(party, s)
       .map((p) => {
         // Т.319 (#648; рішення власника «А»): кнопка на копію — «Шквал», «Шквал · Приціл»
@@ -375,7 +376,7 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
         const b = document.getElementById(weaponPickId(s, p)) as HTMLButtonElement;
         b.onclick = () => {
           // Т.319 (#648): саме ця копія — без модуля чи з ним; та, що вже в бійця, — нічого
-          const eq = party.workshop.equipped[s.id];
+          const eq = equipmentOf(party.workshop, s.id);
           if ((eq?.weapon ?? 'rifle') !== p.id || eq?.mod !== p.mod) act(() => equipWeapon(party.workshop, s, p.id, p.mod));
         };
       }
@@ -393,7 +394,8 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
       for (const [item, slot] of LOADOUT_ITEMS) {
         const b = document.getElementById('btn-lo-i-' + s.id + '-' + item) as HTMLButtonElement | null;
         if (b === null) continue;
-        b.onclick = () => act(() => (party.workshop.equipped[s.id]?.[slot] === true ? unequipItem : equipItem)(party.workshop, s, item));
+        b.onclick = () =>
+          act(() => (equipmentOf(party.workshop, s.id)?.[slot] === true ? unequipItem : equipItem)(party.workshop, s, item));
       }
     }
     (document.getElementById('btn-deploy') as HTMLButtonElement).onclick = () => {
@@ -412,6 +414,7 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
     target = t ?? null;
     deps.box.classList.remove('hidden');
     render();
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- п53.3: render() закриває вікно (go = null), якщо загону не зібрати
     if (go !== null) deps.box.querySelector<HTMLElement>('#loadout-title')?.focus();
   }
 

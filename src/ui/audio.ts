@@ -6,6 +6,7 @@
 // як hasRaf (main.ts): jsdom (ADR-0013) і старі браузери без WebAudio — no-op
 // без винятків (ADR-0063: headless-смок — нуль pageerror).
 
+import { itemAt } from '../core/lookup';
 import type { GameEvent, ShotMode, Unit } from '../core/combat';
 import type { GeoEvent } from '../core/geo';
 import { SFX_BEFORE_CAUSE, SHELL_MS, type Anim } from '../core/render-core';
@@ -233,7 +234,7 @@ export function soundOrder(events: readonly GameEvent[]): GameEvent[] {
     // п29.5: щит Вартового — так само; #816: перелік серії — спільний з кадрами (`SFX_BEFORE_CAUSE`)
     const series = (t: GameEvent['type']): boolean => SFX_BEFORE_CAUSE.has(t);
     while (j < events.length && series(events[j].type)) j++;
-    const cause = events[j];
+    const cause = itemAt(events, j); // п53.3: серія могла дійти до кінця журналу
     // п29.10: і струмінь «Гейзера» (смерті від нього ядро пише раніше за подію jet)
     if (
       cause !== undefined &&

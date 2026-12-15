@@ -4,6 +4,7 @@
 // сесії Т.272 (тексти Шпилів, Промзони й Нетрів — тим самим тоном, з бонусом свого району). Текст — до 200 символів,
 // у картці одна думка; картка загону — з позивним і ім'ям бійця ({callsign}, {name}).
 
+import { entryOf } from '../core/lookup';
 import type { RegionId } from '../core/regions';
 import {
   ALLY_ALLOWANCE_PCT,
@@ -264,9 +265,9 @@ export const STORY_VARIANTS: Record<string, { key: (c: CampaignState | undefined
 
 /** п30.9: текст картки з урахуванням репліки за рішенням партії (STORY_VARIANTS). */
 export function storyText(id: string, c: CampaignState | undefined): string | undefined {
-  const v = STORY_VARIANTS[id];
+  const v = entryOf(STORY_VARIANTS, id);
   const k = v?.key(c);
-  return (k !== undefined ? v?.texts[k] : undefined) ?? STORY_TEXTS[id]?.text;
+  return (k !== undefined ? v?.texts[k] : undefined) ?? entryOf(STORY_TEXTS, id)?.text;
 }
 
 /** п30.5 (ADR-0250): бонус першого щабля — підказка рядка доктрини в «Ростері загону». */

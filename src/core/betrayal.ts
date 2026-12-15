@@ -261,7 +261,7 @@ export function validRite(v: unknown): boolean {
 // eslint-disable-next-line complexity -- Т.503 (п53.2): наявна функція, виняток ADR-0294
 export function validBetrayal(v: unknown, c: { status: unknown; third?: unknown; defeatDay?: unknown; siege?: unknown }): boolean {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
-  const t = c.third as { victoryDay?: unknown; holdDay?: unknown } | undefined;
+  const t = c.third as { victoryDay?: unknown; holdDay?: unknown } | null | undefined;
   if (typeof t !== 'object' || t === null || !int(t.victoryDay, 1)) return false;
   const b = v as Record<string, unknown>;
   const s = b.suspects;

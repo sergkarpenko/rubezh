@@ -203,17 +203,19 @@ export function initMapMenu(deps: MapMenuDeps): void {
   });
   document.addEventListener('pointerdown', (ev) => {
     if (open === null) return;
-    if ((ev.target as Element | null)?.closest?.('#map-menu, #geo') != null) return;
+    if (ev.target instanceof Element && ev.target.closest('#map-menu, #geo') !== null) return;
     closeMapMenu();
   });
   document.addEventListener('click', (ev) => {
-    if (open !== null && (ev.target as Element | null)?.closest?.('#geo-view, #region-keys') != null) closeMapMenu();
+    if (open !== null && ev.target instanceof Element && ev.target.closest('#geo-view, #region-keys') !== null) closeMapMenu();
   });
   const close = (): void => {
     if (open !== null) closeMapMenu();
   };
   if (typeof matchMedia === 'function') {
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- п53.3: старий Safari (iOS < 14) не має addEventListener у MediaQueryList
     matchMedia(SHEET).addEventListener?.('change', close);
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- п53.3: те саме
     matchMedia('(orientation: portrait)').addEventListener?.('change', close);
   }
 }

@@ -6,6 +6,7 @@
 // Canvas/DOM API (ADR-0002) — Canvas-виклики живуть у шарі відображення
 // (src/render.ts), планувальник кадрів ін'єктується викликачем.
 
+import { itemAt } from './lookup';
 import type { BroodId } from './broods';
 import { CANVAS_PALETTES, type CanvasPalette } from './canvas-palette';
 import { JAM_RADIUS, VISION_RANGE, distance, lineCells, type GameEvent, type Side, type Unit, type Vec2 } from './combat';
@@ -929,7 +930,7 @@ export class AnimEngine {
   }
   private readonly frame = (now: number): void => {
     this.lastNow = now;
-    const a = this.queue[0];
+    const a = this.queue.at(0);
     const step = this.deps.maxFrameStep;
     const gap = this.prevFrame === null ? 0 : now - this.prevFrame;
     this.prevFrame = now;
@@ -941,7 +942,7 @@ export class AnimEngine {
       }
       if (now - a.start >= a.dur) {
         this.queue.shift();
-        const n = this.queue[0];
+        const n = this.queue.at(0);
         if (n !== undefined) {
           n.start = now;
           this.deps.onStart?.(n);
@@ -978,7 +979,7 @@ export function pendingMoveStarts(queue: readonly Anim[], side?: Side): Map<stri
   const out = new Map<string, Vec2>();
   for (const a of queue) {
     if (a.kind !== 'move' || (side !== undefined && a.side !== side)) continue;
-    const p0 = a.path[0];
+    const p0 = a.path.at(0);
     if (p0 !== undefined && !out.has(a.unitId)) out.set(a.unitId, p0);
   }
   return out;
@@ -1108,7 +1109,7 @@ export function animsFromEvents(
   // Т.218: зміна HP події — на кадр, що її відтворює (трасер, вибух, «+N» зцілення)
   const fx = (idx: number, unitId: string, delta: number): void => {
     const u = byId.get(unitId);
-    const a = anims[idx];
+    const a = itemAt(anims, idx);
     if (u === undefined) return;
     const before = cur.get(unitId) ?? u.hp;
     const after = Math.max(0, Math.min(u.maxHp, before + delta));
@@ -1236,7 +1237,7 @@ export function animsFromEvents(
       continue;
     }
     if (e.type === 'death') {
-      const next = events[i + 1];
+      const next = itemAt(events, i + 1);
       const victim = byId.get(e.unitId);
       if (next !== undefined && next.type === 'shot' && next.targetId === e.unitId) {
         const shooter = byId.get(next.shooterId);
@@ -1263,7 +1264,7 @@ export function animsFromEvents(
         const d = events[g];
         if (d.type !== 'death' || d.killerId !== e.killerId) break;
       }
-      const gr = events[g];
+      const gr = itemAt(events, g); // п53.3: g може дійти до кінця журналу
       if (gr !== undefined && (gr.type === 'grenade' || gr.type === 'jet') && gr.unitId === e.killerId) {
         // п26.5 (аудит PR #585): вибух бочки в тумані не малюється і з загиблими — лише їхнє згасання й рахунок HP
         // п29.10 (ADR-0244): струмінь — свій кадр пари; снаряд «Грому» — дуга перед вибухом
@@ -1304,7 +1305,7 @@ export function animsFromEvents(
         // п43.4 (аудит PR #810): клітинка цілі в мить пострілу (реакційний вогонь посеред ходу) — фінальна не споїлиться
         const tp = posAt(target, i);
         tracer(shooter, tp, e.hit, i);
-        const ta = anims[ti];
+        const ta = itemAt(anims, ti);
         if (ta !== undefined && ta.kind === 'tracer') ta.targetId = target.id; // п43.4: підсвічування силуета цілі
         if (e.hit) fx(ti, target.id, -e.damage);
         // п43.4 (ADR-0282): промах — слово «промах» біля видимої цілі (туман не розкривається)

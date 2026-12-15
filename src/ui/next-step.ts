@@ -22,7 +22,7 @@ import { REGION_NAMES } from '../core/regions';
 import { HIRE_SCIENTIST_PRICE, PROJECTS } from '../core/research';
 import type { Party } from '../core/save';
 import { isBankrupt, readySoldiers } from '../core/squad';
-import { ITEM_IDS, SoldierItemIdOf, WORKSHOP_CATALOG, itemUnlocked, type ItemId } from '../core/workshop';
+import { ITEM_IDS, SoldierItemIdOf, WORKSHOP_CATALOG, itemUnlocked, type ItemId, equipmentOf } from '../core/workshop';
 import { EQUIP_ITEMS, fighterBtnId, fighterReady, gunModuleFighter, inAirCombat, readyToIssue, wearsArmor } from './panels';
 import { incidentBtnId, incidentHoursLeft } from './incidents-panel';
 import { secondTargets } from './operations-panel';
@@ -83,7 +83,7 @@ function canOrderNew(party: Party, id: (typeof ITEM_IDS)[number]): boolean {
   if (id === 'gun-module') {
     // п19.4: модуль «є», коли він уже на кожному перехоплювачі (новому перехоплювачу — новий модуль)
     if (party.intercept.fighters.every((f) => f.gunModule === true)) return false;
-  } else if (party.roster.soldiers.some((s) => w.equipped[s.id]?.[SoldierItemIdOf(id)] === true)) return false;
+  } else if (party.roster.soldiers.some((s) => equipmentOf(w, s.id)?.[SoldierItemIdOf(id)] === true)) return false;
   return party.econ.money >= forgePrice(WORKSHOP_CATALOG[id].cost, party.campaign.preset, party.campaign.regions);
 }
 
@@ -137,7 +137,7 @@ function issueTarget(party: Party): StepTarget {
     if (party.workshop.store[itemId] <= 0) continue;
     // п29.10 (аудит PR #619): броню — лише бійцеві без жодної (одна на бійця)
     const armored = slot === 'armor' || slot === 'light';
-    const s = party.roster.soldiers.find((x) => (armored ? !wearsArmor(party, x.id) : party.workshop.equipped[x.id]?.[slot] !== true));
+    const s = party.roster.soldiers.find((x) => (armored ? !wearsArmor(party, x.id) : equipmentOf(party.workshop, x.id)?.[slot] !== true));
     if (s) return { id: 'btn-equip-' + s.id + '-' + slot };
   }
   return { selector: '#roster button' };
@@ -203,7 +203,7 @@ export function nextStep(party: Party, ctx: NextStepContext): NextStep | null {
   if (toOrder.length > 0) return { text: NEXT_STEP.refill, target: order(toOrder[0]) };
   // п34.2 (Т.351, ADR-0267 Т2): фінальна місія без вікна часу — після спорядження й ремонту, перед «Лабораторією»
   if (gateOpen(party)) return { text: NEXT_STEP.gate, target: { id: 'btn-gate' } };
-  const second = secondTargets(party)[0];
+  const second = secondTargets(party).at(0);
   if (second === 'серце') return { text: NEXT_STEP.heart, target: { id: 'btn-heart' } };
   if (second !== undefined) return { text: NEXT_STEP.seal(REGION_NAMES[second]), target: { id: 'btn-seal-' + second } };
   // п27.3 (ADR-0222; 245 (в)): лабораторія простоює — нижче за все, крім «рухайте час»; кнопка — у картці «Лабораторії»
@@ -220,9 +220,10 @@ export function showStepTarget(target: StepTarget, reveal: (t: HTMLElement) => v
     target.id !== undefined
       ? [document.getElementById(target.id)].filter((e): e is HTMLElement => e !== null)
       : Array.from(document.querySelectorAll<HTMLElement>(target.selector ?? ''));
-  const t = found.find((e) => !(e as HTMLButtonElement).disabled) ?? found[0];
+  const t = found.find((e) => !(e as HTMLButtonElement).disabled) ?? found.at(0);
   if (t === undefined) return null;
   reveal(t);
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- п53.3: jsdom тестів не має scrollIntoView
   t.scrollIntoView?.({ block: 'center' }); // центр — рамка спалаху не обрізається краєм вікна (аудит PR #393)
   t.classList.remove('step-target');
   void t.offsetWidth; // перезапуск анімації на повторний клік

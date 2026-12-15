@@ -10,6 +10,7 @@
 // ADR-0002: чисте ядро; ADR-0003: RNG не викликається — траєкторія геосцени незмінна.
 // Назви регіонів і рядки журналу — рішення власника п19.2 (Т.205, кнопками).
 
+import { itemAt } from './lookup';
 import type { Vec2 } from './combat';
 import { probeLeftKind, type GeoEvent } from './geo';
 import { ACCUSE_TRUST } from './betrayal';
@@ -60,8 +61,8 @@ export const REGION_OF: readonly (readonly RegionId[])[] = Array.from({ length: 
 );
 
 export function regionOf(p: Vec2): RegionId {
-  const row = REGION_OF[p.y];
-  const id = row?.[p.x];
+  const row = itemAt(REGION_OF, p.y); // п53.3: клітинка поза мапою — throw нижче, не падіння
+  const id = row === undefined ? undefined : itemAt(row, p.x);
   if (id === undefined) throw new Error('Клітинка поза мапою: (' + p.x + ', ' + p.y + ')');
   return id;
 }

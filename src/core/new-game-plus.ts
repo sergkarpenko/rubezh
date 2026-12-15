@@ -12,8 +12,8 @@ import { NG_PLUS_MAX, ngTier, type CampaignState } from './campaign';
 import { rankOf } from './career';
 import { KEY_PROJECTS, LAB_EXTENSION_PROJECT, type ProjectId } from './research';
 import { createParty, type Party } from './save';
-import { STARTING_ROSTER_SIZE, recruitSoldier } from './squad';
-import { equipKeyItem, equipWeapon, unequipItem, type WorkshopState } from './workshop';
+import { STARTING_ROSTER_SIZE, careerOf, recruitSoldier } from './squad';
+import { equipKeyItem, equipWeapon, unequipItem, type WorkshopState, equipmentOf } from './workshop';
 import type { Unit } from './combat';
 
 // Глибока копія простих даних (юніт, кар'єра, «Кузня» — ті самі об'єкти, що й у сейві JSON).
@@ -35,8 +35,8 @@ export function nextNgTier(c: Pick<CampaignState, 'ngPlus'>): number {
 
 /** Ветерани, що переходять: живі бійці ростеру за званням, далі досвідом, далі місцем у ростері — перші NG_PLUS_VETERANS. */
 export function ngVeterans(party: Pick<Party, 'roster'>): Unit[] {
-  const { soldiers, careers } = party.roster;
-  const xp = (u: Unit): number => careers[u.id]?.xp ?? 0;
+  const { soldiers } = party.roster;
+  const xp = (u: Unit): number => careerOf(party.roster, u.id)?.xp ?? 0;
   return soldiers
     .map((u, i) => ({ u, i }))
     .sort((a, b) => rankOf(xp(b.u)) - rankOf(xp(a.u)) || xp(b.u) - xp(a.u) || a.i - b.i)
@@ -54,13 +54,13 @@ export function ngProtocols(party: Pick<Party, 'research'>): ProjectId[] {
 // броні й ока повертаються), на копії «Кузні» попередньої партії; здоров'я — повне.
 function strippedVeteran(src: Unit, workshop: WorkshopState): Unit {
   const u: Unit = clone(src);
-  const eq = workshop.equipped[u.id];
+  const eq = equipmentOf(workshop, u.id);
   if (eq !== undefined) {
     for (const slot of Object.keys(eq) as (keyof typeof eq)[]) {
       if (slot === 'weapon' || slot === 'mod' || eq[slot] !== true) continue;
       unequipItem(workshop, u, equipKeyItem(slot));
     }
-    if (workshop.equipped[u.id]?.weapon !== undefined) equipWeapon(workshop, u, 'rifle');
+    if (equipmentOf(workshop, u.id)?.weapon !== undefined) equipWeapon(workshop, u, 'rifle');
   }
   u.hp = u.maxHp;
   u.ap = u.maxAp;

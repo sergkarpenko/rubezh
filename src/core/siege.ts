@@ -220,7 +220,7 @@ const int = (v: unknown, min = 0): boolean => Number.isInteger(v) && (v as numbe
 // eslint-disable-next-line complexity -- Т.503 (п53.2): наявна функція, виняток ADR-0294
 export function validSiege(v: unknown, c: { status: unknown; third?: unknown; defeatDay?: unknown; betrayal?: unknown }): boolean {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
-  const t = c.third as { victoryDay?: unknown; holdDay?: unknown } | undefined;
+  const t = c.third as { victoryDay?: unknown; holdDay?: unknown } | null | undefined;
   if (typeof t !== 'object' || t === null || !int(t.victoryDay, 1)) return false;
   const s = v as Record<string, unknown>;
   if (!int(s.day, t.victoryDay as number) || !int(s.stormDay, s.day as number)) return false;
@@ -236,7 +236,7 @@ export function validSiege(v: unknown, c: { status: unknown; third?: unknown; de
   if (s.finaleReadyAt === undefined && !won && reached >= SIEGE_DAYS) return false; // тік відкриває бій тієї ж доби
   if (typeof c.defeatDay === 'number' && c.defeatDay < day) return false;
   if (t.holdDay !== undefined) return won && (t.holdDay as number) >= (s.victoryDay as number);
-  const b = c.betrayal as { day?: unknown; victoryDay?: unknown; score?: unknown } | undefined;
+  const b = c.betrayal as { day?: unknown; victoryDay?: unknown; score?: unknown } | null | undefined;
   const bLive = b !== undefined && b !== null && b.score === undefined;
   if (bLive && !won) return false; // два режими разом не тривають
   // режим, що триває, — пізніший за перемогу в іншому

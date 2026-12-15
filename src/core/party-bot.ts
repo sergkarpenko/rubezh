@@ -50,6 +50,7 @@ import {
   missionRisksBankruptcy,
   missionSquad,
   readySoldiers,
+  careerOf,
 } from './squad';
 import {
   FIGHTER_MAX_HP,
@@ -170,6 +171,7 @@ import {
   type BrewItemId,
   type ItemId,
   type SoldierEquipment,
+  equipmentOf,
 } from './workshop';
 
 export const TICKS_PER_DAY = 1440 / TICK_MINUTES; // 48 тіків на добу геоцени
@@ -617,13 +619,13 @@ function workshopDeficit(party: Party, policy: PartyBotPolicy, id: BotItemId): n
   // п29.11 (ADR-0245): броня — кому вона за політикою (легка чи важка), а не надіта жодна; глушник — один на загін
   if (id === 'armor' || id === 'light-armor') {
     const lackingArmor = readySoldiers(party.roster).filter((s) => {
-      const eq = party.workshop.equipped[s.id];
+      const eq = equipmentOf(party.workshop, s.id);
       return botArmor(party, policy, s) === id && !(id === 'armor' ? eq?.armor : eq?.light);
     }).length;
     return Math.max(0, lackingArmor - party.workshop.store[id] - party.workshop.queue.filter((o) => o.id === id).length);
   }
   if (id === 'jammer') {
-    if (squadOf(party, policy).some((s) => party.workshop.equipped[s.id]?.jammer)) return 0;
+    if (squadOf(party, policy).some((s) => equipmentOf(party.workshop, s.id)?.jammer)) return 0;
     return Math.max(0, 1 - party.workshop.store.jammer - party.workshop.queue.filter((o) => o.id === 'jammer').length);
   }
   if (id === 'gun-module') {
@@ -634,7 +636,7 @@ function workshopDeficit(party: Party, policy: PartyBotPolicy, id: BotItemId): n
     return Math.max(0, lackingModule - supplyModule);
   }
   const key: keyof SoldierEquipment = soldierEquipKey(id);
-  const lacking = readySoldiers(party.roster).filter((s) => !party.workshop.equipped[s.id]?.[key]).length;
+  const lacking = readySoldiers(party.roster).filter((s) => !equipmentOf(party.workshop, s.id)?.[key]).length;
   const supply = party.workshop.store[id] + party.workshop.queue.filter((o) => o.id === id).length;
   return Math.max(0, lacking - supply);
 }
@@ -660,7 +662,7 @@ export function botWeapon(
 }
 
 export function botRole(party: Pick<Party, 'roster'>, soldier: Unit): BotRole {
-  return party.roster.careers[soldier.id]?.role ?? 'none';
+  return careerOf(party.roster, soldier.id)?.role ?? 'none';
 }
 
 // п29.11 (ADR-0245): броня бійця за політикою — легка для ролей `lightArmor`, інакше важка.
@@ -676,7 +678,7 @@ function squadOf(party: Party, policy: PartyBotPolicy): Unit[] {
 // п20.6: дефіцит зброї — боєготові, кому вона за роллю, а в руках інша, мінус склад і черга.
 function weaponDeficit(party: Party, policy: PartyBotPolicy, id: ForgeWeaponId): number {
   const lacking = readySoldiers(party.roster).filter(
-    (s) => botWeapon(party, s, policy.weaponRoles) === id && (party.workshop.equipped[s.id]?.weapon ?? 'rifle') !== id
+    (s) => botWeapon(party, s, policy.weaponRoles) === id && (equipmentOf(party.workshop, s.id)?.weapon ?? 'rifle') !== id
   ).length;
   const mod = botWeaponMod(party, policy, id);
   const modded = mod !== undefined ? stockOf(party.workshop, id, mod) : 0; // п37.3: зброя з модулем на складі — теж запас
@@ -694,7 +696,7 @@ function botWeaponMod(party: Party, policy: PartyBotPolicy, weapon: ForgeWeaponI
 // п37.3: дефіцит модуля — боєготові, чия зброя «Кузні» без модуля, а політика дає їй цей, мінус склад і черга.
 function modDeficit(party: Party, policy: PartyBotPolicy, mod: WeaponModId): number {
   const lacking = readySoldiers(party.roster).filter((s) => {
-    const eq = party.workshop.equipped[s.id];
+    const eq = equipmentOf(party.workshop, s.id);
     return eq?.mod === undefined && botWeaponMod(party, policy, eq?.weapon) === mod;
   }).length;
   const supply = party.workshop.store[mod] + party.workshop.queue.filter((o) => o.id === mod).length;
@@ -823,14 +825,14 @@ export function partyBotScienceStep(party: Party, policy: PartyBotPolicy): void 
   if (policy.weapons) {
     for (const soldier of readySoldiers(party.roster)) {
       const want = botWeapon(party, soldier, policy.weaponRoles);
-      if (want === null || (party.workshop.equipped[soldier.id]?.weapon ?? 'rifle') === want) continue;
+      if (want === null || (equipmentOf(party.workshop, soldier.id)?.weapon ?? 'rifle') === want) continue;
       const mod = botWeaponMod(party, policy, want); // п37.3: зброя з модулем зі складу — першою
       if (mod !== undefined && stockOf(party.workshop, want, mod) > 0) equipWeapon(party.workshop, soldier, want, mod);
       else if (party.workshop.store[want] > 0) equipWeapon(party.workshop, soldier, want);
     }
     // 3.75) п37.3 (285 (в)): модуль зі складу — на зброю бійця без модуля
     for (const soldier of readySoldiers(party.roster)) {
-      const eq = party.workshop.equipped[soldier.id];
+      const eq = equipmentOf(party.workshop, soldier.id);
       const mod = eq?.mod === undefined ? botWeaponMod(party, policy, eq?.weapon) : undefined;
       if (mod !== undefined && party.workshop.store[mod] > 0) fitWeaponMod(party.workshop, soldier, mod);
     }
@@ -851,14 +853,14 @@ export function partyBotScienceStep(party: Party, policy: PartyBotPolicy): void 
   for (const soldier of readySoldiers(party.roster)) {
     equipArmor(party, policy, soldier);
     for (const id of ['optics', 'medkit', 'grenade', 'breach-charge'] as const) {
-      if (party.workshop.equipped[soldier.id]?.[soldierEquipKey(id)]) continue;
+      if (equipmentOf(party.workshop, soldier.id)?.[soldierEquipKey(id)]) continue;
       if (party.workshop.store[id] <= 0) continue;
       equipItem(party.workshop, soldier, id);
     }
   }
   // п29.11 (ADR-0245): глушник — першому бійцю загону, коли в загоні його ще немає
   const squad = squadOf(party, policy);
-  if (party.workshop.store.jammer > 0 && !squad.some((s) => party.workshop.equipped[s.id]?.jammer) && squad.length > 0)
+  if (party.workshop.store.jammer > 0 && !squad.some((s) => equipmentOf(party.workshop, s.id)?.jammer) && squad.length > 0)
     equipItem(party.workshop, squad[0], 'jammer');
   // 5) гарматний модуль: зі складу на перехоплювач, лише в ангарі (ADR-0058); п19.6 — за id.
   for (const f of party.intercept.fighters) {
@@ -871,7 +873,7 @@ export function partyBotScienceStep(party: Party, policy: PartyBotPolicy): void 
 // політика легкої броні) знімається на склад лише тоді, коли потрібна вже є. Без `lightArmor` — як до п29.11.
 function equipArmor(party: Party, policy: PartyBotPolicy, soldier: Unit): void {
   const want = botArmor(party, policy, soldier);
-  const eq = party.workshop.equipped[soldier.id];
+  const eq = equipmentOf(party.workshop, soldier.id);
   const has = want === 'armor' ? eq?.armor : eq?.light;
   if (has || party.workshop.store[want] <= 0) return;
   if (want === 'armor' && eq?.light) unequipItem(party.workshop, soldier, 'light-armor');
@@ -1021,7 +1023,9 @@ export function partyBotBaseStep(party: Party, policy: PartyBotPolicy): void {
     // політиці й за місцем), а не за місцем: інакше друге приміщення на місці з меншим номером «забирало» замовлення
     // вищого рівня і бот будував зайвий рівень II
     const rank = orders.filter((x, j) => x.kind === o.kind && (x.level > o.level || (x.level === o.level && j < i))).length;
-    const room = roomsOf(party.base, o.kind).sort((a, b) => b.level - a.level || a.place - b.place)[rank];
+    const room = roomsOf(party.base, o.kind)
+      .sort((a, b) => b.level - a.level || a.place - b.place)
+      .at(rank);
     if (room !== undefined && room.level >= o.level) continue;
     if (o.kind === 'alchemy' && !party.research.scientists.some((s) => s.spec === 'alchemist')) continue;
     const place = room !== undefined ? room.place : botPlace(party.base, o.kind);
@@ -1109,7 +1113,7 @@ export function partyBotMissionStep(party: Party, policy: PartyBotPolicy): Missi
   // останні боєготові в бій не йдуть (розгром був би банкрутством).
   if (missionRisksBankruptcy(party.econ, party.roster, size, party.campaign.preset, party.campaign.regions, hireCutPct(party.base)))
     return info;
-  const target = missionTargets(party.geo)[0];
+  const target = missionTargets(party.geo).at(0);
   if (!target) return info;
   const squad = missionSquad(party.roster, size);
   const consumables = deployConsumables(party.workshop, squad);
@@ -1304,7 +1308,7 @@ export function partyBotGateStep(party: Party, policy: PartyBotPolicy): Campaign
     const squad = missionSquad(party.roster, size);
     // п22.8 (ADR-0190): поріг росте з загоном — gateMinRanked на базовий загін + місця понад базовий
     const need = Math.min(size, policy.gateMinRanked + squadSize(party.research) - BASE_SQUAD_SIZE);
-    if (squad.filter((u) => rankOf(party.roster.careers[u.id]?.xp ?? 0) >= 1).length < need) return info;
+    if (squad.filter((u) => rankOf(careerOf(party.roster, u.id)?.xp ?? 0) >= 1).length < need) return info;
   }
   const b = botCampaignBattle(party, policy, createGateMission);
   completeGate(party, b.outcome);
@@ -1318,7 +1322,7 @@ function finalSquadReady(party: Party, policy: PartyBotPolicy): boolean {
   if (policy.gateMinRanked === undefined) return true;
   const squad = missionSquad(party.roster, size);
   const need = Math.min(size, policy.gateMinRanked + squadSize(party.research) - BASE_SQUAD_SIZE);
-  return squad.filter((u) => rankOf(party.roster.careers[u.id]?.xp ?? 0) >= 1).length >= need;
+  return squad.filter((u) => rankOf(careerOf(party.roster, u.id)?.xp ?? 0) >= 1).length >= need;
 }
 
 // п27.4 (ADR-0223): печать другої мети — перший доступний район у порядку REGION_IDS, загін — як до Брами.

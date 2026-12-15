@@ -77,7 +77,7 @@ import {
   completeRite,
 } from '../core/betrayal';
 import { isBoss } from '../core/enemies'; // п30.8 (аудит PR #629): рамка боса
-import { applyMissionResult, deployRoles, missionSquad } from '../core/squad';
+import { applyMissionResult, deployRoles, missionSquad, careerOf } from '../core/squad';
 import { RANK_NAMES, rankOf, type SoldierCareer } from '../core/career';
 // Т.28 (ADR-0091): броня й око загиблих — на склад, витратники зникають.
 // П11.4 (ADR-0058): витратники загону — копія в бій і розрахунок після бою.
@@ -1500,7 +1500,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       const apCorner = b.querySelector<HTMLElement>('.tb-ap');
       if (apCorner !== null) apCorner.textContent = (sel ? cost : RIFLE.modes[m].apCost) + ' AP';
       b.title = noMode
-        ? hint + ' — у зброї «' + sel?.weapon.name + '» цього режиму немає'
+        ? hint + ' — у зброї «' + sel.weapon.name + '» цього режиму немає'
         : noAp
           ? hint + ' — не вистачає AP (потрібно ' + cost + ')'
           : hint;
@@ -2043,7 +2043,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     for (const line of aftermath.lossLines) deps.journal(line, 'lose', 'battle');
     // п16.4 (рішення власника «А»): рядок підвищення для кожного нового звання
     for (const s of aftermath.promoted) {
-      const c = party.roster.careers[s.id];
+      const c = careerOf(party.roster, s.id);
       if (c)
         deps.journal(
           '▲ Підвищення: «' + c.callsign + '» — ' + RANK_NAMES[rankOf(c.xp)].toLowerCase(),
