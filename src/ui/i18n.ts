@@ -52,7 +52,7 @@ export function initLang(search: string): Lang {
 }
 
 const fill = (s: string, params: Params | undefined): string =>
-  params === undefined ? s : s.replace(/\{(\w+)\}/g, (m, name: string) => (name in params ? String(params[name]) : m));
+  params === undefined ? s : s.replace(/\{(\w+)\}/g, (m, name: string) => (Object.hasOwn(params, name) ? String(params[name]) : m));
 
 /** Текст за ключем мовою інтерфейсу; для множини — форма за `params.n`. */
 export function t(key: Key, params?: Params): string {
@@ -62,7 +62,9 @@ export function t(key: Key, params?: Params): string {
 }
 
 /** Форма множини для числа мовою інтерфейсу; бракує форми (few / many) — `other`. */
+const RULES: Readonly<Record<Lang, Intl.PluralRules>> = { uk: new Intl.PluralRules('uk'), en: new Intl.PluralRules('en') };
+
 export function plural(p: Plural, n: number): string {
-  const form = new Intl.PluralRules(current).select(n);
+  const form = RULES[current].select(n);
   return (form === 'one' || form === 'few' || form === 'many' ? p[form] : undefined) ?? p.other;
 }

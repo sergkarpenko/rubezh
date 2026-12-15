@@ -1,13 +1,13 @@
 // п55.2 (Т.527, ADR-0301 п. 12): храповик перекладу — число рядкових і шаблонних літералів з кирилицею в `src/`
 // поза тестами й словниками `uk` (`src/ui/i18n/uk/`). Літерали в позиції типу (`'стартовий' | 'гра'`) — ідентифікатори,
-// не текст, і не рахуються. Число лише спадає: крок, що переносить тексти в словник, записує тут нове (менше);
+// не текст, і не рахуються; регулярні вирази з кирилицею — рахуються. Число лише спадає: крок, що переносить тексти в словник, записує тут нове (менше);
 // новий текст гравця — лише ключем словника (обидві мови). На п55.7 — нуль поза переліком винятків (ідентифікатори
 // формату сейва й помилки-інваріанти — перелік додасть п55.7).
 import { describe, expect, it } from 'vitest';
 import ts from 'typescript';
 
-/** Записане число; змінюється лише вниз (`main` `d7b3f47` — 3 472; п55.2, перші екрани — 3 374). */
-const CYRILLIC_LITERALS = 3374;
+/** Записане число; змінюється лише вниз (`main` `d7b3f47` — 3 472; п55.2, перші екрани — 3 374; з регулярними виразами — 3 377). */
+const CYRILLIC_LITERALS = 3377;
 
 const SOURCES = import.meta.glob<string>(['./**/*.ts', '!./**/*.test.ts', '!./ui/i18n/uk/**', '!./**/*.d.ts'], {
   query: '?raw',
@@ -27,7 +27,8 @@ function cyrillicLiterals(path: string, text: string): string[] {
   const sf = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
   const out: string[] = [];
   const visit = (n: ts.Node): void => {
-    if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) {
+    // регулярні вирази з кирилицею розбирають текст гравця — теж рахуються (аудит PR #939)
+    if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isRegularExpressionLiteral(n)) {
       if (CYR.test(n.text) && !inType(n)) out.push(n.text);
       return;
     }
@@ -45,8 +46,9 @@ function cyrillicLiterals(path: string, text: string): string[] {
 
 describe('п55.2: храповик кириличних літералів поза словником uk', () => {
   it('рахує рядки й шаблони з кирилицею, не рахує типи й коментарі', () => {
-    const src = "// коментар\ntype S = 'гра' | 'b';\nconst a = 'так';\nconst b = `x ${'ні'} ${c}`;\nconst d = `й ${b}`;\nconst e = 'ok';";
-    expect(cyrillicLiterals('x.ts', src)).toEqual(['так', 'ні', 'й ${…}']);
+    const src =
+      "// коментар\ntype S = 'гра' | 'b';\nconst a = 'так';\nconst b = `x ${'ні'} ${c}`;\nconst d = `й ${b}`;\nconst e = 'ok';\nconst r = /щит/g;";
+    expect(cyrillicLiterals('x.ts', src)).toEqual(['так', 'ні', 'й ${…}', '/щит/g']);
   });
 
   it('число не росте: новий текст гравця — ключем словника; менше — записати нове число тут', () => {
