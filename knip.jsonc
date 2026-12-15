@@ -16,11 +16,11 @@
   ],
   // docs/ (архів звітів і прототипів) — поза project
   "project": ["src/**/*.ts", "e2e/**/*.ts", "scripts/**/*.{ts,mjs}"],
-  // приходять разом зі Stryker (транзитивні): лише тип у JSDoc конфігу і готовий звіт у mutation-merge.mjs;
-  // окремий запис у package.json — зміна залежностей (ADR-0012), не потрібна
   // тип, що стоїть у сигнатурі експорту свого модуля, лишається експортом: довідка typedoc ядра (ADR-0019) його показує
   "ignoreExportsUsedInFile": { "interface": true, "type": true },
   // FIELD_AID_AMOUNT = HEAL_AMOUNT — окрема назва для ясності правила «Польова допомога»
   "ignoreIssues": { "src/core/combat.ts": ["duplicates"] },
+  // приходять разом зі Stryker (транзитивні): лише тип у JSDoc конфігу і готовий звіт у mutation-merge.mjs;
+  // окремий запис у package.json — зміна залежностей (ADR-0012), не потрібна
   "ignoreDependencies": ["@stryker-mutator/api", "mutation-testing-elements"]
 }

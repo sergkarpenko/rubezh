@@ -2,7 +2,7 @@
 
 - Фаза: 53
 - Мета: dev-залежність `knip` (дозвіл — ADR-0294), конфіг, перевірка в CI; прибрати нічиї експорти. Гру для гравця не змінено.
-- Зроблено (ADR-0295): `knip@^6.56.0`, `knip.jsonc` — точки входу `src/main.ts`, `src/no-node-types.ts`, усі тести `src`, сценарії `e2e`, `scripts/*`, конфіги; крок `npm run knip` у джобі `test` (≈ 1,5 с). 184 експорти без читачів — без `export`; мертвих 5 (`moduleBuilding`, `ATLAS_COLS`, `ITEM_ICON_CELL`, імпорт `AMBUSH_CHANCE`; `InterceptOptions` — тепер тип параметра). Винятки: типи, вжиті у своєму файлі (25 — у сигнатурах експортів, потрібні довідці typedoc), `@stryker-mutator/api`, `mutation-testing-elements` (транзитивні зі Stryker), дубль `FIELD_AID_AMOUNT` (`ignoreIssues`).
+- Зроблено (ADR-0295): `knip@^6.56.0`, `knip.jsonc` — точки входу `src/main.ts`, `src/no-node-types.ts`, усі тести `src`, сценарії `e2e`, `scripts/*`, конфіги; крок `npm run knip` у джобі `test` (≈ 1,5 с). 148 експортів без читачів — без `export`; мертвих 5 (`moduleBuilding`, `ATLAS_COLS`, `ITEM_ICON_CELL`, імпорт `AMBUSH_CHANCE`; `InterceptOptions` — тепер тип параметра). Винятки: типи, вжиті у своєму файлі (25 — у сигнатурах експортів, потрібні довідці typedoc), `@stryker-mutator/api`, `mutation-testing-elements` (транзитивні зі Stryker), дубль `FIELD_AID_AMOUNT` (`ignoreIssues`).
 - Рішення власника: «схвалюю фазу» (ADR-0294) — без картки.
 - PR: див. опис; тег `iter-T.505`.
 
