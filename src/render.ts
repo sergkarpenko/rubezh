@@ -2388,6 +2388,7 @@ function drawWater(
   ctx.restore();
 }
 
+// eslint-disable-next-line complexity -- Т.503 (п53.2): знімає п53.12 (поділ render.ts)
 export function drawNightTerrain(
   ctx: CanvasRenderingContext2D,
   w: number,
@@ -2689,7 +2690,7 @@ export function drawPathPreview(ctx: CanvasRenderingContext2D, p: PathPreview): 
     ctx.fill();
   }
   const text = p.ap + ' AP';
-  const prev = p.path.length > 1 ? p.path[p.path.length - 2]! : p.from; // клітинка перед ціллю
+  const prev = p.path.length > 1 ? p.path[p.path.length - 2] : p.from; // клітинка перед ціллю
   const box = pathLabelBox(goal, p.cell, text.length * PATH_LABEL_CHAR_W * k, p.cw, k, prev.x > goal.x, p.area);
   ctx.fillStyle = PATH_LABEL_BG;
   ctx.fillRect(box.x, box.y, box.w, box.h);
@@ -3007,6 +3008,7 @@ function drawAppearFrame(ctx: CanvasRenderingContext2D, a: AppearAnim, t: number
 // хвіст перехоплення, що згасає. Усі
 // координати — у межах клітинок (урок П6.6); cw/ch — розміри buffer'а канви
 // (клімп частинок і тексту у межі; за замовчуванням — без обмеження).
+// eslint-disable-next-line complexity -- Т.503 (п53.2): знімає п53.11 (поділ за швами)
 export function drawAnimFrame(
   ctx: CanvasRenderingContext2D,
   a: Anim,
@@ -3098,7 +3100,7 @@ export function drawAnimFrame(
     ctx.shadowBlur = TRACER_GLOW;
     ctx.beginPath();
     for (let i = 0; i < a.points.length; i++) {
-      const p = a.points[i]!;
+      const p = a.points[i];
       const px = Math.min(Math.max(p.x * cell + cell / 2, 0), cw - 1);
       const py = Math.min(Math.max(p.y * cell + cell / 2, 0), ch - 1);
       if (i === 0) ctx.moveTo(px, py);

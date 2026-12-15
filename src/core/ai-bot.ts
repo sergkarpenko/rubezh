@@ -556,6 +556,7 @@ function escortHold(state: GameState, u: Unit): boolean {
   return distance(u.pos, t.pos) <= ESCORT_RANGE && toZone(u.pos) < toZone(t.pos);
 }
 
+// eslint-disable-next-line complexity -- Т.503 (п53.2): наявна функція, виняток ADR-0294
 function soldierStep(
   state: GameState,
   u: Unit,

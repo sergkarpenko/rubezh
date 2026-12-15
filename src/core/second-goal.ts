@@ -162,7 +162,7 @@ export function copySecond(s: SecondGoalState): SecondGoalState {
   const ready = due.length > 0 ? Object.fromEntries(due.map((id) => [id, s.sealReadyAt?.[id]])) : undefined;
   return {
     sealed: s.sealed.slice(),
-    ...(ready !== undefined ? { sealReadyAt: ready as Partial<Record<RegionId, number>> } : {}),
+    ...(ready !== undefined ? { sealReadyAt: ready } : {}),
     ...(s.heartReadyAt !== undefined ? { heartReadyAt: s.heartReadyAt } : {}),
     victoryDay: s.victoryDay,
     score: s.score ? { ...s.score } : null,

@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
 const eslint = new ESLint();
 
 async function shadows(code: string): Promise<string[]> {
-  const [r] = await eslint.lintText(code, { filePath: 'src/__no-shadow-fn__.ts' });
+  // Т.503: ім'я тесту — поза блоком лінту з типами (у проєкті tsconfig уявного файла немає, projectService дав би помилку розбору)
+  const [r] = await eslint.lintText(code, { filePath: 'src/__no-shadow-fn__.test.ts' });
   return r.messages.filter((m) => m.ruleId === 'local/no-shadow-fn').map((m) => m.message.slice(1, m.message.indexOf('»')));
 }
 

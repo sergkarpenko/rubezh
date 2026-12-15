@@ -243,7 +243,7 @@ export function buildScenarioSave(sc: Scenario): string {
     },
   });
   if (found === null) throw new Error(`Сценарій «${sc.title}»: віхи не досягнуто за ${SCENARIO_MAX_DAYS} діб`);
-  return serializeParty(found as Party);
+  return serializeParty(found);
 }
 
 // Партія сценарію — через сейв: стан той самий, що після «Завантажити».

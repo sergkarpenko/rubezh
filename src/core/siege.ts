@@ -217,6 +217,7 @@ const int = (v: unknown, min = 0): boolean => Number.isInteger(v) && (v as numbe
 // настало діб зі штурмом; «Остання оборона» — лише з 10-ї доби; перемога (доба й рахунок разом) — з 10-ї доби, без
 // відкритого бою й штурму. Статус партії звіряє тут разом із «Зрадою»: триває не більше одного режиму; «перемога» — коли
 // жоден не триває (і «Тримати місто» не почато).
+// eslint-disable-next-line complexity -- Т.503 (п53.2): наявна функція, виняток ADR-0294
 export function validSiege(v: unknown, c: { status: unknown; third?: unknown; defeatDay?: unknown; betrayal?: unknown }): boolean {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
   const t = c.third as { victoryDay?: unknown; holdDay?: unknown } | undefined;

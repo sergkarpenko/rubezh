@@ -223,6 +223,7 @@ function startButton(id: string, text: string, why: string | null, busy: boolean
   return btn;
 }
 
+// eslint-disable-next-line complexity -- Т.503 (п53.2): наявна функція, виняток ADR-0294
 export function renderOperations(party: Party, deps: OperationsDeps): void {
   const box = el('ops');
   box.innerHTML = '';

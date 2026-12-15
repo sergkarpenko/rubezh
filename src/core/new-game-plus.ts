@@ -13,7 +13,7 @@ import { rankOf } from './career';
 import { KEY_PROJECTS, LAB_EXTENSION_PROJECT, type ProjectId } from './research';
 import { createParty, type Party } from './save';
 import { STARTING_ROSTER_SIZE, recruitSoldier } from './squad';
-import { equipKeyItem, equipWeapon, unequipItem, type ItemSlot, type WorkshopState } from './workshop';
+import { equipKeyItem, equipWeapon, unequipItem, type WorkshopState } from './workshop';
 import type { Unit } from './combat';
 
 // Глибока копія простих даних (юніт, кар'єра, «Кузня» — ті самі об'єкти, що й у сейві JSON).
@@ -58,7 +58,7 @@ function strippedVeteran(src: Unit, workshop: WorkshopState): Unit {
   if (eq !== undefined) {
     for (const slot of Object.keys(eq) as (keyof typeof eq)[]) {
       if (slot === 'weapon' || slot === 'mod' || eq[slot] !== true) continue;
-      unequipItem(workshop, u, equipKeyItem(slot as ItemSlot));
+      unequipItem(workshop, u, equipKeyItem(slot));
     }
     if (workshop.equipped[u.id]?.weapon !== undefined) equipWeapon(workshop, u, 'rifle');
   }

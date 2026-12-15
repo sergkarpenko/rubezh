@@ -74,7 +74,7 @@ interface LoopSource extends SoundNode {
 }
 const bedNoise = new WeakMap<object, unknown>();
 function loopBuffer(c: SoundContext): unknown {
-  const hit = bedNoise.get(c as object);
+  const hit = bedNoise.get(c);
   if (hit !== undefined) return hit;
   const len = Math.floor(c.sampleRate * BED_SECONDS);
   const buf = c.createBuffer(1, len, c.sampleRate);
@@ -84,7 +84,7 @@ function loopBuffer(c: SoundContext): unknown {
     s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
     data[i] = (s / 0x3fffffff) * 2 - 1;
   }
-  bedNoise.set(c as object, buf);
+  bedNoise.set(c, buf);
   return buf;
 }
 
