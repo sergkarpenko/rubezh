@@ -50,6 +50,7 @@ import {
   useMedkit,
   weaponHasMode,
   hiddenFrom,
+  type GameState,
   type ShotMode,
   type Unit,
   type Vec2,
@@ -259,7 +260,6 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     return true;
   }
 
-  // eslint-disable-next-line complexity -- Т.503 (п53.2): знімає п53.11 (поділ за швами)
   function clickCell(cell: Vec2): void {
     if (!battle.playerTurnActive() || !ui.mission) return;
     if (deps.autoBusy()) return; // П13.3: триває авто-бій — бойовище не клікається
@@ -284,27 +284,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       return;
     }
 
-    // Т.131 (кандидат 128): тап по ВИДИМОМУ демону без зведених режимів — меню на ворогові
-    // (картка біля нього, src/ui/enemy-menu.ts) замість характеристик у #binfo (П14.4); повторний
-    // тап по тому самому демону меню закриває. Туман не розкривається — невидима клітинка меню не
-    // дає (ADR-0081). Поки грає анімація, картку не видно (renderEnemyMenu) — вона з'являється після
-    // неї; характеристики — і в #binfo. Демон відображається на початку шляху ходу ШІ — клік шукає
-    // за відображуваною позицією (displayedAlienAt).
-    if (ui.fireMode === null && ui.itemMode === null && battle.visibleCells().has(cell.x + ',' + cell.y)) {
-      const a = u !== undefined && u.side === 'alien' ? u : battle.displayedAlienAt(cell);
-      if (a !== undefined) {
-        // аудит PR #444: демон, показаний на початку шляху ходу ШІ, фактично може стояти в тумані — меню лише на видимому
-        const seen = battle.visibleCells().has(a.pos.x + ',' + a.pos.y);
-        ui.menuId = ui.menuId === a.id || !seen ? null : a.id;
-        if (ui.menuId !== null || !seen) {
-          ui.hoverPath = null;
-          ui.tapCell = null;
-          battle.binfo(enemyInfo(a));
-        }
-        deps.renderAll();
-        return;
-      }
-    }
+    if (clickEnemyMenu(cell, u)) return;
 
     // Т.131: відкрите меню закриває клік повз (порожня клітинка, демон у тумані) — без іншої дії
     if (ui.menuId !== null) {
@@ -318,313 +298,367 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       return;
     }
 
-    // П11.6 (ADR-0058): зведені витратники — тап-тап (дзеркало пострілу П6.14):
-    // перший тап — підказка/прев'ю зони, повторний тап у ту саму ціль — дія.
-    // п16.4 (ADR-0147 п. 11): «Польова допомога» — той самий тап-тап і ціль, що в гелю, без гелю
     if (ui.itemMode === 'medkit' || ui.itemMode === 'aid') {
-      const aid = ui.itemMode === 'aid';
-      const what = aid ? '«Польова допомога»' : 'Гель';
-      const t = st.units.find((x) => x.alive && x.side === 'player' && x.pos.x === cell.x && x.pos.y === cell.y);
-      if (!t) {
-        battle.binfo(what + ': клікніть пораненого союзника поруч (≤1 клітинка).');
-        return;
-      }
-      if (t.objective === true) {
-        battle.binfo('Генератор не лікується.'); // п29.4 (аудит PR #613)
-        return;
-      }
-      if (distance(sel.pos, t.pos) > 1) {
-        battle.binfo('Ціль поза межами лікування (відстань ≤1).');
-        return;
-      }
-      if (t.hp >= t.maxHp) {
-        battle.binfo(aid ? 'Ціль не поранена — дію не витрачено.' : 'Ціль не поранена — гель не витрачається.');
-        return;
-      }
-      if (ui.tapCell === null || ui.tapCell.x !== cell.x || ui.tapCell.y !== cell.y) {
-        ui.tapCell = cell;
-        battle.binfo(
-          t.name +
-            ' (HP ' +
-            t.hp +
-            '/' +
-            t.maxHp +
-            ') — повторний клік у цю ціль — ' +
-            (aid
-              ? '«Польова допомога» (+' + aidAmount(st.roles?.[sel.id]?.spec, st.doctrine?.aid) + ' HP, ' + FIELD_AID_AP_COST
-              : 'лікування (+' + HEAL_AMOUNT + ' HP, ' + HEAL_AP_COST) +
-            ' AP).'
-        );
-        battle.renderBattle();
-        return;
-      }
-      ui.itemMode = null;
-      ui.tapCell = null;
-      try {
-        const prevLen = st.log.length;
-        const res = aid ? fieldAid(st, sel.id, t.id) : useMedkit(st, sel.id, t.id);
-        battle.enqueueAnims(prevLen);
-        if (!battle.checkOutcome()) {
-          battle.binfo(
-            sel.name +
-              (aid ? ': «Польова допомога» → ' : ' лікує ') +
-              t.name +
-              ': +' +
-              res.healed +
-              ' HP. AP ' +
-              sel.ap +
-              '/' +
-              sel.maxAp +
-              '.'
-          );
-          deps.renderAll();
-        }
-      } catch (e) {
-        battle.binfo('✗ ' + (e as Error).message);
-        deps.renderAll();
-      }
+      clickHeal(st, sel, cell);
       return;
     }
-
-    // П11.6 (ADR-0058): граната — епіцентр у будь-якій клітинці (юніт не потрібен),
-    // дальність ≤6 і лінія кидка; зона — епіцентр + хрест (прев'ю після першого тапу).
     if (ui.itemMode === 'grenade') {
-      // Т.121 (аудит): порожня клітинка під час анімації мовчить і для гранати — дальність і лінію
-      // кидка рахувало б від клітинки, де оперативник зупиниться; клітинка з видимим юнітом — як і раніше
-      // (свій оперативник сюди не доходить — тап по ньому вище вибирає його)
-      const visibleUnit = u !== undefined && battle.visibleCells().has(cell.x + ',' + cell.y);
-      if (battle.animating() && !visibleUnit) return;
-      if (distance(sel.pos, cell) > GRENADE_RANGE) {
-        battle.binfo('Епіцентр поза дальністю кидка (' + GRENADE_RANGE + ' клітинок).');
-        return;
-      }
-      if (!hasTerrainLine(st, sel.pos, cell)) {
-        battle.binfo('Немає лінії кидка до епіцентру (рельєф).');
-        return;
-      }
-      if (!sameCell(ui.tapCell, cell)) {
-        // П6.14: той самий тап-тап
-        ui.tapCell = cell;
-        battle.binfo('Зона вибуху — епіцентр + хрест (рятує тільки броня). Повторний клік у цю клітинку — кидок (4 AP).');
-        battle.renderBattle();
-        return;
-      }
-      ui.itemMode = null;
-      ui.tapCell = null;
-      try {
-        const prevLen = st.log.length;
-        const res = throwGrenade(st, sel.id, cell);
-        battle.enqueueAnims(prevLen);
-        if (!battle.checkOutcome()) {
-          battle.binfo(
-            sel.name +
-              ' ' +
-              byGender(sel.name, 'кинув', 'кинула') +
-              ' гранату (−' +
-              res.damage +
-              ' ураженим). AP ' +
-              sel.ap +
-              '/' +
-              sel.maxAp +
-              '.'
-          );
-          deps.renderAll();
-        }
-      } catch (e) {
-        battle.binfo('✗ ' + (e as Error).message);
-        deps.renderAll();
-      }
+      clickGrenade(st, sel, cell, u);
       return;
     }
-
-    // п29.10 (ADR-0244): снаряд «Грому» і «Димова шашка» — тап-тап у клітинку епіцентру, як граната (перевірки —
-    // ті самі, що в launchShell / throwSmoke ядра); струмінь «Гейзера» — тап задає напрямок, повторний тап у той самий
-    // напрямок — постріл
     if (ui.itemMode === 'shell' || ui.itemMode === 'smoke') {
-      const visibleUnit = u !== undefined && battle.visibleCells().has(cell.x + ',' + cell.y);
-      if (battle.animating() && !visibleUnit) return;
-      const shell = ui.itemMode === 'shell';
-      const range = shell ? (sel.weapon.launcher?.range ?? 0) : SMOKE_RANGE;
-      if (distance(sel.pos, cell) > range) {
-        battle.binfo('Епіцентр поза дальністю ' + (shell ? 'снаряда' : 'кидка') + ' (' + range + ' клітинок).');
-        return;
-      }
-      if (!hasTerrainLine(st, sel.pos, cell)) {
-        battle.binfo('Немає лінії ' + (shell ? 'пострілу' : 'кидка') + ' до епіцентру (рельєф).');
-        return;
-      }
-      if (shell && !battle.visibleCells().has(cell.x + ',' + cell.y)) {
-        battle.binfo('Епіцентра не видно — снаряд б’є лише у видиму клітинку.');
-        return;
-      }
-      if (!sameCell(ui.tapCell, cell)) {
-        ui.tapCell = cell;
-        battle.binfo(
-          shell
-            ? 'Зона вибуху снаряда — епіцентр + хрест, уражає і своїх. Повторний тап у цю клітинку — постріл (' +
-                (sel.weapon.launcher?.apCost ?? 0) +
-                ' AP).'
-            : 'Хмара — епіцентр + хрест на ' +
-                SMOKE_TURNS +
-                ' ходи: крізь неї не видно нікому. Повторний тап у цю клітинку — кидок (' +
-                SMOKE_AP_COST +
-                ' AP).'
-        );
-        battle.renderBattle();
-        return;
-      }
-      ui.itemMode = null;
-      ui.tapCell = null;
-      try {
-        const prevLen = st.log.length;
-        if (shell) {
-          const res = launchShell(st, sel.id, cell);
-          battle.enqueueAnims(prevLen);
-          if (!battle.checkOutcome())
-            battle.binfo(
-              sel.name +
-                ': снаряд, ' +
-                sel.weapon.name +
-                ' (−' +
-                res.damage +
-                ' ураженим). Снарядів лишилось ' +
-                shellsLeft(sel) +
-                '. AP ' +
-                sel.ap +
-                '/' +
-                sel.maxAp +
-                '.'
-            );
-        } else {
-          throwSmoke(st, sel.id, cell);
-          battle.enqueueAnims(prevLen);
-          battle.binfo(sel.name + ' ' + byGender(sel.name, 'кинув', 'кинула') + ' димову шашку. AP ' + sel.ap + '/' + sel.maxAp + '.');
-        }
-        deps.renderAll();
-      } catch (e) {
-        battle.binfo('✗ ' + (e as Error).message);
-        deps.renderAll();
-      }
+      clickShellOrSmoke(st, sel, cell, u);
       return;
     }
     if (ui.itemMode === 'jet') {
-      if (battle.animating()) return;
-      const dir = jetDir(sel.pos, cell);
-      const cells = dir === null ? [] : jetCells(st, sel.pos, dir, sel.weapon.range);
-      if (cells.length === 0) {
-        battle.binfo('Струмінь: тапніть клітинку в бік, куди бити (один із восьми напрямків; стіна поруч зупиняє).');
-        return;
+      clickJet(st, sel, cell);
+      return;
+    }
+    const ck = cell.x + ',' + cell.y;
+    if (st.map.barrels?.has(ck) === true && battle.visibleCells().has(ck)) {
+      clickBarrel(st, sel, cell);
+      return;
+    }
+    if (u && u.side === 'alien' && battle.visibleCells().has(ck)) {
+      clickAlien(st, sel, cell, u);
+      return;
+    }
+    clickMove(st, sel, cell);
+  }
+
+  // Т.131 (кандидат 128): тап по ВИДИМОМУ демону без зведених режимів — меню на ворогові
+  // (картка біля нього, src/ui/enemy-menu.ts) замість характеристик у #binfo (П14.4); повторний
+  // тап по тому самому демону меню закриває. Туман не розкривається — невидима клітинка меню не
+  // дає (ADR-0081). Поки грає анімація, картку не видно (renderEnemyMenu) — вона з'являється після
+  // неї; характеристики — і в #binfo. Демон відображається на початку шляху ходу ШІ — клік шукає
+  // за відображуваною позицією (displayedAlienAt).
+  // п53.11 (Т.513): true — тап оброблено (меню відкрито чи закрито)
+  function clickEnemyMenu(cell: Vec2, u: Unit | undefined): boolean {
+    if (ui.fireMode !== null || ui.itemMode !== null || !battle.visibleCells().has(cell.x + ',' + cell.y)) return false;
+    const a = u !== undefined && u.side === 'alien' ? u : battle.displayedAlienAt(cell);
+    if (a !== undefined) {
+      // аудит PR #444: демон, показаний на початку шляху ходу ШІ, фактично може стояти в тумані — меню лише на видимому
+      const seen = battle.visibleCells().has(a.pos.x + ',' + a.pos.y);
+      ui.menuId = ui.menuId === a.id || !seen ? null : a.id;
+      if (ui.menuId !== null || !seen) {
+        ui.hoverPath = null;
+        ui.tapCell = null;
+        battle.binfo(enemyInfo(a));
       }
-      const prev = ui.tapCell === null ? null : jetDir(sel.pos, ui.tapCell);
-      if (prev === null || dir === null || prev.x !== dir.x || prev.y !== dir.y) {
-        ui.tapCell = cell;
+      deps.renderAll();
+      return true;
+    }
+    return false;
+  }
+
+  // П11.6 (ADR-0058): зведені витратники — тап-тап (дзеркало пострілу П6.14):
+  // перший тап — підказка/прев'ю зони, повторний тап у ту саму ціль — дія.
+  // п16.4 (ADR-0147 п. 11): «Польова допомога» — той самий тап-тап і ціль, що в гелю, без гелю
+  function clickHeal(st: GameState, sel: Unit, cell: Vec2): void {
+    const aid = ui.itemMode === 'aid';
+    const what = aid ? '«Польова допомога»' : 'Гель';
+    const t = st.units.find((x) => x.alive && x.side === 'player' && x.pos.x === cell.x && x.pos.y === cell.y);
+    if (!t) {
+      battle.binfo(what + ': клікніть пораненого союзника поруч (≤1 клітинка).');
+      return;
+    }
+    if (t.objective === true) {
+      battle.binfo('Генератор не лікується.'); // п29.4 (аудит PR #613)
+      return;
+    }
+    if (distance(sel.pos, t.pos) > 1) {
+      battle.binfo('Ціль поза межами лікування (відстань ≤1).');
+      return;
+    }
+    if (t.hp >= t.maxHp) {
+      battle.binfo(aid ? 'Ціль не поранена — дію не витрачено.' : 'Ціль не поранена — гель не витрачається.');
+      return;
+    }
+    if (ui.tapCell === null || ui.tapCell.x !== cell.x || ui.tapCell.y !== cell.y) {
+      ui.tapCell = cell;
+      battle.binfo(
+        t.name +
+          ' (HP ' +
+          t.hp +
+          '/' +
+          t.maxHp +
+          ') — повторний клік у цю ціль — ' +
+          (aid
+            ? '«Польова допомога» (+' + aidAmount(st.roles?.[sel.id]?.spec, st.doctrine?.aid) + ' HP, ' + FIELD_AID_AP_COST
+            : 'лікування (+' + HEAL_AMOUNT + ' HP, ' + HEAL_AP_COST) +
+          ' AP).'
+      );
+      battle.renderBattle();
+      return;
+    }
+    ui.itemMode = null;
+    ui.tapCell = null;
+    try {
+      const prevLen = st.log.length;
+      const res = aid ? fieldAid(st, sel.id, t.id) : useMedkit(st, sel.id, t.id);
+      battle.enqueueAnims(prevLen);
+      if (!battle.checkOutcome()) {
         battle.binfo(
-          'Струмінь — ' +
-            plural(cells.length, 'клітинка', 'клітинки', 'клітинок') +
-            ', б’є всіх на лінії, і своїх. Повторний тап у цей бік — постріл (' +
-            (sel.weapon.jet?.apCost ?? 0) +
-            ' AP).'
+          sel.name +
+            (aid ? ': «Польова допомога» → ' : ' лікує ') +
+            t.name +
+            ': +' +
+            res.healed +
+            ' HP. AP ' +
+            sel.ap +
+            '/' +
+            sel.maxAp +
+            '.'
         );
-        battle.renderBattle();
-        return;
+        deps.renderAll();
       }
-      ui.itemMode = null;
-      ui.tapCell = null;
-      try {
-        const prevLen = st.log.length;
-        const res = steamJet(st, sel.id, dir);
+    } catch (e) {
+      battle.binfo('✗ ' + (e as Error).message);
+      deps.renderAll();
+    }
+    return;
+  }
+
+  // П11.6 (ADR-0058): граната — епіцентр у будь-якій клітинці (юніт не потрібен),
+  // дальність ≤6 і лінія кидка; зона — епіцентр + хрест (прев'ю після першого тапу).
+  function clickGrenade(st: GameState, sel: Unit, cell: Vec2, u: Unit | undefined): void {
+    // Т.121 (аудит): порожня клітинка під час анімації мовчить і для гранати — дальність і лінію
+    // кидка рахувало б від клітинки, де оперативник зупиниться; клітинка з видимим юнітом — як і раніше
+    // (свій оперативник сюди не доходить — тап по ньому вище вибирає його)
+    const visibleUnit = u !== undefined && battle.visibleCells().has(cell.x + ',' + cell.y);
+    if (battle.animating() && !visibleUnit) return;
+    if (distance(sel.pos, cell) > GRENADE_RANGE) {
+      battle.binfo('Епіцентр поза дальністю кидка (' + GRENADE_RANGE + ' клітинок).');
+      return;
+    }
+    if (!hasTerrainLine(st, sel.pos, cell)) {
+      battle.binfo('Немає лінії кидка до епіцентру (рельєф).');
+      return;
+    }
+    if (!sameCell(ui.tapCell, cell)) {
+      // П6.14: той самий тап-тап
+      ui.tapCell = cell;
+      battle.binfo('Зона вибуху — епіцентр + хрест (рятує тільки броня). Повторний клік у цю клітинку — кидок (4 AP).');
+      battle.renderBattle();
+      return;
+    }
+    ui.itemMode = null;
+    ui.tapCell = null;
+    try {
+      const prevLen = st.log.length;
+      const res = throwGrenade(st, sel.id, cell);
+      battle.enqueueAnims(prevLen);
+      if (!battle.checkOutcome()) {
+        battle.binfo(
+          sel.name +
+            ' ' +
+            byGender(sel.name, 'кинув', 'кинула') +
+            ' гранату (−' +
+            res.damage +
+            ' ураженим). AP ' +
+            sel.ap +
+            '/' +
+            sel.maxAp +
+            '.'
+        );
+        deps.renderAll();
+      }
+    } catch (e) {
+      battle.binfo('✗ ' + (e as Error).message);
+      deps.renderAll();
+    }
+    return;
+  }
+
+  // п29.10 (ADR-0244): снаряд «Грому» і «Димова шашка» — тап-тап у клітинку епіцентру, як граната (перевірки —
+  // ті самі, що в launchShell / throwSmoke ядра); струмінь «Гейзера» — тап задає напрямок, повторний тап у той самий
+  // напрямок — постріл
+  function clickShellOrSmoke(st: GameState, sel: Unit, cell: Vec2, u: Unit | undefined): void {
+    const visibleUnit = u !== undefined && battle.visibleCells().has(cell.x + ',' + cell.y);
+    if (battle.animating() && !visibleUnit) return;
+    const shell = ui.itemMode === 'shell';
+    const range = shell ? (sel.weapon.launcher?.range ?? 0) : SMOKE_RANGE;
+    if (distance(sel.pos, cell) > range) {
+      battle.binfo('Епіцентр поза дальністю ' + (shell ? 'снаряда' : 'кидка') + ' (' + range + ' клітинок).');
+      return;
+    }
+    if (!hasTerrainLine(st, sel.pos, cell)) {
+      battle.binfo('Немає лінії ' + (shell ? 'пострілу' : 'кидка') + ' до епіцентру (рельєф).');
+      return;
+    }
+    if (shell && !battle.visibleCells().has(cell.x + ',' + cell.y)) {
+      battle.binfo('Епіцентра не видно — снаряд б’є лише у видиму клітинку.');
+      return;
+    }
+    if (!sameCell(ui.tapCell, cell)) {
+      ui.tapCell = cell;
+      battle.binfo(
+        shell
+          ? 'Зона вибуху снаряда — епіцентр + хрест, уражає і своїх. Повторний тап у цю клітинку — постріл (' +
+              (sel.weapon.launcher?.apCost ?? 0) +
+              ' AP).'
+          : 'Хмара — епіцентр + хрест на ' +
+              SMOKE_TURNS +
+              ' ходи: крізь неї не видно нікому. Повторний тап у цю клітинку — кидок (' +
+              SMOKE_AP_COST +
+              ' AP).'
+      );
+      battle.renderBattle();
+      return;
+    }
+    ui.itemMode = null;
+    ui.tapCell = null;
+    try {
+      const prevLen = st.log.length;
+      if (shell) {
+        const res = launchShell(st, sel.id, cell);
         battle.enqueueAnims(prevLen);
         if (!battle.checkOutcome())
           battle.binfo(
             sel.name +
-              ': струмінь пари (−' +
+              ': снаряд, ' +
+              sel.weapon.name +
+              ' (−' +
               res.damage +
-              ' кожному на лінії, уражено ' +
-              res.affected.length +
-              '). AP ' +
+              ' ураженим). Снарядів лишилось ' +
+              shellsLeft(sel) +
+              '. AP ' +
               sel.ap +
               '/' +
               sel.maxAp +
               '.'
           );
-        deps.renderAll();
-      } catch (e) {
-        battle.binfo('✗ ' + (e as Error).message);
-        deps.renderAll();
+      } else {
+        throwSmoke(st, sel.id, cell);
+        battle.enqueueAnims(prevLen);
+        battle.binfo(sel.name + ' ' + byGender(sel.name, 'кинув', 'кинула') + ' димову шашку. AP ' + sel.ap + '/' + sel.maxAp + '.');
       }
+      deps.renderAll();
+    } catch (e) {
+      battle.binfo('✗ ' + (e as Error).message);
+      deps.renderAll();
+    }
+    return;
+  }
+
+  function clickJet(st: GameState, sel: Unit, cell: Vec2): void {
+    if (battle.animating()) return;
+    const dir = jetDir(sel.pos, cell);
+    const cells = dir === null ? [] : jetCells(st, sel.pos, dir, sel.weapon.range);
+    if (cells.length === 0) {
+      battle.binfo('Струмінь: тапніть клітинку в бік, куди бити (один із восьми напрямків; стіна поруч зупиняє).');
       return;
     }
-
-    // п26.5 (ADR-0217; ADR-0216 п. 10): видима бочка «Промзони» — ціль пострілу: у зведеному режимі тап-тап,
-    // як по ворогу (перші перевірки — ті самі, що в shootBarrel ядра); без режиму — підказка, як стріляти.
-    const ck = cell.x + ',' + cell.y;
-    if (st.map.barrels?.has(ck) === true && battle.visibleCells().has(ck)) {
-      if (battle.animating()) return; // Т.121: дальність і лінія — від клітинки, де боєць ще не зупинився
-      if (!ui.fireMode || ui.itemMode === 'precise') {
-        battle.binfo('Бочка: оберіть режим пострілу (1–3) і тапніть по ній — вибух, як від гранати.');
-        return;
-      }
-      if (distance(sel.pos, cell) > sel.weapon.range) {
-        battle.binfo('Бочка поза дальністю зброї (' + sel.weapon.range + ' клітинок).');
-        return;
-      }
-      if (!hasLineOfSight(st, sel.pos, cell, sel.side)) {
-        battle.binfo('Немає лінії вогню до бочки.');
-        return;
-      }
-      if (ui.tapCell === null || ui.tapCell.x !== cell.x || ui.tapCell.y !== cell.y) {
-        ui.tapCell = cell;
-        ui.aimCell = cell;
-        ui.hoverPath = null;
+    const prev = ui.tapCell === null ? null : jetDir(sel.pos, ui.tapCell);
+    if (prev === null || dir === null || prev.x !== dir.x || prev.y !== dir.y) {
+      ui.tapCell = cell;
+      battle.binfo(
+        'Струмінь — ' +
+          plural(cells.length, 'клітинка', 'клітинки', 'клітинок') +
+          ', б’є всіх на лінії, і своїх. Повторний тап у цей бік — постріл (' +
+          (sel.weapon.jet?.apCost ?? 0) +
+          ' AP).'
+      );
+      battle.renderBattle();
+      return;
+    }
+    ui.itemMode = null;
+    ui.tapCell = null;
+    try {
+      const prevLen = st.log.length;
+      const res = steamJet(st, sel.id, dir);
+      battle.enqueueAnims(prevLen);
+      if (!battle.checkOutcome())
         battle.binfo(
-          '~' +
-            Math.round(calculateHitChance(sel, ui.fireMode, undefined, undefined, shotBonus(st, sel)) * 100) +
-            '% · повторний тап у бочку — постріл (' +
-            MODE_LABEL[ui.fireMode] +
-            ').'
+          sel.name +
+            ': струмінь пари (−' +
+            res.damage +
+            ' кожному на лінії, уражено ' +
+            res.affected.length +
+            '). AP ' +
+            sel.ap +
+            '/' +
+            sel.maxAp +
+            '.'
         );
-        battle.renderBattle();
-        return;
-      }
-      fireAtBarrel(sel, cell, ui.fireMode);
+      deps.renderAll();
+    } catch (e) {
+      battle.binfo('✗ ' + (e as Error).message);
+      deps.renderAll();
+    }
+    return;
+  }
+
+  // п26.5 (ADR-0217; ADR-0216 п. 10): видима бочка «Промзони» — ціль пострілу: у зведеному режимі тап-тап,
+  // як по ворогу (перші перевірки — ті самі, що в shootBarrel ядра); без режиму — підказка, як стріляти.
+  function clickBarrel(st: GameState, sel: Unit, cell: Vec2): void {
+    if (battle.animating()) return; // Т.121: дальність і лінія — від клітинки, де боєць ще не зупинився
+    if (!ui.fireMode || ui.itemMode === 'precise') {
+      battle.binfo('Бочка: оберіть режим пострілу (1–3) і тапніть по ній — вибух, як від гранати.');
       return;
     }
-
-    // ADR-0081: демон у тумані для вводу не існує — невидима клітинка поводиться
-    // як порожня (гілка руху нижче), інакше підказка видає його позицію.
-    if (u && u.side === 'alien' && battle.visibleCells().has(cell.x + ',' + cell.y)) {
-      // без режиму видимого демона вище обробляє меню на ворогові (Т.131; vibe-audit PR #444) — тут лише звуження типу
-      if (!ui.fireMode) return;
-      // П6.14: причини невалідної цілі — ті самі перевірки, що й assertCanFire ядра
-      if (distance(sel.pos, u.pos) > sel.weapon.range) {
-        battle.binfo('Ціль поза дальністю зброї (' + sel.weapon.range + ' клітинок).');
-        return;
-      }
-      if (!hasLineOfSight(st, sel.pos, u.pos, sel.side)) {
-        battle.binfo('Немає лінії вогню до цілі.');
-        return;
-      }
-      // П6.14: тап-тап і для пострілу (дзеркало руху П6.4): перший тап — шанс
-      // попадання біля клітинки, повторний тап у ту саму ціль — постріл.
-      if (ui.tapCell === null || ui.tapCell.x !== cell.x || ui.tapCell.y !== cell.y) {
-        ui.tapCell = cell;
-        ui.aimCell = cell;
-        ui.hoverPath = null;
-        battle.binfo(
-          '~' +
-            Math.round(calculateHitChance(sel, ui.fireMode, shotCover(st, sel, u), u.evade, shotBonus(st, sel)) * 100) + // п20.2: з укриттям цілі; п22.6: «Тінь»
-            '% · повторний тап у цю саму ціль — постріл (' +
-            (ui.itemMode === 'precise' ? '«Точний постріл»' : MODE_LABEL[ui.fireMode]) + // аудит PR #501
-            ').'
-        );
-        battle.renderBattle();
-        return;
-      }
-      const mode = ui.fireMode;
-      fireAt(sel, u, mode);
+    if (distance(sel.pos, cell) > sel.weapon.range) {
+      battle.binfo('Бочка поза дальністю зброї (' + sel.weapon.range + ' клітинок).');
       return;
     }
+    if (!hasLineOfSight(st, sel.pos, cell, sel.side)) {
+      battle.binfo('Немає лінії вогню до бочки.');
+      return;
+    }
+    if (ui.tapCell === null || ui.tapCell.x !== cell.x || ui.tapCell.y !== cell.y) {
+      ui.tapCell = cell;
+      ui.aimCell = cell;
+      ui.hoverPath = null;
+      battle.binfo(
+        '~' +
+          Math.round(calculateHitChance(sel, ui.fireMode, undefined, undefined, shotBonus(st, sel)) * 100) +
+          '% · повторний тап у бочку — постріл (' +
+          MODE_LABEL[ui.fireMode] +
+          ').'
+      );
+      battle.renderBattle();
+      return;
+    }
+    fireAtBarrel(sel, cell, ui.fireMode);
+    return;
+  }
 
+  // ADR-0081: демон у тумані для вводу не існує — невидима клітинка поводиться
+  // як порожня (гілка руху нижче), інакше підказка видає його позицію.
+  function clickAlien(st: GameState, sel: Unit, cell: Vec2, u: Unit): void {
+    // без режиму видимого демона вище обробляє меню на ворогові (Т.131; vibe-audit PR #444) — тут лише звуження типу
+    if (!ui.fireMode) return;
+    // П6.14: причини невалідної цілі — ті самі перевірки, що й assertCanFire ядра
+    if (distance(sel.pos, u.pos) > sel.weapon.range) {
+      battle.binfo('Ціль поза дальністю зброї (' + sel.weapon.range + ' клітинок).');
+      return;
+    }
+    if (!hasLineOfSight(st, sel.pos, u.pos, sel.side)) {
+      battle.binfo('Немає лінії вогню до цілі.');
+      return;
+    }
+    // П6.14: тап-тап і для пострілу (дзеркало руху П6.4): перший тап — шанс
+    // попадання біля клітинки, повторний тап у ту саму ціль — постріл.
+    if (ui.tapCell === null || ui.tapCell.x !== cell.x || ui.tapCell.y !== cell.y) {
+      ui.tapCell = cell;
+      ui.aimCell = cell;
+      ui.hoverPath = null;
+      battle.binfo(
+        '~' +
+          Math.round(calculateHitChance(sel, ui.fireMode, shotCover(st, sel, u), u.evade, shotBonus(st, sel)) * 100) + // п20.2: з укриттям цілі; п22.6: «Тінь»
+          '% · повторний тап у цю саму ціль — постріл (' +
+          (ui.itemMode === 'precise' ? '«Точний постріл»' : MODE_LABEL[ui.fireMode]) + // аудит PR #501
+          ').'
+      );
+      battle.renderBattle();
+      return;
+    }
+    const mode = ui.fireMode;
+    fireAt(sel, u, mode);
+    return;
+  }
+
+  function clickMove(st: GameState, sel: Unit, cell: Vec2): void {
     // порожня клітинка — тач-патерн (ADR-0027, П6.4): перший тап/клік — прев'ю
     // шляху (зелена лінія з ціною, AP вистачає; червона — ні), повторний тап/клік у ту
     // саму клітинку — хід. Один патерн для тачу і мишки.

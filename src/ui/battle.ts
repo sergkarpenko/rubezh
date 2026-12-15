@@ -36,7 +36,7 @@ import {
 import { REGION_NAMES, TRUST_INCIDENT_LOST, type RegionId } from '../core/regions';
 import { INCIDENT_WORD } from './incidents-panel';
 import { OP_VIEW, battleKindLabel } from './battle-op';
-import { pathLabelScale, unitFigure } from '../core/render-core';
+import { pathLabelScale, unitFigure, type LabelArea } from '../core/render-core';
 import { squadSize } from '../core/research';
 import { awardTrophies } from '../core/research';
 import {
@@ -568,6 +568,30 @@ export function evacBlockReason(state: GameState, u: Unit): 'cell' | 'ap' | 'esc
   return u.ap < EVAC_AP_COST ? 'ap' : null;
 }
 
+// п53.11 (Т.513): стан черги анімацій на кадр бою — спільний для шарів drawBattle
+interface FrameAnims {
+  activeAnim: Anim | null;
+  movingId: string | null; // юніт, якого малює анімаційний шар (статичний прохід пропускає)
+  firingId: string | null; // стрілець активного трасера — поза «вогонь»
+  heldFire: (id: string) => boolean;
+  recoil: number;
+  pendingMove: Map<string, Vec2>;
+  veiledStart: Set<string>;
+  shownWard: Map<string, number>;
+  pendingDeath: Map<string, Vec2>;
+  shownHp: Map<string, number>;
+  appearing: Set<string>;
+  flashOf: (u: Unit) => { flash: number } | Record<string, never>;
+}
+
+// п53.11 (Т.513): що шар поля передає наступним шарам кадру
+interface FieldFrame {
+  cells: TerrainCell[];
+  px: number; // px буфера на CSS px у координатах світу
+  area: LabelArea;
+  blast: number | undefined;
+}
+
 export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   // П14.3 (фідбек П14.2): напрямок погляду юнітів — суто відображення,
   // детерміновано (без RNG, ADR-0003): напрямок останнього руху/цілі
@@ -998,12 +1022,79 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     deps.afterRender?.();
   }
 
-  // eslint-disable-next-line complexity -- Т.503 (п53.2): знімає п53.11 (поділ за швами)
+  // п53.11 (Т.513): кадр бою — шари по черзі; кожен шар — своя функція нижче
   function drawBattle(): void {
     const mission = ui.mission;
     if (!mission) return;
-    const opView = mission.briefing.op === undefined ? undefined : OP_VIEW[mission.briefing.op]; // п53.10 (Т.512): сцена поля
     deps.drainBattle();
+    renderBattleChrome(mission);
+    const cv = el<HTMLCanvasElement>('battle');
+    const ctx = cv.getContext('2d');
+    if (!ctx) return;
+    // П6.6: повне очищення кадру — клітинки заливаються з проміжком у 1px,
+    // і без clearRect ці проміжки накопичують залишки (маркери дозору тощо).
+    // Патерн renderGeo: кадр еквівалентний малюванню з нуля.
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    const st = mission.state;
+    noteVeiledStart(st); // п31.6 (аудит PR #677): знімок нерозкритих привидів до першої пачки
+
+    const vis = visibleCells();
+    const fa = frameAnims(st, vis);
+
+    // П6.13: нічна палітра. Легка тряска канвасу при влучанні — зсув усього кадру
+    // на фазі спалаху трасера (через AnimEngine — лише в кадрах анімації); фон
+    // канви збігається з CSS-тлом, оголений край непомітний. Туман: зсув
+    // однаковий для всіх клітинок — сенс туману незмінний (ADR-0006).
+    const shake = shakeOffset(fa.activeAnim, deps.anim.now);
+    ctx.save();
+    ctx.translate(shake.dx, shake.dy);
+    // п43.5 (Т.430, 272 (б)): кадр тряски трохи збільшено від центру — оголений край канви лишається під сценою
+    const cover = shakeCoverScale(shake, cv.width, cv.height);
+    if (cover !== 1) {
+      ctx.translate(cv.width / 2, cv.height / 2);
+      ctx.scale(cover, cover);
+      ctx.translate(-cv.width / 2, -cv.height / 2);
+    }
+    // п24.3 (ADR-0202): вид поля — масштаб і зсув усього кадру (терен, туман, юніти, прев'ю, анімації, ambient)
+    const view = ui.view;
+    ctx.translate(-view.ox, -view.oy);
+    ctx.scale(view.s, view.s);
+    const field = drawField(ctx, cv, mission, vis);
+    const sel = selectedUnit();
+    const targets = drawOrders(ctx, cv, st, sel, vis, field, fa.activeAnim);
+    const ambUnits = drawUnits(ctx, st, vis, fa);
+    // п29.10 (ADR-0244): хмари «Димової шашки» — поверх юнітів (хто в хмарі — за серпанком); хмару бачать обидві сторони
+    for (const cloud of st.smoke ?? []) drawSmokeCloud(ctx, cloud.cells, BCELL);
+
+    drawAnimLayer(ctx, cv, st, fa);
+
+    // П14.8 (ADR-0073): ambient-ефекти поверх кадру (пульс ціанових кантів
+    // стін, підсвічування HP-бейджів поранених) — суто відображення: клік-
+    // математика, відображувані позиції і лог не зачіпаються; у кадрі тряски
+    // малюється у тому ж зсуві, що й сцена (без розсинхрону шарів).
+    // п28.6 (ADR-0233): погода — за сідом місії, риса — за районом (штурм бази, Брама й «Серце» без району — без погоди)
+    const sky = missionSky(mission.briefing);
+    const feature = districtFeature(mission.briefing.region);
+    deps.ambient.paintBattle(ctx, {
+      cell: BCELL,
+      cw: cv.width,
+      ch: cv.height,
+      cells: field.cells,
+      units: ambUnits,
+      ...(sky !== undefined ? { sky } : {}),
+      ...(feature !== undefined ? { feature } : {}),
+    });
+
+    drawChance(ctx, cv, st, sel, vis, targets, field.area);
+    // п33.5 (Т.347; рішення власника): «Вибух через N» над зоною висадки — поверх юнітів
+    if (field.blast !== undefined) drawBlastLabel(ctx, st.evacZone ?? [], BCELL, field.blast, pathLabelScale(field.px));
+    ctx.restore(); // П6.13: кінець зсуву тряски — кадр повертається у межі buffer'а
+
+    renderTiles(st, sel);
+  }
+
+  // ADR-0027 (П6.3): DOM навколо поля — плашка ходу, контекст-стрічка, смуга загону, меню на ворогові
+  function renderBattleChrome(mission: Mission): void {
     renderTurnPlate();
     // ADR-0027 (П6.3): контекст-стрічка бою — тип місії, заморожений час,
     // чий хід (активний юніт HP/AP — з Т.130 у картках смуги загону). Час геосцени стоїть (ADR-0026: місія
@@ -1021,18 +1112,10 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     renderFitButton();
     if (plate !== null) placeTurnStrip(el('bturn')); // п43.2: після кнопки «Усе поле» — її місце відоме
     if (ui.battleResult !== null) placeResult(); // п43.3: вікно результату — за розміром канви
-    const cv = el<HTMLCanvasElement>('battle');
-    const ctx = cv.getContext('2d');
-    if (!ctx) return;
-    // П6.6: повне очищення кадру — клітинки заливаються з проміжком у 1px,
-    // і без clearRect ці проміжки накопичують залишки (маркери дозору тощо).
-    // Патерн renderGeo: кадр еквівалентний малюванню з нуля.
-    ctx.clearRect(0, 0, cv.width, cv.height);
-    const st = mission.state;
-    noteVeiledStart(st); // п31.6 (аудит PR #677): знімок нерозкритих привидів до першої пачки
+  }
 
-    const vis = visibleCells();
-
+  // п53.11 (Т.513): стан черги анімацій на цей кадр — що малює анімаційний шар, а що статичний прохід
+  function frameAnims(st: GameState, vis: ReadonlySet<string>): FrameAnims {
     // П6.8: активна анімація руху — юніт малює анімаційний шар у проміжній
     // позиції, статичний прохід його пропускає. Туман: рух прибульця показуємо
     // лише у видимих клітинках — невидимий рух не розкриває позицію (ADR-0006).
@@ -1116,25 +1199,27 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         : 0;
     const flashOf = (u: Unit): { flash: number } | Record<string, never> =>
       hitFlash > 0 && activeAnim?.kind === 'tracer' && activeAnim.targetId === u.id ? { flash: hitFlash } : {};
+    return {
+      activeAnim,
+      movingId,
+      firingId,
+      heldFire,
+      recoil,
+      pendingMove,
+      veiledStart,
+      shownWard,
+      pendingDeath,
+      shownHp,
+      appearing,
+      flashOf,
+    };
+  }
 
-    // П6.13: нічна палітра. Легка тряска канвасу при влучанні — зсув усього кадру
-    // на фазі спалаху трасера (через AnimEngine — лише в кадрах анімації); фон
-    // канви збігається з CSS-тлом, оголений край непомітний. Туман: зсув
-    // однаковий для всіх клітинок — сенс туману незмінний (ADR-0006).
-    const shake = shakeOffset(activeAnim, deps.anim.now);
-    ctx.save();
-    ctx.translate(shake.dx, shake.dy);
-    // п43.5 (Т.430, 272 (б)): кадр тряски трохи збільшено від центру — оголений край канви лишається під сценою
-    const cover = shakeCoverScale(shake, cv.width, cv.height);
-    if (cover !== 1) {
-      ctx.translate(cv.width / 2, cv.height / 2);
-      ctx.scale(cover, cover);
-      ctx.translate(-cv.width / 2, -cv.height / 2);
-    }
-    // п24.3 (ADR-0202): вид поля — масштаб і зсув усього кадру (терен, туман, юніти, прев'ю, анімації, ambient)
+  // п53.11 (Т.513): терен, мітки мети бою й рамки висадки — під юнітами
+  function drawField(ctx: CanvasRenderingContext2D, cv: HTMLCanvasElement, mission: Mission, vis: ReadonlySet<string>): FieldFrame {
+    const st = mission.state;
     const view = ui.view;
-    ctx.translate(-view.ox, -view.oy);
-    ctx.scale(view.s, view.s);
+    const opView = mission.briefing.op === undefined ? undefined : OP_VIEW[mission.briefing.op]; // п53.10 (Т.512): сцена поля
     // П14.8: клітинки кадру — спільні для терену і ambient-сцени (стіни wall-pulse)
     const cells: TerrainCell[] = Array.from({ length: st.map.height }, (_, y) =>
       Array.from({ length: st.map.width }, (_, x): TerrainCell => {
@@ -1196,10 +1281,21 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         : (st.evacZone ?? st.homeZone ?? squadZone(st.units.filter((u) => u.side === 'player' && u.turret !== true).length));
     for (const p of zone) ctx.strokeRect(p.x * BCELL + 2, p.y * BCELL + 2, BCELL - 5, BCELL - 5);
     ctx.setLineDash([]);
+    return { cells, px, area, blast };
+  }
 
+  // п53.11 (Т.513): підказки наказу вибраному — зона ходу, прев'ю шляху, цілі пострілу й витратників
+  function drawOrders(
+    ctx: CanvasRenderingContext2D,
+    cv: HTMLCanvasElement,
+    st: GameState,
+    sel: Unit | undefined,
+    vis: ReadonlySet<string>,
+    { px, area }: FieldFrame,
+    activeAnim: Anim | null
+  ): Unit[] {
     // Т.44: зона ходу вибраного оперативника — у хід гравця, поки не зведено ні постріл,
     // ні витратник; рахується і в тумані (рельєф відомий, юніт у тумані зони не обрізає — ADR-0081)
-    const sel = selectedUnit();
     // Т.119: зона ходу і прев'ю шляху — лише коли гравець справді може ходити: не в авто-бої
     // і не під час анімації (рух, постріл)
     const calm = !deps.autoBusy() && activeAnim === null;
@@ -1236,6 +1332,12 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     if (ui.fireMode !== null && ui.itemMode !== 'precise' && sel && playerTurnActive())
       for (const c of validBarrelTargets(st, sel, vis)) drawTargetFrame(ctx, { gx: c.x, gy: c.y, cell: BCELL }); // п26.5: бочки
 
+    drawItemZones(ctx, st, sel);
+    return targets;
+  }
+
+  // П11.6 (ADR-0058): зони й цілі зведеного витратника вибраного
+  function drawItemZones(ctx: CanvasRenderingContext2D, st: GameState, sel: Unit | undefined): void {
     // П11.6 (ADR-0058): обведення валідних цілей аптечки (поранені союзники
     // поруч) і прев'ю зони вибуху гранати (епіцентр + хрест) після першого тапу.
     if ((ui.itemMode === 'medkit' || ui.itemMode === 'aid') && sel && playerTurnActive()) {
@@ -1258,7 +1360,10 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         ctx.strokeRect(c.x * BCELL + 2, c.y * BCELL + 2, BCELL - 5, BCELL - 5);
       ctx.setLineDash([]);
     }
+  }
 
+  function drawUnits(ctx: CanvasRenderingContext2D, st: GameState, vis: ReadonlySet<string>, fa: FrameAnims): AmbientUnitView[] {
+    const { activeAnim, movingId, firingId, heldFire, recoil, pendingMove, veiledStart, shownWard, shownHp, appearing, flashOf } = fa;
     // П6.7 (ADR-0029): векторні спрайти юнітів замість геометричних кружків —
     // силует, зброя, HP, рамка вибору, маркер дозору і кільце кольору бійця (Т.129) малює render.ts
     // (маркер дозору — строго в межах клітинки, П6.6).
@@ -1283,57 +1388,10 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         .map(shownAt);
     for (const u of st.units) {
       if (!u.alive) {
-        // Фікс фідбеку валідації П14.8: смерть у черзі ще не відтворена —
-        // силует стоїть до свого кадру згасання (анімаційний шар далі
-        // відтворить смерть); позиція — з кадру смерті (стан вже фінальний).
-        // #638: загиблий посеред свого ходу (реакційний вогонь) — під час кадру руху його малює анімаційний шар,
-        // а не ще й клітинка смерті (подвійний силует); хід демона ще в черзі — стоїть на початку шляху, як живий
-        if (u.id === movingId || appearing.has(u.id)) continue;
-        const death = pendingDeath.get(u.id);
-        if (death === undefined) continue;
-        const at = pendingMove.get(u.id) ?? death;
-        if (u.side === 'alien' && !vis.has(at.x + ',' + at.y)) continue; // туман не розкривається
-        drawUnitSprite(ctx, {
-          side: u.side,
-          cx: at.x * BCELL + BCELL / 2,
-          cy: at.y * BCELL + BCELL / 2,
-          r: 8,
-          hp: shownHp.get(u.id) ?? 0, // Т.218: до кадру влучання — HP до нього
-          maxHp: u.maxHp, // П14.4: смуга за HP; Т.218 — до кадру влучання HP до нього, далі порожня
-          selected: false,
-          overwatch: false,
-          kind: u.kind, // п17.5: ряд атласа за типом
-          turret: u.turret === true, // п18.5: турель — силует кодом
-          figure: unitFigure(u), // п23.6: цивільний і якір — силуети кодом
-          ...flashOf(u), // п43.4: смертельне влучання — спалах на силуеті до кадру згасання
-        });
+        drawFallen(ctx, u, vis, fa);
         continue;
       }
-      // П14.3: напрямок погляду — детерміновано за останнім рухом/ціллю:
-      // активний рух юніта — за шляхом анімації, постріл — за ціллю трасера,
-      // вибраний солдат — за клітинкою прицілювання (aimCell/tapCell).
-      // п43.5 (Т.430, ADR-0282; фідбек власника 10.12.2026): у ході — за відрізком шляху, яким іде зараз (moveFacing);
-      // по завершенні ходу — до найближчого видимого ворога (faceNearest), щойно такий є (і в «Авто», де
-      // прицілювання немає); вибраний солдат з клітинкою прицілювання збоку — за нею, як було.
-      let dir: 1 | -1 | 0 = 0;
-      const aim = u.id === ui.selectedId ? (ui.aimCell ?? ui.tapCell) : null;
-      if (activeAnim !== null && activeAnim.kind === 'move' && activeAnim.unitId === u.id) {
-        dir = moveFacing(activeAnim.path, animT(activeAnim, deps.anim.now));
-        turnAfterMove.add(u.id);
-      } else if (activeAnim !== null && activeAnim.kind === 'tracer' && u.id === firingId) {
-        if (activeAnim.to.x !== activeAnim.from.x) dir = activeAnim.to.x > activeAnim.from.x ? 1 : -1;
-        turnAfterMove.delete(u.id); // постріл уже повернув до цілі
-      } else if (aim !== null && aim.x !== u.pos.x) {
-        dir = aim.x > u.pos.x ? 1 : -1;
-        turnAfterMove.delete(u.id);
-      } else if (turnAfterMove.has(u.id)) {
-        const foes = foesOf(u);
-        if (foes.length > 0) {
-          dir = faceNearest(pendingMove.get(u.id) ?? u.pos, foes);
-          turnAfterMove.delete(u.id);
-        }
-      }
-      if (dir !== 0) facing.set(u.id, dir);
+      faceUnit(u, fa, foesOf);
       if (u.id === movingId) {
         fireHold.delete(u.id); // Т.432: пішов — тримання пострілу скінчилось
         continue; // П6.8: його малює анімаційний шар у проміжній позиції
@@ -1385,9 +1443,69 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         ...flashOf(u), // п43.4 (ADR-0282): спалах на силуеті при влучанні
       });
     }
-    // п29.10 (ADR-0244): хмари «Димової шашки» — поверх юнітів (хто в хмарі — за серпанком); хмару бачать обидві сторони
-    for (const cloud of st.smoke ?? []) drawSmokeCloud(ctx, cloud.cells, BCELL);
+    return ambUnits;
+  }
 
+  function drawFallen(ctx: CanvasRenderingContext2D, u: Unit, vis: ReadonlySet<string>, fa: FrameAnims): void {
+    const { movingId, pendingMove, pendingDeath, shownHp, appearing, flashOf } = fa;
+    // Фікс фідбеку валідації П14.8: смерть у черзі ще не відтворена —
+    // силует стоїть до свого кадру згасання (анімаційний шар далі
+    // відтворить смерть); позиція — з кадру смерті (стан вже фінальний).
+    // #638: загиблий посеред свого ходу (реакційний вогонь) — під час кадру руху його малює анімаційний шар,
+    // а не ще й клітинка смерті (подвійний силует); хід демона ще в черзі — стоїть на початку шляху, як живий
+    if (u.id === movingId || appearing.has(u.id)) return;
+    const death = pendingDeath.get(u.id);
+    if (death === undefined) return;
+    const at = pendingMove.get(u.id) ?? death;
+    if (u.side === 'alien' && !vis.has(at.x + ',' + at.y)) return; // туман не розкривається
+    drawUnitSprite(ctx, {
+      side: u.side,
+      cx: at.x * BCELL + BCELL / 2,
+      cy: at.y * BCELL + BCELL / 2,
+      r: 8,
+      hp: shownHp.get(u.id) ?? 0, // Т.218: до кадру влучання — HP до нього
+      maxHp: u.maxHp, // П14.4: смуга за HP; Т.218 — до кадру влучання HP до нього, далі порожня
+      selected: false,
+      overwatch: false,
+      kind: u.kind, // п17.5: ряд атласа за типом
+      turret: u.turret === true, // п18.5: турель — силует кодом
+      figure: unitFigure(u), // п23.6: цивільний і якір — силуети кодом
+      ...flashOf(u), // п43.4: смертельне влучання — спалах на силуеті до кадру згасання
+    });
+  }
+
+  // П14.3: напрямок погляду юніта на цей кадр (оновлює facing і turnAfterMove)
+  function faceUnit(u: Unit, fa: FrameAnims, foesOf: (u: Unit) => Vec2[]): void {
+    const { activeAnim, firingId, pendingMove } = fa;
+    // П14.3: напрямок погляду — детерміновано за останнім рухом/ціллю:
+    // активний рух юніта — за шляхом анімації, постріл — за ціллю трасера,
+    // вибраний солдат — за клітинкою прицілювання (aimCell/tapCell).
+    // п43.5 (Т.430, ADR-0282; фідбек власника 10.12.2026): у ході — за відрізком шляху, яким іде зараз (moveFacing);
+    // по завершенні ходу — до найближчого видимого ворога (faceNearest), щойно такий є (і в «Авто», де
+    // прицілювання немає); вибраний солдат з клітинкою прицілювання збоку — за нею, як було.
+    let dir: 1 | -1 | 0 = 0;
+    const aim = u.id === ui.selectedId ? (ui.aimCell ?? ui.tapCell) : null;
+    if (activeAnim !== null && activeAnim.kind === 'move' && activeAnim.unitId === u.id) {
+      dir = moveFacing(activeAnim.path, animT(activeAnim, deps.anim.now));
+      turnAfterMove.add(u.id);
+    } else if (activeAnim !== null && activeAnim.kind === 'tracer' && u.id === firingId) {
+      if (activeAnim.to.x !== activeAnim.from.x) dir = activeAnim.to.x > activeAnim.from.x ? 1 : -1;
+      turnAfterMove.delete(u.id); // постріл уже повернув до цілі
+    } else if (aim !== null && aim.x !== u.pos.x) {
+      dir = aim.x > u.pos.x ? 1 : -1;
+      turnAfterMove.delete(u.id);
+    } else if (turnAfterMove.has(u.id)) {
+      const foes = foesOf(u);
+      if (foes.length > 0) {
+        dir = faceNearest(pendingMove.get(u.id) ?? u.pos, foes);
+        turnAfterMove.delete(u.id);
+      }
+    }
+    if (dir !== 0) facing.set(u.id, dir);
+  }
+
+  function drawAnimLayer(ctx: CanvasRenderingContext2D, cv: HTMLCanvasElement, st: GameState, fa: FrameAnims): void {
+    const { activeAnim, movingId, firingId } = fa;
     // П6.8 (ADR-0029): анімаційний шар поверх статичного стану. Рух прибульця
     // поза туманом не малюємо (movingId null — П14.4: до входу у зону видимості
     // демон прихований, а не стоїть у фінальній клітинці).
@@ -1410,24 +1528,17 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     if (activeAnim !== null && (activeAnim.kind !== 'move' || movingId !== null)) {
       drawAnimFrame(ctx, activeAnim, deps.anim.now, BCELL, 8, cv.width, cv.height, muzzleHint);
     }
+  }
 
-    // П14.8 (ADR-0073): ambient-ефекти поверх кадру (пульс ціанових кантів
-    // стін, підсвічування HP-бейджів поранених) — суто відображення: клік-
-    // математика, відображувані позиції і лог не зачіпаються; у кадрі тряски
-    // малюється у тому ж зсуві, що й сцена (без розсинхрону шарів).
-    // п28.6 (ADR-0233): погода — за сідом місії, риса — за районом (штурм бази, Брама й «Серце» без району — без погоди)
-    const sky = missionSky(mission.briefing);
-    const feature = districtFeature(mission.briefing.region);
-    deps.ambient.paintBattle(ctx, {
-      cell: BCELL,
-      cw: cv.width,
-      ch: cv.height,
-      cells,
-      units: ambUnits,
-      ...(sky !== undefined ? { sky } : {}),
-      ...(feature !== undefined ? { feature } : {}),
-    });
-
+  function drawChance(
+    ctx: CanvasRenderingContext2D,
+    cv: HTMLCanvasElement,
+    st: GameState,
+    sel: Unit | undefined,
+    vis: ReadonlySet<string>,
+    targets: Unit[],
+    area: LabelArea
+  ): void {
     // П6.14: шанс попадання біля клітинки цілі — при наведенні (aimCell) або
     // першому тапі (tapCell у зведеному режимі — тап-тап, дзеркало руху П6.4).
     if (ui.fireMode !== null && sel && playerTurnActive()) {
@@ -1450,12 +1561,18 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         });
       }
     }
-    // п33.5 (Т.347; рішення власника): «Вибух через N» над зоною висадки — поверх юнітів
-    if (blast !== undefined) drawBlastLabel(ctx, st.evacZone ?? [], BCELL, blast, pathLabelScale(px));
-    ctx.restore(); // П6.13: кінець зсуву тряски — кадр повертається у межі buffer'а
+  }
 
-    // стан кнопок керування
+  // стан кнопок керування (п53.11, Т.513: плитки тулбара — групами)
+  function renderTiles(st: GameState, sel: Unit | undefined): void {
     const busy = !playerTurnActive();
+    renderShotTiles(sel, busy);
+    renderItemTiles(st, sel, busy);
+    renderGearTiles(st, sel, busy);
+    renderRoleEvacTiles(st, sel, busy);
+  }
+
+  function renderShotTiles(sel: Unit | undefined, busy: boolean): void {
     el<HTMLButtonElement>('btn-end').disabled = busy;
     // П13.3 (ADR-0067): плитка «Авто»/«Стоп» — перемикач авто-бою. Доступна
     // весь бій без результату (в т.ч. в хід демонів Розриву — «Стоп» має
@@ -1507,7 +1624,9 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         ? owHint + ' — не вистачає AP (потрібно ' + OVERWATCH_AP_COST + ')'
         : owHint;
     tileReason(ow, owCiv ? 'цивільний' : owNoAp ? 'мало AP' : null);
+  }
 
+  function renderItemTiles(st: GameState, sel: Unit | undefined, busy: boolean): void {
     // П11.6 (ADR-0058): кнопки витратників — аптечка і граната. Приглушені без
     // предмета у вибраного солдата або без AP (підказка причини, патерн П6.14).
     const itemButtons: [HTMLButtonElement, 'medkit' | 'grenade', number][] = [
@@ -1540,7 +1659,9 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     sb.dataset.hint = sbHint;
     sb.title = stimWhy === null ? sbHint : sbHint + ' — ' + stimWhy.toLowerCase();
     tileReason(sb, stimWhy === null ? null : st.items?.[sel?.id ?? '']?.stim === false ? 'витрачено' : 'немає');
+  }
 
+  function renderGearTiles(st: GameState, sel: Unit | undefined, busy: boolean): void {
     // п29.10 (ADR-0244; рішення власника «Плитка зброї + «Тактика»»): плитка важкої зброї — видна, коли «Грім» чи
     // «Гейзер» у когось із загону; підпис, іконка, ціна й причина — за зброєю вибраного (як «Роль»)
     const hb = document.getElementById('btn-heavy') as HTMLButtonElement | null;
@@ -1616,7 +1737,9 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       tileReason(b, why);
       b.classList.toggle('armed', ui.itemMode === item);
     }
+  }
 
+  function renderRoleEvacTiles(st: GameState, sel: Unit | undefined, busy: boolean): void {
     // п16.4 (ADR-0147, рішення власника «А»): одна плитка дії ролі — підпис, іконка й ціна за роллю
     // вибраного; причина — з roleActionBlock ядра (EARS 6), коротко під плиткою, повністю в підказці.
     const rb = el<HTMLButtonElement>('btn-role');
