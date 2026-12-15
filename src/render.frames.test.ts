@@ -147,6 +147,7 @@ describe('render.frames: render.frames', () => {
   // розгорнутих спрайтів (ліниво + кеш — ADR-0031).
   beforeEach(() => {
     initPixelSprites(rasterFactory().make);
+    initUnitAtlas(() => undefined); // атлас, завантажений іншим describe файла, не тече сюди
   });
 
   // --- П6.8 (ADR-0029): анімаційний рушій ---

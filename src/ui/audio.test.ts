@@ -54,7 +54,7 @@ describe('audio: audio', () => {
       expect(battleSounds(evB({ type: 'shot', mode: 'aimed', hit: false }))).toEqual(['shot-aimed']);
       expect(battleSounds(evB({ type: 'shot', mode: 'auto', hit: true }))).toEqual(['shot-auto', 'hit']);
     });
-    it('смерть і рух — звук; хід і дозор — без звуку (п27.6: лікування й граната — свої звуки, audio-p27.test.ts)', () => {
+    it('смерть і рух — звук; хід і дозор — без звуку (п27.6: лікування й граната — свої звуки, describe audio-p27)', () => {
       expect(battleSounds(evB({ type: 'death' }))).toEqual(['death']);
       expect(battleSounds(evB({ type: 'move' }))).toEqual(['move']);
       expect(battleSounds(evB({ type: 'turn' }))).toEqual([]);

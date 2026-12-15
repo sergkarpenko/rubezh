@@ -1,7 +1,7 @@
 // src/render.palette.test.ts
-// Тести модуля (ADR-0299): злито з render.palette, render.p38-3.
+// Тести модуля (ADR-0299): злито з render.p31-2 (тепер render.palette), render.p38-3.
 
-// Шапка колишнього render.palette:
+// Шапка колишнього render.p31-2:
 // п31.2 (ADR-0261 п. 2): палітра канви за темою — «Неон + латунь» байт у байт як до п31.2, «Світанок» і «Латунь
 // і пара» — свої кольори ліній, підсвіток, туману й тла; рендер поля бою й мапи бере кольори з обраної теми.
 
@@ -54,7 +54,7 @@ import { drawRegionsLayer, trustColor } from './ui/regions-panel';
 import { paintBattleAmbient, paintGeoAmbient } from './ui/ambient';
 import { createParty } from './core/save';
 
-describe('render.palette: render.palette', () => {
+describe('render.palette: render.p31-2', () => {
   type Op = { set: string; v: unknown } | { m: string; args: unknown[] };
   function seqCtx(): { ctx: CanvasRenderingContext2D; ops: Op[] } {
     const ops: Op[] = [];
