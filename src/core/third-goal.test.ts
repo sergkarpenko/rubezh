@@ -361,7 +361,7 @@ describe('гейти третьої мети: окремі поля', () => {
 });
 
 describe('sortieTurns: журнал бою', () => {
-  const turn = (side: 'player' | 'alien') => ({ type: 'turn', side, n: 1 }) as never;
+  const turn = (side: 'player' | 'alien') => ({ type: 'turn', side, turn: 1 }) as never;
   const jam = { type: 'jammed' } as never;
   const other = { type: 'move' } as never;
 

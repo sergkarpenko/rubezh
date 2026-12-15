@@ -573,6 +573,8 @@ describe('courierAp: шлях кур’єра до розлому', () => {
     expect(courierAp(m, { x: 0, y: 12 }, [{ x: 0, y: 0 }])).toBe(Math.round(12 / COURIER_TURNS)); // вгору (y − 1)
     expect(courierAp(m, { x: 0, y: 0 }, [{ x: 0, y: 12 }])).toBe(Math.round(12 / COURIER_TURNS)); // вниз
     expect(courierAp(m, { x: 3, y: 3 }, [{ x: 9, y: 9 }])).toBe(Math.round(12 / COURIER_TURNS));
+    expect(courierAp(m, { x: 9, y: 0 }, [{ x: 0, y: 0 }])).toBe(Math.round(9 / COURIER_TURNS)); // вліво (x − 1); 9/6 = 1,5 → 2 (не floor)
+    expect(courierAp(m, { x: 0, y: 0 }, [{ x: 10, y: 0 }])).toBe(Math.round(10 / COURIER_TURNS)); // 10/6 = 1,67 → 2 (не floor)
   });
 
   it('обхід перешкод довший за пряму; недосяжний розлом — throw', () => {
