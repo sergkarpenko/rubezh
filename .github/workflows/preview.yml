@@ -1,6 +1,8 @@
-# Демо-превью і TypeDoc-довідка на GitHub Pages: тести → збірка Vite → docs → деплой.
+# Демо-превью і TypeDoc-довідка на GitHub Pages: збірка Vite → docs → деплой.
 # Працює при кожному пуші в main. Якщо деплой не проходить:
 # Settings → Pages → Build and deployment → Source: GitHub Actions.
+# ADR-0304: деплой не чекає тестів — PR уже пройшов CI; тести з покриттям і Codecov
+# на тому самому коміті main — окремий workflow main-test.yml (паралельно).
 name: preview
 
 on:
@@ -31,16 +33,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 26
-      - run: npm install
-      - run: npm test
-      # Покриття ядра + поріг 80% (ADR-0017); звіт — dist/coverage
-      - run: npm run test:coverage
-      # Завантаження на Codecov: невдача = червоний CI (CODECOV_TOKEN налаштовано, П3.1)
-      - name: Codecov
-        uses: codecov/codecov-action@v7
-        with:
-          files: dist/coverage/coverage-final.json
-          token: ${{ secrets.CODECOV_TOKEN }}
+      # ADR-0076: строго за lockfile, як у CI
+      - run: npm ci
       - run: npm run build
       # TypeDoc-довідка API у dist/api (ADR-0019): обов'язково після vite build —
       # той очищає dist/; потрапляє в той самий Pages-артефакт (URL: /api/)
