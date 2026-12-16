@@ -139,8 +139,10 @@ jobs:
   # цього ж коміту (vite build + vite preview піднімає сам Playwright), звірка
   # сторінки з дзеркалом ядра. Окрема джоба: встановлення браузера (~1 хв) не
   # гальмує чек «test». Чек «e2e» — required status check гілки main (ADR-0082).
-  # ADR-0305: сценарії — трьома шардами паралельно (playwright --shard, тести всіх файлів
-  # окремо — fullyParallel); у кожного шарда свій раннер, своя збірка і свій vite preview.
+  # ADR-0305: сценарії — трьома шардами паралельно (тести всіх файлів окремо — fullyParallel);
+  # у кожного шарда свій раннер, своя збірка і свій vite preview.
+  # ADR-0306: тести між шардами ділить scripts/e2e-shard.mjs за тривалостями e2e/durations.json
+  # (--test-list), а не --shard за кількістю.
   e2e-shard:
     name: e2e ${{ matrix.shard }}/3
     runs-on: ubuntu-latest
@@ -167,7 +169,12 @@ jobs:
         if: steps.scope.outputs.level == 'full'
       - run: npx playwright install --with-deps chromium
         if: steps.scope.outputs.level == 'full'
-      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/3
+      - name: Перелік тестів шарда
+        if: steps.scope.outputs.level == 'full'
+        run: |
+          node scripts/e2e-shard.mjs --self-test
+          node scripts/e2e-shard.mjs 3 ${{ matrix.shard }} "$RUNNER_TEMP/e2e-shard.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: npm run test:e2e -- --test-list="$RUNNER_TEMP/e2e-shard.txt"
         if: steps.scope.outputs.level == 'full'
 
   # ADR-0305: обов'язковий чек «e2e» (ADR-0082) — підсумок шардів: зелений, лише коли
