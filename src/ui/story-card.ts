@@ -14,13 +14,14 @@ import { newCareer } from '../core/career';
 import type { Party } from '../core/save';
 import { soldierName, careerOf } from '../core/squad';
 import { STORY_TRUST, canChoose, currentStory, storyCard, storyChoices, type StoryEffect } from '../core/story';
-import { PATRON_LOSS_PCT, patronOf, REGION_IDS, REGION_NAMES, type RegionId } from '../core/regions';
+import { PATRON_LOSS_PCT, patronOf, REGION_IDS, type RegionId } from '../core/regions';
 import { portraitHtml } from './portrait';
 import { ACCUSE_THREAT, ACCUSE_TRUST } from '../core/betrayal';
-import { NAMES_UK } from './i18n/uk/names';
+import { t as tr } from './i18n';
+import { regionName } from './text';
+import { callsignText, soldierNameText } from './core-names';
 import {
   ALLY_DISTRICT_GEN,
-  ACCUSE_WAIT,
   ALLY_DISTRICT_LABELS,
   DOCTRINE_NAMES,
   DOCTRINE_TIER2,
@@ -28,6 +29,7 @@ import {
   STORY_SPEAKERS,
   STORY_TEXTS,
   accuseLabel,
+  accuseWait,
   dealLabels,
   storyText,
   type StorySpeakerKey,
@@ -125,7 +127,7 @@ export function soldierLabel(party: Pick<Party, 'roster'>, id: string): { name: 
 
 // Причина вимкненого варіанта — як у кнопках «Кузні» й лабораторії.
 function whyNot(party: Pick<Party, 'econ'>, fx: StoryEffect): string | undefined {
-  return canChoose(party, fx) ? undefined : 'Бракує кредитів: потрібно ' + -(fx.money ?? 0) + ' кр.';
+  return canChoose(party, fx) ? undefined : tr('sc.poor', { n: -(fx.money ?? 0) });
 }
 
 // аудит PR #624: фактична втрата довіри району id від вибору (ядро — patronDelta у regions.ts): ×1,5 вгору, коли
@@ -140,11 +142,11 @@ function storyLoss(party: Partial<Pick<Party, 'campaign'>>, id: RegionId, base: 
 export function ngLabel(c: Pick<CampaignState, 'ngPlus'> | undefined, id: string, fx: StoryEffect, label: string): string {
   if (c === undefined || ngTier(c) === 0) return label;
   if (fx.threat !== undefined && fx.threat > 0)
-    return label.replace('+' + fx.threat + ' загрози', '+' + ngThreatShown(c, fx.threat) + ' загрози');
+    return label.replace(tr('sc.threatUp', { n: fx.threat }), tr('sc.threatUp', { n: ngThreatShown(c, fx.threat) }));
   if (id === 'ally-pact')
     return label.replace(
-      'доба +' + ALLY_THREAT_PER_DAY + ' замість +' + THREAT_PER_DAY,
-      'доба +' + ngThreatShown(c, ALLY_THREAT_PER_DAY) + ' замість +' + ngThreatShown(c, THREAT_PER_DAY)
+      tr('sc.pactDay', { a: ALLY_THREAT_PER_DAY, b: THREAT_PER_DAY }),
+      tr('sc.pactDay', { a: ngThreatShown(c, ALLY_THREAT_PER_DAY), b: ngThreatShown(c, THREAT_PER_DAY) })
     );
   return label;
 }
@@ -162,8 +164,11 @@ export function storyView(party: Pick<Party, 'roster' | 'econ' | 'story'> & Part
   if (card.speaker === 'soldier') {
     const id = entry.soldier ?? 's1';
     const who = soldierLabel(party, id);
-    text = text.replace('{callsign}', '«' + who.callsign + '»').replace('{name}', who.name);
-    view = { card: card.id, name: '«' + who.callsign + '» · ' + who.name, role: 'Загін «Рубежу»', portrait: { kind: 'soldier', id } };
+    const name = soldierNameText(who.name);
+    const callsign = callsignText(who.callsign);
+    const quoted = tr('sc.callsign', { c: callsign });
+    text = text.replace('{callsign}', quoted).replace('{name}', name);
+    view = { card: card.id, name: quoted + ' · ' + name, role: tr('sc.squad'), portrait: { kind: 'soldier', id } };
   } else {
     // п30.2: розвилка голів районів — мовець голова першого району пари
     // п36.7 (ADR-0270): викриття й програний фінал «Зради» — мовить зрадник (район із стану «Зради»)
@@ -177,15 +182,15 @@ export function storyView(party: Pick<Party, 'roster' | 'econ' | 'story'> & Part
         .replace(
           '{from}',
           clue?.type === 'betrayal_clue'
-            ? NAMES_UK[`headFrom.${clue.region}`]
-            : NAMES_UK[`headFrom.${REGION_IDS.find((id) => !entry.regions!.includes(id)) ?? 'west'}`]
+            ? tr(`headFrom.${clue.region}`)
+            : tr(`headFrom.${REGION_IDS.find((id) => !entry.regions!.includes(id)) ?? 'west'}`)
         )
-        .replace('{list}', entry.regions.map((id) => NAMES_UK[`headShort.${id}`]).join(', '));
+        .replace('{list}', entry.regions.map((id) => tr(`headShort.${id}`)).join(', '));
     }
     if (entry.regions && entry.regions.length === 2) {
       text = text
         .replace('{a}', ALLY_DISTRICT_GEN[entry.regions[0]])
-        .replace('{A}', REGION_NAMES[entry.regions[0]]) // п30.5: називний («Знову Порт»)
+        .replace('{A}', regionName(entry.regions[0])) // п30.5: називний («Знову Порт»)
         .replace('{b}', ALLY_DISTRICT_GEN[entry.regions[1]]);
     }
     const d = party.campaign?.doctrine; // п30.3: другий щабель доктрини
@@ -195,7 +200,7 @@ export function storyView(party: Pick<Party, 'roster' | 'econ' | 'story'> & Part
   }
   const buttons: StoryButton[] =
     choices === null
-      ? [{ option: null, label: 'Далі', disabled: false }]
+      ? [{ option: null, label: tr('sc.next'), disabled: false }]
       : choices.map((fx, i) => {
           const why = whyNot(party, fx);
           const rg = entry.regions;
@@ -203,8 +208,8 @@ export function storyView(party: Pick<Party, 'roster' | 'econ' | 'story'> & Part
           if (rg && card.accuse)
             label =
               i === 0
-                ? ACCUSE_WAIT
-                : accuseLabel(NAMES_UK[`headShort.${rg[i - 1]}`], -ACCUSE_TRUST, ngThreatShown(party.campaign ?? {}, ACCUSE_THREAT)); // п36.7
+                ? accuseWait()
+                : accuseLabel(tr(`headShort.${rg[i - 1]}`), -ACCUSE_TRUST, ngThreatShown(party.campaign ?? {}, ACCUSE_THREAT)); // п36.7
           else if (rg && card.patron)
             label = PATRON_LABELS[rg[i]]; // п30.3
           else if (rg && card.deal)
@@ -213,7 +218,10 @@ export function storyView(party: Pick<Party, 'roster' | 'econ' | 'story'> & Part
           else label = t.labels![i];
           // аудит PR #624: втрата довіри району картки з покровителем в іншому районі — ×1,5 (як у ядрі)
           if (card.region !== undefined && fx.trust !== undefined && fx.trust < 0) {
-            label = label.replace('−' + -fx.trust + ' довіри', '−' + storyLoss(party, card.region, -fx.trust) + ' довіри');
+            label = label.replace(
+              tr('sc.trustDown', { n: -fx.trust }),
+              tr('sc.trustDown', { n: storyLoss(party, card.region, -fx.trust) })
+            );
           }
           label = ngLabel(party.campaign, card.id, fx, label); // п34.2 (Т.351): загроза НГ+ — з множником щабля
           return { option: i, label, disabled: why !== undefined, ...(why ? { why } : {}) };

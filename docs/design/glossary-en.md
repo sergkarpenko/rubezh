@@ -241,3 +241,18 @@
 ## Логотип
 
 Логотип «РУБІЖ» на стартовому екрані — малюнок, лишається як є; `alt` і текстовий запасний `<h1>` (`src/ui/screens.ts`) англійською — «RUBIZH».
+
+## Сюжет (п55.5а)
+
+| Українською | English |
+| --- | --- |
+| Мирослава, провідниця першої експедиції · Голос Розриву | Myroslava, Guide of the first expedition · Voice of the Rift |
+| Загін «Рубежу» (роль на картці бійця) · «Далі» | Rubizh squad · Next |
+| доктрина: Штурм · Дозор · Техномагія; другий щабель | doctrine: Assault · Overwatch · Technomagic; second tier |
+| Клятва загону · Угода з Голосом · Союзники · покровитель | Squad oath · Pact with the Voice · Allies · patron |
+| «Чекати слідів» · «Звинуватити: … якщо хибно» | Wait for trails · Accuse: … if wrong |
+| (довіри) Порту · Шпилів · Промзони · Нетрів | (trust of) the Port · the Spires · the Industrial Zone · the Slums |
+| шов · печать · уламок Голосу · джерело · безодня | seam · seal · shard of the Voice · source · abyss |
+| «доба +1 замість +2» (підпис угоди) | “+1 a day instead of +2” |
+
+Наслідки вибору в підписі — «−100 cr, +3 threat, −10 trust»; фрагменти «+N threat», «−N trust», «+N a day instead of +M» мусять стояти в англійському підписі дослівно — їх переписує поправка НГ+ і покровителя (`sc.threatUp`, `sc.trustDown`, `sc.pactDay`; тест `i18n-story.test.ts`). Позивний на картці бійця — у “…” (`sc.callsign`).
