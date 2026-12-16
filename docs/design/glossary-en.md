@@ -288,3 +288,18 @@
 «Щиток» (значок укриття на місці кола цілі ходу) — Cover icon, щоб не плутати зі «Щитом» (Shield) з «Варіння». Виводки в «Як грати» — у “…” (“Ash”), як «Попіл» у «…» українською; місії — повною назвою (the Rift Anchor, Civilian Rescue).
 
 Назва зброї без типу в рядку «Зброя» і схемі AP — ‘Temper’, ‘Squall’ … (як «Гарт», «Шквал»); звання, протоколи й кнопки — у “…”, приміщення й панелі — без лапок. Десятковий знак — `newGame.decimal` (×0.5 англійською, ×0,5 українською).
+
+## «Як грати»: «Місто», «Сюжет», «Рішення», «Вороги й спорядження» (п55.6б)
+
+| Українською | English |
+| --- | --- |
+| Інциденти · Райони · Геосцена і вигляд | Incidents · Districts · Geoscape and look |
+| Друга мета · Третя мета · Звук і погода | Second goal · Third goal · Sound and weather |
+| Розвилки · Доктрина загону · Покровитель, угоди, інциденти · Після кампанії | Forks · Squad doctrine · Patron, deals, incidents · After the campaign |
+| Нові істоти · Нові місії · Боси · Спорядження | New creatures · New missions · Bosses · Gear |
+| Бонус довіри · Сенсор ангара · Мапи місій · День і ніч · Тема кольору | Trust bonus · Hangar sensor · Mission maps · Day and night · Color theme |
+| Друга стадія (боса) · Розвилка · Пара (інцидентів) · Угоди | Second stage · Fork · Pair · Deals |
+| теми музики: Неонова затока · Місто під дощем · Ранок над затокою · Пара над Промзоною · Розрив · Вогонь на дахах | Neon Bay · City in the Rain · Morning over the Bay · Steam over the Industrial Zone · The Rift · Fire on the Rooftops |
+| місії у вкладці «Вороги»: Оборона · Ескорт · Гніздо · Диверсія · Кур'єр Розриву | Defense · Escort · Nest · Sabotage · Rift Courier |
+
+Порядковий у рядку («з 5-м бійцем», «кожен 3-й хід», «після 2-ї місії») — англійською 5th, 3rd, 2nd (`enOrd`, `help-schemes.ts`); «після 2-го і 4-го ходу ворогів» — «after enemy turns 2 and 4». Назви тем музики в `THEMES` (`music.ts`) лишаються українськими; англійською — ключі `help.track.*`.

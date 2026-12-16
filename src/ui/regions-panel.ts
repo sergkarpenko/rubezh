@@ -45,9 +45,6 @@ export function fightersIn(party: Party, id: RegionId): number {
   return party.intercept.fighters.filter((f) => f.region === id).length;
 }
 
-// п23.2 (ADR-0193, рішення власника «Значок ★ і підказка»): слова бонусу району для підказки рядка.
-// п55.3а (Т.528): стала — українські рядки («Як грати» до п55.6), на екрані — bonusText мовою інтерфейсу.
-export const BONUS_TEXT: Record<RegionId, string> = ukById('region.bonus');
 // п30.3 (ADR-0248): у району-покровителя бонус подвоєний (п30.5, ADR-0250: тексти остаточні)
 export const bonusText = (id: RegionId, patron: boolean): string => t(patron ? `region.patronBonus.${id}` : `region.bonus.${id}`);
 

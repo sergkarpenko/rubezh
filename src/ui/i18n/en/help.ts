@@ -1,4 +1,4 @@
-// п55.6а (Т.531, ADR-0301 п. 4, 8–9): «Як грати» (рамка, «Основи», «Бій», «Розвиток») і схеми англійською — за глосарієм
+// п55.6а (Т.531), п55.6б (Т.544), ADR-0301 п. 4, 8–9: «Як грати» (рамка, сім вкладок) і схеми англійською — за глосарієм
 // `docs/design/glossary-en.md` (кнопки, протоколи й звання — у “…”, панелі й приміщення — без лапок, як в інших словниках;
 // клавіші — як є). Розмітка й параметри — ті самі, що в `uk/help.ts`.
 
@@ -122,6 +122,143 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
     '<b>Adjacency</b> (amber line): the Boiler Room next to the Forge — another −{boiler}, the Alchemy Room next to the Lab — brewing −{alchemy}%, the Infirmary next to the Barracks — recovery another −{infirmary}%, the Radar Room on the first floor — another +1 (up to +{sensorCap} in total).',
   'help.nodeAssault':
     '<b>Node assault</b> — on the base map: demons descend the lift shaft, the squad is deep on the lower floor, unbuilt places are rock; post turrets stand in doorways (a post by the shaft also covers it), after “Gate Key” — two more by the squad (up to {max}).',
+  // City
+  'help.h.incidents': 'Incidents',
+  'help.incident':
+    '<b>Incident</b> — a district event seen without radar (a diamond on the map, a row in Operations): appears at the turn of the day, a {hours} h window. Resolved — district trust +{won} and a {bonus} cr. bonus (other rewards and pairs — the Decisions tab); failed, skipped or abandoned by evacuation — −{lost}.',
+  'help.rescue':
+    '<b>Civilian Rescue</b>: {n} unarmed civilians in the far corner — lead them like fighters to a blue landing cell and evacuate (V); save at least {need}.',
+  'help.anchor':
+    '<b>Rift Anchor</b>: immobile, doesn’t shoot, HP {hp}, armor {armor}; every {every} demon turns it summons a demon (up to {max} per battle). Anchor destroyed — victory, even if demons remain.',
+  'help.h.districts': 'Districts',
+  'help.trust':
+    '<b>Trust</b>: −{left} / −{leftHidden} for a probe that left without a fight (detected / not), +{won} for a won mission, ±{story} from a story card; the subsidy follows trust, at 0 the district leaves.',
+  'help.trustBonus':
+    '<b>Trust bonus</b> (★ on the district card) — from {min}: {west} — {westBonus}, {north} — {northBonus}, {east} — {eastBonus}, {south} — {southBonus}.',
+  'help.hangarSensor':
+    '<b>Hangar sensor</b>: a hangar with an interceptor sees probes {n} cells around (dashed frame); the Spires hangar is the node itself.',
+  'help.missionMaps':
+    '<b>Mission maps</b> — by district: Port — containers and water, Spires — columns and benches, Industrial Zone — workshops and pipes, Slums — alleys. Water is impassable, but you can shoot over it.',
+  'help.h.geo': 'Geoscape and look',
+  'help.operations':
+    '<b>Operations</b> below the map — all launches: the Gate, seals and the Heart, incidents, probe missions, interceptions (with two or more interceptors — “✦ 1”, “✦ 2”…); “✦ Intercept” is also on the Hangar card.',
+  'help.journal': '<b>Log</b> — a window from the “Log” item in the “Menu” or the <b>L</b> key; a dot on “Menu” means new entries.',
+  'help.daylight':
+    '<b>Day and night</b>: in game daytime ({from}–{to}) the map and battlefield are brighter, in the Slums — dimmer; a battle takes its launch hour, assaults, the Gate and the Heart are at night. Looks only — the rules are the same.',
+  'help.colorTheme':
+    '<b>Color theme</b> — {list} — in Settings: panels, frames and buttons, lines, highlights, fog and battlefield backdrop, map labels and borders; floor art, fighters, portraits and the start screen stay the same.',
+  // Story
+  'help.h.story': 'Story',
+  'help.cards':
+    '<b>Story cards</b>: Curator {curator}, technomancer {technomancer}, district heads, squad fighters and the Voice of the Rift speak — at campaign milestones, at threat {threats}, at district and squad events; each once per game. While a card is open, time stops; “Next” or a choice closes it.',
+  'help.choice':
+    '<b>Choice</b> — on four cards: first victory — {money} cr. or {minusThreat} threat; “{project}” and threat {threat} — {minusMoney} cr. and {minusThreat} threat or {money} and {plusThreat}; first incident — {minusMoney} cr. and {plusTrust} trust of its district or {money} and {minusTrust}. Not enough credits — the option is disabled.',
+  'help.h.second': 'Second goal',
+  'help.playOn':
+    '<b>“Play On”</b> after victory: threat goes on from the same number (+{day} per day), the city lives on, victory tallies stay.',
+  'help.retryDay': 'in a day',
+  'help.retryHours': 'in {h}',
+  'help.seals':
+    '<b>Rift Seals</b> — one in each of the four districts, including one that left: a battle with an anchor on the district map, no time window, launched from Operations. Victory closes the seal (a district that left returns with trust {trust}); defeat or evacuation — +{threat} threat and a retry {retry}.',
+  'help.heart':
+    '<b>Rift Heart</b> — after all seals: a battle by the Gate rules, {enemies} enemies (on “Easy” — {easy}, on “Hard” — {hard}; +1 with the {extra} fighter), a champion as in a mission, and the boss “Warden” (the Foes & Gear tab). Victory — the second score line; defeat or evacuation — +{threat} threat and a retry {retry}.',
+  'help.h.sound': 'Sound and weather',
+  'help.music':
+    '<b>Music</b>, “dark synthwave”: at the start — {start}; on the geoscape by day — “{day}”, by night — “{night}” and “{night2}” in turn; in battle — {battle} by mission. Plays after the first click or key; the “Music” toggle is in Settings.',
+  'help.or': ' or ',
+  'help.track.neonBay': 'Neon Bay',
+  'help.track.rainCity': 'City in the Rain',
+  'help.track.bayMorning': 'Morning over the Bay',
+  'help.track.steam': 'Steam over the Industrial Zone',
+  'help.track.rift': 'The Rift',
+  'help.track.roofs': 'Fire on the Rooftops',
+  'help.sounds':
+    '<b>Sounds</b> — every weapon, enemy type and role action has its own, as do protocols, rooms, incidents and story cards; in battle on a district map — a quiet district ambience. All of it is under the “Sound” toggle.',
+  'help.weather':
+    '<b>Weather</b> in battle — by mission: clear, fog, rain or downpour (the Slums are rainier, the Spires clearer); Spires neon, Industrial Zone sparks and steam — on top; assaults, the Gate and the Heart — no weather. “Animation” off or the system “reduce motion” — no weather.',
+  'help.h.third': 'Third goal',
+  'help.sorties':
+    '<b>Sorties Beyond</b> — three, one after another, from Operations: a {size} × {size} map with crystals and an abyss, {enemies} enemies (+1 with the {extra} fighter), no evacuation. Limit {limit} turns — +{per} threat for each turn over, at most +{cap} per battle; defeat — +{lost} and a retry {retry}.',
+  'help.sourceThree': 'three',
+  'help.sourceHard': ', on “Hard” — {n}',
+  'help.source':
+    '<b>Source of the Voice</b> — after {sorties} sorties: the Avatar of the Voice (HP {hp}, armor {armor}, beam) and {escort} enemies (on “Easy” — {easy}{hard}; +1 with the {extra} fighter), the same limit. ‘Wave of the Voice’ — every {every} enemy turn −{damage} HP to everyone the Avatar sees (cover doesn’t help), from half HP — every turn. Victory — the third score line and the end of the campaign; defeat — +{threat} threat and a retry {retry}.',
+  // Decisions
+  'help.h.forks': 'Forks',
+  'help.fork':
+    '<b>Fork</b> — a story card with two allies: the chosen one stays until the end of the game, the other disappears. Allies — a line and a two-rings icon on the district card, the squad oath — in the Roster.',
+  'help.science':
+    '<b>Science</b> (after “{project}”): {curator} — subsidy +{allowance}% or {technomancer} — technomancer upkeep −{salary}%.',
+  'help.voice':
+    '<b>Voice of the Rift</b> (threat {at}): a pact — from threat {floor}, +{perDay} threat a day instead of +{day}, or the squad oath — trophies ×{mult}.',
+  'help.heads':
+    '<b>District heads</b> (a district loses its bonus for the first time): an alliance with one — their district’s bonus at any trust.',
+  'help.h.doctrine': 'Squad doctrine',
+  'help.doctrine': '<b>Doctrine</b> — after the {wins} won mission, one of three for good: {list}.',
+  'help.tier2': '<b>Second tier</b> — on entering the second goal: {list}.',
+  'help.doctrineLine': 'The “Doctrine: … I” or “II” line — in the Squad Roster.',
+  'help.h.patron': 'Patron, deals, incidents',
+  'help.patron':
+    '<b>Patron</b> — on day {day}, for good: the chosen district’s bonus is doubled (★★), other districts’ trust losses {loss}.',
+  'help.dealDays': ' and ',
+  'help.deals':
+    '<b>Deals</b> — on days {days}: the head of the lowest-trust district asks +{trust} for it at the cost of −{trust} (with a patron elsewhere — −{loss}) to the highest-trust district; you can refuse.',
+  'help.reward':
+    '<b>Incident reward</b> — by launch button: “Bonus {bonus}” (and trust +{won}), “Trust +{trust}” or “Trophies ×{mult}” — both without a bonus; a district that left — no “Trust”.',
+  'help.pair':
+    '<b>Pair</b> — sometimes (1 in {n} spawns) two incidents at once (dotted line on the map): launching one closes the other as skipped (−{lost} trust, with a patron elsewhere — −{loss}).',
+  'help.h.after': 'After the campaign',
+  'help.ngThree': 'three',
+  'help.ngPlus':
+    '<b>“New Game+”</b> after the third victory: a new game with {veterans} veterans and the protocols, tiers up to NG+{max}: threat ×{mult} per tier, from NG+{from} — +{enemies} enemy in battle. <b>“Hold the City”</b>: the campaign goes on, every {days} days +{step} enemy (up to +{cap}), score — “Held out for N days”.',
+  // Foes & Gear
+  'help.h.creatures': 'New creatures',
+  'help.face.swarm': 'Drones',
+  'help.face.bomber': 'Bomber',
+  'help.face.shadow': 'Wraith',
+  'help.face.caster': 'Caster',
+  'help.swarm': '<b>Drones</b> — from threat {from}: a swarm of {n} small drones (HP {hp}) in one enemy slot, stinging from afar.',
+  'help.bomber':
+    '<b>Bomber</b> — from {from}: runs like a hound and blows up in a cross next to a fighter; it blows up when killed too — barrels and other bombers chain.',
+  'help.wraith':
+    '<b>Wraith</b> — from {from}: a sniper, invisible until it fires (then seen to the end of the battle); a fighter right next to it sees it while standing there.',
+  'help.caster':
+    '<b>Caster</b> — from {from}: doesn’t shoot — casts a ‘Ward’ of {ward} or heals an enemy +{mend} within radius {range}. Hit it first.',
+  'help.h.missions': 'New missions',
+  'help.scene.defense': 'Defense',
+  'help.scene.escort': 'Escort',
+  'help.scene.nest': 'Nest',
+  'help.scene.sabotage': 'Sabotage',
+  'help.scene.courier': 'Rift Courier',
+  'help.defenseAfter': ' and ',
+  'help.defense':
+    '<b>Defense</b>: a generator (HP {hp}, armor {armor}) in the landing zone; waves of {wave} enemies after enemy turns {after}. Victory — the generator stands after enemy turn {turns}, or the waves are over and no enemies remain.',
+  'help.escort': '<b>Escort</b>: an unarmed technomancer (HP {hp}) must reach the point in the far corner alive.',
+  'help.nest':
+    '<b>Nest</b> — from threat {threat}, at most once every {gap} days: a queen in her lair. Queen killed — victory, even if guards remain.',
+  'help.sabotage':
+    '<b>Sabotage</b> — from threat {threat}: three charges in the corners, each costs {ap} AP on its cell. After the third, {fuse} turns remain until the blast, and anyone outside the landing zone dies. Victory — evacuate after the third charge.',
+  'help.courier':
+    '<b>Rift Courier</b> — from threat {threat}: a hound with a rune (HP {hp}, armor {armor}) doesn’t shoot, runs to the rift ≈ {turns} turns. Killed — victory, escaped — defeat.',
+  'help.h.bosses': 'Bosses',
+  'help.face.stage': 'Second stage',
+  'help.stage': '<b>Second stage</b>: at half HP a boss grows fiercer; healing doesn’t undo it.',
+  'help.queen':
+    '<b>{name}</b>: HP {hp}, armor {armor}, immobile; summons {n} drones every {every} turn, every turn in the second stage, up to {cap} alive.',
+  'help.warden':
+    '<b>{name}</b> — Rift Heart finale: HP {hp}, armor {armor}; a {damage} beam once a turn at all on the line (on overwatch — the target only) up to {range} cells; on spotting the squad, it holds and fires. Second stage — a shield while any node lives (HP {node}).',
+  'help.avatar':
+    '<b>{name}</b> — third goal finale: HP {hp}, armor {armor}, a beam like the Warden’s, and the ‘Wave of the Voice’ (Story tab).',
+  'help.h.gear': 'Gear',
+  'help.launcher':
+    '<b>{name}</b> (the Lab’s Arsenal tab): the “Shell” tile or H — a shell over a cross-shaped area, {ammo} per battle, at a visible cell up to {range} cells away, {ap} AP; hits your own too.',
+  'help.jet':
+    '<b>{name}</b>: the “Jet” tile or H — steam {range} cells in one of eight directions, {damage} to everyone on the line, {ap} AP; no other fire mode.',
+  'help.mods': '<b>Mods</b> from the Forge — scope, magazine, barrel: one per Forge weapon, fitted in the window before the sortie.',
+  'help.armor':
+    '<b>Armor</b> — one per fighter: light +{hp} HP and +{ap} AP, heavy −{heavy} per hit and −{penalty} AP. Squad card portraits show a shield with the armor value.',
+  'help.tactics':
+    '<b>Tactics</b>: the cauldron’s smoke bomb (D) — a cross-shaped cloud for {turns} turns, nobody sees through it; the Forge jammer (J) — golems and drones within radius {radius} skip a turn.',
 
   // schemes (`help-schemes.ts`)
   'hs.probe.label':
