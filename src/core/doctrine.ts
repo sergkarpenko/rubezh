@@ -35,7 +35,7 @@ export function doctrineTier(c: { doctrine?: DoctrineId; second?: unknown }): 0 
 
 /**
  * Числа доктрини на бій (null — доктрини немає чи вона в цьому загоні нічого не дає). Щабель 2 «Техномагії» дописує
- * «Регенеративний гель» (`medkit`) з позначкою gift у копію витратників бою (items) медикові без неї — settleConsumables її не лишає.
+ * «Регенеративний гель» (`medkit`) з позначкою gift у копію витратників бою (items) медикові без нього — settleConsumables його не лишає.
  */
 export function deployDoctrine(
   c: { doctrine?: DoctrineId; second?: unknown },

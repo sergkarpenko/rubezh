@@ -549,7 +549,10 @@ describe('невдале завантаження мовою інтерфейс�
       '✗ Load failed: Slot 2 is empty',
       '✗ Load failed: The Auto slot is empty',
     ]);
-    expect(loadLines('de')[0]).toBe('✗ Laden fehlgeschlagen: Spielstand beschädigt');
-    expect(loadLines('de')[2]).toBe('✗ Laden fehlgeschlagen: Der Auto-Slot ist leer');
+    expect(loadLines('de')).toEqual([
+      '✗ Laden fehlgeschlagen: Spielstand beschädigt',
+      '✗ Laden fehlgeschlagen: Slot 2 ist leer',
+      '✗ Laden fehlgeschlagen: Der Auto-Slot ist leer',
+    ]);
   });
 });

@@ -78,10 +78,10 @@ const store: SlotStore = {
   remove: (slot) => localStorage.removeItem('rubezh.save.' + slot),
 };
 
-// Т.361: слот «Авто» — той самий формат сейву, лише ключ інший; помилки сховища — тихо (як порожній слот)
 /** Порожній слот «Авто» — текст уже мовою інтерфейсу (не перевірка формату сейва, п57.3). */
 class AutoEmptyError extends Error {}
 
+// Т.361: слот «Авто» — той самий формат сейву, лише ключ інший; помилки сховища — тихо (як порожній слот)
 function readAuto(): string | null {
   try {
     return localStorage.getItem(AUTO_KEY);
@@ -459,8 +459,8 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
   }
 
   // п57.3 (#960, рішення п57.1): відмова з кодом (`RuleError`: порожній слот) і порожній «Авто» — мовою інтерфейсу;
-  // перевірка формату сейва (`deserializeParty`) пише текст ядра українською — українською він і лишається з деталлю,
-  // англійською й німецькою — загальний «сейв пошкоджено».
+  // будь-яка інша помилка завантаження (на ділі — перевірка формату сейва `deserializeParty`, текст ядра українською)
+  // українською лишається з деталлю, англійською й німецькою — загальний «сейв пошкоджено».
   function loadErrorText(e: unknown): string {
     if (e instanceof RuleError || e instanceof AutoEmptyError || lang() === 'uk') return errorText(e);
     return t('save.damaged');
