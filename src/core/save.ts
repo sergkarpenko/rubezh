@@ -1113,6 +1113,7 @@ function checkWorkshop(ws: unknown, fighters: number): void {
   const modded = at(ws, 'modded');
   if (
     !Array.isArray(queue) ||
+    !queue.every(validQueueOrder) ||
     !isObj(at(ws, 'store')) ||
     !Array.isArray(at(ws, 'log')) ||
     (equipped !== undefined && !isObj(equipped)) ||
@@ -1193,6 +1194,11 @@ function validFighters(list: unknown): boolean {
   return (list as Fighter[]).filter((f) => f.status === 'бій').length <= 1 && new Set(chased).size === chased.length;
 }
 
+// Issue #917: елемент черги «Кузні» — об'єкт з рядком id і цілим ticksLeft (розбір читає o.id — інакше null
+// у черзі давав TypeError замість відмови «Кузня»).
+function validQueueOrder(o: unknown): boolean {
+  return typeof at(o, 'id') === 'string' && isInt(at(o, 'ticksLeft'));
+}
 // п19.3: замовлення перехоплювача в черзі «Кузні» — з відомим регіоном (у сейвах v1–v3 їх немає — checkSource), а перехоплювачів
 // разом із замовленими — не більше MAX_FIGHTERS.
 function validInterceptorOrders(queue: readonly unknown[], fighters: number): boolean {
