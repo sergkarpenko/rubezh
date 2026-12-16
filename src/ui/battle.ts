@@ -1700,7 +1700,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
 
   function renderRoleEvacTiles(st: GameState, sel: Unit | undefined, busy: boolean): void {
     // п16.4 (ADR-0147, рішення власника «А»): одна плитка дії ролі — підпис, іконка й ціна за роллю
-    // вибраного; причина — з roleActionBlock ядра (EARS 6), коротко під плиткою, повністю в підказці.
+    // вибраного; причина — з roleActionRule ядра (EARS 6), коротко під плиткою, повністю в підказці.
     const rb = el<HTMLButtonElement>('btn-role');
     const rv = roleTileView(st, sel?.id ?? null);
     rb.disabled = busy || rv.reason !== null || sel === undefined;

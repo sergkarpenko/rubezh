@@ -262,7 +262,7 @@ export interface RoleTileView {
   reason: string | null; // коротка причина під плиткою; null — доступна
 }
 
-// Стан плитки дії ролі для вибраного бійця: причина — з roleActionBlock ядра (EARS 6).
+// Стан плитки дії ролі для вибраного бійця: причина — з roleActionRule ядра (EARS 6).
 export function roleTileView(state: GameState, selId: string | null): RoleTileView {
   const role = selId === null ? null : (state.roles?.[selId]?.role ?? null);
   if (selId === null) return { role: null, label: t('role.tile'), hint: t('role.hint'), reason: null };

@@ -17,7 +17,7 @@ export const COMBAT_EN: Dict<typeof COMBAT_UK> = {
   'tac.noJammer': 'no jammer',
   'tac.spent': 'spent',
   'tb.stop': 'Stop',
-  'tile.noMode': ' — the ‘{weapon}’ has no such mode',
+  'tile.noMode': ' — the {weapon} has no such mode',
   'tile.noAp': ' — not enough AP (needs {n})',
   'tile.civilian': ' — an unarmed civilian',
   'tile.civ': 'civilian',

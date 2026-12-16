@@ -894,7 +894,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
 
   // п16.4 (ADR-0147 п. 3, 11; рішення власника «А»): плитка «Роль» і клавіша R — дія ролі вибраного.
   // «Ривок» — одразу; «Точний постріл» і «Польова допомога» зводяться, далі тап-тап по цілі.
-  // Недоступна дія — причина з roleActionBlock ядра (EARS 6), без винятку.
+  // Недоступна дія — причина з roleActionRule ядра (EARS 6), без винятку.
   function useRole(): void {
     if (!battle.playerTurnActive() || !ui.mission) return;
     if (deps.autoBusy()) return; // П13.3: триває авто-бій — керування заблоковано
@@ -952,7 +952,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
   }
 
   // п22.7 (ADR-0189, рішення власника «А. Плитка «Стимул»»): плитка «Стимул» і клавіша S — «Стимулятор» вибраного
-  // одразу (0 AP); недоступний — причина з stimBlock ядра.
+  // одразу (0 AP); недоступний — причина з stimRule ядра.
   function useStimSelected(): void {
     if (!battle.playerTurnActive() || !ui.mission) return;
     if (deps.autoBusy()) return; // П13.3: триває авто-бій — керування заблоковано

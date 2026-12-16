@@ -1357,7 +1357,7 @@ function castCheck(state: GameState, c: Unit, t: Unit): void {
   requireActive(state, c);
   if (c.kind !== 'caster') throw new Error('Чаклує лише заклинач');
   if (c.ap < CAST_AP_COST) throw new Error('Недостатньо очок дій для чар');
-  if (!t.alive) throw new RuleError('target.dead');
+  if (!t.alive) throw new Error('Ціль уже мертва');
   if (t.side !== c.side || t === c || t.anchor) throw new Error('Чари — лише на іншого свого');
   if (distance(c.pos, t.pos) > CAST_RANGE) throw new Error('Ціль поза радіусом чар');
 }
@@ -1381,7 +1381,7 @@ export function castMend(state: GameState, casterId: string, targetId: string): 
   const t = getUnit(state, targetId);
   castCheck(state, c, t);
   if (mendedThisTurn(state, c.id)) throw new Error('Заклинач уже лікував у цьому ході');
-  if (t.hp >= t.maxHp) throw new RuleError('target.unhurt');
+  if (t.hp >= t.maxHp) throw new Error('Ціль не поранена');
   const healed = Math.min(MEND_AMOUNT, t.maxHp - t.hp);
   t.hp += healed;
   c.ap -= CAST_AP_COST;

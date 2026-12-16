@@ -51,6 +51,9 @@ describe('п55.4в: відмови дій бою', () => {
     expect(ruleUiText({ code: 'role.other', params: { action: 'assault', roleOf: 'assault' } })).toBe(
       '‘Dash’ is the Assault role’s action'
     );
+    expect(ruleUiText({ code: 'watch.weapon', params: { weapon: WEAPONS.jet.name } })).toBe(
+      'The ‘Geyser’ steam gun cannot fire from overwatch'
+    ); // лапки — лише в назві зброї, без подвійних
     expect(errorText(new Error('Невідомий юніт: x'))).toBe('Невідомий юніт: x'); // інваріант — як є
   });
 
