@@ -482,7 +482,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     body.className = 'fc-body';
     const title = document.createElement('div');
     title.className = 'fc-title';
-    title.textContent = '№' + f.id + ' · ' + regionName(f.region);
+    title.textContent = t('shell.no', { n: f.id }) + ' · ' + regionName(f.region);
     body.appendChild(title);
     const hp = document.createElement('div');
     hp.className = 'fc-hp';
@@ -576,7 +576,8 @@ export function createPanels(deps: PanelsDeps): Panels {
       const b = document.createElement('button');
       b.className = 'intercept-range';
       b.dataset.choice = c;
-      b.textContent = rangeName(c) + (c !== 'відступ' ? ' (~' + Math.round(RANGE_PROFILES[c].fighterHitChance * 100) + '%)' : '');
+      b.textContent =
+        rangeName(c) + (c !== 'відступ' ? ' (~' + t('shell.pct', { n: Math.round(RANGE_PROFILES[c].fighterHitChance * 100) }) + ')' : '');
       b.disabled = deps.inBattle();
       b.onclick = () => {
         try {

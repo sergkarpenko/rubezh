@@ -80,7 +80,7 @@ export const RULES_DE: Dict<typeof RULES_UK> = {
   'rule.forge.locked': 'Der Gegenstand ist noch nicht erforscht: {item}',
   'rule.forge.fighters': 'Es gibt mit Bestellungen schon {n} Abfangjäger: mehr sind nicht möglich',
   'rule.brew.noRoom': 'Es gibt keinen Alchemieraum',
-  'rule.brew.noAlchemist': 'Im Stab ist kein Alchemist',
+  'rule.brew.noAlchemist': 'Kein Alchemist im Personal',
   'rule.brew.level': '„{item}“ braucht einen Alchemisten der Stufe {n}',
   'rule.equip.gunModule': 'Das Geschützmodul für Abfangjäger rüstet einen Abfangjäger aus; ein Agent kann es nicht tragen',
   'rule.equip.noStock': 'Der Gegenstand ist nicht auf Lager: {item}',

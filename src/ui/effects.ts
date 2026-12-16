@@ -54,9 +54,9 @@ import { t, type Key } from './i18n';
 // дробове число з десятковим знаком мови («0,5» / «0.5»)
 const dec = (x: number): string => String(x).replace('.', t('newGame.decimal'));
 
-// Частка у відсотках: 0.05 → «5%», 0.95 → «95%».
+// Частка у відсотках: 0.05 → «5%», 0.95 → «95%» (німецькою — «5 %», п56.5).
 export function pct(x: number): string {
-  return Math.round(x * 100) + '%';
+  return t('shell.pct', { n: Math.round(x * 100) });
 }
 
 // п29.9 (ADR-0243): «Важка броня» (колишня «Композитна»): броня і −AP; з поточними AP оперативника — «(AP 10 → 8)».

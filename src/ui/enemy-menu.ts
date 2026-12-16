@@ -342,7 +342,13 @@ export function enemyMenuHtml(v: EnemyMenuView): string {
   if (coverLine !== null) html += '<div class="em-line em-cover" data-cover="' + s.cover + '">' + coverLine + '</div>';
   html += '<div class="em-acts">';
   for (const shot of s.shots) {
-    html += button(shot.mode, shot.label, shot.ap, (shot.shots > 1 ? shot.shots + '×' : '') + '~' + shot.chancePct + '%', shot.block);
+    html += button(
+      shot.mode,
+      shot.label,
+      shot.ap,
+      (shot.shots > 1 ? shot.shots + '×' : '') + '~' + t('shell.pct', { n: shot.chancePct }),
+      shot.block
+    );
   }
   html += button('grenade', t('tb.grenade'), GRENADE_AP_COST, t('em.zone'), s.grenade);
   return html + '</div>';

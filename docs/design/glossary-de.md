@@ -155,3 +155,18 @@
 | автобій · політика ядра | Autokampf · Strategie des Kerns |
 
 Банер результату: заголовок великими до « — », наслідки після — словами `res.consequence` (Bedrohung, Vertrauen, Versuch, Credits). Повтор — «neuer Versuch in einem Tag»; тіки на картці бійця — «Tk.» (не «T.», бо «T3» — доба). Назва зброї в реченні — без артикля, на початку чи після двокрапки («Dampfwerfer „Geysir“ kann nicht …», «{weapon}: kein Modus „gezielt“»). Відсоток — з пробілом («~62 %»).
+
+## Сюжет, навчання й «Як грати» (п56.5)
+
+| Українською | Deutsch |
+| --- | --- |
+| сюжетна картка · вибір · розвилка · союзник | Handlungskarte · Wahl · Weggabelung · Verbündeter |
+| доктрина: «Штурм» · «Дозор» · «Техномагія» | Doktrin: „Sturm“ · „Lauerstellung“ · „Technomagie“ |
+| клятва загону · пакт з Голосом · покровитель · угода | Eid des Trupps · Pakt mit der Stimme · Schutzherr · Abmachung |
+| голова району (у шаблоні з родовим району) | die Führung {b} («die Führung der Türme» — без роду особи) |
+| «Наступний крок» · порада · навчання | „Nächster Schritt“ · Tipp · Tutorial |
+| вкладки «Як грати»: Основи · Бій · Розвиток · Місто · Сюжет · Рішення · Вороги й спорядження | Grundlagen · Kampf · Entwicklung · Stadt · Handlung · Entscheidungen · Feinde & Ausrüstung |
+| плитка (тулбара) · клітинка | Kachel · Feld |
+| номер · відсоток з коду | „Nr. 7“ · „62 %“ (нерозривний пробіл, `shell.no`, `shell.pct`) |
+| порядковий | „5.“ („mit dem 5. Kämpfer“, „am 4. und 8. Tag“) |
+| район вийшов (заголовок картки району) | „ist raus“ (у реченнях — „ausgeschieden“) |

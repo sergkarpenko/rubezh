@@ -1514,7 +1514,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
           cell: BCELL,
           cw: cv.width,
           area, // п41.5 (235 (а)): плашка шансу в межах збільшеного виду
-          text: '~' + Math.round(calculateHitChance(sel, ui.fireMode, cover, tgt?.evade, shotBonus(st, sel)) * 100) + '%', // п22.6: «Тінь»
+          text: '~' + t('shell.pct', { n: Math.round(calculateHitChance(sel, ui.fireMode, cover, tgt?.evade, shotBonus(st, sel)) * 100) }), // п22.6: «Тінь»
         });
       }
     }

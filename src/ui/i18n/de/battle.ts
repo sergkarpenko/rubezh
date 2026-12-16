@@ -92,7 +92,7 @@ export const BATTLE_DE: Dict<typeof BATTLE_UK> = {
   'role.specNote': 'Die Spezialisierung ist dauerhaft. Verstärkt die Rollenaktion „{action}“.',
   'role.reason.noRole': 'keine Rolle',
   'role.reason.used': 'verbraucht',
-  'role.reason.noAimed': 'nicht gezielt',
+  'role.reason.noAimed': 'kein „Gezielt“',
   'role.reason.ap': 'zu wenig AP',
   'role.reason.other': 'nicht verfügbar',
   'role.tile': 'Rolle',

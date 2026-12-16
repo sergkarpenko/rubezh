@@ -78,6 +78,8 @@ export const SHELL_EN: Dict<typeof SHELL_UK> = {
   'shell.menuNews': 'Menu: new log entries',
   'shell.logNews': 'Log: new entries — {n}',
   'shell.quoted': '‘{s}’',
+  'shell.no': '№{n}',
+  'shell.pct': '{n}%',
   'lang.title': 'Мова · Language',
   'lang.uk': 'Українська',
   'lang.en': 'English',

@@ -55,7 +55,7 @@ export function plural(n: number, one: string, few: string, many: string): strin
 // на диску, у пам'яті теж `probe3`); id без номера — як є.
 export function probeNo(id: string): string {
   const m = /\d+$/.exec(id);
-  return m ? '№' + m[0] : id;
+  return m ? t('shell.no', { n: m[0] }) : id;
 }
 
 // п24.4 (ADR-0203; кандидат 231 (в)): години вікна з кроком 0,5 — з десятковою комою, як пише українська

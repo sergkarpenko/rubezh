@@ -174,7 +174,7 @@ export const PEOPLE_DE: Readonly<Record<keyof typeof PEOPLE_UK, readonly string[
   'enemy.swarm': ['Sirr', 'Summ', 'Brumm', 'Schwirr', 'Surr', 'Kling', 'Flatter', 'Sausen'],
   'enemy.bomber': ['Lunte', 'Zünder', 'Grollen', 'Knister', 'Zischer', 'Paffer', 'Schlacke', 'Wumms'],
   'enemy.shadow': ['Raschel', 'Dunkel', 'Wisper', 'Stille', 'Zwielicht', 'Dunst', 'Hauch', 'Nachhall'],
-  'enemy.caster': ['Arkan', 'Murmler', 'Hexer', 'Runenritzer', 'Seher', 'Zeichen', 'Singsang', 'Bann'],
+  'enemy.caster': ['Arkan', 'Murmler', 'Hexer', 'Runenritzer', 'Seher', 'Zeichen', 'Singsang', 'Zauber'],
   'enemy.cultist': ['Asche', 'Rauch', 'Qualm', 'Ruß', 'Moder', 'Finsternis', 'Staub', 'Smog'],
   champion: ['Skvern', 'Grimkhar', 'Velzah', 'Targul', 'Shraks', 'Morokh', 'Kzart', 'Ulgar'],
 };
