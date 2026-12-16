@@ -174,7 +174,9 @@ describe('п56.4: бій німецькою — без кирилиці', () => 
       e.brood = 'shadow';
       e.champion = true;
       e.overwatch = true;
-      expect(enemyMenuHtml(enemyMenuView(st, e, st.units[0])).replace(/data-[a-z]+="[^"]*"/g, ''), kind).not.toMatch(CYR);
+      const html = enemyMenuHtml(enemyMenuView(st, e, st.units[0]));
+      expect(html.replace(/data-[a-z]+="[^"]*"/g, ''), kind).not.toMatch(CYR);
+      expect(html, kind).toMatch(/~\d+\u00A0%/); // п56.5: шанс пострілу — «~62 %» з нерозривним пробілом
     }
     const cards: SquadCardView[] = [
       { id: 's1', name: 'Олена', hp: 5, maxHp: 10, ap: 3, maxAp: 10, status: 'ready', selected: true, callsign: 'Крук', stim: false },

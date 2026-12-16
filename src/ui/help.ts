@@ -198,8 +198,9 @@ export function isFirstVisit(storageOk: boolean, slotsEmpty: boolean): boolean {
 // п20.5: множник укриття — «×0,5», з комою, як у меню на ворогові
 const dec = (x: number): string => String(x).replace('.', t('newGame.decimal'));
 const mult = (k: number): string => '×' + dec(k);
-// п55.6б (Т.544): порядковий у рядку — українською число (суфікс «-м», «-й» — у словнику), англійською — 5th, 3rd
-const ord = (n: number): string => langOrd(n);
+// п55.6б (Т.544), п56.5: порядковий у рядку — українською число (суфікс «-м», «-й» — у словнику), англійською — 5th,
+// німецькою — «5.» (`langOrd`)
+const ord = langOrd;
 // п55.6а (Т.531): рядок списку — текст словника з розміткою
 const li = (html: string): string => '<li>' + html + '</li>';
 

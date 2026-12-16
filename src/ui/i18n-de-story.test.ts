@@ -199,6 +199,6 @@ describe('п56.5: сюжет, навчання й «Як грати» німец
     setLang('en');
     expect([probeNo('probe7'), pct(0.62)]).toEqual(['№7', '62%']);
     setLang('de');
-    expect([probeNo('probe7'), pct(0.62)]).toEqual(['Nr. 7', '62 %']);
+    expect([probeNo('probe7'), pct(0.62)]).toEqual(['Nr.\u00A07', '62\u00A0%']);
   });
 });

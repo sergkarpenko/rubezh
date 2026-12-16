@@ -59,7 +59,7 @@ export const COMBAT_DE: Dict<typeof COMBAT_UK> = {
   'opWord.storm': 'Bezirkssturm',
   'opWord.stand': 'letzte Verteidigung',
   'res.assault.win': 'STURM ABGEWEHRT ✓',
-  'res.assault.lose': 'STURM NICHT ABGEWEHRT ✗ — 30 % der Credits und die halbe Truppliste verloren',
+  'res.assault.lose': 'STURM NICHT ABGEWEHRT ✗ — 30\u00A0% der Credits und die halbe Truppliste verloren',
   'res.seal.win': 'RISS IM BEZIRK VERSIEGELT ✓',
   'res.seal.lose': 'SIEGEL NICHT GESCHLOSSEN ✗ — neuer Versuch in einem Tag',
   'res.heart.win': 'HERZ DES RISSES ZERSTÖRT ✓ — ZWEITER SIEG',
@@ -144,7 +144,7 @@ export const COMBAT_DE: Dict<typeof COMBAT_UK> = {
   'brief.reinforce': '⚑ Verstärkung: {n} — ein Riss am Kartenrand öffnet sich nach dem {after}. Zug der Dämonen',
   'brief.barrels': '✹ Fässer: ein Schuss oder eine Granate lässt eines wie eine Granate explodieren, benachbarte Fässer folgen in Kette',
   'brief.dark': '☾ Dunkelheit: Sicht {n} Felder, Lampen erhellen ihre Umgebung',
-  'brief.balcony': '▲ Balkone: auf einem Balkon +{v} Sicht und +{a} % Treffsicherheit',
+  'brief.balcony': '▲ Balkone: auf einem Balkon +{v} Sicht und +{a}\u00A0% Treffsicherheit',
   'brief.shadow':
     '◌ Hier kann ein Gespenst sein — unsichtbar, bis es schießt (dann bis zum Kampfende sichtbar); ein Kämpfer direkt daneben sieht es, solange er dort steht',
   'brief.courier': 'Ein Hetzhund trägt eine Rune zum Riss. Fang ihn ab und töte ihn, bevor er entkommt.',

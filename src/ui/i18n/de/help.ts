@@ -82,7 +82,7 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.shield': '<b>Deckungssymbol</b> statt Zugkreis — schwächste Deckung vor sichtbaren Dämonen; Deckung des Ziels — im Feindmenü.',
   'help.h.world': 'Feind und Karte',
   'help.ai':
-    '<b>KI</b> weicht deiner Lauerstellung aus (wartet ≤ {wait} Züge), flankiert („Leicht“ und „Normal“ — aus Deckung oder von weitem), zieht sich bei ≤ {hp} % HP einmal zurück; über dem Feind — ein <b>Auge</b> (Lauerstellung) oder ein <b>Pfeil</b> (Rückzug).',
+    '<b>KI</b> weicht deiner Lauerstellung aus (wartet ≤ {wait} Züge), flankiert („Leicht“ und „Normal“ — aus Deckung oder von weitem), zieht sich bei ≤ {hp}\u00A0% HP einmal zurück; über dem Feind — ein <b>Auge</b> (Lauerstellung) oder ein <b>Pfeil</b> (Rückzug).',
   'help.reinforce':
     '<b>⚑ Verstärkung</b> in Sondeneinsätzen ab Bedrohung {threat} ({threat2}+ — zwei): ein Riss am Rand nach Dämonenzug {after}. ≈ Jede dritte Sondenlandung — ein <b>Hinterhalt</b>.',
   'help.h.foes': 'Feinde und Ausgang',
@@ -94,7 +94,7 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
     '<b>Trupp ausgefallen</b> (kein lebender Kämpfer auf dem Feld, keiner evakuiert) — Niederlage, auch wenn Zivilisten gerettet sind.',
   'help.h.maps': 'Karten der Bezirke',
   'help.maps':
-    '<b>Industriegebiet</b>: Ein Fass (Schuss 1–3 oder Granate) explodiert wie eine Granate. <b>Elendsviertel</b>: Sicht {dark}, Laterne — 3 × 3. <b>Türme</b>: Balkon +{vision} Sicht, +{accuracy} % Treffsicherheit.',
+    '<b>Industriegebiet</b>: Ein Fass (Schuss 1–3 oder Granate) explodiert wie eine Granate. <b>Elendsviertel</b>: Sicht {dark}, Laterne — 3 × 3. <b>Türme</b>: Balkon +{vision} Sicht, +{accuracy}\u00A0% Treffsicherheit.',
   // Entwicklung
   'help.h.squad': 'Trupp',
   'help.path':
@@ -117,9 +117,9 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.buildDay': 'einem Tag',
   'help.room': '{s}',
   'help.rooms':
-    '<b>Räume</b> (I und II, Doppelte addieren sich; zweiter Alchemieraum — eine Warteschlange mehr): {boiler} — Schmiede −{boilerCut} Zeit pro Stufe; {alchemy} — Alchemist braut, II — zwei Dosen; {infirmary} — Genesung −{infirmaryCut} % pro Stufe; {barracks} — Anwerben −{hireCut} % pro Stufe (bis −{hireCap} %) und ein Rekrut pro Stufe; {sensor} — Radar +1 pro Stufe (bis {radarCap}); {post} — Sturm-Geschützturm ({hp} HP); Labor II — 4. Platz nach „Laborerweiterung“.',
+    '<b>Räume</b> (I und II, Doppelte addieren sich; zweiter Alchemieraum — eine Warteschlange mehr): {boiler} — Schmiede −{boilerCut} Zeit pro Stufe; {alchemy} — Alchemist braut, II — zwei Dosen; {infirmary} — Genesung −{infirmaryCut}\u00A0% pro Stufe; {barracks} — Anwerben −{hireCut}\u00A0% pro Stufe (bis −{hireCap}\u00A0%) und ein Rekrut pro Stufe; {sensor} — Radar +1 pro Stufe (bis {radarCap}); {post} — Sturm-Geschützturm ({hp} HP); Labor II — 4. Platz nach „Laborerweiterung“.',
   'help.near':
-    '<b>Nachbarschaft</b> (bernsteinfarbene Linie): Kesselraum neben der Schmiede — noch −{boiler}, Alchemieraum neben dem Labor — Brauen −{alchemy} %, Lazarett neben der Kaserne — Genesung noch −{infirmary} %, Radarraum auf der ersten Ebene — noch +1 (insgesamt bis +{sensorCap}).',
+    '<b>Nachbarschaft</b> (bernsteinfarbene Linie): Kesselraum neben der Schmiede — noch −{boiler}, Alchemieraum neben dem Labor — Brauen −{alchemy}\u00A0%, Lazarett neben der Kaserne — Genesung noch −{infirmary}\u00A0%, Radarraum auf der ersten Ebene — noch +1 (insgesamt bis +{sensorCap}).',
   'help.nodeAssault':
     '<b>Sturm auf den Knoten</b> — auf der Basiskarte: Dämonen kommen den Aufzugsschacht herab, der Trupp steht tief in der unteren Ebene, unbebaute Plätze sind Fels; Geschütztürme der Wachposten stehen in Türen (ein Posten am Schacht deckt auch ihn), nach „Schlüssel zum Tor“ — zwei mehr beim Trupp (bis {max}).',
   // Stadt
@@ -189,7 +189,7 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.fork':
     '<b>Weggabelung</b> — eine Handlungskarte mit zwei Verbündeten: Der gewählte bleibt bis zum Ende der Partie, der andere verschwindet. Verbündete — eine Zeile und ein Zwei-Ringe-Symbol auf der Bezirkskarte, der Eid des Trupps — in der Truppliste.',
   'help.science':
-    '<b>Forschung</b> (nach „{project}“): {curator} — Zuschuss +{allowance} % oder {technomancer} — Unterhalt der Technomanten −{salary} %.',
+    '<b>Forschung</b> (nach „{project}“): {curator} — Zuschuss +{allowance}\u00A0% oder {technomancer} — Unterhalt der Technomanten −{salary}\u00A0%.',
   'help.voice':
     '<b>Stimme des Risses</b> (Bedrohung {at}): ein Pakt — ab Bedrohung {floor} +{perDay} Bedrohung pro Tag statt +{day}, oder der Eid des Trupps — Trophäen ×{mult}.',
   'help.heads':
@@ -205,7 +205,7 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.deals':
     '<b>Abmachungen</b> — an den Tagen {days}: Der Vorsteher des Bezirks mit dem geringsten Vertrauen bittet um +{trust} auf Kosten von −{trust} (mit Schutzherr woanders — −{loss}) beim Bezirk mit dem höchsten; du kannst ablehnen.',
   'help.reward':
-    '<b>Belohnung für Zwischenfälle</b> — nach Startknopf: „Prämie {bonus}“ (und Vertrauen +{won}), „Vertrauen +{trust}“ oder „Trophäen ×{mult}“ — beide ohne Prämie; ausgeschiedener Bezirk — kein „Vertrauen“.',
+    '<b>Belohnung für Zwischenfälle</b> — beim Start: „Prämie {bonus}“ (und Vertrauen +{won}), „Vertrauen +{trust}“ oder „Trophäen ×{mult}“ — beide ohne Prämie; ausgeschiedener Bezirk — kein „Vertrauen“.',
   'help.pair':
     '<b>Paar</b> — manchmal (1 von {n}) zwei Zwischenfälle zugleich (gepunktete Linie auf der Karte): Der Start des einen schließt den anderen als versäumt (−{lost} Vertrauen, mit Schutzherr woanders — −{loss}).',
   'help.h.after': 'Nach der Kampagne',

@@ -213,7 +213,7 @@ export function dayOrd(n: number, acc: boolean): string {
   return n + '-' + (acc ? a : nom);
 }
 // п55.6а (Т.531): порядковий англійською — 1st, 2nd, 3rd, 4th; 11–13 — th
-export const enOrd = (n: number): string => {
+const enOrd = (n: number): string => {
   const teen = n % 100 >= 11 && n % 100 <= 13;
   const d = n % 10;
   return n + (teen ? 'th' : d === 1 ? 'st' : d === 2 ? 'nd' : d === 3 ? 'rd' : 'th');
