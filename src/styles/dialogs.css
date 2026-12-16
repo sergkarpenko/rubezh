@@ -107,7 +107,8 @@
    п56.2 (ADR-0303 п. 5, макет t550/lang-320x568.jpg): три рівні колонки, як «Тема», — у ряд і на 320 px */
 #settings-lang {
   display: grid;
-  grid-template-columns: repeat(3, minmax(max-content, 1fr)); /* назва мови не обрізається, решта ширини — порівну */
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(max-content, 1fr); /* колонка на мову; назва не обрізається, решта ширини — порівну */
   gap: 4px;
 }
 #settings-lang button {

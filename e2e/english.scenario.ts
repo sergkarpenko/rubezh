@@ -283,6 +283,8 @@ for (const win of WINDOWS) {
       await page.goto('./?lang=uk');
       await tap('#btn-help-close');
       await expect(page.locator('#btn-start-lang')).toBeVisible();
+      // п56.2: без `?lang=de` німецьку не пропонують (неповний переклад гравцеві не видно до п56.5)
+      await expect(page.locator('#btn-start-lang2')).toHaveCount(0);
       const ukStart = await page.locator('#btn-start-new').innerText();
       await tap('#btn-start-lang'); // «English» на старті
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
@@ -296,6 +298,7 @@ for (const win of WINDOWS) {
       await tap('#btn-start-settings');
       await expect(page.locator('#settings-lang-en')).toHaveAttribute('aria-pressed', 'true');
       await expect(page.locator('#settings-lang-uk')).toHaveAttribute('aria-pressed', 'false');
+      await expect(page.locator('#settings-lang-de')).toHaveCount(0);
       await tap('#settings-lang-uk'); // назад — з налаштувань
       await expect(page.locator('html')).toHaveAttribute('lang', 'uk');
       await expect(page.locator('#settings-lang-uk')).toHaveAttribute('aria-pressed', 'true');
@@ -324,17 +327,19 @@ for (const win of WINDOWS) {
       await tap('#btn-start-settings');
       const buttons = page.locator('#settings-lang button');
       await expect(buttons).toHaveText(['Українська', 'English', 'Deutsch']);
-      const boxes = await buttons.evaluateAll((els) =>
-        els.map((e) => ({ top: Math.round(e.getBoundingClientRect().top), cut: e.scrollWidth > e.clientWidth }))
-      );
-      expect(new Set(boxes.map((b) => b.top)).size, 'кнопки мов — в одному ряду').toBe(1);
-      expect(
-        boxes.filter((b) => b.cut),
-        'назви мов не обрізано'
-      ).toEqual([]);
+      const rowTops = await buttons.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+      expect(new Set(rowTops).size, 'кнопки мов — в одному ряду').toBe(1);
       await tap('#settings-lang-de');
       await expect(page.locator('html')).toHaveAttribute('lang', 'de');
       await expect(page.locator('#settings-lang-de')).toHaveAttribute('aria-pressed', 'true');
+      // ряд мов і кнопки тем (найдовша — «Dämmerung», ADR-0303 п. 14) не ширші за вікно «Налаштувань»
+      const fit = await page.evaluate(() => {
+        const panel = document.querySelector('#settings-dialog .panel')!.getBoundingClientRect();
+        const row = document.getElementById('settings-lang')!;
+        const cut = [...document.querySelectorAll('#settings-theme button')].filter((e) => e.scrollWidth > e.clientWidth);
+        return { rowOut: row.getBoundingClientRect().right > panel.right + 0.5 || row.scrollWidth > row.clientWidth, cut: cut.length };
+      });
+      expect(fit, 'ряд мов у межах вікна, назви тем не обрізано').toEqual({ rowOut: false, cut: 0 });
       await expect(page.locator('#settings-close')).toHaveText('Schließen');
       expect((await measure(page)).cyrillic, 'кирилиця німецькою — лише назви мов з lang="uk"').toEqual([]);
       expect(errors, `${label}: помилок сторінки немає`).toEqual([]);

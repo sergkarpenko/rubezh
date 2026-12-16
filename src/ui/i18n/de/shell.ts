@@ -14,7 +14,7 @@ export const SHELL_DE: Dict<typeof SHELL_UK> = {
   'top.ng1': 'NS+1',
   'top.clock': 'T{day} {hm}',
   'top.ngTitle': 'Neues Spiel+',
-  'top.balance': 'Konto:',
+  'top.balance': 'Kontostand:',
   'top.ready': 'Bereit:',
   'top.tick': '+1 Takt (30 Min.)',
   'top.tickTitle': 'Die Zeit läuft 30 Min. weiter (T)',
@@ -22,7 +22,7 @@ export const SHELL_DE: Dict<typeof SHELL_UK> = {
   'top.eventTitle': 'Die Zeit läuft bis zum ersten Ereignis, höchstens 1 Tag (Leertaste)',
   'top.day': '+1 Tag',
   'top.dayBtnTitle':
-    'Die Zeit läuft einen Tag; sie hält früher, wenn eine Sonde entdeckt wird oder landet, ein Sturm beginnt oder ein Zwischenfall auftaucht (D)',
+    'Die Zeit läuft einen Tag; sie hält früher, wenn eine Sonde entdeckt wird oder landet, ein Sturmangriff beginnt oder ein Zwischenfall auftaucht (D)',
   'top.menu': 'Menü',
   'top.menuTitle': 'Menü: Spielstände, Einstellungen, „Spielanleitung“, Protokoll, zurück zum Startbildschirm',
   'top.helpTitle': 'Spielanleitung: Legende, Kampagnenziel, Steuerung',
@@ -68,7 +68,7 @@ export const SHELL_DE: Dict<typeof SHELL_UK> = {
   'shell.betrayal': 'Verrat in der Stadt',
   'shell.siege': 'Belagerung der Stadt',
   'shell.continue': 'Weiterspielen',
-  'shell.again': 'Neu spielen',
+  'shell.again': 'Noch einmal spielen',
   'shell.exit': 'Zum Startbildschirm',
   'shell.defeat': 'Niederlage',
   'shell.bannerLog': 'Protokoll (L)',
@@ -95,7 +95,7 @@ export const SHELL_DE: Dict<typeof SHELL_UK> = {
   'main.victoryKept': 'Sieg festgehalten (Punkte {score}). Das Spiel geht weiter.',
   'main.newPartyNg': 'Neues Spiel (Seed {seed}, Schwierigkeit „{preset}“). NS+{n}.',
   'main.hired': '+ Angeworben: {name} ist in der Truppliste',
-  'main.noStorage': '✗ Speicher nicht verfügbar — Speichern ist aus (privater Modus?).',
+  'main.noStorage': '✗ Speicher nicht verfügbar — Speichern ist deaktiviert (privater Modus?).',
   'main.evacHint':
     'Hinweis: Ein Agent kann aus der Landezone evakuiert werden — Kachel „Evakuieren“ oder Taste V, {ap} AP. Wer alle evakuiert, die noch auf dem Feld sind, erhält keine Einsatzprämie.',
 };

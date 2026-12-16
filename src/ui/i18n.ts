@@ -167,8 +167,10 @@ function storedLang(): Lang | null {
   }
 }
 
-/** Запам'ятати вибір гравця (помилку сховища — тихо, як інші налаштування). */
-export function storeLang(next: Lang): void {
+/** Запам'ятати вибір гравця (помилку сховища — тихо, як інші налаштування). Німецьку до готовності не пишемо:
+ *  запуск з `?lang=de` не перезаписує збережений вибір мовою, яку наступний запуск ще не візьме (п56.2). */
+export function storeLang(next: Lang, withDe = DE_READY): void {
+  if (next === 'de' && !withDe) return;
   try {
     localStorage.setItem(LANG_KEY, next);
   } catch {

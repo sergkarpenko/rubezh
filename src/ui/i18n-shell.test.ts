@@ -3,7 +3,7 @@
 // (`relang.ts`) і статичні тексти `index.html` — українською ті самі, що в розмітці, англійською — без кирилиці.
 import { afterEach, describe, expect, it } from 'vitest';
 import htmlRaw from '../../index.html?raw';
-import { LANG_KEY, initLang, lang, langFromBrowser, offeredLangs, plural, setLang, t, type Entry } from './i18n';
+import { LANG_KEY, initLang, lang, langFromBrowser, offeredLangs, plural, setLang, storeLang, t, type Entry } from './i18n';
 import { SHELL_UK } from './i18n/uk/shell';
 import { SHELL_EN } from './i18n/en/shell';
 import { SHELL_DE } from './i18n/de/shell';
@@ -87,13 +87,18 @@ describe('п56.2: німецька — словники start і shell, мова
     expect(offeredLangs()).toEqual(['uk', 'en']);
   });
 
-  it('до готовності німецька не береться з браузера й зі сховища; з готовністю — `de…` браузера', () => {
+  it('до готовності німецька не береться з браузера й зі сховища і не пишеться в нього; з готовністю — `de…` браузера', () => {
     localStorage.setItem(LANG_KEY, 'de');
     expect(initLang('', ['en-US'])).toBe('en');
     expect(langFromBrowser(['de-AT', 'en'], true)).toBe('de');
     expect(langFromBrowser(['DE'], true)).toBe('de');
     expect(langFromBrowser(['uk', 'de'], true)).toBe('uk');
     expect(offeredLangs(true)).toEqual(['uk', 'en', 'de']);
+    localStorage.setItem(LANG_KEY, 'en');
+    storeLang('de'); // запуск з ?lang=de не перезаписує вибір мовою, якої наступний запуск ще не візьме
+    expect(localStorage.getItem(LANG_KEY)).toBe('en');
+    storeLang('de', true);
+    expect(localStorage.getItem(LANG_KEY)).toBe('de');
   });
 
   it('недоперекладені ділянки — англійською; множина — за правилами німецької (one / other)', () => {
