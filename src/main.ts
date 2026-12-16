@@ -456,8 +456,14 @@ function confirmLastEvac(name: string, yes: () => void): void {
   const mission = ui.mission;
   const box = el('evac-confirm');
   box.innerHTML =
-    '<div class="panel screen-dialog"><h2>Евакуювати останнього?</h2><p id="evac-confirm-text"></p>' +
-    '<div class="dialog-actions"><button id="btn-evac-yes">Евакуювати</button><button id="btn-evac-no">Скасувати</button></div></div>';
+    '<div class="panel screen-dialog"><h2>' +
+    t('evac.title') +
+    '</h2><p id="evac-confirm-text"></p>' +
+    '<div class="dialog-actions"><button id="btn-evac-yes">' +
+    t('evac.yes') +
+    '</button><button id="btn-evac-no">' +
+    t('common.cancel') +
+    '</button></div></div>';
   // п23.6 (ADR-0197, аудит PR #561): у місії інциденту — наслідок для інциденту, а не для зонда
   el('evac-confirm-text').textContent =
     mission === null ? name : evacConfirmText(mission.state, mission.briefing.incident, name, mission.briefing.op, app.party?.campaign);

@@ -2047,7 +2047,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
               ? aftermath.lossLines[li]
               : ticks !== null
                 ? '✚ ' + t('res.hospital', { name: soldierNameText(s.name), time: ticksText(ticks) })
-                : soldierNameText(s.name) + ' «' + callsign + '»';
+                : t('res.bustTitle', { name: soldierNameText(s.name), callsign });
           return [{ id, callsign, ticks, dead: li >= 0, title }];
         }),
       },
