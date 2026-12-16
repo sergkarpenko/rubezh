@@ -62,7 +62,7 @@
 | «Ривок» · «Точний постріл» · «Польова допомога» | Dash · Precise Shot · Field Aid |
 | «Швидкий» · «Прицільний» · «Черга» | Snap · Aimed · Burst |
 | дозор | overwatch |
-| «Авто» · «Позиція» (плитки автобою) | Auto · Hold Position |
+| «Авто» · «Позиція» (плитки автобою) | Auto · Hold Position (на плитці — коротко Hold) |
 | укриття | cover |
 
 ## Зброя
@@ -170,7 +170,7 @@
 | укриття: повне · пів · фланг | cover: full · half · flank |
 | клавіша · шанс · відстань · впритул · дальність | key · chance · distance · point-blank · range |
 
-Чемпіони (`CHAMPION_NAMES`, `src/core/broods.ts`) — трансліт: Skvern, Grimkhar, Velzah, Tarhul, Shraks, Morokh, Kzart, Ulhar. Боси цілою назвою: «Матка гнізда» — Brood Queen, «Вартовий Серця» — Heart Warden, «Аватар Голосу» — Avatar of the Voice.
+Чемпіони (`CHAMPION_NAMES`, `src/core/broods.ts`) — трансліт: Skvern, Grimkhar, Velzah, Targul, Shraks, Morokh, Kzart, Ulgar. Плитка «Шашка» (Smoke) і культист Smoke із пулу збігаються словом, але ім'я завжди йде з типом (Cultist Smoke) — не плутаються. Боси цілою назвою: «Матка гнізда» — Brood Queen, «Вартовий Серця» — Heart Warden, «Аватар Голосу» — Avatar of the Voice.
 
 ## Логотип
 
