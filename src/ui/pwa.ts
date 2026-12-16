@@ -48,28 +48,39 @@ function precacheList(scope: string, doc: Document, images: readonly string[]): 
   return [...urls];
 }
 
-async function precache(reg: ServiceWorkerRegistration, scope: string): Promise<void> {
-  await navigator.serviceWorker.ready;
-  const worker = reg.active;
-  if (!worker) return;
+/** Чи ставити service worker: лише збірка з base /rubezh/ (Pages, e2e), не `vite dev` і не прев'ю гілок. */
+export function shouldRegister(prod: boolean, base: string): boolean {
+  return prod && base === '/rubezh/';
+}
+
+/** Надсилає перелік service worker, що керує сторінкою, і пише відповідь у data-pwa. */
+function sendList(worker: ServiceWorker, scope: string): void {
   const msg: PrecacheMessage = { type: 'rubezh-precache', urls: precacheList(scope, document, Object.values(IMAGE_URLS)) };
   const ch = new MessageChannel();
-  const done = new Promise<boolean>((resolve) => {
-    ch.port1.onmessage = (e: MessageEvent<{ ok?: boolean }>) => resolve(e.data.ok === true);
-  });
+  ch.port1.onmessage = (e: MessageEvent<{ ok?: boolean }>) => {
+    document.documentElement.dataset.pwa = e.data.ok === true ? 'ready' : 'failed';
+  };
   worker.postMessage(msg, [ch.port2]);
-  document.documentElement.dataset.pwa = (await done) ? 'ready' : 'failed';
 }
 
 /** Ставить service worker після завантаження сторінки; помилки реєстрації гра мовчки пропускає (працює як без нього). */
 export function initPwa(): void {
   const base = import.meta.env.BASE_URL;
-  if (!import.meta.env.PROD || base !== '/rubezh/' || !('serviceWorker' in navigator)) return;
+  if (!shouldRegister(import.meta.env.PROD, base) || !('serviceWorker' in navigator)) return;
+  const sw = navigator.serviceWorker;
   const scope = new URL(base, location.origin).href;
+  // новий sw.js (skipWaiting + clients.claim) змінює керівника — перелік, надісланий старому, міг лишитися без
+  // відповіді: надіслати ще раз новому
+  sw.addEventListener('controllerchange', () => {
+    if (sw.controller) sendList(sw.controller, scope);
+  });
   const start = (): void => {
-    navigator.serviceWorker
-      .register(`${base}sw.js`, { scope: base })
-      .then((reg) => precache(reg, scope))
+    sw.register(`${base}sw.js`, { scope: base })
+      .then(() => sw.ready)
+      .then((reg) => {
+        const worker = sw.controller ?? reg.active;
+        if (worker) sendList(worker, scope);
+      })
       .catch(() => {
         document.documentElement.dataset.pwa = 'failed';
       });

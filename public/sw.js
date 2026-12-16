@@ -19,7 +19,9 @@
 //     await self.registration.unregister();
 //     for (const c of await self.clients.matchAll({ type: 'window' })) c.navigate(c.url);
 //   })()));
-// і змержити: браузер перевіряє sw.js при кожному запуску, гра без service worker працює як до п56.6.
+// і змержити: браузер перевіряє sw.js при кожному запуску, гра без service worker працює як до п56.6. pwa.ts далі
+// реєструє цей файл при кожному запуску — нешкідливо: він знову знімає себе, вікон, якими не керує, не чіпає.
+// Рецепт перевіряє e2e/pwa.scenario.ts (EMERGENCY_SW — той самий текст).
 
 const CACHE = 'rubezh-v1';
 const NETWORK_TIMEOUT_MS = 3000;
@@ -51,31 +53,35 @@ function isPublic(rel) {
   return PUBLIC_FILES.includes(rel) || rel.startsWith('icons/');
 }
 
-/** Мережа першою (no-cache, тайм-аут), відкат — кеш під ключем `key`. */
-async function networkFirst(url, key) {
+/** Мережа першою (no-cache, тайм-аут), відкат — кеш під ключем `key`; запис у кеш — під event.waitUntil. */
+async function networkFirst(event, url, key) {
   const cache = await caches.open(CACHE);
-  const net = fetch(url, { cache: 'no-cache', credentials: 'same-origin' }).then((res) => {
-    if (res.ok) cache.put(key, res.clone()).catch(() => {});
+  // redirect: 'manual' — переадресацію сторінки віддати браузерові як є (opaqueredirect), не кешувати: відповідь
+  // з redirected=true на навігацію Chrome і Safari вважають мережевою помилкою
+  const net = fetch(url, { cache: 'no-cache', credentials: 'same-origin', redirect: 'manual' }).then((res) => {
+    if (res.ok) event.waitUntil(cache.put(key, res.clone()).catch(() => {}));
     return res;
   });
   net.catch(() => {}); // відповідь могла прийти з кешу — відмова мережі тоді не помилка
+  let res = null;
   try {
-    const res = await Promise.race([net, new Promise((resolve) => setTimeout(resolve, NETWORK_TIMEOUT_MS, null))]);
-    if (res) return res;
+    res = await Promise.race([net, new Promise((resolve) => setTimeout(resolve, NETWORK_TIMEOUT_MS, null))]);
   } catch {
     // без мережі — кеш
   }
+  if (res && (res.ok || res.type === 'opaqueredirect')) return res;
+  // 404 / 5xx (напр. посеред деплою Pages), тайм-аут чи без мережі — кешована версія, якщо є
   const hit = await cache.match(key, MATCH);
-  return hit ?? net;
+  return hit ?? res ?? net;
 }
 
 /** Кеш першим; промах — з мережі із записом у кеш. */
-async function cacheFirst(request) {
+async function cacheFirst(event, request) {
   const cache = await caches.open(CACHE);
   const hit = await cache.match(request, MATCH);
   if (hit) return hit;
   const res = await fetch(request);
-  if (res.ok) cache.put(request, res.clone()).catch(() => {});
+  if (res.ok) event.waitUntil(cache.put(request, res.clone()).catch(() => {}));
   return res;
 }
 
@@ -86,28 +92,47 @@ self.addEventListener('fetch', (event) => {
   const rel = relPath(url);
   if (rel === null || rel.startsWith('preview/') || rel.startsWith('api/')) return;
   if (isPage(rel)) {
-    if (req.mode === 'navigate') event.respondWith(networkFirst(url.href, SCOPE.href));
+    if (req.mode === 'navigate') event.respondWith(networkFirst(event, url.href, SCOPE.href));
     return;
   }
-  if (rel.startsWith('assets/')) event.respondWith(cacheFirst(req));
-  else if (isPublic(rel)) event.respondWith(networkFirst(url.href, url.origin + url.pathname));
+  if (rel.startsWith('assets/')) event.respondWith(cacheFirst(event, req));
+  else if (isPublic(rel)) event.respondWith(networkFirst(event, url.href, url.origin + url.pathname));
 });
 
-/** Довантажує перелік; true — увесь перелік у кеші (тоді застарілі файли збірки видалено). */
+/** Ключ кешу для адреси переліку або null — повз service worker. */
+function keyOf(raw) {
+  const url = new URL(raw, SCOPE);
+  const rel = relPath(url);
+  if (rel === null || rel.startsWith('preview/') || rel.startsWith('api/')) return null;
+  return isPage(rel) ? SCOPE.href : url.origin + url.pathname;
+}
+
+/** Файли збірки, на які посилається сторінка (`src` / `href` під assets/). */
+function pageAssets(html) {
+  const out = [];
+  for (const m of html.matchAll(/(?:src|href)="([^"]*\/assets\/[^"]+)"/g)) out.push(new URL(m[1], SCOPE).href);
+  return out;
+}
+
+/**
+ * Довантажує перелік; true — увесь перелік у кеші (тоді застарілі файли збірки видалено).
+ * Сторінку тут не оновлює: свіжою її тримає networkFirst при кожному запуску. Якщо сторінки в кеші ще немає — бере
+ * її без no-cache (та сама, що в документі, з HTTP-кешу) і кладе лише тоді, коли всі її файли збірки є в переліку:
+ * інакше (деплой між відкриттям гри й переліком) у кеші опинилась би нова сторінка зі старими файлами.
+ */
 async function precache(urls) {
   const cache = await caches.open(CACHE);
-  const keep = new Set();
+  const keep = new Set(urls.map(keyOf).filter((k) => k !== null));
   const results = await Promise.allSettled(
-    urls.map(async (raw) => {
-      const url = new URL(raw, SCOPE);
-      const rel = relPath(url);
-      if (rel === null || rel.startsWith('preview/') || rel.startsWith('api/')) return;
-      const key = isPage(rel) ? SCOPE.href : url.origin + url.pathname;
-      keep.add(key);
-      // файли з хешами, що вже в кеші, не змінюються — повторно не тягнути
-      if (rel.startsWith('assets/') && (await cache.match(key, MATCH))) return;
-      const res = await fetch(key, { cache: 'no-cache', credentials: 'same-origin' });
-      if (!res.ok) throw new Error(`${res.status} ${key}`);
+    [...keep].map(async (key) => {
+      if (await cache.match(key, MATCH)) {
+        // файли з хешами незмінні, сторінку оновлює networkFirst — повторно не тягнути
+        if (key.startsWith(SCOPE.href + 'assets/') || key === SCOPE.href) return;
+      }
+      const page = key === SCOPE.href;
+      const res = await fetch(key, { cache: page ? 'default' : 'no-cache', credentials: 'same-origin' });
+      if (!res.ok || res.redirected) throw new Error(`${res.status} ${key}`);
+      if (page && !pageAssets(await res.clone().text()).every((a) => keep.has(a))) throw new Error(`stale ${key}`);
       await cache.put(key, res);
     })
   );

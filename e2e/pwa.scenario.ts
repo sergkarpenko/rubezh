@@ -5,9 +5,11 @@
 //     (сейв → «Продовжити» → геосцена, жоден запит не падає);
 // (3) нова версія сторінки на сервері — показана при наступному запуску з мережею без дій гравця, і саме вона далі
 //     відкривається без мережі;
-// (4) прев'ю гілок і довідка /api/ — повз service worker.
+// (4) прев'ю гілок і довідка /api/ — повз service worker;
+// (5) застарілі файли збірки прибираються лише після довантаження всього переліку (ADR-0303 п. 16);
+// (6) аварійний sw.js з коментаря public/sw.js знімає кеші й реєстрацію, гра відкривається без нього (п. 18, EARS 10).
 // Режим встановленої гри на iOS (значок, весь екран) Playwright не відтворює — перевірка власником перед релізом (п56.8).
-import { readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { createParty, serializeParty } from '../src/core/save';
 
@@ -158,4 +160,62 @@ test('прев’ю гілок і /api/ — повз service worker', async ({ p
   // запит прев'ю не віддає service worker
   const res = await page.goto('./preview/x/');
   expect(res?.fromServiceWorker()).toBe(false);
+});
+
+test('застарілі файли збірки: прибираються лише після довантаження всього переліку', async ({ page, context }) => {
+  await openReady(page);
+  const OLD = '/rubezh/assets/old-build-e2e.webp';
+  const putOld = () =>
+    page.evaluate(
+      async (u) => (await caches.open('rubezh-v1')).put(u, new Response('old', { headers: { 'content-type': 'image/webp' } })),
+      OLD
+    );
+  const hasOld = () => page.evaluate(async (u) => (await (await caches.open('rubezh-v1')).match(u)) !== undefined, OLD);
+  await putOld();
+  // збій одного файла переліку (маніфест тягнеться щоразу) — «кеш не готовий», старе лишається
+  await context.route('**/rubezh/manifest.webmanifest', (route) => route.fulfill({ status: 503, body: '' }));
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-pwa', 'failed', { timeout: 60_000 });
+  expect(await hasOld()).toBe(true);
+  // мережа є — перелік довантажено, файла, якого в ньому немає, у кеші вже немає
+  await context.unroute('**/rubezh/manifest.webmanifest');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-pwa', 'ready', { timeout: 60_000 });
+  expect(await hasOld()).toBe(false);
+});
+
+test('аварійний sw.js: кеші й реєстрацію знято, гра відкривається без service worker', async ({ page }) => {
+  test.skip(process.env.E2E_URL !== undefined, 'підміна dist/sw.js — лише на власному vite preview');
+  // рецепт — рядки коментаря public/sw.js між «замінити вміст цього файла на» і «і змержити»
+  const lines = readFileSync('public/sw.js', 'utf-8').split('\n');
+  const from = lines.findIndex((l) => l.includes('замінити вміст цього файла на'));
+  const to = lines.findIndex((l) => l.startsWith('// і змержити'));
+  const EMERGENCY_SW = lines
+    .slice(from + 1, to)
+    .map((l) => l.replace(/^\/\/ {3}/, ''))
+    .join('\n');
+  expect(EMERGENCY_SW).toContain('unregister()');
+  await openReady(page);
+  // «наступний мерж»: dist/sw.js на сервері замінено рецептом. vite preview запам'ятовує розмір файла при старті —
+  // рецепт доповнено пробілами в коментарі до того самого числа байтів; після тесту файл повертається
+  const SW = 'dist/sw.js';
+  const original = readFileSync(SW);
+  const body = Buffer.from(EMERGENCY_SW + '\n//', 'utf-8');
+  expect(body.length).toBeLessThan(original.length);
+  writeFileSync(SW, Buffer.concat([body, Buffer.alloc(original.length - body.length, ' ')]));
+  try {
+    await page.evaluate(async () => {
+      await (await navigator.serviceWorker.getRegistration())?.update();
+    });
+    await expect
+      .poll(() => page.evaluate(async () => (await caches.keys()).length + (await navigator.serviceWorker.getRegistrations()).length), {
+        timeout: 30_000,
+      })
+      .toBe(0);
+    await page.reload();
+    await expect(page.locator('#btn-start-new')).toBeVisible();
+    expect(await page.evaluate(() => navigator.serviceWorker.controller)).toBeNull();
+  } finally {
+    writeFileSync(SW, original);
+  }
 });
