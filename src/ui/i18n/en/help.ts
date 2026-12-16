@@ -125,7 +125,7 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
   // City
   'help.h.incidents': 'Incidents',
   'help.incident':
-    '<b>Incident</b> — a district event seen without radar (a diamond on the map, a row in Operations): appears at the turn of the day, window {hours} h. Resolved — district trust +{won} and a {bonus} cr. bonus (other rewards and pairs — the Decisions tab); failed, skipped or abandoned by evacuation — −{lost}.',
+    '<b>Incident</b> — a district event seen without radar (a diamond on the map, a row in Operations): appears at the turn of the day, a {hours} h window. Resolved — district trust +{won} and a {bonus} cr. bonus (other rewards and pairs — the Decisions tab); failed, skipped or abandoned by evacuation — −{lost}.',
   'help.rescue':
     '<b>Civilian Rescue</b>: {n} unarmed civilians in the far corner — lead them like fighters to a blue landing cell and evacuate (V); save at least {need}.',
   'help.anchor':
@@ -161,7 +161,7 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
   'help.seals':
     '<b>Rift Seals</b> — one in each of the four districts, including one that left: a battle with an anchor on the district map, no time window, launched from Operations. Victory closes the seal (a district that left returns with trust {trust}); defeat or evacuation — +{threat} threat and a retry {retry}.',
   'help.heart':
-    '<b>Rift Heart</b> — after all seals: a battle by the Gate rules, {enemies} enemies (on easy — {easy}, on hard — {hard}; +1 with the {extra} fighter), a champion as in a mission, and the boss “Warden” (the Foes & Gear tab). Victory — the second score line; defeat or evacuation — +{threat} threat and a retry {retry}.',
+    '<b>Rift Heart</b> — after all seals: a battle by the Gate rules, {enemies} enemies (on “Easy” — {easy}, on “Hard” — {hard}; +1 with the {extra} fighter), a champion as in a mission, and the boss “Warden” (the Foes & Gear tab). Victory — the second score line; defeat or evacuation — +{threat} threat and a retry {retry}.',
   'help.h.sound': 'Sound and weather',
   'help.music':
     '<b>Music</b>, “dark synthwave”: at the start — {start}; on the geoscape by day — “{day}”, by night — “{night}” and “{night2}” in turn; in battle — {battle} by mission. Plays after the first click or key; the “Music” toggle is in Settings.',
@@ -178,11 +178,11 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
     '<b>Weather</b> in battle — by mission: clear, fog, rain or downpour (the Slums are rainier, the Spires clearer); Spires neon, Industrial Zone sparks and steam — on top; assaults, the Gate and the Heart — no weather. “Animation” off or the system “reduce motion” — no weather.',
   'help.h.third': 'Third goal',
   'help.sorties':
-    '<b>Sorties Beyond</b> — three in turn, from Operations: a {size} × {size} map with crystals and an abyss, {enemies} enemies (+1 with the {extra} fighter), no evacuation. Limit {limit} turns — +{per} threat for each turn over, at most +{cap} per battle; defeat — +{lost} and a retry {retry}.',
+    '<b>Sorties Beyond</b> — three, one after another, from Operations: a {size} × {size} map with crystals and an abyss, {enemies} enemies (+1 with the {extra} fighter), no evacuation. Limit {limit} turns — +{per} threat for each turn over, at most +{cap} per battle; defeat — +{lost} and a retry {retry}.',
   'help.sourceThree': 'three',
-  'help.sourceHard': ', on hard — {n}',
+  'help.sourceHard': ', on “Hard” — {n}',
   'help.source':
-    '<b>Source of the Voice</b> — after {sorties} sorties: the Avatar of the Voice (HP {hp}, armor {armor}, beam) and {escort} enemies (on easy — {easy}{hard}; +1 with the {extra} fighter), the same limit. “Wave of the Voice” — every {every} enemy turn −{damage} HP to everyone the Avatar sees (cover doesn’t help), from half HP — every turn. Victory — the third score line and the end of the campaign; defeat — +{threat} threat and a retry {retry}.',
+    '<b>Source of the Voice</b> — after {sorties} sorties: the Avatar of the Voice (HP {hp}, armor {armor}, beam) and {escort} enemies (on “Easy” — {easy}{hard}; +1 with the {extra} fighter), the same limit. ‘Wave of the Voice’ — every {every} enemy turn −{damage} HP to everyone the Avatar sees (cover doesn’t help), from half HP — every turn. Victory — the third score line and the end of the campaign; defeat — +{threat} threat and a retry {retry}.',
   // Decisions
   'help.h.forks': 'Forks',
   'help.fork':
@@ -190,7 +190,7 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
   'help.science':
     '<b>Science</b> (after “{project}”): {curator} — subsidy +{allowance}% or {technomancer} — technomancer upkeep −{salary}%.',
   'help.voice':
-    '<b>Voice of the Rift</b> (threat {at}): a pact — from threat {floor} +{perDay} a day instead of +{day}, or the squad oath — trophies ×{mult}.',
+    '<b>Voice of the Rift</b> (threat {at}): a pact — from threat {floor}, +{perDay} threat a day instead of +{day}, or the squad oath — trophies ×{mult}.',
   'help.heads':
     '<b>District heads</b> (a district loses its bonus for the first time): an alliance with one — their district’s bonus at any trust.',
   'help.h.doctrine': 'Squad doctrine',
@@ -202,15 +202,15 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
     '<b>Patron</b> — on day {day}, for good: the chosen district’s bonus is doubled (★★), other districts’ trust losses {loss}.',
   'help.dealDays': ' and ',
   'help.deals':
-    '<b>Deals</b> — on days {days}: the head of the district with the lowest trust asks +{trust} for it at the cost of −{trust} (with a patron in another district — −{loss}) to the district with the highest; you can refuse.',
+    '<b>Deals</b> — on days {days}: the head of the lowest-trust district asks +{trust} for it at the cost of −{trust} (with a patron elsewhere — −{loss}) to the highest-trust district; you can refuse.',
   'help.reward':
-    '<b>Incident reward</b> — by the launch button: “Bonus {bonus}” (and trust +{won}), “Trust +{trust}” or “Trophies ×{mult}” — both without a bonus; a district that left — no “Trust”.',
+    '<b>Incident reward</b> — by launch button: “Bonus {bonus}” (and trust +{won}), “Trust +{trust}” or “Trophies ×{mult}” — both without a bonus; a district that left — no “Trust”.',
   'help.pair':
-    '<b>Pair</b> — sometimes (1 in {n} spawns) two incidents together (dotted line on the map): launching one closes the other as skipped (−{lost} trust, with a patron in another district — −{loss}).',
+    '<b>Pair</b> — sometimes (1 in {n} spawns) two incidents at once (dotted line on the map): launching one closes the other as skipped (−{lost} trust, with a patron elsewhere — −{loss}).',
   'help.h.after': 'After the campaign',
   'help.ngThree': 'three',
   'help.ngPlus':
-    '<b>“New Game+”</b> after the third victory: a new game with {veterans} veterans and the protocols, tiers up to NG+{max}: threat ×{mult} per tier, from NG+{from} — +{enemies} more enemy in battle. <b>“Hold the City”</b>: the campaign goes on, every {days} days +{step} enemy (up to +{cap}), the score — “Held out for N days”.',
+    '<b>“New Game+”</b> after the third victory: a new game with {veterans} veterans and the protocols, tiers up to NG+{max}: threat ×{mult} per tier, from NG+{from} — +{enemies} enemy in battle. <b>“Hold the City”</b>: the campaign goes on, every {days} days +{step} enemy (up to +{cap}), score — “Held out for N days”.',
   // Foes & Gear
   'help.h.creatures': 'New creatures',
   'help.face.swarm': 'Drones',
@@ -223,7 +223,7 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
   'help.wraith':
     '<b>Wraith</b> — from {from}: a sniper, invisible until it fires (then seen to the end of the battle); a fighter right next to it sees it while standing there.',
   'help.caster':
-    '<b>Caster</b> — from {from}: doesn’t shoot — casts a “Ward” of {ward} or heals an enemy +{mend} within radius {range}. Hit it first.',
+    '<b>Caster</b> — from {from}: doesn’t shoot — casts a ‘Ward’ of {ward} or heals an enemy +{mend} within radius {range}. Hit it first.',
   'help.h.missions': 'New missions',
   'help.scene.defense': 'Defense',
   'help.scene.escort': 'Escort',
@@ -244,14 +244,14 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
   'help.face.stage': 'Second stage',
   'help.stage': '<b>Second stage</b>: at half HP a boss grows fiercer; healing doesn’t undo it.',
   'help.queen':
-    '<b>{name}</b>: HP {hp}, armor {armor}, immobile; every {every} turn summons {n} drones, in the second stage — every turn, up to {cap}.',
+    '<b>{name}</b>: HP {hp}, armor {armor}, immobile; summons {n} drones every {every} turn, every turn in the second stage, up to {cap} alive.',
   'help.warden':
-    '<b>{name}</b> — Rift Heart finale: HP {hp}, armor {armor}; a beam {damage} once a turn at all on the line (on overwatch — the target only) up to {range} cells; having spotted the squad, it stands and fires. Second stage — a shield while any node lives (HP {node}).',
+    '<b>{name}</b> — Rift Heart finale: HP {hp}, armor {armor}; a {damage} beam once a turn at all on the line (on overwatch — the target only) up to {range} cells; on spotting the squad, it holds and fires. Second stage — a shield while any node lives (HP {node}).',
   'help.avatar':
-    '<b>{name}</b> — third goal finale: HP {hp}, armor {armor}, a beam like the Warden’s, and the “Wave of the Voice” (Story tab).',
+    '<b>{name}</b> — third goal finale: HP {hp}, armor {armor}, a beam like the Warden’s, and the ‘Wave of the Voice’ (Story tab).',
   'help.h.gear': 'Gear',
   'help.launcher':
-    '<b>{name}</b> (the Lab’s Arsenal tab): the “Shell” tile or H — a shell over a cross-shaped area, {ammo} per battle, up to {range} cells at a visible cell, {ap} AP; hits your own too.',
+    '<b>{name}</b> (the Lab’s Arsenal tab): the “Shell” tile or H — a shell over a cross-shaped area, {ammo} per battle, at a visible cell up to {range} cells away, {ap} AP; hits your own too.',
   'help.jet':
     '<b>{name}</b>: the “Jet” tile or H — steam {range} cells in one of eight directions, {damage} to everyone on the line, {ap} AP; no other fire mode.',
   'help.mods': '<b>Mods</b> from the Forge — scope, magazine, barrel: one per Forge weapon, fitted in the window before the sortie.',

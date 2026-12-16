@@ -196,6 +196,8 @@ export function isFirstVisit(storageOk: boolean, slotsEmpty: boolean): boolean {
 // п20.5: множник укриття — «×0,5», з комою, як у меню на ворогові
 const dec = (x: number): string => String(x).replace('.', t('newGame.decimal'));
 const mult = (k: number): string => '×' + dec(k);
+// п55.6б (Т.544): порядковий у рядку — українською число (суфікс «-м», «-й» — у словнику), англійською — 5th, 3rd
+const ord = (n: number): string => (lang() === 'uk' ? String(n) : enOrd(n));
 // п55.6а (Т.531): рядок списку — текст словника з розміткою
 const li = (html: string): string => '<li>' + html + '</li>';
 
@@ -501,7 +503,7 @@ function growthHtml(): string {
         base: BASE_SQUAD_SIZE,
         projects: SQUAD_PROJECTS.map((p) => quoted(projectText(p.id))).join(t('help.and')),
         max: MAX_SQUAD_SIZE,
-        extra: lang() === 'uk' ? EXTRA_ENEMY_FROM : enOrd(EXTRA_ENEMY_FROM), // «5-м» / «5th»
+        extra: ord(EXTRA_ENEMY_FROM), // «5-м» / «5th»
       })
     ) +
     '</ul></div>' +
@@ -685,8 +687,6 @@ function sceneHtml(id: MissionSceneId, title: string): string {
 // Числа — з констант ядра (урок П9.1).
 // п28.7: хвилина доби — «06:00»
 const clock = (m: number): string => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-// п55.6б (Т.544): порядковий у рядку — українською число (суфікс «-м», «-й» — у словнику), англійською — 5th, 3rd
-const ord = (n: number): string => (lang() === 'uk' ? String(n) : enOrd(n));
 function cityHtml(): string {
   return (
     '<div class="help-cols hidden" id="help-city" role="tabpanel">' +
