@@ -28,6 +28,7 @@ import type { EnemyKind } from './enemies';
 import type { BroodId } from './broods';
 import type { WeaponModId } from './weapons';
 import { objectiveOf, objectiveWaves, type BattleObjective } from './objective';
+import { RuleError, ruleRef, ruleText, type RuleRef } from './rules';
 
 export type RNG = () => number; // [0, 1)
 
@@ -410,7 +411,6 @@ export const EVAC_AP_COST = 2; // П15.2 (ADR-0075): «Евакуація» — 
 export const PLANT_AP_COST = 2; // п33.4 (ADR-0265 п. 5): «Закласти заряд» — дія бійця, ціна як в евакуації (кандидат п33.6)
 
 // п17.2: назви режимів у повідомленнях ядра (як підписи плиток UI)
-const MODE_NAMES: Record<ShotMode, string> = { snap: '«Швидкий»', aimed: '«Прицільний»', auto: '«Черга»' };
 
 export const RIFLE: Weapon = {
   name: 'АР-14 «Гарт»',
@@ -1025,13 +1025,13 @@ export function canWatch(w: Weapon): boolean {
 export function setOverwatch(state: GameState, unitId: string): void {
   const u = getUnit(state, unitId);
   requireActive(state, u);
-  if (u.civilian || u.anchor) throw new Error(u.civilian ? 'Цивільний не стає в дозор' : 'Якір не стає в дозор'); // п23.5
-  if (u.objective) throw new Error('Генератор не стає в дозор'); // п29.4 (ADR-0238)
+  if (u.civilian || u.anchor) throw new RuleError(u.civilian ? 'watch.civilian' : 'watch.anchor'); // п23.5
+  if (u.objective) throw new RuleError('watch.generator'); // п29.4 (ADR-0238)
   if (u.kind === 'bomber') throw new Error('Підривник не стає в дозор'); // п29.2 (ADR-0236 п. 3)
   if (u.kind === 'caster') throw new Error('Заклинач не стає в дозор'); // п29.3 (ADR-0237 п. 2)
-  if (!canWatch(u.weapon)) throw new Error('«' + u.weapon.name + '» не стріляє з дозору'); // п29.8: «Гейзер»
+  if (!canWatch(u.weapon)) throw new RuleError('watch.weapon', { weapon: u.weapon.name }); // п29.8: «Гейзер»
   if (u.overwatch) return;
-  if (u.ap < OVERWATCH_AP_COST) throw new Error('Недостатньо очок дій для дозору');
+  if (u.ap < OVERWATCH_AP_COST) throw new RuleError('watch.ap');
   u.ap -= OVERWATCH_AP_COST;
   u.overwatch = true;
   state.log.push({ type: 'overwatch', unitId: u.id, armed: true });
@@ -1040,12 +1040,12 @@ export function setOverwatch(state: GameState, unitId: string): void {
 // Перевірки одного кроку шляху: суміжність, межі мапи, перешкода, зайнятість, AP.
 function assertStep(state: GameState, u: Unit, step: Vec2): void {
   if (Math.abs(step.x - u.pos.x) + Math.abs(step.y - u.pos.y) !== 1) {
-    throw new Error('Крок не суміжний (дозволені 4 напрямки)');
+    throw new RuleError('move.adjacent');
   }
-  if (!isInside(state.map, step)) throw new Error('Крок за межі мапи');
-  if (isImpassable(state.map, step)) throw new Error('Крок у перешкоду');
-  if (unitAt(state, step)) throw new Error('Клітинка зайнята');
-  if (u.ap < MOVE_AP_PER_CELL) throw new Error('Недостатньо очок дій');
+  if (!isInside(state.map, step)) throw new RuleError('move.outside');
+  if (isImpassable(state.map, step)) throw new RuleError('move.blocked');
+  if (unitAt(state, step)) throw new RuleError('move.occupied');
+  if (u.ap < MOVE_AP_PER_CELL) throw new RuleError('move.ap');
 }
 
 // Рух по готовому шляху (A* — у map.ts, ітерація 2). Кроки строго по 4 напрямках.
@@ -1056,9 +1056,9 @@ function assertStep(state: GameState, u: Unit, step: Vec2): void {
 export function moveUnit(state: GameState, unitId: string, path: Vec2[], stopAtUnit = false): Unit | undefined {
   const u = getUnit(state, unitId);
   requireActive(state, u);
-  if (u.turret) throw new Error('Турель нерухома');
-  if (u.anchor) throw new Error('Якір нерухомий'); // п23.5 (ADR-0196)
-  if (u.objective) throw new Error('Генератор нерухомий'); // п29.4 (ADR-0238)
+  if (u.turret) throw new RuleError('move.turret');
+  if (u.anchor) throw new RuleError('move.anchor'); // п23.5 (ADR-0196)
+  if (u.objective) throw new RuleError('move.generator'); // п29.4 (ADR-0238)
   if (u.kind === 'queen') throw new Error('Матка нерухома'); // п29.5 (ADR-0239)
   for (const step of path) {
     const blocker = stopAtUnit ? unitAt(state, step) : undefined;
@@ -1170,22 +1170,20 @@ export interface AttackResult {
 // дальність, лінія вогню, вартість AP (ADR-0004: відстань не впливає на влучність).
 function assertCanFire(state: GameState, s: Unit, t: Unit, mode: ShotMode): void {
   requireActive(state, s);
-  if (s.civilian) throw new Error('Цивільний не стріляє'); // п23.5 (ADR-0196): без зброї
-  if (s.anchor) throw new Error('Якір не стріляє');
-  if (s.objective) throw new Error('Генератор не стріляє'); // п29.4 (ADR-0238)
+  if (s.civilian) throw new RuleError('fire.civilian'); // п23.5 (ADR-0196): без зброї
+  if (s.anchor) throw new RuleError('fire.anchor');
+  if (s.objective) throw new RuleError('fire.generator'); // п29.4 (ADR-0238)
   if (s.kind === 'bomber') throw new Error('Підривник не стріляє — він вибухає'); // п29.2 (ADR-0236 п. 3)
   if (s.kind === 'caster') throw new Error('Заклинач не стріляє — він чаклує'); // п29.3 (ADR-0237 п. 2)
-  if (!t.alive) throw new Error('Ціль уже мертва');
-  if (s.side === t.side) throw new Error('Вогонь по своїх заборонений');
+  if (!t.alive) throw new RuleError('target.dead');
+  if (s.side === t.side) throw new RuleError('fire.friendly');
   // п17.2 (ADR-0149 п. 10, EARS 5): режим, якого немає у зброї; ціль ближнього бою — лише впритул
-  if (!weaponHasMode(s.weapon, mode)) throw new Error('Зброя «' + s.weapon.name + '» не має режиму ' + MODE_NAMES[mode]);
+  if (!weaponHasMode(s.weapon, mode)) throw new RuleError('fire.noMode', { weapon: s.weapon.name, mode });
   if (distance(s.pos, t.pos) > s.weapon.range) {
-    throw new Error(
-      s.weapon.range === 1 ? 'Ціль не впритул: «' + s.weapon.name + '» б’ють лише сусідню клітинку' : 'Ціль поза дальністю зброї'
-    );
+    throw s.weapon.range === 1 ? new RuleError('fire.melee', { weapon: s.weapon.name }) : new RuleError('fire.range');
   }
-  if (!hasLineOfSight(state, s.pos, t.pos, s.side)) throw new Error('Немає лінії вогню');
-  if (s.ap < s.weapon.modes[mode].apCost) throw new Error('Недостатньо очок дій для пострілу ' + MODE_NAMES[mode]); // п17.2 (аудит PR #507): назва режиму українською
+  if (!hasLineOfSight(state, s.pos, t.pos, s.side)) throw new RuleError('fire.los');
+  if (s.ap < s.weapon.modes[mode].apCost) throw new RuleError('fire.ap', { mode }); // п17.2 (аудит PR #507): назва режиму українською
 }
 
 export function resolveAttack(state: GameState, shooterId: string, targetId: string, mode: ShotMode): AttackResult {
@@ -1359,7 +1357,7 @@ function castCheck(state: GameState, c: Unit, t: Unit): void {
   requireActive(state, c);
   if (c.kind !== 'caster') throw new Error('Чаклує лише заклинач');
   if (c.ap < CAST_AP_COST) throw new Error('Недостатньо очок дій для чар');
-  if (!t.alive) throw new Error('Ціль уже мертва');
+  if (!t.alive) throw new RuleError('target.dead');
   if (t.side !== c.side || t === c || t.anchor) throw new Error('Чари — лише на іншого свого');
   if (distance(c.pos, t.pos) > CAST_RANGE) throw new Error('Ціль поза радіусом чар');
 }
@@ -1383,7 +1381,7 @@ export function castMend(state: GameState, casterId: string, targetId: string): 
   const t = getUnit(state, targetId);
   castCheck(state, c, t);
   if (mendedThisTurn(state, c.id)) throw new Error('Заклинач уже лікував у цьому ході');
-  if (t.hp >= t.maxHp) throw new Error('Ціль не поранена');
+  if (t.hp >= t.maxHp) throw new RuleError('target.unhurt');
   const healed = Math.min(MEND_AMOUNT, t.maxHp - t.hp);
   t.hp += healed;
   c.ap -= CAST_AP_COST;
@@ -1392,12 +1390,17 @@ export function castMend(state: GameState, casterId: string, targetId: string): 
 }
 
 // п22.5 (ADR-0187): причина, з якої «Стимулятор» недоступний, або undefined (для UI і бота).
-export function stimBlock(state: GameState, unitId: string): string | undefined {
+export function stimRule(state: GameState, unitId: string): RuleRef | undefined {
   const u = state.units.find((x) => x.id === unitId);
-  if (!u || !u.alive) return 'Юніта немає в бою';
-  if (u.side !== state.activeSide) return 'Зараз не хід цього юніта';
-  if (!state.items?.[u.id]?.stim) return 'Стимулятора немає у юніта';
+  if (!u || !u.alive) return ruleRef('stim.absent');
+  if (u.side !== state.activeSide) return ruleRef('stim.turn');
+  if (!state.items?.[u.id]?.stim) return ruleRef('stim.none');
   return undefined;
+}
+// п55.4в (Т.539): український текст відмови `stimRule` (бот і тести)
+export function stimBlock(state: GameState, unitId: string): string | undefined {
+  const r = stimRule(state, unitId);
+  return r === undefined ? undefined : ruleText(r);
 }
 
 // п22.5 (ADR-0187, рішення власника «А. Дія + пасивний щит»): «Стимулятор» — дія за 0 AP,
@@ -1431,13 +1434,13 @@ export function useMedkit(state: GameState, healerId: string, targetId: string):
   requireActive(state, u);
   const items = unitItems(state, u.id);
   if (!items?.medkit) throw new Error('Гелю немає у юніта: ' + u.id);
-  if (u.ap < HEAL_AP_COST) throw new Error('Недостатньо очок дій для лікування');
+  if (u.ap < HEAL_AP_COST) throw new RuleError('heal.ap');
   const t = getUnit(state, targetId);
-  if (!t.alive) throw new Error('Ціль уже мертва');
-  if (t.side !== u.side) throw new Error('Лікування можливе лише по своїх');
-  if (t.objective) throw new Error('Генератор не лікується'); // п29.4 (ADR-0238)
-  if (distance(u.pos, t.pos) > 1) throw new Error('Ціль поза межами лікування (відстань ≤1)');
-  if (t.hp >= t.maxHp) throw new Error('Ціль не поранена');
+  if (!t.alive) throw new RuleError('target.dead');
+  if (t.side !== u.side) throw new RuleError('heal.own');
+  if (t.objective) throw new RuleError('heal.generator'); // п29.4 (ADR-0238)
+  if (distance(u.pos, t.pos) > 1) throw new RuleError('heal.range');
+  if (t.hp >= t.maxHp) throw new RuleError('target.unhurt');
   const healed = Math.min(HEAL_AMOUNT, t.maxHp - t.hp);
   t.hp += healed;
   u.ap -= HEAL_AP_COST;
@@ -1464,10 +1467,10 @@ export function throwGrenade(state: GameState, throwerId: string, center: Vec2):
   requireActive(state, u);
   const items = unitItems(state, u.id);
   if (!items?.grenade) throw new Error('Гранати немає у юніта: ' + u.id);
-  if (u.ap < GRENADE_AP_COST) throw new Error('Недостатньо очок дій для кидка');
-  if (!isInside(state.map, center)) throw new Error('Епіцентр за межами мапи');
-  if (distance(u.pos, center) > GRENADE_RANGE) throw new Error('Епіцентр поза дальністю кидка');
-  if (!hasTerrainLine(state, u.pos, center)) throw new Error('Немає лінії кидка');
+  if (u.ap < GRENADE_AP_COST) throw new RuleError('throw.ap');
+  if (!isInside(state.map, center)) throw new RuleError('throw.outside');
+  if (distance(u.pos, center) > GRENADE_RANGE) throw new RuleError('throw.range');
+  if (!hasTerrainLine(state, u.pos, center)) throw new RuleError('throw.los');
   const { damage, affected } = blast(state, u, center);
   u.ap -= GRENADE_AP_COST;
   items.grenade = false; // витратник списується (по одній на місію, ADR-0058)
@@ -1483,12 +1486,12 @@ export function throwSmoke(state: GameState, throwerId: string, center: Vec2): V
   requireActive(state, u);
   const items = unitItems(state, u.id);
   if (!items?.smoke) throw new Error('Шашки немає у юніта: ' + u.id);
-  if (u.ap < SMOKE_AP_COST) throw new Error('Недостатньо очок дій для кидка');
-  if (!isInside(state.map, center)) throw new Error('Епіцентр за межами мапи');
-  if (distance(u.pos, center) > SMOKE_RANGE) throw new Error('Епіцентр поза дальністю кидка');
-  if (!hasTerrainLine(state, u.pos, center)) throw new Error('Немає лінії кидка');
+  if (u.ap < SMOKE_AP_COST) throw new RuleError('throw.ap');
+  if (!isInside(state.map, center)) throw new RuleError('throw.outside');
+  if (distance(u.pos, center) > SMOKE_RANGE) throw new RuleError('throw.range');
+  if (!hasTerrainLine(state, u.pos, center)) throw new RuleError('throw.los');
   const cells = grenadeZone(center).filter((c) => isInside(state.map, c) && !isBlocked(state.map, c));
-  if (cells.length === 0) throw new Error('Хмарі немає місця: усі клітинки — стіни'); // аудит PR #618
+  if (cells.length === 0) throw new RuleError('smoke.noRoom'); // аудит PR #618
   u.ap -= SMOKE_AP_COST;
   items.smoke = false;
   state.smoke = [...(state.smoke ?? []), { cells, left: SMOKE_TURNS, side: u.side }];
@@ -1505,7 +1508,7 @@ export function useJammer(state: GameState, unitId: string): string[] {
   requireActive(state, u);
   const items = unitItems(state, u.id);
   if (!items?.jammer) throw new Error('Глушника немає у юніта: ' + u.id);
-  if (u.ap < JAM_AP_COST) throw new Error('Недостатньо очок дій для глушника');
+  if (u.ap < JAM_AP_COST) throw new RuleError('jam.ap');
   const targets = state.units.filter(
     (t) => t.alive && t.side !== u.side && t.kind !== undefined && JAM_KINDS.includes(t.kind) && distance(u.pos, t.pos) <= JAM_RADIUS
   );
@@ -1533,13 +1536,13 @@ export function launchShell(state: GameState, unitId: string, center: Vec2): Gre
   const u = getUnit(state, unitId);
   requireActive(state, u);
   const l = u.weapon.launcher;
-  if (!l) throw new Error('Зброя «' + u.weapon.name + '» не стріляє снарядами');
-  if (shellsLeft(u) <= 0) throw new Error('Снаряди «' + u.weapon.name + '» скінчились');
-  if (u.ap < l.apCost) throw new Error('Недостатньо очок дій для пострілу снарядом');
-  if (!isInside(state.map, center)) throw new Error('Епіцентр за межами мапи');
-  if (distance(u.pos, center) > l.range) throw new Error('Епіцентр поза дальністю снаряда');
-  if (!hasTerrainLine(state, u.pos, center)) throw new Error('Немає лінії пострілу');
-  if (!sideSees(state, u.side, center)) throw new Error('Епіцентра не видно');
+  if (!l) throw new RuleError('shell.none', { weapon: u.weapon.name });
+  if (shellsLeft(u) <= 0) throw new RuleError('shell.empty', { weapon: u.weapon.name });
+  if (u.ap < l.apCost) throw new RuleError('shell.ap');
+  if (!isInside(state.map, center)) throw new RuleError('throw.outside');
+  if (distance(u.pos, center) > l.range) throw new RuleError('shell.range');
+  if (!hasTerrainLine(state, u.pos, center)) throw new RuleError('shell.los');
+  if (!sideSees(state, u.side, center)) throw new RuleError('shell.unseen');
   u.ap -= l.apCost;
   u.shells = (u.shells ?? 0) + 1;
   const { damage, affected } = blast(state, u, center, 'shell');
@@ -1571,11 +1574,11 @@ export function steamJet(state: GameState, unitId: string, dir: Vec2): { damage:
   const u = getUnit(state, unitId);
   requireActive(state, u);
   const j = u.weapon.jet;
-  if (!j) throw new Error('Зброя «' + u.weapon.name + '» не має струменя');
-  if (u.ap < j.apCost) throw new Error('Недостатньо очок дій для струменя');
+  if (!j) throw new RuleError('jet.none', { weapon: u.weapon.name });
+  if (u.ap < j.apCost) throw new RuleError('jet.ap');
   if (Math.abs(dir.x) > 1 || Math.abs(dir.y) > 1 || (dir.x === 0 && dir.y === 0)) throw new Error('Напрямок струменя — один із восьми');
   const cells = jetCells(state, u.pos, dir, u.weapon.range);
-  if (cells.length === 0) throw new Error('Струменю нікуди йти');
+  if (cells.length === 0) throw new RuleError('jet.noRoom');
   u.ap -= j.apCost;
   const affected = state.units.filter((t) => t.alive && inCells(t.pos, cells));
   const [dmin, dmax] = u.weapon.damage;
@@ -1728,15 +1731,15 @@ export function blastChainZone(map: GameMap, center: Vec2): Vec2[] {
 export function shootBarrel(state: GameState, shooterId: string, pos: Vec2, mode: ShotMode): { hit: boolean } {
   const s = getUnit(state, shooterId);
   requireActive(state, s);
-  if (s.civilian || s.anchor) throw new Error(s.civilian ? 'Цивільний не стріляє' : 'Якір не стріляє');
-  if (s.objective) throw new Error('Генератор не стріляє'); // п29.4 (ADR-0238)
+  if (s.civilian || s.anchor) throw new RuleError(s.civilian ? 'fire.civilian' : 'fire.anchor');
+  if (s.objective) throw new RuleError('fire.generator'); // п29.4 (ADR-0238)
   if (s.kind === 'caster') throw new Error('Заклинач не стріляє — він чаклує'); // п29.3 (ADR-0237 п. 2)
-  if (!isBarrel(state.map, pos)) throw new Error('Тут немає бочки');
-  if (!weaponHasMode(s.weapon, mode)) throw new Error('Зброя «' + s.weapon.name + '» не має режиму ' + MODE_NAMES[mode]);
-  if (distance(s.pos, pos) > s.weapon.range) throw new Error('Бочка поза дальністю зброї');
-  if (!hasLineOfSight(state, s.pos, pos, s.side)) throw new Error('Немає лінії вогню');
+  if (!isBarrel(state.map, pos)) throw new RuleError('barrel.none');
+  if (!weaponHasMode(s.weapon, mode)) throw new RuleError('fire.noMode', { weapon: s.weapon.name, mode });
+  if (distance(s.pos, pos) > s.weapon.range) throw new RuleError('barrel.range');
+  if (!hasLineOfSight(state, s.pos, pos, s.side)) throw new RuleError('fire.los');
   const profile = s.weapon.modes[mode];
-  if (s.ap < profile.apCost) throw new Error('Недостатньо очок дій для пострілу ' + MODE_NAMES[mode]);
+  if (s.ap < profile.apCost) throw new RuleError('fire.ap', { mode });
   s.ap -= profile.apCost;
   unveil(state, s); // п29.3: постріл по бочці теж розкриває привида
   const chance = calculateHitChance(s, mode, undefined, undefined, shotBonus(state, s));
@@ -1767,14 +1770,14 @@ export interface EvacuateResult {
 export function evacuate(state: GameState, unitId: string): EvacuateResult {
   const u = getUnit(state, unitId);
   requireActive(state, u);
-  if (u.side !== 'player') throw new Error('Евакуюватись можуть лише оперативники гравця');
-  if (u.objective) throw new Error('Генератор не евакуюється'); // п29.4 (ADR-0238)
-  if (objectiveOf(state, 'escort')?.id === u.id) throw new Error('Техномант виходить лише в точці евакуації'); // п29.4 (ADR-0238)
+  if (u.side !== 'player') throw new RuleError('evac.side');
+  if (u.objective) throw new RuleError('evac.generator'); // п29.4 (ADR-0238)
+  if (objectiveOf(state, 'escort')?.id === u.id) throw new RuleError('evac.escort'); // п29.4 (ADR-0238)
   const zone = state.evacZone;
   if (!zone?.some((c) => c.x === u.pos.x && c.y === u.pos.y)) {
-    throw new Error('Евакуація доступна лише з клітинки зони висадки');
+    throw new RuleError('evac.zone');
   }
-  if (u.ap < EVAC_AP_COST) throw new Error('Недостатньо очок дій для евакуації');
+  if (u.ap < EVAC_AP_COST) throw new RuleError('evac.ap');
   u.ap -= EVAC_AP_COST;
   u.overwatch = false; // з поля знятий — дозор не актуальний
   state.units = state.units.filter((x) => x.id !== unitId);
@@ -1806,11 +1809,11 @@ export function plantCharge(state: GameState, unitId: string): void {
   const u = getUnit(state, unitId);
   requireActive(state, u);
   const s = objectiveOf(state, 'sabotage');
-  if (!s) throw new Error('Зарядів у цьому бою немає');
-  if (u.side !== 'player' || u.civilian || u.objective) throw new Error('Заряд закладає лише боєць загону');
+  if (!s) throw new RuleError('plant.none');
+  if (u.side !== 'player' || u.civilian || u.objective) throw new RuleError('plant.who');
   const i = plantIndex(s, u.pos);
-  if (i < 0) throw new Error('Заряд закладають лише на його клітинці');
-  if (u.ap < PLANT_AP_COST) throw new Error('Недостатньо очок дій, щоб закласти заряд');
+  if (i < 0) throw new RuleError('plant.cell');
+  if (u.ap < PLANT_AP_COST) throw new RuleError('plant.ap');
   u.ap -= PLANT_AP_COST;
   s.planted[i] = true;
   const left = s.planted.filter((p) => !p).length;
@@ -1829,40 +1832,38 @@ export function plantCharge(state: GameState, unitId: string): void {
 
 // --- п16.3 (ADR-0147 п. 3, 11): дії ролей раз за бій ---
 
-const ROLE_NAMES: Record<BattleRole, string> = { assault: 'штурмовик', sniper: 'снайпер', medic: 'медик' };
-const ROLE_ACTION_NAMES: Record<BattleRole, string> = {
-  assault: '«Ривок»',
-  sniper: '«Точний постріл»',
-  medic: '«Польова допомога»',
-};
 const ROLE_AP_COST: Record<BattleRole, number> = { assault: 0, sniper: PRECISE_AP_COST, medic: FIELD_AID_AP_COST };
 
 // Чому дія ролі юніта недоступна без огляду цілі (null — доступна): немає ролі,
 // роль інша, вже використано, юніта немає на полі, загинув, не його хід, бракує AP.
 // Для плитки UI (п16.4) і бота; ціль перевіряє сама дія — команда без цілі
 // відмовляє рівно з цим текстом. Не кидає — читає стан.
-export function roleActionBlock(state: GameState, unitId: string, role: BattleRole): string | null {
+// п55.4в (Т.539): відмова — кодом (`roleActionRule`, текст мовою інтерфейсу), `roleActionBlock` — її український текст.
+export function roleActionRule(state: GameState, unitId: string, role: BattleRole): RuleRef | null {
   const slot = state.roles?.[unitId];
-  if (!slot) return 'Немає ролі: дія ' + ROLE_ACTION_NAMES[role] + ' недоступна';
-  if (slot.role !== role) return ROLE_ACTION_NAMES[role] + ' — дія ролі ' + ROLE_NAMES[role] + 'а';
-  if (slot.used) return ROLE_ACTION_NAMES[role] + ' вже використано в цьому бою';
+  if (!slot) return ruleRef('role.none', { action: role });
+  if (slot.role !== role) return ruleRef('role.other', { action: role, roleOf: role });
+  if (slot.used) return ruleRef('role.used', { action: role });
   const u = state.units.find((x) => x.id === unitId);
-  if (!u) return 'Оперативника немає на полі бою'; // евакуйований (ADR-0075)
-  if (!u.alive) return 'Оперативник загинув';
-  if (u.side !== state.activeSide) return 'Зараз хід демонів Розриву';
+  if (!u) return ruleRef('role.absent'); // евакуйований (ADR-0075)
+  if (!u.alive) return ruleRef('role.dead');
+  if (u.side !== state.activeSide) return ruleRef('role.alienTurn');
   // п20.4 (рішення власника «А. Вимкнена з причиною», ADR-0168): «Точний постріл» — прицільний режим зброї
-  if (role === 'sniper' && !weaponHasMode(u.weapon, 'aimed'))
-    return ROLE_ACTION_NAMES[role] + ': зброя «' + u.weapon.name + '» не має прицільного режиму';
-  if (u.ap < ROLE_AP_COST[role]) return 'Недостатньо очок дій: ' + ROLE_ACTION_NAMES[role] + ' — ' + ROLE_AP_COST[role] + ' AP';
+  if (role === 'sniper' && !weaponHasMode(u.weapon, 'aimed')) return ruleRef('role.noAimed', { action: role, weapon: u.weapon.name });
+  if (u.ap < ROLE_AP_COST[role]) return ruleRef('role.ap', { action: role, n: ROLE_AP_COST[role] });
   return null;
+}
+export function roleActionBlock(state: GameState, unitId: string, role: BattleRole): string | null {
+  const r = roleActionRule(state, unitId, role);
+  return r === null ? null : ruleText(r);
 }
 
 // Спільні перевірки дії ролі — roleActionBlock (роль, прапорець, поле, хід, AP)
 // до пошуку юніта: відмова — з тим самим текстом, що на плитці. Порядок
 // фіксований (детермінізм, ADR-0003); стан не змінюється до кінця перевірок.
 function requireRole(state: GameState, unitId: string, role: BattleRole): { u: Unit; slot: UnitRole } {
-  const reason = roleActionBlock(state, unitId, role);
-  if (reason !== null) throw new Error(reason);
+  const reason = roleActionRule(state, unitId, role);
+  if (reason !== null) throw new RuleError(reason.code, reason.params);
   return { u: getUnit(state, unitId), slot: state.roles![unitId] };
 }
 
@@ -1930,11 +1931,11 @@ export function preciseShot(state: GameState, shooterId: string, targetId: strin
 export function fieldAid(state: GameState, medicId: string, targetId: string): HealResult {
   const { u, slot } = requireRole(state, medicId, 'medic');
   const t = getUnit(state, targetId);
-  if (!t.alive) throw new Error('Ціль уже мертва');
-  if (t.side !== u.side) throw new Error('Допомога можлива лише своїм');
-  if (t.objective) throw new Error('Генератор не лікується'); // п29.4 (ADR-0238)
-  if (distance(u.pos, t.pos) > 1) throw new Error('Ціль поза межами допомоги (відстань ≤1)');
-  if (t.hp >= t.maxHp) throw new Error('Ціль не поранена');
+  if (!t.alive) throw new RuleError('target.dead');
+  if (t.side !== u.side) throw new RuleError('aid.own');
+  if (t.objective) throw new RuleError('heal.generator'); // п29.4 (ADR-0238)
+  if (distance(u.pos, t.pos) > 1) throw new RuleError('aid.range');
+  if (t.hp >= t.maxHp) throw new RuleError('target.unhurt');
   const healed = Math.min(aidAmount(slot.spec, state.doctrine?.aid), t.maxHp - t.hp);
   t.hp += healed;
   u.ap -= FIELD_AID_AP_COST;

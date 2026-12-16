@@ -54,6 +54,7 @@ import {
 import { computeVisibleCells, findPath, sideVisibleCells } from './core/map';
 import { aiStep } from './core/ai';
 import { botTurn } from './core/ai-bot';
+import { RuleError } from './core/rules';
 
 const RUN = { seed: 20261111, numRuns: 150 };
 const ROLES: BattleRole[] = ['medic', 'sniper', 'assault'];
@@ -465,7 +466,7 @@ function act(s: GameState, a: Act, check: boolean): void {
       );
     else endTurn(s);
   } catch (e) {
-    if ((e as Error).constructor !== Error) throw e; // TypeError тощо — дефект, а не відмова
+    if ((e as Error).constructor !== Error && !(e instanceof RuleError)) throw e; // TypeError тощо — дефект, а не відмова (RuleError — відмова, п55.4в)
     if (check) expect(snap(s), 'відмова змінила стан: ' + a.t).toBe(before);
   }
 }
@@ -654,7 +655,7 @@ describe('property: бій на випадковому бойовищі', () => 
                   }
                   break; // успіх — одна дія за хід
                 } catch (e) {
-                  if ((e as Error).constructor !== Error) throw e;
+                  if ((e as Error).constructor !== Error && !(e instanceof RuleError)) throw e;
                   expect(snap(s), 'відмова змінила стан: ' + a.t).toBe(before);
                 }
               }

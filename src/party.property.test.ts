@@ -6,6 +6,7 @@
 
 import { REGION_IDS, TRUST_MAX, type RegionId } from './core/regions';
 import { SEAL_RETURN_TRUST } from './core/second-goal';
+import { RuleError } from './core/rules';
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import type { Vec2 } from './core/combat';
@@ -1084,7 +1085,7 @@ function play(seed: number, preset: DifficultyPreset, cmds: Cmd[], check: boolea
     try {
       p = apply(p, c);
     } catch (e) {
-      if ((e as Error).constructor !== Error) throw e; // TypeError тощо — дефект, а не відмова
+      if ((e as Error).constructor !== Error && !(e instanceof RuleError)) throw e; // TypeError тощо — дефект, а не відмова (RuleError — відмова, п55.4в)
       if (check) expect(serializeParty(p), 'відмова змінила партію: ' + c.t).toBe(before);
     }
     if (!check) continue;

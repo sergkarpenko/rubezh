@@ -37,6 +37,7 @@ import { TRUST_INCIDENT_LOST, type RegionId } from '../core/regions';
 import { INCIDENT_SLUG } from './incidents-panel';
 import { OP_SLUG, OP_VIEW, battleKindLabel } from './battle-op';
 import { t } from './i18n';
+import { errorText, ruleUiText } from './rule-text';
 import { COMBAT_UK } from './i18n/uk/combat';
 import { callsignText, probeKindText, rankText, soldierNameText, unitNameText, weaponNameText } from './core-names';
 import { pathLabelScale, unitFigure, type LabelArea } from '../core/render-core';
@@ -111,7 +112,7 @@ import {
   hiddenFrom,
   hiddenIds,
   weaponHasMode,
-  stimBlock,
+  stimRule,
   wardenShielded,
   RIFLE,
   pendingRiftSpots,
@@ -1598,10 +1599,11 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     }
 
     // п22.7 (ADR-0189, рішення власника «А. Плитка «Стимул»»): плитка видна, коли стимулятор узяв у бій хоч хтось;
-    // недоступна — причина з stimBlock ядра (у підказці), коротко під плиткою
+    // недоступна — причина з stimRule ядра (у підказці, мовою інтерфейсу), коротко під плиткою
     const sb = el<HTMLButtonElement>('btn-stim');
     sb.hidden = !Object.values(st.items ?? {}).some((it) => it.stim !== undefined);
-    const stimWhy = sel === undefined ? null : (stimBlock(st, sel.id) ?? null);
+    const stimRef = sel === undefined ? undefined : stimRule(st, sel.id);
+    const stimWhy = stimRef === undefined ? null : ruleUiText(stimRef);
     sb.disabled = busy || sel === undefined || stimWhy !== null;
     const sbHint = sb.dataset.hint || sb.title;
     sb.dataset.hint = sbHint;
@@ -1911,7 +1913,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       const doctrine = deployDoctrine(party.campaign, squad, roles, items); // п30.3 (ADR-0248): доктрина загону
       ui.mission = make(party, { squad, items, ...(roles !== null ? { roles } : {}), ...(doctrine ? { doctrine } : {}) });
     } catch (e) {
-      deps.journal('✗ ' + (e as Error).message, 'lose');
+      deps.journal('✗ ' + errorText(e), 'lose');
       return;
     }
     const all = party.roster.careers;

@@ -30,7 +30,7 @@ import {
   preciseShot,
   resolveAttack,
   shootBarrel,
-  roleActionBlock,
+  roleActionRule,
   setOverwatch,
   throwGrenade,
   throwSmoke,
@@ -46,7 +46,7 @@ import {
   JAM_RADIUS,
   useDash,
   useStim,
-  stimBlock,
+  stimRule,
   useMedkit,
   weaponHasMode,
   hiddenFrom,
@@ -63,6 +63,7 @@ import { BCELL } from './grid';
 import { cellAt, revealCell } from './field-zoom';
 import { MODE_LABEL } from './journal';
 import { sniperDesc } from './roles';
+import { errorText, ruleUiText } from './rule-text';
 import { byGender, plural } from './text';
 import { evacBlockReason, jetDir, type BattleUI, type BattleUIState } from './battle';
 import { SABOTAGE_FUSE } from '../core/mission'; // п33.5 (Т.347)
@@ -413,7 +414,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
         deps.renderAll();
       }
     } catch (e) {
-      battle.binfo('✗ ' + (e as Error).message);
+      battle.binfo('✗ ' + errorText(e));
       deps.renderAll();
     }
     return;
@@ -464,7 +465,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
         deps.renderAll();
       }
     } catch (e) {
-      battle.binfo('✗ ' + (e as Error).message);
+      battle.binfo('✗ ' + errorText(e));
       deps.renderAll();
     }
     return;
@@ -535,7 +536,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       }
       deps.renderAll();
     } catch (e) {
-      battle.binfo('✗ ' + (e as Error).message);
+      battle.binfo('✗ ' + errorText(e));
       deps.renderAll();
     }
     return;
@@ -583,7 +584,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
         );
       deps.renderAll();
     } catch (e) {
-      battle.binfo('✗ ' + (e as Error).message);
+      battle.binfo('✗ ' + errorText(e));
       deps.renderAll();
     }
     return;
@@ -715,7 +716,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
         deps.renderAll();
       }
     } catch (e) {
-      battle.binfo('✗ ' + (e as Error).message);
+      battle.binfo('✗ ' + errorText(e));
       deps.renderAll();
     }
   }
@@ -750,7 +751,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
         deps.renderAll();
       }
     } catch (e) {
-      battle.binfo('✗ ' + (e as Error).message);
+      battle.binfo('✗ ' + errorText(e));
       deps.renderAll();
     }
   }
@@ -772,7 +773,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
         deps.renderAll();
       }
     } catch (e) {
-      battle.binfo('✗ ' + (e as Error).message);
+      battle.binfo('✗ ' + errorText(e));
       deps.renderAll();
     }
   }
@@ -910,9 +911,9 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       battle.binfo(sel.name + ': ролі немає — роль обирається зі звання «Боєць» після місії.');
       return;
     }
-    const block = roleActionBlock(st, sel.id, role);
+    const block = roleActionRule(st, sel.id, role);
     if (block !== null) {
-      battle.binfo('✗ ' + block);
+      battle.binfo('✗ ' + ruleUiText(block));
       return;
     }
     if (role === 'assault') {
@@ -963,9 +964,9 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       battle.binfo('Спершу клікніть свого оперативника.');
       return;
     }
-    const block = stimBlock(st, sel.id);
+    const block = stimRule(st, sel.id);
     if (block !== undefined) {
-      battle.binfo('✗ ' + block);
+      battle.binfo('✗ ' + ruleUiText(block));
       return;
     }
     ui.fireMode = null;
@@ -1037,7 +1038,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       battle.enqueueAnims(prevLen); // П6.8: спалах дозору
       battle.binfo(sel.name + ' у дозорі (реакційний вогонь у хід демонів Розриву). AP ' + sel.ap + '/' + sel.maxAp + '.');
     } catch (e) {
-      battle.binfo('✗ ' + (e as Error).message);
+      battle.binfo('✗ ' + errorText(e));
     }
     battle.renderBattle();
   }
@@ -1267,7 +1268,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
           '.'
       );
     } catch (e) {
-      battle.binfo('✗ ' + (e as Error).message);
+      battle.binfo('✗ ' + errorText(e));
     }
     deps.renderAll();
   }
@@ -1332,7 +1333,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
         battle.binfo('Евакуйовано: ' + unit.name + '. На полі лишилось оперативників: ' + left + '.');
       }
     } catch (e) {
-      battle.binfo('✗ ' + (e as Error).message);
+      battle.binfo('✗ ' + errorText(e));
     }
     deps.renderAll();
   }

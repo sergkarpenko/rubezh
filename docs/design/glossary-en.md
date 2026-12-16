@@ -190,6 +190,15 @@
 
 Слова наслідків у банері результату (`res.consequence`: threat, trust, retry, credit) — ті самі, що в рядках банерів: за ними вікно результату показує наслідок окремим рядком.
 
+## Відмови дій бою (п55.4в)
+
+| Українською | English |
+| --- | --- |
+| очки дій · Недостатньо очок дій | action points · Not enough action points |
+| лінія вогню · лінія кидка · епіцентр | line of fire · line to throw · impact point |
+| дозор · зона висадки · точка евакуації | overwatch · landing zone · evacuation point |
+| «дія ролі штурмовика» | ‘the Assault role’s action’ |
+
 ## Логотип
 
 Логотип «РУБІЖ» на стартовому екрані — малюнок, лишається як є; `alt` і текстовий запасний `<h1>` (`src/ui/screens.ts`) англійською — «RUBIZH».
