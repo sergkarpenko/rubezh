@@ -5,7 +5,6 @@
 
 import type { RegionId } from '../core/regions';
 import { t } from './i18n';
-import { NAMES_UK } from './i18n/uk/names';
 
 /** Голова району, називний («бригадир Остап»). */
 export const headNom = (id: RegionId): string => t(`head.${id}`);
@@ -18,10 +17,6 @@ const FEMALE: readonly RegionId[] = ['north', 'south'];
 /** «зрадник» / «зрадниця» за родом голови. */
 export function traitorWord(id: RegionId): string {
   return FEMALE.includes(id) ? t('traitor.f') : t('traitor.m');
-}
-/** Українською — для журналу (п55.4): він ще не перекладений, тож рядок не змішує мови в `?lang=en`. */
-export function traitorWordUk(id: RegionId): string {
-  return FEMALE.includes(id) ? NAMES_UK['traitor.f'] : NAMES_UK['traitor.m'];
 }
 /** Знахідний: «Зрадника» / «Зрадницю» (з великої — початок речення). */
 export function traitorAcc(id: RegionId): string {
