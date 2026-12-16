@@ -57,17 +57,21 @@ import {
 } from '../core/combat';
 import { findPath, pathApCost } from '../core/map';
 import { aliensTurn } from '../core/ai-bot';
-import { broodEffect, broodName } from '../core/broods';
 import { el } from './dom';
 import { BCELL } from './grid';
 import { cellAt, revealCell } from './field-zoom';
-import { MODE_LABEL } from './journal';
+import { t } from './i18n';
+import { broodEffectText, broodText, unitNameText, weaponNameText } from './core-names';
 import { sniperDesc } from './roles';
 import { errorText, ruleUiText } from './rule-text';
-import { byGender, plural } from './text';
+import { byGender } from './text';
 import { evacBlockReason, jetDir, type BattleUI, type BattleUIState } from './battle';
 import { SABOTAGE_FUSE } from '../core/mission'; // п33.5 (Т.347)
 import { objectiveOf } from '../core/objective';
+
+// п55.4д (Т.541): режим пострілу малими літерами в рядку підказки; рід імені для дієслова (`in.*.m` / `in.*.f`)
+const modeText = (mode: ShotMode): string => t(`in.mode.${mode}`);
+const g = (name: string): 'm' | 'f' => (byGender(name, 'm', 'f') === 'f' ? 'f' : 'm');
 
 // П7: чиста частина cellFromEvent — координати вікна (CSS) → клітинка бойовища
 // (buffer-розмір канви / BCELL); rect — getBoundingClientRect канви.
@@ -141,29 +145,28 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
   function enemyInfo(a: Unit): string {
     const w = a.weapon;
     const bonus = a.dmgBonus ?? 0; // п22.6 (ADR-0188): «Попіл» — шкода з бонусом, як рядок «Шкода» меню
-    const only = w.only?.length === 1 && w.range > 1 ? ', лише ' + MODE_LABEL[w.only[0]] : '';
-    const armor = a.armor !== undefined && a.armor > 0 ? ' Броня ' + a.armor + ': −' + a.armor + ' від влучання.' : '';
+    const only = w.only?.length === 1 && w.range > 1 ? t('in.enemy.only', { mode: modeText(w.only[0]) }) : '';
+    const armor = a.armor !== undefined && a.armor > 0 ? t('in.enemy.armor', { n: a.armor }) : '';
     // Т.319 (#641; рішення власника «А»): виводок — у кінці рядка, з особливістю (демон без неї — лише назва)
-    const effect = broodEffect(a);
-    const brood = a.brood !== undefined ? ' Виводок «' + broodName(a) + '»' + (effect !== undefined ? ': ' + effect : '') + '.' : '';
-    return (
-      a.name +
-      ': HP ' +
-      a.hp +
-      '/' +
-      a.maxHp +
-      ' · зброя «' +
-      w.name +
-      '» (пошкодження ' +
-      (w.damage[0] + bonus) +
-      '–' +
-      (w.damage[1] + bonus) +
-      (w.range === 1 ? ', впритул' : ', дальність ' + w.range) +
-      only +
-      ').' +
-      armor +
-      brood
-    );
+    const effect = broodEffectText(a);
+    const brood =
+      a.brood === undefined
+        ? ''
+        : effect === undefined
+          ? t('in.enemy.brood', { brood: broodText(a.brood) })
+          : t('in.enemy.broodFx', { brood: broodText(a.brood), effect });
+    return t('in.enemy.info', {
+      name: unitNameText(a.name),
+      hp: a.hp,
+      maxHp: a.maxHp,
+      weapon: weaponNameText(w.name),
+      min: w.damage[0] + bonus,
+      max: w.damage[1] + bonus,
+      range: w.range === 1 ? t('in.enemy.melee') : t('in.enemy.range', { n: w.range }),
+      only,
+      armor,
+      brood,
+    });
   }
 
   // Т.131: закрити меню на ворогові (Esc, клік повз, зведення режиму, кінець ходу)
@@ -182,19 +185,19 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
   // режиму); «Граната» — зводить гранату з епіцентром на демоні: зона на полі, повторний тап по ньому — кидок.
   function enemyMenuAction(act: string): void {
     if (!battle.playerTurnActive() || !ui.mission || deps.autoBusy() || battle.animating()) return;
-    const t = ui.mission.state.units.find((x) => x.id === ui.menuId && x.alive);
+    const foe = ui.mission.state.units.find((x) => x.id === ui.menuId && x.alive);
     const sel = battle.selectedUnit();
     ui.menuId = null;
-    if (!t || !sel) {
+    if (!foe || !sel) {
       deps.renderAll();
       return;
     }
     if (act === 'grenade') {
       armItem('grenade');
-      if (ui.itemMode === 'grenade') clickCell({ x: t.pos.x, y: t.pos.y });
+      if (ui.itemMode === 'grenade') clickCell({ x: foe.pos.x, y: foe.pos.y });
       return;
     }
-    if (act === 'snap' || act === 'aimed' || act === 'auto') fireAt(sel, t, act);
+    if (act === 'snap' || act === 'aimed' || act === 'auto') fireAt(sel, foe, act);
   }
 
   function battleCanvasClick(ev: MouseEvent): void {
@@ -221,22 +224,21 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     const cv = document.getElementById('battle') as HTMLCanvasElement | null;
     if (cv !== null) ui.view = revealCell(ui.view, u.pos, BCELL, cv.width, cv.height);
     battle.binfo(
-      u.name +
-        ': HP ' +
-        u.hp +
-        '/' +
-        u.maxHp +
-        ' · AP ' +
-        u.ap +
-        '/' +
-        u.maxAp +
+      t('in.sel', {
+        name: unitNameText(u.name),
+        hp: u.hp,
+        maxHp: u.maxHp,
+        ap: u.ap,
+        maxAp: u.maxAp,
         // п23.6 (аудит PR #561): цивільний без зброї — до синьої клітинки висадки і евакуація
         // п29.4 (ADR-0238): техномант «Ескорту» — до салатової рамки точки евакуації, без «Евакуації»
-        (objectiveOf(ui.mission?.state ?? {}, 'escort')?.id === u.id
-          ? '. Без зброї: доведіть до салатової рамки точки евакуації.'
-          : u.civilian === true
-            ? '. Без зброї: ведіть до синьої клітинки висадки й евакуюйте (V).'
-            : '. Клікніть клітинку — рух, або кнопку пострілу.')
+        tail:
+          objectiveOf(ui.mission?.state ?? {}, 'escort')?.id === u.id
+            ? t('in.sel.escort')
+            : u.civilian === true
+              ? t('in.sel.civilian')
+              : t('in.sel.hint'),
+      })
     );
     deps.renderAll();
   }
@@ -274,9 +276,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     // п29.4 (ADR-0238): генератор «Оборони» не вибирається — лише його стан
     if (u && u.objective === true && ui.itemMode !== 'medkit' && ui.itemMode !== 'aid') {
       const turns = objectiveOf(st, 'defense')?.turns ?? 0;
-      battle.binfo(
-        u.name + ': HP ' + u.hp + '/' + u.maxHp + '. Втримайте до кінця ' + turns + '-го ходу ворогів (зараз — ' + st.turn + '-й).'
-      );
+      battle.binfo(t('in.generator', { name: unitNameText(u.name), hp: u.hp, maxHp: u.maxHp, turns, turn: st.turn }));
       deps.renderAll();
       return;
     }
@@ -295,7 +295,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
 
     const sel = battle.selectedUnit();
     if (!sel) {
-      battle.binfo('Спершу виберіть свого оперативника — на полі або карткою загону.');
+      battle.binfo(t('in.selectFirst'));
       return;
     }
 
@@ -357,37 +357,31 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
   // п16.4 (ADR-0147 п. 11): «Польова допомога» — той самий тап-тап і ціль, що в гелю, без гелю
   function clickHeal(st: GameState, sel: Unit, cell: Vec2): void {
     const aid = ui.itemMode === 'aid';
-    const what = aid ? '«Польова допомога»' : 'Гель';
-    const t = st.units.find((x) => x.alive && x.side === 'player' && x.pos.x === cell.x && x.pos.y === cell.y);
-    if (!t) {
-      battle.binfo(what + ': клікніть пораненого союзника поруч (≤1 клітинка).');
+    const what = aid ? t('in.heal.aid') : t('in.heal.gel');
+    const tg = st.units.find((x) => x.alive && x.side === 'player' && x.pos.x === cell.x && x.pos.y === cell.y);
+    if (!tg) {
+      battle.binfo(t('in.heal.pick', { what }));
       return;
     }
-    if (t.objective === true) {
-      battle.binfo('Генератор не лікується.'); // п29.4 (аудит PR #613)
+    if (tg.objective === true) {
+      battle.binfo(t('in.heal.generator')); // п29.4 (аудит PR #613)
       return;
     }
-    if (distance(sel.pos, t.pos) > 1) {
-      battle.binfo('Ціль поза межами лікування (відстань ≤1).');
+    if (distance(sel.pos, tg.pos) > 1) {
+      battle.binfo(t('in.heal.far'));
       return;
     }
-    if (t.hp >= t.maxHp) {
-      battle.binfo(aid ? 'Ціль не поранена — дію не витрачено.' : 'Ціль не поранена — гель не витрачається.');
+    if (tg.hp >= tg.maxHp) {
+      battle.binfo(aid ? t('in.heal.unhurtAid') : t('in.heal.unhurtGel'));
       return;
     }
     if (ui.tapCell === null || ui.tapCell.x !== cell.x || ui.tapCell.y !== cell.y) {
       ui.tapCell = cell;
+      const who = { name: unitNameText(tg.name), hp: tg.hp, maxHp: tg.maxHp };
       battle.binfo(
-        t.name +
-          ' (HP ' +
-          t.hp +
-          '/' +
-          t.maxHp +
-          ') — повторний клік у цю ціль — ' +
-          (aid
-            ? '«Польова допомога» (+' + aidAmount(st.roles?.[sel.id]?.spec, st.doctrine?.aid) + ' HP, ' + FIELD_AID_AP_COST
-            : 'лікування (+' + HEAL_AMOUNT + ' HP, ' + HEAL_AP_COST) +
-          ' AP).'
+        aid
+          ? t('in.heal.confirmAid', { ...who, n: aidAmount(st.roles?.[sel.id]?.spec, st.doctrine?.aid), ap: FIELD_AID_AP_COST })
+          : t('in.heal.confirmGel', { ...who, n: HEAL_AMOUNT, ap: HEAL_AP_COST })
       );
       battle.renderBattle();
       return;
@@ -396,21 +390,11 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     ui.tapCell = null;
     try {
       const prevLen = st.log.length;
-      const res = aid ? fieldAid(st, sel.id, t.id) : useMedkit(st, sel.id, t.id);
+      const res = aid ? fieldAid(st, sel.id, tg.id) : useMedkit(st, sel.id, tg.id);
       battle.enqueueAnims(prevLen);
       if (!battle.checkOutcome()) {
-        battle.binfo(
-          sel.name +
-            (aid ? ': «Польова допомога» → ' : ' лікує ') +
-            t.name +
-            ': +' +
-            res.healed +
-            ' HP. AP ' +
-            sel.ap +
-            '/' +
-            sel.maxAp +
-            '.'
-        );
+        const done = { name: unitNameText(sel.name), target: unitNameText(tg.name), n: res.healed, ap: sel.ap, maxAp: sel.maxAp };
+        battle.binfo(aid ? t('in.heal.doneAid', done) : t('in.heal.doneGel', done));
         deps.renderAll();
       }
     } catch (e) {
@@ -429,17 +413,17 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     const visibleUnit = u !== undefined && battle.visibleCells().has(cell.x + ',' + cell.y);
     if (battle.animating() && !visibleUnit) return;
     if (distance(sel.pos, cell) > GRENADE_RANGE) {
-      battle.binfo('Епіцентр поза дальністю кидка (' + GRENADE_RANGE + ' клітинок).');
+      battle.binfo(t('in.throw.far', { n: GRENADE_RANGE }));
       return;
     }
     if (!hasTerrainLine(st, sel.pos, cell)) {
-      battle.binfo('Немає лінії кидка до епіцентру (рельєф).');
+      battle.binfo(t('in.throw.line'));
       return;
     }
     if (!sameCell(ui.tapCell, cell)) {
       // П6.14: той самий тап-тап
       ui.tapCell = cell;
-      battle.binfo('Зона вибуху — епіцентр + хрест (рятує тільки броня). Повторний клік у цю клітинку — кидок (4 AP).');
+      battle.binfo(t('in.gren.confirm', { ap: GRENADE_AP_COST }));
       battle.renderBattle();
       return;
     }
@@ -450,18 +434,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       const res = throwGrenade(st, sel.id, cell);
       battle.enqueueAnims(prevLen);
       if (!battle.checkOutcome()) {
-        battle.binfo(
-          sel.name +
-            ' ' +
-            byGender(sel.name, 'кинув', 'кинула') +
-            ' гранату (−' +
-            res.damage +
-            ' ураженим). AP ' +
-            sel.ap +
-            '/' +
-            sel.maxAp +
-            '.'
-        );
+        battle.binfo(t(`in.gren.done.${g(sel.name)}`, { name: unitNameText(sel.name), n: res.damage, ap: sel.ap, maxAp: sel.maxAp }));
         deps.renderAll();
       }
     } catch (e) {
@@ -480,29 +453,23 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     const shell = ui.itemMode === 'shell';
     const range = shell ? (sel.weapon.launcher?.range ?? 0) : SMOKE_RANGE;
     if (distance(sel.pos, cell) > range) {
-      battle.binfo('Епіцентр поза дальністю ' + (shell ? 'снаряда' : 'кидка') + ' (' + range + ' клітинок).');
+      battle.binfo(t(shell ? 'in.shell.far' : 'in.throw.far', { n: range }));
       return;
     }
     if (!hasTerrainLine(st, sel.pos, cell)) {
-      battle.binfo('Немає лінії ' + (shell ? 'пострілу' : 'кидка') + ' до епіцентру (рельєф).');
+      battle.binfo(t(shell ? 'in.shell.line' : 'in.throw.line'));
       return;
     }
     if (shell && !battle.visibleCells().has(cell.x + ',' + cell.y)) {
-      battle.binfo('Епіцентра не видно — снаряд б’є лише у видиму клітинку.');
+      battle.binfo(t('in.shell.unseen'));
       return;
     }
     if (!sameCell(ui.tapCell, cell)) {
       ui.tapCell = cell;
       battle.binfo(
         shell
-          ? 'Зона вибуху снаряда — епіцентр + хрест, уражає і своїх. Повторний тап у цю клітинку — постріл (' +
-              (sel.weapon.launcher?.apCost ?? 0) +
-              ' AP).'
-          : 'Хмара — епіцентр + хрест на ' +
-              SMOKE_TURNS +
-              ' ходи: крізь неї не видно нікому. Повторний тап у цю клітинку — кидок (' +
-              SMOKE_AP_COST +
-              ' AP).'
+          ? t('in.shell.confirm', { ap: sel.weapon.launcher?.apCost ?? 0 })
+          : t('in.smoke.confirm', { n: SMOKE_TURNS, ap: SMOKE_AP_COST })
       );
       battle.renderBattle();
       return;
@@ -516,23 +483,19 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
         battle.enqueueAnims(prevLen);
         if (!battle.checkOutcome())
           battle.binfo(
-            sel.name +
-              ': снаряд, ' +
-              sel.weapon.name +
-              ' (−' +
-              res.damage +
-              ' ураженим). Снарядів лишилось ' +
-              shellsLeft(sel) +
-              '. AP ' +
-              sel.ap +
-              '/' +
-              sel.maxAp +
-              '.'
+            t('in.shell.done', {
+              name: unitNameText(sel.name),
+              weapon: weaponNameText(sel.weapon.name),
+              n: res.damage,
+              left: shellsLeft(sel),
+              ap: sel.ap,
+              maxAp: sel.maxAp,
+            })
           );
       } else {
         throwSmoke(st, sel.id, cell);
         battle.enqueueAnims(prevLen);
-        battle.binfo(sel.name + ' ' + byGender(sel.name, 'кинув', 'кинула') + ' димову шашку. AP ' + sel.ap + '/' + sel.maxAp + '.');
+        battle.binfo(t(`in.smoke.done.${g(sel.name)}`, { name: unitNameText(sel.name), ap: sel.ap, maxAp: sel.maxAp }));
       }
       deps.renderAll();
     } catch (e) {
@@ -547,19 +510,13 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     const dir = jetDir(sel.pos, cell);
     const cells = dir === null ? [] : jetCells(st, sel.pos, dir, sel.weapon.range);
     if (cells.length === 0) {
-      battle.binfo('Струмінь: тапніть клітинку в бік, куди бити (один із восьми напрямків; стіна поруч зупиняє).');
+      battle.binfo(t('in.jet.pick'));
       return;
     }
     const prev = ui.tapCell === null ? null : jetDir(sel.pos, ui.tapCell);
     if (prev === null || dir === null || prev.x !== dir.x || prev.y !== dir.y) {
       ui.tapCell = cell;
-      battle.binfo(
-        'Струмінь — ' +
-          plural(cells.length, 'клітинка', 'клітинки', 'клітинок') +
-          ', б’є всіх на лінії, і своїх. Повторний тап у цей бік — постріл (' +
-          (sel.weapon.jet?.apCost ?? 0) +
-          ' AP).'
-      );
+      battle.binfo(t('in.jet.confirm', { n: cells.length, ap: sel.weapon.jet?.apCost ?? 0 }));
       battle.renderBattle();
       return;
     }
@@ -571,16 +528,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       battle.enqueueAnims(prevLen);
       if (!battle.checkOutcome())
         battle.binfo(
-          sel.name +
-            ': струмінь пари (−' +
-            res.damage +
-            ' кожному на лінії, уражено ' +
-            res.affected.length +
-            '). AP ' +
-            sel.ap +
-            '/' +
-            sel.maxAp +
-            '.'
+          t('in.jet.done', { name: unitNameText(sel.name), n: res.damage, hit: res.affected.length, ap: sel.ap, maxAp: sel.maxAp })
         );
       deps.renderAll();
     } catch (e) {
@@ -595,15 +543,15 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
   function clickBarrel(st: GameState, sel: Unit, cell: Vec2): void {
     if (battle.animating()) return; // Т.121: дальність і лінія — від клітинки, де боєць ще не зупинився
     if (!ui.fireMode || ui.itemMode === 'precise') {
-      battle.binfo('Бочка: оберіть режим пострілу (1–3) і тапніть по ній — вибух, як від гранати.');
+      battle.binfo(t('in.barrel.pick'));
       return;
     }
     if (distance(sel.pos, cell) > sel.weapon.range) {
-      battle.binfo('Бочка поза дальністю зброї (' + sel.weapon.range + ' клітинок).');
+      battle.binfo(t('in.barrel.far', { n: sel.weapon.range }));
       return;
     }
     if (!hasLineOfSight(st, sel.pos, cell, sel.side)) {
-      battle.binfo('Немає лінії вогню до бочки.');
+      battle.binfo(t('in.barrel.line'));
       return;
     }
     if (ui.tapCell === null || ui.tapCell.x !== cell.x || ui.tapCell.y !== cell.y) {
@@ -611,11 +559,10 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       ui.aimCell = cell;
       ui.hoverPath = null;
       battle.binfo(
-        '~' +
-          Math.round(calculateHitChance(sel, ui.fireMode, undefined, undefined, shotBonus(st, sel)) * 100) +
-          '% · повторний тап у бочку — постріл (' +
-          MODE_LABEL[ui.fireMode] +
-          ').'
+        t('in.barrel.confirm', {
+          p: Math.round(calculateHitChance(sel, ui.fireMode, undefined, undefined, shotBonus(st, sel)) * 100),
+          mode: modeText(ui.fireMode),
+        })
       );
       battle.renderBattle();
       return;
@@ -631,11 +578,11 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     if (!ui.fireMode) return;
     // П6.14: причини невалідної цілі — ті самі перевірки, що й assertCanFire ядра
     if (distance(sel.pos, u.pos) > sel.weapon.range) {
-      battle.binfo('Ціль поза дальністю зброї (' + sel.weapon.range + ' клітинок).');
+      battle.binfo(t('in.target.far', { n: sel.weapon.range }));
       return;
     }
     if (!hasLineOfSight(st, sel.pos, u.pos, sel.side)) {
-      battle.binfo('Немає лінії вогню до цілі.');
+      battle.binfo(t('in.target.line'));
       return;
     }
     // П6.14: тап-тап і для пострілу (дзеркало руху П6.4): перший тап — шанс
@@ -645,11 +592,10 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       ui.aimCell = cell;
       ui.hoverPath = null;
       battle.binfo(
-        '~' +
-          Math.round(calculateHitChance(sel, ui.fireMode, shotCover(st, sel, u), u.evade, shotBonus(st, sel)) * 100) + // п20.2: з укриттям цілі; п22.6: «Тінь»
-          '% · повторний тап у цю саму ціль — постріл (' +
-          (ui.itemMode === 'precise' ? '«Точний постріл»' : MODE_LABEL[ui.fireMode]) + // аудит PR #501
-          ').'
+        t('in.target.confirm', {
+          p: Math.round(calculateHitChance(sel, ui.fireMode, shotCover(st, sel, u), u.evade, shotBonus(st, sel)) * 100), // п20.2: з укриттям цілі; п22.6: «Тінь»
+          mode: ui.itemMode === 'precise' ? t('in.precise') : modeText(ui.fireMode), // аудит PR #501
+        })
       );
       battle.renderBattle();
       return;
@@ -671,7 +617,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     if (ui.itemMode === 'precise') ui.itemMode = null; // п16.4: «Точний постріл» знято разом із режимом пострілу
     ui.aimCell = null; // П6.14: зведений режим знято — підказки прицілювання теж
     if (sel.turret) {
-      battle.binfo('Турель нерухома — лише вогонь і дозор.'); // п18.4 (ADR-0156)
+      battle.binfo(t('in.turret')); // п18.4 (ADR-0156)
       return;
     }
     try {
@@ -679,7 +625,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       const path = findPath(st, sel.pos, cell, undefined, battle.visibleCells());
       if (path === null) {
         ui.tapCell = null;
-        battle.binfo('Туди не дістатись.');
+        battle.binfo(t('in.move.unreachable'));
         deps.renderAll();
         return;
       }
@@ -690,18 +636,14 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
         // П6.14: той самий тап-тап
         // перший тап — лише прев'ю (Esc скасовує)
         ui.tapCell = cell;
-        battle.binfo(
-          ap > sel.ap
-            ? 'Не вистачає AP: шлях ' + ap + ' проти ' + sel.ap + ' — ходу не буде.'
-            : 'Шлях: ' + ap + ' AP — повторний тап у ту саму клітинку — хід.'
-        );
+        battle.binfo(ap > sel.ap ? t('in.move.noApPreview', { n: ap, ap: sel.ap }) : t('in.move.preview', { n: ap }));
         battle.renderBattle();
         return;
       }
       // повторний тап у ту саму клітинку — хід
       ui.tapCell = null;
       if (ap > sel.ap) {
-        battle.binfo('Не вистачає AP: шлях ' + ap + ' проти ' + sel.ap + '.');
+        battle.binfo(t('in.move.noAp', { n: ap, ap: sel.ap }));
         battle.renderBattle();
         return;
       }
@@ -712,7 +654,8 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       ui.follow = sel.id; // п41.5 (ADR-0279; 235 (д)): збільшене поле — камера за бійцем до кінця ходу
       ui.hoverPath = null;
       if (!battle.checkOutcome()) {
-        battle.binfo(sel.name + (blocker ? ': шлях перекрито — ' + blocker.name + '. AP ' : ': рух. AP ') + sel.ap + '/' + sel.maxAp + '.');
+        const at = { name: unitNameText(sel.name), ap: sel.ap, maxAp: sel.maxAp };
+        battle.binfo(blocker ? t('in.move.blocked', { ...at, blocker: unitNameText(blocker.name) }) : t('in.move.done', at));
         deps.renderAll();
       }
     } catch (e) {
@@ -737,16 +680,12 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       battle.enqueueAnims(prevLen); // П6.8: трасер/спалах/смерть — з подій логу
       if (!battle.checkOutcome()) {
         battle.binfo(
-          sel.name +
-            ' ' +
-            byGender(sel.name, 'вистрілив', 'вистрілила') +
-            ' (' +
-            (precise ? '«Точний постріл»' : MODE_LABEL[mode]) +
-            '). AP ' +
-            sel.ap +
-            '/' +
-            sel.maxAp +
-            '.'
+          t(`in.fired.${g(sel.name)}`, {
+            name: unitNameText(sel.name),
+            mode: precise ? t('in.precise') : modeText(mode),
+            ap: sel.ap,
+            maxAp: sel.maxAp,
+          })
         );
         deps.renderAll();
       }
@@ -768,7 +707,13 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       battle.enqueueAnims(prevLen);
       if (!battle.checkOutcome()) {
         battle.binfo(
-          sel.name + ' → бочка (' + MODE_LABEL[mode] + '): ' + (res.hit ? 'вибух!' : 'промах') + '. AP ' + sel.ap + '/' + sel.maxAp + '.'
+          t('in.barrel.done', {
+            name: unitNameText(sel.name),
+            mode: modeText(mode),
+            res: res.hit ? t('in.barrel.boom') : t('in.barrel.miss'),
+            ap: sel.ap,
+            maxAp: sel.maxAp,
+          })
         );
         deps.renderAll();
       }
@@ -789,13 +734,13 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     // клітинки (плашка на канві); прев'ю шляху над ціллю не показуємо.
     if (ui.fireMode !== null) {
       const st0 = ui.mission.state;
-      const t = st0.units.find(
+      const foe = st0.units.find(
         (x) => x.alive && x.side === 'alien' && x.pos.x === cell.x && x.pos.y === cell.y && !hiddenFrom(st0, x, 'player')
       );
       // п26.5 (аудит PR #585): бочка «Промзони» — теж ціль наведення (мітка шансу)
-      const barrel = t === undefined && ui.itemMode !== 'precise' && ui.mission.state.map.barrels?.has(cell.x + ',' + cell.y) === true;
+      const barrel = foe === undefined && ui.itemMode !== 'precise' && ui.mission.state.map.barrels?.has(cell.x + ',' + cell.y) === true;
       const valid =
-        (t !== undefined || barrel) &&
+        (foe !== undefined || barrel) &&
         battle.visibleCells().has(cell.x + ',' + cell.y) &&
         distance(sel.pos, cell) <= sel.weapon.range &&
         hasLineOfSight(ui.mission.state, sel.pos, cell, sel.side);
@@ -831,9 +776,8 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     ui.hoverAp = path ? pathApCost(path) : 0;
     // Т.45: в авто-бої прев'ю малюється, але рядок #binfo лишається за авто-боєм
     if (path && !deps.autoBusy()) {
-      if (ui.hoverAp > sel.ap)
-        battle.binfo('Не вистачає AP: шлях ' + ui.hoverAp + ' проти ' + sel.ap + ' (клавіша скасує — просто не клікайте).');
-      else battle.binfo('Шлях: ' + ui.hoverAp + ' AP — клікніть, щоб рухатись.');
+      if (ui.hoverAp > sel.ap) battle.binfo(t('in.hover.noAp', { n: ui.hoverAp, ap: sel.ap }));
+      else battle.binfo(t('in.hover.path', { n: ui.hoverAp }));
     }
     battle.renderBattle();
   }
@@ -868,19 +812,19 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     closeMenu(); // Т.131: дія тулбара чи клавіша закриває меню на ворогові
     const sel = battle.selectedUnit();
     if (!sel) {
-      battle.binfo('Спершу клікніть свого оперативника.');
+      battle.binfo(t('in.clickFirst'));
       return;
     }
     // П6.14: без достатку AP режим не зводиться — кнопка приглушена, гаряча
     // клавіша дає ту саму відмову з причиною (фідбек не розходиться з кнопками).
     // п20.4 (EARS 6): режим, якого зброя не має, не зводиться — та сама відмова, що на плитці
     if (!weaponHasMode(sel.weapon, mode)) {
-      battle.binfo('У зброї «' + sel.weapon.name + '» немає режиму «' + MODE_LABEL[mode] + '».');
+      battle.binfo(t('in.arm.noMode', { weapon: weaponNameText(sel.weapon.name), mode: modeText(mode) }));
       return;
     }
     const cost = sel.weapon.modes[mode].apCost;
     if (sel.ap < cost) {
-      battle.binfo('Не вистачає AP: ' + MODE_LABEL[mode] + ' постріл коштує ' + cost + ', є ' + sel.ap + '.');
+      battle.binfo(t('in.arm.noAp', { mode: modeText(mode), cost, ap: sel.ap }));
       return;
     }
     ui.fireMode = mode;
@@ -888,7 +832,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     ui.tapCell = null; // П6.14: нове зведення — ціль обираємо заново (тап-тап з нуля)
     ui.aimCell = null;
     // п20.5 (кандидат 202 а; рішення власника «А. Прибрати шанс»): шанс без цілі — без укриття, тож у рядку його немає
-    battle.binfo(MODE_LABEL[mode] + ' постріл: ' + cost + ' AP · тапніть обведену ціль — шанс з укриттям, повторний тап — постріл.');
+    battle.binfo(t('in.arm.ready', { mode: modeText(mode), cost }));
     battle.renderBattle();
   }
 
@@ -903,12 +847,12 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     const st = ui.mission.state;
     const sel = battle.selectedUnit();
     if (!sel) {
-      battle.binfo('Спершу клікніть свого оперативника.');
+      battle.binfo(t('in.clickFirst'));
       return;
     }
     const role = st.roles?.[sel.id]?.role;
     if (role === undefined) {
-      battle.binfo(sel.name + ': ролі немає — роль обирається зі звання «Боєць» після місії.');
+      battle.binfo(t('in.role.none', { name: unitNameText(sel.name) }));
       return;
     }
     const block = roleActionRule(st, sel.id, role);
@@ -924,7 +868,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       const prevLen = st.log.length;
       useDash(st, sel.id);
       battle.enqueueAnims(prevLen);
-      battle.binfo(sel.name + ': «Ривок» — AP ' + sel.ap + '/' + sel.maxAp + ' цього ходу.');
+      battle.binfo(t('in.role.dash', { name: unitNameText(sel.name), ap: sel.ap, maxAp: sel.maxAp }));
       deps.renderAll();
       return;
     }
@@ -934,19 +878,11 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       ui.fireMode = 'aimed';
       ui.itemMode = 'precise';
       // п20.5: як рядок зведення режиму (рішення власника «А. Прибрати шанс») — шанс лише біля цілі, з укриттям
-      battle.binfo(
-        '«Точний постріл»: ' + sniperDesc(st.roles?.[sel.id]?.spec) + ' · тапніть обведену ціль — шанс з укриттям, повторний тап — постріл.'
-      );
+      battle.binfo(t('in.role.precise', { desc: sniperDesc(st.roles?.[sel.id]?.spec) }));
     } else {
       ui.fireMode = null;
       ui.itemMode = 'aid';
-      battle.binfo(
-        '«Польова допомога»: тапніть пораненого союзника поруч (≤1, себе теж) — повторний тап у ціль — допомога (+' +
-          aidAmount(st.roles?.[sel.id]?.spec, st.doctrine?.aid) +
-          ' HP, ' +
-          FIELD_AID_AP_COST +
-          ' AP).'
-      );
+      battle.binfo(t('in.role.aid', { n: aidAmount(st.roles?.[sel.id]?.spec, st.doctrine?.aid), ap: FIELD_AID_AP_COST }));
     }
     battle.renderBattle();
   }
@@ -961,7 +897,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     const st = ui.mission.state;
     const sel = battle.selectedUnit();
     if (!sel) {
-      battle.binfo('Спершу клікніть свого оперативника.');
+      battle.binfo(t('in.clickFirst'));
       return;
     }
     const block = stimRule(st, sel.id);
@@ -976,7 +912,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     const prevLen = st.log.length;
     useStim(st, sel.id);
     battle.enqueueAnims(prevLen);
-    battle.binfo(sel.name + ': «Стимулятор» — AP ' + sel.ap + '/' + sel.maxAp + ' цього ходу.');
+    battle.binfo(t('in.stim.done', { name: unitNameText(sel.name), ap: sel.ap, maxAp: sel.maxAp }));
     deps.renderAll();
   }
 
@@ -991,14 +927,18 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     const st = ui.mission.state;
     const sel = battle.selectedUnit();
     if (!sel) {
-      battle.binfo('Спершу клікніть свого оперативника.');
+      battle.binfo(t('in.clickFirst'));
       return;
     }
     const why = plantBlock(st, sel);
     if (why !== null) {
       const ritual = objectiveOf(st, 'sabotage')?.ritual !== undefined; // п36.7: фінал «Зірвати ритуал»
       if (why !== 'none')
-        battle.binfo((ritual ? 'Коло — ' : 'Заряд — ') + (why === 'ap' ? 'мало AP' : ritual ? 'не на колі' : 'не на заряді'));
+        battle.binfo(
+          t(ritual ? 'in.plant.circle' : 'in.plant.charge', {
+            why: why === 'ap' ? t('in.plant.ap') : ritual ? t('tile.notCircle') : t('tile.notCharge'),
+          })
+        );
       return;
     }
     disarm();
@@ -1009,10 +949,10 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     const left = sab?.planted.filter((p) => !p).length ?? 0;
     battle.binfo(
       sab?.ritual !== undefined
-        ? 'Коло зруйновано — лишилось ' + left // п36.7 (рішення власника на картці п36.7)
+        ? t('in.plant.circleDone', { n: left }) // п36.7 (рішення власника на картці п36.7)
         : left > 0
-          ? sel.name + ' закладає заряд — лишилось ' + left
-          : sel.name + ' закладає останній заряд — вибух через ' + SABOTAGE_FUSE + ' ходів, усі до зони висадки!'
+          ? t('in.plant.done', { name: unitNameText(sel.name), n: left })
+          : t('in.plant.last', { name: unitNameText(sel.name), n: SABOTAGE_FUSE })
     );
     battle.checkOutcome();
     deps.renderAll();
@@ -1024,19 +964,19 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     closeMenu(); // Т.131: дія тулбара чи клавіша закриває меню на ворогові
     const sel = battle.selectedUnit();
     if (!sel) {
-      battle.binfo('Спершу клікніть свого оперативника.');
+      battle.binfo(t('in.clickFirst'));
       return;
     }
     // П6.14: та сама перевірка AP, що й у кнопки (підказка причини в binfo)
     if (sel.ap < OVERWATCH_AP_COST) {
-      battle.binfo('Не вистачає AP: дозор коштує ' + OVERWATCH_AP_COST + ', є ' + sel.ap + '.');
+      battle.binfo(t('in.ow.noAp', { cost: OVERWATCH_AP_COST, ap: sel.ap }));
       return;
     }
     try {
       const prevLen = ui.mission.state.log.length;
       setOverwatch(ui.mission.state, sel.id);
       battle.enqueueAnims(prevLen); // П6.8: спалах дозору
-      battle.binfo(sel.name + ' у дозорі (реакційний вогонь у хід демонів Розриву). AP ' + sel.ap + '/' + sel.maxAp + '.');
+      battle.binfo(t('in.ow.done', { name: unitNameText(sel.name), ap: sel.ap, maxAp: sel.maxAp }));
     } catch (e) {
       battle.binfo('✗ ' + errorText(e));
     }
@@ -1060,14 +1000,11 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       battle.enqueueAnims(prevLen); // П6.8: відтворення ходу прибульців поверх фінального стану
       if (!battle.checkOutcome(true)) {
         // Т.33: плашка ходу демонів, потім підсумок і ця підказка
-        battle.alienTurnDone(
-          prevLen,
-          'Хід демонів Розриву відпрацьовано (' + actions + ' дій). Ваш хід — хід ' + ui.mission.state.turn + '.'
-        );
+        battle.alienTurnDone(prevLen, t('in.alienDone', { n: actions, turn: ui.mission.state.turn }));
         deps.renderAll();
       }
     } catch (e) {
-      battle.binfo('✗ Помилка ШІ: ' + (e as Error).message);
+      battle.binfo(t('in.aiError', { msg: (e as Error).message }));
       deps.renderAll();
     }
   }
@@ -1094,7 +1031,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       ui.itemMode = null;
       ui.tapCell = null;
       ui.aimCell = null; // П6.14
-      battle.binfo(wasRole ? 'Дію ролі скасовано.' : wasFire ? 'Режим пострілу скасовано.' : 'Режим витратника скасовано.');
+      battle.binfo(wasRole ? t('in.cancel.role') : wasFire ? t('in.cancel.fire') : t('in.cancel.item'));
       battle.renderBattle();
       return;
     }
@@ -1103,7 +1040,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       ui.hoverPath = null;
       ui.tapCell = null;
       ui.aimCell = null; // П6.14
-      battle.binfo('Вибір знято.');
+      battle.binfo(t('in.cancel.sel'));
       battle.renderBattle();
     }
   }
@@ -1117,17 +1054,17 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     closeMenu(); // Т.131: дія тулбара чи клавіша закриває меню на ворогові
     const sel = battle.selectedUnit();
     if (!sel) {
-      battle.binfo('Спершу клікніть свого оперативника.');
+      battle.binfo(t('in.clickFirst'));
       return;
     }
     const has = ui.mission.state.items?.[sel.id]?.[mode] ?? false;
     if (!has) {
-      battle.binfo(sel.name + ': ' + (mode === 'medkit' ? 'гелю' : 'гранати') + ' немає (спорядьте у «Кузні» на геосцені).');
+      battle.binfo(t(mode === 'medkit' ? 'in.item.noGel' : 'in.item.noGrenade', { name: unitNameText(sel.name) }));
       return;
     }
     const cost = mode === 'medkit' ? HEAL_AP_COST : GRENADE_AP_COST;
     if (sel.ap < cost) {
-      battle.binfo('Не вистачає AP: ' + (mode === 'medkit' ? 'лікування' : 'кидок') + ' коштує ' + cost + ', є ' + sel.ap + '.');
+      battle.binfo(t(mode === 'medkit' ? 'in.item.noApHeal' : 'in.item.noApThrow', { cost, ap: sel.ap }));
       return;
     }
     ui.fireMode = null;
@@ -1136,16 +1073,8 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     ui.aimCell = null;
     battle.binfo(
       mode === 'medkit'
-        ? 'Гель: тапніть пораненого союзника поруч (≤1, соба теж) — повторний тап у ціль — лікування (+' +
-            HEAL_AMOUNT +
-            ' HP, ' +
-            HEAL_AP_COST +
-            ' AP).'
-        : 'Граната: тапніть клітинку епіцентру (≤' +
-            GRENADE_RANGE +
-            ', лінія кидка) — повторний тап у неї — кидок (' +
-            GRENADE_AP_COST +
-            ' AP).'
+        ? t('in.item.gel', { n: HEAL_AMOUNT, ap: HEAL_AP_COST })
+        : t('in.item.grenade', { n: GRENADE_RANGE, ap: GRENADE_AP_COST })
     );
     battle.renderBattle();
   }
@@ -1165,7 +1094,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     closeMenu();
     const sel = battle.selectedUnit();
     if (!sel) {
-      battle.binfo('Спершу клікніть свого оперативника.');
+      battle.binfo(t('in.clickFirst'));
       return null;
     }
     return sel;
@@ -1188,26 +1117,16 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     const l = sel.weapon.launcher;
     const j = sel.weapon.jet;
     if (l !== undefined) {
-      if (shellsLeft(sel) <= 0) return battle.binfo(sel.name + ': снаряди (' + sel.weapon.name + ') скінчились.');
-      if (sel.ap < l.apCost) return battle.binfo('Не вистачає AP: снаряд коштує ' + l.apCost + ', є ' + sel.ap + '.');
-      return armMode(
-        'shell',
-        sel.weapon.name +
-          ', снаряд: тапніть видиму клітинку епіцентру (≤' +
-          l.range +
-          ', лінія пострілу) — повторний тап у неї — постріл (' +
-          l.apCost +
-          ' AP).'
-      );
+      const weapon = weaponNameText(sel.weapon.name);
+      if (shellsLeft(sel) <= 0) return battle.binfo(t('in.hv.empty', { name: unitNameText(sel.name), weapon }));
+      if (sel.ap < l.apCost) return battle.binfo(t('in.hv.noApShell', { cost: l.apCost, ap: sel.ap }));
+      return armMode('shell', t('in.hv.shell', { weapon, n: l.range, ap: l.apCost }));
     }
     if (j !== undefined) {
-      if (sel.ap < j.apCost) return battle.binfo('Не вистачає AP: струмінь коштує ' + j.apCost + ', є ' + sel.ap + '.');
-      return armMode(
-        'jet',
-        sel.weapon.name + ', струмінь: тапніть клітинку в бік удару — повторний тап у той самий бік — постріл (' + j.apCost + ' AP).'
-      );
+      if (sel.ap < j.apCost) return battle.binfo(t('in.hv.noApJet', { cost: j.apCost, ap: sel.ap }));
+      return armMode('jet', t('in.hv.jet', { weapon: weaponNameText(sel.weapon.name), ap: j.apCost }));
     }
-    battle.binfo(sel.name + ': важкої зброї немає — снаряди в «Грому», струмінь у «Гейзера» (вікно спорядження перед вильотом).');
+    battle.binfo(t('in.hv.none', { name: unitNameText(sel.name) }));
   }
 
   function toggleTactics(): void {
@@ -1221,15 +1140,9 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     const sel = armable();
     if (sel === null) return;
     const has = ui.mission?.state.items?.[sel.id]?.smoke;
-    if (has !== true)
-      return battle.binfo(
-        sel.name + ': ' + (has === false ? 'шашку вже кинуто.' : 'шашки немає (видайте у вікні спорядження перед вильотом).')
-      );
-    if (sel.ap < SMOKE_AP_COST) return battle.binfo('Не вистачає AP: кидок коштує ' + SMOKE_AP_COST + ', є ' + sel.ap + '.');
-    armMode(
-      'smoke',
-      'Шашка: тапніть клітинку епіцентру (≤' + SMOKE_RANGE + ', лінія кидка) — повторний тап у неї — кидок (' + SMOKE_AP_COST + ' AP).'
-    );
+    if (has !== true) return battle.binfo(t(has === false ? 'in.smoke.spent' : 'in.smoke.none', { name: unitNameText(sel.name) }));
+    if (sel.ap < SMOKE_AP_COST) return battle.binfo(t('in.item.noApThrow', { cost: SMOKE_AP_COST, ap: sel.ap }));
+    armMode('smoke', t('in.smoke.arm', { n: SMOKE_RANGE, ap: SMOKE_AP_COST }));
   }
 
   function useJammerSelected(): void {
@@ -1237,11 +1150,8 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     if (sel === null || !ui.mission) return;
     const st = ui.mission.state;
     const has = st.items?.[sel.id]?.jammer;
-    if (has !== true)
-      return battle.binfo(
-        sel.name + ': ' + (has === false ? 'глушник уже спрацював.' : 'глушника немає (видайте у вікні спорядження перед вильотом).')
-      );
-    if (sel.ap < JAM_AP_COST) return battle.binfo('Не вистачає AP: глушник коштує ' + JAM_AP_COST + ', є ' + sel.ap + '.');
+    if (has !== true) return battle.binfo(t(has === false ? 'in.jam.spent' : 'in.jam.none', { name: unitNameText(sel.name) }));
+    if (sel.ap < JAM_AP_COST) return battle.binfo(t('in.jam.noAp', { cost: JAM_AP_COST, ap: sel.ap }));
     ui.fireMode = null;
     ui.itemMode = null;
     ui.tapCell = null;
@@ -1251,22 +1161,12 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       // аудит PR #619: туман не видає ворогів — лічимо лише видимих заглушених (як рядок журналу п29.9)
       const vis = battle.visibleCells();
       const hit = useJammer(st, sel.id).filter((id) => {
-        const t = st.units.find((x) => x.id === id);
-        return t !== undefined && vis.has(t.pos.x + ',' + t.pos.y) && !hiddenFrom(st, t, 'player');
+        const foe = st.units.find((x) => x.id === id);
+        return foe !== undefined && vis.has(foe.pos.x + ',' + foe.pos.y) && !hiddenFrom(st, foe, 'player');
       });
       battle.enqueueAnims(prevLen);
-      battle.binfo(
-        sel.name +
-          ': «Глушник» (радіус ' +
-          JAM_RADIUS +
-          ') — ' +
-          (hit.length === 0 ? 'видимих голема й трутнів поруч немає.' : 'заглушено ' + hit.length + ': пропустять наступний хід.') +
-          ' AP ' +
-          sel.ap +
-          '/' +
-          sel.maxAp +
-          '.'
-      );
+      const jam = { name: unitNameText(sel.name), r: JAM_RADIUS, ap: sel.ap, maxAp: sel.maxAp };
+      battle.binfo(hit.length === 0 ? t('in.jam.miss', jam) : t('in.jam.hit', { ...jam, n: hit.length }));
     } catch (e) {
       battle.binfo('✗ ' + errorText(e));
     }
@@ -1281,7 +1181,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     closeMenu(); // Т.131: дія тулбара чи клавіша закриває меню на ворогові
     const sel = battle.selectedUnit();
     if (!sel) {
-      battle.binfo('Спершу клікніть свого оперативника.');
+      battle.binfo(t('in.clickFirst'));
       return;
     }
     const why = evacBlockReason(ui.mission.state, sel);
@@ -1301,12 +1201,12 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
   function evacRefused(why: 'cell' | 'ap' | 'escort' | 'none', ap: number): void {
     battle.binfo(
       why === 'none'
-        ? 'По той бік евакуації немає — бій до кінця.' // п30.7 (ADR-0252, аудит PR #628)
+        ? t('in.evac.none') // п30.7 (ADR-0252, аудит PR #628)
         : why === 'escort'
-          ? 'Техномант виходить лише в точці евакуації — салатовій рамці.' // п29.4 (аудит PR #613)
+          ? t('in.evac.escort') // п29.4 (аудит PR #613)
           : why === 'cell'
-            ? 'Евакуація — лише з синьої клітинки висадки.'
-            : 'Не вистачає AP: евакуація коштує ' + EVAC_AP_COST + ', є ' + ap + '.'
+            ? t('in.evac.cell')
+            : t('in.evac.noAp', { cost: EVAC_AP_COST, ap })
     );
   }
 
@@ -1330,7 +1230,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
       battle.enqueueAnims(prevLen);
       if (!battle.checkOutcome()) {
         const left = state.units.filter((u) => u.side === 'player' && u.alive && u.objective !== true).length; // п29.4: без генератора
-        battle.binfo('Евакуйовано: ' + unit.name + '. На полі лишилось оперативників: ' + left + '.');
+        battle.binfo(t('in.evac.done', { name: unitNameText(unit.name), n: left }));
       }
     } catch (e) {
       battle.binfo('✗ ' + errorText(e));
@@ -1343,8 +1243,8 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
   // (фізична клавіша, незалежно від розкладки), цифри — ще й за ev.key.
   // П11.6 (ADR-0058): M (аптечка), G (граната) — рішення власника серії П11.6.
   // Поля вводу (сід) клавіші не перехоплюють — подія з них ігнорується.
-  function isTypingTarget(t: EventTarget | null): boolean {
-    return t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+  function isTypingTarget(target: EventTarget | null): boolean {
+    return target instanceof HTMLElement && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
   }
 
   // eslint-disable-next-line complexity -- Т.503 (п53.2): наявна функція, виняток ADR-0294

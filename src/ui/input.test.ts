@@ -17,6 +17,7 @@ import { initPixelSprites } from '../render';
 import { createBattleUI, evacBlockReason, evacConfirmText, validHealTargets, type BattleDeps, type BattleUIState } from './battle';
 import { cellFromPoint, createInput, sameCell, samePath, type InputDeps } from './input';
 import { objectiveOf } from '../core/objective';
+import { setLang } from './i18n';
 
 // Піксельний рушій (ADR-0031): тестовий мок фабрики offscreen-канвасів —
 // той самий патерн, що й у main.ui.test.ts (jsdom без пакета canvas).
@@ -1747,5 +1748,43 @@ describe('input: постріл по бочці (п26.5)', () => {
     clickAt(f, cell.x, cell.y); // постріл — ядро відмовляє
     expect(f.binfo()).toContain('✗ Недостатньо очок дій');
     expect(f.ui.mission!.state.log.some((e) => e.type === 'barrel_shot')).toBe(false);
+  });
+});
+
+describe('input англійською (п55.4д, ADR-0301)', () => {
+  it('підказки вибору, зведення, відмови, скасування — без кирилиці; українською ті самі дії — кирилицею', () => {
+    const lines = (): string[] => {
+      const f = makeFixture();
+      launchMission(f);
+      const out: string[] = [];
+      clickAt(f, 10, 10); // без вибору
+      out.push(f.binfo());
+      const s = f.ui.mission!.state.units.find((u) => u.side === 'player')!;
+      clickAt(f, s.pos.x, s.pos.y); // вибір
+      out.push(f.binfo());
+      f.input.armFire('snap'); // зведення
+      out.push(f.binfo());
+      f.input.onKeyDown({ code: 'Escape', key: 'Escape' } as KeyboardEvent); // Esc: режим
+      out.push(f.binfo());
+      f.input.onKeyDown({ code: 'Escape', key: 'Escape' } as KeyboardEvent); // Esc: вибір
+      out.push(f.binfo());
+      f.ui.selectedId = s.id;
+      s.ap = 0;
+      f.input.armFire('aimed'); // не вистачає AP
+      out.push(f.binfo());
+      return out;
+    };
+    const uk = lines();
+    for (const l of uk) expect(l).toMatch(/[Ѐ-ӿ]/);
+    setLang('en');
+    try {
+      const en = lines();
+      for (const l of en) expect(l).not.toMatch(/[Ѐ-ӿ]/);
+      expect(en[0]).toBe('First select your operative — on the field or via the squad card.');
+      expect(en[3]).toBe('Fire mode cancelled.');
+      expect(en[5]).toMatch(/^Not enough AP: the aimed shot costs \d+, you have 0\.$/);
+    } finally {
+      setLang('uk');
+    }
   });
 });
