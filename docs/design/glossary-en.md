@@ -172,6 +172,24 @@
 
 Чемпіони (`CHAMPION_NAMES`, `src/core/broods.ts`) — трансліт: Skvern, Grimkhar, Velzah, Targul, Shraks, Morokh, Kzart, Ulgar. Плитка «Шашка» (Smoke) і культист Smoke із пулу збігаються словом, але ім'я завжди йде з типом (Cultist Smoke) — не плутаються. Боси цілою назвою: «Матка гнізда» — Brood Queen, «Вартовий Серця» — Heart Warden, «Аватар Голосу» — Avatar of the Voice.
 
+## Панель бою (п55.4б)
+
+| Українською | English |
+| --- | --- |
+| хід демонів Розриву · ХІД ДЕМОНІВ · підсумок | Rift demons’ turn · DEMONS’ TURN · summary |
+| заморожено · загін · демони Розриву | frozen · squad · Rift demons |
+| штурм бази · вилазка по той бік · джерело Голосу | base assault · Sortie Beyond · Source of the Voice |
+| ЗАЧИЩЕНО · ВІДБИТО · ЗНИЩЕНО · ВСТОЯЛО · ЕВАКУЙОВАНО | CLEARED · REPELLED · DESTROYED · STANDS · EVACUATED |
+| повтор через добу · загроза +N · довіра −N · кредити | retry in a day · threat +N · trust −N · credits |
+| лікарня · поранений · загинув · уцілілі | hospital · wounded · was killed · survivors |
+| Премія · Ходів · Демонів знищено · кр. | Bonus · Turns · Demons destroyed · cr. |
+| Погода: ясно · туман · дощ · злива | Weather: clear · fog · rain · downpour |
+| Підкріплення · Бочки · Темрява · Балкони · привид | Reinforcements · Barrels · Darkness · Balconies · wraith |
+| Коло (плитка «Зірвати ритуал») · не на колі | Circle · not on a circle |
+| промах · оберіг · щит · Вибух через N (канва) | miss · ward · shield · Blast in N |
+
+Слова наслідків у банері результату (`res.consequence`: threat, trust, retry, credit) — ті самі, що в рядках банерів: за ними вікно результату показує наслідок окремим рядком.
+
 ## Логотип
 
 Логотип «РУБІЖ» на стартовому екрані — малюнок, лишається як є; `alt` і текстовий запасний `<h1>` (`src/ui/screens.ts`) англійською — «RUBIZH».

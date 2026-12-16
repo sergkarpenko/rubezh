@@ -33,6 +33,7 @@ import turretDawnUrl from '../assets/turret-dawn.png';
 import turretBrassUrl from '../assets/turret-brass.png';
 import { type ThemeId } from './core/canvas-palette';
 import { type LoadMetroAsset, drawPixelSprite, pal, themeOf } from './render-theme';
+import { t as tr } from './ui/i18n'; // `t` у кадрах — прогрес анімації
 
 // --- П14.2/П14.3 (ADR-0072): атлас спрайтів юнітів бою — згенеровані кадри ---
 // Джерело — assets/units-atlas.png: з п17.5 (ADR-0152) 480 × 480 — сітка 5 × 5 кадрів 96 × 96, з п21.6
@@ -893,7 +894,7 @@ export function drawBlastLabel(
   const x1 = (Math.max(...xs) + 1) * cell;
   const top = Math.min(...ys) * cell;
   const bottom = (Math.max(...ys) + 1) * cell;
-  const text = 'Вибух через ' + left;
+  const text = tr('cv.blastIn', { n: left });
   ctx.save();
   ctx.font = 'bold ' + Math.ceil(15 * k - 1e-9) + 'px sans-serif';
   const w = ctx.measureText(text).width + 12 * k;
