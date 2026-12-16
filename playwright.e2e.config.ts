@@ -44,6 +44,8 @@ export default defineConfig({
     viewport: { width: 1440, height: 900 },
     // п55.7 (Т.532, ADR-0301 п. 1): мова першого запуску — за мовою браузера; сценарії перевіряють українську
     locale: 'uk-UA',
+    // п56.6 (Т.555, ADR-0303 п. 17): збірка e2e має base /rubezh/ і ставила б service worker; він — лише в e2e/pwa.scenario.ts
+    serviceWorkers: 'block',
     trace: 'retain-on-failure',
     launchOptions: { env: fontEnv, ...(chromePath ? { executablePath: chromePath } : {}) },
   },
