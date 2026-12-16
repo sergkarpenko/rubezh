@@ -29,7 +29,8 @@ header#topbar {
   flex-wrap: wrap;
   gap: 12px 16px;
   align-items: center;
-  padding: 10px 16px;
+  /* виріз чи рядок стану iOS у встановленій грі (black-translucent) — шапка під ним; у браузері env() = 0 */
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px;
   border-bottom: 1px solid rgb(var(--nk-28));
   position: sticky;
   top: 0;
