@@ -11,6 +11,10 @@ import { GEO_UK } from './i18n/uk/geo';
 import { GEO_EN } from './i18n/en/geo';
 import { BASE_UK } from './i18n/uk/base';
 import { BASE_EN } from './i18n/en/base';
+import { CATALOG_UK } from './i18n/uk/catalog';
+import { CATALOG_EN } from './i18n/en/catalog';
+import { PEOPLE_UK } from './i18n/uk/people';
+import { PEOPLE_EN } from './i18n/en/people';
 
 export type Lang = 'uk' | 'en';
 
@@ -27,10 +31,13 @@ export type Entry = string | Plural;
 /** Словник іншої мови — ті самі ключі, що в `uk`; рядок лишається рядком, множина — множиною. */
 export type Dict<T extends Readonly<Record<string, Entry>>> = { readonly [K in keyof T]: T[K] extends string ? string : Plural };
 
-const UK = { ...START_UK, ...NAMES_UK, ...GEO_UK, ...BASE_UK };
-const DICTS: Readonly<Record<Lang, Dict<typeof UK>>> = { uk: UK, en: { ...START_EN, ...NAMES_EN, ...GEO_EN, ...BASE_EN } };
+const UK = { ...START_UK, ...NAMES_UK, ...GEO_UK, ...BASE_UK, ...CATALOG_UK };
+const DICTS: Readonly<Record<Lang, Dict<typeof UK>>> = { uk: UK, en: { ...START_EN, ...NAMES_EN, ...GEO_EN, ...BASE_EN, ...CATALOG_EN } };
 
 export type Key = keyof typeof UK;
+
+/** Чи є такий ключ у словнику (назва з ядра поза каталогом — п53.3 — показується як є). */
+export const hasKey = (key: string): key is Key => Object.hasOwn(UK, key);
 export type Params = Readonly<Record<string, string | number>>;
 
 let current: Lang = 'uk';
@@ -65,6 +72,16 @@ export function t(key: Key, params?: Params): string {
   const e: Entry = DICTS[current][key];
   if (typeof e === 'string') return fill(e, params);
   return fill(plural(e, Number(params?.n ?? 0)), params);
+}
+
+/** Пул імен, позивних чи біографій (п55.3в, ADR-0301 п. 10). */
+export type Pool = keyof typeof PEOPLE_UK;
+const POOLS: Readonly<Record<Lang, Readonly<Record<Pool, readonly string[]>>>> = { uk: PEOPLE_UK, en: PEOPLE_EN };
+
+/** Рядок сейва з пулу ядра (`PEOPLE_UK`) — рядком того самого індексу мовою інтерфейсу; поза пулом — null. */
+export function pooled(pool: Pool, s: string): string | null {
+  const i = PEOPLE_UK[pool].indexOf(s);
+  return i < 0 ? null : (POOLS[current][pool][i] ?? s);
 }
 
 /** Форма множини для числа мовою інтерфейсу; бракує форми (few / many) — `other`. */

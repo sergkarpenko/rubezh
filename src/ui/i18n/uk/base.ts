@@ -107,6 +107,7 @@ export const BASE_UK = {
   'lab.hint.mechanic': '«Кузня» швидша на {cut} за рівень найкращого механіка',
   'lab.pointsPerDay': { one: '+{n} очко за добу', few: '+{n} очки за добу', many: '+{n} очок за добу', other: '+{n} очок за добу' },
   'lab.allRecipes': 'усі рецепти казана',
+  'lab.recipe': '«{name}»',
   'lab.brews': 'варить {recipes}',
   'lab.brewsFast': ', удвічі швидше',
   'lab.needAlchemy': ' (потрібна «Алхімічна»)',

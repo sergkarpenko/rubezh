@@ -23,7 +23,8 @@ import { SIEGE_ASSAULT_DAYS, SIEGE_DAYS, canEnterSiege, lastStandOpen, siegeDay,
 import { cap, headAcc, headNom, headShort, traitorAcc, traitorWord } from './betrayal-texts';
 import { BASE_KINDS } from '../core/enemies';
 import { TICK_MINUTES, geoDay } from '../core/geo';
-import { KEY_PROJECTS, missingTrophies, type ProjectDef } from '../core/research';
+import { KEY_PROJECTS, type ProjectDef } from '../core/research';
+import { projectText, trophyLackText } from './core-names';
 import type { Party } from '../core/save';
 import { el } from './dom';
 import { iconSvgHtml, type IconName } from './icons';
@@ -76,7 +77,7 @@ export function goalNextText(party: Party): string {
     }
     return t('goal.gateClosed');
   }
-  const head = t('goal.nextStep', { name: next.name });
+  const head = t('goal.nextStep', { name: projectText(next.id) });
   const active = party.research.active.find((p) => p.id === next.id);
   if (active) return t('goal.nextActive', { head, invested: active.invested, points: next.points });
   if (goalLackText(party) !== null) return head; // аудит PR #516: «Бракує трофеїв» — окремим рядком, як у превʼю
@@ -190,7 +191,7 @@ export function thirdNextText(party: Party): string {
 export function goalLackText(party: Party): string | null {
   const next = nextKeyProject(party);
   if (next === null || party.campaign.status !== 'триває' || party.research.active.some((p) => p.id === next.id)) return null;
-  return missingTrophies(party.research.trophies, next.trophies) ?? null;
+  return trophyLackText(party.research.trophies, next.trophies) ?? null;
 }
 
 // Короткі назви ланцюжка (превʼю власника: «◉ Анатомія → ○ Пеленг → ○ Ключ → ○ Брама»).
@@ -205,7 +206,7 @@ export function goalChain(party: Party): { text: string; cls: 'done' | 'now' | '
   const out: { text: string; cls: 'done' | 'now' | 'later' }[] = [];
   let current = false;
   for (const p of KEY_PROJECTS) {
-    const name = SHORT_NAMES[p.id]?.() ?? p.name;
+    const name = SHORT_NAMES[p.id]?.() ?? projectText(p.id);
     if (party.research.completed.includes(p.id)) out.push({ text: '✓ ' + name, cls: 'done' });
     else if (!current) {
       current = true;

@@ -57,7 +57,6 @@ import {
   unequipItem,
   installGunModule,
   removeGunModule,
-  itemName,
   interceptorCount,
   type SoldierEquipment,
   type SoldierItemId,
@@ -83,7 +82,8 @@ import { squadDecisionLine } from './decisions';
 import { portraitCell, portraitHtml } from './portrait';
 import { weaponIconHtml, weaponIdOf } from './weapon-icon';
 import { itemTileInner, itemTileLabel } from './item-toggle';
-import { RANK_NAMES, rankOf } from '../core/career';
+import { rankOf } from '../core/career';
+import { bioText, callsignText, itemText, rankText, soldierNameText } from './core-names';
 import { careerPathHtml, chevronHtml, roleLabel } from './roles';
 import { GCELL } from './grid';
 import { geoEventText, type LogCat } from './journal';
@@ -771,12 +771,12 @@ export function createPanels(deps: PanelsDeps): Panels {
       const html =
         portraitHtml(s.id, ROSTER_AVATAR) + // п21.4 (ADR-0178): мальований бюст у кільці кольору бійця; шолом — запасний
         '<span class="s-name">' +
-        s.name +
-        (career ? ' <span class="s-call">«' + career.callsign + '»</span>' : '') +
+        soldierNameText(s.name) +
+        (career ? ' <span class="s-call">«' + callsignText(career.callsign) + '»</span>' : '') +
         '</span>' +
-        (career ? chevronHtml(rank) + '<span class="s-rank">' + RANK_NAMES[rank] + '</span>' : '') +
+        (career ? chevronHtml(rank) + '<span class="s-rank">' + rankText(rank) + '</span>' : '') +
         (role !== '' ? '<span class="s-role' + (career?.role === null ? ' s-norole' : '') + '">' + role + '</span>' : '') +
-        (career ? '<div class="meta s-bio">' + career.bio + '</div><div class="s-stats">' : '') +
+        (career ? '<div class="meta s-bio">' + bioText(career.bio) + '</div><div class="s-stats">' : '') +
         '<span style="color:' +
         hpColor(s.hp, s.maxHp) +
         '">HP ' +
@@ -819,18 +819,18 @@ export function createPanels(deps: PanelsDeps): Panels {
           inner: itemTileInner(tile),
           // аудит PR #831: вимкнена плитка — причина і в aria-label (він перекриває назву для читача екрана)
           label: otherArmor
-            ? t('equip.otherArmorLabel', { name: itemName(itemId) })
+            ? t('equip.otherArmorLabel', { name: itemText(itemId) })
             : !on && tile.stock <= 0
-              ? t('equip.noStockLabel', { name: itemName(itemId) })
+              ? t('equip.noStockLabel', { name: itemText(itemId) })
               : itemTileLabel(tile),
           disabled: busy || otherArmor || (!on && party.workshop.store[itemId] <= 0),
           title: on
-            ? t('equip.remove', { name: itemName(itemId) })
+            ? t('equip.remove', { name: itemText(itemId) })
             : otherArmor
               ? t('equip.otherArmor')
               : party.workshop.store[itemId] > 0
-                ? t('equip.put', { name: itemName(itemId), effect: itemEffect(itemId, s, eq) })
-                : t('equip.noStock', { name: itemName(itemId) }),
+                ? t('equip.put', { name: itemText(itemId), effect: itemEffect(itemId, s, eq) })
+                : t('equip.noStock', { name: itemText(itemId) }),
         };
       });
       return { s, className, html, tiles };

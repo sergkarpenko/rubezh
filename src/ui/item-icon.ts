@@ -2,7 +2,8 @@
 // (Gemini через Chrome власника, стиль С1 — 3/4, прозоре тло; аркуш assets/item-icons.png, клітинка 96 × 96,
 // порядок — ITEM_ICON_IDS; конвертер — scripts/assets/convert_items_t436.py).
 // Чисті функції: id → HTML з CSS-спрайтом; назва — у title (підказка) і aria-label, або aria-hidden поруч із назвою.
-import { itemName, type ItemId } from '../core/workshop';
+import type { ItemId } from '../core/workshop';
+import { itemText } from './core-names';
 import itemIconsUrl from '../../assets/item-icons.png';
 
 // Предмети з власною картинкою: 8 спорядження, 3 модулі, 4 рецепти (зброя — weapon-icon.ts).
@@ -36,7 +37,7 @@ export const attr = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g
 // 'label' (п44.4) — картинка замість слова на кнопці зі своєю підказкою: назва лише в aria-label, без title,
 // щоб наведення на картинку показувало підказку кнопки (ефект предмета), а не саму назву.
 export function itemIconHtml(id: ItemIconId, size: number, cls = 'itm-icon', decorative: boolean | 'label' = false): string {
-  const name = attr(itemName(id));
+  const name = attr(itemText(id));
   return (
     '<span class="' +
     cls +

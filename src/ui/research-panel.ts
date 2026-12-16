@@ -23,17 +23,14 @@ import {
   LEVEL_THRESHOLDS,
   MAX_SCIENTIST_LEVEL,
   SCIENTIST_SPECS,
-  SPEC_NAMES,
   type Scientist,
   type ScientistSpec,
-  missingTrophies,
-  projectName,
   startProject,
   LAB_EXTENSION_PROJECT,
   type ProjectDef,
   type ProjectId,
 } from '../core/research';
-import { ALL_BREW_IDS, BREW_LEVEL, FAST_BREW_LEVEL, WORKSHOP_CATALOG } from '../core/workshop';
+import { ALL_BREW_IDS, BREW_LEVEL, FAST_BREW_LEVEL } from '../core/workshop';
 import { MECHANIC_TICKS_CUT, alchemyLevel } from '../core/base';
 import { salaryPct, sciencePrice } from '../core/campaign';
 import type { Party } from '../core/save';
@@ -42,6 +39,7 @@ import { iconSvgHtml, type IconName } from './icons';
 import { trophyListText } from './workshop-panel';
 import { daysText } from './text';
 import { t } from './i18n';
+import { itemText, projectText, scientistNameText, specText, trophyLackText } from './core-names';
 import { portraitHtml } from './portrait';
 import { projectPicHtml } from './project-icon';
 
@@ -70,7 +68,7 @@ export function specEffectText(s: Scientist, cauldron = 1): string {
   const known = ALL_BREW_IDS.filter((id) => BREW_LEVEL[id] <= level);
   // п29.10 (ADR-0244): з «Димовою шашкою» рецептів чотири — усі разом коротко (рядок штату в наповненій картці не росте)
   const recipes =
-    known.length === ALL_BREW_IDS.length ? t('lab.allRecipes') : known.map((id) => '«' + WORKSHOP_CATALOG[id].name + '»').join(', ');
+    known.length === ALL_BREW_IDS.length ? t('lab.allRecipes') : known.map((id) => t('lab.recipe', { name: itemText(id) })).join(', ');
   return t('lab.brews', { recipes }) + (level >= FAST_BREW_LEVEL ? t('lab.brewsFast') : '') + (cauldron < 1 ? t('lab.needAlchemy') : '');
 }
 
@@ -111,9 +109,9 @@ export function startBlockReason(party: Party, def: ProjectDef): string | null {
   if (r.completed.includes(def.id)) return t('lab.done');
   if (r.active.some((p) => p.id === def.id)) return t('lab.inWork');
   if (def.prerequisite !== undefined && !r.completed.includes(def.prerequisite))
-    return t('lab.first', { name: projectName(def.prerequisite) });
+    return t('lab.first', { name: projectText(def.prerequisite) });
   if (r.active.length >= r.slots) return t('lab.noSlot', { n: r.active.length, max: r.slots });
-  const lack = missingTrophies(r.trophies, def.trophies); // п18.5: ключові протоколи — трофеї на вході
+  const lack = trophyLackText(r.trophies, def.trophies); // п18.5: ключові протоколи — трофеї на вході
   if (lack !== undefined) return lack;
   const price = sciencePrice(def.cost, party.campaign.preset);
   if (party.econ.money < price) return t('base.poor');
@@ -127,8 +125,8 @@ export function projectState(party: Party, def: ProjectDef): { text: string; cls
   const a = r.active.find((p) => p.id === def.id);
   if (a !== undefined) return { text: t('lab.running', { pct: runPct(a.invested, def.points) }), cls: 'run' };
   if (def.prerequisite !== undefined && !r.completed.includes(def.prerequisite))
-    return { text: t('lab.after', { name: projectName(def.prerequisite) }), cls: 'lock' };
-  if (missingTrophies(r.trophies, def.trophies) !== undefined) return { text: t('lab.lackTrophies'), cls: 'lock' };
+    return { text: t('lab.after', { name: projectText(def.prerequisite) }), cls: 'lock' };
+  if (trophyLackText(r.trophies, def.trophies) !== undefined) return { text: t('lab.lackTrophies'), cls: 'lock' };
   return { text: t('lab.cr', { n: sciencePrice(def.cost, party.campaign.preset) }), cls: '' };
 }
 const runPct = (invested: number, points: number): string => t('base.pct', { n: Math.floor((invested / points) * 100) });
@@ -186,13 +184,13 @@ function staffHtml(party: Party, st: LabCardState, busy: boolean): string {
       '" id="rc-sci-' +
       esc(s.id) +
       '" aria-label="' +
-      esc(s.name + ', ' + SPEC_NAMES[s.spec] + ' ' + scientistLevel(s)) +
+      esc(scientistNameText(s.name) + ', ' + specText(s.spec) + ' ' + scientistLevel(s)) +
       '" aria-expanded="' +
       (st.staff === s.id) +
       '">' +
       portraitHtml(s.id, STAFF_AVATAR) +
       '<span class="rc-lvl">' +
-      SPEC_NAMES[s.spec][0] +
+      specText(s.spec)[0] +
       scientistLevel(s) +
       '</span></button>';
   }
@@ -213,9 +211,9 @@ function staffHtml(party: Party, st: LabCardState, busy: boolean): string {
       '<div class="rc-row" id="sci-spec-' +
       esc(sel.id) +
       '"><b>' +
-      esc(sel.name) +
+      esc(scientistNameText(sel.name)) +
       '</b> · ' +
-      SPEC_NAMES[sel.spec] +
+      specText(sel.spec) +
       ' ' +
       scientistLevel(sel) +
       ' · ' +
@@ -250,10 +248,10 @@ function staffHtml(party: Party, st: LabCardState, busy: boolean): string {
       '"' +
       (busy || poor ? ' disabled' : '') +
       ' title="' +
-      esc(SPEC_NAMES[spec] + ': ' + specHint(spec)) +
+      esc(specText(spec) + ': ' + specHint(spec)) +
       '">' +
       iconSvgHtml('tech', 'btn-icon') + // п27.7 (ADR-0226, 245 (г)): іконка ADR-0117, підпис — дрібніший (index.html)
-      SPEC_NAMES[spec] +
+      specText(spec) +
       '</button>';
   }
   html += '</div>';
@@ -274,7 +272,7 @@ function activeHtml(party: Party): string {
     // назва і «X з P · ще ≈ D» — одним рядком, смуга — під ним (аудит PR #577: чотири протоколи в роботі на 1024 × 768)
     html +=
       '<div class="rc-run"><div class="rc-run-t"><span>' +
-      esc(projectName(a.id)) +
+      esc(projectText(a.id)) +
       '</span><span class="meta">' +
       t('lab.progress', { n: a.invested, max: points }) +
       ' · ' +
@@ -293,7 +291,7 @@ function detailHtml(party: Party, def: ProjectDef, busy: boolean): string {
   const flow = r.scientists.reduce((sum, s) => sum + scientistPoints(s), 0);
   let html =
     '<div class="rc-detail"><div><b>' +
-    esc(def.name) +
+    esc(projectText(def.id)) +
     '</b> <span class="sci-badge ' +
     st.cls +
     '">' +
@@ -357,9 +355,9 @@ export function labCardHtml(party: Party, st: LabCardState, busy: boolean, actio
       '" aria-pressed="' +
       (def === pick) +
       '" title="' +
-      esc(def.name) +
+      esc(projectText(def.id)) +
       '" aria-label="' +
-      esc(def.name + ', ' + s.text) +
+      esc(projectText(def.id) + ', ' + s.text) +
       '">' +
       projectPicHtml(def.id, 52) +
       (tier === undefined ? '' : '<span class="rc-tier" aria-hidden="true">' + tier + '</span>') +

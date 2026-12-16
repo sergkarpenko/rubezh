@@ -220,7 +220,7 @@ export function projectName(id: ProjectId): string {
 
 // Стартовий пул імен вчених — фіксований, без RNG (детермінізм), циклічно
 // з суфіксом номера за прецедентом ростеру (squad.ts).
-const SCIENTIST_NAMES = [
+export const SCIENTIST_NAMES = [
   'Зінаїда',
   'Ярослав',
   'Меланія',
