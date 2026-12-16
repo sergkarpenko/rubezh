@@ -140,7 +140,7 @@ export function squadCardLabel(c: SquadCardView): string {
   // п16.4: «Іван «Крук»» — ім'я з позивним (на картці — позивний, ім'я — у підписі для диктора й підказці)
   // п55.4а (Т.529): ім'я й позивний — мовою інтерфейсу; рід — за українським ім'ям ядра
   const name = unitNameText(c.name);
-  const who = c.callsign === undefined ? name : name + ' «' + callsignText(c.callsign) + '»';
+  const who = c.callsign === undefined ? name : name + ' ' + t('shell.quoted', { s: callsignText(c.callsign) });
   if (c.status === 'down') return who + ': ' + byGender(c.name, t('sq.downM'), t('sq.downF'));
   if (c.status === 'evac') return who + ': ' + t('sq.evac');
   // п34.2 (Т.351, ADR-0267 Т6): броня числом — і в підказці картки та для диктора

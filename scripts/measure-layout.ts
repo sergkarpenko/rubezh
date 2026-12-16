@@ -51,7 +51,13 @@ const browser = await launchChrome({ inter: font === 'inter' });
 const out: Record<string, Record<string, string[] | string>> = {};
 for (const [w, h] of sizes) {
   const touch = w < 900;
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: touch, hasTouch: touch, deviceScaleFactor: 2 });
+  const ctx = await browser.newContext({
+    viewport: { width: w, height: h },
+    isMobile: touch,
+    hasTouch: touch,
+    deviceScaleFactor: 2,
+    locale: 'uk-UA',
+  });
   // ключ — TUTORIAL_STORE_KEY у src/ui/tutorial.ts; 'off' — тумблер «Навчання» вимкнено (ADR-0204)
   await ctx.addInitScript(() => localStorage.setItem('rubezh.settings.tutorial', 'off'));
   const p = await ctx.newPage();

@@ -12,7 +12,7 @@ if (!out) {
 }
 const port = process.env.PORT ?? '4180';
 const browser = await launchChrome();
-const page = await browser.newPage({ viewport: { width: 960, height: 960 }, deviceScaleFactor: Number(scale) });
+const page = await browser.newPage({ viewport: { width: 960, height: 960 }, deviceScaleFactor: Number(scale), locale: 'uk-UA' });
 const errors: string[] = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(`http://localhost:${port}/rubezh/scripts/stand.html?${query}`);

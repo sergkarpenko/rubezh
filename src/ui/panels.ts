@@ -10,17 +10,7 @@ import { dayLevel, paintDaylight } from './daylight';
 import { hireCutPct, sensorRadar } from '../core/base';
 import { gateKeyDone, gateOpen } from '../core/assault';
 import { heartOpen } from '../core/second-goal';
-import {
-  SENSOR_RANGE,
-  TICK_MINUTES,
-  WORLD_W,
-  chebyshevWrap,
-  detectedProbes,
-  geoClock,
-  geoDay,
-  missionTargets,
-  type Probe,
-} from '../core/geo';
+import { SENSOR_RANGE, TICK_MINUTES, WORLD_W, chebyshevWrap, detectedProbes, geoDay, missionTargets, type Probe } from '../core/geo';
 import {
   FIGHTER_MAX_HP,
   FIGHTER_REPAIR_COST,
@@ -83,7 +73,7 @@ import { portraitCell, portraitHtml } from './portrait';
 import { weaponIconHtml, weaponIdOf } from './weapon-icon';
 import { itemTileInner, itemTileLabel } from './item-toggle';
 import { rankOf } from '../core/career';
-import { bioText, callsignText, itemText, rankText, soldierNameText } from './core-names';
+import { bioText, callsignText, clockText, itemText, rankText, soldierNameText } from './core-names';
 import { careerPathHtml, chevronHtml, roleLabel } from './roles';
 import { GCELL } from './grid';
 import { geoEventText, type LogCat } from './journal';
@@ -333,7 +323,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     });
     if (ga !== null) drawAnimFrame(ctx, ga, deps.geoAnimNow(), GCELL, 0, cv.width, cv.height);
 
-    el('clock').textContent = geoClock(party.geo);
+    el('clock').textContent = clockText(party.geo);
     const busy = deps.inBattle() || inAirCombat(party);
     el<HTMLButtonElement>('btn-tick').disabled = busy || deps.isGameOver();
     el<HTMLButtonElement>('btn-day').disabled = busy || deps.isGameOver();
@@ -772,7 +762,7 @@ export function createPanels(deps: PanelsDeps): Panels {
         portraitHtml(s.id, ROSTER_AVATAR) + // п21.4 (ADR-0178): мальований бюст у кільці кольору бійця; шолом — запасний
         '<span class="s-name">' +
         soldierNameText(s.name) +
-        (career ? ' <span class="s-call">«' + callsignText(career.callsign) + '»</span>' : '') +
+        (career ? ' <span class="s-call">' + t('shell.quoted', { s: callsignText(career.callsign) }) + '</span>' : '') +
         '</span>' +
         (career ? chevronHtml(rank) + '<span class="s-rank">' + rankText(rank) + '</span>' : '') +
         (role !== '' ? '<span class="s-role' + (career?.role === null ? ' s-norole' : '') + '">' + role + '</span>' : '') +

@@ -15,6 +15,7 @@ import { el } from './dom';
 import { esc } from './enemy-menu';
 import { storySceneUrl } from './story-card';
 import { t, type Key } from './i18n';
+import { retext } from './relang';
 import { START_UK } from './i18n/uk/start';
 import logoUrl from '../../assets/logo.webp';
 import startBgUrl from '../../assets/start-bg.webp';
@@ -38,6 +39,7 @@ export interface ScreensDeps {
   onSave(): void; // Т.128 (ADR-0117): «Збереження» — вікно зі слотами (було вкладкою «Система»)
   hasUnsavedChanges(): boolean; // зміни після останнього збереження (ADR-0026: сейв лише вручну)
   onExitToStart(): void; // вихід на стартовий екран (після підтвердження, якщо потрібно)
+  onOtherLang?(): void; // п55.7 (ADR-0301 п. 2): посилання з назвою іншої мови в рядку версії; без залежності посилання немає
 }
 
 export interface Screens {
@@ -48,6 +50,7 @@ export interface Screens {
   closeMenu(): void;
   requestExit(): void; // Т.58: вихід на стартовий екран з підтвердженням, якщо є незбережені дії (меню і екран перемоги)
   render(): void; // синхронізувати стани пунктів (наприклад, «Продовжити»)
+  relang(): void; // п55.7: тексти екранів мовою інтерфейсу (обробники й стан лишаються)
 }
 
 // Контент стартового екрана (конкатенація рядків — стиль шару відображення,
@@ -62,7 +65,7 @@ export interface Screens {
 // у центрі — темний просвіт кільця кадру Б1, меню lower-center, версія
 // внизу). Діалоги лишаються панелями .panel.screen-dialog з 9-slice (П14.6)
 // і тут не зачіпаються.
-function startScreenHtml(version: string): string {
+function startScreenHtml(version: string, otherLang: boolean): string {
   return (
     '<div class="start-box">' +
     // Т.93 (рішення власника 21.11.2026): пояснення невдалого «Продовжити» — банер угорі екрана,
@@ -84,6 +87,10 @@ function startScreenHtml(version: string): string {
     // Т.218 (рішення власника «7 віх, кнопка на старті»): сценарії для перевірки — посилання в рядку
     // версії, щоб не міняти висоту меню стартового екрана (гейти низьких вікон Т.94, Т.96)
     ` · <button id="btn-start-scenarios" class="start-link" title="${t('start.scenariosTitle')}">${t('start.scenarios')}</button>` +
+    // п55.7 (Т.532, ADR-0301 п. 2, макет t526/mock-lang.jpg): назва іншої мови її мовою — після «Сценаріїв»
+    (otherLang
+      ? ` · <button id="btn-start-lang" class="start-link" lang="${t('lang.otherCode')}" title="${t('lang.otherTitle')}">${t('lang.other')}</button>`
+      : '') +
     '</p>' +
     '</div>'
   );
@@ -252,7 +259,8 @@ export function createScreens(deps: ScreensDeps): Screens {
   const exitConfirm = el('exit-confirm');
   const topbar = el('topbar');
   const layout = el('layout');
-  startScreen.innerHTML = startScreenHtml(deps.version);
+  const startHtml = (): string => startScreenHtml(deps.version, deps.onOtherLang !== undefined);
+  startScreen.innerHTML = startHtml();
   // П14.7 (ADR-0072/0071): фон стартового екрана — assets/start-bg.webp; з Т.221 (ADR-0177) — картина
   // Gemini «Б. Портал над затокою» (scripts/assets/convert_start_t221.py, WebP q82, 1376×768), до того —
   // кадр Б1 «Лінія оборони». URL — з vite-імпорту (base-аварійний); це
@@ -357,6 +365,8 @@ export function createScreens(deps: ScreensDeps): Screens {
     deps.onExitToStart();
   }
 
+  const otherLang = deps.onOtherLang;
+  if (otherLang) el('btn-start-lang').onclick = otherLang;
   el('btn-start-new').onclick = () => {
     newGameDialog.classList.remove('hidden');
   };
@@ -460,5 +470,14 @@ export function createScreens(deps: ScreensDeps): Screens {
     closeMenu,
     requestExit,
     render,
+    relang: () => {
+      retext(startScreen, startHtml());
+      retext(newGameDialog, newGameDialogHtml());
+      retext(scenarioDialog, scenarioDialogHtml());
+      retext(gameMenu, gameMenuHtml());
+      retext(exitConfirm, exitConfirmHtml());
+      document.getElementById('start-logo-img')?.setAttribute('alt', t('start.logo'));
+      render();
+    },
   };
 }

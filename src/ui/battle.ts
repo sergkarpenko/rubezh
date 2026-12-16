@@ -39,7 +39,7 @@ import { OP_SLUG, OP_VIEW, battleKindLabel } from './battle-op';
 import { t } from './i18n';
 import { errorText, ruleUiText } from './rule-text';
 import { COMBAT_UK } from './i18n/uk/combat';
-import { callsignText, probeKindText, rankText, soldierNameText, unitNameText, weaponNameText } from './core-names';
+import { callsignText, clockText, probeKindText, rankText, soldierNameText, unitNameText, weaponNameText } from './core-names';
 import { pathLabelScale, unitFigure, type LabelArea } from '../core/render-core';
 import { squadSize } from '../core/research';
 import { awardTrophies } from '../core/research';
@@ -124,7 +124,7 @@ import {
 } from '../core/combat';
 import { TILE_KEY, fireModeHint, plantHint } from './toolbar';
 import { reachableCells, sideVisibleCells } from '../core/map';
-import { geoClock, geoDay } from '../core/geo';
+import { geoDay } from '../core/geo';
 import type { Party } from '../core/save';
 import {
   drawAnimFrame,
@@ -1057,7 +1057,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // чий хід (активний юніт HP/AP — з Т.130 у картках смуги загону). Час геосцени стоїть (ADR-0026: місія
     // не переривається) — показуємо його як «заморожено».
     el('bctx-kind').textContent = battleKindLabel(mission.briefing); // п53.10 (Т.512): таблиця OP_VIEW
-    el('bctx-time').textContent = t('ctx.frozen', { clock: geoClock(deps.getParty().geo) });
+    el('bctx-time').textContent = t('ctx.frozen', { clock: clockText(deps.getParty().geo) });
     // Т.33: поки плашка ходу демонів на екрані — хід ще їхній (стан ядра вже передав хід загону)
     el('bctx-turn').textContent =
       plate?.acting === true

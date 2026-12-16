@@ -298,7 +298,7 @@ export function loadoutHtml(party: Party, squad: readonly Unit[], brief: Mission
       '<span class="lo-name"><b>' +
       esc(soldierNameText(s.name)) +
       '</b>' +
-      (career ? ' <span class="meta">«' + esc(callsignText(career.callsign)) + '»</span>' : '') +
+      (career ? ' <span class="meta">' + esc(t('shell.quoted', { s: callsignText(career.callsign) })) + '</span>' : '') +
       '</span><span class="lo-hp' +
       (s.hp * 2 < s.maxHp ? ' low' : '') +
       '" title="HP ' +

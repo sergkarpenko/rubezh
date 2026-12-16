@@ -14,7 +14,8 @@
 import { el } from './dom';
 import { THEMES, type ThemeId } from './theme';
 import { CANVAS_PALETTES } from '../core/canvas-palette';
-import { t, type Key } from './i18n';
+import { t, type Key, type Lang } from './i18n';
+import { retext } from './relang';
 import { START_UK } from './i18n/uk/start';
 
 // Мінімальний інтерфейс тумблера звуку: стан і персист живуть в аудіо-модулі
@@ -47,7 +48,18 @@ export interface SettingsDeps {
   // п28.4 (ADR-0231): секція «Тема» — три кнопки; стан і персист (rubezh.settings.theme) — у модулі тем
   // (src/ui/theme.ts). Без залежності секції немає (тести вікна без тем)
   theme?: SettingsTheme;
+  // п55.7 (Т.532, ADR-0301 п. 2): перший розділ «Мова · Language» — дві кнопки, як «Тема»; стан і персист — у i18n.ts,
+  // перемальовування інтерфейсу — у main.ts. Без залежності розділу немає (тести вікна без мови)
+  lang?: SettingsLang;
 }
+
+export interface SettingsLang {
+  current(): Lang;
+  set(next: Lang): void;
+}
+
+/** Мови в порядку кнопок перемикача; назва мови — її власною мовою (однакова в обох інтерфейсах). */
+const LANGS: readonly Lang[] = ['uk', 'en'];
 
 export interface SettingsTheme {
   current(): ThemeId;
@@ -75,12 +87,13 @@ export interface Settings {
   close(): void;
   isOpen(): boolean;
   render(): void; // синхронізувати підписи (стан живе в аудіо-модулі)
+  relang(): void; // п55.7: тексти вікна мовою інтерфейсу (обробники й стан лишаються)
 }
 
 // Контент вікна (конкатенація рядків — стиль шару відображення, патерн
 // screens.ts). Формат розширювальний (ADR-0065): нові опції — нові секції
 // з id префіксу settings-, без змін каркасу вікна.
-function settingsHtml(tutorial: boolean, music: boolean, theme: boolean): string {
+function settingsHtml(tutorial: boolean, music: boolean, theme: boolean, langs: boolean): string {
   // п48.3 (Т.467, ADR-0288 C; рішення власника «Усі 3 · місц. час · фаза»): описи під розділами прибрано — опис
   // лишається підказкою заголовка (title), а внизу вікна — один рядок SETTINGS_NOTE
   // note — рядки словника без лапок і «<», тож в атрибут — без екранування
@@ -90,6 +103,16 @@ function settingsHtml(tutorial: boolean, music: boolean, theme: boolean): string
     '<h2>' +
     t('start.settings') +
     '</h2>' +
+    (langs
+      ? h3('lang.title', 'lang.note') +
+        '<div id="settings-lang" role="group" aria-label="' +
+        t('lang.title') +
+        '">' +
+        LANGS.map((l) => '<button type="button" id="settings-lang-' + l + '" aria-pressed="false">' + t(`lang.${l}`) + '</button>').join(
+          ''
+        ) +
+        '</div>'
+      : '') +
     h3('settings.sound', 'settings.soundNote') +
     '<button id="settings-sound">' +
     toggleText('settings.sound', true) +
@@ -152,7 +175,9 @@ function themeSwatchStyle(id: ThemeId): string {
 
 export function createSettings(deps: SettingsDeps): Settings {
   const dialog = el('settings-dialog');
-  dialog.innerHTML = settingsHtml(deps.tutorial !== undefined, deps.music !== undefined, deps.theme !== undefined);
+  const html = (): string =>
+    settingsHtml(deps.tutorial !== undefined, deps.music !== undefined, deps.theme !== undefined, deps.lang !== undefined);
+  dialog.innerHTML = html();
   const soundBtn = el<HTMLButtonElement>('settings-sound');
   const ambientBtn = el<HTMLButtonElement>('settings-ambient');
   const motionNote = el('settings-motion-note');
@@ -167,6 +192,8 @@ export function createSettings(deps: SettingsDeps): Settings {
     if (tutorialBtn !== null && deps.tutorial) tutorialBtn.textContent = toggleText('settings.tutorial', deps.tutorial.enabled());
     const cur = deps.theme?.current();
     for (const th of THEMES) document.getElementById('settings-theme-' + th.id)?.setAttribute('aria-pressed', String(th.id === cur));
+    const lang = deps.lang?.current();
+    for (const l of LANGS) document.getElementById('settings-lang-' + l)?.setAttribute('aria-pressed', String(l === lang));
   }
 
   function open(): void {
@@ -217,6 +244,15 @@ export function createSettings(deps: SettingsDeps): Settings {
         render();
       };
     }
+  // п55.7: кнопка мови — інтерфейс перемальовується одразу, вікно лишається відкритим
+  const langDep = deps.lang;
+  if (langDep)
+    for (const l of LANGS) {
+      el<HTMLButtonElement>('settings-lang-' + l).onclick = () => {
+        langDep.set(l);
+        render();
+      };
+    }
   el('settings-close').onclick = close;
 
   return {
@@ -224,5 +260,9 @@ export function createSettings(deps: SettingsDeps): Settings {
     close,
     isOpen: () => !dialog.classList.contains('hidden'),
     render,
+    relang: () => {
+      retext(dialog, html());
+      render();
+    },
   };
 }

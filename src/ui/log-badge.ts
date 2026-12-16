@@ -24,6 +24,7 @@
 // Вкладки «Журнал» більше немає; поза боєм значок — завжди (`log-badged`), у бою — смуга, як на `main`.
 
 import { el } from './dom';
+import { t } from './i18n';
 
 // Лічильник нових записів: понад 99 — «99+».
 export function badgeText(n: number): string {
@@ -65,17 +66,17 @@ export function createLogBadge(deps: LogBadgeDeps): LogBadge {
 
   const isOpen = (): boolean => journal.classList.contains('expanded');
 
-  const expandTitle = expand.title;
+  // п55.7 (Т.532): підписи — мовою інтерфейсу на мить синхронізації (перемикання мови — `sync()`)
   function label(): void {
     const open = isOpen();
     // поза боєм — «✕» (рішення власника Т.268: закриття — ✕); у бою — як на `main`
-    expand.textContent = open ? (badged ? '✕' : 'Згорнути') : 'Розгорнути';
+    expand.textContent = open ? (badged ? '✕' : t('shell.collapse')) : t('shell.expand');
     if (badged && open) {
-      expand.setAttribute('aria-label', 'Закрити журнал');
-      expand.title = 'Закрити журнал';
+      expand.setAttribute('aria-label', t('shell.closeJournal'));
+      expand.title = t('shell.closeJournal');
     } else {
       expand.removeAttribute('aria-label');
-      expand.title = expandTitle;
+      expand.title = t('shell.expandTitle');
     }
     expand.setAttribute('aria-expanded', String(open));
   }
@@ -110,12 +111,12 @@ export function createLogBadge(deps: LogBadgeDeps): LogBadge {
       num.classList.toggle('hidden', n === 0);
     }
     if (item !== null) {
-      item.title = n > 0 ? 'Журнал: нових записів — ' + n : 'Журнал';
+      item.title = n > 0 ? t('shell.logNews', { n }) : t('shell.journal');
       item.setAttribute('aria-label', item.title);
     }
     menu.classList.toggle('menu-news', n > 0);
     // п40.3 (ADR-0277 п. 9, хвіст 393 (а)): крапку на «Меню» чує й зчитувач
-    if (n > 0) menu.setAttribute('aria-label', 'Меню: є нові записи журналу');
+    if (n > 0) menu.setAttribute('aria-label', t('shell.menuNews'));
     else menu.removeAttribute('aria-label');
   }
 

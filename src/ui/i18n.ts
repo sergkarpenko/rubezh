@@ -1,7 +1,8 @@
 // п55.2 (Т.527, ADR-0301 п. 7–8, 11): модуль перекладу без бібліотеки — `t(ключ, параметри)`, `{назва}` у рядку
 // замінює параметр, множина — `Intl.PluralRules` мови. Словники — за ділянками (`./i18n/<мова>/<ділянка>.ts`):
-// тип ключів задає `uk`, `en` оголошено як `Dict<…>` — пропущений чи зайвий ключ ловить tsc. Мова — не в сейві;
-// до п55.7 гравцеві перемикача немає: англійська — лише параметром адреси `?lang=en` (перевірки й прев'ю).
+// тип ключів задає `uk`, `en` оголошено як `Dict<…>` — пропущений чи зайвий ключ ловить tsc. Мова — не в сейві:
+// п55.7 (Т.532, ADR-0301 п. 1–2) — вибір гравця в `localStorage` (`rubezh.settings.lang`), інакше мова браузера;
+// `?lang=en` / `?lang=uk` — понад усе (перевірки й прев'ю).
 
 import { START_UK } from './i18n/uk/start';
 import { START_EN } from './i18n/en/start';
@@ -33,6 +34,8 @@ import { GUIDE_UK } from './i18n/uk/guide';
 import { GUIDE_EN } from './i18n/en/guide';
 import { HELP_UK } from './i18n/uk/help';
 import { HELP_EN } from './i18n/en/help';
+import { SHELL_UK } from './i18n/uk/shell';
+import { SHELL_EN } from './i18n/en/shell';
 
 export type Lang = 'uk' | 'en';
 
@@ -64,6 +67,7 @@ const UK = {
   ...STORY_UK,
   ...GUIDE_UK,
   ...HELP_UK,
+  ...SHELL_UK,
 };
 const DICTS: Readonly<Record<Lang, Dict<typeof UK>>> = {
   uk: UK,
@@ -82,6 +86,7 @@ const DICTS: Readonly<Record<Lang, Dict<typeof UK>>> = {
     ...STORY_EN,
     ...GUIDE_EN,
     ...HELP_EN,
+    ...SHELL_EN,
   },
 };
 
@@ -97,10 +102,37 @@ export function lang(): Lang {
   return current;
 }
 
-/** Мова інтерфейсу й `<html lang>`; у п55.2 її ставить лише `initLang` (перемикач гравцеві — п55.7). */
+/** Мова інтерфейсу й `<html lang>`; перемальовує інтерфейс той, хто перемикає (`main.ts`, п55.7). */
 export function setLang(next: Lang): void {
   current = next;
   if (typeof document !== 'undefined') document.documentElement.lang = next;
+}
+
+/** п55.7 (ADR-0301 п. 1): ключ вибору мови гравцем — поза сейвом, як інші `rubezh.settings.*`. */
+export const LANG_KEY = 'rubezh.settings.lang';
+
+/** Мова браузера за першою мовою списку: `en…` — англійська, інше — українська (ADR-0301 п. 1). */
+export function langFromBrowser(languages: readonly string[]): Lang {
+  return /^en\b/i.test(languages[0] ?? '') ? 'en' : 'uk';
+}
+
+/** Збережений вибір гравця; немає чи сховище недоступне — null. */
+function storedLang(): Lang | null {
+  try {
+    const v = localStorage.getItem(LANG_KEY);
+    return v === 'en' || v === 'uk' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Запам'ятати вибір гравця (помилку сховища — тихо, як інші налаштування). */
+export function storeLang(next: Lang): void {
+  try {
+    localStorage.setItem(LANG_KEY, next);
+  } catch {
+    /* сховище недоступне — мова лише на цей запуск */
+  }
 }
 
 /** `?lang=en` / `?lang=uk` у рядку адреси; інше — null (мова за замовчуванням). */
@@ -109,9 +141,9 @@ export function langFromSearch(search: string): Lang | null {
   return v === 'en' || v === 'uk' ? v : null;
 }
 
-/** Мова на старті застосунку: до п55.7 — лише параметр адреси, інакше українська (ADR-0301 п. 2). */
-export function initLang(search: string): Lang {
-  setLang(langFromSearch(search) ?? 'uk');
+/** Мова на старті застосунку: параметр адреси, далі вибір гравця, далі мова браузера (ADR-0301 п. 1–2). */
+export function initLang(search: string, languages: readonly string[] = []): Lang {
+  setLang(langFromSearch(search) ?? storedLang() ?? langFromBrowser(languages));
   return current;
 }
 

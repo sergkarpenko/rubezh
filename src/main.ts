@@ -11,7 +11,7 @@
 
 import { baseTick, hireCutPct, sensorRadar } from './core/base';
 import { tabStop } from './ui/tab-stop';
-import { advanceTime, geoClock, geoDay } from './core/geo';
+import { advanceTime, geoDay } from './core/geo';
 import { SCENARIOS, scenarioParty, type ScenarioId } from './core/scenarios';
 import { chooseBranch, chooseRole, hireSoldier, hospitalTick, isBankrupt, readySoldiers, careerOf } from './core/squad';
 import { completeAssault } from './core/assault';
@@ -60,9 +60,9 @@ import { initGoalStrip } from './ui/goal-strip';
 import { createBattleUI, evacConfirmText, type BattleUIState } from './ui/battle';
 import { createLoadout, type BriefTarget } from './ui/loadout';
 // П13.2 (ADR-0066): вертикальний тулбар бойових дій збоку — модуль src/ui/toolbar.ts.
-import { createToolbar } from './ui/toolbar';
+import { createToolbar, relangToolbar } from './ui/toolbar';
 import { cellFromPoint, createInput } from './ui/input';
-import { closeRegionCard, initRegionCard, openRegionCard, regionAtPoint } from './ui/region-card';
+import { closeRegionCard, initRegionCard, openRegionCard, regionAtPoint, relangRegionKeys } from './ui/region-card';
 import { closeMapMenu, initMapMenu, objectAtPoint, openMapMenu, renderMapMenu } from './ui/map-menu';
 import { FULL_VIEW, attachFieldZoom, cellAt } from './ui/field-zoom';
 // П6.7 (ADR-0029): векторні спрайти — чисті функції малювання шару відображення.
@@ -104,16 +104,19 @@ import { initPanelFrame, setPanelFrameTheme } from './ui/panel-frame';
 import { createTheme } from './ui/theme';
 import { decorateIcons, decorateTabButtons } from './ui/tab-icons';
 import { keepBattleInView } from './ui/battle-view';
-import { initLang, t } from './ui/i18n';
-import { unitNameText } from './ui/core-names';
+import { initLang, lang, setLang, storeLang, t, type Lang } from './ui/i18n';
+import { applyStaticTexts } from './ui/relang';
+import { callsignText, clockText, presetText, soldierNameText, unitNameText } from './ui/core-names';
 
 // пR.2 (ADR-0037): масштаб сітки (GCELL/BCELL) — спільний модуль src/ui/grid.ts.
 
 // п53.12: стан шару застосунку — один явний об'єкт (src/ui/app-state.ts) замість змінних модуля.
 const app = createAppState();
 
-// п55.2 (Т.527, ADR-0301 п. 2): мова інтерфейсу — до першого рендера; до п55.7 англійська — лише за `?lang=en`
-initLang(location.search);
+// п55.2 (Т.527, ADR-0301 п. 2): мова інтерфейсу — до першого рендера; п55.7 (Т.532, п. 1) — `?lang=`, вибір гравця, мова браузера
+initLang(location.search, navigator.languages);
+applyStaticTexts(document); // п55.7: статичні тексти `index.html` — мовою інтерфейсу (українською — ті самі)
+document.title = t('doc.title');
 
 // П6.12 (ADR-0031), П14.2 (ADR-0072) і далі: ассети канви — ліниве завантаження (src/ui/canvas-assets.ts).
 // Реєструється ДО першого рендера (TDZ/порядок оголошень, урок у docs/workflow.md).
@@ -266,7 +269,8 @@ function stopLines(p: Party, stop: StopFacts): string[] {
   for (const id of stop.recovered) {
     const s = p.roster.soldiers.find((u) => u.id === id);
     const c = careerOf(p.roster, id);
-    if (s !== undefined) out.push('У строю: ' + s.name + (c ? ' «' + c.callsign + '»' : ''));
+    if (s !== undefined)
+      out.push(t('main.onDuty', { name: soldierNameText(s.name) + (c ? ' ' + t('shell.quoted', { s: callsignText(c.callsign) }) : '') }));
   }
   return out;
 }
@@ -733,7 +737,7 @@ function partyTick(): void {
   }
   if (!app.gameOver && isBankrupt(p.econ, p.roster, p.campaign.preset, p.campaign.regions, hireCutPct(p.base))) {
     app.gameOver = true;
-    journal('✗ Банкрутство: немає боєготових оперативників і кредитів на вербування — партію програно.', 'lose', 'econ');
+    journal(t('main.bankrupt'), 'lose', 'econ');
   }
 
   // п18.3 (ADR-0153 п. 13): загроза кампанії; 100 — поразка, гру зупинено, як банкрутство
@@ -749,7 +753,7 @@ function afterCampaign(p: Party): void {
   storyTick(p, p.story); // п27.2 (ADR-0221): сюжетні картки — у черзі; показ і вибір — п27.3 (src/ui/story-card.ts)
   if (!app.gameOver && p.campaign.status === 'поразка') {
     app.gameOver = true;
-    journal('✗ Загроза Розриву досягла 100 — партію програно.', 'lose');
+    journal(t('main.threatLost'), 'lose');
   }
   startPendingAssault(p); // п18.4 (ADR-0156): поріг 60 / 75 / 90 — штурм бази одразу
 }
@@ -889,9 +893,7 @@ function startNewParty(seed: number, preset: DifficultyPreset = 'норма'): v
   app.party = newParty(seed, preset);
   app.screens?.showGame();
   renderAll();
-  journal(
-    'Нова партія (сід ' + seed + ', складність «' + app.party.campaign.preset + '»). Рухайте час — сенсорна сітка шукає зонди Розриву.'
-  );
+  journal(t('main.newParty', { seed, preset: presetText(app.party.campaign.preset) }));
 }
 
 // Т.218 (рішення власника «7 віх, кнопка на старті»): сценарій для перевірки — партію з фіксованого
@@ -916,7 +918,12 @@ function startScenario(id: ScenarioId): boolean {
   app.checkpoint = progressSnapshot(app.party);
   const sc = SCENARIOS.find((s) => s.id === id);
   journal(
-    `Сценарій «${sc?.title ?? id}» (сід ${sc?.seed ?? '?'}, складність «${p.campaign.preset}», доба ${geoDay(p.geo)}): партію до віхи довів бот.`
+    t('main.scenario', {
+      title: sc === undefined ? id : t(`scenario.${sc.id}.title`),
+      seed: sc?.seed ?? '?',
+      preset: presetText(p.campaign.preset),
+      day: geoDay(p.geo),
+    })
   );
   return true;
 }
@@ -983,7 +990,7 @@ if (typeof document !== 'undefined') {
     );
     renderAll(); // журнал пише рядки подій прогону — плашка бере ті самі
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- п53.3: прогін міг відкрити бій (ui.mission) — звуження tsc після виклику не скидає
-    if (stop !== null && ui.mission === null && !app.gameOver) app.stopBanner?.show(geoClock(p.geo), stopLines(p, stop));
+    if (stop !== null && ui.mission === null && !app.gameOver) app.stopBanner?.show(clockText(p.geo), stopLines(p, stop));
   };
   el('btn-day').onclick = () => runClock('day');
   el('btn-event').onclick = () => runClock('event');
@@ -1043,7 +1050,7 @@ if (typeof document !== 'undefined') {
     if (second) enterSecondGoal(app.party);
     else if (third) enterThirdGoal(app.party);
     app.victoryDismissed = !second && !third; // ранні сейви «перемога» без мети; після третьої перемоги кнопку сховано (п33.3)
-    journal('Перемогу зафіксовано (рахунок ' + score + '). Партію продовжено.', 'win');
+    journal(t('main.victoryKept', { score }), 'win');
     renderAll();
   };
   // п33.3 (ADR-0265 п. 1, 4): «Тримати місто» після третьої перемоги — місто живе далі, вороги сильнішають з добами
@@ -1052,7 +1059,7 @@ if (typeof document !== 'undefined') {
     const score = victoryScore(app.party).total; // рахунок третьої перемоги — до входу (як «Грати далі»)
     enterHoldCity(app.party);
     app.victoryDismissed = false;
-    journal('Перемогу зафіксовано (рахунок ' + score + '). Партію продовжено.', 'win');
+    journal(t('main.victoryKept', { score }), 'win');
     renderAll();
   };
   // п36.7 (ADR-0270 п. 1): «Зрада в місті» після третьої перемоги — та сама партія, культ і розслідування
@@ -1061,7 +1068,7 @@ if (typeof document !== 'undefined') {
     const score = victoryScore(app.party).total; // рахунок третьої перемоги — до входу (як «Тримати місто»)
     enterBetrayal(app.party);
     app.victoryDismissed = false;
-    journal('Перемогу зафіксовано (рахунок ' + score + '). Партію продовжено.', 'win');
+    journal(t('main.victoryKept', { score }), 'win');
     afterCampaign(app.party); // подія входу — у журнал, картка входу — у чергу
     renderAll();
   };
@@ -1071,7 +1078,7 @@ if (typeof document !== 'undefined') {
     const score = victoryScore(app.party).total; // рахунок останньої перемоги — до входу (як «Зрада в місті»)
     enterSiege(app.party);
     app.victoryDismissed = false;
-    journal('Перемогу зафіксовано (рахунок ' + score + '). Партію продовжено.', 'win');
+    journal(t('main.victoryKept', { score }), 'win');
     afterCampaign(app.party); // подія входу — у журнал, картка входу — у чергу
     renderAll();
   };
@@ -1086,7 +1093,7 @@ if (typeof document !== 'undefined') {
     app.screens?.showGame();
     renderAll();
     // аудит п33.2: рядок журналу — наявний текст нової партії (startNewParty) і погоджене «НГ+1» (ADR-0265 п. 7)
-    journal('Нова партія (сід ' + next.seed + ', складність «' + next.campaign.preset + '»). НГ+' + ngTier(next.campaign) + '.');
+    journal(t('main.newPartyNg', { seed: next.seed, preset: presetText(next.campaign.preset), n: ngTier(next.campaign) }));
   };
   // Т.58 (рішення власника 17.11.2026 «Третя кнопка»): вихід з екрана перемоги — той самий шлях, що «На стартовий екран» у меню
   el('btn-victory-exit').onclick = () => app.screens?.requestExit();
@@ -1131,7 +1138,7 @@ if (typeof document !== 'undefined') {
     try {
       const p = activeParty();
       const s = hireSoldier(p.econ, p.roster, p.campaign.preset, p.campaign.regions, hireCutPct(p.base));
-      journal('+ Вербування: ' + s.name + ' у ростері', '', 'econ');
+      journal(t('main.hired', { name: soldierNameText(s.name) }), '', 'econ');
       renderAll();
     } catch (e) {
       journal('✗ ' + (e as Error).message, 'lose', 'econ');
@@ -1435,7 +1442,26 @@ if (typeof document !== 'undefined') {
         repaintScene();
       },
     },
+    lang: { current: lang, set: (next) => switchLang(next) }, // п55.7: розділ «Мова · Language»; switchLang — нижче
   });
+  // п55.7 (Т.532, ADR-0301 п. 2, EARS 3): мову перемкнено — тексти без перезапуску партії: статичні `index.html`,
+  // розмітка, що будується раз (екрани, «Налаштування», «Як грати», смуга вкладок), і все, що малює renderAll і канва.
+  // Записи журналу, уже написані, лишаються мовою, якою їх написано.
+  const switchLang = (next: Lang): void => {
+    if (next === lang()) return;
+    setLang(next);
+    storeLang(next);
+    document.title = t('doc.title');
+    applyStaticTexts(document);
+    app.screens?.relang();
+    settings.relang();
+    help.relang();
+    app.geoTabs?.relang();
+    relangToolbar(el('btoolbar'));
+    relangRegionKeys();
+    renderAll(); // і число нових на пункті «Журнал» (logBadge.sync) — коли є партія
+    repaintScene();
+  };
   // Т.143 (ADR-0124): «менше руху» змінилось без перезавантаження — цикл зупинено (увімкнулось) чи поновлено
   // (знято, тумблер увімкнено) і сцену перемальовано: без ефектів ambient або з ними; слухач — після createSettings (Т.145)
   reducedMotionQuery?.addEventListener('change', () => {
@@ -1467,6 +1493,7 @@ if (typeof document !== 'undefined') {
     },
     hasUnsavedChanges,
     onExitToStart: exitToStart,
+    onOtherLang: () => switchLang(lang() === 'uk' ? 'en' : 'uk'), // п55.7: «English» / «Українська» на старті
   });
   el('btn-menu').onclick = () => {
     app.topbarOpener = el<HTMLButtonElement>('btn-menu'); // Т.73: запам'ятати кнопку топбара, що відкрила вікно
@@ -1497,5 +1524,5 @@ if (typeof document !== 'undefined') {
   // гравця (журнал старту партії — у startNewParty). Перший візит (П9.1)
   // показує «Як грати» поверх стартового екрана.
   app.screens.showStart();
-  if (!savePanel.isStorageOk()) journal('✗ Сховище недоступне — збереження вимкнено (приватний режим?).', 'lose');
+  if (!savePanel.isStorageOk()) journal(t('main.noStorage'), 'lose');
 }

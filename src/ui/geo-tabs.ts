@@ -72,6 +72,7 @@ export interface GeoTabs {
   reveal(node: Element | null): void;
   // лічильник на кнопці (0 — немає), як у status-tabs.ts до п28.2; підпис — «Доступні дії: N»
   setAttention(id: GeoTabId, count: number, title?: string): void;
+  relang(): void; // п55.7: підписи вкладок мовою інтерфейсу
   sync(inBattle: boolean): void; // стан компоновки після renderAll (бій ↔ геосцена) і зміни медіазапиту
 }
 
@@ -100,6 +101,7 @@ export function createGeoTabs(deps: GeoTabsDeps = {}): GeoTabs {
   const nav = el('geo-tabs');
   nav.replaceChildren();
   const buttons = new Map<GeoTabId, HTMLButtonElement>();
+  const labels = new Map<GeoTabId, HTMLElement>();
   for (const tab of GEO_TABS) {
     const b = document.createElement('button');
     b.type = 'button';
@@ -109,6 +111,7 @@ export function createGeoTabs(deps: GeoTabsDeps = {}): GeoTabs {
     const label = document.createElement('span');
     label.textContent = t(`geoTab.${tab.id}`);
     b.appendChild(label);
+    labels.set(tab.id, label);
     // перемикання пальцем — новий екран з початку (вкладка коротка, шапка липка)
     b.onclick = () => {
       deps.onTab?.();
@@ -214,5 +217,10 @@ export function createGeoTabs(deps: GeoTabsDeps = {}): GeoTabs {
   const topbar = document.getElementById('topbar');
   if (topbar !== null && typeof ResizeObserver !== 'undefined') new ResizeObserver(() => fitMap()).observe(topbar);
   set(current);
-  return { active: () => current, on: () => tabbed, set, reveal, setAttention, sync };
+  // п55.7 (Т.532): мову перемкнено — підписи вкладок наново, підказки значків — з наступним setAttention
+  function relang(): void {
+    for (const [id, label] of labels) label.textContent = t(`geoTab.${id}`);
+    attention.clear();
+  }
+  return { active: () => current, on: () => tabbed, set, reveal, setAttention, sync, relang };
 }

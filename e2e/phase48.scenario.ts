@@ -28,7 +28,8 @@ async function open(page: Page): Promise<void> {
 }
 
 // висота вікна (першої дитини діалогу) на вікні перегляду — виміряне після п48.3 / п48.4 + 2 px (шрифт e2e — DejaVu, e2e/fonts.conf; в описах кроків — вимір з іншим шрифтом)
-const SETTINGS_H: Record<string, number> = { '1366x768': 389, '375x667': 436 };
+// п55.7 (Т.532, ADR-0301 п. 2): «Налаштування» — з першим розділом «Мова · Language» (макет t526/mock-lang.jpg): 451 / 507 + 2 px
+const SETTINGS_H: Record<string, number> = { '1366x768': 453, '375x667': 509 };
 const SCENARIOS_H: Record<string, number> = { '1366x768': 721, '1024x768': 721, '375x667': 1260 };
 
 const WINDOWS = [
@@ -108,7 +109,7 @@ for (const w of WINDOWS) {
           expect(s.style.length, 'кольори смужки задано').toBeGreaterThan(0);
         }
         expect(new Set(m.swatches.map((s) => s.style)).size, 'смужки різних тем різні').toBe(m.themes);
-        expect(m.h, `вікно «Налаштувань» на ${key} вище за виміряне після п48.3`).toBeLessThanOrEqual(SETTINGS_H[key]);
+        expect(m.h, `вікно «Налаштувань» на ${key} вище за виміряне після п55.7`).toBeLessThanOrEqual(SETTINGS_H[key]);
         if (!w.touch) expect(m.scroll, '«Налаштування» прокручуються').toBeLessThanOrEqual(0);
         expect(errors).toEqual([]);
       });

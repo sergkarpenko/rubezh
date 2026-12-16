@@ -131,6 +131,7 @@ for (const win of windows) {
     hasTouch: true,
     isMobile: win.isMobile,
     deviceScaleFactor: 1,
+    locale: 'uk-UA', // п55.7 (ADR-0301 п. 1): мова — за браузером; знімки — українською
   });
   // ключ — TUTORIAL_STORE_KEY у src/ui/tutorial.ts; 'off' — тумблер «Навчання» вимкнено (ADR-0204)
   if (!tutorial) await ctx.addInitScript(() => localStorage.setItem('rubezh.settings.tutorial', 'off'));

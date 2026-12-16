@@ -59,7 +59,7 @@ export const COMBAT_EN: Dict<typeof COMBAT_UK> = {
   'opWord.storm': 'district assault',
   'opWord.stand': 'last stand',
   'res.assault.win': 'ASSAULT REPELLED ✓',
-  'res.assault.lose': 'ASSAULT NOT REPELLED ✗ — lost 30 % of credits and half the roster',
+  'res.assault.lose': 'ASSAULT NOT REPELLED ✗ — lost 30% of credits and half the roster',
   'res.seal.win': 'RIFT IN THE DISTRICT SEALED ✓',
   'res.seal.lose': 'SEAL NOT CLOSED ✗ — retry in a day',
   'res.heart.win': 'RIFT HEART DESTROYED ✓ — SECOND VICTORY',
@@ -144,7 +144,7 @@ export const COMBAT_EN: Dict<typeof COMBAT_UK> = {
   'brief.reinforce': '⚑ Reinforcements: {n} — a rift at the map edge opens after demons’ turn {after}',
   'brief.barrels': '✹ Barrels: a shot or a grenade sets one off like a grenade, neighboring barrels chain',
   'brief.dark': '☾ Darkness: sight {n} cells, lamps light around themselves',
-  'brief.balcony': '▲ Balconies: on a balcony +{v} sight and +{a} % accuracy',
+  'brief.balcony': '▲ Balconies: on a balcony +{v} sight and +{a}% accuracy',
   'brief.shadow':
     '◌ A wraith may be here — invisible until it shoots (then visible to the end of the battle); a fighter right next to it sees it while standing there',
   'brief.courier': 'A hound carries a rune to the rift. Catch it and kill it before it escapes.',

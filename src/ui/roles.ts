@@ -195,9 +195,9 @@ export function roleDialogHtml(career: SoldierCareer): string {
         ROLE_INFO[r].glyph +
         ' ' +
         ROLE_INFO[r].name +
-        ' — «' +
-        ROLE_INFO[r].action +
-        '»</b><span class="meta">' +
+        ' — ' +
+        t('shell.quoted', { s: ROLE_INFO[r].action }) +
+        '</b><span class="meta">' +
         ROLE_INFO[r].desc +
         '</span></button>'
     ).join('') +
