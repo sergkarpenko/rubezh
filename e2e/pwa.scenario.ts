@@ -14,6 +14,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { createParty, serializeParty } from '../src/core/save';
 
 test.use({ serviceWorkers: 'allow' });
+// ADR-0305: файл — по черзі на одному воркері: «аварійний sw.js» підміняє dist/sw.js спільного vite preview, і
+// паралельний тест цього файла отримав би аварійний service worker
+test.describe.configure({ mode: 'default' });
 
 const BG = '#060a14';
 

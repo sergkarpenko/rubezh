@@ -217,15 +217,15 @@ test('п36.1: тумблер «Звук» вимкнено — жодного к
   expect((await audio(page)).contexts).toBe(0);
 });
 
-// «Нові типи ворогів» — Нетрі; «Край» — Порт, Шпилі, Промзона (усі чотири райони)
-const BEDS: readonly (readonly ['kinds' | 'edge', number])[] = [
-  ['kinds', 0],
-  ['edge', 0],
-  ['edge', 1],
-  ['edge', 2],
+// «Нові типи ворогів» — Нетрі; «Край» — Порт, Шпилі, Промзона (усі чотири райони). Район брифінгу — літералом:
+// тести файла йдуть паралельно (fullyParallel, ADR-0305), стану між ними немає
+const BEDS: readonly (readonly ['kinds' | 'edge', number, string])[] = [
+  ['kinds', 0, 'south'],
+  ['edge', 0, 'west'],
+  ['edge', 1, 'north'],
+  ['edge', 2, 'east'],
 ];
-const regionsSeen = new Set<string>();
-for (const [scenario, index] of BEDS) {
+for (const [scenario, index, want] of BEDS) {
   test(`п36.1: фон району в бою — сценарій «${scenario}», ціль ${index + 1}: район брифінгу`, async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(String(e)));
@@ -244,26 +244,19 @@ for (const [scenario, index] of BEDS) {
     await page.locator('#btn-deploy').click();
     const mission = mirror.launch(targets[index]!.id);
     await expect(page.locator('#battle-panel')).toBeVisible();
-    const region = mission.briefing.region;
-    expect(region, 'ціль сценарію на мапі району').toBeDefined();
-    regionsSeen.add(region!);
-    if (region === undefined) {
-      await expect.poll(async () => musicCutoff(await audio(page)), { timeout: 15_000 }).not.toBeNull(); // гру чути — фону все одно нема
-      await page.waitForTimeout(1500);
-      expect(bedView(await audio(page)), 'штурм бази і Брама — без фону району').toBeNull();
-    } else {
-      await expect.poll(async () => bedView(await audio(page)) !== null, { timeout: 10_000 }).toBe(true);
-      const got = bedView(await audio(page))!;
-      // шум — власний району (ясно) або погодний; п36.2 (Т.368, беклог 366 (а)): точна погода брифінгу — оракул `skyOf`
-      const sky = skyOf(mission.briefing)!;
-      const noise = { filter: got.filter, freq: got.freq };
-      expect(noise, `шум фону «${region}», погода «${sky}»`).toEqual(sky === 'clear' ? CLEAR[region]! : WEATHER[sky]);
-      expect([...got.tones].sort((x, y) => x - y)).toEqual(TONES[region]);
-    }
+    expect(mission.briefing.region, 'ціль сценарію на мапі району').toBe(want);
+    await expect.poll(async () => bedView(await audio(page)) !== null, { timeout: 10_000 }).toBe(true);
+    const got = bedView(await audio(page))!;
+    // шум — власний району (ясно) або погодний; п36.2 (Т.368, беклог 366 (а)): точна погода брифінгу — оракул `skyOf`
+    const sky = skyOf(mission.briefing)!;
+    const noise = { filter: got.filter, freq: got.freq };
+    expect(noise, `шум фону «${want}», погода «${sky}»`).toEqual(sky === 'clear' ? CLEAR[want]! : WEATHER[sky]);
+    expect([...got.tones].sort((x, y) => x - y)).toEqual(TONES[want]);
     expect(errors).toEqual([]);
   });
 }
 
 test('п36.1: гейти фону покривають усі чотири райони', () => {
-  expect(regionsSeen.size).toBe(4);
+  // з літералів BEDS — без стану інших тестів (кожен бій звіряє свій район з літералом)
+  expect(new Set(BEDS.map((b) => b[2])).size).toBe(4);
 });
