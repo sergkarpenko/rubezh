@@ -457,6 +457,7 @@ describe('SavePanel: сейв файлом', () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
     try {
       createSavePanel(makeDeps()).exportSlot(1);
+      expect(shared).toHaveLength(1); // синхронно в обробнику натискання (ADR-0303 п. 20)
       await Promise.resolve();
       await Promise.resolve();
       expect(shared.map((f) => f.name)).toEqual(['rubezh-1-Д1.json']);
@@ -507,4 +508,16 @@ describe('SavePanel: сейв файлом', () => {
     expect(memoryStorage.getItem('rubezh.save.3')).toBe(json);
     expect(el('save-note').textContent).toBe('Збережено: слот 3.');
   });
+});
+
+it('SavePanel: вікно закрито з питанням імпорту — наступне відкриття показує слоти (аудит PR #976)', () => {
+  document.body.innerHTML = '<section id="save-dialog"><div id="save-panel"></div></section>';
+  memoryStorage.setItem('rubezh.save.1', serializeParty(createParty(1), ''));
+  const panel = createSavePanel(makeDeps());
+  panel.importText(1, serializeParty(createParty(2), ''));
+  expect(document.getElementById('save-import-ask')).not.toBeNull();
+  el('save-dialog').classList.add('hidden');
+  panel.render();
+  expect(document.getElementById('save-import-ask')).toBeNull();
+  expect(document.getElementById('btn-save-1')).not.toBeNull();
 });

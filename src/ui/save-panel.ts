@@ -152,7 +152,8 @@ function deliverFile(file: File): void {
   const nav: ShareNav = navigator;
   if (nav.share !== undefined && nav.canShare?.({ files: [file] }) === true) {
     nav.share({ files: [file] }).catch((e: unknown) => {
-      if (!(e instanceof DOMException && e.name === 'AbortError')) download(file);
+      // AbortError — відмова меню; InvalidStateError — меню вже відкрите (подвійний тап): завантаження не потрібне
+      if (!(e instanceof DOMException && (e.name === 'AbortError' || e.name === 'InvalidStateError'))) download(file);
     });
     return;
   }
@@ -185,7 +186,9 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
   // п56.7: рядок підсумку імпорту у вікні (журнал під вікном не видно) — до наступної перемальовки після дії
   let note: { text: string; cls: string } | null = null;
   let importSlot = 0;
-  const picker = document.createElement('input');
+  // аудит PR #976: одне поле вибору файла на сторінці, і коли панель створено вдруге (тести)
+  const old = document.getElementById('save-import-file');
+  const picker = old instanceof HTMLInputElement ? old : document.createElement('input');
   picker.type = 'file';
   picker.accept = '.json,application/json';
   picker.id = 'save-import-file';
@@ -223,8 +226,10 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
     }
     // П7.5 (ADR-0026): збереження вимкнене і в повітряному бою — погоня/бій не переривається
     const busy = deps.inBattle() || deps.interceptBusy();
+    // аудит PR #976: вікно закрито з питанням — питання знято, наступне відкриття показує слоти
+    if (dialog?.classList.contains('hidden') === true) pending = null;
     if (pending !== null && !busy) {
-      renderAsk(box, pending);
+      renderAsk(box, pending, had);
       return;
     }
     pending = null;
@@ -350,7 +355,7 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
   }
 
   // п56.7: питання «Замінити слот N партією з файла?» — «Імпорт» пише слот, «Скасувати» лишає як було
-  function renderAsk(box: HTMLElement, ask: { slot: number; text: string }): void {
+  function renderAsk(box: HTMLElement, ask: { slot: number; text: string }, had: string | null): void {
     const q = document.createElement('p');
     q.id = 'save-import-ask';
     q.textContent = t('save.importAsk', { slot: ask.slot });
@@ -373,7 +378,8 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
     };
     actions.append(yes, no);
     box.append(q, actions);
-    no.focus();
+    // аудит PR #976: перемальовка з відкритим питанням лишає фокус на тій самій кнопці; перший показ — «Скасувати»
+    (had === 'btn-import-yes' ? yes : no).focus();
   }
 
   function exportSlot(slot: SlotId): void {
