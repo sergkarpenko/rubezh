@@ -2,6 +2,7 @@
 // Чисті функції: стан бою → рівень укриття / текст; малювання щитка — drawCoverShield у src/render.ts.
 import { COVER_MULT, hiddenFrom, type CoverLevel, type GameState, type Unit, type Vec2 } from '../core/combat';
 import { COVER_SCORE, coverRank } from '../core/ai-utils';
+import { t } from './i18n';
 
 // Щиток на клітинці цілі ходу (рішення власника «А. Найслабше»): найгірше укриття клітинки goal
 // від видимих гравцеві ворогів, що дістають її (дальність і лінія огляду — як у ШІ, coverRank);
@@ -21,8 +22,8 @@ export function previewCover(state: GameState, sel: Unit, goal: Vec2, visible: R
 // undefined — укриття не діє (бій без `cover`, удар впритул) — рядка немає.
 export function coverMenuLine(cover: CoverLevel | undefined): string | null {
   if (cover === undefined) return null;
-  const k = '×' + String(COVER_MULT[cover]).replace('.', ',');
-  if (cover === 'full') return 'Укриття: повне · шанс ' + k;
-  if (cover === 'half') return 'Укриття: пів · шанс ' + k;
-  return 'Фланг: шанс ' + k;
+  const k = '×' + String(COVER_MULT[cover]).replace('.', t('newGame.decimal'));
+  if (cover === 'full') return t('cover.full', { k });
+  if (cover === 'half') return t('cover.half', { k });
+  return t('cover.flank', { k });
 }

@@ -165,4 +165,15 @@ export const PEOPLE_EN: Readonly<Record<keyof typeof PEOPLE_UK, readonly string[
   scientist: SCIENTIST_NAMES_EN,
   callsign: CALLSIGNS_EN,
   bio: BIOGRAPHIES_EN,
+  // п55.4а (Т.529): імена ворогів — за глосарієм (демони й чемпіони — трансліт, решта — перекладом змісту)
+  'enemy.demon': ['Vyrh', 'Khrozz', 'Karkh', 'Hrumkh', 'Trakz', 'Mokhr', 'Zgharr', 'Khash'],
+  'enemy.hound': ['Screech', 'Snarl', 'Wheeze', 'Scrape', 'Bark', 'Clack', 'Shriek', 'Crunch'],
+  'enemy.golem': ['Riveter', 'Piston', 'Bolt', 'Crank', 'Valve', 'Boiler', 'Screw', 'Jangle'],
+  'enemy.eye': ['Gaze', 'Glint', 'Flash', 'Flicker', 'Gleam', 'Ember', 'Glow', 'Sheen'],
+  'enemy.swarm': ['Zizz', 'Zoom', 'Buzz', 'Whirr', 'Hum', 'Ding', 'Flutter', 'Whine'],
+  'enemy.bomber': ['Fuse', 'Primer', 'Rumble', 'Crackle', 'Sizzle', 'Puff', 'Cinder', 'Thud'],
+  'enemy.shadow': ['Rustle', 'Murk', 'Whisper', 'Hush', 'Dusk', 'Haze', 'Breath', 'Reverb'],
+  'enemy.caster': ['Arcane', 'Mutter', 'Hex', 'Runer', 'Seer', 'Sigil', 'Chant', 'Charm'],
+  'enemy.cultist': ['Ash', 'Smoke', 'Fume', 'Char', 'Rot', 'Gloom', 'Dust', 'Smog'],
+  champion: ['Skvern', 'Grimkhar', 'Velzah', 'Tarhul', 'Shraks', 'Morokh', 'Kzart', 'Ulhar'],
 };

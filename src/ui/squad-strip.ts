@@ -12,6 +12,8 @@ import { ROLE_INFO, chevronHtml } from './roles';
 import { byGender } from './text';
 import { weaponIconHtml, weaponIdOf } from './weapon-icon';
 import type { WeaponId } from '../core/weapons';
+import { callsignText, unitNameText } from './core-names';
+import { t } from './i18n';
 
 export type SquadCardStatus = 'ready' | 'down' | 'evac';
 
@@ -136,18 +138,20 @@ export function rgba(hex: string, a: number): string {
 
 export function squadCardLabel(c: SquadCardView): string {
   // п16.4: «Іван «Крук»» — ім'я з позивним (на картці — позивний, ім'я — у підписі для диктора й підказці)
-  const who = c.callsign === undefined ? c.name : c.name + ' «' + c.callsign + '»';
-  if (c.status === 'down') return who + ': ' + byGender(c.name, 'загинув', 'загинула');
-  if (c.status === 'evac') return who + ': евакуйовано';
+  // п55.4а (Т.529): ім'я й позивний — мовою інтерфейсу; рід — за українським ім'ям ядра
+  const name = unitNameText(c.name);
+  const who = c.callsign === undefined ? name : name + ' «' + callsignText(c.callsign) + '»';
+  if (c.status === 'down') return who + ': ' + byGender(c.name, t('sq.downM'), t('sq.downF'));
+  if (c.status === 'evac') return who + ': ' + t('sq.evac');
   // п34.2 (Т.351, ADR-0267 Т6): броня числом — і в підказці картки та для диктора
-  const armor = c.armor !== undefined ? ' · броня ' + c.armor : '';
+  const armor = c.armor !== undefined ? t('sq.armor', { n: c.armor }) : '';
   return who + ': HP ' + c.hp + '/' + c.maxHp + ' · AP ' + c.ap + '/' + c.maxAp + armor + itemsLabel(c);
 }
 
 // п22.7: «· стимулятор · щит витрачено» — для диктора й підказки картки
 function itemsLabel(c: SquadCardView): string {
-  const part = (v: boolean | undefined, name: string): string => (v === undefined ? '' : ' · ' + name + (v ? '' : ' витрачено'));
-  return part(c.stim, 'стимулятор') + part(c.shield, 'щит');
+  const part = (v: boolean | undefined, name: string): string => (v === undefined ? '' : ' · ' + name + (v ? '' : t('sq.spent')));
+  return part(c.stim, t('sq.stim')) + part(c.shield, t('sq.shield'));
 }
 
 // п22.7: значки ⚡ (стимулятор) і ◈ (щит) після поділок AP; витрачений — приглушений
@@ -191,8 +195,8 @@ function cardHtml(c: SquadCardView): string {
   let foot: string;
   // Т.130 (рішення власника): картка вибулого лишається приглушеною з підписом; на телефоні — лише значок
   if (c.status === 'down')
-    foot = '<span class="sq-state">✝<span class="sq-st-txt"> ' + byGender(c.name, 'Загинув', 'Загинула') + '</span></span>';
-  else if (c.status === 'evac') foot = '<span class="sq-state">⇧<span class="sq-st-txt"> Евакуйовано</span></span>';
+    foot = '<span class="sq-state">✝<span class="sq-st-txt"> ' + byGender(c.name, t('sq.downMCap'), t('sq.downFCap')) + '</span></span>';
+  else if (c.status === 'evac') foot = '<span class="sq-state">⇧<span class="sq-st-txt"> ' + t('sq.evacCap') + '</span></span>';
   else {
     foot = '<span class="sq-ap">';
     for (let i = 0; i < c.maxAp; i++) foot += i < c.ap ? '<i class="on"></i>' : '<i></i>';
@@ -216,14 +220,14 @@ function cardHtml(c: SquadCardView): string {
     label +
     '" title="' +
     label +
-    (c.status === 'ready' ? ' · Q — наступний боєць' : '') +
+    (c.status === 'ready' ? t('sq.next') : '') +
     '"' +
     (c.status !== 'ready' ? ' disabled' : '') +
     '>' +
     avatarHtml(c) +
     '<span class="sq-body"><span class="sq-head"><span class="sq-name">' +
     (c.roleGlyph !== undefined ? '<span class="sq-role">' + c.roleGlyph + '</span>' : '') +
-    (c.callsign ?? c.name) +
+    (c.callsign !== undefined ? callsignText(c.callsign) : unitNameText(c.name)) +
     '</span>' +
     (c.weapon !== undefined ? weaponIconHtml(c.weapon, SQUAD_WEAPON_W, 'wpn-icon sq-wpn') : '') +
     '<span class="sq-hpn">' +

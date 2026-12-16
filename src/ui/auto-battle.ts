@@ -18,6 +18,7 @@ import { takeHpBefore, takeVeiledBefore } from './hp-track';
 import { missionOutcome, type Mission } from '../core/mission';
 import type { HoldMode } from '../core/ai-bot';
 import { hiddenIds, type GameState } from '../core/combat';
+import { t } from './i18n';
 
 // Залежності драйвера від шару застосунку (main.ts): читання стану і зворотні
 // виклики відображення. Драйвер не знає про DOM — лише про місію й анімації.
@@ -114,7 +115,7 @@ export class AutoBattleDriver {
     if (!mission || this.deps.battleFinished() || this.steps !== null) return;
     this.steps = new DemoSteps(this.deps.maxHalfTurns ?? 240, this.holdMode(mission.state));
     this.deps.onStart?.(); // Т.46: до першого кроку — його renderBattle малює плитки вже без режиму
-    this.deps.binfo('Авто-бій: загін веде політика ядра. «Стоп» — керування вручну.');
+    this.deps.binfo(t('auto.start'));
     // Т.116: старт посеред ходу демонів (після «Стоп») — плашка одразу; підсумок — від початку ходу,
     // якщо його почав цей драйвер, інакше (хід демонів почався вручну) — від точки старту
     if (mission.state.activeSide === 'alien') {
@@ -176,7 +177,7 @@ export class AutoBattleDriver {
       // звичайному бою; результат фіксується так само, як після ручного бою.
       if (outcome === 'перемога' || outcome === 'поразка') this.deps.finishBattle(outcome);
       else {
-        this.deps.binfo('Авто-бій: бій не завершився за ліміт півходів.');
+        this.deps.binfo(t('auto.limit'));
         this.deps.renderAll();
       }
       return;

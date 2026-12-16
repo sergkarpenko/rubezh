@@ -6,6 +6,7 @@
 // Шар відображення (ADR-0037): лише читає рядки, які вже написав журнал; ядро не зачіпається.
 
 import { el } from './dom';
+import { t } from './i18n';
 
 // Найбільше рядків подій на плашці; решта — «ще N — у журналі».
 export const STOP_BANNER_LINES = 3;
@@ -13,7 +14,7 @@ export const STOP_BANNER_LINES = 3;
 // Рядки плашки: перші STOP_BANNER_LINES подій і, коли їх більше, рядок «ще N — у журналі».
 export function bannerLines(lines: readonly string[]): string[] {
   if (lines.length <= STOP_BANNER_LINES) return [...lines];
-  return [...lines.slice(0, STOP_BANNER_LINES), 'ще ' + (lines.length - STOP_BANNER_LINES) + ' — у журналі'];
+  return [...lines.slice(0, STOP_BANNER_LINES), t('stop.more', { n: lines.length - STOP_BANNER_LINES })];
 }
 
 export interface StopBannerDeps {
@@ -47,11 +48,11 @@ export function createStopBanner(deps: StopBannerDeps): StopBanner {
       hide();
       return;
     }
-    head.textContent = 'Зупинка · ' + clock;
+    head.textContent = t('stop.head', { clock });
     list.replaceChildren(
-      ...bannerLines(lines).map((t) => {
+      ...bannerLines(lines).map((line) => {
         const li = document.createElement('li');
-        li.textContent = t;
+        li.textContent = line;
         return li;
       })
     );

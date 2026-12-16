@@ -26,6 +26,7 @@ import {
 } from '../core/combat';
 import { PATROL_QUIET_TURNS } from '../core/ai-bot';
 import { createIcon, type IconName } from './icons';
+import { t, type Key } from './i18n';
 
 // Ідентифікатори дій тулбара — чинні дії бою (src/ui/battle.ts + input/
 // auto-battle); «Авто»/«Стоп» — перемикач авто-бою (П13.3, ADR-0067).
@@ -72,16 +73,7 @@ export interface ToolbarAction {
 export function fireModeHint(mode: 'snap' | 'aimed' | 'auto', key: string, w: Weapon = RIFLE): string {
   const m = w.modes[mode];
   // п20.5 (кандидат 205 д; рішення власника «Так, кома»): множник з комою, як у «Дослідженні» й меню
-  return (
-    m.apCost +
-    ' AP · ×' +
-    String(m.accuracyMod).replace('.', ',') +
-    ' · ' +
-    m.shots +
-    (m.shots === 1 ? ' куля' : ' кулі') +
-    ' · клавіша ' +
-    key
-  );
+  return t('tb.fireMode', { ap: m.apCost, mult: String(m.accuracyMod).replace('.', t('newGame.decimal')), n: m.shots, key });
 }
 
 // Перелік дій — за чинними діями бою (src/ui/battle.ts): режими пострілу,
@@ -90,122 +82,53 @@ export function fireModeHint(mode: 'snap' | 'aimed' | 'auto', key: string, w: We
 // П12.5 (ADR-0065): усі числа механіки — з констант каталогів (combat.ts),
 // текст не дублює числа руками.
 // п33.5: підказка плитки «Заряд»; п36.7 — у фіналі «Зірвати ритуал» плитку перейменовує renderBattle («Коло»)
-export const PLANT_HINT = PLANT_AP_COST + ' AP · закласти заряд: боєць на клітинці заряду · клавіша C';
+export const plantHint = (): string => t('tb.plant', { ap: PLANT_AP_COST });
+
+// п55.4а (Т.529): підпис і підказка — гетерами, мовою інтерфейсу на мить звертання (не імпорту)
+function act(id: ToolbarActionId, label: Key, hint: () => string, icon: IconName): ToolbarAction {
+  return {
+    id,
+    btnId: 'btn-' + id,
+    get label() {
+      return t(label);
+    },
+    get hint() {
+      return hint();
+    },
+    icon,
+  };
+}
 
 export const TOOLBAR_ACTIONS: readonly ToolbarAction[] = [
-  { id: 'snap', btnId: 'btn-snap', label: 'Швидкий', hint: fireModeHint('snap', '1'), icon: 'snap' },
-  { id: 'aimed', btnId: 'btn-aimed', label: 'Прицільний', hint: fireModeHint('aimed', '2'), icon: 'aimed' },
-  { id: 'auto', btnId: 'btn-auto', label: 'Черга', hint: fireModeHint('auto', '3'), icon: 'auto' },
-  {
-    id: 'ow',
-    btnId: 'btn-ow',
-    label: 'Дозор',
-    hint: OVERWATCH_AP_COST + ' AP · реакційний вогонь у хід демонів Розриву · клавіша O',
-    icon: 'ow',
-  },
-  {
-    id: 'medkit',
-    btnId: 'btn-medkit',
-    label: 'Лікування',
-    hint: HEAL_AP_COST + ' AP · +' + HEAL_AMOUNT + ' HP пораненому союзнику поруч (≤1) · клавіша M',
-    icon: 'medkit',
-  },
-  {
-    id: 'grenade',
-    btnId: 'btn-grenade',
-    label: 'Граната',
-    hint:
-      GRENADE_AP_COST +
-      ' AP · пошкодження ' +
-      GRENADE_DAMAGE[0] +
-      '–' +
-      GRENADE_DAMAGE[1] +
-      ', зона епіцентр + хрест (≤' +
-      GRENADE_RANGE +
-      '), уражає і своїх · клавіша G',
-    icon: 'grenade',
-  },
-  {
-    id: 'stim',
-    btnId: 'btn-stim',
-    label: 'Стимул',
-    hint: '0 AP · «Стимулятор»: +' + STIM_AP_BONUS + ' AP цього ходу, один на бій · клавіша S',
-    icon: 'stim',
-  },
-  {
-    id: 'heavy',
-    btnId: 'btn-heavy',
-    label: 'Снаряд',
-    hint: 'Важка зброя вибраного: снаряд «Грому» по площі чи струмінь пари «Гейзера» · клавіша H',
-    icon: 'shell',
-  },
-  { id: 'tactics', btnId: 'btn-tactics', label: 'Тактика', hint: 'Тактичне спорядження: «Димова шашка» і «Глушник»', icon: 'tactics' },
-  { id: 'role', btnId: 'btn-role', label: 'Роль', hint: 'Дія ролі — раз за бій («Рятівник» — двічі) · клавіша R', icon: 'dash' },
+  act('snap', 'tb.snap', () => fireModeHint('snap', '1'), 'snap'),
+  act('aimed', 'tb.aimed', () => fireModeHint('aimed', '2'), 'aimed'),
+  act('auto', 'tb.auto', () => fireModeHint('auto', '3'), 'auto'),
+  act('ow', 'tb.ow', () => t('tb.owHint', { ap: OVERWATCH_AP_COST }), 'ow'),
+  act('medkit', 'tb.medkit', () => t('tb.medkitHint', { ap: HEAL_AP_COST, hp: HEAL_AMOUNT }), 'medkit'),
+  act(
+    'grenade',
+    'tb.grenade',
+    () => t('tb.grenadeHint', { ap: GRENADE_AP_COST, min: GRENADE_DAMAGE[0], max: GRENADE_DAMAGE[1], range: GRENADE_RANGE }),
+    'grenade'
+  ),
+  act('stim', 'tb.stim', () => t('tb.stimHint', { n: STIM_AP_BONUS }), 'stim'),
+  act('heavy', 'tb.heavy', () => t('tb.heavyHint'), 'shell'),
+  act('tactics', 'tb.tactics', () => t('tb.tacticsHint'), 'tactics'),
+  act('role', 'role.tile', () => t('role.hint'), 'dash'),
   // п33.5 (Т.347; рішення власника): «Заряд» — лише в «Диверсії» (видимість ставить renderBattle)
-  {
-    id: 'plant',
-    btnId: 'btn-plant',
-    label: 'Заряд',
-    hint: PLANT_HINT,
-    icon: 'charge',
-  },
-  {
-    id: 'evac',
-    btnId: 'btn-evac',
-    label: 'Евакуація',
-    // Т.91 (рішення власника 21.11.2026, кандидат 100): премії немає лише коли евакуйовано всіх, хто лишився на полі —
-    // часткова евакуація з перемогою решти премію дає (missionOutcome, ADR-0075)
-    hint:
-      EVAC_AP_COST +
-      ' AP · оперативник на синій клітинці висадки покидає бій; якщо евакуювати всіх, хто лишився на полі, премії за місію немає · клавіша V',
-    icon: 'evac',
-  },
-  { id: 'end', btnId: 'btn-end', label: 'Кінець', hint: 'клавіша E', icon: 'end' },
-  {
-    id: 'auto-battle',
-    btnId: 'btn-auto-battle',
-    label: 'Авто',
-    hint: 'Авто-бій: політика ядра веде загін; «Стоп» — продовжити вручну',
-    icon: 'auto-battle',
-  },
-  {
-    id: 'position',
-    btnId: 'btn-position',
-    label: 'Позиція',
-    hint:
-      '«Авто» тримає позицію: без ворога — дозор на місці (у місії після ' +
-      PATROL_QUIET_TURNS +
-      ' тихих ходів — патруль), з ворогом — укриття з AP на дозор; у «Порятунку» — супровід без дозору; у штурмі увімкнено зі старту · клавіша P',
-    icon: 'position',
-  },
+  act('plant', 'tb.plantLabel', plantHint, 'charge'),
+  // Т.91 (рішення власника 21.11.2026, кандидат 100): премії немає лише коли евакуйовано всіх, хто лишився на полі —
+  // часткова евакуація з перемогою решти премію дає (missionOutcome, ADR-0075)
+  act('evac', 'tb.evac', () => t('tb.evacHint', { ap: EVAC_AP_COST }), 'evac'),
+  act('end', 'tb.end', () => t('tb.endHint'), 'end'),
+  act('auto-battle', 'tb.autoBattle', () => t('tb.autoBattleHint'), 'auto-battle'),
+  act('position', 'tb.position', () => t('tb.positionHint', { n: PATROL_QUIET_TURNS }), 'position'),
 ];
 
 // п29.10 (ADR-0244): кнопки картки «Тактика» — та сама диспетчеризація onAction
 export const TACTICS_ACTIONS: readonly ToolbarAction[] = [
-  {
-    id: 'smoke',
-    btnId: 'btn-smoke',
-    label: 'Шашка',
-    hint:
-      SMOKE_AP_COST +
-      ' AP · «Димова шашка»: хмара хрестом (≤' +
-      SMOKE_RANGE +
-      ', лінія кидка) на ' +
-      SMOKE_TURNS +
-      ' ходи — крізь неї не видно нікому, хто в ній — видний лише впритул · клавіша D',
-    icon: 'smoke',
-  },
-  {
-    id: 'jammer',
-    btnId: 'btn-jammer',
-    label: 'Глушник',
-    hint:
-      JAM_AP_COST +
-      ' AP · «Глушник»: голем і трутні рою в радіусі ' +
-      JAM_RADIUS +
-      ' пропускають наступний хід і втрачають дозор · клавіша J',
-    icon: 'jammer',
-  },
+  act('smoke', 'tb.smoke', () => t('tb.smokeHint', { ap: SMOKE_AP_COST, range: SMOKE_RANGE, n: SMOKE_TURNS }), 'smoke'),
+  act('jammer', 'tb.jammer', () => t('tb.jammerHint', { ap: JAM_AP_COST, r: JAM_RADIUS }), 'jammer'),
 ];
 
 // Т.33: клавіша і ціна в AP — у кутках плитки (висота плитки без змін); ціни — з констант ядра.
@@ -251,7 +174,7 @@ export function createToolbar(root: HTMLElement, deps: ToolbarDeps): void {
   card.className = 'tb-card';
   card.hidden = true;
   card.setAttribute('role', 'group');
-  card.setAttribute('aria-label', 'Тактика');
+  card.setAttribute('aria-label', t('tb.tactics'));
   for (const a of TACTICS_ACTIONS) card.appendChild(tile(a, deps));
   root.appendChild(card);
 }

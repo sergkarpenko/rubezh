@@ -86,7 +86,7 @@
 | Матка гнізда · Вартовий Серця · Аватар Голосу | Brood Queen · Heart Warden · Avatar of the Voice |
 | Культист | Cultist |
 
-Зброя ворогів (`src/core/enemies.ts`): Кігті — Claws, Гармата — Cannon, Промінь — Beam, Жало — Sting, Заряд — Charge, Тихий ствол — Silent Barrel, Чари — Hex Bolt, Жало матки — Queen's Sting, Промінь Серця — Heart Beam, Промінь Голосу — Voice Beam, Жезл — Rod.
+Зброя ворогів (`src/core/enemies.ts`): Кігті — Claws, Гармата — Cannon, Промінь — Beam, Жало — Sting, Заряд — Charge, Тихий ствол — Silent Barrel, Чари — Hex Bolt, Фазовий різак (демон) — Phase Cutter, Жало матки — Queen's Sting, Промінь Серця — Heart Beam, Промінь Голосу — Voice Beam, Жезл — Rod.
 
 Імена (пули `ENEMY_NAMES`, `src/core/enemies.ts`). Правило (як ADR-0283): англійські імена пулів і позивні не збігаються між собою, з типами ворогів і назвами режимів:
 
@@ -156,6 +156,21 @@
 | «Бракує трофеїв: демон 0 з 6» | Not enough trophies: demon 0 of 6 |
 
 Назви зброї в англійській — в одинарних лапках ‘…’ (AR-14 ‘Temper’, ‘Squall’ shotgun): шаблони беруть назву в “…”, а `"` не можна — рядки йдуть в атрибути HTML. Імена оперативників іншомовного походження — у своєму написанні без діакритики (Agata, Elsa, Tomasz, Helga, Milosz, Franz, Freya, Hugo), решта — трансліт (Mariia, Yaryna, Khrystia).
+
+## Бій (п55.4а)
+
+| Українською | English |
+| --- | --- |
+| плитки тулбара: Швидкий · Прицільний · Черга · Дозор · Лікування · Граната · Стимул · Снаряд · Тактика · Роль · Евакуація · Кінець · Авто · Позиція · Шашка · Глушник | Snap · Aimed · Burst · Overwatch · Heal · Grenade · Stim · Shell · Tactics · Role · Evacuate · End · Auto · Hold · Smoke · Jammer |
+| ролі на плитці: Ривок · Точний · Допомога | Dash · Precise · Aid |
+| досвід · найвище звання · Підвищення · спеціалізація · навичка | experience · highest rank · Promotion · specialization · skill |
+| виводки: Попіл · Іржа · Тінь; «Виводок «Попіл»» · Чемпіон | Ash · Rust · Shadow; Ash brood · Champion |
+| «Оберіг» · «Хвиля Голосу» | Ward · Wave of the Voice |
+| Турель · Цивільний · Вузол щита · Генератор · Техномант (юніти бою) | Turret · Civilian · Shield Node · Generator · Technomancer |
+| укриття: повне · пів · фланг | cover: full · half · flank |
+| клавіша · шанс · відстань · впритул · дальність | key · chance · distance · point-blank · range |
+
+Чемпіони (`CHAMPION_NAMES`, `src/core/broods.ts`) — трансліт: Skvern, Grimkhar, Velzah, Tarhul, Shraks, Morokh, Kzart, Ulhar. Боси цілою назвою: «Матка гнізда» — Brood Queen, «Вартовий Серця» — Heart Warden, «Аватар Голосу» — Avatar of the Voice.
 
 ## Логотип
 

@@ -119,7 +119,7 @@ import {
   type Unit,
   type Vec2,
 } from '../core/combat';
-import { PLANT_HINT, TILE_KEY, fireModeHint } from './toolbar';
+import { TILE_KEY, fireModeHint, plantHint } from './toolbar';
 import { reachableCells, sideVisibleCells } from '../core/map';
 import { geoClock, geoDay } from '../core/geo';
 import type { Party } from '../core/save';
@@ -1677,7 +1677,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       // п36.7 (ADR-0270 п. 6; рішення власника на картці п36.7): у фіналі «Зірвати ритуал» плитка — «Коло»
       const ritual = sab?.ritual !== undefined;
       pb.setAttribute('aria-label', ritual ? 'Коло' : 'Заряд');
-      pb.title = ritual ? PLANT_AP_COST + ' AP · зруйнувати коло: боєць на клітинці кола · клавіша C' : PLANT_HINT;
+      pb.title = ritual ? PLANT_AP_COST + ' AP · зруйнувати коло: боєць на клітинці кола · клавіша C' : plantHint();
       const pWhy = sel === undefined ? null : plantBlock(st, sel);
       pb.disabled = busy || sel === undefined || pWhy !== null;
       tileReason(pb, pWhy === 'cell' || pWhy === 'none' ? (ritual ? 'не на колі' : 'не на заряді') : pWhy === 'ap' ? 'мало AP' : null);

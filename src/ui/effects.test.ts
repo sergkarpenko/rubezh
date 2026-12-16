@@ -21,7 +21,7 @@ import { GUN_MODULE_DAMAGE } from '../core/intercept';
 import {
   armorEffect,
   bareMaxAp,
-  ARMOR_PROJECT_EFFECT,
+  armorProjectEffect,
   lightArmorEffect,
   grenadeEffect,
   gunModuleEffect,
@@ -52,7 +52,7 @@ describe('effects: формати чисел з констант', () => {
     expect(lightArmorEffect()).toBe('+1 макс. HP, +2 AP');
     expect(lightArmorEffect(10)).toBe('+1 макс. HP, +2 AP (AP 10 → 12)');
     // п29.10 (ADR-0244): протокол — обидва види
-    expect(ARMOR_PROJECT_EFFECT).toBe('Відкриває «Важку броню» (−1 від кожного влучання, −2 AP) і «Легку броню» (+1 макс. HP, +2 AP)');
+    expect(armorProjectEffect()).toBe('Відкриває «Важку броню» (−1 від кожного влучання, −2 AP) і «Легку броню» (+1 макс. HP, +2 AP)');
     // 283 (а): «AP X → Y» — від AP без броні: у легкій максимум уже +2, у важкій — −2
     expect(bareMaxAp({ maxAp: 12 }, { armor: false, light: true })).toBe(10);
     expect(bareMaxAp({ maxAp: 8 }, { armor: true })).toBe(10);
@@ -103,7 +103,7 @@ describe('effects: диспетчери каталогів', () => {
     for (const def of PROJECTS) {
       expect(projectEffect(def.id, soldier(10, 0.6))).not.toBe('');
     }
-    expect(projectEffect('armor', soldier(10, 0.6))).toBe(ARMOR_PROJECT_EFFECT);
+    expect(projectEffect('armor', soldier(10, 0.6))).toBe(armorProjectEffect());
     expect(projectEffect('optics', soldier(10, 0.6))).toBe(opticsEffect(0.6));
     expect(projectEffect('medkit')).toBe(medkitEffect());
     expect(projectEffect('grenade')).toBe(grenadeEffect());
@@ -182,7 +182,7 @@ describe('п22.5 (ADR-0187): ефекти витратників казана', 
 // п29.8 (ADR-0242): «Грім», «Гейзер», протокол і модулі — тексти з констант ядра (показ — п29.10)
 describe('п29.8: ефекти нової зброї й модулів', () => {
   it('«Грім» — снаряд по площі й постріл «Гарта»; «Гейзер» — струмінь; протокол і модулі', async () => {
-    const { weaponEffect, WEAPON_MODS_EFFECT } = await import('./effects');
+    const { weaponEffect, weaponModsEffect } = await import('./effects');
     const { WEAPONS, SCOPE_ACCURACY, BARREL_RANGE } = await import('../core/weapons');
     const l = WEAPONS.launcher.launcher!;
     expect(weaponEffect('launcher')).toBe(
@@ -201,7 +201,7 @@ describe('п29.8: ефекти нової зброї й модулів', () => {
     expect(projectEffect('jet')).toBe(
       'Струмінь 3 кл. по лінії: шкода 4–7 усім, і своїм; броня — мінус; ' + WEAPONS.jet.jet!.apCost + ' AP'
     );
-    expect(projectEffect('weapon-mods')).toBe(WEAPON_MODS_EFFECT);
+    expect(projectEffect('weapon-mods')).toBe(weaponModsEffect());
     expect(itemEffect('scope')).toBe('+' + String(SCOPE_ACCURACY).replace('.', ',') + ' точності пострілу');
     expect(itemEffect('mag')).toBe('+1 куля черги «Граду» чи +1 снаряд «Грому»');
     expect(itemEffect('long-barrel')).toBe('+' + BARREL_RANGE + ' дальності; струмінь «Гейзера» +1 клітинка');
