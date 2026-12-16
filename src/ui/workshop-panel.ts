@@ -15,17 +15,15 @@ import {
   ITEM_IDS,
   WORKSHOP_CATALOG,
   interceptorCount,
-  itemName,
   itemUnlocked,
   orderInterceptor,
   orderItem,
-  orderName,
   type ItemId,
 } from '../core/workshop';
 import { MAX_FIGHTERS } from '../core/intercept';
 import { REGION_IDS, type RegionId } from '../core/regions';
 import { forgePrice, sciencePrice } from '../core/campaign';
-import { bestLevel, missingTrophies, type TrophyCost } from '../core/research';
+import { bestLevel, type TrophyCost } from '../core/research';
 import { ALL_BREW_IDS, BREW_LEVEL, FAST_BREW_LEVEL, CAULDRON_DOUBLE_LEVEL, brewItem, type BrewItemId } from '../core/workshop';
 import { BASE_KINDS } from '../core/enemies';
 import type { WorkshopOrder } from '../core/workshop';
@@ -33,6 +31,7 @@ import type { Party } from '../core/save';
 import { itemEffect } from './effects';
 import { regionName, ticksText } from './text';
 import { t } from './i18n';
+import { enemyText, itemText, orderText, trophyLackText } from './core-names';
 import { weaponIconHtml } from './weapon-icon';
 import { hasItemIcon, itemIconHtml } from './item-icon';
 import fighterCardsUrl from '../../assets/fighter-cards.png';
@@ -57,7 +56,7 @@ const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;'
 
 // п18.5, п22.7 (ADR-0189): ціна в трофеях — «демон 6, гончак 3», трофей «чемпіон» — останнім.
 export function trophyListText(cost: TrophyCost | undefined): string {
-  const parts = BASE_KINDS.filter((k) => (cost?.[k] ?? 0) > 0).map((k) => t(`enemy.${k}`).toLowerCase() + ' ' + cost?.[k]);
+  const parts = BASE_KINDS.filter((k) => (cost?.[k] ?? 0) > 0).map((k) => enemyText(k).toLowerCase() + ' ' + cost?.[k]);
   if ((cost?.champion ?? 0) > 0) parts.push(t('trophy.champion') + ' ' + cost?.champion);
   return parts.join(', ');
 }
@@ -68,8 +67,8 @@ export function brewBlockReason(party: Party, id: BrewItemId): string | null {
   if (alchemyLevel(party.base) < 1) return t('forge.noAlchemy');
   const level = bestLevel(party.research, 'alchemist');
   if (level === 0) return t('forge.noAlchemist');
-  if (level < BREW_LEVEL[id]) return t('forge.brewLevel', { name: def.name, n: BREW_LEVEL[id] });
-  const lack = missingTrophies(party.research.trophies, def.trophies);
+  if (level < BREW_LEVEL[id]) return t('forge.brewLevel', { name: itemText(id), n: BREW_LEVEL[id] });
+  const lack = trophyLackText(party.research.trophies, def.trophies);
   if (lack !== undefined) return lack;
   const price = sciencePrice(def.cost, party.campaign.preset);
   if (party.econ.money < price) return t('base.noMoney', { n: price });
@@ -96,7 +95,7 @@ function orderButtonState(party: Party, id: ItemId, busy: boolean): OrderButtonS
   const def = WORKSHOP_CATALOG[id];
   const price = forgePrice(def.cost, party.campaign.preset, party.campaign.regions); // п23.2: бонус «Порт»
   const notResearched = !itemUnlocked(party.research, id);
-  const lack = missingTrophies(party.research.trophies, def.trophies); // п18.5: заряд — трофей гончака
+  const lack = trophyLackText(party.research.trophies, def.trophies); // п18.5: заряд — трофей гончака
   const title = notResearched
     ? t('forge.notResearchedTitle')
     : lack !== undefined
@@ -184,22 +183,22 @@ function queueHtml(party: Party): string {
     '<div class="rc-sec rc-sec-queue"><div class="rc-lbl">' +
     t('forge.queue') +
     '</div><div class="rc-row" id="forge-queue">' +
-    (a ? '<b>' + esc(orderName(a)) + '</b> — ' + ticksText(a.ticksLeft) : t('forge.queueEmpty')) +
+    (a ? '<b>' + esc(orderText(a)) + '</b> — ' + ticksText(a.ticksLeft) : t('forge.queueEmpty')) +
     (w.queue.length > 1
       ? t('forge.next') +
         w.queue
           .slice(1)
-          .map((o) => esc(orderName(o)))
+          .map((o) => esc(orderText(o)))
           .join(', ')
       : '') +
     '</div>';
   // склад: лише те, що є (аудит PR #516: заряд — коли досліджено чи є на складі)
   // п29.10: і зброя з модулем (`modded`) — «Грім + Приціл 1»
   // п44.2 (ADR-0284): склад — значками з числом; назва — у підказці й aria-label значка
-  const have = WORKSHOP_UI_ITEMS.filter((id) => w.store[id] > 0).map((id) => storeChip(itemName(id), storePic(id), w.store[id]));
+  const have = WORKSHOP_UI_ITEMS.filter((id) => w.store[id] > 0).map((id) => storeChip(itemText(id), storePic(id), w.store[id]));
   for (const [wid, per] of Object.entries(w.modded ?? {}) as [ForgeWeaponId, Partial<Record<WeaponModId, number>>][])
     for (const [mod, n] of Object.entries(per) as [WeaponModId, number][])
-      have.push(storeChip(itemName(wid) + ' + ' + itemName(mod), storePic(wid) + storePic(mod), n));
+      have.push(storeChip(itemText(wid) + ' + ' + itemText(mod), storePic(wid) + storePic(mod), n));
   html +=
     '<div class="rc-lbl">' +
     t('forge.store') +
@@ -251,7 +250,7 @@ function itemDetailHtml(party: Party, id: ItemId, busy: boolean): string {
   const ticks = forgeTicks(def.ticks, party.research, party.base, party.campaign.regions);
   return (
     '<div class="rc-detail"><div><b>' +
-    esc(def.name) +
+    esc(itemText(id)) +
     '</b> <span class="sci-badge ' +
     s.cls +
     '">' +
@@ -302,9 +301,9 @@ export function forgeCardHtml(party: Party, st: ForgeCardState, busy: boolean, a
       '" aria-pressed="' +
       (id === pick) +
       '" title="' +
-      esc(itemName(id)) +
+      esc(itemText(id)) +
       '" aria-label="' +
-      esc(itemName(id) + ', ' + s.text) +
+      esc(itemText(id) + ', ' + s.text) +
       '">' +
       itemPicHtml(id, isForgeWeapon(id) ? 64 : 52, true) + // зброя 3 : 1 — ширша, щоб не була рискою
       '<span class="rc-s">' +
@@ -334,7 +333,7 @@ function brewDetailHtml(party: Party, id: BrewItemId, busy: boolean): string {
   const why = brewBlockReason(party, id);
   return (
     '<div class="rc-detail" id="brew-detail"><div><b>' +
-    esc(def.name) +
+    esc(itemText(id)) +
     '</b></div><div class="sci-eff">' +
     esc(itemEffect(id)) +
     '</div><div class="meta">' +
@@ -367,7 +366,7 @@ export function alchemyCardHtml(party: Party, st: ForgeCardState, busy: boolean,
       i +
       '">' +
       (lines > 1 ? i + 1 + '. ' : '') +
-      (o ? '<b>' + esc(orderName(o)) + portion(o) + '</b> — ' + ticksText(o.ticksLeft) : '—') +
+      (o ? '<b>' + esc(orderText(o)) + portion(o) + '</b> — ' + ticksText(o.ticksLeft) : '—') +
       '</div>';
   }
   if (w.brew.length > lines) side += '<div class="meta">' + t('forge.waiting', { n: w.brew.length - lines }) + '</div>';
@@ -376,7 +375,7 @@ export function alchemyCardHtml(party: Party, st: ForgeCardState, busy: boolean,
     t('forge.inStore') +
     '</div><div class="rc-row" id="brew-store">' +
     '<span class="rc-store">' +
-    BREW_UI_IDS.map((id) => storeChip(itemName(id), itemIconHtml(id, 24, 'itm-icon', true), w.store[id])).join('') +
+    BREW_UI_IDS.map((id) => storeChip(itemText(id), itemIconHtml(id, 24, 'itm-icon', true), w.store[id])).join('') +
     '</span>' +
     '</div>' +
     actions;
@@ -393,9 +392,9 @@ export function alchemyCardHtml(party: Party, st: ForgeCardState, busy: boolean,
       '" aria-pressed="' +
       (id === pick) +
       '" title="' +
-      esc(itemName(id)) +
+      esc(itemText(id)) +
       '" aria-label="' +
-      esc(itemName(id) + ', ' + price + (why === null ? '' : ' — ' + why)) +
+      esc(itemText(id) + ', ' + price + (why === null ? '' : ' — ' + why)) +
       '">' +
       itemIconHtml(id, 52, 'itm-icon', true) +
       '<span class="rc-s">' +

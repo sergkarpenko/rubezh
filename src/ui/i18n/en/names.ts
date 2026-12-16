@@ -33,9 +33,5 @@ export const NAMES_EN: Dict<typeof NAMES_UK> = {
   'traitor.f': 'the traitor',
   'traitorAcc.m': 'The traitor',
   'traitorAcc.f': 'The traitor',
-  'enemy.demon': 'Demon',
-  'enemy.hound': 'Hound',
-  'enemy.golem': 'Golem',
-  'enemy.eye': 'Eye',
   'trophy.champion': 'champion',
 };

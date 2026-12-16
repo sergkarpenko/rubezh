@@ -3,9 +3,9 @@
 // (aria-pressed="true"), на складі — «×N» у куті; натиск видає або знімає. Назва предмета, дія і «на складі N» —
 // у aria-label (слова «+ видати» / «− зняти» з кнопки п44.4 переходять сюди); підказку (title) задає місце виклику.
 // Чисті функції розмітки: правила видачі (equipItem / unequipItem ядра) — у місці виклику.
-import { itemName } from '../core/workshop';
 import { attr, itemIconHtml, type ItemIconId } from './item-icon';
 import { t } from './i18n';
+import { itemText } from './core-names';
 
 export interface ItemTile {
   item: ItemIconId;
@@ -16,7 +16,7 @@ export interface ItemTile {
 
 // Підпис для читача екрана: назва, стан і дія — «Граната — при бійцеві, зняти на склад» / «Граната — видати, на складі 2»
 export function itemTileLabel(tile: Pick<ItemTile, 'item' | 'on' | 'stock'>): string {
-  return itemName(tile.item) + (tile.on ? t('tile.on') : t('tile.off', { n: tile.stock }));
+  return itemText(tile.item) + (tile.on ? t('tile.on') : t('tile.off', { n: tile.stock }));
 }
 
 // Вміст плитки: картинка (без власного підпису — підпис у aria-label кнопки), «✓» видано чи «×N» на складі

@@ -5,6 +5,7 @@
 import type { Weapon } from '../core/combat';
 import { HEAVY_WEAPONS, WEAPONS, WEAPON_IDS, type WeaponId } from '../core/weapons';
 import weaponIconsUrl from '../../assets/weapon-icons.png';
+import { weaponText } from './core-names';
 
 export const WEAPON_ICON_W = 96;
 // Порядок клітинок атласа — уся зброя UI (WEAPON_IDS ядра — чотири базові; «Грім» і «Гейзер» — HEAVY_WEAPONS)
@@ -22,7 +23,7 @@ export function weaponIdOf(w: Weapon): WeaponId | null {
 export function weaponIconHtml(id: WeaponId, width: number, cls = 'wpn-icon', decorative = false): string {
   const k = width / WEAPON_ICON_W;
   const h = Math.round(WEAPON_ICON_H * k);
-  const name = WEAPONS[id].name.replace(/"/g, '&quot;');
+  const name = weaponText(id).replace(/"/g, '&quot;');
   return (
     '<span class="' +
     cls +

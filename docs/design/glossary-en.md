@@ -144,6 +144,19 @@
 | «Спорядження перед вильотом» · «Висадити загін» | Loadout before the sortie · Deploy squad |
 | видати · зняти на склад | issue · remove to storage |
 
+## Назви з ядра (п55.3в)
+
+| Українською | English |
+| --- | --- |
+| предмети: Регенеративний гель · Імпульсна граната · Кібернетичне око · Важка броня · Легка броня · Гарматний модуль перехоплювача · Пробивний заряд · Глушник | Regenerative Gel · Pulse Grenade · Cybernetic Eye · Heavy Armor · Light Armor · Interceptor Gun Module · Breaching Charge · Jammer |
+| казан: Стимулятор · Щит · Еліксир чемпіона · Димова шашка | Stimulant · Shield · Champion’s Elixir · Smoke Bomb |
+| протоколи: Композитна броня · Розширення лабораторії · Анатомія Розриву · Пеленг брами · Ключ брами · Збройові модулі · Тактична мережа I / II | Composite Armor · Lab Extension · Rift Anatomy · Gate Bearing · Gate Key · Weapon Mods · Tactical Net I / II |
+| боси (коротко): Матка · Вартовий · Аватар | Queen · Warden · Avatar |
+| розвилки кар'єри: Прорив · Панцир · Мисливець · Вартовий · Хірург · Рятівник · Загартований · Тактик | Breakthrough · Plating · Hunter · Sentinel · Surgeon · Rescuer · Hardened · Tactician |
+| «Бракує трофеїв: демон 0 з 6» | Not enough trophies: demon 0 of 6 |
+
+Назви зброї в англійській — у лапках “…” (не `"`: рядки йдуть в атрибути HTML). Імена оперативників іншомовного походження — у своєму написанні без діакритики (Agata, Elsa, Tomasz, Helga, Milosz, Franz, Freya, Hugo), решта — трансліт (Mariia, Yaryna, Khrystia).
+
 ## Логотип
 
 Логотип «РУБІЖ» на стартовому екрані — малюнок, лишається як є; `alt` і текстовий запасний `<h1>` (`src/ui/screens.ts`) англійською — «RUBIZH».

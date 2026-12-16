@@ -14,9 +14,7 @@ import {
 } from '../core/combat';
 import {
   BRANCH_EFFECTS,
-  BRANCH_NAMES,
   branchOptions,
-  RANK_NAMES,
   rankOf,
   ROLE_RANK,
   SERGEANT_RANK,
@@ -27,6 +25,7 @@ import {
   type SoldierCareer,
 } from '../core/career';
 import { iconSvgHtml, type IconName } from './icons';
+import { branchText, callsignText, rankText } from './core-names';
 
 export interface RoleInfo {
   name: string; // «Штурмовик»
@@ -88,14 +87,14 @@ const ROLE_ORDER: readonly BattleRole[] = ['assault', 'sniper', 'medic'];
 export function chevronHtml(rank: number): string {
   let bars = '';
   for (let i = 0; i <= rank; i++) bars += '<i></i>';
-  return '<span class="chev" role="img" aria-label="' + RANK_NAMES[rank] + '" title="' + RANK_NAMES[rank] + '">' + bars + '</span>';
+  return '<span class="chev" role="img" aria-label="' + rankText(rank) + '" title="' + rankText(rank) + '">' + bars + '</span>';
 }
 
 // Рядок досвіду в ростері: «досвід 6 · до «Ветеран» 3»; найвище звання — без «до …».
 export function xpLine(career: SoldierCareer): string {
   const left = xpToNextRank(career.xp);
   const rank = rankOf(career.xp);
-  return 'досвід ' + career.xp + (left === null ? ' · найвище звання' : ' · до «' + RANK_NAMES[rank + 1] + '» ' + left);
+  return 'досвід ' + career.xp + (left === null ? ' · найвище звання' : ' · до «' + rankText(rank + 1) + '» ' + left);
 }
 
 // п22.3 (ADR-0185; рішення власника «А. Сходинки»): смуга шляху в картці ростера — рядок на звання:
@@ -107,7 +106,7 @@ const roleShort = (r: BattleRole): string => ROLE_INFO[r].glyph + ' ' + ROLE_INF
 function chosenBranch(career: SoldierCareer, rank: number): string | null {
   if (rank === ROLE_RANK) return career.role === null ? null : roleShort(career.role);
   const b = rank === VETERAN_RANK ? career.branches?.veteran : career.branches?.sergeant;
-  return b === undefined ? null : BRANCH_NAMES[b];
+  return b === undefined ? null : branchText(b);
 }
 
 // Варіанти розвилки звання з ефектом: «Прорив — «Ривок» +6 AP замість +4 · Панцир — броня 1».
@@ -128,19 +127,19 @@ function forkText(career: SoldierCareer, rank: number): string {
     );
   const opts = branchOptions(career, rank === VETERAN_RANK ? 'veteran' : 'sergeant');
   if (opts.length === 0) return 'спеціалізація ролі';
-  return opts.map((b) => '<b>' + BRANCH_NAMES[b] + '</b> — ' + BRANCH_EFFECTS[b]).join(' · ');
+  return opts.map((b) => '<b>' + branchText(b) + '</b> — ' + BRANCH_EFFECTS[b]).join(' · ');
 }
 
 export function careerPathHtml(career: SoldierCareer): string {
   const rank = rankOf(career.xp);
   let html = '<div class="s-path">';
   for (let r = ROLE_RANK; r <= Math.min(VETERAN_RANK, rank + 1); r++) {
-    if (r > rank) html += '<div class="p-next">○ ' + RANK_NAMES[r] + ': ' + forkText(career, r) + '</div>';
+    if (r > rank) html += '<div class="p-next">○ ' + rankText(r) + ': ' + forkText(career, r) + '</div>';
     else
       html +=
         '<div class="' +
         (r === rank ? 'p-cur">● ' : 'p-done">✓ ') +
-        RANK_NAMES[r] +
+        rankText(r) +
         ' · ' +
         (chosenBranch(career, r) ?? 'чекає вибору') +
         '</div>';
@@ -176,7 +175,7 @@ export function roleLabel(career: SoldierCareer): string {
 
 // Заголовок вікна вибору ролі (EARS 4): «Підвищення: «Шрам» — Боєць. Оберіть роль».
 export function roleDialogTitle(career: SoldierCareer): string {
-  return 'Підвищення: «' + career.callsign + '» — ' + RANK_NAMES[rankOf(career.xp)] + '. Оберіть роль';
+  return 'Підвищення: «' + callsignText(career.callsign) + '» — ' + rankText(rankOf(career.xp)) + '. Оберіть роль';
 }
 
 // Вміст вікна вибору ролі: заголовок, примітка, три кнопки «Роль — «Дія»» з описом.
@@ -210,9 +209,9 @@ export function roleDialogHtml(career: SoldierCareer): string {
 export function branchDialogTitle(career: SoldierCareer, tier: BranchTier): string {
   return (
     'Підвищення: «' +
-    career.callsign +
+    callsignText(career.callsign) +
     '» — ' +
-    RANK_NAMES[tier === 'veteran' ? VETERAN_RANK : SERGEANT_RANK] +
+    rankText(tier === 'veteran' ? VETERAN_RANK : SERGEANT_RANK) +
     '. Оберіть ' +
     (tier === 'veteran' ? 'навичку' : 'спеціалізацію')
   );
@@ -240,7 +239,7 @@ export function branchDialogHtml(career: SoldierCareer, tier: BranchTier): strin
           '" id="btn-branch-' +
           b +
           '"><b>' +
-          BRANCH_NAMES[b] +
+          branchText(b) +
           '</b><span class="meta">' +
           BRANCH_EFFECTS[b] +
           '</span></button>'

@@ -9,7 +9,6 @@ import { squadSize } from '../core/research';
 import {
   equipItem,
   equipWeapon,
-  itemName,
   stockOf,
   swapArmor,
   swapWeaponMod,
@@ -19,7 +18,7 @@ import {
   type SoldierItemId,
   equipmentOf,
 } from '../core/workshop';
-import { ALL_FORGE_WEAPONS, WEAPONS, WEAPON_MOD_IDS, moduleFits, type WeaponId, type WeaponModId } from '../core/weapons';
+import { ALL_FORGE_WEAPONS, WEAPON_MOD_IDS, moduleFits, type WeaponId, type WeaponModId } from '../core/weapons';
 import type { Party } from '../core/save';
 import { missionBonus } from '../core/economy';
 import { regionOf, type RegionId } from '../core/regions';
@@ -28,6 +27,7 @@ import { EQUIP_ITEMS } from './panels';
 import { incidentTitle } from './incidents-panel';
 import { regionName } from './text';
 import { t } from './i18n';
+import { callsignText, itemText, soldierNameText, weaponText } from './core-names';
 import { weaponIconHtml } from './weapon-icon';
 import { itemIconHtml } from './item-icon';
 import { itemTileHtml } from './item-toggle';
@@ -233,7 +233,7 @@ export function loadoutHtml(party: Party, squad: readonly Unit[], brief: Mission
         const store = w === 'rifle' || held ? '' : t('loadout.inStore', { n: stockOf(party.workshop, w, p.mod) });
         return button(
           weaponPickId(s, p),
-          WEAPONS[w].name + (p.mod !== undefined ? ' · ' + itemName(p.mod) : ''),
+          weaponText(w) + (p.mod !== undefined ? ' · ' + itemText(p.mod) : ''),
           weaponEffect(w) + (p.mod !== undefined ? '; ' + WEAPON_MOD_EFFECTS[p.mod] : '') + store,
           ' class="lo-weapon" aria-pressed="' + held + '"',
           weaponIconHtml(w, LOADOUT_WEAPON_W, 'wpn-icon', true) // п20.5: іконка зброї перед назвою (ADR-0169)
@@ -246,7 +246,7 @@ export function loadoutHtml(party: Party, squad: readonly Unit[], brief: Mission
         button(
           'btn-lo-m-' + s.id + '-' + m,
           '',
-          itemName(m) +
+          itemText(m) +
             ': ' +
             WEAPON_MOD_EFFECTS[m] +
             (eq?.mod === m ? t('loadout.unequip') : t('loadout.inStore', { n: party.workshop.store[m] })),
@@ -265,7 +265,7 @@ export function loadoutHtml(party: Party, squad: readonly Unit[], brief: Mission
           a === 'none' ? t('loadout.noArmor') : '',
           a === 'none'
             ? t('loadout.noArmorTitle', { ap: bare })
-            : itemName(a === 'light' ? 'light-armor' : 'armor') +
+            : itemText(a === 'light' ? 'light-armor' : 'armor') +
                 ': ' +
                 (a === 'light' ? lightArmorEffect(bare) : armorEffect(bare)) +
                 (a === armor ? '' : t('loadout.inStore', { n: party.workshop.store[a === 'light' ? 'light-armor' : 'armor'] })),
@@ -283,7 +283,7 @@ export function loadoutHtml(party: Party, squad: readonly Unit[], brief: Mission
         itemTileHtml(
           'btn-lo-i-' + s.id + '-' + item,
           { item, on, stock, px: LOADOUT_TILE_PX },
-          itemName(item) + (on ? t('loadout.unequip') : t('loadout.issue', { n: stock }))
+          itemText(item) + (on ? t('loadout.unequip') : t('loadout.issue', { n: stock }))
         ),
       ];
     });
@@ -296,9 +296,9 @@ export function loadoutHtml(party: Party, squad: readonly Unit[], brief: Mission
       '"><div class="lo-head">' +
       portraitHtml(s.id, LOADOUT_BUST, 'lo' + s.id + '-') +
       '<span class="lo-name"><b>' +
-      esc(s.name) +
+      esc(soldierNameText(s.name)) +
       '</b>' +
-      (career ? ' <span class="meta">«' + esc(career.callsign) + '»</span>' : '') +
+      (career ? ' <span class="meta">«' + esc(callsignText(career.callsign)) + '»</span>' : '') +
       '</span><span class="lo-hp' +
       (s.hp * 2 < s.maxHp ? ' low' : '') +
       '" title="HP ' +
