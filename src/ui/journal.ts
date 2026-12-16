@@ -36,7 +36,7 @@ import { journalIcon } from './journal-icon';
 import { esc } from './enemy-menu';
 
 // Підписи режимів пострілу (спільні для журналу і панелі керування боєм).
-export const MODE_LABEL: Record<ShotMode, string> = { snap: 'швидкий', aimed: 'прицільний', auto: 'черга' };
+const MODE_LABEL: Record<ShotMode, string> = { snap: 'швидкий', aimed: 'прицільний', auto: 'черга' };
 
 // ADR-0027: категорії записів єдиного журналу (фільтри-вкладки).
 // П11.6 (ADR-0058): «База» — події науки (а з П11.6-серії — і цеху).

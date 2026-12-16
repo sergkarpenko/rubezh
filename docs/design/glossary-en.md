@@ -199,6 +199,19 @@
 | дозор · зона висадки · точка евакуації | overwatch · landing zone · evacuation point |
 | «дія ролі штурмовика» | ‘the Assault role’s action’ |
 
+## Підказки вводу бою (п55.4д)
+
+| Українською | English |
+| --- | --- |
+| режими в рядку: швидкий · прицільний · черга | snap · aimed · burst |
+| повторний тап у цю саму ціль — постріл | tap the same target again to fire |
+| Не вистачає AP: шлях N проти M | Not enough AP: path N vs M |
+| ураженим · кожному на лінії | to each hit · to everyone on the line |
+| вікно спорядження перед вильотом | the loadout window before the sortie |
+| салатова рамка точки евакуації · синя клітинка висадки | light-green frame of the evacuation point · blue landing cell |
+
+Дієслово за родом імені (`кинув` / `кинула`, `вистрілив` / `вистрілила`) — ключі `.m` / `.f`; англійською обидва однакові (threw, fired).
+
 ## Логотип
 
 Логотип «РУБІЖ» на стартовому екрані — малюнок, лишається як є; `alt` і текстовий запасний `<h1>` (`src/ui/screens.ts`) англійською — «RUBIZH».
