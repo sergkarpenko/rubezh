@@ -103,14 +103,16 @@
   background: rgb(var(--action));
   color: rgb(var(--nk-20));
 }
-/* п55.7 (Т.532, ADR-0301 п. 2; макет t526/mock-lang.jpg): перемикач мови — дві кнопки в ряд, обрана — як у «Темі» */
+/* п55.7 (Т.532, ADR-0301 п. 2; макет t526/mock-lang.jpg): перемикач мови — кнопки в ряд, обрана — як у «Темі»;
+   п56.2 (ADR-0303 п. 5, макет t550/lang-320x568.jpg): три рівні колонки, як «Тема», — у ряд і на 320 px */
 #settings-lang {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(max-content, 1fr)); /* назва мови не обрізається, решта ширини — порівну */
   gap: 4px;
 }
 #settings-lang button {
-  min-width: 7.5em;
+  padding-left: 4px;
+  padding-right: 4px;
 }
 #settings-lang button[aria-pressed='true'] {
   background: rgb(var(--action));

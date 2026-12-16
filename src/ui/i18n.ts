@@ -2,7 +2,8 @@
 // замінює параметр, множина — `Intl.PluralRules` мови. Словники — за ділянками (`./i18n/<мова>/<ділянка>.ts`):
 // тип ключів задає `uk`, `en` оголошено як `Dict<…>` — пропущений чи зайвий ключ ловить tsc. Мова — не в сейві:
 // п55.7 (Т.532, ADR-0301 п. 1–2) — вибір гравця в `localStorage` (`rubezh.settings.lang`), інакше мова браузера;
-// `?lang=en` / `?lang=uk` — понад усе (перевірки й прев'ю).
+// `?lang=en` / `?lang=uk` — понад усе (перевірки й прев'ю). п56.2 (Т.551, ADR-0303 п. 4–5, 13): третя мова `de`;
+// до п56.5 (`DE_READY`) німецька неповна — лише через `?lang=de`, а недоперекладені ділянки беруть словник `en` цілком.
 
 import { START_UK } from './i18n/uk/start';
 import { START_EN } from './i18n/en/start';
@@ -36,10 +37,19 @@ import { HELP_UK } from './i18n/uk/help';
 import { HELP_EN } from './i18n/en/help';
 import { SHELL_UK } from './i18n/uk/shell';
 import { SHELL_EN } from './i18n/en/shell';
+import { START_DE } from './i18n/de/start';
+import { SHELL_DE } from './i18n/de/shell';
 
-export type Lang = 'uk' | 'en';
+export type Lang = 'uk' | 'en' | 'de';
 
-/** Форми множини за `Intl.PluralRules`: українська — one / few / many (+ other для дробів), англійська — one / other. */
+/** Мови в порядку перемикача (ADR-0303 п. 5). */
+export const LANGS: readonly Lang[] = ['uk', 'en', 'de'];
+
+/** п56.2 (ADR-0303 п. 13): німецьку перекладено цілком — тоді її пропонують перемикач, браузер і збережений вибір
+ *  (п56.5); до того — лише `?lang=de`. */
+const DE_READY = false;
+
+/** Форми множини за `Intl.PluralRules`: українська — one / few / many (+ other для дробів), англійська й німецька — one / other. */
 export interface Plural {
   readonly one: string;
   readonly few?: string;
@@ -88,6 +98,25 @@ const DICTS: Readonly<Record<Lang, Dict<typeof UK>>> = {
     ...HELP_EN,
     ...SHELL_EN,
   },
+  // п56.2 (ADR-0303 п. 13): ділянки без перекладу — словник `en` цілком (посилання на `…_EN`); тест п56.5 перевіряє,
+  // що жодного `…_EN` тут не лишилось. Перекладено: start, shell.
+  de: {
+    ...START_DE,
+    ...NAMES_EN,
+    ...GEO_EN,
+    ...BASE_EN,
+    ...CATALOG_EN,
+    ...BATTLE_EN,
+    ...COMBAT_EN,
+    ...RULES_EN,
+    ...INPUT_EN,
+    ...JOURNAL_EN,
+    ...GEOLOG_EN,
+    ...STORY_EN,
+    ...GUIDE_EN,
+    ...HELP_EN,
+    ...SHELL_DE,
+  },
 };
 
 export type Key = keyof typeof UK;
@@ -97,6 +126,8 @@ export const hasKey = (key: string): key is Key => Object.hasOwn(UK, key);
 export type Params = Readonly<Record<string, string | number>>;
 
 let current: Lang = 'uk';
+/** Німецьку відкрито через `?lang=de` до готовності — перемикач її показує в цьому запуску. */
+let deByParam = false;
 
 export function lang(): Lang {
   return current;
@@ -111,16 +142,26 @@ export function setLang(next: Lang): void {
 /** п55.7 (ADR-0301 п. 1): ключ вибору мови гравцем — поза сейвом, як інші `rubezh.settings.*`. */
 export const LANG_KEY = 'rubezh.settings.lang';
 
-/** Мова браузера за першою мовою списку: `en…` — англійська, інше — українська (ADR-0301 п. 1). */
-export function langFromBrowser(languages: readonly string[]): Lang {
-  return /^en\b/i.test(languages[0] ?? '') ? 'en' : 'uk';
+/** Мови, які пропонує перемикач (і рядок старту): німецька — коли готова чи відкрита через `?lang=de` (п56.2). */
+export function offeredLangs(withDe = DE_READY): readonly Lang[] {
+  return withDe || deByParam ? LANGS : LANGS.filter((l) => l !== 'de');
 }
 
-/** Збережений вибір гравця; немає чи сховище недоступне — null. */
+/** Мова браузера за першою мовою списку: `en…` — англійська, `de…` — німецька (коли `withDe`), інше — українська
+ *  (ADR-0301 п. 1, ADR-0303 п. 4). */
+export function langFromBrowser(languages: readonly string[], withDe = DE_READY): Lang {
+  const first = languages[0] ?? '';
+  if (/^en\b/i.test(first)) return 'en';
+  return withDe && /^de\b/i.test(first) ? 'de' : 'uk';
+}
+
+/** Рядок — код мови; `de` — лише коли `withDe`. */
+const asLang = (v: string | null, withDe: boolean): Lang | null => (v === 'en' || v === 'uk' || (withDe && v === 'de') ? v : null);
+
+/** Збережений вибір гравця; немає чи сховище недоступне — null. Німецька до готовності не пам'ятається між запусками. */
 function storedLang(): Lang | null {
   try {
-    const v = localStorage.getItem(LANG_KEY);
-    return v === 'en' || v === 'uk' ? v : null;
+    return asLang(localStorage.getItem(LANG_KEY), DE_READY);
   } catch {
     return null;
   }
@@ -135,15 +176,16 @@ export function storeLang(next: Lang): void {
   }
 }
 
-/** `?lang=en` / `?lang=uk` у рядку адреси; інше — null (мова за замовчуванням). */
+/** `?lang=en` / `?lang=uk` / `?lang=de` у рядку адреси; інше — null (мова за замовчуванням). */
 export function langFromSearch(search: string): Lang | null {
-  const v = new URLSearchParams(search).get('lang');
-  return v === 'en' || v === 'uk' ? v : null;
+  return asLang(new URLSearchParams(search).get('lang'), true);
 }
 
 /** Мова на старті застосунку: параметр адреси, далі вибір гравця, далі мова браузера (ADR-0301 п. 1–2). */
 export function initLang(search: string, languages: readonly string[] = []): Lang {
-  setLang(langFromSearch(search) ?? storedLang() ?? langFromBrowser(languages));
+  const param = langFromSearch(search);
+  deByParam = param === 'de';
+  setLang(param ?? storedLang() ?? langFromBrowser(languages));
   return current;
 }
 
@@ -159,7 +201,11 @@ export function t(key: Key, params?: Params): string {
 
 /** Пул імен, позивних чи біографій (п55.3в, ADR-0301 п. 10). */
 export type Pool = keyof typeof PEOPLE_UK;
-const POOLS: Readonly<Record<Lang, Readonly<Record<Pool, readonly string[]>>>> = { uk: PEOPLE_UK, en: PEOPLE_EN };
+const POOLS: Readonly<Record<Lang, Readonly<Record<Pool, readonly string[]>>>> = {
+  uk: PEOPLE_UK,
+  en: PEOPLE_EN,
+  de: PEOPLE_EN, // п56.2: пули `de` — п56.3 (PEOPLE_DE тієї самої довжини й порядку)
+};
 
 /** Рядок сейва з пулу ядра (`PEOPLE_UK`) — рядком того самого індексу мовою інтерфейсу; поза пулом — null. */
 export function pooled(pool: Pool, s: string): string | null {
@@ -168,7 +214,11 @@ export function pooled(pool: Pool, s: string): string | null {
 }
 
 /** Форма множини для числа мовою інтерфейсу; бракує форми (few / many) — `other`. */
-const RULES: Readonly<Record<Lang, Intl.PluralRules>> = { uk: new Intl.PluralRules('uk'), en: new Intl.PluralRules('en') };
+const RULES: Readonly<Record<Lang, Intl.PluralRules>> = {
+  uk: new Intl.PluralRules('uk'),
+  en: new Intl.PluralRules('en'),
+  de: new Intl.PluralRules('de'),
+};
 
 export function plural(p: Plural, n: number): string {
   const form = RULES[current].select(n);

@@ -20,10 +20,11 @@ describe('п55.2: модуль перекладу', () => {
     expect(t('start.new')).toBe('Нова партія');
   });
 
-  it('параметр адреси: ?lang=en — англійська, ?lang=uk чи інше — українська; <html lang> за мовою', () => {
+  it('параметр адреси: ?lang=en — англійська, ?lang=de — німецька, ?lang=uk чи інше — українська; <html lang> за мовою', () => {
     expect(langFromSearch('?lang=en')).toBe('en');
     expect(langFromSearch('?seed=1&lang=uk')).toBe('uk');
-    expect(langFromSearch('?lang=de')).toBeNull();
+    expect(langFromSearch('?lang=de')).toBe('de'); // п56.2 (ADR-0303 п. 13)
+    expect(langFromSearch('?lang=fr')).toBeNull();
     expect(langFromSearch('')).toBeNull();
     expect(initLang('?lang=en')).toBe('en');
     expect(document.documentElement.lang).toBe('en');

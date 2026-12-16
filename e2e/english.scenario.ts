@@ -130,7 +130,8 @@ const KNOWN: readonly { screen: string; kind: keyof Metrics; desc: string; count
 ];
 
 // Англійська не гірша за українську: нової кирилиці немає, нічого нового (і не більше разів) не обрізано й не прокручується.
-// Записи журналу, зроблені до перемикання мови, позначено `data-e2e-old` і з перевірки кирилиці виключено (#963: вада гри).
+// Записи журналу, зроблені до перемикання мови, позначено `data-e2e-old` і з перевірки кирилиці виключено: журнал — історія,
+// записи лишаються мовою, якою їх записано (ADR-0303 п. 12, #963 — норма, а не вада).
 function expectNotWorse(label: string, uk: Run, en: Run): void {
   expect(Object.keys(en), `${label}: ті самі екрани`).toEqual(Object.keys(uk));
   const count = (list: readonly string[], d: string): number => list.filter((x) => x === d).length;
@@ -300,6 +301,42 @@ for (const win of WINDOWS) {
       await expect(page.locator('#settings-lang-uk')).toHaveAttribute('aria-pressed', 'true');
       await tap('#settings-close');
       await expect(page.locator('#btn-start-lang'), 'перемикач на старті — «English» після повернення').toHaveText('English');
+      expect(errors, `${label}: помилок сторінки немає`).toEqual([]);
+    });
+
+    // п56.2 (Т.551, ADR-0303 п. 5, 13): німецька до п56.5 — лише `?lang=de`; тоді перемикач — три мови: на старті дві
+    // інші посиланнями в одному рядку, у «Налаштуваннях» три кнопки в один ряд без виходу за край
+    test(`три мови з ?lang=de — ${label}`, async ({ page }) => {
+      const errors = watchErrors(page);
+      const { tap } = helpers(page, win);
+      await helpers(page, win).noTutorial();
+      await page.goto('./?lang=de');
+      if (await page.locator('#btn-help-close').isVisible()) await tap('#btn-help-close');
+      await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+      await expect(page.locator('#btn-start-new')).toHaveText('Neues Spiel');
+      const links = page.locator('.start-version .start-link[lang]');
+      await expect(links).toHaveText(['Українська', 'English']);
+      const tops = await links.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+      expect(new Set(tops).size, 'посилання мов — в одному рядку').toBe(1);
+      await tap('#btn-start-lang2'); // «English»
+      await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+      await expect(links).toHaveText(['Українська', 'Deutsch']);
+      await tap('#btn-start-settings');
+      const buttons = page.locator('#settings-lang button');
+      await expect(buttons).toHaveText(['Українська', 'English', 'Deutsch']);
+      const boxes = await buttons.evaluateAll((els) =>
+        els.map((e) => ({ top: Math.round(e.getBoundingClientRect().top), cut: e.scrollWidth > e.clientWidth }))
+      );
+      expect(new Set(boxes.map((b) => b.top)).size, 'кнопки мов — в одному ряду').toBe(1);
+      expect(
+        boxes.filter((b) => b.cut),
+        'назви мов не обрізано'
+      ).toEqual([]);
+      await tap('#settings-lang-de');
+      await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+      await expect(page.locator('#settings-lang-de')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('#settings-close')).toHaveText('Schließen');
+      expect((await measure(page)).cyrillic, 'кирилиця німецькою — лише назви мов з lang="uk"').toEqual([]);
       expect(errors, `${label}: помилок сторінки немає`).toEqual([]);
     });
 

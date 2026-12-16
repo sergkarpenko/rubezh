@@ -14,7 +14,7 @@
 import { el } from './dom';
 import { THEMES, type ThemeId } from './theme';
 import { CANVAS_PALETTES } from '../core/canvas-palette';
-import { t, type Key, type Lang } from './i18n';
+import { LANGS, offeredLangs, t, type Key, type Lang } from './i18n';
 import { retext } from './relang';
 import { START_UK } from './i18n/uk/start';
 
@@ -57,9 +57,6 @@ export interface SettingsLang {
   current(): Lang;
   set(next: Lang): void;
 }
-
-/** Мови в порядку кнопок перемикача; назва мови — її власною мовою (однакова в обох інтерфейсах). */
-const LANGS: readonly Lang[] = ['uk', 'en'];
 
 export interface SettingsTheme {
   current(): ThemeId;
@@ -108,9 +105,13 @@ function settingsHtml(tutorial: boolean, music: boolean, theme: boolean, langs: 
         '<div id="settings-lang" role="group" aria-label="' +
         t('lang.title') +
         '">' +
-        LANGS.map(
-          (l) => '<button type="button" id="settings-lang-' + l + '" lang="' + l + '" aria-pressed="false">' + t(`lang.${l}`) + '</button>'
-        ).join('') +
+        // п56.2 (ADR-0303 п. 5): кнопка на мову з offeredLangs, назва мови — її власною мовою (однакова в усіх інтерфейсах)
+        offeredLangs()
+          .map(
+            (l) =>
+              '<button type="button" id="settings-lang-' + l + '" lang="' + l + '" aria-pressed="false">' + t(`lang.${l}`) + '</button>'
+          )
+          .join('') +
         '</div>'
       : '') +
     h3('settings.sound', 'settings.soundNote') +
@@ -247,7 +248,7 @@ export function createSettings(deps: SettingsDeps): Settings {
   // п55.7: кнопка мови — інтерфейс перемальовується одразу, вікно лишається відкритим
   const langDep = deps.lang;
   if (langDep)
-    for (const l of LANGS) {
+    for (const l of offeredLangs()) {
       el<HTMLButtonElement>('settings-lang-' + l).onclick = () => {
         langDep.set(l);
         render();
