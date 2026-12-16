@@ -120,6 +120,9 @@ export const GEOLOG_EN: Dict<typeof GEOLOG_UK> = {
   'gj.brew': '⚑ Alchemy Room: brewing “{item}”{count} — {time}',
   'gj.brewed': '⚑ Alchemy Room: brewed “{item}”{count} → storage ✓',
   'gj.inStore': 'in storage',
+  'gj.someone': 'operative',
   'gj.modFit': '⚑ Forge: “{item}” fitted to “{weapon}” ({who})',
+  'gj.modFitStore': '⚑ Forge: “{item}” fitted to “{weapon}” ({who})',
   'gj.modRemove': '⚑ Forge: “{item}” removed from “{weapon}” ({who}) → storage',
+  'gj.modRemoveStore': '⚑ Forge: “{item}” removed from “{weapon}” ({who}) → storage',
 };

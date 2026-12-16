@@ -43,6 +43,8 @@ describe('journal: journal', () => {
   const evBattle = (e: Partial<GameEvent> & { type: GameEvent['type'] }): GameEvent => e as GameEvent;
   const evResearch = (e: Partial<ResearchEvent> & { type: ResearchEvent['type'] }): ResearchEvent => e as ResearchEvent;
   const evWorkshop = (e: Partial<WorkshopEvent> & { type: WorkshopEvent['type'] }): WorkshopEvent => e as WorkshopEvent;
+  // п57.2 (#952): імена загону для рядків «Кузні»
+  const crew = (id: string): string => ({ s1: 'Олена', с1: 'Олена', с2: 'Іван' })[id] ?? id;
 
   function setupDom(): void {
     // Мінімальна розмітка журналу (index.html): вкладки фільтрів і список записів.
@@ -1049,11 +1051,11 @@ describe('journal: journal', () => {
         text: '⚑ Кузня: виготовлено «Важка броня» → склад ✓',
         cls: 'win',
       });
-      expect(workshopEventText(evWorkshop({ type: 'equip', soldierId: 'с1', id: 'optics' }))?.text).toContain(
-        'с1 споряджено «Кібернетичне око»'
+      expect(workshopEventText(evWorkshop({ type: 'equip', soldierId: 'с1', id: 'optics' }), crew)?.text).toBe(
+        '⚑ Кузня: Олена — споряджено «Кібернетичне око»'
       );
-      expect(workshopEventText(evWorkshop({ type: 'unequip', soldierId: 'с1', id: 'medkit' }))?.text).toContain(
-        'з с1 знято «Регенеративний гель»'
+      expect(workshopEventText(evWorkshop({ type: 'unequip', soldierId: 'с1', id: 'medkit' }), crew)?.text).toBe(
+        '⚑ Кузня: Олена — знято «Регенеративний гель» → склад'
       );
     });
 
@@ -1069,17 +1071,17 @@ describe('journal: journal', () => {
     });
 
     it('спорядження загиблого (Т.28): повернення на склад — без класу, втрата витратників — lose; назви з каталогу', () => {
-      expect(workshopEventText(evWorkshop({ type: 'equipment_returned', soldierId: 'с2', items: ['armor', 'optics'] }))).toEqual({
-        text: '⚑ Кузня: спорядження с2 повернуто на склад (Важка броня, Кібернетичне око)',
+      expect(workshopEventText(evWorkshop({ type: 'equipment_returned', soldierId: 'с2', items: ['armor', 'optics'] }), crew)).toEqual({
+        text: '⚑ Кузня: Іван — спорядження повернуто на склад (Важка броня, Кібернетичне око)',
         cls: '',
       });
-      expect(workshopEventText(evWorkshop({ type: 'equipment_lost', soldierId: 'с2', items: ['medkit', 'grenade'] }))).toEqual({
-        text: '✗ Витратники с2 втрачено разом із оперативником (Регенеративний гель, Імпульсна граната)',
+      expect(workshopEventText(evWorkshop({ type: 'equipment_lost', soldierId: 'с2', items: ['medkit', 'grenade'] }), crew)).toEqual({
+        text: '✗ Іван: витратники втрачено в бою (Регенеративний гель, Імпульсна граната)',
         cls: 'lose',
       });
       // п18.2: ключ «charge» — назва «Пробивний заряд»
-      expect(workshopEventText(evWorkshop({ type: 'equipment_lost', soldierId: 'с2', items: ['charge'] }))?.text).toBe(
-        '✗ Витратники с2 втрачено разом із оперативником (Пробивний заряд)'
+      expect(workshopEventText(evWorkshop({ type: 'equipment_lost', soldierId: 'с2', items: ['charge'] }), crew)?.text).toBe(
+        '✗ Іван: витратники втрачено в бою (Пробивний заряд)'
       );
       // п18.5 (ADR-0157): трофеї — рядок журналу «Вузла», типи порядком ядра
       expect(researchEventText({ type: 'trophies', gained: { golem: 1, demon: 2 } })).toEqual({
@@ -1107,6 +1109,42 @@ describe('journal: journal', () => {
       j.drainWorkshop();
       expect(document.querySelectorAll('#log li[data-cat="base"]')).toHaveLength(3);
       expect(document.querySelector('#log li')!.textContent).toContain('Важка броня');
+    });
+  });
+
+  // п57.2 (#952, рішення п57.1): ім'я оперативника на початку рядка; журнал пам'ятає загін сам
+  describe('п57.2: імена в рядках «Кузні»', () => {
+    it('без імені — запасне «оперативник»; модуль на зброї складу — «на складі», як до п57.2', () => {
+      expect(workshopEventText(evWorkshop({ type: 'equip', soldierId: 's9', id: 'optics' }))?.text).toBe(
+        '⚑ Кузня: оперативник — споряджено «Кібернетичне око»'
+      );
+      expect(workshopEventText(evWorkshop({ type: 'equipment_lost', soldierId: 's9', items: ['medkit'] }))?.text).toBe(
+        '✗ оперативник: витратники втрачено в бою (Регенеративний гель)'
+      );
+      expect(workshopEventText({ type: 'mod_fit', weapon: 'jet', id: 'long-barrel' }, crew)?.text).toBe(
+        '⚑ Кузня: на «Паромет «Гейзер»» на складі поставлено «Ствол»'
+      );
+    });
+
+    it("загиблого вже нема в ростері — ім'я з пам'яті журналу; чужий id після adopt — «оперативник»", () => {
+      const p = createParty(42);
+      let current = p;
+      const s = p.roster.soldiers[0];
+      const j = createJournal(makeDeps({ workshopLog: () => current.workshop.log, party: () => current }));
+      j.adopt(p);
+      p.workshop.log.push(evWorkshop({ type: 'equip', soldierId: s.id, id: 'optics' }));
+      j.drainWorkshop();
+      expect(document.querySelector('#log li')!.textContent).toContain(`⚑ Кузня: ${s.name} — споряджено «Кібернетичне око»`);
+      p.roster.soldiers = p.roster.soldiers.filter((u) => u.id !== s.id); // перма-смерть: ядро прибрало з ростеру раніше
+      p.workshop.log.push(evWorkshop({ type: 'equipment_lost', soldierId: s.id, items: ['medkit'] }));
+      j.drainWorkshop();
+      expect(document.querySelector('#log li')!.textContent).toContain(`✗ ${s.name}: витратники втрачено в бою (Регенеративний гель)`);
+      const fresh = createParty(7);
+      current = fresh;
+      j.adopt(fresh); // нова партія — пам'ять імен лише її загону
+      fresh.workshop.log.push(evWorkshop({ type: 'equipment_lost', soldierId: 'gone', items: ['medkit'] }));
+      j.drainWorkshop();
+      expect(document.querySelector('#log li')!.textContent).toContain('✗ оперативник: витратники');
     });
   });
 
@@ -1261,12 +1299,12 @@ describe('journal: journal', () => {
   // п29.8 (ADR-0242): модуль на зброї оперативника — рядки журналу «Кузні»
   describe('п29.8: workshopEventText — модулі до зброї', () => {
     it('поставлено і знято', () => {
-      expect(workshopEventText({ type: 'mod_fit', soldierId: 's1', weapon: 'mg', id: 'mag' })).toEqual({
-        text: '⚑ Кузня: на «Кулемет «Град»» s1 поставлено «Магазин»',
+      expect(workshopEventText({ type: 'mod_fit', soldierId: 's1', weapon: 'mg', id: 'mag' }, crew)).toEqual({
+        text: '⚑ Кузня: Олена — на «Кулемет «Град»» поставлено «Магазин»',
         cls: '',
       });
-      expect(workshopEventText({ type: 'mod_remove', soldierId: 's1', weapon: 'launcher', id: 'scope' })).toEqual({
-        text: '⚑ Кузня: з «Гранатомет «Грім»» s1 знято «Приціл» → склад',
+      expect(workshopEventText({ type: 'mod_remove', soldierId: 's1', weapon: 'launcher', id: 'scope' }, crew)).toEqual({
+        text: '⚑ Кузня: Олена — з «Гранатомет «Грім»» знято «Приціл» → склад',
         cls: '',
       });
     });
@@ -1275,14 +1313,14 @@ describe('journal: journal', () => {
   // п29.8 (аудит PR #617): модуль у рядках видачі й повернення; модуль на зброю на складі
   describe('п29.8: workshopEventText — зброя з модулем і склад', () => {
     it('« з «Магазин»» у рядках equip / unequip / equipment_returned; mod_fit / mod_remove на складі', () => {
-      expect(workshopEventText({ type: 'equip', soldierId: 's1', id: 'mg', mod: 'mag' })?.text).toBe(
-        '⚑ Кузня: s1 споряджено «Кулемет «Град»» з «Магазин»'
+      expect(workshopEventText({ type: 'equip', soldierId: 's1', id: 'mg', mod: 'mag' }, crew)?.text).toBe(
+        '⚑ Кузня: Олена — споряджено «Кулемет «Град»» з «Магазин»'
       );
-      expect(workshopEventText({ type: 'unequip', soldierId: 's1', id: 'mg', mod: 'mag' })?.text).toBe(
-        '⚑ Кузня: з s1 знято «Кулемет «Град»» з «Магазин» → склад'
+      expect(workshopEventText({ type: 'unequip', soldierId: 's1', id: 'mg', mod: 'mag' }, crew)?.text).toBe(
+        '⚑ Кузня: Олена — знято «Кулемет «Град»» з «Магазин» → склад'
       );
-      expect(workshopEventText({ type: 'equipment_returned', soldierId: 's1', items: ['launcher'], mod: 'scope' })?.text).toBe(
-        '⚑ Кузня: спорядження s1 повернуто на склад (Гранатомет «Грім» з «Приціл»)'
+      expect(workshopEventText({ type: 'equipment_returned', soldierId: 's1', items: ['launcher'], mod: 'scope' }, crew)?.text).toBe(
+        '⚑ Кузня: Олена — спорядження повернуто на склад (Гранатомет «Грім» з «Приціл»)'
       );
       expect(workshopEventText({ type: 'mod_fit', weapon: 'jet', id: 'long-barrel' })?.text).toBe(
         '⚑ Кузня: на «Паромет «Гейзер»» на складі поставлено «Ствол»'
@@ -1316,11 +1354,11 @@ describe('journal: journal', () => {
     });
 
     it('спорядження загиблого: легка броня — на склад, шашка й глушник — втрачено', () => {
-      expect(workshopEventText({ type: 'equipment_returned', soldierId: 's1', items: ['light-armor'] })?.text).toBe(
-        '⚑ Кузня: спорядження s1 повернуто на склад (Легка броня)'
+      expect(workshopEventText({ type: 'equipment_returned', soldierId: 's1', items: ['light-armor'] }, crew)?.text).toBe(
+        '⚑ Кузня: Олена — спорядження повернуто на склад (Легка броня)'
       );
-      expect(workshopEventText({ type: 'equipment_lost', soldierId: 's1', items: ['smoke', 'jammer'] })?.text).toBe(
-        '✗ Витратники s1 втрачено разом із оперативником (Димова шашка, Глушник)'
+      expect(workshopEventText({ type: 'equipment_lost', soldierId: 's1', items: ['smoke', 'jammer'] }, crew)?.text).toBe(
+        '✗ Олена: витратники втрачено в бою (Димова шашка, Глушник)'
       );
     });
   });
