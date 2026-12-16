@@ -58,6 +58,9 @@ export interface SavePanel {
   latestSlot(): SlotId | null; // П12.2 (ADR-0065): останній активний слот для «Продовжити» (з Т.361 — і «Авто»)
   // Т.361: записати слот «Авто», якщо партія змінилась від попереднього запису (лише поза боєм — canAutosave)
   autosave(): void;
+  // п56.7 (ADR-0303 п. 9, 20): слот — файлом; імпорт — рядок файла (перевірка deserializeParty, непорожній слот — після підтвердження)
+  exportSlot(slot: SlotId): void;
+  importText(slot: number, text: string): void;
 }
 
 // ADR-0026: сховище — localStorage, ключі rubezh.save.1..3. Ядро бачить лише
@@ -137,6 +140,37 @@ function fillMeta(meta: HTMLElement, json: string, prefix: string): void {
 // п55.2 (Т.527): назва слоту в журналі — номер або «Авто» мовою інтерфейсу
 const slotName = (slot: SlotId): string | number => (slot === AUTO_SLOT ? t('save.auto') : slot);
 
+// п56.7 (ADR-0303 п. 9): ім'я файла — rubezh-<слот>-<доба як у чипі шапки>.json (rubezh-2-Д14.json, rubezh-2-D14.json)
+export function exportName(slot: SlotId, json: string): string {
+  return 'rubezh-' + String(slotName(slot)) + '-' + t('save.day', { day: slotMeta(json).day }) + '.json';
+}
+
+// п56.7 (ADR-0303 п. 20): меню «Поділитися», якщо браузер ділиться файлами (iOS / iPadOS, Safari macOS) — виклик синхронно
+// в обробнику натискання; інакше — завантаження <a download> (Chromium, Android, Firefox). Відмову меню (AbortError) — мовчки.
+type ShareNav = Partial<Pick<Navigator, 'canShare' | 'share'>>;
+function deliverFile(file: File): void {
+  const nav: ShareNav = navigator;
+  if (nav.share !== undefined && nav.canShare?.({ files: [file] }) === true) {
+    nav.share({ files: [file] }).catch((e: unknown) => {
+      if (!(e instanceof DOMException && e.name === 'AbortError')) download(file);
+    });
+    return;
+  }
+  download(file);
+}
+
+function download(file: File): void {
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = file.name;
+  a.hidden = true;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export function createSavePanel(deps: SavePanelDeps): SavePanel {
   // п55.2: заголовок і «Закрити» вікна — у скелеті index.html (п55.7); мовою інтерфейсу — звідси, якщо вікно є
   const dialog = document.getElementById('save-dialog');
@@ -146,6 +180,27 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
   if (close) close.textContent = t('common.close');
   // Недоступний localStorage (приватний режим тощо) — повідомлення в UI (ADR-0026).
   let storageOk = true;
+  // п56.7: імпорт у непорожній слот чекає підтвердження — тоді вікно показує питання замість слотів
+  let pending: { slot: number; text: string } | null = null;
+  // п56.7: рядок підсумку імпорту у вікні (журнал під вікном не видно) — до наступної перемальовки після дії
+  let note: { text: string; cls: string } | null = null;
+  let importSlot = 0;
+  const picker = document.createElement('input');
+  picker.type = 'file';
+  picker.accept = '.json,application/json';
+  picker.id = 'save-import-file';
+  picker.hidden = true;
+  picker.onchange = () => {
+    const file = picker.files?.[0];
+    const slot = importSlot;
+    picker.value = '';
+    if (file === undefined) return;
+    file.text().then(
+      (text) => importText(slot, text),
+      () => importText(slot, '')
+    );
+  };
+  (dialog ?? document.body).appendChild(picker);
 
   function detectStorage(): void {
     try {
@@ -168,6 +223,19 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
     }
     // П7.5 (ADR-0026): збереження вимкнене і в повітряному бою — погоня/бій не переривається
     const busy = deps.inBattle() || deps.interceptBusy();
+    if (pending !== null && !busy) {
+      renderAsk(box, pending);
+      return;
+    }
+    pending = null;
+    if (note !== null) {
+      const n = document.createElement('div');
+      n.id = 'save-note';
+      n.className = 'meta ' + note.cls;
+      n.textContent = note.text;
+      box.appendChild(n);
+      note = null;
+    }
     if (busy) {
       // Т.128: вікно з «Меню» відкривається і в бою — кнопки вимкнені, причина видна й на тачі (без title)
       const why = document.createElement('div');
@@ -207,7 +275,7 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
       bDel.textContent = t('save.delete');
       bDel.disabled = busy || empty;
       bDel.onclick = () => deleteSlot(slot);
-      row.append(meta, bSave, bLoad, bDel);
+      row.append(meta, bSave, bLoad, bDel, fileButtons(slot, json, busy));
       box.appendChild(row);
     }
     box.appendChild(autoRow(busy));
@@ -243,8 +311,109 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
     bDel.textContent = t('save.delete');
     bDel.disabled = busy || json === null;
     bDel.onclick = () => deleteSlot(AUTO_SLOT);
-    row.append(meta, bLoad, bDel);
+    row.append(meta, bLoad, bDel, fileButtons(AUTO_SLOT, json, busy));
     return row;
+  }
+
+  // п56.7 (ADR-0303 п. 9): «Експорт» та «Імпорт» — одна група: не вміщається в рядок слота — переходить другим рядком разом;
+  // у «Авто» — лише «Експорт» (слот пише гра). Пошкоджений слот не експортується (доби для імені файла немає).
+  function fileButtons(slot: SlotId, json: string | null, busy: boolean): HTMLElement {
+    const group = document.createElement('span');
+    group.className = 'save-file';
+    const bExp = document.createElement('button');
+    bExp.id = 'btn-export-' + slot;
+    bExp.textContent = t('save.export');
+    bExp.disabled = json === null || !readable(json);
+    bExp.onclick = () => exportSlot(slot);
+    group.appendChild(bExp);
+    if (slot !== AUTO_SLOT) {
+      const bImp = document.createElement('button');
+      bImp.id = 'btn-import-' + slot;
+      bImp.textContent = t('save.import');
+      bImp.disabled = busy;
+      bImp.onclick = () => {
+        importSlot = slot;
+        picker.click();
+      };
+      group.appendChild(bImp);
+    }
+    return group;
+  }
+
+  function readable(json: string): boolean {
+    try {
+      slotMeta(json);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // п56.7: питання «Замінити слот N партією з файла?» — «Імпорт» пише слот, «Скасувати» лишає як було
+  function renderAsk(box: HTMLElement, ask: { slot: number; text: string }): void {
+    const q = document.createElement('p');
+    q.id = 'save-import-ask';
+    q.textContent = t('save.importAsk', { slot: ask.slot });
+    const actions = document.createElement('div');
+    actions.className = 'dialog-actions';
+    const yes = document.createElement('button');
+    yes.id = 'btn-import-yes';
+    yes.textContent = t('save.import');
+    yes.onclick = () => {
+      pending = null;
+      writeImport(ask.slot, ask.text);
+    };
+    const no = document.createElement('button');
+    no.id = 'btn-import-no';
+    no.textContent = t('common.cancel');
+    no.onclick = () => {
+      pending = null;
+      renderSavePanel();
+      document.getElementById('btn-import-' + ask.slot)?.focus();
+    };
+    actions.append(yes, no);
+    box.append(q, actions);
+    no.focus();
+  }
+
+  function exportSlot(slot: SlotId): void {
+    const json = slot === AUTO_SLOT ? readAuto() : store.read(slot);
+    if (json === null || !readable(json)) return;
+    deliverFile(new File([json], exportName(slot, json), { type: 'application/json' }));
+  }
+
+  // ADR-0303 п. 20: файл перевіряє чинне читання сейва (deserializeParty з міграціями); у слот — рядок файла як є
+  function importText(slot: number, text: string): void {
+    if (deps.inBattle() || deps.interceptBusy()) return;
+    try {
+      deserializeParty(text);
+    } catch {
+      const msg = t('save.notSave');
+      deps.journal(msg, 'lose');
+      note = { text: msg, cls: 'lose' };
+      renderSavePanel();
+      return;
+    }
+    if (store.read(slot) !== null) {
+      pending = { slot, text };
+      renderSavePanel();
+      return;
+    }
+    writeImport(slot, text);
+  }
+
+  function writeImport(slot: number, text: string): void {
+    try {
+      store.write(slot, text);
+      const msg = t('save.saved', { slot });
+      deps.journal(msg);
+      note = { text: msg, cls: '' };
+    } catch (e) {
+      const msg = t('save.saveFailed', { error: errorText(e) });
+      deps.journal(msg, 'lose');
+      note = { text: msg, cls: 'lose' };
+    }
+    renderSavePanel();
   }
 
   // Т.361: знімок партії (без ключів навчання, як «незбережені зміни») на момент останнього запису «Авто»
@@ -357,5 +526,7 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
     slotsEmpty,
     latestSlot,
     autosave,
+    exportSlot,
+    importText,
   };
 }

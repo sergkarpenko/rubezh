@@ -142,7 +142,7 @@
 .help-district {
   flex: 1 1 0;
   min-width: 0;
-  height: 26px;
+  min-height: 26px;
   padding: 0 4px;
   border: 1px solid rgb(var(--accent) / 0.35);
   border-radius: 2px;
@@ -150,12 +150,17 @@
   background-position: center;
   font-size: 10px;
   font-weight: bold;
-  line-height: 26px;
+  /* #962 (ADR-0303 п. 11): довга назва району — другим рядком у тій самій висоті 26 px, без обрізання, у трьох мовах;
+     слово, ширше за плитку, — переносом за мовою сторінки, інакше розривом */
+  display: flex;
+  align-items: center;
+  line-height: 12px;
+  hyphens: auto;
+  overflow-wrap: anywhere;
   color: #fff;
   text-shadow:
     0 0 3px #000,
     0 0 2px #000;
-  white-space: nowrap;
   overflow: hidden;
 }
 .help-scene-li::after {

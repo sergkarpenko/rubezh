@@ -5,8 +5,8 @@
 // write/remove) і хелпер el (кидає на відсутньому елементі). Патерн Storage —
 // як у main.ui.test.ts: jsdom у цьому середовищі не створює Storage.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createParty } from '../core/save';
-import { createSavePanel, localStamp, type SavePanelDeps } from './save-panel';
+import { createParty, deserializeParty, serializeParty } from '../core/save';
+import { createSavePanel, exportName, localStamp, type SavePanelDeps } from './save-panel';
 import { el } from './dom';
 
 class MemoryStorage implements Storage {
@@ -393,5 +393,128 @@ describe('SavePanel: дата слоту за місцевим часом', () =
     const slot = el('slot-1');
     expect(slot.querySelectorAll('.slot-chip')[4].textContent).toBe('12.12 18:51');
     expect(slot.getAttribute('aria-label')).toMatch(/ · 2026-12-12 18:51$/);
+  });
+});
+
+// п56.7 (ADR-0303 п. 9, 20): слот файлом — експорт (ім'я, «Поділитися» чи завантаження) та імпорт (перевірка, підтвердження)
+describe('SavePanel: сейв файлом', () => {
+  const party = (): string => serializeParty(createParty(7), '2026-12-16T10:00:00.000Z');
+
+  it("ім'я файла — rubezh-<слот>-Д<доба>.json; «Авто» — назвою слота", () => {
+    expect(exportName(2, party())).toBe('rubezh-2-Д1.json');
+    expect(exportName('auto', party())).toBe('rubezh-Авто-Д1.json');
+  });
+
+  it('кнопки: порожній слот — «Експорт» вимкнено, «Імпорт» є; «Авто» — лише «Експорт»; у бою «Імпорт» вимкнено', () => {
+    memoryStorage.setItem('rubezh.save.1', party());
+    memoryStorage.setItem('rubezh.save.auto', party());
+    let battle = false;
+    const panel = createSavePanel(makeDeps({ inBattle: () => battle }));
+    panel.render();
+    const btn = (id: string): HTMLButtonElement => el(id) as HTMLButtonElement;
+    expect(btn('btn-export-1').disabled).toBe(false);
+    expect(btn('btn-export-2').disabled).toBe(true);
+    expect(btn('btn-import-2').disabled).toBe(false);
+    expect(btn('btn-export-auto').disabled).toBe(false);
+    expect(document.getElementById('btn-import-auto')).toBeNull();
+    expect(btn('btn-export-1').parentElement!.className).toBe('save-file');
+    battle = true;
+    panel.render();
+    expect(btn('btn-import-1').disabled).toBe(true);
+    expect(btn('btn-export-1').disabled).toBe(false);
+  });
+
+  it('пошкоджений слот не експортується', () => {
+    memoryStorage.setItem('rubezh.save.3', '{"bad":1}');
+    const panel = createSavePanel(makeDeps());
+    panel.render();
+    expect((el('btn-export-3') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('експорт без «Поділитися» — завантаження <a download> з рядком слота', async () => {
+    const json = party();
+    memoryStorage.setItem('rubezh.save.2', json);
+    const blobs: Blob[] = [];
+    Object.defineProperty(URL, 'createObjectURL', { value: (b: Blob) => (blobs.push(b), 'blob:x'), configurable: true });
+    Object.defineProperty(URL, 'revokeObjectURL', { value: () => undefined, configurable: true });
+    const names: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      names.push(this.download);
+    });
+    createSavePanel(makeDeps()).exportSlot(2);
+    expect(names).toEqual(['rubezh-2-Д1.json']);
+    expect(await blobs[0]!.text()).toBe(json);
+  });
+
+  it('експорт з «Поділитися» — navigator.share з файлом; відмова меню (AbortError) — без завантаження', async () => {
+    memoryStorage.setItem('rubezh.save.1', party());
+    const shared: File[] = [];
+    Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });
+    Object.defineProperty(navigator, 'share', {
+      value: (d: { files: File[] }) => (shared.push(...d.files), Promise.reject(new DOMException('no', 'AbortError'))),
+      configurable: true,
+    });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    try {
+      createSavePanel(makeDeps()).exportSlot(1);
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(shared.map((f) => f.name)).toEqual(['rubezh-1-Д1.json']);
+      expect(click).not.toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(navigator, 'canShare');
+      Reflect.deleteProperty(navigator, 'share');
+    }
+  });
+
+  it('імпорт у порожній слот — рядок файла як є і «Збережено: слот N.»', () => {
+    const json = party();
+    const deps = makeDeps();
+    const panel = createSavePanel(deps);
+    panel.render();
+    panel.importText(2, json);
+    expect(memoryStorage.getItem('rubezh.save.2')).toBe(json);
+    expect(deps.journal).toHaveBeenCalledWith('Збережено: слот 2.');
+    expect(el('save-note').textContent).toBe('Збережено: слот 2.');
+  });
+
+  it('не сейв — помилка, слот без змін', () => {
+    memoryStorage.setItem('rubezh.save.1', party());
+    const before = memoryStorage.getItem('rubezh.save.1');
+    const deps = makeDeps();
+    const panel = createSavePanel(deps);
+    panel.render();
+    for (const text of ['', 'hello', '{"a":1}', '[]']) panel.importText(1, text);
+    expect(memoryStorage.getItem('rubezh.save.1')).toBe(before);
+    expect(deps.journal).toHaveBeenCalledWith('✗ Це не файл збереження «Рубежа».', 'lose');
+    expect(el('save-note').textContent).toBe('✗ Це не файл збереження «Рубежа».');
+  });
+
+  it('непорожній слот — питання; «Скасувати» лишає слот, «Імпорт» — замінює', () => {
+    const old = serializeParty(createParty(1), '2026-12-01T10:00:00.000Z');
+    const json = party();
+    memoryStorage.setItem('rubezh.save.3', old);
+    const panel = createSavePanel(makeDeps());
+    panel.render();
+    panel.importText(3, json);
+    expect(el('save-import-ask').textContent).toBe('Замінити слот 3 партією з файла?');
+    expect(document.getElementById('btn-save-1')).toBeNull();
+    el('btn-import-no').click();
+    expect(memoryStorage.getItem('rubezh.save.3')).toBe(old);
+    expect(document.getElementById('save-import-ask')).toBeNull();
+    panel.importText(3, json);
+    el('btn-import-yes').click();
+    expect(memoryStorage.getItem('rubezh.save.3')).toBe(json);
+    expect(el('save-note').textContent).toBe('Збережено: слот 3.');
+  });
+
+  it('експорт → імпорт дає ту саму партію', () => {
+    const json = party();
+    memoryStorage.setItem('rubezh.save.1', json);
+    const panel = createSavePanel(makeDeps());
+    panel.importText(2, memoryStorage.getItem('rubezh.save.1')!);
+    expect(serializeParty(deserializeParty(memoryStorage.getItem('rubezh.save.2')!), 'x')).toBe(
+      serializeParty(deserializeParty(json), 'x')
+    );
   });
 });

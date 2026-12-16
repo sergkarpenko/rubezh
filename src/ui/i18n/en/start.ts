@@ -82,4 +82,8 @@ export const START_EN: Dict<typeof START_UK> = {
   'save.loaded': 'Loaded: slot {slot} — {clock}, balance {money}.',
   'save.loadFailed': '✗ Load failed: {error}',
   'save.deleted': 'Slot {slot} deleted.',
+  'save.export': 'Export',
+  'save.import': 'Import',
+  'save.importAsk': 'Replace slot {slot} with the game from the file?',
+  'save.notSave': '✗ This is not a Rubizh save file.',
 };

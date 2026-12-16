@@ -614,6 +614,11 @@ button.itm-tile {
   padding: 4px 8px;
   font-size: 12px;
 }
+/* п56.7 (ADR-0303 п. 9): «Експорт» та «Імпорт» — одна група; не вміщається в рядок слота — другим рядком разом */
+.save-file {
+  display: inline-flex;
+  gap: 6px;
+}
 .kills {
   color: rgb(var(--am-78));
 }

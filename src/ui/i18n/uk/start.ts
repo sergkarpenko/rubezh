@@ -82,4 +82,8 @@ export const START_UK = {
   'save.loaded': 'Завантажено: слот {slot} — {clock}, баланс {money}.',
   'save.loadFailed': '✗ Завантаження не вдалось: {error}',
   'save.deleted': 'Слот {slot} видалено.',
+  'save.export': 'Експорт',
+  'save.import': 'Імпорт',
+  'save.importAsk': 'Замінити слот {slot} партією з файла?',
+  'save.notSave': '✗ Це не файл збереження «Рубежа».',
 } as const satisfies Readonly<Record<string, Entry>>;
