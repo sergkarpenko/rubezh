@@ -134,7 +134,7 @@ export function buildRefusal(
   return undefined;
 }
 
-// Причина українським текстом (тести ядра, бот).
+// Причина українським текстом (тести ядра).
 export function buildBlocker(
   plan: BasePlan,
   research: Pick<ResearchState, 'completed'>,

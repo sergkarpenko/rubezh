@@ -9,11 +9,12 @@ import { RULE_TEXT, RuleError, ruleText, type RuleCode, type RuleParams } from '
 import { WEAPONS } from '../core/weapons';
 import { createGame, makeUnit, moveUnit, roleActionRule, stimRule } from '../core/combat';
 import { errorText, ruleUiText } from './rule-text';
-import { ROOMS, buildRefusal, createBasePlan, startBuild } from '../core/base';
+import { ROOMS, buildRefusal, createBasePlan, demolishRoom, startBuild } from '../core/base';
 import { createEconomy, spend } from '../core/economy';
 import { baseWhere } from '../core/intercept';
-import { emptyTrophies, missingTrophies, projectName, trophyRefusal } from '../core/research';
-import { itemName } from '../core/workshop';
+import { createResearch, emptyTrophies, missingTrophies, projectName, trophyRefusal } from '../core/research';
+import { createWorkshop, fitStockMod, itemName } from '../core/workshop';
+import { loadFromSlot } from '../core/save';
 import type { RuleNames } from '../core/rules';
 
 const CYR = /[Ѐ-ӿ]/;
@@ -172,5 +173,36 @@ describe('п55.7б: відмови поза боєм', () => {
     expect(errorText(caught)).toBe('Not enough credits: 10 < 25');
     expect(errorText(lack)).toMatch(/^Not enough trophies: /);
     expect(() => startBuild(econ, { completed: [] } as never, plan, 99, 'boiler')).toThrow(RuleError);
+  });
+
+  // аудит PR #958: ідентифікатор у параметрах і назва в тексті ядра — з одного місця кидка
+  it('кидок ядра: параметри узгоджені з українським текстом (модуль, знос, слот)', () => {
+    const thrown = (f: () => unknown): RuleError => {
+      try {
+        f();
+      } catch (e) {
+        if (e instanceof RuleError) return e;
+      }
+      throw new Error('немає RuleError');
+    };
+    const fit = thrown(() => fitStockMod(createWorkshop(), 'jet', 'scope'));
+    expect(fit.code).toBe('mod.fits');
+    expect(fit.params).toMatchObject({ item: 'scope', weapon: WEAPONS.jet.name });
+    expect(errorText(fit)).toBe(fit.message);
+    const empty = thrown(() => fitStockMod(createWorkshop(), 'sniper', 'scope'));
+    expect(empty.code).toBe('arms.noStockBare');
+    const plan = createBasePlan();
+    const free = plan.places.findIndex((r) => r === null);
+    expect(thrown(() => demolishRoom(plan, createResearch(), free)).code).toBe('demolish.empty');
+    const lab = plan.places.findIndex((r) => r?.kind === 'lab');
+    const core = thrown(() => demolishRoom(plan, createResearch(), lab));
+    expect(core.params.room).toBe('lab');
+    expect(errorText(core)).toBe(core.message);
+    const slot = thrown(() => loadFromSlot({ read: () => null, write: () => undefined, remove: () => undefined }, 2));
+    expect(slot.message).toBe('Слот 2 порожній');
+    setLang('en');
+    expect(errorText(fit)).toBe('The “Scope” mod does not fit the ‘Geyser’ steam gun');
+    expect(errorText(core)).toBe('The Lab cannot be demolished');
+    expect(errorText(slot)).toBe('Slot 2 is empty');
   });
 });
