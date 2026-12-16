@@ -25,7 +25,7 @@ const DURATIONS = `${ROOT}e2e/durations.json`;
 const SEP = ' › ';
 
 /** Файл, тести якого мусять іти по черзі на одному воркері, — одиницею розкладу цілком. */
-const SERIAL = /describe\.configure\(\s*\{\s*mode:\s*['"](?:default|serial)['"]/;
+const SERIAL = /describe\.serial\(|describe\.configure\(\s*\{[^}]*\bmode:\s*['"](?:default|serial)['"]/;
 
 /**
  * Розклад тестів між шардами.
@@ -37,7 +37,7 @@ function plan(tests, serialFiles, durations, total) {
   const keys = tests.map((t) => [t.file, ...t.titles].join(SEP));
   for (const [i, t] of tests.entries()) {
     // формат --test-list ділить рядок за «›» (або «>») і обрізає пробіли
-    if (t.titles.some((s) => /[›>]/.test(s) || s !== s.trim() || s === '')) {
+    if (t.titles.some((s) => /[›>\r\n]/.test(s) || s !== s.trim() || s === '')) {
       throw new Error(`назва тесту не вміщується в --test-list: ${keys[i]}`);
     }
   }
@@ -82,7 +82,8 @@ function plan(tests, serialFiles, durations, total) {
 /** Тривалості з журналів репортера list: «✓ N [chromium] › e2e/файл:рядок:кол › … › назва (1.2s|850ms|1.1m)». */
 function parseLogs(texts) {
   const out = {};
-  const re = /[✓✘]\s+\d+\s+\[[^\]]+\] › (?:e2e\/)?([^:\s]+):\d+:\d+ › (.+) \((\d+(?:\.\d+)?)(ms|s|m)\)\s*$/;
+  // упалий тест (✘) не пишемо: його час — до падіння
+  const re = /✓\s+\d+\s+\[[^\]]+\] › (?:e2e\/)?([^:\s]+):\d+:\d+ › (.+) \((\d+(?:\.\d+)?)(ms|s|m)\)\s*$/;
   for (const text of texts) {
     for (const raw of text.split('\n')) {
       const m = re.exec(raw.trimEnd());
@@ -94,9 +95,9 @@ function parseLogs(texts) {
   return Object.fromEntries(Object.entries(out).sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
-/** Тести з `playwright test --list --reporter=json`: [{ file, titles }]. */
-function listTests() {
-  const json = execFileSync('npx', ['playwright', 'test', '-c', 'playwright.e2e.config.ts', '--list', '--reporter=json'], {
+/** Тести з `playwright test --list --reporter=json` (extra — ще аргументи, напр. --test-list): [{ file, titles }]. */
+function listTests(extra = []) {
+  const json = execFileSync('npx', ['playwright', 'test', '-c', 'playwright.e2e.config.ts', '--list', '--reporter=json', ...extra], {
     cwd: ROOT,
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
@@ -162,8 +163,18 @@ function selfTest() {
     '      ✓ крок сценарію (1.0s)',
   ].join('\n');
   check(
-    'журнал: s, ms, m і без кроків',
-    JSON.stringify(parseLogs([log])) === JSON.stringify({ 'a.ts › опис › назва': 2.5, 'b.ts › швидкий': 0.9, 'c.ts › довгий': 66 })
+    'журнал: s, ms, m; без кроків і упалих',
+    JSON.stringify(parseLogs([log])) === JSON.stringify({ 'a.ts › опис › назва': 2.5, 'c.ts › довгий': 66 })
+  );
+  check(
+    'файл по черзі: mode не першим ключем і describe.serial',
+    SERIAL.test("test.describe.configure({ retries: 0, mode: 'serial' })") &&
+      SERIAL.test("test.describe.serial('x', () => {})") &&
+      !SERIAL.test("test.describe.configure({ mode: 'parallel' })")
+  );
+  check(
+    'перенос рядка в назві — помилка',
+    throws(() => plan([T('a.ts', 'x\ny')], new Set(), {}, 2))
   );
   return fails;
 }
@@ -182,6 +193,11 @@ if (args[0] === '--self-test') {
     console.error('у журналах немає рядків тестів репортера list');
     process.exit(2);
   }
+  // журнали не всіх шардів чи упалі тести — запис неповний: такі тести важитимуть медіаною
+  const listed = new Set(listTests().map((t) => [t.file, ...t.titles].join(SEP)));
+  const missing = [...listed].filter((k) => !(k in durations)).length;
+  const extra = Object.keys(durations).filter((k) => !listed.has(k)).length;
+  if (missing || extra) console.warn(`увага: без запису — ${missing} тестів із --list, зайвих ключів — ${extra}`);
   writeFileSync(DURATIONS, `${JSON.stringify(durations, null, 2)}\n`);
   const sum = Object.values(durations).reduce((a, b) => a + b, 0);
   console.log(`e2e/durations.json: ${n} тестів, ${Math.round(sum)} с`);
@@ -201,6 +217,9 @@ if (args[0] === '--self-test') {
     const mine = shards[index - 1];
     if (mine.tests === 0) throw new Error(`шард ${index}/${total} порожній — тестів ${tests.length}`);
     writeFileSync(out, `${mine.lines.join('\n')}\n`);
+    // --test-list не падає, коли рядок нічого не відібрав: звіряємо, що Playwright бере рівно тести шарда
+    const picked = listTests([`--test-list=${out}`]).length;
+    if (picked !== mine.tests) throw new Error(`перелік шарда відбирає ${picked} тестів замість ${mine.tests}`);
     const unknown = tests.filter((t) => typeof durations[[t.file, ...t.titles].join(SEP)] !== 'number').length;
     console.log(`### e2e ${index}/${total}: ${mine.tests} тестів, ≈ ${Math.round(mine.seconds)} с за записом`);
     console.log(
