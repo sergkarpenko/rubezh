@@ -147,7 +147,7 @@ import { SEAL_RETRY_MINUTES, SEAL_RETURN_TRUST } from '../core/second-goal';
 import { HEART_ENEMIES, HEART_ESCORT, NODE_HP } from '../core/assault';
 import { CAST_RANGE, MEND_AMOUNT, PLANT_AP_COST, WARD_AMOUNT } from '../core/combat';
 import { COURIER_THREAT, NEST_GAP_DAYS, NEST_THREAT, SABOTAGE_THREAT } from '../core/incidents';
-import { DOCTRINE_NAMES, DOCTRINE_TIER1, DOCTRINE_TIER2, PATRON_LOSS_LABEL, STORY_SPEAKERS } from './story-texts';
+import { DOCTRINE_NAMES, DOCTRINE_TIER1, DOCTRINE_TIER2, STORY_SPEAKERS, patronLossLabel } from './story-texts';
 import { DOCTRINE_IDS, DOCTRINE_WINS } from '../core/doctrine';
 import { el } from './dom';
 import { itemIconHtml, type ItemIconId } from './item-icon';
@@ -998,7 +998,7 @@ function decisionsHtml(): string {
     '<li><b>Покровитель</b> — на ' +
     PATRON_DAY +
     '-й добі, назавжди: бонус обраного району подвоєний (★★), втрати довіри інших районів ' +
-    PATRON_LOSS_LABEL +
+    patronLossLabel() +
     '.</li>' +
     '<li><b>Угоди</b> — на ' +
     DEAL_DAYS.join('-й і ') +

@@ -9,7 +9,7 @@ import { SORTIES } from '../core/third-goal';
 import { makeSoldier } from '../core/mission';
 import { BETRAYAL_FINALE_TURNS, BETRAYAL_FINALE_TURNS_EASY, RITUAL_CIRCLES } from '../core/betrayal';
 import { LAST_STAND_TURNS, LAST_STAND_WAVES, SIEGE_ASSAULT_DAYS, SIEGE_DAYS, SIEGE_ENEMY_DAYS, SIEGE_ENEMY_DAYS_HARD } from '../core/siege';
-import { ACCUSE_WAIT } from './story-texts';
+import { accuseWait } from './story-texts';
 
 const mult = (k: number): string => '×' + String(k).replace('.', ',');
 const arrow = '<span class="hs-arr" aria-hidden="true">→</span>';
@@ -191,7 +191,7 @@ export function betrayalScheme(): string {
       arrow +
       node('«Звинуватити»', 'hs-amber') +
       '<i>/</i>' +
-      node('«' + ACCUSE_WAIT + '»') +
+      node('«' + accuseWait() + '»') +
       arrow +
       node('«Зірвати ритуал»', 'hs-good') +
       '</div>'

@@ -21,7 +21,7 @@ import {
   ALLY_DISTRICT_LABELS,
   DOCTRINE_TIER2,
   PATRON_LABELS,
-  PATRON_LOSS_LABEL,
+  patronLossLabel,
   STORY_SPEAKERS,
   STORY_TEXTS,
   STORY_TEXT_MAX,
@@ -334,7 +334,7 @@ describe('п30.3 (ADR-0248): доктрина, покровитель, угод�
       east: 'Промзона: черга «Кузні» −50 %',
       south: 'Нетрі: найм −40 %',
     });
-    expect(v.text).toContain(PATRON_LOSS_LABEL);
+    expect(v.text).toContain(patronLossLabel());
   });
   it('аудит PR #624: з покровителем в іншому районі підписи називають втрату ×1,5 (−15), як ядро', () => {
     const p = withHead(createParty(7), 'deal-1', { choice: true, regions: ['south', 'west'] });

@@ -16,6 +16,7 @@ import {
 import { doctrineTier } from '../core/doctrine';
 import { REGION_IDS, type Regions } from '../core/regions';
 import { ALLY_DISTRICT_GEN, DOCTRINE_NAMES, DOCTRINE_TIER1, DOCTRINE_TIER2, STORY_SPEAKERS } from './story-texts';
+import { t } from './i18n';
 
 export interface DecisionLine {
   text: string;
@@ -29,12 +30,15 @@ export function squadDecisionLine(c: Pick<CampaignState, 'doctrine' | 'second' |
   const d = c.doctrine;
   if (d !== undefined) {
     const tier = doctrineTier(c);
-    parts.push('Доктрина: «' + DOCTRINE_NAMES[d] + '» ' + (tier === 2 ? 'II' : 'I'));
-    tips.push('Доктрина «' + DOCTRINE_NAMES[d] + '»: ' + DOCTRINE_TIER1[d] + (tier === 2 ? '; другий щабель — ' + DOCTRINE_TIER2[d] : ''));
+    parts.push(t('dec.doctrine', { d: DOCTRINE_NAMES[d], tier: tier === 2 ? 'II' : 'I' }));
+    tips.push(
+      t('dec.doctrineTip', { d: DOCTRINE_NAMES[d], bonus: DOCTRINE_TIER1[d] }) +
+        (tier === 2 ? t('dec.doctrineTip2', { bonus: DOCTRINE_TIER2[d] }) : '')
+    );
   }
   if (hasAlly(c, 'squad')) {
-    parts.push('Клятва загону');
-    tips.push('Клятва загону: трофеї ×' + ALLY_TROPHY_MULT + ' за ворога');
+    parts.push(t('dec.oath'));
+    tips.push(t('dec.oathTip', { n: ALLY_TROPHY_MULT }));
   }
   return parts.length === 0 ? null : { text: parts.join(' · '), title: tips.join('\n') };
 }
@@ -43,17 +47,11 @@ export function squadDecisionLine(c: Pick<CampaignState, 'doctrine' | 'second' |
 // п34.2 (Т.351, ADR-0267 Т8): угода з Голосом на щаблі «Нової гри+» — приріст доби з множником щабля (ngThreatShown)
 type Ng = Pick<CampaignState, 'ngPlus'>;
 const CITY_ALLIES: readonly { id: Exclude<AllyId, 'squad'>; tip: (c: Ng) => string }[] = [
-  { id: 'curator', tip: () => 'дотація +' + (ALLY_ALLOWANCE_PCT - 100) + ' %' },
-  { id: 'technomancer', tip: () => 'утримання техномантів −' + (100 - ALLY_SALARY_PCT) + ' %' },
+  { id: 'curator', tip: () => t('dec.curatorTip', { pct: ALLY_ALLOWANCE_PCT - 100 }) },
+  { id: 'technomancer', tip: () => t('dec.technoTip', { pct: 100 - ALLY_SALARY_PCT }) },
   {
     id: 'rift',
-    tip: (c) =>
-      'від загрози ' +
-      ALLY_PACT_FLOOR +
-      ' доба +' +
-      ngThreatShown(c, ALLY_THREAT_PER_DAY) +
-      ' замість +' +
-      ngThreatShown(c, THREAT_PER_DAY),
+    tip: (c) => t('dec.riftTip', { floor: ALLY_PACT_FLOOR, a: ngThreatShown(c, ALLY_THREAT_PER_DAY), b: ngThreatShown(c, THREAT_PER_DAY) }),
   },
 ];
 const allyName = (id: Exclude<AllyId, 'squad'>): string => STORY_SPEAKERS[id].name;
@@ -64,12 +62,12 @@ export function cityAlliesLine(c: Pick<CampaignState, 'allies' | 'ngPlus'>, regi
   for (const id of REGION_IDS)
     if (regions?.[id].ally === true)
       got.push({
-        name: 'голова ' + ALLY_DISTRICT_GEN[id],
-        tip: 'бонус району за будь-якої довіри' + (regions[id].out ? ' (район вийшов — не діє)' : ''),
+        name: t('dec.head', { region: ALLY_DISTRICT_GEN[id] }),
+        tip: t('dec.headTip') + (regions[id].out ? t('dec.headOut') : ''),
       });
   if (got.length === 0) return null;
   return {
-    text: 'Союзники: ' + got.map((a) => a.name).join(' · '),
+    text: t('dec.allies', { list: got.map((a) => a.name).join(' · ') }),
     title: got.map((a) => a.name + ' — ' + a.tip).join('\n'),
   };
 }

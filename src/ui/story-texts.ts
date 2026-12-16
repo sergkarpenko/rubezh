@@ -5,7 +5,6 @@
 // у картці одна думка; картка загону — з позивним і ім'ям бійця ({callsign}, {name}).
 
 import { entryOf } from '../core/lookup';
-import type { RegionId } from '../core/regions';
 import {
   ALLY_ALLOWANCE_PCT,
   ALLY_PACT_FLOOR,
@@ -16,10 +15,20 @@ import {
 } from '../core/campaign';
 import { DOCTRINE_ACCURACY, DOCTRINE_AID_BONUS, DOCTRINE_ASSAULT_AP, DOCTRINE_OVERWATCH, type DoctrineId } from '../core/doctrine';
 import { OVERWATCH_ACC_PENALTY } from '../core/combat';
-import { INDUSTRY_FORGE_TICKS_PCT, PATRON_LOSS_PCT, PORT_FORGE_PRICE_PCT, SLUMS_HIRE_PCT, SPIRES_RADAR_BONUS } from '../core/regions';
+import {
+  INDUSTRY_FORGE_TICKS_PCT,
+  PATRON_LOSS_PCT,
+  PORT_FORGE_PRICE_PCT,
+  REGION_IDS,
+  SLUMS_HIRE_PCT,
+  SPIRES_RADAR_BONUS,
+  type RegionId,
+} from '../core/regions';
 import { STORY_TRUST } from '../core/story';
 import { SORTIE_TURN_LIMIT } from '../core/third-goal';
 import type { CampaignState } from '../core/campaign';
+import { hasKey, t, type Key, type Params } from './i18n';
+import { STORY_UK } from './i18n/uk/story';
 
 /** Мовець картки в UI: голова району — свій для кожного району; боєць — з ростеру (портрет бійця). */
 export type StorySpeakerKey = 'curator' | 'technomancer' | RegionId | 'rift' | 'guide';
@@ -30,16 +39,41 @@ export interface StorySpeakerInfo {
   col: number; // стовпець атласа assets/speakers.png
 }
 
-export const STORY_SPEAKERS: Record<StorySpeakerKey, StorySpeakerInfo> = {
-  curator: { name: 'Ярема', role: 'Куратор «Рубежу»', col: 0 },
-  technomancer: { name: 'Зоряна', role: 'Головна техномантка', col: 1 },
-  west: { name: 'Боцман Гнат', role: 'Голова Порту', col: 2 },
-  north: { name: 'Радниця Ілона', role: 'Голова Шпилів', col: 3 },
-  east: { name: 'Бригадир Остап', role: 'Голова Промзони', col: 4 },
-  south: { name: 'Стара Ганна', role: 'Голова Нетрів', col: 5 },
-  rift: { name: 'Голос Розриву', role: 'Розрив', col: 6 },
-  guide: { name: 'Мирослава', role: 'Провідниця першої експедиції', col: 7 }, // п30.9 (ADR-0254): стовпець 7 — з аркуша п30.9
+// п55.5а (Т.530, ADR-0301 п. 8–9): тексти — словником `story` (`./i18n/{uk,en}/story.ts`); таблиці лишились таблицями з
+// гетерами — мовою інтерфейсу на мить звертання, а не імпорту (як `ROLE_INFO`, п55.4а).
+
+/** Об'єкт з гетерами `ключ → текст` (перелічувані: `Object.values`, `toEqual` у тестах читають їх). */
+function textRecord<K extends string>(keys: readonly K[], text: (k: K) => string): Record<K, string> {
+  const out = {} as Record<K, string>;
+  for (const k of keys) Object.defineProperty(out, k, { get: () => text(k), enumerable: true });
+  return out;
+}
+
+const SPEAKER_COLS: Record<StorySpeakerKey, number> = {
+  curator: 0,
+  technomancer: 1,
+  west: 2,
+  north: 3,
+  east: 4,
+  south: 5,
+  rift: 6,
+  guide: 7, // п30.9 (ADR-0254): стовпець 7 — з аркуша п30.9
 };
+
+export const STORY_SPEAKERS = Object.fromEntries(
+  (Object.keys(SPEAKER_COLS) as StorySpeakerKey[]).map((k) => [
+    k,
+    {
+      get name() {
+        return t(`speaker.${k}.name`);
+      },
+      get role() {
+        return t(`speaker.${k}.role`);
+      },
+      col: SPEAKER_COLS[k],
+    },
+  ])
+) as Record<StorySpeakerKey, StorySpeakerInfo>;
 
 export interface StoryText {
   text: string;
@@ -47,187 +81,48 @@ export interface StoryText {
   labels?: readonly string[]; // підписи варіантів вибору з наслідком (п30.3: доктрина — три)
 }
 
-// Підписи вибору (наслідки — ядро, ADR-0221 п. 8; числа в підписі звіряє тест зі STORY_MONEY / _THREAT / _TRUST)
-const help = (toWhom: string, whose: string): readonly string[] => [
-  'Допомогти ' + toWhom + ': −100 кр, +10 довіри',
-  'Взяти внесок ' + whose + ': +100 кр, −10 довіри',
-];
+/** Ідентифікатор сюжетної картки — з ключів `story.<картка>` словника (tsc ловить картку без тексту). */
+type StoryId = { [K in Key]: K extends `story.${infer I}` ? I : never }[Key];
 
-export const STORY_TEXTS: Record<string, StoryText> = {
-  start: {
-    text: 'Розрив знову розкрився над затокою. «Рубіж» — остання лінія міста. Слухай сенсорну сітку, збирай загін і шукай шлях до Брами.',
-  },
-  'first-probe': {
-    text: 'Сітка засікла перший зонд Розриву. Підніми перехоплювач і збий його, поки він не висадив демонів, — тоді загін піде на місце падіння.',
-  },
-  'first-win': {
-    text: 'Перша перемога — місто побачило, що Розрив можна бити. Райони передали дяку; вирішуй, на що її витратити.',
-    labels: ['Кредити: +100', 'Печаті вузла: −3 загрози'],
-  },
-  'rift-anatomy': {
-    text: 'Розрив — не діра, а шов, і тримають його руни. Далі пеленг: знайдемо, де шов найтонший, — там і Брама.',
-  },
-  'gate-bearing': {
-    text: 'Пеленг є: Брама під затокою, а сітка бачить далі. Шпилі хочуть купити дані пеленгу — або вкладемо кредити в екрани, і Розрив стихне.',
-    labels: ['Екрани пеленгу: −100 кр, −3 загрози', 'Продати пеленг Шпилям: +100 кр, +3 загрози'],
-  },
-  'gate-key': {
-    text: 'Ключ брами готовий — тепер загін пройде крізь печать. Збери найкращих: щойно Брама відчиниться, штурмуй.',
-  },
-  'gate-open': {
-    text: 'Брама відчинена, людино. Заходь — по той бік на тебе чекає все, що ти вбив. Я не поспішаю. Ти — так.',
-  },
-  victory: {
-    text: 'Брама впала, і небо над затокою вперше тихе. Місто дихає. Але Розрив — це шов, а не рана: стежте за сіткою.',
-  },
-  // п27.4 (ADR-0223): друга мета
-  'second-goal': {
-    text: 'Брама впала, та шви Розриву лишились у кожному районі. Закрий печаті в Порту, Шпилях, Промзоні й Нетрях — і доберемося до його Серця.',
-  },
-  'heart-open': { text: 'Ти зшив мої шви, людино. Лишилось Серце — і воно б’ється. Приходь. Я чекаю.' },
-  'victory-2': {
-    text: 'Серце Розриву погасло. Над затокою тиша, якої місто не чуло роками. «Рубіж» вистояв — тепер це просто дім.',
-  },
-  'threat-20': { text: 'Ти чуєш мене? Розрив росте. Відтепер до моїх слуг у бій приходитиме підмога.' },
-  'threat-40': {
-    text: 'Мої чемпіони вже ведуть виводки. Скупники Нетрів дадуть ціну за уламки Розриву… якщо не боїшся, що я це помічу.',
-    labels: ['Посилити печаті: −100 кр, −3 загрози', 'Продати уламки: +100 кр, +3 загрози'],
-  },
-  'threat-60': { text: 'Я бачу твою нору під Шпилями. Мої слуги вже шукають вхід — тримай турелі напоготові.' },
-  'threat-75': { text: 'Знову штурм. Твої стіни тріщать, людино, а мої слуги не втомлюються.' },
-  'threat-90': { text: 'Ще трохи — і місто стане моїм. Останній штурм уже йде до тебе.' },
-  // Порт (Гнат): бонус — знижка на вироби «Кузні»
-  'incident-west': {
-    text: 'Демони між контейнерами, люди в пастці. Порт пам’ятає, хто прийшов на поміч.',
-    offer: 'Можемо скинутися на вузол — або вузол на нас.',
-    labels: help('Порту', 'Порту'),
-  },
-  'bonus-lost-west': {
-    text: 'Порт тобі вже не вірить, як раніше. Поки довіри не повернеш, доки не дадуть «Кузні» знижки.',
-  },
-  'bonus-back-west': { text: 'Порт знову з тобою — доки дають «Кузні» знижку.' },
-  'out-west': { text: 'Порт закриває ворота. Далі — сам, «Рубіж». Ні дотації, ні знижки.' },
-  'seal-west': { text: 'Шов над доками зашито. Порт знову спить спокійно — дякую, «Рубіж».' },
-  // Шпилі (Ілона): бонус — радар вузла +1
-  'incident-north': {
-    text: 'Шпилі не терплять безладу, а в нас демони між вежами. Прибери їх тихо — і Шпилі це запам’ятають.',
-    offer: 'Рада може профінансувати вузол — або вузол раду.',
-    labels: help('Шпилям', 'Шпилів'),
-  },
-  'bonus-lost-north': {
-    text: 'Рада сумнівається в «Рубежі». Наша вежа більше не підсилює твій радар — без неї він коротший.',
-  },
-  'bonus-back-north': { text: 'Рада знову довіряє «Рубежу»: наша вежа підсилює твій радар.' },
-  'out-north': { text: 'Шпилі виходять з угоди. Ні дотації, ні вежі — радар тепер лише твій.' },
-  'seal-north': { text: 'Розрив між вежами закрито. Рада це запише — і запам’ятає.' },
-  // Промзона (Остап): бонус — швидша черга «Кузні»
-  'incident-east': {
-    text: 'Демони в цехах, зміна в пастці. Витягни людей — і мої цехи працюватимуть на тебе.',
-    offer: 'Цехи можуть скинутися на вузол — або вузол на цехи.',
-    labels: help('Промзоні', 'Промзони'),
-  },
-  'bonus-lost-east': {
-    text: 'Цехи бурчать: «Рубіж» про нас забув. Поки довіри немає, «Кузня» сама крутить свої шестерні.',
-  },
-  'bonus-back-east': { text: 'Цехи знову з тобою — «Кузня» працює швидше.' },
-  'out-east': { text: 'Промзона гасить печі для «Рубежу». Ні дотації, ні наших рук у «Кузні».' },
-  'seal-east': { text: 'Шов над цехами зашито. Печі горять для людей, а не для демонів.' },
-  // Нетрі (Ганна): бонус — дешевший найм оперативників
-  'incident-south': {
-    text: 'Під естакадами демони, а в нас діти. Нетрі не забувають ні добра, ні зради.',
-    offer: 'Нетрі можуть скинутися на вузол — або вузол на Нетрі.',
-    labels: help('Нетрям', 'Нетрів'),
-  },
-  'bonus-lost-south': {
-    text: 'Нетрі більше не шлють тобі людей задешево. Довіру тут повертають справами.',
-  },
-  'bonus-back-south': { text: 'Нетрі знову з тобою — наші йдуть у загін за меншу плату.' },
-  'out-south': { text: 'Нетрі зачиняють двері перед «Рубежем». Ні дотації, ні наших людей.' },
-  'seal-south': { text: 'Під естакадами тихо — шов закрито. Нетрі не забудуть, хто прийшов.' },
-  // загін — портрет бійця; {callsign} — позивний у лапках, {name} — ім'я
-  'first-rank': { text: '{callsign}: Тепер я боєць, а не рекрут. Далі буде краще, обіцяю.' },
-  'first-death': { text: 'Ми втратили {callsign} ({name}). Перша втрата «Рубежу» — позивний лишиться на стіні вузла.' },
-  'first-veteran': { text: '{callsign}: «Ветеран». Скільки демонів позаду — не рахую. Рахую тих, хто поруч.' },
-  // п30.2 (ADR-0247): розвилки із союзниками; п30.5 (ADR-0250, рішення власника «Мої остаточні»): остаточні тексти
-  'ally-science': {
-    text: 'Розтин показав: Розрив можна вивчати. Місто ділить вузол — я виб’ю більшу дотацію, або Зоряна забере лабораторію й поріже витрати. Обох не буде.',
-    labels: ['Ярема: дотація +' + (ALLY_ALLOWANCE_PCT - 100) + ' %', 'Зоряна: утримання техномантів −' + (100 - ALLY_SALARY_PCT) + ' %'],
-  },
-  'ally-pact': {
-    text: 'Людино, пропоную угоду: я стримаю слуг — загроза ростиме повільніше. Або твої бійці присягнуть брати з моїх слуг подвійні трофеї. Обирай.',
-    labels: [
-      'Угода з Голосом: від загрози ' + ALLY_PACT_FLOOR + ' доба +' + ALLY_THREAT_PER_DAY + ' замість +' + THREAT_PER_DAY,
-      'Клятва загону: трофеї ×' + ALLY_TROPHY_MULT,
-    ],
-  },
-  // speaker — голова першого району пари ({a}); {b} — другий район (обидва — родовий, ALLY_DISTRICT_GEN); підписи — ALLY_DISTRICT_LABELS
-  'ally-district': {
-    text: 'Довіра до {a} хитається. Станьте нашим союзником — бонус району триматиметься за будь-якої довіри. Голова {b} просить того ж. Оберіть одного.',
-  },
-  // п30.3 (ADR-0248): доктрина, покровитель, угоди; п30.5 (ADR-0250): остаточні тексти
-  doctrine: {
-    text: 'Три перемоги — у загону з’явився почерк. Оберіть доктрину: вона з вами до кінця, двох інших не буде.',
-    labels: [
-      'Штурм: штурмовики +' + DOCTRINE_ASSAULT_AP + ' AP за хід',
-      'Дозор: снайпери й «Голка» +' + Math.round(DOCTRINE_ACCURACY * 100) + ' % точності',
-      'Техномагія: «Польова допомога» +' + DOCTRINE_AID_BONUS + ' HP',
-    ], // ті самі бонуси — DOCTRINE_TIER1 (рядок доктрини в «Ростері», п30.5)
-  },
-  // {d} — назва доктрини, {bonus} — бонус другого щабля (DOCTRINE_TIER2)
-  'doctrine-2': { text: 'Брама впала — доктрина «{d}» росте разом із загоном. Другий щабель: {bonus}.' },
-  patron: {
-    text: 'Голови районів б’ються за покровительство «Рубежу». Обраний дасть подвійний бонус, решта ображатиметься: їхні втрати довіри ×1,5. Назавжди.',
-  },
-  // speaker — голова району вигоди ({a} — родовий, {A} — називний); {b} — район втрати; підписи — dealLabels
-  'deal-1': {
-    text: 'Довіра до {a} просіла. Підтримайте нас — ми піднімемось, а голова {b} поступиться своєю часткою. Так у місті ведуть справи.',
-  },
-  'deal-2': { text: 'Знову {A}: люди чекають знаку від «Рубежу». Віддайте нам частку {b} — віддячимо довірою.' },
-  // п30.9 (ADR-0254; рішення власника «8 карток, лише репліки», «Тексти в PR»): третя мета «По той бік».
-  // Картки з реплікою за рішенням партії — текст з STORY_VARIANTS (тут — запасний, без рішення)
-  'third-goal': {
-    text: 'Живі з того боку! Я Мирослава, остання з першої експедиції «Рубежу». Тут земля бреше, а безодня голодна — тримайтеся мого сліду.',
-  },
-  'beyond-day': {
-    text:
-      'Тут немає доби, є лише Голос. Вилазка — до ' +
-      SORTIE_TURN_LIMIT +
-      ' ходів: довше — і місто за спиною платить загрозою. Евакуації немає: лише вперед.',
-  },
-  'sortie-1': { text: 'Перший уламок Голосу наш. Він цього не чекав. Наступна вилазка — глибше.' },
-  'sortie-2': { text: 'Ти ходиш моєю землею, людино, і краєш мій голос на шматки. Ще один — і я сам вийду тобі назустріч.' },
-  'sortie-3': {
-    text: 'Третій уламок наш — джерело відкрилось. Там Аватар Голосу, і його хвиля б’є всіх, кого він бачить: ховайтеся за кристали.',
-  },
-  'sortie-lost': {
-    text: 'Безодня забрала вилазку, а місто заплатило загрозою. Я теж колись поверталась сама. Перепочиньмо — і знову вперед.',
-  },
-  'finale-lost': { text: 'Мій Аватар вистояв, а твоє місто тремтить. Повертайся, людино: джерело нікуди не дінеться. Я — теж.' },
-  'victory-3': { text: 'Аватар упав, і Голос замовк. Вперше за роки по той бік тихо. Ходімо додому, «Рубіж».' },
-  // п36.7 (ADR-0270 п. 5–6; рішення власника «Тексти як є · схвалюю»): «Зрада в місті». Слід: {from} — «з боцмана
-  // Гната», {list} — імена підозрюваних; викриття й програний фінал — мовить зрадник, хибне звинувачення — звинувачений
-  betrayal: {
-    text: 'Розрив мав мовчати, але хтось кличе його знову. Культ править обряди в районах, і веде його один із голів. Зривайте обряди: кожен дасть слід.',
-  },
-  'betrayal-clue': {
-    text: 'Слід знімає підозру {from}. Під підозрою: {list}. Схибимо — район образиться, загроза зросте.',
-  },
-  'betrayal-exposed': { text: 'Так, це я. Місто гниє, а Розрив дасть йому нове серце. Три кола вже горять — спробуйте встигнути.' },
-  'accuse-wrong': { text: 'Мене? Я тримаю свій район, поки ви шукаєте ворогів серед своїх. Люди цього не забудуть.' },
-  'betrayal-finale-lost': { text: 'Ви запізнились. Ритуал живиться страхом міста, і завтра я почну знову.' },
-  'victory-4': { text: 'Кола зруйновано, культ без ватажка розбіжиться. Місто вистояло вдруге, і цього разу проти своїх.' },
-  // п40.3 (ADR-0277 п. 8; рішення власника на картці п40.3): «Облога міста»
-  siege: { text: 'Ви вбили мій Аватар, але не мене. Десять діб я битиму у ваше місто — район за районом, аж до вашого вузла.' },
-  'siege-assault': { text: 'Розрив іде на сам вузол. Тримайте турелі й коридори: без бази місто не вистоїть.' },
-  'last-stand': { text: 'Десята доба. Усе, що лишилось від мене, — на ваш вузол.' },
-  'last-stand-lost': { text: 'Ваш вузол тріщить, а місто чує мене. Завтра я прийду знову.' },
-  'victory-5': { text: 'Десять діб — і місто стоїть. Розрив видихся об наші стіни. Місто втримано, «Рубіж».' },
+// Числа з констант ядра в текстах і підписах (числа вибору — у словнику; їх звіряє тест зі STORY_MONEY / _THREAT / _TRUST)
+const pct = (x: number): number => Math.round(x * 100);
+const STORY_PARAMS: Params = {
+  allowance: ALLY_ALLOWANCE_PCT - 100,
+  salary: 100 - ALLY_SALARY_PCT,
+  floor: ALLY_PACT_FLOOR,
+  pactDay: ALLY_THREAT_PER_DAY,
+  threatDay: THREAT_PER_DAY,
+  trophy: ALLY_TROPHY_MULT,
+  ap: DOCTRINE_ASSAULT_AP,
+  accuracy: pct(DOCTRINE_ACCURACY),
+  aid: DOCTRINE_AID_BONUS,
+  turns: SORTIE_TURN_LIMIT,
 };
 
+function storyEntry(id: StoryId): StoryText {
+  return {
+    get text() {
+      return t(`story.${id}`, STORY_PARAMS);
+    },
+    get offer() {
+      const k = `storyOffer.${id}`;
+      return hasKey(k) ? t(k) : undefined;
+    },
+    get labels() {
+      const out: string[] = [];
+      for (let i = 0; hasKey(`storyLabel.${id}.${i}`); i++) out.push(t(`storyLabel.${id}.${i}` as Key, STORY_PARAMS));
+      return out.length > 0 ? out : undefined;
+    },
+  };
+}
+
+const STORY_IDS = Object.keys(STORY_UK).flatMap((k) => (/^story\.([^.]+)$/.exec(k)?.[1] as StoryId | undefined) ?? []);
+export const STORY_TEXTS: Record<string, StoryText> = Object.fromEntries(STORY_IDS.map((id) => [id, storyEntry(id)]));
+
 /** п36.7: підписи картки сліду — «Чекати слідів» і звинувачення підозрюваного з наслідком хибного. */
-export const ACCUSE_WAIT = 'Чекати слідів';
+export const accuseWait = (): string => t('sc.accuseWait');
 export function accuseLabel(name: string, trust: number, threat: number): string {
-  return 'Звинуватити: ' + name + ' (−' + trust + ' довіри, +' + threat + ' загрози, якщо хибно)';
+  return t('sc.accuse', { name, trust, threat });
 }
 
 /**
@@ -235,31 +130,21 @@ export function accuseLabel(name: string, trust: number, threat: number): string
  * (Ярема чи Зоряна), перша вилазка — за доктриною, перемога — за угодою з Голосом чи клятвою загону. Ключа немає
  * серед варіантів (рішення не ухвалено) — текст STORY_TEXTS.
  */
+const variant = <K extends string>(id: string, keys: readonly K[]): Record<K, string> =>
+  textRecord(keys, (k) => t(`storyVar.${id}.${k}` as Key));
 export const STORY_VARIANTS: Record<string, { key: (c: CampaignState | undefined) => string | undefined; texts: Record<string, string> }> =
   {
     'third-goal': {
       key: (c) => (c?.allies ?? []).find((a) => a === 'curator' || a === 'technomancer'),
-      texts: {
-        curator:
-          'Живі з того боку! Ярема досі пам’ятає першу експедицію — отже, і мене. Я Мирослава. Тут земля бреше, а безодня голодна: тримайтеся мого сліду.',
-        technomancer:
-          'Живі з того боку! Ваші руни — робота Зоряни, впізнаю навпомацки. Я Мирослава, з першої експедиції. Тримайтеся мого сліду: безодня голодна.',
-      },
+      texts: variant('third-goal', ['curator', 'technomancer']),
     },
     'sortie-1': {
       key: (c) => c?.doctrine,
-      texts: {
-        assault: 'Ви б’єте, як таран, — Голос цього не чекав. Перший уламок наш. Далі глибше: не дайте штурмовикам загнатись у безодню.',
-        watch: 'Ваші снайпери бачать крізь пітьму того боку — Голос цього не чекав. Перший уламок наш. Далі глибше, тримайте дозор.',
-        techno: 'Ваша техномагія тут співає інакше: рани гояться, руни світять ясніше. Перший уламок наш. Далі — глибше.',
-      },
+      texts: variant('sortie-1', ['assault', 'watch', 'techno']),
     },
     'victory-3': {
       key: (c) => (c?.allies ?? []).find((a) => a === 'rift' || a === 'squad'),
-      texts: {
-        rift: 'Аватар упав, і Голос замовк. Той, хто торгувався з вами, більше не скаже ні слова: угоди немає. Ходімо додому, «Рубіж».',
-        squad: 'Аватар упав, і Голос замовк. Ваш загін тримав клятву до останнього бою — додому я веду вже не експедицію, а братство.',
-      },
+      texts: variant('victory-3', ['rift', 'squad']),
     },
   };
 
@@ -270,48 +155,39 @@ export function storyText(id: string, c: CampaignState | undefined): string | un
   return (k !== undefined ? v?.texts[k] : undefined) ?? entryOf(STORY_TEXTS, id)?.text;
 }
 
+const DOCTRINES: readonly DoctrineId[] = ['assault', 'watch', 'techno'];
+const decimal = (x: number): string => String(x).replace('.', t('newGame.decimal'));
+
 /** п30.5 (ADR-0250): бонус першого щабля — підказка рядка доктрини в «Ростері загону». */
-export const DOCTRINE_TIER1: Record<DoctrineId, string> = {
-  assault: 'штурмовики +' + DOCTRINE_ASSAULT_AP + ' AP за хід',
-  watch: 'снайпери й «Голка» +' + Math.round(DOCTRINE_ACCURACY * 100) + ' % точності',
-  techno: '«Польова допомога» +' + DOCTRINE_AID_BONUS + ' HP',
-};
+export const DOCTRINE_TIER1: Record<DoctrineId, string> = textRecord(DOCTRINES, (d) => t(`doctrine.tier1.${d}`, STORY_PARAMS));
 
 /** п30.3: назви доктрин і бонус другого щабля (текст картки 'doctrine-2'). */
-export const DOCTRINE_NAMES: Record<DoctrineId, string> = { assault: 'Штурм', watch: 'Дозор', techno: 'Техномагія' };
-export const DOCTRINE_TIER2: Record<DoctrineId, string> = {
-  assault: '«Шквал» +' + Math.round(DOCTRINE_ACCURACY * 100) + ' % точності',
-  watch:
-    'дозор загону з точністю ×' +
-    String(DOCTRINE_OVERWATCH).replace('.', ',') +
-    ' замість ×' +
-    String(OVERWATCH_ACC_PENALTY).replace('.', ','),
-  techno: 'медик без «Аптечки» дістає її на кожен бій',
-};
+export const DOCTRINE_NAMES: Record<DoctrineId, string> = textRecord(DOCTRINES, (d) => t(`doctrine.name.${d}`));
+export const DOCTRINE_TIER2: Record<DoctrineId, string> = textRecord(DOCTRINES, (d) =>
+  t(`doctrine.tier2.${d}`, { ...STORY_PARAMS, watch: decimal(DOCTRINE_OVERWATCH), base: decimal(OVERWATCH_ACC_PENALTY) })
+);
 
 /** п30.3: підписи варіантів картки покровителя — подвоєний бонус району. */
-const off = (pct: number): number => 2 * (100 - pct);
-export const PATRON_LABELS: Record<RegionId, string> = {
-  west: 'Порт: вироби «Кузні» −' + off(PORT_FORGE_PRICE_PCT) + ' %',
-  north: 'Шпилі: радар +' + 2 * SPIRES_RADAR_BONUS,
-  east: 'Промзона: черга «Кузні» −' + off(INDUSTRY_FORGE_TICKS_PCT) + ' %',
-  south: 'Нетрі: найм −' + off(SLUMS_HIRE_PCT) + ' %',
+const off = (p: number): number => 2 * (100 - p);
+const PATRON_PCT: Record<RegionId, number> = {
+  west: off(PORT_FORGE_PRICE_PCT),
+  north: 2 * SPIRES_RADAR_BONUS,
+  east: off(INDUSTRY_FORGE_TICKS_PCT),
+  south: off(SLUMS_HIRE_PCT),
 };
-export const PATRON_LOSS_LABEL = '×' + String(PATRON_LOSS_PCT / 100).replace('.', ',');
+export const PATRON_LABELS: Record<RegionId, string> = textRecord(REGION_IDS, (r) =>
+  t(`sc.patron.${r}`, { pct: PATRON_PCT[r], n: PATRON_PCT[r] })
+);
+export const patronLossLabel = (): string => t('sc.patronLoss', { x: decimal(PATRON_LOSS_PCT / 100) });
 
 /** п30.3: підписи угоди — прийняти (вигода {a}, втрата {b}; loss — з ×1,5 покровительства, аудит PR #624) чи відмовити. */
 export function dealLabels(a: RegionId, b: RegionId, loss: number = STORY_TRUST): string[] {
-  return ['Угода: +' + STORY_TRUST + ' довіри ' + ALLY_DISTRICT_GEN[a] + ', −' + loss + ' довіри ' + ALLY_DISTRICT_GEN[b], 'Відмовити'];
+  return [t('sc.deal', { gain: STORY_TRUST, a: ALLY_DISTRICT_GEN[a], loss, b: ALLY_DISTRICT_GEN[b] }), t('sc.dealRefuse')];
 }
 
 /** п30.2: район у тексті розвилки голів (родовий — «до Порту») і підпис варіанта союзу з бонусом району. */
-export const ALLY_DISTRICT_GEN: Record<RegionId, string> = { west: 'Порту', north: 'Шпилів', east: 'Промзони', south: 'Нетрів' };
-export const ALLY_DISTRICT_LABELS: Record<RegionId, string> = {
-  west: 'Союз з Портом: знижка «Кузні» за будь-якої довіри',
-  north: 'Союз зі Шпилями: радар +1 за будь-якої довіри',
-  east: 'Союз з Промзоною: швидша «Кузня» за будь-якої довіри',
-  south: 'Союз з Нетрями: дешевший найм за будь-якої довіри',
-};
+export const ALLY_DISTRICT_GEN: Record<RegionId, string> = textRecord(REGION_IDS, (r) => t(`regionGen.${r}`));
+export const ALLY_DISTRICT_LABELS: Record<RegionId, string> = textRecord(REGION_IDS, (r) => t(`sc.ally.${r}`));
 
 /** Межа тексту картки (ADR-0220 п. 12): текст разом з пропозицією вибору. */
 export const STORY_TEXT_MAX = 200;
