@@ -2,7 +2,7 @@
 // контекст-стрічці й сцени поля замість тернарника на 11 рівнів у `drawBattle` і розкиданих порівнянь `op`. Новий
 // режим (`MissionOp`) без рядка таблиці не компілюється — компілятор покаже, що доповнити. Тексти й вигляд — ті самі.
 import type { MissionBriefing, MissionOp } from '../core/mission';
-import { INCIDENT_SLUG } from './incidents-panel';
+import { incidentWord } from './incidents-panel';
 import { t } from './i18n';
 import { probeKindText } from './core-names';
 
@@ -53,5 +53,5 @@ export const OP_VIEW: Record<MissionOp, OpView> = {
 // Тип місії в контекст-стрічці: бій кампанії — з таблиці; місія інциденту — слово інциденту (п23.6); інакше — тип зонда.
 export function battleKindLabel(b: Pick<MissionBriefing, 'op' | 'incident' | 'kind'>): string {
   if (b.op !== undefined) return OP_VIEW[b.op].label;
-  return b.incident !== undefined ? t(`incidentWord.${INCIDENT_SLUG[b.incident]}`) : probeKindText(b.kind);
+  return b.incident !== undefined ? incidentWord(b.incident) : probeKindText(b.kind);
 }

@@ -27,12 +27,13 @@ export const INCIDENT_SLUG = {
 // п29.4 (ADR-0238; рішення власника «Генератор і техномант»): назви «Оборони» й «Ескорту».
 // п29.5 (ADR-0239): «Гніздо»; п33.4 (ADR-0265 п. 7): «Диверсія»; п51.2–п51.3 (ADR-0291): «Кур'єр Розриву».
 // п55.3а (Т.528): рядки — словник `geo` (`incident.<slug>`, `incidentWord.<slug>`); сталі — українські рядки для тестів,
-// на екрані — incidentTitle мовою інтерфейсу (INCIDENT_WORD у бою й журналі — до п55.4).
+// на екрані — incidentTitle й incidentWord мовою інтерфейсу (п55.4е, Т.542).
 const ukByType = (prefix: 'incident' | 'incidentWord'): Record<IncidentType, string> =>
   Object.fromEntries(Object.entries(INCIDENT_SLUG).map(([k, slug]) => [k, GEO_UK[`${prefix}.${slug}`]])) as Record<IncidentType, string>;
 export const INCIDENT_TITLE: Record<IncidentType, string> = ukByType('incident');
 export const INCIDENT_WORD: Record<IncidentType, string> = ukByType('incidentWord');
 export const incidentTitle = (type: IncidentType): string => t(`incident.${INCIDENT_SLUG[type]}`);
+export const incidentWord = (type: IncidentType): string => t(`incidentWord.${INCIDENT_SLUG[type]}`);
 
 // Залишок вікна, години (крок — пів години, як у рядку зонда «вікно N год»).
 export function incidentHoursLeft(inc: Pick<Incident, 'expiresAt'>, minute: number): number {

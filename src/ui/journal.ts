@@ -6,36 +6,46 @@
 // застосунку (party/mission) модуль знає лише через Deps-інтерфейс.
 
 import { ACCUSE_THREAT, ACCUSE_TRUST, BETRAYAL_FINALE_LOST, RITE_THREAT, RITUAL_THREAT } from '../core/betrayal';
-import { traitorWordUk } from './betrayal-texts';
-import { NAMES_UK } from './i18n/uk/names';
 import { LAST_STAND_LOST, SIEGE_ASSAULT_DAYS, SIEGE_DAYS, SIEGE_STORM_THREAT, SIEGE_STORM_TRUST } from '../core/siege';
 
-import { ALLY_DISTRICT_GEN } from './story-texts';
-import { REGION_NAMES, type RegionId, type TrustChange } from '../core/regions';
+import { type RegionId, type TrustChange } from '../core/regions';
 import { INCIDENT_WINDOW_MINUTES } from '../core/incidents';
-import { INCIDENT_WORD } from './incidents-panel';
+import { incidentWord } from './incidents-panel';
 import { THREAT_BATTLE_LOST, THREAT_HEART_LOST, THREAT_PER_EXTRA_TURN, ngThreatShown, type CampaignState } from '../core/campaign'; // п30.6 (ADR-0251); п30.7 — вилазка
 import type { GeoEvent } from '../core/geo';
 import { missionTargets } from '../core/geo';
 import { FIGHTER_MAX_HP, FIGHTER_REPAIR_COST } from '../core/intercept';
 import type { EconomyEvent } from '../core/economy';
 // П11.6 (ADR-0058): події науки і «Кузні» → журнал (категорія «База»).
-import { projectName, type ResearchEvent } from '../core/research';
-import { equipKeyItem, itemName, type WorkshopEvent } from '../core/workshop';
+import type { ResearchEvent } from '../core/research';
+import { equipKeyItem, type WorkshopEvent } from '../core/workshop';
 import type { WeaponModId } from '../core/weapons';
-import { MODULES, ROOMS, moduleMaxLevel, roomMaxLevel } from '../core/base';
+import { moduleMaxLevel, roomMaxLevel } from '../core/base';
 import { EVAC_AP_COST, type GameEvent, type ShotMode, type Unit } from '../core/combat';
 import { SABOTAGE_FUSE } from '../core/mission'; // п33.5 (Т.347)
 import { soundOrder } from './audio';
 import { BROOD_IDS, broodCarrier, type BroodId } from '../core/broods';
-import { BASE_KINDS, ENEMY_KINDS } from '../core/enemies';
+import { BASE_KINDS } from '../core/enemies';
 import { claimHint, type Party } from '../core/save';
 import { el } from './dom';
-import { isFeminineName, isNeuterName, plural, probeNo, ticksText } from './text';
+import { isFeminineName, isNeuterName, probeNo, regionIn, regionName, ticksText } from './text';
+import { headNom, traitorWord } from './betrayal-texts';
 import { journalIcon } from './journal-icon';
 import { esc } from './enemy-menu';
 import { t as tr } from './i18n';
-import { broodEffectOfText, broodEffectText, broodText, callsignText, rankText, unitNameText } from './core-names';
+import {
+  broodEffectOfText,
+  broodEffectText,
+  broodText,
+  callsignText,
+  enemyText,
+  itemText,
+  probeKindText,
+  projectText,
+  rankText,
+  scientistNameText,
+  unitNameText,
+} from './core-names';
 import type { LossRecord } from '../core/career';
 
 // Підпис режиму пострілу в рядку (той самий, що в підказках вводу бою, п55.4д).
@@ -722,19 +732,11 @@ function num(e: { fighter?: number }): string {
 
 // п19.3: назва ангара (регіону) події вильоту чи повернення; без поля — north («Шпилі», вузол).
 function hangarName(e: { region?: RegionId }): string {
-  return REGION_NAMES[e.region ?? 'north'];
+  return regionName(e.region ?? 'north');
 }
 
-// п23.6: причина зміни довіри району — слова рядка журналу (зонди — як з п19.2)
-const TRUST_REASON: Record<TrustChange['reason'], string> = {
-  probe_left: 'зонд відлетів без бою',
-  mission_won: 'місію зачищено',
-  incident_won: 'інцидент розв’язано',
-  incident_lost: 'інцидент провалено',
-  incident_missed: 'інцидент пропущено',
-  story_choice: 'рішення на сюжетній картці', // п27.3 (ADR-0222; рішення власника «Так, ці тексти»)
-  rift_sealed: 'Розрив у районі закрито — район повернувся', // п27.4 (ADR-0223)
-};
+// п23.6: причина зміни довіри району — слова рядка журналу (зонди — як з п19.2); п55.4е — ключі `gj.reason.*`
+const trustReason = (r: TrustChange['reason']): string => tr(`gj.reason.${r}`);
 
 // П7: чистий фільтр туману; knownDetected веде викликаючий (probe_detected
 // додається до набору ДО перевірки probe_landed/probe_left у тому ж batch).
@@ -749,239 +751,192 @@ export function geoEventText(
   const th = (n: number): number => ngThreatShown(ng, n);
   switch (e.type) {
     case 'day':
-      return { text: '— Доба ' + e.day + ' —', cls: '' };
+      return { text: tr('gj.day', { n: e.day }), cls: '' };
     case 'probe_detected':
-      return { text: 'Виявлено зонд Розриву ' + probeNo(e.probeId), cls: '' };
+      return { text: tr('gj.probeDetected', { no: probeNo(e.probeId) }), cls: '' };
     case 'probe_landed':
-      return knownDetected.has(e.probeId)
-        ? { text: 'Зонд Розриву ' + probeNo(e.probeId) + ' приземлився — відкрито вікно місії', cls: '' }
-        : null;
+      return knownDetected.has(e.probeId) ? { text: tr('gj.probeLanded', { no: probeNo(e.probeId) }), cls: '' } : null;
     case 'probe_left':
-      return knownDetected.has(e.probeId) ? { text: 'Зонд Розриву ' + probeNo(e.probeId) + ' відлетів і зник', cls: '' } : null;
+      return knownDetected.has(e.probeId) ? { text: tr('gj.probeLeft', { no: probeNo(e.probeId) }), cls: '' } : null;
     case 'mission_won':
-      return { text: 'Місію зачищено ✓', cls: 'win' };
+      return { text: tr('gj.missionWon'), cls: 'win' };
     case 'mission_evacuated': // Т.75 (рішення власника 19.11.2026): у парі до «зачищено ✓» / «втрачено ✗»
-      return { text: 'Загін евакуйовано ⇧', cls: '' };
+      return { text: tr('gj.missionEvac'), cls: '' };
     case 'mission_lost':
-      return { text: 'Загін втрачено ✗', cls: 'lose' };
+      return { text: tr('gj.missionLost'), cls: 'lose' };
     // п19.3 (ADR-0161; рішення власника «А. Номер»): з полем fighter (перехоплювачів ≥ 2) — номер
     // і ангар; без нього — рядки як у v0.10.0.
     case 'intercept_start':
       return e.fighter !== undefined
-        ? {
-            text: '✦ Перехоплювач ' + e.fighter + ' піднявся з ангара «' + hangarName(e) + '» на зонд Розриву ' + probeNo(e.probeId),
-            cls: '',
-          }
-        : { text: '✦ Перехоплення: перехоплювач піднявся на зонд Розриву ' + probeNo(e.probeId), cls: '' };
+        ? { text: tr('gj.icStartN', { f: e.fighter, hangar: hangarName(e), no: probeNo(e.probeId) }), cls: '' }
+        : { text: tr('gj.icStart', { no: probeNo(e.probeId) }), cls: '' };
     case 'intercept_engage':
-      return { text: '✦ Перехоплювач' + num(e) + ' зблизився із зондом Розриву ' + probeNo(e.probeId) + ' — повітряний бій', cls: '' };
+      return { text: tr('gj.icEngage', { num: num(e), no: probeNo(e.probeId) }), cls: '' };
     case 'intercept_break_off':
-      return e.fighter !== undefined
-        ? { text: '✦ Розрив контакту — перехоплювач ' + e.fighter + ' повертається в ангар', cls: '' }
-        : { text: '✦ Розрив контакту — перехоплювач повернувся у вузол «Рубіж»', cls: '' };
+      return e.fighter !== undefined ? { text: tr('gj.icBreakN', { f: e.fighter }), cls: '' } : { text: tr('gj.icBreak'), cls: '' };
     case 'intercept_aborted': {
-      const by = e.fighter !== undefined ? ' (перехоплювач ' + e.fighter + ')' : '';
+      const by = e.fighter !== undefined ? tr('gj.icBy', { f: e.fighter }) : '';
       return {
         text:
           e.reason === 'fighter_damaged'
-            ? '✦ Перехоплювач' + num(e) + ' пошкоджений — вимушене переривання бою'
+            ? tr('gj.icDamaged', { num: num(e) })
             : e.reason === 'probe_landed'
-              ? '✦ Зонд Розриву ' + probeNo(e.probeId) + ' приземлився — перехоплення перервано' + by // Т.49: текст власника з номером зонда
-              : '✦ Зонд Розриву ' + probeNo(e.probeId) + ' зник з трекінгу — перехоплення перервано' + by,
+              ? tr('gj.icLanded', { no: probeNo(e.probeId), by }) // Т.49: текст власника з номером зонда
+              : tr('gj.icLost', { no: probeNo(e.probeId), by }),
         cls: e.reason === 'fighter_damaged' ? 'lose' : '',
       };
     }
     case 'probe_shot_down':
-      return { text: '✦ Зонд Розриву ' + probeNo(e.probeId) + ' збитий! На місці падіння — місія', cls: 'win' };
+      return { text: tr('gj.shotDown', { no: probeNo(e.probeId) }), cls: 'win' };
     case 'fighter_returned':
       return e.fighter !== undefined
-        ? { text: '✦ Перехоплювач ' + e.fighter + ' повернувся в ангар «' + hangarName(e) + '»', cls: '' }
-        : { text: '✦ Перехоплювач повернувся у вузол «Рубіж»', cls: '' };
+        ? { text: tr('gj.returnedN', { f: e.fighter, hangar: hangarName(e) }), cls: '' }
+        : { text: tr('gj.returned'), cls: '' };
     case 'fighter_repair_start':
-      return { text: '✦ Ремонт перехоплювача' + num(e) + ' оплачено (−' + FIGHTER_REPAIR_COST + ')', cls: 'lose' };
+      return { text: tr('gj.repairStart', { num: num(e), cost: FIGHTER_REPAIR_COST }), cls: 'lose' };
     case 'fighter_repair_done':
-      return { text: '✦ Ремонт перехоплювача' + num(e) + ' завершено — знову боєготовий', cls: 'win' };
+      return { text: tr('gj.repairDone', { num: num(e) }), cls: 'win' };
     // п19.3 (рішення власника «А. Кілька в одному»)
     case 'fighter_assigned':
-      return {
-        text: '✦ Перехоплювач' + num(e) + ' перебазовано: ангар «' + REGION_NAMES[e.from] + '» → «' + REGION_NAMES[e.to] + '»',
-        cls: '',
-      };
+      return { text: tr('gj.assigned', { num: num(e), from: regionName(e.from), to: regionName(e.to) }), cls: '' };
     // п18.4 (ADR-0156; рішення власника «А. Мінімум»): штурм бази і фінал «Брама Розриву»
     case 'base_assault':
-      return { text: '⚠ Штурм вузла «Рубіж»: загроза ' + e.threshold + ' — демони атакують базу.', cls: 'lose' };
+      return { text: tr('gj.baseAssault', { n: e.threshold }), cls: 'lose' };
     case 'assault_won':
-      return { text: 'Штурм бази відбито ✓', cls: 'win' };
+      return { text: tr('gj.assaultWon'), cls: 'win' };
     case 'assault_lost':
       return {
-        text:
-          'Штурм бази не відбито ✗ — втрачено ' +
-          (e.money > 0 ? plural(e.money, 'кредит', 'кредити', 'кредитів') + ' і ' : '') +
-          'половину складу, загроза +' +
-          th(10),
+        text: tr('gj.assaultLost', { money: e.money > 0 ? tr('gj.assaultMoney', { n: e.money }) : '', th: th(10) }),
         cls: 'lose',
       };
     case 'gate_lost':
-      return { text: 'Брама Розриву встояла ✗ — загроза +' + th(10) + ', повтор через добу', cls: 'lose' };
+      return { text: tr('gj.gateLost', { th: th(10) }), cls: 'lose' };
     case 'campaign_victory':
-      return { text: '★ Браму Розриву закрито — перемога (рахунок ' + e.score + ')', cls: 'win' };
+      return { text: tr('gj.victory', { n: e.score }), cls: 'win' };
     // п27.4 (ADR-0223): друга мета — печаті районів і «Серце Розриву»
     case 'second_goal':
-      return { text: '▶ Друга мета: закрийте Розрив у районах — загроза знову росте (' + e.threat + ')', cls: '' };
+      return { text: tr('gj.secondGoal', { n: e.threat }), cls: '' };
     case 'rift_sealed':
-      return { text: '✓ Розрив у районі «' + REGION_NAMES[e.region] + '» закрито печаттю', cls: 'win' };
+      return { text: tr('gj.sealed', { region: regionName(e.region) }), cls: 'win' };
     case 'seal_lost':
-      return {
-        text: 'Печать у районі «' + REGION_NAMES[e.region] + '» не закрито ✗ — загроза +' + th(10) + ', повтор через добу',
-        cls: 'lose',
-      };
+      return { text: tr('gj.sealLost', { region: regionName(e.region), th: th(10) }), cls: 'lose' };
     case 'heart_open':
-      return { text: '⚠ Усі печаті закрито — Серце Розриву відкрите', cls: '' };
+      return { text: tr('gj.heartOpen'), cls: '' };
     case 'heart_lost':
-      return { text: 'Серце Розриву встояло ✗ — загроза +' + th(THREAT_HEART_LOST) + ', повтор через добу', cls: 'lose' }; // п30.6
+      return { text: tr('gj.heartLost', { th: th(THREAT_HEART_LOST) }), cls: 'lose' }; // п30.6
     case 'campaign_victory2':
-      return { text: '★ Серце Розриву знищено — друга перемога (рахунок ' + e.score + ')', cls: 'win' };
+      return { text: tr('gj.victory2', { n: e.score }), cls: 'win' };
     // п30.7 (ADR-0252): третя мета «По той бік»
     case 'third_goal':
-      return { text: '▶ Третя мета: вилазки по той бік Розриву — загроза знову росте (' + e.threat + ')', cls: '' };
+      return { text: tr('gj.thirdGoal', { n: e.threat }), cls: '' };
     case 'sortie_won':
       return {
-        text:
-          '✓ Вилазку ' +
-          e.n +
-          ' по той бік виграно' +
-          (e.over > 0 ? ' — понад ліміт ' + e.over + ' ход., загроза +' + th(e.over * THREAT_PER_EXTRA_TURN) : ''),
+        text: tr('gj.sortieWon', {
+          n: e.n,
+          over: e.over > 0 ? tr('gj.sortieOver', { n: e.over, th: th(e.over * THREAT_PER_EXTRA_TURN) }) : '',
+        }),
         cls: 'win',
       };
     case 'sortie_lost':
-      return {
-        text:
-          'Загін загинув у вилазці ' +
-          e.n +
-          ' ✗ — загроза +' +
-          th(THREAT_BATTLE_LOST + e.over * THREAT_PER_EXTRA_TURN) +
-          ', повтор через добу',
-        cls: 'lose',
-      };
+      return { text: tr('gj.sortieLost', { n: e.n, th: th(THREAT_BATTLE_LOST + e.over * THREAT_PER_EXTRA_TURN) }), cls: 'lose' };
     // п30.8 (ADR-0253): фінал третьої мети «джерело Голосу»
     case 'finale_lost':
-      return {
-        text: 'Джерело Голосу встояло ✗ — загроза +' + th(THREAT_HEART_LOST + e.over * THREAT_PER_EXTRA_TURN) + ', повтор через добу',
-        cls: 'lose',
-      };
+      return { text: tr('gj.finaleLost', { th: th(THREAT_HEART_LOST + e.over * THREAT_PER_EXTRA_TURN) }), cls: 'lose' };
     case 'campaign_victory3':
-      return { text: '★ Аватара Голосу знищено — третя перемога, кампанію завершено (рахунок ' + e.score + ')', cls: 'win' };
+      return { text: tr('gj.victory3', { n: e.score }), cls: 'win' };
     // п36.7 (ADR-0270; рішення власника «Тексти як є · схвалюю»): «Зрада в місті»
     case 'betrayal_start':
-      return { text: '⚠ Зрада в місті: культ веде хтось із голів районів', cls: 'lose' };
+      return { text: tr('gj.betrayalStart'), cls: 'lose' };
     case 'rite_spawned':
-      return { text: '⚠ Обряд у районі «' + REGION_NAMES[e.region] + '» — вікно ' + INCIDENT_WINDOW_MINUTES / 60 + ' год', cls: '' };
+      return { text: tr('gj.riteSpawned', { region: regionName(e.region), h: INCIDENT_WINDOW_MINUTES / 60 }), cls: '' };
     case 'rite_won':
-      return { text: '✓ Обряд у «' + REGION_NAMES[e.region] + '» зірвано', cls: 'win' };
+      return { text: tr('gj.riteWon', { region: regionName(e.region) }), cls: 'win' };
     case 'betrayal_clue':
-      return { text: '✓ Слід знімає підозру ' + NAMES_UK[`headFrom.${e.region}`], cls: 'win' };
+      return { text: tr('gj.clue', { head: tr(`headFrom.${e.region}`) }), cls: 'win' };
     case 'rite_lost':
     case 'rite_missed':
-      return { text: '✗ Обряд у «' + REGION_NAMES[e.region] + '» не зірвано — загроза +' + th(RITE_THREAT), cls: 'lose' };
+      return { text: tr('gj.riteLost', { region: regionName(e.region), th: th(RITE_THREAT) }), cls: 'lose' };
     case 'betrayal_ritual':
-      return { text: '✗ Ритуал культу — загроза +' + th(RITUAL_THREAT), cls: 'lose' };
+      return { text: tr('gj.ritual', { th: th(RITUAL_THREAT) }), cls: 'lose' };
     case 'betrayal_accused':
       return e.right
-        ? { text: '✓ Звинувачення влучне: ' + traitorWordUk(e.region) + ' — ' + NAMES_UK[`head.${e.region}`], cls: 'win' }
+        ? { text: tr('gj.accuseRight', { traitor: traitorWord(e.region), head: headNom(e.region) }), cls: 'win' }
         : {
-            text:
-              '✗ Хибне звинувачення: ' +
-              NAMES_UK[`head.${e.region}`] +
-              ' — довіра ' +
-              ALLY_DISTRICT_GEN[e.region] +
-              ' −' +
-              -ACCUSE_TRUST +
-              ', загроза +' +
-              th(ACCUSE_THREAT),
+            text: tr('gj.accuseWrong', {
+              head: headNom(e.region),
+              gen: tr(`gj.gen.${e.region}`),
+              trust: -ACCUSE_TRUST,
+              th: th(ACCUSE_THREAT),
+            }),
             cls: 'lose',
           };
     case 'betrayal_finale_lost':
-      return { text: '✗ Ритуал не зірвано — загроза +' + th(BETRAYAL_FINALE_LOST) + ', повтор через добу', cls: 'lose' };
+      return { text: tr('gj.betrayalFinaleLost', { th: th(BETRAYAL_FINALE_LOST) }), cls: 'lose' };
     case 'betrayal_victory':
-      return { text: '★ Зраду викрито на ' + e.day + '-й добі', cls: 'win' };
+      return { text: tr('gj.betrayalVictory', { n: e.day }), cls: 'win' };
     // п40.3 (ADR-0277; рішення власника на картці п40.3): «Облога міста»
     case 'siege_start':
-      return { text: '⚑ Облога міста: втримати ' + SIEGE_DAYS + ' діб', cls: 'lose' };
+      return { text: tr('gj.siegeStart', { n: SIEGE_DAYS }), cls: 'lose' };
     case 'storm_spawned':
-      return { text: '⚠ Штурм району «' + REGION_NAMES[e.region] + '» — вікно ' + INCIDENT_WINDOW_MINUTES / 60 + ' год', cls: '' };
+      return { text: tr('gj.stormSpawned', { region: regionName(e.region), h: INCIDENT_WINDOW_MINUTES / 60 }), cls: '' };
     case 'storm_won':
-      return { text: '✓ Штурм у «' + NAMES_UK[`regionIn.${e.region}`] + '» відбито', cls: 'win' };
+      return { text: tr('gj.stormWon', { region: regionIn(e.region) }), cls: 'win' };
     case 'storm_lost':
     case 'storm_missed':
       return {
-        text:
-          '✗ Штурм у «' +
-          NAMES_UK[`regionIn.${e.region}`] +
-          '» не відбито — загроза +' +
-          th(SIEGE_STORM_THREAT) +
-          ', довіра −' +
-          -SIEGE_STORM_TRUST,
+        text: tr('gj.stormLost', { region: regionIn(e.region), th: th(SIEGE_STORM_THREAT), trust: -SIEGE_STORM_TRUST }),
         cls: 'lose',
       };
     case 'siege_assault':
-      return { text: '⚔ Облога: штурм бази, доба ' + SIEGE_ASSAULT_DAYS[e.n - 1], cls: 'lose' };
+      return { text: tr('gj.siegeAssault', { n: String(SIEGE_ASSAULT_DAYS[e.n - 1]) }), cls: 'lose' };
     case 'last_stand_open':
-      return { text: '◎ Остання оборона відкрита', cls: '' };
+      return { text: tr('gj.lastStandOpen'), cls: '' };
     case 'last_stand_lost':
-      return { text: '✗ Остання оборона програна — загроза +' + th(LAST_STAND_LOST) + ', повтор через добу', cls: 'lose' };
+      return { text: tr('gj.lastStandLost', { th: th(LAST_STAND_LOST) }), cls: 'lose' };
     case 'siege_victory':
-      return { text: '★ Місто втримано на ' + e.day + '-й добі', cls: 'win' };
+      return { text: tr('gj.siegeVictory', { n: e.day }), cls: 'win' };
     // п19.2 (ADR-0159 п. 11; рішення власника «А. Обидва напрями, і невиявлені», «А. …вийшов…»)
     // п23.6 (ADR-0197; рішення власника «Так, ці тексти»): причина з подій інциденту — свої слова
     case 'region_trust':
       return e.delta < 0
-        ? { text: '▼ Довіра «' + REGION_NAMES[e.region] + '» −' + -e.delta + ' → ' + e.trust + ': ' + TRUST_REASON[e.reason], cls: 'lose' }
-        : { text: '▲ Довіра «' + REGION_NAMES[e.region] + '» +' + e.delta + ' → ' + e.trust + ': ' + TRUST_REASON[e.reason], cls: 'win' };
+        ? {
+            text: tr('gj.trustDown', { region: regionName(e.region), d: -e.delta, trust: e.trust, reason: trustReason(e.reason) }),
+            cls: 'lose',
+          }
+        : {
+            text: tr('gj.trustUp', { region: regionName(e.region), d: e.delta, trust: e.trust, reason: trustReason(e.reason) }),
+            cls: 'win',
+          };
     // п23.6 (ADR-0197; рішення власника «Так, ці тексти»): інциденти районів — без радара, як і на мапі
     case 'incident_spawned': {
       const other = e.pair === undefined ? undefined : log?.find((o) => o.type === 'incident_spawned' && o.incidentId === e.pair);
       if (other !== undefined && other.type === 'incident_spawned') {
         if (log!.indexOf(other) < log!.indexOf(e)) return null; // другий з пари — уже в рядку першого
         return {
-          text:
-            '⚠ Парний інцидент: «' +
-            REGION_NAMES[e.region] +
-            '» — ' +
-            INCIDENT_WORD[e.incident] +
-            ', «' +
-            REGION_NAMES[other.region] +
-            '» — ' +
-            INCIDENT_WORD[other.incident] +
-            ' — ' +
-            INCIDENT_WINDOW_MINUTES / 60 +
-            ' год, встигнете лише один',
+          text: tr('gj.incidentPair', {
+            a: regionName(e.region),
+            wa: incidentWord(e.incident),
+            b: regionName(other.region),
+            wb: incidentWord(other.incident),
+            h: INCIDENT_WINDOW_MINUTES / 60,
+          }),
           cls: '',
         };
       }
       return {
-        text:
-          '⚠ Інцидент у районі «' +
-          REGION_NAMES[e.region] +
-          '»: ' +
-          INCIDENT_WORD[e.incident] +
-          ' — ' +
-          INCIDENT_WINDOW_MINUTES / 60 +
-          ' год',
+        text: tr('gj.incident', { region: regionName(e.region), word: incidentWord(e.incident), h: INCIDENT_WINDOW_MINUTES / 60 }),
         cls: '',
       };
     }
     case 'incident_won':
-      return { text: 'Інцидент у «' + REGION_NAMES[e.region] + '» розв’язано ✓', cls: 'win' };
+      return { text: tr('gj.incidentWon', { region: regionName(e.region) }), cls: 'win' };
     case 'incident_lost':
-      return { text: 'Інцидент у «' + REGION_NAMES[e.region] + '» провалено ✗', cls: 'lose' };
+      return { text: tr('gj.incidentLost', { region: regionName(e.region) }), cls: 'lose' };
     case 'incident_missed':
       // п30.4 (ADR-0249): пропущено, бо загін пішов на парний інцидент; п30.5 (ADR-0250, аудит PR #626 (5)): остаточний текст
-      return {
-        text: 'Інцидент у «' + REGION_NAMES[e.region] + '» пропущено' + (e.paired ? ' — загін пішов на парний' : '') + ' ✗',
-        cls: 'lose',
-      };
+      return { text: tr('gj.incidentMissed', { region: regionName(e.region), paired: e.paired ? tr('gj.paired') : '' }), cls: 'lose' };
     case 'region_out':
-      return { text: '✗ Район «' + REGION_NAMES[e.region] + '» вийшов — його частки дотації більше немає', cls: 'lose' };
+      return { text: tr('gj.regionOut', { region: regionName(e.region) }), cls: 'lose' };
     case 'probe_spawned':
     case 'probe_move':
       return null; // приховано туманом
@@ -997,20 +952,20 @@ export function geoEventText(
 export function economyEventText(e: EconomyEvent): { text: string; cls: string } {
   switch (e.type) {
     case 'allowance':
-      return { text: 'Дотація за добу ' + e.day + ': +' + e.amount, cls: '' };
+      return { text: tr('gj.allowance', { day: e.day, n: e.amount }), cls: '' };
     case 'mission_bonus':
-      return { text: 'Премія за місію (' + e.kind + '): +' + e.amount, cls: 'win' };
+      return { text: tr('gj.missionBonus', { kind: probeKindText(e.kind), n: e.amount }), cls: 'win' };
     // П7.6: премія за збиття НЛО у повітрі перехопленням (SHOT_DOWN_BONUS, ADR-0032).
     case 'shot_down_bonus':
-      return { text: 'Збиття у повітрі (' + e.kind + '): +' + e.amount, cls: 'win' };
+      return { text: tr('gj.shotDownBonus', { kind: probeKindText(e.kind), n: e.amount }), cls: 'win' };
     // п23.4 (ADR-0195): премія за виграний інцидент району
     case 'incident_bonus':
-      return { text: 'Премія за інцидент: +' + e.amount, cls: 'win' };
+      return { text: tr('gj.incidentBonus', { n: e.amount }), cls: 'win' };
     // п27.2 (ADR-0221): кредити з вибору на сюжетній картці; п27.3 (ADR-0222): текст — рішення власника «Так, ці тексти»
     case 'story_bonus':
-      return { text: 'Сюжетна картка: +' + e.amount, cls: 'win' };
+      return { text: tr('gj.storyBonus', { n: e.amount }), cls: 'win' };
     case 'spend':
-      return { text: 'Витрати: −' + e.amount, cls: 'lose' };
+      return { text: tr('gj.spend', { n: e.amount }), cls: 'lose' };
   }
 }
 
@@ -1023,52 +978,50 @@ export function economyEventText(e: EconomyEvent): { text: string; cls: string }
 export function researchEventText(e: ResearchEvent, recruit = false): { text: string; cls: string } | null {
   switch (e.type) {
     case 'hire':
-      return { text: '⚑ Техноманта вербовано: ' + e.name, cls: 'win' };
+      return { text: tr('gj.hire', { name: scientistNameText(e.name) }), cls: 'win' };
     case 'fire':
-      return { text: '⚑ Техноманта звільнено: ' + e.name, cls: '' };
+      return { text: tr('gj.fire', { name: scientistNameText(e.name) }), cls: '' };
     case 'salary':
-      return { text: '⚑ Утримання техномантів (доба ' + e.day + '): −' + e.amount, cls: 'lose' };
+      return { text: tr('gj.salary', { day: e.day, n: e.amount }), cls: 'lose' };
     case 'salary_shortfall':
-      return { text: '✗ Не вистачило на утримання (доба ' + e.day + '): звільнено ' + e.fired.join(', '), cls: 'lose' };
+      return { text: tr('gj.shortfall', { day: e.day, names: e.fired.map(scientistNameText).join(', ') }), cls: 'lose' };
     case 'points':
-      return { text: '⚑ Потік: +' + e.amount + ' (доба ' + e.day + ')', cls: 'win' };
+      return { text: tr('gj.points', { n: e.amount, day: e.day }), cls: 'win' };
     case 'project_started':
-      return { text: '⚑ Протокол розпочато: ' + projectName(e.id), cls: '' };
+      return { text: tr('gj.projStart', { name: projectText(e.id) }), cls: '' };
     case 'project_completed':
-      return { text: '⚑ Протокол завершено: ' + projectName(e.id) + ' ✓', cls: 'win' };
+      return { text: tr('gj.projDone', { name: projectText(e.id) }), cls: 'win' };
     case 'trophies': {
       // п18.5 (ADR-0157): трофеї виграної місії — типи порядком BASE_KINDS, назви з ядра
-      const parts = BASE_KINDS.filter((k) => (e.gained[k] ?? 0) > 0).map((k) => ENEMY_KINDS[k].name.toLowerCase() + ' +' + e.gained[k]);
-      if ((e.gained.champion ?? 0) > 0) parts.push('чемпіон +' + e.gained.champion); // п22.6 (ADR-0188)
-      return { text: '⚑ Трофеї: ' + parts.join(', '), cls: 'win' };
+      const parts = BASE_KINDS.filter((k) => (e.gained[k] ?? 0) > 0).map((k) => enemyText(k).toLowerCase() + ' +' + e.gained[k]);
+      if ((e.gained.champion ?? 0) > 0) parts.push(tr('gj.trophyChampion', { n: e.gained.champion ?? 0 })); // п22.6 (ADR-0188)
+      return { text: tr('gj.trophies', { list: parts.join(', ') }), cls: 'win' };
     }
     case 'module': // п22.5 (ADR-0187): модуль бази; рівень — римською, як «Тактична мережа I / II»
       return {
-        text: '⚑ Модуль бази: «' + MODULES[e.id].name + '»' + (moduleMaxLevel(e.id) > 1 ? ' ' + ROMAN[e.level] : '') + ' ✓',
+        text: tr('gj.module', { name: tr(`gj.module.${e.id}`), level: moduleMaxLevel(e.id) > 1 ? ' ' + ROMAN[e.level] : '' }),
         cls: 'win',
       };
     case 'build': // п25.2 (ADR-0208): будівництво приміщення почато; рівень — римською, як модулі
-      return { text: '⚒ Будівництво: «' + ROOMS[e.kind].name + '»' + roomLevelText(e.kind, e.level) + ' — готове за добу', cls: '' };
+      return { text: tr('gj.build', { name: tr(`room.${e.kind}`), level: roomLevelText(e.kind, e.level) }), cls: '' };
     case 'built': // аудит PR #575: «Казарма» — і новобранець (якщо рівень новий, base.ts — лічильник recruited)
       return {
-        text:
-          '⚑ Приміщення готове: «' +
-          ROOMS[e.kind].name +
-          '»' +
-          roomLevelText(e.kind, e.level) +
-          ' ✓' +
-          (recruit ? ' — новобранець у ростері' : ''),
+        text: tr('gj.built', {
+          name: tr(`room.${e.kind}`),
+          level: roomLevelText(e.kind, e.level),
+          recruit: recruit ? tr('gj.recruit') : '',
+        }),
         cls: 'win',
       };
     case 'demolish':
-      return { text: '⚒ Знесено: «' + ROOMS[e.kind].name + '»', cls: '' };
+      return { text: tr('gj.demolish', { name: tr(`room.${e.kind}`) }), cls: '' };
   }
 }
 
 const ROMAN = ['', 'I', 'II', 'III'];
 
 // п29.8 (аудит PR #617): зброя з модулем — « з «Магазин»» у рядках видачі, зняття й повернення загиблого
-const withMod = (mod: WeaponModId | undefined): string => (mod === undefined ? '' : ' з «' + itemName(mod) + '»');
+const withMod = (mod: WeaponModId | undefined): string => (mod === undefined ? '' : tr('gj.withMod', { mod: itemText(mod) }));
 
 // П11.6 (ADR-0058): чистий перетворювач події «Кузні» → рядок журналу (для
 // юніт-тестів); null — не для гравця. Оперативник — за id (ростер журналу не
@@ -1078,64 +1031,47 @@ const withMod = (mod: WeaponModId | undefined): string => (mod === undefined ? '
 export function workshopEventText(e: WorkshopEvent): { text: string; cls: string } | null {
   switch (e.type) {
     case 'order':
-      return { text: '⚑ Кузня: замовлено «' + itemName(e.id) + '» — ' + ticksText(e.ticks), cls: '' };
+      return { text: tr('gj.order', { item: itemText(e.id), time: ticksText(e.ticks) }), cls: '' };
     case 'produced':
-      return { text: '⚑ Кузня: виготовлено «' + itemName(e.id) + '» → склад ✓', cls: 'win' };
+      return { text: tr('gj.produced', { item: itemText(e.id) }), cls: 'win' };
     case 'equip':
-      return { text: '⚑ Кузня: ' + e.soldierId + ' споряджено «' + itemName(e.id) + '»' + withMod(e.mod), cls: '' };
+      return { text: tr('gj.equip', { who: e.soldierId, item: itemText(e.id), mod: withMod(e.mod) }), cls: '' };
     case 'unequip':
-      return { text: '⚑ Кузня: з ' + e.soldierId + ' знято «' + itemName(e.id) + '»' + withMod(e.mod) + ' → склад', cls: '' };
+      return { text: tr('gj.unequip', { who: e.soldierId, item: itemText(e.id), mod: withMod(e.mod) }), cls: '' };
     case 'equipment_lost':
       return {
-        text:
-          '✗ Витратники ' +
-          e.soldierId +
-          ' втрачено разом із оперативником (' +
-          e.items.map((k) => itemName(equipKeyItem(k))).join(', ') +
-          ')',
+        text: tr('gj.equipLost', { who: e.soldierId, items: e.items.map((k) => itemText(equipKeyItem(k))).join(', ') }),
         cls: 'lose',
       };
     case 'equipment_returned':
       return {
-        text:
-          '⚑ Кузня: спорядження ' +
-          e.soldierId +
-          ' повернуто на склад (' +
-          e.items.map((k) => itemName(k)).join(', ') +
-          withMod(e.mod) +
-          ')',
+        text: tr('gj.equipReturned', { who: e.soldierId, items: e.items.map((k) => itemText(k)).join(', '), mod: withMod(e.mod) }),
         cls: '',
       };
     case 'gun_module_installed':
-      return { text: '⚑ Кузня: гарматний модуль встановлено на перехоплювач' + num(e), cls: '' };
+      return { text: tr('gj.gunOn', { num: num(e) }), cls: '' };
     case 'gun_module_removed':
-      return { text: '⚑ Кузня: гарматний модуль знято з перехоплювача' + num(e) + ' → склад', cls: '' };
+      return { text: tr('gj.gunOff', { num: num(e) }), cls: '' };
     // п19.3 (ADR-0161; рішення власника «А. З ангаром»)
     case 'interceptor_order':
-      return { text: '⚑ Кузня: замовлено «Перехоплювач» для ангара «' + REGION_NAMES[e.region] + '» — ' + ticksText(e.ticks), cls: '' };
+      return { text: tr('gj.icOrder', { region: regionName(e.region), time: ticksText(e.ticks) }), cls: '' };
     case 'interceptor_produced':
-      return { text: '⚑ Кузня: перехоплювач ' + e.fighter + ' виготовлено → ангар «' + REGION_NAMES[e.region] + '» ✓', cls: 'win' };
+      return { text: tr('gj.icProduced', { f: e.fighter, region: regionName(e.region) }), cls: 'win' };
     case 'store_lost':
       return null; // п18.4: утрату складу називає рядок штурму (geoEventText, assault_lost)
     // п22.5 (ADR-0187): казан алхіміка; п27.7 (ADR-0226, 247 (а)): рядок — «Алхімічна», як приміщення бази
     case 'brew':
-      return {
-        text: '⚑ Алхімічна: вариться «' + itemName(e.id) + '»' + (e.count > 1 ? ' ×' + e.count : '') + ' — ' + ticksText(e.ticks),
-        cls: '',
-      };
+      return { text: tr('gj.brew', { item: itemText(e.id), count: e.count > 1 ? ' ×' + e.count : '', time: ticksText(e.ticks) }), cls: '' };
     // п29.8 (ADR-0242): модуль на зброї оперативника
     case 'mod_fit':
-      return {
-        text: '⚑ Кузня: на «' + itemName(e.weapon) + '» ' + (e.soldierId ?? 'на складі') + ' поставлено «' + itemName(e.id) + '»',
-        cls: '',
-      };
+      return { text: tr('gj.modFit', { weapon: itemText(e.weapon), who: e.soldierId ?? tr('gj.inStore'), item: itemText(e.id) }), cls: '' };
     case 'mod_remove':
       return {
-        text: '⚑ Кузня: з «' + itemName(e.weapon) + '» ' + (e.soldierId ?? 'на складі') + ' знято «' + itemName(e.id) + '» → склад',
+        text: tr('gj.modRemove', { weapon: itemText(e.weapon), who: e.soldierId ?? tr('gj.inStore'), item: itemText(e.id) }),
         cls: '',
       };
     case 'brewed':
-      return { text: '⚑ Алхімічна: зварено «' + itemName(e.id) + '»' + (e.count > 1 ? ' ×' + e.count : '') + ' → склад ✓', cls: 'win' };
+      return { text: tr('gj.brewed', { item: itemText(e.id), count: e.count > 1 ? ' ×' + e.count : '' }), cls: 'win' };
   }
 }
 
