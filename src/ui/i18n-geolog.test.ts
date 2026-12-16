@@ -8,6 +8,7 @@ import type { GeoEvent } from '../core/geo';
 import type { EconomyEvent } from '../core/economy';
 import type { ResearchEvent } from '../core/research';
 import type { WorkshopEvent } from '../core/workshop';
+import { ALLY_DISTRICT_GEN } from './story-texts';
 import { economyEventText, geoEventText, researchEventText, workshopEventText } from './journal';
 
 const CYR = /[Ѐ-ӿ]/;
@@ -156,16 +157,23 @@ describe('словник geolog', () => {
     }
   });
 
+  it('родовий районів `gj.gen.*` — той самий, що `ALLY_DISTRICT_GEN` сюжетних карток', () => {
+    for (const [r, gen] of Object.entries(ALLY_DISTRICT_GEN)) expect(UK[`gj.gen.${r}`], r).toBe(gen);
+  });
+
   it('англійською — точні рядки кількох подій', () => {
     setLang('en');
     expect(text(['geo', { type: 'day', day: 3 }])).toBe('— Day 3 —');
     expect(text(['eco', { type: 'allowance', day: 2, amount: 75 }])).toBe('Daily subsidy, day 2: +75');
     expect(text(['geo', { type: 'assault_lost', money: 1 }])).toBe(
-      'Base assault not repelled ✗ — lost 1 credit and half the stock, threat +10'
+      'Base assault not repelled ✗ — lost 1 credit and half the storage, threat +10'
     );
     expect(text(['geo', { type: 'region_trust', region: 'east', delta: -2, trust: 3, reason: 'story_choice' }])).toBe(
       '▼ Trust ‘Industrial Zone’ −2 → 3: decision on a story card'
     );
+    expect(text(['geo', { type: 'betrayal_clue', region: 'west' }])).toBe('✓ A clue lifts suspicion from Boatswain Hnat');
+    expect(text(['geo', { type: 'storm_won', region: 'west', minute: 0 }])).toBe('✓ Assault in the Port repelled');
+    expect(text(['ws', { type: 'mod_fit', weapon: 'mg', id: 'mag' }])).toMatch(/^⚑ Forge: “[^“”]+” fitted to “[^“”]+” in storage$/);
     expect(text(['geo', { type: 'betrayal_accused', region: 'west', right: false }])).toMatch(
       /^✗ False accusation: .+ — trust in the Port −\d+, threat \+\d+$/
     );

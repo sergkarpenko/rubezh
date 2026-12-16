@@ -3,9 +3,9 @@
 - Фаза: 55
 - Мета: рядки журналу геосцени, фінансів, науки й «Кузні» мовою інтерфейсу (ADR-0301 п. 8–9) і слово типу інциденту (`INCIDENT_WORD`) у журналі й підписі бою — останній шматок п55.4.
 - Рішення власника: ADR-0301; «схвалюю фазу» — картка плану Т.525. Нових рішень про гру й тексти не потребував. Поділ п55.4: а Т.529, б Т.538, в Т.539, д Т.541, г Т.540, е — цей крок.
-- Зроблено: словник `src/ui/i18n/{uk,en}/geolog.ts` (≈ 140 ключів `gj.*`; назви модулів бази — з `MODULES` ядра); `geoEventText`, `economyEventText`, `researchEventText`, `workshopEventText` — через ключі й назви мовою інтерфейсу (`regionName`, `headNom`, `traitorWord`, `itemText`, `projectText`, `enemyText`, `probeKindText`, `scientistNameText`); `incidentWord` — у `incidents-panel.ts` поруч з `incidentTitle`, ним користуються журнал і `battle-op.ts`; `traitorWordUk` прибрано. Храповик 2 112 → 1 934. Глосарій — «Журнал поза боєм (п55.4е)».
+- Зроблено: словник `src/ui/i18n/{uk,en}/geolog.ts` (117 ключів `gj.*`; назви модулів бази — з `MODULES` ядра); `geoEventText`, `economyEventText`, `researchEventText`, `workshopEventText` — через ключі й назви мовою інтерфейсу (`regionName`, `headNom`, `traitorWord`, `itemText`, `projectText`, `enemyText`, `probeKindText`, `scientistNameText`); `incidentWord` — у `incidents-panel.ts` поруч з `incidentTitle`, ним користуються журнал і `battle-op.ts`; `traitorWordUk` прибрано. Храповик 2 112 → 1 934. Глосарій — «Журнал поза боєм (п55.4е)».
 - Звірка «українська — байт у байт»: виходи чотирьох функцій на всіх викликах із тестів (2 091, 92 типи подій), `innerHTML` після кожного тесту й рядки #binfo — однакові з `main`; синтетичний дамп гілок, яких тести не торкаються (обряд зірвано, хибне звинувачення для всіх районів, довіра з усіма причинами, гроші штурму 0–104), — 200 рядків, однаковий. e2e локально — див. опис PR.
-- Аудит: див. опис PR.
+- Аудит: субагент Opus — 0 / 4 / 7; виправлено 10 (англійською: «A clue lifts suspicion», «Treachery», «City Siege», «Assault in the Port», «Sortie Beyond», назви в “…”, «storage», «Source of the Voice»; тест на `gj.gen.*` і точні рядки; число ключів), 1 прийнято (id оперативника в журналі «Кузні» — вада до кроку).
 - PR: див. опис PR, клас `approve` (код гри; мерж за «схвалюю фазу»); тег з рядка `Iter-Tag` — `iter-T.542`.
 
 ## Уроки
