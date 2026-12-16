@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// п55.6а (Т.531, ADR-0301): словник «Як грати» (рамка, «Основи», «Бій», «Розвиток») і схем — ті самі ключі, параметри
-// й розмітка в обох мовах; ці вкладки й усі схеми англійською — без кирилиці.
+// п55.6а (Т.531), п55.6б (Т.544), ADR-0301: словник «Як грати» і схем — ті самі ключі, параметри й розмітка в обох мовах;
+// усі сім вкладок і схеми англійською — без кирилиці.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import htmlRaw from '../../index.html?raw';
 import { setLang, type Entry } from './i18n';
@@ -18,6 +18,7 @@ import {
   siegeScheme,
 } from './help-schemes';
 import { SIEGE_ASSAULT_DAYS, SIEGE_DAYS } from '../core/siege';
+import { THEMES as MUSIC_THEMES } from './music';
 
 const CYR = /[Ѐ-ӿ]/;
 const forms = (e: Entry): string[] => (typeof e === 'string' ? [e] : Object.values(e).filter((v): v is string => v !== undefined));
@@ -47,7 +48,7 @@ describe('п55.6а: словник «Як грати» uk / en', () => {
     }
   });
 
-  it('англійською: рамка, «Основи», «Бій», «Розвиток» і схеми — без кирилиці й без {параметрів}', () => {
+  it('англійською: рамка, сім вкладок і схеми — без кирилиці й без {параметрів}', () => {
     setLang('en');
     createHelp({ storageOk: () => true, slotsEmpty: () => true });
     const head = document.querySelector('#help-screen .help-head')!.innerHTML;
@@ -61,7 +62,8 @@ describe('п55.6а: словник «Як грати» uk / en', () => {
       probeCycleScheme(),
       siegeScheme(),
     ];
-    for (const s of [head, pane('basics'), pane('battle'), pane('growth'), ...schemes]) {
+    const tabs = ['basics', 'battle', 'growth', 'city', 'story', 'decisions', 'foes'].map(pane);
+    for (const s of [head, ...tabs, ...schemes]) {
       expect(s).not.toMatch(CYR);
       expect(s).not.toMatch(/\{\w+\}/);
     }
@@ -72,6 +74,18 @@ describe('п55.6а: словник «Як грати» uk / en', () => {
     expect(pane('battle')).toContain('<b>‘Temper’</b>'); // назва зброї без типу — як «Гарт» українською
     expect(pane('growth')).toContain('“Recruit” → “Fighter” → “Sergeant” → “Veteran”');
     expect(pane('basics')).toContain('Slums'); // ★ район — мовою інтерфейсу
+    expect(pane('city')).toContain('title="Civilian Rescue"'); // сцена інциденту — назва в підказці
+    expect(pane('story')).toContain('“Neon Bay”');
+    expect(pane('foes')).toContain('title="Queen"'); // бюст боса — назва типу в підказці (коротко, як у каталозі)
+    expect(pane('foes')).toContain('<b>Brood Queen</b>: HP');
+  });
+
+  it('назви тем музики: український рядок словника — та сама назва, що в `THEMES` music.ts (кожна тема має ключ)', () => {
+    const names = [...MUSIC_THEMES.start, ...MUSIC_THEMES.geo, ...MUSIC_THEMES.battle].map((th) => th.name);
+    const tracks = Object.entries(HELP_UK)
+      .filter(([k]) => k.startsWith('help.track.'))
+      .map(([, v]) => v);
+    expect([...new Set(names)].sort()).toEqual([...tracks].sort());
   });
 
   it('англійською: порядкові доби облоги — 4th, 8th, 10th; множина — one / other', () => {
