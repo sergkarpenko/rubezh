@@ -108,7 +108,7 @@
 | зонд-розвідник · зонд-збирач | Späher-Sonde · Sammler-Sonde |
 | голова району · зрадник / зрадниця | Bezirksvorsteher · der Verräter / die Verräterin |
 | боцман Гнат · радниця Ілона · бригадир Остап · стара Ганна | Bootsmann Hnat · Ratsherrin Ilona · Vorarbeiter Ostap · die alte Hanna |
-| «Котельня» · «Алхімічна» · «Лазарет» · «Казарма» · «Радарна» · «Оборонний пост» | Kesselraum · Alchemieraum · Krankenstation · Kaserne · Radarraum · Wachposten |
+| «Котельня» · «Алхімічна» · «Лазарет» · «Казарма» · «Радарна» · «Оборонний пост» | Kesselraum · Alchemieraum · Lazarett · Kaserne · Radarraum · Wachposten |
 | дослідник · алхімік · механік | Forscher · Alchemist · Mechaniker |
 | звання: рекрут · боєць · сержант · ветеран | Rekrut · Kämpfer · Feldwebel · Veteran |
 | гілки: Прорив · Панцир · Мисливець · Вартовий · Хірург · Рятівник · Загартований · Тактик | Durchbruch · Panzer · Jäger · Posten · Chirurg · Retter · Abgehärtet · Taktiker |

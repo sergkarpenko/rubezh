@@ -173,8 +173,8 @@ export const PEOPLE_DE: Readonly<Record<keyof typeof PEOPLE_UK, readonly string[
   'enemy.eye': ['Blick', 'Schimmer', 'Blitz', 'Flimmer', 'Glanz', 'Glut', 'Leuchten', 'Glimmer'],
   'enemy.swarm': ['Sirr', 'Summ', 'Brumm', 'Schwirr', 'Surr', 'Kling', 'Flatter', 'Sausen'],
   'enemy.bomber': ['Lunte', 'Zünder', 'Grollen', 'Knister', 'Zischer', 'Paffer', 'Schlacke', 'Wumms'],
-  'enemy.shadow': ['Raschel', 'Düster', 'Wisper', 'Stille', 'Zwielicht', 'Dunst', 'Hauch', 'Nachhall'],
+  'enemy.shadow': ['Raschel', 'Dunkel', 'Wisper', 'Stille', 'Zwielicht', 'Dunst', 'Hauch', 'Nachhall'],
   'enemy.caster': ['Arkan', 'Murmler', 'Hexer', 'Runenritzer', 'Seher', 'Zeichen', 'Singsang', 'Bann'],
-  'enemy.cultist': ['Asche', 'Rauch', 'Qualm', 'Ruß', 'Moder', 'Finster', 'Staub', 'Smog'],
+  'enemy.cultist': ['Asche', 'Rauch', 'Qualm', 'Ruß', 'Moder', 'Finsternis', 'Staub', 'Smog'],
   champion: ['Skvern', 'Grimkhar', 'Velzah', 'Targul', 'Shraks', 'Morokh', 'Kzart', 'Ulgar'],
 };

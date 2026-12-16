@@ -63,7 +63,6 @@ const AREAS: readonly (readonly [string, D, D, D])[] = [
 
 /** Рядки, однакові англійською й німецькою за змістом (ADR-0303 EARS 2 — перелік однакових слів). */
 const SAME_AS_EN = new Set([
-  'unit.hours',
   'headShort.west',
   'headShort.north',
   'headShort.east',
@@ -137,6 +136,16 @@ describe('п56.3: німецькі словники names, catalog, geo, geolog,
     expect([1, 3].map((n) => t('unit.days', { n }))).toEqual(['1 Tag', '3 Tage']);
     expect([1, 2].map((n) => t('lab.pointsPerDay', { n }))).toEqual(['+1 Punkt pro Tag', '+2 Punkte pro Tag']);
     expect(fighterWhere('east')).toBe('im Hangar „Industriegebiet“');
+    // складені рядки: підстановка — уже з одиницею («4 Züge»), шаблон її не повторює
+    expect(t('ops.ritual.meta', { circles: 3, turns: t('unit.turns', { n: 4 }) })).toBe('3 Kreise, Limit 4 Züge · keine Evakuierung');
+    expect(t('goal.gateRetry', { ticks: ticksText(3) })).toBe('Tor des Risses — nächster Versuch: noch 3 Takte.');
+    for (const pool of Object.keys(PEOPLE_UK) as (keyof typeof PEOPLE_UK)[]) {
+      const last = PEOPLE_UK[pool].length - 1;
+      if (pool === 'soldier' || pool === 'scientist' || pool === 'callsign' || pool === 'bio')
+        expect(pooled(pool, PEOPLE_UK[pool][last]!), pool).toBe(PEOPLE_DE[pool][last]);
+    }
+    expect(pooled('soldier', 'Ада')).toBe('Ada');
+    expect(pooled('callsign', 'Ґрафіт')).toBe('Graphit');
   });
 });
 
@@ -216,7 +225,7 @@ describe('п56.3: геосцена й база німецькою — без к�
     expect([...document.querySelectorAll('#geo-tabs button')].map((b) => b.textContent)).toEqual(['Karte', 'Trupp', 'Knoten']);
   });
 
-  it('картки «Labor», «Schmiede», «Alchemieraum» і «Ausrüstung vor dem Vorstoß»', () => {
+  it('картки «Labor», «Schmiede», «Alchemieraum» і «Ausrüstung vor dem Einsatz»', () => {
     const party = createParty(42);
     party.econ.money = 5000;
     setLang('de');
@@ -225,9 +234,9 @@ describe('п56.3: геосцена й база німецькою — без к�
     const forge = textOf(forgeCardHtml(party, newForgeCardState(), false, ''));
     for (const w of ['Warteschlange', 'Lager', 'Abfangjäger · ', 'Bestellen: ']) expect(forge).toContain(w);
     const alchemy = textOf(alchemyCardHtml(party, newForgeCardState(), false, '', ''));
-    for (const w of ['Brauen · Linien', 'Rezepte']) expect(alchemy).toContain(w);
+    for (const w of ['Braulinien: ', 'Rezepte']) expect(alchemy).toContain(w);
     const loadout = textOf(loadoutHtml(party, missionSquad(party.roster), missionBrief(party, { kind: 'seal', region: 'west' })));
-    for (const w of ['Ausrüstung vor dem Vorstoß', 'Trupp einsetzen', 'Bezirk „Hafen“', 'Waffe:']) expect(loadout).toContain(w);
-    for (const s of [lab, forge, alchemy]) expect(s).not.toMatch(CYR);
+    for (const w of ['Ausrüstung vor dem Einsatz', 'Trupp einsetzen', 'Bezirk „Hafen“', 'Waffe:']) expect(loadout).toContain(w);
+    for (const s of [lab, forge, alchemy, loadout]) expect(s).not.toMatch(CYR);
   });
 });

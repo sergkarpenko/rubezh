@@ -26,6 +26,7 @@ import {
 import { iconSvgHtml, type IconName } from './icons';
 import { branchFxText, branchText, callsignText, rankText } from './core-names';
 import { t } from './i18n';
+import { lowerNoun } from './text';
 import { ruleUiText } from './rule-text';
 import type { RuleRef } from '../core/rules';
 
@@ -99,7 +100,7 @@ export function xpLine(career: SoldierCareer): string {
 // п22.3 (ADR-0185; рішення власника «А. Сходинки»): смуга шляху в картці ростера — рядок на звання:
 // «✓» пройдені з обраною гілкою, «●» поточне, «○» наступна розвилка з ефектом обох гілок; під ними —
 // рядок досвіду (`xpLine`). «Рекрут» рядка не має — лише наступна розвилка (роль).
-const roleShort = (r: BattleRole): string => ROLE_INFO[r].glyph + ' ' + ROLE_INFO[r].name.toLowerCase();
+const roleShort = (r: BattleRole): string => ROLE_INFO[r].glyph + ' ' + lowerNoun(ROLE_INFO[r].name);
 
 // Обрана гілка звання (1 — роль, 2 — спеціалізація, 3 — навичка); null — ще не обрано.
 function chosenBranch(career: SoldierCareer, rank: number): string | null {
@@ -168,7 +169,7 @@ function xpBarHtml(career: SoldierCareer): string {
 
 // Роль у ростері: «◎ снайпер»; «Боєць» і вище без ролі — «роль не обрано»; «Рекрут» — нічого.
 export function roleLabel(career: SoldierCareer): string {
-  if (career.role !== null) return ROLE_INFO[career.role].glyph + ' ' + ROLE_INFO[career.role].name.toLowerCase();
+  if (career.role !== null) return ROLE_INFO[career.role].glyph + ' ' + lowerNoun(ROLE_INFO[career.role].name);
   return rankOf(career.xp) >= 1 ? t('role.none') : '';
 }
 

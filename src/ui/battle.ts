@@ -1607,7 +1607,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     sb.disabled = busy || sel === undefined || stimWhy !== null;
     const sbHint = sb.dataset.hint || sb.title;
     sb.dataset.hint = sbHint;
-    sb.title = stimWhy === null ? sbHint : sbHint + ' — ' + stimWhy.toLowerCase();
+    sb.title = stimWhy === null ? sbHint : sbHint + ' — ' + lowerNoun(stimWhy);
     tileReason(sb, stimWhy === null ? null : st.items?.[sel?.id ?? '']?.stim === false ? t('tac.spent') : t('tile.none'));
   }
 
