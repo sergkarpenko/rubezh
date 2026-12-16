@@ -212,6 +212,11 @@ describe('п53.8: після міграцій — одна перевірка ч
       [(d) => (d.state.hints = 5), 'підказки'],
       [(d) => (d.state.research.pool = null), 'наука'],
       [(d) => (d.state.workshop.store = null), 'Кузня'],
+      [(d) => (d.state.workshop.queue = [null]), 'Кузня'], // Issue #917: елемент черги не замовлення
+      [(d) => (d.state.workshop.queue = [5]), 'Кузня'],
+      [(d) => (d.state.workshop.queue = [{ id: 'medkit' }]), 'Кузня'],
+      [(d) => (d.state.workshop.queue = [{ id: 'medkit', ticksLeft: 1.5 }]), 'Кузня'],
+      [(d) => (d.state.workshop.queue = [{ id: 5, ticksLeft: 1 }]), 'Кузня'],
       [(d) => (d.state.campaign.preset = 'x'), 'кампанія'],
       [(d) => (d.state.campaign.status = 'x'), 'кампанія'],
     ];
