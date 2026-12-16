@@ -107,7 +107,7 @@ export const STORY_EN: Dict<typeof STORY_UK> = {
   'storyLabel.doctrine.2': 'Technomagic: ‘Field Aid’ +{aid} HP',
   'story.doctrine-2': 'The Gate has fallen — the “{d}” doctrine grows with the squad. Second tier: {bonus}.',
   'story.patron':
-    'The district heads compete for Rubizh’s patronage. The chosen one gives a double bonus, the rest will take offence: their trust losses ×1.5. Forever.',
+    'The district heads compete for Rubizh’s patronage. The chosen one gives a double bonus, the rest will take offense: their trust losses ×1.5. Forever.',
   'story.deal-1':
     'Trust in {a} has sagged. Back us — we will rise, and the head of {b} will give up their share. That is how business is done here.',
   'story.deal-2':
@@ -127,7 +127,7 @@ export const STORY_EN: Dict<typeof STORY_UK> = {
     'The Avatar has fallen, and the Voice is silent. For the first time in years it is quiet beyond. Let us go home, Rubizh.',
   'story.betrayal':
     'The Rift was meant to be silent, but someone is calling it again. A cult holds rites in the districts, led by one of the heads. Disrupt the rites: each leaves a trail.',
-  'story.betrayal-clue': 'The trail lifts suspicion {from}. Suspects: {list}. If we miss, the district takes offence and the threat grows.',
+  'story.betrayal-clue': 'The trail lifts suspicion {from}. Suspects: {list}. If we miss, the district takes offense and the threat grows.',
   'story.betrayal-exposed':
     'Yes, it is me. The city is rotting, and the Rift will give it a new heart. Three circles already burn — try to make it in time.',
   'story.accuse-wrong': 'Me? I hold my district while you hunt for enemies among your own. People will not forget this.',
@@ -171,7 +171,7 @@ export const STORY_EN: Dict<typeof STORY_UK> = {
   'doctrine.tier1.techno': '‘Field Aid’ +{aid} HP',
   'doctrine.tier2.assault': '‘Squall’ +{accuracy}% accuracy',
   'doctrine.tier2.watch': 'squad overwatch at accuracy ×{watch} instead of ×{base}',
-  'doctrine.tier2.techno': 'a medic without a medkit gets one for every battle',
+  'doctrine.tier2.techno': 'a medic without gel gets one for every battle',
   'sc.patron.west': 'Port: Forge goods −{pct}%',
   'sc.patron.north': 'Spires: radar +{n}',
   'sc.patron.east': 'Industrial Zone: Forge queue −{pct}%',

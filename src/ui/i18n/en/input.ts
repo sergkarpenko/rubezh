@@ -10,7 +10,7 @@ export const INPUT_EN: Dict<typeof INPUT_UK> = {
   'in.mode.auto': 'burst',
   'in.precise': '‘Precise Shot’',
   'in.enemy.info': '{name}: HP {hp}/{maxHp} · weapon: {weapon} (damage {min}–{max}{range}{only}).{armor}{brood}',
-  'in.enemy.melee': ', melee',
+  'in.enemy.melee': ', point-blank',
   'in.enemy.range': ', range {n}',
   'in.enemy.only': ', {mode} only',
   'in.enemy.armor': ' Armor {n}: −{n} per hit.',
