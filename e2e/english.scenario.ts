@@ -6,7 +6,7 @@
 // (2) нічого, чого немає в українській, не виходить за край вікна чи свого контейнера (текст не обрізано понад українську);
 // (3) вікон і блоків із вертикальною прокруткою не більше, ніж в українській;
 // (4) перемикач мови на старті й у «Налаштуваннях» працює без перезапуску, вибір переживає перезавантаження;
-// (5) мова змінюється посеред партії (геосцена → спорядження → бій): партія, місія й поле бою ті самі.
+// (5) мова змінюється посеред партії (геосцена → спорядження → бій): партія (місії, журнал, цифри шапки) та сама, спорядження й бій відкриваються. Текст на полотні (canvas) не міряється — лише DOM; обрізання — по ширині.
 // Гру не змінює; вади гри — Issue, не правка тут.
 import { expect, test, type Page } from '@playwright/test';
 
@@ -90,10 +90,11 @@ async function measure(page: Page): Promise<Metrics> {
       const text = (n.textContent ?? '').trim();
       if (!p || !text || ['SCRIPT', 'STYLE', 'NOSCRIPT'].includes(p.tagName) || !shown(p)) continue;
       hasOwnText.add(p);
-      if (CYR.test(text) && text !== BILINGUAL && !uk(p)) out.cyrillic.push(desc(p) + ': ' + text.slice(0, 60));
+      if (CYR.test(text) && text !== BILINGUAL && !uk(p) && !p.closest('[data-e2e-old]'))
+        out.cyrillic.push(desc(p) + ': ' + text.slice(0, 60));
     }
     for (const e of document.body.querySelectorAll('*')) {
-      if (!shown(e) || uk(e)) continue;
+      if (!shown(e) || uk(e) || e.closest('[data-e2e-old]')) continue;
       for (const a of ATTRS) {
         const v = e.getAttribute(a);
         if (v && CYR.test(v) && v !== BILINGUAL) out.cyrillic.push(desc(e) + '[' + a + ']: ' + v.slice(0, 60));
@@ -103,7 +104,7 @@ async function measure(page: Page): Promise<Metrics> {
     for (const e of hasOwnText) {
       const r = e.getBoundingClientRect();
       const v = visibleRect(e);
-      if (v === null) continue;
+      if (v === null) continue; // повністю поза прокрученим контейнером — не вада (списки з прокруткою)
       if (v.left > r.left + 1.5 || v.right < r.right - 1.5) out.cut.push(desc(e));
       const s = getComputedStyle(e);
       if ((s.overflowX === 'hidden' || s.textOverflow === 'ellipsis') && e.scrollWidth > e.clientWidth + 2) out.clipped.push(desc(e));
@@ -115,7 +116,7 @@ async function measure(page: Page): Promise<Metrics> {
     }
     if (document.documentElement.scrollWidth > vw)
       out.cut.push('document: scrollWidth ' + document.documentElement.scrollWidth + ' > ' + vw);
-    for (const k of ['cut', 'clipped', 'scrolls'] as const) out[k] = [...new Set(out[k])].sort();
+    for (const k of ['cut', 'clipped', 'scrolls'] as const) out[k].sort(); // з повторами: кількість теж порівнюється
     return out;
   });
 }
@@ -123,24 +124,25 @@ async function measure(page: Page): Promise<Metrics> {
 type Run = Record<string, Metrics>;
 
 // Відомі вади гри, знайдені цими гейтами: Issue відкрито, тут не правиться; після виправлення — прибрати рядок.
-const KNOWN: readonly { screen: string; kind: keyof Metrics; desc: string }[] = [
-  // #962: «Industrial Zone» ширша за плитку району в «Як грати» → «Місто» (обрізана на 375 × 667 і 834 × 1194)
-  { screen: 'help btn-help-tab-city', kind: 'clipped', desc: 'ul > li.help-pics > span.help-district' },
+const KNOWN: readonly { screen: string; kind: keyof Metrics; desc: string; count: number }[] = [
+  // #962: «Industrial Zone» ширша за плитку району в «Як грати» → «Місто» (обрізана на 375 × 667 і 834 × 1194); одна плитка
+  { screen: 'help btn-help-tab-city', kind: 'clipped', desc: 'ul > li.help-pics > span.help-district', count: 1 },
 ];
 
-// Англійська не гірша за українську: нова кирилиця немає, нічого нового не обрізано й не прокручується.
-// oldLog — записи журналу, зроблені до перемикання, лишаються мовою, якою їх записано (#963: вада гри, тут не правиться).
-function expectNotWorse(label: string, uk: Run, en: Run, oldLog = false): void {
+// Англійська не гірша за українську: нової кирилиці немає, нічого нового (і не більше разів) не обрізано й не прокручується.
+// Записи журналу, зроблені до перемикання мови, позначено `data-e2e-old` і з перевірки кирилиці виключено (#963: вада гри).
+function expectNotWorse(label: string, uk: Run, en: Run): void {
   expect(Object.keys(en), `${label}: ті самі екрани`).toEqual(Object.keys(uk));
+  const count = (list: readonly string[], d: string): number => list.filter((x) => x === d).length;
   for (const [screen, m] of Object.entries(en)) {
     const base = uk[screen]!;
-    const cyr = oldLog ? m.cyrillic.filter((d) => !d.startsWith('section#journal')) : m.cyrillic;
-    expect(cyr, `${label}, ${screen}: кирилиця в англійській`).toEqual([]);
+    expect(m.cyrillic, `${label}, ${screen}: кирилиця в англійській`).toEqual([]);
     for (const k of ['cut', 'clipped', 'scrolls'] as const) {
-      expect(
-        m[k].filter((d) => !base[k].includes(d) && !KNOWN.some((x) => x.screen === screen && x.kind === k && x.desc === d)),
-        `${label}, ${screen}: англійською з'явилось «${k}» понад українську`
-      ).toEqual([]);
+      const worse = [...new Set(m[k])].filter((d) => {
+        const allowed = count(base[k], d) + (KNOWN.find((x) => x.screen === screen && x.kind === k && x.desc === d)?.count ?? 0);
+        return count(m[k], d) > allowed;
+      });
+      expect(worse, `${label}, ${screen}: англійською побільшало «${k}» проти української`).toEqual([]);
     }
   }
 }
@@ -166,10 +168,10 @@ function helpers(page: Page, win: Win) {
     }
     await clearCards();
   };
-  const startGame = async (): Promise<void> => {
+  const noTutorial = async (): Promise<void> => {
     await page.addInitScript(() => localStorage.setItem('rubezh.settings.tutorial', 'off'));
   };
-  return { tap, clearCards, tickToMission, startGame };
+  return { tap, clearCards, tickToMission, noTutorial };
 }
 
 // Прохід від стартового екрана до бою; кожен екран — виміри. Починає з першого запуску («Як грати» поверх старту).
@@ -179,6 +181,12 @@ async function flow(page: Page, win: Win, lang: Lang, midSwitch: boolean): Promi
   const snap = async (name: string): Promise<void> => {
     run[name] = await measure(page);
   };
+  // кожен прохід — з чистого сховища (без сейва й вкладки геосцени попереднього проходу), лише навчання вимкнено
+  await page.goto(`./?lang=${lang}`);
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('rubezh.settings.tutorial', 'off');
+  });
   await page.goto(`./?lang=${lang}`);
   await expect(page.locator('html')).toHaveAttribute('lang', lang);
   // перший запуск показує «Як грати» сам; повторний прохід у тому самому контексті відкриває його зі старту
@@ -207,11 +215,7 @@ async function flow(page: Page, win: Win, lang: Lang, midSwitch: boolean): Promi
   await snap('new game');
   await tap('#btn-new-game-start');
   await expect(page.locator('#btn-tick')).toBeVisible();
-  await page
-    .locator('#story-card, #tut-card')
-    .first()
-    .waitFor({ timeout: 5000 })
-    .catch(() => undefined);
+  await expect(page.locator('#story-card, #tut-card').first(), 'сюжетна картка початку партії').toBeVisible({ timeout: 5000 });
   await snap('story card');
   await clearCards();
   // смуга вкладок є лише на вікнах, де геосцена поділена на вкладки (на широкому вікні кнопки сховані)
@@ -232,8 +236,17 @@ async function flow(page: Page, win: Win, lang: Lang, midSwitch: boolean): Promi
   await snap('settings in game');
   if (midSwitch) {
     // мова — посеред партії: кнопка «English» у «Налаштуваннях» (без перезапуску), решта проходу — вже англійською
+    const state = () =>
+      page.evaluate(() => ({
+        missions: document.querySelectorAll('#ops button.mission').length,
+        log: document.querySelectorAll('#log > li').length,
+        topbar: (document.getElementById('topbar')?.textContent ?? '').replace(/\D+/g, ' ').trim(), // доба, гроші, ресурси — цифри
+      }));
+    const before = await state();
+    await page.evaluate(() => document.querySelectorAll('#log > li').forEach((li) => li.setAttribute('data-e2e-old', '1')));
     await tap('#settings-lang-en');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    expect(await state(), 'партія не перезапустилась: місії, журнал і цифри шапки ті самі').toEqual(before);
     await snap('settings switched');
   }
   await tap('#settings-close');
@@ -253,9 +266,9 @@ for (const win of WINDOWS) {
     test.use({ hasTouch: win.touch, isMobile: win.mobile, viewport: { width: win.width, height: win.height } });
     test.setTimeout(480_000); // два проходи від старту до бою
 
-    test(`проход англійською не гірший за український — ${label}`, async ({ page }) => {
+    test(`прохід англійською не гірший за український — ${label}`, async ({ page }) => {
       const errors = watchErrors(page);
-      await helpers(page, win).startGame();
+      await helpers(page, win).noTutorial();
       const uk = await flow(page, win, 'uk', false);
       const en = await flow(page, win, 'en', false);
       expectNotWorse(label, uk, en);
@@ -265,7 +278,7 @@ for (const win of WINDOWS) {
     test(`перемикач мови на старті й у «Налаштуваннях» — ${label}`, async ({ page }) => {
       const errors = watchErrors(page);
       const { tap } = helpers(page, win);
-      await helpers(page, win).startGame();
+      await helpers(page, win).noTutorial();
       await page.goto('./?lang=uk');
       await tap('#btn-help-close');
       await expect(page.locator('#btn-start-lang')).toBeVisible();
@@ -278,27 +291,28 @@ for (const win of WINDOWS) {
       // вибір переживає перезавантаження без ?lang= (мова браузера тут — українська)
       await page.goto('./');
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-      await tap('#btn-help-close').catch(() => undefined);
+      if (await page.locator('#btn-help-close').isVisible()) await tap('#btn-help-close');
       await tap('#btn-start-settings');
       await expect(page.locator('#settings-lang-en')).toHaveAttribute('aria-pressed', 'true');
       await expect(page.locator('#settings-lang-uk')).toHaveAttribute('aria-pressed', 'false');
       await tap('#settings-lang-uk'); // назад — з налаштувань
       await expect(page.locator('html')).toHaveAttribute('lang', 'uk');
       await expect(page.locator('#settings-lang-uk')).toHaveAttribute('aria-pressed', 'true');
-      expect(await page.locator('#btn-start-lang').count(), 'перемикач на старті лишився').toBe(1);
+      await tap('#settings-close');
+      await expect(page.locator('#btn-start-lang'), 'перемикач на старті — «English» після повернення').toHaveText('English');
       expect(errors, `${label}: помилок сторінки немає`).toEqual([]);
     });
 
     test(`мова посеред партії без перезапуску — ${label}`, async ({ page }) => {
       const errors = watchErrors(page);
-      await helpers(page, win).startGame();
+      await helpers(page, win).noTutorial();
       const uk = await flow(page, win, 'uk', false);
       const mid = await flow(page, win, 'uk', true);
       // до перемикання — та сама українська; після — англійська: екрани «settings switched», «loadout», «battle»
       const after = ['settings switched', 'loadout', 'battle'];
       const sub = (r: Run): Run => Object.fromEntries(after.map((k) => [k, r[k]!]));
       const ukSub = sub({ ...uk, 'settings switched': uk['settings in game']! });
-      expectNotWorse(label + ' (посеред партії)', ukSub, sub(mid), true);
+      expectNotWorse(label + ' (посеред партії)', ukSub, sub(mid));
       expect(errors, `${label}: помилок сторінки немає`).toEqual([]);
     });
   });
