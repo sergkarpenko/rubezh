@@ -1,0 +1,119 @@
+# Глосарій німецької версії (п56.2, ADR-0303)
+
+Власні назви й терміни сетингу для німецького словника. Правило (ADR-0303 п. 2, як англійська — ADR-0301 п. 4): назви світу, місць, ворогів, зброї, ролей і режимів — **перекладом змісту**; імена людей — **транслітом за німецькою транскрипцією української** (Duden: в → w, г → h, з → s, ж → sch, ч → tsch, ш → sch, щ → schtsch, х → ch, ц → z, й → j, и → y, і → i, ґ → g, я → ja, ю → ju, є → je, ї → ji; ь і апостроф не передаються); імена демонів — транслітом **англійської** форми (Vyrh, Zgharr); «звукові» імена гончаків, големів, очей, трутнів, підривників, привидів, заклиначів і культистів — **перекладом**; позивні — перекладом змісту. «Рубіж» — **Rubizh**, як англійською (одна назва-бренд для всіх мов). Нову назву крок перекладу (п56.3–п56.5) додає сюди тим самим PR. Українські назви — `docs/design/setting.md`, «Словник назв»; англійські — `docs/design/glossary-en.md`.
+
+Звертання до гравця — **du** (як ігри й підказки), кнопки — інфінітивом або іменником («Speichern», «Neues Spiel»). Лапки — „…“ (не `"` — рядки йдуть в атрибути HTML), десятковий знак — кома (`newGame.decimal`: ×0,5), відсоток — з пробілом (+10 %).
+
+## Світ і база
+
+| Українською | Deutsch | Спосіб |
+| --- | --- | --- |
+| «Рубіж» (гра, вузол) | Rubizh | трансліт (як English) |
+| Розрив | der Riss | переклад |
+| Брама Розриву | das Tor des Risses | переклад |
+| Серце Розриву | das Herz des Risses | переклад |
+| печать Розриву | Siegel des Risses | переклад |
+| Голос Розриву | die Stimme des Risses | переклад |
+| по той бік | Jenseits | переклад |
+| зонд Розриву | Sonde des Risses | переклад |
+| якір Розриву | Anker des Risses | переклад |
+| техноманти, техномантка | Technomanten, Technomantin | переклад |
+| «Кузня» | die Schmiede | переклад |
+| «Лабораторія» | Labor | переклад |
+| «Ангар» | Hangar | переклад |
+| перехоплювач (гравідирижабль) | Abfangjäger (Gravi-Luftschiff) | переклад |
+| сенсорна сітка | Sensornetz | переклад |
+| «Операції» · «Фінанси» · «Райони» | Operationen · Finanzen · Bezirke | переклад |
+| район | Bezirk | переклад |
+| інцидент | Zwischenfall | переклад |
+| загроза | Bedrohung | переклад |
+| довіра (району) | Vertrauen | переклад |
+| доба (у шапці й слоті — літера) | Tag (T3 07:30) | переклад |
+| тік | Takt | переклад |
+| оперативник, загін | Agent, Trupp | переклад |
+| очки дій (AP) | Aktionspunkte (AP) | переклад |
+| «Як грати» | Spielanleitung | переклад |
+| «Нова гра+» (НГ+) | Neues Spiel+ (NS+) | переклад |
+| геосцена | Geoszene | переклад |
+| журнал | Protokoll | переклад |
+| збереження, слот | Spielstand, Slot | переклад |
+
+## Райони
+
+| Українською | Deutsch | Спосіб |
+| --- | --- | --- |
+| Порт | Hafen | переклад |
+| Шпилі | Türme | переклад |
+| Промзона | Industriegebiet | переклад (у плитці «Як грати» → «Місто» — перенос, ADR-0303 п. 11) |
+| Нетрі | Elendsviertel | переклад |
+
+## Режими й місії
+
+| Українською | Deutsch |
+| --- | --- |
+| «Порятунок цивільних» | Zivilistenrettung |
+| «Оборона» · «Ескорт» | Verteidigung · Eskorte |
+| «Вилазка по той бік» · «Джерело Голосу» | Vorstoß ins Jenseits · Quelle der Stimme |
+| штурм бази | Sturm auf die Basis |
+| «Обряд» · «Зірвати ритуал» | der Ritus · Das Ritual vereiteln |
+| «Зрада в місті» · «Слід» · «Звинуватити» | Verrat in der Stadt · Spur · Beschuldigen |
+| «Облога міста» · «Штурм району» · «Остання оборона» | Belagerung der Stadt · Sturm auf den Bezirk · Letzte Verteidigung |
+| «Місто втримано» | Die Stadt hält |
+| «Тримати місто» · «Грати далі» | Die Stadt halten · Weiterspielen |
+
+## Ролі, дії, режими вогню
+
+| Українською | Deutsch |
+| --- | --- |
+| штурмовик · снайпер · медик | Stürmer · Scharfschütze · Sanitäter |
+| «Ривок» · «Точний постріл» · «Польова допомога» | Sprint · Präziser Schuss · Feldhilfe |
+| «Швидкий» · «Прицільний» · «Черга» | Schnell · Gezielt · Salve |
+| дозор | Lauerstellung |
+| «Авто» · «Позиція» (плитки автобою) | Auto · Position |
+| «Евакуація» | Evakuieren |
+| укриття | Deckung |
+
+## Зброя
+
+| Українською | Deutsch |
+| --- | --- |
+| АР-14 «Гарт» | AR-14 „Härte“ |
+| Дробовик «Шквал» | Schrotflinte „Bö“ |
+| Гвинтівка «Голка» | Gewehr „Nadel“ |
+| Кулемет «Град» | MG „Hagel“ |
+| Гранатомет «Грім» | Granatwerfer „Donner“ |
+| Паромет «Гейзер» | Dampfwerfer „Geysir“ |
+| Фазовий різак | Phasenschneider |
+
+## Вороги
+
+| Українською | Deutsch |
+| --- | --- |
+| Демон · Гончак · Голем · Око | Dämon · Hetzhund · Golem · Auge |
+| Трутень · Підривник · Привид · Заклинач | Drohne · Sprenger · Gespenst · Beschwörer |
+| Матка гнізда · Вартовий Серця · Аватар Голосу | Brutkönigin · Wächter des Herzens · Avatar der Stimme |
+| Культист | Kultist |
+
+Пули імен ворогів, позивні, звання й біографії — п56.3 (`names.ts`, `people.ts`) за правилом вище; німецькі імена пулу не збігаються між собою, з типами ворогів і назвами режимів (як ADR-0283).
+
+## Люди
+
+Трансліт за німецькою транскрипцією: оперативники — Iwan, Olena, Taras, Marija, Bohdan, Sofija …; техноманти — Sinajida, Jaroslaw, Melanija …; мовці сюжетних карток — Jarema (Kurator von Rubizh), Sorjana (Oberste Technomantin), Bootsmann Hnat (Hafen), Ratsherrin Ilona (Türme), Vorarbeiter Ostap (Industriegebiet), die alte Hanna (Elendsviertel); Мирослава — Myroslawa. Імена іншомовного походження — у своєму написанні (Agata, Elsa, Tomasz, Helga, Milosz, Franz, Freya, Hugo).
+
+## Оболонка й перші екрани (п56.2)
+
+| Українською | Deutsch |
+| --- | --- |
+| шапка: Загроза · Баланс · Боєготові · Д3 07:30 · НГ+1 · Меню | Bedrohung · Kontostand · Bereit · T3 07:30 · NS+1 · Menü |
+| кнопки часу: «+1 тік (30 хв)» · «До події» · «+1 доба» | „+1 Takt (30 Min.)“ · „Zum Ereignis“ · „+1 Tag“ |
+| Геосцена · Місто · База · Тактичний бій · Ростер загону · «＋ Вербувати» | Geoszene · Stadt · Basis · Taktischer Kampf · Truppliste · „＋ Anwerben“ |
+| журнал: Журнал · Розгорнути · Згорнути; фільтри Усе · Геосцена · Економіка · Бій · Вузол | Protokoll · Aufklappen · Zuklappen; Alle · Geoszene · Wirtschaft · Kampf · Knoten |
+| екран перемоги й поразки: Перемога в кампанії! · Поразка · Рахунок · Грати знов | Sieg in der Kampagne! · Niederlage · Punkte · Noch einmal spielen |
+| складність: легкий · норма · складний | Leicht · Normal · Schwer |
+| старт: Нова партія · Продовжити · Налаштування · Як грати · Сценарії | Neues Spiel · Fortsetzen · Einstellungen · Spielanleitung · Szenarien |
+| «Збереження»: Зберегти · Завантажити · Видалити · Авто | Speichern · Laden · Löschen · Auto |
+| «Налаштування»: Звук · Музика · Анімація · Тема · Навчання; увімк / вимк | Ton · Musik · Animation · Thema · Tutorial; an / aus |
+| теми: «Неон + латунь» · «Світанок» · «Латунь і пара» | Neon + Messing · Dämmerung (ADR-0303 п. 14; з м'яким переносом «Däm-merung» — на 320 px два рядки) · Messing und Dampf |
+| перемикач: «Мова · Language», «Українська» · «English» · «Deutsch» | однаково в усіх мовах — кожна мова своєю мовою |
+
+Позивний поруч з ім'ям — у „…“ (`shell.quoted`): Olena „Rabe“.

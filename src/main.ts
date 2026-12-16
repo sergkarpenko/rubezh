@@ -1495,7 +1495,7 @@ if (typeof document !== 'undefined') {
     },
     hasUnsavedChanges,
     onExitToStart: exitToStart,
-    onOtherLang: () => switchLang(lang() === 'uk' ? 'en' : 'uk'), // п55.7: «English» / «Українська» на старті
+    onLang: (next) => switchLang(next), // п55.7, п56.2: інші мови посиланнями на старті
   });
   el('btn-menu').onclick = () => {
     app.topbarOpener = el<HTMLButtonElement>('btn-menu'); // Т.73: запам'ятати кнопку топбара, що відкрила вікно

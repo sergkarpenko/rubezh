@@ -86,6 +86,7 @@ const EXCEPTIONS: Readonly<Record<string, { readonly why: string; readonly texts
     texts: ['Неон + латунь', 'Світанок', 'Латунь і пара'],
   },
   './ui/i18n/en/shell.ts': { why: 'назва мови — своєю мовою', texts: ['Мова · Language', 'Українська'] },
+  './ui/i18n/de/shell.ts': { why: 'назва мови — своєю мовою (п56.2, ADR-0303 п. 13)', texts: ['Мова · Language', 'Українська'] },
 };
 
 const SOURCES = import.meta.glob<string>(['./**/*.ts', '!./**/*.test.ts', '!./ui/i18n/uk/**', '!./**/*.d.ts'], {

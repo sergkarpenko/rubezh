@@ -14,7 +14,7 @@ import { SCENARIOS, type ScenarioId } from '../core/scenarios';
 import { el } from './dom';
 import { esc } from './enemy-menu';
 import { storySceneUrl } from './story-card';
-import { t, type Key } from './i18n';
+import { lang, offeredLangs, t, type Key, type Lang } from './i18n';
 import { retext } from './relang';
 import { START_UK } from './i18n/uk/start';
 import logoUrl from '../../assets/logo.webp';
@@ -39,7 +39,8 @@ export interface ScreensDeps {
   onSave(): void; // Т.128 (ADR-0117): «Збереження» — вікно зі слотами (було вкладкою «Система»)
   hasUnsavedChanges(): boolean; // зміни після останнього збереження (ADR-0026: сейв лише вручну)
   onExitToStart(): void; // вихід на стартовий екран (після підтвердження, якщо потрібно)
-  onOtherLang?(): void; // п55.7 (ADR-0301 п. 2): посилання з назвою іншої мови в рядку версії; без залежності посилання немає
+  // п55.7 (ADR-0301 п. 2), п56.2 (ADR-0303 п. 5): посилання з назвами інших мов у рядку версії; без залежності посилань немає
+  onLang?(next: Lang): void;
 }
 
 export interface Screens {
@@ -65,7 +66,7 @@ export interface Screens {
 // у центрі — темний просвіт кільця кадру Б1, меню lower-center, версія
 // внизу). Діалоги лишаються панелями .panel.screen-dialog з 9-slice (П14.6)
 // і тут не зачіпаються.
-function startScreenHtml(version: string, otherLang: boolean): string {
+function startScreenHtml(version: string, langLinks: boolean): string {
   return (
     '<div class="start-box">' +
     // Т.93 (рішення власника 21.11.2026): пояснення невдалого «Продовжити» — банер угорі екрана,
@@ -87,12 +88,25 @@ function startScreenHtml(version: string, otherLang: boolean): string {
     // Т.218 (рішення власника «7 віх, кнопка на старті»): сценарії для перевірки — посилання в рядку
     // версії, щоб не міняти висоту меню стартового екрана (гейти низьких вікон Т.94, Т.96)
     ` · <button id="btn-start-scenarios" class="start-link" title="${t('start.scenariosTitle')}">${t('start.scenarios')}</button>` +
-    // п55.7 (Т.532, ADR-0301 п. 2, макет t526/mock-lang.jpg): назва іншої мови її мовою — після «Сценаріїв»
-    (otherLang ? ` · <button id="btn-start-lang" class="start-link" lang="${t('lang.otherCode')}">${t('lang.other')}</button>` : '') +
+    // п55.7 (Т.532, ADR-0301 п. 2, макет t526/mock-lang.jpg): назви інших мов їхніми мовами — після «Сценаріїв»;
+    // п56.2 (ADR-0303 п. 5, макет t550/lang-320x568.jpg): дві інші мови з трьох («English · Deutsch»)
+    // id — за місцем (`retext` при перемиканні тримає будову), мова посилання — у його `lang`; посилання мов — разом
+    // (`.start-langs`): на 320 px рядок «Version … · Szenarien · Українська · English» переноситься перед ними, не між
+    (langLinks
+      ? ' · <span class="start-langs">' +
+        otherLangs()
+          .map((l, i) => `<button id="${LANG_LINK_IDS[i]}" class="start-link" lang="${l}">${t(`lang.${l}`)}</button>`)
+          .join(' · ') +
+        '</span>'
+      : '') +
     '</p>' +
     '</div>'
   );
 }
+
+/** Мови для посилань старту — усі запропоновані, крім поточної; id посилань — за місцем у рядку. */
+const LANG_LINK_IDS = ['btn-start-lang', 'btn-start-lang2'] as const;
+const otherLangs = (): Lang[] => offeredLangs().filter((l) => l !== lang());
 
 // Діалог нової партії (ADR-0033): сід + пресет складності — інпути
 // мігрували з топбара (ADR-0065); дефолти ті самі, що були в топбарі.
@@ -257,7 +271,7 @@ export function createScreens(deps: ScreensDeps): Screens {
   const exitConfirm = el('exit-confirm');
   const topbar = el('topbar');
   const layout = el('layout');
-  const startHtml = (): string => startScreenHtml(deps.version, deps.onOtherLang !== undefined);
+  const startHtml = (): string => startScreenHtml(deps.version, deps.onLang !== undefined);
   startScreen.innerHTML = startHtml();
   // П14.7 (ADR-0072/0071): фон стартового екрана — assets/start-bg.webp; з Т.221 (ADR-0177) — картина
   // Gemini «Б. Портал над затокою» (scripts/assets/convert_start_t221.py, WebP q82, 1376×768), до того —
@@ -363,8 +377,12 @@ export function createScreens(deps: ScreensDeps): Screens {
     deps.onExitToStart();
   }
 
-  const otherLang = deps.onOtherLang;
-  if (otherLang) el('btn-start-lang').onclick = otherLang;
+  const onLang = deps.onLang;
+  if (onLang)
+    for (const id of LANG_LINK_IDS) {
+      const link = document.getElementById(id);
+      if (link) link.onclick = () => onLang(link.lang as Lang);
+    }
   el('btn-start-new').onclick = () => {
     newGameDialog.classList.remove('hidden');
   };

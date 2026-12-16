@@ -3,17 +3,20 @@
 // (`relang.ts`) і статичні тексти `index.html` — українською ті самі, що в розмітці, англійською — без кирилиці.
 import { afterEach, describe, expect, it } from 'vitest';
 import htmlRaw from '../../index.html?raw';
-import { LANG_KEY, initLang, lang, langFromBrowser, setLang, t, type Entry } from './i18n';
+import { LANG_KEY, initLang, lang, langFromBrowser, offeredLangs, plural, setLang, storeLang, t, type Entry } from './i18n';
 import { SHELL_UK } from './i18n/uk/shell';
 import { SHELL_EN } from './i18n/en/shell';
+import { SHELL_DE } from './i18n/de/shell';
+import { START_UK } from './i18n/uk/start';
+import { START_DE } from './i18n/de/start';
 import { STATIC_TEXTS, applyStaticTexts, retext } from './relang';
 
 const CYR = /[Ѐ-ӿ]/;
 /** Назви мов і підпис розділу — однакові в обох інтерфейсах (кожна мова — своєю мовою). */
-const OWN_NAMES = new Set(['lang.title', 'lang.uk', 'lang.other']);
+const OWN_NAMES = new Set(['lang.title', 'lang.uk']);
 
 afterEach(() => {
-  setLang('uk');
+  initLang('?lang=uk'); // п56.2: скидає й німецьку, відкриту через `?lang=de`
   localStorage.removeItem(LANG_KEY);
 });
 
@@ -38,7 +41,7 @@ describe('п55.7: мова першого запуску (ADR-0301 п. 1–2)', 
     expect(langFromBrowser(['en-US', 'uk'])).toBe('en');
     expect(langFromBrowser(['EN'])).toBe('en');
     expect(langFromBrowser(['uk-UA', 'en'])).toBe('uk');
-    expect(langFromBrowser(['de-DE'])).toBe('uk');
+    expect(langFromBrowser(['de-DE'])).toBe('uk'); // п56.2: німецька до п56.5 — лише `?lang=de`
     expect(langFromBrowser([])).toBe('uk');
   });
 
@@ -51,6 +54,59 @@ describe('п55.7: мова першого запуску (ADR-0301 п. 1–2)', 
     localStorage.setItem(LANG_KEY, 'xx');
     expect(initLang('', ['uk-UA'])).toBe('uk');
     expect(lang()).toBe('uk');
+  });
+});
+
+const DICTS_DE: readonly (readonly [string, Readonly<Record<string, Entry>>, Readonly<Record<string, Entry>>])[] = [
+  ['start', START_UK, START_DE],
+  ['shell', SHELL_UK, SHELL_DE],
+];
+
+describe('п56.2: німецька — словники start і shell, мова й перемикач (ADR-0303 п. 4–5, 13)', () => {
+  it('ті самі ключі й {параметри}, рядки непорожні, без кирилиці (крім назв мов) і без «"», «<», «>», «&»', () => {
+    for (const [area, uk, de] of DICTS_DE) {
+      expect(Object.keys(de).sort(), area).toEqual(Object.keys(uk).sort());
+      for (const [k, v] of Object.entries(de)) {
+        expect(typeof v, k).toBe('string');
+        expect(v, k).not.toBe('');
+        if (!OWN_NAMES.has(k)) expect(v, k).not.toMatch(CYR);
+        expect(params(v as string), k).toEqual(params(uk[k] as string));
+        expect(v, k).not.toMatch(/["<>&]/);
+      }
+    }
+  });
+
+  it('?lang=de — німецька й `<html lang="de">`; перемикач пропонує три мови лише в такому запуску', () => {
+    expect(offeredLangs()).toEqual(['uk', 'en']);
+    expect(initLang('?lang=de', ['uk'])).toBe('de');
+    expect(document.documentElement.lang).toBe('de');
+    expect(t('start.new')).toBe('Neues Spiel');
+    expect(t('lang.title')).toBe('Мова · Language');
+    expect(offeredLangs()).toEqual(['uk', 'en', 'de']);
+    initLang('?lang=en');
+    expect(offeredLangs()).toEqual(['uk', 'en']);
+  });
+
+  it('до готовності німецька не береться з браузера й зі сховища і не пишеться в нього; з готовністю — `de…` браузера', () => {
+    localStorage.setItem(LANG_KEY, 'de');
+    expect(initLang('', ['en-US'])).toBe('en');
+    expect(langFromBrowser(['de-AT', 'en'], true)).toBe('de');
+    expect(langFromBrowser(['DE'], true)).toBe('de');
+    expect(langFromBrowser(['uk', 'de'], true)).toBe('uk');
+    expect(offeredLangs(true)).toEqual(['uk', 'en', 'de']);
+    localStorage.setItem(LANG_KEY, 'en');
+    storeLang('de'); // запуск з ?lang=de не перезаписує вибір мовою, якої наступний запуск ще не візьме
+    expect(localStorage.getItem(LANG_KEY)).toBe('en');
+    storeLang('de', true);
+    expect(localStorage.getItem(LANG_KEY)).toBe('de');
+  });
+
+  it('недоперекладені ділянки — англійською; множина — за правилами німецької (one / other)', () => {
+    initLang('?lang=de');
+    expect(t('shell.city')).toBe('Stadt');
+    expect(t('newGame.decimal')).toBe(',');
+    expect(t('unit.days', { n: 2 })).toBe('2 days'); // `geo` — словник `en` до п56.3
+    expect([1, 2, 0].map((n) => plural({ one: 'a', other: 'b' }, n))).toEqual(['a', 'b', 'b']);
   });
 });
 
