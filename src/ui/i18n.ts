@@ -31,6 +31,8 @@ import { STORY_UK } from './i18n/uk/story';
 import { STORY_EN } from './i18n/en/story';
 import { GUIDE_UK } from './i18n/uk/guide';
 import { GUIDE_EN } from './i18n/en/guide';
+import { HELP_UK } from './i18n/uk/help';
+import { HELP_EN } from './i18n/en/help';
 
 export type Lang = 'uk' | 'en';
 
@@ -61,6 +63,7 @@ const UK = {
   ...GEOLOG_UK,
   ...STORY_UK,
   ...GUIDE_UK,
+  ...HELP_UK,
 };
 const DICTS: Readonly<Record<Lang, Dict<typeof UK>>> = {
   uk: UK,
@@ -78,6 +81,7 @@ const DICTS: Readonly<Record<Lang, Dict<typeof UK>>> = {
     ...GEOLOG_EN,
     ...STORY_EN,
     ...GUIDE_EN,
+    ...HELP_EN,
   },
 };
 
