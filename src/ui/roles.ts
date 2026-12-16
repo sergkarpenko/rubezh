@@ -7,7 +7,7 @@ import {
   FIELD_AID_AP_COST,
   PRECISE_AP_COST,
   preciseMult,
-  roleActionBlock,
+  roleActionRule,
   type BattleRole,
   type RoleSpec,
   type GameState,
@@ -26,6 +26,8 @@ import {
 import { iconSvgHtml, type IconName } from './icons';
 import { branchFxText, branchText, callsignText, rankText } from './core-names';
 import { t } from './i18n';
+import { ruleUiText } from './rule-text';
+import type { RuleRef } from '../core/rules';
 
 export interface RoleInfo {
   name: string; // «Штурмовик»
@@ -244,13 +246,12 @@ export function branchDialogHtml(career: SoldierCareer, tier: BranchTier): strin
   );
 }
 
-// Коротка причина під неактивною плиткою ролі (патерн Т.33) з повного тексту ядра.
-// (розбір тексту ядра — до кодів помилок `RuleError`, п55.4в)
-function shortReason(full: string): string {
-  if (full.startsWith('Немає ролі')) return t('role.reason.noRole');
-  if (full.includes('вже використано')) return t('role.reason.used');
-  if (full.includes('прицільного режиму')) return t('role.reason.noAimed'); // п20.4 (рішення власника «А»)
-  if (full.startsWith('Недостатньо')) return t('role.reason.ap');
+// Коротка причина під неактивною плиткою ролі (патерн Т.33) — за кодом відмови ядра (п55.4в).
+function shortReason(r: RuleRef): string {
+  if (r.code === 'role.none') return t('role.reason.noRole');
+  if (r.code === 'role.used') return t('role.reason.used');
+  if (r.code === 'role.noAimed') return t('role.reason.noAimed'); // п20.4 (рішення власника «А»)
+  if (r.code === 'role.ap') return t('role.reason.ap');
   return t('role.reason.other');
 }
 
@@ -261,7 +262,7 @@ export interface RoleTileView {
   reason: string | null; // коротка причина під плиткою; null — доступна
 }
 
-// Стан плитки дії ролі для вибраного бійця: причина — з roleActionBlock ядра (EARS 6).
+// Стан плитки дії ролі для вибраного бійця: причина — з roleActionRule ядра (EARS 6).
 export function roleTileView(state: GameState, selId: string | null): RoleTileView {
   const role = selId === null ? null : (state.roles?.[selId]?.role ?? null);
   if (selId === null) return { role: null, label: t('role.tile'), hint: t('role.hint'), reason: null };
@@ -276,6 +277,11 @@ export function roleTileView(state: GameState, selId: string | null): RoleTileVi
     desc: roleDesc(role, spec),
     times: t(spec === 'rescuer' ? 'role.twice' : 'role.once'),
   });
-  const block = roleActionBlock(state, selId, role);
-  return { role, label: info.tile, hint: block === null ? base : base + ' — ' + block, reason: block === null ? null : shortReason(block) };
+  const block = roleActionRule(state, selId, role);
+  return {
+    role,
+    label: info.tile,
+    hint: block === null ? base : base + ' — ' + ruleUiText(block),
+    reason: block === null ? null : shortReason(block),
+  };
 }
