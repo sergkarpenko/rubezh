@@ -4,11 +4,16 @@
 
 [Українською — README.md](README.md)
 
-A single-player turn-based tactics game inspired by X-COM, set in a cyberpunk / technomagic city with steampunk brass. A crack in the sky over a night megacity — the Rift — lets through Rift probes (demonic drones), and demons land in the streets. You command Rubizh, a hidden underground node and the city's last line of defense: your sensor grid tracks probes, interceptors (gravi-airships) shoot them down, and your squad of operatives fights the demons on the ground.
+A single-player turn-based tactics game inspired by X-COM, set in a cyberpunk / technomagic city with steampunk brass.
+
+A crack in the sky over a night megacity — the Rift — lets through Rift probes (demonic drones), and demons land in the streets.
+
+You command Rubizh, a hidden underground node and the city's last line of defense: your sensor grid tracks probes, interceptors (gravi-airships) shoot them down, and your squad of operatives fights the demons on the ground.
 
 ## Language
 
-The game speaks Ukrainian and English. On the first launch it picks English if your browser's first language is English, otherwise Ukrainian. Switch any time: **Settings → Мова · Language**, or the **English / Українська** link in the version line of the start screen. The choice is kept in the browser, outside the save; switching mid-game keeps the game as it is.
+The game speaks Ukrainian and English. On the first launch it picks English if your browser's first language is English, otherwise Ukrainian. Switch any time: **Settings → Мова · Language**, or the **English / Українська** link in the version line of the start screen.
+The choice is kept in the browser, outside the save; switching mid-game keeps the game as it is.
 
 ## How to play
 
