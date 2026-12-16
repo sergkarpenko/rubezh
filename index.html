@@ -15,6 +15,13 @@
       })();
     </script>
     <link rel="stylesheet" href="/src/styles/index.css" />
+    <!-- п56.6 (ADR-0303 п. 7, 8, 19): встановлювана гра — маніфест (назва «Рубіж», весь екран, будь-яка орієнтація),
+         значок-розлом для iOS, темний колір смуги стану (тло старту #060a14); service worker — src/ui/pwa.ts, public/sw.js -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/icon-180.png" />
+    <meta name="theme-color" content="#060a14" />
+    <meta name="apple-mobile-web-app-title" content="Рубіж" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   </head>
   <body>
     <!-- Т.361: шапка й мапа приховані до першого кадру — сторінка відкривається стартовим екраном без миготіння гри; показує screens.ts showGame -->

@@ -1,0 +1,161 @@
+// e2e/pwa.scenario.ts — встановлювана гра (п56.6, Т.555, ADR-0303 п. 6–8, 15–19, EARS 5–7). Єдиний сценарій з
+// увімкненим service worker (решта — serviceWorkers: 'block' у playwright.e2e.config.ts). Гейти:
+// (1) маніфест і значки віддаються, сторінка посилається на них;
+// (2) service worker ставиться, кешує всі картинки збірки, і без мережі гра відкривається трьома мовами й грається
+//     (сейв → «Продовжити» → геосцена, жоден запит не падає);
+// (3) нова версія сторінки на сервері — показана при наступному запуску з мережею без дій гравця, і саме вона далі
+//     відкривається без мережі;
+// (4) прев'ю гілок і довідка /api/ — повз service worker.
+// Режим встановленої гри на iOS (значок, весь екран) Playwright не відтворює — перевірка власником перед релізом (п56.8).
+import { readdirSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+import { createParty, serializeParty } from '../src/core/save';
+
+test.use({ serviceWorkers: 'allow' });
+
+const BG = '#060a14';
+
+function watch(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('requestfailed', (r) => errors.push(`${r.failure()?.errorText ?? 'failed'} ${r.url()}`));
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !m.location().url.endsWith('/favicon.ico')) errors.push(m.text() + ' ' + m.location().url);
+  });
+  return errors;
+}
+
+async function openReady(page: Page): Promise<void> {
+  await page.goto('./');
+  await expect(page.locator('html')).toHaveAttribute('data-pwa', 'ready', { timeout: 60_000 });
+  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+}
+
+/** Ширина й висота PNG з заголовка IHDR. */
+function pngSize(buf: Buffer): [number, number] {
+  return [buf.readUInt32BE(16), buf.readUInt32BE(20)];
+}
+
+test('маніфест і значки: назва «Рубіж», весь екран, темний колір, значки PNG своїх розмірів', async ({ page, request }) => {
+  await page.goto('./');
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/rubezh/manifest.webmanifest');
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', '/rubezh/icons/icon-180.png');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', BG);
+  const res = await request.get('manifest.webmanifest');
+  expect(res.ok()).toBe(true);
+  const m = (await res.json()) as Record<string, unknown> & { icons: { src: string; sizes: string; purpose: string }[] };
+  expect(m).toMatchObject({
+    name: 'Рубіж',
+    short_name: 'Рубіж',
+    display: 'standalone',
+    orientation: 'any',
+    start_url: './',
+    scope: './',
+    background_color: BG,
+    theme_color: BG,
+  });
+  expect(m.icons.map((i) => i.purpose)).toEqual(['any', 'any', 'maskable']);
+  for (const { src, sizes } of [...m.icons, { src: 'icons/icon-180.png', sizes: '180x180' }]) {
+    const icon = await request.get(src);
+    expect(icon.ok(), src).toBe(true);
+    expect(icon.headers()['content-type']).toBe('image/png');
+    expect(pngSize(await icon.body()).join('x'), src).toBe(sizes);
+  }
+});
+
+test('без мережі: усі картинки в кеші, гра відкривається трьома мовами й грається', async ({ page, context }) => {
+  const save = serializeParty(createParty(7, 'норма'));
+  await page.addInitScript((s) => {
+    localStorage.setItem('rubezh.settings.tutorial', 'off');
+    localStorage.setItem('rubezh.settings.story', 'off');
+    localStorage.setItem('rubezh.save.1', s);
+  }, save);
+  await openReady(page);
+  // кеш тримає кожну картинку збірки (крім terrain-tiles, якого гра не вживає), JS, CSS, сторінку, маніфест і значки
+  const built = readdirSync('dist/assets').filter((f) => /\.(webp|png|js|css)$/.test(f) && !f.startsWith('terrain-tiles'));
+  expect(built.filter((f) => /\.(webp|png)$/.test(f)).length).toBeGreaterThan(80);
+  const cached = await page.evaluate(async () => {
+    const keys = await (await caches.open('rubezh-v1')).keys();
+    return keys.map((r) => new URL(r.url).pathname);
+  });
+  for (const f of built) expect(cached, f).toContain(`/rubezh/assets/${f}`);
+  for (const p of ['/rubezh/', '/rubezh/manifest.webmanifest', '/rubezh/icons/icon-180.png', '/rubezh/icons/icon-512-maskable.png']) {
+    expect(cached, p).toContain(p);
+  }
+
+  await context.setOffline(true);
+  const errors = watch(page);
+  for (const [query, lang, text] of [
+    ['./', 'uk', 'Продовжити'],
+    ['./?lang=en', 'en', 'Continue'],
+    ['./?lang=de', 'de', 'Fortsetzen'],
+  ] as const) {
+    await page.goto(query);
+    await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    await expect(page.locator('#btn-start-continue')).toHaveText(text);
+    // тло старту — картинка з кешу
+    const bgOk = await page.evaluate(async () => {
+      const m = /url\("?([^")]+)"?\)/.exec(getComputedStyle(document.getElementById('start-screen')!).backgroundImage);
+      if (!m) return false;
+      const img = new Image();
+      img.src = m[1];
+      await img.decode();
+      return img.naturalWidth > 0;
+    });
+    expect(bgOk, query).toBe(true);
+  }
+  // усі картинки збірки віддає service worker без мережі
+  const failed = await page.evaluate(
+    async (files) => {
+      const bad: string[] = [];
+      for (const f of files) if (!(await fetch(`/rubezh/assets/${f}`)).ok) bad.push(f);
+      return bad;
+    },
+    built.filter((f) => /\.(webp|png)$/.test(f))
+  );
+  expect(failed).toEqual([]);
+  // партія зі слота відкривається й грається: геосцена, час іде
+  const helpClose = page.locator('#btn-help-close');
+  if (await helpClose.isVisible()) await helpClose.click();
+  await page.locator('#btn-start-continue').click();
+  await expect(page.locator('#geo')).toBeVisible();
+  const clock = await page.locator('#clock').textContent();
+  await page.locator('#btn-tick').click();
+  await expect(page.locator('#clock')).not.toHaveText(clock ?? '');
+  expect(errors).toEqual([]);
+});
+
+test('оновлення мовчки: нова версія сторінки — при наступному запуску з мережею, далі й без мережі', async ({ page, context }) => {
+  await openReady(page);
+  await expect(page.locator('meta[name="e2e-build"]')).toHaveCount(0);
+  // «новий деплой»: сервер віддає іншу сторінку (запит service worker теж іде через маршрут контексту)
+  await context.route(/\/rubezh\/(\?.*)?$/, async (route) => {
+    const res = await route.fetch();
+    const html = (await res.text()).replace('<head>', '<head><meta name="e2e-build" content="next" />');
+    await route.fulfill({ response: res, body: html });
+  });
+  await page.reload();
+  await expect(page.locator('meta[name="e2e-build"]')).toHaveAttribute('content', 'next');
+  await context.unroute(/\/rubezh\/(\?.*)?$/);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator('meta[name="e2e-build"]')).toHaveAttribute('content', 'next');
+  await expect(page.locator('#btn-start-new')).toBeVisible();
+});
+
+test('прев’ю гілок і /api/ — повз service worker', async ({ page }) => {
+  await openReady(page);
+  const passed = await page.evaluate(async () => {
+    const out: Record<string, boolean> = {};
+    for (const p of ['/rubezh/preview/x/', '/rubezh/preview/x/assets/a.js', '/rubezh/api/']) {
+      await fetch(p).catch(() => null);
+      const hit = await (await caches.open('rubezh-v1')).match(p);
+      out[p] = hit === undefined;
+    }
+    return out;
+  });
+  expect(passed).toEqual({ '/rubezh/preview/x/': true, '/rubezh/preview/x/assets/a.js': true, '/rubezh/api/': true });
+  // запит прев'ю не віддає service worker
+  const res = await page.goto('./preview/x/');
+  expect(res?.fromServiceWorker()).toBe(false);
+});

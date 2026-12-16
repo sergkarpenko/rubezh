@@ -106,6 +106,7 @@ import { decorateIcons, decorateTabButtons } from './ui/tab-icons';
 import { keepBattleInView } from './ui/battle-view';
 import { initLang, lang, setLang, storeLang, t, type Lang } from './ui/i18n';
 import { errorText } from './ui/rule-text';
+import { initPwa } from './ui/pwa';
 import { applyStaticTexts } from './ui/relang';
 import { callsignText, clockText, presetText, soldierNameText, unitNameText } from './ui/core-names';
 
@@ -122,6 +123,8 @@ document.title = t('doc.title');
 // П6.12 (ADR-0031), П14.2 (ADR-0072) і далі: ассети канви — ліниве завантаження (src/ui/canvas-assets.ts).
 // Реєструється ДО першого рендера (TDZ/порядок оголошень, урок у docs/workflow.md).
 loadCanvasAssets();
+// п56.6 (ADR-0303 п. 15–17): service worker встановлюваної гри — лише у збірці з base /rubezh/, після load
+initPwa();
 
 // П14.6 (ADR-0072): рамка панелей 9-slice (assets/panel-frame.webp) — ліниве
 // завантаження, той самий патерн; фолбек при !loaded — чинна кодова рамка
