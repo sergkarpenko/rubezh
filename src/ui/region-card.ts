@@ -182,6 +182,12 @@ export interface RegionCardDeps {
   overlayOpen?(): boolean;
 }
 
+/** п55.7 (Т.532): мову перемкнено — назви кнопок районів наново. */
+export function relangRegionKeys(): void {
+  for (const b of document.querySelectorAll<HTMLElement>('#region-keys .region-key'))
+    b.textContent = regionName(b.dataset.region as RegionId);
+}
+
 /** Слухачі: кнопки районів для клавіатури, Escape, тап поза карткою й мапою — закрити. Тап по мапі — main.ts. */
 export function initRegionCard(deps: RegionCardDeps): void {
   const keys = document.getElementById('region-keys');

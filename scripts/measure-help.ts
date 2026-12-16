@@ -31,7 +31,7 @@ let failed = false;
 console.log('вікно\tвкладка\tвисота\tгейт\tверх вкладок\tрядів вкладок');
 try {
   for (const [w, h] of sizes) {
-    const ctx = await browser.newContext({ viewport: { width: w, height: h } });
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, locale: 'uk-UA' });
     const page = await ctx.newPage();
     // картки навчання й сюжету не потрібні: «Як грати» першого запуску відкривається сама (свіжий контекст)
     await page.addInitScript(() => {

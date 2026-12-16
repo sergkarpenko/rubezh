@@ -16,10 +16,10 @@ import {
   type Party,
   type SlotStore,
 } from '../core/save';
-import { geoClock } from '../core/geo';
 import { el } from './dom';
 import { createIcon, type IconName } from './icons';
 import { t } from './i18n';
+import { clockText } from './core-names';
 
 // Залежності від шару застосунку (main.ts): читання стану і дії при збереженні/
 // завантаженні. Панель не знає, як саме стан зберігається в застосунку.
@@ -287,7 +287,7 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
         deps.adoptLoaded(deserializeParty(json));
       } else deps.adoptLoaded(loadFromSlot(store, slot));
       const party = deps.getParty();
-      deps.journal(t('save.loaded', { slot: slotName(slot), clock: geoClock(party.geo), money: party.econ.money }));
+      deps.journal(t('save.loaded', { slot: slotName(slot), clock: clockText(party.geo), money: party.econ.money }));
     } catch (e) {
       deps.journal(t('save.loadFailed', { error: (e as Error).message }), 'lose');
       deps.renderAll();

@@ -38,7 +38,7 @@ const browser = await launchChrome({ inter });
 const out: string[] = [];
 for (const note of [false, true]) {
   for (const [w, h] of SIZES) {
-    const ctx = await browser.newContext({ viewport: { width: w, height: h } });
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, locale: 'uk-UA' });
     const page = await ctx.newPage();
     if (nologo) await page.route('**/logo*.webp', (r) => r.abort());
     await page.addInitScript(() => localStorage.setItem('rubezh.helpSeen', '1'));

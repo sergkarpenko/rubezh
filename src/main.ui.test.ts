@@ -235,6 +235,8 @@ async function mountPage(): Promise<void> {
       own(type, fn, opts);
     });
   });
+  // п55.7 (Т.532, ADR-0301 п. 1): мова першого запуску — за мовою браузера (jsdom — en-US); сторінка тестів — українською
+  Object.defineProperty(navigator, 'languages', { value: ['uk-UA'], configurable: true });
   try {
     vi.resetModules();
     // Імпортуємо main.ts ПІСЛЯ розмітки: на рівні модуля він прив'язує обробники
@@ -4961,5 +4963,58 @@ describePage('Т.414: плашка зупинки, журнал вікном, к
     expect([...document.querySelectorAll('button')].filter((b) => /До події/.test(b.textContent ?? '')).map((b) => b.id)).toEqual([
       'btn-event',
     ]);
+  });
+});
+
+// п55.7 (Т.532, ADR-0301 п. 1–2, EARS 2–3): перемикач мови — посилання на старті й розділ «Налаштувань»; перемикання
+// без перезапуску партії, вибір — у сховищі поза сейвом; повернення до української — та сама розмітка байт у байт.
+describePage('п55.7: перемикач мови', () => {
+  afterAll(() => {
+    localStorage.removeItem('rubezh.settings.lang');
+  });
+
+  it('старт: «English» → англійська й вибір у сховищі; «Українська» → та сама розмітка, що до перемикання', () => {
+    if (!$('help-screen').classList.contains('hidden')) btn('btn-help-close').click();
+    btn('btn-start-settings').click(); // стан кнопок вікна (aria-pressed) — з першим відкриттям, до знімка
+    btn('settings-close').click();
+    const before = document.body.innerHTML;
+    expect(btn('btn-start-lang').textContent).toBe('English');
+    btn('btn-start-lang').click();
+    expect(document.documentElement.lang).toBe('en');
+    expect(localStorage.getItem('rubezh.settings.lang')).toBe('en');
+    expect(btn('btn-start-new').textContent).toBe('New Game');
+    expect(btn('btn-start-lang').textContent).toBe('Українська');
+    expect(btn('btn-tick').textContent).toBe('+1 tick (30 min)');
+    expect(btn('bfit').textContent).toBe('Whole Field');
+    btn('btn-start-lang').click();
+    expect(document.documentElement.lang).toBe('uk');
+    expect(localStorage.getItem('rubezh.settings.lang')).toBe('uk');
+    expect(document.body.innerHTML).toBe(before);
+  });
+
+  it('партія: «English» у «Налаштуваннях» — шапка, плитки й «Як грати» англійською, стан партії той самий; назад — та сама шапка', () => {
+    startParty();
+    passDay();
+    const clock = $('clock').textContent;
+    const money = $('money').textContent;
+    const top = $('topbar').innerHTML;
+    btn('btn-menu').click();
+    btn('btn-menu-settings').click();
+    expect(btn('settings-lang-uk').getAttribute('aria-pressed')).toBe('true');
+    btn('settings-lang-en').click();
+    expect(btn('settings-lang-en').getAttribute('aria-pressed')).toBe('true');
+    expect(btn('settings-close').textContent).toBe('Close');
+    btn('settings-close').click();
+    expect($('clock').textContent).toBe(clock.replace(/^Д/, 'D'));
+    expect($('money').textContent).toBe(money);
+    expect(btn('btn-day').textContent.trim()).toBe('+1 Day');
+    expect(btn('btn-snap').getAttribute('aria-label')).toBe('Snap');
+    expect($('btn-help-tab-basics').textContent).toBe('Basics');
+    expect($('topbar').textContent).not.toMatch(/[Ѐ-ӿ]/);
+    btn('btn-menu').click();
+    btn('btn-menu-settings').click();
+    btn('settings-lang-uk').click();
+    btn('settings-close').click();
+    expect($('topbar').innerHTML).toBe(top);
   });
 });

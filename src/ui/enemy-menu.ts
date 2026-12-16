@@ -280,9 +280,9 @@ function weaponLine(v: EnemyMenuView): string {
     return '<div class="em-line">' + t('em.caster', { ward: WARD_AMOUNT, mend: MEND_AMOUNT, range: CAST_RANGE }) + '</div>';
   return (
     boss +
-    '<div class="em-line" title="«' +
-    esc(v.weapon) +
-    '»">' +
+    '<div class="em-line" title="' +
+    esc(t('shell.quoted', { s: v.weapon })) +
+    '">' +
     t('em.damage', { min: v.damage[0] + v.dmgBonus, max: v.damage[1] + v.dmgBonus }) +
     (v.weaponRange === 1 ? t('em.melee') : t('em.range', { n: v.weaponRange })) +
     '</div>'

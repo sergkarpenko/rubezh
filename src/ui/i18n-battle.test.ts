@@ -139,7 +139,7 @@ describe('п55.4а: бій англійською без кирилиці', () =
     ];
     expect(squadStripHtml(cards)).not.toMatch(CYR);
     expect(cards.map(squadCardLabel)).toEqual([
-      'Olena «Raven»: HP 5/10 · AP 3/10 · stimulant used',
+      'Olena ‘Raven’: HP 5/10 · AP 3/10 · stimulant used',
       'Ivan: killed',
       'Civilian 1: evacuated',
     ]);

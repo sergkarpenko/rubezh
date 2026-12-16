@@ -14,6 +14,7 @@ export default defineConfig({
   use: {
     baseURL: process.env.SMOKE_URL ?? 'http://localhost:8000/rubezh/',
     trace: 'retain-on-failure',
+    locale: 'uk-UA', // п55.7 (ADR-0301 п. 1): мова першого запуску — за мовою браузера; смок — українською
   },
   projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
 });

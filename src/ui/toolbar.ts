@@ -179,6 +179,21 @@ export function createToolbar(root: HTMLElement, deps: ToolbarDeps): void {
   root.appendChild(card);
 }
 
+/** п55.7 (Т.532): мову перемкнено — назви й підказки плиток наново (стан і обробники лишаються; підказку блокування
+ *  в бою ставить наступний renderBattle). */
+export function relangToolbar(root: HTMLElement): void {
+  for (const a of [...TOOLBAR_ACTIONS, ...TACTICS_ACTIONS]) {
+    const b = root.querySelector<HTMLButtonElement>('#' + a.btnId);
+    if (b === null) continue;
+    delete b.dataset.hint; // базова підказка, яку renderBattle запам'ятовує до доповнення причиною, — наново з нової
+    b.title = a.hint;
+    b.setAttribute('aria-label', a.label);
+    const cap = b.querySelector('.tb-cap');
+    if (cap !== null) cap.textContent = a.label;
+  }
+  root.querySelector('#btactics')?.setAttribute('aria-label', t('tb.tactics'));
+}
+
 function tile(a: ToolbarAction, deps: ToolbarDeps): HTMLButtonElement {
   const b = document.createElement('button');
   b.id = a.btnId;

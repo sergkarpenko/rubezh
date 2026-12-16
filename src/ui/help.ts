@@ -148,6 +148,7 @@ import { COURIER_THREAT, NEST_GAP_DAYS, NEST_THREAT, SABOTAGE_THREAT } from '../
 import { DOCTRINE_NAMES, DOCTRINE_TIER1, DOCTRINE_TIER2, STORY_SPEAKERS, patronLossLabel } from './story-texts';
 import { DOCTRINE_IDS, DOCTRINE_WINS } from '../core/doctrine';
 import { el } from './dom';
+import { retext } from './relang';
 import { itemIconHtml, type ItemIconId } from './item-icon';
 import { ROOM_CELLS } from './base-view';
 import { missionSceneUrl, type MissionSceneId } from './loadout';
@@ -183,6 +184,7 @@ export interface Help {
   close(): void;
   isOpen(): boolean;
   maybeShowOnFirstVisit(): void; // EARS Фази 9: перший візит — показати
+  relang(): void; // п55.7: тексти мовою інтерфейсу після перемикання
 }
 
 // EARS Фази 9: «якщо гравець уперше відкриває прев'ю (немає сейвів у слотах),
@@ -1179,5 +1181,7 @@ export function createHelp(deps: HelpDeps): Help {
     maybeShowOnFirstVisit: () => {
       if (isFirstVisit(deps.storageOk(), deps.slotsEmpty())) open();
     },
+    // п55.7 (Т.532): «Як грати» будується раз — при зміні мови тексти переносяться в ту саму розмітку
+    relang: () => retext(screen, helpHtml()),
   };
 }

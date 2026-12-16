@@ -103,6 +103,19 @@
   background: rgb(var(--action));
   color: rgb(var(--nk-20));
 }
+/* п55.7 (Т.532, ADR-0301 п. 2; макет t526/mock-lang.jpg): перемикач мови — дві кнопки в ряд, обрана — як у «Темі» */
+#settings-lang {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#settings-lang button {
+  min-width: 7.5em;
+}
+#settings-lang button[aria-pressed='true'] {
+  background: rgb(var(--action));
+  color: rgb(var(--nk-20));
+}
 /* п48.3 (Т.467, ADR-0288 C): смужка кольорів своєї теми над назвою (кольори — themeSwatchColors, src/ui/settings.ts);
    тонка рамка — щоб смужку було видно і на бурштиновій обраній кнопці */
 #settings-theme .theme-swatch {

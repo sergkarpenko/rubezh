@@ -13,7 +13,8 @@ import { BATTLE_UK } from './i18n/uk/battle';
 import type { Unit } from '../core/combat';
 import type { ProjectId, ScientistSpec, TrophyCost, TrophyStore } from '../core/research';
 import type { CareerBranch } from '../core/career';
-import type { ProbeKind } from '../core/geo';
+import { geoDay, type GeoState, type ProbeKind } from '../core/geo';
+import type { DifficultyPreset } from '../core/campaign';
 
 // ключ каталогу; ідентифікатор поза каталогом (сейв не звіряє чергу «Кузні» й протоколи з каталогом, п53.3) — як є,
 // як `itemName` / `projectName` ядра
@@ -66,6 +67,15 @@ export const soldierNameText = (name: string): string => nameText('soldier', nam
 /** Ім'я техноманта (рядок сейва) мовою інтерфейсу; не з пулу — як є. */
 export const scientistNameText = (name: string): string => nameText('scientist', name);
 /** Позивний оперативника (рядок сейва); не з пулу — як є. */
+/** п55.7 (Т.532): годинник геосцени (`geoClock` ядра — «Д3 07:30») мовою інтерфейсу. */
+export function clockText(geo: GeoState): string {
+  const m = geo.minute % 1440;
+  return t('top.clock', { day: geoDay(geo), hm: String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0') });
+}
+
+/** п55.7 (Т.532): назва складності в рядку журналу («складність «норма»») мовою інтерфейсу. */
+export const presetText = (p: DifficultyPreset): string =>
+  t(p === 'легкий' ? 'preset.easy' : p === 'складний' ? 'preset.hard' : 'preset.normal');
 export const callsignText = (callsign: string): string => nameText('callsign', callsign); // з номером кола, як `fromPool` ядра
 /** Біографія оперативника (рядок сейва); не з пулу — як є. */
 export const bioText = (bio: string): string => pooled('bio', bio) ?? bio;

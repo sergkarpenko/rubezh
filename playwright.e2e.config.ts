@@ -42,6 +42,8 @@ export default defineConfig({
   use: {
     baseURL: externalUrl ?? `http://localhost:${PORT}/rubezh/`,
     viewport: { width: 1440, height: 900 },
+    // п55.7 (Т.532, ADR-0301 п. 1): мова першого запуску — за мовою браузера; сценарії перевіряють українську
+    locale: 'uk-UA',
     trace: 'retain-on-failure',
     launchOptions: { env: fontEnv, ...(chromePath ? { executablePath: chromePath } : {}) },
   },
