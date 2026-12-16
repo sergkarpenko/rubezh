@@ -9,12 +9,21 @@ import { CATALOG_EN } from './i18n/en/catalog';
 import { PEOPLE_UK } from './i18n/uk/people';
 import { PEOPLE_EN } from './i18n/en/people';
 import { ITEM_IDS, WORKSHOP_CATALOG, itemName, orderName, type ItemId } from '../core/workshop';
-import { PROJECT_CATALOG, missingTrophies, projectName, emptyTrophies, type ProjectId } from '../core/research';
+import {
+  PROJECT_CATALOG,
+  SPEC_NAMES,
+  missingTrophies,
+  projectName,
+  emptyTrophies,
+  type ProjectId,
+  type ScientistSpec,
+} from '../core/research';
 import { ENEMY_KINDS, type EnemyKind } from '../core/enemies';
-import { RANK_NAMES } from '../core/career';
+import { BRANCH_NAMES, RANK_NAMES, type CareerBranch } from '../core/career';
 import { WEAPONS, type WeaponId } from '../core/weapons';
 import {
   bioText,
+  branchText,
   callsignText,
   enemyText,
   itemText,
@@ -23,6 +32,7 @@ import {
   rankText,
   scientistNameText,
   soldierNameText,
+  specText,
   trophyLackText,
   weaponText,
 } from './core-names';
@@ -56,7 +66,18 @@ describe('п55.3в: словник catalog', () => {
     for (const k of Object.keys(ENEMY_KINDS) as EnemyKind[]) expect(enemyText(k), k).toBe(ENEMY_KINDS[k].name);
     for (const w of Object.keys(WEAPONS) as WeaponId[]) expect(weaponText(w), w).toBe(WEAPONS[w].name);
     RANK_NAMES.forEach((r, i) => expect(rankText(i)).toBe(r));
+    for (const s of Object.keys(SPEC_NAMES) as ScientistSpec[]) expect(specText(s)).toBe(SPEC_NAMES[s]);
+    for (const b of Object.keys(BRANCH_NAMES) as CareerBranch[]) expect(branchText(b)).toBe(BRANCH_NAMES[b]);
     for (const o of [{ id: 'interceptor' as const }, ...ITEM_IDS.map((id) => ({ id }))]) expect(orderText(o)).toBe(orderName(o));
+  });
+
+  it('ідентифікатор поза каталогом (сейв, п53.3) — як є, як itemName / projectName ядра; обома мовами', () => {
+    for (const lang of ['uk', 'en'] as const) {
+      setLang(lang);
+      expect(itemText('ghost' as ItemId)).toBe(itemName('ghost' as ItemId));
+      expect(projectText('ghost' as ProjectId)).toBe(projectName('ghost' as ProjectId));
+      expect(orderText({ id: 'ghost' as ItemId })).toBe('ghost');
+    }
   });
 
   it('«Бракує трофеїв» українською — як missingTrophies ядра; англійською — словами словника', () => {
@@ -88,6 +109,8 @@ describe('п55.3в: пули імен, позивних і біографій (�
     setLang('en');
     expect(soldierNameText('Іван')).toBe('Ivan');
     expect(soldierNameText('Ада 3')).toBe('Ada 3');
+    expect(scientistNameText('Зінаїда 2')).toBe('Zinaida 2');
+    expect(callsignText('Крук 2')).toBe('Raven 2');
     expect(soldierNameText('Невідомий')).toBe('Невідомий');
     expect(soldierNameText('Невідомий 2')).toBe('Невідомий 2');
     expect(scientistNameText('Зінаїда')).toBe('Zinaida');

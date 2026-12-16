@@ -67,7 +67,8 @@ export function specEffectText(s: Scientist, cauldron = 1): string {
   if (s.spec === 'mechanic') return t('lab.mechanicFx', { cut: pct(MECHANIC_TICKS_CUT * level) });
   const known = ALL_BREW_IDS.filter((id) => BREW_LEVEL[id] <= level);
   // п29.10 (ADR-0244): з «Димовою шашкою» рецептів чотири — усі разом коротко (рядок штату в наповненій картці не росте)
-  const recipes = known.length === ALL_BREW_IDS.length ? t('lab.allRecipes') : known.map((id) => '«' + itemText(id) + '»').join(', ');
+  const recipes =
+    known.length === ALL_BREW_IDS.length ? t('lab.allRecipes') : known.map((id) => t('lab.recipe', { name: itemText(id) })).join(', ');
   return t('lab.brews', { recipes }) + (level >= FAST_BREW_LEVEL ? t('lab.brewsFast') : '') + (cauldron < 1 ? t('lab.needAlchemy') : '');
 }
 

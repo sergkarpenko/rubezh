@@ -3,11 +3,11 @@
 import type { Dict } from '../../i18n';
 import type { CATALOG_UK } from '../uk/catalog';
 
-const SHOTGUN = '“Squall” shotgun';
-const SNIPER = '“Needle” rifle';
-const MG = '“Hail” machine gun';
-const LAUNCHER = '“Thunder” grenade launcher';
-const JET = '“Geyser” steam gun';
+const SHOTGUN = '‘Squall’ shotgun';
+const SNIPER = '‘Needle’ rifle';
+const MG = '‘Hail’ machine gun';
+const LAUNCHER = '‘Thunder’ grenade launcher';
+const JET = '‘Geyser’ steam gun';
 
 export const CATALOG_EN: Dict<typeof CATALOG_UK> = {
   'item.medkit': 'Regenerative Gel',
@@ -30,7 +30,7 @@ export const CATALOG_EN: Dict<typeof CATALOG_UK> = {
   'item.shield': 'Shield',
   'item.elixir': 'Champion’s Elixir',
   'item.smoke': 'Smoke Bomb',
-  'weapon.rifle': 'AR-14 “Temper”',
+  'weapon.rifle': 'AR-14 ‘Temper’',
   'weapon.shotgun': SHOTGUN,
   'weapon.sniper': SNIPER,
   'weapon.mg': MG,

@@ -107,6 +107,7 @@ export const BASE_EN: Dict<typeof BASE_UK> = {
   'lab.hint.mechanic': 'the Forge is {cut} faster per level of the best mechanic',
   'lab.pointsPerDay': { one: '+{n} point per day', other: '+{n} points per day' },
   'lab.allRecipes': 'all cauldron recipes',
+  'lab.recipe': '“{name}”',
   'lab.brews': 'brews {recipes}',
   'lab.brewsFast': ', twice as fast',
   'lab.needAlchemy': ' (needs the Alchemy Room)',

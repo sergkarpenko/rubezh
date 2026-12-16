@@ -3,16 +3,19 @@
 // лежать у сейві рядками, — за індексом у пулі ядра (`pooled`, `i18n/*/people.ts`), рядок поза пулом — як є. Українською
 // кожна функція віддає рівно той рядок, що й ядро (`itemName`, `projectName`, `missingTrophies` …).
 
-import { pooled, t, type Pool } from './i18n';
+import { hasKey, pooled, t, type Pool } from './i18n';
 import type { ItemId, WorkshopOrder } from '../core/workshop';
 import type { WeaponId } from '../core/weapons';
 import { BASE_KINDS, type EnemyKind } from '../core/enemies';
 import type { ProjectId, ScientistSpec, TrophyCost, TrophyStore } from '../core/research';
 import type { CareerBranch } from '../core/career';
 
-export const itemText = (id: ItemId): string => t(`item.${id}`);
-export const weaponText = (id: WeaponId): string => t(`weapon.${id}`);
-export const projectText = (id: ProjectId): string => t(`project.${id}`);
+// ключ каталогу; ідентифікатор поза каталогом (сейв не звіряє чергу «Кузні» й протоколи з каталогом, п53.3) — як є,
+// як `itemName` / `projectName` ядра
+const known = (key: string, id: string): string => (hasKey(key) ? t(key) : id);
+export const itemText = (id: ItemId): string => known(`item.${id}`, id);
+export const weaponText = (id: WeaponId): string => known(`weapon.${id}`, id);
+export const projectText = (id: ProjectId): string => known(`project.${id}`, id);
 export const enemyText = (kind: EnemyKind): string => t(`enemy.${kind}`);
 export const specText = (spec: ScientistSpec): string => t(`spec.${spec}`);
 export const branchText = (branch: CareerBranch): string => t(`branch.${branch}`);
@@ -49,6 +52,6 @@ export const soldierNameText = (name: string): string => nameText('soldier', nam
 /** Ім'я техноманта (рядок сейва) мовою інтерфейсу; не з пулу — як є. */
 export const scientistNameText = (name: string): string => nameText('scientist', name);
 /** Позивний оперативника (рядок сейва); не з пулу — як є. */
-export const callsignText = (callsign: string): string => pooled('callsign', callsign) ?? callsign;
+export const callsignText = (callsign: string): string => nameText('callsign', callsign); // з номером кола, як `fromPool` ядра
 /** Біографія оперативника (рядок сейва); не з пулу — як є. */
 export const bioText = (bio: string): string => pooled('bio', bio) ?? bio;

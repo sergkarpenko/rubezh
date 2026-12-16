@@ -155,7 +155,7 @@
 | розвилки кар'єри: Прорив · Панцир · Мисливець · Вартовий · Хірург · Рятівник · Загартований · Тактик | Breakthrough · Plating · Hunter · Sentinel · Surgeon · Rescuer · Hardened · Tactician |
 | «Бракує трофеїв: демон 0 з 6» | Not enough trophies: demon 0 of 6 |
 
-Назви зброї в англійській — у лапках “…” (не `"`: рядки йдуть в атрибути HTML). Імена оперативників іншомовного походження — у своєму написанні без діакритики (Agata, Elsa, Tomasz, Helga, Milosz, Franz, Freya, Hugo), решта — трансліт (Mariia, Yaryna, Khrystia).
+Назви зброї в англійській — в одинарних лапках ‘…’ (AR-14 ‘Temper’, ‘Squall’ shotgun): шаблони беруть назву в “…”, а `"` не можна — рядки йдуть в атрибути HTML. Імена оперативників іншомовного походження — у своєму написанні без діакритики (Agata, Elsa, Tomasz, Helga, Milosz, Franz, Freya, Hugo), решта — трансліт (Mariia, Yaryna, Khrystia).
 
 ## Логотип
 

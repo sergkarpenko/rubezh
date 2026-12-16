@@ -35,6 +35,9 @@ const UK = { ...START_UK, ...NAMES_UK, ...GEO_UK, ...BASE_UK, ...CATALOG_UK };
 const DICTS: Readonly<Record<Lang, Dict<typeof UK>>> = { uk: UK, en: { ...START_EN, ...NAMES_EN, ...GEO_EN, ...BASE_EN, ...CATALOG_EN } };
 
 export type Key = keyof typeof UK;
+
+/** Чи є такий ключ у словнику (назва з ядра поза каталогом — п53.3 — показується як є). */
+export const hasKey = (key: string): key is Key => Object.hasOwn(UK, key);
 export type Params = Readonly<Record<string, string | number>>;
 
 let current: Lang = 'uk';
