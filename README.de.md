@@ -1,0 +1,55 @@
+# Rubizh
+
+**Spielen: https://sergkarpenko.github.io/rubezh/** — im Browser, ohne Installation; Desktop, iPad und Smartphone. Du kannst das Spiel auch auf deinem Gerät installieren — siehe „Installieren“.
+
+[Українською — README.md](README.md) · [English — README.en.md](README.en.md)
+
+Ein rundenbasiertes Einzelspieler-Taktikspiel nach dem Vorbild von X-COM, in einer Cyberpunk- und Technomagie-Stadt mit Steampunk-Messing.
+
+Über einer nächtlichen Megastadt hat sich ein Spalt im Himmel geöffnet — der Riss. Durch ihn kommen Sonden des Risses (dämonische Drohnen), und Dämonen landen in den Straßen.
+
+Du führst Rubizh, einen verborgenen unterirdischen Knoten und die letzte Verteidigungslinie der Stadt: Dein Sensornetz verfolgt die Sonden, Abfangjäger (Gravi-Luftschiffe) schießen sie ab, und dein Agententrupp bekämpft die Dämonen am Boden.
+
+## Sprache
+
+Das Spiel gibt es auf Ukrainisch, Englisch und Deutsch. Beim ersten Start wählt es Deutsch, wenn die erste Sprache deines Browsers Deutsch ist, Englisch, wenn sie Englisch ist, sonst Ukrainisch. Wechseln kannst du jederzeit: **Einstellungen → Мова · Language** (Українська / English / Deutsch) oder über die Links der beiden anderen Sprachen in der Versionszeile des Startbildschirms.
+Die Wahl wird im Browser gespeichert, nicht im Spielstand; ein Wechsel mitten im Spiel lässt das Spiel, wie es ist.
+
+## Installieren
+
+- **iPad und iPhone:** Spiel in Safari öffnen, dann **Teilen → Zum Home-Bildschirm**. **Desktop:** die Installieren-Schaltfläche in der Adressleiste von Chrome oder Edge.
+- Das installierte Spiel öffnet sich im Vollbild, ohne Browserleisten; sein Symbol ist der Riss vom Startbildschirm.
+- Nach einem Start mit Netz speichert das Spiel sich selbst und alle Bilder und öffnet sich danach auch offline. Eine neue Version wird beim nächsten Start mit Netz still übernommen.
+- Safari und das installierte Spiel speichern getrennt: Eine Partie zwischen ihnen überträgst du mit einer Spielstand-Datei (siehe „Spielstände“).
+
+## So wird gespielt
+
+- **Start.** Neues Spiel (Schwierigkeit Leicht / Normal / Schwer, Seed optional), Fortsetzen (der neueste Spielstand, auch der automatische), Einstellungen (Sprache, Ton, Musik, Animation, Thema, Tutorial), Spielanleitung.
+- **Geoszene.** Die Zeit läuft mit **+1 Takt (30 Min.)**, **Zum Ereignis** (hält beim nächsten Ereignis) oder **+1 Tag**. Die Stadt hat vier Bezirke — Hafen, Türme, Industriegebiet, Elendsviertel; jeder hat Vertrauen, das sinkt, wenn Sonden unbeantwortet bleiben, und zahlt einen Tageszuschuss.
+- **Operationen.** Abfangeinsätze, Landungsmissionen der Sonden und Zwischenfälle in den Bezirken (Zivilistenrettung, Anker des Risses, Verteidigung, Eskorte und mehr) startest du in „Operationen“ oder durch Tippen auf die Karte.
+- **Kampf.** Rundenbasierte Trupptaktik auf einer 20 × 20-Bezirkskarte: Aktionspunkte, drei Feuermodi, halbe und volle Deckung, Flankieren, Lauerstellung, Granaten und schwere Waffen, Nebel des Krieges. Auf Touch-Geräten: mit zwei Fingern zoomen, ziehen zum Verschieben.
+- **Basis.** Räume im unterirdischen Knoten bauen: Labor und Schmiede ab dem ersten Tag, dann Lazarett, Kaserne, Radarraum, Wachposten und mehr. Technomanten erforschen Protokolle; die Schmiede baut Waffen, Rüstung und Abfangjäger.
+- **Trupp.** Agenten haben Rufnamen, Biografien und Porträts; sie sammeln Erfahrung und Ränge, wählen eine Rolle und Laufbahnzweige.
+- **Kampagne.** Halte die Bedrohung unter 100 und erreiche das Tor des Risses; danach öffnen sich weitere Ziele — das Herz des Risses, Jenseits, Verrat in der Stadt und Belagerung der Stadt — mit Neues Spiel+.
+- **Spielstände.** Drei Slots und ein automatischer Slot im Browser; Spielstände älterer Versionen werden geladen. **Menü → Spielstände → Exportieren / Importieren** überträgt eine Partie als Datei (`rubezh-<Slot>-T<Tag>.json`) zwischen Geräten oder zwischen Safari und dem installierten Spiel; auf iPad und iPhone öffnet Exportieren das Teilen-Menü (z. B. „In Dateien sichern“). Importieren prüft die Datei und fragt, bevor ein belegter Slot ersetzt wird.
+
+Die Spielanleitung im Spiel (sieben Reiter mit Schemata) erklärt jede Regel vollständig.
+
+## Determinismus
+
+Jeder Zufall kommt aus dem Seed der Partie: derselbe Seed und dieselben Aktionen ergeben dasselbe Ergebnis.
+
+## Entwicklung
+
+Das Projekt ist ein Experiment in AI-native SDLC: Die Entwicklung übernehmen Agenten, das Repository ist die Quelle der Wahrheit. Dokumentation, Entscheidungen (`docs/adr/`) und Commit-Nachrichten sind auf Ukrainisch; siehe [README.md](README.md), Abschnitt „Розробка“.
+
+```bash
+npm install
+npm run dev      # lokaler Entwicklungsserver (Vite)
+npm test         # alle Tests (vitest)
+npm run build    # Produktions-Build (dist/)
+```
+
+## Lizenz
+
+MIT — siehe [LICENSE](LICENSE).
