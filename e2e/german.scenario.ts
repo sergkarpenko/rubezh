@@ -3,7 +3,7 @@
 // (1) той самий прохід від старту до бою, що українською: кирилиці немає (крім назв мов з lang="uk"), нічого нового не
 //     обрізано й не виходить за край, нових блоків із вертикальною прокруткою немає;
 // (2) мова змінюється посеред партії (геосцена → спорядження → бій) без перезапуску: місії, журнал, цифри шапки ті самі;
-// (3) перемикання трьох мов по колу на старті — без перезапуску сторінки, вибір переживає перезавантаження;
+// (3) перемикання трьох мов по колу на старті — без перезапуску сторінки (вибір після перезавантаження — в english.scenario);
 // (4) причини під плитками бою (`.tb-cap.tb-why`, ≈ 58 px, без переносу — урок п56.4): кожна німецька причина вміщається
 //     в плитку на всіх п'яти вікнах, висота плитки не росте. Прохід (1) бачить лише ті причини, що видно в стані бою,
 //     тому причини підставлено в підписи плиток напряму.
@@ -19,13 +19,13 @@ const ROLE = ['role.reason.noRole', 'role.reason.used', 'role.reason.noAimed', '
 const KEYS_BY_TILE: Record<string, string[]> = {
   'btn-snap': ['em.block.mode', AP],
   'btn-aimed': ['em.block.mode', AP],
-  'btn-burst': ['em.block.mode', AP],
+  'btn-auto': ['em.block.mode', AP],
   'btn-ow': ['tile.civ', AP],
   'btn-grenade': ['em.block.none', AP],
   'btn-medkit': ['tile.noGel', AP],
   'btn-stim': ['tac.spent', 'tile.none'],
   'btn-plant': ['tile.notCircle', 'tile.notCharge', AP],
-  'btn-heavy': ['hv.empty', AP],
+  'btn-heavy': ['hv.empty', 'em.block.mode', AP],
   'btn-smoke': ['tac.noSmoke', 'tac.spent', AP],
   'btn-jammer': ['tac.noJammer', 'tac.spent', AP],
   'btn-role': ROLE,
@@ -42,8 +42,13 @@ async function checkReasons(page: Page): Promise<void> {
   const bad = await page.evaluate((byTile) => {
     const out: string[] = [];
     for (const [id, reasons] of Object.entries(byTile)) {
-      const b = document.getElementById(id);
-      if (b === null || b.getBoundingClientRect().width <= 0) continue;
+      // прихована плитка (немає в стані бою) міряється на видимій плитці тієї ж сітки: ширина в усіх однакова
+      let b = document.getElementById(id);
+      if (b === null || b.getBoundingClientRect().width <= 0) b = document.getElementById('btn-snap');
+      if (b === null || b.getBoundingClientRect().width <= 0) {
+        out.push(`${id}: немає видимої плитки для виміру`);
+        continue;
+      }
       const cap = b.querySelector<HTMLElement>('.tb-cap');
       if (cap === null) continue;
       const h0 = b.getBoundingClientRect().height;
