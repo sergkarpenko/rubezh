@@ -49,6 +49,10 @@ import {
   type WeaponId,
   type WeaponModId,
 } from '../core/weapons';
+import { t, type Key } from './i18n';
+
+// дробове число з десятковим знаком мови («0,5» / «0.5»)
+const dec = (x: number): string => String(x).replace('.', t('newGame.decimal'));
 
 // Частка у відсотках: 0.05 → «5%», 0.95 → «95%».
 export function pct(x: number): string {
@@ -58,14 +62,14 @@ export function pct(x: number): string {
 // п29.9 (ADR-0243): «Важка броня» (колишня «Композитна»): броня і −AP; з поточними AP оперативника — «(AP 10 → 8)».
 export function armorEffect(currentMaxAp?: number): string {
   // «+1 броні» — поверх «Панцира» сержанта виходить 2 (аудит PR #618)
-  const base = '+' + HEAVY_ARMOR + ' броні (−' + HEAVY_ARMOR + ' від кожного влучання); −' + HEAVY_ARMOR_AP_PENALTY + ' AP';
-  return currentMaxAp === undefined ? base : base + ' (AP ' + currentMaxAp + ' → ' + (currentMaxAp - HEAVY_ARMOR_AP_PENALTY) + ')';
+  const base = t('fx.armor', { armor: HEAVY_ARMOR, pen: HEAVY_ARMOR_AP_PENALTY });
+  return currentMaxAp === undefined ? base : base + t('fx.apChange', { from: currentMaxAp, to: currentMaxAp - HEAVY_ARMOR_AP_PENALTY });
 }
 
 // п29.9 (ADR-0243): «Легка броня»: +HP і +AP; з поточними AP — «(AP 10 → 12)».
 export function lightArmorEffect(currentMaxAp?: number): string {
-  const base = '+' + LIGHT_ARMOR_HP_BONUS + ' макс. HP, +' + LIGHT_ARMOR_AP_BONUS + ' AP';
-  return currentMaxAp === undefined ? base : base + ' (AP ' + currentMaxAp + ' → ' + (currentMaxAp + LIGHT_ARMOR_AP_BONUS) + ')';
+  const base = t('fx.lightArmor', { hp: LIGHT_ARMOR_HP_BONUS, ap: LIGHT_ARMOR_AP_BONUS });
+  return currentMaxAp === undefined ? base : base + t('fx.apChange', { from: currentMaxAp, to: currentMaxAp + LIGHT_ARMOR_AP_BONUS });
 }
 
 // п29.10 (ADR-0244; 283 (а)): «AP X → Y» — від AP бійця без броні: максимум AP мінус надбавка легкої / плюс штраф
@@ -76,65 +80,51 @@ export function bareMaxAp(soldier: Pick<Unit, 'maxAp'>, eq?: Pick<SoldierEquipme
 
 // п29.9 (ADR-0243): протокол броні відкриває обидва види; п29.10 (ADR-0244) — «Кузня» показує обидва, текст — теж
 // (до п29.10 — лише важку, аудит PR #618); тексти шашки й глушника (числа — з констант ядра)
-export const ARMOR_PROJECT_EFFECT =
-  'Відкриває «Важку броню» (−' +
-  HEAVY_ARMOR +
-  ' від кожного влучання, −' +
-  HEAVY_ARMOR_AP_PENALTY +
-  ' AP) і «Легку броню» (' +
-  lightArmorEffect() +
-  ')';
-const SMOKE_EFFECT = 'Хмара хрестом на ' + SMOKE_TURNS + ' ходи закриває огляд обом сторонам; одна на бій';
-const JAMMER_EFFECT = 'Голем і трутні в радіусі ' + JAM_RADIUS + ' пропускають хід; один на бій';
-const JAMMER_PROJECT_EFFECT = 'Відкриває «Глушник» у «Кузні»';
+// п55.4а (Т.529): тексти — функціями (сталі з `t()` обчислились би до вибору мови)
+export const armorProjectEffect = (): string =>
+  t('fx.armorProject', { armor: HEAVY_ARMOR, pen: HEAVY_ARMOR_AP_PENALTY, light: lightArmorEffect() });
+const smokeEffect = (): string => t('fx.smoke', { n: SMOKE_TURNS });
+const jammerEffect = (): string => t('fx.jammer', { r: JAM_RADIUS });
 
 // «Кібернетичне око»: +5% точності з капом; з поточною точністю — «(60% → 65%)».
 export function opticsEffect(currentAccuracy?: number): string {
-  const base = '+' + pct(OPTICS_ACCURACY_BONUS) + ' точності';
-  const cap = ' (кап ' + pct(HIT_CHANCE_CAP) + ')';
+  const base = t('fx.optics', { pct: pct(OPTICS_ACCURACY_BONUS) });
+  const cap = t('fx.opticsCap', { cap: pct(HIT_CHANCE_CAP) });
   if (currentAccuracy === undefined) return base + cap;
-  return base + ' (' + pct(currentAccuracy) + ' → ' + pct(Math.min(HIT_CHANCE_CAP, currentAccuracy + OPTICS_ACCURACY_BONUS)) + ')' + cap;
+  return (
+    base +
+    t('fx.opticsNow', { from: pct(currentAccuracy), to: pct(Math.min(HIT_CHANCE_CAP, currentAccuracy + OPTICS_ACCURACY_BONUS)) }) +
+    cap
+  );
 }
 
 // «Регенеративний гель» (витратник): лікує +3 HP (4 AP), ціль поруч, по одній на місцію.
 export function medkitEffect(): string {
-  return 'лікує +' + HEAL_AMOUNT + ' HP (' + HEAL_AP_COST + ' AP), по одній на місію';
+  return t('fx.medkit', { hp: HEAL_AMOUNT, ap: HEAL_AP_COST });
 }
 
 // «Імпульсна граната» (витратник): пошкодження 3–5, дальність 6, зона хреста,
 // уражає і своїх, 4 AP, по одній на місію.
 export function grenadeEffect(): string {
-  return (
-    'пошкодження ' +
-    GRENADE_DAMAGE[0] +
-    '–' +
-    GRENADE_DAMAGE[1] +
-    ' · дальність ' +
-    GRENADE_RANGE +
-    ' · зона хреста · уражає і своїх · ' +
-    GRENADE_AP_COST +
-    ' AP · по одній на місію'
-  );
+  return t('fx.grenade', { min: GRENADE_DAMAGE[0], max: GRENADE_DAMAGE[1], range: GRENADE_RANGE, ap: GRENADE_AP_COST });
 }
 
 // «Розширення лабораторії»: слоти 2 → 3 (константи research.ts).
 export function labSlotsEffect(): string {
   const n = MAX_LAB_SLOTS - BASE_LAB_SLOTS;
-  return (
-    '+' + n + ' слот' + (n === 1 ? '' : n < 5 ? 'и' : 'ів') + ' лабораторії техномагії (' + BASE_LAB_SLOTS + ' → ' + MAX_LAB_SLOTS + ')'
-  );
+  return t('fx.labSlots', { n, from: BASE_LAB_SLOTS, to: MAX_LAB_SLOTS });
 }
 
 // «Гарматний модуль перехоплювача»: +2 пошкодження за раунд повітряного бою (intercept.ts).
 export function gunModuleEffect(): string {
-  return '+' + GUN_MODULE_DAMAGE + ' пошкодження за раунд повітряного бою';
+  return t('fx.gunModule', { n: GUN_MODULE_DAMAGE });
 }
 
 // п22.4 (ADR-0186, рішення власника «Як у кандидатах»): «Загін — 4 бійці замість 3» /
 // «Загін — 5 бійців замість 4» — числа з порядку SQUAD_PROJECTS і BASE_SQUAD_SIZE.
 export function squadProjectEffect(id: SquadProjectId): string {
   const n = BASE_SQUAD_SIZE + SQUAD_PROJECTS.findIndex((p) => p.id === id) + 1;
-  return 'Загін — ' + n + (n < 5 ? ' бійці' : ' бійців') + ' замість ' + (n - 1);
+  return t('fx.squad', { n, prev: n - 1 });
 }
 
 // Ефект протоколу дослідження ДО старту; soldier — звідки береться «зараз»
@@ -142,7 +132,7 @@ export function squadProjectEffect(id: SquadProjectId): string {
 export function projectEffect(id: ProjectId, soldier?: Unit): string {
   switch (id) {
     case 'armor':
-      return ARMOR_PROJECT_EFFECT;
+      return armorProjectEffect();
     case 'optics':
       return opticsEffect(soldier?.firingAccuracy);
     case 'medkit':
@@ -172,146 +162,104 @@ export function projectEffect(id: ProjectId, soldier?: Unit): string {
 
 // п18.2 (рішення власника «А. Повні», ADR-0154): ефекти ключових протоколів і заряду.
 // Показ у панелях — UI п18.5 (до нього ключові протоколи й заряд у панелях сховано).
-const KEY_PROJECT_EFFECTS: Record<KeyProjectId, string> = {
-  'rift-anatomy': 'Відкриває «Пробивний заряд» у «Кузні»',
-  // п23.6 (кандидат 225 б): з бонусом «Шпилів» (ADR-0193) обидва числа на SPIRES_RADAR_BONUS більші
-  'gate-bearing':
-    'Радар вузла — ' +
-    RADAR_RANGE_WIDE +
-    ' клітинок замість ' +
-    RADAR_RANGE_BASE +
-    ' (з бонусом «Шпилів» — ' +
-    (RADAR_RANGE_WIDE + SPIRES_RADAR_BONUS) +
-    ' замість ' +
-    (RADAR_RANGE_BASE + SPIRES_RADAR_BONUS) +
-    // п30.5 (289 (б); ADR-0248): у покровителя-«Шпилів» бонус подвоєний
-    ', покровитель — ' +
-    (RADAR_RANGE_WIDE + 2 * SPIRES_RADAR_BONUS) +
-    ' замість ' +
-    (RADAR_RANGE_BASE + 2 * SPIRES_RADAR_BONUS) +
-    ')',
-  'gate-key': 'Відкриває «Браму Розриву» і дві турелі бази',
-};
-const BREACH_CHARGE_EFFECT = 'Атака по броньованій цілі — без броні (один раз)';
+function keyEffect(id: KeyProjectId): string {
+  if (id === 'rift-anatomy') return t('fx.riftAnatomy');
+  if (id === 'gate-key') return t('fx.gateKey');
+  // п23.6 (кандидат 225 б): з бонусом «Шпилів» (ADR-0193) обидва числа на SPIRES_RADAR_BONUS більші;
+  // п30.5 (289 (б); ADR-0248): у покровителя-«Шпилів» бонус подвоєний
+  return t('fx.gateBearing', {
+    wide: RADAR_RANGE_WIDE,
+    base: RADAR_RANGE_BASE,
+    wide2: RADAR_RANGE_WIDE + SPIRES_RADAR_BONUS,
+    base2: RADAR_RANGE_BASE + SPIRES_RADAR_BONUS,
+    wide3: RADAR_RANGE_WIDE + 2 * SPIRES_RADAR_BONUS,
+    base3: RADAR_RANGE_BASE + 2 * SPIRES_RADAR_BONUS,
+  });
+}
 
 // п20.4 (ADR-0168): ефект протоколу й виробу зброї — числа з каталогу WEAPONS (weapons.ts); режим — єдиний (`only`).
-const WEAPON_MODE_NAMES: Record<ShotMode, string> = { snap: '«Швидкий»', aimed: '«Прицільний»', auto: '«Черга»' };
+const MODE_KEY = { snap: 'fx.mode.snap', aimed: 'fx.mode.aimed', auto: 'fx.mode.auto' } as const satisfies Record<ShotMode, Key>;
 export function weaponEffect(id: WeaponId): string {
   const w = WEAPONS[id];
   // п29.8 (ADR-0242): «Гейзер» — струмінь замість пострілу; «Грім» — снаряди по площі понад постріл «Гарта»
-  if (w.jet)
-    return (
-      'Струмінь ' +
-      w.range +
-      ' кл. по лінії: шкода ' +
-      w.damage[0] +
-      '–' +
-      w.damage[1] +
-      ' усім, і своїм; броня — мінус; ' +
-      w.jet.apCost +
-      ' AP'
-    );
+  if (w.jet) return t('fx.jet', { range: w.range, min: w.damage[0], max: w.damage[1], ap: w.jet.apCost });
   if (w.launcher)
-    return (
-      'Снаряд по площі (хрест): шкода ' +
-      GRENADE_DAMAGE[0] +
-      '–' +
-      GRENADE_DAMAGE[1] +
-      ' усім, і своїм; дальність ' +
-      w.launcher.range +
-      ', ' +
-      w.launcher.apCost +
-      ' AP, ' +
-      w.launcher.ammo +
-      ' на бій; постріл — як «Гарт»'
-    );
+    return t('fx.launcher', {
+      min: GRENADE_DAMAGE[0],
+      max: GRENADE_DAMAGE[1],
+      range: w.launcher.range,
+      ap: w.launcher.apCost,
+      ammo: w.launcher.ammo,
+    });
   const m = w.only?.[0];
   const mode =
     m === undefined
-      ? 'усі три режими'
-      : 'лише ' +
-        WEAPON_MODE_NAMES[m] +
-        ' — ' +
-        w.modes[m].apCost +
-        ' AP, ×' +
-        String(w.modes[m].accuracyMod).replace('.', ',') +
-        (w.modes[m].shots > 1 ? ', ' + w.modes[m].shots + ' кулі' : '');
-  return 'Шкода ' + w.damage[0] + '–' + w.damage[1] + ', дальність ' + w.range + '; ' + mode;
+      ? t('fx.allModes')
+      : t('fx.onlyMode', { mode: t(MODE_KEY[m]), ap: w.modes[m].apCost, mult: dec(w.modes[m].accuracyMod) }) +
+        (w.modes[m].shots > 1 ? t('fx.bullets', { n: w.modes[m].shots }) : '');
+  return t('fx.weapon', { min: w.damage[0], max: w.damage[1], range: w.range, mode });
 }
 
 // п29.8 (ADR-0242): протокол і модулі до зброї (тексти — до UI п29.10; числа з констант ядра).
-export const WEAPON_MODS_EFFECT = 'Приціл, магазин і ствол у «Кузні»: один модуль на зброю';
-export const WEAPON_MOD_EFFECTS: Readonly<Record<WeaponModId, string>> = {
-  scope: '+' + String(SCOPE_ACCURACY).replace('.', ',') + ' точності пострілу',
-  mag: '+1 куля черги «Граду» чи +1 снаряд «Грому»',
-  'long-barrel': '+' + BARREL_RANGE + ' дальності; струмінь «Гейзера» +1 клітинка',
-};
+export const weaponModsEffect = (): string => t('fx.weaponMods');
+export function weaponModEffect(id: WeaponModId): string {
+  if (id === 'scope') return t('fx.mod.scope', { n: dec(SCOPE_ACCURACY) });
+  return id === 'mag' ? t('fx.mod.mag') : t('fx.mod.barrel', { n: BARREL_RANGE });
+}
 
 function keyProjectEffect(id: KeyProjectId | ForgeWeaponId | 'weapon-mods' | 'jammer'): string {
-  if (id === 'weapon-mods') return WEAPON_MODS_EFFECT;
-  if (id === 'jammer') return JAMMER_PROJECT_EFFECT;
-  return isForgeWeapon(id) ? weaponEffect(id) : KEY_PROJECT_EFFECTS[id];
+  if (id === 'weapon-mods') return weaponModsEffect();
+  if (id === 'jammer') return t('fx.jammerProject');
+  return isForgeWeapon(id) ? weaponEffect(id) : keyEffect(id);
 }
 
 // Ефект предмета «Кузні» ДО замовлення (механіка витратників — у підказках).
 // п22.5 (ADR-0187): витратники казана — тексти до UI п22.7 (числа з констант ядра).
-const STIM_EFFECT = 'Дія без AP: +' + STIM_AP_BONUS + ' AP цього ходу; один на бій';
-const SHIELD_EFFECT = 'Сам поглинає перше влучання будь-якої шкоди; один на бій';
-// п22.7 (ADR-0189, рішення власника «А. «Еліксир чемпіона»»): обидва ефекти в одному витратнику
-const ELIXIR_EFFECT = '«Стимулятор» (+' + STIM_AP_BONUS + ' AP за 0 AP) і «Щит» разом; один на бій';
+// п22.7 (ADR-0189, рішення власника «А. «Еліксир чемпіона»»): обидва ефекти в одному витратнику («fx.elixir»)
 // п29.10 (283 (а)): eq — екіпірування soldier: броня — «AP X → Y» від AP без броні (bareMaxAp)
 export function itemEffect(id: ItemId, soldier?: Unit, eq?: SoldierEquipment): string {
-  if (id === 'stim') return STIM_EFFECT;
-  if (id === 'shield') return SHIELD_EFFECT;
-  if (id === 'elixir') return ELIXIR_EFFECT;
-  if (id === 'smoke') return SMOKE_EFFECT; // п29.9 (ADR-0243)
-  if (id === 'jammer') return JAMMER_EFFECT;
+  if (id === 'stim') return t('fx.stim', { n: STIM_AP_BONUS });
+  if (id === 'shield') return t('fx.shield');
+  if (id === 'elixir') return t('fx.elixir', { n: STIM_AP_BONUS });
+  if (id === 'smoke') return smokeEffect(); // п29.9 (ADR-0243)
+  if (id === 'jammer') return jammerEffect();
   if (id === 'armor') return armorEffect(soldier === undefined ? undefined : bareMaxAp(soldier, eq));
   if (id === 'light-armor') return lightArmorEffect(soldier === undefined ? undefined : bareMaxAp(soldier, eq));
-  if (isWeaponMod(id)) return WEAPON_MOD_EFFECTS[id];
-  return id === 'breach-charge' ? BREACH_CHARGE_EFFECT : projectEffect(id, soldier);
+  if (isWeaponMod(id)) return weaponModEffect(id);
+  return id === 'breach-charge' ? t('fx.breach') : projectEffect(id, soldier);
 }
 
 // T.39: «простий» текст ефекту для картки протоколу в панелі «Дослідження»
 // (тексти затверджені в плані Т.39): числа — з тих самих констант ядра;
 // «зараз → стане» — від першого оперативника загону (як у projectEffect),
 // без ростеру — без порівняння.
-const NUM_NOM: Record<number, string> = { 1: 'Один', 2: 'Два', 3: 'Три', 4: 'Чотири', 5: "П'ять" };
-const NUM_GEN: Record<number, string> = { 1: 'одного', 2: 'двох', 3: 'трьох', 4: 'чотирьох', 5: "п'ятьох" };
+const NUM_NOM = ['num.nom.1', 'num.nom.2', 'num.nom.3', 'num.nom.4', 'num.nom.5'] as const;
+const NUM_GEN = ['num.gen.1', 'num.gen.2', 'num.gen.3', 'num.gen.4', 'num.gen.5'] as const;
+const numWord = (keys: readonly Key[], n: number): string => {
+  const k = keys.at(n - 1);
+  return k === undefined ? String(n) : t(k);
+};
 
 export function plainProjectEffect(id: ProjectId, soldier?: Unit): string {
   switch (id) {
     case 'armor':
-      // п29.10 (ADR-0244): обидва види, як ARMOR_PROJECT_EFFECT
-      return (
-        'Важка броня: −' +
-        HEAVY_ARMOR +
-        ' від кожного влучання і −' +
-        HEAVY_ARMOR_AP_PENALTY +
-        ' AP; легка: +' +
-        LIGHT_ARMOR_HP_BONUS +
-        ' макс. HP і +' +
-        LIGHT_ARMOR_AP_BONUS +
-        ' AP'
-      );
+      // п29.10 (ADR-0244): обидва види, як armorProjectEffect
+      return t('plain.armor', { armor: HEAVY_ARMOR, pen: HEAVY_ARMOR_AP_PENALTY, hp: LIGHT_ARMOR_HP_BONUS, ap: LIGHT_ARMOR_AP_BONUS });
     case 'optics':
       return soldier === undefined
-        ? 'Точність оперативника з оком — +' + Math.round(OPTICS_ACCURACY_BONUS * 100) + ' %'
-        : 'Точність оперативника з оком — ' +
-            Math.round(Math.min(HIT_CHANCE_CAP, soldier.firingAccuracy + OPTICS_ACCURACY_BONUS) * 100) +
-            ' % замість ' +
-            Math.round(soldier.firingAccuracy * 100) +
-            ' %';
+        ? t('plain.optics', { n: Math.round(OPTICS_ACCURACY_BONUS * 100) })
+        : t('plain.opticsNow', {
+            to: Math.round(Math.min(HIT_CHANCE_CAP, soldier.firingAccuracy + OPTICS_ACCURACY_BONUS) * 100),
+            from: Math.round(soldier.firingAccuracy * 100),
+          });
     case 'medkit':
-      return 'Лікує ' + HEAL_AMOUNT + ' HP за ' + HEAL_AP_COST + ' AP; одна штука на місію';
+      return t('plain.medkit', { hp: HEAL_AMOUNT, ap: HEAL_AP_COST });
     case 'grenade':
-      return (
-        'Пошкодження ' + GRENADE_DAMAGE[0] + '–' + GRENADE_DAMAGE[1] + ' у зоні хреста, дальність ' + GRENADE_RANGE + '; зачіпає і своїх'
-      );
+      return t('plain.grenade', { min: GRENADE_DAMAGE[0], max: GRENADE_DAMAGE[1], range: GRENADE_RANGE });
     case 'lab-extension':
-      return NUM_NOM[MAX_LAB_SLOTS] + ' протоколи в роботі одночасно замість ' + NUM_GEN[BASE_LAB_SLOTS];
+      return t('plain.lab', { nom: numWord(NUM_NOM, MAX_LAB_SLOTS), gen: numWord(NUM_GEN, BASE_LAB_SLOTS) });
     case 'gun-module':
-      return 'Перехоплювач завдає на ' + GUN_MODULE_DAMAGE + ' пошкодження більше за раунд';
+      return t('plain.gun', { n: GUN_MODULE_DAMAGE });
     case 'tac-net-1':
     case 'tac-net-2':
       return squadProjectEffect(id);

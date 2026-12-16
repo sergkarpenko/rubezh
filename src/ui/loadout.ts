@@ -22,7 +22,7 @@ import { ALL_FORGE_WEAPONS, WEAPON_MOD_IDS, moduleFits, type WeaponId, type Weap
 import type { Party } from '../core/save';
 import { missionBonus } from '../core/economy';
 import { regionOf, type RegionId } from '../core/regions';
-import { WEAPON_MOD_EFFECTS, armorEffect, bareMaxAp, lightArmorEffect, weaponEffect } from './effects';
+import { armorEffect, bareMaxAp, lightArmorEffect, weaponEffect, weaponModEffect } from './effects';
 import { EQUIP_ITEMS } from './panels';
 import { incidentTitle } from './incidents-panel';
 import { regionName } from './text';
@@ -234,7 +234,7 @@ export function loadoutHtml(party: Party, squad: readonly Unit[], brief: Mission
         return button(
           weaponPickId(s, p),
           weaponText(w) + (p.mod !== undefined ? ' · ' + itemText(p.mod) : ''),
-          weaponEffect(w) + (p.mod !== undefined ? '; ' + WEAPON_MOD_EFFECTS[p.mod] : '') + store,
+          weaponEffect(w) + (p.mod !== undefined ? '; ' + weaponModEffect(p.mod) : '') + store,
           ' class="lo-weapon" aria-pressed="' + held + '"',
           weaponIconHtml(w, LOADOUT_WEAPON_W, 'wpn-icon', true) // п20.5: іконка зброї перед назвою (ADR-0169)
         );
@@ -248,7 +248,7 @@ export function loadoutHtml(party: Party, squad: readonly Unit[], brief: Mission
           '',
           itemText(m) +
             ': ' +
-            WEAPON_MOD_EFFECTS[m] +
+            weaponModEffect(m) +
             (eq?.mod === m ? t('loadout.unequip') : t('loadout.inStore', { n: party.workshop.store[m] })),
           ' class="lo-weapon lo-pic" aria-pressed="' + (eq?.mod === m) + '"',
           pic(m)

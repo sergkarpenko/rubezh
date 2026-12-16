@@ -32,7 +32,10 @@ import { FACE_ORDER, LOOK_AS } from '../core/render-core';
 import { coverMenuLine } from './cover-ui';
 import { NEST_EVERY } from '../core/mission';
 import { objectiveOf } from '../core/objective';
-import { broodEffect, broodName, type BroodId } from '../core/broods';
+import type { BroodId } from '../core/broods';
+import { broodEffectText, broodText, unitNameText, weaponNameText } from './core-names';
+import { lang, t, type Key } from './i18n';
+import { BATTLE_UK } from './i18n/uk/battle';
 import unitAtlasUrl from '../../assets/units-atlas.png';
 import enemyPortraitsUrl from '../../assets/enemy-portraits.png';
 
@@ -80,14 +83,15 @@ export interface EnemyMenuView {
 
 // Порядок кнопок — як плитки й клавіші 1–3
 export const MENU_SHOTS: readonly ShotMode[] = ['snap', 'aimed', 'auto'];
-const SHOT_LABEL: Record<ShotMode, string> = { snap: 'Швидкий', aimed: 'Прицільний', auto: 'Черга' };
-const BLOCK_TEXT: Record<Exclude<MenuBlock, null>, string> = {
-  mode: 'немає в зброї', // п20.4: той самий підпис, що на плитці режиму
-  ap: 'мало AP',
-  range: 'далеко',
-  los: 'немає лінії',
-  none: 'без гранат', // той самий підпис, що на плитці гранати
-};
+const SHOT_LABEL = { snap: 'tb.snap', aimed: 'tb.aimed', auto: 'tb.auto' } as const satisfies Record<ShotMode, Key>;
+// п20.4: «немає в зброї» — той самий підпис, що на плитці режиму; «без гранат» — що на плитці гранати
+const BLOCK_TEXT = {
+  mode: 'em.block.mode',
+  ap: 'em.block.ap',
+  range: 'em.block.range',
+  los: 'em.block.los',
+  none: 'em.block.none',
+} as const satisfies Record<Exclude<MenuBlock, null>, Key>;
 
 // п23.5: лічильник покликаних якорем — з мети бою «Якір»; в іншому бою — null
 function anchorView(state: GameState): EnemyMenuView['anchor'] {
@@ -103,12 +107,12 @@ export function enemyMenuView(state: GameState, target: Unit, shooter: Unit | un
     name: target.name,
     hp: target.hp,
     maxHp: target.maxHp,
-    weapon: w.name,
+    weapon: weaponNameText(w.name),
     damage: w.damage,
     weaponRange: w.range,
     only: w.only?.length === 1 ? w.only[0] : null,
     armor: target.armor ?? 0,
-    brood: target.brood === undefined ? null : { id: target.brood, name: broodName(target) ?? '', effect: broodEffect(target) ?? '' },
+    brood: target.brood === undefined ? null : { id: target.brood, name: broodText(target.brood), effect: broodEffectText(target) ?? '' },
     champion: target.champion === true,
     dmgBonus: target.dmgBonus ?? 0,
     anchor: target.anchor === true ? anchorView(state) : null,
@@ -140,7 +144,7 @@ export function enemyMenuView(state: GameState, target: Unit, shooter: Unit | un
             : null;
     return {
       mode,
-      label: SHOT_LABEL[mode],
+      label: t(SHOT_LABEL[mode]),
       ap: p.apCost,
       chancePct: Math.round(calculateHitChance(shooter, mode, cover, target.evade, shotBonus(state, shooter)) * 100), // п20.2: з укриттям цілі; п22.6: «Тінь»
       shots: p.shots,
@@ -172,7 +176,7 @@ function hpColor(hp: number, maxHp: number): string {
 // кнопка — два рядки: назва і «AP · шанс»; недоступна — вимкнена, замість другого рядка причина
 // (кнопка вузька: 88 px тексту — виміри Т.131 з DejaVu Sans)
 function button(action: string, label: string, ap: number, chance: string, block: MenuBlock): string {
-  const meta = block === null ? ap + ' AP · ' + chance : BLOCK_TEXT[block];
+  const meta = block === null ? ap + ' AP · ' + chance : t(BLOCK_TEXT[block]);
   return (
     '<button type="button" data-act="' +
     action +
@@ -241,78 +245,61 @@ function broodLine(v: EnemyMenuView): string {
     '<div class="em-line em-brood" data-brood="' +
     v.brood.id +
     '">' +
-    (v.champion ? '♛ Чемпіон · ' : '') +
-    'Виводок «' +
-    esc(v.brood.name) +
-    '»' +
+    (v.champion ? t('em.champion') : '') +
+    esc(t('em.brood', { name: v.brood.name })) +
     (v.brood.effect !== '' ? ': ' + esc(v.brood.effect) : '') + // демон — лише вигляд, без особливості
     '</div>'
   );
 }
 
 // п51.3 (ADR-0291; рішення власника карткою п51.3): рядок картки кур'єра замість шкоди
-export const COURIER_MENU_LINE = 'Не атакує · біжить до розлому';
+// (сталі `COURIER_MENU_LINE`, `INTENT_TEXT` — український рядок для тестів; на екрані — `t()`, п55.2)
+export const COURIER_MENU_LINE = BATTLE_UK['em.courier'];
 
 // п23.6 (ADR-0197): обличчя якоря — вир кодом (CSS), без бюста з атласа
 export const ANCHOR_FACE_STYLE =
   'background:radial-gradient(circle,#ffd1e6 0 18%,#ff2e88 19% 34%,#2a1030 35% 52%,#c45cff 53% 60%,#14141e 61%)';
 function weaponLine(v: EnemyMenuView): string {
   // п29.5 (ADR-0239): вузол щита — без зброї; матка — нерухома, кличе зграю; Вартовий — промінь по лінії
-  if (v.node) return '<div class="em-line em-anchor">Нерухомий, не стріляє · тримає щит Вартового Серця</div>';
-  if (v.courier) return '<div class="em-line em-anchor">' + COURIER_MENU_LINE + '</div>'; // п51.3 (ADR-0291)
+  if (v.node) return '<div class="em-line em-anchor">' + t('em.node') + '</div>';
+  if (v.courier) return '<div class="em-line em-anchor">' + t('em.courier') + '</div>'; // п51.3 (ADR-0291)
   const boss =
     v.kind === 'queen'
-      ? '<div class="em-line">Нерухома · кличе зграю кожні ' + NEST_EVERY + ' ходи, лютуючи — щоходу</div>'
+      ? '<div class="em-line">' + t('em.queen', { n: NEST_EVERY }) + '</div>'
       : v.kind === 'warden'
-        ? '<div class="em-line">Промінь б’є всіх бійців на лінії</div>'
+        ? '<div class="em-line">' + t('em.warden') + '</div>'
         : v.kind === 'avatar' // п30.8 (ADR-0253)
-          ? '<div class="em-line">Промінь б’є всіх бійців на лінії · «Хвиля Голосу» кожні ' +
-            VOICE_EVERY +
-            ' ходи: −' +
-            VOICE_DAMAGE +
-            ' кожному, кого бачить, лютуючи — щоходу</div>'
+          ? '<div class="em-line">' + t('em.avatar', { n: VOICE_EVERY, dmg: VOICE_DAMAGE }) + '</div>'
           : '';
   if (v.anchor !== null)
     return (
-      '<div class="em-line em-anchor">Нерухомий, не стріляє · кличе демона кожні ' +
-      v.anchor.every +
-      ' ходи (' +
-      v.anchor.called +
-      ' з ' +
-      v.anchor.max +
-      ')</div>'
+      '<div class="em-line em-anchor">' + t('em.anchor', { every: v.anchor.every, called: v.anchor.called, max: v.anchor.max }) + '</div>'
     );
   // п29.3 (ADR-0237 п. 2): заклинач не стріляє — замість шкоди його чари
   if (v.kind === 'caster')
-    return (
-      '<div class="em-line">Не стріляє · «Оберіг» ' +
-      WARD_AMOUNT +
-      ' і лікування +' +
-      MEND_AMOUNT +
-      ' своїм на ' +
-      CAST_RANGE +
-      ' клітинок</div>'
-    );
+    return '<div class="em-line">' + t('em.caster', { ward: WARD_AMOUNT, mend: MEND_AMOUNT, range: CAST_RANGE }) + '</div>';
   return (
     boss +
     '<div class="em-line" title="«' +
     esc(v.weapon) +
-    '»">Шкода ' +
-    (v.damage[0] + v.dmgBonus) +
-    '–' +
-    (v.damage[1] + v.dmgBonus) +
-    (v.weaponRange === 1 ? ' · впритул' : ' · дальність ' + v.weaponRange) +
+    '»">' +
+    t('em.damage', { min: v.damage[0] + v.dmgBonus, max: v.damage[1] + v.dmgBonus }) +
+    (v.weaponRange === 1 ? t('em.melee') : t('em.range', { n: v.weaponRange })) +
     '</div>'
   );
 }
 
 // п26.5 (ADR-0217): рядок стану під шкодою — той самий намір, що значок над ворогом
-export const INTENT_TEXT: Record<'watch' | 'retreat', string> = {
-  watch: '◉ У дозорі: стріляє по тих, хто рухається в його огляді',
-  retreat: '↩ Відступає: поранений, ховається за укриття',
-};
+const INTENT_KEY = { watch: 'em.watch', retreat: 'em.retreat' } as const satisfies Record<'watch' | 'retreat', Key>;
+export const INTENT_TEXT: Record<'watch' | 'retreat', string> = { watch: BATTLE_UK['em.watch'], retreat: BATTLE_UK['em.retreat'] };
+// «Лише прицільний»: українською назва режиму малою (як було), англійською — як на плитці («Aimed only»)
+function onlyLine(mode: ShotMode): string {
+  const name = t(SHOT_LABEL[mode]);
+  return t('em.only', { mode: lang() === 'uk' ? name.toLowerCase() : name });
+}
+
 function intentLine(v: EnemyMenuView): string {
-  return v.intent.map((k) => '<div class="em-line em-intent" data-intent="' + k + '">' + INTENT_TEXT[k] + '</div>').join('');
+  return v.intent.map((k) => '<div class="em-line em-intent" data-intent="' + k + '">' + t(INTENT_KEY[k]) + '</div>').join('');
 }
 
 export function enemyMenuHtml(v: EnemyMenuView): string {
@@ -328,7 +315,7 @@ export function enemyMenuHtml(v: EnemyMenuView): string {
     ' style="' +
     (v.anchor !== null || v.node ? ANCHOR_FACE_STYLE : enemyFaceStyle(v.kind, v.name)) +
     '"></span><span class="em-name">' +
-    esc(v.name) +
+    esc(unitNameText(v.name)) +
     '</span><span class="em-hpn">HP ' +
     v.hp +
     '/' +
@@ -342,14 +329,14 @@ export function enemyMenuHtml(v: EnemyMenuView): string {
     broodLine(v) +
     weaponLine(v) +
     intentLine(v) +
-    (v.ward > 0 ? '<div class="em-line em-ward">◈ «Оберіг»: поглине ще ' + v.ward + '</div>' : '') + // п29.3
-    (v.shielded ? '<div class="em-line em-ward">◈ Щит: шкоди не бере, поки стоять вузли щита</div>' : ''); // п29.5
+    (v.ward > 0 ? '<div class="em-line em-ward">' + t('em.ward', { n: v.ward }) + '</div>' : '') + // п29.3
+    (v.shielded ? '<div class="em-line em-ward">' + t('em.shielded') + '</div>' : ''); // п29.5
   // п17.2: рядок єдиного режиму — для зброї на відстані (удар гончака вже «впритул»)
-  if (v.only !== null && v.weaponRange > 1) html += '<div class="em-line">Лише ' + SHOT_LABEL[v.only].toLowerCase() + '</div>';
-  if (v.armor > 0) html += '<div class="em-line">Броня ' + v.armor + ': −' + v.armor + ' від влучання</div>';
+  if (v.only !== null && v.weaponRange > 1) html += '<div class="em-line">' + onlyLine(v.only) + '</div>';
+  if (v.armor > 0) html += '<div class="em-line">' + t('em.armor', { n: v.armor }) + '</div>';
   const s = v.shooter;
-  if (s === null) return html + '<div class="em-line em-hint">Виберіть бійця — тоді постріли.</div>';
-  html += '<div class="em-line">Відстань ' + s.dist + '</div>';
+  if (s === null) return html + '<div class="em-line em-hint">' + t('em.pickShooter') + '</div>';
+  html += '<div class="em-line">' + t('em.dist', { n: s.dist }) + '</div>';
   // п20.5 (рішення власника «А. З множником»): рядок укриття цілі від обраного бійця
   const coverLine = coverMenuLine(s.cover);
   if (coverLine !== null) html += '<div class="em-line em-cover" data-cover="' + s.cover + '">' + coverLine + '</div>';
@@ -357,7 +344,7 @@ export function enemyMenuHtml(v: EnemyMenuView): string {
   for (const shot of s.shots) {
     html += button(shot.mode, shot.label, shot.ap, (shot.shots > 1 ? shot.shots + '×' : '') + '~' + shot.chancePct + '%', shot.block);
   }
-  html += button('grenade', 'Граната', GRENADE_AP_COST, 'зона', s.grenade);
+  html += button('grenade', t('tb.grenade'), GRENADE_AP_COST, t('em.zone'), s.grenade);
   return html + '</div>';
 }
 

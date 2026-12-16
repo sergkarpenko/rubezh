@@ -13,7 +13,6 @@ import {
   type GameState,
 } from '../core/combat';
 import {
-  BRANCH_EFFECTS,
   branchOptions,
   rankOf,
   ROLE_RANK,
@@ -25,7 +24,8 @@ import {
   type SoldierCareer,
 } from '../core/career';
 import { iconSvgHtml, type IconName } from './icons';
-import { branchText, callsignText, rankText } from './core-names';
+import { branchFxText, branchText, callsignText, rankText } from './core-names';
+import { t } from './i18n';
 
 export interface RoleInfo {
   name: string; // «Штурмовик»
@@ -37,48 +37,45 @@ export interface RoleInfo {
   desc: string; // опис дії у вікні вибору (рішення власника «А»)
 }
 
-const num = (x: number): string => String(x).replace('.', ',');
+const num = (x: number): string => String(x).replace('.', t('newGame.decimal'));
+
+// п55.4а (Т.529): назви й описи — гетерами (мовою інтерфейсу на мить звертання, а не імпорту)
+function roleInfo(role: BattleRole, glyph: string, icon: IconName, ap: number): RoleInfo {
+  return {
+    get name() {
+      return t(`role.${role}.name`);
+    },
+    get action() {
+      return t(`role.${role}.action`);
+    },
+    get tile() {
+      return t(`role.${role}.tile`);
+    },
+    glyph,
+    icon,
+    ap,
+    get desc() {
+      return roleDesc(role);
+    },
+  };
+}
 
 export const ROLE_INFO: Record<BattleRole, RoleInfo> = {
-  assault: {
-    name: 'Штурмовик',
-    action: 'Ривок',
-    tile: 'Ривок',
-    glyph: '»',
-    icon: 'dash',
-    ap: 0,
-    desc: roleDesc('assault'),
-  },
-  sniper: {
-    name: 'Снайпер',
-    action: 'Точний постріл',
-    tile: 'Точний',
-    glyph: '◎',
-    icon: 'precise',
-    ap: PRECISE_AP_COST,
-    desc: sniperDesc(),
-  },
-  medic: {
-    name: 'Медик',
-    action: 'Польова допомога',
-    tile: 'Допомога',
-    glyph: '✚',
-    icon: 'aid',
-    ap: FIELD_AID_AP_COST,
-    desc: roleDesc('medic'),
-  },
+  assault: roleInfo('assault', '»', 'dash', 0),
+  sniper: roleInfo('sniper', '◎', 'precise', PRECISE_AP_COST),
+  medic: roleInfo('medic', '✚', 'aid', FIELD_AID_AP_COST),
 };
 
 // п22.2 (ADR-0183): опис «Точного пострілу» з множником спеціалізації («Мисливець» — ×2).
 // п22.2: опис дії ролі з числом спеціалізації (без спеціалізації — `ROLE_INFO[role].desc`).
 export function roleDesc(role: BattleRole, spec?: RoleSpec): string {
-  if (role === 'assault') return '+' + dashBonus(spec) + ' AP цього ходу, сама дія — 0 AP';
+  if (role === 'assault') return t('role.dashDesc', { n: dashBonus(spec) });
   if (role === 'sniper') return sniperDesc(spec);
-  return '+' + aidAmount(spec) + ' HP собі чи сусідові без гелю — ' + FIELD_AID_AP_COST + ' AP';
+  return t('role.aidDesc', { n: aidAmount(spec), ap: FIELD_AID_AP_COST });
 }
 
 export function sniperDesc(spec?: RoleSpec): string {
-  return 'прицільний постріл, шкода ×' + num(preciseMult(spec)) + ' — ' + PRECISE_AP_COST + ' AP';
+  return t('role.preciseDesc', { mult: num(preciseMult(spec)), ap: PRECISE_AP_COST });
 }
 
 const ROLE_ORDER: readonly BattleRole[] = ['assault', 'sniper', 'medic'];
@@ -94,7 +91,7 @@ export function chevronHtml(rank: number): string {
 export function xpLine(career: SoldierCareer): string {
   const left = xpToNextRank(career.xp);
   const rank = rankOf(career.xp);
-  return 'досвід ' + career.xp + (left === null ? ' · найвище звання' : ' · до «' + rankText(rank + 1) + '» ' + left);
+  return t('role.xp', { xp: career.xp }) + (left === null ? t('role.xpTop') : t('role.xpNext', { rank: rankText(rank + 1), left }));
 }
 
 // п22.3 (ADR-0185; рішення власника «А. Сходинки»): смуга шляху в картці ростера — рядок на звання:
@@ -112,7 +109,7 @@ function chosenBranch(career: SoldierCareer, rank: number): string | null {
 // Варіанти розвилки звання з ефектом: «Прорив — «Ривок» +6 AP замість +4 · Панцир — броня 1».
 // п47.5 (Т.461, ADR-0287 п. 4): розвилка ролі — три значки дій ролей; рядок «роль — » штурмовик · …» дослівно —
 // aria-label і title групи, слово ролі — title значка.
-const roleForkText = (): string => 'роль — ' + ROLE_ORDER.map(roleShort).join(' · ');
+const roleForkText = (): string => t('role.fork', { list: ROLE_ORDER.map(roleShort).join(' · ') });
 
 function forkText(career: SoldierCareer, rank: number): string {
   if (rank === ROLE_RANK)
@@ -126,8 +123,8 @@ function forkText(career: SoldierCareer, rank: number): string {
       '</span>'
     );
   const opts = branchOptions(career, rank === VETERAN_RANK ? 'veteran' : 'sergeant');
-  if (opts.length === 0) return 'спеціалізація ролі';
-  return opts.map((b) => '<b>' + branchText(b) + '</b> — ' + BRANCH_EFFECTS[b]).join(' · ');
+  if (opts.length === 0) return t('role.specFork');
+  return opts.map((b) => '<b>' + branchText(b) + '</b> — ' + branchFxText(b)).join(' · ');
 }
 
 export function careerPathHtml(career: SoldierCareer): string {
@@ -141,7 +138,7 @@ export function careerPathHtml(career: SoldierCareer): string {
         (r === rank ? 'p-cur">● ' : 'p-done">✓ ') +
         rankText(r) +
         ' · ' +
-        (chosenBranch(career, r) ?? 'чекає вибору') +
+        (chosenBranch(career, r) ?? t('role.waiting')) +
         '</div>';
   }
   return html + xpBarHtml(career) + '</div>';
@@ -170,12 +167,12 @@ function xpBarHtml(career: SoldierCareer): string {
 // Роль у ростері: «◎ снайпер»; «Боєць» і вище без ролі — «роль не обрано»; «Рекрут» — нічого.
 export function roleLabel(career: SoldierCareer): string {
   if (career.role !== null) return ROLE_INFO[career.role].glyph + ' ' + ROLE_INFO[career.role].name.toLowerCase();
-  return rankOf(career.xp) >= 1 ? 'роль не обрано' : '';
+  return rankOf(career.xp) >= 1 ? t('role.none') : '';
 }
 
 // Заголовок вікна вибору ролі (EARS 4): «Підвищення: «Шрам» — Боєць. Оберіть роль».
 export function roleDialogTitle(career: SoldierCareer): string {
-  return 'Підвищення: «' + callsignText(career.callsign) + '» — ' + rankText(rankOf(career.xp)) + '. Оберіть роль';
+  return t('role.promoteRole', { callsign: callsignText(career.callsign), rank: rankText(rankOf(career.xp)) });
 }
 
 // Вміст вікна вибору ролі: заголовок, примітка, три кнопки «Роль — «Дія»» з описом.
@@ -183,7 +180,9 @@ export function roleDialogHtml(career: SoldierCareer): string {
   return (
     '<div class="panel screen-dialog"><h2 id="role-dialog-title" tabindex="-1">' +
     roleDialogTitle(career) +
-    '</h2><p class="meta">Роль — назавжди. Дія ролі — раз за бій.</p>' +
+    '</h2><p class="meta">' +
+    t('role.dialogNote') +
+    '</p>' +
     ROLE_ORDER.map(
       (r) =>
         '<button type="button" class="role-pick" data-role="' +
@@ -207,20 +206,16 @@ export function roleDialogHtml(career: SoldierCareer): string {
 // п22.3 (ADR-0185; тексти власника «Як на аркуші»): вікно вибору гілки за зразком вікна ролі.
 // Заголовок: «Підвищення: «Сокіл» — Сержант. Оберіть спеціалізацію» / «… — Ветеран. Оберіть навичку».
 export function branchDialogTitle(career: SoldierCareer, tier: BranchTier): string {
-  return (
-    'Підвищення: «' +
-    callsignText(career.callsign) +
-    '» — ' +
-    rankText(tier === 'veteran' ? VETERAN_RANK : SERGEANT_RANK) +
-    '. Оберіть ' +
-    (tier === 'veteran' ? 'навичку' : 'спеціалізацію')
-  );
+  return t(tier === 'veteran' ? 'role.promoteSkill' : 'role.promoteSpec', {
+    callsign: callsignText(career.callsign),
+    rank: rankText(tier === 'veteran' ? VETERAN_RANK : SERGEANT_RANK),
+  });
 }
 
 // Примітка під заголовком: спеціалізація підсилює дію своєї ролі, навичка діє в кожному бою.
 export function branchDialogNote(career: SoldierCareer, tier: BranchTier): string {
-  if (tier === 'veteran' || career.role === null) return 'Навичка — назавжди. Діє в кожному бою.';
-  return 'Спеціалізація — назавжди. Підсилює дію ролі «' + ROLE_INFO[career.role].action + '».';
+  if (tier === 'veteran' || career.role === null) return t('role.skillNote');
+  return t('role.specNote', { action: ROLE_INFO[career.role].action });
 }
 
 // Вміст вікна: заголовок, примітка, дві кнопки «Назва» з ефектом гілки (каталог п22.2).
@@ -241,7 +236,7 @@ export function branchDialogHtml(career: SoldierCareer, tier: BranchTier): strin
           '"><b>' +
           branchText(b) +
           '</b><span class="meta">' +
-          BRANCH_EFFECTS[b] +
+          branchFxText(b) +
           '</span></button>'
       )
       .join('') +
@@ -250,12 +245,13 @@ export function branchDialogHtml(career: SoldierCareer, tier: BranchTier): strin
 }
 
 // Коротка причина під неактивною плиткою ролі (патерн Т.33) з повного тексту ядра.
+// (розбір тексту ядра — до кодів помилок `RuleError`, п55.4в)
 function shortReason(full: string): string {
-  if (full.startsWith('Немає ролі')) return 'без ролі';
-  if (full.includes('вже використано')) return 'вже було';
-  if (full.includes('прицільного режиму')) return 'без прицільного'; // п20.4 (рішення власника «А»)
-  if (full.startsWith('Недостатньо')) return 'мало AP';
-  return 'недоступно';
+  if (full.startsWith('Немає ролі')) return t('role.reason.noRole');
+  if (full.includes('вже використано')) return t('role.reason.used');
+  if (full.includes('прицільного режиму')) return t('role.reason.noAimed'); // п20.4 (рішення власника «А»)
+  if (full.startsWith('Недостатньо')) return t('role.reason.ap');
+  return t('role.reason.other');
 }
 
 export interface RoleTileView {
@@ -268,25 +264,18 @@ export interface RoleTileView {
 // Стан плитки дії ролі для вибраного бійця: причина — з roleActionBlock ядра (EARS 6).
 export function roleTileView(state: GameState, selId: string | null): RoleTileView {
   const role = selId === null ? null : (state.roles?.[selId]?.role ?? null);
-  if (selId === null) return { role: null, label: 'Роль', hint: 'Дія ролі — раз за бій («Рятівник» — двічі) · клавіша R', reason: null };
+  if (selId === null) return { role: null, label: t('role.tile'), hint: t('role.hint'), reason: null };
   if (role === null) {
-    return {
-      role: null,
-      label: 'Роль',
-      hint: 'Дія ролі — раз за бій («Рятівник» — двічі) · клавіша R — у оперативника немає ролі',
-      reason: 'без ролі',
-    };
+    return { role: null, label: t('role.tile'), hint: t('role.hint') + t('role.hintNoRole'), reason: t('role.reason.noRole') };
   }
   const info = ROLE_INFO[role];
   const spec = state.roles?.[selId]?.spec; // п22.2 (ADR-0183): число дії і «двічі» — за спеціалізацією
-  const base =
-    info.ap +
-    ' AP · «' +
-    info.action +
-    '»: ' +
-    roleDesc(role, spec) +
-    (spec === 'rescuer' ? ' · двічі за бій' : ' · раз за бій') +
-    ' · клавіша R';
+  const base = t('role.tileHint', {
+    ap: info.ap,
+    action: info.action,
+    desc: roleDesc(role, spec),
+    times: t(spec === 'rescuer' ? 'role.twice' : 'role.once'),
+  });
   const block = roleActionBlock(state, selId, role);
   return { role, label: info.tile, hint: block === null ? base : base + ' — ' + block, reason: block === null ? null : shortReason(block) };
 }
