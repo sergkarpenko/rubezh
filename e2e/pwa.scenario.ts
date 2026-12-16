@@ -171,9 +171,14 @@ test('застарілі файли збірки: прибираються ли�
       OLD
     );
   const hasOld = () => page.evaluate(async (u) => (await (await caches.open('rubezh-v1')).match(u)) !== undefined, OLD);
-  await putOld();
-  // збій одного файла переліку (маніфест тягнеться щоразу) — «кеш не готовий», старе лишається
+  // збій одного файла переліку (маніфест тягнеться щоразу) — «кеш не готовий», старе лишається.
+  // Старий файл кладеться ЛИШЕ після «failed»: service worker шле перелік двічі (controllerchange і завантаження), і
+  // другий успішний прогін першого запуску міг ще йти та прибрати файл, покладений до перезавантаження (нестійкість п56.7)
   await context.route('**/rubezh/manifest.webmanifest', (route) => route.fulfill({ status: 503, body: '' }));
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-pwa', 'failed', { timeout: 60_000 });
+  await putOld();
+  // збійні прогони нічого не прибирають: файл лишається, і після ще одного невдалого переліку теж
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-pwa', 'failed', { timeout: 60_000 });
   expect(await hasOld()).toBe(true);
