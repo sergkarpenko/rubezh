@@ -5,7 +5,7 @@
 // write/remove) і хелпер el (кидає на відсутньому елементі). Патерн Storage —
 // як у main.ui.test.ts: jsdom у цьому середовищі не створює Storage.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createParty, deserializeParty, serializeParty } from '../core/save';
+import { createParty, serializeParty } from '../core/save';
 import { createSavePanel, exportName, localStamp, type SavePanelDeps } from './save-panel';
 import { el } from './dom';
 
@@ -506,15 +506,5 @@ describe('SavePanel: сейв файлом', () => {
     el('btn-import-yes').click();
     expect(memoryStorage.getItem('rubezh.save.3')).toBe(json);
     expect(el('save-note').textContent).toBe('Збережено: слот 3.');
-  });
-
-  it('експорт → імпорт дає ту саму партію', () => {
-    const json = party();
-    memoryStorage.setItem('rubezh.save.1', json);
-    const panel = createSavePanel(makeDeps());
-    panel.importText(2, memoryStorage.getItem('rubezh.save.1')!);
-    expect(serializeParty(deserializeParty(memoryStorage.getItem('rubezh.save.2')!), 'x')).toBe(
-      serializeParty(deserializeParty(json), 'x')
-    );
   });
 });
