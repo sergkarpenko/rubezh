@@ -110,7 +110,7 @@ import {
   type RoomKind,
 } from '../core/base';
 import { hoursText, regionName } from './text';
-import { lang, t, type Key } from './i18n';
+import { t, type Key } from './i18n';
 import { broodText, enemyText, itemText, projectText, rankText, unitNameText, weaponText } from './core-names';
 import { HELP_UK } from './i18n/uk/help';
 import { CHAMPION_BROOD_MULT, CHAMPION_CHANCE, CHAMPION_HP_MULT, CHAMPION_THREAT, ENEMY_BROODS } from '../core/broods';
@@ -164,7 +164,7 @@ import {
   apScheme,
   betrayalScheme,
   coverScheme,
-  enOrd,
+  langOrd,
   firstDayScheme,
   gateChainScheme,
   goalsScheme,
@@ -198,8 +198,9 @@ export function isFirstVisit(storageOk: boolean, slotsEmpty: boolean): boolean {
 // п20.5: множник укриття — «×0,5», з комою, як у меню на ворогові
 const dec = (x: number): string => String(x).replace('.', t('newGame.decimal'));
 const mult = (k: number): string => '×' + dec(k);
-// п55.6б (Т.544): порядковий у рядку — українською число (суфікс «-м», «-й» — у словнику), англійською — 5th, 3rd
-const ord = (n: number): string => (lang() === 'uk' ? String(n) : enOrd(n));
+// п55.6б (Т.544), п56.5: порядковий у рядку — українською число (суфікс «-м», «-й» — у словнику), англійською — 5th,
+// німецькою — «5.» (`langOrd`)
+const ord = langOrd;
 // п55.6а (Т.531): рядок списку — текст словника з розміткою
 const li = (html: string): string => '<li>' + html + '</li>';
 

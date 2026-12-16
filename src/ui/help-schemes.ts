@@ -213,12 +213,14 @@ export function dayOrd(n: number, acc: boolean): string {
   return n + '-' + (acc ? a : nom);
 }
 // п55.6а (Т.531): порядковий англійською — 1st, 2nd, 3rd, 4th; 11–13 — th
-export const enOrd = (n: number): string => {
+const enOrd = (n: number): string => {
   const teen = n % 100 >= 11 && n % 100 <= 13;
   const d = n % 10;
   return n + (teen ? 'th' : d === 1 ? 'st' : d === 2 ? 'nd' : d === 3 ? 'rd' : 'th');
 };
-const dayOrdText = (n: number, acc: boolean): string => (lang() === 'uk' ? dayOrd(n, acc) : enOrd(n));
+// п56.5 (Т.554): порядковий німецькою — «4.», «10.» (рід і відмінок не змінюють запису)
+export const langOrd = (n: number): string => (lang() === 'uk' ? String(n) : lang() === 'de' ? n + '.' : enOrd(n));
+const dayOrdText = (n: number, acc: boolean): string => (lang() === 'uk' ? dayOrd(n, acc) : langOrd(n));
 export function siegeScheme(): string {
   // аудит PR #773: перелік діб — комами, «і» лише перед останньою; +1 ворог щодоби, якщо SIEGE_ENEMY_DAYS = 1
   const days = (acc: boolean): string => {

@@ -283,8 +283,8 @@ for (const win of WINDOWS) {
       await page.goto('./?lang=uk');
       await tap('#btn-help-close');
       await expect(page.locator('#btn-start-lang')).toBeVisible();
-      // п56.2: без `?lang=de` німецьку не пропонують (неповний переклад гравцеві не видно до п56.5)
-      await expect(page.locator('#btn-start-lang2')).toHaveCount(0);
+      // п56.5: німецьку пропонують і без `?lang=de` — дві інші мови посиланнями
+      await expect(page.locator('.start-version .start-link[lang]')).toHaveText(['English', 'Deutsch']);
       const ukStart = await page.locator('#btn-start-new').innerText();
       await tap('#btn-start-lang'); // «English» на старті
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
@@ -298,7 +298,7 @@ for (const win of WINDOWS) {
       await tap('#btn-start-settings');
       await expect(page.locator('#settings-lang-en')).toHaveAttribute('aria-pressed', 'true');
       await expect(page.locator('#settings-lang-uk')).toHaveAttribute('aria-pressed', 'false');
-      await expect(page.locator('#settings-lang-de')).toHaveCount(0);
+      await expect(page.locator('#settings-lang-de')).toHaveAttribute('aria-pressed', 'false');
       await tap('#settings-lang-uk'); // назад — з налаштувань
       await expect(page.locator('html')).toHaveAttribute('lang', 'uk');
       await expect(page.locator('#settings-lang-uk')).toHaveAttribute('aria-pressed', 'true');
@@ -307,8 +307,8 @@ for (const win of WINDOWS) {
       expect(errors, `${label}: помилок сторінки немає`).toEqual([]);
     });
 
-    // п56.2 (Т.551, ADR-0303 п. 5, 13): німецька до п56.5 — лише `?lang=de`; тоді перемикач — три мови: на старті дві
-    // інші посиланнями в одному рядку, у «Налаштуваннях» три кнопки в один ряд без виходу за край
+    // п56.2 (Т.551, ADR-0303 п. 5, 13): перемикач — три мови: на старті дві інші посиланнями в одному рядку, у
+    // «Налаштуваннях» три кнопки в один ряд без виходу за край; п56.5 — вибір німецької переживає перезавантаження
     test(`три мови з ?lang=de — ${label}`, async ({ page }) => {
       const errors = watchErrors(page);
       const { tap } = helpers(page, win);
@@ -342,6 +342,8 @@ for (const win of WINDOWS) {
       expect(fit, 'ряд мов у межах вікна, назви тем не обрізано').toEqual({ rowOut: false, cut: 0 });
       await expect(page.locator('#settings-close')).toHaveText('Schließen');
       expect((await measure(page)).cyrillic, 'кирилиця німецькою — лише назви мов з lang="uk"').toEqual([]);
+      await page.goto('./'); // вибір з «Налаштувань» — без ?lang= (мова браузера тут — українська)
+      await expect(page.locator('html')).toHaveAttribute('lang', 'de');
       expect(errors, `${label}: помилок сторінки немає`).toEqual([]);
     });
 

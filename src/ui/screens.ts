@@ -14,7 +14,7 @@ import { SCENARIOS, type ScenarioId } from '../core/scenarios';
 import { el } from './dom';
 import { esc } from './enemy-menu';
 import { storySceneUrl } from './story-card';
-import { lang, offeredLangs, t, type Key, type Lang } from './i18n';
+import { LANGS, lang, t, type Key, type Lang } from './i18n';
 import { retext } from './relang';
 import { START_UK } from './i18n/uk/start';
 import logoUrl from '../../assets/logo.webp';
@@ -106,7 +106,7 @@ function startScreenHtml(version: string, langLinks: boolean): string {
 
 /** Мови для посилань старту — усі запропоновані, крім поточної; id посилань — за місцем у рядку. */
 const LANG_LINK_IDS = ['btn-start-lang', 'btn-start-lang2'] as const;
-const otherLangs = (): Lang[] => offeredLangs().filter((l) => l !== lang());
+const otherLangs = (): Lang[] => LANGS.filter((l) => l !== lang());
 
 // Діалог нової партії (ADR-0033): сід + пресет складності — інпути
 // мігрували з топбара (ADR-0065); дефолти ті самі, що були в топбарі.

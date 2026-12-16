@@ -2,8 +2,8 @@
 // замінює параметр, множина — `Intl.PluralRules` мови. Словники — за ділянками (`./i18n/<мова>/<ділянка>.ts`):
 // тип ключів задає `uk`, `en` оголошено як `Dict<…>` — пропущений чи зайвий ключ ловить tsc. Мова — не в сейві:
 // п55.7 (Т.532, ADR-0301 п. 1–2) — вибір гравця в `localStorage` (`rubezh.settings.lang`), інакше мова браузера;
-// `?lang=en` / `?lang=uk` — понад усе (перевірки й прев'ю). п56.2 (Т.551, ADR-0303 п. 4–5, 13): третя мова `de`;
-// до п56.5 (`DE_READY`) німецька неповна — лише через `?lang=de`, а недоперекладені ділянки беруть словник `en` цілком.
+// `?lang=en` / `?lang=uk` / `?lang=de` — понад усе (перевірки й прев'ю). п56.2 (Т.551, ADR-0303 п. 4–5, 13): третя
+// мова `de`; п56.5 (Т.554) — перекладено цілком, німецьку пропонують перемикач, мова браузера й збережений вибір.
 
 import { START_UK } from './i18n/uk/start';
 import { START_EN } from './i18n/en/start';
@@ -50,15 +50,14 @@ import { COMBAT_DE } from './i18n/de/combat';
 import { RULES_DE } from './i18n/de/rules';
 import { INPUT_DE } from './i18n/de/input';
 import { JOURNAL_DE } from './i18n/de/journal';
+import { STORY_DE } from './i18n/de/story';
+import { GUIDE_DE } from './i18n/de/guide';
+import { HELP_DE } from './i18n/de/help';
 
 export type Lang = 'uk' | 'en' | 'de';
 
 /** Мови в порядку перемикача (ADR-0303 п. 5). */
 export const LANGS: readonly Lang[] = ['uk', 'en', 'de'];
-
-/** п56.2 (ADR-0303 п. 13): німецьку перекладено цілком — тоді її пропонують перемикач, браузер і збережений вибір
- *  (п56.5); до того — лише `?lang=de`. */
-const DE_READY = false;
 
 /** Форми множини за `Intl.PluralRules`: українська — one / few / many (+ other для дробів), англійська й німецька — one / other. */
 export interface Plural {
@@ -109,9 +108,9 @@ const DICTS: Readonly<Record<Lang, Dict<typeof UK>>> = {
     ...HELP_EN,
     ...SHELL_EN,
   },
-  // п56.2 (ADR-0303 п. 13): ділянки без перекладу — словник `en` цілком (посилання на `…_EN`); тест п56.5 перевіряє,
-  // що жодного `…_EN` тут не лишилось. Перекладено: start, shell (п56.2); names, geo, base, catalog, geolog (п56.3);
-  // battle, combat, rules, input, journal (п56.4).
+  // п56.2–п56.5 (ADR-0303 п. 13): усі ділянки — німецькі словники (тест `i18n-de-story`: жодного рядка `en` цілою
+  // ділянкою). start, shell (п56.2); names, geo, base, catalog, geolog (п56.3); battle, combat, rules, input, journal
+  // (п56.4); story, guide, help (п56.5).
   de: {
     ...START_DE,
     ...NAMES_DE,
@@ -124,9 +123,9 @@ const DICTS: Readonly<Record<Lang, Dict<typeof UK>>> = {
     ...INPUT_DE,
     ...JOURNAL_DE,
     ...GEOLOG_DE,
-    ...STORY_EN,
-    ...GUIDE_EN,
-    ...HELP_EN,
+    ...STORY_DE,
+    ...GUIDE_DE,
+    ...HELP_DE,
     ...SHELL_DE,
   },
 };
@@ -138,8 +137,6 @@ export const hasKey = (key: string): key is Key => Object.hasOwn(UK, key);
 export type Params = Readonly<Record<string, string | number>>;
 
 let current: Lang = 'uk';
-/** Німецьку відкрито через `?lang=de` до готовності — перемикач її показує в цьому запуску. */
-let deByParam = false;
 
 export function lang(): Lang {
   return current;
@@ -154,35 +151,28 @@ export function setLang(next: Lang): void {
 /** п55.7 (ADR-0301 п. 1): ключ вибору мови гравцем — поза сейвом, як інші `rubezh.settings.*`. */
 export const LANG_KEY = 'rubezh.settings.lang';
 
-/** Мови, які пропонує перемикач (і рядок старту): німецька — коли готова чи відкрита через `?lang=de` (п56.2). */
-export function offeredLangs(withDe = DE_READY): readonly Lang[] {
-  return withDe || deByParam ? LANGS : LANGS.filter((l) => l !== 'de');
-}
-
-/** Мова браузера за першою мовою списку: `en…` — англійська, `de…` — німецька (коли `withDe`), інше — українська
+/** Мова браузера за першою мовою списку: `en…` — англійська, `de…` — німецька, інше — українська
  *  (ADR-0301 п. 1, ADR-0303 п. 4). */
-export function langFromBrowser(languages: readonly string[], withDe = DE_READY): Lang {
+export function langFromBrowser(languages: readonly string[]): Lang {
   const first = languages[0] ?? '';
   if (/^en\b/i.test(first)) return 'en';
-  return withDe && /^de\b/i.test(first) ? 'de' : 'uk';
+  return /^de\b/i.test(first) ? 'de' : 'uk';
 }
 
-/** Рядок — код мови; `de` — лише коли `withDe`. */
-const asLang = (v: string | null, withDe: boolean): Lang | null => (v === 'en' || v === 'uk' || (withDe && v === 'de') ? v : null);
+/** Рядок — код мови інтерфейсу, інакше null. */
+const asLang = (v: string | null): Lang | null => (v === 'en' || v === 'uk' || v === 'de' ? v : null);
 
-/** Збережений вибір гравця; немає чи сховище недоступне — null. Німецька до готовності не пам'ятається між запусками. */
+/** Збережений вибір гравця; немає чи сховище недоступне — null. */
 function storedLang(): Lang | null {
   try {
-    return asLang(localStorage.getItem(LANG_KEY), DE_READY);
+    return asLang(localStorage.getItem(LANG_KEY));
   } catch {
     return null;
   }
 }
 
-/** Запам'ятати вибір гравця (помилку сховища — тихо, як інші налаштування). Німецьку до готовності не пишемо:
- *  запуск з `?lang=de` не перезаписує збережений вибір мовою, яку наступний запуск ще не візьме (п56.2). */
-export function storeLang(next: Lang, withDe = DE_READY): void {
-  if (next === 'de' && !withDe) return;
+/** Запам'ятати вибір гравця (помилку сховища — тихо, як інші налаштування). */
+export function storeLang(next: Lang): void {
   try {
     localStorage.setItem(LANG_KEY, next);
   } catch {
@@ -192,14 +182,12 @@ export function storeLang(next: Lang, withDe = DE_READY): void {
 
 /** `?lang=en` / `?lang=uk` / `?lang=de` у рядку адреси; інше — null (мова за замовчуванням). */
 export function langFromSearch(search: string): Lang | null {
-  return asLang(new URLSearchParams(search).get('lang'), true);
+  return asLang(new URLSearchParams(search).get('lang'));
 }
 
 /** Мова на старті застосунку: параметр адреси, далі вибір гравця, далі мова браузера (ADR-0301 п. 1–2). */
 export function initLang(search: string, languages: readonly string[] = []): Lang {
-  const param = langFromSearch(search);
-  deByParam = param === 'de';
-  setLang(param ?? storedLang() ?? langFromBrowser(languages));
+  setLang(langFromSearch(search) ?? storedLang() ?? langFromBrowser(languages));
   return current;
 }
 

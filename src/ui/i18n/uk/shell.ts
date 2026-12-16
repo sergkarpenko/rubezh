@@ -78,6 +78,10 @@ export const SHELL_UK = {
   'shell.menuNews': 'Меню: є нові записи журналу',
   'shell.logNews': 'Журнал: нових записів — {n}',
   'shell.quoted': '«{s}»',
+  // п56.5 (Т.554): номер (зонда, перехоплювача) і відсоток, які ставить код; німецькою — «Nr. 3», «62 %» з
+  // нерозривним пробілом
+  'shell.no': '№{n}',
+  'shell.pct': '{n}%',
   'lang.title': 'Мова · Language',
   'lang.uk': 'Українська',
   'lang.en': 'English',
