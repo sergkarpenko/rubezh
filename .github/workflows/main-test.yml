@@ -1,0 +1,44 @@
+# Тести main після мержу (ADR-0304): паралельно з деплоєм Pages (preview.yml), який
+# їх не чекає. Червоний прогін — main зламано мержем кількох PR (захист strict=false):
+# виправити наступним PR. Один прогін: test:coverage містить усі тести (ADR-0146).
+name: main-test
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Своя група, не «pages»: ручне прев'ю гілки (preview-branch.yml) не чекає тестів.
+# Новий пуш скасовує тести попереднього коміту — сигнал дає прогін останнього.
+concurrency:
+  group: main-test
+  cancel-in-progress: true
+
+# ADR-0113: кожен крок run: — під bash з pipefail (bash --noprofile --norc -eo pipefail);
+# без цього рядка крок іде під bash -e, і код першої команди конвеєра губиться.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # Назва джоби — не «test»: так зветься обов'язковий чек PR із ci.yml
+  test-main:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      # ADR-0076: строго за lockfile
+      - run: npm ci
+      # Покриття ядра + поріг 80% (ADR-0017); звіт — dist/coverage
+      - run: npm run test:coverage
+      # Завантаження на Codecov: невдача = червоний прогін (CODECOV_TOKEN налаштовано, П3.1)
+      - name: Codecov
+        uses: codecov/codecov-action@v7
+        with:
+          files: dist/coverage/coverage-final.json
+          token: ${{ secrets.CODECOV_TOKEN }}
