@@ -137,3 +137,21 @@
 | перемикач: «Мова · Language», «Українська» · «English» · «Deutsch» | однаково в усіх мовах — кожна мова своєю мовою |
 
 Позивний поруч з ім'ям — у „…“ (`shell.quoted`): Olena „Rabe“.
+
+## Бій (п56.4)
+
+| Українською | Deutsch |
+| --- | --- |
+| хід демонів Розриву · загін · боєць · оперативник | Zug der Dämonen des Risses · Trupp · Kämpfer · Agent |
+| вогонь з дозору · лінія вогню · лінія кидка · у полі зору | Reaktionsfeuer · Schusslinie · Wurflinie · in Sicht |
+| граната · снаряд («Грім») · струмінь («Гейзер») · димова шашка · глушник · стимулятор · щит · гель | Granate · Geschoss · (Dampf-)Strahl · Rauchbombe · Störsender · Stimulans · Schild · Gel |
+| точка падіння · зона (хрест) · клітинка | Einschlagpunkt · Fläche (Kreuz) · Feld |
+| синя клітинка висадки · зона висадки · точка евакуації | blaues Landefeld · Landezone · Evakuierungspunkt |
+| бочка · заряд · коло (ритуалу) | Fass · Ladung · Kreis |
+| оберіг (заклинача) · вузол щита · хвиля Голосу · лють (боса) | Bann · Schildknoten · Welle der Stimme · Raserei |
+| виводок «…» · чемпіон | Brut „…“ · Champion |
+| турель · цивільний · генератор | Geschützturm · Zivilist · Generator |
+| загинув / загинула · евакуйовано · поранений · шпиталь | gefallen · evakuiert · verwundet · Lazarett |
+| автобій · політика ядра | Autokampf · Strategie des Kerns |
+
+Банер результату: заголовок великими до « — », наслідки після — словами `res.consequence` (Bedrohung, Vertrauen, Versuch, Credits). Повтор — «neuer Versuch in einem Tag»; тіки на картці бійця — «Tk.» (не «T.», бо «T3» — доба). Назва зброї в реченні — без артикля, на початку чи після двокрапки («Dampfwerfer „Geysir“ kann nicht …», «{weapon}: kein Modus „gezielt“»). Відсоток — з пробілом («~62 %»).

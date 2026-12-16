@@ -45,6 +45,11 @@ import { BASE_DE } from './i18n/de/base';
 import { CATALOG_DE } from './i18n/de/catalog';
 import { PEOPLE_DE } from './i18n/de/people';
 import { GEOLOG_DE } from './i18n/de/geolog';
+import { BATTLE_DE } from './i18n/de/battle';
+import { COMBAT_DE } from './i18n/de/combat';
+import { RULES_DE } from './i18n/de/rules';
+import { INPUT_DE } from './i18n/de/input';
+import { JOURNAL_DE } from './i18n/de/journal';
 
 export type Lang = 'uk' | 'en' | 'de';
 
@@ -105,18 +110,19 @@ const DICTS: Readonly<Record<Lang, Dict<typeof UK>>> = {
     ...SHELL_EN,
   },
   // п56.2 (ADR-0303 п. 13): ділянки без перекладу — словник `en` цілком (посилання на `…_EN`); тест п56.5 перевіряє,
-  // що жодного `…_EN` тут не лишилось. Перекладено: start, shell (п56.2); names, geo, base, catalog, geolog (п56.3).
+  // що жодного `…_EN` тут не лишилось. Перекладено: start, shell (п56.2); names, geo, base, catalog, geolog (п56.3);
+  // battle, combat, rules, input, journal (п56.4).
   de: {
     ...START_DE,
     ...NAMES_DE,
     ...GEO_DE,
     ...BASE_DE,
     ...CATALOG_DE,
-    ...BATTLE_EN,
-    ...COMBAT_EN,
-    ...RULES_EN,
-    ...INPUT_EN,
-    ...JOURNAL_EN,
+    ...BATTLE_DE,
+    ...COMBAT_DE,
+    ...RULES_DE,
+    ...INPUT_DE,
+    ...JOURNAL_DE,
     ...GEOLOG_DE,
     ...STORY_EN,
     ...GUIDE_EN,
