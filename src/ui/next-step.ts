@@ -18,7 +18,6 @@ import { hireCutPct } from '../core/base';
 import { forgePrice, sciencePrice } from '../core/campaign';
 import { TICK_MINUTES, detectedProbes, missionTargets } from '../core/geo';
 import { FIGHTER_MAX_HP, FIGHTER_REPAIR_COST } from '../core/intercept';
-import { REGION_NAMES } from '../core/regions';
 import { HIRE_SCIENTIST_PRICE, PROJECTS } from '../core/research';
 import type { Party } from '../core/save';
 import { isBankrupt, readySoldiers } from '../core/squad';
@@ -27,30 +26,58 @@ import { EQUIP_ITEMS, fighterBtnId, fighterReady, gunModuleFighter, inAirCombat,
 import { incidentBtnId, incidentHoursLeft } from './incidents-panel';
 import { secondTargets } from './operations-panel';
 import { startBlockReason } from './research-panel';
-import { hoursText } from './text';
+import { hoursText, regionName } from './text';
+import { t as tr } from './i18n';
 
+// п55.5б (Т.543): тексти — словником `guide` (`ns.*`); рядок — префікс і решта, мовою інтерфейсу на мить звертання
+const step = (key: Parameters<typeof tr>[0], params?: Parameters<typeof tr>[1]): string => tr('ns.prefix') + tr(key, params);
 export const NEXT_STEP = {
-  landed: (hours: number): string => 'Наступний крок: зонд приземлився — запустіть місію (вікно ' + hoursText(hours) + ')',
-  shotDown: 'Наступний крок: збитий зонд чекає — запустіть місію',
-  inAir: 'Наступний крок: зонд у повітрі — перехопіть або чекайте приземлення',
-  noReady: 'Наступний крок: немає боєготових — вербуйте або чекайте одужання',
-  order: 'Наступний крок: протокол завершено — замовте предмет у «Кузні»',
-  issue: 'Наступний крок: на складі є спорядження — видайте оперативникам',
-  repair: 'Наступний крок: перехоплювач пошкоджений — замовте ремонт',
-  time: 'Наступний крок: рухайте час — сенсорна сітка шукає зонди',
-  refill: 'Наступний крок: витратник закінчився — поповніть запас у «Кузні»', // Т.79
-  install: 'Наступний крок: гарматний модуль на складі — встановіть на перехоплювач', // Т.80
+  landed: (hours: number): string => step('ns.landed', { hours: hoursText(hours) }),
+  get shotDown() {
+    return step('ns.shotDown');
+  },
+  get inAir() {
+    return step('ns.inAir');
+  },
+  get noReady() {
+    return step('ns.noReady');
+  },
+  get order() {
+    return step('ns.order');
+  },
+  get issue() {
+    return step('ns.issue');
+  },
+  get repair() {
+    return step('ns.repair');
+  },
+  get time() {
+    return step('ns.time');
+  },
+  get refill() {
+    return step('ns.refill'); // Т.79
+  },
+  get install() {
+    return step('ns.install'); // Т.80
+  },
   // п23.8 (ADR-0199; рішення власника, Т.244): інцидент району — одразу після місій зондів
-  incident: (region: string, hours: number): string =>
-    'Наступний крок: інцидент у районі «' + region + '» — запустіть місію (вікно ' + hoursText(hours) + ')',
+  incident: (region: string, hours: number): string => step('ns.incident', { region, hours: hoursText(hours) }),
   // п27.3 (ADR-0222; 245 (в), рішення власника «Так, ці тексти»): техномант і протокол — у картці «Лабораторії»
-  hireTech: 'Наступний крок: найміть техноманта в «Лабораторії»',
-  protocol: 'Наступний крок: почніть протокол у «Лабораторії»',
+  get hireTech() {
+    return step('ns.hireTech');
+  },
+  get protocol() {
+    return step('ns.protocol');
+  },
   // п34.2 (Т.351, ADR-0267 Т2; 260 (б)): фінальні місії — Брама, печаті й «Серце» другої мети (кнопки — в «Операціях»)
-  gate: 'Наступний крок: Брама Розриву відкрита — атакуйте в «Операціях»',
-  seal: (region: string): string => 'Наступний крок: печать у районі «' + region + '» — закрийте в «Операціях»',
-  heart: 'Наступний крок: Серце Розриву відкрите — атакуйте в «Операціях»',
-} as const;
+  get gate() {
+    return step('ns.gate');
+  },
+  seal: (region: string): string => step('ns.seal', { region }),
+  get heart() {
+    return step('ns.heart');
+  },
+};
 
 // Т.79: куди веде клік по рядку — кнопка: id або селектор (перша активна з кількох, інакше перша).
 // п28.2 (ADR-0228 п. 9): вкладок колонки «Загін · Вузол» немає — поля `tab` теж (кнопки видно без перемикання).
@@ -107,7 +134,7 @@ const mission = (probeId: string): StepTarget => ({ id: 'btn-mission-' + probeId
 // Т.97 (варіант В власника 21.11.2026): префікс — окремим span, щоб CSS на вікнах
 // до 940 px ховав його і ставив стрілку «→» перед рештою; textContent рядка — повний
 // текст поради, aria-label — теж (читач екрана чує «Наступний крок: …» на будь-якому вікні).
-export const NEXT_STEP_PREFIX = 'Наступний крок: ';
+export const nextStepPrefix = (): string => tr('ns.prefix');
 
 export function renderNextStep(btn: HTMLElement, text: string | null): void {
   btn.replaceChildren();
@@ -117,17 +144,18 @@ export function renderNextStep(btn: HTMLElement, text: string | null): void {
     return;
   }
   btn.setAttribute('aria-label', text);
-  const hasPrefix = text.startsWith(NEXT_STEP_PREFIX);
+  const pre = nextStepPrefix();
+  const hasPrefix = text.startsWith(pre);
   const rest = document.createElement('span');
   rest.className = 'ns-rest';
-  rest.textContent = hasPrefix ? text.slice(NEXT_STEP_PREFIX.length) : text;
+  rest.textContent = hasPrefix ? text.slice(pre.length) : text;
   if (!hasPrefix) {
     btn.append(rest);
     return;
   }
   const prefix = document.createElement('span');
   prefix.className = 'ns-prefix';
-  prefix.textContent = NEXT_STEP_PREFIX;
+  prefix.textContent = pre;
   btn.append(prefix, rest);
 }
 
@@ -177,7 +205,7 @@ export function nextStep(party: Party, ctx: NextStepContext): NextStep | null {
     if (incidents.length > 0) {
       const inc = incidents.reduce((a, i) => (i.expiresAt < a.expiresAt ? i : a));
       return {
-        text: NEXT_STEP.incident(REGION_NAMES[inc.region], incidentHoursLeft(inc, party.geo.minute)),
+        text: NEXT_STEP.incident(regionName(inc.region), incidentHoursLeft(inc, party.geo.minute)),
         target: { id: incidentBtnId(inc) },
       };
     }
@@ -205,7 +233,7 @@ export function nextStep(party: Party, ctx: NextStepContext): NextStep | null {
   if (gateOpen(party)) return { text: NEXT_STEP.gate, target: { id: 'btn-gate' } };
   const second = secondTargets(party).at(0);
   if (second === 'серце') return { text: NEXT_STEP.heart, target: { id: 'btn-heart' } };
-  if (second !== undefined) return { text: NEXT_STEP.seal(REGION_NAMES[second]), target: { id: 'btn-seal-' + second } };
+  if (second !== undefined) return { text: NEXT_STEP.seal(regionName(second)), target: { id: 'btn-seal-' + second } };
   // п27.3 (ADR-0222; 245 (в)): лабораторія простоює — нижче за все, крім «рухайте час»; кнопка — у картці «Лабораторії»
   const lab = labStep(party);
   if (lab !== null) return lab;

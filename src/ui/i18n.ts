@@ -29,6 +29,8 @@ import { GEOLOG_UK } from './i18n/uk/geolog';
 import { GEOLOG_EN } from './i18n/en/geolog';
 import { STORY_UK } from './i18n/uk/story';
 import { STORY_EN } from './i18n/en/story';
+import { GUIDE_UK } from './i18n/uk/guide';
+import { GUIDE_EN } from './i18n/en/guide';
 
 export type Lang = 'uk' | 'en';
 
@@ -58,6 +60,7 @@ const UK = {
   ...JOURNAL_UK,
   ...GEOLOG_UK,
   ...STORY_UK,
+  ...GUIDE_UK,
 };
 const DICTS: Readonly<Record<Lang, Dict<typeof UK>>> = {
   uk: UK,
@@ -74,6 +77,7 @@ const DICTS: Readonly<Record<Lang, Dict<typeof UK>>> = {
     ...JOURNAL_EN,
     ...GEOLOG_EN,
     ...STORY_EN,
+    ...GUIDE_EN,
   },
 };
 

@@ -13,7 +13,6 @@ import {
   SCENARIO_SCENES,
   createScreens,
   scenarioShortText,
-  SCENARIO_SHORT_DESC,
   type ScreensDeps,
 } from './screens';
 import { SCENARIOS } from '../core/scenarios';
@@ -458,7 +457,7 @@ describe('Т.218: «Сценарії для перевірки» — посил�
       const short = b.querySelector('.scenario-desc')!.textContent!;
       expect(short).toBe(scenarioShortText(s));
       expect(short).not.toMatch(/доба\)|[;,:]$/);
-      if (SCENARIO_SHORT_DESC[s.id] === undefined) expect(s.desc.startsWith(short)).toBe(true); // таблиця ADR-0289 — свої тексти
+      if (s.id !== 'kinds' && s.id !== 'edge') expect(s.desc.startsWith(short)).toBe(true); // таблиця ADR-0289 — свої тексти
     }
     const shortOf = (id: string): string => items.find((b) => b.dataset.scenario === id)!.querySelector('.scenario-desc')!.textContent!;
     expect(shortOf('gate')).toBe('«Ключ брами» завершено');

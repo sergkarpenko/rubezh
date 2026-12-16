@@ -11,7 +11,7 @@ import { completeGate } from '../core/assault';
 import { REGION_IDS } from '../core/regions';
 import { createParty, type Party } from '../core/save';
 import { enterSecondGoal } from '../core/second-goal';
-import { NEXT_STEP, NEXT_STEP_PREFIX, nextStep, nextStepText, renderNextStep, showStepTarget } from './next-step';
+import { NEXT_STEP, nextStepPrefix, nextStep, nextStepText, renderNextStep, showStepTarget } from './next-step';
 
 const GEO = { inBattle: false, gameOver: false };
 // п27.3 (ADR-0222): у новій партії лабораторія простоює — «найміть техноманта» нижче лише за «рухайте час»;
@@ -484,12 +484,12 @@ describe('Т.97: renderNextStep — префікс окремим span (варі
     expect(b.classList.contains('hidden')).toBe(false);
     expect(b.textContent).toBe(NEXT_STEP.install);
     expect(b.getAttribute('aria-label')).toBe(NEXT_STEP.install);
-    expect(b.querySelector('.ns-prefix')?.textContent).toBe(NEXT_STEP_PREFIX);
+    expect(b.querySelector('.ns-prefix')?.textContent).toBe(nextStepPrefix());
     expect(b.querySelector('.ns-rest')?.textContent).toBe('гарматний модуль на складі — встановіть на перехоплювач');
   });
   it('кожна порада починається з префікса', () => {
     for (const v of Object.values(NEXT_STEP))
-      expect((typeof v === 'string' ? v : (v as (a: never, b: number) => string)(1 as never, 1)).startsWith(NEXT_STEP_PREFIX)).toBe(true);
+      expect((typeof v === 'string' ? v : (v as (a: never, b: number) => string)(1 as never, 1)).startsWith(nextStepPrefix())).toBe(true);
   });
   it('null — рядок прихований і порожній; повторний виклик не дублює span', () => {
     const b = document.createElement('button');
