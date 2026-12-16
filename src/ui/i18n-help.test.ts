@@ -22,7 +22,7 @@ import { SIEGE_ASSAULT_DAYS, SIEGE_DAYS } from '../core/siege';
 const CYR = /[Ѐ-ӿ]/;
 const forms = (e: Entry): string[] => (typeof e === 'string' ? [e] : Object.values(e).filter((v): v is string => v !== undefined));
 const params = (s: string): string[] => [...new Set(s.match(/\{\w+\}/g) ?? [])].sort();
-const tags = (s: string): string[] => s.match(/<\/?\w+>/g) ?? [];
+const tags = (s: string): string[] => (s.match(/<\/?\w+[^>]*>/g) ?? []).map((m) => m.replace(/^(<\/?\w+).*$/, '$1>'));
 const UK: Readonly<Record<string, Entry>> = HELP_UK;
 const EN: Readonly<Record<string, Entry>> = HELP_EN;
 

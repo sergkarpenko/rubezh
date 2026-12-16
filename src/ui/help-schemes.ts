@@ -114,24 +114,23 @@ export function apScheme(): string {
   const pips = (n: number): string => '<span class="hs-pips" aria-hidden="true">' + '<i></i>'.repeat(n) + '</span><b>' + n + '</b>';
   // аудит PR #711 (1): ціна пострілів — «Гарта» (у «Голки», «Шквала» й «Града» своя, ядро — WEAPONS.*.modes)
   const shots = RIFLE.modes.auto.shots;
-  // [слово, ціна, чи постріл «Гарта»]; черга — своїм рядком у підписі (число куль)
+  // [слово, ціна, вид]: 'shot' — постріл «Гарта», 'auto' — черга (у підписі — своїм рядком із числом куль)
   const rifle = t('hs.ap.rifle');
-  const acts: [string, number, boolean][] = [
-    [t('hs.ap.move'), MOVE_AP_PER_CELL, false],
-    [t('hs.ap.evac'), EVAC_AP_COST, false],
-    [t('hs.ap.snap'), RIFLE.modes.snap.apCost, true],
-    [t('hs.ap.overwatch'), OVERWATCH_AP_COST, false],
-    [t('hs.ap.auto', { shots }), RIFLE.modes.auto.apCost, true],
-    [t('hs.ap.grenade'), GRENADE_AP_COST, false],
-    [t('hs.ap.medkit'), HEAL_AP_COST, false],
-    [t('hs.ap.aimed'), RIFLE.modes.aimed.apCost, true],
+  const acts: [string, number, '' | 'shot' | 'auto'][] = [
+    [t('hs.ap.move'), MOVE_AP_PER_CELL, ''],
+    [t('hs.ap.evac'), EVAC_AP_COST, ''],
+    [t('hs.ap.snap'), RIFLE.modes.snap.apCost, 'shot'],
+    [t('hs.ap.overwatch'), OVERWATCH_AP_COST, ''],
+    [t('hs.ap.auto', { shots }), RIFLE.modes.auto.apCost, 'auto'],
+    [t('hs.ap.grenade'), GRENADE_AP_COST, ''],
+    [t('hs.ap.medkit'), HEAL_AP_COST, ''],
+    [t('hs.ap.aimed'), RIFLE.modes.aimed.apCost, 'shot'],
   ];
-  const autoRow = 4;
-  const said = (n: string, c: number, shot: boolean, i: number): string =>
-    i === autoRow ? t('hs.ap.autoSaid', { rifle, ap: c, shots }) : n + (shot ? rifle : '') + ' ' + c;
+  const said = (n: string, c: number, kind: '' | 'shot' | 'auto'): string =>
+    kind === 'auto' ? t('hs.ap.autoSaid', { rifle, ap: c, shots }) : n + (kind === 'shot' ? rifle : '') + ' ' + c;
   return scheme(
     'hs-ap',
-    t('hs.ap.label', { ap, list: acts.map(([n, c, shot], i) => said(n, c, shot, i)).join(', ') }),
+    t('hs.ap.label', { ap, list: acts.map(([n, c, kind]) => said(n, c, kind)).join(', ') }),
     '<div class="hs-aprow hs-apfull"><span>' +
       t('hs.ap.turn') +
       '</span>' +
@@ -214,7 +213,7 @@ export function dayOrd(n: number, acc: boolean): string {
   return n + '-' + (acc ? a : nom);
 }
 // п55.6а (Т.531): порядковий англійською — 1st, 2nd, 3rd, 4th; 11–13 — th
-const enOrd = (n: number): string => {
+export const enOrd = (n: number): string => {
   const teen = n % 100 >= 11 && n % 100 <= 13;
   const d = n % 10;
   return n + (teen ? 'th' : d === 1 ? 'st' : d === 2 ? 'nd' : d === 3 ? 'rd' : 'th');

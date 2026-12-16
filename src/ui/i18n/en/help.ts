@@ -79,7 +79,7 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
   'help.h.cover': 'Cover',
   'help.low': '<b>Low</b> (crates, barriers, debris): impassable, blocks no sight or fire. Grenades and claws ignore cover.',
   'help.shield':
-    '<b>Shield</b> instead of the move circle — the cell’s weakest cover from visible demons; the enemy menu shows the target’s cover.',
+    '<b>Cover icon</b> instead of the move circle — the cell’s weakest cover from visible demons; the enemy menu shows the target’s cover.',
   'help.h.world': 'Enemy and map',
   'help.ai':
     '<b>AI</b> dodges your overwatch (waits ≤ {wait} turns), flanks (easy and normal — from cover or afar), retreats once at ≤ {hp}% HP; above an enemy — an <b>eye</b> (overwatch) or an <b>arrow</b> (retreat).',
@@ -89,7 +89,7 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
   'help.enemies':
     '<b>Enemies</b> — with a name (“{example}”) and a painted bust in the enemy menu: demon; from threat {hound} hound (claws at point-blank), from {golem} golem (armor {armor}), from {eye} eye (beam up to {beam}).',
   'help.victory':
-    '<b>Victory</b> — all enemies destroyed (in the Anchor — the anchor), in the Rescue — half of the civilians evacuated; trophies, plus a bonus for a probe or incident mission.',
+    '<b>Victory</b> — all enemies destroyed (in the Rift Anchor — the anchor), in the Civilian Rescue — half of the civilians evacuated; trophies, plus a bonus for a probe or incident mission.',
   'help.wiped':
     '<b>Squad out</b> (no living fighters on the field and none evacuated) — a defeat, even if the civilians are already rescued.',
   'help.h.maps': 'District maps',
@@ -100,7 +100,7 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
   'help.path':
     '<b>Fighter’s path</b>: {ranks}. From “Fighter” — a role, from “Sergeant” — one of two role specializations, from “Veteran” — one of two skills; you choose in the window after a mission, the path bar is on the roster card.',
   'help.squadSize':
-    '<b>Squad size</b>: {base} fighters, protocols {projects} — up to {max}; with the {extra}th fighter — one more enemy in battle.',
+    '<b>Squad size</b>: {base} fighters, protocols {projects} — up to {max}; with the {extra} fighter — one more enemy in battle.',
   'help.h.rift': 'The Rift',
   'help.broods':
     '<b>Broods</b>: {ash} +{damage} damage, {rust} +{armor} armor, {shadow} — hit chance on it {evade} (demons — aura only); brood by landing district, one in an assault, all three at the Gate and the Heart.',
@@ -169,7 +169,7 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
   'hs.turns': { one: '{n} turn', other: '{n} turns' },
   'hs.waves': { one: '{n} wave', other: '{n} waves' },
   'hs.betrayal.label':
-    'Treachery in the City: every won Rite gives a trail and lifts suspicion from one head. A correct accusation opens Stop the Ritual: {circles} in {turns} (on easy — {easy}).',
+    'Treachery in the City: every won Rite gives a trail and lifts suspicion from one district head. A correct accusation opens Stop the Ritual: {circles} in {turns} (on easy — {easy}).',
   'hs.betrayal.head': 'Treachery in the City:',
   'hs.betrayal.rite': 'Rite',
   'hs.betrayal.trail': 'Trail',
@@ -177,7 +177,7 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
   'hs.betrayal.wait': '{s}',
   'hs.betrayal.ritual': 'Stop the Ritual',
   'hs.siege.label':
-    'City Siege: for {days}, a District Assault in one of the districts every day, {every}{hard} +1 enemy. On the {assaultDays} day — base assault. On the {lastDay} — Last Stand: {waves}, hold out for {turns}. Win — The City Holds.',
+    'City Siege: for {days}, a District Assault in one of the districts every day, {every}{hard} +1 enemy. On the {assaultDays} days — base assault. On the {lastDay} — Last Stand: {waves}, hold out for {turns}. Win — The City Holds.',
   'hs.siege.daily': 'every day',
   'hs.siege.every': 'every {days}',
   'hs.siege.hard': ' (on hard — {n})',

@@ -111,7 +111,7 @@ import {
   type RoomKind,
 } from '../core/base';
 import { hoursText, regionName } from './text';
-import { t, type Key } from './i18n';
+import { lang, t, type Key } from './i18n';
 import { broodText, itemText, projectText, rankText, unitNameText, weaponText } from './core-names';
 import { CHAMPION_BROOD_MULT, CHAMPION_CHANCE, CHAMPION_HP_MULT, CHAMPION_THREAT, ENEMY_BROODS } from '../core/broods';
 import {
@@ -163,6 +163,7 @@ import {
   apScheme,
   betrayalScheme,
   coverScheme,
+  enOrd,
   firstDayScheme,
   gateChainScheme,
   goalsScheme,
@@ -351,7 +352,7 @@ const range = (d: [number, number]): string => d[0] + '–' + d[1];
 // назва без типу: «Гарт», «Шквал» … (англійською — ‘Temper’, ‘Squall’ …)
 const shortWeapon = (id: (typeof WEAPON_IDS)[number]): string => {
   const full = weaponText(id);
-  return /[«‘].*[»’]/.exec(full)?.[0] ?? full;
+  return /«[^»]*»|‘[^’]*’/.exec(full)?.[0] ?? full;
 };
 function weaponLine(id: (typeof WEAPON_IDS)[number]): string {
   const w = WEAPONS[id];
@@ -500,7 +501,7 @@ function growthHtml(): string {
         base: BASE_SQUAD_SIZE,
         projects: SQUAD_PROJECTS.map((p) => quoted(projectText(p.id))).join(t('help.and')),
         max: MAX_SQUAD_SIZE,
-        extra: EXTRA_ENEMY_FROM,
+        extra: lang() === 'uk' ? EXTRA_ENEMY_FROM : enOrd(EXTRA_ENEMY_FROM), // «5-м» / «5th»
       })
     ) +
     '</ul></div>' +
