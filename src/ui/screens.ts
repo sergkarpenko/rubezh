@@ -16,7 +16,6 @@ import { esc } from './enemy-menu';
 import { storySceneUrl } from './story-card';
 import { t, type Key } from './i18n';
 import { START_UK } from './i18n/uk/start';
-import { GUIDE_UK } from './i18n/uk/guide';
 import logoUrl from '../../assets/logo.webp';
 import startBgUrl from '../../assets/start-bg.webp';
 
@@ -171,20 +170,15 @@ export const SCENARIO_SCENES: Record<ScenarioId, string> = {
   source: 'sortie-3',
 };
 
-/** п49.2 (ADR-0289, #867): стислі описи, що інакше обриваються на півфразі, — дослівно з рішення власника. */
-export const SCENARIO_SHORT_DESC: Readonly<Partial<Record<ScenarioId, string>>> = {
-  kinds: GUIDE_UK['scenario.kinds.short'],
-  edge: GUIDE_UK['scenario.edge.short'],
-};
-
 /** п49.2: стислий опис віхи (п48.4 — перша частина опису до « — », без доби в дужках; таблиця ADR-0289 — свої тексти).
+ * п49.2 (ADR-0289, #867): стислі описи віх «Нові типи ворогів» і «На межі поразки» — дослівно з рішення власника.
  * п55.5б (Т.543): назва, опис і стислий опис віхи — словником `guide` (`scenario.<віха>.*`) мовою інтерфейсу. */
 export function scenarioShortText(s: { id: ScenarioId }): string {
   return t(`scenario.${s.id}.short`);
 }
 
 // Т.218: вікно «Сценарії для перевірки» — віхи `SCENARIOS` (src/core/scenarios.ts; з п30.10 — дев'ять).
-function scenarioDialogHtml(): string {
+export function scenarioDialogHtml(): string {
   return (
     '<div class="panel screen-dialog">' +
     `<h2>${t('scenarios.title')}</h2>` +

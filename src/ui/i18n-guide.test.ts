@@ -8,7 +8,7 @@ import { GUIDE_EN } from './i18n/en/guide';
 import { TUT_CARDS, TUT_KEYS } from './tutorial';
 import { ADVISOR_TEXTS } from './advisor';
 import { NEXT_STEP, nextStepPrefix, renderNextStep } from './next-step';
-import { scenarioShortText } from './screens';
+import { scenarioDialogHtml, scenarioShortText } from './screens';
 import { SCENARIOS } from '../core/scenarios';
 
 const CYR = /[Ѐ-ӿ]/;
@@ -48,6 +48,8 @@ describe('п55.5б: словник навчання й порад uk / en', () =
       expect(s).not.toMatch(CYR);
       expect(s).not.toMatch(/[{}]/);
     }
+    expect(scenarioDialogHtml()).not.toMatch(CYR); // назви, описи (title, aria-label) і стислі описи віх
+    expect(NEXT_STEP.incident('Port', 2)).toBe('Next step: an incident in the ‘Port’ district — launch the mission (window 2 h)');
     expect(NEXT_STEP.landed(1.5)).toBe('Next step: a probe has landed — launch the mission (window 1.5 h)');
     expect(TUT_CARDS['tut-adv-lab'].title).toBe('Advice');
     expect(TUT_CARDS['tut-move'].mouse).toBe('Click a cell — path and AP cost; click again — move.');
@@ -58,6 +60,6 @@ describe('п55.5б: словник навчання й порад uk / en', () =
     const b = document.createElement('button');
     renderNextStep(b, NEXT_STEP.time);
     expect(b.querySelector('.ns-prefix')?.textContent).toBe('Next step: ');
-    expect(b.querySelector('.ns-rest')?.textContent).toBe('move time forward — the sensor grid is searching for probes');
+    expect(b.querySelector('.ns-rest')?.textContent).toBe('advance time — the sensor grid is scanning for probes');
   });
 });
