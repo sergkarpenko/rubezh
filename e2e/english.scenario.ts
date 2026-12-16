@@ -124,10 +124,8 @@ async function measure(page: Page): Promise<Metrics> {
 type Run = Record<string, Metrics>;
 
 // Відомі вади гри, знайдені цими гейтами: Issue відкрито, тут не правиться; після виправлення — прибрати рядок.
-const KNOWN: readonly { screen: string; kind: keyof Metrics; desc: string; count: number }[] = [
-  // #962: «Industrial Zone» ширша за плитку району в «Як грати» → «Місто» (обрізана на 375 × 667 і 834 × 1194); одна плитка
-  { screen: 'help btn-help-tab-city', kind: 'clipped', desc: 'ul > li.help-pics > span.help-district', count: 1 },
-];
+// #962 закрито в п56.7 (довга назва району — другим рядком): відомих вад англійської немає, перелік лишено для наступних
+const KNOWN: readonly { screen: string; kind: keyof Metrics; desc: string; count: number }[] = [];
 
 // Англійська не гірша за українську: нової кирилиці немає, нічого нового (і не більше разів) не обрізано й не прокручується.
 // Записи журналу, зроблені до перемикання мови, позначено `data-e2e-old` і з перевірки кирилиці виключено: журнал — історія,

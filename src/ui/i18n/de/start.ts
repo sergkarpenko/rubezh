@@ -83,4 +83,8 @@ export const START_DE: Dict<typeof START_UK> = {
   'save.loaded': 'Geladen: Slot {slot} — {clock}, Kontostand {money}.',
   'save.loadFailed': '✗ Laden fehlgeschlagen: {error}',
   'save.deleted': 'Slot {slot} gelöscht.',
+  'save.export': 'Exportieren',
+  'save.import': 'Importieren',
+  'save.importAsk': 'Slot {slot} durch die Partie aus der Datei ersetzen?',
+  'save.notSave': '✗ Das ist keine Spielstanddatei von „Rubizh“.',
 };
