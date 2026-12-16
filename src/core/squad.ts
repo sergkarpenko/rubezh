@@ -21,6 +21,7 @@
 // «поранений» (ростер.hospital[id] = тики одужання), не потрапляє в missionSquad;
 // відлік веде hospitalTick(roster) — 1 тік геосцени, HEAL_TICKS_PER_HP тиків на HP.
 
+import { RuleError } from './rules';
 import { RESCUER_EXTRA_USES, type GameState, type Unit, type UnitRole } from './combat';
 import { hirePrice, spend, type EconomyState } from './economy';
 import type { Regions } from './regions';
@@ -216,11 +217,7 @@ export function missionSquad(roster: Roster, size: number = SQUAD_SPAWN.length):
   }
   const squad = readySoldiers(roster).slice(0, size);
   if (squad.length === 0) {
-    throw new Error(
-      roster.soldiers.length === 0
-        ? 'Ростер порожній — немає кого відправити на місію'
-        : 'Немає боєготових оперативників — усі поранені в лікарні'
-    );
+    throw new RuleError(roster.soldiers.length === 0 ? 'squad.empty' : 'squad.wounded');
   }
   return squad;
 }

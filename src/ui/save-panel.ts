@@ -19,6 +19,7 @@ import {
 import { el } from './dom';
 import { createIcon, type IconName } from './icons';
 import { t } from './i18n';
+import { errorText } from './rule-text';
 import { clockText } from './core-names';
 
 // Залежності від шару застосунку (main.ts): читання стану і дії при збереженні/
@@ -273,7 +274,7 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
       deps.journal(t('save.saved', { slot }));
       deps.onSaved?.(slot); // П12.2: точка «незбережених змін немає» (ADR-0026)
     } catch (e) {
-      deps.journal(t('save.saveFailed', { error: (e as Error).message }), 'lose');
+      deps.journal(t('save.saveFailed', { error: errorText(e) }), 'lose');
     }
     renderSavePanel();
   }
@@ -289,7 +290,7 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
       const party = deps.getParty();
       deps.journal(t('save.loaded', { slot: slotName(slot), clock: clockText(party.geo), money: party.econ.money }));
     } catch (e) {
-      deps.journal(t('save.loadFailed', { error: (e as Error).message }), 'lose');
+      deps.journal(t('save.loadFailed', { error: errorText(e) }), 'lose');
       deps.renderAll();
       return; // невдача — вікно лишається, рядок помилки — у журналі
     }
@@ -307,7 +308,7 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
       } else eraseSlot(store, slot);
       deps.journal(t('save.deleted', { slot: slotName(slot) }));
     } catch (e) {
-      deps.journal('✗ ' + (e as Error).message, 'lose');
+      deps.journal('✗ ' + errorText(e), 'lose');
     }
     renderSavePanel();
   }

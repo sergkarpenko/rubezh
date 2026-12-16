@@ -4,7 +4,8 @@
 
 import { RuleError, type RuleRef } from '../core/rules';
 import { t } from './i18n';
-import { weaponNameText } from './core-names';
+import { itemText, projectText, trophyLackText, weaponNameText } from './core-names';
+import { fighterWhere } from './fighter-texts';
 
 /** Текст відмови мовою інтерфейсу. */
 export function ruleUiText(r: RuleRef): string {
@@ -15,6 +16,14 @@ export function ruleUiText(r: RuleRef): string {
     ...(p.action !== undefined ? { action: t(`ruleAction.${p.action}`) } : {}),
     ...(p.roleOf !== undefined ? { roleOf: t(`ruleRoleOf.${p.roleOf}`) } : {}),
     ...(p.n !== undefined ? { n: p.n } : {}),
+    ...(p.m !== undefined ? { m: p.m } : {}),
+    ...(p.id !== undefined ? { id: p.id } : {}),
+    // п55.7б (Т.545): поза боєм — назви за ідентифікатором
+    ...(p.item !== undefined ? { item: itemText(p.item) } : {}),
+    ...(p.project !== undefined ? { project: projectText(p.project) } : {}),
+    ...(p.room !== undefined ? { room: t(`room.${p.room}`) } : {}),
+    ...(p.region !== undefined ? { where: fighterWhere(p.region) } : {}),
+    ...(p.trophies !== undefined ? { lack: trophyLackText(p.trophies, p.cost) ?? '' } : {}),
   });
 }
 

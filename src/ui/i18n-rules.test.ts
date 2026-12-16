@@ -9,6 +9,13 @@ import { RULE_TEXT, RuleError, ruleText, type RuleCode, type RuleParams } from '
 import { WEAPONS } from '../core/weapons';
 import { createGame, makeUnit, moveUnit, roleActionRule, stimRule } from '../core/combat';
 import { errorText, ruleUiText } from './rule-text';
+import { ROOMS, buildRefusal, createBasePlan, demolishRoom, startBuild } from '../core/base';
+import { createEconomy, spend } from '../core/economy';
+import { baseWhere } from '../core/intercept';
+import { createResearch, emptyTrophies, missingTrophies, projectName, trophyRefusal } from '../core/research';
+import { createWorkshop, fitStockMod, itemName } from '../core/workshop';
+import { loadFromSlot } from '../core/save';
+import type { RuleNames } from '../core/rules';
 
 const CYR = /[Ѐ-ӿ]/;
 const params = (s: string): string[] => [...new Set(s.match(/\{\w+\}/g) ?? [])].sort();
@@ -31,7 +38,8 @@ describe('п55.4в: відмови дій бою', () => {
       expect(v, k).not.toBe('');
       expect(v, k).not.toMatch(CYR);
       expect(params(v), k).toEqual(params(u));
-      for (const s of [v, u]) expect(s, k).not.toMatch(/["<>&]/);
+      // «<» — лише в «Недостатньо кредитів: 10 < 25» (журнал, textContent; у підказці картки — esc)
+      if (k !== 'rule.money.lack') for (const s of [v, u]) expect(s, k).not.toMatch(/["<>&]/);
     }
   });
 
@@ -74,5 +82,127 @@ describe('п55.4в: відмови дій бою', () => {
     expect(stimRule(st, 's1')?.code).toBe('stim.none');
     setLang('en');
     expect(errorText(caught)).toBe('Not enough action points');
+  });
+});
+
+// п55.7б (Т.545): відмови поза боєм — ідентифікатор у параметрах, українська назва — від модуля ядра, що відмовляє
+describe('п55.7б: відмови поза боєм', () => {
+  const have = { ...emptyTrophies(), champion: 0 };
+  const cost = { demon: 2, champion: 1 } as const;
+  const OUT: readonly { p: RuleParams; names: RuleNames }[] = [
+    {
+      p: {
+        mode: 'aimed',
+        action: 'medic',
+        roleOf: 'sniper',
+        item: 'elixir',
+        project: 'weapon-mods',
+        room: 'alchemy',
+        region: 'east',
+        weapon: WEAPONS.sniper.name,
+        n: 3,
+        m: 50,
+        id: '12',
+        trophies: have,
+        cost,
+      },
+      names: {
+        item: itemName('elixir'),
+        project: projectName('weapon-mods'),
+        room: ROOMS.alchemy.name,
+        where: baseWhere({ region: 'east' }),
+        lack: missingTrophies(have, cost)!,
+      },
+    },
+    {
+      p: {
+        mode: 'snap',
+        action: 'assault',
+        roleOf: 'medic',
+        item: 'gun-module',
+        project: 'lab-extension',
+        room: 'lab',
+        region: 'north',
+        weapon: WEAPONS.shotgun.name,
+        n: 1,
+        m: 2,
+        id: 'pool',
+        trophies: have,
+        cost: { golem: 1 },
+      },
+      names: {
+        item: itemName('gun-module'),
+        project: projectName('lab-extension'),
+        room: ROOMS.lab.name,
+        where: baseWhere({ region: 'north' }),
+        lack: missingTrophies(have, { golem: 1 })!,
+      },
+    },
+  ];
+
+  it('українською — рівно `message` ядра; англійською — без кирилиці й без незаповнених {параметрів}', () => {
+    for (const code of CODES)
+      for (const { p, names } of OUT) {
+        const e = new RuleError(code, p, names);
+        expect(errorText(e), code).toBe(e.message);
+        setLang('en');
+        const en = errorText(e);
+        setLang('uk');
+        expect(en, code).not.toMatch(CYR);
+        expect(en, code).not.toMatch(/\{\w+\}/);
+      }
+  });
+
+  it('ядро кидає код: гроші, трофеї, будівництво, сейв — і текст англійською', () => {
+    const econ = createEconomy();
+    econ.money = 10;
+    let caught: unknown;
+    try {
+      spend(econ, 25);
+    } catch (e) {
+      caught = e;
+    }
+    expect((caught as RuleError).code).toBe('money.lack');
+    expect((caught as RuleError).message).toBe('Недостатньо кредитів: 10 < 25');
+    const lack = trophyRefusal(have, cost);
+    expect(lack?.code).toBe('trophy.lack');
+    expect(lack?.message).toBe(missingTrophies(have, cost));
+    const plan = createBasePlan();
+    expect(buildRefusal(plan, { completed: [] }, 99, 'boiler')?.code).toBe('build.place');
+    setLang('en');
+    expect(errorText(caught)).toBe('Not enough credits: 10 < 25');
+    expect(errorText(lack)).toMatch(/^Not enough trophies: /);
+    expect(() => startBuild(econ, { completed: [] } as never, plan, 99, 'boiler')).toThrow(RuleError);
+  });
+
+  // аудит PR #958: ідентифікатор у параметрах і назва в тексті ядра — з одного місця кидка
+  it('кидок ядра: параметри узгоджені з українським текстом (модуль, знос, слот)', () => {
+    const thrown = (f: () => unknown): RuleError => {
+      try {
+        f();
+      } catch (e) {
+        if (e instanceof RuleError) return e;
+      }
+      throw new Error('немає RuleError');
+    };
+    const fit = thrown(() => fitStockMod(createWorkshop(), 'jet', 'scope'));
+    expect(fit.code).toBe('mod.fits');
+    expect(fit.params).toMatchObject({ item: 'scope', weapon: WEAPONS.jet.name });
+    expect(errorText(fit)).toBe(fit.message);
+    const empty = thrown(() => fitStockMod(createWorkshop(), 'sniper', 'scope'));
+    expect(empty.code).toBe('arms.noStockBare');
+    const plan = createBasePlan();
+    const free = plan.places.findIndex((r) => r === null);
+    expect(thrown(() => demolishRoom(plan, createResearch(), free)).code).toBe('demolish.empty');
+    const lab = plan.places.findIndex((r) => r?.kind === 'lab');
+    const core = thrown(() => demolishRoom(plan, createResearch(), lab));
+    expect(core.params.room).toBe('lab');
+    expect(errorText(core)).toBe(core.message);
+    const slot = thrown(() => loadFromSlot({ read: () => null, write: () => undefined, remove: () => undefined }, 2));
+    expect(slot.message).toBe('Слот 2 порожній');
+    setLang('en');
+    expect(errorText(fit)).toBe('The “Scope” mod does not fit the ‘Geyser’ steam gun');
+    expect(errorText(core)).toBe('The Lab cannot be demolished');
+    expect(errorText(slot)).toBe('Slot 2 is empty');
   });
 });

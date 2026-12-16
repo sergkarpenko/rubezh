@@ -16,6 +16,7 @@
 // Числа (швидкості, HP, шанси за дистанціями, ремонт) — константи; підбір масивними
 // симуляціями — П7.6, тут початкові MVP-значення.
 
+import { RuleError } from './rules';
 import { mulberry32, type RNG, type StatefulRng, type Vec2 } from './combat';
 import { creditShotDownBonus, hirePrice, spend, type EconomyState } from './economy';
 import { WORLD_W, chebyshevWrap, type GeoState } from './geo';
@@ -206,10 +207,10 @@ export function addFighter(state: InterceptState, geo: GeoState, region: RegionI
 export function assignFighter(state: InterceptState, geo: GeoState, fighterId: number, region: RegionId): void {
   const f = fighterById(state, fighterId);
   if (f.status !== 'на базі') {
-    throw new Error('Перепризначити можна лише перехоплювач на базі');
+    throw new RuleError('assign.away');
   }
   if (f.region === region) {
-    throw new Error('Перехоплювач уже в цьому ангарі');
+    throw new RuleError('assign.same');
   }
   const from = f.region;
   f.region = region;
@@ -234,17 +235,17 @@ function markShotDown(geo: GeoState, probeId: string): void {
 export function startIntercept(state: InterceptState, geo: GeoState, probeId: string, fighterId?: number): void {
   const f = fighterById(state, fighterId);
   if (f.status !== 'на базі') {
-    throw new Error('Перехоплювач не ' + baseWhere(f) + ': перехоплення неможливе');
+    throw new RuleError('chase.away', { region: f.region }, { where: baseWhere(f) });
   }
   if (f.hp < FIGHTER_MAX_HP) {
-    throw new Error('Перехоплювач пошкоджений: спочатку ремонт');
+    throw new RuleError('chase.damaged');
   }
   const probe = geo.probes.find((u) => u.id === probeId);
   if (!probe || !probe.detected || probe.status !== 'летить') {
-    throw new Error('Перехоплення можливе лише на виявлений зонд Розриву у повітрі');
+    throw new RuleError('chase.target');
   }
   if (chaserOf(state, probeId)) {
-    throw new Error('Цей зонд уже переслідує інший перехоплювач');
+    throw new RuleError('chase.taken');
   }
   f.status = 'погоня';
   f.targetId = probeId;
@@ -332,7 +333,7 @@ export function interceptRound(
 ): void {
   const f = fighterInBattle(state); // п19.3: бій одночасно — один
   if (!f) {
-    throw new Error('Активний бій відсутній: раунд неможливий');
+    throw new RuleError('chase.idle');
   }
   const probe = geo.probes.find((u) => u.id === state.activeProbeId);
   if (!probe) {
@@ -449,10 +450,10 @@ function returnToBase(state: InterceptState, geo: GeoState, f: Fighter): void {
 export function startRepair(state: InterceptState, geo: GeoState, econ: EconomyState, fighterId?: number): void {
   const f = fighterById(state, fighterId);
   if (f.status !== 'на базі') {
-    throw new Error('Ремонт можливий лише ' + baseWhere(f));
+    throw new RuleError('repair.away', { region: f.region }, { where: baseWhere(f) });
   }
   if (f.hp >= FIGHTER_MAX_HP) {
-    throw new Error('Перехоплювач не потребує ремонту');
+    throw new RuleError('repair.none');
   }
   spend(econ, FIGHTER_REPAIR_COST); // П7.4: гроші + тіки, патерн лікарні (ADR-0021)
   f.status = 'ремонт';

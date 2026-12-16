@@ -379,12 +379,12 @@ export function labCardHtml(party: Party, st: LabCardState, busy: boolean, actio
 }
 
 // Дія кнопки картки: true — стан картки чи гри змінено (перемалювати). Помилка ядра — у журнал.
-export function labCardClick(party: Party, id: string, st: LabCardState, fail: (e: Error) => void): boolean {
+export function labCardClick(party: Party, id: string, st: LabCardState, fail: (e: unknown) => void): boolean {
   const run = (f: () => void): true => {
     try {
       f();
     } catch (e) {
-      fail(e as Error);
+      fail(e);
     }
     return true;
   };

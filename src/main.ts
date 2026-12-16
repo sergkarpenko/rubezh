@@ -105,6 +105,7 @@ import { createTheme } from './ui/theme';
 import { decorateIcons, decorateTabButtons } from './ui/tab-icons';
 import { keepBattleInView } from './ui/battle-view';
 import { initLang, lang, setLang, storeLang, t, type Lang } from './ui/i18n';
+import { errorText } from './ui/rule-text';
 import { applyStaticTexts } from './ui/relang';
 import { callsignText, clockText, presetText, soldierNameText, unitNameText } from './ui/core-names';
 
@@ -1141,7 +1142,7 @@ if (typeof document !== 'undefined') {
       journal(t('main.hired', { name: soldierNameText(s.name) }), '', 'econ');
       renderAll();
     } catch (e) {
-      journal('✗ ' + (e as Error).message, 'lose', 'econ');
+      journal('✗ ' + errorText(e), 'lose', 'econ');
     }
   };
   // п24.4 (ADR-0203): смуга вкладок геосцени на дотику — кнопки й медіазапит (src/ui/geo-tabs.ts)

@@ -18,11 +18,12 @@
 // тики виготовлення — без множників. Числа балансу — КАНДИДАТИ, тунінг
 // probe-симуляціями П11.8 (патерн П10.4), затверджує власник.
 
+import { RuleError, type RuleCode } from './rules';
 import { entryOf } from './lookup';
 import { spend, type EconomyState } from './economy';
 import { type DifficultyPreset, DEFAULT_PRESET, forgePrice, sciencePrice } from './campaign';
 import {
-  missingTrophies,
+  trophyRefusal,
   spendTrophies,
   type KeyProjectId,
   type SquadProjectId,
@@ -141,6 +142,12 @@ export function itemName(id: ItemId): string {
   const def = entryOf(WORKSHOP_CATALOG, id); // п53.3: ключ поза типом (сейв, тест) — назва як є
   return def?.name ?? id;
 }
+
+// п55.7б (Т.545): відмова з предметом — ідентифікатор для інтерфейсу, українська назва — для тексту ядра
+const refuseItem = (code: RuleCode, id: ItemId): RuleError => new RuleError(code, { item: id }, { item: itemName(id) });
+// … і зі зброєю «Кузні» та модулем
+const refuseMod = (code: RuleCode, weapon: ForgeWeaponId, mod: WeaponModId): RuleError =>
+  new RuleError(code, { weapon: WEAPONS[weapon].name, item: mod }, { item: itemName(mod) });
 
 // п19.3: назва замовлення черги «Кузні» (перехоплювач — не предмет каталогу).
 export function orderName(o: Pick<WorkshopOrder, 'id'>): string {
@@ -292,13 +299,13 @@ export function orderItem(
 ): WorkshopOrder {
   const def = entryOf(WORKSHOP_CATALOG, id); // п53.3: ключ поза типом — throw з назвою, не падіння
   if (!def) throw new Error('Невідомий предмет: ' + id);
-  if (def.brewed) throw new Error('«' + def.name + '» варить «Алхімічна», а не «Кузня»');
+  if (def.brewed) throw new RuleError('forge.brewed', { item: id }, { item: def.name });
   if (!itemUnlocked(research, id)) {
-    throw new Error('Предмет ще не досліджено: ' + itemName(id));
+    throw new RuleError('forge.locked', { item: id }, { item: itemName(id) });
   }
   // п18.2 (EARS 3): трофеї — перевірка до оплати, списання разом із кредитами
-  const lack = missingTrophies(research.trophies, def.trophies);
-  if (lack !== undefined) throw new Error(lack);
+  const lack = trophyRefusal(research.trophies, def.trophies);
+  if (lack !== undefined) throw lack;
   spend(econ, forgePrice(def.cost, preset, regions));
   spendTrophies(research.trophies, def.trophies);
   const ticks = forgeTicks(def.ticks, research, plan, regions);
@@ -322,12 +329,12 @@ export function brewItem(
 ): WorkshopOrder {
   if (!isBrewItem(id)) throw new Error('Невідомий рецепт казана: ' + String(id));
   const def = WORKSHOP_CATALOG[id];
-  if (alchemyLevel(plan) < 1) throw new Error('Немає приміщення «Алхімічна»');
+  if (alchemyLevel(plan) < 1) throw new RuleError('brew.noRoom');
   const level = bestLevel(research, 'alchemist');
-  if (level === 0) throw new Error('Немає алхіміка в штаті');
-  if (level < BREW_LEVEL[id]) throw new Error('«' + def.name + '» варить алхімік рівня ' + BREW_LEVEL[id]);
-  const lack = missingTrophies(research.trophies, def.trophies);
-  if (lack !== undefined) throw new Error(lack);
+  if (level === 0) throw new RuleError('brew.noAlchemist');
+  if (level < BREW_LEVEL[id]) throw new RuleError('brew.level', { item: id, n: BREW_LEVEL[id] }, { item: def.name });
+  const lack = trophyRefusal(research.trophies, def.trophies);
+  if (lack !== undefined) throw lack;
   spend(econ, sciencePrice(def.cost, preset));
   spendTrophies(research.trophies, def.trophies);
   // п25.2: сусідство «Алхімічної» з «Лабораторією» — ще × 0,75 після алхіміка рівня 3, вгору
@@ -363,7 +370,7 @@ export function orderInterceptor(
   regions?: Regions // п23.2 (ADR-0193): бонуси «Порт» і «Промзона» — і для перехоплювача
 ): WorkshopOrder {
   if (interceptorCount(workshop, intercept) >= MAX_FIGHTERS) {
-    throw new Error('Перехоплювачів уже ' + MAX_FIGHTERS + ' разом із замовленими: більше не буває');
+    throw new RuleError('forge.fighters', { n: MAX_FIGHTERS });
   }
   spend(econ, forgePrice(INTERCEPTOR_COST, preset, regions));
   const ticks = forgeTicks(INTERCEPTOR_TICKS, research, plan, regions);
@@ -427,24 +434,24 @@ function brewTick(workshop: WorkshopState, lines: number): void {
 // текстом, стан не змінюється. Гарматний модуль на оперативникові не носиться.
 export function equipItem(workshop: WorkshopState, soldier: Unit, id: ItemId): void {
   if (id === 'gun-module') {
-    throw new Error('Гарматний модуль перехоплювача — озброєння перехоплювача, на оперативникові не носиться');
+    throw new RuleError('equip.gunModule');
   }
   if (isForgeWeapon(id)) return equipWeapon(workshop, soldier, id); // п20.4: зброя — свій слот
   if (isWeaponMod(id)) return fitWeaponMod(workshop, soldier, id); // п29.8: модуль — на зброю солдата
   const soldierId = SoldierItemIdOf(id);
   if (workshop.store[id] <= 0) {
-    throw new Error('Предмета немає на складі: ' + itemName(id));
+    throw refuseItem('equip.noStock', id);
   }
   const eq = equipmentOrEmpty(workshop, soldier.id);
   if (eq[soldierId]) {
-    throw new Error('Предмет уже при оперативникові: ' + itemName(id));
+    throw refuseItem('equip.worn', id);
   }
   // п22.7 (ADR-0189): еліксир уже містить стимулятор і щит — разом з ними не видається
   if ((soldierId === 'elixir' && (eq.stim || eq.shield)) || ((soldierId === 'stim' || soldierId === 'shield') && eq.elixir))
-    throw new Error('«Еліксир чемпіона» вже містить «Стимулятор» і «Щит» — разом їх не видати');
+    throw new RuleError('equip.champion');
   // п29.9 (ADR-0243): боєць носить одну броню — легку або важку
   if ((soldierId === 'armor' && eq.light) || (soldierId === 'light' && eq.armor))
-    throw new Error('Оперативник уже в броні: ' + itemName(eq.armor ? 'armor' : 'light-armor'));
+    throw refuseItem('equip.armor', eq.armor ? 'armor' : 'light-armor');
   eq[soldierId] = true;
   workshop.store[id] -= 1;
   if (soldierId === 'armor' || soldierId === 'light') armorBonus(soldier, soldierId, 1);
@@ -461,21 +468,21 @@ export function equipItem(workshop: WorkshopState, soldier: Unit, id: ItemId): v
 // новим maxHp. Предмета на оперативникові немає → throw.
 export function unequipItem(workshop: WorkshopState, soldier: Unit, id: ItemId): void {
   if (id === 'gun-module') {
-    throw new Error('Гарматний модуль перехоплювача — озброєння перехоплювача, на оперативникові не носиться');
+    throw new RuleError('equip.gunModule');
   }
   if (isForgeWeapon(id)) {
     // п20.4: зняти зброю — повернути «Гарт»
-    if (equipmentOf(workshop, soldier.id)?.weapon !== id) throw new Error('Зброї немає в оперативника: ' + itemName(id));
+    if (equipmentOf(workshop, soldier.id)?.weapon !== id) throw refuseItem('unequip.weapon', id);
     return equipWeapon(workshop, soldier, 'rifle');
   }
   if (isWeaponMod(id)) {
-    if (equipmentOf(workshop, soldier.id)?.mod !== id) throw new Error('Модуля немає на зброї оперативника: ' + itemName(id));
+    if (equipmentOf(workshop, soldier.id)?.mod !== id) throw refuseItem('unequip.mod', id);
     return removeWeaponMod(workshop, soldier);
   }
   const soldierId = SoldierItemIdOf(id);
   const eq = equipmentOf(workshop, soldier.id);
   if (!eq || !eq[soldierId]) {
-    throw new Error('Предмета немає на оперативникові: ' + itemName(id));
+    throw refuseItem('unequip.none', id);
   }
   // п18.2, п22.5, п29.9: поле необов'язкового слоту — лише за наявності (аудит PR #513)
   if (OPTIONAL_SLOTS.includes(soldierId)) delete eq[soldierId];
@@ -538,11 +545,11 @@ export function equipWeapon(workshop: WorkshopState, soldier: Unit, id: WeaponId
   if (mod !== undefined && (id === 'rifle' || !moduleFits(id, mod))) throw new Error('Модуль не ставиться на цю зброю: ' + id);
   const eq = equipmentOrEmpty(workshop, soldier.id);
   const current: WeaponId = eq.weapon ?? 'rifle';
-  if (current === id && eq.mod === mod) throw new Error('Ця зброя вже в оперативника: ' + WEAPONS[id].name);
+  if (current === id && eq.mod === mod) throw new RuleError('arms.worn', { weapon: WEAPONS[id].name });
   if (id !== 'rifle' && stockOf(workshop, id, mod) <= 0)
-    throw new Error(
-      'Зброї немає на складі: ' + WEAPONS[id].name + (mod ? ' з модулем «' + itemName(mod) + '»' : current === id ? ' без модуля' : '')
-    );
+    throw mod
+      ? new RuleError('arms.noStockMod', { weapon: WEAPONS[id].name, item: mod }, { item: itemName(mod) })
+      : new RuleError(current === id ? 'arms.noStockBare' : 'arms.noStock', { weapon: WEAPONS[id].name });
   if (current !== 'rifle') {
     addStock(workshop, current, eq.mod, 1);
     workshop.log.push({ type: 'unequip', soldierId: soldier.id, id: current, ...(eq.mod ? { mod: eq.mod } : {}) });
@@ -586,10 +593,10 @@ export function addStock(workshop: WorkshopState, id: ForgeWeaponId, mod: Weapon
 export function fitWeaponMod(workshop: WorkshopState, soldier: Unit, mod: WeaponModId): void {
   const eq = equipmentOf(workshop, soldier.id);
   const w = eq?.weapon;
-  if (!eq || w === undefined) throw new Error('Модуль ставиться лише на зброю з «Кузні»');
-  if (eq.mod !== undefined) throw new Error('На зброї вже модуль: ' + itemName(eq.mod));
-  if (!moduleFits(w, mod)) throw new Error('Модуль «' + itemName(mod) + '» не ставиться на «' + WEAPONS[w].name + '»');
-  if (workshop.store[mod] <= 0) throw new Error('Модуля немає на складі: ' + itemName(mod));
+  if (!eq || w === undefined) throw new RuleError('mod.forgeOnly');
+  if (eq.mod !== undefined) throw refuseItem('mod.has', eq.mod);
+  if (!moduleFits(w, mod)) throw refuseMod('mod.fits', w, mod);
+  if (workshop.store[mod] <= 0) throw refuseItem('mod.noStock', mod);
   workshop.store[mod] -= 1;
   eq.mod = mod;
   soldier.weapon = weaponWith(w, mod);
@@ -599,9 +606,9 @@ export function fitWeaponMod(workshop: WorkshopState, soldier: Unit, mod: Weapon
 // п29.8 (ADR-0235 п. 22; аудит PR #617): модуль на зброю, що лежить на складі, — зброя без модуля і модуль зі складу
 // стають зброєю з модулем (`modded`); подія — `mod_fit` без оперативника. Порушення — throw, стан не змінюється.
 export function fitStockMod(workshop: WorkshopState, weapon: ForgeWeaponId, mod: WeaponModId): void {
-  if (!moduleFits(weapon, mod)) throw new Error('Модуль «' + itemName(mod) + '» не ставиться на «' + WEAPONS[weapon].name + '»');
-  if (workshop.store[weapon] <= 0) throw new Error('Зброї немає на складі: ' + WEAPONS[weapon].name + ' без модуля');
-  if (workshop.store[mod] <= 0) throw new Error('Модуля немає на складі: ' + itemName(mod));
+  if (!moduleFits(weapon, mod)) throw refuseMod('mod.fits', weapon, mod);
+  if (workshop.store[weapon] <= 0) throw new RuleError('arms.noStockBare', { weapon: WEAPONS[weapon].name });
+  if (workshop.store[mod] <= 0) throw refuseItem('mod.noStock', mod);
   workshop.store[weapon] -= 1;
   workshop.store[mod] -= 1;
   addStock(workshop, weapon, mod, 1);
@@ -610,8 +617,7 @@ export function fitStockMod(workshop: WorkshopState, weapon: ForgeWeaponId, mod:
 
 // п29.8: зняти модуль зі зброї на складі — зброя й модуль окремо на склад. Такої зброї з модулем немає — throw.
 export function stripStockMod(workshop: WorkshopState, weapon: ForgeWeaponId, mod: WeaponModId): void {
-  if (stockOf(workshop, weapon, mod) <= 0)
-    throw new Error('На складі немає «' + WEAPONS[weapon].name + '» з модулем «' + itemName(mod) + '»');
+  if (stockOf(workshop, weapon, mod) <= 0) throw refuseMod('mod.noPair', weapon, mod);
   addStock(workshop, weapon, mod, -1);
   workshop.store[weapon] += 1;
   workshop.store[mod] += 1;
@@ -623,7 +629,7 @@ export function removeWeaponMod(workshop: WorkshopState, soldier: Unit): void {
   const eq = equipmentOf(workshop, soldier.id);
   const w = eq?.weapon;
   const mod = eq?.mod;
-  if (!eq || w === undefined || mod === undefined) throw new Error('На зброї оперативника немає модуля');
+  if (!eq || w === undefined || mod === undefined) throw new RuleError('mod.none');
   delete eq.mod;
   workshop.store[mod] += 1;
   soldier.weapon = WEAPONS[w];
@@ -636,9 +642,9 @@ export function swapWeaponMod(workshop: WorkshopState, soldier: Unit, mod: Weapo
   const eq = equipmentOf(workshop, soldier.id);
   const w = eq?.weapon;
   if (eq?.mod === mod) return removeWeaponMod(workshop, soldier);
-  if (!eq || w === undefined) throw new Error('Модуль ставиться лише на зброю з «Кузні»');
-  if (!moduleFits(w, mod)) throw new Error('Модуль «' + itemName(mod) + '» не ставиться на «' + WEAPONS[w].name + '»');
-  if (workshop.store[mod] <= 0) throw new Error('Модуля немає на складі: ' + itemName(mod));
+  if (!eq || w === undefined) throw new RuleError('mod.forgeOnly');
+  if (!moduleFits(w, mod)) throw refuseMod('mod.fits', w, mod);
+  if (workshop.store[mod] <= 0) throw refuseItem('mod.noStock', mod);
   if (eq.mod !== undefined) removeWeaponMod(workshop, soldier);
   fitWeaponMod(workshop, soldier, mod);
 }
@@ -649,7 +655,7 @@ export function swapArmor(workshop: WorkshopState, soldier: Unit, to: 'none' | '
   const eq = equipmentOf(workshop, soldier.id);
   const cur = eq?.armor === true ? 'armor' : eq?.light === true ? 'light-armor' : 'none';
   if (cur === to) return;
-  if (to !== 'none' && workshop.store[to] <= 0) throw new Error('Предмета немає на складі: ' + itemName(to));
+  if (to !== 'none' && workshop.store[to] <= 0) throw refuseItem('equip.noStock', to);
   if (cur !== 'none') unequipItem(workshop, soldier, cur);
   if (to !== 'none') equipItem(workshop, soldier, to);
 }
@@ -708,13 +714,13 @@ function moduleTag(intercept: InterceptState, id: number): { fighter?: number } 
 export function installGunModule(workshop: WorkshopState, intercept: InterceptState, fighterId?: number): void {
   const f = fighterById(intercept, fighterId);
   if (f.status !== 'на базі') {
-    throw new Error('Модуль встановлюється лише ' + baseWhere(f) + ': перехоплювач у польоті');
+    throw new RuleError('gun.installAway', { region: f.region }, { where: baseWhere(f) });
   }
   if (f.gunModule) {
-    throw new Error('Гарматний модуль перехоплювача уже встановлено');
+    throw new RuleError('gun.installed');
   }
   if (workshop.store['gun-module'] <= 0) {
-    throw new Error('Предмета немає на складі: Гарматний модуль перехоплювача');
+    throw refuseItem('equip.noStock', 'gun-module');
   }
   workshop.store['gun-module'] -= 1;
   f.gunModule = true;
@@ -724,10 +730,10 @@ export function installGunModule(workshop: WorkshopState, intercept: InterceptSt
 export function removeGunModule(workshop: WorkshopState, intercept: InterceptState, fighterId?: number): void {
   const f = fighterById(intercept, fighterId);
   if (f.status !== 'на базі') {
-    throw new Error('Модуль знімається лише ' + baseWhere(f) + ': перехоплювач у польоті');
+    throw new RuleError('gun.removeAway', { region: f.region }, { where: baseWhere(f) });
   }
   if (!f.gunModule) {
-    throw new Error('Гарматний модуль перехоплювача не встановлено');
+    throw new RuleError('gun.none');
   }
   f.gunModule = false;
   workshop.store['gun-module'] += 1;

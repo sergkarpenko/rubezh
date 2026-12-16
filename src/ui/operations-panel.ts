@@ -29,6 +29,7 @@ import { INCIDENT_SLUG, incidentBlockReason, incidentTitle, incidentBtnId, incid
 import { INCIDENT_SCENE, missionSceneUrl, type MissionSceneId } from './mission-scene';
 import { hoursText, probeNo, regionName } from './text';
 import { t } from './i18n';
+import { errorText } from './rule-text';
 import { probeKindText } from './core-names';
 import { RITUAL_CIRCLES, betrayalFinaleOpen, betrayalFinaleTurns } from '../core/betrayal';
 
@@ -431,7 +432,7 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
       try {
         startIntercept(party.intercept, party.geo, u.id, many ? f.id : undefined);
       } catch (e) {
-        deps.journal('✗ ' + (e as Error).message, 'lose');
+        deps.journal('✗ ' + errorText(e), 'lose');
       }
       deps.renderAll();
     }
