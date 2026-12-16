@@ -16,6 +16,7 @@ import { esc } from './enemy-menu';
 import { storySceneUrl } from './story-card';
 import { t, type Key } from './i18n';
 import { START_UK } from './i18n/uk/start';
+import { GUIDE_UK } from './i18n/uk/guide';
 import logoUrl from '../../assets/logo.webp';
 import startBgUrl from '../../assets/start-bg.webp';
 
@@ -172,18 +173,14 @@ export const SCENARIO_SCENES: Record<ScenarioId, string> = {
 
 /** п49.2 (ADR-0289, #867): стислі описи, що інакше обриваються на півфразі, — дослівно з рішення власника. */
 export const SCENARIO_SHORT_DESC: Readonly<Partial<Record<ScenarioId, string>>> = {
-  kinds: 'Зонд приземлився: у місії три різні типи, серед них голем і око',
-  edge: 'Пресет «складний». Загроза 90+: третій штурм бази — з першим рухом часу',
+  kinds: GUIDE_UK['scenario.kinds.short'],
+  edge: GUIDE_UK['scenario.edge.short'],
 };
 
-/** п48.4: опис пункту у вікні — перша частина `desc` (до « — », без доби в дужках); повний — у підказці й aria-label. */
-function scenarioShortDesc(desc: string): string {
-  return desc.split(' — ')[0];
-}
-
-/** п49.2: стислий опис віхи — з таблиці рішення ADR-0289, для решти — `scenarioShortDesc`. */
-export function scenarioShortText(s: { id: ScenarioId; desc: string }): string {
-  return SCENARIO_SHORT_DESC[s.id] ?? scenarioShortDesc(s.desc);
+/** п49.2: стислий опис віхи (п48.4 — перша частина опису до « — », без доби в дужках; таблиця ADR-0289 — свої тексти).
+ * п55.5б (Т.543): назва, опис і стислий опис віхи — словником `guide` (`scenario.<віха>.*`) мовою інтерфейсу. */
+export function scenarioShortText(s: { id: ScenarioId }): string {
+  return t(`scenario.${s.id}.short`);
 }
 
 // Т.218: вікно «Сценарії для перевірки» — віхи `SCENARIOS` (src/core/scenarios.ts; з п30.10 — дев'ять).
@@ -196,10 +193,12 @@ function scenarioDialogHtml(): string {
     SCENARIOS.map((s) => {
       const url = storySceneUrl(SCENARIO_SCENES[s.id]);
       const img = url === null ? '' : `<img class="scenario-scene" src="${esc(url)}" alt="" loading="lazy" decoding="async">`;
+      const title = t(`scenario.${s.id}.title`);
+      const desc = t(`scenario.${s.id}.desc`);
       return (
-        `<button class="scenario-item" data-scenario="${s.id}" title="${esc(s.desc)}" aria-label="${esc(s.title + '. ' + s.desc)}">` +
+        `<button class="scenario-item" data-scenario="${s.id}" title="${esc(desc)}" aria-label="${esc(title + '. ' + desc)}">` +
         img +
-        `<span class="scenario-title">${s.title}</span>` +
+        `<span class="scenario-title">${title}</span>` +
         `<span class="scenario-desc">${esc(scenarioShortText(s))}</span></button>`
       );
     }).join('') +

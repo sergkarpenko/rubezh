@@ -256,3 +256,17 @@
 | «доба +1 замість +2» (підпис угоди) | “+1 a day instead of +2” |
 
 Наслідки вибору в підписі — «−100 cr, +3 threat, −10 trust»; фрагменти «+N threat», «−N trust», «+N a day instead of +M» мусять стояти в англійському підписі дослівно — їх переписує поправка НГ+ і покровителя (`sc.threatUp`, `sc.trustDown`, `sc.pactDay`; тест `i18n-story.test.ts`). Позивний на картці бійця — у “…” (`sc.callsign`).
+
+## Навчання, поради, «Наступний крок» (п55.5б)
+
+| Українською | English |
+| --- | --- |
+| «Порада» · «Пропустити навчання» · «Зрозуміло» · «Навчання · N з M» | Advice · Skip Tutorial · Got It · Tutorial · N of M |
+| картки навчання: Вибір бійця · Масштаб · Хід · Укриття · Постріл · Дозор · Евакуація · Зонд · Кузня | Pick a Fighter · Zoom · Move · Cover · Shot · Overwatch · Evacuation · Probe · Forge |
+| «Усе поле» (кнопка поля бою) | Whole Field (кнопка `#bfit` в `index.html` — п55.7, тим самим словом) |
+| «Наступний крок: …» | Next step: … |
+| боєготові · одужання · витратник | combat-ready · recovery · consumable |
+| віхи сценаріїв: Нові типи ворогів · Повний арсенал · Штурм бази · Перед Брамою · За крок до перемоги · На межі поразки · Два перехоплювачі, район без бонусу · Після «Серця» · Перед джерелом | New Enemy Types · Full Arsenal · Base Assault · Before the Gate · One Step from Victory · On the Brink of Defeat · Two Interceptors, a District without Bonus · After the “Heart” · Before the Source |
+| (13-та доба) | (day 13) |
+
+Назви й описи віх у вікні сценаріїв — словником (`scenario.<віха>.*`); `SCENARIOS` ядра лишає українські `title` / `desc` для повідомлення про помилку й тестів (п55.7).

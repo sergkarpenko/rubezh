@@ -15,6 +15,7 @@ import { ADVISOR_TEXTS, advisorSignal, type AdvisorFacts, type AdvisorKey } from
 import { tabsBottom } from './geo-tabs';
 import { speakerHtml } from './story-card';
 import { STORY_SPEAKERS } from './story-texts';
+import { t as tr } from './i18n';
 
 /** п41.3 (ADR-0279, «Вигляд»): портрет Куратора Яреми на картці поради — той самий кадр, що в сюжетній картці. */
 const CURATOR_COL = STORY_SPEAKERS.curator.col;
@@ -36,8 +37,38 @@ export interface TutCard {
 }
 
 /** п41.2: картка поради — заголовок «Порада» (ADR-0279, «Вигляд»), текст власника, на дотику й з мишею однаковий. */
-function advice(text: string, target?: string): TutCard {
-  return { title: 'Порада', touch: text, mouse: text, target, battle: false, advisor: true };
+// п55.5б (Т.543): тексти карток — словником `guide`, гетерами (мовою інтерфейсу на мить звертання)
+function advice(key: AdvisorKey, target?: string): TutCard {
+  return {
+    get title() {
+      return tr('tut.advice');
+    },
+    get touch() {
+      return ADVISOR_TEXTS[key];
+    },
+    get mouse() {
+      return ADVISOR_TEXTS[key];
+    },
+    target,
+    battle: false,
+    advisor: true,
+  };
+}
+
+type LessonKey = Exclude<TutKey, AdvisorKey>;
+function lesson(key: LessonKey, card: Omit<TutCard, 'title' | 'touch' | 'mouse'>): TutCard {
+  return {
+    get title() {
+      return tr(`${key}.title`);
+    },
+    get touch() {
+      return tr(`${key}.touch`);
+    },
+    get mouse() {
+      return tr(`${key}.mouse`);
+    },
+    ...card,
+  };
 }
 
 // п41.2: підсвітка порад — елемент, про який порада (зонд — «Операції», загроза — чип шапки, вербування — заголовок «Ростера» з кнопкою, п42.2;
@@ -56,78 +87,51 @@ const ADVICE_TARGETS: Record<AdvisorKey, string | undefined> = {
 
 /** Тексти карток — рішення власника «А. Коротко» (аркуш Т.250); з мишею «тап» стає «клік». */
 export const TUT_CARDS: Record<TutKey, TutCard> = {
-  'tut-select': {
-    title: 'Вибір бійця',
-    touch: 'Бій почався. Виберіть бійця — тап по ньому на полі або по картці загону.',
-    mouse: 'Бій почався. Виберіть бійця — клік по ньому на полі або по картці загону.',
+  'tut-select': lesson('tut-select', {
     target: '#bsquad',
     battle: true,
-  },
-  'tut-zoom': {
-    title: 'Масштаб',
-    touch: 'Поле можна збільшити: розведіть два пальці або двічі тапніть; «Усе поле» — назад.',
-    mouse: 'Поле можна збільшити: розведіть два пальці або двічі тапніть; «Усе поле» — назад.',
+  }),
+  'tut-zoom': lesson('tut-zoom', {
     target: '#battle',
     battle: true,
     touchOnly: true,
-  },
-  'tut-move': {
-    title: 'Хід',
-    touch: 'Тап по клітинці — шлях і ціна в AP; повторний тап — хід.',
-    mouse: 'Клік по клітинці — шлях і ціна в AP; повторний клік — хід.',
+  }),
+  'tut-move': lesson('tut-move', {
     target: '#battle',
     battle: true,
-  },
-  'tut-cover': {
-    title: 'Укриття',
-    touch: 'Щиток у прев’ю — укриття: біля стіни чи ящика демон влучає рідше.',
-    mouse: 'Щиток у прев’ю — укриття: біля стіни чи ящика демон влучає рідше.',
+  }),
+  'tut-cover': lesson('tut-cover', {
     target: '#battle',
     battle: true,
-  },
-  'tut-shot': {
-    title: 'Постріл',
-    touch: 'Демон у полі зору. Тап по ньому — меню пострілів із шансом влучити.',
-    mouse: 'Демон у полі зору. Клік по ньому — меню пострілів із шансом влучити.',
+  }),
+  'tut-shot': lesson('tut-shot', {
     target: '#battle',
     battle: true,
-  },
-  'tut-overwatch': {
-    title: 'Дозор',
-    touch: 'Дозор (O): боєць вистрілить у демона, що рушить у полі зору.',
-    mouse: 'Дозор (O): боєць вистрілить у демона, що рушить у полі зору.',
+  }),
+  'tut-overwatch': lesson('tut-overwatch', {
     target: '#btn-ow',
     battle: true,
-  },
-  'tut-evac': {
-    title: 'Евакуація',
-    touch: 'Пораненого можна вивести: на синій клітинці — «Евакуація» (V).',
-    mouse: 'Пораненого можна вивести: на синій клітинці — «Евакуація» (V).',
+  }),
+  'tut-evac': lesson('tut-evac', {
     target: '#btn-evac',
     battle: true,
-  },
+  }),
   // п34.2 (Т.351, ADR-0267 Т3; 259 (д)): сюжет Куратора — навіщо, картка навчання — де кнопки
-  'tut-geo': {
-    title: 'Зонд',
-    touch: 'Рядок зонда — в «Операціях»: поки летить — «✦ Перехопити», після посадки — «▶ Запустити місію».',
-    mouse: 'Рядок зонда — в «Операціях»: поки летить — «✦ Перехопити», після посадки — «▶ Запустити місію».',
+  'tut-geo': lesson('tut-geo', {
     target: '#ops-panel', // п28.2 (ADR-0228 п. 7): панель «Операції» під мапою
     battle: false,
-  },
-  'tut-forge': {
-    title: 'Кузня',
-    touch: '«Кузня» виготовляє предмети й зброю, відкриті протоколами; видача — перед вильотом.',
-    mouse: '«Кузня» виготовляє предмети й зброю, відкриті протоколами; видача — перед вильотом.',
+  }),
+  'tut-forge': lesson('tut-forge', {
     target: '#bv-card[data-room="forge"]', // п25.4: картка «Кузні» на картині бази (підсвітка — сама картка)
     battle: false,
-  },
-  'tut-adv-probe': advice(ADVISOR_TEXTS['tut-adv-probe'], ADVICE_TARGETS['tut-adv-probe']),
-  'tut-adv-landing': advice(ADVISOR_TEXTS['tut-adv-landing'], ADVICE_TARGETS['tut-adv-landing']),
-  'tut-adv-trophy': advice(ADVISOR_TEXTS['tut-adv-trophy'], ADVICE_TARGETS['tut-adv-trophy']),
-  'tut-adv-lab': advice(ADVISOR_TEXTS['tut-adv-lab'], ADVICE_TARGETS['tut-adv-lab']),
-  'tut-adv-wounded': advice(ADVISOR_TEXTS['tut-adv-wounded'], ADVICE_TARGETS['tut-adv-wounded']),
-  'tut-adv-day': advice(ADVISOR_TEXTS['tut-adv-day'], ADVICE_TARGETS['tut-adv-day']),
-  'tut-adv-credits': advice(ADVISOR_TEXTS['tut-adv-credits'], ADVICE_TARGETS['tut-adv-credits']),
+  }),
+  'tut-adv-probe': advice('tut-adv-probe', ADVICE_TARGETS['tut-adv-probe']),
+  'tut-adv-landing': advice('tut-adv-landing', ADVICE_TARGETS['tut-adv-landing']),
+  'tut-adv-trophy': advice('tut-adv-trophy', ADVICE_TARGETS['tut-adv-trophy']),
+  'tut-adv-lab': advice('tut-adv-lab', ADVICE_TARGETS['tut-adv-lab']),
+  'tut-adv-wounded': advice('tut-adv-wounded', ADVICE_TARGETS['tut-adv-wounded']),
+  'tut-adv-day': advice('tut-adv-day', ADVICE_TARGETS['tut-adv-day']),
+  'tut-adv-credits': advice('tut-adv-credits', ADVICE_TARGETS['tut-adv-credits']),
 };
 
 /** п41.2: чи все навчання вже пройдено (показано — true, закрито без показу — false, п41.3). Поради враховуються, лише коли застосунок їх показує (`advisor`, п41.3). */
@@ -348,12 +352,16 @@ export function createTutorial(deps: TutorialDeps): Tutorial {
       (c.advisor === true
         ? '<div class="tut-advice">' + speakerHtml(CURATOR_COL, ADVISOR_FACE) + '<p id="tut-text"></p></div>'
         : '<p id="tut-text"></p>') +
-      '<div class="tut-actions"><button type="button" id="btn-tut-skip">Пропустити навчання</button>' +
-      '<button type="button" id="btn-tut-ok">Зрозуміло</button></div>';
+      '<div class="tut-actions"><button type="button" id="btn-tut-skip">' +
+      tr('tut.skip') +
+      '</button>' +
+      '<button type="button" id="btn-tut-ok">' +
+      tr('tut.ok') +
+      '</button></div>';
     box.querySelector('#tut-title')!.textContent = c.title;
     const h = deps.hints();
     const n = h === null ? { shown: 1, total: 1 } : tutorialCount(h, cur, touch);
-    box.querySelector('#tut-count')!.textContent = `Навчання · ${n.shown} з ${n.total}`;
+    box.querySelector('#tut-count')!.textContent = tr('tut.count', { shown: n.shown, total: n.total });
     box.querySelector('#tut-text')!.textContent = touch ? c.touch : c.mouse;
     box.dataset.tut = cur;
     box.querySelector<HTMLButtonElement>('#btn-tut-ok')!.onclick = () => {

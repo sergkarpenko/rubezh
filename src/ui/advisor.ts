@@ -11,20 +11,25 @@
 
 import { geoDay } from '../core/geo';
 import type { Party, TutKey } from '../core/save';
+import { t } from './i18n';
 
 /** Ключ поради Яреми (підмножина ключів навчання). */
 export type AdvisorKey = Extract<TutKey, `tut-adv-${string}`>;
 
-/** Тексти порад 1–7 — рішення власника дослівно (ADR-0279, «Перелік»); числа — з коду ядра. */
-export const ADVISOR_TEXTS: Record<AdvisorKey, string> = {
-  'tut-adv-probe': 'Перехопіть зонд — збитий не відлетить. Відліт: загроза +6, довіра району −30.',
-  'tut-adv-landing': 'Зонд сів — запускайте місію, поки є вікно. Перемога: премія, трофеї, довіра +10, загроза −1.',
-  'tut-adv-trophy': 'Трофей — за кожного ворога, вбитого у виграній місії. «Анатомії Розриву» треба 6 демонів і 3 гончаки.',
-  'tut-adv-lab': 'Протоколи ведуть до Брами. Найміть техноманта в «Лабораторії» (10 кр. за добу).',
-  'tut-adv-wounded': 'Поранені одужують на базі. Коли боєготових мало, вербуйте в «Ростері».',
-  'tut-adv-day': 'Загроза росте щодоби. На 60, 75 і 90 — штурм бази, на 100 — поразка. Стримують її місії й перехоплення.',
-  'tut-adv-credits': 'Дотація залежить від довіри районів. Без боєготових і без кредитів на вербування — поразка.',
-};
+const ADVISOR_KEYS: readonly AdvisorKey[] = [
+  'tut-adv-probe',
+  'tut-adv-landing',
+  'tut-adv-trophy',
+  'tut-adv-lab',
+  'tut-adv-wounded',
+  'tut-adv-day',
+  'tut-adv-credits',
+];
+
+/** Тексти порад 1–7 — рішення власника дослівно (ADR-0279, «Перелік»); числа — з коду ядра. п55.5б (Т.543): словником
+ * (`tut-adv-*`), гетерами — мовою інтерфейсу на мить звертання. */
+export const ADVISOR_TEXTS = {} as Record<AdvisorKey, string>;
+for (const k of ADVISOR_KEYS) Object.defineProperty(ADVISOR_TEXTS, k, { get: () => t(k), enumerable: true });
 
 /** Факти для порад — знімок партії на геосцені (лише читання стану, без RNG і годинника). */
 export interface AdvisorFacts {
