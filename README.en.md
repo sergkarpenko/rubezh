@@ -20,7 +20,7 @@ The choice is kept in the browser, outside the save; switching mid-game keeps th
 - **iPad and iPhone:** in Safari open the game, then **Share → Add to Home Screen**. **Desktop:** the install button in the Chrome or Edge address bar.
 - The installed game opens full screen, without browser bars; its icon is the Rift from the start screen.
 - After one launch online the game caches itself and all its pictures and then opens offline too. A new version switches on silently at the next launch online.
-- Safari and the installed game keep their saves apart: move a game between them with a save file (see Saves).
+- On iPad and iPhone, Safari and the installed game keep their saves apart: move a game between them with a save file (see Saves).
 
 ## How to play
 

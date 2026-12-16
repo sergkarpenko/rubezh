@@ -20,13 +20,13 @@ Die Wahl wird im Browser gespeichert, nicht im Spielstand; ein Wechsel mitten im
 - **iPad und iPhone:** Spiel in Safari öffnen, dann **Teilen → Zum Home-Bildschirm**. **Desktop:** die Installieren-Schaltfläche in der Adressleiste von Chrome oder Edge.
 - Das installierte Spiel öffnet sich im Vollbild, ohne Browserleisten; sein Symbol ist der Riss vom Startbildschirm.
 - Nach einem Start mit Netz speichert das Spiel sich selbst und alle Bilder und öffnet sich danach auch offline. Eine neue Version wird beim nächsten Start mit Netz still übernommen.
-- Safari und das installierte Spiel speichern getrennt: Eine Partie zwischen ihnen überträgst du mit einer Spielstand-Datei (siehe „Spielstände“).
+- Auf iPad und iPhone speichern Safari und das installierte Spiel getrennt: Eine Partie zwischen ihnen überträgst du mit einer Spielstand-Datei (siehe „Spielstände“).
 
 ## So wird gespielt
 
 - **Start.** Neues Spiel (Schwierigkeit Leicht / Normal / Schwer, Seed optional), Fortsetzen (der neueste Spielstand, auch der automatische), Einstellungen (Sprache, Ton, Musik, Animation, Thema, Tutorial), Spielanleitung.
 - **Geoszene.** Die Zeit läuft mit **+1 Takt (30 Min.)**, **Zum Ereignis** (hält beim nächsten Ereignis) oder **+1 Tag**. Die Stadt hat vier Bezirke — Hafen, Türme, Industriegebiet, Elendsviertel; jeder hat Vertrauen, das sinkt, wenn Sonden unbeantwortet bleiben, und zahlt einen Tageszuschuss.
-- **Operationen.** Abfangeinsätze, Landungsmissionen der Sonden und Zwischenfälle in den Bezirken (Zivilistenrettung, Anker des Risses, Verteidigung, Eskorte und mehr) startest du in „Operationen“ oder durch Tippen auf die Karte.
+- **Operationen.** Abfangeinsätze, Landungsmissionen der Sonden und Zwischenfälle in den Bezirken (Zivilistenrettung, Anker des Risses, Generatorverteidigung, Technomanten-Eskorte und mehr) startest du in „Operationen“ oder durch Tippen auf die Karte.
 - **Kampf.** Rundenbasierte Trupptaktik auf einer 20 × 20-Bezirkskarte: Aktionspunkte, drei Feuermodi, halbe und volle Deckung, Flankieren, Lauerstellung, Granaten und schwere Waffen, Nebel des Krieges. Auf Touch-Geräten: mit zwei Fingern zoomen, ziehen zum Verschieben.
 - **Basis.** Räume im unterirdischen Knoten bauen: Labor und Schmiede ab dem ersten Tag, dann Lazarett, Kaserne, Radarraum, Wachposten und mehr. Technomanten erforschen Protokolle; die Schmiede baut Waffen, Rüstung und Abfangjäger.
 - **Trupp.** Agenten haben Rufnamen, Biografien und Porträts; sie sammeln Erfahrung und Ränge, wählen eine Rolle und Laufbahnzweige.
