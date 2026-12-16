@@ -270,14 +270,25 @@ export function pluralUk(n: number, one: string, few: string, many: string): str
   return many;
 }
 
+// п55.4г (Т.540, ADR-0301 п. 9): втрата даними — звання, позивний, місії й убивства; рядок мовою інтерфейсу будує UI
+export interface LossRecord {
+  rank: number;
+  callsign: string;
+  missions: number;
+  kills: number;
+}
+
+export function lossRecord(unit: Unit, career: SoldierCareer): LossRecord {
+  return { rank: rankOf(career.xp), callsign: career.callsign, missions: career.missions + 1, kills: unit.kills };
+}
+
 // Рядок втрати (ADR-0147 п. 14, EARS 7): без роду, звання з малої;
 // місії — з фатальною (career.missions ще без неї), вбивства — усі за кар'єру.
 export function lossLine(unit: Unit, career: SoldierCareer): string {
-  const missions = career.missions + 1;
-  const kills = unit.kills;
+  const { rank, missions, kills } = lossRecord(unit, career);
   return (
     '✝ Втрата: ' +
-    RANK_NAMES[rankOf(career.xp)].toLowerCase() +
+    RANK_NAMES[rank].toLowerCase() +
     ' «' +
     career.callsign +
     '» — ' +

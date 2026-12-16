@@ -105,6 +105,7 @@ import { createTheme } from './ui/theme';
 import { decorateIcons, decorateTabButtons } from './ui/tab-icons';
 import { keepBattleInView } from './ui/battle-view';
 import { initLang, t } from './ui/i18n';
+import { unitNameText } from './ui/core-names';
 
 // пR.2 (ADR-0037): масштаб сітки (GCELL/BCELL) — спільний модуль src/ui/grid.ts.
 
@@ -649,7 +650,7 @@ function unitName(id: string): string {
   // Т.75: евакуйований уже поза units (evacuate спершу знімає його з поля) — ім'я шукаємо й у evacuated
   const st = ui.mission?.state;
   const u = st?.units.find((x) => x.id === id) ?? st?.evacuated?.find((x) => x.id === id);
-  return u ? u.name : id;
+  return u ? unitNameText(u.name) : id; // п55.4г: журнал бою — ім'я мовою інтерфейсу
 }
 
 // Geo-події → журнал: перетворювач і seen-трекінг — у src/ui/journal.ts (пR.2).

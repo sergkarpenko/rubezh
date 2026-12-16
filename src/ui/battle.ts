@@ -170,7 +170,7 @@ import {
 import { noteVeiledStart, takeHpBefore, takeVeiledBefore } from './hp-track';
 import { el } from './dom';
 import { BCELL } from './grid';
-import { broodLines, type BattleSummary, type LogCat } from './journal';
+import { broodLines, lossLineText, type BattleSummary, type LogCat } from './journal';
 import { ICONS } from './icons';
 import { ROLE_INFO, roleTileView } from './roles';
 import { isFeminineName, probeNo, regionIn, regionName, ticksText } from './text';
@@ -2036,7 +2036,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         wounded: aftermath.wounded.map((s) =>
           t('res.hospital', { name: soldierNameText(s.name), time: ticksText(party.roster.hospital[s.id]) })
         ),
-        lost: aftermath.lossLines.map((line) => line.replace(/^✝ /, '')), // п16.4: «✝ » додає сама картка
+        lost: aftermath.losses.map((l) => lossLineText(l).replace(/^✝ /, '')), // п16.4: «✝ » додає сама картка
         // п43.3 (ADR-0282): бюсти загону в порядку висадки (як смуга загону); підказка — рядок картки Т.33
         squad: squadOrder(mission.state).flatMap((id): ResultBust[] => {
           const li = aftermath.lost.findIndex((u) => u.id === id);
@@ -2046,7 +2046,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
           const ticks = li < 0 && aftermath.wounded.includes(s) ? (party.roster.hospital[id] ?? null) : null;
           const title =
             li >= 0
-              ? aftermath.lossLines[li]
+              ? lossLineText(aftermath.losses[li])
               : ticks !== null
                 ? '✚ ' + t('res.hospital', { name: soldierNameText(s.name), time: ticksText(ticks) })
                 : t('res.bustTitle', { name: soldierNameText(s.name), callsign });
@@ -2108,7 +2108,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // п52.2: рядки втрат і підвищень — окремими записами над плиткою бою
     const escaped = courierEscapeLine(mission.state); // п51.3 (ADR-0291): кур'єр утік — причина поразки рядком
     if (escaped !== null) deps.journal(escaped, 'lose', 'battle');
-    for (const line of aftermath.lossLines) deps.journal(line, 'lose', 'battle');
+    for (const l of aftermath.losses) deps.journal(lossLineText(l), 'lose', 'battle');
     // п16.4 (рішення власника «А»): рядок підвищення для кожного нового звання
     for (const s of aftermath.promoted) {
       const c = careerOf(party.roster, s.id);

@@ -6,7 +6,7 @@
 import type { Entry } from '../../i18n';
 
 export const INPUT_UK = {
-  // режим пострілу малими літерами, у рядку (MODE_LABEL журналу)
+  // режим пострілу малими літерами, у рядку (і в журналі бою)
   'in.mode.snap': 'швидкий',
   'in.mode.aimed': 'прицільний',
   'in.mode.auto': 'черга',

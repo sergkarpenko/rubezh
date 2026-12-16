@@ -27,16 +27,21 @@ import { MODULES, ROOMS, moduleMaxLevel, roomMaxLevel } from '../core/base';
 import { EVAC_AP_COST, type GameEvent, type ShotMode, type Unit } from '../core/combat';
 import { SABOTAGE_FUSE } from '../core/mission'; // п33.5 (Т.347)
 import { soundOrder } from './audio';
-import { BROOD_IDS, ENEMY_BROODS, broodCarrier, broodEffect, broodEffectOf, broodName, type BroodId } from '../core/broods';
+import { BROOD_IDS, broodCarrier, type BroodId } from '../core/broods';
 import { BASE_KINDS, ENEMY_KINDS } from '../core/enemies';
 import { claimHint, type Party } from '../core/save';
 import { el } from './dom';
-import { byGender, plural, probeNo, ticksText } from './text';
+import { isFeminineName, isNeuterName, plural, probeNo, ticksText } from './text';
 import { journalIcon } from './journal-icon';
 import { esc } from './enemy-menu';
+import { t as tr } from './i18n';
+import { broodEffectOfText, broodEffectText, broodText, callsignText, rankText, unitNameText } from './core-names';
+import type { LossRecord } from '../core/career';
 
-// Підписи режимів пострілу (спільні для журналу і панелі керування боєм).
-const MODE_LABEL: Record<ShotMode, string> = { snap: 'швидкий', aimed: 'прицільний', auto: 'черга' };
+// Підпис режиму пострілу в рядку (той самий, що в підказках вводу бою, п55.4д).
+const modeText = (mode: ShotMode): string => tr(`in.mode.${mode}`);
+// Рід імені для дієслова (`.m` / `.f` / `.n`; середній — лише там, де є ключ `.n`).
+const gender = (name: string): 'm' | 'f' | 'n' => (isNeuterName(name) ? 'n' : isFeminineName(name) ? 'f' : 'm');
 
 // ADR-0027: категорії записів єдиного журналу (фільтри-вкладки).
 // П11.6 (ADR-0058): «База» — події науки (а з П11.6-серії — і цеху).
@@ -132,7 +137,7 @@ export function createJournal(deps: JournalDeps): Journal {
     const day = Math.floor(m / 1440) + 1;
     if (group === null || group.day !== day || m - group.last >= JOURNAL_GROUP_GAP) {
       const hm = m % 1440;
-      const label = 'Д' + day + ' · ' + String(Math.floor(hm / 60)).padStart(2, '0') + ':' + String(hm % 60).padStart(2, '0');
+      const label = tr('save.day', { day }) + ' · ' + String(Math.floor(hm / 60)).padStart(2, '0') + ':' + String(hm % 60).padStart(2, '0');
       group = { id: ++groupNo, day, last: m, label };
     }
     group.last = m;
@@ -266,7 +271,7 @@ export function createJournal(deps: JournalDeps): Journal {
       const sr = t.miss.row.querySelector('.j-sr');
       if (sr !== null) sr.textContent = t.miss.text + ' ×' + t.miss.n;
       else t.miss.row.textContent = t.miss.text + ' ×' + t.miss.n;
-      t.miss.row.dataset.v = 'промах ×' + t.miss.n;
+      t.miss.row.dataset.v = tr('jl.miss') + ' ×' + t.miss.n;
       summarize(t);
       return;
     }
@@ -295,11 +300,8 @@ export function createJournal(deps: JournalDeps): Journal {
   // Підпис згорнутих рядків — «▸ N пострілів покроково» (без пострілів — подій); живою плиткою прихований,
   // але ведеться з кожним рядком: закриття плитки (вихід з бою) не міняє тексту журналу
   function summarize(t: Tile): void {
-    const n =
-      t.nShots > 0
-        ? plural(t.nShots, 'постріл', 'постріли', 'пострілів')
-        : plural(t.rows.querySelectorAll('.j-row').length, 'подія', 'події', 'подій');
-    t.shots.querySelector('summary')!.textContent = '▸ ' + n + ' покроково';
+    const what = t.nShots > 0 ? tr('jl.shots', { n: t.nShots }) : tr('jl.events', { n: t.rows.querySelectorAll('.j-row').length });
+    t.shots.querySelector('summary')!.textContent = tr('jl.stepwise', { what });
   }
   // Плитку закрито: постріли згорнуто під «▸ N пострілів покроково» (у вкладці «Бій» — розгорнуто).
   function closeTile(): Tile | null {
@@ -322,7 +324,10 @@ export function createJournal(deps: JournalDeps): Journal {
       '">' +
       u.face +
       '<small>' +
-      (u.dead ? '✝' : (u.ticks !== null ? '✚ ' + u.ticks + ' т' : byGender(u.name, 'цілий', 'ціла')) + (u.promoted ? ' · ▲' : '')) +
+      (u.dead
+        ? '✝'
+        : (u.ticks !== null ? tr('jl.ticks', { n: u.ticks }) : tr(gender(u.name) === 'f' ? 'jl.unhurt.f' : 'jl.unhurt.m')) +
+          (u.promoted ? ' · ▲' : '')) +
       '</small></span>';
     t.sr.push(...s.lines);
     t.head.innerHTML =
@@ -331,10 +336,10 @@ export function createJournal(deps: JournalDeps): Journal {
       '">' +
       esc(s.title) +
       '</div><div class="j-stats">' +
-      stat(String(s.turns), 'ходи') +
-      stat(s.killed + '/' + s.aliens, 'демони ✝') +
-      stat(t.nHits + '/' + t.nShots, 'влучань') +
-      (s.bonus === null ? '' : stat('+' + s.bonus, 'премія', 'j-prem')) +
+      stat(String(s.turns), tr('jl.stat.turns')) +
+      stat(s.killed + '/' + s.aliens, tr('jl.stat.demons')) +
+      stat(t.nHits + '/' + t.nShots, tr('jl.stat.hits')) +
+      (s.bonus === null ? '' : stat('+' + s.bonus, tr('jl.stat.bonus'), 'j-prem')) +
       '</div>' +
       (s.squad.length > 0 ? '<div class="j-busts" aria-hidden="true">' + s.squad.map(bust).join('') + '</div>' : '') +
       '<span class="j-sr">' +
@@ -405,7 +410,7 @@ export function createJournal(deps: JournalDeps): Journal {
       }
       // П9.2: «Ремонт завершено» — подія ядра; підказка один раз за партію.
       if (e.type === 'fighter_repair_done' && claimHint(p.hints, 'repair')) {
-        journal('Підказка: перехоплювач відремонтований і знову боєготовий — можна перехоплювати.');
+        journal(tr('jl.hint.repair'));
       }
       // П7.5 (ADR-0032): події перехоплення — джерело анімацій трасерів повітряного
       // бою (сутово відображення: дії ядра вже застосовані; лог лише читається).
@@ -427,13 +432,13 @@ export function createJournal(deps: JournalDeps): Journal {
       p.geo.probes.some((u) => u.detected && u.status === 'летить')
     ) {
       if (claimHint(p.hints, 'intercept')) {
-        journal('Підказка: виявлений зонд Розриву у повітрі можна перехопити — кнопка «Перехопити» в панелі «Операції» під мапою.');
+        journal(tr('jl.hint.intercept'));
       }
     }
     // «Доступна місія»: приземлений/збитий виявлений НЛО — ціль місії (missionTargets)
     if (missionTargets(p.geo).length > 0) {
       if (claimHint(p.hints, 'mission')) {
-        journal('Підказка: зонд Розриву на землі — можна висадити загін, кнопка «Запустити місію» в панелі «Операції» під мапою.');
+        journal(tr('jl.hint.mission'));
       }
     }
   }
@@ -455,7 +460,7 @@ export function createJournal(deps: JournalDeps): Journal {
           e.type === 'shot'
             ? e.hit && e.damage === 0 && warded.has(e.targetId)
             : e.hits.some((h) => h.damage === 0 && warded.has(h.unitId));
-        if (zero) msg = { ...msg, text: msg.text.replace(/щит/g, 'оберіг') };
+        if (zero) msg = { ...msg, text: msg.text.split(tr('jl.shield')).join(tr('jl.ward')) };
       }
       if (e.type === 'shot' || e.type === 'grenade' || e.type === 'jet') warded.clear(); // п29.8: і струмінь
       if (e.type === 'turn' && tile !== null) {
@@ -578,7 +583,12 @@ export const JOURNAL_GROUP_GAP = 120;
 
 // п52.2 (ADR-0293): роздільник ходу в плитці бою
 function turnLabel(turn: number, side: 'player' | 'alien'): string {
-  return 'Хід ' + turn + ' · ' + (side === 'player' ? 'загін' : 'демони');
+  return tr(side === 'player' ? 'jl.turn.player' : 'jl.turn.alien', { n: turn });
+}
+
+// Ураження вибуху, струменя чи «Хвилі Голосу»: «−4 Ім'я, щит Ім'я».
+function hitList(hits: readonly { unitId: string; damage: number }[], who: (id: string) => string): string {
+  return hits.map((h) => (h.damage > 0 ? '−' + h.damage : tr('jl.shield')) + ' ' + who(h.unitId)).join(', ');
 }
 
 // П7: чистий перетворювач події бою → рядок журналу; null — не для гравця.
@@ -592,122 +602,116 @@ export function battleEventText(
   unitSeen: (id: string) => boolean = () => true // п29.3 (аудит PR #612): невидимий чи в тумані — «ворог» / без рядка
 ): { text: string; cls: string } | null {
   if (e.type === 'shot') {
-    const how = melee(e.shooterId) ? 'кігті' : MODE_LABEL[e.mode];
-    return {
-      text:
-        name(e.shooterId) + ' → ' + name(e.targetId) + ' (' + how + '): ' + (e.hit ? (e.damage > 0 ? '−' + e.damage : 'щит') : 'промах'), // п22.5: шкода 0 — лише «Щит»
-      cls: '',
-    };
+    const how = melee(e.shooterId) ? tr('jl.claws') : modeText(e.mode);
+    const res = e.hit ? (e.damage > 0 ? '−' + e.damage : tr('jl.shield')) : tr('jl.miss'); // п22.5: шкода 0 — лише «Щит»
+    return { text: tr('jl.shot', { a: name(e.shooterId), b: name(e.targetId), how, res }), cls: '' };
   }
   if (e.type === 'death') {
     const dead = name(e.unitId);
     // п23.6 (аудит PR #561): якір не «загинув», а знищений — як у банері «ЯКІР ЗНИЩЕНО ✓»
     // п29.4 (аудит PR #613): генератор «Оборони» — так само «знищено»
-    if (e.unitId === 'anchor' || e.unitId === 'gen') return { text: '✝ ' + dead + ' знищено', cls: 'lose' };
-    return { text: '✝ ' + dead + ' ' + byGender(dead, 'загинув', 'загинула', 'загинуло'), cls: 'lose' };
+    if (e.unitId === 'anchor' || e.unitId === 'gen') return { text: tr('jl.destroyed', { name: dead }), cls: 'lose' };
+    return { text: tr(`jl.died.${gender(dead)}`, { name: dead }), cls: 'lose' };
   }
   // П11.4 (ADR-0058): події нових бойових дій з витратниками
   if (e.type === 'heal') {
-    return { text: '✚ ' + name(e.unitId) + ' лікує ' + name(e.targetId) + ': +' + e.healed + ' HP', cls: 'win' };
+    return { text: tr('jl.heal', { a: name(e.unitId), b: name(e.targetId), n: e.healed }), cls: 'win' };
   }
   if (e.type === 'grenade') {
-    const who = (id: string): string => (unitSeen(id) ? name(id) : 'ворог'); // п29.3: невидимий привид у зоні — без імені
-    const hits =
-      e.hits.length > 0 ? e.hits.map((h) => (h.damage > 0 ? '−' + h.damage : 'щит') + ' ' + who(h.unitId)).join(', ') : 'у зоні нікого';
+    const who = (id: string): string => (unitSeen(id) ? name(id) : tr('jl.foe')); // п29.3: невидимий привид у зоні — без імені
+    const hits = e.hits.length > 0 ? hitList(e.hits, who) : tr('jl.zoneEmpty');
+    const at = { x: e.center.x, y: e.center.y, hits };
     // п26.4 (ADR-0216): вибух бочки «Промзони» — свій рядок
-    if (e.barrel) return { text: '✹ Вибух бочки в (' + e.center.x + ', ' + e.center.y + '): ' + hits, cls: '' };
+    if (e.barrel) return { text: tr('jl.barrelBlast', at), cls: '' };
     // п29.2 (ADR-0236 п. 3): вибух підривника — свій рядок (у тумані — без клітинки)
     if (e.bomb) {
-      const where = seen(e.center) ? name(e.unitId) + ' вибухає в (' + e.center.x + ', ' + e.center.y + ')' : 'Вибух у тумані';
+      const where = seen(e.center) ? tr('jl.bombAt', { name: name(e.unitId), x: e.center.x, y: e.center.y }) : tr('jl.bombFog');
       return { text: '✹ ' + where + ': ' + hits, cls: '' };
     }
     // п29.8 (ADR-0242): снаряд «Грому» — свій рядок
-    if (e.shell) return { text: '✦ ' + name(e.unitId) + ' б’є снарядом у (' + e.center.x + ', ' + e.center.y + '): ' + hits, cls: '' };
-    return { text: '✦ ' + name(e.unitId) + ' кидає гранату в (' + e.center.x + ', ' + e.center.y + '): ' + hits, cls: '' };
+    if (e.shell) return { text: tr('jl.shell', { ...at, name: name(e.unitId) }), cls: '' };
+    return { text: tr('jl.grenade', { ...at, name: name(e.unitId) }), cls: '' };
   }
   // п29.8 (ADR-0242): струмінь «Гейзера»
   if (e.type === 'jet') {
-    const who = (id: string): string => (unitSeen(id) ? name(id) : 'ворог');
-    const hits =
-      e.hits.length > 0 ? e.hits.map((h) => (h.damage > 0 ? '−' + h.damage : 'щит') + ' ' + who(h.unitId)).join(', ') : 'на лінії нікого';
-    return { text: '♨ ' + name(e.unitId) + ' пускає струмінь пари: ' + hits, cls: '' };
+    const who = (id: string): string => (unitSeen(id) ? name(id) : tr('jl.foe'));
+    const hits = e.hits.length > 0 ? hitList(e.hits, who) : tr('jl.lineEmpty');
+    return { text: tr('jl.jet', { name: name(e.unitId), hits }), cls: '' };
   }
   // п26.4 (ADR-0216): постріл по бочці, ⚑ підкріплення і поява з розриву
   if (e.type === 'barrel_shot')
-    return { text: name(e.shooterId) + ' → бочка (' + MODE_LABEL[e.mode] + '): ' + (e.hit ? 'влучання' : 'промах'), cls: '' };
-  if (e.type === 'reinforce_warn') return { text: '⚑ Розрив на краю мапи: підкріплення наступного ходу', cls: 'lose' };
-  if (e.type === 'reinforce') {
-    // Т.319 (#642): видимість — з події (мить появи); старий лог без поля — як досі, за клітинкою
-    if (!(e.seen ?? seen(e.pos))) return { text: '✦ З розриву вийшов ворог (у тумані)', cls: 'lose' };
-    const who = name(e.unitId);
-    return { text: '✦ З розриву ' + byGender(who, 'вийшов', 'вийшла', 'вийшло') + ' ' + who, cls: 'lose' };
-  }
-  // п16.4 (ADR-0147, рішення власника «А»): дії ролей; «Точний постріл» — мітка перед звичайним рядком пострілу
-  if (e.type === 'dash') return { text: '» ' + name(e.unitId) + ': «Ривок» +' + e.bonus + ' AP', cls: '' };
-  if (e.type === 'precise_shot') return { text: '◎ ' + name(e.shooterId) + ': «Точний постріл»', cls: '' };
-  // п18.5 (ADR-0157; кандидат 181 а): витрачений «Пробивний заряд» — мітка перед рядком пострілу
-  // п22.5 (ADR-0187): витратники казана; «Щит» — мітка перед рядком влучання з шкодою 0
-  if (e.type === 'stim') return { text: '» ' + name(e.unitId) + ': «Стимулятор» +' + e.bonus + ' AP', cls: '' };
-  if (e.type === 'shield') return { text: '◈ ' + name(e.unitId) + ': «Щит» поглинув влучання', cls: 'win' };
-  // п29.3 (ADR-0237 п. 4–5): привид розкрився пострілом; «Оберіг» і лікування заклинача
-  if (e.type === 'unveil') return { text: '◌ ' + name(e.unitId) + ' стріляє з невидимості', cls: 'lose' };
-  // п29.3 (аудит PR #612): чари, яких загін не бачить (обидва в тумані чи невидимі), — без рядка; один — «ворог»
-  const nm2 = (id: string): string => (unitSeen(id) ? name(id) : 'ворог');
-  if ((e.type === 'ward' || e.type === 'mend') && !unitSeen(e.unitId) && !unitSeen(e.targetId)) return null;
-  if (e.type === 'ward') return { text: '◈ ' + nm2(e.unitId) + ' ставить «Оберіг» на ' + nm2(e.targetId) + ' (' + e.amount + ')', cls: '' };
-  if (e.type === 'ward_hit') {
-    if (!unitSeen(e.unitId)) return null;
     return {
-      text: '◈ «Оберіг» ' + name(e.unitId) + ' поглинув ' + e.absorbed + (e.left > 0 ? ', лишилось ' + e.left : ' — розбито'),
+      text: tr('jl.barrelShot', { name: name(e.shooterId), mode: modeText(e.mode), res: e.hit ? tr('jl.hit') : tr('jl.miss') }),
       cls: '',
     };
+  if (e.type === 'reinforce_warn') return { text: tr('jl.reinforceWarn'), cls: 'lose' };
+  if (e.type === 'reinforce') {
+    // Т.319 (#642): видимість — з події (мить появи); старий лог без поля — як досі, за клітинкою
+    if (!(e.seen ?? seen(e.pos))) return { text: tr('jl.reinforceFog'), cls: 'lose' };
+    const who = name(e.unitId);
+    return { text: tr(`jl.reinforce.${gender(who)}`, { name: who }), cls: 'lose' };
   }
-  if (e.type === 'mend') return { text: '✚ ' + nm2(e.unitId) + ' лікує ' + nm2(e.targetId) + ': +' + e.healed + ' HP', cls: '' };
-  if (e.type === 'charge')
-    return { text: '⚡ ' + name(e.shooterId) + ': «Пробивний заряд» — броню пробито (' + name(e.targetId) + ')', cls: '' };
+  // п16.4 (ADR-0147, рішення власника «А»): дії ролей; «Точний постріл» — мітка перед звичайним рядком пострілу
+  if (e.type === 'dash') return { text: tr('jl.dash', { name: name(e.unitId), n: e.bonus }), cls: '' };
+  if (e.type === 'precise_shot') return { text: tr('jl.precise', { name: name(e.shooterId) }), cls: '' };
+  // п18.5 (ADR-0157; кандидат 181 а): витрачений «Пробивний заряд» — мітка перед рядком пострілу
+  // п22.5 (ADR-0187): витратники казана; «Щит» — мітка перед рядком влучання з шкодою 0
+  if (e.type === 'stim') return { text: tr('jl.stim', { name: name(e.unitId), n: e.bonus }), cls: '' };
+  if (e.type === 'shield') return { text: tr('jl.shieldItem', { name: name(e.unitId) }), cls: 'win' };
+  // п29.3 (ADR-0237 п. 4–5): привид розкрився пострілом; «Оберіг» і лікування заклинача
+  if (e.type === 'unveil') return { text: tr('jl.unveil', { name: name(e.unitId) }), cls: 'lose' };
+  // п29.3 (аудит PR #612): чари, яких загін не бачить (обидва в тумані чи невидимі), — без рядка; один — «ворог»
+  const nm2 = (id: string): string => (unitSeen(id) ? name(id) : tr('jl.foe'));
+  if ((e.type === 'ward' || e.type === 'mend') && !unitSeen(e.unitId) && !unitSeen(e.targetId)) return null;
+  if (e.type === 'ward') return { text: tr('jl.wardSet', { a: nm2(e.unitId), b: nm2(e.targetId), n: e.amount }), cls: '' };
+  if (e.type === 'ward_hit') {
+    if (!unitSeen(e.unitId)) return null;
+    const ward = { name: name(e.unitId), n: e.absorbed };
+    return { text: e.left > 0 ? tr('jl.wardLeft', { ...ward, left: e.left }) : tr('jl.wardBroken', ward), cls: '' };
+  }
+  if (e.type === 'mend') return { text: tr('jl.heal', { a: nm2(e.unitId), b: nm2(e.targetId), n: e.healed }), cls: '' };
+  if (e.type === 'charge') return { text: tr('jl.charge', { a: name(e.shooterId), b: name(e.targetId) }), cls: '' };
   if (e.type === 'field_aid') {
-    return { text: '✚ ' + name(e.unitId) + ': «Польова допомога» → ' + name(e.targetId) + ' +' + e.healed + ' HP', cls: 'win' };
+    return { text: tr('jl.aid', { a: name(e.unitId), b: name(e.targetId), n: e.healed }), cls: 'win' };
   }
   // Т.75 (рішення власника 19.11.2026): рядок евакуації — без роду, як рядок під полем бою
   if (e.type === 'evac_unit') {
-    return { text: '⇧ Евакуйовано: ' + name(e.unitId), cls: '' };
+    return { text: tr('jl.evac', { name: name(e.unitId) }), cls: '' };
   }
   // п23.6 (ADR-0197; рішення власника «Так, ці тексти»): підкріплення якоря Розриву
-  if (e.type === 'anchor_call') return { text: '✦ ' + name(e.anchorId) + ' покликав демона', cls: 'lose' };
+  if (e.type === 'anchor_call') return { text: tr('jl.anchorCall', { name: name(e.anchorId) }), cls: 'lose' };
   // п29.5 (ADR-0239; рішення власника «Матка і Вартовий»): виклик зграї, друга стадія боса, щит Вартового
-  if (e.type === 'nest_call') return { text: '✦ ' + nm2(e.unitId) + ' кличе зграю: трутнів ' + e.spawned.length, cls: 'lose' };
+  if (e.type === 'nest_call') return { text: tr('jl.nestCall', { name: nm2(e.unitId), n: e.spawned.length }), cls: 'lose' };
   // п30.8 (ADR-0253): «Хвиля Голосу» Аватара — шкода кожному бійцю, якого він бачить
   if (e.type === 'voice_wave') {
-    const hits = e.hits.map((h) => (h.damage > 0 ? '−' + h.damage : 'щит') + ' ' + name(h.unitId)).join(', ');
-    return { text: '◉ ' + (unitSeen(e.unitId) ? name(e.unitId) : 'Голос із туману') + ': «Хвиля Голосу» — ' + hits, cls: 'lose' };
+    const hits = hitList(e.hits, name);
+    return { text: tr('jl.voice', { name: unitSeen(e.unitId) ? name(e.unitId) : tr('jl.voiceFog'), hits }), cls: 'lose' };
   }
-  if (e.type === 'boss_stage') return unitSeen(e.unitId) ? { text: '✹ ' + name(e.unitId) + ' лютує!', cls: 'lose' } : null;
+  if (e.type === 'boss_stage') return unitSeen(e.unitId) ? { text: tr('jl.bossStage', { name: name(e.unitId) }), cls: 'lose' } : null;
   if (e.type === 'boss_shield')
-    return unitSeen(e.unitId) ? { text: '◈ ' + name(e.unitId) + ': щит поглинув ' + e.absorbed + ' — тримають вузли', cls: '' } : null;
+    return unitSeen(e.unitId) ? { text: tr('jl.bossShield', { name: name(e.unitId), n: e.absorbed }), cls: '' } : null;
   // п29.9 (ADR-0243): «Димова шашка» і «Глушник» (вигляд і звук — п29.10); кидає й вмикає лише боєць загону — його видно;
   // заглушених у тумані не називаємо
-  if (e.type === 'smoke')
-    return { text: '☁ ' + name(e.unitId) + ' кидає димову шашку в (' + e.center.x + ', ' + e.center.y + ')', cls: '' };
-  if (e.type === 'smoke_end') return { text: '☁ Хмара розвіялась', cls: '' };
+  if (e.type === 'smoke') return { text: tr('jl.smoke', { name: name(e.unitId), x: e.center.x, y: e.center.y }), cls: '' };
+  if (e.type === 'smoke_end') return { text: tr('jl.smokeEnd'), cls: '' };
   if (e.type === 'jam') {
     const seenTargets = e.targets.filter(unitSeen);
-    const who = seenTargets.length > 0 ? seenTargets.map(name).join(', ') : 'видимих цілей немає';
-    return { text: '⌁ ' + name(e.unitId) + ' вмикає глушник: ' + who, cls: '' };
+    const who = seenTargets.length > 0 ? seenTargets.map(name).join(', ') : tr('jl.jamNone');
+    return { text: tr('jl.jam', { name: name(e.unitId), who }), cls: '' };
   }
-  if (e.type === 'jammed') return unitSeen(e.unitId) ? { text: '⌁ ' + name(e.unitId) + ' заглушено — пропускає хід', cls: 'win' } : null;
+  if (e.type === 'jammed') return unitSeen(e.unitId) ? { text: tr('jl.jammed', { name: name(e.unitId) }), cls: 'win' } : null;
   // п33.5 (Т.347; рішення власника): «Диверсія» — заряд і вибух (загиблі — далі рядками death)
-  if (e.type === 'charge_planted' && e.ritual) return { text: '✹ Коло зруйновано — лишилось ' + e.left, cls: e.left === 0 ? 'win' : '' }; // п36.7
+  // п55.4г: ті самі речення, що рядок під полем бою (`in.plant.*`), зі значком
+  if (e.type === 'charge_planted' && e.ritual)
+    return { text: '✹ ' + tr('in.plant.circleDone', { n: e.left }), cls: e.left === 0 ? 'win' : '' }; // п36.7
   if (e.type === 'charge_planted')
     return e.left > 0
-      ? { text: '✹ ' + name(e.unitId) + ' закладає заряд — лишилось ' + e.left, cls: '' }
-      : {
-          text: '✹ ' + name(e.unitId) + ' закладає останній заряд — вибух через ' + SABOTAGE_FUSE + ' ходів, усі до зони висадки!',
-          cls: 'win',
-        };
+      ? { text: '✹ ' + tr('in.plant.done', { name: name(e.unitId), n: e.left }), cls: '' }
+      : { text: '✹ ' + tr('in.plant.last', { name: name(e.unitId), n: SABOTAGE_FUSE }), cls: 'win' };
   if (e.type === 'blast')
     return e.killed.length > 0
-      ? { text: '✹ Вибух! Загинули поза зоною висадки: ' + e.killed.map(name).join(', '), cls: 'lose' }
-      : { text: '✹ Вибух — поза зоною висадки нікого', cls: 'win' };
+      ? { text: tr('jl.blast', { names: e.killed.map(name).join(', ') }), cls: 'lose' }
+      : { text: tr('jl.blastNone'), cls: 'win' };
   return null; // move / turn / overwatch — не для журналу бою
 }
 
@@ -1143,12 +1147,25 @@ export function broodLines(units: readonly Unit[]): string[] {
   // особливість — лише в рядку, де в бою є її носій (п22.6: демони — лише вигляд, `broodCarrier`)
   const named = (b: BroodId): string => {
     const carrier = aliens.some((u) => u.brood === b && !u.champion && broodCarrier(u));
-    return '«' + ENEMY_BROODS[b].name + '»' + (carrier ? (ids.length === 1 ? ': ' : ' ') + broodEffectOf(b) : '');
+    return tr('jl.brood.name', { name: broodText(b) }) + (carrier ? (ids.length === 1 ? ': ' : ' ') + broodEffectOfText(b) : '');
   };
-  const lines = [ids.length === 1 ? '☠ Виводок ' + named(ids[0]) : '☠ Виводки: ' + ids.map(named).join(', ')];
+  const lines = [ids.length === 1 ? tr('jl.brood.one', { b: named(ids[0]) }) : tr('jl.brood.many', { list: ids.map(named).join(', ') })];
   const c = aliens.find((u) => u.champion);
-  if (c) lines.push('♛ Чемпіон: ' + c.name + ' — HP ' + c.maxHp + ', «' + broodName(c) + '» ' + broodEffect(c));
+  if (c?.brood !== undefined)
+    lines.push(
+      tr('jl.champion', { name: unitNameText(c.name), hp: c.maxHp, brood: broodText(c.brood), effect: String(broodEffectText(c)) })
+    );
   return lines;
+}
+
+// п55.4г (Т.540): рядок втрати бійця мовою інтерфейсу (`lossLine` ядра — українською, для тестів ядра)
+export function lossLineText(l: LossRecord): string {
+  return tr('jl.loss', {
+    rank: rankText(l.rank).toLowerCase(),
+    callsign: callsignText(l.callsign),
+    missions: tr('jl.loss.missions', { n: l.missions }),
+    kills: tr('jl.loss.kills', { n: l.kills }),
+  });
 }
 
 // п25.2: рівень приміщення римською (« II»); вид з одним рівнем — без рівня.
