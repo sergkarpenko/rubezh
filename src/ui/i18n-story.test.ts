@@ -108,6 +108,12 @@ describe('п55.5а: словник сюжету uk / en', () => {
       expect(s).not.toMatch(/[{}]/);
     }
     expect(patronLossLabel()).toBe('×1.5');
+    // підстановки англійською: «from …» уже в `headFrom.*`, «the» — у районі
+    const clue = storyView(withHead('betrayal-clue', { choice: true, regions: ['east', 'west'] }))!;
+    expect(clue.text).toMatch(/^The trail lifts suspicion from \S/);
+    const deal = storyView(withHead('deal-2', { choice: true, regions: ['south', 'west'] }))!;
+    expect(deal.text).toMatch(/^Once again, the Slums: /);
+    expect(deal.text).toContain('the share of the Port');
     expect(DOCTRINE_TIER2.watch).toBe('squad overwatch at accuracy ×0.85 instead of ×0.7');
   });
 

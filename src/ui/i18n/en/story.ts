@@ -77,7 +77,7 @@ export const STORY_EN: Dict<typeof STORY_UK> = {
   'storyLabel.incident-east.1': 'Take the Industrial Zone’s contribution: +100 cr, −10 trust',
   'story.bonus-lost-east': 'The workshops grumble: Rubizh has forgotten us. Until there is trust, the Forge turns its gears alone.',
   'story.bonus-back-east': 'The workshops are with you again — the Forge works faster.',
-  'story.out-east': 'The Industrial Zone banks its furnaces for Rubizh. No subsidy, no hands of ours in the Forge.',
+  'story.out-east': 'The Industrial Zone puts out its furnaces for Rubizh. No subsidy, no hands of ours in the Forge.',
   'story.seal-east': 'The seam over the workshops is stitched. The furnaces burn for people, not for demons.',
   'story.incident-south': 'Demons under the overpasses, and our children are there. The Slums forget neither kindness nor betrayal.',
   'storyOffer.incident-south': 'The Slums can chip in for the node — or the node for the Slums.',
@@ -104,13 +104,14 @@ export const STORY_EN: Dict<typeof STORY_UK> = {
     'Three victories — the squad has found its style. Choose a doctrine: it stays with you to the end, the other two are gone.',
   'storyLabel.doctrine.0': 'Assault: assault fighters +{ap} AP per turn',
   'storyLabel.doctrine.1': 'Overwatch: snipers and the ‘Needle’ +{accuracy} % accuracy',
-  'storyLabel.doctrine.2': 'Technomagic: “Field Aid” +{aid} HP',
+  'storyLabel.doctrine.2': 'Technomagic: ‘Field Aid’ +{aid} HP',
   'story.doctrine-2': 'The Gate has fallen — the “{d}” doctrine grows with the squad. Second tier: {bonus}.',
   'story.patron':
     'The district heads compete for Rubizh’s patronage. The chosen one gives a double bonus, the rest will take offence: their trust losses ×1.5. Forever.',
   'story.deal-1':
     'Trust in {a} has sagged. Back us — we will rise, and the head of {b} will give up their share. That is how business is done here.',
-  'story.deal-2': '{A} again: people are waiting for a sign from Rubizh. Give us the share of {b} — we will repay you with trust.',
+  'story.deal-2':
+    'Once again, the {A}: people are waiting for a sign from Rubizh. Give us the share of {b} — we will repay you with trust.',
   'story.third-goal':
     'The living from the other side! I am Myroslava, the last of Rubizh’s first expedition. Here the ground lies and the abyss is hungry — follow my trail.',
   'story.beyond-day':
@@ -125,9 +126,8 @@ export const STORY_EN: Dict<typeof STORY_UK> = {
   'story.victory-3':
     'The Avatar has fallen, and the Voice is silent. For the first time in years it is quiet beyond. Let us go home, Rubizh.',
   'story.betrayal':
-    'The Rift was meant to be silent, but someone is calling it again. A cult holds rites in the districts, led by one of the heads. Disrupt the rites: each gives a trail.',
-  'story.betrayal-clue':
-    'The trail clears {from} of suspicion. Suspects: {list}. If we miss, the district takes offence and the threat grows.',
+    'The Rift was meant to be silent, but someone is calling it again. A cult holds rites in the districts, led by one of the heads. Disrupt the rites: each leaves a trail.',
+  'story.betrayal-clue': 'The trail lifts suspicion {from}. Suspects: {list}. If we miss, the district takes offence and the threat grows.',
   'story.betrayal-exposed':
     'Yes, it is me. The city is rotting, and the Rift will give it a new heart. Three circles already burn — try to make it in time.',
   'story.accuse-wrong': 'Me? I hold my district while you hunt for enemies among your own. People will not forget this.',
@@ -153,13 +153,13 @@ export const STORY_EN: Dict<typeof STORY_UK> = {
   'storyVar.victory-3.rift':
     'The Avatar has fallen, and the Voice is silent. The one who bargained with you will say no more: there is no deal. Let us go home, Rubizh.',
   'storyVar.victory-3.squad':
-    'The Avatar has fallen, and the Voice is silent. Your squad kept its oath to the last fight — I am leading home not an expedition, but a brotherhood.',
+    'The Avatar has fallen, and the Voice is silent. Your squad kept its oath to the last fight — I lead home not an expedition but a brotherhood.',
   'sc.accuseWait': 'Wait for trails',
   'sc.accuse': 'Accuse: {name} (−{trust} trust, +{threat} threat if wrong)',
   'sc.next': 'Next',
   'sc.callsign': '“{c}”',
   'sc.squad': 'Rubizh squad',
-  'sc.poor': 'Not enough credits: {n} cr. needed.',
+  'sc.poor': 'Not enough credits: {n} cr needed.',
   'sc.threatUp': '+{n} threat',
   'sc.trustDown': '−{n} trust',
   'sc.pactDay': '+{a} a day instead of +{b}',
@@ -168,7 +168,7 @@ export const STORY_EN: Dict<typeof STORY_UK> = {
   'doctrine.name.techno': 'Technomagic',
   'doctrine.tier1.assault': 'assault fighters +{ap} AP per turn',
   'doctrine.tier1.watch': 'snipers and the ‘Needle’ +{accuracy} % accuracy',
-  'doctrine.tier1.techno': '“Field Aid” +{aid} HP',
+  'doctrine.tier1.techno': '‘Field Aid’ +{aid} HP',
   'doctrine.tier2.assault': '‘Squall’ +{accuracy} % accuracy',
   'doctrine.tier2.watch': 'squad overwatch at accuracy ×{watch} instead of ×{base}',
   'doctrine.tier2.techno': 'a medic without a medkit gets one for every battle',
@@ -177,7 +177,7 @@ export const STORY_EN: Dict<typeof STORY_UK> = {
   'sc.patron.east': 'Industrial Zone: Forge queue −{pct} %',
   'sc.patron.south': 'Slums: hiring −{pct} %',
   'sc.patronLoss': '×{x}',
-  'sc.deal': 'Deal: +{gain} trust of {a}, −{loss} trust of {b}',
+  'sc.deal': 'Deal: +{gain} trust with {a}, −{loss} trust with {b}',
   'sc.dealRefuse': 'Refuse',
   'regionGen.west': 'the Port',
   'regionGen.north': 'the Spires',
