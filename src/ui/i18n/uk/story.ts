@@ -162,7 +162,7 @@ export const STORY_UK = {
   'doctrine.tier1.techno': '«Польова допомога» +{aid} HP',
   'doctrine.tier2.assault': '«Шквал» +{accuracy} % точності',
   'doctrine.tier2.watch': 'дозор загону з точністю ×{watch} замість ×{base}',
-  'doctrine.tier2.techno': 'медик без «Аптечки» дістає її на кожен бій',
+  'doctrine.tier2.techno': 'медик без гелю дістає гель на кожен бій',
   // покровитель (п30.3): подвоєний бонус району; множник втрати довіри решти
   'sc.patron.west': 'Порт: вироби «Кузні» −{pct} %',
   'sc.patron.north': 'Шпилі: радар +{n}',

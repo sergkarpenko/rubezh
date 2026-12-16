@@ -82,6 +82,7 @@ export const START_DE: Dict<typeof START_UK> = {
   'save.autoEmpty': 'Der Auto-Slot ist leer',
   'save.loaded': 'Geladen: Slot {slot} — {clock}, Kontostand {money}.',
   'save.loadFailed': '✗ Laden fehlgeschlagen: {error}',
+  'save.damaged': 'Spielstand beschädigt',
   'save.deleted': 'Slot {slot} gelöscht.',
   'save.export': 'Exportieren',
   'save.import': 'Importieren',

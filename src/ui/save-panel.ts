@@ -18,7 +18,8 @@ import {
 } from '../core/save';
 import { el } from './dom';
 import { createIcon, type IconName } from './icons';
-import { t } from './i18n';
+import { lang, t } from './i18n';
+import { RuleError } from '../core/rules';
 import { errorText } from './rule-text';
 import { clockText } from './core-names';
 
@@ -78,6 +79,9 @@ const store: SlotStore = {
 };
 
 // Т.361: слот «Авто» — той самий формат сейву, лише ключ інший; помилки сховища — тихо (як порожній слот)
+/** Порожній слот «Авто» — текст уже мовою інтерфейсу (не перевірка формату сейва, п57.3). */
+class AutoEmptyError extends Error {}
+
 function readAuto(): string | null {
   try {
     return localStorage.getItem(AUTO_KEY);
@@ -454,18 +458,26 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
     renderSavePanel();
   }
 
+  // п57.3 (#960, рішення п57.1): відмова з кодом (`RuleError`: порожній слот) і порожній «Авто» — мовою інтерфейсу;
+  // перевірка формату сейва (`deserializeParty`) пише текст ядра українською — українською він і лишається з деталлю,
+  // англійською й німецькою — загальний «сейв пошкоджено».
+  function loadErrorText(e: unknown): string {
+    if (e instanceof RuleError || e instanceof AutoEmptyError || lang() === 'uk') return errorText(e);
+    return t('save.damaged');
+  }
+
   function loadSlot(slot: SlotId): void {
     if (deps.inBattle()) return;
     try {
       if (slot === AUTO_SLOT) {
         const json = readAuto();
-        if (json === null) throw new Error(t('save.autoEmpty'));
+        if (json === null) throw new AutoEmptyError(t('save.autoEmpty'));
         deps.adoptLoaded(deserializeParty(json));
       } else deps.adoptLoaded(loadFromSlot(store, slot));
       const party = deps.getParty();
       deps.journal(t('save.loaded', { slot: slotName(slot), clock: clockText(party.geo), money: party.econ.money }));
     } catch (e) {
-      deps.journal(t('save.loadFailed', { error: errorText(e) }), 'lose');
+      deps.journal(t('save.loadFailed', { error: loadErrorText(e) }), 'lose');
       deps.renderAll();
       return; // невдача — вікно лишається, рядок помилки — у журналі
     }
