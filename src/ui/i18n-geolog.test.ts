@@ -173,7 +173,7 @@ describe('словник geolog', () => {
     );
     expect(text(['geo', { type: 'betrayal_clue', region: 'west' }])).toBe('✓ A clue lifts suspicion from Boatswain Hnat');
     expect(text(['geo', { type: 'storm_won', region: 'west', minute: 0 }])).toBe('✓ Assault in the Port repelled');
-    expect(text(['ws', { type: 'mod_fit', weapon: 'mg', id: 'mag' }])).toMatch(/^⚑ Forge: “[^“”]+” fitted to “[^“”]+” in storage$/);
+    expect(text(['ws', { type: 'mod_fit', weapon: 'mg', id: 'mag' }])).toMatch(/^⚑ Forge: “[^“”]+” fitted to “[^“”]+” \(in storage\)$/);
     expect(text(['geo', { type: 'betrayal_accused', region: 'west', right: false }])).toMatch(
       /^✗ False accusation: .+ — trust in the Port −\d+, threat \+\d+$/
     );

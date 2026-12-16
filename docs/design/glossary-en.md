@@ -266,7 +266,7 @@
 | «Усе поле» (кнопка поля бою) | Whole Field (кнопка `#bfit` в `index.html` — п55.7, тим самим словом) |
 | «Наступний крок: …» | Next step: … |
 | боєготові · одужання · витратник | combat-ready · recovery · consumable |
-| віхи сценаріїв: Нові типи ворогів · Повний арсенал · Штурм бази · Перед Брамою · За крок до перемоги · На межі поразки · Два перехоплювачі, район без бонусу · Після «Серця» · Перед джерелом | New Enemy Types · Full Arsenal · Base Assault · Before the Gate · One Step from Victory · On the Brink of Defeat · Two Interceptors, a District without Bonus · After the “Heart” · Before the Source |
+| віхи сценаріїв: Нові типи ворогів · Повний арсенал · Штурм бази · Перед Брамою · За крок до перемоги · На межі поразки · Два перехоплювачі, район без бонусу · Після «Серця» · Перед джерелом | New Enemy Types · Full Arsenal · Base Assault · Before the Gate · One Step from Victory · On the Brink of Defeat · Two Interceptors, a District Without a Bonus · After the “Heart” · Before the Source |
 | (13-та доба) | (day 13) |
 
 Назви й описи віх у вікні сценаріїв — словником (`scenario.<віха>.*`); `SCENARIOS` ядра лишає українські `title` / `desc` для повідомлення про помилку й тестів (п55.7).

@@ -118,7 +118,7 @@ export const COMBAT_EN: Dict<typeof COMBAT_UK> = {
   'evac.rescued': 'The mission will end: the civilians are rescued — incident resolved.',
   'evac.skipped': 'The mission will end: incident skipped, district trust −{n}.',
   'start.probe': '▶ Mission: the squad landed near Rift probe {no}',
-  'start.assault': '▶ Base assault: the squad takes up the defense of Rubizh node',
+  'start.assault': '▶ Base assault: the squad takes up the defense of the Rubizh node',
   'start.gate': '▶ The Rift Gate: the squad landed near the gate',
   'start.seal': '▶ Seal: the squad landed in ‘{region}’',
   'start.heart': '▶ The Rift Heart: the squad landed near the heart',
@@ -130,7 +130,7 @@ export const COMBAT_EN: Dict<typeof COMBAT_UK> = {
     other: '▶ Stop the Ritual: no evacuation; {n} turns to break {c} circles',
   },
   'start.storm': '▶ District Assault: the squad landed in ‘{region}’ — hold the generator for {n} turns',
-  'start.stand': '▶ Last Stand: no evacuation — hold Rubizh node for {n} turns while at least one fighter or turret lives',
+  'start.stand': '▶ Last Stand: no evacuation — hold the Rubizh node for {n} turns while at least one fighter or turret lives',
   'start.noIncident': '✗ A mission can start only from an active incident: {id}',
   'start.incident': '▶ Mission: the squad landed on an incident in ‘{region}’ — {word}',
   'binfo.yourTurn':
