@@ -171,7 +171,7 @@ export const STORY_EN: Dict<typeof STORY_UK> = {
   'doctrine.tier1.techno': '‘Field Aid’ +{aid} HP',
   'doctrine.tier2.assault': '‘Squall’ +{accuracy}% accuracy',
   'doctrine.tier2.watch': 'squad overwatch at accuracy ×{watch} instead of ×{base}',
-  'doctrine.tier2.techno': 'a medic without gel gets one for every battle',
+  'doctrine.tier2.techno': 'a medic without gel gets gel for every battle',
   'sc.patron.west': 'Port: Forge goods −{pct}%',
   'sc.patron.north': 'Spires: radar +{n}',
   'sc.patron.east': 'Industrial Zone: Forge queue −{pct}%',

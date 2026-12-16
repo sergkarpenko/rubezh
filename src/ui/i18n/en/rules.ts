@@ -104,7 +104,7 @@ export const RULES_EN: Dict<typeof RULES_UK> = {
   'rule.gun.removeAway': 'The module is removed only {where}: the interceptor is in flight',
   'rule.gun.none': 'The Interceptor Gun Module is not installed',
   'rule.squad.empty': 'The roster is empty — there is no one to send on the mission',
-  'rule.squad.wounded': 'No operatives are fit for combat — all are wounded in hospital',
+  'rule.squad.wounded': 'No operatives are fit for combat — all are wounded in the hospital',
   'rule.chase.away': 'The interceptor is not {where}: interception is impossible',
   'rule.chase.damaged': 'The interceptor is damaged: repair it first',
   'rule.chase.target': 'Only a detected Rift probe in the air can be intercepted',

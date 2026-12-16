@@ -148,6 +148,15 @@ describe('п55.2: храповик кириличних літералів по�
     expect(stray).toEqual([]);
   });
 
+  it('набір ідентифікаторів не застаріває: кожен ще трапляється поза ядром', () => {
+    const used = new Set(
+      Object.entries(SOURCES)
+        .filter(([p]) => !p.startsWith('./core/'))
+        .flatMap(([p, text]) => cyrillicLiterals(p, text))
+    );
+    for (const id of IDENTIFIERS) expect(used.has(id), id).toBe(true);
+  });
+
   it('перелік винятків не застаріває: кожен літерал переліку ще є у своєму файлі', () => {
     for (const [p, { texts }] of Object.entries(EXCEPTIONS)) {
       const text = SOURCES[p];
