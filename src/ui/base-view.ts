@@ -23,7 +23,7 @@ import {
   INFIRMARY_NEAR_BARRACKS_PCT,
   POST_TURRET_HP,
   SENSOR_BONUS_CAP,
-  buildBlocker,
+  buildRefusal,
   buildPrice,
   demolishRoom,
   placeFloor,
@@ -40,11 +40,18 @@ import { labCardClick, labCardHtml, newLabCardState, type LabCardState } from '.
 import { alchemyCardHtml, forgeCardClick, forgeCardHtml, forgeGroupOf, newForgeCardState, type ForgeCardState } from './workshop-panel';
 import { hoursText } from './text';
 import { t } from './i18n';
+import { errorText } from './rule-text';
 import { tabsBottom } from './geo-tabs';
 import bgUrl from '../../assets/base-bg.webp';
 import roomsUrl from '../../assets/base-rooms.webp';
 
 // Геометрія тла — зі звіту конвертера (scripts/assets/base-t257-report.json; тест звіряє): px тла 1376 × 768.
+// п55.7б (Т.545): причина, чому будувати не можна (`buildRefusal` ядра), — мовою гравця
+function blockerText(...args: Parameters<typeof buildRefusal>): string | undefined {
+  const why = buildRefusal(...args);
+  return why === undefined ? undefined : errorText(why);
+}
+
 export const BASE_BG_W = 1376;
 export const BASE_BG_H = 768;
 // Місця: x, y, w, h — рахунок поверхами зліва (від шахти), як BasePlan.places.
@@ -310,7 +317,7 @@ function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean, 
     const tiles = BUILD_KINDS.map((kind, i) => {
       const price = prices[i];
       const why =
-        buildBlocker(plan, party.research, place, kind) ?? (price !== undefined && money < price ? t('base.noMoney', { n: price }) : null);
+        blockerText(plan, party.research, place, kind) ?? (price !== undefined && money < price ? t('base.noMoney', { n: price }) : null);
       return buttonHtml(
         {
           id: 'bv-build-' + kind,
@@ -325,7 +332,7 @@ function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean, 
     }).join('');
     // причина — один рядок над плитками (на дотику title не видно, ui.md «Т.100»)
     const why =
-      plan.build !== null ? buildBlocker(plan, party.research, place, BUILD_KINDS[0])! : poor ? t('base.noMoneySome', { n: money }) : null;
+      plan.build !== null ? blockerText(plan, party.research, place, BUILD_KINDS[0])! : poor ? t('base.noMoneySome', { n: money }) : null;
     return (
       head(t('base.free')) +
       '<div class="meta">' +
@@ -344,7 +351,7 @@ function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean, 
   // «Лабораторія» II без протоколу «Розширення лабораторії» — кнопки немає (ефект протоколу — у його плитці, п25.4)
   if (room.level < max && !(room.kind === 'lab' && !party.research.completed.includes(LAB_EXTENSION_PROJECT))) {
     const price = buildPrice(plan, party.research, place, room.kind, preset);
-    const blocker = buildBlocker(plan, party.research, place, room.kind);
+    const blocker = blockerText(plan, party.research, place, room.kind);
     const poor = blocker === undefined && price !== undefined && money < price;
     const why = blocker ?? (poor ? t('base.poor') : null);
     const b: CardButton = {
@@ -431,7 +438,7 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
       try {
         f();
       } catch (e) {
-        deps.journal('✗ ' + (e as Error).message, 'lose', 'base');
+        deps.journal('✗ ' + errorText(e), 'lose', 'base');
       }
       deps.renderAll();
     };
@@ -456,7 +463,7 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
     } else {
       // п25.4: кнопки широких карток — research-panel.ts / workshop-panel.ts
       const kind = party.base.places[placeIdx]?.kind;
-      const fail = (e: Error): void => deps.journal('✗ ' + e.message, 'lose', 'base');
+      const fail = (e: unknown): void => deps.journal('✗ ' + errorText(e), 'lose', 'base');
       const done =
         kind === 'lab'
           ? labCardClick(party, btn.id, rc.lab, fail)

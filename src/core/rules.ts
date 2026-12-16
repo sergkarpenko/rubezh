@@ -5,6 +5,10 @@
 // Помилки-інваріанти (невідомий юніт, не той хід, предмета немає — гра їх не допускає) лишаються звичайними `Error`.
 
 import type { BattleRole, ShotMode } from './combat';
+import type { RoomKind } from './base';
+import type { RegionId } from './regions';
+import type { ProjectId, TrophyCost, TrophyStore } from './research';
+import type { ItemId } from './workshop';
 
 // Назви режимів і ролей у шаблонах — параметрами за ідентифікатором
 export const RULE_MODE_UK: Readonly<Record<ShotMode, string>> = { snap: '«Швидкий»', aimed: '«Прицільний»', auto: '«Черга»' };
@@ -84,6 +88,63 @@ export const RULE_TEXT = {
   'stim.absent': 'Юніта немає в бою',
   'stim.turn': 'Зараз не хід цього юніта',
   'stim.none': 'Стимулятора немає у юніта',
+  // п55.7б (Т.545): відмови поза боєм — гроші, трофеї, «Кузня», «Алхімічна», «Лабораторія», база, перехоплювачі, сейв
+  'money.lack': 'Недостатньо кредитів: {n} < {m}',
+  'trophy.lack': '{lack}',
+  'forge.brewed': '«{item}» варить «Алхімічна», а не «Кузня»',
+  'forge.locked': 'Предмет ще не досліджено: {item}',
+  'forge.fighters': 'Перехоплювачів уже {n} разом із замовленими: більше не буває',
+  'brew.noRoom': 'Немає приміщення «Алхімічна»',
+  'brew.noAlchemist': 'Немає алхіміка в штаті',
+  'brew.level': '«{item}» варить алхімік рівня {n}',
+  'equip.gunModule': 'Гарматний модуль перехоплювача — озброєння перехоплювача, на оперативникові не носиться',
+  'equip.noStock': 'Предмета немає на складі: {item}',
+  'equip.worn': 'Предмет уже при оперативникові: {item}',
+  'equip.champion': '«Еліксир чемпіона» вже містить «Стимулятор» і «Щит» — разом їх не видати',
+  'equip.armor': 'Оперативник уже в броні: {item}',
+  'unequip.weapon': 'Зброї немає в оперативника: {item}',
+  'unequip.mod': 'Модуля немає на зброї оперативника: {item}',
+  'unequip.none': 'Предмета немає на оперативникові: {item}',
+  'arms.worn': 'Ця зброя вже в оперативника: {weapon}',
+  'arms.noStock': 'Зброї немає на складі: {weapon}',
+  'arms.noStockMod': 'Зброї немає на складі: {weapon} з модулем «{item}»',
+  'arms.noStockBare': 'Зброї немає на складі: {weapon} без модуля',
+  'mod.forgeOnly': 'Модуль ставиться лише на зброю з «Кузні»',
+  'mod.has': 'На зброї вже модуль: {item}',
+  'mod.fits': 'Модуль «{item}» не ставиться на «{weapon}»',
+  'mod.noStock': 'Модуля немає на складі: {item}',
+  'mod.noPair': 'На складі немає «{weapon}» з модулем «{item}»',
+  'mod.none': 'На зброї оперативника немає модуля',
+  'gun.installAway': 'Модуль встановлюється лише {where}: перехоплювач у польоті',
+  'gun.installed': 'Гарматний модуль перехоплювача уже встановлено',
+  'gun.removeAway': 'Модуль знімається лише {where}: перехоплювач у польоті',
+  'gun.none': 'Гарматний модуль перехоплювача не встановлено',
+  'squad.empty': 'Ростер порожній — немає кого відправити на місію',
+  'squad.wounded': 'Немає боєготових оперативників — усі поранені в лікарні',
+  'chase.away': 'Перехоплювач не {where}: перехоплення неможливе',
+  'chase.damaged': 'Перехоплювач пошкоджений: спочатку ремонт',
+  'chase.target': 'Перехоплення можливе лише на виявлений зонд Розриву у повітрі',
+  'chase.taken': 'Цей зонд уже переслідує інший перехоплювач',
+  'chase.idle': 'Активний бій відсутній: раунд неможливий',
+  'assign.away': 'Перепризначити можна лише перехоплювач на базі',
+  'assign.same': 'Перехоплювач уже в цьому ангарі',
+  'repair.away': 'Ремонт можливий лише {where}',
+  'repair.none': 'Перехоплювач не потребує ремонту',
+  'project.done': 'Протокол уже завершено: {project}',
+  'project.running': 'Протокол уже триває: {project}',
+  'project.prereq': 'Передумову не завершено: {project}',
+  'project.slots': 'Немає вільного слота лабораторії техномагії ({n})',
+  'build.room': 'Невідоме приміщення: {id}',
+  'build.place': 'Немає такого місця на плані: {id}',
+  'build.busy': 'Уже йде будівництво «{room}» — одне за раз',
+  'build.free': '«{room}» не будують на вільному місці',
+  'build.taken': 'Місце зайняте: «{room}»',
+  'build.max': '«{room}» уже на найвищому рівні',
+  'build.lab2': '«Лабораторія» II — четвертий слот: спершу протокол «Розширення лабораторії»',
+  'demolish.empty': 'На цьому місці немає приміщення',
+  'demolish.core': '«{room}» не зносять',
+  'demolish.busy': 'Тут іде будівництво — дочекайтесь готовності',
+  'save.empty': 'Слот {n} порожній',
 } as const;
 
 export type RuleCode = keyof typeof RULE_TEXT;
@@ -94,7 +155,24 @@ export interface RuleParams {
   readonly action?: BattleRole;
   readonly roleOf?: BattleRole;
   readonly n?: number;
+  // п55.7б (Т.545): поза боєм — ідентифікатори (назву мовою гравця підставляє інтерфейс) і друге число
+  readonly m?: number;
+  readonly item?: ItemId;
+  readonly project?: ProjectId;
+  readonly room?: RoomKind;
+  readonly region?: RegionId; // де перехоплювач (`{where}`)
+  readonly trophies?: TrophyStore; // `{lack}`: що є …
+  readonly cost?: TrophyCost; // … і скільки треба
+  readonly id?: string; // сирий ідентифікатор поза переліком (помилка виклику) — як є
 }
+/** Українські назви для шаблону поза боєм: їх дає модуль, що відмовляє (каталоги ядра rules.ts не імпортує — без циклів). */
+export type RuleNames = {
+  readonly item?: string;
+  readonly project?: string;
+  readonly room?: string;
+  readonly where?: string;
+  readonly lack?: string;
+};
 /** Відмова без винятку (причина неактивної плитки): код і параметри. */
 export interface RuleRef {
   readonly code: RuleCode;
@@ -103,15 +181,20 @@ export interface RuleRef {
 
 export const ruleRef = (code: RuleCode, params: RuleParams = {}): RuleRef => ({ code, params });
 
-/** Український текст відмови — той самий рядок, що ядро писало до п55.4в. */
-export function ruleText(r: RuleRef): string {
+/** Український текст відмови — той самий рядок, що ядро писало до п55.4в (поза боєм — до п55.7б). */
+export function ruleText(r: RuleRef, names: RuleNames = {}): string {
   const p = r.params;
+  const named: Readonly<Record<string, string | undefined>> = names;
   return RULE_TEXT[r.code].replace(/\{(\w+)\}/g, (whole, key: string) => {
+    const name = named[key];
+    if (name !== undefined) return name;
     if (key === 'mode' && p.mode !== undefined) return RULE_MODE_UK[p.mode];
     if (key === 'action' && p.action !== undefined) return RULE_ACTION_UK[p.action];
     if (key === 'roleOf' && p.roleOf !== undefined) return RULE_ROLE_OF_UK[p.roleOf];
     if (key === 'weapon' && p.weapon !== undefined) return p.weapon;
     if (key === 'n' && p.n !== undefined) return String(p.n);
+    if (key === 'm' && p.m !== undefined) return String(p.m);
+    if (key === 'id' && p.id !== undefined) return p.id;
     return whole;
   });
 }
@@ -120,8 +203,8 @@ export function ruleText(r: RuleRef): string {
 export class RuleError extends Error {
   readonly code: RuleCode;
   readonly params: RuleParams;
-  constructor(code: RuleCode, params: RuleParams = {}) {
-    super(ruleText({ code, params }));
+  constructor(code: RuleCode, params: RuleParams = {}, names: RuleNames = {}) {
+    super(ruleText({ code, params }, names));
     this.name = 'RuleError';
     this.code = code;
     this.params = params;

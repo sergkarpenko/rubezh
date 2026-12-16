@@ -13,6 +13,7 @@
 // розподілу з природним капом на потребу проєкту). Числа балансу — КАНДИДАТИ,
 // тунінг probe-симуляціями П11.8 (патерн П10.4), затверджує власник.
 
+import { RuleError } from './rules';
 import { entryOf } from './lookup';
 import { geoDay, type GeoState } from './geo';
 import { spend, type EconomyState } from './economy';
@@ -149,6 +150,12 @@ export function missingTrophies(trophies: TrophyStore, cost: TrophyCost | undefi
   const champ = trophies.champion ?? 0;
   if ((cost.champion ?? 0) > champ) lacks.push(CHAMPION_TROPHY_NAME + ' ' + champ + ' з ' + cost.champion);
   return lacks.length > 0 ? 'Бракує трофеїв: ' + lacks.join(', ') : undefined;
+}
+
+// п55.7б (Т.545): відмова «бракує трофеїв» кодом — текст мовою гравця будує інтерфейс з того, що є, і ціни.
+export function trophyRefusal(trophies: TrophyStore, cost: TrophyCost | undefined): RuleError | undefined {
+  const lack = missingTrophies(trophies, cost);
+  return lack === undefined ? undefined : new RuleError('trophy.lack', { trophies: { ...trophies }, cost: { ...cost } }, { lack });
 }
 
 // п22.7 (ADR-0189): назва трофея чемпіона в текстах (журнал, панелі, причини).
@@ -400,20 +407,20 @@ export function startProject(
   const def = entryOf(PROJECT_CATALOG, id); // п53.3: ключ поза типом — throw з назвою, не падіння
   if (!def) throw new Error('Невідомий протокол: ' + id);
   if (research.completed.includes(id)) {
-    throw new Error('Протокол уже завершено: ' + projectName(id));
+    throw new RuleError('project.done', { project: id }, { project: projectName(id) });
   }
   if (research.active.some((p) => p.id === id)) {
-    throw new Error('Протокол уже триває: ' + projectName(id));
+    throw new RuleError('project.running', { project: id }, { project: projectName(id) });
   }
   if (def.prerequisite !== undefined && !research.completed.includes(def.prerequisite)) {
-    throw new Error('Передумову не завершено: ' + projectName(def.prerequisite));
+    throw new RuleError('project.prereq', { project: def.prerequisite }, { project: projectName(def.prerequisite) });
   }
   if (research.active.length >= research.slots) {
-    throw new Error('Немає вільного слота лабораторії техномагії (' + research.slots + ')');
+    throw new RuleError('project.slots', { n: research.slots });
   }
   // п18.2 (ADR-0153 п. 10, EARS 2): трофеї — перевірка до оплати, списання разом із кредитами
-  const lack = missingTrophies(research.trophies, def.trophies);
-  if (lack !== undefined) throw new Error(lack);
+  const lack = trophyRefusal(research.trophies, def.trophies);
+  if (lack !== undefined) throw lack;
   spend(econ, sciencePrice(def.cost, preset));
   spendTrophies(research.trophies, def.trophies);
   const project: ActiveProject = { id, invested: 0 };

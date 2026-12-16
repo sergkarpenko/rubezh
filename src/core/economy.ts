@@ -14,6 +14,7 @@
 // Дотація нараховується за кожну ЗАВЕРШЕНУ добу (межа дня: geoDay зріс);
 // премія — за тип НЛО лише за перемогу; списання — лише при достатку.
 
+import { RuleError } from './rules';
 import { geoDay, type GeoState, type ProbeKind } from './geo';
 import { type DifficultyPreset, DEFAULT_PRESET, DIFFICULTY_MULTIPLIERS } from './campaign';
 import { SLUMS_HIRE_PCT, TRUST_TOTAL_MAX, bonusActive, bonusPct, type Regions } from './regions';
@@ -155,7 +156,7 @@ export function spend(state: EconomyState, amount: number): void {
     throw new Error('Сума витрат має бути цілим числом більше 0');
   }
   if (state.money < amount) {
-    throw new Error('Недостатньо кредитів: ' + state.money + ' < ' + amount);
+    throw new RuleError('money.lack', { n: state.money, m: amount });
   }
   state.money -= amount;
   state.log.push({ type: 'spend', amount });

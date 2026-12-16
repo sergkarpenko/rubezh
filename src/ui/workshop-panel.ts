@@ -406,12 +406,12 @@ export function alchemyCardHtml(party: Party, st: ForgeCardState, busy: boolean,
 }
 
 // Дія кнопки картки «Кузні» чи «Алхімічної»: true — перемалювати. Помилка ядра — у журнал (fail).
-export function forgeCardClick(party: Party, id: string, st: ForgeCardState, fail: (e: Error) => void): boolean {
+export function forgeCardClick(party: Party, id: string, st: ForgeCardState, fail: (e: unknown) => void): boolean {
   const run = (f: () => void): true => {
     try {
       f();
     } catch (e) {
-      fail(e as Error);
+      fail(e);
     }
     return true;
   };

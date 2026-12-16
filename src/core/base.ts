@@ -6,6 +6,7 @@
 // Числа — кандидати ADR-0207 п. 9–10, п. 21 (рішення власника п25.2 «Кандидати як є»), перемір — п25.6.
 // Без RNG: план і ефекти — чисті функції стану.
 
+import { RuleError, type RuleCode } from './rules';
 import { spend, type EconomyState } from './economy';
 import { type DifficultyPreset, DEFAULT_PRESET, sciencePrice } from './campaign';
 import { LAB_EXTENSION_PROJECT, bestLevel, type ResearchState } from './research';
@@ -109,27 +110,38 @@ function nextTo(plan: BasePlan, place: number, kind: RoomKind): boolean {
 // ── Будівництво ─────────────────────────────────────────────────────────────────────────
 
 // Причина, чому будувати kind на place не можна (без перевірки кредитів), або undefined.
-// Джерело правди для ядра і карток (EARS 2: «картка пояснює причину»).
+// Джерело правди для ядра і карток (EARS 2: «картка пояснює причину»). п55.7б (Т.545): відмова кодом
+// (`RuleError`, не кинута) — картка показує її мовою гравця, `startBuild` кидає.
+export function buildRefusal(
+  plan: BasePlan,
+  research: Pick<ResearchState, 'completed'>,
+  place: number,
+  kind: RoomKind
+): RuleError | undefined {
+  const refuse = (code: RuleCode, room: RoomKind): RuleError => new RuleError(code, { room }, { room: ROOMS[room].name });
+  if (!Object.prototype.hasOwnProperty.call(ROOMS, kind)) return new RuleError('build.room', { id: String(kind) });
+  if (!Number.isInteger(place) || place < 0 || place >= BASE_PLACES) return new RuleError('build.place', { id: String(place) });
+  if (plan.build !== null) return refuse('build.busy', plan.build.kind);
+  const room = plan.places[place];
+  if (room === null) {
+    if (!BUILD_KINDS.includes(kind)) return refuse('build.free', kind);
+    return undefined;
+  }
+  if (room.kind !== kind) return refuse('build.taken', room.kind);
+  if (room.level >= roomMaxLevel(kind)) return refuse('build.max', kind);
+  // рішення власника п25.1: стенд → «Лабораторія» II — як «Стенд», лише після «Розширення лабораторії»
+  if (kind === 'lab' && !research.completed.includes(LAB_EXTENSION_PROJECT)) return new RuleError('build.lab2');
+  return undefined;
+}
+
+// Причина українським текстом (тести ядра, бот).
 export function buildBlocker(
   plan: BasePlan,
   research: Pick<ResearchState, 'completed'>,
   place: number,
   kind: RoomKind
 ): string | undefined {
-  if (!Object.prototype.hasOwnProperty.call(ROOMS, kind)) return 'Невідоме приміщення: ' + String(kind);
-  if (!Number.isInteger(place) || place < 0 || place >= BASE_PLACES) return 'Немає такого місця на плані: ' + String(place);
-  if (plan.build !== null) return 'Уже йде будівництво «' + ROOMS[plan.build.kind].name + '» — одне за раз';
-  const room = plan.places[place];
-  if (room === null) {
-    if (!BUILD_KINDS.includes(kind)) return '«' + ROOMS[kind].name + '» не будують на вільному місці';
-    return undefined;
-  }
-  if (room.kind !== kind) return 'Місце зайняте: «' + ROOMS[room.kind].name + '»';
-  if (room.level >= roomMaxLevel(kind)) return '«' + ROOMS[kind].name + '» уже на найвищому рівні';
-  // рішення власника п25.1: стенд → «Лабораторія» II — як «Стенд», лише після «Розширення лабораторії»
-  if (kind === 'lab' && !research.completed.includes(LAB_EXTENSION_PROJECT))
-    return '«Лабораторія» II — четвертий слот: спершу протокол «Розширення лабораторії»';
-  return undefined;
+  return buildRefusal(plan, research, place, kind)?.message;
 }
 
 // Ціна наступного рівня kind на place з множником пресета; undefined — будувати не можна.
@@ -155,8 +167,8 @@ export function startBuild(
   kind: RoomKind,
   preset: DifficultyPreset = DEFAULT_PRESET
 ): Construction {
-  const why = buildBlocker(plan, research, place, kind);
-  if (why !== undefined) throw new Error(why);
+  const why = buildRefusal(plan, research, place, kind);
+  if (why !== undefined) throw why;
   const level = (plan.places[place]?.level ?? 0) + 1;
   spend(econ, sciencePrice(ROOMS[kind].prices[level - 1], preset));
   plan.build = { place, kind, level, ticksLeft: BUILD_TICKS };
@@ -169,9 +181,10 @@ export function startBuild(
 // з тиками, що вже стоять. Порушення → throw, стан не змінюється.
 export function demolishRoom(plan: BasePlan, research: ResearchState, place: number): Room {
   const room = Number.isInteger(place) ? plan.places[place] : undefined;
-  if (room === undefined || room === null) throw new Error('На цьому місці немає приміщення');
-  if (room.kind === 'lab' || room.kind === 'forge') throw new Error('«' + ROOMS[room.kind].name + '» не зносять');
-  if (plan.build?.place === place) throw new Error('Тут іде будівництво — дочекайтесь готовності');
+  if (room === undefined || room === null) throw new RuleError('demolish.empty');
+  if (room.kind === 'lab' || room.kind === 'forge')
+    throw new RuleError('demolish.core', { room: room.kind }, { room: ROOMS[room.kind].name });
+  if (plan.build?.place === place) throw new RuleError('demolish.busy');
   plan.places[place] = null;
   research.log.push({ type: 'demolish', kind: room.kind, place });
   return room;

@@ -18,6 +18,7 @@
 // JSON — throw з українським текстом, без часткового стану. Зміни схеми —
 // новою версією + міграцією на вході.
 
+import { RuleError } from './rules';
 import { copySecond, validSecond } from './second-goal';
 import { copyThird, validThird } from './third-goal';
 import { copyBetrayal, validBetrayal, type BetrayalState } from './betrayal';
@@ -1544,7 +1545,7 @@ export function loadFromSlot(store: SlotStore, slot: number): Party {
   assertSlot(slot);
   const json = store.read(slot);
   if (json === null) {
-    throw new Error('Слот ' + slot + ' порожній');
+    throw new RuleError('save.empty', { n: slot });
   }
   return deserializeParty(json);
 }

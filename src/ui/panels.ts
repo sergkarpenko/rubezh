@@ -80,6 +80,7 @@ import { geoEventText, type LogCat } from './journal';
 import { renderEndScreens, renderGoalPanel, renderThreatChip } from './campaign-panel';
 import { hoursText, probeNo, regionName, ticksText } from './text';
 import { t } from './i18n';
+import { errorText } from './rule-text';
 import { fighterStatus, fighterWhere, rangeName } from './fighter-texts';
 import { REGION_BREATH_TRUST, type AmbientGeoLights, type AmbientGeoScene, type AmbientRegionEdge } from './ambient';
 
@@ -550,7 +551,7 @@ export function createPanels(deps: PanelsDeps): Panels {
       try {
         startIntercept(party.intercept, party.geo, u.id, many ? f.id : undefined);
       } catch (e) {
-        deps.journal('✗ ' + (e as Error).message, 'lose');
+        deps.journal('✗ ' + errorText(e), 'lose');
       }
       deps.renderAll();
     };
@@ -581,7 +582,7 @@ export function createPanels(deps: PanelsDeps): Panels {
         try {
           interceptRound(party.intercept, party.geo, c, party.econ, party.campaign.preset, party.roster, party.campaign.regions);
         } catch (e) {
-          deps.journal('✗ ' + (e as Error).message, 'lose');
+          deps.journal('✗ ' + errorText(e), 'lose');
         }
         deps.renderAll();
       };
@@ -601,7 +602,7 @@ export function createPanels(deps: PanelsDeps): Panels {
       try {
         startRepair(party.intercept, party.geo, party.econ, many ? f.id : undefined);
       } catch (e) {
-        deps.journal('✗ ' + (e as Error).message, 'lose', 'econ');
+        deps.journal('✗ ' + errorText(e), 'lose', 'econ');
       }
       deps.renderAll();
     };
@@ -651,7 +652,7 @@ export function createPanels(deps: PanelsDeps): Panels {
         if (f.gunModule) removeGunModule(party.workshop, party.intercept, many ? f.id : undefined);
         else installGunModule(party.workshop, party.intercept, many ? f.id : undefined);
       } catch (e) {
-        deps.journal('✗ ' + (e as Error).message, 'lose', 'base');
+        deps.journal('✗ ' + errorText(e), 'lose', 'base');
       }
       deps.renderAll();
     };
@@ -690,7 +691,7 @@ export function createPanels(deps: PanelsDeps): Panels {
         try {
           assignFighter(party.intercept, party.geo, f.id, r);
         } catch (e) {
-          deps.journal('✗ ' + (e as Error).message, 'lose', 'base');
+          deps.journal('✗ ' + errorText(e), 'lose', 'base');
         }
         assignOpen.delete(f.id);
         deps.renderAll();
@@ -870,7 +871,7 @@ export function createPanels(deps: PanelsDeps): Panels {
             if (tile.on) unequipItem(party.workshop, s, tile.itemId);
             else equipItem(party.workshop, s, tile.itemId);
           } catch (e) {
-            deps.journal('✗ ' + (e as Error).message, 'lose', 'base');
+            deps.journal('✗ ' + errorText(e), 'lose', 'base');
           }
           deps.renderAll();
         };

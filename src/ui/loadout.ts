@@ -27,6 +27,7 @@ import { EQUIP_ITEMS } from './panels';
 import { incidentTitle } from './incidents-panel';
 import { regionName } from './text';
 import { t } from './i18n';
+import { errorText } from './rule-text';
 import { callsignText, itemText, soldierNameText, weaponText } from './core-names';
 import { weaponIconHtml } from './weapon-icon';
 import { itemIconHtml } from './item-icon';
@@ -365,7 +366,7 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
     try {
       f();
     } catch (e) {
-      deps.journal('✗ ' + (e as Error).message, 'lose');
+      deps.journal('✗ ' + errorText(e), 'lose');
     }
     const focused = document.activeElement?.id;
     deps.renderAll();
@@ -380,7 +381,7 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
     try {
       squad = missionSquad(party.roster, squadSize(party.research)); // п22.4: ті самі, що підуть у бій
     } catch (e) {
-      deps.journal('✗ ' + (e as Error).message, 'lose');
+      deps.journal('✗ ' + errorText(e), 'lose');
       close();
       return;
     }
