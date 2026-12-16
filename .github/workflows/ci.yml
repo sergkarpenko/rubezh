@@ -1,5 +1,5 @@
 # CI-гейт на PR (ADR-0025/0035/0076): типи + лінт + формат + тести + поріг покриття + звіт на Codecov (гейт codecov/patch, ADR-0034) + збірка + docs — без деплою.
-# Джоба «e2e» (ADR-0080): сценарій приймання в браузері.
+# Джоба «e2e» (ADR-0080): сценарій приймання в браузері — трьома шардами, чек «e2e» — їх підсумок (ADR-0305).
 # ADR-0146: обсяг перевірок — за зміненими файлами (scripts/ci-scope.sh): docs — без
 # тестів, лінту і збірки; tools (scripts/, кореневі *.md) — tsc скриптів, лінт, формат;
 # full — усе. Джоби стартують завжди (обов'язкові чеки зеленіють), зайві кроки пропущено.
@@ -139,8 +139,16 @@ jobs:
   # цього ж коміту (vite build + vite preview піднімає сам Playwright), звірка
   # сторінки з дзеркалом ядра. Окрема джоба: встановлення браузера (~1 хв) не
   # гальмує чек «test». Чек «e2e» — required status check гілки main (ADR-0082).
-  e2e:
+  # ADR-0305: сценарії — трьома шардами паралельно (playwright --shard, тести всіх файлів
+  # окремо — fullyParallel); у кожного шарда свій раннер, своя збірка і свій vite preview.
+  e2e-shard:
+    name: e2e ${{ matrix.shard }}/3
     runs-on: ubuntu-latest
+    strategy:
+      # решта шардів доганяє до кінця: видно всі падіння, а не лише першого шарда
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -159,5 +167,19 @@ jobs:
         if: steps.scope.outputs.level == 'full'
       - run: npx playwright install --with-deps chromium
         if: steps.scope.outputs.level == 'full'
-      - run: npm run test:e2e
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/3
         if: steps.scope.outputs.level == 'full'
+
+  # ADR-0305: обов'язковий чек «e2e» (ADR-0082) — підсумок шардів: зелений, лише коли
+  # зелені всі три (пропущені кроки рівня docs/tools — теж зелені шарди).
+  e2e:
+    needs: e2e-shard
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Підсумок шардів e2e
+        env:
+          RESULT: ${{ needs.e2e-shard.result }}
+        run: |
+          echo "Шарди e2e: $RESULT"
+          if [ "$RESULT" != "success" ]; then echo "::error::шарди e2e: $RESULT (ADR-0305)"; exit 1; fi
