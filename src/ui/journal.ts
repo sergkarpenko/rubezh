@@ -538,7 +538,7 @@ export function createJournal(deps: JournalDeps): Journal {
   // чиста функція нижче (юніт-тести без DOM).
   function drainWorkshopLog(): void {
     const log = deps.workshopLog();
-    if (seenWorkshopLog < log.length) remember(deps.party()); // живі — свіжим ростером; загиблі — з пам'яті
+    remember(deps.party()); // п57.2 (аудит): живі — свіжим ростером щоразу; загиблі — з пам'яті
     for (; seenWorkshopLog < log.length; seenWorkshopLog++) {
       const e = log[seenWorkshopLog];
       const msg = workshopEventText(e, (id) => names.get(id) ?? tr('gj.someone'));

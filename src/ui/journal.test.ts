@@ -1139,6 +1139,17 @@ describe('journal: journal', () => {
       p.workshop.log.push(evWorkshop({ type: 'equipment_lost', soldierId: s.id, items: ['medkit'] }));
       j.drainWorkshop();
       expect(document.querySelector('#log li')!.textContent).toContain(`✗ ${s.name}: витратники втрачено в бою (Регенеративний гель)`);
+      // найнятий після adopt: ім'я запам'ятовує злив, не adopt (аудит)
+      const rookie = { ...p.roster.soldiers[0], id: 'sNew', name: 'Ярема' };
+      p.roster.soldiers.push(rookie);
+      p.workshop.log.push(evWorkshop({ type: 'equip', soldierId: 'sNew', id: 'optics' }));
+      j.drainWorkshop();
+      p.roster.soldiers = p.roster.soldiers.filter((u) => u.id !== 'sNew');
+      p.workshop.log.push(evWorkshop({ type: 'equipment_returned', soldierId: 'sNew', items: ['optics'] }));
+      j.drainWorkshop();
+      expect(document.querySelector('#log li')!.textContent).toContain(
+        '⚑ Кузня: Ярема — спорядження повернуто на склад (Кібернетичне око)'
+      );
       const fresh = createParty(7);
       current = fresh;
       j.adopt(fresh); // нова партія — пам'ять імен лише її загону
