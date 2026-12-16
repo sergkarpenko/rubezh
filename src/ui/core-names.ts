@@ -15,6 +15,7 @@ import type { ProjectId, ScientistSpec, TrophyCost, TrophyStore } from '../core/
 import type { CareerBranch } from '../core/career';
 import { geoDay, type GeoState, type ProbeKind } from '../core/geo';
 import type { DifficultyPreset } from '../core/campaign';
+import { lowerNoun } from './text';
 
 // ключ каталогу; ідентифікатор поза каталогом (сейв не звіряє чергу «Кузні» й протоколи з каталогом, п53.3) — як є,
 // як `itemName` / `projectName` ядра
@@ -43,7 +44,7 @@ export const orderText = (o: Pick<WorkshopOrder, 'id'>): string => (o.id === 'in
 export function trophyLackText(trophies: TrophyStore, cost: TrophyCost | undefined): string | undefined {
   if (!cost) return undefined;
   const lacks = BASE_KINDS.filter((k) => (cost[k] ?? 0) > trophies[k]).map((k) =>
-    t('trophy.count', { name: enemyText(k).toLowerCase(), n: trophies[k], max: cost[k] ?? 0 })
+    t('trophy.count', { name: lowerNoun(enemyText(k)), n: trophies[k], max: cost[k] ?? 0 })
   );
   const champ = trophies.champion ?? 0;
   if ((cost.champion ?? 0) > champ) lacks.push(t('trophy.count', { name: t('trophy.champion'), n: champ, max: cost.champion ?? 0 }));

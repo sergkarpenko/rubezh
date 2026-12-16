@@ -39,6 +39,12 @@ import { SHELL_UK } from './i18n/uk/shell';
 import { SHELL_EN } from './i18n/en/shell';
 import { START_DE } from './i18n/de/start';
 import { SHELL_DE } from './i18n/de/shell';
+import { NAMES_DE } from './i18n/de/names';
+import { GEO_DE } from './i18n/de/geo';
+import { BASE_DE } from './i18n/de/base';
+import { CATALOG_DE } from './i18n/de/catalog';
+import { PEOPLE_DE } from './i18n/de/people';
+import { GEOLOG_DE } from './i18n/de/geolog';
 
 export type Lang = 'uk' | 'en' | 'de';
 
@@ -99,19 +105,19 @@ const DICTS: Readonly<Record<Lang, Dict<typeof UK>>> = {
     ...SHELL_EN,
   },
   // п56.2 (ADR-0303 п. 13): ділянки без перекладу — словник `en` цілком (посилання на `…_EN`); тест п56.5 перевіряє,
-  // що жодного `…_EN` тут не лишилось. Перекладено: start, shell.
+  // що жодного `…_EN` тут не лишилось. Перекладено: start, shell (п56.2); names, geo, base, catalog, geolog (п56.3).
   de: {
     ...START_DE,
-    ...NAMES_EN,
-    ...GEO_EN,
-    ...BASE_EN,
-    ...CATALOG_EN,
+    ...NAMES_DE,
+    ...GEO_DE,
+    ...BASE_DE,
+    ...CATALOG_DE,
     ...BATTLE_EN,
     ...COMBAT_EN,
     ...RULES_EN,
     ...INPUT_EN,
     ...JOURNAL_EN,
-    ...GEOLOG_EN,
+    ...GEOLOG_DE,
     ...STORY_EN,
     ...GUIDE_EN,
     ...HELP_EN,
@@ -206,7 +212,7 @@ export type Pool = keyof typeof PEOPLE_UK;
 const POOLS: Readonly<Record<Lang, Readonly<Record<Pool, readonly string[]>>>> = {
   uk: PEOPLE_UK,
   en: PEOPLE_EN,
-  de: PEOPLE_EN, // п56.2: пули `de` — п56.3 (PEOPLE_DE тієї самої довжини й порядку)
+  de: PEOPLE_DE, // п56.3: тієї самої довжини й порядку, що PEOPLE_UK
 };
 
 /** Рядок сейва з пулу ядра (`PEOPLE_UK`) — рядком того самого індексу мовою інтерфейсу; поза пулом — null. */

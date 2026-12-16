@@ -28,7 +28,7 @@ import { BROOD_IDS, broodCarrier, type BroodId } from '../core/broods';
 import { BASE_KINDS } from '../core/enemies';
 import { claimHint, type Party } from '../core/save';
 import { el } from './dom';
-import { isFeminineName, isNeuterName, probeNo, regionIn, regionName, ticksText } from './text';
+import { isFeminineName, isNeuterName, lowerNoun, probeNo, regionIn, regionName, ticksText } from './text';
 import { headNom, traitorWord } from './betrayal-texts';
 import { journalIcon } from './journal-icon';
 import { esc } from './enemy-menu';
@@ -989,7 +989,7 @@ export function researchEventText(e: ResearchEvent, recruit = false): { text: st
       return { text: tr('gj.projDone', { name: projectText(e.id) }), cls: 'win' };
     case 'trophies': {
       // п18.5 (ADR-0157): трофеї виграної місії — типи порядком BASE_KINDS, назви з ядра
-      const parts = BASE_KINDS.filter((k) => (e.gained[k] ?? 0) > 0).map((k) => enemyText(k).toLowerCase() + ' +' + e.gained[k]);
+      const parts = BASE_KINDS.filter((k) => (e.gained[k] ?? 0) > 0).map((k) => lowerNoun(enemyText(k)) + ' +' + e.gained[k]);
       if ((e.gained.champion ?? 0) > 0) parts.push(tr('gj.trophyChampion', { n: e.gained.champion ?? 0 })); // п22.6 (ADR-0188)
       return { text: tr('gj.trophies', { list: parts.join(', ') }), cls: 'win' };
     }
@@ -1093,7 +1093,7 @@ export function broodLines(units: readonly Unit[]): string[] {
 // п55.4г (Т.540): рядок втрати бійця мовою інтерфейсу (`lossLine` ядра — українською, для тестів ядра)
 export function lossLineText(l: LossRecord): string {
   return tr('jl.loss', {
-    rank: rankText(l.rank).toLowerCase(),
+    rank: lowerNoun(rankText(l.rank)),
     callsign: callsignText(l.callsign),
     missions: tr('jl.loss.missions', { n: l.missions }),
     kills: tr('jl.loss.kills', { n: l.kills }),

@@ -173,7 +173,7 @@ import { BCELL } from './grid';
 import { broodLines, lossLineText, type BattleSummary, type LogCat } from './journal';
 import { ICONS } from './icons';
 import { ROLE_INFO, roleTileView } from './roles';
-import { isFeminineName, probeNo, regionIn, regionName, ticksText } from './text';
+import { isFeminineName, lowerNoun, probeNo, regionIn, regionName, ticksText } from './text';
 import { squadCards, squadOrder, squadStripHtml } from './squad-strip';
 import { enemyMenuHtml, enemyMenuPlace, enemyMenuView } from './enemy-menu';
 import { FOLLOW_MARGIN_CELLS, FULL_VIEW, cellRectCss, followPoint, isZoomed, visibleWorld, type FieldView } from './field-zoom';
@@ -2114,7 +2114,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       const c = careerOf(party.roster, s.id);
       if (c)
         deps.journal(
-          t('res.promoted', { callsign: callsignText(c.callsign), rank: rankText(rankOf(c.xp)).toLowerCase() }),
+          t('res.promoted', { callsign: callsignText(c.callsign), rank: lowerNoun(rankText(rankOf(c.xp))) }),
           'win',
           'battle',
           portraitHtml(s.id, JOURNAL_BUST, 'jp' + s.id + '-') // п52.2 (ADR-0293): бюст підвищеного
