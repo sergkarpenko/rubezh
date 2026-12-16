@@ -104,13 +104,13 @@ function settingsHtml(tutorial: boolean, music: boolean, theme: boolean, langs: 
     t('start.settings') +
     '</h2>' +
     (langs
-      ? h3('lang.title', 'lang.note') +
+      ? h3('lang.title', 'lang.title') +
         '<div id="settings-lang" role="group" aria-label="' +
         t('lang.title') +
         '">' +
-        LANGS.map((l) => '<button type="button" id="settings-lang-' + l + '" aria-pressed="false">' + t(`lang.${l}`) + '</button>').join(
-          ''
-        ) +
+        LANGS.map(
+          (l) => '<button type="button" id="settings-lang-' + l + '" lang="' + l + '" aria-pressed="false">' + t(`lang.${l}`) + '</button>'
+        ).join('') +
         '</div>'
       : '') +
     h3('settings.sound', 'settings.soundNote') +

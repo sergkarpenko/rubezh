@@ -10,7 +10,7 @@ import { STATIC_TEXTS, applyStaticTexts, retext } from './relang';
 
 const CYR = /[Ѐ-ӿ]/;
 /** Назви мов і підпис розділу — однакові в обох інтерфейсах (кожна мова — своєю мовою). */
-const OWN_NAMES = new Set(['lang.title', 'lang.uk', 'lang.other', 'lang.otherTitle']);
+const OWN_NAMES = new Set(['lang.title', 'lang.uk', 'lang.other']);
 
 afterEach(() => {
   setLang('uk');

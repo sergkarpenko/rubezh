@@ -1,5 +1,5 @@
-// п55.7 (Т.532, ADR-0301 п. 3, 8, 11): словник `uk` оболонки — статичні тексти `index.html` (атрибути `data-i18n*`,
-// `src/ui/relang.ts`), заголовок вкладки, перемикач мови, кнопка журналу й рядки журналу `main.ts`. Рядки — дослівно
+// п55.7 (Т.532, ADR-0301 п. 3, 8, 11): словник `uk` оболонки — статичні тексти `index.html` (таблиця `STATIC_TEXTS`
+// у `src/ui/relang.ts`), заголовок вкладки, перемикач мови, кнопка журналу й рядки журналу `main.ts`. Рядки — дослівно
 // тексти, які вони замінили (ADR-0301 п. 13); тип ключів задає цей файл.
 
 import type { Entry } from '../../i18n';
@@ -79,12 +79,10 @@ export const SHELL_UK = {
   'shell.logNews': 'Журнал: нових записів — {n}',
   'shell.quoted': '«{s}»',
   'lang.title': 'Мова · Language',
-  'lang.note': 'Мова інтерфейсу гри; зберігається в браузері, поза сейвом',
   'lang.uk': 'Українська',
   'lang.en': 'English',
   'lang.other': 'English',
   'lang.otherCode': 'en',
-  'lang.otherTitle': 'Switch the game to English',
   'preset.easy': 'легкий',
   'preset.normal': 'норма',
   'preset.hard': 'складний',

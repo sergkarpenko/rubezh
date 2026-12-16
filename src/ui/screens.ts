@@ -88,9 +88,7 @@ function startScreenHtml(version: string, otherLang: boolean): string {
     // версії, щоб не міняти висоту меню стартового екрана (гейти низьких вікон Т.94, Т.96)
     ` · <button id="btn-start-scenarios" class="start-link" title="${t('start.scenariosTitle')}">${t('start.scenarios')}</button>` +
     // п55.7 (Т.532, ADR-0301 п. 2, макет t526/mock-lang.jpg): назва іншої мови її мовою — після «Сценаріїв»
-    (otherLang
-      ? ` · <button id="btn-start-lang" class="start-link" lang="${t('lang.otherCode')}" title="${t('lang.otherTitle')}">${t('lang.other')}</button>`
-      : '') +
+    (otherLang ? ` · <button id="btn-start-lang" class="start-link" lang="${t('lang.otherCode')}">${t('lang.other')}</button>` : '') +
     '</p>' +
     '</div>'
   );
@@ -476,6 +474,7 @@ export function createScreens(deps: ScreensDeps): Screens {
       retext(scenarioDialog, scenarioDialogHtml());
       retext(gameMenu, gameMenuHtml());
       retext(exitConfirm, exitConfirmHtml());
+      showNote(''); // пояснення невдалого «Продовжити» — старою мовою; зникає, як при наступному показі екрана
       document.getElementById('start-logo-img')?.setAttribute('alt', t('start.logo'));
       render();
     },

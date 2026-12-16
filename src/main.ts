@@ -1451,6 +1451,7 @@ if (typeof document !== 'undefined') {
     if (next === lang()) return;
     setLang(next);
     storeLang(next);
+    app.stopBanner?.hide(); // плашка зупинки — рядки журналу старою мовою; зникає, як коли час рушить
     document.title = t('doc.title');
     applyStaticTexts(document);
     app.screens?.relang();
