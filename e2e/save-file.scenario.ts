@@ -35,17 +35,13 @@ async function recordNames(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const click = HTMLAnchorElement.prototype.click;
     HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
-      (window as unknown as { e2eNames: string[] }).e2eNames = [
-        ...((window as unknown as { e2eNames?: string[] }).e2eNames ?? []),
-        this.download,
-      ];
+      document.documentElement.dataset.e2eDownload = this.download;
       click.call(this);
     };
   });
 }
 
-const lastName = (page: Page): Promise<string | undefined> =>
-  page.evaluate(() => (window as unknown as { e2eNames?: string[] }).e2eNames?.at(-1));
+const lastName = (page: Page): Promise<string | null> => page.locator('html').getAttribute('data-e2e-download');
 
 async function openSave(page: Page): Promise<void> {
   await page.locator('#btn-menu').click();
