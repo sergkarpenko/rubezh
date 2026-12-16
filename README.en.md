@@ -1,8 +1,8 @@
 # Rubizh
 
-**Play: https://sergkarpenko.github.io/rubezh/** — in the browser, nothing to install; desktop, iPad and phone.
+**Play: https://sergkarpenko.github.io/rubezh/** — in the browser, nothing to install; desktop, iPad and phone. You can also install it on your device — see Install.
 
-[Українською — README.md](README.md)
+[Українською — README.md](README.md) · [Deutsch — README.de.md](README.de.md)
 
 A single-player turn-based tactics game inspired by X-COM, set in a cyberpunk / technomagic city with steampunk brass.
 
@@ -12,8 +12,15 @@ You command Rubizh, a hidden underground node and the city's last line of defens
 
 ## Language
 
-The game speaks Ukrainian and English. On the first launch it picks English if your browser's first language is English, otherwise Ukrainian. Switch any time: **Settings → Мова · Language**, or the **English / Українська** link in the version line of the start screen.
+The game speaks Ukrainian, English and German. On the first launch it picks German if your browser's first language is German, English if it is English, otherwise Ukrainian. Switch any time: **Settings → Мова · Language** (Українська / English / Deutsch), or the links to the other two languages in the version line of the start screen.
 The choice is kept in the browser, outside the save; switching mid-game keeps the game as it is.
+
+## Install
+
+- **iPad and iPhone:** in Safari open the game, then **Share → Add to Home Screen**. **Desktop:** the install button in the Chrome or Edge address bar.
+- The installed game opens full screen, without browser bars; its icon is the Rift from the start screen.
+- After one launch online the game caches itself and all its pictures and then opens offline too. A new version switches on silently at the next launch online.
+- On iPad and iPhone, Safari and the installed game keep their saves apart: move a game between them with a save file (see Saves).
 
 ## How to play
 
@@ -24,7 +31,7 @@ The choice is kept in the browser, outside the save; switching mid-game keeps th
 - **Base.** Build rooms in the underground node: Lab and Forge from day one, then Infirmary, Barracks, Radar Room, Defense Post and more. Technomancers research protocols; the Forge builds weapons, armor and interceptors.
 - **Squad.** Operatives have callsigns, biographies and portraits; they gain experience and ranks, choose a role and career branches.
 - **Campaign.** Keep the threat below 100 and reach the Rift Gate; after it, more goals open — the Rift Heart, Beyond, Treachery in the City and City Siege — with New Game+.
-- **Saves.** Three slots and an autosave in the browser; saves from older versions load.
+- **Saves.** Three slots and an autosave in the browser; saves from older versions load. **Menu → Saves → Export / Import** moves a game as a file (`rubezh-<slot>-D<day>.json`) between devices or between Safari and the installed game; on iPad and iPhone Export opens the Share menu (e.g. Save to Files). Import checks the file and asks before replacing a slot that holds a game.
 
 How to Play in the game (seven tabs with diagrams) explains every rule in full.
 
