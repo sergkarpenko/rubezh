@@ -151,7 +151,7 @@ export function broodEffect(u: Pick<Unit, 'brood' | 'champion' | 'kind'>): strin
   if (u.brood === undefined || !broodCarrier(u)) return undefined;
   return broodEffectOf(u.brood, u.champion ? CHAMPION_BROOD_MULT : 1);
 }
-export function broodEffectOf(brood: BroodId, m = 1): string {
+function broodEffectOf(brood: BroodId, m = 1): string {
   const d = ENEMY_BROODS[brood];
   if (d.damage > 0) return '+' + d.damage * m + ' шкоди';
   if (d.armor > 0) return '+' + d.armor * m + ' броні';

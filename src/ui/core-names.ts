@@ -128,7 +128,7 @@ export function broodEffectText(u: Pick<Unit, 'brood' | 'champion' | 'kind'>): s
 }
 
 /** Особливість виводку (`broodEffectOf` ядра) мовою інтерфейсу. */
-function broodEffectOfText(brood: BroodId, m = 1): string {
+export function broodEffectOfText(brood: BroodId, m = 1): string {
   const d = ENEMY_BROODS[brood];
   if (d.damage > 0) return t('brood.damage', { n: d.damage * m });
   if (d.armor > 0) return t('brood.armor', { n: d.armor * m });

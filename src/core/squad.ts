@@ -34,6 +34,8 @@ import {
   type BranchTier,
   type CareerBranch,
   lossLine,
+  lossRecord,
+  type LossRecord,
   newCareer,
   rankOf,
   ROLE_RANK,
@@ -133,8 +135,10 @@ export interface MissionAftermath {
   wounded: Unit[]; // поранені — на лікуванні в лікарні (підмножина survivors)
   // п16.2 (ADR-0147): уцілілі з новим званням (порядок — як survivors)
   promoted: Unit[];
-  // п16.2 (ADR-0147 п. 14, EARS 7): рядки втрати «✝ Втрата: …» (порядок — як lost)
+  // п16.2 (ADR-0147 п. 14, EARS 7): рядки втрати «✝ Втрата: …» українською (порядок — як lost); інтерфейс бере losses
   lossLines: string[];
+  // п55.4г (Т.540): ті самі втрати даними — рядок мовою інтерфейсу (порядок — як lost)
+  losses: LossRecord[];
 }
 
 // Солдат ростеру за порядковим індексом (0-based): ім'я з циклічного пулу,
@@ -315,6 +319,7 @@ export function applyMissionResult(roster: Roster, state: GameState, healPct = 1
   const wounded: Unit[] = [];
   const promoted: Unit[] = [];
   const lossLines: string[] = [];
+  const losses: LossRecord[] = [];
   for (const u of deployed) {
     const rec = roster.soldiers.find((s) => s.id === u.id);
     if (!rec) throw new Error('Оперативник не з цього ростеру: ' + u.id);
@@ -325,6 +330,7 @@ export function applyMissionResult(roster: Roster, state: GameState, healPct = 1
       delete roster.hospital[u.id];
       delete roster.careers[u.id];
       lossLines.push(lossLine(rec, career));
+      losses.push(lossRecord(rec, career));
       lost.push(rec);
     } else {
       rec.ap = rec.maxAp;
@@ -339,7 +345,7 @@ export function applyMissionResult(roster: Roster, state: GameState, healPct = 1
       survivors.push(rec);
     }
   }
-  return { lost, survivors, wounded, promoted, lossLines };
+  return { lost, survivors, wounded, promoted, lossLines, losses };
 }
 
 // --- п16.3 (ADR-0147 п. 11–13): ролі ---
