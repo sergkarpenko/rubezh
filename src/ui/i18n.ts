@@ -17,6 +17,8 @@ import { PEOPLE_UK } from './i18n/uk/people';
 import { PEOPLE_EN } from './i18n/en/people';
 import { BATTLE_UK } from './i18n/uk/battle';
 import { BATTLE_EN } from './i18n/en/battle';
+import { COMBAT_UK } from './i18n/uk/combat';
+import { COMBAT_EN } from './i18n/en/combat';
 
 export type Lang = 'uk' | 'en';
 
@@ -33,10 +35,10 @@ export type Entry = string | Plural;
 /** Словник іншої мови — ті самі ключі, що в `uk`; рядок лишається рядком, множина — множиною. */
 export type Dict<T extends Readonly<Record<string, Entry>>> = { readonly [K in keyof T]: T[K] extends string ? string : Plural };
 
-const UK = { ...START_UK, ...NAMES_UK, ...GEO_UK, ...BASE_UK, ...CATALOG_UK, ...BATTLE_UK };
+const UK = { ...START_UK, ...NAMES_UK, ...GEO_UK, ...BASE_UK, ...CATALOG_UK, ...BATTLE_UK, ...COMBAT_UK };
 const DICTS: Readonly<Record<Lang, Dict<typeof UK>>> = {
   uk: UK,
-  en: { ...START_EN, ...NAMES_EN, ...GEO_EN, ...BASE_EN, ...CATALOG_EN, ...BATTLE_EN },
+  en: { ...START_EN, ...NAMES_EN, ...GEO_EN, ...BASE_EN, ...CATALOG_EN, ...BATTLE_EN, ...COMBAT_EN },
 };
 
 export type Key = keyof typeof UK;

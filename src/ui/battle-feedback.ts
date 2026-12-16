@@ -2,7 +2,10 @@
 // шару відображення (ADR-0037). Туман (ADR-0006): у підсумку лише те, що гравець бачить сам.
 
 import { hiddenFrom, type GameEvent, type Unit } from '../core/combat';
-import { byGender } from './text';
+import { isFeminineName, isNeuterName } from './text';
+import { t } from './i18n';
+import { COMBAT_UK } from './i18n/uk/combat';
+import { unitNameText } from './core-names';
 
 export const TURN_PLATE_MIN_MS = 1000; // плашка ходу демонів: поки грають анімації, і не менше цього часу
 // Т.432 (фідбек власника 10.12.2026): кадр «вогонь» стрільця тримається після кінця трасера, а не скидається
@@ -10,10 +13,9 @@ export const TURN_PLATE_MIN_MS = 1000; // плашка ходу демонів: 
 export const FIRE_HOLD_MS = 400;
 // Т.432: вікно результату бою — коли черга анімацій останньої дії відіграла, і ще через цю паузу
 export const RESULT_HOLD_MS = 450;
-export const TURN_PLATE_ACTING = ['ХІД ДЕМОНІВ РОЗРИВУ…', 'Демони діють. Зачекайте.'] as const;
-export const TURN_PLATE_DONE = 'ХІД ДЕМОНІВ РОЗРИВУ — ПІДСУМОК';
-// Т.117 (рішення власника): у ручному бою клік по полю, пробіл або Esc пропускають анімації ходу демонів
-export const TURN_PLATE_SKIP = 'Клік / пробіл / Esc — пропустити';
+// п55.4б (Т.538): написи смуги ходу демонів — словник `combat` (`plate.*`); сталі — українські рядки для тестів і e2e.
+// Т.117 (рішення власника): у ручному бою клік по полю, пробіл або Esc пропускають анімації ходу демонів (`plate.skip`)
+export const TURN_PLATE_DONE = COMBAT_UK['plate.done'];
 
 // п43.2 (Т.427, ADR-0282): підсумок ходу демонів структурою — числа й id бійців для смуги над полем;
 // рядки (`lines`) — той самий текст, що й до п43.2: прихований підпис смуги і `aria`.
@@ -72,31 +74,36 @@ export function alienTurnSummary(events: readonly GameEvent[], units: readonly U
       watch.push({
         id: shooter.id,
         hit: e.hit,
-        line: 'Дозор: ' + shooter.name + ' — ' + (e.hit ? 'влучання' + (killed ? ', демона знищено' : '') : 'промах'),
+        line: t('fb.watch', {
+          name: unitNameText(shooter.name),
+          result: e.hit ? (killed ? t('fb.hitKill') : t('fb.hit')) : t('fb.miss'),
+        }),
       });
     }
   }
   const wounded: { id: string; hp: number; line: string; objective: boolean }[] = [];
   for (const [id, hp] of damage) {
     const u = byId.get(id) as Unit;
-    if (u.alive) wounded.push({ id, hp, line: u.name + ': −' + hp + ' HP', objective: u.objective === true });
+    if (u.alive) wounded.push({ id, hp, line: unitNameText(u.name) + ': −' + hp + ' HP', objective: u.objective === true });
   }
   // п29.4 (аудит PR #613): генератор «Оборони» — «знищено»
   const dead = deadUnits.map((u) => ({
     id: u.id,
     objective: u.objective === true,
-    line: '✝ ' + u.name + ' ' + (u.objective === true ? 'знищено' : byGender(u.name, 'загинув', 'загинула')),
+    line: t(u.objective === true ? 'fb.deadObj' : isFeminineName(u.name) && !isNeuterName(u.name) ? 'fb.deadF' : 'fb.deadM', {
+      name: unitNameText(u.name),
+    }),
   }));
   // п29.3 (ADR-0237 п. 4): невидимий привид у рахунок не йде
   const seen = units.filter(
     (u) => u.side === 'alien' && u.alive && visible.has(u.pos.x + ',' + u.pos.y) && !hiddenFrom({ units }, u, 'player')
   ).length;
   const lines: string[] = [];
-  if (shots > 0 || blasts === 0) lines.push(shots === 0 ? 'Демони не атакували.' : 'Пострілів по загону: ' + shots + ', влучань: ' + hits);
-  if (blasts > 0) lines.push('Вибухів підривників: ' + blasts);
-  for (const n of unveiled) lines.push('◌ ' + n + ' вистрілив із невидимості');
+  if (shots > 0 || blasts === 0) lines.push(shots === 0 ? t('fb.noAttack') : t('fb.shots', { n: shots, hits }));
+  if (blasts > 0) lines.push(t('fb.blasts', { n: blasts }));
+  for (const n of unveiled) lines.push(t('fb.unveil', { name: unitNameText(n) }));
   lines.push(...wounded.map((w) => w.line), ...dead.map((d) => d.line), ...watch.map((w) => w.line));
-  lines.push('Демонів у полі зору: ' + seen);
+  lines.push(t('fb.seen', { n: seen }));
   return { shots, hits, blasts, unveiled, wounded, dead, watch, seen, lines };
 }
 
@@ -105,10 +112,10 @@ export function summarizeAlienTurn(events: readonly GameEvent[], units: readonly
   return [...alienTurnSummary(events, units, visible).lines];
 }
 
-export const TURN_STRIP_TITLE = 'ХІД ДЕМОНІВ'; // п43.2 (ADR-0282, рішення власника): напис смуги
+export const TURN_STRIP_TITLE = COMBAT_UK['plate.strip']; // п43.2 (ADR-0282, рішення власника): напис смуги (`plate.strip`)
 export const TURN_STRIP_BUST = 26; // px: бюст у смузі
 
-const esc = (t: string): string => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
 // Значок смуги: гліф і число — з CSS (`data-g`, `data-v`), щоб видимі знаки не дублювали рядки в textContent;
 // рядок — підказкою (`title`).
@@ -125,15 +132,15 @@ function bust(kind: string, id: string, mark: string, title: string, portrait: (
 export function turnStripHtml(s: AlienTurnSummary, portrait: (id: string) => string): string {
   const parts: string[] = [];
   if (s.shots > 0 || s.blasts === 0) parts.push(chip('shots', '⌖', s.shots === 0 ? '0' : s.hits + '/' + s.shots, s.lines[0]));
-  if (s.blasts > 0) parts.push(chip('blasts', '✹', String(s.blasts), 'Вибухів підривників: ' + s.blasts));
+  if (s.blasts > 0) parts.push(chip('blasts', '✹', String(s.blasts), t('fb.blasts', { n: s.blasts })));
   if (s.unveiled.length > 0)
-    parts.push(chip('unveil', '◌', String(s.unveiled.length), s.unveiled.map((n) => '◌ ' + n + ' вистрілив із невидимості').join('\n')));
+    parts.push(chip('unveil', '◌', String(s.unveiled.length), s.unveiled.map((n) => t('fb.unveil', { name: unitNameText(n) })).join('\n')));
   // аудит PR #806: генератор «Оборони» — значок без бюста (шолом бійця йому не пасує)
   for (const w of s.wounded)
     parts.push(w.objective ? chip('obj', '', '−' + w.hp, w.line) : bust('hurt', w.id, '−' + w.hp, w.line, portrait));
   for (const d of s.dead) parts.push(d.objective ? chip('obj', '', '✝', d.line) : bust('dead', d.id, '✝', d.line, portrait));
   for (const w of s.watch) parts.push(bust(w.hit ? 'whit' : 'wmiss', w.id, w.hit ? '✓' : '✗', w.line, portrait));
-  parts.push(chip('seen', '◉', String(s.seen), 'Демонів у полі зору: ' + s.seen));
+  parts.push(chip('seen', '◉', String(s.seen), t('fb.seen', { n: s.seen })));
   return parts.join('');
 }
 
@@ -168,7 +175,7 @@ function tile(kind: string, glyph: string, shown: string, k: string, v: string):
 
 function resultBust(b: ResultBust, portrait: (id: string) => string): string {
   const kind = b.dead ? 'rb-dead' : b.ticks !== null ? 'rb-hurt' : 'rb-ok';
-  const cap = b.ticks !== null && !b.dead ? '✚ ' + b.ticks + ' т' : b.callsign;
+  const cap = b.ticks !== null && !b.dead ? t('card.ticks', { n: b.ticks }) : b.callsign;
   const attrs = `title="${esc(b.title)}" data-c="${esc(cap)}"`; // ✝ загиблого — з CSS (.rb-dead .rb-pt::after)
   return `<span class="rb-bust ${kind}" ${attrs}><span class="rb-pt">${portrait(b.id)}</span></span>`;
 }
@@ -176,18 +183,18 @@ function resultBust(b: ResultBust, portrait: (id: string) => string): string {
 // Т.33 — картка рядками; п43.3 — три плитки (⧗ ходів, ✝ демонів N/M, ¤ премія) і бюсти загону.
 // Рядки поранених і втрат — прихованим текстом (.r-sr) і підказками на бюстах.
 export function resultCardHtml(c: ResultCard, portrait: (id: string) => string = () => ''): string {
-  const bonus = c.bonus === null ? 'немає' : '+' + c.bonus + ' кр.';
+  const bonus = c.bonus === null ? t('card.noBonus') : t('card.bonus', { n: c.bonus });
   const squad = c.squad ?? [];
   return (
     '<div class="rcard">' +
     '<div class="rtiles">' +
-    tile('turns', '⧗', String(c.turns), 'Ходів', String(c.turns)) +
-    tile('kills', '✝', c.killed + '/' + c.aliens, 'Демонів знищено', c.killed + ' з ' + c.aliens) +
-    tile('bonus', '¤', c.bonus === null ? '—' : '+' + c.bonus, 'Премія', bonus) +
+    tile('turns', '⧗', String(c.turns), t('card.turns'), String(c.turns)) +
+    tile('kills', '✝', c.killed + '/' + c.aliens, t('card.kills'), t('card.killsOf', { k: c.killed, n: c.aliens })) +
+    tile('bonus', '¤', c.bonus === null ? '—' : '+' + c.bonus, t('card.bonusLabel'), bonus) +
     '</div>' +
     (squad.length > 0 ? '<div class="rbusts" aria-hidden="true">' + squad.map((b) => resultBust(b, portrait)).join('') + '</div>' : '') +
-    c.wounded.map((t) => '<div class="rwound r-sr">✚ ' + t + '</div>').join('') +
-    c.lost.map((t) => '<div class="lose r-sr">✝ ' + t + '</div>').join('') +
+    c.wounded.map((w) => '<div class="rwound r-sr">✚ ' + w + '</div>').join('') +
+    c.lost.map((l) => '<div class="lose r-sr">✝ ' + l + '</div>').join('') +
     '</div>'
   );
 }
@@ -195,12 +202,12 @@ export function resultCardHtml(c: ResultCard, portrait: (id: string) => string =
 // п43.3 (ADR-0282, кандидатне рішення «Заголовок вікна результату»): над вікном — частина банера до « — »
 // («ЗАЧИЩЕНО ✓»); решта — підказкою, а наслідки (загроза, довіра, повтор, втрата кредитів) — видимим рядком
 // під плитками тими самими словами. textContent банера не змінюється.
-const CONSEQUENCE = /загроза|довіра|повтор|кредит/;
+// п55.4б (Т.538): слова наслідків — словник `combat` (`res.consequence`), мовою банера
 export function bannerParts(banner: string): { head: string; rest: string; shown: boolean } {
   const i = banner.indexOf(' — ');
   if (i < 0) return { head: banner, rest: '', shown: false };
   const rest = banner.slice(i + 3);
-  return { head: banner.slice(0, i), rest, shown: CONSEQUENCE.test(rest) };
+  return { head: banner.slice(0, i), rest, shown: new RegExp(t('res.consequence')).test(rest) };
 }
 
 export function resultBannerHtml(win: boolean, banner: string): string {

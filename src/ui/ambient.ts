@@ -42,6 +42,7 @@ import { canvasPalette, drawGeoLights } from '../render';
 import { RADAR_RANGE } from '../core/geo';
 import { HP_BAR_H, HP_BAR_W, HP_BAR_Y } from '../core/render-core';
 import type { Vec2 } from '../core/combat';
+import { COMBAT_UK } from './i18n/uk/combat';
 
 // --- Тумблер: localStorage ПОЗА сейвом (ADR-0073 п.3; патерн audio.ts) ---
 
@@ -128,7 +129,13 @@ export type Sky = 'clear' | 'fog' | 'rain' | 'downpour';
 export type DistrictFeature = 'sparks' | 'neon';
 export const SKIES: readonly Sky[] = ['clear', 'fog', 'rain', 'downpour'];
 /** п29.6 (ADR-0240; рішення власника «Так, рядком», кандидат 272 (в)): назва погоди в брифінгу. */
-export const SKY_NAMES: Readonly<Record<Sky, string>> = { clear: 'ясно', fog: 'туман', rain: 'дощ', downpour: 'злива' };
+// п55.4б (Т.538): стала — українські назви для тестів; на екрані — словник `combat` (`sky.<id>`)
+export const SKY_NAMES: Readonly<Record<Sky, string>> = {
+  clear: COMBAT_UK['sky.clear'],
+  fog: COMBAT_UK['sky.fog'],
+  rain: COMBAT_UK['sky.rain'],
+  downpour: COMBAT_UK['sky.downpour'],
+};
 /** Ваги погоди за районом, у відсотках у порядку SKIES (рішення власника 1 ADR-0233). */
 export const SKY_WEIGHTS: Record<RegionId, readonly [number, number, number, number]> = {
   west: [30, 30, 30, 10], // Порт: морський туман і дощ над водою

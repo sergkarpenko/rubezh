@@ -33,10 +33,12 @@ import {
   type IncidentReward,
   type IncidentType,
 } from '../core/incidents';
-import { REGION_NAMES, TRUST_INCIDENT_LOST, type RegionId } from '../core/regions';
-import { INCIDENT_WORD } from './incidents-panel';
-import { NAMES_UK } from './i18n/uk/names';
-import { OP_VIEW, battleKindLabel } from './battle-op';
+import { TRUST_INCIDENT_LOST, type RegionId } from '../core/regions';
+import { INCIDENT_SLUG } from './incidents-panel';
+import { OP_SLUG, OP_VIEW, battleKindLabel } from './battle-op';
+import { t } from './i18n';
+import { COMBAT_UK } from './i18n/uk/combat';
+import { callsignText, probeKindText, rankText, soldierNameText, unitNameText, weaponNameText } from './core-names';
 import { pathLabelScale, unitFigure, type LabelArea } from '../core/render-core';
 import { squadSize } from '../core/research';
 import { awardTrophies } from '../core/research';
@@ -81,7 +83,7 @@ import {
 } from '../core/betrayal';
 import { isBoss } from '../core/enemies'; // п30.8 (аудит PR #629): рамка боса
 import { applyMissionResult, deployRoles, missionSquad, careerOf } from '../core/squad';
-import { RANK_NAMES, rankOf, type SoldierCareer } from '../core/career';
+import { rankOf, type SoldierCareer } from '../core/career';
 // Т.28 (ADR-0091): броня й око загиблих — на склад, витратники зникають.
 // П11.4 (ADR-0058): витратники загону — копія в бій і розрахунок після бою.
 import { deployConsumables, removeLostEquipment, settleConsumables } from '../core/workshop';
@@ -170,7 +172,7 @@ import { BCELL } from './grid';
 import { broodLines, type BattleSummary, type LogCat } from './journal';
 import { ICONS } from './icons';
 import { ROLE_INFO, roleTileView } from './roles';
-import { byGender, plural, probeNo, ticksText } from './text';
+import { isFeminineName, probeNo, regionIn, regionName, ticksText } from './text';
 import { squadCards, squadOrder, squadStripHtml } from './squad-strip';
 import { enemyMenuHtml, enemyMenuPlace, enemyMenuView } from './enemy-menu';
 import { FOLLOW_MARGIN_CELLS, FULL_VIEW, cellRectCss, followPoint, isZoomed, visibleWorld, type FieldView } from './field-zoom';
@@ -184,17 +186,13 @@ import {
   turnStripHtml,
   type ResultBust,
   type AlienTurnSummary,
-  TURN_PLATE_ACTING,
-  TURN_PLATE_DONE,
   TURN_PLATE_MIN_MS,
-  TURN_PLATE_SKIP,
   FIRE_HOLD_MS,
   RESULT_HOLD_MS,
   TURN_STRIP_BUST,
-  TURN_STRIP_TITLE,
 } from './battle-feedback';
 import { portraitHtml } from './portrait';
-import { SKY_NAMES, districtFeature, missionSky, type AmbientBattleScene, type AmbientUnitView } from './ambient';
+import { districtFeature, missionSky, type AmbientBattleScene, type AmbientUnitView } from './ambient';
 import { battleDayLevel } from './daylight';
 
 // П15.2 (ADR-0075): третій результат бою «евакуйовано» — той самий виклик
@@ -245,38 +243,26 @@ export function heavyTileView(sel: Unit | undefined): HeavyTileView {
   const j = sel?.weapon.jet;
   if (sel !== undefined && l !== undefined) {
     const left = shellsLeft(sel);
-    const hint =
-      l.apCost +
-      ' AP · ' +
-      sel.weapon.name +
-      ': снаряд по площі (≤' +
-      l.range +
-      ', лінія пострілу, епіцентр видно): зона гранати, уражає і своїх; лишилось ' +
-      left +
-      ' · клавіша H';
-    const reason = left <= 0 ? 'скінчились' : sel.ap < l.apCost ? 'мало AP' : null;
-    return { label: 'Снаряд ' + left, icon: 'shell', ap: l.apCost, reason, hint };
+    const hint = t('hv.shellHint', { ap: l.apCost, weapon: weaponNameText(sel.weapon.name), range: l.range, left });
+    const reason = left <= 0 ? t('hv.empty') : sel.ap < l.apCost ? t('role.reason.ap') : null;
+    return { label: t('hv.shell', { n: left }), icon: 'shell', ap: l.apCost, reason, hint };
   }
   if (sel !== undefined && j !== undefined) {
-    const hint =
-      j.apCost +
-      ' AP · ' +
-      sel.weapon.name +
-      ': струмінь пари на ' +
-      sel.weapon.range +
-      ' клітинки в один із восьми напрямків: шкода ' +
-      sel.weapon.damage[0] +
-      '–' +
-      sel.weapon.damage[1] +
-      ' усім на лінії, і своїм; стіна зупиняє · клавіша H';
-    return { label: 'Струмінь', icon: 'jet', ap: j.apCost, reason: sel.ap < j.apCost ? 'мало AP' : null, hint };
+    const hint = t('hv.jetHint', {
+      ap: j.apCost,
+      weapon: weaponNameText(sel.weapon.name),
+      range: sel.weapon.range,
+      min: sel.weapon.damage[0],
+      max: sel.weapon.damage[1],
+    });
+    return { label: t('hv.jet'), icon: 'jet', ap: j.apCost, reason: sel.ap < j.apCost ? t('role.reason.ap') : null, hint };
   }
   return {
-    label: 'Снаряд',
+    label: t('tb.heavy'),
     icon: 'shell',
     ap: null,
-    reason: sel === undefined ? null : 'немає в зброї',
-    hint: 'Важка зброя вибраного: снаряд «Грому» чи струмінь «Гейзера» · клавіша H',
+    reason: sel === undefined ? null : t('em.block.mode'),
+    hint: t('hv.hint'),
   };
 }
 
@@ -284,9 +270,9 @@ export function heavyTileView(sel: Unit | undefined): HeavyTileView {
 export function tacticReason(st: GameState, sel: Unit | undefined, item: 'smoke' | 'jammer'): string | null {
   if (sel === undefined) return null;
   const has = st.items?.[sel.id]?.[item];
-  if (has === undefined) return item === 'smoke' ? 'без шашки' : 'без глушника';
-  if (has === false) return 'витрачено';
-  return sel.ap < (item === 'smoke' ? SMOKE_AP_COST : JAM_AP_COST) ? 'мало AP' : null;
+  if (has === undefined) return item === 'smoke' ? t('tac.noSmoke') : t('tac.noJammer');
+  if (has === false) return t('tac.spent');
+  return sel.ap < (item === 'smoke' ? SMOKE_AP_COST : JAM_AP_COST) ? t('role.reason.ap') : null;
 }
 
 // Анімаційний рушій бою (AnimEngine у main.ts) — тонкий адаптер: черга,
@@ -365,56 +351,35 @@ export interface BattleUI {
 // п18.4 (ADR-0156): банер результату штурму чи брами.
 // п33.6 (Т.348): ng — щабель «Нової гри+»: загроза в тексті — з множником (ngThreatShown)
 export function campaignBanner(op: MissionOp, outcome: BattleOutcome, ng: Pick<CampaignState, 'ngPlus'> = {}): string {
-  if (op === 'штурм') return outcome === 'перемога' ? 'ШТУРМ ВІДБИТО ✓' : 'ШТУРМ НЕ ВІДБИТО ✗ — втрачено 30 % кредитів і половину складу';
-  // п27.4 (ADR-0223): печать району і фінал другої мети
-  if (op === 'печать') return outcome === 'перемога' ? 'РОЗРИВ У РАЙОНІ ЗАКРИТО ✓' : 'ПЕЧАТЬ НЕ ЗАКРИТО ✗ — повтор через добу';
-  if (op === 'серце')
-    return outcome === 'перемога' ? 'СЕРЦЕ РОЗРИВУ ЗНИЩЕНО ✓ — ДРУГА ПЕРЕМОГА' : 'СЕРЦЕ РОЗРИВУ ВСТОЯЛО ✗ — повтор через добу';
-  // п30.7 (ADR-0252): вилазка «по той бік» — евакуації немає, тож лише перемога чи поразка
-  if (op === 'вилазка')
-    return outcome === 'перемога'
-      ? 'ВИЛАЗКУ ВИГРАНО ✓ — УЛАМОК ГОЛОСУ НАШ' // п30.9 (ADR-0254): остаточний текст
-      : 'ЗАГІН ЗАГИНУВ ПО ТОЙ БІК ✗ — повтор через добу, загроза +' + ngThreatShown(ng, THREAT_BATTLE_LOST);
-  // п30.8 (ADR-0253): фінал третьої мети — поразка, як «Серце» (+20)
-  if (op === 'джерело')
-    return outcome === 'перемога'
-      ? 'АВАТАР ГОЛОСУ ЗНИЩЕНО ✓ — ТРЕТЯ ПЕРЕМОГА'
-      : 'ДЖЕРЕЛО ГОЛОСУ ВСТОЯЛО ✗ — повтор через добу, загроза +' + ngThreatShown(ng, THREAT_HEART_LOST);
-  // п36.7 (ADR-0270; рішення власника на картці п36.7): «Обряд» і фінал «Зірвати ритуал»
-  if (op === 'обряд')
-    return outcome === 'перемога' ? 'ОБРЯД ЗІРВАНО ✓ — ЗНАЙДЕНО СЛІД' : 'ОБРЯД НЕ ЗІРВАНО ✗ — загроза +' + ngThreatShown(ng, RITE_THREAT);
-  if (op === 'ритуал')
-    return outcome === 'перемога'
-      ? 'РИТУАЛ ЗІРВАНО ✓ — ЗРАДУ ВИКРИТО'
-      : 'РИТУАЛ НЕ ЗІРВАНО ✗ — повтор через добу, загроза +' + ngThreatShown(ng, BETRAYAL_FINALE_LOST);
-  // п40.3 (ADR-0277 п. 3, 6; рішення власника на картці п40.3): «Штурм району» й «Остання оборона» облоги
-  if (op === 'штурм району')
-    return outcome === 'перемога'
-      ? 'ШТУРМ ВІДБИТО ✓'
-      : 'РАЙОН НЕ ВТРИМАНО ✗ — загроза +' + ngThreatShown(ng, SIEGE_STORM_THREAT) + ', довіра −' + -SIEGE_STORM_TRUST;
-  if (op === 'остання оборона')
-    return outcome === 'перемога'
-      ? 'МІСТО ВТРИМАНО ✓'
-      : 'ОБОРОНУ ПРОРВАНО ✗ — повтор через добу, загроза +' + ngThreatShown(ng, LAST_STAND_LOST);
-  if (outcome === 'перемога') return 'БРАМУ РОЗРИВУ ЗАКРИТО ✓ — ПЕРЕМОГА';
-  return 'БРАМА РОЗРИВУ ВСТОЯЛА ✗ — повтор через добу';
+  const slug = OP_SLUG[op];
+  if (outcome === 'перемога') return t(`res.${slug}.win`);
+  const loss = LOSS_THREAT[op];
+  // п40.3: банер «Штурму району» називає і втрату довіри району
+  return t(`res.${slug}.lose`, { n: loss === undefined ? 0 : ngThreatShown(ng, loss), trust: -SIEGE_STORM_TRUST });
 }
+
+// Загроза поразки бою кампанії, що її називає банер (без числа — банер без загрози):
+// п30.7 (ADR-0252) вилазка; п30.8 (ADR-0253) фінал третьої мети, як «Серце» (+20); п36.7 (ADR-0270) «Обряд» і
+// «Зірвати ритуал»; п40.3 (ADR-0277 п. 3, 6) «Штурм району» й «Остання оборона»
+const LOSS_THREAT: Partial<Record<MissionOp, number>> = {
+  вилазка: THREAT_BATTLE_LOST,
+  джерело: THREAT_HEART_LOST,
+  обряд: RITE_THREAT,
+  ритуал: BETRAYAL_FINALE_LOST,
+  'штурм району': SIEGE_STORM_THREAT,
+  'остання оборона': LAST_STAND_LOST,
+};
 
 // п23.6 (ADR-0197; рішення власника «Так, ці тексти»): банер результату місії інциденту.
 // п29.4 (ADR-0238; рішення власника «Генератор і техномант»): перемога «Оборони» й «Ескорту» — свої рядки, поразка — спільна.
-export const INCIDENT_WIN: Record<IncidentType, string> = {
-  порятунок: 'ЦИВІЛЬНИХ ВРЯТОВАНО ✓',
-  якір: 'ЯКІР ЗНИЩЕНО ✓',
-  оборона: 'ГЕНЕРАТОР ВТРИМАНО ✓',
-  ескорт: 'ТЕХНОМАНТА ВИВЕДЕНО ✓',
-  гніздо: 'ГНІЗДО ЗНИЩЕНО ✓', // п29.5 (ADR-0239; рішення власника «Матка і Вартовий»)
-  диверсія: 'ДИВЕРСІЮ ВИКОНАНО ✓', // п33.5 (Т.347; рішення власника)
-  "кур'єр": "КУР'ЄРА ЗНИЩЕНО ✓", // п51.3 (ADR-0291; рішення власника карткою п51.3)
-};
+// п55.4б (Т.538): рядки — словник `combat` (`res.inc.<slug>`); стала — українські рядки для тестів.
+export const INCIDENT_WIN: Record<IncidentType, string> = Object.fromEntries(
+  Object.entries(INCIDENT_SLUG).map(([k, slug]) => [k, COMBAT_UK[`res.inc.${slug}`]])
+) as Record<IncidentType, string>;
 export function incidentBanner(type: IncidentType, outcome: BattleOutcome): string {
-  if (outcome === 'перемога') return INCIDENT_WIN[type];
-  if (outcome === 'евакуйовано') return 'ЗАГІН ЕВАКУЙОВАНО — інцидент пропущено';
-  return 'ІНЦИДЕНТ ПРОВАЛЕНО ✗ — довіра району −' + -TRUST_INCIDENT_LOST;
+  if (outcome === 'перемога') return t(`res.inc.${INCIDENT_SLUG[type]}`);
+  if (outcome === 'евакуйовано') return t('res.inc.evac');
+  return t('res.inc.lose', { n: -TRUST_INCIDENT_LOST });
 }
 
 // п23.6 (аудит PR #561): текст вікна «Евакуювати останнього?» — за місією. Зонд і штурм — як з Т.71;
@@ -428,30 +393,21 @@ export function evacConfirmText(
   op?: MissionOp,
   ng: Pick<CampaignState, 'ngPlus'> = {} // п33.6 (Т.348): щабель «Нової гри+» — загроза з множником
 ): string {
-  const head = name + ' — останній оперативник на полі. ';
-  if (op === 'обряд') return head + 'Місію буде завершено: обряд не зірвано — загроза +' + ngThreatShown(ng, RITE_THREAT) + '.'; // п36.7
-  if (op === 'штурм району')
-    return (
-      head +
-      'Місію буде завершено: штурм не відбито — загроза +' +
-      ngThreatShown(ng, SIEGE_STORM_THREAT) +
-      ', довіра району −' +
-      -SIEGE_STORM_TRUST +
-      '.'
-    ); // п40.3 (ADR-0277 п. 3)
-  if (op === 'печать') return head + 'Місію буде завершено: печать не закрито — загроза +' + ngThreatShown(ng, 10) + ', повтор через добу.';
+  const head = t('evac.head', { name: unitNameText(name) });
+  const threat = (n: number): number => ngThreatShown(ng, n);
+  if (op === 'обряд') return head + t('evac.rite', { n: threat(RITE_THREAT) }); // п36.7
+  if (op === 'штурм району') return head + t('evac.storm', { n: threat(SIEGE_STORM_THREAT), trust: -SIEGE_STORM_TRUST }); // п40.3 (ADR-0277 п. 3)
+  if (op === 'печать') return head + t('evac.seal', { n: threat(10) });
   // п30.6 (ADR-0251, аудит PR #627): «Серце» — THREAT_HEART_LOST (+20)
-  if (op === 'серце')
-    return head + 'Місію буде завершено: Серце Розриву встоїть — загроза +' + ngThreatShown(ng, THREAT_HEART_LOST) + ', повтор через добу.';
-  if (op === 'брама')
-    return head + 'Місію буде завершено: Брама Розриву встоїть — загроза +' + ngThreatShown(ng, 10) + ', повтор через добу.';
-  if (incident === undefined) return head + 'Місію буде завершено без премії, зонд Розриву лишиться активним.';
+  if (op === 'серце') return head + t('evac.heart', { n: threat(THREAT_HEART_LOST) });
+  if (op === 'брама') return head + t('evac.gate', { n: threat(10) });
+  if (incident === undefined) return head + t('evac.probe');
   // п33.5 (Т.347; рішення власника): «Диверсія» — після третього заряду евакуація останнього = перемога
-  if (objectiveOf(state, 'sabotage')?.armedAt !== undefined) return head + 'Місію буде завершено: заряди закладено — диверсію виконано.';
+  if (objectiveOf(state, 'sabotage')?.armedAt !== undefined) return head + t('evac.sabotage');
   const saved = (state.evacuated ?? []).filter((u) => u.civilian === true).length;
   const rescue = objectiveOf(state, 'rescue');
-  if (rescue !== undefined && saved >= rescue.need) return head + 'Місію буде завершено: цивільних врятовано — інцидент розв’язано.';
-  return head + 'Місію буде завершено: інцидент пропущено, довіра району −' + -TRUST_INCIDENT_LOST + '.';
+  if (rescue !== undefined && saved >= rescue.need) return head + t('evac.rescued');
+  return head + t('evac.skipped', { n: -TRUST_INCIDENT_LOST });
 }
 
 // п52.2 (ADR-0293): бюст у журналі (плитка бою, рядок підвищення), px
@@ -473,21 +429,19 @@ export function battleDemons(state: GameState): Unit[] {
 export function briefingLines(mission: Mission): string[] {
   const out: string[] = [];
   const sky = missionSky(mission.briefing);
-  if (sky !== undefined) out.push((sky === 'clear' ? '☀' : '☁') + ' Погода: ' + SKY_NAMES[sky]); // ясно — сонце (аудит PR #615)
+  if (sky !== undefined) out.push((sky === 'clear' ? '☀' : '☁') + t('brief.sky', { sky: t(`sky.${sky}`) })); // ясно — сонце (аудит PR #615)
   const n = mission.briefing.reinforce;
-  if (n !== undefined && n > 0)
-    out.push('⚑ Підкріплення: ' + n + ' — розрив на краю мапи відкриється після ' + REINFORCE_WARN_AFTER + '-го ходу демонів');
+  if (n !== undefined && n > 0) out.push(t('brief.reinforce', { n, after: REINFORCE_WARN_AFTER }));
   const map = mission.state.map;
-  if ((map.barrels?.size ?? 0) > 0) out.push('✹ Бочки: постріл чи граната — вибух, як граната, сусідні бочки — ланцюгом');
-  if (map.vision !== undefined) out.push('☾ Темрява: огляд ' + DARK_VISION + ' клітинок, ліхтарі світять довкола себе');
-  if ((map.balconies?.size ?? 0) > 0)
-    out.push('▲ Балкони: на балконі +' + BALCONY_VISION + ' огляду і +' + Math.round(BALCONY_ACCURACY * 100) + ' % влучності');
+  if ((map.barrels?.size ?? 0) > 0) out.push(t('brief.barrels'));
+  if (map.vision !== undefined) out.push(t('brief.dark', { n: DARK_VISION }));
+  if ((map.balconies?.size ?? 0) > 0) out.push(t('brief.balcony', { v: BALCONY_VISION, a: Math.round(BALCONY_ACCURACY * 100) }));
   // п29.3 (ADR-0237 п. 4, рішення власника «Видна до кінця + брифінг»): привид у складі — попередження
   if (mission.state.units.some((u) => u.alive && u.side === 'alien' && u.kind === 'shadow'))
     // Т.319 (#647; рішення власника «А»): як у «Як грати»
-    out.push('◌ Можливий привид — невидимий, доки не вистрілить (далі видно до кінця бою); боєць упритул бачить його, поки стоїть поруч');
+    out.push(t('brief.shadow'));
   // п51.3 (ADR-0291; текст брифінгу з переліку, рішення власника «Кур'єр Розриву · фаза»)
-  if (objectiveOf(mission.state, 'courier') !== undefined) out.push(COURIER_BRIEF);
+  if (objectiveOf(mission.state, 'courier') !== undefined) out.push(t('brief.courier'));
   return out;
 }
 
@@ -499,15 +453,16 @@ function heldTurns(state: GameState): number {
 
 // п51.3 (ADR-0291): «Кур'єр Розриву» — брифінг (з переліку ADR-0291) і рядок журналу бою, коли кур'єр утік у розлом
 // (рішення власника карткою п51.3). Кур'єр живий на клітинці розлому — утік; інакше рядка немає.
-export const COURIER_BRIEF = 'Гончак несе руну до розлому. Наздоженіть і вбийте, поки не втік.';
+// п55.4б (Т.538): сталі — українські рядки для тестів; на екрані — словник `combat` (`brief.courier`, `courier.escaped`)
+export const COURIER_BRIEF = COMBAT_UK['brief.courier'];
 
-export const COURIER_ESCAPED = "✗ Кур'єр пірнув у розлом — руну втрачено";
+export const COURIER_ESCAPED = COMBAT_UK['courier.escaped'];
 export function courierEscapeLine(state: GameState): string | null {
   const c = objectiveOf(state, 'courier');
   if (c === undefined) return null;
   const k = state.units.find((u) => u.id === c.id);
   if (k === undefined || !k.alive) return null;
-  return c.zone.some((z) => z.x === k.pos.x && z.y === k.pos.y) ? COURIER_ESCAPED : null;
+  return c.zone.some((z) => z.x === k.pos.x && z.y === k.pos.y) ? t('courier.escaped') : null;
 }
 
 // п26.5 (ADR-0217; ADR-0213 п. 19): наміри ворога для значків на полі — відступ (стрілка) і дозор (око); той, що
@@ -522,13 +477,13 @@ export function intentOf(u: Unit): { intent?: ('watch' | 'retreat')[] } {
 
 export function validFireTargets(state: GameState, shooter: Unit, vis: ReadonlySet<string>): Unit[] {
   const out: Unit[] = [];
-  for (const t of state.units) {
-    if (t.side !== 'alien' || !t.alive) continue;
-    if (!vis.has(t.pos.x + ',' + t.pos.y)) continue; // туман: невидима ціль не підсвічується
-    if (hiddenFrom(state, t, 'player')) continue; // п29.3 (ADR-0237 п. 4): невидимий привид — так само
-    if (distance(shooter.pos, t.pos) > shooter.weapon.range) continue;
-    if (!hasLineOfSight(state, shooter.pos, t.pos, shooter.side)) continue;
-    out.push(t);
+  for (const tgt of state.units) {
+    if (tgt.side !== 'alien' || !tgt.alive) continue;
+    if (!vis.has(tgt.pos.x + ',' + tgt.pos.y)) continue; // туман: невидима ціль не підсвічується
+    if (hiddenFrom(state, tgt, 'player')) continue; // п29.3 (ADR-0237 п. 4): невидимий привид — так само
+    if (distance(shooter.pos, tgt.pos) > shooter.weapon.range) continue;
+    if (!hasLineOfSight(state, shooter.pos, tgt.pos, shooter.side)) continue;
+    out.push(tgt);
   }
   return out;
 }
@@ -550,11 +505,11 @@ export function validBarrelTargets(state: GameState, shooter: Unit, vis: Readonl
 
 export function validHealTargets(state: GameState, healer: Unit): Unit[] {
   const out: Unit[] = [];
-  for (const t of state.units) {
-    if (t.side !== 'player' || !t.alive || t.objective === true) continue; // п29.4 (аудит PR #613): генератор не лікується
-    if (distance(healer.pos, t.pos) > 1) continue;
-    if (t.hp >= t.maxHp) continue;
-    out.push(t);
+  for (const ally of state.units) {
+    if (ally.side !== 'player' || !ally.alive || ally.objective === true) continue; // п29.4 (аудит PR #613): генератор не лікується
+    if (distance(healer.pos, ally.pos) > 1) continue;
+    if (ally.hp >= ally.maxHp) continue;
+    out.push(ally);
   }
   return out;
 }
@@ -649,7 +604,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     if (!resultPending) return;
     resultPending = false;
     if (plate?.acting === true) dropPlate();
-    binfo('Бій завершено.'); // аудит PR #814: рядок не випереджає вікно
+    binfo(t('binfo.done')); // аудит PR #814: рядок не випереджає вікно
     document.getElementById('bresult')?.classList.remove('r-wait');
     resultPlace = '';
     deps.renderAll();
@@ -766,29 +721,29 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       box.replaceChildren();
       return;
     }
-    const line = (tag: 'b' | 'div', t: string, cls: string): HTMLElement => {
+    const line = (tag: 'b' | 'div', text: string, cls: string): HTMLElement => {
       const d = document.createElement(tag);
-      d.textContent = t;
+      d.textContent = text;
       d.className = cls;
       return d;
     };
     const title = document.createElement('span');
     title.className = 'ts-title';
     title.setAttribute('aria-hidden', 'true');
-    title.dataset.t = TURN_STRIP_TITLE;
+    title.dataset.t = t('plate.strip');
     // аудит PR #806: рядки плашки й заголовок підсумку, що були видні до п43.2, — підказкою на написі
-    title.title = plate.acting || plate.summary === null ? TURN_PLATE_ACTING.join('\n') : TURN_PLATE_DONE;
+    title.title = plate.acting || plate.summary === null ? t('plate.acting1') + '\n' + t('plate.acting2') : t('plate.done');
     const kids: HTMLElement[] = [title];
     if (plate.acting || plate.summary === null) {
-      kids.push(line('b', TURN_PLATE_ACTING[0], 'bturn-sr'), line('div', TURN_PLATE_ACTING[1], 'bturn-sr'));
-      if (plate.skip != null) kids.push(line('div', TURN_PLATE_SKIP, 'bturn-skip')); // в авто-бої пропуску немає
+      kids.push(line('b', t('plate.acting1'), 'bturn-sr'), line('div', t('plate.acting2'), 'bturn-sr'));
+      if (plate.skip != null) kids.push(line('div', t('plate.skip'), 'bturn-skip')); // в авто-бої пропуску немає
     } else {
       let n = 0;
       const row = document.createElement('span');
       row.className = 'ts-row';
       row.setAttribute('aria-hidden', 'true');
       row.innerHTML = turnStripHtml(plate.summary, (id) => portraitHtml(id, TURN_STRIP_BUST, 'ts' + n++ + '-'));
-      kids.push(row, line('b', TURN_PLATE_DONE, 'bturn-sr'), ...plate.summary.lines.map((t) => line('div', t, 'bturn-sr')));
+      kids.push(row, line('b', t('plate.done'), 'bturn-sr'), ...plate.summary.lines.map((s) => line('div', s, 'bturn-sr')));
     }
     box.replaceChildren(...kids);
   }
@@ -930,23 +885,23 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   let menuHtml = '';
   function renderEnemyMenu(mission: Mission): void {
     const box = el('benemy');
-    const t = ui.menuId === null ? undefined : mission.state.units.find((u) => u.id === ui.menuId && u.alive);
-    const seen = t !== undefined && visibleCells().has(t.pos.x + ',' + t.pos.y);
+    const foe = ui.menuId === null ? undefined : mission.state.units.find((u) => u.id === ui.menuId && u.alive);
+    const seen = foe !== undefined && visibleCells().has(foe.pos.x + ',' + foe.pos.y);
     // аудит PR #444: демон загинув чи пішов у туман — меню закрито (не лише сховано), інакше
     // наступний тап мовчки «закривав» невидиму картку
-    if (ui.menuId !== null && (t === undefined || (!seen && !animating()))) ui.menuId = null;
-    if (t === undefined || !seen || !playerTurnActive() || animating() || deps.autoBusy()) {
+    if (ui.menuId !== null && (foe === undefined || (!seen && !animating()))) ui.menuId = null;
+    if (foe === undefined || !seen || !playerTurnActive() || animating() || deps.autoBusy()) {
       box.classList.add('hidden');
       return;
     }
-    const html = enemyMenuHtml(enemyMenuView(mission.state, t, selectedUnit()));
+    const html = enemyMenuHtml(enemyMenuView(mission.state, foe, selectedUnit()));
     if (html !== menuHtml || box.childElementCount === 0) {
       menuHtml = html;
       box.innerHTML = html;
     }
     box.classList.remove('hidden');
-    box.dataset.unit = t.id;
-    box.setAttribute('aria-label', t.name);
+    box.dataset.unit = foe.id;
+    box.setAttribute('aria-label', unitNameText(foe.name));
     // місце: клітинка демона в CSS px контейнера #battle-stage (канва масштабується)
     const cv = el<HTMLCanvasElement>('battle');
     const k = cv.width > 0 ? cv.clientWidth / cv.width : 0;
@@ -954,7 +909,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // п24.3 (ADR-0202): клітинка демона — у координатах виду поля; демон поза видимою частиною збільшеного поля —
     // меню закрито, а не лише сховано (аудит PR #567, як аудит PR #444: інакше наступний тап мовчки закривав
     // невидиму картку)
-    const r = cellRectCss(ui.view, t.pos, BCELL, k);
+    const r = cellRectCss(ui.view, foe.pos, BCELL, k);
     const cell = { left: field.left + r.left, top: field.top + r.top, width: r.width, height: r.height };
     const cx = r.left + r.width / 2;
     const cy = r.top + r.height / 2;
@@ -1101,12 +1056,12 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // чий хід (активний юніт HP/AP — з Т.130 у картках смуги загону). Час геосцени стоїть (ADR-0026: місія
     // не переривається) — показуємо його як «заморожено».
     el('bctx-kind').textContent = battleKindLabel(mission.briefing); // п53.10 (Т.512): таблиця OP_VIEW
-    el('bctx-time').textContent = geoClock(deps.getParty().geo) + ' · заморожено';
+    el('bctx-time').textContent = t('ctx.frozen', { clock: geoClock(deps.getParty().geo) });
     // Т.33: поки плашка ходу демонів на екрані — хід ще їхній (стан ядра вже передав хід загону)
     el('bctx-turn').textContent =
       plate?.acting === true
-        ? 'хід демонів Розриву'
-        : 'хід ' + mission.state.turn + ' · ' + (mission.state.activeSide === 'player' ? 'загін' : 'демони Розриву');
+        ? t('ctx.alienTurn')
+        : t('ctx.turn', { n: mission.state.turn, side: mission.state.activeSide === 'player' ? t('ctx.squad') : t('ctx.demons') });
     renderSquadStrip(mission);
     renderEnemyMenu(mission);
     followMover(mission.state);
@@ -1193,9 +1148,9 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const hitFlash =
       activeAnim !== null && activeAnim.kind === 'tracer' && activeAnim.hit && activeAnim.calm !== true && activeAnim.still !== true
         ? (() => {
-            const t = animT(activeAnim, deps.anim.now);
+            const k = animT(activeAnim, deps.anim.now);
             const share = tracerShare(activeAnim);
-            return t > share && t < 1 ? 1 - (t - share) / (1 - share) : 0;
+            return k > share && k < 1 ? 1 - (k - share) / (1 - share) : 0;
           })()
         : 0;
     const flashOf = (u: Unit): { flash: number } | Record<string, never> =>
@@ -1329,7 +1284,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // не підсвічуються (ADR-0006) — підказка лише про те, що гравець бачив.
     let targets: Unit[] = [];
     if (ui.fireMode !== null && sel && playerTurnActive()) targets = validFireTargets(st, sel, vis);
-    for (const t of targets) drawTargetFrame(ctx, { gx: t.pos.x, gy: t.pos.y, cell: BCELL });
+    for (const tg of targets) drawTargetFrame(ctx, { gx: tg.pos.x, gy: tg.pos.y, cell: BCELL });
     if (ui.fireMode !== null && ui.itemMode !== 'precise' && sel && playerTurnActive())
       for (const c of validBarrelTargets(st, sel, vis)) drawTargetFrame(ctx, { gx: c.x, gy: c.y, cell: BCELL }); // п26.5: бочки
 
@@ -1342,7 +1297,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // П11.6 (ADR-0058): обведення валідних цілей аптечки (поранені союзники
     // поруч) і прев'ю зони вибуху гранати (епіцентр + хрест) після першого тапу.
     if ((ui.itemMode === 'medkit' || ui.itemMode === 'aid') && sel && playerTurnActive()) {
-      for (const t of validHealTargets(st, sel)) drawTargetFrame(ctx, { gx: t.pos.x, gy: t.pos.y, cell: BCELL });
+      for (const tg of validHealTargets(st, sel)) drawTargetFrame(ctx, { gx: tg.pos.x, gy: tg.pos.y, cell: BCELL });
     }
     // п29.10 (ADR-0244): та сама зона — для снаряда «Грому»; хмара шашки — сизим пунктиром; струмінь — ціаном
     if ((ui.itemMode === 'grenade' || ui.itemMode === 'shell' || ui.itemMode === 'smoke') && ui.tapCell) {
@@ -1546,11 +1501,11 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       // п26.5 (аудит PR #585): бочка в дальності на лінії — теж ціль для мітки шансу (без укриття)
       const barrels = ui.itemMode === 'precise' ? [] : validBarrelTargets(st, sel, vis);
       const focus = [ui.aimCell, ui.tapCell].find(
-        (c) => c !== null && (targets.some((t) => t.pos.x === c.x && t.pos.y === c.y) || barrels.some((b) => b.x === c.x && b.y === c.y))
+        (c) => c !== null && (targets.some((tg) => tg.pos.x === c.x && tg.pos.y === c.y) || barrels.some((b) => b.x === c.x && b.y === c.y))
       );
       if (focus) {
         // п20.2 (ADR-0166): шанс з укриттям цілі — той самий, що кидає ядро (`shotCover`)
-        const tgt = targets.find((t) => t.pos.x === focus.x && t.pos.y === focus.y);
+        const tgt = targets.find((tg) => tg.pos.x === focus.x && tg.pos.y === focus.y);
         const cover = tgt === undefined ? undefined : shotCover(st, sel, tgt);
         drawChanceLabel(ctx, {
           gx: focus.x,
@@ -1582,7 +1537,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const abBusy = deps.autoBusy();
     ab.disabled = ui.battleResult !== null;
     const abCap = ab.querySelector<HTMLElement>('.tb-cap');
-    if (abCap !== null) abCap.textContent = abBusy ? 'Стоп' : 'Авто';
+    if (abCap !== null) abCap.textContent = abBusy ? t('tb.stop') : t('tb.autoBattle');
     ab.classList.toggle('armed', abBusy);
     // п26.3 (ADR-0215): «Позиція» — перемикач режиму «Авто» на бій; доступна весь бій без результату, як «Авто»
     const pos = document.getElementById('btn-position') as HTMLButtonElement | null;
@@ -1606,11 +1561,11 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       const apCorner = b.querySelector<HTMLElement>('.tb-ap');
       if (apCorner !== null) apCorner.textContent = (sel ? cost : RIFLE.modes[m].apCost) + ' AP';
       b.title = noMode
-        ? hint + ' — у зброї «' + sel.weapon.name + '» цього режиму немає'
+        ? hint + t('tile.noMode', { weapon: weaponNameText(sel.weapon.name) })
         : noAp
-          ? hint + ' — не вистачає AP (потрібно ' + cost + ')'
+          ? hint + t('tile.noAp', { n: cost })
           : hint;
-      tileReason(b, noMode ? 'немає в зброї' : noAp ? 'мало AP' : null);
+      tileReason(b, noMode ? t('em.block.mode') : noAp ? t('role.reason.ap') : null);
       b.classList.toggle('armed', ui.fireMode === m && ui.itemMode !== 'precise'); // п16.4: «Точний» світить плитку ролі
     }
     const ow = el<HTMLButtonElement>('btn-ow');
@@ -1619,12 +1574,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     ow.disabled = busy || owNoAp || owCiv;
     const owHint = ow.dataset.hint || ow.title;
     ow.dataset.hint = owHint;
-    ow.title = owCiv
-      ? owHint + ' — цивільний без зброї'
-      : owNoAp
-        ? owHint + ' — не вистачає AP (потрібно ' + OVERWATCH_AP_COST + ')'
-        : owHint;
-    tileReason(ow, owCiv ? 'цивільний' : owNoAp ? 'мало AP' : null);
+    ow.title = owCiv ? owHint + t('tile.civilian') : owNoAp ? owHint + t('tile.noAp', { n: OVERWATCH_AP_COST }) : owHint;
+    tileReason(ow, owCiv ? t('tile.civ') : owNoAp ? t('role.reason.ap') : null);
   }
 
   function renderItemTiles(st: GameState, sel: Unit | undefined, busy: boolean): void {
@@ -1640,13 +1591,9 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       b.disabled = busy || !hasItem || noAp;
       const hint = b.dataset.hint || b.title;
       b.dataset.hint = hint;
-      b.title = !hasItem
-        ? hint + ' — ' + (mode === 'medkit' ? 'гелю' : 'гранати') + ' немає при оперативникові'
-        : noAp
-          ? hint + ' — не вистачає AP (потрібно ' + cost + ')'
-          : hint;
+      b.title = !hasItem ? hint + t(`tile.noItem.${mode}`) : noAp ? hint + t('tile.noAp', { n: cost }) : hint;
       const noItem = sel !== undefined && !hasItem;
-      tileReason(b, noItem ? (mode === 'medkit' ? 'без гелю' : 'без гранат') : noAp ? 'мало AP' : null);
+      tileReason(b, noItem ? (mode === 'medkit' ? t('tile.noGel') : t('em.block.none')) : noAp ? t('role.reason.ap') : null);
       b.classList.toggle('armed', ui.itemMode === mode);
     }
 
@@ -1659,7 +1606,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const sbHint = sb.dataset.hint || sb.title;
     sb.dataset.hint = sbHint;
     sb.title = stimWhy === null ? sbHint : sbHint + ' — ' + stimWhy.toLowerCase();
-    tileReason(sb, stimWhy === null ? null : st.items?.[sel?.id ?? '']?.stim === false ? 'витрачено' : 'немає');
+    tileReason(sb, stimWhy === null ? null : st.items?.[sel?.id ?? '']?.stim === false ? t('tac.spent') : t('tile.none'));
   }
 
   function renderGearTiles(st: GameState, sel: Unit | undefined, busy: boolean): void {
@@ -1676,11 +1623,20 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       pb.hidden = sab === undefined || sab.armedAt !== undefined;
       // п36.7 (ADR-0270 п. 6; рішення власника на картці п36.7): у фіналі «Зірвати ритуал» плитка — «Коло»
       const ritual = sab?.ritual !== undefined;
-      pb.setAttribute('aria-label', ritual ? 'Коло' : 'Заряд');
-      pb.title = ritual ? PLANT_AP_COST + ' AP · зруйнувати коло: боєць на клітинці кола · клавіша C' : plantHint();
+      pb.setAttribute('aria-label', ritual ? t('tile.circle') : t('tb.plantLabel'));
+      pb.title = ritual ? t('tile.circleHint', { ap: PLANT_AP_COST }) : plantHint();
       const pWhy = sel === undefined ? null : plantBlock(st, sel);
       pb.disabled = busy || sel === undefined || pWhy !== null;
-      tileReason(pb, pWhy === 'cell' || pWhy === 'none' ? (ritual ? 'не на колі' : 'не на заряді') : pWhy === 'ap' ? 'мало AP' : null);
+      tileReason(
+        pb,
+        pWhy === 'cell' || pWhy === 'none'
+          ? ritual
+            ? t('tile.notCircle')
+            : t('tile.notCharge')
+          : pWhy === 'ap'
+            ? t('role.reason.ap')
+            : null
+      );
     }
     if (hb !== null && tb !== null) {
       hb.hidden = !st.units.some(
@@ -1770,13 +1726,16 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     ev.dataset.hint = evHint;
     ev.title =
       evWhy === 'escort'
-        ? evHint + ' — техномант виходить лише в точці евакуації'
+        ? evHint + t('tile.evacEscort')
         : evWhy === 'cell'
-          ? evHint + ' — оперативник не на синій клітинці висадки'
+          ? evHint + t('tile.evacCell')
           : evWhy === 'ap'
-            ? evHint + ' — не вистачає AP (потрібно ' + EVAC_AP_COST + ')'
+            ? evHint + t('tile.noAp', { n: EVAC_AP_COST })
             : evHint;
-    tileReason(ev, evWhy === 'escort' ? 'лише точка' : evWhy === 'cell' ? 'поза зоною' : evWhy === 'ap' ? 'мало AP' : null);
+    tileReason(
+      ev,
+      evWhy === 'escort' ? t('tile.onlyPoint') : evWhy === 'cell' ? t('tile.outZone') : evWhy === 'ap' ? t('role.reason.ap') : null
+    );
   }
 
   function close(): void {
@@ -1814,16 +1773,16 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
           preset: party.campaign.preset,
           ngEnemies: bonusEnemies(party),
         }), // п18.3: склад за загрозою; п26.6: фланг за пресетом
-      '▶ Місія: загін висаджено біля зонду Розриву ' + probeNo(probeId) // Т.218: «№N» (аудит PR #536)
+      t('start.probe', { no: probeNo(probeId) }) // Т.218: «№N» (аудит PR #536)
     );
   }
 
   // п18.4 (ADR-0156): штурм бази і фінал — той самий шлях запуску, інша фабрика бою.
   function launchAssault(): void {
-    start(createAssault, '▶ Штурм бази: загін займає оборону вузла «Рубіж»');
+    start(createAssault, t('start.assault'));
   }
   function launchGate(): void {
-    start(createGateMission, '▶ Брама Розриву: загін висаджено біля брами');
+    start(createGateMission, t('start.gate'));
   }
   // п27.4 (ADR-0223): друга мета — печать району (бій «Якоря») і фінал «Серце Розриву»
   function launchSeal(region: RegionId): void {
@@ -1835,37 +1794,34 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
           preset: party.campaign.preset,
           ngEnemies: bonusEnemies(party),
         }),
-      '▶ Печать: загін висаджено в районі «' + REGION_NAMES[region] + '»'
+      t('start.seal', { region: regionName(region) })
     );
   }
   function launchHeart(): void {
-    start(createHeartMission, '▶ Серце Розриву: загін висаджено біля серця');
+    start(createHeartMission, t('start.heart'));
   }
   // п30.7 (ADR-0252): вилазка третьої мети — без евакуації, ліміт ходів
   function launchSortie(): void {
     const n = (deps.getParty().campaign.third?.sorties ?? 0) + 1;
     start(
       createSortieMission,
-      '▶ Вилазка ' +
-        n +
-        ' по той бік: евакуації немає; понад ' +
-        SORTIE_TURN_LIMIT +
-        ' ходів — загроза +' +
-        ngThreatShown(deps.getParty().campaign, THREAT_PER_EXTRA_TURN) +
-        ' за кожен хід, до +' +
-        ngThreatShown(deps.getParty().campaign, SORTIE_OVER_CAP * THREAT_PER_EXTRA_TURN)
+      t('start.sortie', {
+        n,
+        limit: SORTIE_TURN_LIMIT,
+        per: ngThreatShown(deps.getParty().campaign, THREAT_PER_EXTRA_TURN),
+        cap: ngThreatShown(deps.getParty().campaign, SORTIE_OVER_CAP * THREAT_PER_EXTRA_TURN),
+      })
     );
   }
   // п30.8 (ADR-0253): фінал третьої мети — Аватар Голосу, без евакуації, той самий ліміт ходів
   function launchFinale(): void {
     start(
       createFinaleMission,
-      '▶ Джерело Голосу: евакуації немає; понад ' +
-        SORTIE_TURN_LIMIT +
-        ' ходів — загроза +' +
-        ngThreatShown(deps.getParty().campaign, THREAT_PER_EXTRA_TURN) +
-        ' за кожен хід, до +' +
-        ngThreatShown(deps.getParty().campaign, SORTIE_OVER_CAP * THREAT_PER_EXTRA_TURN)
+      t('start.source', {
+        limit: SORTIE_TURN_LIMIT,
+        per: ngThreatShown(deps.getParty().campaign, THREAT_PER_EXTRA_TURN),
+        cap: ngThreatShown(deps.getParty().campaign, SORTIE_OVER_CAP * THREAT_PER_EXTRA_TURN),
+      })
     );
   }
   // п36.7 (ADR-0270 п. 3, 6): «Обряд» — бій у районі обряду; фінал «Зірвати ритуал» — у районі зрадника, без евакуації
@@ -1881,7 +1837,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
           preset: party.campaign.preset,
           ngEnemies: bonusEnemies(party),
         }),
-      '▶ Обряд: загін висаджено в районі «' + REGION_NAMES[rite.region] + '» — культисти'
+      t('start.rite', { region: regionName(rite.region) })
     );
   }
   function launchRitual(): void {
@@ -1895,11 +1851,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
           preset: party.campaign.preset,
           ngEnemies: bonusEnemies(party),
         }),
-      '▶ Зірвати ритуал: евакуації немає; ' +
-        plural(betrayalFinaleTurns(deps.getParty().campaign.preset), 'хід', 'ходи', 'ходів') + // Т.493: «4 ходи»
-        ', щоб зруйнувати ' +
-        RITUAL_CIRCLES +
-        ' кола'
+      t('start.ritual', { n: betrayalFinaleTurns(deps.getParty().campaign.preset), c: RITUAL_CIRCLES }) // Т.493: «4 ходи»
     );
   }
   // п40.3 (ADR-0277 п. 3, 6): «Штурм району» — «Оборона» в районі штурму (надбавки НГ+ і облоги); «Остання оборона» —
@@ -1915,21 +1867,18 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
           preset: party.campaign.preset,
           ngEnemies: bonusEnemies(party) + siegeEnemies(party.campaign, geoDay(party.geo)),
         }),
-      '▶ Штурм району: загін висаджено в районі «' + REGION_NAMES[storm.region] + '» — втримайте генератор ' + DEFENSE_TURNS + ' ходів'
+      t('start.storm', { region: regionName(storm.region), n: DEFENSE_TURNS })
     );
   }
   function launchLastStand(): void {
-    start(
-      createLastStand,
-      '▶ Остання оборона: евакуації немає — тримайте вузол «Рубіж» ' + LAST_STAND_TURNS + ' ходів, поки живий хоч один боєць чи турель'
-    );
+    start(createLastStand, t('start.stand', { n: LAST_STAND_TURNS }));
   }
   // п23.6 (ADR-0197): місія інциденту — з активного інциденту; склад ворогів — за загрозою, як у зонда
   // п30.4 (ADR-0249): reward — нагорода, обрана кнопкою старту; пара — другий інцидент пропущено, коли місію створено
   function launchIncident(incidentId: string, reward: IncidentReward = 'премія'): void {
     const inc = deps.getParty().campaign.incidents.list.find((i) => i.id === incidentId);
     if (inc === undefined) {
-      deps.journal('✗ Місію можна запустити лише з активного інциденту: ' + incidentId, 'lose'); // аудит PR #561
+      deps.journal(t('start.noIncident', { id: incidentId }), 'lose'); // аудит PR #561
       return;
     }
     start(
@@ -1944,7 +1893,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         startIncident(party.campaign.incidents, party.geo.log, incidentId, party.geo.minute);
         return m;
       },
-      '▶ Місія: загін висаджено на інцидент у районі «' + REGION_NAMES[inc.region] + '» — ' + INCIDENT_WORD[inc.type]
+      t('start.incident', { region: regionName(inc.region), word: t(`incidentWord.${INCIDENT_SLUG[inc.type]}`) })
     );
   }
 
@@ -1987,7 +1936,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     bl(line, '');
     for (const b of broodLines(ui.mission.state.units)) bl(b, ''); // п22.6 (ADR-0188)
     for (const b of briefingLines(ui.mission)) bl(b, ''); // п26.5 (ADR-0217)
-    binfo('Ваш хід: виберіть бійця — на полі або карткою загону, потім клітинку — прев’ю шляху; повторний клік у ту саму клітинку — хід.');
+    binfo(t('binfo.yourTurn'));
     deps.renderAll();
   }
 
@@ -2059,8 +2008,11 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const trophyX = incident !== undefined ? rewardTrophyMult(mission.briefing.reward) : 1;
     awardTrophies(party.research, mission.state, outcome, trophyMult(party.campaign) * trophyX); // п18.2 (ADR-0153 п. 9): трофеї лише за перемогу; показ — п18.5
     // п52.2 (ADR-0293): поранені — бюстами плитки бою журналу (рядок — прихованим текстом плитки)
-    const woundedLines = aftermath.wounded.map(
-      (s) => '✚ ' + s.name + ' ' + byGender(s.name, 'поранений', 'поранена') + ' — лікарня: ' + ticksText(party.roster.hospital[s.id])
+    const woundedLines = aftermath.wounded.map((s) =>
+      t(isFeminineName(s.name) ? 'res.woundedF' : 'res.woundedM', {
+        name: soldierNameText(s.name),
+        time: ticksText(party.roster.hospital[s.id]),
+      })
     );
     // Т.33: картка результату під банером — хід, демони, премія, поранені й загиблі поіменно
     const aliens = battleDemons(mission.state);
@@ -2079,21 +2031,23 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
           : incident !== undefined
             ? incidentBonus(party.campaign.preset)
             : missionBonus(mission.briefing.kind, party.campaign.preset),
-        wounded: aftermath.wounded.map((s) => s.name + ' — лікарня: ' + ticksText(party.roster.hospital[s.id])),
+        wounded: aftermath.wounded.map((s) =>
+          t('res.hospital', { name: soldierNameText(s.name), time: ticksText(party.roster.hospital[s.id]) })
+        ),
         lost: aftermath.lossLines.map((line) => line.replace(/^✝ /, '')), // п16.4: «✝ » додає сама картка
         // п43.3 (ADR-0282): бюсти загону в порядку висадки (як смуга загону); підказка — рядок картки Т.33
         squad: squadOrder(mission.state).flatMap((id): ResultBust[] => {
           const li = aftermath.lost.findIndex((u) => u.id === id);
           const s = li >= 0 ? aftermath.lost[li] : aftermath.survivors.find((u) => u.id === id);
           if (s === undefined) return []; // турель, цивільний, генератор — поза ростером
-          const callsign = callsigns.get(id) ?? s.name;
+          const callsign = callsignText(callsigns.get(id) ?? s.name);
           const ticks = li < 0 && aftermath.wounded.includes(s) ? (party.roster.hospital[id] ?? null) : null;
           const title =
             li >= 0
               ? aftermath.lossLines[li]
               : ticks !== null
-                ? '✚ ' + s.name + ' — лікарня: ' + ticksText(ticks)
-                : s.name + ' «' + callsign + '»';
+                ? '✚ ' + t('res.hospital', { name: soldierNameText(s.name), time: ticksText(ticks) })
+                : t('res.bustTitle', { name: soldierNameText(s.name), callsign });
           return [{ id, callsign, ticks, dead: li >= 0, title }];
         }),
       },
@@ -2102,7 +2056,12 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // п52.2 (ADR-0293): плитка бою в журналі — назва й результат, ходи, демони ✝, влучання, премія, бюсти
     deps.drainBattle(); // останні події бою — у плитку до її закриття
     const region = mission.briefing.region;
-    const what = op ?? (incident !== undefined ? INCIDENT_WORD[incident] : mission.briefing.kind);
+    const what =
+      op !== undefined
+        ? t(`opWord.${OP_SLUG[op]}`)
+        : incident !== undefined
+          ? t(`incidentWord.${INCIDENT_SLUG[incident]}`)
+          : probeKindText(mission.briefing.kind);
     const promoted = new Set(aftermath.promoted.map((s) => s.id));
     let jBust = 0;
     if (deps.journalBattleEnd === undefined)
@@ -2112,9 +2071,9 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         title:
           what.charAt(0).toUpperCase() +
           what.slice(1) +
-          (region !== undefined && op !== 'штурм' && op !== 'брама' ? ' у «' + NAMES_UK[`regionIn.${region}`] + '»' : '') +
+          (region !== undefined && op !== 'штурм' && op !== 'брама' ? t('res.tileIn', { region: regionIn(region) }) : '') +
           ' — ' +
-          (outcome === 'перемога' ? 'зачищено ✓' : outcome === 'евакуйовано' ? 'евакуйовано ⇧' : 'втрачено ✗'),
+          (outcome === 'перемога' ? t('res.cleared') : outcome === 'евакуйовано' ? t('res.evacuated') : t('res.lost')),
         cls: outcome === 'перемога' ? 'win' : outcome === 'евакуйовано' ? '' : 'lose',
         turns: heldTurns(mission.state),
         killed: aliens.filter((u) => !u.alive).length,
@@ -2153,7 +2112,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       const c = careerOf(party.roster, s.id);
       if (c)
         deps.journal(
-          '▲ Підвищення: «' + c.callsign + '» — ' + RANK_NAMES[rankOf(c.xp)].toLowerCase(),
+          t('res.promoted', { callsign: callsignText(c.callsign), rank: rankText(rankOf(c.xp)).toLowerCase() }),
           'win',
           'battle',
           portraitHtml(s.id, JOURNAL_BUST, 'jp' + s.id + '-') // п52.2 (ADR-0293): бюст підвищеного
@@ -2171,15 +2130,15 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     } else if (outcome === 'перемога') {
       // П4.5 (ADR-0021): премія за перемогу за тип НЛО; надходження — у журнал
       creditMissionBonus(party.econ, mission.briefing.kind, party.campaign.preset);
-      const woundedNote = aftermath.wounded.length > 0 ? ' · поранених: ' + aftermath.wounded.length : '';
-      banner = 'ЗАЧИЩЕНО ✓ — загін повернувся на базу (' + aftermath.survivors.length + ' уцілілих' + woundedNote + ')';
+      const woundedNote = aftermath.wounded.length > 0 ? t('res.probe.wounded', { n: aftermath.wounded.length }) : '';
+      banner = t('res.probe.win', { n: aftermath.survivors.length, wounded: woundedNote });
     } else if (outcome === 'евакуйовано') {
       // П15.2 (ADR-0075): без премії (гілка перемоги вище), НЛО лишається активним
-      banner = 'ЗАГІН ЕВАКУЙОВАНО — врятовані на базі, зонд Розриву лишається активним';
-    } else banner = 'ЗАГІН ВТРАЧЕНО ✗ — зонд Розриву лишається активним';
+      banner = t('res.probe.evac');
+    } else banner = t('res.probe.lose');
     // п43.3 (Т.428, ADR-0282, варіант А): вікно результату над полем — заголовок, плитки, бюсти, кнопка
     el('bresult').innerHTML =
-      resultBannerHtml(outcome === 'перемога', banner) + card + '<button id="btn-close">← Повернутись на геосцену</button>';
+      resultBannerHtml(outcome === 'перемога', banner) + card + '<button id="btn-close">' + t('res.back') + '</button>';
     resultPlace = '';
     placeResult();
     (document.getElementById('btn-close') as HTMLButtonElement).onclick = close;
@@ -2189,7 +2148,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       if (plate !== null) plate.skip = skipAlienTurn; // підпис «Клік / пробіл / Esc — пропустити» на смузі
       waitResult();
     }
-    if (!defer) binfo('Бій завершено.'); // відкладене вікно — рядок разом із ним (revealResult)
+    if (!defer) binfo(t('binfo.done')); // відкладене вікно — рядок разом із ним (revealResult)
     deps.afterFinish?.();
     deps.renderAll();
   }

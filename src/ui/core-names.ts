@@ -13,6 +13,7 @@ import { BATTLE_UK } from './i18n/uk/battle';
 import type { Unit } from '../core/combat';
 import type { ProjectId, ScientistSpec, TrophyCost, TrophyStore } from '../core/research';
 import type { CareerBranch } from '../core/career';
+import type { ProbeKind } from '../core/geo';
 
 // ключ каталогу; ідентифікатор поза каталогом (сейв не звіряє чергу «Кузні» й протоколи з каталогом, п53.3) — як є,
 // як `itemName` / `projectName` ядра
@@ -25,6 +26,8 @@ export const specText = (spec: ScientistSpec): string => t(`spec.${spec}`);
 export const branchText = (branch: CareerBranch): string => t(`branch.${branch}`);
 /** Ефект розвилки кар'єри (`BRANCH_EFFECTS` ядра). */
 export const branchFxText = (branch: CareerBranch): string => t(`branchFx.${branch}`);
+/** Вид зонда словами (`ProbeKind` ядра — кириличний ідентифікатор). */
+export const probeKindText = (kind: ProbeKind): string => (kind === 'збирач' ? t('probe.harvester') : t('probe.scout'));
 /** Назва виводку (`ENEMY_BROODS[id].name`). */
 export const broodText = (id: BroodId): string => t(`brood.${id}`);
 

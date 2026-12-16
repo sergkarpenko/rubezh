@@ -34,6 +34,7 @@ import { WORLD_W } from './core/geo';
 import { grenadeZone } from './core/combat';
 import type { EnemyKind } from './core/enemies';
 import { pal } from './render-theme';
+import { t as tr } from './ui/i18n'; // `t` у кадрах — прогрес анімації
 import {
   alphaOf,
   JAM_COLOR,
@@ -575,7 +576,13 @@ function drawDamageNumberFrame(
   // п22.7: 0 — поглинув «Щит»; п29.10 (280 (а)): поглинув «Оберіг» заклинача — «оберіг»
   // п43.4 (ADR-0282): промах — «промах» світлим
   const text =
-    a.miss === true ? 'промах' : !a.heal && a.amount === 0 ? (a.ward === true ? 'оберіг' : 'щит') : (a.heal ? '+' : '-') + a.amount;
+    a.miss === true
+      ? tr('cv.miss')
+      : !a.heal && a.amount === 0
+        ? a.ward === true
+          ? tr('cv.ward')
+          : tr('cv.shield')
+        : (a.heal ? '+' : '-') + a.amount;
   const w = text.length * 6 + 4;
   const h = 13;
   let x = a.at.x * cell + (cell - w) / 2;

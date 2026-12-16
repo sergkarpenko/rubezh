@@ -29,6 +29,7 @@ import { INCIDENT_SLUG, incidentBlockReason, incidentTitle, incidentBtnId, incid
 import { INCIDENT_SCENE, missionSceneUrl, type MissionSceneId } from './mission-scene';
 import { hoursText, probeNo, regionName } from './text';
 import { t } from './i18n';
+import { probeKindText } from './core-names';
 import { RITUAL_CIRCLES, betrayalFinaleOpen, betrayalFinaleTurns } from '../core/betrayal';
 
 export interface OperationsDeps {
@@ -180,7 +181,7 @@ function probeRow(party: Party, u: Probe): HTMLElement {
 }
 
 // п55.3а (Т.528): вид зонда словами — словник `geo` (`probe.scout` / `probe.harvester`; вид ядра — кириличний ідентифікатор)
-const probeKind = (u: Probe): string => (u.kind === 'збирач' ? t('probe.harvester') : t('probe.scout'));
+const probeKind = (u: Probe): string => probeKindText(u.kind);
 
 // Т.24: останній загін, а на вербування бракує — попередження під рядком (місія зонда й інцидент).
 function riskWarn(party: Party): HTMLElement | null {
