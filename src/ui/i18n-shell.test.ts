@@ -101,11 +101,12 @@ describe('п56.2: німецька — словники start і shell, мова
     expect(localStorage.getItem(LANG_KEY)).toBe('de');
   });
 
-  it('недоперекладені ділянки — англійською; множина — за правилами німецької (one / other)', () => {
+  it('недоперекладені ділянки (бій — до п56.4) — англійською; множина — за правилами німецької (one / other)', () => {
     initLang('?lang=de');
     expect(t('shell.city')).toBe('Stadt');
     expect(t('newGame.decimal')).toBe(',');
-    expect(t('unit.days', { n: 2 })).toBe('2 days'); // `geo` — словник `en` до п56.3
+    expect(t('unit.days', { n: 2 })).toBe('2 Tage'); // `geo` — перекладено в п56.3
+    expect(t('hv.empty')).toBe('none left'); // `combat` — словник `en` до п56.4
     expect([1, 2, 0].map((n) => plural({ one: 'a', other: 'b' }, n))).toEqual(['a', 'b', 'b']);
   });
 });

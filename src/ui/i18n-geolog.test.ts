@@ -147,13 +147,16 @@ describe('словник geolog', () => {
     }
   });
 
-  it('англійською рядок кожного типу події — без кирилиці; українською — є', () => {
+  it('англійською й німецькою рядок кожного типу події — без кирилиці; українською — є', () => {
     for (const ev of EVENTS) expect(text(ev), JSON.stringify(ev)).toMatch(CYR);
-    setLang('en');
-    for (const ev of EVENTS) {
-      const s = text(ev);
-      expect(s, JSON.stringify(ev)).toBeTruthy();
-      expect(s, JSON.stringify(ev)).not.toMatch(CYR);
+    for (const l of ['en', 'de'] as const) {
+      // п56.3 (Т.552): і німецькою
+      setLang(l);
+      for (const ev of EVENTS) {
+        const s = text(ev);
+        expect(s, l + ' ' + JSON.stringify(ev)).toBeTruthy();
+        expect(s, l + ' ' + JSON.stringify(ev)).not.toMatch(CYR);
+      }
     }
   });
 

@@ -4,7 +4,7 @@
 // DOM; ядро не зачіпається (тексти — відображення, ADR-0064).
 
 import type { RegionId } from '../core/regions';
-import { t } from './i18n';
+import { lang, t } from './i18n';
 
 // «1 тік», «3 тіки», «8 тіків», «21 тік» — замість «тік(и)»/«тик(и)»
 // (глосарій: «тік»). Правило української: 1 → однина; 2–4 → «тіки»;
@@ -69,3 +69,7 @@ export function hoursText(h: number): string {
 export const regionIn = (id: RegionId): string => t(`regionIn.${id}`);
 /** Назва району (називний) за ідентифікатором — словник `names` (`region.<id>`; ядро — `REGION_NAMES`). */
 export const regionName = (id: RegionId): string => t(`region.${id}`);
+
+// п56.3 (Т.552): назва в середині рядка — з малої літери («демон 3», «demon 3»); німецькою іменник лишається з великої
+// («Dämon 3»), тож малою — лише українською й англійською.
+export const lowerNoun = (s: string): string => (lang() === 'de' ? s : s.toLowerCase());

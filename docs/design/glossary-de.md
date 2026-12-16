@@ -94,7 +94,27 @@
 | Матка гнізда · Вартовий Серця · Аватар Голосу | Brutkönigin · Wächter des Herzens · Avatar der Stimme |
 | Культист | Kultist |
 
-Пули імен ворогів, позивні, звання й біографії — п56.3 (`names.ts`, `people.ts`) за правилом вище; німецькі імена пулу не збігаються між собою, з типами ворогів і назвами режимів (як ADR-0283).
+Пули імен ворогів, позивні, звання й біографії — `de/people.ts` (п56.3) за правилом вище; німецькі імена пулу не збігаються між собою й з типами ворогів (як ADR-0283, тест `i18n-de-base`). Позивні — перекладом (Rabe, Falke, Schemen …); «звукові» імена — Kreischer, Nieter, Blick, Sirr, Lunte, Raschel, Arkan; культисти — Asche, Rauch, Qualm …; імена демонів і чемпіонів — англійська форма (Vyrh, Skvern).
+
+## База й геосцена (п56.3)
+
+| Українською | Deutsch |
+| --- | --- |
+| хід (у бою) · тік · доба | Zug · Takt · Tag («noch 3 Takte» — без давального після «in») |
+| місія · премія · субсидія | Einsatz · Prämie · Zuschuss |
+| склад · черга · рецепт | Lager · Warteschlange · Rezept |
+| вилазка (по той бік) | Vorstoß (ins Jenseits) |
+| Пеленг брами · Ключ · Анатомія Розриву | Peilung des Tores · Schlüssel zum Tor · Anatomie des Risses |
+| зонд-розвідник · зонд-збирач | Späher-Sonde · Sammler-Sonde |
+| голова району · зрадник / зрадниця | Bezirksvorsteher · der Verräter / die Verräterin |
+| боцман Гнат · радниця Ілона · бригадир Остап · стара Ганна | Bootsmann Hnat · Ratsherrin Ilona · Vorarbeiter Ostap · die alte Hanna |
+| «Котельня» · «Алхімічна» · «Лазарет» · «Казарма» · «Радарна» · «Оборонний пост» | Kesselraum · Alchemieraum · Lazarett · Kaserne · Radarraum · Wachposten |
+| дослідник · алхімік · механік | Forscher · Alchemist · Mechaniker |
+| звання: рекрут · боєць · сержант · ветеран | Rekrut · Kämpfer · Feldwebel · Veteran |
+| гілки: Прорив · Панцир · Мисливець · Вартовий · Хірург · Рятівник · Загартований · Тактик | Durchbruch · Panzer · Jäger · Posten · Chirurg · Retter · Abgehärtet · Taktiker |
+| покровитель · союз (району) | Schutzherr · Bündnis |
+
+Відмінки районів: `regionIn.*` — з прийменником («im Hafen», «in den Türmen»), тож шаблон з `{region}` від `regionIn` пишеться без «in»; знахідний голови (`headAcc`, `headFrom`) — як називний. Назва в середині рядка англійською й українською — з малої літери, німецькою іменник лишається з великої (`lowerNoun`, `src/ui/text.ts`).
 
 ## Люди
 

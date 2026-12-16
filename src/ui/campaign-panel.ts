@@ -28,7 +28,7 @@ import { projectText, trophyLackText } from './core-names';
 import type { Party } from '../core/save';
 import { el } from './dom';
 import { iconSvgHtml, type IconName } from './icons';
-import { hoursText, regionIn, regionName, ticksText } from './text';
+import { hoursText, lowerNoun, regionIn, regionName, ticksText } from './text';
 import { t } from './i18n';
 
 export type ThreatLevel = '' | 'warn' | 'crit';
@@ -49,7 +49,7 @@ export function threatTitle(threat: number): string {
 // п22.7 (ADR-0189): рідкісний трофей «чемпіон» — останнім (рецепт «Еліксиру чемпіона»).
 export function trophiesText(party: Party): string {
   return [
-    ...BASE_KINDS.map((k) => t(`enemy.${k}`).toLowerCase() + ' ' + party.research.trophies[k]),
+    ...BASE_KINDS.map((k) => lowerNoun(t(`enemy.${k}`)) + ' ' + party.research.trophies[k]),
     t('trophy.champion') + ' ' + (party.research.trophies.champion ?? 0),
   ].join(' · ');
 }
