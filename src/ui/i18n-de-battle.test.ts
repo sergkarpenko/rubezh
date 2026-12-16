@@ -230,7 +230,7 @@ describe('п56.4: бій німецькою — без кирилиці', () => 
       { type: 'smoke_end' },
     ] as unknown as GameEvent[];
     expect(events.map((e) => battleEventText(e, (id) => (id === 'a' ? 'Olena' : 'Hetzhund'))?.text)).toEqual([
-      'Olena → Hetzhund (gezielt): daneben',
+      'Olena → Hetzhund (Gezielt): daneben',
       '✝ Hetzhund ist gefallen',
       '✦ Olena wirft eine Granate auf (1, 2): niemand in der Fläche',
       '☁ Die Wolke hat sich verzogen',

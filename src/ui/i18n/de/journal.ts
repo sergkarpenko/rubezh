@@ -60,7 +60,7 @@ export const JOURNAL_DE: Dict<typeof JOURNAL_UK> = {
   'jl.aid': '✚ {a}: „Feldhilfe“ → {b} +{n} HP',
   'jl.evac': '⇧ Evakuiert: {name}',
   'jl.anchorCall': '✦ {name} hat einen Dämon gerufen',
-  'jl.nestCall': '✦ {name} ruft den Schwarm: Drohnen: {n}',
+  'jl.nestCall': '✦ {name} ruft den Schwarm: {n} Drohnen',
   'jl.voiceFog': 'Eine Stimme aus dem Nebel',
   'jl.voice': '◉ {name}: „Welle der Stimme“ — {hits}',
   'jl.bossStage': '✹ {name} gerät in Raserei!',

@@ -6,8 +6,8 @@ import type { Dict } from '../../i18n';
 import type { INPUT_UK } from '../uk/input';
 
 export const INPUT_DE: Dict<typeof INPUT_UK> = {
-  'in.mode.snap': 'schnell',
-  'in.mode.aimed': 'gezielt',
+  'in.mode.snap': 'Schnell',
+  'in.mode.aimed': 'Gezielt',
   'in.mode.auto': 'Salve',
   'in.precise': '„Präziser Schuss“',
   'in.enemy.info': '{name}: HP {hp}/{maxHp} · Waffe: {weapon} (Schaden {min}–{max}{range}{only}).{armor}{brood}',
@@ -20,7 +20,7 @@ export const INPUT_DE: Dict<typeof INPUT_UK> = {
   'in.sel': '{name}: HP {hp}/{maxHp} · AP {ap}/{maxAp}{tail}',
   'in.sel.escort': '. Unbewaffnet: zum hellgrünen Rahmen des Evakuierungspunkts führen.',
   'in.sel.civilian': '. Unbewaffnet: zu einem blauen Landefeld führen und evakuieren (V).',
-  'in.sel.hint': '. Tippe ein Feld zum Gehen an oder eine Feuertaste.',
+  'in.sel.hint': '. Tippe ein Feld an, um zu gehen, oder eine Feuertaste.',
   'in.generator': '{name}: HP {hp}/{maxHp}. Halte bis zum Ende des feindlichen Zugs {turns} (jetzt: Zug {turn}).',
   'in.selectFirst': 'Wähle zuerst deinen Agenten — auf dem Feld oder über die Truppkarte.',
   'in.clickFirst': 'Tippe zuerst deinen Agenten an.',
