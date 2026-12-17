@@ -1,5 +1,5 @@
 // п59.3 (Т.582, ADR-0314 п. 1–4, 8, 19): пілот і модулі в картці «Ангара» — бюст, позивний, звання зірками,
-// «збито N / M» (на «Легенді» — «збито N»), смуга до наступного звання і значки встановлених модулів.
+// «збито N / M» (на «Легенді» — «збито N»), смуга до наступного звання і значки модулів (`moduleIconHtml`).
 // Чисті функції: перехоплювач → HTML; звання — з ядра (`pilotRank`, `pilotNextThreshold`), не зберігається.
 import { CALLSIGNS, PILOT_CALLSIGN_POOL } from '../core/career';
 import { PILOT_RANK_THRESHOLDS, pilotNextThreshold, pilotRank, type Fighter } from '../core/intercept';
@@ -79,30 +79,12 @@ export function pilotHtml(f: Fighter): string {
   );
 }
 
-// Значки встановлених модулів (гарматний, бронеплити); немає жодного — порожньо.
-export function moduleChipsHtml(f: Fighter): string {
-  const chips: string[] = [];
-  if (f.gunModule) chips.push(chip('gun-module', f));
-  if (f.armorPlates) chips.push(chip('armor-plates', f));
-  return chips.length === 0 ? '' : '<div class="fc-mods">' + chips.join('') + '</div>';
+// Значок модуля 24 px для кнопки-перемикача картки «Ангара»: гарматний — кадр item-icons.png, плити — кодом.
+export function moduleIconHtml(id: 'gun-module' | 'armor-plates'): string {
+  return id === 'gun-module' ? itemIconHtml(id, 24, 'itm-icon', true) : platesIconHtml(24, true);
 }
 
-function chip(id: 'gun-module' | 'armor-plates', f: Fighter): string {
-  const name = attr(itemText(id));
-  return (
-    '<span class="fc-mod" id="' +
-    (f.id === 1 ? id : id + '-' + f.id) +
-    '-state" role="img" aria-label="' +
-    name +
-    '" title="' +
-    name +
-    '">' +
-    (id === 'gun-module' ? itemIconHtml(id, 24, 'itm-icon', true) : platesIconHtml(24, true)) +
-    '</span>'
-  );
-}
-
-// Значок «Бронеплит» кодом (SVG): три накладені пластини з заклепками у бронзі (кадру в item-icons.png немає).
+// Значок «Бронеплит» кодом (SVG): три накладені пластини з заклепками у бронзі (кадру в item-icons.png немає); кольори — CSS теми (squad.css).
 export function platesIconHtml(size: number, decorative: boolean): string {
   const name = attr(itemText('armor-plates'));
   return (
@@ -114,10 +96,7 @@ export function platesIconHtml(size: number, decorative: boolean): string {
     (decorative ? ' aria-hidden="true"' : ' role="img" aria-label="' + name + '"') +
     '>' +
     (decorative ? '' : '<title>' + name + '</title>') +
-    '<path d="M4 5h16l-1 5H5z" fill="#c9a25a" stroke="#5a3f1c"/>' +
-    '<path d="M4 10.5h16l-1 5H5z" fill="#b08a48" stroke="#5a3f1c"/>' +
-    '<path d="M5 16h14l-2 4H7z" fill="#97743a" stroke="#5a3f1c"/>' +
-    '<g fill="#f3dfa6"><circle cx="7" cy="7.5" r="1"/><circle cx="17" cy="7.5" r="1"/><circle cx="7" cy="13" r="1"/>' +
-    '<circle cx="17" cy="13" r="1"/></g></svg>'
+    '<path class="pl1" d="M4 5h16l-1 5H5z"/><path class="pl2" d="M4 10.5h16l-1 5H5z"/><path class="pl3" d="M5 16h14l-2 4H7z"/>' +
+    '<circle cx="7" cy="7.5" r="1"/><circle cx="17" cy="7.5" r="1"/><circle cx="7" cy="13" r="1"/><circle cx="17" cy="13" r="1"/></svg>'
   );
 }

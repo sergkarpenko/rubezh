@@ -53,6 +53,7 @@ async function hangarParty(page: Page): Promise<void> {
     { ...f0, id: 3, region: 'south', gunModule: false },
   ];
   raw.state.workshop.store['gun-module'] = 1;
+  raw.state.workshop.store['armor-plates'] = 1; // п59.3: кнопка «Плити» в кожній картці; на пошкодженій №2 — з причиною
   await page.evaluate((data) => {
     localStorage.setItem('rubezh.save.1', data);
     (document.getElementById('btn-load-1') as HTMLButtonElement).click();
@@ -65,7 +66,7 @@ async function hangarParty(page: Page): Promise<void> {
 async function expectCards(page: Page): Promise<void> {
   await expect(page.locator('#fighter .fc-title')).toHaveText(['№1 · Шпилі', '№2 · Промзона', '№3 · Нетрі']);
   await expect(page.locator('#fighter .fc-state')).toHaveText(['боєготовий', 'пошкоджений', 'боєготовий']);
-  await expect(page.locator('#fighter #gun-module-state')).toBeVisible(); // п59.3: модуль — значком, не словом
+  await expect(page.locator('#fighter #btn-gun-remove.on')).toBeVisible(); // п59.3: модуль — значком, не словом
   // п59.3 (Т.582, ADR-0314 п. 1, 8, 18): пілот у кожній картці — бюст, позивний і зірки, «збито N / M»; нова партія — Курсанти
   await expect(page.locator('#fighter .fc-rank')).toHaveText(Array(3).fill('Курсант · збито 0 / 3'));
   await expect(page.locator('#fighter .fc-stars')).toHaveText(Array(3).fill('☆☆☆'));
@@ -88,8 +89,10 @@ async function expectCards(page: Page): Promise<void> {
   }
   expect(pics.map((p) => p.pos)).toEqual(['0px 0px', '-48px 0px', '0px 0px']);
   await expect(page.locator('#fighter-card-2 #btn-repair-2')).toHaveText('Ремонт (50)');
-  await expect(page.locator('#fighter-card-1 #btn-gun-remove')).toHaveText('Зняти модуль');
-  await expect(page.locator('#fighter-card-3 #btn-gun-install-3')).toHaveText('Модуль');
+  // п59.3: модулі — кнопками-значками; підпис — у aria-label
+  await expect(page.locator('#fighter-card-1 #btn-gun-remove')).toHaveAttribute('aria-label', 'Зняти модуль');
+  await expect(page.locator('#fighter-card-3 #btn-gun-install-3')).toHaveAttribute('aria-label', 'Встановити модуль (+2 пошк.)');
+  await expect(page.locator('#fighter-card-2 #btn-plates-install-2')).toBeDisabled(); // пошкоджена — спершу ремонт (ADR-0315)
   await expect(page.locator('#btn-assign-1')).toHaveText('⇄');
   await expect(page.locator('#btn-hangar-chase-1')).toHaveText('✦ Перехопити');
   await expect(page.locator('#btn-hangar-chase-2')).toHaveCount(0); // пошкоджений — спершу ремонт
@@ -99,12 +102,12 @@ async function expectCards(page: Page): Promise<void> {
 // п59.3 (Т.582, ADR-0314 «Наслідки»: картка вища ≈ на 70 px): картка №1 (модуль — значком) не вища за виміряне + 2 px;
 // рядок пілота — у межах картки (позивний і «збито N / M» не вилазять за край).
 const CARD_H: Record<string, number> = {
-  '1366x768': 221,
-  '1024x768': 221,
-  '834x1194': 251,
-  '375x667': 203,
-  '568x320': 203,
-  '320x568': 251,
+  '1366x768': 187,
+  '1024x768': 187,
+  '834x1194': 212,
+  '375x667': 212,
+  '568x320': 212,
+  '320x568': 212,
 };
 async function expectPilotFits(page: Page, label: string, gate: number): Promise<void> {
   const m = await page.locator('#fighter-card-1').evaluate((c) => {
@@ -112,7 +115,7 @@ async function expectPilotFits(page: Page, label: string, gate: number): Promise
     const p = c.querySelector('.fc-pilot')!.getBoundingClientRect();
     const rank = c.querySelector('.fc-rank')!;
     const over = [...c.querySelectorAll<HTMLElement>('.fc-call, .fc-rank')].some((e) => e.scrollWidth > e.clientWidth + 1);
-    const oneLine = rank.getBoundingClientRect().height < 2 * parseFloat(getComputedStyle(rank).lineHeight);
+    const oneLine = rank.getBoundingClientRect().height < 1.5 * parseFloat(getComputedStyle(rank).lineHeight);
     return { h: Math.round(r.height), inside: p.left >= r.left && p.right <= r.right + 0.5, over, oneLine };
   });
   expect(m.h, label + ': висота картки з пілотом').toBeLessThanOrEqual(gate);

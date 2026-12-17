@@ -2275,12 +2275,12 @@ describePage('Т.78: гарматний модуль вручну — панел
     localStorage.setItem('rubezh.save.1', JSON.stringify(raw));
     btn('btn-load-1').click();
     btn('btn-gun-install').click();
-    expect($('gun-module-state').getAttribute('aria-label')).toBe('Гарматний модуль перехоплювача'); // п59.3: значок модуля картки «Ангара»
+    expect($('btn-gun-remove').classList.contains('on')).toBe(true); // п59.3: встановлений модуль — підсвічений значок картки «Ангара»
     expect(document.getElementById('btn-gun-install')).toBeNull();
     const texts = (): string[] => Array.from(document.querySelectorAll('#log li[data-cat="base"]')).map((li) => li.textContent ?? '');
     expect(texts().some((t) => t === '⚑ Кузня: гарматний модуль встановлено на перехоплювач')).toBe(true);
     btn('btn-gun-remove').click();
-    expect(document.getElementById('gun-module-state')).toBeNull();
+    expect(document.getElementById('btn-gun-remove')).toBeNull();
     expect(texts().some((t) => t === '⚑ Кузня: гарматний модуль знято з перехоплювача → склад')).toBe(true);
     expect(document.getElementById('btn-gun-install')).not.toBeNull(); // модуль знову на складі
   });

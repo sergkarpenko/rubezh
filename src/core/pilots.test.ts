@@ -203,6 +203,7 @@ describe('п59.2: «Бронеплити» (ADR-0314 п. 4, 17, EARS 5)', () => 
     expect(() => installArmorPlates(ws, ic)).toThrow('вже встановлено');
     f.hp = 3;
     expect(() => removeArmorPlates(ws, ic)).toThrow('спершу ремонт'); // зняти й поставити — не безкоштовний ремонт
+    expect([f.armorPlates, f.hp, ws.store['armor-plates']]).toEqual([true, 3, 0]); // стан без змін (ADR-0315 EARS 1)
     const econ = createEconomy();
     const money = econ.money;
     startRepair(ic, geo, econ);

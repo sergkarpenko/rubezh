@@ -575,7 +575,7 @@ describe('renderFighter: панель винищувача (П7.4)', () => {
     f.party.workshop.store['armor-plates'] = 1;
     f.panels.renderFighter();
     const b = document.getElementById('btn-plates-install') as HTMLButtonElement;
-    expect(b.textContent).toBe('Плити');
+    expect(b.classList.contains('on')).toBe(false); // п59.3: значок-кнопка, підпис — у aria-label
     expect(b.getAttribute('aria-label')).toBe('Встановити бронеплити (+2 HP)');
     b.click();
     const ft = f.party.intercept.fighters[0];
@@ -584,7 +584,7 @@ describe('renderFighter: панель винищувача (П7.4)', () => {
     f.panels.renderFighter();
     expect(document.querySelectorAll('#fighter-card-1 .fc-hp s.on')).toHaveLength(FIGHTER_MAX_HP + 2);
     expect(document.querySelectorAll('#fighter-card-1 .fc-hp s.pl')).toHaveLength(2);
-    expect(document.getElementById('armor-plates-state')!.getAttribute('aria-label')).toBe('Бронеплити');
+    expect(document.getElementById('btn-plates-remove')!.getAttribute('aria-label')).toBe('Зняти плити');
     (document.getElementById('btn-plates-remove') as HTMLButtonElement).click();
     expect(ft.armorPlates).toBeUndefined();
     expect(ft.hp).toBe(FIGHTER_MAX_HP);
@@ -599,6 +599,14 @@ describe('renderFighter: панель винищувача (П7.4)', () => {
     const b = document.getElementById('btn-plates-install') as HTMLButtonElement;
     expect(b.disabled).toBe(true);
     expect(b.title).toContain('спершу ремонт');
+    // з плитами — «Зняти плити» так само неактивна
+    f.party.workshop.store['armor-plates'] = 0;
+    Object.assign(f.party.intercept.fighters[0], { armorPlates: true, hp: 3 });
+    f.panels.renderFighter();
+    const r = document.getElementById('btn-plates-remove') as HTMLButtonElement;
+    expect(r.disabled).toBe(true);
+    expect(r.title).toContain('спершу ремонт');
+    expect(document.querySelector('#fighter-card-1 .btn-why')).toBeNull(); // причина — підказкою, без рядка
   });
 
   // Т.78 (кандидат 21): гарматний модуль вручну — встановити / зняти, безкоштовно й одразу, лише «на базі»
@@ -617,7 +625,7 @@ describe('renderFighter: панель винищувача (П7.4)', () => {
     f.panels.renderFighter();
     const b = document.getElementById('btn-gun-install') as HTMLButtonElement;
     // п39.2 (рішення власника «Як на макеті»): підпис — «Модуль», повний — у aria-label і підказці
-    expect(b.textContent).toBe('Модуль');
+    expect(b.classList.contains('on')).toBe(false); // п59.3: значок-кнопка, підпис — у aria-label
     expect(b.getAttribute('aria-label')).toBe('Встановити модуль (+2 пошк.)');
     expect(b.disabled).toBe(false);
     b.click();
@@ -628,7 +636,7 @@ describe('renderFighter: панель винищувача (П7.4)', () => {
     expect(f.deps.journal).not.toHaveBeenCalled();
     expect(f.deps.renderAll).toHaveBeenCalled();
     f.panels.renderFighter();
-    expect(document.getElementById('gun-module-state')!.getAttribute('aria-label')).toBe('Гарматний модуль перехоплювача'); // п59.3: значок
+    expect(document.getElementById('btn-gun-remove')!.classList.contains('on')).toBe(true); // п59.3: встановлений — підсвічений значок
     expect(document.getElementById('btn-gun-install')).toBeNull();
   });
 
@@ -637,7 +645,7 @@ describe('renderFighter: панель винищувача (П7.4)', () => {
     f.party.intercept.fighters[0].gunModule = true;
     f.panels.renderFighter();
     const b = document.getElementById('btn-gun-remove') as HTMLButtonElement;
-    expect(b.textContent).toBe('Зняти модуль');
+    expect(b.getAttribute('aria-label')).toBe('Зняти модуль');
     expect(b.disabled).toBe(false);
     b.click();
     expect(f.party.intercept.fighters[0].gunModule).toBe(false);
@@ -654,8 +662,8 @@ describe('renderFighter: панель винищувача (П7.4)', () => {
       f.panels.renderFighter();
       const b = document.getElementById('btn-gun-remove') as HTMLButtonElement;
       expect(b.disabled).toBe(true);
-      expect(b.nextElementSibling?.textContent).toBe('Лише у вузлі «Рубіж»: перехоплювач зараз — ' + status);
-      expect(document.getElementById('gun-module-state')).not.toBeNull(); // п59.3: значок модуля лишається
+      expect(b.parentElement!.nextElementSibling?.textContent).toBe('Лише у вузлі «Рубіж»: перехоплювач зараз — ' + status);
+      expect(document.getElementById('btn-gun-remove')).not.toBeNull(); // п59.3: значок модуля лишається
     }
   });
 
@@ -663,7 +671,9 @@ describe('renderFighter: панель винищувача (П7.4)', () => {
     const f = makeFixture({ inBattle: () => true, isGameOver: () => true });
     f.party.workshop.store['gun-module'] = 2;
     f.panels.renderFighter();
-    expect((document.getElementById('btn-gun-install') as HTMLButtonElement).nextElementSibling?.textContent).toBe('Партію програно');
+    expect((document.getElementById('btn-gun-install') as HTMLButtonElement).parentElement!.nextElementSibling?.textContent).toBe(
+      'Партію програно'
+    );
     const g = makeFixture();
     g.party.workshop.store['gun-module'] = 2;
     g.panels.renderFighter();
@@ -682,7 +692,7 @@ describe('renderFighter: панель винищувача (П7.4)', () => {
       f.panels.renderFighter();
       const b = document.getElementById('btn-gun-install') as HTMLButtonElement;
       expect(b.disabled).toBe(true);
-      expect(b.nextElementSibling?.textContent).toBe(why);
+      expect(b.parentElement!.nextElementSibling?.textContent).toBe(why);
     }
   });
 
