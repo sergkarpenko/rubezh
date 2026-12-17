@@ -834,8 +834,10 @@ function renderAll(): void {
   app.battleLog?.sync(ui.mission !== null); // п58.3: панель журналу бою і фільтр «Бій» — до числа нових
   app.logBadge?.sync(ui.mission !== null); // Т.268, п39.3: число нових і крапка «Меню» — після записів цього renderAll
   if (ui.mission !== null || app.gameOver) app.stopBanner?.hide(); // Т.414: у бою й після кінця гри плашки зупинки немає
-  if (ui.mission) battle.renderBattle();
-  else {
+  if (ui.mission) {
+    battle.renderBattle();
+    app.battleLog?.place(); // п58.3 (аудит PR #994): тулбар і стрічка бою могли зсунути поле
+  } else {
     promptRole();
     story.sync(); // п27.3: сюжетна картка — після вікна ролі; до навчання, щоб картка навчання сховалась під нею
     tutorialObserve(); // п24.5: картки геосцени (у бою — після кадру, afterRender)

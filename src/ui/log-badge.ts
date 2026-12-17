@@ -143,7 +143,8 @@ export function createLogBadge(deps: LogBadgeDeps): LogBadge {
       journal.setAttribute('role', 'dialog');
       journal.setAttribute('aria-modal', 'true');
       journal.setAttribute('aria-labelledby', 'journal-title');
-    } else {
+    } else if (journal.getAttribute('role') === 'dialog') {
+      // п58.3: роль «region» панелі бою ставить і знімає src/ui/battle-log.ts
       journal.removeAttribute('role');
       journal.removeAttribute('aria-modal');
       journal.removeAttribute('aria-labelledby');

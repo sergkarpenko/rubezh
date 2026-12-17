@@ -282,6 +282,25 @@ body.blog-panel #btn-blog[aria-expanded='true'] {
 #layout.in-battle #battle-stage > #journal {
   display: none;
 }
+/* поза колонкою журнал у бою — лише панеллю: до переносу в сцену (зміна медіазапиту приходить після кадру розкладки)
+   він не займає неявний рядок сітки, що стискав сцену бою (аудит гейта п29.10, 1366 → 1024 × 560); колонку ≥ 1280 px
+   повертає responsive.css */
+#layout.in-battle > #journal {
+  display: none;
+}
+/* телефон у портреті: рядка журналу в бою немає (аудит PR #994, Н6) — без зайвого проміжку під панеллю бою */
+@media (max-width: 899px) {
+  #layout.in-battle {
+    grid-template-areas:
+      'focus'
+      'mid'
+      'status';
+  }
+}
+/* «Усе поле» збільшеного поля — над панеллю (аудит PR #994, С2); смуга «ХІД ДЕМОНІВ» і вікно результату — і так вище */
+body.blog-panel #bfit {
+  z-index: 3;
+}
 #layout.in-battle #battle-stage > #journal.blog-open {
   position: absolute;
   z-index: 2;

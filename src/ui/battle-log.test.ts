@@ -2,9 +2,10 @@
 // п58.3 (Т.570, ADR-0307 п. 3, 8, 9, EARS 7, 8): журнал у бою — висувна панель з ручкою. Розмітка — з реального
 // index.html; jsdom не розкладає CSS, тож геометрію (тулбар і загін не перекрито) перевіряє e2e/battle-log.scenario.ts,
 // тут — межі висоти, збережений стан, перенесення #journal у поле й назад, кнопки, ручка з клавіатури і фільтр «Бій».
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import htmlRaw from '../../index.html?raw';
-import { BATTLE_LOG_KEY, createBattleLog, fracOf, panelHeight, panelRange, parseState } from './battle-log';
+import { BATTLE_LOG_KEY, COLUMN_QUERY, createBattleLog, fracOf, panelHeight, panelRange, parseState } from './battle-log';
 import type { LogFilter } from './journal';
 
 const BODY = htmlRaw.match(/<body[^>]*>([\s\S]*)<\/body>/)![1];
@@ -98,6 +99,7 @@ describe('п58.3: панель у бою', () => {
   it('«✕» ховає і зберігає стан, «Журнал» відкриває; L / «Меню» — через toggle і setOpen', () => {
     const { st, log } = setup();
     log.sync(true);
+    $('blog-close').focus();
     $('blog-close').click();
     expect(log.open()).toBe(false);
     expect($('journal').classList.contains('blog-open')).toBe(false);
@@ -137,7 +139,29 @@ describe('п58.3: панель у бою', () => {
     expect(grip.getAttribute('aria-label')).toBe('Висота журналу: тягніть або стрілки');
   });
 
-  it('ключ налаштувань — rubezh.settings.*', () => {
+  it('ключ налаштувань — rubezh.settings.*; умова колонки — та сама, що в responsive.css (аудит PR #994)', () => {
     expect(BATTLE_LOG_KEY.startsWith('rubezh.settings.')).toBe(true);
+    const responsiveCss = readFileSync('src/styles/responsive.css', 'utf8');
+    expect(responsiveCss).toContain('@media ' + COLUMN_QUERY + ' {');
+  });
+
+  it('панель — область з назвою; поза панеллю роль знято; «✕» з фокусом у панелі — фокус на «Журнал»', () => {
+    const { log } = setup();
+    log.sync(true);
+    expect($('journal').getAttribute('role')).toBe('region');
+    expect($('journal').getAttribute('aria-labelledby')).toBe('journal-title');
+    $('blog-grip').focus();
+    log.toggle();
+    expect(document.activeElement).toBe($('btn-blog'));
+    log.sync(false);
+    expect($('journal').hasAttribute('role')).toBe(false);
+  });
+
+  it('підпис кнопки не перебудовується щоразу', () => {
+    const { log } = setup();
+    log.sync(true);
+    const span = $('btn-blog').querySelector('.blog-txt');
+    log.sync(true);
+    expect($('btn-blog').querySelector('.blog-txt')).toBe(span);
   });
 });

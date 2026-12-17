@@ -16,7 +16,7 @@ import type { LogFilter } from './journal';
 
 export const BATTLE_LOG_KEY = 'rubezh.settings.battleLog';
 // та сама умова, що колонка журналу в бою (`responsive.css`, Т.32)
-const COLUMN_QUERY = '(min-width: 1280px) and (min-height: 520px) and (min-aspect-ratio: 8/5)';
+export const COLUMN_QUERY = '(min-width: 1280px) and (min-height: 520px) and (min-aspect-ratio: 8/5)';
 // найменша висота: третина вікна, але не менше за 140 px і не більше за половину поля
 const MIN_SHARE = 1 / 3;
 const MIN_PX = 140;
@@ -106,6 +106,7 @@ export function createBattleLog(deps: BattleLogDeps): BattleLog {
   let inBattle = false;
   let panel = false;
   let before: LogFilter | null = null; // фільтр до бою
+  let lang = ''; // підпис кнопки, з яким її збудовано (аудит PR #994: не перебудовувати щокадру)
 
   function readState(): BattleLogState {
     try {
@@ -141,10 +142,13 @@ export function createBattleLog(deps: BattleLogDeps): BattleLog {
 
   function label(): void {
     // значок «Усе» журналу і підпис; у низькому альбомі телефона підпис схований (CSS) — назва лишається для зчитувача
-    const txt = document.createElement('span');
-    txt.className = 'blog-txt';
-    txt.textContent = t('shell.journal');
-    btn.replaceChildren(journalIcon('all', 18, 'tab-ic'), txt);
+    if (lang !== t('shell.journal')) {
+      lang = t('shell.journal');
+      const txt = document.createElement('span');
+      txt.className = 'blog-txt';
+      txt.textContent = lang;
+      btn.replaceChildren(journalIcon('all', 18, 'tab-ic'), txt);
+    }
     btn.setAttribute('aria-expanded', String(panel && state.open));
     close.textContent = '✕';
     close.title = t('shell.closeJournal');
@@ -153,9 +157,23 @@ export function createBattleLog(deps: BattleLogDeps): BattleLog {
     grip.title = t('shell.logHeight');
   }
 
+  // фокус у панелі, що ховається чи переїжджає, — на кнопку «Журнал» (аудит PR #994), а не на <body>
+  function keepFocus(): void {
+    if (panel && journal.contains(document.activeElement)) btn.focus({ preventScroll: true });
+  }
+
   function render(): void {
+    if (!state.open) keepFocus();
     document.body.classList.toggle('blog-panel', panel);
     journal.classList.toggle('blog-open', panel && state.open);
+    // аудит PR #994: панель — область з назвою для зчитувача (заголовок у ній схований); вікно поза боєм — діалог log-badge
+    if (panel) {
+      journal.setAttribute('role', 'region');
+      journal.setAttribute('aria-labelledby', 'journal-title');
+    } else if (journal.getAttribute('role') === 'region') {
+      journal.removeAttribute('role');
+      journal.removeAttribute('aria-labelledby');
+    }
     if (panel) {
       if (journal.parentElement !== stage) stage.insertBefore(journal, el('btoolbar'));
       journal.classList.remove('expanded'); // «Розгорнути» смуги в панелі немає
@@ -194,7 +212,7 @@ export function createBattleLog(deps: BattleLogDeps): BattleLog {
   // ручка: перетягування з захопленням вказівника; висота — від нижнього краю поля до вказівника
   let drag: { y: number; h: number } | null = null;
   grip.addEventListener('pointerdown', (ev) => {
-    if (!panel) return;
+    if (!panel || ev.button !== 0) return; // лише основна кнопка (аудит PR #994)
     ev.preventDefault();
     grip.setPointerCapture(ev.pointerId);
     drag = { y: ev.clientY, h: geometry().height };
@@ -222,10 +240,7 @@ export function createBattleLog(deps: BattleLogDeps): BattleLog {
     save();
     place();
   });
-  close.onclick = () => {
-    setOpen(false);
-    btn.focus({ preventScroll: true });
-  };
+  close.onclick = () => setOpen(false); // фокус — на «Журнал» (keepFocus)
   btn.onclick = () => setOpen(!state.open);
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- старий Safari (iOS < 14) не має addEventListener у MediaQueryList
   media?.addEventListener?.('change', () => sync(inBattle));
@@ -234,6 +249,7 @@ export function createBattleLog(deps: BattleLogDeps): BattleLog {
     const ro = new ResizeObserver(() => place());
     ro.observe(field);
     ro.observe(stage);
+    ro.observe(el('btoolbar')); // ширший тулбар зсуває поле в центрованій сцені iPad (аудит PR #994)
   }
   window.addEventListener('resize', () => place());
 

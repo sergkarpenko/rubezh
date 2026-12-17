@@ -114,6 +114,17 @@ for (const win of WINDOWS) {
         expect(inStage, `${label}: журнал — колонкою, не панеллю над полем`).toBe(false);
         const m = await boxes(page);
         expect(m.journal.left, `${label}: колонка праворуч від поля`).toBeGreaterThan(m.field.right);
+        // аудит PR #994: вікно вужчає посеред бою — колонка стає панеллю над полем, ширшає — знову колонка
+        const inField = () => page.evaluate(() => document.getElementById('battle-stage')!.contains(document.getElementById('journal')));
+        await page.setViewportSize({ width: 1100, height: 768 });
+        await expect.poll(inField, `${label} → 1100 × 768: панель над полем`).toBe(true);
+        await expect(page.locator('#journal')).toBeVisible();
+        await expect(page.locator('#btn-blog')).toBeVisible();
+        expectPanel(await boxes(page), '1100 × 768');
+        await page.setViewportSize({ width: win.width, height: win.height });
+        await expect.poll(inField, `${label}: знову колонка`).toBe(false);
+        await expect(page.locator('#journal')).toBeVisible();
+        await expect(page.locator('#log-tab-battle')).toHaveClass(/active/);
         expect(errors, `${label}: помилок сторінки немає`).toEqual([]);
         return;
       }
@@ -156,6 +167,29 @@ for (const win of WINDOWS) {
       await expect(page.locator('#btn-blog')).toHaveAttribute('aria-expanded', 'false');
       await tap('#btn-blog');
       await expect(journal).toBeVisible();
+      // пункт «Журнал» «Меню» у бою — панель, фокус на «✕»; клавіша L ховає (фокус — на «Журнал»)
+      await tap('#blog-close');
+      await tap('#btn-menu');
+      await tap('#btn-menu-log');
+      await expect(journal).toBeVisible();
+      await expect(page.locator('#blog-close')).toBeFocused();
+      await page.keyboard.press('l');
+      await expect(journal).toBeHidden();
+      await expect(page.locator('#btn-blog')).toBeFocused();
+      await page.keyboard.press('l');
+      await expect(journal).toBeVisible();
+      // кінець бою (вихід на старт) повертає фільтр до бою і журнал на його місце (EARS 8, аудит PR #994)
+      await tap('#btn-menu');
+      await tap('#btn-menu-exit');
+      await tap('#btn-exit-yes');
+      await expect(page.locator('#btn-start-new')).toBeVisible();
+      const after = await page.evaluate(() => ({
+        inField: document.getElementById('battle-stage')!.contains(document.getElementById('journal')),
+        next: document.getElementById('journal')!.nextElementSibling?.id,
+        panel: document.body.classList.contains('blog-panel'),
+      }));
+      expect(after, `${label}: після бою журнал на своєму місці`).toEqual({ inField: false, next: 'side', panel: false });
+      await expect(page.locator('#log-tab-all'), `${label}: після бою — фільтр до бою`).toHaveClass(/active/);
       expect(errors, `${label}: помилок сторінки немає`).toEqual([]);
     });
   });
