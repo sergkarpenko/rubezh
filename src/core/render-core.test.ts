@@ -93,6 +93,20 @@ import {
   type TerrainCell,
   type GeoLayout,
   type Anim,
+  type MoveAnim,
+  DEATH_MS,
+  DEATH_FALL_SHARE,
+  FLINCH_PX,
+  MOVE_EDGE_SPEED,
+  WALK_BOB_PX,
+  WALK_PHASE_MS,
+  deathFall,
+  flinchOffset,
+  movePathT,
+  quietFx,
+  walkBob,
+  walkPhase,
+  walkStep,
 } from './render-core';
 import { describe, expect, it } from 'vitest';
 
@@ -2161,6 +2175,106 @@ describe('render-core: render-core.t430', () => {
       const qs = wallQuads(mass, 0, 0, T, true)!;
       const lt = qs.find((q) => q.dx === 0 && q.dy === 0)!;
       expect([lt.sx, lt.sy, lt.sh]).toEqual([0, 0, 24]);
+    });
+  });
+  describe('п58.4 (ADR-0307 п. 4, 5, 11): плавніший хід, відсмик і падіння за той самий час', () => {
+    const mv = (n: number): MoveAnim => ({
+      kind: 'move',
+      unitId: 's1',
+      side: 'player',
+      path: Array.from({ length: n + 1 }, (_, i) => ({ x: i, y: 0 })),
+      hp: 5,
+      hpMax: 5,
+      overwatch: false,
+      selected: false,
+      dur: n * MOVE_MS_PER_CELL,
+      start: 0,
+    });
+
+    it('тривалості ходу й пострілу — як на main f3151bd (критерій 9)', () => {
+      expect([MOVE_MS_PER_CELL, TRACER_MS, IMPACT_MS, DEATH_MS]).toEqual([90, 150, 200, 350]);
+    });
+
+    it('movePathT: від 0 до 1 монотонно, розгін на першій клітинці і гальмування на останній, симетрично', () => {
+      for (const n of [1, 2, 3, 6]) {
+        const a = mv(n);
+        expect(movePathT(a, 0)).toBe(0);
+        expect(movePathT(a, 1)).toBe(1);
+        let prev = 0;
+        for (let i = 1; i <= 100; i++) {
+          const k = movePathT(a, i / 100);
+          expect(k).toBeGreaterThanOrEqual(prev);
+          expect(movePathT(a, 1 - i / 100)).toBeCloseTo(1 - k, 9);
+          prev = k;
+        }
+        // на старті — повільніше за рівний хід, у середині довгого шляху — швидше
+        expect(movePathT(a, 0.02)).toBeLessThan(0.02);
+      }
+      const long = mv(6);
+      expect(movePathT(long, 0.6) - movePathT(long, 0.4)).toBeGreaterThan(0.2);
+      // кінець першої клітинки — розгін завершено на межі клітинки
+      const n = 4;
+      const v = n - 2 + 4 / (1 + MOVE_EDGE_SPEED);
+      const ta = 2 / ((1 + MOVE_EDGE_SPEED) * v);
+      expect(movePathT(mv(n), ta) * n).toBeCloseTo(1, 9);
+    });
+
+    it('movePathT: «менше руху» і t поза 0..1 — без змін', () => {
+      expect(movePathT({ ...mv(3), calm: true }, 0.3)).toBe(0.3);
+      expect(movePathT(mv(3), -1)).toBe(0);
+      expect(movePathT(mv(3), 2)).toBe(1);
+    });
+
+    it('цикл кроку: 4 фази × WALK_PHASE_MS на дві клітинки; на кадрі 50 мс фаза не застигає і не стрибає назад', () => {
+      expect(WALK_PHASE_MS * 4).toBe(2 * MOVE_MS_PER_CELL);
+      expect([0, 1, 2, 3].map((p) => walkStep(p as 0 | 1 | 2 | 3))).toEqual([1, undefined, 2, undefined]);
+      const seen = new Set<number>();
+      for (let e = 0; e + ANIM_MAX_FRAME_STEP_MS <= 6 * MOVE_MS_PER_CELL; e += ANIM_MAX_FRAME_STEP_MS) {
+        const d = (walkPhase(e + ANIM_MAX_FRAME_STEP_MS) - walkPhase(e) + 4) % 4;
+        expect([1, 2]).toContain(d);
+        seen.add(walkPhase(e));
+      }
+      expect([...seen].sort()).toEqual([0, 1, 2, 3]);
+    });
+
+    it('погойдування: 0..WALK_BOB_PX, вгору на стійці, 0 на старті й наприкінці ходу', () => {
+      for (let e = 0; e <= 540; e += 5) {
+        const b = walkBob(e, 0.5);
+        expect(b).toBeGreaterThanOrEqual(0);
+        expect(b).toBeLessThanOrEqual(WALK_BOB_PX);
+      }
+      expect(walkBob(WALK_PHASE_MS / 2, 0.5)).toBe(0); // середина кроку walk1
+      expect(walkBob(WALK_PHASE_MS * 1.5, 0.5)).toBe(WALK_BOB_PX); // середина стійки
+      expect(walkBob(WALK_PHASE_MS * 1.5, 0)).toBe(0);
+      expect(walkBob(WALK_PHASE_MS * 1.5, 1)).toBe(0);
+    });
+
+    it('flinchOffset: від стрільця до FLINCH_PX у фазі влучання і назад; промах, політ кулі, «менше руху», тумблер — 0', () => {
+      const tr = makeTracerAnim('player', { x: 0, y: 0 }, { x: 3, y: 0 }, true);
+      const share = tracerShare(tr);
+      expect(flinchOffset(tr, share / 2)).toEqual({ dx: 0, dy: 0 });
+      expect(flinchOffset(tr, share + (1 - share) * 0.25)).toEqual({ dx: FLINCH_PX, dy: 0 });
+      expect(flinchOffset(tr, 1)).toEqual({ dx: 0, dy: 0 });
+      const up = makeTracerAnim('alien', { x: 2, y: 5 }, { x: 2, y: 1 }, true);
+      expect(flinchOffset(up, share + (1 - share) * 0.25)).toEqual({ dx: 0, dy: -FLINCH_PX });
+      let max = 0;
+      for (let i = 0; i <= 100; i++) max = Math.max(max, Math.abs(flinchOffset(tr, i / 100).dx));
+      expect(max).toBe(FLINCH_PX);
+      const mid = share + (1 - share) * 0.25;
+      expect(flinchOffset(makeTracerAnim('player', { x: 0, y: 0 }, { x: 3, y: 0 }, false), mid)).toEqual({ dx: 0, dy: 0 });
+      expect(flinchOffset(calmAnim(tr) as typeof tr, mid)).toEqual({ dx: 0, dy: 0 });
+      expect(flinchOffset(quietFx(tr) as typeof tr, mid)).toEqual({ dx: 0, dy: 0 });
+    });
+
+    it('deathFall: спершу падає з прискоренням, далі розсипання на решті DEATH_MS; «менше руху» і тумблер — лише розсипання', () => {
+      const d = makeDeathAnim(makeUnit({ id: 'a1', side: 'alien', pos: { x: 1, y: 1 } }));
+      expect(deathFall(d, 0)).toEqual({ tilt: 0, dissolve: 0 });
+      expect(deathFall(d, DEATH_FALL_SHARE / 2).tilt).toBeCloseTo(0.25, 9);
+      expect(deathFall(d, DEATH_FALL_SHARE)).toEqual({ tilt: -1, dissolve: 0 });
+      expect(deathFall(d, 1)).toEqual({ tilt: -1, dissolve: 1 });
+      expect(deathFall(quietFx(d) as typeof d, 0.2)).toEqual({ tilt: -1, dissolve: 0.2 });
+      expect(deathFall(calmAnim(d) as typeof d, 0.2)).toEqual({ tilt: -1, dissolve: 0.2 });
+      expect((quietFx(mv(2)) as MoveAnim).still).toBe(true);
     });
   });
 });

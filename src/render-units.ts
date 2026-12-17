@@ -20,6 +20,7 @@ import {
   HP_BAR_W,
   HP_BAR_Y,
   UNIT_DRAW,
+  ATLAS_FEET_ROW,
   unitFrameOrigin,
   fighterLook,
   type WardAnim,
@@ -233,6 +234,11 @@ export interface UnitSpriteView extends UnitSprite {
   jammed?: boolean; // п29.10 (ADR-0244): голем чи трутень під «Глушником» — значок перешкод над клітинкою
   rune?: boolean; // п51.3 (ADR-0291): кур'єр «Кур'єра Розриву» — фіолетова руна над головою
   flash?: number; // п43.4 (ADR-0282): підсвічування силуета при влучанні, 0..1 — той самий кадр ще раз, «lighter»
+  // п58.4 (ADR-0307 п. 4–5): зсув лише фігури кадру атласа, px екрана (відсмик при влучанні); кільце, тінь і смуга HP —
+  // на місці; без атласа (фолбек матрицями, турель, фігури місій) зсуву немає
+  shift?: { dx: number; dy: number };
+  lift?: number; // п58.4: погойдування в ході — фігура над підлогою на lift px (≥ 0), тінь на місці й трохи меншає
+  tilt?: number; // п58.4: падіння загиблого — нахил фігури назад від погляду навколо ніг, рад (≥ 0)
 }
 
 // Поза за станом юніта — чиста функція, детермінована (без RNG, ADR-0003):
@@ -360,10 +366,19 @@ function drawAtlasUnit(ctx: CanvasRenderingContext2D, u: UnitSpriteView, row: nu
   ctx.save();
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
+  if (u.shift !== undefined) ctx.translate(u.shift.dx, u.shift.dy); // п58.4: відсмик — у координатах екрана
+  if (u.lift !== undefined && u.lift > 0) ctx.translate(0, -u.lift); // п58.4: погойдування
   if (u.flip === true) {
     ctx.translate(u.cx, u.cy);
     ctx.scale(-1, 1);
     ctx.translate(-u.cx, -u.cy);
+  }
+  if (u.tilt !== undefined && u.tilt > 0) {
+    // п58.4: падіння — поворот навколо ніг назад від рідного погляду кадру (до дзеркала, як віддача)
+    const feet = o.y + (UNIT_DRAW * ATLAS_FEET_ROW) / 96;
+    ctx.translate(u.cx, feet);
+    ctx.rotate((u.side === 'player' ? -1 : 1) * u.tilt);
+    ctx.translate(-u.cx, -feet);
   }
   if (breath > 0) {
     const feet = o.y + UNIT_DRAW; // низ кадру — точка опори
@@ -550,15 +565,18 @@ const RING_GLOW = 6;
 // Т.132 (ADR-0121): м'яка тінь під ногами — два напівпрозорі еліпси (без градієнта:
 // мок-контексти тестів його не мають); малюється до кільця. Загиблому тіні немає.
 const SHADOW = 'rgba(0,0,0,0.32)';
+const SHADOW_LIFT_K = 0.06; // п58.4: частка, на яку меншає тінь за 1 px підйому фігури
 function drawFootShadow(ctx: CanvasRenderingContext2D, u: UnitSpriteView): void {
   if (u.hp <= 0) return;
   ctx.fillStyle = SHADOW;
+  const lift = Math.max(0, u.lift ?? 0); // п58.4: фігура над підлогою — тінь трохи меншає
+  const k = 1 - SHADOW_LIFT_K * lift;
   for (const [rx, ry] of [
     [RING_RX + 3, RING_RY + 1],
     [RING_RX - 5, RING_RY - 2],
   ] as const) {
     ctx.beginPath();
-    ctx.ellipse(u.cx, u.cy + RING_DY, rx, ry, 0, 0, Math.PI * 2);
+    ctx.ellipse(u.cx, u.cy + RING_DY, rx * k, ry * k, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 }

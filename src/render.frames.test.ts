@@ -13,6 +13,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   drawAnimFrame,
+  drawShotFloorLight,
   initPixelSprites,
   muzzlePoint,
   steepShot,
@@ -46,6 +47,7 @@ import {
   BOOM_MS,
   BOOM_PARTICLES,
   DEATH_MS,
+  DEATH_FALL_SHARE,
   DNUM_MS,
   GEO_TRAIL_MS,
   IMPACT_MS,
@@ -92,6 +94,9 @@ import {
   makeMissAnim,
   pendingAppear,
   quietFx,
+  flinchOffset,
+  movePathT,
+  animT,
   type AppearAnim,
   type DNumAnim,
   type TracerAnim,
@@ -254,7 +259,7 @@ describe('render.frames: render.frames', () => {
       expect(a.dur).toBe(DEATH_MS);
       expect(a.at).toEqual({ x: 4, y: 7 });
       const { ctx, calls, sets } = animCtx();
-      drawAnimFrame(ctx, a, DEATH_MS / 2, 48, 8); // t = 0.5
+      drawAnimFrame(ctx, a, DEATH_MS / 2, 48, 8); // t = 0.5; без атласа (п58.4) — без падіння, як було
       const d = calls.find((c) => c.m === 'drawImage'); // прибульчик — піксельний спрайт
       expect(d).toBeDefined();
       expect((d!.args as number[])[1]).toBe(4 * 48 + 24 - 16);
@@ -273,13 +278,35 @@ describe('render.frames: render.frames', () => {
       expect(sets.some((x) => x.p === 'fillStyle' && x.v === '#ff2e88')).toBe(true);
     });
 
-    it('смерть на t = 0: кадр цілий (усі смуги), пилу ще немає', () => {
+    it('смерть на t = 0: кадр цілий (усі смуги), пилу ще немає (без атласа — без падіння, п58.4)', () => {
       const a = makeDeathAnim(unit('a1', 'alien', 4, 7));
       a.start = 0;
       const { ctx, calls } = animCtx();
       drawAnimFrame(ctx, a, 0, 48, 8);
       expect(calls.filter((c) => c.m === 'rect')).toHaveLength(48 / DISSOLVE_STRIP);
       expect(calls.some((c) => c.m === 'fillRect' && (c.args as number[])[2] === 2)).toBe(false);
+    });
+
+    it('п58.4 (ADR-0307 п. 11, критерій 9а): черга анімацій не змінює стану бою й логу', () => {
+      const units = [unit('s1', 'player', 1, 1), unit('a1', 'alien', 4, 1)];
+      units[1]!.hp = 0;
+      const events: GameEvent[] = [
+        { type: 'move', unitId: 's1', from: { x: 0, y: 1 }, to: { x: 1, y: 1 } },
+        { type: 'shot', shooterId: 's1', targetId: 'a1', mode: 'snap', hit: true, damage: 5 } as GameEvent,
+        { type: 'death', unitId: 'a1', killerId: 's1' },
+      ];
+      const before = JSON.stringify({ units, events });
+      const anims = animsFromEvents(events, units);
+      expect(anims.map((a) => a.kind)).toEqual(expect.arrayContaining(['move', 'tracer', 'death']));
+      for (const a of [...anims, ...anims.map(quietFx)]) {
+        a.start = 0;
+        for (let now = 0; now <= a.dur; now += 25) {
+          drawAnimFrame(animCtx().ctx, a, now, 48, 8, 480, 480, a.kind === 'tracer' ? { side: 'player', flip: false } : undefined);
+          if (a.kind === 'tracer') flinchOffset(a, animT(a, now));
+          if (a.kind === 'move') movePathT(a, animT(a, now));
+        }
+      }
+      expect(JSON.stringify({ units, events })).toBe(before);
     });
 
     it('дозор: пульс-кільце кольору маркера дозору, що росте і гасне', () => {
@@ -1307,7 +1334,7 @@ describe('render.frames: render.p31-6', () => {
         expect(got.map((c) => c[0])).toEqual([TECHNOMANCER_ATLAS_ROW]);
         cols.add(got[0]![1]!);
       }
-      expect([...cols].sort()).toEqual([ATLAS_POSE_COL.walk, ATLAS_WALK2_COL]);
+      expect([...cols].sort()).toEqual([ATLAS_POSE_COL.idle, ATLAS_POSE_COL.walk, ATLAS_WALK2_COL]); // п58.4: між кроками — стійка
     });
   });
 
@@ -1486,6 +1513,80 @@ describe('render.frames: render.p43-4', () => {
 
   const soldier = (id: string, x: number, y: number): Unit => makeUnit({ id, side: 'player', pos: { x, y } });
   const demon = (id: string, x: number, y: number): Unit => makeUnit({ id, side: 'alien', pos: { x, y } });
+
+  describe('п58.4 (ADR-0307 п. 4, 5): малювання відсмику, падіння, погойдування і світла пострілу', () => {
+    const view = { side: 'player' as const, cx: 100, cy: 100, r: 8, hp: 5, maxHp: 5, selected: false, overwatch: false };
+    const firstIdx = (calls: Call[], m: string): number => calls.findIndex((c) => c.m === m);
+
+    it('shift зсуває лише фігуру: translate у save фігури, тінь і кільце — на cx', () => {
+      const r = ctxRec();
+      drawUnitSprite(r.ctx, { ...view, shift: { dx: 3, dy: 0 } });
+      const tr = r.calls.findIndex((c) => c.m === 'translate' && c.args[0] === 3 && c.args[1] === 0);
+      expect(tr).toBeGreaterThan(firstIdx(r.calls, 'save'));
+      expect(tr).toBeLessThan(r.calls.findIndex((c) => c.m === 'drawImage' && c.args[0] === atlasImg));
+      const ell = r.calls.filter((c) => c.m === 'ellipse');
+      expect(ell.length).toBeGreaterThan(0);
+      for (const e of ell) expect(e.args[0]).toBe(100);
+    });
+
+    it('lift піднімає фігуру, тінь лишається на підлозі й меншає', () => {
+      const base = ctxRec();
+      drawUnitSprite(base.ctx, view);
+      const up = ctxRec();
+      drawUnitSprite(up.ctx, { ...view, lift: 2 });
+      expect(up.calls.some((c) => c.m === 'translate' && c.args[0] === 0 && c.args[1] === -2)).toBe(true);
+      const e0 = base.calls.find((c) => c.m === 'ellipse')!;
+      const e1 = up.calls.find((c) => c.m === 'ellipse')!;
+      expect(e1.args[1]).toBe(e0.args[1]);
+      expect(e1.args[2] as number).toBeLessThan(e0.args[2] as number);
+    });
+
+    it('смерть з атласом: спершу падає назад (rotate зі знаком сторони), далі розсипається; тумблер — одразу розсипається', () => {
+      const rot = (side: 'player' | 'alien'): number => {
+        const calls = frame(makeDeathAnim(makeUnit({ id: 'x', side, pos: { x: 2, y: 2 } })), (DEATH_FALL_SHARE * DEATH_MS) / 2);
+        expect(calls.some((c) => c.m === 'clip')).toBe(false);
+        return calls.find((c) => c.m === 'rotate')!.args[0] as number;
+      };
+      expect(rot('player')).toBeLessThan(0);
+      expect(rot('alien')).toBeGreaterThan(0);
+      const d = makeDeathAnim(makeUnit({ id: 'x', side: 'alien', pos: { x: 2, y: 2 } }));
+      expect(frame({ ...d }, DEATH_FALL_SHARE * DEATH_MS + 1).some((c) => c.m === 'clip')).toBe(true);
+      const still = frame(quietFx(d), 0);
+      expect(still.some((c) => c.m === 'clip')).toBe(true);
+      expect(still.some((c) => c.m === 'rotate')).toBe(false);
+    });
+
+    it('хід: погойдування є, а з тумблером «Анімація» вимкненим — немає', () => {
+      const s = makeUnit({ id: 's1', side: 'player', pos: { x: 4, y: 1 } });
+      const path = [0, 1, 2, 3, 4].map((x) => ({ x, y: 1 }));
+      const lifted = (a: Anim): boolean => {
+        for (let e = 0; e < 4 * MOVE_MS_PER_CELL; e += 15)
+          if (frame({ ...a }, e).some((c) => c.m === 'translate' && c.args[0] === 0 && (c.args[1] as number) < 0)) return true;
+        return false;
+      };
+      const mv = makeMoveAnim(s, path, false);
+      expect(lifted(mv)).toBe(true);
+      expect(lifted(quietFx(mv))).toBe(false);
+    });
+
+    it('світло пострілу на підлозі: «lighter» під стрільцем на час польоту кулі; «менше руху», удар, влучання — без нього', () => {
+      const tr = makeTracerAnim('player', { x: 1, y: 1 }, { x: 5, y: 1 }, true);
+      const light = (a: Anim, now: number): Call[] => {
+        const r = ctxRec();
+        drawShotFloorLight(r.ctx, { ...a, start: 0 } as Anim, now, 48);
+        return r.calls.filter((c) => c.m === 'ellipse');
+      };
+      const on = light(tr, TRACER_MS / 2);
+      expect(on).toHaveLength(2);
+      expect(on[0]!.args[0]).toBe(48 + 24);
+      expect(light(tr, TRACER_MS + 10)).toHaveLength(0);
+      expect(light(calmAnim(tr), 10)).toHaveLength(0);
+      expect(light({ ...tr, melee: true } as Anim, 10)).toHaveLength(0);
+      const r = ctxRec();
+      drawShotFloorLight(r.ctx, { ...tr, start: 0 }, 10, 48);
+      expect(r.calls.some((c) => c.m === 'set:globalCompositeOperation' && c.args[0] === 'lighter')).toBe(true);
+    });
+  });
 
   describe('п43.4: поява покликаного ворога — кадр з подій', () => {
     it('підкріплення, яке загін бачив у мить появи, — кадр появи в клітинці розриву; невидиме — без кадру', () => {

@@ -149,7 +149,7 @@ export {
   drawHangarSprite,
   drawGeoTerrain,
 } from './render-geo';
-export { SMOKE_COLOR, drawSmokeCloud, VOICE_COLOR, VOICE_ALT, drawRoleFrame, drawAnimFrame } from './render-fx';
+export { SMOKE_COLOR, drawSmokeCloud, VOICE_COLOR, VOICE_ALT, drawRoleFrame, drawAnimFrame, drawShotFloorLight } from './render-fx';
 export {
   REACH_FILL,
   REACH_OUTLINE,
