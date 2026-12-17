@@ -66,6 +66,7 @@ const menuButtons = (): string[] => [...menu().querySelectorAll('button')].map((
 
 let initDone = false;
 let overlay = false; // відкрите вікно поверх гри (Т.73)
+const openHangar = vi.fn(); // п59.4: кнопка «Ангар» меню ангара
 beforeEach(() => {
   overlay = false;
   closeMapMenu();
@@ -74,7 +75,7 @@ beforeEach(() => {
     '<div id="geo-stage"><canvas id="geo" width="768" height="432"></canvas><div id="region-card" class="hidden"></div>' +
     '<div id="map-menu" class="hidden"></div></div><div id="ops"></div><button id="outside"></button>';
   if (!initDone) {
-    initMapMenu({ overlayOpen: () => overlay });
+    initMapMenu({ overlayOpen: () => overlay, openHangar });
     initDone = true;
   }
 });
@@ -231,7 +232,7 @@ describe('п42.4: зонд і ангар', () => {
     closeMapMenu();
     const h = hangarPos('north', party.geo);
     expect(openMapMenu(party, { kind: 'hangar', key: 'north', pos: h }, { x: 0, y: 0 })).toBe(true);
-    expect(menuButtons()).toEqual(['✦ Перехопити']);
+    expect(menuButtons()).toEqual(['✦ Перехопити', 'Ангар']); // п59.4 (ADR-0314 п. 16): і «Ангар»
     menu()
       .querySelector<HTMLButtonElement>('#mm-btn-intercept-' + u.id)!
       .click();
@@ -244,10 +245,25 @@ describe('п42.4: зонд і ангар', () => {
     addFighter(party.intercept, party.geo, 'east');
     renderOperations(party, deps());
     openMapMenu(party, { kind: 'hangar', key: 'east', pos: hangarPos('east', party.geo) }, { x: 0, y: 0 });
-    expect(menuButtons()).toEqual(['✦ 2']);
+    expect(menuButtons()).toEqual(['✦ 2', 'Ангар']);
   });
 
-  it('ангар без дій — меню немає (тап іде до картки району)', () => {
+  it('п59.4 (ADR-0314 п. 16): «Ангар» у меню ангара закриває меню й відкриває «Ангар» його району; у меню зонда — немає', () => {
+    const party = withAirProbe();
+    addFighter(party.intercept, party.geo, 'east');
+    renderOperations(party, deps());
+    const u = detectedProbes(party.geo).find((p) => p.status === 'летить')!;
+    openMapMenu(party, { kind: 'probe', key: u.id, pos: u.pos }, { x: 0, y: 0 });
+    expect(menu().querySelector('#mm-hangar')).toBeNull();
+    closeMapMenu();
+    openHangar.mockClear();
+    openMapMenu(party, { kind: 'hangar', key: 'east', pos: hangarPos('east', party.geo) }, { x: 0, y: 0 });
+    menu().querySelector<HTMLButtonElement>('#mm-hangar')!.click();
+    expect(openHangar).toHaveBeenCalledWith('east');
+    expect(mapMenuOpen()).toBeNull();
+  });
+
+  it('ангар без дій — меню немає (тап іде до картини бази чи «Ангара», п59.4)', () => {
     const party = createParty(42);
     renderOperations(party, deps());
     expect(openMapMenu(party, { kind: 'hangar', key: 'north', pos: hangarPos('north', party.geo) }, { x: 0, y: 0 })).toBe(false);

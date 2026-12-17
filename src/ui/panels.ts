@@ -71,7 +71,7 @@ import {
   drawSensorFrame,
   canvasPalette,
 } from '../render';
-import type { Anim } from '../core/render-core';
+import { geoFlyer, pendingFlyStarts, type Anim } from '../core/render-core';
 import { el, setWhy } from './dom';
 import { squadDecisionLine } from './decisions';
 import { portraitCell, portraitHtml } from './portrait';
@@ -194,6 +194,7 @@ export interface PanelsDeps {
   drainEcon(): void; // нові події економіки → журнал
   activeGeoAnim(): Anim | null; // активна анімація геосцени (пульс радара, П6.9)
   geoAnimNow(): number; // час активної анімації геосцени
+  queuedGeoAnims?(): readonly Anim[]; // п59.4: черга геосцени — машина, чий політ ще чекає, стоїть на старті
   victoryDismissed(): boolean; // П8.3a: гравець закрив екран перемоги і продовжує гру (endless)
   partyOnScreen?(): boolean; // п18.5 (аудит PR #516): партія на екрані — інакше екран поразки не показується (без поля — так)
   ambient: GeoAmbient; // П14.8: ефекти поверх кадру геосцени (ADR-0073)
@@ -208,6 +209,7 @@ export interface GeoAmbient {
   // п42.5 (Т.421, ADR-0281): вогні нічного міста й межі районів, що «дихають» (необов'язкові — моки тестів)
   paintGeoLights?(ctx: CanvasRenderingContext2D, scene: AmbientGeoLights): void;
   paintRegionBreath?(ctx: CanvasRenderingContext2D, cell: number, edges: readonly AmbientRegionEdge[]): void;
+  paintNodeGlow?(ctx: CanvasRenderingContext2D, cell: number, at: Vec2): void; // п59.4 (ADR-0314 п. 7): сяйво вузла
 }
 
 export interface Panels {
@@ -301,8 +303,15 @@ export function createPanels(deps: PanelsDeps): Panels {
         kind: u.kind,
       });
     }
+    // п59.4 (ADR-0314 п. 6): машину в польоті (кадр черги) малює анімаційний шар — тут її не малюємо
+    const ga = deps.activeGeoAnim();
+    const flyer = ga === null ? null : geoFlyer(ga, deps.geoAnimNow(), GCELL);
+    const waiting = pendingFlyStarts(deps.queuedGeoAnims?.() ?? []);
     for (const fgt of party.intercept.fighters) {
-      if (fgt.status === 'погоня' || fgt.status === 'бій')
+      if (flyer?.fighter === fgt.id) continue;
+      const at = waiting.get(fgt.id);
+      if (at !== undefined) drawFighterSprite(ctx, { cx: at.x * GCELL + GCELL / 2, cy: at.y * GCELL + GCELL / 2 });
+      else if (fgt.status === 'погоня' || fgt.status === 'бій')
         drawFighterSprite(ctx, { cx: fgt.pos.x * GCELL + GCELL / 2, cy: fgt.pos.y * GCELL + GCELL / 2 });
     }
 
@@ -313,7 +322,6 @@ export function createPanels(deps: PanelsDeps): Panels {
     // спокою, мерехтіння вогнів міст) — до подієвого шару; суто відображення.
     // Фікс фідбеку валідації: подієвий скан-радар П14.5 грає — ambient-розгортку
     // приглушаємо (scanActive): один сектор на кадр, без «другого радара» на тік/добу.
-    const ga = deps.activeGeoAnim();
     deps.ambient.paintGeo(ctx, {
       cell: GCELL,
       cw: cv.width,
@@ -323,7 +331,9 @@ export function createPanels(deps: PanelsDeps): Panels {
       range: rr, // п18.5: розгортка радара 6
       ...(portal ? { gate: gateCell(party) } : {}), // п18.5: пульс відкритої брами; п27.4 — і «Серця»
     });
+    if (!portal) deps.ambient.paintNodeGlow?.(ctx, GCELL, b); // п59.4 (ADR-0314 п. 7): сяйво вузла — замість пульсу Брами
     if (ga !== null) drawAnimFrame(ctx, ga, deps.geoAnimNow(), GCELL, 0, cv.width, cv.height);
+    if (flyer !== null) drawFighterSprite(ctx, { cx: flyer.cx, cy: flyer.cy }); // п59.4: політ і виліт загону — над хвостом
 
     el('clock').textContent = clockText(party.geo);
     const busy = deps.inBattle() || inAirCombat(party);

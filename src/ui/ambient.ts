@@ -375,6 +375,28 @@ export function paintBattleAmbient(ctx: CanvasRenderingContext2D, s: AmbientBatt
   }
 }
 
+const NODE_GLOW_MS = 2400; // п59.4: період сяйва вузла «Рубіж» (як «дихання» району)
+// Прозорість сяйва вузла: 0,25 … 0,65 за синусом періоду (без RNG)
+export function nodeGlowAlpha(t: number): number {
+  return 0.45 - 0.2 * Math.cos((phase(t, NODE_GLOW_MS) / NODE_GLOW_MS) * Math.PI * 2);
+}
+// п59.4 (ADR-0314 п. 7, 13): сяйво вузла «Рубіж» — кільце, що м'яко дихає (тапом — картина бази). Один ефект; рендер
+// кличе його замість пульсу Брами, коли тієї немає: з розгорткою, вогнями й «диханням» районів — не більше
+// AMBIENT_MAX_EFFECTS (дозвіл ADR-0073)
+export function paintNodeGlowAmbient(ctx: CanvasRenderingContext2D, cell: number, at: Vec2, t: number): void {
+  const col = canvasPalette().sweepEdge;
+  ctx.globalAlpha = nodeGlowAlpha(t);
+  ctx.strokeStyle = col;
+  ctx.shadowColor = col;
+  ctx.shadowBlur = 12;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(at.x * cell + cell / 2, at.y * cell + cell / 2, cell * 0.6, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.lineWidth = 1;
+  ctx.globalAlpha = 1;
+}
 // Геосцена: radar-sweep (розгортка у стані спокою; city-flicker вимкнено —
 // вогні міст намальовані на картині геосцени; з п21.2 — мегаполіс, ADR-0176).
 export function paintGeoAmbient(ctx: CanvasRenderingContext2D, s: AmbientGeoScene, t: number): void {
@@ -524,6 +546,7 @@ export interface Ambient {
   // п42.5 (Т.421): вогні міста під значками і межі районів, що «дихають» (ті самі гейти)
   paintGeoLights(ctx: CanvasRenderingContext2D, scene: AmbientGeoLights): void;
   paintRegionBreath(ctx: CanvasRenderingContext2D, cell: number, edges: readonly AmbientRegionEdge[]): void;
+  paintNodeGlow(ctx: CanvasRenderingContext2D, cell: number, at: Vec2): void; // п59.4: сяйво вузла «Рубіж» (ті самі гейти)
   breath(at: Vec2): number; // Т.132: дихання бійця 0..1; вимкнено, «менше руху» (ADR-0124) чи jsdom — 0
   // Т.143 (ADR-0124): «менше руху» змінилось — увімкнулось: зупинити цикл; вимкнулось: поновити
   // (ті самі гейти, що й старт). Перемальовку сцени без ефектів робить викликач.
@@ -609,6 +632,10 @@ export function createAmbient(deps: AmbientDeps): Ambient {
     paintRegionBreath: (ctx, cell, edges) => {
       if (!live() || !deps.hasRaf()) return;
       paintRegionBreathAmbient(ctx, cell, edges, deps.now());
+    },
+    paintNodeGlow: (ctx, cell, at) => {
+      if (!live() || !deps.hasRaf()) return;
+      paintNodeGlowAmbient(ctx, cell, at, deps.now());
     },
     breath: (at) => (live() && deps.hasRaf() ? breathAmount(deps.now(), at) : 0),
     motionChanged: () => {
