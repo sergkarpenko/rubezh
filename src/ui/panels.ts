@@ -43,7 +43,7 @@ import { radarRange } from '../core/research';
 import { allowancePct, ngTier } from '../core/campaign';
 import type { Vec2 } from '../core/combat';
 // П11.6 (ADR-0058): екіпірування в картці солдата ростеру — броня/оптика
-// (постійні), аптечка/граната (витратні); дії — лише на геосцені.
+// (постійні), гель/граната (витратні); дії — лише на геосцені.
 import {
   equipItem,
   unequipItem,

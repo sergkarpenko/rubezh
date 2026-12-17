@@ -210,7 +210,7 @@ export interface BattleUIState {
   battleResult: BattleOutcome | null;
   selectedId: string | null; // вибраний солдат
   fireMode: ShotMode | null; // «зведений» режим пострілу
-  // П11.6 (ADR-0058): зведений режим витратника — аптечка/граната; п16.4 (ADR-0147): дії ролей —
+  // П11.6 (ADR-0058): зведений режим витратника — гель/граната; п16.4 (ADR-0147): дії ролей —
   // 'precise' («Точний постріл», разом із fireMode 'aimed') і 'aid' («Польова допомога», ціль як у гелю)
   // п29.10 (ADR-0244): 'shell' — епіцентр снаряда «Грому», 'jet' — напрямок струменя «Гейзера», 'smoke' — епіцентр шашки
   itemMode: 'medkit' | 'grenade' | 'precise' | 'aid' | 'shell' | 'jet' | 'smoke' | null;
@@ -492,7 +492,7 @@ export function validFireTargets(state: GameState, shooter: Unit, vis: ReadonlyS
   return out;
 }
 
-// П11.6 (ADR-0058): валідні цілі аптечки — живі поранені союзники на
+// П11.6 (ADR-0058): валідні цілі гелю — живі поранені союзники на
 // відстані ≤1 (Чебишев), включно із самим лікарем. Ті самі перевірки, що й
 // useMedkit у ядрі. Чиста функція: стан лише читається, без RNG.
 // п26.5 (ADR-0217): видимі бочки в дальності й на лінії вогню стрільця — обведення в зведеному режимі пострілу
@@ -1313,7 +1313,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
 
   // П11.6 (ADR-0058): зони й цілі зведеного витратника вибраного
   function drawItemZones(ctx: CanvasRenderingContext2D, st: GameState, sel: Unit | undefined): void {
-    // П11.6 (ADR-0058): обведення валідних цілей аптечки (поранені союзники
+    // П11.6 (ADR-0058): обведення валідних цілей гелю (поранені союзники
     // поруч) і прев'ю зони вибуху гранати (епіцентр + хрест) після першого тапу.
     if ((ui.itemMode === 'medkit' || ui.itemMode === 'aid') && sel && playerTurnActive()) {
       for (const tg of validHealTargets(st, sel)) drawTargetFrame(ctx, { gx: tg.pos.x, gy: tg.pos.y, cell: BCELL });
@@ -1598,7 +1598,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
   }
 
   function renderItemTiles(st: GameState, sel: Unit | undefined, busy: boolean): void {
-    // П11.6 (ADR-0058): кнопки витратників — аптечка і граната. Приглушені без
+    // П11.6 (ADR-0058): кнопки витратників — гель і граната. Приглушені без
     // предмета у вибраного солдата або без AP (підказка причини, патерн П6.14).
     const itemButtons: [HTMLButtonElement, 'medkit' | 'grenade', number][] = [
       [el<HTMLButtonElement>('btn-medkit'), 'medkit', HEAL_AP_COST],
@@ -1929,7 +1929,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       const size = squadSize(party.research);
       const squad = picked ? chosenSquad(party.roster, size) : missionSquad(party.roster, size);
       if (picked && party.roster.pick !== undefined) party.roster.pick = squad.map((s) => s.id);
-      // П11.4 (ADR-0058): аптечка/граната при солдатах — у стан бою.
+      // П11.4 (ADR-0058): гель/граната при солдатах — у стан бою.
       // п16.4 (ADR-0147): ролі загону — копія з ростеру (без ролей — бій байт-у-байт як до п16.3)
       const roles = deployRoles(party.roster, squad);
       const items = deployConsumables(party.workshop, squad);

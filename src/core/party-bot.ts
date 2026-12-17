@@ -858,7 +858,7 @@ export function partyBotScienceStep(party: Party, policy: PartyBotPolicy): void 
   }
   if (!policy.equip) return;
   // 4) екіпірування: готові предмети зі складу — боєготовим у порядку ростера
-  // (броня/оптика постійні, аптечка/граната — витратники на наступну місію).
+  // (броня/оптика постійні, гель/граната — витратники на наступну місію).
   for (const soldier of readySoldiers(party.roster)) {
     equipArmor(party, policy, soldier);
     for (const id of ['optics', 'medkit', 'grenade', 'breach-charge'] as const) {

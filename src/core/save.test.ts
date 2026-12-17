@@ -438,7 +438,7 @@ describe('save: цех (П11.3, ADR-0026)', () => {
 
   it('round-trip: черга, склад і журнал цеху відновлюються; стабільний формат', () => {
     const p = createParty(42);
-    // гейт виробництва: «аптечка» завершена (скорочення — наука не чекається)
+    // гейт виробництва: «гель» завершено (скорочення — наука не чекається)
     p.research.completed.push('medkit');
     orderItem(p.econ, p.workshop, p.research, 'medkit');
     orderItem(p.econ, p.workshop, p.research, 'medkit');
@@ -447,7 +447,7 @@ describe('save: цех (П11.3, ADR-0026)', () => {
       advanceTime(p.geo, 1);
       workshopTick(p.workshop);
     }
-    // одна аптечка здана, друга в роботі
+    // один гель зданий, другий в роботі
     expect(p.workshop.store['medkit']).toBe(1);
     expect(p.workshop.queue.length).toBe(1);
     const restored = deserializeParty(serializeParty(p, 'T'));

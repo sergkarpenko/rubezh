@@ -1,0 +1,121 @@
+// e2e/pilots.scenario.ts
+// п59.5 (Т.584, ADR-0314 п. 1–5, 17–19, EARS 3–5; ADR-0315): пілоти й бронеплити в справжньому браузері.
+// Стан — нова партія (сід за замовчуванням), сейв правиться між «Зберегти» і «Завантажити» (як e2e/hangar.scenario.ts):
+// - звання за збиті з сейва: 2 — Курсант «2 / 3», 8 — Ас ★★ «8 / 15», 17 — Легенда ★★★ «збито 17» без «/ M», смуга
+//   до звання — частка шляху від порогу поточного звання (ADR-0314 п. 19);
+// - сейв v8 без пілотів (EARS 3): кожна машина — Курсант без збитих, позивний від сіду й id (№1 — як у нової партії,
+//   три машини — три різні);
+// - бронеплити (EARS 5, ADR-0315): «Встановити бронеплити» на цілій машині — HP 6/6, склад 0, кнопка «Зняти плити»;
+//   «Зняти плити» — HP 4/4, склад 1; на пошкодженій — кнопка вимкнена з причиною.
+import { expect, test, type Page } from '@playwright/test';
+
+function watchErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(String(error)));
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.location().url.endsWith('/favicon.ico')) errors.push(message.text());
+  });
+  return errors;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Raw = { version: number; state: Record<string, any> };
+
+// Нова партія → сейв у слот 1 → три машини (копії №1) з правкою → завантаження; повертає позивний пілота №1.
+async function partyWith(page: Page, edit: (raw: Raw) => void): Promise<string> {
+  await page.addInitScript(() => {
+    localStorage.setItem('rubezh.settings.story', 'off');
+    localStorage.setItem('rubezh.settings.tutorial', 'off');
+  });
+  await page.goto('./');
+  const helpClose = page.locator('#btn-help-close');
+  if (await helpClose.isVisible()) await helpClose.click();
+  await page.locator('#btn-start-new').click();
+  await page.locator('#btn-new-game-start').click();
+  await expect(page.locator('#geo-panel')).toBeVisible();
+  const text = await page.evaluate(() => {
+    (document.getElementById('btn-menu') as HTMLButtonElement).click();
+    (document.getElementById('btn-menu-save') as HTMLButtonElement).click();
+    (document.getElementById('btn-save-1') as HTMLButtonElement).click();
+    return localStorage.getItem('rubezh.save.1')!;
+  });
+  const raw = JSON.parse(text) as Raw;
+  const f0 = raw.state.intercept.fighters[0];
+  raw.state.intercept.fighters = [
+    f0,
+    { ...f0, id: 2, region: 'east', pilot: { ...f0.pilot } },
+    { ...f0, id: 3, region: 'south', pilot: { ...f0.pilot } },
+  ];
+  const callsign = f0.pilot.callsign as string; // до правки: v8 прибирає pilot
+  edit(raw);
+  await page.evaluate((data) => {
+    localStorage.setItem('rubezh.save.1', data);
+    (document.getElementById('btn-load-1') as HTMLButtonElement).click();
+    document.getElementById('btn-save-close')?.click();
+  }, JSON.stringify(raw));
+  await expect(page.locator('#save-dialog')).toBeHidden();
+  await expect(page.locator('#fighter .fighter-card')).toHaveCount(3);
+  return callsign;
+}
+
+test.use({ viewport: { width: 1366, height: 768 } });
+
+test('п59.5: звання пілотів зі збитих — Курсант, Ас, Легенда; смуга до звання', async ({ page }) => {
+  const errors = watchErrors(page);
+  await partyWith(page, (raw) => {
+    const fs = raw.state.intercept.fighters;
+    fs[0].pilot.downed = 2;
+    fs[1].pilot.downed = 8;
+    fs[2].pilot.downed = 17;
+  });
+  await expect(page.locator('#fighter .fc-rank')).toHaveText(['Курсант · збито 2 / 3', 'Ас · збито 8 / 15', 'Легенда · збито 17']);
+  await expect(page.locator('#fighter .fc-stars')).toHaveText(['☆☆☆', '★★☆', '★★★']);
+  expect(await page.locator('#fighter .fc-stars').evaluateAll((ss) => ss.map((x) => x.getAttribute('aria-label')))).toEqual([
+    'Курсант',
+    'Ас',
+    'Легенда',
+  ]);
+  // смуга: 2 з 3 — 67 %, Ас на порозі 8 — 0 %, Легенда — повна
+  const widths = await page.locator('#fighter .fc-xp i').evaluateAll((is) => is.map((i) => (i as HTMLElement).style.width));
+  expect(widths).toEqual(['67%', '0%', '100%']);
+  expect(errors, `помилки сторінки: ${errors.join(' | ')}`).toEqual([]);
+});
+
+test('п59.5: сейв v8 без пілотів — Курсанти без збитих, позивні як у нової партії', async ({ page }) => {
+  const errors = watchErrors(page);
+  const first = await partyWith(page, (raw) => {
+    raw.version = 8;
+    for (const f of raw.state.intercept.fighters) {
+      delete f.pilot;
+      delete f.armorPlates;
+    }
+  });
+  await expect(page.locator('#fighter .fc-rank')).toHaveText(Array(3).fill('Курсант · збито 0 / 3'));
+  // №1 — той самий позивний, що в нової партії (від сіду й id); копії №2 і №3 дістали свої — три різні
+  const calls = await page.locator('#fighter .fc-call').allTextContents();
+  expect(calls[0]).toBe('«' + first + '» ☆☆☆');
+  expect(new Set(calls).size, 'три машини — три різні позивні').toBe(3);
+  expect(errors, `помилки сторінки: ${errors.join(' | ')}`).toEqual([]);
+});
+
+test('п59.5: бронеплити — встановити на цілу машину (6/6), зняти назад на склад; пошкоджена — вимкнено', async ({ page }) => {
+  const errors = watchErrors(page);
+  await partyWith(page, (raw) => {
+    raw.state.intercept.fighters[1].hp = 2;
+    raw.state.workshop.store['armor-plates'] = 1;
+  });
+  const hp = (n: number): Promise<string> =>
+    page.locator(`#fighter-card-${n} .fc-hp`).evaluate((h) => h.querySelectorAll('s.on').length + '/' + h.children.length);
+  await expect(page.locator('#fighter-card-2 #btn-plates-install-2')).toBeDisabled(); // ADR-0315: лише на цілій
+  await page.locator('#fighter-card-1 #btn-plates-install').click();
+  await expect(page.locator('#fighter-card-1 #btn-plates-remove')).toHaveAttribute('aria-label', 'Зняти плити');
+  await expect(page.locator('#fighter-card-1 #btn-plates-remove')).toHaveAttribute('aria-pressed', 'true');
+  expect(await hp(1)).toBe('6/6');
+  // склад порожній — у картках №2 і №3 кнопки «Плити» немає
+  await expect(page.locator('#fighter-card-3 #btn-plates-install-3')).toHaveCount(0);
+  await page.locator('#fighter-card-1 #btn-plates-remove').click();
+  await expect(page.locator('#fighter-card-1 #btn-plates-install')).toHaveAttribute('aria-pressed', 'false');
+  expect(await hp(1)).toBe('4/4');
+  await expect(page.locator('#fighter-card-3 #btn-plates-install-3')).toBeEnabled();
+  expect(errors, `помилки сторінки: ${errors.join(' | ')}`).toEqual([]);
+});

@@ -295,7 +295,7 @@ const ui: BattleUIState = {
   battleResult: null,
   selectedId: null, // вибраний солдат
   fireMode: null, // «зведений» режим пострілу
-  itemMode: null, // П11.6: «зведений» витратник — аптечка/граната
+  itemMode: null, // П11.6: «зведений» витратник — гель/граната
   hoverPath: null, // прев'ю шляху під курсором
   hoverAp: 0,
   tapCell: null, // ADR-0027 (П6.4): клітинка першого тапу — повторний тап у неї робить хід
