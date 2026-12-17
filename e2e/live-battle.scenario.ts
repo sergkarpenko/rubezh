@@ -10,6 +10,7 @@
 // правил чи ШІ валить гейт, а не тягне очікування за собою. Гру не змінює.
 import { expect, test, type Page } from '@playwright/test';
 import type { Unit, Vec2 } from '../src/core/combat';
+import { GATE_MAP } from '../src/core/assault';
 import { missionBonus } from '../src/core/economy';
 import { MISSION_MAP_H, MISSION_MAP_W } from '../src/core/mission';
 import { UNIT_TORSO_DY } from '../src/core/render-core';
@@ -304,5 +305,24 @@ test('п43.4: покликаний ворог з’являється з роз�
     'видима поява на ході ' + turn
   ).toBe(true);
   await expect.poll(async () => (await readFx(page)).rift, { message: 'обвід розриву появи' }).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});
+
+// Вада власника 17.12.2026 («Перед Брамою»): мапа фіналу 24×24, а буфер канви лишався 960×960 (20 клітинок) — демони
+// за 20-м рядком і стовпчиком ходили поза видимим полем. Буфер — під розмір мапи, вид — «усе поле», канва на екрані
+// не більша, ніж була.
+test('Брама 24×24: уся мапа в канві бою', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await openScenario(page, 'gate');
+  await page.locator('#btn-gate').click();
+  await page.locator('#btn-deploy').click();
+  await expect(page.locator('#battle-panel')).toBeVisible();
+  const cv = page.locator('#battle');
+  await expect(cv).toHaveJSProperty('width', GATE_MAP * BCELL);
+  await expect(cv).toHaveJSProperty('height', GATE_MAP * BCELL);
+  await expect(cv).toHaveAttribute('data-view', '1,0,0');
+  const css = await cv.evaluate((c) => c.clientWidth);
+  expect(css, 'канва на екрані не ширша за 960 px').toBeLessThanOrEqual(960);
   expect(errors).toEqual([]);
 });
