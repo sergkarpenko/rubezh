@@ -2,7 +2,8 @@
 // п. 2; Supersedes ADR-0307 п. 3, 8, 9 — висувну панель з ручкою прибрано): поза колонкою ≥ 1280 px і 8:5 журнал у бою
 // схований і відкривається вікном поверх гри — кнопкою «Журнал» у стрічці бою, значком у шапці чи клавішею L; вікно — у
 // межах вікна браузера, «✕» зверху, «✕» і Esc закривають (фокус — на кнопку, що відкривала). На 1366 × 768 — колонка
-// праворуч, як до п58.3; вужче вікно посеред бою — колонка ховається, з'являється кнопка «Журнал».
+// праворуч, як до п58.3; вужче вікно посеред бою — колонка ховається. Т.577: кнопка «Журнал» у стрічці — лише на телефоні
+// (шапку прокручено за край), інакше журнал відкриває значок у шапці — одна кнопка.
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { TICK_MINUTES } from '../src/core/geo';
@@ -128,11 +129,12 @@ for (const win of WINDOWS) {
         await page.locator('#btn-log-expand').click();
         await expect(page.locator('body')).not.toHaveClass(/log-modal/);
         await expect(journal, `${label}: знову колонка`).toBeVisible();
-        // аудит PR #994: вікно вужчає посеред бою — колонка ховається, з'являється «Журнал»; ширшає — знову колонка
+        // аудит PR #994: вікно вужчає посеред бою — колонка ховається, журнал відкриває значок у шапці (Т.577: другої
+        // кнопки в стрічці немає); ширшає — знову колонка
         await page.setViewportSize({ width: 1100, height: 768 });
-        await expect(btn, '1100 × 768: кнопка «Журнал»').toBeVisible();
+        await expect(btn, '1100 × 768: другої кнопки журналу немає').toBeHidden();
         await expect(journal, '1100 × 768: журнал схований').toBeHidden();
-        await btn.click();
+        await page.locator('#btn-log').click();
         await expectWindow(page, '1100 × 768');
         await page.keyboard.press('Escape');
         await expect(journal).toBeHidden();
@@ -144,8 +146,20 @@ for (const win of WINDOWS) {
         return;
       }
 
-      // поза колонкою: журнал схований, кнопка «Журнал» у стрічці бою — у вікні, ціль 44 px
+      // поза колонкою: журнал схований; Т.577 (фідбек власника «дві кнопки журналу в бою») — кнопка «Журнал» у стрічці
+      // лише на телефоні, де шапку прокручено за край; на iPad шапка видна — стрічка без кнопки, вхід — значок у шапці
       await expect(journal, `${label}: у бою журнал схований`).toBeHidden();
+      if (win.width >= 600 && win.height > 480) {
+        await expect(btn, `${label}: друга кнопка журналу в стрічці`).toBeHidden();
+        await expect(page.locator('#btn-log')).toBeInViewport();
+        await tap('#btn-log');
+        await expectWindow(page, `${label}, значок`);
+        await tap('#btn-log-expand');
+        await expect(journal).toBeHidden();
+        await expect(page.locator('#btn-log')).toBeFocused();
+        expect(errors, `${label}: помилок сторінки немає`).toEqual([]);
+        return;
+      }
       await expect(btn).toBeVisible();
       await btn.scrollIntoViewIfNeeded();
       const b = (await btn.boundingBox())!;
