@@ -2050,7 +2050,7 @@ test('Т.61: екран перемоги і рядок-пояснення ста
   });
 
   await test.step('Т.94: малі й низькі вікна без банера — нічого не накрито, усе у вікні, без прокрутки', async () => {
-    // вище за 760 px — розкладка П14.7 без змін: меню на 48 px над низом екрана з відступом 16 px
+    // з мишею вище за 760 px — розкладка П14.7 без змін: меню на 48 px над низом екрана з відступом 16 px
     await page.setViewportSize({ width: 1366, height: 768 });
     const menuBottom = await page.locator('#start-screen .start-menu').evaluate((e) => e.getBoundingClientRect().bottom);
     expect(menuBottom, '1366 × 768: меню не на місці П14.7').toBe(768 - 64);
@@ -2153,14 +2153,16 @@ test('Т.164: стартовий екран без ассета логотипа
   expect(errors.length, 'помилки сторінки поза перерваним логотипом: ' + errors.join(' | ')).toBe(failed.length);
 });
 
-// #1013 (iPad з ярлика, PWA): без панелей Safari вікно iPad вище за 760 px — на дотику стовпчик Т.94 до 860 px,
+// #1013 (iPad з ярлика, PWA): без панелей Safari вікно iPad вище за 760 px — на дотику стовпчик Т.94 до 900 px,
 // а вище меню стоїть над рядком версії з прапорцями (ціль 44 px); перевірка Т.94 — нічого не накрито, усе у вікні
 test.describe('#1013: стартовий екран на дотику — iPad з ярлика', () => {
   test.use({ hasTouch: true });
   for (const size of [
     { width: 1210, height: 834 }, // iPad Pro 11″, альбом
     { width: 1180, height: 820 }, // iPad Air, альбом
-    { width: 1194, height: 860 },
+    { width: 1194, height: 880 },
+    { width: 1194, height: 901 }, // аудит PR #1014: над порогом — абсолютна сітка з меню над рядком версії
+    { width: 390, height: 844 }, // iPhone з ярлика, портрет
     { width: 834, height: 1210 }, // портрет
     { width: 1376, height: 1032 }, // iPad Pro 13″, альбом
   ])
@@ -2180,6 +2182,12 @@ test.describe('#1013: стартовий екран на дотику — iPad �
       });
       expect(gap.tagline, 'підпис притиснуто до «Нової партії»').toBeGreaterThanOrEqual(7.5);
       expect(gap.version, 'рядок версії притиснуто до «Як грати»').toBeGreaterThanOrEqual(7.5);
+      // банер невдалого «Продовжити» (Т.93) — теж нічого не накриває
+      await page.locator('#start-note').evaluate((n) => {
+        n.textContent = 'Не вдалося завантажити збереження. Почніть нову гру.';
+        n.classList.remove('hidden');
+      });
+      await t94Layout(page, '#1013 з банером ' + size.width + ' × ' + size.height);
     });
 });
 
