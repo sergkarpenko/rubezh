@@ -2153,6 +2153,36 @@ test('Т.164: стартовий екран без ассета логотипа
   expect(errors.length, 'помилки сторінки поза перерваним логотипом: ' + errors.join(' | ')).toBe(failed.length);
 });
 
+// #1013 (iPad з ярлика, PWA): без панелей Safari вікно iPad вище за 760 px — на дотику стовпчик Т.94 до 860 px,
+// а вище меню стоїть над рядком версії з прапорцями (ціль 44 px); перевірка Т.94 — нічого не накрито, усе у вікні
+test.describe('#1013: стартовий екран на дотику — iPad з ярлика', () => {
+  test.use({ hasTouch: true });
+  for (const size of [
+    { width: 1210, height: 834 }, // iPad Pro 11″, альбом
+    { width: 1180, height: 820 }, // iPad Air, альбом
+    { width: 1194, height: 860 },
+    { width: 834, height: 1210 }, // портрет
+    { width: 1376, height: 1032 }, // iPad Pro 13″, альбом
+  ])
+    test(size.width + ' × ' + size.height, async ({ page }) => {
+      await page.setViewportSize(size);
+      await page.goto('./');
+      const helpClose = page.locator('#btn-help-close');
+      if (await helpClose.isVisible()) await helpClose.click();
+      await expect(page.locator('#start-screen')).toBeVisible();
+      await t94Layout(page, '#1013 ' + size.width + ' × ' + size.height);
+      const gap = await page.evaluate(() => {
+        const r = (q: string): DOMRect => document.querySelector(q)!.getBoundingClientRect();
+        return {
+          tagline: r('#btn-start-new').top - r('.start-tagline').bottom,
+          version: r('.start-version').top - r('#btn-start-help').bottom,
+        };
+      });
+      expect(gap.tagline, 'підпис притиснуто до «Нової партії»').toBeGreaterThanOrEqual(7.5);
+      expect(gap.version, 'рядок версії притиснуто до «Як грати»').toBeGreaterThanOrEqual(7.5);
+    });
+});
+
 // Т.361 (фідбек власника 07.12.2026): перший кадр — стартовий екран, а не гра під ним. Скрипт гри
 // перервано — видно лише розмітку index.html: шапка й мапа приховані, стартовий екран показано.
 test('Т.361: до запуску скрипту — стартовий екран, шапки й мапи гри не видно', async ({ page }) => {
