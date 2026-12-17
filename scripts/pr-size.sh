@@ -1,11 +1,17 @@
 #!/bin/sh
-# scripts/pr-size.sh <base> <head> — розмір PR за ADR-0036/0061/0069 (ADR-0077).
+# scripts/pr-size.sh <base> <head> — розмір PR за ADR-0036/0061/0069 (ADR-0077, ADR-0312).
 #
-# Рахує рядки зміни (додані + видалені) у дифі <base>...<head> (від merge-base)
+# Рахує рядки зміни коду (додані + видалені) у дифі <base>...<head> (від merge-base)
 # і порівнює з лімітом 500. У підрахунок НЕ входять:
 #   - документація: docs/**, *.md            (ADR-0036: docs — без обмежень)
 #   - ассети: assets/** і будь-які бінарні   (ADR-0069: ліміти лише для коду)
 #   - package-lock.json                      (генерований файл)
+#   - тести: *.test.ts, e2e/**               (ADR-0312)
+#   - словники перекладу: src/ui/i18n/**     (ADR-0312; сам src/ui/i18n.ts — код)
+#   - перенесені й зсунуті рядки коду        (ADR-0312): блок, що зник в одному
+#     місці коду й з'явився в іншому (git diff --color-moved=blocks, відступ не
+#     важить), і зміни лише пробілів (git diff -w). Перенесення шукається лише між
+#     файлами, що рахуються: рядки з тесту чи словника, що стали кодом, — рахуються.
 # Плановане відхилення (ADR-0061): PR_SIZE_DEVIATION=true — перевищення не валить
 # перевірку, лише друкується. У CI прапорець = мітка `size-deviation` на PR.
 #
@@ -75,6 +81,9 @@ self_test() {
     echo base > assets/a.png
     echo base > package-lock.json
     seq 10 > src/a.ts
+    # блок для перенесень (ADR-0312): у git --color-moved=blocks — від 20 літер і цифр
+    printf 'export function alpha(value: number): number {\n    const doubled = value * 2 + 1;\n    return doubled;\n}\n' > src/mv.ts
+    cp src/mv.ts src/t.test.ts
     git add -A
     git commit -q -m base
     S='sh "$script"'
@@ -101,6 +110,29 @@ self_test() {
     st_case 'диф від merge-base' 0 \
         'git checkout -q -B side main; seq 20 > src/m.ts; git add -A; git commit -q -m side; git checkout -q work; echo x >> docs/r.md' \
         "$S side work" 'Разом у підрахунку: 0 рядків'
+
+    # тести, словники, перенесені й зсунуті рядки (ADR-0312)
+    st_case 'тести й e2e' 0 'mkdir -p e2e src/ui; echo x > src/n.test.ts; echo x >> src/t.test.ts; echo x > e2e/s.ts' \
+        "$S main work" 'Разом у підрахунку: 0 рядків (ліміт 500); поза підрахунком файлів: 3'
+    st_case 'словники — поза, i18n.ts — код' 0 'mkdir -p src/ui/i18n/uk; echo x > src/ui/i18n/uk/a.ts; echo x > src/ui/i18n.ts' \
+        "$S main work" 'Разом у підрахунку: 1 рядків (ліміт 500); поза підрахунком файлів: 1'
+    st_case 'файл зі «test» у назві — код' 0 'echo x > src/test.ts; echo x > src/a.tests.ts' "$S main work" \
+        'Разом у підрахунку: 2 рядків'
+    st_case 'перенесення в інший файл' 0 'git mv src/mv.ts src/moved.ts' "$S main work" \
+        'Разом у підрахунку: 0 рядків (ліміт 500); поза підрахунком файлів: 0 (docs, *.md, assets, тести, словники, бінарні, lockfile); перенесених і зсунутих рядків коду не враховано: 8'
+    st_case 'перенесення з відступом' 0 \
+        '{ echo "if (on) {"; sed "s/^/    /" src/mv.ts; echo "}"; } > src/b.ts; rm src/mv.ts' "$S main work" \
+        'Разом у підрахунку: 2 рядків (ліміт 500); поза підрахунком файлів: 0 (docs, *.md, assets, тести, словники, бінарні, lockfile); перенесених і зсунутих рядків коду не враховано: 8'
+    st_case 'лише пробіли' 0 "sed -i.bak 's/value \\* 2/value  *  2/' src/mv.ts; rm src/mv.ts.bak" "$S main work" \
+        'Разом у підрахунку: 0 рядків (ліміт 500); поза підрахунком файлів: 0 (docs, *.md, assets, тести, словники, бінарні, lockfile); перенесених і зсунутих рядків коду не враховано: 2'
+    st_case 'з тесту в код — рахується' 0 'cp src/t.test.ts src/c.ts; : > src/t.test.ts' "$S main work" \
+        'Разом у підрахунку: 4 рядків (ліміт 500); поза підрахунком файлів: 1'
+    st_case 'видалений файл коду' 0 'git rm -q src/mv.ts' "$S main work" '      4  src/mv.ts'
+    st_case 'шлях із пробілом' 0 'echo x > "src/a b.ts"' "$S main work" '      1  src/a b.ts'
+    st_case 'перенесення з підтеки' 0 'git mv src/mv.ts src/moved.ts; echo x >> src/a.ts' "(cd docs && $S main work)" \
+        'Разом у підрахунку: 1 рядків (ліміт 500); поза підрахунком файлів: 0 (docs, *.md, assets, тести, словники, бінарні, lockfile); перенесених і зсунутих рядків коду не враховано: 8'
+    st_case 'новий код понад ліміт з перенесенням' 1 'git mv src/mv.ts src/moved.ts; seq 6 > src/b.ts' \
+        "PR_SIZE_LIMIT=5 $S main work" '[FAIL] PR перевищує ліміт ADR-0036: 6 рядків коду' '[OK]'
 
     # ліміт і відхилення
     st_case 'ліміт 500 — рівно' 0 'seq 500 > src/big.ts' "$S main work" '[OK] У межах ліміту'
@@ -174,11 +206,59 @@ if ! git merge-base "$BASE" "$HEAD" >/dev/null 2>&1; then
 fi
 
 # Диф — окремим кроком: код виходу присвоєння = код git, set -e його не губить.
-if ! NUMSTAT="$(git -c core.quotepath=off diff --numstat "$BASE...$HEAD")"; then
+# --no-renames: перейменований файл — видалений + новий; його рядки знайде пошук
+# перенесень нижче. Опції, що їх може змінити конфіг git, задано явно.
+if ! NUMSTAT="$(git -c core.quotepath=off diff --no-ext-diff --no-renames --no-relative \
+    --numstat "$BASE...$HEAD")"; then
     fail_git "git diff $BASE...$HEAD завершився з помилкою — розмір не пораховано."
 fi
 
+# Рядки коду без перенесених і зсунутих (ADR-0312): кольоровий диф із позначкою
+# перенесень, у кожного виду рядка — свій колір: червоний (31) і зелений (32) —
+# справжні зміни, синій (34) і блакитний (36) — перенесені блоки; зміни лише
+# пробілів -w прибирає зовсім. Шляхи поза підрахунком виключено pathspec, щоб
+# перенесенням не вважалось те, що прийшло з тестів, словників чи документів;
+# що виключення збігаються з правилами awk нижче, звіряє самоперевірка.
+if ! PATCH="$(git -c core.quotepath=off \
+    -c color.diff.old=red -c color.diff.new=green \
+    -c color.diff.oldMoved=blue -c color.diff.newMoved=cyan \
+    -c color.diff.oldMovedAlternative=blue -c color.diff.newMovedAlternative=cyan \
+    -c color.diff.meta=normal -c color.diff.frag=normal -c color.diff.context=normal \
+    -c color.diff.func=normal -c color.diff.commit=normal \
+    diff --no-ext-diff --no-renames --no-relative --src-prefix=a/ --dst-prefix=b/ \
+    --color=always --color-moved=blocks --color-moved-ws=allow-indentation-change \
+    --ws-error-highlight=none -w "$BASE...$HEAD" -- ':(top)' \
+    ':(top,exclude)docs' ':(top,exclude)assets' ':(top,exclude)e2e' ':(top,exclude)src/ui/i18n' \
+    ':(top,exclude)package-lock.json' ':(top,exclude,glob)**/*.md' ':(top,exclude,glob)**/*.test.ts')"; then
+    fail_git "git diff $BASE...$HEAD завершився з помилкою — розмір не пораховано."
+fi
+
+COUNTS="$(mktemp)"
+trap 'rm -f "$COUNTS"' EXIT
+# Шлях файла — з рядків «--- a/…» і «+++ b/…» (заголовки без кольору; рядки
+# вмісту завжди з кольором), без хвоста «ESC[m» і табуляції після шляху з пробілом.
+printf '%s\n' "$PATCH" | awk -v esc="$(printf '\033')" '
+    function strip(p,   i) {
+        i = index(p, esc); if (i) p = substr(p, 1, i - 1)
+        sub(/\t$/, "", p)
+        return p
+    }
+    /^--- / { minus = strip(substr($0, 7)); next }
+    /^\+\+\+ / {
+        file = ($0 ~ /^\+\+\+ b\//) ? strip(substr($0, 7)) : minus
+        next
+    }
+    {
+        head = substr($0, 1, 6)
+        if (head == esc "[31m-" || head == esc "[32m+") n[file]++
+    }
+    # перший рядок — порожній шлях: без нього за порожнього файла умова FNR == NR
+    # нижче відібрала б і рядки numstat
+    END { printf "\t0\n"; for (f in n) printf "%s\t%d\n", f, n[f] }
+' > "$COUNTS"
+
 REPORT="$(printf '%s\n' "$NUMSTAT" | awk -F'\t' '
+    FNR == NR { counted[$1] = $2; next }                        # рядки без перенесених
         NF < 3 { next }                                         # порожній диф
     {
         path = $3
@@ -186,22 +266,29 @@ REPORT="$(printf '%s\n' "$NUMSTAT" | awk -F'\t' '
         if (path ~ /^docs\// || path ~ /\.md$/) { skipped++; next }
         if (path ~ /^assets\//) { skipped++; next }
         if (path == "package-lock.json") { skipped++; next }
-        lines = $1 + $2
+        if (path ~ /\.test\.ts$/ || path ~ /^e2e\//) { skipped++; next }
+        if (path ~ /^src\/ui\/i18n\//) { skipped++; next }
+        raw = $1 + $2
+        lines = (path in counted) ? counted[path] + 0 : 0
+        if (lines > raw) lines = raw                            # диф -w інколи довший
         total += lines
-        printf "  %5d  %s\n", lines, path
+        moved += raw - lines
+        if (lines > 0) printf "  %5d  %s\n", lines, path
     }
     END {
         printf "TOTAL %d\n", total + 0
         printf "SKIPPED %d\n", skipped + 0
+        printf "MOVED %d\n", moved + 0
     }
-')"
+' "$COUNTS" -)"
 
 TOTAL="$(printf '%s\n' "$REPORT" | awk '$1 == "TOTAL" { print $2 }')"
 SKIPPED="$(printf '%s\n' "$REPORT" | awk '$1 == "SKIPPED" { print $2 }')"
+MOVED="$(printf '%s\n' "$REPORT" | awk '$1 == "MOVED" { print $2 }')"
 
-echo "Розмір PR (ADR-0036/0061/0069/0077): $BASE...$HEAD"
-printf '%s\n' "$REPORT" | grep -v -E '^(TOTAL|SKIPPED) ' || true
-echo "Разом у підрахунку: $TOTAL рядків (ліміт $LIMIT); поза підрахунком файлів: $SKIPPED (docs, *.md, assets, бінарні, lockfile)"
+echo "Розмір PR (ADR-0036/0061/0069/0077/0312): $BASE...$HEAD"
+printf '%s\n' "$REPORT" | grep -v -E '^(TOTAL|SKIPPED|MOVED) ' || true
+echo "Разом у підрахунку: $TOTAL рядків (ліміт $LIMIT); поза підрахунком файлів: $SKIPPED (docs, *.md, assets, тести, словники, бінарні, lockfile); перенесених і зсунутих рядків коду не враховано: $MOVED"
 
 if [ "$TOTAL" -le "$LIMIT" ]; then
     echo "[OK] У межах ліміту"
