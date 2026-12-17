@@ -387,6 +387,7 @@ export interface MoveAnim extends CalmFlag {
   // п31.6 (Т.331; 284 (а)): хід привида, ще невидимого в мить ходу (розкрився пізніше в тій самій пачці), — кадри
   // лише там, де його видно (впритул до бійця, `veiledSeen`), а не весь шлях за станом після пачки
   veiled?: true;
+  still?: true; // п58.4 (ADR-0307 п. 5): тумблер «Анімація» вимкнено — без погойдування
   dur: number;
   start: number | null;
 }
@@ -451,6 +452,7 @@ export function appearSparkOffset(at: Vec2, i: number, t: number): { dx: number;
 export function quietFx(a: Anim): Anim {
   if (a.kind === 'appear') return calmAnim(a);
   if (a.kind === 'tracer') return { ...a, still: true };
+  if (a.kind === 'move' || a.kind === 'death') return { ...a, still: true }; // п58.4 (ADR-0307): без погойдування й падіння
   if (a.kind === 'dnum' && a.miss === true) return calmAnim(a); // аудит PR #810: «промах» — на місці
   return a;
 }
@@ -463,6 +465,7 @@ export interface DeathAnim extends CalmFlag {
   enemyKind?: EnemyKind; // п17.5: тип загиблого ворога — ряд атласа (без поля — демон)
   turret?: boolean; // п18.5 (ADR-0157, аудит PR #516): загибла турель — силует кодом, не кадр оперативника
   figure?: UnitFigure; // п23.6 (ADR-0197): загиблий цивільний чи знищений якір — свій силует
+  still?: true; // п58.4 (ADR-0307 п. 4): тумблер «Анімація» вимкнено — без падіння, лише розсипається
   dur: number;
   start: number | null;
 }
@@ -788,6 +791,78 @@ export function moveAnimPos(a: MoveAnim, t: number, cell: number): { cx: number;
   const x = pts[i].x + (pts[i + 1].x - pts[i].x) * f;
   const y = pts[i].y + (pts[i + 1].y - pts[i].y) * f;
   return { cx: x * cell + cell / 2, cy: y * cell + cell / 2 };
+}
+
+// п58.4 (ADR-0307 п. 5, 11): плавний хід за той самий час — розгін на першій клітинці і гальмування на останній
+// (на шляху з однієї клітинки — по половині). Швидкість на краях — MOVE_EDGE_SPEED від крейсерської, між ними —
+// стала; крейсерська швидкість підібрана так, щоб увесь шлях ішов рівно dur (MOVE_MS_PER_CELL незмінний).
+// Повертає прогрес уздовж шляху 0..1 для moveAnimPos / moveFacing; «менше руху» — як було (поява в цілі).
+export const MOVE_EDGE_SPEED = 0.35;
+export function movePathT(a: Pick<MoveAnim, 'path' | 'calm'>, t: number): number {
+  const n = a.path.length - 1;
+  if (a.calm === true || n < 1 || t <= 0) return Math.max(0, Math.min(1, t));
+  if (t >= 1) return 1;
+  const s = MOVE_EDGE_SPEED;
+  const ramp = Math.min(1, n / 2); // клітинок розгону (і гальмування)
+  const v = n - 2 * ramp + (4 * ramp) / (1 + s); // крейсерська швидкість, клітинок на весь хід
+  const ta = (2 * ramp) / ((1 + s) * v); // частка часу розгону
+  const acc = ((1 - s) * v) / ta;
+  const run = (x: number): number => s * v * x + (acc * x * x) / 2; // шлях розгону за час x
+  let d: number;
+  if (t < ta) d = run(t);
+  else if (t > 1 - ta) d = n - run(1 - t);
+  else d = ramp + v * (t - ta);
+  return Math.max(0, Math.min(1, d / n));
+}
+
+// п58.4 (ADR-0307 п. 5, 11): цикл кроку з чотирьох фаз на дві клітинки — крок (walk1) — стійка — крок (walk2) —
+// стійка, по WALK_PHASE_MS; фаза — від часу ходу, тож на кадрі 50 мс фаза не застигає і не стрибає назад.
+export const WALK_PHASE_MS = MOVE_MS_PER_CELL / 2;
+export function walkPhase(elapsedMs: number): 0 | 1 | 2 | 3 {
+  return (Math.floor(Math.max(0, elapsedMs) / WALK_PHASE_MS) % 4) as 0 | 1 | 2 | 3;
+}
+// Кадр атласа фази: 1 — walk1, 2 — walk2, undefined — стійка
+export function walkStep(phase: 0 | 1 | 2 | 3): 1 | 2 | undefined {
+  return phase === 0 ? 1 : phase === 2 ? 2 : undefined;
+}
+// Погойдування: фігура підіймається на стійці й опускається на кроці, до WALK_BOB_PX (ціле, px); на початку й наприкінці
+// ходу амплітуда сходить до 0 (k — прогрес шляху), тож боєць стає на клітинку без стрибка. Тінь лишається на підлозі.
+export const WALK_BOB_PX = 2;
+export function walkBob(elapsedMs: number, k: number): number {
+  const env = Math.max(0, Math.min(1, 4 * k, 4 * (1 - k)));
+  const wave = 0.5 - 0.5 * Math.cos((2 * Math.PI * (elapsedMs - WALK_PHASE_MS / 2)) / MOVE_MS_PER_CELL);
+  return Math.round(WALK_BOB_PX * wave * env);
+}
+
+// п58.4 (ADR-0307 п. 4, 11): відсмик цілі при влучанні — від стрільця на FLINCH_PX у першій чверті фази влучання,
+// далі повертається; лише фігура (кільце й тінь на місці). Промах, «менше руху» і вимкнений тумблер «Анімація» — 0.
+// Складається з тряски канви (SHAKE_PX), а не заміняє її.
+export const FLINCH_PX = 3;
+export function flinchOffset(a: TracerAnim, t: number): { dx: number; dy: number } {
+  const share = tracerShare(a);
+  if (!a.hit || a.calm === true || a.still === true || t <= share || t >= 1) return { dx: 0, dy: 0 };
+  const f = (t - share) / (1 - share);
+  const k = f < 0.25 ? f / 0.25 : (1 - f) / 0.75;
+  const vx = a.to.x - a.from.x;
+  const vy = a.to.y - a.from.y;
+  const len = Math.hypot(vx, vy);
+  if (len === 0) return { dx: 0, dy: 0 };
+  // + 0 нормалізує -0 (той самий прийом, що shakeOffset)
+  return { dx: Math.round((FLINCH_PX * k * vx) / len) + 0, dy: Math.round((FLINCH_PX * k * vy) / len) + 0 };
+}
+
+// п58.4 (ADR-0307 п. 4, 11): смерть — спершу падає (перші DEATH_FALL_SHARE часу: стоїть і валиться назад з
+// прискоренням до DEATH_FALL_RAD), далі кадр «лежить» розсипається, як було; DEATH_MS незмінний.
+// tilt 0..1 — частка нахилу (−1, коли падіння вже скінчилось); dissolve — прогрес розсипання 0..1.
+export const DEATH_FALL_SHARE = 0.3;
+export const DEATH_FALL_RAD = 1.15;
+export function deathFall(a: Pick<DeathAnim, 'calm' | 'still'>, t: number): { tilt: number; dissolve: number } {
+  if (a.calm === true || a.still === true) return { tilt: -1, dissolve: t };
+  if (t < DEATH_FALL_SHARE) {
+    const p = Math.max(0, t) / DEATH_FALL_SHARE;
+    return { tilt: p * p, dissolve: 0 };
+  }
+  return { tilt: -1, dissolve: (t - DEATH_FALL_SHARE) / (1 - DEATH_FALL_SHARE) };
 }
 
 // п43.5 (Т.430, ADR-0282; фідбек власника 10.12.2026): напрям погляду бійця в ході — за відрізком шляху, яким він

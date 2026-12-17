@@ -46,6 +46,7 @@ import {
   BOOM_MS,
   BOOM_PARTICLES,
   DEATH_MS,
+  DEATH_FALL_SHARE,
   DNUM_MS,
   GEO_TRAIL_MS,
   IMPACT_MS,
@@ -92,6 +93,9 @@ import {
   makeMissAnim,
   pendingAppear,
   quietFx,
+  flinchOffset,
+  movePathT,
+  animT,
   type AppearAnim,
   type DNumAnim,
   type TracerAnim,
@@ -254,13 +258,13 @@ describe('render.frames: render.frames', () => {
       expect(a.dur).toBe(DEATH_MS);
       expect(a.at).toEqual({ x: 4, y: 7 });
       const { ctx, calls, sets } = animCtx();
-      drawAnimFrame(ctx, a, DEATH_MS / 2, 48, 8); // t = 0.5
+      drawAnimFrame(ctx, a, DEATH_MS / 2, 48, 8); // t = 0.5 — п58.4: падіння скінчилось, розсипання на (0,5 − 0,3) / 0,7
       const d = calls.find((c) => c.m === 'drawImage'); // прибульчик — піксельний спрайт
       expect(d).toBeDefined();
       expect((d!.args as number[])[1]).toBe(4 * 48 + 24 - 16);
       expect((d!.args as number[])[2]).toBe(7 * 48 + 24 - 16);
       const alphas = sets.filter((s) => s.p === 'globalAlpha').map((s) => s.v);
-      expect(alphas[0]).toBeCloseTo(0.7, 5); // 1 − 0,6 · t
+      expect(alphas[0]).toBeCloseTo(1 - 0.6 * ((0.5 - DEATH_FALL_SHARE) / (1 - DEATH_FALL_SHARE)), 5); // 1 − 0,6 · d
       expect(alphas[alphas.length - 1]).toBe(1);
       // маска смуг: clip між save/restore; на t = 0,5 частину смуг уже прибрано
       const strips = calls.filter((c) => c.m === 'rect');
@@ -273,13 +277,47 @@ describe('render.frames: render.frames', () => {
       expect(sets.some((x) => x.p === 'fillStyle' && x.v === '#ff2e88')).toBe(true);
     });
 
-    it('смерть на t = 0: кадр цілий (усі смуги), пилу ще немає', () => {
+    it('смерть на початку розсипання (кінець падіння, п58.4): кадр цілий (усі смуги), пилу ще немає', () => {
       const a = makeDeathAnim(unit('a1', 'alien', 4, 7));
       a.start = 0;
       const { ctx, calls } = animCtx();
-      drawAnimFrame(ctx, a, 0, 48, 8);
+      drawAnimFrame(ctx, a, DEATH_FALL_SHARE * DEATH_MS, 48, 8);
       expect(calls.filter((c) => c.m === 'rect')).toHaveLength(48 / DISSOLVE_STRIP);
       expect(calls.some((c) => c.m === 'fillRect' && (c.args as number[])[2] === 2)).toBe(false);
+    });
+
+    it('п58.4: смерть на t = 0 — ще стоїть, без маски смуг і пилу; тумблер «Анімація» вимкнено — одразу розсипається', () => {
+      const a = makeDeathAnim(unit('a1', 'alien', 4, 7));
+      a.start = 0;
+      const fall = animCtx();
+      drawAnimFrame(fall.ctx, a, 0, 48, 8);
+      expect(fall.calls.some((c) => c.m === 'clip')).toBe(false);
+      expect(fall.calls.some((c) => c.m === 'drawImage')).toBe(true);
+      const still = animCtx();
+      drawAnimFrame(still.ctx, quietFx(a), 0, 48, 8);
+      expect(still.calls.filter((c) => c.m === 'rect')).toHaveLength(48 / DISSOLVE_STRIP);
+    });
+
+    it('п58.4 (ADR-0307 п. 11, критерій 9а): черга анімацій не змінює стану бою й логу', () => {
+      const units = [unit('s1', 'player', 1, 1), unit('a1', 'alien', 4, 1)];
+      units[1]!.hp = 0;
+      const events: GameEvent[] = [
+        { type: 'move', unitId: 's1', from: { x: 0, y: 1 }, to: { x: 1, y: 1 } },
+        { type: 'shot', shooterId: 's1', targetId: 'a1', mode: 'snap', hit: true, damage: 5 } as GameEvent,
+        { type: 'death', unitId: 'a1', killerId: 's1' },
+      ];
+      const before = JSON.stringify({ units, events });
+      const anims = animsFromEvents(events, units);
+      expect(anims.map((a) => a.kind)).toEqual(expect.arrayContaining(['move', 'tracer', 'death']));
+      for (const a of [...anims, ...anims.map(quietFx)]) {
+        a.start = 0;
+        for (let now = 0; now <= a.dur; now += 25) {
+          drawAnimFrame(animCtx().ctx, a, now, 48, 8, 480, 480, a.kind === 'tracer' ? { side: 'player', flip: false } : undefined);
+          if (a.kind === 'tracer') flinchOffset(a, animT(a, now));
+          if (a.kind === 'move') movePathT(a, animT(a, now));
+        }
+      }
+      expect(JSON.stringify({ units, events })).toBe(before);
     });
 
     it('дозор: пульс-кільце кольору маркера дозору, що росте і гасне', () => {
@@ -1307,7 +1345,7 @@ describe('render.frames: render.p31-6', () => {
         expect(got.map((c) => c[0])).toEqual([TECHNOMANCER_ATLAS_ROW]);
         cols.add(got[0]![1]!);
       }
-      expect([...cols].sort()).toEqual([ATLAS_POSE_COL.walk, ATLAS_WALK2_COL]);
+      expect([...cols].sort()).toEqual([ATLAS_POSE_COL.idle, ATLAS_POSE_COL.walk, ATLAS_WALK2_COL]); // п58.4: між кроками — стійка
     });
   });
 

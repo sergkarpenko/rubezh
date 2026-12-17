@@ -150,6 +150,8 @@ import {
   animT,
   animsFromEvents,
   moveAnimPos,
+  movePathT,
+  flinchOffset,
   pendingAlienMoveStarts,
   pendingMoveStarts,
   pendingDeathStarts,
@@ -538,7 +540,7 @@ interface FrameAnims {
   pendingDeath: Map<string, Vec2>;
   shownHp: Map<string, number>;
   appearing: Set<string>;
-  flashOf: (u: Unit) => { flash: number } | Record<string, never>;
+  flashOf: (u: Unit) => { flash?: number; shift?: { dx: number; dy: number } };
 }
 
 // п53.11 (Т.513): що шар поля передає наступним шарам кадру
@@ -947,7 +949,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const margin = FOLLOW_MARGIN_CELLS * BCELL;
     const a = deps.anim.active();
     if (a !== null && a.kind === 'move' && a.unitId === id) {
-      const p = moveAnimPos(a, animT(a, deps.anim.now), BCELL);
+      const p = moveAnimPos(a, movePathT(a, animT(a, deps.anim.now)), BCELL);
       ui.view = followPoint(ui.view, p.cx, p.cy, margin, cv.width, cv.height);
       return;
     }
@@ -1079,7 +1081,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const activeAnim = deps.anim.active();
     let movingId: string | null = null;
     if (activeAnim !== null && activeAnim.kind === 'move') {
-      const p = moveAnimPos(activeAnim, animT(activeAnim, deps.anim.now), BCELL);
+      const p = moveAnimPos(activeAnim, movePathT(activeAnim, animT(activeAnim, deps.anim.now)), BCELL);
       const cellK = Math.floor(p.cx / BCELL) + ',' + Math.floor(p.cy / BCELL);
       const mover = st.units.find((x) => x.id === activeAnim.unitId);
       // п29.3: хід невидимого привида не малюється; п31.6 (284 (а)): привид, що розкрився пізніше в пачці, — лише впритул
@@ -1154,8 +1156,15 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
             return k > share && k < 1 ? 1 - (k - share) / (1 - share) : 0;
           })()
         : 0;
-    const flashOf = (u: Unit): { flash: number } | Record<string, never> =>
-      hitFlash > 0 && activeAnim?.kind === 'tracer' && activeAnim.targetId === u.id ? { flash: hitFlash } : {};
+    // п58.4 (ADR-0307 п. 4): відсмик цілі від стрільця у фазі влучання (лише фігура; «менше руху» і тумблер — без нього)
+    const flinch = activeAnim !== null && activeAnim.kind === 'tracer' ? flinchOffset(activeAnim, animT(activeAnim, deps.anim.now)) : null;
+    const flashOf = (u: Unit): { flash?: number; shift?: { dx: number; dy: number } } => {
+      if (activeAnim?.kind !== 'tracer' || activeAnim.targetId !== u.id) return {};
+      return {
+        ...(hitFlash > 0 ? { flash: hitFlash } : {}),
+        ...(flinch !== null && (flinch.dx !== 0 || flinch.dy !== 0) ? { shift: flinch } : {}),
+      };
+    };
     return {
       activeAnim,
       movingId,
@@ -1443,7 +1452,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     let dir: 1 | -1 | 0 = 0;
     const aim = u.id === ui.selectedId ? (ui.aimCell ?? ui.tapCell) : null;
     if (activeAnim !== null && activeAnim.kind === 'move' && activeAnim.unitId === u.id) {
-      dir = moveFacing(activeAnim.path, animT(activeAnim, deps.anim.now));
+      dir = moveFacing(activeAnim.path, movePathT(activeAnim, animT(activeAnim, deps.anim.now))); // п58.4: прогрес з розгоном
       turnAfterMove.add(u.id);
     } else if (activeAnim !== null && activeAnim.kind === 'tracer' && u.id === firingId) {
       if (activeAnim.to.x !== activeAnim.from.x) dir = activeAnim.to.x > activeAnim.from.x ? 1 : -1;

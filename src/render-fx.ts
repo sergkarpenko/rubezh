@@ -18,6 +18,12 @@ import {
   boomParticleOffset,
   cellHash,
   moveAnimPos,
+  movePathT,
+  walkPhase,
+  walkStep,
+  walkBob,
+  deathFall,
+  DEATH_FALL_RAD,
   moveFacing,
   UNIT_TORSO_DY,
   type Anim,
@@ -600,7 +606,8 @@ function drawDamageNumberFrame(
 }
 
 function drawMoveFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: 'move' }>, t: number, cell: number, r: number): void {
-  const p = moveAnimPos(a, t, cell);
+  const k = movePathT(a, t); // п58.4 (ADR-0307 п. 5): розгін і гальмування за той самий час
+  const p = moveAnimPos(a, k, cell);
   // Т.144 (ADR-0125): «менше руху» — без ходьби по клітинках: боєць проявляється в цілі
   if (a.calm === true) {
     const dir = moveFacing(a.path, 1); // п43.5 (Т.430): у ціль — за останнім горизонтальним відрізком шляху
@@ -623,14 +630,17 @@ function drawMoveFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: '
     ctx.globalAlpha = 1;
     return;
   }
-  // П6.12 (ADR-0031): кадри ходьби — з прогресу шляху, детерміновано
-  // (2 кадри на клітинку, без RNG); у статиці малюється кадр «стій».
-  const frame = Math.floor(t * Math.max(1, a.path.length - 1) * 2) % 2;
+  // П6.12 (ADR-0031): кадри ходьби детерміновано, без RNG; у статиці малюється кадр «стій».
+  // п58.4 (ADR-0307 п. 5, 11): цикл із чотирьох фаз від часу ходу — walk1, стійка, walk2, стійка — і погойдування
+  // фігури (тінь на підлозі); тумблер «Анімація» вимкнено (still) — без погойдування
+  const elapsed = t * a.dur;
+  const step = walkStep(walkPhase(elapsed));
+  const lift = a.still === true ? 0 : walkBob(elapsed, k);
   // П14.3 (фідбек П14.2): фліп за напрямком руху — дзеркало кодом у шарі
   // відображення (детерміновано, без RNG; ядро і розкладка кадрів без змін);
   // нативні напрямки кадрів: оперативник — вправо, демон Розриву — вліво.
   // п43.5 (Т.430, ADR-0282): напрям — за відрізком шляху, яким боєць іде зараз (moveFacing), а не за кінцями шляху
-  const dir = moveFacing(a.path, t);
+  const dir = moveFacing(a.path, k);
   const native = a.side === 'player' ? 1 : -1;
   drawUnitSprite(ctx, {
     side: a.side,
@@ -645,8 +655,9 @@ function drawMoveFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: '
     kind: a.enemyKind, // п17.5: ряд атласа за типом
     figure: a.figure, // п23.6: цивільний — свій силует і в русі
     ...(a.rune === true ? { rune: true } : {}), // п51.3 (аудит PR #887): руна кур'єра і в русі
-    frame,
-    step: frame === 1 ? 2 : 1, // П14.3: двокадрова ходьба — walk1/walk2 (фолбек — frame)
+    frame: step === undefined ? 0 : 1, // фолбек без атласа — матриця кроку
+    ...(step !== undefined ? { step } : {}), // П14.3: walk1/walk2; п58.4 — між ними стійка
+    ...(lift > 0 ? { shift: { dx: 0, dy: -lift } } : {}),
     flip: dir !== 0 && dir !== native,
   });
 }
@@ -710,6 +721,8 @@ function drawTracerFrame(
       ctx.globalAlpha = 1;
       return;
     }
+    // п58.4 (ADR-0307 п. 5): світло пострілу на підлозі під стрільцем — на час польоту кулі, гасне
+    if (muzzle !== undefined && !fromCentre) drawShotFloorLight(ctx, a.from, cell, color, 1 - f);
     ctx.strokeStyle = color;
     ctx.lineWidth = 2;
     ctx.shadowColor = color; // П6.13: неонове свічення трасера
@@ -727,7 +740,13 @@ function drawTracerFrame(
       ctx.globalAlpha = 0.55 * k;
       ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.arc(x0, y0, 5 + 5 * k, 0, Math.PI * 2);
+      ctx.arc(x0, y0, 7 + 7 * k, 0, Math.PI * 2); // п58.4 (ADR-0307 п. 5): ширший ореол (було 5 + 5k)
+      ctx.fill();
+      // п58.4: язик полум'я вздовж пострілу — витягнутий еліпс перед дулом
+      const ang = Math.atan2(y1 - y0, x1 - x0);
+      ctx.globalAlpha = 0.7 * k;
+      ctx.beginPath();
+      ctx.ellipse(x0 + Math.cos(ang) * 7, y0 + Math.sin(ang) * 7, 8 + 8 * k, 2 + 2 * k, ang, 0, Math.PI * 2);
       ctx.fill();
       ctx.globalAlpha = k;
       ctx.fillStyle = FLASH_CORE;
@@ -759,6 +778,29 @@ function drawTracerFrame(
     }
     ctx.globalAlpha = 1;
   }
+}
+
+// п58.4 (ADR-0307 п. 5): світло пострілу на підлозі — пляма кольору сторони під ногами стрільця (два еліпси
+// «lighter», без градієнта: мок-контексти тестів його не мають), яскравість k 0..1
+const FLOOR_LIGHT_ALPHA = 0.22;
+function drawShotFloorLight(ctx: CanvasRenderingContext2D, at: { x: number; y: number }, cell: number, color: string, k: number): void {
+  if (k <= 0) return;
+  const cx = at.x * cell + cell / 2;
+  const cy = at.y * cell + cell / 2 + RING_DY;
+  const op = ctx.globalCompositeOperation;
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = color;
+  for (const [rx, ry, a] of [
+    [cell * 0.62, cell * 0.24, 0.5],
+    [cell * 0.36, cell * 0.14, 1],
+  ] as const) {
+    ctx.globalAlpha = FLOOR_LIGHT_ALPHA * a * k;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = op;
 }
 
 // Т.144 (ADR-0125): «менше руху» — загиблий просто згасає, без смуг і частинок
@@ -794,13 +836,32 @@ function drawDeathFrame(
   const cx = a.at.x * cell + cell / 2;
   const cy = a.at.y * cell + cell / 2;
   const top = a.at.y * cell;
+  // п58.4 (ADR-0307 п. 4): спершу падає — фігура «стій» валиться назад навколо ніг; далі кадр «лежить» розсипається.
+  // Турель і фігури місій (свої силуети) — лише розсипаються, як було; тумблер «Анімація» вимкнено — теж.
+  const fall = a.turret === true || a.figure !== undefined ? { tilt: -1, dissolve: t } : deathFall(a, t);
+  if (fall.tilt >= 0) {
+    drawUnitSprite(ctx, {
+      side: a.side,
+      cx,
+      cy,
+      r,
+      hp: 0,
+      maxHp: a.hpMax,
+      selected: false,
+      overwatch: false,
+      kind: a.enemyKind, // поза «стій» свого типу (hp 0 — без кільця й тіні)
+      tilt: DEATH_FALL_RAD * fall.tilt,
+    });
+    return;
+  }
+  const d = fall.dissolve;
   ctx.save();
   ctx.beginPath();
   for (let k = 0; k * DISSOLVE_STRIP < cell; k++) {
-    if (dissolveKept(k, t)) ctx.rect(cx - UNIT_DRAW / 2, top + k * DISSOLVE_STRIP, UNIT_DRAW, DISSOLVE_STRIP);
+    if (dissolveKept(k, d)) ctx.rect(cx - UNIT_DRAW / 2, top + k * DISSOLVE_STRIP, UNIT_DRAW, DISSOLVE_STRIP);
   }
   ctx.clip();
-  ctx.globalAlpha = 1 - 0.6 * t;
+  ctx.globalAlpha = 1 - 0.6 * d;
   drawUnitSprite(ctx, {
     side: a.side,
     cx,
@@ -816,12 +877,12 @@ function drawDeathFrame(
     figure: a.figure, // п23.6: цивільний і якір — своїм силуетом
   });
   ctx.restore();
-  if (t > 0) {
-    ctx.globalAlpha = 1 - t;
+  if (d > 0) {
+    ctx.globalAlpha = 1 - d;
     ctx.fillStyle = a.side === 'player' ? TRACER_PLAYER : TRACER_RIFT;
     for (let i = 0; i < DUST; i++) {
       const dx = -20 + i * 5;
-      const dy = 10 - Math.round((30 * t * ((i % 3) + 1)) / 3);
+      const dy = 10 - Math.round((30 * d * ((i % 3) + 1)) / 3);
       ctx.fillRect(Math.min(Math.max(cx + dx, 0), cw - 2), Math.max(cy + dy, 0), 2, 2);
     }
     ctx.globalAlpha = 1;
