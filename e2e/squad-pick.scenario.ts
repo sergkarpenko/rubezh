@@ -1,8 +1,8 @@
 // e2e/squad-pick.scenario.ts — п58.5 (Т.572, ADR-0307 п. 1, 2, 4, 5, 11): гейти Фази 58, яких ще не було у справжньому браузері.
 // - вибір бійців у «Спорядженні перед вильотом» (п58.2): рядок «Загін N / M», плитка знімає й повертає бійця, без жодного
 //   «Висадити загін» вимкнена, у бій іде саме обраний загін (смуга загону);
-// - анімації бою (п58.4): бій у звичайному режимі й при «менше руху» — хід бійця і закінчення ходу без помилок сторінки,
-//   канва малюється (кадри не стоять), стан бою не залежить від режиму (однакова кількість бійців і ходів).
+// - анімації бою (п58.4): перший хід демонів у звичайному режимі й при «менше руху» — канва намальована, помилок
+//   сторінки немає, хід, загін і журнал в обох режимах однакові (EARS 9а: анімація не змінює стану).
 // Висота журналу — e2e/battle-log.scenario.ts (п58.3).
 import { expect, test, type Page } from '@playwright/test';
 import { TICK_MINUTES } from '../src/core/geo';
@@ -78,63 +78,78 @@ test.describe('п58.5: вибір бійців перед висадкою', () 
     // знімаємо першого обраного: рядок і картки меншають на одного
     const chosen = page.locator('#loadout-dialog .lo-pick[aria-pressed="true"]');
     expect(await chosen.count()).toBe(start.n);
+    const firstId = (await chosen.first().getAttribute('id'))!;
     await chosen.first().click();
-    expect(counts(await caption(page)).n).toBe(start.n - 1);
+    await expect(page.locator('#lo-pick-cap')).toHaveText(new RegExp(`${start.n - 1}\\s*/\\s*${start.max}`));
     await expect(page.locator('#loadout-dialog .lo-card')).toHaveCount(start.n - 1);
     // повертаємо — як було
-    await page.locator('#loadout-dialog .lo-pick[aria-pressed="false"]:not([disabled])').first().click();
-    expect(counts(await caption(page)).n).toBe(start.n);
+    await page.locator('#' + firstId).click();
+    await expect(page.locator('#' + firstId)).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#lo-pick-cap')).toHaveText(new RegExp(`${start.n}\\s*/\\s*${start.max}`));
     await expect(page.locator('#loadout-dialog .lo-card')).toHaveCount(start.n);
-    // знімаємо всіх: «Висадити загін» вимкнена, «Скасувати» працює
+    // знімаємо всіх: «Висадити загін» вимкнена
     while ((await page.locator('#loadout-dialog .lo-pick[aria-pressed="true"]').count()) > 0)
       await page.locator('#loadout-dialog .lo-pick[aria-pressed="true"]').first().click();
     await expect(page.locator('#btn-deploy')).toBeDisabled();
     // лишаємо одного — у бій іде він один
-    await page.locator('#loadout-dialog .lo-pick:not([disabled])').first().click();
+    await page.locator('#' + firstId).click();
     await expect(page.locator('#btn-deploy')).toBeEnabled();
     await page.locator('#btn-deploy').click();
     await expect(page.locator('#battle')).toBeVisible();
     await expect(page.locator('#bsquad [data-unit]'), 'у смузі загону — один обраний боєць').toHaveCount(1);
+    expect(firstId).toBe('btn-lo-pick-' + (await page.locator('#bsquad [data-unit]').first().getAttribute('data-unit')));
     expect(errors, 'помилок сторінки немає').toEqual([]);
   });
 });
 
-for (const reduced of [false, true]) {
-  test.describe(`п58.5: анімації бою — ${reduced ? 'менше руху' : 'звичайний режим'}`, () => {
-    test.use({ viewport: { width: 1366, height: 768 } });
-
-    test('канва малюється, хід бійця й кінець ходу — без помилок', async ({ page }) => {
-      const errors = watchErrors(page);
-      await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
-      await openLoadout(page);
-      await page.locator('#btn-deploy').click();
-      await expect(page.locator('#battle')).toBeVisible();
-      // канва справді оновлюється: рахуємо виклики requestAnimationFrame за півсекунди
-      const frames = await page.evaluate(
-        () =>
-          new Promise<number>((done) => {
-            let n = 0;
-            const loop = () => {
-              n++;
-              requestAnimationFrame(loop);
-            };
-            requestAnimationFrame(loop);
-            setTimeout(() => done(n), 500);
-          })
-      );
-      expect(frames, 'цикл кадрів іде').toBeGreaterThan(5);
-      const before = await page.locator('#bsquad [data-unit]').count();
-      // хід бійця: клік по полю біля центру, потім кінець ходу
-      const box = (await page.locator('#battle').boundingBox())!;
-      await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
-      await page.waitForTimeout(600);
-      const endTurn = page.locator('#btn-end');
-      if (await endTurn.isVisible()) await endTurn.click();
-      await page.waitForTimeout(1500);
-      await expect(page.locator('#battle')).toBeVisible();
-      expect(await page.locator('#bsquad [data-unit]').count(), 'склад загону в смузі не зник від анімацій').toBeGreaterThan(0);
-      expect(before).toBeGreaterThan(0);
-      expect(errors, 'помилок сторінки немає').toEqual([]);
+// Бій до кінця першого ходу в одному режимі руху; повертає стан, що не мусить залежати від режиму
+async function playFirstTurn(page: Page, reduced: boolean): Promise<{ turn: string; ids: string[]; log: string; painted: boolean }> {
+  await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
+  await openLoadout(page);
+  await page.locator('#btn-deploy').click();
+  await expect(page.locator('#battle')).toBeVisible();
+  const shot = () => page.evaluate(() => (document.getElementById('battle') as HTMLCanvasElement).toDataURL());
+  // канва не порожня: у вибірці пікселів є хоч два різні кольори (за «менше руху» кадр після ходу може збігтися з попереднім)
+  const painted = () =>
+    page.evaluate(() => {
+      const c = document.getElementById('battle') as HTMLCanvasElement;
+      const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+      const seen = new Set<number>();
+      for (let i = 0; i < d.length && seen.size < 2; i += 4 * 997) seen.add((d[i]! << 16) | (d[i + 1]! << 8) | d[i + 2]!);
+      return seen.size > 1;
     });
-  });
+  const before = await shot();
+  await page.locator('#btn-end').click();
+  await expect(page.locator('#bctx-turn')).toContainText('хід 2');
+  await expect(page.locator('#bturn')).toHaveClass(/done/); // хід демонів відпрацьовано, анімації дограли
+  const after = await shot();
+  return {
+    turn: await page.locator('#bctx-turn').innerText(),
+    ids: await page.locator('#bsquad [data-unit]').evaluateAll((els) => els.map((e) => e.getAttribute('data-unit') ?? '')),
+    log: await page.locator('#journal').innerText(),
+    painted: after !== before || (await painted()),
+  };
 }
+
+test.describe('п58.5: анімації бою', () => {
+  test.use({ viewport: { width: 1366, height: 768 } });
+
+  test('хід демонів у звичайному режимі й при «менше руху»: однаковий стан, канва оновилась, без помилок', async ({ browser }) => {
+    const results = [];
+    for (const reduced of [false, true]) {
+      const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+      const page = await context.newPage();
+      const errors = watchErrors(page);
+      const r = await playFirstTurn(page, reduced);
+      expect(r.ids.length, `${reduced ? 'менше руху' : 'звичайний'}: загін у смузі`).toBeGreaterThan(0);
+      expect(r.painted, `${reduced ? 'менше руху' : 'звичайний'}: канва намальована`).toBe(true);
+      expect(errors, 'помилок сторінки немає').toEqual([]);
+      results.push(r);
+      await context.close();
+    }
+    // EARS 9а: анімація не змінює стану — той самий хід, загін і журнал
+    expect(results[1]!.turn).toBe(results[0]!.turn);
+    expect(results[1]!.ids).toEqual(results[0]!.ids);
+    expect(results[1]!.log).toBe(results[0]!.log);
+  });
+});
