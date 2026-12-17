@@ -172,7 +172,7 @@ import {
 } from '../core/render-core';
 import { noteVeiledStart, takeHpBefore, takeVeiledBefore } from './hp-track';
 import { el } from './dom';
-import { BCELL } from './grid';
+import { BCELL, fitBattleCanvas } from './grid';
 import { broodLines, lossLineText, type BattleSummary, type LogCat } from './journal';
 import { ICONS } from './icons';
 import { ROLE_INFO, roleTileView } from './roles';
@@ -989,6 +989,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     deps.drainBattle();
     renderBattleChrome(mission);
     const cv = el<HTMLCanvasElement>('battle');
+    if (fitBattleCanvas(cv, mission.state.map)) ui.view = FULL_VIEW; // мапа «Брами» 24×24 — уся в канві
     const ctx = cv.getContext('2d');
     if (!ctx) return;
     // П6.6: повне очищення кадру — клітинки заливаються з проміжком у 1px,
