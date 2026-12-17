@@ -299,21 +299,36 @@ export function createScreens(deps: ScreensDeps): Screens {
   // текстовий фолбек лишається. Без rAF-анімацій (idle → 0 перерисовок).
   // Т.576 (ADR-0310): напис за мовою — «РУБІЖ» українською, «RUBIZH» англійською й німецькою
   const logoSrc = (): string => (lang() === 'uk' ? logoUrl : logoLatinUrl);
+  // Кожен файл спершу пробується (і при зміні мови): у <img> іде лише завантажений; провал — назад до тексту.
+  // Проба старої мови, що догнала після зміни мови, нічого не робить — свою пробу вже пустив relang.
   let logoRequested = false;
+  function probeLogo(): void {
+    const src = logoSrc();
+    const probe = new Image();
+    probe.onload = () => {
+      if (src !== logoSrc()) return;
+      let logo = document.getElementById('start-logo-img') as HTMLImageElement | null;
+      if (!logo) {
+        logo = document.createElement('img');
+        logo.id = 'start-logo-img';
+        logo.className = 'start-logo-img';
+        el('start-logo').insertBefore(logo, el('start-logo').firstChild);
+      }
+      logo.alt = t('start.logo');
+      logo.src = src;
+      el('start-logo').classList.add('logo-loaded');
+    };
+    probe.onerror = () => {
+      if (src !== logoSrc()) return;
+      document.getElementById('start-logo-img')?.remove();
+      el('start-logo').classList.remove('logo-loaded');
+    };
+    probe.src = src;
+  }
   function loadLogo(): void {
     if (logoRequested) return;
     logoRequested = true;
-    const probe = new Image();
-    probe.onload = () => {
-      const logo = document.createElement('img');
-      logo.id = 'start-logo-img';
-      logo.className = 'start-logo-img';
-      logo.alt = t('start.logo');
-      logo.src = logoSrc();
-      el('start-logo').insertBefore(logo, el('start-logo').firstChild);
-      el('start-logo').classList.add('logo-loaded');
-    };
-    probe.src = logoSrc();
+    probeLogo();
   }
 
   // Продовжити: доступне лише при живих сейвах; причина — у тултіп (EARS
@@ -503,7 +518,8 @@ export function createScreens(deps: ScreensDeps): Screens {
       showNote(''); // пояснення невдалого «Продовжити» — старою мовою; зникає, як при наступному показі екрана
       const logoImg = document.getElementById('start-logo-img');
       logoImg?.setAttribute('alt', t('start.logo'));
-      logoImg?.setAttribute('src', logoSrc());
+      // Т.576: файл напису іншої мови — через пробу (en ↔ de — той самий файл, без проби)
+      if (logoRequested && logoImg?.getAttribute('src') !== logoSrc()) probeLogo();
       render();
     },
   };

@@ -10,7 +10,10 @@
   assets/logo.webp        — «РУБІЖ» (українська), 1024 × 768 RGBA, обробка логотипа Т.221;
   assets/logo-latin.webp  — «RUBIZH» (англійська й німецька), так само;
   public/icons/icon-{180,192,512}.png — щит на весь значок (кути заокруглює система);
-  public/icons/icon-512-maskable.png  — щит у безпечному колі маски (80 % діаметра), поле — колір кутів сирця.
+  public/icons/icon-512-maskable.png  — сирець 86 % сторони, м'яке коло ≈ 79 % (щит ≈ 69 % сторони — у безпечній зоні 80 %),
+                                        поле — колір кутів сирця.
+Потрібні PIL і numpy (обробка логотипа — функції convert_start_t221.py: модуль імпортується з порожнім argv,
+його SRC / OUT підставляються, сирець половини пишеться як t221-logo.jpg у тимчасову теку).
 Запуск з кореня репозиторію:
   python3 scripts/assets/convert_start_t576.py [тека сирців]
 """
@@ -69,7 +72,7 @@ def corner_color(im: Image.Image) -> tuple[int, int, int]:
 
 
 def maskable(sq: Image.Image, size: int) -> Image.Image:
-    # щит займає 76 % значка: його краї (≈ 80 % сирця) лягають у безпечне коло 80 %; поле — колір кутів сирця
+    # сирець — 86 % сторони, коло маски ≈ 79 %, щит (≈ 80 % сирця) ≈ 69 % — у безпечному колі 80 %; поле — колір кутів сирця
     bg = corner_color(sq)
     inner = round(size * 0.86)
     art = sq.resize((inner, inner), Image.LANCZOS)
