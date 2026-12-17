@@ -136,6 +136,12 @@ export function createJournal(deps: JournalDeps): Journal {
   let seenWorkshopLog = 0; // П11.6: seen-трекінг подій цеху
   let unread = 0; // Т.268: нові записи, яких гравець ще не бачив
   const lines = new WeakMap<object, string>(); // Т.414: подія → її рядок (плашка зупинки часу)
+  // п57.2 (#952): id оперативника → ім'я. Журнал пам'ятає загін сам: загиблого ядро прибирає з ростеру
+  // раніше, ніж журнал виводить equipment_lost / equipment_returned.
+  const names = new Map<string, string>();
+  const remember = (p: Party): void => {
+    for (const s of p.roster.soldiers) names.set(s.id, s.name);
+  };
 
   // п52.2 (ADR-0293): записи згруповано за добою — роздільник «Д1 · 11:00» над першим видимим записом групи
   // (атрибут data-sep, малює CSS: у textContent його немає). Нова група — нова доба або JOURNAL_GROUP_GAP хвилин гри без записів.
@@ -532,9 +538,10 @@ export function createJournal(deps: JournalDeps): Journal {
   // чиста функція нижче (юніт-тести без DOM).
   function drainWorkshopLog(): void {
     const log = deps.workshopLog();
+    remember(deps.party()); // п57.2 (аудит): живі — свіжим ростером щоразу; загиблі — з пам'яті
     for (; seenWorkshopLog < log.length; seenWorkshopLog++) {
       const e = log[seenWorkshopLog];
-      const msg = workshopEventText(e);
+      const msg = workshopEventText(e, (id) => names.get(id) ?? tr('gj.someone'));
       if (msg) {
         journal(msg.text, msg.cls, 'base');
         lines.set(e, msg.text); // Т.414
@@ -553,6 +560,8 @@ export function createJournal(deps: JournalDeps): Journal {
     seenResearchLog = p.research.log.length; // П11.6
     seenRecruited = p.base.recruited; // п25.3
     seenWorkshopLog = p.workshop.log.length; // П11.6
+    names.clear(); // п57.2: імена — лише загону цієї партії
+    remember(p);
     group = null; // п52.2: нова чи завантажена партія — нова група записів
     tile = null;
     lastTile = null;
@@ -1020,28 +1029,31 @@ const ROMAN = ['', 'I', 'II', 'III'];
 const withMod = (mod: WeaponModId | undefined): string => (mod === undefined ? '' : tr('gj.withMod', { mod: itemText(mod) }));
 
 // П11.6 (ADR-0058): чистий перетворювач події «Кузні» → рядок журналу (для
-// юніт-тестів); null — не для гравця. Оперативник — за id (ростер журналу не
-// відображає; ім'я видно в панелі ростеру). Виготовлення — 'win', втрата
+// юніт-тестів); null — не для гравця. Оперативник — ім'ям з `who` (п57.2, #952: журнал пам'ятає
+// імена загону; без імені — «оперативник»). Виготовлення — 'win', втрата
 // екіпірування загиблого — 'lose' (перма-смерть).
 // П12.6 (ADR-0064): «Кузня»; назви предметів — з каталогу ядра.
-export function workshopEventText(e: WorkshopEvent): { text: string; cls: string } | null {
+export function workshopEventText(
+  e: WorkshopEvent,
+  who: (id: string) => string = () => tr('gj.someone')
+): { text: string; cls: string } | null {
   switch (e.type) {
     case 'order':
       return { text: tr('gj.order', { item: itemText(e.id), time: ticksText(e.ticks) }), cls: '' };
     case 'produced':
       return { text: tr('gj.produced', { item: itemText(e.id) }), cls: 'win' };
     case 'equip':
-      return { text: tr('gj.equip', { who: e.soldierId, item: itemText(e.id), mod: withMod(e.mod) }), cls: '' };
+      return { text: tr('gj.equip', { who: who(e.soldierId), item: itemText(e.id), mod: withMod(e.mod) }), cls: '' };
     case 'unequip':
-      return { text: tr('gj.unequip', { who: e.soldierId, item: itemText(e.id), mod: withMod(e.mod) }), cls: '' };
+      return { text: tr('gj.unequip', { who: who(e.soldierId), item: itemText(e.id), mod: withMod(e.mod) }), cls: '' };
     case 'equipment_lost':
       return {
-        text: tr('gj.equipLost', { who: e.soldierId, items: e.items.map((k) => itemText(equipKeyItem(k))).join(', ') }),
+        text: tr('gj.equipLost', { who: who(e.soldierId), items: e.items.map((k) => itemText(equipKeyItem(k))).join(', ') }),
         cls: 'lose',
       };
     case 'equipment_returned':
       return {
-        text: tr('gj.equipReturned', { who: e.soldierId, items: e.items.map((k) => itemText(k)).join(', '), mod: withMod(e.mod) }),
+        text: tr('gj.equipReturned', { who: who(e.soldierId), items: e.items.map((k) => itemText(k)).join(', '), mod: withMod(e.mod) }),
         cls: '',
       };
     case 'gun_module_installed':
@@ -1059,13 +1071,15 @@ export function workshopEventText(e: WorkshopEvent): { text: string; cls: string
     case 'brew':
       return { text: tr('gj.brew', { item: itemText(e.id), count: e.count > 1 ? ' ×' + e.count : '', time: ticksText(e.ticks) }), cls: '' };
     // п29.8 (ADR-0242): модуль на зброї оперативника
+    // п57.2 (#952): модуль на зброї складу (soldierId нема) — рядок «на складі», як до п57.2
     case 'mod_fit':
-      return { text: tr('gj.modFit', { weapon: itemText(e.weapon), who: e.soldierId ?? tr('gj.inStore'), item: itemText(e.id) }), cls: '' };
-    case 'mod_remove':
-      return {
-        text: tr('gj.modRemove', { weapon: itemText(e.weapon), who: e.soldierId ?? tr('gj.inStore'), item: itemText(e.id) }),
-        cls: '',
-      };
+    case 'mod_remove': {
+      const fit = e.type === 'mod_fit';
+      const args = { weapon: itemText(e.weapon), item: itemText(e.id) };
+      if (e.soldierId === undefined)
+        return { text: tr(fit ? 'gj.modFitStore' : 'gj.modRemoveStore', { ...args, who: tr('gj.inStore') }), cls: '' };
+      return { text: tr(fit ? 'gj.modFit' : 'gj.modRemove', { ...args, who: who(e.soldierId) }), cls: '' };
+    }
     case 'brewed':
       return { text: tr('gj.brewed', { item: itemText(e.id), count: e.count > 1 ? ' ×' + e.count : '' }), cls: 'win' };
   }
