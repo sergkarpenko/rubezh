@@ -1,7 +1,7 @@
 // e2e/pilots.scenario.ts
 // п59.5 (Т.584, ADR-0314 п. 1–5, 17–19, EARS 3–5; ADR-0315): пілоти й бронеплити в справжньому браузері.
 // Стан — нова партія (сід за замовчуванням), сейв правиться між «Зберегти» і «Завантажити» (як e2e/hangar.scenario.ts):
-// - звання за збиті з сейва: 2 — Курсант «2 / 3», 8 — Ас ★★ «8 / 15», 17 — Легенда ★★★ «збито 17» без «/ M», смуга
+// - звання за збиті з сейва (Курсант 0 / 3 — у тесті сейва v8): 5 — Пілот ★ «5 / 8», 8 — Ас ★★ «8 / 15», 17 — Легенда ★★★ «збито 17» без «/ M», смуга
 //   до звання — частка шляху від порогу поточного звання (ADR-0314 п. 19);
 // - сейв v8 без пілотів (EARS 3): кожна машина — Курсант без збитих, позивний від сіду й id (№1 — як у нової партії,
 //   три машини — три різні);
@@ -60,24 +60,24 @@ async function partyWith(page: Page, edit: (raw: Raw) => void): Promise<string> 
 
 test.use({ viewport: { width: 1366, height: 768 } });
 
-test('п59.5: звання пілотів зі збитих — Курсант, Ас, Легенда; смуга до звання', async ({ page }) => {
+test('п59.5: звання пілотів зі збитих — Пілот, Ас, Легенда; смуга до звання', async ({ page }) => {
   const errors = watchErrors(page);
   await partyWith(page, (raw) => {
     const fs = raw.state.intercept.fighters;
-    fs[0].pilot.downed = 2;
+    fs[0].pilot.downed = 5;
     fs[1].pilot.downed = 8;
     fs[2].pilot.downed = 17;
   });
-  await expect(page.locator('#fighter .fc-rank')).toHaveText(['Курсант · збито 2 / 3', 'Ас · збито 8 / 15', 'Легенда · збито 17']);
-  await expect(page.locator('#fighter .fc-stars')).toHaveText(['☆☆☆', '★★☆', '★★★']);
+  await expect(page.locator('#fighter .fc-rank')).toHaveText(['Пілот · збито 5 / 8', 'Ас · збито 8 / 15', 'Легенда · збито 17']);
+  await expect(page.locator('#fighter .fc-stars')).toHaveText(['★☆☆', '★★☆', '★★★']);
   expect(await page.locator('#fighter .fc-stars').evaluateAll((ss) => ss.map((x) => x.getAttribute('aria-label')))).toEqual([
-    'Курсант',
+    'Пілот',
     'Ас',
     'Легенда',
   ]);
-  // смуга: 2 з 3 — 67 %, Ас на порозі 8 — 0 %, Легенда — повна
+  // смуга: Пілот 5 з 3→8 — 40 %, Ас на порозі 8 — 0 %, Легенда — повна
   const widths = await page.locator('#fighter .fc-xp i').evaluateAll((is) => is.map((i) => (i as HTMLElement).style.width));
-  expect(widths).toEqual(['67%', '0%', '100%']);
+  expect(widths).toEqual(['40%', '0%', '100%']);
   expect(errors, `помилки сторінки: ${errors.join(' | ')}`).toEqual([]);
 });
 
@@ -107,6 +107,10 @@ test('п59.5: бронеплити — встановити на цілу маш
   const hp = (n: number): Promise<string> =>
     page.locator(`#fighter-card-${n} .fc-hp`).evaluate((h) => h.querySelectorAll('s.on').length + '/' + h.children.length);
   await expect(page.locator('#fighter-card-2 #btn-plates-install-2')).toBeDisabled(); // ADR-0315: лише на цілій
+  await expect(page.locator('#fighter-card-2 #btn-plates-install-2')).toHaveAttribute(
+    'title',
+    'Бронеплити ставляться й знімаються лише на цілій машині — спершу ремонт'
+  );
   await page.locator('#fighter-card-1 #btn-plates-install').click();
   await expect(page.locator('#fighter-card-1 #btn-plates-remove')).toHaveAttribute('aria-label', 'Зняти плити');
   await expect(page.locator('#fighter-card-1 #btn-plates-remove')).toHaveAttribute('aria-pressed', 'true');
