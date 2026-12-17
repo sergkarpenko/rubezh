@@ -16,6 +16,9 @@ import {
   type ScreensDeps,
 } from './screens';
 import { SCENARIOS } from '../core/scenarios';
+import { setLang } from './i18n';
+import LOGO_UK from '../../assets/logo.webp';
+import LOGO_LATIN from '../../assets/logo-latin.webp';
 
 // Т.218: складність у «Новій партії» — радіогрупа карток (обрана / вибрати)
 function presetOf(): string | undefined {
@@ -361,6 +364,65 @@ describe('П13.4: лого стартового екрана — ассет з �
     expect(h1.textContent).toBe('РУБІЖ');
     expect(h1.querySelector('img')).toBeNull();
     expect(h1.classList.contains('logo-loaded')).toBe(false);
+  });
+
+  it('Т.576: напис за мовою — RUBIZH (logo-latin) англійською й німецькою, РУБІЖ (logo) українською, через пробу', () => {
+    setLang('en');
+    try {
+      const screens = createScreens(makeDeps());
+      screens.showStart();
+      expect(probes[0].src).toBe(LOGO_LATIN);
+      probes[0].onload!();
+      const img = (): HTMLImageElement => $('start-logo').querySelector('img')!;
+      expect(img().getAttribute('src')).toBe(LOGO_LATIN);
+      expect(img().alt).toBe('RUBIZH');
+      setLang('de'); // той самий файл — без нової проби
+      screens.relang();
+      expect(probes).toHaveLength(1);
+      expect(img().alt).toBe('RUBIZH');
+      setLang('uk');
+      screens.relang();
+      expect(probes).toHaveLength(2);
+      expect(img().getAttribute('src')).toBe(LOGO_LATIN); // до onload проби — старий файл
+      expect(img().alt).toBe('РУБІЖ');
+      probes[1].onload!();
+      expect(img().getAttribute('src')).toBe(LOGO_UK);
+      expect($('start-logo').querySelectorAll('img')).toHaveLength(1);
+    } finally {
+      setLang('uk');
+    }
+  });
+
+  it('Т.576: мову змінено до onload першої проби — стара проба нічого не вставляє, нова вставляє свій файл', () => {
+    const screens = createScreens(makeDeps());
+    screens.showStart(); // uk
+    setLang('en');
+    try {
+      screens.relang(); // <img> ще немає — нова проба
+      expect(probes).toHaveLength(2);
+      probes[0].onload!(); // догнала проба «РУБІЖ»
+      expect($('start-logo').querySelector('img')).toBeNull();
+      probes[1].onload!();
+      expect($('start-logo').querySelector('img')!.getAttribute('src')).toBe(LOGO_LATIN);
+    } finally {
+      setLang('uk');
+    }
+  });
+
+  it('Т.576: провал файла іншої мови — <img> прибрано, текстовий фолбек знову видно', () => {
+    const screens = createScreens(makeDeps());
+    screens.showStart();
+    probes[0].onload!();
+    setLang('en');
+    try {
+      screens.relang();
+      probes[1].onerror!();
+      expect($('start-logo').querySelector('img')).toBeNull();
+      expect($('start-logo').classList.contains('logo-loaded')).toBe(false);
+      expect($('start-logo').textContent).toBe('RUBIZH');
+    } finally {
+      setLang('uk');
+    }
   });
 
   it('ліниво до показу: createScreens без showStart не завантажує ассет', () => {
