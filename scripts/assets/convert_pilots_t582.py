@@ -24,6 +24,8 @@ COLS, ROWS = 3, 2
 
 def runs(profile, bg):
     on = np.flatnonzero(np.abs(profile - bg) > 6)
+    if on.size == 0:
+        return []  # однотонний аркуш — main скаже, скільки плиток чекав
     cuts = np.flatnonzero(np.diff(on) > 1)
     starts = np.concatenate([[on[0]], on[cuts + 1]])
     ends = np.concatenate([on[cuts], [on[-1]]])
