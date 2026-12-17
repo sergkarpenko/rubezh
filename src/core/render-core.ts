@@ -337,6 +337,10 @@ export const BOOM_SHAKE_PX = 4; // тряска вибуху — ×2 від по
 // урок iter-13.5): розгортка 1200 мс як у пульсу П6.9, хвіст коротший за крок.
 export const GEO_TRAIL_MS = 600; // хвіст перехоплення: згасання лінії останніх позицій
 export const GEO_TRAIL_POINTS = 8; // останніх позицій польоту винищувача (≈4 тіки)
+// п59.4 (ADR-0314 п. 6, 13): подієві кадри геосцени — збиття й посадка зонда, виліт загону (не довше 1000 мс, EARS 6)
+export const GEO_FX_MS = 700;
+export const GEO_SORTIE_MS = 1000;
+export const GEO_FX_SPARKS = 8; // іскор збиття і клубів пилу посадки (≤ 12, як частинок вибуху — П14.4)
 
 // Т.144 (ADR-0125, рішення власника «А. Спокійно»): системне «менше руху» —
 // подієва анімація без руху: прапорець calm ставить calmAnim; тривалість ≈ ½.
@@ -454,6 +458,8 @@ export function quietFx(a: Anim): Anim {
   if (a.kind === 'tracer') return { ...a, still: true };
   if (a.kind === 'move' || a.kind === 'death') return { ...a, still: true }; // п58.4 (ADR-0307): без погойдування й падіння
   if (a.kind === 'dnum' && a.miss === true) return calmAnim(a); // аудит PR #810: «промах» — на місці
+  if (a.kind === 'gtrail' && a.fly !== undefined) return { ...a, still: true }; // п59.4: без польоту — значок у кінці
+  if (a.kind === 'gfx') return calmAnim(a); // п59.4: спалах і кільця на місці, без розльоту
   return a;
 }
 export interface DeathAnim extends CalmFlag {
@@ -494,7 +500,25 @@ export interface SfxFlag {
 // #816: ці події ядро пише раніше за постріл чи вибух, що їх спричинив (і `soundOrder` ставить їх після причини) —
 // без свого кадру звучать з наступним
 export const SFX_BEFORE_CAUSE: ReadonlySet<GameEvent['type']> = new Set<GameEvent['type']>(['death', 'shield', 'ward_hit', 'boss_shield']);
+// п59.4 (ADR-0314 п. 6): збиття зонда — спалах і іскри; посадка — кільця, що розходяться, і пил понад землею
+export interface GeoFxAnim extends CalmFlag {
+  kind: 'gfx';
+  fx: 'downed' | 'landed';
+  at: Vec2;
+  dur: number;
+  start: number | null;
+}
+// п59.4 (ADR-0314 п. 5, 20): виліт загону — значок перехоплювача летить від вузла «Рубіж» до місця посадки
+export interface GeoSortieAnim extends CalmFlag {
+  kind: 'gsortie';
+  from: Vec2;
+  to: Vec2;
+  dur: number;
+  start: number | null;
+}
 export type Anim = (
+  | GeoFxAnim
+  | GeoSortieAnim
   | MoveAnim
   | TracerAnim
   | DeathAnim
@@ -674,6 +698,10 @@ export interface GeoScanAnim extends CalmFlag {
 export interface GeoTrailAnim extends CalmFlag {
   kind: 'gtrail';
   points: Vec2[];
+  // п59.4 (ADR-0314 п. 6): плавний політ — значок перехоплювача `fighter` летить точками від індексу `flyFrom` до
+  // останньої (статичний прохід цю машину на кадрі не малює); без поля — лише хвіст, як до п59.4
+  fly?: { fighter: number; from: number };
+  still?: true; // тумблер «Анімація» вимкнено (quietFx) — значок одразу в кінці, хвіст лише згасає
   dur: number;
   start: number | null;
 }
@@ -732,8 +760,66 @@ export function makeDNumAnim(at: Vec2, amount: number, heal: boolean): DNumAnim 
 export function makeGeoScanAnim(cx: number, cy: number, maxR: number): GeoScanAnim {
   return { kind: 'gscan', cx, cy, maxR, dur: RADAR_PULSE_MS, start: null };
 }
-export function makeGeoTrailAnim(points: Vec2[]): GeoTrailAnim {
-  return { kind: 'gtrail', points: points.map((p) => ({ ...p })), dur: GEO_TRAIL_MS, start: null };
+export function makeGeoTrailAnim(points: Vec2[], fly?: { fighter: number; from: Vec2 }): GeoTrailAnim {
+  const a: GeoTrailAnim = { kind: 'gtrail', points: points.map((p) => ({ ...p })), dur: GEO_TRAIL_MS, start: null };
+  if (fly !== undefined && points.length >= 2) {
+    // п59.4: старт польоту — остання точка хвоста, що збігається з початком першого кроку цієї серії подій
+    let from = 0;
+    for (let i = points.length - 2; i >= 0; i--)
+      if (points[i].x === fly.from.x && points[i].y === fly.from.y) {
+        from = i;
+        break;
+      }
+    a.fly = { fighter: fly.fighter, from };
+  }
+  return a;
+}
+export function makeGeoFxAnim(fx: GeoFxAnim['fx'], at: Vec2): GeoFxAnim {
+  return { kind: 'gfx', fx, at: { ...at }, dur: GEO_FX_MS, start: null };
+}
+export function makeGeoSortieAnim(from: Vec2, to: Vec2): GeoSortieAnim {
+  return { kind: 'gsortie', from: { ...from }, to: { ...to }, dur: GEO_SORTIE_MS, start: null };
+}
+// п59.4: машина, чий політ ще в черзі (не активний кадр), стоїть на старті польоту — не стрибає в кінець і назад
+// (те саме правило, що pendingMoveStarts бою)
+export function pendingFlyStarts(queue: readonly Anim[]): Map<number, Vec2> {
+  const out = new Map<number, Vec2>();
+  for (let i = 1; i < queue.length; i++) {
+    const a = queue[i];
+    if (a.kind !== 'gtrail' || a.fly === undefined || out.has(a.fly.fighter)) continue;
+    out.set(a.fly.fighter, a.points[a.fly.from]);
+  }
+  return out;
+}
+// п59.4 (ADR-0314 п. 6): плавний хід — згладжений прогрес 0..1 (розгін і гальмування; без руху — одразу 1)
+export function geoEase(t: number): number {
+  const k = Math.max(0, Math.min(1, t));
+  return k * k * (3 - 2 * k);
+}
+// Точка ламаної клітинок за прогресом k (0..1) — центр клітинки в px
+export function geoPathPoint(pts: readonly Vec2[], k: number, cell: number): { cx: number; cy: number } {
+  const n = pts.length - 1;
+  const at = (x: number, y: number) => ({ cx: x * cell + cell / 2, cy: y * cell + cell / 2 });
+  if (n < 1 || k <= 0) return at(pts[0].x, pts[0].y);
+  if (k >= 1) return at(pts[n].x, pts[n].y);
+  const prog = k * n;
+  const i = Math.min(Math.floor(prog), n - 1);
+  const f = prog - i;
+  return at(pts[i].x + (pts[i + 1].x - pts[i].x) * f, pts[i].y + (pts[i + 1].y - pts[i].y) * f);
+}
+// п59.4: значок у польоті на кадрі — політ перехоплювача (`fighter` — чия машина) чи виліт загону (без `fighter`);
+// інший кадр — null. «Менше руху» чи вимкнена «Анімація» — значок одразу в кінці шляху.
+export function geoFlyer(a: Anim, now: number, cell: number): { fighter?: number; cx: number; cy: number; path: Vec2[]; k: number } | null {
+  let path: Vec2[];
+  let still = a.calm === true;
+  if (a.kind === 'gsortie') path = [a.from, a.to];
+  else if (a.kind === 'gtrail' && a.fly !== undefined) {
+    path = a.points.slice(a.fly.from);
+    still ||= a.still === true;
+  } else return null;
+  const k = still ? 1 : geoEase(animT(a, now));
+  const p = geoPathPoint(path, k, cell);
+  return { ...(a.kind === 'gtrail' && a.fly !== undefined ? { fighter: a.fly.fighter } : {}), ...p, path, k };
 }
 
 // П14.5: останні позиції польоту винищувача з журналу геосцени — чиста

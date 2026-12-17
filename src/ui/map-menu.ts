@@ -13,6 +13,7 @@ import type { RegionId } from '../core/regions';
 import type { Party } from '../core/save';
 import type { Vec2 } from '../core/combat';
 import { GCELL } from './grid';
+import { t } from './i18n';
 import { SHEET, closeRegionCard, placeFloat } from './region-card';
 
 export type MapObjectKind = 'incident' | 'rite' | 'storm' | 'probe' | 'hangar';
@@ -128,10 +129,24 @@ function menuRows(party: Party, o: MapObject, onAct: () => void): HTMLElement[] 
     const keep = hangarButtons(party, o.key, row);
     if (keep.length > 0) out.push(cloneRow(row, keep, onAct));
   }
+  // п59.4 (ADR-0314 п. 16): є дії перехоплення — під ними кнопка «Ангар» (картки машин цього ангара)
+  if (out.length > 0 && goHangar !== null) {
+    const go = goHangar;
+    const b = document.createElement('button');
+    b.id = 'mm-hangar';
+    b.className = 'mm-hangar';
+    b.textContent = t('shell.hangar');
+    b.onclick = () => {
+      closeMapMenu();
+      go(o.key as RegionId);
+    };
+    out.push(b);
+  }
   return out;
 }
 
 let open: MapObject | null = null;
+let goHangar: ((region: RegionId) => void) | null = null; // п59.4: «Ангар» з меню ангара (initMapMenu)
 let anchor = { x: 0, y: 0 };
 
 export function mapMenuOpen(): MapObject | null {
@@ -149,7 +164,8 @@ export function closeMapMenu(): void {
 
 /**
  * Тап по об'єкту: відкрити меню біля точки (px CSS від #geo-stage); той самий об'єкт — закрити. Повертає false, коли в
- * об'єкта немає рядка «Операцій» (ангар без дій) — тоді тап іде до картки району.
+ * об'єкта немає рядка «Операцій» (ангар без дій) — тоді тап по вузлу відкриває картину бази, по іншому ангару — «Ангар»
+ * (п59.4, ADR-0314 п. 16; до п59.4 — картка району).
  */
 export function openMapMenu(party: Party, o: MapObject, at: { x: number; y: number }): boolean {
   if (open !== null && open.kind === o.kind && open.key === o.key) {
@@ -194,10 +210,13 @@ export function renderMapMenu(party: Party | null): void {
 export interface MapMenuDeps {
   /** Відкрите вікно поверх гри (Т.73): його Escape — його. */
   overlayOpen?(): boolean;
+  /** п59.4 (ADR-0314 п. 16): кнопка «Ангар» у меню ангара — картки машин цього ангара. */
+  openHangar?(region: RegionId): void;
 }
 
 /** Слухачі: Escape, тап поза меню й мапою, «Місто · База», кнопки районів, поворот і телефон ↔ ПК — закрити. */
 export function initMapMenu(deps: MapMenuDeps): void {
+  goHangar = deps.openHangar ?? null;
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape' && open !== null && deps.overlayOpen?.() !== true) closeMapMenu();
   });

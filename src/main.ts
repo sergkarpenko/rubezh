@@ -18,12 +18,12 @@ import { completeAssault } from './core/assault';
 import { awaitingBranch, awaitingRole, type CareerBranch, type SoldierRole } from './core/career';
 import { branchDialogHtml, roleDialogHtml } from './ui/roles';
 import { economyTick } from './core/economy';
-import { totalTrust } from './core/regions';
+import { totalTrust, type RegionId } from './core/regions';
 // П11.2 (ADR-0058): тік науки — після дотації того ж дня; без вчених — no-op.
 import { radarRange, researchTick } from './core/research';
 // П11.3 (ADR-0058): тік цеху — разом із тіком геосцени; без замовлень — no-op.
 import { workshopTick } from './core/workshop';
-import { fighterInBattle, hangarSensors, interceptTick, repairTick, type InterceptEvent } from './core/intercept';
+import { hangarSensors, interceptTick, repairTick } from './core/intercept';
 // П13.3 (ADR-0067): драйвер авто-бою — модуль src/ui/auto-battle.ts
 // (переробка демо-драйвера пR.2: «Авто»/«Стоп», політика ядра party-bot).
 import { AutoBattleDriver } from './ui/auto-battle';
@@ -42,6 +42,8 @@ import { createMusic, musicScene, musicVariant } from './ui/music';
 import { battleBed, createDistrictSound } from './ui/district-sound';
 // П14.8 (ADR-0073): ambient-шар — модуль src/ui/ambient.ts.
 import { createAmbient } from './ui/ambient';
+import { geoEventAnims, missionCell } from './ui/geo-anims';
+import { createSortie } from './ui/sortie';
 // пR.2 (ADR-0037): панелі стану і топбара — модуль src/ui/panels.ts; масштаб сітки — src/ui/grid.ts.
 import { canEnterSecondGoal, enterSecondGoal } from './core/second-goal';
 import { canEnterThirdGoal, canHoldCity, enterHoldCity, enterThirdGoal } from './core/third-goal';
@@ -74,17 +76,7 @@ import { setCanvasTheme } from './render';
 import { createAppState } from './ui/app-state';
 import { loadCanvasAssets } from './ui/canvas-assets';
 import { FOCUSABLE, OVERLAY_ESC_CLOSE, OVERLAY_IDS, logModalOpen, overlayOpen } from './ui/overlays';
-import {
-  AnimEngine,
-  ANIM_MAX_FRAME_STEP_MS,
-  calmAnim,
-  geoTrailPoints,
-  makeGeoScanAnim,
-  makeGeoTrailAnim,
-  makeTracerAnim,
-  quietFx,
-  type Anim,
-} from './core/render-core';
+import { AnimEngine, ANIM_MAX_FRAME_STEP_MS, calmAnim, makeGeoScanAnim, makeGeoSortieAnim, quietFx, type Anim } from './core/render-core';
 // П5.3 (ADR-0026): партія і слоти збереження — із чистого ядра save.ts.
 // П12.2 (ADR-0065): serializeParty — ще й контрольна точка «незбережених
 // змін» для підтвердження виходу (той самий детермінований стан, без дублів).
@@ -235,7 +227,7 @@ const journalUI = createJournal({
     return u.side === 'player' || (battle.visibleCells().has(u.pos.x + ',' + u.pos.y) && !hiddenFrom(st, u, 'player'));
   },
   onGeoEvent: (e) => {
-    if (hasRaf) geoAnim.push(...motion(interceptAnims(e as InterceptEvent)));
+    if (hasRaf && app.party !== null) geoAnim.push(...motion(geoEventAnims(app.party, e, geoAnim.queued()))); // п59.4: src/ui/geo-anims.ts
   },
   // П11.7 (ADR-0059): звуки подій бою і геосцени — через drain-контур журналу.
   // п27.6 (ADR-0225): звук пострілу — за стрільцем (тип ворога, турель, зброя)
@@ -564,7 +556,37 @@ const loadout = createLoadout({
 function openLoadout(go: () => void, target: BriefTarget): void {
   if (ui.mission !== null) return;
   app.loadoutOpener = document.activeElement?.id || null;
-  loadout.open(go, target); // п35.3 (Т.360): смуга брифінгу — сцена типу місії
+  loadout.open(() => sortieThen(target, go), target); // п35.3 (Т.360): смуга брифінгу — сцена типу місії
+}
+// п59.4 (ADR-0314 п. 5, 20): виліт загону кадром — лише місії з мапи (зонд, інцидент, «Обряд», «Штурм району»); бій
+// після кадру чи тапу. Оборона бази, фінали й друга мета — одразу бій.
+// e2e (navigator.webdriver): кадр вимкнено, як тумблером «Анімація», — чек не довшає (ADR-0314 п. 13, EARS 7б);
+// сценарій вильоту вмикає його ключем `rubezh.e2e.sortie` (e2e/geo-anim.scenario.ts)
+const sortieInE2e = (): boolean => {
+  try {
+    return localStorage.getItem('rubezh.e2e.sortie') === '1';
+  } catch {
+    return false;
+  }
+};
+const sortie = createSortie({
+  enabled: () => hasRaf && ambient.enabled() && reducedMotionQuery?.matches !== true && (!navigator.webdriver || sortieInE2e()),
+  play: (from, to) => {
+    // вигляд міняємо, лише коли кадр справді грає (аудит PR #1012): інакше — одразу бій, як без п59.4
+    if (app.geoTabs?.on() === true) app.geoTabs.set('map');
+    else app.baseView?.setMode('city');
+    closeMapMenu();
+    closeRegionCard();
+    geoAnim.cancel();
+    geoAnim.push(makeGeoSortieAnim(from, to));
+  },
+  stop: () => geoAnim.cancel(),
+});
+function sortieThen(target: BriefTarget, go: () => void): void {
+  const p = app.party;
+  const to = p === null ? undefined : missionCell(p, target);
+  if (p === null || to === undefined) go();
+  else sortie.run(p.geo.base, to, go);
 }
 
 const panels = createPanels({
@@ -588,6 +610,7 @@ const panels = createPanels({
   drainEcon: () => journalUI.drainEcon(),
   activeGeoAnim: () => geoAnim.active(),
   geoAnimNow: () => geoAnim.now,
+  queuedGeoAnims: () => geoAnim.queued(),
   // Т.58: на стартовому екрані екран перемоги не показуємо — і коли невдале «Продовжити» перемальовує панелі
   // Т.432 (аудит PR #814): екран перемоги кампанії — після вікна результату фінального бою, не поверх його анімацій
   victoryDismissed: () => app.victoryDismissed || !app.partyOnScreen || battle.resultPending(),
@@ -665,38 +688,6 @@ function unitName(id: string): string {
 }
 
 // Geo-події → журнал: перетворювач і seen-трекінг — у src/ui/journal.ts (пR.2).
-
-// П7.5 (ADR-0032): подія перехоплення → анімації геосцени. Трасер винищувача — холодний
-// блакит (колір гравця), трасер НЛО — розпечений оранж (колір прибульців); куля летить
-// між поточними позиціями винищувача і НЛО у клітинках геосцени (GCELL задає drawAnimFrame).
-// Промахи не анімуємо (лише влучання — спалах удару), відступ/ремонт — без анімацій.
-// П14.5: intercept_move → хвіст траєкторії винищувача (лінія останніх позицій
-// з подій intercept_move у логу — лог лише читається, geo.rng не витягується);
-// дублікат хвоста в черзі (кроки одного тіку дають однакові точки) — coalesce.
-function interceptAnims(e: InterceptEvent): Anim[] {
-  if (app.party === null) return []; // П12.2: події геосцени — лише в активній грі
-  if (e.type === 'intercept_move') {
-    const points = geoTrailPoints(app.party.geo.log);
-    const queued = geoAnim.queued();
-    const last = queued.at(-1);
-    const same =
-      last !== undefined &&
-      last.kind === 'gtrail' &&
-      last.points.length === points.length &&
-      last.points.every((p, i) => p.x === points[i]?.x && p.y === points[i]?.y);
-    if (same) return [];
-    return [makeGeoTrailAnim(points)];
-  }
-  if (e.type !== 'intercept_round' || e.choice === 'відступ') return [];
-  const p = app.party;
-  const probe = p.geo.probes.find((u) => u.id === p.intercept.activeProbeId);
-  if (!probe) return [];
-  const fpos = (fighterInBattle(p.intercept) ?? p.intercept.fighters[0]).pos; // п19.3: той, хто в бою
-  const anims: Anim[] = [];
-  if (e.fighterHit) anims.push(makeTracerAnim('player', { ...fpos }, { ...probe.pos }, true));
-  if (e.probeHit) anims.push(makeTracerAnim('alien', { ...probe.pos }, { ...fpos }, true));
-  return anims;
-}
 
 // Події економіки → журнал: перетворювач і seen-трекінг — у src/ui/journal.ts (пR.2).
 
@@ -972,6 +963,19 @@ function exitToStart(): void {
   app.screens?.showStart();
 }
 
+// п59.4 (ADR-0314 п. 7, 16): переходи з геосцени — картина бази («База» на десктопі, вкладка «Вузол» на дотику) і
+// «Ангар» з картками машин ангара району (мапа, перша машина цього ангара — спалахом, як «Наступний крок»)
+function openBase(): void {
+  if (app.geoTabs?.on() === true) app.geoTabs.set('base');
+  else app.baseView?.setMode('base');
+}
+function openHangar(region: RegionId): void {
+  if (app.geoTabs?.on() !== true) app.baseView?.setMode('city');
+  const f = app.party?.intercept.fighters.find((x) => x.region === region);
+  const target = f === undefined ? { selector: 'section.panel:has(> #fighter)' } : { id: 'fighter-card-' + f.id };
+  showStepTarget(target, (node) => app.geoTabs?.reveal(node));
+}
+
 // пR.2 (ADR-0037): у node-середовищі (vitest) DOM відсутній — ініціалізацію
 // керування пропускаємо; юніт-тести модулів — у src/ui/*.test.ts.
 if (typeof document !== 'undefined') {
@@ -1134,6 +1138,18 @@ if (typeof document !== 'undefined') {
     const o = objectAtPoint(app.party, ev.clientX, ev.clientY, r, cv);
     if (o !== null && openMapMenu(app.party, o, at)) return;
     closeMapMenu();
+    // п59.4 (ADR-0314 п. 7, 16): дій немає — вузол «Рубіж» (там і ангар «Шпилів») → картина бази, інший ангар → «Ангар»
+    const node = app.party.geo.base;
+    if (o?.kind === 'hangar' && (o.pos.x !== node.x || o.pos.y !== node.y)) {
+      closeRegionCard();
+      openHangar(o.key as RegionId);
+      return;
+    }
+    if (o?.kind === 'hangar' || (c.x === node.x && c.y === node.y)) {
+      closeRegionCard();
+      openBase();
+      return;
+    }
     // п42.3 (ADR-0281, Р-А): тап по району — картка району біля точки (на телефоні — знизу); той самий район — закрити
     const id = regionAtPoint(ev.clientX, ev.clientY, r, cv);
     if (id === null) return;
@@ -1142,7 +1158,7 @@ if (typeof document !== 'undefined') {
   // Escape відкритого вікна (Т.73) — його: картку району й меню дій він не закриває
   const escOwned = (): boolean => logModalOpen() || Object.keys(OVERLAY_ESC_CLOSE).some((id) => !el(id).classList.contains('hidden'));
   initRegionCard({ getParty: () => app.party, onMap: () => app.party !== null && ui.mission === null, overlayOpen: escOwned });
-  initMapMenu({ overlayOpen: escOwned });
+  initMapMenu({ overlayOpen: escOwned, openHangar });
   // П4.5 (ADR-0021): найм солдата — списання грошей, новобранець у кінець ростеру
   el('btn-hire').onclick = () => {
     try {

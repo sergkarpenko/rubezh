@@ -113,14 +113,19 @@ for (const win of WINDOWS) {
       const errors = await newParty(page);
       const menu = page.locator('#map-menu');
       await expect(menu).toBeHidden();
-      // ангар без дій (зонда в повітрі немає) — картка району «Шпилі», меню немає
+      // п59.4 (ADR-0314 п. 7, 16): ангар «Шпилів» (вузол «Рубіж») без дій — картина бази, меню й картки району немає
       const raw0 = await viaSave(page);
       const base = raw0.state.geo.base as { x: number; y: number };
       await tapCell(page, base, win.touch);
-      await expect(page.locator('#region-card .rc-name')).toHaveText('Шпилі');
       await expect(menu).toBeHidden();
-      await page.locator('#ops-panel h2').click();
       await expect(page.locator('#region-card')).toBeHidden();
+      if (win.touch) {
+        await expect(page.locator('body')).toHaveAttribute('data-geo-tab', 'base');
+        await page.locator('#geo-tab-map').click();
+      } else {
+        await expect(page.locator('#geo-view-base')).toHaveAttribute('aria-pressed', 'true');
+        await page.locator('#geo-view-city').click();
+      }
       for (let i = 0; i < 200 && (await page.locator('#ops .op-air').count()) === 0; i++)
         await page.evaluate(() => (document.getElementById('btn-tick') as HTMLButtonElement).click());
       await expect(page.locator('#ops .op-air'), 'зонд у повітрі за 200 тіків').toHaveCount(1);
@@ -140,9 +145,13 @@ for (const win of WINDOWS) {
       await tapCell(page, u.pos, win.touch);
       await expect(menu).toBeHidden();
       await tapCell(page, base, win.touch);
-      await expect(menu.locator('button')).toHaveText(['✦ Перехопити']);
+      await expect(menu.locator('button'), 'п59.4: під діями — «Ангар»').toHaveText(['✦ Перехопити', 'Ангар']);
       await expect(page.locator('#region-card')).toBeHidden();
-      await menu.locator('button').click();
+      await menu.locator('#mm-hangar').click();
+      await expect(menu).toBeHidden();
+      await expect(page.locator('#fighter-card-1'), '«Ангар» — картка машини ангара').toBeInViewport();
+      await tapCell(page, base, win.touch);
+      await menu.locator('button').first().click();
       await expect(menu).toBeHidden();
       await expect(page.locator('#ops .op-air'), 'погоня — та сама дія, що в рядку').toContainText('погоня');
       expect(errors).toEqual([]);

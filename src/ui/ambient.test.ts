@@ -35,6 +35,8 @@ import {
   paintGeoLightsAmbient,
   paintRegionBreathAmbient,
   regionBreathAlpha,
+  nodeGlowAlpha,
+  paintNodeGlowAmbient,
 } from './ambient';
 import { createGame, endTurn, makeUnit, moveUnit, mulberry32, resolveAttack, type GameState, type StatefulRng } from '../core/combat';
 import { advanceTime } from '../core/geo';
@@ -906,6 +908,38 @@ describe('ambient: ambient-lights-t421', () => {
         const m = mockCtx();
         off.paintGeoLights(m.ctx, { cw: 768, ch: 432, day: 0 });
         off.paintRegionBreath(m.ctx, 48, edge);
+        expect(m.ops).toEqual([]);
+      }
+    });
+  });
+
+  describe('п59.4 (ADR-0314 п. 7, 13): сяйво вузла «Рубіж»', () => {
+    it('кільце навколо вузла дихає 0,25 … 0,65 за період 2400 мс, від t (без RNG)', () => {
+      expect(nodeGlowAlpha(0)).toBeCloseTo(0.25);
+      expect(nodeGlowAlpha(1200)).toBeCloseTo(0.65);
+      expect(nodeGlowAlpha(2400)).toBeCloseTo(nodeGlowAlpha(0));
+      const m = mockCtx();
+      paintNodeGlowAmbient(m.ctx, 48, { x: 8, y: 4 }, 600);
+      expect(m.ops.filter((o) => o.startsWith('arc('))).toEqual(['arc(408,216,28.799999999999997,0,' + Math.PI * 2 + ')']);
+      expect(m.ops).toContain('set:globalAlpha=1'); // прозорість скинуто
+    });
+
+    it('тумблер вимкнено чи «менше руху» — сяйва немає (ті самі гейти, що й радар)', () => {
+      for (const reduced of [false, true]) {
+        const store = { read: () => (reduced ? '1' : '0'), write: () => undefined };
+        const a = createAmbient({
+          store,
+          hasRaf: () => true,
+          reducedMotion: () => reduced,
+          schedule: () => 0,
+          cancel: () => undefined,
+          now: () => 600,
+          visible: () => true,
+          active: () => true,
+          repaint: () => undefined,
+        });
+        const m = mockCtx();
+        a.paintNodeGlow(m.ctx, 48, { x: 8, y: 4 });
         expect(m.ops).toEqual([]);
       }
     });

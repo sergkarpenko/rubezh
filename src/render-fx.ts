@@ -34,6 +34,9 @@ import {
   appearRift,
   appearReveal,
   appearSparkOffset,
+  geoEase,
+  geoPathPoint,
+  GEO_FX_SPARKS,
 } from './core/render-core';
 // П14.5: розмір світу для замикання скан-зони по X (куля; як RADAR_RANGE у geo.ts).
 import { WORLD_W } from './core/geo';
@@ -512,19 +515,93 @@ function drawGeoTrailFrame(
   ch: number
 ): void {
   if (a.points.length < 2) return;
-  ctx.globalAlpha = 1 - t;
+  // п59.4 (ADR-0314 п. 6): у польоті хвіст тягнеться за значком — до точки, де він зараз; згасає повільніше
+  const fly = a.fly !== undefined && a.still !== true && a.calm !== true;
+  const k = fly ? geoEase(t) : 1;
+  const from = a.fly?.from ?? 0;
+  const n = a.points.length - 1 - from;
+  const upto = fly ? from + Math.floor(k * n) : a.points.length - 1;
+  ctx.globalAlpha = fly ? 1 - t * t : 1 - t;
   ctx.strokeStyle = TRACER_PLAYER;
   ctx.lineWidth = 2;
   ctx.shadowColor = TRACER_PLAYER; // П6.13: неонове свічення хвоста
   ctx.shadowBlur = TRACER_GLOW;
   ctx.beginPath();
-  for (let i = 0; i < a.points.length; i++) {
-    const p = a.points[i];
-    const px = Math.min(Math.max(p.x * cell + cell / 2, 0), cw - 1);
-    const py = Math.min(Math.max(p.y * cell + cell / 2, 0), ch - 1);
+  const pts: { cx: number; cy: number }[] = a.points
+    .slice(0, upto + 1)
+    .map((p) => ({ cx: p.x * cell + cell / 2, cy: p.y * cell + cell / 2 }));
+  if (fly && upto < a.points.length - 1) pts.push(geoPathPoint(a.points.slice(from), k, cell));
+  for (let i = 0; i < pts.length; i++) {
+    const px = Math.min(Math.max(pts[i].cx, 0), cw - 1);
+    const py = Math.min(Math.max(pts[i].cy, 0), ch - 1);
     if (i === 0) ctx.moveTo(px, py);
     else ctx.lineTo(px, py);
   }
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.lineWidth = 1;
+  ctx.globalAlpha = 1;
+}
+
+// п59.4 (ADR-0314 п. 6): збиття зонда — спалах-кільце й іскри врозліт; посадка — два кільця, що розходяться по землі
+// (сплющені еліпси), і клуби пилу. Без RNG: кути іскор — рівномірно по колу (ADR-0003). «Менше руху» — кільце на місці.
+function drawGeoFxFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: 'gfx' }>, t: number, cell: number): void {
+  const cx = a.at.x * cell + cell / 2;
+  const cy = a.at.y * cell + cell / 2;
+  const calm = a.calm === true;
+  const col = a.fx === 'downed' ? IMPACT : 'rgba(214,190,150,1)';
+  ctx.globalAlpha = 1 - t;
+  ctx.strokeStyle = col;
+  ctx.fillStyle = col;
+  ctx.lineWidth = 2;
+  ctx.shadowColor = col;
+  ctx.shadowBlur = IMPACT_GLOW;
+  ctx.beginPath();
+  if (a.fx === 'downed') ctx.arc(cx, cy, calm ? cell * 0.35 : cell * (0.15 + 0.45 * t), 0, Math.PI * 2);
+  else
+    for (const d of calm ? [0.5] : [0, 0.35]) {
+      const k = Math.max(0, t - d) / (1 - d);
+      ctx.moveTo(cx + cell * (0.2 + 0.5 * k), cy + cell * 0.25);
+      ctx.ellipse(cx, cy + cell * 0.25, cell * (0.2 + 0.5 * k), cell * (0.08 + 0.18 * k), 0, 0, Math.PI * 2);
+    }
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  if (!calm)
+    for (let i = 0; i < GEO_FX_SPARKS; i++) {
+      const ang = (i / GEO_FX_SPARKS) * Math.PI * 2 + (cellHash(a.at.x, a.at.y) % 50) / 100;
+      const r = cell * (a.fx === 'downed' ? 0.1 + 0.55 * t : 0.25 + 0.35 * t);
+      const x = cx + Math.cos(ang) * r;
+      const y =
+        a.fx === 'downed' ? cy + Math.sin(ang) * r + cell * 0.3 * t * t : cy + cell * 0.25 + Math.sin(ang) * r * 0.3 - cell * 0.12 * t;
+      ctx.beginPath();
+      ctx.arc(x, y, a.fx === 'downed' ? 1.5 : 2.5 + 2 * t, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  ctx.lineWidth = 1;
+  ctx.globalAlpha = 1;
+}
+
+// п59.4 (ADR-0314 п. 5): виліт загону — пунктир маршруту від вузла до місця посадки і слід за значком (значок малює
+// renderGeo поверх, geoFlyer)
+function drawGeoSortieFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: 'gsortie' }>, t: number, cell: number): void {
+  const p0 = geoPathPoint([a.from], 0, cell);
+  const p1 = geoPathPoint([a.to], 0, cell);
+  const k = a.calm === true ? 1 : geoEase(t);
+  ctx.strokeStyle = TRACER_PLAYER;
+  ctx.globalAlpha = 0.5;
+  ctx.setLineDash([4, 6]);
+  ctx.beginPath();
+  ctx.moveTo(p0.cx, p0.cy);
+  ctx.lineTo(p1.cx, p1.cy);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 0.9;
+  ctx.lineWidth = 2;
+  ctx.shadowColor = TRACER_PLAYER;
+  ctx.shadowBlur = TRACER_GLOW;
+  ctx.beginPath();
+  ctx.moveTo(p0.cx, p0.cy);
+  ctx.lineTo(p0.cx + (p1.cx - p0.cx) * k, p0.cy + (p1.cy - p0.cy) * k);
   ctx.stroke();
   ctx.shadowBlur = 0;
   ctx.lineWidth = 1;
@@ -936,6 +1013,12 @@ export function drawAnimFrame(
       return;
     case 'gtrail':
       drawGeoTrailFrame(ctx, a, t, cell, cw, ch);
+      return;
+    case 'gfx':
+      drawGeoFxFrame(ctx, a, t, cell);
+      return;
+    case 'gsortie':
+      drawGeoSortieFrame(ctx, a, t, cell);
       return;
     case 'boom':
       drawBoomFrame(ctx, a, t, cell, cw, ch);
