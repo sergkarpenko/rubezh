@@ -196,6 +196,7 @@ export const BASE_DE: Dict<typeof BASE_UK> = {
   'loadout.sr.items': 'Gegenstände:',
   'loadout.sr.empty': ' nichts im Lager',
   'loadout.pick': 'Trupp {n} / {max} · tippen zum Tauschen',
+  'loadout.pickFull': 'Trupp voll — erst jemanden entfernen',
   'loadout.deploy': 'Trupp einsetzen',
   'loadout.deployTitle': 'Den Kampf mit diesem Trupp beginnen',
   'loadout.cancelTitle': 'Ohne Kampf schließen · Esc',

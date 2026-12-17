@@ -467,6 +467,9 @@
   align-items: center;
   gap: 3px;
   margin-top: 4px;
+  /* великий ростер — не більше двох рядків бюстів, решта прокручується: картки загону лишаються видимими */
+  max-height: 108px;
+  overflow-y: auto;
 }
 .lo-pick-cap {
   flex: 0 0 100%;

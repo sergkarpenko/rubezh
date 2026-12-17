@@ -73,19 +73,30 @@ describe('roster.pick у сейві v8 (ADR-0307 п. 6; EARS 6)', () => {
     expect(deserializeParty(text).roster.pick).toBeUndefined();
   });
 
-  it('круговий прохід: той самий вибір і той самий рядок; загиблі й невідомі id відкидаються', () => {
+  it('круговий прохід: той самий вибір і той самий рядок; повтори id прибрано', () => {
     const p = createParty(42);
     const [a, , c] = p.roster.soldiers.map((s) => s.id);
-    p.roster.pick = [c, a];
+    p.roster.pick = [c, a, c];
     const text = serializeParty(p, 'T0');
     const back = deserializeParty(text);
     expect(back.roster.pick).toEqual([c, a]);
     expect(serializeParty(back, 'T0')).toBe(text);
-    const data = JSON.parse(text) as { state: { roster: { pick: string[] } } };
-    data.state.roster.pick = ['нема', a];
-    expect(deserializeParty(JSON.stringify(data)).roster.pick).toEqual([a]);
-    data.state.roster.pick = ['нема'];
-    expect(deserializeParty(JSON.stringify(data)).roster.pick).toBeUndefined();
+    expect(chosenSquad(back.roster, 5).map((s) => s.id)).toEqual([a, c]);
+  });
+
+  it("загиблий у пам'яті вибору: після сейва й завантаження — той самий загін (аудит PR #993)", () => {
+    const p = createParty(42);
+    const [a, b, c, d] = p.roster.soldiers.map((s) => s.id);
+    p.roster.pick = [a, b, c];
+    p.roster.soldiers = p.roster.soldiers.filter((s) => s.id !== c); // загинув у бою
+    expect(ids(p.roster, 3)).toEqual([a, b, d]);
+    const back = deserializeParty(serializeParty(p, 'T0'));
+    expect(ids(back.roster, 3)).toEqual([a, b, d]);
+    // загинули всі обрані — однаково до і після сейва
+    p.roster.pick = [c, 'нема'];
+    const before = ids(p.roster, 3);
+    expect(before).toHaveLength(2);
+    expect(ids(deserializeParty(serializeParty(p, 'T0')).roster, 3)).toEqual(before);
   });
 
   it('поле не масив рядків — сейв пошкоджено', () => {

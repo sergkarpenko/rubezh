@@ -113,8 +113,8 @@ test.describe('п52.4: журнал — значки Gemini', () => {
 
 const BRIEFING_WINDOWS = [
   { width: 1366, height: 768, touch: false, maxScroll: 0 },
-  { width: 375, height: 667, touch: true, maxScroll: 290 },
-  { width: 320, height: 568, touch: true, maxScroll: 470 },
+  { width: 375, height: 667, touch: true, maxScroll: 310 },
+  { width: 320, height: 568, touch: true, maxScroll: 490 },
 ] as const;
 
 for (const win of BRIEFING_WINDOWS) {

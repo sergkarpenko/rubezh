@@ -238,7 +238,10 @@ function pickRowHtml(party: Party, squad: readonly Unit[]): string {
     return button(
       pickId(s.id),
       label,
-      soldierNameText(s.name) + (career ? ' ' + t('shell.quoted', { s: callsignText(career.callsign) }) : '') + (hurt ? ' · ' + hurt : ''),
+      soldierNameText(s.name) +
+        (career ? ' ' + t('shell.quoted', { s: callsignText(career.callsign) }) : '') +
+        (hurt ? ' · ' + hurt : '') +
+        (heal === undefined && off ? ' · ' + t('loadout.pickFull') : ''), // аудит PR #993: чому вимкнено
       ' class="lo-pick' + (heal !== undefined ? ' hurt' : '') + '" aria-pressed="' + chosen + '"' + (off ? ' disabled' : ''),
       portraitHtml(s.id, PICK_BUST, 'lp' + s.id + '-'),
       heal === undefined ? '' : '<small>✚ ' + esc(ticksText(heal)) + '</small>'

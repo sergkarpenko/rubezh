@@ -233,7 +233,7 @@ export function chosenSquad(roster: Roster, size: number = SQUAD_SPAWN.length): 
   if (pick === undefined || pick.length === 0) return missionSquad(roster, size);
   missionSquad(roster, size); // ті самі помилки розміру й порожнього ростеру
   const ready = readySoldiers(roster);
-  const want = Math.min(pick.length, size);
+  const want = Math.min(new Set(pick).size, size);
   const kept = new Set(
     ready
       .filter((s) => pick.includes(s.id))

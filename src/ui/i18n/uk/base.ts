@@ -201,6 +201,7 @@ export const BASE_UK = {
   'loadout.sr.items': 'Предмети:',
   'loadout.sr.empty': ' на складі нічого',
   'loadout.pick': 'Загін {n} / {max} · торкніться, щоб замінити',
+  'loadout.pickFull': 'загін повний — спершу приберіть когось',
   'loadout.deploy': 'Висадити загін',
   'loadout.deployTitle': 'Почати бій цим загоном',
   'loadout.cancelTitle': 'Закрити вікно без бою · Esc',

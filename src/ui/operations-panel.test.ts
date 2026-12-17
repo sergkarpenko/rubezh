@@ -371,6 +371,18 @@ describe('operations-panel: operations-panel', () => {
       renderOperations(party, deps());
       expect(rows()[0]).toContain('· 6 ворогів');
     });
+
+    it('п58.2 (ADR-0307 EARS 6б): обраний загін 4 з 5 — на одного ворога менше', () => {
+      const party = createParty(42);
+      party.research.completed.push('gate-key');
+      fivePack(party);
+      party.roster.pick = party.roster.soldiers.slice(0, 4).map((s) => s.id);
+      renderOperations(party, deps());
+      expect(rows()[0]).toContain('· 6 ворогів');
+      delete party.roster.pick;
+      renderOperations(party, deps());
+      expect(rows()[0]).toContain('· 7 ворогів');
+    });
   });
 
   // п52.3 (Т.497, ADR-0293 п. 3; рішення власника «Макети + Gemini · фаза»; макет t495/ops-1366)

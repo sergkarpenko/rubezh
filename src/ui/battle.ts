@@ -83,7 +83,7 @@ import {
   completeRite,
 } from '../core/betrayal';
 import { isBoss } from '../core/enemies'; // п30.8 (аудит PR #629): рамка боса
-import { applyMissionResult, chosenSquad, deployRoles, careerOf } from '../core/squad';
+import { applyMissionResult, chosenSquad, deployRoles, careerOf, missionSquad } from '../core/squad';
 import { rankOf, type SoldierCareer } from '../core/career';
 // Т.28 (ADR-0091): броня й око загиблих — на склад, витратники зникають.
 // П11.4 (ADR-0058): витратники загону — копія в бій і розрахунок після бою.
@@ -1781,7 +1781,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
 
   // п18.4 (ADR-0156): штурм бази і фінал — той самий шлях запуску, інша фабрика бою.
   function launchAssault(): void {
-    start(createAssault, t('start.assault'));
+    start(createAssault, t('start.assault'), false); // п58.2: без «Спорядження» — типовий загін, як до вибору
   }
   function launchGate(): void {
     start(createGateMission, t('start.gate'));
@@ -1899,16 +1899,18 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     );
   }
 
-  function start(make: (party: Party, opts: CampaignBattleOptions) => Mission, line: string): void {
+  function start(make: (party: Party, opts: CampaignBattleOptions) => Mission, line: string, picked = true): void {
     if (ui.mission) return;
     deps.anim.cancel(); // П6.8: новий бій — без залишків черги попереднього
     deps.cancelGeoAnim(); // П6.9: геосцену сховано — пульс радара скидаємо
     const party = deps.getParty();
     try {
       // п22.4: 3–5 за протоколами; п58.2 (ADR-0307 п. 2, 6): загін, обраний гравцем у «Спорядженні», —
-      // і пам'ять вибору перезаписується фактичним загоном (вибулі в ній — замінені)
-      const squad = chosenSquad(party.roster, squadSize(party.research));
-      if (party.roster.pick !== undefined) party.roster.pick = squad.map((s) => s.id);
+      // і пам'ять вибору перезаписується фактичним загоном (вибулі в ній — замінені). Штурм бази вікна не має —
+      // загін типовий (missionSquad), пам'ять вибору не чіпає
+      const size = squadSize(party.research);
+      const squad = picked ? chosenSquad(party.roster, size) : missionSquad(party.roster, size);
+      if (picked && party.roster.pick !== undefined) party.roster.pick = squad.map((s) => s.id);
       // П11.4 (ADR-0058): аптечка/граната при солдатах — у стан бою.
       // п16.4 (ADR-0147): ролі загону — копія з ростеру (без ролей — бій байт-у-байт як до п16.3)
       const roles = deployRoles(party.roster, squad);

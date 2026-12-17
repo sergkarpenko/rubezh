@@ -190,6 +190,7 @@ describe('п58.2 (ADR-0307 п. 1–2): вибір загону рядком бю
     expect(btn(pickId(hurt)).title).toContain('лікарня');
     // загін повний — не обрані вимкнені
     expect(btn(pickId(party.roster.soldiers[3].id)).disabled).toBe(true);
+    expect(btn(pickId(party.roster.soldiers[3].id)).title).toContain('загін повний');
   });
 
   it('торкання прибирає й додає (EARS 2); без жодного — «Висадити загін» вимкнена (EARS 3)', () => {

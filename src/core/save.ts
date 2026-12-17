@@ -299,10 +299,11 @@ interface RosterSave {
   pick?: string[]; // п58.2 (ADR-0307 п. 6): загін, обраний гравцем; необов'язкове у v8 без нової версії (прецедент ADR-0168)
 }
 
-// п58.2 (ADR-0307 п. 6): пам'ять вибору загону — лише id оперативників ростеру (загиблі відкидаються);
-// порожньо чи немає поля — гравець не обирав (поле в сейв не пишеться, круговий прохід той самий).
-function copyPick(soldiers: readonly Unit[], pick: readonly string[] | undefined): { pick?: string[] } {
-  const kept = pick?.filter((id) => soldiers.some((s) => s.id === id)) ?? [];
+// п58.2 (ADR-0307 п. 2, 6): пам'ять вибору загону — як є, без повторів; id загиблих лишаються (їхнє число
+// каже chosenSquad, скільки бійців добрати на заміну — інакше сейв → завантаження міняв би загін; невідомі id
+// chosenSquad і так не бере). Порожньо чи немає поля — гравець не обирав: поле не пишеться.
+function copyPick(pick: readonly string[] | undefined): { pick?: string[] } {
+  const kept = [...new Set(pick ?? [])];
   return kept.length > 0 ? { pick: kept } : {};
 }
 
@@ -663,7 +664,7 @@ export function serializeParty(party: Party, savedAt: string = ''): string {
         hired: party.roster.hired,
         hospital: { ...party.roster.hospital },
         careers: copyCareers(party.roster.soldiers, party.roster.careers),
-        ...copyPick(party.roster.soldiers, party.roster.pick),
+        ...copyPick(party.roster.pick),
       },
       econ: {
         money: party.econ.money,
@@ -897,7 +898,7 @@ function readSave(json: string): { version: number; st: Rec; data: SaveData } {
     fail('Пошкоджені дані збереження: гео-стан');
   }
   const roster = st.roster;
-  // п58.2 (ADR-0307 п. 6): вибір загону необов'язковий; якщо є — масив рядків (невідомі id відкидає deserializeParty)
+  // п58.2 (ADR-0307 п. 6): вибір загону необов'язковий; якщо є — масив рядків (невідомі id не бере chosenSquad)
   const pick = at(roster, 'pick');
   if (
     !Array.isArray(at(roster, 'soldiers')) ||
@@ -1430,7 +1431,7 @@ export function deserializeParty(json: string): Party {
       hired: data.state.roster.hired,
       hospital: { ...data.state.roster.hospital },
       careers: copyCareers(soldiers, data.state.roster.careers!), // п16.2: з v2 — обов'язкові (v1 — careersV2)
-      ...copyPick(soldiers, data.state.roster.pick),
+      ...copyPick(data.state.roster.pick),
     },
     econ: {
       money: data.state.econ.money,
