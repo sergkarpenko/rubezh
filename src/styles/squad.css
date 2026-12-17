@@ -39,6 +39,64 @@
 .fighter-card .fc-hp s.on {
   background: currentColor;
 }
+/* п59.3 (ADR-0314 п. 4): поділки бронеплит — блакитні, як на макеті t580/hangar-375 */
+.fighter-card .fc-hp s.pl.on {
+  background: rgb(var(--cy-84));
+}
+/* п59.3 (ADR-0314 п. 1, 8): пілот — бюст 36 px, позивний і зірки, звання і «збито N / M», смуга до звання */
+.fighter-card .fc-pilot {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  column-gap: 6px;
+  align-items: center;
+  margin-bottom: 5px;
+}
+.fighter-card .fc-bust {
+  display: block;
+  width: 32px;
+  height: 32px;
+}
+.fighter-card .fc-call {
+  font-weight: 600;
+  color: rgb(var(--am-85));
+}
+.fighter-card .fc-stars {
+  white-space: nowrap; /* зірки — не розриваються між рядками */
+}
+.fighter-card .fc-stars {
+  color: rgb(var(--am-83));
+  letter-spacing: 1px;
+}
+.fighter-card .fc-rank {
+  font-size: 12px; /* «Курсант · збито 0 / 3» — в один рядок і у вузькій колонці 1366 × 768 (гейт e2e/hangar); de — переноситься */
+}
+.fighter-card .fc-xp {
+  grid-column: 1 / -1;
+  height: 4px;
+  margin-top: 4px;
+  border-radius: 2px;
+  background: rgb(var(--nk-38a));
+  overflow: hidden;
+}
+.fighter-card .fc-xp > i {
+  display: block;
+  height: 100%;
+  background: rgb(var(--am-83));
+}
+/* п59.3 (ADR-0314 п. 4): значки встановлених модулів */
+.fighter-card .fc-mods {
+  display: flex;
+  gap: 6px;
+  margin: 2px 0 3px;
+}
+.fighter-card .fc-mod {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgb(var(--accent));
+  border-radius: 6px;
+}
 .fighter-card .fc-actions {
   grid-column: 1 / -1;
 }

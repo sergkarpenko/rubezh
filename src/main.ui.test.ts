@@ -2275,7 +2275,7 @@ describePage('Т.78: гарматний модуль вручну — панел
     localStorage.setItem('rubezh.save.1', JSON.stringify(raw));
     btn('btn-load-1').click();
     btn('btn-gun-install').click();
-    expect($('gun-module-state').textContent).toBe('боєготовий · модуль ✓'); // п39.2: рядок стану картки «Ангара»
+    expect($('gun-module-state').getAttribute('aria-label')).toBe('Гарматний модуль перехоплювача'); // п59.3: значок модуля картки «Ангара»
     expect(document.getElementById('btn-gun-install')).toBeNull();
     const texts = (): string[] => Array.from(document.querySelectorAll('#log li[data-cat="base"]')).map((li) => li.textContent ?? '');
     expect(texts().some((t) => t === '⚑ Кузня: гарматний модуль встановлено на перехоплювач')).toBe(true);

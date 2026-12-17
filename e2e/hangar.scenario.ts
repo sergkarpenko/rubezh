@@ -64,7 +64,12 @@ async function hangarParty(page: Page): Promise<void> {
 
 async function expectCards(page: Page): Promise<void> {
   await expect(page.locator('#fighter .fc-title')).toHaveText(['№1 · Шпилі', '№2 · Промзона', '№3 · Нетрі']);
-  await expect(page.locator('#fighter .fc-state')).toHaveText(['боєготовий · модуль ✓', 'пошкоджений', 'боєготовий']);
+  await expect(page.locator('#fighter .fc-state')).toHaveText(['боєготовий', 'пошкоджений', 'боєготовий']);
+  await expect(page.locator('#fighter #gun-module-state')).toBeVisible(); // п59.3: модуль — значком, не словом
+  // п59.3 (Т.582, ADR-0314 п. 1, 8, 18): пілот у кожній картці — бюст, позивний і зірки, «збито N / M»; нова партія — Курсанти
+  await expect(page.locator('#fighter .fc-rank')).toHaveText(Array(3).fill('Курсант · збито 0 / 3'));
+  await expect(page.locator('#fighter .fc-stars')).toHaveText(Array(3).fill('☆☆☆'));
+  await expect(page.locator('#fighter .fc-call')).toHaveText(Array(3).fill(/^«\S+» ☆☆☆$/));
   expect(
     await page.locator('#fighter .fc-hp').evaluateAll((hs) => hs.map((h) => h.querySelectorAll('s.on').length + '/' + h.children.length))
   ).toEqual(['4/4', '2/4', '4/4']);
@@ -89,6 +94,31 @@ async function expectCards(page: Page): Promise<void> {
   await expect(page.locator('#btn-hangar-chase-1')).toHaveText('✦ Перехопити');
   await expect(page.locator('#btn-hangar-chase-2')).toHaveCount(0); // пошкоджений — спершу ремонт
   await expect(page.locator('#btn-hangar-forge')).toHaveText('+ новий перехоплювач — у «Кузні» (є 3 з 3)');
+}
+
+// п59.3 (Т.582, ADR-0314 «Наслідки»: картка вища ≈ на 70 px): картка №1 (модуль — значком) не вища за виміряне + 2 px;
+// рядок пілота — у межах картки (позивний і «збито N / M» не вилазять за край).
+const CARD_H: Record<string, number> = {
+  '1366x768': 221,
+  '1024x768': 221,
+  '834x1194': 251,
+  '375x667': 203,
+  '568x320': 203,
+  '320x568': 251,
+};
+async function expectPilotFits(page: Page, label: string, gate: number): Promise<void> {
+  const m = await page.locator('#fighter-card-1').evaluate((c) => {
+    const r = c.getBoundingClientRect();
+    const p = c.querySelector('.fc-pilot')!.getBoundingClientRect();
+    const rank = c.querySelector('.fc-rank')!;
+    const over = [...c.querySelectorAll<HTMLElement>('.fc-call, .fc-rank')].some((e) => e.scrollWidth > e.clientWidth + 1);
+    const oneLine = rank.getBoundingClientRect().height < 2 * parseFloat(getComputedStyle(rank).lineHeight);
+    return { h: Math.round(r.height), inside: p.left >= r.left && p.right <= r.right + 0.5, over, oneLine };
+  });
+  expect(m.h, label + ': висота картки з пілотом').toBeLessThanOrEqual(gate);
+  expect(m.inside, label + ': рядок пілота — у межах картки').toBe(true);
+  expect(m.over, label + ': позивний і «збито» — без обрізання').toBe(false);
+  expect(m.oneLine, label + ': «Курсант · збито 0 / 3» — одним рядком').toBe(true);
 }
 
 const rect = (page: Page, sel: string) =>
@@ -122,12 +152,14 @@ test.describe('п39.2: «Ангар» з мишею', () => {
         expect(roster.left, label + ': права колонка — праворуч від «Ангара»').toBeGreaterThanOrEqual(hangar.right);
         // усі картки й посилання — у виді без прокрутки колонки
         const last = await rect(page, '#btn-hangar-forge');
+
         expect(last.bottom, label + ': посилання в «Кузню» у виді').toBeLessThanOrEqual(h);
         expect(await page.locator('#mid').evaluate((m) => m.scrollHeight - m.clientHeight), label + ': колонка без прокрутки').toBe(0);
       } else {
         expect(roster.top, label + ': «Ангар» — над «Ростером» (одна колонка)').toBeGreaterThanOrEqual(hangar.bottom);
       }
       expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), label + ': сторінка не гортається').toBe(0);
+      await expectPilotFits(page, label, CARD_H[w + 'x' + h]);
     }
     // смуга «Мети»: згорнута — ланцюжок і «Бракує»; клік — усі рядки
     await page.setViewportSize({ width: 1366, height: 768 });
@@ -157,6 +189,7 @@ for (const win of [
   { width: 834, height: 1194, isMobile: false },
   { width: 375, height: 667, isMobile: true },
   { width: 568, height: 320, isMobile: true },
+  { width: 320, height: 568, isMobile: true }, // п59.3 (Т.582): гейт картки з пілотом на найвужчому телефоні
 ] as const) {
   test.describe('п39.2: «Ангар» пальцем ' + win.width + ' × ' + win.height, () => {
     test.use({ hasTouch: true, isMobile: win.isMobile, viewport: { width: win.width, height: win.height } });
@@ -184,6 +217,7 @@ for (const win of [
       expect(hangar.top, label + ': «Ангар» — під «Операціями»').toBeGreaterThanOrEqual(ops.bottom);
       const cards = await page.locator('#fighter .fighter-card').evaluateAll((cs) => cs.map((c) => c.getBoundingClientRect().top));
       if (win.width >= 800) expect(new Set(cards.map(Math.round)).size, label + ': картки — в один ряд').toBe(1);
+      await expectPilotFits(page, label, CARD_H[win.width + 'x' + win.height]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), label + ': без прокрутки вбік').toBe(0);
       await page.locator('#geo-tab-squad').tap();
       const vis = await page.evaluate(() =>

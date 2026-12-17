@@ -13,8 +13,9 @@ const el = (html: string): HTMLElement => {
 };
 
 describe('п44.2: картинки предметів', () => {
-  it('кожен виріб «Кузні», крім зброї, і кожен рецепт казана має свою клітинку — 15, без повторів', () => {
-    const need = [...WORKSHOP_UI_ITEMS.filter((id) => !isForgeWeapon(id)), ...ALL_BREW_IDS];
+  it('кожен виріб «Кузні», крім зброї і «Бронеплит», і кожен рецепт казана має свою клітинку — 15, без повторів', () => {
+    // п59.3: «Бронеплити» — значок кодом (`platesIconHtml`, pilot.ts), клітинки в аркуші немає
+    const need = [...WORKSHOP_UI_ITEMS.filter((id) => !isForgeWeapon(id) && id !== 'armor-plates'), ...ALL_BREW_IDS];
     expect([...ITEM_ICON_IDS].sort()).toEqual([...need].sort());
     expect(ITEM_ICON_IDS).toHaveLength(15);
     expect(new Set(ITEM_ICON_IDS).size).toBe(15);

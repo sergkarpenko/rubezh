@@ -314,6 +314,12 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
   'hs.betrayal.accuse': 'Accuse',
   'hs.betrayal.wait': '{s}',
   'hs.betrayal.ritual': 'Stop the Ritual',
+  'hs.pilot.label':
+    'Interceptor pilot: downed probes earn stars — ★ at {one}, ★★ at {two}, ★★★ at {three}; the Forge builds modules: gun +{gun} damage, armour plates +{hp} HP',
+  'hs.pilot.downed': 'probe downed',
+  'hs.pilot.forge': 'Forge',
+  'hs.pilot.gun': 'gun +{n} dmg',
+  'hs.pilot.plates': 'armour plates +{n} HP',
   'hs.siege.label':
     'City Siege: for {days}, a District Assault in one of the districts every day, {every}{hard} +1 enemy. On the {assaultDays} days — base assault. On the {lastDay} — Last Stand: {waves}, hold out for {turns}. Win — The City Holds.',
   'hs.siege.daily': 'every day',

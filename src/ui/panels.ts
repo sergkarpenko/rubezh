@@ -13,6 +13,8 @@ import { heartOpen } from '../core/second-goal';
 import { SENSOR_RANGE, TICK_MINUTES, WORLD_W, chebyshevWrap, detectedProbes, geoDay, missionTargets, type Probe } from '../core/geo';
 import {
   fighterMaxHp,
+  ARMOR_PLATES_HP,
+  FIGHTER_MAX_HP,
   FIGHTER_REPAIR_COST,
   GUN_MODULE_DAMAGE,
   MAX_FIGHTERS,
@@ -45,7 +47,9 @@ import type { Vec2 } from '../core/combat';
 import {
   equipItem,
   unequipItem,
+  installArmorPlates,
   installGunModule,
+  removeArmorPlates,
   removeGunModule,
   interceptorCount,
   type SoldierEquipment,
@@ -55,6 +59,7 @@ import {
 import { readySoldiers, careerOf, hospitalTicks } from '../core/squad';
 import type { Party } from '../core/save';
 import { gunModuleEffect, itemEffect } from './effects';
+import { moduleChipsHtml, pilotHtml } from './pilot';
 import {
   drawAnimFrame,
   drawFighterSprite,
@@ -484,6 +489,8 @@ export function createPanels(deps: PanelsDeps): Panels {
     title.className = 'fc-title';
     title.textContent = t('shell.no', { n: f.id }) + ' · ' + regionName(f.region);
     body.appendChild(title);
+    // п59.3 (ADR-0314 п. 1, 8): пілот — бюст, позивний, зірки, «збито N / M» і смуга до наступного звання
+    body.insertAdjacentHTML('beforeend', pilotHtml(f));
     const hp = document.createElement('div');
     hp.className = 'fc-hp';
     hp.setAttribute('role', 'img');
@@ -492,14 +499,17 @@ export function createPanels(deps: PanelsDeps): Panels {
     hp.style.color = hpColor(f.hp, fighterMaxHp(f));
     for (let i = 0; i < fighterMaxHp(f); i++) {
       const s = document.createElement('s');
-      if (i < f.hp) s.className = 'on';
+      // п59.3: поділки бронеплит (понад базове HP) — своїм кольором, як на макеті t580/
+      s.className = (i < f.hp ? 'on' : '') + (i >= FIGHTER_MAX_HP ? ' pl' : '');
       hp.appendChild(s);
     }
     body.appendChild(hp);
+    // п59.3 (ADR-0314 п. 4): встановлені модулі — значками під смугою HP (замість «· модуль ✓» у рядку стану)
+    body.insertAdjacentHTML('beforeend', moduleChipsHtml(f));
     const state = document.createElement('div');
     state.className = 'meta fc-state';
     state.textContent =
-      (f.status === 'ремонт'
+      f.status === 'ремонт'
         ? t('fighter.repairing', { hours: hoursText(((f.repairTicksLeft ?? 0) * TICK_MINUTES) / 60) }) // рішення власника: «ремонт: 2 год»
         : f.status === 'на базі'
           ? hurt
@@ -507,8 +517,7 @@ export function createPanels(deps: PanelsDeps): Panels {
             : t('fighter.ready')
           : f.status === 'погоня'
             ? t('fighter.chasing', { no: f.targetId ? probeNo(f.targetId) : '?' })
-            : fighterStatus(f.status)) + (f.gunModule ? t('fighter.module') : '');
-    if (f.gunModule) state.id = fighterBtnId('gun-module-state', f);
+            : fighterStatus(f.status);
     body.appendChild(state);
     card.appendChild(body);
     const acts = document.createElement('div');
@@ -516,7 +525,8 @@ export function createPanels(deps: PanelsDeps): Panels {
     if (f.status === 'бій') renderRanges(party, acts);
     renderChase(party, f, acts);
     if (f.status === 'на базі' && hurt) renderRepair(party, f, acts);
-    renderGunModule(party, f, acts);
+    renderModule(party, f, acts, 'gun');
+    renderModule(party, f, acts, 'plates'); // п59.3 (ADR-0314 п. 4, 17)
     if (f.status === 'на базі') renderAssign(party, f, acts);
     if (acts.childElementCount > 0) card.appendChild(acts);
     return card;
@@ -628,10 +638,13 @@ export function createPanels(deps: PanelsDeps): Panels {
   // Т.78 (кандидат 21, рішення власника 19.11.2026): гарматний модуль вручну —
   // встановити зі складу і зняти назад, безкоштовно й одразу; лише на базі
   // (статус «на базі», правило ядра installGunModule/removeGunModule). п19.4: на кожен перехоплювач.
-  function renderGunModule(party: Party, f: Fighter, box: HTMLElement): void {
+  // п59.3 (ADR-0314 п. 4, 17): «Бронеплити» — та сама кнопка за тими самими правилами (лише в ангарі, зі складу).
+  function renderModule(party: Party, f: Fighter, box: HTMLElement, kind: 'gun' | 'plates'): void {
     const many = party.intercept.fighters.length > 1;
-    const onStore = party.workshop.store['gun-module'];
-    if (!f.gunModule && onStore <= 0) return;
+    const gun = kind === 'gun';
+    const on = gun ? f.gunModule === true : f.armorPlates === true;
+    const onStore = party.workshop.store[gun ? 'gun-module' : 'armor-plates'];
+    if (!on && onStore <= 0) return;
     const atBase = f.status === 'на базі';
     const why = deps.isGameOver()
       ? t('ops.lost')
@@ -640,18 +653,28 @@ export function createPanels(deps: PanelsDeps): Panels {
         : atBase
           ? null
           : t('module.onlyAt', { where: fighterWhere(f.region), status: fighterStatus(f.status) });
-    // п39.2 (рішення власника «Як на макеті»): стан модуля — «· модуль ✓» у рядку стану, кнопка — «Модуль» / «Зняти модуль»
+    // п39.2 (рішення власника «Як на макеті»): кнопка — «Модуль» / «Зняти модуль»; п59.3 — «Плити» / «Зняти плити»
     const b = document.createElement('button');
-    b.id = fighterBtnId(f.gunModule ? 'btn-gun-remove' : 'btn-gun-install', f);
-    b.textContent = f.gunModule ? t('module.remove') : t('module.btn');
+    b.id = fighterBtnId(gun ? (on ? 'btn-gun-remove' : 'btn-gun-install') : on ? 'btn-plates-remove' : 'btn-plates-install', f);
+    const remove = gun ? t('module.remove') : t('plates.remove');
+    const label = gun ? t('module.installLabel', { n: GUN_MODULE_DAMAGE }) : t('plates.installLabel', { n: ARMOR_PLATES_HP });
+    b.textContent = on ? remove : gun ? t('module.btn') : t('plates.btn');
     b.disabled = why !== null;
     b.title =
-      why ?? (f.gunModule ? t('module.back') : t('module.install', { n: GUN_MODULE_DAMAGE, effect: gunModuleEffect(), stock: onStore }));
-    b.setAttribute('aria-label', f.gunModule ? t('module.remove') : t('module.installLabel', { n: GUN_MODULE_DAMAGE }));
+      why ??
+      (on
+        ? gun
+          ? t('module.back')
+          : t('plates.back', { n: FIGHTER_MAX_HP })
+        : gun
+          ? t('module.install', { n: GUN_MODULE_DAMAGE, effect: gunModuleEffect(), stock: onStore })
+          : t('plates.install', { n: ARMOR_PLATES_HP, effect: itemEffect('armor-plates'), stock: onStore }));
+    b.setAttribute('aria-label', on ? remove : label);
     b.onclick = () => {
+      const id = many ? f.id : undefined;
       try {
-        if (f.gunModule) removeGunModule(party.workshop, party.intercept, many ? f.id : undefined);
-        else installGunModule(party.workshop, party.intercept, many ? f.id : undefined);
+        if (gun) (on ? removeGunModule : installGunModule)(party.workshop, party.intercept, id);
+        else (on ? removeArmorPlates : installArmorPlates)(party.workshop, party.intercept, id);
       } catch (e) {
         deps.journal('✗ ' + errorText(e), 'lose', 'base');
       }
