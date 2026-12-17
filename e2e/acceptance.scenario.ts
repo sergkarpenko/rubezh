@@ -266,7 +266,7 @@ async function expectIcons(page: Page, selector: string, size: number, count: nu
   }
 }
 
-// п58.3 (ADR-0307 п. 3): місце висувної панелі журналу над полем ставить ResizeObserver — після setViewportSize два кадри
+// п58.3 (ADR-0307 п. 3; Т.575 — без висувної панелі): компоновку бою після setViewportSize ставлять обробники media — два кадри
 async function nextFrames(page: Page): Promise<void> {
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 }
@@ -368,7 +368,10 @@ async function expectBattleFits(page: Page, label: string, minField: number): Pr
       side: box('binfo').left - box('btoolbar').right,
       // Т.575 (ADR-0309 п. 2): поза колонкою журнал у бою схований (вікно — кнопкою «Журнал»): тоді рядків не міряємо
       log: document.getElementById('journal')!.checkVisibility() ? box('log').height : null,
-      blog: document.getElementById('btn-blog')!.checkVisibility(),
+      // аудит PR #999: кнопка «Журнал» — єдиний вхід до журналу з дотику в бою: видно й у вікні
+      blog: ((b: DOMRect) => document.getElementById('btn-blog')!.checkVisibility() && b.top >= 0 && b.bottom <= innerHeight)(
+        box('btn-blog')
+      ),
       scroll: focus.scrollHeight - focus.clientHeight,
     };
   });
@@ -2753,7 +2756,7 @@ async function expectGeoTabs(page: Page, label: string, tabbed: boolean): Promis
     expect(st.titles, `${label}: панелі вкладки «${tab}» (згори вниз)`).toEqual(
       album ? ['Геосцена', 'Мета кампанії', 'Операції', 'Ангар'] : want
     );
-    // п28.3 (аудит PR #604), п39.3 (ADR-0276 п. 3): журнал — з «Меню», видного на всіх вкладках; значка в шапці немає
+    // п28.3 (аудит PR #604), Т.575 (ADR-0309 п. 1): журнал — значок у шапці перед «Меню», видний на всіх вкладках (п39.3 — з «Меню»)
     await expect(page.locator('#btn-menu'), `${label}, «${tab}»: «Меню»`).toBeVisible();
     expect(st.small, `${label}: кнопки смуги менші за 44 × 44`).toEqual([]);
     expect(st.barBottom, `${label}: смуга внизу вікна`).toBeCloseTo(st.vh, 0);
@@ -2770,8 +2773,7 @@ async function expectGeoTabs(page: Page, label: string, tabbed: boolean): Promis
       expect(st.geo.bottom, `${label}: мапа під смугою вкладок`).toBeLessThanOrEqual(st.barTop);
     }
   }
-  // п28.3 (ADR-0228 EARS 2, 5): три вкладки; п39.3 (ADR-0276 п. 3): журнал — пункт «Журнал» у «Меню» (до п39.3 — значок у
-  // шапці); Т.414 (ADR-0280): журнал — вікно поверх гри (до Т.414 — замість панелей вкладки під шапкою, над смугою)
+  // п28.3 (ADR-0228 EARS 2, 5): три вкладки; Т.575 (ADR-0309 п. 1): журнал — значок у шапці (п39.3 — пункт у «Меню»); Т.414 (ADR-0280): журнал — вікно поверх гри (до Т.414 — замість панелей вкладки під шапкою, над смугою)
   expect(await nav.locator('button').count(), `${label}: вкладки «Мапа · Загін · Вузол»`).toBe(3);
   await openJournal(page, true);
   await expectJournalWindow(page, label);
@@ -3326,6 +3328,25 @@ for (const win of [
         return { r: [r.left, r.top, r.right, r.bottom, r.width, r.height], m: [m.top, m.bottom], c: [c.top, c.right], vw: innerWidth, ids };
       });
       expect(g.ids, `${label}: пункту «Журнал» у «Меню» немає`).not.toContain('btn-menu-log');
+      // аудит PR #999: меню з п'ятьма пунктами — у межах вікна без прокрутки, пункти — ціль 44 px на дотику
+      await menu.click();
+      const mm = await page.evaluate(() => {
+        const d = document.getElementById('game-menu')!;
+        const box = (d.firstElementChild as HTMLElement).getBoundingClientRect();
+        const items = [...d.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
+        return {
+          scroll: d.scrollHeight - d.clientHeight,
+          top: box.top,
+          bottom: box.bottom,
+          vh: innerHeight,
+          min: Math.min(...items.map((r) => r.height)),
+        };
+      });
+      expect(mm.scroll, `${label}: вікно меню без прокрутки`).toBeLessThanOrEqual(0);
+      expect(mm.top, `${label}: верх меню у вікні`).toBeGreaterThanOrEqual(0);
+      expect(mm.bottom, `${label}: низ меню у вікні`).toBeLessThanOrEqual(mm.vh);
+      if (win.touch) expect(mm.min, `${label}: пункти меню — ціль 44 px`).toBeGreaterThanOrEqual(44);
+      await page.locator('#btn-menu-close').click();
       expect(Math.min(g.r[4]!, g.r[5]!), `${label}: значок — ціль 44 px`).toBeGreaterThanOrEqual(win.touch ? 44 : 32);
       expect(g.r[0], `${label}: значок у вікні`).toBeGreaterThanOrEqual(0);
       expect(g.r[2]).toBeLessThanOrEqual(g.vw);
@@ -3904,8 +3925,6 @@ test.describe('п24.3: масштаб поля пальцем — 390 × 844', (
     // годинник Playwright (час іде як звичайно): подвійний тап — на паузі годинника, щоб пара тапів не розійшлась
     // понад 300 мс на повільному раннері (CI: клік першого тапу перемальовує сторінку)
     await page.clock.install();
-    // п58.3 (ADR-0307 п. 3): висувна панель журналу лягає на низ поля — тут жести по всьому полю, панель схована
-    await page.addInitScript(() => localStorage.setItem('rubezh.settings.battleLog', '{"open":false,"frac":0}'));
     await page.goto('./');
     const helpClose = page.locator('#btn-help-close');
     if (await helpClose.isVisible()) await helpClose.tap();

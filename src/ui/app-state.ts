@@ -36,8 +36,8 @@ export interface AppState {
   // п28.2: вкладок статус-колонки «Загін · Вузол» немає (ADR-0229).
   geoTabs: GeoTabs | null; // п24.4 (ADR-0203): смуга вкладок геосцени на дотику
   stopBanner: StopBanner | null; // Т.414 (ADR-0280): плашка зупинки часу під шапкою
-  battleLog: BattleLog | null; // п58.3 (ADR-0307 п. 3): висувна панель журналу в бою
-  logBadge: LogBadge | null; // Т.268 (ADR-0219), п28.2 (ADR-0229), п39.3: журнал поза боєм — з «Меню»
+  battleLog: BattleLog | null; // п58.3; Т.575 (ADR-0309 п. 2): фільтр «Бій» і кнопка журналу в бою
+  logBadge: LogBadge | null; // Т.268 (ADR-0219), п28.2 (ADR-0229), Т.575 (ADR-0309): журнал — значок у шапці, вікно поверх
   baseView: BaseView | null; // п25.3 (ADR-0209): картина бази «Місто · База» і вкладка «Вузол»
   stepTarget: StepTarget | null; // Т.79: ціль рядка «Наступний крок» з останнього renderAll
   tutBattle: { state: object; seen: number } | null; // курсор подій бою для карток навчання

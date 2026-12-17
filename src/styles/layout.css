@@ -106,7 +106,7 @@ main#layout {
   grid-area: journal;
 }
 /* п28.2 (ADR-0228 п. 7; рішення власника Т.280 «А. Операції під мапою»): під мапою — панель «Операції» з усіма
-   стартами (src/ui/operations-panel.ts); журнал на геосцені — з «Меню» (п39.3, ADR-0276 п. 3; src/ui/log-badge.ts),
+   стартами (src/ui/operations-panel.ts); журнал — значок у шапці (Т.575, ADR-0309; до нього — «Меню», п39.3; src/ui/log-badge.ts),
    у бою — смуга, як до п28.2 */
 #ops-panel {
   grid-area: journal;

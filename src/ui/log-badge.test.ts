@@ -164,6 +164,8 @@ describe('Т.575: журнал — значком у шапці (ADR-0309; п39.
   it('Т.575 (ADR-0309 п. 2): у бою — те саме вікно; поза колонкою закрите вікно записів не читає, колонка — читає', () => {
     const col = { on: false };
     const { st, badge } = setup({ column: () => col.on });
+    $('layout').classList.remove('hidden'); // бій: панель бою (і «Журнал» стрічки) видно
+    $('battle-panel').classList.remove('hidden');
     badge.sync(true);
     expect(document.body.classList.contains('log-badged')).toBe(false);
     st.unread = 5;
@@ -185,6 +187,28 @@ describe('Т.575: журнал — значком у шапці (ADR-0309; п39.
     st.unread = 2;
     badge.sync(true);
     expect(st.unread).toBe(0);
+  });
+
+  it('аудит PR #999: кнопка, що відкривала, схована разом із предком (плашка зупинки) — фокус на значок журналу', () => {
+    const { badge } = setup();
+    const banner = $('stop-banner');
+    banner.classList.remove('hidden');
+    const open = document.createElement('button');
+    banner.appendChild(open);
+    open.focus();
+    badge.setOpen(true);
+    banner.classList.add('hidden'); // плашка ховається з відкриттям журналу
+    $('btn-log-expand').click();
+    expect(document.activeElement).toBe($('btn-log'));
+  });
+
+  it('аудит PR #999: початок бою закриває вікно — фокус зі «✕» на значок журналу, не на <body>', () => {
+    const { badge } = setup();
+    badge.setOpen(true);
+    expect(document.activeElement).toBe($('btn-log-expand'));
+    badge.sync(true);
+    expect($('journal').classList.contains('expanded')).toBe(false);
+    expect(document.activeElement).toBe($('btn-log'));
   });
 
   it('бій і кінець бою закривають вікно журналу; Т.414: поворот (смуга) — ні', () => {

@@ -155,6 +155,11 @@ for (const win of WINDOWS) {
       await expect(btn).toHaveAttribute('aria-expanded', 'true');
       await expect(page.locator('#log-tab-battle')).toHaveClass(/active/);
       await expect(page.locator('#log li').first()).toBeVisible();
+      // аудит PR #999: клавіші бою під вікном журналу не діють — E не завершує хід, Esc лише закриває вікно
+      const turn = await page.locator('#bctx-turn').innerText();
+      await page.keyboard.press('e');
+      await expect(page.locator('#bctx-turn'), `${label}: E під вікном журналу хід не завершує`).toHaveText(turn);
+      await expect(page.locator('body')).toHaveClass(/log-modal/);
       // «✕» закриває, фокус — на «Журнал»
       await tap('#btn-log-expand');
       await expect(journal).toBeHidden();

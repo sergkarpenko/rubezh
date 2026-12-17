@@ -250,7 +250,7 @@ const journalUI = createJournal({
     if (m === null || m.state.evacZone === undefined || m.state.evacZone.length === 0) return false;
     return m.state.units.some((u) => u.id === id && u.side === 'player' && u.objective !== true); // п29.4: не генератор
   },
-  onAdd: () => app.logBadge?.sync(), // Т.268 (ADR-0219), п39.3: число нових на пункті «Журнал» і крапка «Меню» — одразу
+  onAdd: () => app.logBadge?.sync(), // Т.268 (ADR-0219), п39.3: число нових на значку журналу в шапці (Т.575) — одразу
   minute: () => app.party?.geo.minute ?? null, // п52.2 (аудит): стартовий екран без партії — запис без групи
   // п52.2 (ADR-0293): бюсти рядка пострілу — оперативник ростеру (portraitHtml), ворог — обличчя атласу; решта — рядок текстом
   unitFace: (id) => {
@@ -364,7 +364,9 @@ const input = createInput(ui, battle, {
   autoBusy: () => autoBattle.busy,
   togglePosition, // п26.3 (ADR-0215): клавіша P — як плитка «Позиція»
   confirmLastEvac,
-  overlayOpen, // Т.73: замість evacConfirmOpen (Т.71) — клавіші бою не діють під будь-яким вікном
+  // Т.73: замість evacConfirmOpen (Т.71) — клавіші бою не діють під будь-яким вікном; Т.575 (аудит PR #999) — і під
+  // вікном журналу в бою (Esc лише закриває журнал, вибір бійця лишається)
+  overlayOpen: () => overlayOpen() || logModalOpen(),
 });
 
 // п24.5 (ADR-0204; ADR-0200 п. 15): навчання — картки за першими подіями партії (src/ui/tutorial.ts).
