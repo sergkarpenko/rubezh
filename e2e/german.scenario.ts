@@ -111,13 +111,13 @@ for (const win of WINDOWS) {
       });
       expect(marker).toBe(1);
       // на старті: українська → «English» → «Deutsch» → «Українська»; сторінка та сама (маркер у window лишається)
-      await tap('#btn-start-lang');
+      await tap('#btn-start-lang-en');
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-      await tap('#btn-start-lang2');
+      await tap('#btn-start-lang-de');
       await expect(page.locator('html')).toHaveAttribute('lang', 'de');
       await expect(page.locator('#btn-start-new')).toHaveText('Neues Spiel');
       expect((await measure(page)).cyrillic, 'кирилиця на старті німецькою').toEqual([]);
-      await tap('#btn-start-lang');
+      await tap('#btn-start-lang-uk');
       await expect(page.locator('html')).toHaveAttribute('lang', 'uk');
       expect(await page.evaluate(() => (window as unknown as { __noReload?: number }).__noReload), 'сторінку не перезавантажено').toBe(1);
       await expect(page.locator('#btn-start-new')).toHaveText('Нова партія');

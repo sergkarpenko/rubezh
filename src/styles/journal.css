@@ -258,16 +258,13 @@
   padding: 4px 10px;
   font-size: 12px;
 }
-/* п58.3 (Т.570, ADR-0307 п. 3, 8, 9; варіант А): журнал у бою поза колонкою ≥ 1280 px і 8:5 — висувна панель знизу
-   поверх поля (src/ui/battle-log.ts переносить #journal у #battle-stage і ставить top / left / width / height): ручка
-   висоти вгорі, у рядку — фільтри (гортаються вбік) і «✕», нижче — записи. Заголовка і «Розгорнути» в панелі немає —
-   її відкриває кнопка «Журнал» у стрічці бою (#btn-blog) */
-#blog-grip,
-#blog-close,
+/* Т.575 (ADR-0309 п. 2; Supersedes ADR-0307 п. 3): журнал у бою поза колонкою ≥ 1280 px і 8:5 — те саме вікно поверх
+   гри, що й поза боєм (body.log-modal, geo-view.css); висувної панелі п58.3 немає. Вікно відкриває кнопка «Журнал» у
+   стрічці бою (#btn-blog; клас body.blog-btn ставить src/ui/battle-log.ts), значок журналу в шапці і клавіша L */
 #btn-blog {
   display: none;
 }
-body.blog-panel #btn-blog {
+body.blog-btn #btn-blog {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -275,18 +272,13 @@ body.blog-panel #btn-blog {
   padding: 4px 12px;
   font-size: 12px;
 }
-body.blog-panel #btn-blog[aria-expanded='true'] {
-  border-color: rgb(var(--accent));
-  box-shadow: 0 0 10px rgb(var(--accent) / 0.35);
-}
-#layout.in-battle #battle-stage > #journal {
-  display: none;
-}
-/* поза колонкою журнал у бою — лише панеллю: до переносу в сцену (зміна медіазапиту приходить після кадру розкладки)
-   він не займає неявний рядок сітки, що стискав сцену бою (аудит гейта п29.10, 1366 → 1024 × 560); колонку ≥ 1280 px
-   повертає responsive.css */
+/* поза колонкою журнал у бою — лише вікном: схований, доки вікно не відкрите (і не займає неявний рядок сітки, що
+   стискав сцену бою, аудит гейта п29.10, 1366 → 1024 × 560); колонку ≥ 1280 px повертає responsive.css */
 #layout.in-battle > #journal {
   display: none;
+}
+body.log-modal #layout.in-battle > #journal.expanded {
+  display: grid;
 }
 /* телефон у портреті: рядка журналу в бою немає (аудит PR #994, Н6) — без зайвого проміжку під панеллю бою */
 @media (max-width: 899px) {
@@ -297,97 +289,21 @@ body.blog-panel #btn-blog[aria-expanded='true'] {
       'status';
   }
 }
-/* «Усе поле» збільшеного поля — над панеллю (аудит PR #994, С2); смуга «ХІД ДЕМОНІВ» і вікно результату — і так вище */
-body.blog-panel #bfit {
-  z-index: 3;
-}
-#layout.in-battle #battle-stage > #journal.blog-open {
-  position: absolute;
-  z-index: 2;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: auto auto minmax(0, 1fr);
-  grid-template-areas:
-    'grip grip'
-    'tabs close'
-    'log log';
-  gap: 2px 6px;
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0 6px 6px;
-  border-width: 1px;
-  border-image: none;
-  border-style: solid;
-  border-color: rgb(var(--accent) / 0.7);
-  border-radius: 10px 10px 0 0;
-  background: rgb(var(--nk-19) / 0.96);
-  box-shadow: 0 -6px 18px rgb(0 0 0 / 0.45);
-}
-#layout.in-battle #battle-stage > #journal h2,
-#layout.in-battle #battle-stage > #journal #btn-log-expand {
-  display: none;
-}
-#layout.in-battle #battle-stage > #journal #blog-grip {
-  display: block;
-  grid-area: grip;
-  position: relative;
-  height: 22px;
-  cursor: ns-resize;
-  touch-action: none;
-}
-#blog-grip::before {
-  content: '';
-  position: absolute;
-  top: 8px;
-  left: calc(50% - 28px);
-  width: 56px;
-  height: 5px;
-  border-radius: 3px;
-  background: rgb(var(--accent) / 0.8);
-}
-#journal.blog-drag #blog-grip::before,
-#blog-grip:focus-visible::before {
-  background: rgb(var(--accent));
-  box-shadow: 0 0 8px rgb(var(--accent) / 0.8);
-}
-#layout.in-battle #battle-stage > #journal #blog-close {
-  display: block;
-  grid-area: close;
-  align-self: center;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 2px 8px;
-}
-#layout.in-battle #battle-stage > #journal #log-tabs {
-  display: flex;
-  grid-area: tabs;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  margin: 0;
-}
-#layout.in-battle #battle-stage > #journal #log {
-  grid-area: log;
-  min-height: 0;
-  max-height: none;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
 /* п58.3: низький альбом телефона (бій «поле на всю висоту», п24.2 / п34.4) — права колонка ≈ 106 px на 568 × 320:
    «Журнал» — квадрат 44 px значком у правому верхньому куті стрічки бою (перша плашка звужується, рядка кнопка не додає —
    загін 5 і 15 плиток лишаються у вікні, гейт п38.4) */
 @media (max-height: 480px) and (orientation: landscape) and (min-width: 560px) {
-  body.blog-panel #layout.in-battle #bctx {
+  body.blog-btn #layout.in-battle #bctx {
     position: relative;
     gap: 2px;
   }
   /* перша плашка з проміжком — не нижча за кнопку 44 px: друга плашка під нею не ховається */
-  body.blog-panel #layout.in-battle #bctx > .chip:first-child {
+  body.blog-btn #layout.in-battle #bctx > .chip:first-child {
     box-sizing: border-box;
     min-height: 41px;
     margin-right: 48px;
   }
-  body.blog-panel #layout.in-battle #btn-blog {
+  body.blog-btn #layout.in-battle #btn-blog {
     position: absolute;
     top: -1px; /* 44 px = плашка 41 + проміжок 2 + 1: гейт п38.4 (загін 5 і 15 плиток) має запас < 1 px */
     right: 0;
@@ -395,34 +311,7 @@ body.blog-panel #bfit {
     height: 44px;
     padding: 0;
   }
-  body.blog-panel #btn-blog .blog-txt {
+  body.blog-btn #btn-blog .blog-txt {
     display: none;
-  }
-}
-/* п58.3: вузька панель (поле телефона, ≤ 420 px) — фільтри значками (назва — для зчитувача) одним рядком, щоб записи
-   лишались видно на найменшій висоті; ще вужча (≤ 300 px: 320 × 568, 568 × 320) — без «✕»: панель ховає кнопка
-   «Журнал» над полем (і L) */
-#layout.in-battle #battle-stage > #journal.blog-open {
-  container: blog / inline-size;
-}
-@container blog (max-width: 420px) {
-  #layout.in-battle #battle-stage > #journal #log-tabs {
-    flex-wrap: nowrap;
-    gap: 2px;
-  }
-  #layout.in-battle #battle-stage > #journal #log-tabs button {
-    width: 44px;
-    min-width: 44px;
-    height: 44px;
-    padding: 0;
-    font-size: 0;
-  }
-}
-@container blog (max-width: 300px) {
-  #layout.in-battle #battle-stage > #journal #blog-close {
-    display: none;
-  }
-  #layout.in-battle #battle-stage > #journal #log-tabs {
-    grid-column: 1 / -1;
   }
 }

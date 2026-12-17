@@ -48,7 +48,11 @@
         </button>
         <!-- П12.2 (ADR-0065): кнопка «Меню» у топбарі — «Налаштування» (П12.3,
              вікно settings.ts), «Як грати», «На стартовий екран» -->
-        <button id="btn-menu" title="Меню: збереження, налаштування, «Як грати», журнал, вихід на стартовий екран">Меню</button>
+        <!-- Т.575 (ADR-0309 п. 1): журнал — окремою кнопкою-значком перед «Меню» з числом нових записів (src/ui/log-badge.ts) -->
+        <button id="btn-log" type="button" title="Журнал" aria-label="Журнал" aria-controls="journal" aria-expanded="false">
+          <span id="btn-log-count" class="hidden">0</span>
+        </button>
+        <button id="btn-menu" title="Меню: збереження, налаштування, «Як грати», вихід на стартовий екран">Меню</button>
         <button id="btn-help" title="Як грати: легенда, мета кампанії, керування">?</button>
       </div>
       <!-- п24.4 (ADR-0203; рішення власника «А. Компактна липка»): «Наступний крок» у шапці, поки діє смуга вкладок
@@ -107,7 +111,7 @@
             <span class="chip">Місія: <b id="bctx-kind">—</b></span>
             <span class="chip">Час: <b id="bctx-time">—</b></span>
             <span class="chip">Хід: <b id="bctx-turn">—</b></span>
-            <!-- п58.3 (ADR-0307 п. 3, 9): висувна панель журналу в бою (src/ui/battle-log.ts); у колонці журналу — схована -->
+            <!-- Т.575 (ADR-0309 п. 2): журнал у бою — вікно поверх гри (src/ui/battle-log.ts); у колонці журналу — схована -->
             <button id="btn-blog" type="button" aria-controls="journal" aria-expanded="false">Журнал</button>
           </div>
           <!-- Т.130 (кандидат 127): смуга загону — картки бійців (src/ui/squad-strip.ts); клік вибирає бійця -->
@@ -134,17 +138,6 @@
         <div id="ops"></div>
       </section>
       <section class="panel" id="journal" data-gt="log">
-        <!-- п58.3 (ADR-0307 п. 8): ручка висоти й «✕» висувної панелі бою — лише в ній (src/ui/battle-log.ts) -->
-        <div
-          id="blog-grip"
-          role="separator"
-          aria-orientation="horizontal"
-          aria-valuemin="0"
-          aria-valuemax="100"
-          aria-valuenow="0"
-          tabindex="0"
-        ></div>
-        <button id="blog-close" type="button">✕</button>
         <h2 id="journal-title">Журнал</h2>
         <!-- Т.31: розгорнути журнал поверх карти (обробник — src/main.ts) -->
         <button id="btn-log-expand" aria-expanded="false" title="Розгорнути журнал: усі записи і фільтри">Розгорнути</button>

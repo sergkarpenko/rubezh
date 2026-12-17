@@ -4,7 +4,8 @@
 // не розкладає, тож правила звіряються текстом. п28.2 (ADR-0228 п. 8): значок — за будь-якого вказівника, поза смугою
 // вкладок і поза боєм; смуга вкладок — змінна тесту. п28.3 (ADR-0230): і на смузі вкладок — значок у шапці.
 // п39.3 (ADR-0276 п. 3): значка немає — журнал відкривається пунктом «Журнал» у «Меню» (число нових на пункті, крапка
-// на «Меню»); розмітку меню будує src/ui/screens.ts — тут її вставляє тест.
+// на «Меню»); розмітку меню будує src/ui/screens.ts — тут її вставляє тест. Т.575 (ADR-0309): журнал — знову значком у
+// шапці перед «Меню» з числом нових, вікно — і в бою.
 import { beforeEach, describe, expect, it } from 'vitest';
 import htmlRaw from '../../index.html?raw';
 import { CSS } from '../styles/styles';
@@ -53,43 +54,37 @@ beforeEach(() => {
   buildMenu();
 });
 
-describe('п39.3: журнал у «Меню» (ADR-0276 п. 3; до п39.3 — значок Т.268, п28.2, п28.3)', () => {
+describe('Т.575: журнал — значком у шапці (ADR-0309; п39.3 — у «Меню», до п39.3 — значок Т.268, п28.2, п28.3)', () => {
   it('badgeText: число до 99, далі «99+»', () => {
     expect(badgeText(0)).toBe('0');
     expect(badgeText(99)).toBe('99');
     expect(badgeText(100)).toBe('99+');
   });
 
-  it('значка немає ні в заголовку «Геосцени», ні в шапці; пункт «Журнал» — під «Як грати»', () => {
+  it('Т.575 (ADR-0309 п. 1): кнопка-значок журналу в шапці перед «Меню»; пункту «Журнал» у «Меню» немає', () => {
     setup();
-    expect(document.getElementById('log-badge')).toBeNull();
-    expect(document.getElementById('log-badge-count')).toBeNull();
-    expect($('btn-menu-log').previousElementSibling!.id).toBe('btn-menu-help');
-    expect($('btn-menu-log').nextElementSibling!.id).toBe('btn-menu-exit');
-    expect($('btn-menu-log').firstChild!.textContent).toBe('Журнал');
+    expect(document.getElementById('btn-menu-log')).toBeNull();
+    expect($('btn-log').nextElementSibling!.id).toBe('btn-menu');
+    expect($('btn-log').querySelector('.tab-ic')).not.toBeNull(); // значок «Усе» аркуша журналу
+    expect($('btn-log').getAttribute('aria-controls')).toBe('journal');
   });
 
-  it('число нових — на пункті «Журнал», крапка — на «Меню»; немає нових — ні числа, ні крапки', () => {
+  it('число нових — у куті значка, назва для зчитувача — з числом; немає нових — числа немає; крапки на «Меню» немає', () => {
     const { st, badge } = setup();
-    expect($('btn-menu-log-count').classList.contains('hidden')).toBe(true);
-    expect($('btn-menu').classList.contains('menu-news')).toBe(false);
-    expect($('btn-menu-log').title).toBe('Журнал');
+    expect($('btn-log-count').classList.contains('hidden')).toBe(true);
+    expect($('btn-log').title).toBe('Журнал');
+    expect($('btn-log').getAttribute('aria-label')).toBe('Журнал');
     st.unread = 3;
     badge.sync();
-    expect($('btn-menu-log-count').textContent).toBe('3');
-    expect($('btn-menu-log-count').classList.contains('hidden')).toBe(false);
-    expect($('btn-menu').classList.contains('menu-news')).toBe(true);
-    expect($('btn-menu-log').title).toBe('Журнал: нових записів — 3');
-    expect($('btn-menu-log').getAttribute('aria-label')).toBe('Журнал: нових записів — 3');
-    expect($('btn-menu').textContent).toBe('Меню'); // крапка — псевдоелемент CSS, підпис не змінюється
-    // п40.3 (ADR-0277 п. 9, хвіст 393 (а)): крапку чує й зчитувач
-    expect($('btn-menu').getAttribute('aria-label')).toBe('Меню: є нові записи журналу');
-    st.unread = 0;
-    badge.sync();
+    expect($('btn-log-count').textContent).toBe('3');
+    expect($('btn-log-count').classList.contains('hidden')).toBe(false);
+    expect($('btn-log').title).toBe('Журнал: нових записів — 3');
+    expect($('btn-log').getAttribute('aria-label')).toBe('Журнал: нових записів — 3');
+    expect($('btn-menu').classList.contains('menu-news')).toBe(false);
     expect($('btn-menu').hasAttribute('aria-label')).toBe(false);
     st.unread = 120;
     badge.sync();
-    expect($('btn-menu-log-count').textContent).toBe('99+');
+    expect($('btn-log-count').textContent).toBe('99+');
   });
 
   it('дотик поза смугою вкладок: класи log-badged і log-head, «Місто · База» у заголовку після назви, «Наступний крок» останнім', () => {
@@ -120,15 +115,16 @@ describe('п39.3: журнал у «Меню» (ADR-0276 п. 3; до п39.3 — 
     expect(CSS).toMatch(/body\.log-head #next-step \{\s*order: 3;/);
   });
 
-  it('setOpen(true) (пункт «Журнал») розгортає журнал: нові прочитані, число й крапка гаснуть, фокус на «✕»; «✕» — фокус на «Меню»', () => {
+  it('значок відкриває вікно: нові прочитані, число гасне, фокус на «✕»; «✕» — фокус назад на значок', () => {
     const { st, badge } = setup();
     st.unread = 2;
     badge.sync();
-    badge.setOpen(true);
+    $('btn-log').focus();
+    $('btn-log').click();
     expect($('journal').classList.contains('expanded')).toBe(true);
+    expect($('btn-log').getAttribute('aria-expanded')).toBe('true');
     expect(st.unread).toBe(0);
-    expect($('btn-menu-log-count').classList.contains('hidden')).toBe(true);
-    expect($('btn-menu').classList.contains('menu-news')).toBe(false);
+    expect($('btn-log-count').classList.contains('hidden')).toBe(true);
     const x = $('btn-log-expand');
     expect(document.activeElement).toBe(x);
     expect(x.textContent).toBe('✕');
@@ -137,7 +133,8 @@ describe('п39.3: журнал у «Меню» (ADR-0276 п. 3; до п39.3 — 
     expect(x.title).toBe('Закрити журнал');
     x.click();
     expect($('journal').classList.contains('expanded')).toBe(false);
-    expect(document.activeElement).toBe($('btn-menu'));
+    expect(document.activeElement).toBe($('btn-log'));
+    expect($('btn-log').getAttribute('aria-expanded')).toBe('false');
     expect(x.title).toBe('Розгорнути журнал: усі записи і фільтри');
     expect(x.textContent).toBe('Розгорнути');
     expect(x.hasAttribute('aria-label')).toBe(false);
@@ -152,29 +149,45 @@ describe('п39.3: журнал у «Меню» (ADR-0276 п. 3; до п39.3 — 
     badge.setOpen(false);
     st.unread = 1;
     badge.sync();
-    expect($('btn-menu-log-count').textContent).toBe('1');
-    expect($('btn-menu').classList.contains('menu-news')).toBe(true);
+    expect($('btn-log-count').textContent).toBe('1');
   });
 
-  it('смуга вкладок: перемикач у сцені, журнал на весь екран (без log-head); у бою журнал-смуга — прочитано, «Згорнути»', () => {
-    const { st, badge } = setup({}, true);
+  it('смуга вкладок: перемикач у сцені (без log-head); вікно — «✕»', () => {
+    const { badge } = setup({}, true);
     expect(document.body.classList.contains('log-badged')).toBe(true);
     expect(document.body.classList.contains('log-head')).toBe(false);
     expect($('geo-view').parentElement!.id).toBe('geo-stage');
     badge.setOpen(true);
     expect($('btn-log-expand').textContent).toBe('✕');
-    badge.setOpen(false);
-    st.tabbed = false;
-    badge.sync(true);
-    st.unread = 5;
-    badge.sync(true);
-    expect(st.unread).toBe(0);
-    expect($('btn-menu').classList.contains('menu-news')).toBe(false);
-    badge.toggle();
-    expect($('btn-log-expand').textContent).toBe('Згорнути');
   });
 
-  it('бій і кінець бою згортають розгорнутий журнал; Т.414: поворот (смуга) — ні, вікно журналу те саме', () => {
+  it('Т.575 (ADR-0309 п. 2): у бою — те саме вікно; поза колонкою закрите вікно записів не читає, колонка — читає', () => {
+    const col = { on: false };
+    const { st, badge } = setup({ column: () => col.on });
+    badge.sync(true);
+    expect(document.body.classList.contains('log-badged')).toBe(false);
+    st.unread = 5;
+    badge.sync(true);
+    expect(st.unread).toBe(5); // вікно закрите, колонки немає — записи нові
+    expect($('btn-log-count').textContent).toBe('5');
+    $('btn-blog').focus();
+    badge.toggle(); // «Журнал» стрічки бою чи L
+    expect($('journal').classList.contains('expanded')).toBe(true);
+    expect(document.body.classList.contains('log-modal')).toBe(true);
+    expect($('journal').getAttribute('role')).toBe('dialog');
+    expect($('btn-blog').getAttribute('aria-expanded')).toBe('true');
+    expect(st.unread).toBe(0);
+    expect($('btn-log-expand').textContent).toBe('✕');
+    $('btn-log-expand').click();
+    expect(document.activeElement).toBe($('btn-blog')); // фокус — на кнопку, що відкривала
+    expect($('btn-blog').getAttribute('aria-expanded')).toBe('false');
+    col.on = true; // ≥ 1280 px і 8:5 — колонка праворуч: записи перед очима
+    st.unread = 2;
+    badge.sync(true);
+    expect(st.unread).toBe(0);
+  });
+
+  it('бій і кінець бою закривають вікно журналу; Т.414: поворот (смуга) — ні', () => {
     const { st, badge } = setup();
     badge.setOpen(true);
     expect(document.body.classList.contains('log-modal')).toBe(true); // Т.414 (ADR-0280): вікно поверх гри
@@ -183,26 +196,24 @@ describe('п39.3: журнал у «Меню» (ADR-0276 п. 3; до п39.3 — 
     expect($('journal').classList.contains('expanded')).toBe(true);
     expect(document.body.classList.contains('log-modal')).toBe(true);
     expect($('geo-view').parentElement!.id).toBe('geo-stage');
-    badge.setOpen(false);
-    expect(document.body.classList.contains('log-modal')).toBe(false);
-    badge.setOpen(true);
-    badge.sync(true); // бій — журнал-смуга
+    badge.sync(true); // бій
     expect($('journal').classList.contains('expanded')).toBe(false);
-    expect(document.body.classList.contains('log-badged')).toBe(false);
-    expect(document.body.classList.contains('log-modal')).toBe(false); // у бою вікна журналу немає
-    badge.setOpen(true); // «Журнал» з «Меню» в бою — розгорнута смуга
-    expect($('journal').classList.contains('expanded')).toBe(true);
     expect(document.body.classList.contains('log-modal')).toBe(false);
-    badge.sync(false); // кінець бою — геосцена не успадковує розгорнутий журнал
+    badge.setOpen(true); // вікно в бою
+    expect(document.body.classList.contains('log-modal')).toBe(true);
+    badge.sync(false); // кінець бою — геосцена не успадковує вікна
     expect($('journal').classList.contains('expanded')).toBe(false);
+    expect(document.body.classList.contains('log-modal')).toBe(false);
   });
 
-  it('CSS: число на пункті, крапка на «Меню»; журнал без класу схований, розгорнутий — Т.414: вікном поверх гри', () => {
+  it('CSS: число в куті значка; журнал без класу схований, розгорнутий — вікном поверх гри, і в бою', () => {
     expect(CSS).not.toMatch(/#log-badge/);
-    expect(CSS).toMatch(/#btn-menu-log-count \{[^}]*background: rgb\(var\(--action\)\);/);
-    expect(CSS).toMatch(/#btn-menu\.menu-news::after \{[^}]*border-radius: 50%;[^}]*background: rgb\(var\(--action\)\);/);
+    expect(CSS).not.toMatch(/menu-news/);
+    expect(CSS).not.toMatch(/blog-grip|blog-panel/);
+    expect(CSS).toMatch(/#btn-log-count \{[^}]*position: absolute;[^}]*background: rgb\(var\(--action\)\);/);
     expect(CSS).toMatch(/body\.log-badged #journal:not\(\.expanded\) \{\s*display: none;/);
-    expect(CSS).toMatch(/body\.log-badged #journal\.expanded \{\s*display: grid;\s*column-gap: 12px;/); // Т.414: решта — у вікні
+    expect(CSS).toMatch(/body\.log-modal #journal\.expanded \{\s*display: grid;\s*column-gap: 12px;/); // Т.414: решта — у вікні
+    expect(CSS).toMatch(/body\.log-modal #layout\.in-battle > #journal\.expanded \{\s*display: grid;/); // Т.575: вікно в бою
     expect(CSS).toMatch(/#ops-panel \{\s*grid-area: journal;/);
     expect(CSS).toMatch(/#layout\.in-battle #ops-panel \{\s*display: none;/);
     expect($('ops-panel').nextElementSibling!.id).toBe('journal');
@@ -230,7 +241,7 @@ describe('Т.422 (#792): відкриття журналу кличе onOpen (ma
     badge.toggle(); // L вдруге — закрити
     expect(badge.open()).toBe(false);
     expect(opened).toBe(1);
-    badge.setOpen(true); // пункт «Журнал» у «Меню» чи «Журнал (L)» плашки
+    badge.setOpen(true); // значок журналу чи «Журнал (L)» плашки
     expect(opened).toBe(2);
   });
 });

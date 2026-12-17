@@ -126,7 +126,9 @@ for (const win of ALBUMS) {
       });
       expect(m.tbBottom, `${label}: тулбар з 15 плитками нижче вікна`).toBeLessThanOrEqual(m.vh);
       expect(m.tbRight, `${label}: тулбар за правим краєм`).toBeLessThanOrEqual(m.vw);
-      expect(m.sqBottom, `${label}: картки загону 5 нижче вікна`).toBeLessThanOrEqual(m.vh);
+      // Т.575: сторінка бою прокручується на цілі px, а висота шапки над боєм дробова — низ карток «гуляє» на частку px
+      // (значок журналу змінив висоту шапки 206,7 → 142,3 px: низ 319,7 → 320,3); допуск — пів пікселя
+      expect(m.sqBottom, `${label}: картки загону 5 нижче вікна`).toBeLessThanOrEqual(m.vh + 0.5);
       expect(m.field, `${label}: поле нижче вікна`).toBeLessThanOrEqual(m.vh);
       expect(m.xOver, `${label}: прокрутка вбік`).toBeLessThanOrEqual(0);
       // плитка без підпису — значок, AP і клавіша лишаються; висота — 36 px (макет t385/album-battle), картка загону — 34

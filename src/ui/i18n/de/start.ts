@@ -46,7 +46,6 @@ export const START_DE: Dict<typeof START_UK> = {
   'menu.title': 'Menü',
   'menu.save': 'Spielstände',
   'menu.saveTitle': 'Ein Spiel speichern, laden oder löschen',
-  'menu.log': 'Protokoll',
   'menu.exit': 'Zum Startbildschirm',
   'exit.title': 'Ungespeicherte Änderungen',
   'exit.text':

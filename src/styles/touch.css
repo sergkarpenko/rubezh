@@ -163,8 +163,8 @@ body.geo-tabbed #next-step {
    часу — окремим рядком (від 312 px — одним), дубль доби (чип «Д1»; доба є в годиннику) схований: шапка
    218 → 174 px на 320 × 568. .actions — display: contents, тож кнопки стають пунктами шапки; порядок — order,
    перенос після кнопок часу — ::before на всю ширину. Порядок Tab лишається за DOM (час → «Меню», «?» → порада) —
-   прийнято для дотику (аудит PR #702). Без поради (повітряний бій, кінець кампанії) порожній рядок поради схований; п39.3 — значка
-   журналу в шапці немає (журнал — пункт «Меню», ADR-0276 п. 3) */
+   прийнято для дотику (аудит PR #702). Без поради (повітряний бій, кінець кампанії) порожній рядок поради схований; Т.575 (ADR-0309 п. 1) — значок
+   журналу в шапці перед «Меню», у тому ж рядку */
 @media (max-width: 479px) {
   body.geo-tabbed #campaign-progress {
     display: none;
@@ -194,6 +194,7 @@ body.geo-tabbed #next-step {
   }
   /* рядок переносу — 0 px, але з проміжком 4 px: наступний ряд піднято на нього */
   body.geo-tabbed #next-step-slot,
+  body.geo-tabbed #btn-log,
   body.geo-tabbed #btn-menu,
   body.geo-tabbed #btn-help {
     margin-top: -4px;
@@ -201,6 +202,7 @@ body.geo-tabbed #next-step {
   body.geo-tabbed #next-step-slot:has(> #next-step.hidden) {
     display: none;
   }
+  body.geo-tabbed #btn-log,
   body.geo-tabbed #btn-menu,
   body.geo-tabbed #btn-help {
     order: 4;

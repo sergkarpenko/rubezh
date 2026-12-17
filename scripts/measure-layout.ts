@@ -86,9 +86,8 @@ for (const [w, h] of sizes) {
     page: await pageSize(p),
   };
   const ex = p.locator('#btn-log-expand');
-  // п39.3 (ADR-0276 п. 3): журнал — пункт «Журнал» у «Меню» (до п39.3 — значок у заголовку «Геосцени»); «✕» — кнопка ex
-  await p.locator('#btn-menu').click();
-  await p.locator('#btn-menu-log').click();
+  // Т.575 (ADR-0309 п. 1): журнал — значок у шапці (п39.3 — пункт «Журнал» у «Меню»); «✕» — кнопка ex
+  await p.locator('#btn-log').click();
   out[k + ' log'] = { tabs: await rects(p, '#log-tabs button'), page: await pageSize(p) };
   if (await ex.isVisible()) await ex.click();
   await m.click();

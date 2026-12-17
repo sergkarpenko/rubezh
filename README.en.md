@@ -12,7 +12,7 @@ You command Rubizh, a hidden underground node and the city's last line of defens
 
 ## Language
 
-The game speaks Ukrainian, English and German. On the first launch it picks German if your browser's first language is German, English if it is English, otherwise Ukrainian. Switch any time: **Settings → Мова · Language** (Українська / English / Deutsch), or the links to the other two languages in the version line of the start screen. The Forge journal names operatives (not internal ids), and a damaged save shows a plain "the save is damaged" message instead of a Ukrainian check detail.
+The game speaks Ukrainian, English and German. On the first launch it picks German if your browser's first language is German, English if it is English, otherwise Ukrainian. Switch any time: **Settings → Мова · Language** (Українська / English / Deutsch), or the three flags in the version line of the start screen (the current one is highlighted). The Forge journal names operatives (not internal ids), and a damaged save shows a plain "the save is damaged" message instead of a Ukrainian check detail.
 The choice is kept in the browser, outside the save; switching mid-game keeps the game as it is.
 
 ## Install

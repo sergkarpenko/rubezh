@@ -295,8 +295,7 @@ for (const way of [
       await page.locator('#btn-event').click();
       await expect(banner).toBeVisible();
       if (way.touch) {
-        await page.locator('#btn-menu').click();
-        await page.locator('#btn-menu-log').click();
+        await page.locator('#btn-log').click(); // Т.575: значок журналу в шапці
       } else {
         await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
         await page.keyboard.press('l');

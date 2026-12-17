@@ -54,35 +54,58 @@ body.log-head #geo-head #geo-view {
   padding: 0;
   background: none;
 }
-/* п39.3 (ADR-0276 п. 3; макет t391/journal-menu.jpg): число нових записів — на пункті «Журнал» у «Меню» (жовта
-   пігулка, як був лічильник значка), крапка — на кнопці «Меню» в шапці, поки є нові (клас menu-news,
-   src/ui/log-badge.ts) */
-#btn-menu-log-count {
-  margin-left: 8px;
-  padding: 0 6px;
+/* Т.575 (ADR-0309 п. 1; макет t575/journal-button.jpg): журнал — кнопка-значок у шапці перед «Меню» (значок «Усе»
+   аркуша журналу), число нових — жовтою пігулкою в правому верхньому куті, поза потоком: кнопка не ширшає */
+#btn-log {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px; /* з мишею — 32 px: шапка 1024 × 768 тримає кнопки часу в одному рядку; на дотику — 44 px (ADR-0201) */
+}
+#btn-log[aria-expanded='true'] {
+  border-color: rgb(var(--accent));
+  box-shadow: 0 0 10px rgb(var(--accent) / 0.35);
+}
+/* значок додав кнопку в ряд шапки: вужче за 1280 px дубль доби (чип «Д1»; доба є в годиннику, як на телефоні з п34.5)
+   схований, проміжки й поля чипів вужчі — кнопки часу не переносяться в другий рядок (Т.43: 1024 × 768; iPad в альбомі
+   1194 × 834 — інакше шапка вищає і місця картини бази менші за 44 px) */
+@media (max-width: 1279px) {
+  #campaign-progress {
+    display: none;
+  }
+  header#topbar {
+    column-gap: 12px;
+  }
+  #topbar .actions {
+    gap: 6px;
+  }
+  #topbar .chip {
+    padding-inline: 8px;
+  }
+}
+/* вужче за 1100 px (1024 × 768) — і без назви гри в шапці, як на телефоні: інакше кнопки часу в другому рядку */
+@media (max-width: 1099px) {
+  body:not(.geo-tabbed) #topbar h1 {
+    display: none;
+  }
+}
+#btn-log-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 18px;
+  box-sizing: border-box;
+  padding: 0 5px;
   border-radius: 9px;
   background: rgb(var(--action));
   color: rgb(var(--nk-17));
   font-weight: 700;
-  font-size: 12px;
+  font-size: 11px;
   line-height: 18px;
+  text-align: center;
   box-shadow: 0 0 8px rgb(var(--action) / 0.8);
-}
-/* крапка — у правому верхньому куті кнопки, поза потоком: «Меню» не ширшає, і рядок поради в шапці не
-   переноситься (аудит PR #749: на 568 × 320 крапка в рядку піднімала шапку 84 → 130 px) */
-#btn-menu.menu-news {
-  position: relative;
-}
-#btn-menu.menu-news::after {
-  content: '';
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: rgb(var(--action));
-  box-shadow: 0 0 6px rgb(var(--action) / 0.8);
+  pointer-events: none;
 }
 body.log-badged #journal:not(.expanded) {
   display: none;
@@ -94,27 +117,27 @@ body.log-badged #journal:not(.expanded) {
 body.log-badged:has(#bv-card:not(.hidden)) main#layout {
   grid-template-rows: minmax(0, auto) minmax(0, 1fr);
 }
-/* місце, розмір, сітку й тло вікна задає html body.log-modal #journal.expanded нижче (Т.414) */
-body.log-badged #journal.expanded {
+/* місце, розмір, сітку й тло вікна задає html body.log-modal #journal.expanded нижче (Т.414); Т.575 — і в бою */
+body.log-modal #journal.expanded {
   display: grid;
   column-gap: 12px;
   row-gap: 6px;
 }
-body.log-badged #journal.expanded h2 {
+body.log-modal #journal.expanded h2 {
   grid-area: title;
   margin: 0;
 }
-body.log-badged #journal.expanded #log-tabs {
+body.log-modal #journal.expanded #log-tabs {
   display: flex;
   grid-area: tabs;
   margin: 0;
 }
-body.log-badged #journal.expanded #btn-log-expand {
+body.log-modal #journal.expanded #btn-log-expand {
   display: block;
   grid-area: expand;
   align-self: start;
 }
-body.log-badged #journal.expanded #log {
+body.log-modal #journal.expanded #log {
   grid-area: log;
   min-height: 0;
 }

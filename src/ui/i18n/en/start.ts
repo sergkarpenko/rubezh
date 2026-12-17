@@ -46,7 +46,6 @@ export const START_EN: Dict<typeof START_UK> = {
   'menu.title': 'Menu',
   'menu.save': 'Saves',
   'menu.saveTitle': 'Save, load or delete a game',
-  'menu.log': 'Log',
   'menu.exit': 'Back to Start Screen',
   'exit.title': 'Unsaved Changes',
   'exit.text': 'You have made moves since your last save. Saving is manual only: unsaved game progress will be lost.',

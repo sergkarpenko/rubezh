@@ -142,7 +142,8 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
   'help.h.geo': 'Geoscape and look',
   'help.operations':
     '<b>Operations</b> below the map — all launches: the Gate, seals and the Heart, incidents, probe missions, interceptions (with two or more interceptors — “✦ 1”, “✦ 2”…); “✦ Intercept” is also on the Hangar card.',
-  'help.journal': '<b>Log</b> — a window from the “Log” item in the “Menu” or the <b>L</b> key; a dot on “Menu” means new entries.',
+  'help.journal':
+    '<b>Log</b> — a window from the icon in the top bar before “Menu” or the <b>L</b> key; the number on the icon means new entries.',
   'help.daylight':
     '<b>Day and night</b>: in game daytime ({from}–{to}) the map and battlefield are brighter, in the Slums — dimmer; a battle takes its launch hour, assaults, the Gate and the Heart are at night. Looks only — the rules are the same.',
   'help.colorTheme':

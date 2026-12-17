@@ -288,9 +288,46 @@
     0 0 3px rgb(var(--bg)),
     0 1px 6px rgb(var(--bg) / 0.9);
 }
-/* п56.2 (Т.551, ADR-0303 п. 5): посилання на дві інші мови — разом; не вміщаються в рядок версії — переносяться цілком */
+/* п56.2 (Т.551, ADR-0303 п. 5): мови — разом; не вміщаються в рядок версії — переносяться цілком. Т.575 (ADR-0309 п. 3,
+   макет t575/start-flags.jpg): прапорці трьох мов у рядку версії (висота рядка — як у посилання «Сценарії», ≈ 28 px),
+   поточна — у світлій рамці з сяйвом, інші — трохи притушені */
 .start-langs {
   white-space: nowrap;
+  display: inline-flex;
+  gap: 6px;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+/* на дотику загальне правило кнопок дає ціль 44 × 44 (ADR-0201) — прапорець по центру */
+.start-flag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+  border: 2px solid transparent;
+  border-radius: 5px;
+  background: none;
+  box-shadow: none;
+  line-height: 0;
+  opacity: 0.7;
+  cursor: pointer;
+}
+.start-flag .flag {
+  display: block;
+  width: 27px;
+  height: 18px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.25);
+}
+.start-flag:hover,
+.start-flag:focus-visible {
+  opacity: 1;
+}
+.start-flag[aria-pressed='true'] {
+  opacity: 1;
+  border-color: rgb(var(--cy-85));
+  box-shadow: 0 0 8px rgb(var(--cy-85) / 0.8);
+  cursor: default;
 }
 /* Т.94 (рішення власника 21.11.2026, варіант А): у вікнах до 760 px заввишки абсолютна
    сітка П14.7 накривала підпис і логотип меню (підпис — аж до 740 px заввишки), а банер
