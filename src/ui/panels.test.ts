@@ -4,6 +4,7 @@
 // гілки рендерів (геосцена, сканери, винищувач, фінанси, ростер, кампанія).
 // DOM-флоу застосунку лишається у main.ui.test.ts.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CALLSIGNS } from '../core/career';
 import { advanceTime, detectedProbes, geoClock, missionTargets } from '../core/geo';
 import { FIGHTER_MAX_HP, startIntercept } from '../core/intercept';
 import { campaignTick, type DifficultyPreset } from '../core/campaign';
@@ -568,6 +569,23 @@ describe('renderFighter: панель винищувача (П7.4)', () => {
     f.panels.renderFighter();
     expect(document.querySelector('#fc-pilot-1 .fc-rank')!.textContent).toBe('Легенда · збито 17');
     expect(document.querySelector('#fc-pilot-1 .fc-stars')!.getAttribute('aria-label')).toBe('Легенда');
+  });
+
+  it('п59.3: бюст пілота — клітинка атласа за позивним поверх шолома; позивний поза пулом — лише шолом', () => {
+    const f = makeFixture();
+    const p = f.party.intercept.fighters[0].pilot;
+    p.callsign = CALLSIGNS[CALLSIGNS.length - 2]; // п'ятий пілот — клітинка 4
+    f.panels.renderFighter();
+    const bust = document.querySelector('#fc-pilot-1 .fc-bust')!;
+    expect(bust.getAttribute('data-face')).toBe('4');
+    expect(bust.querySelector('svg')).not.toBeNull();
+    const img = bust.querySelector('i') as HTMLElement;
+    expect(img.style.backgroundImage).toContain('pilot-portraits');
+    expect(img.style.backgroundPosition).toBe('-112px 0px');
+    p.callsign = CALLSIGNS[0];
+    f.panels.renderFighter();
+    expect(document.querySelector('#fc-pilot-1 .fc-bust i')).toBeNull();
+    expect(document.querySelector('#fc-pilot-1 .fc-bust')!.hasAttribute('data-face')).toBe(false);
   });
 
   it('п59.3: бронеплити на складі — «Плити» ставить їх (+2 HP, шість поділок), «Зняти плити» — назад, HP не більше 4', () => {

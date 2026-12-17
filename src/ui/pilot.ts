@@ -4,9 +4,11 @@
 import { CALLSIGNS, PILOT_CALLSIGN_POOL } from '../core/career';
 import { PILOT_RANK_THRESHOLDS, pilotNextThreshold, pilotRank, type Fighter } from '../core/intercept';
 import { helmetSvg } from './avatar';
+import pilotPortraitsUrl from '../../assets/pilot-portraits.png';
 import { callsignText, itemText } from './core-names';
 import { attr, itemIconHtml } from './item-icon';
 import { t } from './i18n';
+import { PORTRAIT_INSET } from './portrait';
 
 const PILOT_STARS = PILOT_RANK_THRESHOLDS.length - 1; // ★★★ — три зірки
 
@@ -45,10 +47,32 @@ export function pilotFace(callsign: string): number | null {
   return i >= 0 && i < PILOT_CALLSIGN_POOL ? i : null;
 }
 
-// Бюст пілота size × size (32 px): шолом кодом за id машини (кільце — колір звання).
+// Бюст пілота size × size (32 px): шолом кодом за id машини і поверх нього — мальований бюст з атласа
+// assets/pilot-portraits.png (576 × 96, клітинки 96 × 96, стовпець — `pilotFace`; аркуш Gemini, ADR-0315 п. 4,
+// конвертер scripts/assets/convert_pilots_t582.py). Позивний поза пулом пілотів — лише шолом (запасний вигляд, як `.pt`).
+const PILOT_CELL = 96;
 function pilotBustHtml(f: Fighter, size: number): string {
+  const helmet = helmetSvg('p' + f.id, size, 'fc-cp-');
+  const face = pilotFace(f.pilot.callsign);
+  if (face === null) return '<span class="fc-bust pt">' + helmet + '</span>';
+  const inner = size - 2 * PORTRAIT_INSET;
+  const k = inner / PILOT_CELL;
   return (
-    '<span class="fc-bust" data-face="' + String(pilotFace(f.pilot.callsign)) + '">' + helmetSvg('p' + f.id, size, 'fc-cp-') + '</span>'
+    '<span class="fc-bust pt" data-face="' +
+    face +
+    '">' +
+    helmet +
+    '<i style="inset:' +
+    PORTRAIT_INSET +
+    'px;background-image:url(' +
+    pilotPortraitsUrl +
+    ');background-size:' +
+    +(PILOT_CELL * PILOT_CALLSIGN_POOL * k).toFixed(2) +
+    'px ' +
+    inner +
+    'px;background-position:' +
+    -+(face * inner).toFixed(2) +
+    'px 0"></i></span>'
   );
 }
 
