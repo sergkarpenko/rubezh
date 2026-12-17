@@ -10,8 +10,9 @@
 #   - словники перекладу: src/ui/i18n/**     (ADR-0312; сам src/ui/i18n.ts — код)
 #   - перенесені й зсунуті рядки коду        (ADR-0312): блок, що зник в одному
 #     місці коду й з'явився в іншому (git diff --color-moved=blocks, відступ не
-#     важить), і зміни лише пробілів (git diff -w). Перенесення шукається лише між
-#     файлами, що рахуються: рядки з тесту чи словника, що стали кодом, — рахуються.
+#     важить), і зміни кількості пробілів (git diff -b). Перенесення шукається лише
+#     між файлами, що рахуються: рядки з тесту чи словника, що стали кодом, — рахуються;
+#     копії одного блоку понад перенесене (багато до одного) — теж рахуються.
 # Плановане відхилення (ADR-0061): PR_SIZE_DEVIATION=true — перевищення не валить
 # перевірку, лише друкується. У CI прапорець = мітка `size-deviation` на PR.
 #
@@ -131,6 +132,12 @@ self_test() {
     st_case 'шлях із пробілом' 0 'echo x > "src/a b.ts"' "$S main work" '      1  src/a b.ts'
     st_case 'перенесення з підтеки' 0 'git mv src/mv.ts src/moved.ts; echo x >> src/a.ts' "(cd docs && $S main work)" \
         'Разом у підрахунку: 1 рядків (ліміт 500); поза підрахунком файлів: 0 (docs, *.md, assets, тести, словники, бінарні, lockfile); перенесених і зсунутих рядків коду не враховано: 8'
+    st_case 'пробіл у тексті — зміна' 0 "sed -i.bak 's/value \* 2 + 1/value*2+1/' src/mv.ts; rm src/mv.ts.bak" \
+        "$S main work" 'Разом у підрахунку: 2 рядків'
+    st_case 'шлях у лапках' 0 "echo x > 'src/a\"b.ts'" "$S main work" 'Разом у підрахунку: 1 рядків'
+    st_case 'файл docs у корені — код' 0 'rm -rf docs; echo x > docs' "$S main work" 'Разом у підрахунку: 1 рядків'
+    st_case 'копії перенесеного блоку' 0 'mv src/mv.ts src/m1.ts; cp src/m1.ts src/m2.ts; cp src/m1.ts src/m3.ts' "$S main work" \
+        'Разом у підрахунку: 8 рядків'
     st_case 'новий код понад ліміт з перенесенням' 1 'git mv src/mv.ts src/moved.ts; seq 6 > src/b.ts' \
         "PR_SIZE_LIMIT=5 $S main work" '[FAIL] PR перевищує ліміт ADR-0036: 6 рядків коду' '[OK]'
 
@@ -207,7 +214,10 @@ fi
 
 # Диф — окремим кроком: код виходу присвоєння = код git, set -e його не губить.
 # --no-renames: перейменований файл — видалений + новий; його рядки знайде пошук
-# перенесень нижче. Опції, що їх може змінити конфіг git, задано явно.
+# перенесень нижче. Опції, що їх може змінити конфіг git, задано явно; зовнішній
+# диф (GIT_EXTERNAL_DIFF чи diff.external у конфігу) вимикає --color-moved навіть із
+# --no-ext-diff — тоді перенесення рахується повністю (помилка в безпечний бік).
+unset GIT_EXTERNAL_DIFF
 if ! NUMSTAT="$(git -c core.quotepath=off diff --no-ext-diff --no-renames --no-relative \
     --numstat "$BASE...$HEAD")"; then
     fail_git "git diff $BASE...$HEAD завершився з помилкою — розмір не пораховано."
@@ -215,8 +225,8 @@ fi
 
 # Рядки коду без перенесених і зсунутих (ADR-0312): кольоровий диф із позначкою
 # перенесень, у кожного виду рядка — свій колір: червоний (31) і зелений (32) —
-# справжні зміни, синій (34) і блакитний (36) — перенесені блоки; зміни лише
-# пробілів -w прибирає зовсім. Шляхи поза підрахунком виключено pathspec, щоб
+# справжні зміни, синій (34) і блакитний (36) — перенесені блоки; зміну кількості
+# пробілів (-b, не всіх пробілів: «a b» → «ab» у тексті — зміна) диф прибирає зовсім. Шляхи поза підрахунком виключено pathspec, щоб
 # перенесенням не вважалось те, що прийшло з тестів, словників чи документів;
 # що виключення збігаються з правилами awk нижче, звіряє самоперевірка.
 if ! PATCH="$(git -c core.quotepath=off \
@@ -227,8 +237,9 @@ if ! PATCH="$(git -c core.quotepath=off \
     -c color.diff.func=normal -c color.diff.commit=normal \
     diff --no-ext-diff --no-renames --no-relative --src-prefix=a/ --dst-prefix=b/ \
     --color=always --color-moved=blocks --color-moved-ws=allow-indentation-change \
-    --ws-error-highlight=none -w "$BASE...$HEAD" -- ':(top)' \
-    ':(top,exclude)docs' ':(top,exclude)assets' ':(top,exclude)e2e' ':(top,exclude)src/ui/i18n' \
+    --ws-error-highlight=none --ignore-space-change --ignore-space-at-eol "$BASE...$HEAD" -- ':(top)' \
+    ':(top,exclude,glob)docs/**' ':(top,exclude,glob)assets/**' ':(top,exclude,glob)e2e/**' \
+    ':(top,exclude,glob)src/ui/i18n/**' \
     ':(top,exclude)package-lock.json' ':(top,exclude,glob)**/*.md' ':(top,exclude,glob)**/*.test.ts')"; then
     fail_git "git diff $BASE...$HEAD завершився з помилкою — розмір не пораховано."
 fi
@@ -251,14 +262,25 @@ printf '%s\n' "$PATCH" | awk -v esc="$(printf '\033')" '
     {
         head = substr($0, 1, 6)
         if (head == esc "[31m-" || head == esc "[32m+") n[file]++
+        else if (head == esc "[34m-") old_moved++
+        else if (head == esc "[36m+") new_moved++
     }
     # перший рядок — порожній шлях: без нього за порожнього файла умова FNR == NR
     # нижче відібрала б і рядки numstat
-    END { printf "\t0\n"; for (f in n) printf "%s\t%d\n", f, n[f] }
+    # «перенесень» без пари (копії одного блоку, багато до одного) — рахуються
+    END {
+        printf "\t0\n"
+        d = new_moved - old_moved; if (d < 0) d = -d
+        printf "\t%d\n", d
+        for (f in n) printf "%s\t%d\n", f, n[f]
+    }
 ' > "$COUNTS"
 
 REPORT="$(printf '%s\n' "$NUMSTAT" | awk -F'\t' '
-    FNR == NR { counted[$1] = $2; next }                        # рядки без перенесених
+    FNR == NR {                                                 # рядки без перенесених
+        if ($1 == "") { unpaired = $2 + 0 } else counted[$1] = $2
+        next
+    }
         NF < 3 { next }                                         # порожній диф
     {
         path = $3
@@ -269,13 +291,19 @@ REPORT="$(printf '%s\n' "$NUMSTAT" | awk -F'\t' '
         if (path ~ /\.test\.ts$/ || path ~ /^e2e\//) { skipped++; next }
         if (path ~ /^src\/ui\/i18n\//) { skipped++; next }
         raw = $1 + $2
-        lines = (path in counted) ? counted[path] + 0 : 0
-        if (lines > raw) lines = raw                            # диф -w інколи довший
+        # шлях у лапках (з «"», «\\», табуляцією) кольоровий диф пише інакше — рахувати весь
+        if (path ~ /^"/) lines = raw
+        else lines = (path in counted) ? counted[path] + 0 : 0
+        if (lines > raw) lines = raw                            # диф -b інколи довший
         total += lines
         moved += raw - lines
         if (lines > 0) printf "  %5d  %s\n", lines, path
     }
     END {
+        if (unpaired > 0) {
+            total += unpaired; moved -= unpaired
+            printf "  %5d  (копії перенесених блоків без пари)\n", unpaired
+        }
         printf "TOTAL %d\n", total + 0
         printf "SKIPPED %d\n", skipped + 0
         printf "MOVED %d\n", moved + 0
