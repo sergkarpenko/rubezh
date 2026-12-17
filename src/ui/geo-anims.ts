@@ -36,6 +36,23 @@ export function geoEventAnims(p: Party, e: GeoEvent, queued: readonly Anim[]): A
     const id = (e as { fighter?: number }).fighter ?? (p.intercept.fighters.length === 1 ? p.intercept.fighters[0].id : undefined);
     return [makeGeoTrailAnim(points, id === undefined ? undefined : { fighter: id, from: e.from })];
   }
+  if (e.type === 'fighter_returned') {
+    // #1015: повернення в ангар у ядрі миттєве (ADR-0032) — на мапі машина летить додому від останньої точки погоні
+    const tagOf = (x: GeoEvent): number | undefined => (x as { fighter?: number }).fighter;
+    let from: Vec2 | undefined;
+    // від самої події назад — до попереднього повернення цієї машини (кроки давнішої погоні не беремо)
+    const at = p.geo.log.lastIndexOf(e);
+    for (let i = (at < 0 ? p.geo.log.length : at) - 1; i >= 0 && from === undefined; i--) {
+      const x = p.geo.log[i];
+      if (tagOf(x) !== tagOf(e)) continue;
+      if (x.type === 'fighter_returned') break;
+      if (x.type === 'intercept_move') from = x.to;
+      else if (x.type === 'intercept_engage') from = x.pos;
+    }
+    const id = tagOf(e) ?? (p.intercept.fighters.length === 1 ? p.intercept.fighters[0].id : undefined);
+    if (from === undefined || id === undefined || (from.x === e.pos.x && from.y === e.pos.y)) return [];
+    return [makeGeoTrailAnim([from, e.pos], { fighter: id, from })];
+  }
   if (e.type !== 'intercept_round' || e.choice === 'відступ') return [];
   const probe = p.geo.probes.find((u) => u.id === p.intercept.activeProbeId);
   if (!probe) return [];
@@ -44,6 +61,16 @@ export function geoEventAnims(p: Party, e: GeoEvent, queued: readonly Anim[]): A
     makeTracerAnim('player', { ...fpos }, { ...probe.pos }, e.fighterHit),
     makeTracerAnim('alien', { ...probe.pos }, { ...fpos }, e.probeHit),
   ];
+}
+
+// #1015 (відгук власника 17.12: «після перехоплення різко стрибає на базу і летить ще раз»): кадри черги, що вже не
+// відповідають стану після події. Крок машини — скан-радар тіку (не чекати за ним 1200 мс, політ іде за станом);
+// повернення в ангар (миттєве, ADR-0032) — політ цієї машини, що ще в черзі. null — нічого не прибирати.
+export function staleGeoAnims(p: Party, e: GeoEvent): ((a: Anim) => boolean) | null {
+  if (e.type === 'intercept_move') return (a) => a.kind === 'gscan';
+  if (e.type !== 'fighter_returned') return null;
+  const id = (e as { fighter?: number }).fighter ?? (p.intercept.fighters.length === 1 ? p.intercept.fighters[0].id : undefined);
+  return (a) => a.kind === 'gtrail' && a.fly !== undefined && (id === undefined || a.fly.fighter === id);
 }
 
 // п59.4 (ADR-0314 п. 20): клітинка посадки місії з мапи — зонд, інцидент, «Обряд», «Штурм району»; інші місії (оборона
