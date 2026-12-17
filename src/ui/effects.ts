@@ -37,7 +37,7 @@ import {
   type ItemId,
   type SoldierEquipment,
 } from '../core/workshop';
-import { GUN_MODULE_DAMAGE } from '../core/intercept';
+import { ARMOR_PLATES_HP, GUN_MODULE_DAMAGE } from '../core/intercept';
 import { SPIRES_RADAR_BONUS } from '../core/regions';
 import {
   BARREL_RANGE,
@@ -226,6 +226,7 @@ export function itemEffect(id: ItemId, soldier?: Unit, eq?: SoldierEquipment): s
   if (id === 'armor') return armorEffect(soldier === undefined ? undefined : bareMaxAp(soldier, eq));
   if (id === 'light-armor') return lightArmorEffect(soldier === undefined ? undefined : bareMaxAp(soldier, eq));
   if (isWeaponMod(id)) return weaponModEffect(id);
+  if (id === 'armor-plates') return t('fx.armorPlates', { n: ARMOR_PLATES_HP }); // п59.2 (ADR-0314 п. 4)
   return id === 'breach-charge' ? t('fx.breach') : projectEffect(id, soldier);
 }
 

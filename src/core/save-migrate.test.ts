@@ -1,4 +1,4 @@
-// п53.7 (Т.508): міграції сейва кроками v1 → v8 — кожен крок окремо (SAVE_MIGRATIONS[N − 1]: v N → v N + 1)
+// п53.7 (Т.508): міграції сейва кроками v1 → v9 (п59.2: v9 — пілоти) — кожен крок окремо (SAVE_MIGRATIONS[N − 1]: v N → v N + 1)
 // і ланцюжок migrateSave. Сумісність старих сейвів наскрізь (deserializeParty) — save-compat.test.ts та інші.
 import { describe, expect, it } from 'vitest';
 import { planFromModules } from './base';
@@ -24,9 +24,9 @@ function step(from: number, d: SaveData): SaveData {
 }
 
 describe('п53.7: ланцюжок міграцій', () => {
-  it('сім кроків — від v1 до чинної версії', () => {
+  it('вісім кроків — від v1 до чинної версії', () => {
     expect(SAVE_MIGRATIONS).toHaveLength(SAVE_VERSION - 1);
-    expect(SAVE_VERSION).toBe(8);
+    expect(SAVE_VERSION).toBe(9); // п59.2: v9 — пілоти й бронеплити
   });
 
   it('сейв чинної версії — той самий об’єкт, без кроків', () => {

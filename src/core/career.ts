@@ -76,6 +76,11 @@ export const CALLSIGNS = [
   'Ґрафіт',
 ];
 
+// п59.2 (ADR-0314 п. 19; аудит PR #1010): останні PILOT_CALLSIGN_POOL позивних — лише пілотам перехоплювачів
+// (`pilotCallsign`), бійці беруть решту по колу з номером (`newCareer`) — збігу немає за будь-якого числа наймів.
+export const PILOT_CALLSIGN_POOL = 6;
+const SOLDIER_CALLSIGNS = CALLSIGNS.slice(0, CALLSIGNS.length - PILOT_CALLSIGN_POOL);
+
 export const BIOGRAPHIES = [
   "Роки в диспетчерській метро — знає тунелі напам'ять.",
   'Майстерня дронів на Подолі, поки не прийшли зонди.',
@@ -169,7 +174,7 @@ export interface SoldierCareer {
 }
 
 // Пул за порядковим номером (0-based), понад довжину — з номером кола:
-// «Крук», …, «Ґрафіт», «Крук 2»… (як імена, ADR-0147 п. 16).
+// «Крук», …, «Шершень», «Крук 2»… (як імена, ADR-0147 п. 16; п59.2 — без шести позивних пілотів).
 function fromPool(pool: readonly string[], index: number, numbered: boolean): string {
   const base = pool[index % pool.length];
   return numbered && index >= pool.length ? base + ' ' + (Math.floor(index / pool.length) + 1) : base;
@@ -178,7 +183,7 @@ function fromPool(pool: readonly string[], index: number, numbered: boolean): st
 // Кар'єра новобранця за порядковим номером найму (0-based).
 export function newCareer(index: number): SoldierCareer {
   return {
-    callsign: fromPool(CALLSIGNS, index, true),
+    callsign: fromPool(SOLDIER_CALLSIGNS, index, true),
     bio: fromPool(BIOGRAPHIES, index, false),
     xp: 0,
     missions: 0,

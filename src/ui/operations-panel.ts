@@ -14,7 +14,7 @@ import { bonusEnemies } from '../core/campaign';
 import { heartOpen, sealOpen } from '../core/second-goal';
 import { SORTIES, SORTIE_ENEMIES, SORTIE_TURN_LIMIT, finaleEscort, finaleOpen, sortieOpen } from '../core/third-goal';
 import { PROBE_KINDS, TICK_MINUTES, chebyshevWrap, detectedProbes, geoDay, missionTargets, type Probe } from '../core/geo';
-import { FIGHTER_MAX_HP, hangarPos, startIntercept, type Fighter } from '../core/intercept';
+import { fighterMaxHp, hangarPos, startIntercept, type Fighter } from '../core/intercept';
 import { REGION_IDS, regionOf, type RegionId } from '../core/regions';
 import { hirePrice, incidentBonus, missionBonus } from '../core/economy';
 import { squadSize } from '../core/research';
@@ -59,7 +59,7 @@ export function secondTargets(party: Party): (RegionId | 'серце')[] {
 
 // п19.4: боєготовий перехоплювач — на базі з повним HP.
 export function fighterReady(f: Fighter): boolean {
-  return f.status === 'на базі' && f.hp === FIGHTER_MAX_HP;
+  return f.status === 'на базі' && f.hp === fighterMaxHp(f);
 }
 
 // п19.4: найближчий до зонда боєготовий перехоплювач (відстань від ангара за Чебишевим з замиканням по X;

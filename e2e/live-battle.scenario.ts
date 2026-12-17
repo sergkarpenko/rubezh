@@ -97,13 +97,16 @@ async function tap(page: Page, cell: Vec2): Promise<void> {
 
 // Бій: сценарій, тіків до вильоту, номер цілі — літералом зі скану (перепіновано сід чи склад місій — перепідібрати).
 const BATTLES = {
-  // перший постріл загону — промах, другий — влучання; обидва пологі (|dx| ≥ 2 і ≥ 1,5·|dy|), бій — перемога
-  shots: { scenario: 'source', ticks: 27 },
-  // підкріплення з'являється на видимій клітинці на початку 4-го ходу загону (постріли — як у скані)
-  appear: { scenario: 'gate-retry', ticks: 15, appearTurn: 4 },
+  // перший постріл загону — промах, другий — влучання; обидва пологі (|dx| ≥ 2 і ≥ 1,5·|dy|), бій — перемога.
+  // п59.2 (ADR-0314, пілоти бота змінили партії сценаріїв): пострілу з першого ходу немає в жодному сценарії (скан 0–100
+  // тіків) — загін спершу передає `waitTurns` ходів демонам (до п59.2 — «source», 27 тіків, постріл з першого ходу)
+  shots: { scenario: 'kinds', ticks: 1, waitTurns: 1 },
+  // підкріплення з'являється на видимій клітинці на початку 4-го ходу загону (постріли — як у скані);
+  // п59.2: до того — «gate-retry», 15 тіків (тепер цілей за 100 тіків немає)
+  appear: { scenario: 'gate', ticks: 84, appearTurn: 4 },
   // перший постріл — на 2-му ході, ціль ліворуч від бійця (типово боєць дивиться праворуч — гейт повороту)
   left: { scenario: 'kinds', ticks: 9 },
-} as const satisfies Record<string, { scenario: ScenarioId; ticks: number; appearTurn?: number }>;
+} as const satisfies Record<string, { scenario: ScenarioId; ticks: number; appearTurn?: number; waitTurns?: number }>;
 
 async function launch(page: Page, battle: keyof typeof BATTLES) {
   const errors: string[] = [];
@@ -176,10 +179,15 @@ test('п43.4–п43.5: «промах» біля цілі, спалах силу
   const { mirror, mission, errors } = await launch(page, 'shots');
   const fighters = (): Unit[] => mirror.state.units.filter((u) => u.side === 'player' && u.turret !== true);
   const squad = fighters().length;
-  const aliens = mirror.state.units.filter((u) => u.side === 'alien');
 
   await test.step('п43.4: промах — слово «промах», без спалаху силуета', async () => {
-    const shot = nextShot(mirror)!; // постріл є з першого ходу (скан)
+    for (let t = 0; t < BATTLES.shots.waitTurns; t++) {
+      expect(nextShot(mirror), 'пострілу ще немає (скан)').toBeNull();
+      await endTurn(page, mirror, true);
+      expect(mirror.outcome(), 'бій триває після ходу демонів (скан)').toBe('триває');
+    }
+    await resetFx(page);
+    const shot = nextShot(mirror)!; // постріл є після `waitTurns` ходів (скан)
     const e = await fire(page, mirror, shot);
     expect(e.hit, 'перший постріл — промах (скан)').toBe(false);
     await expect.poll(async () => (await readFx(page)).miss, { message: '«промах» біля цілі' }).toBeGreaterThan(0);
@@ -231,6 +239,8 @@ test('п43.4–п43.5: «промах» біля цілі, спалах силу
     const turns = mirror.state.turn;
     const alive = fighters().filter((u) => u.alive).length; // живі бійці загону
     const killed = mirror.state.units.filter((u) => u.side === 'alien' && !u.alive).length;
+    // п59.2: з покликаними в бою — усі вороги на кінець бою, не лише стартові
+    const aliens = mirror.state.units.filter((u) => u.side === 'alien').length;
     const banner = mirror.finish();
     const res = page.locator('#bresult');
     await expect(res.locator('.banner')).toHaveText(banner, { timeout: 60_000 });
@@ -240,7 +250,7 @@ test('п43.4–п43.5: «промах» біля цілі, спалах силу
     expect(banner, 'банер перемоги — з « — »').toContain(' — ');
     await expect(res.locator('.rb-head')).toHaveText(banner.slice(0, banner.indexOf(' — ')));
     await expect(res.locator('.rt-turns')).toHaveAttribute('data-v', String(turns));
-    await expect(res.locator('.rt-kills')).toHaveAttribute('data-v', killed + '/' + aliens.length);
+    await expect(res.locator('.rt-kills')).toHaveAttribute('data-v', killed + '/' + aliens);
     await expect(res.locator('.rt-bonus')).toHaveAttribute('data-v', '+' + missionBonus(mission.briefing.kind, 'норма'));
     await expect(res.locator('.rb-bust')).toHaveCount(squad);
     await expect(res.locator('.rb-bust.rb-dead')).toHaveCount(squad - alive);

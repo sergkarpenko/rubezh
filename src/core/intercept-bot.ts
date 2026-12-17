@@ -8,7 +8,8 @@
 import { chebyshevWrap, createGeoGame, geoTick, type GeoState, type Probe, type ProbeKind } from './geo';
 import { createEconomy, economyTick, type EconomyState } from './economy';
 import {
-  FIGHTER_MAX_HP,
+  atBase,
+  fighterMaxHp,
   FIGHTER_REPAIR_COST,
   createIntercept,
   interceptRound,
@@ -90,12 +91,12 @@ export interface InterceptSimResult {
 // Викликати після кожного geoTick разом із interceptTick/repairTick (шар застосунку П7.5).
 export function interceptBotStep(ic: InterceptState, geo: GeoState, econ: EconomyState, policy: InterceptPolicy): void {
   const f = ic.fighters[0];
-  if (f.status === 'на базі' && f.hp === FIGHTER_MAX_HP) {
+  if (atBase(f) && f.hp === fighterMaxHp(f)) {
     const target = detectedFlyingProbe(geo);
     if (target && policy.shouldLaunch(target.kind, chebyshevWrap(geo.base, target.pos))) {
       startIntercept(ic, geo, target.id);
     }
-  } else if (f.status === 'на базі' && f.hp < FIGHTER_MAX_HP && !f.repairTicksLeft) {
+  } else if (atBase(f) && f.hp < fighterMaxHp(f) && !f.repairTicksLeft) {
     // Пошкоджений без ремонту: платимо одразу, як лише є гроші (X-COM досвід, ADR-0021).
     if (econ.money >= FIGHTER_REPAIR_COST) startRepair(ic, geo, econ);
   } else if (f.status === 'бій' && ic.activeProbeId) {
@@ -171,7 +172,7 @@ export function simulateInterceptCampaign(seed: number, policy: InterceptPolicy,
       if (e.type === 'shot_down_bonus') res.bonusEarned += e.amount;
     }
     econCursor = econ.log.length;
-    if (ic.fighters[0].status === 'на базі' && prevStatus !== 'на базі' && ic.fighters[0].hp < FIGHTER_MAX_HP) {
+    if (atBase(ic.fighters[0]) && prevStatus !== 'на базі' && ic.fighters[0].hp < fighterMaxHp(ic.fighters[0])) {
       res.damages++;
     }
     prevStatus = ic.fighters[0].status;

@@ -17,7 +17,7 @@ import { gateOpen } from '../core/assault';
 import { hireCutPct } from '../core/base';
 import { forgePrice, sciencePrice } from '../core/campaign';
 import { TICK_MINUTES, detectedProbes, missionTargets } from '../core/geo';
-import { FIGHTER_MAX_HP, FIGHTER_REPAIR_COST } from '../core/intercept';
+import { fighterMaxHp, FIGHTER_REPAIR_COST } from '../core/intercept';
 import { HIRE_SCIENTIST_PRICE, PROJECTS } from '../core/research';
 import type { Party } from '../core/save';
 import { isBankrupt, readySoldiers } from '../core/squad';
@@ -110,6 +110,8 @@ function canOrderNew(party: Party, id: (typeof ITEM_IDS)[number]): boolean {
   if (id === 'gun-module') {
     // п19.4: модуль «є», коли він уже на кожному перехоплювачі (новому перехоплювачу — новий модуль)
     if (party.intercept.fighters.every((f) => f.gunModule === true)) return false;
+  } else if (id === 'armor-plates') {
+    if (party.intercept.fighters.every((f) => f.armorPlates === true)) return false; // п59.2: як гарматний модуль
   } else if (party.roster.soldiers.some((s) => equipmentOf(w, s.id)?.[SoldierItemIdOf(id)] === true)) return false;
   return party.econ.money >= forgePrice(WORKSHOP_CATALOG[id].cost, party.campaign.preset, party.campaign.regions);
 }
@@ -224,7 +226,7 @@ export function nextStep(party: Party, ctx: NextStepContext): NextStep | null {
   const gun = gunModuleFighter(party);
   if (gun !== null) return { text: NEXT_STEP.install, target: { id: fighterBtnId('btn-gun-install', gun) } };
   // ремонт радимо, лише коли кнопка «Ремонт» активна (кредитів вистачає) — аудит PR #339
-  const damaged = fighters.find((f) => f.status === 'на базі' && f.hp < FIGHTER_MAX_HP);
+  const damaged = fighters.find((f) => f.status === 'на базі' && f.hp < fighterMaxHp(f));
   if (damaged !== undefined && party.econ.money >= FIGHTER_REPAIR_COST)
     return { text: NEXT_STEP.repair, target: { id: fighterBtnId('btn-repair', damaged) } };
   // Т.79: витратник, що вже був і закінчився, — нижче за «видайте» і «ремонт»

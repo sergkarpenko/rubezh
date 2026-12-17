@@ -12,7 +12,7 @@ import { gateKeyDone, gateOpen } from '../core/assault';
 import { heartOpen } from '../core/second-goal';
 import { SENSOR_RANGE, TICK_MINUTES, WORLD_W, chebyshevWrap, detectedProbes, geoDay, missionTargets, type Probe } from '../core/geo';
 import {
-  FIGHTER_MAX_HP,
+  fighterMaxHp,
   FIGHTER_REPAIR_COST,
   GUN_MODULE_DAMAGE,
   MAX_FIGHTERS,
@@ -390,7 +390,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     el('ictx-target').textContent = f.targetId == null ? '—' : probeNo(f.targetId); // Т.218: «№N»
     el('ictx-status').textContent = fighterStatus(f.status);
     el('ictx-round').textContent = f.status === 'бій' ? String(party.intercept.round) : '—';
-    el('ictx-fighter').textContent = (party.intercept.fighters.length > 1 ? f.id + ' · ' : '') + 'HP ' + f.hp + '/' + FIGHTER_MAX_HP;
+    el('ictx-fighter').textContent = (party.intercept.fighters.length > 1 ? f.id + ' · ' : '') + 'HP ' + f.hp + '/' + fighterMaxHp(f);
     const probe = f.status === 'бій' ? party.geo.probes.find((u) => u.id === party.intercept.activeProbeId) : undefined;
     el('ictx-probe').textContent = probe ? 'HP ' + party.intercept.probeHp[probe.id] : '—';
   }
@@ -429,7 +429,7 @@ export function createPanels(deps: PanelsDeps): Panels {
         ? party.intercept.fighters.find((f) => f.id === last.fighter)
         : party.intercept.fighters[0];
     const stale =
-      last?.type === 'intercept_aborted' && last.reason === 'fighter_damaged' && (owner?.hp ?? FIGHTER_MAX_HP) === FIGHTER_MAX_HP;
+      last?.type === 'intercept_aborted' && last.reason === 'fighter_damaged' && (owner === undefined || owner.hp === fighterMaxHp(owner));
     const probeGone =
       last?.type === 'intercept_aborted' &&
       (last.reason === 'probe_landed' || last.reason === 'probe_lost') &&
@@ -472,7 +472,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     const card = document.createElement('div');
     card.className = 'fighter-card';
     card.id = 'fighter-card-' + f.id;
-    const hurt = f.hp < FIGHTER_MAX_HP;
+    const hurt = f.hp < fighterMaxHp(f);
     const pic = document.createElement('i');
     pic.className = 'fc-pic' + (hurt ? ' hurt' : '');
     pic.setAttribute('aria-hidden', 'true');
@@ -487,10 +487,10 @@ export function createPanels(deps: PanelsDeps): Panels {
     const hp = document.createElement('div');
     hp.className = 'fc-hp';
     hp.setAttribute('role', 'img');
-    hp.setAttribute('aria-label', 'HP ' + f.hp + '/' + FIGHTER_MAX_HP);
-    hp.title = 'HP ' + f.hp + '/' + FIGHTER_MAX_HP;
-    hp.style.color = hpColor(f.hp, FIGHTER_MAX_HP);
-    for (let i = 0; i < FIGHTER_MAX_HP; i++) {
+    hp.setAttribute('aria-label', 'HP ' + f.hp + '/' + fighterMaxHp(f));
+    hp.title = 'HP ' + f.hp + '/' + fighterMaxHp(f);
+    hp.style.color = hpColor(f.hp, fighterMaxHp(f));
+    for (let i = 0; i < fighterMaxHp(f); i++) {
       const s = document.createElement('s');
       if (i < f.hp) s.className = 'on';
       hp.appendChild(s);

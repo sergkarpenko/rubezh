@@ -80,7 +80,7 @@ const aliensOf = (mirror: CoreMirror, kind: EnemyKind): Unit[] => mirror.state.u
 const CREATURES = {
   swarm: { scenario: 'kinds', ticks: 6, index: 1, kinds: ['demon', 'golem', 'swarm', 'swarm', 'swarm'], turn: 1 },
   bomber: { scenario: 'kinds', ticks: 3, index: 1, kinds: ['bomber', 'bomber', 'demon'], turn: 2 },
-  shadow: { scenario: 'edge', ticks: 0, index: 1, kinds: ['demon', 'shadow'], turn: 2 },
+  shadow: { scenario: 'edge', ticks: 0, index: 0, kinds: ['demon', 'demon', 'shadow'], turn: 1 }, // п59.2: сід «edge» 329
   caster: { scenario: 'kinds', ticks: 27, index: 0, kinds: ['caster', 'demon', 'demon'], turn: 2 },
 } as const satisfies Record<string, { scenario: ScenarioId; ticks: number; index: number; kinds: readonly EnemyKind[]; turn: number }>;
 

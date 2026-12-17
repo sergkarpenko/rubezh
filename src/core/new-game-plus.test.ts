@@ -220,7 +220,7 @@ describe('п33.2: нова партія НГ+ (ADR-0265 п. 2–3)', () => {
     const a = serializeParty(createNewGamePlus(p), 'T');
     expect(serializeParty(createNewGamePlus(p), 'T')).toBe(a);
     expect(serializeParty(p, 'T')).toBe(before);
-    expect(JSON.parse(a).version).toBe(8);
+    expect(JSON.parse(a).version).toBe(9); // п59.2: сейв v9
     expect(JSON.parse(a).state.campaign.ngPlus).toBe(2);
     expect(serializeParty(deserializeParty(a), 'T')).toBe(a);
   });

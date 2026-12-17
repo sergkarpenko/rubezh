@@ -16,6 +16,7 @@ export const CATALOG_EN: Dict<typeof CATALOG_UK> = {
   'item.armor': 'Heavy Armor',
   'item.light-armor': 'Light Armor',
   'item.gun-module': 'Interceptor Gun Module',
+  'item.armor-plates': 'Armour plates',
   'item.breach-charge': 'Breaching Charge',
   'item.shotgun': SHOTGUN,
   'item.sniper': SNIPER,

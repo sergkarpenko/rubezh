@@ -312,7 +312,7 @@ describe('incidents: incidents', () => {
       const json = serializeParty(p, 'T');
       const data = JSON.parse(json);
       expect(data.version).toBe(SAVE_VERSION);
-      expect(SAVE_VERSION).toBe(8); // п27.2: v8 — сюжетні картки; п25.2: v7 — план бази
+      expect(SAVE_VERSION).toBe(9); // п59.2: v9 — пілоти; п27.2: v8 — сюжетні картки; п25.2: v7 — план бази
       expect(data.state.campaign.incidents).toEqual(p.campaign.incidents);
       const q = deserializeParty(json);
       expect(serializeParty(q, 'T')).toBe(json);
@@ -675,7 +675,7 @@ describe('incidents: incidents-p29-4', () => {
       };
       const json = serializeParty(p, 'T');
       expect(JSON.parse(json).version).toBe(SAVE_VERSION);
-      expect(SAVE_VERSION).toBe(8);
+      expect(SAVE_VERSION).toBe(9); // п59.2: v9 — пілоти й бронеплити
       const q = deserializeParty(json);
       expect(q.campaign.incidents.list.map((i) => i.type)).toEqual(['оборона', 'ескорт']);
       expect(serializeParty(q, 'T')).toBe(json);

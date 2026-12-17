@@ -61,15 +61,15 @@ describe('career: career', () => {
       expect(new Set(BIOGRAPHIES).size).toBe(12);
     });
 
-    it('за порядковим номером; з 61-го — позивний з номером кола, біографія по колу (12)', () => {
+    it('за порядковим номером; з 55-го — позивний з номером кола (останні 6 позивних — пілотам, п59.2), біографія по колу (12)', () => {
       expect(newCareer(0)).toEqual({ callsign: 'Крук', bio: BIOGRAPHIES[0], xp: 0, missions: 0, killsCounted: 0, role: null });
       expect(newCareer(11).callsign).toBe('Оса');
       expect(newCareer(12).callsign).toBe('Пульс');
       expect(newCareer(12).bio).toBe(BIOGRAPHIES[0]);
-      expect(newCareer(59).callsign).toBe('Ґрафіт');
-      expect(newCareer(60).callsign).toBe('Крук 2');
-      expect(newCareer(121).callsign).toBe('Шрам 3');
-      expect(newCareer(121).bio).toBe(BIOGRAPHIES[1]);
+      expect(newCareer(53).callsign).toBe('Шершень');
+      expect(newCareer(54).callsign).toBe('Крук 2');
+      expect(newCareer(109).callsign).toBe('Шрам 3');
+      expect(newCareer(109).bio).toBe(BIOGRAPHIES[1]);
     });
   });
 
@@ -159,7 +159,7 @@ describe('career: career', () => {
       c.missions = 3;
       s.kills = 4;
       expect(lossLine(s, c)).toBe('✝ Втрата: сержант «Крук» — 4 місії, 4 вбивства');
-      const r = newCareer(60);
+      const r = newCareer(54);
       s.kills = 1;
       expect(lossLine(s, r)).toBe('✝ Втрата: рекрут «Крук 2» — 1 місія, 1 вбивство');
       s.kills = 0;
@@ -196,10 +196,11 @@ describe('career: career-t451', () => {
   describe('Т.451: новобранець за номером найму', () => {
     it('позивний з номером кола понад пул, біографія — по колу без номера', () => {
       expect(newCareer(0)).toEqual({ callsign: 'Крук', bio: BIOGRAPHIES[0], xp: 0, missions: 0, killsCounted: 0, role: null });
-      expect(newCareer(59).callsign).toBe('Ґрафіт');
-      expect(newCareer(60).callsign).toBe('Крук 2');
-      expect(newCareer(61).callsign).toBe('Шрам 2');
-      expect(newCareer(120).callsign).toBe('Крук 3');
+      // п59.2 (ADR-0314 п. 19): бійцям — 54 позивні пулу, останні 6 — пілотам перехоплювачів
+      expect(newCareer(53).callsign).toBe('Шершень');
+      expect(newCareer(54).callsign).toBe('Крук 2');
+      expect(newCareer(55).callsign).toBe('Шрам 2');
+      expect(newCareer(108).callsign).toBe('Крук 3');
       expect(newCareer(11).bio).toBe(BIOGRAPHIES[11]);
       expect(newCareer(12).bio).toBe(BIOGRAPHIES[0]);
       expect(newCareer(25).bio).toBe(BIOGRAPHIES[1]);

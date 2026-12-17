@@ -166,9 +166,11 @@ const BATTLES: readonly { scenario: ScenarioId; ticks: number; index: number; sk
   { scenario: 'kinds', ticks: 12, index: 0, sky: 'fog', k: 0 }, // Нетрі, 01:00 — ніч
   { scenario: 'kinds', ticks: 23, index: 0, sky: 'downpour', k: 0.3 }, // Нетрі, 06:30 — світанок 0,5 × 0,6
   { scenario: 'kinds', ticks: 24, index: 0, sky: 'clear', k: 0.6 }, // Нетрі, 07:00 — день × 0,6
-  { scenario: 'edge', ticks: 0, index: 0, sky: 'fog', k: 1 }, // Порт, 19:00 — день
-  { scenario: 'edge', ticks: 0, index: 1, sky: 'rain', k: 1 }, // Шпилі
-  { scenario: 'edge', ticks: 0, index: 4, sky: 'clear', k: 1 }, // Шпилі
+  // п59.2 (ADR-0314): сід «edge» 329 — сценарій о 00:00 (штурм у черзі — без тіків), тож день решти районів — «assault» (сід 62 — ясно, день)
+  { scenario: 'edge', ticks: 0, index: 0, sky: 'fog', k: 0 }, // Порт, 00:00 — ніч
+  { scenario: 'edge', ticks: 0, index: 5, sky: 'rain', k: 0 }, // Шпилі
+  { scenario: 'edge', ticks: 0, index: 2, sky: 'clear', k: 0 }, // Промзона
+  { scenario: 'assault', ticks: 0, index: 0, sky: 'clear', k: 1 }, // день
 ];
 for (const b of BATTLES) {
   test(`п36.2: погода й день у бою — «${b.scenario}», +${b.ticks} тіків, ціль ${b.index + 1}`, async ({ page }) => {

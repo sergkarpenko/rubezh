@@ -32,7 +32,16 @@ import {
   type TrophyCost,
 } from './research';
 import { HIT_CHANCE_CAP, type Unit, type UnitItems } from './combat';
-import { addFighter, baseWhere, fighterById, MAX_FIGHTERS, type InterceptState } from './intercept';
+import {
+  addFighter,
+  ARMOR_PLATES_HP,
+  atBase,
+  baseWhere,
+  FIGHTER_MAX_HP,
+  fighterById,
+  MAX_FIGHTERS,
+  type InterceptState,
+} from './intercept';
 import type { GeoState } from './geo';
 import type { RegionId, Regions } from './regions';
 import {
@@ -61,6 +70,7 @@ export type ItemId =
   | Exclude<ProjectId, 'lab-extension' | KeyProjectId | SquadProjectId | 'weapon-mods'>
   | 'breach-charge'
   | 'light-armor'
+  | 'armor-plates'
   | BrewItemId
   | WeaponModId;
 
@@ -98,6 +108,8 @@ export const WORKSHOP_CATALOG: Record<ItemId, WorkshopItemDef> = {
   armor: { name: 'Важка броня', cost: 60, ticks: 24 },
   'light-armor': { name: 'Легка броня', cost: 50, ticks: 20, unlockedBy: 'armor' },
   'gun-module': { name: 'Гарматний модуль перехоплювача', cost: 80, ticks: 32 },
+  // п59.2 (ADR-0314 п. 4, 17): модуль перехоплювача за протоколом броні; 80 кр. і 32 тіки — зміна лише карткою власникові
+  'armor-plates': { name: 'Бронеплити', cost: 80, ticks: 32, unlockedBy: 'armor' },
   // п18.2 (ADR-0153 п. 11, ADR-0154; числа — перемір п18.6 без змін, ADR-0158)
   'breach-charge': { name: 'Пробивний заряд', cost: 50, ticks: 16, unlockedBy: 'rift-anatomy', trophies: { hound: 1 } },
   // п20.4 (ADR-0165 п. 6, 12; ADR-0168): зброя — виріб «Кузні» за своїм протоколом; не витратник
@@ -157,7 +169,12 @@ export function orderName(o: Pick<WorkshopOrder, 'id'>): string {
 // Предмети, що екіпіруються на оперативника ростеру (ADR-0058). Гарматний
 // модуль — озброєння перехоплювача, на оперативникові він не носиться
 // (встановлення — intercept). п20.4: зброя — окремий слот (`SoldierEquipment.weapon`, equipWeapon).
-export type SoldierItemId = Exclude<ItemId, 'gun-module' | ForgeWeaponId | WeaponModId>;
+// п59.2: «Бронеплити» — модуль перехоплювача, як гарматний.
+export type SoldierItemId = Exclude<ItemId, FighterItemId | ForgeWeaponId | WeaponModId>;
+export type FighterItemId = 'gun-module' | 'armor-plates';
+function isFighterItem(id: ItemId): id is FighterItemId {
+  return id === 'gun-module' || id === 'armor-plates';
+}
 
 // п19.3 (ADR-0159 п. 13, ADR-0161): перехоплювач — замовлення в черзі «Кузні» поруч із предметами
 // (одне активне); ціна — 200 × множник науки пресета (sciencePrice), виготовлення — 48 тіків (1 доба);
@@ -190,6 +207,8 @@ export type WorkshopEvent =
   | { type: 'mod_remove'; soldierId?: string; weapon: ForgeWeaponId; id: WeaponModId }
   | { type: 'gun_module_installed'; fighter?: number } // модуль зі складу на винищувач (п19.3: id — коли їх ≥ 2)
   | { type: 'gun_module_removed'; fighter?: number } // модуль з винищувача назад на склад
+  | { type: 'armor_plates_installed'; fighter?: number } // п59.2: бронеплити зі складу на перехоплювач
+  | { type: 'armor_plates_removed'; fighter?: number } // п59.2: бронеплити з перехоплювача назад на склад
   | { type: 'interceptor_order'; region: RegionId; ticks: number } // п19.3: перехоплювач замовлено
   | { type: 'interceptor_produced'; fighter: number; region: RegionId } // п19.3: перехоплювач — в ангарі
   // п18.4: половина складу — у програному штурмі бази; п29.8: і половина зброї з модулем (`modded`, лише за наявності)
@@ -259,6 +278,7 @@ export function emptyStore(): Record<ItemId, number> {
     optics: 0,
     armor: 0,
     'gun-module': 0,
+    'armor-plates': 0,
     'breach-charge': 0,
     shotgun: 0,
     sniper: 0,
@@ -433,8 +453,8 @@ function brewTick(workshop: WorkshopState, lines: number): void {
 // не більше однієї кожної (ADR-0058). Порушення → throw з українським
 // текстом, стан не змінюється. Гарматний модуль на оперативникові не носиться.
 export function equipItem(workshop: WorkshopState, soldier: Unit, id: ItemId): void {
-  if (id === 'gun-module') {
-    throw new RuleError('equip.gunModule');
+  if (isFighterItem(id)) {
+    throw new RuleError(id === 'gun-module' ? 'equip.gunModule' : 'equip.armorPlates');
   }
   if (isForgeWeapon(id)) return equipWeapon(workshop, soldier, id); // п20.4: зброя — свій слот
   if (isWeaponMod(id)) return fitWeaponMod(workshop, soldier, id); // п29.8: модуль — на зброю солдата
@@ -467,8 +487,8 @@ export function equipItem(workshop: WorkshopState, soldier: Unit, id: ItemId): v
 // Поранений оперативник при знятті броні не «оздоровлюється»: hp клемується
 // новим maxHp. Предмета на оперативникові немає → throw.
 export function unequipItem(workshop: WorkshopState, soldier: Unit, id: ItemId): void {
-  if (id === 'gun-module') {
-    throw new RuleError('equip.gunModule');
+  if (isFighterItem(id)) {
+    throw new RuleError(id === 'gun-module' ? 'equip.gunModule' : 'equip.armorPlates');
   }
   if (isForgeWeapon(id)) {
     // п20.4: зняти зброю — повернути «Гарт»
@@ -713,7 +733,7 @@ function moduleTag(intercept: InterceptState, id: number): { fighter?: number } 
 
 export function installGunModule(workshop: WorkshopState, intercept: InterceptState, fighterId?: number): void {
   const f = fighterById(intercept, fighterId);
-  if (f.status !== 'на базі') {
+  if (!atBase(f)) {
     throw new RuleError('gun.installAway', { region: f.region }, { where: baseWhere(f) });
   }
   if (f.gunModule) {
@@ -729,7 +749,7 @@ export function installGunModule(workshop: WorkshopState, intercept: InterceptSt
 
 export function removeGunModule(workshop: WorkshopState, intercept: InterceptState, fighterId?: number): void {
   const f = fighterById(intercept, fighterId);
-  if (f.status !== 'на базі') {
+  if (!atBase(f)) {
     throw new RuleError('gun.removeAway', { region: f.region }, { where: baseWhere(f) });
   }
   if (!f.gunModule) {
@@ -738,6 +758,39 @@ export function removeGunModule(workshop: WorkshopState, intercept: InterceptSta
   f.gunModule = false;
   workshop.store['gun-module'] += 1;
   workshop.log.push({ type: 'gun_module_removed', ...moduleTag(intercept, f.id) });
+}
+
+// п59.2 (ADR-0314 п. 4, 17): «Бронеплити» на перехоплювач — як гарматний модуль (лише в ангарі, по одних на машину).
+// Встановлення додає 2 і до найбільшого, і до поточного HP; зняття — HP не більше базового (4).
+export function installArmorPlates(workshop: WorkshopState, intercept: InterceptState, fighterId?: number): void {
+  const f = fighterById(intercept, fighterId);
+  if (!atBase(f)) {
+    throw new RuleError('plates.installAway', { region: f.region }, { where: baseWhere(f) });
+  }
+  if (f.armorPlates) {
+    throw new RuleError('plates.installed');
+  }
+  if (workshop.store['armor-plates'] <= 0) {
+    throw refuseItem('equip.noStock', 'armor-plates');
+  }
+  workshop.store['armor-plates'] -= 1;
+  f.armorPlates = true;
+  f.hp += ARMOR_PLATES_HP;
+  workshop.log.push({ type: 'armor_plates_installed', ...moduleTag(intercept, f.id) });
+}
+
+export function removeArmorPlates(workshop: WorkshopState, intercept: InterceptState, fighterId?: number): void {
+  const f = fighterById(intercept, fighterId);
+  if (!atBase(f)) {
+    throw new RuleError('plates.removeAway', { region: f.region }, { where: baseWhere(f) });
+  }
+  if (!f.armorPlates) {
+    throw new RuleError('plates.none');
+  }
+  delete f.armorPlates;
+  f.hp = Math.min(f.hp, FIGHTER_MAX_HP);
+  workshop.store['armor-plates'] += 1;
+  workshop.log.push({ type: 'armor_plates_removed', ...moduleTag(intercept, f.id) });
 }
 
 // П11.4 (ADR-0058): витратники загону на місію — копія екіпірування в стан
