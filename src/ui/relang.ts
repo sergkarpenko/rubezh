@@ -77,6 +77,9 @@ export const STATIC_TEXTS: readonly (readonly [string, Key, Spot])[] = [
   ['#btn-event', 'top.event', 'text'],
   ['#btn-day', 'top.dayBtnTitle', 'title'],
   ['#btn-day', 'top.day', 'text'],
+  // Т.575: підказку й назву значка журналу з числом нових ставить src/ui/log-badge.ts (count) при renderAll
+  ['#btn-log', 'shell.journal', 'title'],
+  ['#btn-log', 'shell.journal', 'aria'],
   ['#btn-menu', 'top.menuTitle', 'title'],
   ['#btn-menu', 'top.menu', 'text'],
   ['#btn-help', 'top.helpTitle', 'title'],

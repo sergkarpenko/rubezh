@@ -32,11 +32,14 @@ for (const win of WINDOWS) {
       await helpers(page, win).noTutorial();
       await page.goto('./?lang=uk');
       await tap('#btn-help-close');
-      await expect(page.locator('#btn-start-lang')).toBeVisible();
-      // п56.5: німецьку пропонують і без `?lang=de` — дві інші мови посиланнями
-      await expect(page.locator('.start-version .start-link[lang]')).toHaveText(['English', 'Deutsch']);
+      await expect(page.locator('#btn-start-lang-en')).toBeVisible();
+      // п56.5: німецьку пропонують і без `?lang=de`; Т.575 (ADR-0309 п. 3): прапорці трьох мов, поточна — натиснута
+      const flags = page.locator('.start-version .start-flag');
+      await expect(flags).toHaveCount(3);
+      expect(await flags.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).toEqual(['Українська', 'English', 'Deutsch']);
+      await expect(page.locator('#btn-start-lang-uk')).toHaveAttribute('aria-pressed', 'true');
       const ukStart = await page.locator('#btn-start-new').innerText();
-      await tap('#btn-start-lang'); // «English» на старті
+      await tap('#btn-start-lang-en'); // «English» на старті
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
       const enStart = await page.locator('#btn-start-new').innerText();
       expect(enStart, 'напис «Нова гра» змінився').not.toBe(ukStart);
@@ -53,11 +56,14 @@ for (const win of WINDOWS) {
       await expect(page.locator('html')).toHaveAttribute('lang', 'uk');
       await expect(page.locator('#settings-lang-uk')).toHaveAttribute('aria-pressed', 'true');
       await tap('#settings-close');
-      await expect(page.locator('#btn-start-lang'), 'перемикач на старті — «English» після повернення').toHaveText('English');
+      await expect(page.locator('#btn-start-lang-uk'), 'прапорець на старті — українська після повернення').toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
       expect(errors, `${label}: помилок сторінки немає`).toEqual([]);
     });
 
-    // п56.2 (Т.551, ADR-0303 п. 5, 13): перемикач — три мови: на старті дві інші посиланнями в одному рядку, у
+    // п56.2 (Т.551, ADR-0303 п. 5, 13): перемикач — три мови: на старті дві інші посиланнями в одному рядку (Т.575 — прапорці трьох мов), у
     // «Налаштуваннях» три кнопки в один ряд без виходу за край; п56.5 — вибір німецької переживає перезавантаження
     test(`три мови з ?lang=de — ${label}`, async ({ page }) => {
       const errors = watchErrors(page);
@@ -67,13 +73,14 @@ for (const win of WINDOWS) {
       if (await page.locator('#btn-help-close').isVisible()) await tap('#btn-help-close');
       await expect(page.locator('html')).toHaveAttribute('lang', 'de');
       await expect(page.locator('#btn-start-new')).toHaveText('Neues Spiel');
-      const links = page.locator('.start-version .start-link[lang]');
-      await expect(links).toHaveText(['Українська', 'English']);
-      const tops = await links.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
-      expect(new Set(tops).size, 'посилання мов — в одному рядку').toBe(1);
-      await tap('#btn-start-lang2'); // «English»
+      const flags = page.locator('.start-version .start-flag');
+      await expect(page.locator('#btn-start-lang-de')).toHaveAttribute('aria-pressed', 'true');
+      const tops = await flags.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+      expect(new Set(tops).size, 'прапорці мов — в одному рядку').toBe(1);
+      await tap('#btn-start-lang-en'); // «English»
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-      await expect(links).toHaveText(['Українська', 'Deutsch']);
+      await expect(page.locator('#btn-start-lang-en')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('#btn-start-lang-de')).toHaveAttribute('aria-pressed', 'false');
       await tap('#btn-start-settings');
       const buttons = page.locator('#settings-lang button');
       await expect(buttons).toHaveText(['Українська', 'English', 'Deutsch']);

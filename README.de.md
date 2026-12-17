@@ -12,7 +12,7 @@ Du führst Rubizh, einen verborgenen unterirdischen Knoten und die letzte Vertei
 
 ## Sprache
 
-Das Spiel gibt es auf Ukrainisch, Englisch und Deutsch. Beim ersten Start wählt es Deutsch, wenn die erste Sprache deines Browsers Deutsch ist, Englisch, wenn sie Englisch ist, sonst Ukrainisch. Wechseln kannst du jederzeit: **Einstellungen → Мова · Language** (Українська / English / Deutsch) oder über die Links der beiden anderen Sprachen in der Versionszeile des Startbildschirms. Das Schmiede-Journal nennt Operativen beim Namen (nicht mit internen IDs), und ein beschädigter Spielstand zeigt den schlichten Text „Spielstand beschädigt“ statt einer ukrainischen Prüfdetail-Meldung.
+Das Spiel gibt es auf Ukrainisch, Englisch und Deutsch. Beim ersten Start wählt es Deutsch, wenn die erste Sprache deines Browsers Deutsch ist, Englisch, wenn sie Englisch ist, sonst Ukrainisch. Wechseln kannst du jederzeit: **Einstellungen → Мова · Language** (Українська / English / Deutsch) oder über die drei Flaggen in der Versionszeile des Startbildschirms (die aktuelle ist hervorgehoben). Das Schmiede-Journal nennt Operativen beim Namen (nicht mit internen IDs), und ein beschädigter Spielstand zeigt den schlichten Text „Spielstand beschädigt“ statt einer ukrainischen Prüfdetail-Meldung.
 Die Wahl wird im Browser gespeichert, nicht im Spielstand; ein Wechsel mitten im Spiel lässt das Spiel, wie es ist.
 
 ## Installieren

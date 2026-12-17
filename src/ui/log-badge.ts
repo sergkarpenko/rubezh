@@ -1,3 +1,4 @@
+// Т.575 (ADR-0309) змінив це: значок #btn-log у шапці перед «Меню», пункт і крапку прибрано; нижче — історія.
 // п39.3 (Т.393, ADR-0276 п. 3; рішення власника «Рамка Gemini · схвалюю» 08.12.2026): журнал відкривається пунктом
 // «Журнал» у «Меню» під «Як грати» (#btn-menu-log, розмітка — src/ui/screens.ts) з числом нових записів; на кнопці «Меню»
 // у шапці — крапка (клас `menu-news`), поки є нові. Значка в заголовку «Геосцени» (Т.268) і в шапці смуги вкладок (п28.3)
@@ -23,8 +24,14 @@
 // окремий рядок лише зі значком забрав би 44 px у мапи на телефоні саме в повітряному бою.
 // Вкладки «Журнал» більше немає; поза боєм значок — завжди (`log-badged`), у бою — смуга, як на `main`.
 
+// Т.575 (ADR-0309 п. 1–2; Supersedes ADR-0276 п. 3 і ADR-0307 п. 3): журнал — окремою кнопкою-значком у шапці перед
+// «Меню» (`#btn-log`, значок «Усе» аркуша журналу) з числом нових записів у куті; пункту «Журнал» у «Меню» і крапки
+// на «Меню» більше немає. Вікно журналу — те саме модальне вікно Т.414 і в бою (висувну панель п58.3 прибрано); у бою
+// на ≥ 1280 px і 8:5 журнал ще й колонкою праворуч, як до п58.3.
+
 import { el } from './dom';
 import { t } from './i18n';
+import { journalIcon } from './journal-icon';
 
 // Лічильник нових записів: понад 99 — «99+».
 export function badgeText(n: number): string {
@@ -38,15 +45,15 @@ export interface LogBadgeDeps {
   // п28.2: дотик — заголовок Т.268 («Місто · База» у заголовку «Геосцени»); миша — перемикач у куті сцени;
   // тести підставляють своє, без matchMedia (jsdom) — миша
   coarse?: () => boolean;
-  // Т.422 (#792): журнал відкрито будь-яким шляхом (клавіша L, пункт «Журнал» у «Меню», «Журнал (L)» плашки) — main
+  // Т.422 (#792): журнал відкрито будь-яким шляхом (клавіша L, значок у шапці, «Журнал (L)» плашки) — main
   // ховає плашку зупинки (src/ui/stop-banner.ts), щоб вона не лишалась під вікном журналу
   onOpen?: () => void;
-  // п58.3 (ADR-0307 п. 3): у бою журнал перед очима, лише коли висувна панель відкрита (чи це колонка); типово — так
-  battleShown?: () => boolean;
+  // Т.575: у бою журнал перед очима колонкою праворуч (≥ 1280 px і 8:5, src/ui/battle-log.ts); типово — ні
+  column?: () => boolean;
 }
 
 export interface LogBadge {
-  on(): boolean; // компоновка поза боєм: журнал схований, розгортається з «Меню»
+  on(): boolean; // компоновка поза боєм: журнал схований, відкривається вікном (кнопка в шапці, L)
   open(): boolean; // журнал розгорнуто
   setOpen(open: boolean): void;
   toggle(): void;
@@ -55,14 +62,23 @@ export interface LogBadge {
 
 const COARSE = '(pointer: coarse)';
 
+// елемент видно: у документі, без display: none у себе й предків (checkVisibility; старий Safari — getClientRects)
+function shown(e: HTMLElement): boolean {
+  if (!e.isConnected) return false;
+  if (typeof e.checkVisibility === 'function') return e.checkVisibility();
+  return !e.closest('.hidden') && getComputedStyle(e).display !== 'none';
+}
+
 export function createLogBadge(deps: LogBadgeDeps): LogBadge {
   const coarseMedia = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(COARSE) : null;
   const coarse = deps.coarse ?? (() => coarseMedia?.matches ?? false);
   const journal = el('journal');
   const expand = el<HTMLButtonElement>('btn-log-expand');
-  const menu = el<HTMLButtonElement>('btn-menu');
+  const button = el<HTMLButtonElement>('btn-log');
+  button.prepend(journalIcon('all', 22, 'tab-ic'));
+  let opener: HTMLElement | null = null; // кнопка, що відкрила вікно (фокус повертається на неї)
   let inBattle = false;
-  let badged = false;
+  let badged = false; // поза боєм (CSS-компоновки геосцени body.log-badged)
   let inHead = false; // badged && дотик поза смугою: «Місто · База» — у заголовку «Геосцени» (Т.268)
   let inSlot = false; // п28.3: смуга вкладок (Т.414: журнал — вікно поверх гри, як і без смуги)
 
@@ -71,9 +87,9 @@ export function createLogBadge(deps: LogBadgeDeps): LogBadge {
   // п55.7 (Т.532): підписи — мовою інтерфейсу на мить синхронізації (перемикання мови — `sync()`)
   function label(): void {
     const open = isOpen();
-    // поза боєм — «✕» (рішення власника Т.268: закриття — ✕); у бою — як на `main`
-    expand.textContent = open ? (badged ? '✕' : t('shell.collapse')) : t('shell.expand');
-    if (badged && open) {
+    // відкрите вікно — «✕» (рішення власника Т.268: закриття — ✕); Т.575 — і в бою (вікно)
+    expand.textContent = open ? '✕' : t('shell.expand');
+    if (open) {
       expand.setAttribute('aria-label', t('shell.closeJournal'));
       expand.title = t('shell.closeJournal');
     } else {
@@ -81,11 +97,13 @@ export function createLogBadge(deps: LogBadgeDeps): LogBadge {
       expand.title = t('shell.expandTitle');
     }
     expand.setAttribute('aria-expanded', String(open));
+    button.setAttribute('aria-expanded', String(open));
+    document.getElementById('btn-blog')?.setAttribute('aria-expanded', String(open)); // «Журнал» стрічки бою
   }
 
-  // журнал перед очима: у бою — завжди (смуга), поза боєм — розгорнутий з «Меню»
+  // журнал перед очима: відкрите вікно, а в бою — і колонка праворуч
   function visible(): boolean {
-    return inBattle ? (deps.battleShown?.() ?? true) : isOpen();
+    return isOpen() || (inBattle && (deps.column?.() ?? false));
   }
 
   // перемикач «Місто · База»: на дотику поза смугою — у заголовку «Геосцени» після назви, притиснутий праворуч
@@ -104,47 +122,42 @@ export function createLogBadge(deps: LogBadgeDeps): LogBadge {
     if (view.parentElement !== el('geo-stage')) el('geo-stage').prepend(view);
   }
 
-  // п39.3: число нових — на пункті «Журнал» у «Меню», крапка — на кнопці «Меню» (і в бою: журнал-смуга їх читає)
+  // Т.575 (ADR-0309 п. 1): число нових — у куті кнопки журналу в шапці; підказка й назва для зчитувача — з числом
   function count(n: number): void {
-    const item = document.getElementById('btn-menu-log');
-    const num = document.getElementById('btn-menu-log-count');
-    if (num !== null) {
-      num.textContent = badgeText(n);
-      num.classList.toggle('hidden', n === 0);
-    }
-    if (item !== null) {
-      item.title = n > 0 ? t('shell.logNews', { n }) : t('shell.journal');
-      item.setAttribute('aria-label', item.title);
-    }
-    menu.classList.toggle('menu-news', n > 0);
-    // п40.3 (ADR-0277 п. 9, хвіст 393 (а)): крапку на «Меню» чує й зчитувач
-    if (n > 0) menu.setAttribute('aria-label', t('shell.menuNews'));
-    else menu.removeAttribute('aria-label');
+    const num = el('btn-log-count');
+    num.textContent = badgeText(n);
+    num.classList.toggle('hidden', n === 0);
+    button.title = n > 0 ? t('shell.logNews', { n }) : t('shell.journal');
+    button.setAttribute('aria-label', button.title);
   }
 
   function sync(battle: boolean = inBattle): void {
+    const wasBattle = inBattle;
     inBattle = battle;
-    const was = badged;
     badged = !inBattle; // п28.3: і на смузі вкладок (до п28.3 — вкладка «Журнал»)
     document.body.classList.toggle('log-badged', badged);
     inSlot = badged && deps.tabbed(); // зміну смуги (поворот, ширина) приносить onChange смуги вкладок
     inHead = badged && !inSlot && coarse();
     document.body.classList.toggle('log-head', inHead);
-    // зміна компоновки (поворот, бій) — розгорнутий журнал згортається: у бою він — смуга; п28.3 — і перехід
-    // між смугою вкладок і компоновкою десктопа (на весь екран ↔ на місці «Операцій»); п39.3 — і кінець бою: журнал-смугу,
-    // розгорнуту з «Меню» в бою, геосцена не успадковує
-    // Т.414: вікно журналу поверх гри однакове на смузі вкладок і без неї — поворот його вже не згортає
-    if (isOpen() && was !== badged) journal.classList.remove('expanded');
-    // Т.414 (ADR-0280): поза боєм розгорнутий журнал — модальне вікно поверх гри (тло — #log-backdrop)
-    const modal = badged && isOpen();
+    // початок чи кінець бою закриває вікно журналу: геосцена не успадковує вікна, відкритого в бою, і навпаки
+    // Т.414: вікно журналу поверх гри однакове на смузі вкладок і без неї — поворот його не згортає
+    if (isOpen() && wasBattle !== inBattle) {
+      const fromJournal = journal.contains(document.activeElement);
+      journal.classList.remove('expanded');
+      opener = null;
+      // аудит PR #999: фокус зі схованого вікна — на значок журналу, а не на <body>
+      if (fromJournal) button.focus({ preventScroll: true });
+    }
+    // Т.414 (ADR-0280), Т.575 (ADR-0309 п. 2): розгорнутий журнал — модальне вікно поверх гри (тло — #log-backdrop),
+    // і в бою
+    const modal = isOpen();
     document.body.classList.toggle('log-modal', modal);
-    // аудит PR #790: вікно журналу — діалог для зчитувача, як сюжетна картка; поза вікном (смуга бою, схований) — ні
+    // аудит PR #790: вікно журналу — діалог для зчитувача, як сюжетна картка; поза вікном (колонка бою, схований) — ні
     if (modal) {
       journal.setAttribute('role', 'dialog');
       journal.setAttribute('aria-modal', 'true');
       journal.setAttribute('aria-labelledby', 'journal-title');
     } else if (journal.getAttribute('role') === 'dialog') {
-      // п58.3: роль «region» панелі бою ставить і знімає src/ui/battle-log.ts
       journal.removeAttribute('role');
       journal.removeAttribute('aria-modal');
       journal.removeAttribute('aria-labelledby');
@@ -156,19 +169,27 @@ export function createLogBadge(deps: LogBadgeDeps): LogBadge {
   }
 
   function setOpen(open: boolean): void {
-    const fromJournal = journal.contains(document.activeElement);
+    const active = document.activeElement;
+    const fromJournal = journal.contains(active);
+    if (open && !isOpen()) opener = active instanceof HTMLElement && active !== document.body && !fromJournal ? active : null;
     journal.classList.toggle('expanded', open);
     sync();
     if (open) deps.onOpen?.();
-    // п39.3: відкрито з «Меню» — фокус на «✕» (вікно меню вже закрите); закрито «✕» — на «Меню», звідки відкривали,
-    // а не на сховану кнопку (аудит PR #587)
+    // відкрито — фокус на «✕»; закрито з вікна — на кнопку, що відкривала (значок у шапці, «Журнал» стрічки бою),
+    // якщо її видно, інакше — на значок у шапці, а не на сховану кнопку (аудит PR #587)
     if (open) expand.focus({ preventScroll: true });
-    if (!open && badged && fromJournal) menu.focus({ preventScroll: true });
+    if (!open && fromJournal) {
+      // аудит PR #999: кнопка в схованому предку (плашка зупинки ховається з відкриттям журналу) — не ціль фокуса
+      const back = opener !== null && shown(opener) ? opener : button;
+      back.focus({ preventScroll: true });
+    }
+    if (!open) opener = null;
   }
 
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- п53.3: старий Safari (iOS < 14) не має addEventListener у MediaQueryList
   coarseMedia?.addEventListener?.('change', () => sync());
-  expand.onclick = () => setOpen(!isOpen()); // «Розгорнути» / «Згорнути» (Т.31) і «✕» — одна кнопка
+  expand.onclick = () => setOpen(!isOpen()); // «Розгорнути» (Т.31) і «✕» — одна кнопка
+  button.onclick = () => setOpen(!isOpen()); // Т.575: значок журналу в шапці
   // Т.414: тап по тлу повз вікно журналу закриває його, як «✕»
   const backdrop = document.getElementById('log-backdrop');
   if (backdrop !== null) backdrop.onclick = () => setOpen(false);

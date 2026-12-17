@@ -140,7 +140,7 @@
      дій з проміжком); стрічка бою, результат і підказка — праворуч від поля */
   #layout.in-battle {
     grid-template-columns: minmax(0, 1fr);
-    /* п58.3 (ADR-0307 п. 8): смуги журналу під полем немає — висувна панель поверх поля (journal.css) */
+    /* п58.3 (ADR-0307 п. 8), Т.575: смуги журналу під полем немає — журнал вікном поверх гри (journal.css) */
     grid-template-rows: minmax(0, 1fr);
     grid-template-areas: 'focus';
   }
@@ -417,18 +417,18 @@
   #layout.in-battle #battle-panel {
     grid-template-columns: minmax(0, 1fr) 200px;
   }
-  #layout.in-battle #journal,
-  #layout.in-battle #journal.expanded {
+  /* Т.575 (ADR-0309 п. 2): відкрите вікно журналу (expanded) — поверх гри, як поза боєм; колонка — лише без нього */
+  #layout.in-battle > #journal:not(.expanded) {
     grid-area: journal;
     align-self: stretch;
     height: auto;
     display: flex;
     flex-direction: column;
   }
-  #layout.in-battle #btn-log-expand {
+  #layout.in-battle > #journal:not(.expanded) #btn-log-expand {
     display: none;
   }
-  #layout.in-battle #log {
+  #layout.in-battle > #journal:not(.expanded) #log {
     flex: 1 1 auto;
     overflow-y: auto;
   }

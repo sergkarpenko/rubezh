@@ -75,8 +75,7 @@ test.describe('п52.4: журнал — значки Gemini', () => {
     await newGame(page);
     // доба 1 → доба 2: записи двох діб (тік = 15 хв гри; «+1 доба» зупиняється на подіях — тому тіки)
     for (let i = 0; i < 100; i++) await page.evaluate(() => (document.getElementById('btn-tick') as HTMLButtonElement).click());
-    await page.locator('#btn-menu').click();
-    await page.locator('#btn-menu-log').click();
+    await page.locator('#btn-log').click(); // Т.575: значок журналу в шапці
     await expect(page.locator('#journal')).toHaveClass(/expanded/);
     const m = await page.evaluate(async () => {
       const cell = (el: HTMLElement): { w: number; h: number; sheet: boolean } => {

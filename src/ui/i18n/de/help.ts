@@ -143,7 +143,7 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.operations':
     '<b>Operationen</b> unter der Karte — alle Starts: Tor, Siegel, Herz, Zwischenfälle, Sondeneinsätze, Abfangen (ab zwei Abfangjägern — „✦ 1“, „✦ 2“ …); „✦ Abfangen“ auch auf der Hangar-Karte.',
   'help.journal':
-    '<b>Protokoll</b> — ein Fenster über den Punkt „Protokoll“ im „Menü“ oder die Taste <b>L</b>; ein Punkt am „Menü“ heißt neue Einträge.',
+    '<b>Protokoll</b> — ein Fenster über das Symbol in der Kopfleiste vor „Menü“ oder die Taste <b>L</b>; die Zahl am Symbol heißt neue Einträge.',
   'help.daylight':
     '<b>Tag und Nacht</b>: tagsüber ({from}–{to}) sind Karte und Kampffeld heller, im Elendsviertel dunkler; ein Kampf hat die Startstunde, Stürme, Tor und Herz sind nachts. Nur Aussehen.',
   'help.colorTheme':

@@ -816,19 +816,15 @@ describePage('журнал з фільтрами-вкладками (П6.2, ADR-
     expect(geoLi.style.display).toBe('');
   });
 
-  it('Т.31, п28.2, п39.3: пункт «Журнал» у «Меню» відкриває журнал на місці «Операцій», «✕» закриває', () => {
+  it('Т.31, Т.575: значок журналу в шапці відкриває вікно журналу, «✕» закриває', () => {
     const journal = document.getElementById('journal') as HTMLElement;
     const expand = btn('btn-log-expand');
     expect(journal.classList.contains('expanded')).toBe(false);
-    expect($('btn-menu').classList.contains('menu-news')).toBe(true); // запис «Нова партія» — новий
-    expect($('btn-menu-log-count').classList.contains('hidden')).toBe(false);
-    btn('btn-menu').click();
-    btn('btn-menu-log').click();
-    expect($('game-menu').classList.contains('hidden')).toBe(true); // вікно меню закрито
+    expect($('btn-log-count').classList.contains('hidden')).toBe(false); // запис «Нова партія» — новий
+    btn('btn-log').click();
     expect(journal.classList.contains('expanded')).toBe(true);
     expect(document.activeElement).toBe(expand);
-    expect($('btn-menu').classList.contains('menu-news')).toBe(false); // прочитано — крапка гасне
-    expect($('btn-menu-log-count').classList.contains('hidden')).toBe(true);
+    expect($('btn-log-count').classList.contains('hidden')).toBe(true); // прочитано — число гасне
     expect(expand.textContent).toBe('✕');
     expect(expand.getAttribute('aria-expanded')).toBe('true');
     expand.click();
@@ -2454,8 +2450,7 @@ describePage('Т.43: «До події», зупинки «+1 доба» і пр
   it('аудит PR #602: «Наступний крок» з відкритим журналом — журнал закривається, кнопка дії в «Операціях» у фокусі', () => {
     startParty();
     btn('btn-event').click(); // зонд у повітрі
-    btn('btn-menu').click();
-    btn('btn-menu-log').click();
+    btn('btn-log').click();
     expect($('journal').classList.contains('expanded')).toBe(true);
     btn('next-step').click();
     expect($('journal').classList.contains('expanded')).toBe(false);
@@ -4528,17 +4523,14 @@ describe('п24.4: смуга вкладок геосцени на дотику �
       'Загін',
       'Вузол',
     ]);
-    // п28.3 (ADR-0230), п39.3 (ADR-0276 п. 3): журнал — пункт «Журнал» у «Меню» з числом нових (запис «Нова партія»),
-    // крапка на «Меню»; журнал замість панелей вкладки (прочитано), тап по вкладці — назад і журнал згорнуто
+    // п28.3 (ADR-0230), Т.575 (ADR-0309 п. 1): журнал — значок у шапці з числом нових (запис «Нова партія»);
+    // вікно журналу (прочитано), тап по вкладці — назад і журнал згорнуто
     expect(document.body.classList.contains('log-badged')).toBe(true);
     expect($('next-step-slot').querySelector('#log-badge')).toBeNull();
-    expect($('btn-menu-log-count').textContent).toBe('1');
-    expect($('btn-menu').classList.contains('menu-news')).toBe(true);
-    btn('btn-menu').click();
-    btn('btn-menu-log').click();
+    expect($('btn-log-count').textContent).toBe('1');
+    btn('btn-log').click();
     expect($('journal').classList.contains('expanded')).toBe(true);
-    expect($('btn-menu-log-count').classList.contains('hidden')).toBe(true);
-    expect($('btn-menu').classList.contains('menu-news')).toBe(false);
+    expect($('btn-log-count').classList.contains('hidden')).toBe(true);
     $('geo-tab-squad').click();
     expect($('journal').classList.contains('expanded')).toBe(false);
     expect(document.body.dataset.geoTab).toBe('squad');
@@ -4556,8 +4548,7 @@ describe('п24.4: смуга вкладок геосцени на дотику �
     expect((document.activeElement as HTMLElement).classList.contains('intercept')).toBe(true);
     expect($('geo-tab-map').querySelector('.tab-badge')!.textContent).toBe('1'); // nodeActions: один зонд у повітрі
     btn('btn-event').click(); // приземлився
-    btn('btn-menu').click(); // п28.3, п39.3: «Наступний крок» з розгорнутого журналу — журнал згорнуто, «Мапа»
-    btn('btn-menu-log').click();
+    btn('btn-log').click(); // п28.3, Т.575: «Наступний крок» з вікна журналу — журнал згорнуто, «Мапа»
     step.click();
     expect($('journal').classList.contains('expanded')).toBe(false);
     expect(document.body.dataset.geoTab).toBe('map');
@@ -4577,14 +4568,14 @@ describe('п24.4: смуга вкладок геосцени на дотику �
 // без смуги). Обидва записи тесту йдуть після останнього renderAll: «Нова партія» (startNewParty — renderAll, потім запис)
 // і «Збережено: слот 1.» (сейв оновлює лише вікно «Збереження»); без onAdd лічильник схований чи старий до наступного
 // renderAll (перевірено: з прибраним onAdd тест червоний на першому твердженні про лічильник).
-describe('Т.269, п39.3: число нових у «Меню» — новий запис без renderAll (onAdd у main.ts)', { shuffle: false }, () => {
+describe('Т.269, Т.575: число нових на значку журналу — новий запис без renderAll (onAdd у main.ts)', { shuffle: false }, () => {
   beforeAll(async () => {
     await mountPage();
   });
-  it('«Нова партія» і сейв «Збережено: слот 1.» — число на пункті «Журнал» одразу, без renderAll', () => {
+  it('«Нова партія» і сейв «Збережено: слот 1.» — число на значку журналу одразу, без renderAll', () => {
     startParty();
     expect(document.body.classList.contains('log-badged')).toBe(true);
-    const count = $('btn-menu-log-count'); // п39.3 (ADR-0276 п. 3): до п39.3 — лічильник значка
+    const count = $('btn-log-count'); // Т.575 (ADR-0309 п. 1): у куті значка журналу (п39.3 — на пункті «Меню»)
     expect(count.classList.contains('hidden')).toBe(false); // запис «Нова партія» — новий
     const before = Number(count.textContent);
     btn('btn-save-1').click();
@@ -4978,15 +4969,21 @@ describePage('п55.7: перемикач мови', () => {
     btn('btn-start-settings').click(); // стан кнопок вікна (aria-pressed) — з першим відкриттям, до знімка
     btn('settings-close').click();
     const before = document.body.innerHTML;
-    expect(btn('btn-start-lang').textContent).toBe('English');
-    btn('btn-start-lang').click();
+    // Т.575 (ADR-0309 п. 3): прапорці трьох мов, поточна — натиснута; назва мови її мовою — в aria-label
+    expect(btn('btn-start-lang-en').getAttribute('aria-label')).toBe('English');
+    expect(btn('btn-start-lang-uk').getAttribute('aria-pressed')).toBe('true');
+    btn('btn-start-lang-uk').click(); // поточна мова — нічого
+    expect(document.body.innerHTML).toBe(before);
+    btn('btn-start-lang-en').click();
     expect(document.documentElement.lang).toBe('en');
     expect(localStorage.getItem('rubezh.settings.lang')).toBe('en');
     expect(btn('btn-start-new').textContent).toBe('New Game');
-    expect(btn('btn-start-lang').textContent).toBe('Українська');
+    expect(btn('btn-start-lang-en').getAttribute('aria-pressed')).toBe('true');
+    expect(btn('btn-start-lang-uk').getAttribute('aria-pressed')).toBe('false');
+    expect(btn('btn-start-lang-uk').getAttribute('aria-label')).toBe('Українська');
     expect(btn('btn-tick').textContent).toBe('+1 tick (30 min)');
     expect(btn('bfit').textContent).toBe('Whole Field');
-    btn('btn-start-lang').click();
+    btn('btn-start-lang-uk').click();
     expect(document.documentElement.lang).toBe('uk');
     expect(localStorage.getItem('rubezh.settings.lang')).toBe('uk');
     expect(document.body.innerHTML).toBe(before);

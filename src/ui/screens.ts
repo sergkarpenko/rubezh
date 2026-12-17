@@ -16,6 +16,7 @@ import { esc } from './enemy-menu';
 import { storySceneUrl } from './story-card';
 import { LANGS, lang, t, type Key, type Lang } from './i18n';
 import { retext } from './relang';
+import { flagSvg } from './flags';
 import { START_UK } from './i18n/uk/start';
 import logoUrl from '../../assets/logo.webp';
 import startBgUrl from '../../assets/start-bg.webp';
@@ -88,15 +89,16 @@ function startScreenHtml(version: string, langLinks: boolean): string {
     // Т.218 (рішення власника «7 віх, кнопка на старті»): сценарії для перевірки — посилання в рядку
     // версії, щоб не міняти висоту меню стартового екрана (гейти низьких вікон Т.94, Т.96)
     ` · <button id="btn-start-scenarios" class="start-link" title="${t('start.scenariosTitle')}">${t('start.scenarios')}</button>` +
-    // п55.7 (Т.532, ADR-0301 п. 2, макет t526/mock-lang.jpg): назви інших мов їхніми мовами — після «Сценаріїв»;
-    // п56.2 (ADR-0303 п. 5, макет t550/lang-320x568.jpg): дві інші мови з трьох («English · Deutsch»)
-    // id — за місцем (`retext` при перемиканні тримає будову), мова посилання — у його `lang`; посилання мов — разом
-    // (`.start-langs`): на 320 px рядок «Version … · Szenarien · Українська · English» переноситься перед ними, не між
+    // п55.7 (Т.532, ADR-0301 п. 2): мови — після «Сценаріїв»; Т.575 (ADR-0309 п. 3, макет t575/start-flags.jpg): не
+    // посиланнями, схожими на «Сценарії», а прапорцями всіх трьох мов, поточна — підсвічена (aria-pressed ставить
+    // markLang: `retext` стану не переносить). Назва мови її мовою — у title і aria-label кнопки; група прапорців
+    // (`.start-langs`) не розривається переносом рядка
     (langLinks
-      ? ' · <span class="start-langs">' +
-        otherLangs()
-          .map((l, i) => `<button id="${LANG_LINK_IDS[i]}" class="start-link" lang="${l}">${t(`lang.${l}`)}</button>`)
-          .join(' · ') +
+      ? ` <span class="start-langs" role="group" aria-label="${t('lang.title')}">` +
+        LANGS.map(
+          (l) =>
+            `<button id="btn-start-lang-${l}" class="start-flag" lang="${l}" title="${t(`lang.${l}`)}" aria-label="${t(`lang.${l}`)}">${flagSvg(l)}</button>`
+        ).join('') +
         '</span>'
       : '') +
     '</p>' +
@@ -104,9 +106,10 @@ function startScreenHtml(version: string, langLinks: boolean): string {
   );
 }
 
-/** Мови для посилань старту — усі запропоновані, крім поточної; id посилань — за місцем у рядку. */
-const LANG_LINK_IDS = ['btn-start-lang', 'btn-start-lang2'] as const;
-const otherLangs = (): Lang[] => LANGS.filter((l) => l !== lang());
+/** Т.575: прапорець поточної мови — натиснутий (підсвічений CSS), решта — ні. */
+function markLang(): void {
+  for (const l of LANGS) document.getElementById(`btn-start-lang-${l}`)?.setAttribute('aria-pressed', String(l === lang()));
+}
 
 // Діалог нової партії (ADR-0033): сід + пресет складності — інпути
 // мігрували з топбара (ADR-0065); дефолти ті самі, що були в топбарі.
@@ -222,7 +225,7 @@ export function scenarioDialogHtml(): string {
 }
 
 // Вікно «Меню» у грі (ADR-0065): Т.128 — «Збереження» (ADR-0117), налаштування (п12.3), «Як грати», вихід;
-// п39.3 (ADR-0276 п. 3) — «Журнал» під «Як грати» з числом нових записів (число й підказку ставить src/ui/log-badge.ts)
+// п39.3 (ADR-0276 п. 3) — «Журнал» під «Як грати»; Т.575 (ADR-0309 п. 1): пункту немає — журнал окремою кнопкою в шапці
 function gameMenuHtml(): string {
   return (
     '<div class="panel screen-dialog">' +
@@ -231,7 +234,6 @@ function gameMenuHtml(): string {
     `<button id="btn-menu-save" data-icon="save" title="${t('menu.saveTitle')}">${t('menu.save')}</button>` +
     `<button id="btn-menu-settings" title="${t('start.settingsTitle')}">${t('start.settings')}</button>` +
     `<button id="btn-menu-help">${t('start.help')}</button>` +
-    `<button id="btn-menu-log" title="${t('menu.log')}">${t('menu.log')}<span id="btn-menu-log-count" class="hidden">0</span></button>` +
     `<button id="btn-menu-exit">${t('menu.exit')}</button>` +
     `<button id="btn-menu-close">${t('common.close')}</button>` +
     '</div>' +
@@ -379,10 +381,11 @@ export function createScreens(deps: ScreensDeps): Screens {
 
   const onLang = deps.onLang;
   if (onLang)
-    for (const id of LANG_LINK_IDS) {
-      const link = document.getElementById(id);
-      if (link) link.onclick = () => onLang(link.lang as Lang);
+    for (const l of LANGS) {
+      const flag = document.getElementById(`btn-start-lang-${l}`);
+      if (flag) flag.onclick = () => (l === lang() ? undefined : onLang(l)); // поточна мова — нічого не робить
     }
+  markLang();
   el('btn-start-new').onclick = () => {
     newGameDialog.classList.remove('hidden');
   };
@@ -488,6 +491,7 @@ export function createScreens(deps: ScreensDeps): Screens {
     render,
     relang: () => {
       retext(startScreen, startHtml());
+      markLang();
       retext(newGameDialog, newGameDialogHtml());
       retext(scenarioDialog, scenarioDialogHtml());
       retext(gameMenu, gameMenuHtml());
