@@ -25,8 +25,11 @@ export function createSortie(deps: SortieDeps): Sortie {
   let layer: HTMLElement | null = null;
 
   const onKey = (ev: KeyboardEvent): void => {
-    ev.preventDefault();
-    ev.stopImmediatePropagation();
+    // скорочення браузера (Ctrl / Cmd / Alt) — пропускають кадр, але лишаються браузеру (аудит PR #1012)
+    if (!ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+    }
     skip();
   };
 

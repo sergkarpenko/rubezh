@@ -60,6 +60,17 @@ describe('п59.4: виліт загону', () => {
     document.removeEventListener('keydown', after);
   });
 
+  it('скорочення браузера (Ctrl / Cmd) — кадр пропущено, клавіша йде далі', () => {
+    const { s, go } = setup();
+    const after = vi.fn();
+    document.addEventListener('keydown', after);
+    s.run(FROM, TO, go);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', ctrlKey: true, bubbles: true, cancelable: true }));
+    expect(go).toHaveBeenCalledTimes(1);
+    expect(after).toHaveBeenCalledTimes(1);
+    document.removeEventListener('keydown', after);
+  });
+
   it('вимкнена «Анімація» чи «менше руху» — бій одразу, без кадру й шару', () => {
     const { s, play, go } = setup(false);
     s.run(FROM, TO, go);

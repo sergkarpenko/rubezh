@@ -560,9 +560,23 @@ function openLoadout(go: () => void, target: BriefTarget): void {
 }
 // п59.4 (ADR-0314 п. 5, 20): виліт загону кадром — лише місії з мапи (зонд, інцидент, «Обряд», «Штурм району»); бій
 // після кадру чи тапу. Оборона бази, фінали й друга мета — одразу бій.
+// e2e (navigator.webdriver): кадр вимкнено, як тумблером «Анімація», — чек не довшає (ADR-0314 п. 13, EARS 7б);
+// сценарій вильоту вмикає його ключем `rubezh.e2e.sortie` (e2e/geo-anim.scenario.ts)
+const sortieInE2e = (): boolean => {
+  try {
+    return localStorage.getItem('rubezh.e2e.sortie') === '1';
+  } catch {
+    return false;
+  }
+};
 const sortie = createSortie({
-  enabled: () => hasRaf && ambient.enabled() && reducedMotionQuery?.matches !== true,
+  enabled: () => hasRaf && ambient.enabled() && reducedMotionQuery?.matches !== true && (!navigator.webdriver || sortieInE2e()),
   play: (from, to) => {
+    // вигляд міняємо, лише коли кадр справді грає (аудит PR #1012): інакше — одразу бій, як без п59.4
+    if (app.geoTabs?.on() === true) app.geoTabs.set('map');
+    else app.baseView?.setMode('city');
+    closeMapMenu();
+    closeRegionCard();
     geoAnim.cancel();
     geoAnim.push(makeGeoSortieAnim(from, to));
   },
@@ -571,15 +585,8 @@ const sortie = createSortie({
 function sortieThen(target: BriefTarget, go: () => void): void {
   const p = app.party;
   const to = p === null ? undefined : missionCell(p, target);
-  if (p === null || to === undefined) {
-    go();
-    return;
-  }
-  if (app.geoTabs?.on() === true) app.geoTabs.set('map');
-  else app.baseView?.setMode('city');
-  closeMapMenu();
-  closeRegionCard();
-  sortie.run(p.geo.base, to, go);
+  if (p === null || to === undefined) go();
+  else sortie.run(p.geo.base, to, go);
 }
 
 const panels = createPanels({

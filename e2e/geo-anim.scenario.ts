@@ -1,7 +1,8 @@
 // e2e/geo-anim.scenario.ts — п59.4 (Т.583; ADR-0314 п. 5, 7, 16, 20; EARS 6, 7, 8а): виліт загону кадром після
 // «Висадити загін» на місії з мапи — кадр не довше 1000 мс, тап — одразу бій; тумблер «Анімація» вимкнено чи «менше
 // руху» — бій одразу. «Док» на картині бази — мапа з «Ангаром». Тап по вузлу й меню ангара — e2e/map-menu.scenario.ts.
-// Партія — нова, сід 42, «норма»; зонд приземлюється тіками.
+// Партія — нова, сід 42, «норма»; зонд приземлюється тіками. В інших сценаріях кадру немає (navigator.webdriver), тут —
+// ключ `rubezh.e2e.sortie`.
 import { expect, test, type Page } from '@playwright/test';
 
 async function newParty(page: Page, ambientOff = false): Promise<string[]> {
@@ -11,6 +12,7 @@ async function newParty(page: Page, ambientOff = false): Promise<string[]> {
     localStorage.setItem('rubezh.settings.tutorial', 'off');
     localStorage.setItem('rubezh.settings.story', 'off');
     if (off) localStorage.setItem('rubezh.settings.ambient', '0');
+    localStorage.setItem('rubezh.e2e.sortie', '1'); // кадр вильоту в e2e вимкнено (чек не довшає) — тут увімкнути
   }, ambientOff);
   await page.goto('./');
   const helpClose = page.locator('#btn-help-close');
