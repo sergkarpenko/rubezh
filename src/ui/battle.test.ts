@@ -851,8 +851,8 @@ describe('battle: флоу місії (запуск/закриття/завер�
   });
 });
 
-// П11.6 (Фаза 11, ADR-0058): валідні цілі аптечки і стан кнопок витратників.
-describe('validHealTargets: цілі аптечки (П11.6, ADR-0058)', () => {
+// П11.6 (Фаза 11, ADR-0058): валідні цілі гелю і стан кнопок витратників.
+describe('validHealTargets: цілі гелю (П11.6, ADR-0058)', () => {
   const healer = makeUnit({ id: 'med', side: 'player', pos: { x: 5, y: 5 } });
   const mk = (id: string, x: number, y: number, hp = 10, alive = true): Unit => makeUnit({ id, side: 'player', pos: { x, y }, hp, alive });
   const state = (units: Unit[]): GameState => createGame({ map: { width: 20, height: 20, blocked: new Set() }, units: [healer, ...units] });

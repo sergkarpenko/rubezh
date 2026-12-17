@@ -229,7 +229,7 @@ export interface WorkshopOrder {
 }
 
 // Екіпірування солдата ростеру (ADR-0058): броня і оптика — постійні
-// покращення (по одному кожного типу), аптечка і граната — витратні
+// покращення (по одному кожного типу), гель і граната — витратні
 // (по одній на місію, списуються при використанні — П11.4). Поле true =
 // предмет при солдатові. Екіпірування/зняття — лише на геосцені
 // (панель під час бою недоступна — П11.6; ядро стану бою не знає).
@@ -833,7 +833,7 @@ export function settleConsumables(workshop: WorkshopState, survivors: Unit[], it
   for (const soldier of survivors) {
     const eq = equipmentOf(workshop, soldier.id);
     if (!eq) continue;
-    // п30.3 (ADR-0248): «Аптечка» доктрини — лише на бій, невикористана не лишається при бійці
+    // п30.3 (ADR-0248): «Регенеративний гель» доктрини — лише на бій, невикористаний не лишається при бійці
     eq.medkit = (items?.[soldier.id]?.medkit ?? false) && items?.[soldier.id]?.gift !== true;
     eq.grenade = items?.[soldier.id]?.grenade ?? false;
     if (items?.[soldier.id]?.charge) eq.charge = true;

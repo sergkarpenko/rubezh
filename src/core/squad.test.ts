@@ -485,7 +485,7 @@ describe('squad: П15.2 — евакуйовані проходять конту
 // евакуйований у списку survivors, його запис items у стані бою живий.
 
 describe('squad: П15.3 — витратники евакуйованого у контурі уцілілих (ADR-0075, EARS 6)', () => {
-  it('евакуйований уцілілий: використана аптечка списана, невикористана граната лишається', () => {
+  it('евакуйований уцілілий: використаний гель списаний, невикористана граната лишається', () => {
     const workshop = createWorkshop();
     workshop.store['medkit'] = 1;
     workshop.store['grenade'] = 1;
@@ -497,7 +497,7 @@ describe('squad: П15.3 — витратники евакуйованого у �
     const m = createMission(mkGeo('uV4'), 'uV4', { squad, items });
     const s0 = m.state.units.find((u) => u.id === squad[0].id)!;
     s0.hp = 4; // поранення до евакуації
-    useMedkit(m.state, s0.id, s0.id); // аптечка витрачена в бою
+    useMedkit(m.state, s0.id, s0.id); // гель витрачений в бою
     expect(m.state.items![s0.id].medkit).toBe(false);
     evacuate(m.state, s0.id);
     for (const u of m.state.units.filter((x) => x.side === 'player')) {

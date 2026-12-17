@@ -240,7 +240,7 @@ function itemsBotGame(items?: Record<string, UnitItems>): GameState {
 }
 
 describe('bot: лікування при пораненні (П11.4)', () => {
-  it('поранений солдат з аптечкою лікує собі до стрільби; витратник списано', () => {
+  it('поранений солдат з гелем лікує собі до стрільби; витратник списано', () => {
     const g = itemsBotGame({ s1: { medkit: true, grenade: false } });
     g.units[0].hp = 5;
     const actions = botTurn(g);
@@ -250,7 +250,7 @@ describe('bot: лікування при пораненні (П11.4)', () => {
     expect(actions).toBeGreaterThan(0);
   });
 
-  it('здоровий солдат аптечку не витрачає', () => {
+  it('здоровий солдат гель не витрачає', () => {
     const g = itemsBotGame({ s1: { medkit: true, grenade: false } });
     botTurn(g);
     expect(g.items?.s1.medkit).toBe(true);
@@ -302,7 +302,7 @@ describe('bot: ізоляція без предметів (критерій 1 П
       g.units.forEach((u) => (u.ap = u.maxAp));
       return JSON.stringify(g.log) + '|' + g.units.map((u) => u.hp + ':' + u.ap).join(',');
     };
-    // аптечка у здорового і граната без скупчення — жодна не спрацює
+    // гель у здорового і граната без скупчення — жодна не спрацює
     expect(play()).toBe(play({ s1: { medkit: true, grenade: true }, s2: { medkit: true, grenade: false } }));
   });
 });
@@ -374,7 +374,7 @@ function open(units: Unit[], opts: { side?: 'player' | 'alien'; items?: Record<s
 }
 
 describe('Т.142: межі витратників у soldierStep', () => {
-  it(`аптечка: рівно ${HEAL_AP_COST} AP — лікує; на 1 AP менше — ні, без помилки`, () => {
+  it(`гель: рівно ${HEAL_AP_COST} AP — лікує; на 1 AP менше — ні, без помилки`, () => {
     const g = itemsBotGame({ s1: { medkit: true, grenade: false } });
     g.units[0].hp = 5;
     g.units[0].ap = HEAL_AP_COST;
@@ -937,7 +937,7 @@ describe('Еталон боїв бота: відбитки журналу', () =
   const NAMES = ['Іван', 'Олена', 'Тарас', 'Марко', 'Ліна'];
   type Opts = CreateMissionOptions & { squad: Unit[] };
   // Голий загін — чотири стрільці; повний — п'ять зброй (і «Грім», і «Гейзер»), ролі зі спеціалізаціями, усі витратники,
-  // штурмовик поранений (аптечка, «Польова допомога», відступ за політикою).
+  // штурмовик поранений (гель, «Польова допомога», відступ за політикою).
   function loadout(full: boolean): Opts {
     const squad = NAMES.slice(0, full ? 5 : 4).map((nm, i) => makeSoldier('s' + (i + 1), nm));
     if (!full) return { squad };

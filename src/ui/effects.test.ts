@@ -76,7 +76,7 @@ describe('effects: формати чисел з констант', () => {
     expect(opticsEffect(0.93)).toBe('+5% точності (93% → 95%) (кап 95%)'); // клемується капом
   });
 
-  it('аптечка: +N HP (M AP), по одній на місію — числа з combat.ts', () => {
+  it('гель: +N HP (M AP), по одній на місію — числа з combat.ts', () => {
     expect(medkitEffect()).toBe('лікує +' + HEAL_AMOUNT + ' HP (' + HEAL_AP_COST + ' AP), по одній на місію');
   });
 

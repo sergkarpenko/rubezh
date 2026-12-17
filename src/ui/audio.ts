@@ -495,7 +495,7 @@ function playRecipe27(c: SoundContext, name: SoundOf<'p27'>, t: number): void {
       note(c, t, 'sine', 120, 480, 0.6, 0.1);
       noise(c, t, 0.6, 0.06);
       break;
-    case 'field-aid': // «Польова допомога» й аптечка: м'який висхідний дзвін
+    case 'field-aid': // «Польова допомога» й гель: м'який висхідний дзвін
       note(c, t, 'sine', 523.25, undefined, 0.25, 0.12);
       note(c, t + 0.1, 'sine', 783.99, undefined, 0.25, 0.12);
       note(c, t + 0.2, 'sine', 1046.5, undefined, 0.3, 0.1);

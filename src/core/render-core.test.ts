@@ -1896,7 +1896,7 @@ describe('render-core: render-core', () => {
       const anims = animsFromEvents(events, [s1, a1], undefined, new Map([['a1', 1]])); // знімок живого не береться
       const boom = anims.find((a) => a.kind === 'boom');
       expect(boom?.kind === 'boom' && boom.hpFx).toEqual([{ unitId: 'a1', before: 7, after: 3 }]);
-      // п27.6 (168 (а)): «Польова допомога» — свій кадр ролі й «+N» з рахунком HP; далі «+2» аптечки
+      // п27.6 (168 (а)): «Польова допомога» — свій кадр ролі й «+N» з рахунком HP; далі «+2» гелю
       const heals = anims.filter((a) => a.kind === 'dnum' && a.heal).map((a) => (a.kind === 'dnum' ? a.hpFx : null));
       expect(heals).toEqual([[{ unitId: 's1', before: 2, after: 3 }], [{ unitId: 's1', before: 3, after: 5 }]]);
       expect(anims.some((a) => a.kind === 'role' && a.act === 'aid')).toBe(true);

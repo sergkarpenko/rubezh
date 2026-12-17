@@ -553,8 +553,8 @@ function itemsGame(items?: Record<string, UnitItems>, blocked: string[] = [], rn
   });
 }
 
-describe('П11.4: лікування (аптечка)', () => {
-  it('союзнику поруч: +3 HP, −4 AP, аптечка списана, подія в логу', () => {
+describe('П11.4: лікування (гель)', () => {
+  it('союзнику поруч: +3 HP, −4 AP, гель списаний, подія в логу', () => {
     const g = itemsGame({ s1: { medkit: true, grenade: false } });
     const r = useMedkit(g, 's1', 's2');
     expect(r.healed).toBe(3);
@@ -585,13 +585,13 @@ describe('П11.4: лікування (аптечка)', () => {
     expect(g.units[1].hp).toBe(7);
   });
 
-  it('аптечка одна на місію: повторний виклик — throw', () => {
+  it('гель один на місію: повторний виклик — throw', () => {
     const g = itemsGame({ s1: { medkit: true, grenade: false } });
     useMedkit(g, 's1', 's2');
     expect(() => useMedkit(g, 's1', 's1')).toThrow('Гелю немає');
   });
 
-  it('помилки правил: без аптечки, AP, ворог, відстань 2, здорова ціль, мертва ціль, не свій хід', () => {
+  it('помилки правил: без гелю, AP, ворог, відстань 2, здорова ціль, мертва ціль, не свій хід', () => {
     const g = itemsGame({ s1: { medkit: true, grenade: false } });
     expect(() => useMedkit(g, 's2', 's2')).toThrow('Гелю немає'); // запису items немає = предметів немає
     g.units[0].ap = 3;
