@@ -181,5 +181,37 @@ for (const vp of VIEWPORTS) {
       expect(await noXScroll(page), `${label}: прокрутка вбік у «Збереженні»`).toBeLessThanOrEqual(0);
       expect(errors, `${label}: помилки сторінки`).toEqual([]);
     });
+
+    // Т.577 (ADR-0311, рішення власника «А · схвалюю»): кнопки шапки — значки кодом без підпису, назва в aria-label;
+    // на дотику — не менші за 44 × 44 (ADR-0201); у низькому альбомі телефона шапка — без рядка поради (130 → 82 px)
+    test(`Т.577: кнопки шапки значками — ${label}`, async ({ page }) => {
+      const errors = watchErrors(page);
+      await newGame(page);
+      const names: Record<string, string> = {
+        'btn-tick': '+1 тік (30 хв)',
+        'btn-event': 'До події',
+        'btn-day': '+1 доба',
+        'btn-log': 'Журнал',
+        'btn-menu': 'Меню',
+        'btn-help': 'Як грати: легенда, мета кампанії, керування',
+      };
+      for (const [id, name] of Object.entries(names)) {
+        const btn = page.locator('#' + id);
+        await expect(btn, id).toBeVisible();
+        await expect(btn.locator(':scope > svg.btn-glyph'), id).toHaveCount(1);
+        expect((await btn.innerText()).replace(/\d+\+?/, '').trim(), id + ': без підпису на екрані').toBe('');
+        await expect(btn, id).toHaveAttribute('aria-label', new RegExp('^' + name.replace(/[()+?]/g, '\\$&')));
+        const box = (await btn.boundingBox())!;
+        if (vp.touch) {
+          expect(box.width, id).toBeGreaterThanOrEqual(44);
+          expect(box.height, id).toBeGreaterThanOrEqual(44);
+        }
+      }
+      const top = await page.evaluate(() => Math.round(document.getElementById('topbar')!.getBoundingClientRect().height));
+      if (vp.width === 568) expect(top, 'шапка 568 × 320').toBeLessThanOrEqual(90);
+      if (vp.width === 1366) expect(top, 'шапка 1366 × 768 — один рядок').toBeLessThanOrEqual(60);
+      expect(await noXScroll(page)).toBeLessThanOrEqual(0);
+      expect(errors).toEqual([]);
+    });
   });
 }

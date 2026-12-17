@@ -103,7 +103,7 @@ import { createGeoTabs } from './ui/geo-tabs';
 import { createBaseView } from './ui/base-view';
 import { initPanelFrame, setPanelFrameTheme } from './ui/panel-frame';
 import { createTheme } from './ui/theme';
-import { decorateIcons, decorateTabButtons } from './ui/tab-icons';
+import { decorateGlyphs, decorateIcons, decorateTabButtons } from './ui/tab-icons';
 import { keepBattleInView } from './ui/battle-view';
 import { initLang, lang, setLang, storeLang, t, type Lang } from './ui/i18n';
 import { errorText } from './ui/rule-text';
@@ -1212,6 +1212,7 @@ if (typeof document !== 'undefined') {
   // П14.6 (ADR-0072): іконки фільтрів журналу (до п28.2 — і вкладок «Загін»/«Вузол» статус-колонки) — векторні, з src/ui/icons.ts (Т.123, ADR-0114), узгоджені
   // з тулбаром; svg перед текстом, контракти кнопок не змінюються.
   decorateTabButtons();
+  decorateGlyphs(); // Т.577 (ADR-0311): кнопки шапки, «Журнал» і «Усе поле» бою — значки (data-glyph)
   decorateIcons(); // Т.128 (ADR-0117): заголовки панелей і вікна «Збереження» (data-icon)
   initGoalStrip(el('goal-panel'), el('campaign-goal')); // п39.2 (ADR-0276 п. 1): «Мета кампанії» смугою над мапою, тап — усі рядки
   // П13.2 (ADR-0066): бойові дії — з вертикального тулбара збоку (плитки і

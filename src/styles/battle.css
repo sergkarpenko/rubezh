@@ -21,7 +21,6 @@
 #bfit {
   position: absolute;
   z-index: 2;
-  padding: 6px 12px;
 }
 #bfit[hidden] {
   display: none;

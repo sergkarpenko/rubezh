@@ -28,3 +28,14 @@ export function decorateIcons(root: ParentNode = document): void {
     else node.insertBefore(createIcon(name, 'h-icon'), node.firstChild);
   }
 }
+
+// Т.577 (ADR-0311): кнопки-значки без підпису за атрибутом data-glyph (шапка, «Журнал» і «Усе поле» в бою): svg
+// першим дочірнім, раз (idempotent); назва — у aria-label і title (src/ui/relang.ts), інший вміст кнопки лишається
+// (число нових на значку журналу).
+export function decorateGlyphs(root: ParentNode = document): void {
+  for (const btn of Array.from(root.querySelectorAll<HTMLElement>('[data-glyph]'))) {
+    const name = btn.dataset.glyph as IconName;
+    if (!(name in ICONS) || btn.querySelector(':scope > svg.btn-glyph') !== null) continue;
+    btn.prepend(createIcon(name, 'btn-glyph'));
+  }
+}
