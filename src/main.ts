@@ -1533,7 +1533,9 @@ if (typeof document !== 'undefined') {
     // п58.3 (ADR-0307 п. 3): у бою поза колонкою журналу — висувна панель, фокус — на її «✕»
     if (app.battleLog?.panel() === true) {
       app.battleLog.setOpen(true);
-      el<HTMLButtonElement>('blog-close').focus({ preventScroll: true });
+      // у низькому альбомі телефона «✕» немає — фокус на «Журнал» стрічки бою
+      const close = el<HTMLButtonElement>('blog-close');
+      (close.offsetParent !== null ? close : el<HTMLButtonElement>('btn-blog')).focus({ preventScroll: true });
     } else if (app.logBadge?.on() === true || getComputedStyle(el('btn-log-expand')).display !== 'none') app.logBadge?.setOpen(true);
     else {
       el('journal').scrollIntoView({ block: 'nearest' });

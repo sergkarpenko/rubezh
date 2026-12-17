@@ -3,6 +3,7 @@
 // праворуч, як до п58.3): перший бій — панель відкрита на найменшій висоті, фільтр «Бій»; панель — у межах поля і не
 // перекриває тулбар бою і смугу загону ні на найменшій, ні на найбільшій висоті; ручка тягне висоту до всього поля,
 // висота зберігається в налаштуваннях пристрою; «✕» ховає, «Журнал» у стрічці бою відкриває.
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { TICK_MINUTES } from '../src/core/geo';
 import { CoreMirror } from './mirror';
@@ -65,6 +66,15 @@ function expectPanel(m: Awaited<ReturnType<typeof boxes>>, label: string): void 
   expect(m.journal.left, `${label}: панель — на ширину поля (ліворуч)`).toBeCloseTo(m.field.left, 0);
   expect(m.journal.right, `${label}: панель — на ширину поля (праворуч)`).toBeCloseTo(m.field.right, 0);
 }
+
+// аудит PR #994: умова колонки журналу в JS (COLUMN_QUERY) — та сама, що медіазапит колонки в CSS
+test('п58.3: умова колонки журналу однакова в battle-log.ts і responsive.css', () => {
+  const ts = readFileSync(new URL('../src/ui/battle-log.ts', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../src/styles/responsive.css', import.meta.url), 'utf8');
+  const query = /COLUMN_QUERY = '([^']+)'/.exec(ts)?.[1];
+  expect(query, 'COLUMN_QUERY у battle-log.ts').toBeDefined();
+  expect(css).toContain(`@media ${query!} {`);
+});
 
 for (const win of WINDOWS) {
   test.describe(`п58.3: журнал бою — ${win.width} × ${win.height}`, () => {
@@ -138,9 +148,15 @@ for (const win of WINDOWS) {
       const minH = Math.min(Math.max(low.vh / 3, 140), fieldH / 2);
       expect(low.journal.bottom - low.journal.top, `${label}: найменша висота`).toBeCloseTo(minH, -1);
       expectPanel(low, `${label}, найменша висота`);
-      // фільтри панелі — у межах панелі, і видно записи
+      // фільтри панелі — одним рядком (на 320 × 568 — не більше двох), і видно записи
       await expect(page.locator('#log-tab-battle')).toBeVisible();
       await expect(page.locator('#log li').first()).toBeVisible();
+      const rows = await page.evaluate(
+        () => new Set([...document.querySelectorAll('#log-tabs button')].map((b) => Math.round(b.getBoundingClientRect().top))).size
+      );
+      expect(rows, `${label}: фільтри одним рядком`).toBe(1);
+      const logH = await page.evaluate(() => document.getElementById('log')!.getBoundingClientRect().height);
+      expect(logH, `${label}: на найменшій висоті записам лишається хоч два рядки`).toBeGreaterThanOrEqual(36);
 
       // ручка: тягнути вгору за межі — уся висота поля; панель і тоді не на тулбарі й загоні
       const grip = page.locator('#blog-grip');
@@ -161,18 +177,22 @@ for (const win of WINDOWS) {
       await page.keyboard.press('Home');
       expect((await boxes(page)).journal.top, `${label}: Home — найменша висота`).toBeCloseTo(low.journal.top, 0);
 
-      // «✕» ховає панель, «Журнал» у стрічці бою відкриває
-      await tap('#blog-close');
+      // «✕» ховає панель (у низькому альбомі телефона «✕» немає — ховає «Журнал»), «Журнал» у стрічці бою відкриває
+      // вузька панель (поле ≤ 300 px: 320 × 568, 568 × 320) — без «✕»
+      const narrow = win.width === 320 || win.height <= 480;
+      const closeSel = narrow ? '#btn-blog' : '#blog-close';
+      await expect(page.locator('#blog-close'), `${label}: «✕» ${narrow ? 'схований' : 'видно'}`).toBeVisible({ visible: !narrow });
+      await tap(closeSel);
       await expect(journal).toBeHidden();
       await expect(page.locator('#btn-blog')).toHaveAttribute('aria-expanded', 'false');
       await tap('#btn-blog');
       await expect(journal).toBeVisible();
       // пункт «Журнал» «Меню» у бою — панель, фокус на «✕»; клавіша L ховає (фокус — на «Журнал»)
-      await tap('#blog-close');
+      await tap(closeSel);
       await tap('#btn-menu');
       await tap('#btn-menu-log');
       await expect(journal).toBeVisible();
-      await expect(page.locator('#blog-close')).toBeFocused();
+      await expect(page.locator(closeSel)).toBeFocused();
       await page.keyboard.press('l');
       await expect(journal).toBeHidden();
       await expect(page.locator('#btn-blog')).toBeFocused();

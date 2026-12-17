@@ -375,18 +375,21 @@ body.blog-panel #bfit {
 }
 /* п58.3: низький альбом телефона (бій «поле на всю висоту», п24.2 / п34.4) — права колонка ≈ 106 px на 568 × 320:
    «Журнал» — квадрат 44 px значком у правому верхньому куті стрічки бою (перша плашка звужується, рядка кнопка не додає —
-   загін 5 і 15 плиток лишаються у вікні, гейт п38.4); фільтри панелі — значками (назва — для зчитувача), щоб записи
-   лишались видно на найменшій висоті */
+   загін 5 і 15 плиток лишаються у вікні, гейт п38.4) */
 @media (max-height: 480px) and (orientation: landscape) and (min-width: 560px) {
   body.blog-panel #layout.in-battle #bctx {
     position: relative;
+    gap: 2px;
   }
+  /* перша плашка з проміжком — не нижча за кнопку 44 px: друга плашка під нею не ховається */
   body.blog-panel #layout.in-battle #bctx > .chip:first-child {
+    box-sizing: border-box;
+    min-height: 41px;
     margin-right: 48px;
   }
   body.blog-panel #layout.in-battle #btn-blog {
     position: absolute;
-    top: 0;
+    top: -1px; /* 44 px = плашка 41 + проміжок 2 + 1: гейт п38.4 (загін 5 і 15 плиток) має запас < 1 px */
     right: 0;
     width: 44px;
     height: 44px;
@@ -395,9 +398,31 @@ body.blog-panel #bfit {
   body.blog-panel #btn-blog .blog-txt {
     display: none;
   }
+}
+/* п58.3: вузька панель (поле телефона, ≤ 420 px) — фільтри значками (назва — для зчитувача) одним рядком, щоб записи
+   лишались видно на найменшій висоті; ще вужча (≤ 300 px: 320 × 568, 568 × 320) — без «✕»: панель ховає кнопка
+   «Журнал» над полем (і L) */
+#layout.in-battle #battle-stage > #journal.blog-open {
+  container: blog / inline-size;
+}
+@container blog (max-width: 420px) {
+  #layout.in-battle #battle-stage > #journal #log-tabs {
+    flex-wrap: nowrap;
+    gap: 2px;
+  }
   #layout.in-battle #battle-stage > #journal #log-tabs button {
+    width: 44px;
     min-width: 44px;
-    padding: 4px;
+    height: 44px;
+    padding: 0;
     font-size: 0;
+  }
+}
+@container blog (max-width: 300px) {
+  #layout.in-battle #battle-stage > #journal #blog-close {
+    display: none;
+  }
+  #layout.in-battle #battle-stage > #journal #log-tabs {
+    grid-column: 1 / -1;
   }
 }

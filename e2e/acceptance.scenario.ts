@@ -3383,7 +3383,7 @@ for (const win of [
       await expect(page.locator('#log'), `${label}: у бою стрічка журналу у вікні`).toBeInViewport();
       const active = await page.evaluate(() => document.activeElement?.id ?? '');
       // п58.3: поза колонкою журналу пункт відкриває висувну панель — фокус на її «✕»
-      expect(['btn-log-expand', 'btn-menu', 'blog-close'], `${label}: у бою фокус — на журналі чи «Меню»`).toContain(active);
+      expect(['btn-log-expand', 'btn-menu', 'blog-close', 'btn-blog'], `${label}: у бою фокус — на журналі чи «Меню»`).toContain(active);
       expect(errors).toEqual([]);
     });
   });

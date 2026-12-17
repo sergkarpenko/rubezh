@@ -16,7 +16,7 @@ import type { LogFilter } from './journal';
 
 export const BATTLE_LOG_KEY = 'rubezh.settings.battleLog';
 // та сама умова, що колонка журналу в бою (`responsive.css`, Т.32)
-export const COLUMN_QUERY = '(min-width: 1280px) and (min-height: 520px) and (min-aspect-ratio: 8/5)';
+const COLUMN_QUERY = '(min-width: 1280px) and (min-height: 520px) and (min-aspect-ratio: 8/5)';
 // найменша висота: третина вікна, але не менше за 140 px і не більше за половину поля
 const MIN_SHARE = 1 / 3;
 const MIN_PX = 140;
