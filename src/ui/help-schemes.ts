@@ -10,6 +10,7 @@ import { SORTIES } from '../core/third-goal';
 import { makeSoldier } from '../core/mission';
 import { BETRAYAL_FINALE_TURNS, BETRAYAL_FINALE_TURNS_EASY, RITUAL_CIRCLES } from '../core/betrayal';
 import { LAST_STAND_TURNS, LAST_STAND_WAVES, SIEGE_ASSAULT_DAYS, SIEGE_DAYS, SIEGE_ENEMY_DAYS, SIEGE_ENEMY_DAYS_HARD } from '../core/siege';
+import { ARMOR_PLATES_HP, GUN_MODULE_DAMAGE, PILOT_RANK_THRESHOLDS } from '../core/intercept';
 import { accuseWait } from './story-texts';
 import { lang, t } from './i18n';
 import { projectText } from './core-names';
@@ -274,6 +275,29 @@ export function firstDayScheme(): string {
       node(t('hs.firstDay.landed'), 'hs-good') +
       arrow +
       node(t('hs.firstDay.end', { n: THREAT_PER_DAY }), 'hs-rift') +
+      '</div>'
+  );
+}
+
+// 9. Пілот перехоплювача (п59.3, Т.582, ADR-0314 п. 9): збитий зонд → зірка пілота (пороги з ядра); «Кузня» → модулі
+// машини (гарматний і «Бронеплити», числа з ядра).
+export function pilotScheme(): string {
+  const [, one, two, three] = PILOT_RANK_THRESHOLDS;
+  return scheme(
+    'hs-pilot',
+    t('hs.pilot.label', { one, two, three, gun: GUN_MODULE_DAMAGE, hp: ARMOR_PLATES_HP }),
+    '<div class="hs-chain">' +
+      node(t('hs.pilot.downed'), 'hs-rift') +
+      arrow +
+      node('★ ' + one) +
+      node('★★ ' + two) +
+      node('★★★ ' + three, 'hs-good') +
+      '</div>' +
+      '<div class="hs-chain">' +
+      node(t('hs.pilot.forge'), 'hs-teal') +
+      arrow +
+      node(t('hs.pilot.gun', { n: GUN_MODULE_DAMAGE })) +
+      node(t('hs.pilot.plates', { n: ARMOR_PLATES_HP })) +
       '</div>'
   );
 }

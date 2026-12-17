@@ -16,7 +16,7 @@ function watchErrors(page: Page): string[] {
 }
 
 const DESKTOP_GATE = 736;
-const PHONE_H: Record<string, number> = { growth: 1568, city: 1410, story: 1820, foes: 1743 }; // п51.4 (Т.489): + рядок «Кур'єра Розриву» — виміряне + 2 px
+const PHONE_H: Record<string, number> = { growth: 1635, city: 1410, story: 1820, foes: 1743 }; // п51.4 (Т.489): + рядок «Кур'єра Розриву» — виміряне + 2 px; п59.3 (Т.582): «Розвиток» + схема пілота
 
 const WINDOWS = [
   { width: 1366, height: 768, touch: false },

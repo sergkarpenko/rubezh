@@ -34,6 +34,7 @@ import { t } from './i18n';
 import { enemyText, itemText, orderText, trophyLackText } from './core-names';
 import { weaponIconHtml } from './weapon-icon';
 import { hasItemIcon, itemIconHtml } from './item-icon';
+import { platesIconHtml } from './pilot';
 import fighterCardsUrl from '../../assets/fighter-cards.png';
 
 // п18.5 (ADR-0157): «Пробивний заряд» (після «Анатомії Розриву») — поруч із чинними предметами
@@ -44,6 +45,7 @@ import fighterCardsUrl from '../../assets/fighter-cards.png';
 export const WORKSHOP_UI_ITEMS: readonly ItemId[] = [
   ...ITEM_IDS,
   'light-armor',
+  'armor-plates', // п59.3 (ADR-0314 п. 4): модуль перехоплювача після «Композитної броні» — вкладка «Модулі»
   'breach-charge',
   'jammer',
   ...ALL_FORGE_WEAPONS,
@@ -111,9 +113,10 @@ function orderButtonState(party: Party, id: ItemId, busy: boolean): OrderButtonS
 // п29.10 (ADR-0244): третя вкладка — «Модулі» (приціл, магазин, ствол)
 const isMod = (id: ItemId): boolean => (WEAPON_MOD_IDS as readonly string[]).includes(id);
 export const FORGE_GROUPS: readonly { key: 'gear' | 'weapons' | 'mods'; ids: readonly ItemId[] }[] = [
-  { key: 'gear', ids: WORKSHOP_UI_ITEMS.filter((id) => !isForgeWeapon(id) && !isMod(id)) },
+  { key: 'gear', ids: WORKSHOP_UI_ITEMS.filter((id) => !isForgeWeapon(id) && !isMod(id) && id !== 'armor-plates') },
   { key: 'weapons', ids: ALL_FORGE_WEAPONS },
-  { key: 'mods', ids: WEAPON_MOD_IDS },
+  // п59.3 (ADR-0314 п. 4): «Бронеплити» — модуль перехоплювача, у «Модулях» (у «Спорядженні» — 8 плиток, один ряд в альбомі)
+  { key: 'mods', ids: [...WEAPON_MOD_IDS, 'armor-plates'] },
 ];
 
 // Стан картки «Кузні» поза сейвом: вкладка і обраний виріб; п45.3 (ADR-0285, #826) — і обраний рецепт «Алхімічної».
@@ -129,6 +132,7 @@ const btnId = (id: ItemId): string => 'btn-order-' + id.replace(/ /g, '-'); // i
 // п44.2 (ADR-0284): картинка виробу — мальований предмет (item-icons) чи іконка зброї (3 : 1, та сама ширина).
 function itemPicHtml(id: ItemId, size: number, decorative: boolean): string {
   if (isForgeWeapon(id)) return weaponIconHtml(id, size, 'wpn-icon', decorative);
+  if (id === 'armor-plates') return platesIconHtml(size, decorative); // п59.3: значок кодом
   return hasItemIcon(id) ? itemIconHtml(id, size, 'itm-icon', decorative) : '';
 }
 

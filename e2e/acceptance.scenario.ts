@@ -3032,13 +3032,15 @@ test('#654: «Як грати» на 320 × 568 — вкладки не біль
 // п49.4 (Т.476, ADR-0289 C, D): «Сюжет» + обличчя мовців у рядку заголовка, «Вороги й спорядження» + сцени місій і значки
 // спорядження — виміряне + 2 px (375: 1820 / 1660; 320: 2138 / 1880)
 // п51.4 (Т.489, ADR-0291): «Вороги й спорядження» + рядок «Кур'єра Розриву» в «Нових місіях» — виміряне + 2 px (1743 / 1984)
+// п59.3 (Т.582, ADR-0314 п. 9): «Розвиток» + схема пілота й модулів «Кузні» під «Загоном» — виміряне + 2 px (1635 / 1914)
 const HELP_MAIN_HEIGHTS: Record<string, Record<string, number>> = {
-  '375x667': { basics: 1667, battle: 1681, growth: 1568, city: 1410, story: 1820, decisions: 1421, foes: 1743 },
-  '320x568': { basics: 1952, battle: 1978, growth: 1847, city: 1611, story: 2138, decisions: 1602, foes: 1984 },
+  '375x667': { basics: 1667, battle: 1681, growth: 1635, city: 1410, story: 1820, decisions: 1421, foes: 1743 },
+  '320x568': { basics: 1952, battle: 1978, growth: 1914, city: 1611, story: 2138, decisions: 1602, foes: 1984 },
 };
 const HELP_SCHEMES: Record<string, string[]> = {
   basics: ['hs-probe', 'hs-gate', 'hs-firstday'], // п41.4 (Т.410): «Перша доба»
   battle: ['hs-ap', 'hs-cover'],
+  growth: ['hs-pilot'], // п59.3 (Т.582, ADR-0314 п. 9): пілот і модулі «Кузні»
   story: ['hs-goals', 'hs-betrayal'], // п36.8 (Т.374): «Зрада в місті»
   decisions: ['hs-siege'], // п40.4 (Т.403): «Облога міста»
 };

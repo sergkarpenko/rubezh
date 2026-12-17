@@ -108,6 +108,7 @@ export const RULES_EN: Dict<typeof RULES_UK> = {
   'rule.plates.installed': 'Armour plates are already installed',
   'rule.plates.removeAway': 'Armour plates are removed only {where}: the interceptor is in flight',
   'rule.plates.none': 'Armour plates are not installed',
+  'rule.plates.damaged': 'Armour plates are fitted and removed only on an undamaged interceptor — repair it first',
   'rule.squad.empty': 'The roster is empty — there is no one to send on the mission',
   'rule.squad.wounded': 'No operatives are fit for combat — all are wounded in the hospital',
   'rule.chase.away': 'The interceptor is not {where}: interception is impossible',

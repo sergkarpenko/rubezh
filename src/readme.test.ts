@@ -264,9 +264,9 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
     expect(STOP_BANNER_LINES).toBe(3); // «до трьох» — словом
     expect(readme).toContain('(до трьох, далі «ще N — у журналі»;');
     expect(readme).toContain('тримаючи не ближче ' + FOLLOW_MARGIN_CELLS + ' клітинок до краю виду');
-    // «вісім схем» — словом: кількість функцій схем «Як грати» (`…Scheme`) у help-schemes.ts
-    expect(Object.keys(schemes).filter((k) => k.endsWith('Scheme'))).toHaveLength(8);
-    expect(readme).toContain('(вісім схем замість абзаців');
+    // «дев'ять схем» — словом: кількість функцій схем «Як грати» (`…Scheme`) у help-schemes.ts (п59.3 — схема пілота)
+    expect(Object.keys(schemes).filter((k) => k.endsWith('Scheme'))).toHaveLength(9);
+    expect(readme).toContain("(дев'ять схем замість абзаців");
     expect(readme).toContain('**L** журнал (відкрити й закрити)');
   });
 

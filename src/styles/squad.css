@@ -39,6 +39,111 @@
 .fighter-card .fc-hp s.on {
   background: currentColor;
 }
+/* п59.3 (ADR-0314 п. 4): поділки бронеплит — блакитні, як на макеті t580/hangar-375 */
+.fighter-card .fc-hp s.pl.on {
+  background: rgb(var(--cy-84));
+}
+/* п59.3 (ADR-0314 п. 1, 8): пілот — бюст 32 px і позивний зі зірками в рядку; звання й «збито N / M» і смуга до звання —
+   на всю ширину картки (у колонці «Ангара» 1366 × 768 рядок поруч із бюстом переносився — гейт e2e/hangar) */
+.fighter-card .fc-pilot {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  column-gap: 6px;
+  align-items: center;
+  margin-bottom: 5px;
+}
+.fighter-card .fc-pid {
+  display: contents;
+}
+.fighter-card .fc-bust {
+  display: block;
+  width: 32px;
+  height: 32px;
+}
+.fighter-card .fc-call {
+  font-weight: 600;
+  color: rgb(var(--am-85));
+}
+.fighter-card .fc-stars {
+  color: rgb(var(--am-83));
+  letter-spacing: 1px;
+  white-space: nowrap; /* зірки — не розриваються між рядками */
+}
+.fighter-card .fc-rank {
+  grid-column: 1 / -1;
+  margin-top: 2px;
+}
+/* значок «Бронеплит» кодом — кольори теми */
+.plates-icon .pl1 {
+  fill: rgb(var(--am-78));
+}
+.plates-icon .pl2 {
+  fill: rgb(var(--am-66));
+}
+.plates-icon .pl3 {
+  fill: rgb(var(--am-55));
+}
+.plates-icon path {
+  stroke: rgb(var(--am-26));
+}
+.plates-icon circle {
+  fill: rgb(var(--am-92));
+}
+.fighter-card .fc-xp {
+  grid-column: 1 / -1;
+  height: 4px;
+  margin-top: 4px;
+  border-radius: 2px;
+  background: rgb(var(--nk-38a));
+  overflow: hidden;
+}
+.fighter-card .fc-xp > i {
+  display: block;
+  height: 100%;
+  background: rgb(var(--am-83));
+}
+/* п59.3 (ADR-0314 п. 4; макет t580/hangar-375): модулі — квадратні кнопки-значки; встановлений — суцільна рамка акценту,
+   на складі — пунктир, тьмяний значок і «+»; на дотику — 44 px (ADR-0200) */
+.fighter-card .fc-mods {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 3px 0;
+}
+.fighter-card .fc-mods > .fc-state {
+  min-width: 0;
+  margin-left: 2px;
+}
+.fighter-card button.fc-mod {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin: 0;
+  padding: 0;
+  border: 1px dashed rgb(var(--nk-38a));
+  border-radius: 6px;
+}
+.fighter-card button.fc-mod:not(.on) > :first-child {
+  opacity: 0.55;
+}
+.fighter-card button.fc-mod.on {
+  border: 1px solid rgb(var(--accent));
+}
+.fighter-card button.fc-mod > b {
+  position: absolute;
+  right: 1px;
+  bottom: -2px;
+  font-size: 12px;
+  color: rgb(var(--accent));
+}
+@media (pointer: coarse) {
+  .fighter-card button.fc-mod {
+    width: 44px;
+    height: 44px;
+  }
+}
 .fighter-card .fc-actions {
   grid-column: 1 / -1;
 }

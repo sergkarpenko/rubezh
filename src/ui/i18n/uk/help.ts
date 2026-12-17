@@ -307,6 +307,12 @@ export const HELP_UK = {
   'hs.betrayal.accuse': '«Звинуватити»',
   'hs.betrayal.wait': '«{s}»',
   'hs.betrayal.ritual': '«Зірвати ритуал»',
+  'hs.pilot.label':
+    'Пілот перехоплювача: збиті зонди дають зірки — ★ за {one}, ★★ за {two}, ★★★ за {three}; «Кузня» — модулі машини: гарматний +{gun} пошкодження, бронеплити +{hp} HP',
+  'hs.pilot.downed': 'збитий зонд',
+  'hs.pilot.forge': '«Кузня»',
+  'hs.pilot.gun': 'модуль +{n} пошк.',
+  'hs.pilot.plates': 'бронеплити +{n} HP',
   'hs.siege.label':
     'Облога міста: {days} щодоби «Штурм району» в одному з районів, {every}{hard} +1 ворог. На {assaultDays} добу — штурм бази. На {lastDay} — «Остання оборона»: {waves}, тримати {turns} ворогів. Виграв — «Місто втримано».',
   'hs.siege.daily': 'щодоби',

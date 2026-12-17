@@ -168,6 +168,7 @@ import {
   firstDayScheme,
   gateChainScheme,
   goalsScheme,
+  pilotScheme,
   probeCycleScheme,
   siegeScheme,
 } from './help-schemes';
@@ -509,7 +510,10 @@ function growthHtml(): string {
         extra: ord(EXTRA_ENEMY_FROM), // «5-м» / «5th»
       })
     ) +
-    '</ul></div>' +
+    '</ul>' +
+    // п59.3 (Т.582, ADR-0314 п. 9): пілот перехоплювача і модулі «Кузні» — схемою під «Загоном»
+    pilotScheme() +
+    '</div>' +
     // п27.7 (ADR-0226 п. 11): від 761 px «База» (найвищий стовпчик) — праворуч на всю висоту вкладки (`.help-base`, index.html),
     // «Загін», «Розрив» і «Лабораторія» — ліворуч одне під одним (гейт e2e висоти «Розвитку» на 1024 × 768 — 736 px);
     // вужче — один стовпчик у порядку розмітки

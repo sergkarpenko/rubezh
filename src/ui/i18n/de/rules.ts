@@ -109,6 +109,7 @@ export const RULES_DE: Dict<typeof RULES_UK> = {
   'rule.plates.installed': 'Panzerplatten sind schon eingebaut',
   'rule.plates.removeAway': 'Panzerplatten werden nur {where} ausgebaut: der Abfangjäger ist im Flug',
   'rule.plates.none': 'Panzerplatten sind nicht eingebaut',
+  'rule.plates.damaged': 'Panzerplatten werden nur an einem unbeschädigten Abfangjäger montiert und abgenommen — zuerst reparieren',
   'rule.squad.empty': 'Die Truppliste ist leer — niemand kann in den Einsatz',
   'rule.squad.wounded': 'Keine einsatzfähigen Agenten — alle liegen verwundet im Lazarett',
   'rule.chase.away': 'Der Abfangjäger ist nicht {where}: kein Abfangen möglich',

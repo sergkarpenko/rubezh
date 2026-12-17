@@ -38,6 +38,7 @@ import {
   atBase,
   baseWhere,
   FIGHTER_MAX_HP,
+  fighterMaxHp,
   fighterById,
   MAX_FIGHTERS,
   type InterceptState,
@@ -761,7 +762,9 @@ export function removeGunModule(workshop: WorkshopState, intercept: InterceptSta
 }
 
 // п59.2 (ADR-0314 п. 4, 17): «Бронеплити» на перехоплювач — як гарматний модуль (лише в ангарі, по одних на машину).
-// Встановлення додає 2 і до найбільшого, і до поточного HP; зняття — HP не більше базового (4).
+// Встановлення додає 2 і до найбільшого, і до поточного HP; зняття — HP базове (4).
+// п59.3 (ADR-0315, рішення власника «Ціла машина»): ставити й знімати — лише на машині з повним HP, інакше зняти й
+// поставити знову було б безкоштовним ремонтом.
 export function installArmorPlates(workshop: WorkshopState, intercept: InterceptState, fighterId?: number): void {
   const f = fighterById(intercept, fighterId);
   if (!atBase(f)) {
@@ -769,6 +772,9 @@ export function installArmorPlates(workshop: WorkshopState, intercept: Intercept
   }
   if (f.armorPlates) {
     throw new RuleError('plates.installed');
+  }
+  if (f.hp < fighterMaxHp(f)) {
+    throw new RuleError('plates.damaged');
   }
   if (workshop.store['armor-plates'] <= 0) {
     throw refuseItem('equip.noStock', 'armor-plates');
@@ -787,8 +793,11 @@ export function removeArmorPlates(workshop: WorkshopState, intercept: InterceptS
   if (!f.armorPlates) {
     throw new RuleError('plates.none');
   }
+  if (f.hp < fighterMaxHp(f)) {
+    throw new RuleError('plates.damaged');
+  }
   delete f.armorPlates;
-  f.hp = Math.min(f.hp, FIGHTER_MAX_HP);
+  f.hp = FIGHTER_MAX_HP; // п59.3 (ADR-0315): знімаються лише з цілої машини — 6 → 4
   workshop.store['armor-plates'] += 1;
   workshop.log.push({ type: 'armor_plates_removed', ...moduleTag(intercept, f.id) });
 }

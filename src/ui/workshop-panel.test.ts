@@ -86,7 +86,12 @@ describe('п25.4: картка «Кузні» — вкладки, плитки, 
     expect(q('#forge-store').title).toBe('Видача — перед вильотом і в ростері «Загону»');
     expect(q('#forge-store').textContent).not.toContain('видача');
     b('rc-fgrp-2').click();
-    expect([...document.querySelectorAll('.rc-tile')].map((x) => x.id)).toEqual(['rc-itm-scope', 'rc-itm-mag', 'rc-itm-long-barrel']);
+    expect([...document.querySelectorAll('.rc-tile')].map((x) => x.id)).toEqual([
+      'rc-itm-scope',
+      'rc-itm-mag',
+      'rc-itm-long-barrel',
+      'rc-itm-armor-plates',
+    ]); // п59.3: і «Бронеплити»
     expect(document.getElementById('workshop')).toBeNull();
   });
 

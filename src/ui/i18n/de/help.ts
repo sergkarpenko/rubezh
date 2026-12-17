@@ -317,6 +317,12 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'hs.betrayal.accuse': 'Beschuldigen',
   'hs.betrayal.wait': '{s}',
   'hs.betrayal.ritual': 'Das Ritual vereiteln',
+  'hs.pilot.label':
+    'Pilot des Abfangjägers: abgeschossene Sonden bringen Sterne — ★ ab {one}, ★★ ab {two}, ★★★ ab {three}; die Schmiede baut Module: Geschütz +{gun} Schaden, Panzerplatten +{hp} HP',
+  'hs.pilot.downed': 'Sonde abgeschossen',
+  'hs.pilot.forge': 'Schmiede',
+  'hs.pilot.gun': 'Geschütz +{n} Schaden',
+  'hs.pilot.plates': 'Panzerplatten +{n} HP',
   'hs.siege.label':
     'Belagerung der Stadt: {days} lang täglich ein Sturm auf einen der Bezirke, {every}{hard} +1 Feind. Am {assaultDays} Tag — Sturm auf die Basis. Am {lastDay} Tag — Letzte Verteidigung: {waves}, {turns} durchhalten. Sieg — Die Stadt hält.',
   'hs.siege.daily': 'täglich',

@@ -13,6 +13,8 @@ import { heartOpen } from '../core/second-goal';
 import { SENSOR_RANGE, TICK_MINUTES, WORLD_W, chebyshevWrap, detectedProbes, geoDay, missionTargets, type Probe } from '../core/geo';
 import {
   fighterMaxHp,
+  ARMOR_PLATES_HP,
+  FIGHTER_MAX_HP,
   FIGHTER_REPAIR_COST,
   GUN_MODULE_DAMAGE,
   MAX_FIGHTERS,
@@ -45,7 +47,9 @@ import type { Vec2 } from '../core/combat';
 import {
   equipItem,
   unequipItem,
+  installArmorPlates,
   installGunModule,
+  removeArmorPlates,
   removeGunModule,
   interceptorCount,
   type SoldierEquipment,
@@ -55,6 +59,7 @@ import {
 import { readySoldiers, careerOf, hospitalTicks } from '../core/squad';
 import type { Party } from '../core/save';
 import { gunModuleEffect, itemEffect } from './effects';
+import { moduleIconHtml, pilotHtml } from './pilot';
 import {
   drawAnimFrame,
   drawFighterSprite,
@@ -81,7 +86,7 @@ import { renderEndScreens, renderGoalPanel, renderThreatChip } from './campaign-
 import { hoursText, probeNo, regionName, ticksText } from './text';
 import { t } from './i18n';
 import { errorText } from './rule-text';
-import { fighterStatus, fighterWhere, rangeName } from './fighter-texts';
+import { fighterBtnId, fighterStatus, fighterWhere, rangeName } from './fighter-texts';
 import { REGION_BREATH_TRUST, type AmbientGeoLights, type AmbientGeoScene, type AmbientRegionEdge } from './ambient';
 
 // п20.5: ширина іконки зброї в ростері, CSS px (42 × 14)
@@ -157,11 +162,7 @@ export function gunModuleReady(party: Party): boolean {
   return gunModuleFighter(party) !== null;
 }
 
-// п19.4: id кнопок картки перехоплювача — у першого (id 1) без суфікса (як до п19.4: порада
-// «Наступний крок», тести), в інших — «-<id>».
-export function fighterBtnId(base: string, f: Pick<Fighter, 'id'>): string {
-  return f.id === 1 ? base : base + '-' + f.id;
-}
+export { fighterBtnId } from './fighter-texts'; // п59.3: спільний помічник і для значків модулів (pilot.ts)
 
 // п19.4: перехоплювач для контекст-стрічки — той, що в бою, інакше перший у погоні.
 export function activeFighter(party: Party): Fighter | null {
@@ -484,6 +485,8 @@ export function createPanels(deps: PanelsDeps): Panels {
     title.className = 'fc-title';
     title.textContent = t('shell.no', { n: f.id }) + ' · ' + regionName(f.region);
     body.appendChild(title);
+    // п59.3 (ADR-0314 п. 1, 8): пілот — бюст, позивний, зірки, «збито N / M» і смуга до наступного звання
+    body.insertAdjacentHTML('beforeend', pilotHtml(f));
     const hp = document.createElement('div');
     hp.className = 'fc-hp';
     hp.setAttribute('role', 'img');
@@ -492,14 +495,17 @@ export function createPanels(deps: PanelsDeps): Panels {
     hp.style.color = hpColor(f.hp, fighterMaxHp(f));
     for (let i = 0; i < fighterMaxHp(f); i++) {
       const s = document.createElement('s');
-      if (i < f.hp) s.className = 'on';
+      // п59.3: поділки бронеплит (понад базове HP) — своїм кольором, як на макеті t580/
+      s.className = (i < f.hp ? 'on' : '') + (i >= FIGHTER_MAX_HP ? ' pl' : '');
       hp.appendChild(s);
     }
     body.appendChild(hp);
+    // п59.3 (ADR-0314 п. 4; макет t580/hangar-375): модулі — квадратними значками під смугою HP (замість «· модуль ✓» у рядку
+    // стану й кнопок «Модуль» / «Зняти модуль» словами): встановлений — підсвічений, тап знімає; на складі — тьмяний з «+»
     const state = document.createElement('div');
     state.className = 'meta fc-state';
     state.textContent =
-      (f.status === 'ремонт'
+      f.status === 'ремонт'
         ? t('fighter.repairing', { hours: hoursText(((f.repairTicksLeft ?? 0) * TICK_MINUTES) / 60) }) // рішення власника: «ремонт: 2 год»
         : f.status === 'на базі'
           ? hurt
@@ -507,16 +513,14 @@ export function createPanels(deps: PanelsDeps): Panels {
             : t('fighter.ready')
           : f.status === 'погоня'
             ? t('fighter.chasing', { no: f.targetId ? probeNo(f.targetId) : '?' })
-            : fighterStatus(f.status)) + (f.gunModule ? t('fighter.module') : '');
-    if (f.gunModule) state.id = fighterBtnId('gun-module-state', f);
-    body.appendChild(state);
+            : fighterStatus(f.status);
+    renderModules(party, f, body, state); // рядок стану — праворуч від значків (без зайвого рядка в колонці 280 px)
     card.appendChild(body);
     const acts = document.createElement('div');
     acts.className = 'fc-actions';
     if (f.status === 'бій') renderRanges(party, acts);
     renderChase(party, f, acts);
     if (f.status === 'на базі' && hurt) renderRepair(party, f, acts);
-    renderGunModule(party, f, acts);
     if (f.status === 'на базі') renderAssign(party, f, acts);
     if (acts.childElementCount > 0) card.appendChild(acts);
     return card;
@@ -628,37 +632,80 @@ export function createPanels(deps: PanelsDeps): Panels {
   // Т.78 (кандидат 21, рішення власника 19.11.2026): гарматний модуль вручну —
   // встановити зі складу і зняти назад, безкоштовно й одразу; лише на базі
   // (статус «на базі», правило ядра installGunModule/removeGunModule). п19.4: на кожен перехоплювач.
-  function renderGunModule(party: Party, f: Fighter, box: HTMLElement): void {
+  // п59.3 (ADR-0314 п. 4, 17): ряд значків модулів — гарматний і «Бронеплити», кожен — кнопка-перемикач; причину
+  // неактивності (не в ангарі, бій, кінець партії) — один раз рядком під рядом; «лише на цілій машині» (ADR-0315) — підказкою.
+  function renderModules(party: Party, f: Fighter, body: HTMLElement, state: HTMLElement): void {
+    const row = document.createElement('div');
+    row.className = 'fc-mods';
+    const whys: string[] = [];
+    for (const kind of ['gun', 'plates'] as const) {
+      const why = renderModule(party, f, row, kind);
+      // «лише на цілій машині» — підказкою значка: поруч уже «пошкоджений» і «Ремонт» (рядок не вміщався в колонку 1366 × 768)
+      if (why !== null && why !== t('rule.plates.damaged') && !whys.includes(why)) whys.push(why);
+    }
+    if (row.childElementCount === 0) {
+      body.appendChild(state);
+      return;
+    }
+    row.appendChild(state);
+    body.appendChild(row);
+    for (const why of whys) {
+      const w = document.createElement('div');
+      w.className = 'btn-why';
+      w.textContent = why;
+      body.appendChild(w);
+    }
+  }
+
+  // Т.78 / п39.2: модуль ставиться зі складу й знімається назад безкоштовно й одразу, лише в ангарі; п59.3 — значком.
+  function renderModule(party: Party, f: Fighter, row: HTMLElement, kind: 'gun' | 'plates'): string | null {
     const many = party.intercept.fighters.length > 1;
-    const onStore = party.workshop.store['gun-module'];
-    if (!f.gunModule && onStore <= 0) return;
-    const atBase = f.status === 'на базі';
+    const gun = kind === 'gun';
+    const on = gun ? f.gunModule === true : f.armorPlates === true;
+    const onStore = party.workshop.store[gun ? 'gun-module' : 'armor-plates'];
+    if (!on && onStore <= 0) return null;
     const why = deps.isGameOver()
       ? t('ops.lost')
       : deps.inBattle()
         ? t('base.inBattle')
-        : atBase
-          ? null
-          : t('module.onlyAt', { where: fighterWhere(f.region), status: fighterStatus(f.status) });
-    // п39.2 (рішення власника «Як на макеті»): стан модуля — «· модуль ✓» у рядку стану, кнопка — «Модуль» / «Зняти модуль»
+        : f.status !== 'на базі'
+          ? t('module.onlyAt', { where: fighterWhere(f.region), status: fighterStatus(f.status) })
+          : !gun && f.hp < fighterMaxHp(f)
+            ? t('rule.plates.damaged') // п59.3 (ADR-0315): плити — лише на цілій машині
+            : null;
     const b = document.createElement('button');
-    b.id = fighterBtnId(f.gunModule ? 'btn-gun-remove' : 'btn-gun-install', f);
-    b.textContent = f.gunModule ? t('module.remove') : t('module.btn');
+    b.type = 'button';
+    b.id = fighterBtnId(gun ? (on ? 'btn-gun-remove' : 'btn-gun-install') : on ? 'btn-plates-remove' : 'btn-plates-install', f);
+    b.className = 'fc-mod' + (on ? ' on' : '');
+    b.innerHTML = moduleIconHtml(gun ? 'gun-module' : 'armor-plates') + (on ? '' : '<b aria-hidden="true">+</b>');
+    const remove = gun ? t('module.remove') : t('plates.remove');
+    b.setAttribute(
+      'aria-label',
+      on ? remove : gun ? t('module.installLabel', { n: GUN_MODULE_DAMAGE }) : t('plates.installLabel', { n: ARMOR_PLATES_HP })
+    );
+    b.setAttribute('aria-pressed', String(on));
     b.disabled = why !== null;
     b.title =
-      why ?? (f.gunModule ? t('module.back') : t('module.install', { n: GUN_MODULE_DAMAGE, effect: gunModuleEffect(), stock: onStore }));
-    b.setAttribute('aria-label', f.gunModule ? t('module.remove') : t('module.installLabel', { n: GUN_MODULE_DAMAGE }));
+      why ??
+      (on
+        ? gun
+          ? t('module.back')
+          : t('plates.back', { n: FIGHTER_MAX_HP })
+        : gun
+          ? t('module.install', { n: GUN_MODULE_DAMAGE, effect: gunModuleEffect(), stock: onStore })
+          : t('plates.install', { n: ARMOR_PLATES_HP, effect: itemEffect('armor-plates'), stock: onStore }));
     b.onclick = () => {
+      const id = many ? f.id : undefined;
       try {
-        if (f.gunModule) removeGunModule(party.workshop, party.intercept, many ? f.id : undefined);
-        else installGunModule(party.workshop, party.intercept, many ? f.id : undefined);
+        if (gun) (on ? removeGunModule : installGunModule)(party.workshop, party.intercept, id);
+        else (on ? removeArmorPlates : installArmorPlates)(party.workshop, party.intercept, id);
       } catch (e) {
         deps.journal('✗ ' + errorText(e), 'lose', 'base');
       }
       deps.renderAll();
     };
-    box.appendChild(b);
-    setWhy(b, why);
+    row.appendChild(b);
+    return why;
   }
 
   // п19.4 (ADR-0161; рішення власника п19.3 «А. Кілька в одному»): «Призначити» — розгортає кнопки
