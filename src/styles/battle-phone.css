@@ -39,6 +39,7 @@
   #bsquad .pt {
     zoom: 0.75;
   }
+  /* шапка в бою прокручується за край — тому на цих вікнах «Журнал» є й у стрічці бою (journal.css, ADR-0312) */
   body:has(#layout.in-battle) header#topbar {
     position: static;
   }
@@ -83,6 +84,7 @@
   #bsquad .pt {
     zoom: 0.75;
   }
+  /* шапка в бою прокручується за край — тому на цих вікнах «Журнал» є й у стрічці бою (journal.css, ADR-0312) */
   body:has(#layout.in-battle) header#topbar {
     position: static;
   }

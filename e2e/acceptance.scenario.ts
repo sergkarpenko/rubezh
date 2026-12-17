@@ -368,7 +368,7 @@ async function expectBattleFits(page: Page, label: string, minField: number): Pr
       side: box('binfo').left - box('btoolbar').right,
       // Т.575 (ADR-0309 п. 2): поза колонкою журнал у бою схований (вікно — кнопкою «Журнал»): тоді рядків не міряємо
       log: document.getElementById('journal')!.checkVisibility() ? box('log').height : null,
-      // аудит PR #999: журнал схований — вхід до нього з дотику в бою видно у вікні; Т.577 — одна кнопка: «Журнал»
+      // аудит PR #999: журнал схований — вхід до нього з дотику в бою видно у вікні; ADR-0312 — одна кнопка: «Журнал»
       // у стрічці (телефон) або значок у шапці
       blog: ['btn-blog', 'btn-log'].filter((id) => {
         const b = box(id);
