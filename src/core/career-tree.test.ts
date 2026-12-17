@@ -237,7 +237,7 @@ describe('п22.2: сейв v5 (ADR-0182 п. 8, EARS 7)', () => {
     chooseBranch(r, s.id, 'tactician');
     const json = serializeParty(p, 'T');
     expect(JSON.parse(json).version).toBe(SAVE_VERSION);
-    expect(SAVE_VERSION).toBe(8); // п27.2: v8 — сюжетні картки; п25.2: v7 — план бази; п23.4: v6 — інциденти, гілки — ті самі
+    expect(SAVE_VERSION).toBe(9); // п59.2: v9 — пілоти; п27.2: v8 — сюжетні картки; п25.2: v7 — план бази; п23.4: v6 — інциденти, гілки — ті самі
     const q = deserializeParty(json);
     expect(q.roster.careers[s.id].branches).toEqual({ sergeant: 'plating', veteran: 'tactician' });
     expect([q.roster.soldiers[0].armor, q.roster.soldiers[0].maxAp]).toEqual([1, 11]);
@@ -294,11 +294,15 @@ describe('п22.2: сейв v5 (ADR-0182 п. 8, EARS 7)', () => {
     // п25.6 (ADR-0212): бот кампанії будує план бази (пост, «Лазарет», «Казарма»), якого модулі v4 не виражають, — тут
     // політика з модулем «Казан алхіміка» II, як до п25.6
     // п27.2 (ADR-0221): без вибору в сюжетних картках — з вибором бота довіра на 30-й добі скрізь 100 (+10 довіри району)
-    const policy = { ...CAMPAIGN_POLICY, base: undefined, modules: { cauldron: 2 }, story: undefined };
+    // п59.2 (ADR-0314): без бронеплит — у v4 їх не буває
+    const workshopOrders = CAMPAIGN_POLICY.workshopOrders.filter((id) => id !== 'armor-plates');
+    const policy = { ...CAMPAIGN_POLICY, base: undefined, modules: { cauldron: 2 }, story: undefined, workshopOrders };
     simulateParty(7, 'норма', { policy, maxDays: 30, onTick: (p) => (last = p) });
     const v5 = serializeParty(last as unknown as Party, 'T');
     const data = JSON.parse(v5);
     for (const c of Object.values<Record<string, unknown>>(data.state.roster.careers)) delete c.branches;
+    // п59.2 (ADR-0314 п. 18): пілоти сейва до v9 — курсанти без збитих
+    for (const f of data.state.intercept.fighters as { pilot: { downed: number } }[]) f.pilot.downed = 0;
     // п27.2: у v4 сюжетних карток немає — міграція (пройдені віхи показані без черги), звіряємо окремо
     const { story, ...noStory } = data.state;
     const expected = JSON.stringify({ ...data, version: SAVE_VERSION, state: noStory });

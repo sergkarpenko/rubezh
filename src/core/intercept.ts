@@ -23,8 +23,9 @@ import { WORLD_W, chebyshevWrap, type GeoState } from './geo';
 import { DEFAULT_PRESET, type DifficultyPreset } from './campaign';
 import { readySoldiers, type Roster } from './squad';
 import { REGION_NAMES, type RegionId, type Regions } from './regions';
+import { CALLSIGNS } from './career';
 
-export const FIGHTER_MAX_HP = 4; // MVP: один винищувач, без озброєння/досліджень
+export const FIGHTER_MAX_HP = 4; // базове HP машини; з бронеплитами — fighterMaxHp (п59.2)
 const FIGHTER_STEPS_PER_TICK = 2; // до 2 клітин за тік — швидший за будь-який НЛО (1 кл./тік)
 export const FIGHTER_REPAIR_TICKS = 16; // ремонт: 16 тіків (8 год) — гроші + тіки (П7.4)
 export const FIGHTER_REPAIR_COST = 50; // MVP-значення; фіналізація — П7.6
@@ -33,6 +34,48 @@ export const FIGHTER_REPAIR_COST = 50; // MVP-значення; фіналіза
 // Додається до урону влучання (промах не«дограє» бонусом); на шанси і
 // споживання rng не впливає — бої без модуля байт-у-байт незмінні.
 export const GUN_MODULE_DAMAGE = 2;
+// п59.2 (ADR-0314 п. 4, 17): модуль «Бронеплити» — +2 до найбільшого HP машини, доки встановлено (4 → 6).
+export const ARMOR_PLATES_HP = 2;
+
+// п59.2 (ADR-0314 п. 1–3, 15): пілот перехоплювача — позивний і збиті зонди. Звання не зберігається — обчислюється
+// зі збитих (`pilotRank`, як `rankOf` у career.ts): 0 «Курсант», 1 ★ «Пілот» (3), 2 ★★ «Ас» (8), 3 ★★★ «Легенда» (15).
+export const PILOT_RANK_THRESHOLDS = [0, 3, 8, 15] as const;
+const PILOT_HIT_BONUS = 0.1; // ★: шанс влучання перехоплювача +10 пп на кожній дистанції (не вище 100 %)
+const PILOT_EVADE_BONUS = 0.1; // ★★: шанс влучання зонда −10 пп (не нижче 5 %)
+const PILOT_PROBE_HIT_MIN = 0.05;
+const PILOT_DAMAGE_BONUS = 1; // ★★★: +1 урону при влучанні
+
+export interface Pilot {
+  callsign: string; // з хвоста пулу позивних (`pilotCallsign`)
+  downed: number; // збиті зонди за всю службу (+1 за зонд)
+}
+
+// Звання пілота за збитими: найвищий досягнутий поріг.
+export function pilotRank(downed: number): number {
+  let rank = 0;
+  for (let r = 1; r < PILOT_RANK_THRESHOLDS.length; r++) if (downed >= PILOT_RANK_THRESHOLDS[r]) rank = r;
+  return rank;
+}
+
+// Збитих до наступного звання (для «збито N / M»); null — «Легенда».
+export function pilotNextThreshold(downed: number): number | null {
+  const rank = pilotRank(downed);
+  return rank + 1 < PILOT_RANK_THRESHOLDS.length ? PILOT_RANK_THRESHOLDS[rank + 1] : null;
+}
+
+// п59.2 (ADR-0314 п. 19, п. 11): позивний пілота — чиста функція від сіду партії й id машини, без rng. Пілоти беруть
+// останні PILOT_CALLSIGN_POOL позивних пулу, бійці — пул з початку за порядком найму (`newCareer`), тож збіг можливий
+// лише після 54-го найму (у ботових партіях п59.2 — до 51 з початковими). Три машини — три різні позивні.
+export const PILOT_CALLSIGN_POOL = 6;
+export function pilotCallsign(seed: number, fighterId: number): string {
+  const offset = (Math.imul(seed >>> 0, 0x9e3779b1) >>> 0) % PILOT_CALLSIGN_POOL;
+  return CALLSIGNS[CALLSIGNS.length - PILOT_CALLSIGN_POOL + ((offset + fighterId - 1) % PILOT_CALLSIGN_POOL)];
+}
+
+// Найбільше HP машини: базове і бронеплити.
+export function fighterMaxHp(f: Pick<Fighter, 'armorPlates'>): number {
+  return FIGHTER_MAX_HP + (f.armorPlates ? ARMOR_PLATES_HP : 0);
+}
 
 // Шанси та урон за дистанціями (ADR-0032): впритул — максимальна ефективність
 // винищувача і максимальна небезпека у відповідь; далека — безпечно, але шанси низькі.
@@ -89,6 +132,11 @@ export function hangarSensors(state: Pick<InterceptState, 'fighters'>, geo: GeoS
 
 export type FighterStatus = 'на базі' | 'погоня' | 'бій' | 'ремонт';
 
+// п59.2: машина в ангарі — одна перевірка замість літерала в кожному правилі (храповик ADR-0301 п. 12)
+export function atBase(f: Readonly<{ status: FighterStatus }>): boolean {
+  return f.status === 'на базі';
+}
+
 export interface Fighter {
   id: number; // п19.3: 1..3, порядок кидків RNG і обробки в тіку — за id
   region: RegionId; // п19.3: регіон ангара (погоня стартує з ангара, повернення — туди)
@@ -98,6 +146,8 @@ export interface Fighter {
   targetId: string | null; // НЛО погоні (стан «погоня»)
   repairTicksLeft?: number; // тики ремонту, що залишилися (стан «ремонт»)
   gunModule?: boolean; // П11.3 (ADR-0058): встановлений гарматний модуль (+2 урону за раунд)
+  armorPlates?: boolean; // п59.2 (ADR-0314 п. 4): встановлені бронеплити (+2 HP)
+  pilot: Pilot; // п59.2 (ADR-0314 п. 3): пілот при машині — перебазування й ремонт його не змінюють
 }
 
 export type InterceptChoice = InterceptRange | 'відступ';
@@ -135,6 +185,7 @@ export type InterceptEvent = (
 
 export interface InterceptState {
   rng: RNG; // окремий від geo.rng (ADR-0003/0032); спільний для всіх перехоплювачів (п19.3)
+  seed: number; // п59.2: сід партії — для позивних пілотів нових машин (`pilotCallsign`); у сейв не пишеться
   fighters: Fighter[]; // п19.3: 1..MAX_FIGHTERS за зростанням id; [0] — перший (id 1)
   probeHp: Record<string, number>; // HP НЛО у повітряному бою (погоня не змінює geo)
   activeProbeId: string | null; // НЛО активного бою (стан «бій»; бій одночасно — один, п19.3)
@@ -143,20 +194,29 @@ export interface InterceptState {
 }
 
 export interface InterceptOptions {
-  seed?: number;
+  seed?: number; // з rng — лише для позивних пілотів (п59.2)
   rng?: RNG;
 }
 
 export function createIntercept(seedOrOpts: number | InterceptOptions = 4242): InterceptState {
   const opts = typeof seedOrOpts === 'number' ? { seed: seedOrOpts } : seedOrOpts;
+  const seed = opts.seed ?? 4242;
   return {
-    rng: opts.rng ?? mulberry32(opts.seed ?? 4242),
-    fighters: [{ id: 1, region: 'north', hp: FIGHTER_MAX_HP, pos: { x: 0, y: 0 }, status: 'на базі', targetId: null }],
+    rng: opts.rng ?? mulberry32(seed),
+    seed,
+    fighters: [
+      { id: 1, region: 'north', hp: FIGHTER_MAX_HP, pos: { x: 0, y: 0 }, status: 'на базі', targetId: null, pilot: newPilot(seed, 1) },
+    ],
     probeHp: {},
     activeProbeId: null,
     round: 0,
     log: [],
   };
+}
+
+// п59.2 (ADR-0314 п. 3, 18): новий пілот — Курсант без збитих.
+export function newPilot(seed: number, fighterId: number): Pilot {
+  return { callsign: pilotCallsign(seed, fighterId), downed: 0 };
 }
 
 // П7.3 (ADR-0032): подія перехоплення в журнал геосцени. Туман (ADR-0006):
@@ -191,13 +251,21 @@ function chaserOf(state: InterceptState, probeId: string): Fighter | null {
 }
 
 // п19.3 (ADR-0161): новий перехоплювач (після виготовлення в «Кузні») — у стані «на базі»
-// в ангарі регіону, повний HP, без модуля; id — наступний за найбільшим.
+// в ангарі регіону, повний HP, без модуля; id — наступний за найбільшим. п59.2: нова машина — новий Курсант.
 export function addFighter(state: InterceptState, geo: GeoState, region: RegionId): Fighter {
   if (state.fighters.length >= MAX_FIGHTERS) {
     throw new Error('Перехоплювачів уже ' + MAX_FIGHTERS + ': більше не буває');
   }
   const id = Math.max(...state.fighters.map((f) => f.id)) + 1;
-  const f: Fighter = { id, region, hp: FIGHTER_MAX_HP, pos: hangarPos(region, geo), status: 'на базі', targetId: null };
+  const f: Fighter = {
+    id,
+    region,
+    hp: FIGHTER_MAX_HP,
+    pos: hangarPos(region, geo),
+    status: 'на базі',
+    targetId: null,
+    pilot: newPilot(state.seed, id),
+  };
   state.fighters.push(f);
   return f;
 }
@@ -206,7 +274,7 @@ export function addFighter(state: InterceptState, geo: GeoState, region: RegionI
 // миттєве, у будь-який регіон (і той, що вийшов); у ангарі може стояти кілька перехоплювачів.
 export function assignFighter(state: InterceptState, geo: GeoState, fighterId: number, region: RegionId): void {
   const f = fighterById(state, fighterId);
-  if (f.status !== 'на базі') {
+  if (!atBase(f)) {
     throw new RuleError('assign.away');
   }
   if (f.region === region) {
@@ -234,10 +302,10 @@ function markShotDown(geo: GeoState, probeId: string): void {
 // п19.3: fighterId — обраний перехоплювач (без нього — перший); погоня стартує з його ангара.
 export function startIntercept(state: InterceptState, geo: GeoState, probeId: string, fighterId?: number): void {
   const f = fighterById(state, fighterId);
-  if (f.status !== 'на базі') {
+  if (!atBase(f)) {
     throw new RuleError('chase.away', { region: f.region }, { where: baseWhere(f) });
   }
-  if (f.hp < FIGHTER_MAX_HP) {
+  if (f.hp < fighterMaxHp(f)) {
     throw new RuleError('chase.damaged');
   }
   const probe = geo.probes.find((u) => u.id === probeId);
@@ -366,12 +434,16 @@ export function interceptRound(
     return;
   }
   const p = RANGE_PROFILES[choice];
-  const fighterHit = state.rng() < p.fighterHitChance;
-  const probeHit = state.rng() < p.probeHitChance;
+  const odds = pilotOdds(p, pilotRank(f.pilot.downed));
+  const fighterHit = state.rng() < odds.fighterHitChance;
+  const probeHit = state.rng() < odds.probeHitChance;
   // П11.3 (ADR-0058): бонус модуля додається ПІСЛЯ кидка урону — споживання
-  // rng те саме, що й без модуля (промах — 0, як і раніше).
+  // rng те саме, що й без модуля (промах — 0, як і раніше). п59.2: так само й бонус «Легенди».
   const fighterDamage = fighterHit
-    ? p.fighterDamage[0] + Math.floor(state.rng() * (p.fighterDamage[1] - p.fighterDamage[0] + 1)) + (f.gunModule ? GUN_MODULE_DAMAGE : 0)
+    ? p.fighterDamage[0] +
+      Math.floor(state.rng() * (p.fighterDamage[1] - p.fighterDamage[0] + 1)) +
+      (f.gunModule ? GUN_MODULE_DAMAGE : 0) +
+      odds.damageBonus
     : 0;
   const probeDamage = probeHit ? p.probeDamage[0] + Math.floor(state.rng() * (p.probeDamage[1] - p.probeDamage[0] + 1)) : 0;
   state.probeHp[probe.id] = Math.max(0, (state.probeHp[probe.id] ?? 0) - fighterDamage);
@@ -389,6 +461,7 @@ export function interceptRound(
   });
   if (state.probeHp[probe.id] === 0) {
     geoLog(state, geo, { type: 'probe_shot_down', probeId: probe.id, pos: { ...probe.pos }, minute: geo.minute, ...tag(state, f) });
+    f.pilot.downed += 1; // п59.2 (ADR-0314 п. 1): досвід пілота — лише за збиті зонди
     markShotDown(geo, probe.id);
     returnToBase(state, geo, f);
     // П7.6: премія за збиття у повітрі — одразу після бою (економічна крива П7.6, ADR-0021).
@@ -415,6 +488,16 @@ export function interceptRound(
       startRepair(state, geo, econ, f.id);
     }
   }
+}
+
+// п59.2 (ADR-0314 п. 2, 15): пороги раунду зі званням пілота — кидки ті самі й у тому самому порядку, змінюються
+// лише пороги порівняння й доданок урону після кидка (як гарматний модуль). Курсант — профіль дистанції як є.
+export function pilotOdds(p: RangeProfile, rank: number): { fighterHitChance: number; probeHitChance: number; damageBonus: number } {
+  return {
+    fighterHitChance: rank >= 1 ? Math.min(1, p.fighterHitChance + PILOT_HIT_BONUS) : p.fighterHitChance,
+    probeHitChance: rank >= 2 ? Math.max(PILOT_PROBE_HIT_MIN, p.probeHitChance - PILOT_EVADE_BONUS) : p.probeHitChance,
+    damageBonus: rank >= 3 ? PILOT_DAMAGE_BONUS : 0,
+  };
 }
 
 // Т.26 (ADR-0090): чи доведе оплата ремонту партію до банкрутства — боєготових
@@ -449,10 +532,10 @@ function returnToBase(state: InterceptState, geo: GeoState, f: Fighter): void {
 // п19.3: ремонт — на кожен перехоплювач окремо, в його ангарі; без fighterId — перший.
 export function startRepair(state: InterceptState, geo: GeoState, econ: EconomyState, fighterId?: number): void {
   const f = fighterById(state, fighterId);
-  if (f.status !== 'на базі') {
+  if (!atBase(f)) {
     throw new RuleError('repair.away', { region: f.region }, { where: baseWhere(f) });
   }
-  if (f.hp >= FIGHTER_MAX_HP) {
+  if (f.hp >= fighterMaxHp(f)) {
     throw new RuleError('repair.none');
   }
   spend(econ, FIGHTER_REPAIR_COST); // П7.4: гроші + тіки, патерн лікарні (ADR-0021)
@@ -468,7 +551,7 @@ export function repairTick(state: InterceptState, geo: GeoState): void {
     if (f.status !== 'ремонт') continue;
     f.repairTicksLeft! -= 1;
     if (f.repairTicksLeft! <= 0) {
-      f.hp = FIGHTER_MAX_HP;
+      f.hp = fighterMaxHp(f); // п59.2: з бронеплитами — 6, ціна й час ті самі (ADR-0314 п. 17)
       f.status = 'на базі';
       delete f.repairTicksLeft;
       geoLog(state, geo, { type: 'fighter_repair_done', minute: geo.minute, ...tag(state, f) });

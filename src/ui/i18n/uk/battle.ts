@@ -26,6 +26,7 @@ export const BATTLE_UK = {
     other: '+{n} слотів лабораторії техномагії ({from} → {to})',
   },
   'fx.gunModule': '+{n} пошкодження за раунд повітряного бою',
+  'fx.armorPlates': '+{n} HP перехоплювача',
   'fx.squad': {
     one: 'Загін — {n} боєць замість {prev}',
     few: 'Загін — {n} бійці замість {prev}',

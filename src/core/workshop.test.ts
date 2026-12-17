@@ -549,6 +549,7 @@ describe('цех: Т.12 — зняття саме того предмета, щ�
       jammer: { name: 'Глушник', cost: 50, ticks: 16 },
       smoke: { name: 'Димова шашка', cost: 30, ticks: 12, trophies: { demon: 1 }, brewed: true },
       'gun-module': { name: 'Гарматний модуль перехоплювача', cost: 80, ticks: 32 },
+      'armor-plates': { name: 'Бронеплити', cost: 80, ticks: 32, unlockedBy: 'armor' }, // п59.2 (ADR-0314 п. 4)
       'breach-charge': { name: 'Пробивний заряд', cost: 50, ticks: 16, unlockedBy: 'rift-anatomy', trophies: { hound: 1 } },
       // п20.4 (ADR-0165 п. 12, ADR-0168): вироби зброї
       shotgun: { name: 'Дробовик «Шквал»', cost: 60, ticks: 16 },

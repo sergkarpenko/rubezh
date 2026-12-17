@@ -14,7 +14,7 @@ import { incidentWord } from './incidents-panel';
 import { THREAT_BATTLE_LOST, THREAT_HEART_LOST, THREAT_PER_EXTRA_TURN, ngThreatShown, type CampaignState } from '../core/campaign'; // п30.6 (ADR-0251); п30.7 — вилазка
 import type { GeoEvent } from '../core/geo';
 import { missionTargets } from '../core/geo';
-import { FIGHTER_MAX_HP, FIGHTER_REPAIR_COST } from '../core/intercept';
+import { fighterMaxHp, FIGHTER_REPAIR_COST } from '../core/intercept';
 import type { EconomyEvent } from '../core/economy';
 // П11.6 (ADR-0058): події науки і «Кузні» → журнал (категорія «База»).
 import type { ResearchEvent } from '../core/research';
@@ -445,7 +445,7 @@ export function createJournal(deps: JournalDeps): Journal {
   function maybeHints(p: Party): void {
     // «Можна перехопити»: виявлений НЛО у повітрі + боєготовий винищувач (п19.4: будь-який)
     if (
-      p.intercept.fighters.some((f) => f.status === 'на базі' && f.hp === FIGHTER_MAX_HP) &&
+      p.intercept.fighters.some((f) => f.status === 'на базі' && f.hp === fighterMaxHp(f)) &&
       p.geo.probes.some((u) => u.detected && u.status === 'летить')
     ) {
       if (claimHint(p.hints, 'intercept')) {
@@ -1062,6 +1062,10 @@ export function workshopEventText(
       return { text: tr('gj.gunOn', { num: num(e) }), cls: '' };
     case 'gun_module_removed':
       return { text: tr('gj.gunOff', { num: num(e) }), cls: '' };
+    case 'armor_plates_installed': // п59.2 (ADR-0314 п. 4)
+      return { text: tr('gj.platesOn', { num: num(e) }), cls: '' };
+    case 'armor_plates_removed':
+      return { text: tr('gj.platesOff', { num: num(e) }), cls: '' };
     // п19.3 (ADR-0161; рішення власника «А. З ангаром»)
     case 'interceptor_order':
       return { text: tr('gj.icOrder', { region: regionName(e.region), time: ticksText(e.ticks) }), cls: '' };

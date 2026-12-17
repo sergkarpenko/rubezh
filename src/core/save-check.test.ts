@@ -53,8 +53,10 @@ describe('п53.8: сейв кожної версії без псування з�
 
 describe('п53.8: обгортка сейва', () => {
   it('версія — ціле 1..чинна', () => {
-    for (const version of [0, 9, 1.5, '8', null])
-      expect(() => load({ ...save(8), version })).toThrow('Невідома версія збереження: ' + String(version) + ' (очікується 8)');
+    for (const version of [0, SAVE_VERSION + 1, 1.5, String(SAVE_VERSION), null])
+      expect(() => load({ ...save(SAVE_VERSION), version })).toThrow(
+        'Невідома версія збереження: ' + String(version) + ' (очікується ' + SAVE_VERSION + ')'
+      );
   });
 
   it('кампанія — об’єкт; з v3 — обов’язкова, у v1–v2 без неї — «триває» і «норма»', () => {

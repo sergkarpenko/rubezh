@@ -53,7 +53,8 @@ import {
   careerOf,
 } from './squad';
 import {
-  FIGHTER_MAX_HP,
+  atBase,
+  fighterMaxHp,
   FIGHTER_REPAIR_COST,
   MAX_FIGHTERS,
   fighterInBattle,
@@ -159,6 +160,7 @@ import {
   equipWeapon,
   fitWeaponMod,
   installGunModule,
+  installArmorPlates,
   interceptorCount,
   itemUnlocked,
   orderInterceptor,
@@ -341,7 +343,7 @@ export const CAMPAIGN_POLICY: PartyBotPolicy = {
     'weapon-mods',
     'jet',
   ],
-  workshopOrders: ['armor', 'light-armor', 'breach-charge', 'jammer'],
+  workshopOrders: ['armor', 'light-armor', 'breach-charge', 'jammer', 'armor-plates'], // п59.2: бронеплити — останніми
   equip: true,
   fireScientistsWhenDone: true,
   reserveTrophies: true,
@@ -547,8 +549,8 @@ export function partyBotInterceptStep(party: Party, policy: InterceptPolicy): vo
   const ic = party.intercept;
   const fighters = [...ic.fighters];
   const inBattle = fighterInBattle(ic);
-  const damaged = fighters.filter((f) => f.status === 'на базі' && f.hp < FIGHTER_MAX_HP && !f.repairTicksLeft);
-  const ready = fighters.filter((f) => f.status === 'на базі' && f.hp === FIGHTER_MAX_HP);
+  const damaged = fighters.filter((f) => atBase(f) && f.hp < fighterMaxHp(f) && !f.repairTicksLeft);
+  const ready = fighters.filter((f) => atBase(f) && f.hp === fighterMaxHp(f));
   if (inBattle && ic.activeProbeId) botRound(party, policy, inBattle);
   for (const f of damaged) {
     // Пошкоджений без ремонту: платимо одразу, як лише є гроші (X-COM досвід, ADR-0021).
@@ -634,6 +636,12 @@ function workshopDeficit(party: Party, policy: PartyBotPolicy, id: BotItemId): n
     const lackingModule = party.intercept.fighters.filter((f) => !f.gunModule).length;
     const supplyModule = party.workshop.store['gun-module'] + party.workshop.queue.filter((o) => o.id === 'gun-module').length;
     return Math.max(0, lackingModule - supplyModule);
+  }
+  if (id === 'armor-plates') {
+    // п59.2 (ADR-0314 п. 12): бронеплити — як гарматний модуль: по одних на машину без них, мінус склад і черга
+    const lacking = party.intercept.fighters.filter((f) => !f.armorPlates).length;
+    const supply = party.workshop.store['armor-plates'] + party.workshop.queue.filter((o) => o.id === 'armor-plates').length;
+    return Math.max(0, lacking - supply);
   }
   const key: keyof SoldierEquipment = soldierEquipKey(id);
   const lacking = readySoldiers(party.roster).filter((s) => !equipmentOf(party.workshop, s.id)?.[key]).length;
@@ -721,7 +729,8 @@ function soldierEquipKey(id: BotItemId): 'armor' | 'light' | 'optics' | 'medkit'
     case 'breach-charge':
       return 'charge'; // п18.2; замовляє політика кампанії (п18.6, CAMPAIGN_POLICY)
     case 'gun-module':
-      throw new Error('Гарматний модуль перехоплювача — озброєння перехоплювача, ключ екіпірування оперативника недосяжний');
+    case 'armor-plates': // п59.2
+      throw new Error('Модуль перехоплювача — на машині, ключ екіпірування оперативника недосяжний');
     case 'stim':
     case 'shield':
     case 'elixir':
@@ -865,7 +874,12 @@ export function partyBotScienceStep(party: Party, policy: PartyBotPolicy): void 
   // 5) гарматний модуль: зі складу на перехоплювач, лише в ангарі (ADR-0058); п19.6 — за id.
   for (const f of party.intercept.fighters) {
     if (party.workshop.store['gun-module'] <= 0) break;
-    if (f.status === 'на базі' && !f.gunModule) installGunModule(party.workshop, party.intercept, f.id);
+    if (atBase(f) && !f.gunModule) installGunModule(party.workshop, party.intercept, f.id);
+  }
+  // 6) п59.2 (ADR-0314 п. 12): бронеплити — так само, зі складу на машину в ангарі.
+  for (const f of party.intercept.fighters) {
+    if (party.workshop.store['armor-plates'] <= 0) break;
+    if (atBase(f) && !f.armorPlates) installArmorPlates(party.workshop, party.intercept, f.id);
   }
 }
 

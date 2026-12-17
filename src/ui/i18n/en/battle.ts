@@ -22,6 +22,7 @@ export const BATTLE_EN: Dict<typeof BATTLE_UK> = {
     other: '+{n} technomagic lab slots ({from} → {to})',
   },
   'fx.gunModule': '+{n} damage per air combat round',
+  'fx.armorPlates': '+{n} interceptor HP',
   'fx.squad': {
     one: 'Squad — {n} fighter instead of {prev}',
     other: 'Squad — {n} fighters instead of {prev}',

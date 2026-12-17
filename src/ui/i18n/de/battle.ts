@@ -22,6 +22,7 @@ export const BATTLE_DE: Dict<typeof BATTLE_UK> = {
     other: '+{n} Plätze im Technomagie-Labor ({from} → {to})',
   },
   'fx.gunModule': '+{n} Schaden pro Luftkampfrunde',
+  'fx.armorPlates': '+{n} HP des Abfangjägers',
   'fx.squad': {
     one: 'Trupp — {n} Kämpfer statt {prev}',
     other: 'Trupp — {n} Kämpfer statt {prev}',

@@ -42,7 +42,8 @@ import {
 import { createEconomy, type EconomyEvent, type EconomyState } from './economy';
 import {
   createIntercept,
-  FIGHTER_MAX_HP,
+  newPilot,
+  fighterMaxHp,
   FIGHTER_REPAIR_TICKS,
   interceptRngState,
   MAX_FIGHTERS,
@@ -117,7 +118,10 @@ import {
 } from './workshop';
 import { createStory, migratedStory, storyCard, type StoryEntry, type StoryState } from './story';
 
-export const SAVE_VERSION = 8;
+// п59.2 (ADR-0314 п. 10, 18): v9 — пілот при кожному перехоплювачі й бронеплити; сейви v1–v8 — пілоти-курсанти (pilotsV9).
+export const SAVE_VERSION = 9;
+// п27.2 (ADR-0220 п. 9, ADR-0221): сейв v8 (Фази 27–58) — сюжетні картки й решта полів чинного формату, без пілотів.
+export const SAVE_VERSION_V8 = 8;
 // п27.2 (ADR-0220 п. 9, ADR-0221): сейв v7 (Фази 25–26) вантажиться без черги карток — пройдені віхи показані.
 export const SAVE_VERSION_V7 = 7;
 // п25.2 (ADR-0207 п. 14, ADR-0208): сейв v6 (Фази 23–24) вантажиться з модулями на типових місцях плану.
@@ -394,7 +398,7 @@ interface EconSave {
 interface InterceptSave {
   rngState: number;
   fighter?: Omit<Fighter, 'id' | 'region'> & Partial<Pick<Fighter, 'id' | 'region'>>;
-  fighters?: Fighter[];
+  fighters?: Fighter[]; // п59.2: `pilot` і `armorPlates` — з v9; у v4–v8 їх немає (pilotsV9)
   probeHp: Record<string, number>;
   activeProbeId: string | null;
   round: number;
@@ -823,12 +827,36 @@ function basePlanV7(d: SaveData): SaveData {
 function storyV8(d: SaveData): SaveData {
   const state = { ...d.state };
   delete state.story;
-  return { ...d, version: SAVE_VERSION, state };
+  return { ...d, version: SAVE_VERSION_V8, state };
 }
 
-export const SAVE_MIGRATIONS: readonly Migration[] = [careersV2, threatV3, regionsV4, branchesV5, incidentsV6, basePlanV7, storyV8];
+// v8 → v9 (п59.2, ADR-0314 п. 18, EARS 3): кожен перехоплювач — з пілотом-курсантом без збитих (позивний — від сіду й id
+// машини, як у нової партії); бронеплит у v1–v8 не було — поле, якщо є, не читається (HP понад 4 — помилка перевірки).
+function pilotsV9(d: SaveData): SaveData {
+  const sv = d.state.intercept;
+  if (sv === undefined) return { ...d, version: SAVE_VERSION };
+  const fighters = (sv.fighters ?? [oneFighter(sv)]).map((f) => {
+    const next: Fighter = { ...f, pos: { ...f.pos }, pilot: newPilot(d.seed, f.id) };
+    delete next.armorPlates;
+    return next;
+  });
+  const intercept: InterceptSave = { ...sv, fighters };
+  delete intercept.fighter; // v4 до п19.3 — один перехоплювач без переліку (oneFighter)
+  return { ...d, version: SAVE_VERSION, state: { ...d.state, intercept } };
+}
 
-// Дані будь-якої відомої версії — у формат v8 (крім `story` старших сейвів, див. storyV8).
+export const SAVE_MIGRATIONS: readonly Migration[] = [
+  careersV2,
+  threatV3,
+  regionsV4,
+  branchesV5,
+  incidentsV6,
+  basePlanV7,
+  storyV8,
+  pilotsV9,
+];
+
+// Дані будь-якої відомої версії — у формат v9 (крім `story` сейвів до v8, див. storyV8).
 export function migrateSave(data: SaveData): SaveData {
   return SAVE_MIGRATIONS.slice(data.version - 1).reduce((d, step) => step(d), data);
 }
@@ -863,7 +891,7 @@ const SINCE = {
   branches: SAVE_VERSION_V5, // п22.2: гілки кар'єри
   incidents: SAVE_VERSION_V6, // п23.4: інциденти
   basePlan: SAVE_VERSION_V7, // п25.2: план бази замість модулів
-  current: SAVE_VERSION, // п27.2 і далі: сюжетні картки, друга й третя мета, союзники, доктрина, «Зрада», облога, НГ+, пари інцидентів
+  current: SAVE_VERSION_V8, // п27.2 і далі (пілоти v9 — pilotsV9 переписує завжди): сюжетні картки, друга й третя мета, союзники, доктрина, «Зрада», облога, НГ+, пари інцидентів
 } as const;
 
 // Обгортка (версія, сід, мітка часу) і поля, які читають і кроки міграції, і чинний формат: геостан, ростер, кампанія.
@@ -1009,7 +1037,7 @@ function checkCurrent(st: Rec, withStory: boolean): void {
     (ic === null ||
       !isInt(at(ic, 'rngState')) ||
       (fighters !== undefined
-        ? !validFighters(fighters) ||
+        ? !validFighters(fighters, true) ||
           // аудит PR #522: «бій» у переліку ⇔ активний зонд бою
           (fighters as Fighter[]).some((f) => f.status === 'бій') !== (at(ic, 'activeProbeId') != null)
         : !isObj(at(ic, 'fighter'))))
@@ -1150,7 +1178,7 @@ function loadSave(json: string): SaveData {
   const { version, st, data } = readSave(json);
   if (version < SINCE.current) checkSource(version, st);
   const current = migrateSave(data);
-  checkCurrent(current.state, version === SAVE_VERSION);
+  checkCurrent(current.state, version >= SINCE.current);
   return current;
 }
 
@@ -1192,14 +1220,22 @@ function copyModded(
 // п19.3 (ADR-0161): перелік перехоплювачів — 1..MAX_FIGHTERS, id цілі за зростанням, відомий
 // регіон і стан, HP 0..макс., у бою — не більше одного.
 const FIGHTER_STATUSES: readonly string[] = ['на базі', 'погоня', 'бій', 'ремонт'];
-function validFighters(list: unknown): boolean {
+// п59.2 (ADR-0314 п. 10): у чинному форматі (`withPilot`) — пілот з позивним і цілим числом збитих ≥ 0, бронеплити — так чи
+// відсутні; HP — до найбільшого машини (з бронеплитами — 6).
+function validPilot(p: unknown): boolean {
+  const callsign = at(p, 'callsign');
+  const downed = at(p, 'downed');
+  return typeof callsign === 'string' && callsign.length > 0 && isInt(downed) && downed >= 0;
+}
+function validFighters(list: unknown, withPilot = false): boolean {
   if (!Array.isArray(list) || list.length < 1 || list.length > MAX_FIGHTERS) return false;
   let prev = 0;
   for (const f of list as (Fighter | null)[]) {
     if (f === null || typeof f !== 'object' || !Number.isInteger(f.id) || f.id <= prev || f.id > MAX_FIGHTERS) return false;
     if (!(REGION_IDS as readonly string[]).includes(f.region) || !FIGHTER_STATUSES.includes(f.status)) return false;
+    if (withPilot && (!validPilot(f.pilot) || ![undefined, true].includes(f.armorPlates))) return false;
     const pos = f.pos as Vec2 | null; // п53.3: з диска — і null
-    if (!Number.isInteger(f.hp) || f.hp < 0 || f.hp > FIGHTER_MAX_HP || pos === null || typeof pos !== 'object') return false;
+    if (!Number.isInteger(f.hp) || f.hp < 0 || f.hp > fighterMaxHp(f) || pos === null || typeof pos !== 'object') return false;
     // аудит Vibe PR #522: клітинка — цілі в межах світу; лічильник ремонту — лише в ремонті, 1..16
     if (!Number.isInteger(pos.x) || !Number.isInteger(pos.y) || pos.x < 0 || pos.y < 0 || pos.x >= WORLD_W || pos.y >= WORLD_H)
       return false;
@@ -1404,7 +1440,7 @@ export function deserializeParty(json: string): Party {
   // П7.4 (ADR-0032): відсутнє поле intercept (старі сейви) = боєготовий на базі;
   // rng відновлюється з позиції потоку mulberry32 — бій продовжується байт-у-байт.
   const sv = data.state.intercept;
-  const ic = sv !== undefined ? createIntercept({ rng: mulberry32(sv.rngState) }) : createIntercept(data.seed);
+  const ic = sv !== undefined ? createIntercept({ rng: mulberry32(sv.rngState), seed: data.seed }) : createIntercept(data.seed);
   if (sv !== undefined) {
     // п19.3 (ADR-0161): перелік; сейв v4 до п19.3 — один перехоплювач (oneFighter; v1–v3 — у regionsV4)
     ic.fighters = sv.fighters ? sv.fighters.map((f) => ({ ...f, pos: { ...f.pos } })) : [oneFighter(sv)];
