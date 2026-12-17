@@ -124,7 +124,7 @@ describe('п55.7: перенесення текстів у живу розміт
   it('index.html: кожне місце таблиці знайдено; українською — дослівно текст розмітки, яку не змінено', () => {
     document.body.innerHTML = htmlRaw.match(/<body[^>]*>([\s\S]*)<\/body>/)![1]!;
     const before = document.body.innerHTML;
-    expect(STATIC_TEXTS).toHaveLength(70);
+    expect(STATIC_TEXTS).toHaveLength(71);
     const read = (sel: string, spot: string): string | null => {
       const n = document.querySelector(sel);
       if (n === null) return null;

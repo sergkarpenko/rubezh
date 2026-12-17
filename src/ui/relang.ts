@@ -96,6 +96,7 @@ export const STATIC_TEXTS: readonly (readonly [string, Key, Spot])[] = [
   ['#bctx-kind', 'shell.bctxKind', 'label'],
   ['#bctx-time', 'shell.bctxTime', 'label'],
   ['#bctx-turn', 'shell.bctxTurn', 'label'],
+  ['#btn-blog', 'shell.journal', 'text'],
   ['#bsquad', 'shell.squad', 'aria'],
   ['#benemy', 'shell.enemy', 'aria'],
   ['#bfit', 'shell.fit', 'text'],

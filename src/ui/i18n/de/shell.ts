@@ -51,6 +51,7 @@ export const SHELL_DE: Dict<typeof SHELL_UK> = {
   'shell.collapse': 'Zuklappen',
   'shell.expandTitle': 'Protokoll aufklappen: alle Einträge und Filter',
   'shell.closeJournal': 'Protokoll schließen',
+  'shell.logHeight': 'Protokollhöhe: ziehen oder Pfeiltasten',
   'shell.logAll': 'Alle',
   'shell.logGeo': 'Geoszene',
   'shell.logEcon': 'Wirtschaft',

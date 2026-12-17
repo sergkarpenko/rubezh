@@ -269,9 +269,15 @@ async function expectIcons(page: Page, selector: string, size: number, count: nu
   }
 }
 
+// п58.3 (ADR-0307 п. 3): місце висувної панелі журналу над полем ставить ResizeObserver — після setViewportSize два кадри
+async function nextFrames(page: Page): Promise<void> {
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+}
+
 // Т.120 (кандидат 115): бій на телефоні. Вертикально — плитки під полем, поле з плитками вміщується
 // у вікно; горизонтально — поле у висоту вікна, плитки поруч; шапка в бою не липне.
 async function expectPhoneBattle(page: Page, label: string, minField: number, portrait: boolean): Promise<void> {
+  await nextFrames(page); // п58.3: місце висувної панелі журналу — після зміни вікна
   const m = await page.evaluate(() => {
     const box = (id: string) => document.getElementById(id)!.getBoundingClientRect();
     const field = box('battle');
@@ -349,6 +355,7 @@ async function expectBattleColumn(page: Page, label: string): Promise<void> {
 // Т.32: бій у межах вікна — поле, плитки дій, підказка і журнал видно без
 // прокрутки; minField — найменша сторона поля для цього розміру вікна.
 async function expectBattleFits(page: Page, label: string, minField: number): Promise<void> {
+  await nextFrames(page); // п58.3: місце висувної панелі журналу — після зміни вікна
   const m = await page.evaluate(() => {
     const box = (id: string) => document.getElementById(id)!.getBoundingClientRect();
     const focus = document.getElementById('focus')!;
@@ -3375,7 +3382,8 @@ for (const win of [
       await expect(page.locator('#journal'), `${label}: у бою журнал видно`).toBeVisible();
       await expect(page.locator('#log'), `${label}: у бою стрічка журналу у вікні`).toBeInViewport();
       const active = await page.evaluate(() => document.activeElement?.id ?? '');
-      expect(['btn-log-expand', 'btn-menu'], `${label}: у бою фокус — на журналі чи «Меню»`).toContain(active);
+      // п58.3: поза колонкою журналу пункт відкриває висувну панель — фокус на її «✕»
+      expect(['btn-log-expand', 'btn-menu', 'blog-close'], `${label}: у бою фокус — на журналі чи «Меню»`).toContain(active);
       expect(errors).toEqual([]);
     });
   });
@@ -3925,6 +3933,8 @@ test.describe('п24.3: масштаб поля пальцем — 390 × 844', (
     // годинник Playwright (час іде як звичайно): подвійний тап — на паузі годинника, щоб пара тапів не розійшлась
     // понад 300 мс на повільному раннері (CI: клік першого тапу перемальовує сторінку)
     await page.clock.install();
+    // п58.3 (ADR-0307 п. 3): висувна панель журналу лягає на низ поля — тут жести по всьому полю, панель схована
+    await page.addInitScript(() => localStorage.setItem('rubezh.settings.battleLog', '{"open":false,"frac":0}'));
     await page.goto('./');
     const helpClose = page.locator('#btn-help-close');
     if (await helpClose.isVisible()) await helpClose.tap();

@@ -50,6 +50,7 @@ export const SHELL_EN: Dict<typeof SHELL_UK> = {
   'shell.collapse': 'Collapse',
   'shell.expandTitle': 'Expand the log: all entries and filters',
   'shell.closeJournal': 'Close the log',
+  'shell.logHeight': 'Log height: drag or use the arrow keys',
   'shell.logAll': 'All',
   'shell.logGeo': 'Geoscape',
   'shell.logEcon': 'Economy',

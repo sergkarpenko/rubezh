@@ -9,6 +9,7 @@ import type { Party } from '../core/save';
 import type { BaseView } from './base-view';
 import type { GeoTabs } from './geo-tabs';
 import type { LogBadge } from './log-badge';
+import type { BattleLog } from './battle-log';
 import type { StepTarget } from './next-step';
 import type { Screens } from './screens';
 import type { StopBanner } from './stop-banner';
@@ -35,6 +36,7 @@ export interface AppState {
   // п28.2: вкладок статус-колонки «Загін · Вузол» немає (ADR-0229).
   geoTabs: GeoTabs | null; // п24.4 (ADR-0203): смуга вкладок геосцени на дотику
   stopBanner: StopBanner | null; // Т.414 (ADR-0280): плашка зупинки часу під шапкою
+  battleLog: BattleLog | null; // п58.3 (ADR-0307 п. 3): висувна панель журналу в бою
   logBadge: LogBadge | null; // Т.268 (ADR-0219), п28.2 (ADR-0229), п39.3: журнал поза боєм — з «Меню»
   baseView: BaseView | null; // п25.3 (ADR-0209): картина бази «Місто · База» і вкладка «Вузол»
   stepTarget: StepTarget | null; // Т.79: ціль рядка «Наступний крок» з останнього renderAll
@@ -58,6 +60,7 @@ export function createAppState(): AppState {
     topbarOpener: null,
     geoTabs: null,
     stopBanner: null,
+    battleLog: null,
     logBadge: null,
     baseView: null,
     stepTarget: null,

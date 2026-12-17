@@ -111,6 +111,7 @@ export interface Journal {
   battleLine(text: string, cls?: string): void; // п52.2: рядок початку бою (висадка, виводки, погода) — у плитку бою
   endBattle(s: BattleSummary): void; // п52.2: бій скінчився — плитка бою з підсумком, постріли згорнуто
   setFilter(f: LogFilter): void; // перемикання вкладки-фільтра
+  filter(): LogFilter; // п58.3: поточний фільтр (бій вмикає «Бій» і повертає цей)
   drainGeo(): void; // нові geo-події → журнал (+ анімації перехоплення)
   drainEcon(): void; // нові події економіки → журнал
   drainBattle(): void; // нові події бою → журнал
@@ -573,6 +574,7 @@ export function createJournal(deps: JournalDeps): Journal {
     battleLine,
     endBattle,
     setFilter: setLogFilter,
+    filter: () => logFilter,
     drainGeo: drainGeoLog,
     drainBattle: drainBattleLog,
     drainEcon: drainEconLog,

@@ -324,7 +324,6 @@ button.research.step-target {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       'focus'
-      'journal'
       'status';
     padding: 4px 8px;
   }

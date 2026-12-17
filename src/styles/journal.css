@@ -258,3 +258,127 @@
   padding: 4px 10px;
   font-size: 12px;
 }
+/* п58.3 (Т.570, ADR-0307 п. 3, 8, 9; варіант А): журнал у бою поза колонкою ≥ 1280 px і 8:5 — висувна панель знизу
+   поверх поля (src/ui/battle-log.ts переносить #journal у #battle-stage і ставить top / left / width / height): ручка
+   висоти вгорі, у рядку — фільтри (гортаються вбік) і «✕», нижче — записи. Заголовка і «Розгорнути» в панелі немає —
+   її відкриває кнопка «Журнал» у стрічці бою (#btn-blog) */
+#blog-grip,
+#blog-close,
+#btn-blog {
+  display: none;
+}
+body.blog-panel #btn-blog {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 12px;
+  font-size: 12px;
+}
+body.blog-panel #btn-blog[aria-expanded='true'] {
+  border-color: rgb(var(--accent));
+  box-shadow: 0 0 10px rgb(var(--accent) / 0.35);
+}
+#layout.in-battle #battle-stage > #journal {
+  display: none;
+}
+#layout.in-battle #battle-stage > #journal.blog-open {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-areas:
+    'grip grip'
+    'tabs close'
+    'log log';
+  gap: 2px 6px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 6px 6px;
+  border-width: 1px;
+  border-image: none;
+  border-style: solid;
+  border-color: rgb(var(--accent) / 0.7);
+  border-radius: 10px 10px 0 0;
+  background: rgb(var(--nk-19) / 0.96);
+  box-shadow: 0 -6px 18px rgb(0 0 0 / 0.45);
+}
+#layout.in-battle #battle-stage > #journal h2,
+#layout.in-battle #battle-stage > #journal #btn-log-expand {
+  display: none;
+}
+#layout.in-battle #battle-stage > #journal #blog-grip {
+  display: block;
+  grid-area: grip;
+  position: relative;
+  height: 22px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+#blog-grip::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: calc(50% - 28px);
+  width: 56px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgb(var(--accent) / 0.8);
+}
+#journal.blog-drag #blog-grip::before,
+#blog-grip:focus-visible::before {
+  background: rgb(var(--accent));
+  box-shadow: 0 0 8px rgb(var(--accent) / 0.8);
+}
+#layout.in-battle #battle-stage > #journal #blog-close {
+  display: block;
+  grid-area: close;
+  align-self: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 2px 8px;
+}
+#layout.in-battle #battle-stage > #journal #log-tabs {
+  display: flex;
+  grid-area: tabs;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+}
+#layout.in-battle #battle-stage > #journal #log {
+  grid-area: log;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* п58.3: низький альбом телефона (бій «поле на всю висоту», п24.2 / п34.4) — права колонка ≈ 106 px на 568 × 320:
+   «Журнал» — квадрат 44 px значком у правому верхньому куті стрічки бою (перша плашка звужується, рядка кнопка не додає —
+   загін 5 і 15 плиток лишаються у вікні, гейт п38.4); фільтри панелі — значками (назва — для зчитувача), щоб записи
+   лишались видно на найменшій висоті */
+@media (max-height: 480px) and (orientation: landscape) and (min-width: 560px) {
+  body.blog-panel #layout.in-battle #bctx {
+    position: relative;
+  }
+  body.blog-panel #layout.in-battle #bctx > .chip:first-child {
+    margin-right: 48px;
+  }
+  body.blog-panel #layout.in-battle #btn-blog {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+  body.blog-panel #btn-blog .blog-txt {
+    display: none;
+  }
+  #layout.in-battle #battle-stage > #journal #log-tabs button {
+    min-width: 44px;
+    padding: 4px;
+    font-size: 0;
+  }
+}
