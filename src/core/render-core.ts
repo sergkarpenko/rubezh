@@ -1081,6 +1081,10 @@ export class AnimEngine {
     this.queue.push(...anims);
     if (this.handle === null) this.handle = this.deps.schedule(this.frame);
   }
+  // #1015: прибрати з черги кадри, що вже не відповідають стану (активний теж — наступний стартує на своєму кадрі)
+  drop(stale: (a: Anim) => boolean): void {
+    this.queue = this.queue.filter((a) => !stale(a));
+  }
   cancel(): void {
     this.queue = [];
     this.prevFrame = null;

@@ -311,7 +311,8 @@ export function createPanels(deps: PanelsDeps): Panels {
       if (flyer?.fighter === fgt.id) continue;
       const at = waiting.get(fgt.id);
       const flying = fgt.status === 'погоня' || fgt.status === 'бій';
-      if (at !== undefined && flying) drawFighterSprite(ctx, { cx: at.x * GCELL + GCELL / 2, cy: at.y * GCELL + GCELL / 2 });
+      // #1015: кадр польоту в черзі (і дорога додому після бою) — машина на його старті; застарілі кадри знімає повернення
+      if (at !== undefined) drawFighterSprite(ctx, { cx: at.x * GCELL + GCELL / 2, cy: at.y * GCELL + GCELL / 2 });
       else if (flying) drawFighterSprite(ctx, { cx: fgt.pos.x * GCELL + GCELL / 2, cy: fgt.pos.y * GCELL + GCELL / 2 });
     }
 
