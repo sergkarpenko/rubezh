@@ -195,6 +195,8 @@ export const BASE_EN: Dict<typeof BASE_UK> = {
   'loadout.sr.armor': 'Armor:',
   'loadout.sr.items': 'Items:',
   'loadout.sr.empty': ' nothing in storage',
+  'loadout.pick': 'Squad {n} / {max} · tap to swap',
+  'loadout.pickFull': 'squad full — remove someone first',
   'loadout.deploy': 'Deploy squad',
   'loadout.deployTitle': 'Start the battle with this squad',
   'loadout.cancelTitle': 'Close without a battle · Esc',

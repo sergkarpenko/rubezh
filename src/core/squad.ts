@@ -128,6 +128,9 @@ export interface Roster {
   // п16.2 (ADR-0147): id оперативника → кар'єра (позивний, біографія, досвід,
   // роль). Окремо від Unit: юніт бою (і прибульці) кар'єри не має.
   careers: Record<string, SoldierCareer>;
+  // п58.2 (ADR-0307 п. 2, 6): id бійців загону, обраного гравцем при останній висадці; немає — гравець не обирав,
+  // загін типовий (missionSquad). Бот поле не читає і не пише.
+  pick?: string[];
 }
 
 export interface MissionAftermath {
@@ -220,6 +223,34 @@ export function missionSquad(roster: Roster, size: number = SQUAD_SPAWN.length):
     throw new RuleError(roster.soldiers.length === 0 ? 'squad.empty' : 'squad.wounded');
   }
   return squad;
+}
+
+// п58.2 (ADR-0307 п. 2, 6): загін з пам'яттю вибору гравця. Без вибору (pick немає чи порожній) — missionSquad.
+// Інакше — стільки бійців, скільки було обрано (не більше size): спершу обрані боєготові, вибулих (загиблих,
+// поранених) заміщують перші вільні боєготові згори ростеру. Порядок загону — порядок ростеру (висадка й ролі).
+export function chosenSquad(roster: Roster, size: number = SQUAD_SPAWN.length): Unit[] {
+  const pick = roster.pick;
+  if (pick === undefined || pick.length === 0) return missionSquad(roster, size);
+  missionSquad(roster, size); // ті самі помилки розміру й порожнього ростеру
+  const ready = readySoldiers(roster);
+  const want = Math.min(new Set(pick).size, size);
+  const kept = new Set(
+    ready
+      .filter((s) => pick.includes(s.id))
+      .slice(0, want)
+      .map((s) => s.id)
+  );
+  for (const s of ready) {
+    if (kept.size >= want) break;
+    kept.add(s.id);
+  }
+  return ready.filter((s) => kept.has(s.id));
+}
+
+// п58.2 (ADR-0307 п. 6): скільки бійців піде в бій — для прев'ю ворогів і попередження про банкрутство;
+// нікого боєготового — 0 (без помилки).
+export function chosenSquadSize(roster: Roster, size: number): number {
+  return readySoldiers(roster).length === 0 ? 0 : chosenSquad(roster, size).length;
 }
 
 // п53.3: кар'єра оперативника за id — запису може не бути (прибулець, загиблий, чужий id), тип це каже.

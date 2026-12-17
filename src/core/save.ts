@@ -296,6 +296,15 @@ interface RosterSave {
   hired: number;
   hospital: Record<string, number>;
   careers?: Record<string, SoldierCareer>; // п16.2: обов'язкове у v2, немає у v1
+  pick?: string[]; // п58.2 (ADR-0307 п. 6): загін, обраний гравцем; необов'язкове у v8 без нової версії (прецедент ADR-0168)
+}
+
+// п58.2 (ADR-0307 п. 2, 6): пам'ять вибору загону — як є, без повторів; id загиблих лишаються (їхнє число
+// каже chosenSquad, скільки бійців добрати на заміну — інакше сейв → завантаження міняв би загін; невідомі id
+// chosenSquad і так не бере). Порожньо чи немає поля — гравець не обирав: поле не пишеться.
+function copyPick(pick: readonly string[] | undefined): { pick?: string[] } {
+  const kept = [...new Set(pick ?? [])];
+  return kept.length > 0 ? { pick: kept } : {};
 }
 
 // п16.2 (ADR-0147): копія кар'єр у порядку ростеру — save → load → save дає
@@ -655,6 +664,7 @@ export function serializeParty(party: Party, savedAt: string = ''): string {
         hired: party.roster.hired,
         hospital: { ...party.roster.hospital },
         careers: copyCareers(party.roster.soldiers, party.roster.careers),
+        ...copyPick(party.roster.pick),
       },
       econ: {
         money: party.econ.money,
@@ -888,7 +898,14 @@ function readSave(json: string): { version: number; st: Rec; data: SaveData } {
     fail('Пошкоджені дані збереження: гео-стан');
   }
   const roster = st.roster;
-  if (!Array.isArray(at(roster, 'soldiers')) || !isInt(at(roster, 'hired')) || !isObj(at(roster, 'hospital'))) {
+  // п58.2 (ADR-0307 п. 6): вибір загону необов'язковий; якщо є — масив рядків (невідомі id не бере chosenSquad)
+  const pick = at(roster, 'pick');
+  if (
+    !Array.isArray(at(roster, 'soldiers')) ||
+    !isInt(at(roster, 'hired')) ||
+    !isObj(at(roster, 'hospital')) ||
+    (pick !== undefined && !(Array.isArray(pick) && pick.every((id) => typeof id === 'string')))
+  ) {
     fail('Пошкоджені дані збереження: ростер');
   }
   // П8.2 (ADR-0033): поле campaign опційне у v1–v2 — але якщо є, має бути об'єктом (аудит PR #514); п18.3: з v3 — обов'язкове
@@ -1414,6 +1431,7 @@ export function deserializeParty(json: string): Party {
       hired: data.state.roster.hired,
       hospital: { ...data.state.roster.hospital },
       careers: copyCareers(soldiers, data.state.roster.careers!), // п16.2: з v2 — обов'язкові (v1 — careersV2)
+      ...copyPick(data.state.roster.pick),
     },
     econ: {
       money: data.state.econ.money,

@@ -40,7 +40,7 @@ import { completeIncident, rewardTrophyMult } from '../src/core/incidents';
 import { completeMission, createMission, missionOutcome, textSeed, type Mission, type MissionOutcome } from '../src/core/mission';
 import { awardTrophies, radarRange, squadSize } from '../src/core/research';
 import { createParty, type Party } from '../src/core/save';
-import { applyMissionResult, chooseBranch, chooseRole, deployRoles, hospitalTick, missionSquad, readySoldiers } from '../src/core/squad';
+import { applyMissionResult, chooseBranch, chooseRole, deployRoles, hospitalTick, chosenSquad, readySoldiers } from '../src/core/squad';
 import { deployConsumables } from '../src/core/workshop';
 import { TURN_PLATE_DONE } from '../src/ui/battle-feedback';
 import { byGender } from '../src/ui/text';
@@ -245,7 +245,8 @@ export class CoreMirror {
   // --- бій: ті самі виклики ядра, що в src/ui/battle.ts та src/ui/input.ts ---
 
   launch(probeId: string): Mission {
-    const squad = missionSquad(this.party.roster, squadSize(this.party.research)); // п22.4: як start у src/ui/battle.ts
+    const squad = chosenSquad(this.party.roster, squadSize(this.party.research)); // п22.4, п58.2: як start у src/ui/battle.ts
+    if (this.party.roster.pick !== undefined) this.party.roster.pick = squad.map((s) => s.id); // п58.2: як start у battle.ts
     const roles = deployRoles(this.party.roster, squad); // п16.4: як launch у src/ui/battle.ts
     const items = deployConsumables(this.party.workshop, squad);
     const doctrine = deployDoctrine(this.party.campaign, squad, roles, items); // п30.3 (ADR-0248): як start у src/ui/battle.ts

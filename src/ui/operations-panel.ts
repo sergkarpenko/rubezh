@@ -18,7 +18,7 @@ import { FIGHTER_MAX_HP, hangarPos, startIntercept, type Fighter } from '../core
 import { REGION_IDS, regionOf, type RegionId } from '../core/regions';
 import { hirePrice, incidentBonus, missionBonus } from '../core/economy';
 import { squadSize } from '../core/research';
-import { missionRisksBankruptcy, readySoldiers } from '../core/squad';
+import { chosenSquadSize, missionRisksBankruptcy, readySoldiers } from '../core/squad';
 import { REWARD_TROPHY_MULT, type Incident, type IncidentReward, type IncidentType } from '../core/incidents';
 import { TRUST_INCIDENT_REWARD, TRUST_INCIDENT_WON } from '../core/regions';
 import { DEFENSE_TURNS, INCIDENT_ALIENS, extraEnemies, sabotageCharges } from '../core/mission';
@@ -187,7 +187,16 @@ const probeKind = (u: Probe): string => probeKindText(u.kind);
 // Т.24: останній загін, а на вербування бракує — попередження під рядком (місія зонда й інцидент).
 function riskWarn(party: Party): HTMLElement | null {
   const preset = party.campaign.preset;
-  if (!missionRisksBankruptcy(party.econ, party.roster, squadSize(party.research), preset, party.campaign.regions, hireCutPct(party.base)))
+  if (
+    !missionRisksBankruptcy(
+      party.econ,
+      party.roster,
+      chosenSquadSize(party.roster, squadSize(party.research)),
+      preset,
+      party.campaign.regions,
+      hireCutPct(party.base)
+    )
+  )
     return null;
   const warn = document.createElement('div');
   warn.className = 'mission-warn';
@@ -225,6 +234,7 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
   box.innerHTML = '';
   const busy = deps.inBattle() || deps.isGameOver();
   const ready = readySoldiers(party.roster).length;
+  const squadN = chosenSquadSize(party.roster, squadSize(party.research)); // п58.2 (ADR-0307 п. 6): вороги — за обраним загоном
   const append = (div: HTMLElement, btn: HTMLButtonElement | null, warn = false): void => {
     if (btn !== null) {
       div.appendChild(btn);
@@ -239,7 +249,7 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
   if (gateOpen(party)) {
     const btn = startButton('btn-gate', t('ops.gate.btn'), ready === 0 ? noReady() : null, busy, () => deps.launchGate());
     // п38.4 (ADR-0275 п. 5): число — як у бою (з надбавкою за п'ятого бійця і «Новою грою+»), а не стала 6
-    const enemies = gateEnemyCount(party, Math.min(ready, squadSize(party.research)));
+    const enemies = gateEnemyCount(party, squadN);
     append(withThumb(row('op-final', '◎', t('ops.gate.title'), t('ops.gate.meta', { n: enemies })), 'gate'), btn);
   }
   for (const target of secondTargets(party)) {
@@ -249,12 +259,7 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
       ? startButton('btn-heart', t('ops.heart.btn'), why, busy, () => deps.launchHeart())
       : startButton('btn-seal-' + target, t('ops.seal.btn', { region: regionName(target) }), why, busy, () => deps.launchSeal(target));
     const div = heart
-      ? row(
-          'op-final',
-          '◎',
-          t('ops.heart.title'),
-          t('ops.heart.meta', { n: heartEnemyCount(party, Math.min(ready, squadSize(party.research))) })
-        ) // п32.5: за пресетом; п38.4 (ADR-0275 п. 5): і з надбавкою за п'ятого бійця, як у бою
+      ? row('op-final', '◎', t('ops.heart.title'), t('ops.heart.meta', { n: heartEnemyCount(party, squadN) })) // п32.5: за пресетом; п38.4 (ADR-0275 п. 5): і з надбавкою за п'ятого бійця, як у бою
       : row('op-final', '◎', t('ops.seal.title', { region: regionName(target) }), t('ops.seal.meta'));
     append(withThumb(div, heart ? 'heart' : 'seal'), btn);
   }
@@ -266,14 +271,14 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
       deps.launchSortie()
     );
     // аудит PR #628: з надбавкою за п'ятого бійця (зграя трутнів — на одне місце складу)
-    const enemies = SORTIE_ENEMIES[n - 1] + extraEnemies(Math.min(ready, squadSize(party.research))) + bonusEnemies(party); // п33.2
+    const enemies = SORTIE_ENEMIES[n - 1] + extraEnemies(squadN) + bonusEnemies(party); // п33.2
     const meta = t('ops.sortie.meta', { n: enemies, limit: SORTIE_TURN_LIMIT });
     append(withThumb(row('op-final', '◎', t('ops.sortie.title', { n }), meta), 'sortie'), btn);
   }
   // п30.8 (ADR-0253): фінал третьої мети — Аватар Голосу і супровід (з надбавкою за п'ятого бійця)
   if (finaleOpen(party)) {
     const btn = startButton('btn-finale', t('ops.finale.btn'), ready === 0 ? noReady() : null, busy, () => deps.launchFinale());
-    const enemies = finaleEscort(party.campaign.preset) + extraEnemies(Math.min(ready, squadSize(party.research))) + bonusEnemies(party); // п33.2
+    const enemies = finaleEscort(party.campaign.preset) + extraEnemies(squadN) + bonusEnemies(party); // п33.2
     const meta = t('ops.finale.meta', { n: enemies, limit: SORTIE_TURN_LIMIT });
     append(withThumb(row('op-final', '◎', t('ops.finale.title'), meta), 'finale'), btn);
   }
@@ -310,11 +315,7 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
     append(withThumb(row('op-final last-stand', '◎', t('ops.lastStand.title'), meta), 'last-stand'), btn);
   }
   if (sg?.storm !== undefined && siegeActive(party.campaign)) {
-    const enemies =
-      INCIDENT_ALIENS +
-      extraEnemies(Math.min(ready, squadSize(party.research))) +
-      bonusEnemies(party) +
-      siegeEnemies(party.campaign, geoDay(party.geo));
+    const enemies = INCIDENT_ALIENS + extraEnemies(squadN) + bonusEnemies(party) + siegeEnemies(party.campaign, geoDay(party.geo));
     const div = row(
       'op-incident defense storm',
       '⚠',

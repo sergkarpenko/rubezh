@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createParty, type Party } from '../core/save';
 import { itemName } from '../core/workshop';
-import { missionSquad } from '../core/squad';
+import { chosenSquad, missionSquad } from '../core/squad';
 import { RIFLE } from '../core/combat';
 import { SHOTGUN, SNIPER_RIFLE, WEAPONS } from '../core/weapons';
 import { INCIDENT_TYPES } from '../core/incidents';
@@ -17,6 +17,7 @@ import {
   LOADOUT_TILE_PX,
   createLoadout,
   loadoutHtml,
+  pickId,
   missionBrief,
   missionSceneUrl,
   weaponChoices,
@@ -172,6 +173,68 @@ describe('контролер вікна', () => {
 
 // п29.10 (ADR-0244; рішення власника «Рядки в картці бійця»): модуль зброї «Кузні», броня перемикачем, шашка й глушник,
 // «Грім» і «Гейзер» — і та зброя, що лежить на складі лише з модулем.
+describe('п58.2 (ADR-0307 п. 1–2): вибір загону рядком бюстів', () => {
+  const cards = (): string[] => [...document.querySelectorAll<HTMLElement>('.lo-card')].map((c) => c.dataset.unit!);
+  it('рядок — усі оперативники ростеру, «Загін N / M», обрані — типовий загін; поранений сірий і вимкнений (EARS 1)', () => {
+    const hurt = party.roster.soldiers[5].id;
+    party.roster.hospital[hurt] = 4;
+    createLoadout(deps).open(vi.fn());
+    expect(document.querySelectorAll('.lo-pick')).toHaveLength(party.roster.soldiers.length);
+    expect(document.querySelector('.lo-pick-cap')!.textContent).toBe('Загін 3 / 3 · торкніться, щоб замінити');
+    const squad = missionSquad(party.roster, 3).map((s) => s.id);
+    expect(cards()).toEqual(squad);
+    for (const s of party.roster.soldiers) expect(btn(pickId(s.id)).getAttribute('aria-pressed')).toBe(String(squad.includes(s.id)));
+    expect(btn(pickId(hurt)).disabled).toBe(true);
+    expect(btn(pickId(hurt)).classList.contains('hurt')).toBe(true);
+    expect(btn(pickId(hurt)).textContent).toContain('✚ 4');
+    expect(btn(pickId(hurt)).title).toContain('лікарня');
+    // загін повний — не обрані вимкнені
+    expect(btn(pickId(party.roster.soldiers[3].id)).disabled).toBe(true);
+    expect(btn(pickId(party.roster.soldiers[3].id)).title).toContain('загін повний');
+  });
+
+  it('торкання прибирає й додає (EARS 2); без жодного — «Висадити загін» вимкнена (EARS 3)', () => {
+    const go = vi.fn();
+    createLoadout(deps).open(go);
+    const [a, b, c, d] = party.roster.soldiers.map((s) => s.id);
+    btn(pickId(b)).focus();
+    btn(pickId(b)).click();
+    expect(cards()).toEqual([a, c]);
+    expect(document.activeElement?.id).toBe(pickId(b));
+    expect(document.querySelector('.lo-pick-cap')!.textContent).toContain('Загін 2 / 3');
+    btn(pickId(d)).click();
+    expect(cards()).toEqual([a, c, d]);
+    btn(pickId(d)).click();
+    btn(pickId(c)).click();
+    btn(pickId(a)).click();
+    expect(cards()).toEqual([]);
+    expect(btn('btn-deploy').disabled).toBe(true);
+    btn('btn-deploy').click();
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it("висадка пам'ятає вибір у ростері; «Скасувати» — ні; без змін — поле не з'являється (EARS 4, 6а)", () => {
+    const [a, b, c, d] = party.roster.soldiers.map((s) => s.id);
+    const lo = createLoadout(deps);
+    lo.open(vi.fn());
+    btn('btn-deploy').click();
+    expect(party.roster.pick).toBeUndefined();
+    lo.open(vi.fn());
+    btn(pickId(a)).click();
+    btn('btn-deploy-cancel').click();
+    expect(party.roster.pick).toBeUndefined();
+    lo.open(vi.fn());
+    expect(cards()).toEqual([a, b, c]); // скасоване не запам'ятовано
+    btn(pickId(a)).click();
+    btn(pickId(d)).click();
+    btn('btn-deploy').click();
+    expect(party.roster.pick).toEqual([b, c, d]);
+    expect(chosenSquad(party.roster, 3).map((s) => s.id)).toEqual([b, c, d]);
+    lo.open(vi.fn());
+    expect(cards()).toEqual([b, c, d]); // наступне відкриття — той самий загін
+  });
+});
+
 describe('п29.10: модуль, броня, шашка й глушник у вікні спорядження', () => {
   it('рядок «Модуль» — лише зі зброєю «Кузні» і модулем, що пасує; тап ставить, повторний — знімає, інший — міняє', () => {
     const s = missionSquad(party.roster)[0];
@@ -414,7 +477,7 @@ describe('смуга брифінгу (п35.3)', () => {
     expect(bonus.querySelector('.sr-only')!.textContent).toBe(' Премія за перемогу:');
     const squad = missionSquad(party.roster);
     document.body.innerHTML = loadoutHtml(party, squad, { scene: 'heart', title: 'Серце Розриву' });
-    expect(document.querySelector('#loadout-title + .lo-brief + .lo-cards')).not.toBeNull();
+    expect(document.querySelector('#loadout-title + .lo-brief + .lo-pickrow + .lo-cards')).not.toBeNull();
     document.body.innerHTML = loadoutHtml(party, squad);
     expect(document.querySelector('.lo-brief')).toBeNull();
   });
