@@ -149,7 +149,10 @@ for (const win of WINDOWS) {
       await expect(btn).toBeVisible();
       await btn.scrollIntoViewIfNeeded();
       const b = (await btn.boundingBox())!;
-      expect(Math.min(b.width, b.height), `${label}: «Журнал» — ціль 44 px`).toBeGreaterThanOrEqual(win.touch ? 40 : 24);
+      expect(Math.min(b.width, b.height), `${label}: «Журнал» — ціль 44 px`).toBeGreaterThanOrEqual(win.touch ? 44 : 24);
+      // Т.577 (ADR-0311): значок без підпису, назва в aria-label
+      await expect(btn).toHaveAttribute('aria-label', 'Журнал');
+      await expect(btn.locator(':scope > svg.btn-glyph')).toHaveCount(1);
       await tap('#btn-blog');
       await expectWindow(page, label);
       await expect(btn).toHaveAttribute('aria-expanded', 'true');

@@ -54,14 +54,31 @@ body.log-head #geo-head #geo-view {
   padding: 0;
   background: none;
 }
-/* Т.575 (ADR-0309 п. 1; макет t575/journal-button.jpg): журнал — кнопка-значок у шапці перед «Меню» (значок «Усе»
-   аркуша журналу), число нових — жовтою пігулкою в правому верхньому куті, поза потоком: кнопка не ширшає */
+/* Т.575 (ADR-0309 п. 1; макет t575/journal-button.jpg): журнал — кнопка-значок у шапці перед «Меню» (Т.577 — значок
+   `journal` кодом; до нього — «Усе» аркуша журналу), число нових — жовтою пігулкою в правому верхньому куті, поза
+   потоком: кнопка не ширшає */
 #btn-log {
   position: relative;
+}
+/* Т.577 (ADR-0311; макет t577/, рішення власника «А · схвалюю»): кнопки шапки, «Журнал» і «Усе поле» бою — значки
+   кодом (src/ui/icons.ts, data-glyph) без підпису; назва — у aria-label і title. Ширина з мишею — 40 px, на дотику
+   — 44 px (ADR-0201); висота — як у кнопок з текстом */
+button.glyph {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0 5px; /* з мишею — 32 px: шапка 1024 × 768 тримає кнопки часу в одному рядку; на дотику — 44 px (ADR-0201) */
+  min-width: 40px;
+  padding: 5px 8px;
+}
+@media (pointer: coarse) {
+  button.glyph {
+    min-width: 44px;
+  }
+}
+.btn-glyph {
+  flex: none;
+  width: 22px;
+  height: 22px;
 }
 #btn-log[aria-expanded='true'] {
   border-color: rgb(var(--accent));

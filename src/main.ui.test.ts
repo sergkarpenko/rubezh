@@ -2352,7 +2352,7 @@ describePage('Т.43: «До події», зупинки «+1 доба» і пр
   it('«До події» з нової партії стає на тому самому тіку, що й еталон', () => {
     startParty();
     expect(btn('btn-event').disabled).toBe(false);
-    expect(btn('btn-event').textContent).toBe('До події');
+    expect(btn('btn-event').getAttribute('aria-label')).toBe('До події'); // Т.577: значок, назва в aria-label
     expect(btn('btn-event').title).toBe('Час іде до першої події, найдовше 1 добу (пробіл)');
     btn('btn-event').click();
     expect(clock()).toBe(firstDetection);
@@ -4951,9 +4951,11 @@ describePage('Т.414: плашка зупинки, журнал вікном, к
     startParty();
     expect($('ops').textContent).toBe('Операцій немає — сенсорна сітка стежить за небом. Рухайте час.');
     expect(document.querySelectorAll('button').length).toBeGreaterThan(0);
-    expect([...document.querySelectorAll('button')].filter((b) => /До події/.test(b.textContent ?? '')).map((b) => b.id)).toEqual([
-      'btn-event',
-    ]);
+    expect(
+      [...document.querySelectorAll('button')]
+        .filter((b) => /До події/.test((b.textContent ?? '') + (b.getAttribute('aria-label') ?? '')))
+        .map((b) => b.id)
+    ).toEqual(['btn-event']);
   });
 });
 
@@ -4981,8 +4983,8 @@ describePage('п55.7: перемикач мови', () => {
     expect(btn('btn-start-lang-en').getAttribute('aria-pressed')).toBe('true');
     expect(btn('btn-start-lang-uk').getAttribute('aria-pressed')).toBe('false');
     expect(btn('btn-start-lang-uk').getAttribute('aria-label')).toBe('Українська');
-    expect(btn('btn-tick').textContent).toBe('+1 tick (30 min)');
-    expect(btn('bfit').textContent).toBe('Whole Field');
+    expect(btn('btn-tick').getAttribute('aria-label')).toBe('+1 tick (30 min)');
+    expect(btn('bfit').getAttribute('aria-label')).toBe('Whole Field');
     btn('btn-start-lang-uk').click();
     expect(document.documentElement.lang).toBe('uk');
     expect(localStorage.getItem('rubezh.settings.lang')).toBe('uk');
@@ -5004,7 +5006,7 @@ describePage('п55.7: перемикач мови', () => {
     btn('settings-close').click();
     expect($('clock').textContent).toBe(clock.replace(/^Д/, 'D'));
     expect($('money').textContent).toBe(money);
-    expect(btn('btn-day').textContent.trim()).toBe('+1 Day');
+    expect(btn('btn-day').getAttribute('aria-label')).toBe('+1 Day');
     expect(btn('btn-snap').getAttribute('aria-label')).toBe('Snap');
     expect($('btn-help-tab-basics').textContent).toBe('Basics');
     expect($('topbar').textContent).not.toMatch(/[Ѐ-ӿ]/);

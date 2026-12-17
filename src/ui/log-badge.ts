@@ -25,13 +25,12 @@
 // Вкладки «Журнал» більше немає; поза боєм значок — завжди (`log-badged`), у бою — смуга, як на `main`.
 
 // Т.575 (ADR-0309 п. 1–2; Supersedes ADR-0276 п. 3 і ADR-0307 п. 3): журнал — окремою кнопкою-значком у шапці перед
-// «Меню» (`#btn-log`, значок «Усе» аркуша журналу) з числом нових записів у куті; пункту «Журнал» у «Меню» і крапки
-// на «Меню» більше немає. Вікно журналу — те саме модальне вікно Т.414 і в бою (висувну панель п58.3 прибрано); у бою
+// «Меню» (`#btn-log`; Т.577 — значок `journal` кодом, src/ui/icons.ts; до нього — «Усе» аркуша журналу) з числом
+// нових записів у куті; пункту «Журнал» у «Меню» і крапки на «Меню» більше немає. Вікно журналу — те саме модальне вікно Т.414 і в бою (висувну панель п58.3 прибрано); у бою
 // на ≥ 1280 px і 8:5 журнал ще й колонкою праворуч, як до п58.3.
 
 import { el } from './dom';
 import { t } from './i18n';
-import { journalIcon } from './journal-icon';
 
 // Лічильник нових записів: понад 99 — «99+».
 export function badgeText(n: number): string {
@@ -75,7 +74,6 @@ export function createLogBadge(deps: LogBadgeDeps): LogBadge {
   const journal = el('journal');
   const expand = el<HTMLButtonElement>('btn-log-expand');
   const button = el<HTMLButtonElement>('btn-log');
-  button.prepend(journalIcon('all', 22, 'tab-ic'));
   let opener: HTMLElement | null = null; // кнопка, що відкрила вікно (фокус повертається на неї)
   let inBattle = false;
   let badged = false; // поза боєм (CSS-компоновки геосцени body.log-badged)

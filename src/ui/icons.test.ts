@@ -9,6 +9,8 @@ import { ICONS, createIcon, type IconName } from './icons';
 const NAMES = Object.keys(ICONS) as IconName[];
 // п28.4 (ADR-0231): ціан і бурштин — змінні палітри теми (index.html)
 const PALETTE = ['#ffffff', 'rgb(var(--accent))', '#ff2e88', 'rgb(var(--am-82))', '#7fe2a0'];
+// Т.577 (ADR-0311): currentColor (колір тексту кнопки) — лише значки, що стоять замість підпису кнопки
+const GLYPHS: readonly string[] = ['clock', 'toEvent', 'dayStep', 'journal', 'menu', 'help', 'fitAll'];
 
 // Точки шляху SVG: кінець кожної команди (для кривих — ще й керівні точки). Команда з невідомою
 // літерою, без чисел або з неповним набором чисел — помилка: браузер такий шлях обрізав би мовчки.
@@ -76,7 +78,7 @@ describe('Т.123 icons: векторні іконки', () => {
       for (const el of createIcon(name, 'x').children) {
         const paint = [el.getAttribute('stroke'), el.getAttribute('fill')].filter((c): c is string => c !== null);
         expect(paint.length, name).toBeGreaterThan(0);
-        for (const c of paint) expect(PALETTE, name).toContain(c);
+        for (const c of paint) expect(GLYPHS.includes(name) ? [...PALETTE, 'currentColor'] : PALETTE, name).toContain(c);
       }
     }
   });

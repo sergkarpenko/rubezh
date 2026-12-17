@@ -37,7 +37,7 @@ for (const win of WINDOWS) {
       // 1. «До події» — одна, у шапці; у порожніх «Операціях» — лише рядок
       await expect(page.locator('#ops .op-empty')).toHaveText('Операцій немає — сенсорна сітка стежить за небом. Рухайте час.');
       await expect(page.locator('#ops button')).toHaveCount(0);
-      await expect(page.locator('button', { hasText: 'До події' })).toHaveCount(1);
+      await expect(page.getByRole('button', { name: 'До події', exact: true })).toHaveCount(1); // Т.577: значок, назва в aria-label
       // 2. плашка зупинки — під шапкою, у вікні, рядок — той самий, що в журналі
       const banner = page.locator('#stop-banner');
       await expect(banner).toBeHidden();

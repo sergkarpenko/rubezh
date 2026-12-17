@@ -41,19 +41,50 @@
         <span class="chip">Боєготові: <b id="ready">—</b></span>
       </div>
       <div class="actions">
-        <button id="btn-tick" title="Час іде на 30 хв (T)">+1 тік (30 хв)</button>
-        <button id="btn-event" title="Час іде до першої події, найдовше 1 добу (пробіл)">До події</button>
-        <button id="btn-day" title="Час іде добу; стає раніше, коли зонд виявлено чи приземлився, почався штурм чи з’явився інцидент (D)">
-          +1 доба
-        </button>
+        <button id="btn-tick" class="glyph" data-glyph="clock" aria-label="+1 тік (30 хв)" title="Час іде на 30 хв (T)"></button>
+        <button
+          id="btn-event"
+          class="glyph"
+          data-glyph="toEvent"
+          aria-label="До події"
+          title="Час іде до першої події, найдовше 1 добу (пробіл)"
+        ></button>
+        <button
+          id="btn-day"
+          class="glyph"
+          data-glyph="dayStep"
+          aria-label="+1 доба"
+          title="Час іде добу; стає раніше, коли зонд виявлено чи приземлився, почався штурм чи з’явився інцидент (D)"
+        ></button>
         <!-- П12.2 (ADR-0065): кнопка «Меню» у топбарі — «Налаштування» (П12.3,
              вікно settings.ts), «Як грати», «На стартовий екран» -->
         <!-- Т.575 (ADR-0309 п. 1): журнал — окремою кнопкою-значком перед «Меню» з числом нових записів (src/ui/log-badge.ts) -->
-        <button id="btn-log" type="button" title="Журнал" aria-label="Журнал" aria-controls="journal" aria-expanded="false">
+        <button
+          id="btn-log"
+          class="glyph"
+          data-glyph="journal"
+          type="button"
+          title="Журнал"
+          aria-label="Журнал"
+          aria-controls="journal"
+          aria-expanded="false"
+        >
           <span id="btn-log-count" class="hidden">0</span>
         </button>
-        <button id="btn-menu" title="Меню: збереження, налаштування, «Як грати», вихід на стартовий екран">Меню</button>
-        <button id="btn-help" title="Як грати: легенда, мета кампанії, керування">?</button>
+        <button
+          id="btn-menu"
+          class="glyph"
+          data-glyph="menu"
+          aria-label="Меню"
+          title="Меню: збереження, налаштування, «Як грати», вихід на стартовий екран"
+        ></button>
+        <button
+          id="btn-help"
+          class="glyph"
+          data-glyph="help"
+          aria-label="Як грати: легенда, мета кампанії, керування"
+          title="Як грати: легенда, мета кампанії, керування"
+        ></button>
       </div>
       <!-- п24.4 (ADR-0203; рішення власника «А. Компактна липка»): «Наступний крок» у шапці, поки діє смуга вкладок
            (src/ui/geo-tabs.ts переносить сюди #next-step із #geo-head і назад) -->
@@ -112,7 +143,16 @@
             <span class="chip">Час: <b id="bctx-time">—</b></span>
             <span class="chip">Хід: <b id="bctx-turn">—</b></span>
             <!-- Т.575 (ADR-0309 п. 2): журнал у бою — вікно поверх гри (src/ui/battle-log.ts); у колонці журналу — схована -->
-            <button id="btn-blog" type="button" aria-controls="journal" aria-expanded="false">Журнал</button>
+            <button
+              id="btn-blog"
+              class="glyph"
+              data-glyph="journal"
+              type="button"
+              aria-label="Журнал"
+              title="Журнал"
+              aria-controls="journal"
+              aria-expanded="false"
+            ></button>
           </div>
           <!-- Т.130 (кандидат 127): смуга загону — картки бійців (src/ui/squad-strip.ts); клік вибирає бійця -->
           <div id="bsquad" role="group" aria-label="Загін"></div>
@@ -122,7 +162,7 @@
             <!-- Т.131 (кандидат 128): меню на ворогові — картка поверх поля біля демона (src/ui/enemy-menu.ts) -->
             <div id="benemy" class="hidden" role="dialog" aria-label="Демон Розриву"></div>
             <!-- п24.3 (ADR-0202): масштаб поля пальцем — повернення до всього поля (src/ui/battle.ts) -->
-            <button id="bfit" type="button" hidden>Усе поле</button>
+            <button id="bfit" class="glyph" data-glyph="fitAll" type="button" aria-label="Усе поле" title="Усе поле" hidden></button>
             <div id="btoolbar"></div>
             <!-- Т.33: плашка ходу демонів Розриву і підсумок ходу; п43.2 (ADR-0282) — смуга над полем (src/ui/battle.ts) -->
             <div id="bturn" class="hidden" role="status"></div>

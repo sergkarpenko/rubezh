@@ -7,8 +7,6 @@
 // Шар відображення (ADR-0037): ядро не зачіпається.
 
 import { el } from './dom';
-import { t } from './i18n';
-import { journalIcon } from './journal-icon';
 import type { LogFilter } from './journal';
 
 // та сама умова, що колонка журналу в бою (`responsive.css`, Т.32)
@@ -33,19 +31,6 @@ export function createBattleLog(deps: BattleLogDeps): BattleLog {
   const btn = el<HTMLButtonElement>('btn-blog');
   let inBattle = false;
   let before: LogFilter | null = null; // фільтр до бою
-  let lang = ''; // підпис кнопки, з яким її збудовано (аудит PR #994: не перебудовувати щокадру)
-
-  function label(): void {
-    // значок «Усе» журналу і підпис; у низькому альбомі телефона підпис схований (CSS) — назва лишається для зчитувача
-    if (lang !== t('shell.journal')) {
-      lang = t('shell.journal');
-      const txt = document.createElement('span');
-      txt.className = 'blog-txt';
-      txt.textContent = lang;
-      btn.replaceChildren(journalIcon('all', 18, 'tab-ic'), txt);
-    }
-    // aria-expanded кнопки ставить log-badge (стан вікна журналу)
-  }
 
   function sync(battle: boolean): void {
     if (battle && !inBattle) {
@@ -57,7 +42,6 @@ export function createBattleLog(deps: BattleLogDeps): BattleLog {
     }
     inBattle = battle;
     document.body.classList.toggle('blog-btn', battle && !column()); // кнопка «Журнал» стрічки бою (journal.css)
-    label();
   }
 
   btn.onclick = () => deps.toggle();

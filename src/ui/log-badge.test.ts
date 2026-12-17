@@ -65,7 +65,7 @@ describe('Т.575: журнал — значком у шапці (ADR-0309; п39.
     setup();
     expect(document.getElementById('btn-menu-log')).toBeNull();
     expect($('btn-log').nextElementSibling!.id).toBe('btn-menu');
-    expect($('btn-log').querySelector('.tab-ic')).not.toBeNull(); // значок «Усе» аркуша журналу
+    expect($('btn-log').dataset.glyph).toBe('journal'); // Т.577 (ADR-0311): значок кодом (decorateGlyphs), до нього — «Усе» аркуша журналу
     expect($('btn-log').getAttribute('aria-controls')).toBe('journal');
   });
 
@@ -81,7 +81,7 @@ describe('Т.575: журнал — значком у шапці (ADR-0309; п39.
     expect($('btn-log').title).toBe('Журнал: нових записів — 3');
     expect($('btn-log').getAttribute('aria-label')).toBe('Журнал: нових записів — 3');
     expect($('btn-menu').classList.contains('menu-news')).toBe(false);
-    expect($('btn-menu').hasAttribute('aria-label')).toBe(false);
+    expect($('btn-menu').getAttribute('aria-label')).toBe('Меню'); // Т.577: значок, назва без «нових»
     st.unread = 120;
     badge.sync();
     expect($('btn-log-count').textContent).toBe('99+');
