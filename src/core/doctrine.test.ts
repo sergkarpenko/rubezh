@@ -169,7 +169,7 @@ describe('п30.3: доктрина в бою (deployDoctrine і ядро бою)
     expect(deployDoctrine({ doctrine: 'watch', second: {} }, squad(), roles)?.overwatch).toBe(DOCTRINE_OVERWATCH);
   });
 
-  it('«Техномагія»: «Польова допомога» +2; щабель 2 — медик без «Гелю» дістає його з позначкою gift', () => {
+  it('«Техномагія»: «Польова допомога» +2; щабель 2 — медик без «Регенеративного гелю» дістає його з позначкою gift', () => {
     const items: Record<string, UnitItems> = { s1: { medkit: false, grenade: true } };
     expect(deployDoctrine({ doctrine: 'techno' }, squad(), roles, items)).toEqual({ aid: DOCTRINE_AID_BONUS });
     expect(items.s2).toBeUndefined();
@@ -221,7 +221,7 @@ describe('п30.3: доктрина в бою (deployDoctrine і ядро бою)
     expect(fire()).toBe(false);
   });
 
-  it('«Гель» доктрини після бою не лишається при бійці; свій невикористаний — лишається', () => {
+  it('«Регенеративний гель» доктрини після бою не лишається при бійці; свій невикористаний — лишається', () => {
     const p = createParty(7);
     const id = p.roster.soldiers[0].id;
     const other = p.roster.soldiers[1].id;

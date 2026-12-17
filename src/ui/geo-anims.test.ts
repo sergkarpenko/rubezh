@@ -2,7 +2,9 @@
 // збиття, посадка зонда, виліт загону; спокійні копії («менше руху») і вимкнена «Анімація» (quietFx) — без руху.
 import { describe, expect, it } from 'vitest';
 import {
+  AnimEngine,
   GEO_SORTIE_MS,
+  makeGeoScanAnim,
   calmAnim,
   geoEase,
   geoFlyer,
@@ -18,7 +20,7 @@ import { drawAnimFrame } from '../render-fx';
 import { addFighter } from '../core/intercept';
 import { createParty, type Party } from '../core/save';
 import type { GeoEvent } from '../core/geo';
-import { geoEventAnims, missionCell } from './geo-anims';
+import { geoEventAnims, missionCell, staleGeoAnims } from './geo-anims';
 
 const CELL = 48;
 const started = (a: Anim): Anim => ({ ...a, start: 0 });
@@ -208,5 +210,99 @@ describe('п59.4: політ у черзі', () => {
     const fly = makeGeoTrailAnim(pts, { fighter: 1, from: { x: 2, y: 1 } });
     expect(pendingFlyStarts([makeGeoFxAnim('downed', { x: 0, y: 0 }), fly])).toEqual(new Map([[1, { x: 2, y: 1 }]]));
     expect(pendingFlyStarts([fly])).toEqual(new Map());
+  });
+});
+
+describe('#1015: політ за станом, без повтору після повернення', () => {
+  const ev = (e: unknown): GeoEvent => e as GeoEvent;
+
+  it('повернення в ангар — дорога додому від останньої точки погоні; давнішу погоню не бере', () => {
+    const p = createParty(42);
+    const home = { x: 8, y: 4 };
+    const old = ev({ type: 'intercept_move', from: { x: 1, y: 1 }, to: { x: 2, y: 2 }, minute: 1 });
+    const back0 = ev({ type: 'fighter_returned', pos: home, minute: 2 });
+    p.geo.log.push(old, back0);
+    expect(geoEventAnims(p, back0, [])[0]).toMatchObject({ kind: 'gtrail', points: [{ x: 2, y: 2 }, home] });
+    const engage = ev({ type: 'intercept_engage', probeId: 'u1', pos: { x: 5, y: 1 }, minute: 3 });
+    const back1 = ev({ type: 'fighter_returned', pos: home, minute: 4 });
+    p.geo.log.push(engage, back1);
+    const [a] = geoEventAnims(p, back1, []);
+    expect(a).toMatchObject({ kind: 'gtrail', points: [{ x: 5, y: 1 }, home], fly: { fighter: p.intercept.fighters[0].id, from: 0 } });
+    const back2 = ev({ type: 'fighter_returned', pos: home, minute: 5 }); // без погоні після попереднього повернення
+    p.geo.log.push(back2);
+    expect(geoEventAnims(p, back2, [])).toEqual([]);
+  });
+
+  it('дорога додому через шов мапи — найкоротшим шляхом (світ замкнений по X); дві машини — кожна свою', () => {
+    const p = createParty(42);
+    const home = p.geo.base;
+    const nearSeam = { x: home.x + 8 < 16 ? home.x + 9 : home.x - 9, y: home.y };
+    const m = ev({ type: 'intercept_move', from: nearSeam, to: nearSeam, minute: 1 });
+    const back = ev({ type: 'fighter_returned', pos: home, minute: 2 });
+    p.geo.log.push(m, back);
+    const [a] = geoEventAnims(p, back, []);
+    const start = a.kind === 'gtrail' ? a.points[0] : undefined;
+    expect(Math.abs(start!.x - home.x)).toBeLessThanOrEqual(8);
+    addFighter(p.intercept, p.geo, 'east');
+    const m1 = ev({ type: 'intercept_move', from: { x: 1, y: 1 }, to: { x: 2, y: 1 }, minute: 3, fighter: 1 });
+    const m2 = ev({ type: 'intercept_move', from: { x: 5, y: 5 }, to: { x: 6, y: 5 }, minute: 3, fighter: 2 });
+    const b1 = ev({ type: 'fighter_returned', pos: home, minute: 4, fighter: 1 });
+    p.geo.log.push(m1, m2, b1);
+    expect(geoEventAnims(p, b1, [])[0]).toMatchObject({ points: [{ x: 2, y: 1 }, home], fly: { fighter: 1 } });
+    const stale = staleGeoAnims(p, b1)!;
+    const own = makeGeoTrailAnim(
+      [
+        { x: 1, y: 1 },
+        { x: 2, y: 1 },
+      ],
+      { fighter: 1, from: { x: 1, y: 1 } }
+    );
+    const other = makeGeoTrailAnim(
+      [
+        { x: 5, y: 5 },
+        { x: 6, y: 5 },
+      ],
+      { fighter: 2, from: { x: 5, y: 5 } }
+    );
+    expect([own, other].filter((x) => !stale(x))).toEqual([other]);
+  });
+
+  it('крок машини знімає скан-радар з черги; повернення — політ цієї машини, що ще чекає', () => {
+    const p = createParty(42);
+    const id = p.intercept.fighters[0].id;
+    const fly = makeGeoTrailAnim(
+      [
+        { x: 1, y: 1 },
+        { x: 2, y: 1 },
+      ],
+      { fighter: id, from: { x: 1, y: 1 } }
+    );
+    const other = makeGeoTrailAnim(
+      [
+        { x: 1, y: 1 },
+        { x: 2, y: 1 },
+      ],
+      { fighter: id + 1, from: { x: 1, y: 1 } }
+    );
+    const scan = makeGeoScanAnim(0, 0, 10);
+    const move = staleGeoAnims(p, ev({ type: 'intercept_move', from: { x: 1, y: 1 }, to: { x: 2, y: 1 }, minute: 1 }))!;
+    expect([scan, fly].filter((a) => !move(a))).toEqual([fly]);
+    const back = staleGeoAnims(p, ev({ type: 'fighter_returned', pos: { x: 8, y: 4 }, minute: 2 }))!;
+    expect([scan, fly, other].filter((a) => !back(a))).toEqual([scan, other]);
+    expect(staleGeoAnims(p, ev({ type: 'day', day: 2, minute: 3 }))).toBeNull();
+  });
+
+  it('AnimEngine.drop — прибирає й активний кадр; наступний стартує на своєму кадрі', () => {
+    const frames: ((now: number) => void)[] = [];
+    const e = new AnimEngine({ schedule: (cb) => frames.push(cb), cancel: () => undefined, draw: () => undefined });
+    const scan = makeGeoScanAnim(0, 0, 10);
+    const fx = makeGeoFxAnim('downed', { x: 1, y: 1 });
+    e.push(scan, fx);
+    frames.shift()!(0);
+    expect(e.active()).toBe(scan);
+    e.drop((a) => a.kind === 'gscan');
+    expect(e.active()).toBe(fx);
+    frames.shift()!(100);
+    expect(fx.start).toBe(100);
   });
 });

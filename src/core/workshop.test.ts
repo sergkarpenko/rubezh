@@ -465,7 +465,7 @@ describe('deployConsumables / settleConsumables (П11.4)', () => {
     equipItem(workshop, roster.soldiers[0], 'grenade');
     const s = roster.soldiers[0];
     const items = deployConsumables(workshop, [s]);
-    items[s.id].medkit = false; // гель витрачено в бою
+    items[s.id].medkit = false; // гель витрачений в бою
     settleConsumables(workshop, [s], items);
     expect(workshop.equipped[s.id]).toEqual({ armor: false, optics: false, medkit: false, grenade: true });
     expect(workshop.store['medkit']).toBe(1); // 2 − 1 екіпірована; використана на склад не повертається

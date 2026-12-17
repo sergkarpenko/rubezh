@@ -541,7 +541,7 @@ describe('П11.8: partyBotScienceStep — детерміновані рішен�
     const p = createParty(42, 'норма');
     partyBotScienceStep(p, { ...NO_SCIENCE_BASE, scientistsUpTo: 0, projects: ['grenade', 'medkit'] });
     // «осколкова граната»: передумова «гель» не завершена — гейт;
-    // «гель» стартує першою доступною (80 кредитів, Т.19), слот один зайнятий
+    // «гель» стартує першим доступним (80 кредитів, Т.19), слот один зайнятий
     expect(p.research.active.map((x) => x.id)).toEqual(['medkit']);
     expect(p.econ.money).toBe(220);
   });

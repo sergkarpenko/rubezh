@@ -42,7 +42,7 @@ import { createMusic, musicScene, musicVariant } from './ui/music';
 import { battleBed, createDistrictSound } from './ui/district-sound';
 // П14.8 (ADR-0073): ambient-шар — модуль src/ui/ambient.ts.
 import { createAmbient } from './ui/ambient';
-import { geoEventAnims, missionCell } from './ui/geo-anims';
+import { geoEventAnims, missionCell, staleGeoAnims } from './ui/geo-anims';
 import { createSortie } from './ui/sortie';
 // пR.2 (ADR-0037): панелі стану і топбара — модуль src/ui/panels.ts; масштаб сітки — src/ui/grid.ts.
 import { canEnterSecondGoal, enterSecondGoal } from './core/second-goal';
@@ -227,7 +227,10 @@ const journalUI = createJournal({
     return u.side === 'player' || (battle.visibleCells().has(u.pos.x + ',' + u.pos.y) && !hiddenFrom(st, u, 'player'));
   },
   onGeoEvent: (e) => {
-    if (hasRaf && app.party !== null) geoAnim.push(...motion(geoEventAnims(app.party, e, geoAnim.queued()))); // п59.4: src/ui/geo-anims.ts
+    if (!hasRaf || app.party === null) return;
+    const stale = staleGeoAnims(app.party, e); // #1015: політ — за станом, без повтору після повернення
+    if (stale !== null) geoAnim.drop(stale);
+    geoAnim.push(...motion(geoEventAnims(app.party, e, geoAnim.queued()))); // п59.4: src/ui/geo-anims.ts
   },
   // П11.7 (ADR-0059): звуки подій бою і геосцени — через drain-контур журналу.
   // п27.6 (ADR-0225): звук пострілу — за стрільцем (тип ворога, турель, зброя)

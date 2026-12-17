@@ -833,7 +833,7 @@ export function settleConsumables(workshop: WorkshopState, survivors: Unit[], it
   for (const soldier of survivors) {
     const eq = equipmentOf(workshop, soldier.id);
     if (!eq) continue;
-    // п30.3 (ADR-0248): «Гель» доктрини — лише на бій, невикористаний не лишається при бійці
+    // п30.3 (ADR-0248): «Регенеративний гель» доктрини — лише на бій, невикористаний не лишається при бійці
     eq.medkit = (items?.[soldier.id]?.medkit ?? false) && items?.[soldier.id]?.gift !== true;
     eq.grenade = items?.[soldier.id]?.grenade ?? false;
     if (items?.[soldier.id]?.charge) eq.charge = true;

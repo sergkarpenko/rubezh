@@ -447,7 +447,7 @@ describe('input: витратники бою — гель і граната (П1
     clickAt(f, squad[1]!.pos.x, squad[1]!.pos.y); // здоровий сусід
     expect(f.binfo()).toContain('не поранена');
     expect(f.ui.selectedId).toBe(medic.id); // вибір не перемкнувся
-    expect(st.items[medic.id]!.medkit).toBe(true); // гель не витрачено
+    expect(st.items[medic.id]!.medkit).toBe(true); // гель не витрачений
   });
 
   it('граната: зведення (клавіша G), тап-тап епіцентру — кидок, зона уражає', () => {
