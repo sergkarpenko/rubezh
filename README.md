@@ -368,7 +368,7 @@ npx tsc --noEmit       # типи з тестами; ядро без DOM — -p 
 npm run build          # прод-збірка (vite → dist/)
 npm run docs           # TypeDoc-довідка API (HTML у dist/api)
 npm run test:e2e       # сценарій приймання в браузері (Playwright, ADR-0080)
-npm run test:mutation  # мутаційне тестування ядра (StrykerJS, ADR-0083; у CI щопонеділка — incremental, повний — у перший понеділок місяця й перед релізом, ADR-0296)
+npm run test:mutation  # мутаційне тестування ядра (StrykerJS, ADR-0083; у CI щопонеділка — incremental, повний — у перший понеділок місяця і перед релізом, якщо змінювався `src/core`, ADR-0296, ADR-0308)
 ```
 
 - Стек: TypeScript + Canvas 2D, Vite, без фреймворків. Тестування: vitest (ядро, DOM-тести UI на jsdom, property-тести на fast-check), покриття v8 → Codecov; сценарії приймання — Playwright; мутаційне тестування ядра — StrykerJS.
