@@ -81,6 +81,7 @@ export const START_UK = {
   'save.autoEmpty': 'Слот Авто порожній',
   'save.loaded': 'Завантажено: слот {slot} — {clock}, баланс {money}.',
   'save.loadFailed': '✗ Завантаження не вдалось: {error}',
+  'save.damaged': 'сейв пошкоджено', // п57.3: показують en і de; українською — деталь перевірки формату (save-panel.ts)
   'save.deleted': 'Слот {slot} видалено.',
   'save.export': 'Експорт',
   'save.import': 'Імпорт',

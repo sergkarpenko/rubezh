@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createParty, serializeParty } from '../core/save';
 import { createSavePanel, exportName, localStamp, type SavePanelDeps } from './save-panel';
 import { el } from './dom';
+import { setLang } from './i18n';
 
 class MemoryStorage implements Storage {
   private data = new Map<string, string>();
@@ -520,4 +521,38 @@ it('SavePanel: вікно закрито з питанням імпорту — 
   panel.render();
   expect(document.getElementById('save-import-ask')).toBeNull();
   expect(document.getElementById('btn-save-1')).not.toBeNull();
+});
+
+describe('невдале завантаження мовою інтерфейсу (п57.3, #960)', () => {
+  afterEach(() => setLang('uk'));
+
+  function loadLines(lang: 'uk' | 'en' | 'de'): string[] {
+    setLang(lang);
+    memoryStorage.clear();
+    const deps = makeDeps();
+    const panel = createSavePanel(deps);
+    memoryStorage.setItem('rubezh.save.1', 'не-json{');
+    panel.load(1);
+    panel.load(2);
+    panel.load('auto');
+    expect(deps.adoptLoaded).not.toHaveBeenCalled();
+    return vi.mocked(deps.journal).mock.calls.map((c) => c[0]);
+  }
+
+  it('uk — деталь перевірки формату; en і de — загальний текст; порожні слоти — мовою інтерфейсу', () => {
+    const [ukBroken, ukEmpty, ukAuto] = loadLines('uk');
+    expect(ukBroken).toMatch(/^✗ Завантаження не вдалось: .+/);
+    expect(ukBroken).not.toBe('✗ Завантаження не вдалось: сейв пошкоджено');
+    expect([ukEmpty, ukAuto]).toEqual(['✗ Завантаження не вдалось: Слот 2 порожній', '✗ Завантаження не вдалось: Слот Авто порожній']);
+    expect(loadLines('en')).toEqual([
+      '✗ Load failed: the save is damaged',
+      '✗ Load failed: Slot 2 is empty',
+      '✗ Load failed: The Auto slot is empty',
+    ]);
+    expect(loadLines('de')).toEqual([
+      '✗ Laden fehlgeschlagen: Spielstand beschädigt',
+      '✗ Laden fehlgeschlagen: Slot 2 ist leer',
+      '✗ Laden fehlgeschlagen: Der Auto-Slot ist leer',
+    ]);
+  });
 });
