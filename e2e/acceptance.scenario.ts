@@ -1197,13 +1197,17 @@ test('сценарій приймання ADR-0030: партія → місія 
     for (const [width, height, minField] of [
       [1024, 600, 380],
       [1366, 600, 480],
-      [900, 700, 390], // ширина контейнера < висота + 144: поле обмежене шириною (аудит PR #433)
       [1100, 540, 320], // Т.130 (аудит PR #443): картки загону в колонці не розтягують низьку панель
     ] as const) {
       await page.setViewportSize({ width, height });
       await expectBattleFits(page, `${width} × ${height}`, minField);
       expect(await toolbarWidth(), `Т.118: на ${width} × ${height} плитки — два стовпчики`).toBe(134);
     }
+    // Т.577 (ADR-0311): на 900 × 700 шапка значками — в один рядок (93 → 58 px), поле вищає й плитки — одним стовпчиком;
+    // ширина контейнера < висота + 144 — поле обмежене шириною (аудит PR #433)
+    await page.setViewportSize({ width: 900, height: 700 });
+    await expectBattleFits(page, '900 × 700', 390);
+    expect(await toolbarWidth(), 'Т.577: на 900 × 700 плитки — один стовпчик').toBe(64);
     // Т.120 (кандидат 115): телефон вертикально і горизонтально
     for (const [width, height, minField, portrait] of [
       [390, 844, 330, true],
@@ -1709,7 +1713,7 @@ test('сценарій приймання ADR-0030: партія → місія 
     const dayTicks = mirror.dayWithStops();
     await expect(page.locator('#next-step')).toHaveText(stepText());
     await expect(clock).toHaveText(mirror.clock());
-    await expect(page.locator('#btn-event')).toHaveText('До події');
+    await expect(page.locator('#btn-event')).toHaveAttribute('aria-label', 'До події'); // Т.577: значок
     await page.locator('#btn-event').click();
     const eventTicks = mirror.toEvent();
     await expect(clock).toHaveText(mirror.clock());
@@ -4006,6 +4010,9 @@ test.describe('п24.3: масштаб поля пальцем — 390 × 844', (
     expect(await pageZoom(), 'браузер сторінку не масштабує').toBe(1);
     const fb = (await fit.boundingBox())!;
     expect(Math.min(fb.width, fb.height), '«Усе поле» — ціль ≥ 44 px').toBeGreaterThanOrEqual(44);
+    // Т.577 (ADR-0311): «Усе поле» — значок без підпису, назва в aria-label
+    await expect(fit).toHaveAttribute('aria-label', 'Усе поле');
+    await expect(fit.locator(':scope > svg.btn-glyph')).toHaveCount(1);
 
     // тап у збільшеному полі — клітинка з урахуванням виду
     await fingerTap(await point(soldier!.pos));

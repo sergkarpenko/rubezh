@@ -73,12 +73,12 @@ describe('Т.575: журнал у бою — вікно; фільтр «Бій»
     expect(st.filter).toBe('all');
   });
 
-  it('підпис кнопки не перебудовується щоразу', () => {
+  it('Т.577 (ADR-0311): кнопка — значок журналу, назва в aria-label і title', () => {
     const { log } = setup();
     log.sync(true);
-    const span = $('btn-blog').querySelector('.blog-txt');
-    log.sync(true);
-    expect($('btn-blog').querySelector('.blog-txt')).toBe(span);
-    expect(span!.textContent).toBe('Журнал');
+    expect($('btn-blog').dataset.glyph).toBe('journal');
+    expect($('btn-blog').getAttribute('aria-label')).toBe('Журнал');
+    expect($('btn-blog').title).toBe('Журнал');
+    expect($('btn-blog').textContent!.trim()).toBe('');
   });
 });

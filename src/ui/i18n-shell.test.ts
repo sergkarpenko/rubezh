@@ -124,7 +124,7 @@ describe('п55.7: перенесення текстів у живу розміт
   it('index.html: кожне місце таблиці знайдено; українською — дослівно текст розмітки, яку не змінено', () => {
     document.body.innerHTML = htmlRaw.match(/<body[^>]*>([\s\S]*)<\/body>/)![1]!;
     const before = document.body.innerHTML;
-    expect(STATIC_TEXTS).toHaveLength(73);
+    expect(STATIC_TEXTS).toHaveLength(76);
     const read = (sel: string, spot: string): string | null => {
       const n = document.querySelector(sel);
       if (n === null) return null;
@@ -152,8 +152,8 @@ describe('п55.7: перенесення текстів у живу розміт
     };
     walk(document.body);
     expect(left).toEqual([]);
-    expect(document.getElementById('bfit')!.textContent).toBe('Whole Field');
-    expect(document.getElementById('btn-day')!.textContent.trim()).toBe('+1 Day');
+    expect(document.getElementById('bfit')!.getAttribute('aria-label')).toBe('Whole Field'); // Т.577: значки, назва в aria-label
+    expect(document.getElementById('btn-day')!.getAttribute('aria-label')).toBe('+1 Day');
     expect(document.getElementById('money-chip')!.textContent).toBe('Balance: — ');
     setLang('uk');
     applyStaticTexts(document);

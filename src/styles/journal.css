@@ -266,11 +266,6 @@
 }
 body.blog-btn #btn-blog {
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 4px 12px;
-  font-size: 12px;
 }
 /* поза колонкою журнал у бою — лише вікном: схований, доки вікно не відкрите (і не займає неявний рядок сітки, що
    стискав сцену бою, аудит гейта п29.10, 1366 → 1024 × 560); колонку ≥ 1280 px повертає responsive.css */
@@ -310,8 +305,5 @@ body.log-modal #layout.in-battle > #journal.expanded {
     width: 44px;
     height: 44px;
     padding: 0;
-  }
-  body.blog-btn #btn-blog .blog-txt {
-    display: none;
   }
 }
