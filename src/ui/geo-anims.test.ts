@@ -233,6 +233,40 @@ describe('#1015: політ за станом, без повтору після 
     expect(geoEventAnims(p, back2, [])).toEqual([]);
   });
 
+  it('дорога додому через шов мапи — найкоротшим шляхом (світ замкнений по X); дві машини — кожна свою', () => {
+    const p = createParty(42);
+    const home = p.geo.base;
+    const nearSeam = { x: home.x + 8 < 16 ? home.x + 9 : home.x - 9, y: home.y };
+    const m = ev({ type: 'intercept_move', from: nearSeam, to: nearSeam, minute: 1 });
+    const back = ev({ type: 'fighter_returned', pos: home, minute: 2 });
+    p.geo.log.push(m, back);
+    const [a] = geoEventAnims(p, back, []);
+    const start = a.kind === 'gtrail' ? a.points[0] : undefined;
+    expect(Math.abs(start!.x - home.x)).toBeLessThanOrEqual(8);
+    addFighter(p.intercept, p.geo, 'east');
+    const m1 = ev({ type: 'intercept_move', from: { x: 1, y: 1 }, to: { x: 2, y: 1 }, minute: 3, fighter: 1 });
+    const m2 = ev({ type: 'intercept_move', from: { x: 5, y: 5 }, to: { x: 6, y: 5 }, minute: 3, fighter: 2 });
+    const b1 = ev({ type: 'fighter_returned', pos: home, minute: 4, fighter: 1 });
+    p.geo.log.push(m1, m2, b1);
+    expect(geoEventAnims(p, b1, [])[0]).toMatchObject({ points: [{ x: 2, y: 1 }, home], fly: { fighter: 1 } });
+    const stale = staleGeoAnims(p, b1)!;
+    const own = makeGeoTrailAnim(
+      [
+        { x: 1, y: 1 },
+        { x: 2, y: 1 },
+      ],
+      { fighter: 1, from: { x: 1, y: 1 } }
+    );
+    const other = makeGeoTrailAnim(
+      [
+        { x: 5, y: 5 },
+        { x: 6, y: 5 },
+      ],
+      { fighter: 2, from: { x: 5, y: 5 } }
+    );
+    expect([own, other].filter((x) => !stale(x))).toEqual([other]);
+  });
+
   it('крок машини знімає скан-радар з черги; повернення — політ цієї машини, що ще чекає', () => {
     const p = createParty(42);
     const id = p.intercept.fighters[0].id;

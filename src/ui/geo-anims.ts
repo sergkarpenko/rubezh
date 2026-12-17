@@ -7,7 +7,7 @@
 // прогону дають однакові точки) — coalesce.
 
 import { geoTrailPoints, makeGeoFxAnim, makeGeoTrailAnim, makeTracerAnim, type Anim } from '../core/render-core';
-import type { GeoEvent } from '../core/geo';
+import { WORLD_W, type GeoEvent } from '../core/geo';
 import { fighterInBattle } from '../core/intercept';
 import type { Party } from '../core/save';
 import type { Vec2 } from '../core/combat';
@@ -51,7 +51,10 @@ export function geoEventAnims(p: Party, e: GeoEvent, queued: readonly Anim[]): A
     }
     const id = tagOf(e) ?? (p.intercept.fighters.length === 1 ? p.intercept.fighters[0].id : undefined);
     if (from === undefined || id === undefined || (from.x === e.pos.x && from.y === e.pos.y)) return [];
-    return [makeGeoTrailAnim([from, e.pos], { fighter: id, from })];
+    // світ замкнений по X (погоня — найкоротшим шляхом через шов): додому — теж найкоротшим, за край мапи
+    const dx = from.x - e.pos.x;
+    const start = Math.abs(dx) > WORLD_W / 2 ? { x: from.x - Math.sign(dx) * WORLD_W, y: from.y } : from;
+    return [makeGeoTrailAnim([start, e.pos], { fighter: id, from: start })];
   }
   if (e.type !== 'intercept_round' || e.choice === 'відступ') return [];
   const probe = p.geo.probes.find((u) => u.id === p.intercept.activeProbeId);
