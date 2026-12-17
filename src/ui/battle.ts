@@ -987,9 +987,14 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const mission = ui.mission;
     if (!mission) return;
     deps.drainBattle();
-    renderBattleChrome(mission);
     const cv = el<HTMLCanvasElement>('battle');
-    if (fitBattleCanvas(cv, mission.state.map)) ui.view = FULL_VIEW; // мапа «Брами» 24×24 — уся в канві
+    // мапа «Брами» 24×24 — уся в канві; до обвідки поля (меню, «Усе поле»), щоб та рахувала вже новий буфер
+    if (fitBattleCanvas(cv, mission.state.map)) {
+      ui.view = FULL_VIEW;
+      ui.follow = null;
+      ui.menuId = null;
+    }
+    renderBattleChrome(mission);
     const ctx = cv.getContext('2d');
     if (!ctx) return;
     // П6.6: повне очищення кадру — клітинки заливаються з проміжком у 1px,
