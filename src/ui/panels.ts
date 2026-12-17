@@ -650,9 +650,11 @@ export function createPanels(deps: PanelsDeps): Panels {
       ? t('ops.lost')
       : deps.inBattle()
         ? t('base.inBattle')
-        : atBase
-          ? null
-          : t('module.onlyAt', { where: fighterWhere(f.region), status: fighterStatus(f.status) });
+        : !atBase
+          ? t('module.onlyAt', { where: fighterWhere(f.region), status: fighterStatus(f.status) })
+          : !gun && f.hp < fighterMaxHp(f)
+            ? t('rule.plates.damaged') // п59.3 (ADR-0315): плити — лише на цілій машині
+            : null;
     // п39.2 (рішення власника «Як на макеті»): кнопка — «Модуль» / «Зняти модуль»; п59.3 — «Плити» / «Зняти плити»
     const b = document.createElement('button');
     b.id = fighterBtnId(gun ? (on ? 'btn-gun-remove' : 'btn-gun-install') : on ? 'btn-plates-remove' : 'btn-plates-install', f);

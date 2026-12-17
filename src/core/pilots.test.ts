@@ -187,7 +187,7 @@ describe('п59.2: «Бронеплити» (ADR-0314 п. 4, 17, EARS 5)', () => 
     expect(() => equipItem(p.workshop, p.roster.soldiers[0], 'armor-plates')).toThrow('модуль перехоплювача');
   });
 
-  it('встановлення — +2 і до найбільшого, і до поточного HP; зняття — HP не більше 4; ремонт — до 6 за ту саму ціну й час', () => {
+  it('встановлення — +2 і до найбільшого, і до поточного HP; зняття — HP 4; ремонт — до 6 за ту саму ціну й час; п59.3 (ADR-0315): лише на цілій машині', () => {
     const geo = createGeoGame({ seed: 1, spawnChance: 0 });
     const ic = createIntercept(3);
     const ws = createWorkshop();
@@ -195,9 +195,14 @@ describe('п59.2: «Бронеплити» (ADR-0314 п. 4, 17, EARS 5)', () => 
     expect(() => installArmorPlates(ws, ic)).toThrow('Бронеплити');
     ws.store['armor-plates'] = 1;
     f.hp = 3;
+    expect(() => installArmorPlates(ws, ic)).toThrow('спершу ремонт'); // п59.3 (ADR-0315): пошкоджена — ні
+    expect([f.armorPlates, f.hp, ws.store['armor-plates']]).toEqual([undefined, 3, 1]);
+    f.hp = FIGHTER_MAX_HP;
     installArmorPlates(ws, ic);
-    expect([f.armorPlates, f.hp, fighterMaxHp(f), ws.store['armor-plates']]).toEqual([true, 3 + ARMOR_PLATES_HP, 6, 0]);
+    expect([f.armorPlates, f.hp, fighterMaxHp(f), ws.store['armor-plates']]).toEqual([true, FIGHTER_MAX_HP + ARMOR_PLATES_HP, 6, 0]);
     expect(() => installArmorPlates(ws, ic)).toThrow('вже встановлено');
+    f.hp = 3;
+    expect(() => removeArmorPlates(ws, ic)).toThrow('спершу ремонт'); // зняти й поставити — не безкоштовний ремонт
     const econ = createEconomy();
     const money = econ.money;
     startRepair(ic, geo, econ);
@@ -216,8 +221,8 @@ describe('п59.2: «Бронеплити» (ADR-0314 п. 4, 17, EARS 5)', () => 
     const ic = createIntercept(3);
     const ws = createWorkshop();
     ws.store['armor-plates'] = 1;
-    ic.fighters[0].hp = 2;
-    installArmorPlates(ws, ic); // 4 з 6
+    installArmorPlates(ws, ic);
+    ic.fighters[0].hp = 4; // 4 з 6
     probeAt(geo);
     expect(() => startIntercept(ic, geo, 'u1')).toThrow('пошкоджений');
     ic.fighters[0].hp = 6;

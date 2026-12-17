@@ -876,10 +876,10 @@ export function partyBotScienceStep(party: Party, policy: PartyBotPolicy): void 
     if (party.workshop.store['gun-module'] <= 0) break;
     if (atBase(f) && !f.gunModule) installGunModule(party.workshop, party.intercept, f.id);
   }
-  // 6) п59.2 (ADR-0314 п. 12): бронеплити — так само, зі складу на машину в ангарі.
+  // 6) п59.2 (ADR-0314 п. 12): бронеплити — так само, зі складу на машину в ангарі; п59.3 (ADR-0315) — лише на цілу.
   for (const f of party.intercept.fighters) {
     if (party.workshop.store['armor-plates'] <= 0) break;
-    if (atBase(f) && !f.armorPlates) installArmorPlates(party.workshop, party.intercept, f.id);
+    if (atBase(f) && !f.armorPlates && f.hp === fighterMaxHp(f)) installArmorPlates(party.workshop, party.intercept, f.id);
   }
 }
 

@@ -591,6 +591,16 @@ describe('renderFighter: панель винищувача (П7.4)', () => {
     expect(f.party.workshop.store['armor-plates']).toBe(1);
   });
 
+  it('п59.3 (ADR-0315): пошкоджена машина — «Плити» неактивна з причиною «спершу ремонт»', () => {
+    const f = makeFixture();
+    f.party.workshop.store['armor-plates'] = 1;
+    f.party.intercept.fighters[0].hp = 2;
+    f.panels.renderFighter();
+    const b = document.getElementById('btn-plates-install') as HTMLButtonElement;
+    expect(b.disabled).toBe(true);
+    expect(b.title).toContain('спершу ремонт');
+  });
+
   // Т.78 (кандидат 21): гарматний модуль вручну — встановити / зняти, безкоштовно й одразу, лише «на базі»
   it('Т.78: модуля немає ні на складі, ні на перехоплювачі — ні кнопки, ні рядка', () => {
     const f = makeFixture();
