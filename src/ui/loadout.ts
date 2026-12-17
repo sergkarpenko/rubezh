@@ -4,7 +4,7 @@
 // закривають вікно без бою (рішення власника п20.4 «А. Як запропоновано»). Штурм бази вікна не має.
 // Без графіки (іконки зброї — п20.5). Дані ядра → HTML; DOM чіпає лише контролер нижче.
 import type { Unit } from '../core/combat';
-import { missionSquad, careerOf } from '../core/squad';
+import { chosenSquad, careerOf, hospitalTicks, readySoldiers } from '../core/squad';
 import { squadSize } from '../core/research';
 import {
   equipItem,
@@ -25,7 +25,7 @@ import { regionOf, type RegionId } from '../core/regions';
 import { armorEffect, bareMaxAp, lightArmorEffect, weaponEffect, weaponModEffect } from './effects';
 import { EQUIP_ITEMS } from './panels';
 import { incidentTitle } from './incidents-panel';
-import { regionName } from './text';
+import { regionName, ticksText } from './text';
 import { t } from './i18n';
 import { errorText } from './rule-text';
 import { callsignText, itemText, soldierNameText, weaponText } from './core-names';
@@ -220,7 +220,40 @@ export const LOADOUT_WEAPON_W = 48;
 const LOADOUT_BUST = 36;
 export const LOADOUT_SLOTS = 2;
 
-// Вміст вікна для загону squad (ті самі бійці, що підуть у бій, — missionSquad).
+// п58.2 (ADR-0307 п. 1; макет t568/pick.jpg): рядок вибору загону — бюст і позивний кожного оперативника ростеру;
+// обраний — aria-pressed, поранений — сірий з часом лікарні й вимкнений; повний загін — решта вимкнена.
+const PICK_BUST = 24;
+export const pickId = (id: string): string => 'btn-lo-pick-' + id;
+
+function pickRowHtml(party: Party, squad: readonly Unit[]): string {
+  const max = squadSize(party.research);
+  const on = new Set(squad.map((s) => s.id));
+  const busts = party.roster.soldiers.map((s) => {
+    const heal = hospitalTicks(party.roster, s.id);
+    const career = careerOf(party.roster, s.id);
+    const label = career ? callsignText(career.callsign) : soldierNameText(s.name);
+    const hurt = heal === undefined ? '' : t('roster.hospital', { ticks: ticksText(heal) });
+    const chosen = on.has(s.id);
+    const off = heal !== undefined || (!chosen && on.size >= max);
+    return button(
+      pickId(s.id),
+      label,
+      soldierNameText(s.name) + (career ? ' ' + t('shell.quoted', { s: callsignText(career.callsign) }) : '') + (hurt ? ' · ' + hurt : ''),
+      ' class="lo-pick' + (heal !== undefined ? ' hurt' : '') + '" aria-pressed="' + chosen + '"' + (off ? ' disabled' : ''),
+      portraitHtml(s.id, PICK_BUST, 'lp' + s.id + '-'),
+      heal === undefined ? '' : '<small>✚ ' + esc(ticksText(heal)) + '</small>'
+    );
+  });
+  return (
+    '<div class="lo-pickrow" role="group" aria-labelledby="lo-pick-cap"><div id="lo-pick-cap" class="lo-pick-cap">' +
+    t('loadout.pick', { n: squad.length, max }) +
+    '</div>' +
+    busts.join('') +
+    '</div>'
+  );
+}
+
+// Вміст вікна для загону squad (ті самі бійці, що підуть у бій, — chosenSquad чи вибір гравця у вікні).
 export function loadoutHtml(party: Party, squad: readonly Unit[], brief: MissionBrief | null = null): string {
   const cards = squad.map((s) => {
     const eq = equipmentOf(party.workshop, s.id);
@@ -335,11 +368,12 @@ export function loadoutHtml(party: Party, squad: readonly Unit[], brief: Mission
     t('loadout.title') +
     '</h2>' +
     briefHtml(brief) + // п35.3 (Т.360): смуга брифінгу — сцена місії, назва й район
+    pickRowHtml(party, squad) + // п58.2 (ADR-0307 п. 1): хто летить
     // п24.2 (ADR-0201; 220 (г)): картки прокручуються, «Висадити загін» і «Скасувати» закріплені внизу вікна
     '<div class="lo-cards">' +
     cards.join('') +
     '</div><div class="lo-actions">' +
-    button('btn-deploy', t('loadout.deploy'), t('loadout.deployTitle')) +
+    button('btn-deploy', t('loadout.deploy'), t('loadout.deployTitle'), squad.length === 0 ? ' disabled' : '') +
     button('btn-deploy-cancel', t('common.cancel'), t('loadout.cancelTitle')) +
     '</div></div>'
   );
@@ -361,6 +395,9 @@ export interface Loadout {
 export function createLoadout(deps: LoadoutDeps): Loadout {
   let go: (() => void) | null = null;
   let target: BriefTarget | null = null;
+  // п58.2 (ADR-0307 п. 1–2): обрані у вікні id; у ростер (roster.pick) — лише при висадці, якщо гравець міняв склад
+  let picked: string[] = [];
+  let changed = false;
 
   function act(f: () => void): void {
     try {
@@ -377,14 +414,8 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
   function render(): void {
     if (go === null) return;
     const party = deps.getParty();
-    let squad: Unit[];
-    try {
-      squad = missionSquad(party.roster, squadSize(party.research)); // п22.4: ті самі, що підуть у бій
-    } catch (e) {
-      deps.journal('✗ ' + errorText(e), 'lose');
-      close();
-      return;
-    }
+    // п58.2: загін — обрані у вікні, у порядку ростеру (висадка й ролі — як у бою)
+    const squad = readySoldiers(party.roster).filter((s) => picked.includes(s.id));
     deps.box.innerHTML = loadoutHtml(party, squad, target === null ? null : missionBrief(party, target));
     for (const s of squad) {
       for (const p of weaponPicks(party, s)) {
@@ -413,7 +444,23 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
           act(() => (equipmentOf(party.workshop, s.id)?.[slot] === true ? unequipItem : equipItem)(party.workshop, s, item));
       }
     }
+    const max = squadSize(party.research);
+    for (const s of party.roster.soldiers) {
+      const b = document.getElementById(pickId(s.id)) as HTMLButtonElement;
+      b.onclick = () => {
+        // ADR-0307 EARS 2: торкання — прибрати обраного чи додати, поки загін менший за ліміт
+        if (picked.includes(s.id)) picked = picked.filter((id) => id !== s.id);
+        else if (picked.length < max) picked = [...picked, s.id];
+        else return;
+        changed = true;
+        const focused = document.activeElement?.id;
+        render();
+        if (focused) document.getElementById(focused)?.focus();
+      };
+    }
     (document.getElementById('btn-deploy') as HTMLButtonElement).onclick = () => {
+      if (squad.length === 0) return; // EARS 3: без жодного обраного не висаджуємо
+      if (changed) party.roster.pick = squad.map((s) => s.id); // п58.2: бій бере chosenSquad — саме цих
       const run = go;
       close();
       run?.();
@@ -427,10 +474,18 @@ export function createLoadout(deps: LoadoutDeps): Loadout {
   function open(next: () => void, brief?: BriefTarget): void {
     go = next;
     target = brief ?? null;
+    changed = false;
+    try {
+      picked = chosenSquad(deps.getParty().roster, squadSize(deps.getParty().research)).map((s) => s.id); // п58.2: пам'ять загону
+    } catch (e) {
+      deps.journal('✗ ' + errorText(e), 'lose');
+      go = null;
+      target = null;
+      return;
+    }
     deps.box.classList.remove('hidden');
     render();
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- п53.3: render() закриває вікно (go = null), якщо загону не зібрати
-    if (go !== null) deps.box.querySelector<HTMLElement>('#loadout-title')?.focus();
+    deps.box.querySelector<HTMLElement>('#loadout-title')?.focus();
   }
 
   function close(): void {

@@ -458,6 +458,49 @@
   border-color: rgb(var(--action));
   color: rgb(var(--action));
 }
+/* п58.2 (ADR-0307 п. 1; макет t568/pick.jpg): рядок вибору загону над картками — бюст і позивний; обраний —
+   рамка дії, поранений — сірий з часом лікарні; рядок не прокручується разом із картками */
+#loadout-dialog .lo-pickrow {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  margin-top: 4px;
+}
+.lo-pick-cap {
+  flex: 0 0 100%;
+  font-size: 10px;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgb(var(--nk-62));
+}
+.lo-pickrow button.lo-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  min-height: 44px;
+  padding: 2px 1px;
+  font-size: 9px;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.lo-pick[aria-pressed='true'] {
+  border-color: rgb(var(--action));
+  color: rgb(var(--action));
+  background: rgb(var(--action) / 0.12);
+}
+.lo-pick.hurt {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+.lo-pick small {
+  font-size: 9px;
+  color: inherit;
+}
 /* п44.4 (Т.438, ADR-0284): картинка модуля чи броні замість слова — на кнопках вікна перед вильотом.
    Від'ємне поле — кнопка не вища, ніж зі словом (картинка 28 px у рядку тексту) */
 .lo-row .itm-icon {

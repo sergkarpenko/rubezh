@@ -83,7 +83,7 @@ import {
   completeRite,
 } from '../core/betrayal';
 import { isBoss } from '../core/enemies'; // п30.8 (аудит PR #629): рамка боса
-import { applyMissionResult, deployRoles, missionSquad, careerOf } from '../core/squad';
+import { applyMissionResult, chosenSquad, deployRoles, careerOf } from '../core/squad';
 import { rankOf, type SoldierCareer } from '../core/career';
 // Т.28 (ADR-0091): броня й око загиблих — на склад, витратники зникають.
 // П11.4 (ADR-0058): витратники загону — копія в бій і розрахунок після бою.
@@ -1905,7 +1905,10 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     deps.cancelGeoAnim(); // П6.9: геосцену сховано — пульс радара скидаємо
     const party = deps.getParty();
     try {
-      const squad = missionSquad(party.roster, squadSize(party.research)); // п22.4: 3–5 за протоколами
+      // п22.4: 3–5 за протоколами; п58.2 (ADR-0307 п. 2, 6): загін, обраний гравцем у «Спорядженні», —
+      // і пам'ять вибору перезаписується фактичним загоном (вибулі в ній — замінені)
+      const squad = chosenSquad(party.roster, squadSize(party.research));
+      if (party.roster.pick !== undefined) party.roster.pick = squad.map((s) => s.id);
       // П11.4 (ADR-0058): аптечка/граната при солдатах — у стан бою.
       // п16.4 (ADR-0147): ролі загону — копія з ростеру (без ролей — бій байт-у-байт як до п16.3)
       const roles = deployRoles(party.roster, squad);
