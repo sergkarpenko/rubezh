@@ -16,6 +16,7 @@ import {
   type ScreensDeps,
 } from './screens';
 import { SCENARIOS } from '../core/scenarios';
+import { setLang } from './i18n';
 
 // Т.218: складність у «Новій партії» — радіогрупа карток (обрана / вибрати)
 function presetOf(): string | undefined {
@@ -361,6 +362,27 @@ describe('П13.4: лого стартового екрана — ассет з �
     expect(h1.textContent).toBe('РУБІЖ');
     expect(h1.querySelector('img')).toBeNull();
     expect(h1.classList.contains('logo-loaded')).toBe(false);
+  });
+
+  it('Т.576: напис за мовою — «RUBIZH» (logo-latin) англійською, назад «РУБІЖ» (logo) після relang', () => {
+    setLang('en');
+    try {
+      const screens = createScreens(makeDeps());
+      screens.showStart();
+      expect(probes[0].src).toContain('logo-latin');
+      probes[0].onload!();
+      const img = $('start-logo').querySelector('img')!;
+      expect(img.getAttribute('src')).toContain('logo-latin');
+      expect(img.alt).toBe('RUBIZH');
+      setLang('uk');
+      screens.relang();
+      const again = $('start-logo').querySelector('img')!;
+      expect(again.getAttribute('src')).toContain('logo');
+      expect(again.getAttribute('src')).not.toContain('logo-latin');
+      expect(again.alt).toBe('РУБІЖ');
+    } finally {
+      setLang('uk');
+    }
   });
 
   it('ліниво до показу: createScreens без showStart не завантажує ассет', () => {

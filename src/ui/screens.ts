@@ -19,6 +19,7 @@ import { retext } from './relang';
 import { flagSvg } from './flags';
 import { START_UK } from './i18n/uk/start';
 import logoUrl from '../../assets/logo.webp';
+import logoLatinUrl from '../../assets/logo-latin.webp';
 import startBgUrl from '../../assets/start-bg.webp';
 
 // Стан шару відображення (ADR-0065): до вибору гравця партії немає —
@@ -276,7 +277,8 @@ export function createScreens(deps: ScreensDeps): Screens {
   const startHtml = (): string => startScreenHtml(deps.version, deps.onLang !== undefined);
   startScreen.innerHTML = startHtml();
   // П14.7 (ADR-0072/0071): фон стартового екрана — assets/start-bg.webp; з Т.221 (ADR-0177) — картина
-  // Gemini «Б. Портал над затокою» (scripts/assets/convert_start_t221.py, WebP q82, 1376×768), до того —
+  // Gemini «Б. Портал над затокою» (scripts/assets/convert_start_t221.py, WebP q82, 1376×768); з Т.576 (ADR-0310) —
+  // «світловий бар'єр через затоку» без рун (scripts/assets/convert_start_t576.py), до Т.221 —
   // кадр Б1 «Лінія оборони». URL — з vite-імпорту (base-аварійний); це
   // CSS-фон, не Image-завантаження (прецедент П13.4): headless/офлайн/без
   // файла бачать суцільний колір #060a14 з CSS (фолбек — той самий вигляд
@@ -295,6 +297,8 @@ export function createScreens(deps: ScreensDeps): Screens {
   // #start-logo, клас logo-loaded ховає текст; при недоступності ассета
   // (headless/офлайн/відсутній файл) onload/onerror не змінює DOM —
   // текстовий фолбек лишається. Без rAF-анімацій (idle → 0 перерисовок).
+  // Т.576 (ADR-0310): напис за мовою — «РУБІЖ» українською, «RUBIZH» англійською й німецькою
+  const logoSrc = (): string => (lang() === 'uk' ? logoUrl : logoLatinUrl);
   let logoRequested = false;
   function loadLogo(): void {
     if (logoRequested) return;
@@ -305,11 +309,11 @@ export function createScreens(deps: ScreensDeps): Screens {
       logo.id = 'start-logo-img';
       logo.className = 'start-logo-img';
       logo.alt = t('start.logo');
-      logo.src = logoUrl;
+      logo.src = logoSrc();
       el('start-logo').insertBefore(logo, el('start-logo').firstChild);
       el('start-logo').classList.add('logo-loaded');
     };
-    probe.src = logoUrl;
+    probe.src = logoSrc();
   }
 
   // Продовжити: доступне лише при живих сейвах; причина — у тултіп (EARS
@@ -497,7 +501,9 @@ export function createScreens(deps: ScreensDeps): Screens {
       retext(gameMenu, gameMenuHtml());
       retext(exitConfirm, exitConfirmHtml());
       showNote(''); // пояснення невдалого «Продовжити» — старою мовою; зникає, як при наступному показі екрана
-      document.getElementById('start-logo-img')?.setAttribute('alt', t('start.logo'));
+      const logoImg = document.getElementById('start-logo-img');
+      logoImg?.setAttribute('alt', t('start.logo'));
+      logoImg?.setAttribute('src', logoSrc());
       render();
     },
   };

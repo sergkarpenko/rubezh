@@ -129,7 +129,8 @@
 /* П14.7: ассет лого з м'яким фейдером країв (альфа → 0 по периметру,
    рампа 96 px, sstep) — прямокутні рамки розчиняються у темному
    просвіті кільця; border-radius не потрібен. Т.221 (ADR-0177): новий логотип — RGBA, тло сирця
-   прозоре за яскравістю, рампа по краю вставки (scripts/assets/convert_start_t221.py) */
+   прозоре за яскравістю, рампа по краю вставки (scripts/assets/convert_start_t221.py); Т.576 (ADR-0310) — два написи
+   за мовою: logo.webp «РУБІЖ», logo-latin.webp «RUBIZH» (scripts/assets/convert_start_t576.py) */
 .start-logo-img {
   display: block;
   width: 100%;
