@@ -368,10 +368,12 @@ async function expectBattleFits(page: Page, label: string, minField: number): Pr
       side: box('binfo').left - box('btoolbar').right,
       // Т.575 (ADR-0309 п. 2): поза колонкою журнал у бою схований (вікно — кнопкою «Журнал»): тоді рядків не міряємо
       log: document.getElementById('journal')!.checkVisibility() ? box('log').height : null,
-      // аудит PR #999: кнопка «Журнал» — єдиний вхід до журналу з дотику в бою: видно й у вікні
-      blog: ((b: DOMRect) => document.getElementById('btn-blog')!.checkVisibility() && b.top >= 0 && b.bottom <= innerHeight)(
-        box('btn-blog')
-      ),
+      // аудит PR #999: журнал схований — вхід до нього з дотику в бою видно у вікні; ADR-0313 — одна кнопка: «Журнал»
+      // у стрічці (телефон) або значок у шапці
+      blog: ['btn-blog', 'btn-log'].filter((id) => {
+        const b = box(id);
+        return document.getElementById(id)!.checkVisibility() && b.top >= 0 && b.bottom <= innerHeight;
+      }).length,
       scroll: focus.scrollHeight - focus.clientHeight,
     };
   });
@@ -383,7 +385,7 @@ async function expectBattleFits(page: Page, label: string, minField: number): Pr
   expect(Math.abs(m.field - m.fieldH), label + ': поле не квадратне').toBeLessThanOrEqual(1);
   expect(m.overlap, label + ': плитки дій накладаються на поле').toBeGreaterThanOrEqual(0);
   expect(m.side, label + ': плитки дій накладаються на підказку').toBeGreaterThanOrEqual(0);
-  if (m.log === null) expect(m.blog, label + ': журнал схований — є кнопка «Журнал»').toBe(true);
+  if (m.log === null) expect(m.blog, label + ': журнал схований — одна кнопка журналу у вікні').toBe(1);
   else expect(m.log, label + ': у журналі менше двох рядків').toBeGreaterThanOrEqual(40);
   await expectSquadStrip(page, label, true); // Т.130
 }
