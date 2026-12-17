@@ -35,6 +35,7 @@ import { createJournal, type LogFilter } from './ui/journal';
 import { portraitHtml } from './ui/portrait';
 import { enemyFaceStyle } from './ui/enemy-menu';
 import { createLogBadge } from './ui/log-badge';
+import { createBattleLog } from './ui/battle-log';
 // П11.7 (ADR-0059): звуковий шар — WebAudio синтезом кодом, модуль src/ui/audio.ts.
 import { createBattleVoice, createSound, unitLookup } from './ui/audio';
 import { createMusic, musicScene, musicVariant } from './ui/music';
@@ -830,10 +831,13 @@ function renderAll(): void {
   // банкрутства, як кнопки видачі в renderRoster). п28.2 (ADR-0228 п. 9): вкладок колонки «Загін · Вузол» немає
   app.geoTabs?.setAttention('map', panels.nodeActions());
   app.geoTabs?.setAttention('squad', ui.mission !== null || app.gameOver ? 0 : readyToIssue(app.party));
+  app.battleLog?.sync(ui.mission !== null); // п58.3: панель журналу бою і фільтр «Бій» — до числа нових
   app.logBadge?.sync(ui.mission !== null); // Т.268, п39.3: число нових і крапка «Меню» — після записів цього renderAll
   if (ui.mission !== null || app.gameOver) app.stopBanner?.hide(); // Т.414: у бою й після кінця гри плашки зупинки немає
-  if (ui.mission) battle.renderBattle();
-  else {
+  if (ui.mission) {
+    battle.renderBattle();
+    app.battleLog?.place(); // п58.3 (аудит PR #994): тулбар і стрічка бою могли зсунути поле
+  } else {
     promptRole();
     story.sync(); // п27.3: сюжетна картка — після вікна ролі; до навчання, щоб картка навчання сховалась під нею
     tutorialObserve(); // п24.5: картки геосцени (у бою — після кадру, afterRender)
@@ -1007,7 +1011,15 @@ if (typeof document !== 'undefined') {
     if (ev.key === 'Tab') keyboardFocus = true;
     // Т.414 (ADR-0280): L — журнал поза боєм (вікно поверх гри); вдруге — закрити. Під іншим вікном не діє.
     if (isLogHotkey(ev)) {
-      if (app.party === null || app.screens?.current() !== 'гра' || ui.mission || overlayOpen() || app.logBadge?.on() !== true) return;
+      if (app.party === null || app.screens?.current() !== 'гра' || overlayOpen()) return;
+      // п58.3: у бою L відкриває й ховає висувну панель журналу (у колонці журналу — нічого)
+      if (ui.mission) {
+        if (app.battleLog?.panel() !== true) return;
+        ev.preventDefault();
+        app.battleLog.toggle();
+        return;
+      }
+      if (app.logBadge?.on() !== true) return;
       ev.preventDefault();
       app.logBadge.toggle();
       return;
@@ -1165,6 +1177,13 @@ if (typeof document !== 'undefined') {
     markRead: () => journalUI.markRead(),
     tabbed: () => app.geoTabs?.on() ?? false,
     onOpen: () => app.stopBanner?.hide(), // Т.422 (#792): і клавіша L, і пункт «Журнал» у «Меню» ховають плашку зупинки
+    battleShown: () => app.battleLog?.panel() !== true || app.battleLog.open(), // п58.3: схована панель записів не читає
+  });
+  // п58.3 (ADR-0307 п. 3, 8, 9): журнал у бою — висувна панель з ручкою (поза колонкою ≥ 1280 px і 8:5), фільтр «Бій»
+  app.battleLog = createBattleLog({
+    filter: () => journalUI.filter(),
+    setFilter: (f) => journalUI.setFilter(f),
+    onOpen: () => app.logBadge?.sync(),
   });
   app.stopBanner = createStopBanner({ openJournal: () => app.logBadge?.setOpen(true) });
   // п25.3 (ADR-0209): картина бази; док — до «Перехоплювачів» (рішення власника Т.257), «Лабораторія» / «Кузня» —
@@ -1511,7 +1530,13 @@ if (typeof document !== 'undefined') {
     app.screens?.closeMenu();
     // у бою журнал без «Розгорнути» (стовпчик поруч із полем на широкому вікні, смуга під полем на телефоні) — лише
     // показати його; фокус — на «Меню», звідки відкривали, а не на схований пункт (аудит PR #749)
-    if (app.logBadge?.on() === true || getComputedStyle(el('btn-log-expand')).display !== 'none') app.logBadge?.setOpen(true);
+    // п58.3 (ADR-0307 п. 3): у бою поза колонкою журналу — висувна панель, фокус — на її «✕»
+    if (app.battleLog?.panel() === true) {
+      app.battleLog.setOpen(true);
+      // у низькому альбомі телефона «✕» немає — фокус на «Журнал» стрічки бою
+      const close = el<HTMLButtonElement>('blog-close');
+      (close.offsetParent !== null ? close : el<HTMLButtonElement>('btn-blog')).focus({ preventScroll: true });
+    } else if (app.logBadge?.on() === true || getComputedStyle(el('btn-log-expand')).display !== 'none') app.logBadge?.setOpen(true);
     else {
       el('journal').scrollIntoView({ block: 'nearest' });
       el<HTMLButtonElement>('btn-menu').focus({ preventScroll: true });

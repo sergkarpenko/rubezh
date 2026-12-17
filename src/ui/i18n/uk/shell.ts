@@ -50,6 +50,7 @@ export const SHELL_UK = {
   'shell.collapse': 'Згорнути',
   'shell.expandTitle': 'Розгорнути журнал: усі записи і фільтри',
   'shell.closeJournal': 'Закрити журнал',
+  'shell.logHeight': 'Висота журналу: тягніть або стрілки',
   'shell.logAll': 'Усе',
   'shell.logGeo': 'Геосцена',
   'shell.logEcon': 'Економіка',

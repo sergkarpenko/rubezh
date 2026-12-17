@@ -140,10 +140,9 @@
      дій з проміжком); стрічка бою, результат і підказка — праворуч від поля */
   #layout.in-battle {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) 88px;
-    grid-template-areas:
-      'focus'
-      'journal';
+    /* п58.3 (ADR-0307 п. 8): смуги журналу під полем немає — висувна панель поверх поля (journal.css) */
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: 'focus';
   }
   #layout.in-battle #status {
     display: none;

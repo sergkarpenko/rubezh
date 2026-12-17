@@ -96,6 +96,8 @@ export const STATIC_TEXTS: readonly (readonly [string, Key, Spot])[] = [
   ['#bctx-kind', 'shell.bctxKind', 'label'],
   ['#bctx-time', 'shell.bctxTime', 'label'],
   ['#bctx-turn', 'shell.bctxTurn', 'label'],
+  // п58.3: місце підпису; сам підпис зі значком перебудовує src/ui/battle-log.ts (label) при renderAll після зміни мови
+  ['#btn-blog', 'shell.journal', 'text'],
   ['#bsquad', 'shell.squad', 'aria'],
   ['#benemy', 'shell.enemy', 'aria'],
   ['#bfit', 'shell.fit', 'text'],

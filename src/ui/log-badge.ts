@@ -41,6 +41,8 @@ export interface LogBadgeDeps {
   // Т.422 (#792): журнал відкрито будь-яким шляхом (клавіша L, пункт «Журнал» у «Меню», «Журнал (L)» плашки) — main
   // ховає плашку зупинки (src/ui/stop-banner.ts), щоб вона не лишалась під вікном журналу
   onOpen?: () => void;
+  // п58.3 (ADR-0307 п. 3): у бою журнал перед очима, лише коли висувна панель відкрита (чи це колонка); типово — так
+  battleShown?: () => boolean;
 }
 
 export interface LogBadge {
@@ -83,7 +85,7 @@ export function createLogBadge(deps: LogBadgeDeps): LogBadge {
 
   // журнал перед очима: у бою — завжди (смуга), поза боєм — розгорнутий з «Меню»
   function visible(): boolean {
-    return inBattle || isOpen();
+    return inBattle ? (deps.battleShown?.() ?? true) : isOpen();
   }
 
   // перемикач «Місто · База»: на дотику поза смугою — у заголовку «Геосцени» після назви, притиснутий праворуч
@@ -141,7 +143,8 @@ export function createLogBadge(deps: LogBadgeDeps): LogBadge {
       journal.setAttribute('role', 'dialog');
       journal.setAttribute('aria-modal', 'true');
       journal.setAttribute('aria-labelledby', 'journal-title');
-    } else {
+    } else if (journal.getAttribute('role') === 'dialog') {
+      // п58.3: роль «region» панелі бою ставить і знімає src/ui/battle-log.ts
       journal.removeAttribute('role');
       journal.removeAttribute('aria-modal');
       journal.removeAttribute('aria-labelledby');
