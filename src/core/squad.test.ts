@@ -546,15 +546,16 @@ describe('squad: Т.14 — пул імен, межі розміру, причи�
 });
 
 describe("squad: п16.2 — кар'єра в ростері (ADR-0147, EARS 1–3, 7)", () => {
-  it('стартовий ростер і найм: позивний і біографія за номером найму; з 61-го — з номером', () => {
+  it('стартовий ростер і найм: позивний і біографія за номером найму; з 55-го — з номером (п59.2: останні 6 — пілотам)', () => {
     const r = createRoster(60);
-    expect(r.soldiers.map((s) => r.careers[s.id].callsign)).toEqual(CALLSIGNS);
+    const soldierPool = CALLSIGNS.slice(0, CALLSIGNS.length - 6);
+    expect(r.soldiers.map((s) => r.careers[s.id].callsign)).toEqual([...soldierPool, ...soldierPool.slice(0, 6).map((c) => c + ' 2')]);
     expect(r.careers.s1).toEqual({ callsign: 'Крук', bio: BIOGRAPHIES[0], xp: 0, missions: 0, killsCounted: 0, role: null });
     const econ = createEconomy();
     econ.money = 1000;
     const s61 = hireSoldier(econ, r);
     expect(s61.id).toBe('s61');
-    expect(r.careers.s61.callsign).toBe('Крук 2');
+    expect(r.careers.s61.callsign).toBe('Грім 2');
     expect(r.careers.s61.bio).toBe(BIOGRAPHIES[0]);
   });
 

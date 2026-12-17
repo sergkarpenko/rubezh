@@ -55,11 +55,13 @@ import {
   equipWeapon,
   fitStockMod,
   stripStockMod,
+  installArmorPlates,
   installGunModule,
   itemUnlocked,
   orderItem,
   brewItem,
   ALL_BREW_IDS,
+  removeArmorPlates,
   removeGunModule,
   removeLostEquipment,
   interceptorCount,
@@ -71,7 +73,7 @@ import {
   type ItemSlot,
 } from './core/workshop';
 import {
-  FIGHTER_MAX_HP,
+  fighterMaxHp,
   FIGHTER_REPAIR_TICKS,
   MAX_FIGHTERS,
   assignFighter,
@@ -170,6 +172,7 @@ const ALL_ITEMS: ItemId[] = [
   ...WEAPON_MOD_IDS,
   'light-armor',
   'jammer',
+  'armor-plates', // п59.2 (аудит PR #1010): бронеплити перехоплювача — останніми, номери решти ті самі
 ];
 const CHOICES = ['далека', 'середня', 'впритул', 'відступ'] as const;
 
@@ -475,7 +478,9 @@ function apply(p: Party, c: Cmd): Party {
     },
     gun: () => {
       const f = pick(intercept.fighters, intercept.fighters, c.n)!; // п19.3: модуль — на обраний перехоплювач
-      (f.gunModule ? removeGunModule : installGunModule)(workshop, intercept, f.id);
+      // п59.2 (аудит PR #1010): за непарного i — бронеплити (встановити / зняти), інакше гарматний модуль
+      if (c.i % 2 === 1) (f.armorPlates ? removeArmorPlates : installArmorPlates)(workshop, intercept, f.id);
+      else (f.gunModule ? removeGunModule : installGunModule)(workshop, intercept, f.id);
     },
     buy: () => orderInterceptor(econ, workshop, intercept, REGION_IDS[c.n % REGION_IDS.length], preset, research, p.base),
     assign: () => assignFighter(intercept, geo, pick(intercept.fighters, intercept.fighters, c.n)!.id, REGION_IDS[c.i % REGION_IDS.length]),
@@ -485,9 +490,9 @@ function apply(p: Party, c: Cmd): Party {
       // п19.3: перехоплювач — за номером команди; полюють на зонд, за яким ще ніхто не летить
       const f = pick(intercept.fighters, intercept.fighters, c.n)!;
       const free = (): Probe[] => flying().filter((u) => !intercept.fighters.some((x) => x.targetId === u.id));
-      const hunt = c.n % 4 !== 3 && f.status === 'на базі' && f.hp === FIGHTER_MAX_HP;
+      const hunt = c.n % 4 !== 3 && f.status === 'на базі' && f.hp === fighterMaxHp(f);
       // п19.3 (аудит PR #522): за c.i % 3 === 2 і вільного другого — чекати двох зондів і підняти обидва
-      const g = intercept.fighters.find((x) => x !== f && x.status === 'на базі' && x.hp === FIGHTER_MAX_HP);
+      const g = intercept.fighters.find((x) => x !== f && x.status === 'на базі' && x.hp === fighterMaxHp(x));
       const pair = hunt && c.i % 3 === 2 && g !== undefined;
       if (hunt) ticks(96, () => free().length > (pair ? 1 : 0));
       if (hunt && free().length === 0) return;
@@ -793,11 +798,13 @@ function broken(p: Party): string[] {
       modded +
       (id === 'gun-module'
         ? p.intercept.fighters.filter((f) => f.gunModule).length
-        : isWeaponMod(id)
-          ? Object.values(workshop.equipped).filter((eq) => eq.mod === id).length
-          : isForgeWeapon(id) // п20.4: зброя — свій слот; із загиблим повертається на склад
-            ? Object.values(workshop.equipped).filter((eq) => eq.weapon === id).length
-            : Object.values(workshop.equipped).filter((eq) => eq[slot]).length);
+        : id === 'armor-plates'
+          ? p.intercept.fighters.filter((f) => f.armorPlates).length
+          : isWeaponMod(id)
+            ? Object.values(workshop.equipped).filter((eq) => eq.mod === id).length
+            : isForgeWeapon(id) // п20.4: зброя — свій слот; із загиблим повертається на склад
+              ? Object.values(workshop.equipped).filter((eq) => eq.weapon === id).length
+              : Object.values(workshop.equipped).filter((eq) => eq[slot]).length);
     const lost = workshop.log.filter((e) => e.type === 'equipment_lost' && e.items.includes(slot)).length;
     // п18.4: програний штурм бази забирає половину складу — подія store_lost
     // п29.8 (аудит PR #617): і половина зброї з модулем — для зброї й для модуля
@@ -886,7 +893,7 @@ function broken(p: Party): string[] {
   // Перехоплювач: статус, ціль і ремонт узгоджені.
   const f = battling[0] ?? fs[0];
   for (const x of fs) {
-    must(x.hp >= 0 && x.hp <= FIGHTER_MAX_HP && inWorld(x.pos), 'перехоплювач: hp ' + x.hp);
+    must(x.hp >= 0 && x.hp <= fighterMaxHp(x) && inWorld(x.pos), 'перехоплювач: hp ' + x.hp); // п59.2: з бронеплитами — 6
     const inAir = x.status === 'погоня' || x.status === 'бій';
     must(inAir === (x.targetId !== null), 'перехоплювач ' + x.id + ': ' + x.status);
     const left = x.repairTicksLeft;

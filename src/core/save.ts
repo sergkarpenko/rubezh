@@ -835,7 +835,10 @@ function storyV8(d: SaveData): SaveData {
 function pilotsV9(d: SaveData): SaveData {
   const sv = d.state.intercept;
   if (sv === undefined) return { ...d, version: SAVE_VERSION };
-  const fighters = (sv.fighters ?? [oneFighter(sv)]).map((f) => {
+  // аудит PR #1010: v8 приходить без checkSource — зіпсоване перехоплення лишаємо як є, відмовить checkCurrent
+  const list: unknown = isObj(sv) ? (sv.fighters ?? (isObj(sv.fighter) ? [oneFighter(sv)] : undefined)) : undefined;
+  if (!Array.isArray(list) || !list.every((f) => isObj(f) && isObj(f.pos))) return { ...d, version: SAVE_VERSION };
+  const fighters = (list as Fighter[]).map((f) => {
     const next: Fighter = { ...f, pos: { ...f.pos }, pilot: newPilot(d.seed, f.id) };
     delete next.armorPlates;
     return next;

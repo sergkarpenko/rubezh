@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { RNG } from './combat';
-import { CALLSIGNS, newCareer } from './career';
+import { CALLSIGNS, PILOT_CALLSIGN_POOL, newCareer } from './career';
 import { createEconomy } from './economy';
 import { createGeoGame, type GeoState, type Probe } from './geo';
 import {
@@ -12,7 +12,6 @@ import {
   FIGHTER_MAX_HP,
   FIGHTER_REPAIR_COST,
   FIGHTER_REPAIR_TICKS,
-  PILOT_CALLSIGN_POOL,
   PILOT_RANK_THRESHOLDS,
   RANGE_PROFILES,
   addFighter,
@@ -152,7 +151,8 @@ describe('п59.2: пілот при машині (ADR-0314 п. 3, 19, EARS 3а)'
       expect(new Set(names).size).toBe(3);
       for (const n of names) expect(CALLSIGNS.indexOf(n)).toBeGreaterThanOrEqual(CALLSIGNS.length - PILOT_CALLSIGN_POOL);
       expect(
-        names.some((n) => Array.from({ length: CALLSIGNS.length - PILOT_CALLSIGN_POOL }, (_, i) => newCareer(i).callsign).includes(n))
+        // аудит PR #1010: і після 54-го найму (бот наймає до ≈ 330) — бійці хвоста пулу не беруть, понад коло — з номером
+        names.some((n) => Array.from({ length: 400 }, (_, i) => newCareer(i).callsign).includes(n))
       ).toBe(false);
     }
     expect(new Set([1, 2, 3, 4, 5, 6].map((seed) => pilotCallsign(seed, 1))).size).toBeGreaterThan(1); // сід змінює позивний
@@ -289,6 +289,25 @@ describe('п59.2: сейв v9 (ADR-0314 п. 10, 18, EARS 3)', () => {
     for (const spoil of spoils) {
       const d = structuredClone(ok);
       spoil(d.state.intercept.fighters[0]);
+      expect(() => deserializeParty(JSON.stringify(d))).toThrow('Пошкоджені дані збереження: перехоплення');
+    }
+  });
+
+  // аудит PR #1010: v8 іде без checkSource — міграція не падає TypeError, а відмова та сама, що й до v9
+  it('зіпсоване перехоплення сейва v8 — відмова «перехоплення», не TypeError', () => {
+    const ok = JSON.parse(serializeParty(createParty(11), 'T'));
+    ok.version = SAVE_VERSION_V8;
+    for (const f of ok.state.intercept.fighters) delete f.pilot;
+    const spoils: ((d: { state: { intercept: Record<string, unknown> | null } }) => void)[] = [
+      (d) => (d.state.intercept = null),
+      (d) => (d.state.intercept!.fighters = [null]),
+      (d) => (d.state.intercept!.fighters = 'x'),
+      (d) => (d.state.intercept!.fighters = 5),
+      (d) => (delete d.state.intercept!.fighters, (d.state.intercept!.fighter = null)),
+    ];
+    for (const spoil of spoils) {
+      const d = structuredClone(ok);
+      spoil(d);
       expect(() => deserializeParty(JSON.stringify(d))).toThrow('Пошкоджені дані збереження: перехоплення');
     }
   });

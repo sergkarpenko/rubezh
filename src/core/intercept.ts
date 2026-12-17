@@ -23,7 +23,7 @@ import { WORLD_W, chebyshevWrap, type GeoState } from './geo';
 import { DEFAULT_PRESET, type DifficultyPreset } from './campaign';
 import { readySoldiers, type Roster } from './squad';
 import { REGION_NAMES, type RegionId, type Regions } from './regions';
-import { CALLSIGNS } from './career';
+import { CALLSIGNS, PILOT_CALLSIGN_POOL } from './career';
 
 export const FIGHTER_MAX_HP = 4; // базове HP машини; з бронеплитами — fighterMaxHp (п59.2)
 const FIGHTER_STEPS_PER_TICK = 2; // до 2 клітин за тік — швидший за будь-який НЛО (1 кл./тік)
@@ -64,9 +64,7 @@ export function pilotNextThreshold(downed: number): number | null {
 }
 
 // п59.2 (ADR-0314 п. 19, п. 11): позивний пілота — чиста функція від сіду партії й id машини, без rng. Пілоти беруть
-// останні PILOT_CALLSIGN_POOL позивних пулу, бійці — пул з початку за порядком найму (`newCareer`), тож збіг можливий
-// лише після 54-го найму (у ботових партіях п59.2 — до 51 з початковими). Три машини — три різні позивні.
-export const PILOT_CALLSIGN_POOL = 6;
+// останні PILOT_CALLSIGN_POOL позивних пулу — бійцям їх не дають (`newCareer`). Три машини — три різні позивні.
 export function pilotCallsign(seed: number, fighterId: number): string {
   const offset = (Math.imul(seed >>> 0, 0x9e3779b1) >>> 0) % PILOT_CALLSIGN_POOL;
   return CALLSIGNS[CALLSIGNS.length - PILOT_CALLSIGN_POOL + ((offset + fighterId - 1) % PILOT_CALLSIGN_POOL)];
