@@ -267,6 +267,10 @@
   font-size: 12px;
   line-height: 16px;
 }
+/* п59.3 (Т.582): схема пілота під «Загоном» — без полів: «Розвиток» німецькою на 1366 × 768 не гортається (e2e/german) */
+.hs.hs-pilot {
+  margin: 0;
+}
 .hs-chain {
   display: flex;
   flex-wrap: wrap;
