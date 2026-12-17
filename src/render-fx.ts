@@ -53,6 +53,7 @@ import {
   turretMuzzle,
   muzzlePoint,
   drawWardFrame,
+  isUnitAtlasReady,
 } from './render-units';
 import { CHANCE_LABEL_BG } from './render-aim';
 
@@ -657,7 +658,7 @@ function drawMoveFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: '
     ...(a.rune === true ? { rune: true } : {}), // п51.3 (аудит PR #887): руна кур'єра і в русі
     frame: step === undefined ? 0 : 1, // фолбек без атласа — матриця кроку
     ...(step !== undefined ? { step } : {}), // П14.3: walk1/walk2; п58.4 — між ними стійка
-    ...(lift > 0 ? { shift: { dx: 0, dy: -lift } } : {}),
+    ...(lift > 0 ? { lift } : {}),
     flip: dir !== 0 && dir !== native,
   });
 }
@@ -721,8 +722,6 @@ function drawTracerFrame(
       ctx.globalAlpha = 1;
       return;
     }
-    // п58.4 (ADR-0307 п. 5): світло пострілу на підлозі під стрільцем — на час польоту кулі, гасне
-    if (muzzle !== undefined && !fromCentre) drawShotFloorLight(ctx, a.from, cell, color, 1 - f);
     ctx.strokeStyle = color;
     ctx.lineWidth = 2;
     ctx.shadowColor = color; // П6.13: неонове свічення трасера
@@ -780,21 +779,26 @@ function drawTracerFrame(
   }
 }
 
-// п58.4 (ADR-0307 п. 5): світло пострілу на підлозі — пляма кольору сторони під ногами стрільця (два еліпси
-// «lighter», без градієнта: мок-контексти тестів його не мають), яскравість k 0..1
+// п58.4 (ADR-0307 п. 5; аудит: світло — на підлозі, не на ногах): світло пострілу — пляма кольору сторони під ногами
+// стрільця на час польоту кулі, гасне; викликач малює її до шару юнітів (той самий прохід канви). Два еліпси «lighter»
+// без градієнта (мок-контексти тестів його не мають). «Менше руху», удар гончака і попадання після польоту — без світла.
 const FLOOR_LIGHT_ALPHA = 0.22;
-function drawShotFloorLight(ctx: CanvasRenderingContext2D, at: { x: number; y: number }, cell: number, color: string, k: number): void {
-  if (k <= 0) return;
-  const cx = at.x * cell + cell / 2;
-  const cy = at.y * cell + cell / 2 + RING_DY;
+export function drawShotFloorLight(ctx: CanvasRenderingContext2D, a: Anim, now: number, cell: number): void {
+  if (a.kind !== 'tracer' || a.calm === true || a.melee === true || a.fog === true) return;
+  const share = tracerShare(a);
+  const t = animT(a, now);
+  if (a.start === null || t >= share) return;
+  const k = 1 - t / share;
+  const cx = a.from.x * cell + cell / 2;
+  const cy = a.from.y * cell + cell / 2 + RING_DY;
   const op = ctx.globalCompositeOperation;
   ctx.globalCompositeOperation = 'lighter';
-  ctx.fillStyle = color;
-  for (const [rx, ry, a] of [
+  ctx.fillStyle = a.side === 'player' ? pal.tracer : TRACER_RIFT;
+  for (const [rx, ry, w] of [
     [cell * 0.62, cell * 0.24, 0.5],
     [cell * 0.36, cell * 0.14, 1],
   ] as const) {
-    ctx.globalAlpha = FLOOR_LIGHT_ALPHA * a * k;
+    ctx.globalAlpha = FLOOR_LIGHT_ALPHA * w * k;
     ctx.beginPath();
     ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -838,7 +842,8 @@ function drawDeathFrame(
   const top = a.at.y * cell;
   // п58.4 (ADR-0307 п. 4): спершу падає — фігура «стій» валиться назад навколо ніг; далі кадр «лежить» розсипається.
   // Турель і фігури місій (свої силуети) — лише розсипаються, як було; тумблер «Анімація» вимкнено — теж.
-  const fall = a.turret === true || a.figure !== undefined ? { tilt: -1, dissolve: t } : deathFall(a, t);
+  // Без атласа (фолбек матрицями) нахилу немає — теж лише розсипання (аудит PR п58.4)
+  const fall = a.turret === true || a.figure !== undefined || !isUnitAtlasReady() ? { tilt: -1, dissolve: t } : deathFall(a, t);
   if (fall.tilt >= 0) {
     drawUnitSprite(ctx, {
       side: a.side,

@@ -128,6 +128,7 @@ import { geoDay } from '../core/geo';
 import type { Party } from '../core/save';
 import {
   drawAnimFrame,
+  drawShotFloorLight,
   drawChanceLabel,
   drawSabotageCharge,
   drawRitualCircle,
@@ -1021,6 +1022,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const field = drawField(ctx, cv, mission, vis);
     const sel = selectedUnit();
     const targets = drawOrders(ctx, cv, st, sel, vis, field, fa.activeAnim);
+    // п58.4 (ADR-0307 п. 5): світло пострілу на підлозі — під юнітами, лише стрілець на полі
+    if (fa.firingId !== null && fa.activeAnim !== null) drawShotFloorLight(ctx, fa.activeAnim, deps.anim.now, BCELL);
     const ambUnits = drawUnits(ctx, st, vis, fa);
     // п29.10 (ADR-0244): хмари «Димової шашки» — поверх юнітів (хто в хмарі — за серпанком); хмару бачать обидві сторони
     for (const cloud of st.smoke ?? []) drawSmokeCloud(ctx, cloud.cells, BCELL);
