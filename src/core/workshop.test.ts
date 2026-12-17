@@ -55,7 +55,7 @@ function richEcon(money = 5000): EconomyState {
   return { money, lastAllowanceDay: 0, log: [] };
 }
 
-// Наука із завершеним проєктом «аптечка» (гейт виробництва — П11.3).
+// Наука із завершеним проєктом «гель» (гейт виробництва — П11.3).
 function researchWith(...completed: ResearchState['completed']): ResearchState {
   return { ...createResearch(), completed };
 }
@@ -223,7 +223,7 @@ function stockedWorkshop(): WorkshopState {
   return workshop;
 }
 
-describe('екіпірування ростеру (ADR-0058: броня/оптика постійні, аптечка/граната витратні)', () => {
+describe('екіпірування ростеру (ADR-0058: броня/оптика постійні, гель/граната витратні)', () => {
   it('важка броня (п29.9): з складу на солдата, броня і −AP, HP без змін', () => {
     const workshop = stockedWorkshop();
     const soldier = makeSoldier('s1', 'Іван');
@@ -251,7 +251,7 @@ describe('екіпірування ростеру (ADR-0058: броня/опти
     expect(sniper.firingAccuracy).toBe(0.95);
   });
 
-  it('аптечка і граната: по одній на місію — друга не надягається', () => {
+  it('гель і граната: по одній на місію — друга не надягається', () => {
     const workshop = stockedWorkshop();
     const soldier = makeSoldier('s1', 'Іван');
     equipItem(workshop, soldier, 'medkit');
@@ -458,14 +458,14 @@ describe('deployConsumables / settleConsumables (П11.4)', () => {
     expect(deployConsumables(workshop, missionSquad(createRoster(2)))).toEqual({});
   });
 
-  it('розрахунок: використана аптечка зникає, невикористана граната лишається', () => {
+  it('розрахунок: використаний гель зникає, невикористана граната лишається', () => {
     const workshop = stockedWorkshop();
     const roster = createRoster(2);
     equipItem(workshop, roster.soldiers[0], 'medkit');
     equipItem(workshop, roster.soldiers[0], 'grenade');
     const s = roster.soldiers[0];
     const items = deployConsumables(workshop, [s]);
-    items[s.id].medkit = false; // аптечка витрачена в бою
+    items[s.id].medkit = false; // гель витрачений в бою
     settleConsumables(workshop, [s], items);
     expect(workshop.equipped[s.id]).toEqual({ armor: false, optics: false, medkit: false, grenade: true });
     expect(workshop.store['medkit']).toBe(1); // 2 − 1 екіпірована; використана на склад не повертається
@@ -480,7 +480,7 @@ describe('deployConsumables / settleConsumables (П11.4)', () => {
     expect(workshop.equipped).toEqual({}); // чистий стан у сейві
   });
 
-  it('розрахунок: солдат з аптечкою не ходив у бій — запис не чіпається', () => {
+  it('розрахунок: солдат з гелем не ходив у бій — запис не чіпається', () => {
     const workshop = stockedWorkshop();
     const roster = createRoster(2);
     equipItem(workshop, roster.soldiers[1], 'medkit'); // не в загоні місії
@@ -533,7 +533,7 @@ describe('цех: Т.12 — зняття саме того предмета, щ�
     equipItem(workshop, soldier, 'grenade');
     unequipItem(workshop, soldier, 'grenade');
     expect(workshop.equipped['s1']?.[keep]).toBe(true);
-    // аптечку витрачено на місії; у items немає запису солдата — без падіння
+    // гель витрачено на місії; у items немає запису солдата — без падіння
     equipItem(workshop, soldier, 'medkit');
     settleConsumables(workshop, [soldier], {});
     expect(workshop.equipped['s1']).toEqual({ armor: false, optics: false, medkit: false, grenade: false, [keep]: true });

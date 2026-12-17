@@ -2047,13 +2047,13 @@ describePage('П11.6: критичний флоу «дослідити → ви�
     expect($('campaign-victory').classList.contains('hidden')).toBe(false);
     // кінець кампанії: campaignTick — no-op (штурмів бази й інцидентів немає), час флоу ніщо не зупиняє
 
-    // 1. ДОСЛІДИТИ: «База» на панелі мапи, картка «Лабораторії» (п25.4); 2 вчених, старт «аптечки» (індекс 2)
+    // 1. ДОСЛІДИТИ: «База» на панелі мапи, картка «Лабораторії» (п25.4); 2 вчених, старт «гелю» (індекс 2)
     btn('geo-view-base').click();
     openRoom(0);
     btn('btn-hire-scientist').click();
     btn('btn-hire-scientist').click();
     btn('rc-prj-medkit').click();
-    btn('btn-start-2').click(); // «аптечка» — 80 (Т.19, ADR-0088): баланс 300−200−80
+    btn('btn-start-2').click(); // «гель» — 80 (Т.19, ADR-0088): баланс 300−200−80
     expect($('money').textContent).toBe('20');
     let done = researchDone('medkit');
     for (let i = 0; i < 200 && !done; i++) {
@@ -2062,7 +2062,7 @@ describePage('П11.6: критичний флоу «дослідити → ви�
     }
     expect(done).toBe(true); // 2 вчені = 2 точки/добу → 16 діб
 
-    // Т2 «осколкова граната» (передумова «аптечка» виконана) — ще 20 діб
+    // Т2 «осколкова граната» (передумова «гель» виконана) — ще 20 діб
     btn('rc-prj-grenade').click();
     btn('btn-start-4').click();
     done = researchDone('grenade');
@@ -2089,7 +2089,7 @@ describePage('П11.6: критичний флоу «дослідити → ви�
     expect(store).toContain('Імпульсна граната 1');
     btn('bv-close').click();
 
-    // 3. ЕКІПІРУВАТИ: s1 — граната, s2 — аптечка (перші дві картки ростеру)
+    // 3. ЕКІПІРУВАТИ: s1 — граната, s2 — гель (перші дві картки ростеру)
     btn('btn-equip-s1-grenade').click();
     btn('btn-equip-s2-medkit').click();
     expect(btn('btn-equip-s1-grenade').textContent).toBe('✓'); // п45.2 (ADR-0285 М1): плитка — картинка і «✓»
@@ -2140,7 +2140,7 @@ describePage('П11.6: критичний флоу «дослідити → ви�
     expect(thrown).toBe(true);
     expect($('log').textContent).toContain('кидає гранату'); // журнал бою (ADR-0027)
 
-    // медик s2: вибір, зведення аптечки (M), тап-тап по пораненому союзнику
+    // медик s2: вибір, зведення гелю (M), тап-тап по пораненому союзнику
     tap(3, 2); // вибір s2 — SQUAD_SPAWN[1]
     key('KeyM');
     expect($('binfo').textContent).toContain('Гель');

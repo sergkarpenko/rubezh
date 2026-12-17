@@ -169,7 +169,7 @@ describe('п30.3: доктрина в бою (deployDoctrine і ядро бою)
     expect(deployDoctrine({ doctrine: 'watch', second: {} }, squad(), roles)?.overwatch).toBe(DOCTRINE_OVERWATCH);
   });
 
-  it('«Техномагія»: «Польова допомога» +2; щабель 2 — медик без «Аптечки» дістає її з позначкою gift', () => {
+  it('«Техномагія»: «Польова допомога» +2; щабель 2 — медик без «Регенеративного гелю» дістає його з позначкою gift', () => {
     const items: Record<string, UnitItems> = { s1: { medkit: false, grenade: true } };
     expect(deployDoctrine({ doctrine: 'techno' }, squad(), roles, items)).toEqual({ aid: DOCTRINE_AID_BONUS });
     expect(items.s2).toBeUndefined();
@@ -177,7 +177,7 @@ describe('п30.3: доктрина в бою (deployDoctrine і ядро бою)
     expect(items.s2).toEqual({ medkit: true, grenade: false, gift: true });
     const own: Record<string, UnitItems> = { s2: { medkit: true, grenade: false } };
     deployDoctrine({ doctrine: 'techno', second: {} }, squad(), roles, own);
-    expect(own.s2).toEqual({ medkit: true, grenade: false }); // своя аптечка — без подарунка
+    expect(own.s2).toEqual({ medkit: true, grenade: false }); // свій гель — без подарунка
   });
 
   it('AP за хід: на старті бою й на початку кожного свого ходу — maxAp + бонус', () => {
@@ -221,7 +221,7 @@ describe('п30.3: доктрина в бою (deployDoctrine і ядро бою)
     expect(fire()).toBe(false);
   });
 
-  it('«Аптечка» доктрини після бою не лишається при бійці; своя невикористана — лишається', () => {
+  it('«Регенеративний гель» доктрини після бою не лишається при бійці; свій невикористаний — лишається', () => {
     const p = createParty(7);
     const id = p.roster.soldiers[0].id;
     const other = p.roster.soldiers[1].id;

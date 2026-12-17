@@ -117,7 +117,7 @@ export interface InputUI {
   battleCanvasLeave(): void;
   armFire(mode: ShotMode): void;
   armOverwatch(): void;
-  armMedkit(): void; // П11.6 (ADR-0058): зведення аптечки (клавіша M)
+  armMedkit(): void; // П11.6 (ADR-0058): зведення гелю (клавіша M)
   useStimSelected(): void; // п22.7 (ADR-0189): «Стимулятор» вибраного (плитка «Стимул», клавіша S)
   armGrenade(): void; // П11.6 (ADR-0058): зведення гранати (клавіша G)
   armHeavy(): void; // п29.10 (ADR-0244): снаряд «Грому» чи струмінь «Гейзера» вибраного (плитка зброї, клавіша H)
@@ -270,7 +270,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     // п29.3 (ADR-0237 п. 4): невидимий привид для вводу не існує — клітинка порожня (ADR-0081)
     const u = st.units.find((x) => x.alive && x.pos.x === cell.x && x.pos.y === cell.y && !hiddenFrom(st, x, 'player'));
 
-    // П11.6: у зведеному режимі аптечки клік по СОЮЗНИКУ — ціль лікування
+    // П11.6: у зведеному режимі гелю клік по СОЮЗНИКУ — ціль лікування
     // (тап-тап), а не вибір солдата; вибір у цьому режимі — лише через Esc.
     // п16.4: «Польова допомога» медика зведена — так само (ціль за правилом гелю)
     // п29.4 (ADR-0238): генератор «Оборони» не вибирається — лише його стан
@@ -1045,7 +1045,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
     }
   }
 
-  // П11.6 (ADR-0058): зведення витратника — клавіша M (аптечка) / G (граната)
+  // П11.6 (ADR-0058): зведення витратника — клавіша M (гель) / G (граната)
   // або кнопка. Перевірки — ті самі, що й у кнопок (фідбек не розходиться,
   // патерн П6.14): без солдата/предмета/AP — відмова з причиною.
   function armItem(mode: 'medkit' | 'grenade'): void {
@@ -1241,7 +1241,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
   // ADR-0027 (П6.4): гарячі клавіші керування боєм — 1/2/3 (режими пострілу),
   // O (дозор), E (кінець ходу), Esc (скасувати). Ключ — за ev.code
   // (фізична клавіша, незалежно від розкладки), цифри — ще й за ev.key.
-  // П11.6 (ADR-0058): M (аптечка), G (граната) — рішення власника серії П11.6.
+  // П11.6 (ADR-0058): M (гель), G (граната) — рішення власника серії П11.6.
   // Поля вводу (сід) клавіші не перехоплюють — подія з них ігнорується.
   function isTypingTarget(target: EventTarget | null): boolean {
     return target instanceof HTMLElement && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
