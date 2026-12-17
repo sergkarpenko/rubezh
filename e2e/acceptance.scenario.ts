@@ -4010,6 +4010,9 @@ test.describe('п24.3: масштаб поля пальцем — 390 × 844', (
     expect(await pageZoom(), 'браузер сторінку не масштабує').toBe(1);
     const fb = (await fit.boundingBox())!;
     expect(Math.min(fb.width, fb.height), '«Усе поле» — ціль ≥ 44 px').toBeGreaterThanOrEqual(44);
+    // Т.577 (ADR-0311): «Усе поле» — значок без підпису, назва в aria-label
+    await expect(fit).toHaveAttribute('aria-label', 'Усе поле');
+    await expect(fit.locator(':scope > svg.btn-glyph')).toHaveCount(1);
 
     // тап у збільшеному полі — клітинка з урахуванням виду
     await fingerTap(await point(soldier!.pos));
