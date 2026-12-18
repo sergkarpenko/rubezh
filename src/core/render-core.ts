@@ -809,7 +809,11 @@ export function geoPathPoint(pts: readonly Vec2[], k: number, cell: number): { c
 }
 // п59.4: значок у польоті на кадрі — політ перехоплювача (`fighter` — чия машина) чи виліт загону (без `fighter`);
 // інший кадр — null. «Менше руху» чи вимкнена «Анімація» — значок одразу в кінці шляху.
-export function geoFlyer(a: Anim, now: number, cell: number): { fighter?: number; cx: number; cy: number; path: Vec2[]; k: number } | null {
+export function geoFlyer(
+  a: Anim,
+  now: number,
+  cell: number
+): { fighter?: number; cx: number; cy: number; path: Vec2[]; k: number; angle?: number } | null {
   let path: Vec2[];
   let still = a.calm === true;
   if (a.kind === 'gsortie') path = [a.from, a.to];
@@ -819,7 +823,48 @@ export function geoFlyer(a: Anim, now: number, cell: number): { fighter?: number
   } else return null;
   const k = still ? 1 : geoEase(animT(a, now));
   const p = geoPathPoint(path, k, cell);
-  return { ...(a.kind === 'gtrail' && a.fly !== undefined ? { fighter: a.fly.fighter } : {}), ...p, path, k };
+  const angle = geoHeading(path, k);
+  return {
+    ...(a.kind === 'gtrail' && a.fly !== undefined ? { fighter: a.fly.fighter } : {}),
+    ...p,
+    path,
+    k,
+    ...(angle === undefined ? {} : { angle }),
+  };
+}
+// #1050: кут повороту значка носом за рухом (значок на аркуші дивиться носом угору; 0 — угору, за годинниковою в
+// радіанах, як ctx.rotate); undefined — руху немає. Відрізок ламаної — той, на якому прогрес k; у кінці — останній.
+export function headingOf(from: Vec2, to: Vec2): number | undefined {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  return dx === 0 && dy === 0 ? undefined : Math.atan2(dx, -dy);
+}
+export function geoHeading(pts: readonly Vec2[], k: number): number | undefined {
+  const n = pts.length - 1;
+  if (n < 1) return undefined;
+  const at = Math.min(Math.max(Math.floor(k * n), 0), n - 1);
+  for (let i = at; i >= 0; i--) {
+    const h = headingOf(pts[i], pts[i + 1]); // стоянка на відрізку — кут попереднього руху
+    if (h !== undefined) return h;
+  }
+  for (let i = at + 1; i < n; i++) {
+    const h = headingOf(pts[i], pts[i + 1]);
+    if (h !== undefined) return h;
+  }
+  return undefined;
+}
+// #1050: машина в погоні чи бою між тіками — носом за останнім своїм рухом у журналі (з одним перехоплювачем
+// поле fighter події порожнє — це він, як у geoTrailPoints); не знайдено — undefined (носом угору)
+export function lastFlightHeading(log: readonly GeoEvent[], fighter: number, only: boolean): number | undefined {
+  for (let i = log.length - 1; i >= 0; i--) {
+    const e = log[i];
+    if (e.type !== 'intercept_move') continue;
+    const m = e as { from: Vec2; to: Vec2; fighter?: number };
+    if ((m.fighter ?? (only ? fighter : undefined)) !== fighter) continue;
+    const h = headingOf(m.from, m.to);
+    if (h !== undefined) return h;
+  }
+  return undefined;
 }
 
 // П14.5: останні позиції польоту винищувача з журналу геосцени — чиста

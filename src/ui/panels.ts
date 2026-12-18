@@ -69,7 +69,7 @@ import {
   drawSensorFrame,
   canvasPalette,
 } from '../render';
-import { geoFlyer, pendingFlyStarts, type Anim } from '../core/render-core';
+import { geoFlyer, lastFlightHeading, pendingFlyStarts, type Anim } from '../core/render-core';
 import { el, setWhy } from './dom';
 import { squadDecisionLine } from './decisions';
 import { portraitCell, portraitHtml } from './portrait';
@@ -311,8 +311,11 @@ export function createPanels(deps: PanelsDeps): Panels {
       const at = waiting.get(fgt.id);
       const flying = fgt.status === 'погоня' || fgt.status === 'бій';
       // #1015: кадр польоту в черзі (і дорога додому після бою) — машина на його старті; застарілі кадри знімає повернення
-      if (at !== undefined) drawFighterSprite(ctx, { cx: at.x * GCELL + GCELL / 2, cy: at.y * GCELL + GCELL / 2 });
-      else if (flying) drawFighterSprite(ctx, { cx: fgt.pos.x * GCELL + GCELL / 2, cy: fgt.pos.y * GCELL + GCELL / 2 });
+      // #1050: у польоті — носом за останнім рухом
+      const angle =
+        at !== undefined || flying ? lastFlightHeading(party.geo.log, fgt.id, party.intercept.fighters.length === 1) : undefined;
+      const cell = at ?? (flying ? fgt.pos : null);
+      if (cell !== null) drawFighterSprite(ctx, { cx: cell.x * GCELL + GCELL / 2, cy: cell.y * GCELL + GCELL / 2, angle });
     }
 
     // П6.9 (ADR-0029): анімаційний шар геосцени — пульс радара поверх статичного
@@ -333,7 +336,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     });
     if (!portal) deps.ambient.paintNodeGlow?.(ctx, GCELL, b); // п59.4 (ADR-0314 п. 7): сяйво вузла — замість пульсу Брами
     if (ga !== null) drawAnimFrame(ctx, ga, deps.geoAnimNow(), GCELL, 0, cv.width, cv.height);
-    if (flyer !== null) drawFighterSprite(ctx, { cx: flyer.cx, cy: flyer.cy }); // п59.4: політ і виліт загону — над хвостом
+    if (flyer !== null) drawFighterSprite(ctx, { cx: flyer.cx, cy: flyer.cy, angle: flyer.angle }); // п59.4: політ і виліт загону — над хвостом; #1050 — носом за рухом
 
     el('clock').textContent = clockText(party.geo);
     const busy = deps.inBattle() || inAirCombat(party) || deps.airFieldOpen?.() === true; // п62.2: і поле з результатом
