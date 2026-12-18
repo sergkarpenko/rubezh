@@ -345,6 +345,32 @@
     transform: translateX(220%) scale(var(--air-s));
   }
 }
+/* п62.5 (Т.610, ADR-0322 п. 7): хмарка репліки пілота — над носом машини праворуч, вище за лінію трасерів; ≈ 1,5 с
+   (src/ui/air-field.ts), як хмарка бою (#bbark): «менше руху» — без анімації появи */
+#air-bark {
+  position: absolute;
+  z-index: 2;
+  top: 4px; /* під шкалою дистанції й на альбомі 568 × 320 */
+  left: calc(50% + var(--air-ship) * 0.4);
+  width: max-content;
+  max-width: 170px;
+  box-sizing: border-box;
+  padding: 3px 8px;
+  border: 1px solid rgb(var(--accent) / 0.7);
+  border-radius: 8px 8px 8px 2px;
+  background: rgb(var(--nk-15) / 0.92);
+  color: rgb(var(--nk-95));
+  font-size: 12px;
+  line-height: 15px;
+  text-align: left;
+  pointer-events: none;
+}
+#air-bark.hidden {
+  display: none;
+}
+#air-bark.bark-in {
+  animation: bark-in 0.18s ease-out;
+}
 /* поле знову показано (з-під бою загону) — кінцевий кадр без повтору руху */
 #air-stage.air-still .air-fxn,
 #air-stage.air-still #air-ship,

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import html from '../../index.html?raw';
 import fieldSrc from './air-field.ts?raw';
 import fxSrc from './air-fx.ts?raw';
+import voiceSrc from './air-voice.ts?raw';
 import { createGeoGame } from '../core/geo';
 import {
   addFighter,
@@ -411,8 +412,108 @@ describe('п62.4: ефекти раунду', () => {
   });
 });
 
+describe('п62.5: звук і репліка пілота', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+  const bark = () => $('air-bark');
+  const voiced = (over: Partial<AirFieldDeps> = {}) => {
+    const sounds: string[] = [];
+    const field = mount({ reducedMotion: () => false, sound: (n) => sounds.push(n), barks: () => true, ...over });
+    return { field, sounds };
+  };
+
+  it('раунд: звуки — у мить ефекту, рівно одна репліка пілота ≈ 1,5 с; повтор поля — без звуку й репліки', () => {
+    party = battleParty(7);
+    let under = false;
+    const { field, sounds } = voiced({ hiddenUnder: () => under });
+    expect(sounds).toEqual([]);
+    expect(bark().classList.contains('hidden')).toBe(true); // до першого раунду пілот мовчить
+    btn('далека').click(); // сід 7, 1-й раунд: обидві сторони влучили — «поранений» важливіший за «влучив»
+    expect(sounds).toEqual(['shot-auto']);
+    expect(bark().classList.contains('hidden')).toBe(false);
+    expect(bark().classList.contains('bark-in')).toBe(true);
+    expect(bark().textContent).toMatch(/^(Мене зачепило!|Обшивка тріщить!|Тримаюся, тягну далі\.)$/);
+    vi.advanceTimersByTime(300);
+    expect(sounds).toEqual(['shot-auto', 'hit']);
+    vi.advanceTimersByTime(300);
+    expect(sounds).toEqual(['shot-auto', 'hit', 'hit']);
+    vi.advanceTimersByTime(900);
+    expect(bark().classList.contains('hidden')).toBe(true);
+    under = true;
+    field.render();
+    under = false;
+    field.render(); // поле знову показано — раунд той самий: ні звуку, ні хмарки
+    expect(sounds).toHaveLength(3);
+    expect(bark().classList.contains('hidden')).toBe(true);
+    btn('середня').click(); // 2-й раунд: обидві — промах
+    expect(sounds).toEqual(['shot-auto', 'hit', 'hit', 'shot-auto']);
+    expect(bark().textContent).toMatch(/^(Мимо, заходжу ще\.|Вертлявий, гад\.|Не спіймав…)$/);
+  });
+
+  it('та сама партія тими самими виборами — ті самі репліки', () => {
+    const play = () => {
+      party = battleParty(11);
+      voiced();
+      const lines: string[] = [];
+      for (const c of SEQ) {
+        if (!fighterInBattle(party.intercept)) break;
+        btn(c).click();
+        lines.push(bark().textContent ?? '');
+        vi.advanceTimersByTime(1500);
+      }
+      return lines;
+    };
+    const first = play();
+    expect(first).toHaveLength(6);
+    expect(first[5]).toMatch(/^(Зонд падає!|Мінус один над містом\.|Чисте небо\.)$/); // збив — понад усе
+    expect(play()).toEqual(first);
+  });
+
+  it('збиття — barrel з вибухом; відступ — launch і своя репліка', () => {
+    const { sounds } = voiced();
+    for (const c of SEQ) {
+      if (!fighterInBattle(party.intercept)) break;
+      btn(c).click();
+      vi.advanceTimersByTime(1500);
+    }
+    expect(sounds.slice(-2)).toEqual(['shot-auto', 'barrel']);
+    party = battleParty(7);
+    const r = voiced();
+    btn('відступ').click();
+    expect(r.sounds).toEqual(['launch']);
+    expect(bark().textContent).toMatch(/^(Виходжу з бою\.|Розриваю контакт\.|Іду на базу\.)$/);
+  });
+
+  it('«Репліки» вимкнено — хмарки немає, звук є; без «Звуку» поле нічого не грає (Sound.play мовчить сам)', () => {
+    const { sounds } = voiced({ barks: () => false });
+    btn('далека').click();
+    expect(sounds).toEqual(['shot-auto']);
+    expect(bark().classList.contains('hidden')).toBe(true);
+  });
+
+  it('«менше руху» — звуки одразу, хмарка без анімації появи', () => {
+    party = battleParty(7);
+    const { sounds } = voiced({ reducedMotion: () => true });
+    btn('далека').click();
+    expect(sounds).toEqual(['shot-auto', 'hit', 'hit']);
+    expect(bark().classList.contains('hidden')).toBe(false);
+    expect(bark().classList.contains('bark-in')).toBe(false);
+  });
+
+  it('нова партія — хмарка й звуки, що ще не прозвучали, зникають', () => {
+    party = battleParty(7);
+    const { field, sounds } = voiced();
+    btn('далека').click();
+    party = battleParty(11);
+    field.render();
+    vi.advanceTimersByTime(1500);
+    expect(sounds).toEqual(['shot-auto']);
+    expect(bark().classList.contains('hidden')).toBe(true);
+  });
+});
+
 it('п62.2 (ADR-0322, критерій 8): модулі поля й ефектів без Math.random, state.rng і годинника', () => {
-  for (const file of [fieldSrc, fxSrc]) {
+  for (const file of [fieldSrc, fxSrc, voiceSrc]) {
     const src = file.replace(/\/\/.*$/gm, '');
     expect(src).not.toMatch(/Math\.random|\.rng\b|Date\.now|performance\.now|new Date/);
   }

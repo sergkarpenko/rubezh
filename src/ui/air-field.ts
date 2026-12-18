@@ -3,6 +3,7 @@
 // `intercept.log`, хід — `interceptRound` ядра; без `Math.random()`, `state.rng` і годинника. п62.3 (Т.608): машина ліворуч і
 // зонд праворуч — кадри аркушів Gemini, тло — нічне небо й місто кодом (`air-sky.ts`), HP смугами, бюст і модулі. п62.4
 // (Т.609): ефекти раунду (`air-fx.ts`) — поки йдуть, кнопки вимкнені; дим на машині з HP ≤ половини; раунд — читалці.
+// п62.5 (Т.610): звук раунду й репліка пілота хмаркою (`air-voice.ts`) — лише для щойно зіграного раунду.
 
 import {
   FIGHTER_MAX_HP,
@@ -34,6 +35,8 @@ import geoIconsUrl from '../../assets/geo-icons.png';
 import { probeNo } from './text';
 import { errorText } from './rule-text';
 import { clearFx, endClasses, playRound, roundSay, type RoundEvent } from './air-fx';
+import { airBarkKey, airCues } from './air-voice';
+import type { SoundName } from './audio';
 
 const AIR_RANGES: readonly InterceptRange[] = ['далека', 'середня', 'впритул'];
 const CHOICES: readonly InterceptChoice[] = [...AIR_RANGES, 'відступ'];
@@ -134,7 +137,13 @@ export interface AirFieldDeps {
   journal(text: string, cls: string): void;
   renderAll(): void; // після «На мапу» — і відкладені кадри мапи (`release`)
   reducedMotion?(): boolean; // «менше руху» (ADR-0125): без ефектів, кнопки — одразу
+  // п62.5 (ADR-0322 п. 6–7): звук поля (вимкнений «Звук» — нічого не грає сам `Sound.play`) і тумблер «Репліки»
+  sound?(name: SoundName): void;
+  barks?(): boolean;
 }
+
+// Скільки хмарка репліки на полі (як у бою, ADR-0318 п. 1).
+const AIR_BARK_MS = 1500;
 
 export interface AirField {
   render(): void;
@@ -159,6 +168,9 @@ export function createAirField(deps: AirFieldDeps): AirField {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let lastChoice: InterceptChoice | null = null;
   const stage = el('air-stage');
+  // п62.5: звуки раунду — у мить свого ефекту; хмарка — до AIR_BARK_MS чи до наступного раунду
+  let cueTimers: ReturnType<typeof setTimeout>[] = [];
+  let barkTimer: ReturnType<typeof setTimeout> | null = null;
 
   const visible = (): boolean => !box.classList.contains('hidden');
 
@@ -282,12 +294,50 @@ export function createAirField(deps: AirFieldDeps): AirField {
     [timer, busy] = [null, false];
   }
 
+  // Тиша: звуки раунду, що ще не прозвучали, і хмарка — геть (новий бій, інша партія, поле сховано).
+  function hush(): void {
+    for (const c of cueTimers) clearTimeout(c);
+    cueTimers = [];
+    if (barkTimer !== null) clearTimeout(barkTimer);
+    barkTimer = null;
+    const b = el('air-bark');
+    b.classList.add('hidden');
+    b.classList.remove('bark-in');
+  }
+
+  // Звук і репліка щойно зіграного раунду (ADR-0322 п. 6–7): по звуку на подію; рівно одна репліка, якщо «Репліки» ввімкнено.
+  function voice(p: Party, v: AirFieldView, e: RoundEvent): void {
+    hush();
+    const play = deps.sound;
+    const calm = deps.reducedMotion?.() === true;
+    if (play !== undefined)
+      for (const c of airCues(e, v.result)) {
+        // «менше руху» — кінцевий кадр одразу, тож і звуки одразу (серію розводить `Sound.play`)
+        if (c.at === 0 || calm) play(c.sound);
+        else cueTimers.push(setTimeout(() => play(c.sound), c.at));
+      }
+    if (deps.barks?.() !== true) return;
+    const b = el('air-bark');
+    b.textContent = t(airBarkKey(p.seed, v.fighterId, e, v.result));
+    b.classList.remove('hidden');
+    if (!calm) {
+      void b.offsetWidth; // та сама анімація появи для наступної хмарки — з початку
+      b.classList.add('bark-in');
+    }
+    barkTimer = setTimeout(() => {
+      barkTimer = null;
+      b.classList.add('hidden');
+      b.classList.remove('bark-in');
+    }, AIR_BARK_MS);
+  }
+
   // Ефект нового раунду чи кінця бою; новий бій (чи поле щойно відкрито) — без ефекту, з кінцевого кадру.
-  function fx(v: AirFieldView, opened: boolean): void {
+  function fx(p: Party, v: AirFieldView, opened: boolean): void {
     const key = v.fighterId + ':' + v.battle;
     const shown = v.round + ':' + (v.result ?? '');
     if (key !== fxKey) {
       stopFx();
+      hush();
       [fxKey, fxShown, lastChoice] = [key, shown, null];
       clearFx(stage);
       el('air-say').textContent = '';
@@ -296,6 +346,7 @@ export function createAirField(deps: AirFieldDeps): AirField {
     if (opened) {
       // аудит PR #1052: поле знову показано (з-під бою загону, після «Меню») — кінцевий кадр з числами, без повтору руху
       stopFx();
+      hush(); // п62.5: і без повтору звуку й репліки
       fxShown = shown;
       stage.classList.add('air-still');
       return;
@@ -303,7 +354,10 @@ export function createAirField(deps: AirFieldDeps): AirField {
     if (shown === fxShown) return;
     const fresh = v.last !== null && fxShown.split(':')[0] !== String(v.round) ? v.last : null;
     fxShown = shown;
-    if (fresh !== null) el('air-say').textContent = roundSay(fresh);
+    if (fresh !== null) {
+      el('air-say').textContent = roundSay(fresh);
+      voice(p, v, fresh);
+    }
     stopFx();
     stage.classList.remove('air-still');
     const ms = playRound(stage, fresh, v.result);
@@ -327,6 +381,7 @@ export function createAirField(deps: AirFieldDeps): AirField {
     if (p !== openParty) {
       [openId, parked] = [null, []]; // нова партія чи сейв — поле й кадри попередньої не тримаємо
       stopFx();
+      hush();
     }
     openParty = p;
     const fighting = p === null ? null : fighterInBattle(p.intercept);
@@ -335,12 +390,13 @@ export function createAirField(deps: AirFieldDeps): AirField {
     if (p === null || v === null) {
       openId = null;
       stopFx();
+      hush();
       box.classList.add('hidden');
       return;
     }
     const wasHidden = !visible();
     box.classList.toggle('hidden', deps.hiddenUnder());
-    fx(v, wasHidden);
+    fx(p, v, wasHidden);
     paint(p, v);
     const a = document.activeElement;
     // кнопку з фокусом вимкнув ефект — браузер скидає фокус на body

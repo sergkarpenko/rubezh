@@ -125,6 +125,24 @@ for (const [name, width, height, insets] of [
         expect(p.bottom, range + ': у полі знизу').toBeLessThanOrEqual(u.stage.bottom + 0.5);
       }
       expect(u.parts[2].right, range + ': картки машини й зонда не налазять').toBeLessThanOrEqual(u.parts[3].left + 0.5);
+      // п62.5 (Т.610, ADR-0322 п. 7, критерій 7): хмарка репліки — найдовший рядок — у полі, не на кнопках дій
+      const bark = await page.evaluate(() => {
+        const b = document.getElementById('air-bark')!;
+        b.textContent = 'Тримаюся, тягну далі.';
+        b.classList.remove('hidden');
+        const r = b.getBoundingClientRect().toJSON() as DOMRect;
+        b.classList.add('hidden');
+        return r;
+      });
+      expect(bark.left, range + ': хмарка в полі ліворуч').toBeGreaterThanOrEqual(u.stage.left - 0.5);
+      expect(bark.right, range + ': хмарка в полі праворуч').toBeLessThanOrEqual(u.stage.right + 0.5);
+      expect(bark.top, range + ': хмарка в полі згори').toBeGreaterThanOrEqual(u.stage.top - 0.5);
+      expect(bark.bottom, range + ': хмарка в полі знизу').toBeLessThanOrEqual(u.stage.bottom + 0.5);
+      for (const b of m.btns)
+        expect(
+          bark.bottom <= b.top || bark.top >= b.bottom || bark.right <= b.left || bark.left >= b.right,
+          range + ': хмарка не на кнопці'
+        ).toBe(true);
     }
     expect(errors).toEqual([]);
     await ctx.close();
