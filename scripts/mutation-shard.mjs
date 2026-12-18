@@ -3,7 +3,7 @@
 // Ділить файли `mutate` зі stryker.config.mjs на N частин і друкує шматки частини K через
 // кому — для `npx stryker run --mutate "$(node scripts/mutation-shard.mjs N K)"`.
 // Ціна мутанта дуже нерівна між файлами й рядками (пробний прогін 50255141895, 18.12.2026:
-// мутант mission.ts — ≈ 6 с чистого часу, workshop.ts — ≈ 2,3 с; 28 мутантів з помилкою
+// мутант mission.ts — ≈ 6 с чистого часу без доплат, workshop.ts — ≈ 2,3 с; 28 мутантів з помилкою
 // виконання одного шматка combat.ts дали частині 70 хв проти 20–43 у решти), тож частини
 // рівняються не за байтами, а за записом `scripts/mutation-cost.json`: ціна мутантів кожного
 // файла за кошиками по BUCKET_LINES рядків (поле `duration` звіту Stryker і доплата за
@@ -32,9 +32,9 @@ const BUCKET_LINES = 50;
 
 /**
  * Доплата за мутанта з тайм-аутом і з помилкою виконання, мс чистого часу: їх тривалість
- * у звіті не містить очікування тайм-ауту й перезапусків процесу. Підбір за пробним
- * прогоном 50255141895 (10 частин, 18.12.2026): стіна частини ≈ 0,22 × (сума duration +
- * 40 с × тайм-аути + 340 с × помилки) / 60 000 хв, похибка частин до ± 7 хв.
+ * у звіті не містить очікування тайм-ауту й перезапусків процесу. Підбір за 10 частинами
+ * пробного прогону 50255141895; за 20 частинами прогонів 50255141895 і 50266660348 стіна
+ * частини ≈ 0,2 × ціна (у хвилинах), похибка частини — до ± 20 хв (середня — 8 хв).
  */
 const TIMEOUT_MS = 40_000;
 const ERROR_MS = 340_000;
@@ -53,9 +53,9 @@ function mutatedFiles() {
 }
 
 /**
- * Ціна кожного рядка файла, мс. Із запису: кошик запису (BUCKET_LINES рядків на час запису)
- * лягає порівну на свої рядки, а кошики — пропорційно на теперішні рядки файла; ціна
- * масштабується на зміну розміру файла. Без запису — байти рядка × медіана мс на байт записаних.
+ * Ціна кожного рядка файла, мс. Із запису: кошик запису лягає порівну на свої рядки; якщо число
+ * рядків файла змінилось, кошики лягають на теперішні рядки пропорційно, а ціна масштабується
+ * на зміну розміру. Без запису — байти рядка × медіана мс на байт записаних.
  */
 function lineCosts(text, rec, medianPerByte) {
   const lines = text.split('\n');
@@ -63,7 +63,8 @@ function lineCosts(text, rec, medianPerByte) {
   if (!rec) return { lines, bytes, costs: bytes.map((b) => b * medianPerByte) };
   const n = lines.length;
   const nb = rec.buckets.length;
-  const bucketOf = (i) => Math.min(nb - 1, Math.floor((i * nb) / n));
+  const bucketOf =
+    rec.lines === n ? (i) => Math.min(nb - 1, Math.floor(i / BUCKET_LINES)) : (i) => Math.min(nb - 1, Math.floor((i * nb) / n));
   const perBucket = new Array(nb).fill(0);
   for (let i = 0; i < n; i++) perBucket[bucketOf(i)] += 1;
   const scale = bytes.reduce((a, b) => a + b, 0) / rec.bytes;
@@ -122,14 +123,28 @@ function plan(total, record) {
   return shards;
 }
 
-/** Запис із файла; немає файла — порожній (усі файли важать однаково за байт). */
+/**
+ * Запис із файла: { файл: { cost, mutants, bytes, lines, buckets: [мс] } } (у файлі кошики —
+ * рядком чисел через пробіл, щоб запис лишався коротким). Немає файла — порожній (усі файли
+ * важать однаково за байт); зіпсований рядок запису — як файл без запису.
+ */
 function readRecord() {
+  let raw;
   try {
-    return JSON.parse(readFileSync(COST_FILE, 'utf8')).files ?? {};
+    raw = JSON.parse(readFileSync(COST_FILE, 'utf8')).files ?? {};
   } catch (err) {
     if (err.code === 'ENOENT') return {};
     throw err;
   }
+  const out = {};
+  for (const [file, rec] of Object.entries(raw)) {
+    const buckets = typeof rec.buckets === 'string' ? rec.buckets.split(' ').map(Number) : [];
+    const ok = rec.bytes > 0 && Number.isInteger(rec.lines) && buckets.length > 0 && buckets.every((b) => Number.isFinite(b) && b >= 0);
+    const cost = buckets.reduce((a, b) => a + b, 0);
+    if (ok && cost > 0) out[file] = { ...rec, cost, buckets };
+    else console.error(`Запис ціни ${file} зіпсовано — файл важить як новий`);
+  }
+  return out;
 }
 
 /** Ціна мутанта, мс: `duration` звіту і доплата за тайм-аут чи помилку виконання. */
@@ -141,15 +156,19 @@ function mutantCost(m) {
 }
 
 /**
- * Новий запис зі звіту Stryker: ціна мутантів файла за кошиками рядків, їх число, розмір
- * і число рядків файла на час прогону. Файл, якого у звіті немає (частина не дала звіту),
- * лишає старий запис.
+ * Новий запис зі звіту Stryker повного прогону всіх частин: ціна мутантів файла за кошиками
+ * рядків, їх число, розмір і число рядків файла на час прогону. Файл, якого у звіті немає чи
+ * в якого ціна 0, лишає старий запис; файли поза `mutate` із запису прибираються.
  */
 function writeRecord(reportPath, outPath) {
   const report = JSON.parse(readFileSync(reportPath, 'utf8'));
-  const files = { ...readRecord() };
+  if (!report.files) throw new Error(`${reportPath}: у звіті немає поля files`);
+  const mutated = new Set(mutatedFiles());
+  const old = readRecord();
+  const files = Object.fromEntries(Object.entries(old).filter(([f]) => mutated.has(f)));
   for (const [name, file] of Object.entries(report.files)) {
     const key = name.replace(/^.*?(src\/core\/)/, '$1');
+    if (!mutated.has(key)) continue;
     const lines = file.source.split('\n').length;
     const buckets = new Array(Math.ceil(lines / BUCKET_LINES)).fill(0);
     for (const m of file.mutants) {
@@ -158,17 +177,17 @@ function writeRecord(reportPath, outPath) {
     }
     const cost = buckets.reduce((a, b) => a + b, 0);
     if (cost === 0) continue;
-    files[key] = {
-      cost: Math.round(cost),
-      mutants: file.mutants.length,
-      bytes: Buffer.byteLength(file.source),
-      buckets: buckets.map(Math.round),
-    };
+    files[key] = { cost, mutants: file.mutants.length, bytes: Buffer.byteLength(file.source), lines, buckets };
   }
   const sorted = Object.fromEntries(
     Object.keys(files)
       .sort()
-      .map((k) => [k, files[k]])
+      .map((k) => {
+        const r = files[k];
+        const buckets = r.buckets.map(Math.round);
+        const cost = buckets.reduce((a, b) => a + b, 0);
+        return [k, { cost, mutants: r.mutants, bytes: r.bytes, lines: r.lines, buckets: buckets.join(' ') }];
+      })
   );
   writeFileSync(outPath, `${JSON.stringify({ files: sorted }, null, 2)}\n`);
   console.log(`Запис ціни: файлів ${Object.keys(sorted).length} → ${outPath}`);

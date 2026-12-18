@@ -218,8 +218,16 @@ jobs:
           node scripts/mutation-summary.mjs >> "$GITHUB_STEP_SUMMARY"
       - name: Запис ціни мутантів
         # Новий scripts/mutation-cost.json зі злитого звіту (ADR-0317): у артефакті mutation-report
-        # і в журналі кроку — для коміту, коли частини розійшлись за тривалістю
+        # і в журналі кроку — для коміту, коли частини розійшлись за тривалістю. Лише повний прогін
+        # усіх частин: в incremental у перенесених мутантів немає тривалості, а без звіту частини
+        # ціна її шматків була б нульовою
+        if: needs.changed.outputs.base == ''
         run: |
+          COUNT="$(find shards -name mutation.json | wc -l)"
+          if [ "${COUNT}" -ne "${SHARDS}" ]; then
+            echo "Звіти ${COUNT} частин з ${SHARDS} — запис ціни не пишемо."
+            exit 0
+          fi
           node scripts/mutation-shard.mjs --record dist/mutation/mutation.json dist/mutation/mutation-cost.json
           cat dist/mutation/mutation-cost.json
       - uses: actions/upload-artifact@v7
