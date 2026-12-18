@@ -1,8 +1,9 @@
 # Мутаційний прогін ядра за розкладом (ADR-0084; інструмент і склад прогону — ADR-0083;
-# частини й пропуск масових симуляцій — ADR-0271; incremental і розклад повних прогонів — ADR-0296).
+# частини й пропуск масових симуляцій — ADR-0271; incremental і розклад повних прогонів — ADR-0296;
+# частини за записаною ціною мутантів — ADR-0317).
 # Вимірювання, а не гейт: порога немає, чек не обов'язковий, мерж не блокує.
-# Файли ядра (великі — шматками рядків) ділить на SHARDS частин scripts/mutation-shard.mjs; кожна частина — окрема
-# джоба. Джоба `report` зливає звіти частин (scripts/mutation-merge.mjs) і дає зведення
+# Файли ядра (великі й дорогі — шматками рядків) ділить на SHARDS частин рівної ціни scripts/mutation-shard.mjs
+# за записом scripts/mutation-cost.json; кожна частина — окрема джоба. Джоба `report` зливає звіти частин (scripts/mutation-merge.mjs) і дає зведення
 # прогону (таблиця за файлами) і артефакт `mutation-report` (index.html + mutation.json).
 #
 # Коли запускається:
@@ -38,6 +39,7 @@ on:
       - 'vitest.stryker.setup.ts'
       - 'scripts/mutation-summary.mjs'
       - 'scripts/mutation-shard.mjs'
+      - 'scripts/mutation-cost.json'
       - 'scripts/mutation-merge.mjs'
       - 'scripts/mutation-scope.mjs'
 
@@ -57,8 +59,8 @@ defaults:
     shell: bash
 
 env:
-  # Число частин; матриця нижче — 1..SHARDS (ADR-0271)
-  SHARDS: 8
+  # Число частин; матриця нижче — 1..SHARDS (ADR-0271, ADR-0317)
+  SHARDS: 10
 
 jobs:
   changed:
@@ -87,7 +89,7 @@ jobs:
           if [ -n "${LAST}" ] && git cat-file -e "${LAST}^{commit}" 2>/dev/null &&
             git diff --quiet "${LAST}" HEAD -- src package-lock.json \
               stryker.config.mjs vitest.stryker.config.ts vitest.stryker.setup.ts vite.config.ts \
-              scripts/mutation-summary.mjs scripts/mutation-shard.mjs scripts/mutation-merge.mjs scripts/mutation-scope.mjs \
+              scripts/mutation-summary.mjs scripts/mutation-shard.mjs scripts/mutation-cost.json scripts/mutation-merge.mjs scripts/mutation-scope.mjs \
               .github/workflows/mutation.yml; then
             echo "run=false" >> "$GITHUB_OUTPUT"
             echo "Від прогону на \`${LAST:0:7}\` код, тести і конфіги мутаційного прогону не змінювались — прогін пропущено." >> "$GITHUB_STEP_SUMMARY"
@@ -130,13 +132,15 @@ jobs:
     # Проба 07.12.2026 (шість частин цілими файлами): 4,5–41 хв, а частина з combat.ts —
     # понад 70 хв; тепер великі файли порізано на шматки (scripts/mutation-shard.mjs).
     # 14.12.2026 повна частина 6 не вклалась у 90 хв на 92 % (#894), частини 3 і 5 — ≈ 60 хв:
-    # стеля 120 хв — запас повному прогону (ADR-0296)
+    # стеля 120 хв — запас повному прогону (ADR-0296). 17.12.2026 повна частина 1 не вклалась
+    # у 120 хв на 95 %, частина 3 — 108 хв (#1020): з ADR-0317 частини рівняються за записаною
+    # ціною мутантів (scripts/mutation-cost.json), а не за байтами, і їх 10
     timeout-minutes: 120
     strategy:
       # Упала одна частина — решта все одно міряє; зведення назве, яких частин бракує
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -158,6 +162,7 @@ jobs:
         run: |
           FILES="$(node scripts/mutation-shard.mjs "${SHARDS}" "${{ matrix.shard }}")"
           echo "Файли частини: ${FILES}"
+          node scripts/mutation-shard.mjs --plan "${SHARDS}"
           INCREMENTAL=()
           if [ -n "${BASE}" ]; then
             # Звіт усіх файлів годиться кожній частині: Stryker бере з нього лише мутантів
@@ -211,6 +216,20 @@ jobs:
             echo >> "$GITHUB_STEP_SUMMARY"
           fi
           node scripts/mutation-summary.mjs >> "$GITHUB_STEP_SUMMARY"
+      - name: Запис ціни мутантів
+        # Новий scripts/mutation-cost.json зі злитого звіту (ADR-0317): у артефакті mutation-report
+        # і в журналі кроку — для коміту, коли частини розійшлись за тривалістю. Лише повний прогін
+        # усіх частин: в incremental у перенесених мутантів немає тривалості, а без звіту частини
+        # ціна її шматків була б нульовою
+        if: needs.changed.outputs.base == ''
+        run: |
+          COUNT="$(find shards -name mutation.json | wc -l)"
+          if [ "${COUNT}" -ne "${SHARDS}" ]; then
+            echo "Звіти ${COUNT} частин з ${SHARDS} — запис ціни не пишемо."
+            exit 0
+          fi
+          node scripts/mutation-shard.mjs --record dist/mutation/mutation.json dist/mutation/mutation-cost.json
+          cat dist/mutation/mutation-cost.json
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
