@@ -182,6 +182,7 @@ for (const [w, h] of [
   [440, 956],
   [844, 390],
   [568, 320],
+  [768, 1024],
 ] as const) {
   test.describe(`#1039: бій без «Ростера» — ${w} × ${h}`, () => {
     test.use({ hasTouch: true, isMobile: true, viewport: { width: w, height: h } });

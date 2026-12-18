@@ -144,9 +144,6 @@
     grid-template-rows: minmax(0, 1fr);
     grid-template-areas: 'focus';
   }
-  #layout.in-battle #status {
-    display: none;
-  }
   #layout.in-battle #battle-panel {
     flex: 1 0 auto;
     box-sizing: border-box;

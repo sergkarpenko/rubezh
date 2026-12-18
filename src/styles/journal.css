@@ -287,7 +287,7 @@
 body.log-modal #layout.in-battle > #journal.expanded {
   display: grid;
 }
-/* телефон у портреті: рядка журналу в бою немає (аудит PR #994, Н6), колонки стану теж (layout.css) — лише панель бою */
+/* до 899 px (телефон, портрет iPad): рядка журналу в бою немає (аудит PR #994, Н6), колонки стану теж (#1039, layout.css) */
 @media (max-width: 899px) {
   #layout.in-battle {
     grid-template-areas: 'focus';
