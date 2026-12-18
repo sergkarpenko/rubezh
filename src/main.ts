@@ -277,7 +277,7 @@ const journalUI = createJournal({
     const held = airField.hold(e);
     if (held === 'drop') return;
     const anims = motion(geoEventAnims(app.party, e, geoAnim.queued())); // п59.4: src/ui/geo-anims.ts
-    if (held === 'defer') app.airDeferred.push(...anims);
+    if (held === 'defer') airField.park(anims);
     else geoAnim.push(...anims);
   },
   // П11.7 (ADR-0059): звуки подій бою і геосцени — через drain-контур журналу.
@@ -759,7 +759,7 @@ function unitName(id: string): string {
 // Т.16: у повітряному бою час геосцени теж заморожено — тік нічого не робить
 // (і «+1 доба», що почалась до зустрічі, решту тіків не рахує).
 function partyTick(): void {
-  if (app.party === null || inAirCombat(app.party)) return;
+  if (app.party === null || inAirCombat(app.party) || airField.isOpen()) return; // п62.2: і результат на полі — до «На мапу»
   const p = app.party;
   if (startPendingAssault(p)) return; // п18.4: штурм, що чекає бою (сейв), — бій замість тіку
   // п18.2: радар 6 після «Пеленгу брами»; п23.2 (ADR-0193): бонус «Шпилі» і сенсори ангарів
@@ -861,7 +861,8 @@ function renderAll(): void {
   renderNextStep(el('next-step'), step?.text ?? null); // Т.97: префікс окремим span
   // п62.2 (ADR-0322 п. 1): поле перехоплення — до панелей (час стоїть, поки воно відкрите) і до сюжетної картки (чекає під ним)
   airField.render();
-  if (!airField.isOpen() && app.airDeferred.length > 0) geoAnim.push(...app.airDeferred.splice(0)); // «На мапу» — політ до ангара
+  const flights = airField.release(); // «На мапу» — політ до ангара
+  if (flights.length > 0) geoAnim.push(...flights);
   panels.renderCampaign();
   panels.renderGeo();
   panels.renderOperations(); // п28.2 (ADR-0228 п. 7): панель «Операції» під мапою — усі старти
@@ -1062,7 +1063,7 @@ if (typeof document !== 'undefined') {
       mode,
       p,
       partyTick,
-      () => ui.mission !== null || app.gameOver || inAirCombat(p) || story.pending(),
+      () => ui.mission !== null || app.gameOver || inAirCombat(p) || airField.isOpen() || story.pending(),
       (f) => (stop = f)
     );
     renderAll(); // журнал пише рядки подій прогону — плашка бере ті самі

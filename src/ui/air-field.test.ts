@@ -5,7 +5,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import html from '../../index.html?raw';
 import fieldSrc from './air-field.ts?raw';
 import { createGeoGame } from '../core/geo';
-import { createIntercept, fighterInBattle, interceptRound, interceptTick, startIntercept, type InterceptChoice } from '../core/intercept';
+import {
+  addFighter,
+  createIntercept,
+  fighterInBattle,
+  interceptRound,
+  interceptTick,
+  startIntercept,
+  type InterceptChoice,
+} from '../core/intercept';
+import type { Anim } from '../core/render-core';
 import { createParty, type Party } from '../core/save';
 import { airFieldView, createAirField, type AirFieldDeps } from './air-field';
 
@@ -95,6 +104,24 @@ describe('п62.2: еталон — поле кличе той самий interce
   }
 });
 
+it('еталон зі званням ★★★ «Легенда» (пороги pilotOdds): кнопки поля — той самий журнал, що ядро', () => {
+  const core = battleParty(11, 15);
+  for (const c of SEQ)
+    if (fighterInBattle(core.intercept))
+      interceptRound(core.intercept, core.geo, c, core.econ, core.campaign.preset, core.roster, core.campaign.regions);
+  expect(rows(core)).toEqual([
+    ['далека', false, 0, false, 0],
+    ['середня', false, 0, false, 0],
+    ['впритул', false, 0, false, 0],
+    ['середня', true, 3, false, 0],
+    ['впритул', true, 4, false, 0],
+  ]);
+  party = battleParty(11, 15);
+  mount();
+  for (const c of SEQ) if (fighterInBattle(party.intercept)) btn(c).click();
+  expect(party.intercept.log).toEqual(core.intercept.log);
+});
+
 describe('п62.2: стан поля з журналу', () => {
   it('до першого вибору — «далека», раунд 0; далі — вибір останнього раунду; відступ відстані не міняє', () => {
     expect(airFieldView(party, 1)).toMatchObject({ round: 0, range: 'далека', probeKind: 'збирач', probeHp: 5, probeMax: 5, result: null });
@@ -160,14 +187,15 @@ describe('п62.2: вікно поля', () => {
     expect(renderAll).toHaveBeenCalledTimes(2);
   });
 
-  it('клавіші 1–3 і 0 — дії поля; під іншим вікном не діють', () => {
+  it('клавіші 1–3 і 0 — дії поля; під іншим вікном не діють, після його закриття — діють і без перемальовки', () => {
     let blocked = true;
     const field = mount({ blocked: () => blocked });
-    expect(btn('далека').disabled).toBe(true);
     field.onKey(key('3'));
+    btn('впритул').click();
     expect(party.intercept.round).toBe(0);
-    blocked = false;
-    field.render();
+    blocked = false; // вікно закрилось без renderAll (аудит PR #1046: «Збереження» після завантаження)
+    field.onKey(new KeyboardEvent('keydown', { key: '3', repeat: true }));
+    expect(party.intercept.round).toBe(0); // автоповтор затиснутої клавіші — не раунд
     field.onKey(key('3'));
     expect(party.intercept.round).toBe(1);
     expect(airFieldView(party, 1)?.range).toBe('впритул');
@@ -197,12 +225,41 @@ describe('п62.2: вікно поля', () => {
     expect(field.hold(at('fighter_returned'))).toBeNull();
   });
 
-  it('нова партія — поле старої не тримає', () => {
+  it('відкладені кадри — після «На мапу», раз; нова партія — поле й кадри старої не тримає', () => {
     const field = mount();
+    const fly = { kind: 'gtrail' } as unknown as Anim;
+    field.park([fly]);
+    expect(field.release()).toEqual([]);
+    btn('відступ').click();
+    $('btn-air-close').click();
+    expect(field.release()).toEqual([fly]);
+    expect(field.release()).toEqual([]);
+    party = battleParty(7);
+    field.render();
+    field.park([fly]);
     party = createParty(42);
     field.render();
     expect(field.isOpen()).toBe(false);
+    expect(field.release()).toEqual([]);
     expect($('air-field').classList.contains('hidden')).toBe(true);
+  });
+
+  it('повторний бій тієї ж машини — з «раунд 0 · далека», без результату першого', () => {
+    interceptRound(party.intercept, party.geo, 'далека');
+    interceptRound(party.intercept, party.geo, 'відступ');
+    startIntercept(party.intercept, party.geo, 'u1');
+    party.intercept.fighters[0].pos = { ...party.geo.probes[0].pos };
+    interceptTick(party.intercept, party.geo);
+    expect(airFieldView(party, 1)).toMatchObject({ round: 0, range: 'далека', result: null });
+  });
+
+  it('дві машини: журнал без тегу до другої машини не плутає бій другої', () => {
+    interceptRound(party.intercept, party.geo, 'відступ'); // бій №1 без тегу (одна машина)
+    const two = addFighter(party.intercept, party.geo, 'east');
+    startIntercept(party.intercept, party.geo, 'u1', 2);
+    two.pos = { ...party.geo.probes[0].pos };
+    interceptTick(party.intercept, party.geo); // з двох машин події з тегом `fighter`
+    expect(airFieldView(party, 2)).toMatchObject({ fighterId: 2, round: 0, range: 'далека', result: null, probeId: 'u1' });
   });
 });
 

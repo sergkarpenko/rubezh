@@ -1,9 +1,6 @@
-// src/ui/air-field.ts — поле перехоплення (п62.2, Т.607, ADR-0322): повітряний бій — окреме вікно поверх геосцени.
-// Каркас: відкриття само, коли є машина в бою (`fighterInBattle`, і після завантаження сейва в бою), закриття лише
-// після кінця бою кнопкою «На мапу» чи Esc, шкала дистанції, чотири дії з шансом за званням пілота (`pilotOdds`),
-// рядок результату (`aria-live`), клавіші 1–3 і 0. Поле — шар відображення: стан читається з `InterceptState` і
-// журналу `intercept.log`, хід — той самий `interceptRound` ядра; ні `Math.random()`, ні `state.rng`, ні годинника.
-// Малювання машин і тла — п62.3, ефекти раунду — п62.4, звук і репліки — п62.5.
+// src/ui/air-field.ts — поле перехоплення (п62.2, Т.607, ADR-0322): повітряний бій — вікно поверх геосцени. Відкривається
+// само, коли машина в бою; закривається після кінця бою «На мапу» чи Esc. Шар відображення: стан — з `InterceptState` і
+// `intercept.log`, хід — `interceptRound` ядра; без `Math.random()`, `state.rng` і годинника. Машини й тло — п62.3, ефекти — п62.4.
 
 import {
   PROBE_INTERCEPT_HP,
@@ -19,6 +16,7 @@ import {
 } from '../core/intercept';
 import type { GeoEvent, ProbeKind } from '../core/geo';
 import type { Party } from '../core/save';
+import type { Anim } from '../core/render-core';
 import { el } from './dom';
 import { t } from './i18n';
 import { rangeName } from './fighter-texts';
@@ -29,14 +27,12 @@ import { errorText } from './rule-text';
 
 const AIR_RANGES: readonly InterceptRange[] = ['далека', 'середня', 'впритул'];
 const CHOICES: readonly InterceptChoice[] = [...AIR_RANGES, 'відступ'];
-// клавіші поля (ADR-0322 п. 4): 1–3 — дистанції, 0 — відступ
 const KEY_CHOICE: Record<string, InterceptChoice> = { '1': 'далека', '2': 'середня', '3': 'впритул', '0': 'відступ' };
 
 export type AirResult = 'shot' | 'retreat' | 'damaged' | 'lost';
 const RESULT_KEY = { retreat: 'air.res.retreat', damaged: 'air.res.damaged', lost: 'air.res.lost' } as const;
 
-// Що показує поле: машина й пілот, зонд, раунд, відстань (вибір останнього раунду бою; до першого — «далека»),
-// шанси влучання машини за званням пілота і результат (null — бій іде).
+// Що показує поле: відстань — вибір останнього раунду бою (до першого — «далека»), шанси — за званням, result null — бій іде.
 export interface AirFieldView {
   fighterId: number;
   callsign: string;
@@ -53,8 +49,7 @@ export interface AirFieldView {
   result: AirResult | null;
 }
 
-// Події бою машини `id`: від її останнього `intercept_engage` до кінця журналу. З однією машиною події без тегу
-// (ядро ставить `fighter` лише з двох машин, п19.3).
+// Події бою машини `id` від її останнього `intercept_engage`; з однією машиною події без тегу `fighter` (п19.3).
 function battleEvents(p: Party, id: number): InterceptEvent[] | null {
   const log = p.intercept.log;
   const mine = (e: InterceptEvent): boolean => e.fighter === undefined || e.fighter === id;
@@ -80,11 +75,10 @@ export function airFieldView(p: Party, id: number): AirFieldView | null {
   if (f === undefined) return null;
   // машина в бою без `intercept_engage` у журналі (стан зібрано в обхід погоні) — зонд і раунд зі стану ядра:
   // поле відкривається завжди, коли час стоїть через бій
-  const inFight = f.status === 'бій' && p.intercept.activeProbeId !== null;
-  const events = battleEvents(p, id) ?? (inFight ? [] : null);
+  const events = battleEvents(p, id) ?? (f.status === 'бій' ? [] : null);
   if (events === null) return null;
-  const probeId =
-    events.length > 0 ? (events[0] as Extract<InterceptEvent, { type: 'intercept_engage' }>).probeId : p.intercept.activeProbeId!;
+  const engage = events[0] as Extract<InterceptEvent, { type: 'intercept_engage' }> | undefined;
+  const probeId = engage?.probeId ?? p.intercept.activeProbeId ?? f.targetId ?? '?';
   let round = events.length > 0 ? 0 : p.intercept.round;
   let range: InterceptRange = 'далека';
   for (const e of events) {
@@ -118,7 +112,7 @@ export interface AirFieldDeps {
   hiddenUnder(): boolean; // бій загону — поле чекає під ним
   blocked(): boolean; // інше вікно поверх поля — кнопки й клавіші не діють
   journal(text: string, cls: string): void;
-  renderAll(): void; // після «На мапу» — і відкладені кадри мапи (політ до ангара)
+  renderAll(): void; // після «На мапу» — і відкладені кадри мапи (`release`)
 }
 
 export interface AirField {
@@ -128,12 +122,15 @@ export interface AirField {
   // «На мапу» ('defer'); null — подія не цього поля
   hold(e: GeoEvent): 'drop' | 'defer' | null;
   onKey(ev: KeyboardEvent): void;
+  park(anims: Anim[]): void; // відкласти кадри мапи ('defer') до «На мапу»
+  release(): Anim[]; // поле закрито — відкладені кадри (раз); інша партія — кадри старої не грають
 }
 
 export function createAirField(deps: AirFieldDeps): AirField {
   const box = el('air-field');
   let openId: number | null = null;
   let openParty: Party | null = null;
+  let parked: Anim[] = [];
 
   const visible = (): boolean => !box.classList.contains('hidden');
 
@@ -141,9 +138,9 @@ export function createAirField(deps: AirFieldDeps): AirField {
     const p = deps.getParty();
     if (p === null || openId === null || fighterInBattle(p.intercept) !== null) return;
     openId = null;
-    openParty = null;
     box.classList.add('hidden');
     deps.renderAll();
+    document.getElementById('btn-event')?.focus(); // фокус — на геосцену, не в сховане вікно
   }
 
   function choose(c: InterceptChoice): void {
@@ -182,14 +179,14 @@ export function createAirField(deps: AirFieldDeps): AirField {
     el('air-fighter-hp').textContent = 'HP ' + v.fighterHp + '/' + v.fighterMax;
     el('air-probe').textContent = kind + probeNo(v.probeId);
     el('air-probe-hp').textContent = 'HP ' + v.probeHp + (v.probeMax === null ? '' : '/' + v.probeMax);
+    // вікно поверх поля кнопок не вимикає (воно закривається й без renderAll) — choose і onKey перевіряють blocked самі
     const over = v.result !== null;
-    const off = over || deps.blocked();
     for (const b of buttons) {
       const c = b.dataset.choice as InterceptChoice;
       const name = rangeName(c);
       const label = name.charAt(0).toUpperCase() + name.slice(1);
       b.textContent = c === 'відступ' ? label : t('air.btn', { range: label, p: Math.round(v.odds[c] * 100) });
-      b.disabled = off;
+      b.disabled = over;
     }
     acts.classList.toggle('hidden', over);
     const res = el('air-result');
@@ -202,7 +199,7 @@ export function createAirField(deps: AirFieldDeps): AirField {
 
   function render(): void {
     const p = deps.getParty();
-    if (p !== openParty) openId = null; // нова партія чи сейв — поле попередньої не тримаємо
+    if (p !== openParty) [openId, parked] = [null, []]; // нова партія чи сейв — поле й кадри попередньої не тримаємо
     openParty = p;
     const fighting = p === null ? null : fighterInBattle(p.intercept);
     if (fighting !== null) openId = fighting.id;
@@ -221,7 +218,7 @@ export function createAirField(deps: AirFieldDeps): AirField {
   }
 
   function onKey(ev: KeyboardEvent): void {
-    if (!visible() || deps.blocked() || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (!visible() || deps.blocked() || ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey) return;
     const c = KEY_CHOICE[ev.key] as InterceptChoice | undefined;
     if (c === undefined) return;
     ev.preventDefault();
@@ -238,5 +235,6 @@ export function createAirField(deps: AirFieldDeps): AirField {
     return null;
   }
 
-  return { render, isOpen: () => openId !== null, hold, onKey };
+  const release = (): Anim[] => (openId === null ? parked.splice(0) : []);
+  return { render, isOpen: () => openId !== null, hold, onKey, park: (a) => parked.push(...a), release };
 }

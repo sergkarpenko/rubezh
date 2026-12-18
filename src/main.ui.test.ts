@@ -1684,6 +1684,10 @@ describePage('П7.5: повітряний бій — контекст-стріч
     expect(inAir()).toBe(false);
     expect($('air-result').textContent).not.toBe('');
     expect(btn('btn-tick').disabled).toBe(true);
+    const clock = $('clock').textContent; // аудит PR #1046: і обробники в обхід disabled час не рухають
+    btn('btn-tick').onclick!(new MouseEvent('click') as PointerEvent);
+    btn('btn-day').onclick!(new MouseEvent('click') as PointerEvent);
+    expect($('clock').textContent).toBe(clock);
     btn('btn-air-close').click();
     expect($('air-field').classList.contains('hidden')).toBe(true);
     expect($('ictx').classList.contains('hidden')).toBe(true);
