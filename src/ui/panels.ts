@@ -404,8 +404,8 @@ export function createPanels(deps: PanelsDeps): Panels {
   // під час погоні/бою (на базі/ремонті джерело правди — панель «Винищувач» у колонці стану).
   function renderInterceptCtx(): void {
     const party = deps.getParty();
-    // п62.2 (ADR-0322 п. 4): повітряний бій — на полі перехоплення, стрічка — лише для погоні (п62.3: «Раунд» і «Зонд»
-    // у погоні — завжди «—» з розмітки, гілок бою тут немає)
+    // п62.2 (ADR-0322 п. 4): повітряний бій — на полі перехоплення, стрічка — лише для погоні (п62.4: чипи «Раунд» і
+    // «Зонд», у погоні завжди «—», прибрано — рішення власника «Прибери»)
     const air = inAirCombat(party) || deps.airFieldOpen?.() === true;
     const f = air ? null : (party.intercept.fighters.find((x) => x.status === 'погоня') ?? null);
     el('ictx').classList.toggle('hidden', f === null);

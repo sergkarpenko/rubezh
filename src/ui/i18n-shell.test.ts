@@ -124,7 +124,7 @@ describe('п55.7: перенесення текстів у живу розміт
   it('index.html: кожне місце таблиці знайдено; українською — дослівно текст розмітки, яку не змінено', () => {
     document.body.innerHTML = htmlRaw.match(/<body[^>]*>([\s\S]*)<\/body>/)![1]!;
     const before = document.body.innerHTML;
-    expect(STATIC_TEXTS).toHaveLength(76);
+    expect(STATIC_TEXTS).toHaveLength(74); // п62.4: чипи «Раунд» і «Зонд» стрічки погоні прибрано
     const read = (sel: string, spot: string): string | null => {
       const n = document.querySelector(sel);
       if (n === null) return null;
