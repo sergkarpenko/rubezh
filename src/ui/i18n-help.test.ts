@@ -113,5 +113,8 @@ describe('п60.2: значки кнопок у «Як грати»', () => {
     const svg = document.querySelector('#help-basics svg.btn-word-icon')!;
     expect(svg.getAttribute('aria-hidden')).toBe('true');
     expect(svg.nextSibling?.textContent?.charAt(0)).toMatch(/[«“„]/); // значок — перед назвою в лапках
+    for (const id of ['basics', 'battle', 'city'])
+      for (const ic of document.querySelectorAll(`#help-${id} svg.btn-word-icon`))
+        expect(ic.parentElement!.classList.contains('nobr')).toBe(true); // glued
   });
 });

@@ -583,7 +583,7 @@ const roomName = (k: RoomKind): string => t('help.room', { s: t(`room.${k}`) });
 // nowrap, щоб рядок не переносився між ними (U+2060 після svg Chrome не тримає)
 const btnIcon = (name: IconName): string => iconSvgHtml(name, 'btn-word-icon');
 const glued = (html: string): string =>
-  html.replace(/(<svg class="btn-word-icon"[^>]*>.*?<\/svg>)([^\s<]*)/g, '<span class="nobr">$1$2</span>');
+  html.replace(/(<svg class="btn-word-icon"[^>]*>[\s\S]*?<\/svg>)([^\s<]*)/g, '<span class="nobr">$1$2</span>');
 const brewIcon = (id: 'stim' | 'shield' | 'elixir'): string => itemIconHtml(id, 16, 'itm-icon help-ico', true);
 // п49.3 (Т.475, ADR-0289 A): ряд мініатюр восьми приміщень над «Приміщеннями» — клітинки атласа base-rooms.webp
 // (ROOM_CELLS, як на картині бази); назва — у підказці (title), ряд — aria-hidden: назви вже є в тексті рядка.
