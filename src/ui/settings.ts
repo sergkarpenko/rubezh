@@ -41,7 +41,7 @@ export interface SettingsDeps {
   sound: SettingsSound;
   music?: SettingsSound; // п27.5 (ADR-0224): тумблер «Музика» під «Звуком»; стан і персист — у модулі музики
   tutorial?: SettingsTutorial;
-  barks?: SettingsSound; // п61.3 (ADR-0318 п. 6): тумблер «Репліки» під «Анімацією»; стан і персист — у src/ui/bark-view.ts
+  barks?: SettingsSound; // п61.3 (ADR-0318 п. 6): тумблер «Репліки» у розділі «Анімація»; стан і персист — у src/ui/bark-view.ts
   ambient: SettingsAmbient; // П14.8: секція «Анімація»
   // Т.145 (рішення власника «А»): системне «менше руху» (ADR-0124/0125) — рядок-пояснення під тумблером;
   // без залежності рядка немає. Тумблер і підпис кнопки — вибір гравця, без змін
@@ -121,11 +121,12 @@ function settingsHtml(tutorial: boolean, music: boolean, theme: boolean, langs: 
     '<button id="settings-ambient">' +
     toggleText('settings.ambient', true) +
     '</button>' +
+    // п61.3 (ADR-0318 п. 6): тумблер «Репліки» — у розділі «Анімація», поруч з іншим показом поверх поля (без нового
+    // заголовка: висота вікна — гейт п48.6)
+    (barks ? '<button id="settings-barks">' + toggleText('settings.barks', true) + '</button>' : '') +
     '<p id="settings-motion-note" class="hidden">' +
     t('settings.motionNote') +
     '</p>' +
-    // п61.3 (ADR-0318 п. 6): свій розділ без опису — назва тумблера вже каже, що він робить
-    (barks ? '<h3>' + t('settings.barks') + '</h3><button id="settings-barks">' + toggleText('settings.barks', true) + '</button>' : '') +
     (theme
       ? h3('settings.theme', 'settings.themeNote') +
         '<div id="settings-theme" role="group" aria-label="' +
