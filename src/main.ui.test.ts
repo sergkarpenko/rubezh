@@ -368,20 +368,20 @@ describeScenario('П12.2: флоу стартового екрана і наві
     expect(document.getElementById('btn-sound')).toBeNull(); // топбар більше не тримає тумблер
     btn('btn-start-settings').click();
     expect($('settings-dialog').classList.contains('hidden')).toBe(false);
-    expect(btn('settings-sound').textContent).toBe('Звук: увімк'); // підпис тепер у вікні
+    expect(btn('settings-sound').getAttribute('aria-checked')).toBe('true'); // тумблер тепер у вікні
     btn('settings-sound').click(); // вимк — одразу в localStorage поза сейвом (ADR-0026)
-    expect(btn('settings-sound').textContent).toBe('Звук: вимк');
+    expect(btn('settings-sound').getAttribute('aria-checked')).toBe('false');
     expect(localStorage.getItem('rubezh.settings.sound')).toBe('0');
     btn('settings-close').click();
     expect($('settings-dialog').classList.contains('hidden')).toBe(true);
     btn('btn-start-settings').click(); // повернути стан — дефолт «увімк» (ADR-0059)
     btn('settings-sound').click();
-    expect(btn('settings-sound').textContent).toBe('Звук: увімк');
+    expect(btn('settings-sound').getAttribute('aria-checked')).toBe('true');
     expect(localStorage.getItem('rubezh.settings.sound')).toBe('1');
     // п27.5 (ADR-0224): тумблер «Музика» під «Звуком» — ключ rubezh.settings.music поза сейвом, типово увімкнено
-    expect(btn('settings-music').textContent).toBe('Музика: увімк');
+    expect(btn('settings-music').getAttribute('aria-checked')).toBe('true');
     btn('settings-music').click();
-    expect(btn('settings-music').textContent).toBe('Музика: вимк');
+    expect(btn('settings-music').getAttribute('aria-checked')).toBe('false');
     expect(localStorage.getItem('rubezh.settings.music')).toBe('0');
     btn('settings-music').click();
     expect(localStorage.getItem('rubezh.settings.music')).toBe('1');
@@ -422,7 +422,7 @@ describeScenario('П12.2: флоу стартового екрана і наві
     btn('btn-menu-settings').click();
     expect($('game-menu').classList.contains('hidden')).toBe(true); // один діалог (ADR-0065)
     expect($('settings-dialog').classList.contains('hidden')).toBe(false);
-    expect(btn('settings-sound').textContent).toBe('Звук: увімк'); // стан з минулих тестів
+    expect(btn('settings-sound').getAttribute('aria-checked')).toBe('true'); // стан з минулих тестів
     btn('settings-close').click();
     btn('btn-menu').click();
     btn('btn-menu-exit').click();
@@ -4060,7 +4060,7 @@ describe('Т.149: «менше руху» змінилось — цикл ambien
     const cancelsBefore = cancelled.length;
     toggle.click(); // вимкнено — ambient.pause (хендл циклу скасовано тут, не подією)
     expect(cancelled.length).toBe(cancelsBefore + 1); // цикл справді йшов — інакше тест порожній
-    expect(toggle.textContent).toContain('вимк');
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
     const before = scheduled.length;
     const cancels = cancelled.length;
     matches = true;
@@ -4662,9 +4662,9 @@ describeScenario('п24.5: картки навчання — геосцена, б
   step('тумблер «Навчання»: вимкнено — у новій партії карток немає; стан — у localStorage поза сейвом', () => {
     btn('btn-menu').click();
     btn('btn-menu-settings').click();
-    expect(btn('settings-tutorial').textContent).toBe('Навчання: увімк');
+    expect(btn('settings-tutorial').getAttribute('aria-checked')).toBe('true');
     btn('settings-tutorial').click();
-    expect(btn('settings-tutorial').textContent).toBe('Навчання: вимк');
+    expect(btn('settings-tutorial').getAttribute('aria-checked')).toBe('false');
     expect(localStorage.getItem('rubezh.settings.tutorial')).toBe('off');
     btn('settings-close').click();
     btn('btn-menu').click();
@@ -5000,8 +5000,12 @@ describePage('п55.7: перемикач мови', () => {
     btn('btn-menu').click();
     btn('btn-menu-settings').click();
     expect(btn('settings-lang-uk').getAttribute('aria-pressed')).toBe('true');
+    const soundOn = btn('settings-sound').getAttribute('aria-checked');
     btn('settings-lang-en').click();
     expect(btn('settings-lang-en').getAttribute('aria-pressed')).toBe('true');
+    // Т.603: назву тумблера переносить retext, стан (aria-checked) лишається
+    expect(btn('settings-sound').textContent).toBe('Sound');
+    expect(btn('settings-sound').getAttribute('aria-checked')).toBe(soundOn);
     expect(btn('settings-close').textContent).toBe('Close');
     btn('settings-close').click();
     expect($('clock').textContent).toBe(clock.replace(/^Д/, 'D'));

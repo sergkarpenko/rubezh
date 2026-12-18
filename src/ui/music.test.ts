@@ -608,7 +608,7 @@ describe('планувальник (createMusic)', () => {
     const r = rig();
     r.music.gesture();
     r.ctx.currentTime = 0.1;
-    r.music.toggle(); // «Музика: вимк» через 0,1 с після старту
+    r.music.toggle(); // тумблер «Музика» вимкнено через 0,1 с після старту
     const ev = r.rec.master;
     const cut = ev.map((e) => e.v).lastIndexOf(-1);
     // наростання до 0,4 с скасовано з 0,1 с; після скасування — лише згасання з поточної гучності

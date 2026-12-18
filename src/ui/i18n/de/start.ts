@@ -57,8 +57,6 @@ export const START_DE: Dict<typeof START_UK> = {
   'settings.ambient': 'Animation',
   'settings.theme': 'Thema',
   'settings.tutorial': 'Tutorial',
-  'settings.on': '{name}: an',
-  'settings.off': '{name}: aus',
   'settings.themeNote': 'Farben der Oberfläche, Linien und Markierungen des Schlachtfelds, Kartenbeschriftungen.',
   'settings.soundNote': 'Synthetische Soundeffekte.',
   'settings.ambientNote': 'Animierte Effekte: Startbildschirm, Leuchten der Mauern, Radar.',

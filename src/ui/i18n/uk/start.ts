@@ -56,8 +56,6 @@ export const START_UK = {
   'settings.ambient': 'Анімація',
   'settings.theme': 'Тема',
   'settings.tutorial': 'Навчання',
-  'settings.on': '{name}: увімк',
-  'settings.off': '{name}: вимк',
   'settings.themeNote': 'Кольори інтерфейсу, ліній і підсвіток поля бою, назв на мапі.',
   'settings.soundNote': 'Синтезовані звукові ефекти.',
   'settings.ambientNote': 'Живі ефекти: стартовий екран, свічення стін, радар.',

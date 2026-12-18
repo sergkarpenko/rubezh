@@ -132,7 +132,7 @@ describe('п55.2: перші екрани англійською (?lang=en)', ()
     panel.save(1);
     expect(document.getElementById('btn-start-new')!.textContent).toBe('New Game');
     expect(document.getElementById('btn-start-continue')!.title).toBe('Load the latest saved game');
-    expect(document.getElementById('settings-sound')!.textContent).toBe('Sound: on');
+    expect(document.getElementById('settings-sound')!.textContent).toBe('Sound');
     expect(document.getElementById('slot-1')!.getAttribute('aria-label')).toMatch(/^D1 00:00 · seed 42 · 300 · \d+ op\. · /);
     expect(lines).toEqual(['Saved: slot 1.']);
     document.getElementById('scenario-dialog')!.remove(); // назви й описи віх — з ядра, п55.5

@@ -77,14 +77,22 @@ export const SETTINGS_NOTE = START_UK['settings.note'];
 /** Т.145: рядок під тумблером «Анімація» за системного «менше руху» (текст — рішення власника). */
 export const MOTION_NOTE = START_UK['settings.motionNote'];
 
-/** п55.2: підпис тумблера — «Звук: увімк» / «Звук: вимк» мовою інтерфейсу. */
-const toggleText = (name: Key, on: boolean): string => t(on ? 'settings.on' : 'settings.off', { name: t(name) });
+/** Т.603 (рішення власника «А»): тумблер — кнопка role="switch" з назвою і доріжкою; стан — aria-checked і вигляд
+ *  доріжки, тож «: увімк» / «: вимк» з підпису прибрано. Стан ставить render(), розмітка — типово увімкнено. */
+const switchHtml = (id: string, name: Key): string =>
+  '<button type="button" id="' +
+  id +
+  '" class="settings-switch" role="switch" aria-checked="true"><span class="settings-switch-name">' +
+  t(name) +
+  '</span><span class="settings-switch-track" aria-hidden="true"></span></button>';
+/** Ряд тумблерів розділу — дві колонки (висота вікна — гейт п48.6). */
+const switchRow = (inner: string): string => '<div class="settings-switches">' + inner + '</div>';
 
 export interface Settings {
   open(): void; // показати (синхронізує секції з актуальним станом)
   close(): void;
   isOpen(): boolean;
-  render(): void; // синхронізувати підписи (стан живе в аудіо-модулі)
+  render(): void; // синхронізувати стан тумблерів (стан живе в аудіо-модулі)
   relang(): void; // п55.7: тексти вікна мовою інтерфейсу (обробники й стан лишаються)
 }
 
@@ -113,17 +121,11 @@ function settingsHtml(tutorial: boolean, music: boolean, theme: boolean, langs: 
         '</div>'
       : '') +
     h3('settings.sound', 'settings.soundNote') +
-    '<button id="settings-sound">' +
-    toggleText('settings.sound', true) +
-    '</button>' +
-    (music ? '<button id="settings-music">' + toggleText('settings.music', true) + '</button>' : '') +
+    switchRow(switchHtml('settings-sound', 'settings.sound') + (music ? switchHtml('settings-music', 'settings.music') : '')) +
     h3('settings.ambient', 'settings.ambientNote') +
-    '<button id="settings-ambient">' +
-    toggleText('settings.ambient', true) +
-    '</button>' +
     // п61.3 (ADR-0318 п. 6): тумблер «Репліки» — у розділі «Анімація», поруч з іншим показом поверх поля (без нового
     // заголовка: висота вікна — гейт п48.6)
-    (barks ? '<button id="settings-barks">' + toggleText('settings.barks', true) + '</button>' : '') +
+    switchRow(switchHtml('settings-ambient', 'settings.ambient') + (barks ? switchHtml('settings-barks', 'settings.barks') : '')) +
     '<p id="settings-motion-note" class="hidden">' +
     t('settings.motionNote') +
     '</p>' +
@@ -144,12 +146,7 @@ function settingsHtml(tutorial: boolean, music: boolean, theme: boolean, langs: 
         ).join('') +
         '</div>'
       : '') +
-    (tutorial
-      ? h3('settings.tutorial', 'settings.tutorialNote') +
-        '<button id="settings-tutorial">' +
-        toggleText('settings.tutorial', true) +
-        '</button>'
-      : '') +
+    (tutorial ? h3('settings.tutorial', 'settings.tutorialNote') + switchRow(switchHtml('settings-tutorial', 'settings.tutorial')) : '') +
     '<p id="settings-note">' +
     t('settings.note') +
     '</p>' +
@@ -194,12 +191,12 @@ export function createSettings(deps: SettingsDeps): Settings {
   const barksBtn = document.getElementById('settings-barks'); // п61.3
 
   function render(): void {
-    soundBtn.textContent = toggleText('settings.sound', deps.sound.enabled());
-    if (musicBtn !== null && deps.music) musicBtn.textContent = toggleText('settings.music', deps.music.enabled());
-    ambientBtn.textContent = toggleText('settings.ambient', deps.ambient.enabled());
-    if (barksBtn !== null && deps.barks) barksBtn.textContent = toggleText('settings.barks', deps.barks.enabled());
+    soundBtn.setAttribute('aria-checked', String(deps.sound.enabled()));
+    if (musicBtn !== null && deps.music) musicBtn.setAttribute('aria-checked', String(deps.music.enabled()));
+    ambientBtn.setAttribute('aria-checked', String(deps.ambient.enabled()));
+    if (barksBtn !== null && deps.barks) barksBtn.setAttribute('aria-checked', String(deps.barks.enabled()));
     motionNote.classList.toggle('hidden', deps.reducedMotion?.() !== true); // Т.145
-    if (tutorialBtn !== null && deps.tutorial) tutorialBtn.textContent = toggleText('settings.tutorial', deps.tutorial.enabled());
+    if (tutorialBtn !== null && deps.tutorial) tutorialBtn.setAttribute('aria-checked', String(deps.tutorial.enabled()));
     const cur = deps.theme?.current();
     for (const th of THEMES) document.getElementById('settings-theme-' + th.id)?.setAttribute('aria-pressed', String(th.id === cur));
     const lang = deps.lang?.current();
