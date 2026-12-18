@@ -8,8 +8,9 @@
 // рівняються не за байтами, а за записом `scripts/mutation-cost.json`: ціна мутантів кожного
 // файла за кошиками по BUCKET_LINES рядків (поле `duration` звіту Stryker і доплата за
 // тайм-аут і помилку) і розмір файла на час запису. Файл без запису (новий) важить як медіана
-// мс на байт записаних. Файл ріжеться на шматки рядків (`файл:від-до`) не більші за
-// CHUNK_BYTES і за частку CHUNK_SHARE від ціни частини — дорогі місця розходяться по частинах.
+// мс на байт записаних. Файл ріжеться на шматки рядків (`файл:від-до`) з ціллю не більше
+// CHUNK_BYTES і частки CHUNK_SHARE від ціни частини — дорогі місця розходяться по частинах
+// (шматок між двома оголошеннями може вийти дорожчим за ціль).
 // Ріже лише перед рядком, що починає оголошення верхнього рівня: мутант не перетинає межу
 // шматка, а такий Stryker не взяв би в жоден. Далі — жадібно: найдорожчий шматок — у
 // найлегшу частину. Розбиття детерміноване: ті самі файли й запис — ті самі частини.
@@ -34,7 +35,7 @@ const BUCKET_LINES = 50;
  * Доплата за мутанта з тайм-аутом і з помилкою виконання, мс чистого часу: їх тривалість
  * у звіті не містить очікування тайм-ауту й перезапусків процесу. Підбір за 10 частинами
  * пробного прогону 50255141895; за 20 частинами прогонів 50255141895 і 50266660348 стіна
- * частини ≈ 0,2 × ціна (у хвилинах), похибка частини — до ± 20 хв (середня — 8 хв).
+ * частини ≈ 0,2 × ціна (у хвилинах; другий прогін — 0,22), похибка частини — до ± 20 хв (середня — 8 хв).
  */
 const TIMEOUT_MS = 40_000;
 const ERROR_MS = 340_000;
@@ -64,7 +65,9 @@ function lineCosts(text, rec, medianPerByte) {
   const n = lines.length;
   const nb = rec.buckets.length;
   const bucketOf =
-    rec.lines === n ? (i) => Math.min(nb - 1, Math.floor(i / BUCKET_LINES)) : (i) => Math.min(nb - 1, Math.floor((i * nb) / n));
+    rec.lines === n
+      ? (i) => Math.min(nb - 1, Math.floor(i / BUCKET_LINES))
+      : (i) => Math.min(nb - 1, Math.floor((i * rec.lines) / n / BUCKET_LINES));
   const perBucket = new Array(nb).fill(0);
   for (let i = 0; i < n; i++) perBucket[bucketOf(i)] += 1;
   const scale = bytes.reduce((a, b) => a + b, 0) / rec.bytes;
@@ -138,8 +141,8 @@ function readRecord() {
   }
   const out = {};
   for (const [file, rec] of Object.entries(raw)) {
-    const buckets = typeof rec.buckets === 'string' ? rec.buckets.split(' ').map(Number) : [];
-    const ok = rec.bytes > 0 && Number.isInteger(rec.lines) && buckets.length > 0 && buckets.every((b) => Number.isFinite(b) && b >= 0);
+    const buckets = typeof rec?.buckets === 'string' ? rec.buckets.split(' ').map(Number) : [];
+    const ok = rec?.bytes > 0 && Number.isInteger(rec.lines) && buckets.length > 0 && buckets.every((b) => Number.isFinite(b) && b >= 0);
     const cost = buckets.reduce((a, b) => a + b, 0);
     if (ok && cost > 0) out[file] = { ...rec, cost, buckets };
     else console.error(`Запис ціни ${file} зіпсовано — файл важить як новий`);
