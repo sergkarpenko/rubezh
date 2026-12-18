@@ -313,6 +313,24 @@ test('п61.4: кінець бою — кінцівка за результато
   expect(errors).toEqual([]);
 });
 
+// критерій 8: «Музика» вимкнено — ні теми боса, ні кінцівки; зріз фільтра шини музики не ставиться
+test('п61.5: «Музика» вимкнено — фінал з Аватаром без теми боса', async ({ page }) => {
+  await installFakeAudio(page);
+  await page.addInitScript(() => localStorage.setItem('rubezh.settings.music', '0'));
+  await openScenario(page);
+  await page.locator('#btn-start-scenarios').click();
+  await page.locator('.scenario-item[data-scenario="source"]').click();
+  await expect(page.locator('#geo-panel')).toBeVisible();
+  await page.locator('#btn-finale').click();
+  await page.locator('#btn-deploy').click();
+  await expect(page.locator('#battle-panel')).toBeVisible();
+  // довше за 2 такти «Пульсу Брами» (132 уд./хв ≈ 3,6 с) із запасом: увімкнена музика за цей час уже ставила б зріз
+  await page.waitForTimeout(Math.ceil((2 * 4 * 60 * 1000) / THEMES.boss[0]!.bpm) + 2500);
+  const a = await audio(page);
+  expect(a.contexts, 'звук запущено (жест), вимкнено саме музику').toBeGreaterThan(0);
+  expect(musicCutoff(a), 'жодної теми музики').toBeNull();
+});
+
 test.describe('п61.4: «Облога міста»', () => {
   let siege = '';
   test.beforeAll(() => {
