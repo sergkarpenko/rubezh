@@ -158,7 +158,7 @@ svg.btn-word-icon {
   width: 1.2em;
   height: 1.2em;
   padding: 0.1em;
-  margin-right: 0.2em;
+  margin-right: 0;
   vertical-align: -0.25em;
   border: 1px solid rgb(var(--nk-47));
   border-radius: 3px;
@@ -168,6 +168,10 @@ svg.btn-word-icon {
 /* п60.2: значок кнопки й перше слово її назви — без переносу між ними (help.ts glued, tutorial.ts) */
 .nobr {
   white-space: nowrap;
+}
+/* перед словом без пробілу — проміжок; перед пробілом («значка [журнал] у шапці») — лише пробіл */
+.nobr > svg.btn-word-icon {
+  margin-right: 0.1em;
 }
 /* п39.4 (ADR-0276 п. 5): значок заголовка — у плитці з підсвіткою акценту теми (малюнок той самий, 16 px;
    плитка 22 × 22 — поле 2 px і обвідка 1 px; кольори — змінні теми, тож плитка перефарбовується з темою) */
