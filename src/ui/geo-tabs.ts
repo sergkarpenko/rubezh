@@ -135,9 +135,10 @@ export function createGeoTabs(deps: GeoTabsDeps = {}): GeoTabs {
   // змінна --gt-map-h (CSS бере ширину мапи за нею); міряється лише тоді, коли «Мапа» на екрані
   function fitMap(): void {
     if (!tabbed) return;
-    // п34.4: стовпчик смуги в альбомі — від низу липкої шапки (її висота міняється з «Наступним кроком»)
+    // п34.4: стовпчик смуги в альбомі — від низу липкої шапки (її висота міняється з «Наступним кроком»; #1056: низ,
+    // бо над шапкою ще поле рядка стану)
     const bar = document.getElementById('topbar');
-    if (bar !== null) document.body.style.setProperty('--gt-top', Math.ceil(bar.getBoundingClientRect().height) + 'px');
+    if (bar !== null) document.body.style.setProperty('--gt-top', Math.ceil(bar.getBoundingClientRect().bottom) + 'px');
     const geo = document.getElementById('geo');
     if (geo === null) return;
     const r = geo.getBoundingClientRect();

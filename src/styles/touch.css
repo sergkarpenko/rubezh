@@ -125,7 +125,7 @@ body.geo-tabbed #log {
 }
 /* компактна липка шапка */
 body.geo-tabbed header#topbar {
-  padding: calc(4px + env(safe-area-inset-top, 0px)) 8px 4px;
+  padding: 4px 8px; /* #1056: зона рядка стану — margin-top (layout.css) */
   gap: 4px 6px;
 }
 body.geo-tabbed.panel-frame header#topbar {
@@ -315,7 +315,7 @@ body.geo-tabbed #geo-tabs {
     padding-right: 92px;
   }
   body.geo-tabbed header#topbar {
-    padding: calc(2px + env(safe-area-inset-top, 0px)) 8px 2px;
+    padding: 2px 8px; /* #1056 */
     row-gap: 4px;
   }
   body.geo-tabbed.panel-frame header#topbar {
