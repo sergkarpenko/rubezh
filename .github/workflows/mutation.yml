@@ -7,7 +7,7 @@
 # прогону (таблиця за файлами) і артефакт `mutation-report` (index.html + mutation.json).
 #
 # Коли запускається (ADR-0321):
-#   • після мержу в main, що змінив src/core (код чи тести ядра), — incremental; новий мерж скасовує
+#   • після мержу в main, що змінив src/core (код чи тести ядра) чи тести поза ним, що вбивають мутантів, — incremental; новий мерж скасовує
 #     незавершений incremental (міряє вже свіжіший main);
 #   • 1-го числа місяця, 02:17 UTC, — повний;
 #   • вручну (Actions → mutation → Run workflow): галочка «full» — повний (типово), без неї — incremental;
@@ -22,7 +22,10 @@ on:
   push:
     branches: [main]
     paths:
+      # Код і тести ядра, а також тести поза src/core, що теж вбивають мутантів (vitest.stryker.config.ts)
       - 'src/core/**'
+      - 'src/cycle.test.ts'
+      - 'src/render.*.test.ts'
   schedule:
     # 1-ше число місяця, 02:17 UTC: не на початку години, коли черга раннерів найдовша
     - cron: '17 2 1 * *'
@@ -91,10 +94,13 @@ jobs:
           if [ "${FULL}" = "false" ]; then
             # Звіт найсвіжішого успішного прогону на main (усі частини пройшли): скасований
             # чи неповний прогін теж лишає артефакт, але без частини мутантів (ADR-0321)
+            # 100 найсвіжіших звітів (і PR-прогонів) — запас на кілька тижнів прогонів
             gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=mutation-report&per_page=100" \
               --jq '.artifacts[] | select(.expired | not) | .workflow_run.id' > reports.txt
-            for ID in $(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/mutation.yml/runs?branch=main&status=success&per_page=50" \
-              --jq '.workflow_runs[].id'); do
+            # Окремим присвоєнням: збій gh у списку for bash пропустив би навіть під pipefail
+            RUNS="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/mutation.yml/runs?branch=main&status=success&per_page=50" \
+              --jq '.workflow_runs[].id')"
+            for ID in ${RUNS}; do
               if grep -qx "${ID}" reports.txt; then
                 BASE="${ID}"
                 break
@@ -104,7 +110,9 @@ jobs:
           fi
           echo "base=${BASE}" >> "$GITHUB_OUTPUT"
           if [ -n "${BASE}" ]; then
-            echo "Режим: **incremental** від звіту прогону [${BASE}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${BASE})." >> "$GITHUB_STEP_SUMMARY"
+            # Дата бази — ознака, що база старіє через скасовані incremental (ADR-0321, «Наслідки»)
+            BASE_AT="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${BASE}" --jq '.created_at')"
+            echo "Режим: **incremental** від звіту прогону [${BASE}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${BASE}) від ${BASE_AT}." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "Режим: **повний** — ${WHY}." >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -173,7 +181,7 @@ jobs:
 
   report:
     needs: [mode, shard]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.mode.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
