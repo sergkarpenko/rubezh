@@ -163,7 +163,10 @@ describe('п24.5: createTutorial — черга, кнопки, тумблер, �
     expect(document.getElementById('tut-count')!.textContent).toBe('Навчання · 2 з 16');
     expect(document.getElementById('bsquad')!.classList.contains('tut-hl')).toBe(false);
     expect(document.getElementById('battle')!.classList.contains('tut-hl')).toBe(true);
-    expect(document.getElementById('tut-text')!.textContent).toBe(TUT_CARDS['tut-zoom'].touch);
+    expect(document.getElementById('tut-text')!.textContent).toBe(TUT_CARDS['tut-zoom'].touch.replace('{fitIcon}', ''));
+    const fit = document.querySelector('#tut-text .nobr > svg.btn-word-icon')!; // п60.2: значок «Усе поле» перед словом
+    expect(fit.getAttribute('aria-hidden')).toBe('true');
+    expect(fit.nextSibling?.textContent?.charAt(0)).toBe('«');
   });
 
   it('#646: нова картка геосцени («Зонд») — reveal згортає журнал над «Операціями»; картки бою — без reveal', () => {

@@ -145,7 +145,9 @@ describe('п56.5: сюжет, навчання й «Як грати» німец
   it('навчання, поради, «Nächster Schritt» і віхи сценаріїв', () => {
     setLang('de');
     const all: string[] = [nextStepPrefix(), scenarioDialogHtml()];
-    for (const k of TUT_KEYS) all.push(TUT_CARDS[k].title, TUT_CARDS[k].touch, TUT_CARDS[k].mouse);
+    // п60.2 (ADR-0316): {fitIcon} — місце значка «Усе поле» в пораді «Масштаб» (tutorial.ts ставить svg)
+    expect(TUT_CARDS['tut-zoom'].touch.split('{fitIcon}')).toHaveLength(2);
+    for (const k of TUT_KEYS) all.push(TUT_CARDS[k].title, TUT_CARDS[k].touch.replace('{fitIcon}', ''), TUT_CARDS[k].mouse);
     all.push(...Object.values(ADVISOR_TEXTS));
     for (const v of Object.values(NEXT_STEP)) {
       const s = typeof v === 'string' ? v : (v as (a: never, b: number) => string)('Hafen' as never, 1.5);

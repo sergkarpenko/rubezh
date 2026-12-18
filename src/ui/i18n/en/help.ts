@@ -34,7 +34,7 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
   'help.score': 'Score: {probe} per probe · {mission} per mission · {veteran} per survivor · {money} per credit.',
   'help.h.time': 'Time and start',
   'help.time':
-    'Time: <b>T</b> — “+1 tick (30 min)”, <b>space</b> — “To Event”, <b>D</b> — “+1 Day”; probes are found only while time runs. “To Event” stops at the first event, “+1 Day” — at a probe, an assault or an incident.',
+    'Time: <b>T</b> — {tickIcon}“+1 tick (30 min)”, <b>space</b> — {eventIcon}“To Event”, <b>D</b> — {dayIcon}“+1 Day”; probes are found only while time runs. “To Event” stops at the first event, “+1 Day” — at a probe, an assault or an incident.',
   'help.next': '<b>“Next step”</b> (N) suggests what to do next.',
   'help.geoTabs': 'On touch screens up to 1100 px (phone, iPad in portrait) the geoscape is split into tabs at the bottom.',
   'help.tutorial': '<b>Tutorial</b> — hints on the first events of a game; turn it off in Settings.',
@@ -69,7 +69,7 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
   'help.key.end': 'end turn',
   'help.key.cancel': 'cancel',
   'help.touch':
-    '<b>Touch</b>: the same with taps (tap — preview, tap again — action); spread two fingers or double-tap outside the move zone — zoom up to ×{zoom}, drag to pan, “Whole Field” — back; unzoomed, a finger on the field scrolls the page.',
+    '<b>Touch</b>: the same with taps (tap — preview, tap again — action); spread two fingers or double-tap outside the move zone — zoom up to ×{zoom}, drag to pan, {fitIcon}“Whole Field” — back; unzoomed, a finger on the field scrolls the page.',
   'help.h.turn': 'Turn and fire',
   'help.overwatch':
     '<b>Overwatch</b> (O): during the demons’ turn the fighter fires once (accuracy {acc}) at a demon that moves within range on the line of fire.',
@@ -143,7 +143,7 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
   'help.operations':
     '<b>Operations</b> below the map — all launches: the Gate, seals and the Heart, incidents, probe missions, interceptions (with two or more interceptors — “✦ 1”, “✦ 2”…); “✦ Intercept” is also on the Hangar card.',
   'help.journal':
-    '<b>Log</b> — a window from the icon in the top bar before “Menu” or the <b>L</b> key; the number on the icon means new entries.',
+    '<b>Log</b> — a window from the icon {logIcon} in the top bar before {menuIcon}“Menu” or the <b>L</b> key; the number on the icon means new entries.',
   'help.daylight':
     '<b>Day and night</b>: in game daytime ({from}–{to}) the map and battlefield are brighter, in the Slums — dimmer; a battle takes its launch hour, assaults, the Gate and the Heart are at night. Looks only — the rules are the same.',
   'help.colorTheme':
