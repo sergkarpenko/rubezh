@@ -18,7 +18,7 @@ The choice is kept in the browser, outside the save; switching mid-game keeps th
 ## Install
 
 - **iPad and iPhone:** in Safari open the game, then **Share → Add to Home Screen**. **Desktop:** the install button in the Chrome or Edge address bar.
-- The installed game opens full screen, without browser bars; its icon is the Rift from the start screen.
+- The installed game opens full screen, without browser bars; its icon is a brass shield with a line of energy.
 - After one launch online the game caches itself and all its pictures and then opens offline too. A new version switches on silently at the next launch online.
 - On iPad and iPhone, Safari and the installed game keep their saves apart: move a game between them with a save file (see Saves).
 
@@ -26,8 +26,8 @@ The choice is kept in the browser, outside the save; switching mid-game keeps th
 
 - **Start.** New Game (difficulty Easy / Normal / Hard, optional seed), Continue (the latest save, including the autosave), Settings (language, sound, music, animation, theme, tutorial), How to Play. Short tutorial cards appear on the first events of a game.
 - **Geoscape.** Move time with **+1 tick (30 min)**, **To Event** (stops at the next event) or **+1 Day**. The city has four districts — Port, Spires, Industrial Zone, Slums; each has trust that drops when probes go unanswered and pays a daily subsidy.
-- **Operations.** Launch interceptions, probe landing missions and district incidents (rescue, Rift anchor, defense, escort and more) from the Operations panel or by tapping the map.
-- **Battle.** Turn-based squad tactics on a 20 × 20 district map: action points, three fire modes, half and full cover, flanking, overwatch, grenades and heavy weapons, fog of war. Before each landing, pick who flies in the **Loadout before the sortie** window (the game remembers your last squad). Moves, hits and deaths are animated; during battle the **Log** slides up over the field as a resizable panel with the **Battle** filter on. On touch devices, pinch to zoom and drag to pan.
+- **Operations.** Launch interceptions, probe landing missions and district incidents (rescue, Rift anchor, defense, escort and more) from the Operations panel or by tapping the map. Each interceptor has a pilot who earns stars for downed probes — Cadet, ★ Pilot (3), ★★ Ace (8), ★★★ Legend (15) — for better hit chances in air combat and more damage; the Forge adds a gun module and **Armour plates** (+2 HP). On the map interceptors fly with a trail, air combat shows tracers, probes land with rings of dust, the squad flies out to the landing site before battle (tap to skip), and the glowing Rubizh node opens the base.
+- **Battle.** Turn-based squad tactics on a 20 × 20 district map: action points, three fire modes, half and full cover, flanking, overwatch, grenades and heavy weapons, fog of war. Before each landing, pick who flies in the **Loadout before the sortie** window (the game remembers your last squad). Moves, hits and deaths are animated; the **Log** (icon in the top bar, or **L**) opens as a window over the game, in battle with the **Battle** filter on. On touch devices, pinch to zoom and drag to pan.
 - **Base.** Build rooms in the underground node: Lab and Forge from day one, then Infirmary, Barracks, Radar Room, Defense Post and more. Technomancers research protocols; the Forge builds weapons, armor and interceptors.
 - **Squad.** Operatives have callsigns, biographies and portraits; they gain experience and ranks, choose a role and career branches.
 - **Campaign.** Keep the threat below 100 and reach the Rift Gate; after it, more goals open — the Rift Heart, Beyond, Treachery in the City and City Siege — with New Game+.
