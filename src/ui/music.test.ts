@@ -506,10 +506,33 @@ describe('планувальник (createMusic)', () => {
       expect(r.rec.osc.every((o) => o.start < 0.05 + sd * 32 + sd * 3 + 1e-6)).toBe(true); // нот після 2 тактів немає (крім відлуння)
       run(sd * 200);
       expect(r.rec.osc.length).toBe(n); // не петля
+      // аудит PR #1035: пауза (сховано вкладку, тумблер) і повернення — кінцівку не повторено
+      r.st.audible = false;
+      r.music.sync();
+      r.st.audible = true;
+      r.music.sync();
+      r.music.toggle();
+      r.music.toggle();
+      run(sd * 215);
+      expect(r.rec.osc.length).toBe(n);
       r.st.scene = 'geo';
       r.st.v = 0;
-      run(sd * 230);
-      expect(r.music.track()).toBe('Місто під дощем');
+      const at = r.ctx.currentTime;
+      run(at + sd + 0.07); // один крок, не такт
+      expect(r.music.track()).toBe('Місто під дощем'); // у тиші — одразу, не чекаючи такту кінцівки
+      expect(r.rec.osc.length).toBeGreaterThan(n);
+      // наступне вікно результату — кінцівка знову звучить
+      r.st.scene = 'end';
+      r.st.v = v;
+      r.music.sync();
+      run(r.ctx.currentTime + (60 / THEMES.geo[0].bpm / 4) * 17);
+      expect(r.music.track()).toBe(name);
+      // вимкнена «Музика» — жодної ноти (критерій 8)
+      r.music.toggle();
+      const m = r.rec.osc.length;
+      expect(r.timers.length).toBeGreaterThan(0);
+      expect(r.music.playing()).toBeNull();
+      expect(r.rec.osc.length).toBe(m);
       expect(r.rec.osc.length).toBeGreaterThan(n);
     }
   });

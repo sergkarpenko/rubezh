@@ -82,7 +82,7 @@ export function musicVariant(
   scene: MusicScene,
   minute: number | null,
   mission: { readonly briefing: { readonly probeId: string; readonly minute: number } } | null,
-  outcome: string | null = null
+  outcome: 'перемога' | 'поразка' | 'евакуйовано' | null = null
 ): number {
   if (scene === 'geo' && minute !== null) return geoThemeIndex(minute);
   if (scene === 'battle' && mission) return battleThemeIndex(mission.briefing);
@@ -470,6 +470,7 @@ export function createMusic(deps: MusicDeps): Music {
   let step = 0;
   let next = 0; // час наступного кроку на годиннику контексту
   let rest = false; // п61.4: кінцівку зіграно — тиша до зміни сцени
+  let endDone = false; // п61.4 (аудит PR #1035): кінцівку цього вікна результату вже зіграно — пауза й повернення її не повторюють
 
   function pick(s: MusicScene): number {
     const n = THEMES[s].length;
@@ -483,6 +484,8 @@ export function createMusic(deps: MusicDeps): Music {
     // Відставання (вкладку пригальмовано) — не наздоганяти лавиною нот, а почати з поточного часу
     if (next < c.currentTime) next = c.currentTime + 0.05;
     while (next < c.currentTime + LOOKAHEAD) {
+      // п61.4 (аудит PR #1035): у тиші після кінцівки нова сцена — одразу, без очікування такту кінцівки
+      if (rest && step !== 0 && deps.scene() !== theme) step = 0;
       if (step === 0) {
         const want = deps.scene();
         const v = pick(want);
@@ -491,6 +494,7 @@ export function createMusic(deps: MusicDeps): Music {
           idx = v;
           bar = 0;
           rest = false;
+          if (want !== 'end') endDone = false;
         } else if (bar === 0 && !rest) idx = v; // п28.5: інша тема тієї самої сцени — лише в кінці петлі
       }
       const th = THEMES[theme][idx];
@@ -500,7 +504,7 @@ export function createMusic(deps: MusicDeps): Music {
       step = (step + 1) % 16;
       if (step === 0) {
         bar = (bar + 1) % th.chords.length;
-        if (bar === 0 && th.once === true) rest = true; // п61.4: кінцівка — раз, без петлі
+        if (bar === 0 && th.once === true) rest = endDone = true; // п61.4: кінцівка — раз, без петлі
       }
     }
   }
@@ -528,7 +532,7 @@ export function createMusic(deps: MusicDeps): Music {
     idx = pick(theme);
     bar = 0;
     step = 0;
-    rest = false;
+    rest = theme === 'end' && endDone; // кінцівку вже зіграно — після паузи лише тиша
     next = now + 0.05;
     tick();
     timer = deps.every(tick, TICK_MS);
@@ -546,6 +550,7 @@ export function createMusic(deps: MusicDeps): Music {
   }
 
   function sync(): void {
+    if (deps.scene() !== 'end') endDone = false; // інше вікно — наступна кінцівка знову зазвучить
     const want = armed && on && deps.audible();
     if (!want) {
       if (timer !== null) stop();
