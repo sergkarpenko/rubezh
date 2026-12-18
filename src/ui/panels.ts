@@ -69,7 +69,7 @@ import {
   drawSensorFrame,
   canvasPalette,
 } from '../render';
-import { geoFlyer, pendingFlyStarts, type Anim } from '../core/render-core';
+import { geoFlyer, lastFlightHeading, pendingFlyHeadings, pendingFlyStarts, type Anim } from '../core/render-core';
 import { el, setWhy } from './dom';
 import { squadDecisionLine } from './decisions';
 import { portraitCell, portraitHtml } from './portrait';
@@ -305,14 +305,23 @@ export function createPanels(deps: PanelsDeps): Panels {
     // п59.4 (ADR-0314 п. 6): машину в польоті (кадр черги) малює анімаційний шар — тут її не малюємо
     const ga = deps.activeGeoAnim();
     const flyer = ga === null ? null : geoFlyer(ga, deps.geoAnimNow(), GCELL);
-    const waiting = pendingFlyStarts(deps.queuedGeoAnims?.() ?? []);
+    const queued = deps.queuedGeoAnims?.() ?? [];
+    const waiting = pendingFlyStarts(queued);
+    const waitingAngle = pendingFlyHeadings(queued); // #1050: на старті кадру в черзі — носом за його першим відрізком
     for (const fgt of party.intercept.fighters) {
       if (flyer?.fighter === fgt.id) continue;
       const at = waiting.get(fgt.id);
       const flying = fgt.status === 'погоня' || fgt.status === 'бій';
       // #1015: кадр польоту в черзі (і дорога додому після бою) — машина на його старті; застарілі кадри знімає повернення
-      if (at !== undefined) drawFighterSprite(ctx, { cx: at.x * GCELL + GCELL / 2, cy: at.y * GCELL + GCELL / 2 });
-      else if (flying) drawFighterSprite(ctx, { cx: fgt.pos.x * GCELL + GCELL / 2, cy: fgt.pos.y * GCELL + GCELL / 2 });
+      // #1050: у погоні між тіками — носом за останнім рухом у журналі
+      const angle =
+        at !== undefined
+          ? waitingAngle.get(fgt.id)
+          : flying
+            ? lastFlightHeading(party.geo.log, fgt.id, party.intercept.fighters.length === 1)
+            : undefined;
+      const cell = at ?? (flying ? fgt.pos : null);
+      if (cell !== null) drawFighterSprite(ctx, { cx: cell.x * GCELL + GCELL / 2, cy: cell.y * GCELL + GCELL / 2, angle });
     }
 
     // П6.9 (ADR-0029): анімаційний шар геосцени — пульс радара поверх статичного
@@ -333,7 +342,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     });
     if (!portal) deps.ambient.paintNodeGlow?.(ctx, GCELL, b); // п59.4 (ADR-0314 п. 7): сяйво вузла — замість пульсу Брами
     if (ga !== null) drawAnimFrame(ctx, ga, deps.geoAnimNow(), GCELL, 0, cv.width, cv.height);
-    if (flyer !== null) drawFighterSprite(ctx, { cx: flyer.cx, cy: flyer.cy }); // п59.4: політ і виліт загону — над хвостом
+    if (flyer !== null) drawFighterSprite(ctx, { cx: flyer.cx, cy: flyer.cy, angle: flyer.angle }); // п59.4: політ і виліт загону — над хвостом; #1050 — носом за рухом
 
     el('clock').textContent = clockText(party.geo);
     const busy = deps.inBattle() || inAirCombat(party) || deps.airFieldOpen?.() === true; // п62.2: і поле з результатом
@@ -391,32 +400,29 @@ export function createPanels(deps: PanelsDeps): Panels {
     setWhy(hire, party.econ.money < hireCost ? hire.title : null); // Т.43
   }
 
-  // П7.5 (ADR-0032/0027): контекст-стрічка повітряного бою у фокусній зоні — видима лише
-  // під час погоні/бою (на базі/ремонті джерело правди — панель «Винищувач» у колонці стану).
+  // П7.5 (ADR-0032/0027): контекст-стрічка погоні у фокусній зоні — видима лише під час погоні
+  // (п62.2: бій — на полі перехоплення) (на базі/ремонті джерело правди — панель «Винищувач» у колонці стану).
   function renderInterceptCtx(): void {
     const party = deps.getParty();
-    // п62.2 (ADR-0322 п. 4): повітряний бій — на полі перехоплення, стрічка — лише для погоні
+    // п62.2 (ADR-0322 п. 4): повітряний бій — на полі перехоплення, стрічка — лише для погоні (п62.4: чипи «Раунд» і
+    // «Зонд», у погоні завжди «—», прибрано — рішення власника «Прибери»)
     const air = inAirCombat(party) || deps.airFieldOpen?.() === true;
     const f = air ? null : (party.intercept.fighters.find((x) => x.status === 'погоня') ?? null);
     el('ictx').classList.toggle('hidden', f === null);
     if (f === null) return;
     el('ictx-target').textContent = f.targetId == null ? '—' : probeNo(f.targetId); // Т.218: «№N»
     el('ictx-status').textContent = fighterStatus(f.status);
-    el('ictx-round').textContent = f.status === 'бій' ? String(party.intercept.round) : '—';
     el('ictx-fighter').textContent = (party.intercept.fighters.length > 1 ? f.id + ' · ' : '') + 'HP ' + f.hp + '/' + fighterMaxHp(f);
-    const probe = f.status === 'бій' ? party.geo.probes.find((u) => u.id === party.intercept.activeProbeId) : undefined;
-    el('ictx-probe').textContent = probe ? 'HP ' + party.intercept.probeHp[probe.id] : '—';
   }
 
   // п19.4 (ADR-0159 п. 15): перехоплювачі, що показують кнопки регіонів «Призначити» (розгорнуто кліком).
   const assignOpen = new Set<number>();
   let assignParty: Party | null = null; // аудит PR #523: нова партія чи сейв — розгорнуті ряди скидаються
-  let shownBattle: string | null = null; // аудит PR #523: бій, до картки якого вже прокручено
 
   // П7.4 (ADR-0032): панель винищувача — статус/HP; кнопки дій залежно від стану: «Ремонт (50)»
-  // (пошкоджений на базі), дистанції бою (стан «бій» — рішення гравця кожен раунд).
+  // (пошкоджений на базі); п62.2: дистанції бою — на полі перехоплення (src/ui/air-field.ts).
   // п19.4 (ADR-0159 п. 15; рішення власника Т.207): панель «Перехоплювачі» середньої колонки —
-  // картка на кожен перехоплювач: ангар, стан, дистанції бою, ремонт (п28.2: погоня обраним — у «Операціях»),
+  // картка на кожен перехоплювач: ангар, стан, ремонт (п28.2: погоня обраним — у «Операціях»),
   // модуль і «Призначити» (лише на базі). Рядок останнього переривання — над картками, як і досі.
   function renderFighter(): void {
     const party = deps.getParty();
@@ -460,13 +466,6 @@ export function createPanels(deps: PanelsDeps): Panels {
     // з тьмяним перехоплювачем і «＋»; ангар повний — слота немає
     const n = interceptorCount(party.workshop, party.intercept);
     if (n < MAX_FIGHTERS) box.appendChild(forgeSlot(party, n));
-    // аудит PR #523: сигналу вкладки на повітряний бій немає (дистанції — у середній колонці) — на початку
-    // бою картку того, хто б'ється, прокручено у видиму частину колонки (раз на бій)
-    const fighting = fighterInBattle(party.intercept);
-    const key = fighting === null ? null : fighting.id + ':' + String(party.intercept.activeProbeId);
-    if (key !== null && key !== shownBattle)
-      document.getElementById('fighter-card-' + fighting!.id)?.scrollIntoView?.({ block: 'nearest' }); // eslint-disable-line @typescript-eslint/no-unnecessary-condition -- п53.3: jsdom тестів не має scrollIntoView
-    shownBattle = key;
   }
 
   // #1047: порожній слот «Ангара» — кнопка в «Кузню»; підпис для скрінрідера — обидва рядки
@@ -499,7 +498,7 @@ export function createPanels(deps: PanelsDeps): Panels {
 
   // п39.2 (ADR-0276 п. 2; рішення власника «Як на макеті · схвалюю»): картка «Ангара» — картинка перехоплювача
   // (п39.5: кадр Gemini з fighter-cards.png — готовий, а з HP нижче повного — пошкоджений), заголовок «№N · район», смуга HP по поділці на одиницю,
-  // стан одним рядком і всі дії: «✦ Перехопити» (до найближчого зонда, якого можна перехопити), дистанції бою, ремонт,
+  // стан одним рядком і всі дії: «✦ Перехопити» (до найближчого зонда, якого можна перехопити), ремонт,
   // модуль, «⇄» (повний опис — у підказці). id кнопок ремонту, модуля й призначення — ті самі, що до п39.2.
   function fighterCard(party: Party, f: Fighter): HTMLElement {
     const card = document.createElement('div');

@@ -123,6 +123,21 @@ describe('п19.5 (ADR-0163): значки геосцени з аркуша Gemin
     expect(images(r.calls)).toEqual([iconArgs('interceptor', 168, 168)]);
   });
 
+  it('#1050: перехоплювач у польоті — повернуто носом за рухом навколо центру; кут 0 чи без кута — без повороту', () => {
+    ready();
+    const r = rec();
+    drawFighterSprite(r.ctx, { cx: 168, cy: 120, angle: Math.PI / 2 });
+    expect(r.calls.map((c) => c.m)).toEqual(['save', 'translate', 'rotate', 'drawImage', 'restore']);
+    expect(r.calls[1].args).toEqual([168, 120]);
+    expect(r.calls[2].args).toEqual([Math.PI / 2]);
+    expect(images(r.calls)).toEqual([iconArgs('interceptor', 0, 0)]);
+    for (const angle of [0, undefined]) {
+      const q = rec();
+      drawFighterSprite(q.ctx, { cx: 168, cy: 120, angle });
+      expect(q.calls.some((c) => c.m === 'rotate')).toBe(false);
+    }
+  });
+
   it('зонди: розвідник і збирач — різні значки, у польоті без приглушення і без кільця', () => {
     ready();
     for (const [kind, icon] of [

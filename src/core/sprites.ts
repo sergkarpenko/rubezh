@@ -71,6 +71,7 @@ export interface ProbeSprite {
 export interface FighterSprite {
   cx: number;
   cy: number;
+  angle?: number | undefined; // #1050: поворот носом за рухом (радіани, 0 — угору); без поля — носом угору
 }
 
 // --- П6.12 (ADR-0031): піксель-арт — матриці пікселів ---

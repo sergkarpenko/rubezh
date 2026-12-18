@@ -432,6 +432,7 @@ const airField = createAirField({
   blocked: () => OVERLAY_IDS.some((id) => id !== 'air-field' && !el(id).classList.contains('hidden')) || logModalOpen(),
   journal,
   renderAll,
+  reducedMotion: () => reducedMotionQuery?.matches === true, // п62.4: ефекти раунду — без анімації
 });
 const story = createStoryCard({
   getParty: () => (app.partyOnScreen ? app.party : null),

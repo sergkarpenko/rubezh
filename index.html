@@ -126,13 +126,11 @@
             <!-- п42.4 (ADR-0281, Д-Б): меню дій тапом по зонду, інциденту чи ангару — кнопки рядка «Операцій» (src/ui/map-menu.ts) -->
             <div id="map-menu" class="hidden" role="region" aria-live="polite" aria-labelledby="map-menu-name"></div>
           </div>
-          <!-- П7.5 (ADR-0027/0032): контекст-стрічка повітряного бою — ціль, статус, раунд, HP обох сторін -->
+          <!-- П7.5 (ADR-0027/0032): контекст-стрічка погоні — ціль, статус, HP машини (п62.4: «Раунд» і «Зонд» прибрано — бій на полі) -->
           <div id="ictx" class="hidden">
             <span class="chip">Перехоплення: <b id="ictx-target">—</b></span>
             <span class="chip">Статус: <b id="ictx-status">—</b></span>
-            <span class="chip">Раунд: <b id="ictx-round">—</b></span>
             <span class="chip">Перехоплювач: <b id="ictx-fighter">—</b></span>
-            <span class="chip">Зонд: <b id="ictx-probe">—</b></span>
           </div>
         </section>
         <section class="panel hidden" id="battle-panel">
@@ -303,11 +301,22 @@
         </div>
         <div class="air-body">
           <div id="air-stage" data-range="далека">
+            <div id="air-sky"></div>
             <div id="air-scale"><span data-range="далека"></span><span data-range="середня"></span><span data-range="впритул"></span></div>
-            <div class="air-unit air-me"><b id="air-pilot"></b><span id="air-fighter-hp"></span></div>
-            <div class="air-unit air-it"><b id="air-probe"></b><span id="air-probe-hp"></span></div>
+            <div class="air-unit air-me">
+              <i class="air-ship" id="air-ship" aria-hidden="true"></i>
+              <div class="air-card">
+                <span id="air-bust"></span><b id="air-pilot"></b><span id="air-fighter-hp"></span><span id="air-mods"></span>
+              </div>
+            </div>
+            <div class="air-unit air-it">
+              <i class="air-ship" id="air-probe-pic" aria-hidden="true"></i>
+              <div class="air-card"><b id="air-probe"></b><span id="air-probe-hp"></span></div>
+            </div>
+            <div id="air-fx" aria-hidden="true"></div>
           </div>
           <div id="air-actions"></div>
+          <p id="air-say" class="sr-only" aria-live="polite"></p>
           <p id="air-result" aria-live="polite"></p>
           <div id="air-done" class="hidden"><button type="button" id="btn-air-close"></button></div>
         </div>

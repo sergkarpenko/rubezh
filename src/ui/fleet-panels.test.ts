@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // п19.4 (ADR-0159 п. 15; аудит PR #522): панелі середньої колонки з кількома перехоплювачами —
-// картки «Перехоплювачі» (погоня, дистанції бою у того, хто в бою, ремонт і модуль за id,
+// картки «Перехоплювачі» (погоня, ремонт і модуль за id,
 // «Призначити»), «Перехопити» в «Сенсорній сітці» найближчим, контекст-стрічка, регіони (п42.3: картка району — region-card.test.ts)
 // і шар мапи, рядок купівлі в «Кузні», порада «Наступний крок». Один перехоплювач — як до п19.4.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -40,7 +40,7 @@ function setupDom(): void {
     <button id="btn-tick"></button><button id="btn-day"></button><button id="btn-event"></button>
     <button id="btn-hire"></button>
     <section id="geo-panel"><canvas id="geo" width="768" height="432"></canvas></section>
-    <div id="ictx" class="hidden"><b id="ictx-target"></b><b id="ictx-status"></b><b id="ictx-round"></b><b id="ictx-fighter"></b><b id="ictx-probe"></b></div>
+    <div id="ictx" class="hidden"><b id="ictx-target"></b><b id="ictx-status"></b><b id="ictx-fighter"></b></div>
     <div id="ops"></div><div id="fighter"></div><div id="workshop"></div>
     <div id="roster"></div>
     <section id="campaign-victory" class="hidden"><p id="campaign-victory-text"></p><span id="campaign-score"></span><div id="campaign-score-lines"></div><p id="campaign-first-score" class="hidden"></p><button id="btn-ng-plus" class="hidden" disabled></button><button id="btn-hold-city" class="hidden" disabled></button><button id="btn-continue"></button></section>
@@ -284,24 +284,6 @@ describe('аудит PR #523: стан панелі і прокрутка до �
     current = createParty(7); // нова партія — той самий id перехоплювача
     g.panels.renderFighter();
     expect(document.querySelector('#fighter-card-1 .assign-row')).toBeNull();
-  });
-
-  it("початок повітряного бою — картка того, хто б'ється, прокручується у видиму частину (раз на бій)", () => {
-    const { party, probe } = flyingParty();
-    addFighter(party.intercept, party.geo, 'east');
-    const spy = vi.fn();
-    (HTMLElement.prototype as unknown as { scrollIntoView: unknown }).scrollIntoView = spy;
-    const f = makeFixture(party);
-    f.panels.renderFighter();
-    expect(spy).not.toHaveBeenCalled();
-    startIntercept(party.intercept, party.geo, probe.id, 2);
-    party.intercept.fighters[1]!.status = 'бій';
-    party.intercept.activeProbeId = probe.id;
-    f.panels.renderFighter();
-    expect(spy).toHaveBeenCalledTimes(1);
-    expect(spy.mock.contexts[0]).toBe(document.getElementById('fighter-card-2'));
-    f.panels.renderFighter(); // наступні раунди — без прокрутки
-    expect(spy).toHaveBeenCalledTimes(1);
   });
 
   it('аудит PR #524: зонд, що сів на клітинку ангара, малюється поверх ангара', () => {
