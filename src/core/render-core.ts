@@ -1347,11 +1347,13 @@ export function animsFromEvents(
   let i = 0;
   let si0 = 0;
   let sa0 = 0;
-  for (;;) {
+  // ADR-0320 (Т.602): межа — число подій, не `for (;;)`; на вході в тіло i === ei, прохід бере з події i хоч одну,
+  // тож події взятої пачки (рух, смерті одного стрільця, постріл зі смертю; ei < i) пропускаються
+  for (const ei of events.keys()) {
+    if (ei < i) continue;
     tagSfx(si0, i, sa0);
     si0 = i;
     sa0 = anims.length;
-    if (i >= events.length) break;
     const e = events[i];
     if (e.type === 'move') {
       const path: Vec2[] = [{ ...e.from }, { ...e.to }];
@@ -1616,6 +1618,7 @@ export function animsFromEvents(
     }
     i++; // turn — не анімується; overwatch(armed:false) ядра не логує
   }
+  tagSfx(si0, i, sa0);
   if (carry.length > 0 && anims.length > 0) (anims[anims.length - 1].sfx ??= []).push(...carry);
   return anims;
 }

@@ -287,10 +287,11 @@ export function gateOpen(party: Pick<Party, 'research' | 'campaign' | 'geo'>): b
 export function gateMix(avail: readonly EnemyKind[], seed: number, n = GATE_ENEMIES): EnemyKind[] {
   const kinds: EnemyKind[] = [...BASE_KINDS];
   const rng = mulberry32((seed ^ ENEMY_MIX_SALT) >>> 0);
-  while (kinds.length < n) {
+  // ADR-0320 (Т.602): межа — n без базових, відома до входу
+  Array.from({ length: n - kinds.length }).forEach(() => {
     const pool = limitPool(avail, kinds, GATE_GOLEM_LIMIT);
     kinds.push(pool[Math.floor(rng() * pool.length)]);
-  }
+  });
   return kinds;
 }
 
