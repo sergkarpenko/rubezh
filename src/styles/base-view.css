@@ -615,6 +615,51 @@ body.geo-tabbed #base-view .bv-card {
     backdrop-filter: none;
   }
 }
+/* #1057: портрет телефона до 479 × 740 — «Замовити» перехоплювача під кнопками ангарів додав картці «Кузні» рядок
+   (на 320 × 568 прокрутка 14–58 px). Черга й склад — підписом ліворуч від значення, як в альбомі; підпис «Ангар:» —
+   лише для читача екрана (на кнопках назви районів) */
+@media (pointer: coarse) and (max-width: 479px) and (max-height: 740px) {
+  body.geo-tabbed #base-view .bv-card.wide .rc-forge .rc-sec-queue {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 6px;
+    align-items: baseline;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .rc-forge .rc-sec-queue > .rc-lbl {
+    margin: 0;
+  }
+  body.geo-tabbed #base-view .bv-card.wide #interceptor-order > .meta {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  /* кнопки ангарів і «Замовити» — 34 px заввишки (ціль дотику ≥ 32 px, як «Покращити» в альбомі): з повним складом
+     картка інакше прокручувалась на 22 px */
+  body.geo-tabbed #base-view .bv-card.wide #interceptor-order :is(.rc-hire > button, > button.research) {
+    min-height: 34px;
+    height: 34px;
+    padding-block: 0;
+  }
+  /* «Замовити» — праворуч від рядка «Новий перехоплювач · …» (той переноситься), ангари й причина — під ними */
+  body.geo-tabbed #base-view .bv-card.wide #interceptor-order {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 6px;
+    align-items: center;
+  }
+  body.geo-tabbed #base-view .bv-card.wide #interceptor-order > .rc-lbl {
+    grid-area: 1 / 1;
+  }
+  body.geo-tabbed #base-view .bv-card.wide #interceptor-order > button.research {
+    grid-area: 1 / 2;
+    margin: 2px 0 0;
+  }
+  body.geo-tabbed #base-view .bv-card.wide #interceptor-order > :is(.rc-hire, .btn-why) {
+    grid-column: 1 / -1;
+  }
+}
 /* п38.4 (Т.388, ADR-0275 п. 4; рішення власника «альбом А»): альбом телефона — картки «Лабораторії» й «Кузні» на
    568 × 320 прокручувались усередині на 111 і 96 px. Картка — одна сітка (заголовок, колонки й секції — display:
    contents): найм / замовлення перехоплювача — у рядку заголовка, штат і «У роботі» / черга, склад і перехоплювач —
@@ -931,6 +976,20 @@ body.geo-tabbed #base-view .bv-card {
   }
   body.geo-tabbed #base-view .bv-card.wide #interceptor-order > .rc-lbl {
     grid-area: 4 / 3 / auto / span 2;
+  }
+  /* #1057: «Замовити» — у рядку заголовка перед кнопками ангарів (місце причини); підпис «Ангар:» тут зайвий — на кнопках
+     назви районів. Коли замовити не можна, кнопку ховаємо: на її місці причина */
+  body.geo-tabbed #base-view .bv-card.wide #interceptor-order > .meta {
+    display: none;
+  }
+  body.geo-tabbed #base-view .bv-card.wide #interceptor-order > button.research {
+    grid-area: 1 / 2 / span 2;
+    align-self: center;
+    justify-self: end;
+    margin: 0;
+  }
+  body.geo-tabbed #base-view .bv-card.wide #interceptor-order > button.research:disabled {
+    display: none;
   }
   /* причина, чому замовити не можна, — у рядку заголовка перед кнопками районів (як «Бракує кредитів» найму) */
   body.geo-tabbed #base-view .bv-card.wide #interceptor-order > .btn-why {

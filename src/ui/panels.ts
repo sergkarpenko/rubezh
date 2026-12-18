@@ -500,7 +500,7 @@ export function createPanels(deps: PanelsDeps): Panels {
   // п39.2 (ADR-0276 п. 2; рішення власника «Як на макеті · схвалюю»): картка «Ангара» — картинка перехоплювача
   // (п39.5: кадр Gemini з fighter-cards.png — готовий, а з HP нижче повного — пошкоджений), заголовок «№N · район», смуга HP по поділці на одиницю,
   // стан одним рядком і всі дії: «✦ Перехопити» (до найближчого зонда, якого можна перехопити), ремонт,
-  // модуль, «⇄» (повний опис — у підказці). id кнопок ремонту, модуля й призначення — ті самі, що до п39.2.
+  // модуль, перебазування (значок «rebase», #1057; повний опис — у підказці). id кнопок ремонту, модуля й призначення — ті самі, що до п39.2.
   function fighterCard(party: Party, f: Fighter): HTMLElement {
     const card = document.createElement('div');
     card.className = 'fighter-card';
@@ -731,10 +731,13 @@ export function createPanels(deps: PanelsDeps): Panels {
     if (!open || b.disabled) return;
     const hint = document.createElement('div');
     hint.className = 'assign-hint meta';
+    hint.id = 'assign-hint-' + f.id; // аудит PR #1063: підпис називає групу кнопок районів для читача екрана
     hint.textContent = t('assign.hint', { id: f.id });
     box.appendChild(hint);
     const row = document.createElement('div');
     row.className = 'assign-row';
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-labelledby', hint.id);
     for (const r of REGION_IDS) {
       if (r === f.region) continue;
       const rb = document.createElement('button');

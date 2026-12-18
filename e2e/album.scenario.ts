@@ -222,7 +222,10 @@ for (const win of ALBUMS) {
             const tiles = [...c.querySelectorAll<HTMLElement>('.rc-tiles > .rc-tile')].map((t) =>
               Math.round(t.getBoundingClientRect().top)
             );
-            const inner = [...c.querySelectorAll<HTMLElement>('button')].map((b) => b.getBoundingClientRect());
+            // #1057: сховані кнопки (display: none — «Замовити» перехоплювача без кредитів) — не цілі дотику
+            const inner = [...c.querySelectorAll<HTMLElement>('button')]
+              .filter((b) => b.getClientRects().length > 0)
+              .map((b) => b.getBoundingClientRect());
             return {
               over: c.scrollHeight - c.clientHeight,
               top: c.getBoundingClientRect().top,
@@ -249,6 +252,19 @@ for (const win of ALBUMS) {
             );
             expect(tops.length, `${what}: кнопки районів перехоплювача`).toBe(4);
             expect(new Set(tops).size, `${what}: кнопки районів в один ряд`).toBe(1);
+            // аудит PR #1063: «Замовити» — у рядку заголовка ліворуч від кнопок ангарів, не розтягнута на колонку
+            const order = await card.evaluate((c) => {
+              const o = c.querySelector('#btn-order-interceptor')!.getBoundingClientRect();
+              const r = c.querySelector('#interceptor-order .rc-hire')!.getBoundingClientRect();
+              return { right: o.right, left: r.left, top: o.top, bottom: o.bottom, rTop: r.top, rBottom: r.bottom, w: o.width };
+            });
+            // без кредитів кнопку сховано — на її місці причина
+            if ((await card.locator('#btn-order-interceptor').isDisabled()) === false) {
+              expect(order.right, `${what}: «Замовити» ліворуч від ангарів`).toBeLessThanOrEqual(order.left);
+              expect(order.top, `${what}: «Замовити» в рядку ангарів`).toBeGreaterThanOrEqual(order.rTop - 1);
+              expect(order.bottom, `${what}: «Замовити» в рядку ангарів`).toBeLessThanOrEqual(order.rBottom + 1);
+              expect(order.w, `${what}: «Замовити» за вмістом`).toBeLessThan(200);
+            } else await expect(card.locator('#btn-order-interceptor')).toBeHidden();
           }
           if (place === 0) expect(m.cols, `${what}: протоколи в один ряд`).toBe(6);
           else expect(m.cols, `${what}: вироби «Кузні» в один ряд`).toBe(8);

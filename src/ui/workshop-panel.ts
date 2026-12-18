@@ -235,11 +235,9 @@ function interceptorHtml(party: Party, st: ForgeCardState, busy: boolean): strin
     fighterCardsUrl +
     ')"></i>' +
     t('forge.interceptor', { ticks: ticksText(ticks), n: count, max: MAX_FIGHTERS }) +
-    '</div><div class="meta">' +
+    '</div><div class="meta" id="forge-hangar-lbl">' +
     t('forge.hangar') +
-    '</div><div class="rc-hire" role="group" aria-label="' +
-    esc(t('forge.hangar')) +
-    '">';
+    '</div><div class="rc-hire" role="group" aria-labelledby="forge-hangar-lbl">';
   for (const r of REGION_IDS) {
     html +=
       '<button type="button" id="btn-fighter-hangar-' +

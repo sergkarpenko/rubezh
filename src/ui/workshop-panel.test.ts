@@ -213,6 +213,15 @@ describe('п19.4: перехоплювач у картці «Кузні» — в
     expect(party.workshop.queue.at(-1)).toMatchObject({ id: 'interceptor', region: 'south' });
     expect(party.econ.money).toBe(300 - INTERCEPTOR_COST * 0.8); // п23.2: бонус «Порт» ×0,8 (довіра 100)
     expect(b('btn-fighter-hangar-south').getAttribute('aria-pressed')).toBe('true'); // вибір тримається
+    expect(q('#interceptor-order .rc-hire').getAttribute('aria-labelledby')).toBe('forge-hangar-lbl');
+  });
+
+  it('у бою (busy) — і вибір ангара, і «Замовити» вимкнені', () => {
+    party = createParty(42);
+    busy = true;
+    openForge();
+    expect(REGION_IDS.every((r) => b('btn-fighter-hangar-' + r).disabled)).toBe(true);
+    expect(b('btn-order-interceptor').disabled).toBe(true);
   });
 
   it('трьох разом із замовленими — «Замовити» вимкнено з причиною; бракує кредитів — теж; вийшов — «✗»', () => {
