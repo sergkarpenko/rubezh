@@ -14,6 +14,7 @@ import {
   GRENADE_AP_COST,
   grenadeZone,
   hasLineOfSight,
+  lineCells,
   HEAL_AP_COST,
   makeUnit,
   moveUnit,
@@ -958,5 +959,34 @@ describe('П15.3: дозор/реакційний вогонь і евакуйо
     expect(g.evacuated![0].hp).toBe(4); // EARS 5: евакуйований не уражений
     expect(g.evacuated![0].alive).toBe(true);
     expect(g.units.find((u) => u.id === 'a1')!.overwatch).toBe(false); // дозор розряджено по рухомому
+  });
+});
+
+// Т.600: лінія Брезенгема — від a до b включно, max(dx, dy) + 1 сусідніх клітинок.
+describe('lineCells', () => {
+  it('веде від a до b сусідніми клітинками, по одній на крок головної осі', () => {
+    for (let bx = -6; bx <= 6; bx++) {
+      for (let by = -6; by <= 6; by++) {
+        const a = { x: 1, y: -2 };
+        const b = { x: bx, y: by };
+        const line = lineCells(a, b);
+        expect(line).toHaveLength(Math.max(Math.abs(bx - a.x), Math.abs(by - a.y)) + 1);
+        expect(line[0]).toEqual(a);
+        expect(line[line.length - 1]).toEqual(b);
+        for (let i = 1; i < line.length; i++) {
+          expect(Math.max(Math.abs(line[i].x - line[i - 1].x), Math.abs(line[i].y - line[i - 1].y))).toBe(1);
+        }
+      }
+    }
+  });
+
+  it('пологу лінію веде Брезенгемом: (0,0)→(4,2)', () => {
+    expect(lineCells({ x: 0, y: 0 }, { x: 4, y: 2 })).toEqual([
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 2, y: 1 },
+      { x: 3, y: 1 },
+      { x: 4, y: 2 },
+    ]);
   });
 });

@@ -470,8 +470,9 @@ export function lineCells(a: Vec2, b: Vec2): Vec2[] {
   return bresenham(a, b);
 }
 
+// Т.600: рівно max(dx, dy) + 1 клітинок — довжина відома наперед, тож мутант кроку дає
+// хибні клітинки, а не нескінченний цикл, що роздуває масив до стелі пам'яті.
 function bresenham(a: Vec2, b: Vec2): Vec2[] {
-  const pts: Vec2[] = [];
   let x0 = a.x,
     y0 = a.y;
   const x1 = b.x,
@@ -481,9 +482,8 @@ function bresenham(a: Vec2, b: Vec2): Vec2[] {
   const sx = x0 < x1 ? 1 : -1,
     sy = y0 < y1 ? 1 : -1;
   let err = dx - dy;
-  for (;;) {
-    pts.push({ x: x0, y: y0 });
-    if (x0 === x1 && y0 === y1) break;
+  return Array.from({ length: Math.max(dx, dy) + 1 }, () => {
+    const pt = { x: x0, y: y0 };
     const e2 = 2 * err;
     if (e2 > -dy) {
       err -= dy;
@@ -493,8 +493,8 @@ function bresenham(a: Vec2, b: Vec2): Vec2[] {
       err += dx;
       y0 += sy;
     }
-  }
-  return pts;
+    return pt;
+  });
 }
 
 export function isInside(map: GameMap, pos: Vec2): boolean {
