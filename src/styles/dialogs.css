@@ -151,6 +151,24 @@ button svg.btn-icon {
   margin-right: 4px;
   vertical-align: -3px;
 }
+/* п60.2 (Т.588, ADR-0316 п. 6): кнопка-значок шапки чи бою (ADR-0311) у тексті «Як грати» і поради — значок у рамці
+   кнопки (тло й обвідка кнопки, основна лінія — колір тексту кнопки, ціан — деталь), висотою 1,2 em: рядок не вищає */
+svg.btn-word-icon {
+  box-sizing: border-box;
+  width: 1.2em;
+  height: 1.2em;
+  padding: 0.1em;
+  margin-right: 0.2em;
+  vertical-align: -0.25em;
+  border: 1px solid rgb(var(--nk-47));
+  border-radius: 3px;
+  background: linear-gradient(180deg, rgb(var(--nk-34)) 0%, rgb(var(--nk-26a)) 100%);
+  color: rgb(var(--nk-95));
+}
+/* п60.2: значок кнопки й перше слово її назви — без переносу між ними (help.ts glued, tutorial.ts) */
+.nobr {
+  white-space: nowrap;
+}
 /* п39.4 (ADR-0276 п. 5): значок заголовка — у плитці з підсвіткою акценту теми (малюнок той самий, 16 px;
    плитка 22 × 22 — поле 2 px і обвідка 1 px; кольори — змінні теми, тож плитка перефарбовується з темою) */
 h2 svg.h-icon {

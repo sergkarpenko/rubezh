@@ -9,7 +9,7 @@ export const GUIDE_EN: Dict<typeof GUIDE_UK> = {
   'tut-select.touch': 'The battle has begun. Pick a fighter — tap them on the field or on the squad card.',
   'tut-select.mouse': 'The battle has begun. Pick a fighter — click them on the field or on the squad card.',
   'tut-zoom.title': 'Zoom',
-  'tut-zoom.touch': 'You can zoom the field: spread two fingers or double-tap; “Whole Field” zooms back out.',
+  'tut-zoom.touch': 'You can zoom the field: spread two fingers or double-tap; {fitIcon}“Whole Field” zooms back out.',
   'tut-zoom.mouse': 'You can zoom the field: spread two fingers or double-tap; “Whole Field” zooms back out.',
   'tut-move.title': 'Move',
   'tut-move.touch': 'Tap a cell — path and AP cost; tap again — move.',

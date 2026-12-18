@@ -305,7 +305,8 @@ function helpHtml(): string {
     '</h3><ul>' +
     // Т.43: «До події» і зупинки «+1 доба» одним пунктом; п23.8 (ADR-0199): зупинка на інциденті (time-control.ts);
     // п24.6: перелік подій «До події» — у README (гейт висоти 736 px)
-    li(t('help.time')) +
+    // п60.2 (Т.588, ADR-0316 п. 1): значок кнопки шапки перед її назвою
+    li(glued(t('help.time', { tickIcon: btnIcon('clock'), eventIcon: btnIcon('toEvent'), dayIcon: btnIcon('dayStep') }))) +
     li(t('help.next')) +
     // п24.4 (ADR-0203): смуга вкладок геосцени на дотику до 1100 px
     // GEO_TABS_QUERY: дотик і ширина до 1100 px — телефон, iPad 11″ у портреті (аудит PR #570)
@@ -403,7 +404,7 @@ function battleHtml(): string {
     li(t('help.mouse', { zoom: dec(ZOOM_MAX) })) +
     keysHtml() +
     // field-zoom.ts: подвійний тап у клітинку з прев’ю (зона ходу, ціль) — тап-тап дії, а не масштаб (аудит PR #570)
-    li(t('help.touch', { zoom: dec(ZOOM_MAX) })) +
+    li(glued(t('help.touch', { zoom: dec(ZOOM_MAX), fitIcon: btnIcon('fitAll') }))) +
     '</ul></div>' +
     '<div><h3>' +
     t('help.h.turn') +
@@ -577,6 +578,12 @@ function growthHtml(): string {
 // приміщення з ефектами, сусідство, штурм на мапі бази; числа — з констант ядра (урок П9.1).
 const roomName = (k: RoomKind): string => t('help.room', { s: t(`room.${k}`) });
 // п49.3 (Т.475, ADR-0289 A): значок рецепта «Варіння» — спрайт item-icons.png, поруч із назвою (aria-hidden)
+// п60.2 (Т.588, ADR-0316 п. 1, 5–6): кнопка-значок шапки чи бою (ADR-0311) у тексті — значок у рамці кнопки
+// висотою з рядок; декоративний (aria-hidden), назву читає слово поруч. glued: значок і перше слово назви — в одному
+// nowrap, щоб рядок не переносився між ними (U+2060 після svg Chrome не тримає)
+const btnIcon = (name: IconName): string => iconSvgHtml(name, 'btn-word-icon');
+const glued = (html: string): string =>
+  html.replace(/(<svg class="btn-word-icon"[^>]*>.*?<\/svg>)([^\s<]*)/g, '<span class="nobr">$1$2</span>');
 const brewIcon = (id: 'stim' | 'shield' | 'elixir'): string => itemIconHtml(id, 16, 'itm-icon help-ico', true);
 // п49.3 (Т.475, ADR-0289 A): ряд мініатюр восьми приміщень над «Приміщеннями» — клітинки атласа base-rooms.webp
 // (ROOM_CELLS, як на картині бази); назва — у підказці (title), ряд — aria-hidden: назви вже є в тексті рядка.
@@ -754,7 +761,7 @@ function cityHtml(): string {
     li(t('help.operations')) + // п40.3 (ADR-0277 п. 9, хвіст 392 (а))
     // п39.3 (Т.393, ADR-0276 п. 3; рішення власника «Новий рядок · схвалюю» 09.12.2026): журнал — пункт «Меню»
     // Т.414 (ADR-0280): журнал — вікно поверх гри, клавіша L; «До події» і «+1 доба» на події — плашка під шапкою
-    li(t('help.journal')) +
+    li(glued(t('help.journal', { logIcon: btnIcon('journal'), menuIcon: btnIcon('menu') }))) +
     li(t('help.daylight', { from: clock(DAY_FROM), to: clock(DAY_TO) })) +
     li(t('help.colorTheme', { list: COLOR_THEMES.map((th) => quoted(t(`settings.theme.${th.id}`))).join(', ') })) +
     '</ul></div>' +

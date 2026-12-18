@@ -10,7 +10,7 @@ export const GUIDE_DE: Dict<typeof GUIDE_UK> = {
   'tut-select.touch': 'Der Kampf hat begonnen. Wähle einen Kämpfer — tippe ihn auf dem Feld oder auf seiner Truppkarte an.',
   'tut-select.mouse': 'Der Kampf hat begonnen. Wähle einen Kämpfer — klicke ihn auf dem Feld oder auf seiner Truppkarte an.',
   'tut-zoom.title': 'Zoom',
-  'tut-zoom.touch': 'Das Feld lässt sich zoomen: zwei Finger spreizen oder doppelt tippen; „Ganzes Feld“ zoomt zurück.',
+  'tut-zoom.touch': 'Das Feld lässt sich zoomen: zwei Finger spreizen oder doppelt tippen; {fitIcon}„Ganzes Feld“ zoomt zurück.',
   'tut-zoom.mouse': 'Das Feld lässt sich zoomen: zwei Finger spreizen oder doppelt tippen; „Ganzes Feld“ zoomt zurück.',
   'tut-move.title': 'Bewegen',
   'tut-move.touch': 'Tippe auf ein Feld — Weg und AP-Kosten; noch einmal — bewegen.',

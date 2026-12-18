@@ -35,7 +35,7 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.score': 'Punkte: {probe} pro Sonde · {mission} pro Einsatz · {veteran} pro Überlebendem · {money} pro Credit.',
   'help.h.time': 'Zeit und Start',
   'help.time':
-    'Zeit: <b>T</b> — „+1 Takt (30 Min.)“, <b>Leertaste</b> — „Zum Ereignis“, <b>D</b> — „+1 Tag“; Sonden findet man nur, während die Zeit läuft. „Zum Ereignis“ hält beim ersten Ereignis, „+1 Tag“ — bei Sonde, Sturm oder Zwischenfall.',
+    'Zeit: <b>T</b> — {tickIcon}„+1 Takt (30 Min.)“, <b>Leertaste</b> — {eventIcon}„Zum Ereignis“, <b>D</b> — {dayIcon}„+1 Tag“; Sonden findet man nur, während die Zeit läuft. „Zum Ereignis“ hält beim ersten Ereignis, „+1 Tag“ — bei Sonde, Sturm oder Zwischenfall.',
   'help.next': '<b>„Nächster Schritt“</b> (N) schlägt vor, was als Nächstes zu tun ist.',
   'help.geoTabs': 'Auf Touchscreens bis 1100 px (Telefon, iPad hochkant) ist die Geoszene unten in Reiter geteilt.',
   'help.tutorial': '<b>Tutorial</b> — Hinweise zu den ersten Ereignissen einer Partie; abschaltbar in den Einstellungen.',
@@ -70,7 +70,7 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.key.end': 'Zug beenden',
   'help.key.cancel': 'abbrechen',
   'help.touch':
-    '<b>Touch</b>: dasselbe mit Tippen (Tippen — Vorschau, noch einmal — Aktion); zwei Finger spreizen oder doppelt tippen außerhalb der Zugzone — Zoom bis ×{zoom}, Ziehen verschiebt, „Ganzes Feld“ — zurück; ungezoomt scrollt ein Finger die Seite.',
+    '<b>Touch</b>: dasselbe mit Tippen (Tippen — Vorschau, noch einmal — Aktion); zwei Finger spreizen oder doppelt tippen außerhalb der Zugzone — Zoom bis ×{zoom}, Ziehen verschiebt, {fitIcon}„Ganzes Feld“ — zurück; ungezoomt scrollt ein Finger die Seite.',
   'help.h.turn': 'Zug und Feuer',
   'help.overwatch':
     '<b>Lauerstellung</b> (O): Im Zug der Dämonen schießt der Kämpfer einmal (Treffsicherheit {acc}) auf einen Dämon, der sich in Reichweite auf der Schusslinie bewegt.',
@@ -143,7 +143,7 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.operations':
     '<b>Operationen</b> unter der Karte — alle Starts: Tor, Siegel, Herz, Zwischenfälle, Sondeneinsätze, Abfangen (ab zwei Abfangjägern — „✦ 1“, „✦ 2“ …); „✦ Abfangen“ auch auf der Hangar-Karte.',
   'help.journal':
-    '<b>Protokoll</b> — ein Fenster über das Symbol in der Kopfleiste vor „Menü“ oder die Taste <b>L</b>; die Zahl am Symbol heißt neue Einträge.',
+    '<b>Protokoll</b> — ein Fenster über das Symbol {logIcon} in der Kopfleiste vor {menuIcon}„Menü“ oder die Taste <b>L</b>; die Zahl am Symbol heißt neue Einträge.',
   'help.daylight':
     '<b>Tag und Nacht</b>: tagsüber ({from}–{to}) sind Karte und Kampffeld heller, im Elendsviertel dunkler; ein Kampf hat die Startstunde, Stürme, Tor und Herz sind nachts. Nur Aussehen.',
   'help.colorTheme':

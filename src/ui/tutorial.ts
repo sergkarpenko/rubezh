@@ -16,6 +16,7 @@ import { tabsBottom } from './geo-tabs';
 import { speakerHtml } from './story-card';
 import { STORY_SPEAKERS } from './story-texts';
 import { t as tr } from './i18n';
+import { createIcon, type IconName } from './icons';
 
 /** п41.3 (ADR-0279, «Вигляд»): портрет Куратора Яреми на картці поради — той самий кадр, що в сюжетній картці. */
 const CURATOR_COL = STORY_SPEAKERS.curator.col;
@@ -84,6 +85,28 @@ const ADVICE_TARGETS: Record<AdvisorKey, string | undefined> = {
   'tut-adv-day': '#threat',
   'tut-adv-credits': '#geo', // п42.3 (ADR-0281): панелі «Райони» немає — довіра районів на мапі
 };
+
+// п60.2 (Т.588, ADR-0316 п. 1, 5): у тексті картки {fitIcon} — значок кнопки «Усе поле» в рамці кнопки (як у
+// «Як грати»); текст лишається текстовими вузлами (textContent), значок — окремий svg (aria-hidden) перед словом
+const TEXT_ICONS: Readonly<Partial<Record<string, IconName>>> = { fitIcon: 'fitAll' };
+function setTextWithIcons(p: Element, text: string): void {
+  const parts = text.split(/\{(\w+Icon)\}/);
+  p.replaceChildren(parts[0]);
+  for (let i = 1; i < parts.length; i += 2) {
+    const icon = TEXT_ICONS[parts[i]];
+    const rest = parts[i + 1];
+    if (icon === undefined) {
+      p.append('{' + parts[i] + '}' + rest);
+      continue;
+    }
+    // значок і перше слово назви — в одному nowrap (як glued у help.ts)
+    const word = /^\S*/.exec(rest)![0];
+    const glue = document.createElement('span');
+    glue.className = 'nobr';
+    glue.append(createIcon(icon, 'btn-word-icon'), word);
+    p.append(glue, rest.slice(word.length));
+  }
+}
 
 /** Тексти карток — рішення власника «А. Коротко» (аркуш Т.250); з мишею «тап» стає «клік». */
 export const TUT_CARDS: Record<TutKey, TutCard> = {
@@ -362,7 +385,7 @@ export function createTutorial(deps: TutorialDeps): Tutorial {
     const h = deps.hints();
     const n = h === null ? { shown: 1, total: 1 } : tutorialCount(h, cur, touch);
     box.querySelector('#tut-count')!.textContent = tr('tut.count', { shown: n.shown, total: n.total });
-    box.querySelector('#tut-text')!.textContent = touch ? c.touch : c.mouse;
+    setTextWithIcons(box.querySelector('#tut-text')!, touch ? c.touch : c.mouse);
     box.dataset.tut = cur;
     box.querySelector<HTMLButtonElement>('#btn-tut-ok')!.onclick = () => {
       cur = null;
