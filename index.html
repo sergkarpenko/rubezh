@@ -161,6 +161,8 @@
             <canvas id="battle" width="960" height="960"></canvas>
             <!-- Т.131 (кандидат 128): меню на ворогові — картка поверх поля біля демона (src/ui/enemy-menu.ts) -->
             <div id="benemy" class="hidden" role="dialog" aria-label="Демон Розриву"></div>
+            <!-- п61.3 (ADR-0318): хмарка репліки над мовцем (src/ui/bark-view.ts); читач екрана бере рядок журналу -->
+            <div id="bbark" class="hidden" aria-hidden="true"></div>
             <!-- п24.3 (ADR-0202): масштаб поля пальцем — повернення до всього поля (src/ui/battle.ts) -->
             <button id="bfit" class="glyph" data-glyph="fitAll" type="button" aria-label="Усе поле" title="Усе поле" hidden></button>
             <div id="btoolbar"></div>

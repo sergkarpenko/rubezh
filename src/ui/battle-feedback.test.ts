@@ -73,6 +73,12 @@ describe('summarizeAlienTurn: підсумок ходу демонів Розр�
 });
 
 describe('resultCardHtml: картка результату бою', () => {
+  it('п61.3 (ADR-0318 п. 7): репліка бійця — рядком під бюстами, екранована; без неї — рядка немає', () => {
+    const base = { turns: 4, killed: 3, aliens: 3, bonus: 170, wounded: [], lost: [] };
+    expect(resultCardHtml({ ...base, bark: 'Гарт: «<Чисто.>»' })).toContain('<div class="rbark">Гарт: «&lt;Чисто.>»</div>');
+    expect(resultCardHtml({ ...base, bark: null })).not.toContain('rbark');
+    expect(resultCardHtml(base)).not.toContain('rbark');
+  });
   it('перемога: хід, демони, премія, поранені й загиблі', () => {
     const html = resultCardHtml({
       turns: 7,

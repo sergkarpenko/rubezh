@@ -104,6 +104,12 @@
 .rrow.rt-bonus::after {
   color: rgb(var(--am-89));
 }
+/* п61.3 (ADR-0318 п. 7): репліка живого бійця під бюстами */
+.rbark {
+  margin-top: 4px;
+  font-style: italic;
+  text-align: center;
+}
 .rbusts {
   display: flex;
   flex-wrap: wrap;

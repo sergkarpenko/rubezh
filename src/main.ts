@@ -67,7 +67,8 @@ import { createToolbar, relangToolbar } from './ui/toolbar';
 import { cellFromPoint, createInput } from './ui/input';
 import { closeRegionCard, initRegionCard, openRegionCard, regionAtPoint, relangRegionKeys } from './ui/region-card';
 import { closeMapMenu, initMapMenu, objectAtPoint, openMapMenu, renderMapMenu } from './ui/map-menu';
-import { FULL_VIEW, attachFieldZoom, cellAt } from './ui/field-zoom';
+import { FULL_VIEW, attachFieldZoom, cellAt, cellRectCss } from './ui/field-zoom';
+import { createBarkView } from './ui/bark-view';
 // П6.7 (ADR-0029): векторні спрайти — чисті функції малювання шару відображення.
 // П6.8 (ADR-0029): анімаційний рушій — черга + rAF лише під час активних анімацій.
 // пR.3 (ADR-0038): рушій і фабрики анімацій — чиста логіка src/core/render-core.ts;
@@ -203,6 +204,42 @@ function repaintScene(): void {
   else panels.renderGeo();
 }
 
+// п29.3 (аудит PR #612): юніт у тумані чи невидимий привид — гравець його не бачить
+function unitSeen(id: string): boolean {
+  const st = ui.mission?.state;
+  const u = st?.units.find((x) => x.id === id);
+  if (st === undefined || u === undefined) return true;
+  return u.side === 'player' || (battle.visibleCells().has(u.pos.x + ',' + u.pos.y) && !hiddenFrom(st, u, 'player'));
+}
+
+// п61.3 (Т.595, ADR-0318): репліки бою — хмарка над мовцем у #battle-stage і рядок у журналі бою; тумблер «Репліки»
+const barks = createBarkView({
+  state: () => ui.mission?.state ?? null,
+  seed: () => activeParty().seed,
+  seen: (id) => ui.mission !== null && unitSeen(id),
+  place: (id) => {
+    const u = ui.mission?.state.units.find((x) => x.id === id);
+    const cv = document.getElementById('battle') as HTMLCanvasElement | null;
+    if (u === undefined || cv === null || cv.width === 0 || cv.clientWidth === 0) return null;
+    const r = cellRectCss(ui.view, u.pos, BCELL, cv.clientWidth / cv.width);
+    const field = { left: cv.offsetLeft, top: cv.offsetTop, width: cv.clientWidth, height: cv.clientHeight };
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    if (cx < 0 || cy < 0 || cx > field.width || cy > field.height) return null; // мовець поза видом збільшеного поля
+    const cell = { left: field.left + r.left, top: field.top + r.top, width: r.width, height: r.height };
+    // смуга «ХІД ДЕМОНІВ» над полем (п43.2) — хмарка під нею не ховається: смуга зрізає поле згори
+    const strip = el('bturn');
+    const below = strip.classList.contains('hidden') ? 0 : strip.offsetTop + strip.offsetHeight - field.top;
+    if (below > 0) return { cell, field: { ...field, top: field.top + below, height: field.height - below } };
+    return { cell, field };
+  },
+  calm: () => reducedMotionQuery?.matches === true,
+  callsign: (id) => {
+    const c = careerOf(activeParty().roster, id);
+    return c === undefined ? null : callsignText(c.callsign); // мовець — позивним, як на смузі загону (макет п61.1)
+  },
+});
+
 // Порядок оголошень важливий (TDZ — див. docs/workflow.md): усі змінні стану,
 // які newParty() чи обробники пишуть, оголошуються ДО першого виклику newParty().
 // пR.2 (ADR-0037): журнал подій (категорії і фільтри-вкладки — ADR-0027,
@@ -219,13 +256,8 @@ const journalUI = createJournal({
   unitName,
   isMelee: (id) => ui.mission?.state.units.find((x) => x.id === id)?.kind === 'hound', // п17.5: «(кігті)»
   cellSeen: (p) => battle.visibleCells().has(p.x + ',' + p.y), // п26.5: поява з розриву в тумані — без імені
-  // п29.3 (аудит PR #612): юніт у тумані чи невидимий привид — без імені в рядках чар і гранати
-  unitSeen: (id) => {
-    const st = ui.mission?.state;
-    const u = st?.units.find((x) => x.id === id);
-    if (st === undefined || u === undefined) return true;
-    return u.side === 'player' || (battle.visibleCells().has(u.pos.x + ',' + u.pos.y) && !hiddenFrom(st, u, 'player'));
-  },
+  unitSeen, // п29.3 (аудит PR #612): юніт у тумані чи невидимий привид — без імені в рядках чар і гранати
+  battleBarks: (log, from, to) => barks.lines(log, from, to), // п61.3: репліки — рядками плитки бою
   onGeoEvent: (e) => {
     if (!hasRaf || app.party === null) return;
     const stale = staleGeoAnims(app.party, e); // #1015: політ — за станом, без повтору після повернення
@@ -317,6 +349,7 @@ const battle = createBattleUI(ui, {
   journalBattleLine: (text, cls) => journalUI.battleLine(text, cls), // п52.2 (ADR-0293)
   journalBattleEnd: (s) => journalUI.endBattle(s), // п52.2 (ADR-0293)
   drainBattle: () => journalUI.drainBattle(),
+  resultBark: (st, outcome) => barks.result(st, outcome), // п61.3 (ADR-0318 п. 7): репліка картки результату
   resetBattleLog: () => journalUI.resetBattle(),
   renderAll,
   anim: {
@@ -1461,6 +1494,7 @@ if (typeof document !== 'undefined') {
       },
     },
     music, // п27.5 (ADR-0224): тумблер «Музика»
+    barks, // п61.3 (ADR-0318 п. 6): тумблер «Репліки»
     ambient: {
       enabled: () => ambient.enabled(),
       toggle: () => {

@@ -67,6 +67,9 @@ export const JOURNAL_UK = {
   'jl.voice': '◉ {name}: «Хвиля Голосу» — {hits}',
   'jl.bossStage': '✹ {name} лютує!',
   'jl.bossShield': '◈ {name}: щит поглинув {n} — тримають вузли',
+  // п61.3 (Т.595, ADR-0318 п. 1): репліка бою — хмарка над мовцем і рядок журналу й картки результату
+  'jl.barkSay': '{name}: {text}',
+  'jl.bark': '{name}: «{text}»',
   'jl.smoke': '☁ {name} кидає димову шашку в ({x}, {y})',
   'jl.smokeEnd': '☁ Хмара розвіялась',
   'jl.jamNone': 'видимих цілей немає',

@@ -73,6 +73,8 @@ export interface JournalDeps {
   // П11.7 (ADR-0059): звуки — там, де журнал уже бачить подію (без дублювання
   // умов); опціональні, щоб ізоляція звуку лишалась тривіальною (критерій 1).
   onBattleSound?(e: GameEvent): void; // постріл/влучання/смерть з подій бою
+  // п61.3 (ADR-0318 п. 1): репліки нових подій бою `[from, to)` — індекс останньої події дії → рядок (src/ui/bark-view.ts)
+  battleBarks?(log: readonly GameEvent[], from: number, to: number): ReadonlyMap<number, string>;
   onGeoSound?(e: GeoEvent): void; // виявлення НЛО, результат місії
   onResearchSound?(e: ResearchEvent): void; // п27.6: приміщення готове, протокол завершено
   party(): Party; // П9.2: прапорці підказок живуть у Party (сейв-сумісні, ADR-0026)
@@ -261,26 +263,39 @@ export function createJournal(deps: JournalDeps): Journal {
     deps.onAdd?.();
     return tile;
   }
+  // група ходу: роздільник згори, рядки ходу під ним (новіші — вище), групи — новіші вище
+  function turnGroup(t: Tile): void {
+    if (t.turn === null) return;
+    const g = document.createElement('div');
+    g.className = 'j-tg';
+    const sep = document.createElement('div');
+    sep.className = 'j-turn';
+    sep.textContent = t.turn;
+    const rows = document.createElement('div');
+    g.append(sep, rows);
+    t.rows.prepend(g);
+    t.cur = rows;
+    t.turn = null;
+    t.miss = null;
+  }
+  // п61.3 (ADR-0318 п. 1): репліка — рядком у плитці бою, після рядків своєї дії; «промах ×N» нею переривається
+  function barkRow(text: string): void {
+    const t = openTile();
+    turnGroup(t);
+    const row = document.createElement('div');
+    row.className = 'j-row j-bark';
+    row.textContent = text;
+    (t.cur ?? t.rows).prepend(row);
+    summarize(t);
+    t.miss = null;
+  }
   function battleRow(e: GameEvent, msg: { text: string; cls: string }): void {
     const t = openTile();
     if (e.type === 'shot') {
       t.nShots += 1;
       if (e.hit) t.nHits += 1;
     }
-    if (t.turn !== null) {
-      // група ходу: роздільник згори, рядки ходу під ним (новіші — вище), групи — новіші вище
-      const g = document.createElement('div');
-      g.className = 'j-tg';
-      const sep = document.createElement('div');
-      sep.className = 'j-turn';
-      sep.textContent = t.turn;
-      const rows = document.createElement('div');
-      g.append(sep, rows);
-      t.rows.prepend(g);
-      t.cur = rows;
-      t.turn = null;
-      t.miss = null;
-    }
+    turnGroup(t);
     const key = e.type === 'shot' ? e.shooterId + '>' + e.targetId + ':' + e.mode : '';
     if (e.type === 'shot' && !e.hit && t.miss !== null && t.miss.key === key) {
       // промахи одного стрільця по одній цілі поспіль — один рядок «промах ×N»
@@ -317,7 +332,8 @@ export function createJournal(deps: JournalDeps): Journal {
   // Підпис згорнутих рядків — «▸ N пострілів покроково» (без пострілів — подій); живою плиткою прихований,
   // але ведеться з кожним рядком: закриття плитки (вихід з бою) не міняє тексту журналу
   function summarize(t: Tile): void {
-    const what = t.nShots > 0 ? tr('jl.shots', { n: t.nShots }) : tr('jl.events', { n: t.rows.querySelectorAll('.j-row').length });
+    const what =
+      t.nShots > 0 ? tr('jl.shots', { n: t.nShots }) : tr('jl.events', { n: t.rows.querySelectorAll('.j-row:not(.j-bark)').length });
     t.shots.querySelector('summary')!.textContent = tr('jl.stepwise', { what });
   }
   // Плитку закрито: постріли згорнуто під «▸ N пострілів покроково» (у вкладці «Бій» — розгорнуто).
@@ -467,6 +483,7 @@ export function createJournal(deps: JournalDeps): Journal {
     const log = deps.battleLog();
     if (!log) return;
     const batch: GameEvent[] = [];
+    const barks = deps.battleBarks?.(log, seenBattleLog, log.length);
     for (; seenBattleLog < log.length; seenBattleLog++) {
       const e = log[seenBattleLog];
       let msg = battleEventText(e, deps.unitName, deps.isMelee, deps.cellSeen, deps.unitSeen);
@@ -485,6 +502,8 @@ export function createJournal(deps: JournalDeps): Journal {
         tile.miss = null;
       }
       if (msg) battleRow(e, msg); // п52.2 (ADR-0293): рядки бою — у плитці бою
+      const bark = barks?.get(seenBattleLog);
+      if (bark !== undefined) barkRow(bark);
       // П11.7 (ADR-0059): постріл/влучання/смерть → звук (drain-контур журналу); п27.6 — пачкою в порядку `soundOrder`;
       // #816: подію з кадром черги анімацій озвучує кадр у мить старту (main.ts), журнал — лише решту
       batch.push(e);

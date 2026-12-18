@@ -69,6 +69,7 @@ const SAME_AS_EN = new Set([
   'unit.generator',
   'in.sel',
   'jl.shot',
+  'jl.barkSay', // п61.3: «Ім'я: репліка» — без слів
   'jl.brood.one',
   'in.heal.gel',
   'rule.trophy.lack',

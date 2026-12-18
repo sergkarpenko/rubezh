@@ -44,6 +44,34 @@
 #benemy.hidden {
   display: none;
 }
+/* п61.3 (Т.595, ADR-0318 п. 1, 6): хмарка репліки над мовцем — коротка, ≈ 1,5 с; місце — src/ui/bark-view.ts (у межах
+   поля, кнопок дій не перекриває); дотику не бере — під нею поле приймає тапи як завжди */
+#bbark {
+  position: absolute;
+  z-index: 2;
+  max-width: 180px;
+  box-sizing: border-box;
+  padding: 3px 8px;
+  border: 1px solid rgb(var(--accent) / 0.7);
+  border-radius: 8px;
+  background: rgb(var(--nk-15) / 0.92);
+  color: rgb(var(--nk-95));
+  font-size: 12px;
+  line-height: 15px;
+  pointer-events: none;
+}
+#bbark.hidden {
+  display: none;
+}
+#bbark.bark-in {
+  animation: bark-in 0.18s ease-out;
+}
+@keyframes bark-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
 /* аудит PR #444: мале поле, демон у центрі — без рядків характеристик (вони в #binfo) */
 #benemy.compact .em-hp,
 #benemy.compact .em-line {

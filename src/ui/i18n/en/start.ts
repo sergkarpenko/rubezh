@@ -52,6 +52,7 @@ export const START_EN: Dict<typeof START_UK> = {
   'exit.yes': 'Quit Without Saving',
   'settings.sound': 'Sound',
   'settings.music': 'Music',
+  'settings.barks': 'Callouts',
   'settings.ambient': 'Animation',
   'settings.theme': 'Theme',
   'settings.tutorial': 'Tutorial',

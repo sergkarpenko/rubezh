@@ -23,6 +23,7 @@ import {
   missionOutcome,
   squadZone,
   type Mission,
+  type MissionOutcome,
   type MissionOp,
 } from '../core/mission';
 import {
@@ -305,6 +306,7 @@ export interface BattleDeps {
   journalBattleLine?(text: string, cls?: string): void; // п52.2: рядок початку бою — у плитку бою журналу
   journalBattleEnd?(s: BattleSummary): void; // п52.2 (ADR-0293): підсумок бою — плитка журналу
   drainBattle(): void; // нові події бою → журнал (seen-трекінг у src/ui/journal.ts)
+  resultBark?(state: GameState, outcome: MissionOutcome): string | null; // п61.3: репліка картки результату
   resetBattleLog(): void; // новий бій: seenBattleLog = 0
   renderAll(): void;
   anim: BattleAnimAdapter;
@@ -2075,6 +2077,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
                 : t('res.bustTitle', { name: soldierNameText(s.name), callsign });
           return [{ id, callsign, ticks, dead: li >= 0, title }];
         }),
+        bark: deps.resultBark?.(mission.state, outcome) ?? null, // п61.3 (ADR-0318 п. 7)
       },
       (id) => portraitHtml(id, RESULT_BUST, 'rb' + bustNo++ + '-')
     );
