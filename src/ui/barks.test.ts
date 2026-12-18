@@ -32,6 +32,16 @@ const op = (id: string, alive = true): U => ({ id, side: 'player', alive });
 const foe = (id: string, kind?: U['kind'], alive = true): U => ({ id, side: 'alien', alive, kind });
 const ctx = (units: readonly U[], over: Partial<BarkContext> = {}): BarkContext => ({ seed: 7, turn: 2, firstIndex: 10, units, ...over });
 
+const shot = (shooterId: string, targetId: string, hit: boolean, damage = 0): GameEvent => ({
+  type: 'shot',
+  shooterId,
+  targetId,
+  mode: 'snap',
+  hit,
+  damage,
+});
+const death = (unitId: string, killerId: string): GameEvent => ({ type: 'death', unitId, killerId });
+
 /** Перший сід, для якого вбивство чи промах дає репліку (або не дає) — щоб тест не залежав від одного числа. */
 function seedWhere(speaks: boolean, unitId: string, event: string, turn = 2, index = 10): number {
   for (let s = 1; s < 1000; s++) if (killMissSpeaks(barkRoll(s, turn, index, unitId, event)) === speaks) return s;
@@ -108,16 +118,6 @@ describe('п61.2: кидок репліки', () => {
 });
 
 describe('п61.2: репліка дії (ADR-0318 п. 2–4)', () => {
-  const shot = (shooterId: string, targetId: string, hit: boolean, damage = 0): GameEvent => ({
-    type: 'shot',
-    shooterId,
-    targetId,
-    mode: 'snap',
-    hit,
-    damage,
-  });
-  const death = (unitId: string, killerId: string): GameEvent => ({ type: 'death', unitId, killerId });
-
   it('та сама дія з тим самим сідом — та сама репліка (критерій 2)', () => {
     const units = [op('s1'), op('s2'), foe('a1')];
     const events = [shot('a1', 's1', true, 3)];
@@ -136,10 +136,10 @@ describe('п61.2: репліка дії (ADR-0318 п. 2–4)', () => {
     const units = [op('s1'), foe('a1', undefined, false)];
     const yes = seedWhere(true, 's1', 'kill');
     const no = seedWhere(false, 's1', 'kill');
-    const kill = [shot('s1', 'a1', true, 5), death('a1', 's1')];
-    expect(barkFor(kill, ctx(units, { seed: yes, firstIndex: 9 }))).toMatchObject({ speakerId: 's1' });
-    expect(barkFor(kill, ctx(units, { seed: yes, firstIndex: 9 }))?.key).toMatch(/^bark\.kill\./);
-    expect(barkFor(kill, ctx(units, { seed: no, firstIndex: 9 }))).toBeNull();
+    const kill = [death('a1', 's1'), shot('s1', 'a1', true, 5)]; // порядок ядра: смерть перед пострілом
+    expect(barkFor(kill, ctx(units, { seed: yes }))).toMatchObject({ speakerId: 's1' });
+    expect(barkFor(kill, ctx(units, { seed: yes }))?.key).toMatch(/^bark\.kill\./);
+    expect(barkFor(kill, ctx(units, { seed: no }))).toBeNull();
     const alive = [op('s1'), foe('a1')];
     for (let seed = 1; seed < 50; seed++) expect(barkFor([shot('s1', 'a1', true, 2)], ctx(alive, { seed }))).toBeNull();
     const missYes = seedWhere(true, 's1', 'miss');
@@ -187,6 +187,30 @@ describe('п61.2: репліка дії (ADR-0318 п. 2–4)', () => {
     }
   });
 
+  it('мовчать: промах по цивільному, підкріплення без живих бійців, поява вже мертвого боса', () => {
+    const civ = { id: 'c1', side: 'player', alive: true, civilian: true } as U;
+    for (let seed = 1; seed < 50; seed++) expect(barkFor([shot('s1', 'c1', false)], ctx([op('s1'), civ], { seed }))).toBeNull();
+    const reinf: GameEvent = { type: 'reinforce', unitId: 'a2', pos: { x: 1, y: 1 } };
+    expect(barkFor([reinf], ctx([op('s1', false), civ, foe('a2')]))).toBeNull();
+    expect(barkFor([], ctx([op('s1'), foe('b', 'queen', false)], { spotted: ['b'] }))).toBeNull();
+  });
+
+  it('поява й половина HP в одній дії — половина HP (буває раз за бій); загибель — понад появу іншого', () => {
+    const units = [op('s1'), foe('b', 'warden'), foe('c', 'cultist')];
+    const events = [shot('s1', 'b', true, 9), { type: 'boss_stage', unitId: 'b' } as GameEvent];
+    expect(barkFor(events, ctx(units, { spotted: ['b'] }))?.key).toBe(foeKey('warden', 'half'));
+    const dead = [op('s1'), foe('b', 'warden', false), foe('c', 'cultist')];
+    expect(barkFor([death('b', 's1')], ctx(dead, { spotted: ['c'] }))?.key).toBe(foeKey('warden', 'death'));
+  });
+
+  it('частка вбивств з реплікою через barkFor на фіксованих сідах — 25–40 % (критерій 2г)', () => {
+    let spoke = 0;
+    const units = [op('s1'), op('s2'), foe('a1', undefined, false)];
+    for (let seed = 1; seed <= 300; seed++) if (barkFor([death('a1', `s${1 + (seed % 2)}`)], ctx(units, { seed }))) spoke++;
+    expect(spoke / 300).toBeGreaterThanOrEqual(0.25);
+    expect(spoke / 300).toBeLessThanOrEqual(0.4);
+  });
+
   it('культист: поява, поранення, загибель', () => {
     const units = [op('s1'), foe('c', 'cultist')];
     expect(barkFor([], ctx(units, { spotted: ['c'] }))?.key).toBe('bark.cultist.appear');
@@ -212,7 +236,24 @@ describe('п61.2: репліка картки результату (ADR-0318 п.
     expect(win?.speakerId).toBe('s2');
     expect(win?.key).toMatch(/^bark\.win\.[0-2]$/);
     expect(outcomeBark('перемога', units, 5, 4)).toEqual(win);
-    expect(outcomeBark('евакуйовано', units, 5, 4)?.key).toMatch(/^bark\.retreat\./);
     expect(outcomeBark('поразка', [op('s1', false), foe('a1')], 5, 4)).toBeNull();
+  });
+
+  it('евакуація: на полі бійців немає — говорить евакуйований (ядро вилучає їх у `state.evacuated`)', () => {
+    const field = [op('s1', false), foe('a1')];
+    const bark = outcomeBark('евакуйовано', field, 5, 4, [op('s2')]);
+    expect(bark?.speakerId).toBe('s2');
+    expect(bark?.key).toMatch(/^bark\.retreat\./);
+    expect(barkFor([], ctx(field, { outcome: 'евакуйовано', evacuated: [op('s2')] }))).toEqual(
+      outcomeBark('евакуйовано', field, 7, 2, [op('s2')])
+    );
+  });
+
+  it('хмарка останньої дії й картка результату — той самий рядок', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const units = [op('s1'), foe('a1', undefined, false)];
+      const end = barkFor([death('a1', 's1'), shot('s1', 'a1', true, 5)], ctx(units, { seed, outcome: 'перемога' }));
+      expect(end).toEqual(outcomeBark('перемога', units, seed, 2));
+    }
   });
 });

@@ -43,6 +43,8 @@ export interface BarkContext {
   readonly spotted?: readonly string[];
   /** Бій закінчився цією дією. */
   readonly outcome?: MissionOutcome;
+  /** Евакуйовані бійці (`state.evacuated` — ядро вилучає їх з поля): мовці репліки результату. */
+  readonly evacuated?: readonly BarkUnit[];
 }
 
 /** Боєць загону: сторона гравця без турелей, цивільних і генераторів (ADR-0318 п. 2). */
@@ -132,7 +134,8 @@ export function barkFor(events: readonly GameEvent[], ctx: BarkContext): Bark | 
   for (const id of ctx.spotted ?? []) {
     const u = byId.get(id);
     const kind = u ? speakingFoe(u) : null;
-    if (u && kind && u.alive) cands.push({ rank: RANK.foe, index: -1, bark: { speakerId: id, key: foeKey(kind, 'appear') } });
+    // поява — після подій дії: загибель і половина HP того самого ходу важливіші (раз за бій)
+    if (u && kind && u.alive) cands.push({ rank: RANK.foe, index: events.length, bark: { speakerId: id, key: foeKey(kind, 'appear') } });
   }
 
   events.forEach((e, i) => {
@@ -178,18 +181,26 @@ export function barkFor(events: readonly GameEvent[], ctx: BarkContext): Bark | 
     }
   });
 
-  const end = ctx.outcome === undefined ? null : outcomeEvent(ctx.outcome);
-  if (end && aliveSquad) squadLine(RANK.outcome, events.length, aliveSquad, end);
+  const end = ctx.outcome === undefined ? null : outcomeBark(ctx.outcome, ctx.units, ctx.seed, ctx.turn, ctx.evacuated);
+  if (end) cands.push({ rank: RANK.outcome, index: events.length, bark: end });
 
   let best: Candidate | null = null;
   for (const c of cands) if (best === null || c.rank < best.rank || (c.rank === best.rank && c.index < best.index)) best = c;
   return best?.bark ?? null;
 }
 
-/** Репліка на картці результату бою (ADR-0318 п. 7): перший живий боєць загону; загинули всі — null. */
-export function outcomeBark(outcome: MissionOutcome, units: readonly BarkUnit[], seed: number, turn: number): Bark | null {
-  const event = outcomeEvent(outcome);
-  const speaker = units.find((u) => isSquad(u) && u.alive);
+/** Репліка результату — і в хмарці останньої дії, і на картці результату бою (ADR-0318 п. 7): перший живий боєць
+ *  загону на полі, далі серед евакуйованих (ядро вилучає їх з поля); загинули всі — null. Кидок з індексом −1 —
+ *  той самий в обох місцях. */
+export function outcomeBark(
+  result: MissionOutcome,
+  units: readonly BarkUnit[],
+  seed: number,
+  turn: number,
+  evacuated: readonly BarkUnit[] = []
+): Bark | null {
+  const event = outcomeEvent(result);
+  const speaker = [...units, ...evacuated].find((u) => isSquad(u) && u.alive);
   if (!event || !speaker) return null;
   return { speakerId: speaker.id, key: squadKey(event, barkRoll(seed, turn, -1, speaker.id, event)) };
 }

@@ -5,7 +5,7 @@ import type { Dict } from '../../i18n';
 import type { BARKS_UK } from '../uk/barks';
 
 export const BARKS_DE: Dict<typeof BARKS_UK> = {
-  'bark.kill.0': 'Treffer!',
+  'bark.kill.0': 'Erledigt!',
   'bark.kill.1': 'Einer weniger.',
   'bark.kill.2': 'Sauber.',
   'bark.miss.0': 'Daneben!',
@@ -15,11 +15,11 @@ export const BARKS_DE: Dict<typeof BARKS_UK> = {
   'bark.hurt.1': 'Ich halte durch.',
   'bark.hurt.2': 'Das brennt!',
   'bark.fallen.0': 'Verlust!',
-  'bark.fallen.1': 'Reihen halten!',
-  'bark.fallen.2': 'Deckung!',
+  'bark.fallen.1': 'Stellung halten!',
+  'bark.fallen.2': 'Gebt mir Deckung!',
   'bark.reinforce.0': 'Es werden mehr!',
   'bark.reinforce.1': 'Da kommen noch welche!',
-  'bark.reinforce.2': 'Frische aus dem Riss!',
+  'bark.reinforce.2': 'Neue aus dem Riss!',
   'bark.win.0': 'Sektor sauber.',
   'bark.win.1': 'Wir ziehen ab.',
   'bark.win.2': 'Diesmal — wir.',
