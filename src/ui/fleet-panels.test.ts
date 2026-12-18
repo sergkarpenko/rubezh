@@ -122,6 +122,7 @@ describe('п19.4: «Перехоплювачі» — картки', () => {
     expect(document.querySelector('[id^="btn-chase-"]')).toBeNull();
     expect(document.querySelectorAll('#ops button.intercept')).toHaveLength(1);
     expect(btn('btn-assign-1').getAttribute('aria-expanded')).toBe('false');
+    expect(btn('btn-assign-1').querySelector('svg.btn-icon')).not.toBeNull(); // #1057: значок замість «⇄»
     expect(fighterBtnId('btn-repair', { id: 1 })).toBe('btn-repair');
     expect(fighterBtnId('btn-repair', { id: 3 })).toBe('btn-repair-3');
   });

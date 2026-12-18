@@ -58,6 +58,7 @@ import { readySoldiers, careerOf, hospitalTicks } from '../core/squad';
 import type { Party } from '../core/save';
 import { gunModuleEffect, itemEffect } from './effects';
 import { moduleIconHtml, pilotHtml } from './pilot';
+import { createIcon } from './icons';
 import {
   drawAnimFrame,
   drawFighterSprite,
@@ -714,8 +715,9 @@ export function createPanels(deps: PanelsDeps): Panels {
     b.id = 'btn-assign-' + f.id;
     b.className = 'assign';
     // п39.2 (рішення власника «Як на макеті»): повний опис — у підказці. #1057: «⇄ Перебазувати» поруч із «✦ Перехопити»
-    // переносить ряд дій (картка вища на ≈ 46 px, третя картка на 1366 × 768 — поза видом), тож слово — у підписі ряду районів.
-    b.textContent = '⇄';
+    // переносить ряд дій (картка вища на ≈ 46 px, третя картка на 1366 × 768 — поза видом), тож слово — у підписі ряду
+    // районів; на кнопці — значок «rebase» (прохання власника: красивіший за символ «⇄»).
+    b.append(createIcon('rebase', 'btn-icon'));
     b.setAttribute('aria-expanded', String(open));
     b.disabled = deps.inBattle() || deps.isGameOver();
     b.title = t('assign.title', { id: many ? ' ' + f.id : '' });

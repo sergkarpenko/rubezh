@@ -93,7 +93,8 @@ async function expectCards(page: Page): Promise<void> {
   await expect(page.locator('#fighter-card-1 #btn-gun-remove')).toHaveAttribute('aria-label', 'Зняти модуль');
   await expect(page.locator('#fighter-card-3 #btn-gun-install-3')).toHaveAttribute('aria-label', 'Встановити модуль (+2 пошк.)');
   await expect(page.locator('#fighter-card-2 #btn-plates-install-2')).toBeDisabled(); // пошкоджена — спершу ремонт (ADR-0315)
-  await expect(page.locator('#btn-assign-1')).toHaveText('⇄');
+  await expect(page.locator('#btn-assign-1 svg.btn-icon')).toHaveCount(1); // #1057: значок «rebase» замість «⇄»
+  await expect(page.locator('#btn-assign-1')).toHaveAttribute('aria-label', /^Призначити: перебазувати/);
   await expect(page.locator('#btn-hangar-chase-1')).toHaveText('✦ Перехопити');
   await expect(page.locator('#btn-hangar-chase-2')).toHaveCount(0); // пошкоджений — спершу ремонт
   await expect(page.locator('#btn-hangar-forge')).toHaveCount(0); // #1047: ангар повний — порожнього слота немає
