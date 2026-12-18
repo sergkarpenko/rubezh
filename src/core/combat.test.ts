@@ -963,18 +963,22 @@ describe('П15.3: дозор/реакційний вогонь і евакуйо
 });
 
 // Т.600: лінія Брезенгема — від a до b включно, max(dx, dy) + 1 сусідніх клітинок.
-describe('lineCells', () => {
+describe('Т.600: lineCells', () => {
   it('веде від a до b сусідніми клітинками, по одній на крок головної осі', () => {
-    for (let bx = -6; bx <= 6; bx++) {
-      for (let by = -6; by <= 6; by++) {
-        const a = { x: 1, y: -2 };
-        const b = { x: bx, y: by };
-        const line = lineCells(a, b);
-        expect(line).toHaveLength(Math.max(Math.abs(bx - a.x), Math.abs(by - a.y)) + 1);
-        expect(line[0]).toEqual(a);
-        expect(line[line.length - 1]).toEqual(b);
-        for (let i = 1; i < line.length; i++) {
-          expect(Math.max(Math.abs(line[i].x - line[i - 1].x), Math.abs(line[i].y - line[i - 1].y))).toBe(1);
+    for (const a of [
+      { x: 1, y: -2 },
+      { x: -5, y: 7 },
+    ]) {
+      for (let bx = -6; bx <= 6; bx++) {
+        for (let by = -6; by <= 6; by++) {
+          const b = { x: bx, y: by };
+          const line = lineCells(a, b);
+          expect(line).toHaveLength(Math.max(Math.abs(bx - a.x), Math.abs(by - a.y)) + 1);
+          expect(line[0]).toEqual(a);
+          expect(line[line.length - 1]).toEqual(b);
+          for (let i = 1; i < line.length; i++) {
+            expect(Math.max(Math.abs(line[i].x - line[i - 1].x), Math.abs(line[i].y - line[i - 1].y))).toBe(1);
+          }
         }
       }
     }
