@@ -320,13 +320,10 @@ button.research.step-target {
    п34.4 (Т.353, ADR-0267 П3; рішення власника «бій — поле на всю висоту, як 844×390»): і вужчий альбом від 560 px
    завширшки (568 × 320, 667 × 375, 800 × 480) — поле на висоту вікна, права колонка вужча, чипи переносяться */
 @media (max-height: 480px) and (orientation: landscape) and (min-width: 560px) {
-  /* одна колонка: на вікнах до 900 px #side — display: contents, колонка стану (у бою приглушена) —
-     своя область під журналом, інакше неявний трек стискав фокусну зону до 0 (аудит PR #566) */
+  /* одна колонка: колонки стану в бою немає (layout.css; до 18.12 — приглушена своєю областю під полем, аудит PR #566) */
   main#layout.in-battle {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      'focus'
-      'status';
+    grid-template-areas: 'focus';
     padding: 4px 8px;
   }
   #layout.in-battle #battle-panel {

@@ -287,13 +287,10 @@
 body.log-modal #layout.in-battle > #journal.expanded {
   display: grid;
 }
-/* телефон у портреті: рядка журналу в бою немає (аудит PR #994, Н6) — без зайвого проміжку під панеллю бою */
+/* до 899 px (телефон, портрет iPad): рядка журналу в бою немає (аудит PR #994, Н6), колонки стану теж (#1039, layout.css) */
 @media (max-width: 899px) {
   #layout.in-battle {
-    grid-template-areas:
-      'focus'
-      'mid'
-      'status';
+    grid-template-areas: 'focus';
   }
 }
 /* п58.3: низький альбом телефона (бій «поле на всю висоту», п24.2 / п34.4) — права колонка ≈ 106 px на 568 × 320:

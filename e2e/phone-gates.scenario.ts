@@ -4,6 +4,7 @@
 // #769 (беклог 239 (в)): смуга вкладок «Як грати» на тій самій висоті на кожній вкладці (п24.7, ADR-0206) — і на вікнах
 // телефона й iPad (досі — лише 1366 × 768 у acceptance). Гру не змінює.
 // п45.4 (Т.445, ADR-0285, 244 (в)): картина бази на низькому телефоні в альбомі — на всю ширину сцени, без смуги праворуч.
+// #1039: у бою на телефоні (портрет і альбом) колонки стану («Ростер загону») немає — сторінка не довша за бій.
 import { expect, test, type Page } from '@playwright/test';
 
 function watchErrors(page: Page): string[] {
@@ -170,6 +171,44 @@ for (const win of BASE_PIC_WINDOWS) {
       expect(m.bottom, `${label}: нижній поверх — у кадрі`).toBeGreaterThanOrEqual(0);
       expect(m.minH, `${label}: ціль місця ≥ 44 px (ADR-0201)`).toBeGreaterThanOrEqual(44);
       expect(errors, 'помилки сторінки: ' + errors.join(' | ')).toEqual([]);
+    });
+  });
+}
+
+// #1039 (відгук власника 18.12): на телефоні колонка стану в бою стояла приглушеною під полем — «Ростер загону» ≈ 1240 px
+// прокрутки на 390 × 844. У бою її немає (геосцену з «Ростером» стереже acceptance).
+for (const [w, h] of [
+  [390, 844],
+  [440, 956],
+  [844, 390],
+  [568, 320],
+  [768, 1024],
+] as const) {
+  test.describe(`#1039: бій без «Ростера» — ${w} × ${h}`, () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: w, height: h } });
+
+    test(`#1039: у бою «Ростера загону» немає — ${w} × ${h}`, async ({ page }) => {
+      const errors = watchErrors(page);
+      await page.addInitScript(() => {
+        localStorage.setItem('rubezh.settings.story', 'off');
+        localStorage.setItem('rubezh.settings.tutorial', 'off');
+      });
+      await page.goto('./');
+      const helpClose = page.locator('#btn-help-close');
+      if (await helpClose.isVisible()) await helpClose.tap();
+      await page.locator('#btn-start-scenarios').tap();
+      await page.locator('.scenario-item[data-scenario="kinds"]').tap();
+      await expect(page.locator('#geo-panel')).toBeVisible();
+      await page.locator('#ops button.mission').first().dispatchEvent('click'); // «Операції» — на вкладці «Мапа», можуть бути нижче вікна
+      await page.locator('#btn-deploy').tap();
+      await expect(page.locator('#battle-panel')).toBeVisible();
+      await expect(page.locator('#roster')).toBeHidden();
+      const tail = await page.evaluate(() => {
+        const panel = document.getElementById('battle-panel')!.getBoundingClientRect();
+        return document.documentElement.scrollHeight - (panel.bottom + window.scrollY);
+      });
+      expect(tail, `${w} × ${h}: під панеллю бою — не більше полів сторінки`).toBeLessThanOrEqual(24);
+      expect(errors).toEqual([]);
     });
   });
 }
