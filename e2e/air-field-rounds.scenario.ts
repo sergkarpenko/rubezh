@@ -1,6 +1,6 @@
 // e2e/air-field-rounds.scenario.ts
-// п62.6 (Т.611, ADR-0322 п. 5–6, 8; критерії 3, 6): раунди поля перехоплення в справжньому браузері —
-// - раунди до кінця бою: лічильник росте, ефекти раунду в полі, кінець (збиття чи відхід) — клас `end-*` і рядок
+// п62.6 (Т.611, ADR-0322 п. 5–6, 8; критерії 4, 6): раунди поля перехоплення в справжньому браузері —
+// - раунди до кінця бою: лічильник росте, ефекти раунду в полі, збиття (сид 7 — на 2-му раунді) — клас `end-down`, вибух і рядок
 //   результату після ефекту, «На мапу» повертає на геосцену, час іде знову;
 // - відступ кнопкою: рядок результату, `end-leave`, повернення;
 // - «менше руху»: раунд без очікування ефекту — кнопки одразу вільні, лічильник 1, поле читається.
@@ -65,42 +65,41 @@ for (const [name, width, height] of SIZES) {
     const errors = await openField(page);
     await expect(page.locator('#btn-tick')).toBeDisabled();
     const result = page.locator('#air-result');
-    let rounds = 0;
-    while ((await result.textContent()) === '' && rounds < 40) {
+    for (const n of [1, 2]) {
       await playRoundClose(page);
-      rounds += 1;
       // після кліка — лічильник і ефекти раунду в полі (кінцевий кадр лишається до наступного раунду)
-      await expect(page.locator('#air-round')).toHaveText('раунд ' + rounds);
+      await expect(page.locator('#air-round')).toHaveText('раунд ' + n);
       await expect(page.locator('#air-stage .air-fxn').first()).toBeAttached();
-      // кінець ефекту: або вільні кнопки, або рядок результату
-      await expect(async () => {
-        const free = (await page.locator('#air-actions button[data-choice="впритул"]').getAttribute('aria-disabled')) === 'false';
-        const done = ((await result.textContent()) ?? '') !== '';
-        expect(free || done).toBe(true);
-      }).toPass({ timeout: 8000 });
+      if (n === 1) {
+        await expect(result).toBeEmpty();
+        await expect(page.locator('#air-actions button[data-choice="впритул"]')).toHaveAttribute('aria-disabled', 'false', {
+          timeout: 8000,
+        });
+      }
     }
-    expect(rounds, 'бій скінчився до 40 раундів').toBeLessThan(40);
-    await expect(result).not.toBeEmpty();
-    const cls = (await page.locator('#air-stage').getAttribute('class')) ?? '';
-    expect(cls, 'кінець бою — один із класів end-*').toMatch(/end-(down|leave|gone)/);
+    await expect(result).not.toBeEmpty({ timeout: 8000 });
+    await expect(page.locator('#air-stage')).toHaveClass(/end-down/);
+    await expect(page.locator('#air-stage .air-boom')).toBeAttached();
     await expect(page.locator('#air-actions')).toBeHidden();
     await expect(page.locator('#btn-air-close')).toBeFocused();
     await expect(page.locator('#btn-tick')).toBeDisabled();
     await page.locator('#btn-air-close').click();
     await expect(page.locator('#air-field')).toBeHidden();
     await expect(page.locator('#btn-tick')).toBeEnabled();
+    await expect(page.locator('#btn-event')).toBeFocused();
     expect(errors).toEqual([]);
     await ctx.close();
   });
 }
 
-test('п62.6: відступ кнопкою — рядок результату, end-leave, повернення', async ({ page }) => {
+test('п62.6: відступ кнопкою — рядок результату, end-leave, фокус «На мапу», повернення', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   const errors = await openField(page);
   await page.locator('#air-actions button[data-choice="відступ"]').click();
   await expect(page.locator('#air-result')).toHaveText('Відступ — зонд летить далі');
   await expect(page.locator('#air-stage')).toHaveClass(/end-leave/);
   await expect(page.locator('#air-actions')).toBeHidden();
+  await expect(page.locator('#btn-air-close')).toBeFocused();
   await page.locator('#btn-air-close').click();
   await expect(page.locator('#air-field')).toBeHidden();
   await expect(page.locator('#btn-tick')).toBeEnabled();
@@ -119,12 +118,13 @@ for (const [name, width, height] of SIZES) {
     const errors = await openField(page);
     await page.locator('#air-actions button[data-choice="впритул"]').click();
     await expect(page.locator('#air-round')).toHaveText('раунд 1');
-    // без таймера ефекту: або кнопки одразу вільні, або бій скінчено й видно результат (без очікування)
-    const state = await page.evaluate(() => ({
-      free: document.querySelector('#air-actions button[data-choice="впритул"]')?.getAttribute('aria-disabled') === 'false',
-      done: (document.getElementById('air-result')?.textContent ?? '') !== '',
-    }));
-    expect(state.free || state.done, 'без очікування ефекту').toBe(true);
+    // без таймера ефекту: бій іде (сид 7 — кінець на 2-му раунді), кнопки одразу вільні, результат порожній
+    const free = await page.evaluate(
+      () => document.querySelector('#air-actions button[data-choice="впритул"]')?.getAttribute('aria-disabled') === 'false'
+    );
+    expect(free, 'без очікування ефекту').toBe(true);
+    await expect(page.locator('#air-result')).toBeEmpty();
+    await expect(page.locator('#air-stage .air-pop').first()).toBeVisible();
     const bad = await page.evaluate(() => {
       const st = document.getElementById('air-stage')!.getBoundingClientRect();
       return [...document.querySelectorAll('#air-stage .air-fxn')]
