@@ -8,10 +8,13 @@ import {
   calmAnim,
   geoEase,
   geoFlyer,
+  geoHeading,
+  lastFlightHeading,
   geoPathPoint,
   makeGeoFxAnim,
   makeGeoSortieAnim,
   makeGeoTrailAnim,
+  pendingFlyHeadings,
   pendingFlyStarts,
   quietFx,
   type Anim,
@@ -72,6 +75,74 @@ describe('п59.4: політ перехоплювача', () => {
     expect(mid.cx).toBeLessThan(end.cx);
     expect(geoEase(0.1)).toBeLessThan(0.1); // розгін
     expect(geoEase(0.9)).toBeGreaterThan(0.9); // гальмування
+  });
+
+  it('#1050: значок летить носом за відрізком, на якому він зараз; у кінці — за останнім; без руху — без кута', () => {
+    const a = started(makeGeoTrailAnim(pts, { fighter: 2, from: { x: 1, y: 1 } }));
+    expect(geoFlyer(a, 0, CELL)!.angle).toBeCloseTo(Math.PI / 2); // праворуч
+    expect(geoFlyer(a, a.dur, CELL)!.angle).toBeCloseTo((3 * Math.PI) / 4); // праворуч-униз
+    expect(
+      geoHeading(
+        [
+          { x: 3, y: 3 },
+          { x: 3, y: 2 },
+        ],
+        0.5
+      )
+    ).toBeCloseTo(0); // угору
+    expect(
+      geoHeading(
+        [
+          { x: 3, y: 3 },
+          { x: 2, y: 3 },
+        ],
+        1
+      )
+    ).toBeCloseTo(-Math.PI / 2); // ліворуч
+    expect(
+      geoHeading(
+        [
+          { x: 3, y: 3 },
+          { x: 3, y: 4 },
+          { x: 3, y: 4 },
+        ],
+        1
+      )
+    ).toBeCloseTo(Math.PI); // стоянка — попередній рух
+    expect(geoHeading([{ x: 3, y: 3 }], 1)).toBeUndefined();
+    expect(
+      geoHeading(
+        [
+          { x: 3, y: 3 },
+          { x: 3, y: 3 },
+          { x: 4, y: 3 },
+        ],
+        0
+      )
+    ).toBeCloseTo(Math.PI / 2); // стоянка на старті — наступний рух
+    expect(
+      geoHeading(
+        [
+          { x: 3, y: 3 },
+          { x: 3, y: 3 },
+        ],
+        0
+      )
+    ).toBeUndefined();
+    expect(geoFlyer(started(makeGeoSortieAnim({ x: 1, y: 1 }, { x: 1, y: 1 })), 0, CELL)!.angle).toBeUndefined();
+  });
+
+  it('#1050: у погоні між тіками — носом за останнім своїм рухом у журналі (з одним перехоплювачем поле fighter порожнє)', () => {
+    const log = [
+      { type: 'intercept_move', from: { x: 1, y: 1 }, to: { x: 1, y: 2 }, fighter: 1 },
+      { type: 'intercept_move', from: { x: 5, y: 5 }, to: { x: 4, y: 5 }, fighter: 2 },
+    ] as unknown as GeoEvent[];
+    expect(lastFlightHeading(log, 1, false)).toBeCloseTo(Math.PI);
+    expect(lastFlightHeading(log, 2, false)).toBeCloseTo(-Math.PI / 2);
+    expect(lastFlightHeading(log, 3, false)).toBeUndefined();
+    const solo = [{ type: 'intercept_move', from: { x: 1, y: 1 }, to: { x: 2, y: 1 } }] as unknown as GeoEvent[];
+    expect(lastFlightHeading(solo, 7, true)).toBeCloseTo(Math.PI / 2);
+    expect(lastFlightHeading(solo, 7, false)).toBeUndefined();
   });
 
   it('«менше руху» (calmAnim) і вимкнена «Анімація» (quietFx) — значок одразу в кінці; хвіст без польоту — не кадр значка', () => {
@@ -210,6 +281,17 @@ describe('п59.4: політ у черзі', () => {
     const fly = makeGeoTrailAnim(pts, { fighter: 1, from: { x: 2, y: 1 } });
     expect(pendingFlyStarts([makeGeoFxAnim('downed', { x: 0, y: 0 }), fly])).toEqual(new Map([[1, { x: 2, y: 1 }]]));
     expect(pendingFlyStarts([fly])).toEqual(new Map());
+    // #1050: кут на старті — за першим відрізком кадру; другий кадр тієї ж машини не перебиває перший
+    const back = makeGeoTrailAnim(
+      [
+        { x: 4, y: 2 },
+        { x: 3, y: 2 },
+      ],
+      { fighter: 1, from: { x: 4, y: 2 } }
+    );
+    const heads = pendingFlyHeadings([makeGeoFxAnim('downed', { x: 0, y: 0 }), fly, back]);
+    expect(heads.size).toBe(1);
+    expect(heads.get(1)).toBeCloseTo(Math.PI / 2);
   });
 });
 
