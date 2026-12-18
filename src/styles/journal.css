@@ -200,6 +200,11 @@
 #log .j-row.lose {
   color: #ff9c9c;
 }
+/* п61.3 (ADR-0318 п. 1): репліка бійця чи боса — тим самим рядком, що й хмарка над полем */
+#log .j-row.j-bark {
+  font-style: italic;
+  color: rgb(var(--nk-82));
+}
 #log .j-shot {
   display: flex;
   align-items: center;

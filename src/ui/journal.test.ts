@@ -742,6 +742,22 @@ describe('journal: journal', () => {
       expect(onBattleSound).toHaveBeenCalledTimes(2);
     });
 
+    it('п61.3 (ADR-0318 п. 1): репліка — рядком плитки бою після рядків своєї дії; раз на подію; у «N подій» не рахується', () => {
+      const battleLog: GameEvent[] = [
+        evBattle({ type: 'shot', shooterId: 'a1', targetId: 's1', mode: 'snap', hit: true, damage: 5 }),
+        evBattle({ type: 'shot', shooterId: 's1', targetId: 'a1', mode: 'snap', hit: false, damage: 0 }),
+      ];
+      const battleBarks = vi.fn((_log: readonly GameEvent[], from: number) => new Map(from === 0 ? [[0, 'Гарт: «Зачепило!»']] : []));
+      const j = createJournal(makeDeps({ battleLog: () => battleLog, unitName: (id) => (id === 's1' ? 'Гарт' : 'Морок'), battleBarks }));
+      j.drainBattle();
+      j.drainBattle();
+      expect(battleBarks).toHaveBeenCalledWith(battleLog, 0, 2);
+      const rows = [...document.querySelectorAll<HTMLElement>('#log .j-row')];
+      expect(rows.map((r) => r.textContent)).toEqual(['Гарт → Морок (швидкий): промах', 'Гарт: «Зачепило!»', 'Морок → Гарт (швидкий): −5']);
+      expect(rows[1].classList.contains('j-bark')).toBe(true);
+      expect(document.querySelectorAll('#log .j-bark')).toHaveLength(1);
+    });
+
     it('п17.5: drainBattle з isMelee — удар гончака «(кігті)», постріл бійця — режимом', () => {
       const battleLog: GameEvent[] = [
         evBattle({ type: 'shot', shooterId: 'a1', targetId: 's1', mode: 'snap', hit: true, damage: 5 }),

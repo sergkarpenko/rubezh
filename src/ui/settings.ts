@@ -41,6 +41,7 @@ export interface SettingsDeps {
   sound: SettingsSound;
   music?: SettingsSound; // п27.5 (ADR-0224): тумблер «Музика» під «Звуком»; стан і персист — у модулі музики
   tutorial?: SettingsTutorial;
+  barks?: SettingsSound; // п61.3 (ADR-0318 п. 6): тумблер «Репліки» у розділі «Анімація»; стан і персист — у src/ui/bark-view.ts
   ambient: SettingsAmbient; // П14.8: секція «Анімація»
   // Т.145 (рішення власника «А»): системне «менше руху» (ADR-0124/0125) — рядок-пояснення під тумблером;
   // без залежності рядка немає. Тумблер і підпис кнопки — вибір гравця, без змін
@@ -90,7 +91,7 @@ export interface Settings {
 // Контент вікна (конкатенація рядків — стиль шару відображення, патерн
 // screens.ts). Формат розширювальний (ADR-0065): нові опції — нові секції
 // з id префіксу settings-, без змін каркасу вікна.
-function settingsHtml(tutorial: boolean, music: boolean, theme: boolean, langs: boolean): string {
+function settingsHtml(tutorial: boolean, music: boolean, theme: boolean, langs: boolean, barks: boolean): string {
   // п48.3 (Т.467, ADR-0288 C; рішення власника «Усі 3 · місц. час · фаза»): описи під розділами прибрано — опис
   // лишається підказкою заголовка (title), а внизу вікна — один рядок SETTINGS_NOTE
   // note — рядки словника без лапок і «<», тож в атрибут — без екранування
@@ -120,6 +121,9 @@ function settingsHtml(tutorial: boolean, music: boolean, theme: boolean, langs: 
     '<button id="settings-ambient">' +
     toggleText('settings.ambient', true) +
     '</button>' +
+    // п61.3 (ADR-0318 п. 6): тумблер «Репліки» — у розділі «Анімація», поруч з іншим показом поверх поля (без нового
+    // заголовка: висота вікна — гейт п48.6)
+    (barks ? '<button id="settings-barks">' + toggleText('settings.barks', true) + '</button>' : '') +
     '<p id="settings-motion-note" class="hidden">' +
     t('settings.motionNote') +
     '</p>' +
@@ -174,18 +178,26 @@ function themeSwatchStyle(id: ThemeId): string {
 export function createSettings(deps: SettingsDeps): Settings {
   const dialog = el('settings-dialog');
   const html = (): string =>
-    settingsHtml(deps.tutorial !== undefined, deps.music !== undefined, deps.theme !== undefined, deps.lang !== undefined);
+    settingsHtml(
+      deps.tutorial !== undefined,
+      deps.music !== undefined,
+      deps.theme !== undefined,
+      deps.lang !== undefined,
+      deps.barks !== undefined
+    );
   dialog.innerHTML = html();
   const soundBtn = el<HTMLButtonElement>('settings-sound');
   const ambientBtn = el<HTMLButtonElement>('settings-ambient');
   const motionNote = el('settings-motion-note');
   const tutorialBtn = document.getElementById('settings-tutorial'); // п24.5
   const musicBtn = document.getElementById('settings-music'); // п27.5
+  const barksBtn = document.getElementById('settings-barks'); // п61.3
 
   function render(): void {
     soundBtn.textContent = toggleText('settings.sound', deps.sound.enabled());
     if (musicBtn !== null && deps.music) musicBtn.textContent = toggleText('settings.music', deps.music.enabled());
     ambientBtn.textContent = toggleText('settings.ambient', deps.ambient.enabled());
+    if (barksBtn !== null && deps.barks) barksBtn.textContent = toggleText('settings.barks', deps.barks.enabled());
     motionNote.classList.toggle('hidden', deps.reducedMotion?.() !== true); // Т.145
     if (tutorialBtn !== null && deps.tutorial) tutorialBtn.textContent = toggleText('settings.tutorial', deps.tutorial.enabled());
     const cur = deps.theme?.current();
@@ -222,6 +234,14 @@ export function createSettings(deps: SettingsDeps): Settings {
     const m = deps.music;
     musicBtn.onclick = () => {
       m.toggle();
+      render();
+    };
+  }
+  // п61.3 (ADR-0318 п. 6): тумблер «Репліки» — вимкнено: ні хмарок, ні рядків реплік у журналі
+  if (barksBtn !== null && deps.barks) {
+    const b = deps.barks;
+    barksBtn.onclick = () => {
+      b.toggle();
       render();
     };
   }

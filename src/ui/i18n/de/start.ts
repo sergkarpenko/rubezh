@@ -53,6 +53,7 @@ export const START_DE: Dict<typeof START_UK> = {
   'exit.yes': 'Ohne Speichern beenden',
   'settings.sound': 'Ton',
   'settings.music': 'Musik',
+  'settings.barks': 'Zurufe',
   'settings.ambient': 'Animation',
   'settings.theme': 'Thema',
   'settings.tutorial': 'Tutorial',

@@ -4,7 +4,7 @@
 // партії, номера ходу, індексу події в журналі бою, id юніта й події (п. 5): генератор бою (`state.rng`) не
 // споживається, тож тумблер «Репліки» не змінює перебіг бою. Показ (хмарка, журнал, тумблер) — п61.3.
 
-import type { GameEvent, Unit } from '../core/combat';
+import type { GameEvent, Side, Unit } from '../core/combat';
 import type { EnemyKind } from '../core/enemies';
 import type { MissionOutcome } from '../core/mission';
 import type { Key } from './i18n';
@@ -53,7 +53,7 @@ function isSquad(u: BarkUnit): boolean {
 }
 
 /** Бос чи культист — ті, хто говорить серед ворогів. */
-function speakingFoe(u: BarkUnit): SpeakingFoe | null {
+export function speakingFoe(u: BarkUnit): SpeakingFoe | null {
   return u.side === 'alien' && u.kind !== undefined && SPEAKING_FOES.includes(u.kind) ? (u.kind as SpeakingFoe) : null;
 }
 
@@ -203,4 +203,94 @@ export function outcomeBark(
   const speaker = [...units, ...evacuated].find((u) => isSquad(u) && u.alive);
   if (!event || !speaker) return null;
   return { speakerId: speaker.id, key: squadKey(event, barkRoll(seed, turn, -1, speaker.id, event)) };
+}
+
+/** Хто діє в події (п61.3): межа дії в журналі бою — зміна діяча. Смерть належить тому, хто вбив (ядро пише `death`
+ *  перед `shot`); події без діяча (`turn`, `reinforce`, щити, `boss_stage`, `blast`…), смерть без вбивці (вибух
+ *  «Диверсії» пише `killerId === unitId`) і вибух підривника — наслідок дії, що його спричинила, — до поточної дії. */
+function actorOf(e: GameEvent): string | null {
+  if (e.type === 'death' && e.killerId === e.unitId) return null;
+  if (e.type === 'grenade' && e.bomb === true) return null;
+  switch (e.type) {
+    case 'shot':
+    case 'precise_shot':
+    case 'charge':
+    case 'barrel_shot':
+      return e.shooterId;
+    case 'death':
+      return e.killerId;
+    case 'anchor_call':
+      return e.anchorId;
+    case 'move':
+    case 'overwatch':
+    case 'heal':
+    case 'grenade':
+    case 'jet':
+    case 'evac_unit':
+    case 'dash':
+    case 'field_aid':
+    case 'stim':
+    case 'unveil':
+    case 'ward':
+    case 'mend':
+    case 'nest_call':
+    case 'charge_planted':
+    case 'voice_wave':
+    case 'smoke':
+    case 'jam':
+      return e.unitId;
+    case 'turn':
+    case 'reinforce_warn':
+    case 'reinforce':
+    case 'shield':
+    case 'ward_hit':
+    case 'boss_stage':
+    case 'boss_shield':
+    case 'blast':
+    case 'jammed':
+    case 'smoke_end':
+      return null;
+  }
+}
+
+/** Дії в журналі бою `[from, to)`: півінтервали `[start, end)`; новий хід (`turn`) чи інший діяч сторони, що ходить, —
+ *  нова дія. Реакція іншої сторони (вогонь з дозору по тому, хто рушив) — у дії того, хто рушив (`sideOf`). Межі
+ *  залежать лише від подій і сторін юнітів, тож ті самі сід і дії дають ті самі репліки (ADR-0318 п. 5, критерій 2). */
+export function actionSpans(
+  log: readonly GameEvent[],
+  from: number,
+  to: number,
+  sideOf: (id: string) => Side | undefined = () => undefined
+): [number, number][] {
+  const spans: [number, number][] = [];
+  let actor: string | null = null;
+  let side: Side = 'player';
+  for (let i = from - 1; i >= 0; i--) {
+    const e = log[i];
+    if (e.type === 'turn') {
+      side = e.side;
+      break;
+    }
+  }
+  for (let i = from; i < to; i++) {
+    const e = log[i];
+    if (e.type === 'turn') side = e.side;
+    const own = actorOf(e);
+    const a = own !== null && (sideOf(own) ?? side) === side ? own : null;
+    const last = spans.at(-1);
+    if (last === undefined || e.type === 'turn' || (a !== null && actor !== null && a !== actor)) spans.push([i, i + 1]);
+    else last[1] = i + 1;
+    if (e.type === 'turn') actor = null;
+    else if (a !== null) actor = a;
+  }
+  return spans;
+}
+
+/** Номер ходу бою на місці `end` журналу: останній `turn` перед ним; до першого — 1. */
+export function logTurn(log: readonly GameEvent[], end: number): number {
+  for (let i = Math.min(end, log.length) - 1; i >= 0; i--) {
+    const e = log[i];
+    if (e.type === 'turn') return e.turn;
+  }
+  return 1;
 }

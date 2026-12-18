@@ -359,6 +359,25 @@ describe('п27.5: тумблер «Музика» у «Налаштування�
   });
 });
 
+// п61.3 (ADR-0318 п. 6): тумблер «Репліки» — у розділі «Анімація», одразу після її тумблера; стан і персист — у src/ui/bark-view.ts
+describe('п61.3: тумблер «Репліки» у «Налаштуваннях»', () => {
+  it('без залежності — кнопки немає; з нею — після «Анімації», підпис за станом, клік перемикає', () => {
+    createSettings({ sound: mockSound(true), ambient: mockAmbient(true) });
+    expect(document.getElementById('settings-barks')).toBeNull();
+    const barks = mockSound(true);
+    const toggle = vi.spyOn(barks, 'toggle');
+    const settings = createSettings({ sound: mockSound(true), ambient: mockAmbient(true), barks });
+    settings.open();
+    expect(btn('settings-ambient').nextElementSibling).toBe(btn('settings-barks'));
+    expect(btn('settings-barks').textContent).toBe('Репліки: увімк');
+    btn('settings-barks').click();
+    expect(toggle).toHaveBeenCalledTimes(1);
+    expect(btn('settings-barks').textContent).toBe('Репліки: вимк');
+    expect(btn('settings-ambient').textContent).toBe('Анімація: увімк');
+    settings.close();
+  });
+});
+
 // п28.4 (ADR-0231): секція «Тема» — три кнопки, обрана — aria-pressed, клік перефарбовує одразу, вікно відкрите
 describe('п28.4: перемикач теми у «Налаштуваннях»', () => {
   beforeEach(() => {

@@ -161,6 +161,7 @@ export interface ResultCard {
   wounded: readonly string[]; // «Ім'я — лікарня: 8 тіків»
   lost: readonly string[]; // п16.4: «Втрата: рекрут «Крук» — 1 місія, 0 вбивств» (рядок втрати без «✝ »)
   squad?: readonly ResultBust[]; // п43.3: бюсти загону в порядку висадки
+  bark?: string | null; // п61.3 (ADR-0318 п. 7): репліка живого бійця «Ім'я: «…»»; вимкнено чи загинули всі — немає
 }
 
 export const RESULT_BUST = 36; // px: бюст у вікні результату (п43.3)
@@ -193,6 +194,7 @@ export function resultCardHtml(c: ResultCard, portrait: (id: string) => string =
     tile('bonus', '¤', c.bonus === null ? '—' : '+' + c.bonus, t('card.bonusLabel'), bonus) +
     '</div>' +
     (squad.length > 0 ? '<div class="rbusts" aria-hidden="true">' + squad.map((b) => resultBust(b, portrait)).join('') + '</div>' : '') +
+    (c.bark != null && c.bark !== '' ? '<div class="rbark">' + esc(c.bark) + '</div>' : '') +
     c.wounded.map((w) => '<div class="rwound r-sr">✚ ' + w + '</div>').join('') +
     c.lost.map((l) => '<div class="lose r-sr">✝ ' + l + '</div>').join('') +
     '</div>'

@@ -65,6 +65,8 @@ export const JOURNAL_EN: Dict<typeof JOURNAL_UK> = {
   'jl.voice': '◉ {name}: ‘Wave of the Voice’ — {hits}',
   'jl.bossStage': '✹ {name} rages!',
   'jl.bossShield': '◈ {name}: the shield absorbed {n} — the nodes hold it',
+  'jl.barkSay': '{name}: {text}',
+  'jl.bark': '{name}: “{text}”',
   'jl.smoke': '☁ {name} throws a smoke bomb at ({x}, {y})',
   'jl.smokeEnd': '☁ The cloud has cleared',
   'jl.jamNone': 'no visible targets',

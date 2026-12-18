@@ -52,6 +52,7 @@ export const START_UK = {
   'exit.yes': 'Вийти без збереження',
   'settings.sound': 'Звук',
   'settings.music': 'Музика',
+  'settings.barks': 'Репліки',
   'settings.ambient': 'Анімація',
   'settings.theme': 'Тема',
   'settings.tutorial': 'Навчання',
