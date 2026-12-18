@@ -1347,10 +1347,10 @@ export function animsFromEvents(
   let i = 0;
   let si0 = 0;
   let sa0 = 0;
-  // ADR-0320 (Т.602): межа — число подій, не `for (;;)`; прохід бере з події i хоч одну, тож i ≥ k, а події пачки
-  // (рух, смерті одного стрільця, постріл зі смертю) пропускаються
-  for (const k of events.keys()) {
-    if (k < i) continue;
+  // ADR-0320 (Т.602): межа — число подій, не `for (;;)`; на вході в тіло i === ei, прохід бере з події i хоч одну,
+  // тож події взятої пачки (рух, смерті одного стрільця, постріл зі смертю; ei < i) пропускаються
+  for (const ei of events.keys()) {
+    if (ei < i) continue;
     tagSfx(si0, i, sa0);
     si0 = i;
     sa0 = anims.length;
