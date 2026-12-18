@@ -41,7 +41,9 @@ async function watchBarks(page: Page): Promise<void> {
     new MutationObserver(() => {
       if (box.classList.contains('hidden')) return;
       const b = box.getBoundingClientRect();
-      const overlaps = [...document.querySelectorAll<HTMLElement>('#btoolbar button, #bsquad > *, #bturn:not(.hidden)')]
+      const overlaps = [
+        ...document.querySelectorAll<HTMLElement>('#btoolbar button, #bsquad > *, #bturn:not(.hidden), #bfit:not([hidden])'),
+      ]
         .filter((x) => {
           const r = x.getBoundingClientRect();
           return r.width > 0 && r.left < b.right && b.left < r.right && r.top < b.bottom && b.top < r.bottom;

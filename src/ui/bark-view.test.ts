@@ -42,6 +42,35 @@ describe('п61.3: дії в журналі бою', () => {
     expect(actionSpans(log, 3, 3)).toEqual([]);
   });
 
+  it('аудит PR #1033: реакція з дозору, вибух підривника й «Диверсії» — у дії того, хто їх спричинив', () => {
+    const side = (id: string): 'player' | 'alien' => (id.startsWith('s') ? 'player' : 'alien');
+    const overwatch: GameEvent[] = [move('s1'), shot('a1', 's1', true, 2), shot('a2', 's1', true, 2), move('s1')];
+    expect(actionSpans(overwatch, 0, 4, side)).toEqual([[0, 4]]);
+    const alienTurn: GameEvent[] = [turn(1, 'alien'), move('a1'), shot('s1', 'a1', false), move('a2')];
+    expect(actionSpans(alienTurn, 0, 4, side)).toEqual([
+      [0, 3],
+      [3, 4],
+    ]);
+    expect(actionSpans(alienTurn, 1, 4, side)).toEqual([
+      [1, 3],
+      [3, 4],
+    ]);
+    const bomber: GameEvent[] = [
+      { type: 'death', unitId: 'a1', killerId: 's1' },
+      shot('s1', 'a1', true, 9),
+      { type: 'death', unitId: 's2', killerId: 'a1' },
+      { type: 'grenade', unitId: 'a1', center: { x: 0, y: 0 }, hits: [{ unitId: 's2', damage: 9 }], bomb: true },
+    ];
+    expect(actionSpans(bomber, 0, 4, side)).toEqual([[0, 4]]);
+    const sabotage: GameEvent[] = [
+      move('s1'),
+      { type: 'blast', killed: ['a1', 'a2'] },
+      { type: 'death', unitId: 'a1', killerId: 'a1' },
+      { type: 'death', unitId: 'a2', killerId: 'a2' },
+    ];
+    expect(actionSpans(sabotage, 0, 4, side)).toEqual([[0, 4]]);
+  });
+
   it('номер ходу — останній `turn` перед місцем; до першого — 1', () => {
     const log = [move('s1'), turn(1, 'alien'), move('a1'), turn(2, 'player')];
     expect(logTurn(log, 1)).toBe(1);
@@ -175,6 +204,38 @@ describe('п61.3: показ реплік', () => {
     expect(v.result(state, 'перемога')).toBe(line);
     v.toggle();
     expect(v.result(state, 'перемога')).toBeNull();
+  });
+
+  it('аудит PR #1033: поки грають кадри дії — хмарка чекає; бій закінчено — хмарок немає', () => {
+    let busy = true;
+    let over = false;
+    state.log.push(shot('a1', 's1', true, 3));
+    const v = createBarkView(deps({ busy: () => busy, over: () => over }));
+    expect(v.lines(state.log, 0, 1).size).toBe(1);
+    expect(box().classList.contains('hidden')).toBe(true);
+    busy = false;
+    timers.shift()!();
+    expect(box().classList.contains('hidden')).toBe(false);
+    over = true;
+    timers.shift()!();
+    expect(box().classList.contains('hidden')).toBe(true);
+    expect(timers).toHaveLength(0);
+  });
+
+  it('аудит PR #1033: бос у тумані мовчить — ні хмарки, ні рядка (ADR-0006)', () => {
+    state.units.push(unit('q', 'alien', { kind: 'queen', name: 'Матка', alive: false }));
+    state.log.push({ type: 'death', unitId: 'q', killerId: 's1' }, { type: 'grenade', unitId: 's1', center: { x: 0, y: 0 }, hits: [] });
+    expect(createBarkView(deps({ seen: (id) => id !== 'q' })).lines(state.log, 0, 2).size).toBe(0);
+    expect([...createBarkView(deps()).lines(state.log, 0, 2).values()]).toEqual(['Матка: «…рій… замовк…»']);
+  });
+
+  it('мова en — рядок і хмарка англійською (критерій 9)', () => {
+    setLang('en');
+    state.log.push(shot('a1', 's1', true, 3));
+    const line = createBarkView(deps()).lines(state.log, 0, 1).get(0);
+    expect(line).toMatch(/^Гарт: “.+”$/);
+    expect(line).not.toMatch(/[«»]/);
+    expect(box().textContent).not.toMatch(/[Ѐ-ӿ]{3,}[.!]$/);
   });
 
   it('новий бій (інший журнал) — черга й хмарка скидаються', () => {

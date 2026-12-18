@@ -3,7 +3,7 @@
 // (localStorage поза сейвом, як «Анімація»). Вибір репліки — `src/ui/barks.ts`; ядро не змінюється, тумблер лише
 // ховає показ: межі дій, поява босів і кидки рахуються однаково (критерій 2а).
 
-import type { GameEvent, GameState } from '../core/combat';
+import type { GameEvent, GameState, Unit } from '../core/combat';
 import { missionOutcome, type MissionOutcome } from '../core/mission';
 import { actionSpans, barkFor, logTurn, outcomeBark, speakingFoe, type Bark } from './barks';
 import { unitNameText } from './core-names';
@@ -44,6 +44,10 @@ export interface BarkViewDeps {
   place(id: string): { cell: Box; field: Box } | null; // клітинка мовця і поле в CSS px `#battle-stage`; поза видом — null
   calm(): boolean; // «менше руху»: хмарка без анімації появи
   callsign?(id: string): string | null; // позивний бійця (як на смузі загону й бюстах); немає — ім'я юніта
+  // аудит PR #1033: хмарка — після анімацій своєї дії (хід демонів ядро застосовує одразу, кадри грають потім), над
+  // кінцевою клітинкою мовця; бій закінчено (вікно результату) — хмарок більше немає, репліку несе картка
+  busy?(): boolean;
+  over?(): boolean;
   store?: BarkStore;
   timer?: (cb: () => void, ms: number) => void; // тести
 }
@@ -109,16 +113,31 @@ export function createBarkView(deps: BarkViewDeps): BarkView {
       }
       const no = showing;
       timer(() => {
-        if (no === showing) next();
+        if (no === showing) pump();
       }, BARK_MS);
       return;
     }
   }
 
+  let waiting = false; // чекаємо кінця анімацій дії
+  function pump(): void {
+    waiting = false;
+    if (deps.over?.() === true) {
+      clear();
+      return;
+    }
+    if (deps.busy?.() === true) {
+      waiting = true;
+      timer(pump, 100);
+      return;
+    }
+    next();
+  }
+
   function say(bark: Bark): void {
     queue.push(bark);
     if (queue.length > QUEUE_MAX) queue = queue.slice(-QUEUE_MAX);
-    if (document.getElementById('bbark')?.classList.contains('hidden') !== false) next();
+    if (!waiting && document.getElementById('bbark')?.classList.contains('hidden') !== false) pump();
   }
 
   function clear(): void {
@@ -136,7 +155,9 @@ export function createBarkView(deps: BarkViewDeps): BarkView {
     }
     const st = deps.state();
     if (st === null || from >= to) return out;
-    const spans = actionSpans(log, from, to);
+    const sideOf = (id: string): Unit['side'] | undefined =>
+      (st.units.find((u) => u.id === id) ?? st.evacuated?.find((u) => u.id === id))?.side;
+    const spans = actionSpans(log, from, to, sideOf);
     const spotted = st.units.filter((u) => u.alive && speakingFoe(u) !== null && !announced.has(u.id) && deps.seen(u.id)).map((u) => u.id);
     for (const id of spotted) announced.add(id);
     const now = missionOutcome(st);
@@ -155,6 +176,8 @@ export function createBarkView(deps: BarkViewDeps): BarkView {
       });
       const name = bark === null ? null : speakerName(bark.speakerId);
       if (!on || bark === null || name === null) return;
+      // аудит PR #1033: бос чи культист у тумані не говорить — ні хмарки, ні імені в журналі (ADR-0006)
+      if (sideOf(bark.speakerId) === 'alien' && !deps.seen(bark.speakerId)) return;
       out.set(end - 1, t('jl.bark', { name, text: t(bark.key) }));
       say(bark);
     });

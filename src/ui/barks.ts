@@ -4,7 +4,7 @@
 // партії, номера ходу, індексу події в журналі бою, id юніта й події (п. 5): генератор бою (`state.rng`) не
 // споживається, тож тумблер «Репліки» не змінює перебіг бою. Показ (хмарка, журнал, тумблер) — п61.3.
 
-import type { GameEvent, Unit } from '../core/combat';
+import type { GameEvent, Side, Unit } from '../core/combat';
 import type { EnemyKind } from '../core/enemies';
 import type { MissionOutcome } from '../core/mission';
 import type { Key } from './i18n';
@@ -206,8 +206,11 @@ export function outcomeBark(
 }
 
 /** Хто діє в події (п61.3): межа дії в журналі бою — зміна діяча. Смерть належить тому, хто вбив (ядро пише `death`
- *  перед `shot`); події без діяча (`turn`, `reinforce`, щити, `boss_stage`, `blast`…) — до поточної дії. */
+ *  перед `shot`); події без діяча (`turn`, `reinforce`, щити, `boss_stage`, `blast`…), смерть без вбивці (вибух
+ *  «Диверсії» пише `killerId === unitId`) і вибух підривника — наслідок дії, що його спричинила, — до поточної дії. */
 function actorOf(e: GameEvent): string | null {
+  if (e.type === 'death' && e.killerId === e.unitId) return null;
+  if (e.type === 'grenade' && e.bomb === true) return null;
   switch (e.type) {
     case 'shot':
     case 'precise_shot':
@@ -250,14 +253,30 @@ function actorOf(e: GameEvent): string | null {
   }
 }
 
-/** Дії в журналі бою `[from, to)`: півінтервали `[start, end)`; новий хід (`turn`) чи інший діяч — нова дія. Межі
- *  залежать лише від подій, тож ті самі сід і дії дають ті самі репліки (ADR-0318 п. 5, критерій 2). */
-export function actionSpans(log: readonly GameEvent[], from: number, to: number): [number, number][] {
+/** Дії в журналі бою `[from, to)`: півінтервали `[start, end)`; новий хід (`turn`) чи інший діяч сторони, що ходить, —
+ *  нова дія. Реакція іншої сторони (вогонь з дозору по тому, хто рушив) — у дії того, хто рушив (`sideOf`). Межі
+ *  залежать лише від подій і сторін юнітів, тож ті самі сід і дії дають ті самі репліки (ADR-0318 п. 5, критерій 2). */
+export function actionSpans(
+  log: readonly GameEvent[],
+  from: number,
+  to: number,
+  sideOf: (id: string) => Side | undefined = () => undefined
+): [number, number][] {
   const spans: [number, number][] = [];
   let actor: string | null = null;
+  let side: Side = 'player';
+  for (let i = from - 1; i >= 0; i--) {
+    const e = log[i];
+    if (e.type === 'turn') {
+      side = e.side;
+      break;
+    }
+  }
   for (let i = from; i < to; i++) {
     const e = log[i];
-    const a = actorOf(e);
+    if (e.type === 'turn') side = e.side;
+    const own = actorOf(e);
+    const a = own !== null && (sideOf(own) ?? side) === side ? own : null;
     const last = spans.at(-1);
     if (last === undefined || e.type === 'turn' || (a !== null && actor !== null && a !== actor)) spans.push([i, i + 1]);
     else last[1] = i + 1;

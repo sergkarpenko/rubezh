@@ -234,6 +234,8 @@ const barks = createBarkView({
     return { cell, field };
   },
   calm: () => reducedMotionQuery?.matches === true,
+  busy: () => anim.busy, // аудит PR #1033: хмарка — після кадрів своєї дії
+  over: () => ui.battleResult !== null, // бій закінчено — репліку несе картка результату
   callsign: (id) => {
     const c = careerOf(activeParty().roster, id);
     return c === undefined ? null : callsignText(c.callsign); // мовець — позивним, як на смузі загону (макет п61.1)
