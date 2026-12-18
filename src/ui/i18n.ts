@@ -53,6 +53,9 @@ import { JOURNAL_DE } from './i18n/de/journal';
 import { STORY_DE } from './i18n/de/story';
 import { GUIDE_DE } from './i18n/de/guide';
 import { HELP_DE } from './i18n/de/help';
+import { BARKS_UK } from './i18n/uk/barks';
+import { BARKS_EN } from './i18n/en/barks';
+import { BARKS_DE } from './i18n/de/barks';
 
 export type Lang = 'uk' | 'en' | 'de';
 
@@ -88,6 +91,7 @@ const UK = {
   ...GUIDE_UK,
   ...HELP_UK,
   ...SHELL_UK,
+  ...BARKS_UK,
 };
 const DICTS: Readonly<Record<Lang, Dict<typeof UK>>> = {
   uk: UK,
@@ -107,6 +111,7 @@ const DICTS: Readonly<Record<Lang, Dict<typeof UK>>> = {
     ...GUIDE_EN,
     ...HELP_EN,
     ...SHELL_EN,
+    ...BARKS_EN,
   },
   // п56.2–п56.5 (ADR-0303 п. 13): усі ділянки — німецькі словники (тест `i18n-de-story`: жодного рядка `en` цілою
   // ділянкою). start, shell (п56.2); names, geo, base, catalog, geolog (п56.3); battle, combat, rules, input, journal
@@ -127,6 +132,7 @@ const DICTS: Readonly<Record<Lang, Dict<typeof UK>>> = {
     ...GUIDE_DE,
     ...HELP_DE,
     ...SHELL_DE,
+    ...BARKS_DE,
   },
 };
 
