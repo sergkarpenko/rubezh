@@ -313,6 +313,22 @@ test('п61.4: кінець бою — кінцівка за результато
   expect(errors).toEqual([]);
 });
 
+// критерій 8: «Музика» вимкнено — ні теми боса, ні кінцівки; зріз фільтра шини музики не ставиться
+test('п61.5: «Музика» вимкнено — фінал з Аватаром без теми боса', async ({ page }) => {
+  await installFakeAudio(page);
+  await page.addInitScript(() => localStorage.setItem('rubezh.settings.music', '0'));
+  await openScenario(page);
+  await page.locator('#btn-start-scenarios').click();
+  await page.locator('.scenario-item[data-scenario="source"]').click();
+  await expect(page.locator('#geo-panel')).toBeVisible();
+  await page.locator('#btn-finale').click();
+  await page.locator('#btn-deploy').click();
+  await expect(page.locator('#battle-panel')).toBeVisible();
+  await page.waitForTimeout(3000);
+  const a = await audio(page);
+  expect(musicCutoff(a), 'жодної теми музики').toBeFalsy();
+});
+
 test.describe('п61.4: «Облога міста»', () => {
   let siege = '';
   test.beforeAll(() => {

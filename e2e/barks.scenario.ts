@@ -21,6 +21,7 @@ interface Shown {
   bark: number[];
   field: number[];
   overlaps: string[];
+  anim: boolean; // хмарка з анімацією появи (клас bark-in)
 }
 
 async function clearCards(page: Page): Promise<void> {
@@ -54,18 +55,25 @@ async function watchBarks(page: Page): Promise<void> {
         bark: rect(b),
         field: rect(document.getElementById('battle')!.getBoundingClientRect()),
         overlaps,
+        anim: box.classList.contains('bark-in'),
       });
     }).observe(box, { attributes: true, attributeFilter: ['class', 'style'] });
   });
 }
 
-async function autoBattle(page: Page, touch: boolean, barksOff: boolean): Promise<Shown[]> {
+interface Opts {
+  barksOff?: boolean;
+  lang?: 'en' | 'de';
+}
+
+async function autoBattle(page: Page, touch: boolean, opts: Opts = {}): Promise<Shown[]> {
+  const barksOff = opts.barksOff === true;
   const tap = (sel: string) => (touch ? page.locator(sel).tap() : page.locator(sel).click());
   await page.addInitScript((off) => {
     localStorage.setItem('rubezh.settings.tutorial', 'off');
     if (off) localStorage.setItem('rubezh.settings.barks', '0');
   }, barksOff);
-  await page.goto('./');
+  await page.goto(opts.lang ? `./?lang=${opts.lang}` : './');
   await tap('#btn-help-close');
   await tap('#btn-start-new');
   await page.locator('#new-game-more summary').click();
@@ -103,7 +111,7 @@ for (const win of WINDOWS) {
     test(`п61.3: хмарка в межах поля, не на кнопках дій; рядок у журналі — ${win.width} × ${win.height}`, async ({ page }) => {
       test.setTimeout(240_000);
       const label = `${win.width} × ${win.height}`;
-      const shown = await autoBattle(page, win.touch, false);
+      const shown = await autoBattle(page, win.touch);
       expect(shown.length, `${label}: хоч одна хмарка за бій`).toBeGreaterThan(0);
       for (const s of shown) {
         expect(s.text, `${label}: «Ім'я: репліка»`).toMatch(/^.+: .+$/);
@@ -127,9 +135,67 @@ test.describe('п61.3: тумблер «Репліки» вимкнено (кр�
 
   test('п61.3: ні хмарки, ні рядка в журналі, ні репліки на картці результату', async ({ page }) => {
     test.setTimeout(240_000);
-    const shown = await autoBattle(page, true, true);
+    const shown = await autoBattle(page, true, { barksOff: true });
     expect(shown).toEqual([]);
     await expect(page.locator('#log .j-bark')).toHaveCount(0);
     await expect(page.locator('#bresult .rbark')).toHaveCount(0);
   });
 });
+
+// критерій 2: той самий сід і ті самі дії — ті самі репліки в тому самому порядку
+test.describe('п61.5: детермінізм реплік (критерій 2)', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 667 } });
+
+  test('п61.5: два авто-бої з одним сідом — однакові хмарки й рядки журналу', async ({ browser }) => {
+    test.setTimeout(480_000);
+    const runs: { texts: string[]; rows: string[] }[] = [];
+    for (let i = 0; i < 2; i++) {
+      const ctx = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 667 } });
+      const page = await ctx.newPage();
+      const shown = await autoBattle(page, true);
+      runs.push({ texts: shown.map((s) => s.text), rows: await page.locator('#log .j-bark').allTextContents() });
+      await ctx.close();
+    }
+    expect(runs[0]!.texts.length, 'хоч одна хмарка').toBeGreaterThan(0);
+    expect(runs[1]!.texts, 'хмарки збігаються').toEqual(runs[0]!.texts);
+    expect(runs[1]!.rows, 'рядки журналу збігаються').toEqual(runs[0]!.rows);
+  });
+});
+
+// критерій 4: «менше руху» — хмарка з'являється без анімації; без нього — з анімацією
+test.describe('п61.5: «менше руху» (критерій 4)', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 667 } });
+
+  test('п61.5: reduced-motion — жодна хмарка без bark-in', async ({ page }) => {
+    test.setTimeout(240_000);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const shown = await autoBattle(page, true);
+    expect(shown.length, 'хоч одна хмарка').toBeGreaterThan(0);
+    expect(shown.filter((s) => s.anim).map((s) => s.text)).toEqual([]);
+  });
+
+  test('п61.5: без reduced-motion — хмарки з анімацією появи', async ({ page }) => {
+    test.setTimeout(240_000);
+    const shown = await autoBattle(page, true);
+    expect(shown.length).toBeGreaterThan(0);
+    expect(shown.every((s) => s.anim)).toBe(true);
+  });
+});
+
+// критерій 9: en і de — репліки тією мовою (без кирилиці в тексті репліки, у хмарці й журналі)
+for (const lang of ['en', 'de'] as const) {
+  test.describe(`п61.5: мова ${lang} (критерій 9)`, () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 667 } });
+
+    test(`п61.5: репліки в ${lang} — без кирилиці`, async ({ page }) => {
+      test.setTimeout(240_000);
+      const shown = await autoBattle(page, true, { lang });
+      expect(shown.length, 'хоч одна хмарка').toBeGreaterThan(0);
+      const cyr = /[Ѐ-ӿ]/;
+      for (const s of shown) expect(s.text.replace(/^.+?: /, ''), `репліка ${lang}: «${s.text}»`).not.toMatch(cyr);
+      const rows = await page.locator('#log .j-bark').allTextContents();
+      expect(rows.length).toBeGreaterThan(0);
+      for (const r of rows) expect(r.replace(/^.+?: /, ''), `журнал ${lang}: «${r}»`).not.toMatch(cyr);
+    });
+  });
+}
