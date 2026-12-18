@@ -173,8 +173,14 @@
   text-align: left;
   cursor: pointer;
 }
-#fighter button.fc-forge:hover:not(:disabled) {
-  background: rgb(var(--accent) / 0.12);
+#fighter button.fc-forge:disabled {
+  cursor: default;
+}
+/* Т.124: підсвітка — лише там, де є наведення (на тачі після тапу не «липне») */
+@media (hover: hover) {
+  #fighter button.fc-forge:hover:not(:disabled) {
+    background: rgb(var(--accent) / 0.12);
+  }
 }
 #fighter .fc-forge .fc-slot {
   position: relative;
@@ -186,6 +192,7 @@
   inset: 0;
   background-repeat: no-repeat;
   background-size: 96px 48px;
+  background-position: 0 0; /* кадр готового перехоплювача з fighter-cards */
   filter: grayscale(1) brightness(0.5);
   opacity: 0.6;
 }

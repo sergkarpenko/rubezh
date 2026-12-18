@@ -459,7 +459,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     // із замовленими, як у «Кузні»). #1047 (рішення власника «А · Порожній слот»): порожній слот — пунктирна картка
     // з тьмяним перехоплювачем і «＋»; ангар повний — слота немає
     const n = interceptorCount(party.workshop, party.intercept);
-    if (n < MAX_FIGHTERS) box.appendChild(forgeSlot(n));
+    if (n < MAX_FIGHTERS) box.appendChild(forgeSlot(party, n));
     // аудит PR #523: сигналу вкладки на повітряний бій немає (дистанції — у середній колонці) — на початку
     // бою картку того, хто б'ється, прокручено у видиму частину колонки (раз на бій)
     const fighting = fighterInBattle(party.intercept);
@@ -470,7 +470,7 @@ export function createPanels(deps: PanelsDeps): Panels {
   }
 
   // #1047: порожній слот «Ангара» — кнопка в «Кузню»; підпис для скрінрідера — обидва рядки
-  function forgeSlot(n: number): HTMLButtonElement {
+  function forgeSlot(party: Party, n: number): HTMLButtonElement {
     const forge = document.createElement('button');
     forge.type = 'button';
     forge.id = 'btn-hangar-forge';
@@ -490,7 +490,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     forge.append(pic, text);
     forge.setAttribute('aria-label', head.textContent + ', ' + sub.textContent);
     // під час погоні й повітряного бою картина бази схована (контекст-стрічка #ictx, аудит PR #577) — слот вимкнений
-    const air = activeFighter(deps.getParty()) !== null;
+    const air = activeFighter(party) !== null;
     forge.disabled = deps.inBattle() || air;
     if (air) forge.title = t('hangar.airHidden');
     forge.onclick = () => deps.openForge?.();
