@@ -294,7 +294,8 @@ export function createAirField(deps: AirFieldDeps): AirField {
     [timer, busy] = [null, false];
   }
 
-  // Тиша: звуки раунду, що ще не прозвучали, і хмарка — геть (новий бій, інша партія, поле сховано).
+  // Тиша: звуки раунду, що ще не прозвучали, і хмарка — геть: новий раунд, новий бій, інша партія, поле закрито чи
+  // показано знову (з-під бою загону; поки воно сховане під боєм, таймери йдуть, звук граємо).
   function hush(): void {
     for (const c of cueTimers) clearTimeout(c);
     cueTimers = [];
@@ -311,8 +312,10 @@ export function createAirField(deps: AirFieldDeps): AirField {
     const play = deps.sound;
     const calm = deps.reducedMotion?.() === true;
     if (play !== undefined)
-      for (const c of airCues(e, v.result)) {
-        // «менше руху» — кінцевий кадр одразу, тож і звуки одразу (серію розводить `Sound.play`)
+      // «менше руху» — кінцевий кадр одразу, тож і звуки одразу, кожен раз: два `hit` в одну мить злилися б в один
+      for (const c of calm
+        ? airCues(e, v.result).filter((c, i, all) => all.findIndex((x) => x.sound === c.sound) === i)
+        : airCues(e, v.result)) {
         if (c.at === 0 || calm) play(c.sound);
         else cueTimers.push(setTimeout(() => play(c.sound), c.at));
       }

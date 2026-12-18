@@ -345,19 +345,20 @@
     transform: translateX(220%) scale(var(--air-s));
   }
 }
-/* п62.5 (Т.610, ADR-0322 п. 7): хмарка репліки пілота — над носом машини праворуч, вище за лінію трасерів; ≈ 1,5 с
-   (src/ui/air-field.ts), як хмарка бою (#bbark): «менше руху» — без анімації появи */
+/* п62.5 (Т.610, ADR-0322 п. 7): хмарка репліки пілота — під карткою машини, хвостиком до бюста (над силуетом міста):
+   не на «−N» над ціллю, трасерах і шкалі; ≈ 1,5 с (src/ui/air-field.ts), як хмарка бою (#bbark): «менше руху» — без
+   анімації появи */
 #air-bark {
   position: absolute;
   z-index: 2;
-  top: 4px; /* під шкалою дистанції й на альбомі 568 × 320 */
-  left: calc(50% + var(--air-ship) * 0.4);
+  top: calc(100% + 4px);
+  left: 0;
   width: max-content;
-  max-width: 170px;
+  max-width: calc(var(--air-w) * 1.6);
   box-sizing: border-box;
   padding: 3px 8px;
   border: 1px solid rgb(var(--accent) / 0.7);
-  border-radius: 8px 8px 8px 2px;
+  border-radius: 2px 8px 8px 8px;
   background: rgb(var(--nk-15) / 0.92);
   color: rgb(var(--nk-95));
   font-size: 12px;
@@ -470,6 +471,10 @@
   }
   #air-stage {
     --air-t: 26px;
+  }
+  /* п62.5: під карткою місця на один рядок — хмарка ширша */
+  #air-bark {
+    max-width: 200px;
   }
   /* аудит PR #1052: числа над ціллю — на кадрі, не на підписах шкали */
   #air-field .air-unit .air-pop {

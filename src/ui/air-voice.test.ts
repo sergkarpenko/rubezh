@@ -50,9 +50,10 @@ describe('звук раунду: один на подію, у мить свог�
       { sound: 'hit', at: 600 },
     ]);
   });
-  it('збиття — barrel разом з вибухом зонда, без окремого hit по зонду; відступ — launch', () => {
+  it('збиття — hit у мить влучання і barrel разом з вибухом зонда; відступ — launch', () => {
     expect(airCues(round(HIT), 'shot')).toEqual([
       { sound: 'shot-auto', at: 0 },
+      { sound: 'hit', at: 300 },
       { sound: 'barrel', at: 600 },
     ]);
     expect(airCues(round({ choice: 'відступ' }), 'retreat')).toEqual([{ sound: 'launch', at: 0 }]);

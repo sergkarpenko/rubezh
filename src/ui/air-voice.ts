@@ -36,13 +36,13 @@ export function airBarkKey(seed: number, fighterId: number, e: RoundEvent, end: 
   return `bark.air.${event}.${roll % BARK_VARIANTS}` as Key;
 }
 
-/** Звуки раунду (ADR-0322 п. 6): постріл машини — `shot-auto`, влучання в будь-кого — `hit`, збиття — `barrel`
- *  (замість звуку влучання, що збило: одна подія — один звук), відступ — `launch`. */
+/** Звуки раунду (ADR-0322 п. 6): постріл машини — `shot-auto`, влучання в будь-кого — `hit`, збиття — `barrel` разом
+ *  з вибухом зонда, відступ — `launch`. */
 export function airCues(e: RoundEvent, end: AirEnd | null): AirCue[] {
   if (e.choice === 'відступ') return [{ sound: 'launch', at: 0 }];
   const cues: AirCue[] = [{ sound: 'shot-auto', at: 0 }];
-  if (end === 'shot') cues.push({ sound: 'barrel', at: RETURN_MS });
-  else if (e.fighterHit) cues.push({ sound: 'hit', at: SHOT_MS });
+  if (e.fighterHit) cues.push({ sound: 'hit', at: SHOT_MS });
   if (e.probeHit) cues.push({ sound: 'hit', at: RETURN_MS });
+  if (end === 'shot') cues.push({ sound: 'barrel', at: RETURN_MS });
   return cues;
 }
