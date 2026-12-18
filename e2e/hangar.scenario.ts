@@ -10,7 +10,7 @@
 //   до 500 px заввишки «Мета» — під мапою, мапа вся у виді, як до п39.2); у «Загоні» — «Ростер» (п42.3: «Райони» — картка на мапі); на iPad
 //   картки — сіткою в один ряд; без прокрутки вбік;
 // - картка: картинка, смуга HP на чотири поділки, стан; «✦ Перехопити» з картки піднімає саме цей перехоплювач;
-//   посилання «+ новий перехоплювач — у «Кузні»» відкриває картку «Кузні» з кнопками замовлення.
+//   #1047: порожній слот «Кузні» (лише коли ангар не повний) відкриває картку «Кузні» з кнопками замовлення.
 import { expect, test, type Page } from '@playwright/test';
 
 function watchErrors(page: Page): string[] {
@@ -22,8 +22,8 @@ function watchErrors(page: Page): string[] {
   return errors;
 }
 
-// Нова партія, тіки до зонда в повітрі (≤ 200), три перехоплювачі сейвом
-async function hangarParty(page: Page): Promise<void> {
+// Нова партія, тіки до зонда в повітрі (≤ 200), три перехоплювачі сейвом (#1047: count — менше, щоб був порожній слот)
+async function hangarParty(page: Page, count = 3): Promise<void> {
   await page.addInitScript(() => {
     localStorage.setItem('rubezh.settings.story', 'off');
     localStorage.setItem('rubezh.settings.tutorial', 'off');
@@ -51,7 +51,7 @@ async function hangarParty(page: Page): Promise<void> {
     f0,
     { ...f0, id: 2, region: 'east', hp: 2, gunModule: false },
     { ...f0, id: 3, region: 'south', gunModule: false },
-  ];
+  ].slice(0, count);
   raw.state.workshop.store['gun-module'] = 1;
   raw.state.workshop.store['armor-plates'] = 1; // п59.3: кнопка «Плити» в кожній картці; на пошкодженій №2 — з причиною
   await page.evaluate((data) => {
@@ -60,7 +60,7 @@ async function hangarParty(page: Page): Promise<void> {
     document.getElementById('btn-save-close')?.click();
   }, JSON.stringify(raw));
   await expect(page.locator('#save-dialog')).toBeHidden();
-  await expect(page.locator('#fighter .fighter-card')).toHaveCount(3);
+  await expect(page.locator('#fighter .fighter-card')).toHaveCount(count);
 }
 
 async function expectCards(page: Page): Promise<void> {
@@ -96,7 +96,7 @@ async function expectCards(page: Page): Promise<void> {
   await expect(page.locator('#btn-assign-1')).toHaveText('⇄');
   await expect(page.locator('#btn-hangar-chase-1')).toHaveText('✦ Перехопити');
   await expect(page.locator('#btn-hangar-chase-2')).toHaveCount(0); // пошкоджений — спершу ремонт
-  await expect(page.locator('#btn-hangar-forge')).toHaveText('+ новий перехоплювач — у «Кузні» (є 3 з 3)');
+  await expect(page.locator('#btn-hangar-forge')).toHaveCount(0); // #1047: ангар повний — порожнього слота немає
 }
 
 // п59.3 (Т.582, ADR-0314 «Наслідки»: картка вища ≈ на 70 px): картка №1 (модуль — значком) не вища за виміряне + 2 px;
@@ -153,10 +153,9 @@ test.describe('п39.2: «Ангар» з мишею', () => {
       expect(await page.locator('#regions-panel').count(), label + ': панелі «Райони» немає').toBe(0);
       if (w === 1366) {
         expect(roster.left, label + ': права колонка — праворуч від «Ангара»').toBeGreaterThanOrEqual(hangar.right);
-        // усі картки й посилання — у виді без прокрутки колонки
-        const last = await rect(page, '#btn-hangar-forge');
-
-        expect(last.bottom, label + ': посилання в «Кузню» у виді').toBeLessThanOrEqual(h);
+        // усі картки — у виді без прокрутки колонки (#1047: при 3 з 3 слота «Кузні» немає; з ним — тест нижче)
+        const last = await rect(page, '#fighter-card-3');
+        expect(last.bottom, label + ': остання картка у виді').toBeLessThanOrEqual(h);
         expect(await page.locator('#mid').evaluate((m) => m.scrollHeight - m.clientHeight), label + ': колонка без прокрутки').toBe(0);
       } else {
         expect(roster.top, label + ': «Ангар» — над «Ростером» (одна колонка)').toBeGreaterThanOrEqual(hangar.bottom);
@@ -173,17 +172,39 @@ test.describe('п39.2: «Ангар» з мишею', () => {
     await expect(page.locator('#campaign-goal .goal-assaults')).toBeVisible();
     await page.locator('#goal-panel').click();
     await expect(page.locator('#campaign-goal .goal-next')).toBeHidden();
-    // посилання в «Кузню» — картина бази з карткою «Кузні»
-    await page.locator('#btn-hangar-forge').click();
+    // «✦ Перехопити» з картки №3 — погоня саме №3
+    await page.locator('#btn-hangar-chase-3').click();
+    await expect(page.locator('#fighter-card-3 .fc-state')).toHaveText(/^погоня: №\d+$/);
+    await expect(page.locator('#btn-hangar-chase-1')).toHaveCount(0); // на зонд — один
+    expect(errors).toEqual([]);
+  });
+
+  test('#1047: порожній слот «Кузні» (2 з 3) — у виді без прокрутки, клік — «Кузня», у погоні вимкнений', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await hangarParty(page, 2);
+    const slot = page.locator('#btn-hangar-forge');
+    await expect(slot.locator('b')).toHaveText('Новий перехоплювач');
+    await expect(slot.locator('small')).toHaveText('у «Кузні» · в ангарі 2 з 3');
+    const r = await rect(page, '#btn-hangar-forge');
+    const card = await rect(page, '#fighter-card-2');
+    expect(r.top, 'слот — під картками').toBeGreaterThanOrEqual(card.bottom);
+    expect(r.bottom, 'слот у виді').toBeLessThanOrEqual(768);
+    expect(Math.abs(r.width - card.width), 'слот — на ширину картки').toBeLessThanOrEqual(1);
+    expect(await page.locator('#mid').evaluate((m) => m.scrollHeight - m.clientHeight), 'колонка без прокрутки').toBe(0);
+    // силует — тьмяний, «＋» — яскравий: фільтр лише на вкладеному <i>
+    expect(await slot.locator('.fc-slot > i').evaluate((i) => getComputedStyle(i).filter)).toMatch(/grayscale/);
+    expect(await slot.locator('.fc-slot').evaluate((i) => getComputedStyle(i, '::after').content)).toBe('"＋"');
+    // клік — картина бази з карткою «Кузні»
+    await slot.click();
     await expect(page.locator('#geo-view-base')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('[id^="btn-order-interceptor-"]').first()).toBeVisible();
     await page.locator('#bv-close').click(); // #811: широка картка накриває «Місто · База»
     await page.locator('#geo-view-city').click();
-    // «✦ Перехопити» з картки №3 — погоня саме №3; у погоні картина бази схована — посилання вимкнене
-    await page.locator('#btn-hangar-chase-3').click();
-    await expect(page.locator('#fighter-card-3 .fc-state')).toHaveText(/^погоня: №\d+$/);
-    await expect(page.locator('#btn-hangar-chase-1')).toHaveCount(0); // на зонд — один
-    await expect(page.locator('#btn-hangar-forge')).toBeDisabled();
+    // у погоні картина бази схована — слот вимкнений
+    await page.locator('#btn-hangar-chase-1').click();
+    await expect(page.locator('#fighter-card-1 .fc-state')).toHaveText(/^погоня: №\d+$/);
+    await expect(slot).toBeDisabled();
     expect(errors).toEqual([]);
   });
 });
@@ -230,8 +251,21 @@ for (const win of [
           .map((p) => (p.querySelector('h2')?.textContent ?? '').trim())
       );
       expect(vis, label + ': «Загін»').toEqual(['Ростер загону']); // п42.2: «Фінанси» прибрано; п42.3: «Райони» — картка на мапі
-      // посилання в «Кузню» — вкладка «Вузол» з карткою «Кузні»
+      expect(errors).toEqual([]);
+    });
+
+    // #1047: порожній слот «Кузні» (2 з 3) — без прокрутки вбік; тап — вкладка «Вузол» з карткою «Кузні»
+    test(`#1047: слот «Кузні» тапом — ${win.width} × ${win.height}`, async ({ page }) => {
+      const errors = watchErrors(page);
+      const label = win.width + ' × ' + win.height;
+      await hangarParty(page, 2);
       await page.locator('#geo-tab-map').tap();
+      const slot = await rect(page, '#btn-hangar-forge');
+      const hangar = await rect(page, '#hangar-panel');
+      expect(slot.right, label + ': слот — у межах «Ангара»').toBeLessThanOrEqual(hangar.right);
+      const card = await rect(page, '#fighter-card-1');
+      expect(slot.height, label + ': слот — не вищий за картку').toBeLessThanOrEqual(card.height + 0.5);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), label + ': без прокрутки вбік').toBe(0);
       await page.locator('#btn-hangar-forge').tap();
       await expect(page.locator('body')).toHaveAttribute('data-geo-tab', 'base');
       await expect(page.locator('[id^="btn-order-interceptor-"]').first()).toBeVisible();

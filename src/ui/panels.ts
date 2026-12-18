@@ -462,18 +462,38 @@ export function createPanels(deps: PanelsDeps): Panels {
     }
     for (const f of party.intercept.fighters) box.appendChild(fighterCard(party, f));
     // п39.2 (ADR-0276 п. 2): замовлення нового перехоплювача — у «Кузні»; з «Ангару» туди веде посилання (лічильник — разом
-    // із замовленими, як у «Кузні»)
+    // із замовленими, як у «Кузні»). #1047 (рішення власника «А · Порожній слот»): порожній слот — пунктирна картка
+    // з тьмяним перехоплювачем і «＋»; ангар повний — слота немає
+    const n = interceptorCount(party.workshop, party.intercept);
+    if (n < MAX_FIGHTERS) box.appendChild(forgeSlot(party, n));
+  }
+
+  // #1047: порожній слот «Ангара» — кнопка в «Кузню»; підпис для скрінрідера — обидва рядки
+  function forgeSlot(party: Party, n: number): HTMLButtonElement {
     const forge = document.createElement('button');
     forge.type = 'button';
     forge.id = 'btn-hangar-forge';
     forge.className = 'fc-forge';
-    forge.textContent = t('hangar.forge', { n: interceptorCount(party.workshop, party.intercept), max: MAX_FIGHTERS });
-    // під час погоні й повітряного бою картина бази схована (контекст-стрічка #ictx, аудит PR #577) — посилання вимкнене
+    const pic = document.createElement('span');
+    pic.className = 'fc-slot'; // тьмяний перехоплювач — вкладеним <i>, «＋» — ::after слота, щоб фільтр його не гасив
+    pic.setAttribute('aria-hidden', 'true');
+    const ghost = document.createElement('i');
+    ghost.style.backgroundImage = 'url("' + fighterCardsUrl + '")';
+    pic.appendChild(ghost);
+    const head = document.createElement('b');
+    head.textContent = t('hangar.forgeTitle');
+    const sub = document.createElement('small');
+    sub.textContent = t('hangar.forgeSub', { n, max: MAX_FIGHTERS });
+    const text = document.createElement('span');
+    text.append(head, sub);
+    forge.append(pic, text);
+    forge.setAttribute('aria-label', head.textContent + ', ' + sub.textContent);
+    // під час погоні й повітряного бою картина бази схована (контекст-стрічка #ictx, аудит PR #577) — слот вимкнений
     const air = activeFighter(party) !== null;
     forge.disabled = deps.inBattle() || air;
     if (air) forge.title = t('hangar.airHidden');
     forge.onclick = () => deps.openForge?.();
-    box.appendChild(forge);
+    return forge;
   }
 
   // п39.2 (ADR-0276 п. 2; рішення власника «Як на макеті · схвалюю»): картка «Ангара» — картинка перехоплювача
