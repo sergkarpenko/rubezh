@@ -1,194 +1,232 @@
 {
   "files": {
     "src/core/ai-bot.ts": {
-      "ms": 1147955,
-      "mutants": 0,
-      "bytes": 69573
+      "cost": 5631767,
+      "mutants": 1807,
+      "bytes": 69573,
+      "buckets": [5631767]
     },
     "src/core/ai-utils.ts": {
-      "ms": 147983,
-      "mutants": 0,
-      "bytes": 13453
+      "cost": 1717390,
+      "mutants": 295,
+      "bytes": 13453,
+      "buckets": [1717390]
     },
     "src/core/ai.ts": {
-      "ms": 996490,
-      "mutants": 0,
-      "bytes": 45295
+      "cost": 4655115,
+      "mutants": 1238,
+      "bytes": 45295,
+      "buckets": [4655115]
     },
     "src/core/assault.ts": {
-      "ms": 272877,
-      "mutants": 0,
-      "bytes": 24807
+      "cost": 930359,
+      "mutants": 294,
+      "bytes": 24807,
+      "buckets": [930359]
     },
     "src/core/base-map.ts": {
-      "ms": 114422,
-      "mutants": 0,
-      "bytes": 10402
+      "cost": 2421529,
+      "mutants": 249,
+      "bytes": 10402,
+      "buckets": [2421529]
     },
     "src/core/base.ts": {
-      "ms": 262251,
-      "mutants": 0,
-      "bytes": 23841
+      "cost": 1449544,
+      "mutants": 436,
+      "bytes": 23841,
+      "buckets": [1449544]
     },
     "src/core/betrayal.ts": {
-      "ms": 209066,
-      "mutants": 0,
-      "bytes": 19006
+      "cost": 341945,
+      "mutants": 488,
+      "bytes": 19006,
+      "buckets": [341945]
     },
     "src/core/beyond.ts": {
-      "ms": 109109,
-      "mutants": 0,
-      "bytes": 9919
+      "cost": 517022,
+      "mutants": 219,
+      "bytes": 9919,
+      "buckets": [517022]
     },
     "src/core/broods.ts": {
-      "ms": 104599,
-      "mutants": 0,
-      "bytes": 9509
+      "cost": 2023286,
+      "mutants": 166,
+      "bytes": 9509,
+      "buckets": [2023286]
     },
     "src/core/campaign.ts": {
-      "ms": 305833,
-      "mutants": 0,
-      "bytes": 27803
+      "cost": 1259823,
+      "mutants": 228,
+      "bytes": 27803,
+      "buckets": [1259823]
     },
     "src/core/canvas-palette.ts": {
-      "ms": 112299,
-      "mutants": 0,
-      "bytes": 10209
+      "cost": 33940,
+      "mutants": 177,
+      "bytes": 10209,
+      "buckets": [33940]
     },
     "src/core/career.ts": {
-      "ms": 165198,
-      "mutants": 0,
-      "bytes": 15018
+      "cost": 146242,
+      "mutants": 274,
+      "bytes": 15018,
+      "buckets": [146242]
     },
     "src/core/combat.ts": {
-      "ms": 10797424,
-      "mutants": 0,
-      "bytes": 122698
+      "cost": 24502235,
+      "mutants": 2374,
+      "bytes": 122698,
+      "buckets": [24502235]
     },
     "src/core/district-map.ts": {
-      "ms": 76318,
-      "mutants": 0,
-      "bytes": 6938
+      "cost": 1590996,
+      "mutants": 213,
+      "bytes": 6938,
+      "buckets": [1590996]
     },
     "src/core/doctrine.ts": {
-      "ms": 60687,
-      "mutants": 0,
-      "bytes": 5517
+      "cost": 212035,
+      "mutants": 111,
+      "bytes": 5517,
+      "buckets": [212035]
     },
     "src/core/economy.ts": {
-      "ms": 304783,
-      "mutants": 0,
-      "bytes": 11083
+      "cost": 253630,
+      "mutants": 92,
+      "bytes": 11083,
+      "buckets": [253630]
     },
     "src/core/enemies.ts": {
-      "ms": 1054592,
-      "mutants": 0,
-      "bytes": 23968
+      "cost": 3200189,
+      "mutants": 445,
+      "bytes": 23968,
+      "buckets": [3200189]
     },
     "src/core/geo.ts": {
-      "ms": 236885,
-      "mutants": 0,
-      "bytes": 21535
+      "cost": 1842330,
+      "mutants": 278,
+      "bytes": 21535,
+      "buckets": [1842330]
     },
     "src/core/incidents.ts": {
-      "ms": 209275,
-      "mutants": 0,
-      "bytes": 19025
+      "cost": 966661,
+      "mutants": 257,
+      "bytes": 19025,
+      "buckets": [966661]
     },
     "src/core/intercept.ts": {
-      "ms": 708730,
-      "mutants": 0,
-      "bytes": 32215
+      "cost": 1178823,
+      "mutants": 484,
+      "bytes": 32215,
+      "buckets": [1178823]
     },
     "src/core/landing.ts": {
-      "ms": 30316,
-      "mutants": 0,
-      "bytes": 2756
+      "cost": 37727,
+      "mutants": 32,
+      "bytes": 2756,
+      "buckets": [37727]
     },
     "src/core/lookup.ts": {
-      "ms": 10747,
-      "mutants": 0,
-      "bytes": 977
+      "cost": 35,
+      "mutants": 2,
+      "bytes": 977,
+      "buckets": [35]
     },
     "src/core/map.ts": {
-      "ms": 872256,
-      "mutants": 0,
-      "bytes": 9912
+      "cost": 1641467,
+      "mutants": 219,
+      "bytes": 9912,
+      "buckets": [1641467]
     },
     "src/core/mission.ts": {
-      "ms": 769813,
-      "mutants": 0,
-      "bytes": 69983
+      "cost": 13544789,
+      "mutants": 1360,
+      "bytes": 69983,
+      "buckets": [13544789]
     },
     "src/core/new-game-plus.ts": {
-      "ms": 76285,
-      "mutants": 0,
-      "bytes": 6935
+      "cost": 41469,
+      "mutants": 85,
+      "bytes": 6935,
+      "buckets": [41469]
     },
     "src/core/objective.ts": {
-      "ms": 168916,
-      "mutants": 0,
-      "bytes": 3839
+      "cost": 188044,
+      "mutants": 18,
+      "bytes": 3839,
+      "buckets": [188044]
     },
     "src/core/regions.ts": {
-      "ms": 152273,
-      "mutants": 0,
-      "bytes": 13843
+      "cost": 807747,
+      "mutants": 272,
+      "bytes": 13843,
+      "buckets": [807747]
     },
     "src/core/render-core.ts": {
-      "ms": 1276011,
-      "mutants": 0,
-      "bytes": 116001
+      "cost": 634209,
+      "mutants": 2114,
+      "bytes": 116001,
+      "buckets": [634209]
     },
     "src/core/research.ts": {
-      "ms": 333839,
-      "mutants": 0,
-      "bytes": 30349
+      "cost": 3197272,
+      "mutants": 398,
+      "bytes": 30349,
+      "buckets": [3197272]
     },
     "src/core/rules.ts": {
-      "ms": 1406856,
-      "mutants": 0,
-      "bytes": 15987
+      "cost": 1224456,
+      "mutants": 80,
+      "bytes": 15987,
+      "buckets": [1224456]
     },
     "src/core/save.ts": {
-      "ms": 1531052,
-      "mutants": 0,
-      "bytes": 92791
+      "cost": 1665313,
+      "mutants": 2552,
+      "bytes": 92791,
+      "buckets": [1665313]
     },
     "src/core/second-goal.ts": {
-      "ms": 147917,
-      "mutants": 0,
-      "bytes": 13447
+      "cost": 554258,
+      "mutants": 317,
+      "bytes": 13447,
+      "buckets": [554258]
     },
     "src/core/siege.ts": {
-      "ms": 475998,
-      "mutants": 0,
-      "bytes": 17309
+      "cost": 706008,
+      "mutants": 435,
+      "bytes": 17309,
+      "buckets": [706008]
     },
     "src/core/squad.ts": {
-      "ms": 727100,
-      "mutants": 0,
-      "bytes": 26440
+      "cost": 3360647,
+      "mutants": 403,
+      "bytes": 26440,
+      "buckets": [3360647]
     },
     "src/core/story.ts": {
-      "ms": 836440,
-      "mutants": 0,
-      "bytes": 38020
+      "cost": 6075725,
+      "mutants": 1018,
+      "bytes": 38020,
+      "buckets": [6075725]
     },
     "src/core/third-goal.ts": {
-      "ms": 173712,
-      "mutants": 0,
-      "bytes": 15792
+      "cost": 50179,
+      "mutants": 329,
+      "bytes": 15792,
+      "buckets": [50179]
     },
     "src/core/weapons.ts": {
-      "ms": 75977,
-      "mutants": 0,
-      "bytes": 6907
+      "cost": 1254707,
+      "mutants": 116,
+      "bytes": 6907,
+      "buckets": [1254707]
     },
     "src/core/workshop.ts": {
-      "ms": 642785,
-      "mutants": 0,
-      "bytes": 58435
+      "cost": 2387033,
+      "mutants": 1045,
+      "bytes": 58435,
+      "buckets": [2387033]
     }
   }
 }

@@ -2,13 +2,14 @@
 // scripts/mutation-shard.mjs — частина мутаційного прогону (ADR-0271, ADR-0317).
 // Ділить файли `mutate` зі stryker.config.mjs на N частин і друкує шматки частини K через
 // кому — для `npx stryker run --mutate "$(node scripts/mutation-shard.mjs N K)"`.
-// Ціна мутанта дуже нерівна між файлами (прогін 50177242306, 17.12.2026: мутант combat.ts —
-// ≈ 4 с, решти файлів — ≈ 0,6 с), тож частини рівняються не за байтами, а за записаною ціною:
-// `scripts/mutation-cost.json` — чиста тривалість мутантів кожного файла (поле `duration`
-// звіту Stryker) і розмір файла на час запису. Ціна шматка — його байти × мс на байт файла;
-// файл без запису (новий) важить як медіана записаних. Файл ріжеться на шматки рядків
-// (`файл:від-до`), щоб жоден шматок не був більшим за CHUNK_BYTES і за частку CHUNK_SHARE
-// від ціни частини — дорогі файли розходяться по різних частинах.
+// Ціна мутанта дуже нерівна між файлами й рядками (пробний прогін 50255141895, 18.12.2026:
+// мутант mission.ts — ≈ 6 с чистого часу, workshop.ts — ≈ 2,3 с; 28 мутантів з помилкою
+// виконання одного шматка combat.ts дали частині 70 хв проти 20–43 у решти), тож частини
+// рівняються не за байтами, а за записом `scripts/mutation-cost.json`: ціна мутантів кожного
+// файла за кошиками по BUCKET_LINES рядків (поле `duration` звіту Stryker і доплата за
+// тайм-аут і помилку) і розмір файла на час запису. Файл без запису (новий) важить як медіана
+// мс на байт записаних. Файл ріжеться на шматки рядків (`файл:від-до`) не більші за
+// CHUNK_BYTES і за частку CHUNK_SHARE від ціни частини — дорогі місця розходяться по частинах.
 // Ріже лише перед рядком, що починає оголошення верхнього рівня: мутант не перетинає межу
 // шматка, а такий Stryker не взяв би в жоден. Далі — жадібно: найдорожчий шматок — у
 // найлегшу частину. Розбиття детерміноване: ті самі файли й запис — ті самі частини.
@@ -26,6 +27,18 @@ const CHUNK_BYTES = 20_000;
 /** Найдорожчий шматок — така частка середньої ціни частини. */
 const CHUNK_SHARE = 1 / 3;
 
+/** Рядків у кошику запису: ціна в межах кошика вважається рівною на рядок. */
+const BUCKET_LINES = 50;
+
+/**
+ * Доплата за мутанта з тайм-аутом і з помилкою виконання, мс чистого часу: їх тривалість
+ * у звіті не містить очікування тайм-ауту й перезапусків процесу. Підбір за пробним
+ * прогоном 50255141895 (10 частин, 18.12.2026): стіна частини ≈ 0,22 × (сума duration +
+ * 40 с × тайм-аути + 340 с × помилки) / 60 000 хв, похибка частин до ± 7 хв.
+ */
+const TIMEOUT_MS = 40_000;
+const ERROR_MS = 340_000;
+
 /** Запис ціни мутантів за файлами (ADR-0317). */
 const COST_FILE = new URL('mutation-cost.json', import.meta.url);
 
@@ -39,52 +52,65 @@ function mutatedFiles() {
   return [...new Set(include.flatMap((p) => globSync(p)))].filter((file) => !exclude.some((p) => matchesGlob(file, p))).sort();
 }
 
-/** Шматки файла: { unit: 'файл' чи 'файл:від-до', size } (рядки з 1, межі включно). */
-function chunksOf(file, text, parts) {
-  const size = Buffer.byteLength(text);
-  if (parts <= 1) return [{ unit: file, size }];
+/**
+ * Ціна кожного рядка файла, мс. Із запису: кошик запису (BUCKET_LINES рядків на час запису)
+ * лягає порівну на свої рядки, а кошики — пропорційно на теперішні рядки файла; ціна
+ * масштабується на зміну розміру файла. Без запису — байти рядка × медіана мс на байт записаних.
+ */
+function lineCosts(text, rec, medianPerByte) {
   const lines = text.split('\n');
-  const target = size / parts;
-  const chunks = [];
-  let start = 1;
-  let bytes = 0;
-  for (let i = 0; i < lines.length; i++) {
-    const line = i + 1;
-    if (line > start && bytes >= target && TOP_LEVEL.test(lines[i])) {
-      chunks.push({ unit: `${file}:${start}-${line - 1}`, size: bytes });
-      start = line;
-      bytes = 0;
-    }
-    bytes += Buffer.byteLength(lines[i]) + 1;
-  }
-  chunks.push({ unit: `${file}:${start}-${lines.length}`, size: bytes });
-  return chunks;
+  const bytes = lines.map((l) => Buffer.byteLength(l) + 1);
+  if (!rec) return { lines, bytes, costs: bytes.map((b) => b * medianPerByte) };
+  const n = lines.length;
+  const nb = rec.buckets.length;
+  const bucketOf = (i) => Math.min(nb - 1, Math.floor((i * nb) / n));
+  const perBucket = new Array(nb).fill(0);
+  for (let i = 0; i < n; i++) perBucket[bucketOf(i)] += 1;
+  const scale = bytes.reduce((a, b) => a + b, 0) / rec.bytes;
+  const costs = lines.map((_, i) => (rec.buckets[bucketOf(i)] / perBucket[bucketOf(i)]) * scale);
+  return { lines, bytes, costs };
 }
 
-/** Мс на байт кожного файла: із запису, без запису — медіана записаних (чи 1, якщо запису немає). */
-function densities(files, record) {
-  const known = files
-    .filter((f) => record[f] && record[f].bytes > 0)
-    .map((f) => record[f].ms / record[f].bytes)
-    .sort((a, b) => a - b);
-  const median = known.length === 0 ? 1 : known[Math.floor(known.length / 2)];
-  return new Map(files.map((f) => [f, record[f] && record[f].bytes > 0 ? record[f].ms / record[f].bytes : median]));
+/**
+ * Шматки файла: { unit: 'файл' чи 'файл:від-до', cost } (рядки з 1, межі включно). Шматок
+ * закривається перед оголошенням верхнього рівня, коли набрав свою частку байтів чи ціни.
+ */
+function chunksOf(file, { lines, bytes, costs }, chunkCost) {
+  const size = bytes.reduce((a, b) => a + b, 0);
+  const cost = costs.reduce((a, b) => a + b, 0);
+  const parts = Math.max(Math.ceil(size / CHUNK_BYTES), Math.ceil(cost / chunkCost));
+  if (parts <= 1) return [{ unit: file, cost }];
+  const chunks = [];
+  let start = 1;
+  let b = 0;
+  let c = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const line = i + 1;
+    if (line > start && (b >= size / parts || c >= cost / parts) && TOP_LEVEL.test(lines[i])) {
+      chunks.push({ unit: `${file}:${start}-${line - 1}`, cost: c });
+      start = line;
+      b = 0;
+      c = 0;
+    }
+    b += bytes[i];
+    c += costs[i];
+  }
+  chunks.push({ unit: `${file}:${start}-${lines.length}`, cost: c });
+  return chunks;
 }
 
 /** Розбиття на частини: [{ cost, units: [шматок] }]; cost — оцінка, мс. */
 function plan(total, record) {
   const files = mutatedFiles();
-  const texts = new Map(files.map((f) => [f, readFileSync(f, 'utf8')]));
-  const density = densities(files, record);
-  const fileCost = (f) => Buffer.byteLength(texts.get(f)) * density.get(f);
-  const sum = files.reduce((acc, f) => acc + fileCost(f), 0);
+  const known = files
+    .filter((f) => record[f])
+    .map((f) => record[f].cost / record[f].bytes)
+    .sort((a, b) => a - b);
+  const medianPerByte = known.length === 0 ? 1 : known[Math.floor(known.length / 2)];
+  const perFile = files.map((f) => [f, lineCosts(readFileSync(f, 'utf8'), record[f], medianPerByte)]);
+  const sum = perFile.reduce((acc, [, l]) => acc + l.costs.reduce((a, b) => a + b, 0), 0);
   const chunkCost = (sum / total) * CHUNK_SHARE;
-  const units = files
-    .flatMap((f) => {
-      const parts = Math.max(Math.ceil(Buffer.byteLength(texts.get(f)) / CHUNK_BYTES), Math.ceil(fileCost(f) / chunkCost));
-      return chunksOf(f, texts.get(f), parts).map((c) => ({ unit: c.unit, cost: c.size * density.get(f) }));
-    })
-    .sort((a, b) => b.cost - a.cost || a.unit.localeCompare(b.unit));
+  const units = perFile.flatMap(([f, l]) => chunksOf(f, l, chunkCost)).sort((a, b) => b.cost - a.cost || a.unit.localeCompare(b.unit));
   const shards = Array.from({ length: total }, () => ({ cost: 0, units: [] }));
   for (const { unit, cost } of units) {
     // Найлегша частина; за рівності — з меншим номером
@@ -106,28 +132,38 @@ function readRecord() {
   }
 }
 
+/** Ціна мутанта, мс: `duration` звіту і доплата за тайм-аут чи помилку виконання. */
+function mutantCost(m) {
+  const base = typeof m.duration === 'number' ? m.duration : 0;
+  if (m.status === 'Timeout') return base + TIMEOUT_MS;
+  if (m.status === 'RuntimeError') return base + ERROR_MS;
+  return base;
+}
+
 /**
- * Новий запис зі звіту Stryker: сума `duration` мутантів файла і його розмір на час прогону.
- * Файл, якого у звіті немає (частина не дала звіту), лишає старий запис.
+ * Новий запис зі звіту Stryker: ціна мутантів файла за кошиками рядків, їх число, розмір
+ * і число рядків файла на час прогону. Файл, якого у звіті немає (частина не дала звіту),
+ * лишає старий запис.
  */
 function writeRecord(reportPath, outPath) {
   const report = JSON.parse(readFileSync(reportPath, 'utf8'));
   const files = { ...readRecord() };
-  let missing = 0;
   for (const [name, file] of Object.entries(report.files)) {
     const key = name.replace(/^.*?(src\/core\/)/, '$1');
-    let ms = 0;
-    let mutants = 0;
+    const lines = file.source.split('\n').length;
+    const buckets = new Array(Math.ceil(lines / BUCKET_LINES)).fill(0);
     for (const m of file.mutants) {
-      if (typeof m.duration !== 'number') continue;
-      ms += m.duration;
-      mutants += 1;
+      const b = Math.min(buckets.length - 1, Math.floor((m.location.start.line - 1) / BUCKET_LINES));
+      buckets[b] += mutantCost(m);
     }
-    if (mutants === 0) {
-      missing += 1;
-      continue;
-    }
-    files[key] = { ms: Math.round(ms), mutants, bytes: Buffer.byteLength(file.source) };
+    const cost = buckets.reduce((a, b) => a + b, 0);
+    if (cost === 0) continue;
+    files[key] = {
+      cost: Math.round(cost),
+      mutants: file.mutants.length,
+      bytes: Buffer.byteLength(file.source),
+      buckets: buckets.map(Math.round),
+    };
   }
   const sorted = Object.fromEntries(
     Object.keys(files)
@@ -135,7 +171,7 @@ function writeRecord(reportPath, outPath) {
       .map((k) => [k, files[k]])
   );
   writeFileSync(outPath, `${JSON.stringify({ files: sorted }, null, 2)}\n`);
-  console.log(`Запис ціни: файлів ${Object.keys(sorted).length}, у звіті без тривалостей ${missing} → ${outPath}`);
+  console.log(`Запис ціни: файлів ${Object.keys(sorted).length} → ${outPath}`);
 }
 
 const args = process.argv.slice(2);
