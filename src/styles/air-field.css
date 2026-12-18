@@ -1,7 +1,8 @@
 /* п62.2 (Т.607, ADR-0322 п. 1, 3, 4): поле перехоплення — вікно поверх геосцени (src/ui/air-field.ts).
    Нижче вікон «Меню», «Налаштувань» і сюжетної картки (110), вище за екран перемоги й «Як грати» (100; тло поля
    накриває меню, тож їх над полем не відкрити), шапку (10) і стартовий екран (90). Сюжетна картка чекає «На мапу». Ширше 599 px — вікно посередині; до 599 px — на весь екран у безпечних полях; в альбомі
-   до 480 px заввишки кнопки — стовпчиком праворуч від поля. Тло й машини — п62.3, ефекти — п62.4. */
+   до 480 px заввишки кнопки — стовпчиком праворуч від поля. п62.3 (Т.608, ADR-0322 п. 2): тло — SVG кодом (air-sky.ts),
+   машина й зонд — кадри аркушів Gemini, під ними картки з HP. Ефекти — п62.4. */
 #air-field {
   position: fixed;
   inset: 0;
@@ -53,17 +54,31 @@
 /* сцена: машина ліворуч, зонд праворуч на відстані останнього раунду (ADR-0322 п. 3) */
 #air-stage {
   position: relative;
-  height: 260px;
+  height: 270px;
   border-radius: 6px;
   overflow: hidden;
-  background: linear-gradient(rgb(var(--nk-13)), rgb(var(--nk-20)));
-  --air-x: 82%;
+  background: rgb(var(--nk-13));
+  /* машина — ліворуч (--air-l), зонд — від правого краю (k = 1) до картки машини (k = 0); картки завширшки --air-w */
+  --air-k: 1;
+  --air-w: 170px;
+  --air-l: max(8px, 19% - var(--air-w) / 2);
+  --air-s: 0.72; /* зонд на «далекій» менший — глибина */
+  --air-ship: clamp(56px, 14vw, 112px);
 }
 #air-stage[data-range='середня'] {
-  --air-x: 66%;
+  --air-k: 0.5;
+  --air-s: 0.86;
 }
 #air-stage[data-range='впритул'] {
-  --air-x: 48%;
+  --air-k: 0;
+  --air-s: 1;
+}
+#air-sky,
+#air-sky svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 #air-scale {
   position: absolute;
@@ -86,19 +101,97 @@
 }
 #air-field .air-unit {
   position: absolute;
-  top: 55%;
+  top: clamp(30px, 14%, 120px); /* на високому полі телефона — ближче до середини неба */
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 2px;
+  width: var(--air-w);
   font-size: 13px;
-  transform: translateX(-50%);
-  white-space: nowrap;
 }
 #air-field .air-me {
-  left: 18%;
+  left: var(--air-l);
 }
 #air-field .air-it {
-  left: var(--air-x);
+  right: calc(8px + (1 - var(--air-k)) * (100% - var(--air-l) - 2 * var(--air-w) - 16px));
+  transition: right 0.3s ease;
+}
+/* машина й зонд — кадри 96 × 96: fighter-cards (готовий · пошкоджений), geo-icons (розвідник · збирач) */
+#air-field .air-ship {
+  width: var(--air-ship);
+  height: var(--air-ship);
+  background-repeat: no-repeat;
+  background-size: 200% 100%;
+  filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.7));
+}
+#air-field #air-ship.hurt {
+  background-position: 100% 0;
+}
+#air-field #air-probe-pic {
+  background-size: 600% 100%;
+  transform: scale(var(--air-s));
+  transition: transform 0.3s ease;
+}
+#air-field .air-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 6px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 3px 6px;
+  white-space: normal;
+  text-align: center;
+  border-radius: 6px;
+  background: rgb(var(--nk-14) / 0.72);
+  border: 1px solid rgb(var(--accent) / 0.35);
+}
+#air-bust:empty,
+#air-mods:empty {
+  display: none;
+}
+#air-bust .fc-bust {
+  display: block;
+  width: 28px;
+  height: 28px;
+}
+#air-fighter-hp,
+#air-probe-hp {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  font-size: 12px;
+}
+/* смуга HP — як у «Ангарі»: поділка на одиницю, бронеплити своїм кольором */
+#air-field .air-hp {
+  display: flex;
+  gap: 2px;
+  width: 100%;
+  min-width: 72px;
+}
+#air-field .air-hp s {
+  flex: 1;
+  height: 5px;
+  border-radius: 2px;
+  background: rgb(var(--nk-38a));
+}
+#air-field .air-hp s.on {
+  background: currentColor;
+}
+#air-field .air-hp s.pl.on {
+  background: rgb(var(--cy-84));
+}
+#air-mods {
+  display: flex;
+  gap: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  #air-field .air-it,
+  #air-field #air-probe-pic {
+    transition: none;
+  }
 }
 #air-actions {
   display: grid;
@@ -135,6 +228,8 @@
     flex: 1;
     height: auto;
     min-height: 200px;
+    --air-ship: clamp(56px, 20vw, 96px);
+    --air-w: 100px; /* картки вужчі: на 320 px дві поруч і на «впритул» */
   }
   #air-actions {
     grid-template-columns: 1fr 1fr;
@@ -161,6 +256,11 @@
   #air-stage {
     height: auto;
     min-height: 0;
+    --air-w: 100px;
+    --air-ship: 64px; /* найвища картка (плити, модуль, зірки) вміщується в поле 568 × 320 */
+  }
+  #air-field .air-unit {
+    top: 26px;
     grid-row: 1 / span 2;
   }
   #air-actions {

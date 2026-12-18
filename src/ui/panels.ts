@@ -395,28 +395,25 @@ export function createPanels(deps: PanelsDeps): Panels {
   // під час погоні/бою (на базі/ремонті джерело правди — панель «Винищувач» у колонці стану).
   function renderInterceptCtx(): void {
     const party = deps.getParty();
-    // п62.2 (ADR-0322 п. 4): повітряний бій — на полі перехоплення, стрічка — лише для погоні
+    // п62.2 (ADR-0322 п. 4): повітряний бій — на полі перехоплення, стрічка — лише для погоні (п62.3: «Раунд» і «Зонд»
+    // у погоні — завжди «—» з розмітки, гілок бою тут немає)
     const air = inAirCombat(party) || deps.airFieldOpen?.() === true;
     const f = air ? null : (party.intercept.fighters.find((x) => x.status === 'погоня') ?? null);
     el('ictx').classList.toggle('hidden', f === null);
     if (f === null) return;
     el('ictx-target').textContent = f.targetId == null ? '—' : probeNo(f.targetId); // Т.218: «№N»
     el('ictx-status').textContent = fighterStatus(f.status);
-    el('ictx-round').textContent = f.status === 'бій' ? String(party.intercept.round) : '—';
     el('ictx-fighter').textContent = (party.intercept.fighters.length > 1 ? f.id + ' · ' : '') + 'HP ' + f.hp + '/' + fighterMaxHp(f);
-    const probe = f.status === 'бій' ? party.geo.probes.find((u) => u.id === party.intercept.activeProbeId) : undefined;
-    el('ictx-probe').textContent = probe ? 'HP ' + party.intercept.probeHp[probe.id] : '—';
   }
 
   // п19.4 (ADR-0159 п. 15): перехоплювачі, що показують кнопки регіонів «Призначити» (розгорнуто кліком).
   const assignOpen = new Set<number>();
   let assignParty: Party | null = null; // аудит PR #523: нова партія чи сейв — розгорнуті ряди скидаються
-  let shownBattle: string | null = null; // аудит PR #523: бій, до картки якого вже прокручено
 
   // П7.4 (ADR-0032): панель винищувача — статус/HP; кнопки дій залежно від стану: «Ремонт (50)»
-  // (пошкоджений на базі), дистанції бою (стан «бій» — рішення гравця кожен раунд).
+  // (пошкоджений на базі); п62.2: дистанції бою — на полі перехоплення (src/ui/air-field.ts).
   // п19.4 (ADR-0159 п. 15; рішення власника Т.207): панель «Перехоплювачі» середньої колонки —
-  // картка на кожен перехоплювач: ангар, стан, дистанції бою, ремонт (п28.2: погоня обраним — у «Операціях»),
+  // картка на кожен перехоплювач: ангар, стан, ремонт (п28.2: погоня обраним — у «Операціях»),
   // модуль і «Призначити» (лише на базі). Рядок останнього переривання — над картками, як і досі.
   function renderFighter(): void {
     const party = deps.getParty();
@@ -468,18 +465,11 @@ export function createPanels(deps: PanelsDeps): Panels {
     if (air) forge.title = t('hangar.airHidden');
     forge.onclick = () => deps.openForge?.();
     box.appendChild(forge);
-    // аудит PR #523: сигналу вкладки на повітряний бій немає (дистанції — у середній колонці) — на початку
-    // бою картку того, хто б'ється, прокручено у видиму частину колонки (раз на бій)
-    const fighting = fighterInBattle(party.intercept);
-    const key = fighting === null ? null : fighting.id + ':' + String(party.intercept.activeProbeId);
-    if (key !== null && key !== shownBattle)
-      document.getElementById('fighter-card-' + fighting!.id)?.scrollIntoView?.({ block: 'nearest' }); // eslint-disable-line @typescript-eslint/no-unnecessary-condition -- п53.3: jsdom тестів не має scrollIntoView
-    shownBattle = key;
   }
 
   // п39.2 (ADR-0276 п. 2; рішення власника «Як на макеті · схвалюю»): картка «Ангара» — картинка перехоплювача
   // (п39.5: кадр Gemini з fighter-cards.png — готовий, а з HP нижче повного — пошкоджений), заголовок «№N · район», смуга HP по поділці на одиницю,
-  // стан одним рядком і всі дії: «✦ Перехопити» (до найближчого зонда, якого можна перехопити), дистанції бою, ремонт,
+  // стан одним рядком і всі дії: «✦ Перехопити» (до найближчого зонда, якого можна перехопити), ремонт,
   // модуль, «⇄» (повний опис — у підказці). id кнопок ремонту, модуля й призначення — ті самі, що до п39.2.
   function fighterCard(party: Party, f: Fighter): HTMLElement {
     const card = document.createElement('div');
