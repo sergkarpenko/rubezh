@@ -23,17 +23,48 @@ body::before {
     radial-gradient(760px 560px at 100% 0%, rgba(255, 46, 136, 0.11), transparent 70%),
     radial-gradient(1100px 700px at 50% 115%, rgba(80, 96, 255, 0.12), transparent 70%);
 }
+/* #1056: смуга під рядком стану встановленої гри — сторінка, що прокручується (телефон), не просвічує крізь рядок стану;
+   у браузері висота 0. Над шапкою (10), під вікнами (≥ 90) */
+body::after {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: env(safe-area-inset-top, 0px);
+  background: rgb(var(--nk-16));
+  z-index: 11;
+  pointer-events: none;
+}
+/* #1056 (рішення власника «А»): у бою на iPad і комп'ютері в шапці лише назва, «Журнал», «Меню» і «?» — час у бою
+   заморожено (кнопки часу вимкнені), чипи дублюють стрічку бою. Телефон (до 599 px, низький альбом) — без змін: там
+   шапка в бою прокручується за край (battle-phone.css) */
+@media (min-width: 600px) and (min-height: 481px), (min-width: 600px) and (orientation: portrait) {
+  body:has(#layout.in-battle) #topbar .chips,
+  body:has(#layout.in-battle) #btn-tick,
+  body:has(#layout.in-battle) #btn-event,
+  body:has(#layout.in-battle) #btn-day {
+    display: none;
+  }
+  /* назву вужчі за 1100 px вікна ховають заради кнопок часу (geo-view.css) — у бою їх немає, назва вміщується */
+  body:has(#layout.in-battle) #topbar h1 {
+    display: block;
+  }
+}
 /* ADR-0027: топбар — завжди видний; стан партії одним поглядом */
 header#topbar {
   display: flex;
   flex-wrap: wrap;
   gap: 12px 16px;
   align-items: center;
-  /* виріз чи рядок стану iOS у встановленій грі (black-translucent) — шапка під ним; у браузері env() = 0 */
-  padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px;
+  /* виріз чи рядок стану iOS у встановленій грі (black-translucent) — шапка під ним; у браузері env() = 0.
+     #1056: зона — полем зовні (margin), а не всередині: рамка й скло шапки починаються під рядком стану, а не під
+     ним (відгук власника 18.12, iPad); над шапкою — суцільна смуга body::after */
+  padding: 10px 16px;
+  margin-top: env(safe-area-inset-top, 0px);
   border-bottom: 1px solid rgb(var(--nk-28));
   position: sticky;
-  top: 0;
+  top: env(safe-area-inset-top, 0px);
   /* Т.124: шапка — скло над світінням тла */
   background: linear-gradient(180deg, rgb(var(--nk-19) / 0.9), rgb(var(--nk-16a) / 0.8));
   -webkit-backdrop-filter: blur(10px);

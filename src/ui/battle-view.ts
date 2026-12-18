@@ -4,11 +4,12 @@
 // липне), коли поле не все у вікні; кінець бою — до заголовка «Геосцени» з рядком «Наступний крок»,
 // лише якщо його не видно. Вікна, де бій і так у полі зору (сітка бою на комп'ютері), не прокручуються.
 
-// висота шапки, що накриває верх вікна: липка (`position: sticky`) — її висота, інакше 0
+// скільки верху вікна накриває шапка: липка (`position: sticky`) — до її низу (#1056: над нею ще поле рядка стану
+// env(safe-area-inset-top)), інакше 0
 function stickyTop(win: Window): number {
   const bar = win.document.getElementById('topbar');
   if (bar === null) return 0;
-  return win.getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect().height : 0;
+  return win.getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect().bottom : 0;
 }
 
 /** Викликати після перемикання фокусної зони: `inBattle` — щойно почався бій, інакше — щойно скінчився. */
