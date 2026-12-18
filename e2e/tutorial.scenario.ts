@@ -137,9 +137,9 @@ test('п41.7: тумблер «Навчання» вимкнено в «Нала
   expect(await cardKey(page)).toBe('tut-adv-lab');
   await page.locator('#btn-menu').click();
   await page.locator('#btn-menu-settings').click();
-  await expect(page.locator('#settings-tutorial')).toHaveText('Навчання: увімк');
+  await expect(page.locator('#settings-tutorial')).toHaveAttribute('aria-checked', 'true');
   await page.locator('#settings-tutorial').click();
-  await expect(page.locator('#settings-tutorial')).toHaveText('Навчання: вимк');
+  await expect(page.locator('#settings-tutorial')).toHaveAttribute('aria-checked', 'false');
   await page.locator('#settings-close').click();
   await expect(page.locator('#settings-dialog')).toBeHidden();
   expect(await cardKey(page), 'вимкнення тумблера ховає показану пораду').toBeNull();

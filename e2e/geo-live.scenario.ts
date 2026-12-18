@@ -205,11 +205,11 @@ async function sample(page: Page, ms: number, repaint = false): Promise<LiveLog>
 
 const spread = (xs: number[]): number => (xs.length === 0 ? 0 : Math.max(...xs) - Math.min(...xs));
 
-async function toggleAmbient(page: Page, label: string): Promise<void> {
+async function toggleAmbient(page: Page, on: boolean): Promise<void> {
   await page.locator('#btn-menu').click();
   await page.locator('#btn-menu-settings').click();
   await page.locator('#settings-ambient').click();
-  await expect(page.locator('#settings-ambient')).toHaveText(label);
+  await expect(page.locator('#settings-ambient')).toHaveAttribute('aria-checked', String(on)); // Т.603: тумблер — role="switch"
   await page.locator('#settings-close').click();
 }
 
@@ -249,12 +249,12 @@ test.describe('п42.5: 1366 × 768', () => {
     expect(Math.max(...log.breath), 'межа: непрозорість ≤ 0,75').toBeLessThanOrEqual(0.75 + 1e-6);
     expect(spread(log.breath), 'межа «дихає» — непрозорість змінюється').toBeGreaterThan(0.2);
     // тумблер «Анімація: вимк» — картина як є: ні вогнів, ні «дихання»
-    await toggleAmbient(page, 'Анімація: вимк');
+    await toggleAmbient(page, false);
     log = await sample(page, 1500, true);
     expect(log.frames, 'вимк: мапу перемальовано').toBeGreaterThan(0);
     expect(log.lights, 'вимк: вогнів немає').toEqual([]);
     expect(log.breath, 'вимк: межа не «дихає»').toEqual([]);
-    await toggleAmbient(page, 'Анімація: увімк');
+    await toggleAmbient(page, true);
     log = await sample(page, 1500);
     expect(log.lights.length, 'увімк: вогні знову').toBeGreaterThan(0);
     expect(log.breath.length, 'увімк: межа знову «дихає»').toBeGreaterThan(0);

@@ -1053,9 +1053,9 @@ test('сценарій приймання ADR-0030: партія → місія 
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await page.locator('#btn-start-settings').click();
     await page.locator('#settings-ambient').click();
-    await expect(page.locator('#settings-ambient')).toHaveText('Анімація: вимк');
+    await expect(page.locator('#settings-ambient')).toHaveAttribute('aria-checked', 'false');
     await page.locator('#settings-ambient').click();
-    await expect(page.locator('#settings-ambient')).toHaveText('Анімація: увімк');
+    await expect(page.locator('#settings-ambient')).toHaveAttribute('aria-checked', 'true');
     await page.locator('#settings-close').click();
     await page.waitForTimeout(1500);
     const frames = await page.evaluate(() => (window as unknown as { t58Frames: number }).t58Frames);
@@ -1657,8 +1657,8 @@ test('сценарій приймання ADR-0030: партія → місія 
           })
       );
     const ambientBtn = page.locator('#settings-ambient');
-    if ((await ambientBtn.textContent()) === 'Анімація: увімк') await ambientBtn.evaluate((b) => (b as HTMLButtonElement).click());
-    await expect(ambientBtn).toHaveText('Анімація: вимк');
+    if ((await ambientBtn.getAttribute('aria-checked')) === 'true') await ambientBtn.evaluate((b) => (b as HTMLButtonElement).click());
+    await expect(ambientBtn).toHaveAttribute('aria-checked', 'false');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const scan = await scanTick();
     await page.emulateMedia({ reducedMotion: null });
@@ -1668,7 +1668,7 @@ test('сценарій приймання ADR-0030: партія → місія 
     mirror.tick();
     await expect(clock).toHaveText(mirror.clock());
     await ambientBtn.evaluate((b) => (b as HTMLButtonElement).click()); // тумблер — як був
-    await expect(ambientBtn).toHaveText('Анімація: увімк');
+    await expect(ambientBtn).toHaveAttribute('aria-checked', 'true');
     expect(scan.n, 'Т.144: спокійний скан-радар грає ' + JSON.stringify(scan)).toBeGreaterThan(3);
     expect(scan.last, 'Т.144: спокійний скан-радар коротший за повний ' + JSON.stringify({ scan, full })).toBeLessThan(full.last * 0.8);
     // Т.43: «+1 доба» зупиняється на виявленні й приземленні зонда, «До події» —
@@ -1970,7 +1970,7 @@ test('Т.61: екран перемоги і рядок-пояснення ста
     // Т.145 (рішення власника «А»): рядок-пояснення під тумблером лише за «менше руху»; підпис кнопки — вибір гравця
     const note = page.locator('#settings-motion-note');
     await page.locator('#btn-start-settings').click();
-    await expect(page.locator('#settings-ambient')).toHaveText('Анімація: увімк');
+    await expect(page.locator('#settings-ambient')).toHaveAttribute('aria-checked', 'true');
     await expect(note).toBeVisible();
     await expect(note).toHaveText('Увімкнено системне «менше руху»: живі ефекти вимкнено, анімації бою — спокійні.');
     await page.emulateMedia({ reducedMotion: null });

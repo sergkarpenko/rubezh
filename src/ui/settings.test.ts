@@ -104,7 +104,11 @@ describe('П12.3: вікно «Налаштування» — відкриття
     expect(visible('settings-dialog')).toBe(true);
     expect(settings.isOpen()).toBe(true);
     expect($('settings-dialog').textContent).toContain('Налаштування');
-    expect(btn('settings-sound').textContent).toBe('Звук: увімк'); // підпис мігрував з топбара
+    expect(btn('settings-sound').getAttribute('aria-checked')).toBe('true'); // підпис мігрував з топбара
+    // Т.603 (рішення власника «А»): тумблер — role="switch" з назвою без «: увімк» і доріжкою (стан — aria-checked)
+    expect(btn('settings-sound').getAttribute('role')).toBe('switch');
+    expect(btn('settings-sound').textContent).toBe('Звук');
+    expect(btn('settings-sound').querySelector('.settings-switch-track')?.getAttribute('aria-hidden')).toBe('true');
     settings.close();
     expect(visible('settings-dialog')).toBe(false);
     expect(settings.isOpen()).toBe(false);
@@ -127,9 +131,9 @@ describe('П12.3: вікно «Налаштування» — відкриття
     settings.open();
     btn('settings-sound').click();
     expect(toggle).toHaveBeenCalledTimes(1); // єдине джерело стану — аудіо-модуль
-    expect(btn('settings-sound').textContent).toBe('Звук: вимк');
+    expect(btn('settings-sound').getAttribute('aria-checked')).toBe('false');
     btn('settings-sound').click();
-    expect(btn('settings-sound').textContent).toBe('Звук: увімк');
+    expect(btn('settings-sound').getAttribute('aria-checked')).toBe('true');
     settings.close();
   });
 
@@ -137,11 +141,11 @@ describe('П12.3: вікно «Налаштування» — відкриття
     const sound = mockSound(false);
     const settings = createSettings({ sound, ambient: mockAmbient(true) });
     settings.open();
-    expect(btn('settings-sound').textContent).toBe('Звук: вимк');
+    expect(btn('settings-sound').getAttribute('aria-checked')).toBe('false');
     settings.close();
     sound.set(true); // стан змінили поза вікном
     settings.open();
-    expect(btn('settings-sound').textContent).toBe('Звук: увімк');
+    expect(btn('settings-sound').getAttribute('aria-checked')).toBe('true');
   });
 
   it('відкриття/тумблер/закриття — без rAF-анімацій (0 викликів, ADR-0029)', () => {
@@ -161,15 +165,15 @@ describe('П12.3: персист поза сейвом і фолбек rubezh.so
     const s1 = createSound({ makeContext: () => null }); // типова фабрика (browserStore)
     const w1 = createSettings({ sound: s1, ambient: mockAmbient(true) });
     w1.open();
-    expect(btn('settings-sound').textContent).toBe('Звук: вимк');
+    expect(btn('settings-sound').getAttribute('aria-checked')).toBe('false');
     btn('settings-sound').click(); // увімкнули — одразу в localStorage
     expect(localStorage.getItem(SOUND_KEY)).toBe('1');
-    expect(btn('settings-sound').textContent).toBe('Звук: увімк');
+    expect(btn('settings-sound').getAttribute('aria-checked')).toBe('true');
     // «нова сесія браузера»: свіжі звук і вікно читають той самий ключ
     const s2 = createSound({ makeContext: () => null });
     const w2 = createSettings({ sound: s2, ambient: mockAmbient(true) });
     w2.open();
-    expect(btn('settings-sound').textContent).toBe('Звук: увімк');
+    expect(btn('settings-sound').getAttribute('aria-checked')).toBe('true');
   });
 
   it('фолбек-міграція rubezh.sound: вибір користувача не губиться, дублікат прибирається', () => {
@@ -177,18 +181,18 @@ describe('П12.3: персист поза сейвом і фолбек rubezh.so
     const s = createSound({ makeContext: () => null });
     const w = createSettings({ sound: s, ambient: mockAmbient(true) });
     w.open();
-    expect(btn('settings-sound').textContent).toBe('Звук: вимк'); // фолбек прочитано
+    expect(btn('settings-sound').getAttribute('aria-checked')).toBe('false'); // фолбек прочитано
     expect(s.enabled()).toBe(false);
     btn('settings-sound').click(); // перший запис мігрує у новий формат
     expect(localStorage.getItem(SOUND_KEY)).toBe('1');
     expect(localStorage.getItem('rubezh.sound')).toBeNull(); // старий ключ не лишається
-    expect(btn('settings-sound').textContent).toBe('Звук: увімк');
+    expect(btn('settings-sound').getAttribute('aria-checked')).toBe('true');
   });
 
   it('дефолт: обидва ключі відсутні — звук увімкнено', () => {
     const s = createSound({ makeContext: () => null });
     createSettings({ sound: s, ambient: mockAmbient(true) }).open();
-    expect(btn('settings-sound').textContent).toBe('Звук: увімк');
+    expect(btn('settings-sound').getAttribute('aria-checked')).toBe('true');
   });
 
   it('зламане сховище — тихо: вікно працює, винятків нема (ADR-0059)', () => {
@@ -197,7 +201,7 @@ describe('П12.3: персист поза сейвом і фолбек rubezh.so
     expect(() => w.open()).not.toThrow();
     expect(visible('settings-dialog')).toBe(true);
     expect(() => btn('settings-sound').click()).not.toThrow();
-    expect(btn('settings-sound').textContent).toBe('Звук: вимк'); // у сесії тумблер працює
+    expect(btn('settings-sound').getAttribute('aria-checked')).toBe('false'); // у сесії тумблер працює
     expect(() => w.close()).not.toThrow();
     expect(visible('settings-dialog')).toBe(false);
   });
@@ -208,37 +212,37 @@ describe('П14.8 (ADR-0073): секція «Анімація» — тумбле�
     const ambient = ambientNoRaf(); // справжній модуль — єдине джерело стану
     const settings = createSettings({ sound: mockSound(true), ambient });
     settings.open();
-    expect(btn('settings-ambient').textContent).toBe('Анімація: увімк');
+    expect(btn('settings-ambient').getAttribute('aria-checked')).toBe('true');
     expect(ambient.enabled()).toBe(true); // дефолт — увімкнено (ADR-0073 п.3)
     btn('settings-ambient').click();
     expect(ambient.enabled()).toBe(false); // стан змінив ambient-модуль, не вікно
     expect(localStorage.getItem(AMBIENT_KEY)).toBe('0'); // одразу в localStorage поза сейвом (ADR-0026)
-    expect(btn('settings-ambient').textContent).toBe('Анімація: вимк');
+    expect(btn('settings-ambient').getAttribute('aria-checked')).toBe('false');
     btn('settings-ambient').click();
     expect(localStorage.getItem(AMBIENT_KEY)).toBe('1');
-    expect(btn('settings-ambient').textContent).toBe('Анімація: увімк');
+    expect(btn('settings-ambient').getAttribute('aria-checked')).toBe('true');
   });
 
   it('персист між сесіями: минула сесія вимкнула — нова читає «0» (без перезапуску гри)', () => {
     localStorage.setItem(AMBIENT_KEY, '0');
     const w1 = createSettings({ sound: mockSound(true), ambient: ambientNoRaf() });
     w1.open();
-    expect(btn('settings-ambient').textContent).toBe('Анімація: вимк'); // вибір користувача пережив сесію
+    expect(btn('settings-ambient').getAttribute('aria-checked')).toBe('false'); // вибір користувача пережив сесію
     // «нова сесія» з тим самим сховищем
     const w2 = createSettings({ sound: mockSound(true), ambient: ambientNoRaf() });
     w2.open();
-    expect(btn('settings-ambient').textContent).toBe('Анімація: вимк');
+    expect(btn('settings-ambient').getAttribute('aria-checked')).toBe('false');
   });
 
   it('render(): зовнішня зміна стану ambient відображається при наступному open', () => {
     const ambient = mockAmbient(false);
     const settings = createSettings({ sound: mockSound(true), ambient });
     settings.open();
-    expect(btn('settings-ambient').textContent).toBe('Анімація: вимк');
+    expect(btn('settings-ambient').getAttribute('aria-checked')).toBe('false');
     settings.close();
     ambient.set(true); // стан змінили поза вікном (toggle у ambient-модулі)
     settings.open();
-    expect(btn('settings-ambient').textContent).toBe('Анімація: увімк');
+    expect(btn('settings-ambient').getAttribute('aria-checked')).toBe('true');
   });
 
   it('зламане сховище — тихо: вікно працює, винятків нема (контракт ADR-0059)', () => {
@@ -246,7 +250,7 @@ describe('П14.8 (ADR-0073): секція «Анімація» — тумбле�
     const w = createSettings({ sound: mockSound(true), ambient });
     expect(() => w.open()).not.toThrow();
     expect(() => btn('settings-ambient').click()).not.toThrow();
-    expect(btn('settings-ambient').textContent).toBe('Анімація: вимк'); // у сесії тумблер працює
+    expect(btn('settings-ambient').getAttribute('aria-checked')).toBe('false'); // у сесії тумблер працює
   });
 
   it('вікно (відкриття/звук/закриття) — без rAF-анімацій; ambient-цикл не стартує без партії', () => {
@@ -282,7 +286,7 @@ describe('Т.145: рядок-пояснення під тумблером «Ан
     expect(note().classList.contains('hidden')).toBe(false);
     expect(note().textContent).toBe(MOTION_NOTE);
     expect(MOTION_NOTE).toBe('Увімкнено системне «менше руху»: живі ефекти вимкнено, анімації бою — спокійні.');
-    expect(btn('settings-ambient').textContent).toBe('Анімація: увімк');
+    expect(btn('settings-ambient').getAttribute('aria-checked')).toBe('true');
   });
 
   it('без «менше руху» і без залежності — рядка не видно', () => {
@@ -300,7 +304,7 @@ describe('Т.145: рядок-пояснення під тумблером «Ан
     reduce = true;
     settings.render();
     expect(note().classList.contains('hidden')).toBe(false);
-    expect(btn('settings-ambient').textContent).toBe('Анімація: вимк');
+    expect(btn('settings-ambient').getAttribute('aria-checked')).toBe('false');
     reduce = false;
     settings.render();
     expect(note().classList.contains('hidden')).toBe(true);
@@ -330,10 +334,10 @@ describe('п24.5: тумблер «Навчання» у «Налаштуван�
     expect([...document.querySelectorAll('#settings-dialog h3')].find((h) => h.textContent === 'Навчання')?.getAttribute('title')).toBe(
       TUTORIAL_NOTE
     );
-    expect(btn('settings-tutorial').textContent).toBe('Навчання: увімк');
+    expect(btn('settings-tutorial').getAttribute('aria-checked')).toBe('true');
     btn('settings-tutorial').click();
     expect(tut.on).toBe(false);
-    expect(btn('settings-tutorial').textContent).toBe('Навчання: вимк');
+    expect(btn('settings-tutorial').getAttribute('aria-checked')).toBe('false');
   });
 });
 
@@ -347,14 +351,14 @@ describe('п27.5: тумблер «Музика» у «Налаштування�
     const settings = createSettings({ sound: mockSound(false), ambient: mockAmbient(true), music });
     settings.open();
     expect(btn('settings-sound').nextElementSibling).toBe(btn('settings-music'));
-    expect(btn('settings-music').textContent).toBe('Музика: увімк');
+    expect(btn('settings-music').getAttribute('aria-checked')).toBe('true');
     btn('settings-music').click();
     expect(toggle).toHaveBeenCalledTimes(1);
-    expect(btn('settings-music').textContent).toBe('Музика: вимк');
-    expect(btn('settings-sound').textContent).toBe('Звук: вимк'); // «Звук» — окремий тумблер, не змінився
+    expect(btn('settings-music').getAttribute('aria-checked')).toBe('false');
+    expect(btn('settings-sound').getAttribute('aria-checked')).toBe('false'); // «Звук» — окремий тумблер, не змінився
     music.set(true);
     settings.render();
-    expect(btn('settings-music').textContent).toBe('Музика: увімк');
+    expect(btn('settings-music').getAttribute('aria-checked')).toBe('true');
     settings.close();
   });
 });
@@ -369,11 +373,11 @@ describe('п61.3: тумблер «Репліки» у «Налаштуванн�
     const settings = createSettings({ sound: mockSound(true), ambient: mockAmbient(true), barks });
     settings.open();
     expect(btn('settings-ambient').nextElementSibling).toBe(btn('settings-barks'));
-    expect(btn('settings-barks').textContent).toBe('Репліки: увімк');
+    expect(btn('settings-barks').getAttribute('aria-checked')).toBe('true');
     btn('settings-barks').click();
     expect(toggle).toHaveBeenCalledTimes(1);
-    expect(btn('settings-barks').textContent).toBe('Репліки: вимк');
-    expect(btn('settings-ambient').textContent).toBe('Анімація: увімк');
+    expect(btn('settings-barks').getAttribute('aria-checked')).toBe('false');
+    expect(btn('settings-ambient').getAttribute('aria-checked')).toBe('true');
     settings.close();
   });
 });
