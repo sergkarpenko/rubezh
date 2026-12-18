@@ -1546,6 +1546,9 @@ describePage('П7.4: винищувач — запуск → бій → пошк
     return null;
   };
 
+  const inAir = (): boolean => !$('air-field').classList.contains('hidden') && $('air-done').classList.contains('hidden');
+  const airOver = (): boolean => !$('air-field').classList.contains('hidden') && !$('air-done').classList.contains('hidden');
+
   it('критичний флоу: перехоплення → бій → пошкодження → ремонт (−50) → знову боєготовий', () => {
     startParty();
     expect(fighterText()).toContain('боєготовий');
@@ -1556,11 +1559,15 @@ describePage('П7.4: винищувач — запуск → бій → пошк
     let rounds = 0;
     let guard = 0;
     while (guard++ < 6000) {
-      if (fighterText().includes('Бій із зондом')) {
+      // п62.2 (ADR-0322): бій — на полі перехоплення; після кінця — «На мапу»
+      if (airOver()) {
+        btn('btn-air-close').click();
+        continue;
+      }
+      if (inAir()) {
         if (battleMoney < 0) battleMoney = Number($('money').textContent);
-        const choice = document.querySelector<HTMLButtonElement>('button.intercept-range[data-choice="впритул"]');
-        if (!choice) break; // бій завершився попереднім кліком
-        choice.click();
+        btn('btn-air-close').click(); // поки бій іде, поле не закривається
+        document.querySelector<HTMLButtonElement>('#air-field button.intercept-range[data-choice="впритул"]')!.click();
         rounds++;
         continue;
       }
@@ -1619,15 +1626,16 @@ describePage('П7.5: повітряний бій — контекст-стріч
     }
     return null;
   };
+  const inAir = (): boolean => !$('air-field').classList.contains('hidden') && $('air-done').classList.contains('hidden');
   // Погоня/бій: клікаємо «Перехопити» при нагоді, тікаємо час до бою; guard — страховка від зависання.
   const pursueBattle = (maxTicks = 200): boolean => {
     for (let i = 0; i < maxTicks; i++) {
-      if (fighterText().includes('Бій із зондом')) return true;
+      if (inAir()) return true;
       const b = interceptBtn();
       if (b) b.click();
       btn('btn-tick').click();
     }
-    return fighterText().includes('Бій із зондом');
+    return inAir();
   };
 
   it('контекст-стрічка прихована на геосцені, видима в погоню/бій, ховається після бою', () => {
@@ -1640,7 +1648,7 @@ describePage('П7.5: повітряний бій — контекст-стріч
       const b = interceptBtn();
       if (b) {
         b.click();
-        launched = fighterText().includes('погоня') || fighterText().includes('Бій із зондом');
+        launched = fighterText().includes('погоня') || inAir();
       }
       if (!launched) btn('btn-tick').click();
     }
@@ -1651,28 +1659,33 @@ describePage('П7.5: повітряний бій — контекст-стріч
     expect($('ictx-target').textContent).not.toBe('—');
     // збереження вимкнене в повітряному бою (ADR-0026, патерн П6.3)
     expect(btn('btn-save-1').disabled).toBe(true);
-    // бій: раунд і HP обох сторін
+    // бій — на полі перехоплення (п62.2, ADR-0322 п. 4): раунд і HP обох сторін; стрічка — лише для погоні
     expect(pursueBattle()).toBe(true);
-    expect($('ictx-round').textContent).toMatch(/^\d+$/);
-    expect($('ictx-fighter').textContent).toContain('HP 4/4');
-    expect($('ictx-probe').textContent).toMatch(/HP \d+/);
+    expect($('ictx').classList.contains('hidden')).toBe(true);
+    expect($('air-round').textContent).toMatch(/^раунд \d+$/);
+    expect($('air-fighter-hp').textContent).toContain('HP 4/4');
+    expect($('air-probe-hp').textContent).toMatch(/HP \d+/);
     // Т.16: у бою час геосцени заморожено — кнопки вимкнені, а обробники
     // (виклик в обхід disabled) не рухають ні годинника, ні зондів, ні фінансів
     expect(btn('btn-tick').disabled).toBe(true);
     expect(btn('btn-day').disabled).toBe(true);
-    const frozen = (): string[] => [$('clock').textContent, $('ops').textContent, $('money').textContent, $('ictx').textContent];
+    const frozen = (): string[] => [$('clock').textContent, $('ops').textContent, $('money').textContent, $('air-field').textContent];
     const before = frozen();
     btn('btn-tick').onclick!(new MouseEvent('click') as PointerEvent);
     btn('btn-day').onclick!(new MouseEvent('click') as PointerEvent);
     expect(frozen()).toEqual(before);
-    // доводимо бій до результату — стрічка ховається, збереження повертається
+    // доводимо бій до результату — поле показує рядок результату, час стоїть до «На мапу»
     let guard = 0;
-    while (guard++ < 6000 && fighterText().includes('Бій із зондом')) {
-      const choice = document.querySelector<HTMLButtonElement>('button.intercept-range[data-choice="впритул"]');
+    while (guard++ < 6000 && inAir()) {
+      const choice = document.querySelector<HTMLButtonElement>('#air-field button.intercept-range[data-choice="впритул"]');
       if (!choice || choice.disabled) break;
       choice.click();
     }
-    expect(fighterText()).not.toContain('Бій із зондом');
+    expect(inAir()).toBe(false);
+    expect($('air-result').textContent).not.toBe('');
+    expect(btn('btn-tick').disabled).toBe(true);
+    btn('btn-air-close').click();
+    expect($('air-field').classList.contains('hidden')).toBe(true);
     expect($('ictx').classList.contains('hidden')).toBe(true);
     expect(btn('btn-save-1').disabled).toBe(false);
     expect(btn('btn-tick').disabled).toBe(false); // Т.16: бій завершено — час знову йде

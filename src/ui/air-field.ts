@@ -1,0 +1,242 @@
+// src/ui/air-field.ts — поле перехоплення (п62.2, Т.607, ADR-0322): повітряний бій — окреме вікно поверх геосцени.
+// Каркас: відкриття само, коли є машина в бою (`fighterInBattle`, і після завантаження сейва в бою), закриття лише
+// після кінця бою кнопкою «На мапу» чи Esc, шкала дистанції, чотири дії з шансом за званням пілота (`pilotOdds`),
+// рядок результату (`aria-live`), клавіші 1–3 і 0. Поле — шар відображення: стан читається з `InterceptState` і
+// журналу `intercept.log`, хід — той самий `interceptRound` ядра; ні `Math.random()`, ні `state.rng`, ні годинника.
+// Малювання машин і тла — п62.3, ефекти раунду — п62.4, звук і репліки — п62.5.
+
+import {
+  PROBE_INTERCEPT_HP,
+  RANGE_PROFILES,
+  fighterInBattle,
+  fighterMaxHp,
+  interceptRound,
+  pilotOdds,
+  pilotRank,
+  type InterceptChoice,
+  type InterceptEvent,
+  type InterceptRange,
+} from '../core/intercept';
+import type { GeoEvent, ProbeKind } from '../core/geo';
+import type { Party } from '../core/save';
+import { el } from './dom';
+import { t } from './i18n';
+import { rangeName } from './fighter-texts';
+import { probeKindText, callsignText } from './core-names';
+import { pilotStarsText } from './pilot';
+import { probeNo } from './text';
+import { errorText } from './rule-text';
+
+const AIR_RANGES: readonly InterceptRange[] = ['далека', 'середня', 'впритул'];
+const CHOICES: readonly InterceptChoice[] = [...AIR_RANGES, 'відступ'];
+// клавіші поля (ADR-0322 п. 4): 1–3 — дистанції, 0 — відступ
+const KEY_CHOICE: Record<string, InterceptChoice> = { '1': 'далека', '2': 'середня', '3': 'впритул', '0': 'відступ' };
+
+export type AirResult = 'shot' | 'retreat' | 'damaged' | 'lost';
+const RESULT_KEY = { retreat: 'air.res.retreat', damaged: 'air.res.damaged', lost: 'air.res.lost' } as const;
+
+// Що показує поле: машина й пілот, зонд, раунд, відстань (вибір останнього раунду бою; до першого — «далека»),
+// шанси влучання машини за званням пілота і результат (null — бій іде).
+export interface AirFieldView {
+  fighterId: number;
+  callsign: string;
+  rank: number;
+  fighterHp: number;
+  fighterMax: number;
+  probeId: string;
+  probeKind: ProbeKind | null; // зонд зник з радара — тип невідомий
+  probeHp: number;
+  probeMax: number | null;
+  round: number;
+  range: InterceptRange;
+  odds: Record<InterceptRange, number>; // 0..1
+  result: AirResult | null;
+}
+
+// Події бою машини `id`: від її останнього `intercept_engage` до кінця журналу. З однією машиною події без тегу
+// (ядро ставить `fighter` лише з двох машин, п19.3).
+function battleEvents(p: Party, id: number): InterceptEvent[] | null {
+  const log = p.intercept.log;
+  const mine = (e: InterceptEvent): boolean => e.fighter === undefined || e.fighter === id;
+  for (let i = log.length - 1; i >= 0; i--) {
+    if (log[i].type === 'intercept_engage' && mine(log[i])) return log.slice(i).filter(mine);
+  }
+  return null;
+}
+
+function resultOf(events: readonly InterceptEvent[]): AirResult | null {
+  for (let i = events.length - 1; i >= 0; i--) {
+    const e = events[i];
+    if (e.type === 'probe_shot_down') return 'shot';
+    if (e.type === 'intercept_break_off') return 'retreat';
+    if (e.type === 'intercept_aborted') return e.reason === 'probe_lost' ? 'lost' : 'damaged';
+  }
+  return null;
+}
+
+// Чиста функція: стан поля для машини `id` з партії й журналу перехоплень; null — у машини не було бою.
+export function airFieldView(p: Party, id: number): AirFieldView | null {
+  const f = p.intercept.fighters.find((x) => x.id === id);
+  if (f === undefined) return null;
+  // машина в бою без `intercept_engage` у журналі (стан зібрано в обхід погоні) — зонд і раунд зі стану ядра:
+  // поле відкривається завжди, коли час стоїть через бій
+  const inFight = f.status === 'бій' && p.intercept.activeProbeId !== null;
+  const events = battleEvents(p, id) ?? (inFight ? [] : null);
+  if (events === null) return null;
+  const probeId =
+    events.length > 0 ? (events[0] as Extract<InterceptEvent, { type: 'intercept_engage' }>).probeId : p.intercept.activeProbeId!;
+  let round = events.length > 0 ? 0 : p.intercept.round;
+  let range: InterceptRange = 'далека';
+  for (const e of events) {
+    if (e.type !== 'intercept_round') continue;
+    round = e.round;
+    if (e.choice !== 'відступ') range = e.choice;
+  }
+  const probe = p.geo.probes.find((u) => u.id === probeId);
+  const rank = pilotRank(f.pilot.downed);
+  const odds = { далека: 0, середня: 0, впритул: 0 };
+  for (const r of AIR_RANGES) odds[r] = pilotOdds(RANGE_PROFILES[r], rank).fighterHitChance;
+  return {
+    fighterId: id,
+    callsign: f.pilot.callsign,
+    rank,
+    fighterHp: f.hp,
+    fighterMax: fighterMaxHp(f),
+    probeId,
+    probeKind: probe?.kind ?? null,
+    probeHp: p.intercept.probeHp[probeId] ?? 0,
+    probeMax: probe ? PROBE_INTERCEPT_HP[probe.kind] : null,
+    round,
+    range,
+    odds,
+    result: f.status === 'бій' ? null : resultOf(events),
+  };
+}
+
+export interface AirFieldDeps {
+  getParty(): Party | null; // партія на екрані гри; null — стартовий екран
+  hiddenUnder(): boolean; // бій загону — поле чекає під ним
+  blocked(): boolean; // інше вікно поверх поля — кнопки й клавіші не діють
+  journal(text: string, cls: string): void;
+  renderAll(): void; // після «На мапу» — і відкладені кадри мапи (політ до ангара)
+}
+
+export interface AirField {
+  render(): void;
+  isOpen(): boolean; // поле показане чи чекає під боєм загону
+  // кадри мапи цього бою (ADR-0322 п. 8): трасери й збиття — лише на полі ('drop'), політ до ангара — після
+  // «На мапу» ('defer'); null — подія не цього поля
+  hold(e: GeoEvent): 'drop' | 'defer' | null;
+  onKey(ev: KeyboardEvent): void;
+}
+
+export function createAirField(deps: AirFieldDeps): AirField {
+  const box = el('air-field');
+  let openId: number | null = null;
+  let openParty: Party | null = null;
+
+  const visible = (): boolean => !box.classList.contains('hidden');
+
+  function close(): void {
+    const p = deps.getParty();
+    if (p === null || openId === null || fighterInBattle(p.intercept) !== null) return;
+    openId = null;
+    openParty = null;
+    box.classList.add('hidden');
+    deps.renderAll();
+  }
+
+  function choose(c: InterceptChoice): void {
+    const p = deps.getParty();
+    if (p === null || deps.blocked() || fighterInBattle(p.intercept) === null) return;
+    try {
+      interceptRound(p.intercept, p.geo, c, p.econ, p.campaign.preset, p.roster, p.campaign.regions);
+    } catch (e) {
+      deps.journal('✗ ' + errorText(e), 'lose');
+    }
+    deps.renderAll();
+  }
+
+  el<HTMLButtonElement>('btn-air-close').onclick = close;
+  const acts = el('air-actions');
+  const buttons = CHOICES.map((c) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'intercept-range';
+    b.dataset.choice = c;
+    b.onclick = () => choose(c);
+    acts.appendChild(b);
+    return b;
+  });
+
+  function paint(v: AirFieldView): void {
+    const kind = v.probeKind === null ? '' : probeKindText(v.probeKind) + ' ';
+    el('air-title').textContent = t('air.title', { probe: kind + probeNo(v.probeId) });
+    el('air-round').textContent = t('air.round', { n: v.round });
+    for (const s of el('air-scale').querySelectorAll<HTMLElement>('[data-range]')) {
+      s.classList.toggle('on', s.dataset.range === v.range);
+      s.textContent = rangeName(s.dataset.range as InterceptRange);
+    }
+    el('air-stage').dataset.range = v.range;
+    el('air-pilot').textContent = t('shell.quoted', { s: callsignText(v.callsign) }) + ' ' + pilotStarsText(v.rank);
+    el('air-fighter-hp').textContent = 'HP ' + v.fighterHp + '/' + v.fighterMax;
+    el('air-probe').textContent = kind + probeNo(v.probeId);
+    el('air-probe-hp').textContent = 'HP ' + v.probeHp + (v.probeMax === null ? '' : '/' + v.probeMax);
+    const over = v.result !== null;
+    const off = over || deps.blocked();
+    for (const b of buttons) {
+      const c = b.dataset.choice as InterceptChoice;
+      const name = rangeName(c);
+      const label = name.charAt(0).toUpperCase() + name.slice(1);
+      b.textContent = c === 'відступ' ? label : t('air.btn', { range: label, p: Math.round(v.odds[c] * 100) });
+      b.disabled = off;
+    }
+    acts.classList.toggle('hidden', over);
+    const res = el('air-result');
+    const text = v.result === null ? '' : v.result === 'shot' ? t('air.res.shot', { no: probeNo(v.probeId) }) : t(RESULT_KEY[v.result]);
+    if (res.textContent !== text) res.textContent = text;
+    el('air-done').classList.toggle('hidden', !over);
+    el('btn-air-close').textContent = t('air.toMap');
+    el<HTMLButtonElement>('btn-air-close').disabled = !over;
+  }
+
+  function render(): void {
+    const p = deps.getParty();
+    if (p !== openParty) openId = null; // нова партія чи сейв — поле попередньої не тримаємо
+    openParty = p;
+    const fighting = p === null ? null : fighterInBattle(p.intercept);
+    if (fighting !== null) openId = fighting.id;
+    const v = p === null || openId === null ? null : airFieldView(p, openId);
+    if (v === null) {
+      openId = null;
+      box.classList.add('hidden');
+      return;
+    }
+    const wasHidden = !visible();
+    box.classList.toggle('hidden', deps.hiddenUnder());
+    paint(v);
+    if (wasHidden && visible()) (buttons.find((b) => !b.disabled) ?? el('btn-air-close')).focus();
+    else if (v.result !== null && visible() && box.contains(document.activeElement) && document.activeElement !== el('btn-air-close'))
+      el('btn-air-close').focus();
+  }
+
+  function onKey(ev: KeyboardEvent): void {
+    if (!visible() || deps.blocked() || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    const c = KEY_CHOICE[ev.key] as InterceptChoice | undefined;
+    if (c === undefined) return;
+    ev.preventDefault();
+    const b = buttons[CHOICES.indexOf(c)];
+    if (!b.disabled) b.click();
+  }
+
+  function hold(e: GeoEvent): 'drop' | 'defer' | null {
+    if (openId === null) return null;
+    const f = (e as { fighter?: number }).fighter;
+    if (f !== undefined && f !== openId) return null;
+    if (e.type === 'intercept_round' || e.type === 'probe_shot_down') return 'drop';
+    if (e.type === 'fighter_returned') return 'defer';
+    return null;
+  }
+
+  return { render, isOpen: () => openId !== null, hold, onKey };
+}

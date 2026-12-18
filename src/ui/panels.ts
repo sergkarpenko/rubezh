@@ -18,12 +18,10 @@ import {
   FIGHTER_REPAIR_COST,
   GUN_MODULE_DAMAGE,
   MAX_FIGHTERS,
-  RANGE_PROFILES,
   assignFighter,
   startIntercept,
   hangarPos,
   fighterInBattle,
-  interceptRound,
   repairRisksBankruptcy,
   startRepair,
   type Fighter,
@@ -86,7 +84,7 @@ import { renderEndScreens, renderGoalPanel, renderThreatChip } from './campaign-
 import { hoursText, probeNo, regionName, ticksText } from './text';
 import { t } from './i18n';
 import { errorText } from './rule-text';
-import { fighterBtnId, fighterStatus, fighterWhere, rangeName } from './fighter-texts';
+import { fighterBtnId, fighterStatus, fighterWhere } from './fighter-texts';
 import { REGION_BREATH_TRUST, type AmbientGeoLights, type AmbientGeoScene, type AmbientRegionEdge } from './ambient';
 
 // п20.5: ширина іконки зброї в ростері, CSS px (42 × 14)
@@ -177,6 +175,7 @@ export interface PanelsDeps {
   getParty(): Party;
   inBattle(): boolean; // тактичний бій триває (час геосцени заморожено, ADR-0026)
   isGameOver(): boolean; // банкрутство (ADR-0021)
+  airFieldOpen?(): boolean; // п62.2: поле перехоплення відкрите (і з результатом бою) — час стоїть
   journal(text: string, cls?: string, cat?: LogCat): void;
   renderAll(): void;
   launchMission(probeId: string): void;
@@ -337,7 +336,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     if (flyer !== null) drawFighterSprite(ctx, { cx: flyer.cx, cy: flyer.cy }); // п59.4: політ і виліт загону — над хвостом
 
     el('clock').textContent = clockText(party.geo);
-    const busy = deps.inBattle() || inAirCombat(party);
+    const busy = deps.inBattle() || inAirCombat(party) || deps.airFieldOpen?.() === true; // п62.2: і поле з результатом
     el<HTMLButtonElement>('btn-tick').disabled = busy || deps.isGameOver();
     el<HTMLButtonElement>('btn-day').disabled = busy || deps.isGameOver();
     el<HTMLButtonElement>('btn-event').disabled = busy || deps.isGameOver(); // Т.43
@@ -396,7 +395,9 @@ export function createPanels(deps: PanelsDeps): Panels {
   // під час погоні/бою (на базі/ремонті джерело правди — панель «Винищувач» у колонці стану).
   function renderInterceptCtx(): void {
     const party = deps.getParty();
-    const f = activeFighter(party); // п19.4: той, хто в бою, інакше перший у погоні
+    // п62.2 (ADR-0322 п. 4): повітряний бій — на полі перехоплення, стрічка — лише для погоні
+    const air = inAirCombat(party) || deps.airFieldOpen?.() === true;
+    const f = air ? null : (party.intercept.fighters.find((x) => x.status === 'погоня') ?? null);
     el('ictx').classList.toggle('hidden', f === null);
     if (f === null) return;
     el('ictx-target').textContent = f.targetId == null ? '—' : probeNo(f.targetId); // Т.218: «№N»
@@ -529,7 +530,6 @@ export function createPanels(deps: PanelsDeps): Panels {
     card.appendChild(body);
     const acts = document.createElement('div');
     acts.className = 'fc-actions';
-    if (f.status === 'бій') renderRanges(party, acts);
     renderChase(party, f, acts);
     if (f.status === 'на базі' && hurt) renderRepair(party, f, acts);
     if (f.status === 'на базі') renderAssign(party, f, acts);
@@ -571,40 +571,6 @@ export function createPanels(deps: PanelsDeps): Panels {
       deps.renderAll();
     };
     box.appendChild(b);
-  }
-
-  // П7.4: дистанції повітряного бою — у картці того, хто в бою (бій одночасно — один, ADR-0161).
-  function renderRanges(party: Party, box: HTMLElement): void {
-    const probe = party.geo.probes.find((u) => u.id === party.intercept.activeProbeId);
-    const ctx = document.createElement('div');
-    ctx.className = 'meta';
-    ctx.style.marginBottom = '4px';
-    ctx.textContent = t('air.fight', {
-      no: probe ? probeNo(probe.id) : '?',
-      round: party.intercept.round,
-      hp: probe ? party.intercept.probeHp[probe.id] : '?',
-    });
-    box.appendChild(ctx);
-    const row = document.createElement('div');
-    row.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:4px'; // п19.4: дві в ряд
-    for (const c of ['далека', 'середня', 'впритул', 'відступ'] as const) {
-      const b = document.createElement('button');
-      b.className = 'intercept-range';
-      b.dataset.choice = c;
-      b.textContent =
-        rangeName(c) + (c !== 'відступ' ? ' (~' + t('shell.pct', { n: Math.round(RANGE_PROFILES[c].fighterHitChance * 100) }) + ')' : '');
-      b.disabled = deps.inBattle();
-      b.onclick = () => {
-        try {
-          interceptRound(party.intercept, party.geo, c, party.econ, party.campaign.preset, party.roster, party.campaign.regions);
-        } catch (e) {
-          deps.journal('✗ ' + errorText(e), 'lose');
-        }
-        deps.renderAll();
-      };
-      row.appendChild(b);
-    }
-    box.appendChild(row);
   }
 
   function renderRepair(party: Party, f: Fighter, box: HTMLElement): void {

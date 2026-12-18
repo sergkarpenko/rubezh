@@ -6,6 +6,7 @@
 // створюється першим, ще до завантаження ассетів і журналу.
 
 import type { Party } from '../core/save';
+import type { Anim } from '../core/render-core';
 import type { BaseView } from './base-view';
 import type { GeoTabs } from './geo-tabs';
 import type { LogBadge } from './log-badge';
@@ -44,6 +45,7 @@ export interface AppState {
   tutGeoSeen: number; // курсор подій геосцени (погоня перехоплювача)
   loadoutOpener: string | null; // id кнопки, що відкрила вікно спорядження (фокус після «Скасувати»)
   shownBattle: boolean; // п24.2: фокусна зона попереднього renderAll — бій чи геосцена
+  airDeferred: Anim[]; // п62.2 (ADR-0322 п. 8): політ до ангара після бою на полі перехоплення — після «На мапу»
 }
 
 // Початковий стан — ті самі значення, що мали змінні модуля main.ts.
@@ -68,5 +70,6 @@ export function createAppState(): AppState {
     tutGeoSeen: 0,
     loadoutOpener: null,
     shownBattle: false,
+    airDeferred: [],
   };
 }

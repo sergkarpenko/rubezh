@@ -118,7 +118,10 @@ async function launch(page: Page, battle: keyof typeof BATTLES) {
   for (let i = 0; i < b.ticks; i++) {
     // повітряний бій (дзеркало його не веде) зупиняє час — відступ: зонд летить далі, як у дзеркалі
     const retreat = page.locator('.intercept-range[data-choice="відступ"]');
-    if (await page.locator('#btn-tick').isDisabled()) await retreat.click();
+    if (await page.locator('#btn-tick').isDisabled()) {
+      await retreat.click();
+      await page.locator('#btn-air-close').click(); // п62.2 (ADR-0322 п. 8): поле перехоплення — «На мапу»
+    }
     await page.locator('#btn-tick').click();
     mirror.tick();
   }

@@ -294,6 +294,25 @@
     <!-- Т.71 (ADR-0075): підтвердження евакуації останнього оперативника — контент генерує src/main.ts -->
     <section class="hidden" id="evac-confirm"></section>
     <section class="hidden" id="role-dialog" role="dialog" aria-modal="true" aria-labelledby="role-dialog-title"></section>
+    <!-- п62.2 (Т.607, ADR-0322): поле перехоплення — повітряний бій окремим вікном; вміст — src/ui/air-field.ts -->
+    <section class="hidden" id="air-field" role="dialog" aria-modal="true" aria-labelledby="air-title">
+      <div class="air-box">
+        <div class="air-head">
+          <h2 id="air-title"></h2>
+          <span id="air-round"></span>
+        </div>
+        <div class="air-body">
+          <div id="air-stage" data-range="далека">
+            <div id="air-scale"><span data-range="далека"></span><span data-range="середня"></span><span data-range="впритул"></span></div>
+            <div class="air-unit air-me"><b id="air-pilot"></b><span id="air-fighter-hp"></span></div>
+            <div class="air-unit air-it"><b id="air-probe"></b><span id="air-probe-hp"></span></div>
+          </div>
+          <div id="air-actions"></div>
+          <p id="air-result" aria-live="polite"></p>
+          <div id="air-done" class="hidden"><button type="button" id="btn-air-close"></button></div>
+        </div>
+      </div>
+    </section>
     <!-- п27.3 (ADR-0222): сюжетна картка — вміст будує src/ui/story-card.ts -->
     <section class="hidden" id="story-card" role="dialog" aria-modal="true" aria-labelledby="story-title"></section>
     <!-- п20.4 (ADR-0168): «Спорядження перед вильотом» — вміст будує src/ui/loadout.ts -->

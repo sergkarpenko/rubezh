@@ -1,0 +1,125 @@
+// e2e/air-field.scenario.ts
+// п62.2 (Т.607, ADR-0322 п. 1, 4, 8; критерії 1, 6, 6а, 6г, 7): поле перехоплення в справжньому браузері.
+// Стан — сейв партії з машиною в бою (зближення на клітинці зонда, як у src/core/intercept.test.ts), «Продовжити»:
+// - сейв у бою відкриває поле само: шкала на «далекій», раунд 0, чотири дії; вікно в межах екрана й безпечних полів
+//   (CDP Emulation.setSafeAreaInsetsOverride, як e2e/safe-top.scenario.ts), кнопки ≥ 44 px; на 1366 × 768 — посередині;
+// - Esc у бою поле не закриває, клавіша 0 — відступ, рядок результату й «На мапу»; час стоїть до «На мапу», після Esc —
+//   геосцена і час іде.
+import { expect, test, type Page } from '@playwright/test';
+import { createIntercept, interceptTick, startIntercept } from '../src/core/intercept';
+import { createParty, serializeParty } from '../src/core/save';
+
+function battleSave(): string {
+  const p = createParty(7, 'норма');
+  p.intercept = createIntercept(7);
+  p.geo.probes.push({
+    id: 'probe90',
+    kind: 'збирач',
+    detected: true,
+    status: 'летить',
+    landedTicksLeft: 8,
+    pos: { x: 8, y: 4 },
+    target: { x: 15, y: 7 },
+  });
+  startIntercept(p.intercept, p.geo, 'probe90');
+  p.intercept.fighters[0].pos = { x: 8, y: 4 };
+  interceptTick(p.intercept, p.geo);
+  return serializeParty(p);
+}
+const SAVE = battleSave();
+
+type Insets = { top: number; right: number; bottom: number; left: number };
+
+async function openField(page: Page, insets: Insets | null): Promise<string[]> {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  if (insets !== null) {
+    const cdp = await page.context().newCDPSession(page);
+    const { top, right, bottom, left } = insets;
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', {
+      insets: { top, topMax: top, right, rightMax: right, bottom, bottomMax: bottom, left, leftMax: left },
+    });
+  }
+  await page.addInitScript((s) => {
+    localStorage.setItem('rubezh.settings.tutorial', 'off');
+    localStorage.setItem('rubezh.settings.story', 'off');
+    localStorage.setItem('rubezh.save.1', s);
+  }, SAVE);
+  await page.goto('./');
+  const helpClose = page.locator('#btn-help-close');
+  if (await helpClose.isVisible()) await helpClose.click();
+  await page.locator('#btn-start-continue').click();
+  await expect(page.locator('#air-field')).toBeVisible();
+  return errors;
+}
+
+for (const [name, width, height, insets] of [
+  ['1366 × 768', 1366, 768, null],
+  ['375 × 667', 375, 667, { top: 47, right: 0, bottom: 34, left: 0 }],
+  ['320 × 568', 320, 568, { top: 20, right: 0, bottom: 0, left: 0 }],
+  ['568 × 320 (альбом)', 568, 320, { top: 0, right: 47, bottom: 21, left: 47 }],
+] as const) {
+  test(`поле перехоплення в межах екрана: ${name}`, async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: width < 600, isMobile: width < 600 });
+    const page = await ctx.newPage();
+    const errors = await openField(page, insets);
+    await expect(page.locator('#air-scale .on')).toHaveText('далека');
+    await expect(page.locator('#air-round')).toHaveText('раунд 0');
+    await expect(page.locator('#air-actions button.intercept-range')).toHaveCount(4);
+    const m = await page.evaluate(() => {
+      const r = (e: Element) => e.getBoundingClientRect();
+      const box = r(document.querySelector('#air-field .air-box')!);
+      const stage = r(document.getElementById('air-stage')!);
+      const btns = [...document.querySelectorAll('#air-actions button')].map(r);
+      return {
+        box: { top: box.top, left: box.left, right: box.right, bottom: box.bottom, width: box.width },
+        stage: stage.height,
+        btns: btns.map((b) => ({ top: b.top, left: b.left, right: b.right, bottom: b.bottom, h: b.height, w: b.width })),
+      };
+    });
+    const s = insets ?? { top: 0, right: 0, bottom: 0, left: 0 };
+    expect(m.box.top, 'вікно нижче за верхнє безпечне поле').toBeGreaterThanOrEqual(s.top - 0.5);
+    expect(m.box.left).toBeGreaterThanOrEqual(s.left - 0.5);
+    expect(m.box.right).toBeLessThanOrEqual(width - s.right + 0.5);
+    expect(m.box.bottom, 'вікно вище за нижнє безпечне поле').toBeLessThanOrEqual(height - s.bottom + 0.5);
+    expect(m.stage, 'поле видно').toBeGreaterThan(120);
+    for (const b of m.btns) {
+      expect(b.h, 'кнопка дії ≥ 44 px').toBeGreaterThanOrEqual(44);
+      expect(b.w).toBeGreaterThanOrEqual(44);
+      expect(b.top).toBeGreaterThanOrEqual(m.box.top);
+      expect(b.bottom).toBeLessThanOrEqual(m.box.bottom + 0.5);
+      expect(b.left).toBeGreaterThanOrEqual(m.box.left);
+      expect(b.right).toBeLessThanOrEqual(m.box.right + 0.5);
+    }
+    if (width > 599 && height > 480) {
+      expect(m.box.width, 'на широкому вікні — не на весь екран').toBeLessThan(width - 100);
+      expect(Math.abs(m.box.left - (width - m.box.right)), 'вікно посередині').toBeLessThanOrEqual(1);
+    }
+    if (height <= 480) {
+      const lefts = new Set(m.btns.map((b) => Math.round(b.left)));
+      expect(lefts.size, 'альбом: кнопки стовпчиком').toBe(1);
+    }
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+}
+
+test('Esc у бою не закриває; 0 — відступ; «На мапу» Esc — геосцена й час іде', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  const errors = await openField(page, null);
+  await expect(page.locator('#btn-tick')).toBeDisabled();
+  await expect(page.locator('#air-field button.intercept-range[data-choice="далека"]')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#air-field')).toBeVisible();
+  await page.keyboard.press('0');
+  await expect(page.locator('#air-result')).toHaveText('Відступ — зонд летить далі');
+  await expect(page.locator('#air-actions')).toBeHidden();
+  await expect(page.locator('#btn-air-close')).toHaveText('На мапу');
+  await expect(page.locator('#btn-air-close')).toBeFocused();
+  await expect(page.locator('#btn-tick')).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#air-field')).toBeHidden();
+  await expect(page.locator('#btn-tick')).toBeEnabled();
+  await expect(page.locator('#ictx')).toBeHidden();
+  expect(errors).toEqual([]);
+});

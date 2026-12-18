@@ -5,7 +5,8 @@
 // і шар мапи, рядок купівлі в «Кузні», порада «Наступний крок». Один перехоплювач — як до п19.4.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { advanceTime, detectedProbes, type Probe } from '../core/geo';
-import { FIGHTER_MAX_HP, addFighter, fighterInBattle, startIntercept } from '../core/intercept';
+import { FIGHTER_MAX_HP, addFighter, fighterInBattle, interceptRound, startIntercept } from '../core/intercept';
+import { airFieldView } from './air-field';
 import { REGION_IDS, REGION_NAMES, REGION_OF, type RegionId } from '../core/regions';
 import { createParty, type Party } from '../core/save';
 import { INCIDENT_COLORS, SENSOR_FRAME, initPixelSprites } from '../render';
@@ -165,7 +166,7 @@ describe('п19.4: «Перехоплювачі» — картки', () => {
     expect($text()).toContain('погоня: №' + probe.id.replace('probe', ''));
   });
 
-  it('бій другого: дистанції — у його картці, контекст-стрічка показує його номер; раунд іде', () => {
+  it('бій другого: поле перехоплення показує його (п62.2), у картках дистанцій немає; раунд іде', () => {
     const { party, probe } = flyingParty();
     addFighter(party.intercept, party.geo, 'east');
     startIntercept(party.intercept, party.geo, probe.id, 2);
@@ -179,16 +180,14 @@ describe('п19.4: «Перехоплювачі» — картки', () => {
     expect(fighter?.id).toBe(2);
     const f = makeFixture(party);
     f.panels.renderFighter();
-    expect(document.querySelectorAll('#fighter-card-1 button.intercept-range')).toHaveLength(0);
-    const ranges = document.querySelectorAll<HTMLButtonElement>('#fighter-card-2 button.intercept-range');
-    expect([...ranges].map((b) => b.dataset.choice)).toEqual(['далека', 'середня', 'впритул', 'відступ']);
+    // п62.2 (ADR-0322 п. 4): дистанції — на полі перехоплення, не в картках; стрічка — лише для погоні
+    expect(document.querySelectorAll('button.intercept-range')).toHaveLength(0);
     expect(activeFighter(party)?.id).toBe(2);
-    expect(document.getElementById('ictx')!.classList.contains('hidden')).toBe(false);
-    expect(document.getElementById('ictx-fighter')!.textContent).toBe('2 · HP ' + FIGHTER_MAX_HP + '/' + FIGHTER_MAX_HP);
-    expect(document.getElementById('ictx-status')!.textContent).toBe('бій');
-    const before = party.intercept.log.length;
-    ranges[3]!.click(); // відступ
-    expect(party.intercept.log.length).toBeGreaterThan(before);
+    expect(document.getElementById('ictx')!.classList.contains('hidden')).toBe(true);
+    const field = airFieldView(party, 2)!;
+    expect(field.fighterMax).toBe(FIGHTER_MAX_HP);
+    expect(field.round).toBe(0);
+    interceptRound(party.intercept, party.geo, 'відступ');
     expect(fighterInBattle(party.intercept)).toBeNull(); // бій другого не зависає
   });
 
