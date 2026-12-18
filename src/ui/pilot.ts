@@ -51,7 +51,7 @@ export function pilotFace(callsign: string): number | null {
 // assets/pilot-portraits.png (576 × 96, клітинки 96 × 96, стовпець — `pilotFace`; аркуш Gemini, ADR-0315 п. 4,
 // конвертер scripts/assets/convert_pilots_t582.py). Позивний поза пулом пілотів — лише шолом (запасний вигляд, як `.pt`).
 const PILOT_CELL = 96;
-function pilotBustHtml(f: Fighter, size: number): string {
+export function pilotBustHtml(f: Fighter, size: number): string {
   const helmet = helmetSvg('p' + f.id, size, 'fc-cp-');
   const face = pilotFace(f.pilot.callsign);
   if (face === null) return '<span class="fc-bust pt">' + helmet + '</span>';

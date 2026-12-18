@@ -99,6 +99,29 @@ for (const [name, width, height, insets] of [
       const lefts = new Set(m.btns.map((b) => Math.round(b.left)));
       expect(lefts.size, 'альбом: кнопки стовпчиком').toBe(1);
     }
+    // п62.3 (Т.608, ADR-0322 п. 2–3): тло кодом; машина, зонд і їхні картки — у полі на кожній дистанції, картки не налазять
+    await expect(page.locator('#air-sky svg')).toHaveCount(1);
+    for (const range of ['далека', 'середня', 'впритул']) {
+      await page.evaluate((r) => {
+        const st = document.getElementById('air-stage')!;
+        st.dataset.range = r;
+        for (const e of st.querySelectorAll<HTMLElement>('.air-unit, .air-ship')) e.style.transition = 'none';
+      }, range);
+      const u = await page.evaluate(() => {
+        const r = (e: Element) => e.getBoundingClientRect().toJSON() as DOMRect;
+        return {
+          stage: r(document.getElementById('air-stage')!),
+          parts: ['#air-ship', '#air-probe-pic', '.air-me .air-card', '.air-it .air-card'].map((q) => r(document.querySelector(q)!)),
+        };
+      });
+      for (const p of u.parts) {
+        expect(p.width, range + ': видно').toBeGreaterThan(20);
+        expect(p.left, range + ': у полі ліворуч').toBeGreaterThanOrEqual(u.stage.left - 0.5);
+        expect(p.right, range + ': у полі праворуч').toBeLessThanOrEqual(u.stage.right + 0.5);
+        expect(p.bottom, range + ': у полі знизу').toBeLessThanOrEqual(u.stage.bottom + 0.5);
+      }
+      expect(u.parts[2].right, range + ': картки машини й зонда не налазять').toBeLessThanOrEqual(u.parts[3].left + 0.5);
+    }
     expect(errors).toEqual([]);
     await ctx.close();
   });

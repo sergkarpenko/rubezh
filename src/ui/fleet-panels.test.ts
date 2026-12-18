@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // п19.4 (ADR-0159 п. 15; аудит PR #522): панелі середньої колонки з кількома перехоплювачами —
-// картки «Перехоплювачі» (погоня, дистанції бою у того, хто в бою, ремонт і модуль за id,
+// картки «Перехоплювачі» (погоня, ремонт і модуль за id,
 // «Призначити»), «Перехопити» в «Сенсорній сітці» найближчим, контекст-стрічка, регіони (п42.3: картка району — region-card.test.ts)
 // і шар мапи, рядок купівлі в «Кузні», порада «Наступний крок». Один перехоплювач — як до п19.4.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -269,24 +269,6 @@ describe('аудит PR #523: стан панелі і прокрутка до �
     current = createParty(7); // нова партія — той самий id перехоплювача
     g.panels.renderFighter();
     expect(document.querySelector('#fighter-card-1 .assign-row')).toBeNull();
-  });
-
-  it("початок повітряного бою — картка того, хто б'ється, прокручується у видиму частину (раз на бій)", () => {
-    const { party, probe } = flyingParty();
-    addFighter(party.intercept, party.geo, 'east');
-    const spy = vi.fn();
-    (HTMLElement.prototype as unknown as { scrollIntoView: unknown }).scrollIntoView = spy;
-    const f = makeFixture(party);
-    f.panels.renderFighter();
-    expect(spy).not.toHaveBeenCalled();
-    startIntercept(party.intercept, party.geo, probe.id, 2);
-    party.intercept.fighters[1]!.status = 'бій';
-    party.intercept.activeProbeId = probe.id;
-    f.panels.renderFighter();
-    expect(spy).toHaveBeenCalledTimes(1);
-    expect(spy.mock.contexts[0]).toBe(document.getElementById('fighter-card-2'));
-    f.panels.renderFighter(); // наступні раунди — без прокрутки
-    expect(spy).toHaveBeenCalledTimes(1);
   });
 
   it('аудит PR #524: зонд, що сів на клітинку ангара, малюється поверх ангара', () => {

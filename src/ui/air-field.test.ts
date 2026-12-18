@@ -170,6 +170,30 @@ describe('п62.2: вікно поля', () => {
     expect(document.activeElement).toBe(btn('далека'));
   });
 
+  it('п62.3: машина й зонд — кадри аркушів, HP смугами з бронеплитами, модулі, бюст і тло кодом', () => {
+    const f = party.intercept.fighters[0];
+    f.armorPlates = true;
+    f.gunModule = true;
+    f.hp = 6;
+    mount();
+    expect($('air-ship').classList.contains('hurt')).toBe(false);
+    expect($('air-ship').style.backgroundImage).toContain('fighter-cards');
+    expect($('air-probe-pic').dataset.cell).toBe('1'); // збирач — друга клітинка geo-icons
+    const segs = $('air-fighter-hp').querySelectorAll('.air-hp s');
+    expect(segs).toHaveLength(6);
+    expect($('air-fighter-hp').querySelectorAll('.air-hp s.pl')).toHaveLength(2); // поділки понад базові 4 HP
+    expect($('air-fighter-hp').textContent).toBe('HP 6/6');
+    expect($('air-probe-hp').querySelectorAll('.air-hp s.on')).toHaveLength(5);
+    expect($('air-mods').querySelectorAll('[role="img"]')).toHaveLength(2);
+    expect($('air-bust').querySelector('.fc-bust')).not.toBeNull();
+    const sky = $('air-sky').innerHTML;
+    expect(sky).toContain('<svg');
+    f.hp = 3;
+    btn('середня').click(); // новий раунд — мерехтіння інше, машина пошкоджена
+    expect($('air-ship').classList.contains('hurt')).toBe(true);
+    expect($('air-sky').innerHTML).not.toBe(sky);
+  });
+
   it('поки бій іде, «На мапу» не закриває; після кінця — рядок результату, і «На мапу» закриває поле', () => {
     const renderAll = vi.fn();
     const field = mount({ renderAll: () => (renderAll(), field.render()) });

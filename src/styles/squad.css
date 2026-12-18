@@ -150,7 +150,7 @@
 .fighter-card button {
   margin: 4px 4px 0 0;
 }
-.fighter-card .fc-actions > button:not(.intercept-range) {
+.fighter-card .fc-actions > button {
   padding: 4px 8px;
   font-size: 13px;
 }
@@ -166,12 +166,6 @@
   text-align: left;
   text-decoration: underline dotted;
   cursor: pointer;
-}
-/* дистанції бою — дві в ряд у вузькій колонці (280 px) */
-.fighter-card button.intercept-range {
-  margin: 0;
-  padding: 4px 6px;
-  font-size: 13px;
 }
 .fighter-card .assign-row {
   display: flex;
