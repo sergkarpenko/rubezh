@@ -52,7 +52,8 @@ describe('п61.2: словник реплік', () => {
   it('усі ключі подій бійців (3 варіанти), босів і культиста є в словнику', () => {
     for (const e of SQUAD) for (let v = 0; v < BARK_VARIANTS; v++) expect(hasKey(`bark.${e}.${v}`), `${e}.${v}`).toBe(true);
     for (const k of FOES) for (const e of FOE_EVENTS) expect(hasKey(foeKey(k, e)), `${k}.${e}`).toBe(true);
-    expect(Object.keys(BARKS_UK)).toHaveLength(SQUAD.length * BARK_VARIANTS + FOES.length * FOE_EVENTS.length);
+    // п62.5 (ADR-0322 п. 7): ще 5 подій пілота перехоплювача по 3 варіанти (`bark.air.*`, src/ui/air-voice.ts)
+    expect(Object.keys(BARKS_UK)).toHaveLength((SQUAD.length + 5) * BARK_VARIANTS + FOES.length * FOE_EVENTS.length);
   });
 
   it('en і de — ті самі ключі, непорожні, без кирилиці й без {параметрів}; de — не копія en', () => {

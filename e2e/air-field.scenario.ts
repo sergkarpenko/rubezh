@@ -125,6 +125,27 @@ for (const [name, width, height, insets] of [
         expect(p.bottom, range + ': у полі знизу').toBeLessThanOrEqual(u.stage.bottom + 0.5);
       }
       expect(u.parts[2].right, range + ': картки машини й зонда не налазять').toBeLessThanOrEqual(u.parts[3].left + 0.5);
+      // п62.5 (Т.610, ADR-0322 п. 7, критерій 7): хмарка репліки — найдовший рядок (de, на два рядки) — у полі, не на
+      // кнопках дій і не на зонді
+      const bark = await page.evaluate(() => {
+        const b = document.getElementById('air-bark')!;
+        b.textContent = 'Eine weniger über der Stadt.';
+        b.classList.remove('hidden');
+        const r = b.getBoundingClientRect().toJSON() as DOMRect;
+        b.classList.add('hidden');
+        return r;
+      });
+      expect(bark.left, range + ': хмарка в полі ліворуч').toBeGreaterThanOrEqual(u.stage.left - 0.5);
+      expect(bark.right, range + ': хмарка в полі праворуч').toBeLessThanOrEqual(u.stage.right + 0.5);
+      expect(bark.top, range + ': хмарка в полі згори').toBeGreaterThanOrEqual(u.stage.top - 0.5);
+      expect(bark.bottom, range + ': хмарка в полі знизу').toBeLessThanOrEqual(u.stage.bottom + 0.5);
+      const off = (a: DOMRect, b: DOMRect) => a.bottom <= b.top || a.top >= b.bottom || a.right <= b.left || a.left >= b.right;
+      expect(off(bark, u.parts[1]), range + ': хмарка не на зонді').toBe(true);
+      for (const b of m.btns)
+        expect(
+          bark.bottom <= b.top || bark.top >= b.bottom || bark.right <= b.left || bark.left >= b.right,
+          range + ': хмарка не на кнопці'
+        ).toBe(true);
     }
     expect(errors).toEqual([]);
     await ctx.close();
@@ -148,6 +169,15 @@ test('Esc у бою не закриває; 0 — відступ; «На мапу
   await expect(page.locator('#air-field')).toBeHidden();
   await expect(page.locator('#btn-tick')).toBeEnabled();
   await expect(page.locator('#ictx')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('п62.5 (Т.610): після раунду — хмарка репліки пілота в полі', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  const errors = await openField(page, null);
+  await page.locator('#air-field button.intercept-range[data-choice="далека"]').click();
+  await expect(page.locator('#air-bark')).toBeVisible();
+  await expect(page.locator('#air-bark')).not.toBeEmpty();
   expect(errors).toEqual([]);
 });
 

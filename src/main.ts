@@ -433,6 +433,8 @@ const airField = createAirField({
   journal,
   renderAll,
   reducedMotion: () => reducedMotionQuery?.matches === true, // п62.4: ефекти раунду — без анімації
+  sound: (name) => sound.play(name), // п62.5 (ADR-0322 п. 6): звук раунду; «Звук» вимкнено — `play` мовчить
+  barks: () => barks.enabled(), // п62.5 (ADR-0322 п. 7): репліка пілота — за тумблером «Репліки»
 });
 const story = createStoryCard({
   getParty: () => (app.partyOnScreen ? app.party : null),
