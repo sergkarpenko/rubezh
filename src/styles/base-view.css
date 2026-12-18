@@ -460,9 +460,14 @@ body.geo-tabbed #base-view.wide-open .bv-card {
 #base-view .rc-tile.lock {
   opacity: 0.6;
 }
-#base-view .rc-tile.sel {
+#base-view .rc-tile.sel,
+#base-view .rc-hire button.rc-pick.sel {
   box-shadow: inset 0 0 0 2px rgb(var(--accent));
   opacity: 1;
+}
+/* #1057: «Замовити» перехоплювача — під кнопками ангарів, як «Замовити» обраного виробу */
+#interceptor-order > button.research {
+  margin-top: 6px;
 }
 #base-view .rc-tile .wpn-icon {
   display: block;

@@ -220,6 +220,11 @@
   display: flex;
   flex-wrap: wrap;
 }
+/* #1057: підпис над кнопками районів — що станеться (перебазування, безкоштовно, одразу) */
+.fighter-card .assign-hint {
+  margin-top: 4px;
+  font-size: 12px;
+}
 .soldier {
   display: flex;
   gap: 10px;

@@ -63,6 +63,7 @@ export const BASE_DE: Dict<typeof BASE_UK> = {
   'pilot.downedMax': 'abgeschossen {n}',
   'assign.title': 'Zuweisen: Abfangjäger{id} in den Hangar eines anderen Bezirks verlegen — sofort und kostenlos',
   'assign.out': ' (Bezirk ausgeschieden)',
+  'assign.hint': 'Nr. {id} in einen Hangar verlegen (kostenlos, sofort):',
   'roster.lost': 'Der Trupp ist verloren.',
   'roster.canHire': 'Anwerben ist möglich — Schaltfläche „＋ Anwerben“.',
   'roster.noMoney': 'Keine Credits zum Anwerben.',
@@ -181,7 +182,8 @@ export const BASE_DE: Dict<typeof BASE_UK> = {
   'forge.store': 'Lager',
   'forge.storeEmpty': 'leer',
   'forge.fightersMax': 'Schon {n} Abfangjäger samt Bestellungen',
-  'forge.interceptor': 'Abfangjäger · {price} Cr. · {ticks} · vorhanden {n} von {max}',
+  'forge.interceptor': 'Neuer Abfangjäger · {ticks} · vorhanden {n} von {max}', // #1057: ціна — на кнопці «Замовити»
+  'forge.hangar': 'Hangar:',
   'forge.hangarTitle': 'Hangar „{region}“',
   'forge.readyIn': 'Fertig: noch {ticks}',
   'forge.order': 'Bestellen: {n} Cr.',

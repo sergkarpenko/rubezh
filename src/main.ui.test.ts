@@ -2254,7 +2254,7 @@ describePage('п28.2: права колонка без вкладок, «Опе�
     expect($('campaign-goal').querySelector('.goal-chain')!.textContent).toMatch(/^Ланцюжок: /);
     btn('btn-hangar-forge').click();
     expect($('geo-view-base').getAttribute('aria-pressed')).toBe('true');
-    expect(document.querySelector('[id^="btn-order-interceptor-"]')).not.toBeNull();
+    expect(document.getElementById('btn-order-interceptor')).not.toBeNull();
   });
 
   it('флоу: «Ростер загону» видно завжди; ключ вкладки колонки не читається і не пишеться', () => {

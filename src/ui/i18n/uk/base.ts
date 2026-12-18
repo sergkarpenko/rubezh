@@ -63,6 +63,7 @@ export const BASE_UK = {
   'pilot.downedMax': 'збито {n}',
   'assign.title': 'Призначити: перебазувати перехоплювач{id} в ангар іншого району — одразу і безкоштовно',
   'assign.out': ' (район вийшов)',
+  'assign.hint': 'Перебазувати №{id} в ангар (безкоштовно, одразу):',
   'roster.lost': 'Загін втрачено.',
   'roster.canHire': 'Вербування доступне — кнопка «＋ Вербувати».',
   'roster.noMoney': 'Кредитів на вербування немає.',
@@ -186,7 +187,8 @@ export const BASE_UK = {
   'forge.store': 'Склад',
   'forge.storeEmpty': 'порожній',
   'forge.fightersMax': 'Перехоплювачів уже {n} разом із замовленими',
-  'forge.interceptor': 'Перехоплювач · {price} кр. · {ticks} · є {n} з {max}',
+  'forge.interceptor': 'Новий перехоплювач · {ticks} · є {n} з {max}', // #1057: ціна — на кнопці «Замовити»
+  'forge.hangar': 'Ангар:',
   'forge.hangarTitle': 'Ангар «{region}»',
   'forge.readyIn': 'Готовність через {ticks}',
   'forge.order': 'Замовити — {n} кр.',

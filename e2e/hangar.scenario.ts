@@ -198,7 +198,7 @@ test.describe('п39.2: «Ангар» з мишею', () => {
     // клік — картина бази з карткою «Кузні»
     await slot.click();
     await expect(page.locator('#geo-view-base')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('[id^="btn-order-interceptor-"]').first()).toBeVisible();
+    await expect(page.locator('#btn-order-interceptor')).toBeVisible();
     await page.locator('#bv-close').click(); // #811: широка картка накриває «Місто · База»
     await page.locator('#geo-view-city').click();
     // у погоні картина бази схована — слот вимкнений
@@ -268,7 +268,7 @@ for (const win of [
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), label + ': без прокрутки вбік').toBe(0);
       await page.locator('#btn-hangar-forge').tap();
       await expect(page.locator('body')).toHaveAttribute('data-geo-tab', 'base');
-      await expect(page.locator('[id^="btn-order-interceptor-"]').first()).toBeVisible();
+      await expect(page.locator('#btn-order-interceptor')).toBeVisible();
       expect(errors).toEqual([]);
     });
   });

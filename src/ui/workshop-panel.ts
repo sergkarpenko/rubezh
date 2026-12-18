@@ -124,8 +124,14 @@ export interface ForgeCardState {
   group: number;
   pick: ItemId | null;
   brew: BrewItemId | null;
+  hangar: RegionId | null; // #1057: ангар нового перехоплювача — обирають, потім «Замовити»
 }
-export const newForgeCardState = (): ForgeCardState => ({ group: 0, pick: null, brew: null });
+export const newForgeCardState = (): ForgeCardState => ({ group: 0, pick: null, brew: null, hangar: null });
+
+// #1057: обраний ангар — збережений, інакше перший район, що не вийшов, інакше перший.
+function pickHangar(party: Party, st: ForgeCardState): RegionId {
+  return st.hangar ?? REGION_IDS.find((r) => !party.campaign.regions[r].out) ?? REGION_IDS[0];
+}
 
 const btnId = (id: ItemId): string => 'btn-order-' + id.replace(/ /g, '-'); // id без пробілів (HTML)
 
@@ -214,26 +220,36 @@ function queueHtml(party: Party): string {
   return html;
 }
 
-// п19.4 (ADR-0159 п. 4, 13; ADR-0161): перехоплювач — кнопка на кожен ангар району (і того, що вийшов); разом
-// із замовленими — до MAX_FIGHTERS.
-function interceptorHtml(party: Party, busy: boolean): string {
+// п19.4 (ADR-0159 п. 4, 13; ADR-0161): перехоплювач — в ангар будь-якого району (і того, що вийшов); разом
+// із замовленими — до MAX_FIGHTERS. #1057 (варіант Б власника): спершу обрати ангар, потім «Замовити — N кр.», як інші
+// вироби: тап по назві району більше не списує кредити.
+function interceptorHtml(party: Party, st: ForgeCardState, busy: boolean): string {
   const price = forgePrice(INTERCEPTOR_COST, party.campaign.preset, party.campaign.regions);
   const count = interceptorCount(party.workshop, party.intercept);
   const ticks = forgeTicks(INTERCEPTOR_TICKS, party.research, party.base, party.campaign.regions);
   const why =
     count >= MAX_FIGHTERS ? t('forge.fightersMax', { n: MAX_FIGHTERS }) : party.econ.money < price ? t('base.noMoney', { n: price }) : null;
+  const pick = pickHangar(party, st);
   let html =
     '<div id="interceptor-order"><div class="rc-lbl"><i class="rc-fighter" aria-hidden="true" style="background-image:url(' +
     fighterCardsUrl +
     ')"></i>' +
-    t('forge.interceptor', { price, ticks: ticksText(ticks), n: count, max: MAX_FIGHTERS }) +
-    '</div><div class="rc-hire">';
+    t('forge.interceptor', { ticks: ticksText(ticks), n: count, max: MAX_FIGHTERS }) +
+    '</div><div class="meta">' +
+    t('forge.hangar') +
+    '</div><div class="rc-hire" role="group" aria-label="' +
+    esc(t('forge.hangar')) +
+    '">';
   for (const r of REGION_IDS) {
     html +=
-      '<button type="button" id="btn-order-interceptor-' +
+      '<button type="button" id="btn-fighter-hangar-' +
       r +
+      '" class="rc-pick' +
+      (r === pick ? ' sel' : '') +
+      '" aria-pressed="' +
+      (r === pick) +
       '"' +
-      (busy || why !== null ? ' disabled' : '') +
+      (busy ? ' disabled' : '') +
       ' title="' +
       t('forge.hangarTitle', { region: regionName(r) }) +
       '">' +
@@ -241,7 +257,12 @@ function interceptorHtml(party: Party, busy: boolean): string {
       (party.campaign.regions[r].out ? ' ✗' : '') +
       '</button>';
   }
-  html += '</div>';
+  html +=
+    '</div><button type="button" class="research" id="btn-order-interceptor"' +
+    (busy || why !== null ? ' disabled' : '') +
+    '>' +
+    t('forge.order', { n: price }) +
+    '</button>';
   if (why !== null && !busy) html += '<div class="btn-why">' + esc(why) + '</div>';
   return html + '</div>';
 }
@@ -318,7 +339,7 @@ export function forgeCardHtml(party: Party, st: ForgeCardState, busy: boolean, a
   return (
     '<div class="rc rc-forge"><div class="rc-side">' +
     queueHtml(party) +
-    interceptorHtml(party, busy) +
+    interceptorHtml(party, st, busy) +
     actions +
     '</div><div class="rc-main">' +
     main +
@@ -433,8 +454,12 @@ export function forgeCardClick(party: Party, id: string, st: ForgeCardState, fai
     st.pick = id.slice(7) as ItemId;
     return true;
   }
-  if (id.startsWith('btn-order-interceptor-')) {
-    const r = id.slice(22) as RegionId;
+  if (id.startsWith('btn-fighter-hangar-')) {
+    st.hangar = id.slice(19) as RegionId;
+    return true;
+  }
+  if (id === 'btn-order-interceptor') {
+    const r = pickHangar(party, st);
     return run(() =>
       orderInterceptor(party.econ, party.workshop, party.intercept, r, preset, party.research, party.base, party.campaign.regions)
     );

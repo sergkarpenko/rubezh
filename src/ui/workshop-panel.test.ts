@@ -177,7 +177,8 @@ describe('п25.4: картка «Кузні» — вкладки, плитки, 
     expect(q('.rc-detail').textContent).toContain('Готовність через 18 тіків');
     b('btn-order-armor').click();
     expect(party.workshop.queue[0]).toMatchObject({ id: 'armor', ticksLeft: 18 });
-    expect(q('#interceptor-order').textContent).toContain('Перехоплювач · 160 кр. · 36 тіків');
+    expect(q('#interceptor-order').textContent).toContain('Новий перехоплювач · 36 тіків');
+    expect(b('btn-order-interceptor').textContent).toBe('Замовити — 160 кр.'); // #1057: ціна — на кнопці
     // п44.2 (ADR-0284): у рядку перехоплювача — його готова картинка з «Ангара» (fighter-cards, перша клітинка)
     expect(q('#interceptor-order .rc-fighter').getAttribute('aria-hidden')).toBe('true');
     expect(q('#interceptor-order .rc-fighter').style.backgroundImage).toContain('fighter-cards');
@@ -194,30 +195,41 @@ describe('п25.4: картка «Кузні» — вкладки, плитки, 
 });
 
 describe('п19.4: перехоплювач у картці «Кузні» — вибір ангара', () => {
-  it('кнопка на кожен район; клік — замовлення з районом, оплата одразу', () => {
+  // #1057 (варіант Б власника): спершу обрати ангар, потім «Замовити — N кр.»; тап по району кредитів не списує
+  it('кнопка на кожен район — вибір без оплати; «Замовити» — замовлення в обраний ангар', () => {
     party = createParty(42);
     openForge();
-    const ids = [...document.querySelectorAll('#interceptor-order button')].map((x) => x.id);
-    expect(ids).toEqual(REGION_IDS.map((r) => 'btn-order-interceptor-' + r));
-    expect(q('#interceptor-order').textContent).toContain('є 1 з 3');
-    b('btn-order-interceptor-west').click();
-    expect(party.workshop.queue.at(-1)).toMatchObject({ id: 'interceptor', region: 'west' });
+    const ids = [...document.querySelectorAll('#interceptor-order .rc-hire button')].map((x) => x.id);
+    expect(ids).toEqual(REGION_IDS.map((r) => 'btn-fighter-hangar-' + r));
+    expect(q('#interceptor-order .rc-lbl').textContent).toMatch(/^Новий перехоплювач · .* · є 1 з 3$/);
+    expect(b('btn-fighter-hangar-west').getAttribute('aria-pressed')).toBe('true'); // перший район, що не вийшов
+    expect(b('btn-order-interceptor').textContent).toBe('Замовити — ' + INTERCEPTOR_COST * 0.8 + ' кр.');
+    b('btn-fighter-hangar-south').click();
+    expect(party.workshop.queue).toHaveLength(0);
+    expect(party.econ.money).toBe(300);
+    expect(b('btn-fighter-hangar-south').getAttribute('aria-pressed')).toBe('true');
+    expect(b('btn-fighter-hangar-west').getAttribute('aria-pressed')).toBe('false');
+    b('btn-order-interceptor').click();
+    expect(party.workshop.queue.at(-1)).toMatchObject({ id: 'interceptor', region: 'south' });
     expect(party.econ.money).toBe(300 - INTERCEPTOR_COST * 0.8); // п23.2: бонус «Порт» ×0,8 (довіра 100)
+    expect(b('btn-fighter-hangar-south').getAttribute('aria-pressed')).toBe('true'); // вибір тримається
   });
 
-  it('трьох разом із замовленими — вимкнено з причиною; бракує кредитів — теж; вийшов — «✗»', () => {
+  it('трьох разом із замовленими — «Замовити» вимкнено з причиною; бракує кредитів — теж; вийшов — «✗»', () => {
     party = createParty(42);
     party.campaign.regions.west.out = true;
     party.econ.money = 100;
     openForge();
-    expect(b('btn-order-interceptor-north').disabled).toBe(true);
+    expect(b('btn-order-interceptor').disabled).toBe(true);
+    expect(b('btn-fighter-hangar-north').disabled).toBe(false); // вибір ангара — і без кредитів
+    expect(b('btn-fighter-hangar-north').getAttribute('aria-pressed')).toBe('true'); // «Порт» вийшов — типово наступний
     expect(q('#interceptor-order .btn-why').textContent).toBe('Недостатньо кредитів (ціна 200)');
-    expect(b('btn-order-interceptor-west').textContent).toBe('Порт ✗');
+    expect(b('btn-fighter-hangar-west').textContent).toBe('Порт ✗');
     party.econ.money = 1000;
     addFighter(party.intercept, party.geo, 'east');
     party.workshop.queue.push({ id: 'interceptor', ticksLeft: 48, region: 'south' });
     b('rc-fgrp-0').click();
-    expect(b('btn-order-interceptor-north').disabled).toBe(true);
+    expect(b('btn-order-interceptor').disabled).toBe(true);
     expect(q('#interceptor-order .btn-why').textContent).toBe('Перехоплювачів уже 3 разом із замовленими');
   });
 });

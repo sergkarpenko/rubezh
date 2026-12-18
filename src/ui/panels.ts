@@ -706,13 +706,16 @@ export function createPanels(deps: PanelsDeps): Panels {
 
   // п19.4 (ADR-0161; рішення власника п19.3 «А. Кілька в одному»): «Призначити» — розгортає кнопки
   // інших регіонів (будь-який, і той, що вийшов); клік — миттєве перебазування (assignFighter).
+  // #1057: над кнопками — підпис «Перебазувати №N в ангар (безкоштовно, одразу):», на кнопках — лише район.
   function renderAssign(party: Party, f: Fighter, box: HTMLElement): void {
     const many = party.intercept.fighters.length > 1;
     const open = assignOpen.has(f.id);
     const b = document.createElement('button');
     b.id = 'btn-assign-' + f.id;
     b.className = 'assign';
-    b.textContent = '⇄'; // п39.2 (рішення власника «Як на макеті»): повний опис — у підказці
+    // п39.2 (рішення власника «Як на макеті»): повний опис — у підказці. #1057: «⇄ Перебазувати» поруч із «✦ Перехопити»
+    // переносить ряд дій (картка вища на ≈ 46 px, третя картка на 1366 × 768 — поза видом), тож слово — у підписі ряду районів.
+    b.textContent = '⇄';
     b.setAttribute('aria-expanded', String(open));
     b.disabled = deps.inBattle() || deps.isGameOver();
     b.title = t('assign.title', { id: many ? ' ' + f.id : '' });
@@ -724,13 +727,17 @@ export function createPanels(deps: PanelsDeps): Panels {
     };
     box.appendChild(b);
     if (!open || b.disabled) return;
+    const hint = document.createElement('div');
+    hint.className = 'assign-hint meta';
+    hint.textContent = t('assign.hint', { id: f.id });
+    box.appendChild(hint);
     const row = document.createElement('div');
     row.className = 'assign-row';
     for (const r of REGION_IDS) {
       if (r === f.region) continue;
       const rb = document.createElement('button');
       rb.id = 'btn-assign-' + f.id + '-' + r;
-      rb.textContent = '→ ' + regionName(r) + (party.campaign.regions[r].out ? t('assign.out') : '');
+      rb.textContent = regionName(r) + (party.campaign.regions[r].out ? t('assign.out') : '');
       rb.onclick = () => {
         try {
           assignFighter(party.intercept, party.geo, f.id, r);
