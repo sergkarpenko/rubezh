@@ -5,7 +5,7 @@
 // DOM-флоу застосунку лишається у main.ui.test.ts.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CALLSIGNS } from '../core/career';
-import { advanceTime, detectedProbes, geoClock, missionTargets } from '../core/geo';
+import { advanceTime, detectedProbes, geoClock, missionTargets, type GeoEvent } from '../core/geo';
 import { FIGHTER_MAX_HP, startIntercept } from '../core/intercept';
 import { campaignTick, type DifficultyPreset } from '../core/campaign';
 import { completeGate } from '../core/assault';
@@ -14,7 +14,7 @@ import { createParty, type Party } from '../core/save';
 import { HEAVY_ARMOR_AP_PENALTY, OPTICS_ACCURACY_BONUS } from '../core/workshop';
 import { GRENADE_DAMAGE, GRENADE_RANGE, HEAL_AMOUNT, HIT_CHANCE_CAP } from '../core/combat';
 import { initPixelSprites } from '../render';
-import { fighterLook } from '../core/render-core';
+import { fighterLook, makeGeoFxAnim, makeGeoTrailAnim } from '../core/render-core';
 import {
   ROSTER_AVATAR,
   ROSTER_WEAPON_W,
@@ -202,6 +202,46 @@ describe('п42.5 (Т.421, ADR-0281): вогні міста й межі райо�
       const screen = log.indexOf('globalCompositeOperation=screen');
       expect(lights).toBeGreaterThanOrEqual(0);
       expect(screen).toBeGreaterThan(lights);
+    } finally {
+      proto.getContext = () => noopCtx;
+    }
+  });
+
+  it('#1050: перехоплювач у погоні між тіками — носом за останнім рухом; на старті кадру в черзі — за його першим відрізком', () => {
+    const rot: unknown[] = [];
+    const rec = new Proxy(
+      {},
+      {
+        get: (_t, p) => (p === 'canvas' ? undefined : p === 'rotate' ? (a: number) => rot.push(a) : () => ''),
+        set: () => true,
+      }
+    ) as unknown as CanvasRenderingContext2D;
+    const proto = HTMLCanvasElement.prototype as unknown as { getContext: () => CanvasRenderingContext2D };
+    proto.getContext = () => rec;
+    try {
+      const f = makeFixture();
+      const fighter = f.party.intercept.fighters[0];
+      fighter.status = 'погоня';
+      fighter.pos = { x: 6, y: 5 };
+      f.party.geo.log.push({ type: 'intercept_move', from: { x: 5, y: 5 }, to: { x: 6, y: 5 } } as unknown as GeoEvent);
+      f.panels.renderGeo();
+      expect(rot).toHaveLength(1);
+      expect(rot[0]).toBeCloseTo(Math.PI / 2); // праворуч
+      rot.length = 0;
+      const fly = makeGeoTrailAnim(
+        [
+          { x: 6, y: 5 },
+          { x: 6, y: 6 },
+          { x: 7, y: 6 },
+        ],
+        { fighter: fighter.id, from: { x: 6, y: 5 } }
+      );
+      const g = makeFixture({ queuedGeoAnims: () => [makeGeoFxAnim('downed', { x: 0, y: 0 }), fly] });
+      Object.assign(g.party.intercept.fighters[0], { status: 'погоня', pos: { x: 7, y: 6 } });
+      g.party.geo.log.push({ type: 'intercept_move', from: { x: 6, y: 6 }, to: { x: 7, y: 6 } } as unknown as GeoEvent);
+      g.panels.renderGeo();
+      expect(rot).toHaveLength(1);
+      expect(rot[0]).toBeCloseTo(Math.PI); // униз — перший відрізок кадру, не останній рух журналу
     } finally {
       proto.getContext = () => noopCtx;
     }

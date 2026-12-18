@@ -791,6 +791,17 @@ export function pendingFlyStarts(queue: readonly Anim[]): Map<number, Vec2> {
   }
   return out;
 }
+// #1050 (аудит PR #1051): кут машини на старті польоту в черзі — за першим відрізком цього польоту (журнал уже
+// містить рухи майбутнього кадру — за ним машина дивилася б у кінець шляху і розверталася б стрибком)
+export function pendingFlyHeadings(queue: readonly Anim[]): Map<number, number | undefined> {
+  const out = new Map<number, number | undefined>();
+  for (let i = 1; i < queue.length; i++) {
+    const a = queue[i];
+    if (a.kind !== 'gtrail' || a.fly === undefined || out.has(a.fly.fighter)) continue;
+    out.set(a.fly.fighter, geoHeading(a.points.slice(a.fly.from), 0));
+  }
+  return out;
+}
 // п59.4 (ADR-0314 п. 6): плавний хід — згладжений прогрес 0..1 (розгін і гальмування; без руху — одразу 1)
 export function geoEase(t: number): number {
   const k = Math.max(0, Math.min(1, t));
@@ -834,7 +845,7 @@ export function geoFlyer(
 }
 // #1050: кут повороту значка носом за рухом (значок на аркуші дивиться носом угору; 0 — угору, за годинниковою в
 // радіанах, як ctx.rotate); undefined — руху немає. Відрізок ламаної — той, на якому прогрес k; у кінці — останній.
-export function headingOf(from: Vec2, to: Vec2): number | undefined {
+function headingOf(from: Vec2, to: Vec2): number | undefined {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   return dx === 0 && dy === 0 ? undefined : Math.atan2(dx, -dy);
@@ -854,7 +865,8 @@ export function geoHeading(pts: readonly Vec2[], k: number): number | undefined 
   return undefined;
 }
 // #1050: машина в погоні чи бою між тіками — носом за останнім своїм рухом у журналі (з одним перехоплювачем
-// поле fighter події порожнє — це він, як у geoTrailPoints); не знайдено — undefined (носом угору)
+// поле fighter події порожнє — це він, як у geoTrailPoints); не знайдено — undefined (носом угору). only — за
+// нинішнім флотом: якщо флот змінився посеред погоні, кут старих рухів без fighter може загубитися — лише вигляд
 export function lastFlightHeading(log: readonly GeoEvent[], fighter: number, only: boolean): number | undefined {
   for (let i = log.length - 1; i >= 0; i--) {
     const e = log[i];

@@ -380,7 +380,7 @@ export function drawFighterSprite(ctx: CanvasRenderingContext2D, f: FighterSprit
   if (f.angle !== undefined && f.angle !== 0) {
     // #1050: у польоті — носом за рухом (поворот навколо центру значка)
     ctx.save();
-    ctx.translate(f.cx, f.cy);
+    ctx.translate(Math.round(f.cx), Math.round(f.cy)); // ціле, як drawGeoIcon без повороту — без тремтіння на ½ px
     ctx.rotate(f.angle);
     drawFighterSprite(ctx, { cx: 0, cy: 0 });
     ctx.restore();
