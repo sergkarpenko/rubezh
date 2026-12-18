@@ -243,9 +243,9 @@ for (const win of ALBUMS) {
           expect(m.over, `${what}: прокрутка всередині картки`).toBeLessThanOrEqual(0);
           // п44.2–п44.3 (ADR-0284): плитки-картинки в один ряд — 6 протоколів «Лабораторії», 8 виробів «Кузні»
           if (place === 1) {
-            // п45.3 (ADR-0285, #826): кнопки районів перехоплювача — в один ряд
+            // п45.3 (ADR-0285, #826): кнопки районів перехоплювача — в один ряд (#1057: «Замовити» — окремо, під ними)
             const tops = await card.evaluate((c) =>
-              [...c.querySelectorAll('#interceptor-order button')].map((b) => Math.round(b.getBoundingClientRect().top))
+              [...c.querySelectorAll('#interceptor-order .rc-hire button')].map((b) => Math.round(b.getBoundingClientRect().top))
             );
             expect(tops.length, `${what}: кнопки районів перехоплювача`).toBe(4);
             expect(new Set(tops).size, `${what}: кнопки районів в один ряд`).toBe(1);
