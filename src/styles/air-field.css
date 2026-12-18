@@ -345,6 +345,12 @@
     transform: translateX(220%) scale(var(--air-s));
   }
 }
+/* поле знову показано (з-під бою загону) — кінцевий кадр без повтору руху */
+#air-stage.air-still .air-fxn,
+#air-stage.air-still #air-ship,
+#air-stage.air-still #air-probe-pic {
+  animation: none;
+}
 @media (prefers-reduced-motion: reduce) {
   #air-field .air-it,
   #air-field #air-probe-pic {
@@ -372,6 +378,12 @@
 #air-actions button,
 #btn-air-close {
   min-height: 44px;
+}
+/* п62.4: поки йде ефект раунду, дії — aria-disabled (фокус лишається у вікні), вигляд — як у вимкненої кнопки */
+#air-actions button[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+  box-shadow: none;
 }
 #air-result {
   margin: 0;
@@ -432,6 +444,11 @@
   }
   #air-stage {
     --air-t: 26px;
+  }
+  /* аудит PR #1052: числа над ціллю — на кадрі, не на підписах шкали */
+  #air-field .air-unit .air-pop {
+    top: calc(var(--air-ship) * 0.2);
+    z-index: 1;
   }
   #air-field .air-unit {
     grid-row: 1 / span 2;

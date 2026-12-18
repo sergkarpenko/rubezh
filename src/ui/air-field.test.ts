@@ -18,6 +18,7 @@ import {
 import type { Anim } from '../core/render-core';
 import { createParty, type Party } from '../core/save';
 import { airFieldView, createAirField, type AirFieldDeps } from './air-field';
+import { endClasses } from './air-fx';
 
 const fieldHtml = /<section class="hidden" id="air-field"[\s\S]*?<\/section>/.exec(html)![0];
 
@@ -297,23 +298,26 @@ describe('п62.4: ефекти раунду', () => {
 
   it('раунд: трасери обох сторін, «−N» / «промах» над ціллю, рядок для читалки; кнопки вимкнені, поки йде ефект', () => {
     party = battleParty(7);
-    motion();
+    const field = motion();
+    btn('далека').focus();
     btn('далека').click(); // сід 7, 1-й раунд: обидві сторони влучили на 1
     expect(document.querySelectorAll('#air-fx .air-bolt')).toHaveLength(2);
     expect(pops('air-it')).toEqual(['\u22121']);
     expect(pops('air-me')).toEqual(['\u22121']);
     expect(document.querySelectorAll('#air-stage .air-flash')).toHaveLength(2);
-    expect($('air-say').textContent).toBe('Раунд 1, далека: машина — влучання, −1, зонд — влучання, −1');
-    expect(btn('далека').disabled).toBe(true);
+    expect($('air-say').textContent).toBe('Раунд 1, далека. Машина: влучання −1; зонд: влучання −1');
+    expect(btn('далека').getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(btn('далека')); // аудит PR #1052: фокус лишається у вікні під час ефекту
     btn('середня').click();
-    expect(party.intercept.round).toBe(1); // клік під час ефекту — не раунд
+    field.onKey(key('2'));
+    expect(party.intercept.round).toBe(1); // клік і клавіша під час ефекту — не раунд
     vi.advanceTimersByTime(1100);
-    expect(btn('далека').disabled).toBe(false);
+    expect(btn('далека').getAttribute('aria-disabled')).toBe('false');
     expect(document.activeElement).toBe(btn('далека')); // фокус — на щойно обрану дію
     btn('середня').click(); // 2-й раунд: обидві — промах; ефекти попереднього прибрано
     expect([...pops('air-it'), ...pops('air-me')]).toEqual(['промах', 'промах']);
     expect(document.querySelectorAll('#air-stage .air-flash')).toHaveLength(0);
-    expect($('air-say').textContent).toBe('Раунд 2, середня: машина — промах, зонд — промах');
+    expect($('air-say').textContent).toBe('Раунд 2, середня. Машина: промах; зонд: промах');
   });
 
   it('збиття: вибух і падіння зонда, рядок результату й «На мапу» — після ефекту', () => {
@@ -350,8 +354,16 @@ describe('п62.4: ефекти раунду', () => {
     expect(document.querySelectorAll('#air-stage .air-fxn')).toHaveLength(0);
   });
 
-  it('дим — з HP ≤ половини; «менше руху» — кінцевий кадр з числами, кнопки одразу', () => {
-    party.intercept.fighters[0].hp = 2;
+  it('дим — з HP ≤ половини (і з бронеплитами); «менше руху» — кінцевий кадр з числами, кнопки одразу', () => {
+    const f = party.intercept.fighters[0];
+    f.hp = 3;
+    mount();
+    expect($('air-ship').classList.contains('smoke')).toBe(false); // 3 з 4 — більше половини
+    f.armorPlates = true; // 3 з 6 — половина
+    mount();
+    expect($('air-ship').classList.contains('smoke')).toBe(true);
+    f.armorPlates = false;
+    f.hp = 2;
     mount();
     expect($('air-ship').classList.contains('smoke')).toBe(true);
     btn('далека').click(); // сід 11: обидві — промах, бій іде
@@ -368,7 +380,34 @@ describe('п62.4: ефекти раунду', () => {
       vi.advanceTimersByTime(1100);
     }
     expect(rows(party)).toEqual(GOLDEN[7]);
-    expect($('air-stage').className).toContain('end-leave');
+    expect($('air-stage').className).toContain('end-leave'); // пошкоджено — машина й зонд відходять
+    expect($('air-stage').className).toContain('end-gone');
+  });
+
+  it('кінцеві класи: збито — падіння; відступ, пошкодження, зник з радара — машина й зонд відходять', () => {
+    expect(endClasses('shot')).toEqual(['end-down']);
+    for (const end of ['retreat', 'damaged', 'lost'] as const) expect(endClasses(end)).toEqual(['end-leave', 'end-gone']);
+    expect(endClasses(null)).toEqual([]);
+  });
+
+  it('поле знову показано з-під бою загону — числа раунду лишаються, рух не повторюється', () => {
+    let under = false;
+    const field = mount({ reducedMotion: () => false, hiddenUnder: () => under });
+    btn('далека').click();
+    vi.advanceTimersByTime(1100);
+    under = true;
+    field.render();
+    under = false;
+    field.render();
+    expect(document.querySelectorAll('#air-stage .air-pop')).toHaveLength(2);
+    expect($('air-stage').classList.contains('air-still')).toBe(true);
+    expect(btn('середня').getAttribute('aria-disabled')).toBe('false');
+    btn('середня').click();
+    expect($('air-stage').classList.contains('air-still')).toBe(false);
+  });
+
+  it('рішення власника «Прибери»: у стрічці погоні немає чипів «Раунд» і «Зонд»', () => {
+    expect(html).not.toMatch(/ictx-round|ictx-probe/);
   });
 });
 

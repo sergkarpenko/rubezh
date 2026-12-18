@@ -21,7 +21,7 @@ const RETURN_AT = '0.6s';
 export function endClasses(end: AirEnd | null): string[] {
   if (end === 'shot') return ['end-down'];
   if (end === 'retreat' || end === 'damaged') return ['end-leave', 'end-gone'];
-  return end === 'lost' ? ['end-leave'] : [];
+  return end === 'lost' ? ['end-leave', 'end-gone'] : []; // аудит PR #1052: не збиття — і зонд за край
 }
 
 // Що прочитати екранній читалці про раунд (ADR-0322 п. 5, перенесено з п62.2): номер, дистанція, влучання обох сторін.

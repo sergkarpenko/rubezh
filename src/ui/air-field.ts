@@ -260,11 +260,15 @@ export function createAirField(deps: AirFieldDeps): AirField {
       const name = rangeName(c);
       const label = name.charAt(0).toUpperCase() + name.slice(1);
       b.textContent = c === 'відступ' ? label : t('air.btn', { range: label, p: Math.round(v.odds[c] * 100) });
-      b.disabled = over || busy;
     }
-    acts.classList.toggle('hidden', over);
-    // кінець бою — після ефекту раунду: рядок результату й «На мапу» (і Esc) з'являються, коли зонд упав чи відійшов
+    // кінець бою — після ефекту раунду: рядок результату й «На мапу» (і Esc) з'являються, коли зонд упав чи відійшов;
+    // аудит PR #1052: поки ефект іде, дії — aria-disabled, не disabled: фокус лишається на кнопці всередині вікна
     const done = over && !busy;
+    for (const b of buttons) {
+      b.disabled = done;
+      b.setAttribute('aria-disabled', String(over || busy));
+    }
+    acts.classList.toggle('hidden', done);
     const res = el('air-result');
     const text = !done ? '' : v.result === 'shot' ? t('air.res.shot', { no: probeNo(v.probeId) }) : t(RESULT_KEY[v.result!]);
     if (res.textContent !== text) res.textContent = text;
@@ -282,11 +286,18 @@ export function createAirField(deps: AirFieldDeps): AirField {
   function fx(v: AirFieldView, opened: boolean): void {
     const key = v.fighterId + ':' + v.battle;
     const shown = v.round + ':' + (v.result ?? '');
-    if (key !== fxKey || opened) {
+    if (key !== fxKey) {
       stopFx();
       [fxKey, fxShown, lastChoice] = [key, shown, null];
       clearFx(stage);
       el('air-say').textContent = '';
+      return;
+    }
+    if (opened) {
+      // аудит PR #1052: поле знову показано (з-під бою загону, після «Меню») — кінцевий кадр з числами, без повтору руху
+      stopFx();
+      fxShown = shown;
+      stage.classList.add('air-still');
       return;
     }
     if (shown === fxShown) return;
@@ -294,6 +305,7 @@ export function createAirField(deps: AirFieldDeps): AirField {
     fxShown = shown;
     if (fresh !== null) el('air-say').textContent = roundSay(fresh);
     stopFx();
+    stage.classList.remove('air-still');
     const ms = playRound(stage, fresh, v.result);
     if (ms === 0 || deps.reducedMotion?.() === true) return;
     busy = true;
@@ -305,7 +317,7 @@ export function createAirField(deps: AirFieldDeps): AirField {
 
   // фокус — на дію, яку щойно обрано (кнопка була вимкнена ефектом), а після кінця бою — на «На мапу»
   function focusAction(): void {
-    const free = buttons.filter((b) => !b.disabled && !acts.classList.contains('hidden'));
+    const free = buttons.filter((b) => !b.disabled && b.getAttribute('aria-disabled') !== 'true' && !acts.classList.contains('hidden'));
     const pick = free.find((b) => b.dataset.choice === lastChoice) ?? (free.length > 0 ? free[0] : el('btn-air-close'));
     pick.focus();
   }
@@ -332,7 +344,8 @@ export function createAirField(deps: AirFieldDeps): AirField {
     paint(p, v);
     const a = document.activeElement;
     // кнопку з фокусом вимкнув ефект — браузер скидає фокус на body
-    const lost = a === null || a === document.body || (box.contains(a) && (a as HTMLButtonElement).disabled === true);
+    const lost =
+      a === null || a === document.body || (box.contains(a) && ((a as HTMLButtonElement).disabled || acts.classList.contains('hidden')));
     const stale = v.result !== null && box.contains(a) && a !== el('btn-air-close');
     if (wasHidden && visible()) focusAction();
     else if (!busy && visible() && !deps.blocked() && (lost || stale)) focusAction();
@@ -344,7 +357,7 @@ export function createAirField(deps: AirFieldDeps): AirField {
     if (c === undefined) return;
     ev.preventDefault();
     const b = buttons[CHOICES.indexOf(c)];
-    if (!b.disabled) b.click();
+    if (!b.disabled && !busy) b.click();
   }
 
   function hold(e: GeoEvent): 'drop' | 'defer' | null {
