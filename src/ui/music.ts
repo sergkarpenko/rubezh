@@ -5,12 +5,21 @@
 // (жодного Math.random). Гучність — нижча за звуки: усе йде через спільний вузол гучності музики.
 // Старт — після першого жесту гравця (політика автозапуску), прихована вкладка чи вимкнений тумблер — пауза
 // згасанням; зміна сцени — на межі такту, тема починається з першого такту.
+// п61.4 (ADR-0318 п. 9): сцена `boss` («Пульс Брами») — бій з босом; `siege` («Дзвони облоги») — геосцена під час
+// «Облоги міста»; `end` — кінцівка на 2 такти на екрані результату бою («Світанок» чи «Попіл»), один раз, далі тиша.
 
 import { textSeed } from '../core/mission';
 import { DAY_FROM, isDay } from './daylight';
 import { noiseBuffer, type SoundContext, type SoundGain, type SoundNode, type SoundParam } from './audio';
 
-export type MusicScene = 'start' | 'geo' | 'battle';
+export type MusicScene = 'start' | 'geo' | 'siege' | 'battle' | 'boss' | 'end';
+
+/** п61.4: що ще видно на екрані, крім старту й бою (`main.ts`). */
+export interface SceneFlags {
+  readonly siege?: boolean; // «Облога міста» триває (`siegeActive`)
+  readonly boss?: boolean; // у бою є бос (`isBoss`): Матка, Вартовий, Аватар
+  readonly over?: boolean; // бій закінчено — вікно результату
+}
 
 // Фільтр — необов'язковий: мок-контексти тестів і старі браузери без нього грають без зрізу
 export interface MusicFilter extends SoundNode {
@@ -32,10 +41,14 @@ export function fadeTo(g: SoundGain, now: number, to: number, dur: number): void
   p.exponentialRampToValueAtTime(to, now + dur);
 }
 
-/** Тема за тим, що на екрані (`main.ts`): стартовий екран чи партії немає — старт, бій — бій, решта — геосцена. */
-export function musicScene(startShown: boolean, hasParty: boolean, inBattle: boolean): MusicScene {
+/**
+ * Тема за тим, що на екрані (`main.ts`): стартовий екран чи партії немає — старт, бій — бій (з босом — `boss`,
+ * закінчено — кінцівка `end`), решта — геосцена (під час облоги — `siege`).
+ */
+export function musicScene(startShown: boolean, hasParty: boolean, inBattle: boolean, f: SceneFlags = {}): MusicScene {
   if (startShown || !hasParty) return 'start';
-  return inBattle ? 'battle' : 'geo';
+  if (inBattle) return f.over === true ? 'end' : f.boss === true ? 'boss' : 'battle';
+  return f.siege === true ? 'siege' : 'geo';
 }
 
 // п28.5 (ADR-0232; рішення власника «Вдень гри»): день гри — 06:00–20:00; з п28.6 (ADR-0233) межі — у спільному
@@ -61,14 +74,19 @@ export function battleThemeIndex(briefing: { readonly probeId: string; readonly 
   return (textSeed(briefing.probeId + ':' + briefing.minute) >>> 16) % THEMES.battle.length;
 }
 
-/** Номер теми сцени (п28.5): геосцена — за годиною й добою, бій — за сідом місії, старт — одна тема. */
+/**
+ * Номер теми сцени (п28.5): геосцена — за годиною й добою, бій — за сідом місії, старт — одна тема; п61.4: кінцівка —
+ * «Світанок» (0) за перемогу, «Попіл» (1) за поразку чи евакуацію.
+ */
 export function musicVariant(
   scene: MusicScene,
   minute: number | null,
-  mission: { readonly briefing: { readonly probeId: string; readonly minute: number } } | null
+  mission: { readonly briefing: { readonly probeId: string; readonly minute: number } } | null,
+  outcome: string | null = null
 ): number {
   if (scene === 'geo' && minute !== null) return geoThemeIndex(minute);
   if (scene === 'battle' && mission) return battleThemeIndex(mission.briefing);
+  if (scene === 'end') return outcome === 'перемога' ? 0 : 1;
   return 0;
 }
 
@@ -76,7 +94,7 @@ export interface MusicContext extends SoundContext {
   createBiquadFilter?(): MusicFilter;
 }
 
-/** Тема — петля з 16 тактів по 16 кроків (шістнадцяті). */
+/** Тема — петля з 16 тактів по 16 кроків (шістнадцяті); п61.4: кінцівка (`once`) — 2 такти один раз, далі тиша. */
 export interface MusicTheme {
   readonly name: string; // для сторінки прослуховування і тестів
   readonly bpm: number;
@@ -89,6 +107,7 @@ export interface MusicTheme {
   readonly hat: string;
   readonly drumsFrom: number; // такт, з якого вступають ударні (16 — без ударних)
   readonly cutoff: number; // зріз фільтра пада й баса, Гц
+  readonly once?: boolean; // п61.4: не петля — після останнього такту тиша до зміни сцени
 }
 
 // Акорд: [корінь баса, три ноти пада] (MIDI); пад — обернення, тож корінь окремо
@@ -161,6 +180,45 @@ const ROOFS: MusicTheme = {
   cutoff: 1500,
 };
 
+// п61.4 (ADR-0318 п. 9): акорди нових тем
+const Cm4 = [36, 48, 51, 55];
+const Ab4 = [44, 48, 51, 56];
+const Bb4 = [46, 50, 53, 58];
+const G4 = [43, 50, 55, 59];
+const Fm4 = [41, 48, 53, 56];
+
+/** «Пульс Брами» (п61.4): бій з босом, ≈ 132 уд./хв, як «Вогонь на дахах», але важче: бас вісімками без пауз, бочка
+ *  подвоєна, темніший зріз. */
+const GATE_PULSE: MusicTheme = {
+  name: 'Пульс Брами',
+  bpm: 132,
+  chords: [...four(Cm4, Cm4, Ab4, Bb4), ...four(Cm4, Cm4, Ab4, Bb4), ...four(Fm4, Ab4, G4, G4), ...four(Cm4, Ab4, Bb4, G4)],
+  bass: 'xxxxxxxxxxxxxxox',
+  arp: [0, -1, 3, -1, 1, -1, 4, -1, 0, -1, 3, -1, 2, -1, 5, -1],
+  arpFrom: 4,
+  kick: 'x.xxx.x.x.xxx.x.',
+  snare: '....x.......x.xx',
+  hat: 'x.xxx.xxx.xxx.xx',
+  drumsFrom: 0,
+  cutoff: 1000,
+};
+
+/** «Дзвони облоги» (п61.4): геосцена під час облоги, ≈ 96 уд./хв, рідкі високі «дзвони» арпеджіо з першого такту,
+ *  бочка на сильні долі. */
+const SIEGE_BELLS: MusicTheme = {
+  name: 'Дзвони облоги',
+  bpm: 96,
+  chords: [...four(Am, Dm, E, Am), ...four(Am, Dm, E, Am), ...four(F, Dm, E, E), ...four(Am, Dm, E, Am)],
+  bass: 'x.......x...o...',
+  arp: [5, -1, -1, -1, 3, -1, -1, -1, 4, -1, -1, -1, 0, -1, -1, -1],
+  arpFrom: 0,
+  kick: 'x.......x.......',
+  snare: '................',
+  hat: '....x.......x...',
+  drumsFrom: 4,
+  cutoff: 850,
+};
+
 /**
  * Теми за сценою (п27.5 «А. Темний синтвейв», ADR-0224; п28.5 — кілька тем на сцену, ADR-0232): перша — чинна тема
  * сцени, решта — нові; яку грати, обирає `MusicDeps.variant` (тексти назв — для прослуховування і тестів).
@@ -213,6 +271,39 @@ export const THEMES: Record<MusicScene, readonly MusicTheme[]> = {
       cutoff: 1300,
     },
     ROOFS,
+  ],
+  boss: [GATE_PULSE],
+  siege: [SIEGE_BELLS],
+  // п61.4: кінцівки на 2 такти, без ударних, не петля
+  end: [
+    {
+      name: 'Світанок',
+      bpm: 100,
+      chords: [Fh, C],
+      bass: 'x.......x.......',
+      arp: [0, 1, 2, 3, 4, 5, -1, -1, 3, -1, 4, -1, 5, -1, -1, -1],
+      arpFrom: 0,
+      kick: '................',
+      snare: '................',
+      hat: '................',
+      drumsFrom: 16,
+      cutoff: 1600,
+      once: true,
+    },
+    {
+      name: 'Попіл',
+      bpm: 84,
+      chords: [Dm, Am],
+      bass: 'x...........x...',
+      arp: [5, -1, 4, -1, 3, -1, 2, -1, 1, -1, -1, -1, 0, -1, -1, -1],
+      arpFrom: 0,
+      kick: '................',
+      snare: '................',
+      hat: '................',
+      drumsFrom: 16,
+      cutoff: 650,
+      once: true,
+    },
   ],
 };
 
@@ -378,6 +469,7 @@ export function createMusic(deps: MusicDeps): Music {
   let bar = 0;
   let step = 0;
   let next = 0; // час наступного кроку на годиннику контексту
+  let rest = false; // п61.4: кінцівку зіграно — тиша до зміни сцени
 
   function pick(s: MusicScene): number {
     const n = THEMES[s].length;
@@ -398,14 +490,18 @@ export function createMusic(deps: MusicDeps): Music {
           theme = want; // зміна сцени — на межі такту, з першого такту теми
           idx = v;
           bar = 0;
-        } else if (bar === 0) idx = v; // п28.5: інша тема тієї самої сцени — лише в кінці петлі
+          rest = false;
+        } else if (bar === 0 && !rest) idx = v; // п28.5: інша тема тієї самої сцени — лише в кінці петлі
       }
       const th = THEMES[theme][idx];
       const sd = 60 / th.bpm / 4;
-      playStep(c, bus, th, bar, step, next, sd);
+      if (!rest) playStep(c, bus, th, bar, step, next, sd);
       next += sd;
       step = (step + 1) % 16;
-      if (step === 0) bar = (bar + 1) % th.chords.length;
+      if (step === 0) {
+        bar = (bar + 1) % th.chords.length;
+        if (bar === 0 && th.once === true) rest = true; // п61.4: кінцівка — раз, без петлі
+      }
     }
   }
 
@@ -432,6 +528,7 @@ export function createMusic(deps: MusicDeps): Music {
     idx = pick(theme);
     bar = 0;
     step = 0;
+    rest = false;
     next = now + 0.05;
     tick();
     timer = deps.every(tick, TICK_MS);
@@ -469,7 +566,7 @@ export function createMusic(deps: MusicDeps): Music {
     },
     sync,
     playing: () => (timer === null ? null : theme),
-    track: () => (timer === null || theme === null ? null : THEMES[theme][idx].name),
+    track: () => (timer === null || theme === null || rest ? null : THEMES[theme][idx].name),
     enabled: () => on,
     toggle: () => {
       on = !on;

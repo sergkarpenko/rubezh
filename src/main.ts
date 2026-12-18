@@ -48,7 +48,8 @@ import { createSortie } from './ui/sortie';
 import { canEnterSecondGoal, enterSecondGoal } from './core/second-goal';
 import { canEnterThirdGoal, canHoldCity, enterHoldCity, enterThirdGoal } from './core/third-goal';
 import { canEnterBetrayal, enterBetrayal } from './core/betrayal';
-import { canEnterSiege, enterSiege } from './core/siege';
+import { canEnterSiege, enterSiege, siegeActive } from './core/siege';
+import { isBoss } from './core/enemies';
 import { canStartNewGamePlus, createNewGamePlus } from './core/new-game-plus';
 import { victoryScore } from './ui/campaign-panel';
 import { createPanels, gateCell, inAirCombat, readyToIssue } from './ui/panels';
@@ -149,9 +150,16 @@ const sound = createSound();
 // Сцену читає лише замиканням (на межі такту), стан гри не чіпає (ADR-0003)
 const music = createMusic({
   context: () => sound.context(),
-  scene: () => musicScene(!el('start-screen').classList.contains('hidden'), app.party !== null, ui.mission !== null),
-  // п28.5 (ADR-0232): тема сцени — геосцена за годиною гри (удень «Ранок над затокою»), бій — за сідом місії
-  variant: (s) => musicVariant(s, app.party ? app.party.geo.minute : null, ui.mission),
+  // п61.4 (ADR-0318 п. 9): облога — «Дзвони облоги», бій з босом — «Пульс Брами», вікно результату — кінцівка
+  scene: () =>
+    musicScene(!el('start-screen').classList.contains('hidden'), app.party !== null, ui.mission !== null, {
+      siege: app.party !== null && siegeActive(app.party.campaign),
+      boss: ui.mission !== null && ui.mission.state.units.some(isBoss),
+      over: ui.battleResult !== null && !el('bresult').classList.contains('r-wait'), // вікно вже видно, не за ходом ворога
+    }),
+  // п28.5 (ADR-0232): тема сцени — геосцена за годиною гри (удень «Ранок над затокою»), бій — за сідом місії;
+  // п61.4: кінцівка — за результатом бою
+  variant: (s) => musicVariant(s, app.party ? app.party.geo.minute : null, ui.mission, ui.battleResult),
   audible: () => sound.enabled() && typeof document !== 'undefined' && document.visibilityState === 'visible',
   every: (cb, ms) => setInterval(cb, ms),
   cancel: (h) => clearInterval(h as ReturnType<typeof setInterval>),
