@@ -228,16 +228,14 @@ export function kindsForThreat(threat: number): EnemyKind[] {
 export function enemyMix(avail: readonly EnemyKind[], n: number, seed: number): EnemyKind[] {
   const kinds: EnemyKind[] = [];
   if (n <= 0) return kinds;
+  if (avail.length === 1) return Array.from({ length: n }, (): EnemyKind => 'demon');
   kinds.push('demon');
-  if (avail.length === 1) {
-    while (kinds.length < n) kinds.push('demon');
-    return kinds;
-  }
   const rng = mulberry32((seed ^ ENEMY_MIX_SALT) >>> 0);
-  while (kinds.length < n) {
+  // ADR-0320 (Т.602): межа — n без першого демона, відома до входу
+  Array.from({ length: n - 1 }).forEach(() => {
     const pool = limitPool(avail, kinds, GOLEM_LIMIT);
     kinds.push(pool[Math.floor(rng() * pool.length)]);
-  }
+  });
   return kinds;
 }
 
@@ -373,8 +371,8 @@ export const CULT_BEASTS: readonly EnemyKind[] = ['hound', 'swarm', 'caster'];
 export function cultMix(n: number, seed: number): EnemyKind[] {
   const kinds: EnemyKind[] = [];
   const rng = mulberry32((seed ^ ENEMY_MIX_SALT) >>> 0);
-  while (kinds.length < n) {
-    if (kinds.length % 2 === 0) kinds.push('cultist');
+  for (const k of Array.from({ length: n }, (_, k) => k)) {
+    if (k % 2 === 0) kinds.push('cultist');
     else {
       const pool = limitPool(CULT_BEASTS, kinds, GOLEM_LIMIT);
       kinds.push(pool[Math.floor(rng() * pool.length)]);

@@ -590,13 +590,12 @@ export function partyBotHireStep(party: Party, policy: PartyBotPolicy): number {
   let hired = 0;
   // П11.8: ціна найму за пресетом (hirePrice, ADR-0058) — «норма» 100 байт-у-байт.
   const cost = hirePrice(party.campaign.preset, party.campaign.regions, hireCutPct(party.base)); // п23.2: «Нетрі»; п25.2: «Казарма»
-  while (
-    readySoldiers(party.roster).length < upTo &&
-    party.econ.money >= cost &&
-    (party.econ.money - cost >= policy.hireReserve || readySoldiers(party.roster).length === 0)
-  ) {
+  // ADR-0320 (Т.602): межа — нестача до upTo (кожен найм — плюс один готовий), гроші — вихід усередині
+  for (const n of Array.from({ length: upTo - readySoldiers(party.roster).length }, (_, k) => k + 1)) {
+    if (party.econ.money < cost) break;
+    if (party.econ.money - cost < policy.hireReserve && readySoldiers(party.roster).length > 0) break;
     hireSoldier(party.econ, party.roster, party.campaign.preset, party.campaign.regions, hireCutPct(party.base));
-    hired += 1;
+    hired = n;
   }
   return hired;
 }
@@ -774,13 +773,14 @@ export function partyBotScienceStep(party: Party, policy: PartyBotPolicy): void 
   // п22.8: з казаном (`brew`) алхімік лишається — варить і після протоколів
   if (done)
     for (const sc of [...party.research.scientists]) if (!(policy.brew && sc.spec === 'alchemist')) fireScientist(party.research, sc.id);
-  while (
-    !done &&
-    party.research.scientists.length < policy.scientistsUpTo &&
-    party.econ.money - presetPrice(HIRE_SCIENTIST_PRICE, preset) >= reserve
-  ) {
-    hireScientist(party.econ, party.research, preset, nextSpec(party, policy));
-  }
+  // ADR-0320 (Т.602): межа — нестача до scientistsUpTo (кожен найм — плюс один), гроші — вихід усередині
+  const missing = done ? 0 : policy.scientistsUpTo - party.research.scientists.length;
+  // every — до першої нестачі грошей
+  Array.from({ length: missing }).every(() => {
+    const afford = party.econ.money - presetPrice(HIRE_SCIENTIST_PRICE, preset) >= reserve;
+    if (afford) hireScientist(party.econ, party.research, preset, nextSpec(party, policy));
+    return afford;
+  });
   // 2) проєкти: перший за пріоритетом, який можна запустити (не завершений,
   // не активний, передумова виконана, є слот, кошти з резервом) — один за крок.
   for (const id of policy.projects) {

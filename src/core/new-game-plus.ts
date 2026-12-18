@@ -86,7 +86,7 @@ export function createNewGamePlus(prev: Party): Party {
   roster.careers = Object.fromEntries(veterans.map((u) => [u.id, clone(prev.roster.careers[u.id])]));
   roster.hired = prev.roster.hired;
   roster.hospital = {};
-  while (roster.soldiers.length < STARTING_ROSTER_SIZE) recruitSoldier(roster, preset);
+  Array.from({ length: STARTING_ROSTER_SIZE - veterans.length }).forEach(() => recruitSoldier(roster, preset)); // ADR-0320
   // сюжетні картки бійців («перше звання», «перша втрата», «перший ветеран») — історія попередньої партії: ветерани вже
   // зі званнями, а id загиблих попередньої партії лишаються пропусками в s1..s{hired}
   party.story.seen.push(...NG_SEEN_CARDS);
