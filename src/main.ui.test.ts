@@ -368,7 +368,7 @@ describeScenario('П12.2: флоу стартового екрана і наві
     expect(document.getElementById('btn-sound')).toBeNull(); // топбар більше не тримає тумблер
     btn('btn-start-settings').click();
     expect($('settings-dialog').classList.contains('hidden')).toBe(false);
-    expect(btn('settings-sound').getAttribute('aria-checked')).toBe('true'); // підпис тепер у вікні
+    expect(btn('settings-sound').getAttribute('aria-checked')).toBe('true'); // тумблер тепер у вікні
     btn('settings-sound').click(); // вимк — одразу в localStorage поза сейвом (ADR-0026)
     expect(btn('settings-sound').getAttribute('aria-checked')).toBe('false');
     expect(localStorage.getItem('rubezh.settings.sound')).toBe('0');
@@ -5000,8 +5000,12 @@ describePage('п55.7: перемикач мови', () => {
     btn('btn-menu').click();
     btn('btn-menu-settings').click();
     expect(btn('settings-lang-uk').getAttribute('aria-pressed')).toBe('true');
+    const soundOn = btn('settings-sound').getAttribute('aria-checked');
     btn('settings-lang-en').click();
     expect(btn('settings-lang-en').getAttribute('aria-pressed')).toBe('true');
+    // Т.603: назву тумблера переносить retext, стан (aria-checked) лишається
+    expect(btn('settings-sound').textContent).toBe('Sound');
+    expect(btn('settings-sound').getAttribute('aria-checked')).toBe(soundOn);
     expect(btn('settings-close').textContent).toBe('Close');
     btn('settings-close').click();
     expect($('clock').textContent).toBe(clock.replace(/^Д/, 'D'));

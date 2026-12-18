@@ -248,7 +248,7 @@ test.describe('п42.5: 1366 × 768', () => {
     expect(Math.min(...log.breath), 'межа: непрозорість ≥ 0,2').toBeGreaterThanOrEqual(0.2 - 1e-6);
     expect(Math.max(...log.breath), 'межа: непрозорість ≤ 0,75').toBeLessThanOrEqual(0.75 + 1e-6);
     expect(spread(log.breath), 'межа «дихає» — непрозорість змінюється').toBeGreaterThan(0.2);
-    // тумблер «Анімація: вимк» — картина як є: ні вогнів, ні «дихання»
+    // тумблер «Анімація» вимкнено — картина як є: ні вогнів, ні «дихання»
     await toggleAmbient(page, false);
     log = await sample(page, 1500, true);
     expect(log.frames, 'вимк: мапу перемальовано').toBeGreaterThan(0);

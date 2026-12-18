@@ -1960,7 +1960,7 @@ test('Т.61: екран перемоги і рядок-пояснення ста
     await page.locator('#btn-start-settings').click();
     await page.locator('#settings-ambient').click();
     await page.locator('#settings-close').click();
-    expect(await look(), 'тумблер «Анімація: вимк»').toEqual({ ...still, ...kit });
+    expect(await look(), 'тумблер «Анімація» вимкнено').toEqual({ ...still, ...kit });
     await page.locator('#btn-start-settings').click();
     await page.locator('#settings-ambient').click();
     await page.locator('#settings-close').click();

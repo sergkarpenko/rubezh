@@ -684,7 +684,7 @@ describe('ambient: ambient', () => {
       amb.paintGeo(m.ctx, geoScene({ x: 8, y: 4 }));
       expect(m.ops).toEqual([]);
       expect(amb.breath({ x: 1, y: 1 })).toBe(0);
-      expect(amb.enabled()).toBe(true); // підпис «Анімація: увімк» і ключ сховища — як були
+      expect(amb.enabled()).toBe(true); // тумблер «Анімація» увімкнено, ключ сховища — як були
       expect(store.read()).toBe(null);
     });
 
