@@ -1,33 +1,38 @@
-# Мутаційний прогін ядра за розкладом (ADR-0084; інструмент і склад прогону — ADR-0083;
-# частини й пропуск масових симуляцій — ADR-0271; incremental і розклад повних прогонів — ADR-0296;
-# частини за записаною ціною мутантів — ADR-0317).
-# Вимірювання, а не гейт: порога немає, чек не обов'язковий, мерж не блокує.
+# Мутаційний прогін ядра (інструмент і склад прогону — ADR-0083; частини й пропуск масових
+# симуляцій — ADR-0271; incremental — ADR-0296; частини за записаною ціною мутантів — ADR-0317;
+# коли запускається — ADR-0321, замінює розклад ADR-0084 / ADR-0296 і прогін перед релізом ADR-0308).
+# Вимірювання, а не гейт: порога немає, чек не обов'язковий, мерж не блокує; реліз прогону не чекає.
 # Файли ядра (великі й дорогі — шматками рядків) ділить на SHARDS частин рівної ціни scripts/mutation-shard.mjs
 # за записом scripts/mutation-cost.json; кожна частина — окрема джоба. Джоба `report` зливає звіти частин (scripts/mutation-merge.mjs) і дає зведення
 # прогону (таблиця за файлами) і артефакт `mutation-report` (index.html + mutation.json).
 #
-# Коли запускається:
-#   • щопонеділка — якщо від останнього успішного прогону на main змінилось щось
-#     із того, від чого залежить число (код і тести, конфіги, lockfile); інакше пропуск;
-#   • вручну (Actions → mutation → Run workflow) — завжди;
-#   • на PR, що змінює сам механізм вимірювання, — щоб поломку було видно до мержу.
+# Коли запускається (ADR-0321):
+#   • після мержу в main, що змінив src/core (код чи тести ядра) чи тести поза ним, що вбивають мутантів, — incremental; новий мерж скасовує
+#     незавершений incremental (міряє вже свіжіший main);
+#   • 1-го числа місяця, 02:17 UTC, — повний;
+#   • вручну (Actions → mutation → Run workflow): галочка «full» — повний (типово), без неї — incremental;
+#   • на PR, що змінює сам механізм вимірювання, — incremental, щоб поломку було видно до мержу.
 #
-# Режим (ADR-0296):
-#   • повний — у перший понеділок місяця (число 1–7), вручну з галочкою «full» (типово так;
-#     перед релізом фази, якщо з попереднього релізу змінювався src/core — ADR-0308) і коли немає звіту попереднього прогону на main;
-#   • incremental — решта понеділків і PR: Stryker бере результати мутантів зі звіту
-#     `mutation-report` останнього прогону на main і переганяє лише тих, чий код чи тести,
-#     що їх покривають, змінились. Бал — той самий повний звіт усіх файлів.
+# Режим: incremental бере результати мутантів зі звіту `mutation-report` останнього УСПІШНОГО
+# (усі частини) прогону на main і переганяє лише тих, чий код чи тести, що їх покривають, змінились.
+# Бал — той самий повний звіт усіх файлів. Звіту немає — повний.
 name: mutation
 
 on:
+  push:
+    branches: [main]
+    paths:
+      # Код і тести ядра, а також тести поза src/core, що теж вбивають мутантів (vitest.stryker.config.ts)
+      - 'src/core/**'
+      - 'src/cycle.test.ts'
+      - 'src/render.*.test.ts'
   schedule:
-    # Понеділок, 02:17 UTC: не на початку години, коли черга раннерів найдовша
-    - cron: '17 2 * * 1'
+    # 1-ше число місяця, 02:17 UTC: не на початку години, коли черга раннерів найдовша
+    - cron: '17 2 1 * *'
   workflow_dispatch:
     inputs:
       full:
-        description: 'Повний прогін (зніміть галочку — incremental від звіту останнього прогону на main)'
+        description: 'Повний прогін (зніміть галочку — incremental від звіту останнього успішного прогону на main)'
         type: boolean
         default: true
   pull_request:
@@ -45,11 +50,13 @@ on:
 
 permissions:
   contents: read
-  # Читання попередніх прогонів цього workflow — для рішення «є що міряти чи ні»
+  # Читання попередніх прогонів і артефактів цього workflow — вибір звіту для incremental
   actions: read
 
+# Повний і incremental — окремі черги: мерж ядра скасовує лише незавершений incremental,
+# а не щомісячний чи ручний повний прогін (ADR-0321)
 concurrency:
-  group: mutation-${{ github.ref }}
+  group: mutation-${{ github.ref }}-${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full)) && 'full' || 'inc' }}
   cancel-in-progress: true
 
 # ADR-0113: кожен крок run: — під bash з pipefail (bash --noprofile --norc -eo pipefail);
@@ -63,42 +70,14 @@ env:
   SHARDS: 10
 
 jobs:
-  changed:
+  mode:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
-      run: ${{ steps.changed.outputs.run }}
       base: ${{ steps.mode.outputs.base }}
     steps:
-      - uses: actions/checkout@v7
-        with:
-          # Повна історія: порівняння з комітом попереднього прогону
-          fetch-depth: 0
-      - name: Чи змінилось те, що міряємо
-        id: changed
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ "${GITHUB_EVENT_NAME}" != "schedule" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          LAST="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/mutation.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty')"
-          # Пропущений прогін теж успішний, але його коміт за цими шляхами дорівнює
-          # коміту останнього вимірювання — ланцюжок порівнянь не рветься.
-          if [ -n "${LAST}" ] && git cat-file -e "${LAST}^{commit}" 2>/dev/null &&
-            git diff --quiet "${LAST}" HEAD -- src package-lock.json \
-              stryker.config.mjs vitest.stryker.config.ts vitest.stryker.setup.ts vite.config.ts \
-              scripts/mutation-summary.mjs scripts/mutation-shard.mjs scripts/mutation-cost.json scripts/mutation-merge.mjs scripts/mutation-scope.mjs \
-              .github/workflows/mutation.yml; then
-            echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "Від прогону на \`${LAST:0:7}\` код, тести і конфіги мутаційного прогону не змінювались — прогін пропущено." >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          fi
       - name: Повний чи incremental
         id: mode
-        if: steps.changed.outputs.run == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           FULL_INPUT: ${{ inputs.full }}
@@ -107,27 +86,39 @@ jobs:
           if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] && [ "${FULL_INPUT}" = "true" ]; then
             FULL=true
             WHY="ручний запуск з галочкою «full»"
-          elif [ "${GITHUB_EVENT_NAME}" = "schedule" ] && [ "$(date -u +%-d)" -le 7 ]; then
+          elif [ "${GITHUB_EVENT_NAME}" = "schedule" ]; then
             FULL=true
-            WHY="перший понеділок місяця"
+            WHY="щомісячний повний прогін"
           fi
           BASE=""
           if [ "${FULL}" = "false" ]; then
-            # Найсвіжіший незастарілий звіт прогону на main (і повного, і incremental)
-            BASE="$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=mutation-report&per_page=100" \
-              --jq '[.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == "main")][0].workflow_run.id // empty')"
-            WHY="немає звіту попереднього прогону на main"
+            # Звіт найсвіжішого успішного прогону на main (усі частини пройшли): скасований
+            # чи неповний прогін теж лишає артефакт, але без частини мутантів (ADR-0321)
+            # 100 найсвіжіших звітів (і PR-прогонів) — запас на кілька тижнів прогонів
+            gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=mutation-report&per_page=100" \
+              --jq '.artifacts[] | select(.expired | not) | .workflow_run.id' > reports.txt
+            # Окремим присвоєнням: збій gh у списку for bash пропустив би навіть під pipefail
+            RUNS="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/mutation.yml/runs?branch=main&status=success&per_page=50" \
+              --jq '.workflow_runs[].id')"
+            for ID in ${RUNS}; do
+              if grep -qx "${ID}" reports.txt; then
+                BASE="${ID}"
+                break
+              fi
+            done
+            WHY="немає звіту успішного прогону на main"
           fi
           echo "base=${BASE}" >> "$GITHUB_OUTPUT"
           if [ -n "${BASE}" ]; then
-            echo "Режим: **incremental** від звіту прогону [${BASE}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${BASE})." >> "$GITHUB_STEP_SUMMARY"
+            # Дата бази — ознака, що база старіє через скасовані incremental (ADR-0321, «Наслідки»)
+            BASE_AT="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${BASE}" --jq '.created_at')"
+            echo "Режим: **incremental** від звіту прогону [${BASE}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${BASE}) від ${BASE_AT}." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "Режим: **повний** — ${WHY}." >> "$GITHUB_STEP_SUMMARY"
           fi
 
   shard:
-    needs: changed
-    if: needs.changed.outputs.run == 'true'
+    needs: mode
     runs-on: ubuntu-latest
     # Проба 07.12.2026 (шість частин цілими файлами): 4,5–41 хв, а частина з combat.ts —
     # понад 70 хв; тепер великі файли порізано на шматки (scripts/mutation-shard.mjs).
@@ -148,17 +139,17 @@ jobs:
           node-version: 26
       - run: npm ci
       - name: Звіт попереднього прогону
-        if: needs.changed.outputs.base != ''
+        if: needs.mode.outputs.base != ''
         uses: actions/download-artifact@v8
         with:
           name: mutation-report
-          run-id: ${{ needs.changed.outputs.base }}
+          run-id: ${{ needs.mode.outputs.base }}
           github-token: ${{ github.token }}
           # Під dist/ — Stryker не копіює її в пісочницю (ignorePatterns)
           path: dist/mutation-base
       - name: Мутації частини ${{ matrix.shard }} з ${{ env.SHARDS }}
         env:
-          BASE: ${{ needs.changed.outputs.base }}
+          BASE: ${{ needs.mode.outputs.base }}
         run: |
           FILES="$(node scripts/mutation-shard.mjs "${SHARDS}" "${{ matrix.shard }}")"
           echo "Файли частини: ${FILES}"
@@ -189,8 +180,8 @@ jobs:
           retention-days: 7
 
   report:
-    needs: [changed, shard]
-    if: ${{ !cancelled() && needs.changed.outputs.run == 'true' }}
+    needs: [mode, shard]
+    if: ${{ !cancelled() && needs.mode.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -221,7 +212,7 @@ jobs:
         # і в журналі кроку — для коміту, коли частини розійшлись за тривалістю. Лише повний прогін
         # усіх частин: в incremental у перенесених мутантів немає тривалості, а без звіту частини
         # ціна її шматків була б нульовою
-        if: needs.changed.outputs.base == ''
+        if: needs.mode.outputs.base == ''
         run: |
           COUNT="$(find shards -name mutation.json | wc -l)"
           if [ "${COUNT}" -ne "${SHARDS}" ]; then
