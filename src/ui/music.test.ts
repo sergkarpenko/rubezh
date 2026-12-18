@@ -137,9 +137,10 @@ function rig(opts: { scene?: MusicScene; audible?: boolean; ctx?: MusicContext |
 }
 
 describe('теми (рішення власника п27.1 «А. Темний синтвейв», п27.5 «Так, ці теми»)', () => {
-  it('усі теми — петлі по 16 тактів і 16 кроків; ноти арпеджіо — у межах шести', () => {
+  it('усі теми — петлі по 16 тактів (кінцівки — 2 такти, не петля) і 16 кроків; ноти арпеджіо — у межах шести', () => {
     for (const th of Object.values(THEMES).flat()) {
-      expect(th.chords).toHaveLength(16);
+      expect(th.chords).toHaveLength(th.once === true ? 2 : 16);
+      expect(th.once === true).toBe(THEMES.end.includes(th));
       for (const c of th.chords) expect(c).toHaveLength(4); // корінь баса + три ноти пада
       for (const s of [th.bass, th.kick, th.snare, th.hat]) expect(s).toMatch(/^[xo.]{16}$/);
       expect(th.arp).toHaveLength(16);
@@ -159,6 +160,13 @@ describe('теми (рішення власника п27.1 «А. Темний с
     expect(musicScene(true, true, true)).toBe('start');
     expect(musicScene(false, true, true)).toBe('battle');
     expect(musicScene(false, true, false)).toBe('geo');
+    // п61.4 (ADR-0318 п. 9): облога — на геосцені, бос — у бою, вікно результату — кінцівка (важливіша за боса)
+    expect(musicScene(false, true, false, { siege: true })).toBe('siege');
+    expect(musicScene(false, true, true, { siege: true })).toBe('battle');
+    expect(musicScene(false, true, true, { boss: true })).toBe('boss');
+    expect(musicScene(false, true, true, { boss: true, over: true })).toBe('end');
+    expect(musicScene(false, true, false, { over: true, boss: true })).toBe('geo');
+    expect(musicScene(true, true, true, { siege: true, boss: true, over: true })).toBe('start');
   });
   it('MIDI → Гц; гучність музики — нижча за одиницю звуків', () => {
     expect(midiFreq(69)).toBe(440);
@@ -396,6 +404,26 @@ describe('кілька тем на сцену (п28.5, ADR-0232; рішення 
     expect(musicVariant('geo', null, null)).toBe(0);
     expect(musicVariant('battle', 700, mission)).toBe(battleThemeIndex(mission.briefing));
     expect(musicVariant('battle', 700, null)).toBe(0);
+    // п61.4: кінцівка — «Світанок» за перемогу, «Попіл» за поразку чи евакуацію
+    expect(musicVariant('end', 700, mission, 'перемога')).toBe(0);
+    expect(musicVariant('end', 700, mission, 'поразка')).toBe(1);
+    expect(musicVariant('end', 700, mission, 'евакуйовано')).toBe(1);
+    expect(musicVariant('boss', 700, mission)).toBe(0);
+    expect(musicVariant('siege', 700, mission)).toBe(0);
+  });
+  it('п61.4: нові теми — «Пульс Брами» ≈ 132 важча за «Вогонь на дахах», «Дзвони облоги» ≈ 96, кінцівки', () => {
+    expect(THEMES.boss.map((t) => t.name)).toEqual(['Пульс Брами']);
+    expect(THEMES.siege.map((t) => t.name)).toEqual(['Дзвони облоги']);
+    expect(THEMES.end.map((t) => t.name)).toEqual(['Світанок', 'Попіл']);
+    const [pulse, roofs] = [THEMES.boss[0], THEMES.battle[1]];
+    expect(pulse.bpm).toBe(132);
+    expect(roofs.bpm).toBe(132);
+    const hits = (p: string) => [...p].filter((c) => c !== '.').length;
+    expect(hits(pulse.kick)).toBeGreaterThan(hits(roofs.kick)); // важчі барабани
+    expect(hits(pulse.bass)).toBeGreaterThan(hits(roofs.bass)); // і бас
+    expect(pulse.cutoff).toBeLessThan(roofs.cutoff);
+    expect(THEMES.siege[0].bpm).toBe(96);
+    for (const th of THEMES.end) expect(th.drumsFrom).toBe(16);
   });
   it('інша тема тієї самої сцени — лише в кінці петлі (16 тактів), не посеред неї', () => {
     const r = rig({ scene: 'geo' });
@@ -452,6 +480,62 @@ describe('кілька тем на сцену (п28.5, ADR-0232; рішення 
 });
 
 describe('планувальник (createMusic)', () => {
+  it('п61.4: кінцівка — 2 такти один раз, далі тиша; нова сцена — знову грає з першого такту', () => {
+    for (const [v, name] of [
+      [0, 'Світанок'],
+      [1, 'Попіл'],
+    ] as const) {
+      const r = rig({ scene: 'end' });
+      r.st.v = v;
+      r.music.gesture();
+      expect(r.music.track()).toBe(name);
+      const th = THEMES.end[v];
+      const sd = 60 / th.bpm / 4;
+      const run = (until: number) => {
+        while (r.ctx.currentTime < until) {
+          r.ctx.currentTime += 0.06;
+          r.timers[0].cb();
+        }
+      };
+      run(sd * 24);
+      expect(r.music.track()).toBe(name);
+      run(sd * 33);
+      const n = r.rec.osc.length;
+      expect(r.music.track()).toBeNull(); // зіграно — тиша
+      expect(r.music.playing()).toBe('end');
+      expect(r.rec.osc.every((o) => o.start < 0.05 + sd * 32 + sd * 3 + 1e-6)).toBe(true); // нот після 2 тактів немає (крім відлуння)
+      run(sd * 200);
+      expect(r.rec.osc.length).toBe(n); // не петля
+      // аудит PR #1035: пауза (сховано вкладку, тумблер) і повернення — кінцівку не повторено
+      r.st.audible = false;
+      r.music.sync();
+      r.st.audible = true;
+      r.music.sync();
+      r.music.toggle();
+      r.music.toggle();
+      run(sd * 215);
+      expect(r.rec.osc.length).toBe(n);
+      r.st.scene = 'geo';
+      r.st.v = 0;
+      const at = r.ctx.currentTime;
+      run(at + sd + 0.07); // один крок, не такт
+      expect(r.music.track()).toBe('Місто під дощем'); // у тиші — одразу, не чекаючи такту кінцівки
+      expect(r.rec.osc.length).toBeGreaterThan(n);
+      // наступне вікно результату — кінцівка знову звучить
+      r.st.scene = 'end';
+      r.st.v = v;
+      r.music.sync();
+      run(r.ctx.currentTime + (60 / THEMES.geo[0].bpm / 4) * 17);
+      expect(r.music.track()).toBe(name);
+      // вимкнена «Музика» — жодної ноти (критерій 8)
+      r.music.toggle();
+      const m = r.rec.osc.length;
+      expect(r.timers.length).toBeGreaterThan(0);
+      expect(r.music.playing()).toBeNull();
+      expect(r.rec.osc.length).toBe(m);
+      expect(r.rec.osc.length).toBeGreaterThan(n);
+    }
+  });
   it('без жесту — тиша; перший жест — тема сцени з наростанням до MUSIC_GAIN', () => {
     const r = rig({ scene: 'geo' });
     r.music.sync();

@@ -7,6 +7,10 @@
 // Гру не змінює; без жесту — жодного контексту (політика автозапуску).
 import { expect, test, type Page } from '@playwright/test';
 import { scenarioParty } from '../src/core/scenarios';
+import { CAMPAIGN_POLICY, simulateParty } from '../src/core/party-bot';
+import { createParty, serializeParty } from '../src/core/save';
+import { enterSiege } from '../src/core/siege';
+import { botStoryStep, storyTick } from '../src/core/story';
 import { battleThemeIndex, geoThemeIndex, THEMES } from '../src/ui/music';
 import { CoreMirror, skyOf } from './mirror';
 
@@ -259,4 +263,76 @@ for (const [scenario, index, want] of BEDS) {
 test('п36.1: гейти фону покривають усі чотири райони', () => {
   // з літералів BEDS — без стану інших тестів (кожен бій звіряє свій район з літералом)
   expect(new Set(BEDS.map((b) => b[2])).size).toBe(4);
+});
+
+// п61.4 (Т.596, ADR-0318 п. 9): нові сцени музики — проводка `main.ts` (облога, бос, вікно результату)
+test('п61.4: усі теми мають різні зрізи — гейт розрізняє «Пульс Брами», «Дзвони облоги» й кінцівки', () => {
+  const cuts = Object.values(THEMES)
+    .flat()
+    .map((t) => t.cutoff);
+  expect(new Set(cuts).size).toBe(cuts.length);
+});
+
+test('п61.4: фінал з Аватаром — «Пульс Брами»', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await installFakeAudio(page);
+  await openScenario(page);
+  await page.locator('#btn-start-scenarios').click(); // жест
+  await page.locator('.scenario-item[data-scenario="source"]').click();
+  await expect(page.locator('#geo-panel')).toBeVisible();
+  await page.locator('#btn-finale').click();
+  await page.locator('#btn-deploy').click();
+  await expect(page.locator('#battle-panel')).toBeVisible();
+  await expect.poll(async () => musicCutoff(await audio(page)), { timeout: 30_000 }).toBe(THEMES.boss[0]!.cutoff);
+  expect(errors).toEqual([]);
+});
+
+test('п61.4: кінець бою — кінцівка за результатом, 2 такти один раз, далі тиша', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await installFakeAudio(page);
+  await openScenario(page);
+  await page.locator('#btn-start-scenarios').click();
+  await page.locator('.scenario-item[data-scenario="kinds"]').click();
+  await expect(page.locator('#geo-panel')).toBeVisible();
+  await page.locator('#ops button.mission').first().click();
+  await page.locator('#btn-deploy').click();
+  await expect(page.locator('#battle-panel')).toBeVisible();
+  await page.locator('#btn-auto-battle').click();
+  await expect(page.locator('#bresult .rcard')).toBeVisible({ timeout: 150_000 });
+  const win = await page.locator('#bresult .banner.win').count();
+  const end = THEMES.end[win > 0 ? 0 : 1]!;
+  await expect.poll(async () => musicCutoff(await audio(page)), { timeout: 30_000 }).toBe(end.cutoff);
+  // зріз ставиться на першому кроці кожного такту: кінцівка — рівно 2 такти, після неї нот немає
+  await page.waitForTimeout(Math.ceil((2 * 4 * 60 * 1000) / end.bpm) + 2500);
+  const f = (await audio(page)).nodes.find((n) => n.kind === 'biquad')!;
+  const bars = f.params['frequency']!.filter((c) => c[0] === 'setValueAtTime' && c[1] === end.cutoff).length;
+  expect(bars, 'кінцівка — 2 такти, не петля').toBe(2);
+  expect(errors).toEqual([]);
+});
+
+test.describe('п61.4: «Облога міста»', () => {
+  let siege = '';
+  test.beforeAll(() => {
+    const p = createParty(2, 'легкий');
+    simulateParty(2, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, second: true, third: true, start: p });
+    expect(p.campaign.status).toBe('перемога');
+    enterSiege(p);
+    storyTick(p, p.story);
+    botStoryStep(p, p.story);
+    siege = serializeParty(p);
+  });
+  test('геосцена під час облоги — «Дзвони облоги»', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await installFakeAudio(page);
+    await page.addInitScript((s) => localStorage.setItem('rubezh.save.1', s), siege);
+    await openScenario(page);
+    await page.locator('#btn-start-continue').click(); // жест
+    await expect(page.locator('#geo-panel')).toBeVisible();
+    await expect.poll(async () => musicCutoff(await audio(page)), { timeout: 30_000 }).toBe(THEMES.siege[0]!.cutoff);
+    expect(errors).toEqual([]);
+  });
 });
