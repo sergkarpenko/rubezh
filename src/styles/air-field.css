@@ -132,9 +132,6 @@
   transform: scale(var(--air-s));
   transition: transform 0.3s ease;
 }
-#air-field #air-probe-pic[data-cell='1'] {
-  background-position: 20% 0;
-}
 #air-field .air-card {
   display: flex;
   flex-wrap: wrap;
@@ -192,7 +189,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   #air-field .air-it,
-  #air-probe-pic {
+  #air-field #air-probe-pic {
     transition: none;
   }
 }
@@ -260,6 +257,10 @@
     height: auto;
     min-height: 0;
     --air-w: 100px;
+    --air-ship: 64px; /* найвища картка (плити, модуль, зірки) вміщується в поле 568 × 320 */
+  }
+  #air-field .air-unit {
+    top: 26px;
     grid-row: 1 / span 2;
   }
   #air-actions {

@@ -21,6 +21,9 @@ function battleSave(): string {
     pos: { x: 8, y: 4 },
     target: { x: 15, y: 7 },
   });
+  // п62.3 (аудит PR #1048): найвища картка поля — бронеплити, модуль і зірки пілота
+  Object.assign(p.intercept.fighters[0], { armorPlates: true, gunModule: true, hp: 6 });
+  p.intercept.fighters[0].pilot.downed = 15;
   startIntercept(p.intercept, p.geo, 'probe90');
   p.intercept.fighters[0].pos = { x: 8, y: 4 };
   interceptTick(p.intercept, p.geo);
@@ -118,6 +121,7 @@ for (const [name, width, height, insets] of [
         expect(p.width, range + ': видно').toBeGreaterThan(20);
         expect(p.left, range + ': у полі ліворуч').toBeGreaterThanOrEqual(u.stage.left - 0.5);
         expect(p.right, range + ': у полі праворуч').toBeLessThanOrEqual(u.stage.right + 0.5);
+        expect(p.top, range + ': у полі згори').toBeGreaterThanOrEqual(u.stage.top - 0.5);
         expect(p.bottom, range + ': у полі знизу').toBeLessThanOrEqual(u.stage.bottom + 0.5);
       }
       expect(u.parts[2].right, range + ': картки машини й зонда не налазять').toBeLessThanOrEqual(u.parts[3].left + 0.5);
@@ -144,5 +148,15 @@ test('Esc у бою не закриває; 0 — відступ; «На мапу
   await expect(page.locator('#air-field')).toBeHidden();
   await expect(page.locator('#btn-tick')).toBeEnabled();
   await expect(page.locator('#ictx')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('п62.3 (аудит PR #1048): «менше руху» — зонд і його картка без переходу між дистанціями', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const errors = await openField(page, null);
+  const d = await page.evaluate(() =>
+    ['#air-probe-pic', '#air-field .air-it'].map((q) => getComputedStyle(document.querySelector(q)!).transitionDuration)
+  );
+  expect(d).toEqual(['0s', '0s']);
   expect(errors).toEqual([]);
 });

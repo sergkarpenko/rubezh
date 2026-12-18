@@ -163,6 +163,3 @@ export function airSkySvg(seed: number, round: number, pal: CanvasPalette): stri
     '</svg>'
   );
 }
-
-// Кадр аркуша значків геосцени (assets/geo-icons.png): зонд-розвідник — перша клітинка, збирач — друга (ADR-0163).
-export const PROBE_CELL: Readonly<Record<'розвідник' | 'збирач', number>> = { розвідник: 0, збирач: 1 };

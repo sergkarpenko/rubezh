@@ -18,7 +18,6 @@ import {
 } from '../core/intercept';
 import type { GeoEvent, ProbeKind } from '../core/geo';
 import type { Party } from '../core/save';
-import type { Anim } from '../core/render-core';
 import { el } from './dom';
 import { t } from './i18n';
 import { rangeName } from './fighter-texts';
@@ -26,7 +25,8 @@ import { probeKindText, callsignText } from './core-names';
 import { pilotBustHtml, pilotStarsText, platesIconHtml } from './pilot';
 import { itemIconHtml } from './item-icon';
 import { hpColor } from './panels';
-import { airSkySvg, PROBE_CELL } from './air-sky';
+import { airSkySvg } from './air-sky';
+import { GEO_ICON_ORDER, type Anim } from '../core/render-core';
 import { canvasPalette } from '../render-theme';
 import fighterCardsUrl from '../../assets/fighter-cards.png';
 import geoIconsUrl from '../../assets/geo-icons.png';
@@ -207,13 +207,15 @@ export function createAirField(deps: AirFieldDeps): AirField {
     ship.style.backgroundImage = 'url("' + fighterCardsUrl + '")';
     ship.classList.toggle('hurt', v.fighterHp < v.fighterMax);
     const f = p.intercept.fighters.find((x) => x.id === v.fighterId);
-    el('air-bust').innerHTML = f === undefined ? '' : pilotBustHtml(f, 28);
+    el('air-bust').innerHTML = f === undefined ? '' : pilotBustHtml(f, 28, 'air-cp-');
     hpBar(el('air-fighter-hp'), v.fighterHp, v.fighterMax, FIGHTER_MAX_HP, 'HP ' + v.fighterHp + '/' + v.fighterMax);
     el('air-mods').innerHTML = (v.gun ? itemIconHtml('gun-module', 20) : '') + (v.plates ? platesIconHtml(20, false) : ''); // з назвою для читалок
     const probe = el('air-probe-pic');
     probe.classList.toggle('hidden', v.probeKind === null);
     probe.style.backgroundImage = 'url("' + geoIconsUrl + '")';
-    probe.dataset.cell = String(v.probeKind === null ? 0 : PROBE_CELL[v.probeKind]);
+    const cell = GEO_ICON_ORDER.indexOf(v.probeKind === 'збирач' ? 'harvester' : 'scout');
+    probe.dataset.cell = String(cell);
+    probe.style.backgroundPosition = (cell / (GEO_ICON_ORDER.length - 1)) * 100 + '% 0';
     const max = v.probeMax ?? v.probeHp;
     hpBar(el('air-probe-hp'), v.probeHp, max, max, 'HP ' + v.probeHp + (v.probeMax === null ? '' : '/' + v.probeMax));
   }
