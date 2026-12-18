@@ -89,6 +89,7 @@ import { createTutorial, tutorialComplete, type TutorialFacts } from './ui/tutor
 import { allowancePct, campaignTick, ngTier, salaryPct, type DifficultyPreset } from './core/campaign';
 import { chooseStory, dismissStory, storyTick } from './core/story';
 import { createStoryCard } from './ui/story-card';
+import { createAirField } from './ui/air-field';
 // П12.2 (ADR-0065): каркас екранів і навігації — модуль src/ui/screens.ts;
 // тут — лише зв'язування з партією, панеллю збереження і «Як грати».
 import { createScreens } from './ui/screens';
@@ -272,7 +273,12 @@ const journalUI = createJournal({
     if (!hasRaf || app.party === null) return;
     const stale = staleGeoAnims(app.party, e); // #1015: політ — за станом, без повтору після повернення
     if (stale !== null) geoAnim.drop(stale);
-    geoAnim.push(...motion(geoEventAnims(app.party, e, geoAnim.queued()))); // п59.4: src/ui/geo-anims.ts
+    // п62.2 (ADR-0322 п. 8): кадри бою на полі перехоплення — трасери й збиття лише на полі, політ до ангара — після «На мапу»
+    const held = airField.hold(e);
+    if (held === 'drop') return;
+    const anims = motion(geoEventAnims(app.party, e, geoAnim.queued())); // п59.4: src/ui/geo-anims.ts
+    if (held === 'defer') airField.park(anims);
+    else geoAnim.push(...anims);
   },
   // П11.7 (ADR-0059): звуки подій бою і геосцени — через drain-контур журналу.
   // п27.6 (ADR-0225): звук пострілу — за стрільцем (тип ворога, турель, зброя)
@@ -419,6 +425,14 @@ const tutorial = createTutorial({
 });
 // п27.3 (ADR-0222): сюжетна картка — голова черги ядра на геосцені після інших вікон; картка навчання ховається під нею
 // (як під будь-яким вікном) і повертається після «Далі» — інакше час стояв би під карткою навчання (ADR-0222 п. 6)
+// п62.2 (Т.607, ADR-0322): поле перехоплення — повітряний бій вікном поверх геосцени (src/ui/air-field.ts)
+const airField = createAirField({
+  getParty: () => (app.partyOnScreen ? app.party : null),
+  hiddenUnder: () => ui.mission !== null, // бій загону — поверх поля, поле чекає під ним
+  blocked: () => OVERLAY_IDS.some((id) => id !== 'air-field' && !el(id).classList.contains('hidden')) || logModalOpen(),
+  journal,
+  renderAll,
+});
 const story = createStoryCard({
   getParty: () => (app.partyOnScreen ? app.party : null),
   onShow: () => sound.play('story'), // п27.6 (ADR-0225)
@@ -639,6 +653,7 @@ const panels = createPanels({
   getParty: () => activeParty(),
   inBattle: () => ui.mission !== null,
   isGameOver: () => app.gameOver,
+  airFieldOpen: () => airField.isOpen(), // п62.2: поле з результатом бою — час ще стоїть
   journal,
   renderAll,
   launchMission: (probeId) => openLoadout(() => battle.launch(probeId), { kind: 'probe', probeId }), // п20.4: спершу вікно спорядження
@@ -744,7 +759,7 @@ function unitName(id: string): string {
 // Т.16: у повітряному бою час геосцени теж заморожено — тік нічого не робить
 // (і «+1 доба», що почалась до зустрічі, решту тіків не рахує).
 function partyTick(): void {
-  if (app.party === null || inAirCombat(app.party)) return;
+  if (app.party === null || inAirCombat(app.party) || airField.isOpen()) return; // п62.2: і результат на полі — до «На мапу»
   const p = app.party;
   if (startPendingAssault(p)) return; // п18.4: штурм, що чекає бою (сейв), — бій замість тіку
   // п18.2: радар 6 після «Пеленгу брами»; п23.2 (ADR-0193): бонус «Шпилі» і сенсори ангарів
@@ -844,6 +859,10 @@ function renderAll(): void {
   const step = nextStep(app.party, { inBattle: ui.mission !== null, gameOver: app.gameOver });
   app.stepTarget = step?.target ?? null; // Т.79: куди веде клік по рядку
   renderNextStep(el('next-step'), step?.text ?? null); // Т.97: префікс окремим span
+  // п62.2 (ADR-0322 п. 1): поле перехоплення — до панелей (час стоїть, поки воно відкрите) і до сюжетної картки (чекає під ним)
+  airField.render();
+  const flights = airField.release(); // «На мапу» — політ до ангара
+  if (flights.length > 0) geoAnim.push(...flights);
   panels.renderCampaign();
   panels.renderGeo();
   panels.renderOperations(); // п28.2 (ADR-0228 п. 7): панель «Операції» під мапою — усі старти
@@ -1044,12 +1063,13 @@ if (typeof document !== 'undefined') {
       mode,
       p,
       partyTick,
-      () => ui.mission !== null || app.gameOver || inAirCombat(p) || story.pending(),
+      () => ui.mission !== null || app.gameOver || inAirCombat(p) || airField.isOpen() || story.pending(),
       (f) => (stop = f)
     );
     renderAll(); // журнал пише рядки подій прогону — плашка бере ті самі
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- п53.3: прогін міг відкрити бій (ui.mission) — звуження tsc після виклику не скидає
-    if (stop !== null && ui.mission === null && !app.gameOver) app.stopBanner?.show(clockText(p.geo), stopLines(p, stop));
+    if (stop !== null && ui.mission === null && !app.gameOver && !inAirCombat(p))
+      app.stopBanner?.show(clockText(p.geo), stopLines(p, stop));
   };
   el('btn-day').onclick = () => runClock('day');
   el('btn-event').onclick = () => runClock('event');
@@ -1407,6 +1427,7 @@ if (typeof document !== 'undefined') {
   bc.addEventListener('mouseleave', input.battleCanvasLeave);
   // ADR-0027 (П6.4): гарячі клавіші — на document (бій у фокусі канви не потрібен)
   document.addEventListener('keydown', input.onKeyDown);
+  document.addEventListener('keydown', airField.onKey); // п62.2 (ADR-0322 п. 4): 1–3 і 0 — дії поля, коли воно верхній шар
   // Т.73: Esc закриває відкрите вікно натисканням його безпечної кнопки. Слухач — ПІСЛЯ input.onKeyDown:
   // тоді onKeyDown бачить вікно ще відкритим і цей самий Esc не скасовує вибір чи зведений режим під вікном
   document.addEventListener('keydown', (ev) => {

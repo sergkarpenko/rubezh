@@ -20,6 +20,7 @@ export const OVERLAY_IDS = [
   'role-dialog', // п16.4 (ADR-0147): вікно вибору ролі — Esc і клік поза ним його не закривають
   'loadout-dialog', // п20.4 (ADR-0168): «Спорядження перед вильотом»
   'story-card', // п27.3 (ADR-0222): сюжетна картка — Esc і клік поза нею не закривають (вибір чи «Далі»)
+  'air-field', // п62.2 (ADR-0322 п. 1): поле перехоплення — Esc лише після кінця бою («На мапу»)
 ];
 // Т.73: одна перевірка «відкрите вікно» (той самий OVERLAY_IDS, що й в обробнику пробілу main.ts)
 export function overlayOpen(): boolean {
@@ -41,6 +42,7 @@ export const OVERLAY_ESC_CLOSE: Record<string, string> = {
   'game-menu': 'btn-menu-close',
   'new-game-dialog': 'btn-new-game-cancel',
   'scenario-dialog': 'btn-scenario-cancel', // Т.218
+  'air-field': 'btn-air-close', // п62.2: останнім — вікна поверх поля закриваються першими; поки бій іде, кнопка вимкнена
 };
 // Т.75: елементи, на які Tab ставить фокус (пастка фокусу у вікні)
 // Т.218: і `summary` («Додатково» в «Новій партії»)

@@ -533,7 +533,7 @@ describe('renderInterceptCtx: контекст-стрічка повітряно
     expect(document.getElementById('ictx')!.classList.contains('hidden')).toBe(true);
   });
 
-  it('погоня — ціль і статус, раунд «—»; бій — раунд і HP обох', () => {
+  it('погоня — ціль і статус, раунд «—»; бій — на полі перехоплення, стрічку сховано (п62.2)', () => {
     const f = makeFixture();
     expect(tickUntil(f.party, () => detectedProbes(f.party.geo).some((u) => u.status === 'летить'))).toBe(true);
     const probe = detectedProbes(f.party.geo).find((u) => u.status === 'летить')!;
@@ -548,9 +548,17 @@ describe('renderInterceptCtx: контекст-стрічка повітряно
     f.party.intercept.round = 3;
     f.party.intercept.probeHp[probe.id] = 5;
     f.panels.renderInterceptCtx();
-    expect(document.getElementById('ictx-round')!.textContent).toBe('3');
-    expect(document.getElementById('ictx-fighter')!.textContent).toBe('HP ' + FIGHTER_MAX_HP + '/' + FIGHTER_MAX_HP);
-    expect(document.getElementById('ictx-probe')!.textContent).toBe('HP 5');
+    expect(document.getElementById('ictx')!.classList.contains('hidden')).toBe(true);
+  });
+
+  it('п62.2: поле перехоплення з результатом бою відкрите — стрічки погоні не видно, час стоїть', () => {
+    const f = makeFixture({ airFieldOpen: () => true });
+    expect(tickUntil(f.party, () => detectedProbes(f.party.geo).some((u) => u.status === 'летить'))).toBe(true);
+    startIntercept(f.party.intercept, f.party.geo, detectedProbes(f.party.geo).find((u) => u.status === 'летить')!.id);
+    f.panels.renderInterceptCtx();
+    expect(document.getElementById('ictx')!.classList.contains('hidden')).toBe(true);
+    f.panels.renderGeo();
+    expect((document.getElementById('btn-tick') as HTMLButtonElement).disabled).toBe(true);
   });
 });
 
@@ -769,7 +777,7 @@ describe('renderFighter: панель винищувача (П7.4)', () => {
     expect(document.querySelectorAll('#fighter .fighter-card button').length).toBe(0); // п39.2: поза карткою — посилання в «Кузню»
   });
 
-  it('стан «бій» — рядок дистанцій (вимкнений у тактичній місії), клік рішення — ядро', () => {
+  it('п62.2: стан «бій» — дистанцій у картці немає (вони на полі перехоплення)', () => {
     const f = makeFixture({ inBattle: () => true });
     expect(tickUntil(f.party, () => detectedProbes(f.party.geo).length > 0)).toBe(true);
     const probe = detectedProbes(f.party.geo)[0]!;
@@ -778,9 +786,7 @@ describe('renderFighter: панель винищувача (П7.4)', () => {
     f.party.intercept.probeHp[probe.id] = 7;
     f.party.intercept.round = 1;
     f.panels.renderFighter();
-    const btns = [...document.querySelectorAll<HTMLButtonElement>('.intercept-range')];
-    expect(btns.map((b) => b.dataset.choice)).toEqual(['далека', 'середня', 'впритул', 'відступ']);
-    for (const b of btns) expect(b.disabled).toBe(true); // тактичний бій — час заморожено
+    expect(document.querySelectorAll('.intercept-range')).toHaveLength(0);
   });
 });
 
