@@ -685,7 +685,7 @@ const panels = createPanels({
   openForge: () => {
     if (!(app.geoTabs?.on() ?? false)) app.baseView?.setMode('base');
     app.baseView?.openRoom('forge');
-    showStepTarget({ selector: '[id^="btn-order-interceptor-"]' }, (target) => app.geoTabs?.reveal(target));
+    showStepTarget({ selector: '#btn-order-interceptor' }, (target) => app.geoTabs?.reveal(target));
   },
 });
 

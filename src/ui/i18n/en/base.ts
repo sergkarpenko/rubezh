@@ -63,6 +63,7 @@ export const BASE_EN: Dict<typeof BASE_UK> = {
   'pilot.downedMax': 'downed {n}',
   'assign.title': 'Assign: rebase interceptor{id} to another district’s hangar — instantly and free',
   'assign.out': ' (district out)',
+  'assign.hint': 'Rebase №{id} to a hangar (free, instant):',
   'roster.lost': 'The squad is lost.',
   'roster.canHire': 'Recruiting is available — the “＋ Recruit” button.',
   'roster.noMoney': 'No credits to recruit.',
@@ -181,7 +182,8 @@ export const BASE_EN: Dict<typeof BASE_UK> = {
   'forge.store': 'Storage',
   'forge.storeEmpty': 'empty',
   'forge.fightersMax': 'Already {n} interceptors including orders',
-  'forge.interceptor': 'Interceptor · {price} cr. · {ticks} · have {n} of {max}',
+  'forge.interceptor': 'New interceptor · {ticks} · have {n} of {max}', // #1057: ціна — на кнопці «Замовити»
+  'forge.hangar': 'Hangar:',
   'forge.hangarTitle': '{region} hangar',
   'forge.readyIn': 'Ready in {ticks}',
   'forge.order': 'Order: {n} cr.',

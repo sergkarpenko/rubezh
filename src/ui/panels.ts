@@ -58,6 +58,7 @@ import { readySoldiers, careerOf, hospitalTicks } from '../core/squad';
 import type { Party } from '../core/save';
 import { gunModuleEffect, itemEffect } from './effects';
 import { moduleIconHtml, pilotHtml } from './pilot';
+import { createIcon } from './icons';
 import {
   drawAnimFrame,
   drawFighterSprite,
@@ -499,7 +500,7 @@ export function createPanels(deps: PanelsDeps): Panels {
   // п39.2 (ADR-0276 п. 2; рішення власника «Як на макеті · схвалюю»): картка «Ангара» — картинка перехоплювача
   // (п39.5: кадр Gemini з fighter-cards.png — готовий, а з HP нижче повного — пошкоджений), заголовок «№N · район», смуга HP по поділці на одиницю,
   // стан одним рядком і всі дії: «✦ Перехопити» (до найближчого зонда, якого можна перехопити), ремонт,
-  // модуль, «⇄» (повний опис — у підказці). id кнопок ремонту, модуля й призначення — ті самі, що до п39.2.
+  // модуль, перебазування (значок «rebase», #1057; повний опис — у підказці). id кнопок ремонту, модуля й призначення — ті самі, що до п39.2.
   function fighterCard(party: Party, f: Fighter): HTMLElement {
     const card = document.createElement('div');
     card.className = 'fighter-card';
@@ -706,13 +707,17 @@ export function createPanels(deps: PanelsDeps): Panels {
 
   // п19.4 (ADR-0161; рішення власника п19.3 «А. Кілька в одному»): «Призначити» — розгортає кнопки
   // інших регіонів (будь-який, і той, що вийшов); клік — миттєве перебазування (assignFighter).
+  // #1057: над кнопками — підпис «Перебазувати №N в ангар (безкоштовно, одразу):», на кнопках — лише район.
   function renderAssign(party: Party, f: Fighter, box: HTMLElement): void {
     const many = party.intercept.fighters.length > 1;
     const open = assignOpen.has(f.id);
     const b = document.createElement('button');
     b.id = 'btn-assign-' + f.id;
     b.className = 'assign';
-    b.textContent = '⇄'; // п39.2 (рішення власника «Як на макеті»): повний опис — у підказці
+    // п39.2 (рішення власника «Як на макеті»): повний опис — у підказці. #1057: «⇄ Перебазувати» поруч із «✦ Перехопити»
+    // переносить ряд дій (картка вища на ≈ 46 px, третя картка на 1366 × 768 — поза видом), тож слово — у підписі ряду
+    // районів; на кнопці — значок «rebase» (прохання власника: красивіший за символ «⇄»).
+    b.append(createIcon('rebase', 'btn-icon'));
     b.setAttribute('aria-expanded', String(open));
     b.disabled = deps.inBattle() || deps.isGameOver();
     b.title = t('assign.title', { id: many ? ' ' + f.id : '' });
@@ -724,13 +729,20 @@ export function createPanels(deps: PanelsDeps): Panels {
     };
     box.appendChild(b);
     if (!open || b.disabled) return;
+    const hint = document.createElement('div');
+    hint.className = 'assign-hint meta';
+    hint.id = 'assign-hint-' + f.id; // аудит PR #1063: підпис називає групу кнопок районів для читача екрана
+    hint.textContent = t('assign.hint', { id: f.id });
+    box.appendChild(hint);
     const row = document.createElement('div');
     row.className = 'assign-row';
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-labelledby', hint.id);
     for (const r of REGION_IDS) {
       if (r === f.region) continue;
       const rb = document.createElement('button');
       rb.id = 'btn-assign-' + f.id + '-' + r;
-      rb.textContent = '→ ' + regionName(r) + (party.campaign.regions[r].out ? t('assign.out') : '');
+      rb.textContent = regionName(r) + (party.campaign.regions[r].out ? t('assign.out') : '');
       rb.onclick = () => {
         try {
           assignFighter(party.intercept, party.geo, f.id, r);

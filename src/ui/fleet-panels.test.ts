@@ -122,6 +122,7 @@ describe('п19.4: «Перехоплювачі» — картки', () => {
     expect(document.querySelector('[id^="btn-chase-"]')).toBeNull();
     expect(document.querySelectorAll('#ops button.intercept')).toHaveLength(1);
     expect(btn('btn-assign-1').getAttribute('aria-expanded')).toBe('false');
+    expect(btn('btn-assign-1').querySelector('svg.btn-icon')).not.toBeNull(); // #1057: значок замість «⇄»
     expect(fighterBtnId('btn-repair', { id: 1 })).toBe('btn-repair');
     expect(fighterBtnId('btn-repair', { id: 3 })).toBe('btn-repair-3');
   });
@@ -240,7 +241,9 @@ describe('п19.4: «Перехоплювачі» — картки', () => {
     f.panels.renderFighter();
     expect(btn('btn-assign-2').getAttribute('aria-expanded')).toBe('true');
     const opts = [...document.querySelectorAll('#fighter-card-2 .assign-row button')].map((b) => b.textContent);
-    expect(opts).toEqual(['→ Порт (район вийшов)', '→ Шпилі', '→ Нетрі']);
+    expect(opts).toEqual(['Порт (район вийшов)', 'Шпилі', 'Нетрі']); // #1057: дія — у підписі над кнопками
+    expect(document.querySelector('#fighter-card-2 .assign-row')!.getAttribute('aria-labelledby')).toBe('assign-hint-2');
+    expect(document.querySelector('#fighter-card-2 .assign-hint')!.textContent).toBe('Перебазувати №2 в ангар (безкоштовно, одразу):');
     btn('btn-assign-2-south').click();
     expect(party.intercept.fighters[1]!.region).toBe('south');
     f.panels.renderFighter();

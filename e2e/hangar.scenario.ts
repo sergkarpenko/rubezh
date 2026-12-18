@@ -93,7 +93,8 @@ async function expectCards(page: Page): Promise<void> {
   await expect(page.locator('#fighter-card-1 #btn-gun-remove')).toHaveAttribute('aria-label', 'Зняти модуль');
   await expect(page.locator('#fighter-card-3 #btn-gun-install-3')).toHaveAttribute('aria-label', 'Встановити модуль (+2 пошк.)');
   await expect(page.locator('#fighter-card-2 #btn-plates-install-2')).toBeDisabled(); // пошкоджена — спершу ремонт (ADR-0315)
-  await expect(page.locator('#btn-assign-1')).toHaveText('⇄');
+  await expect(page.locator('#btn-assign-1 svg.btn-icon')).toHaveCount(1); // #1057: значок «rebase» замість «⇄»
+  await expect(page.locator('#btn-assign-1')).toHaveAttribute('aria-label', /^Призначити: перебазувати/);
   await expect(page.locator('#btn-hangar-chase-1')).toHaveText('✦ Перехопити');
   await expect(page.locator('#btn-hangar-chase-2')).toHaveCount(0); // пошкоджений — спершу ремонт
   await expect(page.locator('#btn-hangar-forge')).toHaveCount(0); // #1047: ангар повний — порожнього слота немає
@@ -198,7 +199,7 @@ test.describe('п39.2: «Ангар» з мишею', () => {
     // клік — картина бази з карткою «Кузні»
     await slot.click();
     await expect(page.locator('#geo-view-base')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('[id^="btn-order-interceptor-"]').first()).toBeVisible();
+    await expect(page.locator('#btn-order-interceptor')).toBeVisible();
     await page.locator('#bv-close').click(); // #811: широка картка накриває «Місто · База»
     await page.locator('#geo-view-city').click();
     // у погоні картина бази схована — слот вимкнений
@@ -268,7 +269,7 @@ for (const win of [
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), label + ': без прокрутки вбік').toBe(0);
       await page.locator('#btn-hangar-forge').tap();
       await expect(page.locator('body')).toHaveAttribute('data-geo-tab', 'base');
-      await expect(page.locator('[id^="btn-order-interceptor-"]').first()).toBeVisible();
+      await expect(page.locator('#btn-order-interceptor')).toBeVisible();
       expect(errors).toEqual([]);
     });
   });
