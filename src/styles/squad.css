@@ -154,18 +154,60 @@
   padding: 4px 8px;
   font-size: 13px;
 }
+/* #1047 (рішення власника «А · Порожній слот»): кнопка в «Кузню» — пунктирна картка розміру «Ангара»:
+   тьмяний перехоплювач з «＋» ліворуч, праворуч назва й лічильник */
 #fighter button.fc-forge {
-  display: block;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: center;
+  width: 100%;
   margin: 6px 0 0;
-  padding: 2px 0;
-  background: none;
-  border: none;
+  padding: 8px;
+  border: 1px dashed rgb(var(--accent) / 0.6);
+  border-radius: 6px;
+  background: rgb(var(--accent) / 0.05);
   box-shadow: none;
-  color: rgb(var(--accent));
-  font-size: 13px;
+  color: inherit;
+  font-size: 14px;
   text-align: left;
-  text-decoration: underline dotted;
   cursor: pointer;
+}
+#fighter button.fc-forge:hover:not(:disabled) {
+  background: rgb(var(--accent) / 0.12);
+}
+#fighter .fc-forge .fc-slot {
+  position: relative;
+  width: 48px;
+  height: 48px;
+}
+#fighter .fc-forge .fc-slot > i {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  background-size: 96px 48px;
+  filter: grayscale(1) brightness(0.5);
+  opacity: 0.6;
+}
+#fighter .fc-forge .fc-slot::after {
+  content: '＋';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 30px;
+  font-weight: 300;
+  font-style: normal;
+  color: rgb(var(--accent));
+}
+#fighter .fc-forge b {
+  display: block;
+  font-weight: 600;
+  color: rgb(var(--accent));
+}
+#fighter .fc-forge small {
+  font-size: 12px;
+  opacity: 0.7;
 }
 /* дистанції бою — дві в ряд у вузькій колонці (280 px) */
 .fighter-card button.intercept-range {

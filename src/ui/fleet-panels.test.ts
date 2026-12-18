@@ -113,7 +113,11 @@ describe('п19.4: «Перехоплювачі» — картки', () => {
     // п39.2 (ADR-0276 п. 2): у картці «Ангара» — «✦ Перехопити» до найближчого зонда
     expect(document.querySelector('#fighter [id^="btn-chase-"]')).toBeNull();
     expect(btn('btn-hangar-chase-1').textContent).toBe('✦ Перехопити');
-    expect(btn('btn-hangar-forge').textContent).toBe('+ новий перехоплювач — у «Кузні» (є 1 з 3)');
+    // #1047 (рішення власника «А · Порожній слот»): слот — назва й лічильник, «＋» і силует — без тексту
+    expect(btn('btn-hangar-forge').querySelector('b')!.textContent).toBe('Новий перехоплювач');
+    expect(btn('btn-hangar-forge').querySelector('small')!.textContent).toBe('у «Кузні» · в ангарі 1 з 3');
+    expect(btn('btn-hangar-forge').getAttribute('aria-label')).toBe('Новий перехоплювач, у «Кузні» · в ангарі 1 з 3');
+    expect(btn('btn-hangar-forge').querySelector('.fc-slot')!.getAttribute('aria-hidden')).toBe('true');
     f.panels.renderOperations();
     expect(document.querySelector('[id^="btn-chase-"]')).toBeNull();
     expect(document.querySelectorAll('#ops button.intercept')).toHaveLength(1);
@@ -142,6 +146,17 @@ describe('п19.4: «Перехоплювачі» — картки', () => {
     // у погоні картина бази схована — посилання вимкнене
     expect(btn('btn-hangar-forge').disabled).toBe(true);
     expect(btn('btn-hangar-forge').title).toBe('Під час перехоплення картина бази схована');
+  });
+
+  it('#1047: ангар повний (3 з 3, разом із замовленими) — порожнього слота немає', () => {
+    const { party } = flyingParty();
+    addFighter(party.intercept, party.geo, 'east');
+    const f = makeFixture(party);
+    f.panels.renderFighter();
+    expect(btn('btn-hangar-forge').querySelector('small')!.textContent).toBe('у «Кузні» · в ангарі 2 з 3');
+    addFighter(party.intercept, party.geo, 'south');
+    f.panels.renderFighter();
+    expect(document.getElementById('btn-hangar-forge')).toBeNull();
   });
 
   it('два: номер і ангар у заголовку; «✦ 2» в «Операціях» — startIntercept з його id, рядок зонда — без кнопок', () => {

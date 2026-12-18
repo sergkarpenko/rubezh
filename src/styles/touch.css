@@ -73,18 +73,21 @@ body.geo-tabbed section.panel:has(> #fighter) {
   order: 4;
 }
 /* п39.2 (ADR-0276, кандидат «на вузькому — сіткою»): на смузі вкладок картки «Ангара» — сіткою, скільки вміщається
-   (iPad 834 — три в ряд); рядок переривання й посилання в «Кузню» — на всю ширину */
+   (iPad 834 — три в ряд); рядок переривання — на всю ширину, порожній слот «Кузні» (#1047) — клітинкою сітки */
 body.geo-tabbed #fighter {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 8px;
 }
-body.geo-tabbed #fighter > :not(.fighter-card) {
+body.geo-tabbed #fighter > :not(.fighter-card, .fc-forge) {
   grid-column: 1 / -1;
 }
 body.geo-tabbed #fighter .fighter-card {
   margin: 0;
   align-content: start;
+}
+body.geo-tabbed #fighter .fc-forge {
+  margin: 0;
 }
 /* п39.2: в альбомі телефона (до 500 px заввишки) смуга над мапою лишила б мапі ≈ 80 px висоти — «Мета» там під мапою */
 @media (max-height: 500px) {
