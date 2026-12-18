@@ -106,7 +106,7 @@ describe('п56.5: німецькі словники story, guide, help', () => {
   it('`DICTS.de` — лише німецькі ділянки: жодного словника `…_EN` (ADR-0303 п. 13)', () => {
     const de = /\n {2}de: \{([^}]*)\}/.exec(i18nSrc)![1]!;
     expect(de).not.toMatch(/_EN\b/);
-    expect(de.match(/\.\.\.\w+_DE\b/g)!.length).toBe(15);
+    expect(de.match(/\.\.\.\w+_DE\b/g)!.length).toBe(16); // п61.2 (Т.594): + BARKS_DE
   });
 });
 
