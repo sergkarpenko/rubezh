@@ -2,7 +2,7 @@
    Нижче вікон «Меню», «Налаштувань» і сюжетної картки (110), вище за екран перемоги й «Як грати» (100; тло поля
    накриває меню, тож їх над полем не відкрити), шапку (10) і стартовий екран (90). Сюжетна картка чекає «На мапу». Ширше 599 px — вікно посередині; до 599 px — на весь екран у безпечних полях; в альбомі
    до 480 px заввишки кнопки — стовпчиком праворуч від поля. п62.3 (Т.608, ADR-0322 п. 2): тло — SVG кодом (air-sky.ts),
-   машина й зонд — кадри аркушів Gemini, під ними картки з HP. Ефекти — п62.4. */
+   машина й зонд — кадри аркушів Gemini, під ними картки з HP. п62.4 (Т.609, ADR-0322 п. 5): ефекти раунду — нижче. */
 #air-field {
   position: fixed;
   inset: 0;
@@ -64,6 +64,8 @@
   --air-l: max(8px, 19% - var(--air-w) / 2);
   --air-s: 0.72; /* зонд на «далекій» менший — глибина */
   --air-ship: clamp(56px, 14vw, 112px);
+  --air-t: clamp(30px, 14%, 120px); /* верх машин; на високому полі телефона — ближче до середини неба */
+  --air-r: calc(8px + (1 - var(--air-k)) * (100% - var(--air-l) - 2 * var(--air-w) - 16px)); /* відступ зонда справа */
 }
 #air-stage[data-range='середня'] {
   --air-k: 0.5;
@@ -101,7 +103,7 @@
 }
 #air-field .air-unit {
   position: absolute;
-  top: clamp(30px, 14%, 120px); /* на високому полі телефона — ближче до середини неба */
+  top: var(--air-t);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -113,7 +115,7 @@
   left: var(--air-l);
 }
 #air-field .air-it {
-  right: calc(8px + (1 - var(--air-k)) * (100% - var(--air-l) - 2 * var(--air-w) - 16px));
+  right: var(--air-r);
   transition: right 0.3s ease;
 }
 /* машина й зонд — кадри 96 × 96: fighter-cards (готовий · пошкоджений), geo-icons (розвідник · збирач) */
@@ -187,10 +189,185 @@
   display: flex;
   gap: 3px;
 }
+/* п62.4 (ADR-0322 п. 5): ефекти раунду (src/ui/air-fx.ts) — трасер машини 0–0,3 с, зонда 0,3–0,6 с; «−N» чи «промах»
+   над ціллю лишаються до наступного раунду; кінець бою — з --air-end (0,6 с, відступ — 0 с). Кінцевий стан — у правилі,
+   анімація лише веде до нього, тож «менше руху» показує одразу кінцевий кадр з числами. */
+#air-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#air-fx .air-bolt {
+  position: absolute;
+  left: calc(var(--air-l) + var(--air-w) / 2 + var(--air-ship) * 0.3);
+  right: calc(var(--air-r) + var(--air-w) / 2 + var(--air-ship) * 0.3);
+  top: calc(var(--air-t) + var(--air-ship) * 0.45);
+  height: 2px;
+  opacity: 0;
+  background: linear-gradient(90deg, transparent, rgb(var(--accent)) 50%, transparent) no-repeat;
+  background-size: 30% 100%;
+  animation: air-bolt 0.3s linear var(--d); /* без заповнення: до затримки й після — прозорий */
+}
+#air-fx .air-bolt.it {
+  top: calc(var(--air-t) + var(--air-ship) * 0.55);
+  background-image: linear-gradient(90deg, transparent, rgb(var(--am-76)) 50%, transparent);
+  animation-name: air-bolt-back;
+}
+@keyframes air-bolt {
+  from {
+    opacity: 1;
+    background-position: 0 0;
+  }
+  to {
+    opacity: 1;
+    background-position: 100% 0;
+  }
+}
+@keyframes air-bolt-back {
+  from {
+    opacity: 1;
+    background-position: 100% 0;
+  }
+  to {
+    opacity: 1;
+    background-position: 0 0;
+  }
+}
+#air-field .air-unit .air-pop {
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 15px;
+  white-space: nowrap;
+  color: rgb(var(--nk-87));
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.9);
+  animation: air-pop 0.4s ease-out var(--d) both;
+}
+#air-field .air-unit .air-pop.hit {
+  color: rgb(var(--am-76));
+  font-size: 18px;
+}
+@keyframes air-pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
+}
+#air-field .air-unit .air-flash,
+#air-field .air-unit .air-boom {
+  position: absolute;
+  top: 0;
+  left: calc(50% - var(--air-ship) / 2);
+  width: var(--air-ship);
+  height: var(--air-ship);
+  border-radius: 50%;
+  opacity: 0;
+  background: radial-gradient(circle, rgb(255 255 255 / 0.95), rgb(var(--am-76) / 0.7) 35%, transparent 70%);
+  animation: air-flash 0.3s ease-out var(--d);
+}
+#air-field .air-unit .air-boom {
+  transform: scale(1.6);
+  background: radial-gradient(circle, rgb(255 250 220), rgb(var(--am-76) / 0.9) 30%, rgb(var(--am-62) / 0.6) 55%, transparent 72%);
+  animation-duration: 0.5s;
+}
+@keyframes air-flash {
+  from,
+  40% {
+    opacity: 1;
+  }
+}
+/* дим з HP ≤ половини — над кадром машини */
+#air-field #air-ship.smoke {
+  position: relative;
+}
+#air-field #air-ship.smoke::after {
+  content: '';
+  position: absolute;
+  left: 10%;
+  top: 20%;
+  width: 45%;
+  height: 40%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(var(--nk-62) / 0.75), rgb(var(--nk-38) / 0.4) 50%, transparent 72%);
+  animation: air-smoke 1.6s ease-in-out infinite alternate;
+}
+@keyframes air-smoke {
+  to {
+    transform: translate(-30%, -25%) scale(1.3);
+    opacity: 0.6;
+  }
+}
+/* кінець бою: зонд падає (збито), машина розвертається й відходить ліворуч, зонд — за правий край */
+#air-stage.end-down #air-probe-pic {
+  opacity: 0;
+  animation: air-fall 0.5s ease-in var(--air-end) backwards;
+}
+@keyframes air-fall {
+  from {
+    opacity: 1;
+    transform: scale(var(--air-s));
+  }
+  to {
+    opacity: 0;
+    transform: translateY(140%) rotate(40deg) scale(var(--air-s));
+  }
+}
+#air-stage.end-leave #air-ship {
+  opacity: 0;
+  animation: air-leave 0.5s ease-in var(--air-end) backwards;
+}
+@keyframes air-leave {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  30% {
+    opacity: 1;
+    transform: scaleX(-1);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-160%) scaleX(-1);
+  }
+}
+#air-stage.end-gone #air-probe-pic {
+  opacity: 0;
+  animation: air-gone 0.5s ease-in var(--air-end) backwards;
+}
+@keyframes air-gone {
+  from {
+    opacity: 1;
+    transform: scale(var(--air-s));
+  }
+  to {
+    opacity: 0;
+    transform: translateX(220%) scale(var(--air-s));
+  }
+}
+/* поле знову показано (з-під бою загону) — кінцевий кадр без повтору руху */
+#air-stage.air-still .air-fxn,
+#air-stage.air-still #air-ship,
+#air-stage.air-still #air-probe-pic {
+  animation: none;
+}
 @media (prefers-reduced-motion: reduce) {
   #air-field .air-it,
   #air-field #air-probe-pic {
     transition: none;
+  }
+  /* «менше руху»: без трасерів і спалахів, одразу кінцевий кадр — числа над ціллю, дим стоїть */
+  #air-fx .air-bolt,
+  #air-field .air-unit .air-flash,
+  #air-field .air-unit .air-boom {
+    display: none;
+  }
+  #air-field .air-unit .air-pop,
+  #air-field #air-ship.smoke::after,
+  #air-stage.end-down #air-probe-pic,
+  #air-stage.end-leave #air-ship,
+  #air-stage.end-gone #air-probe-pic {
+    animation: none;
   }
 }
 #air-actions {
@@ -201,6 +378,12 @@
 #air-actions button,
 #btn-air-close {
   min-height: 44px;
+}
+/* п62.4: поки йде ефект раунду, дії — aria-disabled (фокус лишається у вікні), вигляд — як у вимкненої кнопки */
+#air-actions button[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+  box-shadow: none;
 }
 #air-result {
   margin: 0;
@@ -259,8 +442,15 @@
     --air-w: 100px;
     --air-ship: 64px; /* найвища картка (плити, модуль, зірки) вміщується в поле 568 × 320 */
   }
+  #air-stage {
+    --air-t: 26px;
+  }
+  /* аудит PR #1052: числа над ціллю — на кадрі, не на підписах шкали */
+  #air-field .air-unit .air-pop {
+    top: calc(var(--air-ship) * 0.2);
+    z-index: 1;
+  }
   #air-field .air-unit {
-    top: 26px;
     grid-row: 1 / span 2;
   }
   #air-actions {

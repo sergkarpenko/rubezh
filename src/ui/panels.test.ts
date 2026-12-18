@@ -61,9 +61,7 @@ function setupDom(): void {
     <div id="ictx" class="hidden">
       <span><b id="ictx-target">—</b></span>
       <span><b id="ictx-status">—</b></span>
-      <span><b id="ictx-round">—</b></span>
       <span><b id="ictx-fighter">—</b></span>
-      <span><b id="ictx-probe">—</b></span>
     </div>
     <div id="ops"></div>
     <div id="fighter"></div>
@@ -573,7 +571,7 @@ describe('renderInterceptCtx: контекст-стрічка повітряно
     expect(document.getElementById('ictx')!.classList.contains('hidden')).toBe(true);
   });
 
-  it('погоня — ціль і статус, раунд «—»; бій — на полі перехоплення, стрічку сховано (п62.2)', () => {
+  it('погоня — ціль і статус, без «Раунд» і «Зонд» (п62.4); бій — на полі перехоплення, стрічку сховано (п62.2)', () => {
     const f = makeFixture();
     expect(tickUntil(f.party, () => detectedProbes(f.party.geo).some((u) => u.status === 'летить'))).toBe(true);
     const probe = detectedProbes(f.party.geo).find((u) => u.status === 'летить')!;
@@ -581,7 +579,6 @@ describe('renderInterceptCtx: контекст-стрічка повітряно
     f.panels.renderInterceptCtx();
     expect(document.getElementById('ictx')!.classList.contains('hidden')).toBe(false);
     expect(document.getElementById('ictx-target')!.textContent).toBe('№' + probe.id.replace('probe', ''));
-    expect(document.getElementById('ictx-round')!.textContent).toBe('—');
     // штучний стан «бій» (гілка раунду і HP) — відображення, ядро не викликаємо
     f.party.intercept.fighters[0].status = 'бій';
     f.party.intercept.activeProbeId = probe.id;

@@ -17,7 +17,7 @@
 // П13.3 (ADR-0067): авто-бій — покрокове відтворення; фейк-таймери прокручують паузи
 // між діями ботів, поки бій не дійде до результату (банер у #bresult).
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 // index.html — через ?raw-імпорт (vitest/vite): без node:fs і process.cwd(), тож
 // @types/node не потрібен (ADR-0012 — нових залежностей немає; tsconfig.json не чіпаємо).
 import htmlRaw from '../index.html?raw';
@@ -1534,6 +1534,9 @@ describe('Т.159: меню на ворогові з клавіатури — «�
 // пошкодження → ремонт → знову готовий». Ремонт — гроші + тіки (патерн лікарні);
 // під час ремонту запуск перехоплення заблокований; банкрутство не змінюється.
 describePage('П7.4: винищувач — запуск → бій → пошкодження → ремонт → знову готовий', () => {
+  // п62.4: ефект раунду поля вимикає кнопки на ≈ 1 с (setTimeout) — тест крутить таймери сам
+  beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+  afterEach(() => vi.useRealTimers());
   // п39.2 (ADR-0276 п. 2): HP картки «Ангара» — смуга з підписом aria-label «HP N/4»
   const fighterText = (): string =>
     ($('fighter').textContent ?? '') +
@@ -1568,6 +1571,7 @@ describePage('П7.4: винищувач — запуск → бій → пошк
         if (battleMoney < 0) battleMoney = Number($('money').textContent);
         btn('btn-air-close').click(); // поки бій іде, поле не закривається
         document.querySelector<HTMLButtonElement>('#air-field button.intercept-range[data-choice="впритул"]')!.click();
+        vi.advanceTimersByTime(1100); // п62.4: ефект раунду — кнопки вимкнені до його кінця
         rounds++;
         continue;
       }
@@ -1615,6 +1619,9 @@ describePage('П7.4: винищувач — запуск → бій → пошк
 // П7.5 (ADR-0026/0032): прев'ю UI повітряного бою — контекст-стрічка у фокусній зоні
 // (видима лише під час погоні/бою), збереження вимкнене в повітряному бою.
 describePage('П7.5: повітряний бій — контекст-стрічка і збереження', () => {
+  // п62.4: ефект раунду поля вимикає кнопки на ≈ 1 с (setTimeout) — тест крутить таймери сам
+  beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+  afterEach(() => vi.useRealTimers());
   // п39.2 (ADR-0276 п. 2): HP картки «Ангара» — смуга з підписом aria-label «HP N/4»
   const fighterText = (): string =>
     ($('fighter').textContent ?? '') +
@@ -1680,6 +1687,7 @@ describePage('П7.5: повітряний бій — контекст-стріч
       const choice = document.querySelector<HTMLButtonElement>('#air-field button.intercept-range[data-choice="впритул"]');
       if (!choice || choice.disabled) break;
       choice.click();
+      vi.advanceTimersByTime(1100); // п62.4: ефект раунду
     }
     expect(inAir()).toBe(false);
     expect($('air-result').textContent).not.toBe('');
