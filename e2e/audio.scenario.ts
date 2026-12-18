@@ -324,9 +324,11 @@ test('п61.5: «Музика» вимкнено — фінал з Аватаро
   await page.locator('#btn-finale').click();
   await page.locator('#btn-deploy').click();
   await expect(page.locator('#battle-panel')).toBeVisible();
-  await page.waitForTimeout(3000);
+  // довше за 2 такти «Пульсу Брами» (132 уд./хв ≈ 3,6 с) із запасом: увімкнена музика за цей час уже ставила б зріз
+  await page.waitForTimeout(Math.ceil((2 * 4 * 60 * 1000) / THEMES.boss[0]!.bpm) + 2500);
   const a = await audio(page);
-  expect(musicCutoff(a), 'жодної теми музики').toBeFalsy();
+  expect(a.contexts, 'звук запущено (жест), вимкнено саме музику').toBeGreaterThan(0);
+  expect(musicCutoff(a), 'жодної теми музики').toBeNull();
 });
 
 test.describe('п61.4: «Облога міста»', () => {
