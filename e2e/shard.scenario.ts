@@ -234,6 +234,8 @@ for (const reduce of [false, true]) {
     }
     await expect(tile, 'на уламку плитка доступна').toBeEnabled();
     await expect(tile).not.toContainText('не на уламку');
+    const above = [{ x: f.pos.x, y: f.pos.y - 1 }];
+    const aboveBefore = await colorHits(page, above, CYAN, 40);
     // клавіша C — місце плитки «Заряд»; поки грає анімація кроку, ввід бою її ігнорує — тиснемо, доки підбір не пройде
     await expect
       .poll(
@@ -248,10 +250,8 @@ for (const reduce of [false, true]) {
     await expect(page.locator('#log')).toContainText('◇ ' + f.name + ' підбирає уламок — до зони висадки!');
     await expect(tile, 'носій є — плитки немає').toBeHidden();
     await expect(card).toHaveAttribute('aria-label', apLabel(f));
-    // кристал над носієм: блакить на клітинці носія й клітинці вище
-    await expect
-      .poll(() => colorHits(page, [f.pos, { x: f.pos.x, y: f.pos.y - 1 }], CYAN, 40), { message: 'кристал над носієм' })
-      .toBeGreaterThan(15);
+    // кристал над носієм: на клітинці вище, де до підбору блакиті не було, блакить з'являється (лежачий уламок — лише на своїй клітинці)
+    await expect.poll(() => colorHits(page, above, CYAN, 40), { message: 'кристал над носієм' }).toBeGreaterThan(aboveBefore + 5);
     // решту — авто-бій: оракул веде ту саму розгортку бота, банер перемоги «Уламка» (INCIDENT_WIN) — на екрані підсумку
     const steps = new DemoSteps();
     for (;;) {
@@ -268,14 +268,22 @@ for (const reduce of [false, true]) {
 
 // Стрибок Мерехтуна: загін стоїть, оракул веде ходи демонів; на 2-му ході Мерехтун стрибає з (7, 5) на (4, 6) — клітинка
 // у полі зору загону. Журнал, кільце блакиті `#3ec5ff` на його новій клітинці, картка ворога з рядком стрибка; «менше руху» —
-// те саме без анімації кадру появи (ADR-0323 п. 9).
-for (const reduce of [false, true]) {
-  test(`п63.6: Мерехтун — стрибок у журналі, кільце на полі, картка ворога (1366 × 768${reduce ? ', менше руху' : ''})`, async ({
+// ходи передаються пробілом (плашка й анімації пропускаються), тож кадр появи гейтом не перевіряється — лише результат на полі;
+// ADR-0323 п. 9а: картка ворога на 320 × 568, 375 × 667, 568 × 320 без горизонтальної прокрутки.
+const JUMP_WINDOWS = [
+  { w: 1366, h: 768, touch: false, reduce: false },
+  { w: 1366, h: 768, touch: false, reduce: true },
+  ...WINDOWS.slice(1).map((x) => ({ ...x, reduce: false })),
+];
+for (const win of JUMP_WINDOWS) {
+  test(`п63.6: Мерехтун — стрибок у журналі, кільце на полі, картка ворога без прокрутки (${win.w} × ${win.h}${win.reduce ? ', менше руху' : ''})`, async ({
     browser,
   }) => {
     const context = await browser.newContext({
-      viewport: { width: 1366, height: 768 },
-      reducedMotion: reduce ? 'reduce' : 'no-preference',
+      viewport: { width: win.w, height: win.h },
+      hasTouch: win.touch,
+      isMobile: win.touch,
+      reducedMotion: win.reduce ? 'reduce' : 'no-preference',
     });
     const page = await context.newPage();
     const errors = watchErrors(page);
@@ -291,6 +299,8 @@ for (const reduce of [false, true]) {
       for (const e of s.log.slice(from)) if (e.type === 'blink' && seen.has(e.to.x + ',' + e.to.y)) return { from: e.from, to: e.to };
       return undefined;
     };
+    const ring: [number, number, number] = [62, 197, 255]; // ENEMY_RING.blinker.ring = #3ec5ff
+    expect(await colorHits(page, [{ x: 4, y: 6 }], ring, 30), 'до стрибка на (4, 6) кільця немає').toBe(0);
     let jump: { from: Vec2; to: Vec2 } | undefined;
     for (let turn = 1; turn <= 3 && jump === undefined; turn++) {
       const from = s.log.length;
@@ -308,9 +318,7 @@ for (const reduce of [false, true]) {
     await expect(page.locator('#log')).toContainText('⇝ ' + b.name + ' стрибнув крізь стіни');
     expect(b.pos, 'оракул: Мерехтун на новій клітинці').toEqual(jump!.to);
     // кільце ворога (render-core ENEMY_RING.blinker.ring = #3ec5ff) на новій клітинці — після кадру появи
-    await expect
-      .poll(() => colorHits(page, [jump!.to], [62, 197, 255], 30), { message: 'кільце Мерехтуна на новій клітинці' })
-      .toBeGreaterThan(10);
+    await expect.poll(() => colorHits(page, [jump!.to], ring, 30), { message: 'кільце Мерехтуна на новій клітинці' }).toBeGreaterThan(10);
     // тап по ворогові — картка з рядком стрибка
     const canvas = page.locator('#battle');
     const box = (await canvas.boundingBox())!;
@@ -318,58 +326,70 @@ for (const reduce of [false, true]) {
       position: { x: ((jump!.to.x + 0.5) * box.width) / MISSION_MAP_W, y: ((jump!.to.y + 0.5) * box.height) / MISSION_MAP_H },
     });
     await expect(page.locator('body')).toContainText('Стрибає до 5 клітинок крізь стіни · дозор стрибка не ловить');
+    const sc = await noHScroll(page);
+    expect(sc.sw, `${win.w}: картка ворога без горизонтальної прокрутки`).toBeLessThanOrEqual(sc.vw);
     expect(errors, `помилки сторінки: ${errors.join(' | ')}`).toEqual([]);
     await context.close();
   });
 }
 
-test('п63.6: «Як грати» — рядки «Уламка» й Мерехтуна зі сценою, бюст і кадри Мерехтуна — малюнок, не порожнеча', async ({ page }) => {
-  const errors = watchErrors(page);
-  await page.addInitScript(() => {
-    localStorage.setItem('rubezh.settings.tutorial', 'off');
-    localStorage.setItem('rubezh.settings.story', 'off');
+for (const win of WINDOWS) {
+  test(`п63.6: «Як грати» ${win.w} × ${win.h} — рядки «Уламка» й Мерехтуна зі сценою, бюст і кадри Мерехтуна — малюнок, не порожнеча`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ viewport: { width: win.w, height: win.h }, hasTouch: win.touch, isMobile: win.touch });
+    const page = await context.newPage();
+    const errors = watchErrors(page);
+    await page.addInitScript(() => {
+      localStorage.setItem('rubezh.settings.tutorial', 'off');
+      localStorage.setItem('rubezh.settings.story', 'off');
+    });
+    await page.goto('./');
+    await expect(page.locator('#help-screen .help-box')).toBeVisible();
+    await page.locator('#btn-help-tab-foes').click();
+    const li = page.locator('#help-foes li.help-scene-li', { hasText: 'Уламок Розриву' });
+    await expect(li).toHaveCount(1);
+    await expect(li).toContainText('із загрози 28');
+    const scene = li.locator('.help-scene');
+    await expect(scene).toHaveAttribute('data-scene', 'inc-shard');
+    expect(await scene.evaluate((e) => getComputedStyle(e).backgroundImage)).toContain('inc-shard');
+    const blinker = page.locator('#help-foes li', { hasText: 'Мерехтун' }).first();
+    await expect(blinker).toContainText('з 36: раз на хід стрибає до 5 клітинок крізь стіни; дозор стрибка не ловить. Один на бій.');
+    // бюст (ряд 12 enemy-portraits.png, клітинка 96 × 96) і кадри (ряд 15 аркуша бійців, п'ять поз по 96 × 96): непрозорі пікселі
+    const face = blinker.locator('.help-face');
+    const urls = await face.evaluate((e) => [...getComputedStyle(e).backgroundImage.matchAll(/url\("?([^")]+)"?\)/g)].map((m) => m[1]!));
+    expect(urls.length, 'бюст: аркуш портретів і аркуш бійців').toBe(2);
+    expect(urls[0], 'перший — аркуш портретів').toContain('enemy-portraits');
+    const sc = await noHScroll(page);
+    expect(sc.sw, `${win.w}: «Як грати» без горизонтальної прокрутки`).toBeLessThanOrEqual(sc.vw);
+    const opaque = await page.evaluate(
+      async ([portraits, atlas]) => {
+        const load = (src: string): Promise<HTMLImageElement> =>
+          new Promise((res, rej) => {
+            const i = new Image();
+            i.onload = () => res(i);
+            i.onerror = () => rej(new Error('не завантажилось ' + src));
+            i.src = src;
+          });
+        const share = (img: HTMLImageElement, x: number, y: number): number => {
+          const c = document.createElement('canvas');
+          c.width = c.height = 96;
+          const g = c.getContext('2d')!;
+          g.drawImage(img, x, y, 96, 96, 0, 0, 96, 96);
+          const d = g.getImageData(0, 0, 96, 96).data;
+          let n = 0;
+          for (let i = 3; i < d.length; i += 4) if (d[i]! > 200) n++;
+          return n / (96 * 96);
+        };
+        const p = await load(portraits!);
+        const a = await load(atlas!);
+        return { bust: share(p, 0, 12 * 96), frames: [0, 1, 2, 3, 4].map((k) => share(a, k * 96, 15 * 96)) };
+      },
+      [urls[0], urls[1]] as const
+    );
+    expect(opaque.bust, 'бюст Мерехтуна заповнює клітинку').toBeGreaterThan(0.25);
+    for (const [k, v] of opaque.frames.entries()) expect(v, `кадр ${k} Мерехтуна заповнений`).toBeGreaterThan(0.05);
+    expect(errors).toEqual([]);
+    await context.close();
   });
-  await page.goto('./');
-  await expect(page.locator('#help-screen .help-box')).toBeVisible();
-  await page.locator('#btn-help-tab-foes').click();
-  const li = page.locator('#help-foes li.help-scene-li', { hasText: 'Уламок Розриву' });
-  await expect(li).toHaveCount(1);
-  await expect(li).toContainText('із загрози 28');
-  const scene = li.locator('.help-scene');
-  await expect(scene).toHaveAttribute('data-scene', 'inc-shard');
-  expect(await scene.evaluate((e) => getComputedStyle(e).backgroundImage)).toContain('inc-shard');
-  const blinker = page.locator('#help-foes li', { hasText: 'Мерехтун' }).first();
-  await expect(blinker).toContainText('з 36: раз на хід стрибає до 5 клітинок крізь стіни; дозор стрибка не ловить. Один на бій.');
-  // бюст (ряд 12 enemy-portraits.png, клітинка 96 × 96) і кадри (ряд 15 аркуша бійців, п'ять поз по 96 × 96): непрозорі пікселі
-  const face = blinker.locator('.help-face');
-  const urls = await face.evaluate((e) => [...getComputedStyle(e).backgroundImage.matchAll(/url\("?([^")]+)"?\)/g)].map((m) => m[1]!));
-  expect(urls.length, 'бюст: аркуш портретів і аркуш бійців').toBe(2);
-  const opaque = await page.evaluate(
-    async ([portraits, atlas]) => {
-      const load = (src: string): Promise<HTMLImageElement> =>
-        new Promise((res, rej) => {
-          const i = new Image();
-          i.onload = () => res(i);
-          i.onerror = () => rej(new Error('не завантажилось ' + src));
-          i.src = src;
-        });
-      const share = (img: HTMLImageElement, x: number, y: number): number => {
-        const c = document.createElement('canvas');
-        c.width = c.height = 96;
-        const g = c.getContext('2d')!;
-        g.drawImage(img, x, y, 96, 96, 0, 0, 96, 96);
-        const d = g.getImageData(0, 0, 96, 96).data;
-        let n = 0;
-        for (let i = 3; i < d.length; i += 4) if (d[i]! > 200) n++;
-        return n / (96 * 96);
-      };
-      const p = await load(portraits!);
-      const a = await load(atlas!);
-      return { bust: share(p, 0, 12 * 96), frames: [0, 1, 2, 3, 4].map((k) => share(a, k * 96, 15 * 96)) };
-    },
-    [urls[0], urls[1]] as const
-  );
-  expect(opaque.bust, 'бюст Мерехтуна заповнює клітинку').toBeGreaterThan(0.25);
-  for (const [k, v] of opaque.frames.entries()) expect(v, `кадр ${k} Мерехтуна заповнений`).toBeGreaterThan(0.05);
-  expect(errors).toEqual([]);
-});
+}
