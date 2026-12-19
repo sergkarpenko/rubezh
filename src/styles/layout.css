@@ -24,18 +24,22 @@ body::before {
     radial-gradient(1100px 700px at 50% 115%, rgba(80, 96, 255, 0.12), transparent 70%);
 }
 /* #1083 (рішення власника «А»): зона над шапкою встановленої гри. iOS розмиває верх екрана трохи нижче за рядок стану,
-   тож рамка шапки рівно під зоною (iPad — 24 px) виходила розмитою (знімки власника 19.12) — до вузької зони (до 40 px)
-   додано 16 px повітря. iPhone у портреті (зона ≥ 47 px з запасом під Dynamic Island) і браузер (0) — без додатку:
-   min(… × 100, …) дає 0 при нульовій зоні. Альбом iPhone (зона 0, але верх так само розмитий) — правилом
-   display-mode: standalone нижче (Chromium e2e його не емулює; гейт — вузька зона в e2e/safe-top.scenario.ts) */
+   тож рамка шапки рівно під зоною (iPad — 24 px) виходила розмитою (знімки власника 19.12) — до вузької зони додано
+   до 16 px повітря, але рамка не нижче 40 px від верху. iPhone у портреті (зона ≥ 47 px з запасом під Dynamic Island) і
+   браузер (0) — без додатку: min(… × 100, …) дає 0 при нульовій зоні. Альбом iPhone (зона 0, але верх так само
+   розмитий) — правилом нижче: лише встановлена гра (display-mode: standalone) і лише WebKit iOS / iPadOS
+   (-webkit-touch-callout), не Android і не комп'ютер. Chromium e2e display-mode не емулює — гейт (e2e/safe-top.scenario.ts)
+   бачить лише вузьку зону */
 :root {
   --safe-top: calc(
     env(safe-area-inset-top, 0px) + clamp(0px, min(env(safe-area-inset-top, 0px) * 100, 40px - env(safe-area-inset-top, 0px)), 16px)
   );
 }
-@media (display-mode: standalone) {
-  :root {
-    --safe-top: calc(env(safe-area-inset-top, 0px) + clamp(0px, 40px - env(safe-area-inset-top, 0px), 16px));
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) {
+    :root {
+      --safe-top: calc(env(safe-area-inset-top, 0px) + clamp(0px, 40px - env(safe-area-inset-top, 0px), 16px));
+    }
   }
 }
 /* #1056: смуга під рядком стану встановленої гри — сторінка, що прокручується (телефон), не просвічує крізь рядок стану;

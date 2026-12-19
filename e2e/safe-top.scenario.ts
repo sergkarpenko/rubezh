@@ -55,8 +55,11 @@ for (const [name, width, height, inset, touch] of [
     await ctx.close();
     expect(safe.controls, 'видимі чипи чи кнопки шапки').toBeGreaterThan(0);
     expect(safe.control, 'перший чип чи кнопка шапки — нижче за рядок стану').toBeGreaterThanOrEqual(inset);
-    // #1083: вузька зона (iPad, 24 px) — ще 16 px повітря під розмиттям рядка стану; зона iPhone — як є
-    expect(safe.barTop, 'рамка шапки — під рядком стану (#1056, #1083)').toBeCloseTo(inset < 40 ? inset + 16 : inset, 0);
+    // #1083: вузька зона (iPad, 24 px) — до 16 px повітря під розмиттям рядка стану, рамка не нижче 40 px; зона iPhone — як є
+    expect(safe.barTop, 'рамка шапки — під рядком стану (#1056, #1083)').toBeCloseTo(
+      inset > 0 ? Math.max(inset, Math.min(inset + 16, 40)) : 0,
+      0
+    );
     expect(safe.strip, 'смуга над шапкою — до самої рамки (#1083)').toBeCloseTo(safe.barTop, 0);
     expect(plain.barTop, 'без зони шапка — від верху').toBeCloseTo(0, 0);
     expect(safe.topbar, 'висота шапки — та сама, що без зони').toBeCloseTo(plain.topbar, 0);

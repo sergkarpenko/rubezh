@@ -5,11 +5,13 @@
 // лише якщо його не видно. Вікна, де бій і так у полі зору (сітка бою на комп'ютері), не прокручуються.
 
 // скільки верху вікна накриває шапка: липка (`position: sticky`) — до її низу (#1056: над нею ще поле рядка стану
-// env(safe-area-inset-top)), інакше 0
+// --safe-top, layout.css), інакше — смуга під рядком стану (body::after; #1083: у встановленій грі вона є й в альбомі
+// iPhone, де шапка в бою прокручується за край), у браузері 0
 function stickyTop(win: Window): number {
   const bar = win.document.getElementById('topbar');
   if (bar === null) return 0;
-  return win.getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect().bottom : 0;
+  if (win.getComputedStyle(bar).position === 'sticky') return bar.getBoundingClientRect().bottom;
+  return parseFloat(win.getComputedStyle(win.document.body, '::after').height) || 0;
 }
 
 /** Викликати після перемикання фокусної зони: `inBattle` — щойно почався бій, інакше — щойно скінчився. */
