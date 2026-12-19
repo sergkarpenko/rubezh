@@ -4,6 +4,8 @@
 
 [Українською — README.md](README.md) · [Deutsch — README.de.md](README.de.md)
 
+**Version 1.0.0** — the first full release: texts in three languages (Ukrainian, English, German), the English and German proofread against glossaries, installation on a device's home screen and offline play.
+
 A single-player turn-based tactics game inspired by X-COM, set in a cyberpunk / technomagic city with steampunk brass.
 
 A crack in the sky over a night megacity — the Rift — lets through Rift probes (demonic drones), and demons land in the streets.
