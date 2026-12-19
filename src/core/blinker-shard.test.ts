@@ -173,6 +173,49 @@ describe('п63.2: стрибок Мерехтуна', () => {
     expect(quiet(far.s), 'не видно').toBe(true);
   });
 
+  // п63.5 (ADR-0323 п. 19, лишено з п63.2): хмара «Димової шашки» (ADR-0243) — закривач огляду й лінії для обох
+  // сторін, у хмарі видно лише впритул. Стрибок окремого правила для диму не має: ціль — лише видимий боєць, клітинка —
+  // лише та, з якої ціль відкрита (`hasLineOfSight` зважає на хмару), тож у хмару Мерехтун стрибає лише впритул до бійця.
+  describe('у диму', () => {
+    const cloud = (s: GameState): void => {
+      const cells = [3, 4, 5].flatMap((y) => Array.from({ length: 20 }, (_, x) => ({ x, y })));
+      s.smoke = [{ cells, left: 2, side: 'player' }];
+    };
+    function smoky(blinkerY: number): { s: GameState; b: Unit; f: Unit } {
+      const f = makeUnit({ id: 's1', side: 'player', pos: { x: 10, y: 2 } });
+      const b = makeEnemy('blinker', 'a1', 0, { x: 10, y: blinkerY });
+      const eye = makeEnemy('demon', 'a2', 0, { x: 16, y: 1 }); // бачить бійця поза хмарою
+      const s = createGame({ map: openMap(), units: [f, b, eye], cover: true });
+      cloud(s);
+      endTurn(s);
+      return { s, b, f };
+    }
+    const firstBlink = (s: GameState) => {
+      for (let k = 0; k < 50 && aiStep(s); k++);
+      return s.log.find((x) => x.type === 'blink');
+    };
+
+    it('боєць за хмарою: лінія з-за неї закрита, у хмарі (не впритул) ціль не відкрита — стрибка немає', () => {
+      const { s } = smoky(9); // досяжні рядки 4–14: 4–5 — у хмарі, далі — за нею
+      expect(firstBlink(s)).toBeUndefined();
+    });
+
+    it('у хмару — лише впритул до бійця', () => {
+      const { s, b, f } = smoky(8); // досяжний рядок 3 — у хмарі, поруч із бійцем
+      const e = firstBlink(s);
+      expect(e).toMatchObject({ type: 'blink', unitId: 'a1', to: { y: 3 } });
+      expect(e && e.type === 'blink' ? Math.max(Math.abs(e.to.x - f.pos.x), Math.abs(e.to.y - f.pos.y)) : -1).toBe(1);
+      expect(b.alive).toBe(true);
+    });
+
+    it('боєць у хмарі не впритул до ворогів — невидимий, стрибка немає', () => {
+      const { s, f } = smoky(9);
+      f.pos = { x: 10, y: 4 };
+      s.units = s.units.filter((u) => u.id !== 'a2');
+      expect(firstBlink(s)).toBeUndefined();
+    });
+  });
+
   it('той самий бій — той самий стрибок (без RNG і годинника)', () => {
     const run = (): string => {
       const { s } = arena();
