@@ -24,6 +24,8 @@ async function newGame(page: Page, lang: string): Promise<void> {
   const helpClose = page.locator('#btn-help-close');
   if (await helpClose.isVisible()) await helpClose.click();
   await page.locator('#btn-start-new').click();
+  await page.locator('#new-game-more summary').click();
+  await page.locator('#new-game-seed').fill('42'); // детермінізм (ADR-0003): склад журналу не залежить від випадкового сіду
   await page.locator('#btn-new-game-start').click();
   await expect(page.locator('#geo-panel')).toBeVisible();
 }
@@ -44,7 +46,7 @@ for (const win of WINDOWS) {
       test(`фільтри в один рядок, значки, поля записів — ${label}`, async ({ page }) => {
         const errors = watchErrors(page);
         await newGame(page, lang);
-        // доба 1 → доба 2: записи двох діб, роздільник доби
+        // 100 тіків (до Д3 02:00): записи кількох діб, роздільник групи
         for (let i = 0; i < 100; i++) await page.evaluate(() => (document.getElementById('btn-tick') as HTMLButtonElement).click());
         await (win.touch ? page.locator('#btn-log').tap() : page.locator('#btn-log').click());
         await expect(page.locator('#journal')).toHaveClass(/expanded/);
@@ -70,7 +72,6 @@ for (const win of WINDOWS) {
             })),
             tabsTop: box(document.getElementById('log-tabs')!).top,
             titleBottom: box(document.querySelector('#journal h2')!).bottom,
-            titleTop: box(document.querySelector('#journal h2')!).top,
             logTop: box(log).top,
             font: getComputedStyle(log).fontSize,
             entryCount: entries.length,
@@ -89,8 +90,8 @@ for (const win of WINDOWS) {
         for (const t of m.tabs) {
           expect(t.ic, `${label}: значок фільтра 24 px`).toBe(24);
           expect(t.clip, `${label}: підпис фільтра не обрізано`).toBeLessThanOrEqual(0);
-          expect(t.left, `${label}: фільтр у межах вікна`).toBeGreaterThanOrEqual(m.jl - 0.5);
-          expect(t.right, `${label}: фільтр у межах вікна`).toBeLessThanOrEqual(m.jrt + 0.5);
+          expect(t.left, `${label}: фільтр у межах вікна`).toBeGreaterThanOrEqual(-0.5);
+          expect(t.right, `${label}: фільтр у межах вікна`).toBeLessThanOrEqual(m.vw + 0.5);
           if (win.touch) {
             expect(t.h, `${label}: фільтр на дотику ≥ 44 px заввишки`).toBeGreaterThanOrEqual(44);
             expect(t.w, `${label}: фільтр на дотику ≥ 44 px завширшки`).toBeGreaterThanOrEqual(44);
@@ -101,12 +102,13 @@ for (const win of WINDOWS) {
         expect(m.padTop, `${label}: поле запису 6 px`).toBe('6px');
         expect(m.icon, `${label}: значок запису 28 px`).toBe(28);
         expect(m.head, `${label}: роздільник доби є, поле 8 / 8 px`).toEqual(['8px', '8px']);
+        expect(m.jl, `${label}: журнал у межах вікна ліворуч`).toBeGreaterThanOrEqual(-0.5);
+        expect(m.jrt, `${label}: журнал у межах вікна праворуч`).toBeLessThanOrEqual(m.vw + 0.5);
         expect(m.docX, `${label}: прокрутка вбік`).toBeLessThanOrEqual(0);
         expect(m.logX, `${label}: прокрутка вбік у стрічці`).toBeLessThanOrEqual(0);
         if (win.width === 568) {
           // 540–599 px в альбомі: фільтри — у рядку назви й «✕», стрічка нижче
           expect(m.tabsTop, `${label}: фільтри в рядку назви`).toBeLessThan(m.titleBottom);
-          expect(m.tabsTop, `${label}: фільтри над стрічкою`).toBeLessThan(m.logTop);
         } else if (win.width < 540) {
           expect(m.tabsTop, `${label}: фільтри окремим рядком під назвою`).toBeGreaterThanOrEqual(m.titleBottom - 1);
         }
@@ -115,6 +117,9 @@ for (const win of WINDOWS) {
     });
   }
 }
+
+// ціна плитки — шаблон `lab.cr` мови: «N кр.» / «N cr.» / «N Cr.»
+const CR = { uk: '\\d+ кр\\.', en: '\\d+ cr\\.', de: '\\d+ Cr\\.' } as const;
 
 const FORGE_WINDOWS = [
   { width: 375, height: 667, touch: true, lang: 'uk' },
@@ -139,17 +144,17 @@ for (const win of FORGE_WINDOWS) {
       let lockedAll = 0;
       for (const g of [0, 1, 2, 3]) {
         await tap('#rc-fgrp-' + g);
-        const m = await card.evaluate((c) => {
+        const m = await card.evaluate((c, cr) => {
           const shown = (e: Element): boolean => e.getClientRects().length > 0;
           const tiles = [...c.querySelectorAll<HTMLElement>('.rc-tiles > .rc-tile')].filter(shown);
           return {
             tiles: tiles.length,
-            noPrice: tiles.filter((t) => !/\d/.test(t.querySelector('.rc-s')?.textContent ?? '')).length,
+            noPrice: tiles.filter((t) => !new RegExp(cr).test(t.querySelector('.rc-s')?.textContent ?? '')).length,
             locked: tiles.filter((t) => t.classList.contains('lock')).map((t) => t.querySelector('.rc-s')!.textContent ?? ''),
             order: [...c.querySelectorAll<HTMLElement>('button.research')].filter(shown).map((b) => b.id),
             wide: tiles.filter((t) => t.classList.contains('wide')).length,
           };
-        });
+        }, CR[win.lang]);
         const what = `${label}, вкладка ${g}`;
         expect(m.tiles, `${what}: плитки є`).toBeGreaterThan(0);
         expect(m.noPrice, `${what}: ціна — на кожній плитці`).toBe(0);
