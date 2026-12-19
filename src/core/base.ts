@@ -21,9 +21,10 @@ export const LAB_PLACE = 0; // «Лабораторія» — місце 1 пе�
 export const FORGE_PLACE = 1; // «Кузня» — місце 2 першого поверху
 export const BUILD_TICKS = 48; // будівництво — доба гри (рішення власника «Кредити + доба»)
 
-export type RoomKind = 'lab' | 'forge' | 'boiler' | 'alchemy' | 'infirmary' | 'barracks' | 'sensor' | 'post';
+// п66.2 (ADR-0327): «Тир» (range) і «Ефірний генератор» (generator) — рішення власника «Як радиш · фаза».
+export type RoomKind = 'lab' | 'forge' | 'boiler' | 'alchemy' | 'infirmary' | 'barracks' | 'sensor' | 'post' | 'range' | 'generator';
 // Види, які будують на вільному місці (шість — рішення власника п25.1); «Лабораторія» і «Кузня» стоять зі старту.
-export const BUILD_KINDS: readonly RoomKind[] = ['boiler', 'alchemy', 'infirmary', 'barracks', 'sensor', 'post'];
+export const BUILD_KINDS: readonly RoomKind[] = ['boiler', 'alchemy', 'infirmary', 'barracks', 'sensor', 'post', 'range', 'generator'];
 
 export interface RoomDef {
   name: string;
@@ -33,12 +34,15 @@ export interface RoomDef {
 export const ROOMS: Record<RoomKind, RoomDef> = {
   lab: { name: 'Лабораторія', prices: [0, 160] },
   forge: { name: 'Кузня', prices: [0] },
-  boiler: { name: 'Котельня', prices: [120, 200] },
-  alchemy: { name: 'Алхімічна', prices: [100, 180] },
-  infirmary: { name: 'Лазарет', prices: [120, 180] },
-  barracks: { name: 'Казарма', prices: [140, 200] },
+  // п66.2 (ADR-0327): рівень III — «Котельня», «Алхімічна», «Лазарет», «Казарма», «Оборонний пост» («Радарна» — без III)
+  boiler: { name: 'Котельня', prices: [120, 200, 280] },
+  alchemy: { name: 'Алхімічна', prices: [100, 180, 260] },
+  infirmary: { name: 'Лазарет', prices: [120, 180, 260] },
+  barracks: { name: 'Казарма', prices: [140, 200, 280] },
   sensor: { name: 'Радарна', prices: [160, 240] },
-  post: { name: 'Оборонний пост', prices: [180, 260] },
+  post: { name: 'Оборонний пост', prices: [180, 260, 360] },
+  range: { name: 'Тир', prices: [160, 240] },
+  generator: { name: 'Ефірний генератор', prices: [200, 300] },
 };
 
 export interface Room {
@@ -247,7 +251,7 @@ export function forgeTicks(ticks: number, research?: Pick<ResearchState, 'scient
   return Math.max(1, Math.ceil((t * bonusPct(regions, 'east', INDUSTRY_FORGE_TICKS_PCT)) / 100)); // п30.3: покровитель ×0,5
 }
 
-// «Алхімічна»: найвищий рівень (0 — немає, алхімік не варить; II — дві порції, як «Казан алхіміка» II).
+// «Алхімічна»: найвищий рівень (0 — немає, алхімік не варить; II — дві порції, як «Казан алхіміка» II; III — три, п66.2).
 export function alchemyLevel(plan: BasePlan): number {
   return roomsOf(plan, 'alchemy').reduce((m, r) => Math.max(m, r.level), 0);
 }
@@ -300,10 +304,10 @@ export function sensorRadar(range: number, plan?: BasePlan): number {
   return range + Math.max(0, Math.min(bonus, SENSOR_RADAR_CAP - range));
 }
 
-// «Оборонний пост»: турель у штурмі за кожен пост незалежно від «Ключа брами» (II — 16 HP замість 12);
+// «Оборонний пост»: турель у штурмі за кожен пост незалежно від «Ключа брами» (II — 16 HP замість 12, III — 20, п66.2);
 // разом із двома турелями «Ключа» — не більше чотирьох. Повертає HP турелей постів, сильніші першими;
 // розстановка на мапі — п25.5 (ADR-0207 п. 11, п. 18).
-export const POST_TURRET_HP = [12, 16];
+export const POST_TURRET_HP = [12, 16, 20];
 export const MAX_BASE_TURRETS = 4;
 
 export function postTurrets(plan: BasePlan, gateKeyTurrets: number): number[] {
@@ -311,6 +315,40 @@ export function postTurrets(plan: BasePlan, gateKeyTurrets: number): number[] {
     .map((r) => POST_TURRET_HP[r.level - 1])
     .sort((a, b) => b - a);
   return hp.slice(0, Math.max(0, MAX_BASE_TURRETS - gateKeyTurrets));
+}
+
+// «Тир» (п66.2, ADR-0327): кожен уцілілий боєць місії — ще +1 досвіду (II — +2) у підсумку місії
+// (`applyMissionResult` → `settleCareer`); кілька «Тирів» — найвищий рівень, не сума.
+export const RANGE_XP = [1, 2];
+
+export function rangeXp(plan?: BasePlan): number {
+  if (!plan) return 0;
+  const level = roomsOf(plan, 'range').reduce((m, r) => Math.max(m, r.level), 0);
+  return level === 0 ? 0 : RANGE_XP[level - 1];
+}
+
+// «Ефірний генератор» (п66.2, ADR-0327): +15 / +30 кр. за кожну завершену добу, біля «Котельні» — ще +5;
+// число стале — без множника пресета й куратора; дублі складаються, як інші приміщення.
+export const GENERATOR_INCOME = [15, 30];
+export const GENERATOR_NEAR_BOILER = 5;
+
+function generatorIncome(plan?: BasePlan): number {
+  if (!plan) return 0;
+  return roomsOf(plan, 'generator').reduce(
+    (s, r) => s + GENERATOR_INCOME[r.level - 1] + (nextTo(plan, r.place, 'boiler') ? GENERATOR_NEAR_BOILER : 0),
+    0
+  );
+}
+
+// Дохід генераторів за доби, що завершились після `fromDay` (межа доби — `econ.lastAllowanceDay` до і після
+// `economyTick`, без нового поля сейва): по рядку журналу економіки на добу. Без генераторів — no-op.
+export function creditGenerators(econ: EconomyState, plan: BasePlan, fromDay: number): void {
+  const amount = generatorIncome(plan);
+  if (amount === 0) return;
+  for (let day = fromDay + 1; day <= econ.lastAllowanceDay; day++) {
+    econ.money += amount;
+    econ.log.push({ type: 'generator', day, amount });
+  }
 }
 
 // ── Адаптер модулів Фази 22 (п25.2): тимчасовий блок «Приміщення бази» панелі «Дослідження» і бот ──
@@ -322,14 +360,18 @@ export const MODULE_IDS: readonly ModuleId[] = ['stand', 'boiler', 'cauldron'];
 const MODULE_KIND: Record<ModuleId, RoomKind> = { stand: 'lab', boiler: 'boiler', cauldron: 'alchemy' };
 // Назви для рядків блоку і старих подій журналу 'module' (сейви v6): модуль → приміщення
 export const MODULES: Record<ModuleId, { name: string }> = {
-  stand: { name: 'Лабораторія II' },
+  stand: { name: ROOMS.lab.name + ' II' },
   boiler: { name: ROOMS.boiler.name },
   cauldron: { name: ROOMS.alchemy.name },
 };
 export const MODULE_PLACE: Record<ModuleId, number> = { stand: LAB_PLACE, boiler: BASE_COLS + 2, cauldron: BASE_COLS + 3 };
 
+// Модулі Фази 22 мали рівні I / II: рівень III приміщень (п66.2) адаптер модулів не будує — сейв v6
+// з модулем рівня 3 пошкоджений, а бот будує III лише власною політикою бази (п66.5).
+const MODULE_LEVEL_CAP = 2;
+
 export function moduleMaxLevel(id: ModuleId): number {
-  return id === 'stand' ? 1 : roomMaxLevel(MODULE_KIND[id]);
+  return id === 'stand' ? 1 : Math.min(MODULE_LEVEL_CAP, roomMaxLevel(MODULE_KIND[id]));
 }
 
 // Місце модуля: перше приміщення виду (за номером), інакше типове місце, якщо вільне, інакше перше вільне.
@@ -351,7 +393,8 @@ export function moduleLevel(plan: BasePlan, id: ModuleId): number {
   return p === undefined ? 0 : plan.places[p]?.kind === MODULE_KIND[id] ? plan.places[p].level : 0;
 }
 
-// Ціна наступного рівня модуля (undefined — найвищий рівень, немає місця чи йде інше будівництво).
+// Ціна наступного рівня модуля (undefined — найвищий рівень модуля, немає місця чи йде інше будівництво);
+// бот будує модуль лише з ціною (partyBotModuleStep).
 export function modulePrice(
   plan: BasePlan,
   research: Pick<ResearchState, 'completed'>,
@@ -359,7 +402,8 @@ export function modulePrice(
   preset: DifficultyPreset = DEFAULT_PRESET
 ): number | undefined {
   const p = modulePlace(plan, id);
-  return p === undefined ? undefined : buildPrice(plan, research, p, MODULE_KIND[id], preset);
+  if (p === undefined || moduleLevel(plan, id) >= moduleMaxLevel(id)) return undefined;
+  return buildPrice(plan, research, p, MODULE_KIND[id], preset);
 }
 
 // Будівництво наступного рівня модуля на його місці (startBuild); порушення → throw, стан не змінюється.

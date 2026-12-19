@@ -7,7 +7,7 @@
 // застосунок (замість глобальних let — мітигація плану рефакторингу);
 // обробники вводу (модуль input) працюють із тим самим об'єктом.
 
-import { healPct } from '../core/base';
+import { healPct, rangeXp } from '../core/base';
 import {
   DARK_VISION,
   LAIR_POS,
@@ -2041,7 +2041,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const party = deps.getParty();
     // п43.3: позивні — до наслідків бою (кар'єра загиблого зникає з ростеру разом із ним)
     const callsigns = new Map(Object.entries(party.roster.careers).map(([id, c]) => [id, c.callsign]));
-    const aftermath = applyMissionResult(party.roster, mission.state, healPct(party.base));
+    const aftermath = applyMissionResult(party.roster, mission.state, healPct(party.base), rangeXp(party.base));
     // п22.3 (ADR-0185): гілки «Сержанта» і «Ветерана» обирає гравець у вікні після бою (promptRole у main.ts)
     // Т.28 (ADR-0091): броня й око загиблих повертаються на склад, витратники зникають.
     removeLostEquipment(party.workshop, aftermath.lost);

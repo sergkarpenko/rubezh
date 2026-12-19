@@ -77,12 +77,14 @@ describe('п25.2: сітка і будівництво (EARS 1–2)', () => {
     expect(Object.fromEntries(Object.entries(ROOMS).map(([k, d]) => [k, d.prices]))).toEqual({
       lab: [0, 160],
       forge: [0],
-      boiler: [120, 200],
-      alchemy: [100, 180],
-      infirmary: [120, 180],
-      barracks: [140, 200],
+      boiler: [120, 200, 280], // п66.2 (ADR-0327): рівень III
+      alchemy: [100, 180, 260],
+      infirmary: [120, 180, 260],
+      barracks: [140, 200, 280],
       sensor: [160, 240],
-      post: [180, 260],
+      post: [180, 260, 360],
+      range: [160, 240], // п66.2: «Тир»
+      generator: [200, 300], // п66.2: «Ефірний генератор»
     });
   });
 
@@ -128,6 +130,10 @@ describe('п25.2: сітка і будівництво (EARS 1–2)', () => {
     finish(plan, r);
     expect(forgeTicks(20, undefined, plan)).toBe(12);
     expect(econ.money).toBe(10_000 - 120 - 200);
+    startBuild(econ, r, plan, 6, 'boiler'); // п66.2: рівень III
+    finish(plan, r);
+    expect(forgeTicks(20, undefined, plan)).toBe(8); // −60 %
+    expect(econ.money).toBe(10_000 - 120 - 200 - 280);
     expect(buildPrice(plan, r, 6, 'boiler')).toBeUndefined();
     expect(() => startBuild(econ, r, plan, 6, 'boiler')).toThrow('«Котельня» уже на найвищому рівні');
   });
@@ -384,7 +390,9 @@ describe('п25.2: модулі Фази 22 — приміщення; сейв v7
     bad((d) => (d.state.base!.places[LAB_PLACE] = null));
     bad((d) => (d.state.base!.places[FORGE_PLACE] = { kind: 'boiler', level: 1 }));
     bad((d) => (d.state.base!.places[5] = { kind: 'forge', level: 1 }));
-    bad((d) => (d.state.base!.places[5] = { kind: 'boiler', level: 3 }));
+    bad((d) => (d.state.base!.places[5] = { kind: 'boiler', level: 4 }));
+    bad((d) => (d.state.base!.places[5] = { kind: 'sensor', level: 3 })); // п66.2: «Радарна» — без III
+    bad((d) => (d.state.base!.places[5] = { kind: 'range', level: 3 }));
     bad((d) => (d.state.base!.places[5] = { kind: 'boiler', level: 1, extra: 1 }));
     bad((d) => (d.state.base!.build = { place: 5, kind: 'boiler', level: 2, ticksLeft: 4 }));
     bad((d) => (d.state.base!.build = { place: 5, kind: 'boiler', level: 1, ticksLeft: 0 }));

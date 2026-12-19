@@ -21,7 +21,10 @@ import {
   HIRE_CUT_CAP_PCT,
   INFIRMARY_CUT_PCT,
   INFIRMARY_NEAR_BARRACKS_PCT,
+  GENERATOR_INCOME,
+  GENERATOR_NEAR_BOILER,
   POST_TURRET_HP,
+  RANGE_XP,
   SENSOR_BONUS_CAP,
   buildRefusal,
   buildPrice,
@@ -80,8 +83,14 @@ export const ROOM_CELLS: Record<RoomKind | 'scaffold', number> = {
   barracks: 5,
   sensor: 6,
   post: 7,
+  range: 8, // п66.2: до мініатюр Gemini (п66.4) — клітинка риштування
+  generator: 8,
   scaffold: 8,
 };
+// п66.2 (ADR-0327): «Тир» і «Ефірний генератор» ядро вже будує, а плитки вільного місця й ряд «Як грати»
+// покажуть їх з новими вікнами приміщень (п66.3).
+export const UI_PENDING_KINDS: readonly RoomKind[] = ['range', 'generator'];
+const SHOWN_BUILD_KINDS = BUILD_KINDS.filter((k) => !UI_PENDING_KINDS.includes(k));
 
 const GEO_VIEW_KEY = 'rubezh.settings.geo-view';
 export type GeoView = 'city' | 'base';
@@ -107,7 +116,10 @@ export function roomEffectText(kind: RoomKind, level: number): string {
     case 'boiler':
       return t('room.fx.boiler', { cut: pct(BOILER_TICKS_CUT * l), near: pct(BOILER_NEAR_FORGE_CUT) });
     case 'alchemy':
-      return t('room.fx.alchemy', { head: l >= 2 ? t('room.fx.alchemy2') : t('room.fx.alchemy1'), n: 100 - ALCHEMY_NEAR_LAB_PCT });
+      return t('room.fx.alchemy', {
+        head: l >= 3 ? t('room.fx.alchemy3') : l === 2 ? t('room.fx.alchemy2') : t('room.fx.alchemy1'),
+        n: 100 - ALCHEMY_NEAR_LAB_PCT,
+      });
     case 'infirmary':
       return t('room.fx.infirmary', { n: INFIRMARY_CUT_PCT * l, near: 100 - INFIRMARY_NEAR_BARRACKS_PCT });
     case 'barracks':
@@ -116,6 +128,10 @@ export function roomEffectText(kind: RoomKind, level: number): string {
       return t('room.fx.sensor', { cap: SENSOR_BONUS_CAP });
     case 'post':
       return t('room.fx.post', { hp: POST_TURRET_HP[l - 1] });
+    case 'range':
+      return t('room.fx.range', { n: RANGE_XP[Math.min(l, RANGE_XP.length) - 1] });
+    case 'generator':
+      return t('room.fx.generator', { n: GENERATOR_INCOME[Math.min(l, GENERATOR_INCOME.length) - 1], near: GENERATOR_NEAR_BOILER });
   }
 }
 
@@ -129,6 +145,10 @@ function tileEffect(kind: RoomKind): string {
       return t('room.tile.infirmary', { n: INFIRMARY_CUT_PCT });
     case 'barracks':
       return t('room.tile.barracks', { n: BARRACKS_HIRE_CUT_PCT });
+    case 'range':
+      return t('room.tile.range', { n: RANGE_XP[0] });
+    case 'generator':
+      return t('room.tile.generator', { n: GENERATOR_INCOME[0] });
     case 'lab':
     case 'forge':
     case 'alchemy':
@@ -313,9 +333,9 @@ function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean, 
   }
   const room = plan.places[place];
   if (room === null) {
-    const prices = BUILD_KINDS.map((kind) => buildPrice(plan, party.research, place, kind, preset));
+    const prices = SHOWN_BUILD_KINDS.map((kind) => buildPrice(plan, party.research, place, kind, preset));
     const poor = prices.some((price) => price !== undefined && money < price); // п53.3: не присвоєнням у колбеку — tsc його не бачить
-    const tiles = BUILD_KINDS.map((kind, i) => {
+    const tiles = SHOWN_BUILD_KINDS.map((kind, i) => {
       const price = prices[i];
       const why =
         blockerText(plan, party.research, place, kind) ?? (price !== undefined && money < price ? t('base.noMoney', { n: price }) : null);
@@ -333,7 +353,11 @@ function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean, 
     }).join('');
     // причина — один рядок над плитками (на дотику title не видно, ui.md «Т.100»)
     const why =
-      plan.build !== null ? blockerText(plan, party.research, place, BUILD_KINDS[0])! : poor ? t('base.noMoneySome', { n: money }) : null;
+      plan.build !== null
+        ? blockerText(plan, party.research, place, SHOWN_BUILD_KINDS[0])!
+        : poor
+          ? t('base.noMoneySome', { n: money })
+          : null;
     return (
       head(t('base.free')) +
       '<div class="meta">' +

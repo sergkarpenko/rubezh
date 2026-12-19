@@ -231,6 +231,7 @@ describe('journal: journal', () => {
     });
 
     it('премія за інцидент — рядок економіки (кандидат 227 а)', () => {
+      expect(economyEventText({ type: 'generator', day: 3, amount: 20 })).toEqual({ text: 'Ефірний генератор за добу 3: +20', cls: '' }); // п66.2
       expect(economyEventText({ type: 'incident_bonus', amount: 140 } as EconomyEvent)).toEqual({
         text: 'Премія за інцидент: +140',
         cls: 'win',

@@ -88,7 +88,11 @@ export function isBrewItem(id: string): id is BrewItemId {
 // Рівень найкращого алхіміка в штаті, з якого рецепт доступний (рішення власника «А. Свій ефект + очко»).
 export const BREW_LEVEL: Record<BrewItemId, number> = { stim: 1, shield: 2, elixir: 3, smoke: 1 };
 export const FAST_BREW_LEVEL = 3; // алхімік рівня 3 варить удвічі швидше
-export const CAULDRON_DOUBLE_LEVEL = 2; // «Казан алхіміка» II — дві порції за раз
+// Порцій за одне варіння: рівень найкращої «Алхімічної» — I — 1, II — 2 (як «Казан алхіміка» II),
+// III — 3 (п66.2, ADR-0327); без неї — 1.
+export function brewPortions(plan: BasePlan): number {
+  return Math.max(1, alchemyLevel(plan));
+}
 
 export interface WorkshopItemDef {
   name: string; // відображувана назва предмета (ADR-0064 — мапа перейменувань)
@@ -360,7 +364,7 @@ export function brewItem(
   spendTrophies(research.trophies, def.trophies);
   // п25.2: сусідство «Алхімічної» з «Лабораторією» — ще × 0,75 після алхіміка рівня 3, вгору
   const ticks = brewTicks(level >= FAST_BREW_LEVEL ? Math.ceil(def.ticks / 2) : def.ticks, plan);
-  const count = alchemyLevel(plan) >= CAULDRON_DOUBLE_LEVEL ? 2 : 1;
+  const count = brewPortions(plan);
   const order: WorkshopOrder = { id, ticksLeft: ticks, ...(count > 1 ? { count } : {}) };
   workshop.brew.push(order);
   workshop.log.push({ type: 'brew', id, ticks, count });
