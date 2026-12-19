@@ -489,7 +489,7 @@ export interface SimulatePartyOptions {
 
 // Виявлені НЛО у повітрі, яких ще не переслідує жоден перехоплювач, — цілі запуску в порядку
 // списку геосцени (дзеркало intercept-bot.ts; з одним перехоплювачем — лише перша).
-function freeFlyingProbes(party: Party): Probe[] {
+export function freeFlyingProbes(party: Readonly<Party>): Probe[] {
   const chased = new Set(party.intercept.fighters.filter((f) => f.status === 'погоня' || f.status === 'бій').map((f) => f.targetId));
   return party.geo.probes.filter((u) => u.detected && u.status === 'летить' && !chased.has(u.id));
 }

@@ -2,6 +2,9 @@
 // стан після завантаження — та сама віха; збірка детермінована (ADR-0003).
 import { describe, expect, it } from 'vitest';
 import { geoDay } from './geo';
+import { canEnterBetrayal } from './betrayal';
+import { canEnterSiege } from './siege';
+import { pilotRank } from './intercept';
 import { serializeParty } from './save';
 import { createAssault } from './assault';
 import { readySoldiers } from './squad';
@@ -9,8 +12,19 @@ import { SORTIES, canEnterThirdGoal, enterThirdGoal, finaleOpen, sortieOpen } fr
 import { SCENARIOS, buildScenarioSave, landedKinds, scenarioParty, scenarioSave, type ScenarioId } from './scenarios';
 
 describe('Т.218: сценарії для перевірки (SCENARIOS)', () => {
-  it("дев'ять віх з унікальними id, назвою й описом (п30.7 — «Після «Серця»», п30.10 — «Перед джерелом»)", () => {
-    expect(SCENARIOS.map((s) => s.id)).toEqual(['kinds', 'arsenal', 'assault', 'gate', 'gate-retry', 'edge', 'fleet', 'heart', 'source']);
+  it('десять віх з унікальними id, назвою й описом (п30.7 — «Після «Серця»», п30.10 — «Перед джерелом», Т.623 — «Уламок», «Ас», «Зрада чи облога»)', () => {
+    expect(SCENARIOS.map((s) => s.id)).toEqual([
+      'kinds',
+      'shard',
+      'arsenal',
+      'assault',
+      'gate',
+      'edge',
+      'ace',
+      'heart',
+      'source',
+      'avatar',
+    ]);
     for (const s of SCENARIOS) {
       expect(s.title.length).toBeGreaterThan(0);
       expect(s.desc.length).toBeGreaterThan(0);
@@ -23,7 +37,7 @@ describe('Т.218: сценарії для перевірки (SCENARIOS)', () =>
     (_id, s) => {
       const p = scenarioParty(s.id);
       expect(s.until(p)).toBe(true);
-      expect(p.campaign.status).toBe(s.id === 'heart' ? 'перемога' : 'триває'); // п30.7: віха — сама перемога над «Серцем»
+      expect(p.campaign.status).toBe(s.id === 'heart' || s.id === 'avatar' ? 'перемога' : 'триває'); // п30.7: віха — сама перемога над «Серцем» (Т.623 — над Аватаром)
       expect(s.desc).toContain(`(${geoDay(p.geo)}-`);
     },
     30_000
@@ -42,6 +56,17 @@ describe('Т.218: сценарії для перевірки (SCENARIOS)', () =>
     expect(finaleOpen(p)).toBe(true);
     expect(p.campaign.third?.score).toBeUndefined();
     expect(p.campaign.second?.score).toBeDefined();
+  }, 30_000);
+
+  it('Т.623: «Зрада чи облога» — обидві кнопки входу доступні; «Уламок і Мерехтун» — інцидент «Уламок»; «Ас у повітрі» — ціль погоні є', () => {
+    const a = scenarioParty('avatar');
+    expect(canEnterBetrayal(a.campaign) && canEnterSiege(a.campaign)).toBe(true);
+    expect(a.campaign.third?.victoryDay).toBe(geoDay(a.geo));
+    const s = scenarioParty('shard');
+    expect(s.campaign.incidents.list.filter((i) => i.type === 'уламок')).toHaveLength(1);
+    const p = scenarioParty('ace');
+    expect(p.intercept.fighters.some((f) => pilotRank(f.pilot.downed) >= 2 && f.status === 'на базі')).toBe(true);
+    expect(p.geo.probes.some((u) => u.detected && u.status === 'летить')).toBe(true);
   }, 30_000);
 
   it('детерміновано: два виклики — той самий сейв; сейв — повна партія (серіалізація назад — той самий рядок)', () => {
