@@ -37,8 +37,8 @@ beforeEach(() => {
 // Партія після третьої перемоги (сід 3, «легкий» — та сама, що в party-bot-betrayal.test.ts; до п59.2 — сід 2); копія — через сейв
 let won = '';
 beforeAll(() => {
-  const p = createParty(3, 'легкий');
-  const r = simulateParty(3, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, second: true, third: true, start: p });
+  const p = createParty(7, 'легкий');
+  const r = simulateParty(7, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, second: true, third: true, start: p });
   expect(r.outcome).toBe('перемога');
   won = serializeParty(p);
 }, 120_000);
