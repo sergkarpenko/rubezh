@@ -23,6 +23,14 @@ body::before {
     radial-gradient(760px 560px at 100% 0%, rgba(255, 46, 136, 0.11), transparent 70%),
     radial-gradient(1100px 700px at 50% 115%, rgba(80, 96, 255, 0.12), transparent 70%);
 }
+/* #1083: зона над шапкою встановленої гри. iPad повідомляє зону рівно в рядок стану (24 px) — рамка шапки сідала впритул
+   до годинника й батареї (знімки власника 19.12), тож до вузької зони (до 40 px) додано 8 px повітря; iPhone (зона
+   ≥ 47 px з запасом під Dynamic Island) і браузер (0) — без додатку: min(… × 100, …) дає 0 при нульовій зоні */
+:root {
+  --safe-top: calc(
+    env(safe-area-inset-top, 0px) + clamp(0px, min(env(safe-area-inset-top, 0px) * 100, 40px - env(safe-area-inset-top, 0px)), 8px)
+  );
+}
 /* #1056: смуга під рядком стану встановленої гри — сторінка, що прокручується (телефон), не просвічує крізь рядок стану;
    у браузері висота 0. Над шапкою (10), під вікнами (≥ 90) */
 body::after {
@@ -31,7 +39,7 @@ body::after {
   top: 0;
   left: 0;
   right: 0;
-  height: env(safe-area-inset-top, 0px);
+  height: var(--safe-top);
   background: rgb(var(--nk-16));
   z-index: 11;
   pointer-events: none;
@@ -61,10 +69,10 @@ header#topbar {
      #1056: зона — полем зовні (margin), а не всередині: рамка й скло шапки починаються під рядком стану, а не під
      ним (відгук власника 18.12, iPad); над шапкою — суцільна смуга body::after */
   padding: 10px 16px;
-  margin-top: env(safe-area-inset-top, 0px);
+  margin-top: var(--safe-top); /* #1083: з повітрям під рядком стану iPad */
   border-bottom: 1px solid rgb(var(--nk-28));
   position: sticky;
-  top: env(safe-area-inset-top, 0px);
+  top: var(--safe-top);
   /* Т.124: шапка — скло над світінням тла */
   background: linear-gradient(180deg, rgb(var(--nk-19) / 0.9), rgb(var(--nk-16a) / 0.8));
   -webkit-backdrop-filter: blur(10px);
