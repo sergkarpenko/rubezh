@@ -83,6 +83,8 @@ describe('п25.3: тексти карток (числа — з констант 
     expect(roomEffectText('range', 2)).toBe('кожен уцілілий боєць місії — ще +2 досвіду');
     expect(roomEffectText('generator', 1)).toBe('+15 кр. за добу; біля «Котельні» — ще +5');
     expect(roomTitle('barracks', 3)).toBe('Казарма III');
+    expect(roomEffectText('infirmary', 3)).toBe('одужання −75 % (межа)');
+    expect(roomEffectText('infirmary', 2)).toBe('одужання −50 %; біля «Казарми» — ще −10 %');
     expect(roomEffectText('infirmary', 1)).toBe('одужання −25 %; біля «Казарми» — ще −10 %');
     expect(roomEffectText('barracks', 2)).toBe('найм −20 % (разом до −30 %), новобранець за рівень');
     expect(roomEffectText('post', 2)).toBe('турель у штурмі вузла, 16 HP');
@@ -139,6 +141,13 @@ describe('п25.3: картина — місця й картки', () => {
     expect(q('#bv-build-boiler').title).toBe('Недостатньо кредитів (ціна ' + ROOMS.boiler.prices[0] + ')');
     expect(q('#bv-card .btn-why').textContent).toBe('Недостатньо кредитів на частину приміщень (баланс 110)');
     expect(party.base.build).toBeNull();
+  });
+
+  it('п66.2: рівень III картка покаже з вікнами п66.3 — на рівні II кнопки «Покращити» немає', () => {
+    party.base.places[5] = { kind: 'post', level: 2 };
+    view().select(5);
+    expect(q('#bv-upgrade')).toBeNull();
+    expect(q('#bv-demolish')).not.toBeNull();
   });
 
   it('«Знести» — з підтвердженням, кредити не повертаються; «Скасувати» лишає приміщення', () => {

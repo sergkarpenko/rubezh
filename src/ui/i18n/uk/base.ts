@@ -97,6 +97,7 @@ export const BASE_UK = {
   'room.fx.alchemy3': 'три порції за раз',
   'room.fx.alchemy': '{head}; біля «Лабораторії» — варіння −{n} %',
   'room.fx.infirmary': 'одужання −{n} %; біля «Казарми» — ще −{near} %',
+  'room.fx.infirmaryCap': 'одужання −{n} % (межа)',
   'room.fx.barracks': 'найм −{n} % (разом до −{cap} %), новобранець за рівень',
   'room.fx.sensor': 'радар бази +1 за рівень; на першому поверсі — ще +1 (разом до +{cap})',
   'room.fx.post': 'турель у штурмі вузла, {hp} HP',

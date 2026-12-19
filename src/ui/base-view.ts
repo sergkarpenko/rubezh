@@ -22,6 +22,7 @@ import {
   INFIRMARY_CUT_PCT,
   INFIRMARY_NEAR_BARRACKS_PCT,
   GENERATOR_INCOME,
+  HEAL_PCT_MIN,
   GENERATOR_NEAR_BOILER,
   POST_TURRET_HP,
   RANGE_XP,
@@ -91,6 +92,7 @@ export const ROOM_CELLS: Record<RoomKind | 'scaffold', number> = {
 // покажуть їх з новими вікнами приміщень (п66.3).
 export const UI_PENDING_KINDS: readonly RoomKind[] = ['range', 'generator'];
 const SHOWN_BUILD_KINDS = BUILD_KINDS.filter((k) => !UI_PENDING_KINDS.includes(k));
+const UI_LEVEL_CAP = 2;
 
 const GEO_VIEW_KEY = 'rubezh.settings.geo-view';
 export type GeoView = 'city' | 'base';
@@ -121,7 +123,10 @@ export function roomEffectText(kind: RoomKind, level: number): string {
         n: 100 - ALCHEMY_NEAR_LAB_PCT,
       });
     case 'infirmary':
-      return t('room.fx.infirmary', { n: INFIRMARY_CUT_PCT * l, near: 100 - INFIRMARY_NEAR_BARRACKS_PCT });
+      // на межі (III: −75 % = 25 % тиків) сусідство вже нічого не дає — без його частини
+      return INFIRMARY_CUT_PCT * l >= 100 - HEAL_PCT_MIN
+        ? t('room.fx.infirmaryCap', { n: INFIRMARY_CUT_PCT * l })
+        : t('room.fx.infirmary', { n: INFIRMARY_CUT_PCT * l, near: 100 - INFIRMARY_NEAR_BARRACKS_PCT });
     case 'barracks':
       return t('room.fx.barracks', { n: BARRACKS_HIRE_CUT_PCT * l, cap: HIRE_CUT_CAP_PCT });
     case 'sensor':
@@ -369,7 +374,8 @@ function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean, 
       '</div>'
     );
   }
-  const max = roomMaxLevel(room.kind);
+  // п66.2: рівень III ядро вже будує, а картка покаже його з драбиною рівнів і текстами «Як грати» (п66.3)
+  const max = Math.min(UI_LEVEL_CAP, roomMaxLevel(room.kind));
   const wide = WIDE_ROOMS.includes(room.kind);
   let up = '';
   let upWhy = '';

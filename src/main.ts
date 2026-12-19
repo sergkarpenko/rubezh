@@ -780,9 +780,9 @@ function partyTick(): void {
   advanceTime(p.geo, 1, sensorRadar(radarRange(p.research, p.campaign.regions), p.base), hangarSensors(p.intercept, p.geo));
   const day0 = p.econ.lastAllowanceDay;
   economyTick(p.econ, p.geo, p.campaign.preset, totalTrust(p.campaign.regions), allowancePct(p.campaign)); // п19.2: дотація з довір регіонів; п30.2: куратор
+  creditGenerators(p.econ, p.base, day0); // п66.2 (ADR-0327): «Ефірний генератор» за завершені доби, після дотації
   // П11.2 (ADR-0058): зарплата і наукові точки — тим самим контуром доби,
   // одразу після дотації; без вчених — no-op (партії без науки не змінюються).
-  creditGenerators(p.econ, p.base, day0); // п66.2 (ADR-0327): «Ефірний генератор» за завершені доби, після дотації
   researchTick(p.research, p.econ, p.geo, p.campaign.preset, salaryPct(p.campaign)); // п30.2: техномантка
   // П11.3 (ADR-0058): виробництво — тіками геосцени (1 виклик = 1 тік);
   // без замовлень — no-op (партії без цеху не змінюються).

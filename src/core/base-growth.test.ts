@@ -8,6 +8,7 @@ import {
   baseTick,
   buildPrice,
   createBasePlan,
+  demolishRoom,
   creditGenerators,
   forgeTicks,
   healPct,
@@ -27,6 +28,7 @@ import { createEconomy, economyTick, type EconomyState } from './economy';
 import { advanceTime, createGeoGame } from './geo';
 import { makeSoldier } from './mission';
 import { createResearch, LEVEL_THRESHOLDS } from './research';
+import { DEFAULT_PARTY_POLICY, partyBotModuleStep, simulateParty } from './party-bot';
 import { createParty, deserializeParty, serializeParty } from './save';
 import { createRoster } from './squad';
 import { brewItem, brewPortions, createWorkshop, workshopTick } from './workshop';
@@ -75,6 +77,12 @@ describe('п66.2: рівень III (ADR-0327 п. 1)', () => {
     expect(plan.places[6]).toEqual({ kind: 'barracks', level: 3 });
     expect([roster.soldiers.length - n0, plan.recruited]).toEqual([3, 3]);
     expect(econ.money).toBe(10_000 - 140 - 200 - 280);
+    demolishRoom(plan, r, 6);
+    for (let l = 1; l <= 3; l++) {
+      startBuild(econ, r, plan, 6, 'barracks');
+      finish(plan, r, roster);
+    }
+    expect([roster.soldiers.length - n0, plan.recruited]).toEqual([3, 3]);
   });
 
   it('«Алхімічна» III — три порції за варіння; сейв несе count 3', () => {
@@ -93,12 +101,14 @@ describe('п66.2: рівень III (ADR-0327 п. 1)', () => {
   });
 
   it('адаптер модулів Фази 22 III не будує (бот — власною політикою, п66.5)', () => {
-    const econ = rich();
-    const r = createResearch();
     const plan = planWith({ 6: ['boiler', 2] });
-    expect(modulePrice(plan, r, 'boiler')).toBeUndefined();
-    expect(moduleMaxLevel('boiler')).toBe(2);
-    expect(econ.money).toBe(10_000);
+    expect(modulePrice(plan, createResearch(), 'boiler')).toBeUndefined();
+    expect([moduleMaxLevel('boiler'), moduleMaxLevel('cauldron'), moduleMaxLevel('stand')]).toEqual([2, 2, 1]);
+    const p = createParty(42, 'норма');
+    p.econ.money = 10_000;
+    p.base.places[6] = { kind: 'boiler', level: 2 };
+    partyBotModuleStep(p, { ...DEFAULT_PARTY_POLICY, modules: { boiler: 3 } });
+    expect([p.base.build, p.econ.money]).toEqual([null, 10_000]);
   });
 });
 
@@ -154,6 +164,16 @@ describe('п66.2: «Ефірний генератор» (ADR-0327 п. 2)', () =>
       expect(gen.every((e) => e.amount === 15 + 30 + 5)).toBe(true);
       expect(econ.money - money0 - allowance).toBe(50 * gen.length);
     }
+  });
+
+  it('цикл партії (simulateParty, як partyTick): рядок генератора на кожну завершену добу, без дублів', () => {
+    const p = createParty(5, 'норма');
+    p.base.places[11] = { kind: 'generator', level: 1 };
+    simulateParty(5, 'норма', { start: p, maxDays: 4 });
+    const gen = p.econ.log.filter((e) => e.type === 'generator');
+    expect(p.econ.lastAllowanceDay).toBeGreaterThanOrEqual(3);
+    expect(gen.map((e) => e.day)).toEqual(Array.from({ length: p.econ.lastAllowanceDay }, (_, i) => i + 1));
+    expect(gen.every((e) => e.amount === 15)).toBe(true);
   });
 
   it('без генераторів і без нових діб — no-op; повтор того самого тіку дохід не дублює', () => {

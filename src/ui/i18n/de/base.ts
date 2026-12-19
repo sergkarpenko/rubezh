@@ -97,6 +97,7 @@ export const BASE_DE: Dict<typeof BASE_UK> = {
   'room.fx.alchemy3': 'drei Dosen auf einmal',
   'room.fx.alchemy': '{head}; neben dem Labor — Brauen −{n}\u00A0%',
   'room.fx.infirmary': 'Genesung −{n}\u00A0%; neben der Kaserne — weitere −{near}\u00A0%',
+  'room.fx.infirmaryCap': 'Genesung −{n}\u00A0% (Grenze)',
   'room.fx.barracks': 'Anwerben −{n}\u00A0% (insgesamt bis −{cap}\u00A0%), ein Rekrut pro Stufe',
   'room.fx.sensor': 'Basisradar +1 pro Stufe; auf Ebene 1 — weitere +1 (insgesamt bis +{cap})',
   'room.fx.post': 'ein Geschützturm bei Stürmen auf den Knoten, {hp} HP',

@@ -273,7 +273,7 @@ export function brewTicks(ticks: number, plan: BasePlan): number {
 // одне округлення тиків); не швидше 0,5 тіка на HP (25 %).
 export const INFIRMARY_CUT_PCT = 25;
 export const INFIRMARY_NEAR_BARRACKS_PCT = 90;
-const HEAL_PCT_MIN = 25;
+export const HEAL_PCT_MIN = 25;
 
 export function healPct(plan?: BasePlan): number {
   if (!plan) return 100;
