@@ -218,15 +218,17 @@
     left: calc(100% - 21px); /* кулька 18 px */
   }
 }
-/* Т.603: на 320 px колонка тумблера ≈ 125 px — коротша доріжка, щоб «Animation» не рвалося посеред слова */
+/* Т.603: на 320 px колонка тумблера ≈ 122 px — коротша доріжка, щоб «Animation» не рвалося посеред слова.
+   п64.3 (Т.626): 38 px лишали назві 68 px — «Animation» і «Навчання» (68–70 px) рвались; доріжка 34 px і поле
+   ліворуч 6 px дають 74 px (кулька 18 px ходить на 10 px) */
 @media (max-width: 359px) {
   .settings-switch {
     gap: 4px;
-    padding-left: 8px;
+    padding-left: 6px;
     padding-right: 4px;
   }
   .settings-switch-track {
-    width: 38px;
+    width: 34px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
