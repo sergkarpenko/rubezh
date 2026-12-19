@@ -117,7 +117,7 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
   'help.buildDay': 'a day',
   'help.room': '{s}',
   'help.rooms':
-    '<b>Rooms</b> (I and II, duplicates stack; a second Alchemy Room — one more queue): {boiler} — Forge −{boilerCut} time per level; {alchemy} — alchemist brews, II — two doses; {infirmary} — recovery −{infirmaryCut}% per level; {barracks} — hiring −{hireCut}% per level (to −{hireCap}%) and a recruit per level; {sensor} — radar +1 per level (to {radarCap}); {post} — assault turret ({hp} HP); Lab II — 4th slot after “Lab Extension”.',
+    '<b>Rooms</b> (levels up to III, Radar Room, Firing Range and Aether Generator — up to II; duplicates stack; a second Alchemy Room — one more queue): {boiler} — Forge −{boilerCut} time per level; {alchemy} — alchemist brews, II — two doses, III — three; {infirmary} — recovery −{infirmaryCut}% per level; {barracks} — hiring −{hireCut}% per level (to −{hireCap}%) and a recruit per level; {sensor} — radar +1 per level (to {radarCap}); {post} — assault turret ({hp} HP); {range} — {xp} XP per mission to each surviving fighter (several do not stack); {generator} — {income} cr. per day (+{incomeNear} more next to the Boiler Room); Lab II — 4th slot after “Lab Extension”.',
   'help.near':
     '<b>Adjacency</b> (amber line): the Boiler Room next to the Forge — another −{boiler}, the Alchemy Room next to the Lab — brewing −{alchemy}%, the Infirmary next to the Barracks — recovery another −{infirmary}%, the Radar Room on the first floor — another +1 (up to +{sensorCap} in total).',
   'help.nodeAssault':

@@ -15,7 +15,7 @@ import {
   placeLabel,
   roomEffectText,
   roomTitle,
-  UI_PENDING_KINDS,
+  ladderValue,
   type BaseViewDeps,
 } from './base-view';
 
@@ -113,7 +113,11 @@ describe('п25.3: картина — місця й картки', () => {
     const v = view();
     q('#bv-place-6').click();
     const tiles = [...document.querySelectorAll<HTMLButtonElement>('#bv-card .bv-tile')];
-    expect(tiles.map((t) => t.id)).toEqual(BUILD_KINDS.filter((k) => !UI_PENDING_KINDS.includes(k)).map((k) => 'bv-build-' + k));
+    expect(tiles.map((t) => t.id)).toEqual(BUILD_KINDS.map((k) => 'bv-build-' + k));
+    // п66.3: мініатюра приміщення в кожній плитці — клітинка атласа (нові види до п66.4 — риштування)
+    expect(tiles.every((t) => t.querySelector('.bv-tile-pic') !== null)).toBe(true);
+    expect(q('#bv-build-range .bv-btn-s').textContent).toBe('+1 досвіду за місію');
+    expect(q('#bv-build-generator .bv-btn-s').textContent).toBe('+15 кр. за добу');
     const price = buildPrice(party.base, party.research, 6, 'boiler', party.campaign.preset)!;
     expect(q('#bv-build-boiler .bv-btn-t').textContent).toBe('Котельня — ' + price + ' кр.');
     expect(q('#bv-build-boiler .bv-btn-s').textContent).toBe('«Кузня» −20 % часу');
@@ -143,11 +147,47 @@ describe('п25.3: картина — місця й картки', () => {
     expect(party.base.build).toBeNull();
   });
 
-  it('п66.2: рівень III картка покаже з вікнами п66.3 — на рівні II кнопки «Покращити» немає', () => {
+  it('п66.3: «Покращити до III» на рівні II; шапка-картинка й драбина I · II · III (поточний — cur, наступний — next)', () => {
     party.base.places[5] = { kind: 'post', level: 2 };
-    view().select(5);
-    expect(q('#bv-upgrade')).toBeNull();
+    const v = view();
+    v.select(5);
+    expect(q('#bv-upgrade .bv-btn-t').textContent).toBe(
+      'Покращити до III — ' + buildPrice(party.base, party.research, 5, 'post', party.campaign.preset) + ' кр.'
+    );
+    expect(q('#bv-upgrade .bv-btn-s').textContent).toBe('турель у штурмі вузла, 20 HP');
+    expect(q('#bv-card .bv-card-head.pic .bv-head-pic')).not.toBeNull();
+    const steps = [...document.querySelectorAll<HTMLElement>('#bv-card .bv-ladder > li')];
+    expect(steps.map((s) => s.textContent)).toEqual(['I12 HP', 'II16 HP', 'III20 HP']);
+    expect(steps.map((s) => s.className)).toEqual(['done', 'cur', 'next']);
+    expect(steps[1].getAttribute('aria-current')).toBe('step');
+    q('#bv-upgrade').click();
+    expect(party.base.build).toMatchObject({ place: 5, kind: 'post', level: 3 });
+    // покращення йде: шапка — картинка самого приміщення, драбина — від рівня II до III
+    expect(q('#bv-card .bv-ladder li.next').textContent).toBe('III20 HP');
+    while (party.base.build !== null) baseTick(party.base, party.research, party.roster, party.campaign.preset);
+    v.select(5);
+    expect(q('#bv-upgrade')).toBeNull(); // III — найвищий
     expect(q('#bv-demolish')).not.toBeNull();
+  });
+
+  it('п66.3: числа драбини — з ядра; «Радарна», «Тир» і «Генератор» — до II; «Кузня» без драбини', () => {
+    expect([1, 2, 3].map((l) => ladderValue('boiler', l))).toEqual(['−20 %', '−40 %', '−60 %']);
+    expect([1, 2, 3].map((l) => ladderValue('infirmary', l))).toEqual(['−25 %', '−50 %', '−75 %']);
+    expect([1, 2, 3].map((l) => ladderValue('barracks', l))).toEqual(['−10 %', '−20 %', '−30 %']);
+    expect([1, 2, 3].map((l) => ladderValue('alchemy', l))).toEqual(['×1', '×2', '×3']);
+    expect([1, 2].map((l) => ladderValue('range', l))).toEqual(['+1 досв.', '+2 досв.']);
+    expect([1, 2].map((l) => ladderValue('generator', l))).toEqual(['+15 кр.', '+30 кр.']);
+    party.base.places[5] = { kind: 'generator', level: 1 };
+    party.base.places[6] = { kind: 'sensor', level: 2 };
+    const v = view();
+    v.select(5);
+    expect(document.querySelectorAll('#bv-card .bv-ladder > li')).toHaveLength(2);
+    expect(q('#bv-upgrade .bv-btn-t').textContent).toMatch(/^Покращити до II — \d+ кр\.$/);
+    v.select(6);
+    expect(q('#bv-upgrade')).toBeNull();
+    v.select(1);
+    expect(q('#bv-card .bv-ladder')).toBeNull();
+    expect(q('#bv-card .bv-card-head.pic')).not.toBeNull(); // широка картка — шапка-картинка теж
   });
 
   it('«Знести» — з підтвердженням, кредити не повертаються; «Скасувати» лишає приміщення', () => {

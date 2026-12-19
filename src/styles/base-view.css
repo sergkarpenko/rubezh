@@ -148,6 +148,138 @@
   padding: 4px 6px;
   font-size: 12px;
 }
+/* п66.3 (ADR-0327 п. 3): плитка вільного місця — мініатюра приміщення (клітинка атласа base-rooms, до п66.4 нові
+   види — риштування) ліворуч від назви з ціною й ефекту */
+#base-view .bv-tile:has(> .bv-tile-pic) {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 6px;
+  align-items: center;
+  align-content: center;
+}
+#base-view .bv-tile-pic {
+  grid-row: 1 / 3;
+  width: 44px;
+  aspect-ratio: 214 / 99;
+  border-radius: 3px;
+  background-image: var(--bv-rooms);
+  background-size: 300% 300%;
+}
+#base-view .bv-tile > .bv-btn-t {
+  grid-column: 2;
+  grid-row: 1;
+}
+#base-view .bv-tile > .bv-btn-s {
+  grid-column: 2;
+  grid-row: 2;
+}
+#base-view .bv-tile:disabled > .bv-tile-pic {
+  filter: grayscale(0.6);
+}
+/* шапка-картинка: смуга посередині клітинки під темним градієнтом, заголовок поверх; звичайна картка — смуга 56 px
+   на всю ширину картки, широка — лише тло рядка заголовка (висота й розкладка широких карток без змін, гейти e2e) */
+#base-view .bv-card-head.pic {
+  position: relative;
+  isolation: isolate;
+  border-radius: 6px;
+  padding-inline: 6px;
+}
+#base-view .bv-card:not(.wide) .bv-card-head.pic {
+  min-height: 56px;
+  align-items: flex-end;
+  margin: -8px -8px 6px;
+  padding: 8px;
+  border-radius: 8px 8px 0 0;
+}
+#base-view .bv-card:not(.wide) .bv-card-head.pic > .bv-close {
+  align-self: flex-start;
+}
+#base-view .bv-head-pic {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+#base-view .bv-head-pic > i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  aspect-ratio: 214 / 99;
+  transform: translateY(-50%);
+  background-image: var(--bv-rooms);
+  background-size: 300% 300%;
+}
+#base-view .bv-head-pic::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgb(var(--nk-17a) / 0.94), rgb(var(--nk-17a) / 0.45) 65%, rgb(var(--nk-17a) / 0.15));
+}
+#base-view .bv-card.wide .bv-head-pic::after {
+  background: linear-gradient(to right, rgb(var(--nk-17a) / 0.8), rgb(var(--nk-17a) / 0.35));
+}
+/* картка на весь екран (вкладка «Вузол») — шапка вища */
+body.geo-tabbed #base-view .bv-card:not(.wide) .bv-card-head.pic {
+  min-height: 84px;
+}
+/* миша: картка вільного місця поверх картини на всю ширину сцени — десять плиток у 2 стовпчики без прокрутки
+   (у 310 px вони не вміщались); обране місце названо в шапці */
+@media (pointer: fine) {
+  body:not(.geo-tabbed) #base-view .bv-card.free {
+    left: 8px;
+    right: 8px;
+    width: auto;
+  }
+}
+#base-view .bv-card-head.pic > b {
+  text-shadow: 0 1px 3px #000;
+}
+#base-view .bv-card:not(.wide) .bv-card-head.pic > b {
+  font-size: 15px;
+  line-height: 18px;
+}
+#base-view .bv-card-head.pic > .meta {
+  color: #e6eaf2;
+  text-shadow: 0 1px 2px #000;
+}
+/* драбина рівнів I · II · III: поточний — підсвічено, наступний — пунктиром */
+#base-view .bv-ladder {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+}
+#base-view .bv-ladder > li {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2px 4px;
+  border: 1px solid rgb(var(--accent) / 0.35);
+  border-radius: 6px;
+  color: rgb(var(--nk-72a));
+  font-size: 11px;
+  line-height: 13px;
+}
+#base-view .bv-ladder > li > b {
+  font-size: 13px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+#base-view .bv-ladder > li.cur {
+  border-color: rgb(var(--action));
+  background: rgb(var(--action) / 0.16);
+  color: #fff;
+}
+#base-view .bv-ladder > li.next {
+  border-style: dashed;
+  border-color: rgb(var(--accent) / 0.8);
+  color: #e6eaf2;
+}
 #base-view .bv-btn-s {
   font-size: 11px;
   line-height: 14px;
@@ -1257,4 +1389,9 @@ body.geo-tabbed #base-view .bv-card {
 }
 .hidden {
   display: none !important;
+}
+/* #1097 (п66.3): рецепти «Алхімічної» — чотири в один ряд за будь-якої ширини колонки (німецькою на iPad в альбомі
+   1194 × 834 сітка auto-fill 70 px давала три й переносила четвертий) */
+body #base-view .bv-card.wide .rc-alchemy .rc-tiles.pics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }

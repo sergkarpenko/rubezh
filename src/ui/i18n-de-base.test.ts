@@ -63,6 +63,8 @@ const AREAS: readonly (readonly [string, D, D, D])[] = [
 
 /** Рядки, однакові англійською й німецькою за змістом (ADR-0303 EARS 2 — перелік однакових слів). */
 const SAME_AS_EN = new Set([
+  'room.step.doses', // п66.3: «×2» на драбині рівнів — знак, не слово
+  'room.step.hp', // п66.3: «16 HP» — як 'HP' гри
   'forge.hangar', // #1057: «Hangar:» — однаково
   'pilot.rank.1', // п59.3 (ADR-0314 п. 8): «Pilot» — і англійською, і німецькою
   'headShort.west',

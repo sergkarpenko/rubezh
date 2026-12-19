@@ -117,7 +117,7 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.buildDay': 'einem Tag',
   'help.room': '{s}',
   'help.rooms':
-    '<b>Räume</b> (I und II, Doppelte addieren sich; zweiter Alchemieraum — eine Warteschlange mehr): {boiler} — Schmiede −{boilerCut} Zeit pro Stufe; {alchemy} — Alchemist braut, II — zwei Dosen; {infirmary} — Genesung −{infirmaryCut}\u00A0% pro Stufe; {barracks} — Anwerben −{hireCut}\u00A0% pro Stufe (bis −{hireCap}\u00A0%) und ein Rekrut pro Stufe; {sensor} — Radar +1 pro Stufe (bis {radarCap}); {post} — Sturm-Geschützturm ({hp} HP); Labor II — 4. Platz nach „Laborerweiterung“.',
+    '<b>Räume</b> (Stufen bis III, Radarraum, Schießstand und Äthergenerator — bis II; Doppelte addieren sich; zweiter Alchemieraum — eine Warteschlange mehr): {boiler} — Schmiede −{boilerCut} Zeit pro Stufe; {alchemy} — Alchemist braut, II — zwei Dosen, III — drei; {infirmary} — Genesung −{infirmaryCut}\u00A0% pro Stufe; {barracks} — Anwerben −{hireCut}\u00A0% pro Stufe (bis −{hireCap}\u00A0%) und ein Rekrut pro Stufe; {sensor} — Radar +1 pro Stufe (bis {radarCap}); {post} — Sturm-Geschützturm ({hp} HP); {range} — {xp} Erfahrung pro Einsatz für jeden Überlebenden (mehrere addieren sich nicht); {generator} — {income} Kr. pro Tag (neben dem Kesselraum weitere +{incomeNear}); Labor II — 4. Platz nach „Laborerweiterung“.',
   'help.near':
     '<b>Nachbarschaft</b> (bernsteinfarbene Linie): Kesselraum neben der Schmiede — noch −{boiler}, Alchemieraum neben dem Labor — Brauen −{alchemy}\u00A0%, Lazarett neben der Kaserne — Genesung noch −{infirmary}\u00A0%, Radarraum auf der ersten Ebene — noch +1 (insgesamt bis +{sensorCap}).',
   'help.nodeAssault':
