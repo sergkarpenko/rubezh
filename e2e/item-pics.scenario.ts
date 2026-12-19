@@ -109,10 +109,11 @@ for (const win of SIZES) {
         await expect(card).toHaveAttribute('data-room', kind);
         const secs: readonly ('squad' | 'fighter' | null)[] = kind === 'forge' ? ['squad', 'fighter'] : [null];
         for (const sec of secs) {
-          if (sec !== null) await tap('#rc-fsec-' + sec);
+          if (sec !== null) await tap(sec === 'squad' ? '#rc-fgrp-0' : '#rc-fgrp-3');
           const what = `${base}${sec === null ? '' : ', ' + sec}`;
           const m = await card.evaluate((c) => {
-            const pics = [...c.querySelectorAll<HTMLElement>('.itm-icon, .wpn-icon')];
+            // Т.636: велика картинка обраного в альбомі схована (display: none) — рахуються лише показані
+            const pics = [...c.querySelectorAll<HTMLElement>('.itm-icon, .wpn-icon')].filter((p) => p.getClientRects().length > 0);
             const boxes = [...c.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
             const tops = [...c.querySelectorAll<HTMLElement>('.rc-tiles > .rc-tile')].map((x) => Math.round(x.getBoundingClientRect().top));
             return {
@@ -129,12 +130,14 @@ for (const win of SIZES) {
               vw: innerWidth,
             };
           });
-          // п65.3 (ADR-0325): у «Кузні» — вкладки «Загін» (7 виробів спорядження) і «Перехоплювач» (2 модулі)
+          // п65.3 (ADR-0325), Т.636: у «Кузні» — «Спорядження» (7 виробів) і «Перехоплювач» (2 модулі)
           const least = room === 'Лабораторія' ? 6 : kind !== 'forge' ? 8 : sec === 'fighter' ? 2 : 7;
           expect(m.pics, `${what}: картинки предметів`).toBeGreaterThanOrEqual(least);
           expect(m.empty, `${what}: порожні картинки`).toBe(0);
-          // «Лабораторія» і рецепти «Алхімічної» (п45.3) — один ряд скрізь; «Кузня» — в альбомі телефона (на інших вікнах вироби розкладено вкладками груп)
-          if (kind !== 'forge' || win.width === 568) expect(m.rows, `${what}: плитки в один ряд`).toBe(1);
+          // «Лабораторія» і рецепти «Алхімічної» (п45.3) — один ряд скрізь
+          // Т.636: «Кузня» в альбомі — плитки по чотири (спорядження — два ряди)
+          if (kind !== 'forge') expect(m.rows, `${what}: плитки в один ряд`).toBe(1);
+          else if (win.width === 568) expect(m.rows, `${what}: плитки «Кузні» в альбомі`).toBeLessThanOrEqual(2);
           expect(m.maxRight, `${what}: кнопка за правим краєм`).toBeLessThanOrEqual(m.vw);
           expect(m.xOver, `${what}: прокрутка вбік у картці`).toBeLessThanOrEqual(0);
           expect(m.docX, `${what}: прокрутка вбік на сторінці`).toBeLessThanOrEqual(0);

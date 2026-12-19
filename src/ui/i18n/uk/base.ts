@@ -177,8 +177,7 @@ export const BASE_UK = {
   'forge.group.gear': 'Спорядження',
   'forge.group.weapons': 'Зброя',
   'forge.group.mods': 'Модулі',
-  'forge.sec.squad': 'Загін', // п65.3 (ADR-0325 п. 3–4): вкладки «Кузні» — загін і перехоплювач
-  'forge.sec.fighter': 'Перехоплювач',
+  'forge.group.fighter': 'Перехоплювач', // Т.636: четверта вкладка «Кузні»
   'forge.notResearched': 'не досліджено',
   'forge.stock': ' · є {n}',
   'forge.stockShort': ' · ×{n}',
@@ -189,7 +188,11 @@ export const BASE_UK = {
   'forge.store': 'Склад',
   'forge.storeEmpty': 'порожній',
   'forge.fightersMax': 'Перехоплювачів уже {n} разом із замовленими',
-  'forge.interceptor': 'Новий перехоплювач · {ticks} · є {n} з {max}', // #1057: ціна — на кнопці «Замовити»
+  'forge.fighterName': 'Новий перехоплювач', // Т.636: плитка й опис нового перехоплювача
+  'forge.fighterMeta': '{ticks} · є {n} з {max}', // #1057: ціна — на кнопці «Замовити»
+  'forge.fighterHave': 'є {n} з {max}',
+  'forge.inStoreSquad': 'На складі: {n} · видача — перед вильотом',
+  'forge.inStoreFighter': 'На складі: {n} · ставиться в «Ангарі»',
   'forge.hangar': 'Ангар:',
   'forge.hangarTitle': 'Ангар «{region}»',
   'forge.readyIn': 'Готовність через {ticks}',

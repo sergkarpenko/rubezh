@@ -111,28 +111,28 @@ function orderButtonState(party: Party, id: ItemId, busy: boolean): OrderButtonS
 }
 
 // Вкладки картки «Кузні»: спорядження (предмети протоколів і заряд) і зброя.
-// п29.10 (ADR-0244): третя вкладка — «Модулі» (приціл, магазин, ствол)
+// п29.10 (ADR-0244): третя вкладка — «Модулі» (приціл, магазин, ствол).
+// Т.636 (редизайн «Кузні», варіант А власника): четверта вкладка того самого ряду — «Перехоплювач»: новий перехоплювач
+// плиткою і його модулі («Гарматний модуль», «Бронеплити»); вкладки — з картинками, один ряд замість двох (п65.3)
 const isMod = (id: ItemId): boolean => (WEAPON_MOD_IDS as readonly string[]).includes(id);
-// п65.3 (ADR-0325 п. 3): модулі перехоплювача («Гарматний модуль», «Бронеплити») — не серед виробів загону, а у вкладці
-// «Перехоплювач» разом із замовленням нового перехоплювача
-export const FORGE_GROUPS: readonly { key: 'gear' | 'weapons' | 'mods'; ids: readonly ItemId[] }[] = [
+export const FORGE_GROUPS: readonly { key: 'gear' | 'weapons' | 'mods' | 'fighter'; ids: readonly ItemId[] }[] = [
   { key: 'gear', ids: WORKSHOP_UI_ITEMS.filter((id) => !isForgeWeapon(id) && !isMod(id) && !isFighterItem(id)) },
   { key: 'weapons', ids: ALL_FORGE_WEAPONS },
   { key: 'mods', ids: WEAPON_MOD_IDS },
+  { key: 'fighter', ids: WORKSHOP_UI_ITEMS.filter(isFighterItem) },
 ];
-const FIGHTER_ITEMS: readonly ItemId[] = WORKSHOP_UI_ITEMS.filter(isFighterItem);
-export type ForgeSection = 'squad' | 'fighter';
-const FORGE_SECTIONS: readonly ForgeSection[] = ['squad', 'fighter'];
+const FIGHTER_GROUP = 3;
+// обране на картці: виріб чи новий перехоплювач (плитка `rc-itm-interceptor` вкладки «Перехоплювач»)
+type ForgePick = ItemId | 'interceptor';
 
 // Стан картки «Кузні» поза сейвом: вкладка і обраний виріб; п45.3 (ADR-0285, #826) — і обраний рецепт «Алхімічної».
 export interface ForgeCardState {
-  sec: ForgeSection; // п65.3 (ADR-0325): вкладка верхнього рівня — «Загін» чи «Перехоплювач»
   group: number;
-  pick: ItemId | null;
+  pick: ForgePick | null;
   brew: BrewItemId | null;
   hangar: RegionId | null; // #1057: ангар нового перехоплювача — обирають, потім «Замовити»
 }
-export const newForgeCardState = (): ForgeCardState => ({ sec: 'squad', group: 0, pick: null, brew: null, hangar: null });
+export const newForgeCardState = (): ForgeCardState => ({ group: 0, pick: null, brew: null, hangar: null });
 
 // #1057: обраний ангар — збережений, інакше перший район, що не вийшов, інакше перший.
 function pickHangar(party: Party, st: ForgeCardState): RegionId {
@@ -155,23 +155,23 @@ function itemTileText(party: Party, id: ItemId): string {
 }
 
 // Стан виробу для плитки: «не досліджено», «на складі 2», ціна.
-// stock — повний рядок (« · є N», замок «не досліджено») чи стислий для плитки «Кузні» (« · ×N», замок «🔒»).
+// stock — повний рядок (« · є N», замок «не досліджено») чи стислий для плитки «Кузні» (« · ×N», замок «🔒 N кр.»).
 export function itemState(
   party: Party,
   id: ItemId,
   stock: 'forge.stock' | 'forge.stockShort' = 'forge.stock'
 ): { text: string; cls: string } {
   const locked = !itemUnlocked(party.research, id);
-  if (locked) return { text: stock === 'forge.stock' ? t('forge.notResearched') : '🔒', cls: 'lock' };
-  const n = party.workshop.store[id];
   const price = forgePrice(WORKSHOP_CATALOG[id].cost, party.campaign.preset, party.campaign.regions);
+  // Т.636: на плитці під замком — і ціна (знати наперед, скільки коштуватиме)
+  if (locked) return { text: stock === 'forge.stock' ? t('forge.notResearched') : '🔒 ' + t('lab.cr', { n: price }), cls: 'lock' };
+  const n = party.workshop.store[id];
   return { text: t('lab.cr', { n: price }) + (n > 0 ? t(stock, { n }) : ''), cls: n > 0 ? 'ok' : '' };
 }
 
-const tileIds = (st: ForgeCardState): readonly ItemId[] => (st.sec === 'fighter' ? FIGHTER_ITEMS : FORGE_GROUPS[st.group].ids);
-
-function pickItem(party: Party, st: ForgeCardState): ItemId {
-  const ids = tileIds(st);
+function pickItem(party: Party, st: ForgeCardState): ForgePick {
+  const ids = FORGE_GROUPS[st.group].ids;
+  if (st.group === FIGHTER_GROUP) return st.pick !== null && ids.includes(st.pick as ItemId) ? st.pick : 'interceptor';
   return (
     ids.find((id) => id === st.pick) ??
     ids.find((id) => !orderButtonState(party, id, false).disabled) ??
@@ -193,6 +193,18 @@ const storePic = (id: ItemId): string => itemPicHtml(id, isForgeWeapon(id) ? 30 
 // п45.3 (ADR-0285): де видати склад — підказкою рядка «Склад» (був рядок під значками)
 const storeHint = (): string => t('forge.storeHint');
 
+// Т.636: смуга готовності першого замовлення — частка зроблених тіків від повного строку за нинішніх бонусів
+function queueBarHtml(party: Party, a: WorkshopOrder): string {
+  const full = forgeTicks(
+    a.id === 'interceptor' ? INTERCEPTOR_TICKS : WORKSHOP_CATALOG[a.id].ticks,
+    party.research,
+    party.base,
+    party.campaign.regions
+  );
+  const done = Math.max(0, Math.min(1, 1 - a.ticksLeft / Math.max(1, full)));
+  return '<div class="rc-qbar" aria-hidden="true"><i style="width:' + Math.round(done * 100) + '%"></i></div>';
+}
+
 function queueHtml(party: Party): string {
   const w = party.workshop;
   const a = w.queue.at(0);
@@ -209,7 +221,8 @@ function queueHtml(party: Party): string {
           .map((o) => esc(orderText(o)))
           .join(', ')
       : '') +
-    '</div>';
+    '</div>' +
+    (a ? queueBarHtml(party, a) : '');
   // склад: лише те, що є (аудит PR #516: заряд — коли досліджено чи є на складі)
   // п29.10: і зброя з модулем (`modded`) — «Грім + Приціл 1»
   // п44.2 (ADR-0284): склад — значками з числом; назва — у підказці й aria-label значка
@@ -230,8 +243,11 @@ function queueHtml(party: Party): string {
 
 // п19.4 (ADR-0159 п. 4, 13; ADR-0161): перехоплювач — в ангар будь-якого району (і того, що вийшов); разом
 // із замовленими — до MAX_FIGHTERS. #1057 (варіант Б власника): спершу обрати ангар, потім «Замовити — N кр.», як інші
-// вироби: тап по назві району більше не списує кредити.
-function interceptorHtml(party: Party, st: ForgeCardState, busy: boolean): string {
+// вироби: тап по назві району більше не списує кредити. Т.636: це опис обраної плитки «Новий перехоплювач».
+const fighterPic = (cls: string): string =>
+  '<i class="rc-fighter ' + cls + '" aria-hidden="true" style="background-image:url(' + fighterCardsUrl + ')"></i>';
+
+function interceptorDetailHtml(party: Party, st: ForgeCardState, busy: boolean): string {
   const price = forgePrice(INTERCEPTOR_COST, party.campaign.preset, party.campaign.regions);
   const count = interceptorCount(party.workshop, party.intercept);
   const ticks = forgeTicks(INTERCEPTOR_TICKS, party.research, party.base, party.campaign.regions);
@@ -239,10 +255,12 @@ function interceptorHtml(party: Party, st: ForgeCardState, busy: boolean): strin
     count >= MAX_FIGHTERS ? t('forge.fightersMax', { n: MAX_FIGHTERS }) : party.econ.money < price ? t('base.noMoney', { n: price }) : null;
   const pick = pickHangar(party, st);
   let html =
-    '<div id="interceptor-order"><div class="rc-lbl"><i class="rc-fighter" aria-hidden="true" style="background-image:url(' +
-    fighterCardsUrl +
-    ')"></i>' +
-    t('forge.interceptor', { ticks: ticksText(ticks), n: count, max: MAX_FIGHTERS }) +
+    '<div class="rc-detail" id="interceptor-order"><div class="rc-big">' +
+    fighterPic('big') +
+    '</div><div class="rc-dtx"><div><b>' +
+    t('forge.fighterName') +
+    '</b></div><div class="sci-eff">' +
+    t('forge.fighterMeta', { ticks: ticksText(ticks), n: count, max: MAX_FIGHTERS }) +
     '</div><div class="meta" id="forge-hangar-lbl">' +
     t('forge.hangar') +
     '</div><div class="rc-hire" role="group" aria-labelledby="forge-hangar-lbl">';
@@ -270,7 +288,14 @@ function interceptorHtml(party: Party, st: ForgeCardState, busy: boolean): strin
     t('forge.order', { n: price }) +
     '</button>';
   if (why !== null && !busy) html += '<div class="btn-why">' + esc(why) + '</div>';
-  return html + '</div>';
+  return html + '</div></div>';
+}
+
+// Т.636: рядок складу обраного виробу — скільки є і де видати (загону — перед вильотом, перехоплювачу — в «Ангарі»)
+function stockLine(party: Party, id: ItemId): string {
+  const n = party.workshop.store[id];
+  if (n <= 0) return '';
+  return '<div class="rc-stock">' + t(isFighterItem(id) ? 'forge.inStoreFighter' : 'forge.inStoreSquad', { n }) + '</div>';
 }
 
 function itemDetailHtml(party: Party, id: ItemId, busy: boolean): string {
@@ -280,7 +305,9 @@ function itemDetailHtml(party: Party, id: ItemId, busy: boolean): string {
   const price = forgePrice(def.cost, party.campaign.preset, party.campaign.regions);
   const ticks = forgeTicks(def.ticks, party.research, party.base, party.campaign.regions);
   return (
-    '<div class="rc-detail"><div><b>' +
+    '<div class="rc-detail"><div class="rc-big">' +
+    itemPicHtml(id, isForgeWeapon(id) ? 84 : 64, true) +
+    '</div><div class="rc-dtx"><div><b>' +
     esc(itemText(id)) +
     '</b> <span class="sci-badge ' +
     s.cls +
@@ -291,7 +318,9 @@ function itemDetailHtml(party: Party, id: ItemId, busy: boolean): string {
     '</div><div class="meta">' +
     t('forge.readyIn', { ticks: ticksText(ticks) }) +
     (def.trophies !== undefined ? t('lab.trophyCost', { list: trophyListText(def.trophies) }) : '') +
-    '</div><button type="button" class="research" id="' +
+    '</div>' +
+    stockLine(party, id) +
+    '<button type="button" class="research" id="' +
     btnId(id) +
     '"' +
     (st.disabled ? ' disabled' : '') +
@@ -300,73 +329,100 @@ function itemDetailHtml(party: Party, id: ItemId, busy: boolean): string {
     '</button>' +
     // «не досліджено» вже в плашці — причину рядком не повторюємо
     (st.why !== null && !busy && itemUnlocked(party.research, id) ? '<div class="btn-why">' + esc(st.why) + '</div>' : '') +
-    '</div>'
+    '</div></div>'
   );
 }
 
-// Вкладки верхнього рівня «Кузні» (п65.3, ADR-0325 п. 3): id `rc-fsec-<sec>`; вкладки виробів загону — `rc-fgrp-0..2`.
-function tabsHtml(ids: readonly string[], sel: number, label: (i: number) => string, cls = ''): string {
-  let html = '<div class="rc-tabs' + cls + '" role="tablist">';
-  ids.forEach((id, i) => {
-    html +=
-      '<button type="button" role="tab" id="' +
-      id +
-      '" aria-selected="' +
-      (i === sel) +
-      '" class="' +
-      (i === sel ? 'active' : '') +
-      '">' +
-      label(i) +
-      '</button>';
-  });
-  return html + '</div>';
+// Т.636: значок вкладки — картинка її виробів (гель, перша зброя, приціл, перехоплювач)
+function groupIcon(key: (typeof FORGE_GROUPS)[number]['key']): string {
+  if (key === 'fighter') return fighterPic('tab');
+  return itemPicHtml(key === 'gear' ? 'medkit' : key === 'weapons' ? ALL_FORGE_WEAPONS[0] : 'scope', key === 'weapons' ? 36 : 26, true);
 }
 
-// Тіло картки «Кузні». п65.3 (ADR-0325, «Кузня» А): угорі — «Загін» / «Перехоплювач»; черга й склад — спільні (ліва
-// колонка); у «Загоні» — «Спорядження · Зброя · Модулі», у «Перехоплювачі» — новий перехоплювач і його модулі.
-// Вироби загону й перехоплювача не стоять поруч: у «Перехоплювачі» — «Замовити» самого перехоплювача й обраного модуля
-// (як на макеті картки п65.1, t631/), у «Загоні» — лише обраного виробу.
+function tileHtml(party: Party, id: ItemId, sel: boolean): string {
+  const s = itemState(party, id);
+  return (
+    '<button type="button" class="rc-tile pic' +
+    (sel ? ' sel' : '') +
+    (s.cls === '' ? '' : ' ' + s.cls) +
+    '" id="rc-itm-' +
+    id +
+    '" aria-pressed="' +
+    sel +
+    '" title="' +
+    esc(itemText(id)) +
+    '" aria-label="' +
+    esc(itemText(id) + ', ' + s.text) +
+    '">' +
+    itemPicHtml(id, isForgeWeapon(id) ? 64 : 52, true) + // зброя 3 : 1 — ширша, щоб не була рискою
+    '<span class="rc-s">' +
+    esc(itemTileText(party, id)) +
+    '</span></button>'
+  );
+}
+
+// Т.636: плитка нового перехоплювача — картинка з «Ангара», ціна і «є N з 3»
+function interceptorTileHtml(party: Party, sel: boolean): string {
+  const price = t('lab.cr', { n: forgePrice(INTERCEPTOR_COST, party.campaign.preset, party.campaign.regions) });
+  const have = t('forge.fighterHave', { n: interceptorCount(party.workshop, party.intercept), max: MAX_FIGHTERS });
+  return (
+    '<button type="button" class="rc-tile pic wide' +
+    (sel ? ' sel' : '') +
+    '" id="rc-itm-interceptor" aria-pressed="' +
+    sel +
+    '" title="' +
+    t('forge.fighterName') +
+    '" aria-label="' +
+    esc(t('forge.fighterName') + ', ' + price + ', ' + have) +
+    '">' +
+    fighterPic('tile') +
+    '<span class="rc-s">' +
+    esc(price + ' · ' + have) +
+    '</span></button>'
+  );
+}
+
+// Тіло картки «Кузні». Т.636 (редизайн, варіант А власника): угорі — один ряд вкладок з картинками
+// «Спорядження · Зброя · Модулі | Перехоплювач»; ліворуч — черга зі смугою готовності й склад, праворуч — плитки з ціною
+// (і під замком), унизу — обраний виріб великою картинкою з однією «Замовити».
 export function forgeCardHtml(party: Party, st: ForgeCardState, busy: boolean, actions: string): string {
   const pick = pickItem(party, st);
-  const fighter = st.sec === 'fighter';
-  let main = tabsHtml(
-    FORGE_SECTIONS.map((x) => 'rc-fsec-' + x),
-    FORGE_SECTIONS.indexOf(st.sec),
-    (i) => t(`forge.sec.${FORGE_SECTIONS[i]}`),
-    ' rc-fsecs'
-  );
-  main += fighter
-    ? interceptorHtml(party, st, busy)
-    : tabsHtml(
-        FORGE_GROUPS.map((_, gi) => 'rc-fgrp-' + gi),
-        st.group,
-        (gi) => t(`forge.group.${FORGE_GROUPS[gi].key}`),
-        ' rc-fgrps'
-      );
-  main += '<div class="rc-tiles pics">';
-  for (const id of tileIds(st)) {
-    const s = itemState(party, id);
-    main +=
-      '<button type="button" class="rc-tile pic' +
-      (id === pick ? ' sel' : '') +
-      (s.cls === '' ? '' : ' ' + s.cls) +
-      '" id="rc-itm-' +
-      id +
-      '" aria-pressed="' +
-      (id === pick) +
+  let tabs = '<div class="rc-tabs rc-ftabs" role="tablist">';
+  FORGE_GROUPS.forEach((g, gi) => {
+    const label = t(`forge.group.${g.key}`);
+    if (gi === FIGHTER_GROUP) tabs += '<span class="rc-tab-sep" aria-hidden="true"></span>';
+    tabs +=
+      '<button type="button" role="tab" id="rc-fgrp-' +
+      gi +
+      '" aria-selected="' +
+      (gi === st.group) +
       '" title="' +
-      esc(itemText(id)) +
-      '" aria-label="' +
-      esc(itemText(id) + ', ' + s.text) +
-      '">' +
-      itemPicHtml(id, isForgeWeapon(id) ? 64 : 52, true) + // зброя 3 : 1 — ширша, щоб не була рискою
-      '<span class="rc-s">' +
-      esc(itemTileText(party, id)) +
+      label +
+      '" class="' +
+      (gi === st.group ? 'active' : '') +
+      '"><span class="rc-tab-ic" aria-hidden="true">' +
+      groupIcon(g.key) +
+      '</span><span class="rc-tab-l">' +
+      label +
       '</span></button>';
-  }
-  main += '</div>' + itemDetailHtml(party, pick, busy);
+  });
+  tabs += '</div>';
+  let tiles = '<div class="rc-tiles pics">';
+  if (st.group === FIGHTER_GROUP) tiles += interceptorTileHtml(party, pick === 'interceptor');
+  for (const id of FORGE_GROUPS[st.group].ids) tiles += tileHtml(party, id, id === pick);
+  tiles += '</div>';
+  const detail = pick === 'interceptor' ? interceptorDetailHtml(party, st, busy) : itemDetailHtml(party, pick, busy);
   return (
-    '<div class="rc rc-forge"><div class="rc-side">' + queueHtml(party) + actions + '</div><div class="rc-main">' + main + '</div></div>'
+    '<div class="rc rc-forge">' +
+    tabs +
+    '<div class="rc-side">' +
+    queueHtml(party) +
+    actions +
+    '</div><div class="rc-main">' +
+    tiles +
+    '</div>' +
+    detail +
+    '</div>'
   );
 }
 
@@ -464,12 +520,6 @@ export function forgeCardClick(party: Party, id: string, st: ForgeCardState, fai
     return true;
   };
   const preset = party.campaign.preset;
-  if (id.startsWith('rc-fsec-')) {
-    const sec = id.slice(8) as ForgeSection;
-    if (sec !== st.sec) st.pick = null;
-    st.sec = sec;
-    return true;
-  }
   if (id.startsWith('rc-fgrp-')) {
     st.group = Number(id.slice(8));
     st.pick = null;
@@ -480,7 +530,7 @@ export function forgeCardClick(party: Party, id: string, st: ForgeCardState, fai
     return true;
   }
   if (id.startsWith('rc-itm-')) {
-    st.pick = id.slice(7) as ItemId;
+    st.pick = id.slice(7) as ForgePick;
     return true;
   }
   if (id.startsWith('btn-fighter-hangar-')) {
@@ -507,10 +557,9 @@ export function forgeCardClick(party: Party, id: string, st: ForgeCardState, fai
   return false;
 }
 
-// Де лежить кнопка замовлення виробу: вкладки картки «Кузні» («Наступний крок», next-step.ts); null — не виріб «Кузні».
-// п65.3 (ADR-0325): модулі перехоплювача — у вкладці «Перехоплювач» (group для неї не важить).
-export function forgeTabOf(id: ItemId): { sec: ForgeSection; group: number } | null {
-  if (FIGHTER_ITEMS.includes(id)) return { sec: 'fighter', group: 0 };
-  const group = FORGE_GROUPS.findIndex((g) => g.ids.includes(id));
-  return group < 0 ? null : { sec: 'squad', group };
+// Де лежить кнопка замовлення виробу: вкладка картки «Кузні» («Наступний крок», next-step.ts); −1 — не виріб «Кузні».
+// Т.636: модулі перехоплювача — вкладка «Перехоплювач» (3); 'interceptor' — вона ж, плитка нового перехоплювача.
+export function forgeGroupOf(id: ForgePick): number {
+  if (id === 'interceptor') return FIGHTER_GROUP;
+  return FORGE_GROUPS.findIndex((g) => g.ids.includes(id));
 }

@@ -228,11 +228,11 @@ for (const win of ALBUMS) {
               expect(hits, `${base}: рядок обраного техноманта налазить на`).toEqual([]);
             }
           }
-          // п65.3 (ADR-0325): «Кузня» — обидві вкладки, «Загін» і «Перехоплювач»
+          // п65.3 (ADR-0325), Т.636: «Кузня» — вкладки «Спорядження» і «Перехоплювач»
           const secs: readonly ('squad' | 'fighter' | null)[] = place === 1 ? ['squad', 'fighter'] : [null];
-          let fsecs: number | null = null;
+          let tabsRight: number | null = null;
           for (const sec of secs) {
-            if (sec !== null) await card.locator('#rc-fsec-' + sec).tap();
+            if (sec !== null) await card.locator(sec === 'squad' ? '#rc-fgrp-0' : '#rc-fgrp-3').tap();
             const what = `${base}${sec === null ? '' : ', ' + sec}`;
             const m = await card.evaluate((c) => {
               const tiles = [...c.querySelectorAll<HTMLElement>('.rc-tiles > .rc-tile')].map((t) =>
@@ -260,14 +260,14 @@ for (const win of ALBUMS) {
             // п47.2 (ADR-0287, 236 (з)): і з протоколом у роботі (стан аудиту PR #841) — рядок обраного під «У роботі»
             // нижчий («Звільнити» — 32 px), прокрутки немає (було 21 px)
             expect(m.over, `${what}: прокрутка всередині картки`).toBeLessThanOrEqual(0);
-            // п44.2–п44.3 (ADR-0284): плитки-картинки в один ряд — 6 протоколів «Лабораторії», 7 виробів загону «Кузні»
-            // (п65.3, ADR-0325: модулі перехоплювача — у вкладці «Перехоплювач»)
+            // п44.2–п44.3 (ADR-0284): плитки-картинки в один ряд — 6 протоколів «Лабораторії»; Т.636 (варіант А власника):
+            // «Кузня» — плитки по чотири праворуч від черги й обраного, у «Перехоплювачі» новий перехоплювач — на дві клітинки
             if (place === 0) expect(m.cols, `${what}: протоколи в один ряд`).toBe(6);
-            else if (sec === 'squad') expect(m.cols, `${what}: вироби загону в один ряд`).toBe(7);
-            else expect(m.cols, `${what}: модулі перехоплювача в один ряд`).toBe(2);
+            else if (sec === 'squad') expect(m.cols, `${what}: вироби по чотири`).toBe(4);
+            else expect(m.cols, `${what}: перехоплювач і два модулі в один ряд`).toBe(3);
             if (sec === 'fighter') {
-              // п45.3 (ADR-0285, #826): кнопки районів перехоплювача — в один ряд; п65.3 (ADR-0325): «Замовити» — праворуч
-              // від них, у тому самому рядку; вкладки «Загін» / «Перехоплювач» — у рядку заголовка, не зсуваються
+              // п45.3 (ADR-0285, #826): кнопки районів перехоплювача — в один ряд; Т.636: «Замовити» — під ними; вкладки —
+              // картинками в рядку заголовка, не зсуваються
               const tops = await card.evaluate((c) =>
                 [...c.querySelectorAll('#interceptor-order .rc-hire button')].map((b) => Math.round(b.getBoundingClientRect().top))
               );
@@ -278,22 +278,22 @@ for (const win of ALBUMS) {
                 const r = c.querySelector('#interceptor-order .rc-hire')!.getBoundingClientRect();
                 return { left: o.left, top: o.top, bottom: o.bottom, rRight: r.right, rTop: r.top, rBottom: r.bottom, w: o.width };
               });
-              // без кредитів кнопку сховано — на її місці причина
-              if ((await card.locator('#btn-order-interceptor').isDisabled()) === false) {
-                expect(order.left, `${what}: «Замовити» праворуч від ангарів`).toBeGreaterThanOrEqual(order.rRight);
-                expect(order.bottom, `${what}: «Замовити» в рядку ангарів`).toBeGreaterThanOrEqual(order.rTop);
-                expect(order.top, `${what}: «Замовити» в рядку ангарів`).toBeLessThanOrEqual(order.rBottom);
+              // Т.636: без кредитів чи з трьома машинами кнопка вимкнена, причина — під нею
+              if ((await card.locator('#btn-order-interceptor').isDisabled()) === true)
+                await expect(card.locator('#interceptor-order .btn-why')).toBeVisible();
+              {
+                expect(order.top, `${what}: «Замовити» під ангарами`).toBeGreaterThanOrEqual(order.rBottom);
                 expect(order.w, `${what}: «Замовити» за вмістом`).toBeLessThan(200);
-              } else await expect(card.locator('#btn-order-interceptor')).toBeHidden();
+              }
             }
             expect(m.top, `${what}: картка на весь екран`).toBeCloseTo(0, 0);
             expect(m.maxBottom, `${what}: кнопка нижче вікна`).toBeLessThanOrEqual(m.vh);
             expect(m.maxRight, `${what}: кнопка за правим краєм`).toBeLessThanOrEqual(m.vw);
             expect(m.minH, `${what}: ціль дотику («Покращити» — 32 px)`).toBeGreaterThanOrEqual(32);
             if (sec !== null) {
-              const x = await card.locator('.rc-fsecs').evaluate((e) => Math.round(e.getBoundingClientRect().right));
-              if (fsecs !== null) expect(x, `${what}: вкладки «Загін» / «Перехоплювач» не зсуваються`).toBe(fsecs);
-              fsecs = x;
+              const x = await card.locator('.rc-ftabs').evaluate((e) => Math.round(e.getBoundingClientRect().right));
+              if (tabsRight !== null) expect(x, `${what}: вкладки «Кузні» не зсуваються`).toBe(tabsRight);
+              tabsRight = x;
             }
           }
           await page.locator('#bv-close').tap();

@@ -2357,9 +2357,9 @@ describePage('П12.5: зрозумілість розвитку — числов
     expect(detail('rc-itm-armor')).toContain('−' + HEAVY_ARMOR_AP_PENALTY + ' AP'); // п29.9: важка броня
     expect(detail('rc-itm-medkit')).toContain('+' + HEAL_AMOUNT + ' HP');
     expect(detail('rc-itm-grenade')).toContain('уражає і своїх');
-    btn('rc-fsec-fighter').click(); // п65.3 (ADR-0325): модулі перехоплювача — у вкладці «Перехоплювач»
+    btn('rc-fgrp-3').click(); // п65.3 (ADR-0325): модулі перехоплювача — у вкладці «Перехоплювач»
     expect(detail('rc-itm-gun-module')).toContain('+' + GUN_MODULE_DAMAGE + ' пошкодження за раунд повітряного бою');
-    btn('rc-fsec-squad').click();
+    btn('rc-fgrp-0').click();
     btn('rc-itm-medkit').click();
     expect(btn('btn-order-medkit').disabled).toBe(true); // ще не досліджено — ефект усе одно показано
   });
