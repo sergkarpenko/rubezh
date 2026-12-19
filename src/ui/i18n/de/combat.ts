@@ -135,7 +135,7 @@ export const COMBAT_DE: Dict<typeof COMBAT_UK> = {
   'start.noIncident': '✗ Ein Einsatz startet nur bei einem aktiven Zwischenfall: {id}',
   'start.incident': '▶ Einsatz: Der Trupp ist bei einem Zwischenfall im Bezirk „{region}“ gelandet — {word}',
   'binfo.yourTurn':
-    'Dein Zug: wähle einen Kämpfer — auf dem Feld oder über die Truppkarte, dann ein Feld für die Wegvorschau; tippe dasselbe Feld noch einmal, um zu gehen.',
+    'Dein Zug: Wähle einen Kämpfer — auf dem Feld oder über die Truppkarte, dann ein Feld für die Wegvorschau; tippe dasselbe Feld noch einmal, um zu gehen.',
   'binfo.done': 'Kampf beendet.',
   'brief.sky': ' Wetter: {sky}',
   'sky.clear': 'klar',
@@ -151,7 +151,7 @@ export const COMBAT_DE: Dict<typeof COMBAT_UK> = {
   'brief.courier': 'Ein Hetzhund trägt eine Rune zum Riss. Fang ihn ab und töte ihn, bevor er entkommt.',
   'brief.shard':
     '◇ Ein Splitter des Risses liegt mitten auf der Karte. Heb ihn auf ({ap} AP) und trag ihn zur Landezone; der Träger hat in jedem Zug −{carry} AP.',
-  'brief.blinker': '⇝ Flimmerer — springt durch Wände in die Flanke; Lauerstellung feuert nicht auf den Sprung',
+  'brief.blinker': '⇝ Flimmerer — springt durch Wände in die Flanke; Lauerstellung schießt nicht auf den Sprung',
   'tile.pick': 'Splitter aufheben',
   'tile.pickHint': '{ap} AP · Splitter aufheben: Kämpfer auf dem Feld des Splitters · Taste C',
   'tile.pickCap': 'Aufheben',

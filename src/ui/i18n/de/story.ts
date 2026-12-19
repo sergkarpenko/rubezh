@@ -96,7 +96,7 @@ export const STORY_DE: Dict<typeof STORY_UK> = {
   'story.first-death': 'Wir haben {callsign} ({name}) verloren. Der erste Verlust von Rubizh — der Rufname bleibt an der Wand des Knotens.',
   'story.first-veteran': '{callsign}: „Veteran“. Die Dämonen hinter mir zähle ich nicht. Ich zähle die neben mir.',
   'story.ally-science':
-    'Die Sektion zeigt: Der Riss lässt sich erforschen. Die Stadt teilt den Knoten auf — ich hole mehr Zuschuss, oder Sorjana nimmt das Labor und senkt die Kosten. Nicht beides.',
+    'Die Sektion zeigt: Der Riss lässt sich erforschen. Die Stadt teilt die Mittel des Knotens auf — ich hole mehr Zuschuss, oder Sorjana nimmt das Labor und senkt die Kosten. Nicht beides.',
   'storyLabel.ally-science.0': 'Jarema: Zuschuss +{allowance}\u00A0%',
   'storyLabel.ally-science.1': 'Sorjana: Unterhalt der Technomanten −{salary}\u00A0%',
   'story.ally-pact':
@@ -133,7 +133,7 @@ export const STORY_DE: Dict<typeof STORY_UK> = {
   'story.victory-3':
     'Der Avatar ist gefallen, und die Stimme schweigt. Zum ersten Mal seit Jahren ist es drüben still. Gehen wir nach Hause, Rubizh.',
   'story.betrayal':
-    'Der Riss sollte schweigen, doch jemand ruft ihn wieder. Ein Kult hält Riten in den Bezirken, geführt von einem Vorsteher. Vereitle die Riten: Jeder hinterlässt eine Spur.',
+    'Der Riss sollte schweigen, doch jemand ruft ihn wieder. Ein Kult hält Riten in den Bezirken, geführt von einem Vorsteher. Stör die Riten: Jeder hinterlässt eine Spur.',
   'story.betrayal-clue':
     'Die Spur entlastet {from}. Verdächtig: {list}. Liegen wir falsch, ist der Bezirk gekränkt und die Bedrohung wächst.',
   'story.betrayal-exposed':
