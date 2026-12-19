@@ -718,7 +718,7 @@ test('сценарій приймання ADR-0030: партія → місія 
     expect(m.status, 'права колонка порожня більш як наполовину').toBeGreaterThanOrEqual(0.5);
     await openJournal(page); // Т.575 (ADR-0309 п. 1): журнал — значок у шапці
     await expect(page.locator('#log-tab-econ')).toBeVisible();
-    // Т.123: іконки фільтрів журналу; п52.4 (Т.498, ADR-0293): значки атласу Gemini 18 px усередині кнопки, по центру
+    // Т.123: іконки фільтрів журналу; п52.4 (Т.498, ADR-0293): значки атласу Gemini (п65.2 — 24 px) усередині кнопки, по центру
     const tabIcons = await page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>('#log-tabs button .tab-ic')].map((i) => {
         const r = i.getBoundingClientRect();
@@ -734,7 +734,7 @@ test('сценарій приймання ADR-0030: партія → місія 
     );
     expect(tabIcons.length, 'значки вкладок журналу').toBe(5);
     for (const t of tabIcons) {
-      expect([t.w, t.h]).toEqual([18, 18]);
+      expect([t.w, t.h]).toEqual([24, 24]); // п65.2 (ADR-0325): було 18 px
       expect(t.inside, 'значок у межах кнопки').toBe(true);
       expect(t.offCentre).toBeLessThanOrEqual(1);
       expect(t.img).toContain('journal-icons');

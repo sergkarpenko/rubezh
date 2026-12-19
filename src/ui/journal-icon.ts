@@ -7,6 +7,11 @@ import journalIconsUrl from '../../assets/journal-icons.png';
 export const JOURNAL_ICON_IDS = ['all', 'geo', 'econ', 'battle', 'base'] as const;
 export type JournalIconId = (typeof JOURNAL_ICON_IDS)[number];
 
+// п65.2 (Т.632, ADR-0325, журнал А): значок запису — 28 px (до п65.2 — 20 px), вкладки-фільтра — 24 px (до — 18 px).
+// Атлас 64 × 64 не перемальовано: 28 px на 2× — 56 px з 64.
+export const JOURNAL_ENTRY_ICON_PX = 28;
+export const JOURNAL_TAB_ICON_PX = 24;
+
 export function isJournalIconId(key: string): key is JournalIconId {
   return (JOURNAL_ICON_IDS as readonly string[]).includes(key);
 }

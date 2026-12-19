@@ -1,13 +1,37 @@
 /* ADR-0027: єдиний журнал подій з фільтрами-вкладками */
+/* п65.2 (Т.632, ADR-0325 п. 2): фільтри — в один рядок і на 320 × 568 (значок 24 px над підписом), на дотику
+   не менші за 44 px; до п65.2 — flex-wrap: wrap, значок 18 px */
 #log-tabs {
   display: flex;
   gap: 6px;
   margin: 0 0 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 #log-tabs button {
   padding: 4px 10px;
   font-size: 12px;
+  white-space: nowrap;
+}
+@media (pointer: coarse) {
+  #log-tabs button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+/* портрет телефона: фільтри ділять рядок вікна; до 359 px — підпис 11 px, інакше «Економіка» не вміщається */
+@media (max-width: 479px) {
+  #log-tabs {
+    gap: 4px;
+  }
+  #log-tabs button {
+    flex: 1 1 auto;
+    padding-inline: 3px;
+  }
+}
+@media (max-width: 359px) {
+  #log-tabs button {
+    font-size: 11px;
+  }
 }
 #log {
   list-style: none;
@@ -15,7 +39,7 @@
   padding: 0;
   max-height: 420px;
   overflow: auto;
-  font-size: 12px;
+  font-size: 13px; /* п65.2 (ADR-0325): до п65.2 — 12 px */
   color: rgb(var(--nk-72a));
 }
 #log li {
@@ -27,9 +51,13 @@
 }
 /* п52.2 (ADR-0293): записи — значок категорії в колі, роздільник групи «Д1 · 11:00» (data-sep голови групи),
    бій — плитка (назва, плитки ходів / демонів / влучань / премії, бюсти), постріли згорнуто в <details> */
+/* п65.2 (Т.632, ADR-0325, журнал А): значок 28 px (було 20), поле запису 6 px (було 4) і 3 px між записами, відступ
+   тексту 38 px (було 30); роздільник доби — поле 8 / 8 px (було 2 / 6). Значок — по центру першого рядка тексту:
+   top = поле 6 + (рядок 20 − значок 28) / 2 = 2 px */
 #log > li {
   position: relative;
-  padding: 4px 4px 4px 30px;
+  padding: 6px 4px 6px 38px;
+  margin-bottom: 3px;
   min-height: 20px;
   line-height: 20px;
 }
@@ -38,7 +66,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 2px 0 6px -30px;
+  margin: 8px 0 8px -38px;
   color: rgb(var(--cy-86));
   font-size: 11px;
   letter-spacing: 0.04em;
@@ -53,16 +81,17 @@
 #log .j-ic {
   position: absolute;
   left: 2px;
-  top: 4px;
-  width: 20px;
-  height: 20px;
+  top: 2px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   display: grid;
   place-items: center;
   box-shadow: 0 0 0 1px rgb(var(--cy-41));
 }
+/* під роздільником: поле 6 + 8 + рядок 16 + 8 − 4 */
 #log > li[data-head] .j-ic {
-  top: 28px;
+  top: 34px;
 }
 #log .j-ic-img {
   display: block;

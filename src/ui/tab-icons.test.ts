@@ -43,10 +43,10 @@ describe('П14.6, Т.123 tab-icons: векторні іконки вкладок
       expect(b.firstChild).toBe(cv);
       expect(cv?.dataset.cell).toBe(b.dataset.filter);
       expect(cv?.style.backgroundImage).toContain('journal-icons');
-      expect(cv?.style.width).toBe('18px');
-      expect(cv?.style.backgroundSize).toBe('90px 18px'); // атлас 5 клітинок
+      expect(cv?.style.width).toBe('24px'); // п65.2 (ADR-0325): було 18 px
+      expect(cv?.style.backgroundSize).toBe('120px 24px'); // атлас 5 клітинок
       const idx = JOURNAL_ICON_IDS.indexOf(b.dataset.filter as (typeof JOURNAL_ICON_IDS)[number]);
-      expect(cv?.style.backgroundPosition).toBe(`${-idx * 18}px 0px`); // клітинка — за порядком атласу
+      expect(cv?.style.backgroundPosition).toBe(`${-idx * 24}px 0px`); // клітинка — за порядком атласу
       expect(cv?.getAttribute('aria-hidden')).toBe('true');
       expect(cv?.querySelector('svg')).toBeNull();
       cells.add(cv?.style.backgroundPosition ?? '');

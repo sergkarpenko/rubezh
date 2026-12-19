@@ -5,7 +5,7 @@
 // створенні (idle → 0 перерисовок, ADR-0029), без RNG (ADR-0003).
 
 import { ICONS, createIcon, setIconText, type IconName } from './icons';
-import { isJournalIconId, journalIcon } from './journal-icon';
+import { JOURNAL_TAB_ICON_PX, isJournalIconId, journalIcon } from './journal-icon';
 
 // Оформити кнопки вкладок (idempotent: повторний виклик не дублює іконки).
 // #log-tabs — статична розмітка index.html; п52.4 (Т.498, ADR-0293): значок — клітинка атласу Gemini за data-filter
@@ -14,7 +14,7 @@ export function decorateTabButtons(): void {
   for (const btn of Array.from(document.querySelectorAll<HTMLButtonElement>('#log-tabs button'))) {
     const key = btn.dataset.filter ?? '';
     if (!isJournalIconId(key) || btn.querySelector('.tab-ic') !== null) continue;
-    btn.insertBefore(journalIcon(key, 18, 'tab-ic'), btn.firstChild); // текст лишається після іконки
+    btn.insertBefore(journalIcon(key, JOURNAL_TAB_ICON_PX, 'tab-ic'), btn.firstChild); // текст лишається після іконки
   }
 }
 

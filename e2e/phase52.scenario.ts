@@ -99,9 +99,9 @@ test.describe('п52.4: журнал — значки Gemini', () => {
     });
     expect(m.atlas, 'атлас значків 5 клітинок 64 × 64').toEqual([320, 64]);
     expect(m.tabs.length, 'п’ять вкладок-фільтрів зі значком').toBe(5);
-    for (const t of m.tabs) expect([t.sheet, t.w, t.h], 'значок вкладки: атлас, 18 px').toEqual([true, 18, 18]);
+    for (const t of m.tabs) expect([t.sheet, t.w, t.h], 'значок вкладки: атлас, 24 px (п65.2)').toEqual([true, 24, 24]);
     expect(m.entries.length, 'записи журналу є').toBeGreaterThan(0);
-    for (const e of m.entries) expect([e.sheet, e.w, e.h], 'значок запису: атлас, 20 px').toEqual([true, 20, 20]);
+    for (const e of m.entries) expect([e.sheet, e.w, e.h], 'значок запису: атлас, 28 px (п65.2)').toEqual([true, 28, 28]);
     expect(m.heads, 'записи двох діб — щонайменше дві групи').toBeGreaterThanOrEqual(2);
     expect(m.heads, 'груп не більше, ніж записів').toBeLessThanOrEqual(m.total);
     expect(m.docX, 'прокрутка вбік').toBeLessThanOrEqual(0);
