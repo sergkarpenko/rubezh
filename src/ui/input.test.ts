@@ -1781,7 +1781,7 @@ describe('input англійською (п55.4д, ADR-0301)', () => {
       const en = lines();
       for (const l of en) expect(l).not.toMatch(/[Ѐ-ӿ]/);
       expect(en[0]).toBe('First select your operative — on the field or via the squad card.');
-      expect(en[3]).toBe('Fire mode cancelled.');
+      expect(en[3]).toBe('Fire mode canceled.');
       expect(en[5]).toMatch(/^Not enough AP: the aimed shot costs \d+, you have 0\.$/);
     } finally {
       setLang('uk');

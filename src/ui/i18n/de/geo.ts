@@ -115,7 +115,7 @@ export const GEO_DE: Dict<typeof GEO_UK> = {
   'ops.chip.mission': 'Einsatz',
   'ops.noDeadline': 'ohne Frist',
   'ops.riskWarn': '⚠ Letzter Trupp, und es reicht nicht zum Anwerben ({money} von {price}): geht er verloren — Bankrott.',
-  'ops.pair': ' · gekoppelt mit „{region}“: ein Start schließt den anderen',
+  'ops.pair': ' · gekoppelt mit „{region}“: Ein Start schließt den anderen',
   'ops.gate.btn': '▶ Das Tor des Risses angreifen',
   'ops.gate.title': 'Tor des Risses',
   'ops.gate.meta': 'letzter Einsatz · {n} Gegner',

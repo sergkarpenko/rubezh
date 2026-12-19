@@ -17,7 +17,7 @@ export const START_DE: Dict<typeof START_UK> = {
   'start.help': 'Spielanleitung',
   'start.version': 'Version {version}',
   'start.scenarios': 'Szenarien',
-  'start.scenariosTitle': 'Fertige Spielstände zum Testen: der Bot spielt bis zu einem Meilenstein',
+  'start.scenariosTitle': 'Fertige Spielstände zum Testen: Der Bot spielt bis zu einem Meilenstein',
   'start.continueFailed': 'Der Spielstand konnte nicht geladen werden. Starte ein neues Spiel.',
   'start.scenarioBusy': 'Der Bot spielt…',
   'start.scenarioFailed': 'Szenario nicht erstellt — der Meilenstein wurde nicht erreicht. Bitte melde es im Repository.',
@@ -49,7 +49,7 @@ export const START_DE: Dict<typeof START_UK> = {
   'menu.exit': 'Zum Startbildschirm',
   'exit.title': 'Ungespeicherte Änderungen',
   'exit.text':
-    'Seit dem letzten Speichern hast du Züge gemacht. Gespeichert wird nur von Hand: ungespeicherter Spielfortschritt geht verloren.',
+    'Seit dem letzten Speichern hast du Züge gemacht. Gespeichert wird nur von Hand: Ungespeicherter Spielfortschritt geht verloren.',
   'exit.yes': 'Ohne Speichern beenden',
   'settings.sound': 'Ton',
   'settings.music': 'Musik',
@@ -62,7 +62,7 @@ export const START_DE: Dict<typeof START_UK> = {
   'settings.ambientNote': 'Animierte Effekte: Startbildschirm, Leuchten der Mauern, Radar.',
   'settings.tutorialNote': 'Hinweiskarten bei den ersten Ereignissen eines Spiels.',
   'settings.note': 'Im Browser gespeichert, nicht im Spielstand.',
-  'settings.motionNote': 'Die Systemeinstellung „Bewegung reduzieren“ ist an: animierte Effekte sind aus, Kampfanimationen gedämpft.',
+  'settings.motionNote': 'Die Systemeinstellung „Bewegung reduzieren“ ist an: Animierte Effekte sind aus, Kampfanimationen gedämpft.',
   'settings.theme.neon': 'Neon + Messing',
   'settings.theme.dawn': 'Däm\u00ADmerung', // м'який перенос: на 320 px кнопка теми — два рядки, як «Messing und Dampf»
   'settings.theme.brass': 'Messing und Dampf',

@@ -105,7 +105,7 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.broods':
     '<b>Bruten</b>: {ash} +{damage} Schaden, {rust} +{armor} Panzerung, {shadow} — Trefferchance auf sie {evade} (Dämonen — nur Aura); Brut nach Landebezirk, eine im Sturm, alle drei an Tor und Herz.',
   'help.champions':
-    '<b>Champions</b>: ab Bedrohung {threat} hat in {pct} der Sonden-, Zwischenfall-, Siegel- und Herz-Einsätze (nicht Stürme und Tor) ein Feind mit Namen eine Krone ♛: HP {hp}, Brut-Eigenschaft {brood} („Schatten“ Trefferchance {shadow}); er gibt eine Trophäe „{trophy}“ für „{elixir}“.',
+    '<b>Champions</b>: Ab Bedrohung {threat} hat in {pct} der Sonden-, Zwischenfall-, Siegel- und Herz-Einsätze (nicht Stürme und Tor) ein Feind mit Namen eine Krone ♛: HP {hp}, Brut-Eigenschaft {brood} („Schatten“ Trefferchance {shadow}); er gibt eine Trophäe „{trophy}“ für „{elixir}“.',
   'help.h.lab': 'Labor',
   'help.specs':
     '<b>Technomanten</b>: Forscher — Flusspunkte nach Stufe, Alchemist — braut im Alchemieraum, Mechaniker — Schmiede −{cut} Zeit pro Stufe (der beste zählt). Stufen {levels} — nach {after} Protokollen im Dienst.',
@@ -145,7 +145,7 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.journal':
     '<b>Protokoll</b> — ein Fenster über {logIcon} in der Kopfleiste vor {menuIcon}„Menü“ oder die Taste <b>L</b>; die Zahl am Symbol heißt neue Einträge.',
   'help.daylight':
-    '<b>Tag und Nacht</b>: tagsüber ({from}–{to}) sind Karte und Kampffeld heller, im Elendsviertel dunkler; ein Kampf hat die Startstunde, Stürme, Tor und Herz sind nachts. Nur Aussehen.',
+    '<b>Tag und Nacht</b>: Tagsüber ({from}–{to}) sind Karte und Kampffeld heller, im Elendsviertel dunkler; ein Kampf hat die Startstunde, Stürme, Tor und Herz sind nachts. Nur Aussehen.',
   'help.colorTheme':
     '<b>Farbthema</b> — {list} — in den Einstellungen: Leisten, Rahmen und Schaltflächen, Linien, Markierungen, Nebel und Kampffeld-Hintergrund, Kartenbeschriftungen und Grenzen; Bodenbilder, Kämpfer, Porträts und Startbild bleiben gleich.',
   // Handlung
@@ -157,8 +157,8 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.h.second': 'Zweites Ziel',
   'help.playOn':
     '<b>„Weiterspielen“</b> nach dem Sieg: Die Bedrohung läuft ab derselben Zahl weiter (+{day} pro Tag), die Stadt lebt, Siege bleiben.',
-  'help.retryDay': 'nach einem Tag',
-  'help.retryHours': 'nach {h}',
+  'help.retryDay': 'in einem Tag',
+  'help.retryHours': 'in {h}',
   'help.seals':
     '<b>Siegel des Risses</b> — je eins pro Bezirk, auch in ausgeschiedenen: Kampf mit Anker auf der Bezirkskarte, ohne Zeitfenster, aus Operationen. Sieg schließt es (ein ausgeschiedener Bezirk kehrt mit Vertrauen {trust} zurück); Niederlage oder Evakuierung — +{threat} Bedrohung, neuer Versuch {retry}.',
   'help.heart':
@@ -228,7 +228,7 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.caster':
     '<b>Beschwörer</b> — ab {from}: schießt nicht — legt einen „Bann“ von {ward} auf oder heilt einen Feind +{mend} im Radius {range}. Ihn zuerst treffen.',
   'help.blinker':
-    '<b>Flimmerer</b> — ab {from}: springt einmal pro Runde bis {n} Felder durch Wände; Wache verpasst den Sprung. Einer pro Gefecht.',
+    '<b>Flimmerer</b> — ab {from}: springt einmal pro Zug bis {n} Felder durch Wände; Lauerstellung verpasst den Sprung. Einer pro Kampf.',
   'help.h.missions': 'Neue Einsätze',
   'help.scene.defense': 'Verteidigung',
   'help.scene.escort': 'Eskorte',
@@ -245,9 +245,9 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.sabotage':
     '<b>Sabotage</b> — ab Bedrohung {threat}: drei Ladungen in den Ecken, jede kostet {ap} AP auf ihrem Feld. Nach der dritten bleiben {fuse} Züge bis zur Explosion, wer außerhalb der Landezone ist, stirbt. Sieg — Evakuierung nach der dritten Ladung.',
   'help.courier':
-    '<b>Kurier des Risses</b> — ab Bedrohung {threat}: ein Hetzhund mit Rune (HP {hp}, Panzerung {armor}) schießt nicht, rennt ≈ {turns} Züge zum Riss. Getötet — Sieg, entkommen — Niederlage.',
+    '<b>Kurier des Risses</b> — ab Bedrohung {threat}: Ein Hetzhund mit Rune (HP {hp}, Panzerung {armor}) schießt nicht, rennt ≈ {turns} Züge zum Riss. Getötet — Sieg, entkommen — Niederlage.',
   'help.shard':
-    '<b>Splitter des Risses</b> — ab Bedrohung {threat}: aufheben ({ap} AP) und zur Landezone tragen — Sieg. Träger −{carry} AP pro Runde; fällt er, bleibt der Splitter liegen. Mit Flimmerer.',
+    '<b>Splitter des Risses</b> — ab Bedrohung {threat}: aufheben ({ap} AP) und zur Landezone tragen — Sieg. Träger −{carry} AP pro Zug; fällt er, bleibt der Splitter liegen. Mit Flimmerer.',
   'help.h.bosses': 'Bosse',
   'help.face.stage': 'Zweite Phase',
   'help.stage': '<b>Zweite Phase</b>: Bei halben HP wird ein Boss wilder; Heilung macht das nicht rückgängig.',

@@ -90,7 +90,7 @@ export const SHELL_DE: Dict<typeof SHELL_UK> = {
   'main.threatLost': '✗ Die Bedrohung durch den Riss hat 100 erreicht — das Spiel ist verloren.',
   'main.newParty': 'Neues Spiel (Seed {seed}, Schwierigkeit „{preset}“). Lass die Zeit laufen — das Sensornetz sucht Sonden des Risses.',
   'main.scenario':
-    'Szenario „{title}“ (Seed {seed}, Schwierigkeit „{preset}“, Tag {day}): der Bot hat das Spiel bis zum Meilenstein gebracht.',
+    'Szenario „{title}“ (Seed {seed}, Schwierigkeit „{preset}“, Tag {day}): Der Bot hat das Spiel bis zum Meilenstein gebracht.',
   'main.victoryKept': 'Sieg festgehalten (Punkte {score}). Das Spiel geht weiter.',
   'main.newPartyNg': 'Neues Spiel (Seed {seed}, Schwierigkeit „{preset}“). NS+{n}.',
   'main.hired': '+ Angeworben: {name} ist in der Truppliste',

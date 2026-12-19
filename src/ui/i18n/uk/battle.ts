@@ -70,7 +70,7 @@ export const BATTLE_UK = {
   'num.gen.2': 'двох',
   'num.gen.3': 'трьох',
   'num.gen.4': 'чотирьох',
-  'num.gen.5': "п'ятьох",
+  'num.gen.5': 'п’ятьох',
   // ролі й кар'єра (roles.ts)
   'role.assault.name': 'Штурмовик',
   'role.assault.action': 'Ривок',

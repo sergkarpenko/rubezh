@@ -174,7 +174,7 @@ export const PEOPLE_EN: Readonly<Record<keyof typeof PEOPLE_UK, readonly string[
   'enemy.bomber': ['Fuse', 'Primer', 'Rumble', 'Crackle', 'Sizzle', 'Puff', 'Cinder', 'Thud'],
   'enemy.shadow': ['Rustle', 'Murk', 'Whisper', 'Hush', 'Dusk', 'Haze', 'Breath', 'Reverb'],
   'enemy.caster': ['Arcane', 'Mutter', 'Hex', 'Runer', 'Seer', 'Sigil', 'Chant', 'Charm'],
-  'enemy.blinker': ['Hop', 'Wink', 'Flick', 'Whisk', 'Skip', 'Glint', 'Dash', 'Leapfrog'], // п63.3 (Т.616)
+  'enemy.blinker': ['Hop', 'Wink', 'Flick', 'Whisk', 'Skip', 'Twinkle', 'Streak', 'Leapfrog'], // п63.3 (Т.616)
   'enemy.cultist': ['Ash', 'Smoke', 'Fume', 'Char', 'Rot', 'Gloom', 'Dust', 'Smog'],
   champion: ['Skvern', 'Grimkhar', 'Velzah', 'Targul', 'Shraks', 'Morokh', 'Kzart', 'Ulgar'],
 };

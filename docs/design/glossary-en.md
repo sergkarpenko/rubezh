@@ -99,6 +99,7 @@
 - Привиди — переклад: Rustle, Murk, Whisper, Hush, Dusk, Haze, Breath, Reverb.
 - Заклиначі — переклад: Arcane, Mutter, Hex, Runer, Seer, Sigil, Chant, Charm.
 - Культисти — переклад: Ash, Smoke, Fume, Char, Rot, Gloom, Dust, Smog.
+- Мерехтуни — переклад: Hop, Wink, Flick, Whisk, Skip, Twinkle, Streak, Leapfrog (п64.2: не Glint — є в пулі очей, не Dash — дія ролі).
 
 ## Люди
 
@@ -111,6 +112,7 @@
 - Біографії (`BIOGRAPHIES`; у сейві рядком) — текст, перекладає п55.3 за індексом пулу.
 - Спеціалізації техномантів (`SPEC_NAMES`): Дослідник · Алхімік · Механік — Researcher · Alchemist · Mechanic.
 - Модулі зброї (`WEAPON_MOD_NAMES`): Приціл · Магазин · Ствол — Scope · Magazine · Long Barrel.
+- Модулі перехоплювача: Гарматний модуль · Бронеплити — Interceptor Gun Module · Armor Plates (у реченні — armor plates; американський правопис, як Armor, Defense, Color).
 
 ## Інтерфейс геосцени (п55.3а)
 

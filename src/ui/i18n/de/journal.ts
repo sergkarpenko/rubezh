@@ -66,7 +66,7 @@ export const JOURNAL_DE: Dict<typeof JOURNAL_UK> = {
   'jl.voiceFog': 'Eine Stimme aus dem Nebel',
   'jl.voice': '◉ {name}: „Welle der Stimme“ — {hits}',
   'jl.bossStage': '✹ {name} gerät in Raserei!',
-  'jl.bossShield': '◈ {name}: der Schild hat {n} abgefangen — die Knoten halten ihn',
+  'jl.bossShield': '◈ {name}: Der Schild hat {n} abgefangen — die Knoten halten ihn',
   'jl.barkSay': '{name}: {text}',
   'jl.bark': '{name}: „{text}“',
   'jl.smoke': '☁ {name} wirft eine Rauchbombe auf ({x}, {y})',
