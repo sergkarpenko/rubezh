@@ -124,6 +124,8 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
   it('Фаза 63: Мерехтун і «Уламок Розриву» — числа з ядра', () => {
     const b = ENEMY_KINDS.blinker;
     expect(readme).toContain('з ' + b.fromThreat + ' — Мерехтун (HP ' + b.hp + ', AP ' + b.ap + ', броня ' + b.armor + ';');
+    expect(readme).toContain('розряд на ' + b.weapon.range + ' клітинки');
+    expect(readme).toContain('шкода ' + b.weapon.damage[0] + '–' + b.weapon.damage[1]);
     expect(readme).toContain('раз на хід за ' + BLINK_AP + ' AP стрибає до ' + BLINK_RANGE + ' клітинок крізь стіни');
     expect(readme).toContain('а з загрози ' + SHARD_THREAT + ' — ще й «Уламок Розриву»');
     expect(readme).toContain('клавіша **C**, ' + SHARD_PICK_AP + ' AP');
