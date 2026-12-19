@@ -74,9 +74,7 @@ const aliensOf = (mirror: CoreMirror, kind: EnemyKind): Unit[] => mirror.state.u
 
 // Бій для кожної істоти: сценарій, тіків до вильоту, номер цілі; склад місії і хід першої події — літералом.
 // Перепіновано сід сценарію чи змінено склад місій / ШІ — перепідібрати рядок (скан: склад `mirror.launch`, події
-// `mirror.endPlayerTurn` по ціля сценаріїв «kinds», «edge», «gate-retry»).
-// п37.2: сід «kinds» 87, «gate-retry» 30 (розвідка бота партії, ADR-0273) — рядки трутня, підривника й заклинача перепідібрано
-// (до того — «kinds» 1/0, «kinds» 3/0, «gate-retry» 23/0).
+// `mirror.endPlayerTurn` по ціля сценаріїв «kinds», «edge»).
 const CREATURES = {
   swarm: { scenario: 'kinds', ticks: 6, index: 1, kinds: ['demon', 'golem', 'swarm', 'swarm', 'swarm'], turn: 1 },
   bomber: { scenario: 'kinds', ticks: 3, index: 1, kinds: ['bomber', 'bomber', 'demon'], turn: 2 },
