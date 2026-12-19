@@ -8,7 +8,10 @@ import { createParty, serializeParty } from '../src/core/save';
 
 const SAVE = serializeParty(createParty(7, 'норма'));
 
-async function openGeo(page: Page, top: number): Promise<{ topbar: number; barTop: number; control: number; controls: number }> {
+async function openGeo(
+  page: Page,
+  top: number
+): Promise<{ topbar: number; barTop: number; control: number; controls: number; strip: number }> {
   if (top > 0) {
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, topMax: top } });
@@ -33,6 +36,7 @@ async function openGeo(page: Page, top: number): Promise<{ topbar: number; barTo
       barTop: bar.getBoundingClientRect().top,
       control: Math.min(...tops),
       controls: tops.length,
+      strip: parseFloat(getComputedStyle(document.body, '::after').height) || 0,
     };
   });
 }
@@ -51,7 +55,12 @@ for (const [name, width, height, inset, touch] of [
     await ctx.close();
     expect(safe.controls, 'видимі чипи чи кнопки шапки').toBeGreaterThan(0);
     expect(safe.control, 'перший чип чи кнопка шапки — нижче за рядок стану').toBeGreaterThanOrEqual(inset);
-    expect(safe.barTop, 'рамка шапки — під рядком стану (#1056)').toBeCloseTo(inset, 0);
+    // #1083: вузька зона (iPad, 24 px) — до 16 px повітря під розмиттям рядка стану, рамка не нижче 40 px; зона iPhone — як є
+    expect(safe.barTop, 'рамка шапки — під рядком стану (#1056, #1083)').toBeCloseTo(
+      inset > 0 ? Math.max(inset, Math.min(inset + 16, 40)) : 0,
+      0
+    );
+    expect(safe.strip, 'смуга над шапкою — до самої рамки (#1083)').toBeCloseTo(safe.barTop, 0);
     expect(plain.barTop, 'без зони шапка — від верху').toBeCloseTo(0, 0);
     expect(safe.topbar, 'висота шапки — та сама, що без зони').toBeCloseTo(plain.topbar, 0);
   });
@@ -99,7 +108,7 @@ for (const [w, h, compact] of [
         bar: document.getElementById('topbar')!.getBoundingClientRect(),
         panel: document.getElementById('battle-panel')!.getBoundingClientRect().top,
       }));
-      expect(m.bar.top, 'рамка шапки — під рядком стану').toBeCloseTo(24, 0);
+      expect(m.bar.top, 'рамка шапки — під рядком стану з повітрям 16 px (#1083)').toBeCloseTo(40, 0);
       expect(m.panel, 'панель бою — не під шапкою').toBeGreaterThanOrEqual(m.bar.bottom - 1);
     }
     await ctx.close();

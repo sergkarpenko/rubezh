@@ -50,6 +50,18 @@ describe('keepBattleInView', () => {
     expect(scrollTo).toHaveBeenCalledWith({ top: 25, behavior: 'instant' }); // 1380 − 1100 − 255
   });
 
+  it('#1083: шапка не липне, але є смуга під рядком стану (встановлена гра) — панель під смугою', () => {
+    const real = window.getComputedStyle.bind(window);
+    const spy = vi
+      .spyOn(window, 'getComputedStyle')
+      .mockImplementation((el, pseudo) => (pseudo === '::after' ? ({ height: '16px' } as CSSStyleDeclaration) : real(el, pseudo)));
+    place('battle-panel', -1100, 700);
+    place('battle', -920, 342);
+    keepBattleInView(window, true);
+    spy.mockRestore();
+    expect(scrollTo).toHaveBeenCalledWith({ top: 264, behavior: 'instant' }); // 1380 − 1100 − 16
+  });
+
   it('поле вже все у вікні (сітка бою на комп’ютері) — без прокрутки', () => {
     place('battle-panel', 60, 700);
     place('battle', 96, 614);

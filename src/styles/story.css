@@ -20,7 +20,7 @@
 /* п28.2: угорі — під шапкою (--tut-head — її низ, src/ui/tutorial.ts), а не на кнопках часу */
 #tut-card.top {
   bottom: auto;
-  top: max(calc(8px + env(safe-area-inset-top, 0px)), calc(8px + var(--tut-head, 0px)));
+  top: max(calc(8px + var(--safe-top, 0px)), calc(8px + var(--tut-head, 0px))); /* #1083: і під смугою з повітрям */
 }
 /* на широкому вікні — у правому куті (на комп'ютері поле бою й мапа — ліворуч) */
 @media (min-width: 1100px) {

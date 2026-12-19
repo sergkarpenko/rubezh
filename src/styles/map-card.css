@@ -9,7 +9,7 @@
   width: 230px;
   box-sizing: border-box;
   padding: 8px 12px 10px;
-  background: rgb(var(--nk-18a) / 0.95);
+  background: rgb(var(--nk-18a)); /* #1083: суцільне — на телефоні під карткою не просвічують написи панелей (знімок власника 19.12) */
   border: 1px solid rgb(var(--accent) / 0.7);
   border-radius: 8px;
   box-shadow:
