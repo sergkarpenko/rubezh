@@ -38,8 +38,8 @@ import { ITEM_ICON_IDS } from './ui/item-icon';
 import { PROJECT_ICON_IDS } from './ui/project-icon';
 import { SETTINGS_NOTE } from './ui/settings';
 import { FINALE_ESCORT, FINALE_ESCORT_BY_PRESET } from './core/third-goal';
-import { CAST_RANGE, MEND_AMOUNT, WARD_AMOUNT } from './core/combat';
-import { ENEMY_KINDS, ENEMY_ORDER, GOLEM_LIMIT, SOLO_KINDS, SWARM_LIMIT, SWARM_SIZE } from './core/enemies';
+import { CAST_RANGE, MEND_AMOUNT, SHARD_CARRY_AP, SHARD_PICK_AP, WARD_AMOUNT } from './core/combat';
+import { BLINK_AP, BLINK_RANGE, ENEMY_KINDS, ENEMY_ORDER, GOLEM_LIMIT, SOLO_KINDS, SWARM_LIMIT, SWARM_SIZE } from './core/enemies';
 import type { EnemyKind } from './core/enemies';
 import {
   COURIER_THREAT,
@@ -49,6 +49,7 @@ import {
   NEST_GAP_DAYS,
   NEST_THREAT,
   PAIR_CHANCE,
+  SHARD_THREAT,
 } from './core/incidents';
 import {
   CIVILIAN_HP,
@@ -69,7 +70,7 @@ import {
 const readme = readmeRaw.replace(/\s+/g, ' ');
 const dec = (n: number): string => String(n).replace('.', ','); // «0,5» — десятковий знак README
 // Числа, які README пише словом.
-const WORDS: Readonly<Record<number, string>> = { 2: 'двох', 3: 'трьох', 8: 'вісім' };
+const WORDS: Readonly<Record<number, string>> = { 2: 'двох', 3: 'трьох', 8: 'вісім', 9: "дев'ять" };
 // Орудний відмінок — склад «Серця» (п32.5, ADR-0264: «із вісьмома ворогами (на «легкому» — шістьма; …)»).
 // п37.5 (Т.382): «із дев'ятьма ворогами (на «легкому» — шістьма, на «складному» — десятьма; …)».
 const WITH: Readonly<Record<number, string>> = { 6: 'шістьма', 7: 'сімома', 8: 'вісьмома', 9: "дев'ятьма", 10: 'десятьма' };
@@ -87,7 +88,7 @@ const word = (n: number): string => {
 describe('Т.313: числа Фази 29 у README.md — числа ядра', () => {
   it('пороги загрози нових істот і перелік типів', () => {
     // Як README називає тип у переліку порогів (демон — з початку, без порогу).
-    const label: Readonly<Record<Exclude<EnemyKind, 'demon' | 'queen' | 'warden' | 'avatar' | 'cultist' | 'blinker'>, string>> = {
+    const label: Readonly<Record<Exclude<EnemyKind, 'demon' | 'queen' | 'warden' | 'avatar' | 'cultist'>, string>> = {
       hound: 'гончак',
       golem: 'паровий латунний голем',
       eye: 'око',
@@ -95,9 +96,9 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
       bomber: 'підривник',
       shadow: 'привид',
       caster: 'заклинач',
+      blinker: 'Мерехтун',
     };
-    // п63.2 (Т.615): «Мерехтун» у README — разом з релізом п63.7 (ADR-0323)
-    const order = ENEMY_ORDER.filter((k) => k !== 'blinker');
+    const order = ENEMY_ORDER; // п63.7 (Т.620): Мерехтун у README разом з релізом
     expect(order[0]).toBe('demon');
     expect(ENEMY_KINDS.demon.fromThreat).toBe(0);
     for (const k of order.slice(1)) {
@@ -117,7 +118,18 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
     expect(SWARM_LIMIT).toBe(1);
     expect(readme).toContain('на одне місце складу, одна в складі бою');
     expect(SOLO_KINDS).toEqual(['shadow', 'caster', 'blinker']);
-    expect(readme).toContain('привид і заклинач — по одному на бій');
+    expect(readme).toContain('привид, заклинач і Мерехтун — по одному на бій');
+  });
+
+  it('Фаза 63: Мерехтун і «Уламок Розриву» — числа з ядра', () => {
+    const b = ENEMY_KINDS.blinker;
+    expect(readme).toContain('з ' + b.fromThreat + ' — Мерехтун (HP ' + b.hp + ', AP ' + b.ap + ', броня ' + b.armor + ';');
+    expect(readme).toContain('розряд на ' + b.weapon.range + ' клітинки');
+    expect(readme).toContain('шкода ' + b.weapon.damage[0] + '–' + b.weapon.damage[1]);
+    expect(readme).toContain('раз на хід за ' + BLINK_AP + ' AP стрибає до ' + BLINK_RANGE + ' клітинок крізь стіни');
+    expect(readme).toContain('а з загрози ' + SHARD_THREAT + ' — ще й «Уламок Розриву»');
+    expect(readme).toContain('клавіша **C**, ' + SHARD_PICK_AP + ' AP');
+    expect(readme).toContain('з наступного свого ходу −' + SHARD_CARRY_AP + ' AP на хід');
   });
 
   it('заклинач: «Оберіг» і лікування в радіусі', () => {
