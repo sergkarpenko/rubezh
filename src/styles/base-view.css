@@ -200,14 +200,6 @@
     min-height: 28px;
     font-size: 14px;
   }
-  /* п65.3 (ADR-0325): «Загін» / «Перехоплювач» — у рядку заголовка «Кузні», перед «✕» (як в альбомі телефона): окремим
-     рядком над вкладками виробів наповнена картка на 1024 × 768 і 1280 × 600 прокручувалась на 11–14 px */
-  body:not(.geo-tabbed) #base-view .bv-card.wide .rc-forge .rc-fsecs {
-    position: absolute;
-    top: 9px;
-    right: 44px;
-    margin: 0;
-  }
 }
 /* п27.7 (ADR-0226, 245 (а)): низьке вікно з мишею (1280 × 600: сцена 335 px проти 383 на 1366 × 768) — наповнені
    «Лабораторія» й «Алхімічна» давали 7 і 19 px прокрутки; рядки тексту картки щільніші (16 → 14 px), кнопки — нижчі */
@@ -473,9 +465,169 @@ body.geo-tabbed #base-view.wide-open .bv-card {
   box-shadow: inset 0 0 0 2px rgb(var(--accent));
   opacity: 1;
 }
+/* Т.636 (редизайн «Кузні», варіант А власника): один ряд вкладок з картинками на всю ширину картки; ліворуч — черга
+   зі смугою готовності й склад, праворуч — плитки; обраний виріб — під ними на всю ширину, з великою картинкою */
+#base-view .rc-forge > .rc-ftabs {
+  grid-column: 1 / -1;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  margin-bottom: 2px;
+}
+#base-view .rc-ftabs > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 2px 4px;
+}
+#base-view .rc-tab-ic {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 26px;
+  overflow: hidden;
+}
+#base-view .rc-tab-ic .wpn-icon {
+  display: block;
+}
+#base-view .rc-tab-sep {
+  flex: none;
+  width: 1px;
+  margin: 4px 3px;
+  background: rgb(var(--nk-38b));
+}
+#base-view .rc-fighter.tab {
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  background-size: 52px 26px;
+}
+#base-view .rc-fighter.tile {
+  width: 52px;
+  height: 52px;
+  margin: 0;
+  background-size: 104px 52px;
+}
+#base-view .rc-fighter.big {
+  width: 64px;
+  height: 64px;
+  margin: 0;
+  background-size: 128px 64px;
+}
+#base-view .rc-tile.pic.wide {
+  grid-column: span 2;
+}
+/* під замком тьмяніє картинка, а не ціна */
+#base-view .rc-forge .rc-tile.lock {
+  opacity: 1;
+}
+#base-view .rc-forge .rc-tile.lock > :not(.rc-s) {
+  opacity: 0.45;
+  filter: grayscale(0.6);
+}
+#base-view .rc-forge > .rc-detail {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 10px;
+  align-items: flex-start;
+}
+#base-view .rc-big {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 72px;
+  height: 72px;
+  border-radius: 8px;
+  background: rgb(var(--nk-20));
+}
+#base-view .rc-dtx {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* широка картка: «Замовити» і причина — праворуч від опису обраного (на 1024 × 768 наповнена картка прокручувалась) */
+@container (min-width: 471px) {
+  #base-view .rc-dtx {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+    align-items: center;
+  }
+  #base-view .rc-dtx > * {
+    grid-column: 1;
+  }
+  #base-view .rc-dtx > button.research {
+    grid-area: 1 / 2 / span 3;
+    margin: 0;
+  }
+  #base-view .rc-dtx > .btn-why {
+    grid-area: 4 / 2;
+    max-width: 180px;
+    text-align: right;
+  }
+  #base-view #interceptor-order .rc-dtx > button.research {
+    grid-area: 4 / 2;
+  }
+  #base-view #interceptor-order .rc-dtx > .btn-why {
+    grid-area: 5 / 2;
+  }
+}
+/* з мишею картка «Кузні» на картині бази — нижча (наповнена на 1024 × 768 прокручувалась на 12 px): картинка 56 px */
+@media (pointer: fine) {
+  #base-view .rc-big {
+    min-width: 56px;
+    height: 56px;
+  }
+  #base-view .rc-big > * {
+    zoom: 0.85;
+  }
+}
+#base-view .rc-stock {
+  color: rgb(var(--accent));
+  font-size: 11px;
+  line-height: 15px;
+}
+#base-view .rc-qbar {
+  height: 4px;
+  margin: 3px 0 2px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgb(var(--nk-28));
+}
+#base-view .rc-qbar > i {
+  display: block;
+  height: 100%;
+  background: rgb(var(--accent));
+}
 /* #1057: «Замовити» перехоплювача — під кнопками ангарів, як «Замовити» обраного виробу */
-#interceptor-order > button.research {
+#interceptor-order button.research {
   margin-top: 6px;
+}
+/* картка в одну колонку (телефон у портреті): черга й склад — над вкладками; вкладки — картинка над підписом, чотири
+   рівні клітинки */
+@container (max-width: 470px) {
+  #base-view .rc-forge > .rc-side {
+    order: -1;
+  }
+  #base-view .rc-ftabs > button {
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 0;
+    min-width: 0;
+    padding: 2px;
+    font-size: 10px;
+    line-height: 12px;
+  }
+  #base-view .rc-ftabs .rc-tab-l {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #base-view .rc-forge .rc-tiles.pics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 #base-view .rc-tile .wpn-icon {
   display: block;
@@ -624,8 +776,8 @@ body.geo-tabbed #base-view .bv-card {
   }
 }
 /* #1057: портрет телефона до 479 × 740 — «Замовити» перехоплювача під кнопками ангарів додав картці «Кузні» рядок
-   (на 320 × 568 прокрутка 14–58 px). Черга й склад — підписом ліворуч від значення, як в альбомі; підпис «Ангар:» —
-   лише для читача екрана (на кнопках назви районів) */
+   (на 320 × 568 прокрутка 14–58 px). Черга й склад — підписом ліворуч від значення, як в альбомі
+   (Т.636: підпис «Ангар:» видно — «Замовити» праворуч від опису звільнила рядок) */
 @media (pointer: coarse) and (max-width: 479px) and (max-height: 740px) {
   body.geo-tabbed #base-view .bv-card.wide .rc-forge .rc-sec-queue {
     display: grid;
@@ -636,37 +788,15 @@ body.geo-tabbed #base-view .bv-card {
   body.geo-tabbed #base-view .bv-card.wide .rc-forge .rc-sec-queue > .rc-lbl {
     margin: 0;
   }
-  body.geo-tabbed #base-view .bv-card.wide #interceptor-order > .meta {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+  body.geo-tabbed #base-view .bv-card.wide .rc-forge .rc-sec-queue > .rc-qbar {
+    grid-column: 2;
   }
-  /* кнопки ангарів і «Замовити» — 34 px заввишки (ціль дотику ≥ 32 px, як «Покращити» в альбомі): з повним складом
-     картка інакше прокручувалась на 22 px */
-  body.geo-tabbed #base-view .bv-card.wide #interceptor-order > .rc-hire > button,
-  body.geo-tabbed #base-view .bv-card.wide #interceptor-order > button.research {
+  /* кнопки районів і «Замовити» перехоплювача — 34 px заввишки (ціль дотику ≥ 32 px, як «Покращити» в альбомі) */
+  body.geo-tabbed #base-view .bv-card.wide #interceptor-order .rc-hire > button,
+  body.geo-tabbed #base-view .bv-card.wide #interceptor-order button.research {
     min-height: 34px;
     height: 34px;
     padding-block: 0;
-  }
-  /* «Замовити» — праворуч від рядка «Новий перехоплювач · …» (той переноситься), ангари й причина — під ними */
-  body.geo-tabbed #base-view .bv-card.wide #interceptor-order {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: 6px;
-    align-items: center;
-  }
-  body.geo-tabbed #base-view .bv-card.wide #interceptor-order > .rc-lbl {
-    grid-area: 1 / 1;
-  }
-  body.geo-tabbed #base-view .bv-card.wide #interceptor-order > button.research {
-    grid-area: 1 / 2;
-    margin: 2px 0 0;
-  }
-  body.geo-tabbed #base-view .bv-card.wide #interceptor-order > :is(.rc-hire, .btn-why) {
-    grid-column: 1 / -1;
   }
 }
 /* п38.4 (Т.388, ADR-0275 п. 4; рішення власника «альбом А»): альбом телефона — картки «Лабораторії» й «Кузні» на
@@ -676,17 +806,14 @@ body.geo-tabbed #base-view .bv-card {
    Аудит PR #743: і з найнятим штатом (бюсти — праворуч від рядка «Штат»), без кредитів (причини — поруч із кнопками)
    і з «Покращити» / «Будується» (під «У роботі», поруч зі штатом) — без прокрутки */
 @media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
-  body.geo-tabbed #base-view .bv-card.wide:has(> .rc-lab, > .rc-forge) {
+  body.geo-tabbed #base-view .bv-card.wide:has(> .rc-lab) {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr) auto auto;
     column-gap: 8px;
     row-gap: 0;
     align-content: start;
   }
-  body.geo-tabbed
-    #base-view
-    .bv-card.wide:has(> .rc-lab, > .rc-forge)
-    :is(.bv-card-head, .rc, .rc-side, .rc-main, .rc-hire-box, #interceptor-order) {
+  body.geo-tabbed #base-view .bv-card.wide:has(> .rc-lab) :is(.bv-card-head, .rc, .rc-side, .rc-main, .rc-hire-box) {
     display: contents;
   }
   body.geo-tabbed #base-view .bv-card.wide .bv-card-head > b {
@@ -716,10 +843,10 @@ body.geo-tabbed #base-view .bv-card {
     grid-row: 2;
     align-self: start;
   }
-  body.geo-tabbed #base-view .bv-card.wide :is(.rc-sec-staff, .rc-sec-run, .rc-sec-queue) {
+  body.geo-tabbed #base-view .bv-card.wide :is(.rc-sec-staff, .rc-sec-run) {
     margin-top: 2px;
   }
-  body.geo-tabbed #base-view .bv-card.wide :is(.rc-sec-staff, .rc-sec-run, .rc-sec-queue, #interceptor-order) > .rc-lbl {
+  body.geo-tabbed #base-view .bv-card.wide :is(.rc-sec-staff, .rc-sec-run) > .rc-lbl {
     margin: 0;
   }
   /* штат: підпис ліворуч (переноситься), бюсти чи «немає — …» праворуч; обраний техномант — рядком під ними */
@@ -758,7 +885,7 @@ body.geo-tabbed #base-view .bv-card {
     font-size: 12px;
     line-height: 15px;
   }
-  body.geo-tabbed #base-view .bv-card.wide :is(.rc-sec-run, .rc-sec-queue) {
+  body.geo-tabbed #base-view .bv-card.wide .rc-sec-run {
     grid-area: 3 / 3 / auto / span 2;
   }
   /* п45.4 (ADR-0285, 236 (з), аудит PR #832): обраний техномант і «Покращити» чи «Будується» — штат одним рядком
@@ -958,91 +1085,103 @@ body.geo-tabbed #base-view .bv-card {
   body.geo-tabbed #base-view .bv-card.wide .rc-lab .rc-detail {
     grid-area: 7 / 1 / auto / -1;
   }
-  /* «Кузня»: вкладки виробів загону ліворуч на два рядки — праворуч черга зі складом.
-     п65.3 (ADR-0325): «Загін» / «Перехоплювач» — у рядку заголовка, перед «✕» */
-  body.geo-tabbed #base-view .bv-card.wide .rc-forge .rc-fgrps {
-    grid-area: 3 / 1 / span 2 / span 2;
-    align-self: start;
-    margin: 4px 0 0;
+  /* Т.636 (варіант А власника): «Кузня» в альбомі телефона — вкладки лише картинками в рядку заголовка, перед «✕»;
+     ліворуч — черга й склад на всю висоту (повний склад — кілька рядків значків), праворуч — плитки по чотири й під ними
+     обраний виріб (без великої картинки) */
+  body.geo-tabbed #base-view .bv-card.wide .rc-forge {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    grid-template-rows: auto 1fr;
+    gap: 2px 10px;
   }
-  /* у колонках 2–4 з відступом під «✕» (44 px і проміжок): у вкладці «Перехоплювач» четверта колонка ширша
-     («Замовити» під чергою) — вкладки не зсуваються при перемиканні */
-  body.geo-tabbed #base-view .bv-card.wide .rc-forge .rc-fsecs {
-    grid-area: 1 / 2 / span 2 / span 3;
+  body.geo-tabbed #base-view .bv-card.wide:has(> .rc-forge) .bv-card-head > * {
     align-self: center;
-    justify-self: end;
-    flex-wrap: nowrap;
-    margin: 0 52px 0 0;
   }
-  body.geo-tabbed #base-view .bv-card.wide .rc-sec-queue {
+  body.geo-tabbed #base-view .bv-card.wide .rc-forge > .rc-ftabs {
+    position: absolute;
+    top: max(8px, env(safe-area-inset-top, 0px));
+    right: calc(max(12px, env(safe-area-inset-right, 0px)) + 52px);
+    margin: 0;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .rc-ftabs .rc-tab-l,
+  body.geo-tabbed #base-view .bv-card.wide .rc-forge .rc-big {
+    display: none;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .rc-ftabs > button {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    padding: 2px 4px;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .rc-forge > .rc-side {
+    grid-area: 1 / 1 / span 2;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .rc-forge > .rc-main {
+    grid-area: 1 / 2;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .rc-forge > .rc-detail {
+    display: block; /* не сітка «Лабораторії» нижче: кнопка «Кузні» — у .rc-dtx */
+    grid-area: 2 / 2;
+    align-self: start;
+    margin-top: 2px;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .rc-forge .rc-sec-queue {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     column-gap: 6px;
     align-items: baseline;
   }
-  body.geo-tabbed #base-view .bv-card.wide .rc-sec-queue > * {
+  body.geo-tabbed #base-view .bv-card.wide .rc-forge .rc-sec-queue > * {
     margin: 0;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .rc-forge .rc-sec-queue > .rc-qbar {
+    grid-column: 2;
+    align-self: center;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .rc-forge #forge-queue {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  /* п45.3 (ADR-0285, #826): кнопки районів перехоплювача — в один ряд (у два ряди заголовок «Кузні» вищав до 96 px) */
-  body.geo-tabbed #base-view .bv-card.wide #interceptor-order > .rc-hire {
-    flex-wrap: nowrap;
+  body.geo-tabbed #base-view .bv-card.wide .rc-forge .rc-tiles.pics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  body.geo-tabbed #base-view .bv-card.wide #interceptor-order > .rc-hire > button {
-    padding-inline: 6px;
+  /* «Зброя» (п'ять виробів) — одним рядом: двома з повним складом прокручувалось на 23 px */
+  body.geo-tabbed #base-view .bv-card.wide .rc-forge .rc-tiles.pics:has(> :nth-child(5):last-child) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
-  /* п65.3 (ADR-0325): вкладка «Перехоплювач» — рядок перехоплювача ліворуч від черги зі складом, під ними — ангари і
-     «Замовити» (заголовок зайняли вкладки «Загін» / «Перехоплювач»); підпис «Ангар:» тут зайвий — на кнопках назви
-     районів. Коли замовити не можна, кнопку ховаємо: на її місці причина */
-  body.geo-tabbed #base-view .bv-card.wide #interceptor-order > .rc-lbl {
-    grid-area: 3 / 1 / span 2 / span 2;
-    align-self: center;
+  body.geo-tabbed #base-view .bv-card.wide .rc-forge .rc-tile.pic :is(.itm-icon, .rc-fighter.tile, .plates-icon) {
+    zoom: 0.78;
   }
-  body.geo-tabbed #base-view .bv-card.wide #interceptor-order > .rc-hire {
-    grid-area: 5 / 1 / auto / span 3;
-    align-self: center;
+  body.geo-tabbed #base-view .bv-card.wide .rc-forge .rc-dtx .sci-eff {
+    font-size: 11px;
+    line-height: 13px;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .rc-forge .rc-dtx :is(.meta, .btn-why, .rc-stock) {
+    font-size: 11px;
+    line-height: 14px;
+  }
+  /* «Замовити» виробу — ціль дотику 44 px (п24.2); перехоплювача — 34 px під рядом ангарів */
+  body.geo-tabbed #base-view .bv-card.wide .rc-forge .rc-dtx button.research {
     margin-top: 2px;
-  }
-  /* аудит PR #1093: з повним складом (три рядки значків) картка прокручувалась на 9 px — кнопки районів і «Замовити»
-     34 px заввишки (ціль дотику ≥ 32 px, як у портреті до 479 px, #1057) */
-  body.geo-tabbed #base-view .bv-card.wide #interceptor-order > .rc-hire > button,
-  body.geo-tabbed #base-view .bv-card.wide #interceptor-order > button.research {
-    min-height: 34px;
-    height: 34px;
     padding-block: 0;
   }
-  body.geo-tabbed #base-view .bv-card.wide #interceptor-order > .meta {
+  body.geo-tabbed #base-view .bv-card.wide .rc-forge #interceptor-order .rc-dtx button.research {
+    min-height: 34px;
+    height: 34px;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .rc-forge #interceptor-order .meta#forge-hangar-lbl {
     display: none;
   }
-  body.geo-tabbed #base-view .bv-card.wide #interceptor-order > button.research {
-    grid-area: 5 / 4;
-    align-self: center;
-    justify-self: end;
-    margin: 2px 0 0;
+  /* ангари — рядком на всю ширину колонки, «Замовити» — під ними */
+  body.geo-tabbed #base-view .bv-card.wide .rc-forge #interceptor-order .rc-dtx {
+    display: block;
   }
-  body.geo-tabbed #base-view .bv-card.wide #interceptor-order > button.research:disabled {
-    display: none;
+  body.geo-tabbed #base-view .bv-card.wide .rc-forge #interceptor-order .rc-hire {
+    flex-wrap: nowrap;
   }
-  /* причина, чому замовити не можна, — праворуч від кнопок районів, на місці «Замовити»; не ширша за 180 px (довга —
-     «Перехоплювачів уже 3…» — переноситься, а не стискає ряд ангарів) */
-  body.geo-tabbed #base-view .bv-card.wide #interceptor-order > .btn-why {
-    grid-area: 5 / 4;
-    align-self: center;
-    justify-self: end;
-    max-width: 180px;
-    margin: 0;
-    font-size: 11px;
-    line-height: 13px; /* до трьох рядків у висоту кнопок районів */
-    text-align: right;
-  }
-  body.geo-tabbed #base-view .bv-card.wide .rc-forge .rc-tiles {
-    grid-area: 6 / 1 / auto / -1;
-    margin-top: 4px;
-  }
-  body.geo-tabbed #base-view .bv-card.wide .rc-forge .rc-detail {
-    grid-area: 7 / 1 / auto / -1;
+  body.geo-tabbed #base-view .bv-card.wide .rc-forge #interceptor-order .rc-hire > button {
+    min-height: 34px;
+    padding-inline: 5px;
   }
   body.geo-tabbed #base-view .bv-card.wide .rc-tiles {
     grid-template-columns: repeat(3, minmax(0, 1fr));

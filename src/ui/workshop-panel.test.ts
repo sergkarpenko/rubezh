@@ -12,7 +12,7 @@ import { REGION_IDS } from '../core/regions';
 import { addFighter } from '../core/intercept';
 import { ALL_FORGE_WEAPONS } from '../core/weapons';
 import { createBaseView, type BaseViewDeps } from './base-view';
-import { FORGE_GROUPS, brewBlockReason, brewTicksFor, forgeTabOf, itemState, trophyListText } from './workshop-panel';
+import { FORGE_GROUPS, brewBlockReason, brewTicksFor, forgeGroupOf, itemState, trophyListText } from './workshop-panel';
 import { ticksText } from './text';
 
 const BODY =
@@ -66,16 +66,24 @@ describe('п25.4: картка «Кузні» — вкладки, плитки, 
   it('широка картка; «Спорядження» — сім виробів (з зарядом), «Зброя» — п’ять з іконками, «Модулі»; панелі «Кузня» немає', () => {
     openForge();
     expect(q('#bv-card').dataset.room).toBe('forge');
-    // п65.3 (ADR-0325): угорі — «Загін» / «Перехоплювач», у «Загоні» — вироби загону без модулів перехоплювача
-    expect([...document.querySelectorAll('.rc-fsecs button')].map((x) => x.textContent)).toEqual(['Загін', 'Перехоплювач']);
-    expect(q('#rc-fsec-squad').getAttribute('aria-selected')).toBe('true');
-    expect([...document.querySelectorAll('.rc-fgrps button')].map((x) => x.textContent)).toEqual(['Спорядження', 'Зброя', 'Модулі']);
+    // Т.636 (варіант А власника): один ряд вкладок з картинками, «Перехоплювач» — четверта, за рискою
+    expect([...document.querySelectorAll('.rc-ftabs button')].map((x) => x.textContent)).toEqual([
+      'Спорядження',
+      'Зброя',
+      'Модулі',
+      'Перехоплювач',
+    ]);
+    expect(document.querySelectorAll('.rc-ftabs [role="tab"] .rc-tab-ic > *')).toHaveLength(4);
+    expect(document.querySelectorAll('.rc-ftabs .rc-tab-sep + #rc-fgrp-3')).toHaveLength(1);
+    expect(document.querySelectorAll('[role="tablist"]')).toHaveLength(1);
     expect(FORGE_GROUPS[0].ids).toEqual(['medkit', 'grenade', 'optics', 'armor', 'light-armor', 'breach-charge', 'jammer']);
     expect(document.getElementById('interceptor-order')).toBeNull(); // одна «Замовити» — обраного виробу загону
     expect([...document.querySelectorAll('.rc-tile')].map((x) => x.id)).toEqual(FORGE_GROUPS[0].ids.map((id) => 'rc-itm-' + id));
     // п44.2 (ADR-0284, плитка Б): картинка й рядок стану — замок; назва й «не досліджено» — у підказці й aria-label
-    expect(q('#rc-itm-medkit').textContent).toBe('🔒');
-    expect(q('#rc-itm-medkit').getAttribute('aria-label')).toBe('Регенеративний гель, не досліджено');
+    expect(q('#rc-itm-medkit').textContent).toBe('🔒 ' + WORKSHOP_CATALOG.medkit.cost + ' кр.'); // Т.636: і ціна
+    expect(q('#rc-itm-medkit').getAttribute('aria-label')).toBe(
+      'Регенеративний гель, не досліджено, ' + WORKSHOP_CATALOG.medkit.cost + ' кр.'
+    );
     expect(q('#rc-itm-medkit').title).toBe('Регенеративний гель');
     expect(document.querySelectorAll('.rc-tile .itm-icon[aria-hidden="true"]')).toHaveLength(FORGE_GROUPS[0].ids.length);
     b('rc-fgrp-1').click();
@@ -176,25 +184,44 @@ describe('п25.4: картка «Кузні» — вкладки, плитки, 
     expect(q('.rc-detail').textContent).toContain('Готовність через 18 тіків');
     b('btn-order-armor').click();
     expect(party.workshop.queue[0]).toMatchObject({ id: 'armor', ticksLeft: 18 });
-    b('rc-fsec-fighter').click();
-    expect(q('#interceptor-order').textContent).toContain('Новий перехоплювач · 36 тіків');
+    b('rc-fgrp-3').click();
+    // Т.636: новий перехоплювач — перша плитка вкладки, обрана; опис — його
+    expect(q('#rc-itm-interceptor').getAttribute('aria-pressed')).toBe('true');
+    expect(q('#rc-itm-interceptor').textContent).toBe('160 кр. · є 1 з 3');
+    expect(q('#interceptor-order').textContent).toContain('Новий перехоплювач36 тіків · є 1 з 3');
     expect(b('btn-order-interceptor').textContent).toBe('Замовити — 160 кр.'); // #1057: ціна — на кнопці
     // п44.2 (ADR-0284): у рядку перехоплювача — його готова картинка з «Ангара» (fighter-cards, перша клітинка)
     expect(q('#interceptor-order .rc-fighter').getAttribute('aria-hidden')).toBe('true');
     expect(q('#interceptor-order .rc-fighter').style.backgroundImage).toContain('fighter-cards');
   });
 
-  it('itemState і forgeTabOf — плашка й вкладка виробу', () => {
+  it('itemState і forgeGroupOf — плашка й вкладка виробу', () => {
     expect(itemState(party, 'medkit')).toEqual({ text: 'не досліджено', cls: 'lock' });
     party.research.completed.push('medkit');
     party.workshop.store.medkit = 2;
     expect(itemState(party, 'medkit')).toEqual({ text: WORKSHOP_CATALOG.medkit.cost + ' кр. · є 2', cls: 'ok' });
-    expect(forgeTabOf('medkit')).toEqual({ sec: 'squad', group: 0 });
-    expect(forgeTabOf('sniper')).toEqual({ sec: 'squad', group: 1 });
-    expect(forgeTabOf('scope')).toEqual({ sec: 'squad', group: 2 });
-    expect(forgeTabOf('gun-module')).toEqual({ sec: 'fighter', group: 0 });
-    expect(forgeTabOf('armor-plates')).toEqual({ sec: 'fighter', group: 0 });
-    expect(forgeTabOf('interceptor' as never)).toBeNull();
+    expect(forgeGroupOf('medkit')).toBe(0);
+    expect(forgeGroupOf('sniper')).toBe(1);
+    expect(forgeGroupOf('scope')).toBe(2);
+    expect(forgeGroupOf('gun-module')).toBe(3);
+    expect(forgeGroupOf('armor-plates')).toBe(3);
+    expect(forgeGroupOf('interceptor')).toBe(3);
+    expect(forgeGroupOf('medkit-xl' as never)).toBe(-1);
+  });
+
+  it('Т.636: повторний тап активної вкладки не скидає обраного; закрита плитка — ціна і в aria-label', () => {
+    openForge();
+    b('rc-fgrp-3').click();
+    b('rc-itm-gun-module').click();
+    expect(b('rc-itm-gun-module').getAttribute('aria-pressed')).toBe('true');
+    b('rc-fgrp-3').click();
+    expect(b('rc-itm-gun-module').getAttribute('aria-pressed')).toBe('true');
+    b('rc-fgrp-0').click();
+    b('rc-fgrp-3').click();
+    expect(b('rc-itm-interceptor').getAttribute('aria-pressed')).toBe('true');
+    const locked = [...document.querySelectorAll<HTMLElement>('.rc-tile.lock')];
+    expect(locked.length).toBeGreaterThan(0);
+    for (const x of locked) expect(x.getAttribute('aria-label')).toMatch(/не досліджено, \d+ кр\.$/);
   });
 });
 
@@ -203,10 +230,10 @@ describe('п19.4: перехоплювач у картці «Кузні» — в
   it('кнопка на кожен район — вибір без оплати; «Замовити» — замовлення в обраний ангар', () => {
     party = createParty(42);
     openForge();
-    b('rc-fsec-fighter').click();
+    b('rc-fgrp-3').click();
     const ids = [...document.querySelectorAll('#interceptor-order .rc-hire button')].map((x) => x.id);
     expect(ids).toEqual(REGION_IDS.map((r) => 'btn-fighter-hangar-' + r));
-    expect(q('#interceptor-order .rc-lbl').textContent).toMatch(/^Новий перехоплювач · .* · є 1 з 3$/);
+    expect(q('#interceptor-order .sci-eff').textContent).toMatch(/^.* тіків · є 1 з 3$/);
     expect(b('btn-fighter-hangar-west').getAttribute('aria-pressed')).toBe('true'); // перший район, що не вийшов
     expect(b('btn-order-interceptor').textContent).toBe('Замовити — ' + INTERCEPTOR_COST * 0.8 + ' кр.');
     b('btn-fighter-hangar-south').click();
@@ -225,7 +252,7 @@ describe('п19.4: перехоплювач у картці «Кузні» — в
     party = createParty(42);
     busy = true;
     openForge();
-    b('rc-fsec-fighter').click(); // вкладки — і в бою
+    b('rc-fgrp-3').click(); // вкладки — і в бою
     expect(REGION_IDS.every((r) => b('btn-fighter-hangar-' + r).disabled)).toBe(true);
     expect(b('btn-order-interceptor').disabled).toBe(true);
   });
@@ -235,20 +262,18 @@ describe('п19.4: перехоплювач у картці «Кузні» — в
     party.campaign.regions.west.out = true;
     party.econ.money = 100;
     openForge();
-    b('rc-fsec-fighter').click(); // п65.3 (ADR-0325): замовлення — у вкладці «Перехоплювач»
-    // аудит PR #1093: повернення на «Загін» тримає вкладку виробів, повторний тап вкладки не скидає обраного
-    b('rc-fsec-squad').click();
-    b('rc-fgrp-1').click();
-    b('rc-itm-sniper').click();
-    b('rc-fsec-squad').click();
-    expect(b('rc-itm-sniper').getAttribute('aria-pressed')).toBe('true');
-    b('rc-fsec-fighter').click();
-    b('rc-fsec-squad').click();
-    expect(b('rc-fgrp-1').getAttribute('aria-selected')).toBe('true');
-    b('rc-fsec-fighter').click();
-    // плитки — обидва модулі перехоплювача; «Замовити» обраного модуля — під ними
-    expect([...document.querySelectorAll('.rc-tile')].map((x) => x.id)).toEqual(['rc-itm-gun-module', 'rc-itm-armor-plates']);
-    expect(document.querySelector('.rc-fgrps')).toBeNull();
+    b('rc-fgrp-3').click(); // замовлення — у вкладці «Перехоплювач»
+    // Т.636: плитки — новий перехоплювач і обидва модулі; «Замовити» одна — обраної плитки
+    expect([...document.querySelectorAll('.rc-tile')].map((x) => x.id)).toEqual([
+      'rc-itm-interceptor',
+      'rc-itm-gun-module',
+      'rc-itm-armor-plates',
+    ]);
+    b('rc-itm-gun-module').click();
+    expect(document.getElementById('btn-order-interceptor')).toBeNull();
+    expect(document.querySelectorAll('#bv-card button.research')).toHaveLength(1);
+    b('rc-itm-interceptor').click();
+    expect(document.querySelectorAll('#bv-card button.research')).toHaveLength(1);
     expect(b('btn-order-interceptor').disabled).toBe(true);
     expect(b('btn-fighter-hangar-north').disabled).toBe(false); // вибір ангара — і без кредитів
     expect(b('btn-fighter-hangar-north').getAttribute('aria-pressed')).toBe('true'); // «Порт» вийшов — типово наступний
@@ -258,6 +283,7 @@ describe('п19.4: перехоплювач у картці «Кузні» — в
     addFighter(party.intercept, party.geo, 'east');
     party.workshop.queue.push({ id: 'interceptor', ticksLeft: 48, region: 'south' });
     b('rc-itm-armor-plates').click();
+    b('rc-itm-interceptor').click(); // перемальовка з новим станом
     expect(b('btn-order-interceptor').disabled).toBe(true);
     expect(q('#interceptor-order .btn-why').textContent).toBe('Перехоплювачів уже 3 разом із замовленими');
   });

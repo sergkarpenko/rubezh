@@ -172,8 +172,7 @@ export const BASE_EN: Dict<typeof BASE_UK> = {
   'forge.group.gear': 'Gear',
   'forge.group.weapons': 'Weapons',
   'forge.group.mods': 'Mods',
-  'forge.sec.squad': 'Squad', // п65.3 (ADR-0325 п. 3–4): вкладки «Кузні» — загін і перехоплювач
-  'forge.sec.fighter': 'Interceptor',
+  'forge.group.fighter': 'Interceptor', // Т.636: четверта вкладка «Кузні»
   'forge.notResearched': 'not researched',
   'forge.stock': ' · have {n}',
   'forge.stockShort': ' · ×{n}',
@@ -184,7 +183,11 @@ export const BASE_EN: Dict<typeof BASE_UK> = {
   'forge.store': 'Storage',
   'forge.storeEmpty': 'empty',
   'forge.fightersMax': 'Already {n} interceptors including orders',
-  'forge.interceptor': 'New interceptor · {ticks} · have {n} of {max}', // #1057: ціна — на кнопці «Замовити»
+  'forge.fighterName': 'New interceptor', // Т.636: плитка й опис нового перехоплювача
+  'forge.fighterMeta': '{ticks} · have {n} of {max}', // #1057: ціна — на кнопці «Замовити»
+  'forge.fighterHave': 'have {n} of {max}',
+  'forge.inStoreSquad': 'In storage: {n} · issued before a sortie',
+  'forge.inStoreFighter': 'In storage: {n} · fitted in the Hangar',
   'forge.hangar': 'Hangar:',
   'forge.hangarTitle': '{region} hangar',
   'forge.readyIn': 'Ready in {ticks}',

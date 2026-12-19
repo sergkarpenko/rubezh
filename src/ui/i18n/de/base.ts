@@ -172,8 +172,7 @@ export const BASE_DE: Dict<typeof BASE_UK> = {
   'forge.group.gear': 'Ausrüstung',
   'forge.group.weapons': 'Waffen',
   'forge.group.mods': 'Module',
-  'forge.sec.squad': 'Trupp', // п65.3 (ADR-0325 п. 3–4): вкладки «Кузні» — загін і перехоплювач
-  'forge.sec.fighter': 'Abfangjäger',
+  'forge.group.fighter': 'Abfangjäger', // Т.636: четверта вкладка «Кузні»
   'forge.notResearched': 'nicht erforscht',
   'forge.stock': ' · vorhanden {n}',
   'forge.stockShort': ' · ×{n}',
@@ -184,7 +183,11 @@ export const BASE_DE: Dict<typeof BASE_UK> = {
   'forge.store': 'Lager',
   'forge.storeEmpty': 'leer',
   'forge.fightersMax': 'Schon {n} Abfangjäger samt Bestellungen',
-  'forge.interceptor': 'Neuer Abfangjäger · {ticks} · vorhanden {n} von {max}', // #1057: ціна — на кнопці «Замовити»
+  'forge.fighterName': 'Neuer Abfangjäger', // Т.636: плитка й опис нового перехоплювача
+  'forge.fighterMeta': '{ticks} · vorhanden {n} von {max}', // #1057: ціна — на кнопці «Замовити»
+  'forge.fighterHave': 'vorhanden {n} von {max}',
+  'forge.inStoreSquad': 'Im Lager: {n} · Ausgabe vor dem Einsatz',
+  'forge.inStoreFighter': 'Im Lager: {n} · Einbau im Hangar',
   'forge.hangar': 'Hangar:',
   'forge.hangarTitle': 'Hangar „{region}“',
   'forge.readyIn': 'Fertig: noch {ticks}',

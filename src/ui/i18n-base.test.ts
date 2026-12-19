@@ -66,12 +66,12 @@ describe('п55.3б: панелі бази англійською', () => {
     for (const w of ['Protocols', 'Key', 'Weapons', 'Squad', 'Arsenal', 'In progress 0 of ', 'Research: ']) expect(lab).toContain(w);
     for (const w of ['Протоколи', 'Ключові', 'Штат', 'Дослідити', 'Вербувати']) expect(lab).not.toContain(w);
     const forge = textOf(forgeCardHtml(party, newForgeCardState(), false, ''));
-    for (const w of ['Queue', 'empty: the Forge is idle', 'Storage', 'Squad', 'Interceptor', 'Gear', 'Mods', 'Ready in ', 'Order: '])
+    for (const w of ['Queue', 'empty: the Forge is idle', 'Storage', 'Interceptor', 'Gear', 'Mods', 'Ready in ', 'Order: '])
       expect(forge).toContain(w);
     for (const w of ['Черга', 'Склад', 'Перехоплювач', 'Спорядження', 'Замовити']) expect(forge).not.toContain(w);
-    // п65.3 (ADR-0325): вкладка «Interceptor» — замовлення й ангари
-    const fighter = textOf(forgeCardHtml(party, { ...newForgeCardState(), sec: 'fighter' }, false, ''));
-    for (const w of ['New interceptor · ', 'Hangar:', 'Order: ']) expect(fighter).toContain(w);
+    // п65.3 (ADR-0325), Т.636: вкладка «Interceptor» — плитка й опис нового перехоплювача, ангари
+    const fighter = textOf(forgeCardHtml(party, { ...newForgeCardState(), group: 3 }, false, ''));
+    for (const w of ['New interceptor', ' · have 1 of 3', 'Hangar:', 'Order: ']) expect(fighter).toContain(w);
     for (const w of ['Перехоплювач', 'Ангар', 'Замовити']) expect(fighter).not.toContain(w);
     const alchemy = textOf(alchemyCardHtml(party, newForgeCardState(), false, '', ''));
     for (const w of ['Brewing · lines', 'In storage', 'Recipes', 'Brew: ']) expect(alchemy).toContain(w);
