@@ -1875,6 +1875,7 @@ export function pickShard(state: GameState, unitId: string): void {
   u.ap -= SHARD_PICK_AP;
   s.pos = { ...u.pos };
   s.carrier = u.id;
+  state.enemyZone = s.zone.map((c) => ({ ...c })); // аудит PR #1066: бот загону без ворога в полі зору — до зони, за носієм
   state.log.push({ type: 'shard_pick', unitId: u.id, pos: { ...u.pos } });
 }
 

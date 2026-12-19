@@ -5,7 +5,7 @@
 // видно: прапорці BLINKER_IN_PLAY і SHARD_IN_PLAY вимкнено до п63.3, тести вмикають явно.
 
 import { aiStep } from './ai';
-import { autoBattle } from './ai-bot';
+import { autoBattle, botTurn } from './ai-bot';
 import { gateMix } from './assault';
 import { beyondKinds } from './beyond';
 import {
@@ -129,6 +129,25 @@ describe('п63.2: стрибок Мерехтуна', () => {
     expect(b.ap).toBe(b.maxAp - BLINK_AP);
     expect(f.overwatch).toBe(true); // дозор не витрачено — по стрибку не стріляли
     expect(s.log.slice(at).some((x) => x.type === 'shot')).toBe(false);
+  });
+
+  it('крізь непрозору стіну: бійця бачить інший ворог (огляд спільний) — стрибок на той бік стіни', () => {
+    const f = makeUnit({ id: 's1', side: 'player', pos: { x: 10, y: 2 } });
+    const b = makeEnemy('blinker', 'a1', 0, { x: 10, y: 9 });
+    const eye = makeEnemy('demon', 'a2', 0, { x: 15, y: 3 });
+    const wall = Array.from({ length: 20 }, (_, x) => x + ',6');
+    const s = createGame({ map: openMap(wall), units: [f, b, eye], cover: true });
+    endTurn(s);
+    expect(aiStep(s)).toBe(true);
+    expect(s.log.at(-1)).toMatchObject({ type: 'blink', unitId: 'a1' });
+    expect(b.pos.y).toBeLessThan(6);
+  });
+
+  it('з flankCover («легкий», «норма») — лише на клітинку з власним укриттям: на голій мапі стрибка немає', () => {
+    const { s } = arena();
+    s.flankCover = true;
+    for (let k = 0; k < 50 && aiStep(s); k++);
+    expect(s.log.some((x) => x.type === 'blink')).toBe(false);
   });
 
   it('раз на хід: далі — постріл з нової клітинки, другого стрибка немає', () => {
@@ -277,6 +296,7 @@ describe('п63.2: бій «Уламка Розриву»', () => {
     expect(f.ap).toBe(f.maxAp - SHARD_PICK_AP);
     expect(o.carrier).toBe(f.id);
     expect(s.log.at(-1)).toEqual({ type: 'shard_pick', unitId: f.id, pos: f.pos });
+    expect(s.enemyZone).toEqual(o.zone); // бот загону без ворога в полі зору — до зони, за носієм
     expect(shardBlock(s, fighter(s, 's2'))).toBe('none'); // несе живий — іншому не підібрати
     endTurn(s);
     endTurn(s);
@@ -314,6 +334,19 @@ describe('п63.2: бій «Уламка Розриву»', () => {
     const lost = shardMission().state;
     kill(lost.units.filter((u) => u.side === 'player'));
     expect(missionOutcome(lost)).toBe('поразка');
+  });
+
+  it('бот: носій на зоні висадки далі не ходить', () => {
+    const s = shardMission().state;
+    const o = objectiveOf(s, 'shard')!;
+    const f = fighter(s);
+    f.pos = { ...o.pos };
+    pickShard(s, f.id);
+    f.pos = { ...o.zone[0] };
+    f.ap = f.maxAp;
+    botTurn(s);
+    expect(f.pos).toEqual(o.zone[0]);
+    expect(missionOutcome(s)).toBe('перемога');
   });
 
   it('бот загону доводить бій «Уламка» до кінця без тупиків', () => {

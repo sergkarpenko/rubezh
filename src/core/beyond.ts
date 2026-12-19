@@ -37,16 +37,17 @@ import {
   type EnemyKind,
 } from './enemies';
 
-// п63.2 (ADR-0323 п. 12; supersedes ADR-0252 п. 2 частково): бестіарій «того боку» — увесь ENEMY_ORDER, хоч яка загроза,
-// крім «Мерехтуна», що лише із загрози 36 (on — BLINKER_IN_PLAY). Нижче 36 перелік — як до п63.2, тож склад той самий.
-export function beyondKinds(threat: number, on = BLINKER_IN_PLAY): readonly EnemyKind[] {
-  return ENEMY_ORDER.filter((kind) => kind !== 'blinker' || (on && ENEMY_KINDS.blinker.fromThreat <= threat));
-}
 import { applyBroods } from './broods';
 import { gateMix, type CampaignBattleOptions } from './assault';
 import { bonusEnemies } from './campaign';
 import { SORTIE_ENEMIES, finaleEscort, finaleOpen, sortieOpen } from './third-goal';
 import type { Party } from './save';
+
+// п63.2 (ADR-0323 п. 12; supersedes ADR-0252 п. 2 частково): бестіарій «того боку» — увесь ENEMY_ORDER, хоч яка загроза,
+// крім «Мерехтуна», що лише із загрози 36 (on — BLINKER_IN_PLAY). Нижче 36 перелік — як до п63.2, тож склад той самий.
+export function beyondKinds(threat: number, on = BLINKER_IN_PLAY): readonly EnemyKind[] {
+  return ENEMY_ORDER.filter((kind) => kind !== 'blinker' || (on && ENEMY_KINDS.blinker.fromThreat <= threat));
+}
 
 export const BEYOND_SIZE = 20;
 export const BEYOND_SQUAD_CENTER: Vec2 = { x: 2, y: 2 };

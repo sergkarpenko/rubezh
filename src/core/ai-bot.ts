@@ -305,8 +305,10 @@ function shardStep(state: GameState, u: Unit, contact: boolean): boolean | null 
     return true;
   }
   if (why === 'ap') return false; // на уламку, AP замало — підбере наступного ходу
-  const seen = fog(state);
   const carrying = s.carrier === u.id;
+  // аудит PR #1066: носій уже на зоні — бій виграно (missionOutcome між півходами), далі не ходить
+  if (carrying && s.zone.some((z) => z.x === u.pos.x && z.y === u.pos.y)) return false;
+  const seen = fog(state);
   if (!carrying && (why === 'none' || contact)) return null; // уламок несе інший — б'ється, як звичайно
   const goals = carrying ? s.zone : [shardCell(state) ?? s.pos];
   let best: Vec2[] | null = null;
