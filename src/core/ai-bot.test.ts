@@ -1044,6 +1044,18 @@ describe('Еталон боїв бота: відбитки журналу', () =
     expect(m.state.units.find((u) => u.anchor)?.alive).toBe(false);
   });
 
+  // #1073 (ADR-0324 п. 4): «Авто» гравця з «Позицією» (DemoSteps, 'cover') — у «Якорі» й «Гнізді» як бот партії: до якоря
+  // хід, у «Гнізді» без дозору; раніше загін стояв у дозорі до ліміту півходів.
+  it.each(['якір', 'гніздо'])('#1073: «Авто» з «Позицією» — %s без тупика до ліміту півходів', (name) => {
+    const make = SOURCES.find(([n]) => n === name)![1];
+    for (const full of [false, true]) {
+      const m = make(full ? veterans() : loadout(false));
+      const d = new DemoSteps(MAX_HALF_TURNS, 'cover');
+      while (!d.step(m.state).over);
+      expect(missionOutcome(m.state), `${name} full=${full}`).not.toBe('триває');
+    }
+  });
+
   // Ветерани — за двох політик: розвідка з дозором з укриттям і всією тактикою; розвідка без дозору й тактики.
   const VETERAN_SOURCES = ['порятунок@0', 'порятунок@1', 'порятунок@2', 'порятунок@3', 'ескорт', 'диверсія', 'Брама', 'Серце', 'фінал'];
 

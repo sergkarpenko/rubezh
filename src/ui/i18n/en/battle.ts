@@ -132,7 +132,7 @@ export const BATTLE_EN: Dict<typeof BATTLE_UK> = {
   'tb.autoBattleHint': 'Auto battle: the core policy leads the squad; Stop — continue manually',
   'tb.position': 'Hold',
   'tb.positionHint':
-    'Auto holds position: no enemy — overwatch in place (in a mission, patrol after {n} quiet turns), enemy — cover with AP for overwatch; in Rescue — escort without overwatch; on in an assault from the start · key P',
+    'Auto holds position: no enemy — overwatch in place (in a mission, patrol after {n} quiet turns), enemy — cover with AP for overwatch; in Rescue — escort without overwatch; in Anchor — advance on the anchor; in Nest — no overwatch; on in an assault from the start · key P',
   'tb.smoke': 'Smoke',
   'tb.smokeHint':
     '{ap} AP · Smoke Bomb: a cross-shaped cloud (≤{range}, throw line) for {n} turns — nobody sees through it, anyone inside is seen only point-blank · key D',

@@ -213,7 +213,7 @@ describe('п59.4: події геосцени → кадри', () => {
     expect(geoEventAnims(p, ev({ type: 'probe_landed', probeId: 'u2', pos: { x: 2, y: 2 }, minute: 0 }), [])).toEqual([]);
   });
 
-  it('раунд бою — трасери обох сторін, і промахи (без спалаху влучання); відступ — без кадрів', () => {
+  it('#1059: раунд бою — без кадрів на мапі (раунди показує поле перехоплення, п62.2)', () => {
     const p = createParty(42);
     p.geo.probes.push({ id: 'u1', pos: { x: 6, y: 3 }, detected: true } as Party['geo']['probes'][number]);
     p.intercept.activeProbeId = 'u1';
@@ -229,11 +229,7 @@ describe('п59.4: події геосцени → кадри', () => {
         minute: 0,
         ...over,
       }) as GeoEvent;
-    const anims = geoEventAnims(p, round({}), []);
-    expect(anims.map((a) => (a.kind === 'tracer' ? [a.side, a.hit] : a.kind))).toEqual([
-      ['player', false],
-      ['alien', true],
-    ]);
+    expect(geoEventAnims(p, round({}), [])).toEqual([]);
     expect(geoEventAnims(p, round({ choice: 'відступ' }), [])).toEqual([]);
   });
 

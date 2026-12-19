@@ -1099,6 +1099,14 @@ export interface DemoStepResult {
   over: boolean; // true — авто-бій завершено (результат або ліміт півходів)
 }
 
+// #1073 (ADR-0324 п. 4): «Авто» гравця з «Позицією» в «Якорі» й «Гнізді» — як бот партії: ціль-якір без пострілу — хід до
+// неї з укриттям (`anchorPush`; ходу немає — дозор), у «Гнізді» — без дозору (бот партії там іде без нього, Т.618): дозор
+// на місці проти нерухомого якоря чи матки в лігві тримав бій до ліміту півходів. Решта тактик бота партії — не «Авто».
+const DEMO_TACTICS: BotTactics = { anchorPush: true };
+function demoHold(state: GameState, hold: HoldMode): HoldMode {
+  return objectiveOf(state, 'nest') ? false : hold;
+}
+
 export class DemoSteps {
   // Юніти півходу гравця фіксуються ОДИН раз на початку півходу — як у botTurn
   // (filter в botTurn обчислюється до циклу; живість перевіряється щоразу).
@@ -1147,7 +1155,8 @@ export class DemoSteps {
         const u = this.snapshot[this.idx];
         // Той самий порядок умов, що в while botTurn: живий → є AP → ліміт → на полі → дія
         // аудит PR #583: евакуйований зникає з units — як у botTurn, повторної дії немає (раніше — «Невідомий юніт»)
-        if (u.alive && u.ap > 0 && this.guard++ < 60 && state.units.includes(u) && soldierStep(state, u, undefined, this.hold, true)) {
+        const ok = u.alive && u.ap > 0 && this.guard++ < 60 && state.units.includes(u);
+        if (ok && soldierStep(state, u, undefined, demoHold(state, this.hold), true, DEMO_TACTICS)) {
           return { acted: true, over: false };
         }
         this.idx++;

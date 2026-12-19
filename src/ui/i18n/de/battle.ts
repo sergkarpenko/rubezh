@@ -132,7 +132,7 @@ export const BATTLE_DE: Dict<typeof BATTLE_UK> = {
   'tb.autoBattleHint': 'Autokampf: Die Strategie des Kerns führt den Trupp; Stopp — von Hand weiter',
   'tb.position': 'Position',
   'tb.positionHint':
-    'Auto hält die Position: kein Feind — Lauerstellung an Ort und Stelle (im Einsatz nach {n} ruhigen Zügen Patrouille), Feind — Deckung mit AP für Lauerstellung; bei der Rettung — Geleit ohne Lauerstellung; im Sturm ab Beginn aktiv · Taste P',
+    'Auto hält die Position: kein Feind — Lauerstellung an Ort und Stelle (im Einsatz nach {n} ruhigen Zügen Patrouille), Feind — Deckung mit AP für Lauerstellung; bei der Rettung — Geleit ohne Lauerstellung; beim Anker — Vorstoß zum Anker; im Nest — ohne Lauerstellung; im Sturm ab Beginn aktiv · Taste P',
   'tb.smoke': 'Rauch',
   'tb.smokeHint':
     '{ap} AP · Rauchbombe: Wolke in Kreuzform (≤{range}, Wurflinie) für {n} Züge — niemand sieht hindurch, wer drin steht, ist nur aus nächster Nähe sichtbar · Taste D',

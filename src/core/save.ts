@@ -376,7 +376,7 @@ function migrateCareers(soldiers: Unit[]): Record<string, SoldierCareer> {
   const out: Record<string, SoldierCareer> = {};
   for (const s of soldiers) {
     const m = /^s(\d+)$/.exec(s.id);
-    if (!m || Number(m[1]) < 1) fail('Пошкоджені дані збереження: ростер');
+    if (!m || Number(m[1]) < 1) fail(ROSTER_DAMAGED);
     const career = newCareer(Number(m[1]) - 1);
     career.xp = s.kills;
     career.killsCounted = s.kills;
@@ -864,6 +864,9 @@ export function migrateSave(data: SaveData): SaveData {
   return SAVE_MIGRATIONS.slice(data.version - 1).reduce((d, step) => step(d), data);
 }
 
+// Одна відмова розділу «ростер» на три перевірки (міграція кар'єр v1, обгортка, оперативники — #1074)
+const ROSTER_DAMAGED = 'Пошкоджені дані збереження: ростер';
+
 function fail(msg: string): never {
   throw new Error(msg);
 }
@@ -941,7 +944,7 @@ function readSave(json: string): { version: number; st: Rec; data: SaveData } {
     !isObj(at(roster, 'hospital')) ||
     (pick !== undefined && !(Array.isArray(pick) && pick.every((id) => typeof id === 'string')))
   ) {
-    fail('Пошкоджені дані збереження: ростер');
+    fail(ROSTER_DAMAGED);
   }
   // П8.2 (ADR-0033): поле campaign опційне у v1–v2 — але якщо є, має бути об'єктом (аудит PR #514); п18.3: з v3 — обов'язкове
   if (st.campaign !== undefined && !isObj(st.campaign)) fail('Пошкоджені дані збереження: кампанія');
@@ -1029,6 +1032,7 @@ function checkCurrent(st: Rec, withStory: boolean): void {
   // п16.2 (ADR-0147): кар'єра — у кожного оперативника ростеру
   const careers = at(st.roster, 'careers');
   const soldiers = at(st.roster, 'soldiers') as unknown[];
+  if (!soldiers.every(validSoldier)) fail(ROSTER_DAMAGED); // #1074
   if (!isObj(careers) || !soldiers.every((s) => isObj(s) && validCareer(careers[s.id as string], s.kills as number, true))) {
     fail("Пошкоджені дані збереження: кар'єри оперативників");
   }
@@ -1254,6 +1258,28 @@ function validFighters(list: unknown, withPilot = false): boolean {
   // аудит PR #522: на один зонд — один перехоплювач
   const chased = (list as Fighter[]).filter((f) => f.targetId != null).map((f) => f.targetId);
   return (list as Fighter[]).filter((f) => f.status === 'бій').length <= 1 && new Set(chased).size === chased.length;
+}
+
+// #1074 (#1070): запис оперативника ростеру — поля, які читає бій і панелі: HP 0..maxHp, живий ⇔ HP > 0 (загиблих
+// прибирає підсумок бою), AP 0..maxAp, клітинка — цілі, зброя — профіль пострілу (зброю «Кузні» deserializeParty бере
+// з каталогу за видачею, «Гарт» — з сейва). Інакше сейв ламав би бій пізніше, а не відмовою при завантаженні (К6).
+function validSoldier(s: unknown): boolean {
+  if (!isObj(s) || typeof s.id !== 'string' || typeof s.name !== 'string') return false;
+  const { hp, maxHp, ap, maxAp, kills, firingAccuracy: acc, armor } = s;
+  if (!isInt(maxHp) || !isInt(hp) || hp < 0 || hp > maxHp || s.alive !== hp > 0) return false;
+  if (!isInt(maxAp) || !isInt(ap) || ap < 0 || ap > maxAp) return false;
+  if (!isInt(kills) || kills < 0 || typeof acc !== 'number' || !(acc >= 0) || typeof s.overwatch !== 'boolean') return false;
+  if (armor !== undefined && !(isInt(armor) && armor >= 0)) return false;
+  return isInt(at(s.pos, 'x')) && isInt(at(s.pos, 'y')) && validWeapon(s.weapon);
+}
+function validWeapon(w: unknown): boolean {
+  if (!isObj(w) || typeof w.name !== 'string' || typeof w.range !== 'number' || !isObj(w.modes)) return false;
+  const dmg = w.damage;
+  if (!Array.isArray(dmg) || dmg.length !== 2 || !dmg.every((n) => typeof n === 'number')) return false;
+  const modes = w.modes;
+  return (['auto', 'snap', 'aimed'] as const).every((m) =>
+    ['apCost', 'accuracyMod', 'shots'].every((k) => typeof at(modes[m], k) === 'number')
+  );
 }
 
 // Issue #917: елемент черги «Кузні» — об'єкт з рядком id і цілим ticksLeft (розбір читає o.id — інакше null
