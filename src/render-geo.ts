@@ -230,7 +230,7 @@ export const INCIDENT_COLORS = {
   гніздо: '#FFD23F',
   диверсія: SABOTAGE_COLOR, // п33.5 (Т.347; рішення власника): помаранчевий
   "кур'єр": '#B36BFF', // п51.3 (ADR-0291; рішення власника карткою п51.3): фіолетовий Розриву, як COURIER_COLOR
-  уламок: '#7FE3FF', // п63.2 (ADR-0323): тимчасово — колір і значок «Уламка» на мапі — п63.3–п63.4
+  уламок: '#7FE3FF', // п63.3 (Т.616, ADR-0323; картка власника п63.3): блакитний кристал, як SHARD_COLOR на полі
 } as const;
 export interface IncidentSprite {
   cx: number;
@@ -326,6 +326,14 @@ export function drawIncidentSprite(ctx: CanvasRenderingContext2D, g: IncidentSpr
     ctx.moveTo(g.cx - d * 0.24, g.cy - d * 0.12);
     ctx.lineTo(g.cx + d * 0.24, g.cy + d * 0.12);
     ctx.stroke();
+  } else if (g.type === 'уламок') {
+    ctx.beginPath(); // п63.3 (Т.616): кристал уламка — ромб, як на полі бою
+    ctx.moveTo(g.cx, g.cy - d * 0.42);
+    ctx.lineTo(g.cx + d * 0.24, g.cy);
+    ctx.lineTo(g.cx, g.cy + d * 0.42);
+    ctx.lineTo(g.cx - d * 0.24, g.cy);
+    ctx.closePath();
+    ctx.fill();
   } else if (g.type === 'гніздо') {
     for (const [ox, oy] of [
       [0, -0.2],

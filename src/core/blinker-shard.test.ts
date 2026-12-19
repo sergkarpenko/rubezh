@@ -1,8 +1,8 @@
 // src/core/blinker-shard.test.ts
 // п63.2 (Т.615; ADR-0323, рішення власника «Як радиш · фаза»): ядро Фази 63 — ворог «Мерехтун» (стрибок крізь стіни у
 // фланг, дозор по стрибку не стріляє, один на бій, пул із загрози 36) і інцидент «Уламок Розриву» (з загрози 28: уламок
-// посеред мапи, носій −2 AP на хід, доніс до зони висадки — перемога, упав — уламок на його клітинці). Гравцеві ще не
-// видно: прапорці BLINKER_IN_PLAY і SHARD_IN_PLAY вимкнено до п63.3, тести вмикають явно.
+// посеред мапи, носій −2 AP на хід, доніс до зони висадки — перемога, упав — уламок на його клітинці). Гравцеві
+// видно з п63.3 (Т.616 увімкнув прапорці BLINKER_IN_PLAY і SHARD_IN_PLAY); тести задають їх явно.
 
 import { aiStep } from './ai';
 import { autoBattle, botTurn } from './ai-bot';
@@ -63,7 +63,7 @@ describe('п63.2: «Мерехтун» — тип і склад боїв', () =>
     expect([BLINK_RANGE, BLINK_AP]).toEqual([5, 4]);
     expect(ENEMY_ORDER.at(-1)).toBe('blinker');
     expect(SOLO_KINDS).toContain('blinker');
-    expect(BLINKER_IN_PLAY).toBe(false); // п63.3 вмикає разом з назвою й карткою
+    expect(BLINKER_IN_PLAY).toBe(true); // п63.3 (Т.616): увімкнено разом з назвою й карткою
     const u = makeEnemy('blinker', 'a1', 0, { x: 1, y: 1 });
     expect(u).toMatchObject({ kind: 'blinker', hp: 6, maxHp: 6, ap: 12, maxAp: 12, firingAccuracy: 0.55 });
     expect(u.armor).toBeUndefined();
@@ -184,12 +184,13 @@ describe('п63.2: стрибок Мерехтуна', () => {
 });
 
 describe('п63.2: «Уламок Розриву» — поява', () => {
-  it('восьмий тип, поріг 28, у кампанії поки вимкнено', () => {
+  it('восьмий тип, поріг 28, у кампанії увімкнено (п63.3)', () => {
     expect(INCIDENT_TYPES.at(-1)).toBe('уламок');
     expect(INCIDENT_TYPES).toHaveLength(8);
     expect(SHARD_THREAT).toBe(28);
-    expect(SHARD_IN_PLAY).toBe(false);
-    expect(shardAllowed(60)).toBe(false);
+    expect(SHARD_IN_PLAY).toBe(true);
+    expect(shardAllowed(60)).toBe(true);
+    expect(shardAllowed(60, false)).toBe(false);
     expect(shardAllowed(27, true)).toBe(false);
     expect(shardAllowed(28, true)).toBe(true);
   });

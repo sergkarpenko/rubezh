@@ -76,6 +76,7 @@ export {
   drawUnitSprite,
   COURIER_COLOR,
   drawCourierRift,
+  drawShardOnCell,
   JAM_COLOR,
   JAM_ALT,
   drawJammedMark,

@@ -102,6 +102,7 @@ export const GEO_UK = {
   'ops.goal.escort': 'доведіть техноманта до точки евакуації',
   'ops.goal.nest': 'вбийте матку в лігві',
   'ops.goal.sabotage': 'закладіть {n} заряди й евакуюйтесь',
+  'ops.goal.shard': 'донесіть уламок до зони висадки', // п63.3 (Т.616)
   'ops.goal.courier': "наздоженіть і вбийте кур'єра",
   'ops.probe': 'Зонд-{kind} {no}',
   'ops.shotDown': ' · збитий',

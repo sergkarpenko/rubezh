@@ -692,6 +692,9 @@ export function battleEventText(
   if (e.type === 'precise_shot') return { text: tr('jl.precise', { name: name(e.shooterId) }), cls: '' };
   // п18.5 (ADR-0157; кандидат 181 а): витрачений «Пробивний заряд» — мітка перед рядком пострілу
   // п22.5 (ADR-0187): витратники казана; «Щит» — мітка перед рядком влучання з шкодою 0
+  // п63.3 (Т.616, ADR-0323 п. 19; картка власника п63.3): стрибок Мерехтуна — лише видимий (звідки чи куди), туман його не видає
+  if (e.type === 'blink') return seen(e.from) || seen(e.to) ? { text: tr('jl.blink', { name: name(e.unitId) }), cls: 'lose' } : null;
+  if (e.type === 'shard_pick') return { text: tr('jl.shardPick', { name: name(e.unitId) }), cls: 'win' };
   if (e.type === 'stim') return { text: tr('jl.stim', { name: name(e.unitId), n: e.bonus }), cls: '' };
   if (e.type === 'shield') return { text: tr('jl.shieldItem', { name: name(e.unitId) }), cls: 'win' };
   // п29.3 (ADR-0237 п. 4–5): привид розкрився пострілом; «Оберіг» і лікування заклинача

@@ -103,7 +103,7 @@ export const CATALOG_EN: Dict<typeof CATALOG_UK> = {
   'eweapon.warden': 'Heart Beam',
   'eweapon.avatar': 'Voice Beam',
   'eweapon.cultist': 'Rod',
-  'eweapon.blinker': 'Arc', // п63.2: тимчасово; назва — картка п63.3
+  'eweapon.blinker': 'Arc', // п63.3 (Т.616): «Розряд»
   'boss.queen': 'Brood Queen',
   'boss.warden': 'Heart Warden',
   'boss.avatar': 'Avatar of the Voice',

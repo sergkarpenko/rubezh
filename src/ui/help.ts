@@ -85,7 +85,7 @@ import {
   SCIENTIST_SALARY,
   SQUAD_PROJECTS,
 } from '../core/research';
-import { ENEMY_KINDS, ENEMY_NAMES, SWARM_SIZE, VOICE_DAMAGE, VOICE_EVERY, type EnemyKind } from '../core/enemies';
+import { BLINK_RANGE, ENEMY_KINDS, ENEMY_NAMES, SWARM_SIZE, VOICE_DAMAGE, VOICE_EVERY, type EnemyKind } from '../core/enemies';
 import { enemyFaceStyle, esc } from './enemy-menu';
 import { FINALE_ESCORT, FINALE_ESCORT_BY_PRESET, SORTIES, SORTIE_ENEMIES, SORTIE_OVER_CAP, SORTIE_TURN_LIMIT } from '../core/third-goal';
 import { BEYOND_SIZE } from '../core/beyond';
@@ -143,8 +143,8 @@ import { AI_WAIT_LIMIT, RETREAT_HP } from '../core/ai';
 import { ALLY_PACT_THREAT, DEAL_DAYS, PATRON_DAY, STORY_MONEY, STORY_THREAT, STORY_THREATS, STORY_TRUST } from '../core/story';
 import { SEAL_RETRY_MINUTES, SEAL_RETURN_TRUST } from '../core/second-goal';
 import { HEART_ENEMIES, HEART_ESCORT, NODE_HP } from '../core/assault';
-import { CAST_RANGE, MEND_AMOUNT, PLANT_AP_COST, WARD_AMOUNT } from '../core/combat';
-import { COURIER_THREAT, NEST_GAP_DAYS, NEST_THREAT, SABOTAGE_THREAT } from '../core/incidents';
+import { CAST_RANGE, MEND_AMOUNT, PLANT_AP_COST, SHARD_CARRY_AP, SHARD_PICK_AP, WARD_AMOUNT } from '../core/combat';
+import { COURIER_THREAT, NEST_GAP_DAYS, NEST_THREAT, SABOTAGE_THREAT, SHARD_THREAT } from '../core/incidents';
 import { DOCTRINE_NAMES, DOCTRINE_TIER1, DOCTRINE_TIER2, STORY_SPEAKERS, patronLossLabel } from './story-texts';
 import { DOCTRINE_IDS, DOCTRINE_WINS } from '../core/doctrine';
 import { el } from './dom';
@@ -152,6 +152,7 @@ import { retext } from './relang';
 import { itemIconHtml, type ItemIconId } from './item-icon';
 import { ROOM_CELLS } from './base-view';
 import { missionSceneUrl, type MissionSceneId } from './loadout';
+import { INCIDENT_SCENE } from './mission-scene';
 import { weaponIconHtml } from './weapon-icon';
 import { speakerHtml } from './story-card';
 import { incidentTitle } from './incidents-panel';
@@ -1042,6 +1043,8 @@ function foesHtml(): string {
       foeFace('caster', t('help.face.caster')) +
         t('help.caster', { from: k.caster.fromThreat, ward: WARD_AMOUNT, mend: MEND_AMOUNT, range: CAST_RANGE })
     ) +
+    // п63.3 (Т.616, ADR-0323; картка власника п63.3): Мерехтун; обличчя — бюст типу (до п63.4 — як привид, LOOK_AS)
+    li(foeFace('blinker', t('help.face.blinker')) + t('help.blinker', { from: k.blinker.fromThreat, n: BLINK_RANGE })) +
     '</ul></div>' +
     // п49.4 (Т.476, ADR-0289 C): сцена місії (assets/missions/inc-*.webp, як у вікні спорядження) ліворуч від рядка
     '<div><h3>' +
@@ -1067,6 +1070,12 @@ function foesHtml(): string {
       'inc-courier',
       'help.scene.courier',
       t('help.courier', { threat: COURIER_THREAT, hp: COURIER_HP, armor: COURIER_ARMOR, turns: COURIER_TURNS })
+    ) +
+    // п63.3 (Т.616, ADR-0323; картка власника п63.3): «Уламок Розриву» — сцена з MISSION_SCENE (до п63.4 — тимчасова)
+    scene(
+      INCIDENT_SCENE['уламок'],
+      'help.scene.shard',
+      t('help.shard', { threat: SHARD_THREAT, ap: SHARD_PICK_AP, carry: SHARD_CARRY_AP })
     ) +
     '</ul></div>' +
     '<div><h3>' +

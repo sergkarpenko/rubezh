@@ -95,10 +95,18 @@
     display: block;
     column-count: 2;
     column-gap: 28px;
+    line-height: 1.28;
   }
   #help-foes > div {
-    break-inside: avoid;
     margin-bottom: 4px;
+  }
+  /* п63.3 (Т.616, ADR-0323): Мерехтун і «Уламок Розриву» подовжили «Вороги» — розділ може перейти в другий стовпчик
+     між пунктами (пункт не рветься, заголовок не відривається): стовпчики вирівнюються, гейт висоти 736 px */
+  #help-foes li {
+    break-inside: avoid;
+  }
+  #help-foes h3 {
+    break-after: avoid;
   }
 }
 .help-cols h3 {

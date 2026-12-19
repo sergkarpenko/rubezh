@@ -26,7 +26,7 @@ import {
   type ShotMode,
   type Unit,
 } from '../core/combat';
-import { ENEMY_NAMES, VOICE_DAMAGE, VOICE_EVERY, enemyKind, type EnemyKind } from '../core/enemies'; // п30.8: «Хвиля Голосу»
+import { BLINK_RANGE, ENEMY_NAMES, VOICE_DAMAGE, VOICE_EVERY, enemyKind, type EnemyKind } from '../core/enemies'; // п30.8: «Хвиля Голосу»
 import { UNIT_ATLAS_H, UNIT_ATLAS_W, atlasRowOf } from '../render';
 import { FACE_ORDER, LOOK_AS } from '../core/render-core';
 import { coverMenuLine } from './cover-ui';
@@ -270,7 +270,9 @@ function weaponLine(v: EnemyMenuView): string {
         ? '<div class="em-line">' + t('em.warden') + '</div>'
         : v.kind === 'avatar' // п30.8 (ADR-0253)
           ? '<div class="em-line">' + t('em.avatar', { n: VOICE_EVERY, dmg: VOICE_DAMAGE }) + '</div>'
-          : '';
+          : v.kind === 'blinker' // п63.3 (Т.616, ADR-0323 п. 2): стрибок — над рядком шкоди
+            ? '<div class="em-line">' + t('em.blinker', { n: BLINK_RANGE }) + '</div>'
+            : '';
   if (v.anchor !== null)
     return (
       '<div class="em-line em-anchor">' + t('em.anchor', { every: v.anchor.every, called: v.anchor.called, max: v.anchor.max }) + '</div>'

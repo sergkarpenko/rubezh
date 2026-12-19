@@ -152,6 +152,7 @@ export const BATTLE_EN: Dict<typeof BATTLE_UK> = {
   'em.avatar':
     'The beam hits every fighter on the line · Wave of the Voice every {n} turns: −{dmg} to everyone it sees, every turn when enraged',
   'em.anchor': 'Immobile, does not shoot · summons a demon every {every} turns ({called} of {max})',
+  'em.blinker': 'Jumps up to {n} cells through walls · overwatch misses the jump',
   'em.caster': 'Does not shoot · Ward {ward} and healing +{mend} to allies within {range} cells',
   'em.damage': 'Damage {min}–{max}',
   'em.melee': ' · point-blank',

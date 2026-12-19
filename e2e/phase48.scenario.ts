@@ -64,8 +64,8 @@ for (const w of WINDOWS) {
             };
           })
         );
-        // 4 нові істоти + 4 пункти «Босів» (друга стадія, Королева, Наглядач, Аватар)
-        expect(faces.length, 'пунктів з бюстом').toBe(8);
+        // 5 нових істот (п63.3 — Мерехтун) + 4 пункти «Босів» (друга стадія, Королева, Наглядач, Аватар)
+        expect(faces.length, 'пунктів з бюстом').toBe(9);
         for (const f of faces) {
           expect(f.has, 'бюст є').toBe(true);
           expect(f.url, 'бюст — з атласу').toContain('enemy-portraits');

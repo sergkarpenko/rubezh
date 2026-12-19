@@ -16,6 +16,7 @@ import { DemoSteps } from '../core/ai-bot';
 import { type Anim, animsFromEvents } from '../core/render-core';
 import { takeHpBefore, takeVeiledBefore } from './hp-track';
 import { missionOutcome, type Mission } from '../core/mission';
+import { objectiveOf } from '../core/objective';
 import type { HoldMode } from '../core/ai-bot';
 import { hiddenIds, type GameState } from '../core/combat';
 import { t } from './i18n';
@@ -164,7 +165,8 @@ export class AutoBattleDriver {
             hpBefore,
             mission.state.map.vision,
             hiddenIds(mission.state, 'player'), // п29.3: невидимий привид
-            veiled // п31.6 (284 (а)): нерозкриті привиди до пачки
+            veiled, // п31.6 (284 (а)): нерозкриті привиди до пачки
+            objectiveOf(mission.state, 'shard')?.carrier // п63.3 (Т.616): кристал над носієм і в русі
           )
         );
       this.deps.finishBattle(mid, sideBefore === 'alien'); // Т.432: хід демонів — смуга «ХІД ДЕМОНІВ» до вікна результату
@@ -194,7 +196,8 @@ export class AutoBattleDriver {
           hpBefore,
           mission.state.map.vision,
           hiddenIds(mission.state, 'player'), // п29.3: невидимий привид
-          veiled // п31.6 (284 (а)): нерозкриті привиди до пачки
+          veiled, // п31.6 (284 (а)): нерозкриті привиди до пачки
+          objectiveOf(mission.state, 'shard')?.carrier // п63.3 (Т.616)
         )
       : [];
     if (anims.length > 0) {

@@ -85,7 +85,7 @@ export const COMBAT_EN: Dict<typeof COMBAT_UK> = {
   'res.inc.nest': 'NEST DESTROYED ✓',
   'res.inc.sabotage': 'SABOTAGE DONE ✓',
   'res.inc.courier': 'COURIER DESTROYED ✓',
-  'res.inc.shard': 'SHARD DELIVERED ✓', // п63.2: тимчасово, текст — картка п63.3
+  'res.inc.shard': 'SHARD DELIVERED ✓', // п63.3 (Т.616)
   'res.inc.evac': 'SQUAD EVACUATED — incident skipped',
   'res.inc.lose': 'INCIDENT FAILED ✗ — district trust −{n}',
   'res.probe.win': {
@@ -149,6 +149,13 @@ export const COMBAT_EN: Dict<typeof COMBAT_UK> = {
   'brief.shadow':
     '◌ A wraith may be here — invisible until it shoots (then visible to the end of the battle); a fighter right next to it sees it while standing there',
   'brief.courier': 'A hound carries a rune to the rift. Catch it and kill it before it escapes.',
+  'brief.shard':
+    '◇ A Rift Shard lies mid-map. Pick it up ({ap} AP) and carry it to the landing zone; the carrier has −{carry} AP each turn.',
+  'brief.blinker': '⇝ Blinker — jumps through walls to your flank; overwatch doesn’t fire at the jump',
+  'tile.pick': 'Pick up shard',
+  'tile.pickHint': '{ap} AP · pick up the shard: fighter on the shard’s cell · key C',
+  'tile.pickCap': 'Pick up',
+  'tile.notShard': 'not on the shard',
   'courier.escaped': '✗ The courier dived into the rift — the rune is lost',
   'plate.acting1': 'RIFT DEMONS’ TURN…',
   'plate.acting2': 'The demons act. Please wait.',

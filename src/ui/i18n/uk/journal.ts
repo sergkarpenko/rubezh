@@ -50,6 +50,8 @@ export const JOURNAL_UK = {
   'jl.reinforce.m': '✦ З розриву вийшов {name}',
   'jl.reinforce.f': '✦ З розриву вийшла {name}',
   'jl.reinforce.n': '✦ З розриву вийшло {name}',
+  'jl.blink': '⇝ {name} стрибнув крізь стіни', // п63.3 (Т.616)
+  'jl.shardPick': '◇ {name} підбирає уламок — до зони висадки!', // аудит PR #1067: без роду (як «закладає заряд»)
   'jl.dash': '» {name}: «Ривок» +{n} AP',
   'jl.precise': '◎ {name}: «Точний постріл»',
   'jl.stim': '» {name}: «Стимулятор» +{n} AP',
