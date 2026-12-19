@@ -1160,11 +1160,14 @@ body.geo-tabbed #base-view .bv-card {
     font-size: 11px;
     line-height: 14px;
   }
+  /* «Замовити» виробу — ціль дотику 44 px (п24.2); перехоплювача — 34 px під рядом ангарів */
   body.geo-tabbed #base-view .bv-card.wide .rc-forge .rc-dtx button.research {
-    min-height: 34px;
-    height: 34px;
     margin-top: 2px;
     padding-block: 0;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .rc-forge #interceptor-order .rc-dtx button.research {
+    min-height: 34px;
+    height: 34px;
   }
   body.geo-tabbed #base-view .bv-card.wide .rc-forge #interceptor-order .meta#forge-hangar-lbl {
     display: none;
