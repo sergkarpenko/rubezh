@@ -182,7 +182,7 @@
   position: relative;
   isolation: isolate;
   border-radius: 6px;
-  padding-inline: 6px;
+  padding-left: 6px; /* праворуч — без поля: «✕» широкої картки лишається в куті (гейт e2e «✕ біля правого краю») */
 }
 #base-view .bv-card:not(.wide) .bv-card-head.pic {
   min-height: 56px;
@@ -225,7 +225,7 @@
 body.geo-tabbed #base-view .bv-card:not(.wide) .bv-card-head.pic {
   min-height: 84px;
 }
-/* миша: картка вільного місця поверх картини на всю ширину сцени — десять плиток у 2 стовпчики без прокрутки
+/* миша: картка вільного місця поверх картини на всю ширину сцени — вісім плиток у 2 стовпчики без прокрутки
    (у 310 px вони не вміщались); обране місце названо в шапці */
 @media (pointer: fine) {
   body:not(.geo-tabbed) #base-view .bv-card.free {
@@ -1394,4 +1394,11 @@ body.geo-tabbed #base-view .bv-card {
    1194 × 834 сітка auto-fill 70 px давала три й переносила четвертий) */
 body #base-view .bv-card.wide .rc-alchemy .rc-tiles.pics {
   grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+/* п66.3: iPad в альбомі (дотик без вкладок) — картка вільного місця під картиною з вісьмома плитками (4 ряди) вища, і
+   картина в колонці стискалась (місця < 44 px); картина тримає свою висоту, сторінка гортається */
+@media (pointer: coarse) {
+  body.log-badged:not(.geo-tabbed) #base-view .bv-scroll {
+    flex-shrink: 0;
+  }
 }

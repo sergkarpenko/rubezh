@@ -649,7 +649,7 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
     const kind = typeof selected === 'number' ? party.base.places[selected]?.kind : undefined;
     const wide = kind !== undefined && WIDE_ROOMS.includes(kind);
     card.classList.toggle('wide', wide);
-    // п66.3: вільне місце — десять плиток з мініатюрами; поверх картини (миша) картка — на всю ширину сцени (base-view.css)
+    // п66.3: вільне місце — вісім плиток з мініатюрами; поверх картини (миша) картка — на всю ширину сцени (base-view.css)
     card.classList.toggle(
       'free',
       typeof selected === 'number' && party.base.places[selected] === null && party.base.build?.place !== selected
