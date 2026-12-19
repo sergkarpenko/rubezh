@@ -185,7 +185,7 @@ async function expectLook(page: Page): Promise<void> {
 // Т.128 (ADR-0117): вікно «Збереження» — пункт «Меню» (раніше вкладка «Система»)
 async function openSave(page: Page): Promise<void> {
   await page.locator('#btn-menu').click();
-  await expectIcons(page, '#btn-menu-save svg.btn-icon', 16, 1, 'y');
+  await expectIcons(page, '#game-menu .start-menu button > svg.btn-icon', 16, 5, 'y'); // п64.3: значок у кожної кнопки
   await page.locator('#btn-menu-save').click();
   await expect(page.locator('#save-dialog')).toBeVisible();
 }
