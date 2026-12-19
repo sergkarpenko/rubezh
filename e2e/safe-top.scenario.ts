@@ -67,23 +67,27 @@ for (const [name, width, height, inset, touch] of [
 }
 
 // #1056 (рішення власника «А», 18.12): у бою на iPad і комп'ютері в шапці лише назва, «Журнал», «Меню» і «?» — кнопок
-// часу й чипів немає; на телефоні шапка в бою та сама (прокручується за край, battle-phone.css)
-for (const [w, h, compact] of [
-  [1194, 834, true],
-  [834, 1194, true],
-  [1366, 768, true],
-  [600, 900, true],
-  [390, 844, false],
-  [844, 390, false],
-  [1024, 480, false],
+// часу й чипів немає. #1089 (рішення власника «В», 19.12): на телефоні в портреті шапки в бою немає — «Журнал», «Меню»
+// і «?» у стрічці бою; у низькому альбомі шапка лишається (прокручується за край), але в ній лише назва, «Меню» і «?»
+for (const [w, h, mode] of [
+  [1194, 834, 'compact'],
+  [834, 1194, 'compact'],
+  [1366, 768, 'compact'],
+  [600, 900, 'compact'],
+  [390, 844, 'none'],
+  [375, 667, 'none'],
+  [844, 390, 'album'],
+  [568, 320, 'album'],
+  [1024, 480, 'album'], // низьке вікно — як альбом телефона (ті самі медіазапити, ADR-0313)
 ] as const) {
-  test(`#1056: шапка в бою — ${w} × ${h}`, async ({ browser }) => {
+  test(`#1056, #1089: шапка в бою — ${w} × ${h}`, async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
     const page = await ctx.newPage();
-    if (w === 834) {
-      // і в бою встановленої гри: верх панелі бою після прокрутки — під липкою шапкою, а не під нею (battle-view.ts)
+    const inset = w === 834 ? 24 : w === 390 ? 47 : w === 375 ? 20 : 0; // 375: iPhone SE — вузька зона з повітрям (#1083)
+    if (inset > 0) {
+      // і в бою встановленої гри: верх панелі бою — під рядком стану (iPad: після прокрутки — під липкою шапкою)
       const cdp = await ctx.newCDPSession(page);
-      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 24, topMax: 24 } });
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: inset, topMax: inset } });
     }
     await page.addInitScript(() => {
       localStorage.setItem('rubezh.settings.story', 'off');
@@ -97,19 +101,36 @@ for (const [w, h, compact] of [
     await page.locator('#ops button.mission').first().dispatchEvent('click');
     await page.locator('#btn-deploy').tap();
     await expect(page.locator('#battle-panel')).toBeVisible();
-    for (const id of ['#btn-log', '#btn-menu', '#btn-help']) await expect(page.locator(id), id).toBeVisible();
-    for (const id of ['#topbar .chips', '#btn-tick', '#btn-event', '#btn-day']) {
-      if (compact) await expect(page.locator(id), id).toBeHidden();
-      else await expect(page.locator(id), id).toBeVisible();
+    const shown: Record<typeof mode, string[]> = {
+      compact: ['#topbar h1', '#btn-log', '#btn-menu', '#btn-help'],
+      none: ['#btn-blog', '#btn-bmenu', '#btn-bhelp'],
+      album: ['#topbar h1', '#btn-menu', '#btn-help', '#btn-blog'],
+    };
+    const all = ['#topbar', '#topbar h1', '#topbar .chips', '#btn-tick', '#btn-event', '#btn-day', '#btn-log', '#btn-menu', '#btn-help'];
+    for (const id of [...all, '#btn-blog', '#btn-bmenu', '#btn-bhelp']) {
+      const on = shown[mode].includes(id) || (id === '#topbar' && mode !== 'none');
+      if (on) await expect(page.locator(id), id).toBeVisible();
+      else await expect(page.locator(id), id).toBeHidden();
     }
-    if (compact) await expect(page.locator('#topbar h1')).toBeVisible();
-    if (w === 834) {
+    if (mode === 'none') {
+      // «Меню» і «?» стрічки бою відкривають ті самі вікна, що й кнопки шапки
+      await page.locator('#btn-bmenu').tap();
+      await expect(page.locator('#game-menu')).toBeVisible();
+      await page.locator('#btn-menu-close').tap();
+      await page.locator('#btn-bhelp').tap();
+      await expect(page.locator('#help-screen')).toBeVisible();
+      await page.locator('#btn-help-close').tap();
+    }
+    if (inset > 0) {
       const m = await page.evaluate(() => ({
         bar: document.getElementById('topbar')!.getBoundingClientRect(),
         panel: document.getElementById('battle-panel')!.getBoundingClientRect().top,
+        strip: parseFloat(getComputedStyle(document.body, '::after').height) || 0,
       }));
-      expect(m.bar.top, 'рамка шапки — під рядком стану з повітрям 16 px (#1083)').toBeCloseTo(40, 0);
-      expect(m.panel, 'панель бою — не під шапкою').toBeGreaterThanOrEqual(m.bar.bottom - 1);
+      if (w === 834) expect(m.bar.top, 'рамка шапки — під рядком стану з повітрям 16 px (#1083)').toBeCloseTo(40, 0);
+      expect(m.panel, 'панель бою — не під шапкою (iPad) і не під рядком стану (iPhone)').toBeGreaterThanOrEqual(
+        w === 834 ? m.bar.bottom - 1 : m.strip
+      );
     }
     await ctx.close();
   });

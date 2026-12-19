@@ -101,6 +101,11 @@ export const STATIC_TEXTS: readonly (readonly [string, Key, Spot])[] = [
   // Т.577: «Журнал» стрічки бою — значок, назва в aria-label і title
   ['#btn-blog', 'shell.journal', 'title'],
   ['#btn-blog', 'shell.journal', 'aria'],
+  // #1089: «Меню» і «?» стрічки бою на телефоні — ті самі назви, що в шапці
+  ['#btn-bmenu', 'top.menuTitle', 'title'],
+  ['#btn-bmenu', 'top.menu', 'aria'],
+  ['#btn-bhelp', 'top.helpTitle', 'title'],
+  ['#btn-bhelp', 'top.helpTitle', 'aria'],
   ['#bsquad', 'shell.squad', 'aria'],
   ['#benemy', 'shell.enemy', 'aria'],
   ['#bfit', 'shell.fit', 'title'],

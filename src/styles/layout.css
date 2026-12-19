@@ -57,7 +57,7 @@ body::after {
 }
 /* #1056 (рішення власника «А»): у бою на iPad і комп'ютері в шапці лише назва, «Журнал», «Меню» і «?» — час у бою
    заморожено (кнопки часу вимкнені), чипи дублюють стрічку бою. Телефон (до 599 px, низький альбом) — без змін: там
-   шапка в бою прокручується за край (battle-phone.css) */
+   шапка в бою прокручується за край (battle-phone.css); #1089 — у портреті її в бою немає, в альбомі — лише назва, «Меню», «?» */
 @media (min-width: 600px) and (min-height: 481px), (min-width: 600px) and (orientation: portrait) {
   body:has(#layout.in-battle) #topbar .chips,
   body:has(#layout.in-battle) #btn-tick,

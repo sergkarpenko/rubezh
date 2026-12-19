@@ -6,11 +6,13 @@
 
 // скільки верху вікна накриває шапка: липка (`position: sticky`) — до її низу (#1056: над нею ще поле рядка стану
 // --safe-top, layout.css), інакше — смуга під рядком стану (body::after; #1083: у встановленій грі вона є й в альбомі
-// iPhone, де шапка в бою прокручується за край), у браузері 0
+// iPhone, де шапка в бою прокручується за край, і в портреті телефона, де її в бою немає), у браузері 0
 function stickyTop(win: Window): number {
   const bar = win.document.getElementById('topbar');
   if (bar === null) return 0;
-  if (win.getComputedStyle(bar).position === 'sticky') return bar.getBoundingClientRect().bottom;
+  const css = win.getComputedStyle(bar);
+  // #1089: у бою на телефоні в портреті шапки немає (display: none) — лишається смуга під рядком стану
+  if (css.display !== 'none' && css.position === 'sticky') return bar.getBoundingClientRect().bottom;
   return parseFloat(win.getComputedStyle(win.document.body, '::after').height) || 0;
 }
 
