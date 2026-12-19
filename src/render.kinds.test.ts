@@ -722,7 +722,18 @@ describe('render.kinds: render.p29-6', () => {
 
     it('п63.4 (Т.617, ADR-0323 п. 7): уламок на клітинці й над носієм — кадри аркуша; без аркуша — ромб кодом', () => {
       expect(MISSION_OBJECT_COL).toMatchObject({ shard: 8, shardLoose: 9 });
-      const v = { cx: 100, cy: 100, r: 8, maxHp: 8, selected: false, overwatch: false, side: 'player' as const, hp: 8, shard: true };
+      const v = {
+        cx: 100,
+        cy: 100,
+        r: 8,
+        maxHp: 8,
+        selected: false,
+        overwatch: false,
+        side: 'player' as const,
+        figure: 'generator' as const,
+        hp: 8,
+        shard: true,
+      }; // фігура з аркуша — без піксельного рушія (порядок shuffle)
       const codeCell = ctxRec();
       drawShardOnCell(codeCell.ctx, { x: 2, y: 3 }, 40);
       expect(drawn(codeCell.calls)).toEqual([]);
