@@ -30,7 +30,7 @@ async function clearCards(page: Page): Promise<void> {
 async function newGame(page: Page, lang: string, theme: string): Promise<void> {
   await page.addInitScript((th) => {
     localStorage.setItem('rubezh.settings.tutorial', 'off');
-    localStorage.setItem('rubezh.settings.sound', 'off');
+    localStorage.setItem('rubezh.settings.sound', '0');
     localStorage.setItem('rubezh.settings.theme', th);
   }, theme);
   await page.goto(`./?lang=${lang}`);
@@ -66,7 +66,7 @@ for (const lang of LANGS) {
         await page.emulateMedia({ reducedMotion: 'reduce' });
         await newGame(page, lang, theme);
         await expect(page.locator('html')).toHaveAttribute('lang', lang);
-        expect(await page.evaluate(() => document.documentElement.dataset.theme ?? document.body.dataset.theme)).toBe(theme);
+        expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe(theme);
         for (let i = 0; i < 200 && !(await page.locator('#ops button.mission').first().isVisible()); i++) {
           await clearCards(page);
           if (await page.locator('#ops button.mission').first().isVisible()) break;
@@ -89,11 +89,12 @@ for (const lang of LANGS) {
           .catch(() => undefined);
         await page.locator('#btn-start-continue').click();
         await expect(page.locator('#campaign-victory')).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.dataset.theme), 'тема після перезапуску').toBe(theme);
         for (const id of ['btn-continue', 'btn-play-again', 'btn-victory-exit'])
           await expect(page.locator('#' + id), `#${id} у вікні`).toBeInViewport({ ratio: 1 });
         if (lang !== 'uk') {
           const cyr = await page.evaluate(() =>
-            [...document.querySelectorAll('#campaign-victory *')].map((e) => e.textContent ?? '').filter((t) => /[Ѐ-ӿ]/.test(t))
+            [...document.querySelectorAll('#campaign-victory *')].map((e) => e.textContent ?? '').filter((t) => /[\u0400-\u04FF]/.test(t))
           );
           expect(cyr, 'кирилиця на екрані перемоги').toEqual([]);
         }
@@ -113,8 +114,22 @@ test.describe('пошкоджений сейв оперативника — ві
     bad.state.roster.soldiers[0]!.ap = 'x'; // #1074: поле оперативника іншого типу
 
     await page.evaluate((s) => localStorage.setItem('rubezh.save.1', s), JSON.stringify(bad));
+    const lost = (): Promise<number> => page.locator('#log > li.lose').count();
+    const before = await lost();
+    const state = (): Promise<string> =>
+      page
+        .locator('#topbar')
+        .innerText()
+        .then((t) =>
+          t
+            .split('\n')
+            .filter((l) => /^(Д\d|Баланс)/.test(l))
+            .join('|')
+        );
+    const clock = await state();
     await page.locator('#btn-load-1').click();
-    await expect(page.locator('#log > li.lose').first(), 'відмова — рядок журналу').toBeAttached();
+    await expect.poll(lost, 'відмова — новий рядок lose у журналі').toBe(before + 1);
+    expect(await state(), 'партія лишилась тією самою').toBe(clock);
     await expect(page.locator('#geo')).toBeVisible();
     expect(
       errors.filter((e) => !/rubezh|Error|завантаж/i.test(e)),
