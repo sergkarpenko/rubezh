@@ -5,7 +5,7 @@ import type { Dict } from '../../i18n';
 import type { SHELL_UK } from '../uk/shell';
 
 export const SHELL_EN: Dict<typeof SHELL_UK> = {
-  'doc.title': 'Rubizh — preview',
+  'doc.title': 'Rubizh',
   'top.logo': 'RUBIZH',
   'top.threat': 'Threat',
   'top.threatTitle': 'Rift threat',

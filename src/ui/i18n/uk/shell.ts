@@ -5,7 +5,7 @@
 import type { Entry } from '../../i18n';
 
 export const SHELL_UK = {
-  'doc.title': "Рубіж — прев'ю",
+  'doc.title': 'Рубіж',
   'top.logo': 'РУБІЖ',
   'top.threat': 'Загроза',
   'top.threatTitle': 'Загроза Розриву',

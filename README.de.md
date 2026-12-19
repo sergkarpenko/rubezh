@@ -4,6 +4,8 @@
 
 [Українською — README.md](README.md) · [English — README.en.md](README.en.md)
 
+**Version 1.0.0** — die erste vollständige Veröffentlichung: Texte in drei Sprachen (Ukrainisch, English, Deutsch) Korrektur gelesen, Installation auf dem Home-Bildschirm und Offline-Spiel.
+
 Ein rundenbasiertes Einzelspieler-Taktikspiel nach dem Vorbild von X-COM, in einer Cyberpunk- und Technomagie-Stadt mit Steampunk-Messing.
 
 Über einer nächtlichen Megastadt hat sich ein Spalt im Himmel geöffnet — der Riss. Durch ihn kommen Sonden des Risses (dämonische Drohnen), und Dämonen landen in den Straßen.
