@@ -564,8 +564,9 @@ export interface BotTactics {
   // Т.493 (ADR-0292): фінал «Зірвати ритуал» (`sabotage.ritual`) — боєць іде до незруйнованого кола й з ворогом у полі
   // зору (вороги на перемогу не впливають, ліміт — ходи); шляху до кола немає — бій як без прапора. «Диверсія» — як була.
   ritualRush?: boolean;
-  // п63.5 (Т.618): «Якір» з дозором — видно якір без пострілу: хід до нього з укриттям, а не дозор на місці (якір нерухомий,
-  // і бій стояв до ліміту півходів — ≈ 6 % голих боїв з політикою кампанії); інша ціль — як без прапора.
+  // п63.5 (Т.618): «Якір» з дозором — ціль бійця якір (найближчий видимий ворог, `pickTarget`) без пострілу: хід до нього з
+  // укриттям, а не дозор на місці (якір нерухомий, і бій стояв до ліміту півходів — 2,5–6 % голих боїв з політикою
+  // кампанії); ходу немає — дозор, як без прапора; інша ціль — як без прапора.
   anchorPush?: boolean;
 }
 
@@ -618,7 +619,11 @@ function escortHold(state: GameState, u: Unit): boolean {
 // Видно ворога без пострілу: з дозором бота (`hold`) — тримати позицію (escortHold), крім цілі-якоря з
 // `tactics.anchorPush` (п63.5): якір не ходить і сам не прийде, тож дозор на місці тримав бій до ліміту півходів.
 function holdsPosition(state: GameState, u: Unit, target: Unit, hold: HoldMode, tactics: BotTactics): boolean {
-  return hold !== false && escortHold(state, u) && !(tactics.anchorPush === true && target.anchor === true);
+  return hold !== false && escortHold(state, u) && !anchorPushed(u, target, hold, tactics);
+}
+// Дозор бота знято заради ходу до якоря (`anchorPush`); ходу немає — викликач ставить дозор, як без прапора.
+function anchorPushed(u: Unit, target: Unit, hold: HoldMode, tactics: BotTactics): boolean {
+  return hold !== false && tactics.anchorPush === true && target.anchor === true && !u.turret;
 }
 
 // eslint-disable-next-line complexity -- Т.503 (п53.2): наявна функція, виняток ADR-0294
@@ -772,7 +777,10 @@ function soldierStep(
   // п20.3 (ADR-0167 п. 5): авто-бій і бот загону — хід з укриттям, як у ШІ ворогів.
   const seen = fog(state);
   const step = beamCoverStep(state, u, target, enemies, seen, tactics);
-  if (step === null) return courierFallback(state, u, target, enemies, tactics);
+  if (step === null)
+    return anchorPushed(u, target, hold, tactics)
+      ? holdWithCover(state, u, enemies, hold, tactics)
+      : courierFallback(state, u, target, enemies, tactics);
   return botMove(state, u, step) || holdStep(state, u);
 }
 
@@ -1012,7 +1020,7 @@ function jetStep(state: GameState, u: Unit, target: Unit, enemies: Unit[], hold:
   if (holdsPosition(state, u, target, hold, tactics)) return holdWithCover(state, u, enemies, hold, tactics);
   const seen = fog(state);
   const step = beamCoverStep(state, u, target, enemies, seen, tactics);
-  if (step === null) return false;
+  if (step === null) return anchorPushed(u, target, hold, tactics) && holdWithCover(state, u, enemies, hold, tactics); // п63.5: до якоря ходу немає — дозор
   return botMove(state, u, step) || holdStep(state, u);
 }
 
