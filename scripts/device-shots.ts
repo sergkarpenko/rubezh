@@ -209,6 +209,8 @@ for (const win of windows) {
       await clickIfVisible(p, '#btn-tut-ok'); // картка навчання «Кузні» (tut-forge) на вузьких вікнах накриває місця
       await p.locator('#bv-place-' + place).click();
       await snap(state);
+      // п65.3 (ADR-0325): «Кузня» — і вкладка «Перехоплювач»
+      if (place === 1 && (await clickIfVisible(p, '#rc-fsec-fighter'))) await snap('base-forge-fighter');
       await clickIfVisible(p, '#bv-close');
     }
     const free = p.locator('#base-view .bv-place.empty').first();

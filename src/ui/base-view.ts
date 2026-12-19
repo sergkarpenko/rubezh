@@ -37,7 +37,7 @@ import { LAB_EXTENSION_PROJECT } from '../core/research';
 import type { ItemId } from '../core/workshop';
 import type { LogCat } from './journal';
 import { labCardClick, labCardHtml, newLabCardState, type LabCardState } from './research-panel';
-import { alchemyCardHtml, forgeCardClick, forgeCardHtml, forgeGroupOf, newForgeCardState, type ForgeCardState } from './workshop-panel';
+import { alchemyCardHtml, forgeCardClick, forgeCardHtml, forgeTabOf, newForgeCardState, type ForgeCardState } from './workshop-panel';
 import { hoursText } from './text';
 import { t } from './i18n';
 import { errorText } from './rule-text';
@@ -160,7 +160,8 @@ export interface BaseView {
   select(place: number | 'dock' | null): void;
   // п25.4: відкрити картку приміщення kind (перше таке місце), для «Кузні» — вкладку й обраний виріб item;
   // false — такого приміщення немає. Вигляд «База» на десктопі вмикає викликач (main.ts).
-  openRoom(kind: 'lab' | 'forge' | 'alchemy', item?: ItemId): boolean;
+  // п65.3 (ADR-0325): item 'interceptor' — «Кузня» на вкладці «Перехоплювач» (посилання «Ангара»)
+  openRoom(kind: 'lab' | 'forge' | 'alchemy', item?: ItemId | 'interceptor'): boolean;
   reset(): void; // нова чи завантажена партія: картку закрито, гортання — знову від шахти
 }
 
@@ -600,13 +601,22 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
     if (b) b.onclick = () => setMode(m);
   }
 
-  function openRoom(kind: 'lab' | 'forge' | 'alchemy', item?: ItemId): boolean {
+  function openRoom(kind: 'lab' | 'forge' | 'alchemy', item?: ItemId | 'interceptor'): boolean {
     const party = deps.getParty();
     const p = party === null ? -1 : party.base.places.findIndex((r) => r?.kind === kind);
     if (p < 0) return false;
-    if (kind === 'forge' && item !== undefined && forgeGroupOf(item) >= 0) {
-      rc.forge.group = forgeGroupOf(item);
-      rc.forge.pick = item;
+    if (kind !== 'forge' || item === undefined) {
+      // інші картки — без вкладки виробу
+    } else if (item === 'interceptor') {
+      rc.forge.sec = 'fighter';
+      rc.forge.pick = null;
+    } else {
+      const tab = forgeTabOf(item);
+      if (tab !== null) {
+        rc.forge.sec = tab.sec;
+        rc.forge.group = tab.group;
+        rc.forge.pick = item;
+      }
     }
     // п27.3 (аудит PR #591): «Наступний крок» про лабораторію — вкладка «Протоколи» і перший протокол, який можна почати
     if (kind === 'lab') {

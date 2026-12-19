@@ -173,7 +173,7 @@ export function orderName(o: Pick<WorkshopOrder, 'id'>): string {
 // п59.2: «Бронеплити» — модуль перехоплювача, як гарматний.
 export type SoldierItemId = Exclude<ItemId, FighterItemId | ForgeWeaponId | WeaponModId>;
 export type FighterItemId = 'gun-module' | 'armor-plates';
-function isFighterItem(id: ItemId): id is FighterItemId {
+export function isFighterItem(id: ItemId): id is FighterItemId {
   return id === 'gun-module' || id === 'armor-plates';
 }
 

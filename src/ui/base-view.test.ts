@@ -309,6 +309,16 @@ describe('п25.4 (аудит PR #577): широкі картки — покра�
     expect(q('#bv-card').dataset.room).toBe('forge');
     expect(q('#rc-fgrp-1').getAttribute('aria-selected')).toBe('true');
     expect(q('#rc-itm-sniper').getAttribute('aria-pressed')).toBe('true');
+    // п65.3 (ADR-0325): модуль перехоплювача — вкладка «Перехоплювач»; посилання «Ангара» — вона ж
+    expect(v.openRoom('forge', 'armor-plates')).toBe(true);
+    expect(q('#rc-fsec-fighter').getAttribute('aria-selected')).toBe('true');
+    expect(q('#rc-itm-armor-plates').getAttribute('aria-pressed')).toBe('true');
+    expect(v.openRoom('forge', 'medkit')).toBe(true);
+    expect(q('#rc-fsec-squad').getAttribute('aria-selected')).toBe('true');
+    expect(q('#rc-fgrp-0').getAttribute('aria-selected')).toBe('true');
+    expect(v.openRoom('forge', 'interceptor')).toBe(true);
+    expect(q('#rc-fsec-fighter').getAttribute('aria-selected')).toBe('true');
+    expect(q('#btn-order-interceptor')).not.toBeNull();
     expect(v.openRoom('alchemy')).toBe(false);
     v.reset();
     expect(q('#bv-card').classList.contains('hidden')).toBe(true);

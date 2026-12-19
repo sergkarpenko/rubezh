@@ -172,6 +172,8 @@ export const BASE_EN: Dict<typeof BASE_UK> = {
   'forge.group.gear': 'Gear',
   'forge.group.weapons': 'Weapons',
   'forge.group.mods': 'Mods',
+  'forge.sec.squad': 'Squad', // п65.3 (ADR-0325 п. 3–4): вкладки «Кузні» — загін і перехоплювач
+  'forge.sec.fighter': 'Interceptor',
   'forge.notResearched': 'not researched',
   'forge.stock': ' · have {n}',
   'forge.stockShort': ' · ×{n}',

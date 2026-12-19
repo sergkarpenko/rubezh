@@ -177,6 +177,8 @@ export const BASE_UK = {
   'forge.group.gear': 'Спорядження',
   'forge.group.weapons': 'Зброя',
   'forge.group.mods': 'Модулі',
+  'forge.sec.squad': 'Загін', // п65.3 (ADR-0325 п. 3–4): вкладки «Кузні» — загін і перехоплювач
+  'forge.sec.fighter': 'Перехоплювач',
   'forge.notResearched': 'не досліджено',
   'forge.stock': ' · є {n}',
   'forge.stockShort': ' · ×{n}',

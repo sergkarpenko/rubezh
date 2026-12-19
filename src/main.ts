@@ -694,7 +694,7 @@ const panels = createPanels({
   // дотику) і підсвітка кнопок замовлення перехоплювача
   openForge: () => {
     if (!(app.geoTabs?.on() ?? false)) app.baseView?.setMode('base');
-    app.baseView?.openRoom('forge');
+    app.baseView?.openRoom('forge', 'interceptor'); // п65.3 (ADR-0325): вкладка «Перехоплювач»
     showStepTarget({ selector: '#btn-order-interceptor' }, (target) => app.geoTabs?.reveal(target));
   },
 });
