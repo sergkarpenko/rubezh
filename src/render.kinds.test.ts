@@ -41,6 +41,7 @@ import {
   atlasRowOf,
   drawLair,
   drawMissionObject,
+  drawShardOnCell,
   initMissionObjects,
   BEYOND_WALL_COLS,
   INCIDENT_ICON,
@@ -637,10 +638,10 @@ describe('render.kinds: render.p29-6', () => {
   afterEach(noObjects);
 
   describe('п29.6: свої кадри й бюсти нових типів', () => {
-    it('кожен тип — свій ряд атласа (5–11 після чинних), вигляд — свій (LOOK_AS), розмір атласа 672 × 1440', () => {
+    it('кожен тип — свій ряд атласа (5–11 після чинних), вигляд — свій (LOOK_AS), розмір атласа 672 × 1536', () => {
       // п30.9 (ADR-0254): Аватар Голосу — свій ряд 11 (до п30.9 — вигляд Вартового)
-      // п63.2 (ADR-0323 п. 18): «Мерехтун» до п63.4 — вигляд привида (LOOK_AS), свого ряду ще немає
-      expect([LOOK_AS.blinker, atlasRowOf('blinker')]).toEqual(['shadow', ATLAS_ROW.shadow]);
+      // п63.4 (Т.617, ADR-0323 п. 7): «Мерехтун» — свій ряд 15 і свій вигляд (до п63.4 — кадри привида)
+      expect([LOOK_AS.blinker, atlasRowOf('blinker')]).toEqual(['blinker', 15]);
       const kinds: EnemyKind[] = [...ENEMY_ORDER.filter((k) => k !== 'blinker'), 'queen', 'warden', 'avatar'];
       expect(BOSS_KINDS).toEqual(['queen', 'warden', 'avatar']);
       expect([LOOK_AS.avatar, atlasRowOf('avatar')]).toEqual(['avatar', 11]);
@@ -649,13 +650,13 @@ describe('render.kinds: render.p29-6', () => {
       expect(kinds.map((k) => LOOK_AS[k])).toEqual(kinds);
       expect(kinds.map((k) => atlasRowOf(k))).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
       expect(atlasRowOf(undefined)).toBe(ATLAS_ROW.demon);
-      expect([UNIT_ATLAS_W, UNIT_ATLAS_H]).toEqual([672, 1440]); // п31.5 (Т.330): ряд 12 — цивільний; п31.6 (Т.331): ряд 13 — техномант; п36.8: ряд 14 — культист
+      expect([UNIT_ATLAS_W, UNIT_ATLAS_H]).toEqual([672, 1536]); // п31.5 (Т.330): ряд 12 — цивільний; п31.6 (Т.331): ряд 13 — техномант; п36.8: ряд 14 — культист; п63.4: ряд 15 — Мерехтун
     });
 
     it('ряди бюстів — ENEMY_ORDER, далі боси; якір дула є в кожного нового типу', () => {
-      // п63.2 (ADR-0323 п. 18): явний перелік — «Мерехтун» у кінці ENEMY_ORDER рядів не зсуває (свій ряд — п63.4)
-      expect(FACE_ORDER).toEqual([...ENEMY_ORDER.filter((k) => k !== 'blinker'), 'queen', 'warden', 'avatar', 'cultist']); // п30.9: бюст Аватара — ряд 10; п36.8: культиста — 11
-      for (const k of ['swarm', 'bomber', 'shadow', 'caster', 'queen', 'warden', 'avatar', 'cultist'] as const) {
+      // п63.2 (ADR-0323 п. 18): явний перелік — «Мерехтун» у кінці ENEMY_ORDER рядів не зсуває; п63.4 (Т.617): його бюст — ряд 12
+      expect(FACE_ORDER).toEqual([...ENEMY_ORDER.filter((k) => k !== 'blinker'), 'queen', 'warden', 'avatar', 'cultist', 'blinker']); // п30.9: бюст Аватара — ряд 10; п36.8: культиста — 11
+      for (const k of ['swarm', 'bomber', 'shadow', 'caster', 'queen', 'warden', 'avatar', 'cultist', 'blinker'] as const) {
         const m = MUZZLE_ANCHOR[k];
         expect(m.x).toBeGreaterThanOrEqual(0);
         expect(m.x).toBeLessThan(48); // натив ворога — ліворуч: дуло в лівій половині кадру
@@ -717,6 +718,36 @@ describe('render.kinds: render.p29-6', () => {
       const l = ctxRec();
       drawLair(l.ctx, { x: 17, y: 17 }, 40);
       expect(drawn(l.calls)[0]!.slice(1, 3)).toEqual([MISSION_OBJECT_COL.lair * 96, 0]);
+    });
+
+    it('п63.4 (Т.617, ADR-0323 п. 7): уламок на клітинці й над носієм — кадри аркуша; без аркуша — ромб кодом', () => {
+      expect(MISSION_OBJECT_COL).toMatchObject({ shard: 8, shardLoose: 9 });
+      const v = {
+        cx: 100,
+        cy: 100,
+        r: 8,
+        maxHp: 8,
+        selected: false,
+        overwatch: false,
+        side: 'player' as const,
+        figure: 'generator' as const,
+        hp: 8,
+        shard: true,
+      }; // фігура з аркуша — без піксельного рушія (порядок shuffle)
+      const codeCell = ctxRec();
+      drawShardOnCell(codeCell.ctx, { x: 2, y: 3 }, 40);
+      expect(drawn(codeCell.calls)).toEqual([]);
+      expect(codeCell.calls.map((c) => c.m)).toContain('lineTo');
+      withObjects();
+      const cell = ctxRec();
+      drawShardOnCell(cell.ctx, { x: 2, y: 3 }, 40);
+      expect(drawn(cell.calls).map((a) => a.slice(1, 3))).toEqual([[MISSION_OBJECT_COL.shard * 96, 0]]);
+      const carrier = ctxRec();
+      drawUnitSprite(carrier.ctx, v);
+      expect(drawn(carrier.calls).map((a) => a[1])).toContain(MISSION_OBJECT_COL.shardLoose * 96);
+      const fallen = ctxRec();
+      drawUnitSprite(fallen.ctx, { ...v, hp: 0 });
+      expect(drawn(fallen.calls).map((a) => a[1])).not.toContain(MISSION_OBJECT_COL.shardLoose * 96);
     });
   });
 

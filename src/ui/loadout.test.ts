@@ -396,14 +396,13 @@ describe('п29.10: модуль, броня, шашка й глушник у в�
 
 // п35.3 (Т.360, ADR-0268 п. 3; рішення власника «А · схвалюю»): смуга брифінгу — сцена типу місії, назва й район
 describe('смуга брифінгу (п35.3)', () => {
-  it('у кожного з 18 типів місій є файл сцени; кожен тип інциденту має свою сцену', () => {
-    // п36.8 (Т.374): «Обряд» і «Зірвати ритуал»; п40.4 (Т.403): облога; п51.4 (Т.489): «Кур'єр Розриву»
-    expect(MISSION_SCENE_IDS).toHaveLength(18);
+  it('у кожного з 19 типів місій є файл сцени; кожен тип інциденту має свою сцену', () => {
+    // п36.8 (Т.374): «Обряд» і «Зірвати ритуал»; п40.4 (Т.403): облога; п51.4 (Т.489): «Кур'єр Розриву»; п63.4 (Т.617): «Уламок Розриву»
+    expect(MISSION_SCENE_IDS).toHaveLength(19);
     for (const id of MISSION_SCENE_IDS) expect(missionSceneUrl(id), id).not.toBeNull();
-    // п63.2 (Т.615): «Уламок Розриву» до п63.4 — сцена «Кур'єра» (своя сцена Gemini — п63.4)
-    const own = INCIDENT_TYPES.filter((t) => t !== 'уламок');
-    expect(new Set(own.map((t) => INCIDENT_SCENE[t])).size).toBe(own.length);
+    expect(new Set(INCIDENT_TYPES.map((t) => INCIDENT_SCENE[t])).size).toBe(INCIDENT_TYPES.length);
     expect(INCIDENT_SCENE["кур'єр"]).toBe('inc-courier');
+    expect(INCIDENT_SCENE['уламок']).toBe('inc-shard');
   });
 
   it('п42.7 (Т.423): премія зонда — за типом і пресетом, як missionBonus; в інших місій премії в смузі немає', () => {

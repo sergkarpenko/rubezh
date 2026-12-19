@@ -1726,7 +1726,7 @@ export const ENEMY_LOOK: Record<EnemyKind, { ring: string }> = {
   warden: { ring: '#ffd23f' },
   avatar: { ring: '#ffd23f' }, // п30.8 (ADR-0253): третій бос — те саме золото
   cultist: { ring: '#9b5cff' }, // п36.7 (ADR-0270 п. 8): фіолет культу
-  blinker: { ring: '#7a6cff' }, // п63.2 (ADR-0323 п. 18): тимчасово — як привид (LOOK_AS), свій колір — п63.4
+  blinker: { ring: '#3ec5ff' }, // п63.4 (Т.617, ADR-0323 п. 7): блакить розряду — між бірюзою ока й синім бійця
 };
 // п29.5 (ADR-0239): рамка боса на полі — подвійне кільце кольору боса (до аркушів п29.6)
 export const BOSS_FRAME = '#ffd23f';
@@ -1745,13 +1745,14 @@ export const LOOK_AS: Readonly<Record<EnemyKind, EnemyKind>> = {
   queen: 'queen',
   warden: 'warden',
   avatar: 'avatar', // п30.9 (ADR-0254): свої кадри й бюст (до п30.9 — Вартового, ADR-0253)
-  blinker: 'shadow', // п63.2 (ADR-0323 п. 18): тимчасово — вигляд привида; свої кадри й бюст — п63.4
+  blinker: 'blinker', // п63.4 (Т.617, ADR-0323 п. 7): свої кадри й бюст з аркушів Gemini (до п63.4 — привида)
   cultist: 'cultist', // п36.8 (Т.374, ADR-0270 п. 7): свої кадри й бюст з аркушів Gemini (до п36.8 — привида)
 };
 // п29.6 (ADR-0240): ряд бюста ворога (assets/enemy-portraits.png) — порядок ENEMY_ORDER, далі боси
 // п30.9 (ADR-0254): ряд 10 — бюст Аватара Голосу (явний перелік, урок 294 (е))
 // п36.8 (Т.374): ряд 11 — бюст «Культиста»
-// п63.2 (ADR-0323 п. 18): явний перелік — «Мерехтун» у кінці ENEMY_ORDER не зсуває ряди босів і культиста; ряд — п63.4
+// п63.2 (ADR-0323 п. 18): явний перелік — «Мерехтун» у кінці ENEMY_ORDER не зсуває ряди босів і культиста;
+// п63.4 (Т.617): ряд 12 — бюст «Мерехтуна»
 export const FACE_ORDER: readonly EnemyKind[] = [
   'demon',
   'hound',
@@ -1765,6 +1766,7 @@ export const FACE_ORDER: readonly EnemyKind[] = [
   'warden',
   'avatar',
   'cultist',
+  'blinker',
 ];
 // п29.3: прозорість привида на полі (лише видимого — невидимий не малюється)
 export const SHADOW_ALPHA = 0.6;

@@ -1,0 +1,6 @@
+{
+ "blinker": {"scale": 0.1887, "deathScale": 0.1887, "anchorX": 48, "centred": false, "bbox": [[29, 36, 62, 93], [37, 39, 87, 93], [13, 39, 58, 93], [7, 35, 63, 93], [20, 70, 76, 93]], "muzzle": {"x": 9, "y": 50}, "walkIoU": [0.149, 0.046, 0.193], "aim": {"row": 15, "scale": 0.1774, "anchorX": 48.4, "idleBox": [29, 36, 62, 93], "up": {"scale": 0.1774, "bbox": [18, 20, 63, 93], "muzzle": {"x": 18, "y": 21}, "greenMax": 0}, "down": {"scale": 0.1774, "bbox": [7, 41, 63, 93], "muzzle": {"x": 8, "y": 80}, "greenMax": 0}}},
+ "blinkerBust": {"split": [0, 679], "headTop": 127, "bustH": 590, "centerX": 375, "side": 483, "greenMax": 0},
+ "shard": {"shard": {"scale": 0.0915, "size": [42, 46], "top": 47, "greenMax": 0}, "shardLoose": {"scale": 0.1288, "size": [35, 60], "top": 18, "greenMax": 0}},
+ "scene": {"target": 67.24, "size": [1344, 756], "crop": [0, 3, 1344, 753], "lum": 70.1, "gamma": 1.037}
+}
