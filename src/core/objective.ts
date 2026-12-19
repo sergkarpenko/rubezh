@@ -1,5 +1,5 @@
 // п53.9 (Т.511; звіт архітектури 14.12, п. 5): мета бою — одне розмічене об'єднання замість необов'язкових полів
-// режимів у GameState (rescue, anchor, defense + waves, hold + waves, escort, nest, sabotage, courier, voice). Бій має
+// режимів у GameState (rescue, anchor, defense + waves, hold + waves, escort, nest, sabotage, courier, voice, shard). Бій має
 // одну мету або жодної (`objective` немає — зачистка, як у місії зонда, «Обряді», штурмі бази, «Брамі» й «Серці»);
 // стан «і ескорт, і гніздо водночас» тип не дозволяє. Правила режимів — ті самі інтерфейси з combat.ts; сейв бою не
 // зберігається (ADR-0026), тож формат сейва не змінюється.
@@ -25,7 +25,10 @@ export type BattleObjective =
   // п51.2 (ADR-0291): «Кур'єр Розриву» — кур'єр (`id`) біжить до клітинок розлому `zone`: убитий — перемога, дійшов — поразка
   | { kind: 'courier'; id: string; zone: Vec2[] }
   // п30.8 (ADR-0253): фінал третьої мети — «Хвиля Голосу» Аватара
-  | ({ kind: 'voice' } & VoiceRule);
+  | ({ kind: 'voice' } & VoiceRule)
+  // п63.2 (ADR-0323 п. 5, 14–15): «Уламок Розриву» — уламок на клітинці `pos` (або в носія `carrier`); носій на клітинці
+  // зони висадки `zone` — перемога
+  | { kind: 'shard'; pos: Vec2; zone: Vec2[]; carrier?: string };
 
 export type ObjectiveKind = BattleObjective['kind'];
 export type ObjectiveOf<K extends ObjectiveKind> = Extract<BattleObjective, { kind: K }>;

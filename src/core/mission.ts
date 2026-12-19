@@ -57,7 +57,18 @@ import {
 } from './combat';
 import { findPath, makeTestMap } from './map';
 import { missionTargets, type GeoState, type Probe, type ProbeKind } from './geo';
-import { GOLEM_LIMIT, SWARM_SIZE, cultMix, enemyMix, kindsForThreat, makeEnemies, makeEnemy, swarmCells } from './enemies';
+import {
+  GOLEM_LIMIT,
+  SOLO_KINDS,
+  SWARM_SIZE,
+  cultMix,
+  enemyMix,
+  shardMix,
+  kindsForThreat,
+  makeEnemies,
+  makeEnemy,
+  swarmCells,
+} from './enemies';
 import { applyBroods, missionBrood, type BroodId } from './broods';
 import { regionOf, type RegionId } from './regions';
 import type { IncidentReward, IncidentsState, IncidentType } from './incidents';
@@ -436,8 +447,9 @@ export function waveRule(
       const golems = state.units.filter((u) => u.kind === 'golem').length;
       // п29.2 (ADR-0236 п. 7): зграя в хвилю не йде (одне місце — один юніт поруч із розривом)
       // п29.3 (ADR-0237 п. 8): привид і заклинач у хвилю теж не йдуть (по одному на бій — зі складу місії)
+      // п63.2 (ADR-0323 п. 11): Мерехтун — так само (SOLO_KINDS)
       const pool = kindsForThreat(threat).filter(
-        (kd) => kd !== 'swarm' && kd !== 'shadow' && kd !== 'caster' && (kd !== 'golem' || golems < GOLEM_LIMIT)
+        (kd) => kd !== 'swarm' && !SOLO_KINDS.includes(kd) && (kd !== 'golem' || golems < GOLEM_LIMIT)
       );
       const kind = pool[int(rng, pool.length)];
       const index = state.units.filter((u) => u.side === 'alien' && (u.kind ?? 'demon') === kind).length;
@@ -604,7 +616,8 @@ export function createIncidentMission(
   if (!inc) throw new Error('Місію можна запустити лише з активного інциденту: ' + incidentId);
   const seed = textSeed(incidentId + ':' + geo.minute);
   // п33.4 (ADR-0265 п. 5): «Диверсія» — мапа з чотирма чистими кутами (заряди в трьох), кути загону й ворогів — як досі
-  const { state, aliens } = districtBattle(inc.region, seed, INCIDENT_ALIENS, opts, false, inc.type === 'диверсія');
+  const mix = inc.type === 'уламок' ? 'shard' : 'threat'; // п63.2 (ADR-0323 п. 5): гарантований Мерехтун
+  const { state, aliens } = districtBattle(inc.region, seed, INCIDENT_ALIENS, opts, false, inc.type === 'диверсія', mix);
   if (inc.type === 'порятунок') {
     state.units.push(...CIVILIAN_SPAWN.map((_, i) => makeCivilian(i)));
     state.objective = { kind: 'rescue', need: RESCUE_NEED };
@@ -613,6 +626,7 @@ export function createIncidentMission(
   else if (inc.type === 'гніздо') addNest(state, inc.region, seed, aliens);
   else if (inc.type === 'диверсія') addSabotage(state);
   else if (inc.type === "кур'єр") addCourier(state, seed);
+  else if (inc.type === 'уламок') addShard(state);
   else addAnchor(state, inc.region, seed, aliens);
   // п29.5: матка — понад склад місії; п51.2: кур'єр теж
   const shown = inc.type === 'гніздо' || inc.type === "кур'єр" ? aliens + 1 : aliens;
@@ -837,6 +851,33 @@ function addCourier(state: GameState, seed: number): void {
   state.enemyZone = zone.map((c) => ({ ...c })); // бот загону, поки ворога не видно, іде до розлому (політика — п51.5)
 }
 
+// п63.2 (ADR-0323 п. 5, 14–15; рішення власника «Як радиш · фаза»): «Уламок Розриву» — уламок посеред мапи: найближча до
+// центру (SHARD_CENTER) прохідна вільна клітинка, досяжна з висадки (кільцями Чебишева, у кільці — рядками згори вниз,
+// зліва направо; без кидків RNG). Зона доставки — зона висадки загону (evacZone). Склад — shardMix (districtBattle).
+export const SHARD_CENTER: Vec2 = { x: 10, y: 10 };
+function shardStart(state: GameState): Vec2 {
+  const { map } = state;
+  const ok = (c: Vec2): boolean =>
+    isInside(map, c) && !isImpassable(map, c) && unitAt(state, c) === undefined && reachable(map, SQUAD_SPAWN[0], [c]);
+  if (ok(SHARD_CENTER)) return { ...SHARD_CENTER };
+  // ADR-0320: межа — розмір мапи (кільце r охоплює всю мапу не пізніше max(width, height))
+  for (let r = 1; r <= Math.max(map.width, map.height); r++)
+    for (let dy = -r; dy <= r; dy++)
+      for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const c = { x: SHARD_CENTER.x + dx, y: SHARD_CENTER.y + dy };
+        if (ok(c)) return c;
+      }
+  throw new Error('Немає клітинки для уламка');
+}
+
+function addShard(state: GameState): void {
+  const pos = shardStart(state);
+  const zone = (state.evacZone ?? []).map((c) => ({ ...c }));
+  state.objective = { kind: 'shard', pos, zone };
+  state.enemyZone = [{ ...pos }]; // бот загону, поки ворога не видно, іде до уламка (політика — п63.5)
+}
+
 // п27.4 (ADR-0223): якір у бою — спільний для інциденту «Якір» і печаті другої мети (той самий бій «Якоря»).
 function addAnchor(state: GameState, region: RegionId, seed: number, aliens: number): void {
   state.units.push(makeAnchor());
@@ -873,7 +914,7 @@ export function createSealMission(geo: GeoState, region: RegionId, opts: CreateM
 // у місії зонда. Сід — FNV-1a('обряд:' + район + ':' + хвилина запуску). Не змінює ні geo, ні стан «Зради».
 export function createRiteMission(geo: GeoState, region: RegionId, opts: CreateMissionOptions = {}): Mission {
   const seed = textSeed('обряд:' + region + ':' + geo.minute);
-  const { state, aliens } = districtBattle(region, seed, INCIDENT_ALIENS, opts, false, false, true);
+  const { state, aliens } = districtBattle(region, seed, INCIDENT_ALIENS, opts, false, false, 'cult');
   return { briefing: { probeId: 'обряд', kind: 'збирач', op: 'обряд', region, aliens, minute: geo.minute }, state };
 }
 
@@ -903,7 +944,7 @@ export function ritualEnemies(preset?: DifficultyPreset): number {
 }
 export function createRitualMission(geo: GeoState, region: RegionId, turns: number, opts: CreateMissionOptions = {}): Mission {
   const seed = textSeed('ритуал:' + region + ':' + geo.minute);
-  const { state, aliens } = districtBattle(region, seed, ritualEnemies(opts.preset), opts, false, true, true);
+  const { state, aliens } = districtBattle(region, seed, ritualEnemies(opts.preset), opts, false, true, 'cult');
   const circles = sabotageCharges();
   state.objective = { kind: 'sabotage', charges: circles, planted: circles.map(() => false), fuse: 0, ritual: turns };
   delete state.evacZone;
@@ -920,7 +961,9 @@ function districtBattle(
   opts: CreateMissionOptions,
   probe = false,
   corners = probe, // п33.4: «Диверсія» — чотири чисті кути без висадки за сідом
-  cult = false // п36.7 (ADR-0270 п. 3): склад культу (cultMix) замість складу за загрозою
+  // п36.7 (ADR-0270 п. 3): 'cult' — склад культу (cultMix) замість складу за загрозою;
+  // п63.2 (ADR-0323 п. 5): 'shard' — склад «Уламка» (shardMix: за загрозою, останнє місце — Мерехтун)
+  mix: 'threat' | 'cult' | 'shard' = 'threat'
 ): { state: GameState; aliens: number } {
   const map = districtMap(region, seed, corners); // п23.3 (ADR-0194): вид мапи — за районом
   const rng = mulberry32(seed);
@@ -939,7 +982,11 @@ function districtBattle(
   const n = baseAliens + extraEnemies(squad.length) + (opts.ngEnemies ?? 0); // п33.2: щабель НГ+
   const zone = toEnemy([...ALIEN_SPAWN, ...ALIEN_EXTRA_CELLS]);
   const aliens: Unit[] = makeEnemies(
-    cult ? cultMix(n, seed) : enemyMix(kindsForThreat(opts.threat ?? 0), n, seed),
+    mix === 'cult'
+      ? cultMix(n, seed)
+      : mix === 'shard'
+        ? shardMix(opts.threat ?? 0, n, seed)
+        : enemyMix(kindsForThreat(opts.threat ?? 0), n, seed),
     withOverflow(
       map,
       zone,
@@ -1004,6 +1051,8 @@ export function missionOutcome(state: GameState): MissionOutcome {
       return sabotageOutcome(state, o);
     case 'courier':
       return courierOutcome(state, o);
+    case 'shard':
+      return shardOutcome(state, o);
     case 'anchor':
     case 'nest': // п29.5 (ADR-0239): матку вбито — охорона не важлива
       if (!getUnit(state, o.id).alive) return 'перемога';
@@ -1063,6 +1112,17 @@ function courierOutcome(state: GameState, c: { id: string; zone: Vec2[] }): Miss
   const k = getUnit(state, c.id);
   if (!k.alive) return 'перемога';
   if (c.zone.some((z) => z.x === k.pos.x && z.y === k.pos.y)) return 'поразка';
+  if (fightersOnField(state) === 0) return squadGone(state);
+  return 'триває';
+}
+
+// п63.2 (ADR-0323 п. 15): «Уламок Розриву» — носій живим на клітинці зони висадки (чи евакуйований з уламком) → перемога,
+// хоч би вороги лишились; усі вороги вбиті — бій триває, поки уламок не донесено (як «Ескорт»); бійців на полі немає →
+// «евакуйовано» чи поразка, як в «Ескорті».
+function shardOutcome(state: GameState, s: ObjectiveOf<'shard'>): MissionOutcome {
+  const c = s.carrier === undefined ? undefined : state.units.find((u) => u.id === s.carrier);
+  if (c?.alive && s.zone.some((z) => z.x === c.pos.x && z.y === c.pos.y)) return 'перемога';
+  if (s.carrier !== undefined && (state.evacuated ?? []).some((u) => u.id === s.carrier)) return 'перемога';
   if (fightersOnField(state) === 0) return squadGone(state);
   return 'триває';
 }

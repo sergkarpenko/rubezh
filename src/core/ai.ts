@@ -55,6 +55,9 @@ import {
   distance,
   hasLineOfSight,
   inView,
+  isImpassable,
+  isInside,
+  unitAt,
   MOVE_AP_PER_CELL,
   moveUnit,
   resolveAttack,
@@ -68,7 +71,7 @@ import {
   type Vec2,
 } from './combat';
 import { findPath, visibleEnemies } from './map';
-import { isBoss } from './enemies';
+import { BLINK_AP, BLINK_RANGE, isBoss } from './enemies';
 import { objectiveOf } from './objective';
 import {
   COVER_SCORE,
@@ -135,7 +138,9 @@ export function aiStep(state: GameState, patrol?: Vec2[]): boolean {
                   ? golemStep(state, u, enemies, patrol)
                   : u.kind === 'eye'
                     ? eyeStep(state, u, enemies, patrol)
-                    : demonStep(state, u, enemies, patrol);
+                    : u.kind === 'blinker' // п63.2 (ADR-0323 п. 2): стрибок у фланг, далі — як демон
+                      ? blinkStep(state, u, enemies) || demonStep(state, u, enemies, patrol)
+                      : demonStep(state, u, enemies, patrol);
     if (acted) return true;
   }
   return false;
@@ -442,6 +447,55 @@ function houndStep(state: GameState, u: Unit, enemies: Unit[], patrol?: Vec2[]):
     return true;
   }
   return false;
+}
+
+// п63.2 (ADR-0323 п. 2, 9–10, 19): стрибок Мерехтуна — раз на свій хід, за BLINK_AP, лише коли видно бійця (туман
+// чесний), Мерехтун не поранений (поранений — відступ демона) і лишається AP на найдешевший постріл. Ціль — найближчий
+// видимий боєць; стрибок — лише якщо з клітинки юніта ціль ще не відкрита (у дальності, на лінії вогню й без укриття).
+// Клітинка — у межах BLINK_RANGE (Чебишев) крізь стіни й юнітів: у межах мапи, прохідна, вільна, з неї ціль відкрита
+// (з `state.flankCover` — лише з власним укриттям від видимих бійців, як фланг ADR-0218); найкраща — краще власне
+// укриття, далі — ближча до Мерехтуна, далі — порядок рядків. Перенесення — не рух: дозор не стріляє (ADR-0323 п. 9),
+// подія `blink` (звідки й куди) — для туману й анімації. RNG не викликається.
+function blinkedThisTurn(state: GameState, u: Unit): boolean {
+  for (let i = state.log.length - 1; i >= 0; i--) {
+    const e = state.log[i];
+    if (e.type === 'turn') return false;
+    if (e.type === 'blink' && e.unitId === u.id) return true;
+  }
+  return false;
+}
+
+function blinkStep(state: GameState, u: Unit, enemies: Unit[]): boolean {
+  if (enemies.length === 0 || u.retreat === 'on' || u.hp <= u.maxHp * RETREAT_HP) return false;
+  if (u.ap < BLINK_AP + cheapestShotAp(u.weapon) || blinkedThisTurn(state, u)) return false;
+  const target = nearestEnemy(u, enemies);
+  const exposed = (p: Vec2): boolean =>
+    distance(p, target.pos) <= u.weapon.range &&
+    hasLineOfSight(state, p, target.pos, u.side, u.pos) &&
+    coverOf(state.map, target.pos, p) === 'none';
+  if (exposed(u.pos)) return false;
+  let best: Vec2 | null = null;
+  let bestKey: number[] = [];
+  // ADR-0320: межа — квадрат (2·BLINK_RANGE + 1)² клітинок
+  for (let dy = -BLINK_RANGE; dy <= BLINK_RANGE; dy++)
+    for (let dx = -BLINK_RANGE; dx <= BLINK_RANGE; dx++) {
+      const c = { x: u.pos.x + dx, y: u.pos.y + dy };
+      if ((dx === 0 && dy === 0) || !isInside(state.map, c) || isImpassable(state.map, c) || unitAt(state, c)) continue;
+      if (!exposed(c)) continue;
+      const k = [coverRank(state, u, c, enemies), -distance(u.pos, c)];
+      if (state.flankCover && k[0] === COVER_SCORE.none) continue;
+      if (best === null || better(k, bestKey)) {
+        best = c;
+        bestKey = k;
+      }
+    }
+  if (best === null) return false;
+  const from = { ...u.pos };
+  u.pos = best;
+  u.ap -= BLINK_AP;
+  u.overwatch = false;
+  state.log.push({ type: 'blink', unitId: u.id, from, to: { ...best } });
+  return true;
 }
 
 // п51.2 (ADR-0291): кур'єр «Кур'єра Розриву» — не атакує, не стає в дозор, не відступає; щохід ворогів іде на всі AP

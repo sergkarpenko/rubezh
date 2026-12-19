@@ -175,6 +175,7 @@ export const PEOPLE_DE: Readonly<Record<keyof typeof PEOPLE_UK, readonly string[
   'enemy.bomber': ['Lunte', 'Zünder', 'Grollen', 'Knister', 'Zischer', 'Paffer', 'Schlacke', 'Wumms'],
   'enemy.shadow': ['Raschel', 'Dunkel', 'Wisper', 'Stille', 'Zwielicht', 'Dunst', 'Hauch', 'Nachhall'],
   'enemy.caster': ['Arkan', 'Murmler', 'Hexer', 'Runenritzer', 'Seher', 'Zeichen', 'Singsang', 'Zauber'],
+  'enemy.blinker': ['Blim'], // п63.2: тимчасово; імена — картка п63.3
   'enemy.cultist': ['Asche', 'Rauch', 'Qualm', 'Ruß', 'Moder', 'Finsternis', 'Staub', 'Smog'],
   champion: ['Skvern', 'Grimkhar', 'Velzah', 'Targul', 'Shraks', 'Morokh', 'Kzart', 'Ulgar'],
 };

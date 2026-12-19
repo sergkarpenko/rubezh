@@ -11,7 +11,6 @@ import type { BroodId } from './broods';
 import { CANVAS_PALETTES, type CanvasPalette } from './canvas-palette';
 import { JAM_RADIUS, VISION_RANGE, distance, lineCells, type GameEvent, type Side, type Unit, type Vec2 } from './combat';
 import type { EnemyKind } from './enemies';
-import { ENEMY_ORDER } from './enemies';
 import { TECH_ID } from './mission';
 // П14.5: розкладка геосцени 16×8 і хвіст перехоплення читають розміри світу та
 // події журналу з geo.ts (лише типи/константи — ядро не змінюється, ADR-0002).
@@ -1703,6 +1702,7 @@ export const ENEMY_LOOK: Record<EnemyKind, { ring: string }> = {
   warden: { ring: '#ffd23f' },
   avatar: { ring: '#ffd23f' }, // п30.8 (ADR-0253): третій бос — те саме золото
   cultist: { ring: '#9b5cff' }, // п36.7 (ADR-0270 п. 8): фіолет культу
+  blinker: { ring: '#7a6cff' }, // п63.2 (ADR-0323 п. 18): тимчасово — як привид (LOOK_AS), свій колір — п63.4
 };
 // п29.5 (ADR-0239): рамка боса на полі — подвійне кільце кольору боса (до аркушів п29.6)
 export const BOSS_FRAME = '#ffd23f';
@@ -1721,12 +1721,27 @@ export const LOOK_AS: Readonly<Record<EnemyKind, EnemyKind>> = {
   queen: 'queen',
   warden: 'warden',
   avatar: 'avatar', // п30.9 (ADR-0254): свої кадри й бюст (до п30.9 — Вартового, ADR-0253)
+  blinker: 'shadow', // п63.2 (ADR-0323 п. 18): тимчасово — вигляд привида; свої кадри й бюст — п63.4
   cultist: 'cultist', // п36.8 (Т.374, ADR-0270 п. 7): свої кадри й бюст з аркушів Gemini (до п36.8 — привида)
 };
 // п29.6 (ADR-0240): ряд бюста ворога (assets/enemy-portraits.png) — порядок ENEMY_ORDER, далі боси
 // п30.9 (ADR-0254): ряд 10 — бюст Аватара Голосу (явний перелік, урок 294 (е))
 // п36.8 (Т.374): ряд 11 — бюст «Культиста»
-export const FACE_ORDER: readonly EnemyKind[] = [...ENEMY_ORDER, 'queen', 'warden', 'avatar', 'cultist'];
+// п63.2 (ADR-0323 п. 18): явний перелік — «Мерехтун» у кінці ENEMY_ORDER не зсуває ряди босів і культиста; ряд — п63.4
+export const FACE_ORDER: readonly EnemyKind[] = [
+  'demon',
+  'hound',
+  'golem',
+  'eye',
+  'swarm',
+  'bomber',
+  'shadow',
+  'caster',
+  'queen',
+  'warden',
+  'avatar',
+  'cultist',
+];
 // п29.3: прозорість привида на полі (лише видимого — невидимий не малюється)
 export const SHADOW_ALPHA = 0.6;
 export const HELMET_SHAPES = 3;

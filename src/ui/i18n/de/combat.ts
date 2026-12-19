@@ -85,6 +85,7 @@ export const COMBAT_DE: Dict<typeof COMBAT_UK> = {
   'res.inc.nest': 'NEST ZERSTÖRT ✓',
   'res.inc.sabotage': 'SABOTAGE AUSGEFÜHRT ✓',
   'res.inc.courier': 'KURIER ZERSTÖRT ✓',
+  'res.inc.shard': 'SPLITTER GEBORGEN ✓', // п63.2: тимчасово, текст — картка п63.3
   'res.inc.evac': 'TRUPP EVAKUIERT — Zwischenfall ausgelassen',
   'res.inc.lose': 'ZWISCHENFALL GESCHEITERT ✗ — Vertrauen des Bezirks −{n}',
   'res.probe.win': {

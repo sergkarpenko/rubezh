@@ -23,8 +23,10 @@ import { REGION_GRID_H, REGION_GRID_W, REGION_IDS, REGION_OF, type RegionId, typ
 // п51.2 (ADR-0291; рішення власника «Кур'єр Розриву · фаза»): «Кур'єр Розриву» — сьомий тип, від загрози COURIER_THREAT,
 // у кінці переліку, за courierAllowed. Без «Кур'єра» кидки й типи — байт-у-байт як до п51.2 (новий тип — лише ще один
 // елемент переліку типів першого кидка, нових викликів rng() немає).
-export type IncidentType = 'порятунок' | 'якір' | 'оборона' | 'ескорт' | 'гніздо' | 'диверсія' | "кур'єр";
-export const INCIDENT_TYPES: readonly IncidentType[] = ['порятунок', 'якір', 'оборона', 'ескорт', 'гніздо', 'диверсія', "кур'єр"];
+// п63.2 (ADR-0323 п. 5, 13; рішення власника «Як радиш · фаза»): «Уламок Розриву» — восьмий тип, від загрози SHARD_THREAT,
+// у кінці переліку, за shardAllowed; парним не буває. Без «Уламка» кидки й типи — байт-у-байт як до п63.2.
+export type IncidentType = 'порятунок' | 'якір' | 'оборона' | 'ескорт' | 'гніздо' | 'диверсія' | "кур'єр" | 'уламок';
+export const INCIDENT_TYPES: readonly IncidentType[] = ['порятунок', 'якір', 'оборона', 'ескорт', 'гніздо', 'диверсія', "кур'єр", 'уламок'];
 export const NEST_THREAT = 17;
 export const NEST_GAP_DAYS = 3;
 export const SABOTAGE_THREAT = 20;
@@ -34,6 +36,9 @@ export const SABOTAGE_IN_PLAY = true;
 export const COURIER_THREAT = 25; // п51.2 (ADR-0291): кандидат, підбирає probe п51.5
 // п51.2: прапорець «Кур'єра» в кампанії; п51.3 (Т.488): назва, брифінг, розлом і руна на полі є — увімкнено.
 export const COURIER_IN_PLAY = true;
+export const SHARD_THREAT = 28; // п63.2 (ADR-0323 п. 5)
+// п63.2: прапорець «Уламка» в кампанії — вимкнено, доки немає назви, брифінгу й уламка на полі (п63.3, як COURIER_IN_PLAY).
+export const SHARD_IN_PLAY = false;
 const BASE_TYPES = 4; // «Порятунок», «Якір», «Оборона», «Ескорт» — завжди
 
 export const INCIDENT_CHANCE = 0.5; // імовірність появи на межі доби (кандидат)
@@ -152,12 +157,18 @@ export function courierAllowed(threat: number, on = COURIER_IN_PLAY): boolean {
   return on && threat >= COURIER_THREAT;
 }
 
+// Чи може доба дати «Уламок Розриву» (п63.2): загроза з порога; on — прапорець кампанії (SHARD_IN_PLAY).
+export function shardAllowed(threat: number, on = SHARD_IN_PLAY): boolean {
+  return on && threat >= SHARD_THREAT;
+}
+
 // Розіграш доби: null — інциденту немає. Порядок кидків фіксований: шанс → район → клітинка → тип;
 // райони — з тих, що не вийшли (порядок REGION_IDS). п29.5: nest — «Гніздо» дозволено (п'ять типів замість чотирьох).
 // п30.4 (ADR-0249): pair — пара дозволена (активних немає); кидки пари — після кидків першого (перший інцидент доби той
 // самий, що й без пари): шанс пари → район з інших, що не вийшли → клітинка → тип з перших чотирьох (без «Гнізда»).
 // п33.4: sabotage — «Диверсія» дозволена; парний інцидент «Диверсією» не буває (як і «Гніздом»).
 // п51.2: courier — «Кур'єр Розриву» дозволений; парним теж не буває.
+// п63.2: shard — «Уламок Розриву» дозволений; парним теж не буває.
 export function rollIncident(
   seed: number,
   day: number,
@@ -165,7 +176,8 @@ export function rollIncident(
   nest = false,
   pair = false,
   sabotage = false,
-  courier = false
+  courier = false,
+  shard = false
 ): (IncidentRoll & { second?: IncidentRoll }) | null {
   const rng = mulberry32(incidentSeed(seed, day));
   if (rng() >= INCIDENT_CHANCE) return null;
@@ -177,6 +189,7 @@ export function rollIncident(
     ...(nest ? (['гніздо'] as const) : []),
     ...(sabotage ? (['диверсія'] as const) : []),
     ...(courier ? (["кур'єр"] as const) : []),
+    ...(shard ? (['уламок'] as const) : []),
   ];
   const first = rollOne(rng, open, types);
   const rest = open.filter((id) => id !== first.region);
@@ -198,6 +211,7 @@ function rollOne(rng: () => number, open: RegionId[], types: readonly IncidentTy
 // п29.5: threat — загроза кампанії («Гніздо» — з NEST_THREAT); без поля — 0.
 // п33.4: sabotageOn — «Диверсія» в грі (типово SABOTAGE_IN_PLAY; тести вмикають явно).
 // п51.2: courierOn — «Кур'єр Розриву» в грі (типово COURIER_IN_PLAY; тести вмикають явно).
+// п63.2: shardOn — «Уламок Розриву» в грі (типово SHARD_IN_PLAY; тести вмикають явно).
 export function incidentsTick(
   state: IncidentsState,
   log: GeoEvent[],
@@ -207,7 +221,8 @@ export function incidentsTick(
   day: number,
   threat = 0,
   sabotageOn = SABOTAGE_IN_PLAY,
-  courierOn = COURIER_IN_PLAY
+  courierOn = COURIER_IN_PLAY,
+  shardOn = SHARD_IN_PLAY
 ): void {
   for (const inc of [...state.list]) {
     if (minute < inc.expiresAt) continue;
@@ -224,7 +239,8 @@ export function incidentsTick(
       nestAllowed(state, threat, state.day),
       state.list.length === 0,
       sabotageAllowed(threat, sabotageOn),
-      courierAllowed(threat, courierOn)
+      courierAllowed(threat, courierOn),
+      shardAllowed(threat, shardOn)
     );
     if (roll === null) continue;
     if (roll.type === 'гніздо') state.nestDay = state.day;

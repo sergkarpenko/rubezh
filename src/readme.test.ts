@@ -87,7 +87,7 @@ const word = (n: number): string => {
 describe('Т.313: числа Фази 29 у README.md — числа ядра', () => {
   it('пороги загрози нових істот і перелік типів', () => {
     // Як README називає тип у переліку порогів (демон — з початку, без порогу).
-    const label: Readonly<Record<Exclude<EnemyKind, 'demon' | 'queen' | 'warden' | 'avatar' | 'cultist'>, string>> = {
+    const label: Readonly<Record<Exclude<EnemyKind, 'demon' | 'queen' | 'warden' | 'avatar' | 'cultist' | 'blinker'>, string>> = {
       hound: 'гончак',
       golem: 'паровий латунний голем',
       eye: 'око',
@@ -96,12 +96,14 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
       shadow: 'привид',
       caster: 'заклинач',
     };
-    expect(ENEMY_ORDER[0]).toBe('demon');
+    // п63.2 (Т.615): «Мерехтун» у README — разом з релізом п63.7 (ADR-0323)
+    const order = ENEMY_ORDER.filter((k) => k !== 'blinker');
+    expect(order[0]).toBe('demon');
     expect(ENEMY_KINDS.demon.fromThreat).toBe(0);
-    for (const k of ENEMY_ORDER.slice(1)) {
+    for (const k of order.slice(1)) {
       expect(readme, k).toContain(' ' + ENEMY_KINDS[k].fromThreat + ' — ' + label[k as keyof typeof label]);
     }
-    expect(readme).toContain('Вороги — ' + word(ENEMY_ORDER.length) + ' типів');
+    expect(readme).toContain('Вороги — ' + word(order.length) + ' типів');
     // Аудит PR #635 (С1): голем стоїть у тому самому переліку — броня і ліміт на місію теж з ядра
     const g = ENEMY_KINDS.golem.armor;
     expect(GOLEM_LIMIT).toBe(1); // «не більше одного» — словом
@@ -114,7 +116,7 @@ describe('Т.313: числа Фази 29 у README.md — числа ядра', 
     );
     expect(SWARM_LIMIT).toBe(1);
     expect(readme).toContain('на одне місце складу, одна в складі бою');
-    expect(SOLO_KINDS).toEqual(['shadow', 'caster']);
+    expect(SOLO_KINDS).toEqual(['shadow', 'caster', 'blinker']);
     expect(readme).toContain('привид і заклинач — по одному на бій');
   });
 

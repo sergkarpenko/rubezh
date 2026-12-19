@@ -67,6 +67,7 @@ export const CATALOG_EN: Dict<typeof CATALOG_UK> = {
   'enemy.warden': 'Warden',
   'enemy.avatar': 'Avatar',
   'enemy.cultist': 'Cultist',
+  'enemy.blinker': 'Blinker', // п63.2 (ADR-0323 п. 6)
   'spec.researcher': 'Researcher',
   'spec.alchemist': 'Alchemist',
   'spec.mechanic': 'Mechanic',
@@ -102,6 +103,7 @@ export const CATALOG_EN: Dict<typeof CATALOG_UK> = {
   'eweapon.warden': 'Heart Beam',
   'eweapon.avatar': 'Voice Beam',
   'eweapon.cultist': 'Rod',
+  'eweapon.blinker': 'Arc', // п63.2: тимчасово; назва — картка п63.3
   'boss.queen': 'Brood Queen',
   'boss.warden': 'Heart Warden',
   'boss.avatar': 'Avatar of the Voice',
