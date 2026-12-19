@@ -298,6 +298,16 @@ function describeScenario(name: string, fn: (step: Step) => void): void {
 const scoreTilesLabel = (id: string): string =>
   [...document.getElementById(id)!.querySelectorAll('.score-tile')].map((t) => t.getAttribute('aria-label')).join(' · ');
 
+// Сейв, метадані якого читаються (слот лишається в переліку й останнім), а розбір партії відмовляє: рішення доктрини є,
+// показана, а її картка ще чекає вибору в черзі (#762). Перевірка формату такого не ловить — лише зібрана партія.
+function unloadable(good: string): unknown {
+  const bad = JSON.parse(good) as { state: { campaign: Record<string, unknown>; story: { seen: string[]; queue: unknown[] } } };
+  bad.state.campaign.doctrine = 'watch';
+  bad.state.story.seen.push('doctrine');
+  bad.state.story.queue.push({ card: 'doctrine', choice: true });
+  return bad;
+}
+
 // Т.107: механізм повтору — окремо від сторінки. У повному прогоні (CI) кроки не повторюються, тож поломку
 // повтору ловить лише цей тест: кроки реєструються у фейковий `register`, і тест запускає їх як поодинці.
 describe('Т.107: scenarioSteps — крок поодинці проганяє попередні', () => {
@@ -1092,8 +1102,7 @@ describePage('панель збереження: 3 слоти, лише на г�
     expect($('start-screen').classList.contains('hidden')).toBe(true);
     exitToStart(false);
     const good = localStorage.getItem('rubezh.save.1') as string;
-    const bad = JSON.parse(good) as { state: { geo: { ufos: unknown } } };
-    bad.state.geo.ufos = [null]; // Т.218: сейв на диску — старі ключі `ufo` // метадані читаються (слот лишається останнім), розбір партії падає
+    const bad = unloadable(good);
     const failures = (): number => ($('log').textContent ?? '').split('✗ Завантаження не вдалось').length - 1;
     const failuresBefore = failures();
     localStorage.setItem('rubezh.save.1', JSON.stringify(bad));
@@ -2891,8 +2900,7 @@ describePage('Т.58: стартовий екран після невдалого
     const good = freshSave();
     exitViaMenu();
     expect(hidden('start-note')).toBe(true);
-    const bad = JSON.parse(good) as { state: { geo: { ufos: unknown } } };
-    bad.state.geo.ufos = [null]; // Т.218: сейв на диску — старі ключі `ufo` // метадані читаються (слот лишається останнім), розбір партії падає
+    const bad = unloadable(good);
     localStorage.setItem('rubezh.save.1', JSON.stringify(bad));
     try {
       btn('btn-start-continue').click();
@@ -2920,8 +2928,7 @@ describePage('Т.58: стартовий екран після невдалого
       btn('btn-defeat-exit').click();
       expect(hidden('start-screen')).toBe(false);
       expect(hidden('campaign-defeat')).toBe(true);
-      const bad = JSON.parse(good) as { state: { geo: { ufos: unknown } } };
-      bad.state.geo.ufos = [null]; // Т.218: сейв на диску — старі ключі `ufo`
+      const bad = unloadable(good);
       localStorage.setItem('rubezh.save.1', JSON.stringify(bad));
       btn('btn-start-continue').click();
       expect(hidden('start-note')).toBe(false);
@@ -2945,8 +2952,7 @@ describePage('Т.58: стартовий екран після невдалого
       expect(hidden('start-screen')).toBe(false);
       expect(hidden('campaign-victory')).toBe(true);
       // невдале «Продовжити» перемальовує панелі покинутої партії — екран перемоги не повертається
-      const bad = JSON.parse(good) as { state: { geo: { ufos: unknown } } };
-      bad.state.geo.ufos = [null]; // Т.218: сейв на диску — старі ключі `ufo`
+      const bad = unloadable(good);
       localStorage.setItem('rubezh.save.1', JSON.stringify(bad));
       localStorage.removeItem('rubezh.save.auto'); // Т.361: «Продовжити» — саме зламаний слот 1
       btn('btn-start-continue').click();

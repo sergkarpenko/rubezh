@@ -1,9 +1,11 @@
 // п53.8 (Т.509): перевірка сейва — поля старих форматів до міграцій (checkSource) на межах таблиці версій і одна
 // перевірка чинного формату після міграцій (checkCurrent). Кожен випадок — сейв, що завантажується, і одне псування.
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { INCIDENT_WINDOW_MINUTES } from './incidents';
 import { createRegions, REGION_OF, type RegionId } from './regions';
-import { createParty, deserializeParty, SAVE_VERSION, serializeParty, slotMeta } from './save';
+import { CAMPAIGN_POLICY, simulateParty } from './party-bot';
+import { createParty, deserializeParty, SAVE_VERSION, serializeParty, slotMeta, type Party } from './save';
 
 type J = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- сирий JSON сейва
 
@@ -237,5 +239,86 @@ describe('п53.8: після міграцій — одна перевірка ч
     const v1 = save(1);
     v1.state.roster.soldiers[0].id = 'x1'; // кар'єри v1 виводить крок міграції з id найму
     expect(() => slotMeta(JSON.stringify(v1))).toThrow(ERR + 'ростер');
+  });
+});
+
+// Контракт К6 (docs/design/contracts.md): сейв приходить ззовні (сховище браузера, файл імпорту), тож будь-яке
+// псування дає або партію, або відмову `Error` українською — не `TypeError` посеред розбору. Сейви — нова партія
+// у кожній версії формату (старі розбирають ще й кроки міграції) і партія бота після кількох діб (журнали, наука, Кузня, перехоплення); псування — 1–3 поля, по одному шляху на
+// кожну форму поля (індекс масиву — перший елемент), значення — іншого типу чи видалене.
+describe('контракт К6: пошкоджений сейв — лише відмова українською', () => {
+  type Path = (string | number)[];
+  function shapes(root: unknown): Path[] {
+    const seen = new Set<string>();
+    const out: Path[] = [];
+    const walk = (v: unknown, pre: Path): void => {
+      if (v === null || typeof v !== 'object') return;
+      for (const [k, x] of Array.isArray(v) ? v.slice(0, 1).map((y, i) => [i, y] as const) : Object.entries(v)) {
+        const p = [...pre, k];
+        const shape = p.map((q) => (typeof q === 'number' ? '#' : q)).join('.');
+        if (!seen.has(shape)) out.push(p);
+        seen.add(shape);
+        walk(x, p);
+      }
+    };
+    walk(root, []);
+    return out;
+  }
+  let played = '';
+  simulateParty(7, 'норма', {
+    policy: CAMPAIGN_POLICY,
+    maxDays: 4,
+    incidents: true,
+    onTick: (p) => void (played = serializeParty(p as Party, 'T')),
+  });
+  const bases = [...Array.from({ length: SAVE_VERSION }, (_, i) => save(i + 1)), JSON.parse(played) as J].map((d) => ({
+    d,
+    paths: shapes(d),
+  }));
+  const DEL = Symbol('видалити');
+  const junk = fc.constantFrom<unknown>(DEL, null, -1, 1.5, 'x', true, [], {}, [null], { x: null });
+
+  it('контрприклади: перелік записів без масиву чи з `null` — відмова свого розділу, не TypeError', () => {
+    const cases: [string, (st: J) => void, string][] = [
+      ['журнал перехоплення', (st) => delete st.intercept.log, 'перехоплення'],
+      ['зонд', (st) => (st.geo.ufos = [null]), 'гео-стан'],
+      ['запис журналу геосцени', (st) => st.geo.log.push(7), 'гео-стан'],
+      ['запис журналу економіки', (st) => st.econ.log.push(null), 'економіка'],
+      ['проєкт науки', (st) => (st.research.active = [null]), 'наука'],
+      ['запис журналу науки', (st) => (st.research.log = [null]), 'наука'],
+      ['запис журналу Кузні', (st) => (st.workshop.log = [null]), 'Кузня'],
+    ];
+    for (const [what, spoil, msg] of cases) {
+      const d = save(SAVE_VERSION);
+      spoil(d.state);
+      expect(() => load(d), what).toThrow(ERR + msg);
+    }
+    // у v1 кар'єри виводить крок міграції з полів оперативника — до перевірки чинного формату
+    const v1 = save(1);
+    v1.state.roster.soldiers = [null];
+    expect(() => load(v1)).toThrow(ERR + 'ростер');
+  });
+
+  it('1–3 зіпсовані поля: партія або Error з кирилицею', () => {
+    fc.assert(
+      fc.property(fc.nat(bases.length - 1), fc.array(fc.tuple(fc.nat(), junk), { minLength: 1, maxLength: 3 }), (b, muts) => {
+        const { d: base, paths } = bases[b]!;
+        const d = structuredClone(base);
+        for (const [i, v] of muts) {
+          const p = paths[i % paths.length]!;
+          const parent = p.slice(0, -1).reduce<J | undefined>((o, k) => (o !== null && typeof o === 'object' ? o[k] : undefined), d);
+          if (parent === null || typeof parent !== 'object') continue;
+          if (v === DEL) delete parent[p.at(-1)!];
+          else parent[p.at(-1)!] = structuredClone(v);
+        }
+        try {
+          deserializeParty(JSON.stringify(d));
+        } catch (e) {
+          expect((e as Error).constructor, String(e)).toBe(Error);
+          expect((e as Error).message).toMatch(/^[А-ЯІЇЄҐ][а-яіїєґ’']+ /);
+        }
+      }),
+      { seed: 20261219, numRuns: 1500 }
+    );
   });
 });

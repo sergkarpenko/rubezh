@@ -3,6 +3,7 @@
 // Логіка всіх сценаріїв попередньо перевірена в пісочниці.
 // 2026-10-13: узгоджено з ядром після першого запуску CI (3 тести дозору/атаки).
 
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   ALIEN_CUTTER,
@@ -992,5 +993,23 @@ describe('Т.600: lineCells', () => {
       { x: 3, y: 1 },
       { x: 4, y: 2 },
     ]);
+  });
+});
+
+// Контракт К9 (docs/design/contracts.md): генератор mulberry32 — єдине джерело випадковості ядра; сейв зберігає лише
+// його стан, тож генератор зі збереженого стану мусить продовжити той самий потік, а значення — лишатись у [0, 1).
+describe('контракт К9: mulberry32', () => {
+  it('значення в [0, 1); генератор зі стану продовжує потік байт-у-байт', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: -(2 ** 31), max: 2 ** 32 - 1 }), fc.nat(50), fc.integer({ min: 1, max: 20 }), (seed, skip, n) => {
+        const a = mulberry32(seed);
+        Array.from({ length: skip }, () => a());
+        const b = mulberry32(a.state);
+        const xs = Array.from({ length: n }, () => a());
+        expect(Array.from({ length: n }, () => b())).toEqual(xs);
+        for (const x of xs) expect(x >= 0 && x < 1).toBe(true);
+      }),
+      { seed: 20261219, numRuns: 300 }
+    );
   });
 });
