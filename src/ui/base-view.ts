@@ -606,9 +606,10 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
     const p = party === null ? -1 : party.base.places.findIndex((r) => r?.kind === kind);
     if (p < 0) return false;
     // Т.636: вкладка виробу (модулі й новий перехоплювач — «Перехоплювач») і обраний виріб
-    if (kind === 'forge' && item !== undefined && forgeGroupOf(item) >= 0) {
-      rc.forge.group = forgeGroupOf(item);
-      rc.forge.pick = item;
+    const group = kind === 'forge' && item !== undefined ? forgeGroupOf(item) : -1;
+    if (group >= 0) {
+      rc.forge.group = group;
+      rc.forge.pick = item ?? null;
     }
     // п27.3 (аудит PR #591): «Наступний крок» про лабораторію — вкладка «Протоколи» і перший протокол, який можна почати
     if (kind === 'lab') {

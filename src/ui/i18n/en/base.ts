@@ -185,7 +185,7 @@ export const BASE_EN: Dict<typeof BASE_UK> = {
   'forge.fightersMax': 'Already {n} interceptors including orders',
   'forge.fighterName': 'New interceptor', // Т.636: плитка й опис нового перехоплювача
   'forge.fighterMeta': '{ticks} · have {n} of {max}', // #1057: ціна — на кнопці «Замовити»
-  'forge.fighterHave': '{n} of {max}',
+  'forge.fighterHave': 'have {n} of {max}',
   'forge.inStoreSquad': 'In storage: {n} · issued before a sortie',
   'forge.inStoreFighter': 'In storage: {n} · fitted in the Hangar',
   'forge.hangar': 'Hangar:',

@@ -185,7 +185,7 @@ export const BASE_DE: Dict<typeof BASE_UK> = {
   'forge.fightersMax': 'Schon {n} Abfangjäger samt Bestellungen',
   'forge.fighterName': 'Neuer Abfangjäger', // Т.636: плитка й опис нового перехоплювача
   'forge.fighterMeta': '{ticks} · vorhanden {n} von {max}', // #1057: ціна — на кнопці «Замовити»
-  'forge.fighterHave': '{n} von {max}',
+  'forge.fighterHave': 'vorhanden {n} von {max}',
   'forge.inStoreSquad': 'Im Lager: {n} · Ausgabe vor dem Einsatz',
   'forge.inStoreFighter': 'Im Lager: {n} · Einbau im Hangar',
   'forge.hangar': 'Hangar:',

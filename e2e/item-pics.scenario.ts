@@ -34,12 +34,12 @@ function watchSheets(page: Page): string[] {
   return bad;
 }
 
-async function newGame(page: Page): Promise<void> {
+async function newGame(page: Page, lang = ''): Promise<void> {
   await page.addInitScript(() => {
     localStorage.setItem('rubezh.settings.story', 'off');
     localStorage.setItem('rubezh.settings.tutorial', 'off');
   });
-  await page.goto('./');
+  await page.goto(lang === '' ? './' : './?lang=' + lang);
   const helpClose = page.locator('#btn-help-close');
   if (await helpClose.isVisible()) await helpClose.click();
   await page.locator('#btn-start-new').click();
@@ -82,6 +82,10 @@ const SIZES = [
   { width: 568, height: 320, touch: true },
   { width: 375, height: 667, touch: true },
   { width: 320, height: 568, touch: true },
+  // Т.636: картка «Кузні» з повним складом — ще 1024 × 768, планшет і довгі підписи en / de (лише перший тест)
+  { width: 1024, height: 768, touch: false, lang: 'en', cardsOnly: true },
+  { width: 1194, height: 834, touch: true, lang: 'de', cardsOnly: true },
+  { width: 568, height: 320, touch: true, lang: 'de', cardsOnly: true },
 ] as const;
 
 const ROOMS = [
@@ -91,26 +95,31 @@ const ROOMS = [
 ] as const;
 
 for (const win of SIZES) {
-  const label = `${win.width} × ${win.height}`;
+  const lang = 'lang' in win ? win.lang : '';
+  const label = `${win.width} × ${win.height}${lang === '' ? '' : ' ' + lang}`;
   test.describe(`п44.5: картинки предметів — ${label}`, () => {
     test.use({ hasTouch: win.touch, isMobile: win.touch, viewport: { width: win.width, height: win.height } });
 
     test(`картки з повним складом: ширина, картинки, висота — ${label}`, async ({ page }) => {
       const errors = watchErrors(page);
       const bad = watchSheets(page);
-      await newGame(page);
+      await newGame(page, lang);
       await editSave(page, fillParty);
-      await page.locator(win.touch ? '#geo-tab-base' : '#geo-view-base').click();
+      // Т.636: планшет 1194 × 834 — без вкладок геосцени, база — кнопкою, як з мишею
+      const baseTab = page.locator('#geo-tab-base');
+      await ((await baseTab.isVisible()) ? baseTab : page.locator('#geo-view-base')).click();
       const tap = async (sel: string): Promise<void> => void (await (win.touch ? page.locator(sel).tap() : page.locator(sel).click()));
       for (const [place, room, kind] of ROOMS) {
+        if ('cardsOnly' in win && kind !== 'forge') continue; // Т.636: ці вікна — лише для «Кузні»
         const base = `${label}, «${room}»`;
         await tap('#bv-place-' + place);
         const card = page.locator('#bv-card');
         await expect(card).toHaveAttribute('data-room', kind);
-        const secs: readonly ('squad' | 'fighter' | null)[] = kind === 'forge' ? ['squad', 'fighter'] : [null];
-        for (const sec of secs) {
-          if (sec !== null) await tap(sec === 'squad' ? '#rc-fgrp-0' : '#rc-fgrp-3');
-          const what = `${base}${sec === null ? '' : ', ' + sec}`;
+        // Т.636: «Кузня» — усі чотири вкладки смуги (спорядження, зброя, модулі, перехоплювач)
+        const groups: readonly number[] = kind === 'forge' ? [0, 1, 2, 3] : [-1];
+        for (const g of groups) {
+          if (g >= 0) await tap('#rc-fgrp-' + g);
+          const what = `${base}${g < 0 ? '' : ', вкладка ' + g}`;
           const m = await card.evaluate((c) => {
             // Т.636: велика картинка обраного в альбомі схована (display: none) — рахуються лише показані
             const pics = [...c.querySelectorAll<HTMLElement>('.itm-icon, .wpn-icon')].filter((p) => p.getClientRects().length > 0);
@@ -130,8 +139,8 @@ for (const win of SIZES) {
               vw: innerWidth,
             };
           });
-          // п65.3 (ADR-0325), Т.636: у «Кузні» — «Спорядження» (7 виробів) і «Перехоплювач» (2 модулі)
-          const least = room === 'Лабораторія' ? 6 : kind !== 'forge' ? 8 : sec === 'fighter' ? 2 : 7;
+          // Т.636: у «Кузні» — спорядження 7, зброя 5, модулі 3, перехоплювач (2 модулі)
+          const least = room === 'Лабораторія' ? 6 : kind !== 'forge' ? 8 : [7, 5, 3, 2][g];
           expect(m.pics, `${what}: картинки предметів`).toBeGreaterThanOrEqual(least);
           expect(m.empty, `${what}: порожні картинки`).toBe(0);
           // «Лабораторія» і рецепти «Алхімічної» (п45.3) — один ряд скрізь
@@ -152,6 +161,7 @@ for (const win of SIZES) {
     });
 
     test(`спорядження перед вильотом і ростер: картинки, без прокрутки вбік — ${label}`, async ({ page }) => {
+      test.skip('cardsOnly' in win, 'Т.636: вікно лише для карток «Кузні»');
       const errors = watchErrors(page);
       const bad = watchSheets(page);
       await newGame(page);

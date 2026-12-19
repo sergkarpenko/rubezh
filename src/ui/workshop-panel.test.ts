@@ -81,7 +81,9 @@ describe('п25.4: картка «Кузні» — вкладки, плитки, 
     expect([...document.querySelectorAll('.rc-tile')].map((x) => x.id)).toEqual(FORGE_GROUPS[0].ids.map((id) => 'rc-itm-' + id));
     // п44.2 (ADR-0284, плитка Б): картинка й рядок стану — замок; назва й «не досліджено» — у підказці й aria-label
     expect(q('#rc-itm-medkit').textContent).toBe('🔒 ' + WORKSHOP_CATALOG.medkit.cost + ' кр.'); // Т.636: і ціна
-    expect(q('#rc-itm-medkit').getAttribute('aria-label')).toBe('Регенеративний гель, не досліджено');
+    expect(q('#rc-itm-medkit').getAttribute('aria-label')).toBe(
+      'Регенеративний гель, не досліджено, ' + WORKSHOP_CATALOG.medkit.cost + ' кр.'
+    );
     expect(q('#rc-itm-medkit').title).toBe('Регенеративний гель');
     expect(document.querySelectorAll('.rc-tile .itm-icon[aria-hidden="true"]')).toHaveLength(FORGE_GROUPS[0].ids.length);
     b('rc-fgrp-1').click();
@@ -205,6 +207,21 @@ describe('п25.4: картка «Кузні» — вкладки, плитки, 
     expect(forgeGroupOf('armor-plates')).toBe(3);
     expect(forgeGroupOf('interceptor')).toBe(3);
     expect(forgeGroupOf('medkit-xl' as never)).toBe(-1);
+  });
+
+  it('Т.636: повторний тап активної вкладки не скидає обраного; закрита плитка — ціна і в aria-label', () => {
+    openForge();
+    b('rc-fgrp-3').click();
+    b('rc-itm-gun-module').click();
+    expect(b('rc-itm-gun-module').getAttribute('aria-pressed')).toBe('true');
+    b('rc-fgrp-3').click();
+    expect(b('rc-itm-gun-module').getAttribute('aria-pressed')).toBe('true');
+    b('rc-fgrp-0').click();
+    b('rc-fgrp-3').click();
+    expect(b('rc-itm-interceptor').getAttribute('aria-pressed')).toBe('true');
+    const locked = [...document.querySelectorAll<HTMLElement>('.rc-tile.lock')];
+    expect(locked.length).toBeGreaterThan(0);
+    for (const x of locked) expect(x.getAttribute('aria-label')).toMatch(/не досліджено, \d+ кр\.$/);
   });
 });
 

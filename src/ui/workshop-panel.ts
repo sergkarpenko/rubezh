@@ -352,7 +352,8 @@ function tileHtml(party: Party, id: ItemId, sel: boolean): string {
     '" title="' +
     esc(itemText(id)) +
     '" aria-label="' +
-    esc(itemText(id) + ', ' + s.text) +
+    // закрита плитка: і ціна, яку видно на ній
+    esc(itemText(id) + ', ' + s.text + (s.cls === 'lock' ? ', ' + itemTileText(party, id).replace('🔒 ', '') : '')) +
     '">' +
     itemPicHtml(id, isForgeWeapon(id) ? 64 : 52, true) + // зброя 3 : 1 — ширша, щоб не була рискою
     '<span class="rc-s">' +
@@ -521,8 +522,10 @@ export function forgeCardClick(party: Party, id: string, st: ForgeCardState, fai
   };
   const preset = party.campaign.preset;
   if (id.startsWith('rc-fgrp-')) {
-    st.group = Number(id.slice(8));
-    st.pick = null;
+    // повторний тап активної вкладки не скидає обраного (аудит PR #1093)
+    const g = Number(id.slice(8));
+    if (g !== st.group) st.pick = null;
+    st.group = g;
     return true;
   }
   if (id.startsWith('rc-brw-')) {

@@ -229,10 +229,12 @@ for (const win of ALBUMS) {
             }
           }
           // п65.3 (ADR-0325), Т.636: «Кузня» — вкладки «Спорядження» і «Перехоплювач»
-          const secs: readonly ('squad' | 'fighter' | null)[] = place === 1 ? ['squad', 'fighter'] : [null];
+          // Т.636: усі чотири вкладки смуги — спорядження, зброя, модулі, перехоплювач
+          const secs: readonly ('squad' | 'weapons' | 'mods' | 'fighter' | null)[] =
+            place === 1 ? ['squad', 'weapons', 'mods', 'fighter'] : [null];
           let tabsRight: number | null = null;
           for (const sec of secs) {
-            if (sec !== null) await card.locator(sec === 'squad' ? '#rc-fgrp-0' : '#rc-fgrp-3').tap();
+            if (sec !== null) await card.locator('#rc-fgrp-' + ['squad', 'weapons', 'mods', 'fighter'].indexOf(sec)).tap();
             const what = `${base}${sec === null ? '' : ', ' + sec}`;
             const m = await card.evaluate((c) => {
               const tiles = [...c.querySelectorAll<HTMLElement>('.rc-tiles > .rc-tile')].map((t) =>
@@ -264,6 +266,8 @@ for (const win of ALBUMS) {
             // «Кузня» — плитки по чотири праворуч від черги й обраного, у «Перехоплювачі» новий перехоплювач — на дві клітинки
             if (place === 0) expect(m.cols, `${what}: протоколи в один ряд`).toBe(6);
             else if (sec === 'squad') expect(m.cols, `${what}: вироби по чотири`).toBe(4);
+            else if (sec === 'weapons') expect(m.cols, `${what}: п'ять стволів в один ряд`).toBe(5);
+            else if (sec === 'mods') expect(m.cols, `${what}: три модулі в один ряд`).toBe(3);
             else expect(m.cols, `${what}: перехоплювач і два модулі в один ряд`).toBe(3);
             if (sec === 'fighter') {
               // п45.3 (ADR-0285, #826): кнопки районів перехоплювача — в один ряд; Т.636: «Замовити» — під ними; вкладки —
@@ -281,10 +285,8 @@ for (const win of ALBUMS) {
               // Т.636: без кредитів чи з трьома машинами кнопка вимкнена, причина — під нею
               if ((await card.locator('#btn-order-interceptor').isDisabled()) === true)
                 await expect(card.locator('#interceptor-order .btn-why')).toBeVisible();
-              {
-                expect(order.top, `${what}: «Замовити» під ангарами`).toBeGreaterThanOrEqual(order.rBottom);
-                expect(order.w, `${what}: «Замовити» за вмістом`).toBeLessThan(200);
-              }
+              expect(order.top, `${what}: «Замовити» під ангарами`).toBeGreaterThanOrEqual(order.rBottom);
+              expect(order.w, `${what}: «Замовити» за вмістом`).toBeLessThan(200);
             }
             expect(m.top, `${what}: картка на весь екран`).toBeCloseTo(0, 0);
             expect(m.maxBottom, `${what}: кнопка нижче вікна`).toBeLessThanOrEqual(m.vh);
