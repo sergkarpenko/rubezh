@@ -936,7 +936,7 @@ function readSave(json: string): { version: number; st: Rec; data: SaveData } {
   // п58.2 (ADR-0307 п. 6): вибір загону необов'язковий; якщо є — масив рядків (невідомі id не бере chosenSquad)
   const pick = at(roster, 'pick');
   if (
-    !Array.isArray(at(roster, 'soldiers')) ||
+    !records(at(roster, 'soldiers')) ||
     !isInt(at(roster, 'hired')) ||
     !isObj(at(roster, 'hospital')) ||
     (pick !== undefined && !(Array.isArray(pick) && pick.every((id) => typeof id === 'string')))

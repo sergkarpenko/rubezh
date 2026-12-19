@@ -244,7 +244,7 @@ describe('п53.8: після міграцій — одна перевірка ч
 
 // Контракт К6 (docs/design/contracts.md): сейв приходить ззовні (сховище браузера, файл імпорту), тож будь-яке
 // псування дає або партію, або відмову `Error` українською — не `TypeError` посеред розбору. Сейви — нова партія
-// і партія бота після кількох діб (журнали, наука, Кузня, перехоплення); псування — 1–3 поля, по одному шляху на
+// у кожній версії формату (старі розбирають ще й кроки міграції) і партія бота після кількох діб (журнали, наука, Кузня, перехоплення); псування — 1–3 поля, по одному шляху на
 // кожну форму поля (індекс масиву — перший елемент), значення — іншого типу чи видалене.
 describe('контракт К6: пошкоджений сейв — лише відмова українською', () => {
   type Path = (string | number)[];
@@ -271,14 +271,17 @@ describe('контракт К6: пошкоджений сейв — лише в�
     incidents: true,
     onTick: (p) => void (played = serializeParty(p as Party, 'T')),
   });
-  const bases = [JSON.parse(serializeParty(createParty(42), 'T')) as J, JSON.parse(played) as J].map((d) => ({ d, paths: shapes(d) }));
+  const bases = [...Array.from({ length: SAVE_VERSION }, (_, i) => save(i + 1)), JSON.parse(played) as J].map((d) => ({
+    d,
+    paths: shapes(d),
+  }));
   const DEL = Symbol('видалити');
   const junk = fc.constantFrom<unknown>(DEL, null, -1, 1.5, 'x', true, [], {}, [null], { x: null });
 
   it('контрприклади: перелік записів без масиву чи з `null` — відмова свого розділу, не TypeError', () => {
     const cases: [string, (st: J) => void, string][] = [
       ['журнал перехоплення', (st) => delete st.intercept.log, 'перехоплення'],
-      ['зонд', (st) => (st.geo.probes = [null]), 'гео-стан'],
+      ['зонд', (st) => (st.geo.ufos = [null]), 'гео-стан'],
       ['запис журналу геосцени', (st) => st.geo.log.push(7), 'гео-стан'],
       ['запис журналу економіки', (st) => st.econ.log.push(null), 'економіка'],
       ['проєкт науки', (st) => (st.research.active = [null]), 'наука'],
@@ -290,6 +293,10 @@ describe('контракт К6: пошкоджений сейв — лише в�
       spoil(d.state);
       expect(() => load(d), what).toThrow(ERR + msg);
     }
+    // у v1 кар'єри виводить крок міграції з полів оперативника — до перевірки чинного формату
+    const v1 = save(1);
+    v1.state.roster.soldiers = [null];
+    expect(() => load(v1)).toThrow(ERR + 'ростер');
   });
 
   it('1–3 зіпсовані поля: партія або Error з кирилицею', () => {
