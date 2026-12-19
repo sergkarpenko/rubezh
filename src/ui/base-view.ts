@@ -88,11 +88,6 @@ export const ROOM_CELLS: Record<RoomKind | 'scaffold', number> = {
   generator: 8,
   scaffold: 8,
 };
-// п66.2 (ADR-0327): «Тир» і «Ефірний генератор» ядро вже будує, а плитки вільного місця й ряд «Як грати»
-// покажуть їх з новими вікнами приміщень (п66.3).
-export const UI_PENDING_KINDS: readonly RoomKind[] = ['range', 'generator'];
-const SHOWN_BUILD_KINDS = BUILD_KINDS.filter((k) => !UI_PENDING_KINDS.includes(k));
-const UI_LEVEL_CAP = 2;
 
 const GEO_VIEW_KEY = 'rubezh.settings.geo-view';
 export type GeoView = 'city' | 'base';
@@ -161,6 +156,62 @@ function tileEffect(kind: RoomKind): string {
     case 'post':
       return t(`room.tile.${kind}`);
   }
+}
+
+// п66.3 (ADR-0327 п. 3): число рівня l на драбині I · II · III картки приміщення — коротко, повний текст — рядком
+// ефекту під нею (roomEffectText); числа — з констант ядра
+export function ladderValue(kind: RoomKind, level: number): string {
+  const l = Math.max(1, level);
+  const cut = (n: number): string => '−' + t('base.pct', { n });
+  switch (kind) {
+    case 'boiler':
+      return '−' + pct(BOILER_TICKS_CUT * l);
+    case 'alchemy':
+      return t('room.step.doses', { n: l });
+    case 'infirmary':
+      return cut(Math.min(INFIRMARY_CUT_PCT * l, 100 - HEAL_PCT_MIN));
+    case 'barracks':
+      return cut(Math.min(BARRACKS_HIRE_CUT_PCT * l, HIRE_CUT_CAP_PCT));
+    case 'sensor':
+      return '+' + l;
+    case 'post':
+      return t('room.step.hp', { n: POST_TURRET_HP[l - 1] });
+    case 'range':
+      return t('room.step.xp', { n: RANGE_XP[Math.min(l, RANGE_XP.length) - 1] });
+    case 'generator':
+      return t('room.step.cr', { n: GENERATOR_INCOME[Math.min(l, GENERATOR_INCOME.length) - 1] });
+    case 'lab':
+    case 'forge':
+      return ROMAN[l];
+  }
+}
+
+// Драбина рівнів: поточний — підсвічено (cur), наступний — пунктиром (next), пройдені — done; один рівень — без драбини
+function ladderHtml(kind: RoomKind, level: number): string {
+  const max = roomMaxLevel(kind);
+  if (max < 2) return '';
+  let html = '<ol class="bv-ladder" aria-label="' + esc(t('base.levels')) + '">';
+  for (let l = 1; l <= max; l++) {
+    const cls = l < level ? 'done' : l === level ? 'cur' : l === level + 1 ? 'next' : '';
+    html +=
+      '<li' +
+      (cls !== '' ? ' class="' + cls + '"' : '') +
+      (l === level ? ' aria-current="step"' : '') +
+      ' title="' +
+      esc(roomEffectText(kind, l)) +
+      '"><span class="bv-lv">' +
+      ROMAN[l] +
+      '</span><b>' +
+      esc(ladderValue(kind, l)) +
+      '</b></li>';
+  }
+  return html + '</ol>';
+}
+
+// Картинка приміщення в шапці картки (п66.3; до картин Gemini п66.4 — клітинка атласа base-rooms, нові види — риштування):
+// смуга посередині клітинки з темним градієнтом під заголовком; декоративна
+function headPicHtml(cell: number): string {
+  return '<span class="bv-head-pic" aria-hidden="true"><i style="' + spriteStyle(cell) + '"></i></span>';
 }
 
 // Скільки лишилось будувати: «18 год» (тік — 30 хв).
@@ -264,6 +315,7 @@ interface CardButton {
   why: string | null;
   cls?: string;
   sub?: string;
+  pic?: number; // п66.3: мініатюра приміщення (клітинка атласа) — у плитці вільного місця
 }
 
 // whyRow — рядок причини під кнопкою (у плитках вільного місця — один спільний рядок над ними)
@@ -277,7 +329,9 @@ function buttonHtml(b: CardButton, busy: boolean, whyRow = true): string {
     '"' +
     (off ? ' disabled' : '') +
     (b.why !== null ? ' title="' + esc(b.why) + '"' : '') +
-    '><span class="bv-btn-t">' +
+    '>' +
+    (b.pic !== undefined ? '<span class="bv-tile-pic" aria-hidden="true" style="' + spriteStyle(b.pic) + '"></span>' : '') +
+    '<span class="bv-btn-t">' +
     esc(b.text) +
     '</span>' +
     (b.sub !== undefined ? '<span class="bv-btn-s">' + esc(b.sub) + '</span>' : '') +
@@ -303,8 +357,11 @@ function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean, 
   const preset = party.campaign.preset;
   const floor = placeFloor(place) + 1;
   // extra — кнопка в рядку заголовка (широка картка п25.4: «Покращити»)
-  const head = (title: string, extra = ''): string =>
-    '<div class="bv-card-head"><b>' +
+  // pic — клітинка атласа для шапки-картинки (п66.3); -1 — без картинки (вільне місце)
+  const head = (title: string, extra = '', pic = -1): string =>
+    '<div class="bv-card-head' +
+    (pic >= 0 ? ' pic">' + headPicHtml(pic) : '">') +
+    '<b>' +
     esc(title) +
     '</b><span class="meta">' +
     t('base.where', { n: place + 1, floor }) +
@@ -319,7 +376,7 @@ function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean, 
   const upRoom = b !== null && b.place === place ? plan.places[place] : null;
   if (b !== null && upRoom !== null && WIDE_ROOMS.includes(upRoom.kind)) {
     const h =
-      head(roomTitle(upRoom.kind, upRoom.level)) +
+      head(roomTitle(upRoom.kind, upRoom.level), '', ROOM_CELLS[upRoom.kind]) +
       '<div class="meta" id="bv-upgrading">' +
       t('base.upgrading', { name: esc(roomTitle(b.kind, b.level)), left: buildLeftText(b.ticksLeft) }) +
       '</div>';
@@ -329,7 +386,9 @@ function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean, 
   }
   if (b !== null && b.place === place) {
     return (
-      head(t('base.building', { name: roomTitle(b.kind, b.level) })) +
+      // покращення — картинка самого приміщення, нове — риштування
+      head(t('base.building', { name: roomTitle(b.kind, b.level) }), '', ROOM_CELLS[upRoom !== null ? b.kind : 'scaffold']) +
+      ladderHtml(b.kind, b.level - 1) +
       '<div class="meta">' +
       t('base.readyIn', { left: buildLeftText(b.ticksLeft) }) +
       esc(roomEffectText(b.kind, b.level)) +
@@ -338,9 +397,9 @@ function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean, 
   }
   const room = plan.places[place];
   if (room === null) {
-    const prices = SHOWN_BUILD_KINDS.map((kind) => buildPrice(plan, party.research, place, kind, preset));
+    const prices = BUILD_KINDS.map((kind) => buildPrice(plan, party.research, place, kind, preset));
     const poor = prices.some((price) => price !== undefined && money < price); // п53.3: не присвоєнням у колбеку — tsc його не бачить
-    const tiles = SHOWN_BUILD_KINDS.map((kind, i) => {
+    const tiles = BUILD_KINDS.map((kind, i) => {
       const price = prices[i];
       const why =
         blockerText(plan, party.research, place, kind) ?? (price !== undefined && money < price ? t('base.noMoney', { n: price }) : null);
@@ -351,6 +410,7 @@ function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean, 
           sub: tileEffect(kind),
           why,
           cls: 'bv-tile',
+          pic: ROOM_CELLS[kind],
         },
         busy,
         false
@@ -358,11 +418,7 @@ function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean, 
     }).join('');
     // причина — один рядок над плитками (на дотику title не видно, ui.md «Т.100»)
     const why =
-      plan.build !== null
-        ? blockerText(plan, party.research, place, SHOWN_BUILD_KINDS[0])!
-        : poor
-          ? t('base.noMoneySome', { n: money })
-          : null;
+      plan.build !== null ? blockerText(plan, party.research, place, BUILD_KINDS[0])! : poor ? t('base.noMoneySome', { n: money }) : null;
     return (
       head(t('base.free')) +
       '<div class="meta">' +
@@ -374,8 +430,7 @@ function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean, 
       '</div>'
     );
   }
-  // п66.2: рівень III ядро вже будує, а картка покаже його з драбиною рівнів і текстами «Як грати» (п66.3)
-  const max = Math.min(UI_LEVEL_CAP, roomMaxLevel(room.kind));
+  const max = roomMaxLevel(room.kind);
   const wide = WIDE_ROOMS.includes(room.kind);
   let up = '';
   let upWhy = '';
@@ -411,14 +466,15 @@ function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean, 
   if (!wide) {
     const a = up + actions;
     return (
-      head(roomTitle(room.kind, room.level)) +
+      head(roomTitle(room.kind, room.level), '', ROOM_CELLS[room.kind]) +
+      ladderHtml(room.kind, room.level) +
       '<div class="meta">' +
       esc(roomEffectText(room.kind, room.level)) +
       '</div>' +
       (a === '' ? '' : '<div class="bv-actions">' + a + '</div>')
     );
   }
-  const h = head(roomTitle(room.kind, room.level), up) + upWhy;
+  const h = head(roomTitle(room.kind, room.level), up, ROOM_CELLS[room.kind]) + upWhy;
   const act = actions === '' ? '' : '<div class="bv-actions">' + actions + '</div>';
   if (room.kind === 'lab') return h + labCardHtml(party, rc.lab, busy, act);
   if (room.kind === 'forge') return h + forgeCardHtml(party, rc.forge, busy, act);
@@ -593,6 +649,11 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
     const kind = typeof selected === 'number' ? party.base.places[selected]?.kind : undefined;
     const wide = kind !== undefined && WIDE_ROOMS.includes(kind);
     card.classList.toggle('wide', wide);
+    // п66.3: вільне місце — вісім плиток з мініатюрами; поверх картини (миша) картка — на всю ширину сцени (base-view.css)
+    card.classList.toggle(
+      'free',
+      typeof selected === 'number' && party.base.places[selected] === null && party.base.build?.place !== selected
+    );
     view.classList.toggle('wide-open', wide); // картка на місці картини там, де вона під картиною (index.html)
     if (wide) card.dataset.room = kind;
     else delete card.dataset.room;

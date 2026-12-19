@@ -137,3 +137,25 @@ test('п45.3: рецепти «Алхімічної» — обрання пер�
   await expect(page.locator('#brew-detail .btn-why')).toHaveText(/^Недостатньо кредитів \(ціна \d+\)$/);
   expect(errors, 'помилки сторінки: ' + errors.join(' | ')).toEqual([]);
 });
+
+// #1097 (п66.3, Т.640): німецькою на iPad в альбомі (1194 × 834, дотик) рецепти «Алхімічної» — в один ряд (сітка
+// auto-fill 70 px давала три й переносила четвертий)
+test.describe('#1097: рецепти «Алхімічної» в один ряд — de, 1194 × 834', () => {
+  test.use({ viewport: { width: 1194, height: 834 }, hasTouch: true });
+  test('чотири плитки рецептів — на одній висоті', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.addInitScript(() => localStorage.setItem('rubezh.settings.lang', 'de'));
+    await newGame(page);
+    await editSave(page, (raw) => {
+      raw.state.base.places[2] = { kind: 'alchemy', level: 2 };
+    });
+    await page.locator('#geo-view-base').click();
+    await page.locator('#bv-place-2').click();
+    await expect(page.locator('#bv-card')).toHaveAttribute('data-room', 'alchemy');
+    await expect(page.locator('#bv-card')).toContainText('Rezepte');
+    const tops = await page.locator('#bv-card [id^="rc-brw-"]').evaluateAll((l) => l.map((b) => Math.round(b.getBoundingClientRect().top)));
+    expect(tops.length, 'рецепти плитками').toBeGreaterThanOrEqual(4);
+    expect(new Set(tops).size, 'рецепти в один ряд: ' + tops.join(', ')).toBe(1);
+    expect(errors, 'помилки сторінки: ' + errors.join(' | ')).toEqual([]);
+  });
+});

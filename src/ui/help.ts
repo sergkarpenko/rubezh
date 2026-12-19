@@ -105,6 +105,9 @@ import {
   MAX_BASE_TURRETS,
   MECHANIC_TICKS_CUT,
   POST_TURRET_HP,
+  RANGE_XP,
+  GENERATOR_INCOME,
+  GENERATOR_NEAR_BOILER,
   SENSOR_BONUS_CAP,
   SENSOR_RADAR_CAP,
   type RoomKind,
@@ -150,7 +153,7 @@ import { DOCTRINE_IDS, DOCTRINE_WINS } from '../core/doctrine';
 import { el } from './dom';
 import { retext } from './relang';
 import { itemIconHtml, type ItemIconId } from './item-icon';
-import { ROOM_CELLS, UI_PENDING_KINDS } from './base-view';
+import { ROOM_CELLS } from './base-view';
 import { missionSceneUrl, type MissionSceneId } from './loadout';
 import { INCIDENT_SCENE } from './mission-scene';
 import { weaponIconHtml } from './weapon-icon';
@@ -590,7 +593,7 @@ const brewIcon = (id: 'stim' | 'shield' | 'elixir'): string => itemIconHtml(id, 
 // (ROOM_CELLS, як на картині бази); назва — у підказці (title), ряд — aria-hidden: назви вже є в тексті рядка.
 // Фон — background-image, а не <img>: прихована вкладка не вантажить картинку до відкриття.
 function roomsRowHtml(): string {
-  const kinds = Object.keys(ROOM_CELLS).filter((k): k is RoomKind => k !== 'scaffold' && !UI_PENDING_KINDS.includes(k as RoomKind));
+  const kinds = Object.keys(ROOM_CELLS).filter((k): k is RoomKind => k !== 'scaffold');
   return (
     '<li class="help-pics help-rooms" aria-hidden="true">' +
     kinds
@@ -639,7 +642,13 @@ function baseColHtml(): string {
         sensor: roomName('sensor'),
         radarCap: SENSOR_RADAR_CAP,
         post: roomName('post'),
-        hp: POST_TURRET_HP.slice(0, 2).join(' / '), // п66.2: рядок «I і II» — до текстів рівня III у п66.3
+        hp: POST_TURRET_HP.join(' / '),
+        // п66.3 (ADR-0327 п. 2): «Тир» і «Ефірний генератор»
+        range: roomName('range'),
+        xp: RANGE_XP.map((n) => '+' + n).join(' / '),
+        generator: roomName('generator'),
+        income: GENERATOR_INCOME.map((n) => '+' + n).join(' / '),
+        incomeNear: GENERATOR_NEAR_BOILER,
       })
     ) +
     li(

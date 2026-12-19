@@ -770,15 +770,26 @@ describe('п48.3: бюсти у «Ворогах і спорядженні»', (
 
 // п49.3 (Т.475, ADR-0289 A, B): картинки «Розвитку» й «Міста» з аркушів гри — назви в підказці, поруч із текстом aria-hidden
 describe('п49.3: картинки в «Розвитку» й «Місті»', () => {
-  it('«Розвиток»: ряд восьми приміщень над «Приміщеннями» і значки рецептів перед назвами «Варіння»', () => {
+  it('«Розвиток»: ряд приміщень над «Приміщеннями» і значки рецептів перед назвами «Варіння»', () => {
     freshHelp();
     const row = $('help-growth').querySelector<HTMLElement>('li.help-rooms')!;
     expect(row.getAttribute('aria-hidden')).toBe('true');
     expect(row.nextElementSibling?.querySelector('b')?.textContent).toBe('Приміщення');
     const rooms = [...row.querySelectorAll<HTMLElement>('.help-room')];
-    expect(rooms.map((r) => r.dataset.room)).toEqual(['lab', 'forge', 'boiler', 'alchemy', 'infirmary', 'barracks', 'sensor', 'post']);
+    expect(rooms.map((r) => r.dataset.room)).toEqual([
+      'lab',
+      'forge',
+      'boiler',
+      'alchemy',
+      'infirmary',
+      'barracks',
+      'sensor',
+      'post',
+      'range',
+      'generator',
+    ]);
     expect(rooms.map((r) => r.title)).toEqual(rooms.map((r) => ROOMS[r.dataset.room as RoomKind].name));
-    // клітинка атласа 3 × 3 — та сама, що на картині бази (ROOM_CELLS 0–7)
+    // клітинка атласа 3 × 3 — та сама, що на картині бази (ROOM_CELLS 0–7; п66.3: «Тир» і «Генератор» до п66.4 — риштування)
     expect(rooms.map((r) => r.style.backgroundPosition)).toEqual([
       '0% 0%',
       '50% 0%',
@@ -788,6 +799,8 @@ describe('п49.3: картинки в «Розвитку» й «Місті»', (
       '100% 50%',
       '0% 100%',
       '50% 100%',
+      '100% 100%',
+      '100% 100%',
     ]);
     const brew = [...$('help-growth').querySelectorAll('li')].find((li) => li.querySelector('b')?.textContent === 'Варіння')!;
     const icons = [...brew.querySelectorAll<HTMLElement>('.help-ico')];

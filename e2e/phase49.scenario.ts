@@ -16,7 +16,7 @@ function watchErrors(page: Page): string[] {
 }
 
 const DESKTOP_GATE = 736;
-const PHONE_H: Record<string, number> = { growth: 1635, city: 1410, story: 1820, foes: 1890 }; // п63.3 (Т.616): + Мерехтун і «Уламок Розриву» — виміряне + 2 px; п51.4 (Т.489): + рядок «Кур'єра Розриву» — виміряне + 2 px; п59.3 (Т.582): «Розвиток» + схема пілота
+const PHONE_H: Record<string, number> = { growth: 1728, city: 1410, story: 1820, foes: 1890 }; // п63.3 (Т.616): + Мерехтун і «Уламок Розриву» — виміряне + 2 px; п51.4 (Т.489): + рядок «Кур'єра Розриву» — виміряне + 2 px; п59.3 (Т.582): «Розвиток» + схема пілота; п66.3 (Т.640): «Розвиток» + рівень III, «Тир» і «Ефірний генератор» (як у acceptance)
 
 const WINDOWS = [
   { width: 1366, height: 768, touch: false },
@@ -107,9 +107,9 @@ for (const w of WINDOWS) {
       await expect(page.locator('#help-screen .help-box')).toBeVisible();
 
       const tabs: Record<string, Pic[]> = {
-        // 8 приміщень (без «scaffold»), 3 значки «Варіння»
+        // 10 приміщень (без «scaffold»; п66.3 — «Тир» і «Ефірний генератор»), 3 значки «Варіння»
         growth: [
-          { sel: '.help-room', count: 8 },
+          { sel: '.help-room', count: 10 },
           { sel: '.help-ico[data-item]', count: 3, w: 16, h: 16, untitled: true },
         ],
         // 4 райони, сцени «Порятунку» й «Якоря»
