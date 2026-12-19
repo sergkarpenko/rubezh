@@ -91,7 +91,7 @@ export const GUIDE_DE: Dict<typeof GUIDE_UK> = {
   'scenario.heart.short': 'Das Herz des Risses ist zerstört',
   'scenario.source.title': 'Vor der Quelle',
   'scenario.source.desc':
-    'Drei Vorstöße ins Jenseits sind gewonnen — das Finale „Quelle der Stimme“ mit dem Avatar der Stimme ist offen (Tag 35)',
+    'Drei Vorstöße ins Jenseits sind gewonnen — das Finale „Quelle der Stimme“ mit dem Avatar der Stimme ist offen (Tag 47)',
   'scenario.source.short': 'Drei Vorstöße ins Jenseits sind gewonnen',
   'tut.advice': 'Tipp',
   'tut.skip': 'Tutorial überspringen',

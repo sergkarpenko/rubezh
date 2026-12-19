@@ -1031,6 +1031,19 @@ describe('Еталон боїв бота: відбитки журналу', () =
     });
   });
 
+  // п63.5 (Т.618, `tactics.anchorPush`): «Якір» з дозором — видно якір без пострілу, і загін стояв у дозорі до ліміту
+  // півходів (еталон вище: «триває 80»); з прапором (бот партії, CAMPAIGN_POLICY) — іде до якоря й бій закінчується.
+  it('Т.618: «Якір» з дозором і anchorPush — без тупика до ліміту півходів', () => {
+    const make = SOURCES.find(([n]) => n === 'якір')![1];
+    const [full, evac, hold, scout] = RUNS[2];
+    const stuck = make(loadout(full));
+    expect(autoBattle(stuck.state, MAX_HALF_TURNS, evac, hold, scout, ALL_TACTICS).outcome).toBe('триває');
+    const m = make(loadout(full));
+    const r = autoBattle(m.state, MAX_HALF_TURNS, evac, hold, scout, { ...ALL_TACTICS, anchorPush: true });
+    expect(r.outcome).not.toBe('триває');
+    expect(m.state.units.find((u) => u.anchor)?.alive).toBe(false);
+  });
+
   // Ветерани — за двох політик: розвідка з дозором з укриттям і всією тактикою; розвідка без дозору й тактики.
   const VETERAN_SOURCES = ['порятунок@0', 'порятунок@1', 'порятунок@2', 'порятунок@3', 'ескорт', 'диверсія', 'Брама', 'Серце', 'фінал'];
 
@@ -1710,7 +1723,14 @@ describe('Бот: модулі зброї, «Гейзер», броня, шаш�
     it('CAMPAIGN_POLICY — модулі, «Гейзер» штурмовику, тактика шашки й струменя; протоколи — наприкінці переліку', () => {
       expect(CAMPAIGN_POLICY.weaponMods).toEqual({ sniper: 'scope', mg: 'mag', launcher: 'mag' });
       expect(CAMPAIGN_POLICY.weaponRoles?.assault).toBe('jet');
-      expect(CAMPAIGN_POLICY.tactics).toEqual({ ...ALL, beamDodge: true, bomberFirst: true, courierHunt: true, ritualRush: true }); // п37.4: промінь і підривник; п51.5: кур'єр; Т.493: кола ритуалу
+      expect(CAMPAIGN_POLICY.tactics).toEqual({
+        ...ALL,
+        beamDodge: true,
+        bomberFirst: true,
+        courierHunt: true,
+        ritualRush: true,
+        anchorPush: true,
+      }); // п37.4: промінь і підривник; п51.5: кур'єр; Т.493: кола ритуалу; Т.618: якір
       expect(CAMPAIGN_POLICY.projects.slice(-2)).toEqual(['weapon-mods', 'jet']);
     });
   });

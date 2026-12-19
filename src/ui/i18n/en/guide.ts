@@ -83,7 +83,7 @@ export const GUIDE_EN: Dict<typeof GUIDE_UK> = {
   'scenario.heart.desc': 'The Rift Heart is destroyed — “Play On” leads to the third goal: sorties Beyond (day 42)',
   'scenario.heart.short': 'The Rift Heart is destroyed',
   'scenario.source.title': 'Before the Source',
-  'scenario.source.desc': 'Three sorties Beyond are won — the finale “Source of the Voice” with the Avatar of the Voice is open (day 35)',
+  'scenario.source.desc': 'Three sorties Beyond are won — the finale “Source of the Voice” with the Avatar of the Voice is open (day 47)',
   'scenario.source.short': 'Three sorties Beyond are won',
   'tut.advice': 'Advice',
   'tut.skip': 'Skip Tutorial',
