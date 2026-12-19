@@ -4,7 +4,7 @@
 
 [Українською — README.md](README.md) · [Deutsch — README.de.md](README.de.md)
 
-**Version 1.0.0** — the first full release: texts in three languages (Ukrainian, English, German), the English and German proofread against glossaries, installation on a device's home screen and offline play.
+**Version 1.1.0** — a bigger journal (28 px icons, 13 px text, five filters on one row), the Forge as a single tab strip with pictures and prices on the tiles, and a slimmer battle header on phones. Version 1.0.0 was the first full release: texts in three languages (Ukrainian, English, German), the English and German proofread against glossaries, installation on a device's home screen and offline play.
 
 A single-player turn-based tactics game inspired by X-COM, set in a cyberpunk / technomagic city with steampunk brass.
 
