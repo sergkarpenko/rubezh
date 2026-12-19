@@ -297,6 +297,14 @@ describe('п25.6 (ADR-0212): план бази бота — partyBotBaseStep, bo
     plan.places[11] = { kind: 'barracks', level: 1 };
     expect(botPlace(plan, 'infirmary')).toBe(10); // сусіди «Казарми» — 7 і 10
     expect(botPlaceBonus(plan, 7, 'infirmary')).toBe(true);
+    // п66.2: «Ефірний генератор» — біля «Котельні», «Тир» — без бонусу
+    const gen = createParty(1);
+    gen.base.places[8] = { kind: 'boiler', level: 1 };
+    expect([
+      botPlaceBonus(gen.base, 9, 'generator'),
+      botPlaceBonus(gen.base, 11, 'generator'),
+      botPlaceBonus(gen.base, 9, 'range'),
+    ]).toEqual([true, false, false]);
     const inf = createBasePlan();
     inf.places[11] = { kind: 'infirmary', level: 1 };
     expect(botPlace(inf, 'barracks')).toBe(10); // аудит PR #579: «Казарма» — біля «Лазарету»

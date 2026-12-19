@@ -332,8 +332,7 @@ export function rangeXp(plan?: BasePlan): number {
 export const GENERATOR_INCOME = [15, 30];
 export const GENERATOR_NEAR_BOILER = 5;
 
-function generatorIncome(plan?: BasePlan): number {
-  if (!plan) return 0;
+function generatorIncome(plan: BasePlan): number {
   return roomsOf(plan, 'generator').reduce(
     (s, r) => s + GENERATOR_INCOME[r.level - 1] + (nextTo(plan, r.place, 'boiler') ? GENERATOR_NEAR_BOILER : 0),
     0
