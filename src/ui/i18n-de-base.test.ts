@@ -234,7 +234,10 @@ describe('п56.3: геосцена й база німецькою — без к�
     const lab = textOf(labCardHtml(party, newLabCardState(), false, ''));
     for (const w of ['Protokolle', 'Schlüssel', 'Waffen', 'Arsenal', 'Erforschen: ']) expect(lab).toContain(w);
     const forge = textOf(forgeCardHtml(party, newForgeCardState(), false, ''));
-    for (const w of ['Warteschlange', 'Lager', 'Abfangjäger · ', 'Bestellen: ']) expect(forge).toContain(w);
+    for (const w of ['Warteschlange', 'Lager', 'Trupp', 'Abfangjäger', 'Bestellen: ']) expect(forge).toContain(w);
+    // п65.3 (ADR-0325): вкладка «Перехоплювач» — замовлення й ангари німецькою
+    const fighter = textOf(forgeCardHtml(party, { ...newForgeCardState(), sec: 'fighter' }, false, ''));
+    for (const w of ['Neuer Abfangjäger · ', 'Hangar:', 'Bestellen: ']) expect(fighter).toContain(w);
     const alchemy = textOf(alchemyCardHtml(party, newForgeCardState(), false, '', ''));
     for (const w of ['Braulinien: ', 'Rezepte']) expect(alchemy).toContain(w);
     const loadout = textOf(loadoutHtml(party, missionSquad(party.roster), missionBrief(party, { kind: 'seal', region: 'west' })));
