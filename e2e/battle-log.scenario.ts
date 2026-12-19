@@ -198,14 +198,14 @@ for (const win of WINDOWS) {
       await page.keyboard.press('l');
       await page.keyboard.press('Escape');
       await expect(journal).toBeHidden();
-      // значок у шапці — те саме вікно
+      // #1089 (рішення власника «В»): у шапці бою на телефоні другого значка журналу немає; у портреті немає й шапки —
+      // «Меню» у стрічці бою, в альбомі — у шапці (прокручується за край)
       await page.evaluate(() => window.scrollTo(0, 0));
-      await tap('#btn-log');
-      await expectWindow(page, `${label}, значок`);
-      await page.keyboard.press('Escape');
-      await expect(journal).toBeHidden();
+      await expect(page.locator('#btn-log'), `${label}: значка журналу в шапці немає`).toBeHidden();
+      const portrait = win.height > win.width;
+      await expect(page.locator('#topbar'), `${label}: шапка в бою`).toBeVisible({ visible: !portrait });
       // кінець бою (вихід на старт) повертає фільтр до бою (ADR-0307 EARS 8, аудит PR #994), кнопки «Журнал» немає
-      await tap('#btn-menu');
+      await tap(portrait ? '#btn-bmenu' : '#btn-menu');
       await tap('#btn-menu-exit');
       await tap('#btn-exit-yes');
       await expect(page.locator('#btn-start-new')).toBeVisible();

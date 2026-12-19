@@ -62,6 +62,22 @@ describe('keepBattleInView', () => {
     expect(scrollTo).toHaveBeenCalledWith({ top: 264, behavior: 'instant' }); // 1380 − 1100 − 16
   });
 
+  it('#1089: липкої шапки в бою немає (display: none, портрет телефона) — панель під смугою рядка стану', () => {
+    const bar = document.getElementById('topbar')!;
+    bar.style.position = 'sticky';
+    bar.style.display = 'none';
+    place('topbar', 0, 0);
+    const real = window.getComputedStyle.bind(window);
+    const spy = vi
+      .spyOn(window, 'getComputedStyle')
+      .mockImplementation((el, pseudo) => (pseudo === '::after' ? ({ height: '47px' } as CSSStyleDeclaration) : real(el, pseudo)));
+    place('battle-panel', -1100, 700);
+    place('battle', -920, 342);
+    keepBattleInView(window, true);
+    spy.mockRestore();
+    expect(scrollTo).toHaveBeenCalledWith({ top: 233, behavior: 'instant' }); // 1380 − 1100 − 47, а не 1380 − 1100 − 0
+  });
+
   it('поле вже все у вікні (сітка бою на комп’ютері) — без прокрутки', () => {
     place('battle-panel', 60, 700);
     place('battle', 96, 614);

@@ -2,7 +2,13 @@
    плитки дій під полем сіткою (по 5 у ряд на 390 px, плитка ≥ 60 px — вміщує найдовшу причину «поза зоною»), вужчі рамки панелі бою — поле 194 → 342 px на 390 × 844;
    горизонтально (до 480 px заввишки) — варіант Г: поле у висоту вікна, плитки у два стовпчики поруч
    (поле 648 → 366 px на 844 × 390, видно цілим). Шапка в бою на телефоні не липне: час заморожено,
-   а липка шапка (255 px вертикально) накривала верх поля */
+   а липка шапка (255 px вертикально) накривала верх поля; #1089 — у портреті шапки в бою немає, в альбомі в ній лише
+   назва, «Меню» і «?» */
+/* #1089: «Меню» і «?» у стрічці бою — лише на телефоні, де шапки в бою немає (медіазапити нижче) */
+#btn-bmenu,
+#btn-bhelp {
+  display: none;
+}
 @media (max-width: 599px) {
   main#layout.in-battle {
     padding: 8px;
@@ -39,9 +45,14 @@
   #bsquad .pt {
     zoom: 0.75;
   }
-  /* шапка в бою прокручується за край — тому на цих вікнах «Журнал» є й у стрічці бою (journal.css, ADR-0313) */
+  /* #1089 (рішення власника «В»; було — шапка прокручується за край, ADR-0313): шапки в бою немає — «Журнал», «Меню»
+     і «?» у стрічці бою (journal.css, нижче); поле рядка стану встановленої гри — відступом над панеллю (кінець файла) */
   body:has(#layout.in-battle) header#topbar {
-    position: static;
+    display: none;
+  }
+  #layout.in-battle #btn-bmenu,
+  #layout.in-battle #btn-bhelp {
+    display: inline-flex;
   }
 }
 @media (max-height: 480px) and (orientation: landscape) {
@@ -84,9 +95,24 @@
   #bsquad .pt {
     zoom: 0.75;
   }
-  /* шапка в бою прокручується за край — тому на цих вікнах «Журнал» є й у стрічці бою (journal.css, ADR-0313) */
+  /* #1089: у низькому альбомі рядка під «Меню» і «?» у стрічці немає (загін 5 і 15 плиток — у висоту вікна, гейт
+     п38.4) — шапка лишається й прокручується за край (ADR-0313), але в ній лише назва, «Меню» і «?»: чипи й кнопки
+     часу в бою не потрібні, «Журнал» — у стрічці бою */
   body:has(#layout.in-battle) header#topbar {
+    display: flex;
     position: static;
+  }
+  body:has(#layout.in-battle) #topbar .chips,
+  body:has(#layout.in-battle) #btn-tick,
+  body:has(#layout.in-battle) #btn-event,
+  body:has(#layout.in-battle) #btn-day,
+  body:has(#layout.in-battle) #topbar #btn-log,
+  #layout.in-battle #btn-bmenu,
+  #layout.in-battle #btn-bhelp {
+    display: none;
+  }
+  body:has(#layout.in-battle) #topbar h1 {
+    display: block;
   }
 }
 /* Т.80: заголовок «Геосцени» і рядок «Наступний крок» — один ряд (висота заголовка не росте);
@@ -440,5 +466,12 @@ button.research.step-target {
   }
   #layout.in-battle #bsquad .sq-av .chev {
     display: none;
+  }
+}
+/* #1089: шапки в бою на телефоні в портреті немає — поле рядка стану чи вирізу встановленої гри (--safe-top, у браузері 0) —
+   відступом над панеллю бою; останнім, бо блоки вище задають padding скорочено */
+@media (max-width: 599px) and (orientation: portrait) {
+  main#layout.in-battle {
+    padding-top: calc(8px + var(--safe-top, 0px)); /* під смугою body::after з повітрям #1083 */
   }
 }
