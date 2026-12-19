@@ -9,10 +9,12 @@ import { gateOpen } from './assault';
 import { canEnterBetrayal } from './betrayal';
 import type { DifficultyPreset } from './campaign';
 import type { EnemyKind } from './enemies';
-import { missionTargets } from './geo';
-import { atBase, fighterMaxHp, pilotRank } from './intercept';
+import { advanceTime, missionTargets } from './geo';
+import { atBase, fighterInBattle, fighterMaxHp, hangarSensors, interceptTick, pilotRank, startIntercept } from './intercept';
+import { sensorRadar } from './base';
+import { radarRange } from './research';
 import { createMission } from './mission';
-import { CAMPAIGN_POLICY, freeFlyingProbes, simulateParty } from './party-bot';
+import { CAMPAIGN_POLICY, freeFlyingProbes, nearestFighter, simulateParty } from './party-bot';
 import { deserializeParty, serializeParty, type Party } from './save';
 import { canEnterSiege } from './siege';
 import { finaleOpen } from './third-goal';
@@ -49,6 +51,28 @@ export function landedKinds(p: Readonly<Party>): Set<EnemyKind>[] {
           .map((x) => x.kind ?? 'demon')
       )
   );
+}
+
+// Т.623 (аудит PR #1079): «Ас у повітрі» — головна кнопка «Перехопити» зонда (найближчий боєготовий, як nearestReady
+// у src/ui/operations-panel.ts) піднімає саме Аса, і його погоня доходить до повітряного бою, а не до посадки зонда.
+// Перевірка — на копії партії тіками в порядку partyTick (main.ts): advanceTime, потім interceptTick.
+const ACE_CHASE_TICKS = 48;
+export function aceEngages(p: Readonly<Party>): boolean {
+  const ready = p.intercept.fighters.filter((f) => atBase(f) && f.hp === fighterMaxHp(f));
+  for (const u of freeFlyingProbes(p)) {
+    const ace = nearestFighter(ready, p.geo, u);
+    if (ace === null || pilotRank(ace.pilot.downed) < ACE_RANK) continue;
+    const c = deserializeParty(serializeParty(p));
+    startIntercept(c.intercept, c.geo, u.id, ace.id);
+    const f = c.intercept.fighters.find((x) => x.id === ace.id)!;
+    const engaged = (): boolean => fighterInBattle(c.intercept)?.id === ace.id;
+    for (let t = 0; t < ACE_CHASE_TICKS && !atBase(f) && !engaged(); t++) {
+      advanceTime(c.geo, 1, sensorRadar(radarRange(c.research, c.campaign.regions), c.base), hangarSensors(c.intercept, c.geo));
+      interceptTick(c.intercept, c.geo);
+    }
+    if (engaged()) return true;
+  }
+  return false;
 }
 
 // Сіди й доби — скан сідів 1–30 на «нормі» (Т.218); доба — коли бот доходить до віхи.
@@ -168,14 +192,12 @@ export const SCENARIOS: readonly Scenario[] = [
     title: 'Ас у повітрі',
     desc: 'Пілот зі званням «Ас» на базі, зонд у повітрі — «Перехопити» відкриває повітряний бій (8-ма доба)',
     // Т.623 (вибір власника «Додати 3, прибрати 2»; ADR-0314, ADR-0322): замість «Два перехоплювачі, район без бонусу»;
-    // ціла машина на базі з пілотом ★★ (збито 8+) і виявлений зонд у повітрі без погоні; скан 1–15 «норми» — віха в усіх,
-    // найраніше — сіди 2, 12, 14 (8-ма) — сід 2
-    seed: 2,
+    // головна «Перехопити» зонда піднімає Аса (★★, збито 8+; найближчий боєготовий), і погоня доходить до бою (`aceEngages`,
+    // аудит PR #1079: на сіді 2 зонд сідав на першому тіку погоні, а кнопка піднімала новачка); скан 1–15 «норми» — віха
+    // в усіх, найраніше — сід 14 (8-ма), далі 2 і 12 (9-та) — сід 14
+    seed: 14,
     preset: NORM,
-    until: (p) => {
-      const ace = p.intercept.fighters.some((f) => atBase(f) && f.hp === fighterMaxHp(f) && pilotRank(f.pilot.downed) >= ACE_RANK);
-      return ace && freeFlyingProbes(p).length > 0;
-    },
+    until: (p) => aceEngages(p),
   },
   {
     id: 'heart',

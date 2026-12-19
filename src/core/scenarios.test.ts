@@ -4,12 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { geoDay } from './geo';
 import { canEnterBetrayal } from './betrayal';
 import { canEnterSiege } from './siege';
-import { pilotRank } from './intercept';
 import { serializeParty } from './save';
 import { createAssault } from './assault';
 import { readySoldiers } from './squad';
 import { SORTIES, canEnterThirdGoal, enterThirdGoal, finaleOpen, sortieOpen } from './third-goal';
-import { SCENARIOS, buildScenarioSave, landedKinds, scenarioParty, scenarioSave, type ScenarioId } from './scenarios';
+import { SCENARIOS, aceEngages, buildScenarioSave, landedKinds, scenarioParty, scenarioSave, type ScenarioId } from './scenarios';
 
 describe('Т.218: сценарії для перевірки (SCENARIOS)', () => {
   it('десять віх з унікальними id, назвою й описом (п30.7 — «Після «Серця»», п30.10 — «Перед джерелом», Т.623 — «Уламок», «Ас», «Зрада чи облога»)', () => {
@@ -64,9 +63,8 @@ describe('Т.218: сценарії для перевірки (SCENARIOS)', () =>
     expect(a.campaign.third?.victoryDay).toBe(geoDay(a.geo));
     const s = scenarioParty('shard');
     expect(s.campaign.incidents.list.filter((i) => i.type === 'уламок')).toHaveLength(1);
-    const p = scenarioParty('ace');
-    expect(p.intercept.fighters.some((f) => pilotRank(f.pilot.downed) >= 2 && f.status === 'на базі')).toBe(true);
-    expect(p.geo.probes.some((u) => u.detected && u.status === 'летить')).toBe(true);
+    // аудит PR #1079: головна «Перехопити» піднімає Аса, і погоня доходить до повітряного бою (не до посадки зонда)
+    expect(aceEngages(scenarioParty('ace'))).toBe(true);
   }, 30_000);
 
   it('детерміновано: два виклики — той самий сейв; сейв — повна партія (серіалізація назад — той самий рядок)', () => {
