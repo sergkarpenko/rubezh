@@ -159,6 +159,16 @@ for (const win of ALBUMS) {
         ['штат 2, обрано першого, «Покращити»', (s) => ((s.research.scientists = []), (s.econ.money = 5000), (s.base.build = null)), 2],
         // без кредитів найняти не можна — штат з попереднього стану, кредитів 0: причина «Покращити» — праворуч від кнопки
         ['штат 2, обрано першого, «Покращити» без кредитів', (s) => (s.econ.money = 0), 0],
+        // п65.3 (аудит PR #1093): «Перехоплювачів уже 3…» — довга причина праворуч від ангарів не стискає їх ряд
+        [
+          '3 перехоплювачі разом із замовленими',
+          (s) =>
+            s.workshop.queue.push(
+              { id: 'interceptor', ticksLeft: 48, region: 'south' },
+              { id: 'interceptor', ticksLeft: 48, region: 'south' }
+            ),
+          0,
+        ],
         // аудит PR #841: і з протоколом у роботі — «У роботі» вищає, рядок обраного не налазить на нього
         [
           'штат 2, обрано першого, протокол у роботі, «Покращити» без кредитів',
@@ -174,7 +184,6 @@ for (const win of ALBUMS) {
           [1, 'Кузня'],
         ] as const) {
           const base = `${label}, ${state}, «${room}»`;
-          const what = base;
           await page.locator('#bv-place-' + place).tap();
           const card = page.locator('#bv-card');
           await expect(card).toContainText(room);
@@ -216,7 +225,7 @@ for (const win of ALBUMS) {
                   ),
                 ];
               });
-              expect(hits, `${what}: рядок обраного техноманта налазить на`).toEqual([]);
+              expect(hits, `${base}: рядок обраного техноманта налазить на`).toEqual([]);
             }
           }
           // п65.3 (ADR-0325): «Кузня» — обидві вкладки, «Загін» і «Перехоплювач»

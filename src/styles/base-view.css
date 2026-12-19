@@ -637,7 +637,8 @@ body.geo-tabbed #base-view .bv-card {
   }
   /* кнопки ангарів і «Замовити» — 34 px заввишки (ціль дотику ≥ 32 px, як «Покращити» в альбомі): з повним складом
      картка інакше прокручувалась на 22 px */
-  body.geo-tabbed #base-view .bv-card.wide #interceptor-order :is(.rc-hire > button, > button.research) {
+  body.geo-tabbed #base-view .bv-card.wide #interceptor-order > .rc-hire > button,
+  body.geo-tabbed #base-view .bv-card.wide #interceptor-order > button.research {
     min-height: 34px;
     height: 34px;
     padding-block: 0;
@@ -994,7 +995,15 @@ body.geo-tabbed #base-view .bv-card {
   body.geo-tabbed #base-view .bv-card.wide #interceptor-order > .rc-hire {
     grid-area: 5 / 1 / auto / span 3;
     align-self: center;
-    margin-top: 4px;
+    margin-top: 2px;
+  }
+  /* аудит PR #1093: з повним складом (три рядки значків) картка прокручувалась на 9 px — кнопки районів і «Замовити»
+     34 px заввишки (ціль дотику ≥ 32 px, як у портреті до 479 px, #1057) */
+  body.geo-tabbed #base-view .bv-card.wide #interceptor-order > .rc-hire > button,
+  body.geo-tabbed #base-view .bv-card.wide #interceptor-order > button.research {
+    min-height: 34px;
+    height: 34px;
+    padding-block: 0;
   }
   body.geo-tabbed #base-view .bv-card.wide #interceptor-order > .meta {
     display: none;
@@ -1003,19 +1012,21 @@ body.geo-tabbed #base-view .bv-card {
     grid-area: 5 / 4;
     align-self: center;
     justify-self: end;
-    margin: 4px 0 0;
+    margin: 2px 0 0;
   }
   body.geo-tabbed #base-view .bv-card.wide #interceptor-order > button.research:disabled {
     display: none;
   }
-  /* причина, чому замовити не можна, — у рядку заголовка перед кнопками районів (як «Бракує кредитів» найму) */
+  /* причина, чому замовити не можна, — праворуч від кнопок районів, на місці «Замовити»; не ширша за 180 px (довга —
+     «Перехоплювачів уже 3…» — переноситься, а не стискає ряд ангарів) */
   body.geo-tabbed #base-view .bv-card.wide #interceptor-order > .btn-why {
     grid-area: 5 / 4;
     align-self: center;
     justify-self: end;
+    max-width: 180px;
     margin: 0;
     font-size: 11px;
-    line-height: 13px; /* до трьох рядків у 44 px заголовка */
+    line-height: 13px; /* до трьох рядків у висоту кнопок районів */
     text-align: right;
   }
   body.geo-tabbed #base-view .bv-card.wide .rc-forge .rc-tiles {

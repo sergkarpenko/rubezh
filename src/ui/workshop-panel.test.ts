@@ -63,7 +63,7 @@ beforeEach(() => {
 
 describe('п25.4: картка «Кузні» — вкладки, плитки, обраний виріб', () => {
   // п29.10 (ADR-0244): «Спорядження» — вісім виробів (і легка броня та глушник), «Зброя» — п'ять, «Модулі» — три
-  it('широка картка; «Спорядження» — вісім виробів (з зарядом), «Зброя» — п’ять з іконками, «Модулі»; панелі «Кузня» немає', () => {
+  it('широка картка; «Спорядження» — сім виробів (з зарядом), «Зброя» — п’ять з іконками, «Модулі»; панелі «Кузня» немає', () => {
     openForge();
     expect(q('#bv-card').dataset.room).toBe('forge');
     // п65.3 (ADR-0325): угорі — «Загін» / «Перехоплювач», у «Загоні» — вироби загону без модулів перехоплювача
@@ -236,6 +236,16 @@ describe('п19.4: перехоплювач у картці «Кузні» — в
     party.econ.money = 100;
     openForge();
     b('rc-fsec-fighter').click(); // п65.3 (ADR-0325): замовлення — у вкладці «Перехоплювач»
+    // аудит PR #1093: повернення на «Загін» тримає вкладку виробів, повторний тап вкладки не скидає обраного
+    b('rc-fsec-squad').click();
+    b('rc-fgrp-1').click();
+    b('rc-itm-sniper').click();
+    b('rc-fsec-squad').click();
+    expect(b('rc-itm-sniper').getAttribute('aria-pressed')).toBe('true');
+    b('rc-fsec-fighter').click();
+    b('rc-fsec-squad').click();
+    expect(b('rc-fgrp-1').getAttribute('aria-selected')).toBe('true');
+    b('rc-fsec-fighter').click();
     // плитки — обидва модулі перехоплювача; «Замовити» обраного модуля — під ними
     expect([...document.querySelectorAll('.rc-tile')].map((x) => x.id)).toEqual(['rc-itm-gun-module', 'rc-itm-armor-plates']);
     expect(document.querySelector('.rc-fgrps')).toBeNull();

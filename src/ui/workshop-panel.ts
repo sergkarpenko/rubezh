@@ -324,7 +324,8 @@ function tabsHtml(ids: readonly string[], sel: number, label: (i: number) => str
 
 // Тіло картки «Кузні». п65.3 (ADR-0325, «Кузня» А): угорі — «Загін» / «Перехоплювач»; черга й склад — спільні (ліва
 // колонка); у «Загоні» — «Спорядження · Зброя · Модулі», у «Перехоплювачі» — новий перехоплювач і його модулі.
-// Одна кнопка «Замовити» з ціною — лише обраної вкладки.
+// Вироби загону й перехоплювача не стоять поруч: у «Перехоплювачі» — «Замовити» самого перехоплювача й обраного модуля
+// (як на макеті картки п65.1, t631/), у «Загоні» — лише обраного виробу.
 export function forgeCardHtml(party: Party, st: ForgeCardState, busy: boolean, actions: string): string {
   const pick = pickItem(party, st);
   const fighter = st.sec === 'fighter';
@@ -365,14 +366,7 @@ export function forgeCardHtml(party: Party, st: ForgeCardState, busy: boolean, a
   }
   main += '</div>' + itemDetailHtml(party, pick, busy);
   return (
-    '<div class="rc rc-forge rc-forge-' +
-    st.sec +
-    '"><div class="rc-side">' +
-    queueHtml(party) +
-    actions +
-    '</div><div class="rc-main">' +
-    main +
-    '</div></div>'
+    '<div class="rc rc-forge"><div class="rc-side">' + queueHtml(party) + actions + '</div><div class="rc-main">' + main + '</div></div>'
   );
 }
 

@@ -103,37 +103,44 @@ for (const win of SIZES) {
       await page.locator(win.touch ? '#geo-tab-base' : '#geo-view-base').click();
       const tap = async (sel: string): Promise<void> => void (await (win.touch ? page.locator(sel).tap() : page.locator(sel).click()));
       for (const [place, room, kind] of ROOMS) {
-        const what = `${label}, «${room}»`;
+        const base = `${label}, «${room}»`;
         await tap('#bv-place-' + place);
         const card = page.locator('#bv-card');
         await expect(card).toHaveAttribute('data-room', kind);
-        const m = await card.evaluate((c) => {
-          const pics = [...c.querySelectorAll<HTMLElement>('.itm-icon, .wpn-icon')];
-          const boxes = [...c.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
-          const tops = [...c.querySelectorAll<HTMLElement>('.rc-tiles > .rc-tile')].map((x) => Math.round(x.getBoundingClientRect().top));
-          return {
-            pics: pics.length,
-            empty: pics.filter((p) => {
-              const r = p.getBoundingClientRect();
-              return r.width < 8 || r.height < 8 || getComputedStyle(p).backgroundImage === 'none';
-            }).length,
-            rows: new Set(tops).size,
-            maxRight: Math.max(...boxes.map((b) => b.right)),
-            xOver: c.scrollWidth - c.clientWidth,
-            docX: document.documentElement.scrollWidth - innerWidth,
-            over: c.scrollHeight - c.clientHeight,
-            vw: innerWidth,
-          };
-        });
-        expect(m.pics, `${what}: картинки предметів`).toBeGreaterThanOrEqual(room === 'Лабораторія' ? 6 : 8);
-        expect(m.empty, `${what}: порожні картинки`).toBe(0);
-        // «Лабораторія» і рецепти «Алхімічної» (п45.3) — один ряд скрізь; «Кузня» — в альбомі телефона (на інших вікнах вироби розкладено вкладками груп)
-        if (kind !== 'forge' || win.width === 568) expect(m.rows, `${what}: плитки в один ряд`).toBe(1);
-        expect(m.maxRight, `${what}: кнопка за правим краєм`).toBeLessThanOrEqual(m.vw);
-        expect(m.xOver, `${what}: прокрутка вбік у картці`).toBeLessThanOrEqual(0);
-        expect(m.docX, `${what}: прокрутка вбік на сторінці`).toBeLessThanOrEqual(0);
-        // висота: без прокрутки всередині картки (п45.3)
-        expect(m.over, `${what}: прокрутка всередині картки`).toBeLessThanOrEqual(0);
+        const secs: readonly ('squad' | 'fighter' | null)[] = kind === 'forge' ? ['squad', 'fighter'] : [null];
+        for (const sec of secs) {
+          if (sec !== null) await tap('#rc-fsec-' + sec);
+          const what = `${base}${sec === null ? '' : ', ' + sec}`;
+          const m = await card.evaluate((c) => {
+            const pics = [...c.querySelectorAll<HTMLElement>('.itm-icon, .wpn-icon')];
+            const boxes = [...c.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
+            const tops = [...c.querySelectorAll<HTMLElement>('.rc-tiles > .rc-tile')].map((x) => Math.round(x.getBoundingClientRect().top));
+            return {
+              pics: pics.length,
+              empty: pics.filter((p) => {
+                const r = p.getBoundingClientRect();
+                return r.width < 8 || r.height < 8 || getComputedStyle(p).backgroundImage === 'none';
+              }).length,
+              rows: new Set(tops).size,
+              maxRight: Math.max(...boxes.map((b) => b.right)),
+              xOver: c.scrollWidth - c.clientWidth,
+              docX: document.documentElement.scrollWidth - innerWidth,
+              over: c.scrollHeight - c.clientHeight,
+              vw: innerWidth,
+            };
+          });
+          // п65.3 (ADR-0325): у «Кузні» — вкладки «Загін» (7 виробів спорядження) і «Перехоплювач» (2 модулі)
+          const least = room === 'Лабораторія' ? 6 : kind !== 'forge' ? 8 : sec === 'fighter' ? 2 : 7;
+          expect(m.pics, `${what}: картинки предметів`).toBeGreaterThanOrEqual(least);
+          expect(m.empty, `${what}: порожні картинки`).toBe(0);
+          // «Лабораторія» і рецепти «Алхімічної» (п45.3) — один ряд скрізь; «Кузня» — в альбомі телефона (на інших вікнах вироби розкладено вкладками груп)
+          if (kind !== 'forge' || win.width === 568) expect(m.rows, `${what}: плитки в один ряд`).toBe(1);
+          expect(m.maxRight, `${what}: кнопка за правим краєм`).toBeLessThanOrEqual(m.vw);
+          expect(m.xOver, `${what}: прокрутка вбік у картці`).toBeLessThanOrEqual(0);
+          expect(m.docX, `${what}: прокрутка вбік на сторінці`).toBeLessThanOrEqual(0);
+          // висота: без прокрутки всередині картки (п45.3)
+          expect(m.over, `${what}: прокрутка всередині картки`).toBeLessThanOrEqual(0);
+        }
         await tap('#bv-close');
         await expect(card).toBeHidden();
       }
