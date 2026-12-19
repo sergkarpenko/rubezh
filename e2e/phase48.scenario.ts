@@ -30,7 +30,7 @@ async function open(page: Page): Promise<void> {
 // висота вікна (першої дитини діалогу) на вікні перегляду — виміряне після п48.3 / п48.4 + 2 px (шрифт e2e — DejaVu, e2e/fonts.conf; в описах кроків — вимір з іншим шрифтом)
 // п55.7 (Т.532, ADR-0301 п. 2): «Налаштування» — з першим розділом «Мова · Language» (макет t526/mock-lang.jpg): 451 / 507 + 2 px
 const SETTINGS_H: Record<string, number> = { '1366x768': 453, '375x667': 509 };
-const SCENARIOS_H: Record<string, number> = { '1366x768': 721, '1024x768': 721, '375x667': 1260 };
+const SCENARIOS_H: Record<string, number> = { '1366x768': 721, '1024x768': 721, '375x667': 1340 }; // Т.623: 375 × 667 — 1340 (10 віх замість 9; вікно прокручується пальцем, як і досі)
 
 const WINDOWS = [
   { width: 1366, height: 768, touch: false },
@@ -145,7 +145,7 @@ for (const w of WINDOWS) {
           full: items.every((it) => (it.title || '').length > 0 && (it.getAttribute('aria-label') ?? '').includes(it.title)),
         };
       });
-      expect(m.items, 'пунктів «Сценаріїв»').toBe(9);
+      expect(m.items, 'пунктів «Сценаріїв»').toBe(10); // Т.623: 10 віх (було 9)
       expect(m.imgs.length, 'мініатюра в кожному пункті').toBe(m.items);
       for (const i of m.imgs) {
         expect(i.ok, 'сцену завантажено').toBe(true);
