@@ -10,7 +10,7 @@ import { createGeoGame } from '../core/geo';
 import { SHARD_IN_PLAY, SHARD_THREAT, type IncidentsState } from '../core/incidents';
 import { createIncidentMission, makeSoldier, type Mission } from '../core/mission';
 import { objectiveOf } from '../core/objective';
-import { animsFromEvents } from '../core/render-core';
+import { animsFromEvents, pendingAppear, pendingMoveStarts } from '../core/render-core';
 import { INCIDENT_COLORS } from '../render';
 import { SHARD_COLOR } from '../render-units';
 import { INCIDENT_WIN, briefingLines, shardCarrier } from './battle';
@@ -68,7 +68,7 @@ describe('п63.3: тексти Мерехтуна й «Уламка Розрив
       )
     ).toBeNull();
     const pick: GameEvent = { type: 'shard_pick', unitId: 's1', pos: { x: 1, y: 1 } };
-    expect(battleEventText(pick, () => 'Крук')?.text).toBe('◇ Крук підібрав уламок — до зони висадки!');
+    expect(battleEventText(pick, () => 'Крук')?.text).toBe('◇ Крук підбирає уламок — до зони висадки!');
   });
 
   it('носій: кристал над ним і на кадрах руху після підбору', () => {
@@ -92,6 +92,19 @@ describe('п63.3: тексти Мерехтуна й «Уламка Розрив
     const blink: GameEvent = { type: 'blink', unitId: 'a1', from: { x: 1, y: 1 }, to: { x: 5, y: 5 } };
     expect(animsFromEvents([blink], [b])).toEqual([expect.objectContaining({ kind: 'appear', at: { x: 5, y: 5 } })]);
     expect(animsFromEvents([blink], [b], new Set(['1,1']))).toEqual([]);
+  });
+
+  it('до свого кадру Мерехтун стоїть на клітинці відльоту, під час кадру — лише анімаційний шар (аудит PR #1067)', () => {
+    const b = makeEnemy('blinker', 'a1', 0, { x: 5, y: 5 });
+    const blink: GameEvent = { type: 'blink', unitId: 'a1', from: { x: 1, y: 1 }, to: { x: 5, y: 5 } };
+    const [a] = animsFromEvents([blink], [b]);
+    const queue = [{ kind: 'owflash', at: { x: 0, y: 0 }, dur: 1, start: null } as never, a];
+    expect(pendingAppear(queue).has('a1')).toBe(false);
+    expect(pendingMoveStarts(queue).get('a1')).toEqual({ x: 1, y: 1 });
+    expect(pendingAppear([a]).has('a1')).toBe(true);
+    // з туману — без клітинки відльоту
+    const [fog] = animsFromEvents([blink], [b], new Set(['5,5']));
+    expect(fog).not.toHaveProperty('from');
   });
 
   it('«Як грати» і плитка — трьома мовами', () => {

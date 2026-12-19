@@ -869,7 +869,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         mission.state.map.vision,
         hiddenIds(mission.state, 'player'), // п29.3 (аудит PR #612): невидимий привид — без чисел і спалахів
         veiled, // п31.6 (284 (а)): нерозкриті привиди до пачки
-        shardCarrier(mission.state)?.id // п63.3 (Т.616): кристал над носієм і в русі
+        objectiveOf(mission.state, 'shard')?.carrier // п63.3 (Т.616): кристал над носієм і в русі (кадр малює ще живого)
       )
     );
   }
@@ -1658,6 +1658,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     pb.setAttribute('aria-label', t('tile.pick'));
     pb.title = t('tile.pickHint', { ap: SHARD_PICK_AP });
     plantIcon(pb, 'shard');
+    const ap = pb.querySelector('.tb-ap');
+    if (ap !== null) ap.textContent = SHARD_PICK_AP + ' AP'; // аудит PR #1067: ціна з ядра, не з «Заряду»
     const why = sel === undefined ? null : shardBlock(st, sel);
     pb.disabled = busy || sel === undefined || why !== null;
     tileReason(pb, why === 'cell' || why === 'none' ? t('tile.notShard') : why === 'ap' ? t('role.reason.ap') : null);
@@ -1680,6 +1682,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // п36.7 (ADR-0270 п. 6; рішення власника на картці п36.7): у фіналі «Зірвати ритуал» плитка — «Коло»
     const ritual = sab?.ritual !== undefined;
     plantIcon(pb, 'charge');
+    const ap = pb.querySelector('.tb-ap');
+    if (ap !== null) ap.textContent = PLANT_AP_COST + ' AP';
     pb.setAttribute('aria-label', ritual ? t('tile.circle') : t('tb.plantLabel'));
     pb.title = ritual ? t('tile.circleHint', { ap: PLANT_AP_COST }) : plantHint();
     const pWhy = sel === undefined ? null : plantBlock(st, sel);

@@ -423,6 +423,8 @@ export interface AppearAnim extends CalmFlag {
   figure?: UnitFigure;
   brood?: BroodId; // аудит PR #810: аура виводку і вінець чемпіона — уже в кадрі появи, без стрибка після нього
   champion?: true;
+  // п63.3 (Т.616, аудит PR #1067): стрибок Мерехтуна — до свого кадру юніт стоїть на клітинці, звідки стрибнув
+  from?: Vec2;
   dur: number;
   start: number | null;
 }
@@ -1200,7 +1202,11 @@ export function pendingAlienMoveStarts(queue: readonly Anim[]): Map<string, Vec2
 export function pendingMoveStarts(queue: readonly Anim[], side?: Side): Map<string, Vec2> {
   const out = new Map<string, Vec2>();
   for (const a of queue) {
-    if (a.kind !== 'move' || (side !== undefined && a.side !== side)) continue;
+    if (side !== undefined && a.kind === 'move' && a.side !== side) continue;
+    // п63.3 (аудит PR #1067): кадр стрибка (поява з `from`) — як кадр руху: до нього юніт на клітинці відльоту
+    if (a.kind === 'appear' && a.from !== undefined && (side === undefined || a.side === side) && !out.has(a.unitId))
+      out.set(a.unitId, a.from);
+    if (a.kind !== 'move') continue;
     const p0 = a.path.at(0);
     if (p0 !== undefined && !out.has(a.unitId)) out.set(a.unitId, p0);
   }
@@ -1227,9 +1233,12 @@ export function pendingDeathStarts(queue: readonly Anim[]): Map<string, Vec2> {
 
 // п43.4 (ADR-0282): покликані юніти, чия поява ще в черзі (зокрема активна), — статичний прохід їх не малює:
 // до кадру появи юніта на полі ще немає, під час кадру його малює анімаційний шар (без подвійного силуету)
+// п63.3 (аудит PR #1067): кадр стрибка ховає юніта лише поки грає (до нього юніт стоїть на `from`, pendingMoveStarts)
 export function pendingAppear(queue: readonly Anim[]): Set<string> {
   const out = new Set<string>();
-  for (const a of queue) if (a.kind === 'appear') out.add(a.unitId);
+  queue.forEach((a, i) => {
+    if (a.kind === 'appear' && (a.from === undefined || i === 0)) out.add(a.unitId);
+  });
   return out;
 }
 
@@ -1451,7 +1460,11 @@ export function animsFromEvents(
     // появи; «менше руху» — лише проявляється). Клітинка в тумані — без кадру: туман стрибка не видає (ADR-0006)
     if (e.type === 'blink') {
       const u = byId.get(e.unitId);
-      if (u !== undefined && seenUnit(u, e.to)) anims.push(makeAppearAnim(u, e.to, cur.get(u.id) ?? u.hp));
+      if (u !== undefined && seenUnit(u, e.to)) {
+        const a = makeAppearAnim(u, e.to, cur.get(u.id) ?? u.hp);
+        if (seen(e.from)) a.from = { ...e.from }; // з туману — до кадру не видно (ADR-0006)
+        anims.push(a);
+      }
       i++;
       continue;
     }
