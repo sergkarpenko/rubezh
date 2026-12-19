@@ -1264,7 +1264,7 @@ function validFighters(list: unknown, withPilot = false): boolean {
 // прибирає підсумок бою), AP 0..maxAp, клітинка — цілі, зброя — профіль пострілу (зброю «Кузні» deserializeParty бере
 // з каталогу за видачею, «Гарт» — з сейва). Інакше сейв ламав би бій пізніше, а не відмовою при завантаженні (К6).
 function validSoldier(s: unknown): boolean {
-  if (!isObj(s) || typeof s.id !== 'string' || typeof s.name !== 'string') return false;
+  if (!isObj(s) || typeof s.id !== 'string' || typeof s.name !== 'string' || s.side !== 'player') return false;
   const { hp, maxHp, ap, maxAp, kills, firingAccuracy: acc, armor } = s;
   if (!isInt(maxHp) || !isInt(hp) || hp < 0 || hp > maxHp || s.alive !== hp > 0) return false;
   if (!isInt(maxAp) || !isInt(ap) || ap < 0 || ap > maxAp) return false;
@@ -1272,14 +1272,18 @@ function validSoldier(s: unknown): boolean {
   if (armor !== undefined && !(isInt(armor) && armor >= 0)) return false;
   return isInt(at(s.pos, 'x')) && isInt(at(s.pos, 'y')) && validWeapon(s.weapon);
 }
+// Профіль зброї: цілі шкода й дальність не від'ємні, у кожного режиму ціна в AP — ціле від 1 (дозор і постріл
+// віднімають її з AP), постріли — цілі.
 function validWeapon(w: unknown): boolean {
-  if (!isObj(w) || typeof w.name !== 'string' || typeof w.range !== 'number' || !isObj(w.modes)) return false;
+  const nat = (n: unknown): boolean => isInt(n) && n >= 0;
+  if (!isObj(w) || typeof w.name !== 'string' || !nat(w.range) || !isObj(w.modes)) return false;
   const dmg = w.damage;
-  if (!Array.isArray(dmg) || dmg.length !== 2 || !dmg.every((n) => typeof n === 'number')) return false;
+  if (!Array.isArray(dmg) || dmg.length !== 2 || !nat(dmg[0]) || !nat(dmg[1]) || dmg[0] > dmg[1]) return false;
   const modes = w.modes;
-  return (['auto', 'snap', 'aimed'] as const).every((m) =>
-    ['apCost', 'accuracyMod', 'shots'].every((k) => typeof at(modes[m], k) === 'number')
-  );
+  return (['auto', 'snap', 'aimed'] as const).every((m) => {
+    const apCost = at(modes[m], 'apCost');
+    return isInt(apCost) && apCost >= 1 && typeof at(modes[m], 'accuracyMod') === 'number' && nat(at(modes[m], 'shots'));
+  });
 }
 
 // Issue #917: елемент черги «Кузні» — об'єкт з рядком id і цілим ticksLeft (розбір читає o.id — інакше null

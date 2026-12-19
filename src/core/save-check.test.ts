@@ -315,6 +315,10 @@ describe('контракт К6: пошкоджений сейв — лише в�
       ['клітинка дробом', (u) => (u.pos = { x: 1.5, y: 0 })],
       ['дозор числом', (u) => (u.overwatch = 1)],
       ['броня від’ємна', (u) => (u.armor = -1)],
+      ['сторона ворога', (u) => (u.side = 'alien')],
+      ['ціна пострілу 0 AP', (u) => (u.weapon.modes.auto.apCost = 0)],
+      ['шкода навпаки', (u) => (u.weapon.damage = [9, 1])],
+      ['дальність дробом', (u) => (u.weapon.range = 2.5)],
     ];
     for (let v = 1; v <= SAVE_VERSION; v++)
       for (const [what, spoil] of spoils) {
