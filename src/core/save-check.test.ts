@@ -299,6 +299,39 @@ describe('контракт К6: пошкоджений сейв — лише в�
     expect(() => load(v1)).toThrow(ERR + 'ростер');
   });
 
+  it('#1074 (#1070): поле оперативника іншого типу чи поза межами — відмова «ростер» у кожній версії', () => {
+    const spoils: [string, (u: J) => void][] = [
+      ['AP рядком', (u) => (u.ap = 'x')],
+      ['AP понад максимум', (u) => (u.ap = u.maxAp + 1)],
+      ['HP від’ємне', (u) => (u.hp = -5)],
+      ['HP понад максимум', (u) => (u.hp = u.maxHp + 1)],
+      ['maxHp null', (u) => (u.maxHp = null)],
+      ['alive числом', (u) => (u.alive = 3)],
+      ['мертвий з HP', (u) => (u.alive = false)],
+      ['живий без HP', (u) => (u.hp = 0)],
+      ['зброя порожня', (u) => (u.weapon = {})],
+      ['режим зброї без числа', (u) => (u.weapon.modes.snap = { apCost: 'x' })],
+      ['клітинка null', (u) => (u.pos = null)],
+      ['клітинка дробом', (u) => (u.pos = { x: 1.5, y: 0 })],
+      ['дозор числом', (u) => (u.overwatch = 1)],
+      ['броня від’ємна', (u) => (u.armor = -1)],
+      ['сторона ворога', (u) => (u.side = 'alien')],
+      ['ціна пострілу 0 AP', (u) => (u.weapon.modes.auto.apCost = 0)],
+      ['шкода навпаки', (u) => (u.weapon.damage = [9, 1])],
+      ['дальність дробом', (u) => (u.weapon.range = 2.5)],
+    ];
+    for (let v = 1; v <= SAVE_VERSION; v++)
+      for (const [what, spoil] of spoils) {
+        const d = save(v);
+        spoil(d.state.roster.soldiers[0]);
+        expect(() => load(d), `v${v}: ${what}`).toThrow(ERR + 'ростер');
+      }
+    // поранений (HP нижче максимуму) і з витраченими AP — коректний запис
+    const d = save(SAVE_VERSION);
+    Object.assign(d.state.roster.soldiers[0], { hp: 1, ap: 0, armor: 2 });
+    expect(() => load(d)).not.toThrow();
+  });
+
   it('1–3 зіпсовані поля: партія або Error з кирилицею', () => {
     fc.assert(
       fc.property(fc.nat(bases.length - 1), fc.array(fc.tuple(fc.nat(), junk), { minLength: 1, maxLength: 3 }), (b, muts) => {

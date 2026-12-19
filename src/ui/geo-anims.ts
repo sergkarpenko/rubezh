@@ -1,14 +1,12 @@
 // src/ui/geo-anims.ts — подія геосцени → кадри черги анімацій геосцени (П7.5, ADR-0032; П14.5; п59.4, ADR-0314 п. 6).
 // Суто відображення: дії ядра вже застосовані, лог лише читається, geo.rng не витягується (ADR-0029).
-// Трасер перехоплювача — холодний блакит (колір гравця), трасер зонда — розпечений оранж (колір прибульців); куля
-// летить між поточними позиціями машини й зонда у клітинках геосцени. п59.4: і промахи (трасер без спалаху), спалах
-// збиття, посадка виявленого зонда (кільця й пил), плавний політ машини з хвостом (intercept_move).
+// п59.4: спалах збиття, посадка виявленого зонда (кільця й пил), плавний політ машини з хвостом (intercept_move).
+// #1059: трасерів раундів перехоплення на мапі немає — раунди показує поле перехоплення (п62.2, ADR-0322 п. 8).
 // П14.5: intercept_move → хвіст траєкторії з подій intercept_move у логу; дублікат хвоста в черзі (кроки одного
 // прогону дають однакові точки) — coalesce.
 
-import { geoTrailPoints, makeGeoFxAnim, makeGeoTrailAnim, makeTracerAnim, type Anim } from '../core/render-core';
+import { geoTrailPoints, makeGeoFxAnim, makeGeoTrailAnim, type Anim } from '../core/render-core';
 import { WORLD_W, type GeoEvent } from '../core/geo';
-import { fighterInBattle } from '../core/intercept';
 import type { Party } from '../core/save';
 import type { Vec2 } from '../core/combat';
 import type { BriefTarget } from './loadout';
@@ -56,14 +54,7 @@ export function geoEventAnims(p: Party, e: GeoEvent, queued: readonly Anim[]): A
     const start = Math.abs(dx) > WORLD_W / 2 ? { x: from.x - Math.sign(dx) * WORLD_W, y: from.y } : from;
     return [makeGeoTrailAnim([start, e.pos], { fighter: id, from: start })];
   }
-  if (e.type !== 'intercept_round' || e.choice === 'відступ') return [];
-  const probe = p.geo.probes.find((u) => u.id === p.intercept.activeProbeId);
-  if (!probe) return [];
-  const fpos = (fighterInBattle(p.intercept) ?? p.intercept.fighters[0]).pos; // п19.3: той, хто в бою
-  return [
-    makeTracerAnim('player', { ...fpos }, { ...probe.pos }, e.fighterHit),
-    makeTracerAnim('alien', { ...probe.pos }, { ...fpos }, e.probeHit),
-  ];
+  return [];
 }
 
 // #1015 (відгук власника 17.12: «після перехоплення різко стрибає на базу і летить ще раз»): кадри черги, що вже не

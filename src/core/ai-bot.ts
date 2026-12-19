@@ -1099,6 +1099,19 @@ export interface DemoStepResult {
   over: boolean; // true — авто-бій завершено (результат або ліміт півходів)
 }
 
+// #1073 (ADR-0324 п. 4): «Авто» гравця з «Позицією» в «Якорі» (інцидент і печать другої мети — той самий бій) і «Гнізді» —
+// як бот партії: ціль-якір без пострілу — хід до неї з укриттям (`anchorPush`; ходу немає — дозор), у «Гнізді» — без
+// дозору (бот партії там іде без нього, Т.618): дозор на місці проти нерухомого якоря чи матки в лігві тримав бій до
+// ліміту півходів. Лише ці бої: вузли щита «Серця» теж `anchor`, але там «Авто» — як було (аудит PR #1082); решта
+// тактик бота партії — не «Авто».
+const DEMO_ANCHOR: BotTactics = { anchorPush: true };
+function demoTactics(state: GameState): BotTactics {
+  return objectiveOf(state, 'anchor') ? DEMO_ANCHOR : {};
+}
+function demoHold(state: GameState, hold: HoldMode): HoldMode {
+  return objectiveOf(state, 'nest') ? false : hold;
+}
+
 export class DemoSteps {
   // Юніти півходу гравця фіксуються ОДИН раз на початку півходу — як у botTurn
   // (filter в botTurn обчислюється до циклу; живість перевіряється щоразу).
@@ -1112,7 +1125,7 @@ export class DemoSteps {
 
   // п26.3 (ADR-0215): режим плитки «Позиція» (false — вимкнена, 'cover' — дозор з укриттям); UI міняє його
   // посеред бою — діє з наступної дії. Драйвер «Авто» завжди з розвідкою (scout): дорівнює
-  // autoBattle(state, max, undefined, hold, true).
+  // autoBattle(state, max, undefined, hold, true), крім «Якоря» й «Гнізда» з «Позицією» (#1073: demoTactics, demoHold).
   hold: HoldMode;
 
   constructor(
@@ -1147,7 +1160,8 @@ export class DemoSteps {
         const u = this.snapshot[this.idx];
         // Той самий порядок умов, що в while botTurn: живий → є AP → ліміт → на полі → дія
         // аудит PR #583: евакуйований зникає з units — як у botTurn, повторної дії немає (раніше — «Невідомий юніт»)
-        if (u.alive && u.ap > 0 && this.guard++ < 60 && state.units.includes(u) && soldierStep(state, u, undefined, this.hold, true)) {
+        const ok = u.alive && u.ap > 0 && this.guard++ < 60 && state.units.includes(u);
+        if (ok && soldierStep(state, u, undefined, demoHold(state, this.hold), true, demoTactics(state))) {
           return { acted: true, over: false };
         }
         this.idx++;

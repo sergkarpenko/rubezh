@@ -1044,6 +1044,37 @@ describe('Еталон боїв бота: відбитки журналу', () =
     expect(m.state.units.find((u) => u.anchor)?.alive).toBe(false);
   });
 
+  // #1073 (ADR-0324 п. 4): «Авто» гравця з «Позицією» (DemoSteps, 'cover') — у «Якорі» й «Гнізді» як бот партії: до якоря
+  // хід, у «Гнізді» без дозору; раніше загін стояв у дозорі до ліміту півходів.
+  it.each(['якір', 'гніздо'])('#1073: «Авто» з «Позицією» — %s без тупика до ліміту півходів', (name) => {
+    const make = SOURCES.find(([n]) => n === name)![1];
+    for (const full of [false, true]) {
+      const m = make(full ? veterans() : loadout(false));
+      const d = new DemoSteps(MAX_HALF_TURNS, 'cover');
+      while (!d.step(m.state).over);
+      expect(missionOutcome(m.state), `${name} full=${full}`).not.toBe('триває');
+    }
+  });
+
+  // #1073: «Якір» і печать — DemoSteps з «Позицією» дає той самий журнал, що autoBattle з розвідкою й `anchorPush`; «Серце»
+  // (вузли щита теж `anchor`) — як autoBattle без тактики (аудит PR #1082: поза рішенням ADR-0324).
+  it.each([
+    ['якір', { anchorPush: true }],
+    ['печать', { anchorPush: true }],
+    ['Серце', {}],
+  ] as const)('#1073: DemoSteps з «Позицією» — %s як autoBattle з тактикою %j', (name, tactics) => {
+    const make = SOURCES.find(([n]) => n === name)![1];
+    for (const full of [false, true]) {
+      const a = make(full ? veterans() : loadout(false));
+      const ra = autoBattle(a.state, MAX_HALF_TURNS, undefined, 'cover', true, tactics);
+      const b = make(full ? veterans() : loadout(false));
+      const d = new DemoSteps(MAX_HALF_TURNS, 'cover');
+      while (!d.step(b.state).over);
+      expect(b.state.log, `${name} full=${full}`).toEqual(a.state.log);
+      expect(d.halfTurnsDone).toBe(ra.halfTurns);
+    }
+  });
+
   // Ветерани — за двох політик: розвідка з дозором з укриттям і всією тактикою; розвідка без дозору й тактики.
   const VETERAN_SOURCES = ['порятунок@0', 'порятунок@1', 'порятунок@2', 'порятунок@3', 'ескорт', 'диверсія', 'Брама', 'Серце', 'фінал'];
 
