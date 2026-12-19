@@ -14,6 +14,7 @@ import { SCENARIOS, type ScenarioId } from '../core/scenarios';
 import { el } from './dom';
 import { esc } from './enemy-menu';
 import { storySceneUrl } from './story-card';
+import { MISSION_SCENE_IDS, missionSceneUrl, type MissionSceneId } from './mission-scene';
 import { LANGS, lang, t, type Key, type Lang } from './i18n';
 import { retext } from './relang';
 import { flagSvg } from './flags';
@@ -183,15 +184,26 @@ export const PRESET_TEXT: Readonly<Record<DifficultyPreset, string>> = {
 // п48.4 (Т.468, ADR-0288 п. B; макет п48.1 `t465/`): мініатюра наявної сцени віхи (assets/scenes/, ядро не змінюється)
 export const SCENARIO_SCENES: Record<ScenarioId, string> = {
   kinds: 'first-probe',
+  shard: 'inc-shard', // Т.623: сцени місій (assets/missions/) — коли сцени сюжетної картки немає
   arsenal: 'rift-anatomy',
   assault: 'siege-assault',
   gate: 'gate-key',
-  'gate-retry': 'gate-bearing',
   edge: 'finale-lost',
-  fleet: 'second-goal',
+  ace: 'probe-scout',
   heart: 'heart-open',
   source: 'sortie-3',
+  avatar: 'victory-3',
 };
+
+// Т.623: мініатюра — сцена сюжетної картки, інакше сцена місії (`inc-shard`, `probe-scout`)
+function scenarioSceneUrl(id: ScenarioId): string | null {
+  const scene = SCENARIO_SCENES[id];
+  return storySceneUrl(scene) ?? (isMissionScene(scene) ? missionSceneUrl(scene) : null);
+}
+
+function isMissionScene(id: string): id is MissionSceneId {
+  return (MISSION_SCENE_IDS as readonly string[]).includes(id);
+}
 
 /** п49.2: стислий опис віхи (п48.4 — перша частина опису до « — », без доби в дужках; таблиця ADR-0289 — свої тексти).
  * п49.2 (ADR-0289, #867): стислі описи віх «Нові типи ворогів» і «На межі поразки» — дослівно з рішення власника.
@@ -200,7 +212,7 @@ export function scenarioShortText(s: { id: ScenarioId }): string {
   return t(`scenario.${s.id}.short`);
 }
 
-// Т.218: вікно «Сценарії для перевірки» — віхи `SCENARIOS` (src/core/scenarios.ts; з п30.10 — дев'ять).
+// Т.218: вікно «Сценарії для перевірки» — віхи `SCENARIOS` (src/core/scenarios.ts; з Т.623 — десять).
 export function scenarioDialogHtml(): string {
   return (
     '<div class="panel screen-dialog">' +
@@ -208,7 +220,7 @@ export function scenarioDialogHtml(): string {
     `<p class="dialog-hint">${t('scenarios.hint')}</p>` +
     '<div class="scenario-list">' +
     SCENARIOS.map((s) => {
-      const url = storySceneUrl(SCENARIO_SCENES[s.id]);
+      const url = scenarioSceneUrl(s.id);
       const img = url === null ? '' : `<img class="scenario-scene" src="${esc(url)}" alt="" loading="lazy" decoding="async">`;
       const title = t(`scenario.${s.id}.title`);
       const desc = t(`scenario.${s.id}.desc`);

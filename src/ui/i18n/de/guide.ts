@@ -65,6 +65,9 @@ export const GUIDE_DE: Dict<typeof GUIDE_UK> = {
   'scenario.kinds.desc':
     'Eine Sonde ist gelandet: drei verschiedene Typen im Einsatz, darunter Golem und Auge; alle vier zusammen — in „Vor dem Tor“ (Tag 13)',
   'scenario.kinds.short': 'Eine Sonde ist gelandet: drei verschiedene Typen im Einsatz, darunter Golem und Auge',
+  'scenario.shard.title': 'Splitter und Flimmerer',
+  'scenario.shard.desc': 'Zwischenfall „Splitter des Risses“ in den Operationen: Im Kampf ist ein Flimmerer sicher (Tag 34)',
+  'scenario.shard.short': 'Zwischenfall „Splitter des Risses“ in den Operationen',
   'scenario.arsenal.title': 'Volles Arsenal',
   'scenario.arsenal.desc':
     'Die Protokolle „Bö“, „Hagel“ und „Nadel“ sind fertig, eine Sonde ist gelandet — das Ausrüstungsfenster (Tag 32)',
@@ -76,16 +79,13 @@ export const GUIDE_DE: Dict<typeof GUIDE_UK> = {
   'scenario.gate.title': 'Vor dem Tor',
   'scenario.gate.desc': 'Der Schlüssel zum Tor ist fertig — der letzte Einsatz ist zum ersten Mal verfügbar (Tag 42)',
   'scenario.gate.short': 'Der Schlüssel zum Tor ist fertig',
-  'scenario.gate-retry.title': 'Ein Schritt vor dem Sieg',
-  'scenario.gate-retry.desc': 'Der erste Versuch am Tor ist verloren, der zweite verfügbar — der Bot gewinnt ihn (Tag 46)',
-  'scenario.gate-retry.short': 'Der erste Versuch am Tor ist verloren, der zweite verfügbar',
   'scenario.edge.title': 'Am Rand der Niederlage',
   'scenario.edge.desc':
     'Vorgabe „Schwer“. Bedrohung 90+: Der dritte Sturm auf die Basis beginnt, sobald die Zeit läuft; bei 100 — Niederlage (Tag 15)',
   'scenario.edge.short': 'Vorgabe „Schwer“. Bedrohung 90+: der dritte Sturm auf die Basis — sobald die Zeit läuft',
-  'scenario.fleet.title': 'Zwei Abfangjäger, ein Bezirk ohne Bonus',
-  'scenario.fleet.desc': 'Ein zweiter Abfangjäger ist gekauft; Vertrauen eines Bezirks unter 75 — sein Bonus ist aus (Tag 10)',
-  'scenario.fleet.short': 'Ein zweiter Abfangjäger ist gekauft; Vertrauen eines Bezirks unter 75',
+  'scenario.ace.title': 'Ein Ass in der Luft',
+  'scenario.ace.desc': 'Ein Pilot im Rang „Fliegerass“ ist auf der Basis, eine Sonde in der Luft — „Abfangen“ öffnet den Luftkampf (Tag 8)',
+  'scenario.ace.short': 'Ein Pilot im Rang „Fliegerass“ ist auf der Basis, eine Sonde in der Luft',
   'scenario.heart.title': 'Nach dem „Herzen“',
   'scenario.heart.desc': 'Das Herz des Risses ist zerstört — „Weiterspielen“ führt zum dritten Ziel: Vorstöße ins Jenseits (Tag 42)',
   'scenario.heart.short': 'Das Herz des Risses ist zerstört',
@@ -93,6 +93,10 @@ export const GUIDE_DE: Dict<typeof GUIDE_UK> = {
   'scenario.source.desc':
     'Drei Vorstöße ins Jenseits sind gewonnen — das Finale „Quelle der Stimme“ mit dem Avatar der Stimme ist offen (Tag 47)',
   'scenario.source.short': 'Drei Vorstöße ins Jenseits sind gewonnen',
+  'scenario.avatar.title': 'Verrat oder Belagerung',
+  'scenario.avatar.desc':
+    'Der Avatar der Stimme ist besiegt — auf dem Siegesbildschirm die Wahl: „Verrat in der Stadt“ oder „Belagerung der Stadt“ (Tag 43)',
+  'scenario.avatar.short': 'Der Avatar der Stimme ist besiegt',
   'tut.advice': 'Tipp',
   'tut.skip': 'Tutorial überspringen',
   'tut.ok': 'Verstanden',

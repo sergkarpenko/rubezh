@@ -40,7 +40,7 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.geoTabs': 'Auf Touchscreens bis 1100 px (Telefon, iPad hochkant) ist die Geoszene unten in Reiter geteilt.',
   'help.tutorial': '<b>Tutorial</b> — Hinweise zu den ersten Ereignissen einer Partie; abschaltbar in den Einstellungen.',
   'help.scenarios':
-    '<b>„Szenarien“</b> (Versionszeile im Startbild) — {n} späte Meilensteine, gespielt vom Bot; deine Spielstände bleiben unverändert.',
+    '<b>„Szenarien“</b> (Versionszeile im Startbild) — {n} späte Meilensteine vom Bot; deine Spielstände bleiben unverändert.',
   'help.h.science': 'Forschung und Ausrüstung',
   'help.technomancers':
     '<b>Technomanten</b> erforschen Protokolle: ab 1 Flusspunkt und {salary} Cr. pro Tag je Person; bis zu {slots} Protokolle gleichzeitig.',
