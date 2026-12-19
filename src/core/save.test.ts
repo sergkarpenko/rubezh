@@ -4,6 +4,7 @@
 // (2) пошкоджений JSON / невідома версія — throw українською, без часткового
 // стану; (3) покриття ядра ≥ 80% (ADR-0017).
 
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { advanceTime } from './geo';
 import { economyTick } from './economy';
@@ -856,4 +857,34 @@ describe('Т.218 (аудит PR #536): золотий сейв — еталон 
     expect(v7.length).toBe(96039);
     expect(textSeed(v7)).toBe(3924179110);
   }, 30_000);
+});
+
+// Контракт К7 (docs/design/contracts.md): сейв на диску зберігає старі імена `ufo`, у пам'яті — `probe`. Переклад
+// туди й назад нічого не губить для будь-яких даних пам'яті, де старого імені немає (ключі, значення, вкладеність).
+describe('контракт К7: toDisk / fromDisk взаємно обернені', () => {
+  const OLD = /ufo|Ufo|UFO/;
+  const word = fc
+    .array(fc.constantFrom('probe', 'Probe', 'PROBE', 'probes', 'active', '_', '1', 'u', 'f', 'o', 'U', 'F', 'O', 'x'), { maxLength: 4 })
+    .map((p) => p.join(''))
+    .filter((s) => !OLD.test(s));
+  const mem = fc.letrec((tie) => ({
+    v: fc.oneof(
+      { depthSize: 'small' },
+      word,
+      fc.integer(),
+      fc.boolean(),
+      fc.constant(null),
+      fc.array(tie('v'), { maxLength: 3 }),
+      fc.dictionary(word, tie('v'), { maxKeys: 3 })
+    ),
+  })).v;
+  it('fromDisk(toDisk(x)) = x; на диску немає `probe`-ідентифікаторів', () => {
+    fc.assert(
+      fc.property(mem, (x) => {
+        expect(fromDisk(toDisk(x))).toEqual(x);
+        expect(JSON.stringify(toDisk(x))).not.toMatch(/"probe[_0-9]/);
+      }),
+      { seed: 20261219, numRuns: 500 }
+    );
+  });
 });

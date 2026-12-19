@@ -884,6 +884,10 @@ function isInt(v: unknown): v is number {
 function at(v: unknown, key: string): unknown {
   return isObj(v) ? v[key] : undefined;
 }
+// Перелік записів (журнал, зонди, проєкти): розбір читає поля кожного запису, тож `null` чи число в ньому — відмова.
+function records(v: unknown): boolean {
+  return Array.isArray(v) && v.every(isObj);
+}
 
 // Версія формату, з якої поле є в сейві (SAVE_MIGRATIONS доповнюють його старшим версіям); у старших сейвах поле або
 // не читається (крок міграції його замінює), або його бути не може — це звіряє checkSource.
@@ -921,8 +925,8 @@ function readSave(json: string): { version: number; st: Rec; data: SaveData } {
     !isInt(at(geo, 'nextId')) ||
     typeof at(geo, 'spawnChance') !== 'number' ||
     !isInt(at(geo, 'maxProbes')) ||
-    !Array.isArray(at(geo, 'probes')) ||
-    !Array.isArray(at(geo, 'log')) ||
+    !records(at(geo, 'probes')) ||
+    !records(at(geo, 'log')) ||
     typeof at(at(geo, 'base'), 'x') !== 'number' ||
     typeof at(at(geo, 'base'), 'y') !== 'number'
   ) {
@@ -1029,7 +1033,7 @@ function checkCurrent(st: Rec, withStory: boolean): void {
     fail("Пошкоджені дані збереження: кар'єри оперативників");
   }
   const econ = st.econ;
-  if (!isInt(at(econ, 'money')) || !isInt(at(econ, 'lastAllowanceDay')) || !Array.isArray(at(econ, 'log'))) {
+  if (!isInt(at(econ, 'money')) || !isInt(at(econ, 'lastAllowanceDay')) || !records(at(econ, 'log'))) {
     fail('Пошкоджені дані збереження: економіка');
   }
   // П7.4 (ADR-0032): поле intercept опційне (старі сейви) — але якщо є, мусить бути цілим
@@ -1039,6 +1043,7 @@ function checkCurrent(st: Rec, withStory: boolean): void {
     ic !== undefined &&
     (ic === null ||
       !isInt(at(ic, 'rngState')) ||
+      !records(at(ic, 'log')) ||
       (fighters !== undefined
         ? !validFighters(fighters, true) ||
           // аудит PR #522: «бій» у переліку ⇔ активний зонд бою
@@ -1141,11 +1146,11 @@ function checkResearch(rs: unknown): void {
     !Array.isArray(scientists) ||
     !isInt(at(rs, 'hired')) ||
     !isInt(at(rs, 'slots')) ||
-    !Array.isArray(at(rs, 'active')) ||
+    !records(at(rs, 'active')) ||
     !Array.isArray(at(rs, 'completed')) ||
     !isInt(at(rs, 'pool')) ||
     !isInt(at(rs, 'lastSalaryDay')) ||
-    !Array.isArray(at(rs, 'log')) ||
+    !records(at(rs, 'log')) ||
     (trophies !== undefined && !validTrophies(trophies)) ||
     !scientists.every(validScientist)
   ) {
@@ -1164,7 +1169,7 @@ function checkWorkshop(ws: unknown, fighters: number): void {
     !Array.isArray(queue) ||
     !queue.every(validQueueOrder) ||
     !isObj(at(ws, 'store')) ||
-    !Array.isArray(at(ws, 'log')) ||
+    !records(at(ws, 'log')) ||
     (equipped !== undefined && !isObj(equipped)) ||
     (brew !== undefined && !validBrew(brew)) ||
     (modded !== undefined && !validModded(modded)) ||
