@@ -220,7 +220,10 @@ export type GameEvent =
   | { type: 'smoke'; unitId: string; center: Vec2; cells: Vec2[] }
   | { type: 'jam'; unitId: string; targets: string[] }
   | { type: 'jammed'; unitId: string }
-  | { type: 'smoke_end'; cells: Vec2[] };
+  | { type: 'smoke_end'; cells: Vec2[] }
+  // п63.2 (ADR-0323 п. 2, 9): стрибок Мерехтуна — перенесення, не рух клітинками: дозор не стріляє (from — клітинка до)
+  | { type: 'blink'; unitId: string; from: Vec2; to: Vec2 }
+  | { type: 'shard_pick'; unitId: string; pos: Vec2 }; // п63.2 (ADR-0323 п. 5, 14): боєць підібрав уламок
 
 // п29.9 (ADR-0243): хмара «Димової шашки» — клітинки й скільки ще початків ходу сторони кидача вона простоїть.
 export interface SmokeCloud {
@@ -408,6 +411,9 @@ const SURGEON_AID_AMOUNT = 5; // «Хірург»: «Польова допомо
 export const RESCUER_EXTRA_USES = 1; // «Рятівник»: «Польова допомога» двічі за бій
 
 export const EVAC_AP_COST = 2; // П15.2 (ADR-0075): «Евакуація» — 2 AP (кандидат, probe П15.5)
+// п63.2 (ADR-0323 п. 5, 14): «Підібрати уламок» — 2 AP; носій має −2 AP на кожен свій хід після підбору (кандидати п63.5)
+export const SHARD_PICK_AP = 2;
+export const SHARD_CARRY_AP = 2;
 export const PLANT_AP_COST = 2; // п33.4 (ADR-0265 п. 5): «Закласти заряд» — дія бійця, ціна як в евакуації (кандидат п33.6)
 
 // п17.2: назви режимів у повідомленнях ядра (як підписи плиток UI)
@@ -813,6 +819,9 @@ export function endTurn(state: GameState): void {
       u.ap = turnAp(state, u);
       u.overwatch = false;
     }
+  const shard = objectiveOf(state, 'shard'); // п63.2 (ADR-0323 п. 14): вантаж — −SHARD_CARRY_AP на кожен свій хід носія
+  const carrier = shard?.carrier === undefined ? undefined : state.units.find((u) => u.id === shard.carrier);
+  if (carrier?.alive && carrier.side === next) carrier.ap = Math.max(0, carrier.ap - SHARD_CARRY_AP);
   state.log.push({ type: 'turn', turn: state.turn, side: next });
   // п29.9 (ADR-0243): заглушений «Глушником» пропускає цей хід — AP 0
   for (const u of state.units)
@@ -1828,6 +1837,46 @@ export function plantCharge(state: GameState, unitId: string): void {
     s.blastTurn = state.turn + s.fuse;
     s.armedAt = (state.evacuated ?? []).length;
   }
+}
+
+// п63.2 (ADR-0323 п. 5, 14–15): «Уламок Розриву». Де уламок: у носія (живого — з ним, полеглого — на його клітинці),
+// без носія — на клітинці `pos`. Евакуйований носій поза units — уламок з ним (бій тоді вже виграно, missionOutcome).
+export function shardCell(state: GameState): Vec2 | undefined {
+  const s = objectiveOf(state, 'shard');
+  if (!s) return undefined;
+  if (s.carrier === undefined) return s.pos;
+  return state.units.find((u) => u.id === s.carrier)?.pos ?? s.pos;
+}
+
+// «Підібрати уламок». Чому недоступно (null — доступно): 'none' — не «Уламок», не боєць загону чи не його хід,
+// уламок уже несе живий боєць; 'cell' — не на клітинці уламка; 'ap' — бракує SHARD_PICK_AP.
+export type ShardBlock = 'none' | 'cell' | 'ap';
+export function shardBlock(state: GameState, u: Unit): ShardBlock | null {
+  const s = objectiveOf(state, 'shard');
+  if (!s || u.side !== 'player' || !u.alive || u.civilian || u.objective || u.turret || state.activeSide !== 'player') return 'none';
+  if (!state.units.includes(u)) return 'none';
+  if (s.carrier !== undefined && state.units.some((c) => c.id === s.carrier && c.alive)) return 'none';
+  const at = shardCell(state);
+  if (at === undefined || at.x !== u.pos.x || at.y !== u.pos.y) return 'cell';
+  if (u.ap < SHARD_PICK_AP) return 'ap';
+  return null;
+}
+
+// Підібрати уламок: боєць загону на клітинці уламка, SHARD_PICK_AP. Не рух — дозор ворогів не стріляє; RNG не
+// витягається. Кинути чи передати уламок не можна — лише впасти (носій загинув — уламок лишається на його клітинці).
+export function pickShard(state: GameState, unitId: string): void {
+  const u = getUnit(state, unitId);
+  requireActive(state, u);
+  const s = objectiveOf(state, 'shard');
+  const block = shardBlock(state, u);
+  if (!s || block === 'none') throw new RuleError('shard.none');
+  if (block === 'cell') throw new RuleError('shard.cell');
+  if (block === 'ap') throw new RuleError('shard.ap');
+  u.ap -= SHARD_PICK_AP;
+  s.pos = { ...u.pos };
+  s.carrier = u.id;
+  state.enemyZone = s.zone.map((c) => ({ ...c })); // аудит PR #1066: бот загону без ворога в полі зору — до зони, за носієм
+  state.log.push({ type: 'shard_pick', unitId: u.id, pos: { ...u.pos } });
 }
 
 // --- п16.3 (ADR-0147 п. 3, 11): дії ролей раз за бій ---

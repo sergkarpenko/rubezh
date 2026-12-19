@@ -25,12 +25,29 @@ import {
   type Mission,
 } from './mission';
 import { zoneCells } from './district-map';
-import { AVATAR_ID, ENEMY_ORDER, VOICE_DAMAGE, VOICE_EVERY, makeEnemies, makeEnemy } from './enemies';
+import {
+  AVATAR_ID,
+  BLINKER_IN_PLAY,
+  ENEMY_KINDS,
+  ENEMY_ORDER,
+  VOICE_DAMAGE,
+  VOICE_EVERY,
+  makeEnemies,
+  makeEnemy,
+  type EnemyKind,
+} from './enemies';
+
 import { applyBroods } from './broods';
 import { gateMix, type CampaignBattleOptions } from './assault';
 import { bonusEnemies } from './campaign';
 import { SORTIE_ENEMIES, finaleEscort, finaleOpen, sortieOpen } from './third-goal';
 import type { Party } from './save';
+
+// п63.2 (ADR-0323 п. 12; supersedes ADR-0252 п. 2 частково): бестіарій «того боку» — увесь ENEMY_ORDER, хоч яка загроза,
+// крім «Мерехтуна», що лише із загрози 36 (on — BLINKER_IN_PLAY). Нижче 36 перелік — як до п63.2, тож склад той самий.
+export function beyondKinds(threat: number, on = BLINKER_IN_PLAY): readonly EnemyKind[] {
+  return ENEMY_ORDER.filter((kind) => kind !== 'blinker' || (on && ENEMY_KINDS.blinker.fromThreat <= threat));
+}
 
 export const BEYOND_SIZE = 20;
 export const BEYOND_SQUAD_CENTER: Vec2 = { x: 2, y: 2 };
@@ -122,7 +139,7 @@ export function createSortieMission(party: Party, opts: CampaignBattleOptions): 
   placeSquad(opts.squad);
   const count = SORTIE_ENEMIES[n - 1] + extraEnemies(opts.squad.length) + bonusEnemies(party);
   const aliens = makeEnemies(
-    gateMix(ENEMY_ORDER, seed, count),
+    gateMix(beyondKinds(party.campaign.threat), seed, count),
     withOverflow(
       map,
       BEYOND_SPAWN,
@@ -159,7 +176,7 @@ export function createFinaleMission(party: Party, opts: CampaignBattleOptions): 
   const count = finaleEscort(party.campaign.preset) + extraEnemies(opts.squad.length) + bonusEnemies(party); // п37.5: за пресетом
   const bossCell = BEYOND_SPAWN[0];
   const aliens = makeEnemies(
-    gateMix(ENEMY_ORDER, seed, count),
+    gateMix(beyondKinds(party.campaign.threat), seed, count),
     // finaleEscort (+1 за п'ятого) — на клітинках зони, крім центру (до восьми); п33.2: понад вісім — кільця
     withOverflow(map, BEYOND_SPAWN.slice(1), count, bossCell, opts.squad[0].pos, [...opts.squad.map((u) => u.pos), bossCell]),
     seed,

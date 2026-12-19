@@ -85,6 +85,7 @@ export const GEO_DE: Dict<typeof GEO_UK> = {
   'incident.nest': 'Nest des Risses',
   'incident.sabotage': 'Sabotage',
   'incident.courier': 'Kurier des Risses',
+  'incident.shard': 'Splitter des Risses', // п63.2 (ADR-0323 п. 6)
   'incidentWord.rescue': 'Zivilistenrettung',
   'incidentWord.anchor': 'Anker des Risses',
   'incidentWord.defense': 'Generatorverteidigung',
@@ -92,6 +93,7 @@ export const GEO_DE: Dict<typeof GEO_UK> = {
   'incidentWord.nest': 'Nest des Risses',
   'incidentWord.sabotage': 'Sabotage',
   'incidentWord.courier': 'Kurier des Risses',
+  'incidentWord.shard': 'Splitter des Risses',
   'probe.scout': 'Späher',
   'probe.harvester': 'Sammler',
   'ops.lost': 'Das Spiel ist verloren',

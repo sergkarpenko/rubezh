@@ -29,6 +29,9 @@ import {
   evacuate,
   plantBlock,
   plantCharge,
+  pickShard,
+  shardBlock,
+  shardCell,
   fieldAid,
   preciseShot,
   roleActionBlock,
@@ -101,6 +104,7 @@ const QUIET_ROLE: Record<ObjectiveKind, QuietRole> = {
   sabotage: 'seek',
   courier: 'seek',
   voice: 'seek',
+  shard: 'seek', // п63.2 (ADR-0323 п. 20): до уламка (enemyZone), носій — до зони висадки (shardStep)
 };
 
 // п32.4 (ADR-0263, 277 (д)): шлях бота загону — з туманом, як у гравця (ADR-0081): юніт поза видимими клітинками
@@ -282,6 +286,34 @@ function sabotageStep(state: GameState, u: Unit, contact: boolean, tactics: BotT
   // п53.3: цикл, а не forEach — присвоєння в колбеку tsc не бачить, і `best` для нього лишався б null
   for (const [i, c] of s.charges.entries()) {
     if (s.planted[i] || knownUnitAt(state, u.pos, c, seen)) continue;
+    const p = findPath(state, u.pos, c, undefined, seen);
+    if (p && p.length > 0 && (best === null || p.length < best.length)) best = p;
+  }
+  if (best === null) return null;
+  return botMove(state, u, best.slice(0, u.ap));
+}
+
+// п63.2 (ADR-0323 п. 20): крок бійця в «Уламку Розриву». Стоїть на уламку — підбирає; носій (і з ворогом у полі зору) —
+// найкоротшим шляхом до вільної клітинки зони висадки; без носія й без видимого ворога — до уламка. true/false — як у
+// soldierStep; null — звичайна логіка бою (ворог у полі зору; шляху немає). Політику уточнює probe п63.5.
+function shardStep(state: GameState, u: Unit, contact: boolean): boolean | null {
+  const s = objectiveOf(state, 'shard');
+  if (!s) return null;
+  const why = shardBlock(state, u);
+  if (why === null) {
+    pickShard(state, u.id);
+    return true;
+  }
+  if (why === 'ap') return false; // на уламку, AP замало — підбере наступного ходу
+  const carrying = s.carrier === u.id;
+  // аудит PR #1066: носій уже на зоні — бій виграно (missionOutcome між півходами), далі не ходить
+  if (carrying && s.zone.some((z) => z.x === u.pos.x && z.y === u.pos.y)) return false;
+  const seen = fog(state);
+  if (!carrying && (why === 'none' || contact)) return null; // уламок несе інший — б'ється, як звичайно
+  const goals = carrying ? s.zone : [shardCell(state) ?? s.pos];
+  let best: Vec2[] | null = null;
+  for (const c of goals) {
+    if (knownUnitAt(state, u.pos, c, seen)) continue;
     const p = findPath(state, u.pos, c, undefined, seen);
     if (p && p.length > 0 && (best === null || p.length < best.length)) best = p;
   }
@@ -619,6 +651,10 @@ function soldierStep(
   // (і з ворогом у полі зору: відлік іде); до того без видимого ворога — до найближчого незакладеного заряду.
   if (objectiveOf(state, 'sabotage') && !u.turret) {
     const r = sabotageStep(state, u, enemies.length > 0, tactics);
+    if (r !== null) return r;
+  }
+  if (objectiveOf(state, 'shard') && !u.turret) {
+    const r = shardStep(state, u, enemies.length > 0);
     if (r !== null) return r;
   }
   if (items?.grenade && u.ap >= GRENADE_AP_COST && enemies.length > 0) {

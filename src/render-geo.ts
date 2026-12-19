@@ -230,6 +230,7 @@ export const INCIDENT_COLORS = {
   гніздо: '#FFD23F',
   диверсія: SABOTAGE_COLOR, // п33.5 (Т.347; рішення власника): помаранчевий
   "кур'єр": '#B36BFF', // п51.3 (ADR-0291; рішення власника карткою п51.3): фіолетовий Розриву, як COURIER_COLOR
+  уламок: '#7FE3FF', // п63.2 (ADR-0323): тимчасово — колір і значок «Уламка» на мапі — п63.3–п63.4
 } as const;
 export interface IncidentSprite {
   cx: number;

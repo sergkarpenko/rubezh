@@ -82,6 +82,7 @@ export const GEO_EN: Dict<typeof GEO_UK> = {
   'incident.nest': 'Rift Nest',
   'incident.sabotage': 'Sabotage',
   'incident.courier': 'Rift Courier',
+  'incident.shard': 'Rift Shard', // п63.2 (ADR-0323 п. 6)
   'incidentWord.rescue': 'civilian rescue',
   'incidentWord.anchor': 'Rift anchor',
   'incidentWord.defense': 'generator defense',
@@ -89,6 +90,7 @@ export const GEO_EN: Dict<typeof GEO_UK> = {
   'incidentWord.nest': 'Rift nest',
   'incidentWord.sabotage': 'sabotage',
   'incidentWord.courier': 'Rift courier',
+  'incidentWord.shard': 'Rift shard',
   'probe.scout': 'scout',
   'probe.harvester': 'harvester',
   'ops.lost': 'The game is lost',

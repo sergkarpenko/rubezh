@@ -238,6 +238,8 @@ function actorOf(e: GameEvent): string | null {
     case 'voice_wave':
     case 'smoke':
     case 'jam':
+    case 'blink':
+    case 'shard_pick':
       return e.unitId;
     case 'turn':
     case 'reinforce_warn':

@@ -68,7 +68,7 @@ describe('courier: courier-p51-2', () => {
 
   describe("п51.2: поява «Кур'єра Розриву» — сьомий тип від загрози 25", () => {
     it('тип — сьомий у переліку, поріг — 25; у кампанії з п51.3 (Т.488) увімкнено', () => {
-      expect(INCIDENT_TYPES).toEqual(['порятунок', 'якір', 'оборона', 'ескорт', 'гніздо', 'диверсія', "кур'єр"]);
+      expect(INCIDENT_TYPES.slice(0, 7)).toEqual(['порятунок', 'якір', 'оборона', 'ескорт', 'гніздо', 'диверсія', "кур'єр"]); // п63.2: восьмий — «Уламок»
       expect(COURIER_THREAT).toBe(25);
       expect(COURIER_IN_PLAY).toBe(true);
       expect(courierAllowed(40)).toBe(true);

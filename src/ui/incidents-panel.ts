@@ -21,6 +21,7 @@ export const INCIDENT_SLUG = {
   гніздо: 'nest',
   диверсія: 'sabotage',
   "кур'єр": 'courier',
+  уламок: 'shard', // п63.2 (ADR-0323)
 } as const satisfies Record<IncidentType, string>;
 
 // Назва типу в картці й підписі бою; слово типу в рядку журналу.

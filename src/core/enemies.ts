@@ -24,13 +24,14 @@ import {
 } from './combat';
 
 export type EnemyKind =
-  'demon' | 'hound' | 'golem' | 'eye' | 'swarm' | 'bomber' | 'shadow' | 'caster' | 'queen' | 'warden' | 'avatar' | 'cultist'; // п36.7 (ADR-0270 п. 7): людина культу — лише в «Обряді» й фіналі «Зради в місті»
+  'demon' | 'hound' | 'golem' | 'eye' | 'swarm' | 'bomber' | 'shadow' | 'caster' | 'queen' | 'warden' | 'avatar' | 'cultist' | 'blinker'; // п36.7 (ADR-0270 п. 7): людина культу — лише в «Обряді» й фіналі «Зради в місті»
 
 // Порядок — чотири типи Фази 17 за загрозою (ADR-0149 п. 3, ADR-0153 п. 14), далі нові типи Фази 29
 // за загрозою (п29.2, ADR-0236): нові — в кінці, тож індекс чинного типу (сіль імен `enemyNameStart`,
 // ряд портретів) і склад місії на загрозі, нижчій за найменший новий поріг, — як до п29.2.
 // Вибір складу йде цим порядком серед доступних (`kindsForThreat` фільтрує за порогом).
-export const ENEMY_ORDER: readonly EnemyKind[] = ['demon', 'hound', 'golem', 'eye', 'swarm', 'bomber', 'shadow', 'caster'];
+// п63.2 (ADR-0323 п. 4, 18): «Мерехтун» — у кінці, із загрози 36: нижче порога склад, імена й ряди — як до п63.2.
+export const ENEMY_ORDER: readonly EnemyKind[] = ['demon', 'hound', 'golem', 'eye', 'swarm', 'bomber', 'shadow', 'caster', 'blinker'];
 
 // п29.5 (ADR-0239; ADR-0235 п. 18): боси — окремі типи поза ENEMY_ORDER: у склад місій (`kindsForThreat`, `gateMix`)
 // не потрапляють, чемпіонами не стають (ставляться після `applyBroods`), трофеїв не дають (не BASE_KINDS).
@@ -168,6 +169,22 @@ const CULTIST_STAFF: Weapon = {
   only: ['snap', 'aimed'],
 };
 
+// п63.2 (ADR-0323 п. 1, 10; рішення власника «Як радиш · фаза»): розряд Мерехтуна — техномагічний постріл на
+// 4 клітинки (не рукопашний): шкода 2–5, швидкий і прицільний постріл (профілі різака демона). Числа — кандидати п63.5.
+const BLINKER_ARC: Weapon = {
+  name: 'Розряд',
+  damage: [2, 5],
+  range: 4,
+  modes: { auto: { ...ALIEN_CUTTER.modes.snap }, snap: { ...ALIEN_CUTTER.modes.snap }, aimed: { ...ALIEN_CUTTER.modes.aimed } },
+  only: ['snap', 'aimed'],
+};
+// п63.2 (ADR-0323 п. 2, 10): стрибок Мерехтуна — раз на свій хід, до BLINK_RANGE клітинок (Чебишев) крізь стіни за BLINK_AP.
+export const BLINK_RANGE = 5;
+export const BLINK_AP = 4;
+// п63.2: Мерехтун у складі боїв (`kindsForThreat`, вилазки «по той бік»). Вимкнено, доки немає назви, тексту й картки
+// (п63.3, як `COURIER_IN_PLAY`): main одразу йде на Pages. Тести вмикають параметром.
+export const BLINKER_IN_PLAY = false;
+
 export interface EnemyKindDef {
   name: string; // назва типу — перше слово імені «<назва> <ім'я>» (ENEMY_NAMES)
   hp: number;
@@ -199,6 +216,8 @@ export const ENEMY_KINDS: Record<EnemyKind, EnemyKindDef> = {
   avatar: { name: 'Аватар', hp: 60, ap: WARDEN_BEAM_AP, accuracy: [0.6], weapon: AVATAR_BEAM, armor: 2, fromThreat: Infinity },
   // п36.7 (ADR-0270 п. 7): звичайний ворог поза ENEMY_ORDER — у склад місій за загрозою не потрапляє (лише cultMix)
   cultist: { name: 'Культист', hp: 8, ap: 10, accuracy: [0.55, 0.5], weapon: CULTIST_STAFF, armor: 0, fromThreat: Infinity },
+  // п63.2 (ADR-0323 п. 1, 4, 10): «Мерехтун» — HP 6, AP 12, точність ≈ 0,55, без броні, із загрози 36
+  blinker: { name: 'Мерехтун', hp: 6, ap: 12, accuracy: [0.55], weapon: BLINKER_ARC, armor: 0, fromThreat: 36 },
 };
 
 export const GOLEM_LIMIT = 1; // голем — не більше одного на місію (ADR-0149 п. 8)
@@ -206,7 +225,8 @@ export const GOLEM_LIMIT = 1; // голем — не більше одного �
 export const SWARM_SIZE = 3;
 export const SWARM_LIMIT = 1;
 // п29.3 (ADR-0237 п. 1–2): привид і заклинач — по одному на бій
-export const SOLO_KINDS: readonly EnemyKind[] = ['shadow', 'caster'];
+// п63.2 (ADR-0323 п. 3, 11): Мерехтун — теж один на бій
+export const SOLO_KINDS: readonly EnemyKind[] = ['shadow', 'caster', 'blinker'];
 // Сіль окремого генератора складу: `mulberry32(seed ^ ENEMY_MIX_SALT)` (ADR-0149 п. 12).
 export const ENEMY_MIX_SALT = 0x9e3779b9;
 
@@ -217,8 +237,9 @@ export function enemyKind(u: Pick<Unit, 'kind'>): EnemyKind {
 
 // п18.3 (ADR-0153 п. 14): типи, доступні на цій загрозі (пороги-кандидати 8 / 17 / 27,
 // за темпом ≈ 1,6 на добу — ≈ 6 / 12 / 18-та доба, як ADR-0149 п. 3; перемір п18.6 — без змін, ADR-0158).
-export function kindsForThreat(threat: number): EnemyKind[] {
-  return ENEMY_ORDER.filter((k) => ENEMY_KINDS[k].fromThreat <= threat);
+// п63.2 (ADR-0323 п. 4): blinker — Мерехтун у грі (BLINKER_IN_PLAY); вимкнено — склад як до п63.2 на будь-якій загрозі.
+export function kindsForThreat(threat: number, blinker = BLINKER_IN_PLAY): EnemyKind[] {
+  return ENEMY_ORDER.filter((k) => ENEMY_KINDS[k].fromThreat <= threat && (blinker || k !== 'blinker'));
 }
 
 // Склад місії з n ворогів (ADR-0149 п. 8): перший — демон, решта — випадково
@@ -237,6 +258,13 @@ export function enemyMix(avail: readonly EnemyKind[], n: number, seed: number): 
     kinds.push(pool[Math.floor(rng() * pool.length)]);
   });
   return kinds;
+}
+
+// п63.2 (ADR-0323 п. 5, 11): склад «Уламка Розриву» — n місць, останнє — гарантований Мерехтун (не понад число ворогів);
+// решта — як у місії (`enemyMix` тим самим генератором) з типів загрози без Мерехтуна: інших Мерехтунів у бою немає.
+export function shardMix(threat: number, n: number, seed: number): EnemyKind[] {
+  if (n <= 0) return [];
+  return [...enemyMix(kindsForThreat(threat, false), n - 1, seed), 'blinker'];
 }
 
 // Доступні типи без тих, що вичерпали ліміт на бій: голем — golemLimit (місія 1, Брама 2), зграя — SWARM_LIMIT,
@@ -270,6 +298,8 @@ export const ENEMY_NAMES: Readonly<Record<EnemyKind, readonly string[]>> = {
   warden: ['Серця'],
   avatar: ['Голосу'], // п30.8 (ADR-0253): «Аватар Голосу»
   cultist: ['Попіл', 'Дим', 'Чад', 'Згар', 'Тлін', 'Морок', 'Пил', 'Смог'], // п36.7 (ADR-0270 п. 7)
+  // п63.2: тимчасові імена (один на бій — потрібне одне); 8 імен — картка власникові п63.3 (ADR-0323 п. 16)
+  blinker: ['Блим'],
 };
 
 // Зсув пулу за сідом місії і типом — ціла арифметика без RNG (ADR-0179 п. 2): бойовий RNG
@@ -335,6 +365,7 @@ export function makeEnemies(
     warden: 0,
     avatar: 0,
     cultist: 0,
+    blinker: 0,
   };
   const out: Unit[] = [];
   const add = (k: EnemyKind, pos: Vec2): void => {
