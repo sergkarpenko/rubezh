@@ -30,7 +30,7 @@ import { claimHint, type Party } from '../core/save';
 import { el } from './dom';
 import { isFeminineName, isNeuterName, lowerNoun, probeNo, regionIn, regionName, ticksText } from './text';
 import { headNom, traitorWord } from './betrayal-texts';
-import { journalIcon } from './journal-icon';
+import { JOURNAL_ENTRY_ICON_PX, journalIcon } from './journal-icon';
 import { esc } from './enemy-menu';
 import { t as tr } from './i18n';
 import {
@@ -184,7 +184,7 @@ export function createJournal(deps: JournalDeps): Journal {
     const ic = document.createElement('span');
     ic.className = 'j-ic';
     ic.setAttribute('aria-hidden', 'true');
-    ic.append(journalIcon(cat, 20, 'j-ic-img'));
+    ic.append(journalIcon(cat, JOURNAL_ENTRY_ICON_PX, 'j-ic-img'));
     li.append(ic);
     stamp(li, at);
     return li;

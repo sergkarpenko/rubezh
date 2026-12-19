@@ -259,6 +259,21 @@ html body.log-modal #journal.expanded #log {
     grid-template-rows: auto auto minmax(0, 1fr);
   }
 }
+/* п65.2 (Т.632, ADR-0325): в альбомі телефона (568 × 320) фільтри з 24-px значками й 44 px на дотику — у рядку назви й
+   «✕», як на ширших вікнах: окремий рядок фільтрів лишав стрічці 3 записи; вужче за 540 px (de) підписи в цьому
+   рядку обрізаються — там фільтри окремим рядком, як у портреті */
+@media (min-width: 540px) and (max-width: 599px) and (max-height: 480px) and (orientation: landscape) {
+  html body.log-modal #journal.expanded {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'title tabs expand'
+      'log log log';
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  #log-tabs button {
+    padding-inline: 4px;
+  }
+}
 #geo.bv-off {
   display: none;
 }
