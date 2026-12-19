@@ -245,10 +245,10 @@ function gameMenuHtml(): string {
     `<h2>${t('menu.title')}</h2>` +
     '<div class="start-menu">' +
     `<button id="btn-menu-save" data-icon="save" title="${t('menu.saveTitle')}">${t('menu.save')}</button>` +
-    `<button id="btn-menu-settings" title="${t('start.settingsTitle')}">${t('start.settings')}</button>` +
-    `<button id="btn-menu-help">${t('start.help')}</button>` +
-    `<button id="btn-menu-exit">${t('menu.exit')}</button>` +
-    `<button id="btn-menu-close">${t('common.close')}</button>` +
+    `<button id="btn-menu-settings" data-icon="gear" title="${t('start.settingsTitle')}">${t('start.settings')}</button>` +
+    `<button id="btn-menu-help" data-icon="help">${t('start.help')}</button>` +
+    `<button id="btn-menu-exit" data-icon="exit">${t('menu.exit')}</button>` +
+    `<button id="btn-menu-close" data-icon="cancel">${t('common.close')}</button>` +
     '</div>' +
     '</div>'
   );

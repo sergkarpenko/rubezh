@@ -254,6 +254,8 @@ describe('П12.2: «Продовжити» і вікно «Меню» гри (AD
     expect(items).toEqual(['btn-menu-save', 'btn-menu-settings', 'btn-menu-help', 'btn-menu-exit', 'btn-menu-close']);
     expect(btn('btn-menu-save').textContent).toBe('Збереження');
     expect(btn('btn-menu-save').dataset.icon).toBe('save'); // іконку ставить decorateIcons (main.ts)
+    // п64.3 (Т.626): значок у кожної кнопки «Меню», не лише в «Збереження» (прохання власника)
+    expect(items.map((id) => btn(id).dataset.icon)).toEqual(['save', 'gear', 'help', 'exit', 'cancel']);
     btn('btn-menu-save').click();
     expect(deps.onSave).toHaveBeenCalledTimes(1);
     expect(visible('game-menu')).toBe(false); // один діалог одночасно (ADR-0065)
