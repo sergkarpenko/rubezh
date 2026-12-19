@@ -15,7 +15,7 @@
 // сценарієм не звіряється.
 
 import { deployDoctrine } from '../src/core/doctrine';
-import { baseTick, healPct, sensorRadar } from '../src/core/base';
+import { baseTick, healPct, rangeXp, sensorRadar } from '../src/core/base';
 import {
   calculateHitChance,
   shotCover,
@@ -446,7 +446,7 @@ export class CoreMirror {
     const mission = this.mission;
     const outcome = this.outcome();
     if (mission === null || outcome === 'триває') throw new Error('Дзеркало: бій ще триває');
-    const aftermath = applyMissionResult(this.party.roster, mission.state, healPct(this.party.base));
+    const aftermath = applyMissionResult(this.party.roster, mission.state, healPct(this.party.base), rangeXp(this.party.base));
     // п23.6 (ADR-0197): місія інциденту — completeIncident, як finish у battle.ts (сценарій її не запускає)
     if (mission.briefing.incident !== undefined)
       completeIncident(

@@ -133,9 +133,11 @@ import {
   baseTick,
   buildModule,
   buildPrice,
+  creditGenerators,
   healPct,
   hireCutPct,
   moduleLevel,
+  rangeXp,
   modulePrice,
   placeFloor,
   placeNeighbors,
@@ -1003,6 +1005,9 @@ export function botPlaceBonus(plan: BasePlan, place: number, kind: RoomKind): bo
       return placeFloor(place) === 0;
     case 'post':
       return place % BASE_COLS === 0 && placeFloor(place) > 0;
+    case 'generator':
+      return near('boiler'); // п66.2: біля «Котельні» — ще +5 кр. за добу
+    case 'range':
     case 'forge':
     case 'lab':
       return false; // без бонусу сусідства
@@ -1156,7 +1161,7 @@ export function partyBotMissionStep(party: Party, policy: PartyBotPolicy): Missi
     battle.outcome === 'перемога' ? 'перемога' : battle.outcome === 'евакуйовано' ? 'евакуйовано' : 'поразка';
   completeMission(party.geo, mission.briefing.probeId, outcome);
   awardTrophies(party.research, mission.state, outcome, trophyMult(party.campaign)); // п18.2 (ADR-0153 п. 9): трофеї лише за перемогу
-  const aftermath = applyMissionResult(party.roster, mission.state, healPct(party.base));
+  const aftermath = applyMissionResult(party.roster, mission.state, healPct(party.base), rangeXp(party.base));
   assignBotRoles(party.roster); // п16.3 (ADR-0147 п. 12): роль кожному, хто дослужився до «Боєць»
   assignBotBranches(party.roster); // п22.2 (ADR-0182 п. 7): гілки «Сержанта» і «Ветерана»
   removeLostEquipment(party.workshop, aftermath.lost); // броня й око — на склад (ADR-0091)
@@ -1215,7 +1220,7 @@ export function partyBotIncidentStep(party: Party, policy: PartyBotPolicy): Miss
     battle.outcome === 'перемога' ? 'перемога' : battle.outcome === 'евакуйовано' ? 'евакуйовано' : 'поразка';
   completeIncident(party.campaign.incidents, party.geo.log, target.id, outcome, party.geo.minute, reward);
   awardTrophies(party.research, mission.state, outcome, trophyMult(party.campaign) * rewardTrophyMult(reward));
-  const aftermath = applyMissionResult(party.roster, mission.state, healPct(party.base));
+  const aftermath = applyMissionResult(party.roster, mission.state, healPct(party.base), rangeXp(party.base));
   assignBotRoles(party.roster);
   assignBotBranches(party.roster);
   removeLostEquipment(party.workshop, aftermath.lost);
@@ -1278,7 +1283,7 @@ function botCampaignBattle(
   const outcome: 'перемога' | 'поразка' | 'евакуйовано' =
     battle.outcome === 'перемога' ? 'перемога' : battle.outcome === 'евакуйовано' ? 'евакуйовано' : 'поразка';
   awardTrophies(party.research, mission.state, outcome, trophyMult(party.campaign));
-  const aftermath = applyMissionResult(party.roster, mission.state, healPct(party.base));
+  const aftermath = applyMissionResult(party.roster, mission.state, healPct(party.base), rangeXp(party.base));
   assignBotRoles(party.roster);
   assignBotBranches(party.roster);
   removeLostEquipment(party.workshop, aftermath.lost);
@@ -1570,7 +1575,9 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
       sensorRadar(radarRange(party.research, party.campaign.regions), party.base),
       hangarSensors(party.intercept, party.geo)
     );
+    const day0 = party.econ.lastAllowanceDay;
     economyTick(party.econ, party.geo, party.campaign.preset, totalTrust(party.campaign.regions), allowancePct(party.campaign)); // п19.2, п30.2
+    creditGenerators(party.econ, party.base, day0); // п66.2 (ADR-0327): «Ефірний генератор» — як partyTick
     researchTick(party.research, party.econ, party.geo, party.campaign.preset, salaryPct(party.campaign));
     workshopTick(party.workshop, party.intercept, party.geo, party.base); // п25.2: черги варіння «Алхімічних»
     baseTick(party.base, party.research, party.roster, party.campaign.preset); // п25.2: будівництво — як partyTick

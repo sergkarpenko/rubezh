@@ -993,6 +993,9 @@ export function economyEventText(e: EconomyEvent): { text: string; cls: string }
     // п27.2 (ADR-0221): кредити з вибору на сюжетній картці; п27.3 (ADR-0222): текст — рішення власника «Так, ці тексти»
     case 'story_bonus':
       return { text: tr('gj.storyBonus', { n: e.amount }), cls: 'win' };
+    // п66.2 (ADR-0327): «Ефірний генератор» за завершену добу
+    case 'generator':
+      return { text: tr('gj.generator', { day: e.day, n: e.amount }), cls: '' };
     case 'spend':
       return { text: tr('gj.spend', { n: e.amount }), cls: 'lose' };
   }

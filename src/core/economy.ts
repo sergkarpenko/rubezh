@@ -92,6 +92,7 @@ export type EconomyEvent =
   | { type: 'incident_bonus'; amount: number } // п23.4
   | { type: 'shot_down_bonus'; kind: ProbeKind; amount: number }
   | { type: 'story_bonus'; amount: number } // п27.2 (ADR-0221): кредити з вибору на сюжетній картці
+  | { type: 'generator'; day: number; amount: number } // п66.2 (ADR-0327): «Ефірний генератор» за добу
   | { type: 'spend'; amount: number };
 
 export interface EconomyState {

@@ -25,7 +25,7 @@ import { MAX_FIGHTERS } from '../core/intercept';
 import { REGION_IDS, type RegionId } from '../core/regions';
 import { forgePrice, sciencePrice } from '../core/campaign';
 import { bestLevel, type TrophyCost } from '../core/research';
-import { ALL_BREW_IDS, BREW_LEVEL, FAST_BREW_LEVEL, CAULDRON_DOUBLE_LEVEL, brewItem, type BrewItemId } from '../core/workshop';
+import { ALL_BREW_IDS, BREW_LEVEL, FAST_BREW_LEVEL, brewItem, brewPortions, type BrewItemId } from '../core/workshop';
 import { BASE_KINDS } from '../core/enemies';
 import type { WorkshopOrder } from '../core/workshop';
 import type { Party } from '../core/save';
@@ -462,7 +462,7 @@ function brewDetailHtml(party: Party, id: BrewItemId, busy: boolean): string {
 export function alchemyCardHtml(party: Party, st: ForgeCardState, busy: boolean, actions: string, effect: string): string {
   const w = party.workshop;
   const lines = brewLines(party.base);
-  const double = alchemyLevel(party.base) >= CAULDRON_DOUBLE_LEVEL;
+  const portions = brewPortions(party.base); // п66.2: «Алхімічна» III — три порції
   let side = '<div class="meta">' + esc(effect) + '</div><div class="rc-lbl">' + t('forge.brewLines', { n: lines }) + '</div>';
   for (let i = 0; i < lines; i++) {
     const o = itemAt(w.brew, i); // п53.3: ліній варіння може бути більше, ніж замовлень
@@ -485,7 +485,11 @@ export function alchemyCardHtml(party: Party, st: ForgeCardState, busy: boolean,
     '</div>' +
     actions;
   const pick = pickBrew(party, st);
-  let main = '<div class="rc-lbl">' + t('forge.recipes') + (double ? t('forge.double') : '') + '</div><div class="rc-tiles pics">';
+  let main =
+    '<div class="rc-lbl">' +
+    t('forge.recipes') +
+    (portions >= 3 ? t('forge.triple') : portions === 2 ? t('forge.double') : '') +
+    '</div><div class="rc-tiles pics">';
   for (const id of BREW_UI_IDS) {
     const price = t('lab.cr', { n: sciencePrice(WORKSHOP_CATALOG[id].cost, party.campaign.preset) });
     const why = busy ? null : brewBlockReason(party, id); // аудит PR #832: причина — і для читача екрана (урок Т.443)

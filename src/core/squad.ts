@@ -333,7 +333,8 @@ export function missionRisksBankruptcy(
 // стані дав би ще +1 місію і досвід). Тики лікарні — з різниці maxHp − hp, прирости
 // звання її не міняють.
 // п25.2 (ADR-0208): healPct — відсоток тиків одужання «Лазарету» (healPct плану бази; 100 — як ADR-0021), вгору.
-export function applyMissionResult(roster: Roster, state: GameState, healPct = 100): MissionAftermath {
+// п66.2 (ADR-0327): rangeXp — досвід «Тиру» кожному уцілілому (rangeXp плану бази; 0 — як раніше).
+export function applyMissionResult(roster: Roster, state: GameState, healPct = 100, rangeXp = 0): MissionAftermath {
   // п18.4 (ADR-0156): турелі бази — поза ростером і досвідом
   // п23.5 (ADR-0196): цивільні «Порятунку» — так само поза ростером (і на полі, і серед евакуйованих)
   const deployed = [
@@ -364,7 +365,7 @@ export function applyMissionResult(roster: Roster, state: GameState, healPct = 1
       rec.ap = rec.maxAp;
       rec.overwatch = false;
       delete rec.shells; // п29.8 (ADR-0242): снаряди «Грому» — лічильник бою, не ростеру
-      if (settleCareer(rec, career) > 0) promoted.push(rec);
+      if (settleCareer(rec, career, rangeXp) > 0) promoted.push(rec);
       if (rec.hp < rec.maxHp) {
         const ticks = (rec.maxHp - rec.hp) * HEAL_TICKS_PER_HP;
         roster.hospital[rec.id] = healPct === 100 ? ticks : Math.max(1, Math.ceil((ticks * healPct) / 100));

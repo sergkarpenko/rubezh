@@ -218,10 +218,11 @@ export function applyRankBonus(unit: Unit, steps: number): void {
 // Підсумок місії для уцілілого (зокрема евакуйованого): +1 місія, досвід за
 // місію і вбивства цієї місії, прирости нових звань. Повертає кількість нових
 // звань (0 — без підвищення; більше 1 — перескочив звання за одну місію).
-export function settleCareer(unit: Unit, career: SoldierCareer): number {
+// п66.2 (ADR-0327): bonusXp — досвід «Тиру» (rangeXp плану бази), поверх досвіду за місію.
+export function settleCareer(unit: Unit, career: SoldierCareer, bonusXp = 0): number {
   const before = rankOf(career.xp);
   const missionKills = unit.kills - career.killsCounted;
-  career.xp += MISSION_XP + KILL_XP * missionKills;
+  career.xp += MISSION_XP + bonusXp + KILL_XP * missionKills;
   career.missions += 1;
   career.killsCounted = unit.kills;
   const steps = rankOf(career.xp) - before;

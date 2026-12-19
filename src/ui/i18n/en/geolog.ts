@@ -88,6 +88,7 @@ export const GEOLOG_EN: Dict<typeof GEOLOG_UK> = {
   'gj.shotDownBonus': 'Shot down in the air ({kind}): +{n}',
   'gj.incidentBonus': 'Incident bonus: +{n}',
   'gj.storyBonus': 'Story card: +{n}',
+  'gj.generator': 'Aether Generator, day {day}: +{n}',
   'gj.spend': 'Spending: −{n}',
   'gj.hire': '⚑ Technomancer recruited: {name}',
   'gj.fire': '⚑ Technomancer dismissed: {name}',

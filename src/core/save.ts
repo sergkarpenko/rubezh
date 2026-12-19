@@ -1330,7 +1330,7 @@ function validBasePlan(b: unknown, completed: readonly string[]): b is BasePlan 
   const o = b as Record<string, unknown>;
   if (Object.keys(o).length !== 3 || !Array.isArray(o.places) || o.places.length !== BASE_PLACES) return false;
   // аудит PR #575: новобранців «Казарм» — не більше, ніж рівнів «Казарм», що вже були (лічильник не меншає при зносі)
-  if (!Number.isInteger(o.recruited) || (o.recruited as number) < 0 || (o.recruited as number) > BASE_PLACES * 2) return false;
+  if (!Number.isInteger(o.recruited) || (o.recruited as number) < 0 || (o.recruited as number) > BASE_PLACES * 3) return false; // п66.2: «Казарма» III
   const places = o.places as unknown[];
   for (let p = 0; p < BASE_PLACES; p++) {
     const r = places[p];
@@ -1372,7 +1372,7 @@ function validBrew(q: unknown): boolean {
         isBrewItem(o.id) && // п22.7 (ADR-0189): і «Еліксир чемпіона» (аудит PR #553)
         Number.isInteger(o.ticksLeft) &&
         o.ticksLeft > 0 &&
-        (o.count === undefined || o.count === 2)
+        (o.count === undefined || o.count === 2 || o.count === 3) // п66.2: «Алхімічна» III
     )
   );
 }

@@ -9,7 +9,7 @@
 // п53.12: стан шару застосунку — об'єкт app (src/ui/app-state.ts); ассети канви —
 // src/ui/canvas-assets.ts; вікна поверх гри — src/ui/overlays.ts.
 
-import { baseTick, hireCutPct, sensorRadar } from './core/base';
+import { baseTick, creditGenerators, hireCutPct, sensorRadar } from './core/base';
 import { tabStop } from './ui/tab-stop';
 import { advanceTime, geoDay } from './core/geo';
 import { SCENARIOS, scenarioParty, type ScenarioId } from './core/scenarios';
@@ -778,7 +778,9 @@ function partyTick(): void {
   // п18.2: радар 6 після «Пеленгу брами»; п23.2 (ADR-0193): бонус «Шпилі» і сенсори ангарів
   // п25.2 (ADR-0208): «Радарна» — радар вузла (sensorRadar)
   advanceTime(p.geo, 1, sensorRadar(radarRange(p.research, p.campaign.regions), p.base), hangarSensors(p.intercept, p.geo));
+  const day0 = p.econ.lastAllowanceDay;
   economyTick(p.econ, p.geo, p.campaign.preset, totalTrust(p.campaign.regions), allowancePct(p.campaign)); // п19.2: дотація з довір регіонів; п30.2: куратор
+  creditGenerators(p.econ, p.base, day0); // п66.2 (ADR-0327): «Ефірний генератор» за завершені доби, після дотації
   // П11.2 (ADR-0058): зарплата і наукові точки — тим самим контуром доби,
   // одразу після дотації; без вчених — no-op (партії без науки не змінюються).
   researchTick(p.research, p.econ, p.geo, p.campaign.preset, salaryPct(p.campaign)); // п30.2: техномантка

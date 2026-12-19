@@ -101,6 +101,7 @@ export const GEOLOG_UK = {
   'gj.shotDownBonus': 'Збиття у повітрі ({kind}): +{n}',
   'gj.incidentBonus': 'Премія за інцидент: +{n}',
   'gj.storyBonus': 'Сюжетна картка: +{n}',
+  'gj.generator': 'Ефірний генератор за добу {day}: +{n}',
   'gj.spend': 'Витрати: −{n}',
   // «Лабораторія» і база
   'gj.hire': '⚑ Техноманта вербовано: {name}',
