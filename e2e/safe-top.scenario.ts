@@ -55,8 +55,8 @@ for (const [name, width, height, inset, touch] of [
     await ctx.close();
     expect(safe.controls, 'видимі чипи чи кнопки шапки').toBeGreaterThan(0);
     expect(safe.control, 'перший чип чи кнопка шапки — нижче за рядок стану').toBeGreaterThanOrEqual(inset);
-    // #1083: вузька зона (iPad, 24 px) — ще 8 px повітря під рядком стану; зона iPhone — як є
-    expect(safe.barTop, 'рамка шапки — під рядком стану (#1056, #1083)').toBeCloseTo(inset < 40 ? inset + 8 : inset, 0);
+    // #1083: вузька зона (iPad, 24 px) — ще 16 px повітря під розмиттям рядка стану; зона iPhone — як є
+    expect(safe.barTop, 'рамка шапки — під рядком стану (#1056, #1083)').toBeCloseTo(inset < 40 ? inset + 16 : inset, 0);
     expect(safe.strip, 'смуга над шапкою — до самої рамки (#1083)').toBeCloseTo(safe.barTop, 0);
     expect(plain.barTop, 'без зони шапка — від верху').toBeCloseTo(0, 0);
     expect(safe.topbar, 'висота шапки — та сама, що без зони').toBeCloseTo(plain.topbar, 0);
@@ -105,7 +105,7 @@ for (const [w, h, compact] of [
         bar: document.getElementById('topbar')!.getBoundingClientRect(),
         panel: document.getElementById('battle-panel')!.getBoundingClientRect().top,
       }));
-      expect(m.bar.top, 'рамка шапки — під рядком стану з повітрям 8 px (#1083)').toBeCloseTo(32, 0);
+      expect(m.bar.top, 'рамка шапки — під рядком стану з повітрям 16 px (#1083)').toBeCloseTo(40, 0);
       expect(m.panel, 'панель бою — не під шапкою').toBeGreaterThanOrEqual(m.bar.bottom - 1);
     }
     await ctx.close();
