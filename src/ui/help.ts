@@ -1043,7 +1043,7 @@ function foesHtml(): string {
       foeFace('caster', t('help.face.caster')) +
         t('help.caster', { from: k.caster.fromThreat, ward: WARD_AMOUNT, mend: MEND_AMOUNT, range: CAST_RANGE })
     ) +
-    // п63.3 (Т.616, ADR-0323; картка власника п63.3): Мерехтун; обличчя — бюст типу (до п63.4 — як привид, LOOK_AS)
+    // п63.3 (Т.616, ADR-0323; картка власника п63.3): Мерехтун; обличчя — бюст типу (п63.4 — свій, з аркуша Gemini)
     li(foeFace('blinker', t('help.face.blinker')) + t('help.blinker', { from: k.blinker.fromThreat, n: BLINK_RANGE })) +
     '</ul></div>' +
     // п49.4 (Т.476, ADR-0289 C): сцена місії (assets/missions/inc-*.webp, як у вікні спорядження) ліворуч від рядка
@@ -1071,7 +1071,7 @@ function foesHtml(): string {
       'help.scene.courier',
       t('help.courier', { threat: COURIER_THREAT, hp: COURIER_HP, armor: COURIER_ARMOR, turns: COURIER_TURNS })
     ) +
-    // п63.3 (Т.616, ADR-0323; картка власника п63.3): «Уламок Розриву» — сцена з MISSION_SCENE (до п63.4 — тимчасова)
+    // п63.3 (Т.616, ADR-0323; картка власника п63.3): «Уламок Розриву» — сцена з MISSION_SCENE (п63.4 — inc-shard, Gemini)
     scene(
       INCIDENT_SCENE['уламок'],
       'help.scene.shard',

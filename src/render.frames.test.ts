@@ -1272,7 +1272,7 @@ describe('render.frames: render.p31-6', () => {
     );
     return { ctx: ctx as unknown as CanvasRenderingContext2D, calls };
   }
-  const atlasImg = { width: 672, height: 1440 } as unknown as CanvasImageSource;
+  const atlasImg = { width: 672, height: 1536 } as unknown as CanvasImageSource;
   const make: MakeOffscreen = (w, h) =>
     ({ width: w, height: h, getContext: () => new Proxy({}, { get: () => () => undefined, set: () => true }) }) as never;
   // [рядок, стовпець] кадрів атласа бійців
@@ -1304,9 +1304,9 @@ describe('render.frames: render.p31-6', () => {
       overwatch: false,
     };
 
-    it('ряд 13 — останній ряд атласа; стоїть — стовпець «стій», загиблий — «лежить»', () => {
+    it('ряд 13 — техномант; стоїть — стовпець «стій», загиблий — «лежить»', () => {
       expect(TECHNOMANCER_ATLAS_ROW).toBe(13);
-      expect(UNIT_ATLAS_H).toBe((TECHNOMANCER_ATLAS_ROW + 2) * ATLAS_FRAME); // п36.8 (Т.374): після техноманта — ряд культиста
+      expect(UNIT_ATLAS_H).toBe((TECHNOMANCER_ATLAS_ROW + 3) * ATLAS_FRAME); // п36.8 (Т.374): після техноманта — ряд культиста; п63.4 (Т.617): Мерехтуна
       const live = ctxRec();
       drawUnitSprite(live.ctx, { ...v, hp: 8 });
       expect(cells(live.calls)).toEqual([[TECHNOMANCER_ATLAS_ROW, ATLAS_POSE_COL.idle]]);
@@ -1495,7 +1495,7 @@ describe('render.frames: render.p43-4', () => {
     });
     return { ctx: ctx as unknown as CanvasRenderingContext2D, calls };
   }
-  const atlasImg = { width: 672, height: 1440 } as unknown as CanvasImageSource;
+  const atlasImg = { width: 672, height: 1536 } as unknown as CanvasImageSource;
   const make: MakeOffscreen = (w, h) =>
     ({ width: w, height: h, getContext: () => new Proxy({}, { get: () => () => undefined, set: () => true }) }) as never;
   const frame = (a: Anim, t: number): Call[] => {

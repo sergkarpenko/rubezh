@@ -2,7 +2,7 @@
 // (operations-panel.ts); окремий модуль, бо panels.ts → operations-panel.ts, а loadout.ts → panels.ts (цикл імпорту).
 import type { IncidentType } from '../core/incidents';
 
-// п35.3 (Т.360, ADR-0268 п. 3): сцени 16:9 типів місій (з п40.4 — 17, MISSION_SCENE_IDS) — assets/missions/<id>.webp (Gemini, стиль «Б. Темний
+// п35.3 (Т.360, ADR-0268 п. 3): сцени 16:9 типів місій (з п63.4 — 19, MISSION_SCENE_IDS) — assets/missions/<id>.webp (Gemini, стиль «Б. Темний
 // мальований»); смуга над картками бійців. Штурм бази вікна не має — сцени теж.
 const MISSION_SCENE_FILES = import.meta.glob<string>('../../assets/missions/*.webp', { eager: true, query: '?url', import: 'default' });
 
@@ -14,7 +14,7 @@ export const INCIDENT_SCENE: Record<IncidentType, MissionSceneId> = {
   гніздо: 'inc-nest',
   диверсія: 'inc-sabotage',
   "кур'єр": 'inc-courier', // п51.4 (Т.489, ADR-0291): сцена Gemini
-  уламок: 'inc-courier', // п63.2 (ADR-0323 п. 7): тимчасово — сцена Gemini «Уламка» — п63.4
+  уламок: 'inc-shard', // п63.4 (Т.617, ADR-0323 п. 7): сцена Gemini
 };
 export const MISSION_SCENE_IDS = [
   'probe-scout',
@@ -26,6 +26,7 @@ export const MISSION_SCENE_IDS = [
   'inc-nest',
   'inc-sabotage',
   'inc-courier', // п51.4 (Т.489, ADR-0291): «Кур'єр Розриву»
+  'inc-shard', // п63.4 (Т.617, ADR-0323 п. 7): «Уламок Розриву»
   'gate',
   'seal',
   'heart',

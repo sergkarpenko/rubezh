@@ -51,9 +51,9 @@ export const ATLAS_FRAME = 96; // кадр атласу, px
 export const ATLAS_UNIT = UNIT_DRAW; // сторона кадру на полі (Т.132: 68)
 // п29.6 (ADR-0240): розмір атласа — 7 стовпців × 11 рядів (запасний шар бюста в меню на ворогові); п30.9 (ADR-0254) — 12 рядів;
 // п31.5 (Т.330, ADR-0261 п. 6) — 13: ряд 12 — цивільний (CIVILIAN_ATLAS_ROW); п31.6 (Т.331) — 14: ряд 13 — техномант;
-// п36.8 (Т.374) — 15: ряд 14 — «Культист»
+// п36.8 (Т.374) — 15: ряд 14 — «Культист»; п63.4 (Т.617) — 16: ряд 15 — «Мерехтун»
 export const UNIT_ATLAS_W = ATLAS_FRAME * 7;
-export const UNIT_ATLAS_H = ATLAS_FRAME * 15;
+export const UNIT_ATLAS_H = ATLAS_FRAME * 16;
 // п31.5 (Т.330): цивільний «Порятунку» з аркуша Gemini (`scripts/assets/convert_p31_t330.py`) — натив праворуч, як оперативник;
 // стовпці 0–2 — стоїть і крок, 3 — пригнувся (поза вогню, цивільний не стріляє), 4 — лежить. Без атласа — кодом.
 export const CIVILIAN_ATLAS_ROW = 12;
@@ -105,7 +105,7 @@ export const MUZZLE_ANCHOR: Readonly<Record<'player' | 'alien' | Exclude<EnemyKi
   warden: { x: 2, y: 44 }, // край променя з кристала Вартового
   avatar: { x: 3, y: 40 }, // п31.5 (Т.330): Аватар на ногах — край променя з кристала (`p31-t330-report.json`)
   cultist: { x: 5, y: 46 }, // п36.8 (Т.374): кристал жезла культиста (`p36-t374-report.json`)
-  blinker: { x: 12, y: 44 }, // п63.2: тимчасово — як привид (LOOK_AS); свій якір — п63.4
+  blinker: { x: 9, y: 50 }, // п63.4 (Т.617): край розряду з рукавиць Мерехтуна (`p63-t617-report.json`)
 };
 
 // п21.6 (ADR-0180): якір дула кадрів «угору» / «униз» у НАТИВНІЙ орієнтації (поле muzzle звіту
@@ -128,6 +128,8 @@ export const MUZZLE_AIM: Readonly<Partial<Record<keyof typeof MUZZLE_ANCHOR, Rea
   avatar: { up: { x: 17, y: 12 }, down: { x: 39, y: 91 } },
   // п36.8 (Т.374, ADR-0270 п. 7): кристал жезла культиста — поле cultist.aim звіту `p36-t374-report.json`
   cultist: { up: { x: 15, y: 22 }, down: { x: 15, y: 74 } },
+  // п63.4 (Т.617, ADR-0323 п. 7): розряд з рукавиць Мерехтуна — поле blinker.aim звіту `p63-t617-report.json`
+  blinker: { up: { x: 18, y: 21 }, down: { x: 8, y: 80 } },
 };
 
 // п17.5: ряд атласа за типом ворога (ряд 0 — оперативник); без типу — демон.
@@ -145,7 +147,7 @@ export const ATLAS_ROW: Readonly<Record<EnemyKind, number>> = {
   queen: 9,
   warden: 10,
   avatar: 11, // п30.9 (ADR-0254): свій ряд з аркуша Gemini (`convert_p30_t308.py`)
-  blinker: 7, // п63.2: тимчасово — ряд привида (малюється ряд LOOK_AS); свій ряд — п63.4
+  blinker: 15, // п63.4 (Т.617, ADR-0323 п. 7): свій ряд з аркуша Gemini (`convert_p63_t617.py`)
   cultist: 14, // п36.8 (Т.374, ADR-0270 п. 7): свій ряд з аркуша Gemini (`convert_p36_t374.py`)
 };
 export function atlasRowOf(kind: EnemyKind | undefined): number {
@@ -280,6 +282,7 @@ export function isUnitAtlasReady(): boolean {
 // Вартового, лігво матки, техномант «Ескорту». Без аркуша, а також знищений чи загиблий — кодом, як на п29.4–п29.5.
 // п31.5 (Т.330, ADR-0261 п. 6; 230 (а)): 576 × 96 — якір Розриву і зруйнований якір (`convert_p31_t330.py`).
 // п39.5 (Т.395, ADR-0276 п. 6): 768 × 96 — стовпці 6–7: турель штурму і знищена турель (`convert_p39_t395.py`).
+// п63.4 (Т.617, ADR-0323 п. 7): 960 × 96 — стовпці 8–9: уламок Розриву в купці уламків і окремо (`convert_p63_t617.py`).
 export const MISSION_OBJECT_COL = {
   generator: 0,
   node: 1,
@@ -289,6 +292,8 @@ export const MISSION_OBJECT_COL = {
   anchorBroken: 5,
   turret: 6,
   turretDead: 7,
+  shard: 8, // п63.4 (Т.617, ADR-0323 п. 7): уламок Розриву на клітинці і той самий кристал окремо — над носієм
+  shardLoose: 9,
 } as const;
 export type MissionObject = keyof typeof MISSION_OBJECT_COL;
 let missionObjectsImg: CanvasImageSource | null = null;
@@ -1112,10 +1117,32 @@ export function drawUnitSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteView)
   if (u.shard === true && u.hp > 0) drawShardCrystal(ctx, u.cx, u.cy - CROWN_DY, 6);
 }
 
-// п63.3 (Т.616, ADR-0323; картка власника п63.3): «Уламок Розриву» — блакитний кристал кодом (як значок на мапі):
-// на клітинці, поки ніхто не несе (видно й у тумані, як заряди «Диверсії»), і над головою носія
+// п63.3 (Т.616, ADR-0323; картка власника п63.3): «Уламок Розриву» — блакитний кристал (як значок на мапі): на клітинці,
+// поки ніхто не несе (видно й у тумані, як заряди «Диверсії»), і над головою носія.
+// п63.4 (Т.617, ADR-0323 п. 7): кристал — кадри аркуша Gemini (MISSION_OBJECT_COL.shard / shardLoose); поки аркуш
+// не завантажено — ромб кодом, як на п63.3
 export const SHARD_COLOR = '#7FE3FF';
+const SHARD_LOOSE_H = 60 / ATLAS_FRAME; // висота кристала в кадрі shardLoose (SHARD_H звіту `p63-t617-report.json`)
 function drawShardCrystal(ctx: CanvasRenderingContext2D, x: number, y: number, h: number): void {
+  if (missionObjectsImg !== null) {
+    const side = (2 * h) / SHARD_LOOSE_H; // кристал у кадрі — 2h заввишки, як ромб кодом
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(
+      missionObjectsImg,
+      MISSION_OBJECT_COL.shardLoose * ATLAS_FRAME,
+      0,
+      ATLAS_FRAME,
+      ATLAS_FRAME,
+      x - side / 2,
+      y - side / 2,
+      side,
+      side
+    );
+    ctx.restore();
+    return;
+  }
   ctx.save();
   ctx.fillStyle = 'rgba(127,227,255,0.35)';
   ctx.strokeStyle = SHARD_COLOR;
@@ -1143,6 +1170,7 @@ export function drawShardOnCell(ctx: CanvasRenderingContext2D, at: { x: number; 
   ctx.ellipse(cx, cy + cell * 0.28, cell * 0.3, cell * 0.1, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
+  if (drawMissionObject(ctx, 'shard', cx, cy)) return; // п63.4: кристал у купці уламків — ноги кадру, як у фігур місій
   drawShardCrystal(ctx, cx, cy, cell * 0.32);
 }
 
