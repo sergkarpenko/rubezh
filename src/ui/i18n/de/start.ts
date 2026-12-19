@@ -17,7 +17,7 @@ export const START_DE: Dict<typeof START_UK> = {
   'start.help': 'Spielanleitung',
   'start.version': 'Version {version}',
   'start.scenarios': 'Szenarien',
-  'start.scenariosTitle': 'Fertige Spielstände zum Testen: der Bot spielt bis zu einem Meilenstein',
+  'start.scenariosTitle': 'Fertige Spielstände zum Testen: Der Bot spielt bis zu einem Meilenstein',
   'start.continueFailed': 'Der Spielstand konnte nicht geladen werden. Starte ein neues Spiel.',
   'start.scenarioBusy': 'Der Bot spielt…',
   'start.scenarioFailed': 'Szenario nicht erstellt — der Meilenstein wurde nicht erreicht. Bitte melde es im Repository.',

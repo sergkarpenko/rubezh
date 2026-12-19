@@ -129,7 +129,7 @@ export const BATTLE_DE: Dict<typeof BATTLE_UK> = {
   'tb.end': 'Ende',
   'tb.endHint': 'Taste E',
   'tb.autoBattle': 'Auto',
-  'tb.autoBattleHint': 'Autokampf: die Strategie des Kerns führt den Trupp; Stopp — von Hand weiter',
+  'tb.autoBattleHint': 'Autokampf: Die Strategie des Kerns führt den Trupp; Stopp — von Hand weiter',
   'tb.position': 'Position',
   'tb.positionHint':
     'Auto hält die Position: kein Feind — Lauerstellung an Ort und Stelle (im Einsatz nach {n} ruhigen Zügen Patrouille), Feind — Deckung mit AP für Lauerstellung; bei der Rettung — Geleit ohne Lauerstellung; im Sturm ab Beginn aktiv · Taste P',
@@ -153,7 +153,7 @@ export const BATTLE_DE: Dict<typeof BATTLE_UK> = {
   'em.avatar':
     'Der Strahl trifft jeden Kämpfer auf der Linie · Welle der Stimme alle {n} Züge: −{dmg} an alle, die er sieht, in Raserei jeden Zug',
   'em.anchor': 'Unbeweglich, schießt nicht · ruft alle {every} Züge einen Dämon ({called} von {max})',
-  'em.blinker': 'Springt bis {n} Felder durch Wände · Wache verpasst den Sprung',
+  'em.blinker': 'Springt bis {n} Felder durch Wände · Lauerstellung verpasst den Sprung',
   'em.caster': 'Schießt nicht · Bann {ward} und Heilung +{mend} für Verbündete im Umkreis von {range} Feldern',
   'em.damage': 'Schaden {min}–{max}',
   'em.melee': ' · aus nächster Nähe',
@@ -186,8 +186,8 @@ export const BATTLE_DE: Dict<typeof BATTLE_UK> = {
   'sq.next': ' · Q — nächster Kämpfer',
   'stop.more': 'noch {n} — im Protokoll',
   'stop.head': 'Halt · {clock}',
-  'auto.start': 'Autokampf: die Strategie des Kerns führt den Trupp. Stopp — Steuerung von Hand.',
-  'auto.limit': 'Autokampf: der Kampf endete nicht innerhalb des Limits an Halbzügen.',
+  'auto.start': 'Autokampf: Die Strategie des Kerns führt den Trupp. Stopp — Steuerung von Hand.',
+  'auto.limit': 'Autokampf: Der Kampf endete nicht innerhalb des Limits an Halbzügen.',
   'unit.name': '{kind} {name}',
   'unit.turret': 'Geschützturm {n}',
   'unit.civilian': 'Zivilist {n}',

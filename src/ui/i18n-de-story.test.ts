@@ -63,6 +63,7 @@ const SAME_AS_EN = new Set([
   'help.scene.sabotage',
   'help.scene.nest',
   'hs.betrayal.wait',
+  'help.retryHours', // п64.2 (Т.625): «in {h}» — однаково з «neuer Versuch in einem Tag»
 ]);
 
 beforeAll(() => {

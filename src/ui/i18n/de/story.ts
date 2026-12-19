@@ -34,7 +34,7 @@ export const STORY_DE: Dict<typeof STORY_UK> = {
   'story.rift-anatomy':
     'Der Riss ist kein Loch, sondern eine Naht, und Runen halten sie. Als Nächstes die Peilung: Finde, wo die Naht am dünnsten ist — dort ist das Tor.',
   'story.gate-bearing':
-    'Wir haben die Peilung: Das Tor liegt unter der Bucht, das Netz sieht weiter. Die Türme wollen die Daten kaufen — oder Credits in Schirme, und der Riss wird still.',
+    'Wir haben die Peilung: Das Tor liegt unter der Bucht, das Netz sieht weiter. Die Türme wollen die Daten kaufen — oder wir stecken Credits in Schirme, und der Riss wird still.',
   'storyLabel.gate-bearing.0': 'Peilschirme: −100 Cr., −3 Bedrohung',
   'storyLabel.gate-bearing.1': 'Peilung an die Türme: +100 Cr., +3 Bedrohung',
   'story.gate-key':
@@ -96,11 +96,11 @@ export const STORY_DE: Dict<typeof STORY_UK> = {
   'story.first-death': 'Wir haben {callsign} ({name}) verloren. Der erste Verlust von Rubizh — der Rufname bleibt an der Wand des Knotens.',
   'story.first-veteran': '{callsign}: „Veteran“. Die Dämonen hinter mir zähle ich nicht. Ich zähle die neben mir.',
   'story.ally-science':
-    'Die Sektion zeigt: Der Riss lässt sich erforschen. Ich hole mehr Zuschuss, oder Sorjana nimmt das Labor und senkt die Kosten. Nicht beides.',
+    'Die Sektion zeigt: Der Riss lässt sich erforschen. Die Stadt teilt den Knoten auf — ich hole mehr Zuschuss, oder Sorjana nimmt das Labor und senkt die Kosten. Nicht beides.',
   'storyLabel.ally-science.0': 'Jarema: Zuschuss +{allowance}\u00A0%',
   'storyLabel.ally-science.1': 'Sorjana: Unterhalt der Technomanten −{salary}\u00A0%',
   'story.ally-pact':
-    'Mensch, ein Handel: Ich halte meine Diener zurück — die Bedrohung wächst langsamer. Oder deine Kämpfer schwören, doppelte Trophäen zu nehmen. Wähle.',
+    'Mensch, ein Handel: Ich halte meine Diener zurück — die Bedrohung wächst langsamer. Oder deine Kämpfer schwören, von meinen Dienern doppelte Trophäen zu nehmen. Wähle.',
   'storyLabel.ally-pact.0': 'Pakt mit der Stimme: ab Bedrohung {floor} +{pactDay} pro Tag statt +{threatDay}',
   'storyLabel.ally-pact.1': 'Eid des Trupps: Trophäen ×{trophy}',
   'story.ally-district':
@@ -149,13 +149,13 @@ export const STORY_DE: Dict<typeof STORY_UK> = {
   'story.last-stand-lost': 'Dein Knoten bekommt Risse, und die Stadt hört mich. Morgen komme ich wieder.',
   'story.victory-5': 'Zehn Tage — und die Stadt steht. Der Riss hat sich an unseren Mauern erschöpft. Die Stadt hält, Rubizh.',
   'storyVar.third-goal.curator':
-    'Lebende von drüben! Jarema erinnert sich an die erste Expedition — also auch an mich. Ich bin Myroslawa. Hier lügt der Boden, der Abgrund ist hungrig: folge meiner Spur.',
+    'Lebende von drüben! Jarema erinnert sich noch an die erste Expedition — also auch an mich. Ich bin Myroslawa. Hier lügt der Boden, der Abgrund ist hungrig: Folge meiner Spur.',
   'storyVar.third-goal.technomancer':
-    'Lebende von drüben! Deine Runen sind Sorjanas Werk, ich erkenne sie beim Berühren. Ich bin Myroslawa, von der ersten Expedition. Folge meiner Spur.',
+    'Lebende von drüben! Deine Runen sind Sorjanas Werk, ich erkenne sie beim Berühren. Ich bin Myroslawa, von der ersten Expedition. Folge meiner Spur: Der Abgrund ist hungrig.',
   'storyVar.sortie-1.assault':
     'Du schlägst zu wie ein Rammbock — damit hat die Stimme nicht gerechnet. Der erste Splitter gehört uns. Tiefer: Lass die Stürmer nicht in den Abgrund rennen.',
   'storyVar.sortie-1.watch':
-    'Deine Scharfschützen sehen durch das Dunkel von drüben — damit hat die Stimme nicht gerechnet. Der erste Splitter gehört uns. Tiefer, bleib auf der Lauer.',
+    'Deine Scharfschützen sehen durch das Dunkel von drüben — damit hat die Stimme nicht gerechnet. Der erste Splitter gehört uns. Tiefer — bleib in Lauerstellung.',
   'storyVar.sortie-1.techno':
     'Deine Technomagie singt hier anders: Wunden heilen, Runen leuchten heller. Der erste Splitter gehört uns. Als Nächstes — tiefer.',
   'storyVar.victory-3.rift':

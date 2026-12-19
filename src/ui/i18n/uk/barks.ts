@@ -35,7 +35,7 @@ export const BARKS_UK = {
   'bark.retreat.2': 'Не вийшло…',
   // Матка гнізда
   'bark.queen.appear': 'Діти мої, жеріть.',
-  'bark.queen.half': "Гніздо пам'ятає.",
+  'bark.queen.half': 'Гніздо пам’ятає.',
   'bark.queen.death': '…рій… замовк…',
   // Вартовий Серця
   'bark.warden.appear': 'Серце не віддам.',

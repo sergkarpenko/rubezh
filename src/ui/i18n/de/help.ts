@@ -157,8 +157,8 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.h.second': 'Zweites Ziel',
   'help.playOn':
     '<b>„Weiterspielen“</b> nach dem Sieg: Die Bedrohung läuft ab derselben Zahl weiter (+{day} pro Tag), die Stadt lebt, Siege bleiben.',
-  'help.retryDay': 'nach einem Tag',
-  'help.retryHours': 'nach {h}',
+  'help.retryDay': 'in einem Tag',
+  'help.retryHours': 'in {h}',
   'help.seals':
     '<b>Siegel des Risses</b> — je eins pro Bezirk, auch in ausgeschiedenen: Kampf mit Anker auf der Bezirkskarte, ohne Zeitfenster, aus Operationen. Sieg schließt es (ein ausgeschiedener Bezirk kehrt mit Vertrauen {trust} zurück); Niederlage oder Evakuierung — +{threat} Bedrohung, neuer Versuch {retry}.',
   'help.heart':
@@ -228,7 +228,7 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.caster':
     '<b>Beschwörer</b> — ab {from}: schießt nicht — legt einen „Bann“ von {ward} auf oder heilt einen Feind +{mend} im Radius {range}. Ihn zuerst treffen.',
   'help.blinker':
-    '<b>Flimmerer</b> — ab {from}: springt einmal pro Runde bis {n} Felder durch Wände; Wache verpasst den Sprung. Einer pro Gefecht.',
+    '<b>Flimmerer</b> — ab {from}: springt einmal pro Zug bis {n} Felder durch Wände; Lauerstellung verpasst den Sprung. Einer pro Kampf.',
   'help.h.missions': 'Neue Einsätze',
   'help.scene.defense': 'Verteidigung',
   'help.scene.escort': 'Eskorte',
@@ -247,7 +247,7 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.courier':
     '<b>Kurier des Risses</b> — ab Bedrohung {threat}: ein Hetzhund mit Rune (HP {hp}, Panzerung {armor}) schießt nicht, rennt ≈ {turns} Züge zum Riss. Getötet — Sieg, entkommen — Niederlage.',
   'help.shard':
-    '<b>Splitter des Risses</b> — ab Bedrohung {threat}: aufheben ({ap} AP) und zur Landezone tragen — Sieg. Träger −{carry} AP pro Runde; fällt er, bleibt der Splitter liegen. Mit Flimmerer.',
+    '<b>Splitter des Risses</b> — ab Bedrohung {threat}: aufheben ({ap} AP) und zur Landezone tragen — Sieg. Träger −{carry} AP pro Zug; fällt er, bleibt der Splitter liegen. Mit Flimmerer.',
   'help.h.bosses': 'Bosse',
   'help.face.stage': 'Zweite Phase',
   'help.stage': '<b>Zweite Phase</b>: Bei halben HP wird ein Boss wilder; Heilung macht das nicht rückgängig.',
