@@ -218,6 +218,7 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.face.bomber': 'Sprenger',
   'help.face.shadow': 'Gespenst',
   'help.face.caster': 'Beschwörer',
+  'help.face.blinker': 'Flimmerer',
   'help.swarm':
     '<b>Drohnen</b> — ab Bedrohung {from}: ein Schwarm aus {n} kleinen Drohnen (HP {hp}) auf einem Feindplatz, sticht aus der Ferne.',
   'help.bomber':
@@ -226,12 +227,15 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
     '<b>Gespenst</b> — ab {from}: ein Scharfschütze, unsichtbar bis zum Schuss (dann bis zum Kampfende sichtbar); ein Kämpfer direkt daneben sieht es, solange er dort steht.',
   'help.caster':
     '<b>Beschwörer</b> — ab {from}: schießt nicht — legt einen „Bann“ von {ward} auf oder heilt einen Feind +{mend} im Radius {range}. Ihn zuerst treffen.',
+  'help.blinker':
+    '<b>Flimmerer</b> — ab {from}: springt einmal pro Runde bis {n} Felder durch Wände; Wache verpasst den Sprung. Einer pro Gefecht.',
   'help.h.missions': 'Neue Einsätze',
   'help.scene.defense': 'Verteidigung',
   'help.scene.escort': 'Eskorte',
   'help.scene.nest': 'Nest',
   'help.scene.sabotage': 'Sabotage',
   'help.scene.courier': 'Kurier des Risses',
+  'help.scene.shard': 'Splitter des Risses',
   'help.defenseAfter': ' und ',
   'help.defense':
     '<b>Verteidigung</b>: ein Generator (HP {hp}, Panzerung {armor}) in der Landezone; Wellen aus {wave} Feinden nach den Feindzügen {after}. Sieg — der Generator steht nach Feindzug {turns}, oder die Wellen sind vorbei und kein Feind ist übrig.',
@@ -242,6 +246,8 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
     '<b>Sabotage</b> — ab Bedrohung {threat}: drei Ladungen in den Ecken, jede kostet {ap} AP auf ihrem Feld. Nach der dritten bleiben {fuse} Züge bis zur Explosion, wer außerhalb der Landezone ist, stirbt. Sieg — Evakuierung nach der dritten Ladung.',
   'help.courier':
     '<b>Kurier des Risses</b> — ab Bedrohung {threat}: ein Hetzhund mit Rune (HP {hp}, Panzerung {armor}) schießt nicht, rennt ≈ {turns} Züge zum Riss. Getötet — Sieg, entkommen — Niederlage.',
+  'help.shard':
+    '<b>Splitter des Risses</b> — ab Bedrohung {threat}: aufheben ({ap} AP) und zur Landezone tragen — Sieg. Träger −{carry} AP pro Runde; fällt er, bleibt der Splitter liegen. Mit Flimmerer.',
   'help.h.bosses': 'Bosse',
   'help.face.stage': 'Zweite Phase',
   'help.stage': '<b>Zweite Phase</b>: Bei halben HP wird ein Boss wilder; Heilung macht das nicht rückgängig.',

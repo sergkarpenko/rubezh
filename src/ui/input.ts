@@ -24,6 +24,8 @@ import {
   fieldAid,
   plantBlock,
   plantCharge,
+  pickShard,
+  shardBlock,
   hasLineOfSight,
   hasTerrainLine,
   moveUnit,
@@ -920,6 +922,7 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
   // Рядок у #binfo — той самий, що в журналі (рядки charge_planted), без значка; відмова — назва плитки й погоджена
   // причина під нею (аудит PR: без нових речень). Поза «Диверсією» клавіша C нічого не робить.
   function plantSelected(): void {
+    if (ui.mission && objectiveOf(ui.mission.state, 'shard') !== undefined) return pickSelected();
     if (!battle.playerTurnActive() || !ui.mission || objectiveOf(ui.mission.state, 'sabotage') === undefined) return;
     if (deps.autoBusy()) return; // П13.3: триває авто-бій — керування заблоковано
     if (battle.animating()) return;
@@ -954,6 +957,31 @@ export function createInput(ui: BattleUIState, battle: BattleUI, deps: InputDeps
           ? t('in.plant.done', { name: unitNameText(sel.name), n: left })
           : t('in.plant.last', { name: unitNameText(sel.name), n: SABOTAGE_FUSE })
     );
+    battle.checkOutcome();
+    deps.renderAll();
+  }
+
+  // п63.3 (Т.616, ADR-0323 п. 14; картка власника п63.3): «Підібрати уламок» — та сама плитка й клавіша C, що «Заряд».
+  // Рядок у #binfo — той самий, що в журналі (shard_pick), без значка; відмова — назва плитки й причина під нею.
+  function pickSelected(): void {
+    if (!battle.playerTurnActive() || !ui.mission || deps.autoBusy() || battle.animating()) return;
+    closeMenu();
+    const st = ui.mission.state;
+    const sel = battle.selectedUnit();
+    if (!sel) {
+      battle.binfo(t('in.clickFirst'));
+      return;
+    }
+    const why = shardBlock(st, sel);
+    if (why !== null) {
+      if (why !== 'none') battle.binfo(t('tile.pick') + ' — ' + (why === 'ap' ? t('in.plant.ap') : t('tile.notShard')));
+      return;
+    }
+    disarm();
+    const prevLen = st.log.length;
+    pickShard(st, sel.id);
+    battle.enqueueAnims(prevLen);
+    battle.binfo(t('jl.shardPick', { name: unitNameText(sel.name) }).replace(/^◇ /, ''));
     battle.checkOutcome();
     deps.renderAll();
   }

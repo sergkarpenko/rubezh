@@ -218,6 +218,7 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
   'help.face.bomber': 'Bomber',
   'help.face.shadow': 'Wraith',
   'help.face.caster': 'Caster',
+  'help.face.blinker': 'Blinker',
   'help.swarm': '<b>Drones</b> — from threat {from}: a swarm of {n} small drones (HP {hp}) in one enemy slot, stinging from afar.',
   'help.bomber':
     '<b>Bomber</b> — from {from}: runs like a hound and blows up in a cross next to a fighter; it blows up when killed too — barrels and other bombers chain.',
@@ -225,12 +226,15 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
     '<b>Wraith</b> — from {from}: a sniper, invisible until it fires (then seen to the end of the battle); a fighter right next to it sees it while standing there.',
   'help.caster':
     '<b>Caster</b> — from {from}: doesn’t shoot — casts a ‘Ward’ of {ward} or heals an enemy +{mend} within radius {range}. Hit it first.',
+  'help.blinker':
+    '<b>Blinker</b> — from {from}: once a turn jumps up to {n} cells through walls; overwatch misses the jump. One per battle.',
   'help.h.missions': 'New missions',
   'help.scene.defense': 'Defense',
   'help.scene.escort': 'Escort',
   'help.scene.nest': 'Nest',
   'help.scene.sabotage': 'Sabotage',
   'help.scene.courier': 'Rift Courier',
+  'help.scene.shard': 'Rift Shard',
   'help.defenseAfter': ' and ',
   'help.defense':
     '<b>Defense</b>: a generator (HP {hp}, armor {armor}) in the landing zone; waves of {wave} enemies after enemy turns {after}. Victory — the generator stands after enemy turn {turns}, or the waves are over and no enemies remain.',
@@ -241,6 +245,8 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
     '<b>Sabotage</b> — from threat {threat}: three charges in the corners, each costs {ap} AP on its cell. After the third, {fuse} turns remain until the blast, and anyone outside the landing zone dies. Victory — evacuate after the third charge.',
   'help.courier':
     '<b>Rift Courier</b> — from threat {threat}: a hound with a rune (HP {hp}, armor {armor}) doesn’t shoot, runs to the rift ≈ {turns} turns. Killed — victory, escaped — defeat.',
+  'help.shard':
+    '<b>Rift Shard</b> — from threat {threat}: pick it up ({ap} AP) and carry it to the landing zone — victory. Carrier −{carry} AP each turn; if downed, the shard stays. With a Blinker.',
   'help.h.bosses': 'Bosses',
   'help.face.stage': 'Second stage',
   'help.stage': '<b>Second stage</b>: at half HP a boss grows fiercer; healing doesn’t undo it.',

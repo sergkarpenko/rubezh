@@ -382,6 +382,7 @@ export interface MoveAnim extends CalmFlag {
   enemyKind?: EnemyKind; // п17.2: тип ворога — кільце й літера їдуть разом із ним (без поля — демон)
   figure?: UnitFigure; // п23.6 (ADR-0197): цивільний «Порятунку» — силует кодом і в русі
   rune?: boolean; // п51.3 (ADR-0291): кур'єр «Кур'єра Розриву» — руна над головою і в русі
+  shard?: boolean; // п63.3 (Т.616): носій «Уламка Розриву» — кристал над головою і в русі
   path: Vec2[]; // [from, to1, ...] — клітинкові координати
   hp: number; // знімок стану на момент постановки в чергу
   hpMax: number; // П14.4: показник життя — частка hp/maxHp у смузі HP
@@ -1293,7 +1294,8 @@ export function animsFromEvents(
   hpBefore?: ReadonlyMap<string, number>,
   view = VISION_RANGE, // п26.5 (ADR-0217): огляд мапи («Нетрі» — 8): стрілець далі нього — з туману
   hidden?: ReadonlySet<string>, // п29.3 (аудит PR #612): id невидимих юнітів (привид) — їхня клітинка видима, а вони ні
-  veiled?: ReadonlySet<string> // п31.6 (284 (а)): нерозкриті привиди до пачки (`veiledSnapshot`); без знімка — з пачки
+  veiled?: ReadonlySet<string>, // п31.6 (284 (а)): нерозкриті привиди до пачки (`veiledSnapshot`); без знімка — з пачки
+  carrier?: string // п63.3 (Т.616): носій уламка після пачки — кристал над ним на кадрах руху (після підбору в пачці)
 ): Anim[] {
   const byId = new Map(units.map((u) => [u.id, u]));
   // п31.6 (284 (а)): привид розкривається першим своїм пострілом (unveil — перед ним); до цієї події пачки його ходи — veiled
@@ -1350,7 +1352,7 @@ export function animsFromEvents(
   const posAt = (u: Unit, at: number): Vec2 => {
     for (let k = at + 1; k < events.length; k++) {
       const m = events[k];
-      if (m.type === 'move' && m.unitId === u.id) return m.from;
+      if ((m.type === 'move' || m.type === 'blink') && m.unitId === u.id) return m.from; // п63.3: стрибок — теж
     }
     return u.pos;
   };
@@ -1424,6 +1426,7 @@ export function animsFromEvents(
       if (u !== undefined) {
         const mv: MoveAnim = { ...makeMoveAnim(u, path, false), hp: cur.get(u.id) ?? u.hp }; // Т.218: HP на час ходу
         if (veiledAt(u, i)) mv.veiled = true; // п31.6 (284 (а))
+        if (u.id === carrier && !events.some((p, k) => k > i && p.type === 'shard_pick')) mv.shard = true; // п63.3
         anims.push(mv);
       }
       i = j;
@@ -1441,6 +1444,14 @@ export function animsFromEvents(
         if (!shown || hidden?.has(u.id) === true || veiledAt(u, i)) continue;
         anims.push(makeAppearAnim(u, at, cur.get(u.id) ?? u.hp));
       }
+      i++;
+      continue;
+    }
+    // п63.3 (Т.616, ADR-0323 п. 19): стрибок Мерехтуна — фігура зникає й проступає з розриву на новій клітинці (кадр
+    // появи; «менше руху» — лише проявляється). Клітинка в тумані — без кадру: туман стрибка не видає (ADR-0006)
+    if (e.type === 'blink') {
+      const u = byId.get(e.unitId);
+      if (u !== undefined && seenUnit(u, e.to)) anims.push(makeAppearAnim(u, e.to, cur.get(u.id) ?? u.hp));
       i++;
       continue;
     }

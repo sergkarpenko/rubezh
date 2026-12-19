@@ -97,6 +97,10 @@ import {
   EVAC_AP_COST,
   blastIn,
   plantBlock,
+  SHARD_CARRY_AP,
+  SHARD_PICK_AP,
+  shardBlock,
+  shardCell,
   GRENADE_AP_COST,
   HEAL_AP_COST,
   OVERWATCH_AP_COST,
@@ -140,6 +144,7 @@ import {
   drawRiftMarker,
   drawEscortZone,
   drawCourierRift,
+  drawShardOnCell,
   drawLair,
   drawTargetFrame,
   drawUnitSprite,
@@ -448,6 +453,9 @@ export function briefingLines(mission: Mission): string[] {
     out.push(t('brief.shadow'));
   // п51.3 (ADR-0291; текст брифінгу з переліку, рішення власника «Кур'єр Розриву · фаза»)
   if (objectiveOf(mission.state, 'courier') !== undefined) out.push(t('brief.courier'));
+  // п63.3 (Т.616, ADR-0323; картка власника п63.3): «Уламок Розриву» і Мерехтун у складі
+  if (objectiveOf(mission.state, 'shard') !== undefined) out.push(t('brief.shard', { ap: SHARD_PICK_AP, carry: SHARD_CARRY_AP }));
+  if (mission.state.units.some((u) => u.alive && u.side === 'alien' && u.kind === 'blinker')) out.push(t('brief.blinker'));
   return out;
 }
 
@@ -455,6 +463,12 @@ export function briefingLines(mission: Mission): string[] {
 function heldTurns(state: GameState): number {
   const o = state.objective;
   return o?.kind === 'defense' || o?.kind === 'hold' ? Math.min(sortieTurns(state), o.turns) : sortieTurns(state);
+}
+
+// п63.3 (Т.616, ADR-0323 п. 14): живий носій уламка «Уламка Розриву»; немає — уламок лежить на клітинці
+export function shardCarrier(st: GameState): Unit | undefined {
+  const s = objectiveOf(st, 'shard');
+  return s?.carrier === undefined ? undefined : st.units.find((u) => u.id === s.carrier && u.alive);
 }
 
 // п51.3 (ADR-0291): «Кур'єр Розриву» — брифінг (з переліку ADR-0291) і рядок журналу бою, коли кур'єр утік у розлом
@@ -854,7 +868,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         hpBefore,
         mission.state.map.vision,
         hiddenIds(mission.state, 'player'), // п29.3 (аудит PR #612): невидимий привид — без чисел і спалахів
-        veiled // п31.6 (284 (а)): нерозкриті привиди до пачки
+        veiled, // п31.6 (284 (а)): нерозкриті привиди до пачки
+        shardCarrier(mission.state)?.id // п63.3 (Т.616): кристал над носієм і в русі
       )
     );
   }
@@ -1238,6 +1253,9 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const obj = st.objective;
     if (obj?.kind === 'escort') drawEscortZone(ctx, obj.zone, BCELL);
     if (obj?.kind === 'courier') drawCourierRift(ctx, obj.zone, BCELL); // п51.3 (ADR-0291): розлом «Кур'єра Розриву»
+    // п63.3 (Т.616, ADR-0323 п. 14): уламок на клітинці, поки його не несе живий боєць (носій упав — на його клітинці)
+    const shardAt = shardCell(st);
+    if (obj?.kind === 'shard' && shardCarrier(st) === undefined && shardAt !== undefined) drawShardOnCell(ctx, shardAt, BCELL);
     if (obj?.kind === 'nest') drawLair(ctx, LAIR_POS, BCELL); // п29.6 (ADR-0240): лігво матки «Гнізда» — під маткою
     // п33.5 (Т.347; рішення власника): заряди «Диверсії» — під юнітами, видно й у тумані; після останнього — число ходів
     const blast = blastIn(st);
@@ -1363,6 +1381,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         .filter((f) => f.alive && f.side !== u.side && !appearing.has(f.id))
         .filter((f) => u.side === 'alien' || alienShown(f))
         .map(shownAt);
+    const carrierId = shardCarrier(st)?.id; // п63.3 (Т.616)
     for (const u of st.units) {
       if (!u.alive) {
         drawFallen(ctx, u, vis, fa);
@@ -1401,6 +1420,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         ...(wardenShielded(st, u) ? { shielded: true } : {}), // п29.5: щит Вартового
         ...(u.jammed === true ? { jammed: true } : {}), // п29.10 (ADR-0244): заглушений «Глушником» — значок перешкод
         ...(u.courier === true ? { rune: true } : {}), // п51.3 (ADR-0291): руна над кур'єром
+        ...(carrierId === u.id ? { shard: true } : {}), // п63.3 (Т.616): кристал над носієм
         pose: u.id === firingId || heldFire(u.id) ? 'fire' : undefined, // П14.2 (ADR-0072); Т.432: і тримання після трасера
         aim:
           u.id === firingId && activeAnim?.kind === 'tracer'
@@ -1631,6 +1651,45 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     tileReason(sb, stimWhy === null ? null : st.items?.[sel?.id ?? '']?.stim === false ? t('tac.spent') : t('tile.none'));
   }
 
+  // п63.3 (Т.616, ADR-0323 п. 14; картка власника п63.3): у «Уламку Розриву» плитка «Заряд» — «Підібрати уламок»
+  // (та сама клавіша C і місце; «Диверсії» й «Уламка» разом не буває). Живий носій є — плитки немає.
+  function renderPickTile(pb: HTMLButtonElement, st: GameState, sel: Unit | undefined, busy: boolean): void {
+    pb.hidden = shardCarrier(st) !== undefined;
+    pb.setAttribute('aria-label', t('tile.pick'));
+    pb.title = t('tile.pickHint', { ap: SHARD_PICK_AP });
+    plantIcon(pb, 'shard');
+    const why = sel === undefined ? null : shardBlock(st, sel);
+    pb.disabled = busy || sel === undefined || why !== null;
+    tileReason(pb, why === 'cell' || why === 'none' ? t('tile.notShard') : why === 'ap' ? t('role.reason.ap') : null);
+    const cap = pb.querySelector('.tb-cap');
+    if (why === null && cap !== null) cap.textContent = t('tile.pickCap'); // повна назва — aria-label, на плитці — коротко
+  }
+
+  // плитка одна на дві місії — значок за місією (панель плиток живе між боями)
+  function plantIcon(pb: HTMLButtonElement, name: 'shard' | 'charge'): void {
+    const icon = pb.querySelector('svg');
+    if (icon === null || icon.dataset.icon === name) return;
+    icon.innerHTML = ICONS[name];
+    icon.dataset.icon = name;
+  }
+
+  function renderPlantTile(pb: HTMLButtonElement, st: GameState, sel: Unit | undefined, busy: boolean): void {
+    // після третього заряду закладати нічого — плитку ховаємо (аудит PR: «не на заряді» тоді вводило б в оману)
+    const sab = objectiveOf(st, 'sabotage');
+    pb.hidden = sab === undefined || sab.armedAt !== undefined;
+    // п36.7 (ADR-0270 п. 6; рішення власника на картці п36.7): у фіналі «Зірвати ритуал» плитка — «Коло»
+    const ritual = sab?.ritual !== undefined;
+    plantIcon(pb, 'charge');
+    pb.setAttribute('aria-label', ritual ? t('tile.circle') : t('tb.plantLabel'));
+    pb.title = ritual ? t('tile.circleHint', { ap: PLANT_AP_COST }) : plantHint();
+    const pWhy = sel === undefined ? null : plantBlock(st, sel);
+    pb.disabled = busy || sel === undefined || pWhy !== null;
+    tileReason(
+      pb,
+      pWhy === 'cell' || pWhy === 'none' ? (ritual ? t('tile.notCircle') : t('tile.notCharge')) : pWhy === 'ap' ? t('role.reason.ap') : null
+    );
+  }
+
   function renderGearTiles(st: GameState, sel: Unit | undefined, busy: boolean): void {
     // п29.10 (ADR-0244; рішення власника «Плитка зброї + «Тактика»»): плитка важкої зброї — видна, коли «Грім» чи
     // «Гейзер» у когось із загону; підпис, іконка, ціна й причина — за зброєю вибраного (як «Роль»)
@@ -1640,25 +1699,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // до підрахунку плиток (щаблі tb-many / tb-14 / tb-15 нижче)
     const pb = document.getElementById('btn-plant') as HTMLButtonElement | null;
     if (pb !== null) {
-      // після третього заряду закладати нічого — плитку ховаємо (аудит PR: «не на заряді» тоді вводило б в оману)
-      const sab = objectiveOf(st, 'sabotage');
-      pb.hidden = sab === undefined || sab.armedAt !== undefined;
-      // п36.7 (ADR-0270 п. 6; рішення власника на картці п36.7): у фіналі «Зірвати ритуал» плитка — «Коло»
-      const ritual = sab?.ritual !== undefined;
-      pb.setAttribute('aria-label', ritual ? t('tile.circle') : t('tb.plantLabel'));
-      pb.title = ritual ? t('tile.circleHint', { ap: PLANT_AP_COST }) : plantHint();
-      const pWhy = sel === undefined ? null : plantBlock(st, sel);
-      pb.disabled = busy || sel === undefined || pWhy !== null;
-      tileReason(
-        pb,
-        pWhy === 'cell' || pWhy === 'none'
-          ? ritual
-            ? t('tile.notCircle')
-            : t('tile.notCharge')
-          : pWhy === 'ap'
-            ? t('role.reason.ap')
-            : null
-      );
+      if (objectiveOf(st, 'shard') !== undefined) renderPickTile(pb, st, sel, busy);
+      else renderPlantTile(pb, st, sel, busy);
     }
     if (hb !== null && tb !== null) {
       hb.hidden = !st.units.some(

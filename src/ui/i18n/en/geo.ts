@@ -102,6 +102,7 @@ export const GEO_EN: Dict<typeof GEO_UK> = {
   'ops.goal.escort': 'lead the technomancer to the evacuation point',
   'ops.goal.nest': 'kill the queen in her lair',
   'ops.goal.sabotage': 'plant {n} charges and evacuate',
+  'ops.goal.shard': 'carry the shard to the landing zone',
   'ops.goal.courier': 'catch and kill the courier',
   'ops.probe': 'Probe-{kind} {no}',
   'ops.shotDown': ' · shot down',

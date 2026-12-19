@@ -48,6 +48,8 @@ export const JOURNAL_DE: Dict<typeof JOURNAL_UK> = {
   'jl.reinforce.m': '✦ {name} kam aus einem Riss',
   'jl.reinforce.f': '✦ {name} kam aus einem Riss',
   'jl.reinforce.n': '✦ {name} kam aus einem Riss',
+  'jl.blink': '⇝ {name} sprang durch die Wände',
+  'jl.shardPick': '◇ {name} hat den Splitter — zur Landezone!',
   'jl.dash': '» {name}: „Sprint“ +{n} AP',
   'jl.precise': '◎ {name}: „Präziser Schuss“',
   'jl.stim': '» {name}: „Stimulans“ +{n} AP',

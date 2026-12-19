@@ -111,7 +111,8 @@ function incidentGoal(type: IncidentType): string {
   const slug = INCIDENT_SLUG[type];
   if (slug === 'defense') return t('ops.goal.defense', { n: DEFENSE_TURNS });
   if (slug === 'sabotage') return t('ops.goal.sabotage', { n: sabotageCharges().length });
-  return slug === 'escort' || slug === 'nest' || slug === 'courier' ? t(`ops.goal.${slug}`) : '';
+  // п63.3 (Т.616, ADR-0323): «Уламок Розриву»
+  return slug === 'escort' || slug === 'nest' || slug === 'courier' || slug === 'shard' ? t(`ops.goal.${slug}`) : '';
 }
 
 const noReady = (): string => t('ops.noReady');

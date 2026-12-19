@@ -85,7 +85,7 @@ export const COMBAT_DE: Dict<typeof COMBAT_UK> = {
   'res.inc.nest': 'NEST ZERSTÖRT ✓',
   'res.inc.sabotage': 'SABOTAGE AUSGEFÜHRT ✓',
   'res.inc.courier': 'KURIER ZERSTÖRT ✓',
-  'res.inc.shard': 'SPLITTER GEBORGEN ✓', // п63.2: тимчасово, текст — картка п63.3
+  'res.inc.shard': 'SPLITTER GEBORGEN ✓', // п63.3 (Т.616)
   'res.inc.evac': 'TRUPP EVAKUIERT — Zwischenfall ausgelassen',
   'res.inc.lose': 'ZWISCHENFALL GESCHEITERT ✗ — Vertrauen des Bezirks −{n}',
   'res.probe.win': {
@@ -149,6 +149,13 @@ export const COMBAT_DE: Dict<typeof COMBAT_UK> = {
   'brief.shadow':
     '◌ Hier kann ein Gespenst sein — unsichtbar, bis es schießt (dann bis zum Kampfende sichtbar); ein Kämpfer direkt daneben sieht es, solange er dort steht',
   'brief.courier': 'Ein Hetzhund trägt eine Rune zum Riss. Fang ihn ab und töte ihn, bevor er entkommt.',
+  'brief.shard':
+    '◇ Ein Splitter des Risses liegt mitten auf der Karte. Heb ihn auf ({ap} AP) und trag ihn zur Landezone; der Träger hat jede Runde −{carry} AP.',
+  'brief.blinker': '⇝ Flimmerer — springt durch Wände in die Flanke; Wache schießt nicht auf den Sprung',
+  'tile.pick': 'Splitter aufheben',
+  'tile.pickHint': '{ap} AP · Splitter aufheben: Kämpfer auf dem Feld des Splitters · Taste C',
+  'tile.pickCap': 'Aufheben',
+  'tile.notShard': 'nicht am Splitter',
   'courier.escaped': '✗ Der Kurier ist in den Riss getaucht — die Rune ist verloren',
   'plate.acting1': 'ZUG DER DÄMONEN DES RISSES…',
   'plate.acting2': 'Die Dämonen handeln. Bitte warten.',

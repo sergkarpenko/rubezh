@@ -733,10 +733,10 @@ describe('п48.3: бюсти у «Ворогах і спорядженні»', (
     const lists = [...$('help-foes').querySelectorAll<HTMLElement>('ul.help-faces')];
     expect(lists.map((u) => u.previousElementSibling?.textContent)).toEqual(['Нові істоти', 'Боси']);
     const rows = lists.flatMap((u) => [...u.querySelectorAll<HTMLElement>(':scope > li')]);
-    expect(rows).toHaveLength(8);
-    const kinds: EnemyKind[] = ['swarm', 'bomber', 'shadow', 'caster', 'avatar', 'queen', 'warden', 'avatar'];
+    expect(rows).toHaveLength(9); // п63.3 (Т.616): + Мерехтун
+    const kinds: EnemyKind[] = ['swarm', 'bomber', 'shadow', 'caster', 'blinker', 'avatar', 'queen', 'warden', 'avatar'];
     const k = ENEMY_KINDS;
-    const titles = ['Трутні', 'Підривник', 'Привид', 'Заклинач', 'Друга стадія', k.queen.name, k.warden.name, k.avatar.name];
+    const titles = ['Трутні', 'Підривник', 'Привид', 'Заклинач', 'Мерехтун', 'Друга стадія', k.queen.name, k.warden.name, k.avatar.name];
     rows.forEach((li, i) => {
       const face = li.firstElementChild as HTMLElement;
       expect(face.classList.contains('help-face')).toBe(true);
@@ -754,6 +754,7 @@ describe('п48.3: бюсти у «Ворогах і спорядженні»', (
       'Підривник',
       'Привид',
       'Заклинач',
+      'Мерехтун',
       'Друга стадія',
       ENEMY_KINDS.queen.name + ' ' + ENEMY_NAMES.queen[0],
       ENEMY_KINDS.warden.name + ' ' + ENEMY_NAMES.warden[0],
@@ -835,6 +836,7 @@ describe('п49.4: картинки у «Ворогах і спорядженні
       ['inc-nest', 'Гніздо', 'Гніздо'],
       ['inc-sabotage', 'Диверсія', 'Диверсія'],
       ['inc-courier', "Кур'єр Розриву", "Кур'єр Розриву"],
+      ['inc-courier', 'Уламок Розриву', 'Уламок Розриву'], // п63.3 (Т.616): сцена тимчасова — свою дасть п63.4
     ]);
     scenes.forEach((s) => {
       expect(s.getAttribute('aria-hidden')).toBe('true');
@@ -898,9 +900,11 @@ describe('п49.4: картинки у «Ворогах і спорядженні
 
   it('CSS: картинка рядка замість маркера, обличчя — колом', () => {
     expect(CSS).toMatch(/#help-foes \.help-scenes-ul,\s*#help-foes \.help-gear-ul \{[^}]*padding-left: 0;[^}]*list-style: none/);
-    // п51.4 (Т.489): стовпчики «Ворогів» складаються незалежно (колонки CSS), блок не рветься між колонками
-    expect(CSS).toMatch(/#help-foes:not\(\.hidden\) \{[^}]*column-count: 2;/);
-    expect(CSS).toMatch(/#help-foes > div \{[^}]*break-inside: avoid;/);
+    // п51.4 (Т.489): стовпчики «Ворогів» — колонки CSS; п63.3 (Т.616): розділ може перейти в другий стовпчик між пунктами
+    // (пункт не рветься, заголовок не відривається), рядки щільніші — гейт висоти 736 px
+    expect(CSS).toMatch(/#help-foes:not\(\.hidden\) \{[^}]*column-count: 2;[^}]*line-height: 1\.28;/);
+    expect(CSS).toMatch(/#help-foes li \{[^}]*break-inside: avoid;/);
+    expect(CSS).toMatch(/#help-foes h3 \{[^}]*break-after: avoid;/);
     expect(CSS).toMatch(/\.help-speakers \.story-face \{[^}]*border-radius: 50%;[^}]*zoom: 1;/);
   });
 });

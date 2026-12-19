@@ -235,6 +235,7 @@ export interface UnitSpriteView extends UnitSprite {
   shielded?: boolean; // п29.5: Вартовий під щитом вузлів — золота бульбашка
   jammed?: boolean; // п29.10 (ADR-0244): голем чи трутень під «Глушником» — значок перешкод над клітинкою
   rune?: boolean; // п51.3 (ADR-0291): кур'єр «Кур'єра Розриву» — фіолетова руна над головою
+  shard?: boolean; // п63.3 (Т.616, ADR-0323): носій «Уламка Розриву» — кристал над головою
   flash?: number; // п43.4 (ADR-0282): підсвічування силуета при влучанні, 0..1 — той самий кадр ще раз, «lighter»
   // п58.4 (ADR-0307 п. 4–5): зсув лише фігури кадру атласа, px екрана (відсмик при влучанні); кільце, тінь і смуга HP —
   // на місці; без атласа (фолбек матрицями, турель, фігури місій) зсуву немає
@@ -1108,6 +1109,41 @@ export function drawUnitSprite(ctx: CanvasRenderingContext2D, u: UnitSpriteView)
   else drawAlienSprite(ctx, u);
   if (u.jammed === true) drawJammedMark(ctx, u.cx, u.cy);
   if (u.rune === true && u.hp > 0) drawCourierRune(ctx, u.cx, u.cy - CROWN_DY);
+  if (u.shard === true && u.hp > 0) drawShardCrystal(ctx, u.cx, u.cy - CROWN_DY, 6);
+}
+
+// п63.3 (Т.616, ADR-0323; картка власника п63.3): «Уламок Розриву» — блакитний кристал кодом (як значок на мапі):
+// на клітинці, поки ніхто не несе (видно й у тумані, як заряди «Диверсії»), і над головою носія
+export const SHARD_COLOR = '#7FE3FF';
+function drawShardCrystal(ctx: CanvasRenderingContext2D, x: number, y: number, h: number): void {
+  ctx.save();
+  ctx.fillStyle = 'rgba(127,227,255,0.35)';
+  ctx.strokeStyle = SHARD_COLOR;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x, y - h);
+  ctx.lineTo(x + h * 0.55, y);
+  ctx.lineTo(x, y + h);
+  ctx.lineTo(x - h * 0.55, y);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x - h * 0.55, y);
+  ctx.lineTo(x + h * 0.55, y);
+  ctx.stroke();
+  ctx.restore();
+}
+export function drawShardOnCell(ctx: CanvasRenderingContext2D, at: { x: number; y: number }, cell: number): void {
+  const cx = at.x * cell + cell / 2;
+  const cy = at.y * cell + cell / 2;
+  ctx.save();
+  ctx.fillStyle = 'rgba(127,227,255,0.18)';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + cell * 0.28, cell * 0.3, cell * 0.1, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  drawShardCrystal(ctx, cx, cy, cell * 0.32);
 }
 
 // п51.3 (ADR-0291; рішення власника карткою п51.3): «Кур'єр Розриву» — колір інциденту (рядок «Операцій», значок на

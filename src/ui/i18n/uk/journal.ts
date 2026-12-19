@@ -50,6 +50,8 @@ export const JOURNAL_UK = {
   'jl.reinforce.m': '✦ З розриву вийшов {name}',
   'jl.reinforce.f': '✦ З розриву вийшла {name}',
   'jl.reinforce.n': '✦ З розриву вийшло {name}',
+  'jl.blink': '⇝ {name} стрибнув крізь стіни', // п63.3 (Т.616)
+  'jl.shardPick': '◇ {name} підібрав уламок — до зони висадки!',
   'jl.dash': '» {name}: «Ривок» +{n} AP',
   'jl.precise': '◎ {name}: «Точний постріл»',
   'jl.stim': '» {name}: «Стимулятор» +{n} AP',
