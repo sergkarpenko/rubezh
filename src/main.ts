@@ -1500,11 +1500,14 @@ if (typeof document !== 'undefined') {
     autoBattle.stop();
     battle.renderBattle();
   };
-  el('btn-help').onclick = () => {
-    app.topbarOpener = el<HTMLButtonElement>('btn-help'); // Т.73: запам'ятати кнопку топбара, що відкрила вікно
-    stopAutoForWindow();
-    help.open();
-  };
+  // Т.73: запам'ятати кнопку, що відкрила вікно; #1089: «?» і «Меню» є й у стрічці бою на телефоні (там шапки немає)
+  for (const id of ['btn-help', 'btn-bhelp']) {
+    el(id).onclick = () => {
+      app.topbarOpener = el<HTMLButtonElement>(id);
+      stopAutoForWindow();
+      help.open();
+    };
+  }
   help.maybeShowOnFirstVisit();
   // П12.3 (ADR-0065): вікно «Налаштування» — тумблер звуку мігрував з топбара;
   // стан — аудіо-модуль (ADR-0059), персист поза сейвом (ADR-0026).
@@ -1602,11 +1605,13 @@ if (typeof document !== 'undefined') {
     onExitToStart: exitToStart,
     onLang: (next) => switchLang(next), // п55.7, п56.2: інші мови посиланнями на старті
   });
-  el('btn-menu').onclick = () => {
-    app.topbarOpener = el<HTMLButtonElement>('btn-menu'); // Т.73: запам'ятати кнопку топбара, що відкрила вікно
-    stopAutoForWindow();
-    app.screens?.openMenu();
-  };
+  for (const id of ['btn-menu', 'btn-bmenu']) {
+    el(id).onclick = () => {
+      app.topbarOpener = el<HTMLButtonElement>(id); // Т.73: запам'ятати кнопку, що відкрила вікно
+      stopAutoForWindow();
+      app.screens?.openMenu();
+    };
+  }
   // Т.73: після закриття вікна кнопками «Закрити»/«Скасувати» (Esc натискає ті самі кнопки через .click()) —
   // фокус на кнопку топбара, що відкрила вікно. addEventListener — після створення модулів: їхні onclick
   // спершу закривають вікно, і лише потім цей слухач повертає фокус (коли відкритих вікон немає і показано екран гри)

@@ -285,7 +285,8 @@ async function expectPhoneBattle(page: Page, label: string, minField: number, po
       winW: window.innerWidth,
       panelRight: box('battle-panel').right,
       page: document.documentElement.scrollWidth,
-      topbar: getComputedStyle(document.getElementById('topbar')!).position,
+      // #1089: у портреті шапки в бою немає (display: none), в альбомі — не липне
+      topbar: ((cs) => (cs.display === 'none' ? 'none' : cs.position))(getComputedStyle(document.getElementById('topbar')!)),
       field: field.width,
       fieldH: field.height,
       below: tb.top - field.bottom,
@@ -303,7 +304,7 @@ async function expectPhoneBattle(page: Page, label: string, minField: number, po
       ),
     };
   });
-  expect(m.topbar, label + ': шапка в бою липне').toBe('static');
+  expect(m.topbar, label + ': шапка в бою липне').not.toBe('sticky');
   expect(m.panelRight, label + ': панель бою за правим краєм').toBeLessThanOrEqual(m.winW);
   // Т.122: прокрутку 10 px на 320 px у CI давала панель «Дослідження» (шрифт CI ширший) — гейт знову на всю сторінку
   // панель має бути видимою (вкладка «Вузол»), інакше гейт порожній (аудит PR #437); межу @container (269 px)
@@ -3424,7 +3425,8 @@ for (const win of [
       await page.locator('#btn-deploy').click();
       await expect(page.locator('#battle-panel')).toBeVisible();
       await page.evaluate(() => window.scrollTo(0, 0));
-      await icon.click();
+      // ADR-0313, #1089: на телефоні в бою «Журнал» — у стрічці бою (у шапці його немає)
+      await (win.touch ? page.locator('#btn-blog') : icon).click();
       await expect(page.locator('#journal'), `${label}: у бою журнал видно`).toBeVisible();
       await expectJournalWindow(page, `${label}, бій`, 1);
       await expect(page.locator('#log-tab-battle'), `${label}: у бою — фільтр «Бій»`).toHaveClass(/active/);
