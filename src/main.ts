@@ -334,9 +334,19 @@ function hasUnsavedChanges(): boolean {
   // п24.5 (ADR-0204; кандидат 224 (б)): без ключів навчання — показ картки партію не «бруднить»
   return progressSnapshot(app.party) !== app.checkpoint;
 }
+// #1089: «Меню» і «?» є і в шапці, і в стрічці бою телефона — якщо кнопка, що відкрила вікно, тепер схована (бій
+// почався чи скінчився), фокус — на видимого двійника
+const OPENER_TWIN: Record<string, string> = {
+  'btn-menu': 'btn-bmenu',
+  'btn-bmenu': 'btn-menu',
+  'btn-help': 'btn-bhelp',
+  'btn-bhelp': 'btn-help',
+};
 function focusTopbarOpener(): void {
   if (app.topbarOpener === null || overlayOpen() || app.screens?.current() !== 'гра') return;
-  app.topbarOpener.focus();
+  const twin = document.getElementById(OPENER_TWIN[app.topbarOpener.id] ?? '');
+  const hidden = (b: Element): boolean => b.getClientRects().length === 0;
+  (hidden(app.topbarOpener) && twin !== null && !hidden(twin) ? twin : app.topbarOpener).focus();
 }
 // пR.2 (ADR-0037): стан бою — явний об'єкт замість модульних let (мітигація
 // плану рефакторингу); ним спільно користуються модуль бою (src/ui/battle.ts)

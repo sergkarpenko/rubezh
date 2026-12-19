@@ -304,7 +304,7 @@ async function expectPhoneBattle(page: Page, label: string, minField: number, po
       ),
     };
   });
-  expect(m.topbar, label + ': шапка в бою липне').not.toBe('sticky');
+  expect(m.topbar, label + ': шапка в бою — у портреті немає (#1089), в альбомі не липне').toBe(portrait ? 'none' : 'static');
   expect(m.panelRight, label + ': панель бою за правим краєм').toBeLessThanOrEqual(m.winW);
   // Т.122: прокрутку 10 px на 320 px у CI давала панель «Дослідження» (шрифт CI ширший) — гейт знову на всю сторінку
   // панель має бути видимою (вкладка «Вузол»), інакше гейт порожній (аудит PR #437); межу @container (269 px)

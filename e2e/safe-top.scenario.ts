@@ -83,7 +83,7 @@ for (const [w, h, mode] of [
   test(`#1056, #1089: шапка в бою — ${w} × ${h}`, async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
     const page = await ctx.newPage();
-    const inset = w === 834 ? 24 : w === 390 ? 47 : 0;
+    const inset = w === 834 ? 24 : w === 390 ? 47 : w === 375 ? 20 : 0; // 375: iPhone SE — вузька зона з повітрям (#1083)
     if (inset > 0) {
       // і в бою встановленої гри: верх панелі бою — під рядком стану (iPad: після прокрутки — під липкою шапкою)
       const cdp = await ctx.newCDPSession(page);
@@ -125,10 +125,11 @@ for (const [w, h, mode] of [
       const m = await page.evaluate(() => ({
         bar: document.getElementById('topbar')!.getBoundingClientRect(),
         panel: document.getElementById('battle-panel')!.getBoundingClientRect().top,
+        strip: parseFloat(getComputedStyle(document.body, '::after').height) || 0,
       }));
       if (w === 834) expect(m.bar.top, 'рамка шапки — під рядком стану з повітрям 16 px (#1083)').toBeCloseTo(40, 0);
       expect(m.panel, 'панель бою — не під шапкою (iPad) і не під рядком стану (iPhone)').toBeGreaterThanOrEqual(
-        w === 834 ? m.bar.bottom - 1 : inset
+        w === 834 ? m.bar.bottom - 1 : m.strip
       );
     }
     await ctx.close();
