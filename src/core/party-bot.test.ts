@@ -488,7 +488,7 @@ describe('П11.8: політика науки — повний флоу (фік�
     // штат 8, звільнених наймають знову — метрики бачать спіраль (і звільнення, і повний штат)
     expect(Math.max(...r.scientistsByDay)).toBe(8);
     expect(r.scientistsByDay[r.scientistsByDay.length - 1]).toBe(6);
-  });
+  }, 120_000); // п63.3: сід 73 — партія довша за 5 с (CI)
 });
 
 describe('П11.8: partyBotScienceStep — детерміновані рішення за станом', () => {
