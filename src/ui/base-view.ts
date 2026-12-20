@@ -547,10 +547,10 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
   let lastPic = '';
   let lastCard = '';
   let scrolled = false;
-  // #1111: зсув картини — поки її видно (картка ховає її display: none); після закриття картки повертаємо його, не
+  // #1111: зсув картини — поки її видно (картка й вкладка ховають її display: none); коли її знову видно, повертаємо, не
   // покладаючись на те, чи рушій (Safari) зберігає scrollLeft схованого елемента
   let panX = 0;
-  let cardOpen = false;
+  let picShown = false;
 
   // Делегування на незмінних контейнерах: картка й місця перебудовуються лише за зміни рядка (урок Т.130).
   pic.addEventListener('click', (ev) => {
@@ -685,8 +685,10 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
     // Т.645 (рішення власника «А»): будь-яка картка місця — на місці картини (дотик, вузьке вікно), з мишею — поверх
     // картини на всю ширину сцени; до Т.645 так відкривались лише широкі, звичайні — під картиною чи збоку поверх неї
     view.classList.toggle('card-open', ch !== '');
-    if (cardOpen && ch === '' && pans() && scroll.scrollLeft !== panX) scroll.scrollLeft = panX;
-    cardOpen = ch !== '';
+    // картину знову видно (закрито картку чи повернулись на вкладку) — зсув, який був, поки її видно
+    const shown = scroll.getClientRects().length > 0;
+    if (shown && !picShown && pans() && scroll.scrollLeft !== panX) scroll.scrollLeft = panX;
+    picShown = shown;
     if (wide) card.dataset.room = kind;
     else delete card.dataset.room;
     // гортання вбік (вузьке вікно): на відкритті — від шахти, без скелі ліворуч

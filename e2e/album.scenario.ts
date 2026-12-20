@@ -232,6 +232,8 @@ for (const win of ALBUMS) {
                 const overs = await card.evaluate((c) => {
                   const out: string[] = [];
                   const tabs = [...c.querySelectorAll<HTMLElement>('.rc-tabs > button')].map((b) => b.id);
+                  const tab0 = c.querySelector<HTMLElement>('.rc-tabs > button.active')?.id ?? tabs[0];
+                  const pick0 = c.querySelector<HTMLElement>('.rc-tiles > .rc-tile.sel')?.id;
                   for (const tab of tabs) {
                     document.getElementById(tab)!.click();
                     const tiles = [...document.querySelectorAll<HTMLElement>('#bv-card .rc-tiles > .rc-tile')].map((e) => e.id);
@@ -241,7 +243,9 @@ for (const win of ALBUMS) {
                       if (box.scrollHeight > box.clientHeight) out.push(id + ' +' + (box.scrollHeight - box.clientHeight));
                     }
                   }
-                  document.getElementById(tabs[0])!.click();
+                  // обрані вкладка й протокол — як до перебору (наступні стани перевіряються з тими самими)
+                  document.getElementById(tab0)!.click();
+                  if (pick0 !== undefined) document.getElementById(pick0)!.click();
                   return out;
                 });
                 expect(overs, `${base}: прокрутка картки з протоколом`).toEqual([]);
