@@ -135,6 +135,7 @@
 - Правка опису PR (`PATCH`) перезапускає обов'язкові `pr-size` і `check` (`check` — з Т.156, ADR-0132) — мерж через REST одразу після неї дає 405 «in progress»; повторювати циклом ≈ 15 с (спостереження пачки 1 PR Vibe, перенесено з розділу «Задача з issue» в Т.81).
 
 - **Один сценарій e2e з виводом у сесії** (Т.117): `npx playwright test -c playwright.e2e.config.ts -g "ADR-0030" --reporter=line` — `-g` за назвою сценарію («ADR-0030» — основний), `--reporter=line` — щоб вивід не губився; конфіг сам збирає й піднімає прев'ю, тож поломку в `index.html` чи `src/` він бачить без окремого `npm run build`.
+- **Локальний e2e (Т.645):** `E2E_CHROME=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome` — Playwright проєкту новіший за встановлений headless shell.
 
 ## Аудит кроку (ADR-0094, ADR-0097, ADR-0102, ADR-0104)
 
