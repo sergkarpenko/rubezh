@@ -241,14 +241,14 @@ describe('п19.4: «Перехоплювачі» — картки', () => {
     f.panels.renderFighter();
     expect(btn('btn-assign-2').getAttribute('aria-expanded')).toBe('true');
     const opts = [...document.querySelectorAll('#fighter-card-2 .assign-row button')].map((b) => b.textContent);
-    expect(opts).toEqual(['Порт (район вийшов)', 'Шпилі', 'Нетрі']); // #1057: дія — у підписі над кнопками
+    expect(opts).toEqual(['Порт (район вийшов) сенсор +15', 'Шпилі резерв', 'Нетрі резерв']); // #1057: дія — у підписі над кнопками; #1109: другим рядком — що дасть ангар
     expect(document.querySelector('#fighter-card-2 .assign-row')!.getAttribute('aria-labelledby')).toBe('assign-hint-2');
     expect(document.querySelector('#fighter-card-2 .assign-hint')!.textContent).toBe('Перебазувати №2 в ангар (безкоштовно, одразу):');
     btn('btn-assign-2-south').click();
     expect(party.intercept.fighters[1]!.region).toBe('south');
     f.panels.renderFighter();
     expect(document.querySelector('#fighter-card-2 .assign-row')).toBeNull();
-    expect(document.querySelector('#fighter-card-2 .fc-title')!.textContent).toBe('№2 · Нетрі');
+    expect(document.querySelector('#fighter-card-2 .fc-title')!.textContent).toBe('№2 · Нетрі резерв'); // #1109: друга в радарі вузла
   });
 
   it('у погоні «Призначити» немає; у тактичному бою кнопки вимкнені', () => {

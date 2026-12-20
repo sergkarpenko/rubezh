@@ -26,19 +26,11 @@
 
 import { ALL_FORGE_WEAPONS, WEAPON_MOD_IDS, moduleFits, type ForgeWeaponId, type WeaponModId } from './weapons';
 import type { Unit } from './combat';
-import { SENSOR_RANGE, TICK_MINUTES, advanceTime, chebyshevWrap, geoDay, missionTargets, type GeoState, type Probe } from './geo';
+import { hangarSensorGain } from './hangar-sensor';
+import { TICK_MINUTES, advanceTime, chebyshevWrap, geoDay, missionTargets, type GeoState, type Probe } from './geo';
 import { creditIncidentBonus, creditMissionBonus, economyTick, hirePrice } from './economy';
 import { completeIncident, rewardPremium, rewardTrophyMult, startIncident, type IncidentReward, type IncidentType } from './incidents';
-import {
-  bonusActive,
-  REGION_GRID_H,
-  REGION_GRID_W,
-  REGION_IDS,
-  totalTrust,
-  TRUST_BONUS_MIN,
-  TRUST_INCIDENT_WON,
-  type RegionId,
-} from './regions';
+import { bonusActive, REGION_IDS, totalTrust, TRUST_BONUS_MIN, TRUST_INCIDENT_WON, type RegionId } from './regions';
 import {
   applyMissionResult,
   assignBotBranches,
@@ -918,17 +910,7 @@ export function weakestRegion(party: Pick<Party, 'campaign' | 'intercept'>): Reg
 // REGION_IDS). Таких немає (ангар «Шпилів» — вузол, «Нетрі» радар 4 покриває цілком) — weakestRegion, як до п23.8.
 export function sensorGain(party: Pick<Party, 'campaign' | 'intercept' | 'geo' | 'research' | 'base'>, region: RegionId): number {
   const radar = sensorRadar(radarRange(party.research, party.campaign.regions), party.base); // п25.2: «Радарна»
-  const sensors = hangarSensors(party.intercept, party.geo);
-  const h = hangarPos(region, party.geo);
-  let gain = 0;
-  for (let y = 0; y < REGION_GRID_H; y++)
-    for (let x = 0; x < REGION_GRID_W; x++) {
-      const c = { x, y };
-      if (chebyshevWrap(h, c) > SENSOR_RANGE || chebyshevWrap(party.geo.base, c) <= radar) continue;
-      if (sensors.some((s) => chebyshevWrap(s, c) <= SENSOR_RANGE)) continue;
-      gain += 1;
-    }
-  return gain;
+  return hangarSensorGain(party.intercept.fighters, party.geo, radar, region); // #1109: те саме число — підказка гравцеві
 }
 export function sensorRegion(party: Pick<Party, 'campaign' | 'intercept' | 'geo' | 'research' | 'base'>): RegionId {
   const regions = party.campaign.regions;

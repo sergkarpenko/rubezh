@@ -1,0 +1,35 @@
+// #1109 (хвіст напрямку А аналізу перехоплювачів): підказка, що дає ангар машині — «сенсор +N» (нові клітинки мапи
+// поза радаром вузла й іншими ангарами) або «резерв» (огляду не додає: підміняє машину в ремонті, летить на другу погоню).
+// Число — те саме правило, що бот бере для ангара нової машини (sensorGain, п23.8).
+import { radarRange } from '../core/research';
+import { sensorRadar } from '../core/base';
+import { fighterReserve, hangarSensorGain, hangarZone } from '../core/hangar-sensor';
+import type { Fighter } from '../core/intercept';
+import type { RegionId } from '../core/regions';
+import type { Party } from '../core/save';
+import { t } from './i18n';
+
+function nodeRadar(party: Party): number {
+  return sensorRadar(radarRange(party.research, party.campaign.regions), party.base);
+}
+
+/**
+ * Підпис і підказка ангара region для машини, якої ще немає (замовлення), чи для тієї, що перебазовується (moving — її id):
+ * нові клітинки — «сенсор +N»; без них, коли в зоні вже є машина, — «резерв»; інакше (перша машина в радарі вузла) — null.
+ */
+export function hangarGain(party: Party, region: RegionId, moving?: number): { text: string; title: string } | null {
+  // аудит PR #1113: машини в черзі «Кузні» вже займають свій ангар — новий підпис рахує й їх (id черги не потрібен)
+  const queued = party.workshop.queue.flatMap((o) => (o.id === 'interceptor' && o.region !== undefined ? [{ region: o.region }] : []));
+  const fighters = [...party.intercept.fighters.filter((f) => f.id !== moving), ...queued];
+  const radar = nodeRadar(party);
+  const n = hangarSensorGain(fighters, party.geo, radar, region);
+  if (n > 0) return { text: t('hangar.gain', { n }), title: t('hangar.gainTitle', { n }) };
+  const zone = hangarZone(party.geo, radar, region);
+  if (!fighters.some((f) => hangarZone(party.geo, radar, f.region) === zone)) return null;
+  return { text: t('hangar.reserve'), title: t('hangar.reserveTitle') };
+}
+
+/** Машина f — резерв: у її зоні (ангар з сенсором чи радар вузла) вже є машина з меншим id. */
+export function isReserve(party: Party, f: Pick<Fighter, 'id'>): boolean {
+  return fighterReserve(party.intercept.fighters, party.geo, nodeRadar(party), f.id);
+}

@@ -64,6 +64,12 @@ export const BASE_EN: Dict<typeof BASE_UK> = {
   'assign.title': 'Assign: rebase interceptor{id} to another district’s hangar — instantly and free',
   'assign.out': ' (district out)',
   'assign.hint': 'Rebase №{id} to a hangar (free, instant):',
+  // #1109: what a hangar gives a fighter — sensor or reserve
+  'hangar.gain': 'sensor +{n}',
+  'hangar.gainTitle': 'Hangar sensor: +{n} map cells outside the node radar and other hangars — probes here are spotted sooner',
+  'hangar.reserve': 'reserve',
+  'hangar.reserveTitle':
+    'Reserve: a fighter already covers this zone, so the hangar adds no new coverage — this one stands in for a fighter under repair and can fly a second chase',
   'roster.lost': 'The squad is lost.',
   'roster.canHire': 'Recruiting is available — the “＋ Recruit” button.',
   'roster.noMoney': 'No credits to recruit.',

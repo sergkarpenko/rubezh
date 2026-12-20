@@ -64,7 +64,10 @@ async function hangarParty(page: Page, count = 3): Promise<void> {
 }
 
 async function expectCards(page: Page): Promise<void> {
-  await expect(page.locator('#fighter .fc-title')).toHaveText(['№1 · Шпилі', '№2 · Промзона', '№3 · Нетрі']);
+  // #1109: №3 — друга машина в радарі вузла (після №1 у «Шпилях») — позначка «резерв» з поясненням у підказці
+  await expect(page.locator('#fighter .fc-title')).toHaveText(['№1 · Шпилі', '№2 · Промзона', '№3 · Нетрі резерв']);
+  await expect(page.locator('#fighter .fc-reserve')).toHaveCount(1);
+  await expect(page.locator('#fighter-card-3 .fc-reserve')).toHaveAttribute('title', /^Резерв: у цій зоні вже є машина/);
   await expect(page.locator('#fighter .fc-state')).toHaveText(['боєготовий', 'пошкоджений', 'боєготовий']);
   await expect(page.locator('#fighter #btn-gun-remove.on')).toBeVisible(); // п59.3: модуль — значком, не словом
   // п59.3 (Т.582, ADR-0314 п. 1, 8, 18): пілот у кожній картці — бюст, позивний і зірки, «збито N / M»; нова партія — Курсанти
@@ -196,10 +199,17 @@ test.describe('п39.2: «Ангар» з мишею', () => {
     // силует — тьмяний, «＋» — яскравий: фільтр лише на вкладеному <i>
     expect(await slot.locator('.fc-slot > i').evaluate((i) => getComputedStyle(i).filter)).toMatch(/grayscale/);
     expect(await slot.locator('.fc-slot').evaluate((i) => getComputedStyle(i, '::after').content)).toBe('"＋"');
+    // #1109: перебазування №2 (Промзона) — що дасть кожен ангар без її власного сенсора
+    await page.locator('#btn-assign-2').click();
+    await expect(page.locator('#fighter-card-2 .assign-row .hg-gain')).toHaveText(['сенсор +15', 'резерв', 'резерв']);
+    await expect(page.locator('#btn-assign-2-west')).toHaveAttribute('title', /^Сенсор ангара — нові клітинки мапи: \+15/);
+    await page.locator('#btn-assign-2').click();
     // клік — картина бази з карткою «Кузні»
     await slot.click();
     await expect(page.locator('#geo-view-base')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#btn-order-interceptor')).toBeVisible();
+    // #1109: ангари замовлення — Порт дає сенсор, Шпилі й Нетрі — радар вузла з №1, Промзона — вже з №2
+    await expect(page.locator('#interceptor-order .rc-hire .hg-gain')).toHaveText(['сенсор +15', 'резерв', 'резерв', 'резерв']);
     await page.locator('#bv-close').click(); // #811: широка картка накриває «Місто · База»
     await page.locator('#geo-view-city').click();
     // у погоні картина бази схована — слот вимкнений

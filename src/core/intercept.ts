@@ -119,7 +119,7 @@ export function hangarPos(region: RegionId, geo: GeoState): Vec2 {
 
 // п23.2 (ADR-0192 п. 9, ADR-0193): сенсори геосцени — клітинки ангарів, до яких приписано перехоплювач
 // (будь-який статус), без повторів, за id перехоплювача; «Шпилі» — вузол (нового покриття не дає).
-export function hangarSensors(state: Pick<InterceptState, 'fighters'>, geo: GeoState): Vec2[] {
+export function hangarSensors(state: { readonly fighters: readonly Pick<Fighter, 'region'>[] }, geo: GeoState): Vec2[] {
   const out: Vec2[] = [];
   for (const f of state.fighters) {
     const p = hangarPos(f.region, geo);

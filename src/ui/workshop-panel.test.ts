@@ -245,6 +245,17 @@ describe('п19.4: перехоплювач у картці «Кузні» — в
     expect(party.workshop.queue.at(-1)).toMatchObject({ id: 'interceptor', region: 'south' });
     expect(party.econ.money).toBe(300 - INTERCEPTOR_COST * 0.8); // п23.2: бонус «Порт» ×0,8 (довіра 100)
     expect(b('btn-fighter-hangar-south').getAttribute('aria-pressed')).toBe('true'); // вибір тримається
+    // #1109 (аудит PR #1113): машина в черзі вже займає свій ангар — «Порт» з чергою теж резерв, як «Шпилі» й «Нетрі»
+    // (радар вузла з №1)
+    party.workshop.queue.push({ id: 'interceptor', ticksLeft: 48, region: 'west' });
+    b('rc-itm-armor-plates').click();
+    b('rc-itm-interceptor').click(); // перемальовка з новим станом
+    expect([...document.querySelectorAll('#interceptor-order .hg-gain')].map((x) => x.textContent)).toEqual([
+      'резерв',
+      'резерв',
+      'сенсор +10',
+      'резерв',
+    ]);
     expect(q('#interceptor-order .rc-hire').getAttribute('aria-labelledby')).toBe('forge-hangar-lbl');
   });
 
@@ -278,7 +289,7 @@ describe('п19.4: перехоплювач у картці «Кузні» — в
     expect(b('btn-fighter-hangar-north').disabled).toBe(false); // вибір ангара — і без кредитів
     expect(b('btn-fighter-hangar-north').getAttribute('aria-pressed')).toBe('true'); // «Порт» вийшов — типово наступний
     expect(q('#interceptor-order .btn-why').textContent).toBe('Недостатньо кредитів (ціна 200)');
-    expect(b('btn-fighter-hangar-west').textContent).toBe('Порт ✗');
+    expect(b('btn-fighter-hangar-west').textContent).toBe('Порт ✗ сенсор +15'); // #1109: другим рядком — що дасть ангар
     party.econ.money = 1000;
     addFighter(party.intercept, party.geo, 'east');
     party.workshop.queue.push({ id: 'interceptor', ticksLeft: 48, region: 'south' });

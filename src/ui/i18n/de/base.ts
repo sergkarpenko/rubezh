@@ -64,6 +64,12 @@ export const BASE_DE: Dict<typeof BASE_UK> = {
   'assign.title': 'Zuweisen: Abfangjäger{id} in den Hangar eines anderen Bezirks verlegen — sofort und kostenlos',
   'assign.out': ' (Bezirk ausgeschieden)',
   'assign.hint': 'Nr. {id} in einen Hangar verlegen (kostenlos, sofort):',
+  // #1109: was ein Hangar dem Abfangjäger bringt — Sensor oder Reserve
+  'hangar.gain': 'Sensor +{n}',
+  'hangar.gainTitle': 'Hangarsensor: +{n} Kartenfelder außerhalb des Knotenradars und anderer Hangars — Sonden hier werden früher entdeckt',
+  'hangar.reserve': 'Reserve',
+  'hangar.reserveTitle':
+    'Reserve: Ein Jäger deckt diese Zone schon ab, der Hangar bringt keine neue Sicht — dieser vertritt einen Jäger in Reparatur und kann eine zweite Verfolgung fliegen',
   'roster.lost': 'Der Trupp ist verloren.',
   'roster.canHire': 'Anwerben ist möglich — Schaltfläche „＋ Anwerben“.',
   'roster.noMoney': 'Keine Credits zum Anwerben.',
