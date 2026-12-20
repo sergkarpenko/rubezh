@@ -25,7 +25,7 @@ import { MAX_FIGHTERS } from '../core/intercept';
 import { REGION_IDS, type RegionId } from '../core/regions';
 import { forgePrice, sciencePrice } from '../core/campaign';
 import { bestLevel, type TrophyCost } from '../core/research';
-import { ALL_BREW_IDS, BREW_LEVEL, FAST_BREW_LEVEL, brewItem, brewPortions, isSystemItem, type BrewItemId } from '../core/workshop';
+import { ALL_BREW_IDS, BREW_LEVEL, FAST_BREW_LEVEL, brewItem, brewPortions, type BrewItemId } from '../core/workshop';
 import { BASE_KINDS } from '../core/enemies';
 import type { WorkshopOrder } from '../core/workshop';
 import type { Party } from '../core/save';
@@ -36,7 +36,7 @@ import { t } from './i18n';
 import { enemyText, itemText, orderText, trophyLackText } from './core-names';
 import { weaponIconHtml } from './weapon-icon';
 import { hasItemIcon, itemIconHtml } from './item-icon';
-import { platesIconHtml, systemIconHtml } from './pilot';
+import { platesIconHtml } from './pilot';
 import fighterCardsUrl from '../../assets/fighter-cards.png';
 
 // п18.5 (ADR-0157): «Пробивний заряд» (після «Анатомії Розриву») — поруч із чинними предметами
@@ -148,7 +148,6 @@ const btnId = (id: ItemId): string => 'btn-order-' + id.replace(/ /g, '-'); // i
 function itemPicHtml(id: ItemId, size: number, decorative: boolean): string {
   if (isForgeWeapon(id)) return weaponIconHtml(id, size, 'wpn-icon', decorative);
   if (id === 'armor-plates') return platesIconHtml(size, decorative); // п59.3: значок кодом
-  if (isSystemItem(id)) return systemIconHtml(id, size, decorative); // п67.3: значок кодом до Gemini (п67.4)
   return hasItemIcon(id) ? itemIconHtml(id, size, 'itm-icon', decorative) : '';
 }
 

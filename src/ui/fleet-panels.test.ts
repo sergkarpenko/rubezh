@@ -230,6 +230,24 @@ describe('п19.4: «Перехоплювачі» — картки', () => {
     expect(party.workshop.store['gun-module']).toBe(0);
   });
 
+  it('п67.4 (ADR-0329): картинка машини в картці — зі щоглою чи форсажем з fighter-systems, без модуля — fighter-cards', () => {
+    const party = createParty(42);
+    addFighter(party.intercept, party.geo, 'south');
+    addFighter(party.intercept, party.geo, 'east');
+    party.intercept.fighters[0]!.system = 'mast';
+    party.intercept.fighters[1]!.system = 'afterburner';
+    party.intercept.fighters[1]!.hp = 2;
+    const f = makeFixture(party);
+    f.panels.renderFighter();
+    const pic = (n: number): HTMLElement => document.querySelector<HTMLElement>('#fighter-card-' + n + ' .fc-pic')!;
+    expect(pic(1).className).toBe('fc-pic sys-mast');
+    expect(pic(1).style.backgroundImage).toContain('fighter-systems');
+    expect(pic(2).className).toBe('fc-pic hurt sys-afterburner'); // пошкоджений кадр рядка форсажу
+    expect(pic(2).style.backgroundImage).toContain('fighter-systems');
+    expect(pic(3).className).toBe('fc-pic');
+    expect(pic(3).style.backgroundImage).toContain('fighter-cards');
+  });
+
   it('«Призначити»: клік розгортає три інші регіони, клік по регіону — перебазування і згортання', () => {
     const party = createParty(42);
     addFighter(party.intercept, party.geo, 'east');

@@ -21,6 +21,13 @@
 .fighter-card .fc-pic.hurt {
   background-position: -48px 0;
 }
+/* п67.4: аркуш fighter-systems 192 × 192 — рядок 0 щогла, рядок 1 форсаж; стовпці — готовий і пошкоджений */
+.fighter-card .fc-pic:is(.sys-mast, .sys-afterburner) {
+  background-size: 96px 96px;
+}
+.fighter-card .fc-pic.sys-afterburner {
+  background-position-y: -48px;
+}
 .fighter-card .fc-title {
   font-weight: 600;
   margin-bottom: 4px;
@@ -88,17 +95,6 @@
 }
 .plates-icon circle {
   fill: rgb(var(--am-92));
-}
-/* п67.3: значки слота «система» кодом-заглушкою (до Gemini, п67.4) — дуги сигналу й полум'я */
-.sys-icon .arc {
-  fill: none;
-  stroke: rgb(var(--accent));
-  stroke-width: 1.4;
-  stroke-linecap: round;
-}
-.sys-icon .fl {
-  fill: rgb(var(--accent));
-  stroke: none;
 }
 .fighter-card .fc-xp {
   grid-column: 1 / -1;

@@ -6,7 +6,8 @@ import type { ItemId } from '../core/workshop';
 import { itemText } from './core-names';
 import itemIconsUrl from '../../assets/item-icons.png';
 
-// Предмети з власною картинкою: 8 спорядження, 3 модулі, 4 рецепти (зброя — weapon-icon.ts).
+// Предмети з власною картинкою: 8 спорядження, 3 модулі, 4 рецепти, 2 модулі слота «система» (п67.4, Т.652; конвертер —
+// scripts/assets/convert_p67_t652.py); зброя — weapon-icon.ts.
 export const ITEM_ICON_IDS = [
   'medkit',
   'grenade',
@@ -23,6 +24,8 @@ export const ITEM_ICON_IDS = [
   'shield',
   'elixir',
   'smoke',
+  'sensor-mast',
+  'afterburner',
 ] as const satisfies readonly ItemId[];
 export type ItemIconId = (typeof ITEM_ICON_IDS)[number];
 
