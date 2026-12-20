@@ -5,6 +5,7 @@
 // (Т.609): ефекти раунду (`air-fx.ts`) — поки йдуть, кнопки вимкнені; дим на машині з HP ≤ половини; раунд — читалці.
 // п62.5 (Т.610): звук раунду й репліка пілота хмаркою (`air-voice.ts`) — лише для щойно зіграного раунду.
 
+import type { SystemItemId } from '../core/workshop';
 import {
   FIGHTER_MAX_HP,
   PROBE_INTERCEPT_HP,
@@ -52,7 +53,7 @@ export interface AirFieldView {
   rank: number;
   gun: boolean; // встановлені модулі — значками, як у «Ангарі»
   plates: boolean;
-  system: 'sensor-mast' | 'afterburner' | null; // п67.3: модуль слота «система» — значком поруч
+  system: SystemItemId | null; // п67.3: модуль слота «система» — значком поруч
   fighterHp: number;
   fighterMax: number;
   probeId: string;

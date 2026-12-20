@@ -679,6 +679,8 @@ describe('renderFighter: панель винищувача (П7.4)', () => {
     const ft = f.party.intercept.fighters[0];
     ft.hp = 2; // друга картка п. 5: модуль слота міняється й на пошкодженій машині, HP не змінюється
     f.panels.renderFighter();
+    // машина у «Шпилях» (вузол), слот вільний, щогла на складі: щогла тут нічого не додає — рядок під значками
+    expect(document.querySelector('#fighter-card-1 .btn-why')!.textContent).toBe('Тут щогла нічого не додає: ангар у зоні радара');
     const ab = document.getElementById('btn-afterburner-install') as HTMLButtonElement;
     expect(ab.disabled).toBe(false);
     expect(ab.getAttribute('aria-label')).toBe('Поставити модуль «Форсаж»');
@@ -691,8 +693,7 @@ describe('renderFighter: панель винищувача (П7.4)', () => {
     expect(mast.disabled).toBe(true);
     expect(mast.title).toBe('Зніміть «Форсаж», щоб поставити «Сенсорну щоглу»');
     expect(document.getElementById('btn-afterburner-remove')!.getAttribute('aria-label')).toBe('Зняти модуль «Форсаж»');
-    // машина у «Шпилях» (вузол): щогла тут нічого не додає — рядок під значками
-    expect(document.querySelector('#fighter-card-1 .btn-why')!.textContent).toBe('Тут щогла нічого не додає: ангар у зоні радара');
+    expect(document.querySelector('#fighter-card-1 .btn-why')).toBeNull(); // слот зайнятий — рядка про щоглу немає
     (document.getElementById('btn-afterburner-remove') as HTMLButtonElement).click();
     expect(ft.system).toBeUndefined();
     expect(f.party.workshop.store.afterburner).toBe(1);

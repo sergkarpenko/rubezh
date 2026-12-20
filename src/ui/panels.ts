@@ -98,6 +98,7 @@ import { REGION_BREATH_TRUST, type AmbientGeoLights, type AmbientGeoScene, type 
 // п20.5: ширина іконки зброї в ростері, CSS px (42 × 14)
 export const ROSTER_WEAPON_W = 42;
 // п44.4 (Т.438, ADR-0284): картинка предмета на кнопці спорядження ростера, CSS px (аркуш item-icons.png)
+const ROSTER_ITEM_PX = 32; // п45.2 (Т.443): плитка М1 — сім в один ряд колонки 284 px
 // п59.3, п67.3 (ADR-0329): значки модулів картки «Ангара» — порядок, основа id кнопки, вид слота «система»
 const MODULE_IDS: readonly FighterItemId[] = ['gun-module', 'armor-plates', 'sensor-mast', 'afterburner'];
 const MODULE_BTN: Readonly<Record<FighterItemId, string>> = {
@@ -109,7 +110,6 @@ const MODULE_BTN: Readonly<Record<FighterItemId, string>> = {
 const SYSTEM_KIND: Readonly<Record<SystemItemId, 'mast' | 'afterburner'>> = { 'sensor-mast': 'mast', afterburner: 'afterburner' };
 // причини лише в підказці значка, без рядка під рядом: поруч уже «пошкоджений» і «Ремонт» чи сам встановлений модуль
 const HINT_ONLY = ['rule.plates.damaged', 'rule.system.busyMast', 'rule.system.busyAfterburner'] as const;
-const ROSTER_ITEM_PX = 32; // п45.2 (Т.443): плитка М1 — сім в один ряд колонки 284 px
 // п21.4 (ADR-0178): сторона аватара (бюст у кільці) в рядку ростера, CSS px — рішення власника «Б. Більші» (40 / 32 / 32)
 export const ROSTER_AVATAR = 40;
 
@@ -281,8 +281,8 @@ export function createPanels(deps: PanelsDeps): Panels {
     const fy1 = Math.min(cv.height, (b.y + rr + 1) * GCELL);
     ctx.strokeRect((b.x - rr) * GCELL, fy0, (2 * rr + 1) * GCELL, fy1 - fy0);
     ctx.setLineDash([]);
-    // п23.6 (ADR-0197; рішення власника «Кандидати ADR-0192»): сенсор ангара з перехоплювачем — рамка
-    // SENSOR_RANGE, як радар; «Шпилі» — вузол (нового покриття не дає, рамки немає)
+    // п23.6 (ADR-0197; рішення власника «Кандидати ADR-0192»): сенсор ангара з перехоплювачем — рамка, як радар;
+    // «Шпилі» — вузол (нового покриття не дає, рамки немає)
     // п67.3 (ADR-0329, друга картка п. 4): рамка — за справжнім радіусом (3 зі «Сенсорною щоглою»), як у ядрі (hangarSensors)
     for (const c of hangarSensors(party.intercept, party.geo)) {
       if (c.x === b.x && c.y === b.y) continue; // «Шпилі» — вузол
@@ -675,7 +675,9 @@ export function createPanels(deps: PanelsDeps): Panels {
     }
     row.appendChild(state);
     body.appendChild(row);
-    if (row.querySelector('[id^="btn-mast-"]') !== null && mastUseless(party, f.region)) whys.push(t('mast.useless'));
+    // аудит PR #1118: лише коли щогла стоїть чи її можна поставити (слот вільний), не поруч із «Зніміть «Форсаж»…»
+    const mastHere = f.system === 'mast' || (f.system === undefined && party.workshop.store['sensor-mast'] > 0);
+    if (mastHere && mastUseless(party, f.region)) whys.push(t('mast.useless'));
     for (const why of whys) {
       const w = document.createElement('div');
       w.className = 'btn-why';

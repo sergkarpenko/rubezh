@@ -367,8 +367,8 @@ function drawIncidentShare(ctx: CanvasRenderingContext2D, g: IncidentSprite, col
   ctx.lineWidth = 1;
 }
 
-// п23.6 (ADR-0197): сенсор ангара — пунктирна рамка Чебишева SENSOR_RANGE навколо ангара з перехоплювачем,
-// як рамка радара вузла, тьмяніша; по вертикалі — у межах канви.
+// п23.6 (ADR-0197): сенсор ангара — пунктирна рамка Чебишева радіуса range (SENSOR_RANGE чи 3 зі щоглою, п67.3) навколо
+// ангара з перехоплювачем, як рамка радара вузла, тьмяніша; по вертикалі — у межах канви, по X — через край (cw).
 export const SENSOR_FRAME = 'rgba(0,229,255,0.16)'; // неон; п31.2 — колір теми pal.sensorFrame
 export function drawSensorFrame(
   ctx: CanvasRenderingContext2D,

@@ -10,7 +10,8 @@ export function hangarSensorGain(
   fighters: readonly Pick<Fighter, 'region' | 'system'>[],
   geo: GeoState,
   radar: number,
-  region: RegionId
+  region: RegionId,
+  range: number = SENSOR_RANGE // п67.3 (аудит PR #1118): радіус ангара для машини зі щоглою — MAST_SENSOR_RANGE
 ): number {
   const sensors = hangarSensors({ fighters }, geo);
   const h = hangarPos(region, geo);
@@ -18,7 +19,7 @@ export function hangarSensorGain(
   for (let y = 0; y < REGION_GRID_H; y++)
     for (let x = 0; x < REGION_GRID_W; x++) {
       const c = { x, y };
-      if (chebyshevWrap(h, c) > SENSOR_RANGE || chebyshevWrap(geo.base, c) <= radar) continue;
+      if (chebyshevWrap(h, c) > range || chebyshevWrap(geo.base, c) <= radar) continue;
       if (sensors.some((s) => chebyshevWrap(s, c) <= sensorRange(s))) continue; // п67.2: щогла інших машин — її радіус
       gain += 1;
     }
