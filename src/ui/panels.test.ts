@@ -672,6 +672,42 @@ describe('renderFighter: панель винищувача (П7.4)', () => {
     expect(document.querySelector('#fighter-card-1 .btn-why')).toBeNull(); // причина — підказкою, без рядка
   });
 
+  it('п67.3 (ADR-0329): слот «система» — «Форсаж» ставиться й на пошкодженій машині, щогла поруч — вимкнена «зніміть …»', () => {
+    const f = makeFixture();
+    f.party.workshop.store['sensor-mast'] = 1;
+    f.party.workshop.store.afterburner = 1;
+    const ft = f.party.intercept.fighters[0];
+    ft.hp = 2; // друга картка п. 5: модуль слота міняється й на пошкодженій машині, HP не змінюється
+    f.panels.renderFighter();
+    // машина у «Шпилях» (вузол), слот вільний, щогла на складі: щогла тут нічого не додає — рядок під значками
+    expect(document.querySelector('#fighter-card-1 .btn-why')!.textContent).toBe('Тут щогла нічого не додає: ангар у зоні радара');
+    const ab = document.getElementById('btn-afterburner-install') as HTMLButtonElement;
+    expect(ab.disabled).toBe(false);
+    expect(ab.getAttribute('aria-label')).toBe('Поставити модуль «Форсаж»');
+    expect(ab.title).toContain('погоня: 3 клітинки за тік замість 2');
+    ab.click();
+    expect(ft.system).toBe('afterburner');
+    expect(ft.hp).toBe(2);
+    f.panels.renderFighter();
+    const mast = document.getElementById('btn-mast-install') as HTMLButtonElement;
+    expect(mast.disabled).toBe(true);
+    expect(mast.title).toBe('Зніміть «Форсаж», щоб поставити «Сенсорну щоглу»');
+    expect(document.getElementById('btn-afterburner-remove')!.getAttribute('aria-label')).toBe('Зняти модуль «Форсаж»');
+    expect(document.querySelector('#fighter-card-1 .btn-why')).toBeNull(); // слот зайнятий — рядка про щоглу немає
+    (document.getElementById('btn-afterburner-remove') as HTMLButtonElement).click();
+    expect(ft.system).toBeUndefined();
+    expect(f.party.workshop.store.afterburner).toBe(1);
+  });
+
+  it('п67.3: щогла в західному ангарі додає огляд — без рядка «нічого не додає»', () => {
+    const f = makeFixture();
+    f.party.workshop.store['sensor-mast'] = 1;
+    f.party.intercept.fighters[0].region = 'west';
+    f.panels.renderFighter();
+    expect(document.getElementById('btn-mast-install')).not.toBeNull();
+    expect(document.querySelector('#fighter-card-1 .btn-why')).toBeNull();
+  });
+
   // Т.78 (кандидат 21): гарматний модуль вручну — встановити / зняти, безкоштовно й одразу, лише «на базі»
   it('Т.78: модуля немає ні на складі, ні на перехоплювачі — ні кнопки, ні рядка', () => {
     const f = makeFixture();

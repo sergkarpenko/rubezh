@@ -1451,3 +1451,11 @@ body #base-view .bv-card.wide .rc-alchemy .rc-tiles.pics {
     flex-shrink: 0;
   }
 }
+/* п67.3 (ADR-0329): вкладка «Перехоплювач» — машина й чотири модулі (з «Сенсорною щоглою» і «Форсажем») одним рядом
+   з п'яти: широка плитка машини давала другий ряд і прокрутку картки (1024 × 768 en, 568 × 320 de) */
+body #base-view .bv-card .rc-forge .rc-tiles.pics:has(> .wide):has(> :nth-child(5)) {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+body #base-view .bv-card .rc-forge .rc-tiles.pics:has(> :nth-child(5)) > .rc-tile.pic.wide {
+  grid-column: auto;
+}

@@ -6,6 +6,7 @@ import { PILOT_RANK_THRESHOLDS, pilotNextThreshold, pilotRank, type Fighter } fr
 import { helmetSvg } from './avatar';
 import pilotPortraitsUrl from '../../assets/pilot-portraits.png';
 import { callsignText, itemText } from './core-names';
+import type { FighterItemId, SystemItemId } from '../core/workshop';
 import { attr, itemIconHtml } from './item-icon';
 import { t } from './i18n';
 import { PORTRAIT_INSET } from './portrait';
@@ -103,9 +104,37 @@ export function pilotHtml(f: Fighter): string {
   );
 }
 
-// Значок модуля 24 px для кнопки-перемикача картки «Ангара»: гарматний — кадр item-icons.png, плити — кодом.
-export function moduleIconHtml(id: 'gun-module' | 'armor-plates'): string {
-  return id === 'gun-module' ? itemIconHtml(id, 24, 'itm-icon', true) : platesIconHtml(24, true);
+// Значок модуля 24 px для кнопки-перемикача картки «Ангара»: гарматний — кадр item-icons.png, плити й модулі слота — кодом.
+export function moduleIconHtml(id: FighterItemId): string {
+  if (id === 'gun-module') return itemIconHtml(id, 24, 'itm-icon', true);
+  return id === 'armor-plates' ? platesIconHtml(24, true) : systemIconHtml(id, 24, true);
+}
+
+// п67.3 (ADR-0329): значки «Сенсорної щогли» (щогла з дугами сигналу) і «Форсажу» (сопло з полум'ям) — кодом-заглушкою
+// до кадрів Gemini (п67.4); кольори — CSS теми (squad.css), як у плит.
+const SYSTEM_SVG: Readonly<Record<SystemItemId, string>> = {
+  'sensor-mast':
+    '<path class="pl3" d="M8 21h8l-3-5h-2z"/><path class="pl1" d="M11.2 6h1.6v10h-1.6z"/><circle cx="12" cy="5" r="1.6"/>' +
+    '<path class="arc" d="M8.5 8.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 0 0-7M6 11a8.5 8.5 0 0 1 0-12M18 11a8.5 8.5 0 0 0 0-12"/>',
+  afterburner:
+    '<path class="pl1" d="M3 8h9l3 2v4l-3 2H3z"/><path class="pl2" d="M15 10l3-1v6l-3-1z"/>' +
+    '<path class="fl" d="M18 9.5q3 1 5 2.5q-2 1.5-5 2.5q1.5-2.5 0-5z"/><circle cx="6" cy="12" r="1"/>',
+};
+
+export function systemIconHtml(id: SystemItemId, size: number, decorative: boolean): string {
+  const name = attr(itemText(id));
+  return (
+    '<svg class="plates-icon sys-icon" width="' +
+    size +
+    '" height="' +
+    size +
+    '" viewBox="0 0 24 24"' +
+    (decorative ? ' aria-hidden="true"' : ' role="img" aria-label="' + name + '"') +
+    '>' +
+    (decorative ? '' : '<title>' + name + '</title>') +
+    SYSTEM_SVG[id] +
+    '</svg>'
+  );
 }
 
 // Значок «Бронеплит» кодом (SVG): три накладені пластини з заклепками у бронзі (кадру в item-icons.png немає); кольори — CSS теми (squad.css).

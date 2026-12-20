@@ -451,7 +451,14 @@ describe('п19.4: регіони і шар мапи', () => {
     addFighter(party.intercept, party.geo, 'south'); // Нетрі (8, 7): рамка 5 × 5, по вертикалі — до краю канви
     expect(frames()[0]).toBe('strokeRect(288,240,240,192)');
     addFighter(party.intercept, party.geo, 'west'); // Порт (2, 4)
-    expect(frames().slice(0, 2)).toEqual(['strokeRect(0,96,240,240)', 'strokeRect(288,240,240,192)']);
+    // п67.3: порядок рамок — за id машин (hangarSensors ядра)
+    expect(frames().slice(0, 2)).toEqual(['strokeRect(288,240,240,192)', 'strokeRect(0,96,240,240)']);
+    party.intercept.fighters[2].system = 'mast'; // п67.3 (ADR-0329, друга картка п. 4): зі щоглою — рамка 7 × 7
+    // замикання по X: стовпчик −1 — це 15, рамка продовжується з правого краю (канва 16 × 48)
+    expect(frames().slice(0, 3)).toEqual(['strokeRect(288,240,240,192)', 'strokeRect(-48,48,336,336)', 'strokeRect(720,48,336,336)']);
+    // і з правого краю: східний ангар (13, 4) зі щоглою — стовпчик 16 це 0
+    party.intercept.fighters[2].region = 'east';
+    expect(frames().slice(1, 3)).toEqual(['strokeRect(480,48,336,336)', 'strokeRect(-288,48,336,336)']);
   });
 
   it('renderGeo (п23.6): значок інциденту — у клітинці інциденту, під зондами', () => {

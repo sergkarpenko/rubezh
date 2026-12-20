@@ -279,6 +279,8 @@ describe('п19.4: перехоплювач у картці «Кузні» — в
       'rc-itm-interceptor',
       'rc-itm-gun-module',
       'rc-itm-armor-plates',
+      'rc-itm-sensor-mast', // п67.3 (ADR-0329): слот «система»
+      'rc-itm-afterburner',
     ]);
     b('rc-itm-gun-module').click();
     expect(document.getElementById('btn-order-interceptor')).toBeNull();

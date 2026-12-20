@@ -367,21 +367,27 @@ function drawIncidentShare(ctx: CanvasRenderingContext2D, g: IncidentSprite, col
   ctx.lineWidth = 1;
 }
 
-// п23.6 (ADR-0197): сенсор ангара — пунктирна рамка Чебишева SENSOR_RANGE навколо ангара з перехоплювачем,
-// як рамка радара вузла, тьмяніша; по вертикалі — у межах канви.
+// п23.6 (ADR-0197): сенсор ангара — пунктирна рамка Чебишева радіуса range (SENSOR_RANGE чи 3 зі щоглою, п67.3) навколо
+// ангара з перехоплювачем, як рамка радара вузла, тьмяніша; по вертикалі — у межах канви, по X — через край (cw).
 export const SENSOR_FRAME = 'rgba(0,229,255,0.16)'; // неон; п31.2 — колір теми pal.sensorFrame
 export function drawSensorFrame(
   ctx: CanvasRenderingContext2D,
   at: { x: number; y: number },
   range: number,
   cell: number,
-  ch: number
+  ch: number,
+  cw?: number
 ): void {
   ctx.setLineDash([3, 4]);
   ctx.strokeStyle = pal.sensorFrame;
   const y0 = Math.max(0, (at.y - range) * cell);
   const y1 = Math.min(ch, (at.y + range + 1) * cell);
-  ctx.strokeRect((at.x - range) * cell, y0, (2 * range + 1) * cell, y1 - y0);
+  const x0 = (at.x - range) * cell;
+  const w = (2 * range + 1) * cell;
+  ctx.strokeRect(x0, y0, w, y1 - y0);
+  // п67.3: світ замкнений по X (chebyshevWrap) — рамка, що виходить за край канви, продовжується з другого краю
+  if (cw !== undefined && x0 < 0) ctx.strokeRect(x0 + cw, y0, w, y1 - y0);
+  if (cw !== undefined && x0 + w > cw) ctx.strokeRect(x0 - cw, y0, w, y1 - y0);
   ctx.setLineDash([]);
 }
 

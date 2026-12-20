@@ -4,6 +4,9 @@
 import { radarRange } from '../core/research';
 import { sensorRadar } from '../core/base';
 import { fighterReserve, hangarSensorGain, hangarZone } from '../core/hangar-sensor';
+import { chebyshevWrap } from '../core/geo';
+import { MAST_SENSOR_RANGE, hangarPos } from '../core/intercept';
+import { REGION_GRID_H, REGION_GRID_W } from '../core/regions';
 import type { Fighter } from '../core/intercept';
 import type { RegionId } from '../core/regions';
 import type { Party } from '../core/save';
@@ -22,7 +25,9 @@ export function hangarGain(party: Party, region: RegionId, moving?: number): { t
   const queued = party.workshop.queue.flatMap((o) => (o.id === 'interceptor' && o.region !== undefined ? [{ region: o.region }] : []));
   const fighters = [...party.intercept.fighters.filter((f) => f.id !== moving), ...queued];
   const radar = nodeRadar(party);
-  const n = hangarSensorGain(fighters, party.geo, radar, region);
+  // аудит PR #1118: машина зі щоглою, що перебазовується, бачить з нового ангара радіусом 3
+  const mast = moving !== undefined && party.intercept.fighters.some((f) => f.id === moving && f.system === 'mast');
+  const n = hangarSensorGain(fighters, party.geo, radar, region, mast ? MAST_SENSOR_RANGE : undefined);
   if (n > 0) return { text: t('hangar.gain', { n }), title: t('hangar.gainTitle', { n }) };
   const zone = hangarZone(party.geo, radar, region);
   if (!fighters.some((f) => hangarZone(party.geo, radar, f.region) === zone)) return null;
@@ -32,4 +37,19 @@ export function hangarGain(party: Party, region: RegionId, moving?: number): { t
 /** Машина f — резерв: у її зоні (ангар з сенсором чи радар вузла) вже є машина з меншим id. */
 export function isReserve(party: Party, f: Pick<Fighter, 'id'>): boolean {
   return fighterReserve(party.intercept.fighters, party.geo, nodeRadar(party), f.id);
+}
+
+/**
+ * п67.3 (ADR-0329, друга картка п. 2): «Сенсорна щогла» в ангарі region нічого не додає — кожна клітинка її радіуса
+ * вже в радарі вузла («Шпилі» — сам вузол, «Південний» — за радара 4+).
+ */
+export function mastUseless(party: Party, region: RegionId): boolean {
+  const radar = nodeRadar(party);
+  const h = hangarPos(region, party.geo);
+  for (let y = 0; y < REGION_GRID_H; y++)
+    for (let x = 0; x < REGION_GRID_W; x++) {
+      const c = { x, y };
+      if (chebyshevWrap(h, c) <= MAST_SENSOR_RANGE && chebyshevWrap(party.geo.base, c) > radar) return false;
+    }
+  return true;
 }

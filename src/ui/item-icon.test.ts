@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // п44.2 (ADR-0284): картинки предметів «Кузні» й рецептів казана — атлас item-icons.png, клітинка на кожен виріб.
 import { describe, expect, it } from 'vitest';
-import { ALL_BREW_IDS, itemName } from '../core/workshop';
+import { ALL_BREW_IDS, isSystemItem, itemName } from '../core/workshop';
 import { isForgeWeapon } from '../core/weapons';
 import { ITEM_ICON_IDS, hasItemIcon, itemIconHtml } from './item-icon';
 import { WORKSHOP_UI_ITEMS } from './workshop-panel';
@@ -14,8 +14,8 @@ const el = (html: string): HTMLElement => {
 
 describe('п44.2: картинки предметів', () => {
   it('кожен виріб «Кузні», крім зброї і «Бронеплит», і кожен рецепт казана має свою клітинку — 15, без повторів', () => {
-    // п59.3: «Бронеплити» — значок кодом (`platesIconHtml`, pilot.ts), клітинки в аркуші немає
-    const need = [...WORKSHOP_UI_ITEMS.filter((id) => !isForgeWeapon(id) && id !== 'armor-plates'), ...ALL_BREW_IDS];
+    // п59.3: «Бронеплити» — значок кодом (`platesIconHtml`, pilot.ts), клітинки в аркуші немає; п67.3 — і модулі слота «система»
+    const need = [...WORKSHOP_UI_ITEMS.filter((id) => !isForgeWeapon(id) && id !== 'armor-plates' && !isSystemItem(id)), ...ALL_BREW_IDS];
     expect([...ITEM_ICON_IDS].sort()).toEqual([...need].sort());
     expect(ITEM_ICON_IDS).toHaveLength(15);
     expect(new Set(ITEM_ICON_IDS).size).toBe(15);
