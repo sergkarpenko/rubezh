@@ -27,6 +27,8 @@ export const BATTLE_UK = {
   },
   'fx.gunModule': '+{n} пошкодження за раунд повітряного бою',
   'fx.armorPlates': '+{n} HP перехоплювача',
+  'fx.sensorMast': 'сенсор ангара: радіус {n} замість {m}',
+  'fx.afterburner': 'погоня: {n} клітинки за тік замість {m}',
   'fx.squad': {
     one: 'Загін — {n} боєць замість {prev}',
     few: 'Загін — {n} бійці замість {prev}',

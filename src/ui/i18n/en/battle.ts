@@ -23,6 +23,8 @@ export const BATTLE_EN: Dict<typeof BATTLE_UK> = {
   },
   'fx.gunModule': '+{n} damage per air combat round',
   'fx.armorPlates': '+{n} interceptor HP',
+  'fx.sensorMast': 'hangar sensor: range {n} instead of {m}',
+  'fx.afterburner': 'pursuit: {n} cells per tick instead of {m}',
   'fx.squad': {
     one: 'Squad — {n} fighter instead of {prev}',
     other: 'Squad — {n} fighters instead of {prev}',

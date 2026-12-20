@@ -23,6 +23,8 @@ export const BATTLE_DE: Dict<typeof BATTLE_UK> = {
   },
   'fx.gunModule': '+{n} Schaden pro Luftkampfrunde',
   'fx.armorPlates': '+{n} HP des Abfangjägers',
+  'fx.sensorMast': 'Hangarsensor: Reichweite {n} statt {m}',
+  'fx.afterburner': 'Verfolgung: {n} Felder pro Tick statt {m}',
   'fx.squad': {
     one: 'Trupp — {n} Kämpfer statt {prev}',
     other: 'Trupp — {n} Kämpfer statt {prev}',

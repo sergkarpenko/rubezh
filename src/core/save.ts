@@ -841,6 +841,7 @@ function pilotsV9(d: SaveData): SaveData {
   const fighters = (list as Fighter[]).map((f) => {
     const next: Fighter = { ...f, pos: { ...f.pos }, pilot: newPilot(d.seed, f.id) };
     delete next.armorPlates;
+    delete next.system; // п67.2: слота «система» до v9 теж не було
     return next;
   });
   const intercept: InterceptSave = { ...sv, fighters };
@@ -1232,6 +1233,7 @@ function copyModded(
 // п19.3 (ADR-0161): перелік перехоплювачів — 1..MAX_FIGHTERS, id цілі за зростанням, відомий
 // регіон і стан, HP 0..макс., у бою — не більше одного.
 const FIGHTER_STATUSES: readonly string[] = ['на базі', 'погоня', 'бій', 'ремонт'];
+const FIGHTER_SYSTEMS: readonly (string | undefined)[] = [undefined, 'mast', 'afterburner'];
 // п59.2 (ADR-0314 п. 10): у чинному форматі (`withPilot`) — пілот з позивним і цілим числом збитих ≥ 0, бронеплити — так чи
 // відсутні; HP — до найбільшого машини (з бронеплитами — 6).
 function validPilot(p: unknown): boolean {
@@ -1246,6 +1248,7 @@ function validFighters(list: unknown, withPilot = false): boolean {
     if (f === null || typeof f !== 'object' || !Number.isInteger(f.id) || f.id <= prev || f.id > MAX_FIGHTERS) return false;
     if (!(REGION_IDS as readonly string[]).includes(f.region) || !FIGHTER_STATUSES.includes(f.status)) return false;
     if (withPilot && (!validPilot(f.pilot) || ![undefined, true].includes(f.armorPlates))) return false;
+    if (!FIGHTER_SYSTEMS.includes(f.system)) return false; // п67.2 (ADR-0329): слот «система» — щогла, форсаж чи порожній
     const pos = f.pos as Vec2 | null; // п53.3: з диска — і null
     if (!Number.isInteger(f.hp) || f.hp < 0 || f.hp > fighterMaxHp(f) || pos === null || typeof pos !== 'object') return false;
     // аудит Vibe PR #522: клітинка — цілі в межах світу; лічильник ремонту — лише в ремонті, 1..16

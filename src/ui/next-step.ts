@@ -21,7 +21,7 @@ import { fighterMaxHp, FIGHTER_REPAIR_COST } from '../core/intercept';
 import { HIRE_SCIENTIST_PRICE, PROJECTS } from '../core/research';
 import type { Party } from '../core/save';
 import { isBankrupt, readySoldiers } from '../core/squad';
-import { ITEM_IDS, SoldierItemIdOf, WORKSHOP_CATALOG, itemUnlocked, type ItemId, equipmentOf } from '../core/workshop';
+import { ITEM_IDS, SoldierItemIdOf, WORKSHOP_CATALOG, isSystemItem, itemUnlocked, type ItemId, equipmentOf } from '../core/workshop';
 import { EQUIP_ITEMS, fighterBtnId, fighterReady, gunModuleFighter, inAirCombat, readyToIssue, wearsArmor } from './panels';
 import { incidentBtnId, incidentHoursLeft } from './incidents-panel';
 import { secondTargets } from './operations-panel';
@@ -112,6 +112,8 @@ function canOrderNew(party: Party, id: (typeof ITEM_IDS)[number]): boolean {
     if (party.intercept.fighters.every((f) => f.gunModule === true)) return false;
   } else if (id === 'armor-plates') {
     if (party.intercept.fighters.every((f) => f.armorPlates === true)) return false; // п59.2: як гарматний модуль
+  } else if (isSystemItem(id)) {
+    if (party.intercept.fighters.every((f) => f.system !== undefined)) return false; // п67.2: слот «система» зайнятий скрізь
   } else if (party.roster.soldiers.some((s) => equipmentOf(w, s.id)?.[SoldierItemIdOf(id)] === true)) return false;
   return party.econ.money >= forgePrice(WORKSHOP_CATALOG[id].cost, party.campaign.preset, party.campaign.regions);
 }

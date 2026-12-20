@@ -728,6 +728,8 @@ function soldierEquipKey(id: BotItemId): 'armor' | 'light' | 'optics' | 'medkit'
       return 'charge'; // п18.2; замовляє політика кампанії (п18.6, CAMPAIGN_POLICY)
     case 'gun-module':
     case 'armor-plates': // п59.2
+    case 'sensor-mast': // п67.2
+    case 'afterburner':
       throw new Error('Модуль перехоплювача — на машині, ключ екіпірування оперативника недосяжний');
     case 'stim':
     case 'shield':

@@ -41,6 +41,7 @@ import {
   fighterMaxHp,
   fighterById,
   MAX_FIGHTERS,
+  type FighterSystem,
   type InterceptState,
 } from './intercept';
 import type { GeoState } from './geo';
@@ -72,6 +73,7 @@ export type ItemId =
   | 'breach-charge'
   | 'light-armor'
   | 'armor-plates'
+  | SystemItemId
   | BrewItemId
   | WeaponModId;
 
@@ -99,6 +101,7 @@ export interface WorkshopItemDef {
   cost: number; // кредити за замовлення (кандидат, П11.8)
   ticks: number; // тики геосцени на виготовлення (кандидат, П11.8)
   unlockedBy?: ProjectId; // п18.2: протокол, що відкриває предмет (відсутній — протокол з тим самим id)
+  open?: true; // п67.2 (ADR-0329 п. 4): без протоколу — відкрито зі старту
   trophies?: TrophyCost; // п18.2: трофеї, що списуються при замовленні разом із кредитами
   brewed?: boolean; // п22.5: варить «Казан алхіміка» (brewItem), «Кузня» не замовляє
 }
@@ -115,6 +118,9 @@ export const WORKSHOP_CATALOG: Record<ItemId, WorkshopItemDef> = {
   'gun-module': { name: 'Гарматний модуль перехоплювача', cost: 80, ticks: 32 },
   // п59.2 (ADR-0314 п. 4, 17): модуль перехоплювача за протоколом броні; 80 кр. і 32 тіки — зміна лише карткою власникові
   'armor-plates': { name: 'Бронеплити', cost: 80, ticks: 32, unlockedBy: 'armor' },
+  // п67.2 (ADR-0329 п. 3–4): модулі слота «система» перехоплювача — без протоколу, 80 кр. і 32 тіки кожен
+  'sensor-mast': { name: 'Сенсорна щогла', cost: 80, ticks: 32, open: true },
+  afterburner: { name: 'Форсаж', cost: 80, ticks: 32, open: true },
   // п18.2 (ADR-0153 п. 11, ADR-0154; числа — перемір п18.6 без змін, ADR-0158)
   'breach-charge': { name: 'Пробивний заряд', cost: 50, ticks: 16, unlockedBy: 'rift-anatomy', trophies: { hound: 1 } },
   // п20.4 (ADR-0165 п. 6, 12; ADR-0168): зброя — виріб «Кузні» за своїм протоколом; не витратник
@@ -144,8 +150,10 @@ export const WORKSHOP_CATALOG: Record<ItemId, WorkshopItemDef> = {
 export const ITEM_IDS: Exclude<ItemId, ForgeWeaponId | WeaponModId>[] = ['medkit', 'grenade', 'optics', 'armor', 'gun-module'];
 
 // п18.2: чи відкрито виробництво предмета (завершено протокол unlockedBy або протокол з тим самим id).
+// п67.2: `open` — відкрито зі старту (протокол не потрібен).
 export function itemUnlocked(research: Pick<ResearchState, 'completed'>, id: ItemId): boolean {
-  return research.completed.includes(WORKSHOP_CATALOG[id].unlockedBy ?? (id as ProjectId));
+  const def = WORKSHOP_CATALOG[id];
+  return def.open === true || research.completed.includes(def.unlockedBy ?? (id as ProjectId));
 }
 
 // п18.2: предмет за ключем запису екіпірування (ключ «charge» — «Пробивний заряд»).
@@ -176,9 +184,21 @@ export function orderName(o: Pick<WorkshopOrder, 'id'>): string {
 // (встановлення — intercept). п20.4: зброя — окремий слот (`SoldierEquipment.weapon`, equipWeapon).
 // п59.2: «Бронеплити» — модуль перехоплювача, як гарматний.
 export type SoldierItemId = Exclude<ItemId, FighterItemId | ForgeWeaponId | WeaponModId>;
-export type FighterItemId = 'gun-module' | 'armor-plates';
+// п67.2 (ADR-0329 п. 3): модулі слота «система» — предмет каталогу і прапор машини (`Fighter.system`)
+export type SystemItemId = 'sensor-mast' | 'afterburner';
+const SYSTEM_OF: Readonly<Record<SystemItemId, FighterSystem>> = { 'sensor-mast': 'mast', afterburner: 'afterburner' };
+const SYSTEM_ITEM: Readonly<Record<FighterSystem, SystemItemId>> = { mast: 'sensor-mast', afterburner: 'afterburner' };
+export function isSystemItem(id: ItemId): id is SystemItemId {
+  return id === 'sensor-mast' || id === 'afterburner';
+}
+export type FighterItemId = 'gun-module' | 'armor-plates' | SystemItemId;
 export function isFighterItem(id: ItemId): id is FighterItemId {
-  return id === 'gun-module' || id === 'armor-plates';
+  return id === 'gun-module' || id === 'armor-plates' || isSystemItem(id);
+}
+// відмова екіпірувати оперативника модулем перехоплювача
+function fighterItemRefusal(id: FighterItemId): RuleError {
+  if (isSystemItem(id)) return refuseItem('equip.fighterSystem', id);
+  return new RuleError(id === 'gun-module' ? 'equip.gunModule' : 'equip.armorPlates');
 }
 
 // п19.3 (ADR-0159 п. 13, ADR-0161): перехоплювач — замовлення в черзі «Кузні» поруч із предметами
@@ -214,6 +234,8 @@ export type WorkshopEvent =
   | { type: 'gun_module_removed'; fighter?: number } // модуль з винищувача назад на склад
   | { type: 'armor_plates_installed'; fighter?: number } // п59.2: бронеплити зі складу на перехоплювач
   | { type: 'armor_plates_removed'; fighter?: number } // п59.2: бронеплити з перехоплювача назад на склад
+  | { type: 'system_installed'; id: SystemItemId; fighter?: number } // п67.2: модуль слота «система» зі складу на машину
+  | { type: 'system_removed'; id: SystemItemId; fighter?: number } // п67.2: модуль слота «система» з машини на склад
   | { type: 'interceptor_order'; region: RegionId; ticks: number } // п19.3: перехоплювач замовлено
   | { type: 'interceptor_produced'; fighter: number; region: RegionId } // п19.3: перехоплювач — в ангарі
   // п18.4: половина складу — у програному штурмі бази; п29.8: і половина зброї з модулем (`modded`, лише за наявності)
@@ -284,6 +306,8 @@ export function emptyStore(): Record<ItemId, number> {
     armor: 0,
     'gun-module': 0,
     'armor-plates': 0,
+    'sensor-mast': 0,
+    afterburner: 0,
     'breach-charge': 0,
     shotgun: 0,
     sniper: 0,
@@ -458,9 +482,7 @@ function brewTick(workshop: WorkshopState, lines: number): void {
 // не більше однієї кожної (ADR-0058). Порушення → throw з українським
 // текстом, стан не змінюється. Гарматний модуль на оперативникові не носиться.
 export function equipItem(workshop: WorkshopState, soldier: Unit, id: ItemId): void {
-  if (isFighterItem(id)) {
-    throw new RuleError(id === 'gun-module' ? 'equip.gunModule' : 'equip.armorPlates');
-  }
+  if (isFighterItem(id)) throw fighterItemRefusal(id);
   if (isForgeWeapon(id)) return equipWeapon(workshop, soldier, id); // п20.4: зброя — свій слот
   if (isWeaponMod(id)) return fitWeaponMod(workshop, soldier, id); // п29.8: модуль — на зброю солдата
   const soldierId = SoldierItemIdOf(id);
@@ -492,9 +514,7 @@ export function equipItem(workshop: WorkshopState, soldier: Unit, id: ItemId): v
 // Поранений оперативник при знятті броні не «оздоровлюється»: hp клемується
 // новим maxHp. Предмета на оперативникові немає → throw.
 export function unequipItem(workshop: WorkshopState, soldier: Unit, id: ItemId): void {
-  if (isFighterItem(id)) {
-    throw new RuleError(id === 'gun-module' ? 'equip.gunModule' : 'equip.armorPlates');
-  }
+  if (isFighterItem(id)) throw fighterItemRefusal(id);
   if (isForgeWeapon(id)) {
     // п20.4: зняти зброю — повернути «Гарт»
     if (equipmentOf(workshop, soldier.id)?.weapon !== id) throw refuseItem('unequip.weapon', id);
@@ -804,6 +824,35 @@ export function removeArmorPlates(workshop: WorkshopState, intercept: InterceptS
   f.hp = FIGHTER_MAX_HP; // п59.3 (ADR-0315): знімаються лише з цілої машини — 6 → 4
   workshop.store['armor-plates'] += 1;
   workshop.log.push({ type: 'armor_plates_removed', ...moduleTag(intercept, f.id) });
+}
+
+// п67.2 (ADR-0329 п. 3; друга картка п. 3, 5): модуль слота «система» («Сенсорна щогла» або «Форсаж») — лише в ангарі,
+// один на машину: зайнятий слот — відмова «зніміть …». Ставиться й знімається й на пошкодженій машині, HP не змінюється.
+export function installSystem(workshop: WorkshopState, intercept: InterceptState, id: SystemItemId, fighterId?: number): void {
+  const f = fighterById(intercept, fighterId);
+  if (!atBase(f)) {
+    throw new RuleError('gun.installAway', { region: f.region }, { where: baseWhere(f) });
+  }
+  if (f.system === SYSTEM_OF[id]) throw refuseItem('system.installed', id);
+  if (f.system !== undefined) throw new RuleError(f.system === 'mast' ? 'system.busyMast' : 'system.busyAfterburner');
+  if (workshop.store[id] <= 0) {
+    throw refuseItem('equip.noStock', id);
+  }
+  workshop.store[id] -= 1;
+  f.system = SYSTEM_OF[id];
+  workshop.log.push({ type: 'system_installed', id, ...moduleTag(intercept, f.id) });
+}
+
+export function removeSystem(workshop: WorkshopState, intercept: InterceptState, fighterId?: number): void {
+  const f = fighterById(intercept, fighterId);
+  if (!atBase(f)) {
+    throw new RuleError('gun.removeAway', { region: f.region }, { where: baseWhere(f) });
+  }
+  if (f.system === undefined) throw new RuleError('system.none');
+  const id = SYSTEM_ITEM[f.system];
+  delete f.system;
+  workshop.store[id] += 1;
+  workshop.log.push({ type: 'system_removed', id, ...moduleTag(intercept, f.id) });
 }
 
 // П11.4 (ADR-0058): витратники загону на місію — копія екіпірування в стан

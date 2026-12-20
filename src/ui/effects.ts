@@ -37,7 +37,14 @@ import {
   type ItemId,
   type SoldierEquipment,
 } from '../core/workshop';
-import { ARMOR_PLATES_HP, GUN_MODULE_DAMAGE } from '../core/intercept';
+import {
+  AFTERBURNER_STEPS_PER_TICK,
+  ARMOR_PLATES_HP,
+  FIGHTER_STEPS_PER_TICK,
+  GUN_MODULE_DAMAGE,
+  MAST_SENSOR_RANGE,
+} from '../core/intercept';
+import { SENSOR_RANGE } from '../core/geo';
 import { SPIRES_RADAR_BONUS } from '../core/regions';
 import {
   BARREL_RANGE,
@@ -227,6 +234,9 @@ export function itemEffect(id: ItemId, soldier?: Unit, eq?: SoldierEquipment): s
   if (id === 'light-armor') return lightArmorEffect(soldier === undefined ? undefined : bareMaxAp(soldier, eq));
   if (isWeaponMod(id)) return weaponModEffect(id);
   if (id === 'armor-plates') return t('fx.armorPlates', { n: ARMOR_PLATES_HP }); // п59.2 (ADR-0314 п. 4)
+  // п67.2 (ADR-0329 п. 5): ефект модуля слота «система»
+  if (id === 'sensor-mast') return t('fx.sensorMast', { n: MAST_SENSOR_RANGE, m: SENSOR_RANGE });
+  if (id === 'afterburner') return t('fx.afterburner', { n: AFTERBURNER_STEPS_PER_TICK, m: FIGHTER_STEPS_PER_TICK });
   return id === 'breach-charge' ? t('fx.breach') : projectEffect(id, soldier);
 }
 
