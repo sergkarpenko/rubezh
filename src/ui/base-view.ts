@@ -45,7 +45,6 @@ import { alchemyCardHtml, forgeCardClick, forgeCardHtml, forgeGroupOf, newForgeC
 import { hoursText } from './text';
 import { t } from './i18n';
 import { errorText } from './rule-text';
-import { tabsBottom } from './geo-tabs';
 import { iconSvgHtml, type IconName } from './icons';
 import bgUrl from '../../assets/base-bg.webp';
 import roomsUrl from '../../assets/base-rooms.webp';
@@ -610,30 +609,17 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
   // без гортання (overflow: hidden) — його не зсуваємо
   const pans = (): boolean => scroll.scrollWidth > scroll.clientWidth && getComputedStyle(scroll).overflowX === 'auto';
 
-  // Картка під картиною (дотик, вузьке вікно): низ картки — над смугою вкладок, але верх картини не заходить під липку
-  // шапку (аудит PR #576: scrollIntoView 'nearest' ховав плитки під смугу, а на 844 × 390 — місце під шапку)
-  // п25.4: широка картка на місці картини — її верх під шапкою
-  function revealCard(wide = false): void {
+  // Картка на місці картини (дотик, вузьке вікно; Т.645 — будь-яка, з п25.4 — лише широкі): її верх — під липкою шапкою
+  function revealCard(): void {
     if (typeof window === 'undefined' || typeof window.scrollBy !== 'function') return;
     // Т.268 (248 (а)): альбом телефона — картка на весь екран (position: fixed), сторінку під нею не гортаємо
     if (getComputedStyle(card).position === 'fixed') return;
     const bar = document.getElementById('topbar');
     const top = bar !== null && getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect().bottom : 0;
-    if (wide) {
-      const dy = card.getBoundingClientRect().top - top - 8;
-      if (dy !== 0) window.scrollBy({ top: dy, behavior: 'instant' });
-      return;
-    }
-    // п34.4: стовпчик смуги праворуч (альбом телефона) низу не займає — межа картки тоді низ вікна
-    const navTop = window.innerHeight - tabsBottom(document.getElementById('geo-tabs'));
-    const cr = card.getBoundingClientRect();
-    const over = cr.bottom + 8 - navTop;
-    const room = scroll.getBoundingClientRect().top - top - 8;
-    // Т.268 (248 (а), 390 × 844: низ вільного місця на 5 px під смугою): картка, що вміщується між шапкою і смугою, —
-    // уся над смугою, навіть коли верх картини заходить під шапку; вища — як раніше, верх картини не ховаємо
-    const fits = cr.height + 16 <= navTop - top;
-    const dy = fits ? over : Math.min(over, room);
-    if (dy > 0) window.scrollBy({ top: dy, behavior: 'instant' });
+    // Т.645 (аудит PR #1107): лише коли верх картки під шапкою чи нижче вікна — інакше сторінку не гортаємо, і після
+    // «✕» картина з перемикачем лишаються, де були
+    const y = card.getBoundingClientRect().top;
+    if (y < top || y > window.innerHeight - 120) window.scrollBy({ top: y - top - 8, behavior: 'instant' });
   }
 
   // Перемальовка рядком губила фокус клавіатури щотіку (кандидат 244 (а): підпис місця в будівництві, черга
@@ -651,19 +637,10 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
     // п25.4: повна перемальовка — навчання бачить відкриту картку «Кузні» (tutorial, факт forgeShown у main.ts)
     deps.renderAll();
     if (typeof p !== 'number') return;
-    // гортання вбік: обране місце — у видимій частині картини; картка під картиною — у полі зору
-    const r = BASE_PLACE_RECTS[p];
-    const k = pic.offsetWidth / BASE_BG_W;
-    if (pans() && k > 0) {
-      const x0 = r[0] * k;
-      const x1 = (r[0] + r[2]) * k;
-      if (x0 < scroll.scrollLeft) scroll.scrollLeft = Math.floor(x0 - 8);
-      else if (x1 > scroll.scrollLeft + scroll.clientWidth) scroll.scrollLeft = Math.ceil(x1 + 8 - scroll.clientWidth);
-    }
-    const pos = getComputedStyle(card).position;
-    if (pos === 'static') revealCard(view.classList.contains('wide-open'));
-    // Т.268 (аудит PR #587): картка на весь екран (альбом телефона) — фокус на її «✕», а не під нею
-    else if (pos === 'fixed') document.getElementById('bv-close')?.focus({ preventScroll: true });
+    if (getComputedStyle(card).position === 'static') revealCard();
+    // Т.268 (аудит PR #587) — картка на весь екран; Т.645 (аудит PR #1107) — будь-яка: обране місце сховане (дотик) чи
+    // може бути під карткою (миша), тож фокус клавіатури — на її «✕», а не на body чи під нею
+    document.getElementById('bv-close')?.focus({ preventScroll: true });
   }
 
   function render(): void {
@@ -694,16 +671,11 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
     const kind = typeof selected === 'number' ? party.base.places[selected]?.kind : undefined;
     const wide = kind !== undefined && WIDE_ROOMS.includes(kind);
     card.classList.toggle('wide', wide);
-    // п66.3: вільне місце — вісім плиток з мініатюрами; поверх картини (миша) картка — на всю ширину сцени (base-view.css)
-    card.classList.toggle(
-      'free',
-      typeof selected === 'number' && party.base.places[selected] === null && party.base.build?.place !== selected
-    );
-    view.classList.toggle('wide-open', wide); // картка на місці картини там, де вона під картиною (index.html)
+    // Т.645 (рішення власника «А»): будь-яка картка місця — на місці картини (дотик, вузьке вікно), з мишею — поверх
+    // картини на всю ширину сцени; до Т.645 так відкривались лише широкі, звичайні — під картиною чи збоку поверх неї
+    view.classList.toggle('card-open', ch !== '');
     if (wide) card.dataset.room = kind;
     else delete card.dataset.room;
-    // картка поверх картини (десктоп) — з боку, протилежного місцю
-    card.classList.toggle('left', typeof selected === 'number' && selected % 4 >= 2);
     // гортання вбік (вузьке вікно): на відкритті — від шахти, без скелі ліворуч
     if (!scrolled && selected === null && pans()) {
       scroll.scrollLeft = Math.round((scroll.scrollWidth * 140) / BASE_BG_W);

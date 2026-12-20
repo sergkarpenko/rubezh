@@ -258,7 +258,7 @@ describe('п25.3: картина — місця й картки', () => {
     expect(q('#bv-demolish')).toBeNull();
     view().select(4);
     expect(q('#bv-card').classList.contains('wide')).toBe(false);
-    expect(q('#base-view').classList.contains('wide-open')).toBe(false);
+    expect(q('#base-view').classList.contains('card-open'), 'Т.645: і звичайна картка — на місці картини').toBe(true);
   });
 
   it('док веде до «Перехоплювачів»; бій чи кінець гри — кнопки картки вимкнені', () => {
@@ -270,16 +270,19 @@ describe('п25.3: картина — місця й картки', () => {
     expect(q('#bv-card').classList.contains('hidden')).toBe(true);
   });
 
-  it('повторний тап по місцю і ✕ закривають картку; ширший стовпець — картка ліворуч', () => {
+  it('✕ (і повторний вибір місця — захист select) закривають картку; будь-яка картка — на місці картини, фокус на «✕» (Т.645)', () => {
     view();
     q('#bv-place-3').click();
-    expect(q('#bv-card').classList.contains('left')).toBe(true);
+    expect(q('#base-view').classList.contains('card-open')).toBe(true);
+    expect(document.activeElement?.id, 'Т.645: фокус — на «✕» картки').toBe('bv-close');
     q('#bv-place-3').click();
     expect(q('#bv-card').classList.contains('hidden')).toBe(true);
+    expect(q('#base-view').classList.contains('card-open')).toBe(false);
     q('#bv-place-1').click();
-    expect(q('#bv-card').classList.contains('left')).toBe(false);
+    expect(q('#base-view').classList.contains('card-open')).toBe(true);
     q('#bv-close').click();
     expect(q('#bv-card').classList.contains('hidden')).toBe(true);
+    expect(q('#base-view').classList.contains('card-open')).toBe(false);
     expect(document.activeElement?.id, '#811: фокус — на закрите місце').toBe('bv-place-1');
   });
 

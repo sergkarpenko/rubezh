@@ -13,9 +13,9 @@ async function openBase(page: Page): Promise<void> {
   });
   await page.goto('./');
   const helpClose = page.locator('#btn-help-close');
-  if (await helpClose.isVisible()) await helpClose.tap();
-  await page.locator('#btn-start-new').tap();
-  await page.locator('#btn-new-game-start').tap();
+  if (await helpClose.isVisible()) await helpClose.click();
+  await page.locator('#btn-start-new').click();
+  await page.locator('#btn-new-game-start').click();
   // «Котельня» на місці 3 — правкою сейва між «Зберегти» і «Завантажити»
   const text = await page.evaluate(() => {
     (document.getElementById('btn-menu') as HTMLButtonElement).click();
@@ -31,7 +31,10 @@ async function openBase(page: Page): Promise<void> {
     document.getElementById('btn-save-close')?.click();
   }, JSON.stringify(raw));
   await expect(page.locator('#save-dialog')).toBeHidden();
-  await page.locator('#geo-tab-base').tap();
+  // вкладка «Вузол» — до 1100 px; iPad в альбомі — перемикач «Місто · База» на сцені
+  const tab = page.locator('#geo-tab-base');
+  if (await tab.isVisible()) await tab.click();
+  else await page.locator('#geo-view-base').click();
 }
 
 for (const [w, h] of [
@@ -60,6 +63,42 @@ for (const [w, h] of [
         if (kind === 'lab' && h >= 600) expect(m.head[3] - m.head[1], 'широка: смуга на дотику').toBeGreaterThanOrEqual(84);
         await page.locator('#bv-close').tap();
       }
+    });
+  });
+}
+
+// Т.645 (ADR-0328, рішення власника «А»): на дотику й у вузькому вікні з мишею будь-яке приміщення відкривається на
+// місці картини бази, як «Лабораторія» (до Т.645 — «Котельня» під картиною); верх картки — під шапкою, фокус — на «✕»,
+// «✕» повертає картину
+for (const [w, h, touch] of [
+  [1194, 834, true],
+  [834, 1194, true],
+  [680, 800, false],
+] as const) {
+  test.describe(`картка на місці картини — ${w} × ${h}`, () => {
+    test.use({ hasTouch: touch, isMobile: touch, viewport: { width: w, height: h } });
+    test(`Т.645: «Котельня» і «Лабораторія» — замість картини — ${w} × ${h}`, async ({ page }) => {
+      await openBase(page);
+      const pic = page.locator('#base-view .bv-scroll');
+      for (const place of [2, 0]) {
+        await expect(pic).toBeVisible();
+        await page.locator('#bv-place-' + place).click();
+        await expect(page.locator('#bv-card')).toBeVisible();
+        await expect(pic, `місце ${place + 1}: картину сховано`).toBeHidden();
+        await expect(page.locator('#bv-close'), `місце ${place + 1}: фокус на «✕»`).toBeFocused();
+        const m = await page.evaluate(() => {
+          const bar = document.getElementById('topbar')!;
+          const sticky = getComputedStyle(bar).position === 'sticky';
+          return {
+            top: document.getElementById('bv-card')!.getBoundingClientRect().top,
+            bar: sticky ? bar.getBoundingClientRect().bottom : 0,
+          };
+        });
+        expect(m.top, `місце ${place + 1}: верх картки — під шапкою, у вікні`).toBeGreaterThanOrEqual(m.bar);
+        expect(m.top).toBeLessThan(h);
+        await page.locator('#bv-close').click();
+      }
+      await expect(pic).toBeVisible();
     });
   });
 }

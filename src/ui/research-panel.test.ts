@@ -66,7 +66,7 @@ describe('п25.4: картка «Лабораторії» — широка, вк
     openLab();
     expect(q('#bv-card').classList.contains('wide')).toBe(true);
     expect(q('#bv-card').dataset.room).toBe('lab');
-    expect(q('#base-view').classList.contains('wide-open')).toBe(true);
+    expect(q('#base-view').classList.contains('card-open')).toBe(true);
     expect([...document.querySelectorAll('.rc-tabs button')].map((x) => x.textContent!.replace(/\s*\d+$/, ''))).toEqual([
       'Протоколи',
       'Ключові',
