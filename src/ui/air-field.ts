@@ -32,6 +32,7 @@ import { airSkySvg } from './air-sky';
 import { GEO_ICON_ORDER, type Anim } from '../core/render-core';
 import { canvasPalette } from '../render-theme';
 import fighterCardsUrl from '../../assets/fighter-cards.png';
+import fighterSystemsUrl from '../../assets/fighter-systems.png'; // #1121: машина зі щоглою чи форсажем — кадр як у картці «Ангара»
 import geoIconsUrl from '../../assets/geo-icons.png';
 import { probeNo } from './text';
 import { errorText } from './rule-text';
@@ -236,7 +237,9 @@ export function createAirField(deps: AirFieldDeps): AirField {
 
   function paintUnits(p: Party, v: AirFieldView): void {
     const ship = el('air-ship');
-    ship.style.backgroundImage = 'url("' + fighterCardsUrl + '")';
+    ship.style.backgroundImage = 'url("' + (v.system !== null ? fighterSystemsUrl : fighterCardsUrl) + '")';
+    ship.classList.toggle('sys-mast', v.system === 'sensor-mast');
+    ship.classList.toggle('sys-afterburner', v.system === 'afterburner');
     ship.classList.toggle('hurt', v.fighterHp < v.fighterMax);
     ship.classList.toggle('smoke', v.fighterHp * 2 <= v.fighterMax); // ADR-0322 п. 5: дим з HP ≤ половини
     const f = p.intercept.fighters.find((x) => x.id === v.fighterId);

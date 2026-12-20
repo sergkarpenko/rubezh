@@ -1148,9 +1148,9 @@ body.geo-tabbed #base-view .bv-card {
     align-self: start;
     margin: 2px 0 0;
   }
-  /* кнопка «Покращити» — нижча (32 px) і в два рядки, щоб поруч вмістилась причина */
+  /* кнопка «Покращити» — у два рядки, щоб поруч вмістилась причина; #1110: 44 px заввишки, як усі цілі дотику */
   body.geo-tabbed #base-view .bv-card.wide .bv-card-head > #bv-upgrade {
-    min-height: 32px;
+    min-height: 44px;
     max-width: 150px;
     padding: 2px 8px;
     font-size: 12px;
@@ -1264,6 +1264,24 @@ body.geo-tabbed #base-view .bv-card {
   }
   body.geo-tabbed #base-view .bv-card.wide .rc-lab .rc-detail {
     grid-area: 7 / 1 / auto / -1;
+  }
+  /* #1110: обраний техномант і «Покращити» («Будується») 44 px — картка на 568 × 320 прокручувалась на 10 px:
+     нижнє поле 2 px (як у п46.4), без проміжків над кнопкою, над вкладками й над обраним протоколом */
+  body.geo-tabbed #base-view #bv-card.wide:has(.rc-lab):has(#bv-upgrade, #bv-upgrading):has(.rc-sec-staff > .rc-row) {
+    padding-bottom: max(2px, env(safe-area-inset-bottom, 0px));
+  }
+  body.geo-tabbed
+    #base-view
+    #bv-card.wide:has(.rc-lab):has(#bv-upgrade, #bv-upgrading):has(.rc-sec-staff > .rc-row)
+    :is(.bv-card-head > #bv-upgrade, #bv-upgrading) {
+    margin-top: 0;
+  }
+  body.geo-tabbed #base-view #bv-card.wide:has(.rc-lab):has(#bv-upgrade, #bv-upgrading):has(.rc-sec-staff > .rc-row) .rc-lab .rc-tabs {
+    margin: 0 0 2px;
+  }
+  body.geo-tabbed #base-view #bv-card.wide:has(.rc-lab):has(#bv-upgrade, #bv-upgrading):has(.rc-sec-staff > .rc-row) .rc-detail {
+    margin-top: 0;
+    padding-top: 0;
   }
   /* Т.636 (варіант А власника): «Кузня» в альбомі телефона — вкладки лише картинками в рядку заголовка, перед «✕»;
      ліворуч — черга й склад на всю висоту (повний склад — кілька рядків значків), праворуч — плитки по чотири й під ними

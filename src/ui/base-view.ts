@@ -547,6 +547,10 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
   let lastPic = '';
   let lastCard = '';
   let scrolled = false;
+  // #1111: зсув картини — поки її видно (картка й вкладка ховають її display: none); коли її знову видно, повертаємо, не
+  // покладаючись на те, чи рушій (Safari) зберігає scrollLeft схованого елемента
+  let panX = 0;
+  let picShown = false;
 
   // Делегування на незмінних контейнерах: картка й місця перебудовуються лише за зміни рядка (урок Т.130).
   pic.addEventListener('click', (ev) => {
@@ -608,6 +612,13 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
   // гортання вбік є лише у вузькому кадрі (overflow-x: auto, index.html); кадр iPad в альбомі ширший за вид, але
   // без гортання (overflow: hidden) — його не зсуваємо
   const pans = (): boolean => scroll.scrollWidth > scroll.clientWidth && getComputedStyle(scroll).overflowX === 'auto';
+  scroll.addEventListener(
+    'scroll',
+    () => {
+      if (scroll.getClientRects().length > 0) panX = scroll.scrollLeft; // схована картина (вкладка, картка) — не зсув
+    },
+    { passive: true }
+  );
 
   // Картка на місці картини (дотик, вузьке вікно; Т.645 — будь-яка, з п25.4 — лише широкі): її верх — під липкою шапкою
   function revealCard(): void {
@@ -674,6 +685,10 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
     // Т.645 (рішення власника «А»): будь-яка картка місця — на місці картини (дотик, вузьке вікно), з мишею — поверх
     // картини на всю ширину сцени; до Т.645 так відкривались лише широкі, звичайні — під картиною чи збоку поверх неї
     view.classList.toggle('card-open', ch !== '');
+    // картину знову видно (закрито картку чи повернулись на вкладку) — зсув, який був, поки її видно
+    const shown = scroll.getClientRects().length > 0;
+    if (shown && !picShown && pans() && scroll.scrollLeft !== panX) scroll.scrollLeft = panX;
+    picShown = shown;
     if (wide) card.dataset.room = kind;
     else delete card.dataset.room;
     // гортання вбік (вузьке вікно): на відкритті — від шахти, без скелі ліворуч
