@@ -226,20 +226,25 @@ for (const win of ALBUMS) {
                 ];
               });
               expect(hits, `${base}: рядок обраного техноманта налазить на`).toEqual([]);
-              // #1110: «Покращити» 44 px — «Час ≈ …» у рядку назви протоколу, не на назві й ціні
+              // #1110 (аудит PR #1124): «Покращити» («Будується») 44 px — без прокрутки з будь-яким протоколом
+              // усіх вкладок (довгий ефект, час із трофеями), а не лише з обраним за замовчуванням
               if (state.includes('«Покращити»') || state.endsWith('«Будується»')) {
-                const clash = await card.evaluate((c) => {
-                  const meta = c.querySelector('.rc-detail > .meta')?.getBoundingClientRect();
-                  const title = c.querySelector('.rc-detail > :first-child')!;
-                  const name = [...title.children].map((e) => e.getBoundingClientRect());
-                  const right = Math.max(...name.map((r) => r.right));
-                  const t = title.getBoundingClientRect();
-                  return meta === undefined ? null : { gap: meta.left - right, dy: Math.abs(meta.top - t.top) };
+                const overs = await card.evaluate((c) => {
+                  const out: string[] = [];
+                  const tabs = [...c.querySelectorAll<HTMLElement>('.rc-tabs > button')].map((b) => b.id);
+                  for (const tab of tabs) {
+                    document.getElementById(tab)!.click();
+                    const tiles = [...document.querySelectorAll<HTMLElement>('#bv-card .rc-tiles > .rc-tile')].map((e) => e.id);
+                    for (const id of tiles) {
+                      document.getElementById(id)!.click();
+                      const box = document.getElementById('bv-card')!;
+                      if (box.scrollHeight > box.clientHeight) out.push(id + ' +' + (box.scrollHeight - box.clientHeight));
+                    }
+                  }
+                  document.getElementById(tabs[0])!.click();
+                  return out;
                 });
-                if (clash !== null) {
-                  expect(clash.gap, `${base}: «Час» праворуч від назви й ціни`).toBeGreaterThanOrEqual(4);
-                  expect(clash.dy, `${base}: «Час» у рядку назви`).toBeLessThanOrEqual(4);
-                }
+                expect(overs, `${base}: прокрутка картки з протоколом`).toEqual([]);
               }
             }
           }

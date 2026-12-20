@@ -103,8 +103,26 @@ for (const [w, h, touch] of [
   });
 }
 
-// #1111: зсув картини (гортання вбік у вузькому кадрі) після «✕» той самий — base-view.ts запам'ятовує його до того,
-// як картка сховає картину (display: none), і повертає після закриття, не покладаючись на рушій (Safari, WebKit)
+// #1111: зсув картини (гортання вбік у вузькому кадрі) після «✕» той самий — base-view.ts запам'ятовує його, поки
+// картину видно, і повертає після закриття картки, не покладаючись на рушій (Safari, WebKit; Chromium зсув схованого
+// елемента зберігає сам — тому скидання тут моделюємо, аудит PR #1124)
+async function panTo(page: Page): Promise<{ x: number; max: number }> {
+  return page.evaluate(async () => {
+    const sc = document.querySelector<HTMLElement>('#base-view .bv-scroll')!;
+    sc.scrollLeft = Math.round((sc.scrollWidth - sc.clientWidth) / 3);
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); // подія scroll — до натиску
+    return { x: sc.scrollLeft, max: sc.scrollWidth - sc.clientWidth };
+  });
+}
+// як Safari: схована картина втрачає зсув (показуємо на мить, скидаємо, ховаємо знову — подія scroll прийде вже схованій)
+async function dropPan(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const sc = document.querySelector<HTMLElement>('#base-view .bv-scroll')!;
+    sc.style.display = 'block';
+    sc.scrollLeft = 0;
+    sc.style.display = '';
+  });
+}
 for (const [w, h] of [
   [375, 667],
   [844, 390],
@@ -117,21 +135,27 @@ for (const [w, h] of [
       const pic = page.locator('#base-view .bv-scroll');
       await expect(pic).toBeVisible();
       for (const place of [2, 0]) {
-        // натиск через click() елемента — Playwright не гортає картину до місця перед натиском
-        const before = await page.evaluate((p) => {
-          const sc = document.querySelector<HTMLElement>('#base-view .bv-scroll')!;
-          sc.scrollLeft = Math.round((sc.scrollWidth - sc.clientWidth) / 3);
-          const r = { x: sc.scrollLeft, max: sc.scrollWidth - sc.clientWidth };
-          document.getElementById('bv-place-' + p)!.click();
-          return r;
-        }, place);
+        const before = await panTo(page);
         expect(before.max, 'картина гортається вбік').toBeGreaterThan(0);
         expect(before.x).toBeGreaterThan(0);
+        // натиск через click() елемента — Playwright не гортає картину до місця перед натиском
+        await page.evaluate((p) => document.getElementById('bv-place-' + p)!.click(), place);
         await expect(pic, `місце ${place + 1}: картину сховано`).toBeHidden();
+        await dropPan(page);
         await page.locator('#bv-close').tap();
         await expect(pic).toBeVisible();
         expect(await pic.evaluate((sc) => sc.scrollLeft), `місце ${place + 1}: зсув після «✕»`).toBe(before.x);
       }
+      // аудит PR #1124: «Кузня» з «Ангара», коли картину сховано вкладкою «Мапа», — зсув після «✕» той самий
+      const before = await panTo(page);
+      await page.locator('#geo-tab-map').tap();
+      await expect(pic).toBeHidden();
+      await page.evaluate(() => document.getElementById('btn-hangar-forge')!.click());
+      await expect(page.locator('#bv-card')).toContainText('Кузня');
+      await dropPan(page);
+      await page.locator('#bv-close').tap();
+      await expect(pic).toBeVisible();
+      expect(await pic.evaluate((sc) => sc.scrollLeft), '«Кузня» з «Ангара»: зсув після «✕»').toBe(before.x);
     });
   });
 }

@@ -136,6 +136,9 @@
 #air-field #air-ship.sys-afterburner {
   background-position-y: 100%;
 }
+#air-field #air-ship.hurt.sys-afterburner {
+  background-position: 100% 100%; /* пошкоджена з форсажем — не залежно від порядку правил (аудит PR #1124) */
+}
 #air-field #air-probe-pic {
   background-size: 600% 100%;
   transform: scale(var(--air-s));

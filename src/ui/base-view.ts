@@ -547,7 +547,10 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
   let lastPic = '';
   let lastCard = '';
   let scrolled = false;
-  let panX = 0; // #1111: зсув картини до відкриття картки
+  // #1111: зсув картини — поки її видно (картка ховає її display: none); після закриття картки повертаємо його, не
+  // покладаючись на те, чи рушій (Safari) зберігає scrollLeft схованого елемента
+  let panX = 0;
+  let cardOpen = false;
 
   // Делегування на незмінних контейнерах: картка й місця перебудовуються лише за зміни рядка (урок Т.130).
   pic.addEventListener('click', (ev) => {
@@ -609,6 +612,13 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
   // гортання вбік є лише у вузькому кадрі (overflow-x: auto, index.html); кадр iPad в альбомі ширший за вид, але
   // без гортання (overflow: hidden) — його не зсуваємо
   const pans = (): boolean => scroll.scrollWidth > scroll.clientWidth && getComputedStyle(scroll).overflowX === 'auto';
+  scroll.addEventListener(
+    'scroll',
+    () => {
+      if (scroll.getClientRects().length > 0) panX = scroll.scrollLeft; // схована картина (вкладка, картка) — не зсув
+    },
+    { passive: true }
+  );
 
   // Картка на місці картини (дотик, вузьке вікно; Т.645 — будь-яка, з п25.4 — лише широкі): її верх — під липкою шапкою
   function revealCard(): void {
@@ -633,18 +643,11 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
   }
 
   function select(p: number | 'dock' | null): void {
-    const wasOpen = typeof selected === 'number';
-    // #1111: зсув картини запам'ятовуємо до того, як картка її сховає (display: none), і повертаємо після «✕» —
-    // не покладаючись на те, чи рушій (Safari) зберігає scrollLeft схованого елемента
-    if (!wasOpen && typeof p === 'number') panX = scroll.scrollLeft;
     selected = p;
     confirm = false;
     // п25.4: повна перемальовка — навчання бачить відкриту картку «Кузні» (tutorial, факт forgeShown у main.ts)
     deps.renderAll();
-    if (typeof p !== 'number') {
-      if (wasOpen && pans()) scroll.scrollLeft = panX;
-      return;
-    }
+    if (typeof p !== 'number') return;
     if (getComputedStyle(card).position === 'static') revealCard();
     // Т.268 (аудит PR #587) — картка на весь екран; Т.645 (аудит PR #1107) — будь-яка: обране місце сховане (дотик) чи
     // може бути під карткою (миша), тож фокус клавіатури — на її «✕», а не на body чи під нею
@@ -682,6 +685,8 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
     // Т.645 (рішення власника «А»): будь-яка картка місця — на місці картини (дотик, вузьке вікно), з мишею — поверх
     // картини на всю ширину сцени; до Т.645 так відкривались лише широкі, звичайні — під картиною чи збоку поверх неї
     view.classList.toggle('card-open', ch !== '');
+    if (cardOpen && ch === '' && pans() && scroll.scrollLeft !== panX) scroll.scrollLeft = panX;
+    cardOpen = ch !== '';
     if (wide) card.dataset.room = kind;
     else delete card.dataset.room;
     // гортання вбік (вузьке вікно): на відкритті — від шахти, без скелі ліворуч

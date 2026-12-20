@@ -11,6 +11,7 @@ import {
   addFighter,
   createIntercept,
   fighterInBattle,
+  fighterMaxHp,
   interceptRound,
   interceptTick,
   startIntercept,
@@ -208,6 +209,11 @@ describe('п62.2: вікно поля', () => {
     expect(ship.classList.contains('sys-afterburner')).toBe(true);
     expect(ship.classList.contains('sys-mast')).toBe(false);
     expect($('air-mods').querySelectorAll('[role="img"]')).toHaveLength(1);
+    f.hp = 1; // пошкоджена з модулем — стовпчик «пошкоджений» того самого рядка
+    btn('середня').click();
+    expect(ship.classList.contains('hurt')).toBe(true);
+    expect(ship.classList.contains('sys-afterburner')).toBe(true);
+    f.hp = fighterMaxHp(f);
     f.system = 'mast';
     btn('середня').click(); // новий раунд — перемальовано
     expect(ship.classList.contains('sys-mast')).toBe(true);
