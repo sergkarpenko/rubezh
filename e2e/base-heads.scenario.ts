@@ -31,7 +31,10 @@ async function openBase(page: Page): Promise<void> {
     document.getElementById('btn-save-close')?.click();
   }, JSON.stringify(raw));
   await expect(page.locator('#save-dialog')).toBeHidden();
-  await page.locator('#geo-tab-base').tap();
+  // вкладка «Вузол» — до 1100 px; iPad в альбомі — перемикач «Місто · База» на сцені
+  const tab = page.locator('#geo-tab-base');
+  if (await tab.isVisible()) await tab.tap();
+  else await page.locator('#geo-view-base').tap();
 }
 
 for (const [w, h] of [
@@ -60,6 +63,29 @@ for (const [w, h] of [
         if (kind === 'lab' && h >= 600) expect(m.head[3] - m.head[1], 'широка: смуга на дотику').toBeGreaterThanOrEqual(84);
         await page.locator('#bv-close').tap();
       }
+    });
+  });
+}
+
+// Т.645 (рішення власника «А»): на дотику будь-яке приміщення відкривається на місці картини бази, як «Лабораторія»
+// (до Т.645 — «Котельня» під картиною, «Лабораторія» замість неї); «✕» повертає картину
+for (const [w, h] of [
+  [1194, 834],
+  [834, 1194],
+] as const) {
+  test.describe(`картка на місці картини — ${w} × ${h}`, () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: w, height: h } });
+    test(`Т.645: «Котельня» і «Лабораторія» — замість картини — ${w} × ${h}`, async ({ page }) => {
+      await openBase(page);
+      const pic = page.locator('#base-view .bv-scroll');
+      for (const place of [2, 0]) {
+        await expect(pic).toBeVisible();
+        await page.locator('#bv-place-' + place).tap();
+        await expect(page.locator('#bv-card')).toBeVisible();
+        await expect(pic, `місце ${place + 1}: картину сховано`).toBeHidden();
+        await page.locator('#bv-close').tap();
+      }
+      await expect(pic).toBeVisible();
     });
   });
 }

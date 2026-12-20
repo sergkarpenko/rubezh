@@ -106,7 +106,7 @@
   top: 38px; /* під перемикачем «Місто · База» у куті сцени */
   right: 8px;
   z-index: 2;
-  width: min(310px, 48%); /* не накриває обраного місця: стовпці 0–1 і 2–3 — по пів картини */
+  width: min(310px, 48%); /* з мишею — на всю ширину сцени (Т.645, нижче); на дотику — static */
   max-height: calc(100% - 46px);
   box-sizing: border-box;
   padding: 8px;
@@ -115,10 +115,6 @@
   background: rgb(var(--nk-17a) / 0.96);
   font-size: 12px;
   line-height: 16px;
-}
-#base-view .bv-card.left {
-  right: auto;
-  left: 8px;
 }
 #base-view .bv-card-head {
   display: flex;
@@ -253,10 +249,10 @@
 body.geo-tabbed #base-view .bv-card:not(.wide) .bv-card-head.pic {
   min-height: 84px;
 }
-/* миша: картка вільного місця поверх картини на всю ширину сцени — вісім плиток у 2 стовпчики без прокрутки
-   (у 310 px вони не вміщались); обране місце названо в шапці */
+/* миша: картка місця поверх картини на всю ширину сцени — Т.645 (рішення власника «А»): будь-яка, як широкі
+   (до Т.645 — лише вільного місця, вісім плиток у 2 стовпчики; звичайна — 310 px збоку від місця); місце названо в шапці */
 @media (pointer: fine) {
-  body:not(.geo-tabbed) #base-view .bv-card.free {
+  body:not(.geo-tabbed) #base-view .bv-card {
     left: 8px;
     right: 8px;
     width: auto;
@@ -388,17 +384,17 @@ body.geo-tabbed #base-view .bv-card:not(.wide) .bv-card-head.pic {
 /* десктоп з мишею: картка від верху сцени — ще 32 px під плитки на 1024 × 768 (сцена 353 px); до #811 заголовок
    стояв лівіше перемикача «Місто · База» (≈ 120 px), з #811 перемикач схований, поки картка відкрита */
 @media (pointer: fine) and (min-width: 700px) {
-  body:not(.geo-tabbed) #base-view .bv-card.wide {
+  body:not(.geo-tabbed) #base-view .bv-card {
     top: 6px;
     max-height: calc(100% - 14px);
   }
   /* #811 (зауваження власника 10.12.2026: «ховати місто база під цим модальним вікном»; варіант А): широка картка
      накриває перемикач «Місто · База» — його сховано, поки вона відкрита; «✕» — у правому верхньому куті картки,
      28 × 28 (до #811 — заголовок відсунуто на 124 px, а дрібна «✕» 24 × 18 стояла впритул ліворуч від перемикача) */
-  body:not(.geo-tabbed) #geo-stage:has(#base-view:not(.hidden) .bv-card.wide:not(.hidden)) #geo-view {
+  body:not(.geo-tabbed) #geo-stage:has(#base-view:not(.hidden) .bv-card:not(.hidden)) #geo-view {
     display: none;
   }
-  body:not(.geo-tabbed) #base-view .bv-card.wide .bv-close {
+  body:not(.geo-tabbed) #base-view .bv-card .bv-close {
     margin-left: auto;
     min-width: 28px;
     min-height: 28px;
@@ -560,22 +556,22 @@ body.geo-tabbed #base-view .bv-card:not(.wide) .bv-card-head.pic {
   margin-top: 2px;
 }
 /* картка на місці картини там, де вона під картиною (дотик, вузьке вікно): картину ховає, ✕ — повертає */
-body.geo-tabbed #base-view.wide-open .bv-scroll {
+body.geo-tabbed #base-view.card-open .bv-scroll {
   display: none;
 }
-body.geo-tabbed #base-view.wide-open .bv-card {
+body.geo-tabbed #base-view.card-open .bv-card {
   margin-top: 0;
 }
 @media (pointer: coarse), (max-width: 699px) {
-  body #base-view.wide-open .bv-scroll {
+  body #base-view.card-open .bv-scroll {
     display: none;
   }
-  body #base-view.wide-open .bv-card {
+  body #base-view.card-open .bv-card {
     margin-top: 0;
   }
   /* дотик без вкладок і без значка журналу (вікно нижче 520 px): перемикач «Місто · База» (44 px) — у куті сцени,
      картка — під ним; зі значком (iPad в альбомі, Т.268) перемикач — у заголовку «Геосцени» */
-  body:not(.geo-tabbed):not(.log-head) #base-view.wide-open .bv-card {
+  body:not(.geo-tabbed):not(.log-head) #base-view.card-open .bv-card {
     margin-top: 52px;
   }
 }

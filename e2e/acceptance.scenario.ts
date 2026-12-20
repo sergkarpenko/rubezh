@@ -4430,6 +4430,11 @@ test('п25.3: картина бази мишею — «Місто · База»,
   expect(startClock, 'перша подія — ще першої доби, не на межі').toMatch(/^Д1 (0[1-9]|1\d|2[0-3]):\d\d$/);
   const money = Number(await page.locator('#money').textContent());
   await page.locator('#bv-place-6').click();
+  // Т.645 (рішення власника «А»): картка будь-якого місця з мишею — поверх картини на всю ширину, як «Лабораторія»;
+  // перемикач «Місто · База» схований, поки вона відкрита
+  const cardBox = (await page.locator('#bv-card').boundingBox())!;
+  expect(Math.abs(cardBox.width - (picBox.width - 16)), 'Т.645: картка вільного місця — на всю ширину картини').toBeLessThanOrEqual(1);
+  await expect(page.locator('#geo-view')).toBeHidden();
   const tile = page.locator('#bv-build-boiler');
   const price = Number(/— (\d+) кр\./.exec((await tile.locator('.bv-btn-t').textContent()) ?? '')![1]);
   await tile.click();
@@ -4444,6 +4449,10 @@ test('п25.3: картина бази мишею — «Місто · База»,
   await expect(page.locator('#log li').first()).toHaveText('⚑ Приміщення готове: «Котельня» I ✓');
   await expect(page.locator('#clock')).toHaveText(startClock.replace('Д1', 'Д2')); // рівно доба від початку будівництва
   expect(await page.evaluate(() => localStorage.getItem('rubezh.settings.geo-view'))).toBe('base'); // поза сейвом
+  // Т.645: і картка готової «Котельні» — на всю ширину; «✕» повертає картину й перемикач
+  expect((await page.locator('#bv-card').boundingBox())!.width).toBeCloseTo(cardBox.width, 0);
+  await page.locator('#bv-close').click();
+  await expect(page.locator('#geo-view')).toBeVisible();
   await page.locator('#geo-view-city').click();
   await expect(page.locator('#geo')).toBeVisible();
   expect(errors).toEqual([]);
