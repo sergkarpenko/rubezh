@@ -144,15 +144,19 @@ describe('п66.2: «Тир» (ADR-0327 п. 2)', () => {
 });
 
 describe('п66.5: бот кампанії і нові приміщення (ADR-0327 п. 4)', () => {
-  it('будує «Тир» I після своїх чотирьох приміщень; «Тир» II, «Генератор» і рівень III — ні', () => {
+  it('будує «Тир» I після поста, «Лазарету» й «Казарми»; «Тир» II, «Генератор» і рівень III — ні', () => {
     let last: Readonly<ReturnType<typeof createParty>> | undefined;
     let rangeDay: number | undefined;
+    let before: string[] = [];
     const r = simulateParty(1, 'норма', {
       policy: CAMPAIGN_POLICY,
       incidents: true,
       onTick: (p) => {
         last = p;
-        if (rangeDay === undefined && p.base.places.some((x) => x?.kind === 'range')) rangeDay = geoDay(p.geo);
+        if (rangeDay === undefined && p.base.places.some((x) => x?.kind === 'range')) {
+          rangeDay = geoDay(p.geo);
+          before = p.base.places.flatMap((x) => (x === null || x.kind === 'range' ? [] : [x.kind]));
+        }
       },
     });
     expect(r.outcome).toBe('перемога');
@@ -161,6 +165,8 @@ describe('п66.5: бот кампанії і нові приміщення (ADR-
     expect(rooms.some((x) => x.kind === 'generator' || x.level > 2)).toBe(false);
     for (const kind of ['post', 'alchemy', 'infirmary', 'barracks'] as const) expect(rooms.some((x) => x.kind === kind)).toBe(true);
     expect(rangeDay).toBeLessThan(r.endDay);
+    // замовлення — по черзі: на добу «Тиру» вже стоять пост, «Лазарет» і «Казарма» («Алхімічна» — лише з алхіміком)
+    for (const kind of ['post', 'infirmary', 'barracks']) expect(before).toContain(kind);
   });
 });
 
