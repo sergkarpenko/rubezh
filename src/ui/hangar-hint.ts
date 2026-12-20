@@ -18,7 +18,9 @@ function nodeRadar(party: Party): number {
  * нові клітинки — «сенсор +N»; без них, коли в зоні вже є машина, — «резерв»; інакше (перша машина в радарі вузла) — null.
  */
 export function hangarGain(party: Party, region: RegionId, moving?: number): { text: string; title: string } | null {
-  const fighters = party.intercept.fighters.filter((f) => f.id !== moving);
+  // аудит PR #1113: машини в черзі «Кузні» вже займають свій ангар — новий підпис рахує й їх (id черги не потрібен)
+  const queued = party.workshop.queue.flatMap((o) => (o.id === 'interceptor' && o.region !== undefined ? [{ region: o.region }] : []));
+  const fighters = [...party.intercept.fighters.filter((f) => f.id !== moving), ...queued];
   const radar = nodeRadar(party);
   const n = hangarSensorGain(fighters, party.geo, radar, region);
   if (n > 0) return { text: t('hangar.gain', { n }), title: t('hangar.gainTitle', { n }) };
@@ -27,7 +29,7 @@ export function hangarGain(party: Party, region: RegionId, moving?: number): { t
   return { text: t('hangar.reserve'), title: t('hangar.reserveTitle') };
 }
 
-/** Машина f — резерв: її ангар не додає огляду (друга в ангарі чи ангар у радарі вузла). */
+/** Машина f — резерв: у її зоні (ангар з сенсором чи радар вузла) вже є машина з меншим id. */
 export function isReserve(party: Party, f: Pick<Fighter, 'id'>): boolean {
   return fighterReserve(party.intercept.fighters, party.geo, nodeRadar(party), f.id);
 }

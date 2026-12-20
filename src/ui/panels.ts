@@ -758,7 +758,7 @@ export function createPanels(deps: PanelsDeps): Panels {
         const small = document.createElement('small');
         small.className = 'hg-gain';
         small.textContent = gain.text;
-        rb.appendChild(small);
+        rb.append(' ', small); // аудит PR #1113: пробіл — щоб читач екрана не злив назву з підписом
         rb.title = gain.title;
       }
       rb.onclick = () => {

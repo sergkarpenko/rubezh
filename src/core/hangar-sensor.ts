@@ -27,7 +27,7 @@ export function hangarZone(geo: GeoState, radar: number, region: RegionId): Regi
 
 /**
  * Машина — «резерв»: у її зоні вже стоїть машина з меншим id (друга в тому самому ангарі чи друга в радарі вузла —
- * «Шпилі» й «Нетрі» за радара 4). Перша машина зони — не резерв, навіть без нового огляду.
+ * «Шпилі» й «Нетрі» за радара вузла 4+). Перша машина зони — не резерв, навіть без нового огляду.
  */
 export function fighterReserve(fighters: readonly Pick<Fighter, 'id' | 'region'>[], geo: GeoState, radar: number, id: number): boolean {
   const f = fighters.find((g) => g.id === id);

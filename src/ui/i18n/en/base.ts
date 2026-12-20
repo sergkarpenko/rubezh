@@ -69,7 +69,7 @@ export const BASE_EN: Dict<typeof BASE_UK> = {
   'hangar.gainTitle': 'Hangar sensor: +{n} map cells outside the node radar and other hangars — probes here are spotted sooner',
   'hangar.reserve': 'reserve',
   'hangar.reserveTitle':
-    'Reserve: a fighter already covers this zone, so the hangar adds no new coverage — this one stands in for a fighter under repair and flies a second chase',
+    'Reserve: a fighter already covers this zone, so the hangar adds no new coverage — this one stands in for a fighter under repair and can fly a second chase',
   'roster.lost': 'The squad is lost.',
   'roster.canHire': 'Recruiting is available — the “＋ Recruit” button.',
   'roster.noMoney': 'No credits to recruit.',

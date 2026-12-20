@@ -282,7 +282,7 @@ function interceptorDetailHtml(party: Party, st: ForgeCardState, busy: boolean):
       '">' +
       regionName(r) +
       (party.campaign.regions[r].out ? ' ✗' : '') +
-      (gain ? '<small class="hg-gain">' + gain.text + '</small>' : '') +
+      (gain ? ' <small class="hg-gain">' + gain.text + '</small>' : '') +
       '</button>';
   }
   html +=

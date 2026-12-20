@@ -69,7 +69,7 @@ export const BASE_DE: Dict<typeof BASE_UK> = {
   'hangar.gainTitle': 'Hangarsensor: +{n} Kartenfelder außerhalb des Knotenradars und anderer Hangars — Sonden hier werden früher entdeckt',
   'hangar.reserve': 'Reserve',
   'hangar.reserveTitle':
-    'Reserve: Ein Jäger deckt diese Zone schon ab, der Hangar bringt keine neue Sicht — dieser vertritt einen Jäger in Reparatur und fliegt eine zweite Verfolgung',
+    'Reserve: Ein Jäger deckt diese Zone schon ab, der Hangar bringt keine neue Sicht — dieser vertritt einen Jäger in Reparatur und kann eine zweite Verfolgung fliegen',
   'roster.lost': 'Der Trupp ist verloren.',
   'roster.canHire': 'Anwerben ist möglich — Schaltfläche „＋ Anwerben“.',
   'roster.noMoney': 'Keine Credits zum Anwerben.',
