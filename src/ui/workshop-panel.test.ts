@@ -278,7 +278,7 @@ describe('п19.4: перехоплювач у картці «Кузні» — в
     expect(b('btn-fighter-hangar-north').disabled).toBe(false); // вибір ангара — і без кредитів
     expect(b('btn-fighter-hangar-north').getAttribute('aria-pressed')).toBe('true'); // «Порт» вийшов — типово наступний
     expect(q('#interceptor-order .btn-why').textContent).toBe('Недостатньо кредитів (ціна 200)');
-    expect(b('btn-fighter-hangar-west').textContent).toBe('Порт ✗');
+    expect(b('btn-fighter-hangar-west').textContent).toBe('Порт ✗сенсор +15'); // #1109: другим рядком — що дасть ангар
     party.econ.money = 1000;
     addFighter(party.intercept, party.geo, 'east');
     party.workshop.queue.push({ id: 'interceptor', ticksLeft: 48, region: 'south' });

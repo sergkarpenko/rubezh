@@ -83,6 +83,7 @@ import { GCELL } from './grid';
 import { geoEventText, type LogCat } from './journal';
 import { renderEndScreens, renderGoalPanel, renderThreatChip } from './campaign-panel';
 import { hoursText, probeNo, regionName, ticksText } from './text';
+import { hangarGain, isReserve } from './hangar-hint';
 import { t } from './i18n';
 import { errorText } from './rule-text';
 import { fighterBtnId, fighterStatus, fighterWhere } from './fighter-texts';
@@ -516,6 +517,14 @@ export function createPanels(deps: PanelsDeps): Panels {
     const title = document.createElement('div');
     title.className = 'fc-title';
     title.textContent = t('shell.no', { n: f.id }) + ' · ' + regionName(f.region);
+    if (isReserve(party, f)) {
+      // #1109: ангар машини не додає огляду — позначка «резерв» з поясненням у підказці
+      const tag = document.createElement('span');
+      tag.className = 'fc-reserve';
+      tag.textContent = t('hangar.reserve');
+      tag.title = t('hangar.reserveTitle');
+      title.append(' ', tag);
+    }
     body.appendChild(title);
     // п59.3 (ADR-0314 п. 1, 8): пілот — бюст, позивний, зірки, «збито N / M» і смуга до наступного звання
     body.insertAdjacentHTML('beforeend', pilotHtml(f));
@@ -743,6 +752,15 @@ export function createPanels(deps: PanelsDeps): Panels {
       const rb = document.createElement('button');
       rb.id = 'btn-assign-' + f.id + '-' + r;
       rb.textContent = regionName(r) + (party.campaign.regions[r].out ? t('assign.out') : '');
+      // #1109: що дасть ангар машині після перебазування — «сенсор +N» чи «резерв» (без її теперішнього сенсора)
+      const gain = hangarGain(party, r, f.id);
+      if (gain) {
+        const small = document.createElement('small');
+        small.className = 'hg-gain';
+        small.textContent = gain.text;
+        rb.appendChild(small);
+        rb.title = gain.title;
+      }
       rb.onclick = () => {
         try {
           assignFighter(party.intercept, party.geo, f.id, r);

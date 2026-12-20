@@ -31,6 +31,7 @@ import type { WorkshopOrder } from '../core/workshop';
 import type { Party } from '../core/save';
 import { itemEffect } from './effects';
 import { lowerNoun, regionName, ticksText } from './text';
+import { hangarGain } from './hangar-hint';
 import { t } from './i18n';
 import { enemyText, itemText, orderText, trophyLackText } from './core-names';
 import { weaponIconHtml } from './weapon-icon';
@@ -265,6 +266,7 @@ function interceptorDetailHtml(party: Party, st: ForgeCardState, busy: boolean):
     t('forge.hangar') +
     '</div><div class="rc-hire" role="group" aria-labelledby="forge-hangar-lbl">';
   for (const r of REGION_IDS) {
+    const gain = hangarGain(party, r); // #1109: що дасть ангар — «сенсор +N» чи «резерв»
     html +=
       '<button type="button" id="btn-fighter-hangar-' +
       r +
@@ -276,9 +278,11 @@ function interceptorDetailHtml(party: Party, st: ForgeCardState, busy: boolean):
       (busy ? ' disabled' : '') +
       ' title="' +
       t('forge.hangarTitle', { region: regionName(r) }) +
+      (gain ? ' · ' + gain.title : '') +
       '">' +
       regionName(r) +
       (party.campaign.regions[r].out ? ' ✗' : '') +
+      (gain ? '<small class="hg-gain">' + gain.text + '</small>' : '') +
       '</button>';
   }
   html +=

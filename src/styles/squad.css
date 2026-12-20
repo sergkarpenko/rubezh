@@ -220,6 +220,23 @@
   display: flex;
   flex-wrap: wrap;
 }
+/* #1109: що дає ангар — «сенсор +N» чи «резерв» другим рядком кнопки району (перебазування й замовлення в «Кузні») */
+.fighter-card .assign-row .hg-gain {
+  display: block;
+  font-size: 11px;
+  opacity: 0.75;
+  font-weight: 400;
+}
+/* #1109: позначка машини, чий ангар не додає огляду */
+.fighter-card .fc-reserve {
+  font-size: 11px;
+  font-weight: 400;
+  padding: 0 5px;
+  border-radius: 4px;
+  border: 1px solid currentColor;
+  opacity: 0.75;
+  vertical-align: 1px;
+}
 /* #1057: «Перебазувати» — значок двох ангарів з дугою замість символу «⇄»; висота ряду — як у «✦ Перехопити» */
 .fighter-card .fc-actions > button.assign svg.btn-icon {
   width: 20px;

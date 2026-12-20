@@ -635,6 +635,12 @@ body.geo-tabbed #base-view.card-open .bv-scroll {
 #base-view .rc-tile.run .rc-s {
   color: rgb(var(--am-76));
 }
+/* #1109: що дає ангар — «сенсор +N» чи «резерв» другим рядком кнопки району в замовленні перехоплювача */
+#base-view .rc-hire .hg-gain {
+  display: block;
+  font-size: 11px;
+  opacity: 0.75;
+}
 #base-view .rc-tile.lock {
   opacity: 0.6;
 }
