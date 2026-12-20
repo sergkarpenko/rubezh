@@ -326,6 +326,18 @@ for (const win of [
 // й форсаж по одному; №1 («Шпилі», у радарі) — слот вільний, обидва значки «+» і рядок «щогла нічого не додає»; №2 (пошкоджена)
 // — з форсажем: значок увімкнений, щогла вимкнена з причиною «Зніміть «Форсаж»…» у підказці. Значки — 44 px, у межах картки,
 // без прокрутки вбік; підписи — мовою гри; тап ставить щоглу, і форсаж на №1 вимикається з причиною зайнятого слота.
+// п67.5 (аудит PR #1120): стан картки («пошкоджений») — слово цілком у межах картки, не лише без прокрутки сторінки вбік
+async function expectStateInside(page: Page, label: string, id: number): Promise<void> {
+  const box = await rect(page, '#fighter-card-' + id);
+  const state = await rect(page, `#fighter-card-${id} .fc-state`);
+  const word = await page.locator(`#fighter-card-${id} .fc-state`).evaluate((e) => {
+    const r = document.createRange();
+    r.selectNodeContents(e);
+    return r.getBoundingClientRect().right;
+  });
+  expect(Math.max(state.right, word), `${label}: стан №${id} — у картці`).toBeLessThanOrEqual(box.right + 0.5);
+}
+
 const SYSTEM_TEXTS = {
   uk: {
     install: 'Поставити модуль «Сенсорна щогла»',
@@ -381,6 +393,7 @@ for (const win of [
             .locator(`#fighter-card-${id} .fc-mod`)
             .evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().toJSON() as DOMRect));
           expect(icons.length, `${label}: значки №${id}`).toBeGreaterThanOrEqual(2);
+          await expectStateInside(page, label, id);
           for (const r of icons) {
             expect(r.height, `${label}: значок №${id} — ціль дотику`).toBeGreaterThanOrEqual(44);
             expect(r.left, `${label}: значок №${id} у картці`).toBeGreaterThanOrEqual(box.left - 0.5);
@@ -393,6 +406,7 @@ for (const win of [
         const burner = page.locator('#fighter-card-1 #btn-afterburner-install');
         await expect(burner).toBeDisabled();
         await expect(burner).toHaveAttribute('title', tx.busyMast);
+        for (const id of [1, 2, 3]) await expectStateInside(page, label, id);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), label + ': без прокрутки вбік').toBe(0);
         expect(errors).toEqual([]);
       });

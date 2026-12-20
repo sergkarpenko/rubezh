@@ -42,8 +42,12 @@ export function systemDeficit(party: BotParty, item: SystemItemId): number {
   return Math.max(0, lacking - supply);
 }
 
-/** Модуль зі складу — на машину в ангарі (статус «на базі») з порожнім слотом. */
+/**
+ * Модуль зі складу — на машину в ангарі (статус «на базі») з порожнім слотом. Обмеження (аудит PR #1120): якщо за 32 тіки
+ * виробництва вибір машини змінився (радар чи щогла сусіднього ангара), замовлений модуль лишається на складі — до 80 кр.
+ */
 export function installBotSystems(party: BotParty): void {
+  if (party.workshop.store['sensor-mast'] <= 0 && party.workshop.store.afterburner <= 0) return; // без обходу сітки щотіку
   for (const f of party.intercept.fighters) {
     if (f.system !== undefined || !atBase(f)) continue;
     const item = ITEM_OF[botSystem(party, f.id)];
