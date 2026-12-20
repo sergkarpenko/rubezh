@@ -1,7 +1,7 @@
 // src/core/scenarios.ts
 // Т.218 (відгук власника 27.11.2026: «тестувати полний цикл гри нереально, чи можна роботи спеціальні
 // сейви, щоб відразу перевірить якісь кінцеві елементи»; рішення «7 віх, кнопка на старті»): сценарії
-// для перевірки — бот партії кампанії (`CAMPAIGN_POLICY`) грає з фіксованого сіду до віхи і зупиняється
+// для перевірки — бот партії кампанії (`CAMPAIGN_POLICY`; з п67.5 — `SCENARIO_POLICY`, без третьої машини й модулів) грає з фіксованого сіду до віхи і зупиняється
 // перед своїм ходом (`simulateParty` з `until`). Партію збирають у мить вибору (≈ 0,05–1,3 с; віхи третьої мети — найдовші), а не
 // зберігають готовим сейвом: формат і правила завжди поточні, нічого не старіє зі зміною версії сейва.
 // Детерміновано (ADR-0003): той самий сід і код — той самий стан.
@@ -251,6 +251,15 @@ export const SCENARIOS: readonly Scenario[] = [
   },
 ];
 
+// п67.5 (Т.650, ADR-0329 п. 6): бот кампанії купує третю машину й модулі слота «система» — партії всіх десяти віх (сіди,
+// доби в описах uk / en / de, умови e2e й тестів сторінки) змінились би разом. Віхи грає бот без цих двох кроків — як до
+// п67.5, байт у байт; щогла й форсаж гравцеві доступні в будь-якій вісі з «Кузні».
+const SCENARIO_POLICY = {
+  ...CAMPAIGN_POLICY,
+  interceptorsUpTo: 2,
+  workshopOrders: CAMPAIGN_POLICY.workshopOrders.filter((id) => id !== 'sensor-mast' && id !== 'afterburner'),
+};
+
 // Горизонт пошуку віхи: усі віхи — до 50-ї доби; далі — помилка (віху зламала зміна правил чи бота).
 const SCENARIO_MAX_DAYS = 60;
 
@@ -265,7 +274,7 @@ export function scenarioSave(id: ScenarioId): string {
 export function buildScenarioSave(sc: Scenario): string {
   const found: Readonly<Party>[] = []; // п53.3: масив, бо присвоєння в колбеку until tsc не бачить
   simulateParty(sc.seed, sc.preset, {
-    policy: CAMPAIGN_POLICY,
+    policy: SCENARIO_POLICY,
     maxDays: SCENARIO_MAX_DAYS,
     ...(sc.second ? { second: true } : {}),
     ...(sc.third ? { third: true } : {}),

@@ -26,6 +26,7 @@
 
 import { ALL_FORGE_WEAPONS, WEAPON_MOD_IDS, moduleFits, type ForgeWeaponId, type WeaponModId } from './weapons';
 import type { Unit } from './combat';
+import { installBotSystems, systemDeficit } from './bot-systems';
 import { hangarSensorGain } from './hangar-sensor';
 import { TICK_MINUTES, advanceTime, chebyshevWrap, geoDay, missionTargets, type GeoState, type Probe } from './geo';
 import { creditIncidentBonus, creditMissionBonus, economyTick, hirePrice } from './economy';
@@ -304,7 +305,8 @@ export const SCIENCE_POLICY: PartyBotPolicy = {
 // «А. У кожному бою»); фінал — коли в загоні троє зі званням від «Боєць» (п22.8 — і по одному за місце понад три). Виміри —
 // docs/reports/p18.6-balance.md.
 // п19.6 (ADR-0159 п. 17): перехоплювачів політики кампанії — перший і ще один із «Кузні».
-export const CAMPAIGN_INTERCEPTORS = 2;
+// п67.5 (ADR-0329 п. 6): третя машина — під щоглу й форсаж слота «система».
+export const CAMPAIGN_INTERCEPTORS = 3;
 // п20.6 (ADR-0170): зброя бота кампанії — протоколи «Шквал», «Град», «Кібернетичне око» (передумова
 // «Голки») і «Голка» після ключових (у вільному слоті, поки ключовому бракує трофеїв); точки ділить пул,
 // тож техномантів п'ятеро (з чотирма — перемога на 52-гу добу, з шістьма — на 37-му і банкрутства).
@@ -337,7 +339,8 @@ export const CAMPAIGN_POLICY: PartyBotPolicy = {
     'weapon-mods',
     'jet',
   ],
-  workshopOrders: ['armor', 'light-armor', 'breach-charge', 'jammer', 'armor-plates'], // п59.2: бронеплити — останніми
+  // п59.2: бронеплити — після броні й зарядів; п67.5 (ADR-0329): щогла й форсаж — після гармати й плит
+  workshopOrders: ['armor', 'light-armor', 'breach-charge', 'jammer', 'armor-plates', 'sensor-mast', 'afterburner'],
   equip: true,
   fireScientistsWhenDone: true,
   reserveTrophies: true,
@@ -635,6 +638,7 @@ function workshopDeficit(party: Party, policy: PartyBotPolicy, id: BotItemId): n
     const supplyModule = party.workshop.store['gun-module'] + party.workshop.queue.filter((o) => o.id === 'gun-module').length;
     return Math.max(0, lackingModule - supplyModule);
   }
+  if (id === 'sensor-mast' || id === 'afterburner') return systemDeficit(party, id); // п67.5 (ADR-0329 п. 6)
   if (id === 'armor-plates') {
     // п59.2 (ADR-0314 п. 12): бронеплити — як гарматний модуль: по одних на машину без них, мінус склад і черга
     const lacking = party.intercept.fighters.filter((f) => !f.armorPlates).length;
@@ -882,6 +886,7 @@ export function partyBotScienceStep(party: Party, policy: PartyBotPolicy): void 
     if (party.workshop.store['armor-plates'] <= 0) break;
     if (atBase(f) && !f.armorPlates && f.hp === fighterMaxHp(f)) installArmorPlates(party.workshop, party.intercept, f.id);
   }
+  installBotSystems(party); // 7) п67.5 (ADR-0329 п. 6): щогла чи форсаж — зі складу на машину в ангарі
 }
 
 // п29.11 (ADR-0245): броня за політикою — надіти потрібну зі складу; інша броня на бійці (роль змінилась чи
