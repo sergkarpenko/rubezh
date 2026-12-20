@@ -35,6 +35,7 @@ import { armorShieldHtml } from './squad-strip';
 import type { IncidentReward } from '../core/incidents';
 import { canIntercept, fighterReady, renderOperations, secondTargets } from './operations-panel';
 import fighterCardsUrl from '../../assets/fighter-cards.png'; // п39.5: перехоплювач «Ангара» — готовий і пошкоджений (Gemini)
+import fighterSystemsUrl from '../../assets/fighter-systems.png'; // п67.4: машина зі щоглою чи форсажем (Gemini, у стилі fighter-cards)
 // п28.2: умови перехоплення й цілей — у модулі панелі «Операції»; тут — для чинних імпортів
 export { fighterReady, nearestReady } from './operations-panel';
 import { dailyAllowance, hirePrice, missionBonus } from '../core/economy';
@@ -526,9 +527,10 @@ export function createPanels(deps: PanelsDeps): Panels {
     card.id = 'fighter-card-' + f.id;
     const hurt = f.hp < fighterMaxHp(f);
     const pic = document.createElement('i');
-    pic.className = 'fc-pic' + (hurt ? ' hurt' : '');
+    // п67.4 (ADR-0329): машина з модулем слота «система» — свій рядок аркуша fighter-systems.png (щогла, форсаж)
+    pic.className = 'fc-pic' + (hurt ? ' hurt' : '') + (f.system !== undefined ? ' sys-' + f.system : '');
     pic.setAttribute('aria-hidden', 'true');
-    pic.style.backgroundImage = 'url("' + fighterCardsUrl + '")';
+    pic.style.backgroundImage = 'url("' + (f.system !== undefined ? fighterSystemsUrl : fighterCardsUrl) + '")';
     card.appendChild(pic);
     const body = document.createElement('div');
     body.className = 'fc-body';

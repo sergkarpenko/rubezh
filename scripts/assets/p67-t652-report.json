@@ -1,0 +1,44 @@
+{
+  "icons": {
+    "sensor-mast": {
+      "quadrant": 0,
+      "size": [
+        42,
+        88
+      ]
+    },
+    "afterburner": {
+      "quadrant": 1,
+      "size": [
+        88,
+        56
+      ]
+    }
+  },
+  "machines": {
+    "mast": {
+      "size": [
+        90,
+        83
+      ]
+    },
+    "mastHurt": {
+      "size": [
+        90,
+        82
+      ]
+    },
+    "afterburner": {
+      "size": [
+        90,
+        61
+      ]
+    },
+    "afterburnerHurt": {
+      "size": [
+        90,
+        61
+      ]
+    }
+  }
+}

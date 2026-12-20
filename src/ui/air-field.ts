@@ -25,7 +25,7 @@ import { el } from './dom';
 import { t } from './i18n';
 import { rangeName } from './fighter-texts';
 import { probeKindText, callsignText } from './core-names';
-import { pilotBustHtml, pilotStarsText, platesIconHtml, systemIconHtml } from './pilot';
+import { pilotBustHtml, pilotStarsText, platesIconHtml } from './pilot';
 import { itemIconHtml } from './item-icon';
 import { hpColor } from './panels';
 import { airSkySvg } from './air-sky';
@@ -245,7 +245,7 @@ export function createAirField(deps: AirFieldDeps): AirField {
     el('air-mods').innerHTML =
       (v.gun ? itemIconHtml('gun-module', 20) : '') +
       (v.plates ? platesIconHtml(20, false) : '') +
-      (v.system !== null ? systemIconHtml(v.system, 20, false) : ''); // з назвою для читалок
+      (v.system !== null ? itemIconHtml(v.system, 20) : ''); // з назвою для читалок
     const probe = el('air-probe-pic');
     probe.classList.toggle('hidden', v.probeKind === null);
     probe.style.backgroundImage = 'url("' + geoIconsUrl + '")';
