@@ -2,6 +2,7 @@
 // src/ui/base-view.test.ts — п25.3 (ADR-0209): картина бази, місця, картки, «Місто · База», вкладка «Вузол».
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import reportRaw from '../../scripts/assets/base-t257-report.json?raw';
+import headsRaw from '../../scripts/assets/p66-t641-report.json?raw';
 import { createParty, type Party } from '../core/save';
 import { BASE_PLACES, BUILD_KINDS, BUILD_TICKS, ROOMS, baseTick, buildPrice } from '../core/base';
 import {
@@ -9,6 +10,7 @@ import {
   BASE_BG_W,
   BASE_DOCK_RECT,
   BASE_PLACE_RECTS,
+  HEAD_KINDS,
   ROOM_CELLS,
   buildLeftText,
   createBaseView,
@@ -63,6 +65,9 @@ describe('п25.3: геометрія — зі звіту конвертера', 
     expect([...BASE_DOCK_RECT]).toEqual(r.dock);
     expect(BASE_PLACE_RECTS).toHaveLength(BASE_PLACES);
     expect(new Set(Object.values(ROOM_CELLS)).size).toBe(11);
+    // п66.4 (Т.641): порядок шапок у base-heads.webp — як у конвертері (звіт), по одній на кожен вид
+    expect(Object.keys((JSON.parse(headsRaw) as { heads: Record<string, unknown> }).heads)).toEqual([...HEAD_KINDS]);
+    expect(new Set(HEAD_KINDS)).toEqual(new Set(Object.keys(ROOM_CELLS).filter((k) => k !== 'scaffold')));
     // місця — в межах тла, рядами поверхів зліва направо
     for (const [x, y, w, h] of BASE_PLACE_RECTS) expect(x + w <= BASE_BG_W && y + h <= BASE_BG_H).toBe(true);
     expect(BASE_PLACE_RECTS[1][0]).toBeGreaterThan(BASE_PLACE_RECTS[0][0]);
@@ -126,6 +131,8 @@ describe('п25.3: картина — місця й картки', () => {
     expect(party.base.build).toMatchObject({ place: 6, kind: 'boiler', level: 1, ticksLeft: BUILD_TICKS });
     expect(q('#bv-place-6').getAttribute('aria-label')).toBe('Місце 7: Будується: Котельня I · 24 год');
     expect(q('#bv-card').textContent).toContain('Готове через 24 год');
+    // будівництво нового — у шапці клітинка риштування атласа (Т.641), а не шапка-картина
+    expect(q('#bv-card .bv-head-pic > i:not(.head)').style.backgroundPosition).toBe('100% 66.667%');
     // інше вільне місце — причина «одне за раз» одним рядком, плитки вимкнені
     v.select(7);
     expect(q('#bv-card .btn-why').textContent).toBe('Уже йде будівництво «Котельня» — одне за раз');

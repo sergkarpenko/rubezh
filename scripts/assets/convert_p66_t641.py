@@ -2,13 +2,14 @@
 """п66.4 (Т.641, ADR-0327 п. 3): шапки-картини приміщень бази і мініатюри «Тиру» й «Ефірного генератора» з картинок Gemini.
 
 Сирці — у теці (аргумент; типово assets-src/, поза git), промпти — docs/design/style-references.md, «Т.641»:
-  t641-heads-1.jpg … t641-heads-5.jpg — по дві широкі смуги (≈ 3,7 : 1) одна над одною на хромакеї:
+  t641-heads-1.jpg … t641-heads-5.jpg — по дві широкі смуги (≈ 3,9 : 1) одна над одною на хромакеї:
       1 — lab / forge, 2 — boiler / alchemy, 3 — infirmary / barracks, 4 — sensor / post, 5 — range / generator;
   t641-rooms.jpg — 2 × 2 приміщення на хромакеї: угорі «Тир», «Ефірний генератор» (беруться), унизу — їхні варіанти.
 Результат:
   assets/base-heads.webp — стовпчик з 10 шапок HEAD_W × HEAD_H (4 : 1, середина смуги), порядок = HEAD_ORDER
       (= ROOM_CELLS у src/ui/base-view.ts для 0–7, далі range, generator);
-  assets/base-rooms.webp — атлас приміщень 3 × 3 → 3 × 4: клітинки 0–8 без змін (lab … post, риштування),
+  assets/base-rooms.webp — атлас приміщень 3 × 3 → 3 × 4: клітинки 0–8 — з атласа Т.257 у git (BASE_REV, без
+      повторного перекодування з уже перетвореного; перезапуск дає той самий результат) (lab … post, риштування),
       9 — range, 10 — generator, 11 — риштування ще раз (порожньої клітинки картина не показує);
   scripts/assets/p66-t641-report.json — рамки смуг і приміщень на аркушах.
 Смуги й приміщення — прямокутники не-хромакею (як sheet_rooms у convert_base_t257.py), темна рамка зрізається.
@@ -17,7 +18,9 @@
 """
 
 from pathlib import Path
+import io
 import json
+import subprocess
 import sys
 
 import numpy as np
@@ -32,7 +35,9 @@ HEADS_OUT = ROOT / 'assets/base-heads.webp'
 ROOMS_OUT = ROOT / 'assets/base-rooms.webp'
 REPORT = Path(__file__).resolve().parent / 'p66-t641-report.json'
 
-HEAD_W, HEAD_H = 720, 180
+HEAD_W, HEAD_H = 960, 240
+BASE_REV = '55bc82c'  # main перед Т.641: атлас base-rooms 3 × 3 (Т.257)
+OLD_SIZE = (642, 297)  # 3 × 3 клітинки 214 × 99
 HEAD_ORDER = ['lab', 'forge', 'boiler', 'alchemy', 'infirmary', 'barracks', 'sensor', 'post', 'range', 'generator']
 OLD_CELLS = 9  # клітинки атласа Т.257
 
@@ -64,10 +69,11 @@ def main() -> int:
     rooms = sheet_rooms(SRC / 't641-rooms.jpg')
     if len(rooms) != 4:
         errors.append(f't641-rooms.jpg: приміщень {len(rooms)}, а не 4')
-    old = Image.open(ROOMS_OUT).convert('RGB')
+    blob = subprocess.run(['git', 'show', f'{BASE_REV}:assets/base-rooms.webp'], cwd=ROOT, capture_output=True, check=True).stdout
+    old = Image.open(io.BytesIO(blob)).convert('RGB')
     cell_w, cell_h = old.size[0] // 3, old.size[1] // 3
-    if old.size != (cell_w * 3, cell_h * 3) or old.size[1] // cell_h != 3:
-        errors.append(f'атлас base-rooms {old.size} — не 3 × 3 (уже перетворено?): сирець — git show <до Т.641>:assets/base-rooms.webp')
+    if old.size != OLD_SIZE:
+        errors.append(f'атлас base-rooms {BASE_REV} {old.size} — не {OLD_SIZE}')
     if errors:
         print('\n'.join(errors))
         return 1
@@ -79,7 +85,7 @@ def main() -> int:
     scaffold = old.crop((2 * cell_w, 2 * cell_h, 3 * cell_w, 3 * cell_h))
     for i, im in enumerate([rooms[0][1].resize((cell_w, cell_h), Image.LANCZOS), rooms[1][1].resize((cell_w, cell_h), Image.LANCZOS), scaffold]):
         atlas.paste(im, (i * cell_w, 3 * cell_h))
-    strip.save(HEADS_OUT, 'WEBP', quality=80, method=6)
+    strip.save(HEADS_OUT, 'WEBP', quality=74, method=6)
     atlas.save(ROOMS_OUT, 'WEBP', quality=85, method=6)
     report = {
         'head': [HEAD_W, HEAD_H],

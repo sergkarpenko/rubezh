@@ -97,7 +97,7 @@ export function roomCellPos(cell: number): string {
 }
 
 // п66.4 (Т.641): шапки-картини приміщень — стовпчик assets/base-heads.webp (4 : 1), порядок = HEAD_KINDS
-const HEAD_KINDS: readonly RoomKind[] = [
+export const HEAD_KINDS: readonly RoomKind[] = [
   'lab',
   'forge',
   'boiler',
