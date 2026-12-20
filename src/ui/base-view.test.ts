@@ -2,6 +2,7 @@
 // src/ui/base-view.test.ts — п25.3 (ADR-0209): картина бази, місця, картки, «Місто · База», вкладка «Вузол».
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import reportRaw from '../../scripts/assets/base-t257-report.json?raw';
+import headsRaw from '../../scripts/assets/p66-t641-report.json?raw';
 import { createParty, type Party } from '../core/save';
 import { BASE_PLACES, BUILD_KINDS, BUILD_TICKS, ROOMS, baseTick, buildPrice } from '../core/base';
 import {
@@ -9,6 +10,7 @@ import {
   BASE_BG_W,
   BASE_DOCK_RECT,
   BASE_PLACE_RECTS,
+  HEAD_KINDS,
   ROOM_CELLS,
   buildLeftText,
   createBaseView,
@@ -56,13 +58,16 @@ beforeEach(() => {
 });
 
 describe('п25.3: геометрія — зі звіту конвертера', () => {
-  it('тло, 12 місць і док збігаються з scripts/assets/base-t257-report.json; клітинки атласа — 3 × 3 без повторів', () => {
+  it('тло, 12 місць і док збігаються з scripts/assets/base-t257-report.json; клітинки атласа — 3 × 4 без повторів (Т.641)', () => {
     const r = JSON.parse(reportRaw) as { bg: number[]; places: number[][]; dock: number[] };
     expect([BASE_BG_W, BASE_BG_H]).toEqual(r.bg);
     expect(BASE_PLACE_RECTS.map((p) => [...p])).toEqual(r.places);
     expect([...BASE_DOCK_RECT]).toEqual(r.dock);
     expect(BASE_PLACE_RECTS).toHaveLength(BASE_PLACES);
-    expect(new Set(Object.values(ROOM_CELLS)).size).toBe(9);
+    expect(new Set(Object.values(ROOM_CELLS)).size).toBe(11);
+    // п66.4 (Т.641): порядок шапок у base-heads.webp — як у конвертері (звіт), по одній на кожен вид
+    expect(Object.keys((JSON.parse(headsRaw) as { heads: Record<string, unknown> }).heads)).toEqual([...HEAD_KINDS]);
+    expect(new Set(HEAD_KINDS)).toEqual(new Set(Object.keys(ROOM_CELLS).filter((k) => k !== 'scaffold')));
     // місця — в межах тла, рядами поверхів зліва направо
     for (const [x, y, w, h] of BASE_PLACE_RECTS) expect(x + w <= BASE_BG_W && y + h <= BASE_BG_H).toBe(true);
     expect(BASE_PLACE_RECTS[1][0]).toBeGreaterThan(BASE_PLACE_RECTS[0][0]);
@@ -126,6 +131,8 @@ describe('п25.3: картина — місця й картки', () => {
     expect(party.base.build).toMatchObject({ place: 6, kind: 'boiler', level: 1, ticksLeft: BUILD_TICKS });
     expect(q('#bv-place-6').getAttribute('aria-label')).toBe('Місце 7: Будується: Котельня I · 24 год');
     expect(q('#bv-card').textContent).toContain('Готове через 24 год');
+    // будівництво нового — у шапці клітинка риштування атласа (Т.641), а не шапка-картина
+    expect(q('#bv-card .bv-head-pic > i:not(.head)').style.backgroundPosition).toBe('100% 66.667%');
     // інше вільне місце — причина «одне за раз» одним рядком, плитки вимкнені
     v.select(7);
     expect(q('#bv-card .btn-why').textContent).toBe('Уже йде будівництво «Котельня» — одне за раз');
@@ -165,6 +172,8 @@ describe('п25.3: картина — місця й картки', () => {
     );
     expect(q('#bv-upgrade .bv-btn-s').textContent).toBe('турель у штурмі вузла, 20 HP');
     expect(q('#bv-card .bv-card-head.pic .bv-head-pic')).not.toBeNull();
+    // п66.4 (Т.641): шапка — картина Gemini з base-heads.webp, «Оборонний пост» — восьма з десяти
+    expect(q('#bv-card .bv-head-pic > i.head').style.backgroundPosition).toBe('0px 77.778%');
     const steps = [...document.querySelectorAll<HTMLElement>('#bv-card .bv-ladder > li')];
     expect(steps.map((s) => s.textContent)).toEqual(['I12 HP', 'II16 HP', 'III20 HP']);
     expect(steps.map((s) => s.className)).toEqual(['done', 'cur', 'next']);
