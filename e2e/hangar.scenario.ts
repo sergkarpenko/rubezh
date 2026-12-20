@@ -23,11 +23,18 @@ function watchErrors(page: Page): string[] {
 }
 
 // Нова партія, тіки до зонда в повітрі (≤ 200), три перехоплювачі сейвом (#1047: count — менше, щоб був порожній слот)
-async function hangarParty(page: Page, count = 3, systems: readonly (string | undefined)[] = []): Promise<void> {
-  await page.addInitScript(() => {
+// п67.5: lang — мова гри (як у base-growth.scenario.ts), store — склад модулів понад гарматний і плити
+async function hangarParty(
+  page: Page,
+  count = 3,
+  systems: readonly (string | undefined)[] = [],
+  opts: { lang?: string; store?: Readonly<Record<string, number>> } = {}
+): Promise<void> {
+  await page.addInitScript((lang) => {
     localStorage.setItem('rubezh.settings.story', 'off');
     localStorage.setItem('rubezh.settings.tutorial', 'off');
-  });
+    if (lang !== undefined) localStorage.setItem('rubezh.settings.lang', lang);
+  }, opts.lang);
   await page.goto('./');
   const helpClose = page.locator('#btn-help-close');
   if (await helpClose.isVisible()) await helpClose.click();
@@ -56,6 +63,7 @@ async function hangarParty(page: Page, count = 3, systems: readonly (string | un
     .map((f, i) => (systems[i] === undefined ? f : { ...f, system: systems[i] }));
   raw.state.workshop.store['gun-module'] = 1;
   raw.state.workshop.store['armor-plates'] = 1; // п59.3: кнопка «Плити» в кожній картці; на пошкодженій №2 — з причиною
+  Object.assign(raw.state.workshop.store, opts.store);
   await page.evaluate((data) => {
     localStorage.setItem('rubezh.save.1', data);
     (document.getElementById('btn-load-1') as HTMLButtonElement).click();
@@ -311,5 +319,83 @@ for (const win of [
       await expect(page.locator('#btn-order-interceptor')).toBeVisible();
       expect(errors).toEqual([]);
     });
+  });
+}
+
+// п67.5 (Т.650, ADR-0329): гейти значків слота «система» в картці «Ангара» пальцем — 4 вікна × uk / en / de. На складі щогла
+// й форсаж по одному; №1 («Шпилі», у радарі) — слот вільний, обидва значки «+» і рядок «щогла нічого не додає»; №2 (пошкоджена)
+// — з форсажем: значок увімкнений, щогла вимкнена з причиною «Зніміть «Форсаж»…» у підказці. Значки — 44 px, у межах картки,
+// без прокрутки вбік; підписи — мовою гри; тап ставить щоглу, і форсаж на №1 вимикається з причиною зайнятого слота.
+const SYSTEM_TEXTS = {
+  uk: {
+    install: 'Поставити модуль «Сенсорна щогла»',
+    remove: 'Зняти модуль «Форсаж»',
+    useless: 'Тут щогла нічого не додає: ангар у зоні радара',
+    busyAfterburner: 'Зніміть «Форсаж», щоб поставити «Сенсорну щоглу»',
+    busyMast: 'Зніміть «Сенсорну щоглу», щоб поставити «Форсаж»',
+  },
+  en: {
+    install: 'Fit the “Sensor Mast” module',
+    remove: 'Remove the “Afterburner” module',
+    useless: 'Useless here: the hangar is inside radar range',
+    busyAfterburner: 'Remove the “Afterburner” to fit the “Sensor Mast”',
+    busyMast: 'Remove the “Sensor Mast” to fit the “Afterburner”',
+  },
+  de: {
+    install: 'Modul „Sensormast“ einbauen',
+    remove: 'Modul „Nachbrenner“ ausbauen',
+    useless: 'Hier nutzlos: Hangar liegt im Radarbereich',
+    busyAfterburner: 'Bauen Sie den „Nachbrenner“ aus, um den „Sensormast“ einzubauen',
+    busyMast: 'Bauen Sie den „Sensormast“ aus, um den „Nachbrenner“ einzubauen',
+  },
+} as const;
+
+for (const win of [
+  { width: 834, height: 1194, isMobile: false },
+  { width: 375, height: 667, isMobile: true },
+  { width: 568, height: 320, isMobile: true },
+  { width: 320, height: 568, isMobile: true },
+] as const) {
+  test.describe('п67.5: значки «система» пальцем ' + win.width + ' × ' + win.height, () => {
+    test.use({ hasTouch: true, isMobile: win.isMobile, viewport: { width: win.width, height: win.height } });
+    for (const lang of ['uk', 'en', 'de'] as const) {
+      test(`п67.5: щогла й форсаж у «Ангарі» — ${lang}, ${win.width} × ${win.height}`, async ({ page }) => {
+        const errors = watchErrors(page);
+        const label = `${lang} ${win.width} × ${win.height}`;
+        const tx = SYSTEM_TEXTS[lang];
+        await hangarParty(page, 3, [undefined, 'afterburner'], { lang, store: { 'sensor-mast': 1, afterburner: 1 } });
+        await page.locator('#geo-tab-map').tap();
+        const mast = page.locator('#fighter-card-1 #btn-mast-install');
+        await expect(mast).toHaveAttribute('aria-label', tx.install);
+        await expect(mast).toBeEnabled();
+        await expect(page.locator('#fighter-card-1 #btn-afterburner-install')).toBeEnabled();
+        await expect(page.locator('#fighter-card-1 .btn-why')).toContainText([tx.useless]);
+        const on = page.locator('#fighter-card-2 #btn-afterburner-remove-2');
+        await expect(on).toHaveAttribute('aria-pressed', 'true');
+        await expect(on).toHaveAttribute('aria-label', tx.remove);
+        await expect(page.locator('#fighter-card-2 #btn-mast-install-2')).toBeDisabled();
+        await expect(page.locator('#fighter-card-2 #btn-mast-install-2')).toHaveAttribute('title', tx.busyAfterburner);
+        for (const id of [1, 2]) {
+          const box = await rect(page, '#fighter-card-' + id);
+          const icons = await page
+            .locator(`#fighter-card-${id} .fc-mod`)
+            .evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().toJSON() as DOMRect));
+          expect(icons.length, `${label}: значки №${id}`).toBeGreaterThanOrEqual(2);
+          for (const r of icons) {
+            expect(r.height, `${label}: значок №${id} — ціль дотику`).toBeGreaterThanOrEqual(44);
+            expect(r.left, `${label}: значок №${id} у картці`).toBeGreaterThanOrEqual(box.left - 0.5);
+            expect(r.right, `${label}: значок №${id} у картці`).toBeLessThanOrEqual(box.right + 0.5);
+          }
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), label + ': без прокрутки вбік').toBe(0);
+        await mast.tap();
+        await expect(page.locator('#fighter-card-1 #btn-mast-remove')).toHaveAttribute('aria-pressed', 'true');
+        const burner = page.locator('#fighter-card-1 #btn-afterburner-install');
+        await expect(burner).toBeDisabled();
+        await expect(burner).toHaveAttribute('title', tx.busyMast);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), label + ': без прокрутки вбік').toBe(0);
+        expect(errors).toEqual([]);
+      });
+    }
   });
 }

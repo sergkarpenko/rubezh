@@ -37,9 +37,9 @@ describe('п19.6: купівля перехоплювача політикою �
   // «норма»: ціна 200, резерв найму — 3 × 100 + 50 = 350 → купівля від 550 кредитів.
   // п23.2 (ADR-0193): довіра 100 — бонуси «Порт» (ціна ×0,8 → 160), «Нетрі» (найм ×0,8 → 80, резерв 290)
   // і «Промзона» (тіки ×0,75 → 36): купівля від 450 кредитів.
-  it('політика кампанії тримає два перехоплювачі; без поля — не купує', () => {
-    expect(CAMPAIGN_INTERCEPTORS).toBe(2);
-    expect(CAMPAIGN_POLICY.interceptorsUpTo).toBe(2);
+  it('політика кампанії тримає три перехоплювачі (п67.5, ADR-0329 п. 6); без поля — не купує', () => {
+    expect(CAMPAIGN_INTERCEPTORS).toBe(3);
+    expect(CAMPAIGN_POLICY.interceptorsUpTo).toBe(3);
     expect(DEFAULT_PARTY_POLICY.interceptorsUpTo).toBeUndefined();
     const p = createParty(42, 'норма');
     p.econ.money = 5000;
@@ -87,11 +87,11 @@ describe('п19.6: купівля перехоплювача політикою �
     partyBotFleetStep(p, CAMPAIGN_POLICY);
     p.workshop.queue = [];
     addFighter(p.intercept, p.geo, 'west'); // уже два
-    partyBotFleetStep(p, CAMPAIGN_POLICY);
+    partyBotFleetStep(p, { ...CAMPAIGN_POLICY, interceptorsUpTo: 2 });
     expect(p.workshop.queue).toEqual([]);
-    partyBotFleetStep(p, { ...CAMPAIGN_POLICY, interceptorsUpTo: 3 });
+    partyBotFleetStep(p, CAMPAIGN_POLICY);
     expect(p.workshop.queue).toHaveLength(1);
-    partyBotFleetStep(p, { ...CAMPAIGN_POLICY, interceptorsUpTo: 3 }); // разом із замовленим — уже три
+    partyBotFleetStep(p, CAMPAIGN_POLICY); // разом із замовленим — уже три
     expect(p.workshop.queue).toHaveLength(1);
     p.workshop.queue = [];
     addFighter(p.intercept, p.geo, 'south'); // три — понад ліміт політика не замовляє і не кидає
@@ -102,6 +102,7 @@ describe('п19.6: купівля перехоплювача політикою �
   it('купівля — у кроці науки після предметів цеху, коли черга й далі порожня', () => {
     const p = createParty(42, 'норма');
     p.econ.money = 5000;
+    p.intercept.fighters[0].system = 'afterburner'; // п67.5: інакше першим — модуль слота «система» (предмет цеху)
     partyBotScienceStep(p, { ...CAMPAIGN_POLICY, scientistsUpTo: 0, projects: [], equip: false });
     expect(p.workshop.queue.map((o) => o.id)).toEqual(['interceptor']);
     const q = createParty(42, 'норма');
@@ -326,14 +327,15 @@ describe('п19.6: повні партії політики кампанії з �
   // п37.3 (модулі, «Гейзер», шашка бота — ADR-0273): 125 погонь, другим — 51, перемога на 72-й у першому
   // п59.2 (пілоти й бронеплити бота, ADR-0314): 106 погонь, другим — 38, збито 91, перемога на 69-й у першому
   // п66.5 («Тир» I у плані бази бота, ADR-0327): 105 погонь, другим — 37, збито 90, перемога на 68-й у першому
+  // п67.5 (третя машина, щогла й форсаж бота — ADR-0329): 107 погонь, другим — 36, збито 99, перемога — та сама 68-ма
   it('сід 10 «норма»: другий перехоплювач в ангарі «Порт», 37 погонь з 105; перемога на 68-й', () => {
     let last: Readonly<Party> | null = null;
     const r = simulateParty(10, 'норма', { policy: CAMPAIGN_POLICY, onTick: (p) => (last = p) });
-    expect([r.outcome, r.endDay, r.gateAttempts, r.launches, r.shotDown]).toEqual(['перемога', 68, 1, 105, 90]); // п66.5 — 68-ма, 105 і 90; п59.2 — 69-та, 106 і 91; п37.3 — 72-га, 125 і 83; п30.3 — 68-ма, 117 і 80; п29.11 (бот з новим спорядженням, ADR-0245) — 63-тя, 106 і 74; п29.9 (важка броня) — 63-тя, 1 спроба, 106 і 73; п29.2 — 64-та, 1 спроба, 108 і 75; п27.2 — 68-ма, 1 спроба, 113 і 78; п26.6 — 52-га, 1 спроба, 89 і 61; п26.4 — 67-ма, 1 спроба, 115 і 77; п26.2 — 71-ша, 2 спроби, 125 і 82; п25.6 — 3; п23.3 — 53-тя, 1 спроба, 89 і 61; п22.8 — 36-та, 41 і 33; п22.6 — 27-ма, 33 і 28; п22.5 (ADR-0187): 29-та, 4 спроби, 37 і 32; до п22.5 — 42-га, 1 спроба, 49 і 36
+    expect([r.outcome, r.endDay, r.gateAttempts, r.launches, r.shotDown]).toEqual(['перемога', 68, 1, 107, 99]); // п67.5 — 68-ма, 107 і 99; п66.5 — 68-ма, 105 і 90; п59.2 — 69-та, 106 і 91; п37.3 — 72-га, 125 і 83; п30.3 — 68-ма, 117 і 80; п29.11 (бот з новим спорядженням, ADR-0245) — 63-тя, 106 і 74; п29.9 (важка броня) — 63-тя, 1 спроба, 106 і 73; п29.2 — 64-та, 1 спроба, 108 і 75; п27.2 — 68-ма, 1 спроба, 113 і 78; п26.6 — 52-га, 1 спроба, 89 і 61; п26.4 — 67-ма, 1 спроба, 115 і 77; п26.2 — 71-ша, 2 спроби, 125 і 82; п25.6 — 3; п23.3 — 53-тя, 1 спроба, 89 і 61; п22.8 — 36-та, 41 і 33; п22.6 — 27-ма, 33 і 28; п22.5 (ADR-0187): 29-та, 4 спроби, 37 і 32; до п22.5 — 42-га, 1 спроба, 49 і 36
     const fin = last as unknown as Party;
-    expect(fin.intercept.fighters.map((f) => f.id + ':' + f.region)).toEqual(['1:north', '2:west']);
+    expect(fin.intercept.fighters.map((f) => f.id + ':' + f.region)).toEqual(['1:north', '2:west', '3:west']); // п67.5: третя — теж «Порт» (найнижча довіра)
     const starts = fin.intercept.log.filter((e) => e.type === 'intercept_start').map((e) => e.fighter ?? 1);
-    expect([starts.length, starts.filter((id) => id === 2).length]).toEqual([105, 37]); // п66.5: 105 і 37; п59.2: 106 і 38; п37.3: 125 і 51; п30.3: 117 і 46; п29.11: 106 і 39; п29.9: 106 і 38 (п29.2 — 108 і 40)
+    expect([starts.length, starts.filter((id) => id === 2).length]).toEqual([107, 36]); // п67.5: 107 і 36; п66.5: 105 і 37; п59.2: 106 і 38; п37.3: 125 і 51; п30.3: 117 і 46; п29.11: 106 і 39; п29.9: 106 і 38 (п29.2 — 108 і 40)
     expect(fin.intercept.fighters.every((f) => f.status !== 'бій')).toBe(true); // бій не переживає тік
   }, 30_000);
 
@@ -350,7 +352,7 @@ describe('п19.6: повні партії політики кампанії з �
     // п29.3 (привид і заклинач, ADR-0237) — 26 і 23; п29.9 (важка броня замість «Композитної», ADR-0243) — 31 і 27;
     // п29.11 (бот з новим спорядженням, ADR-0245) — 31 і 26; п30.3 (доктрина, покровитель, угоди, ADR-0248) — 32 і 26;
     // п59.2 (звання пілота й бронеплити, ADR-0314) — 30 і 30: досвідчений пілот збиває кожен перехоплений зонд;
-    // п66.5 («Тир» I у плані бази бота, ADR-0327) — 31 і 31
-    expect([a.launches, a.shotDown]).toEqual([31, 31]);
+    // п66.5 («Тир» I у плані бази бота, ADR-0327) — 31 і 31; п67.5 (форсаж на машині «Шпилів», ADR-0329) — 30 і 30
+    expect([a.launches, a.shotDown]).toEqual([30, 30]);
   }, 30_000);
 });

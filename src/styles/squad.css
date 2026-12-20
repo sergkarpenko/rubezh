@@ -123,6 +123,11 @@
   min-width: 0;
   margin-left: 2px;
 }
+/* п67.5: з трьома й більше значками (гармата, плити, модуль «система») стан стиснувся б до ≈ 26 px, і слово
+   («пошкоджений») вилазило за картку — сторінка ширшала на iPad і телефоні; тоді стан не вужчий за слово і йде новим рядком */
+.fighter-card .fc-mods:has(> .fc-mod:nth-of-type(3)) > .fc-state {
+  min-width: min-content;
+}
 .fighter-card button.fc-mod {
   position: relative;
   display: inline-grid;

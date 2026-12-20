@@ -232,7 +232,8 @@ describe('п59.2: «Бронеплити» (ADR-0314 п. 4, 17, EARS 5)', () => 
   });
 
   it('бот кампанії замовляє бронеплити і ставить їх на машину в ангарі', () => {
-    expect(CAMPAIGN_POLICY.workshopOrders.at(-1)).toBe('armor-plates');
+    // п67.5 (ADR-0329 п. 6): після плит — лише модулі слота «система»
+    expect(CAMPAIGN_POLICY.workshopOrders.slice(-3)).toEqual(['armor-plates', 'sensor-mast', 'afterburner']);
     const p = createParty(2);
     p.research.completed.push('armor');
     p.econ.money = 5000;
