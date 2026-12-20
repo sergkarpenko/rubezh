@@ -635,19 +635,10 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
     // п25.4: повна перемальовка — навчання бачить відкриту картку «Кузні» (tutorial, факт forgeShown у main.ts)
     deps.renderAll();
     if (typeof p !== 'number') return;
-    // гортання вбік: обране місце — у видимій частині картини; картка під картиною — у полі зору
-    const r = BASE_PLACE_RECTS[p];
-    const k = pic.offsetWidth / BASE_BG_W;
-    if (pans() && k > 0) {
-      const x0 = r[0] * k;
-      const x1 = (r[0] + r[2]) * k;
-      if (x0 < scroll.scrollLeft) scroll.scrollLeft = Math.floor(x0 - 8);
-      else if (x1 > scroll.scrollLeft + scroll.clientWidth) scroll.scrollLeft = Math.ceil(x1 + 8 - scroll.clientWidth);
-    }
-    const pos = getComputedStyle(card).position;
-    if (pos === 'static') revealCard();
-    // Т.268 (аудит PR #587): картка на весь екран (альбом телефона) — фокус на її «✕», а не під нею
-    else if (pos === 'fixed') document.getElementById('bv-close')?.focus({ preventScroll: true });
+    if (getComputedStyle(card).position === 'static') revealCard();
+    // Т.268 (аудит PR #587) — картка на весь екран; Т.645 (аудит PR #1107) — будь-яка: обране місце сховане чи накрите
+    // карткою, тож фокус клавіатури — на її «✕», а не на body чи під нею
+    document.getElementById('bv-close')?.focus({ preventScroll: true });
   }
 
   function render(): void {
@@ -678,11 +669,6 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
     const kind = typeof selected === 'number' ? party.base.places[selected]?.kind : undefined;
     const wide = kind !== undefined && WIDE_ROOMS.includes(kind);
     card.classList.toggle('wide', wide);
-    // п66.3: вільне місце — вісім плиток з мініатюрами; поверх картини (миша) картка — на всю ширину сцени (base-view.css)
-    card.classList.toggle(
-      'free',
-      typeof selected === 'number' && party.base.places[selected] === null && party.base.build?.place !== selected
-    );
     // Т.645 (рішення власника «А»): будь-яка картка місця — на місці картини (дотик, вузьке вікно), з мишею — поверх
     // картини на всю ширину сцени; до Т.645 так відкривались лише широкі, звичайні — під картиною чи збоку поверх неї
     view.classList.toggle('card-open', ch !== '');

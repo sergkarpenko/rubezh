@@ -270,10 +270,11 @@ describe('п25.3: картина — місця й картки', () => {
     expect(q('#bv-card').classList.contains('hidden')).toBe(true);
   });
 
-  it('повторний тап по місцю і ✕ закривають картку; будь-яка картка — на місці картини (Т.645)', () => {
+  it('✕ (і повторний вибір місця — захист select) закривають картку; будь-яка картка — на місці картини, фокус на «✕» (Т.645)', () => {
     view();
     q('#bv-place-3').click();
     expect(q('#base-view').classList.contains('card-open')).toBe(true);
+    expect(document.activeElement?.id, 'Т.645: фокус — на «✕» картки').toBe('bv-close');
     q('#bv-place-3').click();
     expect(q('#bv-card').classList.contains('hidden')).toBe(true);
     expect(q('#base-view').classList.contains('card-open')).toBe(false);
