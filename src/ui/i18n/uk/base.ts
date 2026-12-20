@@ -133,7 +133,8 @@ export const BASE_UK = {
   'base.buildNote': 'Будівництво — доба, одне за раз; кредити — одразу.',
   'base.poor': 'Бракує кредитів',
   'base.upgrade': 'Покращити до {level}',
-  'base.demolishYes': 'Знести без повернення кредитів',
+  'base.upgradeShort': '{level} · {n} кр.', // Т.644: напис кнопки поруч зі значком «Покращити»
+  'base.demolishYes': 'Знести без повернення', // Т.644 (рішення власника «Б»)
   'base.demolish': 'Знести',
   'lab.hint.researcher': 'очки потоку за рівнем (1 / 2 / 3)',
   'lab.hint.alchemist': 'варить витратники в «Алхімічній»',

@@ -302,6 +302,50 @@ body.geo-tabbed #base-view .bv-card:not(.wide) .bv-card-head.pic {
   align-items: flex-start;
   text-align: left;
 }
+/* Т.644 (рішення власника «Б»): значки кнопок картки приміщення. «Покращити» — значок перед рівнем і ціною;
+   «Знести» — червоний квадрат з кошиком праворуч (назва — aria-label і title), підтвердження — суцільна червона,
+   «Скасувати» — квадрат зі значком. Червоний — як поразка в підсумку бою (battle-result.css) */
+#base-view .bv-btn-t:has(> .bv-btn-i) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#base-view #bv-upgrade .bv-btn-t {
+  white-space: nowrap;
+}
+#base-view .bv-btn-i {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+#base-view .bv-actions button.bv-icon-btn {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+#base-view .bv-icon-btn .bv-btn-i {
+  width: 22px;
+  height: 22px;
+}
+#base-view .bv-actions button#bv-demolish {
+  margin-left: auto;
+}
+#base-view .bv-actions button.danger {
+  border-color: #ff4d6d;
+  background: rgb(255 77 109 / 0.16);
+  color: #ff4d6d;
+}
+/* суцільна — темніший червоний: білий 12 px жирний на ньому ≈ 4,6 : 1 (аудит PR #1104) */
+#base-view .bv-actions button.danger:not(.bv-icon-btn) {
+  justify-content: center;
+  border-color: #d42a4c;
+  background: #d42a4c;
+  color: #fff;
+  font-weight: 700;
+}
 /* п25.4 (ADR-0210): широка картка «Лабораторії», «Кузні» й «Алхімічної» — на десктопі поверх усієї картини
    (з #811 — і поверх перемикача «Місто · База», схованого, поки картка відкрита), дві колонки: ліворуч штат / черга, праворуч вкладки, плитки й обране; вужча за
    470 px (картка на місці картини на дотику й вузькому вікні) — одна колонка. Прокрутки немає (гейт e2e) */

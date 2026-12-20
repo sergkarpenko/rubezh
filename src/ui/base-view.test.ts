@@ -134,7 +134,14 @@ describe('п25.3: картина — місця й картки', () => {
     while (party.base.build !== null) baseTick(party.base, party.research, party.roster, party.campaign.preset);
     v.select(6);
     expect(q('#bv-place-6').getAttribute('aria-label')).toBe('Місце 7: Котельня I');
-    expect(q('#bv-upgrade .bv-btn-t').textContent).toBe('Покращити до II — ' + ROOMS.boiler.prices[1] + ' кр.');
+    // аудит PR #1104: aria-label замінює вміст кнопки — ефект наступного рівня читалка чує в ньому ж
+    expect(q('#bv-upgrade').getAttribute('aria-label')).toBe(
+      'Покращити до II — ' + ROOMS.boiler.prices[1] + ' кр., ' + q('#bv-upgrade .bv-btn-s').textContent
+    );
+    // Т.644 (рішення власника «Б»): на екрані значок, рівень і ціна; повна назва — aria-label і підказка
+    expect(q('#bv-upgrade .bv-btn-t').textContent).toBe('II · ' + ROOMS.boiler.prices[1] + ' кр.');
+    expect(q('#bv-upgrade .bv-btn-t svg.bv-btn-i')).not.toBeNull();
+    expect(q('#bv-upgrade').title).toBe('Покращити до II — ' + ROOMS.boiler.prices[1] + ' кр.');
   });
 
   it('кредитів бракує — плитка вимкнена, причина рядком над плитками; стан не змінюється', () => {
@@ -151,8 +158,10 @@ describe('п25.3: картина — місця й картки', () => {
     party.base.places[5] = { kind: 'post', level: 2 };
     const v = view();
     v.select(5);
-    expect(q('#bv-upgrade .bv-btn-t').textContent).toBe(
-      'Покращити до III — ' + buildPrice(party.base, party.research, 5, 'post', party.campaign.preset) + ' кр.'
+    expect(q('#bv-upgrade').getAttribute('aria-label')).toBe(
+      'Покращити до III — ' +
+        buildPrice(party.base, party.research, 5, 'post', party.campaign.preset) +
+        ' кр., турель у штурмі вузла, 20 HP'
     );
     expect(q('#bv-upgrade .bv-btn-s').textContent).toBe('турель у штурмі вузла, 20 HP');
     expect(q('#bv-card .bv-card-head.pic .bv-head-pic')).not.toBeNull();
@@ -182,7 +191,7 @@ describe('п25.3: картина — місця й картки', () => {
     const v = view();
     v.select(5);
     expect(document.querySelectorAll('#bv-card .bv-ladder > li')).toHaveLength(2);
-    expect(q('#bv-upgrade .bv-btn-t').textContent).toMatch(/^Покращити до II — \d+ кр\.$/);
+    expect(q('#bv-upgrade').getAttribute('aria-label')).toMatch(/^Покращити до II — \d+ кр\., /);
     v.select(6);
     expect(q('#bv-upgrade')).toBeNull();
     v.select(1);
@@ -194,7 +203,17 @@ describe('п25.3: картина — місця й картки', () => {
     party.base.places[5] = { kind: 'post', level: 1 };
     const v = view();
     v.select(5);
+    // Т.644 (рішення власника «Б»): «Знести» і «Скасувати» — значки без слова, назва в aria-label і title; підтвердження червоне
+    expect(q('#bv-demolish').textContent).toBe('');
+    expect(q('#bv-demolish').getAttribute('aria-label')).toBe('Знести');
+    expect(q('#bv-demolish').title).toBe('Знести');
+    expect(q('#bv-demolish').classList.contains('danger')).toBe(true);
+    expect(q('#bv-demolish svg.bv-btn-i')).not.toBeNull();
     q('#bv-demolish').click();
+    expect(q('#bv-demolish-yes').textContent).toBe('Знести без повернення');
+    expect(q('#bv-demolish-yes').classList.contains('danger')).toBe(true);
+    expect(q('#bv-demolish-no').getAttribute('aria-label')).toBe('Скасувати');
+    expect(q('#bv-demolish-no').textContent).toBe('');
     q('#bv-demolish-no').click();
     expect(party.base.places[5]).not.toBeNull();
     q('#bv-demolish').click();
@@ -223,7 +242,8 @@ describe('п25.3: картина — місця й картки', () => {
     expect(q('#bv-upgrade').disabled).toBe(true);
     expect(q('#bv-card .bv-card-head ~ .btn-why').textContent).toBe('Бракує кредитів');
     expect(q('#bv-card .bv-card-head ~ .btn-why').classList.contains('poor')).toBe(true);
-    expect(q('#bv-upgrade .bv-btn-t').textContent).toMatch(/^Покращити до II — \d+ кр\.$/);
+    expect(q('#bv-upgrade').getAttribute('aria-label')).toMatch(/^Покращити до II — \d+ кр\.$/);
+    expect(q('#bv-upgrade').title).toBe('Бракує кредитів'); // аудит PR #1104: підказка вимкненої — причина, не назва
     view().select(1);
     expect(q('#bv-card').dataset.room).toBe('forge');
     expect(q('#bv-demolish')).toBeNull();

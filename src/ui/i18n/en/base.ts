@@ -133,6 +133,7 @@ export const BASE_EN: Dict<typeof BASE_UK> = {
   'base.buildNote': 'Construction takes a day, one at a time; credits are paid at once.',
   'base.poor': 'Not enough credits',
   'base.upgrade': 'Upgrade to {level}',
+  'base.upgradeShort': '{level} · {n} cr.', // Т.644: напис кнопки поруч зі значком «Покращити»
   'base.demolishYes': 'Demolish without refund',
   'base.demolish': 'Demolish',
   'lab.hint.researcher': 'flow points per level (1 / 2 / 3)',
