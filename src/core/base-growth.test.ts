@@ -25,10 +25,10 @@ import {
 } from './base';
 import { settleCareer, newCareer } from './career';
 import { createEconomy, economyTick, type EconomyState } from './economy';
-import { advanceTime, createGeoGame } from './geo';
+import { advanceTime, createGeoGame, geoDay } from './geo';
 import { makeSoldier } from './mission';
 import { createResearch, LEVEL_THRESHOLDS } from './research';
-import { DEFAULT_PARTY_POLICY, partyBotModuleStep, simulateParty } from './party-bot';
+import { CAMPAIGN_POLICY, DEFAULT_PARTY_POLICY, partyBotModuleStep, simulateParty } from './party-bot';
 import { createParty, deserializeParty, serializeParty } from './save';
 import { createRoster } from './squad';
 import { brewItem, brewPortions, createWorkshop, workshopTick } from './workshop';
@@ -140,6 +140,27 @@ describe('п66.2: «Тир» (ADR-0327 п. 2)', () => {
     expect(c.xp).toBe(5);
     expect(settleCareer(s, c)).toBe(0); // без «Тиру» — як раніше
     expect(c.xp).toBe(6);
+  });
+});
+
+describe('п66.5: бот кампанії і нові приміщення (ADR-0327 п. 4)', () => {
+  it('будує «Тир» I після своїх чотирьох приміщень; «Тир» II, «Генератор» і рівень III — ні', () => {
+    let last: Readonly<ReturnType<typeof createParty>> | undefined;
+    let rangeDay: number | undefined;
+    const r = simulateParty(1, 'норма', {
+      policy: CAMPAIGN_POLICY,
+      incidents: true,
+      onTick: (p) => {
+        last = p;
+        if (rangeDay === undefined && p.base.places.some((x) => x?.kind === 'range')) rangeDay = geoDay(p.geo);
+      },
+    });
+    expect(r.outcome).toBe('перемога');
+    const rooms = last!.base.places.filter((x) => x !== null);
+    expect(rooms.filter((x) => x.kind === 'range')).toEqual([{ kind: 'range', level: 1 }]);
+    expect(rooms.some((x) => x.kind === 'generator' || x.level > 2)).toBe(false);
+    for (const kind of ['post', 'alchemy', 'infirmary', 'barracks'] as const) expect(rooms.some((x) => x.kind === kind)).toBe(true);
+    expect(rangeDay).toBeLessThan(r.endDay);
   });
 });
 
