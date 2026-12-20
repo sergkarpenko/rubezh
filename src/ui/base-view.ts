@@ -325,6 +325,11 @@ interface CardButton {
 // whyRow — рядок причини під кнопкою (у плитках вільного місця — один спільний рядок над ними)
 function buttonHtml(b: CardButton, busy: boolean, whyRow = true): string {
   const off = busy || b.why !== null;
+  // аудит PR #1104: кнопка лише зі значком — назва обов'язкова (інакше читалка її не назве)
+  if (b.text === '' && (b.icon === undefined || b.label === undefined))
+    throw new Error('buttonHtml: icon-only button without label: ' + b.id);
+  // aria-label замінює вміст кнопки — підрядок ефекту (sub) читалка чує в ньому ж
+  const aria = b.label === undefined ? undefined : b.sub === undefined ? b.label : b.label + ', ' + b.sub;
   return (
     '<button type="button" id="' +
     b.id +
@@ -332,12 +337,12 @@ function buttonHtml(b: CardButton, busy: boolean, whyRow = true): string {
     (b.cls ?? '') +
     '"' +
     (off ? ' disabled' : '') +
-    (b.label !== undefined ? ' aria-label="' + esc(b.label) + '"' : '') +
+    (aria !== undefined ? ' aria-label="' + esc(aria) + '"' : '') +
     ((b.why ?? b.title ?? b.label) !== undefined ? ' title="' + esc((b.why ?? b.title ?? b.label)!) + '"' : '') +
     '>' +
     (b.pic !== undefined ? '<span class="bv-tile-pic" aria-hidden="true" style="' + spriteStyle(b.pic) + '"></span>' : '') +
-    (b.text === ''
-      ? iconSvgHtml(b.icon!, 'bv-btn-i')
+    (b.text === '' && b.icon !== undefined
+      ? iconSvgHtml(b.icon, 'bv-btn-i')
       : '<span class="bv-btn-t">' + (b.icon !== undefined ? iconSvgHtml(b.icon, 'bv-btn-i') : '') + esc(b.text) + '</span>') +
     (b.sub !== undefined ? '<span class="bv-btn-s">' + esc(b.sub) + '</span>' : '') +
     '</button>' +

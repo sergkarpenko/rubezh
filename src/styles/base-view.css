@@ -338,8 +338,11 @@ body.geo-tabbed #base-view .bv-card:not(.wide) .bv-card-head.pic {
   background: rgb(255 77 109 / 0.16);
   color: #ff4d6d;
 }
+/* суцільна — темніший червоний: білий 12 px жирний на ньому ≈ 4,6 : 1 (аудит PR #1104) */
 #base-view .bv-actions button.danger:not(.bv-icon-btn) {
-  background: #ff4d6d;
+  justify-content: center;
+  border-color: #d42a4c;
+  background: #d42a4c;
   color: #fff;
   font-weight: 700;
 }
