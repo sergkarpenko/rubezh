@@ -129,6 +129,16 @@
 #air-field #air-ship.hurt {
   background-position: 100% 0;
 }
+/* #1121: аркуш fighter-systems 2 × 2 — рядок 0 щогла, рядок 1 форсаж; стовпці — готовий і пошкоджений */
+#air-field #air-ship:is(.sys-mast, .sys-afterburner) {
+  background-size: 200% 200%;
+}
+#air-field #air-ship.sys-afterburner {
+  background-position-y: 100%;
+}
+#air-field #air-ship.hurt.sys-afterburner {
+  background-position: 100% 100%; /* пошкоджена з форсажем — не залежно від порядку правил (аудит PR #1124) */
+}
 #air-field #air-probe-pic {
   background-size: 600% 100%;
   transform: scale(var(--air-s));

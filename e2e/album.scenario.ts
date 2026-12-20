@@ -226,6 +226,30 @@ for (const win of ALBUMS) {
                 ];
               });
               expect(hits, `${base}: рядок обраного техноманта налазить на`).toEqual([]);
+              // #1110 (аудит PR #1124): «Покращити» («Будується») 44 px — без прокрутки з будь-яким протоколом
+              // усіх вкладок (довгий ефект, час із трофеями), а не лише з обраним за замовчуванням
+              if (state.includes('«Покращити»') || state.endsWith('«Будується»')) {
+                const overs = await card.evaluate((c) => {
+                  const out: string[] = [];
+                  const tabs = [...c.querySelectorAll<HTMLElement>('.rc-tabs > button')].map((b) => b.id);
+                  const tab0 = c.querySelector<HTMLElement>('.rc-tabs > button.active')?.id ?? tabs[0];
+                  const pick0 = c.querySelector<HTMLElement>('.rc-tiles > .rc-tile.sel')?.id;
+                  for (const tab of tabs) {
+                    document.getElementById(tab)!.click();
+                    const tiles = [...document.querySelectorAll<HTMLElement>('#bv-card .rc-tiles > .rc-tile')].map((e) => e.id);
+                    for (const id of tiles) {
+                      document.getElementById(id)!.click();
+                      const box = document.getElementById('bv-card')!;
+                      if (box.scrollHeight > box.clientHeight) out.push(id + ' +' + (box.scrollHeight - box.clientHeight));
+                    }
+                  }
+                  // обрані вкладка й протокол — як до перебору (наступні стани перевіряються з тими самими)
+                  document.getElementById(tab0)!.click();
+                  if (pick0 !== undefined) document.getElementById(pick0)!.click();
+                  return out;
+                });
+                expect(overs, `${base}: прокрутка картки з протоколом`).toEqual([]);
+              }
             }
           }
           // п65.3 (ADR-0325), Т.636: «Кузня» — вкладки «Спорядження» і «Перехоплювач»
