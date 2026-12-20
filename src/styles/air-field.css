@@ -51,6 +51,12 @@
   gap: 8px;
   min-height: 0;
 }
+/* #1125: --air-k зареєстровано числом, тож переходить плавно — машина й початок її трасера їдуть разом */
+@property --air-k {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
 /* сцена: зонд праворуч стоїть, машина ліворуч підходить на відстань останнього раунду (ADR-0322 п. 3, ADR-0330) */
 #air-stage {
   position: relative;
@@ -60,6 +66,7 @@
   background: rgb(var(--nk-13));
   /* зонд стоїть праворуч (--air-r); машина — від лівого краю (k = 1) до картки зонда (k = 0); картки завширшки --air-w */
   --air-k: 1;
+  transition: --air-k 0.3s ease;
   --air-w: 170px;
   --air-r: max(8px, 19% - var(--air-w) / 2);
   --air-s: 0.72; /* зонд на «далекій» менший — глибина */
@@ -113,7 +120,6 @@
 }
 #air-field .air-me {
   left: var(--air-l);
-  transition: left 0.3s ease;
 }
 #air-field .air-it {
   right: var(--air-r);
@@ -379,7 +385,7 @@
   animation: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  #air-field .air-me,
+  #air-stage,
   #air-field #air-probe-pic {
     transition: none;
   }
