@@ -375,13 +375,19 @@ export function drawSensorFrame(
   at: { x: number; y: number },
   range: number,
   cell: number,
-  ch: number
+  ch: number,
+  cw?: number
 ): void {
   ctx.setLineDash([3, 4]);
   ctx.strokeStyle = pal.sensorFrame;
   const y0 = Math.max(0, (at.y - range) * cell);
   const y1 = Math.min(ch, (at.y + range + 1) * cell);
-  ctx.strokeRect((at.x - range) * cell, y0, (2 * range + 1) * cell, y1 - y0);
+  const x0 = (at.x - range) * cell;
+  const w = (2 * range + 1) * cell;
+  ctx.strokeRect(x0, y0, w, y1 - y0);
+  // п67.3: світ замкнений по X (chebyshevWrap) — рамка, що виходить за край канви, продовжується з другого краю
+  if (cw !== undefined && x0 < 0) ctx.strokeRect(x0 + cw, y0, w, y1 - y0);
+  if (cw !== undefined && x0 + w > cw) ctx.strokeRect(x0 - cw, y0, w, y1 - y0);
   ctx.setLineDash([]);
 }
 

@@ -24,7 +24,7 @@ import { el } from './dom';
 import { t } from './i18n';
 import { rangeName } from './fighter-texts';
 import { probeKindText, callsignText } from './core-names';
-import { pilotBustHtml, pilotStarsText, platesIconHtml } from './pilot';
+import { pilotBustHtml, pilotStarsText, platesIconHtml, systemIconHtml } from './pilot';
 import { itemIconHtml } from './item-icon';
 import { hpColor } from './panels';
 import { airSkySvg } from './air-sky';
@@ -52,6 +52,7 @@ export interface AirFieldView {
   rank: number;
   gun: boolean; // встановлені модулі — значками, як у «Ангарі»
   plates: boolean;
+  system: 'sensor-mast' | 'afterburner' | null; // п67.3: модуль слота «система» — значком поруч
   fighterHp: number;
   fighterMax: number;
   probeId: string;
@@ -115,6 +116,7 @@ export function airFieldView(p: Party, id: number): AirFieldView | null {
     rank,
     gun: f.gunModule === true,
     plates: f.armorPlates === true,
+    system: f.system === 'mast' ? 'sensor-mast' : f.system === 'afterburner' ? 'afterburner' : null,
     fighterHp: f.hp,
     fighterMax: fighterMaxHp(f),
     probeId,
@@ -239,7 +241,10 @@ export function createAirField(deps: AirFieldDeps): AirField {
     const f = p.intercept.fighters.find((x) => x.id === v.fighterId);
     el('air-bust').innerHTML = f === undefined ? '' : pilotBustHtml(f, 28, 'air-cp-');
     hpBar(el('air-fighter-hp'), v.fighterHp, v.fighterMax, FIGHTER_MAX_HP, 'HP ' + v.fighterHp + '/' + v.fighterMax);
-    el('air-mods').innerHTML = (v.gun ? itemIconHtml('gun-module', 20) : '') + (v.plates ? platesIconHtml(20, false) : ''); // з назвою для читалок
+    el('air-mods').innerHTML =
+      (v.gun ? itemIconHtml('gun-module', 20) : '') +
+      (v.plates ? platesIconHtml(20, false) : '') +
+      (v.system !== null ? systemIconHtml(v.system, 20, false) : ''); // з назвою для читалок
     const probe = el('air-probe-pic');
     probe.classList.toggle('hidden', v.probeKind === null);
     probe.style.backgroundImage = 'url("' + geoIconsUrl + '")';

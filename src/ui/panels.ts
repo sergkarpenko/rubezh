@@ -10,7 +10,7 @@ import { dayLevel, paintDaylight } from './daylight';
 import { hireCutPct, sensorRadar } from '../core/base';
 import { gateKeyDone, gateOpen } from '../core/assault';
 import { heartOpen } from '../core/second-goal';
-import { SENSOR_RANGE, TICK_MINUTES, WORLD_W, chebyshevWrap, detectedProbes, geoDay, missionTargets, type Probe } from '../core/geo';
+import { TICK_MINUTES, WORLD_W, chebyshevWrap, detectedProbes, sensorRange, geoDay, missionTargets, type Probe } from '../core/geo';
 import {
   fighterMaxHp,
   ARMOR_PLATES_HP,
@@ -21,6 +21,7 @@ import {
   assignFighter,
   startIntercept,
   hangarPos,
+  hangarSensors,
   fighterInBattle,
   repairRisksBankruptcy,
   startRepair,
@@ -49,6 +50,11 @@ import {
   installGunModule,
   removeArmorPlates,
   removeGunModule,
+  installSystem,
+  removeSystem,
+  isSystemItem,
+  type FighterItemId,
+  type SystemItemId,
   interceptorCount,
   type SoldierEquipment,
   type SoldierItemId,
@@ -83,7 +89,7 @@ import { GCELL } from './grid';
 import { geoEventText, type LogCat } from './journal';
 import { renderEndScreens, renderGoalPanel, renderThreatChip } from './campaign-panel';
 import { hoursText, probeNo, regionName, ticksText } from './text';
-import { hangarGain, isReserve } from './hangar-hint';
+import { hangarGain, isReserve, mastUseless } from './hangar-hint';
 import { t } from './i18n';
 import { errorText } from './rule-text';
 import { fighterBtnId, fighterStatus, fighterWhere } from './fighter-texts';
@@ -92,6 +98,17 @@ import { REGION_BREATH_TRUST, type AmbientGeoLights, type AmbientGeoScene, type 
 // п20.5: ширина іконки зброї в ростері, CSS px (42 × 14)
 export const ROSTER_WEAPON_W = 42;
 // п44.4 (Т.438, ADR-0284): картинка предмета на кнопці спорядження ростера, CSS px (аркуш item-icons.png)
+// п59.3, п67.3 (ADR-0329): значки модулів картки «Ангара» — порядок, основа id кнопки, вид слота «система»
+const MODULE_IDS: readonly FighterItemId[] = ['gun-module', 'armor-plates', 'sensor-mast', 'afterburner'];
+const MODULE_BTN: Readonly<Record<FighterItemId, string>> = {
+  'gun-module': 'btn-gun',
+  'armor-plates': 'btn-plates',
+  'sensor-mast': 'btn-mast',
+  afterburner: 'btn-afterburner',
+};
+const SYSTEM_KIND: Readonly<Record<SystemItemId, 'mast' | 'afterburner'>> = { 'sensor-mast': 'mast', afterburner: 'afterburner' };
+// причини лише в підказці значка, без рядка під рядом: поруч уже «пошкоджений» і «Ремонт» чи сам встановлений модуль
+const HINT_ONLY = ['rule.plates.damaged', 'rule.system.busyMast', 'rule.system.busyAfterburner'] as const;
 const ROSTER_ITEM_PX = 32; // п45.2 (Т.443): плитка М1 — сім в один ряд колонки 284 px
 // п21.4 (ADR-0178): сторона аватара (бюст у кільці) в рядку ростера, CSS px — рішення власника «Б. Більші» (40 / 32 / 32)
 export const ROSTER_AVATAR = 40;
@@ -266,9 +283,10 @@ export function createPanels(deps: PanelsDeps): Panels {
     ctx.setLineDash([]);
     // п23.6 (ADR-0197; рішення власника «Кандидати ADR-0192»): сенсор ангара з перехоплювачем — рамка
     // SENSOR_RANGE, як радар; «Шпилі» — вузол (нового покриття не дає, рамки немає)
-    for (const r of REGION_IDS) {
-      if (r === 'north' || !party.intercept.fighters.some((f) => f.region === r)) continue;
-      drawSensorFrame(ctx, hangarPos(r, party.geo), SENSOR_RANGE, GCELL, cv.height);
+    // п67.3 (ADR-0329, друга картка п. 4): рамка — за справжнім радіусом (3 зі «Сенсорною щоглою»), як у ядрі (hangarSensors)
+    for (const c of hangarSensors(party.intercept, party.geo)) {
+      if (c.x === b.x && c.y === b.y) continue; // «Шпилі» — вузол
+      drawSensorFrame(ctx, c, sensorRange(c), GCELL, cv.height, cv.width);
     }
 
     // П6.7 (ADR-0029): статичні спрайти геосцени — база і позначки НЛО (туман:
@@ -640,14 +658,16 @@ export function createPanels(deps: PanelsDeps): Panels {
   // (статус «на базі», правило ядра installGunModule/removeGunModule). п19.4: на кожен перехоплювач.
   // п59.3 (ADR-0314 п. 4, 17): ряд значків модулів — гарматний і «Бронеплити», кожен — кнопка-перемикач; причину
   // неактивності (не в ангарі, бій, кінець партії) — один раз рядком під рядом; «лише на цілій машині» (ADR-0315) — підказкою.
+  // п67.3 (ADR-0329): і модулі слота «система» — «Сенсорна щогла» і «Форсаж»; зайнятий слот — причиною в підказці значка
+  // (як «лише на цілій машині»), щогла в ангарі всередині радара — рядком «нічого не додає» (друга картка п. 2).
   function renderModules(party: Party, f: Fighter, body: HTMLElement, state: HTMLElement): void {
     const row = document.createElement('div');
     row.className = 'fc-mods';
     const whys: string[] = [];
-    for (const kind of ['gun', 'plates'] as const) {
-      const why = renderModule(party, f, row, kind);
+    for (const id of MODULE_IDS) {
+      const why = renderModule(party, f, row, id);
       // «лише на цілій машині» — підказкою значка: поруч уже «пошкоджений» і «Ремонт» (рядок не вміщався в колонку 1366 × 768)
-      if (why !== null && why !== t('rule.plates.damaged') && !whys.includes(why)) whys.push(why);
+      if (why !== null && !HINT_ONLY.some((k) => t(k) === why) && !whys.includes(why)) whys.push(why);
     }
     if (row.childElementCount === 0) {
       body.appendChild(state);
@@ -655,6 +675,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     }
     row.appendChild(state);
     body.appendChild(row);
+    if (row.querySelector('[id^="btn-mast-"]') !== null && mastUseless(party, f.region)) whys.push(t('mast.useless'));
     for (const why of whys) {
       const w = document.createElement('div');
       w.className = 'btn-why';
@@ -664,11 +685,11 @@ export function createPanels(deps: PanelsDeps): Panels {
   }
 
   // Т.78 / п39.2: модуль ставиться зі складу й знімається назад безкоштовно й одразу, лише в ангарі; п59.3 — значком.
-  function renderModule(party: Party, f: Fighter, row: HTMLElement, kind: 'gun' | 'plates'): string | null {
+  function renderModule(party: Party, f: Fighter, row: HTMLElement, id: FighterItemId): string | null {
     const many = party.intercept.fighters.length > 1;
-    const gun = kind === 'gun';
-    const on = gun ? f.gunModule === true : f.armorPlates === true;
-    const onStore = party.workshop.store[gun ? 'gun-module' : 'armor-plates'];
+    const sys = isSystemItem(id) ? SYSTEM_KIND[id] : null;
+    const on = id === 'gun-module' ? f.gunModule === true : id === 'armor-plates' ? f.armorPlates === true : f.system === sys;
+    const onStore = party.workshop.store[id];
     if (!on && onStore <= 0) return null;
     const why = deps.isGameOver()
       ? t('ops.lost')
@@ -676,35 +697,46 @@ export function createPanels(deps: PanelsDeps): Panels {
         ? t('base.inBattle')
         : f.status !== 'на базі'
           ? t('module.onlyAt', { where: fighterWhere(f.region), status: fighterStatus(f.status) })
-          : !gun && f.hp < fighterMaxHp(f)
+          : id === 'armor-plates' && f.hp < fighterMaxHp(f)
             ? t('rule.plates.damaged') // п59.3 (ADR-0315): плити — лише на цілій машині
-            : null;
+            : sys !== null && !on && f.system !== undefined
+              ? t(f.system === 'mast' ? 'rule.system.busyMast' : 'rule.system.busyAfterburner') // п67.2: один слот
+              : null;
     const b = document.createElement('button');
     b.type = 'button';
-    b.id = fighterBtnId(gun ? (on ? 'btn-gun-remove' : 'btn-gun-install') : on ? 'btn-plates-remove' : 'btn-plates-install', f);
+    b.id = fighterBtnId(MODULE_BTN[id] + (on ? '-remove' : '-install'), f);
     b.className = 'fc-mod' + (on ? ' on' : '');
-    b.innerHTML = moduleIconHtml(gun ? 'gun-module' : 'armor-plates') + (on ? '' : '<b aria-hidden="true">+</b>');
-    const remove = gun ? t('module.remove') : t('plates.remove');
-    b.setAttribute(
-      'aria-label',
-      on ? remove : gun ? t('module.installLabel', { n: GUN_MODULE_DAMAGE }) : t('plates.installLabel', { n: ARMOR_PLATES_HP })
-    );
+    b.innerHTML = moduleIconHtml(id) + (on ? '' : '<b aria-hidden="true">+</b>');
+    const item = itemText(id);
+    const label =
+      id === 'gun-module'
+        ? on
+          ? t('module.remove')
+          : t('module.installLabel', { n: GUN_MODULE_DAMAGE })
+        : id === 'armor-plates'
+          ? on
+            ? t('plates.remove')
+            : t('plates.installLabel', { n: ARMOR_PLATES_HP })
+          : t(on ? 'system.remove' : 'system.installLabel', { item });
+    b.setAttribute('aria-label', label);
     b.setAttribute('aria-pressed', String(on));
     b.disabled = why !== null;
-    b.title =
-      why ??
-      (on
-        ? gun
-          ? t('module.back')
-          : t('plates.back', { n: FIGHTER_MAX_HP })
-        : gun
-          ? t('module.install', { n: GUN_MODULE_DAMAGE, effect: gunModuleEffect(), stock: onStore })
-          : t('plates.install', { n: ARMOR_PLATES_HP, effect: itemEffect('armor-plates'), stock: onStore }));
+    const back =
+      id === 'gun-module' ? t('module.back') : id === 'armor-plates' ? t('plates.back', { n: FIGHTER_MAX_HP }) : t('system.back', { item });
+    const install =
+      id === 'gun-module'
+        ? t('module.install', { n: GUN_MODULE_DAMAGE, effect: gunModuleEffect(), stock: onStore })
+        : id === 'armor-plates'
+          ? t('plates.install', { n: ARMOR_PLATES_HP, effect: itemEffect('armor-plates'), stock: onStore })
+          : t('system.install', { item, effect: itemEffect(id), stock: onStore });
+    b.title = why ?? (on ? back : install);
     b.onclick = () => {
-      const id = many ? f.id : undefined;
+      const fid = many ? f.id : undefined;
       try {
-        if (gun) (on ? removeGunModule : installGunModule)(party.workshop, party.intercept, id);
-        else (on ? removeArmorPlates : installArmorPlates)(party.workshop, party.intercept, id);
+        if (id === 'gun-module') (on ? removeGunModule : installGunModule)(party.workshop, party.intercept, fid);
+        else if (id === 'armor-plates') (on ? removeArmorPlates : installArmorPlates)(party.workshop, party.intercept, fid);
+        else if (on) removeSystem(party.workshop, party.intercept, fid);
+        else installSystem(party.workshop, party.intercept, id, fid);
       } catch (e) {
         deps.journal('✗ ' + errorText(e), 'lose', 'base');
       }
