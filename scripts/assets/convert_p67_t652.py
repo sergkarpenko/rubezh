@@ -31,6 +31,7 @@ REPORT = Path(__file__).resolve().parent / 'p67-t652-report.json'
 CELL = 96
 ICON_FILL = 88  # як FILL у convert_items_t436.py
 CARD_FILL = 90  # як CARD_FILL у convert_p39_t395.py
+FLAME_FADE = 6  # полум'я форсажу на сирці доходить до краю аркуша — м'яке згасання альфи на лівих стовпцях кадру
 OLD_ITEMS = 15  # клітинки item-icons до п67.4
 ICON_QUAD = {'sensor-mast': 0, 'afterburner': 1}  # чверть icons.jpg: 0 — ліворуч угорі, 1 — праворуч угорі, 2, 3 — низ
 
@@ -94,6 +95,10 @@ def machines():
     report = {}
     for q, name in enumerate(('mast', 'mastHurt', 'afterburner', 'afterburnerHurt')):
         s = figure(quadrant(sheet, q), CARD_FILL)
+        if name.startswith('afterburner'):
+            s = s.copy()
+            ramp = (np.arange(1, FLAME_FADE + 1) / (FLAME_FADE + 1))[None, :]
+            s[:, :FLAME_FADE, 3] = (s[:, :FLAME_FADE, 3] * ramp).astype(np.uint8)
         r, c = q // 2, q % 2
         paste_center(out[r * CELL : (r + 1) * CELL, c * CELL : (c + 1) * CELL], s)
         report[name] = {'size': [int(s.shape[1]), int(s.shape[0])]}

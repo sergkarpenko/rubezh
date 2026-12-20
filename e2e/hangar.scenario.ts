@@ -23,7 +23,7 @@ function watchErrors(page: Page): string[] {
 }
 
 // Нова партія, тіки до зонда в повітрі (≤ 200), три перехоплювачі сейвом (#1047: count — менше, щоб був порожній слот)
-async function hangarParty(page: Page, count = 3): Promise<void> {
+async function hangarParty(page: Page, count = 3, systems: readonly (string | undefined)[] = []): Promise<void> {
   await page.addInitScript(() => {
     localStorage.setItem('rubezh.settings.story', 'off');
     localStorage.setItem('rubezh.settings.tutorial', 'off');
@@ -51,7 +51,9 @@ async function hangarParty(page: Page, count = 3): Promise<void> {
     f0,
     { ...f0, id: 2, region: 'east', hp: 2, gunModule: false },
     { ...f0, id: 3, region: 'south', gunModule: false },
-  ].slice(0, count);
+  ]
+    .slice(0, count)
+    .map((f, i) => (systems[i] === undefined ? f : { ...f, system: systems[i] }));
   raw.state.workshop.store['gun-module'] = 1;
   raw.state.workshop.store['armor-plates'] = 1; // п59.3: кнопка «Плити» в кожній картці; на пошкодженій №2 — з причиною
   await page.evaluate((data) => {
@@ -218,6 +220,33 @@ test.describe('п39.2: «Ангар» з мишею', () => {
     await expect(slot).toBeDisabled();
     expect(errors).toEqual([]);
   });
+});
+
+// п67.4 (Т.652, ADR-0329): машина з модулем слота «система» — кадр аркуша fighter-systems (192 × 192): рядок щогли / форсажу,
+// стовпець готова / пошкоджена; аркуш віддається сервером і декодується
+test('п67.4: картинка машини зі щоглою й форсажем у картці «Ангара» — кадри fighter-systems', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await hangarParty(page, 3, ['mast', 'afterburner', 'afterburner']);
+  const pics = await page.locator('#fighter .fc-pic').evaluateAll((is) =>
+    Promise.all(
+      is.map(async (i) => {
+        const cs = getComputedStyle(i);
+        const img = new Image();
+        img.src = /url\("?([^")]+)"?\)/.exec(cs.backgroundImage)![1]!;
+        await img.decode();
+        return { bg: cs.backgroundImage, pos: cs.backgroundPosition, size: cs.backgroundSize, nat: [img.naturalWidth, img.naturalHeight] };
+      })
+    )
+  );
+  for (const pic of pics) {
+    expect(pic.bg).toMatch(/fighter-systems/);
+    expect(pic.size).toBe('96px 96px');
+    expect(pic.nat).toEqual([192, 192]);
+  }
+  // №1 щогла готова, №2 форсаж пошкоджений (HP 2), №3 форсаж готовий
+  expect(pics.map((p) => p.pos)).toEqual(['0px 0px', '-48px -48px', '0px -48px']);
+  expect(errors).toEqual([]);
 });
 
 for (const win of [
