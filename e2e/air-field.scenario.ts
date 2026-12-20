@@ -107,6 +107,7 @@ for (const [name, width, height, insets] of [
     for (const range of ['далека', 'середня', 'впритул']) {
       await page.evaluate((r) => {
         const st = document.getElementById('air-stage')!;
+        st.style.transition = 'none';
         st.dataset.range = r;
         for (const e of st.querySelectorAll<HTMLElement>('.air-unit, .air-ship')) e.style.transition = 'none';
       }, range);
@@ -181,12 +182,54 @@ test('п62.5 (Т.610): після раунду — хмарка репліки �
   expect(errors).toEqual([]);
 });
 
-test('п62.3 (аудит PR #1048): «менше руху» — зонд і його картка без переходу між дистанціями', async ({ page }) => {
+test('п62.3 (аудит PR #1048): «менше руху» — машина з карткою і зонд без переходу між дистанціями', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const errors = await openField(page, null);
   const d = await page.evaluate(() =>
-    ['#air-probe-pic', '#air-field .air-it'].map((q) => getComputedStyle(document.querySelector(q)!).transitionDuration)
+    ['#air-probe-pic', '#air-stage'].map((q) => getComputedStyle(document.querySelector(q)!).transitionDuration)
   );
   expect(d).toEqual(['0s', '0s']);
   expect(errors).toEqual([]);
 });
+
+// #1125 (ADR-0330): зонд стоїть на місці, машина підходить до нього на обрану дистанцію
+for (const [width, height] of [
+  [1366, 768],
+  [375, 667],
+  [568, 320],
+] as const) {
+  test(`#1125 ${width} × ${height}: зонд стоїть, машина підходить ближче з кожною дистанцією`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const errors = await openField(page, null);
+    // рух — переходом --air-k на сцені (машина й початок її трасера разом); у зонда переходу місця немає
+    const tr = await page.evaluate(() => {
+      const cs = (q: string) => getComputedStyle(document.querySelector(q)!);
+      return {
+        stage: cs('#air-stage').transitionProperty,
+        dur: cs('#air-stage').transitionDuration,
+        it: cs('#air-field .air-it').transitionDuration,
+      };
+    });
+    expect(tr.stage).toContain('--air-k');
+    expect(tr.dur).not.toBe('0s');
+    expect(tr.it).toBe('0s');
+    const pos: { me: number; it: number }[] = [];
+    for (const range of ['далека', 'середня', 'впритул']) {
+      pos.push(
+        await page.evaluate((r) => {
+          const st = document.getElementById('air-stage')!;
+          st.style.transition = 'none';
+          st.dataset.range = r;
+          for (const e of st.querySelectorAll<HTMLElement>('.air-unit, .air-ship')) e.style.transition = 'none';
+          const x = (q: string) => document.querySelector(q)!.getBoundingClientRect().left;
+          return { me: x('#air-field .air-me'), it: x('#air-field .air-it') };
+        }, range)
+      );
+    }
+    expect(pos[1].it, 'зонд на «середній» — там само').toBeCloseTo(pos[0].it, 0);
+    expect(pos[2].it, 'зонд «впритул» — там само').toBeCloseTo(pos[0].it, 0);
+    expect(pos[1].me, 'машина на «середній» правіше, ніж на «далекій»').toBeGreaterThan(pos[0].me + 4);
+    expect(pos[2].me, 'машина «впритул» правіше, ніж на «середній»').toBeGreaterThan(pos[1].me + 4);
+    expect(errors).toEqual([]);
+  });
+}

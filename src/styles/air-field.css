@@ -51,21 +51,28 @@
   gap: 8px;
   min-height: 0;
 }
-/* сцена: машина ліворуч, зонд праворуч на відстані останнього раунду (ADR-0322 п. 3) */
+/* #1125: --air-k зареєстровано числом, тож переходить плавно — машина й початок її трасера їдуть разом */
+@property --air-k {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+/* сцена: зонд праворуч стоїть, машина ліворуч підходить на відстань останнього раунду (ADR-0322 п. 3, ADR-0330) */
 #air-stage {
   position: relative;
   height: 270px;
   border-radius: 6px;
   overflow: hidden;
   background: rgb(var(--nk-13));
-  /* машина — ліворуч (--air-l), зонд — від правого краю (k = 1) до картки машини (k = 0); картки завширшки --air-w */
+  /* зонд стоїть праворуч (--air-r); машина — від лівого краю (k = 1) до картки зонда (k = 0); картки завширшки --air-w */
   --air-k: 1;
+  transition: --air-k 0.3s ease;
   --air-w: 170px;
-  --air-l: max(8px, 19% - var(--air-w) / 2);
+  --air-r: max(8px, 19% - var(--air-w) / 2);
   --air-s: 0.72; /* зонд на «далекій» менший — глибина */
   --air-ship: clamp(56px, 14vw, 112px);
   --air-t: clamp(30px, 14%, 120px); /* верх машин; на високому полі телефона — ближче до середини неба */
-  --air-r: calc(8px + (1 - var(--air-k)) * (100% - var(--air-l) - 2 * var(--air-w) - 16px)); /* відступ зонда справа */
+  --air-l: calc(8px + (1 - var(--air-k)) * (100% - var(--air-r) - 2 * var(--air-w) - 16px)); /* відступ машини зліва */
 }
 #air-stage[data-range='середня'] {
   --air-k: 0.5;
@@ -116,7 +123,6 @@
 }
 #air-field .air-it {
   right: var(--air-r);
-  transition: right 0.3s ease;
 }
 /* машина й зонд — кадри 96 × 96: fighter-cards (готовий · пошкоджений), geo-icons (розвідник · збирач) */
 #air-field .air-ship {
@@ -389,7 +395,7 @@
   animation: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  #air-field .air-it,
+  #air-stage,
   #air-field #air-probe-pic {
     transition: none;
   }
