@@ -135,11 +135,9 @@ async function checkBuilt(page: Page, label: string, touch: boolean): Promise<vo
     expect(m.els.length, `${what}: кнопки`).toBe((up ? 1 : 0) + 1 + (touch ? 1 : 0));
     for (const e of m.els) {
       if (touch) {
-        // виняток (п45.3, ADR-0285): у широкій картці альбому телефона «Покращити» — 32 px у два рядки з причиною поруч;
-        // 44 px дає прокрутку «Лабораторії» з обраним техномантом на 10 px (album.scenario.ts) — хвіст поза п66.5
-        const min = steps === 0 && e.id === 'bv-upgrade' && (await page.evaluate(() => innerHeight)) <= 500 ? 32 : 44;
+        // #1110: і «Покращити» широкої картки в альбомі телефона — 44 px (до #1110 виняток 32 px, п45.3)
         expect(e.w, `${what}, ${e.id}: ширина`).toBeGreaterThanOrEqual(44);
-        expect(e.h, `${what}, ${e.id}: висота`).toBeGreaterThanOrEqual(min);
+        expect(e.h, `${what}, ${e.id}: висота`).toBeGreaterThanOrEqual(44);
       }
       expect(e.left, `${what}, ${e.id}: у вікні зліва`).toBeGreaterThanOrEqual(-0.5);
       expect(e.right, `${what}, ${e.id}: у вікні справа`).toBeLessThanOrEqual(m.vw + 0.5);

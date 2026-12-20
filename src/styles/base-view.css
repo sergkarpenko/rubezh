@@ -1150,7 +1150,7 @@ body.geo-tabbed #base-view .bv-card {
   }
   /* кнопка «Покращити» — нижча (32 px) і в два рядки, щоб поруч вмістилась причина */
   body.geo-tabbed #base-view .bv-card.wide .bv-card-head > #bv-upgrade {
-    min-height: 32px;
+    min-height: 44px;
     max-width: 150px;
     padding: 2px 8px;
     font-size: 12px;
@@ -1264,6 +1264,19 @@ body.geo-tabbed #base-view .bv-card {
   }
   body.geo-tabbed #base-view .bv-card.wide .rc-lab .rc-detail {
     grid-area: 7 / 1 / auto / -1;
+  }
+  /* #1110: обраний техномант і «Покращити» 44 px — «Час ≈ …» у рядку назви протоколу, праворуч (інакше картка на
+     568 × 320 прокручувалась на 10 px) */
+  body.geo-tabbed
+    #base-view
+    .bv-card.wide:has(.rc-lab):has(#bv-upgrade, #bv-upgrading):has(.rc-sec-staff > .rc-row)
+    .rc-detail
+    > :first-child {
+    grid-area: 1 / 1;
+  }
+  body.geo-tabbed #base-view .bv-card.wide:has(.rc-lab):has(#bv-upgrade, #bv-upgrading):has(.rc-sec-staff > .rc-row) .rc-detail > .meta {
+    grid-area: 1 / 1;
+    justify-self: end;
   }
   /* Т.636 (варіант А власника): «Кузня» в альбомі телефона — вкладки лише картинками в рядку заголовка, перед «✕»;
      ліворуч — черга й склад на всю висоту (повний склад — кілька рядків значків), праворуч — плитки по чотири й під ними

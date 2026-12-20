@@ -102,3 +102,36 @@ for (const [w, h, touch] of [
     });
   });
 }
+
+// #1111: зсув картини (гортання вбік у вузькому кадрі) після «✕» той самий — base-view.ts запам'ятовує його до того,
+// як картка сховає картину (display: none), і повертає після закриття, не покладаючись на рушій (Safari, WebKit)
+for (const [w, h] of [
+  [375, 667],
+  [844, 390],
+] as const) {
+  test.describe(`зсув картини після «✕» — ${w} × ${h}`, () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: w, height: h } });
+    test(`#1111: зсув картини зберігається після «✕» — ${w} × ${h}`, async ({ page }) => {
+      await openBase(page);
+      await expect(page.locator('#base-view .bv-place')).toHaveCount(12);
+      const pic = page.locator('#base-view .bv-scroll');
+      await expect(pic).toBeVisible();
+      for (const place of [2, 0]) {
+        // натиск через click() елемента — Playwright не гортає картину до місця перед натиском
+        const before = await page.evaluate((p) => {
+          const sc = document.querySelector<HTMLElement>('#base-view .bv-scroll')!;
+          sc.scrollLeft = Math.round((sc.scrollWidth - sc.clientWidth) / 3);
+          const r = { x: sc.scrollLeft, max: sc.scrollWidth - sc.clientWidth };
+          document.getElementById('bv-place-' + p)!.click();
+          return r;
+        }, place);
+        expect(before.max, 'картина гортається вбік').toBeGreaterThan(0);
+        expect(before.x).toBeGreaterThan(0);
+        await expect(pic, `місце ${place + 1}: картину сховано`).toBeHidden();
+        await page.locator('#bv-close').tap();
+        await expect(pic).toBeVisible();
+        expect(await pic.evaluate((sc) => sc.scrollLeft), `місце ${place + 1}: зсув після «✕»`).toBe(before.x);
+      }
+    });
+  });
+}

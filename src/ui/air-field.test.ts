@@ -199,6 +199,25 @@ describe('п62.2: вікно поля', () => {
     expect($('air-sky').innerHTML).not.toBe(sky);
   });
 
+  it('#1121: машина зі щоглою чи форсажем — кадр з fighter-systems (рядок модуля), значок модуля лишається', () => {
+    const f = party.intercept.fighters[0];
+    f.system = 'afterburner';
+    mount();
+    const ship = $('air-ship');
+    expect(ship.style.backgroundImage).toContain('fighter-systems');
+    expect(ship.classList.contains('sys-afterburner')).toBe(true);
+    expect(ship.classList.contains('sys-mast')).toBe(false);
+    expect($('air-mods').querySelectorAll('[role="img"]')).toHaveLength(1);
+    f.system = 'mast';
+    btn('середня').click(); // новий раунд — перемальовано
+    expect(ship.classList.contains('sys-mast')).toBe(true);
+    expect(ship.classList.contains('sys-afterburner')).toBe(false);
+    f.system = undefined;
+    btn('середня').click();
+    expect(ship.style.backgroundImage).toContain('fighter-cards');
+    expect(ship.className).not.toMatch(/sys-/);
+  });
+
   it('поки бій іде, «На мапу» не закриває; після кінця — рядок результату, і «На мапу» закриває поле', () => {
     const renderAll = vi.fn();
     const field = mount({ renderAll: () => (renderAll(), field.render()) });

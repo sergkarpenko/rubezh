@@ -226,6 +226,21 @@ for (const win of ALBUMS) {
                 ];
               });
               expect(hits, `${base}: рядок обраного техноманта налазить на`).toEqual([]);
+              // #1110: «Покращити» 44 px — «Час ≈ …» у рядку назви протоколу, не на назві й ціні
+              if (state.includes('«Покращити»') || state.endsWith('«Будується»')) {
+                const clash = await card.evaluate((c) => {
+                  const meta = c.querySelector('.rc-detail > .meta')?.getBoundingClientRect();
+                  const title = c.querySelector('.rc-detail > :first-child')!;
+                  const name = [...title.children].map((e) => e.getBoundingClientRect());
+                  const right = Math.max(...name.map((r) => r.right));
+                  const t = title.getBoundingClientRect();
+                  return meta === undefined ? null : { gap: meta.left - right, dy: Math.abs(meta.top - t.top) };
+                });
+                if (clash !== null) {
+                  expect(clash.gap, `${base}: «Час» праворуч від назви й ціни`).toBeGreaterThanOrEqual(4);
+                  expect(clash.dy, `${base}: «Час» у рядку назви`).toBeLessThanOrEqual(4);
+                }
+              }
             }
           }
           // п65.3 (ADR-0325), Т.636: «Кузня» — вкладки «Спорядження» і «Перехоплювач»
