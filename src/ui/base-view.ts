@@ -616,8 +616,10 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
     if (getComputedStyle(card).position === 'fixed') return;
     const bar = document.getElementById('topbar');
     const top = bar !== null && getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect().bottom : 0;
-    const dy = card.getBoundingClientRect().top - top - 8;
-    if (dy !== 0) window.scrollBy({ top: dy, behavior: 'instant' });
+    // Т.645 (аудит PR #1107): лише коли верх картки під шапкою чи нижче вікна — інакше сторінку не гортаємо, і після
+    // «✕» картина з перемикачем лишаються, де були
+    const y = card.getBoundingClientRect().top;
+    if (y < top || y > window.innerHeight - 120) window.scrollBy({ top: y - top - 8, behavior: 'instant' });
   }
 
   // Перемальовка рядком губила фокус клавіатури щотіку (кандидат 244 (а): підпис місця в будівництві, черга
@@ -636,8 +638,8 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
     deps.renderAll();
     if (typeof p !== 'number') return;
     if (getComputedStyle(card).position === 'static') revealCard();
-    // Т.268 (аудит PR #587) — картка на весь екран; Т.645 (аудит PR #1107) — будь-яка: обране місце сховане чи накрите
-    // карткою, тож фокус клавіатури — на її «✕», а не на body чи під нею
+    // Т.268 (аудит PR #587) — картка на весь екран; Т.645 (аудит PR #1107) — будь-яка: обране місце сховане (дотик) чи
+    // може бути під карткою (миша), тож фокус клавіатури — на її «✕», а не на body чи під нею
     document.getElementById('bv-close')?.focus({ preventScroll: true });
   }
 

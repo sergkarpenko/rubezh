@@ -3169,13 +3169,15 @@ for (const win of TOUCH_WINDOWS) {
       await expect(page.locator('#tut-card')).toHaveAttribute('data-tut', 'tut-adv-lab');
       await page.locator('#btn-tut-ok').tap();
       // п25.3 (ADR-0209): картина бази — вкладка «Вузол» (до 1100 px) чи перемикач «Місто · База»; місця, док і
-      // картка вільного місця — цілі 44 (iPad в альбомі — кадр поверхів, телефон — гортання вбік), без прокрутки вбік
+      // картка вільного місця — цілі 44 (iPad в альбомі — кадр поверхів, телефон — гортання вбік), без прокрутки вбік.
+      // Т.645 (ADR-0328): картка ховає картину — місця й док міряємо до відкриття, картку — окремо
       const tabbedWin = win.width <= 1100;
       await page.locator(tabbedWin ? '#geo-tab-base' : '#geo-view-base').tap();
       await expect(page.locator('#base-view')).toBeVisible();
+      await check('картина бази', '#base-view');
       await page.locator('#bv-place-6').tap();
       await expect(page.locator('#bv-card')).toContainText('Вільне місце');
-      await check('картина бази і картка вільного місця', '#base-view');
+      await check('картка вільного місця', '#base-view');
       await page.locator('#bv-close').tap();
       await expect(page.locator('#bv-card')).toBeHidden();
       // п25.4 (ADR-0210): картки «Лабораторії» і «Кузні» — без прокрутки всередині, цілі 44

@@ -87,9 +87,7 @@
   /* картка — static на місці картини (Т.645; до нього — під картиною): поверх кадру 514 × 245 вона накрила б місця */
   body:not(.geo-tabbed) #base-view .bv-card {
     position: static;
-    width: auto;
     max-height: none;
-    margin-top: 8px;
   }
 }
 #base-view .bv-place:hover,
@@ -373,8 +371,6 @@ body.geo-tabbed #base-view .bv-card:not(.wide) .bv-card-head.pic {
   container-type: inline-size;
   flex: none; /* картка на місці картини — росте, а не стискається у flex-колонці #base-view (аудит PR #577) */
 }
-/* десктоп з мишею: картка від верху сцени — ще 32 px під плитки на 1024 × 768 (сцена 353 px); до #811 заголовок
-   стояв лівіше перемикача «Місто · База» (≈ 120 px), з #811 перемикач схований, поки картка відкрита */
 @media (pointer: fine) and (min-width: 700px) {
   /* #811 (зауваження власника 10.12.2026: «ховати місто база під цим модальним вікном»; варіант А; з Т.645 — будь-яка): картка
      накриває перемикач «Місто · База» — його сховано, поки вона відкрита; «✕» — у правому верхньому куті картки,
@@ -547,15 +543,9 @@ body.geo-tabbed #base-view .bv-card:not(.wide) .bv-card-head.pic {
 body.geo-tabbed #base-view.card-open .bv-scroll {
   display: none;
 }
-body.geo-tabbed #base-view.card-open .bv-card {
-  margin-top: 0;
-}
 @media (pointer: coarse), (max-width: 699px) {
   body #base-view.card-open .bv-scroll {
     display: none;
-  }
-  body #base-view.card-open .bv-card {
-    margin-top: 0;
   }
   /* дотик без вкладок і без значка журналу (вікно нижче 520 px): перемикач «Місто · База» (44 px) — у куті сцени,
      картка — під ним; зі значком (iPad в альбомі, Т.268) перемикач — у заголовку «Геосцени» */
@@ -926,17 +916,13 @@ body.geo-tabbed #base-view.card-open .bv-card {
 @media (max-width: 699px) {
   body #base-view .bv-card {
     position: static;
-    width: auto;
     max-height: none;
-    margin-top: 8px;
   }
 }
 /* дотик до 1100 px — вкладка «Вузол»: картина на ширину, картка static на її місці (Т.645) */
 body.geo-tabbed #base-view .bv-card {
   position: static;
-  width: auto;
   max-height: none;
-  margin-top: 8px;
 }
 /* Т.268 (кандидат 248 (а)): альбом телефона — між липкою шапкою і смугою вкладок лишається 195–260 px, а картки
    «Лабораторії» й «Кузні» ≈ 320 px: відкрита картка — на весь екран поверх шапки й смуги (вище за них, нижче
