@@ -140,7 +140,7 @@
   aspect-ratio: 214 / 99; /* клітинка атласа */
   border: 1px solid rgb(var(--accent) / 0.35);
   border-radius: 2px;
-  background-size: 300% 300%;
+  background-size: 300% 400%; /* атлас 3 × 4 (Т.641) */
 }
 .help-ico {
   display: inline-block;

@@ -48,6 +48,7 @@ import { errorText } from './rule-text';
 import { tabsBottom } from './geo-tabs';
 import bgUrl from '../../assets/base-bg.webp';
 import roomsUrl from '../../assets/base-rooms.webp';
+import headsUrl from '../../assets/base-heads.webp';
 
 // Геометрія тла — зі звіту конвертера (scripts/assets/base-t257-report.json; тест звіряє): px тла 1376 × 768.
 // п55.7б (Т.545): причина, чому будувати не можна (`buildRefusal` ядра), — мовою гравця
@@ -84,10 +85,30 @@ export const ROOM_CELLS: Record<RoomKind | 'scaffold', number> = {
   barracks: 5,
   sensor: 6,
   post: 7,
-  range: 8, // п66.2: до мініатюр Gemini (п66.4) — клітинка риштування
-  generator: 8,
+  range: 9, // п66.4 (Т.641): четвертий ряд атласа — мініатюри Gemini
+  generator: 10,
   scaffold: 8,
 };
+const ROOM_ROWS = 4; // атлас base-rooms.webp — 3 × 4 клітинки (Т.641)
+
+// Положення клітинки атласа base-rooms у background-position (атлас — 3 стовпчики × ROOM_ROWS рядів)
+export function roomCellPos(cell: number): string {
+  return (cell % 3) * 50 + '% ' + +((Math.floor(cell / 3) * 100) / (ROOM_ROWS - 1)).toFixed(3) + '%';
+}
+
+// п66.4 (Т.641): шапки-картини приміщень — стовпчик assets/base-heads.webp (4 : 1), порядок = HEAD_KINDS
+const HEAD_KINDS: readonly RoomKind[] = [
+  'lab',
+  'forge',
+  'boiler',
+  'alchemy',
+  'infirmary',
+  'barracks',
+  'sensor',
+  'post',
+  'range',
+  'generator',
+];
 
 const GEO_VIEW_KEY = 'rubezh.settings.geo-view';
 export type GeoView = 'city' | 'base';
@@ -208,10 +229,17 @@ function ladderHtml(kind: RoomKind, level: number): string {
   return html + '</ol>';
 }
 
-// Картинка приміщення в шапці картки (п66.3; до картин Gemini п66.4 — клітинка атласа base-rooms, нові види — риштування):
-// смуга посередині клітинки з темним градієнтом під заголовком; декоративна
-function headPicHtml(cell: number): string {
-  return '<span class="bv-head-pic" aria-hidden="true"><i style="' + spriteStyle(cell) + '"></i></span>';
+// Картинка приміщення в шапці картки (п66.3): з п66.4 (Т.641) — шапка-картина Gemini з base-heads.webp, риштування
+// (будівництво нового) — клітинка атласа base-rooms; смуга посередині картини з темним градієнтом під заголовком; декоративна
+function headPicHtml(pic: RoomKind | 'scaffold'): string {
+  const i = pic === 'scaffold' ? -1 : HEAD_KINDS.indexOf(pic);
+  return (
+    '<span class="bv-head-pic" aria-hidden="true">' +
+    (i >= 0
+      ? '<i class="head" style="background-position:0 ' + +((i * 100) / (HEAD_KINDS.length - 1)).toFixed(3) + '%"></i>'
+      : '<i style="' + spriteStyle(ROOM_CELLS.scaffold) + '"></i>') +
+    '</span>'
+  );
 }
 
 // Скільки лишилось будувати: «18 год» (тік — 30 хв).
@@ -254,7 +282,7 @@ function rectStyle([x, y, w, h]: readonly number[]): string {
 }
 
 function spriteStyle(cell: number): string {
-  return 'background-position:' + (cell % 3) * 50 + '% ' + Math.floor(cell / 3) * 50 + '%';
+  return 'background-position:' + roomCellPos(cell);
 }
 
 // Підпис місця (і aria-label): «Котельня I», «Будується: Лазарет I · 18 год», «Вільне місце».
@@ -357,10 +385,10 @@ function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean, 
   const preset = party.campaign.preset;
   const floor = placeFloor(place) + 1;
   // extra — кнопка в рядку заголовка (широка картка п25.4: «Покращити»)
-  // pic — клітинка атласа для шапки-картинки (п66.3); -1 — без картинки (вільне місце)
-  const head = (title: string, extra = '', pic = -1): string =>
+  // pic — вид приміщення для шапки-картинки (п66.3, п66.4); null — без картинки (вільне місце)
+  const head = (title: string, extra = '', pic: RoomKind | 'scaffold' | null = null): string =>
     '<div class="bv-card-head' +
-    (pic >= 0 ? ' pic">' + headPicHtml(pic) : '">') +
+    (pic !== null ? ' pic">' + headPicHtml(pic) : '">') +
     '<b>' +
     esc(title) +
     '</b><span class="meta">' +
@@ -376,7 +404,7 @@ function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean, 
   const upRoom = b !== null && b.place === place ? plan.places[place] : null;
   if (b !== null && upRoom !== null && WIDE_ROOMS.includes(upRoom.kind)) {
     const h =
-      head(roomTitle(upRoom.kind, upRoom.level), '', ROOM_CELLS[upRoom.kind]) +
+      head(roomTitle(upRoom.kind, upRoom.level), '', upRoom.kind) +
       '<div class="meta" id="bv-upgrading">' +
       t('base.upgrading', { name: esc(roomTitle(b.kind, b.level)), left: buildLeftText(b.ticksLeft) }) +
       '</div>';
@@ -387,7 +415,7 @@ function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean, 
   if (b !== null && b.place === place) {
     return (
       // покращення — картинка самого приміщення, нове — риштування
-      head(t('base.building', { name: roomTitle(b.kind, b.level) }), '', ROOM_CELLS[upRoom !== null ? b.kind : 'scaffold']) +
+      head(t('base.building', { name: roomTitle(b.kind, b.level) }), '', upRoom !== null ? b.kind : 'scaffold') +
       ladderHtml(b.kind, b.level - 1) +
       '<div class="meta">' +
       t('base.readyIn', { left: buildLeftText(b.ticksLeft) }) +
@@ -466,7 +494,7 @@ function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean, 
   if (!wide) {
     const a = up + actions;
     return (
-      head(roomTitle(room.kind, room.level), '', ROOM_CELLS[room.kind]) +
+      head(roomTitle(room.kind, room.level), '', room.kind) +
       ladderHtml(room.kind, room.level) +
       '<div class="meta">' +
       esc(roomEffectText(room.kind, room.level)) +
@@ -474,7 +502,7 @@ function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean, 
       (a === '' ? '' : '<div class="bv-actions">' + a + '</div>')
     );
   }
-  const h = head(roomTitle(room.kind, room.level), up, ROOM_CELLS[room.kind]) + upWhy;
+  const h = head(roomTitle(room.kind, room.level), up, room.kind) + upWhy;
   const act = actions === '' ? '' : '<div class="bv-actions">' + actions + '</div>';
   if (room.kind === 'lab') return h + labCardHtml(party, rc.lab, busy, act);
   if (room.kind === 'forge') return h + forgeCardHtml(party, rc.forge, busy, act);
@@ -486,6 +514,7 @@ export function createBaseView(deps: BaseViewDeps): BaseView {
   const view = document.getElementById('base-view')!;
   view.style.setProperty('--bv-bg', 'url("' + bgUrl + '")');
   view.style.setProperty('--bv-rooms', 'url("' + roomsUrl + '")');
+  view.style.setProperty('--bv-heads', 'url("' + headsUrl + '")');
   view.innerHTML = '<div class="bv-scroll"><div class="bv-pic"></div></div><div class="bv-card hidden" id="bv-card" role="group"></div>';
   const scroll = view.querySelector<HTMLElement>('.bv-scroll')!;
   const pic = view.querySelector<HTMLElement>('.bv-pic')!;

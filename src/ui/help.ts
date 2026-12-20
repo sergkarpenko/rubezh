@@ -153,7 +153,7 @@ import { DOCTRINE_IDS, DOCTRINE_WINS } from '../core/doctrine';
 import { el } from './dom';
 import { retext } from './relang';
 import { itemIconHtml, type ItemIconId } from './item-icon';
-import { ROOM_CELLS } from './base-view';
+import { ROOM_CELLS, roomCellPos } from './base-view';
 import { missionSceneUrl, type MissionSceneId } from './loadout';
 import { INCIDENT_SCENE } from './mission-scene';
 import { weaponIconHtml } from './weapon-icon';
@@ -606,10 +606,8 @@ function roomsRowHtml(): string {
           '" style="background-image:url(' +
           roomsUrl +
           ');background-position:' +
-          (ROOM_CELLS[k] % 3) * 50 +
-          '% ' +
-          Math.floor(ROOM_CELLS[k] / 3) * 50 +
-          '%"></span>'
+          roomCellPos(ROOM_CELLS[k]) +
+          '"></span>'
       )
       .join('') +
     '</li>'

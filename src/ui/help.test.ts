@@ -789,18 +789,18 @@ describe('п49.3: картинки в «Розвитку» й «Місті»', (
       'generator',
     ]);
     expect(rooms.map((r) => r.title)).toEqual(rooms.map((r) => ROOMS[r.dataset.room as RoomKind].name));
-    // клітинка атласа 3 × 3 — та сама, що на картині бази (ROOM_CELLS 0–7; п66.3: «Тир» і «Генератор» до п66.4 — риштування)
+    // клітинка атласа 3 × 4 — та сама, що на картині бази (ROOM_CELLS; п66.4, Т.641: «Тир» і «Генератор» — четвертий ряд)
     expect(rooms.map((r) => r.style.backgroundPosition)).toEqual([
       '0% 0%',
       '50% 0%',
       '100% 0%',
-      '0% 50%',
-      '50% 50%',
-      '100% 50%',
+      '0% 33.333%',
+      '50% 33.333%',
+      '100% 33.333%',
+      '0% 66.667%',
+      '50% 66.667%',
       '0% 100%',
       '50% 100%',
-      '100% 100%',
-      '100% 100%',
     ]);
     const brew = [...$('help-growth').querySelectorAll('li')].find((li) => li.querySelector('b')?.textContent === 'Варіння')!;
     const icons = [...brew.querySelectorAll<HTMLElement>('.help-ico')];

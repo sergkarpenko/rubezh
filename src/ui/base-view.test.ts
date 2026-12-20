@@ -56,13 +56,13 @@ beforeEach(() => {
 });
 
 describe('п25.3: геометрія — зі звіту конвертера', () => {
-  it('тло, 12 місць і док збігаються з scripts/assets/base-t257-report.json; клітинки атласа — 3 × 3 без повторів', () => {
+  it('тло, 12 місць і док збігаються з scripts/assets/base-t257-report.json; клітинки атласа — 3 × 4 без повторів (Т.641)', () => {
     const r = JSON.parse(reportRaw) as { bg: number[]; places: number[][]; dock: number[] };
     expect([BASE_BG_W, BASE_BG_H]).toEqual(r.bg);
     expect(BASE_PLACE_RECTS.map((p) => [...p])).toEqual(r.places);
     expect([...BASE_DOCK_RECT]).toEqual(r.dock);
     expect(BASE_PLACE_RECTS).toHaveLength(BASE_PLACES);
-    expect(new Set(Object.values(ROOM_CELLS)).size).toBe(9);
+    expect(new Set(Object.values(ROOM_CELLS)).size).toBe(11);
     // місця — в межах тла, рядами поверхів зліва направо
     for (const [x, y, w, h] of BASE_PLACE_RECTS) expect(x + w <= BASE_BG_W && y + h <= BASE_BG_H).toBe(true);
     expect(BASE_PLACE_RECTS[1][0]).toBeGreaterThan(BASE_PLACE_RECTS[0][0]);
@@ -156,6 +156,8 @@ describe('п25.3: картина — місця й картки', () => {
     );
     expect(q('#bv-upgrade .bv-btn-s').textContent).toBe('турель у штурмі вузла, 20 HP');
     expect(q('#bv-card .bv-card-head.pic .bv-head-pic')).not.toBeNull();
+    // п66.4 (Т.641): шапка — картина Gemini з base-heads.webp, «Оборонний пост» — восьма з десяти
+    expect(q('#bv-card .bv-head-pic > i.head').style.backgroundPosition).toBe('0px 77.778%');
     const steps = [...document.querySelectorAll<HTMLElement>('#bv-card .bv-ladder > li')];
     expect(steps.map((s) => s.textContent)).toEqual(['I12 HP', 'II16 HP', 'III20 HP']);
     expect(steps.map((s) => s.className)).toEqual(['done', 'cur', 'next']);

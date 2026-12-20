@@ -27,7 +27,7 @@
   position: absolute;
   inset: 0;
   background-image: var(--bv-rooms);
-  background-size: 300% 300%;
+  background-size: 300% 400%; /* атлас 3 × 4 (Т.641) */
 }
 #base-view .bv-plus {
   position: absolute;
@@ -163,7 +163,7 @@
   aspect-ratio: 214 / 99;
   border-radius: 3px;
   background-image: var(--bv-rooms);
-  background-size: 300% 300%;
+  background-size: 300% 400%; /* атлас 3 × 4 (Т.641) */
 }
 #base-view .bv-tile > .bv-btn-t {
   grid-column: 2;
@@ -177,7 +177,7 @@
   filter: grayscale(0.6);
 }
 /* шапка-картинка: смуга посередині клітинки під темним градієнтом, заголовок поверх; звичайна картка — смуга 56 px
-   на всю ширину картки, широка — лише тло рядка заголовка (висота й розкладка широких карток без змін, гейти e2e) */
+   на всю ширину картки, широка — тло рядка заголовка, з вікна 600 px заввишки — смуга 84 px (Т.641) */
 #base-view .bv-card-head.pic {
   position: relative;
   isolation: isolate;
@@ -210,7 +210,13 @@
   aspect-ratio: 214 / 99;
   transform: translateY(-50%);
   background-image: var(--bv-rooms);
-  background-size: 300% 300%;
+  background-size: 300% 400%; /* атлас 3 × 4 (Т.641) */
+}
+/* п66.4 (Т.641): шапка-картина Gemini 4 : 1 — стовпчик з 10 у base-heads.webp */
+#base-view .bv-head-pic > i.head {
+  aspect-ratio: 4 / 1;
+  background-image: var(--bv-heads);
+  background-size: 100% 1000%;
 }
 #base-view .bv-head-pic::after {
   content: '';
@@ -220,6 +226,22 @@
 }
 #base-view .bv-card.wide .bv-head-pic::after {
   background: linear-gradient(to right, rgb(var(--nk-17a) / 0.8), rgb(var(--nk-17a) / 0.35));
+}
+/* п66.4 (Т.641, вибір власника «Б»): широка картка на вікні від 600 px заввишки — смуга-картина 84 px над вмістом, як у
+   звичайних картках; нижче — лише тло рядка заголовка (на 568 × 320 смуга не вміщається). Лише вкладка «Вузол» (дотик):
+   на десктопі картка лежить на картині бази сталої висоти — смуга дала прокрутку 8–51 px (гейти п25.4) */
+@media (min-height: 600px) {
+  body.geo-tabbed #base-view .bv-card.wide .bv-card-head.pic {
+    min-height: 84px;
+    align-items: flex-end;
+    padding-bottom: 6px;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .bv-card-head.pic > .bv-close {
+    align-self: flex-start;
+  }
+  body.geo-tabbed #base-view .bv-card.wide .bv-head-pic::after {
+    background: linear-gradient(to top, rgb(var(--nk-17a) / 0.94), rgb(var(--nk-17a) / 0.45) 65%, rgb(var(--nk-17a) / 0.15));
+  }
 }
 /* картка на весь екран (вкладка «Вузол») — шапка вища */
 body.geo-tabbed #base-view .bv-card:not(.wide) .bv-card-head.pic {
