@@ -113,7 +113,7 @@ function canOrderNew(party: Party, id: (typeof ITEM_IDS)[number]): boolean {
   } else if (id === 'armor-plates') {
     if (party.intercept.fighters.every((f) => f.armorPlates === true)) return false; // п59.2: як гарматний модуль
   } else if (isSystemItem(id)) {
-    if (party.intercept.fighters.every((f) => f.system !== undefined)) return false; // п67.2: слот «система» зайнятий скрізь
+    if (party.intercept.fighters.every((f) => f.system !== undefined)) return false; // п67.2: слот «система» зайнятий скрізь; запрацює, коли модулі з'являться в ITEM_IDS (п67.3)
   } else if (party.roster.soldiers.some((s) => equipmentOf(w, s.id)?.[SoldierItemIdOf(id)] === true)) return false;
   return party.econ.money >= forgePrice(WORKSHOP_CATALOG[id].cost, party.campaign.preset, party.campaign.regions);
 }

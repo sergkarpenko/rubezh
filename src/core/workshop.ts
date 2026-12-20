@@ -41,6 +41,7 @@ import {
   fighterMaxHp,
   fighterById,
   MAX_FIGHTERS,
+  type Fighter,
   type FighterSystem,
   type InterceptState,
 } from './intercept';
@@ -828,11 +829,15 @@ export function removeArmorPlates(workshop: WorkshopState, intercept: InterceptS
 
 // п67.2 (ADR-0329 п. 3; друга картка п. 3, 5): модуль слота «система» («Сенсорна щогла» або «Форсаж») — лише в ангарі,
 // один на машину: зайнятий слот — відмова «зніміть …». Ставиться й знімається й на пошкодженій машині, HP не змінюється.
+// відмова «не в ангарі» з назвою модуля; машина в ремонті стоїть в ангарі — своя причина (аудит PR #1116)
+function systemAway(code: 'system.installAway' | 'system.removeAway', f: Fighter, id: SystemItemId): RuleError {
+  if (f.status === 'ремонт') return refuseItem('system.repair', id);
+  return new RuleError(code, { region: f.region, item: id }, { where: baseWhere(f), item: itemName(id) });
+}
+
 export function installSystem(workshop: WorkshopState, intercept: InterceptState, id: SystemItemId, fighterId?: number): void {
   const f = fighterById(intercept, fighterId);
-  if (!atBase(f)) {
-    throw new RuleError('gun.installAway', { region: f.region }, { where: baseWhere(f) });
-  }
+  if (!atBase(f)) throw systemAway('system.installAway', f, id);
   if (f.system === SYSTEM_OF[id]) throw refuseItem('system.installed', id);
   if (f.system !== undefined) throw new RuleError(f.system === 'mast' ? 'system.busyMast' : 'system.busyAfterburner');
   if (workshop.store[id] <= 0) {
@@ -845,11 +850,9 @@ export function installSystem(workshop: WorkshopState, intercept: InterceptState
 
 export function removeSystem(workshop: WorkshopState, intercept: InterceptState, fighterId?: number): void {
   const f = fighterById(intercept, fighterId);
-  if (!atBase(f)) {
-    throw new RuleError('gun.removeAway', { region: f.region }, { where: baseWhere(f) });
-  }
   if (f.system === undefined) throw new RuleError('system.none');
   const id = SYSTEM_ITEM[f.system];
+  if (!atBase(f)) throw systemAway('system.removeAway', f, id);
   delete f.system;
   workshop.store[id] += 1;
   workshop.log.push({ type: 'system_removed', id, ...moduleTag(intercept, f.id) });

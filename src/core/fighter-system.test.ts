@@ -7,7 +7,6 @@ import { RuleError } from './rules';
 import { SENSOR_RANGE, createGeoGame, geoTick, type GeoState, type Probe } from './geo';
 import {
   AFTERBURNER_STEPS_PER_TICK,
-  FIGHTER_MAX_HP,
   MAST_SENSOR_RANGE,
   addFighter,
   createIntercept,
@@ -16,7 +15,7 @@ import {
   startIntercept,
 } from './intercept';
 import { hangarSensorGain } from './hangar-sensor';
-import { createParty, deserializeParty, serializeParty } from './save';
+import { SAVE_VERSION_V8, createParty, deserializeParty, serializeParty } from './save';
 import { WORKSHOP_CATALOG, createWorkshop, equipItem, installSystem, itemUnlocked, orderItem, removeSystem } from './workshop';
 
 function quietGeo(): GeoState {
@@ -96,12 +95,12 @@ describe('п67.2: встановлення й зняття (друга карт�
   });
 
   it('лише в ангарі; на пошкодженій машині — можна, HP не змінюється', () => {
-    const geo = quietGeo();
     const ic = createIntercept();
     const ws = createWorkshop();
     ws.store.afterburner = 1;
     ic.fighters[0].status = 'погоня';
-    expect(code(() => installSystem(ws, ic, 'afterburner'))).toBe('gun.installAway');
+    expect(code(() => installSystem(ws, ic, 'afterburner'))).toBe('system.installAway');
+    expect(() => installSystem(ws, ic, 'afterburner')).toThrow('«Форсаж» ставиться лише у вузлі «Рубіж»: перехоплювач у польоті');
     expect(ws.store.afterburner).toBe(1);
     ic.fighters[0].status = 'на базі';
     ic.fighters[0].hp = 1;
@@ -109,13 +108,15 @@ describe('п67.2: встановлення й зняття (друга карт�
     expect(ic.fighters[0].hp).toBe(1);
     ic.fighters[0].status = 'ремонт';
     ic.fighters[0].repairTicksLeft = 4;
-    expect(code(() => removeSystem(ws, ic))).toBe('gun.removeAway');
+    expect(() => removeSystem(ws, ic)).toThrow('«Форсаж» не міняється під час ремонту'); // в ангарі, але в ремонті
+    ic.fighters[0].status = 'погоня';
+    expect(code(() => removeSystem(ws, ic))).toBe('system.removeAway');
     ic.fighters[0].status = 'на базі';
     delete ic.fighters[0].repairTicksLeft;
     removeSystem(ws, ic);
     expect(ic.fighters[0].hp).toBe(1);
-    expect(FIGHTER_MAX_HP).toBe(4);
-    expect(geo.probes).toEqual([]);
+    expect(ic.fighters[0].system).toBeUndefined();
+    expect(ws.store.afterburner).toBe(1);
   });
 });
 
@@ -227,6 +228,14 @@ describe('п67.2: сейв', () => {
     const q = deserializeParty(JSON.stringify(d));
     expect(q.intercept.fighters[0].system).toBeUndefined();
     expect(q.workshop.store).toMatchObject({ 'sensor-mast': 0, afterburner: 0 });
+  });
+
+  it('сейв v8 зі слотом «система» — машина без модуля (слота до v9 не було)', () => {
+    const d = JSON.parse(serializeParty(createParty(11), 'T'));
+    d.version = SAVE_VERSION_V8;
+    for (const f of d.state.intercept.fighters) delete f.pilot;
+    d.state.intercept.fighters[0].system = 'mast';
+    expect(deserializeParty(JSON.stringify(d)).intercept.fighters[0].system).toBeUndefined();
   });
 
   it('невідомий модуль слота — відмова «перехоплення»', () => {
