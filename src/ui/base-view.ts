@@ -46,6 +46,7 @@ import { hoursText } from './text';
 import { t } from './i18n';
 import { errorText } from './rule-text';
 import { tabsBottom } from './geo-tabs';
+import { iconSvgHtml, type IconName } from './icons';
 import bgUrl from '../../assets/base-bg.webp';
 import roomsUrl from '../../assets/base-rooms.webp';
 
@@ -316,6 +317,9 @@ interface CardButton {
   cls?: string;
   sub?: string;
   pic?: number; // п66.3: мініатюра приміщення (клітинка атласа) — у плитці вільного місця
+  icon?: IconName; // Т.644: значок перед підписом (чи замість нього, якщо text порожній)
+  label?: string; // Т.644: повна назва кнопки — aria-label і підказка (title), коли на екрані значок чи скорочення
+  title?: string; // підказка, коли причини немає (title причини має перевагу: два title — невалідний HTML)
 }
 
 // whyRow — рядок причини під кнопкою (у плитках вільного місця — один спільний рядок над ними)
@@ -328,12 +332,13 @@ function buttonHtml(b: CardButton, busy: boolean, whyRow = true): string {
     (b.cls ?? '') +
     '"' +
     (off ? ' disabled' : '') +
-    (b.why !== null ? ' title="' + esc(b.why) + '"' : '') +
+    (b.label !== undefined ? ' aria-label="' + esc(b.label) + '"' : '') +
+    ((b.why ?? b.title ?? b.label) !== undefined ? ' title="' + esc((b.why ?? b.title ?? b.label)!) + '"' : '') +
     '>' +
     (b.pic !== undefined ? '<span class="bv-tile-pic" aria-hidden="true" style="' + spriteStyle(b.pic) + '"></span>' : '') +
-    '<span class="bv-btn-t">' +
-    esc(b.text) +
-    '</span>' +
+    (b.text === ''
+      ? iconSvgHtml(b.icon!, 'bv-btn-i')
+      : '<span class="bv-btn-t">' + (b.icon !== undefined ? iconSvgHtml(b.icon, 'bv-btn-i') : '') + esc(b.text) + '</span>') +
     (b.sub !== undefined ? '<span class="bv-btn-s">' + esc(b.sub) + '</span>' : '') +
     '</button>' +
     (whyRow && b.why !== null && !busy ? '<div class="btn-why">' + esc(b.why) + '</div>' : '')
@@ -440,17 +445,19 @@ function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean, 
     const blocker = blockerText(plan, party.research, place, room.kind);
     const poor = blocker === undefined && price !== undefined && money < price;
     const why = blocker ?? (poor ? t('base.poor') : null);
+    const level = ROMAN[room.level + 1];
+    // Т.644 (рішення власника «Б»): на екрані значок, рівень і ціна («⇧ II · 200 кр.»), повна назва — aria-label і підказка
     const b: CardButton = {
       id: 'bv-upgrade',
-      text: t('base.upgrade', { level: ROMAN[room.level + 1] }) + (price !== undefined ? t('base.price', { n: price }) : ''),
+      text: price !== undefined ? t('base.upgradeShort', { level, n: price }) : level,
+      label: t('base.upgrade', { level }) + (price !== undefined ? t('base.price', { n: price }) : ''),
+      icon: 'upgrade',
       why,
       cls: 'research',
     };
     // широка картка — кнопка в рядку заголовка, ефект рівня — у підказці, причина — рядком під заголовком
     if (wide) {
-      // ефект рівня — у підказці, коли причини немає (title причини — у buttonHtml; два title — невалідний HTML)
-      up = buttonHtml(b, busy, false);
-      if (why === null) up = up.replace('<button ', '<button title="' + esc(roomEffectText(room.kind, room.level + 1)) + '" ');
+      up = buttonHtml({ ...b, title: roomEffectText(room.kind, room.level + 1) }, busy, false);
       // п46.4: клас poor — причина в кредитах (альбомна розкладка «Лабораторії» ставить її праворуч від вкладок)
       if (why !== null && !busy) upWhy = '<div class="btn-why' + (poor ? ' poor' : '') + '">' + esc(why) + '</div>';
     } else up = buttonHtml({ ...b, sub: roomEffectText(room.kind, room.level + 1) }, busy);
@@ -459,9 +466,13 @@ function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean, 
   // «Лабораторію» і «Кузню» не зносять (ADR-0208)
   if (room.kind !== 'lab' && room.kind !== 'forge') {
     actions = confirm
-      ? buttonHtml({ id: 'bv-demolish-yes', text: t('base.demolishYes'), why: null, cls: 'danger' }, busy) +
-        buttonHtml({ id: 'bv-demolish-no', text: t('common.cancel'), why: null }, false)
-      : buttonHtml({ id: 'bv-demolish', text: t('base.demolish'), why: null }, busy);
+      ? buttonHtml({ id: 'bv-demolish-yes', text: t('base.demolishYes'), icon: 'demolish', why: null, cls: 'danger' }, busy) +
+        buttonHtml({ id: 'bv-demolish-no', text: '', label: t('common.cancel'), icon: 'cancel', why: null, cls: 'bv-icon-btn' }, false)
+      : // Т.644 (рішення власника «Б»): «Знести» — червоний кошик без слова праворуч, назва — aria-label і підказка
+        buttonHtml(
+          { id: 'bv-demolish', text: '', label: t('base.demolish'), icon: 'demolish', why: null, cls: 'danger bv-icon-btn' },
+          busy
+        );
   }
   if (!wide) {
     const a = up + actions;

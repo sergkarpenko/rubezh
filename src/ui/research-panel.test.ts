@@ -295,7 +295,7 @@ describe('п25.4: бій, кінець гри, помилки ядра, прес
     expect(document.getElementById('bv-demolish')).toBeNull();
     party.research.completed.push('lab-extension');
     b('rc-grp-0').click();
-    expect(q('.bv-card-head #bv-upgrade').textContent).toContain('Покращити до II —');
+    expect(q('.bv-card-head #bv-upgrade').getAttribute('aria-label')).toContain('Покращити до II —');
     expect(b('bv-upgrade').title).toContain('четвертий');
   });
 });
