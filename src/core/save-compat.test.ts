@@ -81,6 +81,8 @@ describe('П12.6: сейви ≤0.3.0 вантажаться (критерій 1
       armor: 0,
       'gun-module': 0,
       'armor-plates': 0, // п59.2 (ADR-0314)
+      'sensor-mast': 0, // п67.2 (ADR-0329)
+      afterburner: 0,
       'breach-charge': 0,
       shotgun: 0,
       sniper: 0,
@@ -218,6 +220,8 @@ describe('П12.6: продовження сіда 42 — види подій і 
       armor: 0,
       'gun-module': 0,
       'armor-plates': 0, // п59.2 (ADR-0314)
+      'sensor-mast': 0, // п67.2 (ADR-0329)
+      afterburner: 0,
       'breach-charge': 0,
       shotgun: 0,
       sniper: 0,

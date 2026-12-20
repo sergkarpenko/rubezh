@@ -118,6 +118,8 @@ export const GEOLOG_EN: Dict<typeof GEOLOG_UK> = {
   'gj.gunOff': '⚑ Forge: gun module removed from interceptor{num} → storage',
   'gj.platesOn': '⚑ Forge: armor plates fitted to interceptor{num}',
   'gj.platesOff': '⚑ Forge: armor plates removed from interceptor{num} → storage',
+  'gj.systemOn': '⚑ Forge: “{item}” fitted to interceptor{num}',
+  'gj.systemOff': '⚑ Forge: “{item}” removed from interceptor{num} → storage',
   'gj.icOrder': '⚑ Forge: ordered an “Interceptor” for the ‘{region}’ hangar — {time}',
   'gj.icProduced': '⚑ Forge: interceptor {f} made → ‘{region}’ hangar ✓',
   'gj.brew': '⚑ Alchemy Room: brewing “{item}”{count} — {time}',

@@ -1091,6 +1091,10 @@ export function workshopEventText(
       return { text: tr('gj.platesOn', { num: num(e) }), cls: '' };
     case 'armor_plates_removed':
       return { text: tr('gj.platesOff', { num: num(e) }), cls: '' };
+    case 'system_installed': // п67.2 (ADR-0329, друга картка п. 3)
+      return { text: tr('gj.systemOn', { num: num(e), item: itemText(e.id) }), cls: '' };
+    case 'system_removed':
+      return { text: tr('gj.systemOff', { num: num(e), item: itemText(e.id) }), cls: '' };
     // п19.3 (ADR-0161; рішення власника «А. З ангаром»)
     case 'interceptor_order':
       return { text: tr('gj.icOrder', { region: regionName(e.region), time: ticksText(e.ticks) }), cls: '' };

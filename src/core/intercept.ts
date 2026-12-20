@@ -19,14 +19,18 @@
 import { RuleError } from './rules';
 import { mulberry32, type RNG, type StatefulRng, type Vec2 } from './combat';
 import { creditShotDownBonus, hirePrice, spend, type EconomyState } from './economy';
-import { WORLD_W, chebyshevWrap, type GeoState } from './geo';
+import { WORLD_W, chebyshevWrap, type GeoState, type SensorCell } from './geo';
 import { DEFAULT_PRESET, type DifficultyPreset } from './campaign';
 import { readySoldiers, type Roster } from './squad';
 import { REGION_NAMES, type RegionId, type Regions } from './regions';
 import { CALLSIGNS, PILOT_CALLSIGN_POOL } from './career';
 
 export const FIGHTER_MAX_HP = 4; // базове HP машини; з бронеплитами — fighterMaxHp (п59.2)
-const FIGHTER_STEPS_PER_TICK = 2; // до 2 клітин за тік — швидший за будь-який НЛО (1 кл./тік)
+export const FIGHTER_STEPS_PER_TICK = 2; // до 2 клітин за тік — швидший за будь-який НЛО (1 кл./тік)
+// п67.2 (ADR-0329 п. 2): «Форсаж» — у погоні до 3 клітин за тік
+export const AFTERBURNER_STEPS_PER_TICK = 3;
+// п67.2 (ADR-0329 п. 1): «Сенсорна щогла» — сенсор ангара машини радіусом 3 замість SENSOR_RANGE (2)
+export const MAST_SENSOR_RANGE = 3;
 export const FIGHTER_REPAIR_TICKS = 16; // ремонт: 16 тіків (8 год) — гроші + тіки (П7.4)
 export const FIGHTER_REPAIR_COST = 50; // MVP-значення; фіналізація — П7.6
 // П11.3 (ADR-0058): гарматний модуль (виробництво цеху, екіпірування на
@@ -119,14 +123,27 @@ export function hangarPos(region: RegionId, geo: GeoState): Vec2 {
 
 // п23.2 (ADR-0192 п. 9, ADR-0193): сенсори геосцени — клітинки ангарів, до яких приписано перехоплювач
 // (будь-який статус), без повторів, за id перехоплювача; «Шпилі» — вузол (нового покриття не дає).
-export function hangarSensors(state: { readonly fighters: readonly Pick<Fighter, 'region'>[] }, geo: GeoState): Vec2[] {
-  const out: Vec2[] = [];
+// п67.2 (ADR-0329, друга картка п. 5): машина зі щоглою (будь-який стан) — у клітинки поле `range` (MAST_SENSOR_RANGE);
+// дві щогли в ангарі не додаються. Без щогли поля немає — радіус SENSOR_RANGE, сенсори як до п67.2.
+export function hangarSensors(state: { readonly fighters: readonly Pick<Fighter, 'region' | 'system'>[] }, geo: GeoState): SensorCell[] {
+  const out: SensorCell[] = [];
   for (const f of state.fighters) {
-    const p = hangarPos(f.region, geo);
-    if (!out.some((c) => c.x === p.x && c.y === p.y)) out.push(p);
+    const p: SensorCell = hangarPos(f.region, geo);
+    const seen = out.find((c) => c.x === p.x && c.y === p.y);
+    const cell = seen ?? p;
+    if (f.system === 'mast') cell.range = MAST_SENSOR_RANGE;
+    if (seen === undefined) out.push(cell);
   }
   return out;
 }
+
+// п67.2: кроки погони за тік — з «Форсажем» 3, інакше 2
+function fighterSteps(f: Pick<Fighter, 'system'>): number {
+  return f.system === 'afterburner' ? AFTERBURNER_STEPS_PER_TICK : FIGHTER_STEPS_PER_TICK;
+}
+
+// п67.2 (ADR-0329 п. 3): модуль слота «система» — «Сенсорна щогла» або «Форсаж», один на машину
+export type FighterSystem = 'mast' | 'afterburner';
 
 export type FighterStatus = 'на базі' | 'погоня' | 'бій' | 'ремонт';
 
@@ -145,6 +162,7 @@ export interface Fighter {
   repairTicksLeft?: number; // тики ремонту, що залишилися (стан «ремонт»)
   gunModule?: boolean; // П11.3 (ADR-0058): встановлений гарматний модуль (+2 урону за раунд)
   armorPlates?: boolean; // п59.2 (ADR-0314 п. 4): встановлені бронеплити (+2 HP)
+  system?: FighterSystem; // п67.2 (ADR-0329 п. 3): слот «система» — щогла або форсаж; без поля — порожній
   pilot: Pilot; // п59.2 (ADR-0314 п. 3): пілот при машині — перебазування й ремонт його не змінюють
 }
 
@@ -361,7 +379,7 @@ function chaseTick(state: InterceptState, geo: GeoState, f: Fighter): void {
     returnToBase(state, geo, f);
     return;
   }
-  for (let step = 0; step < FIGHTER_STEPS_PER_TICK; step++) {
+  for (let step = 0; step < fighterSteps(f); step++) {
     if (chebyshevWrap(f.pos, probe.pos) === 0) {
       f.status = 'бій';
       state.activeProbeId = probe.id;
@@ -373,7 +391,7 @@ function chaseTick(state: InterceptState, geo: GeoState, f: Fighter): void {
     f.pos = stepTowardWrap(f.pos, probe.pos);
     geoLog(state, geo, { type: 'intercept_move', from, to: { ...f.pos }, minute: geo.minute, ...tag(state, f) });
   }
-  // фінальна перевірка: другим кроком досягли клітинки НЛО — бій з цього ж тіку
+  // фінальна перевірка: останнім кроком досягли клітинки НЛО — бій з цього ж тіку
   if (chebyshevWrap(f.pos, probe.pos) === 0) {
     f.status = 'бій';
     state.activeProbeId = probe.id;

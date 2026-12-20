@@ -118,6 +118,8 @@ export const GEOLOG_DE: Dict<typeof GEOLOG_UK> = {
   'gj.gunOff': '⚑ Schmiede: Geschützmodul von Abfangjäger{num} abgenommen → Lager',
   'gj.platesOn': '⚑ Schmiede: Panzerplatten an Abfangjäger{num} montiert',
   'gj.platesOff': '⚑ Schmiede: Panzerplatten von Abfangjäger{num} abgenommen → Lager',
+  'gj.systemOn': '⚑ Schmiede: „{item}“ an Abfangjäger{num} montiert',
+  'gj.systemOff': '⚑ Schmiede: „{item}“ von Abfangjäger{num} abgenommen → Lager',
   'gj.icOrder': '⚑ Schmiede: „Abfangjäger“ für den Hangar „{region}“ bestellt — {time}',
   'gj.icProduced': '⚑ Schmiede: Abfangjäger {f} hergestellt → Hangar „{region}“ ✓',
   'gj.brew': '⚑ Alchemieraum: „{item}“{count} wird gebraut — {time}',

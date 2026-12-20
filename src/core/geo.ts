@@ -270,8 +270,15 @@ function stepToward(pos: Vec2, target: Vec2): Vec2 {
 // типовий — RADAR_RANGE, тож траєкторія до «Пеленгу брами» байт-у-байт; geo.rng від радіуса не залежить.
 // п23.2 (ADR-0192 п. 9, ADR-0193): sensors — клітинки ангарів з перехоплювачем; зонд у радіусі
 // SENSOR_RANGE від будь-якої виявляється тією самою фазою 3. geo.rng від сенсорів не залежить.
+// п67.2 (ADR-0329 п. 1): клітинка сенсора — з власним радіусом (`range`, «Сенсорна щогла»), без нього — SENSOR_RANGE.
 export const SENSOR_RANGE = 2; // Чебишев, із замиканням по X (як радар)
-export function geoTick(state: GeoState, radar: number = RADAR_RANGE, sensors: readonly Vec2[] = []): void {
+export interface SensorCell extends Vec2 {
+  range?: number;
+}
+export function sensorRange(c: SensorCell): number {
+  return c.range ?? SENSOR_RANGE;
+}
+export function geoTick(state: GeoState, radar: number = RADAR_RANGE, sensors: readonly SensorCell[] = []): void {
   state.minute += TICK_MINUTES;
   if (state.minute % 1440 === 0) {
     state.log.push({ type: 'day', day: geoDay(state), minute: state.minute });
@@ -330,7 +337,7 @@ export function geoTick(state: GeoState, radar: number = RADAR_RANGE, sensors: r
   for (const probe of state.probes) {
     if (
       !probe.detected &&
-      (chebyshevWrap(state.base, probe.pos) <= radar || sensors.some((c) => chebyshevWrap(c, probe.pos) <= SENSOR_RANGE))
+      (chebyshevWrap(state.base, probe.pos) <= radar || sensors.some((c) => chebyshevWrap(c, probe.pos) <= sensorRange(c)))
     ) {
       probe.detected = true;
       state.log.push({ type: 'probe_detected', probeId: probe.id, pos: { ...probe.pos }, minute: state.minute });
@@ -338,7 +345,7 @@ export function geoTick(state: GeoState, radar: number = RADAR_RANGE, sensors: r
   }
 }
 
-export function advanceTime(state: GeoState, ticks: number, radar: number = RADAR_RANGE, sensors: readonly Vec2[] = []): void {
+export function advanceTime(state: GeoState, ticks: number, radar: number = RADAR_RANGE, sensors: readonly SensorCell[] = []): void {
   if (!Number.isInteger(ticks) || ticks < 0) {
     throw new Error("Кількість тіків має бути невід'ємним цілим");
   }

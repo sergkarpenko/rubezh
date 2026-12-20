@@ -1,12 +1,17 @@
 // #1109 (хвіст напрямку А аналізу перехоплювачів 20.12.2026): що дає ангар перехоплювачу — нові клітинки мапи
 // сенсора ангара (SENSOR_RANGE) поза радаром вузла й сенсорами інших ангарів з машиною. Правило п23.8 (ADR-0199)
 // для бота (sensorGain у party-bot.ts) і підказка гравцеві в замовленні, перебазуванні й картці «Ангара» — одне.
-import { SENSOR_RANGE, chebyshevWrap, type GeoState } from './geo';
+import { SENSOR_RANGE, chebyshevWrap, sensorRange, type GeoState } from './geo';
 import { hangarPos, hangarSensors, type Fighter } from './intercept';
 import { REGION_GRID_H, REGION_GRID_W, type RegionId } from './regions';
 
 /** Нові клітинки сенсора ангара region за радара вузла radar і машин fighters (без тієї, що перебазовується). */
-export function hangarSensorGain(fighters: readonly Pick<Fighter, 'region'>[], geo: GeoState, radar: number, region: RegionId): number {
+export function hangarSensorGain(
+  fighters: readonly Pick<Fighter, 'region' | 'system'>[],
+  geo: GeoState,
+  radar: number,
+  region: RegionId
+): number {
   const sensors = hangarSensors({ fighters }, geo);
   const h = hangarPos(region, geo);
   let gain = 0;
@@ -14,7 +19,7 @@ export function hangarSensorGain(fighters: readonly Pick<Fighter, 'region'>[], g
     for (let x = 0; x < REGION_GRID_W; x++) {
       const c = { x, y };
       if (chebyshevWrap(h, c) > SENSOR_RANGE || chebyshevWrap(geo.base, c) <= radar) continue;
-      if (sensors.some((s) => chebyshevWrap(s, c) <= SENSOR_RANGE)) continue;
+      if (sensors.some((s) => chebyshevWrap(s, c) <= sensorRange(s))) continue; // п67.2: щогла інших машин — її радіус
       gain += 1;
     }
   return gain;
