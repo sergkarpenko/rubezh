@@ -231,6 +231,58 @@ describe('п69.2: раунд ланки (ADR-0332 кандидатне 5, 6; п�
     expect('wingHit' in last).toBe(false);
   });
 
+  it('ведений — зі своїми навичками: «Влучність» піднімає його поріг, «Удар» додає урону; ведучий-Курсант — без них', () => {
+    const { geo, ic } = wingInBattle();
+    fighterById(ic, 3).pilot.downed = 15; // Легенда: «Влучність», «Ухил», «Удар»
+    // 0,75: ведучий-Курсант (поріг 0,7) мимо, ведений (0,8) влучає; урон 2 + «Удар» 1 = 3 — зонд збито
+    const used = seq(ic, [0.75, 0.9, 0.75, 0]);
+    interceptRound(ic, geo, 'впритул');
+    expect(used()).toBe(4);
+    expect(ic.log.find((e) => e.type === 'intercept_round')).toMatchObject({ fighterHit: false, wingHit: true, wingDamage: 3 });
+    expect(ic.log.find((e) => e.type === 'probe_shot_down')).toMatchObject({ fighter: 3 });
+  });
+
+  it('ведучий з 0 HP, а ведений добив тим самим раундом — без авторемонту, як машина без ланки', () => {
+    const { geo, ic } = wingInBattle();
+    const lead = fighterById(ic, 2);
+    lead.hp = 1;
+    seq(ic, [0.9, 0, 0.5, 0, 0.99]); // ведучий мимо, зонд влучив (урон 2), ведений влучив (урон 3)
+    interceptRound(ic, geo, 'впритул', createEconomy());
+    expect(ic.log.slice(-3).map((e) => [e.type, e.fighter])).toEqual([
+      ['probe_shot_down', 3],
+      ['fighter_returned', 2],
+      ['fighter_returned', 3],
+    ]);
+    expect(ic.log.some((e) => e.type === 'fighter_repair_start' || e.type === 'wing_lead_out')).toBe(false);
+    expect(lead).toMatchObject({ status: 'на базі', hp: 0 });
+  });
+
+  it('поки ланка в бою, інша погоня чекає на місці', () => {
+    const geo = geoWith(mkProbe('u1', { x: 14, y: 4 }), mkProbe('far', { x: 3, y: 0 }));
+    const ic = eastPair(geo);
+    startIntercept(ic, geo, 'u1', 2, { wing: true });
+    startIntercept(ic, geo, 'far', 1);
+    interceptTick(ic, geo);
+    expect(fighterInBattle(ic)?.id).toBe(2);
+    const at = { ...fighterById(ic, 1).pos };
+    interceptTick(ic, geo);
+    expect(fighterById(ic, 1).pos).toEqual(at);
+  });
+
+  it('зонд зник з трекінгу під час погоні — повертаються обидві', () => {
+    const geo = geoWith(mkProbe('u1', { x: 3, y: 4 }));
+    const ic = eastPair(geo);
+    startIntercept(ic, geo, 'u1', 2, { wing: true });
+    geo.probes[0]!.detected = false;
+    interceptTick(ic, geo);
+    expect(ic.log.slice(-3).map((e) => [e.type, e.fighter])).toEqual([
+      ['intercept_aborted', 2],
+      ['fighter_returned', 2],
+      ['fighter_returned', 3],
+    ]);
+    expect(ic.log.at(-3)).toMatchObject({ reason: 'probe_lost' });
+  });
+
   it('відступ — усією ланкою; у раунді поля ланки нульові', () => {
     const { geo, ic } = wingInBattle();
     seq(ic, []);
@@ -306,6 +358,22 @@ describe('п69.2: сейв і детермінізм (ADR-0332 кандидат�
     expect(q.intercept.fighters).toEqual(p.intercept.fighters);
   });
 
+  it('сейв посеред погоні ланкою — та сама ланка', () => {
+    const p = createParty(42);
+    addFighter(p.intercept, p.geo, 'north');
+    addFighter(p.intercept, p.geo, 'north');
+    p.geo.probes.push(mkProbe('w2', { x: p.geo.base.x + 5, y: p.geo.base.y }));
+    startIntercept(p.intercept, p.geo, 'w2', 2, { wing: true });
+    const json = serializeParty(p);
+    const q = deserializeParty(json);
+    expect(q.intercept.fighters).toEqual(p.intercept.fighters);
+    expect(q.intercept.fighters.map((f) => [f.status, f.wing, f.wingOf])).toEqual([
+      ['погоня', undefined, 2],
+      ['погоня', 1, undefined],
+      ['на базі', undefined, undefined],
+    ]);
+  });
+
   it('сід + дії = той самий результат', () => {
     const a = partyInWingBattle();
     const b = partyInWingBattle();
@@ -326,12 +394,13 @@ describe('п69.2: сейв і детермінізм (ADR-0332 кандидат�
       ['різні ангари', (fs) => (fs[1]!.region = 'east')],
       ['різні зонди', (fs) => (fs[1]!.targetId = 'інший')],
       ['ведений у погоні, ведучий у бою', (fs) => (fs[1]!.status = 'погоня')],
-      ['ланка на базі', (fs) => fs.forEach((f) => ((f.status = 'на базі'), (f.targetId = null)))],
+      ['ланка на базі', (fs) => fs.forEach((f) => ((f.status = 'на базі'), (f.targetId = null)))], // activeProbeId — нижче
       ['неіснуючий ведений', (fs) => (fs[0]!.wing = 3)],
     ];
     for (const [name, spoil] of cases) {
       const s = structuredClone(good);
       spoil(s.state.intercept.fighters as F[]);
+      if (name === 'ланка на базі') s.state.intercept.activeProbeId = null; // інакше відмовить і перевірка «бій ⇔ зонд»
       expect(() => deserializeParty(JSON.stringify(s)), name).toThrow('перехоплення');
     }
   });
