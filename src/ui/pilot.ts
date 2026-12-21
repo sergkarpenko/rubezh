@@ -2,7 +2,15 @@
 // «збито N / M» (на «Легенді» — «збито N»), смуга до наступного звання і значки модулів (`moduleIconHtml`).
 // Чисті функції: перехоплювач → HTML; звання — з ядра (`pilotRank`, `pilotNextThreshold`), не зберігається.
 import { CALLSIGNS, PILOT_CALLSIGN_POOL } from '../core/career';
-import { PILOT_RANK_THRESHOLDS, pilotExperience, pilotNextThreshold, pilotRank, type Fighter } from '../core/intercept';
+import {
+  PILOT_RANK_THRESHOLDS,
+  fighterMaxHp,
+  pilotExperience,
+  pilotNextThreshold,
+  pilotRank,
+  type Fighter,
+  type PilotSkill,
+} from '../core/intercept';
 import { helmetSvg } from './avatar';
 import pilotPortraitsUrl from '../../assets/pilot-portraits.png';
 import { callsignText, itemText } from './core-names';
@@ -25,13 +33,81 @@ export function pilotStarsText(rank: number): string {
 }
 
 // Рядок «Ас · збито 5 / 8»; «Легенда · збито 17» — без «/ M» (ADR-0314 п. 19). п68.2 (ADR-0331 кандидатне 1): звання й
-// поріг — з досвіду (збиті плюс наставництво), «збито» — чесне; «+K» додає п68.3.
+// поріг — з досвіду (збиті плюс наставництво), «збито» — чесне. п68.3 (ADR-0331 кандидатне 8): з наставництвом —
+// «збито 5 +2 / 8», на «Легенді» — «збито 17 +2».
 export function pilotLine(downed: number, experience = downed): string {
   const next = pilotNextThreshold(experience);
+  const k = experience - downed;
+  const count =
+    k > 0
+      ? next === null
+        ? t('pilot.downedMentorMax', { n: downed, k })
+        : t('pilot.downedMentor', { n: downed, k, m: next })
+      : next === null
+        ? t('pilot.downedMax', { n: downed })
+        : t('pilot.downed', { n: downed, m: next });
+  return pilotRankText(pilotRank(experience)) + ' · ' + count;
+}
+
+// Аудит п68.2: базове HP машини — з «Живучістю» пілота, без бронеплит (поділки понад нього — плити; HP після зняття плит).
+export function fighterBaseHp(f: Pick<Fighter, 'pilot'>): number {
+  return fighterMaxHp({ pilot: f.pilot });
+}
+
+// п68.3 (ADR-0331 п. 1, 5): назва навички й її дія одним рядком — для кнопок вибору, чипів і підказок.
+export function skillText(skill: PilotSkill): string {
+  return t(('skill.' + skill) as 'skill.accuracy');
+}
+export function skillEffectText(skill: PilotSkill): string {
+  return t(('skill.' + skill + '.effect') as 'skill.accuracy.effect');
+}
+
+// п68.3 (ADR-0331 п. 4: значки кодом): значок навички SVG у кольорі тексту — приціл, ухил стрілкою, щит з «+»,
+// блискавка удару, гайковий ключ ремонту. decorative — поруч є назва (кнопка, чип); інакше — з назвою для читалок.
+const SKILL_PATHS: Record<PilotSkill, string> = {
+  accuracy: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" class="sk-fill"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
+  evasion: '<path d="M4 19c2-8 7-12 15-13"/><path d="M14 3l5 3-3 5"/>',
+  toughness: '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/><path d="M12 9v6M9 12h6"/>',
+  strike: '<path d="M13 2L5 14h6l-1 8 8-12h-6z"/>',
+  quickRepair: '<path d="M15 4a5 5 0 0 0-5 6L4 16a2 2 0 0 0 3 3l6-6a5 5 0 0 0 6-5l-3 2-2-1-1-2z"/>',
+};
+export function skillIconHtml(skill: PilotSkill, size: number, decorative: boolean): string {
+  const name = attr(skillText(skill));
   return (
-    pilotRankText(pilotRank(experience)) +
-    ' · ' +
-    (next === null ? t('pilot.downedMax', { n: downed }) : t('pilot.downed', { n: downed, m: next }))
+    '<svg class="skill-icon" width="' +
+    size +
+    '" height="' +
+    size +
+    '" viewBox="0 0 24 24" data-skill="' +
+    skill +
+    '"' +
+    (decorative ? ' aria-hidden="true"' : ' role="img" aria-label="' + name + '"') +
+    '>' +
+    (decorative ? '' : '<title>' + name + '</title>') +
+    SKILL_PATHS[skill] +
+    '</svg>'
+  );
+}
+
+// п68.3 (ADR-0331, критерій «чип навички»): обрані навички — чипами під рядком звання (типові до вибору — без чипа:
+// поки вибір не зроблено, картка показує блок вибору).
+export function skillChipsHtml(f: Fighter): string {
+  const skills = f.pilot.skills ?? [];
+  if (skills.length === 0) return '';
+  return (
+    '<div class="fc-skills">' +
+    skills
+      .map(
+        (s) =>
+          '<span class="fc-skill" title="' +
+          attr(skillText(s) + ': ' + skillEffectText(s)) +
+          '">' +
+          skillIconHtml(s, 16, true) +
+          attr(skillText(s)) +
+          '</span>'
+      )
+      .join('') +
+    '</div>'
   );
 }
 
@@ -78,8 +154,8 @@ export function pilotBustHtml(f: Fighter, size: number, clip = 'fc-cp-'): string
   );
 }
 
-// Блок пілота картки «Ангара».
-export function pilotHtml(f: Fighter): string {
+// Блок пілота картки «Ангара»; mentor — п68.3 (ADR-0331 п. 3): позначка «★★ поруч: досвід ×2» під смугою.
+export function pilotHtml(f: Fighter, mentor = false): string {
   const xp = pilotExperience(f.pilot); // п68.2 (ADR-0331): звання й смуга — з досвіду, як у ядрі й повітряному бою
   const rank = pilotRank(xp);
   const name = callsignText(f.pilot.callsign);
@@ -102,7 +178,10 @@ export function pilotHtml(f: Fighter): string {
     attr(line) +
     '"><i style="width:' +
     Math.round(pilotProgress(xp) * 100) +
-    '%"></i></div></div>'
+    '%"></i></div>' +
+    skillChipsHtml(f) +
+    (mentor ? '<div class="meta fc-mentor">' + attr(t('pilot.mentor')) + '</div>' : '') +
+    '</div>'
   );
 }
 

@@ -793,6 +793,41 @@ describe('journal: journal', () => {
     });
   });
 
+  // п68.3 (ADR-0331 п. 4): запис «оберіть навичку» — лише коли збиття підняло звання, а навичку ще не обрано
+  describe('п68.3: Journal — нове звання пілота', () => {
+    it('збиття з 2 на 3 — ««…» — Пілот: оберіть навичку в «Ангарі»»; сейв зі званням — без запису; обрана — без запису', () => {
+      const party = createParty(42);
+      const f = party.intercept.fighters[0];
+      f.pilot.downed = 2;
+      const j = createJournal(makeDeps({ geoLog: () => party.geo.log, party: () => party }));
+      j.adopt(party);
+      const shot = (): void => {
+        f.pilot.downed += 1;
+        party.geo.log.push(evGeo({ type: 'probe_shot_down', probeId: 'u' + f.pilot.downed, pos: { x: 1, y: 1 }, minute: 5 }));
+        j.drainGeo();
+      };
+      const rankUps = (): string[] =>
+        [...document.querySelectorAll('#log li')].map((li) => li.textContent ?? '').filter((s) => s.includes('оберіть навичку'));
+      shot(); // 3 — Пілот
+      expect(rankUps()).toHaveLength(1);
+      expect(rankUps()[0]).toMatch(/^«.+» — Пілот: оберіть навичку в «Ангарі»$/);
+      shot(); // 4 — те саме звання
+      expect(rankUps()).toHaveLength(1);
+      // завантажений Ас без навичок — запис лише на наступному підвищенні
+      f.pilot.downed = 10;
+      j.adopt(party);
+      shot();
+      expect(rankUps()).toHaveLength(1);
+      // Легенда з уже обраними (заднім числом неможливо обрати наперед — тож запис є, поки навичку не обрано)
+      f.pilot.downed = 14;
+      f.pilot.skills = ['accuracy', 'evasion'];
+      j.adopt(party);
+      shot(); // 15 — Легенда
+      expect(rankUps()).toHaveLength(2);
+      expect(rankUps()[0]).toContain('Легенда');
+    });
+  });
+
   describe('Journal: adopt/resetBattle', () => {
     it('adopt: seen-трекінг до кінця логів (без відтворення історії), knownDetected перебудовується', () => {
       const party = createParty(42);

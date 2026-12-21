@@ -123,3 +123,62 @@ test('п59.5: бронеплити — встановити на цілу маш
   await expect(page.locator('#fighter-card-3 #btn-plates-install-3')).toBeEnabled();
   expect(errors, `помилки сторінки: ${errors.join(' | ')}`).toEqual([]);
 });
+
+// п68.3 (Т.656, ADR-0331 п. 1–4, EARS «вибір», «чип», «заднім числом», «наставництво»): вибір навички в картці «Ангара».
+test('п68.3: Ас зі старого сейва — вибір ★ і ★★ заднім числом; чипи; «Живучість» — HP 5/5', async ({ page }) => {
+  const errors = watchErrors(page);
+  await partyWith(page, (raw) => {
+    raw.state.intercept.fighters[0].pilot.downed = 9; // Ас без навичок — як сейв v1.3.0
+  });
+  const pick = page.locator('#skill-pick-1');
+  await expect(pick).toContainText('Нове звання «Пілот» — оберіть навичку:');
+  await expect(pick.locator('button')).toHaveText(['Влучністьвлучання +10 %', 'Ухилзонд влучає −10 %']);
+  await expect(page.locator('#skill-pick-2')).toHaveCount(0); // Курсант — без вибору
+  await page.locator('#btn-skill-1-evasion').click();
+  await expect(page.locator('#fighter-card-1 .fc-skill')).toHaveText(['Ухил']);
+  await expect(pick).toContainText('Нове звання «Ас» — оберіть навичку:');
+  await expect(pick.locator('button')).toHaveText(['Влучністьвлучання +10 %', 'Живучість+1 HP машини']); // друга з пари ★
+  await page.locator('#btn-skill-1-toughness').click();
+  await expect(page.locator('#fighter-card-1 .fc-skill')).toHaveText(['Ухил', 'Живучість']);
+  await expect(pick).toHaveCount(0);
+  const hp = await page.locator('#fighter-card-1 .fc-hp').evaluate((h) => h.querySelectorAll('s.on').length + '/' + h.children.length);
+  expect(hp).toBe('5/5');
+  await expect(page.locator('#fighter-card-1 .fc-hp s.pl')).toHaveCount(0); // поділка «Живучості» — не плита
+  expect(errors).toEqual([]);
+});
+
+test('п68.3: наставництво — «★★ поруч: досвід ×2» у Курсанта з Асом в ангарі; рядок «збито 2 +1 / 8»', async ({ page }) => {
+  const errors = watchErrors(page);
+  await partyWith(page, (raw) => {
+    const fs = raw.state.intercept.fighters;
+    fs[0].pilot.downed = 8;
+    fs[0].pilot.skills = ['accuracy', 'evasion'];
+    fs[1].region = fs[0].region;
+    fs[1].pilot.downed = 2;
+    fs[1].pilot.mentored = 1;
+  });
+  await expect(page.locator('#fighter-card-2 .fc-mentor')).toHaveText('★★ поруч: досвід ×2');
+  await expect(page.locator('#fighter-card-2 .fc-rank')).toHaveText('Пілот · збито 2 +1 / 8');
+  await expect(page.locator('#fighter-card-1 .fc-mentor')).toHaveCount(0); // наставник — без позначки
+  await expect(page.locator('#fighter-card-3 .fc-mentor')).toHaveCount(0); // інший ангар
+  expect(errors).toEqual([]);
+});
+
+test.describe('п68.3: кнопки вибору на дотику', () => {
+  test.use({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
+  test('320×568: дві кнопки не менші за 44 × 44 px і не виходять за картку', async ({ page }) => {
+    const errors = watchErrors(page);
+    await partyWith(page, (raw) => {
+      raw.state.intercept.fighters[0].pilot.downed = 3;
+    });
+    const card = await page.locator('#fighter-card-1').boundingBox();
+    for (const id of ['#btn-skill-1-accuracy', '#btn-skill-1-evasion']) {
+      const b = (await page.locator(id).boundingBox())!;
+      expect(b.width).toBeGreaterThanOrEqual(44);
+      expect(b.height).toBeGreaterThanOrEqual(44);
+      expect(b.x + b.width).toBeLessThanOrEqual(card!.x + card!.width + 0.5);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+});

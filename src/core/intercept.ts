@@ -50,7 +50,7 @@ const PILOT_PROBE_HIT_MIN = 0.05;
 const PILOT_DAMAGE_BONUS = 1; // «Удар»: +1 урону при влучанні
 const PILOT_TOUGHNESS_HP = 1; // п68.2 (ADR-0331 п. 1, 6): «Живучість» — +1 до найбільшого HP машини (4 → 5, з плитами 6 → 7)
 const PILOT_QUICK_REPAIR_TICKS = 8; // п68.2 (ADR-0331 п. 6): «Швидкий ремонт» — 8 тіків (4 год) замість 16
-const MENTOR_RANK = 2; // п68.2 (ADR-0331 п. 3, кандидатне 4): наставник — ★★ «Ас» і вище; молодшим — +1 досвіду за збитий
+export const MENTOR_RANK = 2; // п68.2 (ADR-0331 п. 3, кандидатне 4): наставник — ★★ «Ас» і вище; молодшим — +1 досвіду за збитий
 
 // п68.2 (ADR-0331, кандидатне рішення 1–3): навичка пілота — одна на кожне звання з пари; ідентифікатори — не текст.
 export type PilotSkill = 'accuracy' | 'evasion' | 'toughness' | 'strike' | 'quickRepair';
