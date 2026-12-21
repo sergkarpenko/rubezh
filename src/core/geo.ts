@@ -78,9 +78,9 @@ export type GeoEvent =
   // п19.3 (ADR-0161): поле fighter (id перехоплювача) — лише коли перехоплювачів два і більше,
   // region — ангар вильоту й повернення; fighter_assigned — перепризначення в інший ангар.
   | ((
-      | { type: 'intercept_start'; probeId: string; pos: Vec2; minute: number }
+      | { type: 'intercept_start'; probeId: string; pos: Vec2; minute: number; wing?: number } // п69.2: wing — id веденого
       | { type: 'intercept_move'; from: Vec2; to: Vec2; minute: number }
-      | { type: 'intercept_engage'; probeId: string; pos: Vec2; minute: number }
+      | { type: 'intercept_engage'; probeId: string; pos: Vec2; minute: number; wing?: number }
       | {
           type: 'intercept_round';
           round: number;
@@ -90,6 +90,8 @@ export type GeoEvent =
           probeHit: boolean;
           probeDamage: number;
           minute: number;
+          wingHit?: boolean; // п69.2 (ADR-0332): лише в бою ланкою
+          wingDamage?: number;
         }
       | { type: 'intercept_break_off'; probeId: string; minute: number }
       | { type: 'intercept_aborted'; probeId: string; reason: 'probe_lost' | 'probe_landed' | 'fighter_damaged'; pos: Vec2; minute: number }
@@ -98,6 +100,7 @@ export type GeoEvent =
       | { type: 'fighter_repair_start'; minute: number } // П7.4: ремонт оплачемо
       | { type: 'fighter_repair_done'; minute: number }
       | { type: 'fighter_assigned'; from: RegionId; to: RegionId; minute: number }
+      | { type: 'wing_lead_out'; probeId: string; pos: Vec2; minute: number } // п69.2: ведучий ланки з 0 HP виходить з бою
     ) & { fighter?: number; region?: RegionId })
   // П8.2 (ADR-0033): подію перемоги кампанії записує campaign.ts (п18.3: межі 30-ї доби немає — фінал п18.4);
   // geoTick про кампанію не знає (ADR-0002), а журнал — спільний для шарів.

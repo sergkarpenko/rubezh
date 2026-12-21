@@ -999,6 +999,7 @@ export function geoEventText(
       return null; // приховано туманом
     case 'intercept_move':
     case 'intercept_round':
+    case 'wing_lead_out': // п69.2: рядок виходу ведучого — картка текстів п69.3
     case 'campaign_defeat':
     case 'story_choice':
       return null; // у журнал міста не пишуться (до Т.503 — гілкою default)
