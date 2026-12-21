@@ -330,10 +330,25 @@ describe('п19.6: повні партії політики кампанії з �
   // п67.5 (третя машина, щогла й форсаж бота — ADR-0329): 107 погонь, другим — 36, збито 99, перемога — та сама 68-ма
   it('сід 10 «норма»: другий і третій перехоплювачі в ангарі «Порт», 36 погонь з 107; перемога на 68-й', () => {
     let last: Readonly<Party> | null = null;
-    const r = simulateParty(10, 'норма', { policy: CAMPAIGN_POLICY, onTick: (p) => (last = p) });
+    let chosen = 0; // п68.4 (ADR-0331 кандидатне 3): бот дії вибору навички не виконує — поле skills порожнє весь час
+    const r = simulateParty(10, 'норма', {
+      policy: CAMPAIGN_POLICY,
+      onTick: (p) => {
+        last = p;
+        chosen += p.intercept.fighters.filter((f) => f.pilot.skills !== undefined).length;
+      },
+    });
     expect([r.outcome, r.endDay, r.gateAttempts, r.launches, r.shotDown]).toEqual(['перемога', 68, 1, 107, 99]); // п67.5 — 68-ма, 107 і 99; п66.5 — 68-ма, 105 і 90; п59.2 — 69-та, 106 і 91; п37.3 — 72-га, 125 і 83; п30.3 — 68-ма, 117 і 80; п29.11 (бот з новим спорядженням, ADR-0245) — 63-тя, 106 і 74; п29.9 (важка броня) — 63-тя, 1 спроба, 106 і 73; п29.2 — 64-та, 1 спроба, 108 і 75; п27.2 — 68-ма, 1 спроба, 113 і 78; п26.6 — 52-га, 1 спроба, 89 і 61; п26.4 — 67-ма, 1 спроба, 115 і 77; п26.2 — 71-ша, 2 спроби, 125 і 82; п25.6 — 3; п23.3 — 53-тя, 1 спроба, 89 і 61; п22.8 — 36-та, 41 і 33; п22.6 — 27-ма, 33 і 28; п22.5 (ADR-0187): 29-та, 4 спроби, 37 і 32; до п22.5 — 42-га, 1 спроба, 49 і 36
     const fin = last as unknown as Party;
     expect(fin.intercept.fighters.map((f) => f.id + ':' + f.region)).toEqual(['1:north', '2:west', '3:west']); // п67.5: третя — теж «Порт» (найнижча довіра)
+    // п68.4 (ADR-0331 п. 3, кандидатне 4): навичок бот не обирає — діють типові; наставництво спрацьовує — №3 (Курсант
+    // і Пілот поруч з Асом №2 у «Порту») має досвід 6 + 3; розстановка та сама, що й у п67.5
+    expect(chosen).toBe(0);
+    expect(fin.intercept.fighters.map((f) => [f.pilot.downed, f.pilot.mentored])).toEqual([
+      [61, undefined],
+      [32, undefined],
+      [6, 3],
+    ]);
     const starts = fin.intercept.log.filter((e) => e.type === 'intercept_start').map((e) => e.fighter ?? 1);
     expect([starts.length, starts.filter((id) => id === 2).length]).toEqual([107, 36]); // п67.5: 107 і 36; п66.5: 105 і 37; п59.2: 106 і 38; п37.3: 125 і 51; п30.3: 117 і 46; п29.11: 106 і 39; п29.9: 106 і 38 (п29.2 — 108 і 40)
     expect(fin.intercept.fighters.every((f) => f.status !== 'бій')).toBe(true); // бій не переживає тік
