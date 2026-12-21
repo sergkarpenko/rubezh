@@ -10,7 +10,7 @@ import { canEnterBetrayal } from './betrayal';
 import type { DifficultyPreset } from './campaign';
 import type { EnemyKind } from './enemies';
 import { advanceTime, missionTargets } from './geo';
-import { atBase, fighterInBattle, fighterMaxHp, hangarSensors, interceptTick, pilotRank, startIntercept } from './intercept';
+import { atBase, fighterInBattle, fighterMaxHp, hangarSensors, interceptTick, pilotLevel, startIntercept } from './intercept';
 import { sensorRadar } from './base';
 import { radarRange } from './research';
 import { createMission } from './mission';
@@ -37,7 +37,7 @@ export interface Scenario {
 const ALL_KINDS_THREAT = 27;
 const EDGE_THREAT = 90;
 const NORM: DifficultyPreset = 'норма'; // Т.623: пресет більшості віх — один літерал (храповик п55.2)
-const ACE_RANK = 2; // «Ас» ★★ (PILOT_RANK_THRESHOLDS, ADR-0314)
+const ACE_RANK = 2; // «Ас» ★★ (PILOT_RANK_THRESHOLDS, ADR-0314); п68.2 (ADR-0331 кандидатне 5): звання — з досвіду
 const FORGE_PROTOCOLS = ['shotgun', 'mg', 'sniper'] as const;
 const landed = (p: Readonly<Party>): boolean => missionTargets(p.geo).length > 0;
 // Типи ворогів місії кожного приземленого зонда — склад, як у бою (`createMission` geo не змінює).
@@ -61,7 +61,7 @@ export function aceEngages(p: Readonly<Party>): boolean {
   const ready = p.intercept.fighters.filter((f) => atBase(f) && f.hp === fighterMaxHp(f));
   for (const u of freeFlyingProbes(p)) {
     const ace = nearestFighter(ready, p.geo, u);
-    if (ace === null || pilotRank(ace.pilot.downed) < ACE_RANK) continue;
+    if (ace === null || pilotLevel(ace.pilot) < ACE_RANK) continue;
     const c = deserializeParty(serializeParty(p));
     startIntercept(c.intercept, c.geo, u.id, ace.id);
     const f = c.intercept.fighters.find((x) => x.id === ace.id)!;

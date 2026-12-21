@@ -14,7 +14,8 @@ import {
   fighterMaxHp,
   interceptRound,
   pilotOdds,
-  pilotRank,
+  pilotLevel,
+  pilotSkills,
   type InterceptChoice,
   type InterceptEvent,
   type InterceptRange,
@@ -109,9 +110,10 @@ export function airFieldView(p: Party, id: number): AirFieldView | null {
     if (e.choice !== 'відступ') range = e.choice;
   }
   const probe = p.geo.probes.find((u) => u.id === probeId);
-  const rank = pilotRank(f.pilot.downed);
+  const rank = pilotLevel(f.pilot); // п68.2 (ADR-0331): звання — з досвіду, шанси — з навичок, як у ядрі
+  const skills = pilotSkills(f.pilot);
   const odds = { далека: 0, середня: 0, впритул: 0 };
-  for (const r of AIR_RANGES) odds[r] = pilotOdds(RANGE_PROFILES[r], rank).fighterHitChance;
+  for (const r of AIR_RANGES) odds[r] = pilotOdds(RANGE_PROFILES[r], skills).fighterHitChance;
   return {
     fighterId: id,
     callsign: f.pilot.callsign,

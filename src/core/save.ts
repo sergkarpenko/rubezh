@@ -45,6 +45,10 @@ import {
   newPilot,
   fighterMaxHp,
   FIGHTER_REPAIR_TICKS,
+  pilotLevel,
+  pilotSkillOptions,
+  type Pilot,
+  type PilotSkill,
   interceptRngState,
   MAX_FIGHTERS,
   type Fighter,
@@ -1236,10 +1240,22 @@ const FIGHTER_STATUSES: readonly string[] = ['на базі', 'погоня', '�
 const FIGHTER_SYSTEMS: readonly (string | undefined)[] = [undefined, 'mast', 'afterburner'];
 // п59.2 (ADR-0314 п. 10): у чинному форматі (`withPilot`) — пілот з позивним і цілим числом збитих ≥ 0, бронеплити — так чи
 // відсутні; HP — до найбільшого машини (з бронеплитами — 6).
+// п68.2 (ADR-0331 кандидатне 7): навички — відомі, по одній на звання з його пари, не вище досягнутого; наставництво — ціле
+// ≥ 0. Поля необов'язкові: без них — типові навички й досвід зі збитих (сейв v1.3.0).
 function validPilot(p: unknown): boolean {
   const callsign = at(p, 'callsign');
   const downed = at(p, 'downed');
-  return typeof callsign === 'string' && callsign.length > 0 && isInt(downed) && downed >= 0;
+  const mentored = at(p, 'mentored');
+  const skills = at(p, 'skills');
+  if (typeof callsign !== 'string' || callsign.length === 0 || !isInt(downed) || downed < 0) return false;
+  if (mentored !== undefined && !(isInt(mentored) && mentored >= 0)) return false;
+  if (skills === undefined) return true;
+  if (!Array.isArray(skills) || skills.length === 0) return false;
+  const pilot = p as Pilot;
+  if (skills.length > pilotLevel(pilot)) return false;
+  return skills.every((s, i) =>
+    pilotSkillOptions({ ...pilot, skills: skills.slice(0, i) as PilotSkill[] }, i + 1).includes(s as PilotSkill)
+  );
 }
 function validFighters(list: unknown, withPilot = false): boolean {
   if (!Array.isArray(list) || list.length < 1 || list.length > MAX_FIGHTERS) return false;
