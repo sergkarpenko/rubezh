@@ -405,7 +405,8 @@ export function createAirField(deps: AirFieldDeps): AirField {
       }
     if (deps.barks?.() !== true) return;
     const b = el('air-bark');
-    b.textContent = t(airBarkKey(p.seed, v.fighterId, e, v.result));
+    // п69.3: у ланці хмарка — біля веденого, тож і репліка — його (варіант за його id)
+    b.textContent = t(airBarkKey(p.seed, v.wing?.id ?? v.fighterId, e, v.result));
     b.classList.remove('hidden');
     if (!calm) {
       void b.offsetWidth; // та сама анімація появи для наступної хмарки — з початку

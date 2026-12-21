@@ -43,7 +43,7 @@ export function airCues(e: RoundEvent, end: AirEnd | null): AirCue[] {
   if (e.choice === 'відступ') return [{ sound: 'launch', at: 0 }];
   const cues: AirCue[] = [{ sound: 'shot-auto', at: 0 }];
   if (e.fighterHit) cues.push({ sound: 'hit', at: SHOT_MS });
-  if (e.wingHit === true) cues.push({ sound: 'hit', at: WING_HIT_MS }); // п69.3: влучання веденого
+  if (e.wingHit === true && (e.wingDamage ?? 0) > 0) cues.push({ sound: 'hit', at: WING_HIT_MS }); // п69.3: влучання веденого
   if (e.probeHit) cues.push({ sound: 'hit', at: RETURN_MS });
   if (end === 'shot') cues.push({ sound: 'barrel', at: RETURN_MS });
   return cues;

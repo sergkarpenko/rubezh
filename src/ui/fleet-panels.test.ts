@@ -536,8 +536,17 @@ describe('п69.3: ланка в «Операціях» і «Ангарі»', () 
     expect(b.textContent).toBe('✦✦ Ланкою');
     const call = (i: number) => '«' + callsignText(party.intercept.fighters[i].pilot.callsign) + '»';
     expect(b.title).toBe('Підняти ланку з ангара «Шпилі»: ' + call(0) + ' — ведучий, ' + call(2) + ' — ведений');
-    expect(b.getAttribute('aria-label')).toBe(b.title);
+    expect(b.getAttribute('aria-label')).toBeNull(); // ім'я — видимий текст
     expect(b.previousElementSibling?.id).toBe('btn-intercept-' + probe.id); // одразу після «✦ Перехопити»
+  });
+
+  it('пара в дальньому ангарі — ведучий з неї, хоч ближча машина сама в ангарі', () => {
+    const { party, probe } = flyingParty();
+    for (const r of ['east', 'east'] as const) addFighter(party.intercept, party.geo, r);
+    probe.pos = { x: 8, y: 4 }; // на вузлі: машина 1 найближча, але без пари
+    makeFixture(party).panels.renderOperations();
+    btn('btn-wing-' + probe.id).click();
+    expect(party.intercept.fighters.filter((f) => f.status === 'погоня').map((f) => f.region)).toEqual(['east', 'east']);
   });
 
   it('натиск — ланка летить; рядок зонда «погоня: ланка 1 + 3», «Ангар» — «ведучий · …» / «ведений · …»', () => {

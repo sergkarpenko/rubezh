@@ -30,7 +30,8 @@ export function endClasses(end: AirEnd | null): string[] {
 export function roundSay(e: RoundEvent): string {
   if (e.choice === 'відступ') return t('air.say.retreat', { n: e.round });
   const shot = (hit: boolean, d: number): string => (hit ? t('air.say.hit', { d }) : t('cv.miss'));
-  if (e.wingHit !== undefined)
+  if (e.wingHit !== undefined && !(e.wingHit && e.wingDamage === 0))
+    // ведений влучив, коли зонд уже добив ведучий, — без частини веденого (як без числа на полі)
     return t('air.say.wing', {
       n: e.round,
       range: rangeName(e.choice),
@@ -60,15 +61,18 @@ export function clearFx(stage: HTMLElement): void {
   for (const n of stage.querySelectorAll('.air-fxn')) n.remove();
 }
 
-// п69.3 (ADR-0332): трасер веденого — від його кадру до зонда (кадр у потоці картки ведучого — місце з розкладки);
+// п69.3 (ADR-0332): трасер веденого — від його кадру до зонда. Кадр — у блоці ведучого, тож зсув від початку блоку
+// не залежить від дистанції; відступ блоку — `--air-l` (CSS, з переходом), як у трасера ведучого.
 // «−N» / «промах» — нижче за число ведучого, щоб не накладались
 function wingShot(stage: HTMLElement, it: Element, yes: boolean, d: number): void {
   const ship = stage.querySelector('#air-wing-ship');
-  if (ship === null) return;
+  const me = stage.querySelector('.air-me');
+  if (ship === null || me === null) return;
   const s = stage.getBoundingClientRect();
+  const m = me.getBoundingClientRect();
   const r = ship.getBoundingClientRect();
   const bolt = fxNode('i', 'air-bolt wing', WING_AT);
-  bolt.style.left = Math.round(r.right - s.left) + 'px';
+  bolt.style.left = 'calc(var(--air-l) + ' + Math.round(r.right - m.left) + 'px)';
   bolt.style.top = Math.round(r.top + r.height / 2 - s.top) + 'px';
   stage.querySelector('#air-fx')?.append(bolt);
   if (yes && d === 0) return; // зонд уже добив ведучий — влучання без числа

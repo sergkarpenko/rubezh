@@ -458,8 +458,7 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
         lead: callsignText(pair.lead.pilot.callsign),
         wing: callsignText(pair.wing.pilot.callsign),
       });
-      b.setAttribute('aria-label', b.title);
-      b.onclick = () => intercept(pair.lead, true);
+      b.onclick = () => intercept(pair.lead, true); // ім'я для читалки — видимий текст, підказка — описом (WCAG 2.5.3)
       ib.after(b);
     }
 

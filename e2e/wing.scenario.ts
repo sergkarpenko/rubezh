@@ -132,6 +132,10 @@ for (const [width, height] of [
       expect(apart(lead, wing), range + ': картки ведучого й веденого не налазять').toBe(true);
       expect(apart(lead, probe), range + ': картка ведучого не на зонді').toBe(true);
       expect(apart(wing, probe), range + ': картка веденого не на зонді').toBe(true);
+      const [leadShip, , wingShip, , probeShip] = u.parts;
+      expect(apart(leadShip, wing), range + ': кадр ведучого не на картці веденого').toBe(true);
+      expect(apart(wingShip, probeShip), range + ': кадри веденого й зонда не налазять').toBe(true);
+      expect(apart(wingShip, lead), range + ': кадр веденого не на картці ведучого').toBe(true);
       // хмарка репліки — найдовший рядок (de) — у полі, не на зонді й не на картках
       const bark = await page.evaluate(() => {
         const b = document.getElementById('air-bark')!;
