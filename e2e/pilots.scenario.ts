@@ -212,9 +212,15 @@ const PICK_HEAD = {
 } as const;
 
 async function expectTouchButtons(page: Page, label: string, ids: readonly string[]): Promise<void> {
-  const card = (await page.locator('#fighter-card-1').boundingBox())!;
   for (const id of ids) {
+    // аудит: видима й у вікні після прокрутки (boundingBox є й у visibility: hidden); межі картки — і по висоті
+    await page.locator(id).scrollIntoViewIfNeeded();
+    await expect(page.locator(id), `${label}: ${id} — видно`).toBeVisible();
+    await expect(page.locator(id), `${label}: ${id} — у вікні`).toBeInViewport();
+    const card = (await page.locator('#fighter-card-1').boundingBox())!;
     const b = (await page.locator(id).boundingBox())!;
+    expect(b.y, `${label}: ${id} у картці`).toBeGreaterThanOrEqual(card.y - 0.5);
+    expect(b.y + b.height, `${label}: ${id} у картці`).toBeLessThanOrEqual(card.y + card.height + 0.5);
     expect(b.width, `${label}: ${id} — ширина`).toBeGreaterThanOrEqual(44);
     expect(b.height, `${label}: ${id} — висота`).toBeGreaterThanOrEqual(44);
     expect(b.x, `${label}: ${id} у картці`).toBeGreaterThanOrEqual(card.x - 0.5);
@@ -252,7 +258,9 @@ for (const win of [
         if (await mapTab.isVisible()) await mapTab.tap();
         const pick = page.locator('#skill-pick-1');
         await expect(pick.locator('.fc-pick-head')).toHaveText(PICK_HEAD[lang](tx.pilot));
+        await expect(pick.locator('.fc-pick-head')).toBeVisible();
         await expect(page.locator('#fighter-card-2 .fc-mentor')).toHaveText(tx.mentor);
+        await expect(page.locator('#fighter-card-2 .fc-mentor')).toBeVisible();
         await expect(page.locator('#skill-pick-2')).toHaveCount(0); // досвід 2 — ще Курсант
         await expectTouchButtons(page, label + ' ★', ['#btn-skill-1-accuracy', '#btn-skill-1-evasion']);
         await page.locator('#btn-skill-1-evasion').tap();
