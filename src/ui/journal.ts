@@ -14,7 +14,8 @@ import { incidentWord } from './incidents-panel';
 import { THREAT_BATTLE_LOST, THREAT_HEART_LOST, THREAT_PER_EXTRA_TURN, ngThreatShown, type CampaignState } from '../core/campaign'; // п30.6 (ADR-0251); п30.7 — вилазка
 import type { GeoEvent } from '../core/geo';
 import { missionTargets } from '../core/geo';
-import { fighterMaxHp, FIGHTER_REPAIR_COST } from '../core/intercept';
+import { fighterMaxHp, pilotLevel, FIGHTER_REPAIR_COST } from '../core/intercept';
+import { pilotRankText } from './pilot';
 import type { EconomyEvent } from '../core/economy';
 // П11.6 (ADR-0058): події науки і «Кузні» → журнал (категорія «База»).
 import type { ResearchEvent } from '../core/research';
@@ -137,6 +138,9 @@ export function createJournal(deps: JournalDeps): Journal {
   let seenResearchLog = 0; // П11.6: seen-трекінг подій науки
   let seenRecruited = 0; // п25.3: новобранці «Казарм», про яких журнал уже написав (лічильник base.recruited)
   let seenWorkshopLog = 0; // П11.6: seen-трекінг подій цеху
+  // п68.3 (ADR-0331 п. 4): звання пілотів, про які журнал уже знає (id машини → позивний і звання з досвіду), —
+  // запис «оберіть навичку» лише на підвищенні після збиття, не при завантаженні сейву зі званнями
+  const ranks = new Map<number, { callsign: string; level: number }>();
   let unread = 0; // Т.268: нові записи, яких гравець ще не бачив
   const lines = new WeakMap<object, string>(); // Т.414: подія → її рядок (плашка зупинки часу)
   // п57.2 (#952): id оперативника → ім'я. Журнал пам'ятає загін сам: загиблого ядро прибирає з ростеру
@@ -441,6 +445,7 @@ export function createJournal(deps: JournalDeps): Journal {
         journal(msg.text, msg.cls, 'geo', undefined, e.minute, result && absorbed('geo', msg.text));
         lines.set(e, msg.text);
       }
+      if (e.type === 'probe_shot_down') noteRankUp(p, e.fighter, e.minute);
       // П9.2: «Ремонт завершено» — подія ядра; підказка один раз за партію.
       if (e.type === 'fighter_repair_done' && claimHint(p.hints, 'repair')) {
         journal(tr('jl.hint.repair'));
@@ -452,6 +457,27 @@ export function createJournal(deps: JournalDeps): Journal {
       deps.onGeoSound?.(e);
     }
     maybeHints(p);
+  }
+
+  // п68.3 (ADR-0331 п. 4): збиття підняло звання пілота, а навичку цього звання ще не обрано — запис
+  // ««Вектор» — Ас: оберіть навичку в «Ангарі»». Без поля fighter (одна машина) — перша. Машина, якої журнал ще не
+  // бачив (куплена після прийняття партії), — від Курсанта.
+  function noteRankUp(p: Party, fighterId: number | undefined, minute: number): void {
+    const f = fighterId === undefined ? p.intercept.fighters[0] : p.intercept.fighters.find((x) => x.id === fighterId);
+    if (f === undefined) return;
+    const known = ranks.get(f.id);
+    const before = known !== undefined && known.callsign === f.pilot.callsign ? known.level : 0;
+    const level = pilotLevel(f.pilot);
+    ranks.set(f.id, { callsign: f.pilot.callsign, level });
+    const pending = (f.pilot.skills?.length ?? 0) + 1; // звання, яке пропонує блок вибору «Ангара» (найраніше без навички)
+    if (level <= before || pending > level) return;
+    journal(
+      tr('pilot.rankUp', { name: tr('shell.quoted', { s: callsignText(f.pilot.callsign) }), rank: pilotRankText(pending) }),
+      'win',
+      'geo',
+      undefined,
+      minute
+    );
   }
 
   // П9.2 (Фаза 9): підказки по ходу — один раз за партію, прапорці в Party
@@ -582,6 +608,8 @@ export function createJournal(deps: JournalDeps): Journal {
     seenWorkshopLog = p.workshop.log.length; // П11.6
     names.clear(); // п57.2: імена — лише загону цієї партії
     remember(p);
+    ranks.clear(); // п68.3: звання пілотів — з точки входу
+    for (const f of p.intercept.fighters) ranks.set(f.id, { callsign: f.pilot.callsign, level: pilotLevel(f.pilot) });
     group = null; // п52.2: нова чи завантажена партія — нова група записів
     tile = null;
     lastTile = null;

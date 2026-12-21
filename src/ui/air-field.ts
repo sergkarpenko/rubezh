@@ -26,7 +26,7 @@ import { el } from './dom';
 import { t } from './i18n';
 import { rangeName } from './fighter-texts';
 import { probeKindText, callsignText } from './core-names';
-import { pilotBustHtml, pilotStarsText, platesIconHtml } from './pilot';
+import { fighterBaseHp, pilotBustHtml, pilotStarsText, platesIconHtml, skillIconHtml } from './pilot';
 import { itemIconHtml } from './item-icon';
 import { hpColor } from './panels';
 import { airSkySvg } from './air-sky';
@@ -246,11 +246,18 @@ export function createAirField(deps: AirFieldDeps): AirField {
     ship.classList.toggle('smoke', v.fighterHp * 2 <= v.fighterMax); // ADR-0322 п. 5: дим з HP ≤ половини
     const f = p.intercept.fighters.find((x) => x.id === v.fighterId);
     el('air-bust').innerHTML = f === undefined ? '' : pilotBustHtml(f, 28, 'air-cp-');
-    hpBar(el('air-fighter-hp'), v.fighterHp, v.fighterMax, FIGHTER_MAX_HP, 'HP ' + v.fighterHp + '/' + v.fighterMax);
+    hpBar(
+      el('air-fighter-hp'),
+      v.fighterHp,
+      v.fighterMax,
+      f === undefined ? FIGHTER_MAX_HP : fighterBaseHp(f),
+      'HP ' + v.fighterHp + '/' + v.fighterMax
+    );
     el('air-mods').innerHTML =
       (v.gun ? itemIconHtml('gun-module', 20) : '') +
       (v.plates ? platesIconHtml(20, false) : '') +
-      (v.system !== null ? itemIconHtml(v.system, 20) : ''); // з назвою для читалок
+      (v.system !== null ? itemIconHtml(v.system, 20) : '') + // з назвою для читалок
+      (f?.pilot.skills ?? []).map((s) => skillIconHtml(s, 20, false)).join(''); // п68.3 (ADR-0331): обрані навички пілота
     const probe = el('air-probe-pic');
     probe.classList.toggle('hidden', v.probeKind === null);
     probe.style.backgroundImage = 'url("' + geoIconsUrl + '")';

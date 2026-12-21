@@ -80,6 +80,86 @@
   grid-column: 1 / -1;
   margin-top: 2px;
 }
+/* п68.3 (ADR-0331 п. 4): значки навичок кодом — лінії в кольорі тексту (картка «Ангара», повітряний бій) */
+.skill-icon {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.skill-icon .sk-fill {
+  fill: currentColor;
+}
+/* п68.3 (ADR-0331; макет t654/): обрані навички — чипами під смугою звання; позначка наставництва — рядком */
+.fighter-card .fc-skills {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+}
+.fighter-card .fc-skill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px 1px 4px;
+  border-radius: 10px;
+  background: rgb(var(--nk-38a));
+  color: rgb(var(--nk-95));
+  font-size: 12px;
+  white-space: nowrap;
+}
+.fighter-card .fc-skill > .skill-icon {
+  color: rgb(var(--accent));
+}
+.fighter-card .fc-mentor {
+  grid-column: 1 / -1;
+  margin-top: 3px;
+  color: rgb(var(--am-83));
+}
+/* п68.3: блок вибору навички — на всю ширину картки; дві кнопки поруч, на вузьких (≤ 360 px) — одна під одною */
+.fighter-card .fc-pick {
+  grid-column: 1 / -1;
+  margin-top: 6px;
+  padding: 6px;
+  border-radius: 6px;
+  background: rgb(var(--nk-38a) / 0.35);
+}
+.fighter-card .fc-pick-head {
+  margin-bottom: 2px;
+}
+.fighter-card .fc-pick-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 6px;
+}
+@media (max-width: 360px) {
+  .fighter-card .fc-pick-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.fighter-card button.fc-skill-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin: 4px 0 0;
+  padding: 4px 8px;
+  text-align: left;
+  color: rgb(var(--accent));
+}
+.fighter-card .fc-skill-btn > span {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere; /* аудит: «Schnellreparatur» не виходить за кнопку */
+  color: rgb(var(--nk-95));
+}
+.fighter-card .fc-skill-btn small {
+  font-size: 12px;
+  opacity: 0.8;
+}
 /* значок «Бронеплит» кодом — кольори теми */
 .plates-icon .pl1 {
   fill: rgb(var(--am-78));

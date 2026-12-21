@@ -14,7 +14,6 @@ import { TICK_MINUTES, WORLD_W, chebyshevWrap, detectedProbes, sensorRange, geoD
 import {
   fighterMaxHp,
   ARMOR_PLATES_HP,
-  FIGHTER_MAX_HP,
   FIGHTER_REPAIR_COST,
   GUN_MODULE_DAMAGE,
   MAX_FIGHTERS,
@@ -25,6 +24,10 @@ import {
   fighterInBattle,
   repairRisksBankruptcy,
   startRepair,
+  choosePilotSkill,
+  MENTOR_RANK,
+  pilotLevel,
+  pilotSkillOptions,
   type Fighter,
 } from '../core/intercept';
 import { REGION_IDS, totalTrust, type RegionId } from '../core/regions';
@@ -64,7 +67,7 @@ import {
 import { readySoldiers, careerOf, hospitalTicks } from '../core/squad';
 import type { Party } from '../core/save';
 import { gunModuleEffect, itemEffect } from './effects';
-import { moduleIconHtml, pilotHtml } from './pilot';
+import { fighterBaseHp, moduleIconHtml, pilotHtml, pilotRankText, skillEffectText, skillIconHtml, skillText } from './pilot';
 import { createIcon } from './icons';
 import {
   drawAnimFrame,
@@ -547,7 +550,8 @@ export function createPanels(deps: PanelsDeps): Panels {
     }
     body.appendChild(title);
     // п59.3 (ADR-0314 п. 1, 8): пілот — бюст, позивний, зірки, «збито N / M» і смуга до наступного звання
-    body.insertAdjacentHTML('beforeend', pilotHtml(f));
+    // п68.3 (ADR-0331 п. 3): Курсант чи Пілот з Асом чи Легендою в тому самому ангарі — позначка «★★ поруч: досвід ×2»
+    body.insertAdjacentHTML('beforeend', pilotHtml(f, mentoredHere(party, f)));
     const hp = document.createElement('div');
     hp.className = 'fc-hp';
     hp.setAttribute('role', 'img');
@@ -557,7 +561,8 @@ export function createPanels(deps: PanelsDeps): Panels {
     for (let i = 0; i < fighterMaxHp(f); i++) {
       const s = document.createElement('s');
       // п59.3: поділки бронеплит (понад базове HP) — своїм кольором, як на макеті t580/
-      s.className = (i < f.hp ? 'on' : '') + (i >= FIGHTER_MAX_HP ? ' pl' : '');
+      // аудит п68.2: база — з «Живучістю» пілота, без плит (5 поділок звичайні, 6–7 — плити)
+      s.className = (i < f.hp ? 'on' : '') + (i >= fighterBaseHp(f) ? ' pl' : '');
       hp.appendChild(s);
     }
     body.appendChild(hp);
@@ -583,7 +588,82 @@ export function createPanels(deps: PanelsDeps): Panels {
     if (f.status === 'на базі' && hurt) renderRepair(party, f, acts);
     if (f.status === 'на базі') renderAssign(party, f, acts);
     if (acts.childElementCount > 0) card.appendChild(acts);
+    renderSkillPick(party, f, card);
     return card;
+  }
+
+  // п68.3 (ADR-0331 п. 3, кандидатне 4): наставник — інша машина того самого ангара з пілотом ★★+; молодший — нижчий за ★★
+  function mentoredHere(party: Party, f: Fighter): boolean {
+    return (
+      pilotLevel(f.pilot) < MENTOR_RANK &&
+      party.intercept.fighters.some((g) => g !== f && g.region === f.region && pilotLevel(g.pilot) >= MENTOR_RANK)
+    );
+  }
+
+  // п68.3 (ADR-0331 п. 1, 4; макет t654/): звання без обраної навички — блок «Нове звання «Ас» — оберіть навичку:» з двома
+  // кнопками (значок, назва, дія; 44 px на дотику). По порядку звань: спершу ★, потім ★★, ★★★ — і заднім числом у старому
+  // сейві. Вибір незворотний; у повітряному бою цієї машини, у наземному бою й після кінця партії кнопки вимкнені.
+  function renderSkillPick(party: Party, f: Fighter, card: HTMLElement): void {
+    const rank = (f.pilot.skills?.length ?? 0) + 1;
+    if (rank > pilotLevel(f.pilot)) return;
+    const box = document.createElement('div');
+    box.className = 'fc-pick';
+    box.id = 'skill-pick-' + f.id;
+    box.setAttribute('role', 'group');
+    const head = document.createElement('div');
+    head.className = 'fc-pick-head';
+    head.id = 'skill-pick-head-' + f.id;
+    head.textContent = t('skill.pick', { rank: pilotRankText(rank) });
+    box.setAttribute('aria-labelledby', head.id);
+    box.appendChild(head);
+    const row = document.createElement('div');
+    row.className = 'fc-pick-row';
+    const why = deps.isGameOver()
+      ? t('ops.lost')
+      : deps.inBattle()
+        ? t('base.inBattle')
+        : fighterInBattle(party.intercept) === f
+          ? t('rule.skill.battle')
+          : null;
+    for (const skill of pilotSkillOptions(f.pilot, rank)) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.id = 'btn-skill-' + f.id + '-' + skill;
+      b.className = 'fc-skill-btn';
+      const name = document.createElement('b');
+      name.textContent = skillText(skill);
+      const eff = document.createElement('small');
+      eff.textContent = skillEffectText(skill);
+      const text = document.createElement('span');
+      text.append(name, eff);
+      b.innerHTML = skillIconHtml(skill, 20, true);
+      b.appendChild(text);
+      b.disabled = why !== null;
+      b.setAttribute('aria-label', skillText(skill) + ': ' + skillEffectText(skill)); // аудит: назва й дія — з роздільником
+      b.title = why ?? b.getAttribute('aria-label')!;
+      b.onclick = () => {
+        try {
+          choosePilotSkill(party.intercept, f.id, rank, skill);
+        } catch (e) {
+          deps.journal('✗ ' + errorText(e), 'lose', 'base');
+        }
+        deps.renderAll();
+        // аудит: фокус — на наступний блок вибору (★ → ★★) чи на картку, а не на body
+        (
+          document.querySelector<HTMLElement>('#skill-pick-' + f.id + ' button') ?? document.getElementById('fighter-card-' + f.id)
+        )?.focus();
+      };
+      row.appendChild(b);
+    }
+    box.appendChild(row);
+    if (why !== null) {
+      // аудит: причину вимкнення видно рядком (як у модулів), не лише підказкою
+      const w = document.createElement('div');
+      w.className = 'btn-why';
+      w.textContent = why;
+      box.appendChild(w);
+    }
+    card.appendChild(box);
   }
 
   // п39.2 (ADR-0276 п. 2): «✦ Перехопити» в картці — боєготовий перехоплювач піднімається до найближчого до його ангара
@@ -726,7 +806,11 @@ export function createPanels(deps: PanelsDeps): Panels {
     b.setAttribute('aria-pressed', String(on));
     b.disabled = why !== null;
     const back =
-      id === 'gun-module' ? t('module.back') : id === 'armor-plates' ? t('plates.back', { n: FIGHTER_MAX_HP }) : t('system.back', { item });
+      id === 'gun-module'
+        ? t('module.back')
+        : id === 'armor-plates'
+          ? t('plates.back', { n: fighterBaseHp(f) })
+          : t('system.back', { item });
     const install =
       id === 'gun-module'
         ? t('module.install', { n: GUN_MODULE_DAMAGE, effect: gunModuleEffect(), stock: onStore })
