@@ -10,7 +10,7 @@ import { canEnterBetrayal } from './betrayal';
 import type { DifficultyPreset } from './campaign';
 import type { EnemyKind } from './enemies';
 import { advanceTime, missionTargets } from './geo';
-import { atBase, fighterInBattle, fighterMaxHp, hangarSensors, interceptTick, pilotLevel, startIntercept } from './intercept';
+import { atBase, fighterMaxHp, hangarSensors, interceptTick, pilotLevel, startIntercept } from './intercept';
 import { sensorRadar } from './base';
 import { radarRange } from './research';
 import { createMission } from './mission';
@@ -65,7 +65,8 @@ export function aceEngages(p: Readonly<Party>): boolean {
     const c = deserializeParty(serializeParty(p));
     startIntercept(c.intercept, c.geo, u.id, ace.id);
     const f = c.intercept.fighters.find((x) => x.id === ace.id)!;
-    const engaged = (): boolean => fighterInBattle(c.intercept)?.id === ace.id;
+    // п69.2 (ADR-0332 кандидатне 1): Ас у ланці — і ведучий, і ведений (у бою за активним зондом)
+    const engaged = (): boolean => c.intercept.activeProbeId !== null && f.targetId === c.intercept.activeProbeId;
     for (let t = 0; t < ACE_CHASE_TICKS && !atBase(f) && !engaged(); t++) {
       advanceTime(c.geo, 1, sensorRadar(radarRange(c.research, c.campaign.regions), c.base), hangarSensors(c.intercept, c.geo));
       interceptTick(c.intercept, c.geo);

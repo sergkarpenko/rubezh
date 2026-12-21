@@ -44,6 +44,7 @@ import {
   createIntercept,
   newPilot,
   fighterMaxHp,
+  inFlight,
   FIGHTER_REPAIR_TICKS,
   pilotLevel,
   pilotSkillOptions,
@@ -1281,9 +1282,25 @@ function validFighters(list: unknown, withPilot = false): boolean {
     if (f.status === 'ремонт' ? !Number.isInteger(left) || left! < 1 || left! > FIGHTER_REPAIR_TICKS : left !== undefined) return false;
     prev = f.id;
   }
-  // аудит PR #522: на один зонд — один перехоплювач
-  const chased = (list as Fighter[]).filter((f) => f.targetId != null).map((f) => f.targetId);
-  return (list as Fighter[]).filter((f) => f.status === 'бій').length <= 1 && new Set(chased).size === chased.length;
+  // аудит PR #522: на один зонд — один перехоплювач; п69.2 (ADR-0332 кандидатне 2): або одна ланка (ведений не рахується)
+  const all = list as Fighter[];
+  if (!all.every((f) => validWing(f, all))) return false;
+  const leads = all.filter((f) => f.wingOf === undefined);
+  const chased = leads.filter((f) => f.targetId != null).map((f) => f.targetId);
+  return leads.filter((f) => f.status === 'бій').length <= 1 && new Set(chased).size === chased.length;
+}
+
+// п69.2 (ADR-0332 кандидатне 2): ланка — рівно пара `wing` ↔ `wingOf` одного ангара, з тим самим зондом, обидві в погоні
+// чи обидві в бою; ведений сам не веде; без полів — машина без ланки (сейви до v1.5.0).
+function validWing(f: Fighter, all: readonly Fighter[]): boolean {
+  if (f.wing === undefined && f.wingOf === undefined) return true;
+  if (f.wing !== undefined && f.wingOf !== undefined) return false;
+  const other = all.find((g) => g.id === (f.wing ?? f.wingOf));
+  if (other === undefined || other === f) return false;
+  const pair = f.wing !== undefined ? other.wingOf === f.id && other.wing === undefined : other.wing === f.id && other.wingOf === undefined;
+  return (
+    pair && other.region === f.region && f.targetId != null && other.targetId === f.targetId && other.status === f.status && inFlight(f)
+  );
 }
 
 // #1074 (#1070): запис оперативника ростеру — поля, які читає бій і панелі: HP 0..maxHp, живий ⇔ HP > 0 (загиблих

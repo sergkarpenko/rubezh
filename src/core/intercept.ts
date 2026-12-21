@@ -19,7 +19,7 @@
 import { RuleError } from './rules';
 import { mulberry32, type RNG, type StatefulRng, type Vec2 } from './combat';
 import { creditShotDownBonus, hirePrice, spend, type EconomyState } from './economy';
-import { WORLD_W, chebyshevWrap, type GeoState, type SensorCell } from './geo';
+import { WORLD_W, chebyshevWrap, type GeoState, type Probe, type SensorCell } from './geo';
 import { DEFAULT_PRESET, type DifficultyPreset } from './campaign';
 import { readySoldiers, type Roster } from './squad';
 import { REGION_NAMES, type RegionId, type Regions } from './regions';
@@ -207,6 +207,9 @@ export interface Fighter {
   armorPlates?: boolean; // п59.2 (ADR-0314 п. 4): встановлені бронеплити (+2 HP)
   system?: FighterSystem; // п67.2 (ADR-0329 п. 3): слот «система» — щогла або форсаж; без поля — порожній
   pilot: Pilot; // п59.2 (ADR-0314 п. 3): пілот при машині — перебазування й ремонт його не змінюють
+  // п69.2 (ADR-0332 кандидатне 1): ланка — у ведучого id веденого, у веденого id ведучого; лише в погоні й бою
+  wing?: number;
+  wingOf?: number;
 }
 
 export type InterceptChoice = InterceptRange | 'відступ';
@@ -218,11 +221,17 @@ export interface FighterTag {
   region?: RegionId;
 }
 
+// п69.2 (ADR-0332 кандидатне 5, 8): поля ланки — лише в бою ланкою (без ланки журнал байт-у-байт як у v1.4.0)
+interface WingRound {
+  wingHit?: boolean; // влучання веденого
+  wingDamage?: number; // урон веденого зондові (0, якщо зонд уже добив ведучий)
+}
+
 export type InterceptEvent = (
-  | { type: 'intercept_start'; probeId: string; pos: Vec2; minute: number }
+  | { type: 'intercept_start'; probeId: string; pos: Vec2; minute: number; wing?: number }
   | { type: 'intercept_move'; from: Vec2; to: Vec2; minute: number }
-  | { type: 'intercept_engage'; probeId: string; pos: Vec2; minute: number }
-  | {
+  | { type: 'intercept_engage'; probeId: string; pos: Vec2; minute: number; wing?: number }
+  | ({
       type: 'intercept_round';
       round: number;
       choice: InterceptChoice;
@@ -231,7 +240,7 @@ export type InterceptEvent = (
       probeHit: boolean;
       probeDamage: number;
       minute: number;
-    }
+    } & WingRound)
   | { type: 'intercept_break_off'; probeId: string; minute: number } // винищувач відступив
   | { type: 'intercept_aborted'; probeId: string; reason: 'probe_lost' | 'probe_landed' | 'fighter_damaged'; pos: Vec2; minute: number }
   | { type: 'probe_shot_down'; probeId: string; pos: Vec2; minute: number }
@@ -239,6 +248,7 @@ export type InterceptEvent = (
   | { type: 'fighter_repair_start'; minute: number }
   | { type: 'fighter_repair_done'; minute: number }
   | { type: 'fighter_assigned'; from: RegionId; to: RegionId; minute: number } // п19.3: перепризначення
+  | { type: 'wing_lead_out'; probeId: string; pos: Vec2; minute: number } // п69.2: ведучий з 0 HP виходить, ведений б'ється далі
 ) &
   FighterTag;
 
@@ -300,13 +310,45 @@ export function fighterById(state: InterceptState, fighterId?: number): Fighter 
 }
 
 // п19.3: перехоплювач у повітряному бою (бій одночасно — один) або null.
+// п69.2 (ADR-0332 кандидатне 1): у ланці — ведучий; ведений — `wingmanOf`.
 export function fighterInBattle(state: InterceptState): Fighter | null {
-  return state.fighters.find((f) => f.status === 'бій') ?? null;
+  return state.fighters.find((f) => f.status === 'бій' && isLead(f)) ?? null;
+}
+
+// п69.2 (ADR-0332 кандидатне 1): ведучий ланки чи машина без ланки — та, за якою читають погоню й бій.
+function isLead(f: Readonly<Pick<Fighter, 'wingOf'>>): boolean {
+  return f.wingOf === undefined;
+}
+
+// п69.2: ведений ланки ведучого `lead` або null (без ланки).
+export function wingmanOf(state: InterceptState, lead: Readonly<Fighter>): Fighter | null {
+  return lead.wing === undefined ? null : (state.fighters.find((g) => g.id === lead.wing) ?? null);
+}
+
+// п69.2: боєготова — на базі з повним HP (як вимагає startIntercept).
+function combatReady(f: Readonly<Fighter>): boolean {
+  return atBase(f) && f.hp >= fighterMaxHp(f);
+}
+
+// п69.2 (ADR-0332 кандидатне 3; перелік п. 2): ведений для ведучого `lead` — боєготова машина того самого ангара, крім
+// ведучого, з найбільшим досвідом (рівні — менший id); третя лишається резервом. Немає — null (ланкою не летіти).
+export function wingCandidate(state: InterceptState, lead: Readonly<Fighter>): Fighter | null {
+  let best: Fighter | null = null;
+  for (const g of state.fighters) {
+    if (g === lead || g.region !== lead.region || !combatReady(g)) continue;
+    if (best === null || pilotExperience(g.pilot) > pilotExperience(best.pilot)) best = g;
+  }
+  return best;
 }
 
 // п19.3: перехоплювач, що вже веде погоню чи бій за цим зондом (двоє на один зонд — ні).
 function chaserOf(state: InterceptState, probeId: string): Fighter | null {
-  return state.fighters.find((f) => (f.status === 'погоня' || f.status === 'бій') && f.targetId === probeId) ?? null;
+  return state.fighters.find((f) => inFlight(f) && f.targetId === probeId) ?? null;
+}
+
+// п69.2: машина в погоні чи бою (одна перевірка для ядра й сейва).
+export function inFlight(f: Readonly<{ status: FighterStatus }>): boolean {
+  return f.status === 'погоня' || f.status === 'бій';
 }
 
 // п19.3 (ADR-0161): новий перехоплювач (після виготовлення в «Кузні») — у стані «на базі»
@@ -359,7 +401,15 @@ function markShotDown(geo: GeoState, probeId: string): void {
 // Запуск перехоплення: лише виявлений НЛО у стані «летить» (ADR-0006); винищувач
 // боєготовий (на базі, повний HP — ремонт блокує запуск, П7.4).
 // п19.3: fighterId — обраний перехоплювач (без нього — перший); погоня стартує з його ангара.
-export function startIntercept(state: InterceptState, geo: GeoState, probeId: string, fighterId?: number): void {
+// п69.2 (ADR-0332 кандидатне 3): `wing` — ланкою: ведений — `wingCandidate`; без нього — помилка виклику (кнопку
+// «✦✦ Ланкою» інтерфейс показує, лише коли ведений є; текст відмови для гравця — картка п69.3).
+export function startIntercept(
+  state: InterceptState,
+  geo: GeoState,
+  probeId: string,
+  fighterId?: number,
+  opts: { wing?: boolean } = {}
+): void {
   const f = fighterById(state, fighterId);
   if (!atBase(f)) {
     throw new RuleError('chase.away', { region: f.region }, { where: baseWhere(f) });
@@ -374,11 +424,29 @@ export function startIntercept(state: InterceptState, geo: GeoState, probeId: st
   if (chaserOf(state, probeId)) {
     throw new RuleError('chase.taken');
   }
+  const w = opts.wing ? wingCandidate(state, f) : null;
+  if (opts.wing && w === null) {
+    throw new Error('Ланкою не летіти: в ангарі немає другої боєготової машини');
+  }
   f.status = 'погоня';
   f.targetId = probeId;
   f.pos = hangarPos(f.region, geo);
+  if (w) {
+    f.wing = w.id;
+    w.wingOf = f.id;
+    w.status = f.status;
+    w.targetId = probeId;
+    w.pos = { ...f.pos };
+  }
   state.probeHp[probeId] = state.probeHp[probeId] ?? PROBE_INTERCEPT_HP[probe.kind];
-  geoLog(state, geo, { type: 'intercept_start', probeId, pos: { ...probe.pos }, minute: geo.minute, ...tag(state, f, true) });
+  geoLog(state, geo, {
+    type: 'intercept_start',
+    probeId,
+    pos: { ...probe.pos },
+    minute: geo.minute,
+    ...tag(state, f, true),
+    ...(w ? { wing: w.id } : {}),
+  });
 }
 
 // Крок погоні до НЛО за Чебишевим з замиканням по X (куля по горизонталі, як радар).
@@ -399,9 +467,10 @@ function stepTowardWrap(pos: Vec2, target: Vec2): Vec2 {
 // у geoTick як завжди — траєкторія геосцени не залежить від перехоплення.
 // п19.3: перехоплювачі — за зростанням id; бій одночасно — один: поки хтось у бою, решта погонь
 // цього і наступних тіків чекає на місці (без руху й переривань), доки бій не скінчиться.
+// п69.2 (ADR-0332 кандидатне 1): ланку веде ведучий, ведений стоїть на його клітинці.
 export function interceptTick(state: InterceptState, geo: GeoState): void {
   for (const f of state.fighters) {
-    if (f.status !== 'погоня') continue;
+    if (f.status !== 'погоня' || !isLead(f)) continue;
     if (fighterInBattle(state)) return;
     chaseTick(state, geo, f);
   }
@@ -419,28 +488,41 @@ function chaseTick(state: InterceptState, geo: GeoState, f: Fighter): void {
       minute: geo.minute,
       ...tag(state, f),
     });
-    returnToBase(state, geo, f);
+    returnWithWing(state, geo, f);
     return;
   }
-  for (let step = 0; step < fighterSteps(f); step++) {
+  const w = wingmanOf(state, f);
+  // п69.2 (ADR-0332 кандидатне 4): ланка йде за повільнішою — форсаж лише якщо в обох
+  const steps = w ? Math.min(fighterSteps(f), fighterSteps(w)) : fighterSteps(f);
+  for (let step = 0; step < steps; step++) {
     if (chebyshevWrap(f.pos, probe.pos) === 0) {
-      f.status = 'бій';
-      state.activeProbeId = probe.id;
-      state.round = 0;
-      geoLog(state, geo, { type: 'intercept_engage', probeId: probe.id, pos: { ...probe.pos }, minute: geo.minute, ...tag(state, f) });
+      engage(state, geo, f, w, probe);
       return;
     }
     const from = { ...f.pos };
     f.pos = stepTowardWrap(f.pos, probe.pos);
+    if (w) w.pos = { ...f.pos };
     geoLog(state, geo, { type: 'intercept_move', from, to: { ...f.pos }, minute: geo.minute, ...tag(state, f) });
   }
   // фінальна перевірка: останнім кроком досягли клітинки НЛО — бій з цього ж тіку
   if (chebyshevWrap(f.pos, probe.pos) === 0) {
-    f.status = 'бій';
-    state.activeProbeId = probe.id;
-    state.round = 0;
-    geoLog(state, geo, { type: 'intercept_engage', probeId: probe.id, pos: { ...probe.pos }, minute: geo.minute, ...tag(state, f) });
+    engage(state, geo, f, w, probe);
   }
+}
+
+function engage(state: InterceptState, geo: GeoState, f: Fighter, w: Fighter | null, probe: Probe): void {
+  f.status = 'бій';
+  if (w) w.status = f.status;
+  state.activeProbeId = probe.id;
+  state.round = 0;
+  geoLog(state, geo, {
+    type: 'intercept_engage',
+    probeId: probe.id,
+    pos: { ...probe.pos },
+    minute: geo.minute,
+    ...tag(state, f),
+    ...(w ? { wing: w.id } : {}),
+  });
 }
 
 // Раунд бою — рішення гравця (дистанція або відступ); тіки геосцени не споживає.
@@ -458,10 +540,11 @@ export function interceptRound(
   roster?: Roster,
   regions?: Regions // п23.2: ціна найму з бонусом «Нетрі» — в умові авторемонту
 ): void {
-  const f = fighterInBattle(state); // п19.3: бій одночасно — один
+  const f = fighterInBattle(state); // п19.3: бій одночасно — один; п69.2: у ланці — ведучий
   if (!f) {
     throw new RuleError('chase.idle');
   }
+  const w = wingmanOf(state, f);
   const probe = geo.probes.find((u) => u.id === state.activeProbeId);
   if (!probe) {
     geoLog(state, geo, {
@@ -472,7 +555,7 @@ export function interceptRound(
       minute: geo.minute,
       ...tag(state, f),
     });
-    returnToBase(state, geo, f);
+    returnWithWing(state, geo, f);
     return;
   }
   state.round += 1;
@@ -487,9 +570,11 @@ export function interceptRound(
       probeDamage: 0,
       minute: geo.minute,
       ...tag(state, f),
+      ...(w ? { wingHit: false, wingDamage: 0 } : {}),
     });
+    // п69.2 (ADR-0332 кандидатне 7): відступ — усією ланкою
     geoLog(state, geo, { type: 'intercept_break_off', probeId: probe.id, minute: geo.minute, ...tag(state, f) });
-    returnToBase(state, geo, f);
+    returnWithWing(state, geo, f);
     return;
   }
   const p = RANGE_PROFILES[choice];
@@ -498,15 +583,25 @@ export function interceptRound(
   const probeHit = state.rng() < odds.probeHitChance;
   // П11.3 (ADR-0058): бонус модуля додається ПІСЛЯ кидка урону — споживання
   // rng те саме, що й без модуля (промах — 0, як і раніше). п59.2: так само й бонус «Легенди».
-  const fighterDamage = fighterHit
-    ? p.fighterDamage[0] +
-      Math.floor(state.rng() * (p.fighterDamage[1] - p.fighterDamage[0] + 1)) +
-      (f.gunModule ? GUN_MODULE_DAMAGE : 0) +
-      odds.damageBonus
-    : 0;
+  const fighterDamage = fighterHit ? shotDamage(state, p, f, odds.damageBonus) : 0;
   const probeDamage = probeHit ? p.probeDamage[0] + Math.floor(state.rng() * (p.probeDamage[1] - p.probeDamage[0] + 1)) : 0;
   state.probeHp[probe.id] = Math.max(0, (state.probeHp[probe.id] ?? 0) - fighterDamage);
-  f.hp = Math.max(0, f.hp - probeDamage);
+  f.hp = Math.max(0, f.hp - probeDamage); // п69.2 (перелік п. 4): зонд б'є ведучого
+  let killer = f;
+  let wingRound: WingRound = {};
+  if (w) {
+    // п69.2 (ADR-0332 кандидатне 5): ведений кидає після ведучого своїм профілем навичок і модулем — завжди, коли в бою
+    // (кидків раунду ланки стала кількість); урону не завдає, якщо зонд уже добив ведучий
+    const wOdds = pilotOdds(p, pilotSkills(w.pilot));
+    const wingHit = state.rng() < wOdds.fighterHitChance;
+    const rolled = wingHit ? shotDamage(state, p, w, wOdds.damageBonus) : 0;
+    const wingDamage = state.probeHp[probe.id] === 0 ? 0 : rolled;
+    if (wingDamage > 0) {
+      state.probeHp[probe.id] = Math.max(0, state.probeHp[probe.id] - wingDamage);
+      if (state.probeHp[probe.id] === 0) killer = w;
+    }
+    wingRound = { wingHit, wingDamage };
+  }
   geoLog(state, geo, {
     type: 'intercept_round',
     round: state.round,
@@ -517,33 +612,43 @@ export function interceptRound(
     probeDamage,
     minute: geo.minute,
     ...tag(state, f),
+    ...wingRound,
   });
   if (state.probeHp[probe.id] === 0) {
-    geoLog(state, geo, { type: 'probe_shot_down', probeId: probe.id, pos: { ...probe.pos }, minute: geo.minute, ...tag(state, f) });
+    // п69.2 (перелік п. 5): збитий і досвід — тому, хто добив
+    geoLog(state, geo, { type: 'probe_shot_down', probeId: probe.id, pos: { ...probe.pos }, minute: geo.minute, ...tag(state, killer) });
     // п68.2 (ADR-0331 п. 3, кандидатне 4): нижчий за ★★ (до цього збиття) з Асом чи Легендою, приписаним до того самого
     // ангара (будь-який стан), — +1 досвіду наставництва; скільки б наставників не було — одне
     if (
-      pilotLevel(f.pilot) < MENTOR_RANK &&
-      state.fighters.some((g) => g !== f && g.region === f.region && pilotLevel(g.pilot) >= MENTOR_RANK)
+      pilotLevel(killer.pilot) < MENTOR_RANK &&
+      state.fighters.some((g) => g !== killer && g.region === killer.region && pilotLevel(g.pilot) >= MENTOR_RANK)
     )
-      f.pilot.mentored = (f.pilot.mentored ?? 0) + 1;
-    f.pilot.downed += 1; // п59.2 (ADR-0314 п. 1): «збито» — лише за збиті зонди
+      killer.pilot.mentored = (killer.pilot.mentored ?? 0) + 1;
+    killer.pilot.downed += 1; // п59.2 (ADR-0314 п. 1): «збито» — лише за збиті зонди
     markShotDown(geo, probe.id);
-    returnToBase(state, geo, f);
+    returnWithWing(state, geo, f);
     // П7.6: премія за збиття у повітрі — одразу після бою (економічна крива П7.6, ADR-0021).
     if (econ) creditShotDownBonus(econ, probe.kind, preset);
     return;
   }
   if (f.hp === 0) {
-    geoLog(state, geo, {
-      type: 'intercept_aborted',
-      probeId: probe.id,
-      reason: 'fighter_damaged',
-      pos: { ...f.pos },
-      minute: geo.minute,
-      ...tag(state, f),
-    });
-    returnToBase(state, geo, f);
+    if (w) {
+      // п69.2 (ADR-0332 кандидатне 6): ведучий виходить на ремонт, ведений веде бій далі тим самим раундом і номером
+      geoLog(state, geo, { type: 'wing_lead_out', probeId: probe.id, pos: { ...f.pos }, minute: geo.minute, ...tag(state, f) });
+      delete f.wing;
+      delete w.wingOf;
+      returnToBase(state, geo, f, false);
+    } else {
+      geoLog(state, geo, {
+        type: 'intercept_aborted',
+        probeId: probe.id,
+        reason: 'fighter_damaged',
+        pos: { ...f.pos },
+        minute: geo.minute,
+        ...tag(state, f),
+      });
+      returnToBase(state, geo, f);
+    }
     // П7.4: ремонт платний; за наявності грошей стартує автоматично (досвід X-COM),
     // без грошей — винищувач чекає пошкоджений, ремонт можна оплатити пізніше.
     // Неспроможність перехоплення — не провал (ADR-0021).
@@ -554,6 +659,16 @@ export function interceptRound(
       startRepair(state, geo, econ, f.id);
     }
   }
+}
+
+// Урон влучання машини: кидок профілю, потім доданки модуля й «Удару» (споживання rng — один кидок).
+function shotDamage(state: InterceptState, p: RangeProfile, f: Readonly<Fighter>, damageBonus: number): number {
+  return (
+    p.fighterDamage[0] +
+    Math.floor(state.rng() * (p.fighterDamage[1] - p.fighterDamage[0] + 1)) +
+    (f.gunModule ? GUN_MODULE_DAMAGE : 0) +
+    damageBonus
+  );
 }
 
 // п59.2 (ADR-0314 п. 2, 15): пороги раунду з навичками пілота — кидки ті самі й у тому самому порядку, змінюються
@@ -582,7 +697,7 @@ export function choosePilotSkill(state: InterceptState, fighterId: number, rank:
   if (rank > pilotLevel(p)) throw new RuleError('skill.rank');
   if (rank > chosen + 1) throw new RuleError('skill.order');
   if (!pilotSkillOptions(p, rank).includes(skill)) throw new RuleError('skill.pair');
-  if (fighterInBattle(state) === f) throw new RuleError('skill.battle');
+  if (f.status === 'бій') throw new RuleError('skill.battle'); // п69.2: і ведений ланки в бою
   p.skills = [...(p.skills ?? []), skill];
   if (skill === 'toughness') f.hp += PILOT_TOUGHNESS_HP;
 }
@@ -602,16 +717,25 @@ export function repairRisksBankruptcy(
 
 // Повернення на базу: миттєве (MVP-спрощення ADR-0032: без окремої фази дороги додому).
 // п19.3: в ангар свого регіону; бій скидається, лише якщо повертається той, хто бився.
-function returnToBase(state: InterceptState, geo: GeoState, f: Fighter): void {
-  const wasInBattle = f.status === 'бій';
+// п69.2: `endBattle` false — ведучий виходить з бою ланки, а ведений б'ється далі.
+function returnToBase(state: InterceptState, geo: GeoState, f: Fighter, endBattle = f.status === 'бій'): void {
   f.status = 'на базі';
   f.pos = hangarPos(f.region, geo);
   f.targetId = null;
-  if (wasInBattle) {
+  delete f.wing;
+  delete f.wingOf;
+  if (endBattle) {
     state.activeProbeId = null;
     state.round = 0;
   }
   geoLog(state, geo, { type: 'fighter_returned', pos: hangarPos(f.region, geo), minute: geo.minute, ...tag(state, f, true) });
+}
+
+// п69.2 (ADR-0332 кандидатне 6, 7): кінець погоні чи бою ланкою — повертаються обидві, ведучий першим.
+function returnWithWing(state: InterceptState, geo: GeoState, f: Fighter): void {
+  const w = wingmanOf(state, f);
+  returnToBase(state, geo, f);
+  if (w) returnToBase(state, geo, w);
 }
 
 // Ремонт (гроші — П7.4, тут тіки): пошкоджений винищувач йде в ремонт і не може
