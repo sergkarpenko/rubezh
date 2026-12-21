@@ -151,7 +151,7 @@ for (const [width, height] of [
       for (const q of [lead, wing, probe]) expect(apart(bark, q), range + ': хмарка не на картці').toBe(true);
     }
     // раунд: трасер і число веденого — для читалки рядок з веденим
-    await page.locator('#air-actions button[data-choice="впритул"]').click();
+    await page.locator('#air-actions button[data-choice="далека"]').click();
     await expect(page.locator('#air-say')).toContainText('ведений');
     if (SHOTS) {
       await page.waitForTimeout(500);
