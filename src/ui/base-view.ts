@@ -490,7 +490,7 @@ function cardHtml(party: Party, place: number, busy: boolean, confirm: boolean, 
     // широка картка — кнопка в рядку заголовка, ефект рівня — у підказці, причина — рядком під заголовком
     if (wide) {
       up = buttonHtml({ ...b, title: roomEffectText(room.kind, room.level + 1) }, busy, false);
-      // п46.4: клас poor — причина в кредитах (альбомна розкладка «Лабораторії» ставить її праворуч від вкладок)
+      // п46.4: клас poor — причина в кредитах (коротка: альбомна «Лабораторія» дає їй вужчий стовпчик, #1133)
       if (why !== null && !busy) upWhy = '<div class="btn-why' + (poor ? ' poor' : '') + '">' + esc(why) + '</div>';
     } else up = buttonHtml({ ...b, sub: roomEffectText(room.kind, room.level + 1) }, busy);
   }

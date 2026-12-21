@@ -373,18 +373,23 @@ for (const win of ALBUMS) {
 }
 
 // #1133: «Лабораторія» на 568 × 320 трьома мовами — картка без прокрутки з кожним протоколом усіх вкладок, коли в роботі
-// один, три чи (з рівнем II) чотири протоколи; з обраним техномантом і без; «Покращити» є, без кредитів, «Будується».
+// один, три чи (з рівнем II) чотири протоколи; з обраним техномантом і без; «Покращити» є, без
+// кредитів, «Будується», будується інше місце (довга причина); штат 0–4.
 // До #1133 — до 71 px прокрутки (німецька, три протоколи), українською — до 60 px. Частини картки не налазять одна на одну
 test.describe('#1133: «Лабораторія» з протоколами в роботі — 568 × 320', () => {
   test.use({ viewport: { width: 568, height: 320 }, hasTouch: true, isMobile: true });
   const RUN = ['optics', 'medkit', 'armor', 'shotgun'];
-  type LabState = { active: number; staff: number; pick: boolean; up: 'є' | 'без кредитів' | 'будується' | 'рівень II' };
+  type LabState = { active: number; staff: number; pick: boolean; up: 'є' | 'без кредитів' | 'будується' | 'інше будується' | 'рівень II' };
   const STATES: LabState[] = [];
   for (const pick of [false, true]) {
     for (const active of [0, 1, 3])
-      for (const up of ['є', 'без кредитів', 'будується'] as const) STATES.push({ active, staff: 2, pick, up });
-    STATES.push({ active: 4, staff: 2, pick, up: 'рівень II' }, { active: 3, staff: 4, pick, up: 'без кредитів' });
+      for (const up of ['є', 'без кредитів', 'будується', 'інше будується'] as const) STATES.push({ active, staff: 2, pick, up });
+    STATES.push({ active: 4, staff: 2, pick, up: 'рівень II' }, { active: 4, staff: 4, pick, up: 'рівень II' });
+    // штат 1, 3, 4: ширина ряду бюстів міняє ширину «У роботі» й обраного
+    for (const staff of [1, 3, 4])
+      for (const up of ['є', 'без кредитів', 'інше будується'] as const) STATES.push({ active: 3, staff, pick, up });
   }
+  STATES.push({ active: 0, staff: 0, pick: false, up: 'є' }, { active: 3, staff: 0, pick: false, up: 'інше будується' });
   for (const lang of ['uk', 'en', 'de']) {
     test(`#1133: картка без прокрутки, частини не налазять — ${lang}`, async ({ page }) => {
       const errors = watchErrors(page);
@@ -397,7 +402,8 @@ test.describe('#1133: «Лабораторія» з протоколами в р
       };
       await editSave(page, (raw) => (raw.state.econ.money = 5000));
       await openLab();
-      for (const id of ['mechanic', 'alchemist', 'scientist', 'mechanic']) await page.locator('#btn-hire-' + id).tap();
+      // обирається перший — алхімік: його ефект найдовший
+      for (const id of ['alchemist', 'mechanic', 'scientist', 'mechanic']) await page.locator('#btn-hire-' + id).tap();
       await expect(card.locator('.rc-bust')).toHaveCount(4);
       await page.locator('#bv-close').tap();
       let all: unknown[] | null = null;
@@ -408,7 +414,12 @@ test.describe('#1133: «Лабораторія» з протоколами в р
           s.research.scientists = all.slice(0, st.staff);
           s.econ.money = st.up === 'без кредитів' ? 0 : 5000;
           s.base.places[0].level = st.up === 'рівень II' ? 2 : 1;
-          s.base.build = st.up === 'будується' ? { place: 0, kind: 'lab', level: 2, ticksLeft: 40 } : null;
+          s.base.build =
+            st.up === 'будується'
+              ? { place: 0, kind: 'lab', level: 2, ticksLeft: 40 }
+              : st.up === 'інше будується'
+                ? { place: 2, kind: 'barracks', level: 1, ticksLeft: 40 }
+                : null;
           s.research.completed = ['lab-extension'];
           s.research.slots = st.up === 'рівень II' ? 4 : 3;
           s.research.active = RUN.slice(0, st.active).map((id) => ({ id, invested: 7 }));
@@ -420,7 +431,7 @@ test.describe('#1133: «Лабораторія» з протоколами в р
         await expect(card.locator('.rc-bust'), what).toHaveCount(st.staff);
         await expect(card.locator('[id^="btn-fire-"]'), what).toHaveCount(st.pick ? 1 : 0);
         await expect(card.locator('#bv-upgrading'), what).toHaveCount(st.up === 'будується' ? 1 : 0);
-        await expect(card.locator('#bv-upgrade'), what).toHaveCount(st.up === 'є' || st.up === 'без кредитів' ? 1 : 0);
+        await expect(card.locator('#bv-upgrade'), what).toHaveCount(st.up === 'будується' || st.up === 'рівень II' ? 0 : 1);
         const bad = await page.evaluate(() => {
           const out: string[] = [];
           const box = (): HTMLElement => document.getElementById('bv-card')!;
@@ -435,8 +446,9 @@ test.describe('#1133: «Лабораторія» з протоколами в р
                 if (a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5)
                   out.push(`${id}: ${q} × ${o}`);
           };
-          // верх картки: заголовок, найм, штат (значки — самі, не рядок), «У роботі», обраний, «Покращити»
-          hits('верх', [
+          // верх картки: заголовок, найм, штат (значки — самі, не рядок), «У роботі», обраний, «Покращити», вкладки —
+          // з кожним протоколом: довгий опис забирає вільну висоту
+          const TOP = [
             '.bv-card-head > b',
             '.bv-card-head > .meta',
             '#bv-close',
@@ -450,17 +462,18 @@ test.describe('#1133: «Лабораторія» з протоколами в р
             '#bv-upgrading',
             '.bv-card-head ~ .btn-why',
             '.rc-tabs',
-          ]);
+          ];
           const up = document.getElementById('bv-upgrade');
           if (up !== null && up.scrollWidth > up.clientWidth) out.push('«Покращити»: текст ширший за кнопку');
           for (const b of box().querySelectorAll('button'))
-            if (b.getBoundingClientRect().height < 43.5 && !b.matches('.rc-bust')) out.push(`${b.id}: нижча за 44 px`);
+            if (b.getBoundingClientRect().height < 43.5) out.push(`${b.id}: нижча за 44 px`);
           for (const tab of [...box().querySelectorAll('.rc-tabs > button')].map((b) => b.id)) {
             document.getElementById(tab)!.click();
             for (const id of [...box().querySelectorAll('.rc-tiles > .rc-tile')].map((e) => e.id)) {
               document.getElementById(id)!.click();
               if (box().scrollHeight > box().clientHeight) out.push(`${id}: прокрутка ${box().scrollHeight - box().clientHeight} px`);
               if (box().scrollWidth > box().clientWidth) out.push(`${id}: прокрутка вбік`);
+              hits(id + ', верх', TOP);
               hits(id, [
                 '.rc-tiles',
                 '.rc-detail > div:first-child > b',
