@@ -14,6 +14,7 @@ import { activeFighter, createPanels, fighterBtnId, gunModuleReady, nearestReady
 import { drawRegionsLayer, OUT_WORD, regionRect, trustColor, trustCss } from './regions-panel';
 import { NEXT_STEP, nextStep } from './next-step';
 import { probeNo } from './text';
+import { callsignText } from './core-names';
 
 const ops: string[] = [];
 const recCtx = new Proxy(
@@ -520,3 +521,54 @@ function $text(): string {
 function nameOf(r: RegionId): string {
   return { west: 'Порт', north: 'Шпилі', east: 'Промзона', south: 'Нетрі' }[r];
 }
+
+// п69.3 (Т.662, ADR-0332 перелік п. 1–2, 10; картка п69.3): «✦✦ Ланкою», позначки ланки в «Операціях» і «Ангарі»
+describe('п69.3: ланка в «Операціях» і «Ангарі»', () => {
+  it('дві боєготові в одному ангарі — «✦✦ Ланкою» з підказкою позивними; у різних ангарах — кнопки немає', () => {
+    const { party, probe } = flyingParty();
+    addFighter(party.intercept, party.geo, 'east');
+    makeFixture(party).panels.renderOperations();
+    expect(document.getElementById('btn-wing-' + probe.id)).toBeNull();
+    addFighter(party.intercept, party.geo, 'north');
+    setupDom();
+    makeFixture(party).panels.renderOperations();
+    const b = btn('btn-wing-' + probe.id);
+    expect(b.textContent).toBe('✦✦ Ланкою');
+    const call = (i: number) => '«' + callsignText(party.intercept.fighters[i].pilot.callsign) + '»';
+    expect(b.title).toBe('Підняти ланку з ангара «Шпилі»: ' + call(0) + ' — ведучий, ' + call(2) + ' — ведений');
+    expect(b.getAttribute('aria-label')).toBe(b.title);
+    expect(b.previousElementSibling?.id).toBe('btn-intercept-' + probe.id); // одразу після «✦ Перехопити»
+  });
+
+  it('натиск — ланка летить; рядок зонда «погоня: ланка 1 + 3», «Ангар» — «ведучий · …» / «ведений · …»', () => {
+    const { party, probe } = flyingParty();
+    addFighter(party.intercept, party.geo, 'east');
+    addFighter(party.intercept, party.geo, 'north');
+    const f = makeFixture(party);
+    f.panels.renderOperations();
+    btn('btn-wing-' + probe.id).click();
+    const [lead, , wing] = party.intercept.fighters;
+    expect([lead.status, lead.wing, wing.wingOf]).toEqual(['погоня', 3, 1]);
+    setupDom();
+    const g = makeFixture(party);
+    g.panels.renderOperations();
+    expect(document.querySelector('#op-probe-' + probe.id + ' .meta')!.textContent).toContain('погоня: ланка 1 + 3');
+    g.panels.renderFighter();
+    const states = [...document.querySelectorAll('#fighter .fc-state')].map((n) => n.textContent);
+    expect(states[0]).toBe('ведучий · погоня: ' + probeNo(probe.id));
+    expect(states[2]).toBe('ведений · погоня: ' + probeNo(probe.id));
+    expect(activeFighter(party)!.id).toBe(1); // стрічка погоні — за ведучим
+  });
+
+  it('ведучого вже немає в ангарі — відмова «chase.noWing» текстом картки в журнал', () => {
+    const { party, probe } = flyingParty();
+    addFighter(party.intercept, party.geo, 'north');
+    const f = makeFixture(party);
+    f.panels.renderOperations();
+    const b = btn('btn-wing-' + probe.id);
+    party.intercept.fighters[1].hp = 1; // ведений пошкодився, поки кнопка на екрані
+    b.click();
+    expect(f.deps.journal).toHaveBeenCalledWith('✗ Ланкою не летіти: в ангарі немає другої боєготової машини', 'lose');
+    expect(party.intercept.fighters[0].status).toBe('на базі');
+  });
+});

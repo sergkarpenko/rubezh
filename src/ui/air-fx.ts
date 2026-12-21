@@ -15,6 +15,8 @@ export type AirEnd = 'shot' | 'retreat' | 'damaged' | 'lost';
 const FX_MS = 1100;
 const FX_RETREAT_MS = 600;
 const SHOT_AT = '0.3s';
+const WING_AT = '0.15s'; // п69.3: постріл веденого — після ведучого, влучання — 0,45 с
+const WING_HIT_AT = '0.45s';
 const RETURN_AT = '0.6s';
 
 // Кінцевий кадр бою — класи `#air-stage`: CSS малює їх одразу кінцем, анімацію — лише коли клас щойно додано.
@@ -28,6 +30,14 @@ export function endClasses(end: AirEnd | null): string[] {
 export function roundSay(e: RoundEvent): string {
   if (e.choice === 'відступ') return t('air.say.retreat', { n: e.round });
   const shot = (hit: boolean, d: number): string => (hit ? t('air.say.hit', { d }) : t('cv.miss'));
+  if (e.wingHit !== undefined)
+    return t('air.say.wing', {
+      n: e.round,
+      range: rangeName(e.choice),
+      me: shot(e.fighterHit, e.fighterDamage),
+      wing: shot(e.wingHit, e.wingDamage ?? 0),
+      it: shot(e.probeHit, e.probeDamage),
+    });
   return t('air.say', {
     n: e.round,
     range: rangeName(e.choice),
@@ -50,6 +60,21 @@ export function clearFx(stage: HTMLElement): void {
   for (const n of stage.querySelectorAll('.air-fxn')) n.remove();
 }
 
+// п69.3 (ADR-0332): трасер веденого — від його кадру до зонда (кадр у потоці картки ведучого — місце з розкладки);
+// «−N» / «промах» — нижче за число ведучого, щоб не накладались
+function wingShot(stage: HTMLElement, it: Element, yes: boolean, d: number): void {
+  const ship = stage.querySelector('#air-wing-ship');
+  if (ship === null) return;
+  const s = stage.getBoundingClientRect();
+  const r = ship.getBoundingClientRect();
+  const bolt = fxNode('i', 'air-bolt wing', WING_AT);
+  bolt.style.left = Math.round(r.right - s.left) + 'px';
+  bolt.style.top = Math.round(r.top + r.height / 2 - s.top) + 'px';
+  stage.querySelector('#air-fx')?.append(bolt);
+  if (yes && d === 0) return; // зонд уже добив ведучий — влучання без числа
+  it.append(fxNode('b', 'air-pop wing' + (yes ? ' hit' : ''), WING_HIT_AT, yes ? '\u2212' + d : t('cv.miss')));
+}
+
 // Ефекти раунду `e` у сцені: трасери в шарі `#air-fx`, спалах і «−N» / «промах» над ціллю (лишаються до наступного
 // раунду — кінцевий кадр з числами), вибух над зондом при збитті. Повертає тривалість, мс.
 export function playRound(stage: HTMLElement, e: RoundEvent | null, end: AirEnd | null): number {
@@ -66,6 +91,7 @@ export function playRound(stage: HTMLElement, e: RoundEvent | null, end: AirEnd 
     };
     hit(it, e.fighterHit, e.fighterDamage, SHOT_AT);
     hit(me, e.probeHit, e.probeDamage, RETURN_AT);
+    if (e.wingHit !== undefined) wingShot(stage, it, e.wingHit, e.wingDamage ?? 0);
   }
   if (end === 'shot' && it !== null) it.append(fxNode('i', 'air-boom', quick ? '0s' : RETURN_AT));
   if (e === null && end === null) return 0;

@@ -401,8 +401,8 @@ function markShotDown(geo: GeoState, probeId: string): void {
 // Запуск перехоплення: лише виявлений НЛО у стані «летить» (ADR-0006); винищувач
 // боєготовий (на базі, повний HP — ремонт блокує запуск, П7.4).
 // п19.3: fighterId — обраний перехоплювач (без нього — перший); погоня стартує з його ангара.
-// п69.2 (ADR-0332 кандидатне 3): `wing` — ланкою: ведений — `wingCandidate`; без нього — помилка виклику (кнопку
-// «✦✦ Ланкою» інтерфейс показує, лише коли ведений є; текст відмови для гравця — картка п69.3).
+// п69.2 (ADR-0332 кандидатне 3): `wing` — ланкою: ведений — `wingCandidate`; без нього — відмова `chase.noWing` (кнопку
+// «✦✦ Ланкою» інтерфейс показує, лише коли ведений є).
 export function startIntercept(
   state: InterceptState,
   geo: GeoState,
@@ -426,7 +426,7 @@ export function startIntercept(
   }
   const w = opts.wing ? wingCandidate(state, f) : null;
   if (opts.wing && w === null) {
-    throw new Error('Ланкою не летіти: в ангарі немає другої боєготової машини');
+    throw new RuleError('chase.noWing'); // п69.3 (Т.662): відмова з текстом картки п69.3
   }
   f.status = 'погоня';
   f.targetId = probeId;

@@ -132,17 +132,17 @@
   background-size: 200% 100%;
   filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.7));
 }
-#air-field #air-ship.hurt {
+#air-field .air-me .air-ship.hurt {
   background-position: 100% 0;
 }
 /* #1121: аркуш fighter-systems 2 × 2 — рядок 0 щогла, рядок 1 форсаж; стовпці — готовий і пошкоджений */
-#air-field #air-ship:is(.sys-mast, .sys-afterburner) {
+#air-field .air-me .air-ship:is(.sys-mast, .sys-afterburner) {
   background-size: 200% 200%;
 }
-#air-field #air-ship.sys-afterburner {
+#air-field .air-me .air-ship.sys-afterburner {
   background-position-y: 100%;
 }
-#air-field #air-ship.hurt.sys-afterburner {
+#air-field .air-me .air-ship.hurt.sys-afterburner {
   background-position: 100% 100%; /* пошкоджена з форсажем — не залежно від порядку правил (аудит PR #1124) */
 }
 #air-field #air-probe-pic {
@@ -205,6 +205,91 @@
   display: flex;
   gap: 3px;
 }
+/* п69.3 (Т.662, ADR-0332; макет t660/): ведений ланки — менший кадр і стисла картка (бюст 22 px), рухається разом з
+   ведучим. Вікно й альбом телефона — стовпчиком поруч з ведучим (машина ланки ширша на картку: --air-l рахує три
+   картки), портрет телефона — під карткою ведучого (там поле високе) */
+#air-stage.air-pair {
+  height: 290px; /* у ведучого позначка «ведучий» — рядок картки довший */
+  --air-l: calc(8px + (1 - var(--air-k)) * (100% - var(--air-r) - 3 * var(--air-w) - 20px));
+}
+#air-stage.air-pair .air-me {
+  width: calc(2 * var(--air-w) + 4px);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 4px;
+  justify-items: center;
+  align-items: start;
+}
+#air-stage.air-pair .air-me > .air-ship,
+#air-stage.air-pair .air-me > .air-card {
+  grid-column: 1;
+}
+/* хмарка репліки в ланці — у блоці веденого (air-field.ts), під його карткою */
+#air-wing #air-bark {
+  max-width: var(--air-w);
+}
+#air-wing {
+  position: relative;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+}
+#air-field #air-wing-ship {
+  flex: none;
+  width: max(32px, var(--air-ship) * 0.45);
+  height: max(32px, var(--air-ship) * 0.45);
+  margin-top: calc(var(--air-ship) * 0.3);
+}
+#air-wing .air-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 1px 4px;
+  padding: 2px 4px;
+  font-size: 12px;
+}
+#air-wing-bust {
+  grid-row: span 2;
+}
+#air-wing-bust .fc-bust {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+#air-wing-bust:empty {
+  display: none;
+}
+#air-wing-hp {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 11px;
+}
+#air-field #air-wing .air-hp {
+  min-width: 0;
+}
+@media (max-width: 599px) and (min-height: 481px) {
+  #air-stage.air-pair {
+    --air-t: 30px; /* під веденим — місце для хмарки репліки */
+    --air-l: calc(8px + (1 - var(--air-k)) * (100% - var(--air-r) - 2 * var(--air-w) - 16px));
+  }
+  #air-stage.air-pair .air-me {
+    width: var(--air-w);
+    display: flex;
+  }
+  #air-wing {
+    flex-direction: row;
+  }
+  #air-wing #air-bark {
+    max-width: calc(var(--air-w) * 1.6);
+  }
+  #air-field #air-wing-ship {
+    margin-top: 0;
+  }
+}
 /* п62.4 (ADR-0322 п. 5): ефекти раунду (src/ui/air-fx.ts) — трасер машини 0–0,3 с, зонда 0,3–0,6 с; «−N» чи «промах»
    над ціллю лишаються до наступного раунду; кінець бою — з --air-end (0,6 с, відступ — 0 с). Кінцевий стан — у правилі,
    анімація лише веде до нього, тож «менше руху» показує одразу кінцевий кадр з числами. */
@@ -223,6 +308,9 @@
   background: linear-gradient(90deg, transparent, rgb(var(--accent)) 50%, transparent) no-repeat;
   background-size: 30% 100%;
   animation: air-bolt 0.3s linear var(--d); /* без заповнення: до затримки й після — прозорий */
+}
+#air-fx .air-bolt.wing {
+  height: 1px; /* left і top — з кадру веденого (air-fx.ts) */
 }
 #air-fx .air-bolt.it {
   top: calc(var(--air-t) + var(--air-ship) * 0.55);
@@ -260,6 +348,9 @@
   text-shadow: 0 1px 3px rgb(0 0 0 / 0.9);
   animation: air-pop 0.4s ease-out var(--d) both;
 }
+#air-field .air-unit .air-pop.wing {
+  top: calc(var(--air-ship) * 0.6); /* число веденого — нижче за число ведучого */
+}
 #air-field .air-unit .air-pop.hit {
   color: rgb(var(--am-76));
   font-size: 18px;
@@ -294,10 +385,10 @@
   }
 }
 /* дим з HP ≤ половини — над кадром машини */
-#air-field #air-ship.smoke {
+#air-field .air-me .air-ship.smoke {
   position: relative;
 }
-#air-field #air-ship.smoke::after {
+#air-field .air-me .air-ship.smoke::after {
   content: '';
   position: absolute;
   left: 10%;
@@ -329,7 +420,7 @@
     transform: translateY(140%) rotate(40deg) scale(var(--air-s));
   }
 }
-#air-stage.end-leave #air-ship {
+#air-stage.end-leave .air-me .air-ship {
   opacity: 0;
   animation: air-leave 0.5s ease-in var(--air-end) backwards;
 }
@@ -390,7 +481,7 @@
 }
 /* поле знову показано (з-під бою загону) — кінцевий кадр без повтору руху */
 #air-stage.air-still .air-fxn,
-#air-stage.air-still #air-ship,
+#air-stage.air-still .air-me .air-ship,
 #air-stage.air-still #air-probe-pic {
   animation: none;
 }
@@ -406,9 +497,9 @@
     display: none;
   }
   #air-field .air-unit .air-pop,
-  #air-field #air-ship.smoke::after,
+  #air-field .air-me .air-ship.smoke::after,
   #air-stage.end-down #air-probe-pic,
-  #air-stage.end-leave #air-ship,
+  #air-stage.end-leave .air-me .air-ship,
   #air-stage.end-gone #air-probe-pic {
     animation: none;
   }
@@ -457,6 +548,9 @@
     --air-ship: clamp(56px, 20vw, 96px);
     --air-w: 100px; /* картки вужчі: на 320 px дві поруч і на «впритул» */
   }
+  #air-stage.air-pair {
+    height: auto;
+  }
   #air-actions {
     grid-template-columns: 1fr 1fr;
   }
@@ -485,6 +579,9 @@
     --air-w: 100px;
     --air-ship: 64px; /* найвища картка (плити, модуль, зірки) вміщується в поле 568 × 320 */
   }
+  #air-stage.air-pair {
+    height: auto;
+  }
   #air-stage {
     --air-t: 26px;
   }
@@ -496,6 +593,9 @@
   #air-field .air-unit .air-pop {
     top: calc(var(--air-ship) * 0.2);
     z-index: 1;
+  }
+  #air-field .air-unit .air-pop.wing {
+    top: calc(var(--air-ship) * 0.65);
   }
   #air-field .air-unit {
     grid-row: 1 / span 2;

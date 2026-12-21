@@ -569,3 +569,93 @@ it('п62.2 (ADR-0322, критерій 8): модулі поля й ефекті
     expect(src).not.toMatch(/Math\.random|\.rng\b|Date\.now|performance\.now|new Date/);
   }
 });
+
+// п69.3 (Т.662, ADR-0332): ланка на полі — ведучий з позначкою, ведений стислою карткою; після виходу ведучого — ведений
+describe('п69.3: ланка на полі перехоплення', () => {
+  function wingParty(seed: number, leadHp?: number): Party {
+    const p = createParty(42);
+    p.intercept = createIntercept(seed);
+    addFighter(p.intercept, p.geo, 'north');
+    p.geo = createGeoGame({ seed: 1, spawnChance: 0 });
+    p.geo.probes.push({
+      id: 'u1',
+      kind: 'збирач',
+      detected: true,
+      status: 'летить',
+      landedTicksLeft: 8,
+      pos: { x: 8, y: 4 },
+      target: { x: 15, y: 7 },
+    });
+    startIntercept(p.intercept, p.geo, 'u1', 1, { wing: true });
+    for (const f of p.intercept.fighters) f.pos = { x: 8, y: 4 };
+    interceptTick(p.intercept, p.geo);
+    if (leadHp !== undefined) p.intercept.fighters[0].hp = leadHp;
+    return p;
+  }
+  // сід, у якому ведучий з 1 HP виходить раніше, ніж зонд збито (раунди «далека»)
+  function leadOutParty(): Party {
+    for (let seed = 1; seed < 200; seed++) {
+      const p = wingParty(seed, 1);
+      interceptRound(p.intercept, p.geo, 'далека');
+      if (p.intercept.log.some((e) => e.type === 'wing_lead_out')) return p;
+    }
+    throw new Error('немає сіду з виходом ведучого');
+  }
+
+  it('до першого раунду: ведучий з позначкою, ведений — стисла картка з HP і позначкою «ведений»', () => {
+    party = wingParty(7);
+    const v = airFieldView(party, 1)!;
+    expect(v).toMatchObject({ fighterId: 1, leadId: 1, role: 'lead', wing: { id: 2, hp: 4, max: 4 } });
+    mount();
+    expect($('air-wing').classList.contains('hidden')).toBe(false);
+    expect($('air-stage').classList.contains('air-pair')).toBe(true);
+    expect($('air-pilot').textContent).toMatch(/^ведучий «/);
+    expect($('air-wing-pilot').textContent).toMatch(/^ведений «/);
+    expect($('air-wing-hp').textContent).toContain('HP 4/4');
+    expect($('air-wing-bust').querySelector('.fc-bust')).not.toBeNull();
+    expect($('air-wing').contains($('air-bark'))).toBe(true); // хмарка — біля веденого
+  });
+
+  it('без ланки — блоку веденого немає, хмарка під карткою машини', () => {
+    mount();
+    expect($('air-wing').classList.contains('hidden')).toBe(true);
+    expect($('air-stage').classList.contains('air-pair')).toBe(false);
+    expect($('air-wing').contains($('air-bark'))).toBe(false);
+    expect(airFieldView(party, 1)).toMatchObject({ role: null, wing: null });
+  });
+
+  it('раунд ланки: трасер і число веденого, рядок читалки з веденим; ефекти не міняють результату', () => {
+    vi.useFakeTimers();
+    try {
+      party = wingParty(7);
+      const core = wingParty(7);
+      mount({ reducedMotion: () => false });
+      btn('далека').click();
+      interceptRound(core.intercept, core.geo, 'далека');
+      expect(party.intercept.log).toEqual(core.intercept.log);
+      const e = party.intercept.log.filter((x) => x.type === 'intercept_round').at(-1)!;
+      expect(e.type === 'intercept_round' && e.wingHit !== undefined).toBe(true);
+      expect(document.querySelectorAll('#air-fx .air-bolt.wing')).toHaveLength(1);
+      expect($('air-say').textContent).toMatch(/^Раунд 1, далека\. Машина: .*; ведений: .*; зонд: /);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('ведучий вийшов: поле лишається відкритим, далі на полі — ведений без пари; кадри обох машин — поля', () => {
+    party = leadOutParty();
+    const field = mount();
+    expect($('air-field').classList.contains('hidden')).toBe(false);
+    // раунд виходу ще показує пару (ведучий з 0 HP)
+    expect(airFieldView(party, 2)).toMatchObject({ fighterId: 1, role: 'lead', fighterHp: 0, wing: { id: 2 } });
+    expect(fighterInBattle(party.intercept)!.id).toBe(2);
+    btn('далека').click();
+    const v = airFieldView(party, 2)!;
+    expect(v).toMatchObject({ fighterId: 2, leadId: 1, role: 'wingman', wing: null });
+    expect($('air-pilot').textContent).toMatch(/^ведений «/);
+    expect($('air-wing').classList.contains('hidden')).toBe(true);
+    expect(field.hold({ type: 'fighter_returned', minute: 0, fighter: 1 } as never)).toBe('defer');
+    expect(field.hold({ type: 'intercept_round', fighter: 2 } as never)).toBe('drop');
+    expect(field.hold({ type: 'intercept_round', fighter: 3 } as never)).toBeNull();
+  });
+});

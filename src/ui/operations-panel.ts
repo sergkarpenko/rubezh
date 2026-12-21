@@ -14,7 +14,7 @@ import { bonusEnemies } from '../core/campaign';
 import { heartOpen, sealOpen } from '../core/second-goal';
 import { SORTIES, SORTIE_ENEMIES, SORTIE_TURN_LIMIT, finaleEscort, finaleOpen, sortieOpen } from '../core/third-goal';
 import { PROBE_KINDS, TICK_MINUTES, chebyshevWrap, detectedProbes, geoDay, missionTargets, type Probe } from '../core/geo';
-import { fighterMaxHp, hangarPos, startIntercept, type Fighter } from '../core/intercept';
+import { fighterMaxHp, hangarPos, startIntercept, wingCandidate, wingmanOf, type Fighter } from '../core/intercept';
 import { REGION_IDS, regionOf, type RegionId } from '../core/regions';
 import { hirePrice, incidentBonus, missionBonus } from '../core/economy';
 import { squadSize } from '../core/research';
@@ -30,7 +30,7 @@ import { INCIDENT_SCENE, missionSceneUrl, type MissionSceneId } from './mission-
 import { hoursText, probeNo, regionName } from './text';
 import { t } from './i18n';
 import { errorText } from './rule-text';
-import { probeKindText } from './core-names';
+import { callsignText, probeKindText } from './core-names';
 import { RITUAL_CIRCLES, betrayalFinaleOpen, betrayalFinaleTurns } from '../core/betrayal';
 
 export interface OperationsDeps {
@@ -78,9 +78,26 @@ export function nearestReady(party: Party, u: Probe): Fighter | null {
   return best;
 }
 
-// п19.4: перехоплювач, що веде погоню чи бій за зондом (на один зонд — один, ADR-0161).
+// п19.4: перехоплювач, що веде погоню чи бій за зондом (на один зонд — один, ADR-0161). п69.3: у ланці — ведучий.
 function chaserOf(party: Party, probeId: string): Fighter | null {
-  return party.intercept.fighters.find((f) => (f.status === 'погоня' || f.status === 'бій') && f.targetId === probeId) ?? null;
+  return (
+    party.intercept.fighters.find(
+      (f) => (f.status === 'погоня' || f.status === 'бій') && f.targetId === probeId && f.wingOf === undefined
+    ) ?? null
+  );
+}
+
+// п69.3 (ADR-0332 кандидатне 3): ведучий ланки — найближча боєготова машина, у чийому ангарі є друга боєготова; і ведений
+function nearestWing(party: Party, u: Probe): { lead: Fighter; wing: Fighter } | null {
+  let best: { lead: Fighter; wing: Fighter } | null = null;
+  let bestD = Infinity;
+  for (const f of party.intercept.fighters) {
+    const wing = fighterReady(f) ? wingCandidate(party.intercept, f) : null;
+    if (wing === null) continue;
+    const d = chebyshevWrap(hangarPos(f.region, party.geo), u.pos);
+    if (d < bestD) [best, bestD] = [{ lead: f, wing }, d];
+  }
+  return best;
 }
 
 // П7.4 (ADR-0032): «Перехопити» — лише для зонда в повітрі, якого ще ніхто не переслідує, коли хоч один
@@ -388,7 +405,7 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
     const chaser = chaserOf(party, u.id);
     const meta =
       chaser !== null
-        ? (chaser.status === 'бій' ? t('ops.air.fight') : t('ops.air.chase')) + (many ? t('ops.air.by', { id: chaser.id }) : '')
+        ? (chaser.status === 'бій' ? t('ops.air.fight') : t('ops.air.chase')) + (many ? chaserText(chaser) : '')
         : party.intercept.fighters.some((f) => f.status === 'на базі')
           ? ''
           : party.intercept.fighters.some((f) => f.status === 'ремонт')
@@ -428,16 +445,39 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
         div.appendChild(b);
       }
     setWhy(ib, pick === null ? ib.title : null); // Т.43
+    // п69.3 (ADR-0332 перелік п. 1, 10): «✦✦ Ланкою» — коли в ангарі найближчої такої машини є друга боєготова
+    const pair = nearestWing(party, u);
+    if (pair !== null) {
+      const b = document.createElement('button');
+      b.className = 'intercept chase wing';
+      b.id = 'btn-wing-' + u.id;
+      b.textContent = t('ops.wing');
+      b.disabled = busy;
+      b.title = t('ops.wing.title', {
+        region: regionName(pair.lead.region),
+        lead: callsignText(pair.lead.pilot.callsign),
+        wing: callsignText(pair.wing.pilot.callsign),
+      });
+      b.setAttribute('aria-label', b.title);
+      b.onclick = () => intercept(pair.lead, true);
+      ib.after(b);
+    }
 
-    function intercept(f: Fighter | null): void {
+    function intercept(f: Fighter | null, wing = false): void {
       if (deps.inBattle() || f === null) return;
       try {
-        startIntercept(party.intercept, party.geo, u.id, many ? f.id : undefined);
+        startIntercept(party.intercept, party.geo, u.id, many ? f.id : undefined, { wing });
       } catch (e) {
         deps.journal('✗ ' + errorText(e), 'lose');
       }
       deps.renderAll();
     }
+  }
+
+  // п69.3: «: перехоплювач N» чи «: ланка N + M»
+  function chaserText(f: Fighter): string {
+    const w = wingmanOf(party.intercept, f);
+    return w === null ? t('ops.air.by', { id: f.id }) : t('ops.air.byWing', { id: f.id, w: w.id });
   }
 
   // рішення власника «А. Рядок + «До події»» (Т.281): стартувати нічого — рядок. Т.414 (ADR-0280; рішення власника

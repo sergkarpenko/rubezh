@@ -1,0 +1,159 @@
+// e2e/wing.scenario.ts
+// п69.3 (Т.662, ADR-0332; критерії приймання «кнопка ≥ 44 px», «на полі видно обидві машини без накладань»): ланка в
+// справжньому браузері. Стан — сейв партії з двома боєготовими машинами в ангарі вузла й зондом у повітрі (кнопка
+// «✦✦ Ланкою»), а також сейв з ланкою в бою (поле перехоплення):
+// - «✦✦ Ланкою» в рядку зонда «Операцій» — не менше 44 × 44 px і в межах рядка на 320×568, 375×667, 568×320;
+// - поле: ведучий і ведений з HP і позначками «ведучий» / «ведений», картки в полі й не налазять одна на одну й на зонд
+//   на 320×568, 375×667, 568×320, 834×1194 і 1366×768 на кожній дистанції.
+import { expect, test, type Page } from '@playwright/test';
+import { addFighter, createIntercept, interceptTick, startIntercept } from '../src/core/intercept';
+import { createParty, serializeParty, type Party } from '../src/core/save';
+
+function wingParty(): Party {
+  const p = createParty(7, 'норма');
+  p.intercept = createIntercept(7);
+  addFighter(p.intercept, p.geo, 'north');
+  p.geo.probes.push({
+    id: 'probe90',
+    kind: 'збирач',
+    detected: true,
+    status: 'летить',
+    landedTicksLeft: 8,
+    pos: { x: 8, y: 4 },
+    target: { x: 15, y: 7 },
+  });
+  // найвища картка ведучого — бронеплити, модуль і зірки; ведений — з досвідом (стисла картка зі звездами)
+  Object.assign(p.intercept.fighters[0], { armorPlates: true, gunModule: true, hp: 6 });
+  p.intercept.fighters[0].pilot.downed = 15;
+  p.intercept.fighters[1].pilot.downed = 3;
+  return p;
+}
+
+function battleSave(): string {
+  const p = wingParty();
+  startIntercept(p.intercept, p.geo, 'probe90', 1, { wing: true });
+  for (const f of p.intercept.fighters) f.pos = { x: 8, y: 4 };
+  interceptTick(p.intercept, p.geo);
+  return serializeParty(p);
+}
+
+async function open(page: Page, save: string): Promise<string[]> {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.addInitScript((s) => {
+    localStorage.setItem('rubezh.settings.tutorial', 'off');
+    localStorage.setItem('rubezh.settings.story', 'off');
+    localStorage.setItem('rubezh.save.1', s);
+  }, save);
+  await page.goto('./');
+  const helpClose = page.locator('#btn-help-close');
+  if (await helpClose.isVisible()) await helpClose.click();
+  await page.locator('#btn-start-continue').click();
+  return errors;
+}
+
+const SHOTS = process.env.WING_SHOTS; // тека для знімків огляду (не в CI)
+
+for (const [width, height] of [
+  [320, 568],
+  [375, 667],
+  [568, 320],
+] as const) {
+  test(`«✦✦ Ланкою» ≥ 44 px у рядку зонда: ${width} × ${height}`, async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true });
+    const page = await ctx.newPage();
+    const errors = await open(page, serializeParty(wingParty()));
+    const tab = page.locator('#tab-ops, [data-tab="ops"]').first();
+    if (await tab.isVisible()) await tab.click();
+    const btn = page.locator('#btn-wing-probe90');
+    await btn.scrollIntoViewIfNeeded();
+    await expect(btn).toBeVisible();
+    await expect(btn).toHaveText('✦✦ Ланкою');
+    const m = await page.evaluate(() => {
+      const r = (q: string) => document.querySelector(q)!.getBoundingClientRect().toJSON() as DOMRect;
+      return { b: r('#btn-wing-probe90'), row: r('#op-probe-probe90') };
+    });
+    expect(m.b.height, 'висота ≥ 44').toBeGreaterThanOrEqual(44);
+    expect(m.b.width, 'ширина ≥ 44').toBeGreaterThanOrEqual(44);
+    expect(m.b.left).toBeGreaterThanOrEqual(m.row.left - 0.5);
+    expect(m.b.right).toBeLessThanOrEqual(m.row.right + 0.5);
+    expect(m.b.top).toBeGreaterThanOrEqual(m.row.top - 0.5);
+    expect(m.b.bottom).toBeLessThanOrEqual(m.row.bottom + 0.5);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/ops-${width}x${height}.png` });
+    await btn.click();
+    await expect(page.locator('#op-probe-probe90 .meta')).toContainText('ланка 1 + 2');
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+}
+
+for (const [width, height] of [
+  [320, 568],
+  [375, 667],
+  [568, 320],
+  [834, 1194],
+  [1366, 768],
+] as const) {
+  test(`поле з ланкою: обидві машини з HP і позначками, без накладань: ${width} × ${height}`, async ({ browser }) => {
+    const touch = width < 600 || height < 481;
+    const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
+    const page = await ctx.newPage();
+    const errors = await open(page, battleSave());
+    await expect(page.locator('#air-field')).toBeVisible();
+    await expect(page.locator('#air-pilot')).toContainText('ведучий');
+    await expect(page.locator('#air-wing-pilot')).toContainText('ведений');
+    await expect(page.locator('#air-wing-hp')).toContainText('HP 4/4');
+    for (const range of ['далека', 'середня', 'впритул']) {
+      await page.evaluate((r) => {
+        const st = document.getElementById('air-stage')!;
+        st.style.transition = 'none';
+        st.dataset.range = r;
+      }, range);
+      const u = await page.evaluate(() => {
+        const r = (q: string) => document.querySelector(q)!.getBoundingClientRect().toJSON() as DOMRect;
+        return {
+          stage: r('#air-stage'),
+          parts: ['#air-ship', '.air-me > .air-card', '#air-wing-ship', '#air-wing .air-card', '#air-probe-pic', '.air-it .air-card'].map(
+            r
+          ),
+        };
+      });
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/air-${width}x${height}-${range}.png` });
+      for (const p of u.parts) {
+        expect(p.width, range + ': видно').toBeGreaterThan(20);
+        expect(p.left, range + ': у полі ліворуч').toBeGreaterThanOrEqual(u.stage.left - 0.5);
+        expect(p.right, range + ': у полі праворуч').toBeLessThanOrEqual(u.stage.right + 0.5);
+        expect(p.top, range + ': у полі згори').toBeGreaterThanOrEqual(u.stage.top - 0.5);
+        expect(p.bottom, range + ': у полі знизу').toBeLessThanOrEqual(u.stage.bottom + 0.5);
+      }
+      const apart = (a: DOMRect, b: DOMRect) =>
+        a.bottom <= b.top + 0.5 || a.top >= b.bottom - 0.5 || a.right <= b.left + 0.5 || a.left >= b.right - 0.5;
+      const [, lead, , wing, , probe] = u.parts;
+      expect(apart(lead, wing), range + ': картки ведучого й веденого не налазять').toBe(true);
+      expect(apart(lead, probe), range + ': картка ведучого не на зонді').toBe(true);
+      expect(apart(wing, probe), range + ': картка веденого не на зонді').toBe(true);
+      // хмарка репліки — найдовший рядок (de) — у полі, не на зонді й не на картках
+      const bark = await page.evaluate(() => {
+        const b = document.getElementById('air-bark')!;
+        b.textContent = 'Eine weniger über der Stadt.';
+        b.classList.remove('hidden');
+        const r = b.getBoundingClientRect().toJSON() as DOMRect;
+        b.classList.add('hidden');
+        return r;
+      });
+      expect(bark.left, range + ': хмарка в полі ліворуч').toBeGreaterThanOrEqual(u.stage.left - 0.5);
+      expect(bark.right, range + ': хмарка в полі праворуч').toBeLessThanOrEqual(u.stage.right + 0.5);
+      expect(bark.bottom, range + ': хмарка в полі знизу').toBeLessThanOrEqual(u.stage.bottom + 0.5);
+      for (const q of [lead, wing, probe]) expect(apart(bark, q), range + ': хмарка не на картці').toBe(true);
+    }
+    // раунд: трасер і число веденого — для читалки рядок з веденим
+    await page.locator('#air-actions button[data-choice="впритул"]').click();
+    await expect(page.locator('#air-say')).toContainText('ведений');
+    if (SHOTS) {
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: `${SHOTS}/air-round-${width}x${height}.png` });
+    }
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+}

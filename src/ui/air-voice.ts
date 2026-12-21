@@ -20,6 +20,7 @@ export interface AirCue {
 // Моменти — ті самі, що в ефектах раунду (`air-fx.ts`: SHOT_AT і RETURN_AT).
 const SHOT_MS = 300;
 const RETURN_MS = 600;
+const WING_HIT_MS = 450; // п69.3: `air-fx.ts` WING_HIT_AT
 
 /** Подія репліки раунду за пріоритетом ADR-0322 п. 7; `end` — результат бою після раунду (null — бій іде). */
 export function airBarkEvent(e: RoundEvent, end: AirEnd | null): AirBark {
@@ -42,6 +43,7 @@ export function airCues(e: RoundEvent, end: AirEnd | null): AirCue[] {
   if (e.choice === 'відступ') return [{ sound: 'launch', at: 0 }];
   const cues: AirCue[] = [{ sound: 'shot-auto', at: 0 }];
   if (e.fighterHit) cues.push({ sound: 'hit', at: SHOT_MS });
+  if (e.wingHit === true) cues.push({ sound: 'hit', at: WING_HIT_MS }); // п69.3: влучання веденого
   if (e.probeHit) cues.push({ sound: 'hit', at: RETURN_MS });
   if (end === 'shot') cues.push({ sound: 'barrel', at: RETURN_MS });
   return cues;

@@ -187,7 +187,12 @@ export { fighterBtnId } from './fighter-texts'; // п59.3: спільний по
 
 // п19.4: перехоплювач для контекст-стрічки — той, що в бою, інакше перший у погоні.
 export function activeFighter(party: Party): Fighter | null {
-  return fighterInBattle(party.intercept) ?? party.intercept.fighters.find((f) => f.status === 'погоня') ?? null;
+  return fighterInBattle(party.intercept) ?? chaseLead(party);
+}
+
+// п69.3: перша машина в погоні; у ланці — ведучий (ведений летить з ним).
+function chaseLead(party: Party): Fighter | null {
+  return party.intercept.fighters.find((f) => f.status === 'погоня' && f.wingOf === undefined) ?? null;
 }
 
 export function inAirCombat(party: Party): boolean {
@@ -431,7 +436,7 @@ export function createPanels(deps: PanelsDeps): Panels {
     // п62.2 (ADR-0322 п. 4): повітряний бій — на полі перехоплення, стрічка — лише для погоні (п62.4: чипи «Раунд» і
     // «Зонд», у погоні завжди «—», прибрано — рішення власника «Прибери»)
     const air = inAirCombat(party) || deps.airFieldOpen?.() === true;
-    const f = air ? null : (party.intercept.fighters.find((x) => x.status === 'погоня') ?? null);
+    const f = air ? null : chaseLead(party);
     el('ictx').classList.toggle('hidden', f === null);
     if (f === null) return;
     el('ictx-target').textContent = f.targetId == null ? '—' : probeNo(f.targetId); // Т.218: «№N»
@@ -577,9 +582,8 @@ export function createPanels(deps: PanelsDeps): Panels {
           ? hurt
             ? t('fighter.damaged')
             : t('fighter.ready')
-          : f.status === 'погоня'
-            ? t('fighter.chasing', { no: f.targetId ? probeNo(f.targetId) : '?' })
-            : fighterStatus(f.status);
+          : wingRole(f) + // п69.3 (картка п69.3): «ведучий · …» / «ведений · …»
+            (f.status === 'погоня' ? t('fighter.chasing', { no: f.targetId ? probeNo(f.targetId) : '?' }) : fighterStatus(f.status));
     renderModules(party, f, body, state); // рядок стану — праворуч від значків (без зайвого рядка в колонці 280 px)
     card.appendChild(body);
     const acts = document.createElement('div');
@@ -590,6 +594,12 @@ export function createPanels(deps: PanelsDeps): Panels {
     if (acts.childElementCount > 0) card.appendChild(acts);
     renderSkillPick(party, f, card);
     return card;
+  }
+
+  // п69.3 (ADR-0332): роль машини в ланці — префікс рядка стану
+  function wingRole(f: Fighter): string {
+    if (f.wing !== undefined) return t('fighter.lead') + ' · ';
+    return f.wingOf !== undefined ? t('fighter.wingman') + ' · ' : '';
   }
 
   // п68.3 (ADR-0331 п. 3, кандидатне 4): наставник — інша машина того самого ангара з пілотом ★★+; молодший — нижчий за ★★
@@ -622,7 +632,7 @@ export function createPanels(deps: PanelsDeps): Panels {
       ? t('ops.lost')
       : deps.inBattle()
         ? t('base.inBattle')
-        : fighterInBattle(party.intercept) === f
+        : f.status === 'бій' // п69.3: і ведений ланки в бою (як ядро, choosePilotSkill)
           ? t('rule.skill.battle')
           : null;
     for (const skill of pilotSkillOptions(f.pilot, rank)) {

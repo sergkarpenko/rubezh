@@ -58,4 +58,11 @@ describe('звук раунду: один на подію, у мить свог�
     ]);
     expect(airCues(round({ choice: 'відступ' }), 'retreat')).toEqual([{ sound: 'launch', at: 0 }]);
   });
+  it('п69.3: влучання веденого — hit о 0,45 с; промах веденого — без звуку', () => {
+    expect(airCues(round({ wingHit: true, wingDamage: 1 }), null)).toEqual([
+      { sound: 'shot-auto', at: 0 },
+      { sound: 'hit', at: 450 },
+    ]);
+    expect(airCues(round({ wingHit: false, wingDamage: 0 }), null)).toEqual([{ sound: 'shot-auto', at: 0 }]);
+  });
 });

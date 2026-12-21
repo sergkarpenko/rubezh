@@ -126,6 +126,7 @@ export const RULES_EN: Dict<typeof RULES_UK> = {
   'rule.chase.damaged': 'The interceptor is damaged: repair it first',
   'rule.chase.target': 'Only a detected Rift probe in the air can be intercepted',
   'rule.chase.taken': 'Another interceptor is already chasing this probe',
+  'rule.chase.noWing': "Can't fly as a pair: no second combat-ready machine in the hangar",
   'rule.chase.idle': 'There is no active fight: no round is possible',
   'rule.assign.away': 'Only an interceptor at base can be reassigned',
   'rule.assign.same': 'The interceptor is already in this hangar',
