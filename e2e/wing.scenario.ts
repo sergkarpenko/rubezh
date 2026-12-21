@@ -107,6 +107,7 @@ for (const lang of Object.keys(LANGS) as Lang[])
     [320, 568],
     [375, 667],
     [568, 320],
+    [640, 360], // п69.4 (аудит PR #1139): альбом Android ширший за 568 — машина ланки ще підходить до зонда
     [834, 1194],
     [1366, 768],
   ] as const) {
@@ -120,6 +121,7 @@ for (const lang of Object.keys(LANGS) as Lang[])
       await expect(page.locator('#air-pilot')).toContainText(L.lead);
       await expect(page.locator('#air-wing-pilot')).toContainText(L.wing);
       await expect(page.locator('#air-wing-hp')).toContainText('HP 4/4');
+      const leadLeft: Record<string, number> = {};
       for (const range of ['далека', 'середня', 'впритул']) {
         await page.evaluate((r) => {
           const st = document.getElementById('air-stage')!;
@@ -135,14 +137,23 @@ for (const lang of Object.keys(LANGS) as Lang[])
             ),
           };
         });
+        leadLeft[range] = u.parts[1].left;
         if (SHOTS) await page.screenshot({ path: `${SHOTS}/air-${width}x${height}-${range}-${lang}.png` });
-        // п69.4: найдовші підписи (de) не вилазять за картки ведучого й веденого
+        // п69.4 (аудит PR #1139): найдовші підписи (de) і бюст — у рамці карток ведучого й веденого (картка не прокручується
+        // і кожен нащадок лежить у її прямокутнику)
         const over = await page.evaluate(() =>
-          ['.air-me > .air-card', '#air-wing .air-card'].flatMap((q) =>
-            [...document.querySelector(q)!.querySelectorAll<HTMLElement>('*')]
-              .filter((e) => e.offsetWidth > 0 && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible')
-              .map((e) => q + ' ' + (e.id || e.className))
-          )
+          ['.air-me > .air-card', '#air-wing .air-card'].flatMap((q) => {
+            const card = document.querySelector<HTMLElement>(q)!;
+            const c = card.getBoundingClientRect();
+            const bad = [...card.querySelectorAll<HTMLElement>('*')].filter((e) => {
+              const r = e.getBoundingClientRect();
+              return r.width > 0 && (r.left < c.left - 0.5 || r.right > c.right + 0.5);
+            });
+            return [
+              ...(card.scrollWidth > card.clientWidth + 1 ? [q + ' scrollWidth'] : []),
+              ...bad.map((e) => q + ' ' + (e.id || e.className)),
+            ];
+          })
         );
         expect(over, range + ': текст не ширший за картку').toEqual([]);
         for (const p of u.parts) {
@@ -176,6 +187,9 @@ for (const lang of Object.keys(LANGS) as Lang[])
         expect(bark.bottom, range + ': хмарка в полі знизу').toBeLessThanOrEqual(u.stage.bottom + 0.5);
         for (const q of [lead, wing, probe]) expect(apart(bark, q), range + ': хмарка не на картці').toBe(true);
       }
+      // п69.4 (аудит PR #1139): ширші картки ланки не з'їли рух — з кожною дистанцією ведучий ближче до зонда
+      expect(leadLeft['середня'], 'середня ближче за далеку').toBeGreaterThan(leadLeft['далека'] + 4);
+      expect(leadLeft['впритул'], 'впритул ближче за середню').toBeGreaterThan(leadLeft['середня'] + 4);
       // раунд: трасер і число веденого — для читалки рядок з веденим
       await page.locator('#air-actions button[data-choice="далека"]').click();
       await expect(page.locator('#air-say')).toContainText(L.wing);

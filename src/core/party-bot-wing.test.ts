@@ -57,6 +57,13 @@ describe('п69.4: бот летить ланкою', () => {
     partyBotFleetStep(q, CAMPAIGN_POLICY);
     expect(want).not.toBe('north');
     expect(q.workshop.queue[0]).toMatchObject({ id: 'interceptor', region: want });
+    const m = createParty(42, 'норма'); // аудит PR #1139: №1 перенесено з вузла — третя без пари у вузлі не йде
+    m.intercept.fighters[0].region = 'east';
+    addFighter(m.intercept, m.geo, 'west');
+    m.econ.money = 5000;
+    const sensor = sensorRegion(m);
+    partyBotFleetStep(m, CAMPAIGN_POLICY);
+    expect(m.workshop.queue[0]).toMatchObject({ id: 'interceptor', region: sensor });
     const r = createParty(42, 'норма'); // друга — як до п69.4: `sensorRegion`
     r.econ.money = 5000;
     const second = sensorRegion(r);

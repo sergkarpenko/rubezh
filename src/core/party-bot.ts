@@ -931,10 +931,11 @@ export function sensorRegion(party: Pick<Party, 'campaign' | 'intercept' | 'geo'
 }
 
 // п69.4 (ADR-0332 перелік п. 9, кандидатне 9): третя машина — у вузол «Рубіж» (`north`) до №1, щоб бот літав ланкою;
-// «Шпилі» вийшли — `sensorRegion`, як для другої.
+// «Шпилі» вийшли чи у вузлі немає машини — `sensorRegion`, як для другої.
 function fleetRegion(party: Pick<Party, 'campaign' | 'intercept' | 'geo' | 'research' | 'base' | 'workshop'>): RegionId {
   const third = interceptorCount(party.workshop, party.intercept) === 2;
-  return third && !party.campaign.regions.north.out ? 'north' : sensorRegion(party);
+  const pair = party.intercept.fighters.some((f) => f.region === 'north'); // аудит PR #1139: сейв гравця, де №1 перенесено
+  return third && pair && !party.campaign.regions.north.out ? 'north' : sensorRegion(party);
 }
 
 // п19.6: купівля перехоплювача політикою — до interceptorsUpTo разом із замовленими, черга «Кузні»
