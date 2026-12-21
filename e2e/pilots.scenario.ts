@@ -7,6 +7,7 @@
 //   три машини — три різні);
 // - бронеплити (EARS 5, ADR-0315): «Встановити бронеплити» на цілій машині — HP 6/6, склад 0, кнопка «Зняти плити»;
 //   «Зняти плити» — HP 4/4, склад 1; на пошкодженій — кнопка вимкнена з причиною.
+// п68.3–п68.4 (Т.656–Т.657, ADR-0331): вибір навички, чипи й наставництво; гейти кнопок вибору пальцем — 4 вікна × uk / en / de.
 import { expect, test, type Page } from '@playwright/test';
 
 function watchErrors(page: Page): string[] {
@@ -22,11 +23,13 @@ function watchErrors(page: Page): string[] {
 type Raw = { version: number; state: Record<string, any> };
 
 // Нова партія → сейв у слот 1 → три машини (копії №1) з правкою → завантаження; повертає позивний пілота №1.
-async function partyWith(page: Page, edit: (raw: Raw) => void): Promise<string> {
-  await page.addInitScript(() => {
+// п68.4: lang — мова гри (як у hangar.scenario.ts); без неї — мова браузера (uk-UA конфігу)
+async function partyWith(page: Page, edit: (raw: Raw) => void, lang?: string): Promise<string> {
+  await page.addInitScript((l) => {
     localStorage.setItem('rubezh.settings.story', 'off');
     localStorage.setItem('rubezh.settings.tutorial', 'off');
-  });
+    if (l !== undefined) localStorage.setItem('rubezh.settings.lang', l);
+  }, lang);
   await page.goto('./');
   const helpClose = page.locator('#btn-help-close');
   if (await helpClose.isVisible()) await helpClose.click();
@@ -190,12 +193,89 @@ test.describe('п68.3: кнопки вибору на дотику', () => {
     expect(errors).toEqual([]);
     await ctx.close();
   });
-  test('320×568: дві кнопки не менші за 44 × 44 px і не виходять за картку', async ({ page }) => {
-    const errors = watchErrors(page);
-    await partyWith(page, (raw) => {
-      raw.state.intercept.fighters[0].pilot.downed = 3;
-    });
-    await check(page, ['#btn-skill-1-accuracy', '#btn-skill-1-evasion']);
-    expect(errors).toEqual([]);
-  });
 });
+
+// п68.4 (Т.657, ADR-0331 EARS «вікна дотику», «мова»): гейти вибору навички пальцем — 4 вікна × uk / en / de. №1 — Ас без
+// навичок (сейв v1.3.0), №2 — Курсант у тому самому ангарі з досвідом наставництва. Блок вибору ★ — заголовок і дві кнопки
+// мовою гри, кожна не менша за 44 × 44 px, у межах картки, текст не вилазить; тап «Ухил» → блок ★★ («Влучність» /
+// «Живучість»); тап «Живучість» → два чипи, HP 5/5, блок зникає. У №2 — позначка наставництва мовою гри; сторінка без
+// прокрутки вбік до й після вибору.
+const SKILL_TEXTS = {
+  uk: { pilot: 'Пілот', ace: 'Ас', evasion: 'Ухил', toughness: 'Живучість', mentor: '★★ поруч: досвід ×2' },
+  en: { pilot: 'Pilot', ace: 'Ace', evasion: 'Evasion', toughness: 'Toughness', mentor: '★★ nearby: XP ×2' },
+  de: { pilot: 'Pilot', ace: 'Fliegerass', evasion: 'Ausweichen', toughness: 'Zähigkeit', mentor: '★★ in der Nähe: Erfahrung ×2' },
+} as const;
+const PICK_HEAD = {
+  uk: (rank: string) => `Нове звання «${rank}» — оберіть навичку:`,
+  en: (rank: string) => `New rank ‘${rank}’ — choose a skill:`,
+  de: (rank: string) => `Neuer Rang „${rank}“ — Fähigkeit wählen:`,
+} as const;
+
+async function expectTouchButtons(page: Page, label: string, ids: readonly string[]): Promise<void> {
+  for (const id of ids) {
+    // аудит: видима й у вікні після прокрутки (boundingBox є й у visibility: hidden); межі картки — і по висоті
+    await page.locator(id).scrollIntoViewIfNeeded();
+    await expect(page.locator(id), `${label}: ${id} — видно`).toBeVisible();
+    await expect(page.locator(id), `${label}: ${id} — у вікні`).toBeInViewport();
+    const card = (await page.locator('#fighter-card-1').boundingBox())!;
+    const b = (await page.locator(id).boundingBox())!;
+    expect(b.y, `${label}: ${id} у картці`).toBeGreaterThanOrEqual(card.y - 0.5);
+    expect(b.y + b.height, `${label}: ${id} у картці`).toBeLessThanOrEqual(card.y + card.height + 0.5);
+    expect(b.width, `${label}: ${id} — ширина`).toBeGreaterThanOrEqual(44);
+    expect(b.height, `${label}: ${id} — висота`).toBeGreaterThanOrEqual(44);
+    expect(b.x, `${label}: ${id} у картці`).toBeGreaterThanOrEqual(card.x - 0.5);
+    expect(b.x + b.width, `${label}: ${id} у картці`).toBeLessThanOrEqual(card.x + card.width + 0.5);
+    expect(await page.locator(id).evaluate((e) => e.scrollWidth <= e.clientWidth), `${label}: ${id} — текст у кнопці`).toBe(true);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), label + ': без прокрутки вбік').toBe(0);
+}
+
+for (const win of [
+  { width: 320, height: 568, isMobile: true },
+  { width: 375, height: 667, isMobile: true },
+  { width: 568, height: 320, isMobile: true },
+  { width: 834, height: 1194, isMobile: false },
+] as const) {
+  test.describe('п68.4: вибір навички пальцем ' + win.width + ' × ' + win.height, () => {
+    test.use({ hasTouch: true, isMobile: win.isMobile, viewport: { width: win.width, height: win.height } });
+    for (const lang of ['uk', 'en', 'de'] as const) {
+      test(`п68.4: ★ і ★★ Аса, наставництво — ${lang}, ${win.width} × ${win.height}`, async ({ page }) => {
+        const errors = watchErrors(page);
+        const label = `${lang} ${win.width} × ${win.height}`;
+        const tx = SKILL_TEXTS[lang];
+        await partyWith(
+          page,
+          (raw) => {
+            const fs = raw.state.intercept.fighters;
+            fs[0].pilot.downed = 9; // Ас без навичок — як сейв v1.3.0
+            fs[1].region = fs[0].region;
+            fs[1].pilot.downed = 1;
+            fs[1].pilot.mentored = 1;
+          },
+          lang
+        );
+        const mapTab = page.locator('#geo-tab-map');
+        if (await mapTab.isVisible()) await mapTab.tap();
+        const pick = page.locator('#skill-pick-1');
+        await expect(pick.locator('.fc-pick-head')).toHaveText(PICK_HEAD[lang](tx.pilot));
+        await expect(pick.locator('.fc-pick-head')).toBeVisible();
+        await expect(page.locator('#fighter-card-2 .fc-mentor')).toHaveText(tx.mentor);
+        await expect(page.locator('#fighter-card-2 .fc-mentor')).toBeVisible();
+        await expect(page.locator('#skill-pick-2')).toHaveCount(0); // досвід 2 — ще Курсант
+        await expectTouchButtons(page, label + ' ★', ['#btn-skill-1-accuracy', '#btn-skill-1-evasion']);
+        await page.locator('#btn-skill-1-evasion').tap();
+        await expect(pick.locator('.fc-pick-head')).toHaveText(PICK_HEAD[lang](tx.ace));
+        await expectTouchButtons(page, label + ' ★★', ['#btn-skill-1-accuracy', '#btn-skill-1-toughness']);
+        await page.locator('#btn-skill-1-toughness').tap();
+        await expect(page.locator('#fighter-card-1 .fc-skill')).toHaveText([tx.evasion, tx.toughness]);
+        await expect(pick).toHaveCount(0);
+        const hp = await page
+          .locator('#fighter-card-1 .fc-hp')
+          .evaluate((h) => h.querySelectorAll('s.on').length + '/' + h.children.length);
+        expect(hp, label + ': «Живучість» — HP 5/5').toBe('5/5');
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), label + ': без прокрутки вбік').toBe(0);
+        expect(errors).toEqual([]);
+      });
+    }
+  });
+}
