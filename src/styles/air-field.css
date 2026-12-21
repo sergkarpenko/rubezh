@@ -600,6 +600,22 @@
   #air-field .air-unit {
     grid-row: 1 / span 2;
   }
+  /* п69.4 (Т.663, гейт de 568 × 320): у ланці підписи довші («Rottenführer», «Rottenflieger») — стовпчики 100 px їх не
+     вміщували, і сітка розпирала машину ланки на картку зонда «впритул». Картки ланки ширші (три поруч і на «впритул»
+     вміщуються), стовпчики не ширші за картку, бюст веденого — над підписом (по висоті місце є: картка ведучого вища) */
+  #air-stage.air-pair {
+    --air-w: 114px;
+  }
+  #air-stage.air-pair .air-me {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  #air-wing .air-card {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+  #air-wing-bust {
+    grid-row: auto;
+  }
   #air-actions {
     grid-template-columns: 1fr;
   }
