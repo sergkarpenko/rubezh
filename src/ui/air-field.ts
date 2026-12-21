@@ -19,6 +19,7 @@ import {
   type InterceptChoice,
   type InterceptEvent,
   type InterceptRange,
+  type Fighter,
 } from '../core/intercept';
 import type { GeoEvent, ProbeKind } from '../core/geo';
 import type { Party } from '../core/save';
@@ -68,14 +69,34 @@ export interface AirFieldView {
   result: AirResult | null;
   battle: number; // індекс `intercept_engage` бою в `intercept.log` (−1 — без нього): новий бій — ефекти з нуля
   last: RoundEvent | null; // останній раунд бою — ефекти й рядок для читалки
+  // п69.3 (Т.662, ADR-0332): ланка — `fighterId` стріляв в останньому раунді (до першого — ведучий); `role` — його
+  // позначка; `wing` — ведений поруч, поки обидва в бою (після виходу ведучого ведений б'ється сам, без пари)
+  leadId: number;
+  role: 'lead' | 'wingman' | null;
+  wing: AirWingView | null;
 }
 
+export interface AirWingView {
+  id: number;
+  callsign: string;
+  rank: number;
+  system: SystemItemId | null;
+  hp: number;
+  max: number;
+}
+
+const systemOf = (f: Fighter): SystemItemId | null =>
+  f.system === 'mast' ? 'sensor-mast' : f.system === 'afterburner' ? 'afterburner' : null;
+
 // Події бою машини `id` від її останнього `intercept_engage`; з однією машиною події без тегу `fighter` (п19.3).
-function battleEvents(p: Party, id: number): { at: number; events: InterceptEvent[] } | null {
+// п69.3: бій ланки — зближення ведучого з полем `wing`; події обох машин ланки.
+function battleEvents(p: Party, id: number): { at: number; events: InterceptEvent[]; wing?: number } | null {
   const log = p.intercept.log;
-  const mine = (e: InterceptEvent): boolean => e.fighter === undefined || e.fighter === id;
   for (let i = log.length - 1; i >= 0; i--) {
-    if (log[i].type === 'intercept_engage' && mine(log[i])) return { at: i, events: log.slice(i).filter(mine) };
+    const e = log[i];
+    if (e.type !== 'intercept_engage' || (e.fighter !== undefined && e.fighter !== id && e.wing !== id)) continue;
+    const ids = [e.fighter, e.wing];
+    return { at: i, events: log.slice(i).filter((x) => x.fighter === undefined || ids.includes(x.fighter)), wing: e.wing };
   }
   return null;
 }
@@ -109,20 +130,27 @@ export function airFieldView(p: Party, id: number): AirFieldView | null {
     [round, last] = [e.round, e];
     if (e.choice !== 'відступ') range = e.choice;
   }
+  // п69.3: хто на полі головний — той, хто стріляв в останньому раунді (до першого — ведучий); пара — поки раунди веде ведучий
+  const leadId = engage?.fighter ?? id;
+  const byId = (x: number | undefined): Fighter | undefined => p.intercept.fighters.find((g) => g.id === x);
+  const main = byId(last?.fighter ?? leadId) ?? f;
+  const partner = found.wing !== undefined && main.id === leadId ? byId(found.wing) : undefined;
   const probe = p.geo.probes.find((u) => u.id === probeId);
-  const rank = pilotLevel(f.pilot); // п68.2 (ADR-0331): звання — з досвіду, шанси — з навичок, як у ядрі
-  const skills = pilotSkills(f.pilot);
+  const rank = pilotLevel(main.pilot); // п68.2 (ADR-0331): звання — з досвіду, шанси — з навичок, як у ядрі
+  // шанси кнопок — машини, що стрілятиме наступним раундом (після виходу ведучого — веденого)
+  const next = fighterInBattle(p.intercept);
+  const skills = pilotSkills((next !== null && (next.id === leadId || next.id === found.wing) ? next : main).pilot);
   const odds = { далека: 0, середня: 0, впритул: 0 };
   for (const r of AIR_RANGES) odds[r] = pilotOdds(RANGE_PROFILES[r], skills).fighterHitChance;
   return {
-    fighterId: id,
-    callsign: f.pilot.callsign,
+    fighterId: main.id,
+    callsign: main.pilot.callsign,
     rank,
-    gun: f.gunModule === true,
-    plates: f.armorPlates === true,
-    system: f.system === 'mast' ? 'sensor-mast' : f.system === 'afterburner' ? 'afterburner' : null,
-    fighterHp: f.hp,
-    fighterMax: fighterMaxHp(f),
+    gun: main.gunModule === true,
+    plates: main.armorPlates === true,
+    system: systemOf(main),
+    fighterHp: main.hp,
+    fighterMax: fighterMaxHp(main),
     probeId,
     probeKind: probe?.kind ?? null,
     probeHp: p.intercept.probeHp[probeId] ?? 0,
@@ -133,6 +161,19 @@ export function airFieldView(p: Party, id: number): AirFieldView | null {
     result: f.status === 'бій' ? null : resultOf(events),
     battle: found.at,
     last,
+    leadId,
+    role: found.wing === undefined ? null : main.id === leadId ? 'lead' : 'wingman',
+    wing:
+      partner === undefined
+        ? null
+        : {
+            id: partner.id,
+            callsign: partner.pilot.callsign,
+            rank: pilotLevel(partner.pilot),
+            system: systemOf(partner),
+            hp: partner.hp,
+            max: fighterMaxHp(partner),
+          },
   };
 }
 
@@ -165,6 +206,7 @@ export interface AirField {
 export function createAirField(deps: AirFieldDeps): AirField {
   const box = el('air-field');
   let openId: number | null = null;
+  let openIds: number[] = []; // п69.3: машини бою на полі — ведучий і ведений (події обох — кадри поля)
   let openParty: Party | null = null;
   let parked: Anim[] = [];
   // ефекти (п62.4): бій на екрані (машина:бій), показаний раунд і результат, ефект іде — кнопки вимкнені до таймера
@@ -237,13 +279,36 @@ export function createAirField(deps: AirFieldDeps): AirField {
     el('air-sky').innerHTML = airSkySvg(seed, round, pal); // розмітка — лише з чисел і кольорів палітри
   }
 
+  // кадр машини: аркуш і клітинка за модулем слота й пошкодженням (як у «Ангарі»); п69.3 — і для веденого
+  function paintShip(ship: HTMLElement, system: SystemItemId | null, hp: number, max: number): void {
+    ship.style.backgroundImage = 'url("' + (system !== null ? fighterSystemsUrl : fighterCardsUrl) + '")';
+    ship.classList.toggle('sys-mast', system === 'sensor-mast');
+    ship.classList.toggle('sys-afterburner', system === 'afterburner');
+    ship.classList.toggle('hurt', hp < max);
+    ship.classList.toggle('smoke', hp * 2 <= max); // ADR-0322 п. 5: дим з HP ≤ половини
+  }
+
+  // п69.3 (ADR-0332, макет t660/): ведений — менший кадр і стисла картка (бюст 22 px, позначка, позивний, звання, HP)
+  function paintWing(p: Party, w: AirWingView | null): void {
+    const box = el('air-wing');
+    box.classList.toggle('hidden', w === null);
+    el('air-stage').classList.toggle('air-pair', w !== null);
+    // хмарка репліки — біля веденого (під карткою ведучого в ланці місця немає), без ланки — під карткою машини
+    const bark = el('air-bark');
+    if (w !== null && bark.parentElement !== box) box.appendChild(bark);
+    if (w === null && bark.parentElement === box) el('air-ship').after(bark);
+    if (w === null) return;
+    paintShip(el('air-wing-ship'), w.system, w.hp, w.max);
+    const f = p.intercept.fighters.find((x) => x.id === w.id);
+    el('air-wing-bust').innerHTML = f === undefined ? '' : pilotBustHtml(f, 22, 'air-wp-');
+    el('air-wing-pilot').textContent =
+      t('fighter.wingman') + ' ' + t('shell.quoted', { s: callsignText(w.callsign) }) + ' ' + pilotStarsText(w.rank);
+    hpBar(el('air-wing-hp'), w.hp, w.max, f === undefined ? FIGHTER_MAX_HP : fighterBaseHp(f), 'HP ' + w.hp + '/' + w.max);
+  }
+
   function paintUnits(p: Party, v: AirFieldView): void {
-    const ship = el('air-ship');
-    ship.style.backgroundImage = 'url("' + (v.system !== null ? fighterSystemsUrl : fighterCardsUrl) + '")';
-    ship.classList.toggle('sys-mast', v.system === 'sensor-mast');
-    ship.classList.toggle('sys-afterburner', v.system === 'afterburner');
-    ship.classList.toggle('hurt', v.fighterHp < v.fighterMax);
-    ship.classList.toggle('smoke', v.fighterHp * 2 <= v.fighterMax); // ADR-0322 п. 5: дим з HP ≤ половини
+    paintShip(el('air-ship'), v.system, v.fighterHp, v.fighterMax);
+    paintWing(p, v.wing);
     const f = p.intercept.fighters.find((x) => x.id === v.fighterId);
     el('air-bust').innerHTML = f === undefined ? '' : pilotBustHtml(f, 28, 'air-cp-');
     hpBar(
@@ -281,7 +346,8 @@ export function createAirField(deps: AirFieldDeps): AirField {
     stage.dataset.range = v.range;
     const ends = endClasses(v.result);
     for (const c of ['end-down', 'end-leave', 'end-gone']) stage.classList.toggle(c, ends.includes(c));
-    el('air-pilot').textContent = t('shell.quoted', { s: callsignText(v.callsign) }) + ' ' + pilotStarsText(v.rank);
+    const role = v.role === null ? '' : t(v.role === 'lead' ? 'fighter.lead' : 'fighter.wingman') + ' '; // п69.3
+    el('air-pilot').textContent = role + t('shell.quoted', { s: callsignText(v.callsign) }) + ' ' + pilotStarsText(v.rank);
     el('air-probe').textContent = kind + probeNo(v.probeId);
     // вікно поверх поля кнопок не вимикає (воно закривається й без renderAll) — choose і onKey перевіряють blocked самі
     const over = v.result !== null;
@@ -339,7 +405,8 @@ export function createAirField(deps: AirFieldDeps): AirField {
       }
     if (deps.barks?.() !== true) return;
     const b = el('air-bark');
-    b.textContent = t(airBarkKey(p.seed, v.fighterId, e, v.result));
+    // п69.3: у ланці хмарка — біля веденого, тож і репліка — його (варіант за його id)
+    b.textContent = t(airBarkKey(p.seed, v.wing?.id ?? v.fighterId, e, v.result));
     b.classList.remove('hidden');
     if (!calm) {
       void b.offsetWidth; // та сама анімація появи для наступної хмарки — з початку
@@ -354,7 +421,7 @@ export function createAirField(deps: AirFieldDeps): AirField {
 
   // Ефект нового раунду чи кінця бою; новий бій (чи поле щойно відкрито) — без ефекту, з кінцевого кадру.
   function fx(p: Party, v: AirFieldView, opened: boolean): void {
-    const key = v.fighterId + ':' + v.battle;
+    const key = v.leadId + ':' + v.battle; // п69.3: ланка — один бій, хоч би хто стріляв
     const shown = v.round + ':' + (v.result ?? '');
     if (key !== fxKey) {
       stopFx();
@@ -408,6 +475,7 @@ export function createAirField(deps: AirFieldDeps): AirField {
     const fighting = p === null ? null : fighterInBattle(p.intercept);
     if (fighting !== null) openId = fighting.id;
     const v = p === null || openId === null ? null : airFieldView(p, openId);
+    openIds = v === null ? [] : [v.leadId, v.fighterId, ...(v.wing === null ? [] : [v.wing.id])];
     if (p === null || v === null) {
       openId = null;
       stopFx();
@@ -440,7 +508,7 @@ export function createAirField(deps: AirFieldDeps): AirField {
   function hold(e: GeoEvent): 'drop' | 'defer' | null {
     if (openId === null) return null;
     const f = (e as { fighter?: number }).fighter;
-    if (f !== undefined && f !== openId) return null;
+    if (f !== undefined && !openIds.includes(f)) return null;
     if (e.type === 'intercept_round' || e.type === 'probe_shot_down') return 'drop';
     if (e.type === 'fighter_returned') return 'defer';
     return null;

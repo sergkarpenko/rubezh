@@ -437,7 +437,7 @@ export function createJournal(deps: JournalDeps): Journal {
     for (; seenGeoLog < log.length; seenGeoLog++) {
       const e = log[seenGeoLog];
       if (e.type === 'probe_detected') knownDetected.add(e.probeId);
-      const msg = geoEventText(e, knownDetected, log, p.campaign); // п33.6: загроза — з множником щабля НГ+
+      const msg = geoEventText(e, knownDetected, log, p.campaign, callOf(p)); // п33.6: загроза — з множником щабля НГ+
       if (msg) {
         // п52.2 (ADR-0293): підсумок місії зонда — у плитці бою, не окремим записом
         const result = e.type === 'mission_won' || e.type === 'mission_evacuated' || e.type === 'mission_lost';
@@ -782,6 +782,14 @@ export function battleEventText(
   return null; // move / turn / overwatch — не для журналу бою
 }
 
+// п69.3 (Т.662): позивний машини за id — для рядків ланки в журналі; машини вже немає — номер.
+export function callOf(p: Pick<Party, 'intercept'>): (id: number) => string {
+  return (id) => {
+    const f = p.intercept.fighters.find((x) => x.id === id);
+    return f === undefined ? String(id) : callsignText(f.pilot.callsign);
+  };
+}
+
 // п19.3: « N» — номер перехоплювача з поля fighter події (є, коли перехоплювачів ≥ 2), інакше порожньо.
 function num(e: { fighter?: number }): string {
   return e.fighter !== undefined ? ' ' + e.fighter : '';
@@ -803,7 +811,8 @@ export function geoEventText(
   e: GeoEvent,
   knownDetected: ReadonlySet<string>,
   log?: readonly GeoEvent[],
-  ng: Pick<CampaignState, 'ngPlus'> = {} // п33.6 (Т.348): щабель «Нової гри+» — загроза з множником (ngThreatShown)
+  ng: Pick<CampaignState, 'ngPlus'> = {}, // п33.6 (Т.348): щабель «Нової гри+» — загроза з множником (ngThreatShown)
+  call: (id: number) => string = String // п69.3 (Т.662): позивний машини для рядків ланки
 ): { text: string; cls: string } | null {
   const th = (n: number): number => ngThreatShown(ng, n);
   switch (e.type) {
@@ -824,11 +833,28 @@ export function geoEventText(
     // п19.3 (ADR-0161; рішення власника «А. Номер»): з полем fighter (перехоплювачів ≥ 2) — номер
     // і ангар; без нього — рядки як у v0.10.0.
     case 'intercept_start':
+      if (e.wing !== undefined && e.fighter !== undefined)
+        // п69.3 (ADR-0332 перелік п. 10): ланка — позивними
+        return {
+          text: tr('gj.icStartWing', { lead: call(e.fighter), wing: call(e.wing), hangar: hangarName(e), no: probeNo(e.probeId) }),
+          cls: '',
+        };
       return e.fighter !== undefined
         ? { text: tr('gj.icStartN', { f: e.fighter, hangar: hangarName(e), no: probeNo(e.probeId) }), cls: '' }
         : { text: tr('gj.icStart', { no: probeNo(e.probeId) }), cls: '' };
     case 'intercept_engage':
+      if (e.wing !== undefined && e.fighter !== undefined)
+        return { text: tr('gj.icEngageWing', { lead: call(e.fighter), wing: call(e.wing), no: probeNo(e.probeId) }), cls: '' };
       return { text: tr('gj.icEngage', { num: num(e), no: probeNo(e.probeId) }), cls: '' };
+    case 'wing_lead_out': {
+      // п69.3 (картка п69.3): ведений — з останнього зближення ведучого (після виходу ядро ланку розв'язує)
+      let wing: number | undefined;
+      for (const x of log ?? []) if (x.type === 'intercept_engage' && x.fighter === e.fighter && x.minute <= e.minute) wing = x.wing;
+      return {
+        text: tr('gj.wingLeadOut', { lead: call(e.fighter ?? 0), wing: wing === undefined ? '?' : call(wing) }),
+        cls: 'lose',
+      };
+    }
     case 'intercept_break_off':
       return e.fighter !== undefined ? { text: tr('gj.icBreakN', { f: e.fighter }), cls: '' } : { text: tr('gj.icBreak'), cls: '' };
     case 'intercept_aborted': {
@@ -999,7 +1025,6 @@ export function geoEventText(
       return null; // приховано туманом
     case 'intercept_move':
     case 'intercept_round':
-    case 'wing_lead_out': // п69.2: рядок виходу ведучого — картка текстів п69.3
     case 'campaign_defeat':
     case 'story_choice':
       return null; // у журнал міста не пишуться (до Т.503 — гілкою default)

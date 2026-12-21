@@ -23,6 +23,7 @@ import {
   JOURNAL_GROUP_GAP,
   economyEventText,
   geoEventText,
+  callOf,
   researchEventText,
   workshopEventText,
   type JournalDeps,
@@ -37,6 +38,7 @@ import { INCIDENT_COLORS, SABOTAGE_COLOR, initPixelSprites } from '../render';
 import { createInput } from './input';
 import { TILE_KEY, TOOLBAR_ACTIONS, createToolbar } from './toolbar';
 import { objectiveOf } from '../core/objective';
+import { callsignText } from './core-names';
 
 describe('journal: journal', () => {
   const evGeo = (e: Partial<GeoEvent> & { type: GeoEvent['type'] }): GeoEvent => e as GeoEvent;
@@ -1841,5 +1843,39 @@ describe('journal: sabotage-p33-5', () => {
         'Гарт — останній оперативник на полі. Місію буде завершено: заряди закладено — диверсію виконано.'
       );
     });
+  });
+});
+
+// п69.3 (Т.662, ADR-0332 перелік п. 10; картка п69.3 «Тексти як є»): рядки ланки — позивними
+describe('п69.3: geoEventText — ланка', () => {
+  const p = { pos: { x: 13, y: 4 }, minute: 5 };
+  const call = (id: number): string => ({ 1: 'Сапсан', 2: 'Грім' })[id] ?? String(id);
+  it('зліт і зближення ланкою — обидва позивні; без поля wing — рядки як були', () => {
+    const start: GeoEvent = { type: 'intercept_start', probeId: 'probe7', ...p, fighter: 1, region: 'north', wing: 2 };
+    expect(geoEventText(start, new Set(), [], {}, call)?.text).toBe(
+      '✦ Ланка «Сапсан» + «Грім» піднялася з ангара «Шпилі» на зонд Розриву №7'
+    );
+    const engage: GeoEvent = { type: 'intercept_engage', probeId: 'probe7', ...p, fighter: 1, wing: 2 };
+    expect(geoEventText(engage, new Set(), [], {}, call)?.text).toBe(
+      '✦ Ланка «Сапсан» + «Грім» зблизилася із зондом Розриву №7 — повітряний бій'
+    );
+    expect(geoEventText({ ...engage, wing: undefined }, new Set(), [], {}, call)?.text).toBe(
+      '✦ Перехоплювач 1 зблизився із зондом Розриву №7 — повітряний бій'
+    );
+  });
+  it('вихід ведучого — ведений із зближення ведучого', () => {
+    const engage: GeoEvent = { type: 'intercept_engage', probeId: 'probe7', ...p, fighter: 1, wing: 2 };
+    const out: GeoEvent = { type: 'wing_lead_out', probeId: 'probe7', ...p, minute: 6, fighter: 1 };
+    expect(geoEventText(out, new Set(), [engage, out], {}, call)).toEqual({
+      text: "✦ Ведучий «Сапсан» пошкоджений — іде на ремонт, ведений «Грім» б'ється далі",
+      cls: 'lose',
+    });
+  });
+  it('callOf — позивний машини партії; машини немає — номер', () => {
+    const party = createParty(7);
+    addFighter(party.intercept, party.geo, 'north');
+    const f = party.intercept.fighters[1];
+    expect(callOf(party)(2)).toBe(callsignText(f.pilot.callsign));
+    expect(callOf(party)(9)).toBe('9');
   });
 });

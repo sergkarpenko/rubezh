@@ -127,6 +127,7 @@ export const RULES_DE: Dict<typeof RULES_UK> = {
   'rule.chase.damaged': 'Der Abfangjäger ist beschädigt: zuerst reparieren',
   'rule.chase.target': 'Abfangen lässt sich nur eine entdeckte Sonde des Risses in der Luft',
   'rule.chase.taken': 'Ein anderer Abfangjäger verfolgt diese Sonde schon',
+  'rule.chase.noWing': 'Keine Rotte möglich: keine zweite einsatzbereite Maschine im Hangar',
   'rule.chase.idle': 'Kein laufender Luftkampf: keine Runde möglich',
   'rule.assign.away': 'Verlegen lässt sich nur ein Abfangjäger in der Basis',
   'rule.assign.same': 'Der Abfangjäger ist schon in diesem Hangar',
