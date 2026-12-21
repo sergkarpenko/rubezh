@@ -15,7 +15,7 @@ const WINDOWS = [
 
 const GCELL = 48; // src/ui/grid.ts
 
-async function newParty(page: Page): Promise<string[]> {
+async function newParty(page: Page, lang?: string): Promise<string[]> {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => {
@@ -25,7 +25,7 @@ async function newParty(page: Page): Promise<string[]> {
     localStorage.setItem('rubezh.settings.tutorial', 'off');
     localStorage.setItem('rubezh.settings.story', 'off');
   });
-  await page.goto('./');
+  await page.goto(lang === undefined ? './' : `./?lang=${lang}`);
   const helpClose = page.locator('#btn-help-close');
   if (await helpClose.isVisible()) await helpClose.click();
   await page.locator('#btn-start-new').click();
@@ -195,3 +195,42 @@ for (const win of WINDOWS) {
     });
   });
 }
+
+// #1141 (ADR-0332): дві боєготові машини в ангарі «Шпилів» — у меню ангара й «✦✦ Ланкою», як у меню зонда й рядку
+// «Операцій»; кнопки — у межах меню трьома мовами; дотик піднімає обидві
+const WING = { uk: '✦✦ Ланкою', en: '✦✦ As a pair', de: '✦✦ Als Rotte' };
+for (const win of WINDOWS)
+  test.describe(`#1141: ${win.label}`, () => {
+    test.use({ viewport: { width: win.width, height: win.height }, hasTouch: win.touch });
+    for (const lang of ['uk', 'en', 'de'] as const)
+      test(`#1141: «✦✦ Ланкою» в меню ангара — ${win.label}, ${lang}`, async ({ page }) => {
+        const errors = await newParty(page, lang);
+        await viaSave(page, (raw) => {
+          const list = raw.state.intercept.fighters as { id: number; pilot: object }[];
+          const f = list[0]!;
+          list.push({ ...structuredClone(f), id: 2 });
+        });
+        for (let i = 0; i < 200 && (await page.locator('#ops .op-air').count()) === 0; i++)
+          await page.evaluate(() => (document.getElementById('btn-tick') as HTMLButtonElement).click());
+        await expect(page.locator('#ops .op-air [id^="btn-wing-"]')).toHaveText(WING[lang]);
+        const raw = await viaSave(page);
+        const menu = page.locator('#map-menu');
+        await tapCell(page, raw.state.geo.base as { x: number; y: number }, win.touch);
+        const wing = menu.locator('[id^="mm-btn-wing-"]');
+        await expect(wing).toHaveText(WING[lang]);
+        await expect(menu.locator('button')).toHaveCount(4); // ланкою, ✦ 1, ✦ 2, «Ангар»
+        await expectPlaced(page, win.sheet);
+        const over = await menu.evaluate((m) => {
+          const box = m.getBoundingClientRect();
+          return [...m.querySelectorAll('button')].filter((b) => {
+            const r = b.getBoundingClientRect();
+            return r.left < box.left || r.right > box.right || b.scrollWidth > b.clientWidth;
+          }).length;
+        });
+        expect(over, 'кнопки меню в межах меню').toBe(0);
+        await wing.click();
+        await expect(menu).toBeHidden();
+        await expect(page.locator('#ops .op-air'), 'ланка — обидві машини').toContainText('1 + 2');
+        expect(errors).toEqual([]);
+      });
+  });

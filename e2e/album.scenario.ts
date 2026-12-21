@@ -27,12 +27,12 @@ function watchErrors(page: Page): string[] {
   return errors;
 }
 
-async function newGame(page: Page): Promise<void> {
+async function newGame(page: Page, lang?: string): Promise<void> {
   await page.addInitScript(() => {
     localStorage.setItem('rubezh.settings.story', 'off');
     localStorage.setItem('rubezh.settings.tutorial', 'off');
   });
-  await page.goto('./');
+  await page.goto(lang === undefined ? './' : `./?lang=${lang}`);
   const helpClose = page.locator('#btn-help-close');
   if (await helpClose.isVisible()) await helpClose.tap();
   await page.locator('#btn-start-new').tap();
@@ -371,3 +371,113 @@ for (const win of ALBUMS) {
     });
   });
 }
+
+// #1133: «Лабораторія» на 568 × 320 трьома мовами — картка без прокрутки з кожним протоколом усіх вкладок, коли в роботі
+// один, три чи (з рівнем II) чотири протоколи; з обраним техномантом і без; «Покращити» є, без кредитів, «Будується».
+// До #1133 — до 71 px прокрутки (німецька, три протоколи), українською — до 60 px. Частини картки не налазять одна на одну
+test.describe('#1133: «Лабораторія» з протоколами в роботі — 568 × 320', () => {
+  test.use({ viewport: { width: 568, height: 320 }, hasTouch: true, isMobile: true });
+  const RUN = ['optics', 'medkit', 'armor', 'shotgun'];
+  type LabState = { active: number; staff: number; pick: boolean; up: 'є' | 'без кредитів' | 'будується' | 'рівень II' };
+  const STATES: LabState[] = [];
+  for (const pick of [false, true]) {
+    for (const active of [0, 1, 3])
+      for (const up of ['є', 'без кредитів', 'будується'] as const) STATES.push({ active, staff: 2, pick, up });
+    STATES.push({ active: 4, staff: 2, pick, up: 'рівень II' }, { active: 3, staff: 4, pick, up: 'без кредитів' });
+  }
+  for (const lang of ['uk', 'en', 'de']) {
+    test(`#1133: картка без прокрутки, частини не налазять — ${lang}`, async ({ page }) => {
+      const errors = watchErrors(page);
+      await newGame(page, lang);
+      const card = page.locator('#bv-card');
+      const openLab = async (): Promise<void> => {
+        await page.locator('#geo-tab-base').tap();
+        await page.locator('#bv-place-0').tap();
+        await expect(card).toBeVisible();
+      };
+      await editSave(page, (raw) => (raw.state.econ.money = 5000));
+      await openLab();
+      for (const id of ['mechanic', 'alchemist', 'scientist', 'mechanic']) await page.locator('#btn-hire-' + id).tap();
+      await expect(card.locator('.rc-bust')).toHaveCount(4);
+      await page.locator('#bv-close').tap();
+      let all: unknown[] | null = null;
+      for (const st of STATES) {
+        const what = `${lang}, у роботі ${st.active}, штат ${st.staff}, ${st.pick ? 'обрано' : 'не обрано'}, «Покращити»: ${st.up}`;
+        await editSave(page, ({ state: s }) => {
+          all ??= s.research.scientists as unknown[];
+          s.research.scientists = all.slice(0, st.staff);
+          s.econ.money = st.up === 'без кредитів' ? 0 : 5000;
+          s.base.places[0].level = st.up === 'рівень II' ? 2 : 1;
+          s.base.build = st.up === 'будується' ? { place: 0, kind: 'lab', level: 2, ticksLeft: 40 } : null;
+          s.research.completed = ['lab-extension'];
+          s.research.slots = st.up === 'рівень II' ? 4 : 3;
+          s.research.active = RUN.slice(0, st.active).map((id) => ({ id, invested: 7 }));
+        });
+        await openLab();
+        if ((await card.locator('.rc-bust.sel').count()) > 0 !== st.pick) await card.locator('.rc-bust').first().tap();
+        // стан справді той — інакше розкладка лишилась би неперевіреною
+        await expect(card.locator('.rc-run'), what).toHaveCount(st.active);
+        await expect(card.locator('.rc-bust'), what).toHaveCount(st.staff);
+        await expect(card.locator('[id^="btn-fire-"]'), what).toHaveCount(st.pick ? 1 : 0);
+        await expect(card.locator('#bv-upgrading'), what).toHaveCount(st.up === 'будується' ? 1 : 0);
+        await expect(card.locator('#bv-upgrade'), what).toHaveCount(st.up === 'є' || st.up === 'без кредитів' ? 1 : 0);
+        const bad = await page.evaluate(() => {
+          const out: string[] = [];
+          const box = (): HTMLElement => document.getElementById('bv-card')!;
+          const parts = (sels: string[]): [string, DOMRect][] =>
+            sels
+              .flatMap((q) => [...box().querySelectorAll(q)].map((e): [string, DOMRect] => [q, e.getBoundingClientRect()]))
+              .filter(([, r]) => r.width > 0);
+          const hits = (id: string, sels: string[]): void => {
+            const ps = parts(sels);
+            for (const [i, [q, a]] of ps.entries())
+              for (const [o, b] of ps.slice(i + 1))
+                if (a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5)
+                  out.push(`${id}: ${q} × ${o}`);
+          };
+          // верх картки: заголовок, найм, штат (значки — самі, не рядок), «У роботі», обраний, «Покращити»
+          hits('верх', [
+            '.bv-card-head > b',
+            '.bv-card-head > .meta',
+            '#bv-close',
+            '.rc-hire > button',
+            '.rc-hire-box > .btn-why',
+            '.rc-sec-staff > .rc-lbl > .rc-chip',
+            '.rc-staff > .rc-bust',
+            '.rc-sec-run',
+            '.rc-sec-staff > .rc-row',
+            '#bv-upgrade',
+            '#bv-upgrading',
+            '.bv-card-head ~ .btn-why',
+            '.rc-tabs',
+          ]);
+          const up = document.getElementById('bv-upgrade');
+          if (up !== null && up.scrollWidth > up.clientWidth) out.push('«Покращити»: текст ширший за кнопку');
+          for (const b of box().querySelectorAll('button'))
+            if (b.getBoundingClientRect().height < 43.5 && !b.matches('.rc-bust')) out.push(`${b.id}: нижча за 44 px`);
+          for (const tab of [...box().querySelectorAll('.rc-tabs > button')].map((b) => b.id)) {
+            document.getElementById(tab)!.click();
+            for (const id of [...box().querySelectorAll('.rc-tiles > .rc-tile')].map((e) => e.id)) {
+              document.getElementById(id)!.click();
+              if (box().scrollHeight > box().clientHeight) out.push(`${id}: прокрутка ${box().scrollHeight - box().clientHeight} px`);
+              if (box().scrollWidth > box().clientWidth) out.push(`${id}: прокрутка вбік`);
+              hits(id, [
+                '.rc-tiles',
+                '.rc-detail > div:first-child > b',
+                '.rc-detail > .sci-eff',
+                '.rc-detail > .meta',
+                '.rc-detail > .btn-why',
+                '.rc-detail > button',
+              ]);
+            }
+          }
+          return out;
+        });
+        expect(bad, what).toEqual([]);
+        await page.locator('#bv-close').tap();
+        await expect(card).toBeHidden();
+      }
+      expect(errors, `${lang}: помилки сторінки`).toEqual([]);
+    });
+  }
+});
