@@ -58,6 +58,7 @@ import {
   repairTick,
   startIntercept,
   startRepair,
+  wingCandidate,
   type Fighter,
 } from './intercept';
 import { BALANCED_POLICY, type InterceptPolicy } from './intercept-bot';
@@ -566,8 +567,11 @@ export function partyBotInterceptStep(party: Party, policy: InterceptPolicy): vo
     const f = nearestFighter(ready, party.geo, target);
     if (!f) break;
     if (!policy.shouldLaunch(target.kind, chebyshevWrap(hangarPos(f.region, party.geo), target.pos))) break;
-    startIntercept(ic, party.geo, target.id, f.id);
-    ready.splice(ready.indexOf(f), 1);
+    // п69.4 (ADR-0332 перелік п. 9, кандидатне 9): ланкою — завжди, коли в ангарі найближчої є друга боєготова;
+    // після запуску з боєготових виходять обидві (список — за станом, урок Т.660)
+    const wing = wingCandidate(ic, f) !== null;
+    startIntercept(ic, party.geo, target.id, f.id, wing ? { wing } : {});
+    for (let i = ready.length - 1; i >= 0; i--) if (!atBase(ready[i])) ready.splice(i, 1);
   }
 }
 
@@ -926,6 +930,14 @@ export function sensorRegion(party: Pick<Party, 'campaign' | 'intercept' | 'geo'
   return [...fresh].sort((a, b) => regions[a].trust - regions[b].trust)[0];
 }
 
+// п69.4 (ADR-0332 перелік п. 9, кандидатне 9): третя машина — у вузол «Рубіж» (`north`) до №1, щоб бот літав ланкою;
+// «Шпилі» вийшли чи у вузлі немає машини — `sensorRegion`, як для другої.
+function fleetRegion(party: Pick<Party, 'campaign' | 'intercept' | 'geo' | 'research' | 'base' | 'workshop'>): RegionId {
+  const third = interceptorCount(party.workshop, party.intercept) === 2;
+  const pair = party.intercept.fighters.some((f) => f.region === 'north'); // аудит PR #1139: сейв гравця, де №1 перенесено
+  return third && pair && !party.campaign.regions.north.out ? 'north' : sensorRegion(party);
+}
+
 // п19.6: купівля перехоплювача політикою — до interceptorsUpTo разом із замовленими, черга «Кузні»
 // порожня (одне активне замовлення, як предмети), гроші після оплати — не нижче резерву найму
 // (hireUpTo × ціна найму пресета + hireReserve).
@@ -940,7 +952,7 @@ export function partyBotFleetStep(party: Party, policy: PartyBotPolicy): void {
     party.econ,
     party.workshop,
     party.intercept,
-    sensorRegion(party), // п23.8: з урахуванням сенсора ангара
+    fleetRegion(party), // п23.8: з урахуванням сенсора ангара; п69.4: третя — у вузол до №1
     party.campaign.preset,
     party.research,
     party.base,
@@ -1555,6 +1567,8 @@ export function simulateParty(seed: number, preset: DifficultyPreset = DEFAULT_P
         // Гроші міряємо в мить події — до дотації цієї доби (семантика intercept-bot.ts).
         if (party.econ.money < FIGHTER_REPAIR_COST) res.repairsWhenPoor += 1;
       }
+      // п69.4: ведучий ланки з 0 HP виходить подією `wing_lead_out` (ADR-0332 кандидатне 6) — той самий лічильник
+      if (e.type === 'wing_lead_out' && party.econ.money < FIGHTER_REPAIR_COST) res.repairsWhenPoor += 1;
     }
     icCursor = party.intercept.log.length;
 
