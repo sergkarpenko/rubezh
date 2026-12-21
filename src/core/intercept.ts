@@ -42,7 +42,7 @@ export const GUN_MODULE_DAMAGE = 2;
 export const ARMOR_PLATES_HP = 2;
 
 // п59.2 (ADR-0314 п. 1–3, 15): пілот перехоплювача — позивний і збиті зонди. Звання не зберігається — обчислюється
-// зі збитих (`pilotRank`, як `rankOf` у career.ts): 0 «Курсант», 1 ★ «Пілот» (3), 2 ★★ «Ас» (8), 3 ★★★ «Легенда» (15).
+// з досвіду (`pilotRank` від `pilotExperience`, п68.2; як `rankOf` у career.ts): 0 «Курсант», 1 ★ «Пілот» (3), 2 ★★ «Ас» (8), 3 ★★★ «Легенда» (15).
 export const PILOT_RANK_THRESHOLDS = [0, 3, 8, 15] as const;
 const PILOT_HIT_BONUS = 0.1; // ★: шанс влучання перехоплювача +10 пп на кожній дистанції (не вище 100 %)
 const PILOT_EVADE_BONUS = 0.1; // ★★: шанс влучання зонда −10 пп (не нижче 5 %)
@@ -116,7 +116,7 @@ export function pilotCallsign(seed: number, fighterId: number): string {
 
 // Найбільше HP машини: базове і бронеплити.
 // п68.2 (ADR-0331 п. 1): «Живучість» пілота — +1; типовою не буває, тож без вибору HP як у v1.3.0. Пілот необов'язковий —
-// перевірка сейвів до v9 (без пілотів) кличе цю саму функцію.
+// перевірка сейвів до v9 (без пілотів) кличе цю саму функцію без нього.
 export function fighterMaxHp(f: Pick<Fighter, 'armorPlates'> & { pilot?: Readonly<Pilot> }): number {
   const tough = f.pilot !== undefined && hasPilotSkill(f.pilot, 'toughness');
   return FIGHTER_MAX_HP + (f.armorPlates ? ARMOR_PLATES_HP : 0) + (tough ? PILOT_TOUGHNESS_HP : 0);

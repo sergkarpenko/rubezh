@@ -1241,14 +1241,14 @@ const FIGHTER_SYSTEMS: readonly (string | undefined)[] = [undefined, 'mast', 'af
 // п59.2 (ADR-0314 п. 10): у чинному форматі (`withPilot`) — пілот з позивним і цілим числом збитих ≥ 0, бронеплити — так чи
 // відсутні; HP — до найбільшого машини (з бронеплитами — 6).
 // п68.2 (ADR-0331 кандидатне 7): навички — відомі, по одній на звання з його пари, не вище досягнутого; наставництво — ціле
-// ≥ 0. Поля необов'язкові: без них — типові навички й досвід зі збитих (сейв v1.3.0).
+// від 0 до збитих. Поля необов'язкові: без них — типові навички й досвід зі збитих (сейв v1.3.0).
 function validPilot(p: unknown): boolean {
   const callsign = at(p, 'callsign');
   const downed = at(p, 'downed');
   const mentored = at(p, 'mentored');
   const skills = at(p, 'skills');
   if (typeof callsign !== 'string' || callsign.length === 0 || !isInt(downed) || downed < 0) return false;
-  if (mentored !== undefined && !(isInt(mentored) && mentored >= 0)) return false;
+  if (mentored !== undefined && !(isInt(mentored) && mentored >= 0 && mentored <= downed)) return false; // +1 лише разом зі збитим
   if (skills === undefined) return true;
   if (!Array.isArray(skills) || skills.length === 0) return false;
   const pilot = p as Pilot;
@@ -1266,7 +1266,14 @@ function validFighters(list: unknown, withPilot = false): boolean {
     if (withPilot && (!validPilot(f.pilot) || ![undefined, true].includes(f.armorPlates))) return false;
     if (!FIGHTER_SYSTEMS.includes(f.system)) return false; // п67.2 (ADR-0329): слот «система» — щогла, форсаж чи порожній
     const pos = f.pos as Vec2 | null; // п53.3: з диска — і null
-    if (!Number.isInteger(f.hp) || f.hp < 0 || f.hp > fighterMaxHp(f) || pos === null || typeof pos !== 'object') return false;
+    if (
+      !Number.isInteger(f.hp) ||
+      f.hp < 0 ||
+      f.hp > fighterMaxHp(withPilot ? f : { armorPlates: f.armorPlates }) ||
+      pos === null ||
+      typeof pos !== 'object'
+    )
+      return false;
     // аудит Vibe PR #522: клітинка — цілі в межах світу; лічильник ремонту — лише в ремонті, 1..16
     if (!Number.isInteger(pos.x) || !Number.isInteger(pos.y) || pos.x < 0 || pos.y < 0 || pos.x >= WORLD_W || pos.y >= WORLD_H)
       return false;

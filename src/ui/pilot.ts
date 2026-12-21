@@ -2,7 +2,7 @@
 // «збито N / M» (на «Легенді» — «збито N»), смуга до наступного звання і значки модулів (`moduleIconHtml`).
 // Чисті функції: перехоплювач → HTML; звання — з ядра (`pilotRank`, `pilotNextThreshold`), не зберігається.
 import { CALLSIGNS, PILOT_CALLSIGN_POOL } from '../core/career';
-import { PILOT_RANK_THRESHOLDS, pilotNextThreshold, pilotRank, type Fighter } from '../core/intercept';
+import { PILOT_RANK_THRESHOLDS, pilotExperience, pilotNextThreshold, pilotRank, type Fighter } from '../core/intercept';
 import { helmetSvg } from './avatar';
 import pilotPortraitsUrl from '../../assets/pilot-portraits.png';
 import { callsignText, itemText } from './core-names';
@@ -24,11 +24,12 @@ export function pilotStarsText(rank: number): string {
   return '★'.repeat(rank) + '☆'.repeat(PILOT_STARS - rank);
 }
 
-// Рядок «Ас · збито 5 / 8»; «Легенда · збито 17» — без «/ M» (ADR-0314 п. 19).
-export function pilotLine(downed: number): string {
-  const next = pilotNextThreshold(downed);
+// Рядок «Ас · збито 5 / 8»; «Легенда · збито 17» — без «/ M» (ADR-0314 п. 19). п68.2 (ADR-0331 кандидатне 1): звання й
+// поріг — з досвіду (збиті плюс наставництво), «збито» — чесне; «+K» додає п68.3.
+export function pilotLine(downed: number, experience = downed): string {
+  const next = pilotNextThreshold(experience);
   return (
-    pilotRankText(pilotRank(downed)) +
+    pilotRankText(pilotRank(experience)) +
     ' · ' +
     (next === null ? t('pilot.downedMax', { n: downed }) : t('pilot.downed', { n: downed, m: next }))
   );
@@ -79,9 +80,10 @@ export function pilotBustHtml(f: Fighter, size: number, clip = 'fc-cp-'): string
 
 // Блок пілота картки «Ангара».
 export function pilotHtml(f: Fighter): string {
-  const rank = pilotRank(f.pilot.downed);
+  const xp = pilotExperience(f.pilot); // п68.2 (ADR-0331): звання й смуга — з досвіду, як у ядрі й повітряному бою
+  const rank = pilotRank(xp);
   const name = callsignText(f.pilot.callsign);
-  const line = pilotLine(f.pilot.downed);
+  const line = pilotLine(f.pilot.downed, xp);
   return (
     '<div class="fc-pilot" id="fc-pilot-' +
     f.id +
@@ -99,7 +101,7 @@ export function pilotHtml(f: Fighter): string {
     '<div class="fc-xp" role="img" aria-label="' +
     attr(line) +
     '"><i style="width:' +
-    Math.round(pilotProgress(f.pilot.downed) * 100) +
+    Math.round(pilotProgress(xp) * 100) +
     '%"></i></div></div>'
   );
 }

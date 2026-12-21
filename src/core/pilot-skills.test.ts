@@ -177,6 +177,36 @@ describe('п68.2: «Живучість» і «Швидкий ремонт» (ADR
   });
 });
 
+it('п68.2: авторемонт після бою з «Швидким ремонтом» — 8 тіків за ту саму ціну', () => {
+  const geo = createGeoGame({ seed: 1, spawnChance: 0 });
+  const ic = createIntercept({ seed: 5, rng: () => 0 }); // кидок 0 — влучають обидва
+  const f = ic.fighters[0];
+  f.pilot.downed = 15;
+  for (const [rank, skill] of [
+    [1, 'accuracy'],
+    [2, 'evasion'],
+    [3, 'quickRepair'],
+  ] as const)
+    choosePilotSkill(ic, 1, rank, skill);
+  geo.probes.push({
+    id: 'u1',
+    kind: 'збирач',
+    detected: true,
+    status: 'летить',
+    landedTicksLeft: 8,
+    pos: { ...geo.base },
+    target: { x: 0, y: 0 },
+  });
+  startIntercept(ic, geo, 'u1');
+  interceptTick(ic, geo);
+  const econ = createEconomy();
+  const money = econ.money;
+  f.hp = 1;
+  ic.probeHp.u1 = 99;
+  interceptRound(ic, geo, 'впритул', econ);
+  expect([f.status, f.repairTicksLeft, money - econ.money]).toEqual(['ремонт', 8, FIGHTER_REPAIR_COST]);
+});
+
 describe('п68.2: наставництво (ADR-0331 п. 3, кандидатне 4)', () => {
   it('Курсант поруч з Асом: збито +1, досвід +2; двоє наставників — так само +2', () => {
     const { ic, geo } = hangar();
@@ -197,9 +227,12 @@ describe('п68.2: наставництво (ADR-0331 п. 3, кандидатне
     ace.repairTicksLeft = 3;
     killWith(ic, geo, 1, 'u1');
     expect(ic.fighters[0].pilot.mentored).toBe(1);
+    ace.status = 'погоня'; // і в повітрі — за припискою
+    killWith(ic, geo, 1, 'u0');
+    expect(ic.fighters[0].pilot.mentored).toBe(2);
     ace.region = 'west';
     killWith(ic, geo, 1, 'u2');
-    expect(ic.fighters[0].pilot).toMatchObject({ downed: 2, mentored: 1 });
+    expect(ic.fighters[0].pilot).toMatchObject({ downed: 3, mentored: 2 });
   });
 
   it('досвід 7 + 2 = 9 — ★★; з ★★ бонус припиняється, накопичене лишається; без наставника поля немає', () => {
@@ -235,6 +268,7 @@ describe('п68.2: сейв (ADR-0331 кандидатне 7)', () => {
     const spoils: ((pl: Record<string, unknown>) => void)[] = [
       (pl) => (pl.mentored = -1),
       (pl) => (pl.mentored = 1.5),
+      (pl) => (pl.mentored = 1), // більше за збиті: +1 наставництва лише разом зі збитим
       (pl) => (pl.skills = []),
       (pl) => (pl.skills = 'accuracy'),
       (pl) => (pl.skills = ['accuracy']), // Курсант — звання не досягнуто
@@ -250,6 +284,17 @@ describe('п68.2: сейв (ADR-0331 кандидатне 7)', () => {
         'Пошкоджені дані збереження: перехоплення'
       );
     }
+    // аудит PR #1129: старий формат (до v9) з `pilot: null` — межа HP без пілота, не TypeError
+    const old = structuredClone(ok);
+    old.version = 3;
+    old.state.intercept.fighters[0].pilot = null;
+    let err: unknown = null;
+    try {
+      deserializeParty(JSON.stringify(old));
+    } catch (e) {
+      err = e;
+    }
+    expect(err).not.toBeInstanceOf(TypeError);
     const d = structuredClone(ok);
     Object.assign(d.state.intercept.fighters[0].pilot, { downed: 2, mentored: 1, skills: ['evasion'] }); // досвід 3 — ★
     expect(deserializeParty(JSON.stringify(d)).intercept.fighters[0].pilot.skills).toEqual(['evasion']);
