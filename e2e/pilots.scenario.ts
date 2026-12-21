@@ -166,19 +166,36 @@ test('п68.3: наставництво — «★★ поруч: досвід ×2
 
 test.describe('п68.3: кнопки вибору на дотику', () => {
   test.use({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
+  const check = async (page: Page, ids: string[]): Promise<void> => {
+    const card = await page.locator('#fighter-card-1').boundingBox();
+    for (const id of ids) {
+      const b = (await page.locator(id).boundingBox())!;
+      expect(b.width).toBeGreaterThanOrEqual(44);
+      expect(b.height).toBeGreaterThanOrEqual(44);
+      expect(b.x + b.width).toBeLessThanOrEqual(card!.x + card!.width + 0.5);
+      expect(await page.locator(id).evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true); // текст не вилазить
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  };
+  test('320×568 de: «Wucht» / «Schnellreparatur» (★★★) — у межах кнопок', async ({ browser }) => {
+    const ctx = await browser.newContext({ locale: 'de-DE', viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
+    const page = await ctx.newPage();
+    const errors = watchErrors(page);
+    await partyWith(page, (raw) => {
+      raw.state.intercept.fighters[0].pilot.downed = 15;
+      raw.state.intercept.fighters[0].pilot.skills = ['accuracy', 'toughness'];
+    });
+    await expect(page.locator('#skill-pick-1')).toContainText('Schnellreparatur');
+    await check(page, ['#btn-skill-1-strike', '#btn-skill-1-quickRepair']);
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
   test('320×568: дві кнопки не менші за 44 × 44 px і не виходять за картку', async ({ page }) => {
     const errors = watchErrors(page);
     await partyWith(page, (raw) => {
       raw.state.intercept.fighters[0].pilot.downed = 3;
     });
-    const card = await page.locator('#fighter-card-1').boundingBox();
-    for (const id of ['#btn-skill-1-accuracy', '#btn-skill-1-evasion']) {
-      const b = (await page.locator(id).boundingBox())!;
-      expect(b.width).toBeGreaterThanOrEqual(44);
-      expect(b.height).toBeGreaterThanOrEqual(44);
-      expect(b.x + b.width).toBeLessThanOrEqual(card!.x + card!.width + 0.5);
-    }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await check(page, ['#btn-skill-1-accuracy', '#btn-skill-1-evasion']);
     expect(errors).toEqual([]);
   });
 });

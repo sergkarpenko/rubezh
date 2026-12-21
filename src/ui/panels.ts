@@ -639,7 +639,8 @@ export function createPanels(deps: PanelsDeps): Panels {
       b.innerHTML = skillIconHtml(skill, 20, true);
       b.appendChild(text);
       b.disabled = why !== null;
-      b.title = why ?? skillText(skill) + ': ' + skillEffectText(skill);
+      b.setAttribute('aria-label', skillText(skill) + ': ' + skillEffectText(skill)); // аудит: назва й дія — з роздільником
+      b.title = why ?? b.getAttribute('aria-label')!;
       b.onclick = () => {
         try {
           choosePilotSkill(party.intercept, f.id, rank, skill);
@@ -647,10 +648,21 @@ export function createPanels(deps: PanelsDeps): Panels {
           deps.journal('✗ ' + errorText(e), 'lose', 'base');
         }
         deps.renderAll();
+        // аудит: фокус — на наступний блок вибору (★ → ★★) чи на картку, а не на body
+        (
+          document.querySelector<HTMLElement>('#skill-pick-' + f.id + ' button') ?? document.getElementById('fighter-card-' + f.id)
+        )?.focus();
       };
       row.appendChild(b);
     }
     box.appendChild(row);
+    if (why !== null) {
+      // аудит: причину вимкнення видно рядком (як у модулів), не лише підказкою
+      const w = document.createElement('div');
+      w.className = 'btn-why';
+      w.textContent = why;
+      box.appendChild(w);
+    }
     card.appendChild(box);
   }
 

@@ -818,13 +818,28 @@ describe('journal: journal', () => {
       j.adopt(party);
       shot();
       expect(rankUps()).toHaveLength(1);
-      // Легенда з уже обраними (заднім числом неможливо обрати наперед — тож запис є, поки навичку не обрано)
+      // Ас з обраними ★ і ★★ стає Легендою — запис про «Легенду»
       f.pilot.downed = 14;
       f.pilot.skills = ['accuracy', 'evasion'];
       j.adopt(party);
       shot(); // 15 — Легенда
       expect(rankUps()).toHaveLength(2);
       expect(rankUps()[0]).toContain('Легенда');
+    });
+
+    it('кілька машин — за полем fighter; запис називає звання, яке пропонує «Ангар» (найраніше без навички)', () => {
+      const party = createParty(42);
+      const f1 = party.intercept.fighters[0];
+      const f2 = { ...f1, id: 2, pilot: { callsign: f1.pilot.callsign, downed: 7 } };
+      party.intercept.fighters.push(f2);
+      const j = createJournal(makeDeps({ geoLog: () => party.geo.log, party: () => party }));
+      j.adopt(party);
+      f2.pilot.downed = 8; // Курсант без вибору ★ став Асом
+      party.geo.log.push(evGeo({ type: 'probe_shot_down', probeId: 'u9', pos: { x: 1, y: 1 }, minute: 5, fighter: 2 } as GeoEvent));
+      j.drainGeo();
+      const li = [...document.querySelectorAll('#log li')].map((x) => x.textContent ?? '').filter((s) => s.includes('оберіть навичку'));
+      expect(li).toHaveLength(1);
+      expect(li[0]).toMatch(/ — Пілот: оберіть навичку/);
     });
   });
 

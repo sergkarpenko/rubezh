@@ -135,6 +135,11 @@
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   gap: 6px;
 }
+@media (max-width: 360px) {
+  .fighter-card .fc-pick-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .fighter-card button.fc-skill-btn {
   display: flex;
   align-items: center;
@@ -147,6 +152,8 @@
 }
 .fighter-card .fc-skill-btn > span {
   display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere; /* аудит: «Schnellreparatur» не виходить за кнопку */
   color: rgb(var(--nk-95));
 }
 .fighter-card .fc-skill-btn small {

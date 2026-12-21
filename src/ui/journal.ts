@@ -469,9 +469,10 @@ export function createJournal(deps: JournalDeps): Journal {
     const before = known !== undefined && known.callsign === f.pilot.callsign ? known.level : 0;
     const level = pilotLevel(f.pilot);
     ranks.set(f.id, { callsign: f.pilot.callsign, level });
-    if (level <= before || (f.pilot.skills?.length ?? 0) >= level) return;
+    const pending = (f.pilot.skills?.length ?? 0) + 1; // звання, яке пропонує блок вибору «Ангара» (найраніше без навички)
+    if (level <= before || pending > level) return;
     journal(
-      tr('pilot.rankUp', { name: tr('shell.quoted', { s: callsignText(f.pilot.callsign) }), rank: pilotRankText(level) }),
+      tr('pilot.rankUp', { name: tr('shell.quoted', { s: callsignText(f.pilot.callsign) }), rank: pilotRankText(pending) }),
       'win',
       'geo',
       undefined,
