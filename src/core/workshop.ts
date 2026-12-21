@@ -37,7 +37,6 @@ import {
   ARMOR_PLATES_HP,
   atBase,
   baseWhere,
-  FIGHTER_MAX_HP,
   fighterMaxHp,
   fighterById,
   MAX_FIGHTERS,
@@ -822,7 +821,7 @@ export function removeArmorPlates(workshop: WorkshopState, intercept: InterceptS
     throw new RuleError('plates.damaged');
   }
   delete f.armorPlates;
-  f.hp = FIGHTER_MAX_HP; // п59.3 (ADR-0315): знімаються лише з цілої машини — 6 → 4
+  f.hp = fighterMaxHp(f); // п59.3 (ADR-0315): знімаються лише з цілої машини — 6 → 4; п68.2 (ADR-0331 п. 6): з «Живучістю» 7 → 5
   workshop.store['armor-plates'] += 1;
   workshop.log.push({ type: 'armor_plates_removed', ...moduleTag(intercept, f.id) });
 }

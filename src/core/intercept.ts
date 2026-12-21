@@ -42,16 +42,56 @@ export const GUN_MODULE_DAMAGE = 2;
 export const ARMOR_PLATES_HP = 2;
 
 // п59.2 (ADR-0314 п. 1–3, 15): пілот перехоплювача — позивний і збиті зонди. Звання не зберігається — обчислюється
-// зі збитих (`pilotRank`, як `rankOf` у career.ts): 0 «Курсант», 1 ★ «Пілот» (3), 2 ★★ «Ас» (8), 3 ★★★ «Легенда» (15).
+// з досвіду (`pilotRank` від `pilotExperience`, п68.2; як `rankOf` у career.ts): 0 «Курсант», 1 ★ «Пілот» (3), 2 ★★ «Ас» (8), 3 ★★★ «Легенда» (15).
 export const PILOT_RANK_THRESHOLDS = [0, 3, 8, 15] as const;
 const PILOT_HIT_BONUS = 0.1; // ★: шанс влучання перехоплювача +10 пп на кожній дистанції (не вище 100 %)
 const PILOT_EVADE_BONUS = 0.1; // ★★: шанс влучання зонда −10 пп (не нижче 5 %)
 const PILOT_PROBE_HIT_MIN = 0.05;
-const PILOT_DAMAGE_BONUS = 1; // ★★★: +1 урону при влучанні
+const PILOT_DAMAGE_BONUS = 1; // «Удар»: +1 урону при влучанні
+const PILOT_TOUGHNESS_HP = 1; // п68.2 (ADR-0331 п. 1, 6): «Живучість» — +1 до найбільшого HP машини (4 → 5, з плитами 6 → 7)
+const PILOT_QUICK_REPAIR_TICKS = 8; // п68.2 (ADR-0331 п. 6): «Швидкий ремонт» — 8 тіків (4 год) замість 16
+const MENTOR_RANK = 2; // п68.2 (ADR-0331 п. 3, кандидатне 4): наставник — ★★ «Ас» і вище; молодшим — +1 досвіду за збитий
+
+// п68.2 (ADR-0331, кандидатне рішення 1–3): навичка пілота — одна на кожне звання з пари; ідентифікатори — не текст.
+export type PilotSkill = 'accuracy' | 'evasion' | 'toughness' | 'strike' | 'quickRepair';
 
 export interface Pilot {
   callsign: string; // з хвоста пулу позивних (`pilotCallsign`)
   downed: number; // збиті зонди за всю службу (+1 за зонд)
+  skills?: PilotSkill[]; // п68.2: обрані навички — [i] для звання i + 1, по порядку; без поля — типові (перша з пари)
+  mentored?: number; // п68.2: досвід наставництва понад збиті (+1 за зонд поруч з Асом чи Легендою); без поля — 0
+}
+
+// п68.2 (ADR-0331 кандидатне 1): досвід — збиті плюс наставництво; звання — з досвіду.
+export function pilotExperience(p: Readonly<Pilot>): number {
+  return p.downed + (p.mentored ?? 0);
+}
+
+export function pilotLevel(p: Readonly<Pilot>): number {
+  return pilotRank(pilotExperience(p));
+}
+
+// Пара навичок звання `rank` (1..3); перша — типова, доки гравець не обрав. ★★: друга з пари ★ (від обраної чи
+// типової ★) або «Живучість».
+export function pilotSkillOptions(p: Readonly<Pilot>, rank: number): readonly [PilotSkill, PilotSkill] {
+  if (rank === 1) return ['accuracy', 'evasion'];
+  if (rank === 2) return [(p.skills?.[0] ?? 'accuracy') === 'accuracy' ? 'evasion' : 'accuracy', 'toughness'];
+  return ['strike', 'quickRepair'];
+}
+
+// Чинні навички за досягнутими званнями: обрана або перша з пари. Без вибору — «Влучність», «Ухил», «Удар», як у v1.3.0.
+export function pilotSkills(p: Readonly<Pilot>): PilotSkill[] {
+  const out: PilotSkill[] = [];
+  const rank = pilotLevel(p);
+  for (let r = 1; r <= rank; r++) {
+    const chosen = p.skills?.[r - 1];
+    out.push(chosen ?? pilotSkillOptions({ ...p, skills: out }, r)[0]);
+  }
+  return out;
+}
+
+function hasPilotSkill(p: Readonly<Pilot>, skill: PilotSkill): boolean {
+  return pilotSkills(p).includes(skill);
 }
 
 // Звання пілота за збитими: найвищий досягнутий поріг.
@@ -75,8 +115,11 @@ export function pilotCallsign(seed: number, fighterId: number): string {
 }
 
 // Найбільше HP машини: базове і бронеплити.
-export function fighterMaxHp(f: Pick<Fighter, 'armorPlates'>): number {
-  return FIGHTER_MAX_HP + (f.armorPlates ? ARMOR_PLATES_HP : 0);
+// п68.2 (ADR-0331 п. 1): «Живучість» пілота — +1; типовою не буває, тож без вибору HP як у v1.3.0. Пілот необов'язковий —
+// перевірка сейвів до v9 (без пілотів) кличе цю саму функцію без нього.
+export function fighterMaxHp(f: Pick<Fighter, 'armorPlates'> & { pilot?: Readonly<Pilot> }): number {
+  const tough = f.pilot !== undefined && hasPilotSkill(f.pilot, 'toughness');
+  return FIGHTER_MAX_HP + (f.armorPlates ? ARMOR_PLATES_HP : 0) + (tough ? PILOT_TOUGHNESS_HP : 0);
 }
 
 // Шанси та урон за дистанціями (ADR-0032): впритул — максимальна ефективність
@@ -450,7 +493,7 @@ export function interceptRound(
     return;
   }
   const p = RANGE_PROFILES[choice];
-  const odds = pilotOdds(p, pilotRank(f.pilot.downed));
+  const odds = pilotOdds(p, pilotSkills(f.pilot));
   const fighterHit = state.rng() < odds.fighterHitChance;
   const probeHit = state.rng() < odds.probeHitChance;
   // П11.3 (ADR-0058): бонус модуля додається ПІСЛЯ кидка урону — споживання
@@ -477,7 +520,14 @@ export function interceptRound(
   });
   if (state.probeHp[probe.id] === 0) {
     geoLog(state, geo, { type: 'probe_shot_down', probeId: probe.id, pos: { ...probe.pos }, minute: geo.minute, ...tag(state, f) });
-    f.pilot.downed += 1; // п59.2 (ADR-0314 п. 1): досвід пілота — лише за збиті зонди
+    // п68.2 (ADR-0331 п. 3, кандидатне 4): нижчий за ★★ (до цього збиття) з Асом чи Легендою, приписаним до того самого
+    // ангара (будь-який стан), — +1 досвіду наставництва; скільки б наставників не було — одне
+    if (
+      pilotLevel(f.pilot) < MENTOR_RANK &&
+      state.fighters.some((g) => g !== f && g.region === f.region && pilotLevel(g.pilot) >= MENTOR_RANK)
+    )
+      f.pilot.mentored = (f.pilot.mentored ?? 0) + 1;
+    f.pilot.downed += 1; // п59.2 (ADR-0314 п. 1): «збито» — лише за збиті зонди
     markShotDown(geo, probe.id);
     returnToBase(state, geo, f);
     // П7.6: премія за збиття у повітрі — одразу після бою (економічна крива П7.6, ADR-0021).
@@ -506,14 +556,35 @@ export function interceptRound(
   }
 }
 
-// п59.2 (ADR-0314 п. 2, 15): пороги раунду зі званням пілота — кидки ті самі й у тому самому порядку, змінюються
+// п59.2 (ADR-0314 п. 2, 15): пороги раунду з навичками пілота — кидки ті самі й у тому самому порядку, змінюються
 // лише пороги порівняння й доданок урону після кидка (як гарматний модуль). Курсант — профіль дистанції як є.
-export function pilotOdds(p: RangeProfile, rank: number): { fighterHitChance: number; probeHitChance: number; damageBonus: number } {
+// п68.2 (ADR-0331 кандидатне 2): навички замість звання — «Влучність», «Ухил», «Удар»; межі 5 % і 100 % ті самі.
+export function pilotOdds(
+  p: RangeProfile,
+  skills: readonly PilotSkill[]
+): { fighterHitChance: number; probeHitChance: number; damageBonus: number } {
   return {
-    fighterHitChance: rank >= 1 ? Math.min(1, p.fighterHitChance + PILOT_HIT_BONUS) : p.fighterHitChance,
-    probeHitChance: rank >= 2 ? Math.max(PILOT_PROBE_HIT_MIN, p.probeHitChance - PILOT_EVADE_BONUS) : p.probeHitChance,
-    damageBonus: rank >= 3 ? PILOT_DAMAGE_BONUS : 0,
+    fighterHitChance: skills.includes('accuracy') ? Math.min(1, p.fighterHitChance + PILOT_HIT_BONUS) : p.fighterHitChance,
+    probeHitChance: skills.includes('evasion') ? Math.max(PILOT_PROBE_HIT_MIN, p.probeHitChance - PILOT_EVADE_BONUS) : p.probeHitChance,
+    damageBonus: skills.includes('strike') ? PILOT_DAMAGE_BONUS : 0,
   };
+}
+
+// п68.2 (ADR-0331 кандидатне 3, 6): вибір навички звання `rank` — лише досягнутого, по порядку звань, незворотно, поза
+// повітряним боєм; відкладений вибір доступний завжди (і заднім числом у старому сейві). «Живучість» додає 1 і до
+// поточного HP (як плити). Бот цієї дії не виконує — у нього діють типові навички.
+export function choosePilotSkill(state: InterceptState, fighterId: number, rank: number, skill: PilotSkill): void {
+  const f = fighterById(state, fighterId);
+  const p = f.pilot;
+  const chosen = p.skills?.length ?? 0;
+  if (!Number.isInteger(rank) || rank < 1 || rank > PILOT_RANK_THRESHOLDS.length - 1) throw new RuleError('skill.rank');
+  if (rank <= chosen) throw new RuleError('skill.chosen');
+  if (rank > pilotLevel(p)) throw new RuleError('skill.rank');
+  if (rank > chosen + 1) throw new RuleError('skill.order');
+  if (!pilotSkillOptions(p, rank).includes(skill)) throw new RuleError('skill.pair');
+  if (fighterInBattle(state) === f) throw new RuleError('skill.battle');
+  p.skills = [...(p.skills ?? []), skill];
+  if (skill === 'toughness') f.hp += PILOT_TOUGHNESS_HP;
 }
 
 // Т.26 (ADR-0090): чи доведе оплата ремонту партію до банкрутства — боєготових
@@ -557,7 +628,8 @@ export function startRepair(state: InterceptState, geo: GeoState, econ: EconomyS
   spend(econ, FIGHTER_REPAIR_COST); // П7.4: гроші + тіки, патерн лікарні (ADR-0021)
   f.status = 'ремонт';
   f.pos = hangarPos(f.region, geo);
-  f.repairTicksLeft = FIGHTER_REPAIR_TICKS;
+  // п68.2 (ADR-0331 п. 6): «Швидкий ремонт» — 8 тіків за ту саму ціну, для ремонтів, що стартують після вибору
+  f.repairTicksLeft = hasPilotSkill(f.pilot, 'quickRepair') ? PILOT_QUICK_REPAIR_TICKS : FIGHTER_REPAIR_TICKS;
   geoLog(state, geo, { type: 'fighter_repair_start', minute: geo.minute, ...tag(state, f) });
 }
 

@@ -29,6 +29,7 @@ import {
   startRepair,
   type InterceptRange,
   type InterceptState,
+  type PilotSkill,
 } from './intercept';
 import { CAMPAIGN_POLICY, partyBotScienceStep, simulateParty } from './party-bot';
 import { createParty, deserializeParty, SAVE_VERSION, SAVE_VERSION_V8, serializeParty } from './save';
@@ -89,17 +90,20 @@ describe('п59.2: звання пілота (ADR-0314 п. 1, EARS 1)', () => {
   });
 });
 
+// Типові навички за званням (ADR-0331 п. 2): без вибору — як готові бонуси v1.3.0.
+const BY_RANK: readonly (readonly PilotSkill[])[] = [[], ['accuracy'], ['accuracy', 'evasion'], ['accuracy', 'evasion', 'strike']];
+
 describe('п59.2: бонуси звання в повітряному бою (ADR-0314 п. 2, 15, EARS 2)', () => {
   it('★ — +10 пп влучання (не вище 100 %), ★★ — зонд −10 пп (не нижче 5 %), ★★★ — +1 урону', () => {
     const p = RANGE_PROFILES['впритул'];
-    expect(pilotOdds(p, 0)).toEqual({ fighterHitChance: p.fighterHitChance, probeHitChance: p.probeHitChance, damageBonus: 0 });
-    expect(pilotOdds(p, 1).fighterHitChance).toBeCloseTo(p.fighterHitChance + 0.1);
-    expect(pilotOdds(p, 1).probeHitChance).toBe(p.probeHitChance);
-    expect(pilotOdds(p, 2).probeHitChance).toBeCloseTo(p.probeHitChance - 0.1);
-    expect(pilotOdds(p, 3)).toMatchObject({ damageBonus: 1 });
-    expect(pilotOdds({ ...p, fighterHitChance: 0.95 }, 1).fighterHitChance).toBe(1);
-    expect(pilotOdds({ ...p, probeHitChance: 0.1 }, 2).probeHitChance).toBe(0.05); // «далека»: 10 % → 5 %, не 0
-    expect(pilotOdds(RANGE_PROFILES['далека'], 3).probeHitChance).toBe(0.05);
+    expect(pilotOdds(p, BY_RANK[0])).toEqual({ fighterHitChance: p.fighterHitChance, probeHitChance: p.probeHitChance, damageBonus: 0 });
+    expect(pilotOdds(p, BY_RANK[1]).fighterHitChance).toBeCloseTo(p.fighterHitChance + 0.1);
+    expect(pilotOdds(p, BY_RANK[1]).probeHitChance).toBe(p.probeHitChance);
+    expect(pilotOdds(p, BY_RANK[2]).probeHitChance).toBeCloseTo(p.probeHitChance - 0.1);
+    expect(pilotOdds(p, BY_RANK[3])).toMatchObject({ damageBonus: 1 });
+    expect(pilotOdds({ ...p, fighterHitChance: 0.95 }, BY_RANK[1]).fighterHitChance).toBe(1);
+    expect(pilotOdds({ ...p, probeHitChance: 0.1 }, BY_RANK[2]).probeHitChance).toBe(0.05); // «далека»: 10 % → 5 %, не 0
+    expect(pilotOdds(RANGE_PROFILES['далека'], BY_RANK[3]).probeHitChance).toBe(0.05);
   });
 
   it('пороги порівняння: кидок між старим і новим порогом — влучання «Пілота», промах зонда в «Аса»', () => {
