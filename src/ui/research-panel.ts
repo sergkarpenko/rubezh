@@ -289,11 +289,15 @@ function detailHtml(party: Party, def: ProjectDef, busy: boolean): string {
   const i = ALL.indexOf(def);
   const st = projectState(party, def);
   const flow = r.scientists.reduce((sum, s) => sum + scientistPoints(s), 0);
+  // #1133: альбом телефона ховає позначку, яку повторює причина «спершу …» чи «Бракує трофеїв: …»; «немає вільного
+  // слота» нестачі трофеїв не повторює — позначка лишається (клас own)
+  const own = r.active.length >= r.slots && trophyLackText(r.trophies, def.trophies) !== undefined ? ' own' : '';
   let html =
     '<div class="rc-detail"><div><b>' +
     esc(projectText(def.id)) +
     '</b> <span class="sci-badge ' +
     st.cls +
+    (def.prerequisite === undefined || r.completed.includes(def.prerequisite) ? own : '') +
     '">' +
     esc(st.text) +
     '</span></div><div class="sci-eff">' +

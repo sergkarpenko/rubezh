@@ -248,6 +248,29 @@ describe('п42.4: зонд і ангар', () => {
     expect(menuButtons()).toEqual(['✦ 2', 'Ангар']);
   });
 
+  it('#1141: дві боєготові в ангарі — «✦✦ Ланкою» в меню цього ангара, не іншого; кнопка піднімає ланку', () => {
+    const party = withAirProbe();
+    addFighter(party.intercept, party.geo, 'east');
+    addFighter(party.intercept, party.geo, 'east');
+    renderOperations(party, deps());
+    openMapMenu(party, { kind: 'hangar', key: 'north', pos: hangarPos('north', party.geo) }, { x: 0, y: 0 });
+    expect(menuButtons()).toEqual(['✦ 1', 'Ангар']);
+    closeMapMenu();
+    openMapMenu(party, { kind: 'hangar', key: 'east', pos: hangarPos('east', party.geo) }, { x: 0, y: 0 });
+    expect(menuButtons()).toEqual(['✦✦ Ланкою', '✦ 2', '✦ 3', 'Ангар']);
+    menu().querySelector<HTMLButtonElement>('[id^="mm-btn-wing-"]')!.click();
+    expect(party.intercept.fighters.map((f) => f.status)).toEqual(['на базі', 'погоня', 'погоня']);
+    expect(mapMenuOpen()).toBeNull();
+  });
+
+  it('#1141: друга машина ангара пошкоджена — «✦✦ Ланкою» немає', () => {
+    const party = withAirProbe();
+    addFighter(party.intercept, party.geo, 'north').hp = 1;
+    renderOperations(party, deps());
+    openMapMenu(party, { kind: 'hangar', key: 'north', pos: hangarPos('north', party.geo) }, { x: 0, y: 0 });
+    expect(menuButtons()).toEqual(['✦ 1', 'Ангар']);
+  });
+
   it('п59.4 (ADR-0314 п. 16): «Ангар» у меню ангара закриває меню й відкриває «Ангар» його району; у меню зонда — немає', () => {
     const party = withAirProbe();
     addFighter(party.intercept, party.geo, 'east');

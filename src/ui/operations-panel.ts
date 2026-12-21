@@ -451,6 +451,7 @@ export function renderOperations(party: Party, deps: OperationsDeps): void {
       const b = document.createElement('button');
       b.className = 'intercept chase wing';
       b.id = 'btn-wing-' + u.id;
+      b.dataset.region = pair.lead.region; // #1141: ангар ланки — меню ангара на мапі (src/ui/map-menu.ts)
       b.textContent = t('ops.wing');
       b.disabled = busy;
       b.title = t('ops.wing.title', {
