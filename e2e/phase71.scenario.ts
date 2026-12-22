@@ -678,3 +678,75 @@ for (const win of WINDOWS) {
     }
   });
 }
+
+// #1166 (вибір власника «А. Мініатюри»): «Бракує» у згорнутій смузі «Мети» від 701 px завширшки — обличчя трофеїв із числами,
+// усі цілі й поруч із поточним кроком (раніше на iPad Pro 11″ в альбомі рядок обривався до «Бракує трофеїв:…»); розгорнута
+// смуга й телефон — словами. «Ключ» — найдовший рядок: бракує всіх чотирьох трофеїв.
+const LACK = {
+  uk: ['Бракує трофеїв: демон 0 з 6, гончак 0 з 3', 'Бракує трофеїв: демон 1 з 4, гончак 0 з 2, голем 0 з 1, око 1 з 2'],
+  en: ['Not enough trophies: demon 0 of 6, hound 0 of 3', 'Not enough trophies: demon 1 of 4, hound 0 of 2, golem 0 of 1, eye 1 of 2'],
+  de: [
+    'Zu wenige Trophäen: Dämon 0 von 6, Hetzhund 0 von 3',
+    'Zu wenige Trophäen: Dämon 1 von 4, Hetzhund 0 von 2, Golem 0 von 1, Auge 1 von 2',
+  ],
+} as const;
+const LACK_PICS = [
+  ['0/6', '0/3'],
+  ['1/4', '0/2', '0/1', '1/2'],
+];
+for (const [width, height, touch, mobile] of [
+  [375, 667, true, true],
+  [701, 480, true, true],
+  [844, 390, true, true],
+  [834, 1194, true, false],
+  [1024, 768, true, false],
+  [1194, 834, true, false],
+  [1366, 768, false, false],
+] as const)
+  test.describe(`#1166: «Бракує» у смузі «Мети» — ${width} × ${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: touch, isMobile: mobile, contextOptions: { reducedMotion: 'reduce' } });
+    test('мініатюри цілі, поруч із поточним кроком; слова — тапом', async ({ page }) => {
+      const { tap, open } = ui(page, { width, height, touch, mobile } as unknown as Win);
+      const key = deserializeParty(base);
+      key.research.completed.push('rift-anatomy', 'gate-bearing');
+      Object.assign(key.research.trophies, { demon: 1, eye: 1 });
+      const wide = width > 700;
+      for (const lang of LANGS)
+        for (const [i, save] of [base, serializeParty(key)].entries()) {
+          await open(lang, 'neon', save);
+          const mapTab = page.locator('#geo-tab-map');
+          if (await mapTab.isVisible()) await tap('#geo-tab-map');
+          const label = `${lang}, протокол ${i}`;
+          const words = page.locator('#goal-panel .lack-words');
+          const pics = page.locator('#goal-panel .lack-pics');
+          await expect(words, label).toHaveText(LACK[lang][i]!);
+          await expect(pics, label).toHaveAttribute('aria-label', LACK[lang][i]!);
+          await expect(words, `${label}: слова у згорнутій смузі`).toBeVisible({ visible: !wide });
+          await expect(pics, `${label}: мініатюри у згорнутій смузі`).toBeVisible({ visible: wide });
+          if (wide) {
+            await expect(pics.locator('.lack-pic'), label).toHaveText(LACK_PICS[i]!);
+            const bad = await page.locator('#goal-panel').evaluate((panel) => {
+              const box = panel.querySelector('#campaign-goal')!.getBoundingClientRect();
+              const chain = panel.querySelector('.goal-chain')!.getBoundingClientRect();
+              const out: string[] = [];
+              const step = panel.querySelector('.chain-step.now .chain-name')!.getBoundingClientRect();
+              if (step.right > chain.right + 0.5) out.push(`поточний крок обрізано: ${step.right} > ${chain.right}`);
+              for (const e of panel.querySelectorAll('.lack-pic')) {
+                const r = e.getBoundingClientRect();
+                if (r.left < chain.right || r.right > box.right + 0.5 || r.top < box.top - 0.5 || r.bottom > box.bottom + 0.5)
+                  out.push(`${e.textContent} за межами: ${r.left}…${r.right}, ряд ${chain.right}…${box.right}`);
+                const f = e.querySelector('.lack-face')!.getBoundingClientRect();
+                if (f.width < 20 || Math.abs(f.width - f.height) > 0.5) out.push(`обличчя ${f.width} × ${f.height}`);
+              }
+              if (panel.getBoundingClientRect().height > 56) out.push('смуга вища за один рядок');
+              return out;
+            });
+            expect(bad, label).toEqual([]);
+          }
+          await tap('#goal-panel h2');
+          await expect(words, `${label}: розгорнута смуга — слова`).toBeVisible();
+          await expect(pics, `${label}: розгорнута смуга — без мініатюр`).toBeHidden();
+          await tap('#goal-panel h2');
+        }
+    });
+  });

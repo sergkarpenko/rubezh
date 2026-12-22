@@ -50,6 +50,7 @@ const AUTO_KEY = 'rubezh.save.' + AUTO_SLOT;
 // Т.128 (ADR-0117, рішення власника — дослівно): рядок причини у вікні під час бою чи перехоплення
 export interface SavePanel {
   render(): void;
+  refresh(): void; // #1172: для renderAll — сховане вікно перебудовується, лише коли змінились самі слоти чи доступність кнопок
   save(slot: number): void;
   load(slot: SlotId): void;
   del(slot: SlotId): void;
@@ -239,7 +240,21 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
     }
   }
 
+  // #1172: сховане вікно на кожен тік розбирало сейв «Авто» двічі й перебудовувало рядки — ≈ чверть часу renderAll.
+  // Мітку «Авто» (доба, баланс) сховане вікно не оновлює: відкриття («Меню») викликає повний render.
+  let shown = '';
+  const viewKey = (): string => {
+    const slots = Array.from({ length: SAVE_SLOTS }, (_, i) => store.read(i + 1));
+    return JSON.stringify([lang(), storageOk, deps.inBattle() || deps.interceptBusy(), deps.isGameOver(), readAuto() === null, slots]);
+  };
+
+  function refresh(): void {
+    if (dialog?.classList.contains('hidden') === true && viewKey() === shown) return;
+    renderSavePanel();
+  }
+
   function renderSavePanel(): void {
+    shown = viewKey();
     const box = el('save-panel');
     // Т.128: у вікні фокус не губиться — після перемальовки та сама кнопка (якщо активна), інакше «Закрити»
     const had = box.contains(document.activeElement) ? document.activeElement!.id : null;
@@ -530,6 +545,7 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
 
   return {
     render: renderSavePanel,
+    refresh,
     save: saveSlot,
     load: loadSlot,
     del: deleteSlot,

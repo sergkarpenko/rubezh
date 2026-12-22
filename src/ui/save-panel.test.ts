@@ -588,3 +588,43 @@ describe('SavePanel: словом — головна кнопка слота, р
     expect(shown('2')).toEqual(['btn-import-2']);
   });
 });
+
+describe('#1172: refresh — сховане вікно не перебудовується без потреби', () => {
+  it('сховане: та сама картина — ті самі вузли; запис слота, бій чи кінець гри — перебудова; відкрите — щоразу', () => {
+    document.body.innerHTML = '<div id="save-dialog" class="hidden"><div id="save-panel"></div></div>';
+    let battle = false;
+    let over = false;
+    const panel = createSavePanel(makeDeps({ inBattle: () => battle, isGameOver: () => over }));
+    const node = (): Element => document.getElementById('btn-save-1')!;
+    // чи перебудував refresh рядки слотів
+    const rebuilt = (): boolean => {
+      const before = document.getElementById('btn-save-1');
+      panel.refresh();
+      return node() !== before;
+    };
+    expect(rebuilt(), 'перший показ').toBe(true);
+    expect(rebuilt(), 'без змін').toBe(false);
+    const auto = (day: number): void => {
+      const p = createParty(42);
+      p.geo.minute = (day - 1) * 1440;
+      memoryStorage.setItem('rubezh.save.auto', serializeParty(p, '2026-12-22T10:00:00.000Z'));
+    };
+    auto(2);
+    expect(rebuilt(), "«Авто» з'явився").toBe(true);
+    auto(3);
+    expect(rebuilt(), '«Авто» переписано').toBe(false);
+    memoryStorage.setItem('rubezh.save.2', serializeParty(createParty(42), '2026-12-22T10:00:00.000Z'));
+    expect(rebuilt(), 'слот 2 записано').toBe(true);
+    battle = true;
+    expect(rebuilt(), 'бій').toBe(true);
+    battle = false;
+    expect(rebuilt(), 'після бою').toBe(true);
+    over = true;
+    expect(rebuilt(), 'кінець гри').toBe(true);
+    // відкриття («Меню») — повний render: мітка «Авто» свіжа
+    panel.render();
+    expect(el('slot-auto').getAttribute('aria-label')).toContain('Д3');
+    document.getElementById('save-dialog')!.classList.remove('hidden');
+    expect(rebuilt(), 'відкрите вікно').toBe(true);
+  });
+});

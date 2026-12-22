@@ -486,16 +486,41 @@ body.panel-frame section.panel#goal-panel {
   color: rgb(var(--nk-62));
   font-size: 13px;
 }
-/* п71.2 (Т.675): смуга з картинками 34 px вміщує два рядки — довге «Бракує» (німецькою 364 px проти 325 на 834 × 1194)
-   переноситься, а не обрізається; у низькому вікні (картинки 22 px) — один рядок, як раніше */
-@media (min-width: 701px) and (min-height: 481px) {
+/* #1166: згорнута смуга в один рядок (від 701 px) — «Бракує» мініатюрами: обличчя типу й «зібрано/треба»; слова — у
+   підказці, aria-label і розгорнутій смузі. Мініатюри не стискаються — місце віддає ланцюжок (картинки наступних кроків) */
+.lack-pics {
+  display: none;
+}
+@media (min-width: 701px) {
   #goal-panel:not(.open) .goal-lack {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-height: 1.25;
+    flex: none;
     margin-bottom: 0;
-    white-space: normal;
+  }
+  #goal-panel:not(.open) .lack-words {
+    display: none;
+  }
+  #goal-panel:not(.open) .lack-pics {
+    display: flex;
+    gap: 10px;
+  }
+}
+.lack-pic {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.lack-face {
+  width: 40px;
+  height: 40px;
+  zoom: 0.7; /* 28 px із клітинки атласа 40 */
+  border-radius: 50%;
+  background-color: #1e0f24;
+  background-repeat: no-repeat;
+  box-shadow: inset 0 0 0 2px #ff2e88;
+}
+@media (max-height: 480px) {
+  .lack-face {
+    zoom: 0.55; /* 22 px — як картинки ланцюжка в низькому вікні */
   }
 }
 /* телефон у портреті: ланцюжок переноситься, «Бракує» — рядком нижче; п39.4 (аудит PR #750) — і в альбомі телефона

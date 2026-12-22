@@ -28,6 +28,7 @@ import {
   victoryScore,
   victoryText,
 } from './campaign-panel';
+import { enemyFaceStyle } from './enemy-menu';
 import { sceneFileUrl, storySceneUrl } from './story-card';
 
 function dom(): void {
@@ -87,12 +88,28 @@ describe('п18.5: панель «Мета кампанії»', () => {
     // порядок і вигляд — як у превʼю власника (аудит PR #516)
     expect(lines).toEqual([
       'Наступний крок до Брами: «Анатомія Розриву»',
-      'Бракує трофеїв: демон 0 з 6, гончак 0 з 3',
+      'Бракує трофеїв: демон 0 з 6, гончак 0 з 30/60/3', // #1166: слова — розгорнутій смузі, «0/6» біля облич — згорнутій
       'Трофеї: демон 0 · гончак 0 · голем 0 · око 0 · чемпіон 0',
       'Ланцюжок: Анатомія→→→', // п71.2: словом — лише поточний крок, решта — картинки (назви — aria-label)
       'Штурми вузла: 0 з 3 (наступний — на загрозі 60)',
     ]);
     expect($('campaign-goal').lastElementChild!.classList.contains('meta')).toBe(true);
+  });
+
+  it('#1166: «Бракує» мініатюрами — обличчя й «зібрано/треба» лише трофеїв, яких бракує; слова — aria-label і title', () => {
+    p.research.completed.push('rift-anatomy', 'gate-bearing');
+    p.research.trophies = { demon: 1, hound: 2, golem: 0, eye: 1 };
+    renderGoalPanel(p);
+    const row = $('campaign-goal').querySelector<HTMLElement>('.goal-lack')!;
+    const words = 'Бракує трофеїв: демон 1 з 4, голем 0 з 1, око 1 з 2';
+    expect(row.title).toBe(words);
+    expect(row.querySelector('.lack-words')!.textContent).toBe(words);
+    expect(row.querySelector('.lack-pics')!.getAttribute('aria-label')).toBe(words);
+    const pics = [...row.querySelectorAll('.lack-pic')];
+    expect(pics.map((x) => x.textContent)).toEqual(['1/4', '0/1', '1/2']);
+    expect(pics.map((x) => x.querySelector('.lack-face')!.getAttribute('style'))).toEqual(
+      (['demon', 'golem', 'eye'] as const).map((k) => enemyFaceStyle(k, ''))
+    );
   });
 
   // п71.2 (Т.675, ADR-0335 п. 4)

@@ -23,10 +23,11 @@ import { SIEGE_ASSAULT_DAYS, SIEGE_DAYS, canEnterSiege, lastStandOpen, siegeDay,
 import { cap, headAcc, headNom, headShort, traitorAcc, traitorWord } from './betrayal-texts';
 import { BASE_KINDS } from '../core/enemies';
 import { TICK_MINUTES, geoDay } from '../core/geo';
-import { KEY_PROJECTS, type ProjectDef, type ProjectId } from '../core/research';
+import { KEY_PROJECTS, type ProjectDef, type ProjectId, type TrophyCost } from '../core/research';
 import { projectText, trophyLackText } from './core-names';
 import type { Party } from '../core/save';
 import { el } from './dom';
+import { enemyFaceStyle } from './enemy-menu';
 import { iconSvgHtml, type IconName } from './icons';
 import { isMissionScene, missionSceneUrl, type MissionSceneId } from './mission-scene';
 import { projectPicHtml } from './project-icon';
@@ -190,11 +191,26 @@ export function thirdNextText(party: Party): string {
   return t('goal.sortieRetry', { head, ticks: ticksText(left) });
 }
 
-// Рядок «Бракує трофеїв: …» для наступного ключового протоколу (не в роботі); null — не бракує.
-export function goalLackText(party: Party): string | null {
+// Ціна трофеями наступного ключового протоколу, поки він не в роботі; null — нема чого збирати.
+function nextTrophyCost(party: Party): TrophyCost | null {
   const next = nextKeyProject(party);
   if (next === null || party.campaign.status !== 'триває' || party.research.active.some((p) => p.id === next.id)) return null;
-  return trophyLackText(party.research.trophies, next.trophies) ?? null;
+  return next.trophies ?? null;
+}
+
+// Рядок «Бракує трофеїв: …» для наступного ключового протоколу (не в роботі); null — не бракує.
+export function goalLackText(party: Party): string | null {
+  return trophyLackText(party.research.trophies, nextTrophyCost(party) ?? undefined) ?? null;
+}
+
+// #1166: той самий рядок мініатюрами для згорнутої смуги «Мети»: обличчя типу й «зібрано/треба» на кожен трофей, якого
+// бракує (у ключових протоколів трофея «чемпіон» немає); слова — aria-label і title рядка.
+function lackPicsHtml(party: Party): string {
+  const cost = nextTrophyCost(party) ?? {};
+  const have = party.research.trophies;
+  return BASE_KINDS.filter((k) => (cost[k] ?? 0) > have[k])
+    .map((k) => `<span class="lack-pic"><i class="lack-face" style="${enemyFaceStyle(k, '')}"></i>${have[k]}/${cost[k] ?? 0}</span>`)
+    .join('');
 }
 
 // Короткі назви ланцюжка (превʼю власника: «◉ Анатомія → ○ Пеленг → ○ Ключ → ○ Брама»).
@@ -470,12 +486,13 @@ export function renderThreatChip(party: Party): void {
 // Панель «Мета кампанії» (вкладка «Вузол»).
 export function renderGoalPanel(party: Party): void {
   const box = el('campaign-goal');
-  box.innerHTML = '';
+  // #1172: рядки збираються поза сторінкою й стають на місце разом — одна зміна DOM на рендер замість п'яти
+  const rows = document.createDocumentFragment();
   const line = (text: string, cls = ''): HTMLElement => {
     const d = document.createElement('div');
     d.textContent = text;
     if (cls !== '') d.className = cls;
-    box.appendChild(d);
+    rows.appendChild(d);
     return d;
   };
   // аудит PR #516: порядок і вигляд — як у превʼю власника «А. Шапка + панель»
@@ -488,11 +505,16 @@ export function renderGoalPanel(party: Party): void {
     const bar = document.createElement('div');
     bar.className = 'goal-siege';
     bar.innerHTML = siegeBarHtml(party, true);
-    box.appendChild(bar);
+    rows.appendChild(bar);
   }
   line(goalNextText(party), 'goal-next');
   const lack = goalLackText(party);
-  if (lack !== null) line(lack, 'goal-lack').title = lack; // згорнута смуга обрізає рядок трьома крапками
+  if (lack !== null) {
+    const row = line('', 'goal-lack');
+    row.title = lack;
+    // згорнута смуга в один рядок — мініатюри, розгорнута й телефон — слова (layout.css)
+    row.innerHTML = `<span class="lack-words">${lack}</span><span class="lack-pics" role="img" aria-label="${lack}">${lackPicsHtml(party)}</span>`;
+  }
   line(t('goal.trophies', { list: trophiesText(party) }), 'goal-trophies');
   // п71.2 (ADR-0335 п. 4): слово «Ланцюжок» — лише зчитувачу
   line('', 'goal-chain').innerHTML =
@@ -501,6 +523,7 @@ export function renderGoalPanel(party: Party): void {
       .map((step, i) => chainStepHtml(step, i === 0))
       .join('');
   line(assaultsText(party), 'meta goal-assaults');
+  box.replaceChildren(rows);
 }
 
 // Екрани кінця партії. victoryShown — екран перемоги видимий (не закрито «Грати далі»);
