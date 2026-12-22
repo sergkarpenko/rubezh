@@ -116,8 +116,8 @@ for (const size of Object.keys(MAIN)) {
             const strip = document.getElementById('goal-panel')!.getBoundingClientRect().height;
             return { lack: lack.getBoundingClientRect().width, clipped: chain.scrollWidth - chain.clientWidth, strip };
           });
-          // ланцюжок не переноситься — смуга в один рядок (main — 44 px; плитка значка — +1)
-          if (w > 700) expect(goal.strip, `${size}: висота смуги «Мети»`).toBeLessThanOrEqual(46);
+          // ланцюжок не переноситься — смуга в один рядок (до п71.2 — 44 px; картинки 34 px, ADR-0335, — 54)
+          if (w > 700) expect(goal.strip, `${size}: висота смуги «Мети»`).toBeLessThanOrEqual(56);
           expect(goal.lack, `${size}: ширина «Бракує» у смузі «Мети»`).toBeGreaterThanOrEqual(80);
           if (w <= 700) expect(goal.clipped, `${size}: ланцюжок смуги «Мети» обрізано`).toBeLessThanOrEqual(0);
         }

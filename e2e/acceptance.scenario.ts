@@ -185,7 +185,7 @@ async function expectLook(page: Page): Promise<void> {
 // Т.128 (ADR-0117): вікно «Збереження» — пункт «Меню» (раніше вкладка «Система»)
 async function openSave(page: Page): Promise<void> {
   await page.locator('#btn-menu').click();
-  await expectIcons(page, '#game-menu .start-menu button > svg.btn-icon', 16, 5, 'y'); // п64.3: значок у кожної кнопки
+  await expectIcons(page, '#game-menu .menu-tiles button > svg.btn-icon', 36, 4, 'x'); // п64.3, п71.2: значок у кожної плитки
   await page.locator('#btn-menu-save').click();
   await expect(page.locator('#save-dialog')).toBeVisible();
 }
@@ -600,7 +600,7 @@ test('сценарій приймання ADR-0030: партія → місія 
     expect(await avatars.evaluateAll((a) => a.map((s) => s.getAttribute('data-color')))).toEqual([...FIGHTER_COLORS]);
     // п21.4 (ADR-0178; рішення власника «Б. Більші»): мальований бюст 40 px поверх шолома — атлас завантажено,
     // бюст ліворуч від трьох рядків (рядок без смуги шляху п22.3 не вищий за 102 px, як на main 9c5fa10), кільце шолома видно довкола
-    const pts = page.locator('#roster .soldier > .pt');
+    const pts = page.locator('#roster .soldier > .s-face > .pt');
     await expect(pts).toHaveCount(FIGHTER_COLORS.length);
     const look = await pts.first().evaluate(async (pt) => {
       const i = pt.querySelector('i')!;
@@ -608,11 +608,11 @@ test('сценарій приймання ADR-0030: партія → місія 
       const img = new Image();
       img.src = url;
       await img.decode();
-      const row = pt.parentElement!.getBoundingClientRect();
+      const row = pt.closest('.soldier')!.getBoundingClientRect();
       const b = pt.getBoundingClientRect();
       const ib = i.getBoundingClientRect();
       // п22.3 (ADR-0185): смуга шляху — окремий блок під рядком HP; межа 102 px — для рядка без неї
-      const path = pt.parentElement!.querySelector('.s-path')!.getBoundingClientRect().height;
+      const path = pt.closest('.soldier')!.querySelector('.s-path')!.getBoundingClientRect().height;
       return {
         w: img.naturalWidth,
         h: img.naturalHeight,
@@ -2303,6 +2303,9 @@ test('п16.4: вікно ролі після сейву v1, ростер, кар
   const first = page.locator('#roster .soldier').first();
   await expect(first).toContainText('Іван «Крук»');
   await expect(first).toContainText('» штурмовик');
+  // п71.2 (ADR-0335 п. 5): біографія — тапом по портрету
+  await expect(first).not.toContainText('Роки в диспетчерській метро');
+  await first.locator('.s-face').click();
   await expect(first).toContainText('Роки в диспетчерській метро');
   // п47.5 (Т.461, ADR-0287 п. 4): досвід — смужка і «досвід/поріг», рядок дослівно — aria-label
   await expect(first.locator('.s-xp')).toHaveAttribute('aria-label', 'досвід 2 · до «Сержант» 3');

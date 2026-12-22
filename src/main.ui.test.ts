@@ -3906,7 +3906,7 @@ describePage('Т.128: «Збереження» — вікно з «Меню» (A
     btn('btn-save-close').focus();
     const ev = new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', bubbles: true, cancelable: true });
     document.dispatchEvent(ev); // Т.75: Tab з останньої кнопки вікна — на першу
-    expect([ev.defaultPrevented, document.activeElement?.id]).toEqual([true, 'btn-save-1']);
+    expect([ev.defaultPrevented, document.activeElement?.id]).toEqual([true, 'btn-load-1']); // п71.2: перша — «Завантажити»
     const saved = $('clock').textContent;
     btn('btn-save-close').click();
     btn('btn-tick').click();
@@ -4174,7 +4174,7 @@ describePage('п16.4: вікно вибору ролі і ростер', () => {
     expect(rows[1]).toContain('Олена «Шрам»Сержант✚ медик');
     expect(rows[1]).toContain('✓ Боєць · ✚ медик● Сержант · Хірург○ Ветеран: Загартований — +2 HP · Тактик — +1 AP щоходу');
     expect(rows[2]).toContain('Тарас «Іскра»Рекрут');
-    expect(rows[2]).toContain('Перший рій пережито в підвалі лікарні.');
+    expect(rows[2]).not.toContain('Перший рій пережито'); // п71.2 (ADR-0335 п. 5): біографія — тапом по портрету
     expect(rows[2]).toContain('досвід 0 · до «Боєць» 2');
     expect(document.querySelectorAll('#roster .soldier')[1].querySelectorAll('.chev i')).toHaveLength(3);
   });

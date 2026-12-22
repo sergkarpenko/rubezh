@@ -125,21 +125,24 @@ for (const lang of ['uk', 'en', 'de'] as const) {
   test.describe(`п56.7: рядок слота на 320 × 568 — ${lang}`, () => {
     test.use({ viewport: { width: 320, height: 568 } });
 
-    test('«Експорт» та «Імпорт» — разом, у межах вікна', async ({ page }) => {
+    test('кнопки слота — в один ряд, у межах вікна', async ({ page }) => {
       await newGame(page, lang);
       await openSave(page);
       await page.locator('#btn-save-1').click();
       const rows = await page.locator('#save-panel .save-row').evaluateAll((rs) =>
         rs.map((r) => {
           const box = r.closest('.panel')!.getBoundingClientRect();
-          const btns = [...r.querySelectorAll('button')].map((b) => ({ id: b.id, r: b.getBoundingClientRect() }));
+          // п71.2 (ADR-0335 п. 2): недоступні кнопки приховано — міряти видимі; усі кнопки слота — в один ряд
+          const btns = [...r.querySelectorAll('button')].filter((b) => !b.hidden).map((b) => ({ id: b.id, r: b.getBoundingClientRect() }));
           const out = btns.filter((b) => b.r.left < box.left || b.r.right > box.right || b.r.right > innerWidth).map((b) => b.id);
-          const exp = btns.find((b) => b.id.startsWith('btn-export-'))!;
-          const imp = btns.find((b) => b.id.startsWith('btn-import-'));
-          return { out, together: imp === undefined || Math.abs(imp.r.top - exp.r.top) < 1 };
+          return {
+            out,
+            n: btns.length,
+            together: btns.every((b) => Math.abs(b.r.top + b.r.bottom - btns[0]!.r.top - btns[0]!.r.bottom) < 2),
+          };
         })
       );
-      expect(rows.length).toBe(4);
+      expect(rows.map((r) => r.n)).toEqual([5, 2, 2, 3]); // зайнятий, два порожні, «Авто»
       for (const r of rows) {
         expect(r.out).toEqual([]);
         expect(r.together).toBe(true);

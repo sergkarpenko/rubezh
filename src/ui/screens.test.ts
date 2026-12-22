@@ -255,7 +255,15 @@ describe('П12.2: «Продовжити» і вікно «Меню» гри (AD
     expect(btn('btn-menu-save').textContent).toBe('Збереження');
     expect(btn('btn-menu-save').dataset.icon).toBe('save'); // іконку ставить decorateIcons (main.ts)
     // п64.3 (Т.626): значок у кожної кнопки «Меню», не лише в «Збереження» (прохання власника)
-    expect(items.map((id) => btn(id).dataset.icon)).toEqual(['save', 'gear', 'help', 'exit', 'cancel']);
+    expect(items.slice(0, 4).map((id) => btn(id).dataset.icon)).toEqual(['save', 'gear', 'help', 'exit']);
+    // п71.2 (ADR-0335 п. 1): «Закрити» — хрестик, слово — в aria-label і title
+    const close = btn('btn-menu-close');
+    expect([close.dataset.glyph, close.textContent, close.getAttribute('aria-label'), close.title]).toEqual([
+      'close',
+      '',
+      'Закрити',
+      'Закрити',
+    ]);
     btn('btn-menu-save').click();
     expect(deps.onSave).toHaveBeenCalledTimes(1);
     expect(visible('game-menu')).toBe(false); // один діалог одночасно (ADR-0065)

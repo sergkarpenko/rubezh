@@ -41,6 +41,10 @@ export const MISSION_SCENE_IDS = [
 ] as const;
 export type MissionSceneId = (typeof MISSION_SCENE_IDS)[number];
 
+export function isMissionScene(id: string): id is MissionSceneId {
+  return (MISSION_SCENE_IDS as readonly string[]).includes(id);
+}
+
 export function missionSceneUrl(id: MissionSceneId): string | null {
   return MISSION_SCENE_FILES['../../assets/missions/' + id + '.webp'] ?? null;
 }

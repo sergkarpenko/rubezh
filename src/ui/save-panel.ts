@@ -176,6 +176,26 @@ function download(file: File): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+// п71.2 (Т.675, ADR-0335 п. 2): кнопка слота — значок; словом підписано лише головну (`main`), слово решти — aria-label і
+// title. Недоступна кнопка не показується (`hidden`; `disabled` лишається — фокус і клік на неї не йдуть).
+function slotButton(id: string, icon: IconName, word: string, main: boolean, on: boolean, onclick: () => void): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.id = id;
+  b.appendChild(createIcon(icon, 'btn-glyph'));
+  b.setAttribute('aria-label', word);
+  b.title = word;
+  b.className = main ? 'slot-main' : 'glyph';
+  if (main) {
+    const label = document.createElement('span');
+    label.textContent = word;
+    b.appendChild(label);
+  }
+  b.disabled = !on;
+  b.hidden = !on;
+  b.onclick = onclick;
+  return b;
+}
+
 export function createSavePanel(deps: SavePanelDeps): SavePanel {
   // п55.2: заголовок і «Закрити» вікна — у скелеті index.html (п55.7); мовою інтерфейсу — звідси, якщо вікно є
   const dialog = document.getElementById('save-dialog');
@@ -246,7 +266,7 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
       note = null;
     }
     if (busy) {
-      // Т.128: вікно з «Меню» відкривається і в бою — кнопки вимкнені, причина видна й на тачі (без title)
+      // Т.128: вікно з «Меню» відкривається і в бою — лишаються тільки «Експорт» зайнятих слотів (п71.2; до того решта — вимкнені), причина видна й на тачі (без title)
       const why = document.createElement('div');
       why.id = 'save-busy';
       why.className = 'meta';
@@ -269,22 +289,11 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
           meta.textContent = t('save.broken');
         }
       }
-      const bSave = document.createElement('button');
-      bSave.id = 'btn-save-' + slot;
-      bSave.textContent = t('save.save');
-      bSave.disabled = busy || deps.isGameOver();
-      bSave.onclick = () => saveSlot(slot);
-      const bLoad = document.createElement('button');
-      bLoad.id = 'btn-load-' + slot;
-      bLoad.textContent = t('save.load');
-      bLoad.disabled = busy || empty;
-      bLoad.onclick = () => loadSlot(slot);
-      const bDel = document.createElement('button');
-      bDel.id = 'btn-del-' + slot;
-      bDel.textContent = t('save.delete');
-      bDel.disabled = busy || empty;
-      bDel.onclick = () => deleteSlot(slot);
-      row.append(meta, bSave, bLoad, bDel, fileButtons(slot, json, busy));
+      const bLoad = slotButton('btn-load-' + slot, 'load', t('save.load'), !empty, !busy && !empty, () => loadSlot(slot));
+      const bSave = slotButton('btn-save-' + slot, 'save', t('save.save'), empty, !busy && !deps.isGameOver(), () => saveSlot(slot));
+      const bDel = slotButton('btn-del-' + slot, 'demolish', t('save.delete'), false, !busy && !empty, () => deleteSlot(slot));
+      if (!empty) row.classList.add('slot-full');
+      row.append(meta, bLoad, bSave, fileButtons(slot, json, busy), bDel);
       box.appendChild(row);
     }
     box.appendChild(autoRow(busy));
@@ -310,17 +319,10 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
         meta.textContent = t('save.auto') + ' · ' + t('save.broken');
       }
     }
-    const bLoad = document.createElement('button');
-    bLoad.id = 'btn-load-' + AUTO_SLOT;
-    bLoad.textContent = t('save.load');
-    bLoad.disabled = busy || json === null;
-    bLoad.onclick = () => loadSlot(AUTO_SLOT);
-    const bDel = document.createElement('button');
-    bDel.id = 'btn-del-' + AUTO_SLOT;
-    bDel.textContent = t('save.delete');
-    bDel.disabled = busy || json === null;
-    bDel.onclick = () => deleteSlot(AUTO_SLOT);
-    row.append(meta, bLoad, bDel, fileButtons(AUTO_SLOT, json, busy));
+    const ready = !busy && json !== null;
+    const bLoad = slotButton('btn-load-' + AUTO_SLOT, 'load', t('save.load'), true, ready, () => loadSlot(AUTO_SLOT));
+    const bDel = slotButton('btn-del-' + AUTO_SLOT, 'demolish', t('save.delete'), false, ready, () => deleteSlot(AUTO_SLOT));
+    row.append(meta, bLoad, fileButtons(AUTO_SLOT, json, busy), bDel);
     return row;
   }
 
@@ -329,22 +331,14 @@ export function createSavePanel(deps: SavePanelDeps): SavePanel {
   function fileButtons(slot: SlotId, json: string | null, busy: boolean): HTMLElement {
     const group = document.createElement('span');
     group.className = 'save-file';
-    const bExp = document.createElement('button');
-    bExp.id = 'btn-export-' + slot;
-    bExp.textContent = t('save.export');
-    bExp.disabled = json === null || !readable(json);
-    bExp.onclick = () => exportSlot(slot);
-    group.appendChild(bExp);
+    const canExport = json !== null && readable(json);
+    group.appendChild(slotButton('btn-export-' + slot, 'exportFile', t('save.export'), false, canExport, () => exportSlot(slot)));
     if (slot !== AUTO_SLOT) {
-      const bImp = document.createElement('button');
-      bImp.id = 'btn-import-' + slot;
-      bImp.textContent = t('save.import');
-      bImp.disabled = busy;
-      bImp.onclick = () => {
+      const pick = (): void => {
         importSlot = slot;
         picker.click();
       };
-      group.appendChild(bImp);
+      group.appendChild(slotButton('btn-import-' + slot, 'importFile', t('save.import'), false, !busy, pick));
     }
     return group;
   }

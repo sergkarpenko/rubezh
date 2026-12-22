@@ -444,9 +444,12 @@ body.panel-frame section.panel#goal-panel {
   margin: 6px 0;
 }
 /* згорнута смуга — один рядок: ланцюжок, за ним «Бракує» (не вміщається — три крапки, повністю — тапом) */
+#goal-panel:not(.open) {
+  align-items: center; /* п71.2: картинки вищі за рядок — заголовок і «Бракує» посередині */
+}
 #goal-panel:not(.open) #campaign-goal {
   flex-wrap: nowrap;
-  align-items: baseline;
+  align-items: center;
   white-space: nowrap;
   overflow: hidden; /* п39.4: рядок не виходить за смугу — інакше на 667 × 375 сторінка ширша за вікно на 40 px */
 }
@@ -454,16 +457,25 @@ body.panel-frame section.panel#goal-panel {
   order: -1;
   flex: none;
 }
-/* п39.4 (аудит PR #750): де рядок не вміщається (на main він виходив за смугу: 1024 × 768 — на 45 px, iPad в альбомі —
-   на 163 px поверх «Ангара»), ланцюжок стискається в один рядок з трьома крапками (рядком тексту, а не сіткою, —
-   інакше переноситься й смуга вища на 24 px), «Бракує» лишає собі 80 px, як на main; повністю — тапом */
+/* п39.4 (аудит PR #750): де рядок не вміщається (1024 × 768, iPad в альбомі), ланцюжок стискається, «Бракує» лишає собі
+   80 px, як на main; повністю — тапом. п71.2 (Т.675, ADR-0335): картинки, скільки вміщується цілими (решта переноситься
+   за висоту смуги): поточний крок першим, за ним — наступні, пройдені — останніми, без стрілок */
 @media (min-width: 701px) {
   #goal-panel:not(.open) .goal-chain {
-    display: block;
     flex: 0 1 auto;
     min-width: 0;
+    height: var(--chain-pic);
+    margin-bottom: 0;
     overflow: hidden;
-    text-overflow: ellipsis;
+  }
+  #goal-panel:not(.open) .chain-step.now {
+    order: -2;
+  }
+  #goal-panel:not(.open) .chain-step.later {
+    order: -1;
+  }
+  #goal-panel:not(.open) .chain-step:not(.later) .chain-arr {
+    display: none;
   }
 }
 #goal-panel:not(.open) .goal-lack {
@@ -473,6 +485,18 @@ body.panel-frame section.panel#goal-panel {
   text-overflow: ellipsis;
   color: rgb(var(--nk-62));
   font-size: 13px;
+}
+/* п71.2 (Т.675): смуга з картинками 34 px вміщує два рядки — довге «Бракує» (німецькою 364 px проти 325 на 834 × 1194)
+   переноситься, а не обрізається; у низькому вікні (картинки 22 px) — один рядок, як раніше */
+@media (min-width: 701px) and (min-height: 481px) {
+  #goal-panel:not(.open) .goal-lack {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 1.25;
+    margin-bottom: 0;
+    white-space: normal;
+  }
 }
 /* телефон у портреті: ланцюжок переноситься, «Бракує» — рядком нижче; п39.4 (аудит PR #750) — і в альбомі телефона
    до 700 px (667 × 375: до п39.4 «Бракує» виходило за вікно на 40 px) */

@@ -65,20 +65,7 @@
     padding-top: 6px;
     padding-bottom: 6px;
   }
-  /* п39.3 (ADR-0276 п. 3): шостий пункт «Журнал» — у низькому вікні меню двома стовпчиками (три ряди замість шести),
-     щоб вміщалося без прокрутки, як з п'ятьма пунктами (п34.3); порядок — рядами, цілі ≥ 44 px. Т.575 (ADR-0309 п. 1):
-     «Журнал» з меню прибрано, але п'ять пунктів одним стовпчиком на 568 × 320 уже не вміщаються (+12 px) — два стовпчики лишено */
-  #game-menu .start-menu {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-  #game-menu .start-menu button {
-    padding-left: 6px;
-    padding-right: 6px;
-  }
-  /* п64.3 (Т.626): зі значком у кожній кнопці підпис «На стартовий екран» у стовпчику ≈ 185 px переносився на 568 × 320
-     і ряд вищав — меню ширше (стовпчик ≈ 215 px), висота як до значків */
+  /* п64.3 (Т.626): у низькому вікні меню ширше — підпис «На стартовий екран» в один рядок */
   #game-menu .screen-dialog {
     max-width: 476px;
   }
@@ -272,16 +259,48 @@ button svg.btn-icon {
   margin-right: 4px;
   vertical-align: -3px;
 }
-/* п64.3 (Т.626): значок у кожної кнопки «Меню» — значок і підпис по центру флексом, щоб у двох стовпчиках
-   (низьке вікно) підпис у два рядки («На стартовий екран») не зсував значок з середини кнопки */
-#game-menu .start-menu button {
+/* п71.2 (Т.675, ADR-0335 п. 1; до того — п'ять кнопок зі значком у рядку, п64.3): «Меню» — чотири плитки 2 × 2, великий
+   значок над підписом; «Закрити» — хрестик у куті */
+#game-menu .screen-dialog {
+  position: relative;
+}
+#game-menu h2 {
   display: flex;
   align-items: center;
-  justify-content: center;
+  min-height: 44px;
+  margin: 0 52px 8px 0;
 }
-#game-menu .start-menu button svg.btn-icon {
+#btn-menu-close {
+  position: absolute;
+  top: 12px;
+  right: 18px;
+  height: 44px;
+  min-width: 44px;
+}
+.menu-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#game-menu .menu-tiles button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 90px;
+  padding: 8px 4px;
+  font-size: 13px;
+}
+#game-menu .menu-tiles button svg.btn-icon {
   flex: none;
-  vertical-align: baseline;
+  width: 36px;
+  height: 36px;
+  margin-right: 0;
+}
+@media (max-height: 420px) {
+  #btn-menu-close {
+    top: 6px;
+  }
 }
 /* п60.2 (Т.588, ADR-0316 п. 6): кнопка-значок шапки чи бою (ADR-0311) у тексті «Як грати» і поради — значок у рамці
    кнопки (тло й обвідка кнопки, основна лінія — колір тексту кнопки, ціан — деталь), висотою 1,2 em: рядок не вищає */
