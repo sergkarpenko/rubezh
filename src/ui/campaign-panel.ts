@@ -432,6 +432,23 @@ function showScene(id: string, scene: string): void {
   if (url !== null && img.getAttribute('src') !== url) img.src = url;
 }
 
+// #1174: сцена стискається до 72 px (CSS); коли й тоді екран довший за вікно, вона виштовхує нижні кнопки за край —
+// її немає. Міряє рендер (текст і кнопки змінились) і ResizeObserver (вікно змінилось; у jsdom його немає).
+const sceneObserved = new WeakSet<HTMLElement>();
+function fitEndScene(id: string): void {
+  const root = el(id);
+  const scene = root.querySelector<HTMLElement>('.end-scene');
+  if (scene === null) return;
+  const fit = (): void => {
+    scene.classList.remove('no-room');
+    scene.classList.toggle('no-room', root.scrollHeight > root.clientHeight);
+  };
+  fit();
+  if (sceneObserved.has(root) || typeof ResizeObserver === 'undefined') return;
+  sceneObserved.add(root);
+  new ResizeObserver(fit).observe(root);
+}
+
 // Чип загрози в шапці: число, смужка 0–100 з рисками порогів штурму, колір за рівнем.
 export function renderThreatChip(party: Party): void {
   const v = party.campaign.threat;
@@ -525,6 +542,7 @@ export function renderEndScreens(party: Party, victoryShown: boolean, defeatShow
     const siegeWon = siegeLatest(party.campaign) && party.campaign.siege?.score !== undefined;
     bar.innerHTML = siegeWon ? siegeBarHtml(party, false) : '';
     bar.classList.toggle('hidden', !siegeWon);
+    if (victoryShown) fitEndScene('campaign-victory');
   }
   if (defeatShown) {
     const s = endScore(party);
@@ -536,5 +554,6 @@ export function renderEndScreens(party: Party, victoryShown: boolean, defeatShow
     const held = party.campaign.third?.holdDay !== undefined;
     el('campaign-defeat-held').textContent = held ? heldText(party) + '.' : '';
     el('campaign-defeat-held').classList.toggle('hidden', !held);
+    fitEndScene('campaign-defeat');
   }
 }

@@ -408,4 +408,26 @@ describe('п71.2: сцени екранів кінця', () => {
     expect(sceneFileUrl('defeat')).not.toBeNull();
     expect(src('campaign-defeat-scene')).toBe(sceneFileUrl('defeat'));
   });
+
+  it('#1174: сцени немає, коли й з найнижчою екран довший за вікно; місце з’явилось — вона повертається', () => {
+    p.research.completed.push('rift-anatomy', 'gate-bearing', 'gate-key');
+    completeGate(p, 'перемога');
+    const height = (id: string, content: number): void => {
+      Object.defineProperty($(id), 'clientHeight', { configurable: true, value: 667 });
+      Object.defineProperty($(id), 'scrollHeight', { configurable: true, value: content });
+    };
+    for (const [id, lost] of [
+      ['campaign-victory', false],
+      ['campaign-defeat', true],
+    ] as const) {
+      const scene = $(id + '-scene');
+      scene.className = 'end-scene';
+      const hidden = (content: number): boolean => {
+        height(id, content);
+        renderEndScreens(p, !lost, lost);
+        return scene.classList.contains('no-room');
+      };
+      expect([hidden(667), hidden(668), hidden(667)], id).toEqual([false, true, false]);
+    }
+  });
 });

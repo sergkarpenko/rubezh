@@ -140,6 +140,8 @@ export const ICONS = {
   load: line('M3 19V5h6l2 2.5h10V19z', W) + line('M12 16.5v-5.5M9.5 13l2.5-2.5 2.5 2.5', C),
   exportFile: line('M5 14.5V20h14v-5.5', W) + line('M12 15.5V4M8 8l4-4 4 4', C),
   importFile: line('M5 14.5V20h14v-5.5', W) + line('M12 4v11.5M8 11.5l4 4 4-4', C),
+  // #1174: «Грати знов» на екранах кінця — стрілка по колу
+  again: line('M19.5 12a7.5 7.5 0 1 1-2.2-5.3', W) + line('M18 2.5v4.7h-4.7', C),
   close: line('M6.5 6.5l11 11M17.5 6.5l-11 11', F),
 } as const;
 

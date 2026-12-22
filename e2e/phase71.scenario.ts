@@ -4,8 +4,8 @@
 // ростері показує й ховає біографію; (5) екрани перемоги й поразки: кнопки, що вміщались без сцени, вміщаються і з нею.
 // Плюс видимий розмір значків підвищення й портретів смуги загону (п71.3, Т.676: юніт-тест його не бачить).
 // Відомі стани: на вузькому телефоні до 620 px заввишки й у низькому альбомі сцени кінця немає навмисно; на решті вікон
-// її немає лише там, де для неї бракує місця (#1174); на 375 × 667 після третьої перемоги шість кнопок українською й
-// німецькою потребують прокрутки і без сцени.
+// її немає лише там, де для неї бракує місця (#1174). Кнопки екранів кінця — плитки зі значками, три в
+// ряд (#1174, вибір власника): на 375 × 667 усі екрани кінця — без прокрутки.
 // Партії готує ядро в Node і кладе в слот 1; сторінка — «Продовжити». Слова й числа — літералами (зміна валить гейт).
 import { expect, test, type Page } from '@playwright/test';
 import { INCIDENT_WINDOW_MINUTES, type IncidentType } from '../src/core/incidents';
@@ -441,14 +441,13 @@ async function checkPromotion(page: Page, win: Win, label: string): Promise<void
 }
 
 // Екран перемоги чи поразки: сцена — де її показує ADR і де для неї є місце; кнопки, що вміщались без сцени, вміщаються
-// і з нею. «Без сцени» — рамка прибрана, «місця немає» — з рамкою найменшої сцени (72 px і відступ 12 px) потрібна прокрутка.
+// і з нею; без сцени й без прокрутки вміст — по центру. Кнопки — плитки: значок над словами, слова не обрізано.
 async function checkEndScreen(page: Page, win: Win, root: string, scene: RegExp, label: string): Promise<boolean> {
   const screen = page.locator(root);
   await expect(screen).toBeVisible();
   await noSideScroll(page, root, label);
   const m = await screen.evaluate(async (d) => {
     const img = d.querySelector<HTMLImageElement>('.end-scene')!;
-    const box = img.parentElement!;
     if (getComputedStyle(img).display !== 'none') await img.decode();
     const buttons = (): HTMLElement[] => [...d.querySelectorAll<HTMLElement>('button')].filter((b) => b.getBoundingClientRect().height > 0);
     const fits = (): boolean => {
@@ -470,16 +469,33 @@ async function checkEndScreen(page: Page, win: Win, root: string, scene: RegExp,
       imgTop: r.top,
       top: d.querySelector('h2')!.getBoundingClientRect().top,
     };
-    box.style.display = 'none';
+    const gap = [out.top, innerHeight - buttons().at(-1)!.getBoundingClientRect().bottom];
+    const scrolls = d.scrollHeight > d.clientHeight;
+    const tiles = buttons().map((b) => {
+      const svg = b.querySelector('svg.btn-icon')!.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(b.lastChild!);
+      const text = range.getBoundingClientRect();
+      const br = b.getBoundingClientRect();
+      return {
+        id: b.id,
+        icon: [svg.width, svg.height],
+        above: svg.bottom <= text.top + 1 && text.height > 0,
+        inside: Math.min(svg.left, text.left) >= br.left && Math.max(svg.right, text.right) <= br.right && text.bottom <= br.bottom,
+        w: br.width,
+        top: Math.round(br.top),
+      };
+    });
+    img.style.setProperty('display', 'none', 'important');
     const without = fits();
-    box.style.display = 'block';
-    box.style.flex = '0 0 84px';
+    img.style.setProperty('display', 'block', 'important');
+    img.style.flex = '0 0 72px'; // найнижча сцена
     const room = d.scrollHeight <= d.clientHeight;
-    box.style.display = box.style.flex = '';
+    img.removeAttribute('style');
     d.scrollTop = d.scrollHeight;
     const last = buttons().at(-1)!.getBoundingClientRect();
     d.scrollTop = 0;
-    return { ...out, without, room, reachable: last.bottom <= innerHeight };
+    return { ...out, gap, scrolls, tiles, without, room, reachable: last.bottom <= innerHeight };
   });
   if (sceneHidden(win)) expect(m.shown, `${label}: сцени тут не передбачено`).toBe(false);
   else expect(m.shown, `${label}: сцену видно, лише коли з нею екран не прокручується`).toBe(m.room);
@@ -489,6 +505,17 @@ async function checkEndScreen(page: Page, win: Win, root: string, scene: RegExp,
     expect(m.natural, `${label}: сцена декодується`).toBeGreaterThan(0);
     expect(m.h, `${label}: сцена не нижча за 72 px`).toBeGreaterThanOrEqual(72);
   }
+  if (!m.shown && !m.scrolls)
+    expect(Math.abs(m.gap[0]! - m.gap[1]!), `${label}: без сцени вміст по центру (${m.gap})`).toBeLessThanOrEqual(2);
+  if (win.width === 375 && win.height === 667) expect(m.scrolls, `${label}: усі кнопки без прокрутки`).toBe(false);
+  const iconPx = win.height <= 500 ? 26 : win.width >= 700 && win.height >= 700 ? 44 : 36;
+  for (const b of m.tiles) {
+    expect(b.icon, `${label}: значок #${b.id}`).toEqual([iconPx, iconPx]);
+    expect(b.above && b.inside, `${label}: #${b.id} — значок над словами, усе в межах плитки`).toBe(true);
+    expect(b.w, `${label}: #${b.id} — не вужча за 44 px`).toBeGreaterThanOrEqual(44);
+  }
+  const row = m.tiles.filter((b) => b.top === m.tiles[0]!.top).length;
+  expect(row, `${label}: плиток у першому ряду`).toBe(Math.min(m.count, win.width < 360 ? 2 : 3));
   expect(m.top, `${label}: верх екрана не зрізано`).toBeGreaterThanOrEqual(0);
   expect(m.reachable, `${label}: остання кнопка досяжна`).toBe(true);
   if (m.without) expect(m.withScene, `${label}: кнопки, що вміщались без сцени, вміщаються з нею (${m.count})`).toBe(true);
@@ -543,6 +570,15 @@ for (const [wi, win] of WINDOWS.entries()) {
         await checkEndScreen(page, win, '#campaign-victory', /\/victory-4-/, `${label}, «Зраду викрито»`);
         await open(lang, theme, siege);
         await checkEndScreen(page, win, '#campaign-victory', /\/victory-5-/, `${label}, «Місто втримано»`);
+        if (lang === 'uk' && win.width === 375 && win.height === 667) {
+          // вікно змінилось — сцену переміряно: тут їй бракує місця, на 390 × 844 воно є
+          const scene = page.locator('#campaign-victory-scene');
+          await expect(scene).toBeHidden();
+          await page.setViewportSize({ width: 390, height: 844 });
+          await expect(scene).toBeVisible();
+          await page.setViewportSize({ width: win.width, height: win.height });
+          await expect(scene).toBeHidden();
+        }
 
         await open(lang, theme, won1);
         const winFits = await checkEndScreen(page, win, '#campaign-victory', /\/victory-(?!\d-)[\w-]+\.webp$/, `${label}, перша перемога`);

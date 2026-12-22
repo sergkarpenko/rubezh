@@ -250,8 +250,8 @@
     <nav id="geo-tabs" aria-label="Вкладки геосцени"></nav>
     <script type="module" src="/src/main.ts"></script>
     <section class="panel hidden" id="campaign-victory">
-      <!-- п71.2 (ADR-0335 п. 6): сцена над текстом — адресу ставить src/ui/campaign-panel.ts; рамка міряє вільне місце (#1174) -->
-      <div class="end-scene-box"><img class="end-scene" id="campaign-victory-scene" alt="" /></div>
+      <!-- п71.2 (ADR-0335 п. 6): сцена над текстом — адресу ставить src/ui/campaign-panel.ts -->
+      <img class="end-scene" id="campaign-victory-scene" alt="" />
       <h2>Перемога в кампанії!</h2>
       <!-- п18.5 (ADR-0157): доба перемоги і розклад рахунку — src/ui/panels.ts renderCampaign -->
       <p class="end-text" id="campaign-victory-text"></p>
@@ -261,29 +261,34 @@
       <div class="score-lines" id="campaign-score-lines"></div>
       <!-- п27.4 (ADR-0223): після «Серця Розриву» — рядок першої перемоги -->
       <p class="score-lines hidden" id="campaign-first-score"></p>
-      <!-- п33.2 (ADR-0265 п. 1): після третьої перемоги — «Нова гра+» (видно лише тоді; src/ui/campaign-panel.ts) -->
-      <button id="btn-ng-plus" class="btn-play-again hidden" disabled>Нова гра+</button>
-      <!-- п33.3 (ADR-0265 п. 1, 4): після третьої перемоги — «Тримати місто» замість «Грати далі» (src/ui/campaign-panel.ts) -->
-      <button id="btn-hold-city" class="btn-play-again hidden" disabled>Тримати місто</button>
-      <!-- п36.7 (ADR-0270 п. 1): після третьої перемоги — «Зрада в місті», раз за партію (src/ui/campaign-panel.ts) -->
-      <button id="btn-betrayal" class="btn-play-again hidden" disabled>Зрада в місті</button>
-      <!-- п40.3 (ADR-0277 п. 1): після третьої перемоги — «Облога міста», раз за партію (src/ui/campaign-panel.ts) -->
-      <button id="btn-siege" class="btn-play-again hidden" disabled>Облога міста</button>
-      <button id="btn-continue" class="btn-play-again">Грати далі</button>
-      <button id="btn-play-again" class="btn-play-again">Грати знов</button>
-      <button id="btn-victory-exit" class="btn-play-again">На стартовий екран</button>
+      <!-- #1174: кнопки — плитки зі значками (src/ui/tab-icons.ts), три в ряд -->
+      <div class="end-actions">
+        <!-- п33.2 (ADR-0265 п. 1): після третьої перемоги — «Нова гра+» (видно лише тоді; src/ui/campaign-panel.ts) -->
+        <button id="btn-ng-plus" class="btn-play-again hidden" data-icon="upgrade" disabled>Нова гра+</button>
+        <!-- п33.3 (ADR-0265 п. 1, 4): після третьої перемоги — «Тримати місто» замість «Грати далі» (src/ui/campaign-panel.ts) -->
+        <button id="btn-hold-city" class="btn-play-again hidden" data-icon="position" disabled>Тримати місто</button>
+        <!-- п36.7 (ADR-0270 п. 1): після третьої перемоги — «Зрада в місті», раз за партію (src/ui/campaign-panel.ts) -->
+        <button id="btn-betrayal" class="btn-play-again hidden" data-icon="ow" disabled>Зрада в місті</button>
+        <!-- п40.3 (ADR-0277 п. 1): після третьої перемоги — «Облога міста», раз за партію (src/ui/campaign-panel.ts) -->
+        <button id="btn-siege" class="btn-play-again hidden" data-icon="probe" disabled>Облога міста</button>
+        <button id="btn-continue" class="btn-play-again" data-icon="toEvent">Грати далі</button>
+        <button id="btn-play-again" class="btn-play-again" data-icon="again">Грати знов</button>
+        <button id="btn-victory-exit" class="btn-play-again" data-icon="exit">На стартовий екран</button>
+      </div>
     </section>
     <!-- п18.5 (ADR-0157; рішення власника «А. Два вікна + зупинка»): екран поразки — загроза 100 або банкрутство -->
     <section class="panel hidden" id="campaign-defeat">
-      <div class="end-scene-box"><img class="end-scene" id="campaign-defeat-scene" alt="" /></div>
+      <img class="end-scene" id="campaign-defeat-scene" alt="" />
       <h2>Поразка</h2>
       <p class="end-text" id="campaign-defeat-text"></p>
       <div class="score">Рахунок <span id="campaign-defeat-score">—</span></div>
       <div class="score-lines" id="campaign-defeat-lines"></div>
       <!-- п33.6 (ADR-0265 п. 4, 7; Т.348): «Тримати місто» — рядок «Протримались N діб» у блоці рахунку -->
       <p class="score-lines hidden" id="campaign-defeat-held"></p>
-      <button id="btn-defeat-again" class="btn-play-again">Грати знов</button>
-      <button id="btn-defeat-exit" class="btn-play-again">На стартовий екран</button>
+      <div class="end-actions">
+        <button id="btn-defeat-again" class="btn-play-again" data-icon="again">Грати знов</button>
+        <button id="btn-defeat-exit" class="btn-play-again" data-icon="exit">На стартовий екран</button>
+      </div>
     </section>
     <!-- П9.1 (Фаза 9): екран «Як грати» — контент генерує src/ui/help.ts;
          показ при першому візиті (порожні слоти) або кнопкою «?» у топбарі -->

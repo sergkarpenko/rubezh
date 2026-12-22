@@ -863,7 +863,7 @@ describe('operations-panel: siege-p40-3', () => {
     it('підказка «Меню» (Т.575: журнал — окремим значком, у підказці «Меню» його немає); кнопка «Облога міста» на екрані перемоги', () => {
       const html = htmlRaw;
       expect(html).toContain('title="Меню: збереження, налаштування, «Як грати», вихід на стартовий екран"');
-      expect(html).toContain('<button id="btn-siege" class="btn-play-again hidden" disabled>Облога міста</button>');
+      expect(html).toContain('<button id="btn-siege" class="btn-play-again hidden" data-icon="probe" disabled>Облога міста</button>');
     });
   });
 });
