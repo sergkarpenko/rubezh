@@ -93,7 +93,7 @@ async function toLoadout(page: Page): Promise<void> {
 }
 
 const noHScroll = (page: Page): Promise<{ sw: number; vw: number }> =>
-  page.evaluate(() => ({ sw: document.documentElement.scrollWidth, vw: window.innerWidth }));
+  page.evaluate(() => ({ sw: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth }));
 
 // Піксельний підрахунок кольору в клітинках поля (канва 20 × 20 × 48 px, поле може бути меншим на екрані — канва внутрішня).
 async function colorHits(page: Page, cells: Vec2[], rgb: [number, number, number], tol: number): Promise<number> {

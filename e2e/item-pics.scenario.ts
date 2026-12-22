@@ -134,9 +134,9 @@ for (const win of SIZES) {
               rows: new Set(tops).size,
               maxRight: Math.max(...boxes.map((b) => b.right)),
               xOver: c.scrollWidth - c.clientWidth,
-              docX: document.documentElement.scrollWidth - innerWidth,
+              docX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
               over: c.scrollHeight - c.clientHeight,
-              vw: innerWidth,
+              vw: document.documentElement.clientWidth,
             };
           });
           // Т.636: у «Кузні» — спорядження 7, зброя 5, модулі 3, перехоплювач (2 модулі)
@@ -179,7 +179,7 @@ for (const win of SIZES) {
           row: row !== null,
           pics: pics.length,
           empty: pics.filter((p) => p.getBoundingClientRect().width < 8 || getComputedStyle(p).backgroundImage === 'none').length,
-          docX: document.documentElement.scrollWidth - innerWidth,
+          docX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
           // п45.2 (Т.443, ADR-0285 М1): плитки «видати/зняти» першого бійця — розміри й ряди
           tiles: [...(document.querySelector('#roster .eq-row')?.querySelectorAll('button.itm-tile') ?? [])].map((b) => {
             const r = b.getBoundingClientRect();
@@ -219,7 +219,7 @@ for (const win of SIZES) {
           empty: pics.filter((p) => p.getBoundingClientRect().width < 8 || getComputedStyle(p).backgroundImage === 'none').length,
           maxRight: Math.max(...btns.map((b) => b.right)),
           xOver: d.scrollWidth - d.clientWidth,
-          vw: innerWidth,
+          vw: document.documentElement.clientWidth,
           tiles: [...d.querySelectorAll('button.itm-tile')].map((b) => {
             const r = b.getBoundingClientRect();
             return { width: r.width, height: r.height };

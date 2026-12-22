@@ -46,7 +46,7 @@ async function expectWindow(page: Page, label: string): Promise<void> {
     const x = document.getElementById('btn-log-expand')!.getBoundingClientRect();
     return {
       box: [r.left, r.top, r.right, r.bottom],
-      vw: innerWidth,
+      vw: document.documentElement.clientWidth,
       vh: innerHeight,
       log: document.getElementById('log')!.clientHeight,
       close: document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2)?.id,

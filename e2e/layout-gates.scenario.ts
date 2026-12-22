@@ -52,7 +52,7 @@ async function clearCards(page: Page): Promise<void> {
 // Прокрутки вбік немає, кожна видима з перелічених панелей — у межах вікна по ширині.
 async function expectFits(page: Page, label: string, ids: readonly string[]): Promise<void> {
   const m = await page.evaluate((ids) => {
-    const vw = window.innerWidth;
+    const vw = document.documentElement.clientWidth;
     const boxes = ids.map((id) => {
       const el = document.getElementById(id);
       const r = el?.getBoundingClientRect();
@@ -160,7 +160,7 @@ for (const win of WINDOWS) {
       await expectPainted(page, label + ', бій', 'battle');
       const field = await page.evaluate(() => {
         const r = document.getElementById('battle')!.getBoundingClientRect();
-        return { w: r.width, h: r.height, vw: innerWidth, vh: innerHeight };
+        return { w: r.width, h: r.height, vw: document.documentElement.clientWidth, vh: innerHeight };
       });
       expect(field.w, `${label}: поле бою займає більшу частину вікна по меншій стороні`).toBeGreaterThan(
         Math.min(field.vw, field.vh) * 0.5

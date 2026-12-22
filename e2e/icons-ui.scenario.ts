@@ -56,7 +56,8 @@ async function editSave(page: Page, edit: (raw: Raw) => void): Promise<void> {
   await expect(page.locator('#save-dialog')).toBeHidden();
 }
 
-const noXScroll = (page: Page): Promise<number> => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+const noXScroll = (page: Page): Promise<number> =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 for (const vp of VIEWPORTS) {
   const label = `${vp.width} × ${vp.height}`;
@@ -139,7 +140,9 @@ for (const vp of VIEWPORTS) {
       await expect(tiles.locator('svg.score-tile-icon')).toHaveCount(4);
       const labels = await tiles.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')!));
       expect(labels.map((l) => l.split(' ')[0])).toEqual(['зонди', 'місії', 'живі', 'кредити']);
-      const box = await page.locator(`#${id}`).evaluate((e) => ({ right: e.getBoundingClientRect().right, vw: innerWidth }));
+      const box = await page
+        .locator(`#${id}`)
+        .evaluate((e) => ({ right: e.getBoundingClientRect().right, vw: document.documentElement.clientWidth }));
       expect(box.right, `${label}: плитки за правим краєм`).toBeLessThanOrEqual(box.vw);
       await expect(tiles.first()).toBeVisible();
       expect(errors, `${label}: помилки сторінки`).toEqual([]);

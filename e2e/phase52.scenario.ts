@@ -94,7 +94,7 @@ test.describe('п52.4: журнал — значки Gemini', () => {
         atlas: [img.naturalWidth, img.naturalHeight],
         heads: document.querySelectorAll('#log li[data-head]').length,
         total: document.querySelectorAll('#log li').length,
-        docX: document.documentElement.scrollWidth - innerWidth,
+        docX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       };
     });
     expect(m.atlas, 'атлас значків 5 клітинок 64 × 64').toEqual([320, 64]);
@@ -191,7 +191,7 @@ for (const win of BRIEFING_WINDOWS) {
           boxBottom: box.bottom,
           vh: innerHeight,
           maxRight: Math.max(...btns.map((b) => b.right)),
-          vw: innerWidth,
+          vw: document.documentElement.clientWidth,
           xOver: d.scrollWidth - d.clientWidth,
           cardRight: Math.max(...cards.map((c) => c.right)),
           cardH: cards.map((c) => Math.round(c.height)),

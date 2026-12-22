@@ -78,11 +78,11 @@ for (const win of WINDOWS) {
             padTop: plain ? getComputedStyle(plain).paddingTop : '',
             icon: icon(plain),
             head: head ? [getComputedStyle(head, '::before').marginTop, getComputedStyle(head, '::before').marginBottom] : [],
-            docX: document.documentElement.scrollWidth - innerWidth,
+            docX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
             logX: log.scrollWidth - log.clientWidth,
             jl: jr.left,
             jrt: jr.right,
-            vw: innerWidth,
+            vw: document.documentElement.clientWidth,
           };
         });
         expect(new Set(m.tabs.map((t) => t.top)).size, `${label}: п’ять фільтрів — в один рядок`).toBe(1);

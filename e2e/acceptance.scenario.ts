@@ -212,7 +212,7 @@ async function expectJournalWindow(page: Page, label: string, minLog = 120): Pro
       bottom: r.bottom,
       left: r.left,
       right: r.right,
-      vw: window.innerWidth,
+      vw: document.documentElement.clientWidth,
       vh: window.innerHeight,
       log: document.getElementById('log')!.clientHeight,
       close: document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2)?.id,
@@ -282,7 +282,7 @@ async function expectPhoneBattle(page: Page, label: string, minField: number, po
     const tiles = [...document.querySelectorAll<HTMLElement>('#btoolbar > button')].filter((b) => !b.hidden);
     return {
       win: window.innerHeight,
-      winW: window.innerWidth,
+      winW: document.documentElement.clientWidth,
       panelRight: box('battle-panel').right,
       page: document.documentElement.scrollWidth,
       // #1089: у портреті шапки в бою немає (display: none), в альбомі — не липне
@@ -337,7 +337,7 @@ async function expectBattleColumn(page: Page, label: string): Promise<void> {
     const panel = document.getElementById('battle-panel')!.getBoundingClientRect();
     return {
       cols: getComputedStyle(document.getElementById('layout')!).gridTemplateColumns.trim().split(/\s+/).length,
-      wide: window.innerWidth < 900,
+      wide: document.documentElement.clientWidth < 900,
       info: document.getElementById('binfo')!.getBoundingClientRect().width,
       out: [...document.querySelectorAll('#bsquad .sq-card')].filter((c) => {
         const r = c.getBoundingClientRect();
@@ -359,7 +359,7 @@ async function expectBattleFits(page: Page, label: string, minField: number): Pr
     const focus = document.getElementById('focus')!;
     return {
       win: window.innerHeight,
-      winW: window.innerWidth,
+      winW: document.documentElement.clientWidth,
       page: document.documentElement.scrollHeight,
       field: box('battle').width,
       fieldH: box('battle').height,
@@ -536,7 +536,7 @@ async function expectSquadStrip(page: Page, label: string, column: boolean): Pro
       const n = c.querySelector<HTMLElement>('.sq-name')!;
       return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, cut: n.scrollWidth - n.clientWidth };
     });
-    return { field: { left: field.left, right: field.right, top: field.top }, cards, winW: window.innerWidth };
+    return { field: { left: field.left, right: field.right, top: field.top }, cards, winW: document.documentElement.clientWidth };
   });
   expect(m.cards.length, label + ': смуги загону немає').toBeGreaterThan(0);
   for (const c of m.cards) {
@@ -1860,7 +1860,7 @@ const t94Layout = async (page: Page, label: string): Promise<void> => {
     const sc = document.getElementById('start-screen')!;
     return {
       boxes,
-      w: innerWidth,
+      w: document.documentElement.clientWidth,
       h: innerHeight,
       scroll: sc.scrollHeight - sc.clientHeight,
       hscroll: sc.scrollWidth - sc.clientWidth,
@@ -2011,7 +2011,10 @@ test('Т.61: екран перемоги і рядок-пояснення ста
       page.evaluate(() => {
         const o = document.getElementById('new-game-dialog')!;
         const d = document.querySelector('#new-game-dialog .screen-dialog')!.getBoundingClientRect();
-        const top = [d.top >= 0 && d.left >= 0 && d.right <= innerWidth, o.scrollWidth <= innerWidth];
+        const top = [
+          d.top >= 0 && d.left >= 0 && d.right <= document.documentElement.clientWidth,
+          o.scrollWidth <= document.documentElement.clientWidth,
+        ];
         o.scrollTop = o.scrollHeight;
         const b = document.getElementById('btn-new-game-start')!.getBoundingClientRect();
         const bottom = b.top >= 0 && b.bottom <= innerHeight;
@@ -2142,7 +2145,7 @@ test('Т.164: стартовий екран без ассета логотипа
         b: g.bottom,
         mid: (box.left + box.right) / 2,
         menu: { l: menu.left, r: menu.right, t: menu.top, b: menu.bottom },
-        w: innerWidth,
+        w: document.documentElement.clientWidth,
         hscroll: sc.scrollWidth - sc.clientWidth,
       };
     });
@@ -2423,7 +2426,7 @@ test.describe('Т.179: телефон пальцем (hasTouch, isMobile)', () =
       touch: navigator.maxTouchPoints,
       hoverNone: matchMedia('(hover: none)').matches,
       coarse: matchMedia('(pointer: coarse)').matches,
-      width: window.innerWidth,
+      width: document.documentElement.clientWidth,
     }));
     expect(media, 'Т.179: сторінка бачить телефон із тачем, а не мишу').toEqual({
       touch: expect.any(Number),
@@ -2795,7 +2798,7 @@ async function expectGeoTabs(page: Page, label: string, tabbed: boolean): Promis
         last,
         geo: { top: geo.top, bottom: geo.bottom, w: geo.width },
         vh: window.innerHeight,
-        hscroll: document.documentElement.scrollWidth > window.innerWidth,
+        hscroll: document.documentElement.scrollWidth > document.documentElement.clientWidth,
       };
     });
     // п39.2: в альбомі до 500 px заввишки «Мета кампанії» — під мапою (src/styles/, @media (max-height: 500px))
@@ -2931,7 +2934,7 @@ async function touchAudit(page: Page, root: string): Promise<{ small: string[]; 
       if (r.width < 44 || r.height < 44)
         small.push((h.id || h.tagName.toLowerCase() + ':' + (h.textContent ?? '').trim().slice(0, 16)) + ` ${r.width}×${r.height}`);
     }
-    return { small, total, hscroll: document.documentElement.scrollWidth > window.innerWidth };
+    return { small, total, hscroll: document.documentElement.scrollWidth > document.documentElement.clientWidth };
   }, root);
 }
 
@@ -3045,8 +3048,8 @@ test('#654: «Як грати» на 320 × 568 — вкладки не біль
         rows: new Set(rects.map((r) => Math.round(r.top))).size,
         left: Math.round(Math.min(...rects.map((r) => r.left))),
         right: Math.round(Math.max(...rects.map((r) => r.right))),
-        vw: window.innerWidth,
-        hscroll: document.documentElement.scrollWidth > window.innerWidth,
+        vw: document.documentElement.clientWidth,
+        hscroll: document.documentElement.scrollWidth > document.documentElement.clientWidth,
       };
     });
     expect(m.n, 'вкладок «Як грати»').toBe(7);
@@ -3117,8 +3120,10 @@ for (const [w, h] of [
           h: Math.round(box.height),
           schemes: schemes.map((s) => [...s.classList].find((c) => c !== 'hs')),
           labelled: schemes.every((s) => (s.getAttribute('aria-label') ?? '').length > 20),
-          wide: schemes.filter((s) => s.getBoundingClientRect().right > window.innerWidth || s.scrollWidth > s.clientWidth + 1).length,
-          hscroll: document.documentElement.scrollWidth > window.innerWidth,
+          wide: schemes.filter(
+            (s) => s.getBoundingClientRect().right > document.documentElement.clientWidth || s.scrollWidth > s.clientWidth + 1
+          ).length,
+          hscroll: document.documentElement.scrollWidth > document.documentElement.clientWidth,
         };
       }, id);
       expect(m.h, `вкладка «${id}» на ${w} × ${h} вища за виміряне після п35.4`).toBeLessThanOrEqual(gate[id]);
@@ -3229,7 +3234,15 @@ for (const win of TOUCH_WINDOWS) {
         const bar = document.getElementById('topbar')!;
         const top = getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect().bottom : 0;
         const r = document.getElementById('battle')!.getBoundingClientRect();
-        return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, barTop: top, vw: window.innerWidth, vh: window.innerHeight };
+        return {
+          top: r.top,
+          bottom: r.bottom,
+          left: r.left,
+          right: r.right,
+          barTop: top,
+          vw: document.documentElement.clientWidth,
+          vh: window.innerHeight,
+        };
       });
       expect(view.top, 'поле бою вище за верх вікна чи під липкою шапкою (185 (в))').toBeGreaterThanOrEqual(view.barTop);
       expect(view.bottom, 'поле бою нижче за край вікна').toBeLessThanOrEqual(view.vh);
@@ -3286,7 +3299,7 @@ for (const win of SMALL_PHONE_WINDOWS) {
             tickBottom: Math.max(r('btn-tick').bottom, r('btn-event').bottom, r('btn-day').bottom),
             headBottom: head.bottom,
             headTop: head.top,
-            vw: window.innerWidth,
+            vw: document.documentElement.clientWidth,
           };
         });
         expect(h.head, `${label}: шапка не вища за 180 px (було 218 на 320 × 568)`).toBeLessThanOrEqual(180);
@@ -3380,7 +3393,13 @@ for (const win of [
         const m = document.getElementById('btn-menu')!.getBoundingClientRect();
         const c = document.getElementById('btn-log-count')!.getBoundingClientRect();
         const ids = [...document.querySelectorAll('#game-menu button')].map((b) => b.id);
-        return { r: [r.left, r.top, r.right, r.bottom, r.width, r.height], m: [m.top, m.bottom], c: [c.top, c.right], vw: innerWidth, ids };
+        return {
+          r: [r.left, r.top, r.right, r.bottom, r.width, r.height],
+          m: [m.top, m.bottom],
+          c: [c.top, c.right],
+          vw: document.documentElement.clientWidth,
+          ids,
+        };
       });
       expect(g.ids, `${label}: пункту «Журнал» у «Меню» немає`).not.toContain('btn-menu-log');
       // аудит PR #999: меню з п'ятьма пунктами — у межах вікна без прокрутки, пункти — ціль 44 px на дотику
@@ -3581,7 +3600,7 @@ test('п31.4: тулбар з 14 плитками в межах вікна, «С
         fTop: f.top,
         fBottom: f.bottom,
         vh: innerHeight,
-        vw: innerWidth,
+        vw: document.documentElement.clientWidth,
       };
     });
     expect(m.tbRight, `${label}: тулбар за правим краєм`).toBeLessThanOrEqual(m.vw);
@@ -3693,7 +3712,7 @@ test('п33.5: «Диверсія» — мета в «Операціях», 12 і
         fBottom: f.bottom,
         stageBottom: stage.bottom,
         vh: innerHeight,
-        vw: innerWidth,
+        vw: document.documentElement.clientWidth,
       };
     });
     expect(m.tbRight, `${label}: тулбар за правим краєм`).toBeLessThanOrEqual(m.vw);
@@ -3943,7 +3962,7 @@ test.describe('Т.268: телефон 844 × 390 — значок журналу
       const close = document.getElementById('bv-close')!.getBoundingClientRect();
       return {
         r: [r.top, r.left, r.bottom, r.right],
-        vw: innerWidth,
+        vw: document.documentElement.clientWidth,
         vh: innerHeight,
         hit: document.elementFromPoint(close.x + 4, close.y + 4)?.closest('button')?.id,
       };
@@ -4894,7 +4913,10 @@ test('п28.4: теми кольору — перемикач у «Налашту
   const fit = await page.evaluate(() => {
     const d = document.querySelector('#settings-dialog .screen-dialog')!.getBoundingClientRect();
     const bs = [...document.querySelectorAll('#settings-theme button')].map((b) => b.getBoundingClientRect());
-    return { inside: bs.every((b) => b.left >= d.left && b.right <= d.right), wide: document.documentElement.scrollWidth <= innerWidth };
+    return {
+      inside: bs.every((b) => b.left >= d.left && b.right <= d.right),
+      wide: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+    };
   });
   expect(fit).toEqual({ inside: true, wide: true });
   // п41.6 (Т.412, ADR-0279 UX 5, 270 (д)): компактніший ряд тем — три кнопки одним рядом і на 320 px; на 375 × 667

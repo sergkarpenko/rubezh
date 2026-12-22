@@ -119,9 +119,10 @@ for (const win of ALBUMS) {
           sqBottom: Math.max(...cards.map((b) => b.bottom)),
           sqH: Math.min(...cards.map((b) => b.height)),
           field: document.getElementById('battle')!.getBoundingClientRect().bottom,
-          xOver: document.documentElement.scrollWidth - innerWidth,
+          // #1154: не innerWidth — з isMobile він росте разом із ширшим вмістом, і різниця завжди 0; clientWidth стоїть
+          xOver: document.documentElement.scrollWidth - document.documentElement.clientWidth,
           vh: innerHeight,
-          vw: innerWidth,
+          vw: document.documentElement.clientWidth,
         };
       });
       expect(m.tbBottom, `${label}: тулбар з 15 плитками нижче вікна`).toBeLessThanOrEqual(m.vh);
@@ -277,7 +278,7 @@ for (const win of ALBUMS) {
                 minH: Math.min(...inner.map((b) => b.height)),
                 busts: c.querySelectorAll('.rc-bust').length,
                 vh: innerHeight,
-                vw: innerWidth,
+                vw: document.documentElement.clientWidth,
               };
             });
             if (place === 0 && hire > 0) expect(m.busts, `${what}: бюсти штату`).toBe(hire);

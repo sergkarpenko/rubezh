@@ -2486,3 +2486,38 @@ describe('п40.3: «Штурм району» й «Остання оборона
     expect(document.getElementById('bresult')!.textContent).toContain('МІСТО ВТРИМАНО ✓');
   });
 });
+
+// #1153 (аудит PR #1157): кнопки пострілів і рядок правила разом не вміщуються — рядок схований (.bare), правило — у #binfo
+describe('#1153: картка ворога на малому полі — правило не зникає', () => {
+  it.each([
+    [100, 'compact', false], // з рядком правила вміщується
+    [170, 'compact bare', true],
+  ] as const)('стисла картка %i px заввишки: класи «%s»', (withRule, classes, moved) => {
+    const f = makeFixture();
+    f.battle.launch(firstTarget(f));
+    const st = f.ui.mission!.state;
+    const own = st.units.find((u) => u.side === 'player')!;
+    own.pos = { x: 9, y: 12 };
+    const foe = makeEnemy('weaver', 'w1', 0, { x: 9, y: 10 });
+    st.units = [own, foe];
+    f.ui.selectedId = own.id;
+    f.ui.menuId = foe.id;
+    // геометрія 320 × 568: поле 276 px, картка 224 px
+    const box = document.getElementById('benemy')!;
+    const has = (c: string): boolean => box.classList.contains(c);
+    Object.defineProperty(box, 'offsetWidth', { get: () => 224 });
+    Object.defineProperty(box, 'offsetHeight', { get: () => (has('bare') ? 110 : has('compact') ? withRule : 260) });
+    const cv = document.getElementById('battle') as HTMLCanvasElement;
+    Object.defineProperty(cv, 'clientWidth', { get: () => 276 });
+    Object.defineProperty(cv, 'clientHeight', { get: () => 276 });
+    const info = document.getElementById('binfo')!;
+    f.battle.binfo(foe.name + ': HP 8/8');
+    f.battle.renderBattle();
+    f.battle.renderBattle(); // другий кадр правила не дублює
+    expect(box.className).toBe(classes);
+    expect(info.textContent).toMatch(moved ? /^Тенета 3 × 3 [^.]*AP\. \S+ \S+: HP 8\/8$/ : /^\S+ \S+: HP 8\/8$/);
+    f.battle.binfo('Оберіть ціль'); // інша підказка — без правила
+    f.battle.renderBattle();
+    expect(info.textContent).toBe('Оберіть ціль');
+  });
+});

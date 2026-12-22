@@ -262,29 +262,32 @@ export const COURIER_MENU_LINE = BATTLE_UK['em.courier'];
 // п23.6 (ADR-0197): обличчя якоря — вир кодом (CSS), без бюста з атласа
 export const ANCHOR_FACE_STYLE =
   'background:radial-gradient(circle,#ffd1e6 0 18%,#ff2e88 19% 34%,#2a1030 35% 52%,#c45cff 53% 60%,#14141e 61%)';
+// #1153: рядок особливого правила ворога — клас em-rule: лишається й на стислій картці (battle.css)
 function weaponLine(v: EnemyMenuView): string {
   // п29.5 (ADR-0239): вузол щита — без зброї; матка — нерухома, кличе зграю; Вартовий — промінь по лінії
-  if (v.node) return '<div class="em-line em-anchor">' + t('em.node') + '</div>';
-  if (v.courier) return '<div class="em-line em-anchor">' + t('em.courier') + '</div>'; // п51.3 (ADR-0291)
+  if (v.node) return '<div class="em-line em-rule em-anchor">' + t('em.node') + '</div>';
+  if (v.courier) return '<div class="em-line em-rule em-anchor">' + t('em.courier') + '</div>'; // п51.3 (ADR-0291)
   const boss =
     v.kind === 'queen'
-      ? '<div class="em-line">' + t('em.queen', { n: NEST_EVERY }) + '</div>'
+      ? '<div class="em-line em-rule">' + t('em.queen', { n: NEST_EVERY }) + '</div>'
       : v.kind === 'warden'
-        ? '<div class="em-line">' + t('em.warden') + '</div>'
+        ? '<div class="em-line em-rule">' + t('em.warden') + '</div>'
         : v.kind === 'avatar' // п30.8 (ADR-0253)
-          ? '<div class="em-line">' + t('em.avatar', { n: VOICE_EVERY, dmg: VOICE_DAMAGE }) + '</div>'
+          ? '<div class="em-line em-rule">' + t('em.avatar', { n: VOICE_EVERY, dmg: VOICE_DAMAGE }) + '</div>'
           : v.kind === 'blinker' // п63.3 (Т.616, ADR-0323 п. 2): стрибок — над рядком шкоди
-            ? '<div class="em-line">' + t('em.blinker', { n: BLINK_RANGE }) + '</div>'
+            ? '<div class="em-line em-rule">' + t('em.blinker', { n: BLINK_RANGE }) + '</div>'
             : v.kind === 'weaver' // п70.3 (Т.668, ADR-0333 п. 2): тенета — над рядком шкоди
-              ? '<div class="em-line">' + t('em.weaver', { n: WEB_TURNS, ap: WEB_AP }) + '</div>'
+              ? '<div class="em-line em-rule">' + t('em.weaver', { n: WEB_TURNS, ap: WEB_AP }) + '</div>'
               : '';
   if (v.anchor !== null)
     return (
-      '<div class="em-line em-anchor">' + t('em.anchor', { every: v.anchor.every, called: v.anchor.called, max: v.anchor.max }) + '</div>'
+      '<div class="em-line em-rule em-anchor">' +
+      t('em.anchor', { every: v.anchor.every, called: v.anchor.called, max: v.anchor.max }) +
+      '</div>'
     );
   // п29.3 (ADR-0237 п. 2): заклинач не стріляє — замість шкоди його чари
   if (v.kind === 'caster')
-    return '<div class="em-line">' + t('em.caster', { ward: WARD_AMOUNT, mend: MEND_AMOUNT, range: CAST_RANGE }) + '</div>';
+    return '<div class="em-line em-rule">' + t('em.caster', { ward: WARD_AMOUNT, mend: MEND_AMOUNT, range: CAST_RANGE }) + '</div>';
   return (
     boss +
     '<div class="em-line" title="' +

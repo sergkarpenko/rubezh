@@ -290,7 +290,10 @@ for (const win of [
       const cards = await page.locator('#fighter .fighter-card').evaluateAll((cs) => cs.map((c) => c.getBoundingClientRect().top));
       if (win.width >= 800) expect(new Set(cards.map(Math.round)).size, label + ': картки — в один ряд').toBe(1);
       await expectPilotFits(page, label, CARD_H[win.width + 'x' + win.height]);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), label + ': без прокрутки вбік').toBe(0);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+        label + ': без прокрутки вбік'
+      ).toBe(0);
       await page.locator('#geo-tab-squad').tap();
       const vis = await page.evaluate(() =>
         [...document.querySelectorAll('#layout section.panel')]
@@ -313,7 +316,10 @@ for (const win of [
       expect(slot.right, label + ': слот — у межах «Ангара»').toBeLessThanOrEqual(hangar.right);
       const card = await rect(page, '#fighter-card-1');
       expect(slot.height, label + ': слот — не вищий за картку').toBeLessThanOrEqual(card.height + 0.5);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), label + ': без прокрутки вбік').toBe(0);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+        label + ': без прокрутки вбік'
+      ).toBe(0);
       await page.locator('#btn-hangar-forge').tap();
       await expect(page.locator('body')).toHaveAttribute('data-geo-tab', 'base');
       await expect(page.locator('#btn-order-interceptor')).toBeVisible();
@@ -400,14 +406,20 @@ for (const win of [
             expect(r.right, `${label}: значок №${id} у картці`).toBeLessThanOrEqual(box.right + 0.5);
           }
         }
-        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), label + ': без прокрутки вбік').toBe(0);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+          label + ': без прокрутки вбік'
+        ).toBe(0);
         await mast.tap();
         await expect(page.locator('#fighter-card-1 #btn-mast-remove')).toHaveAttribute('aria-pressed', 'true');
         const burner = page.locator('#fighter-card-1 #btn-afterburner-install');
         await expect(burner).toBeDisabled();
         await expect(burner).toHaveAttribute('title', tx.busyMast);
         for (const id of [1, 2, 3]) await expectStateInside(page, label, id);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), label + ': без прокрутки вбік').toBe(0);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+          label + ': без прокрутки вбік'
+        ).toBe(0);
         expect(errors).toEqual([]);
       });
     }

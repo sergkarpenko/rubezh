@@ -39,7 +39,7 @@ export async function measure(page: Page): Promise<Metrics> {
     const BILINGUAL = 'Мова · Language';
     const CYR = /[Ѐ-ӿ]/;
     const ATTRS = ['title', 'aria-label', 'alt', 'placeholder'];
-    const vw = window.innerWidth;
+    const vw = document.documentElement.clientWidth;
     const desc = (e: Element): string => {
       const parts: string[] = [];
       let cur: Element | null = e;
