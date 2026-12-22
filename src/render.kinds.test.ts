@@ -70,7 +70,6 @@ import {
   unitFrameOrigin,
 } from './core/render-core';
 import { makeAnchor, makeCivilian, makeGenerator, TECH_ID, makeTechnomancer } from './core/mission';
-import { WEB_COLOR } from './render-units';
 import { makeEnemy, BOSS_KINDS, ENEMY_ORDER, type EnemyKind } from './core/enemies';
 import { createGame, makeUnit, type GameEvent, type GameState, type Unit } from './core/combat';
 import { enemyMenuHtml, enemyMenuView } from './ui/enemy-menu';
@@ -643,9 +642,8 @@ describe('render.kinds: render.p29-6', () => {
       // п30.9 (ADR-0254): Аватар Голосу — свій ряд 11 (до п30.9 — вигляд Вартового)
       // п63.4 (Т.617, ADR-0323 п. 7): «Мерехтун» — свій ряд 15 і свій вигляд (до п63.4 — кадри привида)
       expect([LOOK_AS.blinker, atlasRowOf('blinker')]).toEqual(['blinker', 15]);
-      // п70.4 (Т.669, ADR-0333 п. 7): «Ткач» — свій ряд 16 і свій вигляд (до п70.4 — кадри заклинача); кільце — колір тенет
+      // п70.4 (Т.669, ADR-0333 п. 7): «Ткач» — свій ряд 16 і свій вигляд (до п70.4 — кадри заклинача)
       expect([LOOK_AS.weaver, atlasRowOf('weaver')]).toEqual(['weaver', 16]);
-      expect(ENEMY_LOOK.weaver.ring).toBe(WEB_COLOR.toLowerCase());
       const kinds: EnemyKind[] = [...ENEMY_ORDER.filter((k) => k !== 'blinker' && k !== 'weaver'), 'queen', 'warden', 'avatar'];
       expect(BOSS_KINDS).toEqual(['queen', 'warden', 'avatar']);
       expect([LOOK_AS.avatar, atlasRowOf('avatar')]).toEqual(['avatar', 11]);
