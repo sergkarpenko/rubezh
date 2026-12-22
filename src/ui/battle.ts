@@ -12,6 +12,8 @@ import {
   DARK_VISION,
   LAIR_POS,
   REINFORCE_WARN_AFTER,
+  RELAY_WAVE,
+  RELAY_WAVE_AFTER,
   completeMission,
   createIncidentMission,
   createMission,
@@ -98,6 +100,7 @@ import {
   blastIn,
   plantBlock,
   SHARD_CARRY_AP,
+  WEB_AP,
   SHARD_PICK_AP,
   shardBlock,
   shardCell,
@@ -145,6 +148,8 @@ import {
   drawEscortZone,
   drawCourierRift,
   drawShardOnCell,
+  drawRelayZone,
+  drawWeb,
   drawLair,
   drawTargetFrame,
   drawUnitSprite,
@@ -165,6 +170,7 @@ import {
   pendingAppear,
   pendingHp,
   pendingWard,
+  pendingWebs,
   veiledSeen,
   recoilPx,
   shakeOffset,
@@ -456,6 +462,10 @@ export function briefingLines(mission: Mission): string[] {
   // п63.3 (Т.616, ADR-0323; картка власника п63.3): «Уламок Розриву» і Мерехтун у складі
   if (objectiveOf(mission.state, 'shard') !== undefined) out.push(t('brief.shard', { ap: SHARD_PICK_AP, carry: SHARD_CARRY_AP }));
   if (mission.state.units.some((u) => u.alive && u.side === 'alien' && u.kind === 'blinker')) out.push(t('brief.blinker'));
+  // п70.3 (Т.668, ADR-0333 п. 6): «Ретранслятор» (його хвиля — той самий рядок підкріплення) і Ткач у складі
+  if (objectiveOf(mission.state, 'relay') !== undefined)
+    out.push(t('brief.relay'), t('brief.reinforce', { n: RELAY_WAVE, after: RELAY_WAVE_AFTER }));
+  if (mission.state.units.some((u) => u.alive && u.side === 'alien' && u.kind === 'weaver')) out.push(t('brief.weaver', { ap: WEB_AP }));
   return out;
 }
 
@@ -869,7 +879,8 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
         mission.state.map.vision,
         hiddenIds(mission.state, 'player'), // п29.3 (аудит PR #612): невидимий привид — без чисел і спалахів
         veiled, // п31.6 (284 (а)): нерозкриті привиди до пачки
-        objectiveOf(mission.state, 'shard')?.carrier // п63.3 (Т.616): кристал над носієм і в русі (кадр малює ще живого)
+        objectiveOf(mission.state, 'shard')?.carrier, // п63.3 (Т.616): кристал над носієм і в русі (кадр малює ще живого)
+        objectiveOf(mission.state, 'relay')?.zone // п70.3 (Т.668): спалах зони «Ретранслятора»
       )
     );
   }
@@ -1078,6 +1089,16 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     renderTiles(st, sel);
   }
 
+  // п70.3 (Т.668, ADR-0333 п. 6): лічильник зв'язку «Ретранслятора» — плашка стрічки бою; поки плашка ходу демонів на
+  // екрані, рахунок ще старий (ядро вже порахувало кінець їхнього ходу)
+  function renderRelayChip(st: GameState): void {
+    const chip = el('bctx-relay');
+    const relay = objectiveOf(st, 'relay');
+    chip.classList.toggle('hidden', relay === undefined);
+    el('bctx').classList.toggle('relay', relay !== undefined);
+    if (relay !== undefined && plate?.acting !== true) chip.textContent = '⇄ ' + t('ctx.relay', { n: relay.held, need: relay.need });
+  }
+
   // ADR-0027 (П6.3): DOM навколо поля — плашка ходу, контекст-стрічка, смуга загону, меню на ворогові
   function renderBattleChrome(mission: Mission): void {
     renderTurnPlate();
@@ -1091,6 +1112,7 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
       plate?.acting === true
         ? t('ctx.alienTurn')
         : t('ctx.turn', { n: mission.state.turn, side: mission.state.activeSide === 'player' ? t('ctx.squad') : t('ctx.demons') });
+    renderRelayChip(mission.state);
     renderSquadStrip(mission);
     renderEnemyMenu(mission);
     followMover(mission.state);
@@ -1256,6 +1278,11 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     // п63.3 (Т.616, ADR-0323 п. 14): уламок на клітинці, поки його не несе живий боєць (носій упав — на його клітинці)
     const shardAt = shardCell(st);
     if (obj?.kind === 'shard' && shardCarrier(st) === undefined && shardAt !== undefined) drawShardOnCell(ctx, shardAt, BCELL);
+    // п70.3 (Т.668, ADR-0333 п. 7, 9, 14): зона «Ретранслятора» і тенета — під юнітами, видно й у тумані; тенета, чий кидок
+    // ще в черзі анімацій, з'являться з його кадром
+    if (obj?.kind === 'relay') drawRelayZone(ctx, obj.zone, BCELL, obj.held / obj.need);
+    const casting = pendingWebs(deps.anim.queued());
+    for (const w of st.webs ?? []) if (!casting.has(w.by)) drawWeb(ctx, w.cells, BCELL);
     if (obj?.kind === 'nest') drawLair(ctx, LAIR_POS, BCELL); // п29.6 (ADR-0240): лігво матки «Гнізда» — під маткою
     // п33.5 (Т.347; рішення власника): заряди «Диверсії» — під юнітами, видно й у тумані; після останнього — число ходів
     const blast = blastIn(st);

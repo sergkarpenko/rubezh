@@ -25,6 +25,8 @@ import {
   type GameState,
   type ShotMode,
   type Unit,
+  WEB_AP,
+  WEB_TURNS,
 } from '../core/combat';
 import { BLINK_RANGE, ENEMY_NAMES, VOICE_DAMAGE, VOICE_EVERY, enemyKind, type EnemyKind } from '../core/enemies'; // п30.8: «Хвиля Голосу»
 import { UNIT_ATLAS_H, UNIT_ATLAS_W, atlasRowOf } from '../render';
@@ -272,7 +274,9 @@ function weaponLine(v: EnemyMenuView): string {
           ? '<div class="em-line">' + t('em.avatar', { n: VOICE_EVERY, dmg: VOICE_DAMAGE }) + '</div>'
           : v.kind === 'blinker' // п63.3 (Т.616, ADR-0323 п. 2): стрибок — над рядком шкоди
             ? '<div class="em-line">' + t('em.blinker', { n: BLINK_RANGE }) + '</div>'
-            : '';
+            : v.kind === 'weaver' // п70.3 (Т.668, ADR-0333 п. 2): тенета — над рядком шкоди
+              ? '<div class="em-line">' + t('em.weaver', { n: WEB_TURNS, ap: WEB_AP }) + '</div>'
+              : '';
   if (v.anchor !== null)
     return (
       '<div class="em-line em-anchor">' + t('em.anchor', { every: v.anchor.every, called: v.anchor.called, max: v.anchor.max }) + '</div>'

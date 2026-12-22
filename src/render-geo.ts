@@ -27,7 +27,7 @@ import geoNodeBrassUrl from '../assets/geo-node-brass.png';
 import incidentIconsUrl from '../assets/incident-icons.png';
 import { CANVAS_PALETTES, type CanvasPalette, type ThemeId } from './core/canvas-palette';
 import { imgSize, themeOf, pal, drawPixelSprite, type LoadMetroAsset } from './render-theme';
-import { GATE_COLOR, SABOTAGE_COLOR } from './render-units';
+import { GATE_COLOR, RELAY_COLOR, SABOTAGE_COLOR, drawRelayMast } from './render-units';
 
 // Прозорість піксель-спрайта зонда (фолбек без аркуша значків).
 const PROBE_SOFT_ALPHA = 0.85;
@@ -231,7 +231,7 @@ export const INCIDENT_COLORS = {
   диверсія: SABOTAGE_COLOR, // п33.5 (Т.347; рішення власника): помаранчевий
   "кур'єр": '#B36BFF', // п51.3 (ADR-0291; рішення власника карткою п51.3): фіолетовий Розриву, як COURIER_COLOR
   уламок: '#7FE3FF', // п63.3 (Т.616, ADR-0323; картка власника п63.3): блакитний кристал, як SHARD_COLOR на полі
-  ретранслятор: '#7FE3FF', // п70.2 (ADR-0333): тимчасово — колір і значок «Ретранслятора» на мапі — п70.3
+  ретранслятор: RELAY_COLOR, // п70.3 (Т.668, ADR-0333; картка власника п70.3): синій, як зона на полі
 } as const;
 export interface IncidentSprite {
   cx: number;
@@ -335,6 +335,9 @@ export function drawIncidentSprite(ctx: CanvasRenderingContext2D, g: IncidentSpr
     ctx.lineTo(g.cx - d * 0.24, g.cy);
     ctx.closePath();
     ctx.fill();
+  } else if (g.type === 'ретранслятор') {
+    ctx.lineWidth = 1.5; // п70.3 (Т.668): щогла з хвилями, як на полі бою
+    drawRelayMast(ctx, g.cx, g.cy + d * 0.08, d * 0.95);
   } else if (g.type === 'гніздо') {
     for (const [ox, oy] of [
       [0, -0.2],

@@ -140,14 +140,15 @@ import {
   REINFORCE_THREAT,
   REINFORCE_THREAT_2,
   REINFORCE_WARN_AFTER,
+  RELAY_NEED,
   RESCUE_NEED,
 } from '../core/mission';
 import { AI_WAIT_LIMIT, RETREAT_HP } from '../core/ai';
 import { ALLY_PACT_THREAT, DEAL_DAYS, PATRON_DAY, STORY_MONEY, STORY_THREAT, STORY_THREATS, STORY_TRUST } from '../core/story';
 import { SEAL_RETRY_MINUTES, SEAL_RETURN_TRUST } from '../core/second-goal';
 import { HEART_ENEMIES, HEART_ESCORT, NODE_HP } from '../core/assault';
-import { CAST_RANGE, MEND_AMOUNT, PLANT_AP_COST, SHARD_CARRY_AP, SHARD_PICK_AP, WARD_AMOUNT } from '../core/combat';
-import { COURIER_THREAT, NEST_GAP_DAYS, NEST_THREAT, SABOTAGE_THREAT, SHARD_THREAT } from '../core/incidents';
+import { CAST_RANGE, MEND_AMOUNT, PLANT_AP_COST, SHARD_CARRY_AP, SHARD_PICK_AP, WARD_AMOUNT, WEB_AP, WEB_TURNS } from '../core/combat';
+import { COURIER_THREAT, NEST_GAP_DAYS, NEST_THREAT, RELAY_THREAT, SABOTAGE_THREAT, SHARD_THREAT } from '../core/incidents';
 import { DOCTRINE_NAMES, DOCTRINE_TIER1, DOCTRINE_TIER2, STORY_SPEAKERS, patronLossLabel } from './story-texts';
 import { DOCTRINE_IDS, DOCTRINE_WINS } from '../core/doctrine';
 import { el } from './dom';
@@ -1052,6 +1053,8 @@ function foesHtml(): string {
     ) +
     // п63.3 (Т.616, ADR-0323; картка власника п63.3): Мерехтун; обличчя — бюст типу (п63.4 — свій, з аркуша Gemini)
     li(foeFace('blinker', t('help.face.blinker')) + t('help.blinker', { from: k.blinker.fromThreat, n: BLINK_RANGE })) +
+    // п70.3 (Т.668, ADR-0333 п. 6, 21): Ткач; бюст — тимчасово заклинача (LOOK_AS), свій — п70.4
+    li(foeFace('weaver', t('help.face.weaver')) + t('help.weaver', { from: k.weaver.fromThreat, n: WEB_TURNS, ap: WEB_AP })) +
     '</ul></div>' +
     // п49.4 (Т.476, ADR-0289 C): сцена місії (assets/missions/inc-*.webp, як у вікні спорядження) ліворуч від рядка
     '<div><h3>' +
@@ -1084,6 +1087,8 @@ function foesHtml(): string {
       'help.scene.shard',
       t('help.shard', { threat: SHARD_THREAT, ap: SHARD_PICK_AP, carry: SHARD_CARRY_AP })
     ) +
+    // п70.3 (Т.668, ADR-0333 п. 6, 21): «Ретранслятор» — сцена з MISSION_SCENE (своя, Gemini, — п70.4)
+    scene(INCIDENT_SCENE['ретранслятор'], 'help.scene.relay', t('help.relay', { threat: RELAY_THREAT, n: RELAY_NEED })) +
     '</ul></div>' +
     '<div><h3>' +
     t('help.h.bosses') +

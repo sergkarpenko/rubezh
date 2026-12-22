@@ -70,6 +70,7 @@ function setupDom(): void {
         <span><b id="bctx-kind">—</b></span>
         <span><b id="bctx-time">—</b></span>
         <span><b id="bctx-turn">—</b></span>
+        <span id="bctx-relay" class="hidden"></span>
       </div>
       <div id="bsquad"></div>
       <div id="benemy" class="hidden"></div>
@@ -1933,7 +1934,7 @@ describe('п26.6: фланг ворога за пресетом партії —
 });
 
 describe('п23.6: місія інциденту — запуск і завершення', () => {
-  const withIncident = (type: 'порятунок' | 'якір'): Fixture => {
+  const withIncident = (type: 'порятунок' | 'якір' | 'ретранслятор'): Fixture => {
     const f = makeFixture();
     f.party.campaign.incidents.list = [{ id: 'incident1', type, region: 'south', pos: { x: 8, y: 7 }, spawnedAt: 0, expiresAt: 720 }];
     f.party.campaign.incidents.nextId = 2;
@@ -1956,6 +1957,24 @@ describe('п23.6: місія інциденту — запуск і заверш
     expect(st.units.some((u) => u.anchor === true)).toBe(true);
     expect(battleDemons(st).some((u) => u.anchor === true)).toBe(false);
     expect(battleDemons(st).length).toBe(f.ui.mission!.briefing.aliens);
+  });
+
+  it("п70.3 (Т.668): «Ретранслятор» — плашка «Зв'язок N / 3» у стрічці бою; в іншому бою її немає", () => {
+    const f = withIncident('ретранслятор');
+    f.battle.launchIncident('incident1');
+    f.battle.renderBattle();
+    const chip = document.getElementById('bctx-relay')!;
+    expect(chip.classList.contains('hidden')).toBe(false);
+    expect(document.getElementById('bctx')!.classList.contains('relay')).toBe(true);
+    expect(chip.textContent).toBe("⇄ Зв'язок 0 / 3");
+    objectiveOf(f.ui.mission!.state, 'relay')!.held = 2;
+    f.battle.renderBattle();
+    expect(chip.textContent).toBe("⇄ Зв'язок 2 / 3");
+    const g = withIncident('якір');
+    g.battle.launchIncident('incident1');
+    g.battle.renderBattle();
+    expect(document.getElementById('bctx-relay')!.classList.contains('hidden')).toBe(true);
+    expect(document.getElementById('bctx')!.classList.contains('relay')).toBe(false);
   });
 
   it('«Якір»: перемога — інцидент зник, incident_won, премія 140, банер; підпис бою і рядок запуску', () => {

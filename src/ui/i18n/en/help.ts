@@ -219,6 +219,7 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
   'help.face.shadow': 'Wraith',
   'help.face.caster': 'Caster',
   'help.face.blinker': 'Blinker',
+  'help.face.weaver': 'Weaver',
   'help.swarm': '<b>Drones</b> — from threat {from}: a swarm of {n} small drones (HP {hp}) in one enemy slot, stinging from afar.',
   'help.bomber':
     '<b>Bomber</b> — from {from}: runs like a hound and blows up in a cross next to a fighter; it blows up when killed too — barrels and other bombers chain.',
@@ -228,6 +229,8 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
     '<b>Caster</b> — from {from}: doesn’t shoot — casts a ‘Ward’ of {ward} or heals an enemy +{mend} within radius {range}. Hit it first.',
   'help.blinker':
     '<b>Blinker</b> — from {from}: once a turn jumps up to {n} cells through walls; overwatch misses the jump. One per battle.',
+  'help.weaver':
+    '<b>Weaver</b> — from {from}: casts a 3 × 3 web for {n} of your turns; anyone starting a turn in it has −{ap} AP. One per battle.',
   'help.h.missions': 'New missions',
   'help.scene.defense': 'Defense',
   'help.scene.escort': 'Escort',
@@ -235,6 +238,7 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
   'help.scene.sabotage': 'Sabotage',
   'help.scene.courier': 'Rift Courier',
   'help.scene.shard': 'Rift Shard',
+  'help.scene.relay': 'Relay',
   'help.defenseAfter': ' and ',
   'help.defense':
     '<b>Defense</b>: a generator (HP {hp}, armor {armor}) in the landing zone; waves of {wave} enemies after enemy turns {after}. Victory — the generator stands after enemy turn {turns}, or the waves are over and no enemies remain.',
@@ -247,6 +251,8 @@ export const HELP_EN: Dict<typeof HELP_UK> = {
     '<b>Rift Courier</b> — from threat {threat}: a hound with a rune (HP {hp}, armor {armor}) doesn’t shoot, runs to the rift ≈ {turns} turns. Killed — victory, escaped — defeat.',
   'help.shard':
     '<b>Rift Shard</b> — from threat {threat}: pick it up ({ap} AP) and carry it to the landing zone — victory. Carrier −{carry} AP each turn; if downed, the shard stays. With a Blinker.',
+  'help.relay':
+    '<b>Relay</b> — from threat {threat}: hold the 3 × 3 zone mid-map for {n} turns in a row — victory. An enemy in the zone, or nobody — the count starts over.',
   'help.h.bosses': 'Bosses',
   'help.face.stage': 'Second stage',
   'help.stage': '<b>Second stage</b>: at half HP a boss grows fiercer; healing doesn’t undo it.',

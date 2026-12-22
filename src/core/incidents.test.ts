@@ -171,7 +171,11 @@ describe('incidents: incidents', () => {
         const off = createParty(seed);
         on.geo.spawnChance = 0;
         off.geo.spawnChance = 0;
-        ticks(on, 48 * 30);
+        // п70.3 (Т.668, ADR-0333): загрозу тримаємо нулем — «Ретранслятор» (22+) пари не має
+        for (let d = 2; d <= 31; d++) {
+          on.campaign.threat = 0;
+          ticks(on, 48);
+        }
         ticks(off, 48 * 30, false);
         expect(on.campaign.status).toBe('триває');
         expect(on.campaign.incidents.day).toBe(31);

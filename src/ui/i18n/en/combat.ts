@@ -153,6 +153,9 @@ export const COMBAT_EN: Dict<typeof COMBAT_UK> = {
   'brief.shard':
     '◇ A Rift Shard lies mid-map. Pick it up ({ap} AP) and carry it to the landing zone; the carrier has −{carry} AP each turn.',
   'brief.blinker': '⇝ Blinker — jumps through walls to your flank; overwatch doesn’t fire at the jump',
+  'brief.relay': '⇄ The relay stands mid-map. Hold the 3 × 3 zone for three turns in a row: your fighter in it, no enemies in it.',
+  'brief.weaver': '⌗ Weaver — casts a 3 × 3 web: anyone starting a turn in it has −{ap} AP',
+  'ctx.relay': 'Link {n} / {need}',
   'tile.pick': 'Pick up shard',
   'tile.pickHint': '{ap} AP · pick up the shard: fighter on the shard’s cell · key C',
   'tile.pickCap': 'Pick up',

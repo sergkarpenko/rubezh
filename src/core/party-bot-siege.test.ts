@@ -35,10 +35,12 @@ beforeEach(() => {
 });
 
 // Партія після третьої перемоги (сід 3, «легкий» — та сама, що в party-bot-betrayal.test.ts; до п59.2 — сід 2); копія — через сейв
+// п70.3 (Т.668, Ткач і «Ретранслятор», ADR-0333): у сіду 7 шестеро, на фінали загону бракує; скан 1–16 «легкого» — фінали
+// починаються в сідів 4 (одинадцятеро), 13, 14, 15 — сід 4
 let won = '';
 beforeAll(() => {
-  const p = createParty(7, 'легкий');
-  const r = simulateParty(7, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, second: true, third: true, start: p });
+  const p = createParty(4, 'легкий');
+  const r = simulateParty(4, 'легкий', { policy: CAMPAIGN_POLICY, incidents: true, second: true, third: true, start: p });
   expect(r.outcome).toBe('перемога');
   won = serializeParty(p);
 }, 120_000);

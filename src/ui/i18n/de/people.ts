@@ -176,7 +176,7 @@ export const PEOPLE_DE: Readonly<Record<keyof typeof PEOPLE_UK, readonly string[
   'enemy.shadow': ['Raschel', 'Dunkel', 'Wisper', 'Stille', 'Zwielicht', 'Dunst', 'Hauch', 'Nachhall'],
   'enemy.caster': ['Arkan', 'Murmler', 'Hexer', 'Runenritzer', 'Seher', 'Zeichen', 'Singsang', 'Zauber'],
   'enemy.blinker': ['Hops', 'Zwinker', 'Flitz', 'Husch', 'Satz', 'Blitzer', 'Strich', 'Bocksprung'], // п63.3 (Т.616)
-  'enemy.weaver': ['Schiffchen'], // п70.2: тимчасово; імена — картка п70.3
+  'enemy.weaver': ['Kordel', 'Schiffchen', 'Strang', 'Knäuel', 'Kokon', 'Stich', 'Schlinger', 'Spinner'], // п70.3 (Т.668)
   'enemy.cultist': ['Asche', 'Rauch', 'Qualm', 'Ruß', 'Moder', 'Finsternis', 'Staub', 'Smog'],
   champion: ['Skvern', 'Grimkhar', 'Velzah', 'Targul', 'Shraks', 'Morokh', 'Kzart', 'Ulgar'],
 };

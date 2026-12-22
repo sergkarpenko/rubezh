@@ -475,3 +475,11 @@ button.research.step-target {
     padding-top: calc(8px + var(--safe-top, 0px)); /* під смугою body::after з повітрям #1083 */
   }
 }
+
+/* п70.3 (Т.668, ADR-0333 п. 6): на телефоні плашка зв'язку «Ретранслятора» — на місці «Часу» (у бою він стоїть), щоб стрічка
+   бою не виросла: у низькому альбомі запас < 1 px (гейт п38.4) */
+@media (max-width: 760px) {
+  #layout.in-battle #bctx.relay > .chip:nth-child(2) {
+    display: none;
+  }
+}

@@ -57,6 +57,9 @@ import {
   muzzlePoint,
   drawWardFrame,
   isUnitAtlasReady,
+  RELAY_COLOR,
+  WEB_COLOR,
+  drawWeb,
 } from './render-units';
 import { CHANCE_LABEL_BG } from './render-aim';
 
@@ -171,6 +174,46 @@ function drawSmokePuffFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { ki
   ctx.fillStyle = '#d6dde6';
   for (const c of a.cells) puffs(ctx, c.x, c.y, cell, grow, 7);
   ctx.globalAlpha = 1;
+}
+
+// п70.3 (Т.668, ADR-0333 п. 7): тенета — нитка від видимого Ткача до сітки й сітка, що розростається; спалах на тому, хто
+// в них застряг; сітка тане. «Менше руху» — сітка лише проявляється чи згасає.
+const WEB_THREAD_SHARE = 0.4; // частка кадру, поки летить нитка
+function drawWebFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: 'web' }>, t: number, cell: number): void {
+  if (a.phase !== 'cast') {
+    drawWeb(ctx, a.cells, cell, 1 - t);
+    return;
+  }
+  if (a.calm === true) {
+    drawWeb(ctx, a.cells, cell, t);
+    return;
+  }
+  const grow = Math.max(0, (t - WEB_THREAD_SHARE) / (1 - WEB_THREAD_SHARE));
+  if (grow > 0) drawWeb(ctx, a.cells, cell, grow, 0.4 + 0.6 * grow);
+  if (a.from === undefined || a.cells.length === 0) return;
+  const mid = (k: 'x' | 'y'): number => (a.cells.reduce((s, c) => s + c[k], 0) / a.cells.length + 0.5) * cell;
+  const x0 = (a.from.x + 0.5) * cell;
+  const y0 = (a.from.y + 0.5) * cell - UNIT_TORSO_DY;
+  const k = Math.min(1, t / WEB_THREAD_SHARE);
+  ctx.save();
+  ctx.globalAlpha = 1 - grow;
+  ctx.strokeStyle = WEB_COLOR;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x0, y0);
+  ctx.lineTo(x0 + (mid('x') - x0) * k, y0 + (mid('y') - y0) * k);
+  ctx.stroke();
+  ctx.restore();
+}
+
+// п70.3 (ADR-0333 п. 14): рахунок «Ретранслятора» — зона спалахує синім, зірваний зв'язок — червоним
+const RELAY_LOST_COLOR = '#ff4d5e';
+function drawRelayFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: 'relay' }>, t: number, cell: number): void {
+  ctx.save();
+  ctx.globalAlpha = 0.5 * (1 - t);
+  ctx.fillStyle = a.lost ? RELAY_LOST_COLOR : RELAY_COLOR;
+  for (const c of a.cells) ctx.fillRect(c.x * cell, c.y * cell, cell, cell);
+  ctx.restore();
 }
 
 function drawJamFrame(ctx: CanvasRenderingContext2D, a: Extract<Anim, { kind: 'jam' }>, t: number, cell: number): void {
@@ -1037,6 +1080,12 @@ export function drawAnimFrame(
       return;
     case 'jam':
       drawJamFrame(ctx, a, t, cell);
+      return;
+    case 'web': // п70.3 (Т.668, ADR-0333)
+      drawWebFrame(ctx, a, t, cell);
+      return;
+    case 'relay':
+      drawRelayFrame(ctx, a, t, cell);
       return;
     case 'voice':
       drawVoiceFrame(ctx, a, t, cell);

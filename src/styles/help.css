@@ -95,6 +95,7 @@
     display: block;
     column-count: 2;
     column-gap: 28px;
+    font-size: 13px;
     line-height: 1.28;
   }
   #help-foes > div {

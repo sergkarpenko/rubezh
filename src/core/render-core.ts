@@ -538,6 +538,8 @@ export type Anim = (
   | VoiceAnim // п30.9 (ADR-0254)
   | WardAnim // п31.6 (Т.331)
   | AppearAnim // п43.4 (ADR-0282)
+  | WebAnim // п70.3 (Т.668, ADR-0333)
+  | RelayAnim
 ) &
   SfxFlag;
 
@@ -636,6 +638,47 @@ export function makeSmokeAnim(cells: readonly Vec2[]): SmokeAnim {
 export function makeJamAnim(at: Vec2, radius: number, targets: readonly Vec2[]): JamAnim {
   return { kind: 'jam', at: { ...at }, radius, targets: targets.map((c) => ({ ...c })), dur: JAM_MS, start: null };
 }
+// п70.3 (Т.668, ADR-0333 п. 9–10): тенета Ткача — нитка від нього (лише видимого) і сітка, що розростається клітинками
+// (cast); спалах на тому, хто почав хід у тенетах (caught); сітка тане (end). Клітинки — з події, не з центру.
+export interface WebAnim extends CalmFlag {
+  kind: 'web';
+  phase: 'cast' | 'caught' | 'end';
+  by?: string; // cast: чиї тенета — статичну сітку поле показує після кадру (pendingWebs)
+  from?: Vec2;
+  cells: Vec2[];
+  dur: number;
+  start: number | null;
+}
+export const WEB_MS = 520;
+export function makeWebAnim(phase: WebAnim['phase'], cells: readonly Vec2[], cast: { by?: string; from?: Vec2 } = {}): WebAnim {
+  return {
+    kind: 'web',
+    phase,
+    ...(cast.by !== undefined ? { by: cast.by } : {}),
+    ...(cast.from !== undefined ? { from: { ...cast.from } } : {}),
+    cells: cells.map((c) => ({ ...c })),
+    dur: WEB_MS,
+    start: null,
+  };
+}
+// Чиї тенета ще не кинуто на екрані: кадр кидка в черзі (патерн pendingHp, Т.218)
+export function pendingWebs(queue: readonly Anim[]): Set<string> {
+  return new Set(queue.flatMap((a) => (a.kind === 'web' && a.phase === 'cast' && a.by !== undefined ? [a.by] : [])));
+}
+
+// п70.3 (ADR-0333 п. 14): зона «Ретранслятора» спалахує — рахунок зв'язку зріс чи (lost) зірвано
+export interface RelayAnim extends CalmFlag {
+  kind: 'relay';
+  cells: Vec2[];
+  lost: boolean;
+  dur: number;
+  start: number | null;
+}
+export const RELAY_MS = 600;
+export function makeRelayAnim(cells: readonly Vec2[], lost: boolean): RelayAnim {
+  return { kind: 'relay', cells: cells.map((c) => ({ ...c })), lost, dur: RELAY_MS, start: null };
+}
+
 // Кадри, що несуть зміну HP (Т.218): трасер, вибух, число, струмінь (п29.10) і хвиля Голосу (п30.9)
 export function carriesHp(a: Anim): a is TracerAnim | BoomAnim | DNumAnim | JetAnim | VoiceAnim {
   return a.kind === 'tracer' || a.kind === 'boom' || a.kind === 'dnum' || a.kind === 'jet' || a.kind === 'voice';
@@ -1304,7 +1347,8 @@ export function animsFromEvents(
   view = VISION_RANGE, // п26.5 (ADR-0217): огляд мапи («Нетрі» — 8): стрілець далі нього — з туману
   hidden?: ReadonlySet<string>, // п29.3 (аудит PR #612): id невидимих юнітів (привид) — їхня клітинка видима, а вони ні
   veiled?: ReadonlySet<string>, // п31.6 (284 (а)): нерозкриті привиди до пачки (`veiledSnapshot`); без знімка — з пачки
-  carrier?: string // п63.3 (Т.616): носій уламка після пачки — кристал над ним на кадрах руху (після підбору в пачці)
+  carrier?: string, // п63.3 (Т.616): носій уламка після пачки — кристал над ним на кадрах руху (після підбору в пачці)
+  relayZone: readonly Vec2[] = [] // п70.3 (Т.668): клітинки зони «Ретранслятора» — для спалаху рахунку
 ): Anim[] {
   const byId = new Map(units.map((u) => [u.id, u]));
   // п31.6 (284 (а)): привид розкривається першим своїм пострілом (unveil — перед ним); до цієї події пачки його ходи — veiled
@@ -1636,6 +1680,30 @@ export function animsFromEvents(
       const thrower = byId.get(e.unitId);
       const cells = thrower?.side === 'player' ? e.cells : e.cells.filter((c) => seen(c));
       if (cells.length > 0) anims.push(makeSmokeAnim(cells));
+      i++;
+      continue;
+    }
+    if (e.type === 'web') {
+      // п70.3 (Т.668): тенета видно обом сторонам, як хмару шашки; нитка — лише від видимого Ткача (туман його не видає)
+      const u = byId.get(e.unitId);
+      const at = u === undefined ? undefined : posAt(u, i);
+      anims.push(makeWebAnim('cast', e.cells, { by: e.unitId, ...(u && at && seenUnit(u, at) ? { from: at } : {}) }));
+      i++;
+      continue;
+    }
+    if (e.type === 'web_caught') {
+      const u = byId.get(e.unitId);
+      if (u !== undefined) anims.push(makeWebAnim('caught', [posAt(u, i)]));
+      i++;
+      continue;
+    }
+    if (e.type === 'web_end') {
+      anims.push(makeWebAnim('end', e.cells));
+      i++;
+      continue;
+    }
+    if (e.type === 'relay_link' || e.type === 'relay_lost') {
+      if (relayZone.length > 0) anims.push(makeRelayAnim(relayZone, e.type === 'relay_lost'));
       i++;
       continue;
     }

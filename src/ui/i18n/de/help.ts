@@ -219,6 +219,7 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.face.shadow': 'Gespenst',
   'help.face.caster': 'Beschwörer',
   'help.face.blinker': 'Flimmerer',
+  'help.face.weaver': 'Weber',
   'help.swarm':
     '<b>Drohnen</b> — ab Bedrohung {from}: ein Schwarm aus {n} kleinen Drohnen (HP {hp}) auf einem Feindplatz, sticht aus der Ferne.',
   'help.bomber':
@@ -229,6 +230,8 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
     '<b>Beschwörer</b> — ab {from}: schießt nicht — legt einen „Bann“ von {ward} auf oder heilt einen Feind +{mend} im Radius {range}. Ihn zuerst treffen.',
   'help.blinker':
     '<b>Flimmerer</b> — ab {from}: springt einmal pro Zug bis {n} Felder durch Wände; Lauerstellung verpasst den Sprung. Einer pro Kampf.',
+  'help.weaver':
+    '<b>Weber</b> — ab {from}: wirft ein Netz von 3 × 3 für {n} deiner Züge; wer seinen Zug darin beginnt, hat −{ap} AP. Einer pro Kampf.',
   'help.h.missions': 'Neue Einsätze',
   'help.scene.defense': 'Verteidigung',
   'help.scene.escort': 'Eskorte',
@@ -236,9 +239,10 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
   'help.scene.sabotage': 'Sabotage',
   'help.scene.courier': 'Kurier des Risses',
   'help.scene.shard': 'Splitter des Risses',
+  'help.scene.relay': 'Relais',
   'help.defenseAfter': ' und ',
   'help.defense':
-    '<b>Verteidigung</b>: ein Generator (HP {hp}, Panzerung {armor}) in der Landezone; Wellen aus {wave} Feinden nach den Feindzügen {after}. Sieg — der Generator steht nach Feindzug {turns}, oder die Wellen sind vorbei und kein Feind ist übrig.',
+    '<b>Verteidigung</b>: ein Generator (HP {hp}, Panzerung {armor}) in der Landezone; Wellen aus {wave} Feinden nach den Feindzügen {after}. Sieg — er steht nach Feindzug {turns}, oder alle Wellen sind besiegt.',
   'help.escort': '<b>Eskorte</b>: Ein unbewaffneter Technomant (HP {hp}) muss lebend den Punkt in der fernen Ecke erreichen.',
   'help.nest':
     '<b>Nest</b> — ab Bedrohung {threat}, höchstens alle {gap} Tage: eine Königin in ihrem Bau. Königin getötet — Sieg, auch wenn Wachen übrig sind.',
@@ -248,6 +252,8 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
     '<b>Kurier des Risses</b> — ab Bedrohung {threat}: Ein Hetzhund mit Rune (HP {hp}, Panzerung {armor}) schießt nicht, rennt ≈ {turns} Züge zum Riss. Getötet — Sieg, entkommen — Niederlage.',
   'help.shard':
     '<b>Splitter des Risses</b> — ab Bedrohung {threat}: aufheben ({ap} AP) und zur Landezone tragen — Sieg. Träger −{carry} AP pro Zug; fällt er, bleibt der Splitter liegen. Mit Flimmerer.',
+  'help.relay':
+    '<b>Relais</b> — ab Bedrohung {threat}: die 3 × 3-Zone in der Kartenmitte {n} Züge in Folge halten — Sieg. Feind in der Zone oder niemand — Zählung von vorn.',
   'help.h.bosses': 'Bosse',
   'help.face.stage': 'Zweite Phase',
   'help.stage': '<b>Zweite Phase</b>: Bei halben HP wird ein Boss wilder; Heilung macht das nicht rückgängig.',
@@ -259,13 +265,13 @@ export const HELP_DE: Dict<typeof HELP_UK> = {
     '<b>{name}</b> — Finale des dritten Ziels: HP {hp}, Panzerung {armor}, Strahl wie der des Wächters und die „Welle der Stimme“ (Reiter Handlung).',
   'help.h.gear': 'Ausrüstung',
   'help.launcher':
-    '<b>{name}</b> (Reiter Arsenal im Labor): Kachel „Geschoss“ oder H — ein Geschoss auf eine kreuzförmige Fläche, {ammo} pro Kampf, auf ein sichtbares Feld bis {range} Felder weit, {ap} AP; trifft auch die Eigenen.',
+    '<b>{name}</b> (Reiter Arsenal im Labor): Kachel „Geschoss“ oder H — kreuzförmige Fläche um ein sichtbares Feld bis {range} Felder weit, {ammo} pro Kampf, {ap} AP; trifft auch die Eigenen.',
   'help.jet':
-    '<b>{name}</b>: Kachel „Strahl“ oder H — Dampf {range} Felder in eine von acht Richtungen, {damage} für alle auf der Linie, {ap} AP; kein anderer Feuermodus.',
+    '<b>{name}</b>: Kachel „Strahl“ oder H — Dampf {range} Felder in eine von acht Richtungen, {damage} für alle auf der Linie, {ap} AP; sonst kein Feuermodus.',
   'help.mods':
     '<b>Module</b> aus der Schmiede — Zielfernrohr, Magazin, Lauf: eins pro Schmiede-Waffe, angebracht im Fenster vor dem Einsatz.',
   'help.armor':
-    '<b>Panzerung</b> — eine pro Kämpfer: leicht +{hp} HP und +{ap} AP, schwer −{heavy} pro Treffer und −{penalty} AP. Porträts auf der Truppkarte zeigen einen Schild mit dem Panzerungswert.',
+    '<b>Panzerung</b> — eine pro Kämpfer: leicht +{hp} HP und +{ap} AP, schwer −{heavy} pro Treffer und −{penalty} AP. Porträt auf der Truppkarte: Schild mit dem Wert.',
   'help.tactics':
     '<b>Taktik</b>: Rauchbombe aus dem Kessel (D) — eine kreuzförmige Wolke für {turns} Züge, niemand sieht hindurch; Störsender der Schmiede (J) — Golems und Drohnen im Radius {radius} setzen einen Zug aus.',
 

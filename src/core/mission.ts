@@ -884,8 +884,8 @@ function addShard(state: GameState): void {
 // RELAY_NEED ходів ворогів поспіль; після RELAY_WAVE_AFTER-го ходу ворогів — ⚑, на початку наступного — RELAY_WAVE ворог
 // (waveRule: без Ткача й інших SOLO_KINDS). Зону ворогів задано до хвилі: waveRule читає її в мить створення.
 export const RELAY_NEED = 3;
-const RELAY_WAVE = 1;
-const RELAY_WAVE_AFTER = 2;
+export const RELAY_WAVE = 1;
+export const RELAY_WAVE_AFTER = 2;
 const RELAY_SALT = 0x5c71_0e2b;
 function addRelay(state: GameState, region: RegionId, seed: number, aliens: number, threat: number): void {
   const center = shardStart(state);

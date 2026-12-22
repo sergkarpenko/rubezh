@@ -205,5 +205,6 @@ const BEYOND_5: string[] = [
   '.....#.......~......',
 ];
 const MAPS_200 = '963eadef';
-const SORTIES_3: string[] = ['071daedb', '62ed1047', '28d0a222'];
-const FINALE = '56298294';
+// п70.3 (Т.668, ADR-0333): друга й третя вилазки й фінал — загроза з 24, у пулі Ткач
+const SORTIES_3: string[] = ['071daedb', 'c9ea370f', '561856c1'];
+const FINALE = '2cad36ea';

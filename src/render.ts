@@ -77,6 +77,8 @@ export {
   COURIER_COLOR,
   drawCourierRift,
   drawShardOnCell,
+  drawRelayZone,
+  drawWeb,
   JAM_COLOR,
   JAM_ALT,
   drawJammedMark,

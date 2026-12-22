@@ -1,8 +1,8 @@
 // src/core/weaver-relay.test.ts
 // п70.2 (Т.667; ADR-0333, рішення власника «Як радиш · фаза»): ядро Фази 70 — ворог «Ткач» (тенета 3 × 3 на 2 ходи загону,
 // −4 AP тому, хто починає в них хід; один на бій, пул із загрози 24) і інцидент «Ретранслятор» (із загрози 22: зона 3 × 3
-// посеред мапи, 3 ходи поспіль). Гравцеві ще не видно — прапорці WEAVER_IN_PLAY і RELAY_IN_PLAY вимкнено до п70.3; тести
-// вмикають їх параметром.
+// посеред мапи, 3 ходи поспіль). Прапорці WEAVER_IN_PLAY і RELAY_IN_PLAY увімкнено з п70.3 (Т.668); склад і появу без
+// новинок тести порівнюють параметром false.
 
 import { aiStep } from './ai';
 import { DemoSteps, alienPatrol, autoBattle, botTurn } from './ai-bot';
@@ -69,22 +69,22 @@ describe('п70.2: «Ткач» — тип і склад боїв', () => {
     expect([WEB_CAST_AP, WEB_RANGE, WEB_TURNS, WEB_AP]).toEqual([4, 8, 2, 4]);
     expect(ENEMY_ORDER.at(-1)).toBe('weaver');
     expect(SOLO_KINDS).toContain('weaver');
-    expect(WEAVER_IN_PLAY).toBe(false); // вмикає п70.3
+    expect(WEAVER_IN_PLAY).toBe(true); // п70.3
   });
 
-  it('прапорець вимкнено — на жодній загрозі Ткача немає; увімкнено — нижче 24 склад той самий', () => {
+  it('без прапорця — на жодній загрозі Ткача немає; з ним (типово) — нижче 24 склад той самий', () => {
     for (let t = 0; t <= 100; t++) {
-      expect(kindsForThreat(t)).not.toContain('weaver');
-      expect(beyondKinds(t)).not.toContain('weaver');
-      expect(kindsForThreat(t, true, true).includes('weaver')).toBe(t >= 24);
-      expect(beyondKinds(t, true, true).includes('weaver')).toBe(t >= 24);
+      expect(kindsForThreat(t, true, false)).not.toContain('weaver');
+      expect(beyondKinds(t, true, false)).not.toContain('weaver');
+      expect(kindsForThreat(t).includes('weaver')).toBe(t >= 24);
+      expect(beyondKinds(t).includes('weaver')).toBe(t >= 24);
       // решта переліку — у тому самому порядку: індекс типу (кидок складу) не зсувається
-      expect(kindsForThreat(t, true, true).filter((k) => k !== 'weaver')).toEqual(kindsForThreat(t));
-      expect(beyondKinds(t, true, true).filter((k) => k !== 'weaver')).toEqual(beyondKinds(t));
+      expect(kindsForThreat(t).filter((k) => k !== 'weaver')).toEqual(kindsForThreat(t, true, false));
+      expect(beyondKinds(t).filter((k) => k !== 'weaver')).toEqual(beyondKinds(t, true, false));
     }
     for (let seed = 0; seed < 50; seed++) {
-      expect(enemyMix(kindsForThreat(23, true, true), 6, seed)).toEqual(enemyMix(kindsForThreat(23), 6, seed));
-      expect(gateMix(beyondKinds(23, true, true), seed, 9)).toEqual(gateMix(beyondKinds(23), seed, 9));
+      expect(enemyMix(kindsForThreat(23), 6, seed)).toEqual(enemyMix(kindsForThreat(23, true, false), 6, seed));
+      expect(gateMix(beyondKinds(23), seed, 9)).toEqual(gateMix(beyondKinds(23, true, false), seed, 9));
     }
   });
 
@@ -234,12 +234,12 @@ describe('п70.2: тенета Ткача', () => {
 });
 
 describe('п70.2: «Ретранслятор» — поява', () => {
-  it('дев’ятий тип, поріг 22, у кампанії вимкнено до п70.3', () => {
+  it('дев’ятий тип, поріг 22, у кампанії — з п70.3', () => {
     expect(INCIDENT_TYPES).toHaveLength(9);
     expect(INCIDENT_TYPES.at(-1)).toBe('ретранслятор');
     expect(RELAY_THREAT).toBe(22);
-    expect(RELAY_IN_PLAY).toBe(false);
-    expect([relayAllowed(60), relayAllowed(21, true), relayAllowed(22, true)]).toEqual([false, false, true]);
+    expect(RELAY_IN_PLAY).toBe(true);
+    expect([relayAllowed(60, false), relayAllowed(21), relayAllowed(22)]).toEqual([false, false, true]);
   });
 
   it('дозвіл не зсуває кидків: поява, район, клітинка й парний — ті самі; «Ретранслятор» — лише одиночний', () => {
@@ -275,9 +275,9 @@ describe('п70.2: «Ретранслятор» — поява', () => {
     };
     const has = (log: GeoEvent[]): boolean => log.some((e) => e.type === 'incident_spawned' && e.incident === 'ретранслятор');
     expect(run(21, true)).toEqual(run(21, false));
-    for (const threat of [22, 60, 100]) expect(run(threat)).toEqual(run(threat, false));
-    expect(has(run(100))).toBe(false);
-    expect(has(run(22, true))).toBe(true);
+    for (const threat of [22, 60, 100]) expect(run(threat)).toEqual(run(threat, true));
+    expect(has(run(100, false))).toBe(false);
+    expect(has(run(22))).toBe(true);
   });
 
   it('сейв з інцидентом «Ретранслятора» читається, тип зберігається', () => {

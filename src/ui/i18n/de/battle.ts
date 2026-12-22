@@ -156,6 +156,7 @@ export const BATTLE_DE: Dict<typeof BATTLE_UK> = {
     'Der Strahl trifft jeden Kämpfer auf der Linie · Welle der Stimme alle {n} Züge: −{dmg} an alle, die er sieht, in Raserei jeden Zug',
   'em.anchor': 'Unbeweglich, schießt nicht · ruft alle {every} Züge einen Dämon ({called} von {max})',
   'em.blinker': 'Springt bis {n} Felder durch Wände · Lauerstellung verpasst den Sprung',
+  'em.weaver': 'Netz von 3 × 3 für {n} Züge · wer seinen Zug darin beginnt, hat −{ap} AP',
   'em.caster': 'Schießt nicht · Bann {ward} und Heilung +{mend} für Verbündete im Umkreis von {range} Feldern',
   'em.damage': 'Schaden {min}–{max}',
   'em.melee': ' · aus nächster Nähe',
