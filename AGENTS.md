@@ -185,7 +185,7 @@ gh api 'repos/sergkarpenko/rubezh/issues?state=open&per_page=100' --jq '.[] | se
 # Крок 3: Реалізація — та сама сесія (ADR-0100)
 # - Код і тести; аудит — після відкриття PR (див. крок 3 завершення сесії)
 
-# Крок 4: Перевірки перед пушем (той самий перелік, що в CLAUDE.md)
+# Крок 4: Перевірки перед пушем (той самий перелік — у CLAUDE.md)
 # Повний npm test — хук pre-commit на коміті рівня full (ADR-0259, ADR-0294); вручну — лише прицільно npx vitest run <файл>
 npx tsc --noEmit                            # типи разом з тестами (ADR-0076): vitest типів не перевіряє
 npx tsc --noEmit -p tsconfig.core.json      # ядро без DOM (ADR-0002, ADR-0079)
@@ -195,14 +195,15 @@ npm run lint && npm run format:check && npm run knip   # лінт з прави�
 # Сценарій приймання в браузері (ADR-0080) — зміни UI і вводу; не паралельно з vitest.
 # Без браузера Playwright: E2E_CHROME=/шлях/до/chrome npm run test:e2e
 npm run test:e2e
+node scripts/agents-docs-check.mjs          # після правки docs/agents/
 # typedoc (npm run docs, ADR-0016) — крок джоби test у CI; exact-байти перевіряє хук pre-commit — окремо не запускати
 ```
 
 ### 3. Завершення сесії (ADR-0028: гілка + PR, merge в main)
 
 ```bash
-# Крок 0: Гілка — не main. У потоці проєкту claude.ai гілку claude/project-thread-… дає середовище,
-# пуш — лише в неї; в іншому середовищі — git checkout -b <тип>/<крок>-<суть> origin/main
+# Крок 0: Гілка — один раз на початку сесії, не main. У потоці проєкту claude.ai гілку claude/project-thread-…
+# дає середовище, пуш — лише в неї; в іншому середовищі — git checkout -b <тип>/<крок>-<суть> origin/main
 
 # Крок 1: Зробити коміт (тести — хук pre-commit, ADR-0259)
 git add <файли>   # лише явними шляхами, не `git add .`
