@@ -38,11 +38,12 @@ import {
 } from '../core/incidents';
 import { TRUST_INCIDENT_LOST, type RegionId } from '../core/regions';
 import { INCIDENT_SLUG } from './incidents-panel';
-import { OP_SLUG, OP_VIEW, battleKindLabel } from './battle-op';
+import { OP_SLUG, OP_VIEW, battleKindLabel, battleKindScene } from './battle-op';
+import { missionSceneUrl, type MissionSceneId } from './mission-scene';
 import { t } from './i18n';
 import { errorText, ruleUiText } from './rule-text';
 import { COMBAT_UK } from './i18n/uk/combat';
-import { callsignText, clockText, probeKindText, rankText, soldierNameText, unitNameText, weaponNameText } from './core-names';
+import { callsignText, probeKindText, rankText, soldierNameText, unitNameText, weaponNameText } from './core-names';
 import { pathLabelScale, unitFigure, type LabelArea } from '../core/render-core';
 import { squadSize } from '../core/research';
 import { awardTrophies } from '../core/research';
@@ -1107,18 +1108,33 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const chip = el('bctx-relay');
     const relay = objectiveOf(st, 'relay');
     chip.classList.toggle('hidden', relay === undefined);
-    el('bctx').classList.toggle('relay', relay !== undefined);
     if (relay !== undefined) chip.textContent = '⇄ ' + t('ctx.relay', { n: relayHeld(relay.held), need: relay.need });
+  }
+
+  // ADR-0335 п. 7 (#1158): мініатюра місії перед назвою; кадр бою картинку не перестворює
+  function renderMissionThumb(scene: MissionSceneId | null): void {
+    const kind = el('bctx-kind');
+    const url = scene === null ? null : missionSceneUrl(scene);
+    const old = kind.parentElement!.querySelector<HTMLImageElement>('.bctx-scene');
+    if (url === null) {
+      old?.remove();
+      return;
+    }
+    if (old?.getAttribute('src') === url) return;
+    const img = old ?? document.createElement('img');
+    img.className = 'bctx-scene';
+    img.alt = '';
+    img.src = url;
+    if (old === null) kind.before(img);
   }
 
   // ADR-0027 (П6.3): DOM навколо поля — плашка ходу, контекст-стрічка, смуга загону, меню на ворогові
   function renderBattleChrome(mission: Mission): void {
     renderTurnPlate();
-    // ADR-0027 (П6.3): контекст-стрічка бою — тип місії, заморожений час,
-    // чий хід (активний юніт HP/AP — з Т.130 у картках смуги загону). Час геосцени стоїть (ADR-0026: місія
-    // не переривається) — показуємо його як «заморожено».
+    // ADR-0027 (П6.3), ADR-0335 п. 7: контекст-стрічка бою — мініатюра й назва місії, чий хід (активний юніт HP/AP —
+    // з Т.130 у картках смуги загону). Часу геосцени тут немає: у бою він стоїть (ADR-0026).
     el('bctx-kind').textContent = battleKindLabel(mission.briefing); // п53.10 (Т.512): таблиця OP_VIEW
-    el('bctx-time').textContent = t('ctx.frozen', { clock: clockText(deps.getParty().geo) });
+    renderMissionThumb(battleKindScene(mission.briefing));
     // Т.33: поки плашка ходу демонів на екрані — хід ще їхній (стан ядра вже передав хід загону)
     el('bctx-turn').textContent =
       plate?.acting === true

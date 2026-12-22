@@ -87,9 +87,10 @@ export const GEO_DE: Dict<typeof GEO_UK> = {
   'incident.courier': 'Kurier des Risses',
   'incident.shard': 'Splitter des Risses', // п63.2 (ADR-0323 п. 6)
   'incident.relay': 'Relais', // п70.2 (ADR-0333 п. 6)
-  'incidentWord.rescue': 'Zivilistenrettung',
+  // \u00AD — м'який перенос: у вузькій плашці стрічки бою слово ламається на межі частин (#1158)
+  'incidentWord.rescue': 'Zivilisten\u00ADrettung',
   'incidentWord.anchor': 'Anker des Risses',
-  'incidentWord.defense': 'Generatorverteidigung',
+  'incidentWord.defense': 'Generator\u00ADverteidigung',
   'incidentWord.escort': 'Technomanten-Eskorte',
   'incidentWord.nest': 'Nest des Risses',
   'incidentWord.sabotage': 'Sabotage',

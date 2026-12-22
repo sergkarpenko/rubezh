@@ -32,6 +32,7 @@ import {
 } from '../core/render-core';
 import { RELAY_COLOR, WEB_COLOR } from '../render-units';
 import { BCELL } from './grid';
+import { missionSceneUrl } from './mission-scene';
 import {
   battleDemons,
   campaignBanner,
@@ -70,7 +71,6 @@ function setupDom(): void {
     <section id="battle-panel">
       <div id="bctx">
         <span><b id="bctx-kind">—</b></span>
-        <span><b id="bctx-time">—</b></span>
         <span><b id="bctx-turn">—</b></span>
         <span id="bctx-relay" class="hidden"></span>
       </div>
@@ -278,6 +278,19 @@ describe('battle: флоу місії (запуск/закриття/завер�
     f.battle.renderBattle();
     expect(document.getElementById('bctx-kind')!.textContent).toBe(f.ui.mission!.briefing.kind);
     expect(document.getElementById('bctx-turn')!.textContent).toContain('хід 1');
+    // ADR-0335 п. 7 (#1158): мініатюра перед назвою — одна, наступний кадр її не перестворює; у штурму бази її немає
+    const thumbs = (): Element[] => [...document.querySelectorAll('#bctx .bctx-scene')];
+    const [thumb] = thumbs();
+    expect(thumb.getAttribute('src')).toBe(missionSceneUrl('probe-scout'));
+    expect(thumb.nextElementSibling!.id).toBe('bctx-kind');
+    f.battle.renderBattle();
+    expect(thumbs()).toEqual([thumb]);
+    f.ui.mission!.briefing.incident = 'оборона';
+    f.battle.renderBattle();
+    expect(thumbs().map((i) => i.getAttribute('src'))).toEqual([missionSceneUrl('inc-defense')]);
+    f.ui.mission!.briefing.op = 'штурм';
+    f.battle.renderBattle();
+    expect(thumbs()).toEqual([]);
     // Т.130: смуга загону — картка на кожного бійця, без вибору — жодна не вибрана
     expect(document.querySelectorAll('#bsquad .sq-card')).toHaveLength(f.ui.mission!.state.units.filter((u) => u.side === 'player').length);
     expect(document.querySelectorAll('#bsquad .sq-card.sel')).toHaveLength(0);
@@ -1967,7 +1980,6 @@ describe('п23.6: місія інциденту — запуск і заверш
     f.battle.renderBattle();
     const chip = document.getElementById('bctx-relay')!;
     expect(chip.classList.contains('hidden')).toBe(false);
-    expect(document.getElementById('bctx')!.classList.contains('relay')).toBe(true);
     expect(chip.textContent).toBe("⇄ Зв'язок 0 / 3");
     objectiveOf(f.ui.mission!.state, 'relay')!.held = 2;
     f.battle.renderBattle();
@@ -1976,7 +1988,6 @@ describe('п23.6: місія інциденту — запуск і заверш
     g.battle.launchIncident('incident1');
     g.battle.renderBattle();
     expect(document.getElementById('bctx-relay')!.classList.contains('hidden')).toBe(true);
-    expect(document.getElementById('bctx')!.classList.contains('relay')).toBe(false);
   });
 
   it('п70.3 (аудит PR #1147): канва бою малює зону й тенета; тенета з кидком у черзі — ні; спалах зони — у черзі', () => {

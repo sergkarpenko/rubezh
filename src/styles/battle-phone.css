@@ -476,10 +476,18 @@ button.research.step-target {
   }
 }
 
-/* п70.3 (Т.668, ADR-0333 п. 6): на телефоні плашка зв'язку «Ретранслятора» — на місці «Часу» (у бою він стоїть), щоб стрічка
-   бою не виросла: у низькому альбомі запас < 1 px (гейт п38.4) */
-@media (max-width: 760px) {
-  #layout.in-battle #bctx.relay > .chip:nth-child(2) {
-    display: none;
+/* ADR-0335 п. 7 (#1158): телефон у портреті — «Журнал», «Меню» і «?» стрічки бою окремим рядом під плашками: поруч із коротшими
+   плашками (без «Часу») ряд розривався б залежно від назви місії й чийого ходу */
+@media (max-width: 599px) and (orientation: portrait) {
+  #layout.in-battle #bctx {
+    row-gap: 4px;
+  }
+  #layout.in-battle #bctx::after {
+    content: '';
+    order: 1;
+    flex: 0 0 100%;
+  }
+  #layout.in-battle #bctx > button {
+    order: 2;
   }
 }

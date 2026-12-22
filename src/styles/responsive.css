@@ -345,6 +345,11 @@
     flex-direction: column;
     align-items: stretch;
   }
+  #layout.in-battle .bctx-scene {
+    width: 60px; /* «Technomanten-Eskorte» — у колонці 200 px (1366 × 768) */
+    height: 34px;
+    margin: 0;
+  }
   #layout.in-battle #bsquad {
     grid-column: 2;
     grid-row: 2; /* Т.130: картки загону — під стрічкою бою, на місці плашки «Юніт» */
