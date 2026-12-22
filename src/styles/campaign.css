@@ -19,8 +19,7 @@
 .end-scene {
   margin-top: auto;
 }
-#campaign-victory > button:last-child,
-#campaign-defeat > button:last-child {
+.end-actions {
   margin-bottom: auto;
 }
 /* п71.2 (Т.675, ADR-0335 п. 6): сцена над текстом — стискається до вільного місця, не нижче 72 px; до 700 px заввишки —
@@ -54,6 +53,75 @@
     margin-top: auto;
   }
 }
+/* #1174: сцена не вміщується й найнижчою — її немає (клас ставить fitEndScene, src/ui/campaign-panel.ts), решта — по центру */
+.end-scene.no-room {
+  display: none;
+}
+#campaign-victory > .end-scene.no-room + h2,
+#campaign-defeat > .end-scene.no-room + h2 {
+  margin-top: auto;
+}
+/* #1174 (вибір власника): кнопки — плитки, як у вікні «Меню»: великий значок над словами, три в ряд; на вікні вужчому за
+   360 px — дві (довге німецьке слово не вміщується) */
+.end-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  width: min(100% - 16px, 534px);
+  margin-top: 12px;
+}
+.end-actions button {
+  box-sizing: border-box;
+  display: flex;
+  flex: 0 0 calc((100% - 16px) / 3);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 90px;
+  padding: 8px 2px;
+  font-size: 13px;
+  line-height: 1.2;
+}
+.end-actions button svg.btn-icon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin-right: 0;
+}
+@media (max-width: 374px) {
+  .end-actions button {
+    font-size: 12px;
+  }
+}
+@media (max-width: 359px) {
+  .end-actions button {
+    flex-basis: calc((100% - 8px) / 2);
+    min-height: 76px;
+  }
+}
+@media (max-height: 500px) {
+  .end-actions button {
+    min-height: 64px;
+  }
+  .end-actions button svg.btn-icon {
+    width: 26px;
+    height: 26px;
+  }
+}
+@media (min-width: 700px) and (min-height: 700px) {
+  .end-actions button {
+    min-height: 110px;
+    font-size: 15px;
+  }
+  .end-actions button svg.btn-icon {
+    width: 44px;
+    height: 44px;
+  }
+}
 #campaign-victory .panel {
   max-width: 400px;
   text-align: center;
@@ -75,9 +143,6 @@
   background: linear-gradient(180deg, #1d4a2c 0%, #10291a 100%);
   border-color: #7fe2a0;
   color: #9ff0bb;
-  padding: 12px 24px;
-  font-size: 16px;
-  margin-top: 16px;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.12),
     0 2px 4px rgba(0, 0, 0, 0.45);
@@ -166,9 +231,6 @@
   background: linear-gradient(180deg, #4a1d24 0%, #290f14 100%);
   border-color: #ff9c9c;
   color: #ffc4c4;
-  padding: 12px 24px;
-  font-size: 16px;
-  margin-top: 16px;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.12),
     0 2px 4px rgba(0, 0, 0, 0.45);

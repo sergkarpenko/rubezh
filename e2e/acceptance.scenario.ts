@@ -1804,6 +1804,8 @@ const t61Look = (page: Page, id: string) =>
     return {
       top: r.top,
       bottom: r.bottom,
+      left: r.left,
+      right: r.right,
       h: r.height,
       w: r.width,
       onTop: hit !== null && el.contains(hit),
@@ -1906,7 +1908,7 @@ test('Т.61: екран перемоги і рядок-пояснення ста
   bad.state.story.seen.push('doctrine');
   bad.state.story.queue.push({ card: 'doctrine', choice: true });
 
-  await test.step('екран перемоги: три кнопки видно в межах вікна, одна під одною', async () => {
+  await test.step('екран перемоги: три кнопки видно в межах вікна, без накладань', async () => {
     await page.evaluate((s) => localStorage.setItem('rubezh.save.1', s), JSON.stringify(won));
     await page.locator('#btn-load-1').click();
     await expect(page.locator('#campaign-victory')).toBeVisible();
@@ -1927,7 +1929,10 @@ test('Т.61: екран перемоги і рядок-пояснення ста
         expect(b.w, label + ': кнопка вужча за 44 px').toBeGreaterThanOrEqual(44);
       }
       for (let i = 1; i < boxes.length; i++)
-        expect(boxes[i]!.top, label + ': кнопки накладаються').toBeGreaterThanOrEqual(boxes[i - 1]!.bottom);
+        expect(
+          boxes[i]!.top >= boxes[i - 1]!.bottom || boxes[i]!.left >= boxes[i - 1]!.right,
+          label + ': кнопки накладаються' // #1174: плитки — одна за одною в ряд чи під попередньою
+        ).toBe(true);
     }
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.locator('#btn-victory-exit').click(); // одразу після завантаження незбережених дій немає
