@@ -129,7 +129,7 @@
 - `codecov/patch` на коміті лише з документів може висіти `in_progress` — чекати не довше ≈ 10 хв після зелених `test` і `e2e`, далі `gh api -X POST repos/sergkarpenko/rubezh/actions/runs/<id>/rerun` прогону `ci`.
 - Перевірка `main` без клону: `git ls-remote https://github.com/sergkarpenko/rubezh.git refs/heads/main`.
 
-## Аудит кроку (ADR-0094, ADR-0262, ADR-0302, ADR-0336)
+## Аудит кроку (ADR-0094, ADR-0262, ADR-0302, ADR-0336, ADR-0338)
 
 Незалежний читач ловить те, що проходить крізь чеки і самоперевірку автора. Аудит — умова мержу класу `auto`; власник лишив його на кожному кроці (14.11.2026); з Т.181 — крім легкої зміни (ADR-0146).
 
