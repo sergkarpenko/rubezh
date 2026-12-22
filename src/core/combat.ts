@@ -1442,7 +1442,7 @@ export function castWard(state: GameState, casterId: string, targetId: string): 
 }
 
 // п70.2 (ADR-0333 п. 9): чи може Ткач кинути тенета з центром center — мапа, WEB_RANGE, лінія вогню. Клітинки — квадрат
-// 3 × 3 без стін і клітинок поза мапою (як хмара шашки).
+// 3 × 3 без стін і клітинок поза мапою (як хмара шашки); центр може бути стіною, як у гранати, — малювати за `cells`.
 export function canWeb(state: GameState, u: Unit, center: Vec2): boolean {
   return isInside(state.map, center) && distance(u.pos, center) <= WEB_RANGE && hasLineOfSight(state, u.pos, center, u.side);
 }

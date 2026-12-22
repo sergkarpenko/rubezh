@@ -696,7 +696,7 @@ function soldierStep(
     const r = shardStep(state, u, enemies.length > 0);
     if (r !== null) return r;
   }
-  if (enemies.length === 0 && !u.turret) {
+  if (enemies.length === 0 && !u.turret && !hunkered(state, u, tactics)) {
     const r = relayStep(state, u);
     if (r !== null) return r;
   }

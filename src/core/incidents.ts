@@ -189,7 +189,7 @@ export function relayAllowed(threat: number, on = RELAY_IN_PLAY): boolean {
 // п33.4: sabotage — «Диверсія» дозволена; парний інцидент «Диверсією» не буває (як і «Гніздом»).
 // п51.2: courier — «Кур'єр Розриву» дозволений; парним теж не буває.
 // п63.2: shard — «Уламок Розриву» дозволений; парним теж не буває.
-// п70.2: relay — «Ретранслятор» дозволений; парним теж не буває.
+// п70.2: relay — «Ретранслятор» дозволений; у парі не буває ні другим, ні першим (ADR-0333, EARS 17).
 export function rollIncident(
   seed: number,
   day: number,
@@ -215,6 +215,7 @@ export function rollIncident(
     ...(relay ? (['ретранслятор'] as const) : []),
   ];
   const first = rollOne(rng, open, types);
+  if (first.type === 'ретранслятор') return first; // ADR-0333, EARS 17: лише одиночним (кидки пари — останні, інших не зсунуть)
   const rest = open.filter((id) => id !== first.region);
   if (!pair || rest.length === 0 || rng() >= PAIR_CHANCE) return first;
   return { ...first, second: rollOne(rng, rest, base) };

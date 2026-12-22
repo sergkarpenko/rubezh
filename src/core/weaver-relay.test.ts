@@ -45,6 +45,7 @@ import {
   makeGenerator,
   makeSoldier,
   missionOutcome,
+  reachable,
   waveRule,
   type Mission,
 } from './mission';
@@ -182,7 +183,8 @@ describe('п70.2: тенета Ткача', () => {
       ],
       { x: 10, y: 11 }
     );
-    s.units.push(civ, gen);
+    const fallen = Object.assign(makeUnit({ id: 's9', side: 'player', pos: { x: 10, y: 6 } }), { alive: false, hp: 0 });
+    s.units.push(civ, gen, fallen);
     castWeb(s, w.id, { x: 10, y: 5 });
     kill([w]);
     const gaps = (): number[] => [f[0], f[1], civ].map((u) => u.maxAp - u.ap);
@@ -206,6 +208,7 @@ describe('п70.2: тенета Ткача', () => {
     expect(types(s, at)).toEqual(['web_end', 'turn']);
     endTurn(s);
     expect(gaps()).toEqual([0, 0, 0]);
+    expect(s.log.filter((e) => e.type === 'web_caught')).toHaveLength(4); // лише на початку ходу загону
   });
 
   it('AP не нижче 0; ворогам тенета не шкодять; після зникнення Ткач кидає знову', () => {
@@ -239,9 +242,10 @@ describe('п70.2: «Ретранслятор» — поява', () => {
     expect([relayAllowed(60), relayAllowed(21, true), relayAllowed(22, true)]).toEqual([false, false, true]);
   });
 
-  it('дозвіл не зсуває кидків: поява, район, клітинка й парний — ті самі; парним не буває', () => {
+  it('дозвіл не зсуває кидків: поява, район, клітинка й парний — ті самі; «Ретранслятор» — лише одиночний', () => {
     const regions = createRegions();
     let changed = 0;
+    let alone = 0;
     for (let day = 2; day < 400; day++) {
       const a = rollIncident(31, day, regions, true, true, true, true, true);
       const b = rollIncident(31, day, regions, true, true, true, true, true, true);
@@ -251,10 +255,12 @@ describe('п70.2: «Ретранслятор» — поява', () => {
         continue;
       }
       expect(b).toMatchObject({ region: a.region, pos: a.pos });
-      expect(b?.second).toEqual(a.second);
+      expect(b?.second).toEqual(b?.type === 'ретранслятор' ? undefined : a.second);
+      if (b?.type === 'ретранслятор' && a.second !== undefined) alone++;
       if (b?.type === 'ретранслятор') changed++;
     }
     expect(changed).toBeGreaterThan(0);
+    expect(alone).toBeGreaterThan(0); // EARS 17: доба з парою дає «Ретранслятор» самим
   });
 
   it('incidentsTick: вимкнено чи нижче 22 — байт-у-байт; від 22 з прапорцем — з’являється', () => {
@@ -325,6 +331,7 @@ describe('п70.2: бій «Ретранслятора»', () => {
           const k = c.x + ',' + c.y;
           expect(m.state.map.blocked.has(k) || m.state.map.low?.has(k) || m.state.map.water?.has(k) || false).toBe(false);
         }
+        for (const c of zone) expect(reachable(m.state.map, { x: 2, y: 2 }, [c])).toBe(true);
         expect(m.state.enemyZone).toEqual(zone);
         expect(alienPatrol(m.state)).toEqual(zone);
         expect(m.briefing).toMatchObject({ incident: 'ретранслятор', aliens: foes(m.state).length });
@@ -369,6 +376,9 @@ describe('п70.2: бій «Ретранслятора»', () => {
     f.pos = { ...relay(s).zone[1] };
     round(s);
     expect(relay(s).held).toBe(0); // полеглий боєць зони не тримає
+    s.units.push(Object.assign(makeCivilian(0), { pos: { ...relay(s).zone[1] } }), makeGenerator(relay(s).zone[0]));
+    round(s);
+    expect(relay(s).held).toBe(0); // цивільний і генератор — не бійці
   });
 
   it('вороги вбиті — бій триває; загін загинув — поразка; вийшов — евакуйовано', () => {
@@ -421,7 +431,31 @@ describe('п70.2: бій «Ретранслятора»', () => {
       expect(missionOutcome(s)).toBe('перемога');
       expect(s.units.filter((u) => u.pos.x === zone[0].x && u.pos.y === zone[0].y)).toHaveLength(1);
       expect(types(s)).not.toContain('relay_lost');
+      for (const u of s.units) expect(Math.min(...zone.map((z) => cheb(z, u.pos))), u.id).toBeLessThanOrEqual(2);
+      expect(s.units.filter((u) => zone.some((z) => cheb(z, u.pos) === 0)).length).toBeLessThan(s.units.length);
+      const at = s.log.map((e) => e.type).lastIndexOf('overwatch');
+      expect(at).toBeGreaterThan(-1);
+      const last = s.log
+        .slice(0, at)
+        .map((e) => e.type)
+        .lastIndexOf('turn');
+      expect(types(s, last).filter((t) => t === 'overwatch')).toHaveLength(s.units.length); // останній хід — усі в дозорі
     }
+  });
+
+  it('боєць у куті зони без нікого в центрі переходить у центр; той, хто поруч, до зони не йде', () => {
+    const s = relayMission(3, 'east').state;
+    const { zone } = relay(s);
+    const mate = fighter(s, 's2'); // ходить першим: у зоні вже є свій
+    s.units = [mate, fighter(s)];
+    fighter(s).pos = { ...zone.at(-1)! };
+    const ring = [-3, -2, 2, 3].flatMap((dy) => [-2, 0, 2].map((dx) => ({ x: zone[0].x + dx, y: zone[0].y + dy })));
+    mate.pos = ring.find((c) => reachable(s.map, { x: 2, y: 2 }, [c]))!;
+    const from = { ...mate.pos };
+    botTurn(s);
+    expect(mate.pos).toEqual(from);
+    expect(fighter(s).pos).toEqual(zone[0]);
+    expect(fighter(s).overwatch).toBe(true);
   });
 
   it('невидимий привид у куті зони бота не заводить у тупик: з центра його видно', () => {
