@@ -461,6 +461,7 @@ export function quietFx(a: Anim): Anim {
   if (a.kind === 'move' || a.kind === 'death') return { ...a, still: true }; // п58.4 (ADR-0307): без погойдування й падіння
   if (a.kind === 'dnum' && a.miss === true) return calmAnim(a); // аудит PR #810: «промах» — на місці
   if (a.kind === 'gtrail' && a.fly !== undefined) return { ...a, still: true }; // п59.4: без польоту — значок у кінці
+  if (a.kind === 'web') return calmAnim(a); // п70.3: тенета — без нитки й росту
   if (a.kind === 'gfx') return calmAnim(a); // п59.4: спалах і кільця на місці, без розльоту
   return a;
 }
@@ -643,7 +644,7 @@ export function makeJamAnim(at: Vec2, radius: number, targets: readonly Vec2[]):
 export interface WebAnim extends CalmFlag {
   kind: 'web';
   phase: 'cast' | 'caught' | 'end';
-  by?: string; // cast: чиї тенета — статичну сітку поле показує після кадру (pendingWebs)
+  by?: string; // cast: чиї тенета — статичну сітку поле показує після кадру (shownWebs)
   from?: Vec2;
   cells: Vec2[];
   dur: number;
@@ -661,9 +662,12 @@ export function makeWebAnim(phase: WebAnim['phase'], cells: readonly Vec2[], cas
     start: null,
   };
 }
-// Чиї тенета ще не кинуто на екрані: кадр кидка в черзі (патерн pendingHp, Т.218)
-export function pendingWebs(queue: readonly Anim[]): Set<string> {
-  return new Set(queue.flatMap((a) => (a.kind === 'web' && a.phase === 'cast' && a.by !== undefined ? [a.by] : [])));
+// Сітки, які поле малює статично (патерн pendingDeathStarts): тенета ядра, крім тих, чий кадр кидка ще в черзі, і ті, що
+// вже скінчились у ядрі, а кадр зникнення ще чекає (активний, перший у черзі, малює їх сам) — інакше сітка блимала б
+export function shownWebs(webs: readonly { by: string; cells: readonly Vec2[] }[], queue: readonly Anim[]): (readonly Vec2[])[] {
+  const casting = new Set(queue.flatMap((a) => (a.kind === 'web' && a.phase === 'cast' ? [a.by] : [])));
+  const ending = queue.flatMap((a, i) => (i > 0 && a.kind === 'web' && a.phase === 'end' ? [a.cells] : []));
+  return [...webs.filter((w) => !casting.has(w.by)).map((w) => w.cells), ...ending];
 }
 
 // п70.3 (ADR-0333 п. 14): зона «Ретранслятора» спалахує — рахунок зв'язку зріс чи (lost) зірвано
@@ -1693,7 +1697,10 @@ export function animsFromEvents(
     }
     if (e.type === 'web_caught') {
       const u = byId.get(e.unitId);
-      if (u !== undefined) anims.push(makeWebAnim('caught', [posAt(u, i)]));
+      // хто застряг того самого ходу — одним кадром, а не по черзі (аудит PR #1147)
+      const last = anims.at(-1);
+      if (u !== undefined && events[i - 1]?.type === 'web_caught' && last?.kind === 'web') last.cells.push({ ...posAt(u, i) });
+      else if (u !== undefined) anims.push(makeWebAnim('caught', [posAt(u, i)]));
       i++;
       continue;
     }

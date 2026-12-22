@@ -3,17 +3,19 @@
 // п70.3 (Т.668; ADR-0333, картка власника п70.3): інтерфейс і тексти «Ткача» й «Ретранслятора» — імена, брифінг, картка
 // ворога, мета в «Операціях», журнал, напис перемоги, «Як грати», тенета й зона на полі та їхні кадри.
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WEB_AP, WEB_TURNS, type GameEvent, type Vec2 } from '../core/combat';
 import { ENEMY_KINDS, ENEMY_NAMES, makeEnemy } from '../core/enemies';
 import { createGeoGame } from '../core/geo';
 import { RELAY_THREAT, type IncidentsState } from '../core/incidents';
 import { RELAY_NEED, createIncidentMission, makeSoldier, type Mission } from '../core/mission';
 import { objectiveOf } from '../core/objective';
-import { animsFromEvents, makeWebAnim, pendingWebs } from '../core/render-core';
-import { INCIDENT_COLORS, drawRelayZone, drawWeb } from '../render';
+import { animsFromEvents, makeWebAnim, quietFx, shownWebs, type Anim } from '../core/render-core';
+import { INCIDENT_COLORS, drawIncidentSprite, drawRelayZone, drawWeb } from '../render';
 import { drawAnimFrame } from '../render-fx';
 import { RELAY_COLOR } from '../render-units';
+import { battleSounds } from './audio';
+import { AutoBattleDriver } from './auto-battle';
 import { INCIDENT_WIN, briefingLines } from './battle';
 import { enemyMenuHtml, enemyMenuView } from './enemy-menu';
 import { battleEventText } from './journal';
@@ -143,8 +145,25 @@ describe('п70.3: тенета й зона на полі', () => {
     const fog = animsFromEvents([web], [w], new Set(['1,1']));
     expect(fog).toHaveLength(1);
     expect(fog[0]).not.toHaveProperty('from');
-    expect([...pendingWebs(seen)]).toEqual(['a1']);
-    expect(pendingWebs(animsFromEvents([{ type: 'web_end', cells }], [w])).size).toBe(0);
+    const webs = [{ by: 'a1', cells }];
+    expect(shownWebs(webs, seen)).toEqual([]);
+    expect(shownWebs(webs, [])).toEqual([cells]);
+  });
+
+  it('тенета скінчились у ядрі: сітка стоїть, поки кадр зникнення чекає в черзі, і не блимає (аудит PR #1147)', () => {
+    const [end] = animsFromEvents([{ type: 'web_end', cells }], []);
+    const [shot] = animsFromEvents([{ type: 'web_caught', unitId: 's1' }], [makeSoldier('s1', 'Іван')]);
+    expect(shownWebs([], [shot!, end!])).toEqual([cells]);
+    expect(shownWebs([], [end!])).toEqual([]); // активний кадр малює її сам
+  });
+
+  it('кілька бійців застрягли разом — один кадр на всіх', () => {
+    const units = ['s1', 's2'].map((id, i) => Object.assign(makeSoldier(id, id), { pos: { x: 4 + i, y: 4 } }));
+    const anims = animsFromEvents(
+      units.map((u): GameEvent => ({ type: 'web_caught', unitId: u.id })),
+      units
+    );
+    expect(anims.map((a) => a.kind === 'web' && a.cells)).toEqual([units.map((u) => u.pos)]);
   });
 
   it('спалах на тому, хто застряг, і зона «Ретранслятора» на рахунку й зриві; поза «Ретранслятором» зони немає', () => {
@@ -163,9 +182,9 @@ describe('п70.3: тенета й зона на полі', () => {
 
   it('кадр кидка: спершу нитка, тоді сітка; «менше руху» — сітка на місці без нитки', () => {
     const frame = (calm: boolean, share: number): Op[] => {
-      const a = makeWebAnim('cast', cells, { by: 'a1', from: { x: 9, y: 9 } });
+      const cast = makeWebAnim('cast', cells, { by: 'a1', from: { x: 9, y: 9 } });
+      const a = calm ? quietFx(cast) : cast; // тумблер «Анімація» вимкнено — та сама спокійна копія
       a.start = 0;
-      if (calm) a.calm = true;
       const r = rec();
       drawAnimFrame(r.ctx, a, a.dur * share, 10, 4);
       return r.ops.filter((o) => o[0] === 'fillRect' || o[0] === 'stroke');
@@ -173,5 +192,50 @@ describe('п70.3: тенета й зона на полі', () => {
     expect(frame(false, 0.2).map((o) => o[0])).toEqual(['stroke']); // лише нитка
     expect(frame(false, 0.8).filter((o) => o[0] === 'fillRect')).toHaveLength(cells.length);
     expect(frame(true, 0.2).filter((o) => o[0] === 'fillRect')).toEqual(cells.map((c) => ['fillRect', c.x * 10, c.y * 10, 10, 10]));
+  });
+});
+
+describe('п70.3: під’єднання до гри', () => {
+  it('звуки: тенета, застряг, зв’язок є й зірвано', () => {
+    const snd = (type: string): readonly string[] => battleSounds({ type } as GameEvent);
+    expect(['web', 'web_caught', 'relay_link', 'relay_lost', 'web_end'].map(snd)).toEqual([['dash'], ['ward'], ['detect'], ['jam'], []]);
+  });
+
+  it('значок на мапі міста — щогла з хвилями: чотири дуги й синій колір', () => {
+    const r = rec();
+    drawIncidentSprite(r.ctx, { cx: 24, cy: 24, size: 48, type: 'ретранслятор', share: 0 });
+    expect(r.ops.filter((o) => o[0] === 'arc')).toHaveLength(5); // вогник і дві хвилі з двох боків
+    expect(r.ops).toContainEqual(['set strokeStyle', RELAY_COLOR]);
+  });
+
+  it('«Авто»: кожен рахунок зв’язку — зі спалахом зони, і фінальний теж', async () => {
+    vi.useFakeTimers();
+    try {
+      const m = relayMission();
+      for (const u of m.state.units) if (u.side === 'alien') u.alive = false; // ворогів немає — лишаються ходи в зоні
+      const shown: Anim[] = [];
+      const finishBattle = vi.fn();
+      const d = new AutoBattleDriver({
+        getMission: () => m,
+        battleFinished: () => finishBattle.mock.calls.length > 0,
+        renderBattle: vi.fn(),
+        renderAll: vi.fn(),
+        binfo: vi.fn(),
+        finishBattle,
+        pushAnims: (a) => void shown.push(...a),
+        hasRaf: true,
+      });
+      d.start();
+      for (let i = 0; i < 400 && finishBattle.mock.calls.length === 0; i++) {
+        d.onAnimIdle();
+        await vi.advanceTimersByTimeAsync(400);
+      }
+      expect(finishBattle).toHaveBeenCalledWith('перемога', expect.anything());
+      const scored = m.state.log.filter((e) => e.type === 'relay_link' || e.type === 'relay_lost');
+      expect(scored.length).toBeGreaterThanOrEqual(RELAY_NEED);
+      expect(shown.filter((a) => a.kind === 'relay')).toHaveLength(scored.length);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

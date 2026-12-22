@@ -760,6 +760,8 @@ describe('п48.3: бюсти у «Ворогах і спорядженні»', (
           .body.firstElementChild!.getAttribute('style')
       );
     });
+    // п70.3 (аудит PR #1147): числа Ткача — на своїх місцях (ADR-0333: 2 ходи, −4 AP)
+    expect(rows[5]!.textContent).toContain('на 2 ваші ходи; хто починає хід у них, має −4 AP');
     expect(rows.map((li) => li.querySelector('b')?.textContent)).toEqual([
       'Трутні',
       'Підривник',

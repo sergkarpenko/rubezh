@@ -170,7 +170,7 @@ import {
   pendingAppear,
   pendingHp,
   pendingWard,
-  pendingWebs,
+  shownWebs,
   veiledSeen,
   recoilPx,
   shakeOffset,
@@ -1089,14 +1089,19 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     renderTiles(st, sel);
   }
 
-  // п70.3 (Т.668, ADR-0333 п. 6): лічильник зв'язку «Ретранслятора» — плашка стрічки бою; поки плашка ходу демонів на
-  // екрані, рахунок ще старий (ядро вже порахувало кінець їхнього ходу)
+  // п70.3 (Т.668, ADR-0333 п. 6, 14): рахунок зв'язку «Ретранслятора» на екрані (плашка й густина зони): поки плашка ходу
+  // демонів на екрані, він ще старий — ядро вже порахувало кінець їхнього ходу
+  let relayShown = 0;
+  function relayHeld(held: number): number {
+    if (plate?.acting !== true) relayShown = held;
+    return relayShown;
+  }
   function renderRelayChip(st: GameState): void {
     const chip = el('bctx-relay');
     const relay = objectiveOf(st, 'relay');
     chip.classList.toggle('hidden', relay === undefined);
     el('bctx').classList.toggle('relay', relay !== undefined);
-    if (relay !== undefined && plate?.acting !== true) chip.textContent = '⇄ ' + t('ctx.relay', { n: relay.held, need: relay.need });
+    if (relay !== undefined) chip.textContent = '⇄ ' + t('ctx.relay', { n: relayHeld(relay.held), need: relay.need });
   }
 
   // ADR-0027 (П6.3): DOM навколо поля — плашка ходу, контекст-стрічка, смуга загону, меню на ворогові
@@ -1279,10 +1284,9 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     const shardAt = shardCell(st);
     if (obj?.kind === 'shard' && shardCarrier(st) === undefined && shardAt !== undefined) drawShardOnCell(ctx, shardAt, BCELL);
     // п70.3 (Т.668, ADR-0333 п. 7, 9, 14): зона «Ретранслятора» і тенета — під юнітами, видно й у тумані; тенета, чий кидок
-    // ще в черзі анімацій, з'являться з його кадром
-    if (obj?.kind === 'relay') drawRelayZone(ctx, obj.zone, BCELL, obj.held / obj.need);
-    const casting = pendingWebs(deps.anim.queued());
-    for (const w of st.webs ?? []) if (!casting.has(w.by)) drawWeb(ctx, w.cells, BCELL);
+    // ще в черзі анімацій, з'являться з його кадром, а ті, що скінчились, стоять до свого кадру зникнення
+    if (obj?.kind === 'relay') drawRelayZone(ctx, obj.zone, BCELL, relayHeld(obj.held) / obj.need);
+    for (const web of shownWebs(st.webs ?? [], deps.anim.queued())) drawWeb(ctx, web, BCELL);
     if (obj?.kind === 'nest') drawLair(ctx, LAIR_POS, BCELL); // п29.6 (ADR-0240): лігво матки «Гнізда» — під маткою
     // п33.5 (Т.347; рішення власника): заряди «Диверсії» — під юнітами, видно й у тумані; після останнього — число ходів
     const blast = blastIn(st);

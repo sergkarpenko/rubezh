@@ -19,6 +19,11 @@ import {
 import { createEconomy, creditIncidentBonus, incidentBonus, INCIDENT_BONUS } from './economy';
 import { advanceTime, TICK_MINUTES, createGeoGame, type GeoEvent } from './geo';
 import {
+  nestAllowed,
+  sabotageAllowed,
+  courierAllowed,
+  shardAllowed,
+  relayAllowed,
   completeIncident,
   createIncidents,
   incidentsTick,
@@ -171,20 +176,21 @@ describe('incidents: incidents', () => {
         const off = createParty(seed);
         on.geo.spawnChance = 0;
         off.geo.spawnChance = 0;
-        // п70.3 (Т.668, ADR-0333): загрозу тримаємо нулем — «Ретранслятор» (22+) пари не має
+        // п70.3 (Т.668, ADR-0333): «Ретранслятор» (загроза 22+) пари не має — очікуване рахуємо за загрозою тієї самої доби
         for (let d = 2; d <= 31; d++) {
-          on.campaign.threat = 0;
-          ticks(on, 48);
+          ticks(on, 47);
+          const { threat, incidents: inc } = on.campaign;
+          const nest = nestAllowed(inc, threat, d);
+          const allow = [sabotageAllowed(threat), courierAllowed(threat), shardAllowed(threat), relayAllowed(threat)] as const;
+          const r = rollIncident(seed, d, createRegions(), nest, true, ...allow);
+          rolled += r === null ? 0 : r.second ? 2 : 1;
+          ticks(on, 1);
         }
         ticks(off, 48 * 30, false);
         expect(on.campaign.status).toBe('триває');
         expect(on.campaign.incidents.day).toBe(31);
         spawned += ofType(on.geo.log, 'incident_spawned').length;
         // п30.4 (ADR-0249): пара — два інциденти (вікно менше за добу — на межі доби активних немає)
-        for (let d = 2; d <= 31; d++) {
-          const r = rollIncident(seed, d, createRegions(), false, true);
-          rolled += r === null ? 0 : r.second ? 2 : 1;
-        }
         expect(ofType(off.geo.log, 'incident_spawned')).toEqual([]);
       }
       expect(spawned).toBe(rolled); // 4 × 30 меж доби

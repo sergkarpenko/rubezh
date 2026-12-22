@@ -26,9 +26,11 @@ import {
   makeDeathAnim,
   makeMoveAnim,
   makeTracerAnim,
+  makeWebAnim,
   shakeCoverScale,
   shakeOffset,
 } from '../core/render-core';
+import { RELAY_COLOR, WEB_COLOR } from '../render-units';
 import { BCELL } from './grid';
 import {
   battleDemons,
@@ -1975,6 +1977,74 @@ describe('п23.6: місія інциденту — запуск і заверш
     g.battle.renderBattle();
     expect(document.getElementById('bctx-relay')!.classList.contains('hidden')).toBe(true);
     expect(document.getElementById('bctx')!.classList.contains('relay')).toBe(false);
+  });
+
+  it('п70.3 (аудит PR #1147): канва бою малює зону й тенета; тенета з кидком у черзі — ні; спалах зони — у черзі', () => {
+    const f = withIncident('ретранслятор');
+    f.battle.launchIncident('incident1');
+    const st = f.ui.mission!.state;
+    const fills = (): string[] => {
+      const out: string[] = [];
+      let fill = '';
+      const ctx = new Proxy(
+        {},
+        {
+          get:
+            (_t, p) =>
+            (...a: unknown[]) =>
+              void (p === 'fillRect' && out.push(fill + ' ' + a.join(','))),
+          set: (_t, p, v) => ((fill = p === 'fillStyle' ? String(v) : fill), true),
+        }
+      ) as unknown as CanvasRenderingContext2D;
+      const proto = HTMLCanvasElement.prototype as unknown as { getContext: () => CanvasRenderingContext2D };
+      const prev = proto.getContext;
+      proto.getContext = () => ctx;
+      try {
+        f.battle.renderBattle();
+      } finally {
+        proto.getContext = prev;
+      }
+      return out;
+    };
+    const rect = (color: string, c: { x: number; y: number }): string => `${color} ${c.x * BCELL},${c.y * BCELL},${BCELL},${BCELL}`;
+    const zone = objectiveOf(st, 'relay')!.zone;
+    expect(fills()).toEqual(expect.arrayContaining(zone.map((c) => rect(RELAY_COLOR, c))));
+    const cells = [{ x: 3, y: 3 }];
+    expect(fills()).not.toContain(rect(WEB_COLOR, cells[0]!));
+    st.webs = [{ by: 'w1', cells, left: 2 }];
+    expect(fills()).toContain(rect(WEB_COLOR, cells[0]!));
+    f.deps.anim.queued = () => [makeWebAnim('cast', cells, { by: 'w1' })];
+    expect(fills()).not.toContain(rect(WEB_COLOR, cells[0]!));
+    // спалах зони: подія рахунку після дії гравця йде в чергу анімацій із клітинками зони
+    f.deps.hasRaf = () => true;
+    const from = st.log.length;
+    st.log.push({ type: 'relay_link', held: 1, need: 3 });
+    f.battle.enqueueAnims(from);
+    expect(vi.mocked(f.deps.anim.push).mock.calls.at(-1)![0]).toEqual([expect.objectContaining({ kind: 'relay', cells: zone })]);
+  });
+
+  it("п70.3 (аудит PR #1147): поки йде хід демонів, плашка тримає старий рахунок зв'язку", () => {
+    vi.useFakeTimers();
+    try {
+      const f = withIncident('ретранслятор');
+      f.deps.hasRaf = () => true;
+      f.deps.anim.queued = () => [makeWebAnim('end', [])]; // черга ходу демонів ще грає
+      f.battle.launchIncident('incident1');
+      const relay = objectiveOf(f.ui.mission!.state, 'relay')!;
+      const chip = document.getElementById('bctx-relay')!;
+      relay.held = 2;
+      f.battle.renderBattle();
+      relay.held = 3;
+      expect(f.battle.checkOutcome(true)).toBe(true);
+      f.battle.renderBattle();
+      expect(chip.textContent).toBe("⇄ Зв'язок 2 / 3");
+      expect(f.battle.skipAlienTurn()).toBe(true);
+      f.battle.renderBattle();
+      expect(chip.textContent).toBe("⇄ Зв'язок 3 / 3");
+      f.battle.close();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('«Якір»: перемога — інцидент зник, incident_won, премія 140, банер; підпис бою і рядок запуску', () => {
