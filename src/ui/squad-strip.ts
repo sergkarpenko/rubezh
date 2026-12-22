@@ -7,13 +7,15 @@ import { entryOf } from '../core/lookup';
 import { turnAp, type GameState } from '../core/combat';
 import { rankOf, type SoldierCareer } from '../core/career';
 import { fighterLook } from '../core/render-core';
-import { portraitHtml } from './portrait';
+import { PORTRAIT_INSET, portraitHtml } from './portrait';
 import { ROLE_INFO, chevronHtml } from './roles';
 import { byGender } from './text';
 import { weaponIconHtml, weaponIdOf } from './weapon-icon';
 import type { WeaponId } from '../core/weapons';
 import { callsignText, unitNameText } from './core-names';
 import { t } from './i18n';
+import { TECH_ID } from '../core/mission';
+import npcPortraitsUrl from '../../assets/npc-portraits.png';
 
 export type SquadCardStatus = 'ready' | 'down' | 'evac';
 
@@ -164,20 +166,47 @@ function itemsHtml(c: SquadCardView): string {
   return html === '' ? '' : '<span class="sq-items">' + html + '</span>';
 }
 
-// п23.6 (ADR-0197): аватар цивільного — той самий силует, що на полі (render.ts drawCivilianSprite), у колі
-export function civilianAvatarHtml(size: number): string {
-  return (
+// п71.3 (Т.676): портрети тих, кого загін рятує, — аркуш Gemini, клітинки 96 × 96 в один ряд (конвертер —
+// scripts/assets/convert_p71_t676.py): двоє цивільних «Порятунку» і техномант «Ескорту»; інший id — лише силует
+export const NPC_PORTRAIT_IDS: readonly string[] = ['c1', 'c2', TECH_ID];
+
+// п23.6 (ADR-0197): силует кодом у колі; п71.3 — запасний вигляд під портретом, як шолом під бюстом (portrait.ts)
+export function civilianAvatarHtml(id: string, size: number): string {
+  const silhouette =
     '<svg class="sq-civ" width="' +
     size +
     '" height="' +
     size +
     '" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11.5" fill="#14141e" stroke="#d8b98a"/>' +
-    '<path d="M6.5 21l1.2-7.5h8.6l1.2 7.5z" fill="#6f5a7a"/><circle cx="12" cy="9" r="3.4" fill="#d8b98a"/></svg>'
+    '<path d="M6.5 21l1.2-7.5h8.6l1.2 7.5z" fill="#6f5a7a"/><circle cx="12" cy="9" r="3.4" fill="#d8b98a"/></svg>';
+  const cell = NPC_PORTRAIT_IDS.indexOf(id);
+  if (cell < 0) return silhouette;
+  const inner = size - 2 * PORTRAIT_INSET;
+  return (
+    '<span class="pt" data-npc="' +
+    id +
+    '" style="width:' +
+    size +
+    'px;height:' +
+    size +
+    'px">' +
+    silhouette +
+    '<i style="inset:' +
+    PORTRAIT_INSET +
+    'px;background-image:url(' +
+    npcPortraitsUrl +
+    ');background-size:' +
+    inner * NPC_PORTRAIT_IDS.length +
+    'px ' +
+    inner +
+    'px;background-position:' +
+    -cell * inner +
+    'px 0"></i></span>'
   );
 }
 
 function avatarHtml(c: SquadCardView): string {
-  if (c.civilian === true) return civilianAvatarHtml(SQUAD_AVATAR);
+  if (c.civilian === true) return civilianAvatarHtml(c.id, SQUAD_AVATAR);
   // п16.4: шеврон звання — у куті аватара (на вузькій картці не забирає місця в позивного)
   // п31.3: щит броні — у тому самому куті над шевроном; номер турелі видно лише на компактній картці (index.html)
   const extra =

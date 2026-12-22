@@ -1,0 +1,139 @@
+{
+  "career": {
+    "assault": {
+      "sheet": 1,
+      "quadrant": 0,
+      "size": [
+        118,
+        120
+      ]
+    },
+    "sniper": {
+      "sheet": 1,
+      "quadrant": 1,
+      "size": [
+        120,
+        81
+      ]
+    },
+    "medic": {
+      "sheet": 1,
+      "quadrant": 2,
+      "size": [
+        115,
+        120
+      ]
+    },
+    "breakthrough": {
+      "sheet": 1,
+      "quadrant": 3,
+      "size": [
+        120,
+        109
+      ]
+    },
+    "plating": {
+      "sheet": 2,
+      "quadrant": 0,
+      "size": [
+        95,
+        120
+      ]
+    },
+    "hunter": {
+      "sheet": 2,
+      "quadrant": 1,
+      "size": [
+        119,
+        120
+      ]
+    },
+    "sentinel": {
+      "sheet": 2,
+      "quadrant": 2,
+      "size": [
+        82,
+        120
+      ]
+    },
+    "surgeon": {
+      "sheet": 2,
+      "quadrant": 3,
+      "size": [
+        120,
+        119
+      ]
+    },
+    "rescuer": {
+      "sheet": 3,
+      "quadrant": 0,
+      "size": [
+        82,
+        120
+      ]
+    },
+    "hardened": {
+      "sheet": 3,
+      "quadrant": 1,
+      "size": [
+        98,
+        120
+      ]
+    },
+    "tactician": {
+      "sheet": 3,
+      "quadrant": 2,
+      "size": [
+        118,
+        120
+      ]
+    }
+  },
+  "npc": {
+    "c1": {
+      "split": [
+        0,
+        332
+      ],
+      "headTop": 231,
+      "bustH": 295,
+      "centerX": 167,
+      "side": 241,
+      "greenMax": 0
+    },
+    "c2": {
+      "split": [
+        332,
+        665
+      ],
+      "headTop": 233,
+      "bustH": 294,
+      "centerX": 168,
+      "side": 241,
+      "greenMax": 0
+    },
+    "tech": {
+      "split": [
+        665,
+        993
+      ],
+      "headTop": 232,
+      "bustH": 294,
+      "centerX": 165,
+      "side": 241,
+      "greenMax": 0
+    }
+  },
+  "defeat": {
+    "source": [
+      1344,
+      756
+    ],
+    "crop": [
+      0,
+      3,
+      1344,
+      753
+    ]
+  }
+}

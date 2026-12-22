@@ -30,7 +30,7 @@ import { el } from './dom';
 import { iconSvgHtml, type IconName } from './icons';
 import { isMissionScene, missionSceneUrl, type MissionSceneId } from './mission-scene';
 import { projectPicHtml } from './project-icon';
-import { storySceneUrl } from './story-card';
+import { sceneFileUrl } from './story-card';
 import { hoursText, lowerNoun, regionIn, regionName, ticksText } from './text';
 import { t } from './i18n';
 
@@ -416,7 +416,7 @@ export function victoryText(party: Party): string {
 }
 
 // п71.2 (ADR-0335 п. 6): сцена екрана кінця — та сама, що на сюжетній картці цієї перемоги (порядок — як у victoryText);
-// поразка — `finale-lost` до сцени Gemini (п71.3)
+// поразка — своя сцена (п71.3)
 export function victorySceneId(party: Party): string {
   const c = party.campaign;
   if (siegeLatest(c) && c.siege?.victoryDay !== undefined) return 'victory-5';
@@ -424,11 +424,11 @@ export function victorySceneId(party: Party): string {
   if (c.third?.victoryDay !== undefined) return 'victory-3';
   return c.second?.victoryDay != null ? 'victory-2' : 'victory';
 }
-const DEFEAT_SCENE_ID = 'finale-lost';
+const DEFEAT_SCENE_ID = 'defeat';
 
 function showScene(id: string, scene: string): void {
   const img = el<HTMLImageElement>(id);
-  const url = storySceneUrl(scene);
+  const url = sceneFileUrl(scene);
   if (url !== null && img.getAttribute('src') !== url) img.src = url;
 }
 
