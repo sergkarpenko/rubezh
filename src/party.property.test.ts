@@ -1184,8 +1184,8 @@ describe('property: покриття генератора партій', () => {
         RUN
       );
       expect(games).toBe(RUN.numRuns);
-      expect(choice, 'партій із сюжетним вибором (вимір 9 зі 100)').toBeGreaterThanOrEqual(4);
-      expect(second, 'партій із «Грати далі» (вимір 15 зі 100)').toBeGreaterThanOrEqual(7);
+      expect(choice, 'партій із сюжетним вибором (вимір 8 зі 100)').toBeGreaterThanOrEqual(4);
+      expect(second, 'партій із «Грати далі» (вимір 14 зі 100)').toBeGreaterThanOrEqual(7);
       expect(returned, 'партій із закритою печаттю району, довіра ≥ 25 (вимір 12 зі 100)').toBeGreaterThanOrEqual(6);
     },
     PARTY_TIMEOUT
