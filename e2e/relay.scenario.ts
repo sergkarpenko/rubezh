@@ -416,14 +416,15 @@ for (const [width, height, limit, thumb] of [
       );
       expect(bad).toEqual([]);
       // #1165: картки загону — у вікні, позивні цілі (на 640 × 480 права колонка була 10 px)
-      const cards = await page.evaluate(() =>
-        [...document.querySelectorAll<HTMLElement>('#bsquad .sq-card')].flatMap((c) => {
-          const n = c.querySelector<HTMLElement>('.sq-name')!;
-          const r = c.getBoundingClientRect();
-          return r.right > innerWidth || n.clientWidth === 0 || n.scrollWidth > n.clientWidth
-            ? [`${n.textContent}: ${r.left}…${r.right}`]
-            : [];
-        })
+      // межа — ширина вікна тесту: innerWidth на телефоні (isMobile) росте разом із ширшим вмістом
+      const cards = await page.evaluate(
+        (max) =>
+          [...document.querySelectorAll<HTMLElement>('#bsquad .sq-card')].flatMap((c) => {
+            const n = c.querySelector<HTMLElement>('.sq-name')!;
+            const r = c.getBoundingClientRect();
+            return r.right > max || n.clientWidth === 0 || n.scrollWidth > n.clientWidth ? [`${n.textContent}: ${r.left}…${r.right}`] : [];
+          }),
+        width
       );
       expect(cards, 'картки загону').toEqual([]);
       await context.close();
