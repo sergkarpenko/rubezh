@@ -852,6 +852,30 @@ describe('Розвідка бота «Авто» і порятунок без т
       expect(shot.units.find((u) => u.id === 's1')!.pos).not.toEqual({ x: 20, y: 20 }); // звичайна логіка: до техноманта
     });
 
+    // аудит PR #1157: до точки далі, ніж ходить техномант за хід (AP 10)
+    it('у заторі техномант іде сам і тоді, коли до точки далеко; видно ворога чи щойно ходив — ні', () => {
+      const far = (foe: Vec2 = { x: 39, y: 39 }) => {
+        const st = jam(ESCORT_JAM_TURNS, [soldier('s1', 20, 20)]);
+        tech(st).pos = { x: 6, y: 18 };
+        st.units.find((u) => u.id === 'a1')!.pos = foe;
+        return st;
+      };
+      const st = far();
+      botTurn(st, undefined, 'cover', true);
+      expect(tech(st).pos.y).toBeLessThan(18);
+
+      const seen = far({ x: 22, y: 20 });
+      seen.units.find((u) => u.id === 's1')!.ap = 0;
+      botTurn(seen, undefined, 'cover', true);
+      expect(tech(seen).pos).toEqual({ x: 6, y: 18 });
+
+      const walked = far();
+      walked.units.find((u) => u.id === 's1')!.ap = 0;
+      walked.log.push({ type: 'move', unitId: 'tech', from: { x: 6, y: 19 }, to: { x: 6, y: 18 } });
+      botTurn(walked, undefined, 'cover', true);
+      expect(tech(walked).pos).toEqual({ x: 6, y: 18 });
+    });
+
     // голий бій, що до #1151 стояв до межі 240 півходів — і в бота партії, і в «Авто» гравця з «Позицією»
     it('сід 17, «Захід»: результат до межі — бот партії й «Авто» з «Позицією»', () => {
       const naked = () => {

@@ -363,7 +363,7 @@ for (const [width, height, limit] of [
       const names = kindNames(lang);
       expect(names.length, 'бої кампанії, інциденти й зонди').toBeGreaterThanOrEqual(21);
       const bad = await page.evaluate(
-        ([list, max]) => {
+        ([list, max, foeTurn]) => {
           const strip = document.getElementById('bctx')!;
           const copy = strip.cloneNode(true) as HTMLElement;
           copy.classList.remove('relay');
@@ -371,12 +371,16 @@ for (const [width, height, limit] of [
           strip.replaceWith(copy);
           const kind = copy.querySelector('#bctx-kind')!;
           const out: string[] = [];
-          for (const name of list) {
-            kind.textContent = name;
+          const turn = copy.querySelector('#bctx-turn')!;
+          for (const name of [...list, foeTurn]) {
+            if (name === foeTurn)
+              turn.textContent = name; // хід демонів — найдовший текст «Ходу»
+            else kind.textContent = name;
+            const node = name === foeTurn ? turn : kind;
             const text = document.createRange();
-            text.selectNodeContents(kind);
+            text.selectNodeContents(node);
             const r = text.getBoundingClientRect();
-            const c = kind.parentElement!.getBoundingClientRect();
+            const c = node.parentElement!.getBoundingClientRect();
             const b = copy.querySelector('#btn-blog')!.getBoundingClientRect();
             if (r.right > c.right || r.bottom > c.bottom || r.left < c.left || r.top < c.top) out.push(name + ': за плашкою');
             for (const chip of copy.querySelectorAll('.chip')) {
@@ -384,12 +388,14 @@ for (const [width, height, limit] of [
               if (q.width > 0 && q.right > b.left && q.left < b.right && q.top < b.bottom - 0.5 && q.bottom > b.top)
                 out.push(name + ': плашка під «Журналом»');
             }
-            if (copy.getBoundingClientRect().height > max) out.push(name + ': стрічка ' + copy.getBoundingClientRect().height);
+            // хід демонів довший за хід загону й раніше був вищий (німецькою 146 px): там міряється лише ширина
+            if (name !== foeTurn && copy.getBoundingClientRect().height > max)
+              out.push(name + ': стрічка ' + copy.getBoundingClientRect().height);
           }
           copy.replaceWith(strip);
           return out;
         },
-        [names, limit] as const
+        [names, limit, KIND_DICTS[lang][0]['ctx.alienTurn']] as const
       );
       expect(bad).toEqual([]);
       await context.close();

@@ -421,16 +421,17 @@ function civilianLane(state: GameState, civ: Unit[], zone: Vec2[], seen: SeenCel
 }
 
 // #1151: «Ескорт» без видимого ворога — бійці замикали вузький прохід техномантові (або той не мав бійця поруч) і бій
-// стояв до ліміту півходів. Затор — ESCORT_JAM_TURNS повних своїх ходів поспіль без пострілів і без кроку техноманта (за
+// стояв до ліміту півходів. Затор — ESCORT_JAM_TURNS повних своїх ходів поспіль без вогню і без кроку техноманта (за
 // журналом бою): бійці на його шляху сходять з нього, решта стоїть у дозорі, а техномант іде сам, без бійця поруч
 // (`escortStep`); перший його крок затор знімає. Лише тоді: супровід «Порятунку» (rescueStandoff) у кожному бою
 // «Ескорту» давав 34,8 % перемог голих боїв проти 56,2 %.
 export const ESCORT_JAM_TURNS = 3;
+const JAM_ENDS: readonly string[] = ['shot', 'grenade', 'jet', 'barrel_shot', 'voice_wave']; // вогонь будь-якої сторони
 function escortJammed(state: GameState, id: string): boolean {
   let turns = 0;
   for (let i = state.log.length - 1; i >= 0; i--) {
     const e = state.log[i];
-    if (e.type === 'shot' || (e.type === 'move' && e.unitId === id)) return false;
+    if (JAM_ENDS.includes(e.type) || (e.type === 'move' && e.unitId === id)) return false;
     if (e.type === 'turn' && e.side === 'player' && ++turns > ESCORT_JAM_TURNS) return true;
   }
   return false;

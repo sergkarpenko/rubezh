@@ -369,6 +369,7 @@ body.log-modal #layout.in-battle > #journal.expanded {
     min-height: 41px;
     margin-right: 48px;
     line-height: 12px;
+    overflow-wrap: anywhere; /* «Zug der Dämonen des Risses» — вужче за найдовше слово */
   }
   body.blog-btn #layout.in-battle #bctx > #bctx-relay {
     order: 2;

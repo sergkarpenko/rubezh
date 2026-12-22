@@ -954,12 +954,17 @@ export function createBattleUI(ui: BattleUIState, deps: BattleDeps): BattleUI {
     let at = enemyMenuPlace(cell, field, box.offsetWidth, box.offsetHeight);
     // мале поле, демон у центрі: повна картка ніде не вміщується — компактна (без рядків
     // характеристик; вони в #binfo) стає під чи над демоном (аудит PR #444); #1153: з рядком особливого правила
-    // ворога, а не вміщується й так — без нього
+    // ворога, а не вміщується й так — без нього (правило — у #binfo, нижче)
     for (const cls of ['compact', 'bare']) {
       if (!at.covers) break;
       box.classList.add(cls);
       at = enemyMenuPlace(cell, field, box.offsetWidth, box.offsetHeight);
     }
+    // #1153 (аудит PR #1157): кнопки пострілів і рядок правила разом не вміщуються — правило першим у #binfo, перед
+    // характеристиками цього ворога (`enemyInfo`, src/ui/input.ts); інший текст підказки не чіпаємо
+    const rule = box.classList.contains('bare') ? box.querySelector('.em-rule')?.textContent : undefined;
+    const info = el('binfo').textContent;
+    if (rule && info.startsWith(unitNameText(foe.name) + ':')) binfo(rule + '. ' + info);
     box.style.left = at.left + 'px';
     box.style.top = at.top + 'px';
     box.dataset.side = at.side;
