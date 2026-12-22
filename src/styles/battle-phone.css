@@ -366,8 +366,10 @@ button.research.step-target {
     grid-column: 1;
     grid-row: 1 / -1;
   }
+  /* #1165: поле — на висоту вікна, але не ширше, ніж лишає правій колонці ≈ 110 px (640 × 480: лишалось 10 px); 568 × 320 —
+     як було (поле 276 px, колонка 106) */
   #layout.in-battle #battle {
-    width: calc(100svh - 44px);
+    width: min(100svh - 44px, 100vw - 292px);
   }
   #layout.in-battle #bctx {
     grid-column: 2;
@@ -411,6 +413,12 @@ button.research.step-target {
     min-height: 0;
     contain: size;
     overflow-y: auto;
+  }
+}
+/* #1165: від 600 px рамка панелі з кожного боку ширша на 4 px — полю на 12 px менше, щоб колонка лишилась 110 px */
+@media (max-height: 480px) and (orientation: landscape) and (min-width: 600px) {
+  #layout.in-battle #battle {
+    width: min(100svh - 44px, 100vw - 304px);
   }
 }
 /* п34.4 (Т.353, аудит PR): вужче за 2 : 1 права колонка бою — 100–190 px, а чотири стовпчики штурму — від 188 px:

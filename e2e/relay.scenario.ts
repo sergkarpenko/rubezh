@@ -356,7 +356,10 @@ for (const [width, height, limit, thumb] of [
   [375, 667, 115, 36],
   [440, 956, 115, 36],
   [568, 320, 75, 0],
+  [600, 480, 86, 0],
   [640, 360, 75, 0],
+  [640, 480, 86, 0],
+  [700, 480, 86, 0],
   [740, 360, 75, 36],
   [780, 460, 86, 32],
   [800, 480, 86, 32],
@@ -412,6 +415,18 @@ for (const [width, height, limit, thumb] of [
         [names, limit, KIND_DICTS[lang][0]['ctx.alienTurn']] as const
       );
       expect(bad).toEqual([]);
+      // #1165: картки загону — у вікні, позивні цілі (на 640 × 480 права колонка була 10 px)
+      // межа — ширина вікна тесту: innerWidth на телефоні (isMobile) росте разом із ширшим вмістом
+      const cards = await page.evaluate(
+        (max) =>
+          [...document.querySelectorAll<HTMLElement>('#bsquad .sq-card')].flatMap((c) => {
+            const n = c.querySelector<HTMLElement>('.sq-name')!;
+            const r = c.getBoundingClientRect();
+            return r.right > max || n.clientWidth === 0 || n.scrollWidth > n.clientWidth ? [`${n.textContent}: ${r.left}…${r.right}`] : [];
+          }),
+        width
+      );
+      expect(cards, 'картки загону').toEqual([]);
       await context.close();
     });
 

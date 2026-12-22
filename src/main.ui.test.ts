@@ -2063,7 +2063,8 @@ describePage('П11.6: критичний флоу «дослідити → ви�
     btn('bv-place-' + place).click();
   };
 
-  // Т.463: на раннері CI флоу ріс 3,4 → 6,1 с; Т.466 (#856): ростер не перебудовується без змін, час — «До події»; межа типова
+  // Т.463: на раннері CI флоу ріс 3,4 → 6,1 с; Т.466 (#856): ростер не перебудовується без змін, час — «До події»; межа типова.
+  // #1172: знову 5–6 с — сховане «Збереження» й «Мета» перебудовувались щокліку; час усюди — «До події»
   it('дослідити → виробити → екіпірувати → граната і лікування в бою', () => {
     // чиста партія: сід 42, «норма» (баланс 300, ростер 6)
     startParty();
@@ -2096,7 +2097,7 @@ describePage('П11.6: критичний флоу «дослідити → ви�
     expect($('money').textContent).toBe('20');
     let done = researchDone('medkit');
     for (let i = 0; i < 200 && !done; i++) {
-      btn('btn-day').click();
+      btn('btn-event').click();
       done = researchDone('medkit');
     }
     expect(done).toBe(true); // 2 вчені = 2 точки/добу → 16 діб
@@ -2106,7 +2107,7 @@ describePage('П11.6: критичний флоу «дослідити → ви�
     btn('btn-start-4').click();
     done = researchDone('grenade');
     for (let i = 0; i < 200 && !done; i++) {
-      btn('btn-day').click();
+      btn('btn-event').click();
       done = researchDone('grenade');
     }
     expect(done).toBe(true);
@@ -2141,7 +2142,7 @@ describePage('П11.6: критичний флоу «дослідити → ви�
     // 4. Місія: детерміновано чекаємо приземленого НЛО (сід 42) і висаджуємось
     let found = false;
     for (let i = 0; i < 1500 && !found; i++) {
-      btn('btn-tick').click();
+      btn('btn-event').click();
       found = document.querySelector('button.mission') !== null;
     }
     expect(found).toBe(true);

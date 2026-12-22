@@ -118,6 +118,7 @@ for (const size of Object.keys(MAIN)) {
           });
           // ланцюжок не переноситься — смуга в один рядок (до п71.2 — 44 px; картинки 34 px, ADR-0335, — 54)
           if (w > 700) expect(goal.strip, `${size}: висота смуги «Мети»`).toBeLessThanOrEqual(56);
+          // #1166: від 701 px — мініатюри (їх цілість — e2e/phase71.scenario.ts)
           expect(goal.lack, `${size}: ширина «Бракує» у смузі «Мети»`).toBeGreaterThanOrEqual(80);
           if (w <= 700) expect(goal.clipped, `${size}: ланцюжок смуги «Мети» обрізано`).toBeLessThanOrEqual(0);
         }
