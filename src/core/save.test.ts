@@ -4,7 +4,7 @@
 // (2) пошкоджений JSON / невідома версія — throw українською, без часткового
 // стану; (3) покриття ядра ≥ 80% (ADR-0017).
 
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { advanceTime } from './geo';
 import { economyTick } from './economy';
@@ -896,8 +896,8 @@ describe('контракт К7: toDisk / fromDisk взаємно обернен�
       fc.dictionary(word, tie('v'), { maxKeys: 3 })
     ),
   })).v;
-  it('fromDisk(toDisk(x)) = x; на диску немає `probe`-ідентифікаторів', () => {
-    fc.assert(
+  it('fromDisk(toDisk(x)) = x; на диску немає `probe`-ідентифікаторів', async () => {
+    await fc.assert(
       fc.property(mem, (x) => {
         expect(fromDisk(toDisk(x))).toEqual(x);
         expect(JSON.stringify(toDisk(x))).not.toMatch(/"probe[_0-9]/);
