@@ -95,6 +95,21 @@ describe('keepBattleInView', () => {
     expect(scrollTo).toHaveBeenCalledWith({ top: 1392, behavior: 'instant' }); // 1380 + 12
   });
 
+  it('#1180: поле й плитки у вікні, а картки загону — нижче за край (640 × 480, штурм) — прокрутка до панелі бою', () => {
+    document.getElementById('battle-panel')!.insertAdjacentHTML('beforeend', '<div id="btoolbar"></div><div id="bsquad"></div>');
+    Object.defineProperty(window, 'innerHeight', { value: 480, configurable: true });
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+    place('battle-panel', 92, 440);
+    place('battle', 110, 336);
+    place('btoolbar', 110, 252);
+    place('bsquad', 183, 297); // низ карток — рівно край вікна
+    keepBattleInView(window, true);
+    expect(scrollTo).not.toHaveBeenCalled();
+    place('bsquad', 183, 344);
+    keepBattleInView(window, true);
+    expect(scrollTo).toHaveBeenCalledWith({ top: 92, behavior: 'instant' });
+  });
+
   it('п39.2: кінець бою — прокрутка до смуги «Мети» над заголовком «Геосцени», вниз до цілого пікселя', () => {
     document.getElementById('geo-panel')!.insertAdjacentHTML('beforebegin', '<section id="goal-panel"></section>');
     place('goal-panel', -300.4, 60);
